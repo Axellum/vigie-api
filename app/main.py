@@ -57,7 +57,7 @@ Endpoints:
 - ``GET    /v1/rain/field/{level}/{stamp}.png`` : One of those precipitation overlays (immutable).
 - ``GET    /v1/rain/observed``     : Global observed satellite precipitation (NASA GIBS GPM IMERG 30-min average), active frames and tile template.
 - ``GET    /v1/rain/observed/tiles/{stamp}/{z}/{x}/{y}.png`` : One 256 px Web Mercator IMERG precipitation tile (immutable).
-- ``GET    /v1/radar/france/nowcast`` : Météo-France PIAF +1h rain nowcast frames over France, relayed from a vigie-meteo gateway.
+- ``GET    /v1/radar/france/nowcast`` : Météo-France PIAF rain nowcast frames over France, relayed from a vigie-meteo gateway.
 - ``GET    /v1/radar/france/nowcast/tiles/{epoch}/{z}/{x}/{y}.png`` : One 256 px Web Mercator PIAF nowcast tile (immutable with its `?run=`).
 - ``GET    /v1/surf/spots/{id}/station`` : The latest 6-minute observation (wind speed, gusts, direction, relative regime, air temperature, pressure) of the nearest coastal station of a spot, with optional live comparison against the wind forecast (`compare=true`).
 - ``GET    /v1/sea/places``        : The ports, slipways, anchorages, dive sites and bathing sites of the French coast (OpenStreetMap, Sandre, QSB).
@@ -1620,7 +1620,7 @@ RADAR_AREA_DOC = "`france` (metropolitan France and Corsica), `antilles`, `reuni
     response_model=RadarNowcastFrance,
     tags=["Weather"],
     description=(
-        "Météo-France PIAF +1h rain nowcast over metropolitan France and Corsica: 5-minute forecast steps (+5 to +60 min), "
+        "Météo-France PIAF rain nowcast over metropolitan France and Corsica: 5-minute forecast steps (+5 min up to +90 min, as many as the gateway's run holds: the last frame's `lead_minutes` is the reach), "
         "relayed from a vigie-meteo gateway (`VIGIE_METEO_GATEWAY_URL`). Returns the forecast frames (`frames`), the tile template "
         "(`tile_url_template`, `GET /v1/radar/france/nowcast/tiles/{epoch}/{z}/{x}/{y}.png?run={run_utc}`: 256 px Web Mercator PNG "
         "tiles using the same intensity palette as observed radar; the run is filled in, since the next run draws the same times "
@@ -1629,7 +1629,7 @@ RADAR_AREA_DOC = "`france` (metropolitan France and Corsica), `antilles`, `reuni
     ),
 )
 async def get_radar_france_nowcast(response: Response) -> RadarNowcastFrance:
-    """PIAF +1h rain nowcast frames over France and how to ask for their tiles."""
+    """PIAF rain nowcast frames over France and how to ask for their tiles."""
     answer = await radar_france.radar_nowcast_france(aggregator.meteofrance_radar)
     response.headers["Cache-Control"] = RADAR_FRANCE_CACHE
     return answer
@@ -1645,7 +1645,7 @@ async def get_radar_france_nowcast(response: Response) -> RadarNowcastFrance:
         503: {"description": "The gateway that draws the tiles does not answer."},
     },
     description=(
-        "One tile of a PIAF +1h forecast frame over France (see `GET /v1/radar/france/nowcast`), drawn with the newest run. "
+        "One tile of a PIAF forecast frame over France (see `GET /v1/radar/france/nowcast`), drawn with the newest run. "
         "Immutable (cached an hour) when `run` is that run, as in `tile_url_template`; otherwise cached a minute."
     ),
 )
@@ -1658,7 +1658,7 @@ async def get_radar_france_nowcast_tile(
         None, ge=1, le=4_102_444_800, description="`run_utc` of `GET /v1/radar/france/nowcast` (filled in `tile_url_template`)"
     ),
 ) -> Response:
-    """A PIAF +1h forecast rain tile over France, relayed from the gateway."""
+    """A PIAF forecast rain tile over France, relayed from the gateway."""
     collector = aggregator.meteofrance_radar
     if collector is None:
         raise HTTPException(status_code=404, detail="the radar gateway is not configured on this instance")

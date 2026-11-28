@@ -17,7 +17,7 @@ NOTE = (
 )
 NOWCAST_LICENCE = "Not verified (free of charge on the Météo-France API portal; catalogue entry names no licence; see SOURCES.md)"
 NOWCAST_NOTE = (
-    "Short-term rain nowcast (+5 to +60 min) from Météo-France PIAF, 5-minute steps drawn as tiles by a vigie-meteo gateway. "
+    "Short-term rain nowcast (+5 min up to +90 min) from Météo-France PIAF, 5-minute steps drawn as tiles by a vigie-meteo gateway. "
     "A forecast, not a radar measure. Not for safety."
 )
 
@@ -48,7 +48,7 @@ async def radar_france(collector: Optional[MeteoFranceRadarCollector], area: str
 
 
 async def radar_nowcast_france(collector: Optional[MeteoFranceRadarCollector]) -> RadarNowcastFrance:
-    """The PIAF +1h forecast rain frames over France and how to ask for their tiles."""
+    """The PIAF forecast rain frames over France and how to ask for their tiles."""
     base = {
         "area": FRANCE,
         "note": NOWCAST_NOTE,
