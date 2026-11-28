@@ -1,0 +1,225 @@
+"""The tool that builds the beaches and the ski areas (``tools/build_beaches_ski_areas.py``), played on tiny synthetic inputs.
+
+Nothing is downloaded: the sources are written here in the shape the real ones have (the GeoJSON pages of the IGN's WFS, the answers
+of Overpass), and what the tool keeps, merges, sorts and counts is checked. The real files are checked in ``test_beaches_ski_areas.py``.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from tools import build_beaches_ski_areas as tool
+
+COAST = [[(45.0, 0.0), (45.0, 0.5)]]  # a coast running east-west for about 39 km, as ``lines_of`` gives it
+
+
+def ign_beach(ref: str, name: str | None, lat: float, lon: float) -> dict[str, Any]:
+    return {
+        "properties": {"cleabs": ref, "nature": "Plage", "toponyme": name},
+        "geometry": {"type": "Point", "coordinates": [lon, lat]},
+    }
+
+
+def osm_beach(element_id: int, name: str, lat: float, lon: float, **tags: str) -> dict[str, Any]:
+    return {
+        "type": "way",
+        "id": element_id,
+        "center": {"lat": lat, "lon": lon},
+        "tags": {"natural": "beach", "name": name, **tags},
+    }
+
+
+def lift(ref: str, nature: str, *points: tuple[float, float, float]) -> dict[str, Any]:
+    return {
+        "properties": {"cleabs": ref, "nature": nature},
+        "geometry": {"type": "LineString", "coordinates": [[lon, lat, z] for lat, lon, z in points]},
+    }
+
+
+def square(south: float, west: float, north: float, east: float) -> list[dict[str, float]]:
+    return [
+        {"lat": south, "lon": west}, {"lat": south, "lon": east}, {"lat": north, "lon": east},
+        {"lat": north, "lon": west}, {"lat": south, "lon": west},
+    ]  # fmt: skip
+
+
+def ski_way(element_id: int, name: str, ring: list[dict[str, float]]) -> dict[str, Any]:
+    return {"type": "way", "id": element_id, "geometry": ring, "tags": {"landuse": "winter_sports", "name": name}}
+
+
+# --------------------------------------------------------------------------------------------------------------------- beaches
+
+
+def test_the_name_of_a_beach_is_compared_without_plage_de() -> None:
+    assert tool.beach_key("Plage de l'Anse Figuier") == tool.beach_key("Anse Figuier") == "anse-figuier"
+    assert tool.beach_key("Plage des Salines") == "salines"
+    assert tool.beach_key("Plage") == "plage"  # nothing left: the name itself
+
+
+def test_unnamed_ign_beaches_and_private_or_disused_osm_beaches_are_left_out() -> None:
+    ign = tool.ign_beaches(
+        {"features": [ign_beach("B1", "Plage du Centre", 45.0, 0.1), ign_beach("B2", None, 45.0, 0.2)]}
+    )
+    assert [b["ref"] for b in ign] == ["B1"] and ign[0]["source"] == "ign"
+    osm = tool.osm_beaches([
+        osm_beach(1, "Plage A", 45.0, 0.1),
+        osm_beach(2, "Plage B", 45.0, 0.2, access="private"),
+        osm_beach(3, "Plage C", 45.0, 0.3, disused="yes"),
+    ])  # fmt: skip
+    assert [b["ref"] for b in osm] == ["way/1"]
+
+
+def test_the_name_of_a_whole_stretch_of_coast_is_not_a_beach() -> None:
+    ign = tool.ign_beaches({
+        "features": [
+            ign_beach("B1", "Côte d'Opale", 50.77, 1.60),
+            ign_beach("B2", "Plages du Débarquement", 49.39, -0.78),
+            ign_beach("B3", "Plages du Prado", 43.25, 5.37),  # a group of beaches of one town: kept
+            ign_beach("B4", "Plage de la Côte des Basques", 43.48, -1.57),  # "Côte" inside a beach's name: kept
+        ]
+    })  # fmt: skip
+    assert [b["ref"] for b in ign] == ["B3", "B4"]
+
+
+def test_an_osm_beach_that_is_an_ign_beach_is_dropped_and_the_others_are_kept() -> None:
+    ign = tool.ign_beaches({"features": [ign_beach("B1", "Anse Figuier", 45.0, 0.1)]})
+    osm = tool.osm_beaches([
+        osm_beach(1, "Plage de l'Anse Figuier", 45.0, 0.11),  # same name, 0.8 km away: the IGN's
+        osm_beach(2, "Plage du Phare", 45.0, 0.1015),  # another name but 0.12 km away: the IGN's
+        osm_beach(3, "Plage du Phare", 45.0, 0.2),  # 8 km away: kept
+        osm_beach(4, "Plage du Phare", 45.0, 0.205),  # the same beach drawn in two pieces: one
+    ])  # fmt: skip
+    kept = tool.merge_beaches(ign, osm)
+    assert [b["ref"] for b in kept] == ["B1", "way/3"]
+
+
+def test_a_beach_by_the_coastline_is_a_sea_beach_and_one_away_from_it_is_inland() -> None:
+    ign = tool.ign_beaches({
+        "features": [
+            ign_beach("B1", "Plage du Bourg", 45.005, 0.2),  # 0.6 km from the coast
+            ign_beach("B2", "Plage du Lac", 45.05, 0.2),  # 5.6 km
+            ign_beach("B3", "Plage du Milieu", 45.005, 0.25),  # by the middle of a long segment, far from both of its ends
+        ]
+    })  # fmt: skip
+    beaches = {b["ref"]: b for b in tool.build_beaches(ign, [], COAST)}
+    assert [beaches[r]["water"] for r in ("B1", "B2", "B3")] == ["sea", "inland", "sea"]
+    assert beaches["B1"]["id"].startswith("beach-plage-du-bourg-")
+    assert tool.beach_record(beaches["B1"]) == {
+        "id": beaches["B1"]["id"], "name": "Plage du Bourg", "lat": 45.005, "lon": 0.2, "water": "sea", "source": "ign",
+        "ref": "B1",
+    }  # fmt: skip
+
+
+def test_only_the_beaches_of_the_territories_the_bd_topo_covers_are_kept() -> None:
+    osm = tool.osm_beaches([
+        osm_beach(1, "Plage des Salines", 14.40, -60.87),  # Martinique
+        osm_beach(2, "Plage de Boucan Canot", -21.03, 55.22),  # La Réunion
+        osm_beach(3, "Plage de Matira", -16.54, -151.73),  # French Polynesia: no IGN coastline there
+        osm_beach(4, "Baie des Citrons", -22.30, 166.44),  # New Caledonia: neither
+    ])  # fmt: skip
+    assert [b["ref"] for b in tool.build_beaches([], osm, [])] == ["way/2", "way/1"]  # sorted by name
+
+
+def test_the_lines_of_the_coast_are_read_from_lines_and_multilines() -> None:
+    features = [
+        {"geometry": {"type": "LineString", "coordinates": [[0.1, 45.0], [0.2, 45.1]]}},
+        {
+            "geometry": {
+                "type": "MultiLineString",
+                "coordinates": [[[1.0, 46.0], [1.1, 46.0]], [[2.0, 47.0], [2.1, 47.1]]],
+            }
+        },
+    ]
+    assert tool.lines_of(features) == [
+        [(45.0, 0.1), (45.1, 0.2)], [(46.0, 1.0), (46.0, 1.1)], [(47.0, 2.0), (47.1, 2.1)],
+    ]  # fmt: skip
+
+
+def _page(cache: Path, name: str, index: int, refs: list[str], matched: int, stamp: str) -> None:
+    features = [{"properties": {"cleabs": ref}, "geometry": None} for ref in refs]
+    page = {"features": features, "numberMatched": matched, "timeStamp": stamp}
+    (cache / f"{name}-{index:03d}.json").write_text(json.dumps(page), encoding="utf-8")
+
+
+def test_the_wfs_is_read_page_after_page_and_dated_by_its_oldest_answer(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(tool, "WFS_PAGE", 2)
+    _page(tmp_path, "coast", 0, ["A", "B"], 3, "2026-11-28T15:53:10Z")
+    _page(tmp_path, "coast", 1, ["C"], 3, "2026-11-28T15:53:02Z")
+    read = tool.wfs({}, tmp_path, "coast", offline=True)
+    assert [f["properties"]["cleabs"] for f in read["features"]] == ["A", "B", "C"]
+    assert read["timeStamp"] == "2026-11-28T15:53:02Z"
+
+
+def test_a_wfs_answer_with_features_missing_is_refused(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(tool, "WFS_PAGE", 2)
+    _page(tmp_path, "coast", 0, ["A", "B"], 5, "2026-11-28T15:53:10Z")
+    _page(tmp_path, "coast", 1, [], 5, "2026-11-28T15:53:11Z")  # the service stopped early
+    with pytest.raises(ValueError, match="2 features read of 5"):
+        tool.wfs({}, tmp_path, "coast", offline=True)
+
+
+# ------------------------------------------------------------------------------------------------------------------ ski areas
+
+
+def test_the_lifts_for_skiers_are_kept_with_their_measured_heights() -> None:
+    lifts = tool.ign_lifts({
+        "features": [
+            lift("L1", "Télésiège", (45.30, 6.58, 2100.0), (45.31, 6.59, 2600.0)),
+            lift("L2", "Téléski", (45.30, 6.58, -1000.0), (45.301, 6.581, -1000.0)),  # no height measured
+            lift("L3", "Câble transporteur", (45.30, 6.58, 1500.0), (45.31, 6.59, 1600.0)),  # goods: not a lift
+            lift("L4", "Tyrolienne géante", (45.30, 6.58, 1500.0), (45.31, 6.59, 1400.0)),  # a zip line: not a lift
+        ]
+    })  # fmt: skip
+    assert [(x["ref"], x["kind"], x["heights"]) for x in lifts] == [
+        ("L1", "chair", [2100.0, 2600.0]),
+        ("L2", "drag", []),
+    ]
+
+
+def test_a_ski_area_counts_the_lifts_inside_it_and_takes_their_lowest_and_highest_points() -> None:
+    lifts = tool.ign_lifts({
+        "features": [
+            lift("L1", "Télésiège", (45.30, 6.58, 2100.0), (45.31, 6.59, 2600.0)),
+            lift("L2", "Téléski", (45.302, 6.582, -1000.0), (45.303, 6.583, -1000.0)),
+            lift("L3", "Télécabine, téléphérique", (45.20, 6.40, 1300.0), (45.21, 6.41, 1900.0)),  # in no area
+        ]
+    })  # fmt: skip
+    elements = [
+        ski_way(1, "Val Haut", square(45.29, 6.57, 45.32, 6.60)),
+        ski_way(2, "Plateau Nordique", square(45.40, 6.70, 45.41, 6.71)),  # no lift
+        {
+            "type": "node",
+            "id": 3,
+            "lat": 45.5,
+            "lon": 6.5,
+            "tags": {"landuse": "winter_sports", "name": "A point"},
+        },  # no outline
+        ski_way(4, "Not closed", square(45.29, 6.57, 45.32, 6.60)[:-1]),
+    ]
+    areas, outside = tool.build_ski_areas(elements, lifts)
+    by_name = {a["name"]: a for a in areas}
+    assert set(by_name) == {"Val Haut", "Plateau Nordique"} and outside == 1
+    val = by_name["Val Haut"]
+    assert (val["lifts"], val["foot_m"], val["top_m"]) == (2, 2100, 2600)
+    assert val["lift_kinds"] == {"drag": 1, "chair": 1, "gondola": 0, "other": 0}
+    assert val["ref"] == "way/1" and val["id"].startswith("ski-val-haut-") and val["bbox"] == [6.57, 45.29, 6.6, 45.32]
+    assert 45.29 < val["lat"] < 45.32 and 6.57 < val["lon"] < 6.60 and val["shape"]["type"] == "Polygon"
+    nordic = by_name["Plateau Nordique"]
+    assert (nordic["lifts"], nordic["foot_m"], nordic["top_m"]) == (0, None, None)  # unknown, never a guess
+
+
+def test_a_multipolygon_ski_area_is_assembled_from_its_outer_ways() -> None:
+    ring = square(45.0, 6.0, 45.1, 6.1)
+    relation = {
+        "type": "relation", "id": 9, "tags": {"landuse": "winter_sports", "name": "Grand Domaine"},
+        "members": [
+            {"type": "way", "role": "outer", "geometry": ring[:3]},
+            {"type": "way", "role": "outer", "geometry": ring[2:]},
+        ],
+    }  # fmt: skip
+    shape = tool.area_shape(relation)
+    assert shape is not None and abs(shape.area - 0.01) < 1e-9

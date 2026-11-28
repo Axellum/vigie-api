@@ -748,6 +748,28 @@ is the class of the water over the four years 2021 to 2024, not the water of tod
 source says them; an anchorage is a charted area, not a permission to anchor. The filters (`type`, `near_lat`/`near_lon`/`radius_km`, `bbox`,
 `q`, `limit`, `offset`) and the answer are in the OpenAPI description. The answer is the same for a day.
 
+## Beaches and ski areas
+
+`GET /v1/beaches` and `GET /v1/ski/areas` read `app/data/beaches.json.gz` and `app/data/ski-areas.json.gz`, built by
+`tools/build_beaches_ski_areas.py` ([ADR 0049](decisions/0049-beaches-and-ski-areas-of-france.md)). Nothing is read from a source while
+the API runs.
+
+**Beaches**: the named beaches of the IGN's **BD TOPO** (`detail_orographique` of nature `Plage`, Licence Ouverte 2.0, read through the
+WFS of the Géoplateforme), completed by the named `natural=beach` of **OpenStreetMap** that the IGN does not hold (ODbL,
+`app/data/beaches.NOTICE.md`): an OpenStreetMap beach within 200 m of any IGN beach, or within 1.5 km of a kept beach of the same name
+(compared without "Plage de", accents or capitals), is that beach. A beach tagged private or disused, and the name of a whole
+stretch of coast that the BD TOPO files as a beach ("Côte d'Opale", "Plages du Débarquement"), are left out. Only the territories the BD TOPO
+covers are kept (metropolitan France with Corsica, the French West Indies, French Guiana, La Réunion, Mayotte, Saint-Pierre-et-Miquelon).
+`water` is `sea` within 1 km of the IGN's land and sea limit at high water (`limite_terre_mer` of level `Plus hautes eaux`), `inland`
+otherwise. These distances are settings of ours.
+
+**Ski areas**: the named `landuse=winter_sports` of OpenStreetMap with an outline (a way or a multipolygon). The lifts in service of the
+BD TOPO (`transport_par_cable`: drag lifts, chairlifts, gondolas and cable cars, other lifts and moving carpets; not the cables for goods
+nor the zip lines) whose middle is inside an area are its lifts; `foot_m` and `top_m` are the lowest and the highest height the IGN gives
+the points of those lifts (`null` when none has one, never a guess). An area across the border counts its French lifts only.
+`distance_km` is the distance to the edge of the outline, `0` inside. **No snow, opening, piste or monitoring is given**: no open source
+says them here. The filters and the answer are in the OpenAPI description. The answer is the same for a day.
+
 ## Activities (verdicts of ours on the surf forecast, the tide and the coastal warnings)
 
 `GET /v1/activities/{id}?days=&wind_min_kn=&wind_max_kn=` (`app/services/activities.py`, [ADR 0016](decisions/0016-activity-verdicts-from-rules-of-ours.md))

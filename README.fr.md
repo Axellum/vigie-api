@@ -626,6 +626,22 @@ GET /v1/sea/places?q=joinville                                          par un m
 GET /v1/sea/places/{id}                                                 un lieu
 ```
 
+## Plages et domaines skiables
+
+`GET /v1/beaches` liste les plages nommées de France, outre-mer compris (environ 3 600, chacune au bord de la mer ou d'un lac ou
+d'une rivière), et `GET /v1/ski/areas` les domaines skiables nommés (environ 250), chacun avec ses remontées mécaniques et les
+points le plus bas et le plus haut qu'elles atteignent. Les deux lisent des fichiers construits une fois par `tools/build_beaches_ski_areas.py`
+à partir de la BD TOPO de l'IGN (**Licence Ouverte 2.0**) et d'OpenStreetMap (**ODbL 1.0**) (`app/data/beaches.NOTICE.md`,
+`app/data/ski-areas.NOTICE.md`, [ADR 0049](docs/decisions/0049-beaches-and-ski-areas-of-france.md)). Aucune source n'est interrogée quand vous demandez. **Un catalogue, pas une
+prévision** : ni la surveillance d'une plage ni l'ouverture d'un domaine ne sont données.
+
+```
+GET /v1/beaches?near_lat=14.44&near_lon=-60.88&radius_km=5         les plages autour de Sainte-Anne (Martinique), de la plus proche à la plus loin
+GET /v1/beaches?bbox=-1.6,46.0,-1.0,46.4&water=sea                les plages de mer d'un cadre (ouest,sud,est,nord)
+GET /v1/ski/areas?near_lat=45.30&near_lon=6.58                    les domaines à moins de 30 km, du bord le plus proche (0 dedans)
+GET /v1/ski/areas?q=chamonix                                       par un mot du nom
+```
+
 ## Activités
 
 `GET /v1/activities/{id}` répond, pour un spot de surf, à la question que la page de surf laisse ouverte : **faut-il y aller ?** Pour le
