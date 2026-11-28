@@ -12,6 +12,7 @@ from .const import (
     EARTHQUAKES_TIMEOUT_S,
     HEALTH_TIMEOUT_S,
     IMAGE_MAX_BYTES,
+    IMAGE_PIECE_BYTES,
     IMAGE_TIMEOUT_S,
     POINT_DEVICE_TYPE,
     POINTS_TIMEOUT_S,
@@ -241,7 +242,12 @@ class VigieClient:
                 if 400 <= response.status < 500:
                     raise VigieResponseError(f"{path}: HTTP {response.status}")
                 response.raise_for_status()
-                body = await response.content.read(IMAGE_MAX_BYTES + 1)
+                # Every piece until the end: read(n) gives only the pieces already there, a part of the image over a network.
+                body = bytearray()
+                async for piece in response.content.iter_chunked(IMAGE_PIECE_BYTES):
+                    body += piece
+                    if len(body) > IMAGE_MAX_BYTES:
+                        break
         except VigieError:
             raise
         except aiohttp.ClientResponseError as err:
@@ -250,7 +256,7 @@ class VigieClient:
             raise VigieConnectionError(f"{path}: {type(err).__name__}: {err}") from err
         if len(body) > IMAGE_MAX_BYTES or not body.startswith(PNG_SIGNATURE):
             raise VigieResponseError(f"{path}: the answer is not a PNG image")
-        return body
+        return bytes(body)
 
     async def surf_spots(self) -> Any:
         """``GET /v1/surf/spots``: the spots of the instance (the card offers the nearest ones)."""
