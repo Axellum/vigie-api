@@ -1,4 +1,4 @@
-"""Hail, gusts, reduced visibility and type of precipitation of the next hours (Météo-France AROME-PI), read from a vigie-meteo gateway.
+"""Hail, gusts, reduced visibility, type and amount of precipitation of the next hours (Météo-France AROME-PI), read from a vigie-meteo gateway.
 
 The recorded answer is a real one of the gateway (``tests/fixtures/meteofrance_shortterm``, see its README); the levels are tested on
 made-up steps at each threshold. No test touches the network.
@@ -41,9 +41,12 @@ def iso(epoch: int) -> str:
     return datetime.fromtimestamp(epoch, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def step(k: int, gust: int = 20, hail: float = 0.0, visibility: int = 20000, code: int = 0) -> dict[str, Any]:
-    """The step that ends ``k`` quarters of an hour after the run."""
-    return {"time": iso(BASE + 900 * k), "wind_gust_kmh": gust, "hail_kg_m2": hail, "visibility_m": visibility, "precip_type": code}
+def step(k: int, gust: int = 20, hail: float = 0.0, visibility: int = 20000, code: int = 0, rain: Optional[float] = None) -> dict[str, Any]:
+    """The step that ends ``k`` quarters of an hour after the run (without ``rain_mm``, as a gateway from before the amounts, unless given)."""
+    out: dict[str, Any] = {"time": iso(BASE + 900 * k), "wind_gust_kmh": gust, "hail_kg_m2": hail, "visibility_m": visibility, "precip_type": code}
+    if rain is not None:
+        out["rain_mm"] = rain
+    return out
 
 
 def payload(steps: list[dict[str, Any]], model: str = "meteofrance-arome-pi") -> dict[str, Any]:
@@ -88,6 +91,11 @@ def test_the_recorded_answer_is_read_and_summarized() -> None:
         lambda p: p["steps"][0].update(visibility_m=None),
         lambda p: p["steps"][0].update(precip_type=None),
         lambda p: p["steps"][0].update(precip_type=10000),
+        lambda p: p["steps"][0].update(rain_mm=-0.5),
+        lambda p: p["steps"][0].update(rain_mm=501.0),
+        lambda p: p["steps"][0].update(rain_mm=float("inf")),
+        lambda p: p["steps"][0].update(rain_mm="1.2"),
+        lambda p: p["steps"][0].update(rain_mm=True),
         lambda p: p["steps"].__setitem__(0, "x"),
     ],
 )
@@ -176,6 +184,34 @@ def test_the_kinds_of_precipitation_come_in_their_order_with_their_first_and_las
         ("drizzle", BASE + 900 * 9, BASE + 900 * 9),
     ]
     assert [s.precipitation for s in result.steps][:3] == ["none", "rain", "rain"]
+
+
+def test_the_amounts_of_each_quarter_hour_and_their_summary() -> None:
+    amounts = [0.0, 0.04, 0.0, 0.3, 1.25, 0.6, 0.0, 0.0]
+    result = levels([step(k + 1, code=1 if a else 0, rain=a) for k, a in enumerate(amounts)])
+    assert [s.rain_mm for s in result.steps] == amounts
+    assert result.rain is not None
+    assert result.rain.total_mm == 2.2 and result.rain.max_mm == 1.25 and result.rain.max_at_utc == BASE + 900 * 5
+    assert result.rain.first_at_utc == BASE + 900 * 4  # 0.04 mm at the second step is under the 0.1 mm a rain gauge reads
+    assert "mean of that block" in result.note
+
+
+def test_a_dry_sky_has_a_summary_at_zero_and_an_old_gateway_has_none() -> None:
+    dry = levels([step(k, rain=0.0) for k in range(1, 9)])
+    assert dry.rain is not None and (dry.rain.total_mm, dry.rain.max_mm, dry.rain.max_at_utc, dry.rain.first_at_utc) == (0.0, 0.0, None, None)
+    old = levels(quiet(8))  # a gateway, or a run it kept, from before it read the amounts
+    assert old.rain is None and all(s.rain_mm is None for s in old.steps)
+    mixed = levels([step(1, rain=0.5), step(2)])  # one step without an amount: no total that would look complete
+    assert mixed.rain is None and [s.rain_mm for s in mixed.steps] == [0.5, None]
+    explicit_null = parse_gateway_shortterm(payload([{**step(1), "rain_mm": None}]))
+    assert explicit_null.steps[0][5] is None
+
+
+def test_past_steps_leave_the_rain_summary_too() -> None:
+    raw = parse_gateway_shortterm(payload([step(1, rain=4.0), step(2, rain=0.2), step(3, rain=0.0)]))
+    result = summarize(raw, BASE + 900 + 1.0)
+    assert result is not None and result.rain is not None
+    assert result.rain.total_mm == 0.2 and result.rain.max_at_utc == BASE + 1800
 
 
 def test_the_codes_of_meteo_france_and_an_unknown_one() -> None:
