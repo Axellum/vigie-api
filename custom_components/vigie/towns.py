@@ -47,7 +47,7 @@ HOUR_FIELDS = (
     "is_day",
 )
 DAY_FIELDS = ("date", "code", "tmin", "tmax", "rain_mm", "rain_probability_pct", "wind_max")
-NOWCAST_FIELDS = ("interval_minutes", "start_utc", "mm_per_step", "rate_5m_mm_h")
+NOWCAST_FIELDS = ("interval_minutes", "start_utc", "horizon_minutes", "mm_per_step", "rate_5m_mm_h")
 
 
 def cell_of(lat: float, lon: float) -> tuple[float, float]:

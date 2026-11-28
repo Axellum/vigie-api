@@ -201,6 +201,18 @@ def test_a_missing_step_makes_the_rain_unknown_never_zero() -> None:
     assert rain_next_hour({"rain_nowcast": None}) is None
 
 
+def test_a_half_hour_is_not_the_rain_of_the_hour() -> None:
+    """In Martinique and Guadeloupe the API gives only the next half hour (Météo-France's radar extended by Vigie, ADR 0050 of
+    the API): the rain of the hour stays unknown, never the half hour counted as an hour, and no slots are made of six rates."""
+    point = deepcopy(recorded(POINT))
+    point["rain_nowcast"].update({"horizon_minutes": 30, "interval_minutes": 15, "mm_per_step": [0.65, 0.42], "rate_5m_mm_h": [0.0, 2.8, 5.04, 5.04, 0.0, 0.0]})
+    assert rain_next_hour(point) is None
+    assert rain_slots(point) is None
+    point["rain_nowcast"]["horizon_minutes"] = 60
+    point["rain_nowcast"]["mm_per_step"] = [0.65, 0.42, 0.0, 0.0]
+    assert rain_next_hour(point) == 1.07
+
+
 def test_no_gust_is_made_from_the_mean_wind() -> None:
     point = deepcopy(recorded(POINT))
     point["short_term"] = None

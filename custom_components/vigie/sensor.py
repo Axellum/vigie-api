@@ -64,7 +64,8 @@ class VigieRainNextHourSensor(VigieWeatherDataEntity, SensorEntity):
     In metropolitan France the steps come from Météo-France's 5-minute rain (PIAF) summed by quarter of an hour: the hour from
     the current 5-minute boundary on. Elsewhere (and in France when PIAF gives no full hour) from Open-Meteo's 15-minute
     forecast, whose first step is the quarter-hour that ended when the provider answered, so the sum starts with a quarter-hour
-    already over. In the overseas territories the API gives none (unknown).
+    already over. In the other overseas territories the API gives none (unknown); in Martinique and Guadeloupe only the
+    next half hour (Météo-France's radar extended by Vigie, `horizon_minutes` 30): unknown too, the hour is not known.
     """
 
     _attr_translation_key = "rain_next_hour"
@@ -87,14 +88,17 @@ class VigieRainNextHourSensor(VigieWeatherDataEntity, SensorEntity):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        """The steps as the API gives them with the start of the first (`start_utc`, UTC epoch seconds), whether it expects rain
-        within the hour, and the strongest rate. In metropolitan France also the twelve 5-minute rates of PIAF and the nine slots
-        of the former Météo-France API (`slots`: 5 minutes for the first half hour, then 10); `None` elsewhere."""
+        """The steps as the API gives them with the start of the first (`start_utc`, UTC epoch seconds) and how long they cover
+        (`horizon_minutes`: 60, or 30 in Martinique and Guadeloupe), whether it expects rain within the hour, and the strongest
+        rate. In metropolitan France also the twelve 5-minute rates of PIAF and the nine slots of the former Météo-France API
+        (`slots`: 5 minutes for the first half hour, then 10); in Martinique and Guadeloupe the six 5-minute rates of the half
+        hour, without slots; `None` elsewhere."""
         nowcast = self._nowcast
         point = self.coordinator.data.point if self.coordinator.data is not None else None
         return {
             "interval_minutes": nowcast.get("interval_minutes"),
             "start_utc": nowcast.get("start_utc"),
+            "horizon_minutes": nowcast.get("horizon_minutes"),
             "mm_per_step": nowcast.get("mm_per_step"),
             "rain_expected_60m": nowcast.get("rain_expected_60m"),
             "max_mm_h": nowcast.get("max_mm_h"),

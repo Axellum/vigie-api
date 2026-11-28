@@ -37,6 +37,7 @@ from app.attribution import (
     OPEN_METEO_WEATHER,
     RADAR,
     RAIN_PIAF,
+    RAIN_RADAR_HALF_HOUR,
     SIMULATED_ID_PREFIX,
     SIMULATION_CREDIT,
     credit_text,
@@ -114,6 +115,9 @@ from app.collectors.metservice import MetServiceCollector, metservice_enabled_fr
 from app.collectors.nasa_gibs_imerg import NasaGibsImergCollector, observed_rain_enabled
 from app.collectors.ndbc import NdbcCollector
 from app.collectors.nhc import NHCCollector
+from app.collectors.radar_half_hour import HORIZON_MINUTES as RADAR_HALF_HOUR_MINUTES
+from app.collectors.radar_half_hour import RadarHalfHourCollector
+from app.collectors.radar_half_hour import quarter_hour_amounts as half_hour_amounts
 from app.collectors.refmar import RefmarCollector
 from app.collectors.seismic import EMSCCollector, USGSCollector
 from app.collectors.space_weather import NOAASWPCCollector
@@ -322,8 +326,31 @@ async def _none_coro() -> None:
 
 
 def rain_nowcast_of(weather_bundle: Optional[Mapping[str, Any]], radar_meta: Mapping[str, Any]) -> RainNowcast:
-    """The ``rain_nowcast`` block of a point: the rain of the next hour of its weather bundle, and the radar frame of ``radar_meta``
-    (empty: no radar field). The same block for ``/v1/point`` and, without radar, for ``/v1/points``."""
+    """The ``rain_nowcast`` block of a point: the rain of the next hour of its weather bundle (of the next half hour, from
+    Météo-France's radar extended by Vigie, when the bundle has it: ``_with_radar_half_hour``), and the radar frame of
+    ``radar_meta`` (empty: no radar field). The same block for ``/v1/point`` and, without radar, for ``/v1/points``."""
+    radar_credit = (
+        credit_text(*radar_meta.get("credit", RADAR))
+        if radar_meta.get("radar_tile_url_template") or radar_meta.get("radar_timestamp_utc") is not None
+        else None
+    )
+    half_hour = weather_bundle.get("rain_half_hour") if weather_bundle else None
+    if half_hour is not None:
+        steps = half_hour_amounts(half_hour.mm_h)
+        return RainNowcast(
+            interval_minutes=15,
+            horizon_minutes=RADAR_HALF_HOUR_MINUTES,
+            start_utc=half_hour.start_utc,
+            mm_per_step=steps,
+            rate_5m_mm_h=half_hour.mm_h,
+            # rain within the half hour is rain within the hour; a dry half hour says nothing of the rest of the hour
+            rain_expected_60m=True if any(v > 0.05 for v in steps) else None,
+            max_mm_h=round(max(half_hour.mm_h), 2),
+            radar_tile_url_template=radar_meta.get("radar_tile_url_template"),
+            radar_timestamp_utc=radar_meta.get("radar_timestamp_utc"),
+            # the steps come from the radar extended by Vigie alone, not from the weather provider of the point
+            attribution=merge_credits(credit_text(*RAIN_RADAR_HALF_HOUR), radar_credit),
+        )
     rain_steps: Optional[list[float]] = weather_bundle.get("rain_next_60m") if weather_bundle else None
     # Twelve 5-minute rates only when the rain comes from Météo-France PIAF (``_with_piaf_rain``)
     rain_rates: Optional[list[float]] = (
@@ -342,10 +369,7 @@ def rain_nowcast_of(weather_bundle: Optional[Mapping[str, Any]], radar_meta: Map
         radar_timestamp_utc=radar_meta.get("radar_timestamp_utc"),
         # the rain steps come from the weather provider (Open-Meteo, and PIAF when it gave the rain), the radar fields from RainViewer
         attribution=merge_credits(
-            weather_bundle.get("attribution") if weather_bundle and rain_steps is not None else None,
-            credit_text(*radar_meta.get("credit", RADAR))
-            if radar_meta.get("radar_tile_url_template") or radar_meta.get("radar_timestamp_utc") is not None
-            else None,
+            weather_bundle.get("attribution") if weather_bundle and rain_steps is not None else None, radar_credit
         ),
     )
 
@@ -401,6 +425,7 @@ class AggregatorService:
         meteofrance_radar: Optional[MeteoFranceRadarCollector] = None,
         meteofrance_shortterm: Optional[MeteoFranceShortTermCollector] = None,
         meteofrance_overseas: Optional[MeteoFranceOverseasCollector] = None,
+        radar_half_hour: Optional[RadarHalfHourCollector] = None,
         meteofrance_ensemble: Optional[MeteoFranceEnsembleCollector] = None,
         meteofrance_station_daily: Optional[MeteoFranceStationDailyCollector] = None,
         meteofrance_forests: Optional[MeteoFranceForestsCollector] = None,
@@ -587,6 +612,16 @@ class AggregatorService:
         if meteofrance_overseas is None and gateway_url is not None and meteo_overseas_enabled_from_env():
             meteofrance_overseas = MeteoFranceOverseasCollector(gateway_url, grid_deg=self.open_meteo.grid_deg)
         self.meteofrance_overseas = meteofrance_overseas
+        # The rain of the next half hour in Martinique and Guadeloupe: Météo-France's radar extended by the same gateway (ADR 0050).
+        self.radar_half_hour_off_reason = (
+            "no vigie-meteo gateway: set VIGIE_METEO_GATEWAY_URL (Météo-France radar extended by Vigie, rain of the next half hour "
+            "in the Antilles), and not VIGIE_METEO_GATEWAY_OVERSEAS=0"
+        )
+        if radar_half_hour is None and gateway_url is not None and meteo_overseas_enabled_from_env():
+            radar_half_hour = RadarHalfHourCollector(
+                gateway_url, grid_deg=grid_step_from_env("VIGIE_GRID_RAIN_NOWCAST_DEG", DEFAULT_RAIN_NOWCAST_GRID_DEG)
+            )
+        self.radar_half_hour = radar_half_hour
         # The radar mosaic of Météo-France (rain measured over metropolitan France), tiles drawn by the same gateway.
         self.meteofrance_radar_off_reason = "no vigie-meteo gateway: set VIGIE_METEO_GATEWAY_URL (Météo-France radar mosaic over France)"
         if meteofrance_radar is None and gateway_url is not None:
@@ -882,6 +917,8 @@ class AggregatorService:
             collectors.append(self.meteofrance_shortterm)
         if self.meteofrance_overseas is not None:
             collectors.append(self.meteofrance_overseas)
+        if self.radar_half_hour is not None:
+            collectors.append(self.radar_half_hour)
         if self.meteofrance_ensemble is not None:
             collectors.append(self.meteofrance_ensemble)
         if self.meteofrance_station_daily is not None:
@@ -1039,6 +1076,15 @@ class AggregatorService:
                     "reason": self.meteofrance_overseas_off_reason,
                 }
             )
+        if self.radar_half_hour is None:
+            off.append(
+                {
+                    "provider_id": "meteofrance_radar_nowcast",
+                    "name": "Météo-France radar extended by Vigie, rain of the next half hour in the Antilles (vigie-meteo gateway)",
+                    "domain": "weather",
+                    "reason": self.radar_half_hour_off_reason,
+                }
+            )
         if self.meteofrance_shortterm is None:
             off.append(
                 {
@@ -1097,13 +1143,34 @@ class AggregatorService:
         utc_offset_s: Optional[int] = None,
         include_hourly: bool = False,
         elevation_m: Optional[int] = None,
+        half_hour: bool = True,
     ) -> tuple[Optional[dict[str, Any]], bool]:
         """The weather of a GPS point (``_fetch_weather_sources``), with the rain of the next hour from Météo-France PIAF when
-        the gateway is configured and answers for the point (``_with_piaf_rain``)."""
+        the gateway is configured and answers for the point (``_with_piaf_rain``), and in Martinique and Guadeloupe the rain of
+        the next half hour from Météo-France's radar extended by the gateway (``_with_radar_half_hour``) unless ``half_hour`` is
+        false (the zones of ``/v1/dashboard``, whose screens read four quarter-hours of the weather provider)."""
         bundle, fallback_used = await self._fetch_weather_sources(
             lat, lon, utc_offset_s, include_hourly=include_hourly, elevation_m=elevation_m
         )
-        return await self._with_piaf_rain(bundle, lat, lon), fallback_used
+        bundle = await self._with_piaf_rain(bundle, lat, lon)
+        return (await self._with_radar_half_hour(bundle, lat, lon) if half_hour else bundle), fallback_used
+
+    async def _with_radar_half_hour(self, bundle: Optional[dict[str, Any]], lat: float, lon: float) -> Optional[dict[str, Any]]:
+        """``bundle`` with the rain of the next half hour from Météo-France's radar extended by the gateway (``rain_half_hour``,
+        six 5-minute rates from the end of the latest image) and its credit; ``bundle`` unchanged outside the islands or when
+        the gateway gives no full half hour.
+
+        ``rain_nowcast`` then gives the half hour instead of the rain of the hour of the weather provider (a model there). A
+        point with no weather at all stays without weather, as with PIAF."""
+        if bundle is None or self.radar_half_hour is None:
+            return bundle
+        half_hour = await self.radar_half_hour.rain_next_half_hour(lat, lon)
+        if half_hour is None:
+            return bundle
+        out = dict(bundle)
+        out["rain_half_hour"] = half_hour
+        out["attribution"] = merge_credits(bundle.get("attribution"), credit_text(*RAIN_RADAR_HALF_HOUR))
+        return out
 
     async def _with_piaf_rain(self, bundle: Optional[dict[str, Any]], lat: float, lon: float) -> Optional[dict[str, Any]]:
         """``bundle`` with its rain of the next hour taken from PIAF: the four 15-minute amounts (``rain_next_60m``), their start
@@ -2097,7 +2164,7 @@ class AggregatorService:
 
         weather_tasks = [
             self.fetch_weather_with_fallback(
-                float(z["lat"]), float(z["lon"]), utc_offset_s=int(z["utc_offset_s"])
+                float(z["lat"]), float(z["lon"]), utc_offset_s=int(z["utc_offset_s"]), half_hour=False
             )
             for z in zones_cfg
         ]

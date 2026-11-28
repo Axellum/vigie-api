@@ -355,6 +355,18 @@ COMMERCIAL_USE: dict[str, CommercialUse] = {
             "2026-11-18",
         ),
         CommercialUse(
+            "meteofrance_radar_nowcast",
+            "allowed",
+            "The radar mosaic of the 'meteofrance_radar' entry (Licence Ouverte 2.0, as the 'Package Radar' dataset states it; not read "
+            "again for this entry). The rain of the next 30 minutes is Vigie's own calculation from it, credited as such, so that it is "
+            "not taken for a Météo-France forecast; the latest image it starts from is named by its time.",
+            (
+                "https://www.data.gouv.fr/datasets/package-radar/informations",
+                "https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
+            ),
+            "2026-11-18",
+        ),
+        CommercialUse(
             "meteofrance_overseas",
             "allowed",
             "Licence Ouverte 2.0 (Etalab), as the licence document of the PaquetAROME-OM API on Météo-France's portal states it (read on 2026-11-18): "

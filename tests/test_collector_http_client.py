@@ -33,6 +33,7 @@ from app.collectors.meteofrance_radar import MeteoFranceRadarCollector
 from app.collectors.meteofrance_shortterm import MeteoFranceShortTermCollector
 from app.collectors.meteofrance_station_daily import MeteoFranceStationDailyCollector
 from app.collectors.meteofrance_weather import MeteoFranceWeatherCollector
+from app.collectors.radar_half_hour import RadarHalfHourCollector
 from app.collectors.surf import SurfForecastCollector
 from app.collectors.weather import DEFAULT_OPEN_METEO_FORECAST_URL, OpenMeteoCollector
 from app.services.storage_wal import SQLiteWALStorage
@@ -159,6 +160,7 @@ async def test_a_timeout_object_is_kept_as_it_is(transports: list[dict[str, Any]
         lambda: MeteoFranceWeatherCollector("http://gateway.test"),
         lambda: MeteoFranceOverseasCollector("http://gateway.test"),
         lambda: MeteoFranceRadarCollector("http://gateway.test"),
+        lambda: RadarHalfHourCollector("http://gateway.test"),
         lambda: MeteoFranceShortTermCollector("http://gateway.test"),
         lambda: MeteoFranceEnsembleCollector("http://gateway.test"),
         lambda: MeteoFranceStationDailyCollector("http://gateway.test"),

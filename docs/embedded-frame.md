@@ -147,6 +147,11 @@ rain of the frame (this line and `ZONE` fields 16 to 18) never comes from the Ra
 The format is the same with both sources. The field is empty when the nowcast is unknown (same
 condition as `ZONE` field 16).
 
+In Martinique and Guadeloupe `GET /v1/point` gives only the next half hour (Météo-France's radar
+extended by Vigie, `rain_nowcast.horizon_minutes` 30, ADR 0050): the frame has no hour of rain
+for such a GPS point, so its `RAIN5M` and `ZONE` fields 16 to 18 are **empty** (unknown), never an
+hour completed with dry steps. The watched zones keep the rain of their weather provider.
+
 **Times of the steps.** The frame does not carry them: `ZONE` field 16 is computed from them by
 this API (the JSON answers give them: `rain_nowcast.start_utc` of `GET /v1/point`,
 `rain_next_60m_start_utc` of the zones). They differ between the two sources:

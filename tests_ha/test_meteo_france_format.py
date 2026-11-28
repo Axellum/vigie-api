@@ -188,6 +188,14 @@ def test_a_step_unknown_or_no_start_makes_no_hour() -> None:
     assert one_hour_forecast(None, None) is None
 
 
+def test_a_half_hour_makes_no_hour_of_meteo_france() -> None:
+    """The radar extended by Vigie (Martinique, Guadeloupe) covers 30 minutes: the last three parts of the hour are not known, so
+    the cards get no hour rather than an hour whose end is made up dry."""
+    point = deepcopy(recorded("point_tokyo_2026-11-22.json"))
+    point["rain_nowcast"].update({"start_utc": 1795784400, **{"horizon_minutes": 30, "interval_minutes": 15, "mm_per_step": [0.65, 0.42], "rate_5m_mm_h": [0.0, 2.8, 5.04, 5.04, 0.0, 0.0]}})
+    assert one_hour_forecast(point, rain_slots(point)) is None
+
+
 def test_a_dry_hour_has_no_next_rain() -> None:
     assert next_rain_at(1795784400, {"0 min": "Temps sec", "15 min": "Temps sec"}) is None
 
