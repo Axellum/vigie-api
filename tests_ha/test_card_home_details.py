@@ -384,3 +384,35 @@ def test_light_amounts_make_a_light_rain() -> None:
     """0.1 mm a quarter hour is 0.4 mm/h: the rain of these quarter hours is light."""
     details = text(render(with_amounts(ANGOULEME, {4: 0.1, 5: 0.1, 7: 0.1, 8: 0.1, 9: 0.1}))["details"])
     assert "Pluie faible" in details
+
+
+def test_a_dry_hour_before_a_rain_of_arome_pi_says_when_it_comes_and_how_much() -> None:
+    """Angoulême in the evening: no rain in the hour; AROME-PI rains at its 5th and 6th quarter hours (22:30 to 23:00)."""
+    home = render(with_amounts(ANGOULEME, {4: 0.5, 5: 0.3}))["home"]
+    assert "Pluie à 22 h 30" in text(home) and "0,8 mm jusqu’à 23 h" in text(home)
+    assert "Pas de pluie dans l’heure" not in text(home) and "Prochaine pluie" not in text(home)
+    tile = home[home.index('class="bars"'):home.index('</span>', home.index('class="bars"'))]
+    assert tile.count("<i ") == 19  # a bar per quarter hour of AROME-PI, up to its six hours
+    english = text(render(with_amounts(ANGOULEME, {4: 0.5, 5: 0.3}), lang="en")["home"])
+    assert "Rain at 22:30" in english and "0.8 mm until 23:00" in english
+
+
+def test_a_snow_of_arome_pi_is_said_as_snow() -> None:
+    point = with_amounts(ANGOULEME, {4: 0.5, 5: 0.3}, "snow")
+    assert "Neige à 22 h 30" in text(render(point)["home"])
+
+
+def test_a_rain_within_the_hour_adds_the_amount_of_arome_pi() -> None:
+    point = with_amounts(ANGOULEME, {4: 0.5, 5: 0.3})
+    point["rain_nowcast"].update({"rate_5m_mm_h": [0.0, 0.0, 1.2, 2.0] + [0.0] * 8, "start_utc": EVENING - EVENING % 300})
+    home = text(render(point)["home"])
+    assert "Pluie dans 10 min" in home and "· 0,8 mm" in home
+
+
+def test_without_the_amounts_or_without_rain_in_six_hours_the_tile_is_the_one_of_before() -> None:
+    assert "Pas de pluie dans l’heure" in text(render(ANGOULEME)["home"])  # an API from before the amounts
+    dry = with_amounts(ANGOULEME, {})
+    for step in dry["short_term"]["steps"]:
+        step["precipitation"] = "none"
+    home = text(render(dry)["home"])
+    assert "Pas de pluie dans l’heure" in home and "Pluie à" not in home
