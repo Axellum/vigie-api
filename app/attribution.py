@@ -249,6 +249,20 @@ CREDITS: dict[str, Credit] = {
             "ours",
         ),
         Credit(
+            "ign_bdtopo",
+            "IGN, BD TOPO (beaches, lifts and coastline)",
+            "Beaches, lifts and coastline: IGN, BD TOPO, read through the Géoplateforme (data.geopf.fr) on 2026-11-28, Licence Ouverte "
+            "2.0; whether a beach is by the sea, the lifts of each ski area and its lowest and highest points worked out by Vigie",
+            "ours",
+        ),
+        Credit(
+            "osm_beaches_ski",
+            "OpenStreetMap (beaches and ski areas)",
+            "Beaches and ski areas: © OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright); merged with the "
+            "IGN's beaches by Vigie",
+            "ours",
+        ),
+        Credit(
             "candhis_stations",
             "CANDHIS (Cerema), list of the wave buoys",
             "Source: Candhis, Cerema (Licence Ouverte 2.0), list of the stations of 2024-12-03; the distances to the surf spots are "

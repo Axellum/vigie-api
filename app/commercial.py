@@ -544,6 +544,22 @@ COMMERCIAL_USE: dict[str, CommercialUse] = {
             "2026-11-08",
         ),
         CommercialUse(
+            "ign_bdtopo",
+            "allowed",
+            "Licence Ouverte 2.0 (`lov2`, the BD TOPO page of data.gouv.fr read on 2026-11-28): any use, commercial included, with the "
+            "source and the date of the data. The terms of use of the Géoplateforme services were not read.",
+            ("https://www.data.gouv.fr/datasets/bd-topo-r", "https://www.etalab.gouv.fr/licence-ouverte-open-licence/"),
+            "2026-11-28",
+        ),
+        CommercialUse(
+            "osm_beaches_ski",
+            "allowed",
+            "ODbL 1.0: any use, with the credit, and a database made from it is shared under the ODbL too (the beach and ski area files "
+            "are).",
+            ("https://www.openstreetmap.org/copyright", "https://opendatacommons.org/licenses/odbl/1-0/"),
+            "2026-11-28",
+        ),
+        CommercialUse(
             "candhis_stations",
             "allowed",
             "Licence Ouverte 2.0 (the dataset page of data.gouv.fr and the Candhis terms, `01_Utilisation.fr.pdf` read on 2026-10-28): any use, "
