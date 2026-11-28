@@ -206,6 +206,20 @@ def test_the_bundle_takes_the_models_days_and_completes_them_with_the_public_one
     assert bundle["hourly_cloud_cover"]
 
 
+def test_in_the_afternoon_today_comes_from_the_public_days_when_the_model_no_longer_covers_it() -> None:
+    # The series starts at 14:00 at the place: today has 10 hours left, tomorrow its 24. The model gives tomorrow; today is the public
+    # day's, not dropped as yesterday's; the day before today is still dropped.
+    start = local_midnight_hour()
+    raw = parse_gateway_overseas(payload([hour(start + 13 + i, temp=20.0 + i) for i in range(11 + 24)]))
+    bundle = merge_overseas_bundle(raw, public_daily(), NOW + 3600 * (start + 13))
+    assert bundle is not None
+    days = bundle["daily_10d"]
+    today = (datetime.fromtimestamp(NOW + 3600 * (start + 13), tz=timezone.utc) + timedelta(seconds=OFFSET)).date()
+    assert days[0].date == today.isoformat() and days[0].tmax == 31.0  # the public day (n = 0), not dropped
+    assert days[1].date == (today + timedelta(days=1)).isoformat() and days[1].tmin == 31.0  # the model's full day
+    assert all(day.date >= today.isoformat() for day in days)
+
+
 def test_without_the_public_part_the_bundle_has_the_models_days_only_and_no_open_meteo_credit() -> None:
     start = local_midnight_hour()
     raw = parse_gateway_overseas(payload([hour(start + i) for i in range(24)]))
