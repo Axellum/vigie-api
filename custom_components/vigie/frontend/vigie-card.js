@@ -1669,8 +1669,9 @@ function beachHours(c, B) {
 const extremesOf = (B) => (Array.isArray(B?.activities?.tide?.extremes) ? B.activities.tide.extremes : [])
   .filter((e) => e && num(e.time_utc) && (e.kind === 'high' || e.kind === 'low')).sort((a, b) => a.time_utc - b.time_utc);
 
-// The name, the tide (rising or falling, the next high or low water, the coefficient where there is one) and the water.
-function beachHead(c, B, name, H0, id = null) {
+// The name, the tide (rising or falling, the next high or low water, the coefficient where there is one) and the water. The star
+// of the beach is in its tab (`pageSea`): beside the water, it cut "Plage de la Côte des Basques" on a phone (2026-11-28).
+function beachHead(c, B, name, H0) {
   const next = extremesOf(B).find((e) => e.time_utc > c.now);
   const trend = H0?.tide?.trend === 'rising' || H0?.tide?.trend === 'falling' ? H0.tide.trend : next ? (next.kind === 'high' ? 'rising' : 'falling') : null;
   const parts = [];
@@ -1680,8 +1681,7 @@ function beachHead(c, B, name, H0, id = null) {
   if (coefs.length) parts.push(c.t('coef', { c: [...coefs].sort((a, b) => Math.abs(a.brest_high_water_utc - c.now) - Math.abs(b.brest_high_water_utc - c.now))[0].value }));
   const sst = B?.water?.sea_surface_temperature_c;
   const water = num(sst) ? `<div class="beau"><small>${c.t('water')}</small><b>${c.fmt(sst)}°</b></div>` : '';
-  const keep = c.keptReady && id ? keepButton(c, id, true) : ''; // the star of the Map page, kept or not
-  return `<div class="bh"><div class="bht"><b>${esc(name)}</b>${parts.length ? `<span>${parts.join(' · ')}</span>` : ''}</div>${water}${keep}</div>`;
+  return `<div class="bh"><div class="bht"><b>${esc(name)}</b>${parts.length ? `<span>${parts.join(' · ')}</span>` : ''}</div>${water}</div>`;
 }
 
 // The six tiles: what the sea, the swell and the wind do in the hour under way, then the baïnes, the class of the water and the
@@ -1801,7 +1801,13 @@ function pageSea(c) {
   if (!list.length || c.beachError === 'unknown_command' || (!chosen && !ready)) return pageSeaHome(c);
   const i = clamp(c.config._beach || 0, 0, list.length - 1), name = (ready && B.spot?.name) || beachName(c, list[i], i);
   const chipName = (x, j) => (j === i && ready && B.spot?.name ? shortBeach(B.spot.name) : shortBeach(x.name)) || c.t('beach_n', { n: j + 1 });
-  const tabs = (cut = 0) => (list.length > 1 ? `<div class="schs" role="tablist">${list.map((x, j) => `<button role="tab" aria-selected="${j === i}" class="sch${j === i ? ' on' : ''}" data-beach="${j}"${cut ? ` style="padding-block:${5 - cut}px"` : ''}>${esc(chipName(x, j))}</button>`).join('')}</div>` : '');
+  // The tabs of the beaches. The tab of the one shown carries its star (sketch B "dans l'onglet", chosen on 2026-11-28): one pill
+  // of two buttons, as high as the other tabs. In the head of the beach, beside the water, the star cut a long name on a phone
+  // and on a wide card (job "fit"). With the star, a beach alone has its tab too.
+  const starred = !!(c.keptReady && list[i]?.id);
+  const tab = (x, j, cut) => `<button role="tab" aria-selected="${j === i}" class="sch${j === i ? ' on' : ''}" data-beach="${j}"${cut ? ` style="padding-block:${5 - cut}px"` : ''}>${esc(chipName(x, j))}</button>`;
+  const tabs = (cut = 0) => (list.length > 1 || starred ? `<div class="schs" role="tablist">${list.map((x, j) => (j === i && starred
+    ? `<span class="schx">${tab(x, j, cut)}${keepButton(c, x.id, true)}</span>` : tab(x, j, cut))).join('')}</div>` : '');
   if (!ready) {
     const chips = tabs();
     const words = c.beachError || B ? c.t('error') : c.t('loading');
@@ -1822,7 +1828,7 @@ function pageSea(c) {
   const gapCut = clamp(Math.ceil(over / 5), 0, 2);
   over -= gapCut * 5;
   const gap = 8 - gapCut;
-  const tabCut = list.length > 1 ? clamp(Math.ceil(over / 2), 0, 3) : 0;
+  const tabCut = list.length > 1 || starred ? clamp(Math.ceil(over / 2), 0, 3) : 0;
   over -= tabCut * 2;
   const tilePad = 6 - clamp(Math.ceil(over / 4), 0, 2);  // two rows of tiles: 4 px for each px of padding
   const chips = tabs(tabCut);
@@ -1834,7 +1840,7 @@ function pageSea(c) {
   const credit = foot(c, names);
   c.beachTilesAt = (level) => beachTiles(c, B, H0, level, tilePad);  // drawn again by the card when a word of the tiles is cut
   const tiles = beachTiles(c, B, H0, c.tilesLevel || 0, tilePad);
-  const left = (w) => beachHead(c, B, name, H0, list[i]?.id) + tiles + beachActivities(c, B, w, rowH);
+  const left = (w) => beachHead(c, B, name, H0) + tiles + beachActivities(c, B, w, rowH);
   const right = (w) => beachTide(c, B, w, tideH) + beachTable(c, B, cellH);
   if (c.wide) {
     const half = Math.floor((c.W - 28) / 2);
@@ -2417,6 +2423,12 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .sch{border:1.5px solid var(--vc-filet);border-radius:999px;padding:5px 13px;font-size:14px;font-weight:700;color:var(--vc-t2);white-space:nowrap}
 .sch.on{border-color:var(--vc-accent);color:var(--vc-accent);background:color-mix(in srgb,var(--vc-accent) 14%,transparent)}
 .sch:focus-visible{outline:2px solid var(--vc-accent);outline-offset:2px}
+/* the tab of the beach shown and its star: one pill, whose star stretches to the height of the tab (the tabs give back their
+   padding on a phone, see pageSea) */
+.schx{display:inline-flex;align-items:stretch;border:1.5px solid var(--vc-accent);border-radius:999px;background:color-mix(in srgb,var(--vc-accent) 14%,transparent)}
+.schx .sch{border:0;background:none;padding-right:4px}
+.bstar{width:26px;margin-right:3px;border-radius:999px;display:grid;place-items:center;flex:none}
+.bstar:focus-visible{outline:2px solid var(--vc-accent);outline-offset:-2px}
 .mth{display:flex;align-items:baseline;gap:10px;min-width:0}
 .mth b{font-size:22px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mth span{font-size:13px;color:var(--vc-t3);white-space:nowrap;margin-left:auto}
@@ -2515,7 +2527,6 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .keep[disabled],.bstar[disabled]{opacity:.45;cursor:default}
 .carte-msg{position:absolute;inset:0;z-index:4;display:grid;place-items:center;padding:16px;text-align:center;color:var(--vc-t3);font-size:14px;pointer-events:none}
 .carte-zone .maplibregl-ctrl-attrib{font-size:10px}
-.bstar{width:34px;height:34px;border-radius:50%;border:1.5px solid var(--vc-filet);display:grid;place-items:center;flex:none}
 /* the weather of the towns: the pills of the home map of the website (vigie-web MapView.svelte), its bar of moments */
 .carte-towns{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:1}
 .vigie-town{position:absolute;left:0;top:0;pointer-events:auto;display:flex;flex-direction:column;align-items:center;gap:1px;color:var(--s-ink);font-size:12px;font-weight:600;line-height:1;text-align:center}
@@ -2668,13 +2679,13 @@ function placesOf(answer) {
     .map((p) => ({ id: p[i], type: p[t], lat: p[la], lon: p[lo], name: text(p, n), near: text(p, ne), quality: text(p, q) }));
 }
 
-// The button of the star: with its words in a sheet, alone in the head of a beach of the Sea page. Disabled when six beaches are
-// kept already, with the reason in its title.
+// The button of the star: with its words in a sheet, alone in the tab of the beach shown on the Sea page. Disabled when six
+// beaches are kept already, with the reason in its title.
 function keepButton(c, id, alone = false) {
   const P = c.P, kept = keptOf(c.config), on = kept.includes(id), full = !on && kept.length >= MAX_BEACHES;
   const words = c.t(on ? 'mp_kept' : 'mp_keep'), why = full ? c.t('mp_full') : c.t(on ? 'mp_unkeep_help' : 'mp_keep_help');
   return `<button class="${alone ? 'bstar' : 'keep'}${on ? ' on' : ''}" data-keep="${esc(id)}" aria-pressed="${on}" title="${esc(why)}"` +
-    `${alone ? ` aria-label="${esc(why)}"` : ''}${full ? ' disabled' : ''}>${star(on, alone ? 18 : 16, P.jaune, P.t2)}${alone ? '' : `<span>${words}</span>`}</button>`;
+    `${alone ? ` aria-label="${esc(why)}"` : ''}${full ? ' disabled' : ''}>${star(on, 16, P.jaune, P.t2)}${alone ? '' : `<span>${words}</span>`}</button>`;
 }
 
 // The hour of a spot in its sheet: its time, the swell, the wind and the tide. `short`: without the words, when the line was
