@@ -30,7 +30,7 @@ from app.models.climate import ClimateNormalsResponse
 from app.models.earthquakes import EarthquakesResponse
 from app.models.forest_fire import ForestFireResponse
 from app.models.prealert import PrealertResponse
-from app.models.schemas import PointResponse, SeverityLevel
+from app.models.schemas import PointResponse, PointsResponse, SeverityLevel
 from app.models.sea_places import PlaceList
 from app.models.stations import StationWindMap
 from app.models.surf import SurfForecast, SurfOverview, SurfSpots
@@ -46,6 +46,7 @@ PREALERT_FIXTURES = sorted((ROOT / "tests_ha" / "fixtures").glob("prealert_*.jso
 # The answers the option "Weather and card" reads, by the model of their route.
 WEATHER_MODELS: dict[str, type[BaseModel]] = {
     "point_": PointResponse,
+    "points_": PointsResponse,
     "tides_": TidesResponse,
     "normals_": ClimateNormalsResponse,
     "stationwind_": StationWindMap,

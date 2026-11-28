@@ -21,6 +21,9 @@ card's demand, and kept for 30 minutes.
 - ``vigie/card/favorites``: the beaches kept for the Sea page of an entry (``favorites.py``), ``null`` until some are kept;
   ``vigie/card/favorites/set`` keeps a new list (``spots``, at most ``MAX_BEACHES`` spots of the instance), and
   ``vigie/card/favorites/subscribe`` sends the list at once, then each time it changes, so every open card follows a star.
+- ``vigie/card/towns``: the weather of the towns the Map page shows (``at``: 1 to 40 positions ``[lat, lon]``), for the cell of the
+  weather grid of each, in their order (``towns.py``: kept 15 minutes, asked at the pace the public server allows; ``retry_s``
+  says when to ask again for the cells still missing).
 """
 
 from __future__ import annotations
@@ -44,6 +47,7 @@ from .const import (
 )
 from .coordinator import VigieConfigEntry
 from .favorites import favorites_of
+from .towns import PER_REQUEST, towns_reader
 
 # "auto": the nearest spot, only when it is this close to the place (a spot farther away is not "the sea of the place").
 AUTO_SPOT_KM = 20.0
@@ -59,6 +63,7 @@ def async_register_commands(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_mountain)
     websocket_api.async_register_command(hass, ws_map)
     websocket_api.async_register_command(hass, ws_places)
+    websocket_api.async_register_command(hass, ws_towns)
     websocket_api.async_register_command(hass, ws_favorites)
     websocket_api.async_register_command(hass, ws_set_favorites)
     websocket_api.async_register_command(hass, ws_subscribe_favorites)
@@ -164,6 +169,30 @@ async def ws_places(hass: HomeAssistant, connection: websocket_api.ActiveConnect
         connection.send_error(msg["id"], "not_found", NO_WEATHER)
         return
     connection.send_result(msg["id"], await entry.runtime_data.weather.async_places())  # type: ignore[union-attr]
+
+
+_POSITION = vol.All(
+    vol.ExactSequence([vol.All(vol.Coerce(float), vol.Range(min=-90, max=90)), vol.All(vol.Coerce(float), vol.Range(min=-180, max=180))]),
+    vol.Coerce(tuple),
+)
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "vigie/card/towns",
+        vol.Optional("entry_id"): str,
+        vol.Required("at"): vol.All([_POSITION], vol.Length(min=1, max=PER_REQUEST)),
+    }
+)
+@websocket_api.async_response
+async def ws_towns(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """The weather of the towns of the Map page, read through the entry's instance (one reader per instance, ``towns.py``)."""
+    entry = _entry(hass, msg.get("entry_id"))
+    if entry is None or not _with_weather(entry):
+        connection.send_error(msg["id"], "not_found", NO_WEATHER)
+        return
+    answer = await towns_reader(hass, entry.runtime_data.client).read(msg["at"])
+    connection.send_result(msg["id"], {"language": hass.config.language, **answer})
 
 
 @websocket_api.websocket_command({vol.Required("type"): "vigie/card/favorites", vol.Optional("entry_id"): str})

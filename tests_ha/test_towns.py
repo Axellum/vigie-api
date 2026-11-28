@@ -1,0 +1,204 @@
+"""The weather of the towns of the card's Map page (``vigie/card/towns``, ``towns.py``): one request of the instance's
+``/v1/points`` for the cells the screens ask, kept 15 minutes, at the pace the public server allows (3 a minute, 30 an hour).
+
+``points_basque_2026-11-28.json`` is a real answer of the public instance for five cells of the Basque coast."""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import Callable
+from typing import Any
+
+import pytest
+from homeassistant.core import HomeAssistant
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
+from pytest_homeassistant_custom_component.typing import WebSocketGenerator
+
+from custom_components.vigie.api import VigieConnectionError, VigieRateLimitedError
+from custom_components.vigie.towns import FRESH_S, GAP_S, PER_HOUR, RETRY_S, TownsReader, cell_of, town_weather
+
+from .conftest import recorded, setup_entry
+from .payloads import URL
+
+POINTS = recorded("points_basque_2026-11-28.json")
+CELLS = [(p["lat"], p["lon"]) for p in POINTS["places"]]
+
+
+def test_a_position_falls_on_the_cell_of_the_weather_grid() -> None:
+    assert cell_of(43.4832, -1.5586) == (43.5, -1.55)  # Biarritz
+    assert cell_of(43.4929, -1.4748) == (43.5, -1.45)  # Bayonne
+    assert cell_of(-21.1151, 55.5364) == (-21.1, 55.55)
+    assert cell_of(10.0, 179.99) == (10.0, 180.0) and cell_of(10.0, -179.99) == (10.0, -180.0)
+
+
+def test_a_town_keeps_what_the_card_draws() -> None:
+    town = town_weather(POINTS["places"][0])
+    assert town is not None
+    assert set(town) == {"utc_offset_s", "current", "rain_nowcast", "hourly", "daily"}
+    assert town["current"] == {
+        "temp_c": 14.6, "feels_like_c": 14.6, "humidity_pct": 72, "wind_kmh": 1.8, "gust_kmh": 5.0, "wind_deg": 143, "weather_code": 3,
+    }
+    assert town["rain_nowcast"] == {"interval_minutes": 15, "start_utc": 1795880700, "mm_per_step": [0.0] * 4, "rate_5m_mm_h": [0.0] * 12}
+    assert len(town["hourly"]) == 40 and len(town["daily"]) == 4
+    assert town["hourly"][0] == {
+        "time_utc": 1795878000, "temp_c": 14.3, "precipitation_mm": 0.0, "precipitation_probability_pct": None, "wind_kmh": 1.8,
+        "wind_gust_kmh": 4.3, "wind_deg": 259, "cloud_cover_pct": 67, "weather_code": 2, "is_day": True,
+    }
+    assert town["daily"][0] == {"date": "2026-11-28", "code": 3, "tmin": 6.8, "tmax": 15.5, "rain_mm": 0.0, "rain_probability_pct": 0, "wind_max": 15.4}
+    assert town_weather({**POINTS["places"][0], "current": None}) is None
+
+
+class FakeClient:
+    """``/v1/points`` as the instance answers it, or an error; each request kept."""
+
+    base_url = URL
+
+    def __init__(self) -> None:
+        self.asked: list[list[tuple[float, float]]] = []
+        self.error: Exception | None = None
+
+    async def points(self, places: list[tuple[float, float]], *, hours: int, days: int) -> Any:
+        assert (hours, days) == (40, 4)
+        self.asked.append(list(places))
+        await asyncio.sleep(0)
+        if self.error:
+            raise self.error
+        by_cell = {(p["lat"], p["lon"]): p for p in POINTS["places"]}
+        return {**POINTS, "places": [by_cell.get(cell, {**POINTS["places"][0], "lat": cell[0], "lon": cell[1]}) for cell in places]}
+
+
+class Clock:
+    def __init__(self) -> None:
+        self.now = 1000.0
+
+    def __call__(self) -> float:
+        return self.now
+
+
+@pytest.fixture
+def reader() -> tuple[TownsReader, FakeClient, Clock]:
+    client, clock = FakeClient(), Clock()
+    return TownsReader(client, clock), client, clock  # type: ignore[arg-type]
+
+
+async def test_the_towns_of_a_view_in_one_request_then_kept(reader: tuple[TownsReader, FakeClient, Clock]) -> None:
+    towns, client, clock = reader
+    answer = await towns.read([(43.4832, -1.5586), (43.4929, -1.4748), (43.49, -1.56)])  # two towns of one cell
+    assert client.asked == [[(43.5, -1.55), (43.5, -1.45)]]
+    assert [(t["lat"], t["lon"]) for t in answer["towns"]] == [(43.5, -1.55), (43.5, -1.45)]
+    assert all(t["weather"]["current"]["temp_c"] for t in answer["towns"])
+    assert answer["retry_s"] == FRESH_S and answer["paused"] is False and answer["attribution"].startswith("Source: Météo-France")
+    clock.now += FRESH_S - 1
+    await towns.read([(43.5, -1.55)])
+    assert len(client.asked) == 1  # still fresh
+    clock.now += 1
+    await towns.read([(43.5, -1.55)])
+    assert client.asked[-1] == [(43.5, -1.55)]
+
+
+async def test_a_screen_that_asks_too_soon_gets_what_is_kept_and_when_to_ask_again(reader: tuple[TownsReader, FakeClient, Clock]) -> None:
+    towns, client, clock = reader
+    await towns.read(CELLS[:2])
+    clock.now += 5
+    answer = await towns.read(CELLS)  # three new cells, 5 s after a request
+    assert len(client.asked) == 1
+    assert [t["weather"] is not None for t in answer["towns"]] == [True, True, False, False, False]
+    assert answer["retry_s"] == GAP_S - 5 and answer["paused"] is False
+    clock.now += GAP_S - 5
+    answer = await towns.read(CELLS)
+    assert client.asked[-1] == CELLS[2:]  # only the missing ones
+    assert all(t["weather"] for t in answer["towns"]) and answer["retry_s"] == FRESH_S - GAP_S  # the first two, read 21 s before
+
+
+async def test_the_share_of_the_hour_is_never_passed(reader: tuple[TownsReader, FakeClient, Clock]) -> None:
+    towns, client, clock = reader
+    first = clock.now
+    for i in range(PER_HOUR):
+        await towns.read([(40.0 + i * 0.1, 0.0)])
+        clock.now += GAP_S
+    answer = await towns.read([(50.0, 0.0)])
+    assert len(client.asked) == PER_HOUR
+    assert answer["paused"] is True and answer["retry_s"] == round(first + 3600 - clock.now)
+    clock.now = first + 3600
+    answer = await towns.read([(50.0, 0.0)])
+    assert len(client.asked) == PER_HOUR + 1 and answer["paused"] is False
+
+
+async def test_a_429_waits_for_its_retry_after(reader: tuple[TownsReader, FakeClient, Clock]) -> None:
+    towns, client, clock = reader
+    client.error = VigieRateLimitedError("/v1/points: HTTP 429", 120)
+    answer = await towns.read(CELLS[:1])
+    assert answer["towns"][0]["weather"] is None and answer["retry_s"] == 120
+    client.error = None
+    clock.now += 119
+    await towns.read(CELLS[:1])
+    assert len(client.asked) == 1
+    clock.now += 1
+    answer = await towns.read(CELLS[:1])
+    assert len(client.asked) == 2 and answer["towns"][0]["weather"] is not None
+
+
+async def test_a_failed_request_keeps_what_was_read_and_tries_again_a_minute_later(reader: tuple[TownsReader, FakeClient, Clock]) -> None:
+    towns, client, clock = reader
+    await towns.read(CELLS[:1])
+    clock.now += FRESH_S
+    client.error = VigieConnectionError("/v1/points: TimeoutError")
+    answer = await towns.read(CELLS[:1])
+    assert answer["towns"][0]["weather"] is not None and answer["retry_s"] == RETRY_S
+    client.error = None
+    clock.now += RETRY_S
+    await towns.read(CELLS[:1])
+    assert len(client.asked) == 3
+
+
+async def test_two_screens_at_once_make_one_request(reader: tuple[TownsReader, FakeClient, Clock]) -> None:
+    towns, client, _ = reader
+    one, two = await asyncio.gather(towns.read(CELLS), towns.read(CELLS))
+    assert len(client.asked) == 1
+    assert one["towns"] == two["towns"] and all(t["weather"] for t in two["towns"])
+
+
+async def test_a_place_the_api_could_not_read_is_asked_again_after_a_minute(reader: tuple[TownsReader, FakeClient, Clock]) -> None:
+    towns, client, clock = reader
+
+    async def unread(places: list[tuple[float, float]], *, hours: int, days: int) -> Any:
+        client.asked.append(list(places))
+        return {**POINTS, "places": [{**POINTS["places"][0], "current": None, "hourly": [], "daily": []}]}
+
+    client.points = unread  # type: ignore[method-assign]
+    answer = await towns.read(CELLS[:1])
+    assert answer["towns"][0]["weather"] is None and answer["retry_s"] == RETRY_S
+    clock.now += RETRY_S
+    await towns.read(CELLS[:1])
+    assert len(client.asked) == 2
+
+
+@pytest.fixture
+async def biarritz(hass: HomeAssistant, mock_instance: Callable[..., None], biarritz_entry: MockConfigEntry, no_stream: None) -> MockConfigEntry:
+    mock_instance()
+    await setup_entry(hass, biarritz_entry)
+    return biarritz_entry
+
+
+async def test_the_card_asks_the_towns_through_home_assistant(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator, aioclient_mock: AiohttpClientMocker, biarritz: MockConfigEntry
+) -> None:
+    aioclient_mock.get(f"{URL}/v1/points", json=POINTS)
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": "vigie/card/towns", "at": [list(cell) for cell in CELLS]})
+    reply = await client.receive_json()
+    assert reply["success"], reply
+    result = reply["result"]
+    assert [(t["lat"], t["lon"]) for t in result["towns"]] == CELLS
+    assert result["towns"][0]["weather"]["current"]["temp_c"] == 14.6 and result["language"] == hass.config.language
+    asked = [call for call in aioclient_mock.mock_calls if call[1].path == "/v1/points"]
+    assert len(asked) == 1
+    assert asked[0][1].query.getall("at") == [f"{lat:.4f},{lon:.4f}" for lat, lon in CELLS]
+    assert asked[0][1].query["hours"] == "40" and asked[0][1].query["days"] == "4"
+    await client.send_json_auto_id({"type": "vigie/card/towns", "at": [[43.5, -1.55]] * 41})
+    reply = await client.receive_json()
+    assert not reply["success"] and reply["error"]["code"] == "invalid_format"
+    await client.send_json_auto_id({"type": "vigie/card/towns", "at": [[95, 0]]})
+    reply = await client.receive_json()
+    assert not reply["success"] and reply["error"]["code"] == "invalid_format"

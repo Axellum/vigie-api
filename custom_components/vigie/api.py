@@ -12,6 +12,7 @@ from .const import (
     EARTHQUAKES_TIMEOUT_S,
     HEALTH_TIMEOUT_S,
     POINT_DEVICE_TYPE,
+    POINTS_TIMEOUT_S,
     PREALERT_TIMEOUT_S,
     STREAM_HEARTBEAT_S,
     VIGILANCES_TIMEOUT_S,
@@ -28,6 +29,8 @@ POINT_PATH = "/v1/point"
 TIDES_PATH = "/v1/tides"
 NORMALS_PATH = "/v1/climate/normals"
 STATION_WIND_PATH = "/v1/stations/wind"
+# The weather of the towns of the card's Map page, 40 places a request (ADR 0047 of the API).
+POINTS_PATH = "/v1/points"
 SPOTS_PATH = "/v1/surf/spots"
 ACTIVITIES_PATH = "/v1/activities"
 FOREST_FIRE_PATH = "/v1/forest-fire"
@@ -55,8 +58,24 @@ class VigieResponseError(VigieError):
     """The instance answered, but not with what a Vigie API says."""
 
 
+class VigieRateLimitedError(VigieResponseError):
+    """The instance (or the server in front of it) asks to wait: HTTP 429, with the seconds of its ``Retry-After`` if it said."""
+
+    def __init__(self, message: str, retry_after_s: float | None) -> None:
+        super().__init__(message)
+        self.retry_after_s = retry_after_s
+
+
 class VigieNotFoundError(VigieResponseError):
     """The instance answered 404: for a place, nothing of that kind there (no tide inland), or a route it does not have."""
+
+
+def _seconds(value: str | None) -> float | None:
+    """The seconds of a ``Retry-After`` given in seconds; ``None`` for a date or nothing."""
+    try:
+        return max(0.0, float(value)) if value else None
+    except ValueError:
+        return None
 
 
 def normalize_url(raw: str) -> str:
@@ -93,12 +112,14 @@ class VigieClient:
         """The address of the instance, without a trailing slash."""
         return self._base_url
 
-    async def _get_json(self, path: str, params: dict[str, str] | None, timeout_s: float) -> Any:
+    async def _get_json(self, path: str, params: dict[str, str] | list[tuple[str, str]] | None, timeout_s: float) -> Any:
         url = f"{self._base_url}{path}"
         try:
             async with self._session.get(url, params=params, timeout=aiohttp.ClientTimeout(total=timeout_s)) as response:
                 if response.status == 404:
                     raise VigieNotFoundError(f"{path}: HTTP 404: nothing there, or the instance is too old for this route")
+                if response.status == 429:
+                    raise VigieRateLimitedError(f"{path}: HTTP 429: asked too often", _seconds(response.headers.get("Retry-After")))
                 if 400 <= response.status < 500:
                     raise VigieResponseError(f"{path}: HTTP {response.status}: this is not a Vigie API, or it is too old for this route")
                 response.raise_for_status()
@@ -160,6 +181,11 @@ class VigieClient:
         if elevation_m is not None:
             params["elevation"] = str(elevation_m)
         return await self._get_json(POINT_PATH, params, WEATHER_TIMEOUT_S)
+
+    async def points(self, places: list[tuple[float, float]], *, hours: int, days: int) -> Any:
+        """``GET /v1/points``: the weather of 1 to 40 places at once, in the order given (its ADR 0047)."""
+        params = [("at", f"{lat:.4f},{lon:.4f}") for lat, lon in places] + [("hours", str(hours)), ("days", str(days))]
+        return await self._get_json(POINTS_PATH, params, POINTS_TIMEOUT_S)
 
     async def tides(self, lat: float, lon: float) -> Any:
         """``GET /v1/tides`` at a point. Inland the instance answers 404 (``VigieNotFoundError``)."""
