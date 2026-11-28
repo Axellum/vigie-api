@@ -77,6 +77,9 @@ const TEXT = {
     mp_no_verdict: 'non évalué', mp_near: 'près de {n}', mp_place_note: 'Un lieu de la côte, sans prévision.', pl_port: 'Port', pl_slipway: 'Cale de mise à l’eau',
     pl_anchorage: 'Mouillage', pl_dive: 'Site de plongée', pl_bathing: 'Site de baignade', mp_loading: 'Chargement de la carte…',
     mp_no_gl: 'Carte indisponible sur cet appareil', mp_error: 'La carte ne s’est pas chargée.',
+    mp_layers: 'Calques', mp_l_towns: 'Météo des villes', mp_towns_paused: 'En pause : le serveur public limite les lectures de l’heure.',
+    mp_moment: 'Échéance', mp_now: 'Maintenant', mp_tomorrow: 'Demain {h}', mp_town_now: 'Maintenant · {t}', mp_today: 'Aujourd’hui',
+    mp_dry: 'sec', mp_humidity: 'humidité {n}&nbsp;%', mp_rain_mm: 'pluie {v} mm',
     station_n: 'Station {n}', mtn_now: 'en ce moment', mtn_from: 'dès {t}', mtn_snow_down: 'Neige {w} jusqu’au pied',
     mtn_snow_top: 'Neige {w} en haut, pluie en bas', mtn_rain: 'Pluie {w} jusqu’en haut', mtn_snow: 'Neige {w}', mtn_rain_only: 'Pluie {w}',
     mtn_dry: 'Sec pour 24&nbsp;h', mtn_fine: 'grand beau {d}', iso0: 'Iso 0', iso_up: 'jusqu’à {v} {d}', iso_down: 'descend à {v} {d}',
@@ -179,6 +182,9 @@ const TEXT = {
     mp_no_verdict: 'not rated', mp_near: 'near {n}', mp_place_note: 'A place of the coast, without a forecast.', pl_port: 'Port', pl_slipway: 'Slipway',
     pl_anchorage: 'Anchorage', pl_dive: 'Dive site', pl_bathing: 'Bathing site', mp_loading: 'Loading the map…',
     mp_no_gl: 'Map not available on this device', mp_error: 'The map did not load.',
+    mp_layers: 'Layers', mp_l_towns: 'Weather in towns', mp_towns_paused: 'Paused: the public server limits the reads of the hour.',
+    mp_moment: 'Time', mp_now: 'Now', mp_tomorrow: 'Tomorrow {h}', mp_town_now: 'Now · {t}', mp_today: 'Today',
+    mp_dry: 'dry', mp_humidity: 'humidity {n}&nbsp;%', mp_rain_mm: 'rain {v} mm',
     station_n: 'Station {n}', mtn_now: 'now', mtn_from: 'from {t}', mtn_snow_down: 'Snow {w}, down to the base',
     mtn_snow_top: 'Snow {w} up high, rain at the base', mtn_rain: 'Rain {w}, up to the top', mtn_snow: 'Snow {w}', mtn_rain_only: 'Rain {w}',
     mtn_dry: 'Dry for 24&nbsp;h', mtn_fine: 'sunny {d}', iso0: 'Freezing level', iso_up: 'up to {v} {d}', iso_down: 'down to {v} {d}',
@@ -585,6 +591,8 @@ const GLYPHS = {
   brume: '<line x1="4" y1="9" x2="20" y2="9"/><line x1="3" y1="13" x2="21" y2="13"/><line x1="5" y1="17" x2="19" y2="17"/>',
   carte: '<path d="M3 6.5 L9 4 L15 6.5 L21 4 V17.5 L15 20 L9 17.5 L3 20 Z"/><line x1="9" y1="4" x2="9" y2="17.5"/><line x1="15" y1="6.5" x2="15" y2="20"/>',
   croix: '<line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/>',
+  calques: '<path d="M12 3 L21 8 L12 13 L3 8 Z"/><path d="M3 12.5 L12 17.5 L21 12.5"/><path d="M3 16.5 L12 21.5 L21 16.5"/>',
+  coche: '<polyline points="5,12.5 10,17 19,7"/>',
 };
 const glyph = (name, s, c, sw = 2) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" style="flex:none" aria-hidden="true">${GLYPHS[name] || ''}</svg>`;
 // Wind arrow: it points where the wind GOES.
@@ -2480,6 +2488,43 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .carte-msg{position:absolute;inset:0;z-index:4;display:grid;place-items:center;padding:16px;text-align:center;color:var(--vc-t3);font-size:14px;pointer-events:none}
 .carte-zone .maplibregl-ctrl-attrib{font-size:10px}
 .bstar{width:34px;height:34px;border-radius:50%;border:1.5px solid var(--vc-filet);display:grid;place-items:center;flex:none}
+/* the weather of the towns: the pills of the home map of the website (vigie-web MapView.svelte), its bar of moments */
+.carte-towns{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:1}
+.vigie-town{position:absolute;left:0;top:0;pointer-events:auto;display:flex;flex-direction:column;align-items:center;gap:1px;color:var(--s-ink);font-size:12px;font-weight:600;line-height:1;text-align:center}
+.vigie-town .tpl{display:flex;align-items:center;gap:3px;height:28px;box-sizing:border-box;padding:0 8px 0 3px;border:1px solid var(--s-line);border-radius:14px;background:color-mix(in srgb,var(--s-surface) 94%,transparent);box-shadow:0 1px 3px rgba(0,0,0,.22);white-space:nowrap;font-variant-numeric:tabular-nums}
+.vigie-town.selected .tpl,.vigie-town:focus-visible .tpl{border-color:var(--s-accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--s-accent) 30%,transparent)}
+.vigie-town:focus-visible{outline:none}
+.vigie-town .tpl b{font-size:15px;font-weight:700}
+.vigie-town .tpl .lo{font-size:12px;opacity:.9}
+.vigie-town .tpl .rn,.vigie-town .tpl .wd{display:flex;align-items:center;gap:1px;margin-left:2px;padding-left:4px;border-left:1px solid var(--s-line);font-size:11.5px}
+.vigie-town .dr,.vigie-town .ar{width:10px;height:11px;fill:currentColor;display:block}
+.vigie-town .nm{max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px;line-height:13px;text-shadow:0 0 2px var(--s-surface),0 0 3px var(--s-surface),0 0 4px var(--s-surface)}
+.clq{position:absolute;left:8px;top:8px;z-index:4;width:34px;height:34px;border-radius:9px;display:grid;place-items:center;background:var(--vc-carte);border:1.5px solid var(--vc-filet);box-shadow:0 1px 4px rgba(0,0,0,.25)}
+.clq.open{border-color:var(--vc-accent)}
+.clq-menu{position:absolute;left:8px;top:48px;z-index:6;width:236px;max-width:calc(100% - 16px);box-sizing:border-box;background:var(--vc-carte);border:1.5px solid var(--vc-filet);border-radius:12px;padding:6px;box-shadow:0 6px 18px rgba(0,0,0,.35);display:flex;flex-direction:column;gap:2px;color:var(--vc-texte)}
+.clq-menu .t{font-size:11px;font-weight:700;color:var(--vc-t3);text-transform:uppercase;letter-spacing:.04em;padding:4px 8px 2px}
+.clq-menu button{display:flex;align-items:flex-start;gap:9px;padding:8px;border-radius:8px;font-size:14px;font-weight:600;line-height:18px}
+.clq-menu button .bx{width:18px;height:18px;box-sizing:border-box;border-radius:5px;border:1.5px solid var(--vc-t3);display:grid;place-items:center;flex:none}
+.clq-menu button[aria-checked="true"] .bx{background:var(--vc-accent);border-color:var(--vc-accent)}
+.clq-menu small{display:block;font-size:12px;font-weight:500;line-height:1.3;color:var(--vc-t3);margin-top:2px}
+.vt-moments{position:absolute;left:8px;bottom:8px;z-index:4;display:flex;align-items:center;gap:4px;max-width:calc(100% - 52px);box-sizing:border-box;overflow-x:auto;padding:5px 6px;background:var(--vc-carte);border:1px solid var(--vc-filet);border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,.18);scrollbar-width:none;touch-action:pan-x}
+.vt-moments::-webkit-scrollbar{display:none}
+.vt-moments button{flex:none;padding:6px 9px;border:1px solid transparent;border-radius:8px;color:var(--vc-texte);font-size:13px;font-weight:600;line-height:1;white-space:nowrap}
+.vt-moments button[aria-pressed="true"]{background:var(--vc-accent);color:var(--vc-sur)}
+.fiche .tnow{display:flex;align-items:center;gap:8px;min-width:0}
+.fiche .tnow .tt{font-size:30px;font-weight:700;line-height:1;flex:none}
+.fiche .tnow .tf{display:flex;flex-direction:column;gap:2px;min-width:0}
+.fiche .tnow .tf b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fiche .tnow .tf small{display:flex;align-items:center;gap:3px;font-size:12px;color:var(--vc-t2);white-space:nowrap;overflow:hidden}
+.fiche .tuile{height:50px}
+.fiche .thrs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px}
+.fiche .thr{display:flex;flex-direction:column;align-items:center;gap:1px;padding:3px 0 4px;border-radius:6px;font-size:11px;color:var(--vc-t2);min-width:0}
+.fiche .thr.first{box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--vc-accent) 60%,transparent)}
+.fiche .thr b{font-size:14px;line-height:1.1}
+.fiche .thr i{font-style:normal;min-height:13px;display:flex;align-items:center;gap:1px;white-space:nowrap}
+.fiche .tday{display:flex;align-items:baseline;gap:8px;font-size:13px;color:var(--vc-t2);border-top:1px solid var(--vc-filet);padding-top:6px}
+.fiche .tday b{font-size:15px}
+.fiche .tday .mm{margin-left:auto}
 `;
 
 // ------------------------------------------------------------------------------------------------------------------ the map
@@ -2614,11 +2659,151 @@ function mapPlaceSheet(c, p) {
 // Who the points come from: the credits of the spots, of their hour and of the places (the background says its own, in the
 // map's corner).
 function mapCredit(c) {
-  const text = [c.map?.attribution, c.map?.hour_attribution, c.places?.attribution].filter((x) => typeof x === 'string').join(' ');
+  const text = [c.map?.attribution, c.map?.hour_attribution, c.places?.attribution, c.townsAttribution].filter((x) => typeof x === 'string').join(' ');
   const names = providers(text);
   names.push(...[...SEA_PROVIDERS, 'Sandre'].filter((p) => text.includes(p)));
   if (c.places?.by_type?.bathing) names.push(c.t('bathing_source'));
   return foot(c, names);
+}
+
+// ------------------------------------------------------------------------------------------------ the weather of the towns
+// The pills of the website's home map (its "Weather" layer, vigie-web#164, sketch B of 2026-11-28), drawn the same way: for each
+// town the background names in view (40 at most, the most important first, none over another), the sky and the temperature in
+// its colour; a drop and the millimetres when rain is due within 3 hours; the gust when the wind blows hard. A bar picks the
+// moment shown; a touch opens the town's sheet. The weather comes through the integration (`vigie/card/towns`), which asks the
+// instance's `/v1/points` for every screen of the house at the pace the public server allows (`towns.py`).
+const TOWN_GRID = 0.05; // the API's weather grid: two towns of a cell share one reading
+const TOWNS_PER_ASK = 40;
+const TOWN_FROM_ZOOM = { city: 3, town: 6, village: 9 }; // the zoom from which the background names each kind of place
+const TOWN_ORDER = { city: 0, town: 1, village: 2 };
+const PILL_H = 44, PILL_GAP = 4, PILL_POINT = 7; // a pill and its name under it, px; its town's point is 7 px above its bottom
+const RAIN_SHOWN_MM = 0.2, GUST_SHOWN_KMH = 45, WIND_SHOWN_KMH = 30;
+const TOWN_FRESH_MS = 15 * 60 * 1000; // a town's weather read again after this (the integration keeps it as long)
+const MAP_LAYER_IDS = ['towns'];
+const MAP_LAYERS_ON = { towns: true }; // the layers shown at first
+const MAP_LAYERS_KEY = 'vigie-card-map-layers'; // the layers chosen, kept by the browser of each screen
+const townsKept = new Map(); // `entry|cell`: { at, weather } of the towns read, for every card of the page
+function townCell(lat, lon) {
+  const snap = (v) => Math.round(Math.round(v / TOWN_GRID) * TOWN_GRID * 1e4) / 1e4 + 0;
+  let lo = snap(lon);
+  if (lo > 180) lo -= 360; else if (lo < -180) lo += 360;
+  return [clamp(snap(lat), -90, 90), lo];
+}
+const cellKey = (cell) => `${cell[0].toFixed(2)},${cell[1].toFixed(2)}`;
+// A town of the background (OpenMapTiles' `place` layer): its name as the map writes it, in the card's language when the tiles
+// have it; null for a country, a region, a suburb or a hamlet (vigie-web `townOf`).
+function townOf(props, coords, lang) {
+  if (!props || !(String(props.class) in TOWN_FROM_ZOOM)) return null;
+  const text = (k) => (typeof props[k] === 'string' && props[k] ? props[k] : null);
+  const name = (lang === 'en' ? text('name_en') : text(`name:${lang}`)) ?? text('name:latin') ?? text('name');
+  const [lon, lat] = Array.isArray(coords) ? coords : [];
+  return name && num(lat) && num(lon) ? { name, lat, lon } : null;
+}
+// The moments of the bar: now, in 3, 6 and 9 hours, tomorrow at 8 and 14 h, the two days after (vigie-web `moments`).
+function townMoments(nowS) {
+  const next = nowS - (nowS % 3600) + 3600;
+  return [{ kind: 'now' }, ...[2, 5, 8].map((k) => ({ kind: 'hour', t: next + k * 3600 })), { kind: 'local', days: 1, hour: 8 },
+    { kind: 'local', days: 1, hour: 14 }, { kind: 'day', days: 2 }, { kind: 'day', days: 3 }];
+}
+const townDay = (t, off) => new Date((t + off) * 1000).toISOString().slice(0, 10);
+// The instant of a moment at a town (the start of its hour): a coming hour is the same everywhere, tomorrow's is the town's own.
+function townMomentTime(m, nowS, off) {
+  if (m.kind === 'now') return nowS - (nowS % 3600);
+  if (m.kind === 'hour') return m.t;
+  const midnight = Math.floor((nowS + off) / 86400) * 86400 - off;
+  return midnight + m.days * 86400 + m.hour * 3600;
+}
+const strongWind = (gust, wind) => ((gust ?? 0) >= GUST_SHOWN_KMH || (wind ?? 0) >= WIND_SHOWN_KMH ? (gust ?? wind) : null);
+const maxOf = (list) => { const v = list.filter(num); return v.length ? Math.max(...v) : null; };
+const either = (a, b) => (num(a) ? a : num(b) ? b : null);
+// What a town shows at a moment (vigie-web `readAt`): the sky, the temperature (the highest of the day for a day, with the
+// lowest), the rain of the 3 hours from then (of the day for a day), the wind when it blows hard; null when its forecast does not
+// reach the moment.
+function townReadAt(w, m, nowS) {
+  const off = num(w?.utc_offset_s) ? w.utc_offset_s : 0, hours = Array.isArray(w?.hourly) ? w.hourly.filter((h) => h && num(h.time_utc)) : [];
+  if (m.kind === 'day') {
+    const date = townDay(nowS + m.days * 86400, off), d = (Array.isArray(w?.daily) ? w.daily : []).find((x) => x && x.date === date);
+    if (!d || !num(d.tmax)) return null;
+    return { kind: wmoKind(d.code), temp: d.tmax, low: num(d.tmin) ? d.tmin : null, rain: num(d.rain_mm) ? d.rain_mm : 0,
+      wind: num(d.wind_max) && d.wind_max >= WIND_SHOWN_KMH ? d.wind_max : null, deg: null };
+  }
+  const at = townMomentTime(m, nowS, off), i = hours.findIndex((h) => h.time_utc <= at && at < h.time_utc + 3600);
+  const hour = i >= 0 ? hours[i] : null, next3 = i >= 0 ? hours.slice(i, i + 3) : [];
+  const rain = next3.reduce((a, h) => a + (num(h.precipitation_mm) ? h.precipitation_mm : 0), 0);
+  if (m.kind === 'now') {
+    const cur = w?.current || {}, temp = either(cur.temp_c, hour?.temp_c);
+    if (temp === null) return null;
+    return { kind: atNight(wmoKind(either(cur.weather_code, hour?.weather_code)), hour?.is_day !== false), temp, low: null, rain,
+      wind: strongWind(either(cur.gust_kmh, hour?.wind_gust_kmh), either(cur.wind_kmh, hour?.wind_kmh)), deg: either(cur.wind_deg, hour?.wind_deg) };
+  }
+  if (!hour || !num(hour.temp_c)) return null;
+  return { kind: atNight(wmoKind(hour.weather_code), hour.is_day !== false), temp: hour.temp_c, low: null, rain,
+    wind: strongWind(maxOf(next3.map((h) => h.wind_gust_kmh)), maxOf(next3.map((h) => h.wind_kmh))), deg: num(hour.wind_deg) ? hour.wind_deg : null };
+}
+// The width of a pill with what it shows, px (the website's measures, a little generous), and the box kept free around it.
+function pillWidth(r, name) {
+  let w = 62; // the icon, the temperature and the padding
+  if (r && num(r.low)) w += 22;
+  if (r && r.rain >= RAIN_SHOWN_MM) w += 36;
+  if (r && num(r.wind)) w += 34;
+  return Math.max(w, Math.min(150, name.length * 6.6 + 8));
+}
+const pillBox = (x, y, w) => [x - w / 2, y + PILL_POINT - PILL_H, x + w / 2, y + PILL_POINT];
+const boxesTouch = (a, b) => a[0] < b[2] + PILL_GAP && b[0] < a[2] + PILL_GAP && a[1] < b[3] + PILL_GAP && b[1] < a[3] + PILL_GAP;
+const PILL_DROP = '<svg class="dr" viewBox="0 0 12 16" aria-hidden="true"><path d="M6 1C6 1 1 7.5 1 10.5a5 5 0 0 0 10 0C11 7.5 6 1 6 1Z"/></svg>';
+const pillArrow = (from) => (num(from) ? `<svg class="ar" viewBox="0 0 16 16" style="transform:rotate(${Math.round(from + 180)}deg)" aria-hidden="true"><path d="M8 1.5 L12.5 12 L8 9.6 L3.5 12 Z"/></svg>` : '');
+// The inside of a pill: the icon of the sky, the temperature in its colour (and the lowest, for a day), the rain, a strong wind;
+// the town's name under it (vigie-web `pillHtml`).
+function pillHtml(c, name, r) {
+  const P = c.P;
+  const low = num(r.low) ? `<span class="lo" style="color:${tempColour(P, r.low)}">${c.fmt(r.low)}°</span>` : '';
+  const rain = r.rain >= RAIN_SHOWN_MM ? `<span class="rn" style="color:${P.pluie}">${PILL_DROP}${c.fmt(r.rain, r.rain < 10 ? 1 : 0)}</span>` : '';
+  const wind = num(r.wind) ? `<span class="wd" style="color:${P.vent}">${pillArrow(r.deg)}${Math.round(r.wind)}</span>` : '';
+  return `<span class="tpl">${icon(P, r.kind, 24)}<b style="color:${tempColour(P, r.temp)}">${c.fmt(r.temp)}°</b>${low}${rain}${wind}</span><span class="nm">${esc(name)}</span>`;
+}
+// What a screen reader says of a pill.
+function pillLabel(c, name, r) {
+  const parts = [`${c.fmt(r.temp)}°${num(r.low) ? ` / ${c.fmt(r.low)}°` : ''}`];
+  if (r.rain >= RAIN_SHOWN_MM) parts.push(c.t('mp_rain_mm', { v: c.fmt(r.rain, 1) }));
+  if (num(r.wind)) parts.push(`${c.t('gusts')} ${Math.round(r.wind)} km/h`);
+  return `${name}${c.lang === 'fr' ? ' : ' : ': '}${parts.join(', ')}`;
+}
+// The words of a moment of the bar, at the clock of the place of the card.
+function momentLabel(c, m) {
+  if (m.kind === 'now') return c.t('mp_now');
+  if (m.kind === 'hour') return c.hourOnly(m.t);
+  if (m.kind === 'local') return c.t('mp_tomorrow', { h: c.lang === 'fr' ? `${m.hour} h` : `${pad2(m.hour)}:00` });
+  const iso = c.dayKey(c.now + m.days * 86400);
+  return `${c.dayName(iso)} ${Number(iso.slice(8))}`;
+}
+function momentsBar(c) {
+  return `<div class="vt-moments" role="group" aria-label="${c.t('mp_moment')}">` + townMoments(c.now).map((m, i) =>
+    `<button aria-pressed="${i === (c.townMoment || 0)}" data-moment="${i}">${momentLabel(c, m)}</button>`).join('') + '</div>';
+}
+// The sheet of a town (the website's short card of a pill, `TownTip`): now, the rain of the hour, the next six hours, the day.
+function mapTownSheet(c, t) {
+  const w = t.weather || {}, P = c.P;
+  const point = { coordinates: { lat: t.lat, lon: t.lon }, utc_offset_s: w.utc_offset_s, current: w.current || {}, rain_nowcast: w.rain_nowcast, hourly: w.hourly || [], daily: w.daily || [] };
+  const tc = makeContext(c.lang, c.dark, c.width, { point }, { ...c.config, _pages: [] }); // the clock of the town; its rain opens nothing
+  const m = momentOfPoint(tc), cur = point.current;
+  const feel = [num(m.feels) ? c.t('feels', { t: c.fmt(m.feels) }) : '', num(cur.humidity_pct) ? c.t('mp_humidity', { n: Math.round(cur.humidity_pct) }) : ''].filter(Boolean).join(' · ');
+  const wind = num(m.wind) ? `<small>${num(m.deg) ? arrow(11, m.deg, P.vent) : ''}<span>${c.fmt(m.wind)}&nbsp;km/h${num(m.deg) ? ` ${c.t('dir_from')[c.sector(m.deg)]}` : ''}${num(m.gust) ? ` · ${c.t('gusts')} ${c.fmt(m.gust)}` : ''}</span></small>` : '';
+  const now = `<div class="tnow">${icon(P, m.kind, 44)}<span class="tt" style="color:${tempColour(P, m.temp)}">${c.fmt(m.temp)}°</span>` +
+    `<div class="tf">${m.label ? `<b>${esc(m.label)}</b>` : ''}${feel ? `<small>${feel}</small>` : ''}${wind}</div></div>`;
+  const rain = rainTile(tc, Math.min(c.W, 400)).replace('<button class="tuile"', '<div class="tuile"').replace(/<\/button>$/, '</div>');
+  const hours = currentHours(tc).filter((h) => num(h.temp_c)).slice(0, 6).map((h, i) => {
+    const day = h.is_day !== false, sun = day ? (num(h.cloud_cover_pct) ? 1 - h.cloud_cover_pct / 100 : sunOfCode(h.weather_code)) : null;
+    const mm = num(h.precipitation_mm) && h.precipitation_mm >= 0.1 ? c.fmt(h.precipitation_mm, 1) : '';
+    return `<div class="thr${i ? '' : ' first'}" style="background:${glow(P, sun, day)}"><span>${tc.hourOnly(h.time_utc)}</span>${icon(P, atNight(wmoKind(h.weather_code), day), 22)}` +
+      `<b style="color:${tempColour(P, h.temp_c)}">${c.fmt(h.temp_c)}°</b><i style="color:${P.pluie}">${mm}</i>` +
+      `<i>${num(h.wind_deg) ? arrow(9, h.wind_deg, P.t3) : ''}${c.fmt(h.wind_kmh)}</i></div>`;
+  }).join('');
+  const today = (point.daily || []).find((d) => d && d.date === tc.dayKey(tc.now));
+  const day = today && num(today.tmax) ? `<div class="tday"><span>${c.t('mp_today')}</span><b style="color:${tempColour(P, today.tmax)}">${c.fmt(today.tmax)}°</b>` +
+    `<span style="color:${tempColour(P, today.tmin)}">${c.fmt(today.tmin)}°</span><span class="mm">${num(today.rain_mm) && today.rain_mm >= 0.1 ? `${c.fmt(today.rain_mm, 1)} mm` : c.t('mp_dry')}</span></div>` : '';
+  return `<div class="fiche" role="dialog" aria-label="${esc(t.name)}"><div class="fh"><div class="fn"><b>${esc(t.name)}</b><small>${c.t('mp_town_now', { t: tc.hm(tc.now) })}</small></div>` +
+    `<button class="x" data-sheet-close aria-label="${c.t('mp_close')}">${glyph('croix', 14, P.t2, 2.4)}</button></div>${now}${rain}` +
+    `${hours ? `<div class="thrs">${hours}</div>` : ''}${day}</div>`;
 }
 
 function pageMap(c) {
@@ -2629,9 +2814,17 @@ function pageMap(c) {
   }).join('');
   const words = { nogl: 'mp_no_gl', error: 'mp_error', loading: 'mp_loading' }[c.mapState];
   const sel = c.mapSelected;
-  const sheet = sel?.spot ? mapSpotSheet(c, sel.spot) : sel?.place ? mapPlaceSheet(c, sel.place) : '';
+  const sheet = sel?.spot ? mapSpotSheet(c, sel.spot) : sel?.place ? mapPlaceSheet(c, sel.place) : sel?.town ? mapTownSheet(c, sel.town) : '';
+  // The layers over the map (the website's rail, the app's menu): a button at the top left, its menu under it; the bar of the
+  // moments at the bottom while the towns are shown and no sheet covers it.
+  const on = c.mapLayers || MAP_LAYERS_ON, ready = !c.mapState, layers = MAP_LAYER_IDS.filter((id) => id !== 'towns' || c.townsAvailable !== false);
+  const button = ready && layers.length ? `<button class="clq${c.mapMenu ? ' open' : ''}" data-layers aria-expanded="${!!c.mapMenu}" aria-label="${c.t('mp_layers')}" title="${c.t('mp_layers')}">${glyph('calques', 18, c.mapMenu ? P.accent : P.t2, 2)}</button>` : '';
+  const menu = button && c.mapMenu ? `<div class="clq-menu" role="menu" aria-label="${c.t('mp_layers')}"><div class="t">${c.t('mp_layers')}</div>` + layers.map((id) =>
+    `<button role="menuitemcheckbox" aria-checked="${!!on[id]}" data-layer="${id}"><span class="bx">${on[id] ? glyph('coche', 13, P.sur, 3) : ''}</span>` +
+    `<span>${c.t(`mp_l_${id}`)}${id === 'towns' && on.towns && c.townsPaused ? `<small>${c.t('mp_towns_paused')}</small>` : ''}</span></button>`).join('') + '</div>' : '';
+  const bar = ready && on.towns && c.townsAvailable !== false && !sheet ? momentsBar(c) : '';
   return `<div class="carte-page"><div class="macts" role="tablist">${chips}</div><div class="carte-zone">` +
-    `${words ? `<div class="carte-msg">${c.t(words)}</div>` : ''}${sheet}</div>${mapCredit(c)}</div>`;
+    `${words ? `<div class="carte-msg">${c.t(words)}</div>` : ''}${button}${menu}${bar}${sheet}</div>${mapCredit(c)}</div>`;
 }
 const placesKept = new Map(); // the places of each entry, for every card of the page
 
@@ -2839,6 +3032,7 @@ class VigieCard extends HTMLElement {
   }
 
   _idle() {
+    if (this._page === 'map' && this._gl && this._mapLayersOn().towns && Date.now() >= (this._townsNextAt || Infinity) && !document.hidden) this._fetchTowns(true);
     const idle = this._config?.idle || 'return';
     const quiet = Date.now() - (this._touched || 0);
     if (idle === 'cycle' && quiet >= CYCLE_MS && Date.now() - (this._cycled || 0) >= CYCLE_MS) {
@@ -2962,10 +3156,12 @@ class VigieCard extends HTMLElement {
     if (!this._mapBox) {
       const box = (this._mapBox = document.createElement('div'));
       box.className = 'carte-box';
-      box.innerHTML = '<div class="carte-gl"></div><div class="carte-pins"></div>';
+      box.innerHTML = '<div class="carte-gl"></div><div class="carte-towns"></div><div class="carte-pins"></div>';
       box.addEventListener('click', (ev) => {
         const pin = ev.target.closest('[data-pin]');
-        if (pin) { ev.stopPropagation(); this._mapSelect('spot', pin.dataset.pin); }
+        if (pin) { ev.stopPropagation(); this._mapSelect('spot', pin.dataset.pin); return; }
+        const pill = ev.target.closest('[data-town]'), t = pill ? (this._pills || []).find((x) => x.id === pill.dataset.town) : null;
+        if (t) { ev.stopPropagation(); this._mapSelect('town', t.id, { town: { name: t.name, lat: t.lat, lon: t.lon } }); }
       });
     }
     zone.prepend(this._mapBox); // under the sheet and the words
@@ -3018,8 +3214,10 @@ class VigieCard extends HTMLElement {
         this._glStyleError = false;
         this._render();
       });
-      map.on('move', () => this._mapPinsLayout());
-      map.on('moveend', () => { this._mapThin(); this._mapPinsLayout(); });
+      map.on('move', () => { this._mapPinsLayout(); this._mapTownsMove(); });
+      map.on('moveend', () => { this._mapThin(); this._mapPinsLayout(); this._mapTownsLayout(); });
+      // The towns once the map rests with its tiles (a gesture's end, a tile come late): read from the tiles, not from the names.
+      map.on('idle', () => this._mapTowns());
       map.on('click', (e) => this._mapClick(e));
       // A background that cannot be read before the map is drawn (a screen without the Internet): said, and asked again when
       // the page opens again; a tile missing later is only written to the console.
@@ -3094,6 +3292,9 @@ class VigieCard extends HTMLElement {
       paint: { 'icon-opacity': 0 } });
     this._roomKey = null;
     this._thinKey = null;
+    this._townsKey = null; // a new style: the towns read again from its tiles
+    this._pillKey = null;
+    this._placeSource = undefined;
     this._mapThin();
     this._drawn = this._mapDrawKey();
     this._mapPinsLayout();
@@ -3112,6 +3313,7 @@ class VigieCard extends HTMLElement {
     }
     this._mapThin();
     this._mapPinsLayout();
+    this._mapTownsLayout();
   }
   // The spots shown: one in each zone of MAP_GAP px at this zoom, the spot of the sheet and the kept beaches always, then the
   // best verdicts of the activity; the others, and their names, appear closer in. Worked out again when a gesture ends, not at
@@ -3159,7 +3361,7 @@ class VigieCard extends HTMLElement {
         const r = { x0: p.x - 9 - w, x1: p.x - 9, y0: p.y - 13, y1: p.y + 13 };
         let right = true;
         if (r.x0 < 4) { r.x0 = p.x + 9; r.x1 = p.x + 9 + w; right = false; }
-        if (r.x1 > W - 4 || r.y0 < 2 || r.y1 > H - 2) continue;
+        if (r.x1 > W - 4 || r.y0 < 2 || r.y1 > H - 2 - (this._mapFoot || 0) || (r.x0 < 50 && r.y0 < 50)) continue; // nor under the layers' button or the bar of moments
         if (taken.some((q) => !(r.x1 + 4 < q.x0 || r.x0 > q.x1 + 4 || r.y1 + 3 < q.y0 || r.y0 > q.y1 + 3))) continue;
         taken.push(r);
         room.push([s, w, 26, right ? 'right' : 'left', [right ? -9 : 9, 0]]);
@@ -3180,7 +3382,12 @@ class VigieCard extends HTMLElement {
       room.push([s, 14, 10, 'bottom-left', [4, -13]]); // the top of the star: the name of its beach fits below it, at the level of its point
     }
     box.innerHTML = html;
-    this._mapRoom(room);
+    this._pinRoom = room;
+    this._pinBoxes = room.map(([s, w, h, anchor, off]) => {
+      const p = map.project([s.lon, s.lat]), x = p.x + off[0], y = p.y + off[1];
+      return anchor === 'right' ? [x - w, y - h / 2, x, y + h / 2] : anchor === 'left' ? [x, y - h / 2, x + w, y + h / 2] : [x, y - h, x + w, y];
+    });
+    this._mapRoom([...room, ...(this._townRoom || [])]);
   }
   // The pins and stars given to MapLibre as obstacles, only when they changed (a move redraws them, rarely changes them).
   _mapRoom(room) {
@@ -3198,15 +3405,18 @@ class VigieCard extends HTMLElement {
   }
   // A touch on the map: the spot or the place under it (10 px around, for a finger), or none, which closes the sheet.
   _mapClick(e) {
+    if (this._mapMenu) { this._mapMenu = false; this._render(); return; } // a touch beside the menu of the layers closes it
     const map = this._gl, p = e.point, layers = MAP_LAYERS.filter((l) => map.getLayer(l));
     const f = layers.length ? map.queryRenderedFeatures([[p.x - 10, p.y - 10], [p.x + 10, p.y + 10]], { layers })[0] : null;
     if (!f) { if (this._mapSel) this._mapSelect(null); return; }
     this._mapSelect(f.layer.id === 'spot-dot' ? 'spot' : 'place', f.properties?.id);
   }
-  _mapSelect(kind, id) {
+  _mapSelect(kind, id, more = null) {
     this._touched = Date.now();
     this._keepError = null;
-    this._mapSel = kind && id ? { kind, id } : null;
+    this._mapMenu = false;
+    this._mapSel = kind && id ? { kind, id, ...more } : null;
+    this._pillKey = null; // the pill of the sheet is drawn chosen
     this._mapPanned = null;
     this._render();
   }
@@ -3215,7 +3425,7 @@ class VigieCard extends HTMLElement {
     const sel = this._mapSel, map = this._gl, sheet = root.querySelector('.fiche'), zone = root.querySelector('.carte-zone');
     if (!sel || !map || !sheet || !zone || this._mapPanned === sel.id) return;
     this._mapPanned = sel.id;
-    const at = sel.kind === 'spot' ? this._mapSpot(sel.id) : (this._places?.list || []).find((x) => x.id === sel.id);
+    const at = sel.kind === 'spot' ? this._mapSpot(sel.id) : sel.kind === 'town' ? sel.town : (this._places?.list || []).find((x) => x.id === sel.id);
     if (!at) return;
     const p = map.project([at.lon, at.lat]), free = zone.clientHeight - sheet.offsetHeight - 8;
     if (free > 60 && (p.y > free - 16 || p.y < 16)) map.panBy([0, Math.round(p.y - free / 2)], { duration: 200 });
@@ -3235,6 +3445,142 @@ class VigieCard extends HTMLElement {
   _mapDrop() {
     try { this._gl?.remove(); } catch (err) { /* already gone */ }
     this._gl = null; this._glReady = false; this._mapBox = null; this._drawn = null; this._shown = null;
+    this._towns = []; this._pills = []; this._townsKey = null; this._pillKey = null; this._townRoom = []; this._pinRoom = []; this._pinBoxes = [];
+  }
+
+  // ---- the weather of the towns
+  // The layers shown: the ones chosen on this screen, else the towns alone.
+  _mapLayersOn() {
+    if (!this._mapOn) {
+      let saved = null;
+      try { saved = JSON.parse(localStorage.getItem(MAP_LAYERS_KEY) || 'null'); } catch (err) { saved = null; }
+      this._mapOn = { ...MAP_LAYERS_ON };
+      for (const id of MAP_LAYER_IDS) if (typeof saved?.[id] === 'boolean') this._mapOn[id] = saved[id];
+    }
+    return this._mapOn;
+  }
+  _mapToggle(id) {
+    if (!MAP_LAYER_IDS.includes(id)) return;
+    const on = this._mapLayersOn();
+    on[id] = !on[id];
+    try { localStorage.setItem(MAP_LAYERS_KEY, JSON.stringify(on)); } catch (err) { /* a browser that keeps nothing: for this visit */ }
+    this._touched = Date.now();
+    if (id === 'towns') { this._townsKey = null; if (!on.towns && this._mapSel?.kind === 'town') this._mapSel = null; this._mapTowns(); }
+    this._render();
+  }
+  // The towns the background names in view at this zoom, the most important first (the capital, the cities, the towns, the
+  // villages), none whose pill would touch another's (vigie-web `TownMarkers.inView`); their weather asked when one is new.
+  _mapTowns() {
+    const map = this._gl, box = this._mapBox?.querySelector('.carte-towns');
+    if (!map || !box) return;
+    const W = box.clientWidth, H = box.clientHeight, zoom = map.getZoom(), seen = new Map();
+    // The source of the background's places, read once a style (`getStyle` copies the whole style).
+    if (this._placeSource === undefined) this._placeSource = (map.getStyle()?.layers || []).find((l) => l.type === 'symbol' && l['source-layer'] === 'place')?.source || null;
+    const source = this._mapLayersOn().towns && !this._townsOff ? this._placeSource : null;
+    if (source && W && H) {
+      for (const f of map.querySourceFeatures(source, { sourceLayer: 'place' })) {
+        const p = f.properties || {}, cls = String(p.class);
+        if (!(cls in TOWN_FROM_ZOOM) || zoom < TOWN_FROM_ZOOM[cls] || f.geometry?.type !== 'Point' || typeof p.name !== 'string') continue;
+        const town = townOf(p, f.geometry.coordinates, this._lang);
+        if (!town) continue;
+        const xy = map.project([town.lon, town.lat]);
+        if (xy.x < 0 || xy.y < PILL_H || xy.x > W || xy.y > H) continue;
+        const id = `${p.name}@${town.lat.toFixed(3)},${town.lon.toFixed(3)}`;
+        if (seen.has(id)) continue;
+        seen.set(id, { id, name: town.name, lat: town.lat, lon: town.lon, x: xy.x, y: xy.y,
+          order: (p.capital === 2 ? 0 : 1) * 1e6 + TOWN_ORDER[cls] * 1e4 + (num(p.rank) ? p.rank : 99) * 10 });
+      }
+    }
+    const kept = [];
+    for (const t of [...seen.values()].sort((a, b) => a.order - b.order || (a.name < b.name ? -1 : 1))) {
+      const b = pillBox(t.x, t.y, pillWidth(null, t.name));
+      if (kept.some((k) => boxesTouch(k.b, b))) continue;
+      kept.push({ t, b });
+      if (kept.length >= TOWNS_PER_ASK) break;
+    }
+    const key = kept.map((k) => k.t.id).join('|');
+    if (key === this._townsKey) return;
+    this._townsKey = key;
+    this._towns = kept.map(({ t }) => ({ id: t.id, name: t.name, lat: t.lat, lon: t.lon }));
+    this._fetchTowns();
+    this._mapTownsLayout();
+  }
+  // Their weather: the cells of the towns in view, asked of the integration when one is new or old, else when it said
+  // (`retry_s`: a cell to read again, or one it could not ask yet), while the page and the layer are shown.
+  async _fetchTowns(due = false) {
+    if (!this._hass || !this._config || this._townsOff || !this._towns?.length) return;
+    if (this._askingTowns) { this._townsAgain = true; return; }
+    const key = this._mapKey(), now = Date.now(), cells = new Map(this._towns.map((t) => { const cell = townCell(t.lat, t.lon); return [cellKey(cell), cell]; }));
+    const old = [...cells.keys()].some((k) => { const e = townsKept.get(`${key}|${k}`); return !e || now - e.at > TOWN_FRESH_MS; });
+    if (!old && !(due && now >= (this._townsNextAt || 0))) return;
+    const msg = { type: 'vigie/card/towns', at: [...cells.values()] };
+    if (this._config.entry_id) msg.entry_id = this._config.entry_id;
+    this._askingTowns = true;
+    let answer = null;
+    try { answer = await this._hass.callWS(msg); } catch (err) {
+      if (['unknown_command', 'not_found'].includes(err?.code)) this._townsOff = true; // an older integration, or no weather
+    } finally { this._askingTowns = false; }
+    const at = Date.now();
+    if (answer && Array.isArray(answer.towns)) {
+      for (const t of answer.towns) {
+        if (!t || !num(t.lat) || !num(t.lon)) continue;
+        const k = `${key}|${cellKey([t.lat, t.lon])}`, was = townsKept.get(k);
+        if (t.weather && typeof t.weather === 'object') townsKept.set(k, { at, weather: t.weather });
+        else townsKept.set(k, { at: was?.weather ? was.at : at, weather: was?.weather || null }); // kept as it was, asked again when it says
+      }
+      if (typeof answer.attribution === 'string') this._townsAttr = answer.attribution;
+      this._townsPaused = !!answer.paused;
+      this._townsNextAt = at + 1000 * (num(answer.retry_s) ? clamp(answer.retry_s, 5, 900) : 900);
+    } else this._townsNextAt = at + 60 * 1000;
+    if (this._townsAgain) { this._townsAgain = false; this._fetchTowns(); }
+    this._pillKey = null;
+    this._mapTownsLayout();
+    if (this._page === 'map') this._render();
+  }
+  // The pills drawn: the towns whose weather reaches the moment chosen, none over another, a pin, a star or a spot's point, nor
+  // past the edge; their room given to MapLibre with the pins', so that no name of the background is written under them (a pill
+  // writes its town's name under it). Their elements are made again only when what they show changed.
+  _mapTownsLayout() {
+    const map = this._gl, box = this._mapBox?.querySelector('.carte-towns'), c = this._mapC;
+    if (!map || !box || !c) return;
+    const key = this._mapKey(), nowS = Math.floor(Date.now() / 1000), m = townMoments(nowS)[this._townMoment || 0];
+    const W = box.clientWidth, H = box.clientHeight, sel = this._mapSel?.kind === 'town' ? this._mapSel.id : null;
+    const spots = Array.isArray(this._mapData?.spots) ? this._mapData.spots.filter((s) => s && this._shown?.has(s.id) && num(s.lat) && num(s.lon)) : [];
+    const taken = [...(this._pinBoxes || []), ...spots.map((s) => { const p = map.project([s.lon, s.lat]); return [p.x - 7, p.y - 7, p.x + 7, p.y + 7]; }),
+      [0, 0, 46, 46], [W - 46, 0, W, 76], [0, H - (this._mapFoot || 0), W, H]]; // the layers' button, the zoom's, the bar of moments
+    const shown = [], room = [];
+    if (this._mapLayersOn().towns && !this._townsOff) {
+      for (const t of this._towns || []) {
+        const e = townsKept.get(`${key}|${cellKey(townCell(t.lat, t.lon))}`), r = e?.weather ? townReadAt(e.weather, m, nowS) : null;
+        if (!r) continue;
+        const p = map.project([t.lon, t.lat]), w = pillWidth(r, t.name);
+        // A town near a side keeps its pill whole: moved in, its point still under it (a narrow card cut Bayonne at 412 px).
+        const dx = clamp(clamp(p.x, 2 + w / 2, W - 2 - w / 2) - p.x, -(w / 2 - 12), w / 2 - 12), b = pillBox(p.x + dx, p.y, w);
+        if (b[0] < 2 || b[2] > W - 2 || b[1] < 2 || b[3] > H - 2 || taken.some((q) => boxesTouch(q, b))) continue;
+        taken.push(b);
+        shown.push({ t: { ...t, dx: Math.round(dx) }, r });
+        room.push([t, Math.ceil(w), PILL_H, 'bottom', [Math.round(dx), PILL_POINT]]);
+      }
+    }
+    this._townRoom = room;
+    this._mapRoom([...(this._pinRoom || []), ...room]);
+    const look = `${c.dark}|${c.lang}|${c.P.iconStyle || ''}|${sel}|${JSON.stringify(shown.map((s) => [s.t.id, s.t.dx, s.r]))}`;
+    if (look !== this._pillKey) {
+      this._pillKey = look;
+      this._pills = shown.map((s) => s.t);
+      box.innerHTML = shown.map(({ t, r }) => `<button class="vigie-town${t.id === sel ? ' selected' : ''}" data-town="${esc(t.id)}" aria-label="${esc(pillLabel(c, t.name, r))}">${pillHtml(c, t.name, r)}</button>`).join('');
+    }
+    this._mapTownsMove();
+  }
+  // The pills follow the map at each frame of a gesture: only their place changes.
+  _mapTownsMove() {
+    const map = this._gl, box = this._mapBox?.querySelector('.carte-towns'), list = this._pills || [];
+    if (!map || !box) return;
+    const els = box.children;
+    for (let i = 0; i < els.length && i < list.length; i++) {
+      const p = map.project([list[i].lon, list[i].lat]);
+      els[i].style.transform = `translate(${Math.round(p.x + (list[i].dx || 0))}px,${Math.round(p.y + PILL_POINT)}px) translate(-50%,-100%)`;
+    }
   }
 
   _go(page) {
@@ -3256,6 +3602,11 @@ class VigieCard extends HTMLElement {
         if (st) { ev.stopPropagation(); this._station = Number(st.dataset.station) || 0; this._touched = Date.now(); this._fetchMountain(); this._render(); return; }
         const ma = ev.target.closest('[data-mact]');
         if (ma) { ev.stopPropagation(); this._mapActivity = ma.dataset.mact; this._touched = Date.now(); this._render(); return; }
+        if (ev.target.closest('[data-layers]')) { ev.stopPropagation(); this._mapMenu = !this._mapMenu; this._touched = Date.now(); this._render(); return; }
+        const ly = ev.target.closest('[data-layer]');
+        if (ly) { ev.stopPropagation(); this._mapToggle(ly.dataset.layer); return; }
+        const mo = ev.target.closest('[data-moment]');
+        if (mo) { ev.stopPropagation(); this._townMoment = Number(mo.dataset.moment) || 0; this._touched = Date.now(); this._pillKey = null; this._render(); return; }
         const kp = ev.target.closest('[data-keep]');
         if (kp) { ev.stopPropagation(); this._keep(kp.dataset.keep); return; }
         const os = ev.target.closest('[data-open-sea]');
@@ -3305,7 +3656,14 @@ class VigieCard extends HTMLElement {
       c.mapState = !hasWebgl2() ? 'nogl' : this._glError || (this._glStyleError && !this._glReady) || (this._mapError && !this._mapData) ? 'error' : this._glReady && this._mapData ? null : 'loading';
       const sel = this._mapSel, spot = sel?.kind === 'spot' ? this._mapSpot(sel.id) : null;
       const place = sel?.kind === 'place' ? (this._places?.list || []).find((p) => p.id === sel.id) : null;
-      c.mapSelected = spot ? { spot } : place ? { place } : null;
+      const read = sel?.kind === 'town' ? townsKept.get(`${this._mapKey()}|${cellKey(townCell(sel.town.lat, sel.town.lon))}`) : null;
+      c.mapSelected = spot ? { spot } : place ? { place } : read?.weather ? { town: { ...sel.town, weather: read.weather } } : null;
+      c.mapLayers = this._mapLayersOn();
+      c.mapMenu = !!this._mapMenu;
+      c.townMoment = this._townMoment || 0;
+      c.townsAvailable = !this._townsOff;
+      c.townsPaused = !!this._townsPaused;
+      c.townsAttribution = c.mapLayers.towns ? this._townsAttr || null : null;
     }
     const P = c.P;
     const vars = { carte: null, texte: P.texte, t2: P.t2, t3: P.t3, t4: P.t4, filet: P.filet, accent: P.accent, sur: P.sur, pluie: P.pluie, vent: P.vent, creux: P.creux, piste: this._dark ? 'rgba(255,255,255,.04)' : 'rgba(0,0,0,.03)' };
@@ -3331,11 +3689,16 @@ class VigieCard extends HTMLElement {
     }
     root.innerHTML = `${top}<div class="page" tabindex="0">${body}</div>`;
     if (this._page === 'map') {
+      const foot = root.querySelector('.vt-moments');
+      this._mapFoot = foot ? foot.offsetHeight + 10 : 0; // the pins and the pills stay above the bar of moments
       this._mapMount(root.querySelector('.carte-zone'), c);
       // The hour of the sheet cut (a phone's card of 339 px): without its words.
       const line = root.querySelector('.fiche .fnow');
       if (line && c.mapSelected?.spot && line.scrollWidth > line.clientWidth + 0.5) line.outerHTML = mapNowLine(c, c.mapSelected.spot, true);
       this._mapKeepInView(root);
+      // The moment chosen in view in its bar, which scrolls sideways on a phone and is drawn again with the page.
+      const bar = root.querySelector('.vt-moments'), pressed = bar?.querySelector('[aria-pressed="true"]');
+      if (bar && pressed && pressed.offsetLeft + pressed.offsetWidth > bar.clientWidth) bar.scrollLeft = pressed.offsetLeft - (bar.clientWidth - pressed.offsetWidth) / 2;
     }
     // The names of the pages that do not fit their tab (six pages on a phone, a longer word in English): the icons alone. A name
     // is centred in its tab, so it overflows on both sides and `scrollWidth` misses its left half: its own width is measured,

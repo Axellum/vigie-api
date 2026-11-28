@@ -46,12 +46,13 @@ context.__input = input;
 process.stdout.write(vm.runInContext(`(() => {
   const i = __input;
   const config = { type: 'custom:vigie-card', _pages: PAGE_IDS, ...(i.config || {}) };
-  const c = makeContext(i.lang, true, i.width, { point: null }, config);
+  const c = makeContext(i.lang, true, i.width, { point: i.point || null }, config);
   const places = placesOf(i.places);
   c.map = i.map; c.places = i.places; c.mapState = i.state ?? null; c.mapAct = i.act || 'surf';
   c.keptReady = i.keptReady ?? true; c.seaWanted = i.seaWanted ?? true; c.keepError = i.keepError || null;
   const spot = i.spot ? i.map.spots.find((s) => s.id === i.spot) : null, place = i.place ? places.find((p) => p.id === i.place) : null;
-  c.mapSelected = spot ? { spot } : place ? { place } : null;
+  c.mapSelected = spot ? { spot } : place ? { place } : i.town ? { town: i.town } : null;
+  Object.assign(c, i.extra || {});
   return JSON.stringify({ page: pageMap(c), kept: keptOf(config), tabs: beachesOf(config), places: places.length,
     pin: spot ? ['surf', 'kite', 'boat', 'shore_fishing'].map((a) => mapPinText(c, spot, a)) : null,
     short: spot ? mapNowLine(c, spot, true) : null, pages: availablePages(c, PAGE_IDS),
@@ -61,6 +62,7 @@ process.stdout.write(vm.runInContext(`(() => {
 
 
 def render(*, lang: str = "fr", spot: str | None = None, place: str | None = None, config: dict[str, Any] | None = None, **c: Any) -> dict[str, Any]:
+    """The Map page drawn by Node; ``extra``: more of the page's context (the layers, the moment, a town's sheet with ``town``)."""
     result = subprocess.run(
         ["node", "-e", RUNNER, str(CARD_FILE)],
         input=json.dumps({"lang": lang, "width": 480, "now_ms": NOW * 1000, "map": MAP, "places": PLACES, "spot": spot, "place": place,
@@ -79,7 +81,7 @@ def test_the_page_its_activities_its_zone_and_its_credit() -> None:
     out = render()
     page, words = out["page"], text(out["page"])
     assert page.count("data-mact=") == 4 and 'class="mact on" role="tab" aria-selected="true" data-mact="surf"' in page
-    assert "Surf Kite Bateau Pêche" in words and '<div class="carte-zone"></div>' in page and "fiche" not in page
+    assert words.startswith("Surf Kite Bateau Pêche") and '<div class="carte-zone"><button class="clq" data-layers' in page and "fiche" not in page
     # who the points are from: the spots, their hour and the places (the background says its own in the map's corner)
     assert "Données : Open-Meteo, Copernicus, EOT20, OpenStreetMap, GIP Littoral, Shom, Sandre, ministère de la Santé (data.gouv.fr)" in words
     assert out["places"] == len(PLACES["places"]) == CATALOGUE["count"]
