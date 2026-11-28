@@ -1,7 +1,8 @@
 name: Card demo
 
 # The online demo of the Home Assistant card, on GitHub Pages: the page of demo/, the recorded answers of demo/data/ and the card
-# of the integration as it is on main (tools/build_card_demo.py). A pull request that touches them builds the site; main publishes it.
+# of the integration as it is on main, with the MapLibre it serves (tools/build_card_demo.py). A pull request that touches them
+# builds the site; main publishes it.
 # The `fit` job checks on the same site that the home page of the card fits it from 300 to 720 px wide, and its Sea page from 340
 # (tools/card_demo_fit.py); it does not hold the publication back.
 
@@ -11,6 +12,7 @@ on:
     paths:
       - demo/**
       - custom_components/vigie/frontend/vigie-card.js
+      - custom_components/vigie/frontend/maplibre/**
       - custom_components/vigie/brand/icon.png
       - tools/build_card_demo.py
       - tools/card_demo_fit.py
@@ -20,6 +22,7 @@ on:
     paths:
       - demo/**
       - custom_components/vigie/frontend/vigie-card.js
+      - custom_components/vigie/frontend/maplibre/**
       - custom_components/vigie/brand/icon.png
       - tools/build_card_demo.py
       - tools/card_demo_fit.py

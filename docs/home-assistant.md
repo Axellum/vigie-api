@@ -370,7 +370,8 @@ community's Météo-France card. It ships with the integration (`custom_componen
 reload of the page is enough.
 
 To see it before installing anything: the [online demo](https://axellum.github.io/vigie-api/), this card on answers of the API
-recorded at three public places (`demo/`; `python tools/record_card_demo.py` records them again).
+recorded at three public places (`demo/`; `python tools/record_card_demo.py` records them again). Its Map page draws on
+OpenFreeMap's background, the one other site the demo calls.
 
 How the frontend gets it ([ADR 0044](decisions/0044-home-assistant-card-as-a-dashboard-resource.md)): where the dashboards keep
 their resources in storage (the default) and the configuration has a `www` folder, the integration copies the card to

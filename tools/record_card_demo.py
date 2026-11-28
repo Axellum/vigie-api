@@ -9,15 +9,18 @@ answers together as the WebSocket command `vigie/card/data` gives them to the ca
 `demo/data/<id>.json`. A place with `stations` also gets, for each, what `vigie/card/mountain` gives the Mountain page (the
 weather at its top and at its base, each at its own altitude, and its avalanche bulletin); a place with `beaches`, for each,
 what `vigie/card/beach` gives the Sea page (the forecast of the spot hour by hour, its verdicts, the water at its cell and its
-monitored bathing site), and the spots near it, as `vigie/card/spots` lists them. The demo page then plays the part of Home
-Assistant and sets the card's clock to the time of the read.
+monitored bathing site), and the spots near it, as `vigie/card/spots` lists them. The Map page's answers are the same for every
+place (every spot of the instance with its verdicts and its hour, and the places of the French coast): they are recorded once,
+in the same run, as `vigie/card/map` and `vigie/card/places` give them, into `demo/data/map.json`. The demo page then plays the
+part of Home Assistant and sets the card's clock to the time of the read.
 
 The integration's modules are loaded from `custom_components/vigie` as they are, without Home Assistant: `api.py`, `const.py`,
-`models.py` and `quakes.py` do not import it; for `weather_data.py` (whose helpers choose the nearest station and spots and
-trim the answers of the Mountain and Sea pages), the few names it imports from Home Assistant and astral are stand-ins that are
-never called. The small parts that need Home Assistant to load (the answer's shape and the earthquakes' summary of
-`websocket.py`, the station's and the beach's shapes of `weather_data.py`) are written again here, and `tests/test_card_demo.py`
-checks their keys against those files. Needs aiohttp and yarl (Home Assistant's own client libraries): `pip install aiohttp yarl`. An instance that ignores
+`models.py` and `quakes.py` do not import it; for `weather_data.py` (whose helpers choose the nearest station and spots, trim
+the answers of the Mountain and Sea pages and make those of the Map page), the few names it imports from Home Assistant and
+astral are stand-ins that are never called. The small parts that need Home Assistant to load (the answer's shape and the
+earthquakes' summary of `websocket.py`, the station's and the beach's shapes of `weather_data.py`) are written again here, and
+`tests/test_card_demo.py` checks their keys against those files; the places of the coast are read by the integration's own
+method, given the client. Needs aiohttp and yarl (Home Assistant's own client libraries): `pip install aiohttp yarl`. An instance that ignores
 the altitude of `GET /v1/point?elevation=` is refused: its top and base would be the same weather.
 """
 
@@ -37,6 +40,8 @@ from typing import Any
 ROOT = Path(__file__).resolve().parent.parent
 INTEGRATION = ROOT / "custom_components" / "vigie"
 OUT = ROOT / "demo" / "data"
+# The record of the Map page, beside those of the places (`demo/data/map.json`).
+MAP_ID = "map"
 PUBLIC_INSTANCE = "https://vigie.auxfilsdesidees.fr"
 LANGUAGES = ("fr", "en")
 # `GET /v1/point` costs the instance calls to a provider: the public one allows 10 a minute per address.
@@ -326,12 +331,55 @@ async def record(base: str, place: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+async def record_map(base: str) -> dict[str, Any]:
+    """What the Map page asks for, the same for every place: `vigie/card/map` (every spot of the instance, `async_map` of
+    `weather_data.py`: its three reads, then `map_spots`) and `vigie/card/places` (the places of the French coast, read by
+    pages by the integration's own `_read_places`)."""
+    import aiohttp  # noqa: PLC0415 - only this tool needs it
+
+    api = _load("api")
+    _stand_ins()
+    weather_data = _load("weather_data")
+    headers = {"User-Agent": "vigie-api card demo recorder (+https://github.com/Axellum/vigie-api)"}
+    async with aiohttp.ClientSession(headers=headers) as session:
+        client = api.VigieClient(session, base)
+        spots = await client.surf_spots()
+        overview = await client.activities_overview()
+        surf = await client.surf_overview()
+        read_utc = int(time.time())
+        # The method reads the pages through `self.client` only.
+        places = await weather_data.VigieWeatherCoordinator._read_places(types.SimpleNamespace(client=client))
+    answer = weather_data.map_spots(spots, overview, surf)
+    if not answer["spots"] or not answer["verdicts_read"] or not answer["hour_read"]:
+        raise SystemExit(f"{base} gave no spot, no verdict or no hour: the Map page would be empty")
+    if not places["places"]:
+        raise SystemExit(f"{base} gave no place of the coast (GET /v1/sea/places)")
+    return {
+        "recorded_utc": read_utc,
+        "instance": base,
+        # What `vigie/card/map` gives (without its `language`) and what `vigie/card/places` gives.
+        "map": answer,
+        "places": places,
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     parser.add_argument("--base", default=PUBLIC_INSTANCE, help=f"the Vigie instance (default {PUBLIC_INSTANCE})")
-    parser.add_argument("--only", help="the id of one place")
+    parser.add_argument("--only", help=f"the id of one place, or {MAP_ID!r} for the Map page")
     args = parser.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
+    if not args.only or args.only == MAP_ID:
+        coast = asyncio.run(record_map(args.base.rstrip("/")))
+        path = OUT / f"{MAP_ID}.json"
+        path.write_text(
+            json.dumps(coast, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8", newline="\n"
+        )
+        rated = sum(1 for spot in coast["map"]["spots"] if any(spot["verdicts"].values()))
+        print(
+            f"{MAP_ID}: {path.stat().st_size // 1024} KiB, read at {time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime(coast['recorded_utc']))},"
+            f" {len(coast['map']['spots'])} spots ({rated} with a verdict), {len(coast['places']['places'])} places"
+        )
     for place in PLACES:
         if args.only and place["id"] != args.only:
             continue
