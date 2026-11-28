@@ -31,11 +31,13 @@ from app.models.earthquakes import EarthquakesResponse
 from app.models.forest_fire import ForestFireResponse
 from app.models.prealert import PrealertResponse
 from app.models.schemas import PointResponse, PointsResponse, SeverityLevel
+from app.models.sea_buoys import SeaBuoys
 from app.models.sea_places import PlaceList
 from app.models.stations import StationWindMap
 from app.models.surf import SurfForecast, SurfOverview, SurfSpots
 from app.models.tides import TidesResponse
 from app.models.vigilance import VigilanceCoverage, VigilancePhenomenon, VigilancesResponse
+from app.models.wind_field import WindFieldMap
 from tests_ha import payloads
 from tools import fake_instance
 
@@ -58,6 +60,8 @@ WEATHER_MODELS: dict[str, type[BaseModel]] = {
     "avalanches_": AvalancheResponse,
     "activitiesoverview_": ActivitiesOverview,
     "surfoverview_": SurfOverview,
+    "windfield_": WindFieldMap,
+    "seabuoys_": SeaBuoys,
 }
 WEATHER_FIXTURES = sorted(path for prefix in WEATHER_MODELS for path in (ROOT / "tests_ha" / "fixtures").glob(f"{prefix}*.json"))
 

@@ -68,7 +68,7 @@ def test_the_layers_button_its_menu_and_the_bar_of_the_moments() -> None:
     paused = render(extra={"mapMenu": True, "townsPaused": True})["page"]
     assert "Météo des villes En pause : le serveur public limite les lectures de l’heure." in text(paused)
     # an integration without the command: no layer to show, no button; the map not drawn yet, or a sheet open: no bar
-    assert "data-layers" not in render(extra={"townsAvailable": False})["page"]
+    assert "data-layers" not in render(extra={"townsAvailable": False, "flowOff": True, "windOff": True})["page"]
     loading = render(state="loading")["page"]
     assert "data-layers" not in loading and "vt-moments" not in loading
     assert "vt-moments" not in render(town={"name": "Biarritz", "lat": 43.4832, "lon": -1.5586, "weather": BIARRITZ})["page"]

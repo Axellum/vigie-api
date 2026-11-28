@@ -80,6 +80,15 @@ const TEXT = {
     mp_layers: 'Calques', mp_l_towns: 'Météo des villes', mp_towns_paused: 'En pause : le serveur public limite les lectures de l’heure.',
     mp_moment: 'Échéance', mp_now: 'Maintenant', mp_tomorrow: 'Demain {h}', mp_town_now: 'Maintenant · {t}', mp_today: 'Aujourd’hui',
     mp_dry: 'sec', mp_humidity: 'humidité {n}&nbsp;%', mp_rain_mm: 'pluie {v} mm',
+    mp_l_flow: 'Vent prévu (animé)', mp_l_wind: 'Vent mesuré', mp_flow_at: 'Vent prévu pour {t}',
+    mp_flow_at_old: 'Vent prévu pour {t} (le suivant n’est pas encore lu)', mp_flow_strong: '{s} et plus',
+    mp_flow_loading: 'Chargement du vent prévu…', mp_flow_failed: 'Le vent prévu n’a pas pu être chargé.',
+    mp_flow_off: 'Le vent prévu n’est pas disponible pour le moment.', mp_wind_at: 'Vent mesuré à {t}',
+    mp_wind_loading: 'Chargement du vent…', mp_wind_failed: 'Le vent n’a pas pu être chargé.',
+    mp_wind_empty: 'Aucune mesure de vent dans cette zone.', mp_wind_from: 'Vent {s} {d}', mp_wind_calm: 'Vent {s}, sans direction',
+    mp_wind_gusts: 'Rafales {s}', mp_station_at: 'Station à {a} m · mesure de {t}', mp_station_at_noalt: 'Station · mesure de {t}',
+    mp_buoy_at: 'Bouée au large · mesure de {t}', mp_station: 'Station de Météo-France', mp_buoy_name: 'Bouée {name}',
+    mp_wind_note: 'Mesuré, pas une prévision : la moyenne sur 10 minutes ; le bec montre où va le vent.',
     station_n: 'Station {n}', mtn_now: 'en ce moment', mtn_from: 'dès {t}', mtn_snow_down: 'Neige {w} jusqu’au pied',
     mtn_snow_top: 'Neige {w} en haut, pluie en bas', mtn_rain: 'Pluie {w} jusqu’en haut', mtn_snow: 'Neige {w}', mtn_rain_only: 'Pluie {w}',
     mtn_dry: 'Sec pour 24&nbsp;h', mtn_fine: 'grand beau {d}', iso0: 'Iso 0', iso_up: 'jusqu’à {v} {d}', iso_down: 'descend à {v} {d}',
@@ -185,6 +194,15 @@ const TEXT = {
     mp_layers: 'Layers', mp_l_towns: 'Weather in towns', mp_towns_paused: 'Paused: the public server limits the reads of the hour.',
     mp_moment: 'Time', mp_now: 'Now', mp_tomorrow: 'Tomorrow {h}', mp_town_now: 'Now · {t}', mp_today: 'Today',
     mp_dry: 'dry', mp_humidity: 'humidity {n}&nbsp;%', mp_rain_mm: 'rain {v} mm',
+    mp_l_flow: 'Forecast wind (animated)', mp_l_wind: 'Measured wind', mp_flow_at: 'Forecast wind for {t}',
+    mp_flow_at_old: 'Forecast wind for {t} (the next one not read yet)', mp_flow_strong: '{s} and more',
+    mp_flow_loading: 'Loading the forecast wind…', mp_flow_failed: 'The forecast wind could not be loaded.',
+    mp_flow_off: 'The forecast wind is not available at the moment.', mp_wind_at: 'Wind measured at {t}',
+    mp_wind_loading: 'Loading the wind…', mp_wind_failed: 'The wind could not be loaded.',
+    mp_wind_empty: 'No wind measure in this area.', mp_wind_from: 'Wind {s} {d}', mp_wind_calm: 'Wind {s}, no direction',
+    mp_wind_gusts: 'Gusts {s}', mp_station_at: 'Station at {a} m · measured at {t}', mp_station_at_noalt: 'Station · measured at {t}',
+    mp_buoy_at: 'Offshore buoy · measured at {t}', mp_station: 'Météo-France station', mp_buoy_name: '{name} buoy',
+    mp_wind_note: 'Measured, not a forecast: the mean over 10 minutes; the beak shows where the wind goes.',
     station_n: 'Station {n}', mtn_now: 'now', mtn_from: 'from {t}', mtn_snow_down: 'Snow {w}, down to the base',
     mtn_snow_top: 'Snow {w} up high, rain at the base', mtn_rain: 'Rain {w}, up to the top', mtn_snow: 'Snow {w}', mtn_rain_only: 'Rain {w}',
     mtn_dry: 'Dry for 24&nbsp;h', mtn_fine: 'sunny {d}', iso0: 'Freezing level', iso_up: 'up to {v} {d}', iso_down: 'down to {v} {d}',
@@ -2511,6 +2529,25 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .vt-moments::-webkit-scrollbar{display:none}
 .vt-moments button{flex:none;padding:6px 9px;border:1px solid transparent;border-radius:8px;color:var(--vc-texte);font-size:13px;font-weight:600;line-height:1;white-space:nowrap}
 .vt-moments button[aria-pressed="true"]{background:var(--vc-accent);color:var(--vc-sur)}
+.carte-flow{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
+.carte-wind{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:3}
+.vigie-wind{position:absolute;left:0;top:0;pointer-events:auto;padding:0;border:0;background:none;line-height:0;cursor:pointer}
+.vigie-wind svg{display:block;filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.3))}
+.vigie-wind svg text{font-family:inherit}
+.vigie-wind .gust{position:absolute;left:calc(50% + var(--r) * .55);top:calc(50% - var(--r) * 1.25);font-size:calc(var(--r) * .7);font-weight:700;line-height:1;color:var(--s-ink);text-shadow:0 0 2px var(--s-surface),0 0 2px var(--s-surface),0 0 3px var(--s-surface);pointer-events:none}
+.vigie-wind.selected::after{content:'';position:absolute;left:50%;top:50%;width:calc(var(--r) * 2 + 8px);height:calc(var(--r) * 2 + 8px);box-sizing:border-box;border:2px solid var(--s-accent);border-radius:50%;transform:translate(-50%,-50%)}
+.carte-legend{flex:none;display:flex;flex-direction:column;gap:4px;font-size:12px;line-height:1.35;color:var(--vc-t3);margin-top:-2px}
+.carte-legend .lg{display:flex;flex-wrap:wrap;align-items:center;gap:3px 10px}
+.carte-legend b{color:var(--vc-t2);font-weight:600}
+.carte-legend span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.carte-legend .ink{width:16px;height:2px;border-radius:1px}
+.carte-legend .dot{width:9px;height:9px;border-radius:50%}
+.fiche .wnow{display:flex;align-items:center;gap:10px}
+.fiche .wnow .wb{flex:none;line-height:0}
+.fiche .wnow .wb svg{filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.3))}
+.fiche .wnow div{display:flex;flex-direction:column;gap:2px;font-size:14px;min-width:0}
+.fiche .wnow small{color:var(--vc-t2);font-size:13px}
+.fiche .wnote{font-size:12px;color:var(--vc-t3)}
 .fiche .tnow{display:flex;align-items:center;gap:8px;min-width:0}
 .fiche .tnow .tt{font-size:30px;font-weight:700;line-height:1;flex:none}
 .fiche .tnow .tf{display:flex;flex-direction:column;gap:2px;min-width:0}
@@ -2659,7 +2696,7 @@ function mapPlaceSheet(c, p) {
 // Who the points come from: the credits of the spots, of their hour and of the places (the background says its own, in the
 // map's corner).
 function mapCredit(c) {
-  const text = [c.map?.attribution, c.map?.hour_attribution, c.places?.attribution, c.townsAttribution].filter((x) => typeof x === 'string').join(' ');
+  const text = [c.map?.attribution, c.map?.hour_attribution, c.places?.attribution, c.townsAttribution, c.flowAttribution, c.windAttribution].filter((x) => typeof x === 'string').join(' ');
   const names = providers(text);
   names.push(...[...SEA_PROVIDERS, 'Sandre'].filter((p) => text.includes(p)));
   if (c.places?.by_type?.bathing) names.push(c.t('bathing_source'));
@@ -2679,7 +2716,7 @@ const TOWN_ORDER = { city: 0, town: 1, village: 2 };
 const PILL_H = 44, PILL_GAP = 4, PILL_POINT = 7; // a pill and its name under it, px; its town's point is 7 px above its bottom
 const RAIN_SHOWN_MM = 0.2, GUST_SHOWN_KMH = 45, WIND_SHOWN_KMH = 30;
 const TOWN_FRESH_MS = 15 * 60 * 1000; // a town's weather read again after this (the integration keeps it as long)
-const MAP_LAYER_IDS = ['towns'];
+const MAP_LAYER_IDS = ['towns', 'flow', 'wind']; // the wind's two, off at first
 const MAP_LAYERS_ON = { towns: true }; // the layers shown at first
 const MAP_LAYERS_KEY = 'vigie-card-map-layers'; // the layers chosen, kept by the browser of each screen
 const townsKept = new Map(); // `entry|cell`: { at, weather } of the towns read, for every card of the page
@@ -2806,6 +2843,337 @@ function mapTownSheet(c, t) {
     `${hours ? `<div class="thrs">${hours}</div>` : ''}${day}</div>`;
 }
 
+// ------------------------------------------------------------------------------------------------ the wind of the map
+// The two wind layers of the website's map, drawn the same way (vigie-web `windField.ts`, `windFlow.ts`, `wind.ts`), both off
+// until a screen turns them on. The forecast wind: thin trails that follow the wind of Météo-France's models for the whole hour
+// nearest to now (ARPEGE over the world and Europe, AROME over France), on a canvas over the map's, under the pins; three grids
+// sent as PNG images whose red and green bytes are the east and north components, read through the integration
+// (`vigie/card/wind_field`, the images at an address of Home Assistant that asks for its login). The wind measured now: a badge
+// per Météo-France station or offshore buoy in the five colours of the site, the strongest kept where two would touch
+// (`vigie/card/wind`). Measured is never a forecast, a forecast never a measure, and neither is a warning.
+const FIELD_ORDER = { france: 0, europe: 1, world: 2 }; // the finest first: the order in which a point is looked for
+const FIELD_RAMP_STEPS = 8; // a grid fades into the coarser one over this many of its own steps from its edge
+const FLOW_STRONG_KMH = [40, 60]; // the trails take the colours of the badges' steps 4 and 5 from these speeds
+const FLOW_PX_PER_S = 8; // pixels a trail's head moves per second for a wind of 1 m/s, the same at every zoom
+const FLOW_HISTORY = 12, FLOW_FRAME_MS = 1000 / 30, FLOW_LIFE_MIN = 45, FLOW_LIFE_SPREAD = 60;
+const FLOW_ALPHA_STEPS = 6, FLOW_ALPHA_MAX = 0.66, FLOW_WIDTHS = [1.1, 1.5], FLOW_MAX_DPR = 2;
+const FLOW_FRESH_MS = 10 * 60 * 1000, LAYER_RETRY_MS = 60 * 1000, WIND_FRESH_MS = 6 * 60 * 1000;
+const WIND_STEPS = [20, 30, 40, 60]; // km/h: the five colours of a badge
+const WIND_GUST_ABOVE_KMH = 15; // the gust written on a badge when it is this much above the mean
+// The site's tokens (`--wind-1` … `--wind-5`, `--on-wind-1`, `--flow` of vigie-web `src/app.css`), light and dark.
+const WIND_COLOURS = {
+  light: { w: ['#8fc3a6', '#3f9fb8', '#2f5fa8', '#6b3fa0', '#b0287a'], on1: '#12222c', flow: '#23465b' },
+  dark: { w: ['#7cc39b', '#3a9bb5', '#4f7fd0', '#8d5fcf', '#d04a8c'], on1: '#0c151b', flow: '#d2e1ea' },
+};
+const flowGridsKept = new Map(); // the address of an image -> its grid, for every card of the page (the newest six)
+
+const wrapLon = (lon) => ((((lon + 180) % 360) + 360) % 360) - 180;
+const nearestHour = (ms) => Math.round(ms / 3600000) * 3600;
+// The grids worth loading for a view: the world always, a finer one once the map is close enough and over its box.
+function levelsWanted(field, view, zoom) {
+  if (!field || field.status !== 'ok' || !Array.isArray(field.levels)) return [];
+  return field.levels.filter((l) => l && (l.whole_world || (zoom >= (l.min_zoom || 0) && view && view[0] <= l.bbox[2] && view[2] >= l.bbox[0] && view[1] <= l.bbox[3] && view[3] >= l.bbox[1])));
+}
+// The grid of an image from its pixels (RGBA): east and north components in m/s, NaN where the model has no value.
+function gridFromPixels(level, rgba) {
+  const n = level.width * level.height;
+  if (rgba.length !== n * 4) throw new Error(`the image of ${level.id} is not ${level.width} x ${level.height}`);
+  const u = new Float32Array(n), v = new Float32Array(n), k = level.scale_ms / 127.5;
+  for (let i = 0; i < n; i++) {
+    const p = i * 4;
+    if (rgba[p + 2] < 128) { u[i] = NaN; v[i] = NaN; } else { u[i] = (rgba[p] - 127.5) * k; v[i] = (rgba[p + 1] - 127.5) * k; }
+  }
+  const [west, south, east, north] = level.bbox;
+  return { id: level.id, image: level.image, west, south, east, north, step: level.step_deg, width: level.width, height: level.height,
+    wholeWorld: !!level.whole_world, ramp: level.whole_world ? 0 : FIELD_RAMP_STEPS * level.step_deg, u, v };
+}
+const finestFirst = (grids) => [...grids].sort((a, b) => FIELD_ORDER[a.id] - FIELD_ORDER[b.id]);
+// The wind of one grid at a point, bilinear between the four nodes around it, into `out` ([east, north] m/s); false outside or
+// where a node around it has no value.
+function sampleGrid(g, lon, lat, out) {
+  const fy = (g.north - lat) / g.step;
+  if (!(fy >= 0) || fy > g.height - 1) return false;
+  let fx;
+  if (g.wholeWorld) { fx = (wrapLon(lon) - g.west) / g.step; fx = ((fx % g.width) + g.width) % g.width; } else {
+    fx = (lon - g.west) / g.step;
+    if (!(fx >= 0) || fx > g.width - 1) return false;
+  }
+  const i0 = Math.floor(fx), j0 = Math.min(Math.floor(fy), g.height - 2);
+  const i1 = g.wholeWorld ? (i0 + 1) % g.width : Math.min(i0 + 1, g.width - 1);
+  const tx = fx - i0, ty = fy - j0, a = j0 * g.width, b = a + g.width;
+  const u = (g.u[a + i0] * (1 - tx) + g.u[a + i1] * tx) * (1 - ty) + (g.u[b + i0] * (1 - tx) + g.u[b + i1] * tx) * ty;
+  if (Number.isNaN(u)) return false; // outside AROME's domain: the coarser grid is taken
+  const v = (g.v[a + i0] * (1 - tx) + g.v[a + i1] * tx) * (1 - ty) + (g.v[b + i0] * (1 - tx) + g.v[b + i1] * tx) * ty;
+  if (Number.isNaN(v)) return false;
+  out[0] = u; out[1] = v;
+  return true;
+}
+// How much a grid counts at a point: 1 inside, down to 0 at its edge over `ramp` degrees.
+function edgeWeight(g, lon, lat) {
+  if (g.wholeWorld || g.ramp <= 0) return 1;
+  const d = Math.min(lon - g.west, g.east - lon, lat - g.south, g.north - lat);
+  return d <= 0 ? 0 : d >= g.ramp ? 1 : d / g.ramp;
+}
+const sampleScratch = new Float32Array(2);
+// The wind at a point from the grids (finest first), each faded into the next over its edge; false where none has a value.
+function sampleWind(grids, lon, lat, out) {
+  let left = 1, u = 0, v = 0;
+  for (let i = 0; i < grids.length; i++) {
+    const g = grids[i];
+    if (!sampleGrid(g, lon, lat, sampleScratch)) continue;
+    const take = left * (i === grids.length - 1 ? 1 : edgeWeight(g, lon, lat));
+    if (take <= 0) continue;
+    u += take * sampleScratch[0]; v += take * sampleScratch[1]; left -= take;
+    if (left < 1e-3) break;
+  }
+  if (left >= 1) return false;
+  out[0] = u / (1 - left); out[1] = v / (1 - left);
+  return true;
+}
+const flowClass = (ms) => (ms * 3.6 >= FLOW_STRONG_KMH[1] ? 2 : ms * 3.6 >= FLOW_STRONG_KMH[0] ? 1 : 0);
+const flowAlpha = (ms) => 0.2 + 0.46 * Math.min(1, ms / 15); // a calm breeze barely shows, a strong wind reads clearly
+const flowCount = (w, h) => Math.round(Math.min(3000, Math.max(150, (w * h) / 650))); // one trail per 25 x 25 px
+
+// The trails of the forecast wind on a 2D canvas laid right after the map's (the website draws them with WebGL and strokes them
+// on a 2D canvas where it lacks it; on a card's small map the 2D canvas is enough). About 30 images a second; each trail lives
+// 1.5 to 3.5 s, then starts again at a random place of the screen. While the map moves the canvas is empty (no trail lags behind
+// the background); it stops altogether while the page, the card or the trails are not shown. "Reduce motion": drawn once, still.
+class WindFlow {
+  constructor(map, colours, still) {
+    this.map = map; this.colours = colours; this.still = still;
+    this.grids = []; this.n = 0; this.w = 0; this.h = 0; this.raf = 0; this.last = 0; this.running = false;
+    this.wind = new Float32Array(2);
+    const canvas = (this.canvas = document.createElement('canvas'));
+    canvas.className = 'carte-flow';
+    canvas.setAttribute('aria-hidden', 'true');
+    this.ctx = canvas.getContext('2d');
+    map.getCanvas().after(canvas);
+    this.moving = map.isMoving();
+    this.onMoveStart = () => { this.moving = true; this.clear(); };
+    this.onMoveEnd = () => { this.moving = false; this.len.fill(0); if (this.still) this.drawStill(); };
+    this.onResize = () => { this.resize(); if (this.still) this.drawStill(); };
+    map.on('movestart', this.onMoveStart); map.on('moveend', this.onMoveEnd); map.on('resize', this.onResize);
+    this.frame = this.frame.bind(this);
+    this.resize();
+  }
+  // The grids to follow, the finest first; the same again (the map moved): nothing changes.
+  setGrids(grids) {
+    const same = grids.length === this.grids.length && grids.every((g, i) => g === this.grids[i]);
+    this.grids = grids;
+    if (same) return;
+    this.age.set(this.life); // every trail starts again on the new wind
+    this.len.fill(0);
+    if (this.still) this.drawStill(); else if (!grids.length) this.clear();
+  }
+  recolour(colours) { this.colours = colours; if (this.still) this.drawStill(); }
+  // Drawn while the page and the card are shown; stopped, nothing runs.
+  run(on) {
+    if (on === this.running) return;
+    this.running = on;
+    if (on && !this.still) { this.last = 0; this.raf = requestAnimationFrame(this.frame); } else { cancelAnimationFrame(this.raf); this.raf = 0; }
+    if (on && this.still) this.drawStill();
+  }
+  destroy() {
+    this.run(false);
+    this.map.off('movestart', this.onMoveStart); this.map.off('moveend', this.onMoveEnd); this.map.off('resize', this.onResize);
+    this.canvas.remove();
+  }
+  resize() {
+    const box = this.map.getContainer(), w = box.clientWidth, h = box.clientHeight, dpr = Math.min(FLOW_MAX_DPR, window.devicePixelRatio || 1);
+    this.w = w; this.h = h;
+    this.canvas.width = Math.max(1, Math.round(w * dpr)); this.canvas.height = Math.max(1, Math.round(h * dpr));
+    this.ctx?.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const n = flowCount(w, h);
+    if (n === this.n) return;
+    this.n = n;
+    this.lon = new Float64Array(n); this.lat = new Float64Array(n); this.speed = new Float32Array(n);
+    this.age = new Uint16Array(n); this.life = new Uint16Array(n); // all at 0: each trail is placed at the first image
+    this.hx = new Float32Array(n * FLOW_HISTORY); this.hy = new Float32Array(n * FLOW_HISTORY);
+    this.len = new Uint8Array(n); this.head = new Uint8Array(n);
+  }
+  clear() { this.ctx?.clearRect(0, 0, this.w, this.h); }
+  frame(now) {
+    this.raf = requestAnimationFrame(this.frame);
+    if (now - this.last < FLOW_FRAME_MS - 2) return;
+    const dt = this.last ? Math.min(0.1, (now - this.last) / 1000) : FLOW_FRAME_MS / 1000;
+    this.last = now;
+    if (this.moving && !this.map.isMoving()) this.onMoveEnd(); // a move whose end was not heard
+    if (this.moving || !this.grids.length || this.w < 2 || this.h < 2) return;
+    this.step(dt);
+    this.draw();
+  }
+  drawStill() {
+    this.clear();
+    if (this.moving || !this.grids.length || this.w < 2) return;
+    for (let i = 0; i < this.n; i++) this.place(i);
+    for (let k = 0; k < FLOW_HISTORY; k++) this.step(FLOW_FRAME_MS / 1000, false);
+    this.draw();
+  }
+  // A new start for trail `i`, at a random place of the screen where the model has a wind.
+  place(i) {
+    const spread = !this.still && this.life[i] === 0; // the first trails do not all end together
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const x = Math.random() * this.w, y = Math.random() * this.h, at = this.map.unproject([x, y]);
+      if (!Number.isFinite(at.lat) || Math.abs(at.lat) > 85) continue;
+      if (!sampleWind(this.grids, wrapLon(at.lng), at.lat, this.wind)) continue;
+      this.lon[i] = at.lng; this.lat[i] = at.lat;
+      this.speed[i] = Math.hypot(this.wind[0], this.wind[1]);
+      this.life[i] = FLOW_LIFE_MIN + Math.floor(Math.random() * FLOW_LIFE_SPREAD);
+      this.age[i] = spread ? Math.floor(Math.random() * this.life[i]) : 0;
+      this.len[i] = 0;
+      this.push(i, x, y);
+      return true;
+    }
+    this.len[i] = 0; this.life[i] = 1; this.age[i] = 1;
+    return false;
+  }
+  push(i, x, y) {
+    const head = (this.head[i] + 1) % FLOW_HISTORY;
+    this.head[i] = head;
+    this.hx[i * FLOW_HISTORY + head] = x; this.hy[i * FLOW_HISTORY + head] = y;
+    if (this.len[i] < FLOW_HISTORY) this.len[i]++;
+  }
+  // Every head moves with the wind of its place for `dt` seconds: the same speed on screen at every zoom (Mercator).
+  step(dt, respawn = true) {
+    const map = this.map, f = (FLOW_PX_PER_S * dt * 360) / (512 * 2 ** map.getZoom()), w = this.w, h = this.h;
+    for (let i = 0; i < this.n; i++) {
+      if (this.age[i] >= this.life[i]) { if (respawn) this.place(i); continue; }
+      const lat = this.lat[i];
+      if (!sampleWind(this.grids, wrapLon(this.lon[i]), lat, this.wind)) { this.age[i] = this.life[i]; this.len[i] = 0; continue; }
+      const u = this.wind[0], v = this.wind[1];
+      this.speed[i] = Math.hypot(u, v);
+      const lon = this.lon[i] + u * f, next = lat + v * f * Math.max(0.05, Math.cos((lat * Math.PI) / 180));
+      this.age[i]++;
+      if (Math.abs(next) > 85) { this.age[i] = this.life[i]; continue; }
+      this.lon[i] = lon; this.lat[i] = next;
+      const p = map.project([lon, next]);
+      if (p.x < 0 || p.y < 0 || p.x > w || p.y > h) { this.age[i] = this.life[i]; continue; }
+      this.push(i, p.x, p.y);
+    }
+  }
+  // The trails stroked by steps of opacity and colour: one stroke per step, not one per segment.
+  draw() {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    ctx.clearRect(0, 0, this.w, this.h);
+    const paths = new Array(3 * FLOW_ALPHA_STEPS);
+    for (let i = 0; i < this.n; i++) {
+      const len = this.len[i];
+      if (len < 2) continue;
+      const base = flowAlpha(this.speed[i]), offset = flowClass(this.speed[i]) * FLOW_ALPHA_STEPS;
+      let at = this.head[i], x = this.hx[i * FLOW_HISTORY + at], y = this.hy[i * FLOW_HISTORY + at];
+      for (let k = 0; k < len - 1; k++) {
+        at = (at + FLOW_HISTORY - 1) % FLOW_HISTORY;
+        const px = this.hx[i * FLOW_HISTORY + at], py = this.hy[i * FLOW_HISTORY + at];
+        const step = Math.min(FLOW_ALPHA_STEPS - 1, Math.floor(((base * (1 - k / (FLOW_HISTORY - 1))) / FLOW_ALPHA_MAX) * FLOW_ALPHA_STEPS));
+        const path = (paths[offset + step] ??= new Path2D());
+        path.moveTo(x, y); path.lineTo(px, py);
+        x = px; y = py;
+      }
+    }
+    const inks = [this.colours.flow, this.colours.w[3], this.colours.w[4]];
+    ctx.lineCap = 'round';
+    for (let p = 0; p < paths.length; p++) {
+      if (!paths[p]) continue;
+      const cls = Math.floor(p / FLOW_ALPHA_STEPS);
+      ctx.strokeStyle = inks[cls];
+      ctx.globalAlpha = (((p % FLOW_ALPHA_STEPS) + 0.5) / FLOW_ALPHA_STEPS) * FLOW_ALPHA_MAX;
+      ctx.lineWidth = FLOW_WIDTHS[cls ? 1 : 0];
+      ctx.stroke(paths[p]);
+    }
+    ctx.globalAlpha = 1;
+  }
+}
+
+// The pixels of an image as they are in the file (no colour management: they are numbers, not colours).
+async function imagePixels(blob, level) {
+  const bitmap = await createImageBitmap(blob, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+  try {
+    const canvas = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(level.width, level.height) : Object.assign(document.createElement('canvas'), { width: level.width, height: level.height });
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(bitmap, 0, 0);
+    return ctx.getImageData(0, 0, level.width, level.height).data;
+  } finally { bitmap.close(); }
+}
+
+// ---- the wind measured: a badge per station or buoy
+// "OUESSANT-STIFF" -> "Ouessant-Stiff": the station names of Météo-France are in capitals.
+const mfStationName = (raw) => (raw ? raw.toLocaleLowerCase('fr-FR').replace(/(^|[\s\-'’(])(\p{L})/gu, (_, sep, l) => sep + l.toLocaleUpperCase('fr-FR')) : null);
+const windStep = (kmh) => { const i = WIND_STEPS.findIndex((x) => kmh < x); return i === -1 ? 5 : i + 1; };
+const windGustShown = (p) => num(p.gust_kmh) && p.gust_kmh >= p.kmh + WIND_GUST_ABOVE_KMH;
+const badgeRadius = (zoom) => (zoom < 6 ? 10 : zoom < 8 ? 12 : 14); // small over a whole country, larger close in
+// The box asked for a view: whole degrees with a margin, so that a small move asks nothing new.
+function windQueryBox(view) {
+  const [w, s, e, n] = view, pad = Math.max(1, (n - s) * 0.25);
+  return [clamp(Math.floor(w - pad), -180, 180), clamp(Math.floor(s - pad), -90, 90), clamp(Math.ceil(e + pad), -180, 180), clamp(Math.ceil(n + pad), -90, 90)];
+}
+const boxHolds = (outer, inner) => !!outer && inner[0] >= outer[0] && inner[1] >= outer[1] && inner[2] <= outer[2] && inner[3] <= outer[3];
+// The points kept on screen: the strongest first; one whose badge would touch a badge kept is left out (every point counts,
+// summits too). `at` gives a point's place in pixels, or null off screen.
+function declutter(points, at, radius) {
+  const gap = 2 * radius + 2, grid = new Map(), kept = [];
+  const sorted = [...points].sort((a, b) => b.kmh - a.kmh || (a.id < b.id ? -1 : 1));
+  for (const point of sorted) {
+    const xy = at(point);
+    if (!xy) continue;
+    const [x, y] = xy, cx = Math.floor(x / gap), cy = Math.floor(y / gap);
+    let touches = false;
+    for (let i = cx - 1; i <= cx + 1 && !touches; i++) for (let j = cy - 1; j <= cy + 1 && !touches; j++) {
+      for (const q of grid.get(`${i}:${j}`) || []) if ((q.x - x) ** 2 + (q.y - y) ** 2 < gap * gap) { touches = true; break; }
+    }
+    if (touches) continue;
+    const key = `${cx}:${cy}`;
+    grid.set(key, [...(grid.get(key) || []), { x, y }]);
+    kept.push({ point, x, y });
+  }
+  return kept;
+}
+// A badge: a disc (a rounded square for a buoy) of the colour of the mean wind, the mean in it, a beak toward where the wind
+// goes (none when calm), `2 * radius` wide plus room for the beak all round (vigie-web `windBadgeSvg`).
+function windBadgeSvg(p, radius) {
+  const r = radius, size = Math.ceil(2 * r * 1.9), c = size / 2, step = windStep(p.kmh), fill = `var(--w${step})`;
+  const ink = step === 1 ? 'var(--won1)' : '#fff', value = Math.round(p.kmh);
+  const beak = num(p.from_deg) ? `<path transform="rotate(${(p.from_deg + 180) % 360} ${c} ${c})" d="M${c - r * 0.62} ${c - r * 0.6}L${c} ${c - r * 1.78}L${c + r * 0.62} ${c - r * 0.6}Z" fill="${fill}"/>` : '';
+  const shape = p.buoy ? `<rect x="${c - r}" y="${c - r}" width="${2 * r}" height="${2 * r}" rx="${r * 0.3}" fill="${fill}" stroke="var(--s-surface)" stroke-width="1.3"/>`
+    : `<circle cx="${c}" cy="${c}" r="${r}" fill="${fill}" stroke="var(--s-surface)" stroke-width="1.3"/>`;
+  const font = value >= 100 ? r * 0.82 : r * 0.98;
+  return `<svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" aria-hidden="true">${beak}${shape}` +
+    `<text x="${c}" y="${c + font * 0.36}" text-anchor="middle" font-size="${font.toFixed(1)}" font-weight="700" fill="${ink}">${value}</text></svg>`;
+}
+const windPointName = (c, p) => (p.buoy ? c.t('mp_buoy_name', { name: p.name || '' }) : mfStationName(p.name) || c.t('mp_station'));
+// What a badge says, and its sheet: the wind and where it comes from, the gusts, the station or the buoy and the time of the measure.
+function windLines(c, p) {
+  const speed = (kmh) => `${Math.round(kmh)}&nbsp;km/h`, time = c.hm(p.measured_utc);
+  return [num(p.from_deg) ? c.t('mp_wind_from', { s: speed(p.kmh), d: c.t('dir_from')[c.sector(p.from_deg)] }) : c.t('mp_wind_calm', { s: speed(p.kmh) }),
+    ...(num(p.gust_kmh) ? [c.t('mp_wind_gusts', { s: speed(p.gust_kmh) })] : []),
+    p.buoy ? c.t('mp_buoy_at', { t: time }) : num(p.alt_m) ? c.t('mp_station_at', { a: Math.round(p.alt_m), t: time }) : c.t('mp_station_at_noalt', { t: time })];
+}
+function mapWindSheet(c, p) {
+  const P = c.P, lines = windLines(c, p);
+  return `<div class="fiche" role="dialog" aria-label="${esc(windPointName(c, p))}"><div class="fh"><div class="fn"><b>${esc(windPointName(c, p))}</b><small>${lines[lines.length - 1]}</small></div>` +
+    `<button class="x" data-sheet-close aria-label="${c.t('mp_close')}">${glyph('croix', 14, P.t2, 2.4)}</button></div>` +
+    `<div class="wnow"><span class="wb">${windBadgeSvg(p, 14)}</span><div>` +
+    lines.slice(0, -1).map((l, i) => (i ? `<small>${l}</small>` : `<b>${l}</b>`)).join('') + `</div></div>` +
+    `<div class="wnote">${c.t('mp_wind_note')}</div></div>`;
+}
+// Under the map while a wind layer is shown: the hour and the inks of the forecast, the hour and the five colours of the measure.
+function mapLegend(c) {
+  const on = c.mapLayers || {}, rows = [];
+  if (on.flow && !c.flowOff) {
+    const f = c.flow || {};
+    const head = f.status === 'ok' && num(f.valid) ? c.t(f.stale ? 'mp_flow_at_old' : 'mp_flow_at', { t: c.hm(f.valid) }) : c.t(f.status === 'off' ? 'mp_flow_off' : f.status === 'failed' ? 'mp_flow_failed' : 'mp_flow_loading');
+    const inks = f.status === 'ok' ? FLOW_STRONG_KMH.map((k, i) => `<span><i class="ink" style="background:var(--w${i + 4})"></i>${c.t('mp_flow_strong', { s: `${k}&nbsp;km/h` })}</span>`).join('') : '';
+    rows.push(`<div class="lg"><b>${head}</b>${inks}</div>`);
+  }
+  if (on.wind && !c.windOff) {
+    const w = c.wind || {};
+    const head = w.status === 'ok' ? (w.count ? c.t('mp_wind_at', { t: num(w.measured) ? c.hm(w.measured) : '' }) : c.t('mp_wind_empty')) : c.t(w.status === 'failed' ? 'mp_wind_failed' : 'mp_wind_loading');
+    const steps = w.status === 'ok' && w.count ? [0, ...WIND_STEPS].map((k, i) => `<span><i class="dot" style="background:var(--w${i + 1})"></i>${i === 0 ? `&lt;${WIND_STEPS[0]}` : i === 4 ? `${k}+` : `${k}–${WIND_STEPS[i]}`}</span>`).join('') + '<span>km/h</span>' : '';
+    rows.push(`<div class="lg"><b>${head}</b>${steps}</div>`);
+  }
+  return rows.length ? `<div class="carte-legend">${rows.join('')}</div>` : '';
+}
+
 function pageMap(c) {
   const P = c.P, act = mapAct(c);
   const chips = MAP_ACTS.map((a) => {
@@ -2814,17 +3182,19 @@ function pageMap(c) {
   }).join('');
   const words = { nogl: 'mp_no_gl', error: 'mp_error', loading: 'mp_loading' }[c.mapState];
   const sel = c.mapSelected;
-  const sheet = sel?.spot ? mapSpotSheet(c, sel.spot) : sel?.place ? mapPlaceSheet(c, sel.place) : sel?.town ? mapTownSheet(c, sel.town) : '';
+  const sheet = sel?.spot ? mapSpotSheet(c, sel.spot) : sel?.place ? mapPlaceSheet(c, sel.place) : sel?.town ? mapTownSheet(c, sel.town) : sel?.wind ? mapWindSheet(c, sel.wind) : '';
   // The layers over the map (the website's rail, the app's menu): a button at the top left, its menu under it; the bar of the
   // moments at the bottom while the towns are shown and no sheet covers it.
-  const on = c.mapLayers || MAP_LAYERS_ON, ready = !c.mapState, layers = MAP_LAYER_IDS.filter((id) => id !== 'towns' || c.townsAvailable !== false);
+  const on = c.mapLayers || MAP_LAYERS_ON, ready = !c.mapState, layers = MAP_LAYER_IDS.filter((id) => (id !== 'towns' || c.townsAvailable !== false) && (id !== 'flow' || !c.flowOff) && (id !== 'wind' || !c.windOff));
   const button = ready && layers.length ? `<button class="clq${c.mapMenu ? ' open' : ''}" data-layers aria-expanded="${!!c.mapMenu}" aria-label="${c.t('mp_layers')}" title="${c.t('mp_layers')}">${glyph('calques', 18, c.mapMenu ? P.accent : P.t2, 2)}</button>` : '';
   const menu = button && c.mapMenu ? `<div class="clq-menu" role="menu" aria-label="${c.t('mp_layers')}"><div class="t">${c.t('mp_layers')}</div>` + layers.map((id) =>
     `<button role="menuitemcheckbox" aria-checked="${!!on[id]}" data-layer="${id}"><span class="bx">${on[id] ? glyph('coche', 13, P.sur, 3) : ''}</span>` +
     `<span>${c.t(`mp_l_${id}`)}${id === 'towns' && on.towns && c.townsPaused ? `<small>${c.t('mp_towns_paused')}</small>` : ''}</span></button>`).join('') + '</div>' : '';
   const bar = ready && on.towns && c.townsAvailable !== false && !sheet ? momentsBar(c) : '';
-  return `<div class="carte-page"><div class="macts" role="tablist">${chips}</div><div class="carte-zone">` +
-    `${words ? `<div class="carte-msg">${c.t(words)}</div>` : ''}${button}${menu}${bar}${sheet}</div>${mapCredit(c)}</div>`;
+  const W = WIND_COLOURS[c.dark ? 'dark' : 'light'], S = MAP_COLOURS[c.dark ? 'dark' : 'light'];
+  const inks = W.w.map((x, i) => `--w${i + 1}:${x}`).join(';') + `;--won1:${W.on1};--s-surface:${S.surface};--s-ink:${S.ink};--s-accent:${S.accent}`;
+  return `<div class="carte-page" style="${inks}"><div class="macts" role="tablist">${chips}</div><div class="carte-zone">` +
+    `${words ? `<div class="carte-msg">${c.t(words)}</div>` : ''}${button}${menu}${bar}${sheet}</div>${ready ? mapLegend(c) : ''}${mapCredit(c)}</div>`;
 }
 const placesKept = new Map(); // the places of each entry, for every card of the page
 
@@ -2974,6 +3344,8 @@ class VigieCard extends HTMLElement {
     this._subscribeForecast();
     this._subscribeKept();
     clearTimeout(this._glDropTimer);
+    this._onVisible ??= () => { this._flowSync(); this._windSync(); };
+    document.addEventListener('visibilitychange', this._onVisible);
   }
 
   disconnectedCallback() {
@@ -2982,6 +3354,8 @@ class VigieCard extends HTMLElement {
     this._unsubscribeForecast();
     this._unsubscribeKept();
     if (this._gl) this._glDropTimer = setTimeout(() => this._mapDrop(), 60 * 1000);
+    if (this._onVisible) document.removeEventListener('visibilitychange', this._onVisible);
+    this._flowEngine?.run(false); // nothing drawn for a card that is not on the screen
   }
 
   async _fetch() {
@@ -3033,6 +3407,7 @@ class VigieCard extends HTMLElement {
 
   _idle() {
     if (this._page === 'map' && this._gl && this._mapLayersOn().towns && Date.now() >= (this._townsNextAt || Infinity) && !document.hidden) this._fetchTowns(true);
+    if (this._gl) { this._flowSync(); this._windSync(); } // the wind of the hour and of the last 6 minutes; stopped off the page
     const idle = this._config?.idle || 'return';
     const quiet = Date.now() - (this._touched || 0);
     if (idle === 'cycle' && quiet >= CYCLE_MS && Date.now() - (this._cycled || 0) >= CYCLE_MS) {
@@ -3156,8 +3531,10 @@ class VigieCard extends HTMLElement {
     if (!this._mapBox) {
       const box = (this._mapBox = document.createElement('div'));
       box.className = 'carte-box';
-      box.innerHTML = '<div class="carte-gl"></div><div class="carte-towns"></div><div class="carte-pins"></div>';
+      box.innerHTML = '<div class="carte-gl"></div><div class="carte-towns"></div><div class="carte-pins"></div><div class="carte-wind"></div>';
       box.addEventListener('click', (ev) => {
+        const badge = ev.target.closest('[data-wind]'), w = badge ? (this._windShown || []).find((x) => x.id === badge.dataset.wind) : null;
+        if (w) { ev.stopPropagation(); this._mapSelect('wind', w.id, { wind: w }); return; }
         const pin = ev.target.closest('[data-pin]');
         if (pin) { ev.stopPropagation(); this._mapSelect('spot', pin.dataset.pin); return; }
         const pill = ev.target.closest('[data-town]'), t = pill ? (this._pills || []).find((x) => x.id === pill.dataset.town) : null;
@@ -3214,8 +3591,8 @@ class VigieCard extends HTMLElement {
         this._glStyleError = false;
         this._render();
       });
-      map.on('move', () => { this._mapPinsLayout(); this._mapTownsMove(); });
-      map.on('moveend', () => { this._mapThin(); this._mapPinsLayout(); this._mapTownsLayout(); });
+      map.on('move', () => { this._mapPinsLayout(); this._mapTownsMove(); this._mapWindMove(); });
+      map.on('moveend', () => { this._mapThin(); this._mapPinsLayout(); this._mapWindLayout(); this._mapTownsLayout(); this._flowSync(); this._windSync(); });
       // The towns once the map rests with its tiles (a gesture's end, a tile come late): read from the tiles, not from the names.
       map.on('idle', () => this._mapTowns());
       map.on('click', (e) => this._mapClick(e));
@@ -3387,7 +3764,7 @@ class VigieCard extends HTMLElement {
       const p = map.project([s.lon, s.lat]), x = p.x + off[0], y = p.y + off[1];
       return anchor === 'right' ? [x - w, y - h / 2, x, y + h / 2] : anchor === 'left' ? [x, y - h / 2, x + w, y + h / 2] : [x, y - h, x + w, y];
     });
-    this._mapRoom([...room, ...(this._townRoom || [])]);
+    this._mapRoom([...room, ...(this._windRoom || []), ...(this._townRoom || [])]);
   }
   // The pins and stars given to MapLibre as obstacles, only when they changed (a move redraws them, rarely changes them).
   _mapRoom(room) {
@@ -3417,6 +3794,7 @@ class VigieCard extends HTMLElement {
     this._mapMenu = false;
     this._mapSel = kind && id ? { kind, id, ...more } : null;
     this._pillKey = null; // the pill of the sheet is drawn chosen
+    this._windKey = null;
     this._mapPanned = null;
     this._render();
   }
@@ -3425,7 +3803,7 @@ class VigieCard extends HTMLElement {
     const sel = this._mapSel, map = this._gl, sheet = root.querySelector('.fiche'), zone = root.querySelector('.carte-zone');
     if (!sel || !map || !sheet || !zone || this._mapPanned === sel.id) return;
     this._mapPanned = sel.id;
-    const at = sel.kind === 'spot' ? this._mapSpot(sel.id) : sel.kind === 'town' ? sel.town : (this._places?.list || []).find((x) => x.id === sel.id);
+    const at = sel.kind === 'spot' ? this._mapSpot(sel.id) : sel.kind === 'town' ? sel.town : sel.kind === 'wind' ? sel.wind : (this._places?.list || []).find((x) => x.id === sel.id);
     if (!at) return;
     const p = map.project([at.lon, at.lat]), free = zone.clientHeight - sheet.offsetHeight - 8;
     if (free > 60 && (p.y > free - 16 || p.y < 16)) map.panBy([0, Math.round(p.y - free / 2)], { duration: 200 });
@@ -3446,6 +3824,7 @@ class VigieCard extends HTMLElement {
     try { this._gl?.remove(); } catch (err) { /* already gone */ }
     this._gl = null; this._glReady = false; this._mapBox = null; this._drawn = null; this._shown = null;
     this._towns = []; this._pills = []; this._townsKey = null; this._pillKey = null; this._townRoom = []; this._pinRoom = []; this._pinBoxes = [];
+    this._flowEngine?.destroy(); this._flowEngine = null; this._windShown = []; this._windBoxes = []; this._windRoom = []; this._windKey = null;
   }
 
   // ---- the weather of the towns
@@ -3466,6 +3845,8 @@ class VigieCard extends HTMLElement {
     try { localStorage.setItem(MAP_LAYERS_KEY, JSON.stringify(on)); } catch (err) { /* a browser that keeps nothing: for this visit */ }
     this._touched = Date.now();
     if (id === 'towns') { this._townsKey = null; if (!on.towns && this._mapSel?.kind === 'town') this._mapSel = null; this._mapTowns(); }
+    if (id === 'wind' && !on.wind && this._mapSel?.kind === 'wind') this._mapSel = null;
+    if (id === 'flow' || id === 'wind') { this._flowSync(); this._windSync(); this._windKey = null; this._mapWindLayout(); this._mapTownsLayout(); }
     this._render();
   }
   // The towns the background names in view at this zoom, the most important first (the capital, the cities, the towns, the
@@ -3546,7 +3927,7 @@ class VigieCard extends HTMLElement {
     const key = this._mapKey(), nowS = Math.floor(Date.now() / 1000), m = townMoments(nowS)[this._townMoment || 0];
     const W = box.clientWidth, H = box.clientHeight, sel = this._mapSel?.kind === 'town' ? this._mapSel.id : null;
     const spots = Array.isArray(this._mapData?.spots) ? this._mapData.spots.filter((s) => s && this._shown?.has(s.id) && num(s.lat) && num(s.lon)) : [];
-    const taken = [...(this._pinBoxes || []), ...spots.map((s) => { const p = map.project([s.lon, s.lat]); return [p.x - 7, p.y - 7, p.x + 7, p.y + 7]; }),
+    const taken = [...(this._pinBoxes || []), ...(this._windBoxes || []), ...spots.map((s) => { const p = map.project([s.lon, s.lat]); return [p.x - 7, p.y - 7, p.x + 7, p.y + 7]; }),
       [0, 0, 46, 46], [W - 46, 0, W, 76], [0, H - (this._mapFoot || 0), W, H]]; // the layers' button, the zoom's, the bar of moments
     const shown = [], room = [];
     if (this._mapLayersOn().towns && !this._townsOff) {
@@ -3563,7 +3944,7 @@ class VigieCard extends HTMLElement {
       }
     }
     this._townRoom = room;
-    this._mapRoom([...(this._pinRoom || []), ...room]);
+    this._mapRoom([...(this._pinRoom || []), ...(this._windRoom || []), ...room]);
     const look = `${c.dark}|${c.lang}|${c.P.iconStyle || ''}|${sel}|${JSON.stringify(shown.map((s) => [s.t.id, s.t.dx, s.r]))}`;
     if (look !== this._pillKey) {
       this._pillKey = look;
@@ -3571,6 +3952,139 @@ class VigieCard extends HTMLElement {
       box.innerHTML = shown.map(({ t, r }) => `<button class="vigie-town${t.id === sel ? ' selected' : ''}" data-town="${esc(t.id)}" aria-label="${esc(pillLabel(c, t.name, r))}">${pillHtml(c, t.name, r)}</button>`).join('');
     }
     this._mapTownsMove();
+  }
+  // ---- the wind of the map
+  _windColours() { return WIND_COLOURS[this._dark ? 'dark' : 'light']; }
+  // The forecast wind's trails: drawn while the layer is on and the map page of a card on the screen is shown; stopped while the
+  // page, the card or the browser's tab is not seen; taken away when the layer is turned off or the map is dropped. The list of
+  // the grids is asked again every 10 minutes and when the hour turns; an image is read once for every card of the page.
+  _flowSync() {
+    const map = this._gl, on = this._mapLayersOn().flow && !this._flowOff;
+    if (!on || !map) { this._flowEngine?.destroy(); this._flowEngine = null; return; }
+    if (!this._glReady || this._page !== 'map' || !this.isConnected || document.hidden) { this._flowEngine?.run(false); return; }
+    const f = (this._flowState ??= { field: null, status: 'idle', at: 0, asking: new Set(), failed: new Map(), grids: {} });
+    const now = Date.now(), age = now - f.at, otherHour = num(f.field?.valid_utc) && f.field.valid_utc !== nearestHour(now);
+    if (f.status !== 'loading' && (f.status === 'idle' || age > (f.status === 'failed' ? LAYER_RETRY_MS : FLOW_FRESH_MS) || (otherHour && age > LAYER_RETRY_MS))) this._fetchFlow();
+    const b = map.getBounds(), wanted = levelsWanted(f.field, [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()], map.getZoom());
+    for (const level of wanted) {
+      const grid = flowGridsKept.get(level.image);
+      if (grid) { f.grids[level.id] = grid; continue; } // else the grid held (the hour before) stays drawn until it comes
+      if (!f.asking.has(level.image) && now - (f.failed.get(level.image) ?? -Infinity) >= LAYER_RETRY_MS) this._flowImage(level);
+    }
+    const grids = finestFirst(wanted.map((l) => f.grids[l.id]).filter(Boolean));
+    if (!this._flowEngine) {
+      if (!grids.length) return;
+      try { this._flowEngine = new WindFlow(map, this._windColours(), !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches); } catch (err) {
+        console.warn('Vigie card wind:', err);
+        this._flowOff = true;
+        return;
+      }
+      this._flowDark = this._dark;
+    }
+    if (this._flowDark !== this._dark) { this._flowDark = this._dark; this._flowEngine.recolour(this._windColours()); }
+    this._flowEngine.setGrids(grids);
+    this._flowEngine.run(true);
+  }
+  async _fetchFlow() {
+    const f = this._flowState;
+    if (!this._hass || !f) return;
+    const msg = { type: 'vigie/card/wind_field' };
+    if (this._config?.entry_id) msg.entry_id = this._config.entry_id;
+    f.status = 'loading'; f.at = Date.now();
+    try {
+      const field = await this._hass.callWS(msg);
+      if (field?.status === 'ok' && Array.isArray(field.levels)) { f.field = field; f.status = 'ok'; } else if (field?.status === 'off') { f.field = null; f.grids = {}; f.status = 'off'; } else f.status = f.field ? 'ok' : 'failed';
+    } catch (err) {
+      if (['unknown_command', 'not_found'].includes(err?.code)) this._flowOff = true; // an older integration, or no weather
+      f.status = f.field ? 'ok' : 'failed';
+      if (f.field) f.at = Date.now() - FLOW_FRESH_MS + LAYER_RETRY_MS; // the grids held stay drawn; asked again in a minute
+    }
+    this._flowSync();
+    if (this._page === 'map') this._render();
+  }
+  // An image of the forecast wind, at its address of Home Assistant (with the login of the screen), read into its grid.
+  async _flowImage(level) {
+    const f = this._flowState, hass = this._hass;
+    f.asking.add(level.image);
+    try {
+      const response = hass.fetchWithAuth ? await hass.fetchWithAuth(level.image) : await fetch(level.image, { headers: { authorization: `Bearer ${hass.auth?.data?.access_token || ''}` } });
+      if (response.status === 404) f.at = 0; // no longer listed (the hour turned): the list is asked again
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      flowGridsKept.set(level.image, gridFromPixels(level, await imagePixels(await response.blob(), level)));
+      while (flowGridsKept.size > 6) flowGridsKept.delete(flowGridsKept.keys().next().value);
+      f.failed.delete(level.image);
+    } catch (err) {
+      console.warn('Vigie card wind:', err?.message || err);
+      f.failed.set(level.image, Date.now());
+    } finally { f.asking.delete(level.image); }
+    this._flowSync();
+  }
+  // The wind measured: the stations and the buoys of a box a little larger than the view, asked again when the view leaves it
+  // and every 6 minutes (as they measure); a read that fails keeps what was read and is tried again a minute later.
+  _windSync() {
+    const map = this._gl;
+    if (!map || !this._glReady || !this._mapLayersOn().wind || this._windOff || this._page !== 'map' || !this.isConnected || document.hidden) return;
+    const w = (this._windState ??= { box: null, at: 0, asking: false, read: false, error: false, points: [], measured: null, attribution: null });
+    const b = map.getBounds(), view = [clamp(b.getWest(), -180, 180), clamp(b.getSouth(), -90, 90), clamp(b.getEast(), -180, 180), clamp(b.getNorth(), -90, 90)];
+    const age = Date.now() - w.at;
+    if (!w.asking && (!w.at || age > (w.error ? LAYER_RETRY_MS : WIND_FRESH_MS) || (!w.error && !boxHolds(w.box, view)))) this._fetchWind(windQueryBox(view));
+  }
+  async _fetchWind(box) {
+    const w = this._windState;
+    if (!this._hass || !w) return;
+    const msg = { type: 'vigie/card/wind', bbox: box };
+    if (this._config?.entry_id) msg.entry_id = this._config.entry_id;
+    w.asking = true; w.at = Date.now();
+    try {
+      const a = await this._hass.callWS(msg);
+      w.points = (Array.isArray(a?.points) ? a.points : []).filter((p) => p && typeof p.id === 'string' && num(p.lat) && num(p.lon) && num(p.kmh));
+      w.box = box; w.measured = num(a?.measured_utc) ? a.measured_utc : null;
+      w.attribution = typeof a?.attribution === 'string' ? a.attribution : null;
+      w.error = a?.available === false && !w.points.length;
+      w.read = w.read || !w.error;
+    } catch (err) {
+      if (['unknown_command', 'not_found'].includes(err?.code)) this._windOff = true;
+      w.error = true;
+    } finally { w.asking = false; }
+    this._windKey = null;
+    this._mapWindLayout();
+    this._mapTownsLayout();
+    if (this._page === 'map') this._render();
+  }
+  // The badges in view, the strongest kept where two would touch, none under the layers' button, the zoom or the bar of moments;
+  // their elements made again only when what they show changed, then moved with the map like the pills.
+  _mapWindLayout() {
+    const map = this._gl, box = this._mapBox?.querySelector('.carte-wind'), c = this._mapC;
+    if (!map || !box || !c) return;
+    const on = this._mapLayersOn().wind && !this._windOff, W = box.clientWidth, H = box.clientHeight, r = badgeRadius(map.getZoom());
+    const off = [[0, 0, 46, 46], [W - 46, 0, W, 76], [W - 40, H - 40, W, H], [0, H - (this._mapFoot || 0), W, H]]; // + the credits' button
+    const kept = on ? declutter(this._windState?.points || [], (p) => {
+      const xy = map.project([p.lon, p.lat]), b = [xy.x - r, xy.y - r, xy.x + r, xy.y + r];
+      return b[0] < 0 || b[1] < 0 || b[2] > W || b[3] > H || off.some((q) => boxesTouch(q, b)) ? null : [xy.x, xy.y];
+    }, r) : [];
+    const sel = this._mapSel?.kind === 'wind' ? this._mapSel.id : null;
+    this._windShown = kept.map((k) => k.point);
+    this._windBoxes = kept.map(({ x, y }) => [x - r - 2, y - r - 2, x + r + 2, y + r + 2]);
+    this._windRoom = kept.map(({ point }) => [point, 2 * r + 4, 2 * r + 4, 'center', [0, 0]]); // no name of the background under a badge
+    const key = `${r}|${sel}|${c.lang}|${kept.map(({ point: p }) => `${p.id}:${Math.round(p.kmh)}:${p.from_deg}:${p.gust_kmh}:${p.measured_utc}`).join(',')}`;
+    if (key !== this._windKey) {
+      this._windKey = key;
+      box.innerHTML = kept.map(({ point: p }) => {
+        const label = `${windPointName(c, p)} : ${windLines(c, p).slice(0, -1).join(', ')}`.replace(/&nbsp;/g, ' ');
+        return `<button class="vigie-wind${p.id === sel ? ' selected' : ''}" data-wind="${esc(p.id)}" style="--r:${r}px" aria-label="${esc(label)}">${windBadgeSvg(p, r)}` +
+          `${windGustShown(p) ? `<span class="gust">${Math.round(p.gust_kmh)}</span>` : ''}</button>`;
+      }).join('');
+    }
+    this._mapWindMove();
+  }
+  _mapWindMove() {
+    const map = this._gl, box = this._mapBox?.querySelector('.carte-wind'), list = this._windShown || [];
+    if (!map || !box) return;
+    const els = box.children;
+    for (let i = 0; i < els.length && i < list.length; i++) {
+      const p = map.project([list[i].lon, list[i].lat]);
+      els[i].style.transform = `translate(${Math.round(p.x)}px,${Math.round(p.y)}px) translate(-50%,-50%)`;
+    }
   }
   // The pills follow the map at each frame of a gesture: only their place changes.
   _mapTownsMove() {
@@ -3664,6 +4178,13 @@ class VigieCard extends HTMLElement {
       c.townsAvailable = !this._townsOff;
       c.townsPaused = !!this._townsPaused;
       c.townsAttribution = c.mapLayers.towns ? this._townsAttr || null : null;
+      const f = this._flowState, w = this._windState;
+      c.flowOff = !!this._flowOff; c.windOff = !!this._windOff;
+      c.flow = { status: !f || f.status === 'idle' || (f.status === 'loading' && !f.field) ? 'loading' : f.field ? 'ok' : f.status, valid: f?.field?.valid_utc, stale: !!f?.field?.stale };
+      c.wind = { status: !w || (!w.read && !w.error) ? 'loading' : w.read ? 'ok' : 'failed', count: (this._windShown || []).length, measured: w?.measured };
+      c.flowAttribution = c.mapLayers.flow ? f?.field?.attribution || null : null;
+      c.windAttribution = c.mapLayers.wind ? w?.attribution || null : null;
+      if (sel?.kind === 'wind' && c.mapLayers.wind) c.mapSelected = { wind: (w?.points || []).find((p) => p.id === sel.id) || sel.wind };
     }
     const P = c.P;
     const vars = { carte: null, texte: P.texte, t2: P.t2, t3: P.t3, t4: P.t4, filet: P.filet, accent: P.accent, sur: P.sur, pluie: P.pluie, vent: P.vent, creux: P.creux, piste: this._dark ? 'rgba(255,255,255,.04)' : 'rgba(0,0,0,.03)' };
@@ -3688,10 +4209,12 @@ class VigieCard extends HTMLElement {
       body = `<div class="vide">${c.t('error')}</div>`;
     }
     root.innerHTML = `${top}<div class="page" tabindex="0">${body}</div>`;
+    if (this._page !== 'map') this._flowEngine?.run(false); // the trails stop on another page
     if (this._page === 'map') {
       const foot = root.querySelector('.vt-moments');
       this._mapFoot = foot ? foot.offsetHeight + 10 : 0; // the pins and the pills stay above the bar of moments
       this._mapMount(root.querySelector('.carte-zone'), c);
+      this._flowSync(); this._windSync();
       // The hour of the sheet cut (a phone's card of 339 px): without its words.
       const line = root.querySelector('.fiche .fnow');
       if (line && c.mapSelected?.spot && line.scrollWidth > line.clientWidth + 0.5) line.outerHTML = mapNowLine(c, c.mapSelected.spot, true);
