@@ -120,7 +120,7 @@ const TEXT = {
     data: 'Données', relayed: 'relayées par Vigie', warning_of: '{p} {level}',
     gusts_abbr: 'raf.', gust_peak: 'Rafales {v} vers {t}', air: 'Air {w}', uv: 'UV {v}',
     aqi_word: ['bon', 'assez bon', 'moyen', 'dégradé', 'mauvais', 'très mauvais'],
-    snow_in: 'Neige dans {n}&nbsp;min', snow_now: 'Il neige', int_light: 'faible', int_moderate: 'modérée', int_heavy: 'forte',
+    snow_in: 'Neige dans {n}&nbsp;min', snow_now: 'Il neige', rain_at: 'Pluie {d}à {t}', snow_at: 'Neige {d}à {t}', amount_until: '{mm} jusqu’à {d}{t}', int_light: 'faible', int_moderate: 'modérée', int_heavy: 'forte',
     then: '{a}, puis {b}', next_rain: 'Prochaine pluie {d}vers {t}', dry_until: 'Sec jusqu’à {d}{t}',
     hours_by: '24&nbsp;h · par {n}&nbsp;h', hours_each: '24&nbsp;h · heure par heure', night: 'nuit', sun: 'soleil',
     days_title: '{n} jours · max et min', days_legend: 'pluie · vent', days_legend_gusts: 'pluie · vent / rafales',
@@ -239,7 +239,7 @@ const TEXT = {
     data: 'Data', relayed: 'relayed by Vigie', warning_of: '{level} {p}',
     gusts_abbr: 'gusts', gust_peak: 'Gusts {v} around {t}', air: 'Air {w}', uv: 'UV {v}',
     aqi_word: ['good', 'fair', 'moderate', 'poor', 'very poor', 'extremely poor'],
-    snow_in: 'Snow in {n}&nbsp;min', snow_now: 'Snowing', int_light: 'light', int_moderate: 'moderate', int_heavy: 'heavy',
+    snow_in: 'Snow in {n}&nbsp;min', snow_now: 'Snowing', rain_at: 'Rain {d}at {t}', snow_at: 'Snow {d}at {t}', amount_until: '{mm} until {d}{t}', int_light: 'light', int_moderate: 'moderate', int_heavy: 'heavy',
     then: '{a}, then {b}', next_rain: 'Next rain {d}around {t}', dry_until: 'Dry until {d}{t}',
     hours_by: '24&nbsp;h · every {n}&nbsp;h', hours_each: '24&nbsp;h · hour by hour', night: 'night', sun: 'sun',
     days_title: '{n} days · high and low', days_legend: 'rain · wind', days_legend_gusts: 'rain · wind / gusts',
@@ -1281,24 +1281,51 @@ function nextRain(c, after) {
   const last = slots[slots.length - 1];
   return last && last.to > after ? c.t('dry_until', dayAndHour(c, last.to)) : '';
 }
-// The rain of the next hour (the nowcast of the place, PIAF in France): when it comes, how strong, a bar per step. It opens
-// Details. The words are the ones the Details page reads too (nowcastFirst), so the two never say two things about the hour.
+// The first rain of AROME-PI's quarter hours that goes on after `after`, with its amount: {from, to, mm, kind, steps, m}; null
+// when the answer gives no amounts (an API from before them) or AROME-PI sees no rain in its six hours.
+function nextShower(c, after) {
+  const st = c.point?.short_term, m = (st?.interval_minutes || 15) * 60;
+  const steps = (Array.isArray(st?.steps) ? st.steps : []).filter((x) => num(x.time_utc) && x.time_utc + m > c.now);
+  if (!steps.some((x) => num(x.rain_mm))) return null;
+  const wet = (x) => (typeof x.precipitation === 'string' && x.precipitation !== 'none') || (num(x.rain_mm) && x.rain_mm >= 0.05);
+  const i0 = steps.findIndex((x) => x.time_utc + m > after && wet(x));
+  if (i0 < 0) return null;
+  let i1 = i0, mm = 0;
+  for (; i1 < steps.length && wet(steps[i1]); i1++) mm += num(steps[i1].rain_mm) ? steps[i1].rain_mm : 0;
+  const kind = steps[i0].precipitation && steps[i0].precipitation !== 'none' ? steps[i0].precipitation : 'rain';
+  return { from: Math.max(steps[i0].time_utc, c.now), to: steps[i1 - 1].time_utc + m, mm, kind, steps, m };
+}
+const mmText = (c, v) => `${c.fmt(v, v < 10 ? 1 : 0)}&nbsp;mm`;
+// The rain of the next hour (the nowcast of the place, PIAF in France): when it comes, how strong, a bar per step, and the amount
+// of that rain when AROME-PI gives it. When the hour stays dry but AROME-PI sees rain within its six hours, the tile says when it
+// comes and how much, a bar per quarter hour up to the six hours. It opens Details. The words of the hour are the ones the Details
+// page reads too (nowcastFirst), so the two never say two things about the hour.
 function rainTile(c, w) {
   const first = nowcastFirst(c);
   if (first === null) return '';
-  const P = c.P, bars = nowcastBars(c), wet = bars.filter((b) => b.r > 0);
+  const P = c.P, hour = nowcastBars(c), wet = hour.filter((b) => b.r > 0);
   const snow = first >= 0 && SNOWY.includes(kindAt(c, c.now + first * 60));
-  const head = first < 0 ? c.t('rain_none') : first === 0 ? c.t(snow ? 'snow_now' : 'rain_now') : c.t(snow ? 'snow_in' : 'rain_in', { n: first });
-  let sub;
+  let head = first < 0 ? c.t('rain_none') : first === 0 ? c.t(snow ? 'snow_now' : 'rain_now') : c.t(snow ? 'snow_in' : 'rain_in', { n: first });
+  let sub, bars = hour;
+  const hourEnd = hour.length && hour[0].known ? hour[hour.length - 1].at + hour[hour.length - 1].minutes * 60 : c.now + 3600;
   if (wet.length) {
     const a = intensity(wet[0].r), b = intensity(Math.max(...wet.map((x) => x.r)));
     sub = a === b ? c.t(a) : c.t('then', { a: c.t(a), b: c.t(b) });
-  } else sub = nextRain(c, c.now + 3600);
+    const sh = nextShower(c, c.now);
+    if (sh && sh.mm >= 0.05) sub += ` · ${mmText(c, sh.mm)}`;
+  } else {
+    const sh = nextShower(c, hourEnd);
+    if (sh) {
+      head = c.t(SNOWY.includes(sh.kind) ? 'snow_at' : 'rain_at', dayAndHour(c, sh.from));
+      sub = sh.mm >= 0.05 ? c.t('amount_until', { mm: mmText(c, sh.mm), ...dayAndHour(c, sh.to) }) : '';
+      bars = sh.steps.map((x) => ({ r: num(x.rain_mm) ? (x.rain_mm * 3600) / sh.m : 0, at: x.time_utc, known: true, minutes: sh.m / 60 }));
+    } else sub = nextRain(c, c.now + 3600);
+  }
   const marks = bars.length && bars[0].known ? [...new Set([0, Math.floor((bars.length - 1) / 2), bars.length - 1])] : [];
   const go = c.config._pages.includes('details') ? ' data-go="details"' : '';
   return `<button class="tuile"${go} style="background:${alpha(P.pluie, 0.12)};border-color:${alpha(P.pluie, 0.45)}">${glyph('parapluie', 22, P.pluie, 2.2)}` +
     `<span class="tt" style="max-width:${Math.round(w * 0.6)}px"><b>${head}</b>${sub ? `<small>${sub}</small>` : ''}</span>` +
-    `<span class="tb"><span class="bars">${bars.map((x) => `<i style="height:${x.r > 0 ? r1(5 + Math.sqrt(Math.min(x.r, 4) / 4) * 25) : 3}px;background:${x.r > 0 ? rainColour(P, x.r) : P.creux}"></i>`).join('')}</span>` +
+    `<span class="tb"><span class="bars"${bars.length > 14 ? ' style="gap:2px"' : ''}>${bars.map((x) => `<i style="height:${x.r > 0 ? r1(5 + Math.sqrt(Math.min(x.r, 4) / 4) * 25) : 3}px;background:${x.r > 0 ? rainColour(P, x.r) : P.creux}"></i>`).join('')}</span>` +
     (marks.length > 1 ? `<span class="tl">${marks.map((i) => `<span>${c.hm(bars[i].at)}</span>`).join('')}</span>` : '') + '</span></button>';
 }
 
