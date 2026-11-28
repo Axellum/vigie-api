@@ -89,6 +89,11 @@ const TEXT = {
     mp_wind_gusts: 'Rafales {s}', mp_station_at: 'Station à {a} m · mesure de {t}', mp_station_at_noalt: 'Station · mesure de {t}',
     mp_buoy_at: 'Bouée au large · mesure de {t}', mp_station: 'Station de Météo-France', mp_buoy_name: 'Bouée {name}',
     mp_wind_note: 'Mesuré, pas une prévision : la moyenne sur 10 minutes ; le bec montre où va le vent.',
+    mp_l_radar: 'Pluie au radar', mp_radar_at: 'Radar de pluie · {t}', mp_radar_play: 'Lecture', mp_radar_pause: 'Pause',
+    mp_radar_slider: 'Image du radar, de la plus ancienne à la plus récente', mp_radar_legend: 'Intensité de la pluie en millimètres par heure',
+    mp_radar_note: 'Mesuré par radar, pas une prévision.', mp_radar_loading: 'Chargement du radar de pluie…',
+    mp_radar_failed: 'Le radar de pluie n’a pas pu être chargé.', mp_radar_off: 'Le radar de pluie n’est pas disponible pour le moment.',
+    mp_radar_none: 'Pas de radar sur cette zone : France, Antilles, La Réunion et Nouvelle-Calédonie seulement.',
     station_n: 'Station {n}', mtn_now: 'en ce moment', mtn_from: 'dès {t}', mtn_snow_down: 'Neige {w} jusqu’au pied',
     mtn_snow_top: 'Neige {w} en haut, pluie en bas', mtn_rain: 'Pluie {w} jusqu’en haut', mtn_snow: 'Neige {w}', mtn_rain_only: 'Pluie {w}',
     mtn_dry: 'Sec pour 24&nbsp;h', mtn_fine: 'grand beau {d}', iso0: 'Iso 0', iso_up: 'jusqu’à {v} {d}', iso_down: 'descend à {v} {d}',
@@ -203,6 +208,11 @@ const TEXT = {
     mp_wind_gusts: 'Gusts {s}', mp_station_at: 'Station at {a} m · measured at {t}', mp_station_at_noalt: 'Station · measured at {t}',
     mp_buoy_at: 'Offshore buoy · measured at {t}', mp_station: 'Météo-France station', mp_buoy_name: '{name} buoy',
     mp_wind_note: 'Measured, not a forecast: the mean over 10 minutes; the beak shows where the wind goes.',
+    mp_l_radar: 'Rain radar', mp_radar_at: 'Rain radar · {t}', mp_radar_play: 'Play', mp_radar_pause: 'Pause',
+    mp_radar_slider: 'Radar image, from the oldest to the newest', mp_radar_legend: 'Rain intensity in millimetres per hour',
+    mp_radar_note: 'Measured by radar, not a forecast.', mp_radar_loading: 'Loading the rain radar…',
+    mp_radar_failed: 'The rain radar could not be loaded.', mp_radar_off: 'The rain radar is not available at the moment.',
+    mp_radar_none: 'No radar over this area: France, the Antilles, La Réunion and New Caledonia only.',
     station_n: 'Station {n}', mtn_now: 'now', mtn_from: 'from {t}', mtn_snow_down: 'Snow {w}, down to the base',
     mtn_snow_top: 'Snow {w} up high, rain at the base', mtn_rain: 'Rain {w}, up to the top', mtn_snow: 'Snow {w}', mtn_rain_only: 'Rain {w}',
     mtn_dry: 'Dry for 24&nbsp;h', mtn_fine: 'sunny {d}', iso0: 'Freezing level', iso_up: 'up to {v} {d}', iso_down: 'down to {v} {d}',
@@ -2542,6 +2552,17 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .carte-legend span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
 .carte-legend .ink{width:16px;height:2px;border-radius:1px}
 .carte-legend .dot{width:9px;height:9px;border-radius:50%}
+.carte-radar{position:absolute;left:8px;bottom:8px;z-index:4;width:min(300px,calc(100% - 16px));box-sizing:border-box;display:flex;flex-direction:column;gap:5px;padding:7px 10px 6px;background:var(--vc-carte);border:1px solid var(--vc-filet);border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,.18);color:var(--vc-texte)}
+.carte-radar .rt{font-size:13px;font-weight:600;line-height:1.25}
+.carte-radar .rc{display:flex;align-items:center;gap:8px}
+.carte-radar .rp{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:72px;padding:6px 10px;border-radius:999px;background:var(--vc-accent);color:var(--vc-sur);font-size:12px;font-weight:600;line-height:1}
+.carte-radar .rp svg{width:11px;height:11px;fill:currentColor}
+.carte-radar input[type=range]{flex:1 1 auto;min-width:0;margin:0;accent-color:var(--vc-accent);touch-action:pan-y}
+.carte-radar .rl{display:flex;height:8px;border-radius:4px;overflow:hidden;border:1px solid var(--vc-filet)}
+.carte-radar .rl i{flex:1 1 0}
+.carte-radar .rk{position:relative;height:13px;font-size:10.5px;line-height:13px;color:var(--vc-t3)}
+.carte-radar .rk span{position:absolute;top:0;white-space:nowrap}
+.carte-radar .rn{font-size:11px;line-height:1.3;color:var(--vc-t3)}
 .fiche .wnow{display:flex;align-items:center;gap:10px}
 .fiche .wnow .wb{flex:none;line-height:0}
 .fiche .wnow .wb svg{filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.3))}
@@ -2696,7 +2717,7 @@ function mapPlaceSheet(c, p) {
 // Who the points come from: the credits of the spots, of their hour and of the places (the background says its own, in the
 // map's corner).
 function mapCredit(c) {
-  const text = [c.map?.attribution, c.map?.hour_attribution, c.places?.attribution, c.townsAttribution, c.flowAttribution, c.windAttribution].filter((x) => typeof x === 'string').join(' ');
+  const text = [c.map?.attribution, c.map?.hour_attribution, c.places?.attribution, c.townsAttribution, c.flowAttribution, c.windAttribution, c.radarAttribution].filter((x) => typeof x === 'string').join(' ');
   const names = providers(text);
   names.push(...[...SEA_PROVIDERS, 'Sandre'].filter((p) => text.includes(p)));
   if (c.places?.by_type?.bathing) names.push(c.t('bathing_source'));
@@ -2716,7 +2737,7 @@ const TOWN_ORDER = { city: 0, town: 1, village: 2 };
 const PILL_H = 44, PILL_GAP = 4, PILL_POINT = 7; // a pill and its name under it, px; its town's point is 7 px above its bottom
 const RAIN_SHOWN_MM = 0.2, GUST_SHOWN_KMH = 45, WIND_SHOWN_KMH = 30;
 const TOWN_FRESH_MS = 15 * 60 * 1000; // a town's weather read again after this (the integration keeps it as long)
-const MAP_LAYER_IDS = ['towns', 'flow', 'wind']; // the wind's two, off at first
+const MAP_LAYER_IDS = ['towns', 'flow', 'wind', 'radar']; // the wind's two and the radar, off at first
 const MAP_LAYERS_ON = { towns: true }; // the layers shown at first
 const MAP_LAYERS_KEY = 'vigie-card-map-layers'; // the layers chosen, kept by the browser of each screen
 const townsKept = new Map(); // `entry|cell`: { at, weather } of the towns read, for every card of the page
@@ -3174,6 +3195,71 @@ function mapLegend(c) {
   return rows.length ? `<div class="carte-legend">${rows.join('')}</div>` : '';
 }
 
+// ------------------------------------------------------------------------------------------------------------ the rain radar
+// The rain the Météo-France radars measured, as on the website's map and the app's (vigie-web `radar.ts`, `radarLayer.svelte.ts`,
+// `RadarCard.svelte`; the app's `MapWeather.kt`): the last 8 images of the area in view (35 minutes), the newest shown at first;
+// a button plays them in a loop (600 ms each, 1.5 s on the newest), a slider picks one; the legend of the instance under them.
+// The list comes through the integration (`vigie/card/radar`), the tiles through its view, read with the login of the screen.
+const RADAR_AREAS = { // France when the view overlaps the mainland, an area overseas when the centre of the view is in its box
+  france: [-5.5, 41.2, 9.8, 51.3], antilles: [-66, 10.59, -57, 21], reunion: [51, -25.02, 62.02, -16], 'new-caledonia': [159.7, -27.27, 171.58, -16.2],
+};
+const RADAR_MIN_ZOOM = 3, RADAR_STEP_MS = 600, RADAR_LAST_MS = 1500, RADAR_OPACITY = 0.85, RADAR_FRESH_MS = 5 * 60 * 1000;
+const RADAR_PROTOCOL = 'vigie-ha'; // `vigie-ha:///api/vigie/…`: a tile of the integration, read by `radarTileFetch`
+const RADAR_LAYER = 'vigie-radar-';
+let radarHass = null; // the Home Assistant of the last card drawn: its login reads the tiles of every card of the page
+let radarProtocolAdded = false; // once for the page (a module of MapLibre takes no property of ours)
+// MapLibre asks its tiles without the login of Home Assistant: they are read here with it (`fetchWithAuth` renews it).
+async function radarTileFetch(params, abort) {
+  const hass = radarHass, path = params.url.slice(`${RADAR_PROTOCOL}://`.length), init = { signal: abort?.signal };
+  if (!hass) throw new Error('Vigie card radar: no Home Assistant');
+  const response = hass.fetchWithAuth ? await hass.fetchWithAuth(path, init)
+    : await fetch(path, { ...init, headers: { authorization: `Bearer ${hass.auth?.data?.access_token || ''}` } });
+  if (!response.ok) throw new Error(`Vigie card radar: HTTP ${response.status}`);
+  return { data: await response.arrayBuffer() };
+}
+function radarAreaOf(view, centre, zoom) {
+  if (!(zoom >= RADAR_MIN_ZOOM)) return null;
+  const [w, s, e, n] = view, f = RADAR_AREAS.france;
+  if (w < f[2] && e > f[0] && s < f[3] && n > f[1]) return 'france';
+  const [lon, lat] = centre;
+  for (const [id, b] of Object.entries(RADAR_AREAS)) if (id !== 'france' && lon >= b[0] && lon <= b[2] && lat >= b[1] && lat <= b[3]) return id;
+  return null;
+}
+const radarDelay = (i, n) => (i >= n - 1 ? RADAR_LAST_MS : RADAR_STEP_MS);
+function radarRgba(hex, alpha) {
+  const v = parseInt(hex.slice(1), 16);
+  return `rgba(${(v >> 16) & 255},${(v >> 8) & 255},${v & 255},${num(alpha) ? alpha : 1})`;
+}
+function radarTitle(c, r) {
+  return c.t('mp_radar_at', { t: c.hm(r.list.frames[r.index]) });
+}
+const RADAR_PLAY = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2.5v11l9-5.5z"/></svg>';
+const RADAR_PAUSE = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5h3v11H4zM9 2.5h3v11H9z"/></svg>';
+function radarButton(c, r) {
+  return `<button class="rp" data-radar-play aria-pressed="${!!r.playing}">${r.playing ? RADAR_PAUSE : RADAR_PLAY}<span>${c.t(r.playing ? 'mp_radar_pause' : 'mp_radar_play')}</span></button>`;
+}
+// The classes of the instance as a bar of equal cells (their colour and opacity, as on the map), four of them named under it.
+function radarLegend(c, legend) {
+  const classes = (Array.isArray(legend) ? legend : []).filter((l) => l && num(l.min_mm_h) && /^#[0-9a-f]{6}$/i.test(l.color || ''));
+  if (!classes.length) return '';
+  const n = classes.length, named = [...new Set([0, 2, 5, n - 1].filter((i) => i < n))];
+  const value = (v) => c.fmt(v, v < 1 ? 1 : 0);
+  const label = `${c.t('mp_radar_legend')}${c.lang === 'fr' ? ' : ' : ': '}${classes.map((l) => `≥ ${value(l.min_mm_h)}`).join(', ')}`;
+  return `<div class="rl" role="img" aria-label="${esc(label)}">${classes.map((l) => `<i style="background:${radarRgba(l.color, l.alpha)}"></i>`).join('')}</div>` +
+    `<div class="rk" aria-hidden="true">${named.map((i) => (i === n - 1 ? `<span style="right:0">${value(classes[i].min_mm_h)}&nbsp;mm/h</span>`
+      : `<span style="left:${((i / n) * 100).toFixed(1)}%">${value(classes[i].min_mm_h)}</span>`)).join('')}</div>`;
+}
+// Over the map, at the bottom left (above the bar of moments): the time of the image, the button and the slider, the legend.
+function radarPanel(c) {
+  const r = c.radar || {};
+  const words = r.area === undefined ? 'mp_radar_loading' : !r.area ? 'mp_radar_none' : r.status === 'ok' ? null : r.status === 'off' ? 'mp_radar_off' : r.status === 'failed' ? 'mp_radar_failed' : 'mp_radar_loading';
+  if (words) return `<div class="carte-radar"><div class="rt">${c.t(words)}</div></div>`;
+  const n = r.list.frames.length;
+  return `<div class="carte-radar" role="group" aria-label="${c.t('mp_l_radar')}"><div class="rt">${radarTitle(c, r)}</div>` +
+    `<div class="rc">${radarButton(c, r)}<input type="range" min="0" max="${n - 1}" step="1" value="${r.index}" data-radar-frame ${n < 2 ? 'disabled ' : ''}aria-label="${c.t('mp_radar_slider')}"></div>` +
+    `${radarLegend(c, r.list.legend)}<div class="rn">${c.t('mp_radar_note')}</div></div>`;
+}
+
 function pageMap(c) {
   const P = c.P, act = mapAct(c);
   const chips = MAP_ACTS.map((a) => {
@@ -3185,16 +3271,17 @@ function pageMap(c) {
   const sheet = sel?.spot ? mapSpotSheet(c, sel.spot) : sel?.place ? mapPlaceSheet(c, sel.place) : sel?.town ? mapTownSheet(c, sel.town) : sel?.wind ? mapWindSheet(c, sel.wind) : '';
   // The layers over the map (the website's rail, the app's menu): a button at the top left, its menu under it; the bar of the
   // moments at the bottom while the towns are shown and no sheet covers it.
-  const on = c.mapLayers || MAP_LAYERS_ON, ready = !c.mapState, layers = MAP_LAYER_IDS.filter((id) => (id !== 'towns' || c.townsAvailable !== false) && (id !== 'flow' || !c.flowOff) && (id !== 'wind' || !c.windOff));
+  const on = c.mapLayers || MAP_LAYERS_ON, ready = !c.mapState, layers = MAP_LAYER_IDS.filter((id) => (id !== 'towns' || c.townsAvailable !== false) && (id !== 'flow' || !c.flowOff) && (id !== 'wind' || !c.windOff) && (id !== 'radar' || !c.radarOff));
   const button = ready && layers.length ? `<button class="clq${c.mapMenu ? ' open' : ''}" data-layers aria-expanded="${!!c.mapMenu}" aria-label="${c.t('mp_layers')}" title="${c.t('mp_layers')}">${glyph('calques', 18, c.mapMenu ? P.accent : P.t2, 2)}</button>` : '';
   const menu = button && c.mapMenu ? `<div class="clq-menu" role="menu" aria-label="${c.t('mp_layers')}"><div class="t">${c.t('mp_layers')}</div>` + layers.map((id) =>
     `<button role="menuitemcheckbox" aria-checked="${!!on[id]}" data-layer="${id}"><span class="bx">${on[id] ? glyph('coche', 13, P.sur, 3) : ''}</span>` +
     `<span>${c.t(`mp_l_${id}`)}${id === 'towns' && on.towns && c.townsPaused ? `<small>${c.t('mp_towns_paused')}</small>` : ''}</span></button>`).join('') + '</div>' : '';
   const bar = ready && on.towns && c.townsAvailable !== false && !sheet ? momentsBar(c) : '';
+  const radar = ready && on.radar && !c.radarOff && !sheet ? radarPanel(c) : '';
   const W = WIND_COLOURS[c.dark ? 'dark' : 'light'], S = MAP_COLOURS[c.dark ? 'dark' : 'light'];
   const inks = W.w.map((x, i) => `--w${i + 1}:${x}`).join(';') + `;--won1:${W.on1};--s-surface:${S.surface};--s-ink:${S.ink};--s-accent:${S.accent}`;
   return `<div class="carte-page" style="${inks}"><div class="macts" role="tablist">${chips}</div><div class="carte-zone">` +
-    `${words ? `<div class="carte-msg">${c.t(words)}</div>` : ''}${button}${menu}${bar}${sheet}</div>${ready ? mapLegend(c) : ''}${mapCredit(c)}</div>`;
+    `${words ? `<div class="carte-msg">${c.t(words)}</div>` : ''}${button}${menu}${radar}${bar}${sheet}</div>${ready ? mapLegend(c) : ''}${mapCredit(c)}</div>`;
 }
 const placesKept = new Map(); // the places of each entry, for every card of the page
 
@@ -3313,6 +3400,7 @@ class VigieCard extends HTMLElement {
   set hass(hass) {
     const first = !this._hass;
     this._hass = hass;
+    radarHass = hass;
     const lang = String(hass?.locale?.language || hass?.language || 'en').toLowerCase().startsWith('fr') ? 'fr' : 'en';
     const dark = !!hass?.themes?.darkMode;
     const ent = this._config?.weather_entity ? hass?.states?.[this._config.weather_entity] : null;
@@ -3344,7 +3432,7 @@ class VigieCard extends HTMLElement {
     this._subscribeForecast();
     this._subscribeKept();
     clearTimeout(this._glDropTimer);
-    this._onVisible ??= () => { this._flowSync(); this._windSync(); };
+    this._onVisible ??= () => { this._flowSync(); this._windSync(); this._radarSync(); };
     document.addEventListener('visibilitychange', this._onVisible);
   }
 
@@ -3355,7 +3443,7 @@ class VigieCard extends HTMLElement {
     this._unsubscribeKept();
     if (this._gl) this._glDropTimer = setTimeout(() => this._mapDrop(), 60 * 1000);
     if (this._onVisible) document.removeEventListener('visibilitychange', this._onVisible);
-    this._flowEngine?.run(false); // nothing drawn for a card that is not on the screen
+    this._flowEngine?.run(false); this._radarStop(); // nothing drawn nor played for a card that is not on the screen
   }
 
   async _fetch() {
@@ -3407,7 +3495,7 @@ class VigieCard extends HTMLElement {
 
   _idle() {
     if (this._page === 'map' && this._gl && this._mapLayersOn().towns && Date.now() >= (this._townsNextAt || Infinity) && !document.hidden) this._fetchTowns(true);
-    if (this._gl) { this._flowSync(); this._windSync(); } // the wind of the hour and of the last 6 minutes; stopped off the page
+    if (this._gl) { this._flowSync(); this._windSync(); this._radarSync(); } // the wind, the radar's images; stopped off the page
     const idle = this._config?.idle || 'return';
     const quiet = Date.now() - (this._touched || 0);
     if (idle === 'cycle' && quiet >= CYCLE_MS && Date.now() - (this._cycled || 0) >= CYCLE_MS) {
@@ -3566,6 +3654,7 @@ class VigieCard extends HTMLElement {
     }
     Promise.all([loadMapLib(), this._mapData ? null : this._fetchMap()]).then(([ml]) => {
       if (!this._mapBox) return; // dropped meanwhile
+      if (!radarProtocolAdded && typeof ml.addProtocol === 'function') { ml.addProtocol(RADAR_PROTOCOL, radarTileFetch); radarProtocolAdded = true; }
       // The theme when the map is made, not when it was asked: the card draws its last answer before Home Assistant gives its
       // dark mode (seen on 2026-11-28: a light background in a dark card).
       this._glTheme = this._dark ? 'dark' : 'light';
@@ -3583,7 +3672,7 @@ class VigieCard extends HTMLElement {
       }));
       map.touchZoomRotate.disableRotation();
       map.addControl(new ml.NavigationControl({ showCompass: false }), 'top-right');
-      map.on('style.load', () => { this._mapLocalize(); this._drawn = null; this._mapLayers(); });
+      map.on('style.load', () => { this._mapLocalize(); this._drawn = null; this._mapLayers(); this._radarIds = new Map(); this._radarLayers(this._radarState); });
       map.on('load', () => {
         // The credit folded on its "i": unfolded, it covers the bottom of a small map (seen at 339 px).
         this._mapBox?.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show');
@@ -3592,7 +3681,7 @@ class VigieCard extends HTMLElement {
         this._render();
       });
       map.on('move', () => { this._mapPinsLayout(); this._mapTownsMove(); this._mapWindMove(); });
-      map.on('moveend', () => { this._mapThin(); this._mapPinsLayout(); this._mapWindLayout(); this._mapTownsLayout(); this._flowSync(); this._windSync(); });
+      map.on('moveend', () => { this._mapThin(); this._mapPinsLayout(); this._mapWindLayout(); this._mapTownsLayout(); this._flowSync(); this._windSync(); this._radarSync(); });
       // The towns once the map rests with its tiles (a gesture's end, a tile come late): read from the tiles, not from the names.
       map.on('idle', () => this._mapTowns());
       map.on('click', (e) => this._mapClick(e));
@@ -3825,6 +3914,7 @@ class VigieCard extends HTMLElement {
     this._gl = null; this._glReady = false; this._mapBox = null; this._drawn = null; this._shown = null;
     this._towns = []; this._pills = []; this._townsKey = null; this._pillKey = null; this._townRoom = []; this._pinRoom = []; this._pinBoxes = [];
     this._flowEngine?.destroy(); this._flowEngine = null; this._windShown = []; this._windBoxes = []; this._windRoom = []; this._windKey = null;
+    this._radarStop(); this._radarIds = null;
   }
 
   // ---- the weather of the towns
@@ -3846,6 +3936,7 @@ class VigieCard extends HTMLElement {
     this._touched = Date.now();
     if (id === 'towns') { this._townsKey = null; if (!on.towns && this._mapSel?.kind === 'town') this._mapSel = null; this._mapTowns(); }
     if (id === 'wind' && !on.wind && this._mapSel?.kind === 'wind') this._mapSel = null;
+    if (id === 'radar') this._radarSync();
     if (id === 'flow' || id === 'wind') { this._flowSync(); this._windSync(); this._windKey = null; this._mapWindLayout(); this._mapTownsLayout(); }
     this._render();
   }
@@ -4086,6 +4177,118 @@ class VigieCard extends HTMLElement {
       els[i].style.transform = `translate(${Math.round(p.x)}px,${Math.round(p.y)}px) translate(-50%,-50%)`;
     }
   }
+  // ---- the rain radar
+  // The images of the area in view: asked when the layer is turned on, every 5 minutes after (a minute after a failure) and when
+  // the view goes to another area; drawn while the layer is on; played only while the map page of a card on the screen is seen.
+  _radarSync() {
+    const map = this._gl, on = this._mapLayersOn().radar && !this._radarOff;
+    if (!on || !map) { this._radarStop(); this._radarLayers(null); if (!on) this._radarState = null; return; }
+    if (!this._glReady || this._page !== 'map' || !this.isConnected || document.hidden) { this._radarStop(); return; }
+    const b = map.getBounds(), centre = map.getCenter();
+    const area = radarAreaOf([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()], [centre.lng, centre.lat], map.getZoom());
+    const r = (this._radarState ??= { area: undefined, status: 'idle', at: 0, asking: false, list: null, index: 0, playing: false, preload: false });
+    if (area !== r.area) {
+      this._radarStop();
+      Object.assign(r, { area, status: 'idle', at: 0, list: null, index: 0, preload: false });
+      this._radarLayers(r);
+      Promise.resolve().then(() => { if (this._page === 'map') this._render(); }); // its panel says it (after the drawing under way)
+    }
+    const age = Date.now() - r.at;
+    if (area && !r.asking && (r.status === 'idle' || age > (r.status === 'failed' ? LAYER_RETRY_MS : RADAR_FRESH_MS))) this._fetchRadar(area);
+  }
+  async _fetchRadar(area) {
+    const r = this._radarState;
+    if (!this._hass || !r) return;
+    const msg = { type: 'vigie/card/radar', area };
+    if (this._config?.entry_id) msg.entry_id = this._config.entry_id;
+    r.asking = true; r.at = Date.now();
+    let a = null;
+    try { a = await this._hass.callWS(msg); } catch (err) {
+      if (['unknown_command', 'not_found'].includes(err?.code)) this._radarOff = true; // an older integration, or no weather
+    } finally { r.asking = false; }
+    if (this._radarState !== r || r.area !== area) return; // the layer was turned off, or the view went elsewhere meanwhile
+    const frames = Array.isArray(a?.frames) ? a.frames.filter((e) => num(e) && e > 0) : [];
+    if (a?.status === 'ok' && frames.length && typeof a.tiles === 'string') {
+      const held = r.list?.frames || [], shown = held[r.index], atEnd = !held.length || r.index >= held.length - 1;
+      r.list = { frames, tiles: a.tiles, legend: a.legend, attribution: typeof a.attribution === 'string' ? a.attribution : null,
+        bounds: Array.isArray(a.bounds) && a.bounds.length === 4 ? a.bounds : null, min: num(a.min_zoom) ? a.min_zoom : 3, max: num(a.max_zoom) ? a.max_zoom : 10 };
+      // The newest image when the newest was shown and nothing plays; else the same one while it is listed.
+      const i = frames.indexOf(shown);
+      r.index = (atEnd && !r.playing) || i < 0 ? frames.length - 1 : i;
+      r.status = 'ok';
+    } else if (a?.status === 'off') { r.list = null; r.status = 'off'; }
+    else {
+      r.status = r.list ? 'ok' : 'failed';
+      if (r.list) r.at = Date.now() - RADAR_FRESH_MS + LAYER_RETRY_MS; // the images held stay drawn; asked again in a minute
+    }
+    this._radarLayers(r);
+    if (this._page === 'map') this._render();
+  }
+  // One raster layer per image drawn, under the first name of the background (the names stay readable over the rain): the image
+  // shown alone at first, all of them once the radar plays or its slider moves (so that they do not wait for their tiles).
+  _radarLayers(r) {
+    const map = this._gl, ids = (this._radarIds ??= new Map());
+    if (!map || !this._glReady) return;
+    const list = r?.status === 'ok' ? r.list : null, shown = list ? list.frames[r.index] : null;
+    const wanted = new Set(list ? list.frames.filter((e) => r.preload || e === shown) : []);
+    for (const [id, tiles] of [...ids]) {
+      if (wanted.has(Number(id.slice(RADAR_LAYER.length))) && tiles === list.tiles) continue;
+      if (map.getLayer(id)) map.removeLayer(id);
+      if (map.getSource(id)) map.removeSource(id);
+      ids.delete(id);
+    }
+    if (!list) return;
+    const before = map.getStyle()?.layers?.find((l) => l.type === 'symbol')?.id;
+    for (const e of wanted) {
+      const id = `${RADAR_LAYER}${e}`, opacity = e === shown ? RADAR_OPACITY : 0;
+      if (ids.has(id)) { map.setPaintProperty(id, 'raster-opacity', opacity); continue; }
+      map.addSource(id, { type: 'raster', tiles: [`${RADAR_PROTOCOL}://${list.tiles.replace('{epoch}', String(e))}`], tileSize: 256,
+        minzoom: list.min, maxzoom: list.max, ...(list.bounds ? { bounds: list.bounds } : {}) });
+      map.addLayer({ id, type: 'raster', source: id, paint: { 'raster-opacity': opacity, 'raster-opacity-transition': { duration: 0 }, 'raster-fade-duration': 0 } }, before);
+      ids.set(id, list.tiles);
+    }
+  }
+  _radarPlay(on) {
+    const r = this._radarState;
+    if (!on) { this._radarStop(); return; }
+    if (!r || r.status !== 'ok' || r.list.frames.length < 2) return;
+    if (r.index >= r.list.frames.length - 1) r.index = 0; // from the oldest, as the website
+    r.playing = true; r.preload = true;
+    this._radarLayers(r); this._radarShow(); this._radarTick();
+  }
+  _radarTick() {
+    clearTimeout(this._radarTimer);
+    const r = this._radarState;
+    if (!r?.playing || !r.list) return;
+    this._radarTimer = setTimeout(() => {
+      const s = this._radarState;
+      if (!s?.playing || !s.list) return;
+      s.index = (s.index + 1) % s.list.frames.length;
+      this._radarLayers(s); this._radarShow(); this._radarTick();
+    }, radarDelay(r.index, r.list.frames.length));
+  }
+  _radarStop() {
+    clearTimeout(this._radarTimer); this._radarTimer = null;
+    const r = this._radarState;
+    if (r?.playing) { r.playing = false; this._radarShow(); }
+  }
+  // An image picked on the slider: the radar stops and every image is drawn, so that the next ones come at once.
+  _radarChoose(i) {
+    const r = this._radarState;
+    if (!r?.list || !num(i)) return;
+    this._radarStop();
+    r.index = clamp(Math.round(i), 0, r.list.frames.length - 1); r.preload = true;
+    this._radarLayers(r); this._radarShow();
+  }
+  // The panel changed in place while the radar plays (the page is not drawn again for each image, nor under a finger on the slider).
+  _radarShow() {
+    const panel = this.shadowRoot?.querySelector('.carte-radar'), r = this._radarState, c = this._mapC;
+    if (!panel || !r?.list || !c) return;
+    const title = panel.querySelector('.rt'), slider = panel.querySelector('[data-radar-frame]'), button = panel.querySelector('[data-radar-play]');
+    if (title) title.innerHTML = radarTitle(c, r);
+    if (slider && slider.value !== String(r.index)) slider.value = String(r.index);
+    if (button) button.outerHTML = radarButton(c, r);
+  }
   // The pills follow the map at each frame of a gesture: only their place changes.
   _mapTownsMove() {
     const map = this._gl, box = this._mapBox?.querySelector('.carte-towns'), list = this._pills || [];
@@ -4116,6 +4319,7 @@ class VigieCard extends HTMLElement {
         if (st) { ev.stopPropagation(); this._station = Number(st.dataset.station) || 0; this._touched = Date.now(); this._fetchMountain(); this._render(); return; }
         const ma = ev.target.closest('[data-mact]');
         if (ma) { ev.stopPropagation(); this._mapActivity = ma.dataset.mact; this._touched = Date.now(); this._render(); return; }
+        if (ev.target.closest('[data-radar-play]')) { ev.stopPropagation(); this._touched = Date.now(); this._radarPlay(!this._radarState?.playing); return; }
         if (ev.target.closest('[data-layers]')) { ev.stopPropagation(); this._mapMenu = !this._mapMenu; this._touched = Date.now(); this._render(); return; }
         const ly = ev.target.closest('[data-layer]');
         if (ly) { ev.stopPropagation(); this._mapToggle(ly.dataset.layer); return; }
@@ -4127,6 +4331,10 @@ class VigieCard extends HTMLElement {
         if (os) { ev.stopPropagation(); this._mapOpenSea(os.dataset.openSea); return; }
         if (ev.target.closest('[data-sheet-close]')) { ev.stopPropagation(); this._mapSelect(null); return; }
         const el = ev.target.closest('[data-go]'); if (el) { ev.stopPropagation(); this._go(el.dataset.go); }
+      });
+      root.addEventListener('input', (ev) => {
+        const s = ev.target.closest?.('[data-radar-frame]');
+        if (s) { this._touched = Date.now(); this._radarChoose(Number(s.value)); }
       });
       root.addEventListener('pointerdown', (ev) => { this._touched = Date.now(); this._swipe = ev.target.closest('.carte-zone') ? null : { x: ev.clientX, y: ev.clientY }; });
       root.addEventListener('pointerup', (ev) => {
@@ -4184,6 +4392,8 @@ class VigieCard extends HTMLElement {
       c.wind = { status: !w || (!w.read && !w.error) ? 'loading' : w.read ? 'ok' : 'failed', count: (this._windShown || []).length, measured: w?.measured };
       c.flowAttribution = c.mapLayers.flow ? f?.field?.attribution || null : null;
       c.windAttribution = c.mapLayers.wind ? w?.attribution || null : null;
+      c.radarOff = !!this._radarOff; c.radar = this._radarState || {};
+      c.radarAttribution = c.mapLayers.radar ? this._radarState?.list?.attribution || null : null;
       if (sel?.kind === 'wind' && c.mapLayers.wind) c.mapSelected = { wind: (w?.points || []).find((p) => p.id === sel.id) || sel.wind };
     }
     const P = c.P;
@@ -4209,12 +4419,16 @@ class VigieCard extends HTMLElement {
       body = `<div class="vide">${c.t('error')}</div>`;
     }
     root.innerHTML = `${top}<div class="page" tabindex="0">${body}</div>`;
-    if (this._page !== 'map') this._flowEngine?.run(false); // the trails stop on another page
+    if (this._page !== 'map') { this._flowEngine?.run(false); this._radarStop(); } // the trails and the radar stop on another page
     if (this._page === 'map') {
-      const foot = root.querySelector('.vt-moments');
+      const foot = root.querySelector('.vt-moments'), panel = root.querySelector('.carte-radar');
       this._mapFoot = foot ? foot.offsetHeight + 10 : 0; // the pins and the pills stay above the bar of moments
+      if (panel) { // and above the radar's panel, itself over the bar
+        panel.style.bottom = `${foot ? foot.offsetHeight + 14 : 8}px`;
+        this._mapFoot = (foot ? foot.offsetHeight + 14 : 8) + panel.offsetHeight + 4;
+      }
       this._mapMount(root.querySelector('.carte-zone'), c);
-      this._flowSync(); this._windSync();
+      this._flowSync(); this._windSync(); this._radarSync();
       // The hour of the sheet cut (a phone's card of 339 px): without its words.
       const line = root.querySelector('.fiche .fnow');
       if (line && c.mapSelected?.spot && line.scrollWidth > line.clientWidth + 0.5) line.outerHTML = mapNowLine(c, c.mapSelected.spot, true);
