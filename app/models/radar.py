@@ -57,7 +57,7 @@ class RadarNowcastFrame(BaseModel):
 
 
 class RadarNowcastFrance(BaseModel):
-    """Météo-France PIAF +1h rain nowcast Web Mercator tiles relayed from a vigie-meteo gateway."""
+    """Météo-France PIAF rain nowcast Web Mercator tiles relayed from a vigie-meteo gateway."""
 
     area: str = Field("france", description="metropolitan France and Corsica (Météo-France PIAF coverage)")
     status: Literal["ok", "not_configured", "unavailable"] = Field(
@@ -66,7 +66,7 @@ class RadarNowcastFrance(BaseModel):
     source_model: str = Field("meteofrance-piaf", description="upstream nowcast model identifier")
     run_utc: Optional[int] = Field(None, description="PIAF run timestamp, UTC epoch seconds")
     run_at: Optional[str] = Field(None, description="`run_utc` as an ISO 8601 date-time (UTC)")
-    frames: list[RadarNowcastFrame] = Field(description="forecast frames, earliest first (+5 to +60 minutes)")
+    frames: list[RadarNowcastFrame] = Field(description="forecast frames, earliest first (+5 minutes up to +90 minutes)")
     interval_minutes: int = 5
     tile_url_template: Optional[str] = Field(
         None,

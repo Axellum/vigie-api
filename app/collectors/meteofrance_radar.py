@@ -127,7 +127,7 @@ class NowcastFrame:
 
 @dataclass(frozen=True)
 class NowcastFrames:
-    """The PIAF +1h forecast frames the gateway serves, earliest lead first."""
+    """The PIAF forecast frames the gateway serves, earliest lead first."""
 
     run_utc: int
     frames: tuple[NowcastFrame, ...]
@@ -261,7 +261,7 @@ def tile_touches(frames: RadarFrames | NowcastFrames, z: int, x: int, y: int) ->
 
 
 class MeteoFranceRadarCollector(BaseCollector[RadarFrames]):
-    """The list of the radar images (and PIAF +1h nowcast frames) of the gateway, and the relay of their tiles."""
+    """The list of the radar images (and PIAF nowcast frames) of the gateway, and the relay of their tiles."""
 
     def __init__(self, base_url: str, http_client: Optional[httpx.AsyncClient] = None) -> None:
         super().__init__(
@@ -301,7 +301,7 @@ class MeteoFranceRadarCollector(BaseCollector[RadarFrames]):
             return None
 
     async def nowcast_frames(self) -> Optional[NowcastFrames]:
-        """The PIAF +1h forecast frames the gateway lists, or ``None`` when unavailable (expired lists are not served)."""
+        """The PIAF forecast frames the gateway lists, or ``None`` when unavailable (expired lists are not served)."""
         now = clock.monotonic()
         if self._nowcast_cache is not None and now < self._nowcast_cache[0]:
             return self._nowcast_cache[1]
@@ -333,7 +333,7 @@ class MeteoFranceRadarCollector(BaseCollector[RadarFrames]):
         return body
 
     async def nowcast_tile(self, epoch: int, z: int, x: int, y: int, run: int) -> tuple[Optional[bytes], bool]:
-        """A PIAF +1h forecast tile ending at ``epoch``, asked of the gateway for the run ``run`` (the run of the frames this API lists),
+        """A PIAF forecast tile ending at ``epoch``, asked of the gateway for the run ``run`` (the run of the frames this API lists),
         and whether the gateway drew it with that run.
 
         A new run every 5 minutes draws the same times again, so a tile is kept here under its run, and only when the gateway drew it with
