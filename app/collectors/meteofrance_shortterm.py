@@ -34,6 +34,7 @@ from app.models.shortterm import (
     GustSummary,
     HailSummary,
     PrecipitationSpan,
+    RainSummary,
     ShortTerm,
     ShortTermStep,
     VisibilitySummary,
@@ -53,6 +54,8 @@ GUST_VERY_STRONG_KMH = 90
 # Ours: fog is a visibility under 1 km (the usual meteorological definition), under 200 m it is dense.
 VISIBILITY_REDUCED_M = 1000
 VISIBILITY_VERY_REDUCED_M = 200
+# Ours: 0.1 mm in 15 minutes is the smallest amount a rain gauge reads; less is the model's noise, not a shower.
+RAIN_FIRST_MM = 0.1
 
 PRECIPITATION_KINDS: dict[int, str] = {
     0: "none",
@@ -77,7 +80,8 @@ PRECIPITATION_KINDS: dict[int, str] = {
 NOTE = (
     "The forecast of Météo-France's AROME-PI model for the next hours, worked out into levels by this API (the thresholds are in the "
     "descriptions of the fields). It is a model forecast, not an official warning: it is never part of local_alert_level, and the warnings of "
-    "the national services are the nearby_hazards. Each value is the worst of a block of about 4 x 3 km around the point."
+    "the national services are the nearby_hazards. Each value is the worst of a block of about 4 x 3 km around the point, except the "
+    "amount of precipitation (rain_mm), which is the mean of that block."
 )
 
 
@@ -102,10 +106,14 @@ def _int(value: Any, low: int, high: int, what: str) -> int:
     return int(value)
 
 
-class ShortTermRaw:
-    """The steps of a gateway answer, checked: ``run_utc`` and, per step, ``(end_utc, gust_kmh, hail_kg_m2, visibility_m, code)``."""
+RawStep = tuple[int, int, float, int, int, Optional[float]]
 
-    def __init__(self, run_utc: int, steps: tuple[tuple[int, int, float, int, int], ...]) -> None:
+
+class ShortTermRaw:
+    """The steps of a gateway answer, checked: ``run_utc`` and, per step, ``(end_utc, gust_kmh, hail_kg_m2, visibility_m, code, rain_mm)``
+    (``rain_mm`` None when the gateway's run does not carry it)."""
+
+    def __init__(self, run_utc: int, steps: tuple[RawStep, ...]) -> None:
         self.run_utc = run_utc
         self.steps = steps
 
@@ -121,7 +129,7 @@ def parse_gateway_shortterm(payload: Any) -> ShortTermRaw:
     if not isinstance(items, list) or not items:
         raise ValueError("gateway answer without steps")
     run_utc = _epoch(payload.get("run"))
-    by_end: dict[int, tuple[int, int, float, int, int]] = {}
+    by_end: dict[int, RawStep] = {}
     for item in items:
         if not isinstance(item, dict):
             raise ValueError("gateway step is not an object")
@@ -129,12 +137,18 @@ def parse_gateway_shortterm(payload: Any) -> ShortTermRaw:
         hail = item.get("hail_kg_m2")
         if isinstance(hail, bool) or not isinstance(hail, (int, float)) or not math.isfinite(hail) or not 0.0 <= hail <= 1000.0:
             raise ValueError("gateway step without a valid hail diagnostic")
+        rain = item.get("rain_mm")  # absent or null from a gateway (or a run it kept) from before it read the amounts
+        if rain is not None and (
+            isinstance(rain, bool) or not isinstance(rain, (int, float)) or not math.isfinite(rain) or not 0.0 <= rain <= 500.0
+        ):
+            raise ValueError("gateway step with an impossible amount of precipitation")
         by_end[end] = (
             end,
             _int(item.get("wind_gust_kmh"), 0, 400, "gust"),
             round(float(hail), 1),
             _int(item.get("visibility_m"), 0, 100_000, "visibility"),
             _int(item.get("precip_type"), 0, 9999, "precipitation type"),
+            None if rain is None else round(float(rain), 2),
         )
     return ShortTermRaw(run_utc, tuple(by_end[end] for end in sorted(by_end)))
 
@@ -151,8 +165,9 @@ def summarize(raw: ShortTermRaw, now_s: float) -> Optional[ShortTerm]:
             hail_kg_m2=hail,
             visibility_m=visibility,
             precipitation=precipitation_kind(code),  # type: ignore[arg-type]
+            rain_mm=rain,
         )
-        for end, gust, hail, visibility, code in rows
+        for end, gust, hail, visibility, code, rain in rows
     ]
 
     peak = max(steps, key=lambda s: s.wind_gust_kmh)
@@ -173,6 +188,18 @@ def summarize(raw: ShortTermRaw, now_s: float) -> Optional[ShortTerm]:
         if step.precipitation != "none":
             spans.setdefault(step.precipitation, []).append(step.time_utc)
 
+    rain: Optional[RainSummary] = None
+    amounts = [s.rain_mm for s in steps]
+    if all(a is not None for a in amounts):
+        wettest = max(steps, key=lambda s: s.rain_mm or 0.0)
+        wettest_mm = wettest.rain_mm or 0.0
+        rain = RainSummary(
+            total_mm=round(sum(a or 0.0 for a in amounts), 1),
+            max_mm=round(wettest_mm, 2),
+            max_at_utc=wettest.time_utc if wettest_mm > 0 else None,
+            first_at_utc=next((s.time_utc for s in steps if (s.rain_mm or 0.0) >= RAIN_FIRST_MM), None),
+        )
+
     return ShortTerm(
         run_utc=raw.run_utc,
         horizon_minutes=max(0, int(round((steps[-1].time_utc - now_s) / 60.0))),
@@ -181,6 +208,7 @@ def summarize(raw: ShortTermRaw, now_s: float) -> Optional[ShortTerm]:
         hail=HailSummary(level=hail_level, max_kg_m2=hail_peak.hail_kg_m2, first_at_utc=first_hail),  # type: ignore[arg-type]
         visibility=VisibilitySummary(level=visibility_level, min_m=low.visibility_m, first_at_utc=first_low),  # type: ignore[arg-type]
         precipitation=[PrecipitationSpan(kind=kind, first_at_utc=ends[0], last_at_utc=ends[-1]) for kind, ends in spans.items()],  # type: ignore[arg-type]
+        rain=rain,
         attribution=merge_credits(credit_text(PROVIDER_ID)),
         note=NOTE,
     )

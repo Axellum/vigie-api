@@ -1,4 +1,4 @@
-"""The next hours at a point in France from Météo-France's AROME-PI model: hail, gusts, reduced visibility, type of precipitation."""
+"""The next hours at a point in France from Météo-France's AROME-PI model: hail, gusts, reduced visibility, type and amount of precipitation."""
 
 from __future__ import annotations
 
@@ -34,6 +34,11 @@ class ShortTermStep(BaseModel):
     )
     visibility_m: int = Field(description="lowest visibility of the 15 minutes (m, 20000 is the model's ceiling), the lowest of the block: fog or heavy precipitation")
     precipitation: PrecipitationKind = Field(description="the most severe type of precipitation of the 15 minutes (`none` when it does not precipitate)")
+    rain_mm: Optional[float] = Field(
+        None,
+        description="precipitation of the 15 minutes (mm, rain and melted snow), the mean of the block around the point, not its worst; "
+        "null when the gateway's run does not carry it yet",
+    )
 
 
 class GustSummary(BaseModel):
@@ -52,6 +57,13 @@ class VisibilitySummary(BaseModel):
     level: VisibilityLevel = Field(description="`reduced` under 1,000 m, `very_reduced` under 200 m (our thresholds; fog or heavy precipitation, the model does not say which)")
     min_m: int
     first_at_utc: Optional[int] = Field(None, description="end of the first 15 minutes under 1,000 m")
+
+
+class RainSummary(BaseModel):
+    total_mm: float = Field(description="sum of `rain_mm` over the steps that are not entirely past")
+    max_mm: float = Field(description="the wettest 15 minutes (mm)")
+    max_at_utc: Optional[int] = Field(None, description="end of the first 15 minutes that reach `max_mm`; null when nothing falls")
+    first_at_utc: Optional[int] = Field(None, description="end of the first 15 minutes with at least 0.1 mm")
 
 
 class PrecipitationSpan(BaseModel):
@@ -74,6 +86,9 @@ class ShortTerm(BaseModel):
     visibility: VisibilitySummary
     precipitation: list[PrecipitationSpan] = Field(
         description="each type of precipitation other than `none` the steps contain, in the order it first appears"
+    )
+    rain: Optional[RainSummary] = Field(
+        None, description="the amounts of the steps (`rain_mm`); null when a step has no amount (a gateway run kept from before it read them)"
     )
     attribution: str
     note: str = Field(description="what this is and is not")
