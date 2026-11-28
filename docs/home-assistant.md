@@ -257,6 +257,11 @@ hours (`/v1/tides` and `/v1/climate/normals`; their 404, inland or outside Franc
   the attributes also give the twelve 5-minute rates of Météo-France PIAF (`rate_5m_mm_h`, mm/h, read at about 1 km of the
   place) and `slots`, the nine slots of the former Météo-France "rain in the hour" (5 minutes for the first half hour, then 10;
   each `start`, `minutes`, `mm_h`, the 10-minute slots keep the stronger of their two rates); elsewhere both are null.
+  In Martinique and Guadeloupe the API gives only the **next half hour** (Météo-France's radar extended by Vigie,
+  `horizon_minutes` 30 in the attributes, ADR 0050): the sensor and the Météo-France-style "next rain" sensor stay **unknown**
+  (the hour is not known), the attributes give the two quarter-hours and the six 5-minute rates, and the card says
+  "no rain in the next half hour" or "rain in N min", its Details page "within the half hour", credited to the radar extended
+  by Vigie.
 - **Strongest gust of the next hours** (km/h): the strongest gust of the next 6 hours of `hourly` when the instance gives them,
   else of the short-term forecast (`short_term`, AROME-PI in France, its own horizon); attributes `at`, `forecast` (`hourly` or
   `short_term`) and `horizon_minutes`. Unknown when neither gives a gust: it is never made from the mean wind.

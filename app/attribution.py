@@ -374,6 +374,14 @@ CREDITS: dict[str, Credit] = {
             "ours",
         ),
         Credit(
+            "meteofrance_radar_nowcast",
+            "Météo-France (DPRadar) radar mosaic of the Antilles, extended 30 minutes by Vigie",
+            "Source: Météo-France, mosaïque radar lame d'eau (https://portail-api.meteofrance.fr/web/fr/api/DonneesPubliquesRadar, "
+            "Licence Ouverte 2.0), dated by its latest image; the rain of the next 30 minutes is calculated by Vigie (a vigie-meteo "
+            "gateway moves that image along the motion of the showers measured over the last 30 minutes), not a Météo-France forecast",
+            "ours",
+        ),
+        Credit(
             "meteofrance_shortterm",
             "Météo-France (AROME-PI), hail, gusts, visibility and type of precipitation of the next hours",
             "Source: Météo-France, modèle AROME-PI (https://portail-api.meteofrance.fr, Licence Ouverte 2.0), read by a vigie-meteo gateway; "
@@ -567,6 +575,7 @@ AVALANCHE_SLF = ("slf_avalanche",)
 AVALANCHE_EUREGIO = ("euregio_avalanche",)
 AVALANCHE_BRA = ("meteofrance_bra",)
 RAIN_PIAF = ("meteofrance_piaf",)
+RAIN_RADAR_HALF_HOUR = ("meteofrance_radar_nowcast",)
 METEOFRANCE_CLIMATE = ("meteofrance_climate",)
 TIDES = ("eot20",)
 TIDES_CALIBRATED = ("eot20", "refmar_tides")

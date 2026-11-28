@@ -234,10 +234,16 @@ class AirHourlyPoint(BaseModel):
 
 
 class RainNowcast(BaseModel):
-    """The rain of four 15-minute steps around the next hour, and the latest observed radar frame.
+    """The rain of four 15-minute steps around the next hour (two over the next half hour in Martinique and Guadeloupe), and
+    the latest observed radar frame.
 
     ``start_utc`` is the start of the first step; the times of the steps depend on the source of the rain:
 
+    - **Météo-France's radar extended by Vigie**, in Martinique and Guadeloupe when the instance has a vigie-meteo gateway
+      (``horizon_minutes`` is then 30, ADR 0050): the latest image of the ANTILLES radar mosaic moved along the motion of the
+      showers measured over the last 30 minutes. Six 5-minute rates in ``rate_5m_mm_h`` and two 15-minute amounts in
+      ``mm_per_step``, from the end of that image (``start_utc``, up to 20 minutes before ``server_utc``); nothing beyond 30
+      minutes.
     - **Météo-France PIAF**, in France when the instance has a vigie-meteo gateway (``rate_5m_mm_h`` is then set): the twelve
       5-minute rates from the 5-minute boundary at which the rain was read, summed by three. The four steps are the hour that
       starts there, and ``start_utc`` is also the start of the first 5-minute rate.
@@ -251,6 +257,11 @@ class RainNowcast(BaseModel):
     """
 
     interval_minutes: int = Field(default=15, description="Length of a step of `mm_per_step` (minutes)")
+    horizon_minutes: int = Field(
+        default=60,
+        description="How long the steps cover from `start_utc` (minutes): 60, or 30 with Météo-France's radar extended by Vigie "
+        "(Martinique and Guadeloupe), where nothing is said of the rain beyond the half hour",
+    )
     start_utc: Optional[int] = Field(
         default=None,
         description="Start of the first step of `mm_per_step` (UTC epoch seconds); step i covers `start_utc + i * "
@@ -261,7 +272,8 @@ class RainNowcast(BaseModel):
     )
     mm_per_step: Optional[list[float]] = Field(
         default=None,
-        description="Precipitation (mm) of four consecutive 15-minute steps from `start_utc`, oldest first. With "
+        description="Precipitation (mm) of four consecutive 15-minute steps from `start_utc`, oldest first (two with "
+        "`horizon_minutes` 30: Météo-France's radar extended by Vigie, the half hour from the end of its latest image). With "
         "Météo-France PIAF (`rate_5m_mm_h` set) they are the hour from the 5-minute boundary at which the rain was read; "
         "otherwise they are Open-Meteo's `minutely_15` values, each the sum of the 15 minutes before its time, so the first "
         "step is a quarter-hour already over and the second the quarter-hour in progress when the provider answered (one or "
@@ -270,18 +282,20 @@ class RainNowcast(BaseModel):
     rate_5m_mm_h: Optional[list[float]] = Field(
         default=None,
         description="Rain rate (mm/h) of each 5-minute step of the hour from `start_utc` on (twelve values), from "
-        "Météo-France PIAF; null when the rain comes from a provider without 5-minute steps",
+        "Météo-France PIAF, or of the half hour (six values, 0 under 0.5 mm/h) from Météo-France's radar extended by Vigie; "
+        "null when the rain comes from a provider without 5-minute steps",
     )
     rain_expected_60m: Optional[bool] = Field(
         default=None,
         description="Whether one of the four steps of `mm_per_step` has more than 0.05 mm (with Open-Meteo the first step "
-        "is already over); null when unknown",
+        "is already over); with `horizon_minutes` 30 true when one of the two steps has, else null (the rest of the hour is "
+        "not known); null when unknown",
     )
     max_mm_h: Optional[float] = Field(
         default=None,
         ge=0.0,
-        description="Peak rate (mm/h): the highest of `rate_5m_mm_h` with Météo-France PIAF, otherwise the largest step "
-        "of `mm_per_step` times 4; null when unknown",
+        description="Peak rate (mm/h): the highest of `rate_5m_mm_h` when it is set, otherwise the largest step of "
+        "`mm_per_step` times 4; null when unknown",
     )
     radar_tile_url_template: Optional[str] = Field(
         default=None, description="RainViewer radar tile URL template (slippy map)"
@@ -291,7 +305,8 @@ class RainNowcast(BaseModel):
     )
     attribution: Optional[str] = Field(
         default=None,
-        description="Credit for the rain steps (the weather provider, and Météo-France PIAF when it gave the rain) and, "
+        description="Credit for the rain steps (the weather provider, and Météo-France PIAF when it gave the rain; "
+        "Météo-France's radar extended by Vigie alone when it gave the half hour) and, "
         "when the radar fields are filled, for the radar "
         "(RainViewer); null when the block holds no data",
     )

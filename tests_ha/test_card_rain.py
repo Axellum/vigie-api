@@ -65,6 +65,20 @@ def test_piaf_counts_its_five_minute_rates_from_their_start() -> None:
     assert out["nowcast"] == 15
 
 
+def test_the_half_hour_of_the_antilles_says_half_hour() -> None:
+    """Martinique and Guadeloupe: six 5-minute rates of the radar extended by Vigie (made-up values), ``horizon_minutes`` 30.
+    A dry half hour is no rain in the half hour, never in the hour; the Details page names the half hour and its source."""
+    dry = {"rate_5m_mm_h": [0.0] * 6, "mm_per_step": [0.0, 0.0], "start_utc": NOW - NOW % 300, "horizon_minutes": 30}
+    out = render(dry)
+    assert out["nowcast"] == -1
+    assert "Pas de pluie dans la demi-heure" in text(out["home"]) and "dans l’heure" not in text(out["home"])
+    wet = {**dry, "rate_5m_mm_h": [0.0, 0.0, 1.2, 0.0, 0.0, 0.0], "mm_per_step": [0.1, 0.0]}
+    out = render(wet)
+    assert out["nowcast"] == 10
+    assert "Pluie dans 10 min" in text(out["home"])
+    assert "Dans la demi-heure" in text(out["details"]) and "radar prolongé par Vigie" in text(out["details"])
+
+
 def test_an_answer_without_the_start_counts_from_its_first_step() -> None:
     """An older API gives no ``start_utc``: the card counts as before, from the first step."""
     out = render({"rate_5m_mm_h": None, "mm_per_step": [0.0, 0.0, 0.4, 0.0], "start_utc": None})

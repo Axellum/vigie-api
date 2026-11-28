@@ -121,16 +121,24 @@ def _number(value: Any) -> float | None:
     return float(value)
 
 
+def nowcast_horizon_minutes(nowcast: Any) -> int:
+    """How long the steps of a `rain_nowcast` cover (minutes): its `horizon_minutes`, 60 from an older API without it."""
+    horizon = _number(nowcast.get("horizon_minutes")) if isinstance(nowcast, dict) else None
+    return 60 if horizon is None else int(horizon)
+
+
 def rain_next_hour(point: dict[str, Any] | None) -> float | None:
     """The rain of the four steps of `rain_nowcast.mm_per_step` (mm), unknown when one of them is.
 
     They start at `rain_nowcast.start_utc` and the hour they cover depends on the source (the API's `RainNowcast`): with
     Météo-France PIAF, the hour from the 5-minute boundary at which the API read the rain; with Open-Meteo, the quarter-hour that
-    ended when the provider answered, then the next three.
+    ended when the provider answered, then the next three. Unknown too when the steps cover less than the hour
+    (`rain_nowcast.horizon_minutes` 30: Météo-France's radar extended by Vigie in Martinique and Guadeloupe, which says nothing of
+    the rain beyond the half hour).
     """
     nowcast = point.get("rain_nowcast") if isinstance(point, dict) else None
     steps = nowcast.get("mm_per_step") if isinstance(nowcast, dict) else None
-    if not isinstance(steps, list) or not steps:
+    if not isinstance(steps, list) or not steps or nowcast_horizon_minutes(nowcast) < 60:
         return None
     values = [_number(step) for step in steps]
     if any(value is None for value in values):

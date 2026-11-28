@@ -39,7 +39,9 @@ def test_a_town_keeps_what_the_card_draws() -> None:
     assert town["current"] == {
         "temp_c": 14.6, "feels_like_c": 14.6, "humidity_pct": 72, "wind_kmh": 1.8, "gust_kmh": 5.0, "wind_deg": 143, "weather_code": 3,
     }
-    assert town["rain_nowcast"] == {"interval_minutes": 15, "start_utc": 1795880700, "mm_per_step": [0.0] * 4, "rate_5m_mm_h": [0.0] * 12}
+    assert town["rain_nowcast"] == {
+        "interval_minutes": 15, "start_utc": 1795880700, "horizon_minutes": None, "mm_per_step": [0.0] * 4, "rate_5m_mm_h": [0.0] * 12,
+    }  # an answer of before `horizon_minutes`: the card counts an hour
     assert len(town["hourly"]) == 40 and len(town["daily"]) == 4
     assert town["hourly"][0] == {
         "time_utc": 1795878000, "temp_c": 14.3, "precipitation_mm": 0.0, "precipitation_probability_pct": None, "wind_kmh": 1.8,

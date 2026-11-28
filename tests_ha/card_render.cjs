@@ -20,6 +20,7 @@ const out = vm.runInContext(`(() => {
     items: seasonItems(c).map((it) => ({ id: it.id, tone: it.tone })),
     nowcast: nowcastFirst(c),
     home: pageHome(c),
+    details: pageDetails(c),
     alerts: pageAlerts(c),
     codes: Object.fromEntries(Array.from({ length: 100 }, (_, k) => [k, [atNight(wmoKind(k), true), atNight(wmoKind(k), false)]])),
   });
