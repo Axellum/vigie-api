@@ -350,3 +350,37 @@ def test_the_glow_of_a_day_follows_its_share_of_sunshine_when_the_answer_gives_i
     sunny, grey = top(columns[1]), top(columns[2])  # 8.5 h of the 9 h of daylight of late November, and 0 h
     assert sunny[3] > 2 * grey[3]  # the glow of a day of sun is far stronger
     assert sunny[0] - sunny[2] > 120 and abs(grey[0] - grey[2]) < 40  # and gold, where a day without sun stays grey
+
+
+def with_amounts(point: dict[str, Any], amounts: dict[int, float], kind: str | None = None) -> dict[str, Any]:
+    """The point with an amount for each quarter hour of AROME-PI (made-up values: the steps not given are dry, 0 mm)."""
+    point = copy.deepcopy(point)
+    for i, step in enumerate(point["short_term"]["steps"]):
+        step["rain_mm"] = amounts.get(i, 0.0)
+        if kind and i in amounts:
+            step["precipitation"] = kind
+    return point
+
+
+def test_with_the_amounts_the_quarter_hours_are_bars_and_each_rain_says_its_amount() -> None:
+    """Angoulême in the evening: rain at the 5th and 6th quarter hours, then from the 8th to the 10th (AROME-PI)."""
+    details = render(with_amounts(ANGOULEME, {4: 0.5, 5: 0.3, 7: 0.2, 8: 0.1, 9: 0.1}))["details"]
+    assert details.count('class="q15"') == 19 and 'class="run"' not in details
+    assert ">0,8 mm<" in details and ">0,4 mm<" in details
+    assert ">0.8 mm<" in render(with_amounts(ANGOULEME, {4: 0.5, 5: 0.3}), lang="en")["details"]
+
+
+def test_an_amount_of_snow_says_it_is_snow() -> None:
+    assert ">neige · 0,8 mm<" in render(with_amounts(ANGOULEME, {4: 0.5, 5: 0.3}, "snow"))["details"]
+
+
+def test_without_the_amounts_the_rain_keeps_its_periods() -> None:
+    """An API from before the amounts: the strip of periods as before."""
+    details = render(ANGOULEME)["details"]
+    assert 'class="run"' in details and 'class="q15"' not in details
+
+
+def test_light_amounts_make_a_light_rain() -> None:
+    """0.1 mm a quarter hour is 0.4 mm/h: the rain of these quarter hours is light."""
+    details = text(render(with_amounts(ANGOULEME, {4: 0.1, 5: 0.1, 7: 0.1, 8: 0.1, 9: 0.1}))["details"])
+    assert "Pluie faible" in details

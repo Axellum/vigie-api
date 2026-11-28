@@ -1267,7 +1267,7 @@ function rainSlots(c) {
   for (const b of nowcastBars(c)) push(b.at, b.at + b.minutes * 60, b.r > 0, null, b.r);
   const st = c.point?.short_term, m = (st?.interval_minutes || 15) * 60;
   for (const s of Array.isArray(st?.steps) ? st.steps : []) {
-    if (num(s.time_utc) && typeof s.precipitation === 'string') push(s.time_utc, s.time_utc + m, s.precipitation !== 'none', s.precipitation === 'none' ? null : s.precipitation, null);
+    if (num(s.time_utc) && typeof s.precipitation === 'string') push(s.time_utc, s.time_utc + m, s.precipitation !== 'none', s.precipitation === 'none' ? null : s.precipitation, num(s.rain_mm) ? s.rain_mm * 3600 / m : null);
   }
   for (const h of currentHours(c)) if (num(h.precipitation_mm)) push(h.time_utc, h.time_utc + 3600, h.precipitation_mm >= 0.1, wmoPrecip(h.weather_code), h.precipitation_mm);
   return out;
@@ -1354,37 +1354,59 @@ function minutesBlock(c, w) {
   }).join('') + '</div></div>';
   return `<div class="bloc">${s}</div>`;
 }
-// Until the evening by quarter hour (AROME-PI): the gusts as a curve with their peak, the periods of rain, hail and visibility.
+// Until the evening by quarter hour (AROME-PI): the gusts as a curve with their peak, the rain (a bar per quarter hour and the
+// amount of each rain when the answer gives the amounts, else its periods), hail and visibility.
 function quarterBlock(c, w) {
   const st = c.point?.short_term, m = (st?.interval_minutes || 15) * 60;
   const steps = (Array.isArray(st?.steps) ? st.steps : []).filter((s) => num(s.time_utc) && s.time_utc + m > c.now).slice(0, 20);
   if (steps.length < 2) return '';
-  const P = c.P, n = steps.length, cw = w / n, colon = colonOf(c);
+  const P = c.P, n = steps.length, cw = w / n, colon = colonOf(c), amounts = steps.some((x) => num(x.rain_mm));
+  const gy = amounts ? 42 : 46, gh = amounts ? 34 : 36;  // with the amounts the curve leaves them room under it
   const said = (level) => level && (level !== 'none' || w >= 420);
   const right = [said(st.hail?.level) ? `${c.t('hail').toLowerCase()}${colon}${c.t(`hail_${st.hail.level}`)}` : '', said(st.visibility?.level) ? `${c.t('visibility').toLowerCase()}${colon}${c.t(`vis_${st.visibility.level}`)}` : ''].filter(Boolean).join(' · ');
   let s = section(c.t('quarter_until', { t: c.hm(steps[n - 1].time_utc + m) }), right) + `<div class="cols" style="width:${r1(w)}px;height:92px">`;
   const g = steps.map((x) => (num(x.wind_gust_kmh) ? x.wind_gust_kmh : null)), gv = g.filter(num);
   if (gv.length >= 2) {
     const lo = Math.max(0, Math.floor((Math.min(...gv) - 5) / 10) * 10), hi = Math.max(lo + 30, Math.ceil((Math.max(...gv) + 5) / 10) * 10);
-    const Y = (v) => 46 - ((v - lo) / (hi - lo)) * 36;
+    const Y = (v) => gy - ((v - lo) / (hi - lo)) * gh;
     const pts = g.map((v, i) => (num(v) ? { x: cw * (i + 0.5), y: Y(v), v, ts: steps[i].time_utc } : null)).filter(Boolean);
     const d = smooth(pts), best = pts.reduce((a, b) => (b.v > a.v ? b : a)), hot = gustColour(P, best.v) || P.texte;
     s += `<span class="lb2" style="${best.x > w / 2 ? 'left:0' : 'right:0'};top:0">${c.t('gusts_unit')}</span>` +
-      `<svg class="ov" style="top:0" width="${r1(w)}" height="48" viewBox="0 0 ${r1(w)} 48" aria-hidden="true">` +
+      `<svg class="ov" style="top:0" width="${r1(w)}" height="${gy + 2}" viewBox="0 0 ${r1(w)} ${gy + 2}" aria-hidden="true">` +
       (lo < 80 && 80 < hi ? `<line x1="0" x2="${r1(w)}" y1="${r1(Y(80))}" y2="${r1(Y(80))}" stroke="${P.orange}" stroke-width="1" stroke-dasharray="4 4" opacity=".6"/>` : '') +
-      `<path d="${d} L${r1(pts[pts.length - 1].x)} 48 L${r1(pts[0].x)} 48 Z" fill="${alpha(P.vent, 0.14)}"/><path d="${d}" fill="none" stroke="${P.vent}" stroke-width="2.5" stroke-linecap="round"/>` +
+      `<path d="${d} L${r1(pts[pts.length - 1].x)} ${gy + 2} L${r1(pts[0].x)} ${gy + 2} Z" fill="${alpha(P.vent, 0.14)}"/><path d="${d}" fill="none" stroke="${P.vent}" stroke-width="2.5" stroke-linecap="round"/>` +
       `<circle cx="${r1(best.x)}" cy="${r1(best.y)}" r="4.5" fill="var(--vc-carte)" stroke="${hot}" stroke-width="2.5"/></svg>` +
       `<span class="lb2 pk" style="${best.x > w - 100 ? `right:${r1(w - best.x - 6)}px` : `left:${r1(Math.max(0, best.x - 6))}px`};top:${r1(best.y >= 22 ? best.y - 22 : best.y + 7)}px;color:${hot}">${c.t('peak_at', { v: c.fmt(best.v), t: c.hm(best.ts) })}</span>`;
   }
+  const wetAt = (x) => typeof x.precipitation === 'string' && x.precipitation !== 'none', mmOf = (x) => (num(x.rain_mm) ? x.rain_mm : 0);
   const runs = [];
   steps.forEach((x, i) => {
-    const wet = typeof x.precipitation === 'string' && x.precipitation !== 'none', r = runs[runs.length - 1];
-    if (r && r.wet === wet) r.n += 1; else runs.push({ wet, n: 1, i0: i, kind: wet ? x.precipitation : null });
+    const wet = wetAt(x), r = runs[runs.length - 1];
+    if (r && r.wet === wet) { r.n += 1; r.mm += mmOf(x); } else runs.push({ wet, n: 1, i0: i, kind: wet ? x.precipitation : null, mm: mmOf(x) });
   });
-  s += runs.map((r) => {
-    const wd = r.n * cw - 2, txt = wd >= 34 ? (r.wet ? kindWord(c, r.kind).toLowerCase() : c.t('dry')) : '';
-    return `<div class="run" style="left:${r1(r.i0 * cw + 1)}px;width:${r1(wd)}px;${r.wet ? `background:${P.pluie};border-color:${P.pluie};color:${P.sur}` : `border-color:${P.filet};color:${P.t4}`}">${txt}</div>`;
-  }).join('');
+  if (amounts) {
+    // A bar per quarter hour: its height by the amount (the mean of AROME-PI over the few km around the place), its colour by
+    // the rate; over each rain its amount, with its kind when it is not rain. A label that would touch the one before is left out.
+    s += steps.map((x, i) => {
+      const v = mmOf(x), wet = wetAt(x) || v >= 0.05, h = wet ? r1(3 + Math.sqrt(Math.min(v, 2) / 2) * 13) : 2;
+      return `<i class="q15" style="left:${r1(i * cw + 1.5)}px;width:${r1(Math.max(1, cw - 3))}px;top:${r1(74 - h)}px;height:${h}px;background:${wet ? rainColour(P, (v * 3600) / m) : P.creux}"></i>`;
+    }).join('');
+    let end = -Infinity;
+    for (const r of runs) {
+      if (!r.wet) continue;
+      const amount = r.mm >= 0.05 ? `${c.fmt(r.mm, r.mm < 10 ? 1 : 0)} mm` : '', kind = kindWord(c, r.kind || 'rain').toLowerCase();
+      const txt = r.kind && r.kind !== 'rain' && amount ? `${kind} · ${amount}` : amount || kind, tw = txt.length * 6;
+      const x = clamp(r.i0 * cw + 1.5, 0, Math.max(0, w - tw));
+      if (x < end) continue;
+      s += `<span class="lb2 qmm" style="left:${r1(x)}px;top:45px;color:${P.pluie}">${txt}</span>`;
+      end = x + tw + 6;
+    }
+  } else {
+    s += runs.map((r) => {
+      const wd = r.n * cw - 2, txt = wd >= 34 ? (r.wet ? kindWord(c, r.kind).toLowerCase() : c.t('dry')) : '';
+      return `<div class="run" style="left:${r1(r.i0 * cw + 1)}px;width:${r1(wd)}px;${r.wet ? `background:${P.pluie};border-color:${P.pluie};color:${P.sur}` : `border-color:${P.filet};color:${P.t4}`}">${txt}</div>`;
+    }).join('');
+  }
   const marks = [];
   steps.forEach((x, i) => { if ((i === 0 || c.local(x.time_utc).getUTCMinutes() === 0) && (!marks.length || i - marks[marks.length - 1] >= 3)) marks.push(i); });
   s += marks.map((i) => `<span class="lb2 tk" style="left:${r1(clamp(cw * (i + 0.5) - 22, 0, w - 44))}px;top:76px;width:44px">${c.hm(steps[i].time_utc)}</span>`).join('');
@@ -2381,6 +2403,8 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .lb{position:absolute;text-align:center;font-weight:700;line-height:1.2;white-space:nowrap}
 .lb2{position:absolute;font-size:10px;color:var(--vc-t4);white-space:nowrap;line-height:1.2}
 .lb2.pk{font-size:12px;font-weight:700}
+.lb2.qmm{font-weight:700}
+.q15{position:absolute;border-radius:3px 3px 1px 1px}
 .lb2.tk{text-align:center;font-weight:700;color:var(--vc-t3)}
 .lb2.dn{font-weight:700;color:var(--vc-t2)}
 .pl{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px;height:38px;width:100%;font-size:10px;font-weight:700}
