@@ -38,6 +38,7 @@ STATIONS = [wind_station(s) for s in recorded("stationwind_biarritz_2026-11-22.j
 BUOYS = [b for b in map(wind_buoy, recorded("seabuoys_2026-11-28.json")["buoys"]) if b]
 CAPBRETON = next(p for p in STATIONS if p and p["name"] == "CAPBRETON")
 GASCOGNE = next(p for p in BUOYS if p["name"] == "Gascogne")
+PARIS = {"utc_offset_s": 3600}  # the clock of the place of the card, not the machine's (CI runs in UTC)
 
 
 def run(script: str, data: dict[str, Any]) -> Any:
@@ -72,7 +73,7 @@ def test_the_menu_offers_the_two_winds_off_at_first() -> None:
 
 def test_the_legend_under_the_map() -> None:
     on = {"towns": True, "flow": True, "wind": True}
-    legend = lambda **extra: text(render(extra={"mapLayers": on, **extra})["page"]).split("Données")[0]  # noqa: E731
+    legend = lambda **extra: text(render(point=PARIS, extra={"mapLayers": on, **extra})["page"]).split("Données")[0]  # noqa: E731
     words = legend(flow={"status": "ok", "valid": FIELD["valid_utc"], "stale": False}, wind={"status": "ok", "count": 4, "measured": NOW - 300})
     # The hour of the forecast and its two inks; the time of the newest measure and the five colours of a badge.
     assert words.endswith("Vent prévu pour 17 h 40 km/h et plus 60 km/h et plus Vent mesuré à 17 h 05 <20 20–30 30–40 40–60 60+ km/h ")
@@ -81,7 +82,7 @@ def test_the_legend_under_the_map() -> None:
     assert "Chargement du vent prévu… Chargement du vent…" in legend(flow={"status": "loading"}, wind={"status": "loading"})
     assert "Le vent prévu n’a pas pu être chargé. Le vent n’a pas pu être chargé." in legend(flow={"status": "failed"}, wind={"status": "failed"})
     assert "Le vent prévu n’est pas disponible pour le moment." in legend(flow={"status": "off"}, wind={"status": "loading"})
-    english = text(render(lang="en", extra={"mapLayers": on, "flow": {"status": "ok", "valid": FIELD["valid_utc"]}, "wind": {"status": "ok", "count": 1, "measured": NOW}})["page"])
+    english = text(render(point=PARIS, lang="en", extra={"mapLayers": on, "flow": {"status": "ok", "valid": FIELD["valid_utc"]}, "wind": {"status": "ok", "count": 1, "measured": NOW}})["page"])
     assert "Forecast wind for 17:00 40 km/h and more 60 km/h and more Wind measured at 17:10 <20 20–30" in english
 
 
@@ -218,10 +219,10 @@ def test_the_badges_of_the_wind_measured() -> None:
 
 def test_the_sheet_of_a_station_and_of_a_buoy() -> None:
     on = {"towns": True, "flow": False, "wind": True}
-    sheet = text(render(extra={"mapLayers": on, "mapSelected": {"wind": CAPBRETON}})["page"])
+    sheet = text(render(point=PARIS, extra={"mapLayers": on, "mapSelected": {"wind": CAPBRETON}})["page"])
     assert sheet.startswith("Surf Kite Bateau Pêche Capbreton Station à 11 m · mesure de ")
     assert "Vent 52 km/h d’ouest Rafales 72 km/h Mesuré, pas une prévision : la moyenne sur 10 minutes ; le bec montre où va le vent." in sheet
-    buoy = render(extra={"mapLayers": on, "mapSelected": {"wind": GASCOGNE}})["page"]
+    buoy = render(point=PARIS, extra={"mapLayers": on, "mapSelected": {"wind": GASCOGNE}})["page"]
     assert "Bouée Gascogne Bouée au large · mesure de " in text(buoy) and "<rect " in buoy  # a buoy is a rounded square
-    english = text(render(lang="en", extra={"mapLayers": on, "mapSelected": {"wind": GASCOGNE}})["page"])
+    english = text(render(point=PARIS, lang="en", extra={"mapLayers": on, "mapSelected": {"wind": GASCOGNE}})["page"])
     assert "Gascogne buoy Offshore buoy · measured at " in english and "Wind 24 km/h from the" in english
