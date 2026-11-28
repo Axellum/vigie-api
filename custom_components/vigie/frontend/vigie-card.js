@@ -2525,7 +2525,8 @@ const MAP_COLOURS = {
 };
 const MAP_BAND = { good: 3, possible: 2, poor: 0 };
 const MAP_ACTS = ['surf', 'kite', 'boat', 'shore_fishing'];
-const MAP_PINS = 12; // spots drawn with their figure at once, the best first; the others keep their dot
+const MAP_PINS = 12; // spots drawn with their figure at once, the best first; the other spots shown keep their dot
+const MAP_GAP = 34; // px between two spots shown: one in each zone of the map, the others appear closer in
 const MAP_PLACES_MS = 6 * 3600 * 1000; // the integration reads the places once a day
 const MAP_LAYERS = ['spot-dot', 'bath-dot', 'place-dot'];
 const MAP_TIDE = {
@@ -3018,6 +3019,7 @@ class VigieCard extends HTMLElement {
         this._render();
       });
       map.on('move', () => this._mapPinsLayout());
+      map.on('moveend', () => { this._mapThin(); this._mapPinsLayout(); });
       map.on('click', (e) => this._mapClick(e));
       // A background that cannot be read before the map is drawn (a screen without the Internet): said, and asked again when
       // the page opens again; a tile missing later is only written to the console.
@@ -3091,6 +3093,8 @@ class VigieCard extends HTMLElement {
       layout: { 'icon-image': ['get', 'img'], 'icon-anchor': ['get', 'anchor'], 'icon-offset': ['get', 'off'], 'icon-allow-overlap': true, 'icon-ignore-placement': false },
       paint: { 'icon-opacity': 0 } });
     this._roomKey = null;
+    this._thinKey = null;
+    this._mapThin();
     this._drawn = this._mapDrawKey();
     this._mapPinsLayout();
   }
@@ -3106,9 +3110,32 @@ class VigieCard extends HTMLElement {
       map.getSource('spots').setData(spots);
       map.getSource('places').setData(places);
     }
+    this._mapThin();
     this._mapPinsLayout();
   }
-  // The pins: the figure of the hour of the spots in view, the best verdicts first, never over one another; a star on the
+  // The spots shown: one in each zone of MAP_GAP px at this zoom, the spot of the sheet and the kept beaches always, then the
+  // best verdicts of the activity; the others, and their names, appear closer in. Worked out again when a gesture ends, not at
+  // each of its frames; the map is given a new filter only when the spots shown changed.
+  _mapThin() {
+    const map = this._gl;
+    if (!map || !map.getLayer('spot-dot')) return;
+    const act = this._mapActNow(), kept = keptOf(this._config), sel = this._mapSel?.kind === 'spot' ? this._mapSel.id : null;
+    const spots = Array.isArray(this._mapData?.spots) ? this._mapData.spots.filter((s) => s && num(s.lat) && num(s.lon)) : [];
+    const first = (s) => (s.id === sel ? 2 : kept.includes(s.id) ? 1 : 0);
+    const shown = [];
+    for (const s of [...spots].sort((a, b) => first(b) - first(a) || mapBand(b, act) - mapBand(a, act))) {
+      const p = map.project([s.lon, s.lat]);
+      if (first(s) || !shown.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < MAP_GAP)) shown.push({ id: s.id, x: p.x, y: p.y });
+    }
+    this._shown = new Set(shown.map((q) => q.id));
+    const ids = [...this._shown].sort(), key = ids.join('|');
+    if (key === this._thinKey) return;
+    this._thinKey = key;
+    const filter = ['in', ['get', 'id'], ['literal', ids]];
+    map.setFilter('spot-dot', filter);
+    map.setFilter('spot-label', filter);
+  }
+  // The pins: the figure of the hour of the spots shown in view, the best verdicts first, never over one another; a star on the
   // beaches kept.
   _mapPinsLayout() {
     const map = this._gl, box = this._mapBox?.querySelector('.carte-pins'), c = this._mapC;
@@ -3123,6 +3150,7 @@ class VigieCard extends HTMLElement {
       const order = [...spots].sort((a, b) => (b.id === sel) - (a.id === sel) || kept.includes(b.id) - kept.includes(a.id) || mapBand(b, act) - mapBand(a, act));
       for (const s of order) {
         if (taken.length >= MAP_PINS) break;
+        if (this._shown && !this._shown.has(s.id)) continue; // its dot is left out at this zoom
         const p = map.project([s.lon, s.lat]);
         if (p.x < 0 || p.y < 0 || p.x > W || p.y > H) continue;
         const text = mapPinText(c, s, act) || s.name || '';
@@ -3206,7 +3234,7 @@ class VigieCard extends HTMLElement {
   // A card left for a while (another dashboard) gives back its map, a WebGL context of the few a page has.
   _mapDrop() {
     try { this._gl?.remove(); } catch (err) { /* already gone */ }
-    this._gl = null; this._glReady = false; this._mapBox = null; this._drawn = null;
+    this._gl = null; this._glReady = false; this._mapBox = null; this._drawn = null; this._shown = null;
   }
 
   _go(page) {

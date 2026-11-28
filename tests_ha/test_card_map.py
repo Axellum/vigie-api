@@ -151,7 +151,8 @@ process.stdout.write(vm.runInContext(`(() => {
   let sets = 0;
   const map = { getSource: (id) => sources[id], addLayer: (l) => layers.push(l), hasImage: (id) => id in images,
     addSource: (id, s) => { sources[id] = { data: s.data, setData(d) { sets += 1; this.data = d; } }; },
-    addImage: (id, img) => { images[id] = [img.width, img.height, img.data.length]; } };
+    addImage: (id, img) => { images[id] = [img.width, img.height, img.data.length]; },
+    getLayer: (id) => layers.find((l) => l.id === id), setFilter: () => {}, project: ([lon, lat]) => ({ x: lon, y: lat }) };
   const card = Object.create(VigieCard.prototype);
   Object.assign(card, { _gl: map, _mapData: { spots: [] }, _places: null, _config: { type: 'custom:vigie-card' } });
   card._mapLayers();
@@ -179,3 +180,42 @@ def test_the_names_make_room_for_the_pins() -> None:
     assert out["room"] == [{"img": "vigie-room-120x26", "anchor": "right", "off": [-9, 0]}, {"img": "vigie-room-16x10", "anchor": "bottom-left", "off": [4, -13]}]
     assert out["images"] == {"vigie-room-120x26": [120, 26, 120 * 26 * 4], "vigie-room-16x10": [16, 10, 16 * 10 * 4]}
     assert out["sets"] == 1
+
+
+THIN = r"""
+const fs = require('fs'), vm = require('vm');
+const context = { console, HTMLElement: class {}, customElements: { get: () => undefined, define: () => {} } };
+context.window = context;
+vm.createContext(context);
+vm.runInContext(fs.readFileSync(process.argv[1], 'utf8'), context, { filename: 'vigie-card.js' });
+process.stdout.write(vm.runInContext(`(() => {
+  const filters = [];
+  // A map of screen pixels: a spot's lon and lat are its x and y.
+  const map = { getLayer: (id) => (id === 'spot-dot' ? {} : undefined), setFilter: (id, f) => filters.push([id, f]), project: ([lon, lat]) => ({ x: lon, y: lat }) };
+  const spot = (id, x, y, surf) => ({ id, lon: x, lat: y, verdicts: { surf } });
+  const card = Object.create(VigieCard.prototype);
+  Object.assign(card, { _gl: map, _mapSel: null, _config: { type: 'custom:vigie-card', beaches: ['kept'] }, _mapData: { spots: [
+    spot('kept', 0, 0, 'poor'), spot('near-kept', 20, 0, 'good'), spot('fair', 60, 0, 'possible'), spot('best', 80, 0, 'good'),
+    spot('alone', 200, 0, 'poor'), spot('below-kept', 0, 30, 'possible'), spot('no-verdict', 400, 0, undefined)] } });
+  const runs = [];
+  card._mapThin(); runs.push([...card._shown].sort());
+  card._mapThin(); // the same spots shown: no new filter
+  card._mapSel = { kind: 'spot', id: 'below-kept' }; // the spot of the sheet, shown whatever its neighbours
+  card._mapThin(); runs.push([...card._shown].sort());
+  return JSON.stringify({ runs, filters });
+})()`, context));
+"""
+
+
+def test_one_spot_in_each_zone_the_kept_and_the_best_first() -> None:
+    # A coast of many spots (Biarritz: 27 at the zoom the page opens on) is read better with fewer dots: one in each zone of 34 px,
+    # the kept beaches first, then the best verdict of the activity; the others, and their names, appear closer in. The spot
+    # of an open sheet is always shown.
+    result = subprocess.run(["node", "-e", THIN, str(CARD_FILE)], capture_output=True, text=True, encoding="utf-8", check=False)
+    assert result.returncode == 0, result.stderr
+    out = json.loads(result.stdout)
+    assert out["runs"][0] == ["alone", "best", "kept", "no-verdict"]
+    assert out["runs"][1] == ["alone", "below-kept", "best", "kept", "no-verdict"]
+    first = ["in", ["get", "id"], ["literal", out["runs"][0]]]
+    assert out["filters"][:2] == [["spot-dot", first], ["spot-label", first]]
+    assert [layer for layer, _ in out["filters"]] == ["spot-dot", "spot-label"] * 2  # nothing given again for the same spots
