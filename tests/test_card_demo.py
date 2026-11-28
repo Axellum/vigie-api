@@ -1,8 +1,8 @@
 """The online demo of the Home Assistant card (`demo/`, built by `tools/build_card_demo.py`, published by `pages.yml`).
 
-No network: the recorded answers must keep the shape the integration gives the card (`websocket.py`, read as text because it
-needs Home Assistant to load), each place of the recorder must have its answers, and the built site must hold every file its
-page asks for, with the card copied unchanged.
+No network: the recorded answers must keep the shape the integration gives the card (`websocket.py` and `weather_data.py`, read
+as text because they need Home Assistant to load), each place of the recorder must have its answers, the Map page its own, and
+the built site must hold every file its page asks for, with the card and its MapLibre copied unchanged.
 """
 
 from __future__ import annotations
@@ -21,6 +21,7 @@ DEMO = ROOT / "demo"
 WEBSOCKET = ROOT / "custom_components" / "vigie" / "websocket.py"
 WEATHER_DATA = ROOT / "custom_components" / "vigie" / "weather_data.py"
 CARD = ROOT / "custom_components" / "vigie" / "frontend" / "vigie-card.js"
+MAPLIBRE = ROOT / "custom_components" / "vigie" / "frontend" / "maplibre"
 
 
 def _tool(name: str) -> Any:
@@ -55,13 +56,31 @@ def _dict_with(node: ast.AST, key: str) -> ast.Dict:
     raise AssertionError(f"no dict with the key {key!r}")
 
 
+def _constant(name: str, path: Path) -> Any:
+    """A constant of a module, read from its file."""
+    for node in ast.parse(path.read_text(encoding="utf-8")).body:
+        if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == name for t in node.targets):
+            return ast.literal_eval(node.value)
+    raise AssertionError(f"{name} not found in {path.name}")
+
+
 def _records() -> dict[str, dict[str, Any]]:
-    return {path.stem: json.loads(path.read_text(encoding="utf-8")) for path in sorted((DEMO / "data").glob("*.json"))}
+    """The records of the places (that of the Map page apart)."""
+    return {
+        path.stem: json.loads(path.read_text(encoding="utf-8"))
+        for path in sorted((DEMO / "data").glob("*.json"))
+        if path.stem != recorder.MAP_ID
+    }
+
+
+def _map_record() -> dict[str, Any]:
+    return json.loads((DEMO / "data" / f"{recorder.MAP_ID}.json").read_text(encoding="utf-8"))
 
 
 def test_each_place_of_the_recorder_has_its_answers_and_no_other_file_is_there() -> None:
+    files = sorted(path.stem for path in (DEMO / "data").glob("*.json"))
+    assert files == sorted([*(place["id"] for place in recorder.PLACES), recorder.MAP_ID])
     records = _records()
-    assert sorted(records) == sorted(place["id"] for place in recorder.PLACES)
     for place in recorder.PLACES:
         assert records[place["id"]]["place"] == place, (
             f"{place['id']}: record it again with `python tools/record_card_demo.py`"
@@ -141,6 +160,62 @@ def test_each_beach_has_its_answer_with_the_shape_the_integration_gives_the_sea_
     assert beaches_seen, "no place has a beach: the demo shows the Sea page of before"
 
 
+def test_the_map_page_has_its_answers_with_the_shape_the_integration_gives_the_card() -> None:
+    record = _map_record()
+    answer, places = record["map"], record["places"]
+    map_spots = _function("map_spots", WEATHER_DATA)
+    expected = set(_constant("_MAP_ANSWER_KEEP", WEATHER_DATA)) | _keys(_dict_with(map_spots, "verdicts_read"))
+    assert set(answer) == expected, (
+        f"vigie/card/map changed ({sorted(expected ^ set(answer))}): record again with `python tools/record_card_demo.py`"
+    )
+    spot_keys = _keys(_dict_with(map_spots, "facing_deg"))
+    activities = set(_constant("MAP_ACTIVITIES", WEATHER_DATA))
+    assert len(answer["spots"]) > 100, "the Map page would show few spots"
+    for spot in answer["spots"]:
+        assert set(spot) == spot_keys
+        assert set(spot["verdicts"]) == activities
+    assert answer["verdicts_read"] and answer["hour_read"]
+    # As `_read_places` gives them: the catalogue's notes, then each place as a short list of PLACE_FIELDS.
+    fields = list(_constant("PLACE_FIELDS", WEATHER_DATA))
+    assert set(places) == {*_constant("_PLACES_KEEP", WEATHER_DATA), "fields", "places"}
+    assert places["fields"] == fields
+    assert len(places["places"]) > 1000
+    assert all(len(place) == len(fields) for place in places["places"])
+    # Recorded with the places, in one run: the card's clock and the hour of the spots tell the same moment.
+    assert record["instance"].startswith("https://") or record["instance"].startswith("http://localhost")
+    for place in _records().values():
+        assert abs(place["recorded_utc"] - record["recorded_utc"]) < 3600, (
+            "the Map page and the places were not recorded together: `python tools/record_card_demo.py`"
+        )
+
+
+def test_the_page_answers_the_commands_of_the_map_page_and_shows_every_page_of_the_card() -> None:
+    script = (DEMO / "demo.js").read_text(encoding="utf-8")
+    card = CARD.read_text(encoding="utf-8")
+    answered = set(re.findall(r"'(vigie/card/[a-z_/]+)'", script))
+    registered = set(re.findall(r'"(vigie/card/[a-z_/]+)"', WEBSOCKET.read_text(encoding="utf-8")))
+    assert answered <= registered, (
+        f"the demo answers commands the integration does not have: {sorted(answered - registered)}"
+    )
+    for command in ("map", "places", "favorites", "favorites/set", "favorites/subscribe"):
+        assert f"vigie/card/{command}" in answered, command
+    pages = re.search(r"const PAGES = \[([^\]]*)\]", script)
+    card_pages = re.search(r"const PAGE_IDS = \[([^\]]*)\]", card)
+    assert pages and card_pages
+    assert re.findall(r"'([a-z]+)'", pages.group(1)) == re.findall(r"'([a-z]+)'", card_pages.group(1)), (
+        "the demo does not show every page of the card"
+    )
+    beaches = re.search(r"const MAX_BEACHES = (\d+);", script)
+    assert beaches and beaches.group(1) == re.search(r"const MAX_BEACHES = (\d+);", card).group(1)
+
+
+def test_the_page_says_where_the_background_of_the_map_comes_from() -> None:
+    # The one other site the demo calls is the card's own background; the page says which.
+    hosts = set(re.findall(r"'https://([^/']+)/styles/", CARD.read_text(encoding="utf-8")))
+    assert hosts == {"tiles.openfreemap.org"}, f"the card's background changed ({hosts}): say it in demo/index.html"
+    assert "OpenFreeMap" in (DEMO / "index.html").read_text(encoding="utf-8")
+
+
 def test_the_beaches_are_what_the_card_reads() -> None:
     found = re.search(r"const MAX_BEACHES = (\d+);", CARD.read_text(encoding="utf-8"))
     assert found, "MAX_BEACHES not found in vigie-card.js"
@@ -185,6 +260,12 @@ def test_the_built_site_holds_every_file_its_page_asks_for(tmp_path: Path) -> No
     assert (site / "vigie-card.js").read_bytes() == CARD.read_bytes()
     for place in recorder.PLACES:
         assert (site / "data" / f"{place['id']}.json").is_file()
+    assert (site / "data" / f"{recorder.MAP_ID}.json").is_file()
+    # MapLibre beside the card, as the integration serves it, with its licence.
+    files = sorted(path.name for path in MAPLIBRE.iterdir() if path.is_file())
+    assert {"maplibre-gl.mjs", "maplibre-gl-worker.mjs", "maplibre-gl.css", "LICENSE.txt"} <= set(files)
+    for name in files:
+        assert (site / "maplibre" / name).read_bytes() == (MAPLIBRE / name).read_bytes(), name
     assert (site / ".nojekyll").is_file()
 
 

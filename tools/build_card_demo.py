@@ -6,6 +6,9 @@ The page, its script and style, the recorded answers and the font come from `dem
 (`custom_components/vigie/frontend/vigie-card.js`), copied as it is, so the demo always shows the card of the commit it is built
 from; the icon is the integration's. The font is Roboto in the weights the card uses (`demo/fonts/roboto/`, with its licence),
 the files Home Assistant's frontend serves: the demo serves it itself, so that no visitor's browser asks another site for it.
+MapLibre GL JS, which draws the card's Map page, is the integration's too (`frontend/maplibre/`, with its licence), copied
+beside the card as the integration serves it: the card loads it from the folder it was loaded from. The background of that
+map is OpenFreeMap's, as in Home Assistant and on the Vigie website: the one other site the page calls, and says so.
 """
 
 from __future__ import annotations
@@ -17,6 +20,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 DEMO = ROOT / "demo"
 CARD = ROOT / "custom_components" / "vigie" / "frontend" / "vigie-card.js"
+MAPLIBRE = ROOT / "custom_components" / "vigie" / "frontend" / "maplibre"
 ICON = ROOT / "custom_components" / "vigie" / "brand" / "icon.png"
 PAGE_FILES = ("index.html", "demo.js", "demo.css")
 FONTS = DEMO / "fonts"
@@ -40,6 +44,9 @@ def build(out: Path) -> list[Path]:
         target.parent.mkdir(parents=True, exist_ok=True)
         written.append(Path(shutil.copy2(path, target)))
     written.append(Path(shutil.copy2(CARD, out / "vigie-card.js")))
+    (out / MAPLIBRE.name).mkdir()
+    for path in sorted(p for p in MAPLIBRE.iterdir() if p.is_file()):
+        written.append(Path(shutil.copy2(path, out / MAPLIBRE.name / path.name)))
     written.append(Path(shutil.copy2(ICON, out / "icon.png")))
     (out / ".nojekyll").write_text("", encoding="utf-8")
     return written

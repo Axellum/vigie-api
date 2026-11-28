@@ -2,10 +2,14 @@
 // published), drawn without Home Assistant. The page plays the part of Home Assistant for it, as the widget page of vigie-web
 // does: a `hass` object with the language and the theme, whose `callWS` answers the card's commands `vigie/card/data`,
 // `vigie/card/mountain` (a station of the Mountain page), `vigie/card/beach` (a beach of the Sea page) and `vigie/card/spots`
-// (the spots near the place) with answers recorded by `tools/record_card_demo.py`
-// (`data/<place>.json`). The card's clock starts at the time of that record
-// and runs from there, so "now", "the next hours" and "the rain in the hour" read as they did then. Nothing is asked of a
-// Vigie instance from this page.
+// (the spots near the place) with answers recorded by `tools/record_card_demo.py` (`data/<place>.json`), and those of the Map
+// page, the same for every place, `vigie/card/map` (every spot) and `vigie/card/places` (the places of the coast), from
+// `data/map.json`, read when the page opens. The beaches kept by the Map page's star (`vigie/card/favorites`, `.../set` and
+// `.../subscribe`) are a list of this page, for each place, kept until it is closed. The card's clock starts at the time of the
+// record and runs from there, so "now", "the next hours" and "the rain in the hour" read as they did then. Nothing is asked of
+// a Vigie instance from this page; the background of the Map page is OpenFreeMap's, as on the Vigie website (the page says it).
+// The weather of the towns and the wind of the Map page are not recorded: the card leaves those layers out, as with an older
+// integration.
 
 const PLACES = [
   { id: 'biarritz', fr: 'Biarritz · plage', en: 'Biarritz · beach' },
@@ -21,8 +25,10 @@ const PLACES = [
     },
   },
 ];
-const PAGES = ['home', 'details', 'alerts', 'sea', 'mountain', 'normal'];
+const PAGES = ['home', 'details', 'alerts', 'sea', 'map', 'mountain', 'normal'];
 const CARD_HEIGHT = 760; // the fixed size of the card in a sections view: 12 rows of the grid
+const MAP_RECORD = 'map'; // data/map.json
+const MAX_BEACHES = 6; // the beaches kept at most, as the integration and the card (`MAX_BEACHES`)
 
 // ---- the card's clock: the time of the record, running ----------------------------------------------------------------------
 const RealDate = Date;
@@ -86,23 +92,66 @@ function answerOf(rec, lang) {
 // The record the card is shown: `callWS` reads it when the card asks, so a card set to another place reads the new one.
 let current = null;
 
+// ---- the beaches kept by the Map page's star, as the integration keeps them for an entry (`favorites.py`) ---------------------
+// `null` until a star is touched: the card then shows the beaches of its configuration. Every card following the entry hears
+// the new list, as every screen of a house does.
+const kept = new Map(); // entry_id -> [spot ids]
+const following = new Set(); // { entry, callback }
+const entryOf = (message) => message?.entry_id || current.answer.entry_id;
+const keptOf = (entry) => (kept.has(entry) ? [...kept.get(entry)] : null);
+
+async function keepBeaches(message) {
+  const spots = message?.spots;
+  if (
+    !Array.isArray(spots) ||
+    spots.length > MAX_BEACHES ||
+    new Set(spots).size !== spots.length ||
+    spots.some((s) => typeof s !== 'string' || !s)
+  )
+    throw { code: 'invalid_format' };
+  // Each must be a spot of the instance, as the integration checks.
+  const known = new Set((await record(MAP_RECORD)).map.spots.map((s) => s.id));
+  if (spots.some((s) => !known.has(s))) throw { code: 'not_found' };
+  const entry = entryOf(message);
+  kept.set(entry, [...spots]);
+  for (const f of following) if (f.entry === entry) f.callback({ spots: keptOf(entry) });
+  return { entry_id: entry, spots: keptOf(entry) };
+}
+
+const connection = {
+  // Home Assistant's subscription: the result first, then the list as it is, then each change, until the card lets go.
+  async subscribeMessage(callback, message) {
+    if (message?.type !== 'vigie/card/favorites/subscribe') throw { code: 'unknown_command' };
+    if (!current) throw { code: 'not_found' };
+    const f = { entry: entryOf(message), callback };
+    following.add(f);
+    setTimeout(() => following.has(f) && callback({ spots: keptOf(f.entry) }), 0);
+    return () => following.delete(f);
+  },
+};
+
 function fakeHass() {
   return {
     language: state.lang,
     locale: { language: state.lang },
     themes: { darkMode: state.theme === 'dark' },
     states: {},
-    connection: null,
+    connection,
     async callWS(message) {
       if (!current) throw { code: 'not_found' };
       if (message?.type === 'vigie/card/data') return answerOf(current, state.lang);
+      if (message?.type === 'vigie/card/map') return { language: state.lang, ...(await record(MAP_RECORD)).map };
+      if (message?.type === 'vigie/card/places') return (await record(MAP_RECORD)).places;
+      if (message?.type === 'vigie/card/favorites') return { entry_id: entryOf(message), spots: keptOf(entryOf(message)) };
+      if (message?.type === 'vigie/card/favorites/set') return keepBeaches(message);
       if (message?.type === 'vigie/card/entries') return [{ entry_id: current.answer.entry_id, title: current.place.name }];
       if (message?.type === 'vigie/card/spots') {
         if (current.spots?.length) return current.spots;
         return current.answer.spot ? [current.answer.spot] : [];
       }
       if (message?.type === 'vigie/card/beach') {
-        // A beach of the place's Sea page, found by its spot; another spot is not near the place, as the integration says.
+        // A beach of the place's Sea page, found by its spot. Another one (kept by the Map page's star) was not recorded: the
+        // card says its data do not answer, and the page says why (index.html).
         const i = (current.place.beaches || []).indexOf(message.spot);
         if (i < 0 || !current.beaches?.[i]) throw { code: 'not_found' };
         return { language: state.lang, ...current.beaches[i] };
