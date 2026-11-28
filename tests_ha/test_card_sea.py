@@ -55,6 +55,7 @@ process.stdout.write(vm.runInContext(`(() => {
   c.beachError = i.error || null;
   c.spots = i.spots || null;
   c.squeeze = i.squeeze || 0;
+  c.keptReady = !!i.keptReady;
   const page = pageSea(c);
   return JSON.stringify({ page, home: pageSeaHome(c), pages: availablePages(c, PAGE_IDS), beaches: beachesOf(config),
     levels: c.beachTilesAt ? [1, 2].map((level) => c.beachTilesAt(level)) : null,
@@ -210,6 +211,25 @@ def test_with_two_beaches_their_tabs_and_the_tiles_give_back_the_rest() -> None:
     assert page.count('style="padding-block:2px"') == 2 and page.count('style="padding-block:4px"') == 6
     alone = render(beach(), beaches=(SPOT,), squeeze=80)["page"]  # one beach: no tabs, the tiles give the rest
     assert 'class="schs"' not in alone and alone.count('style="padding-block:4px"') == 6
+
+
+def test_the_star_of_the_beach_shown_is_in_its_tab() -> None:
+    """The star that keeps a beach sits in the tab of the beach shown (sketch B, chosen on 2026-11-28), not in its head: beside
+    the water it cut "Plage de la Côte des Basques" on a phone and on a wide card (the job "fit" of the online demo). With the
+    star, a beach alone has its tab, which gives back its padding on a phone like the tabs of two beaches."""
+    kept = render(beach(), extra={"keptReady": True})["page"]
+    assert "data-keep" not in kept.split('<div class="bh">')[1]
+    assert (f'<span class="schx"><button role="tab" aria-selected="true" class="sch on" data-beach="0">Corsaires</button>'
+            f'<button class="bstar on" data-keep="{SPOT}" aria-pressed="true"') in kept
+    assert kept.count('class="schx"') == 1 and kept.count("data-keep") == 1
+    # the beach a sheet of the Map page opened without keeping it: an empty star in its tab
+    temp = render(beach(), index=1, extra={"keptReady": True, "config": {"beaches": [SPOT], "_temp": OTHER}})["page"]
+    assert re.search(rf'data-beach="1">[^<]+</button><button class="bstar" data-keep="{OTHER}" aria-pressed="false"', temp)
+    alone = render(beach(), beaches=(SPOT,), squeeze=80, extra={"keptReady": True})["page"]
+    assert alone.count('data-beach="') == 1 and alone.count("data-keep") == 1
+    assert alone.count('style="padding-block:2px"') == 1 and alone.count('style="padding-block:4px"') == 6
+    # an integration without the kept beaches: no star, and a beach alone without its tab, as before
+    assert "data-keep" not in render(beach(), extra={"keptReady": False})["page"]
 
 
 def test_the_shorter_words_of_the_tiles() -> None:
