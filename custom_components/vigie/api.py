@@ -11,6 +11,8 @@ from yarl import URL
 from .const import (
     EARTHQUAKES_TIMEOUT_S,
     HEALTH_TIMEOUT_S,
+    IMAGE_MAX_BYTES,
+    IMAGE_TIMEOUT_S,
     POINT_DEVICE_TYPE,
     POINTS_TIMEOUT_S,
     PREALERT_TIMEOUT_S,
@@ -31,6 +33,9 @@ NORMALS_PATH = "/v1/climate/normals"
 STATION_WIND_PATH = "/v1/stations/wind"
 # The weather of the towns of the card's Map page, 40 places a request (ADR 0047 of the API).
 POINTS_PATH = "/v1/points"
+# The weather layers of the card's Map page: the forecast wind of the hour (three grids as images) and the buoys' measures.
+WIND_FIELD_PATH = "/v1/wind/field"
+SEA_BUOYS_PATH = "/v1/sea/buoys"
 SPOTS_PATH = "/v1/surf/spots"
 ACTIVITIES_PATH = "/v1/activities"
 FOREST_FIRE_PATH = "/v1/forest-fire"
@@ -44,6 +49,7 @@ SURF_OVERVIEW_PATH = "/v1/surf/overview"
 
 # Decimals of the position sent to the API: about one metre. The stream rounds a followed point to four.
 POSITION_DECIMALS = 5
+PNG_SIGNATURE = bytes.fromhex("89504e470d0a1a0a")
 
 
 class VigieError(Exception):
@@ -195,9 +201,44 @@ class VigieClient:
         """``GET /v1/climate/normals`` of the month at a point (France and its overseas territories; elsewhere `outside_coverage`)."""
         return await self._get_json(NORMALS_PATH, self._position(lat, lon), WEATHER_TIMEOUT_S)
 
-    async def station_wind(self, west: float, south: float, east: float, north: float) -> Any:
-        """``GET /v1/stations/wind`` of a box: the wind measured now by the Météo-France stations in it."""
-        return await self._get_json(STATION_WIND_PATH, {"bbox": f"{west:.3f},{south:.3f},{east:.3f},{north:.3f}"}, WEATHER_TIMEOUT_S)
+    async def station_wind(self, west: float, south: float, east: float, north: float, *, limit: int | None = None) -> Any:
+        """``GET /v1/stations/wind`` of a box: the wind measured now by the Météo-France stations in it (the strongest
+        ``limit`` of them; the instance's default without it)."""
+        params = {"bbox": f"{west:.3f},{south:.3f},{east:.3f},{north:.3f}"}
+        if limit is not None:
+            params["limit"] = str(limit)
+        return await self._get_json(STATION_WIND_PATH, params, WEATHER_TIMEOUT_S)
+
+    async def sea_buoys(self) -> Any:
+        """``GET /v1/sea/buoys``: the last measures of the offshore buoys (waves, sea, wind)."""
+        return await self._get_json(SEA_BUOYS_PATH, None, WEATHER_TIMEOUT_S)
+
+    async def wind_field(self) -> Any:
+        """``GET /v1/wind/field``: the grids of the forecast wind of the hour, each an image (the instance's ADR 0038)."""
+        return await self._get_json(WIND_FIELD_PATH, None, WEATHER_TIMEOUT_S)
+
+    async def wind_field_image(self, level: str, stamp: str) -> bytes:
+        """One image of ``wind_field`` (``/v1/wind/field/{level}/{stamp}.png``), its bytes as sent: a PNG or an error."""
+        path = f"{WIND_FIELD_PATH}/{quote(level, safe='')}/{quote(stamp, safe='')}.png"
+        try:
+            async with self._session.get(f"{self._base_url}{path}", timeout=aiohttp.ClientTimeout(total=IMAGE_TIMEOUT_S)) as response:
+                if response.status == 404:
+                    raise VigieNotFoundError(f"{path}: HTTP 404: no such image (any more)")
+                if response.status == 429:
+                    raise VigieRateLimitedError(f"{path}: HTTP 429: asked too often", _seconds(response.headers.get("Retry-After")))
+                if 400 <= response.status < 500:
+                    raise VigieResponseError(f"{path}: HTTP {response.status}")
+                response.raise_for_status()
+                body = await response.content.read(IMAGE_MAX_BYTES + 1)
+        except VigieError:
+            raise
+        except aiohttp.ClientResponseError as err:
+            raise VigieConnectionError(f"{path}: HTTP {err.status}") from err
+        except (aiohttp.ClientError, TimeoutError, OSError) as err:
+            raise VigieConnectionError(f"{path}: {type(err).__name__}: {err}") from err
+        if len(body) > IMAGE_MAX_BYTES or not body.startswith(PNG_SIGNATURE):
+            raise VigieResponseError(f"{path}: the answer is not a PNG image")
+        return body
 
     async def surf_spots(self) -> Any:
         """``GET /v1/surf/spots``: the spots of the instance (the card offers the nearest ones)."""

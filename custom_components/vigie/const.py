@@ -108,6 +108,8 @@ EARTHQUAKES_TIMEOUT_S: Final = 30
 PREALERT_TIMEOUT_S: Final = 30
 WEATHER_TIMEOUT_S: Final = 30
 POINTS_TIMEOUT_S: Final = 45  # the API waits up to 25 s for a place, 8 at a time
+IMAGE_TIMEOUT_S: Final = 30  # an image of the forecast wind: 100 to 300 kB
+IMAGE_MAX_BYTES: Final = 4_000_000  # anything larger is not one of those images
 
 # The push stream: re-asked after a failure with a growing delay (seconds), and looked at again from time to time
 # when the instance does not run its scheduler (no push is sent then).

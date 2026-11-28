@@ -29,6 +29,7 @@ from .coordinator import (
     VigieRuntimeData,
 )
 from .favorites import favorites_of
+from .map_weather import WindFieldImageView
 from .stream import VigieStream
 from .weather_data import VigieWeatherCoordinator
 from .websocket import async_register_commands
@@ -42,6 +43,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Once per Home Assistant: the dashboard card, and the commands it asks its data with."""
     async_register_commands(hass)
     await async_register_card(hass)
+    if getattr(hass, "http", None) is not None:
+        hass.http.register_view(WindFieldImageView())  # the images of the Map page's forecast wind
     return True
 
 

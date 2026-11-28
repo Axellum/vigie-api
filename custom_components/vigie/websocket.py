@@ -47,6 +47,7 @@ from .const import (
 )
 from .coordinator import VigieConfigEntry
 from .favorites import favorites_of
+from .map_weather import IMAGE_URL, map_weather
 from .towns import PER_REQUEST, towns_reader
 
 # "auto": the nearest spot, only when it is this close to the place (a spot farther away is not "the sea of the place").
@@ -64,6 +65,8 @@ def async_register_commands(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_map)
     websocket_api.async_register_command(hass, ws_places)
     websocket_api.async_register_command(hass, ws_towns)
+    websocket_api.async_register_command(hass, ws_wind_field)
+    websocket_api.async_register_command(hass, ws_wind)
     websocket_api.async_register_command(hass, ws_favorites)
     websocket_api.async_register_command(hass, ws_set_favorites)
     websocket_api.async_register_command(hass, ws_subscribe_favorites)
@@ -171,10 +174,9 @@ async def ws_places(hass: HomeAssistant, connection: websocket_api.ActiveConnect
     connection.send_result(msg["id"], await entry.runtime_data.weather.async_places())  # type: ignore[union-attr]
 
 
-_POSITION = vol.All(
-    vol.ExactSequence([vol.All(vol.Coerce(float), vol.Range(min=-90, max=90)), vol.All(vol.Coerce(float), vol.Range(min=-180, max=180))]),
-    vol.Coerce(tuple),
-)
+_LAT = vol.All(vol.Coerce(float), vol.Range(min=-90, max=90))
+_LON = vol.All(vol.Coerce(float), vol.Range(min=-180, max=180))
+_POSITION = vol.All(vol.ExactSequence([_LAT, _LON]), vol.Coerce(tuple))
 
 
 @websocket_api.websocket_command(
@@ -192,6 +194,43 @@ async def ws_towns(hass: HomeAssistant, connection: websocket_api.ActiveConnecti
         connection.send_error(msg["id"], "not_found", NO_WEATHER)
         return
     answer = await towns_reader(hass, entry.runtime_data.client).read(msg["at"])
+    connection.send_result(msg["id"], {"language": hass.config.language, **answer})
+
+
+@websocket_api.websocket_command({vol.Required("type"): "vigie/card/wind_field", vol.Optional("entry_id"): str})
+@websocket_api.async_response
+async def ws_wind_field(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """The forecast wind of the hour for the Map page: its grids, each image at an address of Home Assistant
+    (``WindFieldImageView``, ``map_weather.py``)."""
+    entry = _entry(hass, msg.get("entry_id"))
+    if entry is None or not _with_weather(entry):
+        connection.send_error(msg["id"], "not_found", NO_WEATHER)
+        return
+    answer = await map_weather(hass, entry.runtime_data.client).wind_field()
+    levels = [
+        {**{k: v for k, v in level.items() if k != "stamp"}, "image": IMAGE_URL.format(entry_id=entry.entry_id, level=level["id"], stamp=level["stamp"])}
+        for level in answer["levels"]
+    ]
+    connection.send_result(msg["id"], {"language": hass.config.language, **answer, "levels": levels})
+
+
+def _box(value: Any) -> tuple[float, float, float, float]:
+    west, south, east, north = vol.ExactSequence([_LON, _LAT, _LON, _LAT])(value)
+    if south >= north:
+        raise vol.Invalid("the south of a box is below its north")
+    return (west, south, east, north)
+
+
+@websocket_api.websocket_command({vol.Required("type"): "vigie/card/wind", vol.Optional("entry_id"): str, vol.Required("bbox"): _box})
+@websocket_api.async_response
+async def ws_wind(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """The wind measured now in a box of the Map page (``west, south, east, north``): the stations and the buoys of the entry's
+    instance, the strongest first (``map_weather.py``)."""
+    entry = _entry(hass, msg.get("entry_id"))
+    if entry is None or not _with_weather(entry):
+        connection.send_error(msg["id"], "not_found", NO_WEATHER)
+        return
+    answer = await map_weather(hass, entry.runtime_data.client).wind(msg["bbox"])
     connection.send_result(msg["id"], {"language": hass.config.language, **answer})
 
 
