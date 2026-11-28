@@ -30,6 +30,7 @@ from app.models.climate import ClimateNormalsResponse
 from app.models.earthquakes import EarthquakesResponse
 from app.models.forest_fire import ForestFireResponse
 from app.models.prealert import PrealertResponse
+from app.models.radar import RadarFrance
 from app.models.schemas import PointResponse, PointsResponse, SeverityLevel
 from app.models.sea_buoys import SeaBuoys
 from app.models.sea_places import PlaceList
@@ -62,6 +63,7 @@ WEATHER_MODELS: dict[str, type[BaseModel]] = {
     "surfoverview_": SurfOverview,
     "windfield_": WindFieldMap,
     "seabuoys_": SeaBuoys,
+    "radar_": RadarFrance,
 }
 WEATHER_FIXTURES = sorted(path for prefix in WEATHER_MODELS for path in (ROOT / "tests_ha" / "fixtures").glob(f"{prefix}*.json"))
 

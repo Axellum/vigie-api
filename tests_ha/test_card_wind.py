@@ -64,11 +64,11 @@ Promise.resolve(vm.runInContext(`(async (i) => {` + process.argv[2] + `})(__inpu
 def test_the_menu_offers_the_two_winds_off_at_first() -> None:
     page = render(extra={"mapMenu": True})["page"]
     items = re.findall(r'aria-checked="(true|false)" data-layer="([a-z]+)"', page)
-    assert items == [("true", "towns"), ("false", "flow"), ("false", "wind")]
+    assert items == [("true", "towns"), ("false", "flow"), ("false", "wind"), ("false", "radar")]
     assert "Vent prévu (animé)" in text(page) and "Vent mesuré" in text(page)
     assert "carte-legend" not in page  # nothing under the map while both are off
     page = render(extra={"mapMenu": True, "flowOff": True, "windOff": True})["page"]  # an integration without them
-    assert re.findall(r'data-layer="([a-z]+)"', page) == ["towns"]
+    assert re.findall(r'data-layer="([a-z]+)"', page) == ["towns", "radar"]
 
 
 def test_the_legend_under_the_map() -> None:
