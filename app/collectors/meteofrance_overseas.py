@@ -228,9 +228,13 @@ def merge_overseas_bundle(raw: OverseasRaw, public_daily: Optional[Mapping[str, 
     for day in daily_forecasts(raw):
         pub = public_days.get(day.date)
         days[day.date] = day.model_copy(update={"rain_probability_pct": pub.rain_probability_pct if pub else None, "uv_max": pub.uv_max if pub else None})
-    first_date = min(days, default="")
+    # A public entry before today at the place, or before the first day of the model, is yesterday's (an expired cache). Today
+    # itself is kept: in the afternoon the series no longer holds today's 24 hours, the model gives no today, and the public
+    # day stands in for it (seen in Martinique on 2026-11-28, where the days started with tomorrow).
+    today = (datetime.fromtimestamp(now_s, tz=timezone.utc) + timedelta(seconds=raw.utc_offset_s)).date().isoformat()
+    first_date = min([*days, today])
     for date, pub in public_days.items():
-        if date >= first_date:  # a public entry older than the first day of the model is yesterday's (an expired cache)
+        if date >= first_date:
             days.setdefault(date, pub)
     credits = [credit_text(PROVIDER_ID)]
     if public_daily is not None:
