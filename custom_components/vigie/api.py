@@ -36,6 +36,7 @@ POINTS_PATH = "/v1/points"
 # The weather layers of the card's Map page: the forecast wind of the hour (three grids as images) and the buoys' measures.
 WIND_FIELD_PATH = "/v1/wind/field"
 SEA_BUOYS_PATH = "/v1/sea/buoys"
+RADAR_PATH = "/v1/radar"
 SPOTS_PATH = "/v1/surf/spots"
 ACTIVITIES_PATH = "/v1/activities"
 FOREST_FIRE_PATH = "/v1/forest-fire"
@@ -219,7 +220,18 @@ class VigieClient:
 
     async def wind_field_image(self, level: str, stamp: str) -> bytes:
         """One image of ``wind_field`` (``/v1/wind/field/{level}/{stamp}.png``), its bytes as sent: a PNG or an error."""
-        path = f"{WIND_FIELD_PATH}/{quote(level, safe='')}/{quote(stamp, safe='')}.png"
+        return await self._get_png(f"{WIND_FIELD_PATH}/{quote(level, safe='')}/{quote(stamp, safe='')}.png")
+
+    async def radar(self, area: str) -> Any:
+        """``GET /v1/radar/{area}``: the last images the radars measured over an area, every 5 minutes, and their legend."""
+        return await self._get_json(f"{RADAR_PATH}/{quote(area, safe='')}", None, WEATHER_TIMEOUT_S)
+
+    async def radar_tile(self, area: str, epoch: int, z: int, x: int, y: int) -> bytes:
+        """One 256 px tile of an image of ``radar`` (``/v1/radar/{area}/tiles/{epoch}/{z}/{x}/{y}.png``)."""
+        return await self._get_png(f"{RADAR_PATH}/{quote(area, safe='')}/tiles/{int(epoch)}/{int(z)}/{int(x)}/{int(y)}.png")
+
+    async def _get_png(self, path: str) -> bytes:
+        """An image of the instance, its bytes as sent: a PNG or an error."""
         try:
             async with self._session.get(f"{self._base_url}{path}", timeout=aiohttp.ClientTimeout(total=IMAGE_TIMEOUT_S)) as response:
                 if response.status == 404:

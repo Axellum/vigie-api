@@ -47,6 +47,7 @@ from .const import (
 )
 from .coordinator import VigieConfigEntry
 from .favorites import favorites_of
+from .map_radar import RADAR_AREAS, TILE_URL, map_radar
 from .map_weather import IMAGE_URL, map_weather
 from .towns import PER_REQUEST, towns_reader
 
@@ -67,6 +68,7 @@ def async_register_commands(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_towns)
     websocket_api.async_register_command(hass, ws_wind_field)
     websocket_api.async_register_command(hass, ws_wind)
+    websocket_api.async_register_command(hass, ws_radar)
     websocket_api.async_register_command(hass, ws_favorites)
     websocket_api.async_register_command(hass, ws_set_favorites)
     websocket_api.async_register_command(hass, ws_subscribe_favorites)
@@ -232,6 +234,20 @@ async def ws_wind(hass: HomeAssistant, connection: websocket_api.ActiveConnectio
         return
     answer = await map_weather(hass, entry.runtime_data.client).wind(msg["bbox"])
     connection.send_result(msg["id"], {"language": hass.config.language, **answer})
+
+
+@websocket_api.websocket_command({vol.Required("type"): "vigie/card/radar", vol.Optional("entry_id"): str, vol.Required("area"): vol.In(RADAR_AREAS)})
+@websocket_api.async_response
+async def ws_radar(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """The last images of the rain radar over an area of the Map page, each tile at an address of Home Assistant (``RadarTileView``,
+    ``map_radar.py``)."""
+    entry = _entry(hass, msg.get("entry_id"))
+    if entry is None or not _with_weather(entry):
+        connection.send_error(msg["id"], "not_found", NO_WEATHER)
+        return
+    answer = await map_radar(hass, entry.runtime_data.client).radar(msg["area"])
+    tiles = TILE_URL.replace("{entry_id}", entry.entry_id).replace("{area}", msg["area"])
+    connection.send_result(msg["id"], {"language": hass.config.language, "area": msg["area"], **answer, "tiles": tiles})
 
 
 @websocket_api.websocket_command({vol.Required("type"): "vigie/card/favorites", vol.Optional("entry_id"): str})

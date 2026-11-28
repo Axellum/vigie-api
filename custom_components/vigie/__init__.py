@@ -29,6 +29,7 @@ from .coordinator import (
     VigieRuntimeData,
 )
 from .favorites import favorites_of
+from .map_radar import RadarTileView
 from .map_weather import WindFieldImageView
 from .stream import VigieStream
 from .weather_data import VigieWeatherCoordinator
@@ -45,6 +46,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     await async_register_card(hass)
     if getattr(hass, "http", None) is not None:
         hass.http.register_view(WindFieldImageView())  # the images of the Map page's forecast wind
+        hass.http.register_view(RadarTileView())  # the tiles of its rain radar
     return True
 
 
