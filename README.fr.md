@@ -745,7 +745,7 @@ et une carte de tableau de bord l'accompagne : la météo, les vigilances, la me
 chargée par Home Assistant sans ressource à ajouter. Il lui faut une instance de cette API que Home Assistant peut joindre, et rien d'autre.
 **Pour l'installer : [Installer Vigie dans Home Assistant](docs/install-home-assistant.fr.md)**, cinq étapes avec des captures.
 Options, la règle « inconnu n'est pas aucune », un exemple d'automatisation et les limites :
-[`docs/home-assistant.md`](docs/home-assistant.md) (en anglais). Elle est fournie telle quelle, comme le reste du
+[`docs/home-assistant.fr.md`](docs/home-assistant.fr.md). Elle est fournie telle quelle, comme le reste du
 projet, et n'est pas non plus un service d'alerte officiel.
 
 ## Lancer
@@ -1041,6 +1041,6 @@ La documentation du dépôt est en anglais.
 - [`docs/embedded-frame.md`](docs/embedded-frame.md) : le contrat de la trame (source unique de vérité).
 - [`docs/data-sources.md`](docs/data-sources.md) : comment chaque source est utilisée, cache et volume d'appels.
 - [`docs/install-home-assistant.fr.md`](docs/install-home-assistant.fr.md) : installer l'intégration Home Assistant, pas à pas.
-- [`docs/home-assistant.md`](docs/home-assistant.md) : l'intégration Home Assistant en détail (en anglais).
+- [`docs/home-assistant.fr.md`](docs/home-assistant.fr.md) : l'intégration Home Assistant en détail.
 - [`docs/decisions/`](docs/decisions) : décisions d'architecture.
 - [`CHANGELOG.md`](CHANGELOG.md), [`AGENTS.md`](AGENTS.md) (guide pour les agents de code IA).

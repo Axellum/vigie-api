@@ -1,5 +1,7 @@
 # Home Assistant integration
 
+*[Lire cette page en français](home-assistant.fr.md)*
+
 **Just want to install it?** [Install Vigie in Home Assistant](install-home-assistant.md) ([en français](install-home-assistant.fr.md)): five steps with screenshots. This page is the full reference.
 
 A personal project, made with the help of AI and shared in case it helps. It comes as is, with no promise of support

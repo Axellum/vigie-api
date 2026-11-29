@@ -1,0 +1,1 @@
+- **Home Assistant**: the full reference of the integration in French, [docs/home-assistant.fr.md](docs/home-assistant.fr.md), linked from the English page, the French README and the short French install guide.

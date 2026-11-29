@@ -72,10 +72,10 @@ Puis les étapes 3 à 5 ci-dessus. Chaque mise à jour redemande la même copie 
 
 ## Ensuite
 
-Tout le reste est dans [la documentation complète de l'intégration](home-assistant.md) (en anglais) : ses
-[options](home-assistant.md#configure) (intervalle de lecture, rayons des rivières et des séismes, la météo), chaque
-[entité](home-assistant.md#entities) et la règle « inconnu n'est pas aucune », un exemple d'automatisation, la
-[carte du tableau de bord](home-assistant.md#the-dashboard-card) et ses pages, et les [limites](home-assistant.md#limits).
+Tout le reste est dans [la documentation complète de l'intégration](home-assistant.fr.md) : ses
+[options](home-assistant.fr.md#configurer) (intervalle de relève, rayons des rivières et des séismes, la météo), chaque
+[entité](home-assistant.fr.md#entités) et la règle « inconnu n'est pas aucune », un exemple d'automatisation, la
+[carte du tableau de bord](home-assistant.fr.md#la-carte-du-tableau-de-bord) et ses pages, et les [limites](home-assistant.fr.md#limites).
 
 Les captures viennent du test du dépôt lui-même : un Home Assistant qui n'a jamais tourné, en anglais, avec un utilisateur
 de test, où le job `install` du workflow suit ces étapes à chaque changement de l'intégration. Le lieu est Biarritz, lu
