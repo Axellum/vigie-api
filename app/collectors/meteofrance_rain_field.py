@@ -18,7 +18,12 @@ level      service                                    area, step                
 
 **Lead steps and sobriety.** Six forecast lead times (``+1h, +2h, +3h, +6h, +12h, +24h`` from the nearest UTC hour) are fetched
 once an hour across the three levels (at most 18 requests per hour, fewer when unchanged `(level, valid, run)` frames are reused
-from memory; well below the portal's 50 req/min limit). All PNGs live in memory (zero extra disk).
+from memory; well below the portal's 50 req/min limit). The PNGs are served from memory.
+
+**Made before the hour, kept on disk.** As for the wind (``meteofrance_wind_field.py``): with the scheduler on, the frames of the
+next hour are made a few minutes before the half past (``prepare``), the same requests sent a little earlier, a run that may be
+published at the half past still asked then; every frame made is written to ``VIGIE_MAP_IMAGES_DIR`` and read back when the server
+starts (``restore``), so that a restart asks the portal again only for what it does not have.
 
 **Projection and rendering.** Each grid is rendered to a lightweight 8-bit RGBA PNG whose rows are linearly spaced in Web Mercator
 Y (clamped to ±85° latitude for the global grid, wrapping longitude cleanly from -180° to +180°), so a Web Mercator map client
@@ -50,6 +55,7 @@ import numpy as np
 from app import clock
 from app.collectors.base import BaseCollector, Collected, Fetched
 from app.collectors.grib import DECODE_LOCK, split_messages
+from app.collectors.map_image_store import MapImageStore, StoredImage
 from app.collectors.meteofrance_wind_field import (
     FORMAT,
     WCS_HOST,
@@ -367,6 +373,44 @@ def make_rain_image(level: RainLevel, grid: RainGrid, lead_hours: int) -> RainFr
     )
 
 
+def frame_meta(frame: RainFrameImage) -> dict[str, Any]:
+    """What places a frame on the map, written beside its PNG (``MapImageStore``)."""
+    return {
+        "level": frame.level.id,
+        "run_utc": int(frame.run.timestamp()),
+        "valid_utc": int(frame.valid.timestamp()),
+        "lead_hours": frame.lead_hours,
+        "bounds": list(frame.bounds),
+        "width": frame.width,
+        "height": frame.height,
+    }
+
+
+def frame_from_stored(stored: StoredImage) -> Optional[RainFrameImage]:
+    """The frame a file holds, or ``None`` when the file is not one of a known grid (its stamp, its level, its numbers)."""
+    level = next((item for item in LEVELS if item.id == stored.level_id), None)
+    meta = stored.meta
+    if level is None or meta.get("level") != level.id:
+        return None
+    try:
+        bounds = tuple(float(value) for value in meta["bounds"])
+        if len(bounds) != 4:
+            return None
+        frame = RainFrameImage(
+            level=level,
+            run=datetime.fromtimestamp(int(meta["run_utc"]), tz=timezone.utc),
+            valid=datetime.fromtimestamp(int(meta["valid_utc"]), tz=timezone.utc),
+            lead_hours=int(meta["lead_hours"]),
+            bounds=(bounds[0], bounds[1], bounds[2], bounds[3]),
+            width=int(meta["width"]),
+            height=int(meta["height"]),
+            png=stored.png,
+        )
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return None
+    return frame if frame.stamp == stored.stamp else None
+
+
 # ============================================================================
 # Collector
 # ============================================================================
@@ -379,7 +423,9 @@ class RunMissingError(LookupError):
 class MeteoFranceRainFieldCollector(BaseCollector[RainField]):
     """Global, Europe and France forecast rain overlays from Météo-France AROME/ARPEGE WCS."""
 
-    def __init__(self, api_key: str, http_client: Optional[httpx.AsyncClient] = None) -> None:
+    def __init__(
+        self, api_key: str, http_client: Optional[httpx.AsyncClient] = None, store: Optional[MapImageStore] = None
+    ) -> None:
         super().__init__(
             provider_id="meteofrance_rain_field",
             name="Météo-France AROME / ARPEGE precipitation (forecast map)",
@@ -396,9 +442,20 @@ class MeteoFranceRainFieldCollector(BaseCollector[RainField]):
         self._missing: dict[tuple[str, datetime], float] = {}
         self._images: dict[tuple[str, str], bytes] = {}
         self._frames_by_key: dict[tuple[str, datetime, datetime], RainFrameImage] = {}
+        self._store = store
+        self._saved: set[tuple[str, str]] = set()  # (level, stamp) already written
+        self.last_prepare_utc: Optional[int] = None
+        self.last_prepare_ready: Optional[int] = None
+        self.last_prepare_error: Optional[str] = None
+        self.restored_images = 0
+        self.last_asked_utc: Optional[float] = None  # when a visitor last asked for the map (wall clock)
 
-    async def field(self) -> Optional[Fetched[RainField]]:
-        """The forecast rain overlays for the current hour (or stale fallback on portal failure); ``None`` when nothing is held."""
+    async def field(self, asked: bool = True) -> Optional[Fetched[RainField]]:
+        """The forecast rain overlays for the current hour (or stale fallback on portal failure); ``None`` when nothing is held.
+
+        ``asked`` is False for the scheduler's own read at the half past (``last_asked_utc`` remembers the visitors' reads only)."""
+        if asked:
+            self.last_asked_utc = clock.wall()
         try:
             return await self.fetch_ex(cache_key="field", ttl_seconds=seconds_to_next_hour_change(clock.wall()))
         except Exception:
@@ -407,6 +464,52 @@ class MeteoFranceRainFieldCollector(BaseCollector[RainField]):
     def image(self, level_id: str, stamp: str) -> Optional[bytes]:
         """The cached RGBA PNG for ``(level_id, stamp)``, or ``None`` if unknown or evicted."""
         return self._images.get((level_id, stamp))
+
+    async def prepare(self, base: datetime, at_unix: float) -> int:
+        """Make the frames of the hour ``base`` before it is served, as the portal will have them at ``at_unix`` (the half past when
+        ``base`` becomes the hour); how many grids are ready. Nothing is sent while the circuit breaker is open; a grid that fails is
+        only noted (``last_prepare_error``), and a run missing the hour is not remembered as missing: it is asked again then."""
+        self.last_prepare_utc = int(clock.wall())
+        if not self._can_attempt_network("field"):
+            self.last_prepare_ready, self.last_prepare_error = 0, "circuit breaker open"
+            return 0
+        client = self._http_client()
+        sem = asyncio.Semaphore(MAX_CONCURRENT_REQUESTS)
+        results = await asyncio.gather(
+            *(self._level(client, sem, level, base, at_unix, preparing=True) for level in LEVELS), return_exceptions=True
+        )
+        problems = [
+            f"{level.id}: {self.redact(str(result))}"
+            for level, result in zip(LEVELS, results, strict=True)
+            if not isinstance(result, RainLevelFrames)
+        ]
+        self.last_prepare_ready = len(LEVELS) - len(problems)
+        self.last_prepare_error = "; ".join(problems) or None
+        return self.last_prepare_ready
+
+    async def restore(self) -> int:
+        """Read back the frames kept on disk (``VIGIE_MAP_IMAGES_DIR``): each is reused as if just made, its address served again.
+        How many frames were read back; nothing when there is no folder."""
+        if self._store is None:
+            return 0
+        try:
+            stored = await clock.run_blocking(self._store.load, clock.wall())
+        except Exception as exc:  # a folder that cannot be read: the frames are made again from the portal
+            self.last_prepare_error = f"restore: {type(exc).__name__}: {exc}"
+            return 0
+        count = 0
+        for item in stored:  # oldest hour first, as they were made
+            frame = frame_from_stored(item)
+            if frame is None:
+                continue
+            count += 1
+            self._saved.add((frame.level.id, frame.stamp))
+            self._remember_frame(frame)
+            self._images[(frame.level.id, frame.stamp)] = frame.png
+            while len(self._images) > IMAGES_KEPT:
+                del self._images[next(iter(self._images))]
+        self.restored_images = count
+        return count
 
     async def _collect(self, client: httpx.AsyncClient, **kwargs: Any) -> Collected[RainField]:
         kwargs.pop("previous", None)
@@ -433,7 +536,7 @@ class MeteoFranceRainFieldCollector(BaseCollector[RainField]):
         return Collected(RainField(base=base, levels=tuple(level_frames)), fresh_for_s=lifetime)
 
     async def _level(
-        self, client: httpx.AsyncClient, sem: asyncio.Semaphore, level: RainLevel, base: datetime, now: float
+        self, client: httpx.AsyncClient, sem: asyncio.Semaphore, level: RainLevel, base: datetime, now: float, preparing: bool = False
     ) -> RainLevelFrames:
         targets = [(lead, base + timedelta(hours=lead)) for lead in LEAD_HOURS]
         first_lead, first_valid = targets[0]
@@ -452,7 +555,8 @@ class MeteoFranceRainFieldCollector(BaseCollector[RainField]):
             try:
                 first_frame = await self._frame(client, sem, level, run, first_valid, first_lead)
             except RunMissingError as exc:
-                self._missing[(level.id, run)] = clock.monotonic()
+                if not preparing:  # a run asked before its time is asked again at the half past
+                    self._missing[(level.id, run)] = clock.monotonic()
                 last_exc = exc
                 continue
             chosen_run = run
@@ -482,7 +586,8 @@ class MeteoFranceRainFieldCollector(BaseCollector[RainField]):
             height=first_frame.height,
             frames=tuple(frames),
         )
-        self._keep(bundle)
+        if not preparing:
+            self._keep(bundle)
         return bundle
 
     async def _frame_optional(
@@ -544,10 +649,23 @@ class MeteoFranceRainFieldCollector(BaseCollector[RainField]):
                 f"{level.id}: the file is of run {grid.run:%Y-%m-%d %H} UTC valid {grid.valid:%Y-%m-%d %H} UTC, not the one asked"
             )
         frame = await clock.run_blocking(make_rain_image, level, grid, lead_hours)
-        self._frames_by_key[(level.id, valid, run)] = frame
+        self._remember_frame(frame)
+        await self._save(frame)
+        return frame
+
+    def _remember_frame(self, frame: RainFrameImage) -> None:
+        self._frames_by_key[(frame.level.id, frame.valid, frame.run)] = frame
         while len(self._frames_by_key) > IMAGES_KEPT:
             del self._frames_by_key[next(iter(self._frames_by_key))]
-        return frame
+
+    async def _save(self, frame: RainFrameImage) -> None:
+        if self._store is None or (frame.level.id, frame.stamp) in self._saved:
+            return
+        if len(self._saved) > 4 * IMAGES_KEPT:
+            self._saved.clear()
+        self._saved.add((frame.level.id, frame.stamp))
+        await clock.run_blocking(self._store.save, frame.level.id, frame.stamp, frame.png, frame_meta(frame))
+        await clock.run_blocking(self._store.prune, clock.wall())
 
     def _keep(self, bundle: RainLevelFrames) -> None:
         self._held[bundle.level.id] = bundle
