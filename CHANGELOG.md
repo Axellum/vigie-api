@@ -5,6 +5,271 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-11-29
+
+### Added
+
+- **Rain of the next half hour in Martinique and Guadeloupe** (with `VIGIE_METEO_GATEWAY_URL`; `VIGIE_METEO_GATEWAY_OVERSEAS=0`
+  turns it off): `rain_nowcast` of `GET /v1/point` and `GET /v1/points` gives six 5-minute rates and two quarter-hours from
+  Météo-France's radar mosaic of the Antilles, moved by the vigie-meteo gateway along the motion of the showers of the last
+  30 minutes, credited as "extended by Vigie". The new field `horizon_minutes` says 30 there (60 elsewhere); nothing is
+  said beyond the half hour. The embedded frame, the zones of `/v1/dashboard` and the Home Assistant sensors of the hour
+  stay unknown there; the Home Assistant card says "no rain in the next half hour" (ADR 0050).
+- **Beaches and ski areas**: `GET /v1/beaches` lists the named beaches of France, overseas departments included (3,625, each by
+  the sea or on a lake or a river), and `GET /v1/ski/areas` the named ski areas (245) with their lifts and the lowest and
+  highest points they reach, from the IGN's BD TOPO and OpenStreetMap, nearest first around a point (ADR 0049).
+- **The sunshine and the fresh snow of each day**: `daily[]` of `/v1/point` and `/v1/snapshot` gives `sunshine_h` (hours of
+  sunshine, Open-Meteo's sunshine duration) and `snowfall_cm` (the model's snowfall sum), `null` when the model gives none (in
+  France the first four days come from the Météo-France models through the gateway, the later days from Open-Meteo). The daily
+  Open-Meteo request asks two more variables and still weighs one call. The dashboard card says the hours of sunshine under the
+  icon of each day and tints the day by their share of the daylight; it does not draw the fresh snow yet.
+- **Card demo**: the Map page, on answers recorded with those of the three places (every spot with its verdicts and its hour,
+  the places of the French coast; `demo/data/map.json`). Its star keeps a beach in a list of the page for the visit, as the
+  integration keeps it for an entry, and the Sea page follows it. MapLibre is the integration's, copied beside the card. The
+  background is OpenFreeMap's, as in Home Assistant: the one other site the demo calls, which the page says. The weather of
+  the towns and the wind are not recorded: the card leaves those layers out.
+- **Card demo**: an online page shows the Home Assistant card without Home Assistant, on answers of the API recorded at three
+  public places (a beach with two beaches on the Sea page, a mountain town with two ski stations on the Mountain page, a city
+  far from France), in French or English, dark or light, at three widths (`demo/`, recorded by `tools/record_card_demo.py`,
+  published on GitHub Pages from main by `pages.yml`, whose `fit` job also checks the Sea page of each beach).
+- **Home Assistant card**: under the rain tile of the home page, the rain of AROME-PI's six hours by quarter hour, a bar per
+  quarter hour with its end and the amount of the whole, when AROME-PI sees rain or snow in them (it opens Details; on a card
+  too full it leaves out its words, then itself).
+- Home Assistant card: the rain tile of the home page uses the amounts of AROME-PI. When the next hour stays dry but rain comes
+  within six hours, it says when and how much ("Rain at 22:30", "0.8 mm until 23:00") and draws a bar per quarter hour up to
+  the six hours; when it rains within the hour, the amount of that rain follows its strength. An API from before the amounts
+  gives the tile as before.
+- **The Map page of the dashboard card, its data** (Home Assistant integration, ADR 0048): the integration serves MapLibre
+  GL JS 6.14 beside the card (`/local/vigie/maplibre/`, compressed; never loaded by the other pages), every spot of the
+  instance with its verdicts and the figures of its hour (`vigie/card/map`), the places of the French coast
+  (`vigie/card/places`, read once a day), and keeps the beaches of the Sea page for each entry in Home Assistant's storage,
+  shared by every screen (`vigie/card/favorites`, `/set`, `/subscribe`). A beach of the Sea page can now be any spot of the
+  instance, not only one within 60 km of the place.
+- **The Map page of the Home Assistant card** (ADR 0048): every spot of the instance on a map, coloured by the verdict of
+  the activity chosen (surf, kite, boat, shore fishing) as on the website, the best with the figure of their hour and the
+  arrow of the tide, and, closer in, the bathing sites, ports, slipways, anchorages and dive sites of the French coast. A tap
+  opens a sheet: the four verdicts and the hour of a spot, a star that keeps it among the beaches of the Sea page (6 at most,
+  shared by every screen at once), and a button to its Sea page; the tab of the beach shown on the Sea page has the same
+  star, and the editor reads and writes the same list. The background is OpenFreeMap's, in Home Assistant's theme; without
+  WebGL2 or the Internet the page says it cannot draw the map.
+- **The rain radar on the Map page of the Home Assistant card**, as on the website's map and the app's, a layer off at
+  first: the last 35 minutes of the Météo-France radars over France, the Antilles, La Réunion or New Caledonia, the newest
+  image shown, a button that plays them in a loop, a slider and the legend. The integration reads the instance's
+  `/v1/radar/{area}` (`vigie/card/radar`) and relays the tiles through an authenticated view of Home Assistant, each kept
+  once for every screen and asked at a pace a public server accepts.
+- **The weather of the towns on the Map page of the Home Assistant card**, as on the website's home map: a pill for each
+  town the background names in view (40 at most), with the sky and the temperature, a drop and the millimetres when rain is
+  due within 3 hours, and the gust when the wind blows hard; a bar picks the moment (now, three coming hours, tomorrow
+  morning and afternoon, the two days after); a tap opens the town's sheet (now, the rain of the hour, the next six hours,
+  the day). A layers button at the top left of the map turns it off. The integration reads the towns from the instance's
+  `/v1/points` (`vigie/card/towns`), one cell of the grid kept 15 minutes for every screen of the house, at the pace a public
+  server allows (one request every 21 seconds, 24 an hour, a 429 waited for).
+- **The wind on the Map page of the Home Assistant card**, as on the website's map, two layers off at first: the forecast
+  wind drawn as moving trails (the instance's `/v1/wind/field` images, read once by the integration for every screen and
+  fetched through an authenticated view of Home Assistant), stopped while the page or the tab is not seen; and the wind
+  measured now by the Météo-France stations and the buoys, as badges in the colour of their mean with their gust, a tap
+  opening their sheet. A legend under the map gives the hour and the colours of each (`vigie/card/wind_field`,
+  `vigie/card/wind`).
+- **The Mountain page of the Home Assistant card**: stations chosen in the card's editor (a name, a position on a map, the
+  altitude of the base and of the top), shown as chips. For each: a sentence on the next snow or rain, the avalanche danger, the
+  freezing level and the next fresh snow; the avalanche bulletin in force with its levels by altitude and the aspects of its
+  problems on a rose; 24 hours at the top and at the base; 7 days at the top. The integration reads a station when a card asks for
+  it (new WebSocket command `vigie/card/mountain`: `/v1/point?elevation=` at the top and at the base, `/v1/avalanches`), keeps it
+  10 minutes and trims it to what the page draws. On a phone, the bar of the pages shows icons when the names do not fit.
+- **The Place page of the Home Assistant card** (ADR 0057): in France, two views swiped left and right. Water: the nearest river
+  station that measures a flow, its height and flow with their 48 hours and the flow against the median of its month, the flood
+  warning of Vigicrues nearby, and the nearest groundwater well with where its level stands for the season. Risks: what Géorisques
+  knows of the place, at the position first then in the commune, with the link to its report. The integration asks both routes
+  through `vigie/card/place` (read once a day for the risks, every 15 minutes for the water), and the online demo shows it.
+- Home Assistant card: on the Details page, the block by quarter hour draws the rain of AROME-PI as a bar per quarter hour,
+  its height by the amount and its colour by the rate, with the amount of each rain over it ("3.4 mm", "snow · 0.8 mm"). The
+  periods "rain until tomorrow noon" use these amounts too, so a rain that stays under 1 mm/h is said to be light. An API
+  from before the amounts gives the strip of periods as before.
+- **The Sea page of the Home Assistant card, beach by beach**: up to 6 beaches ticked in the card's editor (spots within 60 km),
+  shown as chips; without them, the spot of `spot`. For the one shown: the tide, the coefficient and the water; six tiles (the
+  waves and the state of the sea, the swell, the wind onshore or offshore, the time of the strongest current of the baïnes on
+  the ocean beaches from Charente-Maritime to the Basque Country, the class of the water of the nearest monitored bathing site,
+  the lifeguards in season or the sun); the verdicts of the activities hour by hour over 24 hours; the tide of 24 hours; the
+  next hours every 3 hours. The integration reads a beach when a card shows it (new WebSocket command `vigie/card/beach`:
+  `/v1/surf/spots/{spot_id}`, `/v1/point` with the sea, `/v1/sea/places`, `/v1/activities/{spot_id}`), keeps it 30 minutes
+  (the bathing sites a day) and trims it to what the page draws. No flag of the beach: no open source gives it.
+- **Home Assistant**: two sensors in the format of Home Assistant's own Météo-France integration, *Next rain* (the hour in
+  Météo-France's words, `1_hour_forecast`) and *Weather alert* (one attribute per phenomenon, `"Vent violent": "Jaune"`), so
+  that the cards written for it (the Météo-France weather card of HACF, Weather Plus Card) show Vigie's rain and warnings
+  (ADR 0046).
+- **Monitoring**: `GET /v1/health/live` answers `{"status": "ok"}` and reads no provider, database or archive, for a container health check that asks every minute (`GET /v1/health`, which takes about 70 ms to build, is unchanged); the image's own health check asks it too.
+- **Four styles of weather icons on the dashboard card** (Home Assistant integration 0.9.0, ADR 0045): the icons are now the
+  icon set of the Vigie family, the very drawings of the Meridien screen, with its twenty kinds of weather instead of ten (drizzle,
+  heavy rain, freezing rain, showers by day and by night, heavy snow, snow grains, thunder with hail...), chosen for each weather
+  code as the screen chooses them. The editor offers four styles (`icon_style`): Meridien, the screen's own shapes, the default;
+  Line; Duo; Badge. Their colours follow the light or dark theme. `scripts/card_icons.py` draws them into the card, and a test
+  checks that the card holds what it draws.
+- **Seasonal lines on the dashboard card** (Home Assistant integration 0.7.0): avalanches, drought, pollen and forest fires are shown only when there is something to say. The strongest line is a pill of the home page (with "+n" for the others) that opens the Alerts page, where each line has its block: the danger of the avalanche bulletin on its five-step scale with its area, problems and end; the drought restrictions of VigiEau by kind of water (a watch without restriction is not shown); the pollen species reaching 1 grain/m³ over the next days, in a neutral colour since the CAMS model gives no health threshold; the forest fire danger of Météo-France from "moderate" (it is published from June to September, read by the integration once an hour from `/v1/forest-fire`).
+- **Home Assistant**: the full reference of the integration in French, [docs/home-assistant.fr.md](docs/home-assistant.fr.md), linked from the English page, the French README and the short French install guide.
+- **Home Assistant**: a short guide, [Install Vigie in Home Assistant](docs/install-home-assistant.md) (and in French), five steps
+  with screenshots of the fresh-install test; the README opens with a "Start here" table.
+- **The known risks of a place and the water near it** (ADR 0057): `GET /v1/risks/place` gives, for a position in France, the 12 natural
+  and 6 technological risks of Géorisques' report with their status for the commune and at the position, the seismic zone, the radon
+  class, the exposure to the clays and the Seveso sites within 5 km (no street address); `GET /v1/water/levels` gives the river stations
+  within 20 km with their newest height, flow and trend, the 48 hours and the mean flow of the month of the nearest one that measures a
+  flow, and the nearest groundwater well with where its level stands in the season (Hub'Eau). Both Licence Ouverte, no key.
+- **The weather of a point at an altitude, and the freezing level of its hours**: `GET /v1/point?elevation=` (metres, -500 to
+  9,000) computes the current conditions, the days and the hours at that altitude, the top of a ski area for instance; without it
+  the weather stays the one of the forecast cell (about 5 km) at the cell's own altitude, which in the mountains can be hundreds of
+  metres from the point's. `coordinates.elevation_m` repeats the altitude asked. The hours of `compact=false` give
+  `freezing_level_m` (iso 0, Open-Meteo's, also in France where the Météo-France models have none); the hourly Open-Meteo request
+  asks one more variable and weighs 1.8 calls instead of 1.7.
+- **The weather of several places at once**: `GET /v1/points?at=lat,lon&at=…` answers, for 1 to 40 places, the weather block of
+  `/v1/point` at each (current conditions, rain of the next hour, `hours` coming hours and `days` days), read from the same sources
+  and caches, so a map can draw the weather icons of the towns it shows with one request (ADR 0047). Two places of one forecast
+  cell cost one reading; a place whose weather cannot be read comes back without it, the others with theirs.
+- **The pollen index of the French communes and the moisture of the soil** (ADR 0058): `GET /v1/pollen-index` gives, for a position in
+  metropolitan France or Corsica, the official pollen index of the nearest commune of its department (Atmo France and the regional air
+  quality associations, six levels per taxon, today and the next days, ODbL), and `GET /v1/soil-moisture` the moisture of the soil of the
+  nearest 8 km cell of Météo-France's SIM2 chain, with its standardized index over 10 days against 1991-2020 and Météo-France's class (from
+  "extremely dry" to "extremely wet"), Licence Ouverte 2.0. The "In season" block of the Home Assistant card shows the pollen index in
+  France instead of the CAMS pollens (kept elsewhere) and the soil when it is drier or wetter than usual.
+- **The rain steps give their start**: `rain_nowcast.start_utc` (`GET /v1/point`) and the zones' `rain_next_60m_start_utc` are the start of the first 15-minute step (UTC epoch seconds); with Météo-France PIAF it is also the start of the first 5-minute rate. A client no longer has to guess it from `server_utc`, which was one or two quarter-hours off when Open-Meteo's answer came from the cache. The Home Assistant sensor « rain in the next hour » gives it as the attribute `start_utc`.
+- **The gases of the stranded sargassum in Martinique** (ADR 0060): `GET /v1/sargassum/gases` gives Madininair's daily bulletin of the
+  hydrogen sulphide and ammonia measured at the sites of its sargassum network, with its level from "very low" to "very high", the sites
+  nearest a position first (Licence Ouverte 2.0, no key). Elsewhere `outside_coverage`: Guadeloupe and French Guiana have no open feed of
+  the kind, and neither Météo-France's stranding bulletin nor NOAA's experimental risk is used (see the ADR).
+- **What the sea is made of, on the Sea page of the Home Assistant card**: the primary and the secondary swell of the hour with
+  their height, period and direction, and the height of the wind sea (MFWAM, as before; drawn along the wind, the model giving it
+  no direction), on a rose whose lines are as long as they are high, with the likely highest wave (1.86 times the waves). On a
+  phone it stands in for the verdicts of the activities when the waves or the swell tile is touched, so that the page still fits the
+  card; on a wide card it is at the top of the right column. The integration now passes the secondary swell and the height of the
+  wind sea of each hour to the card. The check that the pages fit the card measures it too. The recorder of the online demo loads
+  again (`kept.py` needed two more stand-ins) and records the snow on the ground of the Mountain page.
+- **Rain of each quarter-hour up to six hours**: in France, `short_term` of `GET /v1/point` carries the amount of precipitation
+  Météo-France's AROME-PI forecasts for each 15 minutes (`steps[].rain_mm`, mm, the mean of a block of about 4 x 3 km) and a
+  summary (`rain`: total, wettest quarter-hour, first quarter-hour with at least 0.1 mm), read from a vigie-meteo gateway that
+  keeps these amounts. With an older gateway both are null.
+- **The snow on the ground from the base to the top** (ADR 0053): `GET /v1/snow/depth` gives, for a position in the 35 French massifs of
+  the avalanche bulletins, the depth of Météo-France's snow model at the top, every 300 m between and at the base (flat ground, the day
+  before), and the newest measure of the nearest snow station of Météo-France's network. Two open files of data.gouv.fr (Licence Ouverte
+  2.0), read conditionally. The Mountain page of the Home Assistant card draws it as one bar per altitude on a fixed scale of 2 m (the
+  next whole metre when deeper), the measure in blue at its own altitude.
+- `GET /v1/point` has a `storms` block in France: the lightning that Météo-France's AROME model forecasts around the point for
+  each of the next 48 hours, with levels and the stormy hours of the next day (ADR 0055; optional, with a Météo-France key). The
+  Home Assistant card shows the sky by level (high, middle and low clouds) and these hours in its 48-hour block, and its home
+  page says when a storm may come within a day.
+- `GET /v1/towns/weather`: the conditions now (temperature, weather code, wind, gust, rain of the hour in progress) of a fixed list of 2,165 towns in one answer, for the pills of a map, read once an hour in batches from the gateway and a self-hosted Open-Meteo only, never the public API; `ETag` and 304, kept across a restart (ADR 0052, contract in `docs/towns-weather.md`).
+
+### Changed
+
+- **Home Assistant integration 0.10.0**: the version installed by HACS and the Marketplace of Home Assistant moves from
+  0.5.1 to 0.10.0, with everything listed here for the integration and its dashboard card since 1.3.0.
+- **Memory and database**: a source keeps at most 4,096 answers in memory (one per place for the weather), the oldest
+  refreshed going first; until now a source kept every place ever asked. The database sorts in memory with a larger
+  cache: the 30-day summary of the warnings archive takes about 180 ms instead of 410.
+- **Fourteen days of forecast instead of ten**: the non-compact `/v1/point` and `/v1/snapshot` (and so the weather of the
+  Home Assistant integration) give 14 days. Open-Meteo is asked for 14 days, still one call (`app/collectors/weights.py`);
+  in France the first days stay Météo-France's. The rain probability may be missing on the last days (the self-hosted
+  Open-Meteo has it for 10 days). The compact profiles (the frame, `compact=true`) keep 5 days.
+- **Connections to the providers**: each source keeps its HTTP client and its connections between requests, instead of a
+  new client for every request (2.7 ms instead of 11.8 ms per request to the vigie-meteo gateway, measured from the
+  container of the API). A connection the provider closed just as a request left is asked once more. The gateway sources
+  give up a new connection that does not answer after 2 s and try once more (they waited 8 s); a self-hosted Open-Meteo
+  gets the same 2 s, and is left aside 15 s instead of 60 when it cannot be reached.
+- **Events**: `GET /v1/events` keeps its answer, already serialized, and serves it again while nothing it was made from has changed: no feed read again or expired, no warning in it ended, no simulation or watched-zone change. A world view of 4.9 MB took 117 ms to work out and write at every call; a kept one takes 0.3 ms (measured on synthetic data of that size, in the application only). The answer is the same byte for byte; `server_utc` and `fetched_age_s` are those of the moment it was worked out. A failing source is still asked again at every call, unless its circuit holds it back (an open circuit, or a WMO registry service waiting after its failures): then the answer holds until the source would be asked. `GET /v1/health` gains `events_cache` (kept, hits, misses, not kept, and why an answer was not kept or was dropped: the reason and the provider).
+- **A calmer home page for the dashboard card** (Home Assistant integration): colour only where it says something. The
+  temperatures keep the colour of their value, the rain its blue, a gust of 60 km/h or more its yellow or orange; the wind
+  of "now", of the hours and of the days is no longer blue but in the colour of the text or grey. The wind of each day
+  says its unit (km/h) and its gusts go on a line of their own ("gusts 25") instead of "13/25"; the rain of a day is a
+  gauge, the same width every day, filled by its amount, above that amount. Where the day columns are too narrow
+  for "↖ 28 km/h" (a phone), the wind of the day keeps its unit and leaves out its arrow (its direction is in the hours
+  and on Details).
+- **The home page and the Details page of the dashboard card, redrawn** (Home Assistant integration): the card has a fixed size, 760 px high (12 rows of the sections view), and a page longer than that scrolls inside it. The home page gives now with the strongest gust to come, the pressure and its trend, the air quality, the UV and the sun times, the rain of the next hour in 12 bars of 5 minutes (a tile that opens Details), the next 24 hours by 2 hours and the next 7 days (10 on a wall screen) as columns tinted by their sun, grey to gold and navy at night, with the current hour and today ringed; it no longer has a line of credits, which the other pages keep. The Details page gives the rain until tomorrow noon in a few periods, the next hour by 5 minutes, the next hours by quarter hour, 48 hours hour by hour and the chances per 3 hours, with rows for snow, strong gusts and hail only when a window has some. The warning pill of the header names its phenomenon ("Orange wind").
+- **The Map page of the Home Assistant card: fewer dots, easier to read** (a coast such as Biarritz showed 27 at the zoom
+  the page opens on): one spot in each zone of the map, the kept beaches first, then the best verdicts of the activity;
+  the others, and their names, appear as the map is zoomed in. The spot of an open sheet is always shown.
+- **Home Assistant card, Map page**: a card that has the Map page loads MapLibre and asks for the spots and the places of
+  the coast once its data are drawn, when the browser is idle, so the page opens on them; the map itself is still made when
+  the page opens, and a card without the page loads nothing more.
+- **The Normal? page of the Home Assistant card** is a thermometer of the month: the cold and heat records of the month at the
+  nearest Météo-France station with their day, the band of the normals and today's lowest and highest against them, each mark
+  named; the answer says when the day is mostly milder or cooler at night or by day, and when it goes past a record of the month
+  (not at a station that stopped measuring). Under it, the rain of the day against the record of rain in one day of the month.
+  On a phone the gusts and the measured wind leave their room to the thermometer; wider, they stay on the right. The layout check
+  of the online demo now measures this page too, from 340 to 720 px.
+- **Home Assistant card, Map page**: the background draws the low zooms from the instance website's own copy of the base map
+  (the whole world up to zoom 5, France and its overseas departments up to 8; vigie-web `docs/basemap.md`), a few times
+  lighter than OpenFreeMap's, and OpenFreeMap's tiles for the others. The integration gives the card the website's style
+  (`vigie/card/basemap`, kept an hour); an instance without that copy keeps OpenFreeMap's style, as before.
+- **Home Assistant, after a restart**: the weather of the place, the tide, the normals, the spots and their verdicts, the Map
+  page's overviews, the places of the coast and the towns' weather are kept on disk with the time each was read, and served at
+  once after a restart of Home Assistant, then read again in the background; the entry no longer waits for the weather when
+  the copy is less than an hour old. The places of the coast are served from the copy while they are read again each day.
+- **Home Assistant, what the card keeps on disk**: each part has its own file in `.storage/`, written only when that part was read
+  again, and without indentation; the weather of every 10 minutes no longer writes the spots, their verdicts and the Map page's
+  overviews again (about 140 MB written a day before on a real Home Assistant, about 11 MB after, 13 MB more at most while a
+  screen keeps showing the Map page). A copy written by the version before is read, and its parts written apart.
+- **Home Assistant card**: on the integration's own path (`/vigie/maplibre`, used when the card cannot be copied to the `www` folder), the files of the Map page's MapLibre are sent compressed (about 0.44 MB instead of 1.67 MB) to a browser that accepts it; the copy in `www` already was.
+- **Home Assistant, at the start**: the entry's platforms (sensor, binary sensor, event, weather) are loaded with the integration, so
+  that Home Assistant does not queue them, nor the weather component, on its import executor when the entry adds its entities (on a
+  real Home Assistant they came 20 s after the entry's first reads, with the entities of six other integrations).
+- **Home Assistant integration**: at its start, the integration reads the warnings, the earthquakes, the experimental pre-alert and the weather together instead of one after the other, and the weather reads its point, tide and normals together, then the forest fire danger and the measured wind together. Only the warnings can still make the entry retry, and nothing is asked that was not asked before.
+- **API**: `GET /v1/snapshot` and `GET /v1/geojson/hazards` answer with `Cache-Control: public, max-age=60, stale-while-revalidate=120`, in step with the 90-second cycle of the scheduler that reads the hazards.
+- **The dashboard card appears with the others, also after a restart** (Home Assistant integration 0.8.0, ADR 0044): where the dashboards keep their resources in storage and the configuration has a `www` folder, the integration copies the card to `www/vigie/` (with a compressed copy) and lists it itself as a dashboard resource, like the cards of HACS, so a dashboard opened while Home Assistant starts no longer shows "Configuration error" until it is reloaded; elsewhere it is loaded as before. The card also keeps its last answer in the browser and draws it at once while it asks again (never an answer older than 30 minutes, and a request that fails shows its error); measured on 2026-11-24 it came 37 ms after the other cards on the local network and 230 to 350 ms after them on a mobile network. Removing the last Vigie entry removes the resource and the copy.
+- **Wind and rain maps**: the images of `GET /v1/wind/field` and `GET /v1/rain/field` are kept on disk (`VIGIE_MAP_IMAGES_DIR`, by default `map-images` beside the database: `/data/map-images` in the Docker image) and read back at the start, so that a restart asks the portal nothing and the addresses of the images stay valid; with the scheduler on, the images of the next hour are made 5 minutes before the half past, for a map a visitor asked for within the last day, so that no visitor waits for them when the hour changes (1.4 s for the wind and 5.8 s for the rain at the first visitor of each hour, measured from a desktop computer). The same requests to the portal, sent a little earlier; a run that may be published at the half past is still asked then. `GET /v1/scheduler/status` gains `last_maps_prepare_utc`, `last_maps_prepared`, `last_maps_switch_utc` and `last_maps_error`.
+- **The rain of the next hour is read at your own kilometre** (Home Assistant integration 0.6.0): the Météo-France PIAF rain is asked of the gateway on its own grid of 0.01 degree (about 1 km, `VIGIE_GRID_RAIN_NOWCAST_DEG`) instead of the 5 km forecast grid, so a shower smaller than the forecast cell is not missed. The Home Assistant sensor « rain in the next hour » also gives the twelve 5-minute rates (`rate_5m_mm_h`) and the nine slots of the former Météo-France API (`slots`: 5 minutes for the first half hour, then 10), in metropolitan France.
+- **« Rain in N min » counts from now** (Home Assistant integration 0.8.1): the frame's `ZONE` field 16 (`rain_eta_min`) and the Home Assistant card count the minutes from the time of the frame (or of the card) to the first rainy step that has not ended, and skip a step already over (with Open-Meteo the first one always is). Before, they counted from the first step, so rain in a quarter-hour already over read as « it rains now ». The frame's nowcast (`ZONE` fields 16 to 18, `RAIN5M`) is now empty when the start of the steps is unknown. The nine 5-minute slots of the Home Assistant sensor start at `start_utc`.
+- `GET /v1/snapshot` and `GET /v1/geojson/hazards` are served from bytes kept ready, like `GET /v1/events`. The scheduler works them out again every 90 s for the answers asked for within the last day. All three carry an `ETag` and answer `If-None-Match` with a 304. A request no longer writes the snapshot to SQLite; the scheduler does. `GET /v1/health` gains `ready_answers`.
+- **Heights of the ski areas**: `foot_m` and `top_m` of `GET /v1/ski/areas` are now the ground at the lowest and the highest lift
+  station, from the IGN's RGE ALTI, rather than the height of the lift lines in the BD TOPO, which stood about 6 m above the ground
+  and more than 50 m away from it at a few stations (ADR 0059).
+- **Surf overview**: the scheduler keeps `GET /v1/surf/overview` ready. It reads the two every-spot answers again a few minutes before they expire and works the overview out as soon as the hour turns, so that no visitor waits for it (the first visitor after an expiry or after the turn of the hour waited about 1.5 s of computing on a PC, 3.3 s measured on the server). Same cache entries and same requests as the route (at most 9 + 9 a day); nothing is read while nobody asked for an overview within the last day, and without `VIGIE_SCHEDULER=1` nothing changes.
+
+### Fixed
+
+- Home Assistant card: the gusts of the days (« raf. 16 ») stay inside their columns; they went 5 px past their bottom,
+  across the ring of today's column. On a narrow card whose curves are already at their flattest (a pill of the season on
+  two lines), the days leave that line out and the gusts stay on the Details page. The `fit` job of the card demo now
+  also fails on a text under the bottom of its columns.
+- **Card demo**: the card is drawn in Roboto for every visitor, as in Home Assistant. The demo serves the files and the
+  declarations of Home Assistant's frontend (weights 400, 500 and 700, with their licence, in `demo/fonts/roboto/`) and loads
+  them before drawing the card; a visitor without Roboto saw the Sea page of a phone's card go 16 px past its bottom, drawn in
+  a wider font. No other site is asked for it. The `fit` job measures these files, on a machine without Roboto.
+- **The home page of the dashboard card fits the card again on a phone, without a cut text** (Home Assistant integration): with Home Assistant's own line height (1.6) its blocks were taller than drawn, so the 760 px card scrolled and cut the wind of the days. The redrawn pages now set their own line height, the card measures its home page and flattens the curves of the hours and days by what is missing (at most 20 and 40 px), and on a narrow card "now" leaves out the gust of now, then the humidity, instead of cutting them (measured by the card too, for a longer word in English). The line under the rain tile goes on two lines rather than ending in "…" and its times drop the middle one when they have no room; on narrow columns the days are said by their name alone with smaller amounts, and the hours in English by the hour alone ("21", not "21:00"), so that no two columns touch; today no longer shows the gust of the hours to come when it is below the wind of the whole day ("33/24"); the wind of the days stays inside its columns on a wall screen; the card takes the whole width of a section (no half-width card that cuts its texts) and no longer stretches to the height of a panel view.
+- **The home page of the dashboard card fits the card again from 300 to 380 px wide, and abroad its pill stays inside it**
+  (Home Assistant integration): since the line of sunshine of the days, a pill of the season on two lines (the avalanches
+  of a massif on a narrow card) made it scroll by 13 px, and by 3 px at 480 px; the curves of the hours and days may now be
+  flattened by up to 26 and 52 px (20 and 40 before) when the page is measured too tall. Outside France, the pill "Official
+  warnings not relayed here" went 30 px past the right edge at every width (its padding was added to its full width). A
+  new job of the card demo workflow checks the home page at nine widths, at the three places of the demo, in French and in
+  English.
+- **The Map page of the Home Assistant card: no name under a pin** (seen on the coast of Hossegor): the names of the spots,
+  of the bathing sites and of the background now keep clear of the pins and of the stars, placed below, above, left or
+  right of their point where there is room; a name with no room is left out until the map is zoomed in.
+- Home Assistant card: the Sea page with several beaches fits a phone's card. The row of their tabs left it 10 px over once
+  the tide, the rows of the activities, the cells of the table and the gaps had given back all they can; the tabs, then the
+  tiles, now give back the rest by their padding, only when the page is measured too tall. The words of the tiles are
+  measured to the fraction of a pixel (`scrollWidth` missed « pas tous les jours » cut by half a pixel at 720 px), and the
+  shorter words cover the lifeguards and the class of the water too (« Lifeguarded beach » and « class over 4 years » were
+  cut in English).
+- Home Assistant card: on the Sea page of a phone's card, the hours above the activities stay inside it. In English, "13:00",
+  the last of them, went past the right edge of a 340 px card with Home Assistant's own Roboto on Linux; when a quarter of the
+  strip is under 30 px, they show the hour alone ("13"), as the next hours already do in narrow columns.
+- **Home Assistant card, Sea page**: the star that keeps a beach sits in the tab of the beach shown, no longer beside the
+  temperature of the water, where it cut a long name ("Plage de la Côte des Basques") on a phone and on a wide card. With the
+  star, a beach alone has its tab too.
+- **The images of the Map page of the Home Assistant card read whole**: the integration kept only the first pieces of an
+  image of the forecast wind that came in several (3.8 kB of 188 kB on a real Home Assistant), and the card could not draw
+  the wind's trails. It now reads every piece to the end, for the tiles of the rain radar too.
+- **Dashboard card**: the wind tile of the Sea page says « Vent le long de la côte » (« Wind cross-shore ») again when the
+  wind blows along the coast. The API says `cross-shore` and the card looked for `cross_shore`, so it said only « Vent ».
+- **The days of the overseas territories keep today in the afternoon**: AROME Outre-mer gives a day only when its 24 hours are in the series, so in the afternoon at the place it no longer gives today, and Open-Meteo's today, which stood in for it, was dropped as yesterday's. The days started with tomorrow (Martinique, 28/11/2026, from about midday at the place); today is now Open-Meteo's until the next run covers it.
+- **Docs**: the PIAF rain nowcast is said to reach up to +90 min, as served, instead of +60 min.
+- **PIAF forecast tiles**: a new run every 5 minutes draws the same times again, but a tile was kept an hour by browsers
+  (`immutable`) and with no time limit in memory, so the map could show the rain of an old run. `tile_url_template` of
+  `GET /v1/radar/france/nowcast` now holds the run (`?run=`); a tile is kept in memory under its run and is immutable only
+  when asked with the run that drew it (a vigie-meteo gateway that names it in `X-Piaf-Run`), otherwise cached a minute.
+- **The four 15-minute rain steps say which quarter-hours they are**: `rain_nowcast.mm_per_step` (`GET /v1/point`), the zones' `rain_next_60m`, the frame's `RAIN5M` and `ZONE` fields 16 to 18 and the Home Assistant sensor « rain in the next hour » were described as "the next hour". With Météo-France PIAF they are the hour from the current 5-minute boundary on. With Open-Meteo (outside France, and in France when PIAF gives no full hour) each value is the sum of the 15 minutes before its time: the first step is a quarter-hour already over, the one that ended when Open-Meteo answered, and an answer kept in cache can make it one quarter-hour older (two through the Météo-France gateway). The values themselves do not change.
+- **Radar tiles**: fewer 503s. A connection the gateway closed just as a tile request left is asked once more, a
+  new connection that does not answer is given up after 2 s and tried once more (it waited 8 s), and a connection is kept
+  30 s instead of 5 (the gateway keeps it 75 s, vigie-meteo#21).
+
 ## [1.3.0] - 2026-11-22
 
 ### Added

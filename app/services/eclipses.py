@@ -1,9 +1,15 @@
 """The solar eclipse service: NASA's catalogue as NASA states it, and for a place or a map what Vigie works out from NASA's elements.
 
-No request leaves for an eclipse: the catalogue and the elements are bundled (``app/data/solar-eclipses.json.gz``). The one
-exception is the clouds of a place, asked only when the eclipse's maximum falls within the hourly forecast the weather already
-requests (48 hours; ``Aggregator.clouds_for_aurora``). The maps take a second or two to draw: they run in a thread and the last
-few are kept.
+No request leaves for an eclipse: the catalogue and the elements are bundled (``app/data/solar-eclipses.json.gz``), with the
+IERS's delta-T (``app/data/eclipse-delta-t.json``). The one exception is the clouds of a place, asked only for one eclipse at one
+place, before the eclipse (ADR 0061):
+
+- ``clouds``: the hourly forecast the weather already requests, when the maximum is within its 48 hours
+  (``Aggregator.clouds_for_aurora``);
+- ``clouds_ensemble``: the 51 members of the ECMWF ensemble at the hour of the maximum, within about 14 days;
+- ``clouds_past_years``: the same hours around the same date in the last ten years (ERA5), at any date ahead.
+
+The maps take a second or two to draw: they run in a thread and the last few are kept.
 """
 
 from __future__ import annotations
@@ -16,8 +22,10 @@ from typing import Awaitable, Callable, Optional
 import numpy as np
 
 from app import clock
-from app.attribution import ECLIPSES, credit_text, merge_credits
+from app.attribution import ECLIPSE_ENSEMBLE, ECLIPSE_PAST_YEARS, ECLIPSES, credit_text, merge_credits
+from app.collectors.eclipse_clouds import CLIMATE_YEARS, ENSEMBLE_MEMBERS, EclipseCloudsCollector
 from app.models.sky import (
+    EclipseCloudOdds,
     EclipseClouds,
     EclipseContact,
     EclipseDetail,
@@ -43,6 +51,10 @@ from app.services.eclipse_besselian import (
 CloudsFetcher = Callable[[float, float], Awaitable[tuple[Optional[list[tuple[int, Optional[float]]]], Optional[int], Optional[str]]]]
 
 FORECAST_REACH_S = 48 * 3600  # the hourly cloud cover the weather request carries
+# The ECMWF ensemble reaches 360 hours from its run, which Open-Meteo serves some 8 to 12 hours after it starts.
+ENSEMBLE_REACH_S = 14 * 86400
+CLEAR_PCT = 25.0  # 2 oktas or less
+CLOUDY_PCT = 75.0  # 6 oktas or more
 FRAMES = 60  # the disc between C1 and C4, plus each contact
 MAPS_KEPT = 4
 DEFAULT_YEARS = 10
@@ -63,6 +75,9 @@ def summary(eclipse: SolarEclipse, here: Optional[EclipseHere] = None) -> Eclips
         path_width_km=eclipse.path_width_km,
         central_duration_s=eclipse.central_duration_s,
         delta_t_s=eclipse.delta_t_s,
+        delta_t_basis=eclipse.delta_t_basis,
+        delta_t_nasa_s=eclipse.nasa_delta_t_s,
+        tt_minus_utc_s=eclipse.clock_offset_s,
         elements_source=eclipse.elements_source,
         here=here,
     )
@@ -124,11 +139,32 @@ def frames_of(eclipse: SolarEclipse, lat: float, lon: float, contacts: list[Ecli
     ]
 
 
-class EclipseService:
-    """The routes' work. ``clouds`` gives the hourly cloud cover of a place (the aggregator's), or is ``None``."""
+def odds_of(values: list[float], basis: str, time_utc: int, model: str, attribution: str, years: Optional[str] = None) -> EclipseCloudOdds:
+    """What a set of cloud covers says: the shares clear and cloudy, the median and the 10th and 90th percentiles."""
+    covers = np.asarray(values, dtype=float)
+    low, median, high = np.percentile(covers, [10, 50, 90])
+    return EclipseCloudOdds(
+        basis=basis,  # type: ignore[arg-type]
+        time_utc=time_utc,
+        samples=int(covers.size),
+        clear_share=round(float(np.mean(covers <= CLEAR_PCT)), 3),
+        cloudy_share=round(float(np.mean(covers >= CLOUDY_PCT)), 3),
+        median_pct=round(float(median), 1),
+        low_pct=round(float(low), 1),
+        high_pct=round(float(high), 1),
+        model=model,
+        years=years,
+        attribution=attribution,
+    )
 
-    def __init__(self, clouds: Optional[CloudsFetcher] = None) -> None:
+
+class EclipseService:
+    """The routes' work. ``clouds`` gives the hourly cloud cover of a place (the aggregator's), or is ``None``; ``odds`` asks the
+    ensemble and the past years (``None``: not asked)."""
+
+    def __init__(self, clouds: Optional[CloudsFetcher] = None, odds: Optional[EclipseCloudsCollector] = None) -> None:
         self.clouds = clouds
+        self.odds = odds
         self._maps: OrderedDict[str, EclipseMapCollection] = OrderedDict()
         self._lock = asyncio.Lock()
 
@@ -161,7 +197,9 @@ class EclipseService:
         if lat is not None and lon is not None:
             here = await clock.run_blocking(here_of, found, lat, lon, True)
             here, weather_credit = await self._with_clouds(here, now)
-            attribution = merge_credits(attribution, weather_credit) or attribution
+            here, odds_credits = await self._with_odds(here, now)
+            for credit in (weather_credit, *odds_credits):
+                attribution = merge_credits(attribution, credit) or attribution
         base = summary(found, here)
         return EclipseDetail(**base.model_dump(), generated_utc=int(now), attribution=attribution)
 
@@ -186,6 +224,47 @@ class EclipseService:
             return here.model_copy(update={"clouds_note": "the forecast has no value for that hour"}), None
         clouds = EclipseClouds(time_utc=hour, cloud_cover_pct=value, attribution=credit)
         return here.model_copy(update={"clouds": clouds}), credit
+
+    async def _with_odds(self, here: EclipseHere, now: float) -> tuple[EclipseHere, list[str]]:
+        """The ensemble (within ``ENSEMBLE_REACH_S``) and the past years of the hour of the maximum, asked side by side."""
+        maximum = next((c.time_utc for c in here.contacts if c.name == "maximum"), None)
+        if maximum is None or not here.visible:
+            return here, []
+        if maximum < now:
+            past = "the eclipse is past"
+            return here.model_copy(update={"clouds_ensemble_note": past, "clouds_past_years_note": past}), []
+        if self.odds is None:
+            off = "no weather source on this instance"
+            return here.model_copy(update={"clouds_ensemble_note": off, "clouds_past_years_note": off}), []
+        hour = int(round(maximum / 3600.0)) * 3600
+        when = datetime.fromtimestamp(hour, timezone.utc)
+        last_year = datetime.fromtimestamp(now, timezone.utc).year - 1
+        within = maximum <= now + ENSEMBLE_REACH_S
+        calls = [self.odds.fetch_climate(here.lat, here.lon, when.month, when.day, when.hour, last_year)]
+        if within:
+            calls.append(self.odds.fetch_ensemble(here.lat, here.lon, hour))
+        answers = await asyncio.gather(*calls, return_exceptions=True)
+        climate_answer = answers[0]
+        update: dict[str, object] = {}
+        credits: list[str] = []
+        if not within:
+            update["clouds_ensemble_note"] = "the ensemble forecast reaches about 14 days ahead"
+        elif isinstance(answers[1], list):
+            credit = credit_text(*ECLIPSE_ENSEMBLE)
+            model = f"ECMWF IFS ensemble, 0.25 degree, {ENSEMBLE_MEMBERS} members (Open-Meteo)"
+            update["clouds_ensemble"] = odds_of(answers[1], "ensemble", hour, model, credit)
+            credits.append(credit)
+        else:
+            update["clouds_ensemble_note"] = "the ensemble forecast did not answer"
+        if isinstance(climate_answer, list):
+            credit = credit_text(*ECLIPSE_PAST_YEARS)
+            years = f"{last_year - CLIMATE_YEARS + 1}-{last_year}"
+            model = "ERA5 reanalysis, 0.25 degree: the hour, the one before and the one after, 15 days around the date (Open-Meteo)"
+            update["clouds_past_years"] = odds_of(climate_answer, "past_years", hour, model, credit, years)
+            credits.append(credit)
+        else:
+            update["clouds_past_years_note"] = "the past years could not be read"
+        return here.model_copy(update=update), credits
 
     async def eclipse_map(self, date: str) -> Optional[EclipseMapCollection]:
         found = eclipse_on(date)

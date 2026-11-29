@@ -1,5 +1,7 @@
 # Data sources
 
+*[Lire cette page en français](data-sources.fr.md)*
+
 Every provider is public and needs no API key. (NASA FIRMS, the active fires, accepts an optional free one.) The Vigie API is a **personal, non-commercial**
 project. This page says **how each source is used**: what is read, how long it is cached and why, how many
 calls it costs. The **licence, terms, required credit and published quota** of each source are in
@@ -855,12 +857,16 @@ with the gap that the nearest REFMAR tide gauge (SHOM, Licence Ouverte 2.0) meas
 and Besselian elements of the 224 solar eclipses of 2001 to 2100 are bundled (`app/data/solar-eclipses.json.gz`, 31 KB), built once by
 `tools/build_eclipses.py` from the Five Millennium Canon's table (the list, NASA's type codes) and the Besselian elements page of each
 eclipse (the elements, delta-T, gamma, magnitude, greatest eclipse: the values NASA's path tables and maps use; the canon's file was made in
-2006 with an older delta-T, 76.0 s for 2027 against 71.7 s on the page, which moves every time by 4 seconds).
+2006 with an older delta-T, 76.0 s for 2027 against 71.7 s on the page, which moves every time by 4 seconds). The delta-T Vigie uses
+is not NASA's but the IERS's, measured, predicted or extrapolated, and the times are UTC (`app/data/eclipse-delta-t.json`, written once a
+year by `tools/eclipse_delta_t.py` from `finals2000A.all`, 3.8 MB; [ADR 0061](decisions/0061-eclipse-clouds-and-delta-t.md)): against the
+IMCCE, the contacts went from 1 to 16 s early to within 2 s ([the measure](measurements/eclipse-imcce.md)).
 
 | What | How | Cache | Requests |
 | --- | --- | --- | --- |
 | The list (`/v1/sky/eclipses`) | NASA's values; with a place, its local circumstances for each eclipse, worked out from the elements (Explanatory Supplement, Meeus) in a thread | none needed (a few milliseconds an eclipse) | none |
 | One eclipse (`/v1/sky/eclipses/{date}`) | The same, the disc at 60 instants from the first contact to the last, and the clouds of the hour of the maximum | none | **Only** when the maximum is within the next 48 hours: the hourly cloud cover of the daily Open-Meteo request (MET Norway when it fails), the same one as `/v1/point` and the aurora, shared for the same cell. |
+| Its clouds further ahead (`here.clouds_ensemble`, `here.clouds_past_years`; `open_meteo_eclipse_clouds`) | Within 14 days of the maximum, the cloud cover of the 51 members of the ECMWF ensemble at the nearest whole hour (Open-Meteo Ensemble API, `start_hour` = `end_hour`); at any date ahead, the same hour, the one before and the one after, on the 15 days around the date in each of the last ten years (ERA5, Open-Meteo Historical API, one request with a date range per "location"). Counted by Vigie: share at 25 % or less, at 75 % or more, median, 10th and 90th percentiles. | the ensemble 6 hours (two runs a day), the past years 30 days, a 0.25-degree cell (the grid of both models) | Only for one eclipse at one place before it, side by side: 5.1 calls (51 members over 10, as Open-Meteo counts its 40-member default request as 4.0) and 10.7 calls (ten 15-day windows) of the shared Open-Meteo quota. |
 | The map (`.geojson`) | A 0.5-degree grid of the share hidden (bands, levels ours), the umbra's footprints every 20 s (path), the axis every 30 s (central line), drawn in a thread in about 0.7 s | the last 4 maps, in memory | none |
 
 The method and its check against NASA's path table of 2027-08-02 (0.2 s on the times, 0.12 km on the limits) and against astronomy-engine:

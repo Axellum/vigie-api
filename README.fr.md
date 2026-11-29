@@ -52,7 +52,7 @@ MetService en Nouvelle-Zélande, le National Weather Service aux États-Unis, et
 France) à partir de sources publiques, puis les sert :
 
 - **à un écran météo et d'alerte autonome**, sans Home Assistant : un écran ESP32-P4 lit une trame texte compacte
-  ([`docs/embedded-frame.md`](docs/embedded-frame.md)), voir
+  ([`docs/embedded-frame.fr.md`](docs/embedded-frame.fr.md)), voir
   [vigie-display](https://github.com/Axellum/vigie-display) (Waveshare 7B) ;
 - **à un écran domotique relié à Home Assistant**, comme
   [M5-Tab5-ESPHome-LVGL](https://github.com/Axellum/M5-Tab5-ESPHome-LVGL) (M5Stack Tab5, Waveshare 7B) ;
@@ -79,7 +79,7 @@ des services émetteurs laissés tels quels, services nationaux du registre de l
 
 | Point d'accès | Rôle |
 | --- | --- |
-| `GET /v1/embedded/frame` | Trame texte compacte pour les écrans ([contrat](docs/embedded-frame.md)) ; avec `spot=<identifiant d'un spot de surf>` elle porte aussi les activités de ce spot (lignes `SEA`, `ACT`, `CRIT`). |
+| `GET /v1/embedded/frame` | Trame texte compacte pour les écrans ([contrat](docs/embedded-frame.fr.md)) ; avec `spot=<identifiant d'un spot de surf>` elle porte aussi les activités de ce spot (lignes `SEA`, `ACT`, `CRIT`). |
 | `GET /v1/snapshot` | Zones surveillées (météo) et dangers mondiaux, JSON compact. Servi depuis des octets tenus prêts (90 s au plus), avec un `ETag` : `If-None-Match` reçoit un 304, comme pour `GET /v1/geojson/hazards` et `GET /v1/events`. |
 | `GET /v1/point?lat=&lon=` | Météo en un point GPS, mer (`marine=true`), débit des rivières, qualité de l'air, météo spatiale, dangers proches. |
 | `GET /v1/geojson/hazards` | Dangers actifs en GeoJSON (RFC 7946) : un point chacun. `has_forecast` dit si une tempête ou un tsunami a une prévision ; `near_places` et `derived` disent de quoi un séisme, un événement volcanique ou un incendie est proche (calculé par Vigie). Voir « Lieux proches d'un danger » plus bas. |
@@ -96,7 +96,7 @@ des services émetteurs laissés tels quels, services nationaux du registre de l
 | `GET /v1/surf/buoys`, `GET /v1/surf/spots/{id}/buoy?compare=`, `GET /v1/surf/stations`, `GET /v1/surf/spots/{id}/station?compare=` | La bouée de houle CANDHIS et la station météo côtière Météo-France les plus proches de chaque spot de surf, leurs dernières observations temps réel de houle et de vent à 6 minutes, et leur comparaison en direct (`compare=true`) avec les prévisions de houle MFWAM et de vent horaire du spot. **Pas pour la sécurité.** |
 | `GET /v1/stations/wind?bbox=&limit=` | Le vent mesuré en ce moment par chaque station au sol de Météo-France d'une zone (dernière observation 6 minutes : moyenne, rafale, direction), avec sa position, son nom et son altitude, du plus fort au plus faible : pour une carte. Le même paquet 6 minutes que les stations côtières, donc aucune requête de plus chez Météo-France. **Pas pour la sécurité.** |
 | `GET /v1/wind/field`, `GET /v1/wind/field/{level}/{stamp}.png` | Le vent **prévu** à 10 m pour l'heure la plus proche par les modèles AROME (France, 0,025° servi à 0,05°) et ARPEGE (Europe 0,1° servi à 0,2°, monde 0,25° servi à 0,5°) de Météo-France, en trois images PNG (rouge : composante est, vert : composante nord, bleu : là où le modèle a une valeur) pour une carte qui anime le vent ; lu une fois par heure pour tous les clients (ADR 0038). Demande `VIGIE_METEOFRANCE_API_KEY` (`not_configured` sinon, `VIGIE_WIND_FIELD=0` le coupe). |
-| `GET /v1/towns/weather` | Les conditions du moment (température, code du temps, vent, rafale, pluie de l'heure en cours) d'une liste fixe de 2 165 villes (les communes de France d'au moins 10 000 habitants et les grandes villes du monde) en une seule réponse, pour les pastilles d'une carte ; lues une fois par heure par lots auprès de la passerelle et d'un Open-Meteo auto-hébergé seulement, jamais l'API publique (ADR 0052, contrat dans [`docs/towns-weather.md`](docs/towns-weather.md)). `ETag` et 304. `not_configured` sans `VIGIE_METEO_GATEWAY_URL` ni `VIGIE_OPEN_METEO_FORECAST_URL` auto-hébergé. |
+| `GET /v1/towns/weather` | Les conditions du moment (température, code du temps, vent, rafale, pluie de l'heure en cours) d'une liste fixe de 2 165 villes (les communes de France d'au moins 10 000 habitants et les grandes villes du monde) en une seule réponse, pour les pastilles d'une carte ; lues une fois par heure par lots auprès de la passerelle et d'un Open-Meteo auto-hébergé seulement, jamais l'API publique (ADR 0052, contrat dans [`docs/towns-weather.fr.md`](docs/towns-weather.fr.md)). `ETag` et 304. `not_configured` sans `VIGIE_METEO_GATEWAY_URL` ni `VIGIE_OPEN_METEO_FORECAST_URL` auto-hébergé. |
 | `GET /v1/rain/field`, `GET /v1/rain/field/{level}/{stamp}.png` | Les cumuls horaires de pluie **prévus** dans le monde (`world` ARPEGE 0,25°, `europe` ARPEGE 0,1°, `france` AROME 0,025°) sur plusieurs échéances (+1 h, +2 h, +3 h, +6 h, +12 h, +24 h), en images PNG RGBA Web Mercator (Licence Ouverte 2.0, ADR 0041). Demande `VIGIE_METEOFRANCE_API_KEY` (`not_configured` sinon, `VIGIE_RAIN_FIELD=0` le coupe). Une prévision, pas une mesure radar. |
 | `GET /v1/rain/observed`, `GET /v1/rain/observed/tiles/{stamp}/{z}/{x}/{y}.png` | Pluie **observée** mondiale par satellite (NASA GIBS GPM IMERG, moyenne sur 30 minutes, résolution native ~10 km, délai typique de 4 à 6 h, CC0 / domaine public américain, sans clé, ADR 0043) : liste des pas observés (6 dernières heures) et tuiles PNG Web Mercator 256 px relayées (zooms 0 à 6, cache mémoire LRU borné, liste stricte de pas autorisés). Estimation satellite, pas un radar au sol ; `VIGIE_OBSERVED_RAIN=0` le coupe. |
 | `GET /v1/radar/france/nowcast`, `GET /v1/radar/france/nowcast/tiles/{epoch}/{z}/{x}/{y}.png` | Prévision immédiate de pluie PIAF de Météo-France (pas de 5 minutes, de +5 à +90 min) sur la France en tuiles PNG Web Mercator 256 px, relayée depuis une passerelle `vigie-meteo` (`VIGIE_METEO_GATEWAY_URL`, ADR 0041). Une prévision, pas une mesure radar. |
@@ -130,7 +130,7 @@ cycles de collecte. Si vous devez l'exposer, placez devant elle un proxy inverse
 premier pas : quand il est défini, toute route qui modifie quelque chose (`POST`, `PUT`, `PATCH`, `DELETE` : aujourd'hui `/v1/zones`,
 `/v1/watched-points`, `/v1/scheduler/trigger` et `/v1/simulate`) exige `Authorization: Bearer <jeton>` et répond 401 sans lui ; les lectures
 n'en ont jamais besoin. Non défini, rien ne change. Le jeton est un secret partagé dans un en-tête : mettez TLS devant une instance qui n'est pas
-sur un réseau de confiance ([`docs/architecture.md`](docs/architecture.md) et [ADR 0009](docs/decisions/0009-every-border-a-reason-per-country-and-the-admin-token.md), en anglais).
+sur un réseau de confiance ([`docs/architecture.fr.md`](docs/architecture.fr.md) et [ADR 0009](docs/decisions/0009-every-border-a-reason-per-country-and-the-admin-token.md), en anglais).
 
 **Sur une instance publique, `POST` et `DELETE` de `/v1/watched-points` ne doivent pas être atteignables depuis Internet**, comme `POST /v1/zones` et
 `POST /v1/simulate` : placez l'instance derrière un proxy inverse qui les bloque (les lectures peuvent rester ouvertes). Comme un point surveillé est
@@ -151,7 +151,7 @@ MeteoAlarm n'est pas interrogée, sauf si le DWD ne répond pas) ; le Canada et 
 service ; les autres pays d'Europe sont ceux de MeteoAlarm. La France en a deux, qui disent deux choses :
 MeteoAlarm une couleur par département, Vigicrues une couleur par **tronçon de cours d'eau**. Une vigilance
 « inondation » de MeteoAlarm qu'un tronçon Vigicrues de la même réponse dit au même niveau ou plus haut est écartée ;
-sinon elle reste ([`docs/data-sources.md`](docs/data-sources.md), en anglais).
+sinon elle reste ([`docs/data-sources.fr.md`](docs/data-sources.fr.md)).
 
 ```
 GET /v1/vigilances?lat=44.9334&lon=4.8924      les vigilances dont la zone contient ce point exact
@@ -210,7 +210,7 @@ finement.
 - **Les mots de la source et les champs de l'API sont distingués.** `level` (GREEN, YELLOW, ORANGE, RED),
   `phenomenon` (wind, rain, thunderstorm, snow-ice, heat, cold, flood, avalanche, coastal, fire, fog, other) et
   `status` (new, update, cancel) sont ceux de l'API et sont nommés dans `derived` ; les tables sont dans
-  [`docs/data-sources.md`](docs/data-sources.md). Un mot qu'aucune table ne couvre donne `null`. `level_original`,
+  [`docs/data-sources.fr.md`](docs/data-sources.fr.md). Un mot qu'aucune table ne couvre donne `null`. `level_original`,
   `phenomenon_original`, `event` et `texts` sont ceux de la source.
 - **Affichez le crédit et l'avis.** Chaque vigilance a son `attribution`, et la réponse a le `disclaimer` que les
   conditions de MeteoAlarm obligent un redistributeur à publier. Ce n'est pas un service d'alerte officiel. Seules les
@@ -301,7 +301,7 @@ Vraie réponse pour Ibiza à 18 h 34 UTC le 2026-10-20 (les flux ont été lus e
   quand le serveur donne un validateur, et chaque document CAP est lu une fois. Une journée simulée du planificateur
   (`tests/test_swic_sobriety.py`) : **2 010 requêtes et 10,6 Mo** pour les 7 services par défaut, **36 924 requêtes et
   51 Mo** pour `all` avec un point suivi dans chacun des 94 pays (le pire cas ; le nombre de clients n'ajoute rien). Un
-  plafond de 50 000 requêtes par jour couvre l'ensemble. [`docs/data-sources.md`](docs/data-sources.md) (en anglais) donne le
+  plafond de 50 000 requêtes par jour couvre l'ensemble. [`docs/data-sources.fr.md`](docs/data-sources.fr.md) donne le
   rythme et ses raisons.
 
 ### Un pays sans source dit pourquoi
@@ -483,7 +483,7 @@ GET /v1/travel/UG         l'Ouganda : les textes, la comparaison et l'archive
 - **L'archive** (`history`) commence le jour où l'instance lit les ministères pour la première fois : chaque nouvelle version d'un avis
   est gardée, la première marquée `first`. Le FCDO publie son propre historique des changements : il est dans `source_history`, tel quel.
 - Les 226 pages du FCDO sont lues une fois, puis seulement celles qui changent ; tant que cette première lecture n'est pas finie (une ou
-  deux minutes), le FCDO dit `loading`. Les tables, les coûts et les licences : [`docs/data-sources.md`](docs/data-sources.md) et
+  deux minutes), le FCDO dit `loading`. Les tables, les coûts et les licences : [`docs/data-sources.fr.md`](docs/data-sources.fr.md) et
   [`SOURCES.md`](SOURCES.md).
 - **Santé** : `GET /v1/travel/health` relaie les dernières publications de l'ECDC (Centre européen de prévention et de contrôle des
   maladies) sur les menaces de maladies transmissibles, chacune avec son titre, son résumé, sa date et son lien tels quels (CC BY 4.0).
@@ -517,7 +517,7 @@ GET /v1/vigilances?source=tsunami                         tous les messages de t
 - **Les niveaux sont les nôtres** (les mots sont ceux des centres) : une tempête selon son vent (34 nœuds jaune, 64 orange,
   96 rouge) ; un message de tsunami américain selon sa catégorie (veille jaune, avis orange, alerte rouge) ; un message de
   menace du PTWC selon sa classe de hauteur de vague (0,3-1 m jaune, 1-3 m ou une menace possible orange, plus de 3 m
-  rouge). Les tables : [`docs/data-sources.md`](docs/data-sources.md).
+  rouge). Les tables : [`docs/data-sources.fr.md`](docs/data-sources.fr.md).
 - **Un événement, une fois.** GDACS signale les mêmes tempêtes et le NWS relaie les messages de tsunami américains : on sait
   qu'ils ne font qu'un par le nom et la saison de la tempête ou par le code VTEC du message, et la source qui observe
   l'événement donne le niveau.
@@ -731,16 +731,16 @@ fois que l'API l'a vu actif) et un `state` : `events` ; `quiet` (rien ne s'est p
 Comme `/v1/zones`, les routes des points surveillés n'ont aucune authentification, et la liste et le statut sont lisibles par quiconque atteint l'API : ne
 surveillez pas votre domicile sur une instance que d'autres peuvent lire. **`POST` et `DELETE` sont désactivés sauf `VIGIE_ENABLE_WATCHED_POINTS_WRITE=1`**
 (403 avec un message sinon ; les lectures marchent toujours), et sur une instance publique ils doivent être bloqués par un proxy inverse, comme `/v1/zones`
-et `/v1/simulate`. Détails, chiffres et ce qui n'est pas vérifié : [`docs/data-sources.md`](docs/data-sources.md) (en anglais) et
-[ADR 0008](docs/decisions/0008-sensitive-points.md).
+et `/v1/simulate`. Détails, chiffres et ce qui n'est pas vérifié : [`docs/data-sources.fr.md`](docs/data-sources.fr.md) et
+[ADR 0008](docs/decisions/0008-sensitive-points.md) (en anglais).
 
 ## Home Assistant
 
 `custom_components/vigie` est une intégration Home Assistant qui lit ces vigilances pour un lieu et donne un capteur
 de niveau maximal, un capteur binaire « vigilance active » et une entité événement (`new`, `upgraded`, `ended`) pour
 déclencher des automatisations. Avec son option « Météo du lieu et carte du tableau de bord » (cochée par défaut), elle
-lit aussi la météo du lieu et donne une entité météo, la pluie dans l'heure, la rafale la plus forte des prochaines heures
-et la prochaine pleine mer ([ADR 0042](docs/decisions/0042-home-assistant-weather-of-the-place-and-card.md), en anglais),
+lit aussi la météo du lieu et donne une entité météo, la pluie dans l'heure, la rafale la plus forte des prochaines heures,
+la prochaine pleine mer et l'écart du jour à la normale du mois ([ADR 0042](docs/decisions/0042-home-assistant-weather-of-the-place-and-card.md), en anglais),
 et une carte de tableau de bord l'accompagne : la météo, les vigilances, la mer et les normales du lieu sur des pages,
 chargée par Home Assistant sans ressource à ajouter. Il lui faut une instance de cette API que Home Assistant peut joindre, et rien d'autre.
 **Pour l'installer : [Installer Vigie dans Home Assistant](docs/install-home-assistant.fr.md)**, cinq étapes avec des captures.
@@ -846,8 +846,8 @@ arrondi : la réponse donne toujours la position exacte du client, et les distan
 Les appels aux sources ne devraient pas augmenter avec le nombre de clients : ils dépendent du nombre de
 cases de 5 km distinctes demandées et de la vitesse à laquelle chaque source change vraiment (grilles, une
 entrée de cache par case, une seule requête pour des appelants simultanés, durées de cache calées sur le
-rythme de chaque source, un budget d'appels ; voir [`docs/architecture.md`](docs/architecture.md) et
-[`docs/data-sources.md`](docs/data-sources.md), en anglais). `tests/test_call_sobriety.py` rejoue une journée
+rythme de chaque source, un budget d'appels ; voir [`docs/architecture.fr.md`](docs/architecture.fr.md) et
+[`docs/data-sources.fr.md`](docs/data-sources.fr.md)). `tests/test_call_sobriety.py` rejoue une journée
 simulée avec le planificateur actif et ses 5 zones par défaut, et 1 000 clients sur 50 points (20 chacun,
 qui interrogent toutes les 30 minutes ; 10 points sont des ports qui demandent aussi la mer ; deux points ne
 partagent jamais une case, donc les grilles n'aident pas), contre une source simulée, et compte les requêtes
@@ -901,7 +901,7 @@ est orange ou rouge), et ne lit le flux que si l'image a changé, et au plus tar
 simulée des cinq zones par défaut, cela fait 4 lectures et 9,1 Mo (9,0 Mo un jour calme ; 6,8 Mo par jour une fois
 lancé : les deux publications, à 10 h et à 16 h, et une lecture de sécurité) contre 138 lectures et 310 Mo (46 et
 103 Mo en jour calme) avant. Une crue publiée à 16 h est servie au coup d'œil suivant : 16,5 minutes plus tard au
-plus quand c'est calme, 6 en crue. [`docs/data-sources.md`](docs/data-sources.md) donne les mesures.
+plus quand c'est calme, 6 en crue. [`docs/data-sources.fr.md`](docs/data-sources.fr.md) donne les mesures.
 
 ### Lancer sous Windows (un PC qui alimente l'écran)
 
@@ -996,7 +996,7 @@ NHC et les centres d'alerte aux tsunamis compris). Une exécution rouge
 
 Licence, conditions, crédit, quota et clauses de chaque source, et ce qui n'est pas vérifié :
 [`SOURCES.md`](SOURCES.md). Comment chacune est mise en cache et ce qu'elle coûte en appels :
-[`docs/data-sources.md`](docs/data-sources.md).
+[`docs/data-sources.fr.md`](docs/data-sources.fr.md).
 
 ## Licence, données et crédits
 
@@ -1035,12 +1035,12 @@ donne, pour chaque source, la licence, les conditions, le crédit demandé, le q
 
 ## Documentation
 
-La documentation du dépôt est en anglais.
+Chaque page existe en anglais et en français, sauf `SOURCES.md` et les décisions, en anglais seulement.
 
 - [`SOURCES.md`](SOURCES.md) : les sources, leurs licences, leurs crédits et leurs quotas.
-- [`docs/architecture.md`](docs/architecture.md) : composants, flux de données, limites.
-- [`docs/embedded-frame.md`](docs/embedded-frame.md) : le contrat de la trame (source unique de vérité).
-- [`docs/data-sources.md`](docs/data-sources.md) : comment chaque source est utilisée, cache et volume d'appels.
+- [`docs/architecture.fr.md`](docs/architecture.fr.md) : composants, flux de données, limites.
+- [`docs/embedded-frame.fr.md`](docs/embedded-frame.fr.md) : le contrat de la trame (source unique de vérité).
+- [`docs/data-sources.fr.md`](docs/data-sources.fr.md) : comment chaque source est utilisée, cache et volume d'appels.
 - [`docs/install-home-assistant.fr.md`](docs/install-home-assistant.fr.md) : installer l'intégration Home Assistant, pas à pas.
 - [`docs/home-assistant.fr.md`](docs/home-assistant.fr.md) : l'intégration Home Assistant en détail.
 - [`docs/decisions/`](docs/decisions) : décisions d'architecture.

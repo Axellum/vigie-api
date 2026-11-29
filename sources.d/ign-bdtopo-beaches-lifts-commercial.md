@@ -1,2 +1,0 @@
-<!-- section: Commercial use (for the paid app to come) -->
-| `ign_bdtopo` | IGN, BD TOPO (beaches, lifts and coastline) | **allowed** | Licence Ouverte 2.0 (`lov2`, the BD TOPO page of data.gouv.fr read on 2026-11-28): any use, commercial included, with the source and the date of the data. The terms of use of the Géoplateforme services were not read. | [1](https://www.data.gouv.fr/datasets/bd-topo-r), [2](https://www.etalab.gouv.fr/licence-ouverte-open-licence/) | 2026-11-28 |

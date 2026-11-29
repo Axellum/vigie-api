@@ -1,0 +1,42 @@
+{
+ "status": "available",
+ "lat": 45.9237,
+ "lon": 6.8694,
+ "station": {
+  "id": "74143003",
+  "name": "HOUCHES (LES) (74)",
+  "lat": 45.89222,
+  "lon": 6.80056,
+  "altitude_m": 1004,
+  "distance_km": 6.4,
+  "sheet_edited": "2026-11-06",
+  "records_until": "2026-11-02",
+  "active": true
+ },
+ "last_day": "2026-11-28",
+ "fetched_at_utc": 1795963824,
+ "days": [
+  {
+   "date": "2026-11-28",
+   "rain_mm": 0.0,
+   "tmin_c": -4.4,
+   "tmax_c": -0.5,
+   "tmean_c": -3.2,
+   "wind_mean_ms": null,
+   "gust_ms": null,
+   "doubtful": []
+  }
+ ],
+ "normals_month": {
+  "month": 11,
+  "tmax_mean_c": 6.9,
+  "tmin_mean_c": -0.9,
+  "period": "1991-2020"
+ },
+ "derived": [
+  "station",
+  "station.distance_km"
+ ],
+ "note": "Measures of the station named in `station` (altitude 1004 m, 6.4 km from the position), as Météo-France's daily climatological data give them, validated or only filtered at the time they were read (a measure under verification is left out and named in `doubtful`). The rain of a day is the one of 06:00 UTC that day to 06:00 UTC the next. Yesterday is published from 11:30 UTC. A station at another altitude than the position can differ by several degrees. `normals_month` is the mean of the whole month, not the normal of a day.",
+ "attribution": "Source: Météo-France, données climatologiques de base quotidiennes (https://portail-api.meteofrance.fr, Licence Ouverte 2.0), read by a vigie-meteo gateway and dated as in the answer (fetched_at_utc); a measure Météo-France marks doubtful is left out; the choice of the station and its distance are calculated by Vigie | Source: Météo-France, Fiches climatologiques (https://www.data.gouv.fr/datasets/fiches-climatologiques, Licence Ouverte 2.0), dated as in the answer (sheet_edited); the choice of the station, its distance and the comparison with a given value are calculated by Vigie"
+}

@@ -44,6 +44,8 @@ ACTIVITIES_PATH = "/v1/activities"
 FOREST_FIRE_PATH = "/v1/forest-fire"
 POLLEN_INDEX_PATH = "/v1/pollen-index"
 SOIL_MOISTURE_PATH = "/v1/soil-moisture"
+# What the nearest Météo-France station measured yesterday (the Normal? page of the card).
+CLIMATE_RECENT_PATH = "/v1/climate/recent"
 # The gases of the stranded sargassum (Madininair, Martinique; API ADR 0060).
 SARGASSUM_GASES_PATH = "/v1/sargassum/gases"
 # The stations of the card's Mountain page: their avalanche bulletin.
@@ -326,6 +328,11 @@ class VigieClient:
         An instance older than this route answers 404 (``VigieNotFoundError``)."""
         return await self._get_json(SOIL_MOISTURE_PATH, self._position(lat, lon), WEATHER_TIMEOUT_S)
 
+    async def climate_recent(self, lat: float, lon: float) -> Any:
+        """``GET /v1/climate/recent?days=1``: the last day the nearest Météo-France station measured (France and its overseas territories).
+
+        An instance older than this route answers 404 (``VigieNotFoundError``)."""
+        return await self._get_json(CLIMATE_RECENT_PATH, {**self._position(lat, lon), "days": "1"}, WEATHER_TIMEOUT_S)
     async def sargassum_gases(self, lat: float, lon: float) -> Any:
         """``GET /v1/sargassum/gases``: the gases of the stranded sargassum near a point (Madininair, Martinique).
 

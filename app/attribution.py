@@ -130,6 +130,24 @@ CREDITS: dict[str, Credit] = {
             "provider",
         ),
         Credit(
+            "iers_eop",
+            "IERS Earth orientation data (Rapid Service/Prediction Center, USNO)",
+            "Delta-T: IERS Earth orientation data (finals2000A, USNO), extrapolated by Vigie beyond the IERS's predictions",
+            "ours",
+        ),
+        Credit(
+            "ecmwf_ens",
+            "ECMWF ensemble (through Open-Meteo Ensemble API)",
+            "Cloud odds: ECMWF IFS ensemble forecast (CC BY 4.0), counted by Vigie",
+            "ours",
+        ),
+        Credit(
+            "era5",
+            "Copernicus ERA5 (through Open-Meteo Historical API)",
+            "Clouds of past years: ERA5 reanalysis, generated using Copernicus Climate Change Service information 2026, counted by Vigie",
+            "ours",
+        ),
+        Credit(
             "nasa_firms",
             "NASA FIRMS (LANCE, ESDIS)",
             "We acknowledge the use of data and/or imagery from NASA's Fire Information for Resource Management System (FIRMS) "
@@ -648,7 +666,9 @@ AIR_QUALITY = ("open_meteo", "cams")
 FLOOD = ("open_meteo", "glofas")
 MARINE = ("open_meteo", "dwd_icon_wave")
 SPACE_WEATHER = ("noaa_swpc",)
-ECLIPSES = ("nasa_eclipses",)
+ECLIPSES = ("nasa_eclipses", "iers_eop")
+ECLIPSE_ENSEMBLE = ("open_meteo", "ecmwf_ens")
+ECLIPSE_PAST_YEARS = ("open_meteo", "era5")
 RADAR = ("rainviewer",)
 FIRES = ("nasa_firms",)
 DROUGHT = ("vigieau",)

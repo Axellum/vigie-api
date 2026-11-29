@@ -8,7 +8,14 @@ writes it (Elements of Solar Eclipses 1951-2200, 1989). Every computed value is 
 
 The place is on the WGS84 ellipsoid at sea level, without refraction, and the Moon is a sphere (no limb profile): NASA's own path
 tables make the same choices, and say that the limb changes the durations by 1 to 3 seconds. Times are UT: the elements are in
-Terrestrial Dynamical Time and the catalogue's delta-T converts them, so an error of delta-T moves every time by as much.
+Terrestrial Dynamical Time. Two numbers bring them to a place and a clock (``app/data/eclipse-delta-t.json``, written by
+``tools/eclipse_delta_t.py`` from the IERS's data, ADR 0061):
+
+- delta-T (TT - UT1) says how far the Earth has turned, so where the shadow falls: measured by the IERS for a past eclipse, predicted
+  up to a year ahead, extrapolated beyond. NASA's pages extrapolated it years ago and the Earth turned faster since (71.4 s for
+  2026-08-12, 69.17 s measured): every contact came out 2 to 5 s early (``docs/measurements/eclipse-imcce.md``).
+- TT - UTC (32.184 s plus the leap seconds) turns TT into the time on a clock, with no leap second after the known ones. NASA's
+  pages take TT - delta-T (UT1) for the clock's time: right to 0.9 s while leap seconds are added, about 11 s off by 2035 without them.
 
 Everything takes NumPy arrays of places, so that the same code serves one place and the grid of a map.
 """
@@ -18,7 +25,7 @@ from __future__ import annotations
 import gzip
 import json
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from functools import lru_cache
 from pathlib import Path
@@ -27,6 +34,7 @@ from typing import Literal, Optional
 import numpy as np
 
 CATALOGUE_FILE = Path(__file__).resolve().parents[1] / "data" / "solar-eclipses.json.gz"
+DELTA_T_FILE = Path(__file__).resolve().parents[1] / "data" / "eclipse-delta-t.json"
 
 EARTH_RADIUS_KM = 6378.137  # the equatorial radius, the unit of the fundamental plane
 FLATTENING = 1 / 298.257223563  # WGS84
@@ -37,6 +45,7 @@ TIME_STEP_H = 1e-4  # for the derivatives in time (0.36 s)
 
 EclipseKind = Literal["total", "annular", "hybrid", "partial"]
 LocalKind = Literal["total", "annular", "partial", "none"]
+DeltaTBasis = Literal["measured", "predicted", "extrapolated", "nasa"]
 _KINDS: dict[str, EclipseKind] = {"T": "total", "A": "annular", "H": "hybrid", "P": "partial"}
 
 
@@ -48,8 +57,8 @@ class SolarEclipse:
     catalogue_number: int
     type_code: str  # NASA's type, e.g. "T", "A-", "Pb", "H3" (https://eclipse.gsfc.nasa.gov/SEcat5/catkey.html)
     saros: int
-    greatest_ut_s: float  # the instant of greatest eclipse, seconds after 0 h UT of the date
-    delta_t_s: float
+    greatest_ut_s: float  # the instant of greatest eclipse, seconds after 0 h UT of the date, with NASA's delta-T
+    delta_t_s: float  # the delta-T the computations use (the IERS's, see ``delta_t_basis``)
     gamma: float
     magnitude: float
     greatest_lat: Optional[float]
@@ -70,6 +79,14 @@ class SolarEclipse:
     tmin: float
     tmax: float
     elements_source: str  # the NASA page (or the canon's file) the elements were read from
+    nasa_delta_t_s: float = 0.0  # the delta-T of NASA's page, with which ``greatest_ut_s`` was written
+    delta_t_basis: DeltaTBasis = "nasa"  # how ``delta_t_s`` was had: measured or predicted by the IERS, or extrapolated
+    tt_minus_utc_s: Optional[float] = None  # TT - UTC on the date (32.184 s plus the leap seconds); None: delta-T (NASA's way)
+
+    @property
+    def clock_offset_s(self) -> float:
+        """TT minus the time this module gives (UTC; UT1 = TT - delta-T when the table has no TT - UTC)."""
+        return self.delta_t_s if self.tt_minus_utc_s is None else self.tt_minus_utc_s
 
     @property
     def kind(self) -> EclipseKind:
@@ -81,17 +98,21 @@ class SolarEclipse:
         return datetime.fromisoformat(self.date).replace(tzinfo=timezone.utc).timestamp()
 
     def unix(self, t: float) -> float:
-        """The Unix time (UT) of ``t`` hours after ``t0`` (TD)."""
-        return self.midnight_utc + (self.t0 + t) * 3600.0 - self.delta_t_s
+        """The Unix time (UTC) of ``t`` hours after ``t0`` (TD)."""
+        return self.midnight_utc + (self.t0 + t) * 3600.0 - self.clock_offset_s
 
     def hours(self, unix_utc: float) -> float:
         """The inverse of ``unix``."""
-        return (unix_utc + self.delta_t_s - self.midnight_utc) / 3600.0 - self.t0
+        return (unix_utc + self.clock_offset_s - self.midnight_utc) / 3600.0 - self.t0
 
     @property
     def greatest_utc(self) -> float:
-        """The instant of greatest eclipse (UT), as NASA states it."""
-        return self.midnight_utc + self.greatest_ut_s
+        """The instant of greatest eclipse (UTC): NASA's instant in TT, on a clock."""
+        return self.midnight_utc + self.greatest_ut_s + self.nasa_delta_t_s - self.clock_offset_s
+
+    def with_nasa_delta_t(self) -> SolarEclipse:
+        """The same eclipse computed with NASA's delta-T, to compare with NASA's own tables."""
+        return replace(self, delta_t_s=self.nasa_delta_t_s, delta_t_basis="nasa", tt_minus_utc_s=None)
 
 
 def _poly(coefficients: tuple[float, ...], t: np.ndarray) -> np.ndarray:
@@ -101,13 +122,25 @@ def _poly(coefficients: tuple[float, ...], t: np.ndarray) -> np.ndarray:
     return total
 
 
+def delta_t_table(path: Path = DELTA_T_FILE) -> dict[str, dict[str, object]]:
+    """The delta-T of each eclipse from the IERS data (``tools/eclipse_delta_t.py``), by date; empty when the file is missing."""
+    if not path.exists():
+        return {}
+    with path.open(encoding="utf-8") as handle:
+        return dict(json.load(handle)["eclipses"])
+
+
 @lru_cache(maxsize=1)
-def catalogue(path: Path = CATALOGUE_FILE) -> tuple[SolarEclipse, ...]:
-    """The bundled catalogue, read once, in date order."""
+def catalogue(path: Path = CATALOGUE_FILE, delta_t_path: Path = DELTA_T_FILE) -> tuple[SolarEclipse, ...]:
+    """The bundled catalogue, read once, in date order, each eclipse with the IERS's delta-T (NASA's when the table has none)."""
     with gzip.open(path, "rt", encoding="utf-8") as handle:
         data = json.load(handle)
+    better = delta_t_table(delta_t_path)
     eclipses = []
     for e in data["eclipses"]:
+        found = better.get(e["date"])
+        delta_t = float(found["delta_t_s"]) if found else e["delta_t_s"]  # type: ignore[arg-type]
+        basis = str(found["basis"]) if found else "nasa"
         eclipses.append(
             SolarEclipse(
                 date=e["date"],
@@ -115,7 +148,7 @@ def catalogue(path: Path = CATALOGUE_FILE) -> tuple[SolarEclipse, ...]:
                 type_code=e["type"],
                 saros=e["saros"],
                 greatest_ut_s=e["greatest_ut_s"],
-                delta_t_s=e["delta_t_s"],
+                delta_t_s=delta_t,
                 gamma=e["gamma"],
                 magnitude=e["magnitude"],
                 greatest_lat=e["greatest_lat"],
@@ -136,6 +169,9 @@ def catalogue(path: Path = CATALOGUE_FILE) -> tuple[SolarEclipse, ...]:
                 tmin=e["tmin"],
                 tmax=e["tmax"],
                 elements_source=e["elements_source"],
+                nasa_delta_t_s=e["delta_t_s"],
+                delta_t_basis=basis,  # type: ignore[arg-type]
+                tt_minus_utc_s=float(found["tt_minus_utc_s"]) if found and "tt_minus_utc_s" in found else None,  # type: ignore[arg-type]
             )
         )
     return tuple(sorted(eclipses, key=lambda item: item.date))

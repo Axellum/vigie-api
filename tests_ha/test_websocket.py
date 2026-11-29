@@ -146,6 +146,37 @@ async def test_an_instance_without_the_pollen_and_soil_routes_gives_none(
     assert data["sargassum_gases"] is None
 
 
+async def test_what_the_station_measured_yesterday_goes_to_the_card(
+    hass: HomeAssistant,
+    hass_ws_client: WebSocketGenerator,
+    mock_instance: Callable[..., None],
+    biarritz_entry: MockConfigEntry,
+    aioclient_mock: AiohttpClientMocker,
+    no_stream: None,
+) -> None:
+    """Asked with one day, every 3 hours, where the normals cover the place; an instance without the route gives none."""
+    mock_instance()
+    await setup_entry(hass, biarritz_entry)
+    data = (await ask(hass_ws_client, hass, {"type": "vigie/card/data"}))["result"]
+    assert data["climate_recent"] == recorded("climaterecent_biarritz_2026-11-29.json")
+    asked = [call for call in aioclient_mock.mock_calls if call[1].path == "/v1/climate/recent"]
+    assert len(asked) == 1 and asked[0][1].query.get("days") == "1"
+    mock_instance()
+    weather = biarritz_entry.runtime_data.weather
+    weather._pollen_index.read_at -= 3601  # an hour later: not yet the station again
+    await weather.async_refresh()
+    assert "/v1/climate/recent" not in [call[1].path for call in aioclient_mock.mock_calls]
+
+
+async def test_an_instance_without_the_station_days_gives_none(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator, mock_instance: Callable[..., None], biarritz_entry: MockConfigEntry, no_stream: None
+) -> None:
+    mock_instance(climate_recent={"detail": "Not Found"}, climate_recent_status=404)
+    await setup_entry(hass, biarritz_entry)
+    data = (await ask(hass_ws_client, hass, {"type": "vigie/card/data"}))["result"]
+    assert data["climate_recent"] is None and data["soil_moisture"] is not None
+
+
 async def test_auto_takes_the_nearest_spot_and_a_far_spot_is_refused(
     hass: HomeAssistant,
     hass_ws_client: WebSocketGenerator,

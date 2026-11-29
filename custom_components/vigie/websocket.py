@@ -411,6 +411,7 @@ async def ws_card_data(hass: HomeAssistant, connection: websocket_api.ActiveConn
             "forest_fire": data.forest_fire if data is not None else None,
             "pollen_index": data.pollen_index if data is not None else None,
             "soil_moisture": data.soil_moisture if data is not None else None,
+            "climate_recent": data.climate_recent if data is not None else None,
             "sargassum_gases": data.sargassum_gases if data is not None else None,
             "warnings": None
             if warnings is None

@@ -41,7 +41,8 @@ Pick how to install it:
 
 > **It worked if** *Settings → Devices & services → Vigie* shows a device named after the entry, with its entities: maximum
 > level, warning active, vigilance, weather alert, the earthquakes and, with the weather (on by default), the weather of the
-> place, the rain in the next hour, the next rain, the strongest gust and the next high tide. The card shows the place, its
+> place, the rain in the next hour, the next rain, the strongest gust, the next high tide and the gap
+> to the normal. The card shows the place, its
 > weather and the warnings in force:
 >
 > <img src="images/ha-install-card.png" width="400" alt="The Vigie card in a dashboard: Biarritz, a yellow wind warning, 15 degrees, rain in 40 minutes and the next seven days">

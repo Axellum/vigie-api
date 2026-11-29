@@ -67,6 +67,7 @@ from app.collectors.candhis import CandhisCollector, candhis_key_from_env
 from app.collectors.disasters import GDACSCollector, NOAANWSCollector
 from app.collectors.dwd import DWDCollector
 from app.collectors.eccc import ECCCCollector
+from app.collectors.eclipse_clouds import EclipseCloudsCollector
 from app.collectors.firms import FIRMSCollector
 from app.collectors.firms import load_settings as load_firms_settings
 from app.collectors.flood_air import (
@@ -415,6 +416,7 @@ class AggregatorService:
         candhis: Optional[CandhisCollector] = None,
         ndbc: Optional[NdbcCollector] = None,
         flood: Optional[OpenMeteoFloodCollector] = None,
+        eclipse_clouds: Optional[EclipseCloudsCollector] = None,
         air_quality: Optional[OpenMeteoAirQualityCollector] = None,
         swpc: Optional[NOAASWPCCollector] = None,
         storage: Optional[SQLiteWALStorage] = None,
@@ -521,7 +523,9 @@ class AggregatorService:
         self.aurora = AuroraService(
             self.swpc_ovation, self.swpc_kp_forecast, self.swpc_solar_wind, self.swpc_alerts, self.clouds_for_aurora
         )
-        self.eclipses = EclipseService(self.clouds_for_aurora)  # NASA's bundled catalogue: no request but the clouds
+        # NASA's bundled catalogue: no request but the clouds (the 48 hours of the weather, the ensemble, the past years)
+        self.eclipse_clouds = eclipse_clouds or EclipseCloudsCollector()
+        self.eclipses = EclipseService(self.clouds_for_aurora, self.eclipse_clouds)
         self.meteoalarm = meteoalarm or MeteoAlarmCollector()
         self.meteoalarm_cap = meteoalarm_cap or MeteoAlarmCapCollector()
         self.dwd = dwd or DWDCollector()
@@ -915,6 +919,7 @@ class AggregatorService:
             self.surf,
             self.refmar,
             self.flood,
+            self.eclipse_clouds,
             self.air_quality,
             self.swpc,
             self.swpc_ovation,

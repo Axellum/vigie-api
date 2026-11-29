@@ -106,6 +106,21 @@
       },
       "next_high_tide": {
         "name": "Prochaine pleine mer"
+      },
+      "normal_gap": {
+        "name": "Écart à la normale",
+        "state_attributes": {
+          "verdict": {
+            "name": "Verdict",
+            "state": {
+              "heat_record": "Record de chaleur du mois battu",
+              "cold_record": "Record de froid du mois battu",
+              "above_normal": "Au-dessus de la normale",
+              "below_normal": "Sous la normale",
+              "near_normal": "Dans la normale"
+            }
+          }
+        }
       }
     },
     "binary_sensor": {

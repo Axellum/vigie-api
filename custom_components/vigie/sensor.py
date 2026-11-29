@@ -1,7 +1,7 @@
 """The maximum level of the official warnings that cover the place, the strongest earthquake near it (a layer of its own), and the
 experimental, unofficial pre-alert for Turkey when its option is ticked. With the weather of the place, the rain of the next hour,
-the strongest gust and the next high tide; and two sensors in the format of Météo-France's integration, for the cards of others
-(ADR 0046)."""
+the strongest gust, the next high tide and the gap of the day's forecast maximum to the normal of the month; and two sensors in the
+format of Météo-France's integration, for the cards of others (ADR 0046)."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from datetime import datetime
 from typing import Any
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
-from homeassistant.const import UnitOfPrecipitationDepth, UnitOfSpeed
+from homeassistant.const import UnitOfPrecipitationDepth, UnitOfSpeed, UnitOfTemperature
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
@@ -19,6 +19,7 @@ from .coordinator import VigieConfigEntry, VigieCoordinator, VigiePrealertCoordi
 from .entity import VigieEntity, VigiePrealertEntity, VigieQuakeEntity, VigieWeatherDataEntity
 from .meteo_france_format import ALERT_STATES, alert_attributes, alert_state, next_rain_at, one_hour_forecast
 from .models import build_attributes
+from .normal_gap import NormalGap, normal_gap
 from .prealert import build_prealert_attributes
 from .quakes import build_quake_attributes
 from .weather_data import (
@@ -50,6 +51,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: VigieConfigEntry, async_
             VigieNextRainSensor(runtime.weather),
             VigieGustSensor(runtime.weather),
             VigieNextHighTideSensor(runtime.weather),
+            VigieNormalGapSensor(runtime.weather),
         ]
     async_add_entities(entities)
 
@@ -221,6 +223,41 @@ class VigieNextHighTideSensor(VigieWeatherDataEntity, SensorEntity):
     def attribution(self) -> str | None:
         tides = self._tides()
         return _credit(tides.get("attribution")) if tides is not None else None
+
+
+class VigieNormalGapSensor(VigieWeatherDataEntity, SensorEntity):
+    """Today's forecast maximum at the place minus the normal maximum of the month (1991-2020) of the nearest Météo-France station
+    (°C, a temperature difference). France and its overseas territories only: unknown elsewhere, when the normals are not of the
+    month of the day, or when a value is missing. The attribute `verdict` says it in a word, records first (`normal_gap.py`)."""
+
+    _attr_translation_key = "normal_gap"
+    _attr_device_class = SensorDeviceClass.TEMPERATURE_DELTA
+    _attr_native_unit_of_measurement = UnitOfTemperature.CELSIUS
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_suggested_display_precision = 1
+
+    def __init__(self, coordinator: VigieWeatherCoordinator) -> None:
+        super().__init__(coordinator, "normal_gap")
+
+    def _gap(self) -> NormalGap | None:
+        data = self.coordinator.data
+        return normal_gap(data.point, data.normals) if data is not None else None
+
+    @property
+    def native_value(self) -> float | None:
+        gap = self._gap()
+        return gap.gap_c if gap is not None else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """The verdict, the day forecast, the normals, the records of the month with their day, and the station."""
+        gap = self._gap()
+        return gap.attributes if gap is not None else {}
+
+    @property
+    def attribution(self) -> str | None:
+        normals = self.coordinator.data.normals if self.coordinator.data is not None else None
+        return _credit(normals.get("attribution")) if isinstance(normals, dict) else None
 
 
 class VigieMaxLevelSensor(VigieEntity, SensorEntity):

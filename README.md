@@ -86,7 +86,7 @@ words of the issuing services left as they are, the national services listed in 
 | `GET /v1/sky/aurora?lat=&lon=` | The aurora: NOAA SWPC's data as it gives it (OVATION summary, Kp observed and predicted for 3 days, solar wind, geomagnetic messages) and, for a place, **Vigie's own estimate** of the chance to see one hour by hour over the coming night, with its best window (magnetic latitude, Kp, darkness, Moon, forecast clouds; [ADR 0013](docs/decisions/0013-aurora-estimate.md), measured on past nights). Not an official forecast. |
 | `GET /v1/sky/aurora.geojson` | SWPC's OVATION aurora forecast (30 to 90 minutes ahead) as map bands (GeoJSON). |
 | `GET /v1/sky/eclipses?year_from=&year_to=&lat=&lon=` | NASA's solar eclipses (2001 to 2100; by default the next ten years) as NASA states them and, for a place, what it sees of each: contacts, share of the Sun hidden, totality or annularity, computed by Vigie from NASA's Besselian elements and checked against NASA's tables ([the check](docs/measurements/eclipse-2027-08-02.md)). |
-| `GET /v1/sky/eclipses/{date}?lat=&lon=` | One eclipse; for a place, also the Moon on the Sun's disc from the first contact to the last and, within 48 hours, the forecast clouds of the hour of the maximum. |
+| `GET /v1/sky/eclipses/{date}?lat=&lon=` | One eclipse; for a place, also the Moon on the Sun's disc from the first contact to the last and the clouds of the hour of the maximum: the forecast within 48 hours, the ECMWF ensemble within 14 days, the same hours of the last ten years at any date ahead. |
 | `GET /v1/sky/eclipses/{date}.geojson` | Its map (GeoJSON), drawn by Vigie: bands of the share of the Sun hidden, the path of totality or annularity and its central line. |
 | `GET /v1/fires?bbox=w,s,e,n`, `GET /v1/fires/grid` | The active fires seen by NASA FIRMS (VIIRS, NOAA-20 and NOAA-21): the detections of a box as GeoJSON, or counted per cell for small zooms. No key needed (404 only on an instance that turned the source off with `VIGIE_ENABLE_FIRMS=0`). See "Active fires" below. |
 | `GET /v1/tides?lat=&lon=`, `GET /v1/tides/coast?bbox=w,s,e,n` | The tide at a coastal point (heights, high and low waters, ranges, the tide now, an estimated French coefficient), or the tide now along the coasts of a box: **computed by Vigie** from the EOT20 ocean tide model, no provider asked. **Not for navigation.** See "Tides" below. |
@@ -720,8 +720,8 @@ with a message otherwise; the reads always work), and on a public instance they 
 `custom_components/vigie` is a Home Assistant integration that reads these warnings for a place and gives a
 maximum-level sensor, a "warning active" binary sensor and an event entity (`new`, `upgraded`, `ended`) to start
 automations. With its option "Weather of the place and dashboard card" (on by default) it also reads the weather of
-the place and gives a weather entity, the rain of the next hour, the strongest gust of the next hours and the next high
-tide ([ADR 0042](docs/decisions/0042-home-assistant-weather-of-the-place-and-card.md)), and a dashboard card ships with
+the place and gives a weather entity, the rain of the next hour, the strongest gust of the next hours, the next high
+tide and the gap of the day to the normal of the month ([ADR 0042](docs/decisions/0042-home-assistant-weather-of-the-place-and-card.md)), and a dashboard card ships with
 it: the weather, the warnings, the sea and the normals of the place on pages, loaded by Home Assistant with no resource to
 add by hand (ADR 0044). It needs an instance of this API
 that Home Assistant can reach, and nothing else. **To install it: [Install Vigie in Home Assistant](docs/install-home-assistant.md)**,

@@ -215,6 +215,27 @@ class EclipseClouds(BaseModel):
     attribution: str
 
 
+class EclipseCloudOdds(BaseModel):
+    """What many cloud covers of the hour of the maximum say: the members of an ensemble forecast, or the same hours of past years.
+
+    Counted by Vigie from Open-Meteo's answer. A cover of 25 % or less (2 oktas) is counted as clear, 75 % or more as cloudy; whether
+    the Sun shows through thin high clouds is not in the number."""
+
+    basis: Literal["ensemble", "past_years"] = Field(
+        ..., description="ensemble: the 51 members of the ECMWF ensemble forecast; past_years: the ERA5 reanalysis of the same date"
+    )
+    time_utc: int = Field(..., description="The hour (UTC epoch seconds): the nearest whole hour to the maximum")
+    samples: int = Field(..., description="How many cloud covers were counted (members, or hours of the past years)")
+    clear_share: float = Field(..., ge=0.0, le=1.0, description="The share of them at 25 % or less")
+    cloudy_share: float = Field(..., ge=0.0, le=1.0, description="The share of them at 75 % or more")
+    median_pct: float
+    low_pct: float = Field(..., description="The 10th percentile: one in ten is clearer")
+    high_pct: float = Field(..., description="The 90th percentile: one in ten is cloudier")
+    model: str = Field(..., description="The model and how it was read")
+    years: Optional[str] = Field(default=None, description="past_years: the years read, e.g. 2016-2025")
+    attribution: str
+
+
 class EclipseHere(BaseModel):
     """What a place sees of the eclipse, computed by Vigie from NASA's Besselian elements."""
 
@@ -235,16 +256,26 @@ class EclipseHere(BaseModel):
     frames: Optional[list[EclipseFrame]] = Field(default=None, description="The disc from C1 to C4 (only in /v1/sky/eclipses/{date})")
     clouds: Optional[EclipseClouds] = None
     clouds_note: Optional[str] = Field(default=None, description="Why `clouds` is null")
+    clouds_ensemble: Optional[EclipseCloudOdds] = Field(
+        default=None, description="The ensemble forecast of the hour of the maximum, within about 14 days (only in /v1/sky/eclipses/{date})"
+    )
+    clouds_ensemble_note: Optional[str] = Field(default=None, description="Why `clouds_ensemble` is null")
+    clouds_past_years: Optional[EclipseCloudOdds] = Field(
+        default=None, description="The cloud cover of the same hours around the same date in past years (only in /v1/sky/eclipses/{date})"
+    )
+    clouds_past_years_note: Optional[str] = Field(default=None, description="Why `clouds_past_years` is null")
 
 
 class EclipseSummary(BaseModel):
-    """One eclipse of NASA's catalogue, its values as NASA states them."""
+    """One eclipse of NASA's catalogue, its values as NASA states them but the instant of greatest eclipse and delta-T (ADR 0061)."""
 
     id: str = Field(..., description="The date of greatest eclipse, YYYY-MM-DD")
     kind: EclipseKind
     type_code: str = Field(..., description="NASA's type code (https://eclipse.gsfc.nasa.gov/SEcat5/catkey.html)")
     saros: int
-    greatest_utc: float = Field(..., description="The instant of greatest eclipse (UTC epoch seconds)")
+    greatest_utc: float = Field(
+        ..., description="The instant of greatest eclipse (UTC epoch seconds): NASA's instant in TT, on a clock (TT - `tt_minus_utc_s`)"
+    )
     greatest_lat: Optional[float] = None
     greatest_lon: Optional[float] = None
     sun_altitude_deg: Optional[float] = Field(default=None, description="At the place and instant of greatest eclipse")
@@ -252,7 +283,18 @@ class EclipseSummary(BaseModel):
     gamma: float
     path_width_km: Optional[float] = Field(default=None, description="At greatest eclipse; null for a partial eclipse")
     central_duration_s: Optional[float] = Field(default=None, description="On the central line at greatest eclipse")
-    delta_t_s: float = Field(..., description="The delta-T of NASA's elements (an extrapolation for a future date)")
+    delta_t_s: float = Field(
+        ..., description="The delta-T (TT - UT1) Vigie uses: where the Earth has turned, so where the shadow falls; see `delta_t_basis`"
+    )
+    delta_t_basis: Literal["measured", "predicted", "extrapolated", "nasa"] = Field(
+        ...,
+        description="measured or predicted (about a year ahead) by the IERS; extrapolated beyond along a long-term trend (a conjecture "
+        "that grows with the years); nasa: NASA's own value",
+    )
+    delta_t_nasa_s: float = Field(..., description="The delta-T of NASA's page (extrapolated when the page was made)")
+    tt_minus_utc_s: float = Field(
+        ..., description="TT - UTC on the date: 32.184 s and the leap seconds known, none added after (the times on a clock)"
+    )
     elements_source: str = Field(..., description="The NASA page the elements were read from")
     here: Optional[EclipseHere] = None
 
@@ -265,7 +307,8 @@ class EclipseList(BaseModel):
     year_to: int
     eclipses: list[EclipseSummary] = Field(default_factory=list)
     derived: list[str] = Field(
-        default_factory=lambda: ["eclipses.here"], description="The fields computed by Vigie: everything else is NASA's"
+        default_factory=lambda: ["eclipses.here", "eclipses.greatest_utc", "eclipses.delta_t_s"],
+        description="The fields computed by Vigie: everything else is NASA's",
     )
     attribution: str
 
@@ -275,7 +318,8 @@ class EclipseDetail(EclipseSummary):
 
     generated_utc: int
     derived: list[str] = Field(
-        default_factory=lambda: ["here"], description="The fields computed by Vigie: everything else is NASA's (and the weather source's)"
+        default_factory=lambda: ["here", "greatest_utc", "delta_t_s"],
+        description="The fields computed by Vigie: everything else is NASA's (and the weather source's)",
     )
     attribution: str
 

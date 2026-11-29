@@ -178,6 +178,7 @@ REPLAY_ROUTES = {
     "/v1/forest-fire": "forestfire_biarritz_2026-11-22.json",
     "/v1/pollen-index": "pollenindex_biarritz_2026-11-29.json",
     "/v1/soil-moisture": "soilmoisture_biarritz_2026-11-29.json",
+    "/v1/climate/recent": "climaterecent_biarritz_2026-11-29.json",
     "/v1/avalanches": "avalanches_chamonix_2026-11-27.json",
     # The Map page of the card: every spot's verdicts and hour.
     "/v1/activities/overview": "activitiesoverview_2026-11-28.json",

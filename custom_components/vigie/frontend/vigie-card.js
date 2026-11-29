@@ -187,6 +187,8 @@ const TEXT = {
     gusts_kmh: 'Rafales, en km/h', measured_lbl: 'mesuré {v}', forecast_lbl: 'prévu {v}', record_lbl: 'record {v} ({y})',
     forecast_src: 'prévu : {src}', measured_wind: 'Vent mesuré', ago: 'il y a {n}&nbsp;min', station: 'Station {n}',
     normal_foot: 'Données : Météo-France (fiches climatologiques, observations) · comparaison calculée par Vigie',
+    st_yesterday: 'Hier', st_ago2: 'Avant-hier', st_day_at: '{d} à {n}', st_rain: '{mm} de pluie', st_dry: 'sec', st_wind: 'vent moyen {v}&nbsp;km/h',
+    st_normal: 'Normale de {month}&nbsp;: {a}° / {b}°', st_doubtful: 'Des mesures en cours de vérification ne sont pas montrées.',
     normal_foot_since: 'Données : Météo-France (fiches climatologiques, records depuis {y}, observations) · comparaison calculée par Vigie',
     heat_record: 'Au-dessus du record de chaleur de {month}', cold_record: 'Sous le record de froid de {month}',
     mostly_night: 'Surtout la nuit&nbsp;: minimum {d}° {where}', mostly_day: 'Surtout le jour&nbsp;: maximum {d}° {where}',
@@ -358,6 +360,8 @@ const TEXT = {
     gusts_kmh: 'Gusts, in km/h', measured_lbl: 'measured {v}', forecast_lbl: 'forecast {v}', record_lbl: 'record {v} ({y})',
     forecast_src: 'forecast: {src}', measured_wind: 'Measured wind', ago: '{n}&nbsp;min ago', station: 'Station {n}',
     normal_foot: 'Data: Météo-France (climate sheets, observations) · comparison computed by Vigie',
+    st_yesterday: 'Yesterday', st_ago2: 'The day before yesterday', st_day_at: '{d} at {n}', st_rain: '{mm} of rain', st_dry: 'dry', st_wind: 'mean wind {v}&nbsp;km/h',
+    st_normal: 'Normal for {month}: {a}° / {b}°', st_doubtful: 'Measures under verification are not shown.',
     normal_foot_since: 'Data: Météo-France (climate sheets, records since {y}, observations) · comparison computed by Vigie',
     heat_record: 'Above the {month} heat record', cold_record: 'Below the {month} cold record',
     mostly_night: 'Mostly at night: minimum {d}° {where}', mostly_day: 'Mostly by day: maximum {d}° {where}',
@@ -2428,14 +2432,17 @@ function pageNormal(c) {
   const since = [hot, cold].map((r) => (typeof r?.since === 'string' ? r.since.slice(0, 4) : '')).find((y) => /^\d{4}$/.test(y));
   const credit = `<div class="pied">${since ? c.t('normal_foot_since', { y: since }) : c.t('normal_foot')}</div>`;
   const parts = (...xs) => xs.filter(Boolean).join(sep());
+  const past = yesterdayBlock(c, c.wide ? Math.floor((c.W - 28) / 2) : c.W);
   if (c.wide) {
     const half = Math.floor((c.W - 28) / 2);
-    return `<div class="grille" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start"><div>${parts(answer, thermoBlock(half, 430))}</div><div>${parts(rainBlock(half), gustBlock(half), windBlock)}</div></div>${credit}`;
+    return `<div class="grille" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start"><div>${parts(answer, thermoBlock(half, 430))}</div><div>${parts(rainBlock(half), gustBlock(half), windBlock, past)}</div></div>${credit}`;
   }
   // On a phone the gusts and the measured wind leave their room to the thermometer, as on the sketch (a gust near its record
   // is still said by the answer). The thermometer is shorter when the answer takes more lines.
-  const h = lines.length + (mostly ? 1 : 0) > 2 ? 270 : 310;
-  return parts(answer, thermoBlock(c.W, h), rainBlock(c.W)) + credit;
+  // What the station measured yesterday goes under the rain, the thermometer shorter by its height. Measured too tall by the card
+  // (`c.squeeze`, see `_render`: a narrower card wraps the answer and the credit on more lines), it is shorter again.
+  const h = Math.max(150, (lines.length + (mostly ? 1 : 0) > 2 ? 270 : 310) - (past ? (c.W < 320 ? 140 : c.W < 360 ? 130 : 90) : 0) - (c.squeeze || 0));
+  return parts(answer, thermoBlock(c.W, h), rainBlock(c.W), past) + credit;
 }
 // "1er nov. 2020" (French), "Nov 1, 2020" (English) of a date of the sheet; its year only when `short`. A year alone (a record of
 // the whole year) stays a year.
@@ -2503,6 +2510,34 @@ function recordRuler(c, w, value, record, label, colour) {
     `<line x1="${r1(X(record))}" y1="7" x2="${r1(X(record))}" y2="29" stroke="${P.t2}" stroke-width="3" stroke-linecap="round"/>` +
     `<text x="${w - 2}" y="42" font-size="12" fill="${P.t3}" text-anchor="end" font-weight="700">${label}</text></svg>`;
 }
+// What the nearest Météo-France station measured yesterday (`climate_recent`, sketch A of the station readings, 2026-11-29): its
+// lowest and highest, its rain and its mean wind in a line, and the normals of the month at that station. Yesterday is published
+// from 11:30 UTC: until then the day before yesterday, said as such; an older day is not shown. A measure Météo-France marks as
+// under verification is left out by the API (null) and named: a line says some are not shown.
+function yesterdayBlock(c, w) {
+  const R = c.data?.climate_recent, P = c.P, days = Array.isArray(R?.days) ? R.days : [];
+  if (R?.status !== 'available' || !days.length) return '';
+  const d = days[days.length - 1], ago = d?.date === c.dayKey(c.now - 86400) ? 1 : d?.date === c.dayKey(c.now - 2 * 86400) ? 2 : 0;
+  if (!ago || !(num(d.tmin_c) || num(d.tmax_c))) return '';
+  const name = stationPlace(R.station?.name), word = c.t(ago === 1 ? 'st_yesterday' : 'st_ago2');
+  const temp = (v) => (num(v) ? `<span style="color:${tempColour(P, v)}">${c.fmt(v)}°</span>` : '–');
+  const said = [num(d.rain_mm) ? (d.rain_mm >= 0.1 ? c.t('st_rain', { mm: mmText(c, d.rain_mm) }) : c.t('st_dry')) : '',
+    num(d.wind_mean_ms) ? c.t('st_wind', { v: c.fmt(d.wind_mean_ms * 3.6) }) : ''].filter(Boolean).join(' · ');
+  const N = R.normals_month, normal = num(N?.tmin_mean_c) && num(N?.tmax_mean_c) && num(N?.month)
+    ? c.t('st_normal', { month: c.monthName(N.month), a: c.fmt(N.tmin_mean_c), b: c.fmt(N.tmax_mean_c) }) : '';
+  const notes = [normal, Array.isArray(d.doubtful) && d.doubtful.length ? c.t('st_doubtful') : ''].filter(Boolean).join(' ');
+  // In a narrow column the distance of the station is left out, so that its name keeps to one line.
+  return title(c, 'thermo', name ? c.t('st_day_at', { d: word, n: esc(name) }) : word, num(R.station?.distance_km) && w >= 330 ? c.t('station_at', { km: c.fmt(R.station.distance_km, 1) }) : '') +
+    `<div class="hier"><b>${temp(d.tmin_c)} / ${temp(d.tmax_c)}</b>${said ? `<span>${said}</span>` : ''}</div>` +
+    (notes ? `<div class="t3" style="font-size:13px;margin-top:4px">${notes}</div>` : '');
+}
+// The name of a Météo-France station as its files write it ("HOUCHES (LES) (74)") said as a place: "Les Houches" (the casing of
+// mfStationName, without the department and with the article first).
+const stationPlace = (s) => {
+  if (typeof s !== 'string' || !s.trim()) return '';
+  const bare = s.trim().replace(/\s*\((\d{2,3}|2[AB])\)$/i, ''), m = bare.match(/^(.*?)\s*\((LE|LA|LES|L')\)$/i);
+  return mfStationName(m ? `${m[2]}${m[2].endsWith("'") ? '' : ' '}${m[1]}` : bare);
+};
 const titleCase = (s) => String(s).toLowerCase().replace(/(^|[\s-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
 function gustRuler(c, w, forecast, measured, record, recordDate) {
   const P = c.P, fs = 12, top = Math.max(60, ...[forecast, measured, record].filter(num)) * 1.1, X = (v) => 6 + (v / top) * (w - 12), id = `q${Math.random().toString(36).slice(2, 8)}`;
@@ -3156,6 +3191,9 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .tuile .tb{flex:1 1 auto;display:flex;flex-direction:column;gap:3px;min-width:60px;container-type:inline-size}
 .tuile .bars{height:30px;display:flex;align-items:flex-end;gap:4px}
 .tuile .bars i,.bars5 i{flex:1 1 0;border-radius:3px;display:block}
+.hier{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px}
+.hier b{font-size:24px;font-weight:700}
+.hier span{font-size:15px;color:var(--vc-t2)}
 .q6{display:flex;flex-direction:column;gap:3px;padding:0 2px;box-sizing:border-box;flex:none}
 .q6 .qh{display:flex;justify-content:space-between;gap:8px;font-size:11px;color:var(--vc-t3);font-weight:500;white-space:nowrap}
 .q6 .qb{display:flex;align-items:flex-end;gap:2px;height:16px}
@@ -5436,6 +5474,14 @@ class VigieCard extends HTMLElement {
       if (over <= 0) break;
       c.squeeze = (c.squeeze || 0) + over;
       try { page.innerHTML = pageSea(c); } catch (err) { console.error('Vigie card:', err); break; }
+    }
+    // The Normal? page on a phone's card: its thermometer gives back what the page is over (13 px at 300 px in French, without the
+    // line of yesterday, seen on 2026-11-29).
+    for (let i = 0; i < 3 && this._page === 'normal' && !c.wide; i++) {
+      const over = page.scrollHeight - page.clientHeight;
+      if (over <= 0) break;
+      c.squeeze = (c.squeeze || 0) + over;
+      try { page.innerHTML = pageNormal(c); } catch (err) { console.error('Vigie card:', err); break; }
     }
   }
 }

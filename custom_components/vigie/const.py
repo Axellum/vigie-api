@@ -68,6 +68,8 @@ FOREST_FIRE_REFRESH: Final = timedelta(hours=1)
 # the soil of Météo-France: once a day, the day before.
 POLLEN_INDEX_REFRESH: Final = timedelta(hours=1)
 SOIL_MOISTURE_REFRESH: Final = timedelta(hours=3)
+# What a Météo-France station measured yesterday: published once a day, from 11:30 UTC.
+CLIMATE_RECENT_REFRESH: Final = timedelta(hours=3)
 # The gases of the stranded sargassum: Madininair's bulletin, once a day at noon in Martinique (the day before until then).
 SARGASSUM_GASES_REFRESH: Final = timedelta(hours=1)
 # The profile asked of `/v1/point` (its full answer, not the compact one of the screens, and the sea when there is one).
@@ -115,6 +117,7 @@ SPOTS_KEEP: Final = timedelta(days=7)
 FOREST_FIRE_KEEP: Final = timedelta(hours=6)
 POLLEN_INDEX_KEEP: Final = timedelta(hours=6)
 SOIL_MOISTURE_KEEP: Final = timedelta(hours=24)
+CLIMATE_RECENT_KEEP: Final = timedelta(hours=24)
 SARGASSUM_GASES_KEEP: Final = timedelta(hours=30)
 ACTIVITIES_KEEP: Final = timedelta(hours=3)
 MAP_KEEP: Final = ACTIVITIES_KEEP

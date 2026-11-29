@@ -22,8 +22,8 @@ API (`GET /v1/vigilances`, see [the README](../README.md#official-weather-warnin
   earthquake** sensor and an **earthquake** event entity that fires `new_earthquake` once per earthquake. They are not
   official warnings and never change the three entities above;
 - and, with the option **Weather of the place and dashboard card** (on by default), the **weather** of the place
-  (`GET /v1/point`, a weather entity) and three sensors: **rain in the next hour**, **strongest gust of the next hours** and
-  **next high tide**. The same option feeds the **dashboard card** that ships with the integration (below, ["The dashboard
+  (`GET /v1/point`, a weather entity) and four sensors: **rain in the next hour**, **strongest gust of the next hours**,
+  **next high tide** and **gap to the normal**. The same option feeds the **dashboard card** that ships with the integration (below, ["The dashboard
   card"](#the-dashboard-card), [ADR 0042](decisions/0042-home-assistant-weather-of-the-place-and-card.md)).
 
 It needs no screen, no key and no package beyond what Home Assistant ships. It does not issue anything: it reads the public
@@ -82,7 +82,7 @@ own. The same address and the same place (to about 11 m) is refused as already c
 | River radius | 5 km (1 to 50) | In France, how far from the place a river section (Vigicrues) still counts. The API's own default is 5 and its maximum 50. |
 | Earthquake radius | 300 km (10 to 3000) | How far from the place an earthquake counts. This value is a setting, not a measure of danger: a strong earthquake far away can be felt, a small one nearby may not be. |
 | Earthquake minimum magnitude | 4.5 (4.5 to 9) | The smallest magnitude shown and announced. The feeds the API reads list nothing below 4.5. |
-| Weather of the place and dashboard card | on | Adds the weather entity and the three sensors of "Weather of the place" below, the *Next rain* sensor, and the data of the dashboard card. Untick it to keep the warnings and the earthquakes only: the weather routes are then not read at all. |
+| Weather of the place and dashboard card | on | Adds the weather entity and the four sensors of "Weather of the place" below, the *Next rain* sensor, and the data of the dashboard card. Untick it to keep the warnings and the earthquakes only: the weather routes are then not read at all. |
 | Experimental pre-alert for Turkey (unofficial) | off | **A test, being improved, not an official warning.** Adds the sensor below for a place in Turkey, read from an instance that runs the pre-alert (`VIGIE_PREALERT_TR=1`; the public instance may or may not). |
 
 Changing an option reloads the entry. **Reconfigure** (the three dots of the entry) changes the address, the place or
@@ -94,8 +94,9 @@ built from the translated names: with an entry named "Vigie Home" and English, `
 `sensor.vigie_home_strongest_earthquake` and `event.vigie_home_earthquake` (in French: `..._niveau_maximal`,
 `..._vigilance_active`, `..._vigilance`, `..._vigilance_meteo`, `..._seisme_le_plus_fort`, `..._seisme`). With the weather
 option: `weather.vigie_home` (named after the entry), `sensor.vigie_home_rain_in_the_next_hour`, `sensor.vigie_home_next_rain`,
-`sensor.vigie_home_strongest_gust_next_hours` and `sensor.vigie_home_next_high_tide` (in French: `..._pluie_dans_l_heure`,
-`..._prochaine_pluie`, `..._rafale_la_plus_forte_prochaines_heures`, `..._prochaine_pleine_mer`).
+`sensor.vigie_home_strongest_gust_next_hours`, `sensor.vigie_home_next_high_tide` and `sensor.vigie_home_gap_to_the_normal` (in
+French: `..._pluie_dans_l_heure`, `..._prochaine_pluie`, `..._rafale_la_plus_forte_prochaines_heures`, `..._prochaine_pleine_mer`,
+`..._ecart_a_la_normale`).
 
 ## Entities
 
@@ -241,7 +242,7 @@ attributes: `experimental` (true), `official` (false), `notice`, `province`, `pr
 instance does not run the pre-alert (404) or the place is not in Turkey (422). It reads the instance every 30 minutes (two
 runs a day) and never changes the warning entities. Its entity id ends in `_pre_alert_experimental_unofficial`.
 
-### Weather of the place (weather entity and three sensors, only when its option is ticked)
+### Weather of the place (weather entity and four sensors, only when its option is ticked)
 
 The values are those of `GET /v1/point` as the instance gives them: in France the models of Météo-France (AROME, ARPEGE, AROME
 Outre-mer), elsewhere Open-Meteo, said by the standard `attribution` attribute. A value the answer does not give is unknown,
@@ -271,13 +272,25 @@ hours (`/v1/tides` and `/v1/climate/normals`; their 404, inland or outside Franc
   `short_term`) and `horizon_minutes`. Unknown when neither gives a gust: it is never made from the mean wind.
 - **Next high tide** (a time): the next high water of `/v1/tides`, its `height_m`, the next low water and its height, and the
   credit of the tide model. Unknown inland.
+- **Gap to the normal** (°C, a temperature difference): today's forecast maximum at the place minus the normal maximum of the
+  month (1991-2020) of the nearest Météo-France station (`/v1/climate/normals`, read twice a day). Attribute `verdict`, the same
+  judgement as the Meridien screen: `heat_record` (forecast maximum above the heat record of the month) or `cold_record`
+  (forecast minimum below the cold record), only for a station that still measures; otherwise `near_normal` under 1 °C,
+  `above_normal` or `below_normal`. The other attributes: `forecast_max_c`, `forecast_min_c`, `normal_max_c`, `normal_min_c`,
+  `min_gap_c`, `mean_gap_c` (the mean of the two gaps, the rule of the card's Normal? page), `heat_record_c` and
+  `heat_record_date`, `cold_record_c` and `cold_record_date`, `forecast_rain_mm` (the rain forecast for the day), `rain_record_mm` and
+  `rain_record_date` (the record of rain in one day of the month), `month`, `station`, `station_distance_km`, `station_altitude_m`,
+  `station_active`, `sheet_edited`. The sheets give the normals and records of a **month**, never of a day; a station at
+  another altitude than the place can differ by several degrees. Unknown outside France and its overseas territories, the day
+  the month changes until the normals are read again, and when a value is missing (never 0).
 
 In France and its overseas territories (where the normals answer), the entry also reads the wind measured now by the nearest
 Météo-France station (`/v1/stations/wind`, in a box of 0.3° on each side of the place, some 30 km) and, every hour, the forest fire
 danger of the department (`/v1/forest-fire`, Météo-France, June to September) and the pollen index of the commune (`/v1/pollen-index`,
 Atmo France), and every 3 hours the moisture of the soil (`/v1/soil-moisture`, Météo-France): in metropolitan France and Corsica only,
-the instance answering "not covered" elsewhere. Every hour too, the gases of the stranded sargassum (`/v1/sargassum/gases`,
-Madininair's bulletin of each day at noon): in Martinique only, "not covered" elsewhere. That measure, those answers, the normals and the verdicts of a
+the instance answering "not covered" elsewhere; every 3 hours too, what the nearest Météo-France station measured yesterday
+(`/v1/climate/recent?days=1`). Every hour too, the gases of the stranded sargassum (`/v1/sargassum/gases`, Madininair's
+bulletin of each day at noon): in Martinique only, "not covered" elsewhere. That measure, those answers, the normals and the verdicts of a
 spot (`/v1/activities/{spot_id}`, read only when a card asks for a spot within 60 km, and kept 30 minutes) go to the dashboard
 card, not to entities: they are too large for the attributes of a state.
 
@@ -468,7 +481,7 @@ Assistant, like the rest of the card, and the hours of the night show the moon.
 | Sea | The beaches kept (a star on the Map page or in the tab of the beach shown, or ticked in the editor), as chips (else the spot of `spot`); for the one shown: the tide (rising or falling, the next high or low water, in France the estimated coefficient) and the temperature of the water; the waves and the state of the sea, the swell and the wind (onshore or offshore) of the hour; on the ocean beaches from Charente-Maritime to the Basque Country, when the current of the baïnes is the strongest (three hours each side of low water, the rule of the Vigie site); in France the class of the water of the nearest monitored bathing site and whether the beach is lifeguarded in season; the sunset or sunrise on the tiles left; what the sea of the hour is made of (the primary and secondary swell and the wind sea, each with its height, period and direction, on a rose whose lines are as long as they are high; the wind sea drawn along the wind, the model giving it no direction; the likely highest wave, 1.86 times the waves; on a phone it stands in for the verdicts when the waves or the swell tile is touched, and its head goes back, so that the page does not scroll; on a wide card it is at the top of the right column); the verdicts for surf, kite, boat and shore fishing with their best slot or their reason, hour by hour over 24 hours; the tide of 24 hours; the waves, their period and the wind every 3 hours. Without a beach answer, the tide of the place, its sea and the verdicts of its spot. | Near the coast |
 | Map | Every spot of the instance on a map, coloured by the verdict of the activity chosen (surf, kite, boat or shore fishing: the best of the daylight hours of the next 24, in the blues of the website), one in each zone of the map: the kept beaches first, then the best verdicts, the others closer in; the 12 best of them with the figure of their hour (the swell and its period, the wind, or the stage of the tide) and the arrow of the tide; closer in, the bathing sites, then the ports, slipways, anchorages and dive sites of the French coast. A tap opens a sheet: for a spot, its four verdicts, its hour, a star that keeps it among the beaches of the Sea page (6 at most, shared by every screen) and a button to its Sea page; for a place, its kind, the town nearby and the class of its water. The button at the top left shows the layers: **the weather of the towns**, on at first, draws a pill for each town the background names in view, as on the website's home map (the sky and the temperature in its colour, a drop and the millimetres when rain is due within 3 hours, the gust when the wind blows hard), with a bar for the moment shown (now, in 3, 6 and 9 hours, tomorrow at 8 and 14 h, the two days after: the highest and the lowest); a tap on a pill opens the town's sheet (now, the rain of the hour, the next six hours, the day). **The forecast wind** (trails that move with it, from the instance's images of the hour) and **the wind measured** (a badge for each station and buoy, in the colour of its mean, with its gust; a tap opens its sheet), both off at first, with a legend under the map. **The rain radar**, off at first: the last 35 minutes of the Météo-France radars over France and the French overseas areas, with a button that plays them, a slider and its legend. The choice is kept by each screen. One finger scrolls the dashboard, two move the map. The background is the website's (OpenFreeMap, dark or light with Home Assistant's theme): it needs WebGL2 and the Internet, and says so when it cannot draw. | Everywhere |
 | Mountain | The stations chosen in the editor, as chips; for the one shown: a sentence (the next snow or rain of the 24 hours at the top, down to the base or not, then the next fine day), the avalanche danger, the freezing level now and where it goes over 3 days, the next fresh snow at the top; the snow on the ground from the top down to the base (Météo-France's snow model every 300 m, flat ground, and the newest measure of the nearest snow station, in blue at its altitude; French massifs of the avalanche bulletins only); the avalanche bulletin in force (its levels by altitude, the aspects of its problems on a rose, the problems, the trend or what comes next, the link to the official bulletin); the next 24 hours at the top and at the base (two temperature curves around 0°, the precipitation in white for snow and blue for rain, split when it snows up high and rains down low: estimated from the temperature of the hour, the page says so); the next 7 days at the top (fresh snow, highest and lowest, wind). | With a station; the bulletins where Vigie relays one (French massifs, Switzerland, Tyrol) |
-| Normal? | A thermometer of the month at the nearest Météo-France station: its cold and heat records of the month with their day, the normals, and today's lowest and highest against them; the rain of the day against the record of rain in one day. Wider, also the forecast gusts against their record and the wind measured now nearby. The sheets give the records of a month, not of a day. | France |
+| Normal? | A thermometer of the month at the nearest Météo-France station: its cold and heat records of the month with their day, the normals, and today's lowest and highest against them; the rain of the day against the record of rain in one day. Wider, also the forecast gusts against their record and the wind measured now nearby. The sheets give the records of a month, not of a day. Under it, in a line, what the nearest Météo-France station measured yesterday (lowest and highest, rain, mean wind, and the normals of the month there; the day before yesterday until Météo-France publishes yesterday, from 11:30 UTC). | France |
 
 **The lines of the season** are shown only when there is something to say, the strongest first, each with its source and
 official page:
@@ -526,7 +539,7 @@ rhythm allows (see "Calls to the providers" in the README).
 The weather of the place has no push: it is read every 10 minutes. With its option ticked, one place costs the instance about
 144 reads of `/v1/point` a day, 144 of `/v1/stations/wind` in France, 24 of `/v1/forest-fire`, of `/v1/pollen-index` and of
 `/v1/sargassum/gases` and 8 of
-`/v1/soil-moisture` in France, 4 of `/v1/tides`, 2 of
+`/v1/soil-moisture` and of `/v1/climate/recent` in France, 4 of `/v1/tides`, 2 of
 `/v1/climate/normals`, 1 of `/v1/surf/spots`, and at most 48 of `/v1/activities` per spot a card shows (ADR 0042); a beach a
 card shows on its Sea page adds at most 48 reads of `/v1/surf/spots/{spot_id}` and of `/v1/point`, and 1 of `/v1/sea/places`. These answers are cached by the instance too.
 
@@ -553,7 +566,7 @@ Invoke-RestMethod -Method Post "http://<PC address>:8099/fake/remove?phenomenon=
 At the next poll (up to the interval; lower it to 1 minute in the options) the sensor goes to yellow and the event entity
 fires `new`, then `upgraded` (with `previous_level`), then `ended`. (`tests_ha/test_fake_instance.py` plays exactly this
 over real HTTP.) Delete the entry when done. The fake instance has no
-authentication: run it on a trusted network. It does not serve the weather: for its entry, the weather entity and its three
+authentication: run it on a trusted network. It does not serve the weather: for its entry, the weather entity and its
 sensors stay unavailable (or untick the option), and the warnings work as described.
 
 **To see the card without the public instance**, start it with `--replay tests_ha/fixtures`: it then also serves the weather
