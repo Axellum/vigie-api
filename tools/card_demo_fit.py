@@ -1,4 +1,4 @@
-"""Check that the home and Sea pages of the dashboard card fit the card at every width it takes, on the answers of the online demo.
+"""Check that the home, Sea and Normal? pages of the dashboard card fit the card at every width it takes, on the answers of the online demo.
 
     python tools/build_card_demo.py _site
     python tools/card_demo_fit.py _site --out fit-captures
@@ -17,7 +17,8 @@ wide (the widget of the Windows app is 300 px, a phone 340 to 400, a column of a
 A place whose card has beaches (Biarritz) then shows its Sea page, each beach in its tab, from 340 to 720 px (on a phone also with
 what the sea is made of in place of the activities, `+` in the report), judged the same way,
 and a text cut by its ellipsis measured by a Range, to the fraction of a pixel (`CUT`). With two beaches, the row of their tabs
-made it scroll on a phone's card, and words of its tiles were cut (seen on 2026-11-27).
+made it scroll on a phone's card, and words of its tiles were cut (seen on 2026-11-27). The Normal? page (the thermometer of
+the month, sketch D of 2026-11-29) is judged the same way from 340 to 720 px, at the places that have a Météo-France station.
 
 Home Assistant draws its cards in Roboto, and so does the demo: it serves the files of Home Assistant's frontend
 (`demo/fonts/roboto/`), a Roboto installed on the machine first, as Home Assistant does. Without either, a browser draws the card
@@ -286,6 +287,16 @@ def main(argv: list[str] | None = None) -> int:
                                 marks.append(mark)
                             row.append(f"{width}:{'/'.join(marks)}")
                         print(f"{place} {lang} sea ({beaches} beaches): {' '.join(row)}")
+                    # The Normal? page (the thermometer of the month), where Météo-France has a station: from a phone's card up.
+                    if card.evaluate("(c) => (c._visible || []).includes('normal')"):
+                        card.evaluate("(c) => c._go('normal')")
+                        row = []
+                        for width in (w for w in WIDTHS if w >= SEA_FROM):
+                            set_width(page, width)
+                            found = [] if card.evaluate("(c) => c._page") == "normal" else ["not the Normal? page"]
+                            label = f"{place}_{lang}_normal_{width}"
+                            row.append(f"{width}:{judge(page, width, label, found, args.out, problems, by_range=True)}")
+                        print(f"{place} {lang} normal: {' '.join(row)}")
                     problems += [f"{place}_{lang}: the browser logged {e}" for e in errors]
                     page.close()
             browser.close()
@@ -298,7 +309,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     print(
         f"\nThe home page fits the card at {len(WIDTHS)} widths, for {len(PLACES)} places, in {len(LANGS)} languages;"
-        " so does the Sea page of each beach of the demo, from a phone's card up."
+        " so do the Sea page of each beach of the demo and the Normal? page of its places in France, from a phone's card up."
     )
     return 0
 
