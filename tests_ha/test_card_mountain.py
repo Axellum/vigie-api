@@ -204,3 +204,20 @@ def test_the_tiles_drawn_again_on_two_rows_when_a_word_is_cut() -> None:
 def test_a_wide_bar_drops_its_icons_before_its_names() -> None:
     names = render(station(), width=1144)["names"]
     assert "<span>Montagne</span>" in names and "<svg" not in names and "aria-label" not in names
+
+
+def test_the_snow_on_the_ground_from_the_top_down_with_the_station_on_its_row() -> None:
+    """Sketch B of 2026-11-29: one bar per level of the model, the measured depth in blue at its altitude, the sources under it."""
+    page = text(render({**station(), "snow": recorded("snow_chamonix_2026-11-29.json")})["page"])
+    assert "Neige au sol · du pied au sommet" in page
+    words = page[page.index("Neige au sol") :]  # the station's altitudes are also in its title
+    assert words.index("2 400 m") < words.index("1 850 m") < words.index("1 800 m") < words.index("1 350 m")
+    assert "1,25 m" in words and "mesuré : 1,45 m" in words and "25 cm" in words
+    assert "massif Mont-Blanc" in words and "la hauteur est interpolée" in words and "LA FLEGERE" in words
+    assert page.index("Neige au sol") < page.index("Bulletin d’avalanches")
+
+
+def test_no_snow_block_without_an_answer_or_outside_the_massifs() -> None:
+    assert "Neige au sol" not in text(render(station())["page"])
+    outside = {"status": "outside_coverage", "levels": [], "station": None, "attribution": "x"}
+    assert "Neige au sol" not in text(render({**station(), "snow": outside})["page"])

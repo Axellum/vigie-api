@@ -87,6 +87,7 @@ from app.collectors.meteoalarm import (  # noqa: E402
     parse_cap,
     parse_feed,
 )
+from app.collectors.meteofrance_snow import MeteoFranceNivoCollector, MeteoFranceSnowModelCollector  # noqa: E402
 from app.collectors.metservice import COLOUR_PARAMETER as METSERVICE_COLOUR  # noqa: E402
 from app.collectors.metservice import EVENTS as METSERVICE_EVENTS  # noqa: E402
 from app.collectors.metservice import MetServiceCollector  # noqa: E402
@@ -600,6 +601,22 @@ async def check_euregio_avalanche(client: httpx.AsyncClient) -> Result:
     return Result("euregio_avalanche", "ok", f"{len(feed.bulletins)} bulletins parsed ({active} active now)")
 
 
+async def check_meteofrance_snow_model(client: httpx.AsyncClient) -> Result:
+    """Météo-France's snow model (data.gouv.fr): the yearly file must give the newest day of flat ground for some massifs."""
+    day = (await MeteoFranceSnowModelCollector()._collect(client)).value
+    levels = sum(len(depths) for depths in day.depths.values())
+    return Result("meteofrance_snow_model", "ok", f"day {day.date}: {len(day.depths)} massifs, {levels} levels of flat ground")
+
+
+async def check_meteofrance_nivo(client: httpx.AsyncClient) -> Result:
+    """Météo-France's snow stations (data.gouv.fr): the yearly file must give stations with a depth (few out of season)."""
+    stations = (await MeteoFranceNivoCollector()._collect(client)).value
+    if not stations:
+        return Result("meteofrance_nivo", "FAIL", "the file has no station with a depth that can be read")
+    newest = max(stations, key=lambda station: station.observed_utc)
+    when = datetime.fromtimestamp(newest.observed_utc, tz=timezone.utc).strftime("%Y-%m-%d %H:%M")
+    return Result("meteofrance_nivo", "ok", f"{len(stations)} stations with a depth, the newest measure {when} UTC")
+
 async def check_tsunami(client: httpx.AsyncClient) -> Result:
     """Tsunami warning centres: the list of the latest bulletins and the CAP of the newest one must be read, and so must the events in force."""
     collector = TsunamiCollector()
@@ -955,6 +972,8 @@ CHECKS: dict[str, Check] = {
     "vigieau": check_vigieau,
     "slf_avalanche": check_slf_avalanche,
     "euregio_avalanche": check_euregio_avalanche,
+    "meteofrance_snow_model": check_meteofrance_snow_model,
+    "meteofrance_nivo": check_meteofrance_nivo,
     "tsunami_warning_centers": check_tsunami,
     "nhc_storms": check_nhc,
     "wmo_swic_registry": check_wmo_swic_registry,

@@ -110,6 +110,11 @@ const TEXT = {
     mtn_24h: '24&nbsp;h · en haut et en bas', mtn_top: 'en haut', mtn_base: 'en bas', snow_word: 'neige', rain_word: 'pluie',
     mtn_phase_note: 'Neige ou pluie estimée d’après la température de l’heure.', mtn_days: '{n} jours · en haut', mtn_days_legend: 'neige fraîche · max / min · vent',
     mtn_days_legend_nosnow: 'max / min · vent',
+    snow_ground: 'Neige au sol · du pied au sommet', snow_none_here: 'pas de neige', snow_measured: 'mesuré&nbsp;: {v}',
+    snow_day0: 'aujourd’hui', snow_day1: 'hier',
+    snow_note: 'Barres : modèle de Météo-France pour le massif {m}, terrain plat ({d}).',
+    snow_note_between: 'Entre deux paliers de 300&nbsp;m, la hauteur est interpolée.',
+    snow_note_station: 'En bleu : hauteur mesurée {w} par le poste {n}.',
     mtn_old: 'L’instance Vigie ne donne pas encore la météo à l’altitude choisie : la page Montagne attend sa mise à jour.',
     loading: 'Chargement…', not_found: 'Aucune entrée Vigie chargée dans Home Assistant.',
     weather_off: 'L’option « Météo du lieu et carte du tableau de bord » de cette entrée est décochée.',
@@ -230,6 +235,11 @@ const TEXT = {
     mtn_24h: '24&nbsp;h · top and base', mtn_top: 'top', mtn_base: 'base', snow_word: 'snow', rain_word: 'rain',
     mtn_phase_note: 'Snow or rain estimated from the temperature of the hour.', mtn_days: '{n} days · top', mtn_days_legend: 'fresh snow · high / low · wind',
     mtn_days_legend_nosnow: 'high / low · wind',
+    snow_ground: 'Snow on the ground · base to top', snow_none_here: 'no snow', snow_measured: 'measured: {v}',
+    snow_day0: 'today', snow_day1: 'yesterday',
+    snow_note: 'Bars: Météo-France’s model for the {m} massif, flat ground ({d}).',
+    snow_note_between: 'Between two 300&nbsp;m levels, the depth is interpolated.',
+    snow_note_station: 'In blue: depth measured {w} by the {n} station.',
     mtn_old: 'The Vigie instance does not give the weather at a chosen altitude yet: the Mountain page waits for its update.',
     loading: 'Loading…', not_found: 'No Vigie entry is loaded in Home Assistant.',
     weather_off: 'The option “Weather of the place and dashboard card” of this entry is unticked.',
@@ -2296,6 +2306,46 @@ function mountainDays(c, top, w) {
     `<div class="mjs" style="grid-template-columns:repeat(${list.length},minmax(0,1fr))">${cellsHtml}</div></div>`;
 }
 
+// The snow on the ground from the top down (ADR 0053): one bar per level of Météo-France's snow model, the base and the top included,
+// and the nearest snow station that measured on a row of its own, in blue, at its place among the altitudes.
+const snowDepth = (c, cm) => (cm >= 100 ? `${c.fmt(cm / 100, 2)}&nbsp;m` : `${c.fmt(cm)}&nbsp;cm`);
+function snowDayWord(c, ts) {
+  const d = Math.round((Date.parse(`${c.dayKey(c.now)}T00:00:00Z`) - Date.parse(`${c.dayKey(ts)}T00:00:00Z`)) / 86400000);
+  return d === 0 ? c.t('snow_day0') : d === 1 ? c.t('snow_day1') : dateWord(c, new Date(ts * 1000).toISOString());
+}
+function snowBlock(c, N, w) {
+  const L = Array.isArray(N?.levels) ? N.levels.filter((l) => l && num(l.elevation_m) && num(l.depth_cm)) : [];
+  if (N?.status !== 'available' || L.length < 2 || !/^\d{4}-\d{2}-\d{2}$/.test(N.model_date || '')) return '';
+  const P = c.P, S = N.station && num(N.station.elevation_m) && num(N.station.depth_cm) ? N.station : null;
+  const rows = L.map((l) => ({ ...l, measured: false }));
+  if (S) {
+    const at = rows.findIndex((r) => r.elevation_m < S.elevation_m);
+    rows.splice(at < 0 ? rows.length : at, 0, { elevation_m: S.elevation_m, depth_cm: S.depth_cm, measured: true });
+  }
+  const rowH = 26, pad = 10, labW = 66, right = 92, W = Math.max(240, Math.round(w)), H = pad * 2 + rowH * (rows.length - 1);
+  const max = Math.max(...rows.map((r) => r.depth_cm), 1), x = (cm) => labW + (cm / max) * (W - labW - right);
+  let g = '';
+  rows.forEach((r, i) => {
+    const y = pad + i * rowH, col = r.measured ? P.pluie : P.icon.neige, words = r.measured ? c.t('snow_measured', { v: snowDepth(c, r.depth_cm) }) : snowDepth(c, r.depth_cm);
+    g += `<line x1="${labW}" x2="${W - 4}" y1="${y}" y2="${y}" stroke="${P.filet}" stroke-width="1"/>` +
+      `<text x="${labW - 8}" y="${y + 4}" font-size="11" fill="${r.measured ? P.pluie : P.t2}" text-anchor="end">${metres(c, r.elevation_m)}</text>`;
+    if (r.depth_cm > 0) {
+      g += `<rect x="${labW}" y="${y - 7}" width="${r1(Math.max(3, x(r.depth_cm) - labW))}" height="14" rx="4" fill="${col}"/>` +
+        `<text x="${r1(x(r.depth_cm) + 6)}" y="${y + 4}" font-size="12" font-weight="700" fill="${r.measured ? P.pluie : P.texte}">${words}</text>`;
+    } else {
+      g += r.measured ? `<circle cx="${labW + 6}" cy="${y}" r="5" fill="${P.pluie}"/><text x="${labW + 16}" y="${y + 4}" font-size="12" font-weight="700" fill="${P.pluie}">${words}</text>`
+        : `<text x="${labW + 4}" y="${y + 4}" font-size="12" fill="${P.t4}">${c.t('snow_none_here')}</text>`;
+    }
+  });
+  const day = Date.parse(`${N.model_date}T12:00:00Z`) / 1000, when = snowDayWord(c, day);
+  const notes = [c.t('snow_note', { m: esc(N.massif?.name || '–'), d: when })];
+  if (L.some((l) => l.interpolated)) notes.push(c.t('snow_note_between'));
+  if (S && num(S.observed_utc)) notes.push(c.t('snow_note_station', { w: `${snowDayWord(c, S.observed_utc)} ${c.hm(S.observed_utc)}`, n: esc(S.name), a: metres(c, S.elevation_m) }));
+  return `<div class="bloc">${section(c.t('snow_ground'), when)}<div class="mt" style="padding:10px 12px;gap:6px">` +
+    `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${c.t('snow_ground')}">${g}</svg>` +
+    `<div style="font-size:11px;color:${P.t4};line-height:1.35">${notes.join(' ')}</div></div></div>`;
+}
+
 function pageMountain(c) {
   const st = stationsOf(c.config);
   if (!st.length) return '';
@@ -2310,8 +2360,8 @@ function pageMountain(c) {
   // The station's own clock and place (its answer), for the hours, the days and the night.
   const mc = makeContext(c.lang, c.dark, c.width, { ...c.data, point: M.top || M.base }, c.config);
   const top = M.top || null, base = M.base || null;
-  const credit = foot(c, providers(top?.weather_attribution, base?.weather_attribution, M.avalanches?.attribution));
-  const left = (w) => [head(top ? mountainSentence(mc, top, base) : ''), mountainTiles(mc, M, S), bulletinBlock(mc, M.avalanches, w)].join('');
+  const credit = foot(c, providers(top?.weather_attribution, base?.weather_attribution, M.avalanches?.attribution, M.snow?.attribution));
+  const left = (w) => [head(top ? mountainSentence(mc, top, base) : ''), mountainTiles(mc, M, S), snowBlock(mc, M.snow, w), bulletinBlock(mc, M.avalanches, w)].join('');
   c.mountainTilesNarrow = () => mountainTiles(mc, M, S, true);  // drawn again by the card when a word of the tiles is cut
   const right = (w) => (top ? mountainHours(mc, top, base, w) + mountainDays(mc, top, w) : '');
   if (c.wide) {

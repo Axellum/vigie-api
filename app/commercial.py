@@ -427,6 +427,29 @@ COMMERCIAL_USE: dict[str, CommercialUse] = {
             "2026-11-18",
         ),
         CommercialUse(
+            "meteofrance_snow_model",
+            "allowed",
+            "Licence Ouverte 2.0 (Etalab), as the page of the dataset on data.gouv.fr states it (read on 2026-11-29): reuse, commercial included, "
+            "with the source named, the date of the data given and the data not altered. The massif of a position and a depth between two levels "
+            "are worked out by Vigie and said so (derived).",
+            (
+                "https://www.data.gouv.fr/datasets/68243ea47db32bb739936ef7",
+                "https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
+            ),
+            "2026-11-29",
+        ),
+        CommercialUse(
+            "meteofrance_nivo",
+            "allowed",
+            "Licence Ouverte 2.0 (Etalab), as the page of the dataset on data.gouv.fr states it (read on 2026-11-29): reuse, commercial included, "
+            "with the source named, the date of the data given and the data not altered. The choice of the station and its distance are Vigie's.",
+            (
+                "https://www.data.gouv.fr/datasets/68aeced879316c333d564f95",
+                "https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
+            ),
+            "2026-11-29",
+        ),
+        CommercialUse(
             "meteofrance_ensemble",
             "allowed",
             "Licence Ouverte 2.0 (Etalab): the licence document of each of the two APIs on Météo-France's portal (PE-AROME and PE-ARPEGE, "

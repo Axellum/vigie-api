@@ -43,6 +43,8 @@ ACTIVITIES_PATH = "/v1/activities"
 FOREST_FIRE_PATH = "/v1/forest-fire"
 # The stations of the card's Mountain page: their avalanche bulletin.
 AVALANCHES_PATH = "/v1/avalanches"
+# The snow on the ground of a station of the Mountain page, from its base to its top (ADR 0053).
+SNOW_DEPTH_PATH = "/v1/snow/depth"
 # The beaches of the card's Sea page: the monitored bathing sites near a spot (its forecast is `SPOTS_PATH/{spot_id}`).
 SEA_PLACES_PATH = "/v1/sea/places"
 # The card's Map page: every spot at once, its verdicts (the best of the next 24 hours) and the figures of the hour.
@@ -300,6 +302,12 @@ class VigieClient:
     async def avalanches(self, lat: float, lon: float) -> Any:
         """``GET /v1/avalanches`` at a point: the official bulletins in force there (an instance older than this route answers 404)."""
         return await self._get_json(AVALANCHES_PATH, self._position(lat, lon), WEATHER_TIMEOUT_S)
+
+    async def snow_depth(self, lat: float, lon: float, base_m: int, top_m: int) -> Any:
+        """``GET /v1/snow/depth``: the snow on the ground from the base to the top of a station (Météo-France's snow model of the
+        massif, and the nearest snow station that measured). An instance older than this route answers 404."""
+        params = {**self._position(lat, lon), "base_m": str(base_m), "top_m": str(top_m)}
+        return await self._get_json(SNOW_DEPTH_PATH, params, WEATHER_TIMEOUT_S)
 
     def stream_url(self) -> str:
         """The WebSocket address of the push stream."""

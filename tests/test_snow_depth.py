@@ -1,0 +1,190 @@
+"""The snow on the ground from the base to the top of a place (``GET /v1/snow/depth``, ADR 0053): Météo-France's snow model of the massif and
+the nearest snow station that measured, read from two open files of data.gouv.fr (recorded extracts in ``tests/fixtures/meteofrance_snow``)."""
+
+from __future__ import annotations
+
+import gzip
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Optional
+
+import httpx
+import pytest
+
+from app.collectors.meteofrance_snow import (
+    MeteoFranceNivoCollector,
+    MeteoFranceSnowModelCollector,
+    parse_nivo,
+    parse_snow_model,
+)
+from app.services.snow import levels_between, nearest_station, query_snow_depth
+from tests.helpers import Provider, SimClock
+
+FIXTURES = Path(__file__).parent / "fixtures" / "meteofrance_snow"
+MODEL = (FIXTURES / "donnees_nivologiques_2026_extrait.csv.gz").read_bytes()
+NIVO = (FIXTURES / "nivo_2026_extrait.csv.gz").read_bytes()
+BREVENT = (45.9238, 6.8693)  # in the massif of Mont-Blanc (3)
+NOVEMBER_29 = datetime(2026, 11, 29, 9, 0, tzinfo=UTC).timestamp()
+
+
+def _at_november_29(sim_clock: SimClock) -> None:
+    sim_clock.now = NOVEMBER_29 - SimClock.EPOCH
+
+
+def _storage(files: dict[str, bytes], etags: Optional[dict[str, str]] = None) -> Provider:
+    """Météo-France's storage: the files by the end of their path, 404 otherwise; 304 when the ETag asked is the file's."""
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        name = request.url.path.rsplit("/", 1)[-1]
+        if name not in files:
+            return httpx.Response(404, text="<Error><Code>NoSuchKey</Code></Error>")
+        etag = (etags or {}).get(name)
+        if etag and request.headers.get("If-None-Match") == etag:
+            return httpx.Response(304)
+        return httpx.Response(200, content=files[name], headers={"ETag": etag} if etag else {})
+
+    return Provider(answer=answer)
+
+
+def test_the_model_keeps_the_newest_day_of_flat_ground() -> None:
+    day = parse_snow_model(MODEL)
+    assert day.date == "2026-11-28" and sorted(day.depths) == [3, 6]
+    assert day.depths[3][2400] == 125 and day.depths[3][2700] == 174 and day.depths[3][1200] == 0
+    assert set(day.depths[3]) == set(range(300, 4801, 300))  # the model starts at the lowest level of the massif
+
+
+def test_a_depth_the_model_left_empty_is_unknown_and_a_file_without_depth_is_refused() -> None:
+    header = "num_massif;dat;altitude;exposition;pente;neigetot;equivalent_eau;ecoulement\n"
+    day = parse_snow_model((header + "3;20261128;1500;-1;0;;;\n3;20261128;1800;-1;0;68;10;0\n").encode())
+    assert day.depths == {3: {1800: 68}}
+    with pytest.raises(ValueError):
+        parse_snow_model((header + "3;20261128;1500;180;40;12;;\n").encode())  # no flat ground
+    with pytest.raises(ValueError):
+        parse_snow_model(b"num_massif;dat;altitude\n3;20261128;1500\n")  # not the model's columns
+
+
+def test_the_stations_keep_their_newest_depth_in_centimetres() -> None:
+    stations = {obs.name: obs for obs in parse_nivo(NIVO)}
+    flegere = stations["LA FLEGERE"]
+    assert (flegere.elevation_m, flegere.depth_cm, flegere.fresh_cm) == (1850, 145, 0)
+    assert flegere.observed_utc == int(datetime(2026, 11, 28, 7, 30, tzinfo=UTC).timestamp())
+    assert stations["LE TOUR BALME"].observed_utc < datetime(2026, 1, 3, tzinfo=UTC).timestamp()  # in the file, but old
+
+
+def test_a_station_without_a_depth_is_left_out() -> None:
+    header = gzip.decompress(NIVO).decode().splitlines()[0]
+    row = "45.96;6.88;7393;1850;0;NO DEPTH;;x;2026-11-28T07:30:00Z" + ";" * (header.count(";") - 8)
+    fields = row.split(";")
+    fields[header.split(";").index("ht_neige")] = "-99"
+    assert parse_nivo((header + "\n" + ";".join(fields) + "\n").encode()) == []
+
+
+def test_the_levels_are_the_top_the_grid_between_and_the_base_from_the_top_down() -> None:
+    depths = parse_snow_model(MODEL).depths[3]
+    levels, interpolated = levels_between(depths, 1060, 2524)
+    assert [(lv.elevation_m, lv.depth_cm, lv.interpolated) for lv in levels] == [
+        (2524, 145, True),
+        (2400, 125, False),
+        (2100, 102, False),
+        (1800, 68, False),
+        (1500, 50, False),
+        (1200, 0, False),
+        (1060, 0, True),
+    ]
+    assert interpolated
+    on_grid, interpolated = levels_between(depths, 1200, 2100)
+    assert [lv.elevation_m for lv in on_grid] == [2100, 1800, 1500, 1200] and not interpolated
+    # A top above the model's highest level is not extended: it is left out.
+    assert [lv.elevation_m for lv in levels_between({1200: 0, 1500: 20}, 1200, 1700)[0]] == [1500, 1200]
+
+
+def test_the_station_is_the_nearest_that_measured_lately_between_the_base_and_the_top() -> None:
+    stations = parse_nivo(NIVO)
+    found = nearest_station(stations, lat=BREVENT[0], lon=BREVENT[1], base_m=1060, top_m=2524, now_utc=NOVEMBER_29)
+    assert found is not None and found.name == "LA FLEGERE" and found.distance_km == 4.6 and found.depth_cm == 145
+    # Too late: nothing measured in the last 36 hours.
+    assert nearest_station(stations, lat=BREVENT[0], lon=BREVENT[1], base_m=1060, top_m=2524, now_utc=NOVEMBER_29 + 3 * 86400) is None
+    # Out of the altitudes of the place (300 m of margin): Chamonix's valley station (1,043 m) is not a measure of 1,600 to 2,500 m.
+    found = nearest_station(stations, lat=45.9306, lon=6.8758, base_m=1600, top_m=2500, now_utc=NOVEMBER_29)
+    assert found is not None and found.name != "CHAMONIX-OBS"
+
+
+@pytest.mark.asyncio
+async def test_the_answer_gives_the_model_and_the_station_with_their_credits(sim_clock: SimClock) -> None:
+    _at_november_29(sim_clock)
+    storage = _storage({"donnees_nivologiques_2026.csv.gz": MODEL, "nivo_2026.csv.gz": NIVO})
+    model = MeteoFranceSnowModelCollector(http_client=storage.client())
+    nivo = MeteoFranceNivoCollector(http_client=storage.client())
+    answer = await query_snow_depth(model, nivo, lat=BREVENT[0], lon=BREVENT[1], base_m=1060, top_m=2524)
+    assert answer.status == "available" and answer.massif is not None and (answer.massif.code, answer.massif.name) == (3, "Mont-Blanc")
+    assert answer.model_date == "2026-11-28" and answer.levels[0].depth_cm == 145 and answer.station is not None
+    assert answer.derived == ["massif", "station.distance_km", "levels.interpolated"]
+    assert "simulation nivologique" in answer.attribution and "réseau nivo-météorologique" in answer.attribution
+    assert {request.url.host for request in storage.requests} == {"meteofrance.s3.sbg.io.cloud.ovh.net"}
+
+
+@pytest.mark.asyncio
+async def test_the_files_are_asked_again_only_with_their_etag(sim_clock: SimClock) -> None:
+    _at_november_29(sim_clock)
+    storage = _storage({"donnees_nivologiques_2026.csv.gz": MODEL}, etags={"donnees_nivologiques_2026.csv.gz": '"abc"'})
+    model = MeteoFranceSnowModelCollector(http_client=storage.client())
+    first = await model.fetch_day()
+    sim_clock.advance(3 * 3600 + 1)
+    again = await model.fetch_day()
+    assert again == first and storage.count == 2
+    assert "If-None-Match" not in storage.requests[0].headers and storage.requests[1].headers["If-None-Match"] == '"abc"'
+
+
+@pytest.mark.asyncio
+async def test_in_the_first_hours_of_a_year_the_file_of_the_year_before_is_read(sim_clock: SimClock) -> None:
+    sim_clock.now = datetime(2027, 1, 1, 2, 0, tzinfo=UTC).timestamp() - SimClock.EPOCH
+    storage = _storage({"donnees_nivologiques_2026.csv.gz": MODEL})
+    day = await MeteoFranceSnowModelCollector(http_client=storage.client()).fetch_day()
+    assert day.date == "2026-11-28"
+    assert [request.url.path.rsplit("/", 1)[-1] for request in storage.requests] == [
+        "donnees_nivologiques_2027.csv.gz",
+        "donnees_nivologiques_2026.csv.gz",
+    ]
+
+
+@pytest.mark.asyncio
+async def test_outside_the_massifs_nothing_is_asked(sim_clock: SimClock) -> None:
+    storage = _storage({})
+    model = MeteoFranceSnowModelCollector(http_client=storage.client())
+    answer = await query_snow_depth(model, MeteoFranceNivoCollector(http_client=storage.client()), lat=48.85, lon=2.35, base_m=30, top_m=330)
+    assert answer.status == "outside_coverage" and answer.levels == [] and storage.count == 0
+
+
+@pytest.mark.asyncio
+async def test_a_model_that_cannot_be_read_is_unavailable_but_the_station_stays(sim_clock: SimClock) -> None:
+    _at_november_29(sim_clock)
+    storage = _storage({"nivo_2026.csv.gz": NIVO})  # the model answers 404 for both years
+    answer = await query_snow_depth(
+        MeteoFranceSnowModelCollector(http_client=storage.client()),
+        MeteoFranceNivoCollector(http_client=storage.client()),
+        lat=BREVENT[0],
+        lon=BREVENT[1],
+        base_m=1060,
+        top_m=2524,
+    )
+    assert answer.status == "unavailable" and answer.levels == [] and answer.station is not None and answer.station.name == "LA FLEGERE"
+
+
+def test_the_route_checks_the_altitudes(monkeypatch: pytest.MonkeyPatch, sim_clock: SimClock) -> None:
+    from fastapi.testclient import TestClient
+
+    from app.main import aggregator, app
+
+    _at_november_29(sim_clock)
+    storage = _storage({"donnees_nivologiques_2026.csv.gz": MODEL, "nivo_2026.csv.gz": NIVO})
+    monkeypatch.setattr(aggregator, "meteofrance_snow_model", MeteoFranceSnowModelCollector(http_client=storage.client()))
+    monkeypatch.setattr(aggregator, "meteofrance_nivo", MeteoFranceNivoCollector(http_client=storage.client()))
+    client = TestClient(app)
+    params = {"lat": BREVENT[0], "lon": BREVENT[1], "base_m": 1060, "top_m": 2524}
+    reply = client.get("/v1/snow/depth", params=params)
+    assert reply.status_code == 200 and reply.headers["cache-control"] == "public, max-age=1800"
+    body = reply.json()
+    assert body["status"] == "available" and body["levels"][0] == {"elevation_m": 2524, "depth_cm": 145, "interpolated": True}
+    assert body["station"]["name"] == "LA FLEGERE" and body["station"]["fresh_cm"] == 0
+    assert client.get("/v1/snow/depth", params={**params, "top_m": 1000}).status_code == 422
+    assert client.get("/v1/snow/depth", params={**params, "top_m": 5000}).status_code == 422

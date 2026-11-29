@@ -81,6 +81,7 @@ Endpoints:
 - ``GET    /v1/drought/departments``: French departmental maximum drought levels (101 departments) from VigiEau.
 - ``GET    /v1/pollens``           : European pollen concentrations and 4-day daily peaks (CAMS Europe via Open-Meteo Air Quality); ``outside_coverage`` outside Europe with zero upstream calls.
 - ``GET    /v1/avalanches``        : Official avalanche bulletins (SLF Switzerland/Liechtenstein, Avalanche.report Euregio Tirol/Südtirol/Trentino, Météo-France BRA for the French massifs) for a position (``lat, lon``).
+- ``GET    /v1/snow/depth``        : Snow on the ground from the base to the top of a place in the French massifs (Météo-France snow model, and the nearest snow station that measured).
 - ``GET    /v1/cap/alerts``        : OASIS CAP 1.2 (Common Alerting Protocol).
 - ``GET    /v1/vigilances``        : Official national weather warnings (MeteoAlarm, DWD, ECCC, MetService, NWS, the Vigicrues
                                      river floods of France, and the national services of the WMO registry) for a point
@@ -185,6 +186,7 @@ from app.models.schemas import (
 from app.models.sea_buoys import SeaBuoys
 from app.models.sea_places import PlaceAnswer, PlaceList, PlaceType
 from app.models.sky import AuroraOvalCollection, AuroraResponse, EclipseDetail, EclipseList, EclipseMapCollection
+from app.models.snow import SnowDepthResponse
 from app.models.stations import SpotStationReading, SpotStations, StationWindMap
 from app.models.surf import SurfForecast, SurfOverview, SurfSpots, TidePreference
 from app.models.tides import CoastalTides, TidesResponse
@@ -246,6 +248,7 @@ from app.services.fires import (
 from app.services.forest_fire import query_forest_fire
 from app.services.geoindex import DEFAULT_RIVER_RADIUS_KM, MAX_RIVER_RADIUS_KM
 from app.services.scheduler import BackgroundAlertScheduler
+from app.services.snow import query_snow_depth
 from app.services.storage_wal import WatchedPointsLimitError
 from app.services.towns_weather import CACHE_CONTROL as TOWNS_WEATHER_CACHE
 from app.services.vigilance import FOLLOW_DECIMALS, TSUNAMI_SOURCE, parse_languages
@@ -778,6 +781,39 @@ async def get_forest_fire(
     """The forest fire danger of the department of a position."""
     result = await query_forest_fire(aggregator.meteofrance_forests, lat=lat, lon=lon)
     response.headers["Cache-Control"] = "public, max-age=600" if result.status in ("available", "out_of_season") else "public, max-age=60"
+    return result
+
+
+SNOW_DEPTH_DESCRIPTION = (
+    "The snow on the ground from the base to the top of a ski area or a mountain place, in the 35 French massifs of the avalanche bulletins "
+    "(Alps, Corsica, Pyrenees): the depths of Météo-France's snow model for the massif of the position, on flat ground, at the top, at every "
+    "level of the model between (every 300 m) and at the base (`levels`, from the top down; a top or a base between two levels is interpolated "
+    "by Vigie and says so), and the newest measure of the nearest snow station of Météo-France's network (`station`, within 15 km, measured in "
+    "the last 36 hours, between the base and the top). The model is the day before its publication (`model_date`). Two open files of "
+    "Météo-France on data.gouv.fr, Licence Ouverte 2.0, no key. ADR 0053."
+)
+
+
+@app.get(
+    "/v1/snow/depth",
+    response_model=SnowDepthResponse,
+    tags=["Weather"],
+    description=SNOW_DEPTH_DESCRIPTION,
+)
+async def get_snow_depth(
+    response: Response,
+    lat: float = Query(..., ge=-90.0, le=90.0, description="WGS84 latitude"),
+    lon: float = Query(..., ge=-180.0, le=180.0, description="WGS84 longitude"),
+    base_m: int = Query(..., ge=0, le=4800, description="Altitude of the base (m)"),
+    top_m: int = Query(..., ge=0, le=4800, description="Altitude of the top (m), above the base"),
+) -> SnowDepthResponse:
+    """The snow on the ground from the base to the top of a place."""
+    if top_m <= base_m:
+        raise HTTPException(status_code=422, detail="top_m must be above base_m")
+    result = await query_snow_depth(
+        aggregator.meteofrance_snow_model, aggregator.meteofrance_nivo, lat=lat, lon=lon, base_m=base_m, top_m=top_m
+    )
+    response.headers["Cache-Control"] = "public, max-age=1800" if result.status == "available" else "public, max-age=300"
     return result
 
 

@@ -1,0 +1,61 @@
+"""Pydantic models of the snow on the ground of a ski area or a mountain place (``GET /v1/snow/depth``, ADR 0053)."""
+
+from __future__ import annotations
+
+from typing import Literal, Optional
+
+from pydantic import BaseModel, Field
+
+SnowDepthStatus = Literal["available", "outside_coverage", "unavailable"]
+
+
+class SnowMassif(BaseModel):
+    code: int = Field(description="Number of the massif in Météo-France's avalanche bulletins (BRA) and snow model")
+    name: Optional[str] = None
+
+
+class SnowLevel(BaseModel):
+    """The depth of snow at an altitude, flat ground, as Météo-France's snow model gives it."""
+
+    elevation_m: int
+    depth_cm: int = Field(ge=0)
+    interpolated: bool = Field(
+        description="True for the base or the top asked when it is between two levels of the model (every 300 m): the depth is then worked out "
+        "by Vigie, in a straight line between the two levels around it"
+    )
+
+
+class SnowStation(BaseModel):
+    """The newest measure of a snow station of Météo-France's network."""
+
+    name: str = Field(description="The station's name as Météo-France writes it")
+    lat: float
+    lon: float
+    elevation_m: int
+    distance_km: float = Field(description="From the position asked, calculated by Vigie")
+    observed_utc: int = Field(description="When the station measured (epoch seconds)")
+    depth_cm: int = Field(ge=0, description="Depth of snow on the ground")
+    fresh_cm: Optional[int] = Field(default=None, ge=0, description="Fresh snow the station reported; null when it gave none")
+
+
+class SnowDepthResponse(BaseModel):
+    """The snow on the ground from the base to the top of a place: the snow model of its massif, and the nearest snow station that measured."""
+
+    status: SnowDepthStatus
+    lat: float
+    lon: float
+    base_m: int
+    top_m: int
+    massif: Optional[SnowMassif] = None
+    model_date: Optional[str] = Field(default=None, description="The day of the model's depths (YYYY-MM-DD): the day before its publication")
+    levels: list[SnowLevel] = Field(
+        default_factory=list, description="From the top down: the top, every level of the model between, the base. Empty when the model gave nothing"
+    )
+    station: Optional[SnowStation] = Field(
+        default=None,
+        description="The nearest snow station within 15 km, that measured in the last 36 hours, at an altitude between the base and the top "
+        "(300 m of margin); null when none did",
+    )
+    derived: list[str] = Field(default_factory=list, description="The fields worked out by Vigie")
+    note: Optional[str] = None
+    attribution: str
