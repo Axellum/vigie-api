@@ -83,6 +83,7 @@ Endpoints:
 - ``GET    /v1/avalanches``        : Official avalanche bulletins (SLF Switzerland/Liechtenstein, Avalanche.report Euregio Tirol/Südtirol/Trentino, Météo-France BRA for the French massifs) for a position (``lat, lon``).
 - ``GET    /v1/pollen-index``      : The pollen index of the commune of a position in metropolitan France and Corsica (Atmo France / AASQA): six levels per taxon, today and the next days.
 - ``GET    /v1/soil-moisture``     : The moisture of the soil at a position in metropolitan France (Météo-France SIM2, 8 km): the soil wetness index and its standardized index over 10 days.
+- ``GET    /v1/sargassum/gases``   : The daily bulletin of the gases (H2S, NH3) of the sargassum stranded on the shore of Martinique (Madininair), the sites nearest a position first.
 - ``GET    /v1/snow/depth``        : Snow on the ground from the base to the top of a place in the French massifs (Météo-France snow model, and the nearest snow station that measured).
 - ``GET    /v1/risks/place``       : The known natural and technological risks of a place in France (Géorisques).
 - ``GET    /v1/water/levels``      : The rivers (height, flow) and the groundwater near a place in France (Hub'Eau).
@@ -170,6 +171,7 @@ from app.models.prealert import PrealertResponse
 from app.models.radar import RadarFrance, RadarNowcastFrance
 from app.models.rain_field import RainFieldMap
 from app.models.rain_observed import ObservedRainMap
+from app.models.sargassum import SargassumGasesResponse
 from app.models.schemas import (
     POINTS_DAYS_DEFAULT,
     POINTS_HOURS_DEFAULT,
@@ -257,6 +259,7 @@ from app.services.forest_fire import query_forest_fire
 from app.services.geoindex import DEFAULT_RIVER_RADIUS_KM, MAX_RIVER_RADIUS_KM
 from app.services.place_risks import query_place_risks
 from app.services.pollen_index import query_pollen_index
+from app.services.sargassum import query_sargassum_gases
 from app.services.scheduler import BackgroundAlertScheduler
 from app.services.snow import query_snow_depth
 from app.services.soil_moisture import query_soil_moisture
@@ -878,6 +881,33 @@ async def get_soil_moisture(
     """The moisture of the soil at a position (Météo-France SIM2)."""
     result = await query_soil_moisture(aggregator.meteofrance_sim, lat=lat, lon=lon)
     response.headers["Cache-Control"] = "public, max-age=3600" if result.status == "available" else "public, max-age=300"
+    return result
+
+
+SARGASSUM_GASES_DESCRIPTION = (
+    "The gases given off by the sargassum stranded on the shore of Martinique, as Madininair (the approved air quality association of "
+    "Martinique) publishes them every day at noon there: for each site of its sargassum network, the mean hydrogen sulphide (H2S) and ammonia "
+    "(NH3) of the 24 hours, in ppm, with Madininair's level (very low, low, medium, high, very high) and the share of the time the sensor "
+    "worked. The sites are sorted by the distance from the position to the centre of their commune (Madininair gives no position for the "
+    "sites). Elsewhere than in Martinique `outside_coverage`: Guadeloupe and French Guiana have no open feed of the kind. A measure at the "
+    "site, not a forecast of strandings. Madininair's public API, Licence Ouverte 2.0, no key. ADR 0060."
+)
+
+
+@app.get(
+    "/v1/sargassum/gases",
+    response_model=SargassumGasesResponse,
+    tags=["Weather"],
+    description=SARGASSUM_GASES_DESCRIPTION,
+)
+async def get_sargassum_gases(
+    response: Response,
+    lat: float = Query(..., ge=-90.0, le=90.0, description="WGS84 latitude"),
+    lon: float = Query(..., ge=-180.0, le=180.0, description="WGS84 longitude"),
+) -> SargassumGasesResponse:
+    """The daily bulletin of the sargassum gases of Martinique (Madininair)."""
+    result = await query_sargassum_gases(aggregator.madininair_sargassum, lat=lat, lon=lon)
+    response.headers["Cache-Control"] = "public, max-age=1800" if result.status == "available" else "public, max-age=300"
     return result
 
 

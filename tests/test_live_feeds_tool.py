@@ -82,6 +82,7 @@ GEORISQUES_FIXTURES = Path(__file__).parent / "fixtures" / "georisques"
 HUBEAU_FIXTURES = Path(__file__).parent / "fixtures" / "hubeau"
 SIM_FIXTURES = Path(__file__).parent / "fixtures" / "meteofrance_sim"
 POLLEN_FIXTURES = Path(__file__).parent / "fixtures" / "atmo_pollen"
+SARGASSUM_FIXTURES = Path(__file__).parent / "fixtures" / "madininair_sargassum"
 METNO_HEADERS = {
     "Expires": "Tue, 20 Oct 2026 12:00:00 GMT",
     "Date": "Tue, 20 Oct 2026 11:30:00 GMT",
@@ -227,6 +228,7 @@ def good_answers() -> dict[str, Callable[[httpx.Request], httpx.Response]]:
         "hubeau.eaufrance.fr": hubeau_host,
         "meteofrance.s3.sbg.io.cloud.ovh.net": storage_host,
         "data.atmo-france.org": lambda r: httpx.Response(200, content=(POLLEN_FIXTURES / "ind_national_pol_2026-11-29_extrait.csv").read_bytes()),
+        "api-madininair.fr": sargassum_host,
         "www.tsunami.gov": tsunami_host(),
         "www.nhc.noaa.gov": nhc_host(),
         FIRMS_HOST: firms_host()[0],
@@ -299,6 +301,20 @@ async def test_the_soil_and_the_pollen_checks_say_what_they_read_and_fail_on_a_c
         only=["meteofrance_sim", "atmo_pollen"],
     )
     assert {name: r.outcome for name, r in changed.items()} == {"meteofrance_sim": "FAIL", "atmo_pollen": "FAIL"}
+
+
+def sargassum_host(request: httpx.Request) -> httpx.Response:
+    """The recorded bulletin, dated the day asked (the check asks the day of Martinique now)."""
+    text = (SARGASSUM_FIXTURES / "bulletin_public_2026-11-28.json").read_text(encoding="utf-8")
+    return httpx.Response(200, text=text.replace("2026-11-28", request.url.params["date_jour"]))
+
+
+@pytest.mark.asyncio
+async def test_the_sargassum_check_says_what_it_read_and_fails_without_a_bulletin() -> None:
+    results = await run(only=["madininair_sargassum"])
+    assert results["madininair_sargassum"].outcome == "ok" and results["madininair_sargassum"].detail.endswith(": 16 sites, the highest level 3")
+    empty = await run({"api-madininair.fr": lambda r: httpx.Response(200, json=[])}, only=["madininair_sargassum"])
+    assert empty["madininair_sargassum"].outcome == "FAIL"
 
 
 async def run(overrides: dict[str, Callable[[httpx.Request], httpx.Response]] | None = None, **kwargs: Any) -> dict[str, tool.Result]:
