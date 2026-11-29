@@ -1,5 +1,7 @@
 # Embedded frame contract
 
+*[Lire cette page en français](embedded-frame.fr.md)*
+
 `GET /v1/embedded/frame` returns a compact text frame decoded by the ESP32-P4 display
 firmware (separate repository, the Vigie display). **This file is the single source of
 truth of the contract.** It is pinned by `tests/test_embedded_frame_contract.py`: when a test
