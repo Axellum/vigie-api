@@ -69,7 +69,7 @@ from .const import (
     WEATHER_INTERVAL,
     WEATHER_KEEP,
 )
-from .kept import Kept, cache_key, places_key
+from .kept import CARD_PARTS, Kept, cache_key, part_key, places_key
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -726,16 +726,17 @@ class VigieWeatherCoordinator(DataUpdateCoordinator[WeatherData]):
         self.longitude: float = entry.data[CONF_LONGITUDE]
         self._kept = Kept(hass, cache_key(entry.entry_id))
         self._kept_places = Kept(hass, places_key(entry.entry_id))
+        self._kept_parts = {part: Kept(hass, part_key(entry.entry_id, part)) for part in CARD_PARTS}
         self._tides = self._slow(TIDES_REFRESH, TIDES_KEEP)
         self._normals = self._slow(NORMALS_REFRESH, NORMALS_KEEP)
-        self._spots = self._slow(SPOTS_REFRESH, SPOTS_KEEP)
+        self._spots = self._slow(SPOTS_REFRESH, SPOTS_KEEP, "spots")
         self._forest_fire = self._slow(FOREST_FIRE_REFRESH, FOREST_FIRE_KEEP)
         self._activities: dict[str, _Slow] = {}
         self._activities_kept: dict[str, Any] = {}  # read back from the disk, taken when a spot is asked
         self._stations: OrderedDict[tuple[float, float, int | None, int], _Station] = OrderedDict()
         self._beaches: OrderedDict[str, _Beach] = OrderedDict()
-        self._overview = self._slow(MAP_REFRESH, MAP_KEEP)
-        self._surf_overview = self._slow(MAP_REFRESH, MAP_KEEP)
+        self._overview = self._slow(MAP_REFRESH, MAP_KEEP, "overview")
+        self._surf_overview = self._slow(MAP_REFRESH, MAP_KEEP, "surf_overview")
         # The places: nine pages in turn, a few seconds; the copy kept is served while they are read again.
         self._places = _Slow(PLACES_REFRESH, PLACES_KEEP, self._spawn)
         self._places.on_read = lambda: self._kept_places.save(lambda: {"places": self._places.kept()})
@@ -747,41 +748,58 @@ class VigieWeatherCoordinator(DataUpdateCoordinator[WeatherData]):
         assert self.config_entry is not None
         return self.config_entry.async_create_background_task(self.hass, job, f"{DOMAIN} read {self.config_entry.entry_id}")
 
-    def _slow(self, period: timedelta, keep: timedelta) -> _Slow:
+    def _slow(self, period: timedelta, keep: timedelta, part: str | None = None) -> _Slow:
+        """A part of the card; a read of it writes its own file (``part``, one of ``CARD_PARTS``), else the weather's."""
         slow = _Slow(period, keep, self._spawn)
-        slow.on_read = self._save
+        slow.on_read = self._save if part is None else lambda: self._save_part(part)
         return slow
 
     def _activity(self, spot_id: str) -> _Slow:
         slow = self._activities.get(spot_id)
         if slow is None:
-            slow = self._activities[spot_id] = self._slow(ACTIVITIES_REFRESH, ACTIVITIES_KEEP)
+            slow = self._activities[spot_id] = self._slow(ACTIVITIES_REFRESH, ACTIVITIES_KEEP, "activities")
             slow.restore(self._activities_kept.pop(spot_id, None))
         return slow
 
     def _parts(self) -> dict[str, _Slow]:
-        return {
-            "tides": self._tides, "normals": self._normals, "spots": self._spots, "forest_fire": self._forest_fire,
-            "overview": self._overview, "surf_overview": self._surf_overview,
-        }  # fmt: skip
+        """The small parts read with the weather, written in its file."""
+        return {"tides": self._tides, "normals": self._normals, "forest_fire": self._forest_fire}
+
+    def _card_parts(self) -> dict[str, _Slow]:
+        """The parts with a file of their own, but the verdicts (one per spot, ``_activities_data``)."""
+        return {"spots": self._spots, "overview": self._overview, "surf_overview": self._surf_overview}
 
     def _save(self) -> None:
-        """Write what the card shows, a minute from now at most (one write for the reads of that minute)."""
+        """Write the weather and its small parts, a minute from now at most (one write for the reads of that minute)."""
         self._kept.save(self._kept_data)
 
+    def _save_part(self, part: str) -> None:
+        """Write one part of ``CARD_PARTS`` in its file, a minute from now at most: the others are not written again."""
+        if part == "activities":
+            self._kept_parts[part].save(lambda: {"kept": self._activities_data()})
+        else:
+            self._kept_parts[part].save(lambda: {"kept": self._card_parts()[part].kept()})
+
+    def _activities_data(self) -> dict[str, Any]:
+        return {**self._activities_kept, **{spot: kept for spot, slow in self._activities.items() if (kept := slow.kept())}}
+
     def _kept_data(self) -> dict[str, Any]:
-        activities = {**self._activities_kept, **{spot: kept for spot, slow in self._activities.items() if (kept := slow.kept())}}
         return {
             "weather": asdict(self.data) if self.data is not None else None,
-            "parts": {**{name: slow.kept() for name, slow in self._parts().items()}, "activities": activities},
+            "parts": {name: slow.kept() for name, slow in self._parts().items()},
         }
 
     async def async_restore(self) -> bool:
         """What the disk kept, read back before anything is asked of the instance. ``True`` when the weather of the place was
         read less than ``WEATHER_KEEP`` ago: it is the coordinator's data at once, and its first read can go in the background."""
-        stored, places = await asyncio.gather(self._kept.async_load(), self._kept_places.async_load())
-        parts = stored.get("parts") if isinstance(stored.get("parts"), dict) else {}
-        for name, slow in self._parts().items():
+        stored, places, *own = await asyncio.gather(
+            self._kept.async_load(), self._kept_places.async_load(), *(self._kept_parts[part].async_load() for part in CARD_PARTS)
+        )
+        parts = dict(stored["parts"]) if isinstance(stored.get("parts"), dict) else {}
+        # The file of an earlier version held every part: a part with no file of its own yet is taken from it, and written apart.
+        moved = [part for part, kept in zip(CARD_PARTS, own, strict=True) if "kept" not in kept and parts.get(part) is not None]
+        parts.update({part: kept["kept"] for part, kept in zip(CARD_PARTS, own, strict=True) if "kept" in kept})
+        for name, slow in {**self._parts(), **self._card_parts()}.items():
             slow.restore(parts.get(name))
         if isinstance(parts.get("activities"), dict):
             # Only the verdicts young enough to be served again: the others would be written back for nothing.
@@ -791,6 +809,10 @@ class VigieWeatherCoordinator(DataUpdateCoordinator[WeatherData]):
                 if isinstance(kept, dict) and isinstance(kept.get("read_utc"), (int, float)) and kept["read_utc"] > young
             }  # fmt: skip
         self._places.restore(places.get("places"))
+        for part in moved:
+            restored = bool(self._activities_kept) if part == "activities" else self._card_parts()[part].kept() is not None
+            if restored:
+                self._save_part(part)
         weather = weather_from_disk(stored.get("weather"))
         if weather is None:
             return False

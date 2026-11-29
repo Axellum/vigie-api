@@ -352,8 +352,13 @@ kept, the card shows the beaches of its configuration (`beaches`); removing the 
 
 **What the card shows is kept on disk too**, so that after a restart of Home Assistant the card and its Map page answer before
 the instance does. The weather of the place, its tide, its normals, the spots, their verdicts, the map's overviews and the places
-of the coast are written to `.storage/vigie.cache.<entry>` and `.storage/vigie.places.<entry>` (the towns of the Map page to
-`.storage/vigie.towns.<digest of the instance's address>`) with the time each was read, a minute at most after a read. At the
+of the coast are written to `.storage/` with the time each was read, a minute at most after a read. A file is written only when
+what it holds was read again, and without indentation: `vigie.cache.<entry>` (the weather of the place, its tide, its normals,
+its forest fire danger: about 75 KB, every 10 minutes), `vigie.spots.<entry>`, `vigie.activities.<entry>`,
+`vigie.overview.<entry>` and `vigie.surf_overview.<entry>` (each when a screen asked for it, every 30 minutes at most, the spots
+once a day), `vigie.places.<entry>` (once a day) and `vigie.towns.<digest of the instance's address>` (the towns of the Map
+page). On a real Home Assistant this took the writes from about 140 MB a day (one file of every part, indented, at each
+weather read) to about 11 MB, and 13 MB more at most while a screen keeps showing the Map page. At the
 start they are read back first: a part within its period is used as it is; one past it but within a few hours or days (ours,
 `*_KEEP` in `const.py`, not a fact of a source) is served at once and read again in the background; an older one is read and
 waited for, as before. The weather of the place is used again only when it was read less than an hour before: its first read

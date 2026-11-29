@@ -374,9 +374,14 @@ de sa configuration (`beaches`) ; retirer l'entrée retire sa liste.
 
 **Ce que la carte montre est aussi gardé sur disque**, pour qu'après un redémarrage de Home Assistant la carte et sa page Carte
 répondent avant l'instance. La météo du lieu, sa marée, ses normales, les spots, leurs verdicts, les vues d'ensemble de la
-carte et les lieux de la côte sont écrits dans `.storage/vigie.cache.<entry>` et `.storage/vigie.places.<entry>` (les villes
-de la page Carte dans `.storage/vigie.towns.<digest of the instance's address>`) avec l'heure de chaque lecture, une minute au
-plus après une lecture. Au démarrage, ils sont relus d'abord : une partie dans sa période est utilisée telle quelle ; une
+carte et les lieux de la côte sont écrits dans `.storage/` avec l'heure de chaque lecture, une minute au plus après une
+lecture. Un fichier n'est écrit que quand ce qu'il contient a été relu, et sans indentation : `vigie.cache.<entry>` (la météo
+du lieu, sa marée, ses normales, son danger de feu de forêt : environ 75 Ko, toutes les 10 minutes), `vigie.spots.<entry>`,
+`vigie.activities.<entry>`, `vigie.overview.<entry>` et `vigie.surf_overview.<entry>` (chacun quand un écran l'a demandé,
+toutes les 30 minutes au plus, les spots une fois par jour), `vigie.places.<entry>` (une fois par jour) et
+`vigie.towns.<digest of the instance's address>` (les villes de la page Carte). Sur un vrai Home Assistant, les écritures sont
+passées d'environ 140 Mo par jour (un seul fichier de toutes les parties, indenté, à chaque lecture de la météo) à environ
+11 Mo, plus 13 Mo au plus tant qu'un écran garde la page Carte affichée. Au démarrage, ils sont relus d'abord : une partie dans sa période est utilisée telle quelle ; une
 partie qui l'a dépassée, mais de quelques heures ou jours au plus (les nôtres, `*_KEEP` dans `const.py`, pas un fait d'une
 source), est servie aussitôt et relue en arrière-plan ; une plus ancienne est lue et attendue, comme avant. La météo du lieu
 n'est réutilisée que si elle a été lue moins d'une heure avant : sa première lecture se fait alors en arrière-plan, et

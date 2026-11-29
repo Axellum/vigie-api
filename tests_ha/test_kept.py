@@ -13,12 +13,13 @@ from typing import Any
 import pytest
 from homeassistant.const import EVENT_HOMEASSISTANT_FINAL_WRITE
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.json import prepare_save_json
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 from pytest_homeassistant_custom_component.typing import WebSocketGenerator
 
 from custom_components.vigie import async_remove_entry
-from custom_components.vigie.kept import cache_key, places_key
+from custom_components.vigie.kept import CARD_PARTS, Kept, cache_key, part_key, places_key
 from custom_components.vigie.weather_data import _Slow, weather_from_disk
 
 from .conftest import POINT, SPOT, recorded, setup_entry
@@ -94,11 +95,53 @@ async def test_what_the_card_shows_is_written_with_the_time_it_was_read(
 ) -> None:
     cache = hass_storage[cache_key(biarritz_entry.entry_id)]["data"]
     assert cache["weather"]["point"] == recorded(POINT) and abs(cache["weather"]["read_utc"] - time.time()) < 120
-    parts = cache["parts"]
-    assert {"tides", "normals", "spots", "forest_fire", "overview", "surf_overview", "activities"} <= set(parts)
-    assert parts["overview"]["value"] == OVERVIEW and SPOT in parts["activities"]
+    assert set(cache["parts"]) == {"tides", "normals", "forest_fire"}  # the small parts read with the weather
+    part = {name: hass_storage[part_key(biarritz_entry.entry_id, name)]["data"]["kept"] for name in CARD_PARTS}
+    assert part["overview"]["value"] == OVERVIEW and part["surf_overview"]["value"] == SURF and SPOT in part["activities"]
+    assert isinstance(part["spots"]["value"], dict) and abs(part["spots"]["read_utc"] - time.time()) < 120
     places = hass_storage[places_key(biarritz_entry.entry_id)]["data"]["places"]
     assert places["value"] == first_life["places"]
+
+
+async def test_a_read_of_the_weather_writes_its_file_only(
+    hass: HomeAssistant, hass_storage: dict[str, Any], biarritz_entry: MockConfigEntry, first_life: dict[str, Any]
+) -> None:
+    """The weather of every 10 minutes does not write the spots, the verdicts, the overviews nor the places again."""
+    others = [part_key(biarritz_entry.entry_id, name) for name in CARD_PARTS] + [places_key(biarritz_entry.entry_id)]
+    for key in [cache_key(biarritz_entry.entry_id), *others]:
+        del hass_storage[key]
+    await biarritz_entry.runtime_data.weather.async_refresh()
+    await flush(hass)
+    assert cache_key(biarritz_entry.entry_id) in hass_storage
+    assert [key for key in others if key in hass_storage] == []
+
+
+async def test_what_a_file_holds_is_written_without_indentation(hass: HomeAssistant) -> None:
+    """Home Assistant indents its storage files; each value of ours is one line, about half the size."""
+    kept = Kept(hass, "vigie.test")
+    kept.save(lambda: {"kept": {"read_utc": 1, "value": {"spots": [{"id": "a", "lat": 43.5}]}}})
+    data = kept._store._data["data_func"]()
+    _, raw = prepare_save_json({"version": 1, "data": data})
+    assert b'{"read_utc":1,"value":{"spots":[{"id":"a","lat":43.5}]}}' in raw
+    await kept.async_remove()
+
+
+async def test_the_file_of_an_earlier_version_is_read_and_its_parts_written_apart(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator, hass_storage: dict[str, Any], aioclient_mock: AiohttpClientMocker,
+    mock_instance: Callable[..., None], biarritz_entry: MockConfigEntry, first_life: dict[str, Any],
+) -> None:  # fmt: skip
+    """Before, every part was in the weather's file: after the update the card still answers from it, and each part gets its own."""
+    entry_id = biarritz_entry.entry_id
+    cache = hass_storage[cache_key(entry_id)]["data"]
+    for name in CARD_PARTS:
+        cache["parts"][name] = hass_storage.pop(part_key(entry_id, name))["data"]["kept"]
+    never = await restart_without_weather(hass, aioclient_mock, mock_instance, biarritz_entry)
+    assert await ask(hass_ws_client, hass, {"type": "vigie/card/data", "spot": SPOT}) == first_life["data"]
+    assert await ask(hass_ws_client, hass, {"type": "vigie/card/map"}) == first_life["map"]
+    await flush(hass)
+    assert hass_storage[part_key(entry_id, "overview")]["data"]["kept"]["value"] == OVERVIEW
+    assert SPOT in hass_storage[part_key(entry_id, "activities")]["data"]["kept"]
+    never.set()
 
 
 async def test_after_a_restart_the_card_answers_from_the_disk_without_waiting_for_the_instance(
@@ -137,6 +180,7 @@ async def test_a_removed_entry_takes_its_files_with_it(
     await async_remove_entry(hass, biarritz_entry)
     await hass.async_block_till_done()
     assert cache_key(biarritz_entry.entry_id) not in hass_storage and places_key(biarritz_entry.entry_id) not in hass_storage
+    assert [name for name in CARD_PARTS if part_key(biarritz_entry.entry_id, name) in hass_storage] == []
 
 
 def test_a_weather_from_the_disk_only_when_it_is_one_and_young() -> None:
