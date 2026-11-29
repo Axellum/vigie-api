@@ -99,10 +99,13 @@ def _stand_ins() -> None:
     module("astral.sun", elevation=lambda *_a, **_k: None)
     module("homeassistant")
     module("homeassistant.config_entries", ConfigEntry=_Generic)
-    module("homeassistant.const", CONF_LATITUDE="latitude", CONF_LONGITUDE="longitude")
+    module("homeassistant.const", CONF_LATITUDE="latitude", CONF_LONGITUDE="longitude", CONF_URL="url")
     module("homeassistant.core", HomeAssistant=object)
     module("homeassistant.helpers")
     module("homeassistant.helpers.update_coordinator", DataUpdateCoordinator=_Generic, UpdateFailed=Exception)
+    # `kept.py` (the parts kept on disk), which `weather_data.py` imports.
+    module("homeassistant.helpers.json", json_bytes=lambda *_a, **_k: b"", json_fragment=lambda *_a, **_k: None)
+    module("homeassistant.helpers.storage", Store=_Generic)
 
 
 def _load(name: str) -> types.ModuleType:
@@ -154,15 +157,17 @@ def quakes_summary(data: Any) -> dict[str, Any]:
 
 
 def mountain_station(
-    weather_data: Any, top: Any, base: Any, avalanches: Any, station: dict[str, Any]
+    weather_data: Any, top: Any, base: Any, avalanches: Any, snow: Any, station: dict[str, Any]
 ) -> dict[str, Any]:
-    """`async_mountain` of `weather_data.py`, after its three reads: the top, the base and the bulletin, trimmed by its helpers."""
+    """`async_mountain` of `weather_data.py`, after its four reads: the top, the base, the bulletin and the snow on the ground,
+    trimmed by its helpers."""
     top_point = weather_data.mountain_point(top, station["top_m"])
     base_point = weather_data.mountain_point(base, station.get("base_m"))
     return {
         "top": top_point,
         "base": base_point,
         "avalanches": weather_data.mountain_avalanches(avalanches),
+        "snow": weather_data.mountain_snow(snow),
         "elevation_ignored": (top_point is None and isinstance(top, dict) and isinstance(top.get("daily"), list))
         or (
             base_point is None
@@ -281,6 +286,8 @@ async def record(base: str, place: dict[str, Any]) -> dict[str, Any]:
                 await optional(read_point(s_lat, s_lon, elevation_m=station["top_m"], marine=False)),
                 await optional(read_point(s_lat, s_lon, elevation_m=station.get("base_m"), marine=False)),
                 await optional(client.avalanches(s_lat, s_lon)),
+                # Every station of `PLACES` has its base: the snow is asked from it to the top, as `async_mountain` does.
+                await optional(client.snow_depth(s_lat, s_lon, station["base_m"], station["top_m"])),
                 station,
             )
             if answer_of_station["elevation_ignored"] or answer_of_station["top"] is None:
