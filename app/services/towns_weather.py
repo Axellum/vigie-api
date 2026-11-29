@@ -1,0 +1,535 @@
+"""The weather of a fixed list of towns, read in batches once an hour and served as one answer (``GET /v1/towns/weather``, ADR 0052).
+
+The maps of the site, of the Android app and of the Home Assistant card draw a pill per town they name (the sky, the temperature,
+the rain, a strong wind). Each town was read one cell at a time when it came into view (``GET /v1/points``, ADR 0047): the first
+view of a map waited for tens of readings. This module reads the **same fields for a fixed list of about 2,200 towns**
+(``app/data/towns.json.gz``, built by ``tools/build_towns.py``) before anyone asks, and keeps **one answer ready**, already serialized,
+that a map loads in one request.
+
+**Where the weather comes from.** Only from instances of our own, never from the public Open-Meteo API (whose free quota, 10,000
+calls a day, could not hold 2,200 places an hour and is kept for the points):
+
+- in the box of metropolitan France and Corsica (``in_france_box``), the vigie-meteo gateway (``VIGIE_METEO_GATEWAY_URL``) with
+  ``models=meteofrance_seamless``, the source ``GET /v1/point`` reads there (AROME, ARPEGE); without the gateway, the instance below;
+- elsewhere, the self-hosted Open-Meteo (``VIGIE_OPEN_METEO_FORECAST_URL``, ADR 0039), its own blend of models (``best_match``).
+
+Both take a list of coordinates in one request (``latitude=a,b,...``): ``BATCH_SIZE`` towns a request, ``CONCURRENCY`` at a time.
+A town is asked at the node of the weather grid it falls in (``grid_deg``, 0.05 degree as ``/v1/point``); two towns of one node share
+one reading. Measured on 2026-11-29 on the instance of the public server: 100 places in 15.8 s when the instance read them from its
+disk, 50 ms once in its memory; the whole list (20 batches) in 104 s cold and 1.8 s warm.
+
+**What is served** for each town: its identifier, its names, its country, its position and its population as the list gives them,
+then the source, the time of the conditions (``time_utc``, Open-Meteo's ``current.time``), the temperature, the weather code (WMO),
+day or night, the mean wind, its direction, the gust, and the rain of the hour in progress (``rain_1h_mm``, the hourly amount that
+ends at the next whole hour). A value the source did not give is ``null``; a town no reading reached has only ``null`` weather. When
+a batch fails, its towns keep their previous reading, with its own ``time_utc``: an answer is never older than the one before. The
+answer says ``stale`` when its newest reading is older than ``STALE_S``.
+
+**When.** With the scheduler on, every hour at ``READ_MINUTE`` past (the instances take the new hour of their models in the minutes
+after it), for a list a visitor asked for within the last day. Without the scheduler, an answer older than ``REFRESH_S`` is read
+again in the background when it is asked for, and served as it is meanwhile. The last readings are written to
+``<VIGIE_MAP_IMAGES_DIR>/towns-weather.json`` and read back at the start, so that a restart serves them at once.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import functools
+import gzip
+import json
+import logging
+import os
+from collections.abc import Mapping, Sequence
+from dataclasses import asdict, dataclass
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Optional
+from urllib.parse import urlsplit
+
+import httpx
+
+from app import clock
+from app.attribution import credit_text
+from app.collectors.base import BaseCollector, Collected
+from app.collectors.grid import coord_str, snap_to_grid
+from app.collectors.meteofrance_weather import MODELS as METEOFRANCE_MODELS
+from app.collectors.meteofrance_weather import in_france_box
+from app.etag import etag_of
+
+log = logging.getLogger(__name__)
+
+TOWNS_PATH = Path(__file__).resolve().parents[1] / "data" / "towns.json.gz"
+BATCH_SIZE = 100
+CONCURRENCY = 2
+REFRESH_S = 3600.0
+READ_MINUTE = 7
+STALE_S = 2 * 3600.0
+WANTED_S = 86400.0
+TIMEOUT_S = 60.0  # a batch of 100 places read from the instance's disk took 15.8 s
+CACHE_CONTROL = "public, max-age=300, stale-while-revalidate=3600"
+
+CURRENT_VARS = ("temperature_2m", "weather_code", "is_day", "wind_speed_10m", "wind_direction_10m", "wind_gusts_10m")
+HOURLY_VARS = ("precipitation",)
+# The units the fields are served in; a reading in other units is not used (the field is left null rather than converted by guess).
+EXPECTED_UNITS = {
+    "temperature_2m": "°C",
+    "wind_speed_10m": "km/h",
+    "wind_gusts_10m": "km/h",
+    "wind_direction_10m": "°",
+    "precipitation": "mm",
+}
+SOURCE_METEOFRANCE = "meteofrance"
+SOURCE_OPEN_METEO = "open-meteo"
+SOURCE_CREDITS = {SOURCE_METEOFRANCE: ("meteofrance_weather",), SOURCE_OPEN_METEO: ("open_meteo",)}
+
+TOWN_FIELDS = ("id", "name", "name_fr", "country", "lat", "lon", "population")
+WEATHER_FIELDS = ("source", "time_utc", "temp_c", "weather_code", "is_day", "wind_kmh", "wind_dir_deg", "gust_kmh", "rain_1h_mm")
+FIELDS = TOWN_FIELDS + WEATHER_FIELDS
+UNITS = {"temp_c": "°C", "wind_kmh": "km/h", "gust_kmh": "km/h", "wind_dir_deg": "degree", "rain_1h_mm": "mm", "time_utc": "s"}
+NOTE = (
+    "The weather of a fixed list of towns (chosen by Vigie from the communes of France of at least 10,000 inhabitants and the main "
+    "places of Natural Earth), read once an hour at the node of the weather grid each falls in. A model forecast of the conditions "
+    "now, not a measure; GET /v1/points or GET /v1/point gives a place's full forecast. Not for safety."
+)
+PUBLIC_OPEN_METEO_HOSTS = ("open-meteo.com",)
+
+
+@dataclass(frozen=True)
+class Town:
+    """One town of the list, as ``tools/build_towns.py`` wrote it."""
+
+    id: str
+    name: str
+    name_fr: Optional[str]
+    country: str
+    lat: float
+    lon: float
+    population: Optional[int]
+
+
+@dataclass(frozen=True)
+class Reading:
+    """The conditions of one node of the grid, as the source gave them (``None`` for what it did not give)."""
+
+    source: str
+    time_utc: int
+    temp_c: Optional[float]
+    weather_code: Optional[int]
+    is_day: Optional[bool]
+    wind_kmh: Optional[float]
+    wind_dir_deg: Optional[int]
+    gust_kmh: Optional[float]
+    rain_1h_mm: Optional[float]
+
+
+@functools.lru_cache(maxsize=4)
+def load_towns(path: Path = TOWNS_PATH) -> tuple[Town, ...]:
+    """The towns of the bundled list, in its order (largest population first); read once."""
+    data = json.loads(gzip.decompress(path.read_bytes()))
+    fields = data["fields"]
+    if tuple(fields) != TOWN_FIELDS:
+        raise ValueError(f"the list of towns has the fields {fields}, not {list(TOWN_FIELDS)}")
+    return tuple(Town(*row) for row in data["towns"])
+
+
+def self_hosted_forecast_url(env: Optional[Mapping[str, str]] = None) -> Optional[str]:
+    """``VIGIE_OPEN_METEO_FORECAST_URL`` when it points to an instance of our own; ``None`` for the public API or when it is unset."""
+    raw = ((env if env is not None else os.environ).get("VIGIE_OPEN_METEO_FORECAST_URL") or "").strip()
+    if not raw:
+        return None
+    parts = urlsplit(raw)
+    host = (parts.hostname or "").lower()
+    if parts.scheme not in ("http", "https") or not host:
+        return None
+    if any(host == public or host.endswith("." + public) for public in PUBLIC_OPEN_METEO_HOSTS):
+        return None
+    return raw
+
+
+def _number(value: Any) -> Optional[float]:
+    return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
+
+
+def _iso_utc(text: Any) -> Optional[int]:
+    """An Open-Meteo time asked with ``timezone=GMT`` (``2026-11-29T07:00``) as epoch seconds; ``None`` when it is not one."""
+    if not isinstance(text, str):
+        return None
+    try:
+        return int(datetime.fromisoformat(text).replace(tzinfo=timezone.utc).timestamp())
+    except ValueError:
+        return None
+
+
+def parse_location(item: Any, source: str) -> Optional[Reading]:
+    """The reading of one location of an Open-Meteo answer; ``None`` when it has no time for its conditions (nothing is placed)."""
+    if not isinstance(item, dict):
+        return None
+    current = item.get("current")
+    if not isinstance(current, dict):
+        return None
+    time_utc = _iso_utc(current.get("time"))
+    if time_utc is None:
+        return None
+    units = {**(item.get("current_units") or {}), **(item.get("hourly_units") or {})}
+
+    def field(name: str) -> Optional[float]:
+        expected = EXPECTED_UNITS.get(name)
+        if expected is not None and units.get(name) != expected:
+            return None
+        return _number(current.get(name))
+
+    rain: Optional[float] = None
+    hourly = item.get("hourly")
+    if isinstance(hourly, dict) and units.get("precipitation") == EXPECTED_UNITS["precipitation"]:
+        hour_end = (time_utc // 3600) * 3600 + 3600  # the hour in progress ends at the next whole hour
+        times = hourly.get("time") or []
+        amounts = hourly.get("precipitation") or []
+        for moment, amount in zip(times, amounts, strict=False):  # a shorter list of amounts gives no rain, not a guess
+            if _iso_utc(moment) == hour_end:
+                rain = _number(amount)
+                break
+    code = _number(current.get("weather_code"))
+    day = _number(current.get("is_day"))
+    direction = field("wind_direction_10m")
+    return Reading(
+        source=source,
+        time_utc=time_utc,
+        temp_c=field("temperature_2m"),
+        weather_code=int(code) if code is not None else None,
+        is_day=bool(day) if day is not None else None,
+        wind_kmh=field("wind_speed_10m"),
+        wind_dir_deg=int(round(direction)) % 360 if direction is not None else None,
+        gust_kmh=field("wind_gusts_10m"),
+        rain_1h_mm=rain,
+    )
+
+
+@dataclass(frozen=True)
+class Readings:
+    """The readings of every node asked, by node; ``failed`` counts the batches that did not answer in the last read."""
+
+    by_node: dict[tuple[float, float], Reading]
+    failed_batches: int
+    batches: int
+    problems: tuple[str, ...] = ()
+
+
+class TownsWeatherCollector(BaseCollector[Readings]):
+    """The conditions of the nodes of the towns, from the gateway (France) and the self-hosted Open-Meteo (elsewhere), in batches."""
+
+    def __init__(
+        self,
+        nodes: Mapping[str, Sequence[tuple[float, float]]],
+        gateway_url: Optional[str],
+        open_meteo_url: Optional[str],
+        http_client: Optional[httpx.AsyncClient] = None,
+    ) -> None:
+        super().__init__(
+            provider_id="towns_weather",
+            name="Weather of the towns (vigie-meteo gateway and self-hosted Open-Meteo, in batches)",
+            domain="weather",
+            ttl_seconds=int(REFRESH_S),
+            failure_threshold=3,
+            recovery_timeout_seconds=600,
+            timeout_seconds=TIMEOUT_S,
+            http_client=http_client,
+        )
+        self._nodes = {source: list(points) for source, points in nodes.items() if points}
+        self._urls = {SOURCE_METEOFRANCE: f"{gateway_url}/v1/forecast" if gateway_url else None, SOURCE_OPEN_METEO: open_meteo_url}
+
+    async def _collect(self, client: httpx.AsyncClient, **kwargs: Any) -> Collected[Readings]:
+        previous_entry = kwargs.pop("previous", None)
+        previous: dict[tuple[float, float], Reading] = dict(previous_entry.value.by_node) if previous_entry is not None else {}
+        batches: list[tuple[str, list[tuple[float, float]]]] = []
+        for source, points in self._nodes.items():
+            batches.extend((source, points[start : start + BATCH_SIZE]) for start in range(0, len(points), BATCH_SIZE))
+        semaphore = asyncio.Semaphore(CONCURRENCY)
+        results = await asyncio.gather(*(self._batch(client, semaphore, source, points) for source, points in batches), return_exceptions=True)
+        by_node = dict(previous)
+        failed = 0
+        problems: list[str] = []
+        for (source, _points), result in zip(batches, results, strict=True):
+            if isinstance(result, BaseException):
+                failed += 1
+                problems.append(f"{source}: {self.redact(f'{type(result).__name__}: {result}')}")
+                continue  # its towns keep their previous reading, with its own time
+            by_node.update(result)
+        if batches and failed == len(batches):
+            raise ValueError("no batch of the towns could be read: " + "; ".join(problems[:3]))
+        readings = Readings(by_node=by_node, failed_batches=failed, batches=len(batches), problems=tuple(problems[:3]))
+        return Collected(readings, fresh_for_s=REFRESH_S)
+
+    async def _batch(
+        self, client: httpx.AsyncClient, semaphore: asyncio.Semaphore, source: str, points: list[tuple[float, float]]
+    ) -> dict[tuple[float, float], Reading]:
+        url = self._urls[source]
+        if url is None:
+            raise ValueError(f"no instance for {source}")
+        params = {
+            "latitude": ",".join(coord_str(lat) for lat, _ in points),
+            "longitude": ",".join(coord_str(lon) for _, lon in points),
+            "current": ",".join(CURRENT_VARS),
+            "hourly": ",".join(HOURLY_VARS),
+            "forecast_hours": "2",
+            "timezone": "GMT",
+        }
+        if source == SOURCE_METEOFRANCE:
+            params["models"] = METEOFRANCE_MODELS
+        async with semaphore:
+            response = await self._get(client, url, params=params)
+        response.raise_for_status()
+        payload = response.json()
+        items = payload if isinstance(payload, list) else [payload]
+        if len(items) != len(points):
+            raise ValueError(f"{len(items)} locations answered for {len(points)} asked")
+        readings: dict[tuple[float, float], Reading] = {}
+        for point, item in zip(points, items, strict=True):
+            reading = parse_location(item, source)
+            if reading is not None:
+                readings[point] = reading
+        return readings
+
+
+class TownsWeatherService:
+    """The answer of ``GET /v1/towns/weather``, kept ready (see the module)."""
+
+    def __init__(
+        self,
+        towns: Sequence[Town],
+        grid_deg: float,
+        gateway_url: Optional[str],
+        open_meteo_url: Optional[str],
+        store_path: Optional[Path] = None,
+        http_client: Optional[httpx.AsyncClient] = None,
+    ) -> None:
+        self.towns = tuple(towns)
+        self.grid_deg = grid_deg
+        self.store_path = store_path
+        self.node_of: dict[str, tuple[float, float]] = {}
+        self.source_of: dict[str, Optional[str]] = {}
+        nodes: dict[str, list[tuple[float, float]]] = {SOURCE_METEOFRANCE: [], SOURCE_OPEN_METEO: []}
+        seen: set[tuple[str, tuple[float, float]]] = set()
+        for town in self.towns:
+            node = snap_to_grid(town.lat, town.lon, grid_deg)
+            if gateway_url and in_france_box(town.lat, town.lon):
+                source: Optional[str] = SOURCE_METEOFRANCE
+            elif open_meteo_url:
+                source = SOURCE_OPEN_METEO
+            else:
+                source = None  # no instance of our own for this town: it is not read (null weather)
+            self.node_of[town.id] = node
+            self.source_of[town.id] = source
+            if source is not None and (source, node) not in seen:
+                seen.add((source, node))
+                nodes[source].append(node)
+        self.configured = any(nodes.values())
+        self.collector: Optional[TownsWeatherCollector] = (
+            TownsWeatherCollector(nodes, gateway_url, open_meteo_url, http_client=http_client) if self.configured else None
+        )
+        self._readings: dict[tuple[str, tuple[float, float]], Reading] = {}
+        self._generated_utc: Optional[int] = None
+        self._body: Optional[bytes] = None
+        self._etag: Optional[str] = None
+        self._body_stale: Optional[bool] = None
+        self._refresh_task: Optional[asyncio.Task[None]] = None
+        self._reading = asyncio.Lock()  # one read at a time (the scheduler's and one started by a visitor)
+        self.last_asked_utc: Optional[float] = None
+        self.last_refresh_utc: Optional[int] = None
+        self.last_refresh_s: Optional[float] = None
+        self.last_error: Optional[str] = None
+
+    # ------------------------------------------------------------------ reading
+
+    async def refresh(self) -> bool:
+        """Read every batch again (the batches that fail keep their towns' previous readings); True when something was read."""
+        if self.collector is None:
+            return False
+        if self._reading.locked():  # a read is under way: its result is this one's, not a second read
+            async with self._reading:
+                return self._generated_utc is not None
+        async with self._reading:
+            return await self._read(self.collector)
+
+    async def _read(self, collector: TownsWeatherCollector) -> bool:
+        started = clock.monotonic()
+        try:
+            fetched = await collector.fetch_ex(cache_key="all", force_refresh=True, allow_stale_on_error=False)
+        except Exception as exc:
+            self.last_error = f"{type(exc).__name__}: {collector.redact(str(exc))}"
+            return False
+        self.last_refresh_s = round(clock.monotonic() - started, 2)
+        self.last_refresh_utc = int(clock.wall())
+        self.last_error = "; ".join(fetched.value.problems) or None  # the batches that failed (their towns kept their reading)
+        for town in self.towns:
+            source = self.source_of[town.id]
+            if source is None:
+                continue
+            node = self.node_of[town.id]
+            reading = fetched.value.by_node.get(node)
+            if reading is not None and reading.source == source:
+                self._readings[(source, node)] = reading
+        self._generated_utc = self.last_refresh_utc
+        self._body = None
+        await self._save()
+        return True
+
+    def needs_refresh(self, now_unix: float) -> bool:
+        return self._generated_utc is None or now_unix - self._generated_utc >= REFRESH_S
+
+    def wanted(self, now_unix: float) -> bool:
+        """Whether a visitor asked for the answer within the last day (the scheduler reads only then)."""
+        return self.last_asked_utc is not None and now_unix - self.last_asked_utc < WANTED_S
+
+    def _start_refresh(self) -> None:
+        if self.collector is None or (self._refresh_task is not None and not self._refresh_task.done()):
+            return
+        loop = asyncio.get_running_loop()
+        if self._refresh_task is not None and self._refresh_task.get_loop() is not loop:
+            self._refresh_task = None
+        self._refresh_task = loop.create_task(self._refresh_quietly())
+
+    async def _refresh_quietly(self) -> None:
+        try:
+            await self.refresh()
+        except Exception as exc:  # never let a background read fail loudly: the answer held is served
+            self.last_error = f"{type(exc).__name__}: {exc}"
+
+    # ------------------------------------------------------------------ answering
+
+    def answer(self) -> tuple[bytes, str]:
+        """The answer and its entity tag. Starts a read in the background when the answer is missing or older than ``REFRESH_S``."""
+        now = clock.wall()
+        self.last_asked_utc = now
+        if self.configured and self.needs_refresh(now):
+            self._start_refresh()
+        stale = self._is_stale(now)
+        if self._body is None or self._body_stale != stale:
+            self._body = self._serialize(stale)
+            self._body_stale = stale
+            self._etag = etag_of(self._body)
+        assert self._etag is not None
+        return self._body, self._etag
+
+    def _is_stale(self, now_unix: float) -> bool:
+        if not self._readings:
+            return False
+        newest = max(reading.time_utc for reading in self._readings.values())
+        return now_unix - newest > STALE_S
+
+    def _serialize(self, stale: bool) -> bytes:
+        if not self.configured:
+            status = "not_configured"
+        elif self._generated_utc is None:
+            status = "pending"
+        else:
+            status = "ok"
+        rows: list[list[Any]] = []
+        read = 0
+        sources_used: set[str] = set()
+        for town in self.towns:
+            source = self.source_of[town.id]
+            reading = self._readings.get((source, self.node_of[town.id])) if source is not None else None
+            row: list[Any] = [town.id, town.name, town.name_fr, town.country, town.lat, town.lon, town.population]
+            if reading is None:
+                row.extend([None] * len(WEATHER_FIELDS))
+            else:
+                read += 1
+                sources_used.add(reading.source)
+                row.extend(
+                    [
+                        reading.source,
+                        reading.time_utc,
+                        None if reading.temp_c is None else round(reading.temp_c, 1),
+                        reading.weather_code,
+                        reading.is_day,
+                        None if reading.wind_kmh is None else round(reading.wind_kmh, 1),
+                        reading.wind_dir_deg,
+                        None if reading.gust_kmh is None else round(reading.gust_kmh, 1),
+                        None if reading.rain_1h_mm is None else round(reading.rain_1h_mm, 2),
+                    ]
+                )
+            rows.append(row)
+        generated = self._generated_utc
+        credits = [*(key for source in sorted(sources_used) for key in SOURCE_CREDITS[source]), "towns_list"]
+        body = {
+            "status": status,
+            "generated_utc": generated,
+            "generated_at": None if generated is None else datetime.fromtimestamp(generated, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "stale": stale,
+            "count": len(rows),
+            "read_count": read,
+            "grid_deg": self.grid_deg,
+            "fields": list(FIELDS),
+            "units": UNITS,
+            "sources": {source: credit_text(*SOURCE_CREDITS[source]) for source in sorted(sources_used)},
+            "towns": rows,
+            "note": NOTE,
+            "attribution": credit_text(*credits),
+        }
+        return json.dumps(body, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode("utf-8")
+
+    # ------------------------------------------------------------------ disk
+
+    async def _save(self) -> None:
+        if self.store_path is None:
+            return
+        payload = {
+            "generated_utc": self._generated_utc,
+            "readings": [[source, node[0], node[1], asdict(reading)] for (source, node), reading in self._readings.items()],
+        }
+        try:
+            await clock.run_blocking(_write_json, self.store_path, payload)
+        except OSError as exc:
+            log.warning("the weather of the towns could not be written to %s: %s", self.store_path, exc)
+
+    async def restore(self) -> int:
+        """Read back the readings written before a restart (those older than ``WANTED_S`` are left); how many were read back."""
+        if self.store_path is None or not self.configured:
+            return 0
+        try:
+            payload = await clock.run_blocking(_read_json, self.store_path)
+        except (OSError, ValueError) as exc:
+            if not isinstance(exc, FileNotFoundError):
+                log.warning("the weather of the towns could not be read back from %s: %s", self.store_path, exc)
+            return 0
+        now = clock.wall()
+        count = 0
+        try:
+            for source, lat, lon, fields in payload.get("readings", []):
+                reading = Reading(**fields)
+                if now - reading.time_utc > WANTED_S or source not in SOURCE_CREDITS or reading.source != source:
+                    continue
+                self._readings[(source, (float(lat), float(lon)))] = reading
+                count += 1
+            generated = payload.get("generated_utc")
+        except (TypeError, ValueError, KeyError) as exc:
+            log.warning("the weather of the towns kept on disk is not readable: %s", exc)
+            self._readings.clear()
+            return 0
+        if count and isinstance(generated, int):
+            self._generated_utc = generated
+            self._body = None
+        return count
+
+    def status(self) -> dict[str, Any]:
+        """What ``GET /v1/health`` says of it."""
+        return {
+            "configured": self.configured,
+            "towns": len(self.towns),
+            "read": len(self._readings),
+            "generated_utc": self._generated_utc,
+            "last_refresh_utc": self.last_refresh_utc,
+            "last_refresh_s": self.last_refresh_s,
+            "last_error": self.last_error,
+        }
+
+
+def _write_json(path: Path, payload: Any) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(path.name + ".tmp")
+    temporary.write_text(json.dumps(payload, separators=(",", ":")), encoding="utf-8")
+    os.replace(temporary, path)
+
+
+def _read_json(path: Path) -> Any:
+    return json.loads(path.read_text(encoding="utf-8"))

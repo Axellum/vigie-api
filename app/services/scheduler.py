@@ -21,6 +21,9 @@ This service:
    (``prepare`` of each collector, 1.4 s for the wind and 6 s for the rain measured from a desktop computer on 2026-11-29), and just
    after the half past the answer of the hour is put together from them (``field``), so that no visitor waits for the portal. The same
    requests as a visitor would cause, a few minutes early, and none for a map nobody asked for within the last day.
+8. Reads the weather of the fixed list of towns once an hour, at ``towns_weather.READ_MINUTE`` past, in a loop of its own
+   (``_towns_loop``, ADR 0052): batches to the gateway and the self-hosted Open-Meteo only, and nothing when nobody asked for
+   ``GET /v1/towns/weather`` within the last day.
 """
 
 from __future__ import annotations
@@ -36,6 +39,7 @@ from app.models.schemas import SEVERITY_RANK, HazardAlert
 from app.services import surf as surf_service
 from app.services.aggregator import AggregatorService
 from app.services.embedded_frame import serialize_embedded_frame
+from app.services.towns_weather import READ_MINUTE as TOWNS_READ_MINUTE
 from app.services.vigilance import FollowedPoint
 
 # How often the travel advice is looked at: each ministry is asked only when its cache (an hour) is over, so a look costs nothing
@@ -52,6 +56,12 @@ MAPS_WANTED_S = 86400.0  # a map nobody asked for within this long is not made a
 def seconds_to_hour_change(now_unix: float) -> float:
     """Seconds until ``nearest_hour`` changes (the next half past), exactly (``seconds_to_next_hour_change`` keeps at least a minute)."""
     return 3600.0 - ((now_unix - 1800.0) % 3600.0)
+
+
+def seconds_to_towns_read(now_unix: float) -> float:
+    """Seconds until the next read of the towns, at ``TOWNS_READ_MINUTE`` past the hour (a whole hour when it is that minute now)."""
+    wait = (TOWNS_READ_MINUTE * 60.0 - now_unix) % 3600.0
+    return wait if wait > 0 else 3600.0
 
 
 def _value_increased(previous: Optional[float], current: Optional[float]) -> bool:
@@ -113,6 +123,9 @@ class BackgroundAlertScheduler:
         self.last_maps_prepared: Optional[int] = None
         self.last_maps_switch_utc: Optional[int] = None
         self.last_maps_error: Optional[str] = None
+        self._towns_task: Optional[asyncio.Task[None]] = None
+        self.last_towns_run_utc: Optional[int] = None
+        self.last_towns_error: Optional[str] = None
 
     def followed_points(self) -> list[FollowedPoint]:
         """The positions whose official warnings are watched: the watched zones (everyone is told), then the clients' own."""
@@ -275,6 +288,25 @@ class BackgroundAlertScheduler:
             await asyncio.sleep(seconds_to_hour_change(clock.wall()) + MAPS_SWITCH_DELAY_S)
             await self.run_maps_switch()
 
+    async def run_towns_cycle(self) -> bool:
+        """Read the weather of the towns when a visitor asked for it within the last day; True when something was read."""
+        towns = getattr(self.aggregator, "towns_weather", None)
+        if towns is None or not towns.configured or not towns.wanted(clock.wall()):
+            return False
+        try:
+            read = await towns.refresh()
+        except Exception as exc:  # the loop goes on: the answer held is served
+            read = False
+            towns.last_error = f"{type(exc).__name__}: {exc}"
+        self.last_towns_run_utc = int(clock.wall())
+        self.last_towns_error = towns.last_error
+        return read
+
+    async def _towns_loop(self) -> None:
+        while self.running:
+            await asyncio.sleep(seconds_to_towns_read(clock.wall()))
+            await self.run_towns_cycle()
+
     async def _loop(self) -> None:
         while self.running:
             await self.run_single_cycle()
@@ -304,11 +336,12 @@ class BackgroundAlertScheduler:
         self._travel_task = asyncio.create_task(self._travel_loop())
         self._warm_task = asyncio.create_task(self._warm_loop())
         self._maps_task = asyncio.create_task(self._maps_loop())
+        self._towns_task = asyncio.create_task(self._towns_loop())
 
     async def stop(self) -> None:
         """Stop the asyncio background task cleanly."""
         self.running = False
-        for task in (self._task, self._travel_task, self._warm_task, self._maps_task):
+        for task in (self._task, self._travel_task, self._warm_task, self._maps_task, self._towns_task):
             if task is not None:
                 task.cancel()
                 with contextlib.suppress(asyncio.CancelledError):
@@ -317,6 +350,7 @@ class BackgroundAlertScheduler:
         self._travel_task = None
         self._warm_task = None
         self._maps_task = None
+        self._towns_task = None
 
     def get_status(self) -> dict[str, Any]:
         """Return the operational state of the scheduler."""
@@ -340,4 +374,6 @@ class BackgroundAlertScheduler:
             "last_maps_prepared": self.last_maps_prepared,
             "last_maps_switch_utc": self.last_maps_switch_utc,
             "last_maps_error": self.last_maps_error,
+            "last_towns_run_utc": self.last_towns_run_utc,
+            "last_towns_error": self.last_towns_error,
         }
