@@ -22,6 +22,7 @@ const out = vm.runInContext(`(() => {
     home: pageHome(c),
     details: pageDetails(c),
     alerts: pageAlerts(c),
+    normal: pageNormal(c),
     codes: Object.fromEntries(Array.from({ length: 100 }, (_, k) => [k, [atNight(wmoKind(k), true), atNight(wmoKind(k), false)]])),
   });
 })()`, context);

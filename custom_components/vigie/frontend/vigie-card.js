@@ -187,6 +187,8 @@ const TEXT = {
     normal_lbl: 'normale {v}°', gusts_kmh: 'Rafales, en km/h', measured_lbl: 'mesuré {v}', forecast_lbl: 'prévu {v}', record_lbl: 'record {v} ({y})',
     forecast_src: 'prévu : {src}', measured_wind: 'Vent mesuré', ago: 'il y a {n}&nbsp;min', station: 'Station {n}',
     normal_foot: 'Données : Météo-France (fiches climatologiques, observations) · comparaison calculée par Vigie',
+    st_yesterday: 'Hier', st_ago2: 'Avant-hier', st_day_at: '{d} à {n}', st_rain: '{mm} de pluie', st_dry: 'sec', st_wind: 'vent moyen {v}&nbsp;km/h',
+    st_normal: 'Normale de {month}&nbsp;: {a}° / {b}°', st_doubtful: 'Des mesures en cours de vérification ne sont pas montrées.',
     weather_title: 'Météo', home_entity: 'entité météo de la maison, pas Vigie',
     season: 'De saison', tomorrow: 'demain', day_after: 'après-demain',
     aval: 'Avalanches', aval_word: ['', 'faible', 'limité', 'marqué', 'fort', 'très fort'], aval_pill: 'Avalanches · risque {l} ({w})',
@@ -346,6 +348,8 @@ const TEXT = {
     normal_lbl: 'normal {v}°', gusts_kmh: 'Gusts, in km/h', measured_lbl: 'measured {v}', forecast_lbl: 'forecast {v}', record_lbl: 'record {v} ({y})',
     forecast_src: 'forecast: {src}', measured_wind: 'Measured wind', ago: '{n}&nbsp;min ago', station: 'Station {n}',
     normal_foot: 'Data: Météo-France (climate sheets, observations) · comparison computed by Vigie',
+    st_yesterday: 'Yesterday', st_ago2: 'The day before yesterday', st_day_at: '{d} at {n}', st_rain: '{mm} of rain', st_dry: 'dry', st_wind: 'mean wind {v}&nbsp;km/h',
+    st_normal: 'Normal for {month}: {a}° / {b}°', st_doubtful: 'Measures under verification are not shown.',
     weather_title: 'Weather', home_entity: 'weather entity of the home, not Vigie',
     season: 'Seasonal', tomorrow: 'tomorrow', day_after: 'the day after',
     aval: 'Avalanches', aval_word: ['', 'low', 'moderate', 'considerable', 'high', 'very high'], aval_pill: 'Avalanches · danger {l} ({w})',
@@ -2288,12 +2292,40 @@ function pageNormal(c) {
       (sw.name ? `<div class="t3" style="font-size:13px;margin-top:4px">${c.t('station', { n: esc(titleCase(sw.name)) })}</div>` : '');
   }
   const credit = `<div class="pied">${c.t('normal_foot')}</div>`;
+  const past = yesterdayBlock(c);
   if (c.wide) {
-    const half = Math.floor((c.W - 28) / 2);
-    return `<div class="grille" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start"><div>${answer}${answer ? sep() : ''}${tempsBlock(half)}</div><div>${gustBlock(half)}${windBlock ? sep() + windBlock : ''}</div></div>${credit}`;
+    const half = Math.floor((c.W - 28) / 2), right = [gustBlock(half), windBlock, past].filter(Boolean).join(sep());
+    return `<div class="grille" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start"><div>${answer}${answer ? sep() : ''}${tempsBlock(half)}</div><div>${right}</div></div>${credit}`;
   }
-  return answer + (answer ? sep() : '') + tempsBlock(c.W) + (gustBlock(c.W) ? sep() + gustBlock(c.W) : '') + (windBlock ? sep() + windBlock : '') + credit;
+  return answer + (answer ? sep() : '') + tempsBlock(c.W) + (gustBlock(c.W) ? sep() + gustBlock(c.W) : '') + (windBlock ? sep() + windBlock : '') + (past ? sep() + past : '') + credit;
 }
+// What the nearest Météo-France station measured yesterday (`climate_recent`, sketch A of the station readings, 2026-11-29): its
+// lowest and highest, its rain and its mean wind in a line, and the normals of the month at that station. Yesterday is published
+// from 11:30 UTC: until then the day before yesterday, said as such; an older day is not shown. A measure Météo-France marks as
+// under verification is left out by the API (null) and named: a line says some are not shown.
+function yesterdayBlock(c) {
+  const R = c.data?.climate_recent, P = c.P, days = Array.isArray(R?.days) ? R.days : [];
+  if (R?.status !== 'available' || !days.length) return '';
+  const d = days[days.length - 1], ago = d?.date === c.dayKey(c.now - 86400) ? 1 : d?.date === c.dayKey(c.now - 2 * 86400) ? 2 : 0;
+  if (!ago || !(num(d.tmin_c) || num(d.tmax_c))) return '';
+  const name = stationPlace(R.station?.name), word = c.t(ago === 1 ? 'st_yesterday' : 'st_ago2');
+  const temp = (v) => (num(v) ? `<span style="color:${tempColour(P, v)}">${c.fmt(v)}°</span>` : '–');
+  const said = [num(d.rain_mm) ? (d.rain_mm >= 0.1 ? c.t('st_rain', { mm: mmText(c, d.rain_mm) }) : c.t('st_dry')) : '',
+    num(d.wind_mean_ms) ? c.t('st_wind', { v: c.fmt(d.wind_mean_ms * 3.6) }) : ''].filter(Boolean).join(' · ');
+  const N = R.normals_month, normal = num(N?.tmin_mean_c) && num(N?.tmax_mean_c) && num(N?.month)
+    ? c.t('st_normal', { month: c.monthName(N.month), a: c.fmt(N.tmin_mean_c), b: c.fmt(N.tmax_mean_c) }) : '';
+  const notes = [normal, Array.isArray(d.doubtful) && d.doubtful.length ? c.t('st_doubtful') : ''].filter(Boolean).join(' ');
+  return title(c, 'thermo', name ? c.t('st_day_at', { d: word, n: esc(name) }) : word, num(R.station?.distance_km) ? c.t('station_at', { km: c.fmt(R.station.distance_km, 1) }) : '') +
+    `<div class="hier"><b>${temp(d.tmin_c)} / ${temp(d.tmax_c)}</b>${said ? `<span>${said}</span>` : ''}</div>` +
+    (notes ? `<div class="t3" style="font-size:13px;margin-top:4px">${notes}</div>` : '');
+}
+// The name of a Météo-France station as its files write it ("HOUCHES (LES) (74)") said as a place: "Les Houches" (the casing of
+// mfStationName, without the department and with the article first).
+const stationPlace = (s) => {
+  if (typeof s !== 'string' || !s.trim()) return '';
+  const bare = s.trim().replace(/\s*\((\d{2,3}|2[AB])\)$/i, ''), m = bare.match(/^(.*?)\s*\((LE|LA|LES|L')\)$/i);
+  return mfStationName(m ? `${m[2]}${m[2].endsWith("'") ? '' : ' '}${m[1]}` : bare);
+};
 const titleCase = (s) => String(s).toLowerCase().replace(/(^|[\s-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
 // "Is it normal?": the normal (a line) and the value of the day (a dot), on a common scale.
 function tempRuler(c, w, today, normal, all) {
@@ -2927,6 +2959,9 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .tuile .tb{flex:1 1 auto;display:flex;flex-direction:column;gap:3px;min-width:60px;container-type:inline-size}
 .tuile .bars{height:30px;display:flex;align-items:flex-end;gap:4px}
 .tuile .bars i,.bars5 i{flex:1 1 0;border-radius:3px;display:block}
+.hier{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px}
+.hier b{font-size:24px;font-weight:700}
+.hier span{font-size:15px;color:var(--vc-t2)}
 .skyl{display:flex;justify-content:space-between;gap:8px;font-size:10px;color:var(--vc-t3);margin:2px 0 3px;white-space:nowrap}
 .cols .sk{position:absolute;height:9px;border-radius:2px;display:block}
 .cols .bo{position:absolute;pointer-events:none}

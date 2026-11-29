@@ -27,6 +27,7 @@ from pydantic import BaseModel
 from app.models.activities import ActivitiesForecast, ActivitiesOverview
 from app.models.avalanches import AvalancheResponse
 from app.models.climate import ClimateNormalsResponse
+from app.models.climate_recent import ClimateRecentResponse
 from app.models.earthquakes import EarthquakesResponse
 from app.models.forest_fire import ForestFireResponse
 from app.models.place_risks import PlaceRisksResponse
@@ -74,6 +75,7 @@ WEATHER_MODELS: dict[str, type[BaseModel]] = {
     "water_": WaterLevelsResponse,
     "pollenindex_": PollenIndexResponse,
     "soilmoisture_": SoilMoistureResponse,
+    "climaterecent_": ClimateRecentResponse,
 }
 WEATHER_FIXTURES = sorted(path for prefix in WEATHER_MODELS for path in (ROOT / "tests_ha" / "fixtures").glob(f"{prefix}*.json"))
 

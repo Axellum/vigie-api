@@ -1,0 +1,42 @@
+{
+ "status": "available",
+ "lat": 43.4832,
+ "lon": -1.5586,
+ "station": {
+  "id": "64024001",
+  "name": "BIARRITZ-PAYS-BASQUE (64)",
+  "lat": 43.46917,
+  "lon": -1.53417,
+  "altitude_m": 71,
+  "distance_km": 2.5,
+  "sheet_edited": "2026-11-06",
+  "records_until": "2026-11-02",
+  "active": true
+ },
+ "last_day": "2026-11-28",
+ "fetched_at_utc": 1795962991,
+ "days": [
+  {
+   "date": "2026-11-28",
+   "rain_mm": 0.0,
+   "tmin_c": 3.5,
+   "tmax_c": 16.7,
+   "tmean_c": 9.7,
+   "wind_mean_ms": 1.8,
+   "gust_ms": 4.7,
+   "doubtful": []
+  }
+ ],
+ "normals_month": {
+  "month": 11,
+  "tmax_mean_c": 15.4,
+  "tmin_mean_c": 7.9,
+  "period": "1991-2020"
+ },
+ "derived": [
+  "station",
+  "station.distance_km"
+ ],
+ "note": "Measures of the station named in `station` (altitude 71 m, 2.5 km from the position), as Météo-France's daily climatological data give them, validated or only filtered at the time they were read (a measure under verification is left out and named in `doubtful`). The rain of a day is the one of 06:00 UTC that day to 06:00 UTC the next. Yesterday is published from 11:30 UTC. A station at another altitude than the position can differ by several degrees. `normals_month` is the mean of the whole month, not the normal of a day.",
+ "attribution": "Source: Météo-France, données climatologiques de base quotidiennes (https://portail-api.meteofrance.fr, Licence Ouverte 2.0), read by a vigie-meteo gateway and dated as in the answer (fetched_at_utc); a measure Météo-France marks doubtful is left out; the choice of the station and its distance are calculated by Vigie | Source: Météo-France, Fiches climatologiques (https://www.data.gouv.fr/datasets/fiches-climatologiques, Licence Ouverte 2.0), dated as in the answer (sheet_edited); the choice of the station, its distance and the comparison with a given value are calculated by Vigie"
+}
