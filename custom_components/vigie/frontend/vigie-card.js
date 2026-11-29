@@ -154,7 +154,7 @@ const TEXT = {
     rain_until: 'La pluie d’ici {t}', noon: 'midi', dry_word: 'Sec', lull: 'Accalmie', light_kind: '{k} faible',
     in_hour: 'Dans l’heure · toutes les {n}&nbsp;min', in_half_hour: 'Dans la demi-heure · toutes les {n}&nbsp;min', now_short: 'maint.', radar_piaf: 'radar PIAF',
     radar_extended: 'radar prolongé par Vigie',
-    quarter_until: 'Jusqu’à {t} · par quart d’heure', gusts_unit: 'rafales km/h', peak_at: '{v} à {t}',
+    quarter_until: 'Jusqu’à {t} · par quart d’heure', in_all: '{mm} en tout', gusts_unit: 'rafales km/h', peak_at: '{v} à {t}',
     h48: '{n}&nbsp;h · heure par heure', h48_legend: 'mm · chance de pluie · vent', h48_legend_nop: 'mm · vent', chance: 'chance',
     h48_legend_sky: 'ciel · mm · vent', sky_rows: 'nuages hauts · moyens · bas', bolts_arome: 'éclairs AROME',
     storm_possible: 'Orage possible', storm_likely: 'Orage probable', storm_span: '{w} {d}de {a} à {b}', storm_until: '{w} jusqu’à {d}{b}',
@@ -313,7 +313,7 @@ const TEXT = {
     rain_until: 'Rain until {t}', noon: 'noon', dry_word: 'Dry', lull: 'Lull', light_kind: 'Light {k}',
     in_hour: 'Within the hour · every {n}&nbsp;min', in_half_hour: 'Within the half hour · every {n}&nbsp;min', now_short: 'now', radar_piaf: 'PIAF radar',
     radar_extended: 'radar extended by Vigie',
-    quarter_until: 'Until {t} · by quarter hour', gusts_unit: 'gusts km/h', peak_at: '{v} at {t}',
+    quarter_until: 'Until {t} · by quarter hour', in_all: '{mm} in all', gusts_unit: 'gusts km/h', peak_at: '{v} at {t}',
     h48: '{n}&nbsp;h · hour by hour', h48_legend: 'mm · chance of rain · wind', h48_legend_nop: 'mm · wind', chance: 'chance',
     h48_legend_sky: 'sky · mm · wind', sky_rows: 'high · middle · low clouds', bolts_arome: 'AROME lightning',
     storm_possible: 'Storm possible', storm_likely: 'Storm likely', storm_span: '{w} {d}from {a} to {b}', storm_until: '{w} until {d}{b}',
@@ -1516,6 +1516,29 @@ function rainTile(c, w) {
     (marks.length > 1 ? `<span class="tl">${marks.map((i) => `<span>${c.hm(bars[i].at)}</span>`).join('')}</span>` : '') + '</span></button>';
 }
 
+// The rain of AROME-PI's six hours by quarter hour, under the rain tile of the home page (sketch B of 2026-11-29): a bar per
+// quarter hour (its height by the amount, its colour by the rate, as on the Details page), the hours under it and, over it, the
+// end and the amount of the whole. Only when AROME-PI sees rain or snow in them: a dry strip would say nothing the tile does not.
+// `compact` leaves out the line over it when the home page would not fit the card otherwise (see pageHome). It opens Details.
+function quarterStrip(c, w, compact) {
+  const st = c.point?.short_term, m = (st?.interval_minutes || 15) * 60;
+  const steps = (Array.isArray(st?.steps) ? st.steps : []).filter((x) => num(x.time_utc) && x.time_utc + m > c.now).slice(0, 24);
+  const mmOf = (x) => (num(x.rain_mm) ? x.rain_mm : 0), wetAt = (x) => (typeof x.precipitation === 'string' && x.precipitation !== 'none') || mmOf(x) >= 0.05;
+  if (steps.length < 4 || !steps.some(wetAt)) return '';
+  const P = c.P, n = steps.length, cw = (w - 4) / n, total = steps.reduce((a, x) => a + mmOf(x), 0);
+  const head = compact ? '' : `<span class="qh"><span>${c.t('quarter_until', { t: c.hm(steps[n - 1].time_utc + m) })}</span>` +
+    (total >= 0.05 ? `<span style="color:${P.pluie}">${c.t('in_all', { mm: mmText(c, total) })}</span>` : '') + '</span>';
+  const bars = steps.map((x) => {
+    const v = mmOf(x), wet = wetAt(x), h = wet ? r1(4 + Math.sqrt(Math.min(v, 2) / 2) * 12) : 2;
+    return `<i style="height:${h}px;background:${wet ? rainColour(P, (v * 3600) / m) : P.creux}"></i>`;
+  }).join('');
+  const marks = [];
+  steps.forEach((x, i) => { if ((i === 0 || c.local(x.time_utc).getUTCMinutes() === 0) && (!marks.length || i - marks[marks.length - 1] >= 4)) marks.push(i); });
+  const ticks = marks.map((i) => `<span style="left:${r1(clamp(cw * (i + 0.5) - 20, 0, w - 44))}px">${c.hm(steps[i].time_utc)}</span>`).join('');
+  const go = c.config._pages.includes('details') ? ' data-go="details"' : '';
+  return `<button class="q6"${go} style="width:${r1(w)}px">${head}<span class="qb">${bars}</span><span class="qt">${ticks}</span></button>`;
+}
+
 // ------------------------------------------------------------------------------------------------------------- details
 // The first local noon at least 12 hours ahead ("tomorrow noon" in the evening).
 function nextNoon(c) {
@@ -1710,18 +1733,21 @@ function chancesBlock(c, w) {
 // and of the days are flattened, a third and two thirds of what is missing: 78 px at most, since the line of sunshine of the days
 // (14 px) and a pill of the season on two lines (16 px, "Avalanches · risque 3 (marqué) · Mont-Blanc" under 360 px) came on top
 // of the 60 px it was drawn for (Chamonix scrolled by 13 px from 300 to 380 px wide, and by 3 px at 480). Past that (the line of
-// the gusts of the days on top, 16 px), the days leave out that line: the gusts stay on the Details page.
+// the gusts of the days on top, 16 px), the days leave out that line: the gusts stay on the Details page. Then the strip of the
+// quarter hours under the rain tile (about 44 px with its gap) leaves out its line of words (16 px), then itself: it stays on the
+// Details page.
 function pageHome(c) {
   if (!c.inFrance) return pageHomeWorld(c);
   const W = c.W, season = seasonPill(c, 13, 18, true, '7px 12px');
   const less = (season && !c.wide ? 38 : 0) + (c.squeeze || 0), cutH = Math.min(26, Math.round(less / 3)), cutD = Math.min(52, less - cutH);
-  const rest = less - cutH - cutD;
+  const rest = less - cutH - cutD, beyond = rest - 16;
+  const strip = (w) => (beyond > 16 ? '' : quarterStrip(c, w, beyond > 0));
   if (c.wide) {
     const left = Math.round(W * 0.52), right = W - left - 20;
     return `<div class="pile" style="gap:10px"><div class="duo" style="grid-template-columns:${left}px ${right}px">${nowBlock(c, left)}` +
-      `<div class="pile" style="gap:8px">${rainTile(c, right)}${season}</div></div>${hoursBlock(c, W, cutH)}${daysBlock(c, W, 10, cutD, rest)}</div>`;
+      `<div class="pile" style="gap:8px">${rainTile(c, right)}${strip(right)}${season}</div></div>${hoursBlock(c, W, cutH)}${daysBlock(c, W, 10, cutD, rest)}</div>`;
   }
-  return `<div class="pile" style="gap:8px">${nowBlock(c, W)}${rainTile(c, W)}${season}${hoursBlock(c, W, cutH)}${daysBlock(c, W, 7, cutD, rest)}</div>`;
+  return `<div class="pile" style="gap:8px">${nowBlock(c, W)}${rainTile(c, W)}${strip(W)}${season}${hoursBlock(c, W, cutH)}${daysBlock(c, W, 7, cutD, rest)}</div>`;
 }
 
 // Outside France: the weather of the home's own entity when one is chosen; else the warnings, the earthquakes and the tide.
@@ -2927,6 +2953,12 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .tuile .tb{flex:1 1 auto;display:flex;flex-direction:column;gap:3px;min-width:60px;container-type:inline-size}
 .tuile .bars{height:30px;display:flex;align-items:flex-end;gap:4px}
 .tuile .bars i,.bars5 i{flex:1 1 0;border-radius:3px;display:block}
+.q6{display:flex;flex-direction:column;gap:3px;padding:0 2px;box-sizing:border-box;flex:none}
+.q6 .qh{display:flex;justify-content:space-between;gap:8px;font-size:11px;color:var(--vc-t3);font-weight:500;white-space:nowrap}
+.q6 .qb{display:flex;align-items:flex-end;gap:2px;height:16px}
+.q6 .qb i{flex:1 1 0;border-radius:2px;display:block}
+.q6 .qt{position:relative;height:12px;font-size:10px;color:var(--vc-t3);font-weight:500}
+.q6 .qt span{position:absolute;width:40px;text-align:center;white-space:nowrap}
 .skyl{display:flex;justify-content:space-between;gap:8px;font-size:10px;color:var(--vc-t3);margin:2px 0 3px;white-space:nowrap}
 .cols .sk{position:absolute;height:9px;border-radius:2px;display:block}
 .cols .bo{position:absolute;pointer-events:none}
