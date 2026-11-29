@@ -155,6 +155,21 @@ All notable changes to this project are documented here. The format follows
   Home Assistant card shows the sky by level (high, middle and low clouds) and these hours in its 48-hour block, and its home
   page says when a storm may come within a day.
 - `GET /v1/towns/weather`: the conditions now (temperature, weather code, wind, gust, rain of the hour in progress) of a fixed list of 2,165 towns in one answer, for the pills of a map, read once an hour in batches from the gateway and a self-hosted Open-Meteo only, never the public API; `ETag` and 304, kept across a restart (ADR 0052, contract in `docs/towns-weather.md`).
+- **Docs in French**: the architecture, the data sources, the embedded frame and the weather of the towns, each beside its
+  English page (`docs/*.fr.md`), linked both ways; the French README now points to them.
+- **The clouds of an eclipse beyond 48 hours** (ADR 0061): `/v1/sky/eclipses/{date}?lat&lon` gives `here.clouds_ensemble`, the
+  cloud cover of the 51 members of the ECMWF ensemble at the hour of the maximum when it is within 14 days, and
+  `here.clouds_past_years`, the cloud cover of the same hours around the same date in the last ten years (ERA5), at any date
+  ahead. Both say the share clear (25 % or less), the share cloudy (75 % or more), the median and the 10th and 90th percentiles,
+  never one made-up chance; a source that fails leaves a note. From Open-Meteo's free API, asked only for one eclipse at one place.
+- **Home Assistant card**: on the Normal? page, what the nearest Météo-France station measured yesterday, in a line (lowest and
+  highest, rain, mean wind, and the normals of the month at that station). The integration asks `/v1/climate/recent?days=1`
+  every 3 hours where the normals cover the place; an instance without the route answers 404 and the page is as before.
+- **Home Assistant**: a sensor **gap to the normal** (°C, a temperature difference): today's forecast maximum at the place minus
+  the normal maximum of the month of the nearest Météo-France station, with a `verdict` (`heat_record`, `cold_record`,
+  `above_normal`, `below_normal`, `near_normal`, the same judgement as the Meridien screen), the normals, the records of the month
+  with their day and the station in its attributes, so that an automation or another screen can say "+2.7° above the normal".
+  Unknown outside France and its overseas territories.
 
 ### Changed
 
@@ -269,6 +284,10 @@ All notable changes to this project are documented here. The format follows
 - **Radar tiles**: fewer 503s. A connection the gateway closed just as a tile request left is asked once more, a
   new connection that does not answer is given up after 2 s and tried once more (it waited 8 s), and a connection is kept
   30 s instead of 5 (the gateway keeps it 75 s, vigie-meteo#21).
+- **The times of an eclipse agree with the IMCCE's within 2 seconds** (ADR 0061): they were 1 to 16 s early. delta-T is now the
+  IERS's (measured, predicted about a year ahead, then extrapolated, said in `delta_t_basis`) instead of the one NASA's pages
+  extrapolated years ago (71.4 s for 2026-08-12, 69.17 s measured), and the times are UTC (TT minus 32.184 s and the leap seconds)
+  instead of UT1. `greatest_utc` and `delta_t_s` become Vigie's; `delta_t_nasa_s` and `tt_minus_utc_s` are added.
 
 ## [1.3.0] - 2026-11-22
 
