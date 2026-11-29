@@ -20,6 +20,13 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.typing import ConfigType
 
+# The platforms of the entry, imported with the integration: Home Assistant then finds them (and the `weather` component) loaded
+# when the entry forwards to them, instead of asking its import executor, a single queue that the start of Home Assistant keeps
+# busy (on a real Home Assistant the entities came 20 s after the entry's first reads, with those of six other integrations).
+from . import binary_sensor as _binary_sensor  # noqa: F401
+from . import event as _event  # noqa: F401
+from . import sensor as _sensor  # noqa: F401
+from . import weather as _weather  # noqa: F401
 from .api import VigieClient
 from .card import async_card_back, async_register_card, async_remove_card
 from .const import CONF_EXPERIMENTAL_PREALERT, CONF_WEATHER_AND_CARD, DEFAULT_WEATHER_AND_CARD, DOMAIN
