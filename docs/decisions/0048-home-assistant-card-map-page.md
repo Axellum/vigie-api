@@ -65,3 +65,12 @@ in YAML; kept per user (`frontend/set_user_data`), the tablet of the hall would 
 - The stars are shared by everyone who sees the entry's card: that is the point (the hall and the phone), and also its limit
   (two people cannot keep different beaches for the same entry).
 - Not done: a Sea page for a bathing site that is not a spot (no surf forecast there), which would need its own answer.
+
+## Amendment (2026-11-29): the page made ready before it opens
+
+So that the page opens at once, a card that has the Map page among its pages now loads MapLibre and asks
+`vigie/card/map` and `vigie/card/places` before the page is opened: once the card has drawn its data, when the browser has
+nothing else to do (`requestIdleCallback`, a short timer where there is none). The map itself, its WebGL context and the
+background's style and tiles, is still made only when the page opens. The home page is drawn first, as before; a card
+without the Map page loads nothing more. The instance is not asked more: the integration keeps both answers for every screen
+(30 minutes and a day). The time saved on a real screen was not measured.

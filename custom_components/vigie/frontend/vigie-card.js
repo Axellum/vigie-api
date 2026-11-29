@@ -12,7 +12,9 @@
 const TAG = 'vigie-card';
 const EDITOR_TAG = 'vigie-card-editor';
 const PAGE_IDS = ['home', 'details', 'alerts', 'sea', 'map', 'mountain', 'normal'];
-const REFRESH_MS = 5 * 60 * 1000; // the integration reads the instance every 10 minutes
+// The integration reads the weather every 10 minutes, but the warnings of `vigie/card/data` as often as its option says (5
+// minutes unless changed, 1 at least): asked again every 5 minutes, not 10, so a warning is not drawn up to 10 minutes late.
+const REFRESH_MS = 5 * 60 * 1000;
 const IDLE_RETURN_MS = 60 * 1000;
 const CYCLE_MS = 20 * 1000;
 const WIDE_PX = 640;
@@ -3538,6 +3540,7 @@ class VigieCard extends HTMLElement {
     }
     if (key !== this._dataKey) { this._fetch(); return; } // the editor changed the entry or the spot meanwhile
     this._render();
+    this._mapWarm();
     // The spot of the data is the beach of the Sea page when none is chosen: asked once the data says which it is.
     const b = this._beachNow();
     if (b && (beachKey(this._config, b.id) !== this._bKey || (!this._beach && !this._bError))) this._fetchBeach();
@@ -3676,6 +3679,22 @@ class VigieCard extends HTMLElement {
     const got = { at: Date.now(), about: answer ? about : null, list: placesOf(answer) };
     placesKept.set(key, got);
     if (this._mapKey() === key) { this._places = got; this._mapDraw(); this._render(); }
+  }
+  // The Map page made ready while another page is shown: once the card has drawn its data, when the browser has nothing else
+  // to do, MapLibre is loaded and the spots and the places are asked, so the page opens on them. The map itself (its WebGL
+  // context, the background's style and tiles) is made only when the page opens. Once for each card on the screen.
+  _mapWarm() {
+    if (this._mapWarmed || !this._hass || !this._data || !this.isConnected || this._page === 'map') return;
+    if (!(this._visible || this._config?._pages || []).includes('map')) return;
+    this._mapWarmed = true;
+    const go = () => {
+      if (!this.isConnected || this._page === 'map' || !hasWebgl2()) { this._mapWarmed = false; return; }
+      loadMapLib().catch(() => null); // a failure is said when the page opens, which asks again
+      if (!this._mapData || Date.now() - (this._mapAt || 0) > REFRESH_MS) this._fetchMap();
+      this._fetchPlaces();
+    };
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(go, { timeout: 8000 });
+    else setTimeout(go, 1500); // Safari has no idle callback
   }
   _mapSpot(id) { return Array.isArray(this._mapData?.spots) ? this._mapData.spots.find((s) => s && s.id === id) || null : null; }
 

@@ -295,13 +295,14 @@ with the sea), the monitored bathing sites within 2 km (`/v1/sea/places`, France
 and its verdicts (`/v1/activities/{spot_id}`), kept 30 minutes (the bathing sites a day) and shared by every screen; at most 6
 beaches are kept. The answers are trimmed to what the page draws.
 
-**The Map page** ([ADR 0048](decisions/0048-home-assistant-card-map-page.md)) is read only when a card opens it: every spot of
+**The Map page** ([ADR 0048](decisions/0048-home-assistant-card-map-page.md)) is read when a card that has it is idle or opens it: every spot of
 the instance with the verdict of each activity, the best of the daylight hours of the next 24 as on the website's pins
 (`/v1/activities/overview`), and the swell, the wind and the tide of the hour under way (`/v1/surf/overview`), kept 30 minutes;
 and the places of the French coast, ports, slipways, anchorages, dive and bathing sites (`/v1/sea/places`, the whole
 catalogue by pages of 500, some 4,000 places in 9 requests), kept a day. Both are shared by every screen. The map itself is
 drawn by MapLibre GL JS 6.14 (BSD 3-Clause), which the integration serves beside the card (`/local/vigie/maplibre/`, with
-compressed copies, or `/vigie/maplibre/`): no CDN, and the other pages never load it.
+compressed copies, or `/vigie/maplibre/`): no CDN. A card without the Map page never loads it; a card with it loads it
+once its data are drawn, when the browser is idle, and makes the map only when the page opens.
 
 **The weather of the towns of the Map page** is read only while a card shows that layer: the card sends the cells of the
 weather grid (0.05°) of the towns the background names in view, 40 at most (`vigie/card/towns`), and the integration answers
