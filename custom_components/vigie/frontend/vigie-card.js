@@ -183,10 +183,17 @@ const TEXT = {
     tide_note: 'Marée du large calculée par Vigie, pas pour la navigation ; dans une baie, la marée réelle peut arriver plus d’une heure après.',
     milder: 'Plus doux que la normale', cooler: 'Plus frais que la normale', near_normal: 'Proche des normales',
     gust_near_record: 'Rafales proches du record de {month}', gust_record: 'Rafales au niveau du record de {month}',
-    today_vs: 'Aujourd’hui, comparé à {month}', station_at: 'station à {km}&nbsp;km', maximum: 'Maximum', minimum: 'Minimum',
-    normal_lbl: 'normale {v}°', gusts_kmh: 'Rafales, en km/h', measured_lbl: 'mesuré {v}', forecast_lbl: 'prévu {v}', record_lbl: 'record {v} ({y})',
+    today_vs: 'Aujourd’hui, comparé à {month}', station_at: 'station à {km}&nbsp;km',
+    gusts_kmh: 'Rafales, en km/h', measured_lbl: 'mesuré {v}', forecast_lbl: 'prévu {v}', record_lbl: 'record {v} ({y})',
     forecast_src: 'prévu : {src}', measured_wind: 'Vent mesuré', ago: 'il y a {n}&nbsp;min', station: 'Station {n}',
     normal_foot: 'Données : Météo-France (fiches climatologiques, observations) · comparaison calculée par Vigie',
+    normal_foot_since: 'Données : Météo-France (fiches climatologiques, records depuis {y}, observations) · comparaison calculée par Vigie',
+    heat_record: 'Au-dessus du record de chaleur de {month}', cold_record: 'Sous le record de froid de {month}',
+    mostly_night: 'Surtout la nuit&nbsp;: minimum {d}° {where}', mostly_day: 'Surtout le jour&nbsp;: maximum {d}° {where}',
+    above_normal: 'au-dessus de la normale', below_normal: 'sous la normale', month_span: '{month}, records et normales',
+    heat_record_lbl: 'record de chaleur', cold_record_lbl: 'record de froid', day_max_lbl: 'maximum du jour', day_min_lbl: 'minimum du jour',
+    normal_max_lbl: 'normale du maximum', normal_min_lbl: 'normale du minimum', rain_day: 'Pluie du jour', forecast_word: 'prévue',
+    rain_month_normal: 'normale du mois {v}&nbsp;mm', record_on: 'record {v} · {d}',
     weather_title: 'Météo', home_entity: 'entité météo de la maison, pas Vigie',
     season: 'De saison', tomorrow: 'demain', day_after: 'après-demain',
     aval: 'Avalanches', aval_word: ['', 'faible', 'limité', 'marqué', 'fort', 'très fort'], aval_pill: 'Avalanches · risque {l} ({w})',
@@ -342,10 +349,17 @@ const TEXT = {
     tide_note: 'Open-sea tide computed by Vigie, not for navigation; inside a bay the real tide can come an hour or more later.',
     milder: 'Milder than normal', cooler: 'Cooler than normal', near_normal: 'Close to normal',
     gust_near_record: 'Gusts close to the {month} record', gust_record: 'Gusts at the {month} record',
-    today_vs: 'Today, compared with {month}', station_at: 'station {km}&nbsp;km away', maximum: 'Maximum', minimum: 'Minimum',
-    normal_lbl: 'normal {v}°', gusts_kmh: 'Gusts, in km/h', measured_lbl: 'measured {v}', forecast_lbl: 'forecast {v}', record_lbl: 'record {v} ({y})',
+    today_vs: 'Today, compared with {month}', station_at: 'station {km}&nbsp;km away',
+    gusts_kmh: 'Gusts, in km/h', measured_lbl: 'measured {v}', forecast_lbl: 'forecast {v}', record_lbl: 'record {v} ({y})',
     forecast_src: 'forecast: {src}', measured_wind: 'Measured wind', ago: '{n}&nbsp;min ago', station: 'Station {n}',
     normal_foot: 'Data: Météo-France (climate sheets, observations) · comparison computed by Vigie',
+    normal_foot_since: 'Data: Météo-France (climate sheets, records since {y}, observations) · comparison computed by Vigie',
+    heat_record: 'Above the {month} heat record', cold_record: 'Below the {month} cold record',
+    mostly_night: 'Mostly at night: minimum {d}° {where}', mostly_day: 'Mostly by day: maximum {d}° {where}',
+    above_normal: 'above normal', below_normal: 'below normal', month_span: '{month} records and normals',
+    heat_record_lbl: 'heat record', cold_record_lbl: 'cold record', day_max_lbl: 'maximum of the day', day_min_lbl: 'minimum of the day',
+    normal_max_lbl: 'normal maximum', normal_min_lbl: 'normal minimum', rain_day: 'Rain of the day', forecast_word: 'forecast',
+    rain_month_normal: 'monthly normal {v}&nbsp;mm', record_on: 'record {v} · {d}',
     weather_title: 'Weather', home_entity: 'weather entity of the home, not Vigie',
     season: 'Seasonal', tomorrow: 'tomorrow', day_after: 'the day after',
     aval: 'Avalanches', aval_word: ['', 'low', 'moderate', 'considerable', 'high', 'very high'], aval_pill: 'Avalanches · danger {l} ({w})',
@@ -2248,34 +2262,56 @@ function reasonText(c, reason) {
   return esc(crit ? `${crit}${c.lang === 'fr' ? ' : ' : ': '}${state}` : state);
 }
 
+// The Normal? page (sketch D "le thermomètre du mois", chosen by Axel on 2026-11-29): a thermometer of the month, from the cold
+// record of the station to its heat record, the band of the normals in grey and the day forecast in colour, each mark named;
+// then the rain of the day against the record of rain in one day, and the gusts against their record. Météo-France's sheets
+// give the records of a month, never of a day: the page says "record of November", not "record of the day".
 function pageNormal(c) {
   const P = c.P, N = c.normals, day = Array.isArray(c.point?.daily) ? c.point.daily[0] : null;
   if (!N || N.status !== 'available') return '';
   const month = num(N.month) ? c.monthName(N.month) : '';
   const nMax = N.normals?.tmax_mean_c?.value, nMin = N.normals?.tmin_mean_c?.value;
   const dMax = day?.tmax, dMin = day?.tmin;
+  const rec = N.records || {};
+  const hot = num(rec.tmax_c?.value) ? rec.tmax_c : null, cold = num(rec.tmin_c?.value) ? rec.tmin_c : null;
+  // The records of a station that stopped measuring do not move any more: a value past them beats nothing.
+  const active = N.station?.active !== false;
+  const big = c.wide ? 26 : 22;
+  const line = (g, colour, words) => `<div class="ligne" style="font-size:${big}px">${glyph(g, 26, colour, 2.3)}<span>${words}</span></div>`;
   const lines = [];
-  const diffs = [num(dMax) && num(nMax) ? dMax - nMax : null, num(dMin) && num(nMin) ? dMin - nMin : null].filter(num);
+  if (active && hot && num(dMax) && dMax > hot.value) lines.push(line('thermo', tempColour(P, dMax), c.t('heat_record', { month })));
+  if (active && cold && num(dMin) && dMin < cold.value) lines.push(line('thermo', tempColour(P, dMin), c.t('cold_record', { month })));
+  const upMax = num(dMax) && num(nMax) ? dMax - nMax : null, upMin = num(dMin) && num(nMin) ? dMin - nMin : null;
+  const diffs = [upMax, upMin].filter(num);
   // A rule of the card, not of Météo-France: more than 1 °C on average from the normals is "milder" or "cooler".
+  let mostly = '';
   if (diffs.length) {
     const mean = diffs.reduce((a, b) => a + b, 0) / diffs.length;
-    const words = mean > 1 ? c.t('milder') : mean < -1 ? c.t('cooler') : c.t('near_normal');
-    lines.push(`<div class="ligne" style="font-size:${c.wide ? 26 : 22}px">${glyph('jauge', 26, tempColour(P, num(dMax) ? dMax : nMax), 2.3)}<span>${words}</span></div>`);
+    lines.push(line('jauge', tempColour(P, num(dMax) ? dMax : nMax), mean > 1 ? c.t('milder') : mean < -1 ? c.t('cooler') : c.t('near_normal')));
+    // Said only when the night and the day differ by a degree or more, the larger of the two past the degree.
+    if (Math.abs(mean) > 1 && num(upMax) && num(upMin) && Math.abs(Math.abs(upMin) - Math.abs(upMax)) >= 1) {
+      const night = Math.abs(upMin) > Math.abs(upMax), d = night ? upMin : upMax;
+      mostly = `<div class="sous">${c.t(night ? 'mostly_night' : 'mostly_day', { d: c.fmt(Math.abs(d), 1), where: c.t(d >= 0 ? 'above_normal' : 'below_normal') })}</div>`;
+    }
   }
   const recordMs = N.records?.gust_ms?.value, record = num(recordMs) ? recordMs * 3.6 : null;
   const st = c.point?.short_term, forecast = num(st?.gusts?.max_kmh) ? st.gusts.max_kmh : null;
   const fcSrc = 'AROME-PI';
   if (num(record) && num(forecast) && forecast >= 0.85 * record) {
-    lines.push(`<div class="ligne" style="font-size:${c.wide ? 26 : 22}px">${glyph('vent', 26, P.vent, 2.3)}<span>${c.t(forecast >= record ? 'gust_record' : 'gust_near_record', { month })}</span></div>`);
+    lines.push(line('vent', P.vent, c.t(forecast >= record ? 'gust_record' : 'gust_near_record', { month })));
   }
-  const answer = lines.length ? `<div class="rep">${lines.join('')}</div>` : '';
-  const ruler = (w, today, normal) => tempRuler(c, w, today, normal, [dMax, dMin, nMax, nMin].filter(num));
-  const tempsBlock = (w) => {
-    let s = title(c, '', c.t('today_vs', { month }), num(N.station?.distance_km) ? c.t('station_at', { km: c.fmt(N.station.distance_km, 1) }) : '');
-    if (num(dMax) && num(nMax)) s += `<div class="ligne2">${c.t('maximum')}<span class="ecart" style="color:${tempColour(P, dMax)}">${dMax - nMax >= 0 ? '+' : '−'}${c.fmt(Math.abs(dMax - nMax), 1)}°</span></div>${ruler(w, dMax, nMax)}`;
-    if (num(dMin) && num(nMin)) s += `<div style="height:8px"></div><div class="ligne2">${c.t('minimum')}<span class="ecart" style="color:${tempColour(P, dMin)}">${dMin - nMin >= 0 ? '+' : '−'}${c.fmt(Math.abs(dMin - nMin), 1)}°</span></div>${ruler(w, dMin, nMin)}`;
-    return s;
-  };
+  const answer = lines.length ? `<div class="rep">${lines.join('')}${mostly}</div>` : '';
+  const stationAt = num(N.station?.distance_km) ? c.t('station_at', { km: c.fmt(N.station.distance_km, 1) }) : '';
+  const thermoBlock = (w, h) => ([dMax, dMin, nMax, nMin, hot?.value, cold?.value].some(num)
+    ? title(c, '', c.t(hot && cold ? 'month_span' : 'today_vs', { month: hot && cold ? month.charAt(0).toUpperCase() + month.slice(1) : month }), stationAt) +
+      monthThermometer(c, w, h, { dMax, dMin, nMax, nMin, hot, cold })
+    : '');
+  const rainRec = num(rec.rain_day_mm?.value) ? rec.rain_day_mm : null, rainToday = num(day?.rain_mm) ? day.rain_mm : null;
+  const nRain = N.normals?.rain_mm?.value;
+  const rainBlock = (w) => (rainRec && num(rainToday)
+    ? `<div class="ligne2">${c.t('rain_day')}<span style="color:${P.pluie}">${c.fmt(rainToday, 1)}&nbsp;mm</span><span class="ecart t3" style="font-size:13px">${c.wide && num(nRain) ? c.t('rain_month_normal', { v: c.fmt(nRain) }) : c.t('forecast_word')}</span></div>` +
+      recordRuler(c, w, rainToday, rainRec.value, c.t('record_on', { v: `${c.fmt(rainRec.value, 1)}&nbsp;mm`, d: recordDay(c, rainRec.date, w < 260) }), P.pluie)
+    : '');
   const sw = c.data?.station_wind;
   const measured = sw && num(sw.wind_gust_kmh) ? sw.wind_gust_kmh : null;
   const gustBlock = (w) => (num(record) || num(forecast) ? title(c, 'vent', c.t('gusts_kmh'), num(forecast) ? c.t('forecast_src', { src: fcSrc }) : '') + gustRuler(c, w, forecast, measured, record, N.records?.gust_ms?.date) : '');
@@ -2287,24 +2323,85 @@ function pageNormal(c) {
       `<div style="display:flex;align-items:center;gap:8px;font-size:16px">${num(sw.wind_from_deg) ? arrow(18, sw.wind_from_deg, P.vent) : ''}<span><b style="color:${P.vent}">${c.fmt(sw.wind_speed_kmh)}</b>&nbsp;km/h${num(sw.wind_gust_kmh) ? ` · ${c.t('gusts')} <b style="color:${P.vent}">${c.fmt(sw.wind_gust_kmh)}</b>` : ''}${dir ? ` · ${dir}` : ''}</span></div>` +
       (sw.name ? `<div class="t3" style="font-size:13px;margin-top:4px">${c.t('station', { n: esc(titleCase(sw.name)) })}</div>` : '');
   }
-  const credit = `<div class="pied">${c.t('normal_foot')}</div>`;
+  const since = [hot, cold].map((r) => (typeof r?.since === 'string' ? r.since.slice(0, 4) : '')).find((y) => /^\d{4}$/.test(y));
+  const credit = `<div class="pied">${since ? c.t('normal_foot_since', { y: since }) : c.t('normal_foot')}</div>`;
+  const parts = (...xs) => xs.filter(Boolean).join(sep());
   if (c.wide) {
     const half = Math.floor((c.W - 28) / 2);
-    return `<div class="grille" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start"><div>${answer}${answer ? sep() : ''}${tempsBlock(half)}</div><div>${gustBlock(half)}${windBlock ? sep() + windBlock : ''}</div></div>${credit}`;
+    return `<div class="grille" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start"><div>${parts(answer, thermoBlock(half, 430))}</div><div>${parts(rainBlock(half), gustBlock(half), windBlock)}</div></div>${credit}`;
   }
-  return answer + (answer ? sep() : '') + tempsBlock(c.W) + (gustBlock(c.W) ? sep() + gustBlock(c.W) : '') + (windBlock ? sep() + windBlock : '') + credit;
+  // On a phone the gusts and the measured wind leave their room to the thermometer, as on the sketch (a gust near its record
+  // is still said by the answer). The thermometer is shorter when the answer takes more lines.
+  const h = lines.length + (mostly ? 1 : 0) > 2 ? 270 : 310;
+  return parts(answer, thermoBlock(c.W, h), rainBlock(c.W)) + credit;
+}
+// "1er nov. 2020" (French), "Nov 1, 2020" (English) of a date of the sheet; its year only when `short`. A year alone (a record of
+// the whole year) stays a year.
+function recordDay(c, iso, short) {
+  if (typeof iso !== 'string') return '';
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (!m) return /^\d{4}$/.test(iso) ? iso : '';
+  if (short) return m[1];
+  const s = new Intl.DateTimeFormat(c.lang, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])));
+  return c.lang === 'fr' && +m[3] === 1 ? s.replace(/^1 /, '1er ') : s;
+}
+// The thermometer of the month: a tube from below the cold record to above the heat record (a scale on its left), the normals as
+// a grey band, the day as a bar from its minimum to its maximum, and on its right a name for each mark, pushed apart when two
+// are close (a short line joins a name to its mark). On a narrow card the date of a record goes on a line of its own.
+function monthThermometer(c, w, h, m) {
+  const P = c.P, fs = c.wide ? 13 : 12;
+  const all = [m.dMax, m.dMin, m.nMax, m.nMin, m.hot?.value, m.cold?.value].filter(num);
+  const lo = Math.floor(Math.min(...all) - 2), hi = Math.ceil(Math.max(...all) + 2);
+  const top = 8, bot = h - 8, Y = (v) => bot - ((v - lo) / (hi - lo)) * (bot - top), x = 44, id = `m${Math.random().toString(36).slice(2, 8)}`;
+  const step = hi - lo > 45 ? 10 : 5;
+  let s = `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><defs>` +
+    `<linearGradient id="${id}" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="${tempColour(P, lo)}"/><stop offset=".5" stop-color="${tempColour(P, (lo + hi) / 2)}"/><stop offset="1" stop-color="${tempColour(P, hi)}"/></linearGradient>` +
+    (num(m.dMax) && num(m.dMin) ? `<linearGradient id="${id}d" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="${tempColour(P, m.dMin)}"/><stop offset="1" stop-color="${tempColour(P, m.dMax)}"/></linearGradient>` : '') + '</defs>';
+  for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) {
+    s += `<text x="${x - 14}" y="${r1(Y(v) + 4)}" font-size="11" fill="${P.t4}" text-anchor="end">${c.fmt(v)}°</text>`;
+  }
+  s += `<rect x="${x - 7}" y="${top}" width="14" height="${bot - top}" rx="7" fill="url(#${id})" opacity=".35"/>`;
+  if (num(m.nMax) && num(m.nMin)) s += `<rect x="${x - 7}" y="${r1(Y(m.nMax))}" width="14" height="${r1(Math.max(2, Y(m.nMin) - Y(m.nMax)))}" rx="3" fill="${P.t3}" opacity=".55"/>`;
+  if (num(m.dMax) && num(m.dMin)) s += `<rect x="${x - 5}" y="${r1(Y(m.dMax))}" width="10" height="${r1(Math.max(4, Y(m.dMin) - Y(m.dMax)))}" rx="5" fill="url(#${id}d)"/>`;
+  else for (const v of [m.dMax, m.dMin].filter(num)) s += `<circle cx="${x}" cy="${r1(Y(v))}" r="6" fill="${tempColour(P, v)}" stroke="var(--vc-carte)" stroke-width="2"/>`;
+  const deg = (v) => `<tspan font-weight="700">${c.fmt(v, 1)}°</tspan>`;
+  const signed = (d) => `${d >= 0 ? '+' : '−'}${c.fmt(Math.abs(d), 1)}°`;
+  const marks = [];
+  if (m.hot) marks.push({ v: m.hot.value, colour: tempColour(P, m.hot.value), text: `${deg(m.hot.value)} ${c.t('heat_record_lbl')}`, date: recordDay(c, m.hot.date, false) });
+  if (num(m.dMax)) marks.push({ v: m.dMax, colour: P.texte, text: `${deg(m.dMax)} ${c.t('day_max_lbl')}${num(m.nMax) ? ` · ${signed(m.dMax - m.nMax)}` : ''}` });
+  if (num(m.nMax)) marks.push({ v: m.nMax, colour: P.t3, text: `${c.fmt(m.nMax, 1)}° ${c.t('normal_max_lbl')}` });
+  if (num(m.dMin)) marks.push({ v: m.dMin, colour: P.texte, text: `${deg(m.dMin)} ${c.t('day_min_lbl')}${num(m.nMin) ? ` · ${signed(m.dMin - m.nMin)}` : ''}` });
+  if (num(m.nMin)) marks.push({ v: m.nMin, colour: P.t3, text: `${c.fmt(m.nMin, 1)}° ${c.t('normal_min_lbl')}` });
+  if (m.cold) marks.push({ v: m.cold.value, colour: tempColour(P, m.cold.value), text: `${deg(m.cold.value)} ${c.t('cold_record_lbl')}`, date: recordDay(c, m.cold.date, false) });
+  for (const k of marks) k.plain = k.text.replace(/<[^>]+>/g, '');
+  // From the top down, each name at least a line below the one above; then up from the bottom, so that none leaves the picture.
+  marks.sort((a, b) => b.v - a.v);
+  const gap = fs + 4, two = (k) => !!k.date && x + 30 + (k.plain.length + k.date.length + 3) * fs * 0.56 > w, tall = (k) => (two(k) ? gap - 2 : 0);
+  let below = -Infinity;
+  for (const k of marks) { k.y = Math.max(Y(k.v), below + gap); below = k.y + tall(k); }
+  let floor = h - 4 - fs / 3;
+  for (let i = marks.length - 1; i >= 0; i--) {
+    const k = marks[i];
+    if (k.y + tall(k) > floor) k.y = floor - tall(k);
+    floor = k.y - gap;
+  }
+  const tx = x + 30;
+  for (const k of marks) {
+    s += `<path d="M${x + 10} ${r1(Y(k.v))} H${x + 18} L${tx - 4} ${r1(k.y)}" fill="none" stroke="${k.colour}" stroke-width="1.6"/>`;
+    s += `<text x="${tx}" y="${r1(k.y + fs / 3)}" font-size="${fs}" fill="${k.colour}">${k.text}${k.date && !two(k) ? ` · ${k.date}` : ''}</text>`;
+    if (two(k)) s += `<text x="${tx}" y="${r1(k.y + fs / 3 + gap - 2)}" font-size="${fs - 1}" fill="${P.t3}">${k.date}</text>`;
+  }
+  return s + '</svg>';
+}
+// A bar from 0 to a value of the day, the record of the month as a tick, and its label under the bar on the right.
+function recordRuler(c, w, value, record, label, colour) {
+  const P = c.P, top = Math.max(record, value) * 1.08, X = (v) => 6 + (Math.max(0, v) / top) * (w - 12);
+  return `<svg width="${w}" height="44" viewBox="0 0 ${w} 44" aria-hidden="true"><rect x="6" y="14" width="${w - 12}" height="8" rx="4" fill="${P.filet}"/>` +
+    `<rect x="6" y="14" width="${r1(Math.max(8, X(value) - 6))}" height="8" rx="4" fill="${colour}"/>` +
+    `<line x1="${r1(X(record))}" y1="7" x2="${r1(X(record))}" y2="29" stroke="${P.t2}" stroke-width="3" stroke-linecap="round"/>` +
+    `<text x="${w - 2}" y="42" font-size="12" fill="${P.t3}" text-anchor="end" font-weight="700">${label}</text></svg>`;
 }
 const titleCase = (s) => String(s).toLowerCase().replace(/(^|[\s-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
-// "Is it normal?": the normal (a line) and the value of the day (a dot), on a common scale.
-function tempRuler(c, w, today, normal, all) {
-  const P = c.P, fs = 12, a = Math.floor(Math.min(...all) - 3), b = Math.ceil(Math.max(...all) + 3), X = (v) => 6 + ((v - a) / (b - a)) * (w - 12), id = `t${Math.random().toString(36).slice(2, 8)}`;
-  return `<svg width="${w}" height="46" viewBox="0 0 ${w} 46" aria-hidden="true"><defs><linearGradient id="${id}"><stop offset="0" stop-color="${tempColour(P, a)}"/><stop offset="1" stop-color="${tempColour(P, b)}"/></linearGradient></defs>` +
-    `<rect x="6" y="20" width="${w - 12}" height="8" rx="4" fill="url(#${id})" opacity=".5"/>` +
-    `<line x1="${r1(X(normal))}" y1="13" x2="${r1(X(normal))}" y2="35" stroke="${P.t2}" stroke-width="3" stroke-linecap="round"/>` +
-    `<text x="${r1(clamp(X(normal), 40, w - 40))}" y="45" font-size="${fs}" fill="${P.t3}" text-anchor="middle" font-weight="700">${c.t('normal_lbl', { v: c.fmt(normal, 1) })}</text>` +
-    `<circle cx="${r1(X(today))}" cy="24" r="8" fill="${tempColour(P, today)}" stroke="var(--vc-carte)" stroke-width="3"/>` +
-    `<text x="${r1(clamp(X(today), 16, w - 16))}" y="10" font-size="${fs + 1}" fill="${P.texte}" text-anchor="middle" font-weight="700">${c.fmt(today, 1)}°</text></svg>`;
-}
 function gustRuler(c, w, forecast, measured, record, recordDate) {
   const P = c.P, fs = 12, top = Math.max(60, ...[forecast, measured, record].filter(num)) * 1.1, X = (v) => 6 + (v / top) * (w - 12), id = `q${Math.random().toString(36).slice(2, 8)}`;
   let s = `<svg width="${w}" height="50" viewBox="0 0 ${w} 50" aria-hidden="true"><defs><linearGradient id="${id}"><stop offset="0" stop-color="${P.filet}"/><stop offset="1" stop-color="${P.vent}"/></linearGradient></defs>` +
@@ -2875,6 +2972,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .rep{display:flex;flex-direction:column;gap:10px}
 .rep .ligne{display:flex;align-items:center;gap:12px;font-weight:700;line-height:1.15}
 .rep em{font-style:normal}
+.rep .sous{font-size:14px;color:var(--vc-t2);margin:-4px 0 0 38px;line-height:1.3}
 .em-pluie em{color:var(--vc-pluie)} .em-vent em{color:var(--vc-vent)}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{border:1.5px solid var(--vc-filet);border-radius:999px;padding:4px 11px;color:var(--vc-t2)}

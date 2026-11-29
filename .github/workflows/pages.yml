@@ -81,7 +81,7 @@ jobs:
         run: |
           ! fc-list | grep -i "Roboto"
 
-      - name: The home page at nine widths, at the three places of the demo, and the Sea page of its beaches, in French and in English
+      - name: The home page at nine widths, at the three places of the demo, the Sea page of its beaches and the Normal? page, in French and in English
         run: |
           python tools/build_card_demo.py _site
           python tools/card_demo_fit.py _site --out fit-captures --need-roboto

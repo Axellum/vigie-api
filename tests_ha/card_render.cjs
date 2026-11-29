@@ -1,4 +1,4 @@
-// Draws pages of the dashboard card outside a browser, for tests_ha/test_card_season.py and test_card_rain.py: the card file runs in a bare context
+// Draws pages of the dashboard card outside a browser, for tests_ha/test_card_season.py, test_card_rain.py and test_card_normal.py: the card file runs in a bare context
 // with the few names of a browser it needs when it loads, and the pages come out as strings of HTML.
 // Usage: node card_render.cjs <vigie-card.js>, the input on stdin: {lang, width, now_ms, data, config}, `config` the options
 // of the card (optional). Also gives the icon the card chooses for each WMO weather code, by day and by night.
@@ -22,6 +22,7 @@ const out = vm.runInContext(`(() => {
     home: pageHome(c),
     details: pageDetails(c),
     alerts: pageAlerts(c),
+    normal: pageNormal(c),
     codes: Object.fromEntries(Array.from({ length: 100 }, (_, k) => [k, [atNight(wmoKind(k), true), atNight(wmoKind(k), false)]])),
   });
 })()`, context);
