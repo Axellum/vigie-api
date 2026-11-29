@@ -27,6 +27,7 @@ class Witness:
         # (collector, cache key, the entry served or ``None``, monotonic time until which that read repeats, circuit state to keep)
         self._reads: list[tuple[Any, str, Any, float, Any]] = []
         self._wall_deadline = math.inf
+        self._wall_reason = "a warning ended"
         self.reusable = True
         self.tainted_by: Optional[str] = None  # what made it not reusable first
 
@@ -44,9 +45,11 @@ class Witness:
             self.tainted_by = by
         self.reusable = False
 
-    def until_wall(self, deadline: float) -> None:
-        """The answer stops being right after this wall-clock time (a warning that ends)."""
-        self._wall_deadline = min(self._wall_deadline, deadline)
+    def until_wall(self, deadline: float, reason: str = "a warning ended") -> None:
+        """The answer stops being right after this wall-clock time (a warning that ends; ``reason`` is what ``why_not`` says then)."""
+        if deadline < self._wall_deadline:
+            self._wall_deadline = deadline
+            self._wall_reason = reason
 
     def reads(self) -> int:
         return len(self._reads)
@@ -60,7 +63,7 @@ class Witness:
         if not self.reusable:
             return self.tainted_by or "a read that cannot be repeated"
         if clock.wall() > self._wall_deadline:
-            return "a warning ended"
+            return self._wall_reason
         now = clock.monotonic()
         for collector, key, entry, until, circuit in self._reads:
             if now > until:

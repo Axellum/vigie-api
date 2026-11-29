@@ -473,6 +473,7 @@ async def get_health() -> dict[str, Any]:
         "surf_forecast_archive": aggregator.surf_archive.health(),
         "events_cache": aggregator.events_answers.stats(),
         "towns_weather": aggregator.towns_weather.status(),
+        "ready_answers": aggregator.ready_answers.stats(),  # GET /v1/snapshot and GET /v1/geojson/hazards, kept the same way
         "disabled_sources": aggregator.disabled_sources(),
         "supported_devices": [d.value for d in DeviceType],
         "providers_summary": {
@@ -863,9 +864,22 @@ async def get_points_weather(
 HAZARDS_CACHE = "public, max-age=60, stale-while-revalidate=120"
 
 
-@app.get("/v1/snapshot", response_model=SnapshotResponse, tags=["Embedded & GPS"])
+def ready_response(request: Request, body: bytes, etag: str, cache_control: Optional[str] = None) -> Response:
+    """An answer already serialized, with its entity tag; a 304 with no body when ``If-None-Match`` names that tag."""
+    headers = {"ETag": etag}
+    if cache_control is not None:
+        headers["Cache-Control"] = cache_control
+    if etag_matches(request.headers.get("if-none-match"), etag):
+        return Response(status_code=304, headers=headers)
+    return Response(content=body, media_type="application/json", headers=headers)
+
+
+NOT_MODIFIED = {304: {"description": "Not modified: the answer the client holds (its `ETag`) is the current one"}}
+
+
+@app.get("/v1/snapshot", response_model=SnapshotResponse, tags=["Embedded & GPS"], responses=NOT_MODIFIED)
 async def get_snapshot(
-    response: Response,
+    request: Request,
     device_type: DeviceType = Query(
         default=DeviceType.WAVESHARE_7B,
         description="Target display profile (waveshare-7b, tab5, marine, web, generic)",
@@ -874,14 +888,13 @@ async def get_snapshot(
         default=None, ge=1, le=50, description="Maximum number of hazards in the snapshot"
     ),
     compact: bool = Query(default=True, description="Compact profile: keep the payload under 16 KiB (5 days per zone, credits included)"),
-) -> SnapshotResponse:
-    """Return the full multi-zone snapshot plus the de-duplicated world hazards (compact: under 16 KiB)."""
-    response.headers["Cache-Control"] = HAZARDS_CACHE
-    return await aggregator.build_snapshot(
-        device_type=device_type,
-        max_hazards=max_hazards,
-        compact=compact,
-    )
+) -> Response:
+    """Return the full multi-zone snapshot plus the de-duplicated world hazards (compact: under 16 KiB).
+
+    Served already serialized while nothing it was made from changed (at most 90 s, its `server_utc` is the time it was made),
+    with an `ETag`: an `If-None-Match` that names it gets a 304."""
+    body, etag = await aggregator.snapshot_answer(device_type=device_type, max_hazards=max_hazards, compact=compact)
+    return ready_response(request, body, etag, HAZARDS_CACHE)
 
 
 @app.get(
@@ -2012,11 +2025,12 @@ async def get_experimental_prealert(
         raise HTTPException(status_code=422, detail=str(error)) from error
 
 
-@app.get("/v1/geojson/hazards", response_model=GeoJSONFeatureCollection, tags=["Standards"])
-async def get_geojson_hazards(response: Response) -> GeoJSONFeatureCollection:
-    """Export every active hazard as IETF RFC 7946 GeoJSON."""
-    response.headers["Cache-Control"] = HAZARDS_CACHE
-    return await aggregator.build_geojson_feature_collection()
+@app.get("/v1/geojson/hazards", response_model=GeoJSONFeatureCollection, tags=["Standards"], responses=NOT_MODIFIED)
+async def get_geojson_hazards(request: Request) -> Response:
+    """Export every active hazard as IETF RFC 7946 GeoJSON (served already serialized while nothing it was made from changed,
+    with an `ETag`: an `If-None-Match` that names it gets a 304)."""
+    body, etag = await aggregator.geojson_answer()
+    return ready_response(request, body, etag, HAZARDS_CACHE)
 
 
 @app.get(
@@ -2469,9 +2483,10 @@ async def get_vigilance_countries(
         "clients). `compact=true` leaves `alerts` and `hazards` out (their ids stay in `alert_ids`). What Vigie works out is listed in "
         "each event's `derived`; the words of the issuers are untouched. This is not an official warning service."
     ),
-    responses={404: {"description": "No source of official warnings for this country."}},
+    responses={404: {"description": "No source of official warnings for this country."}, **NOT_MODIFIED},
 )
 async def get_events(
+    request: Request,
     country: Optional[str] = Query(
         default=None, min_length=2, max_length=2, pattern=r"^[A-Za-z]{2}$", description="ISO 3166-1 alpha-2 country; the world when absent"
     ),
@@ -2494,8 +2509,8 @@ async def get_events(
     unknown = [family for family in wanted or [] if family not in FAMILY_IDS]
     if unknown:
         raise HTTPException(status_code=422, detail=f"Unknown families: {', '.join(unknown)}. The families: GET /v1/families")
-    body = await aggregator.events_body(code, parse_languages(lang), compact, min_impact, wanted)
-    return Response(content=body, media_type="application/json")  # the answer already serialized (``response_model`` stays the schema)
+    body, etag = await aggregator.events_answer(code, parse_languages(lang), compact, min_impact, wanted)
+    return ready_response(request, body, etag)  # the answer already serialized (``response_model`` stays the schema)
 
 
 @app.get(

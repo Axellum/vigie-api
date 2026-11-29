@@ -369,5 +369,5 @@ def test_health_says_how_the_answers_were_served(world: World, upstream: Upstrea
     settle(world)
     world_view(world)
     health = world.client.get("/v1/health").json()["events_cache"]
-    assert set(health) == {"kept", "bytes", "hits", "misses", "not_kept", "not_kept_by", "dropped_by"}
+    assert set(health) == {"kept", "bytes", "hits", "misses", "not_kept", "not_kept_by", "dropped_by", "warmed"}
     assert health["kept"] == 1 and health["hits"] >= 1 and health["misses"] >= 1 and health["bytes"] > 0

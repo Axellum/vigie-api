@@ -1,0 +1,1 @@
+- `GET /v1/snapshot` and `GET /v1/geojson/hazards` are served from bytes kept ready, like `GET /v1/events`. The scheduler works them out again every 90 s for the answers asked for within the last day. All three carry an `ETag` and answer `If-None-Match` with a 304. A request no longer writes the snapshot to SQLite; the scheduler does. `GET /v1/health` gains `ready_answers`.

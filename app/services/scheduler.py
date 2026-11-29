@@ -2,7 +2,10 @@
 
 This service:
 
-1. Refreshes the world snapshot periodically without blocking (``run_single_cycle``).
+1. Refreshes the world snapshot periodically without blocking (``run_single_cycle``), serialized once for every client
+   (``GET /v1/snapshot`` serves these bytes), saves its copy to SQLite (never in a request), and works out again the answers of
+   ``GET /v1/snapshot``, ``GET /v1/geojson/hazards`` and ``GET /v1/events`` that visitors asked for within the last day and that
+   no longer hold (``events_cache.EventsAnswers.warm``), so that the next visitor gets them ready.
 2. Detects every **new alert** or **severity increase** (``detect_new_or_upgraded_hazards``:
    ``GREEN -> YELLOW -> ORANGE -> RED``, or a higher magnitude / intensity).
 3. Pushes urgent alerts over WebSocket (``/v1/stream``) together with the updated embedded
@@ -126,6 +129,8 @@ class BackgroundAlertScheduler:
         self._towns_task: Optional[asyncio.Task[None]] = None
         self.last_towns_run_utc: Optional[int] = None
         self.last_towns_error: Optional[str] = None
+        self._saved_snapshot: Optional[Any] = None  # the snapshot whose copy SQLite holds
+        self.last_ready_answers_worked: Optional[int] = None  # answers worked out again by the last cycle before a visitor asked
 
     def followed_points(self) -> list[FollowedPoint]:
         """The positions whose official warnings are watched: the watched zones (everyone is told), then the clients' own."""
@@ -169,7 +174,15 @@ class BackgroundAlertScheduler:
         """Run one full cycle: collect, compute the difference, push over WebSocket if needed."""
         now_utc = int(time.time())
         try:
-            snapshot = await self.aggregator.build_snapshot()
+            # The snapshot of the displays, made and serialized once for every client (``GET /v1/snapshot`` serves these bytes).
+            await self.aggregator.snapshot_answer(asked=False)
+            snapshot = self.aggregator.ready_snapshot()
+            if snapshot is None:  # the answer was worked out by another caller meanwhile and not kept: make one for the diff
+                snapshot = await self.aggregator.build_snapshot()
+            if snapshot is not self._saved_snapshot:  # a new one: its copy in SQLite is written here, never by a request
+                await self.aggregator.save_snapshot(snapshot)
+                self._saved_snapshot = snapshot
+            self.last_ready_answers_worked = await self.aggregator.warm_ready_answers()
             diff = detect_new_or_upgraded_hazards(self._known_hazards, snapshot.hazards)
             self._known_hazards = {h.id: h for h in snapshot.hazards}
 
@@ -376,4 +389,5 @@ class BackgroundAlertScheduler:
             "last_maps_error": self.last_maps_error,
             "last_towns_run_utc": self.last_towns_run_utc,
             "last_towns_error": self.last_towns_error,
+            "last_ready_answers_worked": self.last_ready_answers_worked,
         }
