@@ -749,7 +749,9 @@ a pleasure-boat activity (Licence Ouverte), plus the OpenStreetMap marinas that 
 **anchorages**, **declared moorings** and **dive sites** of OpenStreetMap (ODbL, `app/data/sea-places.NOTICE.md`); the coastal **bathing
 sites** of the "Qualité des sites de baignade" file that TACCT republishes from the Ministry of Health's results (Licence Ouverte 2.0).
 
-What makes a place: metropolitan France with Corsica, **within 2 km of the OpenStreetMap coastline** (a setting of ours); a slipway marked
+What makes a place: metropolitan France with Corsica, **within 2 km of the OpenStreetMap coastline** (a setting of ours); the bathing
+sites are those the file calls coastal, in metropolitan France and in the five overseas departments (Guadeloupe, Martinique, Guyane,
+La Réunion, Mayotte: the only kind of place listed there); a slipway marked
 private, closed, for customers or destination only, and an anchorage or mooring marked private, are left out; two places of one kind closer
 than 150 m (slipways) to 600 m (marinas) are one. A place has `near`, the nearest named locality of OpenStreetMap within 6 km, which is
 worked out by Vigie (`derived`) and is what an unnamed slipway or anchorage is called after (most are unnamed). `quality` of a bathing site

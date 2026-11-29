@@ -60,8 +60,8 @@ Two open sources cover it, and neither alone:
 
 - **The weather of a beach or of a ski area** (the sea, the snow at the top): the forecast of a point at a height exists; a product per
   beach or per area is a later decision.
-- **Whether a beach is monitored**: the bathing sites of ADR 0021 stay the only places the project calls monitored, and only in
-  metropolitan France.
+- **Whether a beach is monitored**: the bathing sites of ADR 0021 stay the only places the project calls monitored (in metropolitan
+  France, and since 2026-11-29 in the five overseas departments too: see ADR 0021, "Later change").
 - **The pistes**: OpenStreetMap draws them (`piste:type`), unevenly; they are not taken.
 - **French Polynesia, New Caledonia, Wallis-et-Futuna, the French Southern Lands**: not covered (point 3).
 

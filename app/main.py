@@ -1675,8 +1675,9 @@ PLACES_CACHE = "public, max-age=86400"  # the file changes with a release, not b
     description=(
         "The catalogue of the places of the French coast (metropolitan France with Corsica): ports with pleasure boats (the Sandre, "
         "completed by OpenStreetMap), public slipways, anchorages and authorised mooring zones, dive sites (OpenStreetMap) and the "
-        "monitored bathing sites with the sanitary class of their water over four years (2021 to 2024). Every place is within 2 km of the "
-        "OpenStreetMap coastline. Filter by kind (`type`, repeatable), by distance from a point (`near_lat`, `near_lon`, `radius_km`: "
+        "monitored bathing sites with the sanitary class of their water over four years (2021 to 2024), these also in the five overseas "
+        "departments (Guadeloupe, Martinique, Guyane, La Réunion, Mayotte). Every place but a bathing site is within 2 km of the "
+        "OpenStreetMap coastline; a bathing site is coastal by the ministry's own type of water. Filter by kind (`type`, repeatable), by distance from a point (`near_lat`, `near_lon`, `radius_km`: "
         "nearest first, with `distance_km`), by box (`bbox`, `west,south,east,north`) or by a word of the name, the nearest locality or "
         "the commune (`q`). A catalogue, **not a forecast** and not a statement that a place can be used. No request to any source is "
         "made when you ask: the file is built by `tools/build_places.py`."

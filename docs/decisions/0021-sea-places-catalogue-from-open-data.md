@@ -65,6 +65,13 @@ Three open sources cover most of it, and none covers all of it:
 - **Whether a place may be used.** An anchorage is a charted area, not an authorisation to anchor; a bathing site that is not listed is not a
   site where swimming is forbidden.
 
+## Later change (2026-11-29): the bathing sites of the overseas departments
+
+The bathing file read here holds the overseas departments too (Guadeloupe, Martinique, Guyane, La Réunion, Mayotte: the same file, the
+same licence, the same four-year classes). Their coastal sites are now kept, each inside the box of its department; they are the only kind
+of place listed overseas (ports, slipways, anchorages and dive sites stay metropolitan). `tools/build_places.py --bathing-only` reads the
+bathing sites again and keeps every other place of the file as it is. Counts: `CHANGELOG.md`.
+
 ## Result (measured on 2026-11-08)
 
 From the answers cached on that day (OpenStreetMap data of 2026-11-08 11:17 UTC, Sandre file of 2023-12-19, bathing file of 2026-07-09):
