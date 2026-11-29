@@ -10,7 +10,8 @@ of the spot (``/v1/surf/spots/{spot}``), the water at its cell (``/v1/point`` wi
 (``/v1/sea/places``); and the stations of the card's Mountain page: the weather at their top and at their base
 (``/v1/point?elevation=``) and their avalanche bulletin (``/v1/avalanches``); and the card's Map page: every spot with its
 verdicts and the figures of its hour (``/v1/activities/overview``, ``/v1/surf/overview``) and the places of the French coast
-(``/v1/sea/places``, the whole catalogue). Each is trimmed to what its page draws.
+(``/v1/sea/places``, the whole catalogue); and the card's Place page: the known risks of the place (``/v1/risks/place``, every
+day) and the rivers and groundwater near it (``/v1/water/levels``, every 15 minutes). Each is trimmed to what its page draws.
 
 Nothing here makes up a weather value: what the API did not give stays unknown. The few numbers worked out here (a sum of the
 rain steps of the next hour, the strongest gust among the next hours, the next high water) are read from the answer as it is,
@@ -61,11 +62,15 @@ from .const import (
     PLACES_KEEP,
     PLACES_PAGE,
     PLACES_REFRESH,
+    RISKS_KEEP,
+    RISKS_REFRESH,
     SPOTS_KEEP,
     SPOTS_REFRESH,
     STATION_BOX_DEG,
     TIDES_KEEP,
     TIDES_REFRESH,
+    WATER_KEEP,
+    WATER_REFRESH,
     WEATHER_INTERVAL,
     WEATHER_KEEP,
 )
@@ -675,6 +680,57 @@ def bathing_site(answer: Any, spot: dict[str, Any]) -> dict[str, Any] | None:
     return {**_pick(best[1], _BATHING_KEEP), "distance_km": round(best[0], 1), "attribution": answer.get("attribution")}
 
 
+# What the Place page draws of `/v1/risks/place` and `/v1/water/levels` (ADR 0057 of the API): the risks Géorisques names for the
+# place, without their words in French (the card has its own) nor the position asked; the rivers, the 48 hours of the main one and
+# the groundwater, without the positions of the stations.
+_RISKS_KEEP = ("status", "commune", "seismic_zone", "radon_class", "clay", "industrial_sites", "report_url", "stale", "attribution")
+_STATEMENT_KEEP = ("status", "level")
+_LEVELS_KEEP = ("status", "stale", "attribution")
+_RIVER_KEEP = ("code", "name", "river", "distance_km", "observed_utc", "height_m", "flow_m3s", "trend")
+_MAIN_KEEP = ("code", "month", "month_mean_flow_m3s", "month_years")
+_RIVER_POINT_KEEP = ("t", "height_m", "flow_m3s")
+_WELL_KEEP = (
+    "name", "commune", "distance_km", "observed_utc", "depth_m", "level_m", "season_class", "season_share_below", "season_years",
+    "first_year",
+)
+
+
+def place_risks(answer: Any) -> dict[str, Any] | None:
+    """What the Place page draws of an answer of ``/v1/risks/place``: the risks Géorisques names for the place (``present``), each
+    with its status at the position and in the commune; ``None`` when it is not one."""
+    if not isinstance(answer, dict) or not isinstance(answer.get("status"), str):
+        return None
+
+    def risks(items: Any) -> list[dict[str, Any]]:
+        if not isinstance(items, list):
+            return []
+        return [
+            {"id": item["id"], "at_place": _pick(item.get("at_place"), _STATEMENT_KEEP), "in_commune": _pick(item.get("in_commune"), _STATEMENT_KEEP)}
+            for item in items
+            if isinstance(item, dict) and isinstance(item.get("id"), str) and item.get("present") is True
+        ]
+
+    return {**_pick(answer, _RISKS_KEEP), "natural": risks(answer.get("natural")), "technological": risks(answer.get("technological"))}
+
+
+def water_levels(answer: Any) -> dict[str, Any] | None:
+    """What the Place page draws of an answer of ``/v1/water/levels``: the river stations, the 48 hours of the main one and the
+    groundwater well; ``None`` when it is not one."""
+    if not isinstance(answer, dict) or not isinstance(answer.get("status"), str):
+        return None
+    rivers = answer.get("rivers") if isinstance(answer.get("rivers"), list) else []
+    main, well = answer.get("main"), answer.get("groundwater")
+    series = main.get("series") if isinstance(main, dict) and isinstance(main.get("series"), list) else []
+    return {
+        **_pick(answer, _LEVELS_KEEP),
+        "rivers": [_pick(river, _RIVER_KEEP) for river in rivers if isinstance(river, dict)],
+        "main": {**_pick(main, _MAIN_KEEP), "series": [_pick(point, _RIVER_POINT_KEEP) for point in series if isinstance(point, dict)]}
+        if isinstance(main, dict)
+        else None,
+        "groundwater": _pick(well, _WELL_KEEP) if isinstance(well, dict) else None,
+    }
+
+
 class _Beach:
     """A beach of the Sea page: its forecast and its water, kept as long as its verdicts, and its bathing site, kept a day."""
 
@@ -731,6 +787,8 @@ class VigieWeatherCoordinator(DataUpdateCoordinator[WeatherData]):
         self._normals = self._slow(NORMALS_REFRESH, NORMALS_KEEP)
         self._spots = self._slow(SPOTS_REFRESH, SPOTS_KEEP, "spots")
         self._forest_fire = self._slow(FOREST_FIRE_REFRESH, FOREST_FIRE_KEEP)
+        self._risks = self._slow(RISKS_REFRESH, RISKS_KEEP)
+        self._water = self._slow(WATER_REFRESH, WATER_KEEP)
         self._activities: dict[str, _Slow] = {}
         self._activities_kept: dict[str, Any] = {}  # read back from the disk, taken when a spot is asked
         self._stations: OrderedDict[tuple[float, float, int | None, int], _Station] = OrderedDict()
@@ -763,7 +821,7 @@ class VigieWeatherCoordinator(DataUpdateCoordinator[WeatherData]):
 
     def _parts(self) -> dict[str, _Slow]:
         """The small parts read with the weather, written in its file."""
-        return {"tides": self._tides, "normals": self._normals, "forest_fire": self._forest_fire}
+        return {"tides": self._tides, "normals": self._normals, "forest_fire": self._forest_fire, "risks": self._risks, "water": self._water}
 
     def _card_parts(self) -> dict[str, _Slow]:
         """The parts with a file of their own, but the verdicts (one per spot, ``_activities_data``)."""
@@ -956,6 +1014,17 @@ class VigieWeatherCoordinator(DataUpdateCoordinator[WeatherData]):
         async with self._places_lock:
             answer = await self._places.get(self._read_places)
         return answer if isinstance(answer, dict) else None
+
+    async def async_place(self) -> dict[str, Any]:
+        """The Place page: the known risks of the place (every ``RISKS_REFRESH``) and the rivers and groundwater near it (every
+        ``WATER_REFRESH``), read together when the card asks; past their period but within their keep, the last answers are given
+        at once and read again behind. A part that could not be read, or an instance older than these routes, is ``None``."""
+        lat, lon = self.latitude, self.longitude
+        risks, water = await asyncio.gather(
+            self._risks.get(lambda: self.client.place_risks(lat, lon)),
+            self._water.get(lambda: self.client.water_levels(lat, lon)),
+        )
+        return {"risks": place_risks(risks), "water": water_levels(water)}
 
     async def async_mountain(self, lat: float, lon: float, base_m: int | None, top_m: int) -> dict[str, Any]:
         """A station of the Mountain page: the weather at its top and at its base (``None``: at the altitude of the model's cell),

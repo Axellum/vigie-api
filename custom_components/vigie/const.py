@@ -89,6 +89,10 @@ BATHING_NEAR_KM: Final = 1.0
 # (`/v1/activities/overview`, `/v1/surf/overview`), kept as long as the verdicts of a spot; and the places of the French coast
 # (`/v1/sea/places`, a catalogue that changes with a release of the API), kept a day and read by pages of PLACES_PAGE.
 MAP_REFRESH: Final = ACTIVITIES_REFRESH
+# The card's Place page (ADR 0057 of the API): the known risks of the place (Géorisques, kept a week by the instance) and the
+# rivers and groundwater near it (Hub'Eau, river readings every 5 to 60 minutes), read when the card asks.
+RISKS_REFRESH: Final = timedelta(hours=24)
+WATER_REFRESH: Final = timedelta(minutes=15)
 PLACES_REFRESH: Final = timedelta(hours=24)
 PLACES_PAGE: Final = 500
 MAX_PLACES: Final = 10_000
@@ -106,6 +110,8 @@ FOREST_FIRE_KEEP: Final = timedelta(hours=6)
 ACTIVITIES_KEEP: Final = timedelta(hours=3)
 MAP_KEEP: Final = ACTIVITIES_KEEP
 PLACES_KEEP: Final = timedelta(days=7)
+RISKS_KEEP: Final = timedelta(days=7)
+WATER_KEEP: Final = timedelta(hours=3)
 FAVORITES_STORAGE_KEY: Final = f"{DOMAIN}.favorites"
 FAVORITES_STORAGE_VERSION: Final = 1
 SIGNAL_FAVORITES: Final = f"{DOMAIN}_favorites"
@@ -119,6 +125,8 @@ VIGILANCES_TIMEOUT_S: Final = 60
 EARTHQUAKES_TIMEOUT_S: Final = 30
 PREALERT_TIMEOUT_S: Final = 30
 WEATHER_TIMEOUT_S: Final = 30
+# Hub'Eau is slow: the first read of a place can take 10 to 15 s at the instance (ADR 0057 of the API).
+PLACE_TIMEOUT_S: Final = 45
 POINTS_TIMEOUT_S: Final = 45  # the API waits up to 25 s for a place, 8 at a time
 IMAGE_TIMEOUT_S: Final = 30  # an image of the forecast wind: 100 to 300 kB
 IMAGE_MAX_BYTES: Final = 4_000_000  # anything larger is not one of those images

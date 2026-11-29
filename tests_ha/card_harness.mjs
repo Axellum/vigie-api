@@ -36,7 +36,8 @@ const first = new Card();
 first.setConfig({ spot: 'auto' });
 out.first_before = drawn(first);
 let asked = 0;
-first.hass = hass(async () => { asked += 1; return answer; });
+// The data are asked once; in France the card then asks its Place page too (`vigie/card/place`), not counted here.
+first.hass = hass(async (msg) => { if (msg?.type !== 'vigie/card/data') return { risks: null, water: null }; asked += 1; return answer; });
 await tick();
 out.first_after = drawn(first);
 out.asked = asked;

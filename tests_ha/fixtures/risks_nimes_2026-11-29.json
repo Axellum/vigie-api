@@ -1,0 +1,308 @@
+{
+  "status": "available",
+  "lat": 43.8367,
+  "lon": 4.3601,
+  "commune": {
+    "name": "Nîmes",
+    "insee": "30189"
+  },
+  "natural": [
+    {
+      "id": "flood",
+      "label": "Inondation",
+      "present": true,
+      "at_place": {
+        "status": "existing",
+        "level": null,
+        "text": "Risque Existant"
+      },
+      "in_commune": {
+        "status": "existing",
+        "level": null,
+        "text": "Risque Existant"
+      }
+    },
+    {
+      "id": "groundwater_flooding",
+      "label": "Remontée de nappe",
+      "present": true,
+      "at_place": {
+        "status": "existing",
+        "level": null,
+        "text": "Risque Existant"
+      },
+      "in_commune": {
+        "status": "existing",
+        "level": null,
+        "text": "Risque Existant"
+      }
+    },
+    {
+      "id": "coastal",
+      "label": "Risques côtiers (submersion marine, tsunami)",
+      "present": false,
+      "at_place": {
+        "status": "absent",
+        "level": null,
+        "text": null
+      },
+      "in_commune": {
+        "status": "absent",
+        "level": null,
+        "text": null
+      }
+    },
+    {
+      "id": "earthquake",
+      "label": "Séisme",
+      "present": true,
+      "at_place": {
+        "status": "existing",
+        "level": "low",
+        "text": "Risque Existant - faible"
+      },
+      "in_commune": {
+        "status": "existing",
+        "level": "low",
+        "text": "Risque Existant - faible"
+      }
+    },
+    {
+      "id": "ground_movement",
+      "label": "Mouvements de terrain",
+      "present": true,
+      "at_place": {
+        "status": "unknown",
+        "level": null,
+        "text": "Risque Inconnu"
+      },
+      "in_commune": {
+        "status": "existing",
+        "level": null,
+        "text": "Risque Existant"
+      }
+    },
+    {
+      "id": "coastline_retreat",
+      "label": "Recul du trait de cote",
+      "present": false,
+      "at_place": {
+        "status": "absent",
+        "level": null,
+        "text": null
+      },
+      "in_commune": {
+        "status": "absent",
+        "level": null,
+        "text": null
+      }
+    },
+    {
+      "id": "clay_shrink_swell",
+      "label": "Retrait gonflement des argiles",
+      "present": true,
+      "at_place": {
+        "status": "existing",
+        "level": "moderate",
+        "text": "Risque Existant - modéré"
+      },
+      "in_commune": {
+        "status": "existing",
+        "level": "high",
+        "text": "Risque Existant - important"
+      }
+    },
+    {
+      "id": "avalanche",
+      "label": "Avalanche",
+      "present": false,
+      "at_place": {
+        "status": "absent",
+        "level": null,
+        "text": null
+      },
+      "in_commune": {
+        "status": "absent",
+        "level": null,
+        "text": null
+      }
+    },
+    {
+      "id": "forest_fire",
+      "label": "Feu de foret",
+      "present": true,
+      "at_place": {
+        "status": "unknown",
+        "level": null,
+        "text": "Risque Inconnu"
+      },
+      "in_commune": {
+        "status": "existing",
+        "level": null,
+        "text": "Risque Existant"
+      }
+    },
+    {
+      "id": "volcano",
+      "label": "Volcan",
+      "present": false,
+      "at_place": {
+        "status": "absent",
+        "level": null,
+        "text": null
+      },
+      "in_commune": {
+        "status": "absent",
+        "level": null,
+        "text": null
+      }
+    },
+    {
+      "id": "cyclone",
+      "label": "Vent violent",
+      "present": false,
+      "at_place": {
+        "status": "absent",
+        "level": null,
+        "text": null
+      },
+      "in_commune": {
+        "status": "absent",
+        "level": null,
+        "text": null
+      }
+    },
+    {
+      "id": "radon",
+      "label": "Radon",
+      "present": true,
+      "at_place": {
+        "status": "existing",
+        "level": "low",
+        "text": "Risque Existant - faible"
+      },
+      "in_commune": {
+        "status": "existing",
+        "level": "low",
+        "text": "Risque Existant - faible"
+      }
+    }
+  ],
+  "technological": [
+    {
+      "id": "industrial_sites",
+      "label": "Installations industrielles classées (ICPE)",
+      "present": true,
+      "at_place": {
+        "status": "not_concerned",
+        "level": null,
+        "text": "Risque non Concerne"
+      },
+      "in_commune": {
+        "status": "concerned",
+        "level": null,
+        "text": "Risque Concerne"
+      }
+    },
+    {
+      "id": "nuclear",
+      "label": "Nucléaire",
+      "present": false,
+      "at_place": {
+        "status": "absent",
+        "level": null,
+        "text": null
+      },
+      "in_commune": {
+        "status": "absent",
+        "level": null,
+        "text": null
+      }
+    },
+    {
+      "id": "hazardous_pipelines",
+      "label": "Canalisations de transport de matières dangereuses",
+      "present": true,
+      "at_place": {
+        "status": "concerned",
+        "level": null,
+        "text": "Risque Concerne"
+      },
+      "in_commune": {
+        "status": "concerned",
+        "level": null,
+        "text": "Risque Concerne"
+      }
+    },
+    {
+      "id": "soil_pollution",
+      "label": "Pollution des sols",
+      "present": true,
+      "at_place": {
+        "status": "concerned",
+        "level": null,
+        "text": "Risque Concerne"
+      },
+      "in_commune": {
+        "status": "concerned",
+        "level": null,
+        "text": "Risque Concerne"
+      }
+    },
+    {
+      "id": "dam_failure",
+      "label": "Rupture de barrage",
+      "present": false,
+      "at_place": {
+        "status": "absent",
+        "level": null,
+        "text": null
+      },
+      "in_commune": {
+        "status": "absent",
+        "level": null,
+        "text": null
+      }
+    },
+    {
+      "id": "mining",
+      "label": "Risques miniers",
+      "present": true,
+      "at_place": {
+        "status": "unknown",
+        "level": null,
+        "text": "Risque Inconnu"
+      },
+      "in_commune": {
+        "status": "existing",
+        "level": null,
+        "text": "Risque Existant"
+      }
+    }
+  ],
+  "seismic_zone": {
+    "zone": 2,
+    "text": "2 - FAIBLE"
+  },
+  "radon_class": 1,
+  "clay": {
+    "code": 2,
+    "text": "Exposition moyenne"
+  },
+  "industrial_sites": {
+    "radius_km": 5.0,
+    "total": 92,
+    "seveso_high": 0,
+    "seveso_low": 0,
+    "nearest_seveso": null
+  },
+  "report_url": "https://www.georisques.gouv.fr/mes-risques/connaitre-les-risques-pres-de-chez-moi/rapport2?typeForm=adresse&city=N%C3%AEmes&codeInsee=30189&lon=4.3601&lat=43.8367",
+  "derived": [
+    "industrial_sites.seveso_high",
+    "industrial_sites.seveso_low",
+    "industrial_sites.nearest_seveso"
+  ],
+  "stale": false,
+  "note": "What the State knows of the place (Géorisques): the risks of the commune and, where a map gives it, of the position. These are not warnings; the warnings in force are in /v1/vigilances.",
+  "attribution": "Source: Géorisques (https://www.georisques.gouv.fr, BRGM for the State, Licence Ouverte 2.0), report of the risks of the position, radon potential, seismic zoning, exposure to the clays and classified installations, as read on the date of the answer; the Seveso counts and distances are calculated by Vigie"
+}

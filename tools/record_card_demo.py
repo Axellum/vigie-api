@@ -9,7 +9,9 @@ answers together as the WebSocket command `vigie/card/data` gives them to the ca
 `demo/data/<id>.json`. A place with `stations` also gets, for each, what `vigie/card/mountain` gives the Mountain page (the
 weather at its top and at its base, each at its own altitude, and its avalanche bulletin); a place with `beaches`, for each,
 what `vigie/card/beach` gives the Sea page (the forecast of the spot hour by hour, its verdicts, the water at its cell and its
-monitored bathing site), and the spots near it, as `vigie/card/spots` lists them. The Map page's answers are the same for every
+monitored bathing site), and the spots near it, as `vigie/card/spots` lists them; a place in France, what `vigie/card/place`
+gives the Place page (the known risks of the place and the rivers and groundwater near it, ADR 0057), asked of `--place-base`
+when it is given (an instance with these routes, while the public one has not got them yet). The Map page's answers are the same for every
 place (every spot of the instance with its verdicts and its hour, and the places of the French coast): they are recorded once,
 in the same run, as `vigie/card/map` and `vigie/card/places` give them, into `demo/data/map.json`. The demo page then plays the
 part of Home Assistant and sets the card's clock to the time of the read.
@@ -195,7 +197,7 @@ def beach_answer(
     }
 
 
-async def record(base: str, place: dict[str, Any]) -> dict[str, Any]:
+async def record(base: str, place: dict[str, Any], place_base: str | None = None) -> dict[str, Any]:
     import aiohttp  # noqa: PLC0415 - only this tool needs it
 
     api, const, models, quakes = _load("api"), _load("const"), _load("models"), _load("quakes")
@@ -238,6 +240,14 @@ async def record(base: str, place: dict[str, Any]) -> dict[str, Any]:
             station = weather_data.nearest_station(
                 await client.station_wind(lon - box, lat - box, lon + box, lat + box), lat, lon
             )
+        place_page = None
+        if isinstance(normals, dict) and normals.get("status") == "available":
+            # As `async_place`: the two answers at the place, trimmed to what the Place page draws.
+            reader = api.VigieClient(session, place_base) if place_base else client
+            risks, water = await asyncio.gather(
+                optional(reader.place_risks(lat, lon)), optional(reader.water_levels(lat, lon))
+            )
+            place_page = {"risks": weather_data.place_risks(risks), "water": weather_data.water_levels(water)}
         warnings = models.parse_response(await client.vigilances(lat, lon, const.DEFAULT_RIVER_RADIUS_KM))
         quake_data = quakes.parse_earthquakes(
             await client.earthquakes(
@@ -328,6 +338,8 @@ async def record(base: str, place: dict[str, Any]) -> dict[str, Any]:
         # `vigie/card/beach` gives for each beach of the place, in their order (without its `language`). Only with beaches.
         "spots": spots if place.get("beaches") else [],
         "beaches": beaches,
+        # What `vigie/card/place` gives the Place page (without its `language`); `null` outside France.
+        "place_page": place_page,
     }
 
 
@@ -367,6 +379,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     parser.add_argument("--base", default=PUBLIC_INSTANCE, help=f"the Vigie instance (default {PUBLIC_INSTANCE})")
     parser.add_argument("--only", help=f"the id of one place, or {MAP_ID!r} for the Map page")
+    parser.add_argument("--place-base", help="the Vigie instance asked for the Place page (default: --base)")
     args = parser.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     if not args.only or args.only == MAP_ID:
@@ -383,7 +396,7 @@ def main() -> None:
     for place in PLACES:
         if args.only and place["id"] != args.only:
             continue
-        data = asyncio.run(record(args.base.rstrip("/"), place))
+        data = asyncio.run(record(args.base.rstrip("/"), place, (args.place_base or "").rstrip("/") or None))
         path = OUT / f"{place['id']}.json"
         path.write_text(
             json.dumps(data, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8", newline="\n"
