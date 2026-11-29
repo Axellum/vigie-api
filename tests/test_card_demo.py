@@ -262,7 +262,7 @@ def test_the_built_site_holds_every_file_its_page_asks_for(tmp_path: Path) -> No
         assert (site / "data" / f"{place['id']}.json").is_file()
     assert (site / "data" / f"{recorder.MAP_ID}.json").is_file()
     # MapLibre beside the card, as the integration serves it, with its licence.
-    files = sorted(path.name for path in MAPLIBRE.iterdir() if path.is_file())
+    files = sorted(path.name for path in MAPLIBRE.iterdir() if path.is_file() and path.suffix != ".gz")  # the compressed copies are for Home Assistant
     assert {"maplibre-gl.mjs", "maplibre-gl-worker.mjs", "maplibre-gl.css", "LICENSE.txt"} <= set(files)
     for name in files:
         assert (site / "maplibre" / name).read_bytes() == (MAPLIBRE / name).read_bytes(), name

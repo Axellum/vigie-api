@@ -851,8 +851,13 @@ async def get_points_weather(
     return await aggregator.build_points_response(_parse_places(at), hours=hours, days=days)
 
 
+# The hazards are read by the scheduler every 90 s: a minute in a cache, then two more minutes served while it is asked again.
+HAZARDS_CACHE = "public, max-age=60, stale-while-revalidate=120"
+
+
 @app.get("/v1/snapshot", response_model=SnapshotResponse, tags=["Embedded & GPS"])
 async def get_snapshot(
+    response: Response,
     device_type: DeviceType = Query(
         default=DeviceType.WAVESHARE_7B,
         description="Target display profile (waveshare-7b, tab5, marine, web, generic)",
@@ -863,6 +868,7 @@ async def get_snapshot(
     compact: bool = Query(default=True, description="Compact profile: keep the payload under 16 KiB (5 days per zone, credits included)"),
 ) -> SnapshotResponse:
     """Return the full multi-zone snapshot plus the de-duplicated world hazards (compact: under 16 KiB)."""
+    response.headers["Cache-Control"] = HAZARDS_CACHE
     return await aggregator.build_snapshot(
         device_type=device_type,
         max_hazards=max_hazards,
@@ -1975,8 +1981,9 @@ async def get_experimental_prealert(
 
 
 @app.get("/v1/geojson/hazards", response_model=GeoJSONFeatureCollection, tags=["Standards"])
-async def get_geojson_hazards() -> GeoJSONFeatureCollection:
+async def get_geojson_hazards(response: Response) -> GeoJSONFeatureCollection:
     """Export every active hazard as IETF RFC 7946 GeoJSON."""
+    response.headers["Cache-Control"] = HAZARDS_CACHE
     return await aggregator.build_geojson_feature_collection()
 
 

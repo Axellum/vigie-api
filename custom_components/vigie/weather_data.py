@@ -657,26 +657,36 @@ class VigieWeatherCoordinator(DataUpdateCoordinator[WeatherData]):
         self._places_lock = asyncio.Lock()
 
     async def _async_update_data(self) -> WeatherData:
-        try:
-            point = await self.client.point(self.latitude, self.longitude)
-        except VigieError as err:
-            raise UpdateFailed(str(err)) from err
+        lat, lon = self.latitude, self.longitude
+        # The point, the tide and the normals do not depend on one another: they go out together. Only the point can fail the
+        # update (the others keep their last value when they fail, see `_Slow`).
+        point_read, tides, normals = await asyncio.gather(
+            self.client.point(lat, lon),
+            self._tides.get(lambda: self.client.tides(lat, lon)),
+            self._normals.get(lambda: self.client.climate_normals(lat, lon)),
+            return_exceptions=True,
+        )
+        if isinstance(point_read, VigieError):
+            raise UpdateFailed(str(point_read)) from point_read
+        point = point_read
+        if isinstance(point, BaseException):
+            raise point
         if not isinstance(point, dict) or not isinstance(point.get("daily"), list):
             raise UpdateFailed("Unreadable answer: not an answer of /v1/point")
-        lat, lon = self.latitude, self.longitude
-        tides = await self._tides.get(lambda: self.client.tides(lat, lon))
-        normals = await self._normals.get(lambda: self.client.climate_normals(lat, lon))
+        for read in (tides, normals):
+            if isinstance(read, BaseException):
+                raise read
         station = None
         forest_fire = None
         if isinstance(normals, dict) and normals.get("status") == "available":
+            # Both depend on the normals saying where the place is, and not on each other: they go out together.
             # The forest fire danger: metropolitan France only (overseas the instance answers `outside_coverage`).
-            forest_fire = await self._forest_fire.get(lambda: self.client.forest_fire(lat, lon))
             # Météo-France stations: only where its climate sheets are (France and its overseas territories).
-            try:
-                answer = await self.client.station_wind(lon - STATION_BOX_DEG, lat - STATION_BOX_DEG, lon + STATION_BOX_DEG, lat + STATION_BOX_DEG)
-            except VigieError as err:
-                _LOGGER.debug("No measured wind this time: %s", err)
-            else:
+            forest_fire, answer = await asyncio.gather(
+                self._forest_fire.get(lambda: self.client.forest_fire(lat, lon)),
+                self._station_wind_answer(lat, lon),
+            )
+            if answer is not None:
                 station = nearest_station(answer, lat, lon)
         return WeatherData(
             point=point,
@@ -686,6 +696,14 @@ class VigieWeatherCoordinator(DataUpdateCoordinator[WeatherData]):
             read_utc=int(time.time()),
             forest_fire=forest_fire if isinstance(forest_fire, dict) else None,
         )
+
+    async def _station_wind_answer(self, lat: float, lon: float) -> Any:
+        """The stations measuring the wind around the place; ``None`` when the instance could not give them this time."""
+        try:
+            return await self.client.station_wind(lon - STATION_BOX_DEG, lat - STATION_BOX_DEG, lon + STATION_BOX_DEG, lat + STATION_BOX_DEG)
+        except VigieError as err:
+            _LOGGER.debug("No measured wind this time: %s", err)
+            return None
 
     async def async_spots(self) -> list[dict[str, Any]]:
         """The spots near the place, nearest first (read once a day)."""

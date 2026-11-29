@@ -420,3 +420,14 @@ def test_dashboard_html(world: World) -> None:
     assert "waveshare-7b" in html and "tab5" in html
     assert "DEFCON" not in html
     assert "n/a" in html  # unknown values are displayed as n/a
+
+
+def test_the_hazards_are_cached_for_a_minute_and_served_stale_for_two_more(world: World) -> None:
+    """`/v1/snapshot` and `/v1/geojson/hazards` change at the scheduler's cycle (90 s): a shared cache may keep them a minute."""
+    for url in ("/v1/snapshot", "/v1/snapshot?device_type=tab5&compact=false", "/v1/geojson/hazards"):
+        reply = world.client.get(url)
+        assert reply.status_code == 200, url
+        assert reply.headers["Cache-Control"] == "public, max-age=60, stale-while-revalidate=120", url
+    # An answer that is an error is not kept by a cache.
+    refused = world.client.get("/v1/snapshot?device_type=nope")
+    assert refused.status_code == 422 and "Cache-Control" not in refused.headers

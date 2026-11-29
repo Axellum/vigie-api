@@ -1,0 +1,1 @@
+- **API**: `GET /v1/snapshot` and `GET /v1/geojson/hazards` answer with `Cache-Control: public, max-age=60, stale-while-revalidate=120`, in step with the 90-second cycle of the scheduler that reads the hazards.
