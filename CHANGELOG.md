@@ -32,6 +32,9 @@ All notable changes to this project are documented here. The format follows
   public places (a beach with two beaches on the Sea page, a mountain town with two ski stations on the Mountain page, a city
   far from France), in French or English, dark or light, at three widths (`demo/`, recorded by `tools/record_card_demo.py`,
   published on GitHub Pages from main by `pages.yml`, whose `fit` job also checks the Sea page of each beach).
+- **Home Assistant card**: under the rain tile of the home page, the rain of AROME-PI's six hours by quarter hour, a bar per
+  quarter hour with its end and the amount of the whole, when AROME-PI sees rain or snow in them (it opens Details; on a card
+  too full it leaves out its words, then itself).
 - Home Assistant card: the rain tile of the home page uses the amounts of AROME-PI. When the next hour stays dry but rain comes
   within six hours, it says when and how much ("Rain at 22:30", "0.8 mm until 23:00") and draws a bar per quarter hour up to
   the six hours; when it rains within the hour, the amount of that rain follows its strength. An API from before the amounts
@@ -127,6 +130,10 @@ All notable changes to this project are documented here. The format follows
   "extremely dry" to "extremely wet"), Licence Ouverte 2.0. The "In season" block of the Home Assistant card shows the pollen index in
   France instead of the CAMS pollens (kept elsewhere) and the soil when it is drier or wetter than usual.
 - **The rain steps give their start**: `rain_nowcast.start_utc` (`GET /v1/point`) and the zones' `rain_next_60m_start_utc` are the start of the first 15-minute step (UTC epoch seconds); with Météo-France PIAF it is also the start of the first 5-minute rate. A client no longer has to guess it from `server_utc`, which was one or two quarter-hours off when Open-Meteo's answer came from the cache. The Home Assistant sensor « rain in the next hour » gives it as the attribute `start_utc`.
+- **The gases of the stranded sargassum in Martinique** (ADR 0060): `GET /v1/sargassum/gases` gives Madininair's daily bulletin of the
+  hydrogen sulphide and ammonia measured at the sites of its sargassum network, with its level from "very low" to "very high", the sites
+  nearest a position first (Licence Ouverte 2.0, no key). Elsewhere `outside_coverage`: Guadeloupe and French Guiana have no open feed of
+  the kind, and neither Météo-France's stranding bulletin nor NOAA's experimental risk is used (see the ADR).
 - **What the sea is made of, on the Sea page of the Home Assistant card**: the primary and the secondary swell of the hour with
   their height, period and direction, and the height of the wind sea (MFWAM, as before; drawn along the wind, the model giving it
   no direction), on a rose whose lines are as long as they are high, with the likely highest wave (1.86 times the waves). On a
@@ -180,6 +187,12 @@ All notable changes to this project are documented here. The format follows
 - **Home Assistant card, Map page**: a card that has the Map page loads MapLibre and asks for the spots and the places of
   the coast once its data are drawn, when the browser is idle, so the page opens on them; the map itself is still made when
   the page opens, and a card without the page loads nothing more.
+- **The Normal? page of the Home Assistant card** is a thermometer of the month: the cold and heat records of the month at the
+  nearest Météo-France station with their day, the band of the normals and today's lowest and highest against them, each mark
+  named; the answer says when the day is mostly milder or cooler at night or by day, and when it goes past a record of the month
+  (not at a station that stopped measuring). Under it, the rain of the day against the record of rain in one day of the month.
+  On a phone the gusts and the measured wind leave their room to the thermometer; wider, they stay on the right. The layout check
+  of the online demo now measures this page too, from 340 to 720 px.
 - **Home Assistant card, Map page**: the background draws the low zooms from the instance website's own copy of the base map
   (the whole world up to zoom 5, France and its overseas departments up to 8; vigie-web `docs/basemap.md`), a few times
   lighter than OpenFreeMap's, and OpenFreeMap's tiles for the others. The integration gives the card the website's style
