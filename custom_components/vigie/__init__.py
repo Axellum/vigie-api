@@ -31,6 +31,7 @@ from .coordinator import (
     VigieRuntimeData,
 )
 from .favorites import favorites_of
+from .kept import async_remove_kept
 from .map_radar import RadarTileView
 from .map_weather import WindFieldImageView
 from .stream import VigieStream
@@ -70,11 +71,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: VigieConfigEntry) -> boo
     weather = VigieWeatherCoordinator(hass, entry, client) if weather_and_card(entry) else None
     # The four first reads are independent: they go out together instead of one after the other. Only the warnings' read can
     # fail the setup (the entry then retries, as before); the others' `async_refresh` never raises. Every read is waited for,
-    # so none is left running behind a setup that failed.
+    # so none is left running behind a setup that failed, but the weather's when the disk kept a recent one (see below).
     first = await asyncio.gather(
         coordinator.async_config_entry_first_refresh(),
         quakes.async_refresh(),
-        *(other.async_refresh() for other in (prealert, weather) if other is not None),
+        *(other.async_refresh() for other in (prealert,) if other is not None),
+        *((_weather_first_read(hass, entry, weather),) if weather is not None else ()),
         return_exceptions=True,
     )
     if isinstance(first[0], BaseException):
@@ -89,6 +91,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: VigieConfigEntry) -> boo
     return True
 
 
+async def _weather_first_read(hass: HomeAssistant, entry: VigieConfigEntry, weather: VigieWeatherCoordinator) -> None:
+    """What the disk kept first (`kept.py`): a weather of the place read less than an hour ago is the card's at once, and its
+    first read goes in the background (cancelled with the entry, also when its setup fails); otherwise it is waited for."""
+    if await weather.async_restore():
+        entry.async_create_background_task(hass, weather.async_refresh(), f"vigie first weather read {entry.entry_id}")
+    else:
+        await weather.async_refresh()
+
+
 async def async_unload_entry(hass: HomeAssistant, entry: VigieConfigEntry) -> bool:
     """Unload the platforms (the push stream task is cancelled with the entry)."""
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
@@ -97,5 +108,6 @@ async def async_unload_entry(hass: HomeAssistant, entry: VigieConfigEntry) -> bo
 async def async_remove_entry(hass: HomeAssistant, entry: VigieConfigEntry) -> None:
     """An entry removed: the beaches it kept go with it. The last one: the card's dashboard resource and its copy too (ADR 0044)."""
     await favorites_of(hass).async_remove(entry.entry_id)
+    await async_remove_kept(hass, entry)
     if not any(other.entry_id != entry.entry_id for other in hass.config_entries.async_entries(DOMAIN)):
         await async_remove_card(hass)

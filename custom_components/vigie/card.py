@@ -15,7 +15,8 @@ integration's own path, with the version of the integration in the URL, as befor
 
 MapLibre GL JS, which draws the card's Map page (ADR 0048), goes beside the card in both places: ``maplibre/`` next to the copy
 in the ``www`` folder (with compressed copies too), and ``/vigie/maplibre/`` next to the integration's own path. The card asks
-it there, from its own address, only when the Map page opens: no CDN, and nothing more for the other pages.
+it there, from its own address, when a card that has the Map page is idle or opens it: no CDN, and nothing more for a
+card without the page.
 """
 
 from __future__ import annotations

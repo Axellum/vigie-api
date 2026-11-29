@@ -347,6 +347,17 @@ dashboard: a star on the phone shows on the tablet at once (`vigie/card/favorite
 of an administrator nor a dashboard saved again. At most 6, each a spot of the instance, near the place or not. Until some are
 kept, the card shows the beaches of its configuration (`beaches`); removing the entry removes its list.
 
+**What the card shows is kept on disk too**, so that after a restart of Home Assistant the card and its Map page answer before
+the instance does. The weather of the place, its tide, its normals, the spots, their verdicts, the map's overviews and the places
+of the coast are written to `.storage/vigie.cache.<entry>` and `.storage/vigie.places.<entry>` (the towns of the Map page to
+`.storage/vigie.towns.<digest of the instance's address>`) with the time each was read, a minute at most after a read. At the
+start they are read back first: a part within its period is used as it is; one past it but within a few hours or days (ours,
+`*_KEEP` in `const.py`, not a fact of a source) is served at once and read again in the background; an older one is read and
+waited for, as before. The weather of the place is used again only when it was read less than an hour before: its first read
+then goes in the background, and the entry no longer waits for it (the warnings are still read before the entry is set up,
+as before). Nothing is changed in what is kept: `read_utc` in `vigie/card/data` is the time the weather was read. The places
+are served from this copy while they are read again each day (nine pages in turn). Removing the entry removes its files.
+
 ### For the cards written for Météo-France's integration (two sensors)
 
 Some dashboard cards were written for Home Assistant's own Météo-France integration: the Météo-France weather card of HACF,
