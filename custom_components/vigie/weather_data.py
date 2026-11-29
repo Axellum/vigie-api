@@ -46,6 +46,8 @@ from .const import (
     BATHING_REFRESH,
     BEACH_HOURS,
     BEACH_REFRESH,
+    CLIMATE_RECENT_KEEP,
+    CLIMATE_RECENT_REFRESH,
     DOMAIN,
     FOREST_FIRE_KEEP,
     FOREST_FIRE_REFRESH,
@@ -436,6 +438,7 @@ class WeatherData:
     forest_fire: dict[str, Any] | None = None
     pollen_index: dict[str, Any] | None = None
     soil_moisture: dict[str, Any] | None = None
+    climate_recent: dict[str, Any] | None = None
 
 
 class _Slow:
@@ -776,6 +779,7 @@ def weather_from_disk(kept: Any) -> WeatherData | None:
     return WeatherData(
         point=point, tides=part("tides"), normals=part("normals"), station_wind=part("station_wind"), read_utc=read_utc,
         forest_fire=part("forest_fire"), pollen_index=part("pollen_index"), soil_moisture=part("soil_moisture"),
+        climate_recent=part("climate_recent"),
     )  # fmt: skip
 
 
@@ -798,6 +802,7 @@ class VigieWeatherCoordinator(DataUpdateCoordinator[WeatherData]):
         self._water = self._slow(WATER_REFRESH, WATER_KEEP)
         self._pollen_index = self._slow(POLLEN_INDEX_REFRESH, POLLEN_INDEX_KEEP)
         self._soil_moisture = self._slow(SOIL_MOISTURE_REFRESH, SOIL_MOISTURE_KEEP)
+        self._climate_recent = self._slow(CLIMATE_RECENT_REFRESH, CLIMATE_RECENT_KEEP)
         self._activities: dict[str, _Slow] = {}
         self._activities_kept: dict[str, Any] = {}  # read back from the disk, taken when a spot is asked
         self._stations: OrderedDict[tuple[float, float, int | None, int], _Station] = OrderedDict()
@@ -836,6 +841,7 @@ class VigieWeatherCoordinator(DataUpdateCoordinator[WeatherData]):
             "forest_fire": self._forest_fire,
             "pollen_index": self._pollen_index,
             "soil_moisture": self._soil_moisture,
+            "climate_recent": self._climate_recent,
             "risks": self._risks,
             "water": self._water,
         }
@@ -915,16 +921,17 @@ class VigieWeatherCoordinator(DataUpdateCoordinator[WeatherData]):
             if isinstance(read, BaseException):
                 raise read
         station = None
-        forest_fire = pollen_index = soil_moisture = None
+        forest_fire = pollen_index = soil_moisture = climate_recent = None
         if isinstance(normals, dict) and normals.get("status") == "available":
             # They depend on the normals saying where the place is, and not on each other: they go out together.
             # The forest fire danger, the pollen index and the soil: metropolitan France only (overseas the instance answers
-            # `outside_coverage` without asking anyone). Météo-France stations: only where its climate sheets are (France and its
-            # overseas territories).
-            forest_fire, pollen_index, soil_moisture, answer = await asyncio.gather(
+            # `outside_coverage` without asking anyone). Météo-France stations, the wind they measure now and what they measured
+            # yesterday: only where its climate sheets are (France and its overseas territories).
+            forest_fire, pollen_index, soil_moisture, climate_recent, answer = await asyncio.gather(
                 self._forest_fire.get(lambda: self.client.forest_fire(lat, lon)),
                 self._pollen_index.get(lambda: self.client.pollen_index(lat, lon)),
                 self._soil_moisture.get(lambda: self.client.soil_moisture(lat, lon)),
+                self._climate_recent.get(lambda: self.client.climate_recent(lat, lon)),
                 self._station_wind_answer(lat, lon),
             )
             if answer is not None:
@@ -939,6 +946,7 @@ class VigieWeatherCoordinator(DataUpdateCoordinator[WeatherData]):
             forest_fire=forest_fire if isinstance(forest_fire, dict) else None,
             pollen_index=pollen_index if isinstance(pollen_index, dict) else None,
             soil_moisture=soil_moisture if isinstance(soil_moisture, dict) else None,
+            climate_recent=climate_recent if isinstance(climate_recent, dict) else None,
         )
 
     async def _station_wind_answer(self, lat: float, lon: float) -> Any:
