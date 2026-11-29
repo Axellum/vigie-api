@@ -1,0 +1,324 @@
+{
+ "status": "available",
+ "lat": 43.4832,
+ "lon": -1.5586,
+ "cell": {
+  "lambx_hm": 2840,
+  "lamby_hm": 18410,
+  "lat": 43.5004,
+  "lon": -1.5656,
+  "distance_km": 2.0
+ },
+ "date": "2026-11-28",
+ "swi": 0.776,
+ "sswi_10d": -1.324,
+ "sswi_class": "very_dry",
+ "series": [
+  {
+   "date": "2026-09-30",
+   "swi": 0.166,
+   "sswi_10d": -2.162
+  },
+  {
+   "date": "2026-10-01",
+   "swi": 0.213,
+   "sswi_10d": -2.148
+  },
+  {
+   "date": "2026-10-02",
+   "swi": 0.22,
+   "sswi_10d": -2.121
+  },
+  {
+   "date": "2026-10-03",
+   "swi": 0.214,
+   "sswi_10d": -2.092
+  },
+  {
+   "date": "2026-10-04",
+   "swi": 0.215,
+   "sswi_10d": -2.078
+  },
+  {
+   "date": "2026-10-05",
+   "swi": 0.206,
+   "sswi_10d": -2.043
+  },
+  {
+   "date": "2026-10-06",
+   "swi": 0.201,
+   "sswi_10d": -2.009
+  },
+  {
+   "date": "2026-10-07",
+   "swi": 0.286,
+   "sswi_10d": -1.932
+  },
+  {
+   "date": "2026-10-08",
+   "swi": 0.351,
+   "sswi_10d": -1.816
+  },
+  {
+   "date": "2026-10-09",
+   "swi": 0.34,
+   "sswi_10d": -1.699
+  },
+  {
+   "date": "2026-10-10",
+   "swi": 0.324,
+   "sswi_10d": -1.61
+  },
+  {
+   "date": "2026-10-11",
+   "swi": 0.316,
+   "sswi_10d": -1.555
+  },
+  {
+   "date": "2026-10-12",
+   "swi": 0.31,
+   "sswi_10d": -1.523
+  },
+  {
+   "date": "2026-10-13",
+   "swi": 0.303,
+   "sswi_10d": -1.504
+  },
+  {
+   "date": "2026-10-14",
+   "swi": 0.288,
+   "sswi_10d": -1.511
+  },
+  {
+   "date": "2026-10-15",
+   "swi": 0.269,
+   "sswi_10d": -1.538
+  },
+  {
+   "date": "2026-10-16",
+   "swi": 0.274,
+   "sswi_10d": -1.547
+  },
+  {
+   "date": "2026-10-17",
+   "swi": 0.309,
+   "sswi_10d": -1.568
+  },
+  {
+   "date": "2026-10-18",
+   "swi": 0.298,
+   "sswi_10d": -1.626
+  },
+  {
+   "date": "2026-10-19",
+   "swi": 0.29,
+   "sswi_10d": -1.699
+  },
+  {
+   "date": "2026-10-20",
+   "swi": 0.33,
+   "sswi_10d": -1.756
+  },
+  {
+   "date": "2026-10-21",
+   "swi": 0.411,
+   "sswi_10d": -1.732
+  },
+  {
+   "date": "2026-10-22",
+   "swi": 0.412,
+   "sswi_10d": -1.683
+  },
+  {
+   "date": "2026-10-23",
+   "swi": 0.471,
+   "sswi_10d": -1.596
+  },
+  {
+   "date": "2026-10-24",
+   "swi": 0.507,
+   "sswi_10d": -1.477
+  },
+  {
+   "date": "2026-10-25",
+   "swi": 0.491,
+   "sswi_10d": -1.36
+  },
+  {
+   "date": "2026-10-26",
+   "swi": 0.487,
+   "sswi_10d": -1.249
+  },
+  {
+   "date": "2026-10-27",
+   "swi": 0.469,
+   "sswi_10d": -1.172
+  },
+  {
+   "date": "2026-10-28",
+   "swi": 0.45,
+   "sswi_10d": -1.111
+  },
+  {
+   "date": "2026-10-29",
+   "swi": 0.435,
+   "sswi_10d": -1.057
+  },
+  {
+   "date": "2026-10-30",
+   "swi": 0.423,
+   "sswi_10d": -1.025
+  },
+  {
+   "date": "2026-10-31",
+   "swi": 0.411,
+   "sswi_10d": -1.045
+  },
+  {
+   "date": "2026-11-01",
+   "swi": 0.413,
+   "sswi_10d": -0.956
+  },
+  {
+   "date": "2026-11-02",
+   "swi": 0.403,
+   "sswi_10d": -1.023
+  },
+  {
+   "date": "2026-11-03",
+   "swi": 0.396,
+   "sswi_10d": -1.101
+  },
+  {
+   "date": "2026-11-04",
+   "swi": 0.392,
+   "sswi_10d": -1.199
+  },
+  {
+   "date": "2026-11-05",
+   "swi": 0.384,
+   "sswi_10d": -1.328
+  },
+  {
+   "date": "2026-11-06",
+   "swi": 0.376,
+   "sswi_10d": -1.469
+  },
+  {
+   "date": "2026-11-07",
+   "swi": 0.374,
+   "sswi_10d": -1.61
+  },
+  {
+   "date": "2026-11-08",
+   "swi": 0.366,
+   "sswi_10d": -1.733
+  },
+  {
+   "date": "2026-11-09",
+   "swi": 0.362,
+   "sswi_10d": -1.824
+  },
+  {
+   "date": "2026-11-10",
+   "swi": 0.36,
+   "sswi_10d": -1.869
+  },
+  {
+   "date": "2026-11-11",
+   "swi": 0.366,
+   "sswi_10d": -1.893
+  },
+  {
+   "date": "2026-11-12",
+   "swi": 0.445,
+   "sswi_10d": -1.905
+  },
+  {
+   "date": "2026-11-13",
+   "swi": 0.457,
+   "sswi_10d": -1.926
+  },
+  {
+   "date": "2026-11-14",
+   "swi": 0.5,
+   "sswi_10d": -1.896
+  },
+  {
+   "date": "2026-11-15",
+   "swi": 0.546,
+   "sswi_10d": -1.841
+  },
+  {
+   "date": "2026-11-16",
+   "swi": 0.54,
+   "sswi_10d": -1.786
+  },
+  {
+   "date": "2026-11-17",
+   "swi": 0.534,
+   "sswi_10d": -1.735
+  },
+  {
+   "date": "2026-11-18",
+   "swi": 0.548,
+   "sswi_10d": -1.668
+  },
+  {
+   "date": "2026-11-19",
+   "swi": 0.572,
+   "sswi_10d": -1.589
+  },
+  {
+   "date": "2026-11-20",
+   "swi": 0.564,
+   "sswi_10d": -1.527
+  },
+  {
+   "date": "2026-11-21",
+   "swi": 0.583,
+   "sswi_10d": -1.488
+  },
+  {
+   "date": "2026-11-22",
+   "swi": 0.621,
+   "sswi_10d": -1.476
+  },
+  {
+   "date": "2026-11-23",
+   "swi": 0.674,
+   "sswi_10d": -1.443
+  },
+  {
+   "date": "2026-11-24",
+   "swi": 0.658,
+   "sswi_10d": -1.433
+  },
+  {
+   "date": "2026-11-25",
+   "swi": 0.778,
+   "sswi_10d": -1.41
+  },
+  {
+   "date": "2026-11-26",
+   "swi": 0.805,
+   "sswi_10d": -1.388
+  },
+  {
+   "date": "2026-11-27",
+   "swi": 0.787,
+   "sswi_10d": -1.359
+  },
+  {
+   "date": "2026-11-28",
+   "swi": 0.776,
+   "sswi_10d": -1.324
+  }
+ ],
+ "derived": [
+  "cell",
+  "sswi_class"
+ ],
+ "note": "The moisture of the root zone of the soil (about the first two metres) modelled by Météo-France's SIM2 chain on an 8 km grid, for the cell nearest the position: the soil wetness index (1 at field capacity, 0 at the wilting point) and the standardized index over 10 days, which places the last 10 days among the same days of 1991-2020 (-0.84, -1.28 and -1.75: as dry as one year in 5, 10 and 25). The day before its publication; a model of the cell, not a measure of a field or a garden.",
+ "attribution": "Source: Météo-France, données changement climatique - SIM quotidienne (https://www.data.gouv.fr/datasets/donnees-changement-climatique-sim-quotidienne, Licence Ouverte 2.0), the soil wetness index and the standardized soil wetness index over 10 days of the day given (date), 8 km grid; the cell of a position and the class of the index (Météo-France's table) are worked out by Vigie; a model, not a measure"
+}

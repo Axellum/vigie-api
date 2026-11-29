@@ -1,7 +1,7 @@
 """The Home Assistant integration (``custom_components/vigie``) reads ``GET /v1/vigilances``, ``GET /v1/earthquakes``, when its
 experimental option is ticked ``GET /v1/experimental/prealert``, and when its option "Weather and card" is ticked (ADR 0042)
 ``GET /v1/point``, ``/v1/tides``, ``/v1/climate/normals``, ``/v1/stations/wind``, ``/v1/surf/spots`` and
-``/v1/activities/{spot_id}`` and ``/v1/forest-fire``, and for the card's Sea page ``/v1/surf/spots/{spot_id}`` and
+``/v1/activities/{spot_id}``, ``/v1/forest-fire``, ``/v1/pollen-index`` and ``/v1/soil-moisture``, and for the card's Sea page ``/v1/surf/spots/{spot_id}`` and
 ``/v1/sea/places``: keep what it reads true.
 
 The integration is tested in its own environment (``tests_ha/``, Python and Home Assistant of their own, see
@@ -30,12 +30,14 @@ from app.models.climate import ClimateNormalsResponse
 from app.models.earthquakes import EarthquakesResponse
 from app.models.forest_fire import ForestFireResponse
 from app.models.place_risks import PlaceRisksResponse
+from app.models.pollen_index import PollenIndexResponse
 from app.models.prealert import PrealertResponse
 from app.models.radar import RadarFrance
 from app.models.schemas import PointResponse, PointsResponse, SeverityLevel
 from app.models.sea_buoys import SeaBuoys
 from app.models.sea_places import PlaceList
 from app.models.snow import SnowDepthResponse
+from app.models.soil_moisture import SoilMoistureResponse
 from app.models.stations import StationWindMap
 from app.models.surf import SurfForecast, SurfOverview, SurfSpots
 from app.models.tides import TidesResponse
@@ -70,6 +72,8 @@ WEATHER_MODELS: dict[str, type[BaseModel]] = {
     "snow_": SnowDepthResponse,
     "risks_": PlaceRisksResponse,
     "water_": WaterLevelsResponse,
+    "pollenindex_": PollenIndexResponse,
+    "soilmoisture_": SoilMoistureResponse,
 }
 WEATHER_FIXTURES = sorted(path for prefix in WEATHER_MODELS for path in (ROOT / "tests_ha" / "fixtures").glob(f"{prefix}*.json"))
 

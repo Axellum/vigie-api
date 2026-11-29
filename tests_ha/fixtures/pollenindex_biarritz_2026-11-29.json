@@ -1,0 +1,118 @@
+{
+ "status": "available",
+ "lat": 43.4832,
+ "lon": -1.5586,
+ "commune": {
+  "code": "64122",
+  "name": "Biarritz",
+  "distance_km": 1.4
+ },
+ "issuer": "Atmo Nouvelle-Aquitaine",
+ "days": [
+  {
+   "date": "2026-11-29",
+   "level": 1,
+   "label": "very low",
+   "alert": false,
+   "updated": "2026-11-29T12:13:05.06",
+   "taxa": {
+    "alder": {
+     "level": 1,
+     "grains_m3": 0.0
+    },
+    "birch": {
+     "level": 1,
+     "grains_m3": 0.0
+    },
+    "olive": {
+     "level": 1,
+     "grains_m3": 0.0
+    },
+    "grass": {
+     "level": 1,
+     "grains_m3": 0.0
+    },
+    "mugwort": {
+     "level": 1,
+     "grains_m3": 0.0
+    },
+    "ragweed": {
+     "level": 1,
+     "grains_m3": 0.0
+    }
+   }
+  },
+  {
+   "date": "2026-11-30",
+   "level": 1,
+   "label": "very low",
+   "alert": false,
+   "updated": "2026-11-29T12:13:05.06",
+   "taxa": {
+    "alder": {
+     "level": 1,
+     "grains_m3": 0.0
+    },
+    "birch": {
+     "level": 1,
+     "grains_m3": 0.0
+    },
+    "olive": {
+     "level": 1,
+     "grains_m3": 0.0
+    },
+    "grass": {
+     "level": 1,
+     "grains_m3": 0.0
+    },
+    "mugwort": {
+     "level": 1,
+     "grains_m3": 0.0
+    },
+    "ragweed": {
+     "level": 1,
+     "grains_m3": 0.0
+    }
+   }
+  },
+  {
+   "date": "2026-12-01",
+   "level": 1,
+   "label": "very low",
+   "alert": false,
+   "updated": "2026-11-29T12:13:05.06",
+   "taxa": {
+    "alder": {
+     "level": 1,
+     "grains_m3": 0.0
+    },
+    "birch": {
+     "level": 1,
+     "grains_m3": 0.0
+    },
+    "olive": {
+     "level": 1,
+     "grains_m3": 0.0
+    },
+    "grass": {
+     "level": 1,
+     "grains_m3": 0.0
+    },
+    "mugwort": {
+     "level": 1,
+     "grains_m3": 0.0
+    },
+    "ragweed": {
+     "level": 1,
+     "grains_m3": 0.0
+    }
+   }
+  }
+ ],
+ "derived": [
+  "commune",
+  "days.label"
+ ],
+ "note": "The pollen index of the regional air quality associations (AASQA), gathered by Atmo France, for the commune whose centre is nearest the position: six levels (1 very low to 6 extremely high) per taxon and their maximum, for today, tomorrow and, when the association gives it, the day after. A modelled index for the day, not a count, and not a medical advice.",
+ "attribution": "Source des données : Atmo France/AASQA (Associations agréées de surveillance de la qualité de l'air); indice pollen of Atmo Data (https://www.data.gouv.fr/datasets/indice-pollen), ODbL; the commune of a position is found by Vigie; a modelled index, not a count"
+}

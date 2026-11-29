@@ -66,7 +66,7 @@ async def test_the_weather_reads_what_does_not_depend_on_the_rest_together(
     """The point, the tide and the normals together; then, where the normals say the place is covered, the forest fire danger and
     the measured wind together (they are not asked at all for a place the normals do not cover)."""
     mock_instance()
-    with meeting(("point", "tides", "climate_normals"), ("forest_fire", "station_wind")):
+    with meeting(("point", "tides", "climate_normals"), ("forest_fire", "pollen_index", "soil_moisture", "station_wind")):
         await setup_entry(hass, biarritz_entry)
     assert biarritz_entry.state is ConfigEntryState.LOADED
     data = biarritz_entry.runtime_data.weather.data
@@ -74,6 +74,8 @@ async def test_the_weather_reads_what_does_not_depend_on_the_rest_together(
     assert data.tides is not None and data.normals is not None and data.forest_fire is not None and data.station_wind is not None
     paths = [call[1].path for call in aioclient_mock.mock_calls]
     assert paths.count("/v1/forest-fire") == 1 and paths.count("/v1/stations/wind") == 1
+    assert paths.count("/v1/pollen-index") == 1 and paths.count("/v1/soil-moisture") == 1
+    assert data.pollen_index is not None and data.soil_moisture is not None
 
 
 async def test_a_place_the_normals_do_not_cover_asks_neither_the_fire_danger_nor_the_stations(
