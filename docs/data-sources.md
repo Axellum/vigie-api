@@ -1,5 +1,7 @@
 # Data sources
 
+*[Lire cette page en français](data-sources.fr.md)*
+
 Every provider is public and needs no API key. (NASA FIRMS, the active fires, accepts an optional free one.) The Vigie API is a **personal, non-commercial**
 project. This page says **how each source is used**: what is read, how long it is cached and why, how many
 calls it costs. The **licence, terms, required credit and published quota** of each source are in

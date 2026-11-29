@@ -1,5 +1,7 @@
 # The weather of the towns: `GET /v1/towns/weather`
 
+*[Lire cette page en français](towns-weather.fr.md)*
+
 The contract of the answer ([ADR 0052](decisions/0052-weather-of-the-towns.md)). The code is `app/services/towns_weather.py`, the
 tests `tests/test_towns_weather.py`. Any change of a field, of its order or of its meaning updates this page, the code and the tests
 in the same change.
