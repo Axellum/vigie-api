@@ -12,6 +12,15 @@ one API: JSON, GeoJSON, OASIS CAP 1.2, or a compact text frame for small screens
 **Card demo: [axellum.github.io/vigie-api](https://axellum.github.io/vigie-api/)**, the Home Assistant card without Home
 Assistant, on answers of the API recorded at three public places.
 
+**Start here**
+
+| You want | Go to |
+| :--- | :--- |
+| Vigie in Home Assistant: warnings, weather and a card | **[Install Vigie in Home Assistant](docs/install-home-assistant.md)**, five steps, no key |
+| A screen with no Home Assistant | [vigie-display](https://github.com/Axellum/vigie-display) |
+| A map of the warnings in your browser | [vigie.auxfilsdesidees.fr](https://vigie.auxfilsdesidees.fr) |
+| The API itself | [Try it](#try-it), then [run your own](#run) |
+
 | The website, [vigie-web](https://github.com/Axellum/vigie-web) | A screen without Home Assistant, [vigie-display](https://github.com/Axellum/vigie-display) |
 | :---: | :---: |
 | ![The world map of the Vigie website: the point of the moment, the alerts the strongest first, the hazards on the map](docs/images/website-en.png) | ![The Vigie screen on a Waveshare ESP32-P4 7-inch display: world map of the hazards, alert list and local weather](docs/images/display-en.png) |
@@ -714,7 +723,8 @@ the place and gives a weather entity, the rain of the next hour, the strongest g
 tide ([ADR 0042](docs/decisions/0042-home-assistant-weather-of-the-place-and-card.md)), and a dashboard card ships with
 it: the weather, the warnings, the sea and the normals of the place on pages, loaded by Home Assistant with no resource to
 add by hand (ADR 0044). It needs an instance of this API
-that Home Assistant can reach, and nothing else. Install, options, the
+that Home Assistant can reach, and nothing else. **To install it: [Install Vigie in Home Assistant](docs/install-home-assistant.md)**,
+five steps with screenshots. Options, the
 rules of "unknown is not none", an automation example and the limits: [`docs/home-assistant.md`](docs/home-assistant.md).
 It comes as is, like the rest of the project, and it is not an official warning service either.
 
@@ -995,6 +1005,7 @@ the licence, the terms, the credit it asks for, its quota, and what could not be
 - [`docs/architecture.md`](docs/architecture.md): components, data flow, limits.
 - [`docs/embedded-frame.md`](docs/embedded-frame.md): the frame contract (single source of truth).
 - [`docs/data-sources.md`](docs/data-sources.md): how each source is used, cache and call volume.
-- [`docs/home-assistant.md`](docs/home-assistant.md): the Home Assistant integration.
+- [`docs/install-home-assistant.md`](docs/install-home-assistant.md): install the Home Assistant integration, step by step.
+- [`docs/home-assistant.md`](docs/home-assistant.md): the Home Assistant integration in full.
 - [`docs/decisions/`](docs/decisions): architecture decision records.
 - [`CHANGELOG.md`](CHANGELOG.md), [`AGENTS.md`](AGENTS.md) (guide for AI coding agents).
