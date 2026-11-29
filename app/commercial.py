@@ -485,6 +485,18 @@ COMMERCIAL_USE: dict[str, CommercialUse] = {
             "2026-11-22",
         ),
         CommercialUse(
+            "meteofrance_lightning",
+            "allowed",
+            "Licence Ouverte 2.0 (Etalab): the licence document of the AROME API on Météo-France's portal (read on 2026-11-29) grants a free, "
+            "non-exclusive reuse, commercial included, with the source and the date of the last update (the run) named and the data neither "
+            "altered nor their meaning distorted. Vigie gives the largest value of an area of about 30 km per 100 km2 and its own levels, and says so in the credit.",
+            (
+                "https://portail-api.meteofrance.fr/api/am/devportal/v3/apis/68b02250-382e-46b7-916d-87743b1c08cc/documents/e3ca367b-e3e6-4bf6-9e23-31b6bd837cf3/content",
+                "https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
+            ),
+            "2026-11-29",
+        ),
+        CommercialUse(
             "meteofrance_rain_field",
             "allowed",
             "Licence Ouverte 2.0 (Etalab): the licence documents of the AROME and ARPEGE APIs on Météo-France's portal (read on 2026-11-22) "

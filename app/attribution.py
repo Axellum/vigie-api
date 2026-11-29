@@ -459,6 +459,14 @@ CREDITS: dict[str, Credit] = {
             "ours",
         ),
         Credit(
+            "meteofrance_lightning",
+            "Météo-France (AROME), lightning forecast around a point",
+            "Source: Météo-France, modèle AROME, densité de foudre cumulée sur une heure (https://portail-api.meteofrance.fr, "
+            "Licence Ouverte 2.0), dated by the run in the answer (run_utc); per 100 km2, the largest value of an area of about 30 km "
+            "and the levels are worked out by Vigie; a model forecast, not a measure and not an official warning",
+            "ours",
+        ),
+        Credit(
             "meteofrance_climate",
             "Météo-France (Fiches climatologiques), normals 1991-2020 and records of the stations",
             "Source: Météo-France, Fiches climatologiques (https://www.data.gouv.fr/datasets/fiches-climatologiques, Licence Ouverte 2.0), "

@@ -34,6 +34,7 @@ from app.models.ensemble import Probabilities
 from app.models.places import NearPlace
 from app.models.pollens import PollenStatus
 from app.models.shortterm import ShortTerm
+from app.models.storms import Storms
 
 
 def cap_sender() -> str:
@@ -779,6 +780,14 @@ class PointResponse(BaseModel):
         "vigie-meteo gateway; null elsewhere, when the gateway has no recent run, or when the source is off (`GET /v1/health`, `disabled_sources`). "
         "It does not replace `daily[].rain_probability_pct` (Open-Meteo's, the highest hourly probability of the day, any amount): the two stay "
         "separate. A model forecast: informative only, never part of `local_alert_level`, never an official warning",
+    )
+    storms: Optional[Storms] = Field(
+        default=None,
+        description="The lightning Météo-France's AROME model forecasts around the position, hour by hour up to 48 hours (strikes per 100 km2, the "
+        "largest value of an area of about 30 km), with levels and the span of the next 24 hours worked out by this API (ADR 0055). Only in the "
+        "domain of AROME (France and its neighbours) and only on an instance with a Météo-France key; null elsewhere, before the first run was "
+        "read, or when the source is off (`GET /v1/health`, `disabled_sources`). The compact profile keeps `next_24h` without the hours. A model "
+        "forecast: informative only, never part of `local_alert_level`, never an official warning",
     )
 
 

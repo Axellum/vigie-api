@@ -163,6 +163,14 @@ QUOTAS: dict[str, Quota] = {
         (Limit(60, 50),),
         "https://portail-api.meteofrance.fr/web/fr/api/AROME",
     ),
+    # Météo-France Portail API (AROME WCS, lightning density over one hour, ``app/collectors/meteofrance_lightning.py``): 50 requests a minute
+    # on the portal's free plan, the plan of the application's key, shared on the portal with the wind and rain maps (same API). This API
+    # sends one request per hour of a new run (up to 48 every 3 hours, two seconds apart) and one every 30 minutes in between: about 20 an hour.
+    "meteofrance_lightning": Quota(
+        "meteofrance-lightning",
+        (Limit(60, 50),),
+        "https://portail-api.meteofrance.fr/web/fr/api/AROME",
+    ),
     "meteofrance_uv": Quota(
         "meteofrance-uv",
         (Limit(60, 50),),
