@@ -45,7 +45,7 @@ def build(out: Path) -> list[Path]:
         written.append(Path(shutil.copy2(path, target)))
     written.append(Path(shutil.copy2(CARD, out / "vigie-card.js")))
     (out / MAPLIBRE.name).mkdir()
-    for path in sorted(p for p in MAPLIBRE.iterdir() if p.is_file()):
+    for path in sorted(p for p in MAPLIBRE.iterdir() if p.is_file() and p.suffix != ".gz"):
         written.append(Path(shutil.copy2(path, out / MAPLIBRE.name / path.name)))
     written.append(Path(shutil.copy2(ICON, out / "icon.png")))
     (out / ".nojekyll").write_text("", encoding="utf-8")

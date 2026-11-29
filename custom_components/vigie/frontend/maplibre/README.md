@@ -18,5 +18,7 @@ maplibre-gl@6.14.0 dist.integrity`). `tests_ha/test_map.py` checks the digests a
 
 Licence: BSD 3-Clause, © MapLibre contributors (`LICENSE.txt`, copied from the package with its notices).
 
+The folder also holds a compressed copy of each of the three (`<name>.gz`, gzip level 9, `mtime=0`: `gzip.compress(data, 9, mtime=0)` in Python). aiohttp sends it, with `Content-Encoding: gzip`, to a browser that accepts it, on the integration's own path (`/vigie/maplibre`); about 1.7 MB become 0.44 MB. `tests_ha/test_card.py` checks that each one unpacks to its file.
+
 To update: take the three files and `LICENSE.txt` of the new package, write their digests here and in the test, and change
-`MAPLIBRE_VERSION` in `card.py` and in the card. The version goes into the URL the card asks, so a browser reads the new files.
+`MAPLIBRE_VERSION` in `card.py` and in the card, and write the `.gz` of each file again. The version goes into the URL the card asks, so a browser reads the new files.

@@ -256,3 +256,31 @@ def test_the_card_draws_its_last_answer_at_once(tmp_path: Path) -> None:
     assert loading(out["other_spot_before"])
     assert "Aucune entrée Vigie" in out["failed_after"]
     assert loading(out["old_before"])
+
+
+def test_maplibre_ships_a_compressed_copy_of_each_file() -> None:
+    """Beside each file, for the integration's own path (`/vigie/maplibre`), where aiohttp sends the `.gz` to a browser that accepts it."""
+    for name in MAPLIBRE_NAMES:
+        packed = MAPLIBRE_FOLDER / f"{name}.gz"
+        assert packed.is_file(), f"{packed.name}: write it with gzip level 9, mtime 0 (frontend/maplibre/README.md)"
+        assert gzip.decompress(packed.read_bytes()) == (MAPLIBRE_FOLDER / name).read_bytes()
+        assert packed.stat().st_size < (MAPLIBRE_FOLDER / name).stat().st_size / 3
+
+
+@pytest.mark.usefixtures("socket_enabled")  # a real local server: the one thing here that opens a socket
+async def test_maplibre_is_sent_compressed_and_kept_by_the_browser(aiohttp_client: Any) -> None:
+    """Home Assistant's own static handler (what `async_register_static_paths` with `cache_headers=True` uses) on the folder."""
+    from homeassistant.components.http.static import CachingStaticResource  # noqa: PLC0415
+
+    app = web.Application()
+    app.router.register_resource(CachingStaticResource(MAPLIBRE_URL, str(MAPLIBRE_FOLDER)))
+    client = await aiohttp_client(app)
+    for name in MAPLIBRE_NAMES:
+        source = (MAPLIBRE_FOLDER / name).read_bytes()
+        reply = await client.get(f"{MAPLIBRE_URL}/{name}", headers={"Accept-Encoding": "gzip"}, auto_decompress=False)
+        body = await reply.read()
+        assert reply.status == 200 and reply.headers["Content-Encoding"] == "gzip", name
+        assert body == (MAPLIBRE_FOLDER / f"{name}.gz").read_bytes() and gzip.decompress(body) == source
+        assert reply.headers["Cache-Control"] == "public, max-age=2678400"  # 31 days, as before
+        plain = await client.get(f"{MAPLIBRE_URL}/{name}", headers={"Accept-Encoding": "identity"}, auto_decompress=False)
+        assert plain.status == 200 and "Content-Encoding" not in plain.headers and await plain.read() == source
