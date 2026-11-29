@@ -1,0 +1,435 @@
+{
+ "status": "available",
+ "lat": 14.6773,
+ "lon": -60.9406,
+ "date": "2026-11-28",
+ "highest_level": 3,
+ "highest_label": "medium",
+ "sites": [
+  {
+   "id": 6,
+   "name": "Pontalery Nord - Le Robert",
+   "network": "fixe",
+   "commune": {
+    "code": "97222",
+    "name": "Le Robert",
+    "distance_km": 1.8
+   },
+   "h2s": {
+    "ppm": 0.07,
+    "shown": "0.07",
+    "level": 3,
+    "label": "medium",
+    "intensity": "Moyen",
+    "uptime_pct": 100
+   },
+   "nh3": {
+    "ppm": 0.0,
+    "shown": "<0.5",
+    "level": 1,
+    "label": "very low",
+    "intensity": "Très faible",
+    "uptime_pct": 100
+   }
+  },
+  {
+   "id": 7,
+   "name": "Four à Chaux - Le Robert",
+   "network": "fixe",
+   "commune": {
+    "code": "97222",
+    "name": "Le Robert",
+    "distance_km": 1.8
+   },
+   "h2s": {
+    "ppm": 0.43,
+    "shown": "0.43",
+    "level": 3,
+    "label": "medium",
+    "intensity": "Moyen",
+    "uptime_pct": 100
+   },
+   "nh3": {
+    "ppm": 0.12,
+    "shown": "<0.5",
+    "level": 1,
+    "label": "very low",
+    "intensity": "Très faible",
+    "uptime_pct": 100
+   }
+  },
+  {
+   "id": 16,
+   "name": "Sable Blanc - Le Robert",
+   "network": "fixe",
+   "commune": {
+    "code": "97222",
+    "name": "Le Robert",
+    "distance_km": 1.8
+   },
+   "h2s": {
+    "ppm": 0.0,
+    "shown": "<0.03",
+    "level": 1,
+    "label": "very low",
+    "intensity": "Très faible",
+    "uptime_pct": 96
+   },
+   "nh3": {
+    "ppm": 0.01,
+    "shown": "<0.5",
+    "level": 1,
+    "label": "very low",
+    "intensity": "Très faible",
+    "uptime_pct": 96
+   }
+  },
+  {
+   "id": 18,
+   "name": "Pointe Hyacinthe - Le Robert",
+   "network": "fixe",
+   "commune": {
+    "code": "97222",
+    "name": "Le Robert",
+    "distance_km": 1.8
+   },
+   "h2s": {
+    "ppm": 0.0,
+    "shown": "<0.03",
+    "level": 1,
+    "label": "very low",
+    "intensity": "Très faible",
+    "uptime_pct": 96
+   },
+   "nh3": {
+    "ppm": 0.0,
+    "shown": "<0.5",
+    "level": 1,
+    "label": "very low",
+    "intensity": "Très faible",
+    "uptime_pct": 96
+   }
+  },
+  {
+   "id": 19,
+   "name": "Baie Cayol - Le Robert",
+   "network": "fixe",
+   "commune": {
+    "code": "97222",
+    "name": "Le Robert",
+    "distance_km": 1.8
+   },
+   "h2s": {
+    "ppm": 0.09,
+    "shown": "0.09",
+    "level": 3,
+    "label": "medium",
+    "intensity": "Moyen",
+    "uptime_pct": 96
+   },
+   "nh3": {
+    "ppm": 0.0,
+    "shown": "<0.5",
+    "level": 1,
+    "label": "very low",
+    "intensity": "Très faible",
+    "uptime_pct": 96
+   }
+  },
+  {
+   "id": 22,
+   "name": "Pointe rouge - Le Robert",
+   "network": "fixe",
+   "commune": {
+    "code": "97222",
+    "name": "Le Robert",
+    "distance_km": 1.8
+   },
+   "h2s": {
+    "ppm": 0.03,
+    "shown": "0.03",
+    "level": 2,
+    "label": "low",
+    "intensity": "Faible",
+    "uptime_pct": 96
+   },
+   "nh3": {
+    "ppm": 0.0,
+    "shown": "<0.5",
+    "level": 1,
+    "label": "very low",
+    "intensity": "Très faible",
+    "uptime_pct": 96
+   }
+  },
+  {
+   "id": 2,
+   "name": "Cosmy - La Trinité",
+   "network": "fixe",
+   "commune": {
+    "code": "97230",
+    "name": "La Trinité",
+    "distance_km": 8.3
+   },
+   "h2s": {
+    "ppm": 0.01,
+    "shown": "<0.03",
+    "level": 1,
+    "label": "very low",
+    "intensity": "Très faible",
+    "uptime_pct": 96
+   },
+   "nh3": {
+    "ppm": 0.0,
+    "shown": "<0.5",
+    "level": 1,
+    "label": "very low",
+    "intensity": "Très faible",
+    "uptime_pct": 96
+   }
+  },
+  {
+   "id": 8,
+   "name": "Presqu'île - Le François",
+   "network": "fixe",
+   "commune": {
+    "code": "97210",
+    "name": "Le François",
+    "distance_km": 8.9
+   },
+   "h2s": {
+    "ppm": 0.02,
+    "shown": "<0.03",
+    "level": 1,
+    "label": "very low",
+    "intensity": "Très faible",
+    "uptime_pct": 96
+   },
+   "nh3": {
+    "ppm": 0.08,
+    "shown": "<0.5",
+    "level": 1,
+    "label": "very low",
+    "intensity": "Très faible",
+    "uptime_pct": 96
+   }
+  },
+  {
+   "id": 9,
+   "name": "Frégate EST 2 - Le François",
+   "network": "fixe",
+   "commune": {
+    "code": "97210",
+    "name": "Le François",
+    "distance_km": 8.9
+   },
+   "h2s": {
+    "ppm": 0.29,
+    "shown": "0.29",
+    "level": 3,
+    "label": "medium",
+    "intensity": "Moyen",
+    "uptime_pct": 96
+   },
+   "nh3": {
+    "ppm": 0.0,
+    "shown": "<0.5",
+    "level": 1,
+    "label": "very low",
+    "intensity": "Très faible",
+    "uptime_pct": 96
+   }
+  },
+  {
+   "id": 26,
+   "name": "Pointe Thalémont - Le François",
+   "network": "fixe",
+   "commune": {
+    "code": "97210",
+    "name": "Le François",
+    "distance_km": 8.9
+   },
+   "h2s": {
+    "ppm": 0.01,
+    "shown": "<0.03",
+    "level": 1,
+    "label": "very low",
+    "intensity": "Très faible",
+    "uptime_pct": 96
+   },
+   "nh3": {
+    "ppm": 0.0,
+    "shown": "<0.5",
+    "level": 1,
+    "label": "very low",
+    "intensity": "Très faible",
+    "uptime_pct": 100
+   }
+  },
+  {
+   "id": 47,
+   "name": "Dostaly Nord - Le François",
+   "network": "fixe",
+   "commune": {
+    "code": "97210",
+    "name": "Le François",
+    "distance_km": 8.9
+   },
+   "h2s": {
+    "ppm": 0.02,
+    "shown": "<0.03",
+    "level": 1,
+    "label": "very low",
+    "intensity": "Très faible",
+    "uptime_pct": 96
+   },
+   "nh3": {
+    "ppm": 0.01,
+    "shown": "<0.5",
+    "level": 1,
+    "label": "very low",
+    "intensity": "Très faible",
+    "uptime_pct": 96
+   }
+  },
+  {
+   "id": 29,
+   "name": "Bourg - Le Marigot",
+   "network": "fixe",
+   "commune": {
+    "code": "97216",
+    "name": "Le Marigot",
+    "distance_km": 16.6
+   },
+   "h2s": {
+    "ppm": 0.02,
+    "shown": "<0.03",
+    "level": 1,
+    "label": "very low",
+    "intensity": "Très faible",
+    "uptime_pct": 96
+   },
+   "nh3": {
+    "ppm": 0.0,
+    "shown": "<0.5",
+    "level": 1,
+    "label": "very low",
+    "intensity": "Très faible",
+    "uptime_pct": 96
+   }
+  },
+  {
+   "id": 12,
+   "name": "Château Paille - Le Vauclin",
+   "network": "fixe",
+   "commune": {
+    "code": "97232",
+    "name": "Le Vauclin",
+    "distance_km": 17.4
+   },
+   "h2s": {
+    "ppm": 0.01,
+    "shown": "<0.03",
+    "level": 1,
+    "label": "very low",
+    "intensity": "Très faible",
+    "uptime_pct": 96
+   },
+   "nh3": {
+    "ppm": 0.34,
+    "shown": "<0.5",
+    "level": 1,
+    "label": "very low",
+    "intensity": "Très faible",
+    "uptime_pct": 96
+   }
+  },
+  {
+   "id": 27,
+   "name": "Pointe Faula - Le Vauclin",
+   "network": "fixe",
+   "commune": {
+    "code": "97232",
+    "name": "Le Vauclin",
+    "distance_km": 17.4
+   },
+   "h2s": {
+    "ppm": 0.46,
+    "shown": "0.46",
+    "level": 3,
+    "label": "medium",
+    "intensity": "Moyen",
+    "uptime_pct": 100
+   },
+   "nh3": {
+    "ppm": 0.0,
+    "shown": "<0.5",
+    "level": 1,
+    "label": "very low",
+    "intensity": "Très faible",
+    "uptime_pct": 100
+   }
+  },
+  {
+   "id": 30,
+   "name": "Anse Caffard - Le Diamant",
+   "network": "fixe",
+   "commune": {
+    "code": "97206",
+    "name": "Le Diamant",
+    "distance_km": 23.6
+   },
+   "h2s": {
+    "ppm": 0.01,
+    "shown": "<0.03",
+    "level": 1,
+    "label": "very low",
+    "intensity": "Très faible",
+    "uptime_pct": 96
+   },
+   "nh3": {
+    "ppm": 0.0,
+    "shown": "<0.5",
+    "level": 1,
+    "label": "very low",
+    "intensity": "Très faible",
+    "uptime_pct": 96
+   }
+  },
+  {
+   "id": 31,
+   "name": "Anse aux Bois - Sainte-Anne",
+   "network": "fixe",
+   "commune": {
+    "code": "97226",
+    "name": "Sainte-Anne",
+    "distance_km": 29.0
+   },
+   "h2s": {
+    "ppm": 0.0,
+    "shown": "<0.03",
+    "level": 1,
+    "label": "very low",
+    "intensity": "Très faible",
+    "uptime_pct": 100
+   },
+   "nh3": {
+    "ppm": 0.31,
+    "shown": "<0.5",
+    "level": 1,
+    "label": "very low",
+    "intensity": "Très faible",
+    "uptime_pct": 100
+   }
+  }
+ ],
+ "derived": [
+  "sites.commune.distance_km",
+  "sites.h2s.label",
+  "sites.nh3.label",
+  "highest_level",
+  "highest_label"
+ ],
+ "note": "Madininair's daily bulletin of the gases given off by the sargassum stranded on the shore of Martinique: the mean H2S and NH3 of the 24 hours before noon at each site of its network, with its level from very low to very high. A measure at the site, not a forecast of strandings, and not a health advice: the advice is the authorities'.",
+ "attribution": "Source : Madininair – Observatoire de la qualité de l'air en Martinique (https://www.madininair.fr), sargassum network bulletin (H2S, NH3), Licence Ouverte 2.0; the distance to the commune of each site and the English words of the levels are Vigie's"
+}

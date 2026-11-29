@@ -72,7 +72,7 @@ const VERDICT_COLOUR = { good: 'vert', possible: 'jaune', poor: 'rouge' };
 const TEXT = {
   fr: {
     page_home: 'Accueil', page_details: 'Détails', page_alerts: 'Alertes', page_sea: 'Mer', page_mountain: 'Montagne', page_normal: 'Normal ?',
-    page_place: 'Lieu', pl_water: 'Eau', pl_risks: 'Risques', pl_swipe: 'glisser', pl_groundwater: 'Nappe', pl_natural: 'Naturels', pl_technological: 'Technologiques',
+    page_place: 'Lieu', pl_water: 'Eau', pl_risks: 'Risques', pl_sargassum: 'Sargasses', pl_swipe: 'glisser', pl_groundwater: 'Nappe', pl_natural: 'Naturels', pl_technological: 'Technologiques',
     pl_falling: 'baisse depuis avant-hier', pl_rising: 'hausse depuis avant-hier', pl_steady: 'stable depuis avant-hier',
     pl_falling_now: 'en baisse', pl_rising_now: 'en hausse', pl_steady_now: 'stable', pl_ago2: 'avant-hier', pl_yesterday: 'hier', pl_now: 'maintenant',
     pl_flow_below: 'Débit sous la normale de {m} ({q}&nbsp;m³/s)', pl_flow_above: 'Débit au-dessus de la normale de {m} ({q}&nbsp;m³/s)',
@@ -218,6 +218,11 @@ const TEXT = {
     soil_dry: 'sec', soil_normal: 'normal', soil_wet: 'humide',
     soil_back_dry: 'Un sol aussi sec revient {p} en cette saison.', soil_back_wet: 'Un sol aussi humide revient {p} en cette saison.',
     soil_period: ['moins d’une année sur 25', 'une année sur 10 à 25', 'une année sur 5 à 10'],
+    sarg: 'Sargasses', sarg_word: ['', 'très faible', 'faible', 'moyen', 'élevé', 'très élevé'], sarg_pill: 'Sargasses · H2S {w}',
+    sarg_line: 'Gaz des algues échouées, moyenne des 24 h publiée {d} à midi.', sarg_sensor: '{h} capteur sur {n} · {w}',
+    sarg_sensors: '{h} capteurs sur {n} · {w}', sarg_note: 'Mesuré par Madininair près du rivage : une mesure, pas une prévision des échouements.',
+    sarg_title: 'Gaz des sargasses échouées', sarg_when: '{d}, midi', sarg_sub: 'H2S, moyenne des 24 h, un point par capteur de Madininair.',
+    sarg_view_note: 'Une mesure de l’air près du rivage, pas une prévision des échouements.',
     fire: 'Feux de forêt', fire_word: ['', 'faible', 'modéré', 'élevé', 'très élevé'], fire_pill: 'Feux de forêt · danger {w}',
     fire_note: 'Météo des forêts : un danger pour tout le département, publié de juin à septembre.', dept: 'Département : {n}',
     dir_from: ['du nord', 'du nord-est', 'd’est', 'du sud-est', 'du sud', 'du sud-ouest', 'd’ouest', 'du nord-ouest'],
@@ -238,7 +243,7 @@ const TEXT = {
   },
   en: {
     page_home: 'Home', page_details: 'Details', page_alerts: 'Alerts', page_sea: 'Sea', page_mountain: 'Mountain', page_normal: 'Normal?',
-    page_place: 'Place', pl_water: 'Water', pl_risks: 'Risks', pl_swipe: 'swipe', pl_groundwater: 'Groundwater', pl_natural: 'Natural', pl_technological: 'Technological',
+    page_place: 'Place', pl_water: 'Water', pl_risks: 'Risks', pl_sargassum: 'Sargassum', pl_swipe: 'swipe', pl_groundwater: 'Groundwater', pl_natural: 'Natural', pl_technological: 'Technological',
     pl_falling: 'falling for two days', pl_rising: 'rising for two days', pl_steady: 'steady for two days',
     pl_falling_now: 'falling', pl_rising_now: 'rising', pl_steady_now: 'steady', pl_ago2: '2 days ago', pl_yesterday: 'yesterday', pl_now: 'now',
     pl_flow_below: 'Flow below the {m} normal ({q}&nbsp;m³/s)', pl_flow_above: 'Flow above the {m} normal ({q}&nbsp;m³/s)',
@@ -384,6 +389,11 @@ const TEXT = {
     soil_dry: 'dry', soil_normal: 'normal', soil_wet: 'wet',
     soil_back_dry: 'A soil this dry comes back {p} at this time of year.', soil_back_wet: 'A soil this wet comes back {p} at this time of year.',
     soil_period: ['less than one year in 25', 'one year in 10 to 25', 'one year in 5 to 10'],
+    sarg: 'Sargassum', sarg_word: ['', 'very low', 'low', 'medium', 'high', 'very high'], sarg_pill: 'Sargassum · H2S {w}',
+    sarg_line: 'Gases of the stranded seaweed, mean of the 24 hours published {d} at noon.', sarg_sensor: '{h} sensor of {n} · {w}',
+    sarg_sensors: '{h} sensors of {n} · {w}', sarg_note: 'Measured by Madininair near the shore: a measure, not a forecast of strandings.',
+    sarg_title: 'Gases of the stranded sargassum', sarg_when: '{d}, noon', sarg_sub: 'H2S, mean of the 24 hours, a dot per Madininair sensor.',
+    sarg_view_note: 'A measure of the air near the shore, not a forecast of strandings.',
     fire: 'Forest fires', fire_word: ['', 'low', 'moderate', 'high', 'very high'], fire_pill: 'Forest fires · {w} danger',
     fire_note: 'Météo des forêts: a danger for the whole department, published from June to September.', dept: 'Department: {n}',
     dir_from: ['from the north', 'from the north-east', 'from the east', 'from the south-east', 'from the south', 'from the south-west', 'from the west', 'from the north-west'],
@@ -726,7 +736,7 @@ const ACTIVITY_GLYPH = { surf: 'planche', kite: 'cerfVolant', boat: 'voilier', s
 const PAGE_GLYPH = { home: 'accueil', details: 'horloge', alerts: 'danger', place: 'lieu', sea: 'vagues', map: 'carte', mountain: 'montagne', normal: 'jauge' };
 
 // The providers named in the credits the data give, in the order of the list: the pages say who the values are from.
-const PROVIDERS = ['Météo-France', 'Vigicrues', 'VigiEau', 'Atmo France', 'MeteoAlarm', 'Open-Meteo', 'Copernicus', 'SLF', 'Avalanche.report', 'EOT20', 'OpenStreetMap', 'USGS', 'EMSC', 'NOAA', 'ECMWF', 'DWD', "Hub'Eau", 'Géorisques'];
+const PROVIDERS = ['Météo-France', 'Vigicrues', 'VigiEau', 'Atmo France', 'MeteoAlarm', 'Open-Meteo', 'Copernicus', 'SLF', 'Avalanche.report', 'EOT20', 'OpenStreetMap', 'USGS', 'EMSC', 'NOAA', 'ECMWF', 'DWD', "Hub'Eau", 'Géorisques', 'Madininair'];
 function providers(...credits) {
   const text = credits.filter((c) => typeof c === 'string').join(' ');
   return PROVIDERS.filter((p) => text.includes(p));
@@ -969,6 +979,69 @@ function pollenPeaks(c, p) {
   return { days: days.slice(0, 4), peaks: out.sort((a, b) => b.peak - a.peak) };
 }
 
+// The gases of the stranded sargassum (API ADR 0060, Madininair, Martinique): the bulletin of the day before noon there, its sites
+// grouped by commune (the distance is the commune centre's), the highest H2S level of each commune and its site that measured the
+// most. Madininair's five levels: 1-2 green, 3 yellow, 4 orange, 5 red.
+const SARG_NEAR_KM = 10;  // the communes said in the season: within this distance of the place
+const SARG_FROM = 3;      // and only from "medium"
+const sargTone = (l) => (l <= 2 ? 'vert' : l === 3 ? 'jaune' : l === 4 ? 'orange' : 'rouge');
+const sargColour = (c, l) => (l === 1 ? alpha(c.P.vert, 0.55) : c.P[sargTone(l)]);
+const sargLevel = (g) => (num(g?.level) && g.level >= 1 && g.level <= 5 ? g.level : null);
+function sargPpm(c, g) {
+  if (typeof g?.shown === 'string' && g.shown.startsWith('<') && Number.isFinite(Number(g.shown.slice(1)))) return `&lt;&nbsp;${c.fmt(Number(g.shown.slice(1)), 2)}`;
+  return num(g?.ppm) ? c.fmt(g.ppm, g.ppm < 1 ? 2 : 1) : '';
+}
+const sargPlace = (s) => esc(String(s.name).split(' - ')[0]);
+function sargassum(c) {
+  const g = c.data?.sargassum_gases;
+  if (!g || g.status !== 'available' || !Array.isArray(g.sites) || !g.sites.length) return null;
+  const byCommune = new Map();
+  for (const s of g.sites) {
+    if (!s || typeof s.name !== 'string') continue;
+    const k = s.commune?.code || s.commune?.name || s.name;
+    if (!byCommune.has(k)) byCommune.set(k, { name: s.commune?.name || '', km: num(s.commune?.distance_km) ? s.commune.distance_km : null, sites: [] });
+    byCommune.get(k).sites.push(s);
+  }
+  const communes = [...byCommune.values()].map((x) => {
+    const levels = x.sites.map((s) => sargLevel(s.h2s)).filter(num);
+    const peak = x.sites.reduce((a, s) => (num(s.h2s?.ppm) && (!a || s.h2s.ppm > a.h2s.ppm) ? s : a), null);
+    return { ...x, top: levels.length ? Math.max(...levels) : null, peak };
+  }).sort((a, b) => (a.km ?? 999) - (b.km ?? 999));
+  const near = communes.filter((x) => x.km !== null && x.km <= SARG_NEAR_KM);
+  const nearTop = Math.max(0, ...near.map((x) => x.top || 0));
+  const when = Date.parse(`${g.date}T12:00:00-04:00`);
+  const day = Number.isFinite(when) ? new Intl.DateTimeFormat(c.lang, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'America/Martinique' }).format(new Date(when)) : '';
+  return { g, communes, near, nearTop, day };
+}
+// Madininair's scale of five, the level of the place full.
+function sargScale(c, level, w) {
+  const gap = 4, n = 5, cw = (w - gap * (n - 1)) / n, h = 10, words = c.t('sarg_word');
+  let s = `<svg width="${w}" height="${h + 16}" viewBox="0 0 ${w} ${h + 16}" style="display:block;margin-top:6px" aria-hidden="true">`;
+  for (let i = 1; i <= n; i++) s += `<rect x="${r1((i - 1) * (cw + gap))}" y="1" width="${r1(cw)}" height="${h}" rx="${h / 2}" fill="${sargColour(c, i)}" opacity="${i === level ? 1 : 0.22}"/>`;
+  const label = (x, a, t) => `<text x="${r1(x)}" y="${h + 14}" font-size="11" font-weight="700" fill="${c.P.t3}" text-anchor="${a}">${t}</text>`;
+  return s + label(0, 'start', words[1]) + label(w / 2, 'middle', words[3]) + label(w, 'end', words[5]) + '</svg>';
+}
+const sargDot = (c, l) => `<i style="display:inline-block;width:10px;height:10px;border-radius:5px;flex:none;background:${num(l) ? sargColour(c, l) : c.P.creux}"></i>`;
+// The line of the season (sketch A): from "medium" in a commune within 10 km, the nearest communes and their sensors.
+function sargassumItem(c) {
+  const d = sargassum(c);
+  if (!d || d.nearTop < SARG_FROM) return null;
+  const words = c.t('sarg_word'), w = words[d.nearTop];
+  const rows = d.near.slice(0, 4).map((x) => {
+    const hit = x.sites.filter((s) => (sargLevel(s.h2s) || 0) >= SARG_FROM).length;
+    return {
+      tone: x.top >= SARG_FROM ? sargTone(x.top) : 'vert', a: esc(x.name),
+      b: x.top >= SARG_FROM ? c.t(hit > 1 ? 'sarg_sensors' : 'sarg_sensor', { h: hit, n: x.sites.length, w: words[x.top] }) : (num(x.top) ? words[x.top] : ''),
+      c: x.peak && sargPpm(c, x.peak.h2s) ? `${sargPpm(c, x.peak.h2s)}&nbsp;ppm` : '',
+    };
+  });
+  return {
+    id: 'sargassum', tone: sargTone(d.nearTop), glyph: 'vagues', name: c.t('sarg'), word: `H2S ${w}`, pill: c.t('sarg_pill', { w }),
+    det: d.near[0] ? esc(d.near[0].name) : '', sarg: d.nearTop, lines: [d.day ? c.t('sarg_line', { d: d.day }) : ''], rows,
+    note: c.t('sarg_note'), attribution: d.g.attribution,
+  };
+}
+
 // The lines worth saying, the strongest first. Nothing is shown from an answer that is not there or not in season.
 function seasonItems(c) {
   const pt = c.point || {}, out = [];
@@ -1041,6 +1114,8 @@ function seasonItems(c) {
       });
     }
   }
+  const sarg = sargassumItem(c);
+  if (sarg) out.push(sarg);
   return out.sort((a, b) => TONE_RANK[b.tone] - TONE_RANK[a.tone]);
 }
 
@@ -1123,6 +1198,7 @@ function seasonEntry(c, it, w) {
   if (it.fire) s += fireDays(c, it.fire);
   if (it.atmo) s += pollenAtmo(c, it.atmo, w);
   if (it.soil) s += soilScale(c, it.soil, Math.min(w, 300));
+  if (it.sarg) s += sargScale(c, it.sarg, Math.min(w, 300));
   for (const l of (it.lines || []).filter(Boolean)) s += `<div class="t2" style="font-size:13px;margin-top:5px">${l}</div>`;
   for (const r of it.rows || []) s += `<div class="lig" style="padding:3px 0;font-size:13px"><b style="color:${c.P[r.tone]}">${r.a}</b>${r.b ? `<span>${r.b}</span>` : ''}${r.c ? `<span class="t3" style="margin-left:auto">${r.c}</span>` : ''}</div>`;
   if (it.pollen) s += pollenDays(c, it.pollen, Math.min(w, 420));
@@ -2770,7 +2846,9 @@ const placeKey = (config) => `p|${config?.entry_id || ''}`;
 const placeHasRisks = (r) => r?.status === 'available' && ((r.natural || []).length + (r.technological || []).length) > 0;
 const placeHasWater = (w) => w?.status === 'available' && ((w.rivers || []).length > 0 || !!w.groundwater);
 // The views of the Place page that have something to show, in their order.
-const placeViews = (p) => [placeHasWater(p?.water) ? 'water' : null, placeHasRisks(p?.risks) ? 'risks' : null].filter(Boolean);
+// The gases of the sargassum come with the weather (Martinique), not with the page: a view of their own, last.
+const placeViews = (p, c) => [placeHasWater(p?.water) ? 'water' : null, placeHasRisks(p?.risks) ? 'risks' : null,
+  c && sargassum(c) ? 'sargassum' : null].filter(Boolean);
 
 function placeChips(c, views, view) {
   const chips = views.map((v) => `<button role="tab" aria-selected="${v === view}" class="sch${v === view ? ' on' : ''}" data-pview="${v}">${c.t(`pl_${v}`)}</button>`).join('');
@@ -2905,12 +2983,39 @@ function riskList(c, R, kind) {
   return title(c, kind === 'natural' ? 'montagne' : 'danger', c.t(`pl_${kind}`), kind === 'natural' ? 'Géorisques' : '') + html;
 }
 
+// The Sargassum view of the Place page (sketch B): a line per commune of the bulletin, the nearest first, a dot per sensor, the
+// highest level and value, and under it the sites from "medium".
+function sargassumView(c, chips) {
+  const d = sargassum(c);
+  if (!d) return '';
+  // On a narrow card the word of the level goes and the value takes its colour (the row would overflow at 360 px).
+  const words = c.t('sarg_word'), narrow = c.W < 400;
+  let s = `<div class="frise-l" style="font-size:15px;margin-top:0">${glyph('vagues', 19, c.P.t2, 2.2)}<span>${c.t('sarg_title')}</span>` +
+    (d.day ? `<span class="fin t3" style="font-size:13px">${c.t('sarg_when', { d: d.day })}</span>` : '') + '</div>' +
+    `<div class="t2" style="font-size:13px;margin-top:4px">${c.t('sarg_sub')}</div>`;
+  for (const x of d.communes) {
+    const dots = x.sites.slice().sort((a, b) => (sargLevel(b.h2s) || 0) - (sargLevel(a.h2s) || 0)).map((st) => sargDot(c, sargLevel(st.h2s))).join('');
+    const col = num(x.top) && x.top >= SARG_FROM ? c.P[sargTone(x.top)] : c.P.t2, v = x.peak ? sargPpm(c, x.peak.h2s) : '';
+    s += `<div class="lig" style="margin-top:6px;font-size:14px;align-items:center"><b style="min-width:${c.W > 420 ? 110 : 92}px">${esc(x.name)}</b>` +
+      `<span class="t3" style="font-size:12px;width:40px;flex:none">${x.km !== null ? `${c.fmt(x.km, 0)}&nbsp;km` : ''}</span>` +
+      `<span style="display:flex;gap:3px;align-items:center">${dots}</span>` +
+      (narrow ? '' : `<span style="margin-left:auto;font-weight:700;color:${col};white-space:nowrap">${num(x.top) ? words[x.top] : ''}</span>`) +
+      `<span class="t3" style="${narrow ? 'margin-left:auto;' : 'width:70px;'}flex:none;text-align:right;font-size:13px;white-space:nowrap${narrow && num(x.top) && x.top >= SARG_FROM ? `;font-weight:700;color:${col}` : ''}">${v ? `${v}&nbsp;ppm` : ''}</span></div>`;
+    const hot = x.sites.filter((st) => (sargLevel(st.h2s) || 0) >= SARG_FROM);
+    if (hot.length) s += `<div class="t3" style="font-size:12px;margin-top:-3px">${hot.map(sargPlace).join(', ')}</div>`;
+  }
+  s += `<div style="margin-top:12px">${sargScale(c, d.nearTop || 1, Math.min(c.W, 300))}</div>` +
+    `<div class="note" style="margin-top:6px">${c.t('sarg_view_note')}</div>`;
+  return `<div class="pile" style="gap:12px">${chips}<div>${s}</div></div>${foot(c, providers(d.g.attribution))}`;
+}
+
 function pagePlace(c) {
-  const p = c.place, views = placeViews(p);
+  const p = c.place, views = placeViews(p, c);
   c.placeViews = views;
   if (!views.length) return `<div class="vide">${c.placeError ? c.t('error') : c.t('loading')}</div>`;
   const view = views.includes(c.placeView) ? c.placeView : views[0];
   const chips = placeChips(c, views, view);
+  if (view === 'sargassum') return sargassumView(c, chips); // its answer comes with the weather, not with the page
   const names = [];
   if (c.data?.warnings && placeHasWater(p.water)) names.push('Vigicrues');
   if (placeHasWater(p.water)) names.push("Hub'Eau (OFB, BRGM)");
@@ -2940,7 +3045,7 @@ function availablePages(c, wanted) {
     details: !!(pt?.short_term?.steps?.length || pt?.probabilities?.short_range?.windows?.length ||
       (c.inFrance && (nowcastFirst(c) !== null || currentHours(c).length >= 12))),
     alerts: true,
-    place: c.inFrance && c.placeAvailable !== false && placeViews(c.place).length > 0,
+    place: c.inFrance && c.placeAvailable !== false && placeViews(c.place, c).length > 0,
     sea: !!(d?.tides || (d?.spot && d?.activities)) || beachesOf(c.config).length > 0,
     mountain: stationsOf(c.config).length > 0,
     normal: c.normals?.status === 'available',

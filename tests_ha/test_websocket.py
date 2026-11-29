@@ -124,6 +124,7 @@ async def test_the_pollen_index_and_the_soil_go_to_the_card_each_at_its_pace(
     data = (await ask(hass_ws_client, hass, {"type": "vigie/card/data"}))["result"]
     assert data["pollen_index"] == recorded("pollenindex_biarritz_2026-11-29.json") and data["pollen_index"]["commune"]["code"] == "64122"
     assert data["soil_moisture"] == recorded("soilmoisture_biarritz_2026-11-29.json") and data["soil_moisture"]["sswi_class"] == "very_dry"
+    assert data["sargassum_gases"] == recorded("sargassumgases_le-robert_2026-11-28.json")
     mock_instance()
     weather = biarritz_entry.runtime_data.weather
     weather._pollen_index.read_at -= 3601  # an hour later: the pollens again, not the soil (every 3 hours)
@@ -136,11 +137,13 @@ async def test_an_instance_without_the_pollen_and_soil_routes_gives_none(
     hass: HomeAssistant, hass_ws_client: WebSocketGenerator, mock_instance: Callable[..., None], biarritz_entry: MockConfigEntry, no_stream: None
 ) -> None:
     mock_instance(
-        pollen_index={"detail": "Not Found"}, pollen_index_status=404, soil_moisture={"detail": "Not Found"}, soil_moisture_status=404
+        pollen_index={"detail": "Not Found"}, pollen_index_status=404, soil_moisture={"detail": "Not Found"}, soil_moisture_status=404,
+        sargassum_gases={"detail": "Not Found"}, sargassum_gases_status=404,
     )
     await setup_entry(hass, biarritz_entry)
     data = (await ask(hass_ws_client, hass, {"type": "vigie/card/data"}))["result"]
     assert data["pollen_index"] is None and data["soil_moisture"] is None and data["forest_fire"] is not None
+    assert data["sargassum_gases"] is None
 
 
 async def test_auto_takes_the_nearest_spot_and_a_far_spot_is_refused(
