@@ -475,14 +475,17 @@ the ADR. It uses the hourly cloud cover of the weather source that answered (Ope
 `GET /v1/sky/eclipses`, `GET /v1/sky/eclipses/{date}` and `GET /v1/sky/eclipses/{date}.geojson` serve NASA's catalogue of the solar eclipses of
 2001 to 2100 as NASA states it, and **compute** from NASA's Besselian elements what a place sees (contacts, share of the Sun hidden, the disc)
 and the map (path, central line, bands). Nothing is fetched at run time: the data is bundled (`app/data/solar-eclipses.json.gz`, built by
-`tools/build_eclipses.py`). Read on 2026-10-28.
+`tools/build_eclipses.py`), with the delta-T of each eclipse from the IERS's data (`app/data/eclipse-delta-t.json`, written by
+`tools/eclipse_delta_t.py`; [ADR 0061](docs/decisions/0061-eclipse-clouds-and-delta-t.md)). Read on 2026-10-28 (NASA) and 2026-11-29 (IERS).
 
 | Source (id) | Licence | Terms | Credit in the responses | Quota | Commercial use | Clauses, and what is not verified |
 | --- | --- | --- | --- | --- | --- | --- |
 | **NASA eclipse predictions** by Fred Espenak (GSFC): the Five Millennium Canon's table, [`eclipse_besselian_from_mysqldump2.csv`](https://eclipse.gsfc.nasa.gov/eclipse_besselian_from_mysqldump2.csv), and the Besselian elements page of each eclipse ([2027-08-02](https://eclipse.gsfc.nasa.gov/SEbeselm/SEbeselm2001/SE2027Aug02Tbeselm.html)) (`nasa_eclipses`) | "NASA material is not protected by copyright unless noted" ([copyright page](https://eclipse.gsfc.nasa.gov/SEpubs/copyright.html)); each page: "Permission is freely granted to reproduce this data when accompanied by an acknowledgment" | [Copyright information](https://eclipse.gsfc.nasa.gov/SEpubs/copyright.html) | `Eclipse Predictions by Fred Espenak, NASA's GSFC` (wording: NASA's, from the pages; the copyright page suggests a longer one, "Eclipse map/figure/table/predictions courtesy of Fred Espenak, NASA/Goddard Space Flight Center, from eclipse.gsfc.nasa.gov.") | none (bundled) | **allowed**, as in "Commercial use" above | Every value of NASA's is kept as written; the local circumstances and the shapes are Vigie's, named in `derived`, and checked against NASA's path table ([measure](docs/measurements/eclipse-2027-08-02.md)). The future delta-T is NASA's extrapolation: an error of it moves every time by as much. The Moon's limb profile is not taken into account (NASA: 1 to 3 seconds). |
 
-The clouds of a place (`here.clouds`) are given only when the maximum is within the 48 hours of the hourly forecast the weather already requests;
-they then carry the credit of that weather source. The cloud cover usual at the date of an eclipse further ahead is **not** given (no source chosen yet).
+The clouds of a place are asked only for one eclipse at one place, before it ([ADR 0061](docs/decisions/0061-eclipse-clouds-and-delta-t.md)):
+`here.clouds` when the maximum is within the 48 hours of the hourly forecast the weather already requests (with the credit of that weather
+source); `here.clouds_ensemble`, the members of the ECMWF ensemble, within 14 days; `here.clouds_past_years`, the same hours around the same
+date in the last ten years (ERA5), at any date ahead. The last two come from Open-Meteo's free API (`open_meteo_eclipse_clouds` below).
 
 ## Where the credits go
 

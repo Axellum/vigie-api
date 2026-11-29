@@ -67,6 +67,7 @@ QUOTAS: dict[str, Quota] = {
     "open_meteo_flood": OPEN_METEO_QUOTA,
     "open_meteo_marine": OPEN_METEO_QUOTA,
     "open_meteo_surf": OPEN_METEO_QUOTA,  # the swell (MFWAM) and the wind of the surf spots: the same free API
+    "open_meteo_eclipse_clouds": OPEN_METEO_QUOTA,  # the ensemble and the past years of an eclipse (ADR 0061): the same free API
     # Géorisques: "1000 requêtes/min par IP" (`rate_limiting` of its API on data.gouv.fr, read on 2026-11-29); a place costs 5 or 6.
     "georisques": Quota("georisques", (Limit(60, 1_000),), "https://www.data.gouv.fr/dataservices/api-georisques"),
     # "Anything over 20 requests/second per application (total, not per client) requires special agreement."

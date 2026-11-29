@@ -23,6 +23,7 @@ from app.collectors.base import CacheEntry
 from app.collectors.disasters import GDACSCollector, NOAANWSCollector
 from app.collectors.dwd import DWDCollector
 from app.collectors.eccc import ECCCCollector
+from app.collectors.eclipse_clouds import EclipseCloudsCollector
 from app.collectors.flood_air import (
     OpenMeteoAirQualityCollector,
     OpenMeteoFloodCollector,
@@ -159,6 +160,7 @@ def make_service(db_path: Path, **collectors: Any) -> AggregatorService:
         "rainviewer": RainViewerCollector(http_client=down),
         "marine": OpenMeteoMarineCollector(http_client=down),
         "flood": OpenMeteoFloodCollector(http_client=down),
+        "eclipse_clouds": EclipseCloudsCollector(http_client=down),
         "air_quality": OpenMeteoAirQualityCollector(http_client=down),
         "swpc": NOAASWPCCollector(http_client=down),
         "swpc_ovation": SWPCOvationCollector(http_client=down),
