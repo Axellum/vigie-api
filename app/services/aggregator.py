@@ -79,6 +79,7 @@ from app.collectors.georisques import GeorisquesCollector
 from app.collectors.grid import DEFAULT_RAIN_NOWCAST_GRID_DEG, grid_step_from_env, snap_to_grid
 from app.collectors.health import ECDCHealthCollector
 from app.collectors.hubeau import HubEauHydrometryCollector, HubEauPiezometryCollector
+from app.collectors.madininair_sargassum import MadininairSargassumCollector
 from app.collectors.map_image_store import MapImageStore, map_images_dir_from_env
 from app.collectors.marine import OpenMeteoMarineCollector
 from app.collectors.meteo_gateway import MeteoGatewayRainCollector, meteo_gateway_url_from_env, quarter_hour_amounts
@@ -449,6 +450,7 @@ class AggregatorService:
         meteofrance_nivo: Optional[MeteoFranceNivoCollector] = None,
         meteofrance_sim: Optional[MeteoFranceSimCollector] = None,
         atmo_pollen: Optional[AtmoPollenCollector] = None,
+        madininair_sargassum: Optional[MadininairSargassumCollector] = None,
         georisques: Optional[GeorisquesCollector] = None,
         hubeau_hydrometry: Optional[HubEauHydrometryCollector] = None,
         hubeau_piezometry: Optional[HubEauPiezometryCollector] = None,
@@ -702,6 +704,9 @@ class AggregatorService:
         # without a key, read whole and kept; they feed `GET /v1/soil-moisture` and `GET /v1/pollen-index` only, asked when a client asks.
         self.meteofrance_sim = meteofrance_sim or MeteoFranceSimCollector()
         self.atmo_pollen = atmo_pollen or AtmoPollenCollector()
+        # The gases of the stranded sargassum of Martinique (Madininair), ADR 0060: one small daily bulletin without a key, asked when a client
+        # asks `GET /v1/sargassum/gases`.
+        self.madininair_sargassum = madininair_sargassum or MadininairSargassumCollector()
         # The known risks of a place (Géorisques) and the rivers and groundwater near it (Hub'Eau), ADR 0057: no key, asked when a
         # client asks (`GET /v1/risks/place`, `GET /v1/water/levels`).
         self.georisques = georisques or GeorisquesCollector()
@@ -994,6 +999,7 @@ class AggregatorService:
         collectors.append(self.meteofrance_nivo)
         collectors.append(self.meteofrance_sim)
         collectors.append(self.atmo_pollen)
+        collectors.append(self.madininair_sargassum)
         collectors.append(self.georisques)
         collectors.append(self.hubeau_hydrometry)
         collectors.append(self.hubeau_piezometry)
