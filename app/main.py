@@ -82,6 +82,8 @@ Endpoints:
 - ``GET    /v1/pollens``           : European pollen concentrations and 4-day daily peaks (CAMS Europe via Open-Meteo Air Quality); ``outside_coverage`` outside Europe with zero upstream calls.
 - ``GET    /v1/avalanches``        : Official avalanche bulletins (SLF Switzerland/Liechtenstein, Avalanche.report Euregio Tirol/Südtirol/Trentino, Météo-France BRA for the French massifs) for a position (``lat, lon``).
 - ``GET    /v1/snow/depth``        : Snow on the ground from the base to the top of a place in the French massifs (Météo-France snow model, and the nearest snow station that measured).
+- ``GET    /v1/risks/place``       : The known natural and technological risks of a place in France (Géorisques).
+- ``GET    /v1/water/levels``      : The rivers (height, flow) and the groundwater near a place in France (Hub'Eau).
 - ``GET    /v1/cap/alerts``        : OASIS CAP 1.2 (Common Alerting Protocol).
 - ``GET    /v1/vigilances``        : Official national weather warnings (MeteoAlarm, DWD, ECCC, MetService, NWS, the Vigicrues
                                      river floods of France, and the national services of the WMO registry) for a point
@@ -158,6 +160,7 @@ from app.models.events import EventsResponse, FamiliesResponse
 from app.models.fires import FiresCollection, FiresGrid
 from app.models.forecast import HazardForecast
 from app.models.forest_fire import ForestFireResponse
+from app.models.place_risks import PlaceRisksResponse
 from app.models.places import WatchedPoint, WatchedPointUpsertRequest
 from app.models.pollens import PollensResponse
 from app.models.prealert import PrealertResponse
@@ -203,6 +206,7 @@ from app.models.vigilance import (
     VigilancesResponse,
 )
 from app.models.watch import WatchedPointsStatus
+from app.models.water_levels import WaterLevelsResponse
 from app.models.wind_field import WindFieldMap
 from app.routers.dashboard import router as dashboard_router
 from app.security import AdminTokenMiddleware, admin_token, document_admin_token
@@ -247,11 +251,13 @@ from app.services.fires import (
 )
 from app.services.forest_fire import query_forest_fire
 from app.services.geoindex import DEFAULT_RIVER_RADIUS_KM, MAX_RIVER_RADIUS_KM
+from app.services.place_risks import query_place_risks
 from app.services.scheduler import BackgroundAlertScheduler
 from app.services.snow import query_snow_depth
 from app.services.storage_wal import WatchedPointsLimitError
 from app.services.towns_weather import CACHE_CONTROL as TOWNS_WEATHER_CACHE
 from app.services.vigilance import FOLLOW_DECIMALS, TSUNAMI_SOURCE, parse_languages
+from app.services.water_levels import query_water_levels
 
 # The most positions one WebSocket connection can follow for official warnings.
 MAX_FOLLOWED_POINTS_PER_CONNECTION = 10
@@ -814,6 +820,58 @@ async def get_snow_depth(
         aggregator.meteofrance_snow_model, aggregator.meteofrance_nivo, lat=lat, lon=lon, base_m=base_m, top_m=top_m
     )
     response.headers["Cache-Control"] = "public, max-age=1800" if result.status == "available" else "public, max-age=300"
+    return result
+
+
+PLACE_RISKS_DESCRIPTION = (
+    "What the State knows of the risks of a place in France (metropolitan France and the overseas departments), from Géorisques (BRGM for "
+    "the State, API v1, no key): the 12 natural and 6 technological risks of its report, each with its status for the commune and, where a map "
+    "gives it, at the position (`at_place`, Géorisques' « à l'adresse »), the seismic zone and the radon class of the commune, the exposure of "
+    "the ground to the clays, and the classified installations within 5 km with their Seveso sites. References of the place, not warnings. "
+    "No street address is given. Read once a week per place. Licence Ouverte 2.0. ADR 0057."
+)
+
+
+@app.get(
+    "/v1/risks/place",
+    response_model=PlaceRisksResponse,
+    tags=["Natural Hazards"],
+    description=PLACE_RISKS_DESCRIPTION,
+)
+async def get_place_risks(
+    response: Response,
+    lat: float = Query(..., ge=-90.0, le=90.0, description="WGS84 latitude"),
+    lon: float = Query(..., ge=-180.0, le=180.0, description="WGS84 longitude"),
+) -> PlaceRisksResponse:
+    """The known risks of a place in France."""
+    result = await query_place_risks(aggregator.georisques, lat=lat, lon=lon)
+    response.headers["Cache-Control"] = "public, max-age=86400" if result.status != "unavailable" else "public, max-age=300"
+    return result
+
+
+WATER_LEVELS_DESCRIPTION = (
+    "The rivers and the groundwater near a place in France, from Hub'Eau (OFB, BRGM; no key): up to 4 river stations within 20 km with their "
+    "newest height and flow and the trend of the last hours, the nearest one that measures a flow with its last 48 hours and the mean flow of "
+    "the month over its years (`main`), and the nearest groundwater well that measured in the last 60 days with where its level stands in the "
+    "season (`groundwater.season_class`, against the same 30 days of the other years). Raw readings; the flood warnings are Vigicrues' "
+    "(/v1/vigilances). Licence Ouverte. ADR 0057."
+)
+
+
+@app.get(
+    "/v1/water/levels",
+    response_model=WaterLevelsResponse,
+    tags=["Natural Hazards"],
+    description=WATER_LEVELS_DESCRIPTION,
+)
+async def get_water_levels(
+    response: Response,
+    lat: float = Query(..., ge=-90.0, le=90.0, description="WGS84 latitude"),
+    lon: float = Query(..., ge=-180.0, le=180.0, description="WGS84 longitude"),
+) -> WaterLevelsResponse:
+    """The rivers and the groundwater near a place in France."""
+    result = await query_water_levels(aggregator.hubeau_hydrometry, aggregator.hubeau_piezometry, lat=lat, lon=lon)
+    response.headers["Cache-Control"] = "public, max-age=600" if result.status == "available" else "public, max-age=300"
     return result
 
 

@@ -1,0 +1,13 @@
+{
+ "status": 404,
+ "body": {
+  "results": 0,
+  "page": 0,
+  "total_pages": 0,
+  "data": null,
+  "response_code": 404,
+  "message": "Les paramètres saisis ne sont pas correct.",
+  "next": null,
+  "previous": null
+ }
+}

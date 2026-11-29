@@ -74,8 +74,10 @@ from app.collectors.flood_air import (
     USGSVolcanoCollector,
     is_in_cams_europe,
 )
+from app.collectors.georisques import GeorisquesCollector
 from app.collectors.grid import DEFAULT_RAIN_NOWCAST_GRID_DEG, grid_step_from_env, snap_to_grid
 from app.collectors.health import ECDCHealthCollector
+from app.collectors.hubeau import HubEauHydrometryCollector, HubEauPiezometryCollector
 from app.collectors.map_image_store import MapImageStore, map_images_dir_from_env
 from app.collectors.marine import OpenMeteoMarineCollector
 from app.collectors.meteo_gateway import MeteoGatewayRainCollector, meteo_gateway_url_from_env, quarter_hour_amounts
@@ -439,6 +441,9 @@ class AggregatorService:
         meteofrance_forests: Optional[MeteoFranceForestsCollector] = None,
         meteofrance_snow_model: Optional[MeteoFranceSnowModelCollector] = None,
         meteofrance_nivo: Optional[MeteoFranceNivoCollector] = None,
+        georisques: Optional[GeorisquesCollector] = None,
+        hubeau_hydrometry: Optional[HubEauHydrometryCollector] = None,
+        hubeau_piezometry: Optional[HubEauPiezometryCollector] = None,
         vigicrues: Optional[VigicruesCollector] = None,
         vigieau: Optional[VigiEauCollector] = None,
         slf_avalanche: Optional[SLFAvalancheCollector] = None,
@@ -675,6 +680,11 @@ class AggregatorService:
         # `GET /v1/snow/depth` only, and are asked when a client asks.
         self.meteofrance_snow_model = meteofrance_snow_model or MeteoFranceSnowModelCollector()
         self.meteofrance_nivo = meteofrance_nivo or MeteoFranceNivoCollector()
+        # The known risks of a place (Géorisques) and the rivers and groundwater near it (Hub'Eau), ADR 0057: no key, asked when a
+        # client asks (`GET /v1/risks/place`, `GET /v1/water/levels`).
+        self.georisques = georisques or GeorisquesCollector()
+        self.hubeau_hydrometry = hubeau_hydrometry or HubEauHydrometryCollector()
+        self.hubeau_piezometry = hubeau_piezometry or HubEauPiezometryCollector()
         self.vigicrues = vigicrues or VigicruesCollector()
         self.vigieau = vigieau or VigiEauCollector()
         self.slf_avalanche = slf_avalanche or SLFAvalancheCollector()
@@ -958,6 +968,9 @@ class AggregatorService:
             collectors.append(self.meteofrance_forests)
         collectors.append(self.meteofrance_snow_model)
         collectors.append(self.meteofrance_nivo)
+        collectors.append(self.georisques)
+        collectors.append(self.hubeau_hydrometry)
+        collectors.append(self.hubeau_piezometry)
         if self.towns_weather.collector is not None:
             collectors.append(self.towns_weather.collector)
         return [c for c in collectors if c not in off]

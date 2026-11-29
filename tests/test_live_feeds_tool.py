@@ -76,6 +76,8 @@ FIXTURES = Path(__file__).parent / "fixtures" / "meteoalarm"
 VIGIEAU_FIXTURES = Path(__file__).parent / "fixtures" / "vigieau"
 AVALANCHE_FIXTURES = Path(__file__).parent / "fixtures" / "avalanches"
 SNOW_FIXTURES = Path(__file__).parent / "fixtures" / "meteofrance_snow"
+GEORISQUES_FIXTURES = Path(__file__).parent / "fixtures" / "georisques"
+HUBEAU_FIXTURES = Path(__file__).parent / "fixtures" / "hubeau"
 METNO_HEADERS = {
     "Expires": "Tue, 20 Oct 2026 12:00:00 GMT",
     "Date": "Tue, 20 Oct 2026 11:30:00 GMT",
@@ -218,6 +220,8 @@ def good_answers() -> dict[str, Callable[[httpx.Request], httpx.Response]]:
             content=(AVALANCHE_FIXTURES / "euregio_caaml_en.json").read_bytes(),
         ),
         "meteofrance.s3.sbg.io.cloud.ovh.net": snow_host,
+        "www.georisques.gouv.fr": georisques_host,
+        "hubeau.eaufrance.fr": hubeau_host,
         "www.tsunami.gov": tsunami_host(),
         "www.nhc.noaa.gov": nhc_host(),
         FIRMS_HOST: firms_host()[0],
@@ -247,6 +251,32 @@ def snow_host(request: httpx.Request) -> httpx.Response:
     name = request.url.path.rsplit("/", 1)[-1]
     extract = "donnees_nivologiques_2026_extrait.csv.gz" if name.startswith("donnees_nivologiques_") else "nivo_2026_extrait.csv.gz"
     return httpx.Response(200, content=(SNOW_FIXTURES / extract).read_bytes())
+
+def georisques_host(request: httpx.Request) -> httpx.Response:
+    """Géorisques' API v1 as recorded on 2026-11-29 for Nîmes."""
+    files = {
+        "resultats_rapport_risque": "rapport_nimes.json",
+        "rga": "rga_nimes.json",
+        "radon": "radon_30189.json",
+        "zonage_sismique": "zonage_sismique_30189.json",
+        "installations_classees": "icpe_nimes_5km.json",
+    }
+    return httpx.Response(200, content=(GEORISQUES_FIXTURES / files[request.url.path.rsplit("/", 1)[-1]]).read_bytes())
+
+
+def hubeau_host(request: httpx.Request) -> httpx.Response:
+    """Hub'Eau as recorded on 2026-11-29 around Nîmes."""
+    path = request.url.path
+    if path.endswith("referentiel/stations"):
+        return httpx.Response(200, content=(HUBEAU_FIXTURES / "hydro_stations_nimes.json").read_bytes())
+    if path.endswith("observations_tr"):
+        return httpx.Response(200, content=(HUBEAU_FIXTURES / "hydro_obs_nearby_6h.json").read_bytes())
+    if path.endswith("niveaux_nappes/stations"):
+        return httpx.Response(200, content=(HUBEAU_FIXTURES / "piezo_stations_nimes.json").read_bytes())
+    if path.endswith("chroniques"):
+        return httpx.Response(200, content=gzip.decompress((HUBEAU_FIXTURES / "piezo_chroniques_courbessac.json.gz").read_bytes()))
+    return httpx.Response(404)
+
 
 async def run(overrides: dict[str, Callable[[httpx.Request], httpx.Response]] | None = None, **kwargs: Any) -> dict[str, tool.Result]:
     answers = {**good_answers(), **(overrides or {})}

@@ -75,6 +75,8 @@ from app.collectors.flood_air import (  # noqa: E402
     OpenMeteoFloodCollector,
     USGSVolcanoCollector,
 )
+from app.collectors.georisques import GeorisquesCollector  # noqa: E402
+from app.collectors.hubeau import HubEauHydrometryCollector, HubEauPiezometryCollector  # noqa: E402
 from app.collectors.marine import OpenMeteoMarineCollector  # noqa: E402
 from app.collectors.meteoalarm import (  # noqa: E402
     ATOM_ACCEPT,
@@ -617,6 +619,46 @@ async def check_meteofrance_nivo(client: httpx.AsyncClient) -> Result:
     when = datetime.fromtimestamp(newest.observed_utc, tz=timezone.utc).strftime("%Y-%m-%d %H:%M")
     return Result("meteofrance_nivo", "ok", f"{len(stations)} stations with a depth, the newest measure {when} UTC")
 
+# A public place for the checks of Géorisques and Hub'Eau: the centre of Nîmes (ADR 0057).
+WATER_CHECK_PLACE = (43.8367, 4.3601)
+
+
+async def check_georisques(client: httpx.AsyncClient) -> Result:
+    """Géorisques' API v1 (no key): the report of a place in France must give its commune and its risks, and the seismic zone must be read."""
+    place = await GeorisquesCollector()._collect(client, lat=WATER_CHECK_PLACE[0], lon=WATER_CHECK_PLACE[1])
+    if place.outside or not place.natural or place.seismic_zone is None:
+        return Result("georisques", "FAIL", "the report of Nîmes has no risk or no seismic zone (the API v1 may have been stopped: see ADR 0057)")
+    known = sum(1 for risk in place.natural + place.technological if risk.present)
+    return Result("georisques", "ok", f"{place.commune_name}: {known} risks named, seismic zone {place.seismic_zone}, {place.sites_total} installations within 5 km")
+
+
+async def check_hubeau_hydrometry(client: httpx.AsyncClient) -> Result:
+    """Hub'Eau hydrometry: the stations around a place must be found and their newest readings read."""
+    collector = HubEauHydrometryCollector()
+    stations = (await collector._collect(client, kind="stations", lat=WATER_CHECK_PLACE[0], lon=WATER_CHECK_PLACE[1])).value
+    if not stations:
+        return Result("hubeau_hydrometry", "FAIL", "no river station in service within 20 km of Nîmes")
+    readings = (await collector._collect(client, kind="latest", codes=[s.code for s in stations])).value
+    newest = max((r.t for station in readings.values() for r in station.height + station.flow), default=None)
+    if newest is None:
+        return Result("hubeau_hydrometry", "FAIL", f"{len(stations)} stations, but no reading in the last hours")
+    when = datetime.fromtimestamp(newest, tz=timezone.utc).strftime("%Y-%m-%d %H:%M")
+    return Result("hubeau_hydrometry", "ok", f"{len(stations)} stations, {len(readings)} with readings, the newest {when} UTC")
+
+
+async def check_hubeau_piezometry(client: httpx.AsyncClient) -> Result:
+    """Hub'Eau piezometry: a well that measured lately must be found near a place, with its daily levels."""
+    collector = HubEauPiezometryCollector()
+    wells = (await collector._collect(client, kind="wells", lat=WATER_CHECK_PLACE[0], lon=WATER_CHECK_PLACE[1])).value
+    if not wells:
+        return Result("hubeau_piezometry", "FAIL", "no groundwater well that measured lately around Nîmes")
+    newest = max(wells, key=lambda well: well.last_day or "")
+    history = (await collector._collect(client, kind="history", code_bss=newest.code_bss)).value
+    if not history:
+        return Result("hubeau_piezometry", "FAIL", f"the well {newest.code_bss} has no daily level")
+    return Result("hubeau_piezometry", "ok", f"{len(wells)} wells, {newest.code_bss}: {len(history)} days, the last {history[-1][0]}")
+
+
 async def check_tsunami(client: httpx.AsyncClient) -> Result:
     """Tsunami warning centres: the list of the latest bulletins and the CAP of the newest one must be read, and so must the events in force."""
     collector = TsunamiCollector()
@@ -974,6 +1016,9 @@ CHECKS: dict[str, Check] = {
     "euregio_avalanche": check_euregio_avalanche,
     "meteofrance_snow_model": check_meteofrance_snow_model,
     "meteofrance_nivo": check_meteofrance_nivo,
+    "georisques": check_georisques,
+    "hubeau_hydrometry": check_hubeau_hydrometry,
+    "hubeau_piezometry": check_hubeau_piezometry,
     "tsunami_warning_centers": check_tsunami,
     "nhc_storms": check_nhc,
     "wmo_swic_registry": check_wmo_swic_registry,

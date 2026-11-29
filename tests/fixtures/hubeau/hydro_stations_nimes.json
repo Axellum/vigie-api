@@ -1,0 +1,150 @@
+{
+ "count": 14,
+ "first": "https://hubeau.eaufrance.fr/api/v2/hydrometrie/referentiel/stations?latitude=43.8367&longitude=4.3601&distance=20&en_service=true&format=json&fields=code_station,libelle_station,libelle_cours_eau,longitude_station,latitude_station,en_service,date_fermeture_station,type_station&page=1&size=100",
+ "last": null,
+ "prev": null,
+ "next": null,
+ "api_version": "2.0.1",
+ "data": [
+  {
+   "code_station": "V717000901",
+   "libelle_station": "L'Esquielle à Saint-Geniès-de-Malgoirès - EPTB Gardons",
+   "type_station": "STD",
+   "longitude_station": 4.185658035,
+   "latitude_station": 43.954051116,
+   "libelle_cours_eau": "L'Esquielle",
+   "date_fermeture_station": null,
+   "en_service": true
+  },
+  {
+   "code_station": "V718401501",
+   "libelle_station": "Le Gard à Sainte-Anastasie [Russan]",
+   "type_station": "STD",
+   "longitude_station": 4.32027411,
+   "latitude_station": 43.931512241,
+   "libelle_cours_eau": "Le Gard",
+   "date_fermeture_station": null,
+   "en_service": true
+  },
+  {
+   "code_station": "V718502101",
+   "libelle_station": "Le Gard à Sanilhac-Sagriès [La Baume] - EPTB Gardons",
+   "type_station": "STD",
+   "longitude_station": 4.432140331,
+   "latitude_station": 43.938297812,
+   "libelle_cours_eau": "Le Gard",
+   "date_fermeture_station": null,
+   "en_service": true
+  },
+  {
+   "code_station": "V719401001",
+   "libelle_station": "Le Gard [Gardon aval] à Remoulins - Pont neuf",
+   "type_station": "STD",
+   "longitude_station": 4.556605005,
+   "latitude_station": 43.937290465,
+   "libelle_cours_eau": "Le Gard",
+   "date_fermeture_station": null,
+   "en_service": true
+  },
+  {
+   "code_station": "V719401002",
+   "libelle_station": "Le Gard [Gardon aval] à Remoulins - CNR - amont seuil",
+   "type_station": "STD",
+   "longitude_station": 4.557552803,
+   "latitude_station": 43.940354359,
+   "libelle_cours_eau": "Le Gard",
+   "date_fermeture_station": null,
+   "en_service": true
+  },
+  {
+   "code_station": "V719401003",
+   "libelle_station": "Le Gard [Gardon aval] à Remoulins - Station étiage",
+   "type_station": "STD",
+   "longitude_station": 4.555798749,
+   "latitude_station": 43.938381048,
+   "libelle_cours_eau": "Le Gard",
+   "date_fermeture_station": null,
+   "en_service": true
+  },
+  {
+   "code_station": "V719401101",
+   "libelle_station": "Le Gard à Comps - EPTB Gardons",
+   "type_station": "STD",
+   "longitude_station": 4.607269203,
+   "latitude_station": 43.854237897,
+   "libelle_cours_eau": "Le Gard",
+   "date_fermeture_station": null,
+   "en_service": true
+  },
+  {
+   "code_station": "Y350000201",
+   "libelle_station": "Le Vieux Vistre à Rodilhan [Pont de Car]",
+   "type_station": "STD",
+   "longitude_station": 4.42273789,
+   "latitude_station": 43.833274557,
+   "libelle_cours_eau": "Le Vieux Vistre",
+   "date_fermeture_station": null,
+   "en_service": true
+  },
+  {
+   "code_station": "Y351400501",
+   "libelle_station": "Le Vieux Vistre à Caissargues",
+   "type_station": "STD",
+   "longitude_station": 4.377693211,
+   "latitude_station": 43.800466055,
+   "libelle_cours_eau": "Le Vieux Vistre",
+   "date_fermeture_station": null,
+   "en_service": true
+  },
+  {
+   "code_station": "Y351402001",
+   "libelle_station": "Le Vieux Vistre à Bernis",
+   "type_station": "STD",
+   "longitude_station": 4.306220801,
+   "latitude_station": 43.762719909,
+   "libelle_cours_eau": "Le Vieux Vistre",
+   "date_fermeture_station": null,
+   "en_service": true
+  },
+  {
+   "code_station": "Y351402101",
+   "libelle_station": "Le Petit Vistre ou Vistre de la Fontaine à Nîmes",
+   "type_station": "STD",
+   "longitude_station": 4.378173141,
+   "latitude_station": 43.803749755,
+   "libelle_cours_eau": "Petit Vistre ou Vistre de la Fontaine",
+   "date_fermeture_station": null,
+   "en_service": true
+  },
+  {
+   "code_station": "Y351403501",
+   "libelle_station": "Le Petit Vistre ou Vistre de la Fontaine [Source de la Fontaine] à Nîmes - Fontaine de Nimes",
+   "type_station": "STD",
+   "longitude_station": 4.348630718,
+   "latitude_station": 43.840363041,
+   "libelle_cours_eau": "Petit Vistre ou Vistre de la Fontaine",
+   "date_fermeture_station": null,
+   "en_service": true
+  },
+  {
+   "code_station": "Y352501101",
+   "libelle_station": "Le Vieux Vistre à Vestric-et-Candiac",
+   "type_station": "STD",
+   "longitude_station": 4.263394589,
+   "latitude_station": 43.719183624,
+   "libelle_cours_eau": "Le Vieux Vistre",
+   "date_fermeture_station": null,
+   "en_service": true
+  },
+  {
+   "code_station": "Y352501301",
+   "libelle_station": "Le Rhony à Vergèze [A 9]",
+   "type_station": "STD",
+   "longitude_station": 4.208174059,
+   "latitude_station": 43.749170943,
+   "libelle_cours_eau": "Le Rhony",
+   "date_fermeture_station": null,
+   "en_service": true
+  }
+ ]
+}
