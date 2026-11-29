@@ -76,6 +76,7 @@ from app.collectors.flood_air import (
 )
 from app.collectors.grid import DEFAULT_RAIN_NOWCAST_GRID_DEG, grid_step_from_env, snap_to_grid
 from app.collectors.health import ECDCHealthCollector
+from app.collectors.map_image_store import MapImageStore, map_images_dir_from_env
 from app.collectors.marine import OpenMeteoMarineCollector
 from app.collectors.meteo_gateway import MeteoGatewayRainCollector, meteo_gateway_url_from_env, quarter_hour_amounts
 from app.collectors.meteoalarm import MeteoAlarmCapCollector, MeteoAlarmCollector
@@ -584,8 +585,11 @@ class AggregatorService:
         self.meteofrance_wind_field_off_reason = (
             "no Météo-France API key: set VIGIE_METEOFRANCE_API_KEY (portail-api.meteofrance.fr, AROME and ARPEGE), and not VIGIE_WIND_FIELD=0"
         )
+        map_images_dir = map_images_dir_from_env()  # the images of the wind and rain maps kept across a restart (map_image_store.py)
         if meteofrance_wind_field is None and wind_key is not None:
-            meteofrance_wind_field = MeteoFranceWindFieldCollector(wind_key)
+            meteofrance_wind_field = MeteoFranceWindFieldCollector(
+                wind_key, store=MapImageStore(map_images_dir, "wind") if map_images_dir is not None else None
+            )
         self.meteofrance_wind_field = meteofrance_wind_field
         # The forecast rain of the map (AROME, ARPEGE _PT1H), read from the WCS of the portal with the same key.
         rain_key, rain_problem = rain_field_key_from_env()
@@ -595,7 +599,9 @@ class AggregatorService:
             "no Météo-France API key: set VIGIE_METEOFRANCE_API_KEY (portail-api.meteofrance.fr, AROME and ARPEGE), and not VIGIE_RAIN_FIELD=0"
         )
         if meteofrance_rain_field is None and rain_key is not None:
-            meteofrance_rain_field = MeteoFranceRainFieldCollector(rain_key)
+            meteofrance_rain_field = MeteoFranceRainFieldCollector(
+                rain_key, store=MapImageStore(map_images_dir, "rain") if map_images_dir is not None else None
+            )
         self.meteofrance_rain_field = meteofrance_rain_field
         # Global observed satellite precipitation tiles (NASA GIBS GPM IMERG 30-min, keyless, CC0 / US Public Domain).
         self.nasa_gibs_imerg_off_reason = (

@@ -375,6 +375,9 @@ prealert_pilot = _make_prealert_pilot()
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     """Load the bundled fault traces, start the background scheduler when enabled and stop it cleanly on shutdown."""
     aggregator.places.faults()  # read once at the start, not by the first request that needs them
+    for map_collector in (aggregator.meteofrance_wind_field, aggregator.meteofrance_rain_field):
+        if map_collector is not None:  # the images of the wind and rain maps made before the restart (VIGIE_MAP_IMAGES_DIR)
+            await map_collector.restore()
     if scheduler_enabled():
         scheduler.start()
     aggregator.fires.warm_up()  # the first read of the fires (unless the instance turned FIRMS off) starts now, not at the first visitor

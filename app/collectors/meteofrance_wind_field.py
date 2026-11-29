@@ -31,6 +31,13 @@ the speed and the direction are the model's; nothing is drawn where it has no va
 A grid that fails keeps the image of an earlier hour (at most ``KEEP_OLD_S`` old, its own hour said); with none, the grid is left
 out and the others are served. A forecast, never a measure (``GET /v1/stations/wind`` gives the wind measured).
 
+**Made before the hour, kept on disk.** With the scheduler on, the images of the next hour are made a few minutes before the half
+past (``prepare``, from ``app/services/scheduler.py``), so that no visitor waits for the portal when the hour changes: the same
+requests, sent a little earlier. A run that may be published at the half past itself (ARPEGE at 03:30, 09:30, 15:30 and 21:30 UTC)
+is still asked at the half past; the image made before is served when it is not out yet. Every image made is also written to
+``VIGIE_MAP_IMAGES_DIR`` and read back when the server starts (``restore``, ``app/collectors/map_image_store.py``): a restart
+does not make them again, and the addresses of the images an answer gave stay valid.
+
 Licence: Licence Ouverte 2.0 (Etalab), as the licence documents of the AROME and ARPEGE APIs on the portal say (read on
 2026-11-22): reuse, commercial included, with the source and the date of the run named and the data not altered; the reduced
 resolution is said in the credit (see ADR 0038).
@@ -56,6 +63,7 @@ import numpy as np
 from app import clock
 from app.collectors.base import BaseCollector, Collected, Fetched
 from app.collectors.grib import DECODE_LOCK, split_messages
+from app.collectors.map_image_store import MapImageStore, StoredImage
 
 KEY_ENV = "VIGIE_METEOFRANCE_WIND_API_KEY"
 FALLBACK_KEY_ENV = "VIGIE_METEOFRANCE_API_KEY"
@@ -373,6 +381,49 @@ def make_image(level: Level, u: Grid, v: Grid) -> LevelImage:
     )
 
 
+def image_meta(image: LevelImage) -> dict[str, Any]:
+    """What places an image on the map, written beside its PNG (``MapImageStore``)."""
+    return {
+        "level": image.level.id,
+        "run_utc": int(image.run.timestamp()),
+        "valid_utc": int(image.valid.timestamp()),
+        "north": image.north,
+        "west": image.west,
+        "step_lat": image.step_lat,
+        "step_lon": image.step_lon,
+        "width": image.width,
+        "height": image.height,
+        "scale_ms": image.scale_ms,
+        "whole_world": image.whole_world,
+    }
+
+
+def image_from_stored(stored: StoredImage) -> Optional[LevelImage]:
+    """The image a file holds, or ``None`` when the file is not one of a known grid (its stamp, its level, its numbers)."""
+    level = next((item for item in LEVELS if item.id == stored.level_id), None)
+    meta = stored.meta
+    if level is None or meta.get("level") != level.id:
+        return None
+    try:
+        image = LevelImage(
+            level=level,
+            run=datetime.fromtimestamp(int(meta["run_utc"]), tz=timezone.utc),
+            valid=datetime.fromtimestamp(int(meta["valid_utc"]), tz=timezone.utc),
+            north=float(meta["north"]),
+            west=float(meta["west"]),
+            step_lat=float(meta["step_lat"]),
+            step_lon=float(meta["step_lon"]),
+            width=int(meta["width"]),
+            height=int(meta["height"]),
+            scale_ms=float(meta["scale_ms"]),
+            whole_world=bool(meta["whole_world"]),
+            png=stored.png,
+        )
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return None
+    return image if image.stamp == stored.stamp else None
+
+
 @dataclass(frozen=True)
 class WindField:
     """The images of the hour: the grids that could be read, from the widest to the finest."""
@@ -393,7 +444,9 @@ class RunMissingError(LookupError):
 class MeteoFranceWindFieldCollector(BaseCollector[WindField]):
     """The wind of the hour from AROME and ARPEGE, as images (see the module)."""
 
-    def __init__(self, api_key: str, http_client: Optional[httpx.AsyncClient] = None) -> None:
+    def __init__(
+        self, api_key: str, http_client: Optional[httpx.AsyncClient] = None, store: Optional[MapImageStore] = None
+    ) -> None:
         super().__init__(
             provider_id="meteofrance_wind_field",
             name="Météo-France AROME / ARPEGE wind at 10 m (forecast map)",
@@ -409,9 +462,21 @@ class MeteoFranceWindFieldCollector(BaseCollector[WindField]):
         self._held: dict[str, LevelImage] = {}  # by level: the newest image made
         self._missing: dict[tuple[str, datetime], float] = {}  # (level, run) -> when it lacked the hour (monotonic)
         self._images: dict[tuple[str, str], bytes] = {}  # (level, stamp) -> PNG, the newest ``IMAGES_KEPT``
+        self._prepared: dict[tuple[str, datetime], LevelImage] = {}  # (level, hour) -> an image made before its hour
+        self._store = store
+        self._saved: set[tuple[str, str]] = set()  # (level, stamp) already written
+        self.last_prepare_utc: Optional[int] = None
+        self.last_prepare_ready: Optional[int] = None
+        self.last_prepare_error: Optional[str] = None
+        self.restored_images = 0
+        self.last_asked_utc: Optional[float] = None  # when a visitor last asked for the map (wall clock)
 
-    async def field(self) -> Optional[Fetched[WindField]]:
-        """The images of the hour (or an earlier one, flagged stale, when the portal fails); ``None`` when none could ever be made."""
+    async def field(self, asked: bool = True) -> Optional[Fetched[WindField]]:
+        """The images of the hour (or an earlier one, flagged stale, when the portal fails); ``None`` when none could ever be made.
+
+        ``asked`` is False for the scheduler's own read at the half past (``last_asked_utc`` remembers the visitors' reads only)."""
+        if asked:
+            self.last_asked_utc = clock.wall()
         try:
             return await self.fetch_ex(cache_key="field", ttl_seconds=seconds_to_next_hour_change(clock.wall()))
         except Exception:
@@ -443,15 +508,69 @@ class MeteoFranceWindFieldCollector(BaseCollector[WindField]):
         lifetime = seconds_to_next_hour_change(now) if whole else min(RETRY_INCOMPLETE_S, seconds_to_next_hour_change(now))
         return Collected(WindField(valid=valid, images=tuple(images)), fresh_for_s=lifetime)
 
-    async def _level(self, client: httpx.AsyncClient, level: Level, valid: datetime, now: float) -> LevelImage:
+    async def prepare(self, valid: datetime, at_unix: float) -> int:
+        """Make the images of the hour ``valid`` before it is served, as the portal will have them at ``at_unix`` (the half past when
+        ``valid`` becomes the hour); how many grids are ready. Nothing is sent while the circuit breaker is open; a grid that fails
+        is only noted (``last_prepare_error``), and a run missing the hour is not remembered as missing: it is asked again at the
+        half past."""
+        self.last_prepare_utc = int(clock.wall())
+        if not self._can_attempt_network("field"):
+            self.last_prepare_ready, self.last_prepare_error = 0, "circuit breaker open"
+            return 0
+        client = self._http_client()
+        results = await asyncio.gather(
+            *(self._level(client, level, valid, at_unix, preparing=True) for level in LEVELS), return_exceptions=True
+        )
+        problems = [
+            f"{level.id}: {self.redact(str(result))}"
+            for level, result in zip(LEVELS, results, strict=True)
+            if not isinstance(result, LevelImage)
+        ]
+        self.last_prepare_ready = len(LEVELS) - len(problems)
+        self.last_prepare_error = "; ".join(problems) or None
+        return self.last_prepare_ready
+
+    async def restore(self) -> int:
+        """Read back the images kept on disk (``VIGIE_MAP_IMAGES_DIR``): those of this hour or an earlier one are held as if just made,
+        those of a later hour as made before their hour. How many images were read back; nothing when there is no folder."""
+        if self._store is None:
+            return 0
+        now = clock.wall()
+        try:
+            stored = await clock.run_blocking(self._store.load, now)
+        except Exception as exc:  # a folder that cannot be read: the images are made again from the portal
+            self.last_prepare_error = f"restore: {type(exc).__name__}: {exc}"
+            return 0
+        current = nearest_hour(now)
+        count = 0
+        for item in stored:  # oldest hour first: the newest of each grid stays held
+            image = image_from_stored(item)
+            if image is None:
+                continue
+            count += 1
+            self._saved.add((image.level.id, image.stamp))
+            if image.valid <= current:
+                self._held[image.level.id] = image
+                self._remember(image)
+            else:
+                self._prepared[(image.level.id, image.valid)] = image
+        self.restored_images = count
+        return count
+
+    async def _level(self, client: httpx.AsyncClient, level: Level, valid: datetime, now: float, preparing: bool = False) -> LevelImage:
         held = self._held.get(level.id)
         if held is not None and held.valid == valid:
             return held
         runs = candidate_runs(level, valid, now)
         if not runs:
             raise ValueError(f"no run of {level.model} can hold {valid:%Y-%m-%d %H} UTC")
+        prepared = self._prepared.get((level.id, valid))
         last: Optional[Exception] = None
         for run in runs:
+            if prepared is not None and prepared.run == run:
+                if not preparing:
+                    await self._keep(prepared)
+                return prepared  # made before the hour: nothing to ask
             missing_at = self._missing.get((level.id, run))
             if missing_at is not None and clock.monotonic() - missing_at < MISSING_RETRY_S:
                 continue
@@ -459,14 +578,22 @@ class MeteoFranceWindFieldCollector(BaseCollector[WindField]):
                 u = await self._component(client, level, run, valid, "U")
                 v = await self._component(client, level, run, valid, "V")
             except RunMissingError as exc:
-                self._missing[(level.id, run)] = clock.monotonic()
+                if not preparing:  # a run asked before its time is asked again at the half past
+                    self._missing[(level.id, run)] = clock.monotonic()
                 last = exc
                 continue
             image = await clock.run_blocking(make_image, level, u, v)
             if image.run != run or image.valid != valid:
                 raise ValueError(f"{level.id}: the file is of the run {image.run:%Y-%m-%d %H} UTC at {image.valid:%H} UTC, not the one asked")
-            self._keep(image)
+            if preparing:
+                self._prepared[(level.id, valid)] = image
+                await self._save(image)
+            else:
+                await self._keep(image)
             return image
+        if prepared is not None and not preparing:
+            await self._keep(prepared)  # made before the hour from a run older than the newest one, which is not out yet
+            return prepared
         raise last if last is not None else ValueError(f"{level.id}: every run was missing the hour a short while ago")
 
     async def _component(self, client: httpx.AsyncClient, level: Level, run: datetime, valid: datetime, component: str) -> Grid:
@@ -485,10 +612,25 @@ class MeteoFranceWindFieldCollector(BaseCollector[WindField]):
         response.raise_for_status()
         return await clock.run_blocking(decode_component, response.content)
 
-    def _keep(self, image: LevelImage) -> None:
+    async def _keep(self, image: LevelImage) -> None:
+        """Hold the image as the newest of its grid, serve its address, and write it to disk if it is not there yet."""
         self._held[image.level.id] = image
+        self._remember(image)
+        self._prepared = {key: kept for key, kept in self._prepared.items() if key[0] != image.level.id or kept.valid > image.valid}
+        horizon = clock.monotonic() - MISSING_RETRY_S
+        self._missing = {key: at for key, at in self._missing.items() if at >= horizon}
+        await self._save(image)
+
+    def _remember(self, image: LevelImage) -> None:
         self._images[(image.level.id, image.stamp)] = image.png
         while len(self._images) > IMAGES_KEPT:
             del self._images[next(iter(self._images))]
-        horizon = clock.monotonic() - MISSING_RETRY_S
-        self._missing = {key: at for key, at in self._missing.items() if at >= horizon}
+
+    async def _save(self, image: LevelImage) -> None:
+        if self._store is None or (image.level.id, image.stamp) in self._saved:
+            return
+        if len(self._saved) > 4 * IMAGES_KEPT:
+            self._saved.clear()
+        self._saved.add((image.level.id, image.stamp))
+        await clock.run_blocking(self._store.save, image.level.id, image.stamp, image.png, image_meta(image))
+        await clock.run_blocking(self._store.prune, clock.wall())

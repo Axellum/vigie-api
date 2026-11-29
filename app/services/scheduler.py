@@ -16,6 +16,11 @@ This service:
    of ``GET /v1/surf/overview`` are read again a few minutes before they expire, so that no visitor waits for them (3.3 s measured).
    The same cache entries and requests as the route (at most one read per cache lifetime, a few minutes early), and none for an answer
    nobody asked for within the last day.
+7. Makes the forecast wind and rain maps of the next hour before it comes, in a loop of its own (``_maps_loop``): ``MAPS_PREPARE_LEAD_S``
+   before the half past (when ``nearest_hour`` changes) the images of the coming hour are made from the GRIB files of Météo-France
+   (``prepare`` of each collector, 1.4 s for the wind and 6 s for the rain measured from a desktop computer on 2026-11-29), and just
+   after the half past the answer of the hour is put together from them (``field``), so that no visitor waits for the portal. The same
+   requests as a visitor would cause, a few minutes early, and none for a map nobody asked for within the last day.
 """
 
 from __future__ import annotations
@@ -26,6 +31,7 @@ import time
 from typing import Any, Optional
 
 from app import clock
+from app.collectors.meteofrance_wind_field import nearest_hour
 from app.models.schemas import SEVERITY_RANK, HazardAlert
 from app.services import surf as surf_service
 from app.services.aggregator import AggregatorService
@@ -35,6 +41,17 @@ from app.services.vigilance import FollowedPoint
 # How often the travel advice is looked at: each ministry is asked only when its cache (an hour) is over, so a look costs nothing
 # most of the time.
 TRAVEL_INTERVAL_S = 600
+
+# The images of the next hour of the forecast wind and rain maps are made this long before the half past (a build takes a few
+# seconds, the portal is sometimes slow), and the answer of the hour is put together this long after it.
+MAPS_PREPARE_LEAD_S = 300.0
+MAPS_SWITCH_DELAY_S = 2.0
+MAPS_WANTED_S = 86400.0  # a map nobody asked for within this long is not made ahead
+
+
+def seconds_to_hour_change(now_unix: float) -> float:
+    """Seconds until ``nearest_hour`` changes (the next half past), exactly (``seconds_to_next_hour_change`` keeps at least a minute)."""
+    return 3600.0 - ((now_unix - 1800.0) % 3600.0)
 
 
 def _value_increased(previous: Optional[float], current: Optional[float]) -> bool:
@@ -91,6 +108,11 @@ class BackgroundAlertScheduler:
         self.last_warm_run_utc: Optional[int] = None
         self.last_warm_refreshed_utc: Optional[int] = None
         self.last_warm_error: Optional[str] = None
+        self._maps_task: Optional[asyncio.Task[None]] = None
+        self.last_maps_prepare_utc: Optional[int] = None
+        self.last_maps_prepared: Optional[int] = None
+        self.last_maps_switch_utc: Optional[int] = None
+        self.last_maps_error: Optional[str] = None
 
     def followed_points(self) -> list[FollowedPoint]:
         """The positions whose official warnings are watched: the watched zones (everyone is told), then the clients' own."""
@@ -205,6 +227,54 @@ class BackgroundAlertScheduler:
             self.last_warm_error = f"{type(exc).__name__}: {exc}"
             return False
 
+    def _map_collectors(self) -> list[Any]:
+        """The collectors of the forecast wind and rain maps that this instance has and that a visitor asked for within the last day."""
+        now = clock.wall()
+        collectors = (getattr(self.aggregator, "meteofrance_wind_field", None), getattr(self.aggregator, "meteofrance_rain_field", None))
+        return [
+            collector
+            for collector in collectors
+            if collector is not None and collector.last_asked_utc is not None and now - collector.last_asked_utc < MAPS_WANTED_S
+        ]
+
+    async def run_maps_prepare(self) -> int:
+        """Make the images of the hour that begins at the next half past; how many grids are ready (a failure is only noted)."""
+        now = clock.wall()
+        switch_at = now + seconds_to_hour_change(now)
+        coming = nearest_hour(switch_at + 1.0)
+        ready = 0
+        problems: list[str] = []
+        for collector in self._map_collectors():
+            try:
+                ready += await collector.prepare(coming, switch_at)
+                if collector.last_prepare_error:
+                    problems.append(f"{collector.provider_id}: {collector.last_prepare_error}")
+            except Exception as exc:
+                problems.append(f"{collector.provider_id}: {type(exc).__name__}: {exc}")
+        self.last_maps_prepare_utc = int(now)
+        self.last_maps_prepared = ready
+        self.last_maps_error = "; ".join(problems) or None
+        return ready
+
+    async def run_maps_switch(self) -> None:
+        """Just after the half past, put the answer of the new hour together from the images made before (a failure is only noted)."""
+        for collector in self._map_collectors():
+            try:
+                await collector.field(asked=False)
+            except Exception as exc:
+                self.last_maps_error = f"{collector.provider_id}: {type(exc).__name__}: {exc}"
+        self.last_maps_switch_utc = int(clock.wall())
+
+    async def _maps_loop(self) -> None:
+        while self.running:
+            to_change = seconds_to_hour_change(clock.wall())
+            if to_change > MAPS_PREPARE_LEAD_S:
+                await asyncio.sleep(to_change - MAPS_PREPARE_LEAD_S)
+                continue
+            await self.run_maps_prepare()
+            await asyncio.sleep(seconds_to_hour_change(clock.wall()) + MAPS_SWITCH_DELAY_S)
+            await self.run_maps_switch()
+
     async def _loop(self) -> None:
         while self.running:
             await self.run_single_cycle()
@@ -233,11 +303,12 @@ class BackgroundAlertScheduler:
         self._task = asyncio.create_task(self._loop())
         self._travel_task = asyncio.create_task(self._travel_loop())
         self._warm_task = asyncio.create_task(self._warm_loop())
+        self._maps_task = asyncio.create_task(self._maps_loop())
 
     async def stop(self) -> None:
         """Stop the asyncio background task cleanly."""
         self.running = False
-        for task in (self._task, self._travel_task, self._warm_task):
+        for task in (self._task, self._travel_task, self._warm_task, self._maps_task):
             if task is not None:
                 task.cancel()
                 with contextlib.suppress(asyncio.CancelledError):
@@ -245,6 +316,7 @@ class BackgroundAlertScheduler:
         self._task = None
         self._travel_task = None
         self._warm_task = None
+        self._maps_task = None
 
     def get_status(self) -> dict[str, Any]:
         """Return the operational state of the scheduler."""
@@ -264,4 +336,8 @@ class BackgroundAlertScheduler:
             "last_warm_run_utc": self.last_warm_run_utc,
             "last_warm_refreshed_utc": self.last_warm_refreshed_utc,
             "last_warm_error": self.last_warm_error,
+            "last_maps_prepare_utc": self.last_maps_prepare_utc,
+            "last_maps_prepared": self.last_maps_prepared,
+            "last_maps_switch_utc": self.last_maps_switch_utc,
+            "last_maps_error": self.last_maps_error,
         }
