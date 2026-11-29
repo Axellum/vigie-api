@@ -305,6 +305,11 @@ EVENTS_NOTE = (
 
 DEFAULT_MONITORED_ZONES: list[dict[str, Any]] = list(DEFAULT_WATCHLIST_SEED)
 
+# A kept snapshot is served at most this long (its ``server_utc`` is the time it was made): the scheduler makes it again each cycle.
+SNAPSHOT_MAX_AGE_S = 90.0
+# The fields of an hour of ``/v1/points``: copied from an hour already validated, not validated again (``model_construct``).
+POINTS_HOUR_FIELDS = set(PointsHour.model_fields)
+
 DEVICE_DEFAULT_MAX_HAZARDS: dict[DeviceType, int] = {
     DeviceType.WAVESHARE_7B: 15,
     DeviceType.TAB5: 15,
@@ -720,6 +725,9 @@ class AggregatorService:
         # The surf forecasts the API reads are kept, with their issue time, to measure their error (no request of its own).
         self.surf_archive = SurfForecastArchive(lambda: self.storage)
         self.events_answers = EventsAnswers()  # GET /v1/events, serialized, kept while nothing it was made from changed
+        # GET /v1/snapshot and GET /v1/geojson/hazards, the same way (the scheduler keeps the ones asked for ready, every cycle).
+        self.ready_answers = EventsAnswers()
+        self._snapshots: dict[tuple[Any, ...], SnapshotResponse] = {}  # the snapshot behind each kept answer (the scheduler's diff)
         self.surf.on_fetched = self.surf_archive.record
         # The official warnings (MeteoAlarm, the national services, the NWS): the NWS answer is the hazards' own, no
         # request of its own.
@@ -2163,7 +2171,7 @@ class AggregatorService:
                     fallback_used=fallback_used,
                     current=bundle.get("current"),
                     rain_nowcast=nowcast if nowcast.mm_per_step is not None else None,
-                    hourly=[PointsHour.model_validate(h.model_dump(include=set(PointsHour.model_fields))) for h in (forecast or [])[:hours]],
+                    hourly=[PointsHour.model_construct(**h.model_dump(include=POINTS_HOUR_FIELDS)) for h in (forecast or [])[:hours]],
                     daily=list(bundle.get("daily_10d") or [])[:days],
                 )
             )
@@ -2175,7 +2183,7 @@ class AggregatorService:
         max_hazards: Optional[int] = None,
         compact: bool = True,
     ) -> SnapshotResponse:
-        """Build the global snapshot (under 16 KiB in compact mode) and save it to SQLite."""
+        """Build the global snapshot (under 16 KiB in compact mode). The scheduler saves it to SQLite (``save_snapshot``), not the request."""
         days_per_zone = 5 if compact else MAX_FORECAST_DAYS
         limit_hazards = max_hazards or DEVICE_DEFAULT_MAX_HAZARDS.get(device_type, 15)
         zones_cfg = list(self.monitored_zones)
@@ -2298,11 +2306,52 @@ class AggregatorService:
             hazards=selected_hazards,
             disclaimer=fires_disclaimer_for(selected_hazards),
         )
-        try:
-            self.storage.save_snapshot(snapshot)
-        except Exception:
-            pass
         return snapshot
+
+    async def save_snapshot(self, snapshot: SnapshotResponse) -> None:
+        """Save the last valid snapshot of a display profile to SQLite, in a worker thread (the scheduler does it, not a request)."""
+        try:
+            await clock.run_blocking(self.storage.save_snapshot, snapshot)
+        except Exception as exc:  # the snapshot is only a copy: the answer does not depend on it
+            log.warning("the snapshot could not be saved: %s", exc)
+
+    async def snapshot_answer(
+        self,
+        device_type: DeviceType = DeviceType.WAVESHARE_7B,
+        max_hazards: Optional[int] = None,
+        compact: bool = True,
+        asked: bool = True,
+    ) -> tuple[bytes, str]:
+        """The answer of ``GET /v1/snapshot``, serialized, and its entity tag, kept ready like ``events_body`` (at most
+        ``SNAPSHOT_MAX_AGE_S``, for its ``server_utc``)."""
+        key = ("snapshot", device_type.value, max_hazards, compact)
+
+        async def work() -> bytes:
+            snapshot = await self.build_snapshot(device_type=device_type, max_hazards=max_hazards, compact=compact)
+            if (witness := freshness.current()) is not None:
+                witness.until_wall(clock.wall() + SNAPSHOT_MAX_AGE_S, "the server time is old")
+            self._snapshots[key] = snapshot
+            return to_json(snapshot, by_alias=True)
+
+        return await self.ready_answers.get_tagged(key, self._events_state, work, asked=asked)
+
+    def ready_snapshot(
+        self, device_type: DeviceType = DeviceType.WAVESHARE_7B, max_hazards: Optional[int] = None, compact: bool = True
+    ) -> Optional[SnapshotResponse]:
+        """The snapshot the last answer of ``snapshot_answer`` with these parameters was made from."""
+        return self._snapshots.get(("snapshot", device_type.value, max_hazards, compact))
+
+    async def geojson_answer(self) -> tuple[bytes, str]:
+        """The answer of ``GET /v1/geojson/hazards``, serialized, and its entity tag, kept ready like ``events_body``."""
+
+        async def work() -> bytes:
+            return to_json(await self.build_geojson_feature_collection(), by_alias=True)
+
+        return await self.ready_answers.get_tagged(("geojson",), self._events_state, work)
+
+    async def warm_ready_answers(self) -> int:
+        """Work out again the snapshots, GeoJSON and events visitors asked for within the last day that no longer hold."""
+        return await self.ready_answers.warm() + await self.events_answers.warm()
 
     async def build_embedded_frame(
         self,
@@ -2428,12 +2477,23 @@ class AggregatorService:
         families: Optional[list[str]] = None,
     ) -> bytes:
         """The answer of ``events`` as the JSON of ``GET /v1/events``, kept while nothing it was made from changed (``events_cache``)."""
+        return (await self.events_answer(country, languages, compact, min_impact, families))[0]
+
+    async def events_answer(
+        self,
+        country: Optional[str] = None,
+        languages: Optional[tuple[str, ...]] = None,
+        compact: bool = False,
+        min_impact: Optional[int] = None,
+        families: Optional[list[str]] = None,
+    ) -> tuple[bytes, str]:
+        """``events_body`` and its entity tag."""
         key = (country, languages, compact, min_impact, tuple(families) if families else None)
 
         async def work() -> bytes:
             return to_json(await self.events(country, languages, compact, min_impact, families), by_alias=True)
 
-        return await self.events_answers.get(key, self._events_state, work)
+        return await self.events_answers.get_tagged(key, self._events_state, work)
 
     async def events(
         self,
