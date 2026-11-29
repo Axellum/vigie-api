@@ -2363,8 +2363,9 @@ function pageNormal(c) {
   }
   // On a phone the gusts and the measured wind leave their room to the thermometer, as on the sketch (a gust near its record
   // is still said by the answer). The thermometer is shorter when the answer takes more lines.
-  // What the station measured yesterday goes under the rain, the thermometer shorter by its height.
-  const h = (lines.length + (mostly ? 1 : 0) > 2 ? 270 : 310) - (past ? (c.W < 320 ? 140 : c.W < 360 ? 130 : 90) : 0);
+  // What the station measured yesterday goes under the rain, the thermometer shorter by its height. Measured too tall by the card
+  // (`c.squeeze`, see `_render`: a narrower card wraps the answer and the credit on more lines), it is shorter again.
+  const h = Math.max(150, (lines.length + (mostly ? 1 : 0) > 2 ? 270 : 310) - (past ? (c.W < 320 ? 140 : c.W < 360 ? 130 : 90) : 0) - (c.squeeze || 0));
   return parts(answer, thermoBlock(c.W, h), rainBlock(c.W), past) + credit;
 }
 // "1er nov. 2020" (French), "Nov 1, 2020" (English) of a date of the sheet; its year only when `short`. A year alone (a record of
@@ -5368,6 +5369,14 @@ class VigieCard extends HTMLElement {
       if (over <= 0) break;
       c.squeeze = (c.squeeze || 0) + over;
       try { page.innerHTML = pageSea(c); } catch (err) { console.error('Vigie card:', err); break; }
+    }
+    // The Normal? page on a phone's card: its thermometer gives back what the page is over (13 px at 300 px in French, without the
+    // line of yesterday, seen on 2026-11-29).
+    for (let i = 0; i < 3 && this._page === 'normal' && !c.wide; i++) {
+      const over = page.scrollHeight - page.clientHeight;
+      if (over <= 0) break;
+      c.squeeze = (c.squeeze || 0) + over;
+      try { page.innerHTML = pageNormal(c); } catch (err) { console.error('Vigie card:', err); break; }
     }
   }
 }
