@@ -481,6 +481,13 @@ CREDITS: dict[str, Credit] = {
             "ours",
         ),
         Credit(
+            "madininair_sargassum",
+            "Madininair, gases of the stranded sargassum in Martinique",
+            "Source : Madininair – Observatoire de la qualité de l'air en Martinique (https://www.madininair.fr), sargassum network bulletin "
+            "(H2S, NH3), Licence Ouverte 2.0; the distance to the commune of each site and the English words of the levels are Vigie's",
+            "ours",
+        ),
+        Credit(
             "meteofrance_uv",
             "Météo-France (PHEALTH), daily UV index",
             "Source: Météo-France, indice UV quotidien du modèle PHEALTH (https://portail-api.meteofrance.fr); "

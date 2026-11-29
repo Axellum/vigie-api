@@ -79,6 +79,7 @@ from app.collectors.flood_air import (  # noqa: E402
 )
 from app.collectors.georisques import GeorisquesCollector  # noqa: E402
 from app.collectors.hubeau import HubEauHydrometryCollector, HubEauPiezometryCollector  # noqa: E402
+from app.collectors.madininair_sargassum import MadininairSargassumCollector  # noqa: E402
 from app.collectors.marine import OpenMeteoMarineCollector  # noqa: E402
 from app.collectors.meteoalarm import (  # noqa: E402
     ATOM_ACCEPT,
@@ -715,6 +716,16 @@ async def check_atmo_pollen(client: httpx.AsyncClient) -> Result:
     return Result("atmo_pollen", "ok", f"{len(communes)} communes, {days} days, the highest level {top}")
 
 
+async def check_madininair_sargassum(client: httpx.AsyncClient) -> Result:
+    """Madininair's sargassum bulletin (public API): the one of today or yesterday in Martinique must have sites, each level a word of Madininair's
+    scale (the parser raises otherwise)."""
+    bulletin = (await MadininairSargassumCollector()._collect(client)).value
+    if bulletin is None:
+        return Result("madininair_sargassum", "FAIL", "no bulletin today or yesterday in Martinique")
+    top = max((gas.level for site in bulletin.sites for gas in site.gases.values() if gas.level is not None), default=0)
+    return Result("madininair_sargassum", "ok", f"{bulletin.date}: {len(bulletin.sites)} sites, the highest level {top}")
+
+
 async def check_tsunami(client: httpx.AsyncClient) -> Result:
     """Tsunami warning centres: the list of the latest bulletins and the CAP of the newest one must be read, and so must the events in force."""
     collector = TsunamiCollector()
@@ -1078,6 +1089,7 @@ CHECKS: dict[str, Check] = {
     "hubeau_piezometry": check_hubeau_piezometry,
     "meteofrance_sim": check_meteofrance_sim,
     "atmo_pollen": check_atmo_pollen,
+    "madininair_sargassum": check_madininair_sargassum,
     "tsunami_warning_centers": check_tsunami,
     "nhc_storms": check_nhc,
     "wmo_swic_registry": check_wmo_swic_registry,
