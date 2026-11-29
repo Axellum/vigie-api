@@ -39,8 +39,6 @@ Pick how to install it:
 5. **Add the card** (optional). Edit a dashboard, *Add card*, search for « Vigie », *Save*. Nothing to add in the
    dashboard resources: the integration brings its card.
 
-   <img src="images/ha-install-card-picker.png" width="260" alt="The card picker of Home Assistant, searched for Vigie, with the preview of the Vigie card">
-
 > **It worked if** *Settings → Devices & services → Vigie* shows a device named after the entry, with its entities: maximum
 > level, warning active, vigilance, weather alert, the earthquakes and, with the weather (on by default), the weather of the
 > place, the rain in the next hour, the next rain, the strongest gust and the next high tide. The card shows the place, its

@@ -41,8 +41,6 @@ Choisissez comment l'installer :
 5. **Ajoutez la carte** (facultatif). Modifiez un tableau de bord, ajoutez une carte, cherchez « Vigie », enregistrez.
    Rien à ajouter dans les ressources du tableau de bord : l'intégration apporte sa carte.
 
-   <img src="images/ha-install-card-picker.png" width="260" alt="Le choix des cartes de Home Assistant, avec la recherche Vigie et l'aperçu de la carte Vigie">
-
 > **C'est bon si** *Paramètres → Appareils et services → Vigie* montre un appareil au nom de l'entrée, avec ses entités :
 > niveau maximal, vigilance active, vigilance, vigilance météo, les séismes et, avec la météo (cochée par défaut), la météo
 > du lieu, la pluie dans l'heure, la prochaine pluie, la rafale la plus forte et la prochaine pleine mer. La carte montre le
