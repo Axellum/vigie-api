@@ -1,1 +1,0 @@
-- **Home Assistant card**: on the integration's own path (`/vigie/maplibre`, used when the card cannot be copied to the `www` folder), the files of the Map page's MapLibre are sent compressed (about 0.44 MB instead of 1.67 MB) to a browser that accepts it; the copy in `www` already was.
