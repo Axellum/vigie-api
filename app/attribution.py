@@ -443,6 +443,29 @@ CREDITS: dict[str, Credit] = {
             "ours",
         ),
         Credit(
+            "georisques",
+            "Géorisques (BRGM for the State), the known risks of a place",
+            "Source: Géorisques (https://www.georisques.gouv.fr, BRGM for the State, Licence Ouverte 2.0), report of the risks of the position, "
+            "radon potential, seismic zoning, exposure to the clays and classified installations, as read on the date of the answer; the Seveso "
+            "counts and distances are calculated by Vigie",
+            "ours",
+        ),
+        Credit(
+            "hubeau_hydrometry",
+            "Hub'Eau hydrometry (OFB, BRGM), rivers in real time",
+            "Source: Hub'Eau, API Hydrométrie (https://hubeau.eaufrance.fr, OFB and BRGM, Licence Ouverte), raw heights and flows of the "
+            "stations of the flood forecasting services (SCHAPI, PHyC), dated as in the answer (observed_utc); the trend and the month "
+            "mean are calculated by Vigie",
+            "ours",
+        ),
+        Credit(
+            "hubeau_piezometry",
+            "Hub'Eau piezometry (OFB, BRGM), groundwater levels",
+            "Source: Hub'Eau, API Piézométrie (https://hubeau.eaufrance.fr, OFB and BRGM, ADES, Licence Ouverte), levels of the groundwater "
+            "wells, dated as in the answer (observed_utc); the level of the season is calculated by Vigie",
+            "ours",
+        ),
+        Credit(
             "meteofrance_uv",
             "Météo-France (PHEALTH), daily UV index",
             "Source: Météo-France, indice UV quotidien du modèle PHEALTH (https://portail-api.meteofrance.fr); "

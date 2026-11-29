@@ -1,0 +1,1172 @@
+{
+ "count": 194,
+ "first": "https://hubeau.eaufrance.fr/api/v2/hydrometrie/observations_tr?code_entite=V718401501&date_debut_obs=2026-11-27T11:00:00Z&fields=code_station,date_obs,resultat_obs,grandeur_hydro&cursor=&size=5000",
+ "prev": null,
+ "api_version": "2.0.1",
+ "data": [
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-29T11:00:00Z",
+   "resultat_obs": 1293.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-29T11:00:00Z",
+   "resultat_obs": 28200.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-29T10:30:00Z",
+   "resultat_obs": 1308.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-29T10:30:00Z",
+   "resultat_obs": 29500.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-29T10:00:00Z",
+   "resultat_obs": 1294.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-29T10:00:00Z",
+   "resultat_obs": 28300.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-29T09:30:00Z",
+   "resultat_obs": 1304.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-29T09:30:00Z",
+   "resultat_obs": 29100.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-29T09:00:00Z",
+   "resultat_obs": 1310.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-29T09:00:00Z",
+   "resultat_obs": 29700.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-29T08:30:00Z",
+   "resultat_obs": 1310.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-29T08:30:00Z",
+   "resultat_obs": 29700.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-29T08:00:00Z",
+   "resultat_obs": 1302.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-29T08:00:00Z",
+   "resultat_obs": 29000.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-29T07:30:00Z",
+   "resultat_obs": 1312.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-29T07:30:00Z",
+   "resultat_obs": 29800.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-29T07:00:00Z",
+   "resultat_obs": 1313.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-29T07:00:00Z",
+   "resultat_obs": 29900.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-29T06:30:00Z",
+   "resultat_obs": 1319.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-29T06:30:00Z",
+   "resultat_obs": 30400.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-29T06:00:00Z",
+   "resultat_obs": 1316.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-29T06:00:00Z",
+   "resultat_obs": 30200.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-29T05:30:00Z",
+   "resultat_obs": 1324.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-29T05:30:00Z",
+   "resultat_obs": 30900.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-29T05:00:00Z",
+   "resultat_obs": 1319.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-29T05:00:00Z",
+   "resultat_obs": 30400.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-29T04:30:00Z",
+   "resultat_obs": 1330.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-29T04:30:00Z",
+   "resultat_obs": 31400.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-29T04:00:00Z",
+   "resultat_obs": 1319.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-29T04:00:00Z",
+   "resultat_obs": 30400.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-29T03:30:00Z",
+   "resultat_obs": 1327.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-29T03:30:00Z",
+   "resultat_obs": 31100.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-29T03:00:00Z",
+   "resultat_obs": 1332.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-29T03:00:00Z",
+   "resultat_obs": 31600.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-29T02:30:00Z",
+   "resultat_obs": 1327.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-29T02:30:00Z",
+   "resultat_obs": 31100.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-29T02:00:00Z",
+   "resultat_obs": 1329.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-29T02:00:00Z",
+   "resultat_obs": 31300.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-29T01:30:00Z",
+   "resultat_obs": 1332.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-29T01:30:00Z",
+   "resultat_obs": 31600.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-29T01:00:00Z",
+   "resultat_obs": 1324.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-29T01:00:00Z",
+   "resultat_obs": 30900.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-29T00:30:00Z",
+   "resultat_obs": 1337.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-29T00:30:00Z",
+   "resultat_obs": 32000.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-29T00:00:00Z",
+   "resultat_obs": 1346.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-29T00:00:00Z",
+   "resultat_obs": 32800.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-28T23:30:00Z",
+   "resultat_obs": 1346.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-28T23:30:00Z",
+   "resultat_obs": 32800.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-28T23:00:00Z",
+   "resultat_obs": 1343.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-28T23:00:00Z",
+   "resultat_obs": 32500.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-28T22:30:00Z",
+   "resultat_obs": 1341.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-28T22:30:00Z",
+   "resultat_obs": 32300.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-28T22:00:00Z",
+   "resultat_obs": 1340.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-28T22:00:00Z",
+   "resultat_obs": 32200.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-28T21:30:00Z",
+   "resultat_obs": 1340.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-28T21:30:00Z",
+   "resultat_obs": 32200.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-28T21:00:00Z",
+   "resultat_obs": 1346.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-28T21:00:00Z",
+   "resultat_obs": 32800.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-28T20:30:00Z",
+   "resultat_obs": 1365.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-28T20:30:00Z",
+   "resultat_obs": 34400.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-28T20:00:00Z",
+   "resultat_obs": 1358.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-28T20:00:00Z",
+   "resultat_obs": 33800.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-28T19:30:00Z",
+   "resultat_obs": 1357.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-28T19:30:00Z",
+   "resultat_obs": 33700.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-28T19:00:00Z",
+   "resultat_obs": 1354.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-28T19:00:00Z",
+   "resultat_obs": 33400.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-28T18:30:00Z",
+   "resultat_obs": 1357.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-28T18:30:00Z",
+   "resultat_obs": 33700.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-28T18:00:00Z",
+   "resultat_obs": 1363.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-28T18:00:00Z",
+   "resultat_obs": 34200.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-28T17:30:00Z",
+   "resultat_obs": 1357.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-28T17:30:00Z",
+   "resultat_obs": 33700.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-28T17:00:00Z",
+   "resultat_obs": 1368.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-28T17:00:00Z",
+   "resultat_obs": 34600.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-28T16:30:00Z",
+   "resultat_obs": 1365.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-28T16:30:00Z",
+   "resultat_obs": 34400.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-28T16:00:00Z",
+   "resultat_obs": 1360.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-28T16:00:00Z",
+   "resultat_obs": 34000.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-28T15:30:00Z",
+   "resultat_obs": 1366.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-28T15:30:00Z",
+   "resultat_obs": 34500.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-28T15:00:00Z",
+   "resultat_obs": 1371.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-28T15:00:00Z",
+   "resultat_obs": 34900.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-28T14:30:00Z",
+   "resultat_obs": 1363.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-28T14:30:00Z",
+   "resultat_obs": 34200.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-28T14:00:00Z",
+   "resultat_obs": 1366.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-28T14:00:00Z",
+   "resultat_obs": 34500.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-28T13:30:00Z",
+   "resultat_obs": 1371.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-28T13:30:00Z",
+   "resultat_obs": 34900.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-28T13:00:00Z",
+   "resultat_obs": 1373.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-28T13:00:00Z",
+   "resultat_obs": 35100.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-28T12:30:00Z",
+   "resultat_obs": 1379.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-28T12:30:00Z",
+   "resultat_obs": 35600.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-28T12:00:00Z",
+   "resultat_obs": 1376.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-28T12:00:00Z",
+   "resultat_obs": 35300.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-28T11:30:00Z",
+   "resultat_obs": 1373.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-28T11:30:00Z",
+   "resultat_obs": 35100.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-28T11:00:00Z",
+   "resultat_obs": 1379.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-28T11:00:00Z",
+   "resultat_obs": 35600.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-28T10:30:00Z",
+   "resultat_obs": 1385.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-28T10:30:00Z",
+   "resultat_obs": 36100.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-28T10:00:00Z",
+   "resultat_obs": 1387.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-28T10:00:00Z",
+   "resultat_obs": 36300.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-28T09:30:00Z",
+   "resultat_obs": 1385.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-28T09:30:00Z",
+   "resultat_obs": 36100.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-28T09:00:00Z",
+   "resultat_obs": 1387.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-28T09:00:00Z",
+   "resultat_obs": 36300.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-28T08:30:00Z",
+   "resultat_obs": 1385.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-28T08:30:00Z",
+   "resultat_obs": 36100.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-28T08:00:00Z",
+   "resultat_obs": 1401.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-28T08:00:00Z",
+   "resultat_obs": 37500.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-28T07:30:00Z",
+   "resultat_obs": 1401.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-28T07:30:00Z",
+   "resultat_obs": 37500.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-28T07:00:00Z",
+   "resultat_obs": 1407.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-28T07:00:00Z",
+   "resultat_obs": 38000.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-28T06:30:00Z",
+   "resultat_obs": 1404.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-28T06:30:00Z",
+   "resultat_obs": 37700.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-28T06:00:00Z",
+   "resultat_obs": 1398.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-28T06:00:00Z",
+   "resultat_obs": 37200.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-28T05:30:00Z",
+   "resultat_obs": 1401.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-28T05:30:00Z",
+   "resultat_obs": 37500.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-28T05:00:00Z",
+   "resultat_obs": 1418.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-28T05:00:00Z",
+   "resultat_obs": 38900.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-28T04:30:00Z",
+   "resultat_obs": 1426.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-28T04:30:00Z",
+   "resultat_obs": 39600.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-28T04:00:00Z",
+   "resultat_obs": 1421.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-28T04:00:00Z",
+   "resultat_obs": 39200.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-28T03:30:00Z",
+   "resultat_obs": 1423.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-28T03:30:00Z",
+   "resultat_obs": 39400.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-28T03:00:00Z",
+   "resultat_obs": 1426.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-28T03:00:00Z",
+   "resultat_obs": 39600.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-28T02:30:00Z",
+   "resultat_obs": 1419.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-28T02:30:00Z",
+   "resultat_obs": 39000.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-28T02:00:00Z",
+   "resultat_obs": 1427.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-28T02:00:00Z",
+   "resultat_obs": 39700.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-28T01:30:00Z",
+   "resultat_obs": 1433.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-28T01:30:00Z",
+   "resultat_obs": 40200.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-28T01:00:00Z",
+   "resultat_obs": 1419.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-28T01:00:00Z",
+   "resultat_obs": 39000.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-28T00:30:00Z",
+   "resultat_obs": 1438.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-28T00:30:00Z",
+   "resultat_obs": 40700.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-28T00:00:00Z",
+   "resultat_obs": 1440.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-28T00:00:00Z",
+   "resultat_obs": 40800.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-27T23:30:00Z",
+   "resultat_obs": 1440.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-27T23:30:00Z",
+   "resultat_obs": 40800.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-27T23:00:00Z",
+   "resultat_obs": 1440.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-27T23:00:00Z",
+   "resultat_obs": 40800.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-27T22:30:00Z",
+   "resultat_obs": 1452.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-27T22:30:00Z",
+   "resultat_obs": 41900.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-27T22:00:00Z",
+   "resultat_obs": 1433.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-27T22:00:00Z",
+   "resultat_obs": 40200.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-27T21:30:00Z",
+   "resultat_obs": 1446.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-27T21:30:00Z",
+   "resultat_obs": 41400.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-27T21:00:00Z",
+   "resultat_obs": 1455.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-27T21:00:00Z",
+   "resultat_obs": 42100.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-27T20:30:00Z",
+   "resultat_obs": 1451.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-27T20:30:00Z",
+   "resultat_obs": 41800.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-27T20:00:00Z",
+   "resultat_obs": 1458.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-27T20:00:00Z",
+   "resultat_obs": 42400.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-27T19:30:00Z",
+   "resultat_obs": 1458.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-27T19:30:00Z",
+   "resultat_obs": 42400.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-27T19:00:00Z",
+   "resultat_obs": 1455.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-27T19:00:00Z",
+   "resultat_obs": 42100.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-27T18:30:00Z",
+   "resultat_obs": 1471.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-27T18:30:00Z",
+   "resultat_obs": 43500.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-27T18:00:00Z",
+   "resultat_obs": 1477.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-27T18:00:00Z",
+   "resultat_obs": 44000.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-27T17:30:00Z",
+   "resultat_obs": 1460.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-27T17:30:00Z",
+   "resultat_obs": 42600.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-27T17:00:00Z",
+   "resultat_obs": 1468.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-27T17:00:00Z",
+   "resultat_obs": 43200.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-27T16:30:00Z",
+   "resultat_obs": 1468.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-27T16:30:00Z",
+   "resultat_obs": 43200.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-27T16:00:00Z",
+   "resultat_obs": 1476.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-27T16:00:00Z",
+   "resultat_obs": 43900.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-27T15:30:00Z",
+   "resultat_obs": 1488.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-27T15:30:00Z",
+   "resultat_obs": 45000.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-27T15:00:00Z",
+   "resultat_obs": 1507.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-27T15:00:00Z",
+   "resultat_obs": 46700.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-27T14:30:00Z",
+   "resultat_obs": 1513.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-27T14:30:00Z",
+   "resultat_obs": 47200.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-27T14:00:00Z",
+   "resultat_obs": 1529.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-27T14:00:00Z",
+   "resultat_obs": 48800.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-27T13:30:00Z",
+   "resultat_obs": 1498.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-27T13:30:00Z",
+   "resultat_obs": 45800.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-27T13:00:00Z",
+   "resultat_obs": 1480.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-27T13:00:00Z",
+   "resultat_obs": 44300.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-27T12:30:00Z",
+   "resultat_obs": 1504.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-27T12:30:00Z",
+   "resultat_obs": 46400.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-27T12:00:00Z",
+   "resultat_obs": 1508.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-27T12:00:00Z",
+   "resultat_obs": 46800.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-27T11:30:00Z",
+   "resultat_obs": 1502.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-27T11:30:00Z",
+   "resultat_obs": 46200.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "H",
+   "date_obs": "2026-11-27T11:00:00Z",
+   "resultat_obs": 1504.0
+  },
+  {
+   "code_station": "V718401501",
+   "grandeur_hydro": "Q",
+   "date_obs": "2026-11-27T11:00:00Z",
+   "resultat_obs": 46400.0
+  }
+ ]
+}

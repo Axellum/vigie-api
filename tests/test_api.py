@@ -115,13 +115,13 @@ def test_health_and_providers(world: World) -> None:
     assert data["status"] == "ok"
     assert data["storage_journal_mode"] == "wal"
     assert {"waveshare-7b", "tab5"} <= set(data["supported_devices"])
-    assert data["providers_summary"]["total"] == 40  # 22, four SWPC products of the aurora, four travel ministries (Smartraveller is off by default), ECDC, the surf forecast, REFMAR tide gauges, NOAA NDBC buoys, VigiEau, SLF and Euregio avalanches, NASA GIBS IMERG observed rain, Météo-France's snow model and snow stations
+    assert data["providers_summary"]["total"] == 43  # 22, four SWPC products of the aurora, four travel ministries (Smartraveller is off by default), ECDC, the surf forecast, REFMAR tide gauges, NOAA NDBC buoys, VigiEau, SLF and Euregio avalanches, NASA GIBS IMERG observed rain, Météo-France's snow model and snow stations, Géorisques, Hub'Eau rivers and groundwater
     assert data["scheduler"]["running"] is False  # the scheduler is opt-in (VIGIE_SCHEDULER)
 
     providers = world.client.get("/v1/providers")
     assert providers.status_code == 200
     ids = {p["provider_id"] for p in providers.json()}
-    assert len(providers.json()) == 40
+    assert len(providers.json()) == 43
     assert "nasa_gibs_imerg" in ids
     assert "vigieau" in ids
     assert "slf_avalanche" in ids

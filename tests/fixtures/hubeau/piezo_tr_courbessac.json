@@ -1,0 +1,130 @@
+{
+ "count": 1694,
+ "first": "https://hubeau.eaufrance.fr/api/v1/niveaux_nappes/chroniques_tr?code_bss=09652X0199/COURB2&sort=desc&fields=date_mesure,niveau_eau_ngf,profondeur_nappe&page=1&size=24",
+ "last": "https://hubeau.eaufrance.fr/api/v1/niveaux_nappes/chroniques_tr?code_bss=09652X0199/COURB2&sort=desc&fields=date_mesure,niveau_eau_ngf,profondeur_nappe&page=71&size=24",
+ "prev": null,
+ "next": "https://hubeau.eaufrance.fr/api/v1/niveaux_nappes/chroniques_tr?code_bss=09652X0199/COURB2&sort=desc&fields=date_mesure,niveau_eau_ngf,profondeur_nappe&page=2&size=24",
+ "api_version": "1.4.3",
+ "data": [
+  {
+   "date_mesure": "2026-11-03T14:00:00Z",
+   "profondeur_nappe": 6.932,
+   "niveau_eau_ngf": 46.808
+  },
+  {
+   "date_mesure": "2026-11-03T13:00:00Z",
+   "profondeur_nappe": 6.939,
+   "niveau_eau_ngf": 46.801
+  },
+  {
+   "date_mesure": "2026-11-03T12:00:00Z",
+   "profondeur_nappe": 6.94,
+   "niveau_eau_ngf": 46.8
+  },
+  {
+   "date_mesure": "2026-11-03T11:00:00Z",
+   "profondeur_nappe": 6.941,
+   "niveau_eau_ngf": 46.799
+  },
+  {
+   "date_mesure": "2026-11-03T10:00:00Z",
+   "profondeur_nappe": 6.942,
+   "niveau_eau_ngf": 46.798
+  },
+  {
+   "date_mesure": "2026-11-03T09:00:00Z",
+   "profondeur_nappe": 6.938,
+   "niveau_eau_ngf": 46.802
+  },
+  {
+   "date_mesure": "2026-11-03T08:00:00Z",
+   "profondeur_nappe": 6.936,
+   "niveau_eau_ngf": 46.804
+  },
+  {
+   "date_mesure": "2026-11-03T07:00:00Z",
+   "profondeur_nappe": 6.933,
+   "niveau_eau_ngf": 46.807
+  },
+  {
+   "date_mesure": "2026-11-03T06:00:00Z",
+   "profondeur_nappe": 6.933,
+   "niveau_eau_ngf": 46.807
+  },
+  {
+   "date_mesure": "2026-11-03T05:00:00Z",
+   "profondeur_nappe": 6.932,
+   "niveau_eau_ngf": 46.808
+  },
+  {
+   "date_mesure": "2026-11-03T04:00:00Z",
+   "profondeur_nappe": 6.929,
+   "niveau_eau_ngf": 46.811
+  },
+  {
+   "date_mesure": "2026-11-03T03:00:00Z",
+   "profondeur_nappe": 6.932,
+   "niveau_eau_ngf": 46.808
+  },
+  {
+   "date_mesure": "2026-11-03T02:00:00Z",
+   "profondeur_nappe": 6.934,
+   "niveau_eau_ngf": 46.806
+  },
+  {
+   "date_mesure": "2026-11-03T01:00:00Z",
+   "profondeur_nappe": 6.934,
+   "niveau_eau_ngf": 46.806
+  },
+  {
+   "date_mesure": "2026-11-03T00:00:00Z",
+   "profondeur_nappe": 6.935,
+   "niveau_eau_ngf": 46.805
+  },
+  {
+   "date_mesure": "2026-11-02T23:00:00Z",
+   "profondeur_nappe": 6.937,
+   "niveau_eau_ngf": 46.803
+  },
+  {
+   "date_mesure": "2026-11-02T22:00:00Z",
+   "profondeur_nappe": 6.936,
+   "niveau_eau_ngf": 46.804
+  },
+  {
+   "date_mesure": "2026-11-02T21:00:00Z",
+   "profondeur_nappe": 6.934,
+   "niveau_eau_ngf": 46.806
+  },
+  {
+   "date_mesure": "2026-11-02T20:00:00Z",
+   "profondeur_nappe": 6.936,
+   "niveau_eau_ngf": 46.804
+  },
+  {
+   "date_mesure": "2026-11-02T19:00:00Z",
+   "profondeur_nappe": 6.937,
+   "niveau_eau_ngf": 46.803
+  },
+  {
+   "date_mesure": "2026-11-02T18:00:00Z",
+   "profondeur_nappe": 6.937,
+   "niveau_eau_ngf": 46.803
+  },
+  {
+   "date_mesure": "2026-11-02T17:00:00Z",
+   "profondeur_nappe": 6.938,
+   "niveau_eau_ngf": 46.802
+  },
+  {
+   "date_mesure": "2026-11-02T16:00:00Z",
+   "profondeur_nappe": 6.938,
+   "niveau_eau_ngf": 46.802
+  },
+  {
+   "date_mesure": "2026-11-02T15:00:00Z",
+   "profondeur_nappe": 6.933,
+   "niveau_eau_ngf": 46.807
+  }
+ ]
+}

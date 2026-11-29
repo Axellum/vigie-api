@@ -1,0 +1,312 @@
+{
+ "count": 22,
+ "first": "https://hubeau.eaufrance.fr/api/v1/niveaux_nappes/stations?bbox=4.1601,43.6867,4.5601,43.9867&date_recherche=2026-09-30&format=json&fields=code_bss,bss_id,nom_commune,x,y,date_fin_mesure,nb_mesures_piezo,libelle_pe,noms_masse_eau_edl,altitude_station&page=1&size=200",
+ "last": null,
+ "prev": null,
+ "next": null,
+ "api_version": "1.4.3",
+ "data": [
+  {
+   "code_bss": "09648X0083/F90-1",
+   "bss_id": "BSS002ESMA",
+   "altitude_station": "62.0",
+   "nb_mesures_piezo": 9302,
+   "libelle_pe": "VERGEZE (PIEZO)",
+   "noms_masse_eau_edl": [
+    "Calcaires du crétacé supérieur des garrigues nîmoises et extension sous couverture"
+   ],
+   "date_fin_mesure": "2026-11-01",
+   "nom_commune": "Vergèze",
+   "x": 4.23089743,
+   "y": 43.744145491
+  },
+  {
+   "code_bss": "09395X0059/F1",
+   "bss_id": "BSS002DMVD",
+   "altitude_station": "84.0",
+   "nb_mesures_piezo": 7447,
+   "libelle_pe": "BOURDIC",
+   "noms_masse_eau_edl": [
+    "Calcaires urgoniens des garrigues du Gard BV du Gardon"
+   ],
+   "date_fin_mesure": "2026-11-26",
+   "nom_commune": "Bourdic",
+   "x": 4.332271506,
+   "y": 43.986590562
+  },
+  {
+   "code_bss": "09655X0251/CH22",
+   "bss_id": "BSS002EVDT",
+   "altitude_station": "92.38",
+   "nb_mesures_piezo": 9388,
+   "libelle_pe": "GARONS (PIEZO)",
+   "noms_masse_eau_edl": [
+    "Alluvions anciennes de la Vistrenque et des Costières"
+   ],
+   "date_fin_mesure": "2026-11-01",
+   "nom_commune": "Caissargues",
+   "x": 4.405197789,
+   "y": 43.771556225
+  },
+  {
+   "code_bss": "09653X0244/CH52",
+   "bss_id": "BSS002ETYR",
+   "altitude_station": "65.82",
+   "nb_mesures_piezo": 8113,
+   "libelle_pe": "BEZOUCE (PIEZO)",
+   "noms_masse_eau_edl": [
+    "Alluvions anciennes de la Vistrenque et des Costières"
+   ],
+   "date_fin_mesure": "2026-11-01",
+   "nom_commune": "Bezouce",
+   "x": 4.507698,
+   "y": 43.877926
+  },
+  {
+   "code_bss": "09652X0199/COURB2",
+   "bss_id": "BSS002ETHZ",
+   "altitude_station": "53.0",
+   "nb_mesures_piezo": 9979,
+   "libelle_pe": "NÎMES COURBESSAC (PIEZO)",
+   "noms_masse_eau_edl": [
+    "Alluvions anciennes de la Vistrenque et des Costières"
+   ],
+   "date_fin_mesure": "2026-11-01",
+   "nom_commune": "Nîmes",
+   "x": 4.409028296,
+   "y": 43.852504286
+  },
+  {
+   "code_bss": "09656X0066/6N49",
+   "bss_id": "BSS002EVTV",
+   "altitude_station": "52.3",
+   "nb_mesures_piezo": 8525,
+   "libelle_pe": "BELLEGARDE",
+   "noms_masse_eau_edl": [
+    "Alluvions anciennes de la Vistrenque et des Costières"
+   ],
+   "date_fin_mesure": "2026-11-26",
+   "nom_commune": "Bellegarde",
+   "x": 4.460727994,
+   "y": 43.756557244
+  },
+  {
+   "code_bss": "09395X0065/NICOLA",
+   "bss_id": "BSS002DMVK",
+   "altitude_station": "45.6",
+   "nb_mesures_piezo": 10438,
+   "libelle_pe": "PONT SAINT-NICOLAS",
+   "noms_masse_eau_edl": [
+    "Calcaires urgoniens des garrigues du Gard BV du Gardon"
+   ],
+   "date_fin_mesure": "2026-11-26",
+   "nom_commune": "Sainte-Anastasie",
+   "x": 4.383277751,
+   "y": 43.939587306
+  },
+  {
+   "code_bss": "09921X0043/GENERA",
+   "bss_id": "BSS002GVFD",
+   "altitude_station": "69.0",
+   "nb_mesures_piezo": 6238,
+   "libelle_pe": "GENERAC (PIEZO)",
+   "noms_masse_eau_edl": null,
+   "date_fin_mesure": "2026-11-01",
+   "nom_commune": "Générac",
+   "x": 4.340906489,
+   "y": 43.736573515
+  },
+  {
+   "code_bss": "09655X0266/CAISSA",
+   "bss_id": "BSS002EVEH",
+   "altitude_station": "30.0",
+   "nb_mesures_piezo": 7907,
+   "libelle_pe": "CAISSARGUES (PIEZO)",
+   "noms_masse_eau_edl": [
+    "Alluvions anciennes de la Vistrenque et des Costières"
+   ],
+   "date_fin_mesure": "2026-11-01",
+   "nom_commune": "Caissargues",
+   "x": 4.392927459,
+   "y": 43.800573612
+  },
+  {
+   "code_bss": "09648X0082/UCHAUD",
+   "bss_id": "BSS002ESLZ",
+   "altitude_station": "15.0",
+   "nb_mesures_piezo": 8454,
+   "libelle_pe": "UCHAUD (PIEZO)",
+   "noms_masse_eau_edl": null,
+   "date_fin_mesure": "2026-11-01",
+   "nom_commune": "Uchaud",
+   "x": 4.274890032,
+   "y": 43.752677049
+  },
+  {
+   "code_bss": "09914X0380/TEMPIE",
+   "bss_id": "BSS002GTTF",
+   "altitude_station": "10.81",
+   "nb_mesures_piezo": 10832,
+   "libelle_pe": "MAS TEMPIE (PIEZO)",
+   "noms_masse_eau_edl": [
+    "Alluvions anciennes de la Vistrenque et des Costières"
+   ],
+   "date_fin_mesure": "2026-11-01",
+   "nom_commune": "Vauvert",
+   "x": 4.256775145,
+   "y": 43.697693337
+  },
+  {
+   "code_bss": "09914X0370/PERRIE",
+   "bss_id": "BSS002GTSZ",
+   "altitude_station": "10.0",
+   "nb_mesures_piezo": 7870,
+   "libelle_pe": "PERRIER (PIEZO)",
+   "noms_masse_eau_edl": [
+    "Alluvions anciennes de la Vistrenque et des Costières"
+   ],
+   "date_fin_mesure": "2026-11-01",
+   "nom_commune": "Le Cailar",
+   "x": 4.231272867,
+   "y": 43.701192164
+  },
+  {
+   "code_bss": "09388X0111/OULE",
+   "bss_id": "BSS002DMCS",
+   "altitude_station": "62.56",
+   "nb_mesures_piezo": 9254,
+   "libelle_pe": "DIONS (LA CALMETTE - 30)",
+   "noms_masse_eau_edl": [
+    "Calcaires urgoniens des garrigues du Gard BV du Gardon"
+   ],
+   "date_fin_mesure": "2026-11-26",
+   "nom_commune": "La Calmette",
+   "x": 4.272461,
+   "y": 43.932125
+  },
+  {
+   "code_bss": "09913X0158/AIRE",
+   "bss_id": "BSS002GSPB",
+   "altitude_station": "10.26",
+   "nb_mesures_piezo": 8226,
+   "libelle_pe": "MAS DE L'AIRE (PIEZO)",
+   "noms_masse_eau_edl": [
+    "Alluvions anciennes de la Vistrenque et des Costières"
+   ],
+   "date_fin_mesure": "2026-11-01",
+   "nom_commune": "Aimargues",
+   "x": 4.17700507,
+   "y": 43.687949644
+  },
+  {
+   "code_bss": "09656X0175/RODIL",
+   "bss_id": "BSS002EVYE",
+   "altitude_station": "46.02",
+   "nb_mesures_piezo": 10972,
+   "libelle_pe": "Lycée Rodilhan - 61241",
+   "noms_masse_eau_edl": [
+    "Alluvions anciennes de la Vistrenque et des Costières"
+   ],
+   "date_fin_mesure": "2026-11-01",
+   "nom_commune": "Rodilhan",
+   "x": 4.442571115,
+   "y": 43.829918496
+  },
+  {
+   "code_bss": "09388X0114/MAISON",
+   "bss_id": "BSS002DMCV",
+   "altitude_station": "75.0",
+   "nb_mesures_piezo": 8795,
+   "libelle_pe": "MAISONNETTE (MOUSSAC- 30)",
+   "noms_masse_eau_edl": [
+    "Calcaires urgoniens des garrigues du Gard BV du Gardon"
+   ],
+   "date_fin_mesure": "2026-11-27",
+   "nom_commune": "Moussac",
+   "x": 4.229382043,
+   "y": 43.981195063
+  },
+  {
+   "code_bss": "09655X0107/P",
+   "bss_id": "BSS002EUXT",
+   "altitude_station": "31.0",
+   "nb_mesures_piezo": 8014,
+   "libelle_pe": "MAS BOULBON (PIEZO)",
+   "noms_masse_eau_edl": [
+    "Alluvions anciennes de la Vistrenque et des Costières"
+   ],
+   "date_fin_mesure": "2026-11-01",
+   "nom_commune": "Nîmes",
+   "x": 4.360115781,
+   "y": 43.836884207
+  },
+  {
+   "code_bss": "09651X0009/S",
+   "bss_id": "BSS002ESPJ",
+   "altitude_station": "51.11",
+   "nb_mesures_piezo": 9884,
+   "libelle_pe": "RESURGENCE DE LA FONTAINE DE NIMES",
+   "noms_masse_eau_edl": [
+    "Calcaires du crétacé supérieur des garrigues nîmoises et extension sous couverture"
+   ],
+   "date_fin_mesure": "2026-11-26",
+   "nom_commune": "Nîmes",
+   "x": 4.348898013,
+   "y": 43.840438044
+  },
+  {
+   "code_bss": "09655X0265/CLOS",
+   "bss_id": "BSS002EVEG",
+   "altitude_station": "20.57",
+   "nb_mesures_piezo": 9641,
+   "libelle_pe": "CLOS HOPITAL (PIEZO)",
+   "noms_masse_eau_edl": [
+    "Alluvions anciennes de la Vistrenque et des Costières"
+   ],
+   "date_fin_mesure": "2026-10-01",
+   "nom_commune": "Milhaud",
+   "x": 4.328421216,
+   "y": 43.7748908
+  },
+  {
+   "code_bss": "09914X0284/FAGET",
+   "bss_id": "BSS002GTPL",
+   "altitude_station": "13.24",
+   "nb_mesures_piezo": 16643,
+   "libelle_pe": "FAGET (PIEZO)",
+   "noms_masse_eau_edl": [
+    "Alluvions anciennes de la Vistrenque et des Costières"
+   ],
+   "date_fin_mesure": "2026-11-01",
+   "nom_commune": "Codognan",
+   "x": 4.244323017,
+   "y": 43.721231704
+  },
+  {
+   "code_bss": "09388X0052/VIGNOT",
+   "bss_id": "BSS002DMAH",
+   "altitude_station": "65.21",
+   "nb_mesures_piezo": 8672,
+   "libelle_pe": "CALMETTE (LA)",
+   "noms_masse_eau_edl": [
+    "Alluvions du moyen Gardon + Gardons d'Alès et d'Anduze"
+   ],
+   "date_fin_mesure": "2026-11-26",
+   "nom_commune": "La Calmette",
+   "x": 4.261367,
+   "y": 43.935881
+  },
+  {
+   "code_bss": "BSS004PZGE/X",
+   "bss_id": "BSS004PZGE",
+   "altitude_station": "55.65",
+   "nb_mesures_piezo": 292,
+   "libelle_pe": null,
+   "noms_masse_eau_edl": null,
+   "date_fin_mesure": "2026-10-26",
+   "nom_commune": "Marguerittes",
+   "x": 4.478042401,
+   "y": 43.851539423
+  }
+ ]
+}

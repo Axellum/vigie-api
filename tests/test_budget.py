@@ -152,6 +152,7 @@ def test_quotas_are_declared_in_one_place_with_their_source() -> None:
         "towns_weather",  # the towns, from the gateway and the self-hosted Open-Meteo: a ceiling of our own, 120 an hour (see budget.py)
         "meteofrance_station_daily",  # DPClim through the vigie-meteo gateway: a ceiling of our own per instance (see budget.py)
         "meteofrance_forests",  # Météo des forêts through the vigie-meteo gateway: a ceiling of our own per instance (see budget.py)
+        "georisques",  # Géorisques API: 1,000 requests a minute per address (its page on data.gouv.fr)
     }
     assert all(quota.source_url.startswith("https://") for quota in QUOTAS.values())
     assert len({id(QUOTAS[name]) for name in QUOTAS if name.startswith("open_meteo")}) == 1  # one shared quota

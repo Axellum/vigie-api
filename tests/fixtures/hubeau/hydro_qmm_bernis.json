@@ -1,0 +1,2829 @@
+{
+ "count": 564,
+ "first": "https://hubeau.eaufrance.fr/api/v2/hydrometrie/obs_elab?code_entite=Y351402001&grandeur_hydro_elab=QmM&fields=code_station,date_obs_elab,resultat_obs_elab&cursor=&size=2000",
+ "prev": null,
+ "next": null,
+ "api_version": "2.0.1",
+ "data": [
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1978-01-01",
+   "resultat_obs_elab": 10275.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1978-02-01",
+   "resultat_obs_elab": 12977.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1978-03-01",
+   "resultat_obs_elab": 5231.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1978-04-01",
+   "resultat_obs_elab": 3344.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1978-05-01",
+   "resultat_obs_elab": 5561.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1978-06-01",
+   "resultat_obs_elab": 2341.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1978-07-01",
+   "resultat_obs_elab": 1249.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1978-08-01",
+   "resultat_obs_elab": 798.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1978-09-01",
+   "resultat_obs_elab": 1020.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1978-10-01",
+   "resultat_obs_elab": 1106.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1978-11-01",
+   "resultat_obs_elab": 1043.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1978-12-01",
+   "resultat_obs_elab": 2170.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1979-01-01",
+   "resultat_obs_elab": 4231.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1979-02-01",
+   "resultat_obs_elab": 2160.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1979-03-01",
+   "resultat_obs_elab": 1556.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1979-04-01",
+   "resultat_obs_elab": 1250.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1979-05-01",
+   "resultat_obs_elab": 998.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1979-06-01",
+   "resultat_obs_elab": 578.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1979-07-01",
+   "resultat_obs_elab": 489.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1979-08-01",
+   "resultat_obs_elab": 477.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1979-09-01",
+   "resultat_obs_elab": 533.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1979-10-01",
+   "resultat_obs_elab": 11523.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1979-11-01",
+   "resultat_obs_elab": 2814.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1979-12-01",
+   "resultat_obs_elab": 1700.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1980-01-01",
+   "resultat_obs_elab": 1874.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1980-02-01",
+   "resultat_obs_elab": 1412.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1980-03-01",
+   "resultat_obs_elab": 1793.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1980-04-01",
+   "resultat_obs_elab": 2835.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1980-05-01",
+   "resultat_obs_elab": 1626.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1980-06-01",
+   "resultat_obs_elab": 870.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1980-07-01",
+   "resultat_obs_elab": 643.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1980-08-01",
+   "resultat_obs_elab": 580.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1980-09-01",
+   "resultat_obs_elab": 535.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1980-10-01",
+   "resultat_obs_elab": 613.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1980-11-01",
+   "resultat_obs_elab": 843.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1980-12-01",
+   "resultat_obs_elab": 682.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1981-01-01",
+   "resultat_obs_elab": 829.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1981-02-01",
+   "resultat_obs_elab": 688.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1981-03-01",
+   "resultat_obs_elab": 1114.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1981-04-01",
+   "resultat_obs_elab": 1767.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1981-05-01",
+   "resultat_obs_elab": 1017.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1981-06-01",
+   "resultat_obs_elab": 715.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1981-07-01",
+   "resultat_obs_elab": 415.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1981-08-01",
+   "resultat_obs_elab": 405.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1981-09-01",
+   "resultat_obs_elab": 577.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1981-10-01",
+   "resultat_obs_elab": 923.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1981-11-01",
+   "resultat_obs_elab": 512.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1981-12-01",
+   "resultat_obs_elab": 1850.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1982-01-01",
+   "resultat_obs_elab": 1237.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1982-02-01",
+   "resultat_obs_elab": 903.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1982-03-01",
+   "resultat_obs_elab": 918.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1982-04-01",
+   "resultat_obs_elab": 1040.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1982-05-01",
+   "resultat_obs_elab": 515.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1982-06-01",
+   "resultat_obs_elab": 592.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1982-07-01",
+   "resultat_obs_elab": 587.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1982-08-01",
+   "resultat_obs_elab": 706.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1982-09-01",
+   "resultat_obs_elab": 500.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1982-10-01",
+   "resultat_obs_elab": 632.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1982-11-01",
+   "resultat_obs_elab": 1939.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1982-12-01",
+   "resultat_obs_elab": 1931.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1983-01-01",
+   "resultat_obs_elab": 964.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1983-02-01",
+   "resultat_obs_elab": 1209.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1983-03-01",
+   "resultat_obs_elab": 1683.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1983-04-01",
+   "resultat_obs_elab": 1478.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1983-05-01",
+   "resultat_obs_elab": 950.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1983-06-01",
+   "resultat_obs_elab": 628.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1983-07-01",
+   "resultat_obs_elab": 375.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1983-08-01",
+   "resultat_obs_elab": 467.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1983-09-01",
+   "resultat_obs_elab": 470.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1983-10-01",
+   "resultat_obs_elab": 719.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1983-11-01",
+   "resultat_obs_elab": 607.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1983-12-01",
+   "resultat_obs_elab": 1074.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1984-01-01",
+   "resultat_obs_elab": 785.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1984-02-01",
+   "resultat_obs_elab": 1076.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1984-03-01",
+   "resultat_obs_elab": 868.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1984-04-01",
+   "resultat_obs_elab": 990.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1984-05-01",
+   "resultat_obs_elab": 947.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1984-06-01",
+   "resultat_obs_elab": 655.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1984-07-01",
+   "resultat_obs_elab": 350.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1984-08-01",
+   "resultat_obs_elab": 431.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1984-09-01",
+   "resultat_obs_elab": 415.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1984-10-01",
+   "resultat_obs_elab": 430.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1984-11-01",
+   "resultat_obs_elab": 1949.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1984-12-01",
+   "resultat_obs_elab": 4892.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1985-01-01",
+   "resultat_obs_elab": 1371.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1985-03-01",
+   "resultat_obs_elab": 2905.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1985-04-01",
+   "resultat_obs_elab": 1210.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1985-05-01",
+   "resultat_obs_elab": 1592.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1985-06-01",
+   "resultat_obs_elab": 856.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1985-07-01",
+   "resultat_obs_elab": 544.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1985-08-01",
+   "resultat_obs_elab": 587.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1985-09-01",
+   "resultat_obs_elab": 464.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1985-10-01",
+   "resultat_obs_elab": 912.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1985-11-01",
+   "resultat_obs_elab": 659.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1985-12-01",
+   "resultat_obs_elab": 1503.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1986-01-01",
+   "resultat_obs_elab": 2581.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1986-02-01",
+   "resultat_obs_elab": 7049.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1986-03-01",
+   "resultat_obs_elab": 2604.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1986-04-01",
+   "resultat_obs_elab": 3737.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1986-05-01",
+   "resultat_obs_elab": 1977.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1986-06-01",
+   "resultat_obs_elab": 866.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1986-07-01",
+   "resultat_obs_elab": 590.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1986-08-01",
+   "resultat_obs_elab": 530.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1986-09-01",
+   "resultat_obs_elab": 1210.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1986-10-01",
+   "resultat_obs_elab": 3985.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1986-11-01",
+   "resultat_obs_elab": 2792.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1986-12-01",
+   "resultat_obs_elab": 3725.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1987-01-01",
+   "resultat_obs_elab": 3199.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1987-02-01",
+   "resultat_obs_elab": 8938.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1987-03-01",
+   "resultat_obs_elab": 3526.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1987-04-01",
+   "resultat_obs_elab": 3678.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1987-05-01",
+   "resultat_obs_elab": 1527.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1987-06-01",
+   "resultat_obs_elab": 1423.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1987-07-01",
+   "resultat_obs_elab": 1458.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1987-08-01",
+   "resultat_obs_elab": 2632.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1987-09-01",
+   "resultat_obs_elab": 1376.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1987-10-01",
+   "resultat_obs_elab": 4506.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1987-11-01",
+   "resultat_obs_elab": 6156.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1987-12-01",
+   "resultat_obs_elab": 5699.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1988-01-01",
+   "resultat_obs_elab": 7240.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1988-02-01",
+   "resultat_obs_elab": 3531.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1988-03-01",
+   "resultat_obs_elab": 1765.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1988-04-01",
+   "resultat_obs_elab": 2272.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1988-05-01",
+   "resultat_obs_elab": 1756.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1988-06-01",
+   "resultat_obs_elab": 1043.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1988-07-01",
+   "resultat_obs_elab": 618.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1988-08-01",
+   "resultat_obs_elab": 653.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1988-09-01",
+   "resultat_obs_elab": 600.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1988-10-01",
+   "resultat_obs_elab": 7490.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1988-11-01",
+   "resultat_obs_elab": 2335.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1988-12-01",
+   "resultat_obs_elab": 1646.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1989-01-01",
+   "resultat_obs_elab": 2184.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1989-02-01",
+   "resultat_obs_elab": 1775.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1989-03-01",
+   "resultat_obs_elab": 1589.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1989-04-01",
+   "resultat_obs_elab": 2113.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1989-05-01",
+   "resultat_obs_elab": 1226.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1989-06-01",
+   "resultat_obs_elab": 841.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1989-07-01",
+   "resultat_obs_elab": 620.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1989-08-01",
+   "resultat_obs_elab": 603.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1989-09-01",
+   "resultat_obs_elab": 580.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1989-10-01",
+   "resultat_obs_elab": 915.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1989-11-01",
+   "resultat_obs_elab": 1015.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1989-12-01",
+   "resultat_obs_elab": 999.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1990-01-01",
+   "resultat_obs_elab": 999.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1990-02-01",
+   "resultat_obs_elab": 1649.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1990-03-01",
+   "resultat_obs_elab": 1008.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1990-04-01",
+   "resultat_obs_elab": 1090.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1990-05-01",
+   "resultat_obs_elab": 922.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1990-06-01",
+   "resultat_obs_elab": 686.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1990-07-01",
+   "resultat_obs_elab": 495.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1990-08-01",
+   "resultat_obs_elab": 530.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1990-09-01",
+   "resultat_obs_elab": 579.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1990-10-01",
+   "resultat_obs_elab": 3918.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1990-11-01",
+   "resultat_obs_elab": 1659.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1990-12-01",
+   "resultat_obs_elab": 1893.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1991-01-01",
+   "resultat_obs_elab": 1402.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1991-02-01",
+   "resultat_obs_elab": 800.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1991-03-01",
+   "resultat_obs_elab": 1986.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1991-06-01",
+   "resultat_obs_elab": 1108.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1991-09-01",
+   "resultat_obs_elab": 927.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1991-10-01",
+   "resultat_obs_elab": 1455.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1991-11-01",
+   "resultat_obs_elab": 1084.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1991-12-01",
+   "resultat_obs_elab": 970.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1992-01-01",
+   "resultat_obs_elab": 916.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1992-02-01",
+   "resultat_obs_elab": 1058.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1992-03-01",
+   "resultat_obs_elab": 1138.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1992-04-01",
+   "resultat_obs_elab": 912.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1992-05-01",
+   "resultat_obs_elab": 1927.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1992-06-01",
+   "resultat_obs_elab": 3435.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1992-07-01",
+   "resultat_obs_elab": 3076.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1992-08-01",
+   "resultat_obs_elab": 1315.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1992-09-01",
+   "resultat_obs_elab": 1334.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1992-12-01",
+   "resultat_obs_elab": 987.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1993-01-01",
+   "resultat_obs_elab": 881.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1993-02-01",
+   "resultat_obs_elab": 784.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1993-03-01",
+   "resultat_obs_elab": 1030.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1993-04-01",
+   "resultat_obs_elab": 2463.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1993-05-01",
+   "resultat_obs_elab": 2695.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1993-06-01",
+   "resultat_obs_elab": 2014.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1993-07-01",
+   "resultat_obs_elab": 799.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1993-08-01",
+   "resultat_obs_elab": 800.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1993-09-01",
+   "resultat_obs_elab": 1256.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1993-10-01",
+   "resultat_obs_elab": 1227.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1993-11-01",
+   "resultat_obs_elab": 2849.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1993-12-01",
+   "resultat_obs_elab": 1894.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1994-01-01",
+   "resultat_obs_elab": 3138.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1994-02-01",
+   "resultat_obs_elab": 5631.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1994-03-01",
+   "resultat_obs_elab": 2541.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1994-04-01",
+   "resultat_obs_elab": 1709.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1994-05-01",
+   "resultat_obs_elab": 1110.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1994-06-01",
+   "resultat_obs_elab": 857.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1994-07-01",
+   "resultat_obs_elab": 747.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1994-08-01",
+   "resultat_obs_elab": 1041.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1994-09-01",
+   "resultat_obs_elab": 3179.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1994-10-01",
+   "resultat_obs_elab": 6968.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1994-11-01",
+   "resultat_obs_elab": 7127.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1994-12-01",
+   "resultat_obs_elab": 2558.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1995-01-01",
+   "resultat_obs_elab": 2842.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1995-02-01",
+   "resultat_obs_elab": 1635.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1995-03-01",
+   "resultat_obs_elab": 1131.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1995-04-01",
+   "resultat_obs_elab": 1697.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1995-05-01",
+   "resultat_obs_elab": 707.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1995-06-01",
+   "resultat_obs_elab": 392.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1995-07-01",
+   "resultat_obs_elab": 297.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1995-08-01",
+   "resultat_obs_elab": 347.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1995-09-01",
+   "resultat_obs_elab": 2602.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1995-10-01",
+   "resultat_obs_elab": 4234.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1995-11-01",
+   "resultat_obs_elab": 3539.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1995-12-01",
+   "resultat_obs_elab": 5040.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1996-01-01",
+   "resultat_obs_elab": 13980.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1996-02-01",
+   "resultat_obs_elab": 8060.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1996-03-01",
+   "resultat_obs_elab": 6266.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1996-04-01",
+   "resultat_obs_elab": 3461.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1996-05-01",
+   "resultat_obs_elab": 2247.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1996-06-01",
+   "resultat_obs_elab": 1103.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1996-07-01",
+   "resultat_obs_elab": 586.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1996-08-01",
+   "resultat_obs_elab": 844.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1996-09-01",
+   "resultat_obs_elab": 975.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1996-10-01",
+   "resultat_obs_elab": 825.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1996-11-01",
+   "resultat_obs_elab": 5509.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1996-12-01",
+   "resultat_obs_elab": 8951.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1997-01-01",
+   "resultat_obs_elab": 12941.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1997-02-01",
+   "resultat_obs_elab": 4090.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1997-03-01",
+   "resultat_obs_elab": 2307.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1997-04-01",
+   "resultat_obs_elab": 1717.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1997-05-01",
+   "resultat_obs_elab": 1046.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1997-06-01",
+   "resultat_obs_elab": 1143.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1997-07-01",
+   "resultat_obs_elab": 596.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1997-08-01",
+   "resultat_obs_elab": 513.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1997-09-01",
+   "resultat_obs_elab": 364.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1997-10-01",
+   "resultat_obs_elab": 574.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1997-11-01",
+   "resultat_obs_elab": 536.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1997-12-01",
+   "resultat_obs_elab": 1461.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1998-01-01",
+   "resultat_obs_elab": 3229.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1998-02-01",
+   "resultat_obs_elab": 1487.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1998-03-01",
+   "resultat_obs_elab": 1275.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1998-04-01",
+   "resultat_obs_elab": 1837.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1998-05-01",
+   "resultat_obs_elab": 5081.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1998-06-01",
+   "resultat_obs_elab": 3500.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1998-07-01",
+   "resultat_obs_elab": 810.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1998-08-01",
+   "resultat_obs_elab": 556.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1998-09-01",
+   "resultat_obs_elab": 1722.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1998-10-01",
+   "resultat_obs_elab": 947.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1998-11-01",
+   "resultat_obs_elab": 898.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1998-12-01",
+   "resultat_obs_elab": 926.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1999-01-01",
+   "resultat_obs_elab": 3615.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1999-02-01",
+   "resultat_obs_elab": 1653.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1999-03-01",
+   "resultat_obs_elab": 1605.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1999-04-01",
+   "resultat_obs_elab": 1339.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1999-05-01",
+   "resultat_obs_elab": 2023.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1999-06-01",
+   "resultat_obs_elab": 944.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1999-07-01",
+   "resultat_obs_elab": 646.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1999-08-01",
+   "resultat_obs_elab": 955.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1999-09-01",
+   "resultat_obs_elab": 1519.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1999-10-01",
+   "resultat_obs_elab": 5265.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1999-11-01",
+   "resultat_obs_elab": 4838.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "1999-12-01",
+   "resultat_obs_elab": 2342.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2000-01-01",
+   "resultat_obs_elab": 1945.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2000-02-01",
+   "resultat_obs_elab": 1877.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2000-03-01",
+   "resultat_obs_elab": 1389.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2000-04-01",
+   "resultat_obs_elab": 1642.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2000-05-01",
+   "resultat_obs_elab": 1453.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2000-06-01",
+   "resultat_obs_elab": 1055.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2000-07-01",
+   "resultat_obs_elab": 762.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2000-08-01",
+   "resultat_obs_elab": 634.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2000-09-01",
+   "resultat_obs_elab": 1012.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2000-10-01",
+   "resultat_obs_elab": 1587.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2000-11-01",
+   "resultat_obs_elab": 2693.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2000-12-01",
+   "resultat_obs_elab": 4331.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2001-01-01",
+   "resultat_obs_elab": 6044.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2001-02-01",
+   "resultat_obs_elab": 4449.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2001-03-01",
+   "resultat_obs_elab": 6434.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2001-04-01",
+   "resultat_obs_elab": 2935.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2001-05-01",
+   "resultat_obs_elab": 2283.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2001-06-01",
+   "resultat_obs_elab": 1176.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2001-07-01",
+   "resultat_obs_elab": 1464.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2001-08-01",
+   "resultat_obs_elab": 888.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2001-09-01",
+   "resultat_obs_elab": 1099.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2001-10-01",
+   "resultat_obs_elab": 5194.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2001-11-01",
+   "resultat_obs_elab": 1918.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2001-12-01",
+   "resultat_obs_elab": 1490.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2002-01-01",
+   "resultat_obs_elab": 1694.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2002-02-01",
+   "resultat_obs_elab": 3513.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2002-03-01",
+   "resultat_obs_elab": 3421.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2002-04-01",
+   "resultat_obs_elab": 1999.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2002-05-01",
+   "resultat_obs_elab": 1994.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2002-06-01",
+   "resultat_obs_elab": 1921.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2002-07-01",
+   "resultat_obs_elab": 968.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2002-08-01",
+   "resultat_obs_elab": 1473.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2002-09-01",
+   "resultat_obs_elab": 8013.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2002-10-01",
+   "resultat_obs_elab": 2787.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2002-11-01",
+   "resultat_obs_elab": 5683.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2002-12-01",
+   "resultat_obs_elab": 5710.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2003-01-01",
+   "resultat_obs_elab": 3897.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2003-02-01",
+   "resultat_obs_elab": 2707.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2003-03-01",
+   "resultat_obs_elab": 2395.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2003-04-01",
+   "resultat_obs_elab": 2694.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2003-05-01",
+   "resultat_obs_elab": 1626.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2003-06-01",
+   "resultat_obs_elab": 980.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2003-07-01",
+   "resultat_obs_elab": 620.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2003-08-01",
+   "resultat_obs_elab": 572.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2003-09-01",
+   "resultat_obs_elab": 2238.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2003-10-01",
+   "resultat_obs_elab": 1605.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2003-11-01",
+   "resultat_obs_elab": 5972.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2003-12-01",
+   "resultat_obs_elab": 10543.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2004-01-01",
+   "resultat_obs_elab": 3484.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2004-02-01",
+   "resultat_obs_elab": 3508.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2004-03-01",
+   "resultat_obs_elab": 3081.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2004-04-01",
+   "resultat_obs_elab": 2592.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2004-05-01",
+   "resultat_obs_elab": 1721.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2004-06-01",
+   "resultat_obs_elab": 869.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2004-07-01",
+   "resultat_obs_elab": 309.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2004-08-01",
+   "resultat_obs_elab": 601.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2004-09-01",
+   "resultat_obs_elab": 262.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2004-10-01",
+   "resultat_obs_elab": 828.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2004-11-01",
+   "resultat_obs_elab": 4783.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2004-12-01",
+   "resultat_obs_elab": 2698.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2005-01-01",
+   "resultat_obs_elab": 1655.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2005-02-01",
+   "resultat_obs_elab": 1599.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2005-03-01",
+   "resultat_obs_elab": 1654.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2005-04-01",
+   "resultat_obs_elab": 1515.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2005-05-01",
+   "resultat_obs_elab": 1215.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2005-06-01",
+   "resultat_obs_elab": 812.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2005-07-01",
+   "resultat_obs_elab": 466.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2005-08-01",
+   "resultat_obs_elab": 459.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2005-09-01",
+   "resultat_obs_elab": 8130.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2005-10-01",
+   "resultat_obs_elab": 2323.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2005-11-01",
+   "resultat_obs_elab": 5998.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2005-12-01",
+   "resultat_obs_elab": 2514.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2006-01-01",
+   "resultat_obs_elab": 3562.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2006-02-01",
+   "resultat_obs_elab": 3564.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2006-03-01",
+   "resultat_obs_elab": 2023.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2006-04-01",
+   "resultat_obs_elab": 1478.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2006-05-01",
+   "resultat_obs_elab": 1061.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2006-06-01",
+   "resultat_obs_elab": 917.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2006-07-01",
+   "resultat_obs_elab": 689.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2006-08-01",
+   "resultat_obs_elab": 684.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2006-09-01",
+   "resultat_obs_elab": 1090.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2006-10-01",
+   "resultat_obs_elab": 1246.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2006-11-01",
+   "resultat_obs_elab": 2034.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2006-12-01",
+   "resultat_obs_elab": 1869.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2008-04-01",
+   "resultat_obs_elab": 1679.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2008-05-01",
+   "resultat_obs_elab": 2300.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2008-06-01",
+   "resultat_obs_elab": 2774.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2008-07-01",
+   "resultat_obs_elab": 988.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2008-08-01",
+   "resultat_obs_elab": 585.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2008-09-01",
+   "resultat_obs_elab": 677.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2008-10-01",
+   "resultat_obs_elab": 1686.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2008-11-01",
+   "resultat_obs_elab": 3991.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2008-12-01",
+   "resultat_obs_elab": 5675.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2009-01-01",
+   "resultat_obs_elab": 6456.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2009-02-01",
+   "resultat_obs_elab": 8891.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2009-03-01",
+   "resultat_obs_elab": 3118.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2009-04-01",
+   "resultat_obs_elab": 4978.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2009-05-01",
+   "resultat_obs_elab": 2647.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2009-06-01",
+   "resultat_obs_elab": 1914.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2009-07-01",
+   "resultat_obs_elab": 768.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2009-08-01",
+   "resultat_obs_elab": 613.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2009-09-01",
+   "resultat_obs_elab": 724.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2009-10-01",
+   "resultat_obs_elab": 1457.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2009-11-01",
+   "resultat_obs_elab": 1048.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2009-12-01",
+   "resultat_obs_elab": 2119.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2010-01-01",
+   "resultat_obs_elab": 3571.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2010-02-01",
+   "resultat_obs_elab": 5317.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2010-03-01",
+   "resultat_obs_elab": 4900.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2010-04-01",
+   "resultat_obs_elab": 4632.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2010-05-01",
+   "resultat_obs_elab": 3290.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2010-06-01",
+   "resultat_obs_elab": 1516.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2010-07-01",
+   "resultat_obs_elab": 694.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2010-08-01",
+   "resultat_obs_elab": 618.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2010-09-01",
+   "resultat_obs_elab": 3162.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2010-10-01",
+   "resultat_obs_elab": 1955.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2010-11-01",
+   "resultat_obs_elab": 5552.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2010-12-01",
+   "resultat_obs_elab": 5232.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2011-01-01",
+   "resultat_obs_elab": 3521.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2011-02-01",
+   "resultat_obs_elab": 2498.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2011-03-01",
+   "resultat_obs_elab": 6593.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2011-04-01",
+   "resultat_obs_elab": 3165.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2011-05-01",
+   "resultat_obs_elab": 1460.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2011-06-01",
+   "resultat_obs_elab": 1401.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2011-07-01",
+   "resultat_obs_elab": 1118.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2011-08-01",
+   "resultat_obs_elab": 916.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2011-09-01",
+   "resultat_obs_elab": 761.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2011-10-01",
+   "resultat_obs_elab": 809.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2011-11-01",
+   "resultat_obs_elab": 6655.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2011-12-01",
+   "resultat_obs_elab": 1855.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2012-01-01",
+   "resultat_obs_elab": 1553.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2012-02-01",
+   "resultat_obs_elab": 1615.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2012-03-01",
+   "resultat_obs_elab": 1312.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2012-04-01",
+   "resultat_obs_elab": 1557.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2012-05-01",
+   "resultat_obs_elab": 1388.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2012-06-01",
+   "resultat_obs_elab": 932.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2012-07-01",
+   "resultat_obs_elab": 784.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2012-08-01",
+   "resultat_obs_elab": 880.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2012-09-01",
+   "resultat_obs_elab": 862.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2012-10-01",
+   "resultat_obs_elab": 1010.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2012-11-01",
+   "resultat_obs_elab": 1494.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2012-12-01",
+   "resultat_obs_elab": 1446.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2013-01-01",
+   "resultat_obs_elab": 1796.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2013-02-01",
+   "resultat_obs_elab": 1657.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2013-03-01",
+   "resultat_obs_elab": 5381.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2013-04-01",
+   "resultat_obs_elab": 3833.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2013-05-01",
+   "resultat_obs_elab": 4155.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2013-06-01",
+   "resultat_obs_elab": 2291.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2013-07-01",
+   "resultat_obs_elab": 1328.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2013-08-01",
+   "resultat_obs_elab": 909.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2013-09-01",
+   "resultat_obs_elab": 1036.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2013-10-01",
+   "resultat_obs_elab": 1155.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2013-11-01",
+   "resultat_obs_elab": 1413.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2013-12-01",
+   "resultat_obs_elab": 1515.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2014-01-01",
+   "resultat_obs_elab": 3810.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2014-02-01",
+   "resultat_obs_elab": 5649.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2014-03-01",
+   "resultat_obs_elab": 2356.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2014-04-01",
+   "resultat_obs_elab": 1501.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2014-05-01",
+   "resultat_obs_elab": 1134.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2014-06-01",
+   "resultat_obs_elab": 871.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2014-07-01",
+   "resultat_obs_elab": 935.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2014-08-01",
+   "resultat_obs_elab": 600.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2014-09-01",
+   "resultat_obs_elab": 2405.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2014-10-01",
+   "resultat_obs_elab": 5344.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2014-11-01",
+   "resultat_obs_elab": 7721.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2014-12-01",
+   "resultat_obs_elab": 6163.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2015-01-01",
+   "resultat_obs_elab": 5202.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2015-02-01",
+   "resultat_obs_elab": 3702.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2015-03-01",
+   "resultat_obs_elab": 3505.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2015-04-01",
+   "resultat_obs_elab": 4400.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2015-05-01",
+   "resultat_obs_elab": 3141.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2015-06-01",
+   "resultat_obs_elab": 1912.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2015-07-01",
+   "resultat_obs_elab": 797.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2015-08-01",
+   "resultat_obs_elab": 1833.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2015-09-01",
+   "resultat_obs_elab": 1381.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2015-10-01",
+   "resultat_obs_elab": 2859.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2015-11-01",
+   "resultat_obs_elab": 2686.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2015-12-01",
+   "resultat_obs_elab": 1742.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2016-01-01",
+   "resultat_obs_elab": 2698.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2016-02-01",
+   "resultat_obs_elab": 2395.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2016-03-01",
+   "resultat_obs_elab": 1999.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2016-04-01",
+   "resultat_obs_elab": 1807.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2016-05-01",
+   "resultat_obs_elab": 1243.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2016-06-01",
+   "resultat_obs_elab": 825.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2016-07-01",
+   "resultat_obs_elab": 517.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2016-08-01",
+   "resultat_obs_elab": 371.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2016-09-01",
+   "resultat_obs_elab": 853.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2016-10-01",
+   "resultat_obs_elab": 2949.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2016-11-01",
+   "resultat_obs_elab": 3350.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2016-12-01",
+   "resultat_obs_elab": 2711.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2017-01-01",
+   "resultat_obs_elab": 2055.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2017-02-01",
+   "resultat_obs_elab": 2404.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2017-03-01",
+   "resultat_obs_elab": 2694.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2017-04-01",
+   "resultat_obs_elab": 2417.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2017-05-01",
+   "resultat_obs_elab": 1775.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2017-06-01",
+   "resultat_obs_elab": 903.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2017-07-01",
+   "resultat_obs_elab": 526.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2017-08-01",
+   "resultat_obs_elab": 396.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2017-09-01",
+   "resultat_obs_elab": 390.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2017-10-01",
+   "resultat_obs_elab": 531.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2017-11-01",
+   "resultat_obs_elab": 653.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2017-12-01",
+   "resultat_obs_elab": 682.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2018-01-01",
+   "resultat_obs_elab": 2823.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2018-02-01",
+   "resultat_obs_elab": 2731.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2018-03-01",
+   "resultat_obs_elab": 3986.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2018-04-01",
+   "resultat_obs_elab": 4047.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2018-05-01",
+   "resultat_obs_elab": 3078.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2018-06-01",
+   "resultat_obs_elab": 1915.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2018-07-01",
+   "resultat_obs_elab": 748.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2018-08-01",
+   "resultat_obs_elab": 816.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2018-09-01",
+   "resultat_obs_elab": 737.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2018-10-01",
+   "resultat_obs_elab": 1542.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2018-11-01",
+   "resultat_obs_elab": 10788.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2018-12-01",
+   "resultat_obs_elab": 5684.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2019-01-01",
+   "resultat_obs_elab": 2784.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2019-02-01",
+   "resultat_obs_elab": 2670.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2019-03-01",
+   "resultat_obs_elab": 1747.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2019-04-01",
+   "resultat_obs_elab": 1775.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2019-05-01",
+   "resultat_obs_elab": 1317.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2019-06-01",
+   "resultat_obs_elab": 791.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2019-07-01",
+   "resultat_obs_elab": 576.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2019-08-01",
+   "resultat_obs_elab": 527.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2019-09-01",
+   "resultat_obs_elab": 543.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2019-10-01",
+   "resultat_obs_elab": 1004.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2019-11-01",
+   "resultat_obs_elab": 3135.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2019-12-01",
+   "resultat_obs_elab": 4287.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2020-01-01",
+   "resultat_obs_elab": 2883.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2020-02-01",
+   "resultat_obs_elab": 2350.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2020-03-01",
+   "resultat_obs_elab": 1935.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2020-04-01",
+   "resultat_obs_elab": 1897.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2020-05-01",
+   "resultat_obs_elab": 1738.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2020-06-01",
+   "resultat_obs_elab": 855.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2020-07-01",
+   "resultat_obs_elab": 586.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2020-08-01",
+   "resultat_obs_elab": 546.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2020-09-01",
+   "resultat_obs_elab": 1092.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2020-10-01",
+   "resultat_obs_elab": 923.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2020-11-01",
+   "resultat_obs_elab": 946.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2020-12-01",
+   "resultat_obs_elab": 2178.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2021-01-01",
+   "resultat_obs_elab": 1420.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2021-02-01",
+   "resultat_obs_elab": 1895.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2021-03-01",
+   "resultat_obs_elab": 1584.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2021-04-01",
+   "resultat_obs_elab": 1333.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2021-05-01",
+   "resultat_obs_elab": 1747.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2021-06-01",
+   "resultat_obs_elab": 808.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2021-07-01",
+   "resultat_obs_elab": 642.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2021-08-01",
+   "resultat_obs_elab": 652.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2021-09-01",
+   "resultat_obs_elab": 2589.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2021-10-01",
+   "resultat_obs_elab": 3933.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2021-11-01",
+   "resultat_obs_elab": 3314.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2021-12-01",
+   "resultat_obs_elab": 1719.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2022-01-01",
+   "resultat_obs_elab": 1405.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2022-02-01",
+   "resultat_obs_elab": 1276.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2022-03-01",
+   "resultat_obs_elab": 1585.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2022-04-01",
+   "resultat_obs_elab": 1179.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2022-05-01",
+   "resultat_obs_elab": 732.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2022-06-01",
+   "resultat_obs_elab": 439.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2022-07-01",
+   "resultat_obs_elab": 488.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2022-08-01",
+   "resultat_obs_elab": 522.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2022-09-01",
+   "resultat_obs_elab": 2895.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2022-10-01",
+   "resultat_obs_elab": 897.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2022-11-01",
+   "resultat_obs_elab": 1808.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2022-12-01",
+   "resultat_obs_elab": 4966.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2023-01-01",
+   "resultat_obs_elab": 2406.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2023-02-01",
+   "resultat_obs_elab": 1480.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2023-03-01",
+   "resultat_obs_elab": 1252.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2023-04-01",
+   "resultat_obs_elab": 920.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2023-05-01",
+   "resultat_obs_elab": 1104.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2023-06-01",
+   "resultat_obs_elab": 1219.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2023-07-01",
+   "resultat_obs_elab": 489.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2023-08-01",
+   "resultat_obs_elab": 391.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2023-09-01",
+   "resultat_obs_elab": 500.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2023-10-01",
+   "resultat_obs_elab": 1213.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2023-11-01",
+   "resultat_obs_elab": 1001.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2023-12-01",
+   "resultat_obs_elab": 1147.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2024-01-01",
+   "resultat_obs_elab": 1045.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2024-02-01",
+   "resultat_obs_elab": 1327.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2024-03-01",
+   "resultat_obs_elab": 6497.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2024-04-01",
+   "resultat_obs_elab": 3135.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2024-05-01",
+   "resultat_obs_elab": 2667.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2024-06-01",
+   "resultat_obs_elab": 903.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2024-07-01",
+   "resultat_obs_elab": null
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2024-08-01",
+   "resultat_obs_elab": null
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2024-09-01",
+   "resultat_obs_elab": null
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2024-10-01",
+   "resultat_obs_elab": null
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2024-11-01",
+   "resultat_obs_elab": null
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2024-12-01",
+   "resultat_obs_elab": null
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2025-01-01",
+   "resultat_obs_elab": null
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2025-02-01",
+   "resultat_obs_elab": 5986.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2025-03-01",
+   "resultat_obs_elab": 5328.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2025-04-01",
+   "resultat_obs_elab": 3005.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2025-05-01",
+   "resultat_obs_elab": 2557.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2025-06-01",
+   "resultat_obs_elab": 1642.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2025-07-01",
+   "resultat_obs_elab": 991.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2025-08-01",
+   "resultat_obs_elab": 524.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2025-09-01",
+   "resultat_obs_elab": 793.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2025-10-01",
+   "resultat_obs_elab": 834.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2025-11-01",
+   "resultat_obs_elab": 1173.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2025-12-01",
+   "resultat_obs_elab": 4012.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2026-01-01",
+   "resultat_obs_elab": 4763.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2026-02-01",
+   "resultat_obs_elab": 8417.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2026-03-01",
+   "resultat_obs_elab": 7210.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2026-04-01",
+   "resultat_obs_elab": 3579.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2026-05-01",
+   "resultat_obs_elab": 4627.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2026-06-01",
+   "resultat_obs_elab": 1694.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2026-07-01",
+   "resultat_obs_elab": 1056.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2026-08-01",
+   "resultat_obs_elab": 1120.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2026-09-01",
+   "resultat_obs_elab": 771.0
+  },
+  {
+   "code_station": "Y351402001",
+   "date_obs_elab": "2026-10-01",
+   "resultat_obs_elab": 7020.0
+  }
+ ]
+}

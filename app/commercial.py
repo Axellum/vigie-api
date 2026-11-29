@@ -450,6 +450,37 @@ COMMERCIAL_USE: dict[str, CommercialUse] = {
             "2026-11-29",
         ),
         CommercialUse(
+            "georisques",
+            "allowed",
+            "Licence Ouverte 2.0 (Etalab), as the terms of use of Géorisques state it (CGU, « Propriété intellectuelle », read on 2026-11-29): "
+            "the public data the service delivers are under the Licence Ouverte V2.0, which allows reuse, commercial included, with their "
+            "author and the date of their last update named. Data the State does not own are marked by Géorisques and need their owner's "
+            "leave: none is marked in the answers Vigie reads (read on 2026-11-29). The Seveso counts and distances are Vigie's.",
+            (
+                "https://www.georisques.gouv.fr/cgu",
+                "https://www.georisques.gouv.fr/mentions-legales",
+                "https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
+            ),
+            "2026-11-29",
+        ),
+        CommercialUse(
+            "hubeau_hydrometry",
+            "allowed",
+            "Licence Ouverte (Etalab), as the terms of use of Hub'Eau state it (read on 2026-11-29): reuse free, commercial included, with the "
+            "author of the dataset named. No quota is published; the terms ask to filter and compress the requests. The trend and the month mean "
+            "are Vigie's.",
+            ("https://hubeau.eaufrance.fr/page/conditions-generales", "https://www.etalab.gouv.fr/licence-ouverte-open-licence/"),
+            "2026-11-29",
+        ),
+        CommercialUse(
+            "hubeau_piezometry",
+            "allowed",
+            "Licence Ouverte (Etalab), as the terms of use of Hub'Eau state it (read on 2026-11-29): reuse free, commercial included, with the "
+            "author of the dataset named. The level of the season is Vigie's.",
+            ("https://hubeau.eaufrance.fr/page/conditions-generales", "https://www.etalab.gouv.fr/licence-ouverte-open-licence/"),
+            "2026-11-29",
+        ),
+        CommercialUse(
             "meteofrance_ensemble",
             "allowed",
             "Licence Ouverte 2.0 (Etalab): the licence document of each of the two APIs on Météo-France's portal (PE-AROME and PE-ARPEGE, "
