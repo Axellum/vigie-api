@@ -6,6 +6,11 @@ The public server answers ``/v1/points`` 3 times a minute and 30 times an hour f
 every card of Home Assistant: a cell is kept as long as a point's forecast (15 minutes); the cells the screens ask meanwhile go
 in one request of 40 at most, one request every ``GAP_S`` seconds and ``PER_HOUR`` an hour at most (some room left for another
 client of the house); a 429 waits for its ``Retry-After``. A screen that asks too soon gets what is kept and the seconds to wait.
+
+What was read is kept on disk too (``kept.py``, ``.storage/vigie.towns.<digest of the address>``) with the time it was read, and
+read back at the first request after a restart: a cell within its 15 minutes answers without a request; one past them but read
+less than ``KEPT_S`` ago is served at once and read again in the background, and the card, told to ask again in a few seconds,
+then gets the new one. A cell the reader never read waits for the request, as before.
 """
 
 from __future__ import annotations
@@ -13,13 +18,14 @@ from __future__ import annotations
 import asyncio
 import time
 from collections import deque
-from collections.abc import Callable
+from collections.abc import Callable, Coroutine
 from typing import Any
 
 from homeassistant.core import HomeAssistant, callback
 
 from .api import VigieClient, VigieError, VigieRateLimitedError
 from .const import DOMAIN
+from .kept import Kept, towns_key
 
 DATA_TOWNS = f"{DOMAIN}_towns_readers"
 GRID_DEG = 0.05  # the API's weather grid (vigie-web `WEATHER_GRID_DEG`): two towns of a cell share one reading
@@ -86,9 +92,22 @@ def town_weather(place: Any) -> dict[str, Any] | None:
 class TownsReader:
     """The towns' weather of one instance, for every screen of Home Assistant."""
 
-    def __init__(self, client: VigieClient, clock: Callable[[], float] = time.monotonic) -> None:
+    def __init__(
+        self,
+        client: VigieClient,
+        clock: Callable[[], float] = time.monotonic,
+        *,
+        kept: Kept | None = None,
+        spawn: Callable[[Coroutine[Any, Any, None]], Any] | None = None,
+        wall: Callable[[], float] = time.time,
+    ) -> None:
         self._client = client
         self._clock = clock
+        self._wall = wall  # the time of the disk, where a monotonic clock means nothing after a restart
+        self._kept = kept
+        self._loaded = kept is None
+        self._spawn = spawn  # without it (the unit tests), a cell past its time always waits for its request
+        self._again: Any = None  # the read in the background, while it runs
         self._cells: dict[tuple[float, float], tuple[float, dict[str, Any] | None, float]] = {}  # cell: read at, weather, asked at
         self._sent: deque[float] = deque()  # the requests of the last hour
         self._not_before = 0.0
@@ -125,13 +144,20 @@ class TownsReader:
         again and the pace allows it; ``paused``: one is missing or old and the hour's share is used up."""
         cells = list(dict.fromkeys(cell_of(lat, lon) for lat, lon in positions))[:PER_REQUEST]
         async with self._lock:
+            if not self._loaded:
+                await self._load()
             now = self._clock()
             for cell in cells:
                 read_at, weather, _ = self._cells.get(cell, (-1e9, None, now))
                 self._cells[cell] = (read_at, weather, now)
             due = [cell for cell in cells if self._due_in(cell, now) <= 0]
             if due and self._wait(now) == 0:
-                await self._fetch(due, now)
+                if self._spawn is not None and all(self._cells[cell][1] is not None for cell in due):
+                    # Every one of them has a reading, only older than its time: served now, read again behind.
+                    if self._again is None or self._again.done():
+                        self._again = self._spawn(self._read_again(due))
+                else:
+                    await self._fetch(due, now)
             now = self._clock()
             self._forget(now)
             soonest = min(self._due_in(cell, now) for cell in cells)
@@ -141,6 +167,46 @@ class TownsReader:
             "attribution": self.attribution,
             "retry_s": max(1, round(max(soonest, wait))),
             "paused": soonest <= 0 and len(self._sent) >= PER_HOUR,
+        }
+
+    async def _read_again(self, cells: list[tuple[float, float]]) -> None:
+        async with self._lock:
+            now = self._clock()
+            due = [cell for cell in cells if self._due_in(cell, now) <= 0]
+            if due and self._wait(now) == 0:
+                await self._fetch(due, now)
+
+    async def _load(self) -> None:
+        """What the disk kept, once (``{"attribution", "cells": [[lat, lon, read_utc, weather], ...]}``)."""
+        self._loaded = True
+        stored = await self._kept.async_load() if self._kept is not None else {}
+        if isinstance(stored.get("attribution"), str) and self.attribution is None:
+            self.attribution = stored["attribution"]
+        self.seed(stored.get("cells") or [])
+
+    def seed(self, cells: Any) -> int:
+        """Readings the reader did not make itself, ``[lat, lon, read_utc, weather]`` each (``weather`` as ``town_weather``
+        gives it): what the disk kept, and the place where a snapshot of the towns made by the instance could be given. Each
+        takes the age it has; one older than ``KEPT_S``, from the future, unreadable, or of a cell already read is left out.
+        Returns how many were taken."""
+        now, wall, taken = self._clock(), self._wall(), 0
+        for item in cells if isinstance(cells, list) else []:
+            if not (isinstance(item, list) and len(item) == 4 and isinstance(item[3], dict)):
+                continue
+            lat, lon, read_utc, weather = item
+            if not all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in (lat, lon, read_utc)):
+                continue
+            age, cell = wall - read_utc, (float(lat), float(lon))
+            if 0 <= age < KEPT_S and cell not in self._cells:
+                self._cells[cell] = (now - age, weather, now)
+                taken += 1
+        return taken
+
+    def _kept_data(self) -> dict[str, Any]:
+        now, wall = self._clock(), self._wall()
+        return {
+            "attribution": self.attribution,
+            "cells": [[lat, lon, int(wall - (now - read_at)), weather] for (lat, lon), (read_at, weather, _) in self._cells.items() if weather is not None],
         }
 
     async def _fetch(self, due: list[tuple[float, float]], now: float) -> None:
@@ -162,6 +228,8 @@ class TownsReader:
         for i, cell in enumerate(due):
             weather = town_weather(places[i]) if i < len(places) else None
             self._cells[cell] = (now, weather, self._cells[cell][2])
+        if self._kept is not None:
+            self._kept.save(self._kept_data)
 
 
 @callback
@@ -170,5 +238,9 @@ def towns_reader(hass: HomeAssistant, client: VigieClient) -> TownsReader:
     readers: dict[str, TownsReader] = hass.data.setdefault(DATA_TOWNS, {})
     reader = readers.get(client.base_url)
     if reader is None:
-        reader = readers[client.base_url] = TownsReader(client)
+        reader = readers[client.base_url] = TownsReader(
+            client,
+            kept=Kept(hass, towns_key(client.base_url)),
+            spawn=lambda job: hass.async_create_background_task(job, f"{DOMAIN} towns read"),
+        )
     return reader

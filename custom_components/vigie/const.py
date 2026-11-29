@@ -94,6 +94,18 @@ PLACES_PAGE: Final = 500
 MAX_PLACES: Final = 10_000
 # The beaches kept with a star on the Map page or ticked in the editor, one list per entry (Home Assistant's storage, so every
 # screen sees the same ones): at most MAX_BEACHES, the tabs of the Sea page.
+# What the card shows, kept on disk so that it answers at once after a restart (`kept.py`). A part past its period but within
+# its keep is served at once and read again behind; past its keep it is read and waited for, as before. These are settings of
+# ours: how much older than its period a part may be drawn for a moment, not a fact of a source. The weather of the place is
+# used again after a restart only when it was read less than WEATHER_KEEP ago (its first read then goes in the background).
+WEATHER_KEEP: Final = timedelta(hours=1)
+TIDES_KEEP: Final = timedelta(hours=12)
+NORMALS_KEEP: Final = timedelta(days=7)
+SPOTS_KEEP: Final = timedelta(days=7)
+FOREST_FIRE_KEEP: Final = timedelta(hours=6)
+ACTIVITIES_KEEP: Final = timedelta(hours=3)
+MAP_KEEP: Final = ACTIVITIES_KEEP
+PLACES_KEEP: Final = timedelta(days=7)
 FAVORITES_STORAGE_KEY: Final = f"{DOMAIN}.favorites"
 FAVORITES_STORAGE_VERSION: Final = 1
 SIGNAL_FAVORITES: Final = f"{DOMAIN}_favorites"

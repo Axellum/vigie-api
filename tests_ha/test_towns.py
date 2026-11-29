@@ -204,3 +204,67 @@ async def test_the_card_asks_the_towns_through_home_assistant(
     await client.send_json_auto_id({"type": "vigie/card/towns", "at": [[95, 0]]})
     reply = await client.receive_json()
     assert not reply["success"] and reply["error"]["code"] == "invalid_format"
+
+
+# ------------------------------------------------------------------------------------------------ kept on disk, across a restart
+class FakeKept:
+    """The file of ``kept.py`` in memory: what was written, and what the next start reads back."""
+
+    def __init__(self, stored: dict[str, Any] | None = None) -> None:
+        self.stored = stored or {}
+        self.writes = 0
+
+    async def async_load(self) -> dict[str, Any]:
+        return self.stored
+
+    def save(self, data: Callable[[], dict[str, Any]]) -> None:
+        self.writes += 1
+        self.stored = data()
+
+
+class Wall:
+    def __init__(self) -> None:
+        self.now = 1_795_880_000.0
+
+    def __call__(self) -> float:
+        return self.now
+
+
+async def test_what_was_read_is_kept_and_answers_after_a_restart_without_a_request() -> None:
+    client, clock, wall, kept = FakeClient(), Clock(), Wall(), FakeKept()
+    towns = TownsReader(client, clock, kept=kept, wall=wall)  # type: ignore[arg-type]
+    first = await towns.read(CELLS)
+    assert kept.writes == 1 and len(kept.stored["cells"]) == len(CELLS)
+    # Home Assistant restarts 5 minutes later: a new reader, a new monotonic clock, the same file.
+    wall.now += 300
+    again, later = FakeClient(), Clock()
+    later.now = 7.0
+    restarted = TownsReader(again, later, kept=FakeKept(kept.stored), wall=wall)  # type: ignore[arg-type]
+    answer = await restarted.read(CELLS)
+    assert again.asked == []  # no request: within their 15 minutes
+    assert answer["towns"] == first["towns"] and answer["attribution"] == first["attribution"]
+    assert answer["retry_s"] == FRESH_S - 300
+
+
+async def test_an_old_reading_is_served_at_once_and_read_again_behind() -> None:
+    client, clock, wall, kept = FakeClient(), Clock(), Wall(), FakeKept()
+    await TownsReader(client, clock, kept=kept, wall=wall).read(CELLS[:2])  # type: ignore[arg-type]
+    wall.now += FRESH_S + 600  # a restart 25 minutes later
+    jobs: list[Any] = []
+    again = FakeClient()
+    restarted = TownsReader(again, Clock(), kept=FakeKept(kept.stored), spawn=lambda job: jobs.append(asyncio.ensure_future(job)) or jobs[-1], wall=wall)  # type: ignore[arg-type]
+    answer = await restarted.read(CELLS[:2])
+    assert all(t["weather"] for t in answer["towns"])  # what was kept, at once
+    assert answer["retry_s"] == 1  # the card asks again in a few seconds (it waits 5 at least)
+    await asyncio.gather(*jobs)
+    assert again.asked == [CELLS[:2]]  # read again, behind the answer
+    assert (await restarted.read(CELLS[:2]))["retry_s"] == FRESH_S
+
+
+async def test_a_reading_older_than_three_hours_or_unreadable_is_not_used() -> None:
+    town = town_weather(POINTS["places"][0])
+    stored = {"attribution": "x", "cells": [[*CELLS[0], 1_795_880_000 - 3 * 3600, town], [*CELLS[1], "yesterday", town], ["bad"], [*CELLS[2], 1_795_880_000, None]]}
+    client = FakeClient()
+    answer = await TownsReader(client, Clock(), kept=FakeKept(stored), wall=Wall()).read(CELLS[:3])  # type: ignore[arg-type]
+    assert client.asked == [CELLS[:3]]  # all three read, as if nothing was kept
+    assert all(t["weather"] for t in answer["towns"])

@@ -24,8 +24,8 @@ import logging
 import math
 import time
 from collections import OrderedDict
-from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from collections.abc import Awaitable, Callable, Coroutine
+from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -38,6 +38,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 
 from .api import VigieClient, VigieError, VigieNotFoundError
 from .const import (
+    ACTIVITIES_KEEP,
     ACTIVITIES_REFRESH,
     BATHING_ASK_KM,
     BATHING_NEAR_KM,
@@ -45,7 +46,9 @@ from .const import (
     BEACH_HOURS,
     BEACH_REFRESH,
     DOMAIN,
+    FOREST_FIRE_KEEP,
     FOREST_FIRE_REFRESH,
+    MAP_KEEP,
     MAP_REFRESH,
     MAX_BEACHES,
     MAX_LISTED_SPOTS,
@@ -53,14 +56,20 @@ from .const import (
     MAX_SPOT_DISTANCE_KM,
     MAX_STATIONS,
     MOUNTAIN_REFRESH,
+    NORMALS_KEEP,
     NORMALS_REFRESH,
+    PLACES_KEEP,
     PLACES_PAGE,
     PLACES_REFRESH,
+    SPOTS_KEEP,
     SPOTS_REFRESH,
     STATION_BOX_DEG,
+    TIDES_KEEP,
     TIDES_REFRESH,
     WEATHER_INTERVAL,
+    WEATHER_KEEP,
 )
+from .kept import Kept, cache_key, places_key
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -420,25 +429,65 @@ class WeatherData:
 
 class _Slow:
     """A part read far less often than the weather: kept for ``period``; a 404 is kept as "nothing there" for the same time; a
-    failure keeps the last value and is asked again at the next read."""
+    failure keeps the last value and is asked again at the next read.
 
-    def __init__(self, period: timedelta) -> None:
+    Past its period but within ``keep`` (ours, longer than the period for the parts a page can draw a while longer), the last
+    value is served at once and read again in the background when the owner gives a way to run it (``spawn``); without one,
+    or past ``keep``, the read is waited for, as before. The value is kept on disk with the time it was read (``kept.py``):
+    ``on_read`` says a read came, ``kept()`` gives what to write and ``restore()`` takes it back after a restart."""
+
+    def __init__(
+        self, period: timedelta, keep: timedelta | None = None, spawn: Callable[[Coroutine[Any, Any, Any]], Any] | None = None
+    ) -> None:
         self.period_s = period.total_seconds()
+        self.keep_s = max(self.period_s, keep.total_seconds()) if keep is not None else self.period_s
         self.value: Any = None
-        self.read_at: float | None = None
+        self.read_at: float | None = None  # monotonic
+        self.read_utc: float | None = None  # the same moment on the wall clock, for the disk
+        self.on_read: Callable[[], None] | None = None
+        self._spawn = spawn
+        self._again: Any = None  # the read in the background, while it runs
 
     async def get(self, fetch: Callable[[], Awaitable[Any]]) -> Any:
-        if self.read_at is not None and time.monotonic() - self.read_at < self.period_s:
-            return self.value
+        if self.read_at is not None:
+            age = time.monotonic() - self.read_at
+            if age < self.period_s:
+                return self.value
+            if self._spawn is not None and age < self.keep_s:
+                if self._again is None or self._again.done():
+                    self._again = self._spawn(self._read(fetch))
+                return self.value
+        return await self._read(fetch)
+
+    async def _read(self, fetch: Callable[[], Awaitable[Any]]) -> Any:
         try:
-            self.value = await fetch()
+            value = await fetch()
         except VigieNotFoundError:
-            self.value = None
+            value = None
         except VigieError as err:
             _LOGGER.debug("Kept the last value, the read failed: %s", err)
             return self.value
+        self.value = value
         self.read_at = time.monotonic()
+        self.read_utc = time.time()
+        if self.on_read is not None:
+            self.on_read()
         return self.value
+
+    def kept(self) -> dict[str, Any] | None:
+        """What to write: the value and when it was read; ``None`` before a read."""
+        return None if self.read_utc is None else {"read_utc": int(self.read_utc), "value": self.value}  # never ahead of the clock
+
+    def restore(self, kept: Any) -> None:
+        """A value read back from the disk, with the age it has now; nothing when it is older than ``keep`` or not one."""
+        read_utc = kept.get("read_utc") if isinstance(kept, dict) else None
+        if self.read_at is not None or not isinstance(read_utc, (int, float)) or isinstance(read_utc, bool):
+            return
+        age = time.time() - read_utc
+        if 0 <= age < self.keep_s:
+            self.value = kept.get("value")
+            self.read_utc = float(read_utc)
+            self.read_at = time.monotonic() - age
 
 
 # What the Mountain page draws of an answer of `/v1/point` (the rest of it, the sea, the air, the nowcast, is not sent to the card).
@@ -635,26 +684,106 @@ class _Station:
         self.lock = asyncio.Lock()  # two screens asking at once: one read
 
 
+def weather_from_disk(kept: Any) -> WeatherData | None:
+    """The weather of the place read back from the disk (``kept.py``): only an answer of ``/v1/point`` read less than
+    ``WEATHER_KEEP`` ago, with the parts read with it; ``None`` otherwise."""
+    if not isinstance(kept, dict):
+        return None
+    point, read_utc = kept.get("point"), kept.get("read_utc")
+    if not isinstance(point, dict) or not isinstance(point.get("daily"), list) or not isinstance(read_utc, int) or isinstance(read_utc, bool):
+        return None
+    if not 0 <= time.time() - read_utc < WEATHER_KEEP.total_seconds():
+        return None
+
+    def part(name: str) -> dict[str, Any] | None:
+        return kept[name] if isinstance(kept.get(name), dict) else None
+
+    return WeatherData(
+        point=point, tides=part("tides"), normals=part("normals"), station_wind=part("station_wind"), read_utc=read_utc,
+        forest_fire=part("forest_fire"),
+    )  # fmt: skip
+
+
 class VigieWeatherCoordinator(DataUpdateCoordinator[WeatherData]):
-    """Reads the weather of the place of the entry, and what the card shows, every 10 minutes."""
+    """Reads the weather of the place of the entry, and what the card shows, every 10 minutes; keeps it on disk (``kept.py``)."""
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry, client: VigieClient) -> None:
         super().__init__(hass, _LOGGER, config_entry=entry, name=f"{DOMAIN} {entry.title} weather", update_interval=WEATHER_INTERVAL)
         self.client = client
         self.latitude: float = entry.data[CONF_LATITUDE]
         self.longitude: float = entry.data[CONF_LONGITUDE]
-        self._tides = _Slow(TIDES_REFRESH)
-        self._normals = _Slow(NORMALS_REFRESH)
-        self._spots = _Slow(SPOTS_REFRESH)
-        self._forest_fire = _Slow(FOREST_FIRE_REFRESH)
+        self._kept = Kept(hass, cache_key(entry.entry_id))
+        self._kept_places = Kept(hass, places_key(entry.entry_id))
+        self._tides = self._slow(TIDES_REFRESH, TIDES_KEEP)
+        self._normals = self._slow(NORMALS_REFRESH, NORMALS_KEEP)
+        self._spots = self._slow(SPOTS_REFRESH, SPOTS_KEEP)
+        self._forest_fire = self._slow(FOREST_FIRE_REFRESH, FOREST_FIRE_KEEP)
         self._activities: dict[str, _Slow] = {}
+        self._activities_kept: dict[str, Any] = {}  # read back from the disk, taken when a spot is asked
         self._stations: OrderedDict[tuple[float, float, int | None, int], _Station] = OrderedDict()
         self._beaches: OrderedDict[str, _Beach] = OrderedDict()
-        self._overview = _Slow(MAP_REFRESH)
-        self._surf_overview = _Slow(MAP_REFRESH)
-        self._places = _Slow(PLACES_REFRESH)
+        self._overview = self._slow(MAP_REFRESH, MAP_KEEP)
+        self._surf_overview = self._slow(MAP_REFRESH, MAP_KEEP)
+        # The places: nine pages in turn, a few seconds; the copy kept is served while they are read again.
+        self._places = _Slow(PLACES_REFRESH, PLACES_KEEP, self._spawn)
+        self._places.on_read = lambda: self._kept_places.save(lambda: {"places": self._places.kept()})
         self._map_lock = asyncio.Lock()  # two screens asking at once: one read
         self._places_lock = asyncio.Lock()
+
+    def _spawn(self, job: Coroutine[Any, Any, Any]) -> Any:
+        """A read in the background, cancelled with the entry."""
+        assert self.config_entry is not None
+        return self.config_entry.async_create_background_task(self.hass, job, f"{DOMAIN} read {self.config_entry.entry_id}")
+
+    def _slow(self, period: timedelta, keep: timedelta) -> _Slow:
+        slow = _Slow(period, keep, self._spawn)
+        slow.on_read = self._save
+        return slow
+
+    def _activity(self, spot_id: str) -> _Slow:
+        slow = self._activities.get(spot_id)
+        if slow is None:
+            slow = self._activities[spot_id] = self._slow(ACTIVITIES_REFRESH, ACTIVITIES_KEEP)
+            slow.restore(self._activities_kept.pop(spot_id, None))
+        return slow
+
+    def _parts(self) -> dict[str, _Slow]:
+        return {
+            "tides": self._tides, "normals": self._normals, "spots": self._spots, "forest_fire": self._forest_fire,
+            "overview": self._overview, "surf_overview": self._surf_overview,
+        }  # fmt: skip
+
+    def _save(self) -> None:
+        """Write what the card shows, a minute from now at most (one write for the reads of that minute)."""
+        self._kept.save(self._kept_data)
+
+    def _kept_data(self) -> dict[str, Any]:
+        activities = {**self._activities_kept, **{spot: kept for spot, slow in self._activities.items() if (kept := slow.kept())}}
+        return {
+            "weather": asdict(self.data) if self.data is not None else None,
+            "parts": {**{name: slow.kept() for name, slow in self._parts().items()}, "activities": activities},
+        }
+
+    async def async_restore(self) -> bool:
+        """What the disk kept, read back before anything is asked of the instance. ``True`` when the weather of the place was
+        read less than ``WEATHER_KEEP`` ago: it is the coordinator's data at once, and its first read can go in the background."""
+        stored, places = await asyncio.gather(self._kept.async_load(), self._kept_places.async_load())
+        parts = stored.get("parts") if isinstance(stored.get("parts"), dict) else {}
+        for name, slow in self._parts().items():
+            slow.restore(parts.get(name))
+        if isinstance(parts.get("activities"), dict):
+            # Only the verdicts young enough to be served again: the others would be written back for nothing.
+            young = time.time() - ACTIVITIES_KEEP.total_seconds()
+            self._activities_kept = {
+                str(spot): kept for spot, kept in parts["activities"].items()
+                if isinstance(kept, dict) and isinstance(kept.get("read_utc"), (int, float)) and kept["read_utc"] > young
+            }  # fmt: skip
+        self._places.restore(places.get("places"))
+        weather = weather_from_disk(stored.get("weather"))
+        if weather is None:
+            return False
+        self.async_set_updated_data(weather)
+        return True
 
     async def _async_update_data(self) -> WeatherData:
         lat, lon = self.latitude, self.longitude
@@ -688,6 +817,7 @@ class VigieWeatherCoordinator(DataUpdateCoordinator[WeatherData]):
             )
             if answer is not None:
                 station = nearest_station(answer, lat, lon)
+        self._save()  # written a minute from now, with the data this read gives
         return WeatherData(
             point=point,
             tides=tides if isinstance(tides, dict) else None,
@@ -718,8 +848,7 @@ class VigieWeatherCoordinator(DataUpdateCoordinator[WeatherData]):
         """The verdicts of a spot of the instance (read every 30 minutes at most); ``None`` for an id it does not have."""
         if await self.async_spot(spot_id) is None:
             return None
-        slow = self._activities.setdefault(spot_id, _Slow(ACTIVITIES_REFRESH))
-        answer = await slow.get(lambda: self.client.activities(spot_id))
+        answer = await self._activity(spot_id).get(lambda: self.client.activities(spot_id))
         return answer if isinstance(answer, dict) else None
 
     async def async_beach(self, spot_id: str) -> dict[str, Any] | None:
