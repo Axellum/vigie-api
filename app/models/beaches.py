@@ -60,11 +60,11 @@ class SkiArea(BaseModel):
     )
     foot_m: Optional[int] = Field(
         None,
-        description="the lowest point of the IGN's lifts inside the area (m); `null` when no lift of the area has a height (worked out by Vigie)",
+        description="the lowest end of the IGN's lifts inside the area: the ground at the station, IGN RGE ALTI (m); `null` when no lift of the area has a height (worked out by Vigie)",
     )
     top_m: Optional[int] = Field(
         None,
-        description="the highest point of the IGN's lifts inside the area (m); `null` like `foot_m` (worked out by Vigie)",
+        description="the highest end of the IGN's lifts inside the area: the ground at the station, IGN RGE ALTI (m); `null` like `foot_m` (worked out by Vigie)",
     )
     lifts: int = Field(
         description="the IGN's lifts in service whose middle is inside the area (worked out by Vigie); French lifts only"

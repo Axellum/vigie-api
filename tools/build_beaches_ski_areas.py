@@ -15,8 +15,10 @@ Sources (the licences and the credits to give are in ``app/data/beaches.NOTICE.m
   the territories the BD TOPO covers (``TERRITORIES``: metropolitan France with Corsica, the French West Indies with Saint-Martin and
   Saint-Barthélemy, French Guiana, La Réunion, Mayotte, Saint-Pierre-et-Miquelon), where its coastline tells a sea beach from another;
 - **ski areas**: the named ``landuse=winter_sports`` areas of OpenStreetMap; the IGN's lifts in service (BD TOPO
-  ``transport_par_cable``: drag lifts, chairlifts, gondolas and cable cars, other lifts and moving carpets) give each area its lifts
-  and the height of its lowest and highest lift station. A cable for goods and a zip line are not lifts.
+  ``transport_par_cable``: drag lifts, chairlifts, gondolas and cable cars, other lifts and moving carpets) give each area its lifts.
+  A cable for goods and a zip line are not lifts;
+- **heights**: the height of the ground at both ends of each lift, read in the IGN's RGE ALTI (Licence Ouverte 2.0) through the
+  altimetry service of the Géoplateforme (``ALTI_URL``, ``ALTI_RESOURCE``), ``ALTI_BATCH`` points a question (ADR 0059).
 
 What Vigie works out (``derived`` in the answers):
 
@@ -27,9 +29,11 @@ What Vigie works out (``derived`` in the answers):
 - the merge of the two sources of beaches: a beach of OpenStreetMap is dropped when an IGN beach of the same name is within
   ``SAME_NAME_KM`` or any IGN beach within ``MERGE_KM`` (the IGN's point is kept); two beaches of OpenStreetMap of the same name closer
   than ``SAME_NAME_KM`` are one (a long beach drawn in pieces). The name is compared without "Plage de", accents or capitals;
-- the lifts of a ski area: a lift whose middle is inside the area. ``foot_m`` and ``top_m`` are the lowest and the highest point of
-  those lifts, from the heights the IGN gives each lift (photogrammetry). A lift without a height is counted and gives none; an area
-  with no lift has no height (``null``), never a guess. An area across the border counts its French lifts only (the IGN's).
+- the lifts of a ski area: a lift whose middle is inside the area. ``foot_m`` and ``top_m`` are the lowest and the highest end of
+  those lifts: the ground at the station where a skier gets on or off, from the RGE ALTI. The BD TOPO's own height of the lift (its
+  line, measured by photogrammetry: about 6 m above the ground, and more than 50 m away from it at 23 ends of 5,662 on 2026-11-29) is
+  used only for an end the RGE ALTI has no height for. A lift without any height is counted and gives none; an area with no lift has
+  no height (``null``), never a guess. An area across the border counts its French lifts only (the IGN's).
 
 What is **not** in the files, because no open source gives it here: whether a beach is monitored or open, the water of today, whether
 a ski area is open, its snow and its pistes. A beach has no locality: its name and its distance are what a phone shows. The code stays
@@ -44,6 +48,7 @@ import hashlib
 import json
 import re
 import sys
+import time
 from itertools import pairwise
 from pathlib import Path
 from typing import Any, Iterable, Optional
@@ -70,6 +75,13 @@ WFS_COAST = {
     "TYPENAMES": "BDTOPO_V3:limite_terre_mer", "CQL_FILTER": "niveau='Plus hautes eaux'", "PROPERTYNAME": "cleabs,geometrie",
 }  # fmt: skip
 WFS_PAGE = 5000
+
+ALTI_URL = "https://data.geopf.fr/altimetrie/1.0/calcul/alti/rest/elevation.json"
+ALTI_RESOURCE = "ign_rge_alti_wld"
+# Points a question. The service answers a long list from a coarser grid: on 2026-11-29 the same points asked one by one, by 50 and by
+# 120 differed by 0, 0 and up to 0.7 m, and by 400 by tens of metres. 50 gives what one point alone gives.
+ALTI_BATCH = 50
+ALTI_PAUSE_S = 1.1  # the service allows about a question a second; only a download waits
 
 # South, west, north, east: the territories the BD TOPO covers. A beach elsewhere (OpenStreetMap places French Polynesia and New
 # Caledonia in France) is not kept: the IGN's coastline does not reach it, so whether it is by the sea could not be told.
@@ -276,7 +288,8 @@ def area_shape(element: dict[str, Any]) -> Optional[BaseGeometry]:
 
 
 def ign_lifts(geojson: dict[str, Any]) -> list[dict[str, Any]]:
-    """The lifts for skiers: kind, middle point, and the heights of their points (an unmeasured height is left out)."""
+    """The lifts for skiers: kind, middle point, the heights of the points of their line in the BD TOPO (an unmeasured height is left
+    out) and their two ends (``(lon, lat, height)``, the BD TOPO's height or ``None``). ``ground_heights`` then replaces the heights."""
     found = []
     for feature in geojson["features"]:
         kind = LIFT_KINDS.get(feature["properties"]["nature"])
@@ -290,10 +303,62 @@ def ign_lifts(geojson: dict[str, Any]) -> list[dict[str, Any]]:
                 "kind": kind,
                 "middle": line.interpolate(0.5, normalized=True),
                 "heights": heights,
+                "ends": [_end(coords[0]), _end(coords[-1])],
                 "ref": feature["properties"]["cleabs"],
             }
         )
     return found
+
+
+def _end(point: list[float]) -> tuple[float, float, Optional[float]]:
+    height = float(point[2]) if len(point) > 2 and float(point[2]) > NO_HEIGHT else None
+    return float(point[0]), float(point[1]), height
+
+
+def rge_alti(points: list[tuple[float, float]], cache: Path, offline: bool) -> list[Optional[float]]:
+    """The height of the ground (m) at each ``(lon, lat)`` in the RGE ALTI, ``None`` where it has none. Each question of
+    ``ALTI_BATCH`` points is kept in the cache under a name made from its points: a run with the same lifts downloads nothing."""
+    heights: list[Optional[float]] = []
+    for start in range(0, len(points), ALTI_BATCH):
+        batch = points[start : start + ALTI_BATCH]
+        params = {
+            "lon": "|".join(f"{lon:.7f}" for lon, _ in batch), "lat": "|".join(f"{lat:.7f}" for _, lat in batch),
+            "resource": ALTI_RESOURCE, "zonly": "true",
+        }  # fmt: skip
+        key = hashlib.sha256(json.dumps(params, sort_keys=True).encode()).hexdigest()[:16]
+        path = cache / f"ign-alti-{key}.json"
+        if not path.exists():
+            if offline:
+                raise FileNotFoundError(f"--offline: no answer of the altimetry service in the cache ({path.name})")
+            download(ALTI_URL, path, params)
+            time.sleep(ALTI_PAUSE_S)
+        answer = json.loads(path.read_text(encoding="utf-8"))["elevations"]
+        if len(answer) != len(batch):
+            raise ValueError(f"{path.name}: {len(answer)} heights for {len(batch)} points")
+        heights += [float(z) if float(z) > NO_HEIGHT else None for z in answer]
+    return heights
+
+
+def ground_heights(lifts: list[dict[str, Any]], cache: Path, offline: bool) -> dict[str, int]:
+    """Give each lift the height of the ground at its two ends (the RGE ALTI; the BD TOPO's height of an end the RGE ALTI has none
+    for) in place of the heights of its line, and say how many ends got which."""
+    ground = iter(rge_alti([(lon, lat) for lift in lifts for lon, lat, _ in lift["ends"]], cache, offline))
+    counts = {"rge_alti": 0, "bd_topo": 0, "none": 0}
+    for lift in lifts:
+        heights = []
+        for _, _, bd_topo in lift["ends"]:
+            height = next(ground)
+            if height is not None:
+                counts["rge_alti"] += 1
+            elif bd_topo is not None:
+                height = bd_topo
+                counts["bd_topo"] += 1
+            else:
+                counts["none"] += 1
+            if height is not None:
+                heights.append(height)
+        lift["heights"] = heights
+    return counts
 
 
 def build_ski_areas(
@@ -406,11 +471,13 @@ def main(argv: Optional[list[str]] = None) -> None:
     print(f"beaches: {len(beaches)} {counts}")
 
     lifts = ign_lifts(ign_lift_data)
+    ends = ground_heights(lifts, cache, args.offline)
     areas, outside = build_ski_areas(raw["ski"]["elements"], lifts)
     write(args.ski_areas, {
         "osm_data_utc": osm_data_utc, "ign_read_utc": ign_read_utc, "count": len(areas),
-        "lifts": len(lifts), "lifts_in_no_area": outside, "areas": areas,
+        "lifts": len(lifts), "lifts_in_no_area": outside, "heights": "rge_alti", "lift_ends": ends, "areas": areas,
     })  # fmt: skip
+    print(f"lift ends: {ends}")
     print(
         f"ski areas: {len(areas)}, {sum(1 for a in areas if a['lifts'])} with lifts; lifts {len(lifts)}, in no area {outside}"
     )

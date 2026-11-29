@@ -36,11 +36,11 @@ BEACHES_NOTE = (
     "worked out by Vigie too."
 )
 BEACHES_DERIVED = ["id", "water", "distance_km", "merge of the IGN's beaches and those of OpenStreetMap"]
-SKI_LICENCE = "ODbL-1.0 (OpenStreetMap), Licence Ouverte 2.0 (IGN, BD TOPO)"
+SKI_LICENCE = "ODbL-1.0 (OpenStreetMap), Licence Ouverte 2.0 (IGN, BD TOPO and RGE ALTI)"
 SKI_NOTE = (
     "A catalogue of ski areas, not a statement that an area is open or has snow. The lifts are the IGN's lifts in service whose "
-    "middle is inside the area (French lifts only); `foot_m` and `top_m` are their lowest and highest points, `null` when no lift "
-    "gives a height. The weather at a height is `GET /v1/point?elevation=`."
+    "middle is inside the area (French lifts only); `foot_m` and `top_m` are the lowest and the highest ground at their ends (the "
+    "stations, IGN RGE ALTI), `null` when no lift gives a height. The weather at a height is `GET /v1/point?elevation=`."
 )
 SKI_DERIVED = ["id", "distance_km", "lifts", "lift_kinds", "foot_m", "top_m"]
 
@@ -91,6 +91,11 @@ def _in_box(lat: float, lon: float, bbox: Optional[tuple[float, float, float, fl
 def _credit() -> str:
     # Both sources, always: the list of beaches is one database made of the two (and the lifts and the coastline are the IGN's).
     return credit_text("ign_bdtopo", "osm_beaches_ski")
+
+
+def _ski_credit() -> str:
+    # The heights of the ski areas are the ground at their lift stations, from the IGN's RGE ALTI (ADR 0059).
+    return credit_text("ign_bdtopo", "ign_rge_alti", "osm_beaches_ski")
 
 
 def search_beaches(
@@ -187,5 +192,5 @@ def search_ski_areas(
         note=SKI_NOTE,
         derived=SKI_DERIVED,
         licence=SKI_LICENCE,
-        attribution=_credit(),
+        attribution=_ski_credit(),
     )

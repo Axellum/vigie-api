@@ -1627,8 +1627,8 @@ async def get_beaches(
     responses={422: {"description": "`near_lat` without `near_lon` (or the other way round), or a `bbox` that is not a box."}},
     description=(
         "The named ski areas of France (`landuse=winter_sports` of OpenStreetMap), each with the IGN's lifts in service inside it (BD "
-        "TOPO, French lifts only) and the lowest and highest points of those lifts (`foot_m`, `top_m`, worked out by Vigie; `null` "
-        "when no lift gives a height). Filter by distance from a point to the edge of the area (`near_lat`, `near_lon`, `radius_km`: "
+        "TOPO, French lifts only) and the lowest and highest ground at the ends of those lifts (`foot_m`, `top_m`: the stations, "
+        "from the IGN's RGE ALTI, worked out by Vigie; `null` when no lift gives a height). Filter by distance from a point to the edge of the area (`near_lat`, `near_lon`, `radius_km`: "
         "nearest first, `distance_km` is `0` inside), by box (`bbox`) or by a word of the name (`q`). Not a statement that an area is "
         "open or has snow; the weather at a height is `GET /v1/point?elevation=`. No request to any source is made when you ask: the "
         "file is built by `tools/build_beaches_ski_areas.py`."
