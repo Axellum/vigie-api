@@ -1,6 +1,7 @@
 # 0056. Météo-France's storm surge at high water, measured against the tide gauges, for a flooding hint on the Sea page
 
-- Status: proposed. This first version holds the protocol and the criterion only, written before any score was computed; the result and the decision follow in the same pull request.
+- Status: accepted. The surge is **not retained** for a flooding hint: it brings the height of the high waters a third closer, days ahead, but misses 44 % of the high waters that came 20 cm or more above the tide, and the criterion asked for at most 40 %. Nothing the API serves changes. Measure: [`docs/measurements/surge-high-water-2026-11.md`](../measurements/surge-high-water-2026-11.md), reproduced by [`tools/measure_surge_high_water.py`](../../tools/measure_surge_high_water.py).
+- The protocol and the criterion (sections 1 and 2) were committed before the first score was computed (first commit of the pull request); sections 3 to 5 were written after.
 - Date: 2026-11-29
 - Number: reserved with `scripts/prochain_adr.py` and in the state file of the sessions.
 
@@ -48,4 +49,46 @@ Marseille is reported, not judged (one gauge, a tide of a few decimetres).
 
 ### 3. Result
 
-To be filled from the measure ([`docs/measurements/surge-high-water-2026-11.md`](../measurements/surge-high-water-2026-11.md), [`tools/measure_surge_high_water.py`](../../tools/measure_surge_high_water.py)).
+High waters from 2026-11-15 12Z to 2026-11-29 09Z: 26 or 27 per gauge, none skipped. A stormy fortnight: on average the high waters came 5 to 29 cm above the tide at seven of the ten Atlantic and Channel gauges with a datum (below it at Calais, Le Havre and Saint-Malo), up to +72 cm at La Rochelle-La Pallice, and **92 high waters of +20 cm or more** over the ten Atlantic and Channel gauges that have a datum.
+
+**One departure from the protocol.** Lorient has no hourly validated and no ten-minute measure in REFMAR over the 12 months of the datum (every month answered empty), so it has no datum. It is left out of the primary rows and counted as a gauge that does not pass (the cautious side). Calais has 8 months of the 12 (March to October 2026).
+
+Atlantic and Channel, mean absolute error of the height of the high water, cm (pairs: one per high water and run):
+
+| Lead | pairs | tide alone | tide + surge | gain | POD (+20 cm) | FAR | surge on the events |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 6–12 h | 268 | 20.7 | 14.6 | 29 % | 0.54 | 0.30 | −10.2 cm |
+| 12–24 h | 536 | 20.7 | 14.6 | 29 % | 0.58 | 0.26 | −9.7 cm |
+| **24–48 h** | 1,048 | 21.0 | 14.3 | **32 %** | **0.56** | **0.27** | −9.5 cm |
+| 48–72 h | 969 | 21.5 | 13.8 | 36 % | 0.55 | 0.24 | −9.5 cm |
+| 72–102 h | 1,039 | 21.3 | 13.6 | 36 % | 0.53 | 0.16 | −12.0 cm |
+
+The criterion, as written:
+
+1. 24–48 h: 32 % lower than the tide alone (≥ 25 % asked): **met**.
+2. Gauges: 9 of 11 do better (≥ 8 asked): **met**. Not better: **Saint-Malo** (27.6 cm against 17.8 for the tide alone) and Lorient (no datum).
+3. Events: 92 (≥ 15, so judged): POD **0.56** (≥ 0.6 asked), FAR 0.27 (≤ 0.4 asked): **not met**.
+4. Horizon: the gain holds up to the last bin, 72–102 h.
+
+**Not retained**, because of (3). The model's surge is close on average (bias of the height −1.7 to +1.3 cm) but too low on the high waters that matter: on the observed events it gives 10 cm less than what came, at every lead. It misses them more than it raises false ones.
+
+Also measured, not judged:
+
+- Per gauge at 24–48 h the gain is large where the coast is open (Concarneau 16.2 → 7.0 cm, Calais 30.5 → 11.6, Brest 17.0 → 9.7, Les Sables-d'Olonne 19.9 → 10.3); smaller at Roscoff (16.1 → 14.6) and Le Havre (33.5 → 25.9, which ADR 0025's week-long calibration had made worse). At Saint-Malo it is worse with either calibration: as in ADR 0025, the error there is the tide's, not the surge's.
+- ADR 0025's calibration, frozen: 14.7 to 14.9 cm with the surge against 28.9 to 29.9 cm for the tide alone with its offset. Its offset was fitted on a week whose mean sea level was 7 to 22 cm lower than the year's at the Atlantic gauges, so its tide alone reads 25 cm low on these weeks; the year's datum is the steadier base.
+- Marseille: 11.1 → 8.7 cm at 24–48 h; its 4 high waters of +20 cm all missed (the surge gives 17 cm less on them).
+
+### 4. The service, probed on 2026-11-29
+
+- **Public bucket** (what was measured): no key, no quota. A run is complete 3 h 27 min to 4 h 35 min after its time (Last-Modified of leads 0 and 102 of the six runs of 2026-11-28 00Z to 2026-11-29 06Z), all leads within two minutes. About 180 KB a file, 103 files a run and a basin: about 18 MB a run, 74 MB a day for the Atlantic, whatever the number of points read in it. Runs kept about 15 days.
+- **`DPPaquetWAVESMODELS`** (portal, with the project's key, inside the 50 requests a minute): `models/HYCOM2D-WARP/grids/0.04/packages/SP1` answers, parameters `SURC_INS`, `SURC_MAX3`, `SURC_MAX24`, **12 runs (3 days)** listed, 2026-11-26 12Z to 2026-11-29 06Z. The same files, with a quota and a shorter memory.
+- **`WavesModels` WCS**: no HYCOM2D service was found. About 180 names following the pattern of the services that answer (`MF-NWP-HIGHRES-MFWAM-0025-FRANCE-WCS`, `MF-NWP-GLOBAL-MFWAM-01-GLOBE-WCS`) all answered 404, and no public page lists them. A WCS answers one time per request: 103 requests a run inside the quota, against 103 files from the bucket without one.
+
+### 5. Consequences
+
+- **Nothing is served, nothing is deployed.** `GET /v1/tides`, the Sea page, Home Assistant and the embedded frame are unchanged. The tool and the measure are added; no collector, no source credit, no `SOURCES.md` line.
+- **To reopen it** (the owner's call, each a new measure with its criterion written first):
+  - the same question on other weeks: the runs go after 15 days, so keeping the files at the gauges as they come (the values only, a few KB a run) would allow a season instead of a fortnight;
+  - the low surge on the events: a correction of the peaks (for example by the size of the forecast surge) is a new model and would need its own held-out weeks;
+  - **a different question**: showing the expected height of the high water as a value (no warning), which the measure supports at 9 of 11 gauges up to four days. ADR 0056's criterion did not allow a value-only reading when there are enough events, so this is a new decision, not a reading of this one.
+- Météo-France's *vagues-submersion* vigilance stays the only flooding warning Vigie shows.
