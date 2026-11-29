@@ -137,6 +137,7 @@ from app.collectors.meteofrance_rain_field import LEVEL_IDS as RAIN_FIELD_LEVELS
 from app.collectors.meteofrance_wind_field import LEVEL_IDS as WIND_FIELD_LEVELS
 from app.collectors.nasa_gibs_imerg import MAX_ZOOM as OBSERVED_RAIN_MAX_ZOOM
 from app.collectors.nasa_gibs_imerg import MIN_ZOOM as OBSERVED_RAIN_MIN_ZOOM
+from app.etag import etag_matches
 from app.models.activities import ActivitiesForecast, ActivitiesOverview, BoatCategory
 from app.models.avalanches import AvalancheResponse
 from app.models.beaches import BeachList, SkiAreaList
@@ -187,6 +188,7 @@ from app.models.sky import AuroraOvalCollection, AuroraResponse, EclipseDetail, 
 from app.models.stations import SpotStationReading, SpotStations, StationWindMap
 from app.models.surf import SurfForecast, SurfOverview, SurfSpots, TidePreference
 from app.models.tides import CoastalTides, TidesResponse
+from app.models.towns_weather import TownsWeatherResponse
 from app.models.travel import TravelCountryDetail, TravelHealth, TravelOverview
 from app.models.vigilance import (
     UncoveredCountry,
@@ -245,6 +247,7 @@ from app.services.forest_fire import query_forest_fire
 from app.services.geoindex import DEFAULT_RIVER_RADIUS_KM, MAX_RIVER_RADIUS_KM
 from app.services.scheduler import BackgroundAlertScheduler
 from app.services.storage_wal import WatchedPointsLimitError
+from app.services.towns_weather import CACHE_CONTROL as TOWNS_WEATHER_CACHE
 from app.services.vigilance import FOLLOW_DECIMALS, TSUNAMI_SOURCE, parse_languages
 
 # The most positions one WebSocket connection can follow for official warnings.
@@ -378,6 +381,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     for map_collector in (aggregator.meteofrance_wind_field, aggregator.meteofrance_rain_field):
         if map_collector is not None:  # the images of the wind and rain maps made before the restart (VIGIE_MAP_IMAGES_DIR)
             await map_collector.restore()
+    await aggregator.towns_weather.restore()  # the weather of the towns read before the restart (ADR 0052)
     if scheduler_enabled():
         scheduler.start()
     aggregator.fires.warm_up()  # the first read of the fires (unless the instance turned FIRMS off) starts now, not at the first visitor
@@ -468,6 +472,7 @@ async def get_health() -> dict[str, Any]:
         "vigilance_archive": aggregator.vigilance_archive.health(),
         "surf_forecast_archive": aggregator.surf_archive.health(),
         "events_cache": aggregator.events_answers.stats(),
+        "towns_weather": aggregator.towns_weather.status(),
         "disabled_sources": aggregator.disabled_sources(),
         "supported_devices": [d.value for d in DeviceType],
         "providers_summary": {
@@ -1308,6 +1313,30 @@ async def get_wind_field(response: Response) -> WindFieldMap:
     """The grids of the wind of the hour."""
     response.headers["Cache-Control"] = WIND_FIELD_CACHE
     return await wind_field.wind_field_map(aggregator.meteofrance_wind_field, clock.wall())
+
+
+@app.get(
+    "/v1/towns/weather",
+    response_model=TownsWeatherResponse,
+    tags=["Weather"],
+    description=(
+        "The conditions now (temperature, WMO weather code, day or night, mean wind and its direction, gust, rain of the hour in "
+        "progress) of a fixed list of 2,165 towns (the communes of France of at least 10,000 inhabitants, overseas departments "
+        "included, and the main places of the world), in one answer, for the pills of a map. Read once an hour in batches from "
+        "instances of Vigie's own (the vigie-meteo gateway over France, a self-hosted Open-Meteo elsewhere), never from the public "
+        "Open-Meteo API. One row per town, the columns named by `fields`; a value the source did not give is null. Send back the "
+        "`ETag` in `If-None-Match` to get a 304 while it has not changed. A model forecast at a grid node, not a measure; "
+        "`GET /v1/points` gives a place's full forecast. The contract: `docs/towns-weather.md` (ADR 0052). **Not for safety.**"
+    ),
+    responses={304: {"description": "Not modified: the answer the client holds (its `ETag`) is the current one"}},
+)
+async def get_towns_weather(request: Request) -> Response:
+    """The weather of the towns, already serialized, with its entity tag."""
+    body, etag = aggregator.towns_weather.answer()
+    headers = {"ETag": etag, "Cache-Control": TOWNS_WEATHER_CACHE}
+    if etag_matches(request.headers.get("if-none-match"), etag):
+        return Response(status_code=304, headers=headers)
+    return Response(content=body, media_type="application/json", headers=headers)
 
 
 @app.get(

@@ -148,6 +148,7 @@ def test_quotas_are_declared_in_one_place_with_their_source() -> None:
         "meteofrance_shortterm",  # AROME-PI through the vigie-meteo gateway: a ceiling of our own per instance (see budget.py)
         "meteofrance_overseas",  # AROME-OM through the vigie-meteo gateway: a ceiling of our own per instance (see budget.py)
         "meteofrance_ensemble",  # PE-AROME and PE-ARPEGE through the vigie-meteo gateway: a ceiling of our own per instance (see budget.py)
+        "towns_weather",  # the towns, from the gateway and the self-hosted Open-Meteo: a ceiling of our own, 120 an hour (see budget.py)
         "meteofrance_station_daily",  # DPClim through the vigie-meteo gateway: a ceiling of our own per instance (see budget.py)
         "meteofrance_forests",  # Météo des forêts through the vigie-meteo gateway: a ceiling of our own per instance (see budget.py)
     }

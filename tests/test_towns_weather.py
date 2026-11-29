@@ -1,0 +1,340 @@
+"""The weather of a fixed list of towns, read in batches and kept ready (``GET /v1/towns/weather``, ADR 0052).
+
+The instances are simulated from real answers recorded on 2026-11-29 (``tests/fixtures/towns_weather``); nothing here touches the
+network. What is pinned: the bundled list; a reading keeps the source's values and units (null for what it did not give); France asks
+the gateway and the rest of the world the self-hosted Open-Meteo, in batches, one request per node; the public Open-Meteo API is never
+asked; a batch that fails keeps its towns' previous readings; the answer is ready bytes with an entity tag and a 304; it is read back
+from disk after a restart; and the scheduler reads it only for an answer a visitor asked for within the last day.
+"""
+
+from __future__ import annotations
+
+import copy
+import json
+from pathlib import Path
+from typing import Any, Optional
+from urllib.parse import urlsplit
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+from app.main import aggregator, app
+from app.services import towns_weather as tw
+from tests.helpers import Provider, SimClock
+
+FIXTURES = Path(__file__).parent / "fixtures" / "towns_weather"
+GATEWAY_ITEMS = json.loads((FIXTURES / "gateway-meteofrance-3.json").read_text(encoding="utf-8"))
+OPEN_METEO_ITEMS = json.loads((FIXTURES / "open-meteo-3.json").read_text(encoding="utf-8"))
+GATEWAY = "http://gateway.test:8000"
+OPEN_METEO = "http://open-meteo.test:8081/v1/forecast"
+RECORDED_AT = "2026-11-29T07:20:00"  # five minutes after the recorded conditions (07:15 UTC)
+
+
+def at(text: str) -> float:
+    from datetime import datetime, timezone
+
+    return datetime.fromisoformat(text).replace(tzinfo=timezone.utc).timestamp()
+
+
+def set_time(sim_clock: SimClock, text: str) -> None:
+    sim_clock.now = at(text) - SimClock.EPOCH
+
+
+TOWNS = (
+    tw.Town("fr-75056", "Paris", None, "FR", 48.8566, 2.3522, 2_100_000),
+    tw.Town("fr-69123", "Lyon", None, "FR", 45.7676, 4.8344, 520_000),
+    tw.Town("ne-Q1490", "Tokyo", None, "JP", 35.687, 139.7495, 35_676_000),
+    tw.Town("ne-Q60", "New York", None, "US", 40.7519, -73.982, 19_040_000),
+    tw.Town("ne-Q174", "São Paulo", None, "BR", -23.5567, -46.627, 18_845_000),
+)
+
+
+class Instances:
+    """The gateway and the self-hosted Open-Meteo: each location of a request is answered with a recorded location, its position
+    replaced; ``failing`` hosts answer 500."""
+
+    def __init__(self) -> None:
+        self.asked: list[tuple[str, int, dict[str, str]]] = []  # (host, locations, params)
+        self.failing: set[str] = set()
+        self.transform: Optional[Any] = None
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        host = urlsplit(str(request.url)).hostname or ""
+        assert "open-meteo.com" not in host  # the public API is never asked
+        params = dict(request.url.params)
+        lats, lons = params["latitude"].split(","), params["longitude"].split(",")
+        assert len(lats) == len(lons)
+        self.asked.append((host, len(lats), params))
+        if host in self.failing:
+            return httpx.Response(500, text="error")
+        recorded = GATEWAY_ITEMS if host.startswith("gateway") else OPEN_METEO_ITEMS
+        items = []
+        for index, (lat, lon) in enumerate(zip(lats, lons, strict=True)):
+            item = copy.deepcopy(recorded[index % len(recorded)])
+            item["latitude"], item["longitude"] = float(lat), float(lon)
+            if self.transform is not None:
+                self.transform(item)
+            items.append(item)
+        return httpx.Response(200, json=items if len(items) > 1 else items[0])
+
+
+def service(server: Instances, towns: tuple[tw.Town, ...] = TOWNS, store: Optional[Path] = None, gateway: Optional[str] = GATEWAY,
+            open_meteo: Optional[str] = OPEN_METEO) -> tw.TownsWeatherService:  # fmt: skip
+    return tw.TownsWeatherService(towns, 0.05, gateway, open_meteo, store_path=store, http_client=Provider(answer=server).client())
+
+
+def rows_by_id(body: bytes) -> dict[str, dict[str, Any]]:
+    answer = json.loads(body)
+    return {row[0]: dict(zip(answer["fields"], row, strict=True)) for row in answer["towns"]}
+
+
+# ============================================================================
+# The list
+# ============================================================================
+
+
+def test_the_bundled_list_of_towns() -> None:
+    towns = tw.load_towns()
+    assert 1_500 <= len(towns) <= 3_000
+    assert len({town.id for town in towns}) == len(towns)
+    populations = [town.population or 0 for town in towns]
+    assert populations == sorted(populations, reverse=True)
+    by_id = {town.id: town for town in towns}
+    paris = by_id["fr-75056"]
+    assert paris.name == "Paris" and paris.country == "FR" and abs(paris.lat - 48.857) < 0.01 and abs(paris.lon - 2.352) < 0.01
+    assert {"GP", "MQ", "GF", "RE", "YT"} <= {town.country for town in towns}  # the overseas departments
+    assert sum(1 for town in towns if town.id.startswith("fr-")) > 900
+    for town in towns:
+        assert len(town.country) == 2 and town.country.isupper()
+        assert -90 <= town.lat <= 90 and -180 <= town.lon <= 180 and town.name
+
+
+# ============================================================================
+# A reading
+# ============================================================================
+
+
+def test_a_reading_keeps_the_values_of_the_source() -> None:
+    reading = tw.parse_location(GATEWAY_ITEMS[0], tw.SOURCE_METEOFRANCE)
+    assert reading == tw.Reading(
+        source="meteofrance", time_utc=int(at("2026-11-29T07:15:00")), temp_c=4.0, weather_code=53, is_day=False, wind_kmh=8.2,
+        wind_dir_deg=165, gust_kmh=18.4, rain_1h_mm=0.0,
+    )  # fmt: skip
+
+
+def test_the_rain_is_the_hour_in_progress() -> None:
+    item = copy.deepcopy(GATEWAY_ITEMS[0])
+    item["hourly"]["precipitation"] = [0.4, 1.2]  # 06:00-07:00, then 07:00-08:00 (the hour of 07:15)
+    assert tw.parse_location(item, tw.SOURCE_METEOFRANCE).rain_1h_mm == 1.2  # type: ignore[union-attr]
+    item["hourly"]["time"] = ["2026-11-29T05:00", "2026-11-29T06:00"]  # not the hour in progress
+    assert tw.parse_location(item, tw.SOURCE_METEOFRANCE).rain_1h_mm is None  # type: ignore[union-attr]
+
+
+def test_a_value_not_given_or_in_other_units_is_null_never_converted() -> None:
+    item = copy.deepcopy(OPEN_METEO_ITEMS[0])
+    item["current"]["temperature_2m"] = None
+    item["current_units"]["wind_speed_10m"] = "m/s"
+    del item["current"]["wind_gusts_10m"]
+    reading = tw.parse_location(item, tw.SOURCE_OPEN_METEO)
+    assert reading is not None and reading.temp_c is None and reading.wind_kmh is None and reading.gust_kmh is None
+    assert reading.weather_code == OPEN_METEO_ITEMS[0]["current"]["weather_code"]
+    assert tw.parse_location({"current": {"temperature_2m": 3.0}}, tw.SOURCE_OPEN_METEO) is None  # no time: nothing placed
+    assert tw.parse_location("nonsense", tw.SOURCE_OPEN_METEO) is None
+
+
+def test_the_public_open_meteo_api_is_never_an_instance_of_ours() -> None:
+    assert tw.self_hosted_forecast_url({}) is None
+    assert tw.self_hosted_forecast_url({"VIGIE_OPEN_METEO_FORECAST_URL": "https://api.open-meteo.com/v1/forecast"}) is None
+    assert tw.self_hosted_forecast_url({"VIGIE_OPEN_METEO_FORECAST_URL": "https://customer-api.open-meteo.com/v1/forecast"}) is None
+    assert tw.self_hosted_forecast_url({"VIGIE_OPEN_METEO_FORECAST_URL": "http://host.containers.internal:8081/v1/forecast"}) == (
+        "http://host.containers.internal:8081/v1/forecast"
+    )
+
+
+# ============================================================================
+# Reading the towns
+# ============================================================================
+
+
+async def test_france_asks_the_gateway_and_the_world_the_instance_in_batches(sim_clock: SimClock, monkeypatch: pytest.MonkeyPatch) -> None:
+    set_time(sim_clock, RECORDED_AT)
+    monkeypatch.setattr(tw, "BATCH_SIZE", 2)
+    server = Instances()
+    s = service(server)
+    assert await s.refresh()
+    hosts = sorted((host, count) for host, count, _ in server.asked)
+    assert hosts == [("gateway.test", 2), ("open-meteo.test", 1), ("open-meteo.test", 2)]
+    gateway_params = next(params for host, _, params in server.asked if host == "gateway.test")
+    assert gateway_params["models"] == "meteofrance_seamless" and gateway_params["timezone"] == "GMT"
+    assert gateway_params["latitude"] == "48.85,45.75" and gateway_params["longitude"] == "2.35,4.85"  # the nodes of the grid
+    assert all("models" not in params for host, _, params in server.asked if host == "open-meteo.test")
+    body, _ = s.answer()
+    answer = json.loads(body)
+    assert answer["status"] == "ok" and answer["count"] == 5 and answer["read_count"] == 5 and answer["stale"] is False
+    rows = rows_by_id(body)
+    assert rows["fr-75056"]["source"] == "meteofrance" and rows["fr-75056"]["temp_c"] == 4.0 and rows["fr-75056"]["is_day"] is False
+    assert rows["ne-Q1490"]["source"] == "open-meteo" and rows["ne-Q1490"]["temp_c"] == 11.1
+    assert rows["fr-75056"]["lat"] == 48.8566  # the town's own position, its weather that of its node
+    assert set(answer["sources"]) == {"meteofrance", "open-meteo"}
+    assert "Open-Meteo" in answer["attribution"] and "Météo-France" in answer["attribution"] and "Natural Earth" in answer["attribution"]
+
+
+async def test_two_towns_of_one_node_share_one_reading(sim_clock: SimClock) -> None:
+    set_time(sim_clock, RECORDED_AT)
+    server = Instances()
+    twin = tw.Town("fr-99999", "Next door", None, "FR", 48.86, 2.36, 10_000)
+    s = service(server, towns=(TOWNS[0], twin))
+    assert await s.refresh()
+    assert server.asked[0][1] == 1  # one node asked
+    rows = rows_by_id(s.answer()[0])
+    assert rows["fr-99999"]["temp_c"] == rows["fr-75056"]["temp_c"]
+
+
+async def test_a_batch_that_fails_keeps_its_towns_previous_reading(sim_clock: SimClock) -> None:
+    set_time(sim_clock, RECORDED_AT)
+    server = Instances()
+    s = service(server)
+    assert await s.refresh()
+    first = rows_by_id(s.answer()[0])
+    sim_clock.advance(3600)
+    server.failing = {"open-meteo.test"}
+
+    def warmer(item: dict[str, Any]) -> None:
+        item["current"]["temperature_2m"] += 1
+        item["current"]["time"] = "2026-11-29T08:15"
+
+    server.transform = warmer
+    assert await s.refresh()
+    rows = rows_by_id(s.answer()[0])
+    assert rows["fr-75056"]["temp_c"] == first["fr-75056"]["temp_c"] + 1 and rows["fr-75056"]["time_utc"] == int(at("2026-11-29T08:15:00"))
+    assert rows["ne-Q1490"] == first["ne-Q1490"]  # its own, earlier time said
+    assert s.last_error is not None and "open-meteo" in s.last_error
+
+
+async def test_when_every_batch_fails_the_answer_held_is_kept(sim_clock: SimClock) -> None:
+    set_time(sim_clock, RECORDED_AT)
+    server = Instances()
+    s = service(server)
+    assert await s.refresh()
+    held = s.answer()[0]
+    server.failing = {"gateway.test", "open-meteo.test"}
+    sim_clock.advance(3600)
+    assert await s.refresh() is False
+    assert rows_by_id(s.answer()[0]) == rows_by_id(held)
+    sim_clock.advance(2 * 3600)  # the newest reading is now over two hours old
+    assert json.loads(s.answer()[0])["stale"] is True
+
+
+async def test_without_the_gateway_france_is_read_from_the_instance_and_without_either_nothing(sim_clock: SimClock) -> None:
+    set_time(sim_clock, RECORDED_AT)
+    server = Instances()
+    s = service(server, gateway=None)
+    assert await s.refresh()
+    assert {host for host, _, _ in server.asked} == {"open-meteo.test"}
+    nothing = service(Instances(), gateway=None, open_meteo=None)
+    answer = json.loads(nothing.answer()[0])
+    assert answer["status"] == "not_configured" and answer["read_count"] == 0 and answer["count"] == 5
+    assert all(row[7:] == [None] * len(tw.WEATHER_FIELDS) for row in answer["towns"])
+    assert nothing.collector is None and await nothing.refresh() is False
+
+
+async def test_only_the_gateway_leaves_the_world_unread(sim_clock: SimClock) -> None:
+    set_time(sim_clock, RECORDED_AT)
+    server = Instances()
+    s = service(server, open_meteo=None)
+    assert await s.refresh()
+    rows = rows_by_id(s.answer()[0])
+    assert rows["fr-75056"]["temp_c"] == 4.0 and rows["ne-Q1490"]["temp_c"] is None and rows["ne-Q1490"]["source"] is None
+
+
+# ============================================================================
+# The answer
+# ============================================================================
+
+
+async def test_the_first_answer_is_pending_and_starts_a_read_in_the_background(sim_clock: SimClock) -> None:
+    set_time(sim_clock, RECORDED_AT)
+    server = Instances()
+    s = service(server)
+    body, _ = s.answer()
+    assert json.loads(body)["status"] == "pending"
+    assert s._refresh_task is not None
+    await s._refresh_task
+    assert json.loads(s.answer()[0])["status"] == "ok"
+    asked = len(server.asked)
+    s.answer()
+    assert s._refresh_task.done() and len(server.asked) == asked  # fresh: not read again
+
+
+async def test_the_route_serves_ready_bytes_with_an_entity_tag_and_a_304(sim_clock: SimClock, monkeypatch: pytest.MonkeyPatch) -> None:
+    set_time(sim_clock, RECORDED_AT)
+    s = service(Instances())
+    assert await s.refresh()
+    monkeypatch.setattr(aggregator, "towns_weather", s)
+    client = TestClient(app)
+    response = client.get("/v1/towns/weather")
+    assert response.status_code == 200 and response.headers["content-type"] == "application/json"
+    assert response.headers["cache-control"] == tw.CACHE_CONTROL
+    etag = response.headers["etag"]
+    assert etag.startswith('"') and response.json()["count"] == 5
+    again = client.get("/v1/towns/weather", headers={"If-None-Match": etag})
+    assert again.status_code == 304 and again.content == b"" and again.headers["etag"] == etag
+    assert client.get("/v1/towns/weather", headers={"If-None-Match": '"other"'}).status_code == 200
+
+
+async def test_the_readings_are_read_back_after_a_restart(sim_clock: SimClock, tmp_path: Path) -> None:
+    set_time(sim_clock, RECORDED_AT)
+    store = tmp_path / "towns-weather.json"
+    first = service(Instances(), store=store)
+    assert await first.refresh()
+    sim_clock.advance(120)
+    server = Instances()
+    second = service(server, store=store)
+    assert await second.restore() == 5
+    assert rows_by_id(second.answer()[0]) == rows_by_id(first.answer()[0])
+    assert server.asked == []  # fresh: nothing asked
+    broken = tmp_path / "broken.json"
+    broken.write_text("{", encoding="utf-8")
+    assert await service(Instances(), store=broken).restore() == 0
+
+
+async def test_the_scheduler_reads_the_towns_only_for_an_answer_asked_within_a_day(sim_clock: SimClock) -> None:
+    from types import SimpleNamespace
+
+    from app.services.scheduler import BackgroundAlertScheduler
+
+    set_time(sim_clock, RECORDED_AT)
+    server = Instances()
+    s = service(server)
+    scheduler = BackgroundAlertScheduler(SimpleNamespace(towns_weather=s), ws_hub=SimpleNamespace())  # type: ignore[arg-type]
+    assert await scheduler.run_towns_cycle() is False and server.asked == []  # nobody asked
+    s.last_asked_utc = at(RECORDED_AT) - 3600
+    assert await scheduler.run_towns_cycle() is True and server.asked
+    assert scheduler.get_status()["last_towns_run_utc"] is not None
+
+
+def test_the_towns_are_read_at_seven_past_the_hour() -> None:
+    from app.services.scheduler import seconds_to_towns_read
+
+    assert seconds_to_towns_read(at("2026-11-29T07:00:00")) == 7 * 60
+    assert seconds_to_towns_read(at("2026-11-29T07:07:00")) == 3600
+    assert seconds_to_towns_read(at("2026-11-29T07:30:00")) == 37 * 60
+
+
+def test_the_contract_page_lists_the_columns_in_their_order() -> None:
+    page = (Path(__file__).resolve().parents[1] / "docs" / "towns-weather.md").read_text(encoding="utf-8")
+    for index, name in enumerate(tw.FIELDS):
+        assert f"| {index} | `{name}` |" in page, name
+    assert f"| {len(tw.FIELDS)} |" not in page  # no column documented that the code does not send
+    assert tw.CACHE_CONTROL in page
+
+
+async def test_two_reads_at_once_ask_the_instances_once(sim_clock: SimClock) -> None:
+    import asyncio
+
+    set_time(sim_clock, RECORDED_AT)
+    server = Instances()
+    s = service(server)
+    assert await asyncio.gather(s.refresh(), s.refresh()) == [True, True]
+    assert len(server.asked) == 2  # one request per instance, not two

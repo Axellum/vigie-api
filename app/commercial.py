@@ -367,6 +367,18 @@ COMMERCIAL_USE: dict[str, CommercialUse] = {
             "2026-11-18",
         ),
         CommercialUse(
+            "towns_list",
+            "allowed",
+            "A list chosen by Vigie from two sources that allow it: the list of communes of data.gouv.fr (Licence Ouverte 2.0, as the "
+            "dataset states it) and Natural Earth's populated places (public domain, as its terms page states it). Only the names, the "
+            "positions and the populations are kept; the weather given with them has its own lines.",
+            (
+                "https://www.data.gouv.fr/datasets/liste-des-communes-de-france-code-insee-codes-postaux-epci-population-superficie-62-indicateurs",
+                "https://www.naturalearthdata.com/about/terms-of-use/",
+            ),
+            "2026-11-29",
+        ),
+        CommercialUse(
             "meteofrance_overseas",
             "allowed",
             "Licence Ouverte 2.0 (Etalab), as the licence document of the PaquetAROME-OM API on Météo-France's portal states it (read on 2026-11-18): "

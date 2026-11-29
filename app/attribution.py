@@ -382,6 +382,13 @@ CREDITS: dict[str, Credit] = {
             "ours",
         ),
         Credit(
+            "towns_list",
+            "Vigie's list of towns (communes of France, Natural Earth)",
+            "Towns: chosen by Vigie from the Liste des communes de France (Ville de rêve, data.gouv.fr, Licence Ouverte 2.0) "
+            "and the populated places of Natural Earth (public domain)",
+            "ours",
+        ),
+        Credit(
             "meteofrance_shortterm",
             "Météo-France (AROME-PI), hail, gusts, visibility and type of precipitation of the next hours",
             "Source: Météo-France, modèle AROME-PI (https://portail-api.meteofrance.fr, Licence Ouverte 2.0), read by a vigie-meteo gateway; "

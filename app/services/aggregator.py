@@ -245,6 +245,7 @@ from app.services.geoindex import CountryIndex, GeometryIndex, default_countries
 from app.services.health import HealthService
 from app.services.places import FaultIndex, NearPlacesService, PlaceSettings
 from app.services.storage_wal import DEFAULT_WATCHLIST_SEED, SQLiteWALStorage
+from app.services.towns_weather import TownsWeatherService, load_towns, self_hosted_forecast_url
 from app.services.travel import TravelService
 from app.services.travel_store import TravelStore
 from app.services.vigilance import NWS_COUNTRY, TSUNAMI_SOURCE, VigilanceService
@@ -603,6 +604,15 @@ class AggregatorService:
                 rain_key, store=MapImageStore(map_images_dir, "rain") if map_images_dir is not None else None
             )
         self.meteofrance_rain_field = meteofrance_rain_field
+        # The weather of a fixed list of towns, read in batches from instances of our own once an hour (ADR 0052): the gateway over
+        # France (when its weather is on) and the self-hosted Open-Meteo elsewhere, never the public API.
+        self.towns_weather = TownsWeatherService(
+            load_towns(),
+            self.open_meteo.grid_deg,
+            gateway_url if meteo_weather_enabled_from_env() else None,
+            self_hosted_forecast_url(),
+            store_path=map_images_dir / "towns-weather.json" if map_images_dir is not None else None,
+        )
         # Global observed satellite precipitation tiles (NASA GIBS GPM IMERG 30-min, keyless, CC0 / US Public Domain).
         self.nasa_gibs_imerg_off_reason = (
             "turned off with VIGIE_OBSERVED_RAIN=0 (NASA GIBS GPM IMERG global observed precipitation)"
@@ -931,6 +941,8 @@ class AggregatorService:
             collectors.append(self.meteofrance_station_daily)
         if self.meteofrance_forests is not None:
             collectors.append(self.meteofrance_forests)
+        if self.towns_weather.collector is not None:
+            collectors.append(self.towns_weather.collector)
         return [c for c in collectors if c not in off]
 
     async def aclose(self) -> None:
