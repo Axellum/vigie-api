@@ -183,6 +183,9 @@ REPLAY_ROUTES = {
     # The Map page of the card: every spot's verdicts and hour.
     "/v1/activities/overview": "activitiesoverview_2026-11-28.json",
     "/v1/surf/overview": "surfoverview_2026-11-28.json",
+    # The next eclipse seen from Biarritz (the Eclipse view of the Place page): the list, then the one the integration asks.
+    "/v1/sky/eclipses": "eclipses_biarritz_2026-11-29.json",
+    "/v1/sky/eclipses/2027-08-02": "eclipse_2027-08-02_biarritz_2026-11-29.json",
 }
 # The catalogue of the places of the coast (``GET /v1/sea/places`` without ``near_lat``, the Map page): the places of a box
 # around Biarritz; with ``near_lat`` the route answers the bathing sites near the beach (``REPLAY_ROUTES``).

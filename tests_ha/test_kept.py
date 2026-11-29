@@ -96,7 +96,7 @@ async def test_what_the_card_shows_is_written_with_the_time_it_was_read(
     cache = hass_storage[cache_key(biarritz_entry.entry_id)]["data"]
     assert cache["weather"]["point"] == recorded(POINT) and abs(cache["weather"]["read_utc"] - time.time()) < 120
     # The small parts read with the weather, and the two of the Place page (read when a card asks: not yet here).
-    assert set(cache["parts"]) == {"tides", "normals", "forest_fire", "pollen_index", "soil_moisture", "climate_recent", "sargassum_gases", "risks", "water"}
+    assert set(cache["parts"]) == {"tides", "normals", "forest_fire", "pollen_index", "soil_moisture", "climate_recent", "sargassum_gases", "eclipse", "risks", "water"}
     assert cache["parts"]["risks"] is None and cache["parts"]["water"] is None
     part = {name: hass_storage[part_key(biarritz_entry.entry_id, name)]["data"]["kept"] for name in CARD_PARTS}
     assert part["overview"]["value"] == OVERVIEW and part["surf_overview"]["value"] == SURF and SPOT in part["activities"]

@@ -50,6 +50,7 @@ const PALETTES = {
   dark: {
     texte: '#F4F7FA', t2: '#CBD5DF', t3: '#A3B1C0', t4: '#7D8B9B', filet: '#2C3947', accent: '#3DDC97', sur: '#10151C',
     vert: '#6FE3B0', jaune: '#FFD25C', orange: '#FFA24D', rouge: '#FF6B5E', inconnu: '#A3B1C0',
+    cielDegage: '#F2C14E', cielEntre: '#6F8796', cielCouvert: '#3C4D58',
     vent: '#7FD1FF', pluie: '#58B4FF', pluieFaible: '#7FD1FF', pluieForte: '#3A8CF0',
     ramp: ['#7FB2FF', '#5CD6FF', '#7BE495', '#FFC94A', '#FF6B4A'],
     lueurNuit: '#6F8FE0', lueurCouvert: '#A9B6C4', lueurSoleil: '#FFC94A', lueurA: 1, creux: '#3A4654',
@@ -58,6 +59,7 @@ const PALETTES = {
   light: {
     texte: '#12171C', t2: '#37424E', t3: '#4F5C6A', t4: '#5F6B78', filet: '#D5DBE2', accent: '#0E8F5F', sur: '#FFFFFF',
     vert: '#1B8A5A', jaune: '#8A6400', orange: '#B45309', rouge: '#C22F2F', inconnu: '#4F5C6A',
+    cielDegage: '#E9B949', cielEntre: '#A7B6C0', cielCouvert: '#5B6B76',
     vent: '#0F78B0', pluie: '#1E78D6', pluieFaible: '#4A9BE8', pluieForte: '#155DB0',
     ramp: ['#2F6FDB', '#0A88B8', '#2E9E55', '#C77A00', '#D0391E'],
     lueurNuit: '#4A68C4', lueurCouvert: '#8C9AAA', lueurSoleil: '#F0B400', lueurA: 0.8, creux: '#C9D1DA',
@@ -72,7 +74,7 @@ const VERDICT_COLOUR = { good: 'vert', possible: 'jaune', poor: 'rouge' };
 const TEXT = {
   fr: {
     page_home: 'Accueil', page_details: 'Détails', page_alerts: 'Alertes', page_sea: 'Mer', page_mountain: 'Montagne', page_normal: 'Normal ?',
-    page_place: 'Lieu', pl_water: 'Eau', pl_risks: 'Risques', pl_sargassum: 'Sargasses', pl_swipe: 'glisser', pl_groundwater: 'Nappe', pl_natural: 'Naturels', pl_technological: 'Technologiques',
+    page_place: 'Lieu', pl_water: 'Eau', pl_risks: 'Risques', pl_sargassum: 'Sargasses', pl_eclipse: 'Éclipse', pl_swipe: 'glisser', pl_groundwater: 'Nappe', pl_natural: 'Naturels', pl_technological: 'Technologiques',
     pl_falling: 'baisse depuis avant-hier', pl_rising: 'hausse depuis avant-hier', pl_steady: 'stable depuis avant-hier',
     pl_falling_now: 'en baisse', pl_rising_now: 'en hausse', pl_steady_now: 'stable', pl_ago2: 'avant-hier', pl_yesterday: 'hier', pl_now: 'maintenant',
     pl_flow_below: 'Débit sous la normale de {m} ({q}&nbsp;m³/s)', pl_flow_above: 'Débit au-dessus de la normale de {m} ({q}&nbsp;m³/s)',
@@ -225,6 +227,17 @@ const TEXT = {
     sarg_sensors: '{h} capteurs sur {n} · {w}', sarg_note: 'Mesuré par Madininair près du rivage : une mesure, pas une prévision des échouements.',
     sarg_title: 'Gaz des sargasses échouées', sarg_when: '{d}, midi', sarg_sub: 'H2S, moyenne des 24 h, un point par capteur de Madininair.',
     sarg_view_note: 'Une mesure de l’air près du rivage, pas une prévision des échouements.',
+    ecl: 'Éclipse', ecl_kind: { total: 'totale', annular: 'annulaire', partial: 'partielle' }, ecl_today: 'aujourd’hui', ecl_tomorrow: 'demain',
+    ecl_pill: 'Éclipse {d} · {p}', ecl_pill_central: 'Éclipse {k} {d}', ecl_hidden: '{p} du Soleil caché à {t}', ecl_span: 'de {a} à {b}',
+    ecl_sun_at: 'Soleil à {a}°', ecl_sun_down: 'Soleil couché', ecl_here: 'Éclipse {k} ici', ecl_here_hidden: '{p} du Soleil caché',
+    ecl_total_for: '{d} de totalité', ecl_annular_for: '{d} d’anneau', ecl_begin: 'Début', ecl_max: 'Maximum', ecl_end: 'Fin',
+    ecl_rise: 'Le Soleil se lève éclipsé à {t}', ecl_set: 'Le Soleil se couche éclipsé à {t}', ecl_rise_short: 'lever', ecl_set_short: 'coucher',
+    ecl_clouds: 'Les nuages à l’heure du maximum', ecl_hourly: 'Prévision heure par heure', ecl_cover: '{p} de nuages',
+    ecl_ens: 'Prévision · {n} scénarios ECMWF', ecl_ens_later: 'Prévision · scénarios ECMWF', ecl_ens_clear: '{k}/{n} dégagés', ecl_from: 'dès le {d}',
+    ecl_past: 'Années passées · {y}', ecl_past_clear: '{p} dégagé', ecl_clear: 'dégagé (≤ 25 %)', ecl_between: 'entre les deux', ecl_cloudy: 'couvert (≥ 75 %)',
+    ecl_later: 'La prévision d’ensemble s’ajoutera 14 jours avant l’éclipse.',
+    ecl_uncertain: 'Plusieurs jours avant, la prévision des nuages reste incertaine : les scénarios se contredisent souvent.',
+    ecl_safety: 'Ne jamais regarder le Soleil sans lunettes d’éclipse.', ecl_elsewhere: '{k} ailleurs sur sa bande',
     fire: 'Feux de forêt', fire_word: ['', 'faible', 'modéré', 'élevé', 'très élevé'], fire_pill: 'Feux de forêt · danger {w}',
     fire_note: 'Météo des forêts : un danger pour tout le département, publié de juin à septembre.', dept: 'Département : {n}',
     dir_from: ['du nord', 'du nord-est', 'd’est', 'du sud-est', 'du sud', 'du sud-ouest', 'd’ouest', 'du nord-ouest'],
@@ -245,7 +258,7 @@ const TEXT = {
   },
   en: {
     page_home: 'Home', page_details: 'Details', page_alerts: 'Alerts', page_sea: 'Sea', page_mountain: 'Mountain', page_normal: 'Normal?',
-    page_place: 'Place', pl_water: 'Water', pl_risks: 'Risks', pl_sargassum: 'Sargassum', pl_swipe: 'swipe', pl_groundwater: 'Groundwater', pl_natural: 'Natural', pl_technological: 'Technological',
+    page_place: 'Place', pl_water: 'Water', pl_risks: 'Risks', pl_sargassum: 'Sargassum', pl_eclipse: 'Eclipse', pl_swipe: 'swipe', pl_groundwater: 'Groundwater', pl_natural: 'Natural', pl_technological: 'Technological',
     pl_falling: 'falling for two days', pl_rising: 'rising for two days', pl_steady: 'steady for two days',
     pl_falling_now: 'falling', pl_rising_now: 'rising', pl_steady_now: 'steady', pl_ago2: '2 days ago', pl_yesterday: 'yesterday', pl_now: 'now',
     pl_flow_below: 'Flow below the {m} normal ({q}&nbsp;m³/s)', pl_flow_above: 'Flow above the {m} normal ({q}&nbsp;m³/s)',
@@ -398,6 +411,17 @@ const TEXT = {
     sarg_sensors: '{h} sensors of {n} · {w}', sarg_note: 'Measured by Madininair near the shore: a measure, not a forecast of strandings.',
     sarg_title: 'Gases of the stranded sargassum', sarg_when: '{d}, noon', sarg_sub: 'H2S, mean of the 24 hours, a dot per Madininair sensor.',
     sarg_view_note: 'A measure of the air near the shore, not a forecast of strandings.',
+    ecl: 'Eclipse', ecl_kind: { total: 'total', annular: 'annular', partial: 'partial' }, ecl_today: 'today', ecl_tomorrow: 'tomorrow',
+    ecl_pill: 'Eclipse {d} · {p}', ecl_pill_central: '{K} eclipse {d}', ecl_hidden: '{p} of the Sun hidden at {t}', ecl_span: 'from {a} to {b}',
+    ecl_sun_at: 'Sun at {a}°', ecl_sun_down: 'Sun set', ecl_here: '{K} eclipse here', ecl_here_hidden: '{p} of the Sun hidden',
+    ecl_total_for: '{d} of totality', ecl_annular_for: '{d} of ring', ecl_begin: 'Begins', ecl_max: 'Peak', ecl_end: 'Ends',
+    ecl_rise: 'The Sun rises eclipsed at {t}', ecl_set: 'The Sun sets eclipsed at {t}', ecl_rise_short: 'sunrise', ecl_set_short: 'sunset',
+    ecl_clouds: 'The clouds at the hour of the peak', ecl_hourly: 'Hourly forecast', ecl_cover: '{p} cloud cover',
+    ecl_ens: 'Forecast · {n} ECMWF scenarios', ecl_ens_later: 'Forecast · ECMWF scenarios', ecl_ens_clear: '{k}/{n} clear', ecl_from: 'from {d}',
+    ecl_past: 'Past years · {y}', ecl_past_clear: '{p} clear', ecl_clear: 'clear (≤ 25 %)', ecl_between: 'in between', ecl_cloudy: 'cloudy (≥ 75 %)',
+    ecl_later: 'The ensemble forecast will be added 14 days before the eclipse.',
+    ecl_uncertain: 'Several days ahead, the cloud forecast stays uncertain: the scenarios often disagree.',
+    ecl_safety: 'Never look at the Sun without eclipse glasses.', ecl_elsewhere: '{k} elsewhere along its path',
     fire: 'Forest fires', fire_word: ['', 'low', 'moderate', 'high', 'very high'], fire_pill: 'Forest fires · {w} danger',
     fire_note: 'Météo des forêts: a danger for the whole department, published from June to September.', dept: 'Department: {n}',
     dir_from: ['from the north', 'from the north-east', 'from the east', 'from the south-east', 'from the south', 'from the south-west', 'from the west', 'from the north-west'],
@@ -732,6 +756,8 @@ const GLYPHS = {
   croix: '<line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/>',
   calques: '<path d="M12 3 L21 8 L12 13 L3 8 Z"/><path d="M3 12.5 L12 17.5 L21 12.5"/><path d="M3 16.5 L12 21.5 L21 16.5"/>',
   coche: '<polyline points="5,12.5 10,17 19,7"/>',
+  // The Sun's ring and the Moon over it, a disc drawn as a thick stroke (the glyphs have only the stroke's colour).
+  eclipse: '<circle cx="11" cy="13" r="8"/><circle cx="15" cy="9.5" r="3.25" stroke-width="6.5"/>',
 };
 const glyph = (name, s, c, sw = 2) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" style="flex:none" aria-hidden="true">${GLYPHS[name] || ''}</svg>`;
 // Wind arrow: it points where the wind GOES.
@@ -740,7 +766,7 @@ const ACTIVITY_GLYPH = { surf: 'planche', kite: 'cerfVolant', boat: 'voilier', s
 const PAGE_GLYPH = { home: 'accueil', details: 'horloge', alerts: 'danger', place: 'lieu', sea: 'vagues', map: 'carte', mountain: 'montagne', normal: 'jauge' };
 
 // The providers named in the credits the data give, in the order of the list: the pages say who the values are from.
-const PROVIDERS = ['Météo-France', 'Vigicrues', 'VigiEau', 'Atmo France', 'MeteoAlarm', 'Open-Meteo', 'Copernicus', 'SLF', 'Avalanche.report', 'EOT20', 'OpenStreetMap', 'USGS', 'EMSC', 'NOAA', 'ECMWF', 'DWD', "Hub'Eau", 'Géorisques', 'Madininair'];
+const PROVIDERS = ['Météo-France', 'Vigicrues', 'VigiEau', 'Atmo France', 'MeteoAlarm', 'Open-Meteo', 'Copernicus', 'SLF', 'Avalanche.report', 'EOT20', 'OpenStreetMap', 'USGS', 'EMSC', 'NOAA', 'ECMWF', 'DWD', "Hub'Eau", 'Géorisques', 'Madininair', 'NASA'];
 function providers(...credits) {
   const text = credits.filter((c) => typeof c === 'string').join(' ');
   return PROVIDERS.filter((p) => text.includes(p));
@@ -1046,6 +1072,130 @@ function sargassumItem(c) {
   };
 }
 
+// ---------------------------------------------------------------------------------------------------------------- the eclipse
+// The next solar eclipse seen from the place (API ADR 0061; sketches A and C chosen on 2026-11-29), read by the integration every
+// 3 hours (`eclipse`: NASA's eclipse, what the place sees of it, the frame of its maximum, the clouds). A: a line of the season
+// the month before. C: an "Eclipse" view of the Place page until it is over, the Sun drawn at the maximum. The clouds of the
+// maximum as the website says them (vigie-web's EclipseClouds): a bar for the same hours of the ten past years, one for the 51
+// scenarios of the ECMWF ensemble (within about 14 days, dashed before), clear (25 % or less), in between, cloudy (75 % or
+// more); within 48 hours the hourly forecast's cover too. No single "chance" is made up.
+const ECLIPSE_SEASON_S = 30 * 86400;   // the line of the season: the month before
+const ECLIPSE_ENSEMBLE_S = 14 * 86400; // how far the ensemble forecast reaches
+const eclOdds = (o) => (o && num(o.clear_share) && num(o.cloudy_share) && num(o.samples) && o.samples > 0 ? o : null);
+function eclipse(c) {
+  const e = c.data?.eclipse, h = e?.here;
+  if (!e || !h || h.visible !== true || !num(e.greatest_utc) || typeof e.id !== 'string') return null;
+  const end = num(e.end_utc) ? e.end_utc : e.greatest_utc + 3 * 3600;
+  if (end <= c.now) return null;
+  const contacts = (Array.isArray(h.contacts) ? h.contacts : []).filter((x) => x && num(x.time_utc));
+  const at = (n) => contacts.find((x) => x.name === n) || null;
+  const max = at('maximum'), kind = ['total', 'annular', 'partial'].includes(h.kind) ? h.kind : 'partial';
+  return { e, h, kind, max, peak: max ? max.time_utc : e.greatest_utc, begin: at('partial_begin'), finish: at('partial_end'),
+    past: eclOdds(h.clouds_past_years), ens: eclOdds(h.clouds_ensemble), cover: num(h.clouds?.cloud_cover_pct) ? h.clouds.cloud_cover_pct : null };
+}
+const eclPct = (c, share) => `${c.fmt(share * 100)}&nbsp;%`;
+// The clocks of the place on the day of the eclipse, months away (summer time may have started or ended since): the offset the
+// integration gives (`utc_offset_s`, from Home Assistant's time zone when it is the place's); without it, UTC, said.
+const eclOffset = (x) => (num(x.e.utc_offset_s) ? x.e.utc_offset_s : 0);
+const eclDate = (x, ts) => new Date((ts + eclOffset(x)) * 1000); // read with the getUTC* methods
+function eclHm(c, x, ts) {
+  const d = eclDate(x, ts), h = d.getUTCHours(), m = d.getUTCMinutes();
+  const s = c.lang === 'fr' ? (m ? `${h}&nbsp;h&nbsp;${pad2(m)}` : `${h}&nbsp;h`) : `${pad2(h)}:${pad2(m)}`;
+  return num(x.e.utc_offset_s) ? s : `${s}&nbsp;UTC`;
+}
+// "aujourd'hui", "demain", else "lundi 2 août" (with the year when asked, or when it is not this year's).
+function eclDay(c, x, ts, year = false) {
+  const key = (v) => eclDate(x, v).toISOString().slice(0, 10);
+  const d = Math.round((Date.parse(`${key(ts)}T00:00:00Z`) - Date.parse(`${key(c.now)}T00:00:00Z`)) / 86400000);
+  if (d === 0) return c.t('ecl_today');
+  if (d === 1) return c.t('ecl_tomorrow');
+  const other = eclDate(x, ts).getUTCFullYear() !== eclDate(x, c.now).getUTCFullYear();
+  return new Intl.DateTimeFormat(c.lang, { weekday: 'long', day: 'numeric', month: 'long', ...(year || other ? { year: 'numeric' } : {}), timeZone: 'UTC' }).format(eclDate(x, ts));
+}
+const eclDuration = (s) => (s >= 60 ? `${Math.floor(s / 60)}&nbsp;min&nbsp;${pad2(Math.round(s % 60))}&nbsp;s` : `${Math.round(s)}&nbsp;s`);
+// What the place sees, in one line: the share hidden at the maximum and when, from when to when, the Sun's height then.
+function eclLine(c, x) {
+  const h = x.h, parts = [];
+  if (num(h.obscuration)) parts.push(`<b style="color:${c.P.texte}">${c.t('ecl_hidden', { p: eclPct(c, h.obscuration), t: eclHm(c, x, x.peak) })}</b>`);
+  if (x.begin && x.finish) parts.push(c.t('ecl_span', { a: eclHm(c, x, x.begin.time_utc), b: eclHm(c, x, x.finish.time_utc) }));
+  if (x.max?.sun_up && num(x.max.sun_altitude_deg)) parts.push(c.t('ecl_sun_at', { a: c.fmt(x.max.sun_altitude_deg) }));
+  return parts.join(' · ');
+}
+function eclBar(c, o) {
+  const P = c.P, clear = clamp(o.clear_share, 0, 1), cloudy = clamp(o.cloudy_share, 0, 1 - clear), between = 1 - clear - cloudy;
+  const part = (share, col) => (share > 0 ? `<span style="width:${r1(share * 100)}%;background:${col}"></span>` : '');
+  return `<div class="ebar">${part(clear, P.cielDegage)}${part(between, P.cielEntre)}${part(cloudy, P.cielCouvert)}</div>`;
+}
+const eclRow = (left, right, inner) => `<div class="erow"><div class="lig" style="font-size:13px;margin:0"><span class="t2">${left}</span><b style="margin-left:auto;white-space:nowrap">${right}</b></div>${inner}</div>`;
+// The clouds of the maximum (sketch B of the website): the past years, the ensemble (dashed until it reaches the eclipse), the hour.
+function eclClouds(c, x) {
+  const P = c.P, rows = [];
+  if (x.cover !== null) rows.push(eclRow(c.t('ecl_hourly'), c.t('ecl_cover', { p: `${c.fmt(x.cover)}&nbsp;%` }), ''));
+  if (x.past) rows.push(eclRow(c.t('ecl_past', { y: esc(x.past.years || '') }), c.t('ecl_past_clear', { p: eclPct(c, x.past.clear_share) }), eclBar(c, x.past)));
+  const later = !x.ens && x.peak - c.now > ECLIPSE_ENSEMBLE_S;
+  if (x.ens) {
+    const n = x.ens.samples;
+    rows.push(eclRow(c.t('ecl_ens', { n }), c.t('ecl_ens_clear', { k: Math.round(x.ens.clear_share * n), n }), eclBar(c, x.ens)));
+  } else if (later) {
+    const from = new Intl.DateTimeFormat(c.lang, { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(eclDate(x, x.peak - ECLIPSE_ENSEMBLE_S));
+    rows.push(eclRow(c.t('ecl_ens_later'), `<span class="t3" style="font-weight:500">${c.t('ecl_from', { d: from })}</span>`, `<div class="ebar" style="border:1px dashed ${P.t4};box-sizing:border-box"></div>`));
+  }
+  if (!rows.length) return '';
+  const key = (col, w) => `<span><i style="background:${col}"></i>${c.t(w)}</span>`;
+  const legend = x.past || x.ens ? `<div class="eleg">${key(P.cielDegage, 'ecl_clear')}${key(P.cielEntre, 'ecl_between')}${key(P.cielCouvert, 'ecl_cloudy')}</div>` : '';
+  const note = later ? c.t('ecl_later') : x.ens && x.cover === null ? c.t('ecl_uncertain') : '';
+  return `<div class="eclouds"><div class="st"><b>${c.t('ecl_clouds')}</b></div>${rows.join('')}${legend}${note ? `<div class="note">${note}</div>` : ''}</div>`;
+}
+// The line of the season (sketch A): the month before, neutral (an eclipse is not a danger).
+function eclipseItem(c) {
+  const x = eclipse(c);
+  if (!x || x.peak - c.now > ECLIPSE_SEASON_S) return null;
+  const k = c.t('ecl_kind')[x.kind], day = eclDay(c, x, x.peak);
+  const pill = x.kind === 'partial' && num(x.h.obscuration) ? c.t('ecl_pill', { d: day, p: eclPct(c, x.h.obscuration) }) : c.t('ecl_pill_central', { k, K: cap(k), d: day });
+  const det = x.cover !== null ? c.t('ecl_cover', { p: `${c.fmt(x.cover)}&nbsp;%` })
+    : x.ens ? c.t('ecl_ens_clear', { k: Math.round(x.ens.clear_share * x.ens.samples), n: x.ens.samples })
+      : x.past ? c.t('ecl_past_clear', { p: eclPct(c, x.past.clear_share) }) : '';
+  return {
+    id: 'eclipse', tone: 'neutre', glyph: 'eclipse', name: c.t('ecl'), word: day, pill, det, lines: [eclLine(c, x)], ecl: x,
+    note: c.t('ecl_safety'), attribution: x.e.attribution,
+  };
+}
+// The Sun at the maximum as the place sees it (the frame of the API: the Sun's radius 1, east to the left, north up, turned so
+// that the zenith is up), the Moon in the colour of the card.
+function eclDisc(c, x, size) {
+  const f = x.h.frame_max, P = c.P, m = size / 2, r = m / 1.12;
+  if (!f || !num(f.moon_east) || !num(f.moon_north) || !num(f.moon_radius)) return '';
+  const id = `es${String(x.e.id).replace(/\D/g, '')}`, turn = num(f.zenith_angle_deg) ? -f.zenith_angle_deg : 0;
+  return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" style="flex:none" aria-hidden="true"><defs><clipPath id="${id}"><circle cx="${m}" cy="${m}" r="${r1(r)}"/></clipPath></defs>` +
+    `<g transform="rotate(${r1(turn)} ${m} ${m})"><circle cx="${m}" cy="${m}" r="${r1(r)}" fill="${P.icon.soleil}"/>` +
+    `<circle cx="${r1(m - f.moon_east * r)}" cy="${r1(m - f.moon_north * r)}" r="${r1(f.moon_radius * r)}" fill="${P.sur}" clip-path="url(#${id})"/></g></svg>`;
+}
+// The Eclipse view of the Place page (sketch C): the Sun at the maximum, the day, what the place sees, the three times, the clouds.
+function eclipseView(c, chips) {
+  const x = eclipse(c);
+  if (!x) return '';
+  const P = c.P, h = x.h, k = c.t('ecl_kind')[x.kind], K = cap(k), disc = eclDisc(c, x, c.W < 340 ? 84 : 104);
+  let sub = '';
+  if (x.kind === 'total' && num(h.central_duration_s)) sub = c.t('ecl_total_for', { d: eclDuration(h.central_duration_s) });
+  else if (x.kind === 'annular' && num(h.central_duration_s)) sub = c.t('ecl_annular_for', { d: eclDuration(h.central_duration_s) });
+  else if (num(h.obscuration)) sub = c.t('ecl_here_hidden', { p: `<b style="color:${P.texte}">${eclPct(c, h.obscuration)}</b>` });
+  const other = c.t('ecl_kind')[x.e.kind];
+  const wider = x.kind === 'partial' && x.e.kind !== 'partial' && other ? c.t('ecl_elsewhere', { k: cap(other) }) : '';
+  const head = `<div class="ehead">${disc}<div class="eh-t"><b>${cap(eclDay(c, x, x.peak, true))}</b>` +
+    `<span class="t2">${c.t('ecl_here', { k, K })}${sub ? ` · ${sub}` : ''}</span>${wider ? `<span class="t3" style="font-size:12px">${wider}</span>` : ''}</div></div>`;
+  const rise = num(h.sunrise_utc) ? { t: h.sunrise_utc, w: 'ecl_rise_short' } : null, set = num(h.sunset_utc) ? { t: h.sunset_utc, w: 'ecl_set_short' } : null;
+  const col = (label, ct, edge, main) => {
+    const time = ct ? eclHm(c, x, ct.time_utc) : edge ? eclHm(c, x, edge.t) : '–';
+    const below = ct ? (ct.sun_up && num(ct.sun_altitude_deg) ? c.t('ecl_sun_at', { a: c.fmt(ct.sun_altitude_deg) }) : c.t('ecl_sun_down')) : edge ? c.t(edge.w) : '';
+    return `<div class="ecol"><span class="k">${c.t(label)}</span><b style="font-size:${main ? 20 : 17}px">${time}</b><span class="t3">${below}</span></div>`;
+  };
+  const times = `<div class="ecols">${col('ecl_begin', x.begin, x.begin ? null : rise)}${col('ecl_max', x.max, null, true)}${col('ecl_end', x.finish, x.finish ? null : set)}</div>`;
+  const edges = [rise && !x.begin ? c.t('ecl_rise', { t: eclHm(c, x, rise.t) }) : '', set && !x.finish ? c.t('ecl_set', { t: eclHm(c, x, set.t) }) : ''].filter(Boolean)
+    .map((l) => `<div class="t2" style="font-size:13px">${l}</div>`).join('');
+  return `<div class="pile" style="gap:12px">${chips}${head}${times}${edges}${eclClouds(c, x)}<div class="eprudence">${c.t('ecl_safety')}</div></div>` +
+    foot(c, providers(x.e.attribution));
+}
+
 // The lines worth saying, the strongest first. Nothing is shown from an answer that is not there or not in season.
 function seasonItems(c) {
   const pt = c.point || {}, out = [];
@@ -1120,6 +1270,8 @@ function seasonItems(c) {
   }
   const sarg = sargassumItem(c);
   if (sarg) out.push(sarg);
+  const ecl = eclipseItem(c);
+  if (ecl) out.push(ecl);
   return out.sort((a, b) => TONE_RANK[b.tone] - TONE_RANK[a.tone]);
 }
 
@@ -1204,6 +1356,7 @@ function seasonEntry(c, it, w) {
   if (it.soil) s += soilScale(c, it.soil, Math.min(w, 300));
   if (it.sarg) s += sargScale(c, it.sarg, Math.min(w, 300));
   for (const l of (it.lines || []).filter(Boolean)) s += `<div class="t2" style="font-size:13px;margin-top:5px">${l}</div>`;
+  if (it.ecl) s += `<div style="margin-top:10px">${eclClouds(c, it.ecl)}</div>`;
   for (const r of it.rows || []) s += `<div class="lig" style="padding:3px 0;font-size:13px"><b style="color:${c.P[r.tone]}">${r.a}</b>${r.b ? `<span>${r.b}</span>` : ''}${r.c ? `<span class="t3" style="margin-left:auto">${r.c}</span>` : ''}</div>`;
   if (it.pollen) s += pollenDays(c, it.pollen, Math.min(w, 420));
   if (it.note) s += `<div class="note" style="margin-top:5px">${it.note}</div>`;
@@ -2881,9 +3034,9 @@ const placeKey = (config) => `p|${config?.entry_id || ''}`;
 const placeHasRisks = (r) => r?.status === 'available' && ((r.natural || []).length + (r.technological || []).length) > 0;
 const placeHasWater = (w) => w?.status === 'available' && ((w.rivers || []).length > 0 || !!w.groundwater);
 // The views of the Place page that have something to show, in their order.
-// The gases of the sargassum come with the weather (Martinique), not with the page: a view of their own, last.
+// The gases of the sargassum (Martinique) and the next eclipse come with the weather, not with the page: views of their own, last.
 const placeViews = (p, c) => [placeHasWater(p?.water) ? 'water' : null, placeHasRisks(p?.risks) ? 'risks' : null,
-  c && sargassum(c) ? 'sargassum' : null].filter(Boolean);
+  c && sargassum(c) ? 'sargassum' : null, c && eclipse(c) ? 'eclipse' : null].filter(Boolean);
 
 function placeChips(c, views, view) {
   const chips = views.map((v) => `<button role="tab" aria-selected="${v === view}" class="sch${v === view ? ' on' : ''}" data-pview="${v}">${c.t(`pl_${v}`)}</button>`).join('');
@@ -3051,6 +3204,7 @@ function pagePlace(c) {
   const view = views.includes(c.placeView) ? c.placeView : views[0];
   const chips = placeChips(c, views, view);
   if (view === 'sargassum') return sargassumView(c, chips); // its answer comes with the weather, not with the page
+  if (view === 'eclipse') return eclipseView(c, chips);
   const names = [];
   if (c.data?.warnings && placeHasWater(p.water)) names.push('Vigicrues');
   if (placeHasWater(p.water)) names.push("Hub'Eau (OFB, BRGM)");
@@ -3173,6 +3327,21 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .bloc{display:flex;flex-direction:column;gap:4px;min-width:0}
 .st{display:flex;justify-content:space-between;align-items:center;gap:10px;height:16px;min-width:0}
 .st b{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--vc-t3);white-space:nowrap}
+.eclouds{display:flex;flex-direction:column;gap:8px;min-width:0}
+.erow{display:flex;flex-direction:column;gap:4px;min-width:0}
+.ebar{display:flex;height:14px;border-radius:3px;overflow:hidden}
+.ebar span{display:block;height:100%}
+.eleg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:11px;color:var(--vc-t3)}
+.eleg i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px}
+.ehead{display:flex;align-items:center;gap:16px;min-width:0}
+.eh-t{display:flex;flex-direction:column;gap:3px;min-width:0}
+.eh-t>b{font-size:19px}
+.eh-t>.t2{font-size:14px}
+.ecols{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;padding:10px 0;border-top:1px solid var(--vc-filet);border-bottom:1px solid var(--vc-filet)}
+.ecol{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:0;text-align:center}
+.ecol .k{font-size:11px;color:var(--vc-t3);text-transform:uppercase;letter-spacing:.05em}
+.ecol .t3{font-size:12px}
+.eprudence{font-size:12px;color:var(--vc-t3);border:1px solid var(--vc-filet);border-radius:10px;padding:8px 10px}
 .st>span{display:block;font-size:10.5px;color:var(--vc-t4);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .ramp{display:inline-block;width:72px;height:8px;border-radius:4px;vertical-align:middle;margin:0 6px}
 .now{display:flex;align-items:center;gap:8px;min-width:0;flex:none}

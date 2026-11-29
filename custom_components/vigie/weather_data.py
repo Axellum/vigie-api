@@ -11,7 +11,8 @@ of the spot (``/v1/surf/spots/{spot}``), the water at its cell (``/v1/point`` wi
 (``/v1/point?elevation=``) and their avalanche bulletin (``/v1/avalanches``); and the card's Map page: every spot with its
 verdicts and the figures of its hour (``/v1/activities/overview``, ``/v1/surf/overview``) and the places of the French coast
 (``/v1/sea/places``, the whole catalogue); and the card's Place page: the known risks of the place (``/v1/risks/place``, every
-day) and the rivers and groundwater near it (``/v1/water/levels``, every 15 minutes). Each is trimmed to what its page draws.
+day) and the rivers and groundwater near it (``/v1/water/levels``, every 15 minutes); and, everywhere, every 3 hours, the
+next solar eclipse the place sees (``/v1/sky/eclipses``, then ``/v1/sky/eclipses/{date}``). Each is trimmed to what its page draws.
 
 Nothing here makes up a weather value: what the API did not give stays unknown. The few numbers worked out here (a sum of the
 rain steps of the next hour, the strongest gust among the next hours, the next high water) are read from the answer as it is,
@@ -27,8 +28,9 @@ import time
 from collections import OrderedDict
 from collections.abc import Awaitable, Callable, Coroutine
 from dataclasses import asdict, dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, timedelta, tzinfo
 from typing import Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from astral import Observer
 from astral.sun import elevation
@@ -49,6 +51,8 @@ from .const import (
     CLIMATE_RECENT_KEEP,
     CLIMATE_RECENT_REFRESH,
     DOMAIN,
+    ECLIPSE_KEEP,
+    ECLIPSE_REFRESH,
     FOREST_FIRE_KEEP,
     FOREST_FIRE_REFRESH,
     MAP_KEEP,
@@ -428,6 +432,74 @@ def map_place(place: Any) -> list[Any] | None:
     return [place["id"], place["type"], lat, lon, _text(place.get("name")), _text(place.get("near")), _text(place.get("quality"))]
 
 
+# The next solar eclipse seen from the place (API ADR 0061): the card says it as a line of the season the month before, and in a
+# view of its Place page. An eclipse is over at its last contact; without one (the Sun sets during it), at sunset; failing both,
+# three hours after the greatest eclipse (none lasts longer).
+_ECLIPSE_LONGEST_S = 3 * 3600
+_ECLIPSE_HERE_KEEP = (
+    "kind", "visible", "magnitude", "obscuration", "central_duration_s", "contacts", "sunrise_utc", "sunset_utc", "clouds", "clouds_note",
+    "clouds_ensemble", "clouds_ensemble_note", "clouds_past_years", "clouds_past_years_note",
+)
+_ECLIPSE_KEEP = ("id", "kind", "greatest_utc", "magnitude", "path_width_km", "central_duration_s", "attribution")
+
+
+def eclipse_end(eclipse: Any) -> float | None:
+    """When an eclipse of ``/v1/sky/eclipses`` is over at the place (UTC epoch seconds); ``None`` without a greatest eclipse."""
+    if not isinstance(eclipse, dict) or _number(eclipse.get("greatest_utc")) is None:
+        return None
+    here = eclipse.get("here") if isinstance(eclipse.get("here"), dict) else {}
+    contacts = here.get("contacts") if isinstance(here.get("contacts"), list) else []
+    times = [t for c in contacts if isinstance(c, dict) and (t := _number(c.get("time_utc"))) is not None]
+    sunset = _number(here.get("sunset_utc"))
+    if times or sunset is not None:
+        return max([*times, *([sunset] if sunset is not None else [])])
+    return float(eclipse["greatest_utc"]) + _ECLIPSE_LONGEST_S
+
+
+def next_eclipse_id(answer: Any, now_utc: float) -> str | None:
+    """The date of the first eclipse of an answer of ``/v1/sky/eclipses`` that the place sees (some of it with the Sun up) and
+    that is not over yet; ``None`` when there is none in the years the answer covers."""
+    eclipses = answer.get("eclipses") if isinstance(answer, dict) else None
+    if not isinstance(eclipses, list):
+        return None
+    seen = [
+        e for e in eclipses
+        if isinstance(e, dict) and isinstance(e.get("id"), str) and isinstance(e.get("here"), dict) and e["here"].get("visible") is True
+        and (end := eclipse_end(e)) is not None and end > now_utc
+    ]  # fmt: skip
+    return min(seen, key=lambda e: float(e["greatest_utc"]))["id"] if seen else None
+
+
+def eclipse_for_card(answer: Any) -> dict[str, Any] | None:
+    """What the card draws of an answer of ``/v1/sky/eclipses/{date}``: the eclipse, what the place sees of it and, of the disc
+    from C1 to C4, only the frame of the maximum (the view draws the Sun then); ``None`` when it is not such an answer."""
+    if not isinstance(answer, dict) or not isinstance(answer.get("id"), str) or not isinstance(answer.get("here"), dict):
+        return None
+    here = answer["here"]
+    frames = [f for f in here.get("frames") or [] if isinstance(f, dict) and _number(f.get("obscuration")) is not None]
+    peak = max(frames, key=lambda f: f["obscuration"]) if frames else None
+    return {
+        **_pick(answer, _ECLIPSE_KEEP),
+        "end_utc": eclipse_end(answer),
+        "here": {**_pick(here, _ECLIPSE_HERE_KEEP), "frame_max": peak},
+    }
+
+
+def with_local_offset(eclipse: dict[str, Any], zone: tzinfo | None, offset_now_s: Any, now_utc: float) -> dict[str, Any]:
+    """The eclipse with ``utc_offset_s``, the offset of the place's clocks on the day of the eclipse, months away, when summer
+    time may have started or ended (``/v1/point`` gives today's offset only, and no time zone): the offset of ``zone`` (Home
+    Assistant's) then, when it is the place's now. Without that (a place in another time zone), none: the card says UTC times."""
+    clean = {key: value for key, value in eclipse.items() if key != "utc_offset_s"}
+    greatest = _number(eclipse.get("greatest_utc"))
+    if zone is None or greatest is None or _number(offset_now_s) is None:
+        return clean
+    now = datetime.fromtimestamp(now_utc, zone).utcoffset()
+    then = datetime.fromtimestamp(greatest, zone).utcoffset()
+    if now is None or then is None or now.total_seconds() != offset_now_s:
+        return clean
+    return {**clean, "utc_offset_s": int(then.total_seconds())}
+
+
 @dataclass(frozen=True, slots=True)
 class WeatherData:
     """What one read of the weather of the place gave. ``None`` is "not there" (inland, outside France) or "not read yet"."""
@@ -442,6 +514,7 @@ class WeatherData:
     soil_moisture: dict[str, Any] | None = None
     climate_recent: dict[str, Any] | None = None
     sargassum_gases: dict[str, Any] | None = None
+    eclipse: dict[str, Any] | None = None
 
 
 class _Slow:
@@ -784,6 +857,7 @@ def weather_from_disk(kept: Any) -> WeatherData | None:
         forest_fire=part("forest_fire"), pollen_index=part("pollen_index"), soil_moisture=part("soil_moisture"),
         climate_recent=part("climate_recent"),
         sargassum_gases=part("sargassum_gases"),
+        eclipse=part("eclipse"),
     )  # fmt: skip
 
 
@@ -808,6 +882,7 @@ class VigieWeatherCoordinator(DataUpdateCoordinator[WeatherData]):
         self._soil_moisture = self._slow(SOIL_MOISTURE_REFRESH, SOIL_MOISTURE_KEEP)
         self._climate_recent = self._slow(CLIMATE_RECENT_REFRESH, CLIMATE_RECENT_KEEP)
         self._sargassum_gases = self._slow(SARGASSUM_GASES_REFRESH, SARGASSUM_GASES_KEEP)
+        self._eclipse = self._slow(ECLIPSE_REFRESH, ECLIPSE_KEEP)
         self._activities: dict[str, _Slow] = {}
         self._activities_kept: dict[str, Any] = {}  # read back from the disk, taken when a spot is asked
         self._stations: OrderedDict[tuple[float, float, int | None, int], _Station] = OrderedDict()
@@ -848,6 +923,7 @@ class VigieWeatherCoordinator(DataUpdateCoordinator[WeatherData]):
             "soil_moisture": self._soil_moisture,
             "climate_recent": self._climate_recent,
             "sargassum_gases": self._sargassum_gases,
+            "eclipse": self._eclipse,
             "risks": self._risks,
             "water": self._water,
         }
@@ -908,12 +984,13 @@ class VigieWeatherCoordinator(DataUpdateCoordinator[WeatherData]):
 
     async def _async_update_data(self) -> WeatherData:
         lat, lon = self.latitude, self.longitude
-        # The point, the tide and the normals do not depend on one another: they go out together. Only the point can fail the
-        # update (the others keep their last value when they fail, see `_Slow`).
-        point_read, tides, normals = await asyncio.gather(
+        # The point, the tide, the normals and the next eclipse do not depend on one another: they go out together. Only the point
+        # can fail the update (the others keep their last value when they fail, see `_Slow`).
+        point_read, tides, normals, eclipse = await asyncio.gather(
             self.client.point(lat, lon),
             self._tides.get(lambda: self.client.tides(lat, lon)),
             self._normals.get(lambda: self.client.climate_normals(lat, lon)),
+            self._eclipse.get(lambda: self._eclipse_answer(lat, lon)),
             return_exceptions=True,
         )
         if isinstance(point_read, VigieError):
@@ -923,9 +1000,11 @@ class VigieWeatherCoordinator(DataUpdateCoordinator[WeatherData]):
             raise point
         if not isinstance(point, dict) or not isinstance(point.get("daily"), list):
             raise UpdateFailed("Unreadable answer: not an answer of /v1/point")
-        for read in (tides, normals):
+        for read in (tides, normals, eclipse):
             if isinstance(read, BaseException):
                 raise read
+        if isinstance(eclipse, dict):
+            eclipse = with_local_offset(eclipse, self._zone(), point.get("utc_offset_s"), time.time())
         station = None
         forest_fire = pollen_index = soil_moisture = climate_recent = sargassum_gases = None
         if isinstance(normals, dict) and normals.get("status") == "available":
@@ -956,7 +1035,21 @@ class VigieWeatherCoordinator(DataUpdateCoordinator[WeatherData]):
             soil_moisture=soil_moisture if isinstance(soil_moisture, dict) else None,
             climate_recent=climate_recent if isinstance(climate_recent, dict) else None,
             sargassum_gases=sargassum_gases if isinstance(sargassum_gases, dict) else None,
+            eclipse=eclipse if isinstance(eclipse, dict) else None,
         )
+
+    def _zone(self) -> tzinfo | None:
+        """Home Assistant's time zone; ``None`` when it does not name one this computer knows."""
+        try:
+            return ZoneInfo(self.hass.config.time_zone)
+        except (ZoneInfoNotFoundError, ValueError, TypeError):
+            return None
+
+    async def _eclipse_answer(self, lat: float, lon: float) -> dict[str, Any] | None:
+        """The next solar eclipse the place sees, trimmed for the card (``eclipse_for_card``); ``None`` when none is due in the
+        years of NASA's catalogue the instance gives (this year and the nine next)."""
+        eclipse_id = next_eclipse_id(await self.client.eclipses(lat, lon), time.time())
+        return None if eclipse_id is None else eclipse_for_card(await self.client.eclipse(eclipse_id, lat, lon))
 
     async def _station_wind_answer(self, lat: float, lon: float) -> Any:
         """The stations measuring the wind around the place; ``None`` when the instance could not give them this time."""
