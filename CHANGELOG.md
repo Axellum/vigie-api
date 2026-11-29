@@ -5,6 +5,27 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-11-29
+
+### Added
+
+- Home Assistant card: the next solar eclipse the place sees (API ADR 0061): a line of the season the month before (the share of
+  the Sun hidden, the times, and the clouds of the hour of the maximum in two bars, the ten past years and the 51 ECMWF scenarios),
+  and an Eclipse view of the Place page with the Sun drawn at the maximum, the beginning, maximum and end, and the same bars.
+- Home Assistant card: in Martinique, the gases of the stranded sargassum (Madininair): a line of the season when the H2S of a
+  commune within 10 km is "medium" or more, and a Sargassum view of the Place page with every commune of the bulletin.
+
+### Changed
+
+- **Home Assistant integration 0.11.0**: the version installed by HACS and the Marketplace of Home Assistant moves from
+  0.10.0 to 0.11.0, with the lines of the season and the Place views listed here for its dashboard card.
+
+### Fixed
+
+- **The Normal? page of the Home Assistant card fits a 300 px card**: on a phone's card its thermometer is shortened by what the
+  page is measured over, as the home and Sea pages are (it ran 13 px over at 300 px in French, without the line of yesterday).
+  The layout check of the online demo measures this page from 300 px.
+
 ## [1.4.0] - 2026-11-29
 
 ### Added
