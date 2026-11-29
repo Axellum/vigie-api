@@ -124,6 +124,7 @@ def test_quotas_are_declared_in_one_place_with_their_source() -> None:
         "open_meteo_flood",
         "open_meteo_marine",
         "open_meteo_surf",
+        "open_meteo_eclipse_clouds",  # the ensemble and the past years of one eclipse at one place (ADR 0061)
         "met_norway_fallback",
         "rainviewer_radar",
         "eccc_alerts",

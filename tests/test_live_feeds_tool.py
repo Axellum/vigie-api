@@ -10,6 +10,7 @@ from __future__ import annotations
 import gzip
 import json
 from collections.abc import Callable
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any, Optional
 
@@ -176,6 +177,22 @@ def surf_or(other: Callable[[httpx.Request], httpx.Response], fixture: str) -> C
     return answer
 
 
+def eclipse_clouds_answer(request: httpx.Request) -> httpx.Response:
+    """Open-Meteo's Ensemble API (51 members at the hour asked) and Historical API (every hour of every day of each "location")."""
+    params = request.url.params
+    if request.url.host == "ensemble-api.open-meteo.com":
+        hourly: dict[str, Any] = {"time": [params["start_hour"]], "cloud_cover": [20.0]}
+        hourly.update({f"cloud_cover_member{i:02d}": [float(i)] for i in range(1, 51)})
+        return httpx.Response(200, json={"hourly": hourly})
+    places = []
+    for start, end in zip(params["start_date"].split(","), params["end_date"].split(","), strict=True):
+        first, last = date.fromisoformat(start), date.fromisoformat(end)
+        days = [(first + timedelta(days=d)).isoformat() for d in range((last - first).days + 1)]
+        times = [f"{day}T{h:02d}:00" for day in days for h in range(24)]
+        places.append({"hourly": {"time": times, "cloud_cover": [40.0] * len(times)}})
+    return httpx.Response(200, json=places)
+
+
 def good_answers() -> dict[str, Callable[[httpx.Request], httpx.Response]]:
     """What each provider answers when nothing changed, keyed by host."""
     marine = samples.marine_payload()
@@ -198,6 +215,8 @@ def good_answers() -> dict[str, Callable[[httpx.Request], httpx.Response]]:
                 NDBC_FIXTURES / ("activestations-2026-11-15.xml" if r.url.path.endswith(".xml") else "latest_obs-2026-11-15.txt")
             ).read_bytes(),
         ),
+        "ensemble-api.open-meteo.com": eclipse_clouds_answer,
+        "archive-api.open-meteo.com": eclipse_clouds_answer,
         "flood-api.open-meteo.com": lambda r: httpx.Response(200, json=GOOD_FLOOD),
         "air-quality-api.open-meteo.com": lambda r: httpx.Response(200, json=GOOD_AIR),
         "api.met.no": lambda r: httpx.Response(200, json=samples.metno_payload(), headers=METNO_HEADERS),
@@ -441,6 +460,7 @@ async def test_a_changed_format_is_a_failure_for_each_kind_of_source() -> None:
             "services.swpc.noaa.gov": lambda r: httpx.Response(200, json=[{"planetary_k": 2}]),
             "api.open-meteo.com": lambda r: httpx.Response(200, json={"current": {"temp": 3}}),
             "marine-api.open-meteo.com": lambda r: httpx.Response(200, json={"current": {}}),
+            "ensemble-api.open-meteo.com": lambda r: httpx.Response(200, json={"hourly": {}}),
             "flood-api.open-meteo.com": lambda r: httpx.Response(200, json={"daily": {}}),
             "air-quality-api.open-meteo.com": lambda r: httpx.Response(200, json={"current": {}}),
             "api.rainviewer.com": lambda r: httpx.Response(200, json={"host": "h", "radar": {"nowcast": [{"time": 1, "path": "/p"}]}}),
@@ -471,6 +491,7 @@ async def test_a_changed_format_is_a_failure_for_each_kind_of_source() -> None:
         "noaa_swpc_alerts",
         "open_meteo_hd",
         "open_meteo_marine",
+        "open_meteo_eclipse_clouds",
         "open_meteo_surf",
         "shom_refmar",
         "open_meteo_flood",

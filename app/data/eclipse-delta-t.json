@@ -1,0 +1,1129 @@
+{
+ "source": "https://datacenter.iers.org/data/9/finals2000A.all",
+ "read_on": "2026-11-29",
+ "last_measured_day": "2026-11-26",
+ "last_predicted_day": "2027-12-03",
+ "extrapolation": "Stephenson, Morrison and Hohenkerk 2016 (Proc. R. Soc. A 472: 20160404), equation 4.1, from the last predicted day",
+ "eclipses": {
+  "2001-06-21": {
+   "delta_t_s": 64.21,
+   "basis": "measured",
+   "tt_minus_utc_s": 64.184
+  },
+  "2001-12-14": {
+   "delta_t_s": 64.29,
+   "basis": "measured",
+   "tt_minus_utc_s": 64.184
+  },
+  "2002-06-10": {
+   "delta_t_s": 64.41,
+   "basis": "measured",
+   "tt_minus_utc_s": 64.184
+  },
+  "2002-12-04": {
+   "delta_t_s": 64.45,
+   "basis": "measured",
+   "tt_minus_utc_s": 64.184
+  },
+  "2003-05-31": {
+   "delta_t_s": 64.56,
+   "basis": "measured",
+   "tt_minus_utc_s": 64.184
+  },
+  "2003-11-23": {
+   "delta_t_s": 64.56,
+   "basis": "measured",
+   "tt_minus_utc_s": 64.184
+  },
+  "2004-04-19": {
+   "delta_t_s": 64.64,
+   "basis": "measured",
+   "tt_minus_utc_s": 64.184
+  },
+  "2004-10-14": {
+   "delta_t_s": 64.65,
+   "basis": "measured",
+   "tt_minus_utc_s": 64.184
+  },
+  "2005-04-08": {
+   "delta_t_s": 64.76,
+   "basis": "measured",
+   "tt_minus_utc_s": 64.184
+  },
+  "2005-10-03": {
+   "delta_t_s": 64.79,
+   "basis": "measured",
+   "tt_minus_utc_s": 64.184
+  },
+  "2006-03-29": {
+   "delta_t_s": 64.91,
+   "basis": "measured",
+   "tt_minus_utc_s": 65.184
+  },
+  "2006-09-22": {
+   "delta_t_s": 65.03,
+   "basis": "measured",
+   "tt_minus_utc_s": 65.184
+  },
+  "2007-03-19": {
+   "delta_t_s": 65.23,
+   "basis": "measured",
+   "tt_minus_utc_s": 65.184
+  },
+  "2007-09-11": {
+   "delta_t_s": 65.35,
+   "basis": "measured",
+   "tt_minus_utc_s": 65.184
+  },
+  "2008-02-07": {
+   "delta_t_s": 65.49,
+   "basis": "measured",
+   "tt_minus_utc_s": 65.184
+  },
+  "2008-08-01": {
+   "delta_t_s": 65.64,
+   "basis": "measured",
+   "tt_minus_utc_s": 65.184
+  },
+  "2009-01-26": {
+   "delta_t_s": 65.8,
+   "basis": "measured",
+   "tt_minus_utc_s": 66.184
+  },
+  "2009-07-22": {
+   "delta_t_s": 65.95,
+   "basis": "measured",
+   "tt_minus_utc_s": 66.184
+  },
+  "2010-01-15": {
+   "delta_t_s": 66.08,
+   "basis": "measured",
+   "tt_minus_utc_s": 66.184
+  },
+  "2010-07-11": {
+   "delta_t_s": 66.24,
+   "basis": "measured",
+   "tt_minus_utc_s": 66.184
+  },
+  "2011-01-04": {
+   "delta_t_s": 66.33,
+   "basis": "measured",
+   "tt_minus_utc_s": 66.184
+  },
+  "2011-06-01": {
+   "delta_t_s": 66.46,
+   "basis": "measured",
+   "tt_minus_utc_s": 66.184
+  },
+  "2011-07-01": {
+   "delta_t_s": 66.47,
+   "basis": "measured",
+   "tt_minus_utc_s": 66.184
+  },
+  "2011-11-25": {
+   "delta_t_s": 66.57,
+   "basis": "measured",
+   "tt_minus_utc_s": 66.184
+  },
+  "2012-05-20": {
+   "delta_t_s": 66.75,
+   "basis": "measured",
+   "tt_minus_utc_s": 66.184
+  },
+  "2012-11-13": {
+   "delta_t_s": 66.85,
+   "basis": "measured",
+   "tt_minus_utc_s": 67.184
+  },
+  "2013-05-10": {
+   "delta_t_s": 67.09,
+   "basis": "measured",
+   "tt_minus_utc_s": 67.184
+  },
+  "2013-11-03": {
+   "delta_t_s": 67.21,
+   "basis": "measured",
+   "tt_minus_utc_s": 67.184
+  },
+  "2014-04-29": {
+   "delta_t_s": 67.43,
+   "basis": "measured",
+   "tt_minus_utc_s": 67.184
+  },
+  "2014-10-23": {
+   "delta_t_s": 67.56,
+   "basis": "measured",
+   "tt_minus_utc_s": 67.184
+  },
+  "2015-03-20": {
+   "delta_t_s": 67.74,
+   "basis": "measured",
+   "tt_minus_utc_s": 67.184
+  },
+  "2015-09-13": {
+   "delta_t_s": 67.93,
+   "basis": "measured",
+   "tt_minus_utc_s": 68.184
+  },
+  "2016-03-09": {
+   "delta_t_s": 68.22,
+   "basis": "measured",
+   "tt_minus_utc_s": 68.184
+  },
+  "2016-09-01": {
+   "delta_t_s": 68.43,
+   "basis": "measured",
+   "tt_minus_utc_s": 68.184
+  },
+  "2017-02-26": {
+   "delta_t_s": 68.66,
+   "basis": "measured",
+   "tt_minus_utc_s": 69.184
+  },
+  "2017-08-21": {
+   "delta_t_s": 68.84,
+   "basis": "measured",
+   "tt_minus_utc_s": 69.184
+  },
+  "2018-02-15": {
+   "delta_t_s": 69.0,
+   "basis": "measured",
+   "tt_minus_utc_s": 69.184
+  },
+  "2018-07-13": {
+   "delta_t_s": 69.11,
+   "basis": "measured",
+   "tt_minus_utc_s": 69.184
+  },
+  "2018-08-11": {
+   "delta_t_s": 69.12,
+   "basis": "measured",
+   "tt_minus_utc_s": 69.184
+  },
+  "2019-01-06": {
+   "delta_t_s": 69.22,
+   "basis": "measured",
+   "tt_minus_utc_s": 69.184
+  },
+  "2019-07-02": {
+   "delta_t_s": 69.36,
+   "basis": "measured",
+   "tt_minus_utc_s": 69.184
+  },
+  "2019-12-26": {
+   "delta_t_s": 69.36,
+   "basis": "measured",
+   "tt_minus_utc_s": 69.184
+  },
+  "2020-06-21": {
+   "delta_t_s": 69.43,
+   "basis": "measured",
+   "tt_minus_utc_s": 69.184
+  },
+  "2020-12-14": {
+   "delta_t_s": 69.36,
+   "basis": "measured",
+   "tt_minus_utc_s": 69.184
+  },
+  "2021-06-10": {
+   "delta_t_s": 69.37,
+   "basis": "measured",
+   "tt_minus_utc_s": 69.184
+  },
+  "2021-12-04": {
+   "delta_t_s": 69.29,
+   "basis": "measured",
+   "tt_minus_utc_s": 69.184
+  },
+  "2022-04-30": {
+   "delta_t_s": 69.28,
+   "basis": "measured",
+   "tt_minus_utc_s": 69.184
+  },
+  "2022-10-25": {
+   "delta_t_s": 69.19,
+   "basis": "measured",
+   "tt_minus_utc_s": 69.184
+  },
+  "2023-04-20": {
+   "delta_t_s": 69.22,
+   "basis": "measured",
+   "tt_minus_utc_s": 69.184
+  },
+  "2023-10-14": {
+   "delta_t_s": 69.17,
+   "basis": "measured",
+   "tt_minus_utc_s": 69.184
+  },
+  "2024-04-08": {
+   "delta_t_s": 69.2,
+   "basis": "measured",
+   "tt_minus_utc_s": 69.184
+  },
+  "2024-10-02": {
+   "delta_t_s": 69.13,
+   "basis": "measured",
+   "tt_minus_utc_s": 69.184
+  },
+  "2025-03-29": {
+   "delta_t_s": 69.15,
+   "basis": "measured",
+   "tt_minus_utc_s": 69.184
+  },
+  "2025-09-21": {
+   "delta_t_s": 69.09,
+   "basis": "measured",
+   "tt_minus_utc_s": 69.184
+  },
+  "2026-02-17": {
+   "delta_t_s": 69.11,
+   "basis": "measured",
+   "tt_minus_utc_s": 69.184
+  },
+  "2026-08-12": {
+   "delta_t_s": 69.17,
+   "basis": "measured",
+   "tt_minus_utc_s": 69.184
+  },
+  "2027-02-06": {
+   "delta_t_s": 69.34,
+   "basis": "predicted",
+   "tt_minus_utc_s": 69.184
+  },
+  "2027-08-02": {
+   "delta_t_s": 69.45,
+   "basis": "predicted",
+   "tt_minus_utc_s": 69.184
+  },
+  "2028-01-26": {
+   "delta_t_s": 69.66,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2028-07-22": {
+   "delta_t_s": 70.3,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2029-01-14": {
+   "delta_t_s": 70.94,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2029-06-12": {
+   "delta_t_s": 71.48,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2029-07-11": {
+   "delta_t_s": 71.58,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2029-12-05": {
+   "delta_t_s": 72.12,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2030-06-01": {
+   "delta_t_s": 72.77,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2030-11-25": {
+   "delta_t_s": 73.42,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2031-05-21": {
+   "delta_t_s": 74.07,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2031-11-14": {
+   "delta_t_s": 74.72,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2032-05-09": {
+   "delta_t_s": 75.37,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2032-11-03": {
+   "delta_t_s": 76.03,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2033-03-30": {
+   "delta_t_s": 76.57,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2033-09-23": {
+   "delta_t_s": 77.23,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2034-03-20": {
+   "delta_t_s": 77.89,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2034-09-12": {
+   "delta_t_s": 78.55,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2035-03-09": {
+   "delta_t_s": 79.21,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2035-09-02": {
+   "delta_t_s": 79.87,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2036-02-27": {
+   "delta_t_s": 80.54,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2036-07-23": {
+   "delta_t_s": 81.1,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2036-08-21": {
+   "delta_t_s": 81.21,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2037-01-16": {
+   "delta_t_s": 81.76,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2037-07-13": {
+   "delta_t_s": 82.43,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2038-01-05": {
+   "delta_t_s": 83.1,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2038-07-02": {
+   "delta_t_s": 83.78,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2038-12-26": {
+   "delta_t_s": 84.45,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2039-06-21": {
+   "delta_t_s": 85.13,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2039-12-15": {
+   "delta_t_s": 85.8,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2040-05-11": {
+   "delta_t_s": 86.37,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2040-11-04": {
+   "delta_t_s": 87.05,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2041-04-30": {
+   "delta_t_s": 87.73,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2041-10-25": {
+   "delta_t_s": 88.41,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2042-04-20": {
+   "delta_t_s": 89.1,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2042-10-14": {
+   "delta_t_s": 89.78,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2043-04-09": {
+   "delta_t_s": 90.47,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2043-10-03": {
+   "delta_t_s": 91.16,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2044-02-28": {
+   "delta_t_s": 91.74,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2044-08-23": {
+   "delta_t_s": 92.42,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2045-02-16": {
+   "delta_t_s": 93.12,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2045-08-12": {
+   "delta_t_s": 93.81,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2046-02-05": {
+   "delta_t_s": 94.51,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2046-08-02": {
+   "delta_t_s": 95.21,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2047-01-26": {
+   "delta_t_s": 95.91,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2047-06-23": {
+   "delta_t_s": 96.49,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2047-07-22": {
+   "delta_t_s": 96.61,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2047-12-16": {
+   "delta_t_s": 97.19,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2048-06-11": {
+   "delta_t_s": 97.9,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2048-12-05": {
+   "delta_t_s": 98.6,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2049-05-31": {
+   "delta_t_s": 99.31,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2049-11-25": {
+   "delta_t_s": 100.02,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2050-05-20": {
+   "delta_t_s": 100.73,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2050-11-14": {
+   "delta_t_s": 101.44,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2051-04-11": {
+   "delta_t_s": 102.03,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2051-10-04": {
+   "delta_t_s": 102.75,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2052-03-30": {
+   "delta_t_s": 103.47,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2052-09-22": {
+   "delta_t_s": 104.18,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2053-03-20": {
+   "delta_t_s": 104.9,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2053-09-12": {
+   "delta_t_s": 105.62,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2054-03-09": {
+   "delta_t_s": 106.34,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2054-08-03": {
+   "delta_t_s": 106.94,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2054-09-02": {
+   "delta_t_s": 107.06,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2055-01-27": {
+   "delta_t_s": 107.67,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2055-07-24": {
+   "delta_t_s": 108.4,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2056-01-16": {
+   "delta_t_s": 109.12,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2056-07-12": {
+   "delta_t_s": 109.85,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2057-01-05": {
+   "delta_t_s": 110.58,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2057-07-01": {
+   "delta_t_s": 111.32,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2057-12-26": {
+   "delta_t_s": 112.05,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2058-05-22": {
+   "delta_t_s": 112.66,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2058-06-21": {
+   "delta_t_s": 112.78,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2058-11-16": {
+   "delta_t_s": 113.4,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2059-05-11": {
+   "delta_t_s": 114.14,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2059-11-05": {
+   "delta_t_s": 114.88,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2060-04-30": {
+   "delta_t_s": 115.62,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2060-10-24": {
+   "delta_t_s": 116.36,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2061-04-20": {
+   "delta_t_s": 117.11,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2061-10-13": {
+   "delta_t_s": 117.85,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2062-03-11": {
+   "delta_t_s": 118.48,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2062-09-03": {
+   "delta_t_s": 119.22,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2063-02-28": {
+   "delta_t_s": 119.97,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2063-08-24": {
+   "delta_t_s": 120.72,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2064-02-17": {
+   "delta_t_s": 121.48,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2064-08-12": {
+   "delta_t_s": 122.23,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2065-02-05": {
+   "delta_t_s": 122.99,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2065-07-03": {
+   "delta_t_s": 123.62,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2065-08-02": {
+   "delta_t_s": 123.75,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2065-12-27": {
+   "delta_t_s": 124.38,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2066-06-22": {
+   "delta_t_s": 125.14,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2066-12-17": {
+   "delta_t_s": 125.9,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2067-06-11": {
+   "delta_t_s": 126.66,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2067-12-06": {
+   "delta_t_s": 127.43,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2068-05-31": {
+   "delta_t_s": 128.2,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2068-11-24": {
+   "delta_t_s": 128.97,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2069-04-21": {
+   "delta_t_s": 129.61,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2069-05-20": {
+   "delta_t_s": 129.74,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2069-10-15": {
+   "delta_t_s": 130.38,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2070-04-11": {
+   "delta_t_s": 131.15,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2070-10-04": {
+   "delta_t_s": 131.92,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2071-03-31": {
+   "delta_t_s": 132.7,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2071-09-23": {
+   "delta_t_s": 133.48,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2072-03-19": {
+   "delta_t_s": 134.26,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2072-09-12": {
+   "delta_t_s": 135.04,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2073-02-07": {
+   "delta_t_s": 135.69,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2073-08-03": {
+   "delta_t_s": 136.47,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2074-01-27": {
+   "delta_t_s": 137.26,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2074-07-24": {
+   "delta_t_s": 138.04,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2075-01-16": {
+   "delta_t_s": 138.83,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2075-07-13": {
+   "delta_t_s": 139.62,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2076-01-06": {
+   "delta_t_s": 140.41,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2076-06-01": {
+   "delta_t_s": 141.07,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2076-07-01": {
+   "delta_t_s": 141.2,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2076-11-26": {
+   "delta_t_s": 141.87,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2077-05-22": {
+   "delta_t_s": 142.66,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2077-11-15": {
+   "delta_t_s": 143.46,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2078-05-11": {
+   "delta_t_s": 144.25,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2078-11-04": {
+   "delta_t_s": 145.05,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2079-05-01": {
+   "delta_t_s": 145.86,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2079-10-24": {
+   "delta_t_s": 146.65,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2080-03-21": {
+   "delta_t_s": 147.33,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2080-09-13": {
+   "delta_t_s": 148.13,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2081-03-10": {
+   "delta_t_s": 148.94,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2081-09-03": {
+   "delta_t_s": 149.75,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2082-02-27": {
+   "delta_t_s": 150.56,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2082-08-24": {
+   "delta_t_s": 151.37,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2083-02-16": {
+   "delta_t_s": 152.18,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2083-07-15": {
+   "delta_t_s": 152.86,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2083-08-13": {
+   "delta_t_s": 153.0,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2084-01-07": {
+   "delta_t_s": 153.68,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2084-07-03": {
+   "delta_t_s": 154.5,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2084-12-27": {
+   "delta_t_s": 155.32,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2085-06-22": {
+   "delta_t_s": 156.13,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2085-12-16": {
+   "delta_t_s": 156.96,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2086-06-11": {
+   "delta_t_s": 157.78,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2086-12-06": {
+   "delta_t_s": 158.61,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2087-05-02": {
+   "delta_t_s": 159.3,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2087-06-01": {
+   "delta_t_s": 159.43,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2087-10-26": {
+   "delta_t_s": 160.12,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2088-04-21": {
+   "delta_t_s": 160.95,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2088-10-14": {
+   "delta_t_s": 161.78,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2089-04-10": {
+   "delta_t_s": 162.62,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2089-10-04": {
+   "delta_t_s": 163.45,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2090-03-31": {
+   "delta_t_s": 164.29,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2090-09-23": {
+   "delta_t_s": 165.12,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2091-02-18": {
+   "delta_t_s": 165.82,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2091-08-15": {
+   "delta_t_s": 166.66,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2092-02-07": {
+   "delta_t_s": 167.5,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2092-08-03": {
+   "delta_t_s": 168.35,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2093-01-27": {
+   "delta_t_s": 169.19,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2093-07-23": {
+   "delta_t_s": 170.04,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2094-01-16": {
+   "delta_t_s": 170.88,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2094-06-13": {
+   "delta_t_s": 171.59,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2094-07-12": {
+   "delta_t_s": 171.73,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2094-12-07": {
+   "delta_t_s": 172.44,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2095-06-02": {
+   "delta_t_s": 173.29,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2095-11-27": {
+   "delta_t_s": 174.15,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2096-05-22": {
+   "delta_t_s": 175.0,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2096-11-15": {
+   "delta_t_s": 175.86,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2097-05-11": {
+   "delta_t_s": 176.72,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2097-11-04": {
+   "delta_t_s": 177.57,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2098-04-01": {
+   "delta_t_s": 178.3,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2098-09-25": {
+   "delta_t_s": 179.15,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2098-10-24": {
+   "delta_t_s": 179.3,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2099-03-21": {
+   "delta_t_s": 180.02,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2099-09-14": {
+   "delta_t_s": 180.88,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2100-03-10": {
+   "delta_t_s": 181.75,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  },
+  "2100-09-04": {
+   "delta_t_s": 182.62,
+   "basis": "extrapolated",
+   "tt_minus_utc_s": 69.184
+  }
+ }
+}

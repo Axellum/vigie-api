@@ -1,0 +1,2 @@
+<!-- section: Commercial use (for the paid app to come) -->
+| `era5` | Copernicus ERA5 (through Open-Meteo Historical API) | **allowed** | Copernicus licence: any lawful use (including commercial) with the credit 'Generated using Copernicus Climate Change Service information [Year]'. Here it comes through Open-Meteo's free Historical API, which is non-commercial only. | [1](https://cds.climate.copernicus.eu/licences), [2](https://open-meteo.com/en/docs/historical-weather-api) | 2026-11-29 |

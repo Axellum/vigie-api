@@ -70,6 +70,7 @@ from app.collectors.eccc import ITEMS_URL, ECCCCollector, parse_items  # noqa: E
 from app.collectors.eccc import LEVELS as ECCC_LEVELS  # noqa: E402
 from app.collectors.eccc import STATUSES as ECCC_STATUSES  # noqa: E402
 from app.collectors.eccc import is_ended as eccc_is_ended  # noqa: E402
+from app.collectors.eclipse_clouds import ENSEMBLE_MEMBERS, EclipseCloudsCollector  # noqa: E402
 from app.collectors.firms import FIRMSCollector, FIRMSError, parse_csv, utc_dates  # noqa: E402
 from app.collectors.firms import load_settings as load_firms_settings  # noqa: E402
 from app.collectors.flood_air import (  # noqa: E402
@@ -311,6 +312,19 @@ async def check_marine(client: httpx.AsyncClient) -> Result:
     """Open-Meteo Marine: at least one wave, swell or current value (the parser raises otherwise)."""
     marine = await OpenMeteoMarineCollector()._collect(client, lat=SEA[0], lon=SEA[1])
     return Result("open_meteo_marine", "ok", f"waves {marine.wave_height_m} m, swell {marine.swell_wave_height_m} m")
+
+
+async def check_eclipse_clouds(client: httpx.AsyncClient) -> Result:
+    """Open-Meteo Ensemble and Historical: the cloud cover of the 51 ECMWF members in two days, and of the same hours of past years."""
+    collector = EclipseCloudsCollector(http_client=client)
+    hour = (int(datetime.now(timezone.utc).timestamp()) // 3600 + 48) * 3600
+    members = await collector.fetch_ensemble(LAND[0], LAND[1], hour)
+    if len(members) != ENSEMBLE_MEMBERS:
+        return Result("open_meteo_eclipse_clouds", "FAIL", f"{len(members)} ensemble members, {ENSEMBLE_MEMBERS} expected")
+    await asyncio.sleep(0.5)
+    today = datetime.now(timezone.utc)
+    past = await collector.fetch_climate(LAND[0], LAND[1], today.month, today.day, 12, today.year - 1)
+    return Result("open_meteo_eclipse_clouds", "ok", f"{len(members)} members, {len(past)} values of the past years")
 
 
 async def check_refmar(client: httpx.AsyncClient) -> Result:
@@ -1063,6 +1077,7 @@ CHECKS: dict[str, Check] = {
     "noaa_swpc_alerts": check_swpc_alerts,
     "open_meteo_hd": check_open_meteo,
     "open_meteo_marine": check_marine,
+    "open_meteo_eclipse_clouds": check_eclipse_clouds,
     "open_meteo_surf": check_surf,
     "shom_refmar": check_refmar,
     "candhis_tr": check_candhis,

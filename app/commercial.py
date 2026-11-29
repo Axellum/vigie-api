@@ -161,6 +161,30 @@ COMMERCIAL_USE: dict[str, CommercialUse] = {
             "2026-10-28",
         ),
         CommercialUse(
+            "iers_eop",
+            "allowed",
+            "The Earth orientation data of the IERS Rapid Service/Prediction Center are published by the US Naval Observatory with "
+            "'Distribution Statement A. Approved for public release: distribution unlimited'. No licence text names commercial use; "
+            "only the delta-T of each eclipse, computed from them, is bundled.",
+            ("https://maia.usno.navy.mil/products/bulletin-a", "https://datacenter.iers.org/data/9/finals2000A.all"),
+            "2026-11-29",
+        ),
+        CommercialUse(
+            "ecmwf_ens",
+            "allowed",
+            "ECMWF open data, CC BY 4.0. Here it comes through Open-Meteo's free Ensemble API, which is non-commercial only.",
+            ("https://www.ecmwf.int/en/forecasts/datasets/open-data", "https://open-meteo.com/en/docs/ensemble-api"),
+            "2026-11-29",
+        ),
+        CommercialUse(
+            "era5",
+            "allowed",
+            "Copernicus licence: any lawful use (including commercial) with the credit 'Generated using Copernicus Climate Change "
+            "Service information [Year]'. Here it comes through Open-Meteo's free Historical API, which is non-commercial only.",
+            ("https://cds.climate.copernicus.eu/licences", "https://open-meteo.com/en/docs/historical-weather-api"),
+            "2026-11-29",
+        ),
+        CommercialUse(
             "nasa_firms",
             "not_verified",
             "No licence is named. NASA's policy is the full and open sharing of its data; commercial use is not stated.",

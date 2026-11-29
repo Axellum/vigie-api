@@ -171,6 +171,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     eclipse = eb.eclipse_on(args.date)
     if eclipse is None or eclipse.kind == "partial":
         parser.error("no central eclipse of the catalogue on that date")
+    eclipse = eclipse.with_nasa_delta_t()  # NASA's table is written with NASA's delta-T
     year, month, day = (int(p) for p in args.date.split("-"))
     url = PATH_URL.format(folder=2001 if year <= 2050 else 2051, year=year, month=MONTHS[month - 1], day=day, letter=eclipse.type_code[0])
     if args.table:
