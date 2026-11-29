@@ -138,6 +138,9 @@ const TEXT = {
     radar_extended: 'radar prolongé par Vigie',
     quarter_until: 'Jusqu’à {t} · par quart d’heure', gusts_unit: 'rafales km/h', peak_at: '{v} à {t}',
     h48: '{n}&nbsp;h · heure par heure', h48_legend: 'mm · chance de pluie · vent', h48_legend_nop: 'mm · vent', chance: 'chance',
+    h48_legend_sky: 'ciel · mm · vent', sky_rows: 'nuages hauts · moyens · bas', bolts_arome: 'éclairs AROME',
+    storm_possible: 'Orage possible', storm_likely: 'Orage probable', storm_span: '{w} {d}de {a} à {b}', storm_until: '{w} jusqu’à {d}{b}',
+    storm_peak: 'Le plus fort vers {t} · {v} éclairs / 100&nbsp;km²', storm_peak_now: 'Le plus fort maintenant · {v} éclairs / 100&nbsp;km²',
     hail: 'Grêle', hail_none: 'non', hail_small_hail: 'petite grêle', hail_hail: 'grêle',
     visibility: 'Visibilité', vis_none: 'bonne', vis_reduced: 'réduite', vis_very_reduced: 'très réduite',
     chances: 'Chances par {h}&nbsp;h', chances_src: '{n} scénarios PE-AROME · fin du créneau', chances_src_plain: 'PE-AROME · fin du créneau',
@@ -267,6 +270,9 @@ const TEXT = {
     radar_extended: 'radar extended by Vigie',
     quarter_until: 'Until {t} · by quarter hour', gusts_unit: 'gusts km/h', peak_at: '{v} at {t}',
     h48: '{n}&nbsp;h · hour by hour', h48_legend: 'mm · chance of rain · wind', h48_legend_nop: 'mm · wind', chance: 'chance',
+    h48_legend_sky: 'sky · mm · wind', sky_rows: 'high · middle · low clouds', bolts_arome: 'AROME lightning',
+    storm_possible: 'Storm possible', storm_likely: 'Storm likely', storm_span: '{w} {d}from {a} to {b}', storm_until: '{w} until {d}{b}',
+    storm_peak: 'Strongest about {t} · {v} strikes / 100&nbsp;km²', storm_peak_now: 'Strongest now · {v} strikes / 100&nbsp;km²',
     hail: 'Hail', hail_none: 'no', hail_small_hail: 'small hail', hail_hail: 'hail',
     visibility: 'Visibility', vis_none: 'good', vis_reduced: 'reduced', vis_very_reduced: 'very reduced',
     chances: 'Chances per {h}&nbsp;h', chances_src: '{n} PE-AROME scenarios · end of the window', chances_src_plain: 'PE-AROME · end of the window',
@@ -1080,6 +1086,11 @@ function hoursBlock(c, w, cut = 0) {
   let s = section(S.step === 1 ? c.t('hours_each') : c.t('hours_by', { n: S.step }), glowLegend(c)) +
     `<div class="cols" style="width:${r1(w)}px;height:${H}px">` + list.map((x, i) => column(c, cw * i, cw, H, glow(P, x.sun, x.day), i === 0, 9)).join('');
   s += cells(n, 2, list.map((x) => icon(P, x.kind, 24)));
+  const storms = stormHours(c);
+  list.forEach((x, i) => {
+    const r = storms.length ? stormRankIn(storms, x.ts, x.ts + S.step * 3600) : 0;
+    if (r) s += `<div class="bo" style="left:${r1(cw * (i + 1) - 15)}px;top:3px">${bolt(13, stormColour(P, r))}</div>`;
+  });
   s += `<svg class="ov" style="top:26px" width="${r1(w)}" height="${74 - cut}" viewBox="0 0 ${r1(w)} ${74 - cut}" aria-hidden="true"><defs>${tempStops(P, id, temps, w)}</defs>` +
     `<path d="${smooth(pts)}" fill="none" stroke="url(#${id})" stroke-width="4" stroke-linecap="round"/></svg>`;
   s += list.map((x, i) => `<span class="lb" style="left:${r1(pts[i].x - 20)}px;top:${r1(pts[i].y + 7)}px;width:40px;font-size:13px;color:${tempColour(P, x.t)}">${c.fmt(x.t)}°</span>`).join('');
@@ -1321,12 +1332,44 @@ function nextShower(c, after) {
   return { from: Math.max(steps[i0].time_utc, c.now), to: steps[i1 - 1].time_utc + m, mm, kind, steps, m };
 }
 const mmText = (c, v) => `${c.fmt(v, v < 10 ? 1 : 0)}&nbsp;mm`;
+// The lightning that AROME forecasts around the place (`storms` of the answer, France only, ADR 0055): the hours not past, each
+// with its level. A model forecast, never a warning: the words say "possible" and "likely".
+const STORM_RANK = { possible: 1, likely: 2, strong: 3 };
+function stormHours(c) {
+  const st = c.point?.storms;
+  return (Array.isArray(st?.hours) ? st.hours : []).filter((h) => h && num(h.to_utc) && h.to_utc > c.now && num(h.lightning_per_100km2));
+}
+const stormRank = (h) => STORM_RANK[h.level] || 0;
+// The highest level of the hours that overlap [from, to).
+const stormRankIn = (list, from, to) => list.reduce((r, h) => (h.to_utc > from && h.to_utc - 3600 < to ? Math.max(r, stormRank(h)) : r), 0);
+const stormColour = (P, rank) => (rank >= 3 ? P.orange : rank === 2 ? P.jaune : alpha(P.jaune, 0.45));
+const bolt = (s, col) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" style="display:block;flex:none" aria-hidden="true"><path d="M13 2 L4 14 H11 L10 22 L20 9 H13 Z" fill="${col}"/></svg>`;
+// The storm of the next 24 hours, for the home tile: its first and last hours at "possible" or above, the peak; null when none.
+function nextStorm(c) {
+  const list = stormHours(c).filter((h) => h.to_utc - 3600 < c.now + 24 * 3600), on = list.filter((h) => stormRank(h) > 0);
+  if (!on.length) return null;
+  const peak = on.reduce((a, h) => (h.lightning_per_100km2 > a.lightning_per_100km2 ? h : a));
+  return { from: on[0].to_utc - 3600, to: on[on.length - 1].to_utc, peak, rank: Math.max(...on.map(stormRank)) };
+}
+// The storm tile (sketch C of 2026-11-29): when, how strong at the peak. It takes the place of the rain tile when a storm is
+// forecast now, or within 24 hours when no rain comes within the hour.
+function stormTile(c, sm) {
+  const P = c.P, col = sm.rank >= 3 ? P.orange : P.jaune, w = c.t(sm.rank >= 2 ? 'storm_likely' : 'storm_possible');
+  const b = dayAndHour(c, sm.to);
+  const head = sm.from <= c.now ? c.t('storm_until', { w, d: b.d, b: b.t }) : c.t('storm_span', { w, d: dayAndHour(c, sm.from).d, a: c.hm(sm.from), b: c.hm(sm.to) });
+  const v = sm.peak.lightning_per_100km2, vt = v >= 1 ? c.fmt(Math.round(v)) : c.fmt(v, 1), pk = sm.peak.to_utc - 3600;
+  const sub = pk <= c.now ? c.t('storm_peak_now', { v: vt }) : c.t('storm_peak', { t: c.hm(pk), v: vt });
+  const go = c.config._pages.includes('details') ? ' data-go="details"' : '';
+  return `<button class="tuile"${go} style="background:${alpha(col, 0.1)};border-color:${alpha(col, 0.7)}">${bolt(24, col)}` +
+    `<span class="tt" style="flex:1 1 auto"><b>${head}</b><small>${sub}</small></span></button>`;
+}
 // The rain of the next hour (the nowcast of the place, PIAF in France): when it comes, how strong, a bar per step, and the amount
 // of that rain when AROME-PI gives it. When the hour stays dry but AROME-PI sees rain within its six hours, the tile says when it
 // comes and how much, a bar per quarter hour up to the six hours. It opens Details. The words of the hour are the ones the Details
 // page reads too (nowcastFirst), so the two never say two things about the hour.
 function rainTile(c, w) {
-  const first = nowcastFirst(c);
+  const first = nowcastFirst(c), sm = nextStorm(c);
+  if (sm && (sm.from <= c.now || !(first >= 0))) return stormTile(c, sm);
   if (first === null) return '';
   const P = c.P, hour = nowcastBars(c), wet = hour.filter((b) => b.r > 0);
   const snow = first >= 0 && SNOWY.includes(kindAt(c, c.now + first * 60));
@@ -1472,7 +1515,26 @@ function hours48Block(c, w) {
   const hrs = currentHours(c).slice(0, 48);
   if (hrs.length < 12) return '';
   const P = c.P, n = hrs.length, cw = w / n, hasP = hrs.some((h) => num(h.precipitation_probability_pct));
-  let s = section(c.t('h48', { n }), c.t(hasP ? 'h48_legend' : 'h48_legend_nop')) + `<div class="cols" style="width:${r1(w)}px;height:122px">`;
+  const sky = hrs.some((h) => num(h.cloud_low_pct) || num(h.cloud_mid_pct) || num(h.cloud_high_pct));
+  let s = section(c.t('h48', { n }), c.t(sky ? 'h48_legend_sky' : hasP ? 'h48_legend' : 'h48_legend_nop'));
+  if (sky) {
+    // The sky by level (sketch A of 2026-11-29): a row per level of clouds, high on top, denser as it is covered; under it a bolt
+    // on each hour of lightning of AROME, by level (France only).
+    const storms = c.point?.storms ? stormHours(c) : null;
+    s += `<div class="skyl"><span>${c.t('sky_rows')}</span>${storms ? `<span style="color:${P.jaune}">⚡ ${c.t('bolts_arome')}</span>` : ''}</div>` +
+      `<div class="cols" style="width:${r1(w)}px;height:${storms ? 42 : 31}px;margin-bottom:4px">`;
+    ['cloud_high_pct', 'cloud_mid_pct', 'cloud_low_pct'].forEach((k, r) => {
+      s += hrs.map((h, i) => `<i class="sk" style="left:${r1(i * cw + 0.5)}px;top:${r * 11}px;width:${r1(Math.max(1, cw - 1))}px;background:${alpha(P.texte, 0.06 + (num(h[k]) ? clamp(h[k], 0, 100) / 100 : 0) * 0.8)}"></i>`).join('');
+    });
+    if (storms) {
+      hrs.forEach((h, i) => {
+        const r = stormRankIn(storms, h.time_utc, h.time_utc + 3600);
+        if (r) s += `<div class="bo" style="left:${r1(i * cw + cw / 2 - 5)}px;top:32px">${bolt(10, stormColour(P, r))}</div>`;
+      });
+    }
+    s += '</div>';
+  }
+  s += `<div class="cols" style="width:${r1(w)}px;height:122px">`;
   s += hrs.map((h, i) => {
     const day = isDayAt(c, h);
     return `<div class="cl" style="left:${r1(i * cw + 0.5)}px;width:${r1(Math.max(1, cw - 1))}px;height:92px;border-radius:3px;background:${glow(P, day ? (sunOfHours([h]) ?? sunOfCode(h.weather_code)) : null, day)}"></div>`;
@@ -2537,6 +2599,9 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .tuile .tb{flex:1 1 auto;display:flex;flex-direction:column;gap:3px;min-width:60px;container-type:inline-size}
 .tuile .bars{height:30px;display:flex;align-items:flex-end;gap:4px}
 .tuile .bars i,.bars5 i{flex:1 1 0;border-radius:3px;display:block}
+.skyl{display:flex;justify-content:space-between;gap:8px;font-size:10px;color:var(--vc-t3);margin:2px 0 3px;white-space:nowrap}
+.cols .sk{position:absolute;height:9px;border-radius:2px;display:block}
+.cols .bo{position:absolute;pointer-events:none}
 .tuile .tl{display:flex;justify-content:space-between;font-size:10px;color:var(--vc-t3);font-weight:500;white-space:nowrap}
 @container (max-width:130px){.tuile .tl span:nth-child(2){display:none}}
 @container (max-width:80px){.tuile .tl{display:none}}
