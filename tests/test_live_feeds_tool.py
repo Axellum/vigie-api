@@ -75,6 +75,7 @@ GOOD_RADAR = {"host": "https://tilecache.example", "radar": {"past": [{"time": 1
 FIXTURES = Path(__file__).parent / "fixtures" / "meteoalarm"
 VIGIEAU_FIXTURES = Path(__file__).parent / "fixtures" / "vigieau"
 AVALANCHE_FIXTURES = Path(__file__).parent / "fixtures" / "avalanches"
+SNOW_FIXTURES = Path(__file__).parent / "fixtures" / "meteofrance_snow"
 METNO_HEADERS = {
     "Expires": "Tue, 20 Oct 2026 12:00:00 GMT",
     "Date": "Tue, 20 Oct 2026 11:30:00 GMT",
@@ -216,6 +217,7 @@ def good_answers() -> dict[str, Callable[[httpx.Request], httpx.Response]]:
             200,
             content=(AVALANCHE_FIXTURES / "euregio_caaml_en.json").read_bytes(),
         ),
+        "meteofrance.s3.sbg.io.cloud.ovh.net": snow_host,
         "www.tsunami.gov": tsunami_host(),
         "www.nhc.noaa.gov": nhc_host(),
         FIRMS_HOST: firms_host()[0],
@@ -239,6 +241,12 @@ def ecmwf_answer(request: httpx.Request) -> httpx.Response:
     first, last = (int(v) for v in request.headers["Range"].removeprefix("bytes=").split("-"))
     return httpx.Response(206, content=(ECMWF_FIXTURES / "20261025000000-3h-oper-fc.grib2").read_bytes()[first : last + 1])
 
+
+def snow_host(request: httpx.Request) -> httpx.Response:
+    """Météo-France's storage as recorded on 2026-11-29: the two yearly files of the snow, whatever the year asked."""
+    name = request.url.path.rsplit("/", 1)[-1]
+    extract = "donnees_nivologiques_2026_extrait.csv.gz" if name.startswith("donnees_nivologiques_") else "nivo_2026_extrait.csv.gz"
+    return httpx.Response(200, content=(SNOW_FIXTURES / extract).read_bytes())
 
 async def run(overrides: dict[str, Callable[[httpx.Request], httpx.Response]] | None = None, **kwargs: Any) -> dict[str, tool.Result]:
     answers = {**good_answers(), **(overrides or {})}
