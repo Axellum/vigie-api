@@ -86,6 +86,8 @@ from app.collectors.meteofrance_buoys import MeteoFranceBuoysCollector, meteofra
 from app.collectors.meteofrance_ensemble import MeteoFranceEnsembleCollector
 from app.collectors.meteofrance_ensemble import compact as compact_probabilities
 from app.collectors.meteofrance_forests import MeteoFranceForestsCollector
+from app.collectors.meteofrance_lightning import MeteoFranceLightningCollector, in_arome_domain, storms_key_from_env
+from app.collectors.meteofrance_lightning import compact as compact_storms
 from app.collectors.meteofrance_obs import MeteoFranceObsCollector, meteofrance_obs_key_from_env
 from app.collectors.meteofrance_overseas import (
     MeteoFranceOverseasCollector,
@@ -223,6 +225,7 @@ from app.models.schemas import (
     ZoneWeather,
 )
 from app.models.shortterm import ShortTerm
+from app.models.storms import Storms
 from app.models.watch import WatchedPointsStatus, WatchedSource
 from app.services import activities as activities_service
 from app.services import surf as surf_service
@@ -429,6 +432,7 @@ class AggregatorService:
         meteofrance_uv: Optional[MeteoFranceUvCollector] = None,
         meteofrance_wind_field: Optional[MeteoFranceWindFieldCollector] = None,
         meteofrance_rain_field: Optional[MeteoFranceRainFieldCollector] = None,
+        meteofrance_lightning: Optional[MeteoFranceLightningCollector] = None,
         nasa_gibs_imerg: Optional[NasaGibsImergCollector] = None,
         meteofrance_radar: Optional[MeteoFranceRadarCollector] = None,
         meteofrance_shortterm: Optional[MeteoFranceShortTermCollector] = None,
@@ -612,6 +616,16 @@ class AggregatorService:
                 rain_key, store=MapImageStore(map_images_dir, "rain") if map_images_dir is not None else None
             )
         self.meteofrance_rain_field = meteofrance_rain_field
+        # The lightning AROME forecasts around a point (``storms`` of ``/v1/point``, ADR 0055), read from the WCS of the portal with the same key.
+        storms_key, storms_problem = storms_key_from_env()
+        if storms_problem is not None:
+            log.warning(storms_problem)
+        self.meteofrance_lightning_off_reason = (
+            "no Météo-France API key: set VIGIE_METEOFRANCE_API_KEY (portail-api.meteofrance.fr, AROME), and not VIGIE_STORMS=0"
+        )
+        if meteofrance_lightning is None and storms_key is not None:
+            meteofrance_lightning = MeteoFranceLightningCollector(storms_key)
+        self.meteofrance_lightning = meteofrance_lightning
         # The weather of a fixed list of towns, read in batches from instances of our own once an hour (ADR 0052): the gateway over
         # France (when its weather is on) and the self-hosted Open-Meteo elsewhere, never the public API.
         self.towns_weather = TownsWeatherService(
@@ -940,6 +954,8 @@ class AggregatorService:
             collectors.append(self.meteofrance_wind_field)
         if self.meteofrance_rain_field is not None:
             collectors.append(self.meteofrance_rain_field)
+        if self.meteofrance_lightning is not None:
+            collectors.append(self.meteofrance_lightning)
         if self.nasa_gibs_imerg is not None:
             collectors.append(self.nasa_gibs_imerg)
         if self.meteofrance_radar is not None:
@@ -1082,6 +1098,15 @@ class AggregatorService:
                     "name": "Météo-France AROME / ARPEGE precipitation (forecast map)",
                     "domain": "weather",
                     "reason": self.meteofrance_rain_field_off_reason,
+                }
+            )
+        if self.meteofrance_lightning is None:
+            off.append(
+                {
+                    "provider_id": "meteofrance_lightning",
+                    "name": "Météo-France AROME lightning (forecast)",
+                    "domain": "weather",
+                    "reason": self.meteofrance_lightning_off_reason,
                 }
             )
         if self.nasa_gibs_imerg is None:
@@ -1502,6 +1527,12 @@ class AggregatorService:
         if self.meteofrance_shortterm is None or not in_france_box(lat, lon):
             return None
         return await self.meteofrance_shortterm.short_term(lat, lon)
+
+    async def get_storms_safe(self, lat: float, lon: float) -> Optional[Storms]:
+        """The lightning AROME forecasts around ``lat, lon`` (ADR 0055); ``None`` outside its domain, before a run was read, or when off."""
+        if self.meteofrance_lightning is None or not in_arome_domain(lat, lon):
+            return None
+        return await _or_none(self.meteofrance_lightning.storms(lat, lon))
 
     async def get_probabilities_safe(self, lat: float, lon: float) -> Optional[Probabilities]:
         """The Météo-France ensemble probabilities at ``lat, lon`` in the France box; ``None`` outside it or when the gateway gives none."""
@@ -1997,6 +2028,7 @@ class AggregatorService:
             france_radar_frames,
             short_term,
             probabilities,
+            storms,
         ) = await asyncio.gather(
             self.fetch_weather_with_fallback(lat, lon, include_hourly=not compact, elevation_m=elevation_m),
             self.collect_and_fuse_hazards(),
@@ -2011,6 +2043,7 @@ class AggregatorService:
             self.meteofrance_radar.frames(radar_area) if self.meteofrance_radar is not None and radar_area is not None else _none_coro(),
             self.get_short_term_safe(lat, lon),
             self.get_probabilities_safe(lat, lon),
+            self.get_storms_safe(lat, lon),
         )
         radar_meta = radar_meta or {}
         # In France and in the overseas areas of its radars the radar is Météo-France's, relayed by this API (``GET /v1/radar/{area}``); elsewhere, or when the gateway has no
@@ -2132,6 +2165,9 @@ class AggregatorService:
             # Informative only: the ensemble probabilities never enter ``local_alert_level`` (a model forecast, not a warning). The compact
             # profile keeps the windows of the next 24 hours of PE-AROME; ``compact=false`` gives all of them (up to 51 hours).
             probabilities=compact_probabilities(probabilities, clock.wall()) if probabilities is not None and compact else probabilities,
+            # Informative only: the lightning AROME forecasts never enters ``local_alert_level`` (a model forecast, not a warning). The compact
+            # profile keeps the span of the next 24 hours and leaves out the hours: ask ``compact=false`` for them.
+            storms=compact_storms(storms) if storms is not None and compact else storms,
         )
 
     async def build_points_response(

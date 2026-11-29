@@ -41,6 +41,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 import httpx
+import numpy as np
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
@@ -86,6 +87,13 @@ from app.collectors.meteoalarm import (  # noqa: E402
     MeteoAlarmFeed,
     parse_cap,
     parse_feed,
+)
+from app.collectors.meteofrance_lightning import (  # noqa: E402
+    MeteoFranceLightningCollector,
+    RunMissingError,
+    candidate_runs,
+    storms_key_from_env,
+    wanted_hours,
 )
 from app.collectors.meteofrance_snow import MeteoFranceNivoCollector, MeteoFranceSnowModelCollector  # noqa: E402
 from app.collectors.metservice import COLOUR_PARAMETER as METSERVICE_COLOUR  # noqa: E402
@@ -601,6 +609,35 @@ async def check_euregio_avalanche(client: httpx.AsyncClient) -> Result:
     return Result("euregio_avalanche", "ok", f"{len(feed.bulletins)} bulletins parsed ({active} active now)")
 
 
+async def check_meteofrance_lightning(client: httpx.AsyncClient) -> Result:
+    """Météo-France AROME: one hour of the lightning forecast over France, from the newest run served (up to three requests: a run
+    not out yet answers 404). The API needs a key: without ``VIGIE_METEOFRANCE_API_KEY`` nothing is asked."""
+    key, problem = storms_key_from_env()
+    if key is None:
+        return Result("meteofrance_lightning", "skipped", problem or "no VIGIE_METEOFRANCE_API_KEY on this machine: nothing was asked")
+    collector = MeteoFranceLightningCollector(key)
+    now = datetime.now(timezone.utc).timestamp()
+    for run in candidate_runs(now):
+        hours = wanted_hours(run, now)
+        if not hours:
+            continue
+        try:
+            grid = await collector._grid(client, run, hours[0])
+        except RunMissingError:
+            continue
+        except httpx.HTTPStatusError as err_http:
+            if err_http.response.status_code == 401:  # a key that stopped working is the owner's to know
+                return Result("meteofrance_lightning", "FAIL", "HTTP 401: Météo-France does not accept the key any more")
+            raise
+        top = float(np.nanmax(grid.blocks)) * 100
+        return Result(
+            "meteofrance_lightning",
+            "ok",
+            f"run {run:%Y-%m-%d %H} UTC, hour to {hours[0]:%H} UTC: {grid.rows}x{grid.cols} points, the most {top:.2f} per 100 km2",
+        )
+    raise ValueError("none of the last runs of AROME serves the lightning density")
+
+
 async def check_meteofrance_snow_model(client: httpx.AsyncClient) -> Result:
     """Météo-France's snow model (data.gouv.fr): the yearly file must give the newest day of flat ground for some massifs."""
     day = (await MeteoFranceSnowModelCollector()._collect(client)).value
@@ -972,6 +1009,7 @@ CHECKS: dict[str, Check] = {
     "vigieau": check_vigieau,
     "slf_avalanche": check_slf_avalanche,
     "euregio_avalanche": check_euregio_avalanche,
+    "meteofrance_lightning": check_meteofrance_lightning,
     "meteofrance_snow_model": check_meteofrance_snow_model,
     "meteofrance_nivo": check_meteofrance_nivo,
     "tsunami_warning_centers": check_tsunami,

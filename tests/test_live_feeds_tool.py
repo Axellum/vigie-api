@@ -22,6 +22,8 @@ from tests import vigilance_samples as national
 from tests.helpers import SimClock
 from tests.test_dwd import archive, cap_document
 from tests.test_metservice import BASE, synthetic_cap, synthetic_feed
+from tests.test_storms import SAMPLE_KEY as METEOFRANCE_KEY
+from tests.test_storms import LightningWcs
 from tests.test_tsunami import TsunamiServer
 from tests.test_vigicrues import recorded_image_headers
 from tools import check_live_feeds as tool
@@ -265,6 +267,7 @@ def firms_as_an_instance_with_no_key(monkeypatch: pytest.MonkeyPatch) -> None:
     floor of rows is the recording's, not the real file's (the tests that want the real one say so)."""
     monkeypatch.delenv("VIGIE_FIRMS_MAP_KEY", raising=False)
     monkeypatch.delenv("VIGIE_CANDHIS_API_KEY", raising=False)  # CANDHIS needs one: the check says "skipped" without it
+    monkeypatch.delenv("VIGIE_METEOFRANCE_API_KEY", raising=False)  # so does Météo-France's AROME lightning
     monkeypatch.setenv("VIGIE_ENABLE_FIRMS", "1")
     monkeypatch.setattr(tool, "FIRMS_MIN_ROWS", 200)
 
@@ -275,11 +278,13 @@ def test_there_is_a_check_for_each_collector() -> None:
     # NASA FIRMS has a check although the application of the tests has no collector for it (it is turned off there): the check says "skipped" then.
     # ECMWF open data is the pre-alert pilot (ADR 0011), not a collector of the aggregator: it has its check too.
     # CANDHIS needs a key: the application of the tests has none, so no collector (the check says "skipped" without a key).
+    # So does Météo-France's AROME lightning (ADR 0055).
     # Smartraveller is off unless VIGIE_ENABLE_SMARTRAVELLER turns it on: its check stays, to see when it answers again.
     assert set(tool.CHECKS) == {c.provider_id for c in aggregator.get_all_collectors()} | {
         "nasa_firms",
         "ecmwf_opendata",
         "candhis_tr",
+        "meteofrance_lightning",
         "travel_au",
     }
 
@@ -290,9 +295,10 @@ async def test_every_source_passes_when_nothing_changed() -> None:
     # MetService's feed was empty the day it was recorded: a valid answer, not yet a proof that its items are read.
     # FIRMS needs no key: its static file is read like any other source (the weekly workflow has none).
     # CANDHIS needs a key that the weekly workflow has not: nothing is asked, and that never fails the run.
-    assert {k for k, v in results.items() if v.outcome != "ok"} == {"metservice_cap", "candhis_tr"}
+    assert {k for k, v in results.items() if v.outcome != "ok"} == {"metservice_cap", "candhis_tr", "meteofrance_lightning"}
     assert results["metservice_cap"].outcome == "empty"
     assert results["candhis_tr"].outcome == "skipped" and "VIGIE_CANDHIS_API_KEY" in results["candhis_tr"].detail
+    assert results["meteofrance_lightning"].outcome == "skipped" and "VIGIE_METEOFRANCE_API_KEY" in results["meteofrance_lightning"].detail
     assert results["nasa_firms"].outcome == "ok"
     assert results["ecmwf_opendata"].outcome == "ok" and "the five fields" in results["ecmwf_opendata"].detail
     assert tool.exit_code(list(results.values())) == 0
@@ -317,6 +323,22 @@ async def test_candhis_is_read_with_its_key_and_a_changed_format_is_a_failure(mo
     assert refused.outcome == "FAIL" and "401" in refused.detail and CANDHIS_KEY not in refused.detail
     busy = (await run({"candhis.cerema.fr": lambda r: httpx.Response(429, json={"success": False})}, only=["candhis_tr"]))["candhis_tr"]
     assert busy.outcome == "unreachable"  # the quota of the day is reached: nothing to say about the format
+
+
+@pytest.mark.asyncio
+async def test_meteofrance_lightning_reads_one_hour_with_its_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("VIGIE_METEOFRANCE_API_KEY", METEOFRANCE_KEY)
+    host = "public-api.meteofrance.fr"
+    server = LightningWcs()
+    ok = (await run({host: server}, only=["meteofrance_lightning"]))["meteofrance_lightning"]
+    assert ok.outcome == "ok" and "41x61 points" in ok.detail and METEOFRANCE_KEY not in ok.detail
+    assert len(server.asked) == 1  # the newest run answers: one hour, one request
+    late = LightningWcs()
+    late.missing_runs = {r for r, _ in server.asked}  # the newest run is not out yet: the one before is read
+    ok = (await run({host: late}, only=["meteofrance_lightning"]))["meteofrance_lightning"]
+    assert ok.outcome == "ok" and len(late.asked) == 2
+    refused = (await run({host: lambda r: httpx.Response(401, json={})}, only=["meteofrance_lightning"]))["meteofrance_lightning"]
+    assert refused.outcome == "FAIL" and "401" in refused.detail and METEOFRANCE_KEY not in refused.detail
 
 
 @pytest.mark.asyncio
