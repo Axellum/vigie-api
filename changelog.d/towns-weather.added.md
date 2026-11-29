@@ -1,1 +1,0 @@
-- `GET /v1/towns/weather`: the conditions now (temperature, weather code, wind, gust, rain of the hour in progress) of a fixed list of 2,165 towns in one answer, for the pills of a map, read once an hour in batches from the gateway and a self-hosted Open-Meteo only, never the public API; `ETag` and 304, kept across a restart (ADR 0052, contract in `docs/towns-weather.md`).
