@@ -81,6 +81,8 @@ Endpoints:
 - ``GET    /v1/drought/departments``: French departmental maximum drought levels (101 departments) from VigiEau.
 - ``GET    /v1/pollens``           : European pollen concentrations and 4-day daily peaks (CAMS Europe via Open-Meteo Air Quality); ``outside_coverage`` outside Europe with zero upstream calls.
 - ``GET    /v1/avalanches``        : Official avalanche bulletins (SLF Switzerland/Liechtenstein, Avalanche.report Euregio Tirol/Südtirol/Trentino, Météo-France BRA for the French massifs) for a position (``lat, lon``).
+- ``GET    /v1/pollen-index``      : The pollen index of the commune of a position in metropolitan France and Corsica (Atmo France / AASQA): six levels per taxon, today and the next days.
+- ``GET    /v1/soil-moisture``     : The moisture of the soil at a position in metropolitan France (Météo-France SIM2, 8 km): the soil wetness index and its standardized index over 10 days.
 - ``GET    /v1/snow/depth``        : Snow on the ground from the base to the top of a place in the French massifs (Météo-France snow model, and the nearest snow station that measured).
 - ``GET    /v1/risks/place``       : The known natural and technological risks of a place in France (Géorisques).
 - ``GET    /v1/water/levels``      : The rivers (height, flow) and the groundwater near a place in France (Hub'Eau).
@@ -162,6 +164,7 @@ from app.models.forecast import HazardForecast
 from app.models.forest_fire import ForestFireResponse
 from app.models.place_risks import PlaceRisksResponse
 from app.models.places import WatchedPoint, WatchedPointUpsertRequest
+from app.models.pollen_index import PollenIndexResponse
 from app.models.pollens import PollensResponse
 from app.models.prealert import PrealertResponse
 from app.models.radar import RadarFrance, RadarNowcastFrance
@@ -190,6 +193,7 @@ from app.models.sea_buoys import SeaBuoys
 from app.models.sea_places import PlaceAnswer, PlaceList, PlaceType
 from app.models.sky import AuroraOvalCollection, AuroraResponse, EclipseDetail, EclipseList, EclipseMapCollection
 from app.models.snow import SnowDepthResponse
+from app.models.soil_moisture import SoilMoistureResponse
 from app.models.stations import SpotStationReading, SpotStations, StationWindMap
 from app.models.surf import SurfForecast, SurfOverview, SurfSpots, TidePreference
 from app.models.tides import CoastalTides, TidesResponse
@@ -252,8 +256,10 @@ from app.services.fires import (
 from app.services.forest_fire import query_forest_fire
 from app.services.geoindex import DEFAULT_RIVER_RADIUS_KM, MAX_RIVER_RADIUS_KM
 from app.services.place_risks import query_place_risks
+from app.services.pollen_index import query_pollen_index
 from app.services.scheduler import BackgroundAlertScheduler
 from app.services.snow import query_snow_depth
+from app.services.soil_moisture import query_soil_moisture
 from app.services.storage_wal import WatchedPointsLimitError
 from app.services.towns_weather import CACHE_CONTROL as TOWNS_WEATHER_CACHE
 from app.services.vigilance import FOLLOW_DECIMALS, TSUNAMI_SOURCE, parse_languages
@@ -820,6 +826,58 @@ async def get_snow_depth(
         aggregator.meteofrance_snow_model, aggregator.meteofrance_nivo, lat=lat, lon=lon, base_m=base_m, top_m=top_m
     )
     response.headers["Cache-Control"] = "public, max-age=1800" if result.status == "available" else "public, max-age=300"
+    return result
+
+
+POLLEN_INDEX_DESCRIPTION = (
+    "The pollen index of the commune of a position in metropolitan France and Corsica, as the regional air quality associations (AASQA) publish "
+    "it and Atmo France gathers it: a level from 1 (very low) to 6 (extremely high) for each of six taxa (alder, birch, olive, grass, mugwort, "
+    "ragweed) with its modelled concentration, and their maximum, for today, tomorrow and, when the association gives it, the day after. The "
+    "commune is the one whose centre is nearest the position, in its department (`commune.distance_km`). Elsewhere `outside_coverage`: the "
+    "European pollens of CAMS are in `GET /v1/pollens`. Atmo Data's open WFS, ODbL, no key. Informative only. ADR 0058."
+)
+
+
+@app.get(
+    "/v1/pollen-index",
+    response_model=PollenIndexResponse,
+    tags=["Weather"],
+    description=POLLEN_INDEX_DESCRIPTION,
+)
+async def get_pollen_index(
+    response: Response,
+    lat: float = Query(..., ge=-90.0, le=90.0, description="WGS84 latitude"),
+    lon: float = Query(..., ge=-180.0, le=180.0, description="WGS84 longitude"),
+) -> PollenIndexResponse:
+    """The pollen index of the commune of a position (Atmo France / AASQA)."""
+    result = await query_pollen_index(aggregator.atmo_pollen, lat=lat, lon=lon)
+    response.headers["Cache-Control"] = "public, max-age=1800" if result.status == "available" else "public, max-age=300"
+    return result
+
+
+SOIL_MOISTURE_DESCRIPTION = (
+    "The moisture of the soil at a position in metropolitan France (Corsica included), from Météo-France's SIM2 chain on its 8 km grid, for the "
+    "cell nearest the position: the soil wetness index of the root zone (`swi`, 1 at field capacity, 0 at the wilting point) and the "
+    "standardized soil wetness index over 10 days (`sswi_10d`, the last 10 days among the same days of 1991-2020: -1.28 is as dry as one year in "
+    "ten), with Météo-France's class of it (`sswi_class`), for the day before the publication and the 60 days before (`series`). An open file of "
+    "Météo-France on data.gouv.fr, Licence Ouverte 2.0, no key. ADR 0058."
+)
+
+
+@app.get(
+    "/v1/soil-moisture",
+    response_model=SoilMoistureResponse,
+    tags=["Weather"],
+    description=SOIL_MOISTURE_DESCRIPTION,
+)
+async def get_soil_moisture(
+    response: Response,
+    lat: float = Query(..., ge=-90.0, le=90.0, description="WGS84 latitude"),
+    lon: float = Query(..., ge=-180.0, le=180.0, description="WGS84 longitude"),
+) -> SoilMoistureResponse:
+    """The moisture of the soil at a position (Météo-France SIM2)."""
+    result = await query_soil_moisture(aggregator.meteofrance_sim, lat=lat, lon=lon)
+    response.headers["Cache-Control"] = "public, max-age=3600" if result.status == "available" else "public, max-age=300"
     return result
 
 

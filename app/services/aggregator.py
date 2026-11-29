@@ -45,6 +45,7 @@ from app.attribution import (
     merge_credits,
     merge_disclaimers,
 )
+from app.collectors.atmo_pollen import AtmoPollenCollector
 from app.collectors.aurora import (
     SWPCAlertsCollector,
     SWPCKpForecastCollector,
@@ -106,6 +107,7 @@ from app.collectors.meteofrance_radar import MeteoFranceRadarCollector, overseas
 from app.collectors.meteofrance_radar import tile_path as radar_tile_path
 from app.collectors.meteofrance_rain_field import MeteoFranceRainFieldCollector, rain_field_key_from_env
 from app.collectors.meteofrance_shortterm import MeteoFranceShortTermCollector
+from app.collectors.meteofrance_sim import MeteoFranceSimCollector
 from app.collectors.meteofrance_snow import MeteoFranceNivoCollector, MeteoFranceSnowModelCollector
 from app.collectors.meteofrance_station_daily import MeteoFranceStationDailyCollector
 from app.collectors.meteofrance_uv import MeteoFranceUvCollector, meteofrance_uv_key_from_env
@@ -445,6 +447,8 @@ class AggregatorService:
         meteofrance_forests: Optional[MeteoFranceForestsCollector] = None,
         meteofrance_snow_model: Optional[MeteoFranceSnowModelCollector] = None,
         meteofrance_nivo: Optional[MeteoFranceNivoCollector] = None,
+        meteofrance_sim: Optional[MeteoFranceSimCollector] = None,
+        atmo_pollen: Optional[AtmoPollenCollector] = None,
         georisques: Optional[GeorisquesCollector] = None,
         hubeau_hydrometry: Optional[HubEauHydrometryCollector] = None,
         hubeau_piezometry: Optional[HubEauPiezometryCollector] = None,
@@ -694,6 +698,10 @@ class AggregatorService:
         # `GET /v1/snow/depth` only, and are asked when a client asks.
         self.meteofrance_snow_model = meteofrance_snow_model or MeteoFranceSnowModelCollector()
         self.meteofrance_nivo = meteofrance_nivo or MeteoFranceNivoCollector()
+        # The moisture of the soil (Météo-France SIM2) and the pollen index of the communes (Atmo France), ADR 0058: two national files
+        # without a key, read whole and kept; they feed `GET /v1/soil-moisture` and `GET /v1/pollen-index` only, asked when a client asks.
+        self.meteofrance_sim = meteofrance_sim or MeteoFranceSimCollector()
+        self.atmo_pollen = atmo_pollen or AtmoPollenCollector()
         # The known risks of a place (Géorisques) and the rivers and groundwater near it (Hub'Eau), ADR 0057: no key, asked when a
         # client asks (`GET /v1/risks/place`, `GET /v1/water/levels`).
         self.georisques = georisques or GeorisquesCollector()
@@ -984,6 +992,8 @@ class AggregatorService:
             collectors.append(self.meteofrance_forests)
         collectors.append(self.meteofrance_snow_model)
         collectors.append(self.meteofrance_nivo)
+        collectors.append(self.meteofrance_sim)
+        collectors.append(self.atmo_pollen)
         collectors.append(self.georisques)
         collectors.append(self.hubeau_hydrometry)
         collectors.append(self.hubeau_piezometry)

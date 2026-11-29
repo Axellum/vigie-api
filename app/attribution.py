@@ -466,6 +466,21 @@ CREDITS: dict[str, Credit] = {
             "ours",
         ),
         Credit(
+            "meteofrance_sim",
+            "Météo-France (SIM2), moisture of the soil",
+            "Source: Météo-France, données changement climatique - SIM quotidienne (https://www.data.gouv.fr/datasets/donnees-changement-climatique-sim-quotidienne, "
+            "Licence Ouverte 2.0), the soil wetness index and the standardized soil wetness index over 10 days of the day given (date), 8 km grid; "
+            "the cell of a position and the class of the index (Météo-France's table) are worked out by Vigie; a model, not a measure",
+            "ours",
+        ),
+        Credit(
+            "atmo_pollen",
+            "Atmo France and the AASQA, pollen index of the communes",
+            "Source des données : Atmo France/AASQA (Associations agréées de surveillance de la qualité de l'air); indice pollen of Atmo Data "
+            "(https://www.data.gouv.fr/datasets/indice-pollen), ODbL; the commune of a position is found by Vigie; a modelled index, not a count",
+            "ours",
+        ),
+        Credit(
             "meteofrance_uv",
             "Météo-France (PHEALTH), daily UV index",
             "Source: Météo-France, indice UV quotidien du modèle PHEALTH (https://portail-api.meteofrance.fr); "

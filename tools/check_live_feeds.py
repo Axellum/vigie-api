@@ -50,6 +50,7 @@ from app import clock  # noqa: E402
 from app.collectors import health as health_feeds  # noqa: E402
 from app.collectors import travel as travel_feeds  # noqa: E402
 from app.collectors import travel_codes  # noqa: E402
+from app.collectors.atmo_pollen import AtmoPollenCollector  # noqa: E402
 from app.collectors.aurora import (  # noqa: E402
     SWPCAlertsCollector,
     SWPCKpForecastCollector,
@@ -97,6 +98,7 @@ from app.collectors.meteofrance_lightning import (  # noqa: E402
     storms_key_from_env,
     wanted_hours,
 )
+from app.collectors.meteofrance_sim import MeteoFranceSimCollector  # noqa: E402
 from app.collectors.meteofrance_snow import MeteoFranceNivoCollector, MeteoFranceSnowModelCollector  # noqa: E402
 from app.collectors.metservice import COLOUR_PARAMETER as METSERVICE_COLOUR  # noqa: E402
 from app.collectors.metservice import EVENTS as METSERVICE_EVENTS  # noqa: E402
@@ -696,6 +698,23 @@ async def check_hubeau_piezometry(client: httpx.AsyncClient) -> Result:
     return Result("hubeau_piezometry", "ok", f"{len(wells)} wells, {newest.code_bss}: {len(history)} days, the last {history[-1][0]}")
 
 
+async def check_meteofrance_sim(client: httpx.AsyncClient) -> Result:
+    """Météo-France's SIM2 chain (data.gouv.fr): the file of the last 60 days must give the soil of most cells of the grid on its newest day."""
+    grid = (await MeteoFranceSimCollector()._collect(client)).value
+    known = int(np.count_nonzero(~np.isnan(grid.sswi[:, -1])))
+    if known < len(grid.cells) // 2:
+        return Result("meteofrance_sim", "FAIL", f"day {grid.dates[-1]}: {known} of {len(grid.cells)} cells have a standardized index")
+    return Result("meteofrance_sim", "ok", f"{len(grid.dates)} days to {grid.dates[-1]}: {len(grid.cells)} cells, {known} with the index of the day")
+
+
+async def check_atmo_pollen(client: httpx.AsyncClient) -> Result:
+    """Atmo France's pollen index (open WFS): the communes of the country from today, each level on the scale of 1 to 6 (the parser raises otherwise)."""
+    communes = (await AtmoPollenCollector()._collect(client)).value
+    days = sum(len(commune.days) for commune in communes.values())
+    top = max((day.level for commune in communes.values() for day in commune.days), default=0)
+    return Result("atmo_pollen", "ok", f"{len(communes)} communes, {days} days, the highest level {top}")
+
+
 async def check_tsunami(client: httpx.AsyncClient) -> Result:
     """Tsunami warning centres: the list of the latest bulletins and the CAP of the newest one must be read, and so must the events in force."""
     collector = TsunamiCollector()
@@ -1057,6 +1076,8 @@ CHECKS: dict[str, Check] = {
     "georisques": check_georisques,
     "hubeau_hydrometry": check_hubeau_hydrometry,
     "hubeau_piezometry": check_hubeau_piezometry,
+    "meteofrance_sim": check_meteofrance_sim,
+    "atmo_pollen": check_atmo_pollen,
     "tsunami_warning_centers": check_tsunami,
     "nhc_storms": check_nhc,
     "wmo_swic_registry": check_wmo_swic_registry,

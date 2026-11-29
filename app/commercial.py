@@ -481,6 +481,31 @@ COMMERCIAL_USE: dict[str, CommercialUse] = {
             "2026-11-29",
         ),
         CommercialUse(
+            "meteofrance_sim",
+            "allowed",
+            "Licence Ouverte 2.0 (Etalab), as the page of the dataset on data.gouv.fr states it (read on 2026-11-29): reuse, commercial included, "
+            "with the source named, the date of the data given and the data not altered. The cell of a position and the class of the index are "
+            "Vigie's and said so (derived).",
+            (
+                "https://www.data.gouv.fr/datasets/donnees-changement-climatique-sim-quotidienne",
+                "https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
+            ),
+            "2026-11-29",
+        ),
+        CommercialUse(
+            "atmo_pollen",
+            "not_verified",
+            "ODbL, as Atmo France's terms of use (version of 2025-04-02) and the dataset page state it: the ODbL allows commercial use with the "
+            "credit and the share-alike of a derived database. But the terms say nothing of commercial use and also forbid using the files to "
+            "build a documentary database or to rebuild the original files, which the ODbL would allow: to clear with Atmo France before anything "
+            "commercial.",
+            (
+                "https://www.atmo-france.org/article/conditions-generales-dutilisation",
+                "https://www.data.gouv.fr/datasets/indice-pollen",
+            ),
+            "2026-11-29",
+        ),
+        CommercialUse(
             "meteofrance_ensemble",
             "allowed",
             "Licence Ouverte 2.0 (Etalab): the licence document of each of the two APIs on Météo-France's portal (PE-AROME and PE-ARPEGE, "
