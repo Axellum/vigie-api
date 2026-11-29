@@ -256,6 +256,13 @@ CREDITS: dict[str, Credit] = {
             "ours",
         ),
         Credit(
+            "ign_rge_alti",
+            "IGN, RGE ALTI (heights of the lift stations)",
+            "Heights of the ground at the lift stations: IGN, RGE ALTI, read through the altimetry service of the Géoplateforme "
+            "(data.geopf.fr) on 2026-11-29, Licence Ouverte 2.0; the lowest and highest points of each ski area worked out by Vigie",
+            "ours",
+        ),
+        Credit(
             "osm_beaches_ski",
             "OpenStreetMap (beaches and ski areas)",
             "Beaches and ski areas: © OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright); merged with the "

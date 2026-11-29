@@ -6,6 +6,7 @@ of Overpass), and what the tool keeps, merges, sorts and counts is checked. The 
 
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 from typing import Any
@@ -210,6 +211,50 @@ def test_a_ski_area_counts_the_lifts_inside_it_and_takes_their_lowest_and_highes
     assert 45.29 < val["lat"] < 45.32 and 6.57 < val["lon"] < 6.60 and val["shape"]["type"] == "Polygon"
     nordic = by_name["Plateau Nordique"]
     assert (nordic["lifts"], nordic["foot_m"], nordic["top_m"]) == (0, None, None)  # unknown, never a guess
+
+
+def _alti_answer(cache: Path, points: list[tuple[float, float]], heights: list[float]) -> None:
+    """Write in the cache the answer the altimetry service gives for one question of these points."""
+    params = {
+        "lon": "|".join(f"{lon:.7f}" for lon, _ in points), "lat": "|".join(f"{lat:.7f}" for _, lat in points),
+        "resource": tool.ALTI_RESOURCE, "zonly": "true",
+    }  # fmt: skip
+    key = hashlib.sha256(json.dumps(params, sort_keys=True).encode()).hexdigest()[:16]
+    (cache / f"ign-alti-{key}.json").write_text(json.dumps({"elevations": heights}), encoding="utf-8")
+
+
+def test_the_heights_of_a_lift_are_the_ground_at_its_two_ends(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(tool, "ALTI_BATCH", 2)
+    lifts = tool.ign_lifts({
+        "features": [
+            # The BD TOPO's line: 2,100 m at the bottom, 2,690 m in the middle, 2,600 m at the top.
+            lift("L1", "Télésiège", (45.30, 6.58, 2100.0), (45.305, 6.585, 2690.0), (45.31, 6.59, 2600.0)),
+            lift("L2", "Téléski", (45.30, 6.58, -1000.0), (45.301, 6.581, 1500.0)),  # the bottom not measured by the BD TOPO
+        ]
+    })  # fmt: skip
+    _alti_answer(tmp_path, [(6.58, 45.30), (6.59, 45.31)], [2093.4, 2594.1])
+    _alti_answer(tmp_path, [(6.58, 45.30), (6.581, 45.301)], [-99999.0, 1488.2])  # no RGE ALTI at one end
+    counts = tool.ground_heights(lifts, tmp_path, offline=True)
+    assert [x["heights"] for x in lifts] == [[2093.4, 2594.1], [1488.2]]
+    assert counts == {"rge_alti": 3, "bd_topo": 0, "none": 1}
+    areas, _ = tool.build_ski_areas([ski_way(1, "Val Haut", square(45.29, 6.57, 45.32, 6.60))], lifts)
+    assert (areas[0]["foot_m"], areas[0]["top_m"]) == (1488, 2594)  # the ground at the stations, not the line's 2,690 m
+
+
+def test_the_bd_topo_height_of_an_end_is_kept_where_the_rge_alti_has_none(tmp_path: Path) -> None:
+    lifts = tool.ign_lifts({"features": [lift("L1", "Téléski", (45.30, 6.58, 1500.0), (45.301, 6.581, 1600.0))]})
+    _alti_answer(tmp_path, [(6.58, 45.30), (6.581, 45.301)], [1497.0, -99999.0])
+    assert tool.ground_heights(lifts, tmp_path, offline=True) == {"rge_alti": 1, "bd_topo": 1, "none": 0}
+    assert lifts[0]["heights"] == [1497.0, 1600.0]
+
+
+def test_offline_the_heights_must_be_in_the_cache_and_an_answer_must_hold_every_point(tmp_path: Path) -> None:
+    lifts = tool.ign_lifts({"features": [lift("L1", "Téléski", (45.30, 6.58, 1500.0), (45.301, 6.581, 1600.0))]})
+    with pytest.raises(FileNotFoundError, match="altimetry service"):
+        tool.ground_heights(lifts, tmp_path, offline=True)
+    _alti_answer(tmp_path, [(6.58, 45.30), (6.581, 45.301)], [1497.0])
+    with pytest.raises(ValueError, match="1 heights for 2 points"):
+        tool.ground_heights(lifts, tmp_path, offline=True)
 
 
 def test_a_multipolygon_ski_area_is_assembled_from_its_outer_ways() -> None:

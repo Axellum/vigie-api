@@ -599,6 +599,14 @@ COMMERCIAL_USE: dict[str, CommercialUse] = {
             "2026-11-28",
         ),
         CommercialUse(
+            "ign_rge_alti",
+            "allowed",
+            "Licence Ouverte 2.0 (`lov2`, the RGE ALTI page of data.gouv.fr read on 2026-11-29): any use, commercial included, with the "
+            "source and the date of the data. The terms of use of the Géoplateforme services were not read.",
+            ("https://www.data.gouv.fr/datasets/rge-alti-r", "https://www.etalab.gouv.fr/licence-ouverte-open-licence/"),
+            "2026-11-29",
+        ),
+        CommercialUse(
             "osm_beaches_ski",
             "allowed",
             "ODbL 1.0: any use, with the credit, and a database made from it is shared under the ODbL too (the beach and ski area files "

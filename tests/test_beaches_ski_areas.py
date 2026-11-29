@@ -121,6 +121,16 @@ def test_the_ski_area_file_holds_named_areas_with_their_lifts() -> None:
     assert data["osm_data_utc"].startswith("2026-") and data["ign_read_utc"].startswith("2026-")
 
 
+def test_the_heights_are_the_ground_at_the_lift_stations_from_the_rge_alti() -> None:
+    data = beaches._read(beaches.SKI_AREAS_FILE)
+    assert data["heights"] == "rge_alti"  # ADR 0059
+    ends = data["lift_ends"]
+    assert sum(ends.values()) == 2 * data["lifts"] and ends["rge_alti"] > 0.95 * sum(ends.values())
+    # The top of the Aiguille du Midi's cable car: the ground at its upper station (the BD TOPO's line said 3,788 m).
+    aiguille = beaches.search_ski_areas(None, 30, None, "aiguille du midi", 5, 0).areas[0]
+    assert aiguille.top_m is not None and 3760 <= aiguille.top_m <= 3780
+
+
 def test_every_ski_area_is_unique_and_its_heights_and_lifts_agree() -> None:
     areas = beaches._read(beaches.SKI_AREAS_FILE)["areas"]
     assert len({a["id"] for a in areas}) == len(areas)
@@ -150,9 +160,10 @@ def test_ski_areas_everybody_knows_are_there(word: str) -> None:
     assert beaches.search_ski_areas(None, 30, None, word, 5, 0).count >= 1
 
 
-def test_a_ski_area_answer_credits_both_sources_and_has_no_outline() -> None:
+def test_a_ski_area_answer_credits_its_sources_and_has_no_outline() -> None:
     answer = beaches.search_ski_areas(VAL_THORENS, 10, None, None, 3, 0)
     assert CREDITS["ign_bdtopo"].text in answer.attribution and CREDITS["osm_beaches_ski"].text in answer.attribution
+    assert CREDITS["ign_rge_alti"].text in answer.attribution  # the heights (ADR 0059)
     assert "shape" not in answer.areas[0].model_dump()  # the outline stays in the file, to tell the distance
 
 
