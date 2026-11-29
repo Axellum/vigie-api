@@ -238,12 +238,13 @@ async def record(base: str, place: dict[str, Any], place_base: str | None = None
         read_utc = int(time.time())
         tides = await optional(client.tides(lat, lon))
         normals = await optional(client.climate_normals(lat, lon))
-        station = forest_fire = pollen_index = soil_moisture = climate_recent = None
+        station = forest_fire = pollen_index = soil_moisture = climate_recent = sargassum_gases = None
         if isinstance(normals, dict) and normals.get("status") == "available":
             forest_fire = await optional(client.forest_fire(lat, lon))
             pollen_index = await optional(client.pollen_index(lat, lon))
             soil_moisture = await optional(client.soil_moisture(lat, lon))
             climate_recent = await optional(client.climate_recent(lat, lon))
+            sargassum_gases = await optional(client.sargassum_gases(lat, lon))
             box = const.STATION_BOX_DEG
             station = weather_data.nearest_station(
                 await client.station_wind(lon - box, lat - box, lon + box, lat + box), lat, lon
@@ -324,6 +325,7 @@ async def record(base: str, place: dict[str, Any], place_base: str | None = None
             "pollen_index": pollen_index if isinstance(pollen_index, dict) else None,
             "soil_moisture": soil_moisture if isinstance(soil_moisture, dict) else None,
             "climate_recent": climate_recent if isinstance(climate_recent, dict) else None,
+            "sargassum_gases": sargassum_gases if isinstance(sargassum_gases, dict) else None,
             "warnings": {
                 "max_level": warnings.max_level,
                 "server_utc": warnings.server_utc,

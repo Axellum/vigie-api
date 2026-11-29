@@ -34,6 +34,8 @@ FOREST_FIRE = "forestfire_biarritz_2026-11-22.json"
 POLLEN_INDEX = "pollenindex_biarritz_2026-11-29.json"
 SOIL_MOISTURE = "soilmoisture_biarritz_2026-11-29.json"
 CLIMATE_RECENT = "climaterecent_biarritz_2026-11-29.json"
+# Martinique's bulletin (Le Robert): the mock answers it for any place, as it answers Biarritz's for the rest.
+SARGASSUM_GASES = "sargassumgases_le-robert_2026-11-28.json"
 
 
 def recorded(name: str) -> Any:
@@ -104,6 +106,8 @@ def mock_instance(aioclient_mock: AiohttpClientMocker) -> Callable[..., None]:
         soil_moisture_status: int = 200,
         climate_recent: Any = None,
         climate_recent_status: int = 200,
+        sargassum_gases: Any = None,
+        sargassum_gases_status: int = 200,
     ) -> None:
         aioclient_mock.clear_requests()
         aioclient_mock.get(f"{URL}/v1/health", json=HEALTH_NO_PUSH if health is None else health)
@@ -126,6 +130,11 @@ def mock_instance(aioclient_mock: AiohttpClientMocker) -> Callable[..., None]:
         )
         aioclient_mock.get(
             f"{URL}/v1/climate/recent", json=recorded(CLIMATE_RECENT) if climate_recent is None else climate_recent, status=climate_recent_status
+        )
+        aioclient_mock.get(
+            f"{URL}/v1/sargassum/gases",
+            json=recorded(SARGASSUM_GASES) if sargassum_gases is None else sargassum_gases,
+            status=sargassum_gases_status,
         )
 
     return mock
