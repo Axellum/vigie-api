@@ -194,10 +194,7 @@ const TEXT = {
     sunrise_k: 'Lever du soleil', sunrise_d: 'lever {t}', sunset_d: 'coucher {t}', activities: 'Activités', next_24h: 'dans les 24&nbsp;h',
     best_from: 'au mieux {a}–{b}', best_until: 'au mieux jusqu’à {b}', tide_24: 'Marée · 24&nbsp;h', tide_nav: 'pas pour la navigation',
     next_hours: 'Les prochaines heures', every_3h: 'toutes les 3&nbsp;h', row_waves: 'Vagues <small>m</small>', row_period: 'Période <small>s</small>',
-    row_wind: 'Vent <small>km/h</small>', sea_at: 'La mer à {t}', part_swell1: 'Houle principale', part_swell2: 'Houle secondaire',
-    part_wind: 'Mer du vent', part_long: 'longue, du large', part_medium: 'période moyenne', part_short: 'période courte', part_chop: 'clapot local', part_from: 'de {d}', part_dirs: ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'],
-    part_none: 'presque rien', wind_from: 'vent {d}', parts_note: 'Longueur des traits = hauteur ; la mer du vent suit le vent.',
-    hmax_note: 'Vague max probable : {m} (une vague sur environ mille).', bathing_source: 'ministère de la Santé (data.gouv.fr)',
+    row_wind: 'Vent <small>km/h</small>', bathing_source: 'ministère de la Santé (data.gouv.fr)',
   },
   en: {
     page_home: 'Home', page_details: 'Details', page_alerts: 'Alerts', page_sea: 'Sea', page_mountain: 'Mountain', page_normal: 'Normal?',
@@ -323,10 +320,7 @@ const TEXT = {
     sunrise_k: 'Sunrise', sunrise_d: 'sunrise {t}', sunset_d: 'sunset {t}', activities: 'Activities', next_24h: 'next 24&nbsp;h',
     best_from: 'best {a}–{b}', best_until: 'best until {b}', tide_24: 'Tide · 24&nbsp;h', tide_nav: 'not for navigation',
     next_hours: 'The next hours', every_3h: 'every 3&nbsp;h', row_waves: 'Waves <small>m</small>', row_period: 'Period <small>s</small>',
-    row_wind: 'Wind <small>km/h</small>', sea_at: 'The sea at {t}', part_swell1: 'Primary swell', part_swell2: 'Secondary swell',
-    part_wind: 'Wind sea', part_long: 'long, from offshore', part_medium: 'medium period', part_short: 'short period', part_chop: 'local chop', part_from: 'from {d}', part_dirs: ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'],
-    part_none: 'next to nothing', wind_from: 'wind {d}', parts_note: 'Length of the lines = height; the wind sea follows the wind.',
-    hmax_note: 'Likely highest wave: {m} (about one wave in a thousand).', bathing_source: 'French Ministry of Health (data.gouv.fr)',
+    row_wind: 'Wind <small>km/h</small>', bathing_source: 'French Ministry of Health (data.gouv.fr)',
   },
 };
 const PHENOMENON = {
@@ -1871,50 +1865,6 @@ function beachTable(c, B, cellH) {
   return `<div class="bloc">${section(c.t('next_hours'), c.t('every_3h'))}<div class="btab" style="grid-template-columns:62px repeat(${list.length},minmax(0,1fr))">${s}</div></div>`;
 }
 
-// What the sea is made of in the hour under way (sketch B "La mer décomposée", chosen on 2026-11-29): the primary swell, the
-// secondary swell and the wind sea, each with its height, its period and where it comes from, and a rose where each is a line
-// from the centre towards where it goes, as long as it is high. The model gives no direction nor period of the wind sea: it is
-// drawn along the wind, and said so. The likely highest wave is the one of a thousand of a Rayleigh sea, 1.86 times the
-// significant height (sqrt(ln(1000) / 2)).
-const PART_MIN_M = 0.1;  // lower, a part is "next to nothing" and has no line
-const HMAX_FACTOR = 1.86;
-function beachParts(c, B, H0, w) {
-  const P = c.P, sw1 = H0?.swell, sw2 = H0?.secondary_swell, ww = H0?.wind_wave_height_m, wd = H0?.wind;
-  if (!num(sw1?.height_m) || !num(sw2?.height_m) || !num(ww)) return '';
-  const kind = (s) => (s >= 10 ? 'part_long' : s >= 7 ? 'part_medium' : 'part_short');
-  const from = (deg) => (num(deg) ? c.t('part_from', { d: c.t('part_dirs')[c.sector(deg)] }) : '');
-  const parts = [
-    { k: 'part_swell1', m: sw1.height_m, d: num(sw1.period_s) ? c.t(kind(sw1.period_s)) : '', s: sw1.period_s, deg: sw1.from_deg, col: P.pluie },
-    { k: 'part_swell2', m: sw2.height_m, d: num(sw2.period_s) ? c.t(kind(sw2.period_s)) : '', s: sw2.period_s, deg: sw2.from_deg, col: P.lueurNuit },
-    { k: 'part_wind', m: ww, d: c.t('part_chop'), s: null, deg: wd?.from_deg, wind: true, col: P.jaune },
-  ];
-  const R = Math.round(clamp(w * 0.2 - 26, 38, 66)), S = R * 2 + 28, o = S / 2, top = Math.max(3, Math.ceil(Math.max(...parts.map((p) => p.m)))), len = (m) => (m / top) * R;
-  let g = `<circle cx="${o}" cy="${o}" r="${R}" fill="none" stroke="${P.filet}" stroke-width="1.2"/>` +
-    `<circle cx="${o}" cy="${o}" r="${R / 2}" fill="none" stroke="${P.filet}" stroke-width="1" stroke-dasharray="2 3"/>`;
-  [0, 2, 4, 6].forEach((k) => {
-    const l = c.t('part_dirs')[k], a = k * 45;
-    const x = o + Math.sin((a * Math.PI) / 180) * (R + 9), y = o - Math.cos((a * Math.PI) / 180) * (R + 9) + 4;
-    g += `<text x="${r1(x)}" y="${r1(y)}" font-size="10" fill="${P.t3}" text-anchor="middle">${l}</text>`;
-  });
-  parts.forEach((p) => {
-    if (p.m < PART_MIN_M || !num(p.deg)) return;
-    const a = (((p.deg + 180) % 360) * Math.PI) / 180, x = o + Math.sin(a) * len(p.m), y = o - Math.cos(a) * len(p.m);
-    g += `<line x1="${o}" y1="${o}" x2="${r1(x)}" y2="${r1(y)}" stroke="${p.col}" stroke-width="5" stroke-linecap="round"/><circle cx="${r1(x)}" cy="${r1(y)}" r="5" fill="${p.col}"/>`;
-  });
-  const rows = parts.map((p) => {
-    const none = p.m < PART_MIN_M;
-    const right = none ? '' : [num(p.s) && `${c.fmt(p.s)}&nbsp;s`, p.wind ? num(p.deg) && c.t('wind_from', { d: from(p.deg) }) : from(p.deg)].filter(Boolean).join(' · ');
-    return `<div class="bpr"><i class="bpd" style="background:${none ? P.filet : p.col}"></i><span class="bpn"><b>${c.t(p.k)}</b><small>${none ? c.t('part_none') : p.d}</small></span>` +
-      `<span class="bpv"><b${none ? ` style="color:${P.t3}"` : ''}>${none ? '–' : `${c.fmt(p.m, 1)}&nbsp;m`}</b>${right ? `<small>${right}</small>` : ''}</span></div>`;
-  }).join('');
-  const hs = H0?.waves?.height_m, notes = [c.t('parts_note')];
-  if (num(hs) && hs >= PART_MIN_M) notes.push(c.t('hmax_note', { m: `${c.fmt(hs * HMAX_FACTOR, 1)}&nbsp;m` }));
-  const model = typeof B?.forecast?.swell_model === 'string' && /MFWAM/.test(B.forecast.swell_model) ? 'Météo-France' : '';
-  return `<div class="bloc bmer">${section(c.t('sea_at', { t: c.hourOnly(H0.time_utc) }), model)}<div class="bparts">` +
-    `<svg viewBox="0 0 ${S} ${S}" width="${S}" height="${S}" role="img" aria-label="${c.t('sea_at', { t: c.hourOnly(H0.time_utc) })}" style="flex:none">${g}</svg>` +
-    `<div class="bprs">${rows}</div></div><div class="note" style="margin-top:4px">${notes.join(' ')}</div></div>`;
-}
-
 function pageSea(c) {
   const list = beachList(c.config, c.data, c.spots), chosen = beachesOf(c.config).length > 0;
   const B = c.beach, ready = !!(B && (B.forecast || B.activities));
@@ -1960,10 +1910,8 @@ function pageSea(c) {
   const credit = foot(c, names);
   c.beachTilesAt = (level) => beachTiles(c, B, H0, level, tilePad);  // drawn again by the card when a word of the tiles is cut
   const tiles = beachTiles(c, B, H0, c.tilesLevel || 0, tilePad);
-  // The parts of the sea under the tiles on a phone; on a wide card at the top of the right column, which has the room (the left one
-  // would scroll), the next hours still under them.
-  const left = (w) => beachHead(c, B, name, H0) + tiles + (c.wide ? '' : beachParts(c, B, H0, w)) + beachActivities(c, B, w, rowH);
-  const right = (w) => (c.wide ? beachParts(c, B, H0, w) : '') + beachTide(c, B, w, tideH) + beachTable(c, B, cellH);
+  const left = (w) => beachHead(c, B, name, H0) + tiles + beachActivities(c, B, w, rowH);
+  const right = (w) => beachTide(c, B, w, tideH) + beachTable(c, B, cellH);
   if (c.wide) {
     const half = Math.floor((c.W - 28) / 2);
     return `<div class="pile" style="gap:12px">${chips}<div class="duo" style="grid-template-columns:${half}px ${half}px;align-items:start;gap:28px">` +
@@ -2655,16 +2603,6 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .bw small{font-size:11px;color:var(--vc-t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bstrip{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:1px;height:14px}
 .bstrip i{display:block;border-radius:2px}
-.bparts{display:flex;align-items:center;gap:12px;min-width:0}
-.bprs{flex:1 1 auto;min-width:0;display:flex;flex-direction:column}
-.bpr{display:grid;grid-template-columns:10px minmax(0,1fr) auto;align-items:center;column-gap:8px;padding:5px 0;border-top:1px solid var(--vc-filet)}
-.bpr:first-child{border-top:0}
-.bpr>.bpd{width:10px;height:10px;border-radius:50%}
-.bpn,.bpv{display:flex;flex-direction:column;min-width:0;line-height:1.2}
-.bpv{align-items:flex-end}
-.bpn b{font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.bpv b{font-size:14px;font-weight:700;white-space:nowrap}
-.bpn small,.bpv small{font-size:11px;color:var(--vc-t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .btab{display:grid;gap:3px;align-items:center}
 .btab .h{font-size:10px;font-weight:700;color:var(--vc-t3);text-align:center;white-space:nowrap}
 .btab .l{font-size:11px;font-weight:700;color:var(--vc-t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -4760,11 +4698,9 @@ class VigieCard extends HTMLElement {
       try { page.innerHTML = pageHome(c); } catch (err) { console.error('Vigie card:', err); break; }
     }
     // The Sea page of a beach fits a phone's card the same way: the rows of its activities, its tide and its table give back
-    // what it is over (all but the parts of the sea).
-    // The parts of the sea (`beachParts`, 2026-11-29) are not given back: below them, the page scrolls by their height.
+    // what it is over.
     for (let i = 0; i < 3 && this._page === 'sea' && !c.wide && page.querySelector('.bts,.bact'); i++) {
-      const parts = page.querySelector('.bmer'), partsH = parts ? parts.getBoundingClientRect().height + 8 : 0;
-      const over = Math.round(page.scrollHeight - page.clientHeight - partsH);
+      const over = page.scrollHeight - page.clientHeight;
       if (over <= 0) break;
       c.squeeze = (c.squeeze || 0) + over;
       try { page.innerHTML = pageSea(c); } catch (err) { console.error('Vigie card:', err); break; }
