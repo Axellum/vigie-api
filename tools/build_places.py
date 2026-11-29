@@ -7,6 +7,7 @@ reads (``GET /v1/sea/places``)::
 
     python tools/build_places.py --cache-dir DIR     # download into DIR (kept for the next run), write app/data/sea-places.json.gz
     python tools/build_places.py --cache-dir DIR --offline   # build from what DIR already holds, download nothing
+    python tools/build_places.py --cache-dir DIR --bathing-only  # read the bathing sites again, keep every other place of the file
 
 Sources (the licences and the credits to give are in ``app/data/sea-places.NOTICE.md`` and ``app/attribution.py``):
 
@@ -15,10 +16,12 @@ Sources (the licences and the credits to give are in ``app/data/sea-places.NOTIC
 - **slipways** (``leisure=slipway``), **anchorages** (``seamark:type=anchorage``) and **declared moorings**
   (``seamark:type=mooring`` with ``mooring=declaration``), **dive sites** (``scuba_diving:divespot=yes``): OpenStreetMap;
 - **bathing sites**: "Qualité des sites de baignade" (ministry in charge of health, via data.gouv.fr, Licence Ouverte 2.0), the
-  coastal sites of metropolitan France, with the class of the water over the four years 2021 to 2024.
+  coastal sites of metropolitan France and of the five overseas departments (Guadeloupe, Martinique, Guyane, La Réunion, Mayotte,
+  ``OVERSEAS_BBOXES``), with the class of the water over the four years 2021 to 2024.
 
 What makes a place of the catalogue: it is in metropolitan France (``METRO_BBOX``) and **within ``COAST_KM`` of the OpenStreetMap
-coastline** (``natural=coastline``), so a lake, a river or a quarry is not a sea place. A slipway marked private, closed, for
+coastline** (``natural=coastline``), so a lake, a river or a quarry is not a sea place. A bathing site is coastal by the file's own
+type of water (``COTIERE``); it is the only kind of place kept in the overseas departments too. A slipway marked private, closed, for
 customers or for destination only is dropped. Two places of the same kind closer than a few hundred metres are one (the
 first of the sources wins: the Sandre before OpenStreetMap, a named element before an unnamed one), and so are two ports of
 the same name closer than ``SAME_NAME_KM``. An OpenStreetMap marina whose name says it is a school, a beach or a mooring is not
@@ -65,8 +68,17 @@ QSB_SHA256 = "ecd3f920634b0d9e3631888f1a4cd2548aac44c8a17001705357d6203a313494"
 PORTS_URL = "https://services.sandre.eaufrance.fr/telechargement/geo/PTS/PortMaritime_FRA/Port_Maritime_FRA.geojson.zip"
 PORTS_SHA256 = "e6dfa72fa5abf5931b0c99136ef305421596c400123ee17d4d2051be154b6820"
 
-# South, west, north, east: metropolitan France with Corsica (the overseas collectivities are not in the catalogue).
+# South, west, north, east: metropolitan France with Corsica.
 METRO_BBOX = (41.0, -5.6, 51.3, 9.8)
+# The overseas departments whose bathing sites the file has, by the department code of the file: a site outside the box of its
+# department is a wrong position and is left out. Only the bathing sites are kept there (the other kinds stay metropolitan).
+OVERSEAS_BBOXES = {
+    "971": (15.8, -61.9, 16.6, -60.9),  # Guadeloupe
+    "972": (14.35, -61.25, 14.9, -60.75),  # Martinique
+    "973": (2.1, -54.6, 5.8, -51.6),  # Guyane
+    "974": (-21.4, 55.2, -20.85, 55.85),  # La Réunion
+    "976": (-13.05, 45.0, -12.6, 45.35),  # Mayotte
+}
 COAST_KM = 2.0
 PORT_MERGE_KM = 1.5
 SAME_NAME_KM = 1.0  # two ports of the same name closer than this are one
@@ -148,6 +160,15 @@ def overpass_queries() -> dict[str, str]:
     }
 
 
+def overseas_places_query() -> str:
+    """The localities of the overseas departments only (``--bathing-only``): a few small boxes, where the question of the whole
+    of France (``places``) is too big for the public Overpass servers to answer at times."""
+    boxes = "".join(
+        f'node["place"~"^({PLACE_CLASSES})$"]["name"]({s},{w},{n},{e});' for s, w, n, e in OVERSEAS_BBOXES.values()
+    )
+    return f"[out:json][timeout:180];({boxes});out;"
+
+
 # --- geometry -----------------------------------------------------------------------------------------------------------------
 
 
@@ -196,9 +217,17 @@ def coastline_grid(ways: Iterable[dict[str, Any]]) -> Grid:
     return grid
 
 
-def in_metropolitan_france(at: tuple[float, float]) -> bool:
-    south, west, north, east = METRO_BBOX
+def in_box(at: tuple[float, float], box: tuple[float, float, float, float]) -> bool:
+    south, west, north, east = box
     return south <= at[0] <= north and west <= at[1] <= east
+
+
+def in_metropolitan_france(at: tuple[float, float]) -> bool:
+    return in_box(at, METRO_BBOX)
+
+
+def in_overseas_department(at: tuple[float, float]) -> bool:
+    return any(in_box(at, box) for box in OVERSEAS_BBOXES.values())
 
 
 def merge_close(items: list[dict[str, Any]], within_km: float) -> list[dict[str, Any]]:
@@ -258,13 +287,17 @@ def read_ports(geojson: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def read_bathing(rows: Iterable[dict[str, str]]) -> list[dict[str, Any]]:
-    """The coastal bathing sites of metropolitan France with the class of their water."""
+    """The coastal bathing sites of metropolitan France and of the overseas departments, with the class of their water."""
     found = []
     for row in rows:
-        if row["type_eau_norm"] != "COTIERE" or row["departement"].startswith("97") or row["qualite"] not in QUALITY:
+        if row["type_eau_norm"] != "COTIERE" or row["qualite"] not in QUALITY:
             continue
         at = (float(row["latitude"]), float(row["longitude"]))
-        if not in_metropolitan_france(at):
+        department = row["departement"]
+        if department.startswith("97"):
+            if department not in OVERSEAS_BBOXES or not in_box(at, OVERSEAS_BBOXES[department]):
+                continue
+        elif not in_metropolitan_france(at):
             continue
         found.append({
             "type": "bathing", "name": tidy_name(clean(row["nom_site"]) or ""), "at": at, "source": "qsb",
@@ -367,6 +400,30 @@ def build(
     return sorted(places, key=lambda p: (TYPES.index(p["type"]), slug(p["name"] or p["near"] or ""), p["id"]))
 
 
+def with_new_bathing(old: dict[str, Any], bathing: list[dict[str, Any]], localities: Grid) -> list[dict[str, Any]]:
+    """The places of the catalogue ``old`` (a file written by ``write``) with its bathing sites replaced by ``bathing``: every other
+    place is kept as it is, so the bathing sites can be read again without asking OpenStreetMap for the rest. A bathing site already
+    in ``old`` keeps its ``near``; a new one is named from ``localities``."""
+    old_near = {p["ref"]: p["near"] for p in old["places"] if p["type"] == "bathing"}
+    kept = [
+        {**{k: v for k, v in p.items() if k not in ("lat", "lon")}, "at": (p["lat"], p["lon"])}
+        for p in old["places"]
+        if p["type"] != "bathing"
+    ]
+    ids = {p["id"] for p in kept}
+    for item in bathing:
+        if item["ref"] in old_near:
+            item["near"] = old_near[item["ref"]]
+        else:
+            near = localities.nearest(item["at"], LOCALITY_KM)
+            item["near"] = near[1] if near else None
+        item["id"] = place_id(item)
+        if item["id"] in ids:
+            raise ValueError(f"two places with the id {item['id']}: {item['source']}:{item['ref']}")
+        ids.add(item["id"])
+    return sorted(kept + bathing, key=lambda p: (TYPES.index(p["type"]), slug(p["name"] or p["near"] or ""), p["id"]))
+
+
 def record(item: dict[str, Any]) -> dict[str, Any]:
     """The entry written in the file (the keys that do not apply to the kind of place are left out)."""
     out: dict[str, Any] = {
@@ -411,6 +468,12 @@ def main(argv: Optional[list[str]] = None) -> None:
     parser.add_argument(
         "--offline", action="store_true", help="download nothing: the cache directory must hold every source"
     )
+    parser.add_argument(
+        "--bathing-only",
+        action="store_true",
+        help="read the bathing sites again and keep every other place of the file as it is (Overpass is asked for the localities "
+        "of the overseas departments only; a site already in the file keeps its locality)",
+    )
     parser.add_argument("--output", type=Path, default=OUTPUT)
     args = parser.parse_args(argv)
     cache: Path = args.cache_dir
@@ -431,22 +494,31 @@ def main(argv: Optional[list[str]] = None) -> None:
     with open(qsb_path, encoding="utf-8", newline="") as handle:
         bathing = read_bathing(csv.DictReader(io.StringIO(handle.read()), delimiter=";"))
 
-    raw = {name: overpass(query, cache) for name, query in overpass_queries().items()}
+    queries = {"places": overseas_places_query()} if args.bathing_only else overpass_queries()
+    raw = {name: overpass(query, cache) for name, query in queries.items()}
     answers = {name: answer["elements"] for name, answer in raw.items()}
     # The date of the oldest OpenStreetMap data any answer was made of: the catalogue is not fresher than that.
     osm_data_utc = min(a["osm3s"]["timestamp_osm_base"] for a in raw.values())
-    localities = Grid()
-    for node in answers["places"]:
-        name = node.get("tags", {}).get("name")
-        if (
-            name
-            and not NOT_A_LOCALITY.search(name)
-            and "lat" in node
-            and in_metropolitan_france((node["lat"], node["lon"]))
-        ):
-            localities.add(float(node["lat"]), float(node["lon"]), name)
+    localities = read_localities(answers["places"])
+    if args.bathing_only:
+        with gzip.open(args.output, "rb") as handle:
+            old = json.loads(handle.read())
+        write(args.output, with_new_bathing(old, bathing, localities), min(old["osm_data_utc"], osm_data_utc))
+        return
     places = build(ports, bathing, answers, coastline_grid(answers["coast"]), localities)
     write(args.output, places, osm_data_utc)
+
+
+def read_localities(nodes: Iterable[dict[str, Any]]) -> Grid:
+    """The named localities of OpenStreetMap that name the places, in metropolitan France and in the overseas departments."""
+    localities = Grid()
+    for node in nodes:
+        name = node.get("tags", {}).get("name")
+        if name and not NOT_A_LOCALITY.search(name) and "lat" in node:
+            at = (float(node["lat"]), float(node["lon"]))
+            if in_metropolitan_france(at) or in_overseas_department(at):
+                localities.add(at[0], at[1], name)
+    return localities
 
 
 if __name__ == "__main__":

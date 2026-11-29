@@ -623,7 +623,8 @@ GET /v1/surf/overview                                      tous les spots mainte
 ## Lieux du littoral
 
 `GET /v1/sea/places` liste les ports, cales de mise à l'eau, mouillages, sites de plongée et sites de baignade contrôlés du littoral français
-(environ 4 000 lieux, France métropolitaine avec la Corse, chacun à moins de 2 km du trait de côte d'OpenStreetMap), d'après
+(environ 4 000 lieux, France métropolitaine avec la Corse, chacun à moins de 2 km du trait de côte d'OpenStreetMap ; les sites de baignade
+des cinq départements d'outre-mer aussi), d'après
 `app/data/sea-places.json.gz`, construit une fois par `tools/build_places.py` à partir d'OpenStreetMap (**ODbL 1.0**), des ports du Sandre et
 de la qualité sanitaire des sites de baignade (tous deux sous Licence Ouverte) (`app/data/sea-places.NOTICE.md`,
 [ADR 0021](docs/decisions/0021-sea-places-catalogue-from-open-data.md)). Aucune source n'est interrogée quand vous demandez.

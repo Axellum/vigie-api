@@ -607,7 +607,8 @@ GET /v1/surf/overview                                      every spot now, and i
 ## Places of the coast
 
 `GET /v1/sea/places` lists the ports, slipways, anchorages, dive sites and monitored bathing sites of the French coast (about 4,000
-places, metropolitan France with Corsica, each within 2 km of the OpenStreetMap coastline), from `app/data/sea-places.json.gz`, built once
+places, metropolitan France with Corsica, each within 2 km of the OpenStreetMap coastline; the bathing sites of the five overseas
+departments too), from `app/data/sea-places.json.gz`, built once
 by `tools/build_places.py` from OpenStreetMap (**ODbL 1.0**), the Sandre ports and the sanitary quality of the bathing sites (both Licence
 Ouverte) (`app/data/sea-places.NOTICE.md`, [ADR 0021](docs/decisions/0021-sea-places-catalogue-from-open-data.md)). Nothing is asked of a
 source when you ask. **A catalogue, not a forecast**: it says where places are, not whether they can be used or whether the water is safe today.

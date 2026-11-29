@@ -15,6 +15,15 @@ from app.services import sea_places
 
 ARCACHON = (44.66, -1.17)
 KINDS = {"port", "slipway", "anchorage", "dive", "bathing"}
+# South, west, north, east: Guadeloupe, Martinique, Guyane, La Réunion, Mayotte.
+OVERSEAS_BOXES = [
+    (15.8, -61.9, 16.6, -60.9),
+    (14.35, -61.25, 14.9, -60.75),
+    (2.1, -54.6, 5.8, -51.6),
+    (-21.4, 55.2, -20.85, 55.85),
+    (-13.05, 45.0, -12.6, 45.35),
+]
+SAINTE_ANNE_MQ = (14.44, -60.88)
 
 
 @pytest.fixture(scope="module")
@@ -35,10 +44,16 @@ def test_the_file_holds_every_kind_of_place_and_the_counts_add_up() -> None:
     assert data["osm_data_utc"].startswith("2026-")
 
 
-def test_every_place_is_unique_in_metropolitan_france_and_comes_from_the_source_of_its_kind() -> None:
+def in_overseas_department(p: dict) -> bool:
+    return any(s <= p["lat"] <= n and w <= p["lon"] <= e for s, w, n, e in OVERSEAS_BOXES)
+
+
+def test_every_place_is_unique_in_france_and_comes_from_the_source_of_its_kind() -> None:
     places = sea_places.place_file()["places"]
     assert len({p["id"] for p in places}) == len(places)
     for p in places:
+        if p["type"] == "bathing" and in_overseas_department(p):
+            continue  # only the bathing sites are kept overseas
         assert 41.0 <= p["lat"] <= 51.3 and -5.6 <= p["lon"] <= 9.8
         assert p["id"].startswith(p["type"] + "-")
         assert p["source"] in {"port": {"sandre", "osm"}, "bathing": {"qsb"}}.get(p["type"], {"osm"})
@@ -83,6 +98,18 @@ def test_the_names_have_no_stray_spaces_and_the_bathing_sites_are_not_shouted() 
 )
 def test_places_everybody_knows_are_there(word: str, kind: str) -> None:
     assert sea_places.search([kind], None, 25, None, word, 5, 0).count >= 1  # type: ignore[list-item]
+
+
+def test_the_overseas_departments_have_their_bathing_sites_and_nothing_else() -> None:
+    places = sea_places.place_file()["places"]
+    overseas = [p for p in places if in_overseas_department(p)]
+    assert {p["type"] for p in overseas} == {"bathing"}
+    for box in OVERSEAS_BOXES:  # each of the five departments: a rebuild that loses one must not pass unnoticed
+        south, west, north, east = box
+        assert sum(1 for p in overseas if south <= p["lat"] <= north and west <= p["lon"] <= east) >= 5, box
+    around = sea_places.search(["bathing"], SAINTE_ANNE_MQ, 10, None, None, 50, 0)
+    assert around.count >= 3 and all(p.quality and p.commune for p in around.places)
+    assert any(p.commune == "Sainte-Anne" for p in around.places)
 
 
 # ------------------------------------------------------------------------------------------------------------------ the search

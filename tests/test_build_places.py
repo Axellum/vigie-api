@@ -58,6 +58,9 @@ def catalogue() -> list[dict[str, Any]]:
             bathing_row(2, "PLAN D'EAU", 45.4, 0.30, water="INTERIEURE"),
             bathing_row(3, "PLAGE TAHITI", -17.5, -149.5, department="987"),
             bathing_row(4, "ANSE SANS CLASSE", 45.001, 0.40, quality="Non classé"),
+            bathing_row(5, "ANSE DUFOUR", 14.5258, -61.0895, department="972"),  # Martinique: kept
+            bathing_row(6, "ANSE AILLEURS", 16.2, -61.5, department="972"),  # Guadeloupe's box under Martinique's code
+            bathing_row(7, "RIVIERE DU GALION", 14.73, -60.93, water="INTERIEURE", department="972"),  # a river
         ]
     )
     osm = {
@@ -93,6 +96,7 @@ def catalogue() -> list[dict[str, Any]]:
     }
     localities = tool.Grid()
     localities.add(45.01, 0.12, "Saint-Pierre")
+    localities.add(14.53, -61.09, "Les Anses-d'Arlet")
     return tool.build(ports, bathing, osm, tool.coastline_grid(COAST), localities)
 
 
@@ -136,13 +140,46 @@ def test_dive_sites_must_have_a_name(catalogue: list[dict[str, Any]]) -> None:
     assert [p["name"] for p in catalogue if p["type"] == "dive"] == ["L'Épave"]
 
 
-def test_bathing_sites_are_the_coastal_ones_of_metropolitan_france_with_a_tidy_name(
+def test_bathing_sites_are_the_coastal_ones_of_france_and_its_overseas_departments_with_a_tidy_name(
     catalogue: list[dict[str, Any]],
 ) -> None:
     sites = {p["name"]: p for p in catalogue if p["type"] == "bathing"}
-    assert set(sites) == {"Plage du Moulleau", "Anse sans Classe"}
+    # Not Tahiti (French Polynesia is not in the file's departments), not a site outside the box of its department, not a river.
+    assert set(sites) == {"Plage du Moulleau", "Anse sans Classe", "Anse Dufour"}
     assert sites["Plage du Moulleau"]["quality"] == "good" and sites["Plage du Moulleau"]["commune"] == "Arcachon"
     assert sites["Anse sans Classe"]["quality"] == "unclassified"
+    assert sites["Anse Dufour"]["quality"] == "good" and sites["Anse Dufour"]["near"] == "Les Anses-d'Arlet"
+
+
+def test_only_the_bathing_sites_are_kept_overseas() -> None:
+    assert tool.read_ports({"features": [port("4", "port lointain", 14.6, -61.07, "Plaisance")]}) == []
+    marina = node(10, 14.6, -61.07, leisure="marina", name="Marina du Marin")
+    assert tool.osm_items([marina], "port", tool.keep_marina) == []
+    localities = tool.read_localities([node(1, 14.47, -60.87, place="town", name="Sainte-Anne"), node(2, -17.5, -149.5, place="town", name="Papeete")])
+    assert localities.nearest((14.47, -60.87), 1.0) == (0.0, "Sainte-Anne") and localities.nearest((-17.5, -149.5), 1.0) is None
+
+
+def test_the_bathing_sites_are_read_again_without_touching_the_other_places(
+    catalogue: list[dict[str, Any]], tmp_path: Path
+) -> None:
+    path = tmp_path / "places.json.gz"
+    tool.write(path, catalogue, "2026-11-08T11:26:36Z")
+    old = json.loads(gzip.decompress(path.read_bytes()))
+    fresh = tool.read_bathing([
+        bathing_row(1, "PLAGE DU MOULLEAU", 45.002, 0.30, quality="Excellent"),
+        bathing_row(8, "ANSE NOIRE", 14.5275, -61.0874, department="972"),
+    ])  # fmt: skip
+    localities = tool.Grid()
+    localities.add(14.53, -61.09, "Les Anses-d'Arlet")
+    tool.write(path, tool.with_new_bathing(old, fresh, localities), old["osm_data_utc"])
+    new = json.loads(gzip.decompress(path.read_bytes()))
+    assert [p for p in new["places"] if p["type"] != "bathing"] == [p for p in old["places"] if p["type"] != "bathing"]
+    sites = {p["name"]: p for p in new["places"] if p["type"] == "bathing"}
+    assert set(sites) == {"Plage du Moulleau", "Anse Noire"}
+    assert sites["Plage du Moulleau"]["quality"] == "excellent" and sites["Anse Noire"]["near"] == "Les Anses-d'Arlet"
+    assert sites["Plage du Moulleau"]["near"] == next(p["near"] for p in old["places"] if p["ref"] == "33009/1")  # kept as it was
+    assert "(14.35,-61.25,14.9,-60.75)" in tool.overseas_places_query() and "area.fr" not in tool.overseas_places_query()
+    assert new["counts"]["bathing"] == 2 and new["count"] == len(new["places"])
 
 
 def test_ids_are_unique_stable_and_say_what_the_place_is(catalogue: list[dict[str, Any]]) -> None:

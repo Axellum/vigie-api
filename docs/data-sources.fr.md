@@ -747,7 +747,9 @@ une activité de plaisance (Licence Ouverte), plus les marinas d'OpenStreetMap d
 **mouillages**, **corps-morts déclarés** et **sites de plongée** d'OpenStreetMap (ODbL, `app/data/sea-places.NOTICE.md`) ; les **sites de
 baignade** côtiers du fichier « Qualité des sites de baignade » que TACCT republie à partir des résultats du ministère de la Santé (Licence Ouverte 2.0).
 
-Ce qui fait un lieu : la France métropolitaine avec la Corse, **à moins de 2 km du trait de côte d'OpenStreetMap** (un réglage à nous) ; une cale marquée
+Ce qui fait un lieu : la France métropolitaine avec la Corse, **à moins de 2 km du trait de côte d'OpenStreetMap** (un réglage à nous) ; les sites
+de baignade sont ceux que le fichier dit côtiers, en métropole et dans les cinq départements d'outre-mer (Guadeloupe, Martinique, Guyane, La Réunion,
+Mayotte : seul genre de lieu listé là-bas) ; une cale marquée
 privée, fermée, réservée aux clients ou à la destination, et un mouillage ou un corps-mort marqué privé, sont écartés ; deux lieux d'un même genre distants de moins
 de 150 m (cales) à 600 m (marinas) n'en font qu'un. Un lieu a `near`, la localité nommée la plus proche d'OpenStreetMap à moins de 6 km, qui est
 calculée par Vigie (`derived`) et d'après laquelle une cale ou un mouillage sans nom est appelé (la plupart n'ont pas de nom). `quality` d'un site de baignade
