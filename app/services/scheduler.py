@@ -19,11 +19,12 @@ This service:
    of ``GET /v1/surf/overview`` are read again a few minutes before they expire, so that no visitor waits for them (3.3 s measured).
    The same cache entries and requests as the route (at most one read per cache lifetime, a few minutes early), and none for an answer
    nobody asked for within the last day.
-7. Makes the forecast wind and rain maps of the next hour before it comes, in a loop of its own (``_maps_loop``): ``MAPS_PREPARE_LEAD_S``
-   before the half past (when ``nearest_hour`` changes) the images of the coming hour are made from the GRIB files of Météo-France
-   (``prepare`` of each collector, 1.4 s for the wind and 6 s for the rain measured from a desktop computer on 2026-11-29), and just
-   after the half past the answer of the hour is put together from them (``field``), so that no visitor waits for the portal. The same
-   requests as a visitor would cause, a few minutes early, and none for a map nobody asked for within the last day.
+7. Makes the forecast wind, rain, cloud and quarter-hour rain maps of the next hour before it comes, in a loop of its own
+   (``_maps_loop``): ``MAPS_PREPARE_LEAD_S`` before the half past (when ``nearest_hour`` changes) the frames of the coming hour are made
+   from the GRIB files of Météo-France (``prepare`` of each collector: it starts the background fill of ``map_frames.py``, which makes
+   the steps that are missing, one request at a time, and waits for it at most ``PREPARE_WAIT_S``), and just after the half past the
+   answer of the hour is put together from them (``field``), so that no visitor waits for the portal. The same requests as a
+   visitor would cause, a few minutes early, and none for a map nobody asked for within the last day (ADR 0062).
 8. Reads the weather of the fixed list of towns once an hour, at ``towns_weather.READ_MINUTE`` past, in a loop of its own
    (``_towns_loop``, ADR 0052): batches to the gateway and the self-hosted Open-Meteo only, and nothing when nobody asked for
    ``GET /v1/towns/weather`` within the last day.
@@ -256,7 +257,12 @@ class BackgroundAlertScheduler:
     def _map_collectors(self) -> list[Any]:
         """The collectors of the forecast wind and rain maps that this instance has and that a visitor asked for within the last day."""
         now = clock.wall()
-        collectors = (getattr(self.aggregator, "meteofrance_wind_field", None), getattr(self.aggregator, "meteofrance_rain_field", None))
+        collectors = (
+            getattr(self.aggregator, "meteofrance_wind_field", None),
+            getattr(self.aggregator, "meteofrance_rain_field", None),
+            getattr(self.aggregator, "meteofrance_cloud_field", None),
+            getattr(self.aggregator, "meteofrance_rain_nowcast", None),
+        )
         return [
             collector
             for collector in collectors

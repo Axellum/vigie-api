@@ -88,6 +88,7 @@ from app.collectors.meteoalarm import MeteoAlarmCapCollector, MeteoAlarmCollecto
 from app.collectors.meteofrance import MeteoFranceVigilanceCollector, meteofrance_key_from_env
 from app.collectors.meteofrance_bra import KEY_ENV, MeteoFranceBRACollector, massif_code, meteofrance_bra_key_from_env
 from app.collectors.meteofrance_buoys import MeteoFranceBuoysCollector, meteofrance_buoys_key_from_env
+from app.collectors.meteofrance_cloud_field import MeteoFranceCloudFieldCollector, cloud_field_key_from_env
 from app.collectors.meteofrance_ensemble import MeteoFranceEnsembleCollector
 from app.collectors.meteofrance_ensemble import compact as compact_probabilities
 from app.collectors.meteofrance_forests import MeteoFranceForestsCollector
@@ -108,6 +109,7 @@ from app.collectors.meteofrance_radar import FRANCE as RADAR_FRANCE
 from app.collectors.meteofrance_radar import MeteoFranceRadarCollector, overseas_area_of
 from app.collectors.meteofrance_radar import tile_path as radar_tile_path
 from app.collectors.meteofrance_rain_field import MeteoFranceRainFieldCollector, rain_field_key_from_env
+from app.collectors.meteofrance_rain_nowcast import MeteoFranceRainNowcastCollector, nowcast_key_from_env
 from app.collectors.meteofrance_shortterm import MeteoFranceShortTermCollector
 from app.collectors.meteofrance_sim import MeteoFranceSimCollector
 from app.collectors.meteofrance_snow import MeteoFranceNivoCollector, MeteoFranceSnowModelCollector
@@ -439,6 +441,8 @@ class AggregatorService:
         meteofrance_uv: Optional[MeteoFranceUvCollector] = None,
         meteofrance_wind_field: Optional[MeteoFranceWindFieldCollector] = None,
         meteofrance_rain_field: Optional[MeteoFranceRainFieldCollector] = None,
+        meteofrance_cloud_field: Optional[MeteoFranceCloudFieldCollector] = None,
+        meteofrance_rain_nowcast: Optional[MeteoFranceRainNowcastCollector] = None,
         meteofrance_lightning: Optional[MeteoFranceLightningCollector] = None,
         nasa_gibs_imerg: Optional[NasaGibsImergCollector] = None,
         meteofrance_radar: Optional[MeteoFranceRadarCollector] = None,
@@ -631,6 +635,30 @@ class AggregatorService:
                 rain_key, store=MapImageStore(map_images_dir, "rain") if map_images_dir is not None else None
             )
         self.meteofrance_rain_field = meteofrance_rain_field
+        # The forecast clouds of the map (AROME low, medium and high cloud cover, ADR 0062), read from the WCS of the portal with the same key.
+        cloud_key, cloud_problem = cloud_field_key_from_env()
+        if cloud_problem is not None:
+            log.warning(cloud_problem)
+        self.meteofrance_cloud_field_off_reason = (
+            "no Météo-France API key: set VIGIE_METEOFRANCE_API_KEY (portail-api.meteofrance.fr, AROME), and not VIGIE_CLOUD_FIELD=0"
+        )
+        if meteofrance_cloud_field is None and cloud_key is not None:
+            meteofrance_cloud_field = MeteoFranceCloudFieldCollector(
+                cloud_key, store=MapImageStore(map_images_dir, "cloud") if map_images_dir is not None else None
+            )
+        self.meteofrance_cloud_field = meteofrance_cloud_field
+        # The rain every 15 minutes up to 6 hours (AROME-PI, ADR 0062), read from the WCS of the portal with the same key.
+        nowcast_key, nowcast_problem = nowcast_key_from_env()
+        if nowcast_problem is not None:
+            log.warning(nowcast_problem)
+        self.meteofrance_rain_nowcast_off_reason = (
+            "no Météo-France API key: set VIGIE_METEOFRANCE_API_KEY (portail-api.meteofrance.fr, AROME-PI), and not VIGIE_RAIN_NOWCAST=0 or VIGIE_RAIN_FIELD=0"
+        )
+        if meteofrance_rain_nowcast is None and nowcast_key is not None:
+            meteofrance_rain_nowcast = MeteoFranceRainNowcastCollector(
+                nowcast_key, store=MapImageStore(map_images_dir, "rainpi") if map_images_dir is not None else None
+            )
+        self.meteofrance_rain_nowcast = meteofrance_rain_nowcast
         # The lightning AROME forecasts around a point (``storms`` of ``/v1/point``, ADR 0055), read from the WCS of the portal with the same key.
         storms_key, storms_problem = storms_key_from_env()
         if storms_problem is not None:
@@ -982,6 +1010,10 @@ class AggregatorService:
             collectors.append(self.meteofrance_wind_field)
         if self.meteofrance_rain_field is not None:
             collectors.append(self.meteofrance_rain_field)
+        if self.meteofrance_cloud_field is not None:
+            collectors.append(self.meteofrance_cloud_field)
+        if self.meteofrance_rain_nowcast is not None:
+            collectors.append(self.meteofrance_rain_nowcast)
         if self.meteofrance_lightning is not None:
             collectors.append(self.meteofrance_lightning)
         if self.nasa_gibs_imerg is not None:
@@ -1132,6 +1164,24 @@ class AggregatorService:
                     "name": "Météo-France AROME / ARPEGE precipitation (forecast map)",
                     "domain": "weather",
                     "reason": self.meteofrance_rain_field_off_reason,
+                }
+            )
+        if self.meteofrance_cloud_field is None:
+            off.append(
+                {
+                    "provider_id": "meteofrance_cloud_field",
+                    "name": "Météo-France AROME low, medium and high cloud cover (forecast map)",
+                    "domain": "weather",
+                    "reason": self.meteofrance_cloud_field_off_reason,
+                }
+            )
+        if self.meteofrance_rain_nowcast is None:
+            off.append(
+                {
+                    "provider_id": "meteofrance_rain_nowcast",
+                    "name": "Météo-France AROME-PI precipitation every 15 minutes (forecast map)",
+                    "domain": "weather",
+                    "reason": self.meteofrance_rain_nowcast_off_reason,
                 }
             )
         if self.meteofrance_lightning is None:

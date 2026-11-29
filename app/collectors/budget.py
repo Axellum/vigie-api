@@ -152,27 +152,41 @@ QUOTAS: dict[str, Quota] = {
     "meteofrance_piaf": Quota("vigie-meteo-piaf", (Limit(300, 3000),), "https://github.com/Axellum/vigie-api/blob/main/SOURCES.md"),
     # Météo-France Portail API (PaquetENVIRONNEMENT, PHEALTH daily UV index): 50 requests a minute, as the key of the application says
     # for this API (the portal's free plan). This API sends three requests an hour (the runs, the newest run, its file when new).
-    # Météo-France Portail API (AROME and ARPEGE WCS, wind at 10 m for the map): 50 requests a minute on the portal's free plan, the plan of
-    # the application's key. This API sends 6 requests an hour (two components of three grids), a few more when a new run lacks the hour.
+    # Météo-France Portail API (AROME and ARPEGE WCS, wind at 10 m, 1-hour precipitation and cloud cover for the maps, and the AROME lightning
+    # of ``meteofrance_lightning.py``): 50 requests a minute on the portal's free plan, the plan of the application's key, for each API
+    # (arome, arpege). These four collectors read the same APIs, so they share ONE budget (``share_budgets``): 50 a minute held to 45, counted
+    # for the two APIs together (stricter than the portal). Their requests are also spaced by the pacers of ``map_frames.py`` (30 a minute
+    # to the AROME API, 12 to ARPEGE: 42 together), so that the budget is a
+    # wall and not the rule: ADR 0062 counts what they send (a new AROME run is about 290 requests, a new ARPEGE run about 100).
     "meteofrance_wind_field": Quota(
-        "meteofrance-wind-field",
+        "meteofrance-arome-arpege-maps",
         (Limit(60, 50),),
         "https://portail-api.meteofrance.fr/web/fr/api/AROME",
     ),
-    # Météo-France Portail API (AROME and ARPEGE WCS, 1-hour total precipitation for the map): 50 requests a minute on the portal's
-    # free plan. This API sends at most 18 requests an hour (6 lead times across 3 grids, reusing unchanged frames from memory).
     "meteofrance_rain_field": Quota(
-        "meteofrance-rain-field",
+        "meteofrance-arome-arpege-maps",
         (Limit(60, 50),),
         "https://portail-api.meteofrance.fr/web/fr/api/AROME",
     ),
-    # Météo-France Portail API (AROME WCS, lightning density over one hour, ``app/collectors/meteofrance_lightning.py``): 50 requests a minute
-    # on the portal's free plan, the plan of the application's key, shared on the portal with the wind and rain maps (same API). This API
-    # sends one request per hour of a new run (up to 48 every 3 hours, two seconds apart) and one every 30 minutes in between: about 20 an hour.
-    "meteofrance_lightning": Quota(
-        "meteofrance-lightning",
+    "meteofrance_cloud_field": Quota(
+        "meteofrance-arome-arpege-maps",
         (Limit(60, 50),),
         "https://portail-api.meteofrance.fr/web/fr/api/AROME",
+    ),
+    # Météo-France AROME lightning density over one hour (``app/collectors/meteofrance_lightning.py``, ADR 0055): one request per hour of a
+    # new run (up to 48 every 3 hours) and one every 30 minutes in between, about 20 an hour, paced by the same pacer as the maps.
+    "meteofrance_lightning": Quota(
+        "meteofrance-arome-arpege-maps",
+        (Limit(60, 50),),
+        "https://portail-api.meteofrance.fr/web/fr/api/AROME",
+    ),
+    # Météo-France Portail API (AROME-PI WCS, the rain every 15 minutes for the map): 50 requests a minute on the portal's free plan, for
+    # this API, which the vigie-meteo gateway also reads (96 + 24 requests a run, 20 a minute). This API sends about 22 requests an hour,
+    # paced at 12 a minute, and only while a visitor asked for the map.
+    "meteofrance_rain_nowcast": Quota(
+        "meteofrance-aromepi-map",
+        (Limit(60, 50),),
+        "https://github.com/Axellum/vigie-api/blob/main/SOURCES.md",
     ),
     "meteofrance_uv": Quota(
         "meteofrance-uv",

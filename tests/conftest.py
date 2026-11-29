@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import os
 import tempfile
 from collections.abc import Iterator
@@ -61,6 +62,16 @@ _REAL_SEND = httpx.AsyncClient.send
 
 
 @pytest.fixture(autouse=True)
+def _no_portal_pacing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The portal pacers (``app/collectors/map_frames.py``) wait for real: no test waits, the tests of the pacer set their own."""
+    from app.collectors import map_frames
+
+    for pacer in map_frames.PACERS.values():
+        monkeypatch.setattr(pacer, "interval_s", 0.0)
+        monkeypatch.setattr(pacer, "_next", 0.0)
+
+
+@pytest.fixture(autouse=True)
 def _no_network(monkeypatch: pytest.MonkeyPatch) -> None:
     """Refuse every outgoing HTTP request made with httpx, except those answered by ``httpx.MockTransport``.
 
@@ -88,6 +99,18 @@ def sim_clock(monkeypatch: pytest.MonkeyPatch) -> SimClock:
         return function(*args)
 
     monkeypatch.setattr(app_clock, "_blocking", in_place)
+
+    async def pass_time(seconds: float) -> None:
+        """A wait of the pacing of the portal requests moves the simulated clock (so that the budgets see the real spacing)."""
+        target = clock.now + seconds  # several waiters sleep in parallel: the clock goes to the latest wake-up, it does not add them up
+        await asyncio.sleep(0)
+        clock.now = max(clock.now, target)
+
+    monkeypatch.setattr(app_clock, "_sleep", pass_time)
+    from app.collectors import map_frames
+
+    for service, pacer in map_frames.PACERS.items():  # the real spacing, on the simulated clock
+        monkeypatch.setattr(pacer, "interval_s", 60.0 / map_frames.PORTAL_REQUESTS_PER_MINUTE[service])
     return clock
 
 

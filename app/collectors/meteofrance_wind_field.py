@@ -1,51 +1,47 @@
 """The forecast wind for a map (``GET /v1/wind/field``): AROME and ARPEGE of Météo-France, as small images a browser animates.
 
-**What is read.** The wind 10 m above the ground, east (``U``) and north (``V``) components, of the hour nearest to now, from the
-WCS of Météo-France's API portal (``/public/arome/1.0`` and ``/public/arpege/1.0``, the key of the application in the ``apikey``
-header, never in an address). Three grids, from the finest to the widest, each read whole (one GRIB2 message per component and
-per grid, ``grid_simple`` packing, measured on 2026-11-22 for the run of 2026-11-21 18 UTC at +6 h):
+**What is read.** The wind 10 m above the ground, east (``U``) and north (``V``) components, of every step of the time axis of the map
+(ADR 0062), from the WCS of Météo-France's API portal (``/public/arome/1.0`` and ``/public/arpege/1.0``, the key of the application in
+the ``apikey`` header, never in an address). Three grids, from the finest to the widest, each read whole (one GRIB2 message per
+component and per grid, ``grid_simple`` packing, measured on 2026-11-22 for the run of 2026-11-21 18 UTC at +6 h):
 
-=========  =========================================  ==============================  =====================  ===========
-level      service                                    area, step                      file (one component)   image
-=========  =========================================  ==============================  =====================  ===========
-``france`` ``MF-NWP-HIGHRES-AROME-0025-FRANCE-WCS``   12 W-16 E, 37.5-55.4 N, 0.025   1.1 MB (1121 x 717)    every 2nd node: 0.05
-``europe`` ``MF-NWP-GLOBAL-ARPEGE-01-EUROPE-WCS``     32 W-42 E, 20-72 N, 0.1         0.6 MB (741 x 521)     every 2nd node: 0.2
-``world``  ``MF-NWP-GLOBAL-ARPEGE-025-GLOBE-WCS``     the globe, 0.25                 1.6 MB (1440 x 721)    every 2nd node: 0.5
-=========  =========================================  ==============================  =====================  ===========
+=========  =========================================  ==============================  =====================  ===========  ============
+level      service                                    area, step                      file (one component)   image        steps
+=========  =========================================  ==============================  =====================  ===========  ============
+``france`` ``MF-NWP-HIGHRES-AROME-0025-FRANCE-WCS``   12 W-16 E, 37.5-55.4 N, 0.025   1.1 MB (1121 x 717)    every 2nd    every hour
+                                                                                                              node: 0.05
+``europe`` ``MF-NWP-GLOBAL-ARPEGE-01-EUROPE-WCS``     32 W-42 E, 20-72 N, 0.1         0.6 MB (741 x 521)     every 2nd    every 3 hours
+                                                                                                              node: 0.2
+``world``  ``MF-NWP-GLOBAL-ARPEGE-025-GLOBE-WCS``     the globe, 0.25                 1.6 MB (1440 x 721)    every 2nd    every 3 hours
+                                                                                                              node: 0.5
+=========  =========================================  ==============================  =====================  ===========  ============
 
 AROME (1.3 km) is the model of France and the best there; ARPEGE is the global model AROME is run inside, so the two meet without
-a jump at the edge of AROME. A request answered in about half a second (2026-11-22): 6 requests an hour, about 6.5 MB, out of the
-50 a minute of the portal's free plan, shared with the other readers of the key.
+a jump at the edge of AROME. **The steps** are the hours from the one nearest to now to 48 hours later: every hour for AROME (49 steps,
+98 requests for a run), every 3 hours (00, 03, 06 ... UTC) for the two ARPEGE grids (17 steps, 34 requests a grid and run), which the
+map holds until the next one (what that costs the portal is in the ADR). The frames
+are made by the engine of ``app/collectors/map_frames.py`` (in the background, spaced out, kept on disk).
 
 **Which run.** AROME runs every 3 hours, ARPEGE every 6 (UTC). For a grid, the runs tried are the newest one old enough to be
-published (``Level.delay_h`` after its time; AROME of 21 UTC was not yet listed at 00 UTC on 2026-11-22) and the two before it;
-a run that has not the hour yet answers 400 or 404, is remembered as missing for ``MISSING_RETRY_S`` and the one before is asked.
+published (``Level.delay_h`` after its time; AROME of 18 UTC was not yet listed at 21:51 UTC on 2026-11-29, and its steps were
+listed one after the other) and the two before it; a run that has not the step answers 400 or 404, and the one before is asked.
 
 **What is served.** Each grid becomes a PNG image of every second node after a light smoothing (a 3 x 3 binomial mean, which keeps
 the mean wind and avoids a stairs effect), with the east component in red and the north component in green, both on one byte
 (``value = (byte - 127.5) / 127.5 * scale_ms``, ``scale_ms`` the strongest component of the grid rounded up: a step of about
 0.2 m/s), and blue at 255 where the model has a value (AROME has none outside its own area, in the corners of its grid). An image
-weighs about 130 to 300 KB; the three are made again once an hour, in about a second. The browser draws moving trails from them:
-the speed and the direction are the model's; nothing is drawn where it has no value.
+weighs about 130 to 300 KB. The browser draws moving trails from them: the speed and the direction are the model's; nothing is drawn
+where it has no value.
 
-A grid that fails keeps the image of an earlier hour (at most ``KEEP_OLD_S`` old, its own hour said); with none, the grid is left
-out and the others are served. A forecast, never a measure (``GET /v1/stations/wind`` gives the wind measured).
-
-**Made before the hour, kept on disk.** With the scheduler on, the images of the next hour are made a few minutes before the half
-past (``prepare``, from ``app/services/scheduler.py``), so that no visitor waits for the portal when the hour changes: the same
-requests, sent a little earlier. A run that may be published at the half past itself (ARPEGE at 03:30, 09:30, 15:30 and 21:30 UTC)
-is still asked at the half past; the image made before is served when it is not out yet. Every image made is also written to
-``VIGIE_MAP_IMAGES_DIR`` and read back when the server starts (``restore``, ``app/collectors/map_image_store.py``): a restart
-does not make them again, and the addresses of the images an answer gave stay valid.
+A forecast, never a measure (``GET /v1/stations/wind`` gives the wind measured).
 
 Licence: Licence Ouverte 2.0 (Etalab), as the licence documents of the AROME and ARPEGE APIs on the portal say (read on
 2026-11-22): reuse, commercial included, with the source and the date of the run named and the data not altered; the reduced
-resolution is said in the credit (see ADR 0038).
+resolution is said in the credit (see ADR 0038 and 0062).
 """
 
 from __future__ import annotations
 
-import asyncio
 import math
 import os
 import re
@@ -61,9 +57,21 @@ import httpx
 import numpy as np
 
 from app import clock
-from app.collectors.base import BaseCollector, Collected, Fetched
 from app.collectors.grib import DECODE_LOCK, split_messages
+from app.collectors.map_frames import (
+    HourlyMapCollector,
+    RunMissingError,
+    cycle_runs,
+    floor_to_step,
+    hours_of_window,
+    image_stamp,
+    nearest_hour,
+    pacer_for,
+    seconds_to_next_hour_change,
+)
 from app.collectors.map_image_store import MapImageStore, StoredImage
+
+__all__ = ["RunMissingError", "image_stamp", "nearest_hour", "seconds_to_next_hour_change"]
 
 KEY_ENV = "VIGIE_METEOFRANCE_WIND_API_KEY"
 FALLBACK_KEY_ENV = "VIGIE_METEOFRANCE_API_KEY"
@@ -74,11 +82,6 @@ WCS_HOST = "https://public-api.meteofrance.fr/public"
 COVERAGE = "{component}_COMPONENT_OF_WIND__SPECIFIC_HEIGHT_LEVEL_ABOVE_GROUND___{run}"
 FORMAT = "application/wmo-grib"
 MAX_BYTES = 8_000_000  # one component of the world grid is 1.6 MB
-RUNS_TRIED = 3
-MISSING_RETRY_S = 15 * 60  # a run that had not the hour is asked again after this long
-KEEP_OLD_S = 3 * 3600  # the image of an earlier hour is served this long when its grid fails
-RETRY_INCOMPLETE_S = 600  # an answer that lacks a grid of the hour is made again after this long
-IMAGES_KEPT = 12  # images kept for their address (this hour and the ones before, 3 grids each)
 SCALE_MIN_MS = 10.0
 SCALE_MAX_MS = 90.0
 CREDIT = (
@@ -100,12 +103,14 @@ class Level:
     max_lead_h: int
     thin: int  # one node out of ``thin`` in each direction
     min_zoom: float
+    step_s: int = 3600  # the steps of the time axis: every hour (AROME) or every 3 hours (ARPEGE)
+    min_lead_h: int = 0
 
 
 LEVELS: tuple[Level, ...] = (
-    Level("world", "ARPEGE", "arpege/1.0/wcs/MF-NWP-GLOBAL-ARPEGE-025-GLOBE-WCS", 6, 3.5, 96, 2, 0.0),
-    Level("europe", "ARPEGE", "arpege/1.0/wcs/MF-NWP-GLOBAL-ARPEGE-01-EUROPE-WCS", 6, 3.5, 96, 2, 3.0),
-    Level("france", "AROME", "arome/1.0/wcs/MF-NWP-HIGHRES-AROME-0025-FRANCE-WCS", 3, 2.0, 48, 2, 5.0),
+    Level("world", "ARPEGE", "arpege/1.0/wcs/MF-NWP-GLOBAL-ARPEGE-025-GLOBE-WCS", 6, 3.5, 54, 2, 0.0, step_s=10800),
+    Level("europe", "ARPEGE", "arpege/1.0/wcs/MF-NWP-GLOBAL-ARPEGE-01-EUROPE-WCS", 6, 3.5, 54, 2, 3.0, step_s=10800),
+    Level("france", "AROME", "arome/1.0/wcs/MF-NWP-HIGHRES-AROME-0025-FRANCE-WCS", 3, 2.0, 51, 2, 5.0),
 )
 LEVEL_IDS = tuple(level.id for level in LEVELS)
 
@@ -125,42 +130,9 @@ def wind_field_key_from_env(env: Optional[Mapping[str, str]] = None) -> tuple[Op
     return None, None
 
 
-# ============================================================================
-# Time
-# ============================================================================
-
-
-def nearest_hour(now_unix: float) -> datetime:
-    """The whole UTC hour nearest to ``now_unix`` (01:29 gives 01:00, 01:30 gives 02:00)."""
-    return datetime.fromtimestamp(math.floor((now_unix + 1800) / 3600) * 3600, tz=timezone.utc)
-
-
-def seconds_to_next_hour_change(now_unix: float) -> float:
-    """Seconds until ``nearest_hour`` changes (the next half past), at least a minute."""
-    return max(60.0, 3600 - ((now_unix - 1800) % 3600))
-
-
-def candidate_runs(level: Level, valid: datetime, now_unix: float) -> list[datetime]:
-    """The runs that may hold ``valid``, newest first: published by now (``delay_h``), at most ``RUNS_TRIED``, lead 0 to ``max_lead_h``."""
-    cycle_s = level.cycle_h * 3600
-    newest = math.floor((now_unix - level.delay_h * 3600) / cycle_s) * cycle_s
-    runs = []
-    for k in range(RUNS_TRIED):
-        run = datetime.fromtimestamp(newest - k * cycle_s, tz=timezone.utc)
-        lead_h = (valid - run).total_seconds() / 3600
-        if 0 <= lead_h <= level.max_lead_h:
-            runs.append(run)
-    return runs
-
-
 def run_stamp(run: datetime) -> str:
     """A run as the WCS names it in a coverage, e.g. ``2026-11-21T18.00.00Z``."""
     return run.strftime("%Y-%m-%dT%H.%M.%SZ")
-
-
-def image_stamp(valid: datetime, run: datetime) -> str:
-    """The name of an image: its hour and its run, so that its address never serves two images."""
-    return f"{valid:%Y%m%d%H}-{run:%Y%m%d%H}"
 
 
 # ============================================================================
@@ -424,12 +396,6 @@ def image_from_stored(stored: StoredImage) -> Optional[LevelImage]:
     return image if image.stamp == stored.stamp else None
 
 
-@dataclass(frozen=True)
-class WindField:
-    """The images of the hour: the grids that could be read, from the widest to the finest."""
-
-    valid: datetime
-    images: tuple[LevelImage, ...]
 
 
 # ============================================================================
@@ -437,12 +403,11 @@ class WindField:
 # ============================================================================
 
 
-class RunMissingError(LookupError):
-    """The run has not this hour (yet): the one before is asked."""
+class MeteoFranceWindFieldCollector(HourlyMapCollector):
+    """The wind at every step of the time axis from AROME and ARPEGE, as images (see the module and ``map_frames.py``)."""
 
-
-class MeteoFranceWindFieldCollector(BaseCollector[WindField]):
-    """The wind of the hour from AROME and ARPEGE, as images (see the module)."""
+    kind = "wind"
+    levels = LEVELS
 
     def __init__(
         self, api_key: str, http_client: Optional[httpx.AsyncClient] = None, store: Optional[MapImageStore] = None
@@ -450,151 +415,35 @@ class MeteoFranceWindFieldCollector(BaseCollector[WindField]):
         super().__init__(
             provider_id="meteofrance_wind_field",
             name="Météo-France AROME / ARPEGE wind at 10 m (forecast map)",
-            domain="weather",
-            ttl_seconds=1800,
-            failure_threshold=3,
-            recovery_timeout_seconds=300,
-            timeout_seconds=40.0,
+            api_key=api_key,
             http_client=http_client,
+            store=store,
+            timeout_seconds=40.0,
         )
-        self._key = api_key
-        self.secrets = (api_key,)
-        self._held: dict[str, LevelImage] = {}  # by level: the newest image made
-        self._missing: dict[tuple[str, datetime], float] = {}  # (level, run) -> when it lacked the hour (monotonic)
-        self._images: dict[tuple[str, str], bytes] = {}  # (level, stamp) -> PNG, the newest ``IMAGES_KEPT``
-        self._prepared: dict[tuple[str, datetime], LevelImage] = {}  # (level, hour) -> an image made before its hour
-        self._store = store
-        self._saved: set[tuple[str, str]] = set()  # (level, stamp) already written
-        self.last_prepare_utc: Optional[int] = None
-        self.last_prepare_ready: Optional[int] = None
-        self.last_prepare_error: Optional[str] = None
-        self.restored_images = 0
-        self.last_asked_utc: Optional[float] = None  # when a visitor last asked for the map (wall clock)
 
-    async def field(self, asked: bool = True) -> Optional[Fetched[WindField]]:
-        """The images of the hour (or an earlier one, flagged stale, when the portal fails); ``None`` when none could ever be made.
+    def targets(self, level: Any, now: float) -> list[datetime]:
+        base = nearest_hour(now)
+        return hours_of_window(floor_to_step(base, level.step_s), base, level.step_s)
 
-        ``asked`` is False for the scheduler's own read at the half past (``last_asked_utc`` remembers the visitors' reads only)."""
-        if asked:
-            self.last_asked_utc = clock.wall()
-        try:
-            return await self.fetch_ex(cache_key="field", ttl_seconds=seconds_to_next_hour_change(clock.wall()))
-        except Exception:
-            return None
+    def candidate_runs(self, level: Any, now: float) -> list[datetime]:
+        return cycle_runs(level.cycle_h, level.delay_h, now)
 
-    def image(self, level_id: str, stamp: str) -> Optional[bytes]:
-        """The PNG of an image still kept, by the address an answer gave."""
-        return self._images.get((level_id, stamp))
+    def can_hold(self, level: Any, run: datetime, valid: datetime) -> bool:
+        return level.min_lead_h <= (valid - run).total_seconds() / 3600 <= level.max_lead_h
 
-    async def _collect(self, client: httpx.AsyncClient, **kwargs: Any) -> Collected[WindField]:
-        kwargs.pop("previous", None)
-        now = clock.wall()
-        valid = nearest_hour(now)
-        results = await asyncio.gather(*(self._level(client, level, valid, now) for level in LEVELS), return_exceptions=True)
-        images: list[LevelImage] = []
-        problems: list[str] = []
-        for level, result in zip(LEVELS, results, strict=True):
-            if isinstance(result, LevelImage):
-                images.append(result)
-                continue
-            problems.append(f"{level.id}: {self.redact(str(result))}")
-            old = self._held.get(level.id)
-            if old is not None and abs((old.valid - valid).total_seconds()) <= KEEP_OLD_S:
-                images.append(old)  # an earlier hour of this grid, its own hour said
-        if not images:
-            raise ValueError("no grid of the wind could be read: " + "; ".join(problems))
-        whole = len(images) == len(LEVELS) and all(image.valid == valid for image in images)
-        # Until the next hour when every grid is of this hour; otherwise asked again a little later.
-        lifetime = seconds_to_next_hour_change(now) if whole else min(RETRY_INCOMPLETE_S, seconds_to_next_hour_change(now))
-        return Collected(WindField(valid=valid, images=tuple(images)), fresh_for_s=lifetime)
+    def frame_meta(self, frame: Any) -> dict[str, Any]:
+        return image_meta(frame)
 
-    async def prepare(self, valid: datetime, at_unix: float) -> int:
-        """Make the images of the hour ``valid`` before it is served, as the portal will have them at ``at_unix`` (the half past when
-        ``valid`` becomes the hour); how many grids are ready. Nothing is sent while the circuit breaker is open; a grid that fails
-        is only noted (``last_prepare_error``), and a run missing the hour is not remembered as missing: it is asked again at the
-        half past."""
-        self.last_prepare_utc = int(clock.wall())
-        if not self._can_attempt_network("field"):
-            self.last_prepare_ready, self.last_prepare_error = 0, "circuit breaker open"
-            return 0
-        client = self._http_client()
-        results = await asyncio.gather(
-            *(self._level(client, level, valid, at_unix, preparing=True) for level in LEVELS), return_exceptions=True
-        )
-        problems = [
-            f"{level.id}: {self.redact(str(result))}"
-            for level, result in zip(LEVELS, results, strict=True)
-            if not isinstance(result, LevelImage)
-        ]
-        self.last_prepare_ready = len(LEVELS) - len(problems)
-        self.last_prepare_error = "; ".join(problems) or None
-        return self.last_prepare_ready
+    def frame_from_stored(self, stored: StoredImage) -> Optional[Any]:
+        return image_from_stored(stored)
 
-    async def restore(self) -> int:
-        """Read back the images kept on disk (``VIGIE_MAP_IMAGES_DIR``): those of this hour or an earlier one are held as if just made,
-        those of a later hour as made before their hour. How many images were read back; nothing when there is no folder."""
-        if self._store is None:
-            return 0
-        now = clock.wall()
-        try:
-            stored = await clock.run_blocking(self._store.load, now)
-        except Exception as exc:  # a folder that cannot be read: the images are made again from the portal
-            self.last_prepare_error = f"restore: {type(exc).__name__}: {exc}"
-            return 0
-        current = nearest_hour(now)
-        count = 0
-        for item in stored:  # oldest hour first: the newest of each grid stays held
-            image = image_from_stored(item)
-            if image is None:
-                continue
-            count += 1
-            self._saved.add((image.level.id, image.stamp))
-            if image.valid <= current:
-                self._held[image.level.id] = image
-                self._remember(image)
-            else:
-                self._prepared[(image.level.id, image.valid)] = image
-        self.restored_images = count
-        return count
-
-    async def _level(self, client: httpx.AsyncClient, level: Level, valid: datetime, now: float, preparing: bool = False) -> LevelImage:
-        held = self._held.get(level.id)
-        if held is not None and held.valid == valid:
-            return held
-        runs = candidate_runs(level, valid, now)
-        if not runs:
-            raise ValueError(f"no run of {level.model} can hold {valid:%Y-%m-%d %H} UTC")
-        prepared = self._prepared.get((level.id, valid))
-        last: Optional[Exception] = None
-        for run in runs:
-            if prepared is not None and prepared.run == run:
-                if not preparing:
-                    await self._keep(prepared)
-                return prepared  # made before the hour: nothing to ask
-            missing_at = self._missing.get((level.id, run))
-            if missing_at is not None and clock.monotonic() - missing_at < MISSING_RETRY_S:
-                continue
-            try:
-                u = await self._component(client, level, run, valid, "U")
-                v = await self._component(client, level, run, valid, "V")
-            except RunMissingError as exc:
-                if not preparing:  # a run asked before its time is asked again at the half past
-                    self._missing[(level.id, run)] = clock.monotonic()
-                last = exc
-                continue
-            image = await clock.run_blocking(make_image, level, u, v)
-            if image.run != run or image.valid != valid:
-                raise ValueError(f"{level.id}: the file is of the run {image.run:%Y-%m-%d %H} UTC at {image.valid:%H} UTC, not the one asked")
-            if preparing:
-                self._prepared[(level.id, valid)] = image
-                await self._save(image)
-            else:
-                await self._keep(image)
-            return image
-        if prepared is not None and not preparing:
-            await self._keep(prepared)  # made before the hour from a run older than the newest one, which is not out yet
-            return prepared
-        raise last if last is not None else ValueError(f"{level.id}: every run was missing the hour a short while ago")
+    async def make_frame(self, client: httpx.AsyncClient, level: Any, run: datetime, valid: datetime) -> LevelImage:
+        u = await self._component(client, level, run, valid, "U")
+        v = await self._component(client, level, run, valid, "V")
+        image = await clock.run_blocking(make_image, level, u, v)
+        if image.run != run or image.valid != valid:
+            raise ValueError(f"{level.id}: the file is of the run {image.run:%Y-%m-%d %H} UTC at {image.valid:%H} UTC, not the one asked")
+        return image
 
     async def _component(self, client: httpx.AsyncClient, level: Level, run: datetime, valid: datetime, component: str) -> Grid:
         query = [
@@ -606,31 +455,9 @@ class MeteoFranceWindFieldCollector(BaseCollector[WindField]):
             ("subset", "height(10)"),
         ]
         url = f"{WCS_HOST}/{level.service}/GetCoverage?{urlencode(query)}"
+        await pacer_for(level.service).wait()
         response = await self._get_capped(client, url, max_bytes=MAX_BYTES, headers={"apikey": self._key, "accept": "*/*"})
         if response.status_code in (400, 404):
-            raise RunMissingError(f"{level.id}: the run {run_stamp(run)} has not {valid:%H} UTC (HTTP {response.status_code})")
+            raise RunMissingError(f"{level.id}: the run {run_stamp(run)} has not {valid:%d %H} UTC (HTTP {response.status_code})")
         response.raise_for_status()
         return await clock.run_blocking(decode_component, response.content)
-
-    async def _keep(self, image: LevelImage) -> None:
-        """Hold the image as the newest of its grid, serve its address, and write it to disk if it is not there yet."""
-        self._held[image.level.id] = image
-        self._remember(image)
-        self._prepared = {key: kept for key, kept in self._prepared.items() if key[0] != image.level.id or kept.valid > image.valid}
-        horizon = clock.monotonic() - MISSING_RETRY_S
-        self._missing = {key: at for key, at in self._missing.items() if at >= horizon}
-        await self._save(image)
-
-    def _remember(self, image: LevelImage) -> None:
-        self._images[(image.level.id, image.stamp)] = image.png
-        while len(self._images) > IMAGES_KEPT:
-            del self._images[next(iter(self._images))]
-
-    async def _save(self, image: LevelImage) -> None:
-        if self._store is None or (image.level.id, image.stamp) in self._saved:
-            return
-        if len(self._saved) > 4 * IMAGES_KEPT:
-            self._saved.clear()
-        self._saved.add((image.level.id, image.stamp))
-        await clock.run_blocking(self._store.save, image.level.id, image.stamp, image.png, image_meta(image))
-        await clock.run_blocking(self._store.prune, clock.wall())

@@ -46,6 +46,7 @@ from app.attribution import credit_text
 from app.collectors.base import BaseCollector, Collected, Fetched
 from app.collectors.budget import BudgetExhaustedError
 from app.collectors.grib import DECODE_LOCK, split_messages
+from app.collectors.map_frames import pacer_for
 from app.collectors.meteofrance_wind_field import FORMAT, WCS_HOST, run_stamp
 from app.models.storms import StormHour, StormLevel, Storms, StormSpan
 
@@ -64,7 +65,7 @@ MISSING_RETRY_S = 15 * 60
 FRESH_S = 1800  # how long a field is served before the next run is looked for
 RETRY_INCOMPLETE_S = 600
 MAX_BYTES = 4_000_000  # one grid of France is 1.4 MB
-PACE_S = 2.0  # between two requests of a run: at most 30 a minute, under the portal's 50 shared with the wind and rain maps
+PACE_S = 2.0  # between two requests of a run: at most 30 a minute, under the portal's 50 shared with the maps (which pace the same API together, map_frames.py)
 WAIT_S = 2.0  # how long a point waits for a read in progress before it is answered with what is held
 BLOCK_DEG = 0.1
 DOMAIN_SOUTH, DOMAIN_NORTH, DOMAIN_WEST, DOMAIN_EAST = 37.5, 55.4, -12.0, 16.0  # read in the description of the coverage, 2026-11-29
@@ -392,6 +393,7 @@ class MeteoFranceLightningCollector(BaseCollector[LightningField]):
             ("subset", f"time({valid:%Y-%m-%dT%H:%M:%SZ})"),
         ]
         url = f"{WCS_HOST}/{SERVICE}/GetCoverage?{urlencode(query)}"
+        await pacer_for(SERVICE).wait()  # the requests of the maps and of this one to the AROME API share one pace (ADR 0062)
         response = await self._get_capped(client, url, max_bytes=MAX_BYTES, headers={"apikey": self._key, "accept": "*/*"})
         if response.status_code in (400, 404):
             raise RunMissingError(f"run {run_stamp(run)} lacks {valid:%Y-%m-%d %H} UTC (HTTP {response.status_code})")

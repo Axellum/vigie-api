@@ -142,8 +142,10 @@ def test_quotas_are_declared_in_one_place_with_their_source() -> None:
         "vigieau",  # VigiEau public API: 300 requests per 15 minutes per IP (ThrottlerModule)
         "meteofrance_piaf",  # PIAF through the vigie-meteo gateway: a ceiling of our own per instance (see budget.py)
         "meteofrance_uv",  # Météo-France API portal (PaquetENVIRONNEMENT, PHEALTH UV): 50 requests a minute, three an hour
-        "meteofrance_wind_field",  # Météo-France API portal (AROME and ARPEGE WCS): 50 requests a minute, six an hour
-        "meteofrance_rain_field",  # Météo-France API portal (AROME and ARPEGE WCS _PT1H): 50 requests a minute, at most 18 an hour
+        "meteofrance_wind_field",  # Météo-France API portal (AROME and ARPEGE WCS): 50 requests a minute, one budget with the three below
+        "meteofrance_rain_field",  # (AROME and ARPEGE WCS _PT1H): the same budget
+        "meteofrance_cloud_field",  # (AROME low, medium and high cloud cover, ADR 0062): the same budget
+        "meteofrance_rain_nowcast",  # AROME-PI _PT15M, the quarter-hour rain (ADR 0062): the budget of its own API
         "meteofrance_lightning",  # Météo-France API portal (AROME WCS, lightning _PT1H): 50 requests a minute, about 50 per run of 3 hours
         "meteofrance_radar",  # radar mosaic through the vigie-meteo gateway: a ceiling of our own per instance (see budget.py)
         "meteofrance_radar_nowcast",  # the radar extended by the vigie-meteo gateway: a ceiling of our own per instance (see budget.py)
@@ -351,3 +353,17 @@ def test_health_endpoint_carries_the_same_fields(world: World) -> None:
     providers = TestClient(world.client.app).get("/v1/health").json()["providers"]
     assert all({"calls_24h", "weight_24h", "quota"} <= set(provider) for provider in providers)
     assert samples  # the sample module is part of the test world
+
+
+def test_the_map_collectors_of_arome_and_arpege_share_one_budget() -> None:
+    groups = {QUOTAS[name].group for name in ("meteofrance_wind_field", "meteofrance_rain_field", "meteofrance_cloud_field", "meteofrance_lightning")}
+    assert len(groups) == 1  # they read the same APIs with the same key: 50 a minute for all of them, not for each
+    assert QUOTAS["meteofrance_rain_nowcast"].group not in groups  # AROME-PI is another API of the portal, with its own 50 a minute
+    assert all(QUOTAS[name].limits == (Limit(60, 50),) for name in ("meteofrance_wind_field", "meteofrance_rain_nowcast"))
+
+
+def test_the_portal_pacers_stay_under_the_plan_and_the_budget() -> None:
+    from app.collectors.map_frames import PORTAL_REQUESTS_PER_MINUTE as rates
+
+    assert rates["arome"] + rates["arpege"] <= 50 * DEFAULT_BUDGET_FRACTION  # the budget counts both APIs together
+    assert rates["aromepi"] <= 50 * DEFAULT_BUDGET_FRACTION

@@ -148,7 +148,7 @@ def test_colorize_and_png_rendering_respects_legend_transparency_and_mercator() 
         whole_world=False,
     )
     level = rf.RainLevel("europe", "ARPEGE", "svc", 6, 3.5, 48, thin=1, min_zoom=3.0)
-    image = rf.make_rain_image(level, grid, lead_hours=1)
+    image = rf.make_rain_image(level, grid)
     assert image.bounds == (-5.0, 20.0, 5.0, 72.0)
     assert image.stamp == "2026112214-2026112206"
     pixels = read_png_rgba(image.png)
@@ -179,7 +179,7 @@ def test_whole_world_grid_clamps_to_mercator_bounds_and_wraps_longitude() -> Non
         values=vals,
         whole_world=True,
     )
-    image = rf.make_rain_image(rf.LEVELS[0], grid, lead_hours=1)
+    image = rf.make_rain_image(rf.LEVELS[0], grid)
     assert image.bounds == (-180.0, -85.0, 180.0, 85.0)
     assert image.width == 721 and image.height == 360
     pixels = read_png_rgba(image.png)
@@ -225,6 +225,7 @@ class RainWcs:
         self.missing_times = missing_times or set()
         self.failing_levels = failing_levels or set()
         self.asked: list[tuple[str, str, str]] = []  # (level, run_stamp, valid_iso)
+        self.when: list[tuple[str, float]] = []  # (level, simulated seconds)
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         assert request.headers["apikey"] == SAMPLE_KEY and SAMPLE_KEY not in str(request.url)
@@ -240,6 +241,7 @@ class RainWcs:
         subset = next(s for s in query["subset"] if s.startswith("time("))
         valid_iso = subset[5:-1]
         self.asked.append((level, run_str, valid_iso))
+        self.when.append((level, clock.monotonic()))
         if level in self.failing_levels:
             return httpx.Response(500, text="upstream error")
         if (level, run_str) in self.missing_runs or (level, valid_iso) in self.missing_times:
@@ -257,59 +259,117 @@ def at_1310(sim_clock: SimClock) -> None:
     sim_clock.now = at("2026-11-22T13:10:00") - SimClock.EPOCH
 
 
-async def test_fetches_all_three_levels_across_lead_steps_and_reuses_cache(sim_clock: SimClock) -> None:
+def hours(first: str, last: str, step_h: int = 1) -> list[str]:
+    """``2026-11-22T14:00:00Z`` style stamps from ``first`` to ``last`` included."""
+    moment, end, out = at(first), at(last), []
+    while moment <= end:
+        out.append(datetime.fromtimestamp(moment, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
+        moment += step_h * 3600
+    return out
+
+
+async def test_the_first_read_is_quick_and_the_fill_makes_every_step_of_the_axis(sim_clock: SimClock) -> None:
     at_1310(sim_clock)
-    # Newest AROME run at 13:10 (delay 2h) is 09:00 UTC; ARPEGE (delay 3.5h) is 06:00 UTC.
+    # Newest AROME run at 13:10 (every 3 h, 2 h late) is 09 UTC; ARPEGE (every 6 h, 3.5 h late) is 06 UTC.
     server = RainWcs(missing_runs={("france", "2026-11-22T09.00.00Z")})
     c = collector(server)
+    first = await c.field()
+    assert first is not None and not first.stale and not first.value.complete
+    assert first.value.base == datetime(2026, 11, 22, 13, tzinfo=timezone.utc)
+    assert [len(lv.frames) for lv in first.value.levels] == [1, 1, 1]  # one request a level: a visitor never waits for 48 hours
+    await c.settle()
+    sim_clock.advance(61)  # the answer made while the fill ran is served for a minute
     got = await c.field()
-    assert got is not None and not got.stale
-    assert got.value.base == datetime(2026, 11, 22, 13, tzinfo=timezone.utc)
-    assert [lv.level.id for lv in got.value.levels] == ["world", "europe", "france"]
-
+    assert got is not None and got.value.complete
     by_level = {lv.level.id: lv for lv in got.value.levels}
-    # France fell back to 06:00 UTC run after 09:00 returned 404
+    assert list(by_level) == ["world", "europe", "france"]
+    # France fell back to the 06 UTC run after 09 UTC answered 404 (not yet published).
     assert by_level["france"].run == datetime(2026, 11, 22, 6, tzinfo=timezone.utc)
-    assert by_level["world"].run == datetime(2026, 11, 22, 6, tzinfo=timezone.utc)
-    assert [f.lead_hours for f in by_level["world"].frames] == list(rf.LEAD_HOURS)
-    assert [f.lead_hours for f in by_level["france"].frames] == list(rf.LEAD_HOURS)
-    # 1 miss on france 09Z + 3 levels * 6 leads = 19 requests
-    assert len(server.asked) == 19
+    # Every hour from +1 h over France, to the end of the run in use (06 UTC + 51 h = 09 UTC on the 24th).
+    assert [f.valid for f in by_level["france"].frames] == [
+        datetime.fromtimestamp(at(x), tz=timezone.utc) for x in hours("2026-11-22T14:00:00Z", "2026-11-24T09:00:00Z")
+    ]
+    # Every 3 hours (00, 03, 06 ... UTC) elsewhere.
+    for level_id in ("world", "europe"):
+        valids = [f.valid for f in by_level[level_id].frames]
+        assert all(v.hour % 3 == 0 and v.minute == 0 for v in valids) and valids[0] == datetime(2026, 11, 22, 15, tzinfo=timezone.utc)
+        assert valids == sorted(set(valids)) and valids[-1] <= datetime(2026, 11, 24, 13, tzinfo=timezone.utc)
+    # One request for each frame and one for the run that was not there yet: none twice.
+    asked = [(lv, v) for lv, _run, v in server.asked]
+    assert len(asked) == len(set(asked)) + 1
+    # Spaced by the pacers: never more than 30 requests a minute to the AROME API nor 12 to ARPEGE, and never 45 together.
+    # (the first requests, one for each level, go out together: the fake sees them after the three waits, so they are left out)
+    filling = server.when[4:]
+    arome = [t for level_id, t in filling if level_id == "france"]
+    arpege = [t for level_id, t in filling if level_id != "france"]
+    assert all(len([u for u in arome if t <= u < t + 60]) <= 30 for t in arome)
+    assert all(len([u for u in arpege if t <= u < t + 60]) <= 12 for t in arpege)
+    everything = sorted(t for _level, t in filling)
+    assert all(len([u for u in everything if t <= u < t + 60]) <= 45 for t in everything)
     for lv in got.value.levels:
         for frame in lv.frames:
             assert c.image(lv.level.id, frame.stamp) == frame.png
 
-    # Within the same hour: served directly from cache, 0 extra requests
-    sim_clock.advance(600)
-    again = await c.field()
-    assert again is not None and again.value is got.value and len(server.asked) == 19
 
-    # Advance past 13:30 (base becomes 14:00 UTC): +1h (15:00Z) and +2h (16:00Z) already fetched for 06Z run!
-    # They are reused from _frames_by_key without re-requesting them!
+async def test_the_next_hour_asks_for_no_step_twice(sim_clock: SimClock) -> None:
+    at_1310(sim_clock)
+    server = RainWcs()
+    c = collector(server)
+    await c.field()
+    await c.settle()
+    sim_clock.advance(61)  # the answer made while the fill ran is served for a minute
+    again = await c.field()
+    assert again is not None and again.value.complete
     asked_before = len(server.asked)
-    sim_clock.advance(1201)  # 13:40 UTC -> base 14:00 UTC
+    sim_clock.advance(1800)  # 13:40 UTC: the hour becomes 14:00, the runs in use are still the newest published
     later = await c.field()
     assert later is not None and later.value.base == datetime(2026, 11, 22, 14, tzinfo=timezone.utc)
-    new_world_valid = [v for lv, _, v in server.asked[asked_before:] if lv == "world"]
-    assert "2026-11-22T15:00:00Z" not in new_world_valid  # reused from previous +2h
-    assert "2026-11-22T16:00:00Z" not in new_world_valid  # reused from previous +3h
-    assert "2026-11-22T17:00:00Z" in new_world_valid  # new +3h
+    await c.settle()
+    sim_clock.advance(61)  # the answer made while the fill ran is served for a minute
+    before = {(lv, v) for lv, _run, v in server.asked[:asked_before]}
+    assert not [(lv, v) for lv, _run, v in server.asked[asked_before:] if (lv, v) in before]
 
 
-async def test_partial_lead_or_level_failure_keeps_working_levels(sim_clock: SimClock) -> None:
+async def test_a_run_published_step_by_step_is_completed_later(sim_clock: SimClock) -> None:
     at_1310(sim_clock)
-    # +24h (2026-11-23T13:00:00Z) missing on europe, france completely failing
-    server = RainWcs(
-        missing_times={("europe", "2026-11-23T13:00:00Z")},
-        failing_levels={"france"},
-    )
+    late = set(hours("2026-11-23T10:00:00Z", "2026-11-24T12:00:00Z"))
+    server = RainWcs(missing_times={("france", v) for v in late})
     c = collector(server)
+    await c.field()
+    await c.settle()
+    sim_clock.advance(61)  # the answer made while the fill ran is served for a minute
     got = await c.field()
     assert got is not None
-    by_level = {lv.level.id: lv for lv in got.value.levels}
-    assert list(by_level) == ["world", "europe"]
-    assert [f.lead_hours for f in by_level["europe"].frames] == [1, 2, 3, 6, 12]
-    assert [f.lead_hours for f in by_level["world"].frames] == [1, 2, 3, 6, 12, 24]
+    france = next(lv for lv in got.value.levels if lv.level.id == "france")
+    assert france.run == datetime(2026, 11, 22, 9, tzinfo=timezone.utc)
+    assert france.frames[-1].valid == datetime(2026, 11, 23, 9, tzinfo=timezone.utc) and france.expected > len(france.frames)
+    assert not got.value.complete
+    # The portal has them now: the steps that lacked are asked again after ten minutes, not before.
+    server.missing_times.clear()
+    asked = len(server.asked)
+    sim_clock.advance(300)
+    await c.field()
+    await c.settle()
+    sim_clock.advance(61)  # the answer made while the fill ran is served for a minute
+    assert len(server.asked) == asked
+    sim_clock.advance(400)
+    await c.field()
+    await c.settle()
+    sim_clock.advance(61)  # the answer made while the fill ran is served for a minute
+    got = await c.field()
+    assert got is not None and got.value.complete
+    assert len(next(lv for lv in got.value.levels if lv.level.id == "france").frames) == france.expected
+
+
+async def test_a_failing_level_does_not_stop_the_others(sim_clock: SimClock) -> None:
+    at_1310(sim_clock)
+    c = collector(RainWcs(failing_levels={"france"}))
+    assert await c.field() is not None
+    await c.settle()
+    sim_clock.advance(61)  # the answer made while the fill ran is served for a minute
+    got = await c.field()
+    assert got is not None
+    assert [lv.level.id for lv in got.value.levels] == ["world", "europe"]
 
 
 async def test_all_levels_failing_returns_none(sim_clock: SimClock) -> None:
@@ -335,22 +395,25 @@ async def test_rain_field_routes(sim_clock: SimClock, monkeypatch: pytest.Monkey
     at_1310(sim_clock)
     c = collector(RainWcs())
     assert await c.field() is not None
+    await c.settle()
+    sim_clock.advance(61)  # the answer made while the fill ran is served for a minute
     client = TestClient(app)
 
     # Not configured
     monkeypatch.setattr(aggregator, "meteofrance_rain_field", None)
     off = client.get("/v1/rain/field").json()
-    assert off["status"] == "not_configured" and off["levels"] == [] and off["legend"] == []
+    assert off["status"] == "not_configured" and off["levels"] == [] and off["legend"] == [] and off["nowcast"] is None
     assert "Licence Ouverte 2.0" in off["licence"]
     assert "not a radar measure" in off["note"].lower()
     assert client.get("/v1/rain/field/world/2026112214-2026112206.png").status_code == 404
 
     # Active
     monkeypatch.setattr(aggregator, "meteofrance_rain_field", c)
+    monkeypatch.setattr(aggregator, "meteofrance_rain_nowcast", None)
     resp = client.get("/v1/rain/field")
     assert resp.status_code == 200 and resp.headers["cache-control"] == "public, max-age=300"
     body = resp.json()
-    assert body["status"] == "ok" and body["stale"] is False and body["projection"] == "mercator"
+    assert body["status"] == "ok" and body["stale"] is False and body["projection"] == "mercator" and body["nowcast"] is None
     assert body["base_at"] == "2026-11-22T13:00:00Z"
     assert [lv["id"] for lv in body["levels"]] == ["world", "europe", "france"]
     assert len(body["legend"]) == 9 and body["legend"][0] == {"min_mm_h": 0.1, "color": "#a6cee3", "alpha": 0.67}
@@ -358,10 +421,12 @@ async def test_rain_field_routes(sim_clock: SimClock, monkeypatch: pytest.Monkey
 
     france = body["levels"][2]
     assert france["model"] == "AROME" and france["min_zoom"] == 5.0 and france["run_at"] == "2026-11-22T09:00:00Z"
-    assert len(france["frames"]) == 6
+    assert [f["lead_hours"] for f in france["frames"]] == list(range(1, 48))  # 09 UTC + 51 h = 12 UTC on the 24th
     first = france["frames"][0]
-    assert first["lead_hours"] == 1 and first["valid_at"] == "2026-11-22T14:00:00Z"
+    assert first["valid_at"] == "2026-11-22T14:00:00Z"
     assert first["url"] == "/v1/rain/field/france/2026112214-2026112209.png"
+    world = body["levels"][0]
+    assert [f["lead_hours"] for f in world["frames"]][:3] == [2, 5, 8]  # 15, 18, 21 UTC
 
     png_resp = client.get(first["url"])
     assert png_resp.status_code == 200 and png_resp.headers["content-type"] == "image/png"

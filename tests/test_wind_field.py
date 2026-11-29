@@ -8,11 +8,12 @@ from __future__ import annotations
 
 import struct
 import zlib
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Optional
 from urllib.parse import parse_qs, urlsplit
 
+import eccodes
 import httpx
 import numpy as np
 import pytest
@@ -20,7 +21,9 @@ from fastapi.testclient import TestClient
 
 from app import clock
 from app.collectors import meteofrance_wind_field as wf
-from app.collectors.grib import split_messages
+from app.collectors.base import Fetched
+from app.collectors.grib import DECODE_LOCK, split_messages
+from app.collectors.map_frames import cycle_runs
 from app.main import aggregator, app
 from app.services import wind_field
 from tests.helpers import Provider, SimClock
@@ -162,13 +165,10 @@ def test_the_hour_is_the_nearest_one_and_changes_at_half_past() -> None:
 
 def test_the_runs_tried_are_the_newest_published_then_the_ones_before() -> None:
     now = at("2026-11-22T00:10:00")
-    valid = wf.nearest_hour(now)
     world, _, france = wf.LEVELS
-    assert [r.hour for r in wf.candidate_runs(france, valid, now)] == [21, 18, 15]  # AROME every 3 h, 2 h to publish
-    assert [r.hour for r in wf.candidate_runs(world, valid, now)] == [18, 12, 6]  # ARPEGE every 6 h, 3 h 30 to publish
+    assert [r.hour for r in cycle_runs(france.cycle_h, france.delay_h, now)] == [21, 18, 15]  # AROME every 3 h, 2 h to publish
+    assert [r.hour for r in cycle_runs(world.cycle_h, world.delay_h, now)] == [18, 12, 6]  # ARPEGE every 6 h, 3 h 30 to publish
     assert wf.run_stamp(RUN) == "2026-11-21T18.00.00Z" and wf.image_stamp(VALID, RUN) == "2026112200-2026112118"
-    far = wf.Level("x", "AROME", "s", 3, 2.0, 6, 2, 0)  # leads beyond 6 h are not asked
-    assert [r.hour for r in wf.candidate_runs(far, valid, now)] == [21, 18]
 
 
 def test_the_key_and_the_switch() -> None:
@@ -180,19 +180,53 @@ def test_the_key_and_the_switch() -> None:
     assert key is None and problem is not None and "short" not in problem
 
 
+def test_the_steps_of_a_level_are_every_hour_over_france_and_every_three_hours_elsewhere() -> None:
+    now = at("2026-11-22T00:10:00")
+    world, europe, france = wf.LEVELS
+    c = wf.MeteoFranceWindFieldCollector(SAMPLE_KEY)
+    hours_france = [t.strftime("%d %H") for t in c.targets(france, now)]
+    assert hours_france[0] == "22 00" and hours_france[-1] == "24 00" and len(hours_france) == 49  # now to +48 h, every hour (the run in use may end before)
+    steps_world = c.targets(world, now)
+    assert [t.hour for t in steps_world[:3]] == [0, 3, 6] and steps_world[-1] == datetime(2026, 11, 24, 0, tzinfo=timezone.utc)
+    assert c.targets(europe, now) == steps_world
+    # at 00:40 the hour is 01:00: the steps start at the multiple of 3 h not after it (an earlier image is still the nearest one)
+    later = c.targets(world, at("2026-11-22T00:40:00"))
+    assert later[0] == datetime(2026, 11, 22, 0, tzinfo=timezone.utc)
+    assert not c.can_hold(france, datetime(2026, 11, 21, 21, tzinfo=timezone.utc), datetime(2026, 11, 24, 1, tzinfo=timezone.utc))  # 52 h
+
+
 # ============================================================================
 # The collector
 # ============================================================================
 
 
+def restamp(raw: bytes, run: datetime, valid: datetime) -> bytes:
+    """A copy of a real GRIB2 fixture whose run and hour are the ones asked (the portal's files are of the run and hour of the request)."""
+    with DECODE_LOCK:
+        handle = eccodes.codes_new_from_message(raw)
+        try:
+            eccodes.codes_set(handle, "dataDate", int(run.strftime("%Y%m%d")))
+            eccodes.codes_set(handle, "dataTime", int(run.strftime("%H%M")))
+            step = int(round((valid - run).total_seconds() / 3600))
+            eccodes.codes_set(handle, "startStep", step)
+            eccodes.codes_set(handle, "endStep", step)
+            return bytes(eccodes.codes_get_message(handle))
+        finally:
+            eccodes.codes_release(handle)
+
+
 class Wcs:
-    """The WCS of the portal: a GetCoverage per component, answered from the fixtures; ``missing`` runs answer 404, ``failing``
-    services 500, and ``answer_for`` replaces the hour of the file asked."""
+    """The WCS of the portal: a GetCoverage per component, answered from the fixtures with the run and the hour asked; ``missing``
+    runs answer 404, ``failing`` services 500, ``missing_hours`` hours (``(level, hour)``) 404, and ``hour_shift`` gives a file of
+    another hour than the one asked."""
 
     def __init__(self, missing: Optional[set[tuple[str, str]]] = None, failing: Optional[set[str]] = None) -> None:
         self.missing = missing if missing is not None else {("france", "2026-11-21T21.00.00Z")}
         self.failing = failing or set()
+        self.missing_hours: set[tuple[str, str]] = set()
+        self.hour_shift = 0
         self.asked: list[tuple[str, str, str, str]] = []  # (level, component, run, time)
+        self.when: list[tuple[str, float]] = []
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         assert request.headers["apikey"] == SAMPLE_KEY and SAMPLE_KEY not in str(request.url)  # the key in the header only
@@ -206,12 +240,14 @@ class Wcs:
         assert "height(10)" in subsets and query["format"] == ["application/wmo-grib"]
         moment = next(s for s in subsets if s.startswith("time("))
         self.asked.append((level, component, run, moment))
+        self.when.append((level, clock.monotonic()))
         if level in self.failing:
             return httpx.Response(500, text="error")
-        if (level, run) in self.missing:
+        valid = datetime.strptime(moment[5:-1], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+        if (level, run) in self.missing or (level, valid.strftime("%Y-%m-%dT%H:%M:%SZ")) in self.missing_hours:
             return httpx.Response(404, text="no such coverage")
-        assert run == "2026-11-21T18.00.00Z"
-        return httpx.Response(200, content=fixture(level, component))
+        run_dt = datetime.strptime(run, "%Y-%m-%dT%H.%M.%SZ").replace(tzinfo=timezone.utc)
+        return httpx.Response(200, content=restamp(fixture(level, component), run_dt, valid + timedelta(hours=self.hour_shift)))
 
 
 def collector(server: Wcs) -> wf.MeteoFranceWindFieldCollector:
@@ -222,56 +258,102 @@ def at_ten_past_midnight(sim_clock: SimClock) -> None:
     sim_clock.now = at("2026-11-22T00:10:00") - SimClock.EPOCH
 
 
-async def test_the_three_grids_of_the_hour_are_read_once(sim_clock: SimClock) -> None:
+async def filled(c: wf.MeteoFranceWindFieldCollector, sim_clock: SimClock) -> Fetched:
+    """The answer once the background fill is over (the answer made while it ran is served for a minute)."""
+    assert await c.field() is not None
+    await c.settle()
+    sim_clock.advance(61)
+    got = await c.field()
+    assert got is not None
+    return got
+
+
+async def test_the_first_read_gives_the_hour_and_the_fill_makes_the_whole_axis(sim_clock: SimClock) -> None:
     at_ten_past_midnight(sim_clock)
     server = Wcs()
     c = collector(server)
-    got = await c.field()
-    assert got is not None and not got.stale and got.value.valid == VALID
-    assert [i.level.id for i in got.value.images] == ["world", "europe", "france"]
-    assert {i.run for i in got.value.images} == {RUN}
-    # AROME of 21 UTC lacks the hour: one request for it, then 18 UTC; two components of each grid
-    assert sorted(server.asked) == sorted(
-        [("france", "U", "2026-11-21T21.00.00Z", "time(2026-11-22T00:00:00Z)")]
-        + [(level, comp, "2026-11-21T18.00.00Z", "time(2026-11-22T00:00:00Z)") for level in FILE_OF for comp in "UV"]
-    )
-    for image in got.value.images:
-        assert c.image(image.level.id, image.stamp) == image.png
+    first = await c.field()
+    assert first is not None and not first.stale and first.value.base == VALID and not first.value.complete
+    assert [len(level.frames) for level in first.value.levels] == [1, 1, 1]  # one step of each, two requests: a visitor waits for six
+    assert len(server.asked) == 7  # AROME of 21 UTC lacks the hour (one request, the V is not asked), then 18 UTC; two components of each grid
+    assert ("france", "U", "2026-11-21T21.00.00Z", "time(2026-11-22T00:00:00Z)") in server.asked
+    got = await filled(c, sim_clock)
+    assert got.value.complete
+    by = {level.level.id: level for level in got.value.levels}
+    assert {level.run for level in got.value.levels} == {RUN}
+    assert len(by["france"].frames) == 46 and len(by["world"].frames) == 17 and len(by["europe"].frames) == 17
+    assert [f.valid.hour for f in by["world"].frames][:4] == [0, 3, 6, 9]
+    for level in got.value.levels:
+        for frame in level.frames:
+            assert c.image(level.level.id, frame.stamp) == frame.png
+    # Two components for each frame, once; a pacer between the requests: at most 30 a minute to AROME, 12 to ARPEGE, 45 together.
+    keys = [(a[0], a[1], a[3]) for a in server.asked]
+    assert len(keys) == len(set(keys)) + 1  # the missing AROME run of 21 UTC
+    filling = server.when[7:]
+    arome = [t for level_id, t in filling if level_id == "france"]
+    arpege = [t for level_id, t in filling if level_id != "france"]
+    assert all(len([u for u in arome if t <= u < t + 60]) <= 30 for t in arome)
+    assert all(len([u for u in arpege if t <= u < t + 60]) <= 12 for t in arpege)
+
+
+async def test_the_next_hour_asks_for_what_is_new_only(sim_clock: SimClock) -> None:
+    at_ten_past_midnight(sim_clock)
+    server = Wcs()
+    c = collector(server)
+    await filled(c, sim_clock)
     asked = len(server.asked)
-    sim_clock.advance(600)  # the same hour: nothing asked again
-    again = await c.field()
-    assert again is not None and again.value is got.value and len(server.asked) == asked
-    sim_clock.advance(601)  # 00:30: the next hour is asked; the files of the portal here are still of 00 UTC, so each grid fails
+    sim_clock.advance(1800)  # 00:41: the hour is 01:00, the files of the portal are still of the runs of 18 UTC
     later = await c.field()
-    assert later is not None and later.value.valid == datetime(2026, 11, 22, 1, tzinfo=timezone.utc)
-    assert [i.valid for i in later.value.images] == [VALID] * 3  # the images of 00 UTC kept, their own hour said
-    assert {a[3] for a in server.asked[asked:]} == {"time(2026-11-22T01:00:00Z)"}
-    assert ("france", "U", "2026-11-21T21.00.00Z", "time(2026-11-22T01:00:00Z)") in server.asked[asked:]  # missing 20 min ago: asked again
-    asked = len(server.asked)
-    sim_clock.advance(300)  # an answer that is not whole is made again after 10 minutes, not before
-    assert (await c.field()) is not None and len(server.asked) == asked
-    sim_clock.advance(301)
-    assert (await c.field()) is not None and len(server.asked) > asked
+    assert later is not None and later.value.base == datetime(2026, 11, 22, 1, tzinfo=timezone.utc)
+    await c.settle()
+    sim_clock.advance(61)
+    later = await c.field()
+    assert later is not None
+    france = next(level for level in later.value.levels if level.level.id == "france")
+    assert france.frames[-1].valid == datetime(2026, 11, 23, 21, tzinfo=timezone.utc)  # 18 UTC + 51 h: the run in use ends there
+    # nothing already made is asked again
+    before = {(a[0], a[1], a[2], a[3]) for a in server.asked[:asked]}
+    assert not [a for a in server.asked[asked:] if (a[0], a[1], a[2], a[3]) in before and a[2] == "2026-11-21T18.00.00Z"]
 
 
-async def test_a_grid_that_fails_is_left_out_and_asked_again_ten_minutes_later(sim_clock: SimClock) -> None:
+async def test_a_new_run_replaces_the_old_one_when_it_has_every_step(sim_clock: SimClock) -> None:
+    at_ten_past_midnight(sim_clock)
+    server = Wcs(missing=set())  # the AROME of 21 UTC is there
+    c = collector(server)
+    got = await filled(c, sim_clock)
+    france = next(level for level in got.value.levels if level.level.id == "france")
+    assert france.run == datetime(2026, 11, 21, 21, tzinfo=timezone.utc)
+    # three hours later the run of 00 UTC is published: only a run with every step is served, the one of 21 UTC meanwhile
+    sim_clock.advance(3 * 3600)
+    now_france = await c.field()
+    assert now_france is not None
+    await c.settle()
+    sim_clock.advance(61)
+    got = await c.field()
+    assert got is not None
+    france = next(level for level in got.value.levels if level.level.id == "france")
+    assert france.run == datetime(2026, 11, 22, 0, tzinfo=timezone.utc)
+
+
+async def test_a_grid_that_fails_is_left_out_and_asked_again_later(sim_clock: SimClock) -> None:
     at_ten_past_midnight(sim_clock)
     server = Wcs(failing={"france"})
     c = collector(server)
-    got = await c.field()
-    assert got is not None and [i.level.id for i in got.value.images] == ["world", "europe"]
+    got = await filled(c, sim_clock)
+    assert [level.level.id for level in got.value.levels] == ["world", "europe"]
     asked = len(server.asked)
     sim_clock.advance(601)
     server.failing = set()
-    later = await c.field()
-    assert later is not None and [i.level.id for i in later.value.images] == ["world", "europe", "france"]
+    later = await filled(c, sim_clock)
+    assert [level.level.id for level in later.value.levels] == ["world", "europe", "france"]
     assert {a[0] for a in server.asked[asked:]} == {"france"}  # the two other grids are kept, not asked again
 
 
 async def test_a_file_of_another_hour_is_not_served_as_this_one(sim_clock: SimClock) -> None:
-    sim_clock.now = at("2026-11-22T01:10:00") - SimClock.EPOCH  # 01 UTC asked, the files are of 00 UTC
-    got = await collector(Wcs()).field()
-    assert got is None
+    at_ten_past_midnight(sim_clock)
+    server = Wcs()
+    server.hour_shift = 1
+    assert await collector(server).field() is None
 
 
 async def test_with_every_grid_failing_there_is_nothing(sim_clock: SimClock) -> None:
@@ -287,7 +369,7 @@ async def test_with_every_grid_failing_there_is_nothing(sim_clock: SimClock) -> 
 async def test_the_routes(sim_clock: SimClock, monkeypatch: pytest.MonkeyPatch) -> None:
     at_ten_past_midnight(sim_clock)
     c = collector(Wcs())
-    assert await c.field() is not None
+    await filled(c, sim_clock)
     client = TestClient(app)
 
     monkeypatch.setattr(aggregator, "meteofrance_wind_field", None)
@@ -302,15 +384,29 @@ async def test_the_routes(sim_clock: SimClock, monkeypatch: pytest.MonkeyPatch) 
     assert body["status"] == "ok" and body["valid_at"] == "2026-11-22T00:00:00Z" and body["stale"] is False
     assert [lv["id"] for lv in body["levels"]] == ["world", "europe", "france"]
     france = body["levels"][2]
+    # the shape of before is kept (the site, the application and the card read it): the step nearest to the hour, as one image
     assert france["model"] == "AROME" and france["run_at"] == "2026-11-21T18:00:00Z" and france["min_zoom"] == 5.0
     assert france["bbox"] == [-5.5, 47.5, -3.0, 49.0] and (france["width"], france["height"]) == (51, 31) and france["step_deg"] == 0.05
-    assert france["image"] == "/v1/wind/field/france/2026112200-2026112118.png"
+    assert france["image"] == "/v1/wind/field/france/2026112200-2026112118.png" and france["valid_at"] == "2026-11-22T00:00:00Z"
     assert "AROME" in body["attribution"] and "Licence Ouverte 2.0" in body["attribution"]
+    # and the steps of the time axis, added
+    assert [f["lead_hours"] for f in france["frames"]] == list(range(46))
+    assert france["frames"][0] == {
+        "valid_utc": int(VALID.timestamp()),
+        "valid_at": "2026-11-22T00:00:00Z",
+        "lead_hours": 0,
+        "image": "/v1/wind/field/france/2026112200-2026112118.png",
+        "scale_ms": france["scale_ms"],
+        "size_bytes": france["size_bytes"],
+    }
+    assert [f["lead_hours"] for f in body["levels"][0]["frames"]][:4] == [0, 3, 6, 9]
 
     image = client.get(france["image"])
     assert image.status_code == 200 and image.headers["content-type"] == "image/png"
     assert image.headers["cache-control"] == "public, max-age=86400, immutable" and len(image.content) == france["size_bytes"]
-    assert client.get("/v1/wind/field/france/2026112201-2026112118.png").status_code == 404  # an image never made
+    last = client.get(france["frames"][-1]["image"])
+    assert last.status_code == 200
+    assert client.get("/v1/wind/field/france/2026112201-2026112100.png").status_code == 404  # an image never made
     assert client.get("/v1/wind/field/mars/2026112200-2026112118.png").status_code == 404
     assert client.get("/v1/wind/field/france/latest.png").status_code == 404
 
@@ -319,5 +415,3 @@ async def test_the_route_says_unavailable_when_nothing_could_be_read(sim_clock: 
     at_ten_past_midnight(sim_clock)
     answer = await wind_field.wind_field_map(collector(Wcs(failing={"france", "europe", "world"})), clock.wall())
     assert answer.status == "unavailable" and answer.levels == [] and answer.valid_at == "2026-11-22T00:00:00Z"
-
-
