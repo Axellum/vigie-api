@@ -14,7 +14,8 @@ wide (the widget of the Windows app is 300 px, a phone 340 to 400, a column of a
 - a text of a block of columns (the hours, the days) goes under its bottom (the gusts of the days did, on 2026-11-27);
 - from 340 px, a text is cut by an ellipsis or two neighbouring columns crowd (`CROWDED` of `tools/card_in_home_assistant.py`).
 
-A place whose card has beaches (Biarritz) then shows its Sea page, each beach in its tab, from 340 to 720 px, judged the same way,
+A place whose card has beaches (Biarritz) then shows its Sea page, each beach in its tab, from 340 to 720 px (on a phone also with
+what the sea is made of in place of the activities, `+` in the report), judged the same way,
 and a text cut by its ellipsis measured by a Range, to the fraction of a pixel (`CUT`). With two beaches, the row of their tabs
 made it scroll on a phone's card, and words of its tiles were cut (seen on 2026-11-27).
 
@@ -254,17 +255,35 @@ def main(argv: list[str] | None = None) -> int:
                             for i in range(beaches):
                                 show_beach(page, i)
                                 found = [] if card.evaluate("(c) => c._page") == "sea" else ["not the Sea page"]
-                                marks.append(
-                                    judge(
+                                mark = judge(
+                                    page,
+                                    width,
+                                    f"{place}_{lang}_sea{i + 1}_{width}",
+                                    found,
+                                    args.out,
+                                    problems,
+                                    by_range=True,
+                                )
+                                # On a phone, what the sea is made of stands in for the activities when the waves or the
+                                # swell are touched: judged the same way, then the activities back.
+                                if card.evaluate("(c) => !!c.shadowRoot.querySelector('.page [data-sea-parts]')"):
+                                    card.evaluate("(c) => { c._seaParts = true; c._render(); }")
+                                    parts = (
+                                        []
+                                        if card.evaluate("(c) => !!c.shadowRoot.querySelector('.page .bmer')")
+                                        else ["no parts of the sea"]
+                                    )
+                                    mark += "+" + judge(
                                         page,
                                         width,
-                                        f"{place}_{lang}_sea{i + 1}_{width}",
-                                        found,
+                                        f"{place}_{lang}_sea{i + 1}_parts_{width}",
+                                        parts,
                                         args.out,
                                         problems,
                                         by_range=True,
                                     )
-                                )
+                                    card.evaluate("(c) => { c._seaParts = false; c._render(); }")
+                                marks.append(mark)
                             row.append(f"{width}:{'/'.join(marks)}")
                         print(f"{place} {lang} sea ({beaches} beaches): {' '.join(row)}")
                     problems += [f"{place}_{lang}: the browser logged {e}" for e in errors]

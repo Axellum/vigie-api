@@ -56,6 +56,7 @@ process.stdout.write(vm.runInContext(`(() => {
   c.spots = i.spots || null;
   c.squeeze = i.squeeze || 0;
   c.keptReady = !!i.keptReady;
+  c.seaParts = !!i.seaParts;
   const page = pageSea(c);
   return JSON.stringify({ page, home: pageSeaHome(c), pages: availablePages(c, PAGE_IDS), beaches: beachesOf(config),
     levels: c.beachTilesAt ? [1, 2].map((level) => c.beachTilesAt(level)) : null,
@@ -102,12 +103,12 @@ def test_the_page_of_a_beach_as_the_sketch_draws_it() -> None:
     # The six tiles: the sea, the swell and the wind of the hour; the baïnes (Biarritz faces the open Atlantic, on sand) from
     # three hours before the low water of 0 h 27; the class of the bathing site; the lifeguards of the GIP Littoral.
     assert "Vagues · agitée 1,2 m 12 s · du nord-ouest" in words
-    assert "Houle 1,1 m 9 s · du nord-ouest" in words
+    assert "Houle › 1,1 m 9 s · du nord-ouest" in words  # the swell opens what the sea is made of
     assert "Vent de terre 3 km/h rafales 6 · du sud-est" in words
     assert "Baïnes dès 21 h 27 jusqu’à 3 h 27" in words and 'title="Courant des baïnes le plus fort de 21&nbsp;h&nbsp;27 à 3&nbsp;h&nbsp;27' in page
     assert "Qualité de l’eau Excellente classe sur 4 ans" in words and 'title="Les Corsaires, Anglet"' in page
     assert "Plage surveillée En saison pas tous les jours" in words
-    assert page.count('class="bt"') == 6 and "Coucher du soleil" not in words
+    assert len(re.findall(r'class="bt[ "]', page)) == 6 and "Coucher du soleil" not in words
     # The verdicts: the best slot of the good one, why the others are not, 24 hours each (the night dark), then the rules.
     assert "Activités dans les 24 h 18 h 0 h 6 h 12 h" in words
     assert "Surf Bon au mieux 9 h–18 h" in words and "Kite / wing Déconseillé Vent : trop faible" in words
@@ -265,3 +266,44 @@ def test_hours_off_the_hour_find_their_slot(seconds: int) -> None:
     page, shifted = render(beach())["page"], render(moved(beach(), seconds))["page"]
     assert strips(shifted) == strips(page) and len(set(strips(page))) > 1
     assert cells(shifted).split("Données")[0] == cells(page).split("Données")[0]
+
+
+def test_what_the_sea_is_made_of_stands_in_for_the_activities_on_a_phone() -> None:
+    """Sketch B "La mer décomposée" (2026-11-29), at the height of the activities so that the page does not scroll (owner's choice of
+    the same day): the waves and the swell tiles open it, its head goes back. The primary and secondary swell and the wind sea of the
+    hour, a rose where each is a line as long as it is high, and the likely highest wave (1.86 times the waves)."""
+    page = render(beach())["page"]
+    assert page.count("data-sea-parts") == 2 and "La mer à" not in text(page) and "Activités dans les 24 h" in text(page)
+    out = render(beach(), extra={"seaParts": True})
+    page, words = out["page"], text(out["page"])
+    assert "Activités dans les 24 h" not in words and "La mer à 18 h Activités ›" in words
+    assert "Houle principale période moyenne 1,1 m 9 s · de NO" in words
+    assert "Houle secondaire longue, du large 0,5 m 17 s · de NO" in words
+    assert "Mer du vent presque rien –" in words
+    assert "Mer du vent : sens du vent · vague max probable 2,3 m" in words
+    rose = re.search(r'<div class="bloc bmer">.*?</svg>', page)
+    assert rose and rose.group(0).count("<line ") == 2  # the two swells; the wind sea is next to nothing
+    # The rows of the four activities (34 px each) are the height it fills; squeezed, it follows them.
+    assert 'class="bparts" style="height:136px"' in page
+    assert 'class="bparts" style="height:120px"' in render(beach(), squeeze=60, extra={"seaParts": True})["page"]
+
+
+def test_what_the_sea_is_made_of_on_a_wide_card() -> None:
+    wide = text(render(beach(), lang="en", width=1144)["page"])
+    assert "Primary swell medium period 1.1 m 9 s · from NW" in wide and "The sea at 18:00 Météo-France" in wide
+    assert "Likely highest wave: 2.3 m (about one wave in a thousand)." in wide
+    assert wide.index("Activities") < wide.index("The sea at") < wide.index("Tide · 24 h") < wide.index("The next hours")
+    assert "data-sea-parts" not in render(beach(), width=1144)["page"]
+
+
+def test_the_parts_of_the_sea_with_a_wind_sea_and_without_the_secondary_swell() -> None:
+    answer = beach()
+    hour = next(h for h in answer["forecast"]["hours"] if h["time_utc"] >= NOW - NOW % 3600)
+    hour["wind_wave_height_m"], hour["wind"]["from_deg"] = 0.6, 315
+    words = text(render(answer, extra={"seaParts": True})["page"])
+    assert "Mer du vent clapot local 0,6 m vent de NO" in words
+    for h in answer["forecast"]["hours"]:
+        h.pop("secondary_swell", None)
+    page = render(answer, extra={"seaParts": True})["page"]
+    # An older integration: no block, no tile that opens it, the activities stay.
+    assert "La mer à" not in text(page) and "data-sea-parts" not in page and "Activités dans les 24 h" in text(page)
