@@ -265,3 +265,33 @@ def test_hours_off_the_hour_find_their_slot(seconds: int) -> None:
     page, shifted = render(beach())["page"], render(moved(beach(), seconds))["page"]
     assert strips(shifted) == strips(page) and len(set(strips(page))) > 1
     assert cells(shifted).split("Données")[0] == cells(page).split("Données")[0]
+
+
+def test_what_the_sea_is_made_of_in_the_hour_under_way() -> None:
+    """Sketch B "La mer décomposée" (2026-11-29): the primary and secondary swell and the wind sea of the hour, a rose where each is
+    a line as long as it is high, and the likely highest wave (1.86 times the waves); a part under 0.1 m has no line."""
+    out = render(beach())
+    page, words = out["page"], text(out["page"])
+    assert "La mer à 18 h Météo-France N E S O" in words
+    assert "Houle principale période moyenne 1,1 m 9 s · de NO" in words
+    assert "Houle secondaire longue, du large 0,5 m 17 s · de NO" in words
+    assert "Mer du vent presque rien –" in words
+    assert "Vague max probable : 2,3 m (une vague sur environ mille)." in words
+    rose = re.search(r'<div class="bloc bmer">.*?</svg>', page)
+    assert rose and rose.group(0).count("<line ") == 2  # the two swells; the wind sea is next to nothing
+    # Above the verdicts on a phone; at the top of the right column on a wide card, above the tide.
+    assert words.index("La mer à") < words.index("Activités dans les 24 h")
+    wide = render(beach(), lang="en", width=1144)["page"]
+    assert "Primary swell medium period 1.1 m 9 s · from NW" in text(wide) and "The sea at 18:00" in text(wide)
+    assert text(wide).index("Activities") < text(wide).index("The sea at") < text(wide).index("Tide · 24 h") < text(wide).index("The next hours")
+
+
+def test_the_parts_of_the_sea_with_a_wind_sea_and_without_the_secondary_swell() -> None:
+    answer = beach()
+    hour = next(h for h in answer["forecast"]["hours"] if h["time_utc"] >= NOW - NOW % 3600)
+    hour["wind_wave_height_m"], hour["wind"]["from_deg"] = 0.6, 315
+    words = text(render(answer)["page"])
+    assert "Mer du vent clapot local 0,6 m vent de NO" in words
+    for h in answer["forecast"]["hours"]:
+        h.pop("secondary_swell", None)
+    assert "La mer à" not in text(render(answer)["page"])  # an older integration: the block is not drawn
