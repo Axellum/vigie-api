@@ -10,6 +10,7 @@ browser, like the other pages.
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import subprocess
 from typing import Any
@@ -221,3 +222,24 @@ def test_no_snow_block_without_an_answer_or_outside_the_massifs() -> None:
     assert "Neige au sol" not in text(render(station())["page"])
     outside = {"status": "outside_coverage", "levels": [], "station": None, "attribution": "x"}
     assert "Neige au sol" not in text(render({**station(), "snow": outside})["page"])
+
+
+def _snow_bars(depths: list[int]) -> tuple[list[float], str]:
+    """The widths of the bars of the snow block for these depths (one level each, from the top down), and its words."""
+    snow = recorded("snow_chamonix_2026-11-29.json")
+    levels = [{"elevation_m": 2400 - 300 * i, "depth_cm": depth, "interpolated": False} for i, depth in enumerate(depths)]
+    html = render({**station(), "snow": {**snow, "levels": levels, "station": None}})["page"]
+    block = html[html.index("Neige au sol") : html.index("Bulletin d’avalanches")]
+    return [float(width) for width in re.findall(r'<rect x="[\d.]+" y="[\d.-]+" width="([\d.]+)"', block)], text(block)
+
+
+def test_the_snow_bars_have_a_fixed_scale_of_two_metres() -> None:
+    """Owner's choice of 2026-11-29: 11 cm must look small, not fill the bar as the deepest of the place."""
+    little, words = _snow_bars([11, 8, 0])
+    deep, _ = _snow_bars([150, 110, 0])
+    assert len(little) == len(deep) == 2
+    assert little[0] / deep[0] == pytest.approx(11 / 150, rel=0.02)
+    assert "Une barre pleine = 2 m, un pointillé par mètre." in words
+    # Deeper than 2 m: the scale goes to the next whole metre, the bars keep their order.
+    deeper, words = _snow_bars([320, 250, 120])
+    assert deeper[0] > deeper[1] > deeper[2] and "Une barre pleine = 4 m" in words

@@ -114,6 +114,7 @@ const TEXT = {
     snow_day0: 'aujourd’hui', snow_day1: 'hier',
     snow_note: 'Barres : modèle de Météo-France pour le massif {m}, terrain plat ({d}).',
     snow_note_between: 'Entre deux paliers de 300&nbsp;m, la hauteur est interpolée.',
+    snow_note_scale: 'Une barre pleine = {s}, un pointillé par mètre.',
     snow_note_station: 'En bleu : hauteur mesurée {w} par le poste {n}.',
     mtn_old: 'L’instance Vigie ne donne pas encore la météo à l’altitude choisie : la page Montagne attend sa mise à jour.',
     loading: 'Chargement…', not_found: 'Aucune entrée Vigie chargée dans Home Assistant.',
@@ -239,6 +240,7 @@ const TEXT = {
     snow_day0: 'today', snow_day1: 'yesterday',
     snow_note: 'Bars: Météo-France’s model for the {m} massif, flat ground ({d}).',
     snow_note_between: 'Between two 300&nbsp;m levels, the depth is interpolated.',
+    snow_note_scale: 'A full bar = {s}, a dotted line per metre.',
     snow_note_station: 'In blue: depth measured {w} by the {n} station.',
     mtn_old: 'The Vigie instance does not give the weather at a chosen altitude yet: the Mountain page waits for its update.',
     loading: 'Loading…', not_found: 'No Vigie entry is loaded in Home Assistant.',
@@ -2313,6 +2315,8 @@ function snowDayWord(c, ts) {
   const d = Math.round((Date.parse(`${c.dayKey(c.now)}T00:00:00Z`) - Date.parse(`${c.dayKey(ts)}T00:00:00Z`)) / 86400000);
   return d === 0 ? c.t('snow_day0') : d === 1 ? c.t('snow_day1') : dateWord(c, new Date(ts * 1000).toISOString());
 }
+const SNOW_SCALE_CM = 200;  // the full width of a bar of the snow on the ground, unless deeper
+
 function snowBlock(c, N, w) {
   const L = Array.isArray(N?.levels) ? N.levels.filter((l) => l && num(l.elevation_m) && num(l.depth_cm)) : [];
   if (N?.status !== 'available' || L.length < 2 || !/^\d{4}-\d{2}-\d{2}$/.test(N.model_date || '')) return '';
@@ -2323,8 +2327,10 @@ function snowBlock(c, N, w) {
     rows.splice(at < 0 ? rows.length : at, 0, { elevation_m: S.elevation_m, depth_cm: S.depth_cm, measured: true });
   }
   const rowH = 26, pad = 10, labW = 66, right = 92, W = Math.max(240, Math.round(w)), H = pad * 2 + rowH * (rows.length - 1);
-  const max = Math.max(...rows.map((r) => r.depth_cm), 1), x = (cm) => labW + (cm / max) * (W - labW - right);
+  // A fixed scale, so that 11 cm looks small and 1.5 m deep (owner's choice, 2026-11-29): 2 m, or the next whole metre above the deepest.
+  const max = Math.max(SNOW_SCALE_CM, Math.ceil(Math.max(...rows.map((r) => r.depth_cm)) / 100) * 100), x = (cm) => labW + (cm / max) * (W - labW - right);
   let g = '';
+  for (let m = 100; m <= max; m += 100) g += `<line x1="${r1(x(m))}" x2="${r1(x(m))}" y1="${pad - 9}" y2="${H - pad + 9}" stroke="${P.filet}" stroke-width="1" stroke-dasharray="2 3"/>`;
   rows.forEach((r, i) => {
     const y = pad + i * rowH, col = r.measured ? P.pluie : P.icon.neige, words = r.measured ? c.t('snow_measured', { v: snowDepth(c, r.depth_cm) }) : snowDepth(c, r.depth_cm);
     g += `<line x1="${labW}" x2="${W - 4}" y1="${y}" y2="${y}" stroke="${P.filet}" stroke-width="1"/>` +
@@ -2338,7 +2344,7 @@ function snowBlock(c, N, w) {
     }
   });
   const day = Date.parse(`${N.model_date}T12:00:00Z`) / 1000, when = snowDayWord(c, day);
-  const notes = [c.t('snow_note', { m: esc(N.massif?.name || '–'), d: when })];
+  const notes = [c.t('snow_note', { m: esc(N.massif?.name || '–'), d: when }), c.t('snow_note_scale', { s: snowDepth(c, max) })];
   if (L.some((l) => l.interpolated)) notes.push(c.t('snow_note_between'));
   if (S && num(S.observed_utc)) notes.push(c.t('snow_note_station', { w: `${snowDayWord(c, S.observed_utc)} ${c.hm(S.observed_utc)}`, n: esc(S.name), a: metres(c, S.elevation_m) }));
   return `<div class="bloc">${section(c.t('snow_ground'), when)}<div class="mt" style="padding:10px 12px;gap:6px">` +
