@@ -305,7 +305,10 @@ de juin à septembre) et l'indice pollen de la commune (`/v1/pollen-index`, Atmo
 sols (`/v1/soil-moisture`, Météo-France) : en France métropolitaine et en Corse seulement, l'instance répondant « non couvert »
 ailleurs ; toutes les 3 heures aussi, ce qu'a mesuré hier la station de Météo-France la plus proche (`/v1/climate/recent?days=1`).
 Toutes les heures aussi, les gaz des sargasses échouées (`/v1/sargassum/gases`, bulletin de Madininair de chaque jour à
-midi) : en Martinique seulement, « non couvert » ailleurs.
+midi) : en Martinique seulement, « non couvert » ailleurs. Partout, toutes les 3 heures, la prochaine éclipse de Soleil que voit
+le lieu (`/v1/sky/eclipses`, puis `/v1/sky/eclipses/{date}` pour celle-là : ses contacts, le Soleil à son maximum et les nuages
+de cette heure, ADR 0061 de l'API) ; ses heures sont dites à l'heure du lieu ce jour-là, d'après le fuseau de Home Assistant
+quand c'est celui du lieu (l'heure d'été a pu commencer ou finir d'ici là), sinon en UTC.
 Cette mesure, ces réponses, les normales et les verdicts d'un spot (`/v1/activities/{spot_id}`, lus
 seulement quand une carte demande un spot à moins de 60 km, et gardés 30 minutes) vont à la carte du tableau de bord, pas à des
 entités : ils sont trop gros pour les attributs d'un état.
@@ -332,7 +335,12 @@ instance plus ancienne que `elevation` répond à l'altitude de sa maille de pr�
 toutes les 15 minutes), réduits à ce que la page dessine et gardés sur le disque avec la météo (ADR 0057 de l'API). En Martinique,
 la page a une troisième vue, Sargasses : chaque commune du bulletin de Madininair, la plus proche en haut, un point par capteur
 à la couleur de son niveau d'H2S, la valeur la plus haute, et dessous les sites à partir de « moyen » (la réponse vient avec la
-météo, pas avec la page).
+météo, pas avec la page). Jusqu'à la fin de la prochaine éclipse de Soleil que voit le lieu, une dernière vue, Éclipse : le
+Soleil dessiné au maximum comme le voit le lieu, le jour, le genre d'éclipse ici et la part du Soleil cachée (ou la durée de la
+totalité ou de l'anneau), le début, le maximum et la fin avec la hauteur du Soleil, et les nuages de l'heure du maximum comme les
+dit le site : une barre pour les mêmes heures des dix années passées et une pour les 51 scénarios de l'ensemble ECMWF (à partir
+de 14 jours avant environ ; en pointillés jusque-là), chacune dégagé (25 % ou moins), entre les deux, couvert (75 % ou plus), et
+à moins de 48 heures la couverture de la prévision heure par heure.
 
 **Une plage de la page Mer** (un spot coché dans l'éditeur ou gardé d'une étoile sur la page Carte, ou celui de `spot` quand il
 n'y en a aucun) n'est lue que lorsqu'une carte montre la page Mer : sa prévision heure par heure
@@ -529,6 +537,7 @@ source et sa page officielle :
 | Sols | l'humidité du sol sur 10 jours n'est pas « autour de la normale » pour la saison (Météo-France, 1991-2020) ; la ligne dit tous les combien un sol pareil revient | sec : jaune, orange, rouge ; humide : neutre (l'échelle en bleu) |
 | Feux de forêt | le danger du département est modéré (2 sur 4) ou plus demain ou après-demain (Météo-France, de juin à septembre) | 2 jaune, 3 orange, 4 rouge |
 | Sargasses, en Martinique | l'H2S du dernier bulletin de Madininair (moyenne des 24 h avant midi) est « moyen » (3 sur 5) ou plus sur un site d'une commune à 10 km ou moins ; la ligne donne les communes proches, combien de leurs capteurs et leur valeur la plus haute | 3 jaune, 4 orange, 5 rouge |
+| Éclipse | une éclipse de Soleil que voit le lieu arrive dans les 30 jours (catalogue de la NASA, calculé par Vigie) ; la ligne donne la part du Soleil cachée, les heures, la hauteur du Soleil et les nuages de l'heure du maximum (années passées, puis ensemble ECMWF, puis prévision heure par heure) | neutre |
 
 Les couleurs suivent les niveaux propres à chaque source ; aucune n'est un niveau de vigilance officiel.
 
@@ -576,7 +585,7 @@ Le coût pour l'instance est une lecture en cache par entrée et par intervalle�
 leur propre rythme le permet (voir « Appels aux sources » dans le README).
 
 La météo du lieu n'a pas d'envoi : elle est lue toutes les 10 minutes. Avec son option cochée, un lieu coûte à l'instance
-environ 144 lectures de `/v1/point` par jour, 144 de `/v1/stations/wind` en France, 24 de `/v1/forest-fire`, de `/v1/pollen-index` et de `/v1/sargassum/gases` et 8 de `/v1/soil-moisture` et de `/v1/climate/recent` en France, 4 de
+environ 144 lectures de `/v1/point` par jour, 144 de `/v1/stations/wind` en France, 24 de `/v1/forest-fire`, de `/v1/pollen-index` et de `/v1/sargassum/gases` et 8 de `/v1/soil-moisture` et de `/v1/climate/recent` en France, 8 de `/v1/sky/eclipses` et de `/v1/sky/eclipses/{date}`, 4 de
 `/v1/tides`, 2 de `/v1/climate/normals`, 1 de `/v1/surf/spots`, et au plus 48 de `/v1/activities` par spot qu'une carte
 montre (ADR 0042) ; une plage qu'une carte montre sur sa page Mer ajoute au plus 48 lectures de `/v1/surf/spots/{spot_id}` et de
 `/v1/point`, et 1 de `/v1/sea/places`. Ces réponses sont aussi mises en cache par l'instance.

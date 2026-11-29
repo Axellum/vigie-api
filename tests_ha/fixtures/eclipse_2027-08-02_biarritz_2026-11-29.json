@@ -1,0 +1,638 @@
+{
+ "id": "2027-08-02",
+ "kind": "total",
+ "type_code": "T",
+ "saros": 136,
+ "greatest_utc": 1817201200.2,
+ "greatest_lat": 25.505,
+ "greatest_lon": 33.18333,
+ "sun_altitude_deg": 81.7,
+ "magnitude": 1.079,
+ "gamma": 0.1421,
+ "path_width_km": 257.7,
+ "central_duration_s": 382.6,
+ "delta_t_s": 69.45,
+ "delta_t_basis": "predicted",
+ "delta_t_nasa_s": 71.7,
+ "tt_minus_utc_s": 69.184,
+ "elements_source": "https://eclipse.gsfc.nasa.gov/SEbeselm/SEbeselm2001/SE2027Aug02Tbeselm.html",
+ "here": {
+  "lat": 43.48,
+  "lon": -1.56,
+  "kind": "partial",
+  "visible": true,
+  "magnitude": 0.7775,
+  "obscuration": 0.7339,
+  "central_duration_s": null,
+  "contacts": [
+   {
+    "name": "partial_begin",
+    "time_utc": 1817193013.5,
+    "sun_altitude_deg": 29.72,
+    "sun_azimuth_deg": 93.25,
+    "sun_up": true
+   },
+   {
+    "name": "maximum",
+    "time_utc": 1817196891.6,
+    "sun_altitude_deg": 41.26,
+    "sun_azimuth_deg": 105.8,
+    "sun_up": true
+   },
+   {
+    "name": "partial_end",
+    "time_utc": 1817201061.4,
+    "sun_altitude_deg": 52.71,
+    "sun_azimuth_deg": 123.47,
+    "sun_up": true
+   }
+  ],
+  "sunrise_utc": null,
+  "sunset_utc": null,
+  "frames": [
+   {
+    "time_utc": 1817193013.5,
+    "moon_east": -2.0598,
+    "moon_north": 0.2038,
+    "moon_radius": 1.0698,
+    "obscuration": 0.0,
+    "sun_altitude_deg": 29.72,
+    "zenith_angle_deg": -49.5
+   },
+   {
+    "time_utc": 1817193147.6,
+    "moon_east": -1.9921,
+    "moon_north": 0.1807,
+    "moon_radius": 1.0699,
+    "obscuration": 0.0079,
+    "sun_altitude_deg": 30.12,
+    "zenith_angle_deg": -49.5
+   },
+   {
+    "time_utc": 1817193281.8,
+    "moon_east": -1.9246,
+    "moon_north": 0.1577,
+    "moon_radius": 1.07,
+    "obscuration": 0.0221,
+    "sun_altitude_deg": 30.53,
+    "zenith_angle_deg": -49.5
+   },
+   {
+    "time_utc": 1817193415.9,
+    "moon_east": -1.8573,
+    "moon_north": 0.1345,
+    "moon_radius": 1.0702,
+    "obscuration": 0.0403,
+    "sun_altitude_deg": 30.93,
+    "zenith_angle_deg": -49.4
+   },
+   {
+    "time_utc": 1817193550.0,
+    "moon_east": -1.7903,
+    "moon_north": 0.1114,
+    "moon_radius": 1.0703,
+    "obscuration": 0.0615,
+    "sun_altitude_deg": 31.34,
+    "zenith_angle_deg": -49.4
+   },
+   {
+    "time_utc": 1817193684.2,
+    "moon_east": -1.7234,
+    "moon_north": 0.0882,
+    "moon_radius": 1.0704,
+    "obscuration": 0.0851,
+    "sun_altitude_deg": 31.74,
+    "zenith_angle_deg": -49.4
+   },
+   {
+    "time_utc": 1817193818.3,
+    "moon_east": -1.6569,
+    "moon_north": 0.0649,
+    "moon_radius": 1.0705,
+    "obscuration": 0.1108,
+    "sun_altitude_deg": 32.14,
+    "zenith_angle_deg": -49.3
+   },
+   {
+    "time_utc": 1817193952.4,
+    "moon_east": -1.5905,
+    "moon_north": 0.0417,
+    "moon_radius": 1.0706,
+    "obscuration": 0.1382,
+    "sun_altitude_deg": 32.55,
+    "zenith_angle_deg": -49.3
+   },
+   {
+    "time_utc": 1817194086.6,
+    "moon_east": -1.5244,
+    "moon_north": 0.0183,
+    "moon_radius": 1.0707,
+    "obscuration": 0.1671,
+    "sun_altitude_deg": 32.95,
+    "zenith_angle_deg": -49.2
+   },
+   {
+    "time_utc": 1817194220.7,
+    "moon_east": -1.4585,
+    "moon_north": -0.0051,
+    "moon_radius": 1.0708,
+    "obscuration": 0.1973,
+    "sun_altitude_deg": 33.35,
+    "zenith_angle_deg": -49.2
+   },
+   {
+    "time_utc": 1817194354.8,
+    "moon_east": -1.3928,
+    "moon_north": -0.0285,
+    "moon_radius": 1.0709,
+    "obscuration": 0.2286,
+    "sun_altitude_deg": 33.75,
+    "zenith_angle_deg": -49.1
+   },
+   {
+    "time_utc": 1817194488.9,
+    "moon_east": -1.3273,
+    "moon_north": -0.052,
+    "moon_radius": 1.071,
+    "obscuration": 0.2608,
+    "sun_altitude_deg": 34.16,
+    "zenith_angle_deg": -49.0
+   },
+   {
+    "time_utc": 1817194623.1,
+    "moon_east": -1.2621,
+    "moon_north": -0.0755,
+    "moon_radius": 1.0711,
+    "obscuration": 0.2937,
+    "sun_altitude_deg": 34.56,
+    "zenith_angle_deg": -49.0
+   },
+   {
+    "time_utc": 1817194757.2,
+    "moon_east": -1.197,
+    "moon_north": -0.0991,
+    "moon_radius": 1.0712,
+    "obscuration": 0.3272,
+    "sun_altitude_deg": 34.96,
+    "zenith_angle_deg": -48.9
+   },
+   {
+    "time_utc": 1817194891.3,
+    "moon_east": -1.1322,
+    "moon_north": -0.1227,
+    "moon_radius": 1.0713,
+    "obscuration": 0.361,
+    "sun_altitude_deg": 35.36,
+    "zenith_angle_deg": -48.8
+   },
+   {
+    "time_utc": 1817195025.5,
+    "moon_east": -1.0676,
+    "moon_north": -0.1464,
+    "moon_radius": 1.0714,
+    "obscuration": 0.3951,
+    "sun_altitude_deg": 35.76,
+    "zenith_angle_deg": -48.7
+   },
+   {
+    "time_utc": 1817195159.6,
+    "moon_east": -1.0033,
+    "moon_north": -0.1701,
+    "moon_radius": 1.0715,
+    "obscuration": 0.4293,
+    "sun_altitude_deg": 36.16,
+    "zenith_angle_deg": -48.6
+   },
+   {
+    "time_utc": 1817195293.7,
+    "moon_east": -0.9391,
+    "moon_north": -0.1939,
+    "moon_radius": 1.0716,
+    "obscuration": 0.4633,
+    "sun_altitude_deg": 36.56,
+    "zenith_angle_deg": -48.6
+   },
+   {
+    "time_utc": 1817195427.9,
+    "moon_east": -0.8752,
+    "moon_north": -0.2177,
+    "moon_radius": 1.0717,
+    "obscuration": 0.4969,
+    "sun_altitude_deg": 36.96,
+    "zenith_angle_deg": -48.5
+   },
+   {
+    "time_utc": 1817195562.0,
+    "moon_east": -0.8114,
+    "moon_north": -0.2416,
+    "moon_radius": 1.0718,
+    "obscuration": 0.5298,
+    "sun_altitude_deg": 37.35,
+    "zenith_angle_deg": -48.4
+   },
+   {
+    "time_utc": 1817195696.1,
+    "moon_east": -0.7479,
+    "moon_north": -0.2655,
+    "moon_radius": 1.0719,
+    "obscuration": 0.5619,
+    "sun_altitude_deg": 37.75,
+    "zenith_angle_deg": -48.3
+   },
+   {
+    "time_utc": 1817195830.3,
+    "moon_east": -0.6846,
+    "moon_north": -0.2895,
+    "moon_radius": 1.072,
+    "obscuration": 0.5926,
+    "sun_altitude_deg": 38.15,
+    "zenith_angle_deg": -48.2
+   },
+   {
+    "time_utc": 1817195964.4,
+    "moon_east": -0.6215,
+    "moon_north": -0.3136,
+    "moon_radius": 1.0721,
+    "obscuration": 0.6217,
+    "sun_altitude_deg": 38.54,
+    "zenith_angle_deg": -48.1
+   },
+   {
+    "time_utc": 1817196098.5,
+    "moon_east": -0.5586,
+    "moon_north": -0.3377,
+    "moon_radius": 1.0722,
+    "obscuration": 0.6487,
+    "sun_altitude_deg": 38.94,
+    "zenith_angle_deg": -47.9
+   },
+   {
+    "time_utc": 1817196232.7,
+    "moon_east": -0.4959,
+    "moon_north": -0.3618,
+    "moon_radius": 1.0723,
+    "obscuration": 0.673,
+    "sun_altitude_deg": 39.33,
+    "zenith_angle_deg": -47.8
+   },
+   {
+    "time_utc": 1817196366.8,
+    "moon_east": -0.4334,
+    "moon_north": -0.386,
+    "moon_radius": 1.0724,
+    "obscuration": 0.6941,
+    "sun_altitude_deg": 39.73,
+    "zenith_angle_deg": -47.7
+   },
+   {
+    "time_utc": 1817196500.9,
+    "moon_east": -0.3711,
+    "moon_north": -0.4103,
+    "moon_radius": 1.0725,
+    "obscuration": 0.7113,
+    "sun_altitude_deg": 40.12,
+    "zenith_angle_deg": -47.6
+   },
+   {
+    "time_utc": 1817196635.1,
+    "moon_east": -0.309,
+    "moon_north": -0.4346,
+    "moon_radius": 1.0726,
+    "obscuration": 0.7239,
+    "sun_altitude_deg": 40.51,
+    "zenith_angle_deg": -47.4
+   },
+   {
+    "time_utc": 1817196769.2,
+    "moon_east": -0.2471,
+    "moon_north": -0.459,
+    "moon_radius": 1.0727,
+    "obscuration": 0.7316,
+    "sun_altitude_deg": 40.9,
+    "zenith_angle_deg": -47.3
+   },
+   {
+    "time_utc": 1817196891.6,
+    "moon_east": -0.1908,
+    "moon_north": -0.4813,
+    "moon_radius": 1.0727,
+    "obscuration": 0.7339,
+    "sun_altitude_deg": 41.26,
+    "zenith_angle_deg": -47.2
+   },
+   {
+    "time_utc": 1817196903.3,
+    "moon_east": -0.1854,
+    "moon_north": -0.4835,
+    "moon_radius": 1.0728,
+    "obscuration": 0.7339,
+    "sun_altitude_deg": 41.29,
+    "zenith_angle_deg": -47.1
+   },
+   {
+    "time_utc": 1817197037.5,
+    "moon_east": -0.1239,
+    "moon_north": -0.508,
+    "moon_radius": 1.0728,
+    "obscuration": 0.7307,
+    "sun_altitude_deg": 41.68,
+    "zenith_angle_deg": -47.0
+   },
+   {
+    "time_utc": 1817197171.6,
+    "moon_east": -0.0626,
+    "moon_north": -0.5326,
+    "moon_radius": 1.0729,
+    "obscuration": 0.7224,
+    "sun_altitude_deg": 42.07,
+    "zenith_angle_deg": -46.8
+   },
+   {
+    "time_utc": 1817197305.7,
+    "moon_east": -0.0015,
+    "moon_north": -0.5572,
+    "moon_radius": 1.073,
+    "obscuration": 0.7092,
+    "sun_altitude_deg": 42.46,
+    "zenith_angle_deg": -46.7
+   },
+   {
+    "time_utc": 1817197439.8,
+    "moon_east": 0.0594,
+    "moon_north": -0.5819,
+    "moon_radius": 1.0731,
+    "obscuration": 0.6919,
+    "sun_altitude_deg": 42.85,
+    "zenith_angle_deg": -46.5
+   },
+   {
+    "time_utc": 1817197574.0,
+    "moon_east": 0.1202,
+    "moon_north": -0.6066,
+    "moon_radius": 1.0732,
+    "obscuration": 0.6709,
+    "sun_altitude_deg": 43.23,
+    "zenith_angle_deg": -46.3
+   },
+   {
+    "time_utc": 1817197708.1,
+    "moon_east": 0.1807,
+    "moon_north": -0.6314,
+    "moon_radius": 1.0733,
+    "obscuration": 0.6471,
+    "sun_altitude_deg": 43.62,
+    "zenith_angle_deg": -46.2
+   },
+   {
+    "time_utc": 1817197842.2,
+    "moon_east": 0.2411,
+    "moon_north": -0.6563,
+    "moon_radius": 1.0734,
+    "obscuration": 0.6208,
+    "sun_altitude_deg": 44.0,
+    "zenith_angle_deg": -46.0
+   },
+   {
+    "time_utc": 1817197976.4,
+    "moon_east": 0.3013,
+    "moon_north": -0.6813,
+    "moon_radius": 1.0735,
+    "obscuration": 0.5928,
+    "sun_altitude_deg": 44.38,
+    "zenith_angle_deg": -45.8
+   },
+   {
+    "time_utc": 1817198110.5,
+    "moon_east": 0.3613,
+    "moon_north": -0.7063,
+    "moon_radius": 1.0736,
+    "obscuration": 0.5633,
+    "sun_altitude_deg": 44.76,
+    "zenith_angle_deg": -45.6
+   },
+   {
+    "time_utc": 1817198244.6,
+    "moon_east": 0.4211,
+    "moon_north": -0.7313,
+    "moon_radius": 1.0736,
+    "obscuration": 0.5328,
+    "sun_altitude_deg": 45.14,
+    "zenith_angle_deg": -45.4
+   },
+   {
+    "time_utc": 1817198378.8,
+    "moon_east": 0.4807,
+    "moon_north": -0.7565,
+    "moon_radius": 1.0737,
+    "obscuration": 0.5016,
+    "sun_altitude_deg": 45.52,
+    "zenith_angle_deg": -45.2
+   },
+   {
+    "time_utc": 1817198512.9,
+    "moon_east": 0.5402,
+    "moon_north": -0.7817,
+    "moon_radius": 1.0738,
+    "obscuration": 0.4699,
+    "sun_altitude_deg": 45.89,
+    "zenith_angle_deg": -45.0
+   },
+   {
+    "time_utc": 1817198647.0,
+    "moon_east": 0.5994,
+    "moon_north": -0.8069,
+    "moon_radius": 1.0739,
+    "obscuration": 0.438,
+    "sun_altitude_deg": 46.27,
+    "zenith_angle_deg": -44.7
+   },
+   {
+    "time_utc": 1817198781.2,
+    "moon_east": 0.6585,
+    "moon_north": -0.8323,
+    "moon_radius": 1.074,
+    "obscuration": 0.4061,
+    "sun_altitude_deg": 46.64,
+    "zenith_angle_deg": -44.5
+   },
+   {
+    "time_utc": 1817198915.3,
+    "moon_east": 0.7175,
+    "moon_north": -0.8577,
+    "moon_radius": 1.0741,
+    "obscuration": 0.3742,
+    "sun_altitude_deg": 47.02,
+    "zenith_angle_deg": -44.3
+   },
+   {
+    "time_utc": 1817199049.4,
+    "moon_east": 0.7762,
+    "moon_north": -0.8831,
+    "moon_radius": 1.0741,
+    "obscuration": 0.3427,
+    "sun_altitude_deg": 47.39,
+    "zenith_angle_deg": -44.0
+   },
+   {
+    "time_utc": 1817199183.6,
+    "moon_east": 0.8348,
+    "moon_north": -0.9087,
+    "moon_radius": 1.0742,
+    "obscuration": 0.3115,
+    "sun_altitude_deg": 47.75,
+    "zenith_angle_deg": -43.8
+   },
+   {
+    "time_utc": 1817199317.7,
+    "moon_east": 0.8933,
+    "moon_north": -0.9343,
+    "moon_radius": 1.0743,
+    "obscuration": 0.2809,
+    "sun_altitude_deg": 48.12,
+    "zenith_angle_deg": -43.5
+   },
+   {
+    "time_utc": 1817199451.8,
+    "moon_east": 0.9515,
+    "moon_north": -0.9599,
+    "moon_radius": 1.0744,
+    "obscuration": 0.251,
+    "sun_altitude_deg": 48.49,
+    "zenith_angle_deg": -43.3
+   },
+   {
+    "time_utc": 1817199586.0,
+    "moon_east": 1.0096,
+    "moon_north": -0.9857,
+    "moon_radius": 1.0745,
+    "obscuration": 0.2218,
+    "sun_altitude_deg": 48.85,
+    "zenith_angle_deg": -43.0
+   },
+   {
+    "time_utc": 1817199720.1,
+    "moon_east": 1.0676,
+    "moon_north": -1.0115,
+    "moon_radius": 1.0745,
+    "obscuration": 0.1936,
+    "sun_altitude_deg": 49.21,
+    "zenith_angle_deg": -42.7
+   },
+   {
+    "time_utc": 1817199854.2,
+    "moon_east": 1.1253,
+    "moon_north": -1.0374,
+    "moon_radius": 1.0746,
+    "obscuration": 0.1663,
+    "sun_altitude_deg": 49.57,
+    "zenith_angle_deg": -42.4
+   },
+   {
+    "time_utc": 1817199988.3,
+    "moon_east": 1.183,
+    "moon_north": -1.0633,
+    "moon_radius": 1.0747,
+    "obscuration": 0.1403,
+    "sun_altitude_deg": 49.93,
+    "zenith_angle_deg": -42.1
+   },
+   {
+    "time_utc": 1817200122.5,
+    "moon_east": 1.2404,
+    "moon_north": -1.0893,
+    "moon_radius": 1.0748,
+    "obscuration": 0.1155,
+    "sun_altitude_deg": 50.29,
+    "zenith_angle_deg": -41.8
+   },
+   {
+    "time_utc": 1817200256.6,
+    "moon_east": 1.2978,
+    "moon_north": -1.1154,
+    "moon_radius": 1.0748,
+    "obscuration": 0.0922,
+    "sun_altitude_deg": 50.64,
+    "zenith_angle_deg": -41.5
+   },
+   {
+    "time_utc": 1817200390.7,
+    "moon_east": 1.3549,
+    "moon_north": -1.1416,
+    "moon_radius": 1.0749,
+    "obscuration": 0.0705,
+    "sun_altitude_deg": 50.99,
+    "zenith_angle_deg": -41.2
+   },
+   {
+    "time_utc": 1817200524.9,
+    "moon_east": 1.4119,
+    "moon_north": -1.1678,
+    "moon_radius": 1.075,
+    "obscuration": 0.0507,
+    "sun_altitude_deg": 51.34,
+    "zenith_angle_deg": -40.9
+   },
+   {
+    "time_utc": 1817200659.0,
+    "moon_east": 1.4688,
+    "moon_north": -1.1942,
+    "moon_radius": 1.0751,
+    "obscuration": 0.0331,
+    "sun_altitude_deg": 51.69,
+    "zenith_angle_deg": -40.5
+   },
+   {
+    "time_utc": 1817200793.1,
+    "moon_east": 1.5255,
+    "moon_north": -1.2205,
+    "moon_radius": 1.0751,
+    "obscuration": 0.0181,
+    "sun_altitude_deg": 52.03,
+    "zenith_angle_deg": -40.2
+   },
+   {
+    "time_utc": 1817200927.3,
+    "moon_east": 1.5821,
+    "moon_north": -1.247,
+    "moon_radius": 1.0752,
+    "obscuration": 0.0064,
+    "sun_altitude_deg": 52.37,
+    "zenith_angle_deg": -39.8
+   },
+   {
+    "time_utc": 1817201061.4,
+    "moon_east": 1.6385,
+    "moon_north": -1.2735,
+    "moon_radius": 1.0753,
+    "obscuration": 0.0,
+    "sun_altitude_deg": 52.71,
+    "zenith_angle_deg": -39.5
+   }
+  ],
+  "clouds": null,
+  "clouds_note": "the hourly cloud forecast reaches 48 hours ahead",
+  "clouds_ensemble": null,
+  "clouds_ensemble_note": "the ensemble forecast reaches about 14 days ahead",
+  "clouds_past_years": {
+   "basis": "past_years",
+   "time_utc": 1817197200,
+   "samples": 450,
+   "clear_share": 0.244,
+   "cloudy_share": 0.413,
+   "median_pct": 64.0,
+   "low_pct": 4.0,
+   "high_pct": 99.1,
+   "model": "ERA5 reanalysis, 0.25 degree: the hour, the one before and the one after, 15 days around the date (Open-Meteo)",
+   "years": "2016-2025",
+   "attribution": "Weather data by Open-Meteo.com (https://open-meteo.com/) | Clouds of past years: ERA5 reanalysis, generated using Copernicus Climate Change Service information 2026, counted by Vigie"
+  },
+  "clouds_past_years_note": null
+ },
+ "generated_utc": 1795972051,
+ "derived": [
+  "here",
+  "greatest_utc",
+  "delta_t_s"
+ ],
+ "attribution": "Eclipse Predictions by Fred Espenak, NASA's GSFC | Delta-T: IERS Earth orientation data (finals2000A, USNO), extrapolated by Vigie beyond the IERS's predictions | Weather data by Open-Meteo.com (https://open-meteo.com/) | Clouds of past years: ERA5 reanalysis, generated using Copernicus Climate Change Service information 2026, counted by Vigie"
+}

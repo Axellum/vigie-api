@@ -38,6 +38,7 @@ import time
 import types
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parent.parent
 INTEGRATION = ROOT / "custom_components" / "vigie"
@@ -61,6 +62,7 @@ PLACES: tuple[dict[str, Any], ...] = (
         "name": "Biarritz",
         "lat": 43.4832,
         "lon": -1.5586,
+        "time_zone": "Europe/Paris",
         "spot": "auto",
         # A sand beach 3 km north-east of the place, and a beach of sand and rock 1.3 km south-west of it.
         "beaches": ["biarritz-plage-des-corsaires", "biarritz-plage-de-la-cote-des-basques"],
@@ -70,6 +72,7 @@ PLACES: tuple[dict[str, Any], ...] = (
         "name": "Chamonix",
         "lat": 45.9237,
         "lon": 6.8694,
+        "time_zone": "Europe/Paris",
         "spot": "none",
         "stations": [
             # Chamonix-Mont-Blanc (1,060 m) and Le Brévent (2,524 m)
@@ -78,7 +81,7 @@ PLACES: tuple[dict[str, Any], ...] = (
             {"name": "Grands Montets", "latitude": 45.9826, "longitude": 6.9268, "base_m": 1245, "top_m": 3295},
         ],
     },
-    {"id": "tokyo", "name": "Tokyo", "lat": 35.6812, "lon": 139.7671, "spot": "none"},
+    {"id": "tokyo", "name": "Tokyo", "lat": 35.6812, "lon": 139.7671, "time_zone": "Asia/Tokyo", "spot": "none"},
 )
 
 PACKAGE = "vigie_integration"
@@ -238,6 +241,12 @@ async def record(base: str, place: dict[str, Any], place_base: str | None = None
         read_utc = int(time.time())
         tides = await optional(client.tides(lat, lon))
         normals = await optional(client.climate_normals(lat, lon))
+        # As `_eclipse_answer`: the next eclipse the place sees, trimmed for the card (anywhere in the world).
+        eclipse_id = weather_data.next_eclipse_id(await optional(client.eclipses(lat, lon)), time.time())
+        eclipse = weather_data.eclipse_for_card(await optional(client.eclipse(eclipse_id, lat, lon))) if eclipse_id else None
+        if eclipse is not None and isinstance(point, dict):
+            # As the integration with Home Assistant's time zone (`time_zone`: the place's, as Home Assistant's would be).
+            eclipse = weather_data.with_local_offset(eclipse, ZoneInfo(place["time_zone"]), point.get("utc_offset_s"), time.time())
         station = forest_fire = pollen_index = soil_moisture = climate_recent = sargassum_gases = None
         if isinstance(normals, dict) and normals.get("status") == "available":
             forest_fire = await optional(client.forest_fire(lat, lon))
@@ -326,6 +335,7 @@ async def record(base: str, place: dict[str, Any], place_base: str | None = None
             "soil_moisture": soil_moisture if isinstance(soil_moisture, dict) else None,
             "climate_recent": climate_recent if isinstance(climate_recent, dict) else None,
             "sargassum_gases": sargassum_gases if isinstance(sargassum_gases, dict) else None,
+            "eclipse": eclipse,
             "warnings": {
                 "max_level": warnings.max_level,
                 "server_utc": warnings.server_utc,

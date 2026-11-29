@@ -36,6 +36,9 @@ SOIL_MOISTURE = "soilmoisture_biarritz_2026-11-29.json"
 CLIMATE_RECENT = "climaterecent_biarritz_2026-11-29.json"
 # Martinique's bulletin (Le Robert): the mock answers it for any place, as it answers Biarritz's for the rest.
 SARGASSUM_GASES = "sargassumgases_le-robert_2026-11-28.json"
+# The eclipses seen from Biarritz, read on 2026-11-29, and the next one it sees (partial, 2 August 2027): for any place too.
+ECLIPSES = "eclipses_biarritz_2026-11-29.json"
+ECLIPSE = "eclipse_2027-08-02_biarritz_2026-11-29.json"
 
 
 def recorded(name: str) -> Any:
@@ -108,6 +111,9 @@ def mock_instance(aioclient_mock: AiohttpClientMocker) -> Callable[..., None]:
         climate_recent_status: int = 200,
         sargassum_gases: Any = None,
         sargassum_gases_status: int = 200,
+        eclipses: Any = None,
+        eclipses_status: int = 200,
+        eclipse: Any = None,
     ) -> None:
         aioclient_mock.clear_requests()
         aioclient_mock.get(f"{URL}/v1/health", json=HEALTH_NO_PUSH if health is None else health)
@@ -136,6 +142,10 @@ def mock_instance(aioclient_mock: AiohttpClientMocker) -> Callable[..., None]:
             json=recorded(SARGASSUM_GASES) if sargassum_gases is None else sargassum_gases,
             status=sargassum_gases_status,
         )
+        aioclient_mock.get(f"{URL}/v1/sky/eclipses", json=recorded(ECLIPSES) if eclipses is None else eclipses, status=eclipses_status)
+        # Whichever eclipse is the next when the tests run (the clock is not frozen everywhere), the recorded one answers.
+        for listed in recorded(ECLIPSES)["eclipses"]:
+            aioclient_mock.get(f"{URL}/v1/sky/eclipses/{listed['id']}", json=recorded(ECLIPSE) if eclipse is None else eclipse)
 
     return mock
 

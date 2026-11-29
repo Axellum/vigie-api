@@ -290,7 +290,10 @@ danger of the department (`/v1/forest-fire`, Météo-France, June to September) 
 Atmo France), and every 3 hours the moisture of the soil (`/v1/soil-moisture`, Météo-France): in metropolitan France and Corsica only,
 the instance answering "not covered" elsewhere; every 3 hours too, what the nearest Météo-France station measured yesterday
 (`/v1/climate/recent?days=1`). Every hour too, the gases of the stranded sargassum (`/v1/sargassum/gases`, Madininair's
-bulletin of each day at noon): in Martinique only, "not covered" elsewhere. That measure, those answers, the normals and the verdicts of a
+bulletin of each day at noon): in Martinique only, "not covered" elsewhere. Everywhere, every 3 hours, the next solar eclipse
+the place sees (`/v1/sky/eclipses`, then `/v1/sky/eclipses/{date}` for that one: its contacts, the Sun at its maximum and the
+clouds of that hour, API ADR 0061); its times are said in the place's clocks of that day from Home Assistant's time zone when it
+is the place's (summer time may have started or ended by then), else in UTC. That measure, those answers, the normals and the verdicts of a
 spot (`/v1/activities/{spot_id}`, read only when a card asks for a spot within 60 km, and kept 30 minutes) go to the dashboard
 card, not to entities: they are too large for the attributes of a state.
 
@@ -315,6 +318,11 @@ same weather as the top and the base.
 every 15 minutes), both trimmed to what the page draws and kept on disk with the weather (ADR 0057 of the API). In Martinique the
 page has a third view, Sargassum: every commune of Madininair's bulletin, the nearest first, a dot per sensor coloured by its H2S
 level, the highest value, and the sites from "medium" named under it (the answer comes with the weather, not with the page).
+Until the next solar eclipse the place sees is over, a last view, Eclipse: the Sun drawn at the maximum as the place sees it,
+the day, the kind of eclipse here and the share of the Sun hidden (or the length of totality or of the ring), the beginning, the
+maximum and the end with the height of the Sun, and the clouds of the hour of the maximum as the website says them: a bar for the
+same hours of the ten past years and one for the 51 scenarios of the ECMWF ensemble (from about 14 days before; dashed until
+then), each clear (25 % or less), in between, cloudy (75 % or more), and within 48 hours the hourly forecast's cover.
 
 **A beach of the Sea page** (a spot ticked in the editor or kept with a star on the Map page, or the one of `spot` when none
 is) is read only when a card shows the Sea page: its forecast hour by hour (`/v1/surf/spots/{spot_id}?days=2`), the water at its cell (`/v1/point`
@@ -495,6 +503,7 @@ official page:
 | Soil | the moisture of the soil over 10 days is not "around normal" for the time of year (Météo-France, 1991-2020); the line says how often a soil like this comes back | dry: yellow, orange, red; wet: neutral (the scale in blue) |
 | Forest fires | the danger of the department is moderate (2 of 4) or more tomorrow or the day after (Météo-France, June to September) | 2 yellow, 3 orange, 4 red |
 | Sargassum, in Martinique | the H2S of Madininair's last bulletin (mean of the 24 hours before noon) is "medium" (3 of 5) or more at a site of a commune within 10 km; the line gives the nearest communes, how many of their sensors and their highest value | 3 yellow, 4 orange, 5 red |
+| Eclipse | a solar eclipse the place sees comes within 30 days (NASA's catalogue, computed by Vigie); the line gives the share of the Sun hidden, the times, the height of the Sun and the clouds of the hour of the maximum (past years, then the ECMWF ensemble, then the hourly forecast) | neutral |
 
 The colours follow each source's own levels; none of them is an official warning level.
 
@@ -539,7 +548,7 @@ rhythm allows (see "Calls to the providers" in the README).
 The weather of the place has no push: it is read every 10 minutes. With its option ticked, one place costs the instance about
 144 reads of `/v1/point` a day, 144 of `/v1/stations/wind` in France, 24 of `/v1/forest-fire`, of `/v1/pollen-index` and of
 `/v1/sargassum/gases` and 8 of
-`/v1/soil-moisture` and of `/v1/climate/recent` in France, 4 of `/v1/tides`, 2 of
+`/v1/soil-moisture` and of `/v1/climate/recent` in France, 8 of `/v1/sky/eclipses` and of `/v1/sky/eclipses/{date}`, 4 of `/v1/tides`, 2 of
 `/v1/climate/normals`, 1 of `/v1/surf/spots`, and at most 48 of `/v1/activities` per spot a card shows (ADR 0042); a beach a
 card shows on its Sea page adds at most 48 reads of `/v1/surf/spots/{spot_id}` and of `/v1/point`, and 1 of `/v1/sea/places`. These answers are cached by the instance too.
 
