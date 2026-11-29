@@ -160,6 +160,26 @@ def test_each_beach_has_its_answer_with_the_shape_the_integration_gives_the_sea_
     assert beaches_seen, "no place has a beach: the demo shows the Sea page of before"
 
 
+def test_a_place_in_france_has_its_place_page_with_the_shape_the_integration_gives_it() -> None:
+    expected = _keys(_dict_with(_function("async_place", WEATHER_DATA), "risks"))
+    risks_keys = {*_constant("_RISKS_KEEP", WEATHER_DATA), "natural", "technological"}
+    water_keys = {*_constant("_LEVELS_KEEP", WEATHER_DATA), "rivers", "main", "groundwater"}
+    seen = 0
+    for record in _records().values():
+        page = record.get("place_page")
+        in_france = (record["answer"]["normals"] or {}).get("status") == "available"
+        assert (page is not None) == in_france, "the Place page is recorded for a place in France, and only there"
+        if page is None:
+            continue
+        seen += 1
+        assert set(page) == expected, (
+            f"vigie/card/place changed ({sorted(expected ^ set(page))}): update record in tools/record_card_demo.py, then record again"
+        )
+        assert page["risks"] is None or set(page["risks"]) <= risks_keys
+        assert page["water"] is None or set(page["water"]) == water_keys
+    assert seen, "no place in France: the Place page is not in the demo"
+
+
 def test_the_map_page_has_its_answers_with_the_shape_the_integration_gives_the_card() -> None:
     record = _map_record()
     answer, places = record["map"], record["places"]

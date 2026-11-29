@@ -1,8 +1,8 @@
 // The online demo of the Home Assistant card: the card of the integration (`vigie-card.js`, copied next to this page when it is
 // published), drawn without Home Assistant. The page plays the part of Home Assistant for it, as the widget page of vigie-web
 // does: a `hass` object with the language and the theme, whose `callWS` answers the card's commands `vigie/card/data`,
-// `vigie/card/mountain` (a station of the Mountain page), `vigie/card/beach` (a beach of the Sea page) and `vigie/card/spots`
-// (the spots near the place) with answers recorded by `tools/record_card_demo.py` (`data/<place>.json`), and those of the Map
+// `vigie/card/mountain` (a station of the Mountain page), `vigie/card/beach` (a beach of the Sea page), `vigie/card/spots`
+// (the spots near the place) and `vigie/card/place` (the Place page, in France) with answers recorded by `tools/record_card_demo.py` (`data/<place>.json`), and those of the Map
 // page, the same for every place, `vigie/card/map` (every spot) and `vigie/card/places` (the places of the coast), from
 // `data/map.json`, read when the page opens. The beaches kept by the Map page's star (`vigie/card/favorites`, `.../set` and
 // `.../subscribe`) are a list of this page, for each place, kept until it is closed. The card's clock starts at the time of the
@@ -25,7 +25,7 @@ const PLACES = [
     },
   },
 ];
-const PAGES = ['home', 'details', 'alerts', 'sea', 'map', 'mountain', 'normal'];
+const PAGES = ['home', 'details', 'alerts', 'place', 'sea', 'map', 'mountain', 'normal'];
 const CARD_HEIGHT = 760; // the fixed size of the card in a sections view: 12 rows of the grid
 const MAP_RECORD = 'map'; // data/map.json
 const MAX_BEACHES = 6; // the beaches kept at most, as the integration and the card (`MAX_BEACHES`)
@@ -155,6 +155,10 @@ function fakeHass() {
         const i = (current.place.beaches || []).indexOf(message.spot);
         if (i < 0 || !current.beaches?.[i]) throw { code: 'not_found' };
         return { language: state.lang, ...current.beaches[i] };
+      }
+      if (message?.type === 'vigie/card/place') {
+        // The Place page of the place (France only): its risks and its water, as recorded.
+        return { language: state.lang, risks: current.place_page?.risks ?? null, water: current.place_page?.water ?? null };
       }
       if (message?.type === 'vigie/card/mountain') {
         // The station the card asks for, found by what it sends: its position and its altitudes.

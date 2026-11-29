@@ -11,7 +11,7 @@
 
 const TAG = 'vigie-card';
 const EDITOR_TAG = 'vigie-card-editor';
-const PAGE_IDS = ['home', 'details', 'alerts', 'sea', 'map', 'mountain', 'normal'];
+const PAGE_IDS = ['home', 'details', 'alerts', 'place', 'sea', 'map', 'mountain', 'normal'];
 // The integration reads the weather every 10 minutes, but the warnings of `vigie/card/data` as often as its option says (5
 // minutes unless changed, 1 at least): asked again every 5 minutes, not 10, so a warning is not drawn up to 10 minutes late.
 const REFRESH_MS = 5 * 60 * 1000;
@@ -72,6 +72,24 @@ const VERDICT_COLOUR = { good: 'vert', possible: 'jaune', poor: 'rouge' };
 const TEXT = {
   fr: {
     page_home: 'Accueil', page_details: 'Détails', page_alerts: 'Alertes', page_sea: 'Mer', page_mountain: 'Montagne', page_normal: 'Normal ?',
+    page_place: 'Lieu', pl_water: 'Eau', pl_risks: 'Risques', pl_swipe: 'glisser', pl_groundwater: 'Nappe', pl_natural: 'Naturels', pl_technological: 'Technologiques',
+    pl_falling: 'baisse depuis avant-hier', pl_rising: 'hausse depuis avant-hier', pl_steady: 'stable depuis avant-hier',
+    pl_falling_now: 'en baisse', pl_rising_now: 'en hausse', pl_steady_now: 'stable', pl_ago2: 'avant-hier', pl_yesterday: 'hier', pl_now: 'maintenant',
+    pl_flow_below: 'Débit sous la normale de {m} ({q}&nbsp;m³/s)', pl_flow_above: 'Débit au-dessus de la normale de {m} ({q}&nbsp;m³/s)',
+    pl_flow_near: 'Débit proche de la normale de {m} ({q}&nbsp;m³/s)', pl_vigicrues: 'Vigicrues&nbsp;: vigilance {level}', pl_vigicrues_none: 'Vigicrues&nbsp;: pas de vigilance',
+    pl_read_at: 'relevé à {t}', pl_season_very_low: 'Très basse pour la saison', pl_season_low: 'Basse pour la saison', pl_season_normal: 'Normale pour la saison',
+    pl_season_high: 'Haute pour la saison', pl_season_very_high: 'Très haute pour la saison', pl_season_none: 'Niveau de la nappe',
+    pl_depth: '{d}&nbsp;m sous le sol', pl_level: '{l}&nbsp;m d’altitude', pl_g_low: 'Très bas', pl_g_normal: 'Normal', pl_g_high: 'Très haut',
+    pl_measured_on: 'relevé du {d}', pl_share: '{p}&nbsp;% des relevés de cette saison depuis {y} étaient plus bas',
+    pl_at_place: 'à l’adresse', pl_in_commune: 'dans la commune', pl_here_commune: '{a} ici, {b} dans la commune', pl_lv_here: '{a} à l’adresse',
+    pl_lv_very_low: 'très faible', pl_lv_low: 'faible', pl_lv_moderate: 'moyen', pl_lv_high: 'fort', pl_lv_very_high: 'très fort',
+    pl_zone: '{w} (zone {n})', pl_zone_1: 'très faible', pl_zone_2: 'faible', pl_zone_3: 'modéré', pl_zone_4: 'moyen', pl_zone_5: 'fort',
+    pl_class: '{w} (classe {n})', pl_radon_1: 'faible', pl_radon_2: 'faible', pl_radon_3: 'significatif',
+    pl_sites: '{n} à moins de {r}&nbsp;km, aucune Seveso', pl_sites_seveso: '{n} à moins de {r}&nbsp;km, dont {s} Seveso', pl_report: 'Le rapport complet sur Géorisques',
+    rk_flood: 'Inondation', rk_groundwater_flooding: 'Remontée de nappe', rk_coastal: 'Risques côtiers', rk_earthquake: 'Séisme', rk_ground_movement: 'Mouvements de terrain',
+    rk_coastline_retreat: 'Recul du trait de côte', rk_clay_shrink_swell: 'Argiles (retrait-gonflement)', rk_avalanche: 'Avalanche', rk_forest_fire: 'Feux de forêt',
+    rk_volcano: 'Éruption volcanique', rk_cyclone: 'Cyclone', rk_radon: 'Radon', rk_industrial_sites: 'Installations classées', rk_nuclear: 'Nucléaire',
+    rk_hazardous_pipelines: 'Canalisations de matières dangereuses', rk_soil_pollution: 'Pollution des sols', rk_dam_failure: 'Rupture de barrage', rk_mining: 'Risques miniers',
     page_map: 'Carte', ma_surf: 'Surf', ma_kite: 'Kite', ma_boat: 'Bateau', ma_shore_fishing: 'Pêche', mp_swell: 'houle', mp_wind: 'vent',
     mp_rising: 'monte', mp_falling: 'descend', mp_stage_high: 'tiers haut', mp_stage_mid: 'mi-marée', mp_stage_low: 'tiers bas', mp_facing: 'tournée vers {d}°',
     mp_keep: 'Garder', mp_kept: 'Gardée', mp_keep_help: 'Garder cette plage dans la page Mer, sur tous les écrans', mp_unkeep_help: 'Retirer cette plage de la page Mer',
@@ -201,6 +219,24 @@ const TEXT = {
   },
   en: {
     page_home: 'Home', page_details: 'Details', page_alerts: 'Alerts', page_sea: 'Sea', page_mountain: 'Mountain', page_normal: 'Normal?',
+    page_place: 'Place', pl_water: 'Water', pl_risks: 'Risks', pl_swipe: 'swipe', pl_groundwater: 'Groundwater', pl_natural: 'Natural', pl_technological: 'Technological',
+    pl_falling: 'falling for two days', pl_rising: 'rising for two days', pl_steady: 'steady for two days',
+    pl_falling_now: 'falling', pl_rising_now: 'rising', pl_steady_now: 'steady', pl_ago2: '2 days ago', pl_yesterday: 'yesterday', pl_now: 'now',
+    pl_flow_below: 'Flow below the {m} normal ({q}&nbsp;m³/s)', pl_flow_above: 'Flow above the {m} normal ({q}&nbsp;m³/s)',
+    pl_flow_near: 'Flow near the {m} normal ({q}&nbsp;m³/s)', pl_vigicrues: 'Vigicrues: {level} warning', pl_vigicrues_none: 'Vigicrues: no warning',
+    pl_read_at: 'read at {t}', pl_season_very_low: 'Very low for the season', pl_season_low: 'Low for the season', pl_season_normal: 'Normal for the season',
+    pl_season_high: 'High for the season', pl_season_very_high: 'Very high for the season', pl_season_none: 'Groundwater level',
+    pl_depth: '{d}&nbsp;m below ground', pl_level: '{l}&nbsp;m above sea level', pl_g_low: 'Very low', pl_g_normal: 'Normal', pl_g_high: 'Very high',
+    pl_measured_on: 'measured on {d}', pl_share: '{p}&nbsp;% of the levels of this season since {y} were lower',
+    pl_at_place: 'at the address', pl_in_commune: 'in the commune', pl_here_commune: '{a} here, {b} in the commune', pl_lv_here: '{a} at the address',
+    pl_lv_very_low: 'very low', pl_lv_low: 'low', pl_lv_moderate: 'medium', pl_lv_high: 'high', pl_lv_very_high: 'very high',
+    pl_zone: '{w} (zone {n})', pl_zone_1: 'very low', pl_zone_2: 'low', pl_zone_3: 'moderate', pl_zone_4: 'medium', pl_zone_5: 'strong',
+    pl_class: '{w} (class {n})', pl_radon_1: 'low', pl_radon_2: 'low', pl_radon_3: 'significant',
+    pl_sites: '{n} within {r}&nbsp;km, no Seveso', pl_sites_seveso: '{n} within {r}&nbsp;km, {s} Seveso', pl_report: 'The full report on Géorisques',
+    rk_flood: 'Flooding', rk_groundwater_flooding: 'Groundwater flooding', rk_coastal: 'Coastal hazards', rk_earthquake: 'Earthquake', rk_ground_movement: 'Ground movement',
+    rk_coastline_retreat: 'Coastline retreat', rk_clay_shrink_swell: 'Clays (shrink-swell)', rk_avalanche: 'Avalanche', rk_forest_fire: 'Forest fire',
+    rk_volcano: 'Volcano', rk_cyclone: 'Cyclone', rk_radon: 'Radon', rk_industrial_sites: 'Classified installations', rk_nuclear: 'Nuclear',
+    rk_hazardous_pipelines: 'Hazardous material pipelines', rk_soil_pollution: 'Soil pollution', rk_dam_failure: 'Dam failure', rk_mining: 'Mining',
     page_map: 'Map', ma_surf: 'Surf', ma_kite: 'Kite', ma_boat: 'Boat', ma_shore_fishing: 'Fishing', mp_swell: 'swell', mp_wind: 'wind',
     mp_rising: 'rising', mp_falling: 'falling', mp_stage_high: 'upper third', mp_stage_mid: 'mid-tide', mp_stage_low: 'lower third', mp_facing: 'facing {d}°',
     mp_keep: 'Keep', mp_kept: 'Kept', mp_keep_help: 'Keep this beach on the Sea page, on every screen', mp_unkeep_help: 'Remove this beach from the Sea page',
@@ -625,6 +661,7 @@ const GLYPHS = {
   horloge: '<circle cx="12" cy="12" r="9"/><polyline points="12,7 12,12 15.5,14"/>',
   jauge: '<path d="M4 17 a8 8 0 1 1 16 0"/><line x1="12" y1="17" x2="16" y2="10"/>',
   accueil: '<path d="M3 11 L12 3 L21 11"/><path d="M5 10 V20 H19 V10"/>',
+  lieu: '<path d="M3 11 L12 3 L21 11"/><path d="M5 10 V20 H19 V10"/><path d="M8.5 16 c1.2 -1.3 2.3 -1.3 3.5 0 s2.3 1.3 3.5 0"/>',
   goutte: '<path d="M12 3 C12 3 5 11 5 15 a7 7 0 0 0 14 0 C19 11 12 3 12 3 Z"/>',
   ok: '<circle cx="12" cy="12" r="9"/><polyline points="8,12.5 11,15.5 16,9"/>',
   info: '<circle cx="12" cy="12" r="9"/><line x1="12" y1="11" x2="12" y2="16.5"/><circle cx="12" cy="7.8" r="0.6"/>',
@@ -648,10 +685,10 @@ const glyph = (name, s, c, sw = 2) => `<svg width="${s}" height="${s}" viewBox="
 // Wind arrow: it points where the wind GOES.
 const arrow = (s, fromDeg, c) => `<svg width="${s}" height="${s}" viewBox="-1.1 -1.1 2.2 2.2" style="flex:none" aria-hidden="true"><g transform="rotate(${(fromDeg + 180) % 360})"><path d="M0 -1 L0.62 0.85 L0 0.42 L-0.62 0.85 Z" fill="${c}"/></g></svg>`;
 const ACTIVITY_GLYPH = { surf: 'planche', kite: 'cerfVolant', boat: 'voilier', shore_fishing: 'seau' };
-const PAGE_GLYPH = { home: 'accueil', details: 'horloge', alerts: 'danger', sea: 'vagues', map: 'carte', mountain: 'montagne', normal: 'jauge' };
+const PAGE_GLYPH = { home: 'accueil', details: 'horloge', alerts: 'danger', place: 'lieu', sea: 'vagues', map: 'carte', mountain: 'montagne', normal: 'jauge' };
 
 // The providers named in the credits the data give, in the order of the list: the pages say who the values are from.
-const PROVIDERS = ['Météo-France', 'Vigicrues', 'VigiEau', 'MeteoAlarm', 'Open-Meteo', 'Copernicus', 'SLF', 'Avalanche.report', 'EOT20', 'OpenStreetMap', 'USGS', 'EMSC', 'NOAA', 'ECMWF', 'DWD'];
+const PROVIDERS = ['Météo-France', 'Vigicrues', 'VigiEau', 'MeteoAlarm', 'Open-Meteo', 'Copernicus', 'SLF', 'Avalanche.report', 'EOT20', 'OpenStreetMap', 'USGS', 'EMSC', 'NOAA', 'ECMWF', 'DWD', "Hub'Eau", 'Géorisques'];
 function providers(...credits) {
   const text = credits.filter((c) => typeof c === 'string').join(' ');
   return PROVIDERS.filter((p) => text.includes(p));
@@ -2440,6 +2477,192 @@ function pageMountain(c) {
   return `<div class="pile" style="gap:12px">${chips}${left(c.W)}${right(c.W)}</div>${credit}`;
 }
 
+// ------------------------------------------------------------------------------------------------------------- Place page
+// The Place page (ADR 0057 of the API, sketch D "page Lieu" chosen on 2026-11-29): two views swiped left and right, Water (the
+// river station nearest the place that measures a flow, its 48 hours, and the groundwater) then Risks (what Géorisques knows of
+// the place). France only: the answers come from `vigie/card/place`.
+const RISK_GLYPH = {
+  flood: 'goutte', groundwater_flooding: 'goutte', coastal: 'vagues', earthquake: 'onde', ground_movement: 'montagne',
+  coastline_retreat: 'vagues', clay_shrink_swell: 'secheresse', avalanche: 'flocon', forest_fire: 'flamme', volcano: 'flamme',
+  cyclone: 'vent', radon: 'info',
+};
+const LEVEL_TONE = { very_low: 'vert', low: 'vert', moderate: 'orange', high: 'rouge', very_high: 'rouge' };
+const SEISMIC_TONE = { 1: 'vert', 2: 'vert', 3: 'orange', 4: 'rouge', 5: 'rouge' };
+const RADON_TONE = { 1: 'vert', 2: 'jaune', 3: 'orange' };
+const SEASON_TONE = { very_low: 'orange', low: 'jaune', normal: 'vert', high: 'pluie', very_high: 'pluieForte' };
+// Months of a flow against the median of its month: a rule of the card, not of Hub'Eau (a fifth under or a quarter over).
+const FLOW_BELOW = 0.8, FLOW_ABOVE = 1.25;
+// A height that moved by 2 cm or more over the 48 hours is rising or falling (the API's own rule for its trend).
+const TREND_M = 0.02;
+
+const placeWanted = (config, data) => (config?._pages || []).includes('place') &&
+  (data?.normals?.status === 'available' || (typeof data?.point?.weather_provider === 'string' && data.point.weather_provider.startsWith('Météo-France')));
+const placeKey = (config) => `p|${config?.entry_id || ''}`;
+const placeHasRisks = (r) => r?.status === 'available' && ((r.natural || []).length + (r.technological || []).length) > 0;
+const placeHasWater = (w) => w?.status === 'available' && ((w.rivers || []).length > 0 || !!w.groundwater);
+// The views of the Place page that have something to show, in their order.
+const placeViews = (p) => [placeHasWater(p?.water) ? 'water' : null, placeHasRisks(p?.risks) ? 'risks' : null].filter(Boolean);
+
+function placeChips(c, views, view) {
+  const chips = views.map((v) => `<button role="tab" aria-selected="${v === view}" class="sch${v === view ? ' on' : ''}" data-pview="${v}">${c.t(`pl_${v}`)}</button>`).join('');
+  const hint = views.length > 1 ? `<span class="glisse">‹ ${c.t('pl_swipe')} ›</span>` : '';
+  return `<div class="vues"><div class="schs" role="tablist">${chips}</div>${hint}</div>`;
+}
+
+// The 48 hours of the main station: its height, a point an hour, the last one marked.
+function riverCurve(c, series, w, h) {
+  const pts = series.filter((p) => num(p.t) && num(p.height_m));
+  if (pts.length < 2) return '';
+  const P = c.P, t0 = pts[0].t, t1 = pts[pts.length - 1].t;
+  let lo = Math.min(...pts.map((p) => p.height_m)), hi = Math.max(...pts.map((p) => p.height_m));
+  const span = Math.max(hi - lo, 0.05);  // a flat river is drawn flat in the middle, not stretched
+  lo -= span * 0.15; hi = lo + span * 1.3;
+  const x = (t) => 2 + ((t - t0) / Math.max(t1 - t0, 1)) * (w - 8), y = (v) => 4 + (1 - (v - lo) / (hi - lo)) * (h - 8);
+  const line = pts.map((p, i) => `${i ? 'L' : 'M'}${x(p.t).toFixed(1)} ${y(p.height_m).toFixed(1)}`).join(' ');
+  const last = pts[pts.length - 1];
+  const svg = `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true" style="display:block">` +
+    `<path d="${line} L${x(last.t).toFixed(1)} ${h} L${x(t0).toFixed(1)} ${h} Z" fill="${alpha(P.pluie, 0.22)}"/>` +
+    `<path d="${line}" fill="none" stroke="${P.pluie}" stroke-width="2" stroke-linejoin="round"/>` +
+    `<circle cx="${x(last.t).toFixed(1)}" cy="${y(last.height_m).toFixed(1)}" r="3.5" fill="${P.pluie}"/></svg>`;
+  return `${svg}<div class="axe"><span>${c.t('pl_ago2')}</span><span>${c.t('pl_yesterday')}</span><span>${c.t('pl_now')}</span></div>`;
+}
+
+// A height to the centimetre, its zeros kept ("1,00 m").
+const fixed = (c, v, d) => (c.lang === 'fr' ? v.toFixed(d).replace('.', ',') : v.toFixed(d));
+
+// A station named as Hub'Eau names it, without the bridge in brackets nor the part after a dash ("L'Arve à Chamonix-Mont-Blanc
+// [Pont de l'Aiguille] - Station amont"): the river and the town, as on the sketch.
+const riverName = (s) => String(s || '').replace(/\s*\[[^\]]*\]/g, '').replace(/\s+-\s+.*$/, '').trim();
+const kmText = (c, km) => (km < 10 ? c.fmt(km, 1) : c.fmt(km));
+
+function riverBlock(c, W, w) {
+  const P = c.P, main = W.main, rivers = W.rivers || [];
+  const R = (main && rivers.find((r) => r.code === main.code)) || rivers[0];
+  if (!R) return '';
+  const series = Array.isArray(main?.series) && main.code === R.code ? main.series.filter((p) => num(p.height_m)) : [];
+  let trend = '';
+  if (series.length >= 2) {
+    const d = series[series.length - 1].height_m - series[0].height_m;
+    const [key, col, sign] = d <= -TREND_M ? ['pl_falling', P.vert, '↘'] : d >= TREND_M ? ['pl_rising', P.orange, '↗'] : ['pl_steady', P.t2, '→'];
+    trend = `<span class="tend" style="color:${col}">${sign} ${c.t(key)}</span>`;
+  } else if (R.trend) {
+    const [key, col, sign] = R.trend === 'falling' ? ['pl_falling_now', P.vert, '↘'] : R.trend === 'rising' ? ['pl_rising_now', P.orange, '↗'] : ['pl_steady_now', P.t2, '→'];
+    trend = `<span class="tend" style="color:${col}">${sign} ${c.t(key)}</span>`;
+  }
+  const height = num(R.height_m) ? `<b class="haut">${fixed(c, R.height_m, 2)}&nbsp;m</b>` : '';
+  const flow = num(R.flow_m3s) ? `<span class="debit">${c.fmt(R.flow_m3s, R.flow_m3s < 10 ? 2 : 1)}&nbsp;m³/s</span>` : '';
+  const km = num(R.distance_km) ? `<span class="src" style="flex:none">${kmText(c, R.distance_km)}&nbsp;km</span>` : '';
+  let s = `<div class="titre">${glyph('goutte', 15, P.t3)}<span>${esc(riverName(R.name) || R.river || '')}</span>${km}</div>` +
+    `<div class="riv">${height}${flow}${trend}</div>`;
+  s += series.length >= 2 ? riverCurve(c, series, w, c.wide ? 96 : 64) : '';
+  const notes = [];
+  const q = R.flow_m3s, m = main?.code === R.code ? main.month_mean_flow_m3s : null;
+  if (num(q) && num(m) && m > 0 && num(main.month)) {
+    const key = q < m * FLOW_BELOW ? 'pl_flow_below' : q > m * FLOW_ABOVE ? 'pl_flow_above' : 'pl_flow_near';
+    notes.push(c.t(key, { m: c.monthName(main.month), q: c.fmt(m, m < 10 ? 1 : 0) }));
+  }
+  const floods = (c.data?.warnings?.vigilances || []).filter((v) => v.source === 'vigicrues' && LEVEL_RANK[v.level]);
+  if (c.data?.warnings) {
+    const top = floods.sort((a, b) => LEVEL_RANK[b.level] - LEVEL_RANK[a.level])[0];
+    notes.push(top ? c.t('pl_vigicrues', { level: c.t(`level_${top.level}`).toLowerCase() }) : c.t('pl_vigicrues_none'));
+  }
+  if (num(R.observed_utc) && c.now - R.observed_utc > 3 * 3600) notes.push(c.t('pl_read_at', { t: c.hm(R.observed_utc) }));
+  if (notes.length) s += `<div class="note">${notes.join(' · ')}</div>`;
+  return s;
+}
+
+// Where the level of the well stands among the same season of the other years: a bar from very low to very high.
+function seasonGauge(c, share, w) {
+  const P = c.P, x = (f) => 6 + f * (w - 12);
+  const mark = num(share) ? `<circle cx="${x(clamp(share, 0, 1)).toFixed(1)}" cy="9" r="6" fill="${P.pluie}" stroke="${P.sur}" stroke-width="2"/>` : '';
+  return `<svg width="${w}" height="18" viewBox="0 0 ${w} 18" aria-hidden="true" style="display:block">` +
+    `<line x1="${x(0)}" y1="9" x2="${x(1)}" y2="9" stroke="${P.filet}" stroke-width="6" stroke-linecap="round"/>` +
+    `<line x1="${x(0.3).toFixed(1)}" y1="9" x2="${x(0.7).toFixed(1)}" y2="9" stroke="${alpha(P.pluie, 0.55)}" stroke-width="6"/>` +
+    `<line x1="${x(0.5).toFixed(1)}" y1="3" x2="${x(0.5).toFixed(1)}" y2="15" stroke="${P.t3}" stroke-width="1.5"/>${mark}</svg>` +
+    `<div class="axe"><span>${c.t('pl_g_low')}</span><span>${c.t('pl_g_normal')}</span><span>${c.t('pl_g_high')}</span></div>`;
+}
+
+function wellBlock(c, W, w) {
+  const G = W.groundwater;
+  if (!G) return '';
+  const P = c.P, cls = G.season_class;
+  const words = cls ? `<span style="color:${P[SEASON_TONE[cls]] || P.texte}">${c.t(`pl_season_${cls}`)}</span>` : `<span>${c.t('pl_season_none')}</span>`;
+  const depth = num(G.depth_m) ? c.t('pl_depth', { d: c.fmt(G.depth_m, 1) }) : num(G.level_m) ? c.t('pl_level', { l: c.fmt(G.level_m, 1) }) : '';
+  let s = title(c, 'vagues', c.t('pl_groundwater'), "Hub'Eau") + `<div class="ligne2">${words}<span class="ecart">${depth}</span></div>`;
+  if (cls) s += seasonGauge(c, G.season_share_below, w);
+  // A well named in words ("NÎMES COURBESSAC (PIEZO)") keeps its name; one named by a code ("PZ1", "B-FC01BIS"), its commune.
+  const named = String(G.name || '').replace(/\s*\(piezo\)\s*/i, '').trim();
+  const name = /\s/.test(named) ? titleCase(named) : G.commune || named;
+  const when = num(G.observed_utc) ? c.t('pl_measured_on', { d: dateWords(c, G.observed_utc) }) : '';
+  const rank = cls && num(G.season_share_below) && G.first_year ? c.t('pl_share', { p: Math.round(G.season_share_below * 100), y: esc(G.first_year) }) : '';
+  s += `<div class="note">${[`${esc(name)}${when ? `, ${when}` : ''}`, rank].filter(Boolean).join(' · ')}</div>`;
+  return s;
+}
+const dateWords = (c, ts) => new Intl.DateTimeFormat(c.lang, { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(c.local(ts));
+
+// One row of the Risks view: what Géorisques says at the position first, then for the commune.
+function riskRow(c, r, R) {
+  const P = c.P, at = r.at_place || {}, inC = r.in_commune || {};
+  const here = at.status === 'existing' || at.status === 'concerned';
+  let text, tone;
+  if (r.id === 'earthquake' && num(R.seismic_zone?.zone)) {
+    const z = R.seismic_zone.zone;
+    text = c.t('pl_zone', { w: c.t(`pl_zone_${z}`), n: z }); tone = SEISMIC_TONE[z];
+  } else if (r.id === 'radon' && num(R.radon_class)) {
+    text = c.t('pl_class', { w: c.t(`pl_radon_${R.radon_class}`), n: R.radon_class }); tone = RADON_TONE[R.radon_class];
+  } else if (here && at.level && inC.level && inC.level !== at.level) {
+    text = c.t('pl_here_commune', { a: c.t(`pl_lv_${at.level}`), b: c.t(`pl_lv_${inC.level}`) }); tone = LEVEL_TONE[at.level];
+  } else if (here && at.level) {
+    text = c.t('pl_lv_here', { a: c.t(`pl_lv_${at.level}`) }); tone = LEVEL_TONE[at.level];
+  } else if (here) {
+    text = c.t('pl_at_place'); tone = 'orange';
+  } else {
+    text = c.t('pl_in_commune'); tone = null;
+  }
+  if (r.id === 'industrial_sites' && R.industrial_sites && num(R.industrial_sites.total)) {
+    const S = R.industrial_sites, n = (S.seveso_high || 0) + (S.seveso_low || 0);
+    text += ` (${c.t(n ? 'pl_sites_seveso' : 'pl_sites', { n: S.total, r: c.fmt(S.radius_km), s: n })})`;
+    if (S.seveso_high) tone = 'orange';
+  }
+  const g = RISK_GLYPH[r.id] || 'danger';
+  return { here, html: `<div class="risque">${glyph(g, 16, P.t3, 2.1)}<b>${c.t(`rk_${r.id}`)}</b><span style="color:${tone ? P[tone] : P.t3}">${text}</span></div>` };
+}
+
+function riskList(c, R, kind) {
+  const rows = (R[kind] || []).map((r) => riskRow(c, r, R));
+  if (!rows.length) return '';
+  // At the position first, then the commune; each in Géorisques' order.
+  const html = [...rows.filter((x) => x.here), ...rows.filter((x) => !x.here)].map((x) => x.html).join('');
+  return title(c, kind === 'natural' ? 'montagne' : 'danger', c.t(`pl_${kind}`), kind === 'natural' ? 'Géorisques' : '') + html;
+}
+
+function pagePlace(c) {
+  const p = c.place, views = placeViews(p);
+  c.placeViews = views;
+  if (!views.length) return `<div class="vide">${c.placeError ? c.t('error') : c.t('loading')}</div>`;
+  const view = views.includes(c.placeView) ? c.placeView : views[0];
+  const chips = placeChips(c, views, view);
+  const names = [];
+  if (c.data?.warnings && placeHasWater(p.water)) names.push('Vigicrues');
+  if (placeHasWater(p.water)) names.push("Hub'Eau (OFB, BRGM)");
+  if (placeHasRisks(p.risks)) names.push('Géorisques (BRGM)');
+  const credit = foot(c, names);
+  const half = Math.floor((c.W - 28) / 2);
+  if (view === 'water') {
+    const W = p.water;
+    const river = (w) => riverBlock(c, W, w), well = (w) => wellBlock(c, W, w);
+    if (c.wide) return `<div class="pile" style="gap:12px">${chips}<div class="duo" style="grid-template-columns:${half}px ${half}px;align-items:start;gap:28px"><div>${river(half)}</div><div>${well(half)}</div></div></div>${credit}`;
+    const a = river(c.W), b = well(c.W);
+    return `<div class="pile" style="gap:12px">${chips}${a}${a && b ? sep('4px 0') : ''}${b}</div>${credit}`;
+  }
+  const R = p.risks;
+  const nat = riskList(c, R, 'natural'), tech = riskList(c, R, 'technological');
+  const link = typeof R.report_url === 'string' && R.report_url.startsWith('https://www.georisques.gouv.fr/')
+    ? `<a class="lien" href="${esc(R.report_url)}" target="_blank" rel="noopener noreferrer">${glyph('lien', 15, c.P.t2, 2.2)}${c.t('pl_report')}</a>` : '';
+  if (c.wide) return `<div class="pile" style="gap:12px">${chips}<div class="duo" style="grid-template-columns:${half}px ${half}px;align-items:start;gap:28px"><div>${nat}</div><div>${tech}${link ? `<div style="height:14px"></div>${link}` : ''}</div></div></div>${credit}`;
+  return `<div class="pile" style="gap:12px">${chips}${nat}${nat && tech ? sep('2px 0') : ''}${tech}${link}</div>${credit}`;
+}
+
 // Which pages have something to show for this place (a page without data is not shown, even ticked).
 function availablePages(c, wanted) {
   const pt = c.point, d = c.data;
@@ -2448,6 +2671,7 @@ function availablePages(c, wanted) {
     details: !!(pt?.short_term?.steps?.length || pt?.probabilities?.short_range?.windows?.length ||
       (c.inFrance && (nowcastFirst(c) !== null || currentHours(c).length >= 12))),
     alerts: true,
+    place: c.inFrance && c.placeAvailable !== false && placeViews(c.place).length > 0,
     sea: !!(d?.tides || (d?.spot && d?.activities)) || beachesOf(c.config).length > 0,
     mountain: stationsOf(c.config).length > 0,
     normal: c.normals?.status === 'available',
@@ -2455,7 +2679,7 @@ function availablePages(c, wanted) {
   };
   return wanted.filter((p) => has[p]);
 }
-const PAGE_RENDER = { home: pageHome, details: pageDetails, alerts: pageAlerts, sea: pageSea, map: pageMap, mountain: pageMountain, normal: pageNormal };
+const PAGE_RENDER = { home: pageHome, details: pageDetails, alerts: pageAlerts, place: pagePlace, sea: pageSea, map: pageMap, mountain: pageMountain, normal: pageNormal };
 
 // ------------------------------------------------------------------------------------------------------------------- style
 // The home and Details pages (`.pile`) set their own line height: Home Assistant gives its text 1.6, which made their blocks
@@ -2524,6 +2748,16 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .ligne2 .ecart{margin-left:auto}
 .t2{color:var(--vc-t2)} .t3{color:var(--vc-t3)} .b{font-weight:700}
 .vide{color:var(--vc-t2);font-size:14px;padding:8px 0}
+.vues{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.glisse{font-size:12px;color:var(--vc-t4);white-space:nowrap}
+.riv{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:10px;row-gap:2px;margin:0 0 8px;min-width:0}
+.riv .haut{font-size:24px;line-height:1.1}
+.riv .debit{font-size:15px;font-weight:700;color:var(--vc-t2)}
+.riv .tend{margin-left:auto;font-size:14px;font-weight:700;white-space:nowrap}
+.axe{display:flex;justify-content:space-between;font-size:11px;color:var(--vc-t4);margin:3px 0 6px}
+.risque{display:grid;grid-template-columns:18px minmax(0,1.15fr) minmax(0,1fr);align-items:center;column-gap:8px;padding:3px 0;font-size:14px;line-height:1.25}
+.risque b{color:var(--vc-texte)}
+.risque span{text-align:right;font-size:13px;font-weight:700}
 .pile{display:flex;flex-direction:column;min-width:0;line-height:normal}
 .duo{display:grid;gap:20px;align-items:center}
 .bloc{display:flex;flex-direction:column;gap:4px;min-width:0}
@@ -3686,6 +3920,27 @@ class VigieCard extends HTMLElement {
     this._flowEngine?.run(false); this._radarStop(); // nothing drawn nor played for a card that is not on the screen
   }
 
+  // The Place page (France only): the known risks of the place and the rivers and groundwater near it, asked like the card's data.
+  async _fetchPlace() {
+    if (!this._hass || !placeWanted(this._config, this._data) || this._askingPlace || this._placeOff) return;
+    const key = placeKey(this._config);
+    if (key !== this._pKey) { this._pKey = key; this._place = lastAnswer(key); this._pError = null; }
+    const msg = { type: 'vigie/card/place' };
+    if (this._config.entry_id) msg.entry_id = this._config.entry_id;
+    this._askingPlace = true;
+    try {
+      const data = await this._hass.callWS(msg);
+      keepAnswer(key, data);
+      if (key === this._pKey) { this._place = data; this._pError = null; }
+    } catch (err) {
+      if (key === this._pKey) this._pError = err?.code || 'error';
+      if (err?.code === 'unknown_command') this._placeOff = true; // an integration older than the page: not asked again
+    } finally {
+      this._askingPlace = false;
+    }
+    this._render();
+  }
+
   async _fetch() {
     if (!this._hass || !this._config) return;
     this._fetchMountain();
@@ -3713,6 +3968,7 @@ class VigieCard extends HTMLElement {
     // The spot of the data is the beach of the Sea page when none is chosen: asked once the data says which it is.
     const b = this._beachNow();
     if (b && (beachKey(this._config, b.id) !== this._bKey || (!this._beach && !this._bError))) this._fetchBeach();
+    this._fetchPlace(); // once the data says the place is in France
   }
 
   // Outside France, the home page shows the weather entity of the home chosen in the editor, with its days.
@@ -4600,6 +4856,8 @@ class VigieCard extends HTMLElement {
       root.addEventListener('click', (ev) => {
         const bt = ev.target.closest('[data-beach]');
         if (bt) { ev.stopPropagation(); this._beachIdx = Number(bt.dataset.beach) || 0; this._touched = Date.now(); this._fetchBeach(); this._render(); return; }
+        const pv = ev.target.closest('[data-pview]');
+        if (pv) { ev.stopPropagation(); this._placeView = pv.dataset.pview; this._touched = Date.now(); this._render(); return; }
         const st = ev.target.closest('[data-station]');
         if (st) { ev.stopPropagation(); this._station = Number(st.dataset.station) || 0; this._touched = Date.now(); this._fetchMountain(); this._render(); return; }
         const ma = ev.target.closest('[data-mact]');
@@ -4627,6 +4885,11 @@ class VigieCard extends HTMLElement {
         if (!s) return;
         const dx = ev.clientX - s.x, dy = ev.clientY - s.y;
         if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+        // The views of the Place page come before the pages: Water, then Risks, then the next page.
+        const views = this._page === 'place' ? this._placeViews || [] : [], v = views.indexOf(this._placeView || views[0]);
+        if (views.length > 1 && v + (dx < 0 ? 1 : -1) >= 0 && v + (dx < 0 ? 1 : -1) < views.length) {
+          this._placeView = views[v + (dx < 0 ? 1 : -1)]; this._touched = Date.now(); this._render(); return;
+        }
         const pages = this._visible || [], i = pages.indexOf(this._page);
         const next = pages[clamp(i + (dx < 0 ? 1 : -1), 0, pages.length - 1)];
         if (next && next !== this._page) this._go(next);
@@ -4649,6 +4912,11 @@ class VigieCard extends HTMLElement {
     c.mountainError = S ? this._mError : null;
     c.beach = Bn ? this._beach : null;
     c.beachError = Bn ? this._bError : null;
+    if (this._pKey !== placeKey(this._config)) { this._pKey = placeKey(this._config); this._place = lastAnswer(this._pKey); this._pError = null; }
+    c.place = this._place || null;
+    c.placeError = this._pError || null;
+    c.placeView = this._placeView || null;
+    c.placeAvailable = !this._placeOff;
     c.spots = this._mapData?.spots ? [...(this._spotNames || []), ...this._mapData.spots] : this._spotNames || null;
     c.keptReady = !!this._keptReady;
     c.keepError = this._keepError || null;
@@ -4699,6 +4967,7 @@ class VigieCard extends HTMLElement {
     let body = '';
     try {
       body = PAGE_RENDER[this._page](c) || '';
+      if (this._page === 'place') { this._placeViews = c.placeViews || []; if (!this._placeViews.includes(this._placeView)) this._placeView = this._placeViews[0] || null; }
     } catch (err) {
       console.error('Vigie card:', err);
       body = `<div class="vide">${c.t('error')}</div>`;

@@ -1,0 +1,346 @@
+{
+  "status": "available",
+  "lat": 43.8367,
+  "lon": 4.3601,
+  "rivers": [
+    {
+      "code": "Y351402001",
+      "name": "Le Vieux Vistre à Bernis",
+      "river": "Le Vieux Vistre",
+      "lat": 43.762719909,
+      "lon": 4.306220801,
+      "distance_km": 9.3,
+      "observed_utc": 1795950000,
+      "height_m": 0.998,
+      "flow_m3s": 8.95,
+      "trend": "steady",
+      "change_m": -0.015,
+      "change_hours": 6.0
+    },
+    {
+      "code": "Y351402101",
+      "name": "Le Petit Vistre ou Vistre de la Fontaine à Nîmes",
+      "river": "Petit Vistre ou Vistre de la Fontaine",
+      "lat": 43.803749755,
+      "lon": 4.378173141,
+      "distance_km": 3.9,
+      "observed_utc": 1795950000,
+      "height_m": 0.296,
+      "flow_m3s": null,
+      "trend": "steady",
+      "change_m": -0.014,
+      "change_hours": 6.0
+    },
+    {
+      "code": "Y351400501",
+      "name": "Le Vieux Vistre à Caissargues",
+      "river": "Le Vieux Vistre",
+      "lat": 43.800466055,
+      "lon": 4.377693211,
+      "distance_km": 4.3,
+      "observed_utc": 1795950000,
+      "height_m": 0.727,
+      "flow_m3s": null,
+      "trend": "steady",
+      "change_m": -0.012,
+      "change_hours": 6.0
+    },
+    {
+      "code": "Y350000201",
+      "name": "Le Vieux Vistre à Rodilhan [Pont de Car]",
+      "river": "Le Vieux Vistre",
+      "lat": 43.833274557,
+      "lon": 4.42273789,
+      "distance_km": 5.0,
+      "observed_utc": 1795950000,
+      "height_m": 0.343,
+      "flow_m3s": null,
+      "trend": "steady",
+      "change_m": -0.002,
+      "change_hours": 6.0
+    }
+  ],
+  "main": {
+    "code": "Y351402001",
+    "series": [
+      {
+        "t": 1795777200,
+        "height_m": 1.159,
+        "flow_m3s": 11.9
+      },
+      {
+        "t": 1795780800,
+        "height_m": 1.151,
+        "flow_m3s": 11.8
+      },
+      {
+        "t": 1795784400,
+        "height_m": 1.146,
+        "flow_m3s": 11.7
+      },
+      {
+        "t": 1795788000,
+        "height_m": 1.141,
+        "flow_m3s": 11.6
+      },
+      {
+        "t": 1795791600,
+        "height_m": 1.141,
+        "flow_m3s": 11.6
+      },
+      {
+        "t": 1795795200,
+        "height_m": 1.138,
+        "flow_m3s": 11.5
+      },
+      {
+        "t": 1795798800,
+        "height_m": 1.134,
+        "flow_m3s": 11.5
+      },
+      {
+        "t": 1795802400,
+        "height_m": 1.131,
+        "flow_m3s": 11.4
+      },
+      {
+        "t": 1795806000,
+        "height_m": 1.128,
+        "flow_m3s": 11.4
+      },
+      {
+        "t": 1795809600,
+        "height_m": 1.118,
+        "flow_m3s": 11.2
+      },
+      {
+        "t": 1795813200,
+        "height_m": 1.118,
+        "flow_m3s": 11.2
+      },
+      {
+        "t": 1795816800,
+        "height_m": 1.114,
+        "flow_m3s": 11.1
+      },
+      {
+        "t": 1795820400,
+        "height_m": 1.109,
+        "flow_m3s": 11.0
+      },
+      {
+        "t": 1795824000,
+        "height_m": 1.099,
+        "flow_m3s": 10.8
+      },
+      {
+        "t": 1795827600,
+        "height_m": 1.101,
+        "flow_m3s": 10.9
+      },
+      {
+        "t": 1795831200,
+        "height_m": 1.096,
+        "flow_m3s": 10.8
+      },
+      {
+        "t": 1795834800,
+        "height_m": 1.095,
+        "flow_m3s": 10.7
+      },
+      {
+        "t": 1795838400,
+        "height_m": 1.088,
+        "flow_m3s": 10.6
+      },
+      {
+        "t": 1795842000,
+        "height_m": 1.082,
+        "flow_m3s": 10.5
+      },
+      {
+        "t": 1795845600,
+        "height_m": 1.078,
+        "flow_m3s": 10.4
+      },
+      {
+        "t": 1795849200,
+        "height_m": 1.073,
+        "flow_m3s": 10.3
+      },
+      {
+        "t": 1795852800,
+        "height_m": 1.073,
+        "flow_m3s": 10.3
+      },
+      {
+        "t": 1795856400,
+        "height_m": 1.063,
+        "flow_m3s": 10.2
+      },
+      {
+        "t": 1795860000,
+        "height_m": 1.065,
+        "flow_m3s": 10.2
+      },
+      {
+        "t": 1795863600,
+        "height_m": 1.055,
+        "flow_m3s": 10.0
+      },
+      {
+        "t": 1795867200,
+        "height_m": 1.057,
+        "flow_m3s": 10.0
+      },
+      {
+        "t": 1795870800,
+        "height_m": 1.052,
+        "flow_m3s": 9.95
+      },
+      {
+        "t": 1795874400,
+        "height_m": 1.059,
+        "flow_m3s": 10.1
+      },
+      {
+        "t": 1795878000,
+        "height_m": 1.057,
+        "flow_m3s": 10.0
+      },
+      {
+        "t": 1795881600,
+        "height_m": 1.052,
+        "flow_m3s": 9.95
+      },
+      {
+        "t": 1795885200,
+        "height_m": 1.048,
+        "flow_m3s": 9.87
+      },
+      {
+        "t": 1795888800,
+        "height_m": 1.048,
+        "flow_m3s": 9.87
+      },
+      {
+        "t": 1795892400,
+        "height_m": 1.041,
+        "flow_m3s": 9.74
+      },
+      {
+        "t": 1795896000,
+        "height_m": 1.041,
+        "flow_m3s": 9.74
+      },
+      {
+        "t": 1795899600,
+        "height_m": 1.036,
+        "flow_m3s": 9.65
+      },
+      {
+        "t": 1795903200,
+        "height_m": 1.034,
+        "flow_m3s": 9.61
+      },
+      {
+        "t": 1795906800,
+        "height_m": 1.032,
+        "flow_m3s": 9.58
+      },
+      {
+        "t": 1795910400,
+        "height_m": 1.031,
+        "flow_m3s": 9.56
+      },
+      {
+        "t": 1795914000,
+        "height_m": 1.026,
+        "flow_m3s": 9.46
+      },
+      {
+        "t": 1795917600,
+        "height_m": 1.023,
+        "flow_m3s": 9.41
+      },
+      {
+        "t": 1795921200,
+        "height_m": 1.022,
+        "flow_m3s": 9.39
+      },
+      {
+        "t": 1795924800,
+        "height_m": 1.017,
+        "flow_m3s": 9.3
+      },
+      {
+        "t": 1795928400,
+        "height_m": 1.013,
+        "flow_m3s": 9.22
+      },
+      {
+        "t": 1795932000,
+        "height_m": 1.01,
+        "flow_m3s": 9.17
+      },
+      {
+        "t": 1795935600,
+        "height_m": 1.006,
+        "flow_m3s": 9.09
+      },
+      {
+        "t": 1795939200,
+        "height_m": 1.005,
+        "flow_m3s": 9.07
+      },
+      {
+        "t": 1795942800,
+        "height_m": 0.998,
+        "flow_m3s": 8.95
+      },
+      {
+        "t": 1795946400,
+        "height_m": 0.997,
+        "flow_m3s": 8.93
+      },
+      {
+        "t": 1795950000,
+        "height_m": 0.998,
+        "flow_m3s": 8.95
+      }
+    ],
+    "month": 11,
+    "month_mean_flow_m3s": 2.33,
+    "month_years": 45
+  },
+  "groundwater": {
+    "code_bss": "09652X0199/COURB2",
+    "name": "NÎMES COURBESSAC (PIEZO)",
+    "commune": "Nîmes",
+    "aquifer": "Alluvions anciennes de la Vistrenque et des Costières",
+    "lat": 43.852504286,
+    "lon": 4.409028296,
+    "distance_km": 4.3,
+    "observed_utc": 1793714400,
+    "level_m": 46.81,
+    "depth_m": 6.93,
+    "season_class": "very_high",
+    "season_share_below": 0.92,
+    "season_low_m": 43.21,
+    "season_median_m": 43.95,
+    "season_high_m": 46.54,
+    "season_min_m": 42.48,
+    "season_max_m": 50.09,
+    "season_years": 45,
+    "first_year": "1981",
+    "last_year": "2025"
+  },
+  "derived": [
+    "rivers.trend",
+    "main.month_mean_flow_m3s",
+    "groundwater.season_class"
+  ],
+  "stale": false,
+  "note": "Raw readings of the stations, as Hub'Eau publishes them; the official flood warnings are Vigicrues' (/v1/vigilances).",
+  "attribution": "Source: Hub'Eau, API Hydrométrie (https://hubeau.eaufrance.fr, OFB and BRGM, Licence Ouverte), raw heights and flows of the stations of the flood forecasting services (SCHAPI, PHyC), dated as in the answer (observed_utc); the trend and the month mean are calculated by Vigie | Source: Hub'Eau, API Piézométrie (https://hubeau.eaufrance.fr, OFB and BRGM, ADES, Licence Ouverte), levels of the groundwater wells, dated as in the answer (observed_utc); the level of the season is calculated by Vigie"
+}

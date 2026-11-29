@@ -14,6 +14,9 @@ card's demand, and kept for 30 minutes.
 - ``vigie/card/mountain``: a station of the Mountain page (``lat``, ``lon``, ``top_m``, and ``base_m``, the altitude of the model's
   cell when it is left out): the weather at its top and at its base, and its avalanche bulletin, read when the card asks and
   kept for 10 minutes.
+- ``vigie/card/place``: the Place page (ADR 0057 of the API): the known risks of the place of the entry (Géorisques, read once a
+  day) and the rivers and groundwater near it (Hub'Eau, every 15 minutes), read when the card asks. France only: elsewhere both
+  parts say `outside_coverage`.
 - ``vigie/card/map``: every spot of the Map page, with the verdict of each activity and the figures of its hour, kept for 30
   minutes (ADR 0048).
 - ``vigie/card/places``: the places of the French coast (ports, slipways, anchorages, dive and bathing sites) for the Map
@@ -64,6 +67,7 @@ def async_register_commands(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_spots)
     websocket_api.async_register_command(hass, ws_beach)
     websocket_api.async_register_command(hass, ws_mountain)
+    websocket_api.async_register_command(hass, ws_place)
     websocket_api.async_register_command(hass, ws_map)
     websocket_api.async_register_command(hass, ws_places)
     websocket_api.async_register_command(hass, ws_basemap)
@@ -153,6 +157,18 @@ async def ws_mountain(hass: HomeAssistant, connection: websocket_api.ActiveConne
 
 
 NO_WEATHER = "No Vigie entry with the option Weather and card"
+
+
+@websocket_api.websocket_command({vol.Required("type"): "vigie/card/place", vol.Optional("entry_id"): str})
+@websocket_api.async_response
+async def ws_place(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """The Place page of an entry: the known risks of its place and the rivers and groundwater near it (its instance, its cache)."""
+    entry = _entry(hass, msg.get("entry_id"))
+    if entry is None or not _with_weather(entry):
+        connection.send_error(msg["id"], "not_found", NO_WEATHER)
+        return
+    place = await entry.runtime_data.weather.async_place()  # type: ignore[union-attr]
+    connection.send_result(msg["id"], {"language": hass.config.language, **place})
 
 
 @websocket_api.websocket_command({vol.Required("type"): "vigie/card/map", vol.Optional("entry_id"): str})

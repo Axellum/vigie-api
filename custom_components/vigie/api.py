@@ -14,6 +14,7 @@ from .const import (
     IMAGE_MAX_BYTES,
     IMAGE_PIECE_BYTES,
     IMAGE_TIMEOUT_S,
+    PLACE_TIMEOUT_S,
     POINT_DEVICE_TYPE,
     POINTS_TIMEOUT_S,
     PREALERT_TIMEOUT_S,
@@ -51,6 +52,9 @@ BASEMAP_PATH = "/data/basemap"  # the website's, beside the API on the public se
 # The card's Map page: every spot at once, its verdicts (the best of the next 24 hours) and the figures of the hour.
 ACTIVITIES_OVERVIEW_PATH = "/v1/activities/overview"
 SURF_OVERVIEW_PATH = "/v1/surf/overview"
+# The card's Place page (ADR 0057): the known risks of the place, and the rivers and groundwater near it.
+RISKS_PATH = "/v1/risks/place"
+WATER_PATH = "/v1/water/levels"
 
 # Decimals of the position sent to the API: about one metre. The stream rounds a followed point to four.
 POSITION_DECIMALS = 5
@@ -315,6 +319,15 @@ class VigieClient:
         massif, and the nearest snow station that measured). An instance older than this route answers 404."""
         params = {**self._position(lat, lon), "base_m": str(base_m), "top_m": str(top_m)}
         return await self._get_json(SNOW_DEPTH_PATH, params, WEATHER_TIMEOUT_S)
+
+    async def place_risks(self, lat: float, lon: float) -> Any:
+        """``GET /v1/risks/place``: the known risks of a place in France (Géorisques). An instance older than this route answers 404."""
+        return await self._get_json(RISKS_PATH, self._position(lat, lon), PLACE_TIMEOUT_S)
+
+    async def water_levels(self, lat: float, lon: float) -> Any:
+        """``GET /v1/water/levels``: the rivers and groundwater near a place in France (Hub'Eau). An instance older than this
+        route answers 404."""
+        return await self._get_json(WATER_PATH, self._position(lat, lon), PLACE_TIMEOUT_S)
 
     def stream_url(self) -> str:
         """The WebSocket address of the push stream."""
