@@ -102,6 +102,7 @@ from app.collectors.meteofrance_radar import MeteoFranceRadarCollector, overseas
 from app.collectors.meteofrance_radar import tile_path as radar_tile_path
 from app.collectors.meteofrance_rain_field import MeteoFranceRainFieldCollector, rain_field_key_from_env
 from app.collectors.meteofrance_shortterm import MeteoFranceShortTermCollector
+from app.collectors.meteofrance_snow import MeteoFranceNivoCollector, MeteoFranceSnowModelCollector
 from app.collectors.meteofrance_station_daily import MeteoFranceStationDailyCollector
 from app.collectors.meteofrance_uv import MeteoFranceUvCollector, meteofrance_uv_key_from_env
 from app.collectors.meteofrance_weather import (
@@ -436,6 +437,8 @@ class AggregatorService:
         meteofrance_ensemble: Optional[MeteoFranceEnsembleCollector] = None,
         meteofrance_station_daily: Optional[MeteoFranceStationDailyCollector] = None,
         meteofrance_forests: Optional[MeteoFranceForestsCollector] = None,
+        meteofrance_snow_model: Optional[MeteoFranceSnowModelCollector] = None,
+        meteofrance_nivo: Optional[MeteoFranceNivoCollector] = None,
         vigicrues: Optional[VigicruesCollector] = None,
         vigieau: Optional[VigiEauCollector] = None,
         slf_avalanche: Optional[SLFAvalancheCollector] = None,
@@ -668,6 +671,10 @@ class AggregatorService:
         if meteofrance_forests is None and gateway_url is not None:
             meteofrance_forests = MeteoFranceForestsCollector(gateway_url)
         self.meteofrance_forests = meteofrance_forests
+        # The snow on the ground (ADR 0053): two open files of Météo-France on data.gouv.fr, no key, no gateway. They feed
+        # `GET /v1/snow/depth` only, and are asked when a client asks.
+        self.meteofrance_snow_model = meteofrance_snow_model or MeteoFranceSnowModelCollector()
+        self.meteofrance_nivo = meteofrance_nivo or MeteoFranceNivoCollector()
         self.vigicrues = vigicrues or VigicruesCollector()
         self.vigieau = vigieau or VigiEauCollector()
         self.slf_avalanche = slf_avalanche or SLFAvalancheCollector()
@@ -949,6 +956,8 @@ class AggregatorService:
             collectors.append(self.meteofrance_station_daily)
         if self.meteofrance_forests is not None:
             collectors.append(self.meteofrance_forests)
+        collectors.append(self.meteofrance_snow_model)
+        collectors.append(self.meteofrance_nivo)
         if self.towns_weather.collector is not None:
             collectors.append(self.towns_weather.collector)
         return [c for c in collectors if c not in off]

@@ -19,6 +19,7 @@ here must match one of the prefixes that test knows.
 | `points_basque_2026-11-28.json` | `GET /v1/points?at=…&hours=40&days=4` (five cells of the weather grid: Biarritz, Bayonne, Anglet, Saint-Jean-de-Luz, Dax) | 2026-11-28 at 15:49 UTC |
 | `windfield_2026-11-28.json`, `seabuoys_2026-11-28.json` | `GET /v1/wind/field`, `GET /v1/sea/buoys` | 2026-11-28 at 16:20 UTC: the three grids of the forecast wind of 16 UTC (run of 12 UTC) and the ten buoys of Météo-France, for the wind layers of the Map page of the card |
 | `radar_france_2026-11-28.json` | `GET /v1/radar/france` | 2026-11-28 at 16:55 UTC: the last 3 hours of the Météo-France radar images over France and their legend, for the rain radar of the Map page of the card |
+| `snow_chamonix_2026-11-29.json` | `GET /v1/snow/depth` (Chamonix, 1,350 to 2,400 m) | Worked out by this repository's service from the two files of Météo-France read on 2026-11-29 at 08:41 UTC (the snow model of 2026-11-28 and the snow stations), at 09:00 UTC: not recorded from a running instance, the route being new |
 | `earthquakes_biarritz_2026-11-22.json` | `GET /v1/earthquakes` (300 km, magnitude 4.5, 24 h: what the integration asks) | 2026-11-22 around 18:28 UTC, Biarritz: none that day |
 
 The places are public places (a city centre, a beach), never the home of anyone. The tests that read the weather freeze the clock

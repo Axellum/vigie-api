@@ -420,6 +420,22 @@ CREDITS: dict[str, Credit] = {
             "ours",
         ),
         Credit(
+            "meteofrance_snow_model",
+            "Météo-France (Modèle de Simulation Nivologique), snow on the ground of the massifs",
+            "Source: Météo-France, données de modèle de simulation nivologique (https://www.data.gouv.fr/datasets/68243ea47db32bb739936ef7, "
+            "Licence Ouverte 2.0), the depth of the day given (model_date), flat ground; the massif of a position and a depth between two "
+            "levels of the model are worked out by Vigie; a model, not a measure",
+            "ours",
+        ),
+        Credit(
+            "meteofrance_nivo",
+            "Météo-France (réseau nivo-météorologique), measures of the snow stations",
+            "Source: Météo-France, archive réseau nivo-météorologique (https://www.data.gouv.fr/datasets/68aeced879316c333d564f95, "
+            "Licence Ouverte 2.0), measures of the stations run with partners for the watch of the snowpack, dated as in the answer "
+            "(observed_utc); the choice of the station and its distance are calculated by Vigie",
+            "ours",
+        ),
+        Credit(
             "meteofrance_uv",
             "Météo-France (PHEALTH), daily UV index",
             "Source: Météo-France, indice UV quotidien du modèle PHEALTH (https://portail-api.meteofrance.fr); "
