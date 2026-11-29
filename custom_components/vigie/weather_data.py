@@ -564,7 +564,7 @@ def mountain_snow(answer: Any) -> dict[str, Any] | None:
 # --------------------------------------------------------------------------------------------------------------- beaches
 # What the Sea page draws of a beach. The spot: its place, its facing and bottom (the coast of the baïnes), its lifeguards.
 _SPOT_KEEP = ("id", "name", "place", "lat", "lon", "facing_deg", "bottom", "beach_surface", "lifeguarded")
-_SEA_HOUR_KEEP = ("time_utc", "daylight", "waves", "swell", "secondary_swell", "wind_wave_height_m", "wind", "tide")
+_SEA_HOUR_KEEP = ("time_utc", "daylight", "waves", "swell", "wind", "tide")
 _FORECAST_KEEP = ("generated_utc", "swell_model", "stale", "attribution")
 _ACTIVITY_KEEP = ("id", "available", "verdict", "reason", "best_slot")
 _ACTIVITY_HOUR_KEEP = ("time_utc", "daylight", "verdict", "reason")
@@ -583,8 +583,7 @@ def _in_window(time_utc: Any, now_utc: int) -> bool:
 
 def beach_forecast(answer: Any, now_utc: int) -> dict[str, Any] | None:
     """What the Sea page draws of an answer of ``/v1/surf/spots/{spot}``: the spot, and its hours from the one under way to
-    ``BEACH_HOURS`` ahead (waves, primary and secondary swell, wind sea, wind and how it blows to the shore, tide), without the
-    ratings of the surf page."""
+    ``BEACH_HOURS`` ahead (waves, swell, wind and how it blows to the shore, tide), without the ratings of the surf page."""
     if not isinstance(answer, dict) or not isinstance(answer.get("hours"), list):
         return None
     return {
