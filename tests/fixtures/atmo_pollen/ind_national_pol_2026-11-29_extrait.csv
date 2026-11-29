@@ -1,0 +1,16 @@
+FID,date_maj,code_qual,source,lib_zone,code_aul,code_boul,code_oliv,code_gram,code_arm,code_ambr,conc_aul,conc_boul,conc_oliv,conc_gram,conc_arm,conc_ambr,alerte,date_ech,code_zone
+ind_national_pol.fid-62700d67_1a226fae019_-502c,2026-11-29T12:00:04.533,1,Airparif,Paris,1,1,1,1,1,1,0,0,0,0,0,0,false,2026-12-01,75056
+ind_national_pol.fid-62700d67_1a226fae019_-45b8,2026-11-28T16:11:04.378,1,Atmo Auvergne-Rhône-Alpes,Chamonix-Mont-Blanc,1,1,1,1,1,1,0,0,0,0,0,0,false,2026-11-30,74056
+ind_national_pol.fid-62700d67_1a226fae019_-2716,2026-11-29T12:00:04.533,1,Airparif,Paris,1,1,1,1,1,1,0,0,0,0,0,0,false,2026-11-30,75056
+ind_national_pol.fid-62700d67_1a226fae019_-1ef4,2026-11-28T16:09:04.767,1,Qualitair Corse,Ajaccio,1,1,1,1,1,1,0,0,0,0,0,0,false,2026-11-30,2A004
+ind_national_pol.fid-62700d67_1a226fae019_-b44,2026-11-28T16:10:04.096,1,Air Breizh,Brest,1,1,1,1,1,1,0,0,0,0,0,0,false,2026-11-30,29019
+ind_national_pol.fid-62700d67_1a226fae019_1045,2026-11-28T16:06:06.665,1,Atmo Nouvelle-Aquitaine,Anglet,1,1,1,1,1,1,0,0,0,0,0,0,false,2026-11-30,64024
+ind_national_pol.fid-62700d67_1a226fae019_1052,2026-11-28T16:06:06.665,1,Atmo Nouvelle-Aquitaine,Bayonne,1,1,1,1,1,1,0,0,0,0,0,0,false,2026-11-30,64102
+ind_national_pol.fid-62700d67_1a226fae019_1071,2026-11-28T16:06:06.665,1,Atmo Nouvelle-Aquitaine,Biarritz,1,1,1,1,1,1,0,0,0,0,0,0,false,2026-11-30,64122
+ind_national_pol.fid-62700d67_1a226fae019_5edb,2026-11-28T16:06:06.665,1,Atmo Nouvelle-Aquitaine,Anglet,1,1,1,1,1,1,0,0,0,0,0,0,false,2026-11-29,64024
+ind_national_pol.fid-62700d67_1a226fae019_5ee8,2026-11-28T16:06:06.665,1,Atmo Nouvelle-Aquitaine,Bayonne,1,1,1,1,1,1,0,0,0,0,0,0,false,2026-11-29,64102
+ind_national_pol.fid-62700d67_1a226fae019_5f07,2026-11-28T16:06:06.665,1,Atmo Nouvelle-Aquitaine,Biarritz,1,1,1,1,1,1,0,0,0,0,0,0,false,2026-11-29,64122
+ind_national_pol.fid-62700d67_1a226fef71f_-7792,2026-11-28T16:09:04.767,1,Qualitair Corse,Ajaccio,1,1,1,1,1,1,0,0,0,0,0,0,false,2026-11-29,2A004
+ind_national_pol.fid-62700d67_1a226fef71f_-6f74,2026-11-28T16:10:04.096,1,Air Breizh,Brest,1,1,1,1,1,1,0,0,0,0,0,0,false,2026-11-29,29019
+ind_national_pol.fid-62700d67_1a226fef71f_-64e9,2026-11-28T16:11:04.378,1,Atmo Auvergne-Rhône-Alpes,Chamonix-Mont-Blanc,1,1,1,1,1,1,0,0,0,0,0,0,false,2026-11-29,74056
+ind_national_pol.fid-62700d67_1a226fef71f_-53c3,2026-11-29T12:00:04.533,1,Airparif,Paris,1,1,1,1,1,1,0,0,0,0,0,0,false,2026-11-29,75056

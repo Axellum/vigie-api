@@ -31,6 +31,8 @@ SPOTS = "spots_2026-11-22.json"
 SPOT = "biarritz-plage-des-corsaires"
 ACTIVITIES = f"activities_{SPOT}_2026-11-22.json"
 FOREST_FIRE = "forestfire_biarritz_2026-11-22.json"
+POLLEN_INDEX = "pollenindex_biarritz_2026-11-29.json"
+SOIL_MOISTURE = "soilmoisture_biarritz_2026-11-29.json"
 
 
 def recorded(name: str) -> Any:
@@ -95,6 +97,10 @@ def mock_instance(aioclient_mock: AiohttpClientMocker) -> Callable[..., None]:
         activities: Any = None,
         forest_fire: Any = None,
         forest_fire_status: int = 200,
+        pollen_index: Any = None,
+        pollen_index_status: int = 200,
+        soil_moisture: Any = None,
+        soil_moisture_status: int = 200,
     ) -> None:
         aioclient_mock.clear_requests()
         aioclient_mock.get(f"{URL}/v1/health", json=HEALTH_NO_PUSH if health is None else health)
@@ -109,6 +115,12 @@ def mock_instance(aioclient_mock: AiohttpClientMocker) -> Callable[..., None]:
         aioclient_mock.get(f"{URL}/v1/surf/spots", json=recorded(SPOTS) if spots is None else spots)
         aioclient_mock.get(f"{URL}/v1/activities/{SPOT}", json=recorded(ACTIVITIES) if activities is None else activities)
         aioclient_mock.get(f"{URL}/v1/forest-fire", json=recorded(FOREST_FIRE) if forest_fire is None else forest_fire, status=forest_fire_status)
+        aioclient_mock.get(
+            f"{URL}/v1/pollen-index", json=recorded(POLLEN_INDEX) if pollen_index is None else pollen_index, status=pollen_index_status
+        )
+        aioclient_mock.get(
+            f"{URL}/v1/soil-moisture", json=recorded(SOIL_MOISTURE) if soil_moisture is None else soil_moisture, status=soil_moisture_status
+        )
 
     return mock
 

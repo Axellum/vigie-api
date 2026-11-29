@@ -42,6 +42,8 @@ RADAR_PATH = "/v1/radar"
 SPOTS_PATH = "/v1/surf/spots"
 ACTIVITIES_PATH = "/v1/activities"
 FOREST_FIRE_PATH = "/v1/forest-fire"
+POLLEN_INDEX_PATH = "/v1/pollen-index"
+SOIL_MOISTURE_PATH = "/v1/soil-moisture"
 # The stations of the card's Mountain page: their avalanche bulletin.
 AVALANCHES_PATH = "/v1/avalanches"
 # The snow on the ground of a station of the Mountain page, from its base to its top (ADR 0053).
@@ -309,6 +311,18 @@ class VigieClient:
 
         An instance older than this route answers 404 (``VigieNotFoundError``)."""
         return await self._get_json(FOREST_FIRE_PATH, self._position(lat, lon), WEATHER_TIMEOUT_S)
+
+    async def pollen_index(self, lat: float, lon: float) -> Any:
+        """``GET /v1/pollen-index``: the pollen index of the commune of a point (Atmo France, metropolitan France and Corsica).
+
+        An instance older than this route answers 404 (``VigieNotFoundError``)."""
+        return await self._get_json(POLLEN_INDEX_PATH, self._position(lat, lon), WEATHER_TIMEOUT_S)
+
+    async def soil_moisture(self, lat: float, lon: float) -> Any:
+        """``GET /v1/soil-moisture``: the moisture of the soil at the cell of a point (Météo-France SIM2, metropolitan France).
+
+        An instance older than this route answers 404 (``VigieNotFoundError``)."""
+        return await self._get_json(SOIL_MOISTURE_PATH, self._position(lat, lon), WEATHER_TIMEOUT_S)
 
     async def avalanches(self, lat: float, lon: float) -> Any:
         """``GET /v1/avalanches`` at a point: the official bulletins in force there (an instance older than this route answers 404)."""

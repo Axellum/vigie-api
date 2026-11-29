@@ -203,6 +203,14 @@ const TEXT = {
     pollen_note: 'Pic du jour en grains par m³ d’air, prévision du modèle européen CAMS, pas un comptage.',
     species_alder: 'aulne', species_birch: 'bouleau', species_grass: 'graminées', species_mugwort: 'armoise', species_olive: 'olivier',
     species_ragweed: 'ambroisie',
+    pollen_word: ['', 'très faible', 'faible', 'modéré', 'élevé', 'très élevé', 'extrêmement élevé'], today: 'aujourd’hui',
+    pollen_atmo_note: 'Indice d’Atmo France pour la commune ({n}), sur {d} jours.',
+    soil: 'Sols', soil_note: 'Humidité du sol sur 10 jours, comparée aux années 1991-2020 (Météo-France, maille de 8 km).',
+    soil_class: { extremely_dry: 'Extrêmement sec', very_dry: 'Très sec', moderately_dry: 'Modérément sec', normal: 'Autour de la normale',
+      moderately_wet: 'Modérément humide', very_wet: 'Très humide', extremely_wet: 'Extrêmement humide' },
+    soil_dry: 'sec', soil_normal: 'normal', soil_wet: 'humide',
+    soil_back_dry: 'Un sol aussi sec revient {p} en cette saison.', soil_back_wet: 'Un sol aussi humide revient {p} en cette saison.',
+    soil_period: ['moins d’une année sur 25', 'une année sur 10 à 25', 'une année sur 5 à 10'],
     fire: 'Feux de forêt', fire_word: ['', 'faible', 'modéré', 'élevé', 'très élevé'], fire_pill: 'Feux de forêt · danger {w}',
     fire_note: 'Météo des forêts : un danger pour tout le département, publié de juin à septembre.', dept: 'Département : {n}',
     dir_from: ['du nord', 'du nord-est', 'd’est', 'du sud-est', 'du sud', 'du sud-ouest', 'd’ouest', 'du nord-ouest'],
@@ -350,6 +358,14 @@ const TEXT = {
     pollen_note: 'Peak of the day in grains per m³ of air, a forecast of the European CAMS model, not a count.',
     species_alder: 'alder', species_birch: 'birch', species_grass: 'grass', species_mugwort: 'mugwort', species_olive: 'olive',
     species_ragweed: 'ragweed',
+    pollen_word: ['', 'very low', 'low', 'moderate', 'high', 'very high', 'extremely high'], today: 'today',
+    pollen_atmo_note: 'Atmo France index for the commune ({n}), over {d} days.',
+    soil: 'Soil', soil_note: 'Moisture of the soil over 10 days, compared with the years 1991-2020 (Météo-France, 8 km grid).',
+    soil_class: { extremely_dry: 'Extremely dry', very_dry: 'Very dry', moderately_dry: 'Moderately dry', normal: 'Around normal',
+      moderately_wet: 'Moderately wet', very_wet: 'Very wet', extremely_wet: 'Extremely wet' },
+    soil_dry: 'dry', soil_normal: 'normal', soil_wet: 'wet',
+    soil_back_dry: 'A soil this dry comes back {p} at this time of year.', soil_back_wet: 'A soil this wet comes back {p} at this time of year.',
+    soil_period: ['less than one year in 25', 'one year in 10 to 25', 'one year in 5 to 10'],
     fire: 'Forest fires', fire_word: ['', 'low', 'moderate', 'high', 'very high'], fire_pill: 'Forest fires · {w} danger',
     fire_note: 'Météo des forêts: a danger for the whole department, published from June to September.', dept: 'Department: {n}',
     dir_from: ['from the north', 'from the north-east', 'from the east', 'from the south-east', 'from the south', 'from the south-west', 'from the west', 'from the north-west'],
@@ -688,7 +704,7 @@ const ACTIVITY_GLYPH = { surf: 'planche', kite: 'cerfVolant', boat: 'voilier', s
 const PAGE_GLYPH = { home: 'accueil', details: 'horloge', alerts: 'danger', place: 'lieu', sea: 'vagues', map: 'carte', mountain: 'montagne', normal: 'jauge' };
 
 // The providers named in the credits the data give, in the order of the list: the pages say who the values are from.
-const PROVIDERS = ['Météo-France', 'Vigicrues', 'VigiEau', 'MeteoAlarm', 'Open-Meteo', 'Copernicus', 'SLF', 'Avalanche.report', 'EOT20', 'OpenStreetMap', 'USGS', 'EMSC', 'NOAA', 'ECMWF', 'DWD', "Hub'Eau", 'Géorisques'];
+const PROVIDERS = ['Météo-France', 'Vigicrues', 'VigiEau', 'Atmo France', 'MeteoAlarm', 'Open-Meteo', 'Copernicus', 'SLF', 'Avalanche.report', 'EOT20', 'OpenStreetMap', 'USGS', 'EMSC', 'NOAA', 'ECMWF', 'DWD', "Hub'Eau", 'Géorisques'];
 function providers(...credits) {
   const text = credits.filter((c) => typeof c === 'string').join(' ');
   return PROVIDERS.filter((p) => text.includes(p));
@@ -885,6 +901,13 @@ const avalancheTone = (l) => (l <= 1 ? 'vert' : l === 2 ? 'jaune' : l === 3 ? 'o
 const fireTone = (l) => (l <= 1 ? 'vert' : l === 2 ? 'jaune' : l === 3 ? 'orange' : 'rouge');
 const TONE_RANK = { neutre: 0, vert: 0, jaune: 1, orange: 2, rouge: 3 };
 const POLLEN_SPECIES = ['alder', 'birch', 'grass', 'mugwort', 'olive', 'ragweed'];
+// The official index of Atmo France (metropolitan France and Corsica, ADR 0058 of the API): six levels, the colours of the site.
+const pollenTone = (l) => (l <= 2 ? 'vert' : l === 3 ? 'jaune' : l === 4 ? 'orange' : 'rouge');
+// Météo-France's seven classes of the standardized soil index, driest first: the colour, and the return period of the class.
+const SOIL = [
+  ['extremely_dry', 'rouge', 0], ['very_dry', 'orange', 1], ['moderately_dry', 'jaune', 2], ['normal', 'neutre', -1],
+  ['moderately_wet', 'pluieFaible', 2], ['very_wet', 'pluie', 1], ['extremely_wet', 'pluieForte', 0],
+];
 const AVALANCHE_ISSUER = { meteofrance_bra: 'Météo-France', slf_avalanche: 'SLF', euregio_avalanche: 'Avalanche.report' };
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const httpUrl = (u) => typeof u === 'string' && /^https?:\/\//.test(u);
@@ -900,6 +923,18 @@ const dateWord = (c, iso) => {
   return Number.isFinite(v) ? new Intl.DateTimeFormat(c.lang, { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(v)) : '';
 };
 
+// The index of Atmo France from today: its days, the highest, and the taxa of that day above "very low", the highest first.
+function pollenOfficial(c) {
+  const pi = c.data?.pollen_index;
+  if (!pi || pi.status !== 'available' || !Array.isArray(pi.days)) return null;
+  const today = c.dayKey(c.now);
+  const days = pi.days.filter((d) => d && typeof d.date === 'string' && d.date >= today && num(d.level) && d.level >= 1 && d.level <= 6).slice(0, 3);
+  if (!days.length) return null;
+  const top = days.reduce((a, d) => (d.level > a.level ? d : a), days[0]);
+  const taxa = Object.entries(top.taxa || {}).filter(([s, v]) => POLLEN_SPECIES.includes(s) && num(v?.level) && v.level >= 2 && v.level <= 6)
+    .sort((a, b) => b[1].level - a[1].level);
+  return { pi, days, top, taxa };
+}
 // The species whose peak reaches the threshold over the days from today, the highest first.
 function pollenPeaks(c, p) {
   const today = c.dayKey(c.now);
@@ -943,14 +978,30 @@ function seasonItems(c) {
       link: ['https://vigieau.gouv.fr', c.t('drought_link')],
     });
   }
+  const atmo = pollenOfficial(c);
+  if (atmo && atmo.top.level >= 2) {
+    const w = c.t('pollen_word')[atmo.top.level], lead = atmo.taxa[0] ? c.t(`species_${atmo.taxa[0][0]}`) : '';
+    out.push({
+      id: 'pollen', tone: pollenTone(atmo.top.level), glyph: 'fleur', name: c.t('pollen'), word: cap(w), pill: c.t('pollen_pill', { s: w }),
+      det: lead, atmo, note: c.t('pollen_atmo_note', { n: esc(atmo.pi.commune?.name || ''), d: atmo.days.length }), attribution: atmo.pi.attribution,
+    });
+  }
   const pollens = pt.air_quality?.pollens;
-  const pol = pollenPeaks(c, pollens);
+  const pol = atmo ? { peaks: [] } : pollenPeaks(c, pollens); // where Atmo answers, its index says it, not CAMS
   if (pol.peaks.length) {
     const top = pol.peaks[0], name = c.t(`species_${top.s}`);
     out.push({
       id: 'pollen', tone: 'neutre', glyph: 'fleur', name: c.t('pollen'), word: cap(name), pill: c.t('pollen_pill', { s: name }),
       det: c.t('pollen_det', { p: c.fmt(top.peak, 1) }), pollen: { peaks: pol.peaks.slice(0, 3), days: pol.days }, note: c.t('pollen_note'),
       attribution: pollens.attribution,
+    });
+  }
+  const sm = c.data?.soil_moisture, k = SOIL.find((x) => x[0] === sm?.sswi_class);
+  if (sm && sm.status === 'available' && k && k[0] !== 'normal') {
+    out.push({
+      id: 'soil', tone: ['rouge', 'orange', 'jaune'].includes(k[1]) ? k[1] : 'neutre', glyph: 'secheresse', name: c.t('soil'),
+      word: c.t('soil_class')[k[0]], pill: `${c.t('soil')} · ${c.t('soil_class')[k[0]].toLowerCase()}`, det: '', soil: k,
+      note: c.t('soil_note'), attribution: sm.attribution,
     });
   }
   const ff = c.data?.forest_fire;
@@ -1010,6 +1061,32 @@ function pollenDays(c, p, w) {
   });
   return s + '</svg>';
 }
+// Six boxes of the index, the level of the day full; then the level of each day and the taxa of the highest.
+function pollenScale(c, level, w) {
+  const gap = 4, n = 6, cw = (w - gap * (n - 1)) / n, h = 10;
+  let s = `<svg width="${w}" height="${h + 2}" viewBox="0 0 ${w} ${h + 2}" style="margin-top:6px" aria-hidden="true">`;
+  for (let i = 1; i <= n; i++) s += `<rect x="${r1((i - 1) * (cw + gap))}" y="1" width="${r1(cw)}" height="${h}" rx="${h / 2}" fill="${c.P[pollenTone(i)]}" opacity="${i === level ? 1 : 0.22}"/>`;
+  return s + '</svg>';
+}
+function pollenAtmo(c, o, w) {
+  let s = pollenScale(c, o.top.level, Math.min(w, 300)) + `<div class="chips" style="margin-top:8px">` + o.days.map((d) => {
+    const col = c.P[pollenTone(d.level)], when = dayWord(c, Date.parse(`${d.date}T12:00:00Z`) / 1000 - c.offset, false) || c.t('today');
+    return `<span class="chip" style="font-size:13px;border-color:${alpha(col, 0.65)};background:${alpha(col, 0.16)}">${cap(when)}${c.lang === 'fr' ? '&nbsp;: ' : ': '}<b>${c.t('pollen_word')[d.level]}</b></span>`;
+  }).join('') + `</div>`;
+  if (o.taxa.length) s += `<div class="t2" style="font-size:13px;margin-top:6px">${cap(o.taxa.slice(0, 3).map(([k, v]) => `${c.t(`species_${k}`)} ${c.t('pollen_word')[v.level]}`).join(', '))}</div>`;
+  return s;
+}
+// Météo-France's seven classes, the class of the day full, dry on the left; then how often a soil like this comes back.
+function soilScale(c, k, w) {
+  const gap = 3, n = SOIL.length, cw = (w - gap * (n - 1)) / n, h = 10;
+  const col = (tone) => (tone === 'neutre' ? c.P.t3 : c.P[tone]);
+  let s = `<svg width="${w}" height="${h + 16}" viewBox="0 0 ${w} ${h + 16}" style="margin-top:6px" aria-hidden="true">`;
+  SOIL.forEach((x, i) => { s += `<rect x="${r1(i * (cw + gap))}" y="1" width="${r1(cw)}" height="${h}" rx="${h / 2}" fill="${col(x[1])}" opacity="${x[0] === k[0] ? 1 : 0.22}"/>`; });
+  const label = (x, a, t) => `<text x="${r1(x)}" y="${h + 14}" font-size="11" font-weight="700" fill="${c.P.t3}" text-anchor="${a}">${t}</text>`;
+  s += label(0, 'start', c.t('soil_dry')) + label(w / 2, 'middle', c.t('soil_normal')) + label(w, 'end', c.t('soil_wet')) + '</svg>';
+  if (k[2] >= 0) s += `<div class="t2" style="font-size:13px;margin-top:5px">${c.t(k[0].endsWith('dry') ? 'soil_back_dry' : 'soil_back_wet', { p: c.t('soil_period')[k[2]] })}</div>`;
+  return s;
+}
 function fireDays(c, days) {
   return `<div class="chips" style="margin-top:8px">` + days.map((d) => {
     const col = c.P[fireTone(d.level)], when = d.ts !== null ? dayWord(c, d.ts, false) : '';
@@ -1022,6 +1099,8 @@ function seasonEntry(c, it, w) {
   let s = `<div class="frise-l" style="font-size:15px;margin-top:0">${glyph(it.glyph, 19, col, 2.2)}<span>${it.name}</span><span class="fin" style="font-weight:700;color:${col};font-size:14px">${it.word}</span></div>`;
   if (it.scale) s += dangerScale(c, it.scale, Math.min(w, 300));
   if (it.fire) s += fireDays(c, it.fire);
+  if (it.atmo) s += pollenAtmo(c, it.atmo, w);
+  if (it.soil) s += soilScale(c, it.soil, Math.min(w, 300));
   for (const l of (it.lines || []).filter(Boolean)) s += `<div class="t2" style="font-size:13px;margin-top:5px">${l}</div>`;
   for (const r of it.rows || []) s += `<div class="lig" style="padding:3px 0;font-size:13px"><b style="color:${c.P[r.tone]}">${r.a}</b>${r.b ? `<span>${r.b}</span>` : ''}${r.c ? `<span class="t3" style="margin-left:auto">${r.c}</span>` : ''}</div>`;
   if (it.pollen) s += pollenDays(c, it.pollen, Math.min(w, 420));

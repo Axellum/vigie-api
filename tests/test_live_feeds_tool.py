@@ -80,6 +80,8 @@ AVALANCHE_FIXTURES = Path(__file__).parent / "fixtures" / "avalanches"
 SNOW_FIXTURES = Path(__file__).parent / "fixtures" / "meteofrance_snow"
 GEORISQUES_FIXTURES = Path(__file__).parent / "fixtures" / "georisques"
 HUBEAU_FIXTURES = Path(__file__).parent / "fixtures" / "hubeau"
+SIM_FIXTURES = Path(__file__).parent / "fixtures" / "meteofrance_sim"
+POLLEN_FIXTURES = Path(__file__).parent / "fixtures" / "atmo_pollen"
 METNO_HEADERS = {
     "Expires": "Tue, 20 Oct 2026 12:00:00 GMT",
     "Date": "Tue, 20 Oct 2026 11:30:00 GMT",
@@ -221,9 +223,10 @@ def good_answers() -> dict[str, Callable[[httpx.Request], httpx.Response]]:
             200,
             content=(AVALANCHE_FIXTURES / "euregio_caaml_en.json").read_bytes(),
         ),
-        "meteofrance.s3.sbg.io.cloud.ovh.net": snow_host,
         "www.georisques.gouv.fr": georisques_host,
         "hubeau.eaufrance.fr": hubeau_host,
+        "meteofrance.s3.sbg.io.cloud.ovh.net": storage_host,
+        "data.atmo-france.org": lambda r: httpx.Response(200, content=(POLLEN_FIXTURES / "ind_national_pol_2026-11-29_extrait.csv").read_bytes()),
         "www.tsunami.gov": tsunami_host(),
         "www.nhc.noaa.gov": nhc_host(),
         FIRMS_HOST: firms_host()[0],
@@ -248,11 +251,14 @@ def ecmwf_answer(request: httpx.Request) -> httpx.Response:
     return httpx.Response(206, content=(ECMWF_FIXTURES / "20261025000000-3h-oper-fc.grib2").read_bytes()[first : last + 1])
 
 
-def snow_host(request: httpx.Request) -> httpx.Response:
-    """Météo-France's storage as recorded on 2026-11-29: the two yearly files of the snow, whatever the year asked."""
+def storage_host(request: httpx.Request) -> httpx.Response:
+    """Météo-France's storage as recorded on 2026-11-29: the two yearly files of the snow, whatever the year asked, and the SIM2 file of the soil."""
     name = request.url.path.rsplit("/", 1)[-1]
+    if name.startswith("QUOT_SIM2_"):
+        return httpx.Response(200, content=(SIM_FIXTURES / "QUOT_SIM2_latest_extrait.csv.gz").read_bytes())
     extract = "donnees_nivologiques_2026_extrait.csv.gz" if name.startswith("donnees_nivologiques_") else "nivo_2026_extrait.csv.gz"
     return httpx.Response(200, content=(SNOW_FIXTURES / extract).read_bytes())
+
 
 def georisques_host(request: httpx.Request) -> httpx.Response:
     """Géorisques' API v1 as recorded on 2026-11-29 for Nîmes."""
@@ -278,6 +284,21 @@ def hubeau_host(request: httpx.Request) -> httpx.Response:
     if path.endswith("chroniques"):
         return httpx.Response(200, content=gzip.decompress((HUBEAU_FIXTURES / "piezo_chroniques_courbessac.json.gz").read_bytes()))
     return httpx.Response(404)
+
+
+@pytest.mark.asyncio
+async def test_the_soil_and_the_pollen_checks_say_what_they_read_and_fail_on_a_changed_file() -> None:
+    results = await run(only=["meteofrance_sim", "atmo_pollen"])
+    assert results["meteofrance_sim"].outcome == "ok" and "60 days to 2026-11-28: 6 cells, 6" in results["meteofrance_sim"].detail
+    assert results["atmo_pollen"].outcome == "ok" and results["atmo_pollen"].detail == "7 communes, 15 days, the highest level 1"
+    changed = await run(
+        {
+            "meteofrance.s3.sbg.io.cloud.ovh.net": lambda r: httpx.Response(200, content=b"LAMBX;LAMBY;DATE;SWI\n600;24010;20261128;0.2\n"),
+            "data.atmo-france.org": lambda r: httpx.Response(200, text='<?xml version="1.0"?><ows:ExceptionReport/>'),
+        },
+        only=["meteofrance_sim", "atmo_pollen"],
+    )
+    assert {name: r.outcome for name, r in changed.items()} == {"meteofrance_sim": "FAIL", "atmo_pollen": "FAIL"}
 
 
 async def run(overrides: dict[str, Callable[[httpx.Request], httpx.Response]] | None = None, **kwargs: Any) -> dict[str, tool.Result]:

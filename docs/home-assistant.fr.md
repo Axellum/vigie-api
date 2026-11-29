@@ -289,7 +289,9 @@ est gardé comme « rien là » pendant le même temps).
 En France et dans ses territoires d'outre-mer (là où les normales répondent), l'entrée lit aussi le vent mesuré en ce moment
 par la station de Météo-France la plus proche (`/v1/stations/wind`, dans une boîte de 0,3° de chaque côté du lieu, soit une
 trentaine de kilomètres) et, toutes les heures, le danger de feux de forêt du département (`/v1/forest-fire`, Météo-France,
-de juin à septembre). Cette mesure, ce danger, les normales et les verdicts d'un spot (`/v1/activities/{spot_id}`, lus
+de juin à septembre) et l'indice pollen de la commune (`/v1/pollen-index`, Atmo France), et toutes les 3 heures l'humidité des
+sols (`/v1/soil-moisture`, Météo-France) : en France métropolitaine et en Corse seulement, l'instance répondant « non couvert »
+ailleurs. Cette mesure, ces réponses, les normales et les verdicts d'un spot (`/v1/activities/{spot_id}`, lus
 seulement quand une carte demande un spot à moins de 60 km, et gardés 30 minutes) vont à la carte du tableau de bord, pas à des
 entités : ils sont trop gros pour les attributs d'un état.
 
@@ -504,7 +506,9 @@ source et sa page officielle :
 | --- | --- | --- |
 | Avalanches | un bulletin d'avalanches est en vigueur pour la zone (BRA de Météo-France, SLF, Avalanche.report), quel que soit son niveau | celle de l'échelle : 1 vert, 2 jaune, 3 orange, 4 et 5 rouge |
 | Sécheresse | des restrictions d'eau sont en vigueur (VigiEau : alerte, alerte renforcée, crise) ; une veille sans restriction n'est pas montrée | alertes orange, crise rouge |
-| Pollen | une espèce atteint 1 grain/m³ dans les jours à venir (modèle CAMS, Europe) | neutre : le modèle ne donne aucun seuil sanitaire |
+| Pollens, en France métropolitaine et en Corse | l'indice de la commune (Atmo France, niveaux 1 à 6) est « faible » (2) ou plus aujourd'hui ou les jours suivants ; la ligne donne chaque jour et les taxons | 2 vert, 3 jaune, 4 orange, 5 et 6 rouge |
+| Pollens, ailleurs en Europe | une espèce atteint 1 grain/m³ dans les jours à venir (modèle CAMS) | neutre : le modèle ne donne aucun seuil sanitaire |
+| Sols | l'humidité du sol sur 10 jours n'est pas « autour de la normale » pour la saison (Météo-France, 1991-2020) ; la ligne dit tous les combien un sol pareil revient | sec : jaune, orange, rouge ; humide : neutre (l'échelle en bleu) |
 | Feux de forêt | le danger du département est modéré (2 sur 4) ou plus demain ou après-demain (Météo-France, de juin à septembre) | 2 jaune, 3 orange, 4 rouge |
 
 Les couleurs suivent les niveaux propres à chaque source ; aucune n'est un niveau de vigilance officiel.
@@ -553,7 +557,7 @@ Le coût pour l'instance est une lecture en cache par entrée et par intervalle�
 leur propre rythme le permet (voir « Appels aux sources » dans le README).
 
 La météo du lieu n'a pas d'envoi : elle est lue toutes les 10 minutes. Avec son option cochée, un lieu coûte à l'instance
-environ 144 lectures de `/v1/point` par jour, 144 de `/v1/stations/wind` en France, 24 de `/v1/forest-fire` en France, 4 de
+environ 144 lectures de `/v1/point` par jour, 144 de `/v1/stations/wind` en France, 24 de `/v1/forest-fire` et de `/v1/pollen-index` et 8 de `/v1/soil-moisture` en France, 4 de
 `/v1/tides`, 2 de `/v1/climate/normals`, 1 de `/v1/surf/spots`, et au plus 48 de `/v1/activities` par spot qu'une carte
 montre (ADR 0042) ; une plage qu'une carte montre sur sa page Mer ajoute au plus 48 lectures de `/v1/surf/spots/{spot_id}` et de
 `/v1/point`, et 1 de `/v1/sea/places`. Ces réponses sont aussi mises en cache par l'instance.

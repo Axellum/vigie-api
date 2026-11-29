@@ -274,7 +274,9 @@ hours (`/v1/tides` and `/v1/climate/normals`; their 404, inland or outside Franc
 
 In France and its overseas territories (where the normals answer), the entry also reads the wind measured now by the nearest
 Météo-France station (`/v1/stations/wind`, in a box of 0.3° on each side of the place, some 30 km) and, every hour, the forest fire
-danger of the department (`/v1/forest-fire`, Météo-France, June to September). That measure, that danger, the normals and the verdicts of a
+danger of the department (`/v1/forest-fire`, Météo-France, June to September) and the pollen index of the commune (`/v1/pollen-index`,
+Atmo France), and every 3 hours the moisture of the soil (`/v1/soil-moisture`, Météo-France): in metropolitan France and Corsica only,
+the instance answering "not covered" elsewhere. That measure, those answers, the normals and the verdicts of a
 spot (`/v1/activities/{spot_id}`, read only when a card asks for a spot within 60 km, and kept 30 minutes) go to the dashboard
 card, not to entities: they are too large for the attributes of a state.
 
@@ -472,7 +474,9 @@ official page:
 | --- | --- | --- |
 | Avalanches | an avalanche bulletin is in force for the area (Météo-France BRA, SLF, Avalanche.report), whatever its level | the scale's: 1 green, 2 yellow, 3 orange, 4 and 5 red |
 | Drought | water restrictions are in force (VigiEau: alert, reinforced alert, crisis); a watch without restriction is not shown | alerts orange, crisis red |
-| Pollen | a species reaches 1 grain/m³ over the next days (CAMS model, Europe) | neutral: the model gives no health threshold |
+| Pollen, in metropolitan France and Corsica | the index of the commune (Atmo France, levels 1 to 6) is "low" (2) or more today or the next days; the line gives each day and the taxa | 2 green, 3 yellow, 4 orange, 5 and 6 red |
+| Pollen, elsewhere in Europe | a species reaches 1 grain/m³ over the next days (CAMS model) | neutral: the model gives no health threshold |
+| Soil | the moisture of the soil over 10 days is not "around normal" for the time of year (Météo-France, 1991-2020); the line says how often a soil like this comes back | dry: yellow, orange, red; wet: neutral (the scale in blue) |
 | Forest fires | the danger of the department is moderate (2 of 4) or more tomorrow or the day after (Météo-France, June to September) | 2 yellow, 3 orange, 4 red |
 
 The colours follow each source's own levels; none of them is an official warning level.
@@ -516,7 +520,8 @@ The cost for the instance is one cached read per entry and interval; the sources
 rhythm allows (see "Calls to the providers" in the README).
 
 The weather of the place has no push: it is read every 10 minutes. With its option ticked, one place costs the instance about
-144 reads of `/v1/point` a day, 144 of `/v1/stations/wind` in France, 24 of `/v1/forest-fire` in France, 4 of `/v1/tides`, 2 of
+144 reads of `/v1/point` a day, 144 of `/v1/stations/wind` in France, 24 of `/v1/forest-fire` and of `/v1/pollen-index` and 8 of
+`/v1/soil-moisture` in France, 4 of `/v1/tides`, 2 of
 `/v1/climate/normals`, 1 of `/v1/surf/spots`, and at most 48 of `/v1/activities` per spot a card shows (ADR 0042); a beach a
 card shows on its Sea page adds at most 48 reads of `/v1/surf/spots/{spot_id}` and of `/v1/point`, and 1 of `/v1/sea/places`. These answers are cached by the instance too.
 
