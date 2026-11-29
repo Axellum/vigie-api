@@ -12,6 +12,8 @@ beaches its Sea page keeps (`favorites.py`).
 
 from __future__ import annotations
 
+import asyncio
+
 from homeassistant.const import CONF_URL, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
@@ -60,20 +62,23 @@ async def async_setup_entry(hass: HomeAssistant, entry: VigieConfigEntry) -> boo
     """Read the instance once (an instance that is down makes the entry retry), then add the entities and the push."""
     client = VigieClient(async_get_clientsession(hass), entry.data[CONF_URL])
     coordinator = VigieCoordinator(hass, entry, client)
-    await coordinator.async_config_entry_first_refresh()
     # The earthquakes never hold the entry back: an instance that cannot give them leaves their entities unavailable.
     quakes = VigieQuakeCoordinator(hass, entry, client)
-    await quakes.async_refresh()
     # The experimental pre-alert only when its option is ticked; it never holds the entry back either.
-    prealert = None
-    if entry.options.get(CONF_EXPERIMENTAL_PREALERT) is True:
-        prealert = VigiePrealertCoordinator(hass, entry, client)
-        await prealert.async_refresh()
+    prealert = VigiePrealertCoordinator(hass, entry, client) if entry.options.get(CONF_EXPERIMENTAL_PREALERT) is True else None
     # The weather of the place and the data of the card, unless the option is unticked; it never holds the warnings back.
-    weather = None
-    if weather_and_card(entry):
-        weather = VigieWeatherCoordinator(hass, entry, client)
-        await weather.async_refresh()
+    weather = VigieWeatherCoordinator(hass, entry, client) if weather_and_card(entry) else None
+    # The four first reads are independent: they go out together instead of one after the other. Only the warnings' read can
+    # fail the setup (the entry then retries, as before); the others' `async_refresh` never raises. Every read is waited for,
+    # so none is left running behind a setup that failed.
+    first = await asyncio.gather(
+        coordinator.async_config_entry_first_refresh(),
+        quakes.async_refresh(),
+        *(other.async_refresh() for other in (prealert, weather) if other is not None),
+        return_exceptions=True,
+    )
+    if isinstance(first[0], BaseException):
+        raise first[0]
     stream = VigieStream(client, coordinator.latitude, coordinator.longitude, coordinator.async_request_refresh)
     entry.runtime_data = VigieRuntimeData(client=client, coordinator=coordinator, stream=stream, quakes=quakes, prealert=prealert, weather=weather)
 
