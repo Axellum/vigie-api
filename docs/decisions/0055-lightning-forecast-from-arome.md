@@ -5,6 +5,8 @@
   page. The official thunderstorm warnings (`nearby_hazards`) and the probabilities of PE-AROME ([ADR 0032](0032-ensemble-probabilities-from-meteo-france.md))
   are unchanged.
 - Date: 2026-11-29
+- Amended 2026-11-29: CAPE measured against the lightning, still not read (point 6, measure in
+  [`docs/measurements/cape-lightning-2026-11.md`](../measurements/cape-lightning-2026-11.md)).
 
 ## Context
 
@@ -47,7 +49,23 @@ storm may come within a day, and the columns of the 24 hours carry a bolt.
    of Météo-France stay in `nearby_hazards`. Outside the domain of AROME, without a key, or before a first run is read, `storms` is
    null. The compact profile keeps `next_24h` without the hours.
 6. **CAPE is not read.** Neither sketch chosen uses it, and an energy is hard to say in a short sentence without overselling it; the
-   lightning of the model already includes the storms CAPE would let happen.
+   lightning of the model already includes the storms CAPE would let happen. **Measured the same day**
+   ([`tools/measure_cape_lightning.py`](../../tools/measure_cape_lightning.py), 11 times from 2026-11-27 to 2026-11-29, against
+   AROME's lightning at +3 h; [the measure](../measurements/cape-lightning-2026-11.md)):
+   - ARPEGE's own lightning (world, 0.25 degree) stops at +48 h like AROME's; past it the portal serves only ARPEGE's CAPE, to
+     +102 h. That was the one thing CAPE could add.
+   - Within 48 hours it adds nothing: of AROME's cells at 250 J/kg or more, 18 % had lightning, and 39 % of the lightning cells had
+     less than 100 J/kg. Its value does not tell a strong storm from a weak one (625 J/kg with 14.6 strikes per 100 km2, 412 J/kg
+     with 0.47).
+   - Beyond: ARPEGE saw the one episode (east of Corsica, 2026-11-27) two days ahead, among one to four and a half times as many
+     cells without a storm, missed the night after, and had nothing useful at +72 h (none of its 15 cells at 250 J/kg had
+     lightning; 18 % of the lightning cells were at 100 J/kg or more).
+   - Open-Meteo already turns ARPEGE's CAPE into its thunderstorm weather code, which Vigie serves for the first four days in France
+     (the gateway syncs `cape`) and the card shows as the storm icon of a day. A second, rawer sign of the same field would compete
+     with it.
+
+   So nothing is shown and nothing is read: no sketch was made. The sample is three days of late November with one episode, mostly
+   over the sea, and a model as the reference (no open lightning network for France): it does not prove CAPE useless in summer.
 7. **The card**: on the Details page, the 48-hour block gets the band of the sky (from the hourly cloud cover already served) and a bolt
    on each hour at `possible` or above (pale yellow, yellow, orange by level). On the home page, a storm in progress, or a storm within
    24 hours when no rain comes within the hour, turns the rain tile into a storm tile ("Storm possible tomorrow, from 09:00 to 16:00",
@@ -60,4 +78,6 @@ storm may come within a day, and the columns of the 24 hours carry a bolt.
 - About 400 requests a day of the key of Météo-France when points in France are asked; none otherwise.
 - Not measured, so not claimed: how often a storm the model forecasts happens within 30 km; whether the levels fit the storms of
   summer. Until then the card says "possible" and "likely", not "storm".
-- To reopen: the thresholds after a season of storms; CAPE if a clear way to show it is found; the lightning on the map.
+- To reopen: the thresholds after a season of storms; ARPEGE's CAPE beyond 48 hours if `tools/measure_cape_lightning.py`, run
+  within five days of a stormy week of summer (the portal keeps five days of runs), finds cells at 250 J/kg or more at +60 to +72 h
+  with lightning more often than not; the lightning on the map.
