@@ -36,6 +36,7 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
+from .basemap import THEMES, basemap_reader
 from .const import (
     CONF_WEATHER_AND_CARD,
     DEFAULT_WEATHER_AND_CARD,
@@ -65,6 +66,7 @@ def async_register_commands(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_mountain)
     websocket_api.async_register_command(hass, ws_map)
     websocket_api.async_register_command(hass, ws_places)
+    websocket_api.async_register_command(hass, ws_basemap)
     websocket_api.async_register_command(hass, ws_towns)
     websocket_api.async_register_command(hass, ws_wind_field)
     websocket_api.async_register_command(hass, ws_wind)
@@ -174,6 +176,20 @@ async def ws_places(hass: HomeAssistant, connection: websocket_api.ActiveConnect
         connection.send_error(msg["id"], "not_found", NO_WEATHER)
         return
     connection.send_result(msg["id"], await entry.runtime_data.weather.async_places())  # type: ignore[union-attr]
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): "vigie/card/basemap", vol.Optional("entry_id"): str, vol.Required("theme"): vol.In(THEMES)}
+)
+@websocket_api.async_response
+async def ws_basemap(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """The style of the Map page's background with Vigie's own tiles at low zooms (``basemap.py``); ``null``: OpenFreeMap's."""
+    entry = _entry(hass, msg.get("entry_id"))
+    if entry is None or not _with_weather(entry):
+        connection.send_error(msg["id"], "not_found", NO_WEATHER)
+        return
+    style = await basemap_reader(hass, entry.runtime_data.client).style(msg["theme"])
+    connection.send_result(msg["id"], {"style": style})
 
 
 _LAT = vol.All(vol.Coerce(float), vol.Range(min=-90, max=90))

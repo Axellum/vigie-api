@@ -47,6 +47,7 @@ AVALANCHES_PATH = "/v1/avalanches"
 SNOW_DEPTH_PATH = "/v1/snow/depth"
 # The beaches of the card's Sea page: the monitored bathing sites near a spot (its forecast is `SPOTS_PATH/{spot_id}`).
 SEA_PLACES_PATH = "/v1/sea/places"
+BASEMAP_PATH = "/data/basemap"  # the website's, beside the API on the public server (vigie-web `docs/basemap.md`)
 # The card's Map page: every spot at once, its verdicts (the best of the next 24 hours) and the figures of the hour.
 ACTIVITIES_OVERVIEW_PATH = "/v1/activities/overview"
 SURF_OVERVIEW_PATH = "/v1/surf/overview"
@@ -292,6 +293,12 @@ class VigieClient:
         """``GET /v1/sea/places``, one page of the whole catalogue (ports, slipways, anchorages, dive and bathing sites of the
         French coast), by kind and name (an instance older than this route answers 404)."""
         return await self._get_json(SEA_PLACES_PATH, {"limit": str(limit), "offset": str(offset)}, WEATHER_TIMEOUT_S)
+
+    async def basemap_style(self, theme: str) -> Any:
+        """``GET /data/basemap/{theme}.json``: the style of the website's maps (``dark`` or ``light``), OpenFreeMap's with Vigie's
+        own tiles at low zooms when the website has them (vigie-web ``docs/basemap.md``). An API without the website answers
+        404."""
+        return await self._get_json(f"{BASEMAP_PATH}/{quote(theme, safe='')}.json", None, WEATHER_TIMEOUT_S)
 
     async def forest_fire(self, lat: float, lon: float) -> Any:
         """``GET /v1/forest-fire``: the forest fire danger of the department of a point (Météo-France, June to September).
