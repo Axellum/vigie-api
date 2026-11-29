@@ -506,6 +506,19 @@ COMMERCIAL_USE: dict[str, CommercialUse] = {
             "2026-11-29",
         ),
         CommercialUse(
+            "madininair_sargassum",
+            "allowed",
+            "Licence Ouverte 2.0 (Etalab), as Madininair's terms of use of its API and the description of the API state it (read on "
+            "2026-11-29): free reuse, commercial included, with the source named (\"Source : Madininair – Observatoire de la qualité de l'air "
+            "en Martinique\"). The distance to the commune of a site and the English words of the levels are Vigie's and said so (derived).",
+            (
+                "https://www.madininair.fr/Conditions-d-utilisation-api",
+                "https://api-madininair.fr/api/docs",
+                "https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
+            ),
+            "2026-11-29",
+        ),
+        CommercialUse(
             "meteofrance_ensemble",
             "allowed",
             "Licence Ouverte 2.0 (Etalab): the licence document of each of the two APIs on Météo-France's portal (PE-AROME and PE-ARPEGE, "
