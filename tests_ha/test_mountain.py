@@ -1,6 +1,6 @@
 """The stations of the card's Mountain page (``vigie/card/mountain``): the weather at the top and at the base of a station, each
-at its altitude (``GET /v1/point?elevation=``), and its avalanche bulletin (``GET /v1/avalanches``), trimmed to what the page
-draws and kept for 10 minutes."""
+at its altitude (``GET /v1/point?elevation=``), its avalanche bulletin (``GET /v1/avalanches``) and the snow on the ground from
+its base to its top (``GET /v1/snow/depth``), trimmed to what the page draws and kept for 10 minutes."""
 
 from __future__ import annotations
 
@@ -15,13 +15,14 @@ from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClien
 from pytest_homeassistant_custom_component.typing import WebSocketGenerator
 
 from custom_components.vigie.const import MAX_STATIONS
-from custom_components.vigie.weather_data import mountain_avalanches, mountain_point
+from custom_components.vigie.weather_data import mountain_avalanches, mountain_point, mountain_snow
 
 from .conftest import recorded, setup_entry
 from .payloads import URL, station_point
 
 CHAMONIX = recorded("point_chamonix_2026-11-22.json")
 AVALANCHES = recorded("avalanches_chamonix_2026-11-27.json")
+SNOW = recorded("snow_chamonix_2026-11-29.json")
 STATION = {"lat": 45.92, "lon": 6.87, "base_m": 1350, "top_m": 2400}
 
 
@@ -36,7 +37,16 @@ async def ask(hass_ws_client: WebSocketGenerator, hass: HomeAssistant, message: 
     return await client.receive_json()
 
 
-def mountain(aioclient_mock: AiohttpClientMocker, *, top: Any = None, base: Any = None, avalanches: Any = None, avalanches_status: int = 200) -> None:
+def mountain(
+    aioclient_mock: AiohttpClientMocker,
+    *,
+    top: Any = None,
+    base: Any = None,
+    avalanches: Any = None,
+    avalanches_status: int = 200,
+    snow: Any = None,
+    snow_status: int = 200,
+) -> None:
     """The instance as a station reads it: the top at 2 400 m, the base at 1 350 m (or at the cell, without an altitude), the
     bulletin of Chamonix recorded on 2026-11-27."""
     aioclient_mock.clear_requests()
@@ -44,6 +54,7 @@ def mountain(aioclient_mock: AiohttpClientMocker, *, top: Any = None, base: Any 
     aioclient_mock.get(f"{URL}/v1/point", params={"elevation": "1350"}, json=station_point(CHAMONIX, 1350, -1.5) if base is None else base)
     aioclient_mock.get(f"{URL}/v1/point", json=CHAMONIX)  # no altitude asked: the cell's
     aioclient_mock.get(f"{URL}/v1/avalanches", json=AVALANCHES if avalanches is None else avalanches, status=avalanches_status)
+    aioclient_mock.get(f"{URL}/v1/snow/depth", json=SNOW if snow is None else snow, status=snow_status)
 
 
 def calls(aioclient_mock: AiohttpClientMocker, path: str) -> list[Any]:
@@ -83,14 +94,22 @@ async def test_a_station_is_read_at_its_top_and_its_base_with_its_bulletin_then_
     assert bulletin["danger_ratings"] == AVALANCHES["bulletins"][0]["danger_ratings"]
     assert [p["problem_type"] for p in bulletin["avalanche_problems"]] == ["wind_slab", "gliding_snow"]
     assert "snowpack_comment" not in bulletin and "comment" not in bulletin["tendency"][0]
+    # The snow from the base to the top asked, at the station; trimmed to what the page draws.
+    [snow_url] = calls(aioclient_mock, "/v1/snow/depth")
+    assert dict(snow_url.query) == {"lat": "45.92000", "lon": "6.87000", "base_m": "1350", "top_m": "2400"}
+    snow = data["snow"]
+    assert set(snow) == {"status", "massif", "model_date", "levels", "station", "derived", "attribution"}
+    assert snow["levels"][0] == {"elevation_m": 2400, "depth_cm": 125, "interpolated": False} and snow["station"]["name"] == "LA FLEGERE"
     # A second ask, from another screen, within 10 minutes: nothing read again; 10 minutes later, the three again.
     await ask(hass_ws_client, hass, {"type": "vigie/card/mountain", **STATION})
     assert len(calls(aioclient_mock, "/v1/point")) == 2 and len(calls(aioclient_mock, "/v1/avalanches")) == 1
+    assert len(calls(aioclient_mock, "/v1/snow/depth")) == 1
     station = next(iter(biarritz_entry.runtime_data.weather._stations.values()))
-    for part in (station.top, station.base, station.avalanches):
+    for part in (station.top, station.base, station.avalanches, station.snow):
         part.read_at -= 601
     await ask(hass_ws_client, hass, {"type": "vigie/card/mountain", **STATION})
     assert len(calls(aioclient_mock, "/v1/point")) == 4 and len(calls(aioclient_mock, "/v1/avalanches")) == 2
+    assert len(calls(aioclient_mock, "/v1/snow/depth")) == 2
 
 
 async def test_without_the_altitude_of_the_base_the_base_is_the_cell(
@@ -108,6 +127,8 @@ async def test_without_the_altitude_of_the_base_the_base_is_the_cell(
     assert data["top"]["coordinates"]["elevation_m"] == 2400 and "elevation_m" not in data["base"]["coordinates"]
     assert sorted(url.query.get("elevation", "cell") for url in calls(aioclient_mock, "/v1/point")) == ["2400", "cell"]
     assert data["elevation_ignored"] is False
+    # The base is the cell's, whose altitude the recorded answer does not give: no snow from an unknown base.
+    assert data["snow"] is None and calls(aioclient_mock, "/v1/snow/depth") == []
 
 
 async def test_an_instance_older_than_the_altitude_is_said_and_never_drawn_as_top_and_base(
@@ -195,3 +216,24 @@ def test_what_the_page_does_not_draw_is_left_out() -> None:
     assert mountain_avalanches(expired)["bulletins"] == []
     outside = {"status": "outside_coverage", "note": "…", "bulletins": [], "attribution": None}
     assert mountain_avalanches(outside) == {"status": "outside_coverage", "attribution": None, "bulletins": []}
+
+
+async def test_an_instance_without_the_snow_route_gives_the_rest(
+    hass: HomeAssistant,
+    hass_ws_client: WebSocketGenerator,
+    mock_instance: Callable[..., None],
+    biarritz_entry: MockConfigEntry,
+    aioclient_mock: AiohttpClientMocker,
+    no_stream: None,
+) -> None:
+    mock_instance()
+    await setup_entry(hass, biarritz_entry)
+    mountain(aioclient_mock, snow={"detail": "Not Found"}, snow_status=404)
+    data = (await ask(hass_ws_client, hass, {"type": "vigie/card/mountain", **STATION}))["result"]
+    assert data["snow"] is None and data["top"] is not None and data["avalanches"]["status"] == "active"
+
+
+def test_the_snow_is_trimmed_and_anything_else_is_none() -> None:
+    kept = ("status", "massif", "model_date", "levels", "station", "derived", "attribution")
+    assert mountain_snow({"detail": "Not Found"}) is None and mountain_snow(None) is None
+    assert mountain_snow({**SNOW, "note": "x"}) == {key: SNOW[key] for key in kept}

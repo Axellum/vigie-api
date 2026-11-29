@@ -550,6 +550,17 @@ def mountain_avalanches(answer: Any) -> dict[str, Any] | None:
     }
 
 
+_SNOW_KEEP = ("status", "massif", "model_date", "levels", "station", "derived", "attribution")
+
+
+def mountain_snow(answer: Any) -> dict[str, Any] | None:
+    """What the Mountain page draws of an answer of ``/v1/snow/depth``: the depths from the top down and the nearest station that measured;
+    ``None`` when it is not one (an instance older than the route answers 404)."""
+    if not isinstance(answer, dict) or not isinstance(answer.get("status"), str):
+        return None
+    return _pick(answer, _SNOW_KEEP)
+
+
 # --------------------------------------------------------------------------------------------------------------- beaches
 # What the Sea page draws of a beach. The spot: its place, its facing and bottom (the coast of the baïnes), its lifeguards.
 _SPOT_KEEP = ("id", "name", "place", "lat", "lon", "facing_deg", "bottom", "beach_surface", "lifeguarded")
@@ -681,6 +692,7 @@ class _Station:
         self.top = _Slow(MOUNTAIN_REFRESH)
         self.base = _Slow(MOUNTAIN_REFRESH)
         self.avalanches = _Slow(MOUNTAIN_REFRESH)
+        self.snow = _Slow(MOUNTAIN_REFRESH)
         self.lock = asyncio.Lock()  # two screens asking at once: one read
 
 
@@ -938,10 +950,17 @@ class VigieWeatherCoordinator(DataUpdateCoordinator[WeatherData]):
                 station.avalanches.get(lambda: self.client.avalanches(lat, lon)),
             )
         top_point, base_point = mountain_point(top, top_m), mountain_point(base, base_m)
+        # The snow from the base to the top: the base asked, else the altitude of the model's cell the base was read at.
+        base_alt = base_m if base_m is not None else ((base_point or {}).get("coordinates") or {}).get("elevation_m")
+        snow = None
+        if isinstance(base_alt, int) and not isinstance(base_alt, bool) and 0 <= base_alt < top_m:
+            async with station.lock:
+                snow = await station.snow.get(lambda: self.client.snow_depth(lat, lon, base_alt, top_m))
         return {
             "top": top_point,
             "base": base_point,
             "avalanches": mountain_avalanches(avalanches),
+            "snow": mountain_snow(snow),
             # The instance answered, but without the altitude asked: older than `GET /v1/point?elevation=`.
             "elevation_ignored": (top_point is None and isinstance(top, dict) and isinstance(top.get("daily"), list))
             or (base_point is None and base_m is not None and isinstance(base, dict) and isinstance(base.get("daily"), list)),
