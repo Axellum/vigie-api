@@ -2809,6 +2809,54 @@ function hasWebgl2() {
   return webgl2;
 }
 const MAP_STYLE_URL = { dark: 'https://tiles.openfreemap.org/styles/dark', light: 'https://tiles.openfreemap.org/styles/positron' };
+// Vigie's own base map (vigie-web `docs/basemap.md`): the website's style, given by the integration (`vigie/card/basemap`,
+// `basemap.py`), names its tiles with the protocol `vigie-base://tile/{z}/{x}/{y}?local=<folder>&then=<OpenFreeMap's tile>`.
+// A tile the copy holds (the world up to zoom 5, France and its overseas departments up to 8: vigie-web
+// `src/lib/basemap-coverage.json`) is read there, a few times lighter and kept a year by the browser; any other, or one the copy
+// cannot give, is OpenFreeMap's. One source and one set of layers: the map and the towns read from its tiles work as before.
+// An instance without the copy gives no style, and the map draws OpenFreeMap's as before.
+const BASEMAP_PROTOCOL = 'vigie-base';
+const BASEMAP_WORLD_ZOOM = 5, BASEMAP_MAX_ZOOM = 8;
+const BASEMAP_BOXES = [ // west, south, east, north: mainland France, Guadeloupe, Martinique, Guyane, La Réunion, Mayotte
+  [-5.6, 41.2, 9.9, 51.3], [-63.2, 15.8, -60.9, 18.2], [-61.3, 14.3, -60.7, 14.95], [-54.7, 2.1, -51.5, 5.9],
+  [55.1, -21.45, 55.9, -20.8], [44.9, -13.1, 45.35, -12.6],
+];
+const BASEMAP_WAIT_MS = 3000; // the map does not wait longer for the integration's style: OpenFreeMap's then, ours next time
+let basemapProtocolAdded = false;
+const basemapStyles = new Map(); // `entry|theme` -> the promise of the integration's style (null: OpenFreeMap's)
+// Whether Vigie's copy holds a tile (vigie-web `heldTile`).
+function basemapHeld(z, x, y) {
+  if (!Number.isInteger(z) || z < 0 || z > BASEMAP_MAX_ZOOM) return false;
+  if (z <= BASEMAP_WORLD_ZOOM) return true;
+  const n = 2 ** z, at = (v) => Math.min(n - 1, Math.max(0, Math.floor(v * n)));
+  const mx = (lon) => (lon + 180) / 360;
+  const my = (lat) => { const r = (lat * Math.PI) / 180; return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2; };
+  return BASEMAP_BOXES.some(([w, s, e, nn]) => x >= at(mx(w)) && x <= at(mx(e)) && y >= at(my(nn)) && y <= at(my(s)));
+}
+// The tile, where Vigie's copy of it is (null when the copy does not hold it), and OpenFreeMap's address of it.
+function basemapAddresses(url) {
+  const parsed = new URL(url);
+  const [z, x, y] = parsed.pathname.split('/').filter(Boolean).map(Number);
+  const local = parsed.searchParams.get('local'), then = parsed.searchParams.get('then');
+  if (parsed.protocol !== `${BASEMAP_PROTOCOL}:` || ![z, x, y].every(Number.isInteger) || !then) throw new Error(`Vigie card: not a tile of the base map: ${url}`);
+  return { local: local && basemapHeld(z, x, y) ? `${local}/${z}/${x}/${y}.pbf` : null, then };
+}
+// A tile for MapLibre (`addProtocol`): Vigie's when its copy holds it, else (or when the copy cannot give it) OpenFreeMap's.
+async function basemapTileFetch(params, abort) {
+  const { local, then } = basemapAddresses(params.url), signal = abort?.signal;
+  if (local) {
+    try {
+      const response = await fetch(local, { signal });
+      if (response.ok) return { data: await response.arrayBuffer() };
+    } catch (err) {
+      if (signal?.aborted) throw err;
+    }
+  }
+  const response = await fetch(then, { signal });
+  if (response.status === 204 || response.status === 404) return { data: new ArrayBuffer(0) }; // no tile there: an empty one
+  if (!response.ok) throw new Error(`Vigie card base map: ${then} answered ${response.status}`);
+  return { data: await response.arrayBuffer(), cacheControl: response.headers.get('cache-control') ?? undefined, expires: response.headers.get('expires') ?? undefined };
+}
 // The website's map: a spot in four steps of blue by its verdict (`--surf-q0` to `--surf-q3` of vigie-web `src/app.css`),
 // the bathing sites in teal, the pins on its surface colour.
 const MAP_COLOURS = {
@@ -3843,10 +3891,10 @@ class VigieCard extends HTMLElement {
     this._glRetry = false;
     if (retry && this._glError) this._glError = false; // MapLibre that did not load, asked again when the page opens again
     if (this._gl) {
-      if (retry && this._glStyleError && !this._glReady) { this._glStyleError = false; this._gl.setStyle(MAP_STYLE_URL[this._glTheme], { diff: false }); }
+      if (retry && this._glStyleError && !this._glReady) { this._glStyleError = false; this._mapSetStyle(); }
       this._gl.resize();
       const look = `${c.dark ? 'dark' : 'light'}|${c.lang}`;
-      if (look !== this._glLook) { this._glLook = look; this._glTheme = c.dark ? 'dark' : 'light'; this._drawn = null; this._gl.setStyle(MAP_STYLE_URL[this._glTheme], { diff: false }); }
+      if (look !== this._glLook) { this._glLook = look; this._glTheme = c.dark ? 'dark' : 'light'; this._drawn = null; this._mapSetStyle(); }
       this._mapDraw();
       this._mapPinsLayout();
       return;
@@ -3858,16 +3906,22 @@ class VigieCard extends HTMLElement {
       link.id = 'carte-css'; link.rel = 'stylesheet'; link.href = MAP_CSS;
       this.shadowRoot.appendChild(link);
     }
-    Promise.all([loadMapLib(), this._mapData ? null : this._fetchMap()]).then(([ml]) => {
+    // The background's style asked with MapLibre's code. The theme is the one of the moment the map is made, not when it was
+    // asked: the card draws its last answer before Home Assistant gives its dark mode (seen on 2026-11-28: a light background in
+    // a dark card); its style is then asked again, or found asked already.
+    const themeNow = () => (this._dark ? 'dark' : 'light');
+    Promise.all([loadMapLib(), this._mapData ? null : this._fetchMap(), this._mapStyle(themeNow())]).then(([ml]) => {
+      const theme = themeNow();
+      return this._mapStyle(theme).then((style) => [ml, theme, style]);
+    }).then(([ml, theme, style]) => {
       if (!this._mapBox) return; // dropped meanwhile
       if (!radarProtocolAdded && typeof ml.addProtocol === 'function') { ml.addProtocol(RADAR_PROTOCOL, radarTileFetch); radarProtocolAdded = true; }
-      // The theme when the map is made, not when it was asked: the card draws its last answer before Home Assistant gives its
-      // dark mode (seen on 2026-11-28: a light background in a dark card).
-      this._glTheme = this._dark ? 'dark' : 'light';
+      if (!basemapProtocolAdded && typeof ml.addProtocol === 'function') { ml.addProtocol(BASEMAP_PROTOCOL, basemapTileFetch); basemapProtocolAdded = true; }
+      this._glTheme = theme;
       this._glLook = `${this._glTheme}|${this._lang}`;
       const map = (this._gl = new ml.Map({
         container: this._mapBox.querySelector('.carte-gl'),
-        style: MAP_STYLE_URL[this._glTheme],
+        style,
         ...this._mapView(),
         attributionControl: { compact: true },
         // One finger moves the dashboard, two move the map (the card is on a page that scrolls); Ctrl and the wheel zoom.
@@ -3902,6 +3956,28 @@ class VigieCard extends HTMLElement {
       this._glError = true;
       this._render();
     }).finally(() => { this._glLoading = false; });
+  }
+  // The background's style of a theme: the website's with Vigie's own tiles (`vigie/card/basemap`), asked once for the page and
+  // waited for BASEMAP_WAIT_MS at most, else OpenFreeMap's. An integration or an instance without it answers null: OpenFreeMap's.
+  _mapStyle(theme) {
+    if (!this._hass?.callWS) return Promise.resolve(MAP_STYLE_URL[theme]);
+    const key = `${this._config?.entry_id || ''}|${theme}`;
+    let asked = basemapStyles.get(key);
+    if (!asked) {
+      const msg = { type: 'vigie/card/basemap', theme };
+      if (this._config?.entry_id) msg.entry_id = this._config.entry_id;
+      // A failure or no style is not kept: asked again when the map is made again (the integration keeps the style an hour).
+      asked = this._hass.callWS(msg).then((answer) => (answer?.style && typeof answer.style === 'object' ? answer.style : null), () => null)
+        .then((style) => { if (!style) basemapStyles.delete(key); return style; });
+      basemapStyles.set(key, asked);
+    }
+    const late = new Promise((resolve) => { setTimeout(() => resolve(null), BASEMAP_WAIT_MS); });
+    return Promise.race([asked, late]).then((style) => style || MAP_STYLE_URL[theme]);
+  }
+  // The background of the theme now, once its style is known (a change of theme, a background asked again).
+  _mapSetStyle() {
+    const theme = this._glTheme;
+    this._mapStyle(theme).then((style) => { if (this._gl && this._glTheme === theme) this._gl.setStyle(style, { diff: false }); });
   }
   // Where the map opens: on the beaches kept, or on the place, or on France.
   _mapView() {

@@ -282,7 +282,7 @@ card, not to entities: they are too large for the attributes of a state.
 `vigie/card/spots` (for the card's editor), `vigie/card/data` (what the card shows for one entry, with the verdicts of
 `spot`, an identifier or `auto` for the nearest spot within 20 km), `vigie/card/beach` (a beach of the Sea page: `spot`, any
 spot of the instance), `vigie/card/mountain` (a station of the Mountain page: `lat`, `lon`, `top_m` and the optional
-`base_m`), `vigie/card/map`, `vigie/card/places`, `vigie/card/towns`, `vigie/card/wind_field`, `vigie/card/wind` and `vigie/card/radar` (the Map page), and `vigie/card/favorites`, `vigie/card/favorites/set`
+`base_m`), `vigie/card/map`, `vigie/card/places`, `vigie/card/towns`, `vigie/card/wind_field`, `vigie/card/wind`, `vigie/card/radar` and `vigie/card/basemap` (the Map page), and `vigie/card/favorites`, `vigie/card/favorites/set`
 and `vigie/card/favorites/subscribe` (the beaches kept for the Sea page). The card never calls the instance itself.
 The images of the forecast wind and the tiles of the rain radar come through views of Home Assistant, with the login of the
 screen (`/api/vigie/{entry_id}/wind_field/{level}/{stamp}.png`, `/api/vigie/{entry_id}/radar/{area}/{epoch}/{z}/{x}/{y}.png`).
@@ -308,6 +308,14 @@ catalogue by pages of 500, some 4,000 places in 9 requests), kept a day. Both ar
 drawn by MapLibre GL JS 6.14 (BSD 3-Clause), which the integration serves beside the card (`/local/vigie/maplibre/`, with
 compressed copies, or `/vigie/maplibre/`): no CDN. A card without the Map page never loads it; a card with it loads it
 once its data are drawn, when the browser is idle, and makes the map only when the page opens.
+
+**The background of the Map page** is OpenFreeMap's, in the website's two styles. When the instance's website serves its own
+copy of the low zooms (the whole world up to zoom 5, France and its overseas departments up to 8: vigie-web
+`docs/basemap.md`), the card draws the website's style, which reads those tiles there, a few times lighter, and OpenFreeMap's
+for the others. The integration reads that style (`/data/basemap/dark.json` or `light.json` of the instance's address) and
+gives it to the card (`vigie/card/basemap`), kept an hour, since the website serves it to its own pages only; the tiles
+themselves are open to any address and kept a year by the browser. An instance without that copy (an API on its own) answers
+nothing there, and the card draws OpenFreeMap's style as before; so does a card that has not had the style within 3 seconds.
 
 **The weather of the towns of the Map page** is read only while a card shows that layer: the card sends the cells of the
 weather grid (0.05°) of the towns the background names in view, 40 at most (`vigie/card/towns`), and the integration answers

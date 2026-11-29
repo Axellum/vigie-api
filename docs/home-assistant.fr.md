@@ -298,7 +298,7 @@ et `vigie/card/spots` (pour l'éditeur de la carte), `vigie/card/data` (ce que l
 verdicts de `spot`, un identifiant ou `auto` pour le spot le plus proche à moins de 20 km), `vigie/card/beach` (une plage de
 la page Mer : `spot`, n'importe quel spot de l'instance), `vigie/card/mountain` (une station de la page Montagne : `lat`,
 `lon`, `top_m` et `base_m` facultatif), `vigie/card/map`, `vigie/card/places`, `vigie/card/towns`, `vigie/card/wind_field`,
-`vigie/card/wind` et `vigie/card/radar` (la page Carte), et `vigie/card/favorites`, `vigie/card/favorites/set` et
+`vigie/card/wind`, `vigie/card/radar` et `vigie/card/basemap` (la page Carte), et `vigie/card/favorites`, `vigie/card/favorites/set` et
 `vigie/card/favorites/subscribe` (les plages gardées pour la page Mer). La carte n'appelle jamais l'instance elle-même.
 Les images du vent prévu et les tuiles du radar de pluie passent par des vues de Home Assistant, avec la connexion de l'écran
 (`/api/vigie/{entry_id}/wind_field/{level}/{stamp}.png`, `/api/vigie/{entry_id}/radar/{area}/{epoch}/{z}/{x}/{y}.png`).
@@ -327,6 +327,15 @@ gardés un jour. Les deux sont partagés par tous les écrans. La carte elle-mê
 ou `/vigie/maplibre/`) : pas de CDN. Une carte du tableau de bord sans la page Carte ne la charge jamais ; une carte qui l'a la
 charge une fois ses données dessinées, quand le navigateur est au repos, et ne fabrique la carte que lorsque la page
 s'ouvre.
+
+**Le fond de la page Carte** est celui d'OpenFreeMap, dans les deux styles du site. Quand le site de l'instance sert sa propre
+copie des petits zooms (le monde entier jusqu'au zoom 5, la France et ses départements d'outre-mer jusqu'au 8 : vigie-web
+`docs/basemap.md`), la carte dessine le style du site, qui lit ces tuiles-là, plusieurs fois plus légères, et celles
+d'OpenFreeMap pour les autres. L'intégration lit ce style (`/data/basemap/dark.json` ou `light.json` de l'adresse de
+l'instance) et le donne à la carte (`vigie/card/basemap`), gardé une heure, car le site ne le sert qu'à ses propres pages ; les
+tuiles, elles, sont ouvertes à toutes les adresses et gardées un an par le navigateur. Une instance sans cette copie (une API
+seule) n'y répond rien, et la carte dessine le style d'OpenFreeMap comme avant ; de même une carte qui n'a pas reçu le style en
+3 secondes.
 
 **La météo des villes de la page Carte** n'est lue que tant qu'une carte montre ce calque : la carte envoie les mailles de la
 grille météo (0,05°) des villes que le fond nomme dans la vue, 40 au plus (`vigie/card/towns`), et l'intégration répond avec

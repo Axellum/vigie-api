@@ -69,7 +69,7 @@ def test_the_card_asks_only_commands_that_exist() -> None:
     assert asked == {
         "vigie/card/data", "vigie/card/entries", "vigie/card/spots", "vigie/card/mountain", "vigie/card/beach",
         "vigie/card/map", "vigie/card/places", "vigie/card/favorites", "vigie/card/favorites/set", "vigie/card/favorites/subscribe",
-        "vigie/card/towns", "vigie/card/wind_field", "vigie/card/wind", "vigie/card/radar",
+        "vigie/card/towns", "vigie/card/wind_field", "vigie/card/wind", "vigie/card/radar", "vigie/card/basemap",
     } and asked <= registered
 
 
