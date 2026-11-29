@@ -72,7 +72,7 @@ async def test_a_beach_is_its_forecast_its_verdicts_its_water_and_its_bathing_si
     hours = data["forecast"]["hours"]
     assert hours[0]["time_utc"] <= READ_UTC < hours[0]["time_utc"] + 3600
     assert hours[-1]["time_utc"] <= READ_UTC + BEACH_HOURS * 3600 and len(hours) == BEACH_HOURS + 1
-    assert set(hours[0]) == {"time_utc", "daylight", "waves", "swell", "wind", "tide"}
+    assert set(hours[0]) == {"time_utc", "daylight", "waves", "swell", "secondary_swell", "wind_wave_height_m", "wind", "tide"}
     assert hours[0]["wind"]["relative"] in {"onshore", "offshore", "cross_shore"} and "rating" not in hours[0]
     assert data["forecast"]["attribution"] == FORECAST["attribution"]
     # Its verdicts over the same hours, the tide of a day and a half, the sun.
