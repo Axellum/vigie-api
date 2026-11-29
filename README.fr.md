@@ -12,6 +12,15 @@ API ([vigie-web](https://github.com/Axellum/vigie-web)). [Essayer](#essayer) · 
 **Démo de la carte : [axellum.github.io/vigie-api](https://axellum.github.io/vigie-api/)**, la carte Home Assistant sans
 Home Assistant, sur des réponses de l'API enregistrées en trois lieux publics.
 
+**Par où commencer**
+
+| Vous voulez | Allez à |
+| :--- | :--- |
+| Vigie dans Home Assistant : vigilances, météo et une carte | **[Installer Vigie dans Home Assistant](docs/install-home-assistant.fr.md)**, cinq étapes, sans clé |
+| Un écran sans Home Assistant | [vigie-display](https://github.com/Axellum/vigie-display) |
+| Une carte des vigilances dans le navigateur | [vigie.auxfilsdesidees.fr](https://vigie.auxfilsdesidees.fr) |
+| L'API elle-même | [Essayer](#essayer), puis [lancer la vôtre](#lancer) |
+
 | Le site, [vigie-web](https://github.com/Axellum/vigie-web) | Un écran sans Home Assistant, [vigie-display](https://github.com/Axellum/vigie-display) |
 | :---: | :---: |
 | ![La carte du monde du site Vigie : le point du moment, les alertes les plus fortes d'abord, les dangers sur la carte](docs/images/website-fr.png) | ![L'écran Vigie sur une Waveshare ESP32-P4 de 7 pouces : carte des dangers, liste des alertes et météo locale](docs/images/display-fr.png) |
@@ -733,7 +742,8 @@ lit aussi la météo du lieu et donne une entité météo, la pluie dans l'heure
 et la prochaine pleine mer ([ADR 0042](docs/decisions/0042-home-assistant-weather-of-the-place-and-card.md), en anglais),
 et une carte de tableau de bord l'accompagne : la météo, les vigilances, la mer et les normales du lieu sur des pages,
 chargée par Home Assistant sans ressource à ajouter. Il lui faut une instance de cette API que Home Assistant peut joindre, et rien d'autre.
-Installation, options, la règle « inconnu n'est pas aucune », un exemple d'automatisation et les limites :
+**Pour l'installer : [Installer Vigie dans Home Assistant](docs/install-home-assistant.fr.md)**, cinq étapes avec des captures.
+Options, la règle « inconnu n'est pas aucune », un exemple d'automatisation et les limites :
 [`docs/home-assistant.md`](docs/home-assistant.md) (en anglais). Elle est fournie telle quelle, comme le reste du
 projet, et n'est pas non plus un service d'alerte officiel.
 
@@ -1028,6 +1038,7 @@ La documentation du dépôt est en anglais.
 - [`docs/architecture.md`](docs/architecture.md) : composants, flux de données, limites.
 - [`docs/embedded-frame.md`](docs/embedded-frame.md) : le contrat de la trame (source unique de vérité).
 - [`docs/data-sources.md`](docs/data-sources.md) : comment chaque source est utilisée, cache et volume d'appels.
-- [`docs/home-assistant.md`](docs/home-assistant.md) : l'intégration Home Assistant.
+- [`docs/install-home-assistant.fr.md`](docs/install-home-assistant.fr.md) : installer l'intégration Home Assistant, pas à pas.
+- [`docs/home-assistant.md`](docs/home-assistant.md) : l'intégration Home Assistant en détail (en anglais).
 - [`docs/decisions/`](docs/decisions) : décisions d'architecture.
 - [`CHANGELOG.md`](CHANGELOG.md), [`AGENTS.md`](AGENTS.md) (guide pour les agents de code IA).
