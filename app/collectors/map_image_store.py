@@ -1,4 +1,4 @@
-"""The images of the forecast wind and rain maps kept on disk (``VIGIE_MAP_IMAGES_DIR``), so that a restart does not make them again.
+"""The images of the forecast wind, rain and cloud maps kept on disk (``VIGIE_MAP_IMAGES_DIR``), so that a restart does not make them again.
 
 The collectors of ``GET /v1/wind/field`` and ``GET /v1/rain/field`` make their images once an hour from the GRIB files of
 Météo-France (about 1.4 s for the wind and 6 s for the rain, measured on 2026-11-29 from a desktop computer). Each image they make
@@ -58,7 +58,7 @@ class StoredImage:
 
 
 class MapImageStore:
-    """The files of one map (``wind`` or ``rain``): ``<root>/<kind>/<level>/<stamp>.png`` and ``<stamp>.json``."""
+    """The files of one map (``wind``, ``rain``, ``cloud`` or ``rainpi``): ``<root>/<kind>/<level>/<stamp>.png`` and ``<stamp>.json``."""
 
     def __init__(self, root: Path, kind: str) -> None:
         self.folder = Path(root) / kind
@@ -107,6 +107,11 @@ class MapImageStore:
             found.append(StoredImage(level_id=level_id, stamp=stamp, meta=meta, png=png))
         found.sort(key=lambda image: (float(image.meta["valid_utc"]), image.level_id))
         return found
+
+    def remove(self, level_id: str, stamp: str) -> None:
+        """Remove the files of one image (a run that is not kept any more)."""
+        folder = self.folder / level_id
+        _remove(folder / f"{stamp}.json", folder / f"{stamp}.png")
 
     def prune(self, now_unix: float) -> None:
         """Remove the files of the images whose hour is older than ``KEEP_S``."""

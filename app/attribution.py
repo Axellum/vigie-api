@@ -529,6 +529,20 @@ CREDITS: dict[str, Credit] = {
             "ours",
         ),
         Credit(
+            "meteofrance_cloud_field",
+            "Météo-France (AROME), low, medium and high cloud cover forecast for the map",
+            "Source: Météo-France, modèle AROME, couverture nuageuse basse, moyenne et haute (https://portail-api.meteofrance.fr, "
+            "Licence Ouverte 2.0), dated by the run in the answer (run_at); resampled by Vigie to a reduced resolution",
+            "ours",
+        ),
+        Credit(
+            "meteofrance_rain_nowcast",
+            "Météo-France (AROME-PI), precipitation forecast every 15 minutes for the map",
+            "Source: Météo-France, modèle AROME-PI, précipitations cumulées sur 15 minutes (https://portail-api.meteofrance.fr, "
+            "Licence Ouverte 2.0), dated by the run in the answer (run_at); averaged by Vigie over blocks of 4 by 4 nodes and drawn in mm/h",
+            "ours",
+        ),
+        Credit(
             "meteofrance_lightning",
             "Météo-France (AROME), lightning forecast around a point",
             "Source: Météo-France, modèle AROME, densité de foudre cumulée sur une heure (https://portail-api.meteofrance.fr, "

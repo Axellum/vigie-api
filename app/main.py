@@ -51,10 +51,14 @@ Endpoints:
 - ``GET    /v1/surf/spots/{id}/buoy`` : The latest record (height, period, direction, sea temperature) of the nearest buoy of a spot that has a current one.
 - ``GET    /v1/surf/stations``     : The nearest Météo-France coastal weather station of each surf spot and its distance (the list only).
 - ``GET    /v1/stations/wind``     : The wind measured now (6-minute observations) by every Météo-France ground station of a ``bbox``, strongest first.
-- ``GET    /v1/wind/field``        : The wind forecast for the hour by AROME and ARPEGE (Météo-France), three grids as PNG images for an animated map.
+- ``GET    /v1/wind/field``        : The wind forecast by AROME and ARPEGE (Météo-France), three grids as PNG images for an animated map, at every step of the
+  time axis of the map: every hour to +48 h over France, every 3 hours elsewhere (ADR 0062).
 - ``GET    /v1/wind/field/{level}/{stamp}.png`` : One of those images (immutable).
-- ``GET    /v1/rain/field``        : The forecast precipitation (1-hour totals) by AROME and ARPEGE (Météo-France), three grids across lead steps as RGBA PNG overlays.
+- ``GET    /v1/rain/field``        : The forecast precipitation (1-hour totals) by AROME and ARPEGE (Météo-France), three grids as RGBA PNG overlays at every
+  step of the time axis (every hour to +48 h over France, every 3 hours elsewhere), and `nowcast`, the rain every 15 minutes up to 6 h (AROME-PI).
 - ``GET    /v1/rain/field/{level}/{stamp}.png`` : One of those precipitation overlays (immutable).
+- ``GET    /v1/cloud/field``       : The forecast low, medium and high cloud cover of AROME over France, one RGBA PNG an hour to +48 h (ADR 0062).
+- ``GET    /v1/cloud/field/{level}/{stamp}.png`` : One of those images (immutable).
 - ``GET    /v1/rain/observed``     : Global observed satellite precipitation (NASA GIBS GPM IMERG 30-min average), active frames and tile template.
 - ``GET    /v1/rain/observed/tiles/{stamp}/{z}/{x}/{y}.png`` : One 256 px Web Mercator IMERG precipitation tile (immutable).
 - ``GET    /v1/radar/france/nowcast`` : Météo-France PIAF rain nowcast frames over France, relayed from a vigie-meteo gateway.
@@ -137,6 +141,7 @@ from fastapi.responses import JSONResponse, PlainTextResponse
 from app import __version__, clock
 from app.collectors.base import CollectorUnavailableError
 from app.collectors.grid import MAX_ELEVATION_M, MIN_ELEVATION_M
+from app.collectors.meteofrance_cloud_field import LEVEL_IDS as CLOUD_FIELD_LEVELS
 from app.collectors.meteofrance_radar import AREAS as RADAR_AREAS
 from app.collectors.meteofrance_radar import TRANSPARENT_PNG, tile_touches
 from app.collectors.meteofrance_rain_field import LEVEL_IDS as RAIN_FIELD_LEVELS
@@ -151,6 +156,7 @@ from app.models.buoys import SpotBuoyReading, SpotBuoys
 from app.models.catnat import CatNatHazardType, CatNatHistoryResponse
 from app.models.climate import ClimateNormalsResponse
 from app.models.climate_recent import ClimateRecentResponse
+from app.models.cloud_field import CloudFieldMap
 from app.models.drought import (
     DroughtDepartmentsResponse,
     DroughtLevel,
@@ -220,6 +226,7 @@ from app.services import (
     activities,
     beaches,
     buoys,
+    cloud_field,
     radar_france,
     rain_field,
     rain_observed,
@@ -396,8 +403,13 @@ prealert_pilot = _make_prealert_pilot()
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     """Load the bundled fault traces, start the background scheduler when enabled and stop it cleanly on shutdown."""
     aggregator.places.faults()  # read once at the start, not by the first request that needs them
-    for map_collector in (aggregator.meteofrance_wind_field, aggregator.meteofrance_rain_field):
-        if map_collector is not None:  # the images of the wind and rain maps made before the restart (VIGIE_MAP_IMAGES_DIR)
+    for map_collector in (
+        aggregator.meteofrance_wind_field,
+        aggregator.meteofrance_rain_field,
+        aggregator.meteofrance_cloud_field,
+        aggregator.meteofrance_rain_nowcast,
+    ):
+        if map_collector is not None:  # the images of the wind, rain and cloud maps made before the restart (VIGIE_MAP_IMAGES_DIR)
             await map_collector.restore()
     await aggregator.towns_weather.restore()  # the weather of the towns read before the restart (ADR 0052)
     if scheduler_enabled():
@@ -1496,11 +1508,14 @@ _WIND_STAMP = re.compile(r"^\d{10}-\d{10}$")
     response_model=WindFieldMap,
     tags=["Weather"],
     description=(
-        "The wind forecast at 10 m for the hour nearest to now, for an animated map: Météo-France's AROME over France (0.025 degree, "
+        "The wind forecast at 10 m for an animated map: Météo-France's AROME over France (0.025 degree, "
         "served every 2nd node: 0.05) and ARPEGE over Europe (0.1, served at 0.2) and the world (0.25, served at 0.5), read from the WCS of "
-        "the API portal (Licence Ouverte 2.0) once an hour for every client. Each grid is a PNG image (`image`): red is the east "
+        "the API portal (Licence Ouverte 2.0) for every client. Each grid is a PNG image: red is the east "
         "component, green the north one (`value = (byte - 127.5) / 127.5 * scale_ms`), blue 255 where the model has a value. A map "
-        "loads the finer grids from their `min_zoom` and draws the finest that has a value. A forecast, never a measure "
+        "loads the finer grids from their `min_zoom` and draws the finest that has a value. `image` of a level is the step nearest to the hour of the "
+        "answer; `frames` of a level are all its steps of the time axis of the map (ADR 0062): every hour from now to +48 h for `france`, every "
+        "3 hours (00, 03, 06 ... UTC) for `europe` and `world`, from one run per level. The images are made in the background: right after a "
+        "new run a level may have fewer steps for a few minutes. A forecast, never a measure "
         "(`GET /v1/stations/wind`). Without a key (`VIGIE_METEOFRANCE_API_KEY`) `status` is `not_configured`. **Not for safety.**"
     ),
 )
@@ -1554,7 +1569,8 @@ async def get_wind_field_image(level: str, stamp: str) -> Response:
 
 RAIN_FIELD_CACHE = "public, max-age=300"
 RAIN_FIELD_IMAGE_CACHE = "public, max-age=86400, immutable"
-_RAIN_STAMP = re.compile(r"^\d{10}-\d{10}$")
+_RAIN_STAMP = re.compile(r"^\d{10,12}-\d{10}$")  # ten digits for an hour, twelve for a quarter of an hour (the nowcast)
+_RAIN_IMAGE_LEVELS = (*RAIN_FIELD_LEVELS, "france_pi")
 
 
 @app.get(
@@ -1564,7 +1580,10 @@ _RAIN_STAMP = re.compile(r"^\d{10}-\d{10}$")
     description=(
         "Forecast 1-hour total precipitation overlays for a map: Météo-France's ARPEGE over the world (0.25 degree, served at 0.5) "
         "and Europe (0.1, served at 0.2) and AROME over France (0.025, served at 0.05), read from the portal's WCS (`_PT1H`, Licence "
-        "Ouverte 2.0) once an hour across multiple forecast lead steps (+1h, +2h, +3h, +6h, +12h, +24h). Each frame is an RGBA PNG "
+        "Ouverte 2.0). The frames are the steps of the time axis of the map (ADR 0062): every hour from +1 h to +48 h for `france`, every "
+        "3 hours (00, 03, 06 ... UTC) for `europe` and `world`, from one run per level, made in the background (right after a new run a level "
+        "may have fewer frames for a few minutes). `nowcast` is the rain of the next 6 hours every 15 minutes (AROME-PI, metropolitan "
+        "France and Corsica), as the same overlays in mm/h, or null. Each frame is an RGBA PNG "
         "whose rows are linearly spaced in Web Mercator Y over `bounds`, transparent below 0.1 mm/h and outside the model domain. "
         "A forecast, not a radar measure. Without a key (`VIGIE_METEOFRANCE_API_KEY`) or with `VIGIE_RAIN_FIELD=0`, `status` is "
         "`not_configured`. **Not for safety.**"
@@ -1573,7 +1592,7 @@ _RAIN_STAMP = re.compile(r"^\d{10}-\d{10}$")
 async def get_rain_field(response: Response) -> RainFieldMap:
     """Forecast precipitation overlays across world, Europe and France."""
     response.headers["Cache-Control"] = RAIN_FIELD_CACHE
-    return await rain_field.rain_field_map(aggregator.meteofrance_rain_field, clock.wall())
+    return await rain_field.rain_field_map(aggregator.meteofrance_rain_field, clock.wall(), aggregator.meteofrance_rain_nowcast)
 
 
 @app.get(
@@ -1585,13 +1604,56 @@ async def get_rain_field(response: Response) -> RainFieldMap:
 )
 async def get_rain_field_image(level: str, stamp: str) -> Response:
     """An RGBA PNG overlay of the forecast precipitation."""
-    collector = aggregator.meteofrance_rain_field
-    if collector is None or level not in RAIN_FIELD_LEVELS or not _RAIN_STAMP.match(stamp):
+    collector = aggregator.meteofrance_rain_nowcast if level == "france_pi" else aggregator.meteofrance_rain_field
+    if collector is None or level not in _RAIN_IMAGE_LEVELS or not _RAIN_STAMP.match(stamp):
         raise HTTPException(status_code=404, detail="no such image")
     png = collector.image(level, stamp)
     if png is None:
         raise HTTPException(status_code=404, detail="no such image (any more)")
     return Response(content=png, media_type="image/png", headers={"Cache-Control": RAIN_FIELD_IMAGE_CACHE})
+
+
+CLOUD_FIELD_CACHE = "public, max-age=300"
+CLOUD_FIELD_IMAGE_CACHE = "public, max-age=86400, immutable"
+_CLOUD_STAMP = re.compile(r"^\d{10}-\d{10}$")
+
+
+@app.get(
+    "/v1/cloud/field",
+    response_model=CloudFieldMap,
+    tags=["Weather"],
+    description=(
+        "The forecast cloud cover of Météo-France's AROME over France (0.025 degree, served every 2nd node), read from the portal's WCS "
+        "(Licence Ouverte 2.0), one image for every hour from the hour nearest to now to +48 h (ADR 0062), from one run, made in the "
+        "background. Each frame is data, not a drawing: an RGBA PNG whose rows are linearly spaced in Web Mercator Y over `bounds`, "
+        "red the low cloud cover, green the medium, blue the high one (`percent = byte / 255 * 100`), alpha 255 where the model has "
+        "a value. The site draws the three layers. A forecast of a model, not an observation. AROME over France only for now: "
+        "`levels` has one entry. Without a key (`VIGIE_METEOFRANCE_API_KEY`) or with `VIGIE_CLOUD_FIELD=0`, `status` is "
+        "`not_configured`. **Not for safety.**"
+    ),
+)
+async def get_cloud_field(response: Response) -> CloudFieldMap:
+    """The hourly frames of the forecast cloud cover."""
+    response.headers["Cache-Control"] = CLOUD_FIELD_CACHE
+    return await cloud_field.cloud_field_map(aggregator.meteofrance_cloud_field, clock.wall())
+
+
+@app.get(
+    "/v1/cloud/field/{level}/{stamp}.png",
+    tags=["Weather"],
+    response_class=Response,
+    responses={200: {"content": {"image/png": {}}, "description": "the RGBA PNG"}, 404: {"description": "no such image (any more)"}},
+    description="One image of `GET /v1/cloud/field`, at the address that answer gives (immutable, cached for a day).",
+)
+async def get_cloud_field_image(level: str, stamp: str) -> Response:
+    """An image of the forecast cloud cover."""
+    collector = aggregator.meteofrance_cloud_field
+    if collector is None or level not in CLOUD_FIELD_LEVELS or not _CLOUD_STAMP.match(stamp):
+        raise HTTPException(status_code=404, detail="no such image")
+    png = collector.image(level, stamp)
+    if png is None:
+        raise HTTPException(status_code=404, detail="no such image (any more)")
+    return Response(content=png, media_type="image/png", headers={"Cache-Control": CLOUD_FIELD_IMAGE_CACHE})
 
 
 OBSERVED_RAIN_CACHE = "public, max-age=300"

@@ -50,25 +50,23 @@ def set_time(sim_clock: SimClock, text: str) -> None:
 # ============================================================================
 
 
-async def test_the_wind_of_the_next_hour_is_made_before_the_half_past_and_the_half_past_asks_almost_nothing(sim_clock: SimClock) -> None:
+async def test_the_wind_of_the_next_hour_is_made_before_the_half_past_and_the_half_past_asks_nothing(sim_clock: SimClock) -> None:
     set_time(sim_clock, "2026-11-21T23:25:00")
     server = Wcs()
     c = wind(server)
     ready = await c.prepare(VALID, at("2026-11-21T23:30:00"))
     assert ready == 3 and c.last_prepare_error is None
     prepared = len(server.asked)
-    # AROME of 21 UTC lacks the hour: asked, then 18 UTC; the two ARPEGE grids of 18 UTC: 1 + 3 x 2 requests
-    assert prepared == 7
-    assert c.image("france", "2026112200-2026112118") is None  # not served before its hour
+    # AROME of 21 UTC is not out at 23:25 (asked first, 404, and remembered as missing for 15 minutes), then 18 UTC; every step of the grids
+    assert ("france", "U", "2026-11-21T21.00.00Z", "time(2026-11-22T00:00:00Z)") in server.asked
+    assert c.image("france", "2026112200-2026112118") is not None  # made, and served as soon as an answer names it
 
     set_time(sim_clock, "2026-11-21T23:30:02")
     got = await c.field(asked=False)
-    assert got is not None and not got.stale and got.value.valid == VALID
-    assert [i.level.id for i in got.value.images] == ["world", "europe", "france"]
-    # Only the run of AROME that a visitor of the half past would have asked first (it was not remembered as missing)
-    assert server.asked[prepared:] == [("france", "U", "2026-11-21T21.00.00Z", "time(2026-11-22T00:00:00Z)")]
-    for image in got.value.images:
-        assert c.image(image.level.id, image.stamp) == image.png
+    assert got is not None and not got.stale and got.value.base == VALID
+    assert [level.level.id for level in got.value.levels] == ["world", "europe", "france"]
+    assert all(level.frames[0].valid == VALID for level in got.value.levels)
+    assert server.asked[prepared:] == []  # the missing run is asked again after 15 minutes, not at the half past
     assert c.last_asked_utc is None  # the scheduler's own read is not a visitor's
 
 
@@ -81,25 +79,32 @@ async def test_a_wind_grid_that_fails_ahead_is_made_at_the_half_past_as_before(s
     server.failing = set()
     set_time(sim_clock, "2026-11-21T23:30:02")
     got = await c.field()
-    assert got is not None and [i.level.id for i in got.value.images] == ["world", "europe", "france"]
+    assert got is not None and [level.level.id for level in got.value.levels] == ["world", "europe", "france"]
 
 
-async def test_the_wind_is_read_back_from_disk_after_a_restart_and_nothing_is_asked(sim_clock: SimClock, tmp_path: Path) -> None:
+async def test_the_wind_is_read_back_from_disk_after_a_restart_and_almost_nothing_is_asked(sim_clock: SimClock, tmp_path: Path) -> None:
     set_time(sim_clock, "2026-11-22T00:10:00")
     first = wind(Wcs(), MapImageStore(tmp_path, "wind"))
+    assert await first.field() is not None
+    await first.settle()
+    sim_clock.advance(61)
     before = await first.field()
-    assert before is not None
+    assert before is not None and before.value.complete
     files = sorted(p.relative_to(tmp_path).as_posix() for p in tmp_path.rglob("*") if p.is_file())
-    assert files == [f"wind/{level}/2026112200-2026112118.{ext}" for level in ("europe", "france", "world") for ext in ("json", "png")]
+    count = sum(len(level.frames) for level in before.value.levels)
+    assert len(files) == 2 * count and "wind/france/2026112200-2026112118.png" in files and "wind/world/2026112200-2026112118.json" in files
 
     sim_clock.advance(300)  # the server restarts
     server = Wcs()
     second = wind(server, MapImageStore(tmp_path, "wind"))
-    assert await second.restore() == 3
+    assert await second.restore() == count
     after = await second.field()
-    assert after is not None and server.asked == []
-    assert [(i.level.id, i.stamp, i.bbox, i.scale_ms, i.png) for i in after.value.images] == [
-        (i.level.id, i.stamp, i.bbox, i.scale_ms, i.png) for i in before.value.images
+    assert after is not None
+    await second.settle()
+    # only the newer run of AROME (21 UTC, not out) is looked for: one request
+    assert [a[:3] for a in server.asked] == [("france", "U", "2026-11-21T21.00.00Z")]
+    assert [(f.level.id, f.stamp, f.bbox, f.scale_ms, f.png) for level in after.value.levels for f in level.frames] == [
+        (f.level.id, f.stamp, f.bbox, f.scale_ms, f.png) for level in before.value.levels for f in level.frames
     ]
 
 
@@ -109,12 +114,17 @@ async def test_the_addresses_of_the_wind_images_stay_valid_across_a_restart(sim_
     client = TestClient(app)
     monkeypatch.setattr(aggregator, "meteofrance_wind_field", first)
     listed = client.get("/v1/wind/field").json()["levels"]
+    await first.settle()
+    sim_clock.advance(61)
+    listed = client.get("/v1/wind/field").json()["levels"]
+    assert len(listed[2]["frames"]) > 1
     second = wind(Wcs(), MapImageStore(tmp_path, "wind"))
     await second.restore()
     monkeypatch.setattr(aggregator, "meteofrance_wind_field", second)  # a map that loaded the answer just before the restart
     for level in listed:
-        image = client.get(level["image"])
-        assert image.status_code == 200 and len(image.content) == level["size_bytes"]
+        for frame in level["frames"]:
+            image = client.get(frame["image"])
+            assert image.status_code == 200 and len(image.content) == frame["size_bytes"]
 
 
 async def test_a_wind_image_of_the_next_hour_kept_on_disk_is_served_at_its_hour(sim_clock: SimClock, tmp_path: Path) -> None:
@@ -124,10 +134,11 @@ async def test_a_wind_image_of_the_next_hour_kept_on_disk_is_served_at_its_hour(
     set_time(sim_clock, "2026-11-21T23:28:00")  # restart before the half past
     server = Wcs(missing={("france", "2026-11-21T21.00.00Z")})
     second = wind(server, MapImageStore(tmp_path, "wind"))
-    assert await second.restore() == 3
+    assert await second.restore() > 3
     set_time(sim_clock, "2026-11-21T23:30:02")
     got = await second.field()
-    assert got is not None and len(got.value.images) == 3 and {i.valid for i in got.value.images} == {VALID}
+    assert got is not None and len(got.value.levels) == 3 and all(level.frames[0].valid == VALID for level in got.value.levels)
+    await second.settle()
     assert [a[2] for a in server.asked] == ["2026-11-21T21.00.00Z"]  # only the newer AROME run, missing
 
 
@@ -141,16 +152,19 @@ async def test_the_rain_of_the_next_hour_is_made_before_the_half_past_and_the_ha
     server = RainWcs()
     c = rain(server)
     assert (await c.field()) is not None
-    set_time(sim_clock, "2026-11-22T13:25:00")
+    await c.settle()
+    # AROME of 12 UTC is out since 14:00: asked at 14:25 for the hour of 14:30, its steps are made before, while the run of 09 UTC is served
+    set_time(sim_clock, "2026-11-22T14:25:00")
     asked = len(server.asked)
-    assert await c.prepare(datetime(2026, 11, 22, 14, tzinfo=timezone.utc), at("2026-11-22T13:30:00")) == 3
+    assert await c.prepare(datetime(2026, 11, 22, 15, tzinfo=timezone.utc), at("2026-11-22T14:30:00")) == 3
     assert len(server.asked) > asked
     asked = len(server.asked)
-    set_time(sim_clock, "2026-11-22T13:30:02")
+    set_time(sim_clock, "2026-11-22T14:30:02")
     got = await c.field()
-    assert got is not None and got.value.base == datetime(2026, 11, 22, 14, tzinfo=timezone.utc)
+    assert got is not None and got.value.base == datetime(2026, 11, 22, 15, tzinfo=timezone.utc)
     assert len(server.asked) == asked  # every frame was made before
-    assert all(len(level.frames) == len(rf.LEAD_HOURS) for level in got.value.levels)
+    france = next(level for level in got.value.levels if level.level.id == "france")
+    assert france.run == datetime(2026, 11, 22, 12, tzinfo=timezone.utc) and france.frames[0].valid == datetime(2026, 11, 22, 16, tzinfo=timezone.utc)
     for level in got.value.levels:
         for frame in level.frames:
             assert c.image(level.level.id, frame.stamp) == frame.png
@@ -163,9 +177,12 @@ async def test_a_run_published_at_the_half_past_is_still_taken_then(sim_clock: S
     server = RainWcs(missing_runs=set(newest))
     c = rain(server)
     assert await c.prepare(datetime(2026, 11, 22, 16, tzinfo=timezone.utc), at("2026-11-22T15:30:00")) == 3
-    assert not c._missing  # a run asked before its time is not remembered as missing
+    assert not c._missing_runs  # a run asked before its time is not remembered as missing
     server.missing_runs = set()
     set_time(sim_clock, "2026-11-22T15:30:02")
+    assert await c.field() is not None
+    await c.settle()
+    sim_clock.advance(61)
     got = await c.field()
     assert got is not None
     runs = {level.level.id: level.run for level in got.value.levels}
@@ -175,19 +192,39 @@ async def test_a_run_published_at_the_half_past_is_still_taken_then(sim_clock: S
 async def test_the_rain_is_read_back_from_disk_after_a_restart_and_nothing_is_asked(sim_clock: SimClock, tmp_path: Path) -> None:
     set_time(sim_clock, "2026-11-22T13:10:00")
     first = rain(RainWcs(), MapImageStore(tmp_path, "rain"))
+    assert await first.field() is not None
+    await first.settle()
+    sim_clock.advance(61)
     before = await first.field()
-    assert before is not None
+    assert before is not None and before.value.complete
     sim_clock.advance(300)
     server = RainWcs()
     second = rain(server, MapImageStore(tmp_path, "rain"))
-    assert await second.restore() == 18
+    count = sum(len(level.frames) for level in before.value.levels)
+    assert await second.restore() == count
     after = await second.field()
     assert after is not None and server.asked == []
-    shape = [[(f.stamp, f.lead_hours, f.bounds, f.png) for f in level.frames] for level in before.value.levels]
-    assert [[(f.stamp, f.lead_hours, f.bounds, f.png) for f in level.frames] for level in after.value.levels] == shape
+    shape = [[(f.stamp, f.valid, f.bounds, f.png) for f in level.frames] for level in before.value.levels]
+    assert [[(f.stamp, f.valid, f.bounds, f.png) for f in level.frames] for level in after.value.levels] == shape
     for level in after.value.levels:
         for frame in level.frames:
             assert second.image(level.level.id, frame.stamp) == frame.png
+
+
+async def test_the_frames_of_old_runs_and_long_past_steps_are_forgotten_and_their_files_removed(sim_clock: SimClock, tmp_path: Path) -> None:
+    set_time(sim_clock, "2026-11-22T13:10:00")
+    store = MapImageStore(tmp_path, "rain")
+    c = rain(RainWcs(), store)
+    assert await c.field() is not None
+    await c.settle()
+    before = len(list((tmp_path / "rain").rglob("*.png")))
+    assert before > 0
+    # a day and a half later: every frame of this run is long past; the new run's frames are made, the old files go
+    set_time(sim_clock, "2026-11-24T13:10:00")
+    assert await c.field() is not None
+    await c.settle()
+    stamps = {p.stem for p in (tmp_path / "rain").rglob("*.png")}
+    assert stamps and all(int(stamp.split("-")[0]) >= 2026112409 for stamp in stamps)
 
 
 # ============================================================================
@@ -294,3 +331,17 @@ async def test_the_scheduler_without_the_maps_does_nothing(sim_clock: SimClock) 
     scheduler = BackgroundAlertScheduler(SimpleNamespace(meteofrance_wind_field=None, meteofrance_rain_field=None), ws_hub=SimpleNamespace())  # type: ignore[arg-type]
     assert await scheduler.run_maps_prepare() == 0
     await scheduler.run_maps_switch()
+
+
+async def test_the_scheduler_makes_ahead_the_clouds_and_the_quarter_hour_rain_too(sim_clock: SimClock) -> None:
+    set_time(sim_clock, "2026-11-22T13:25:00")
+    now = clock.wall()
+    cloud = FakeMap("meteofrance_cloud_field", now - 60)
+    quarter = FakeMap("meteofrance_rain_nowcast", now - 60)
+    idle = FakeMap("meteofrance_wind_field", None)  # nobody asked for the wind
+    stub = SimpleNamespace(meteofrance_wind_field=idle, meteofrance_rain_field=None, meteofrance_cloud_field=cloud, meteofrance_rain_nowcast=quarter)
+    scheduler = BackgroundAlertScheduler(stub, ws_hub=SimpleNamespace())  # type: ignore[arg-type]
+    assert await scheduler.run_maps_prepare() == 6  # FakeMap says 3 levels are ready, for each of the two maps
+    assert len(cloud.prepared) == 1 and len(quarter.prepared) == 1 and idle.prepared == []
+    await scheduler.run_maps_switch()
+    assert cloud.fields == [False] and quarter.fields == [False] and idle.fields == []

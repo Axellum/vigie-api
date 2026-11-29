@@ -13,7 +13,7 @@ class RainFieldFrame(BaseModel):
     stamp: str = Field(description="image identifier (`valid`-`run`, `YYYYMMDDHH-YYYYMMDDHH`)")
     valid_utc: int = Field(description="end of the 1-hour accumulation period, UTC epoch seconds")
     valid_at: str = Field(description="`valid_utc` as an ISO 8601 date-time (UTC)")
-    lead_hours: int = Field(description="forecast lead time in hours from `base_utc` (e.g. 1, 2, 3, 6, 12, 24)")
+    lead_hours: int = Field(description="forecast lead time in hours from `base_utc` (every hour from 1 to 48 for `france`; every 3 hours for `europe` and `world`)")
     url: str = Field(description="path of the RGBA PNG overlay on this API (immutable)")
     size_bytes: int = Field(description="size of the PNG in bytes")
 
@@ -22,7 +22,7 @@ class RainFieldLevel(BaseModel):
     """One geographical grid (world, Europe or France) with its forecast lead frames."""
 
     id: Literal["world", "europe", "france"] = Field(
-        description="`world` (ARPEGE 0.25), `europe` (ARPEGE 0.1), `france` (AROME 0.025)"
+        description="`world` (ARPEGE 0.25, every 3 hours), `europe` (ARPEGE 0.1, every 3 hours), `france` (AROME 0.025, every hour)"
     )
     model: Literal["ARPEGE", "AROME"]
     bounds: list[float] = Field(
@@ -44,6 +44,32 @@ class RainFieldLegendClass(BaseModel):
     alpha: float = Field(description="opacity of the class in the PNG overlays, 0 to 1")
 
 
+class RainFieldQuarterFrame(BaseModel):
+    """One step of 15 minutes of the AROME-PI forecast: the rain of the quarter of an hour that ends at ``valid_utc``, as an hourly rate."""
+
+    stamp: str = Field(description="image identifier (`valid`-`run`, `YYYYMMDDHHMM-YYYYMMDDHH`)")
+    valid_utc: int = Field(description="end of the 15-minute period, UTC epoch seconds")
+    valid_at: str = Field(description="`valid_utc` as an ISO 8601 date-time (UTC)")
+    url: str = Field(description="path of the RGBA PNG overlay on this API (immutable)")
+    size_bytes: int = Field(description="size of the PNG in bytes")
+
+
+class RainFieldNowcast(BaseModel):
+    """The rain of the next six hours every 15 minutes, from AROME-PI (metropolitan France and Corsica only)."""
+
+    id: Literal["france_pi"] = "france_pi"
+    model: Literal["AROME-PI"] = "AROME-PI"
+    step_minutes: int = Field(15, description="minutes between two frames")
+    bounds: list[float] = Field(description="`[west, south, east, north]` in degrees; image rows are linearly spaced in Web Mercator Y")
+    width: int
+    height: int
+    min_zoom: float = Field(description="map zoom from which this grid should be preferred over the one-hour `france` grid")
+    run_utc: int = Field(description="time of the model's run, UTC epoch seconds (the date of the data)")
+    run_at: str = Field(description="`run_utc` as an ISO 8601 date-time (UTC)")
+    frames: list[RainFieldQuarterFrame] = Field(description="from the quarter of an hour in progress to six hours later, earliest first")
+    note: str
+
+
 class RainFieldMap(BaseModel):
     status: Literal["ok", "not_configured", "unavailable"] = Field(
         description="`not_configured`: no Météo-France key on this instance (or `VIGIE_RAIN_FIELD=0`); "
@@ -61,6 +87,11 @@ class RainFieldMap(BaseModel):
     )
     legend: list[RainFieldLegendClass] = Field(
         default_factory=list, description="intensity classes, weakest first (transparent below 0.1 mm/h and outside grid)"
+    )
+    nowcast: Optional[RainFieldNowcast] = Field(
+        None,
+        description="the rain every 15 minutes up to six hours from AROME-PI over metropolitan France and Corsica, in the same colours and classes "
+        "(mm/h); null when it is off or could not be read. Added by ADR 0062: a client that does not know it ignores it",
     )
     licence: str
     attribution: Optional[str] = None

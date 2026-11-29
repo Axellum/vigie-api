@@ -181,3 +181,27 @@ def make_service(db_path: Path, **collectors: Any) -> AggregatorService:
     }
     defaults.update(collectors)
     return AggregatorService(storage=SQLiteWALStorage(db_path=db_path), **defaults)
+
+
+def decode_png_rgba(data: bytes) -> Any:
+    """Decode an 8-bit RGBA PNG written by ``png_rgba`` (rows with no filter) into ``(rows, columns, 4)`` uint8."""
+    import struct
+    import zlib
+
+    import numpy as np
+
+    assert data[:8] == b"\x89PNG\r\n\x1a\n"
+    index, idat, size = 8, b"", (0, 0)
+    while index < len(data):
+        length = struct.unpack(">I", data[index : index + 4])[0]
+        kind, body = data[index + 4 : index + 8], data[index + 8 : index + 8 + length]
+        if kind == b"IHDR":
+            width, height, depth, colour = struct.unpack(">IIBB", body[:10])
+            assert (depth, colour) == (8, 6)
+            size = (height, width)
+        elif kind == b"IDAT":
+            idat += body
+        index += 12 + length
+    rows = np.frombuffer(zlib.decompress(idat), np.uint8).reshape(size[0], 1 + size[1] * 4)
+    assert (rows[:, 0] == 0).all()
+    return rows[:, 1:].reshape(size[0], size[1], 4).copy()

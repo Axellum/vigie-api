@@ -17,6 +17,7 @@ from typing import Any, Awaitable, Callable
 _monotonic: Callable[[], float] = time.monotonic
 _wall: Callable[[], float] = time.time
 _blocking: Callable[..., Awaitable[Any]] = asyncio.to_thread
+_sleep: Callable[[float], Awaitable[Any]] = asyncio.sleep
 
 
 def monotonic() -> float:
@@ -32,3 +33,8 @@ def wall() -> float:
 async def run_blocking(function: Callable[..., Any], *args: Any) -> Any:
     """``function(*args)`` in a thread (the event loop stays free), unless a test replaced the runner."""
     return await _blocking(function, *args)
+
+
+async def sleep(seconds: float) -> None:
+    """Wait ``seconds`` (the pacing of the requests to a portal), unless a test replaced the wait by a move of its simulated clock."""
+    await _sleep(seconds)
