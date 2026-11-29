@@ -34,6 +34,9 @@
       "next_high_tide": {
         "default": "mdi:waves-arrow-up"
       },
+      "normal_gap": {
+        "default": "mdi:thermometer-lines"
+      },
       "experimental_prealert": {
         "default": "mdi:flask-outline",
         "state": {
