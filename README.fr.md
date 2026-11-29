@@ -739,8 +739,8 @@ et `/v1/simulate`. Détails, chiffres et ce qui n'est pas vérifié : [`docs/dat
 `custom_components/vigie` est une intégration Home Assistant qui lit ces vigilances pour un lieu et donne un capteur
 de niveau maximal, un capteur binaire « vigilance active » et une entité événement (`new`, `upgraded`, `ended`) pour
 déclencher des automatisations. Avec son option « Météo du lieu et carte du tableau de bord » (cochée par défaut), elle
-lit aussi la météo du lieu et donne une entité météo, la pluie dans l'heure, la rafale la plus forte des prochaines heures
-et la prochaine pleine mer ([ADR 0042](docs/decisions/0042-home-assistant-weather-of-the-place-and-card.md), en anglais),
+lit aussi la météo du lieu et donne une entité météo, la pluie dans l'heure, la rafale la plus forte des prochaines heures,
+la prochaine pleine mer et l'écart du jour à la normale du mois ([ADR 0042](docs/decisions/0042-home-assistant-weather-of-the-place-and-card.md), en anglais),
 et une carte de tableau de bord l'accompagne : la météo, les vigilances, la mer et les normales du lieu sur des pages,
 chargée par Home Assistant sans ressource à ajouter. Il lui faut une instance de cette API que Home Assistant peut joindre, et rien d'autre.
 **Pour l'installer : [Installer Vigie dans Home Assistant](docs/install-home-assistant.fr.md)**, cinq étapes avec des captures.

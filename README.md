@@ -720,8 +720,8 @@ with a message otherwise; the reads always work), and on a public instance they 
 `custom_components/vigie` is a Home Assistant integration that reads these warnings for a place and gives a
 maximum-level sensor, a "warning active" binary sensor and an event entity (`new`, `upgraded`, `ended`) to start
 automations. With its option "Weather of the place and dashboard card" (on by default) it also reads the weather of
-the place and gives a weather entity, the rain of the next hour, the strongest gust of the next hours and the next high
-tide ([ADR 0042](docs/decisions/0042-home-assistant-weather-of-the-place-and-card.md)), and a dashboard card ships with
+the place and gives a weather entity, the rain of the next hour, the strongest gust of the next hours, the next high
+tide and the gap of the day to the normal of the month ([ADR 0042](docs/decisions/0042-home-assistant-weather-of-the-place-and-card.md)), and a dashboard card ships with
 it: the weather, the warnings, the sea and the normals of the place on pages, loaded by Home Assistant with no resource to
 add by hand (ADR 0044). It needs an instance of this API
 that Home Assistant can reach, and nothing else. **To install it: [Install Vigie in Home Assistant](docs/install-home-assistant.md)**,

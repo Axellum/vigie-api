@@ -106,6 +106,21 @@
       },
       "next_high_tide": {
         "name": "Next high tide"
+      },
+      "normal_gap": {
+        "name": "Gap to the normal",
+        "state_attributes": {
+          "verdict": {
+            "name": "Verdict",
+            "state": {
+              "heat_record": "Heat record of the month beaten",
+              "cold_record": "Cold record of the month beaten",
+              "above_normal": "Above the normal",
+              "below_normal": "Below the normal",
+              "near_normal": "Near the normal"
+            }
+          }
+        }
       }
     },
     "binary_sensor": {

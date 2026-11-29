@@ -23,8 +23,8 @@ L'intégration (`custom_components/vigie`) lit les vigilances météo officielle
   **séisme le plus fort** et une entité événement **séisme** qui déclenche `new_earthquake` une fois par séisme. Ce ne sont
   pas des vigilances officielles et ils ne changent jamais les trois entités ci-dessus ;
 - et, avec l'option **Météo du lieu et carte du tableau de bord** (cochée par défaut), la **météo** du lieu
-  (`GET /v1/point`, une entité météo) et trois capteurs : **pluie dans l'heure**, **rafale la plus forte, prochaines
-  heures** et **prochaine pleine mer**. La même option alimente la **carte du tableau de bord** livrée avec l'intégration
+  (`GET /v1/point`, une entité météo) et quatre capteurs : **pluie dans l'heure**, **rafale la plus forte, prochaines
+  heures**, **prochaine pleine mer** et **écart à la normale**. La même option alimente la **carte du tableau de bord** livrée avec l'intégration
   (plus bas, « [La carte du tableau de bord](#la-carte-du-tableau-de-bord) »,
   [ADR 0042](decisions/0042-home-assistant-weather-of-the-place-and-card.md) (en anglais)).
 
@@ -85,7 +85,7 @@ Ensuite : Settings (paramètres), Devices & services (appareils et services), A
 | Rayon des rivières | 5 km (1 à 50) | En France, à quelle distance du lieu un tronçon de rivière (Vigicrues) compte encore. Le défaut de l'API est lui aussi 5, et son maximum 50. |
 | Rayon des séismes | 300 km (10 à 3000) | À quelle distance du lieu un séisme compte. Cette valeur est un réglage, pas une mesure du danger : un fort séisme lointain peut être ressenti, un petit séisme proche peut ne pas l'être. |
 | Magnitude minimale des séismes | 4,5 (4,5 à 9) | La plus petite magnitude montrée et annoncée. Les flux que lit l'API ne listent rien sous 4,5. |
-| Météo du lieu et carte du tableau de bord | cochée | Ajoute l'entité météo et les trois capteurs de « Météo du lieu » plus bas, le capteur *Prochaine pluie*, et les données de la carte du tableau de bord. Décochez-la pour ne garder que les vigilances et les séismes : les routes météo ne sont alors pas lues du tout. |
+| Météo du lieu et carte du tableau de bord | cochée | Ajoute l'entité météo et les quatre capteurs de « Météo du lieu » plus bas, le capteur *Prochaine pluie*, et les données de la carte du tableau de bord. Décochez-la pour ne garder que les vigilances et les séismes : les routes météo ne sont alors pas lues du tout. |
 | Pré-alerte expérimentale pour la Turquie (non officielle) | décochée | **Un essai, en cours d'amélioration, pas une vigilance officielle.** Ajoute le capteur ci-dessous pour un lieu en Turquie, lu sur une instance qui calcule la pré-alerte (`VIGIE_PREALERT_TR=1` ; l'instance publique le fait peut-être, peut-être pas). |
 
 Changer une option recharge l'entrée. **Reconfigure** (reconfigurer ; les trois points de l'entrée) change l'adresse, le
@@ -97,8 +97,9 @@ sont construits à partir des noms traduits : avec une entrée nommée « Vigi
 `sensor.vigie_home_strongest_earthquake` et `event.vigie_home_earthquake` (en français : `..._niveau_maximal`,
 `..._vigilance_active`, `..._vigilance`, `..._vigilance_meteo`, `..._seisme_le_plus_fort`, `..._seisme`). Avec l'option
 météo : `weather.vigie_home` (du nom de l'entrée), `sensor.vigie_home_rain_in_the_next_hour`, `sensor.vigie_home_next_rain`,
-`sensor.vigie_home_strongest_gust_next_hours` et `sensor.vigie_home_next_high_tide` (en français : `..._pluie_dans_l_heure`,
-`..._prochaine_pluie`, `..._rafale_la_plus_forte_prochaines_heures`, `..._prochaine_pleine_mer`).
+`sensor.vigie_home_strongest_gust_next_hours`, `sensor.vigie_home_next_high_tide` et `sensor.vigie_home_gap_to_the_normal` (en
+français : `..._pluie_dans_l_heure`, `..._prochaine_pluie`, `..._rafale_la_plus_forte_prochaines_heures`, `..._prochaine_pleine_mer`,
+`..._ecart_a_la_normale`).
 
 ## Entités
 
@@ -285,6 +286,17 @@ est gardé comme « rien là » pendant le même temps).
   rafale : elle n'est jamais faite à partir du vent moyen.
 - **Prochaine pleine mer** (une heure) : la prochaine pleine mer de `/v1/tides`, sa `height_m`, la prochaine basse mer et sa
   hauteur, et le crédit du modèle de marée. Inconnue dans les terres.
+- **Écart à la normale** (°C, une différence de températures) : le maximum prévu aujourd'hui au lieu moins la normale du
+  maximum du mois (1991-2020) de la station Météo-France la plus proche (`/v1/climate/normals`, lu deux fois par jour). Attribut
+  `verdict`, le même jugement que l'écran Meridien : `heat_record` (maximum prévu au-dessus du record de chaleur du mois) ou
+  `cold_record` (minimum prévu sous le record de froid), seulement pour une station qui mesure encore ; sinon `near_normal` sous
+  1 °C, `above_normal` ou `below_normal`. Les autres attributs : `forecast_max_c`, `forecast_min_c`, `normal_max_c`,
+  `normal_min_c`, `min_gap_c`, `mean_gap_c` (la moyenne des deux écarts, la règle de la page « Normal ? » de la carte),
+  `heat_record_c` et `heat_record_date`, `cold_record_c` et `cold_record_date`, `forecast_rain_mm` (la pluie prévue du jour), `rain_record_mm` et
+  `rain_record_date` (le record de pluie en un jour du mois), `month`, `station`, `station_distance_km`,
+  `station_altitude_m`, `station_active`, `sheet_edited`. Les fiches donnent les normales et records d'un **mois**, jamais d'un
+  jour ; une station à une autre altitude que le lieu peut différer de plusieurs degrés. Inconnu hors de France et de ses
+  territoires d'outre-mer, le jour du changement de mois jusqu'à la relecture des normales, et quand une valeur manque (jamais 0).
 
 En France et dans ses territoires d'outre-mer (là où les normales répondent), l'entrée lit aussi le vent mesuré en ce moment
 par la station de Météo-France la plus proche (`/v1/stations/wind`, dans une boîte de 0,3° de chaque côté du lieu, soit une
@@ -587,7 +599,7 @@ Invoke-RestMethod -Method Post "http://<PC address>:8099/fake/remove?phenomenon=
 événement déclenche `new`, puis `upgraded` (avec `previous_level`), puis `ended`. (`tests_ha/test_fake_instance.py` joue
 exactement cela sur du vrai HTTP.) Supprimez l'entrée quand vous avez fini. La fausse instance n'a aucune
 authentification : lancez-la sur un réseau de confiance. Elle ne sert pas la météo : pour son entrée, l'entité météo et ses
-trois capteurs restent indisponibles (ou décochez l'option), et les vigilances fonctionnent comme décrit.
+capteurs restent indisponibles (ou décochez l'option), et les vigilances fonctionnent comme décrit.
 
 **Pour voir la carte sans l'instance publique**, lancez-la avec `--replay tests_ha/fixtures` : elle sert alors aussi les
 routes météo, à partir des vraies réponses enregistrées pour Biarritz le 22/11/2026 (et des vigilances en vigueur alors),

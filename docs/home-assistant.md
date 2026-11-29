@@ -22,8 +22,8 @@ API (`GET /v1/vigilances`, see [the README](../README.md#official-weather-warnin
   earthquake** sensor and an **earthquake** event entity that fires `new_earthquake` once per earthquake. They are not
   official warnings and never change the three entities above;
 - and, with the option **Weather of the place and dashboard card** (on by default), the **weather** of the place
-  (`GET /v1/point`, a weather entity) and three sensors: **rain in the next hour**, **strongest gust of the next hours** and
-  **next high tide**. The same option feeds the **dashboard card** that ships with the integration (below, ["The dashboard
+  (`GET /v1/point`, a weather entity) and four sensors: **rain in the next hour**, **strongest gust of the next hours**,
+  **next high tide** and **gap to the normal**. The same option feeds the **dashboard card** that ships with the integration (below, ["The dashboard
   card"](#the-dashboard-card), [ADR 0042](decisions/0042-home-assistant-weather-of-the-place-and-card.md)).
 
 It needs no screen, no key and no package beyond what Home Assistant ships. It does not issue anything: it reads the public
@@ -82,7 +82,7 @@ own. The same address and the same place (to about 11 m) is refused as already c
 | River radius | 5 km (1 to 50) | In France, how far from the place a river section (Vigicrues) still counts. The API's own default is 5 and its maximum 50. |
 | Earthquake radius | 300 km (10 to 3000) | How far from the place an earthquake counts. This value is a setting, not a measure of danger: a strong earthquake far away can be felt, a small one nearby may not be. |
 | Earthquake minimum magnitude | 4.5 (4.5 to 9) | The smallest magnitude shown and announced. The feeds the API reads list nothing below 4.5. |
-| Weather of the place and dashboard card | on | Adds the weather entity and the three sensors of "Weather of the place" below, the *Next rain* sensor, and the data of the dashboard card. Untick it to keep the warnings and the earthquakes only: the weather routes are then not read at all. |
+| Weather of the place and dashboard card | on | Adds the weather entity and the four sensors of "Weather of the place" below, the *Next rain* sensor, and the data of the dashboard card. Untick it to keep the warnings and the earthquakes only: the weather routes are then not read at all. |
 | Experimental pre-alert for Turkey (unofficial) | off | **A test, being improved, not an official warning.** Adds the sensor below for a place in Turkey, read from an instance that runs the pre-alert (`VIGIE_PREALERT_TR=1`; the public instance may or may not). |
 
 Changing an option reloads the entry. **Reconfigure** (the three dots of the entry) changes the address, the place or
@@ -94,8 +94,9 @@ built from the translated names: with an entry named "Vigie Home" and English, `
 `sensor.vigie_home_strongest_earthquake` and `event.vigie_home_earthquake` (in French: `..._niveau_maximal`,
 `..._vigilance_active`, `..._vigilance`, `..._vigilance_meteo`, `..._seisme_le_plus_fort`, `..._seisme`). With the weather
 option: `weather.vigie_home` (named after the entry), `sensor.vigie_home_rain_in_the_next_hour`, `sensor.vigie_home_next_rain`,
-`sensor.vigie_home_strongest_gust_next_hours` and `sensor.vigie_home_next_high_tide` (in French: `..._pluie_dans_l_heure`,
-`..._prochaine_pluie`, `..._rafale_la_plus_forte_prochaines_heures`, `..._prochaine_pleine_mer`).
+`sensor.vigie_home_strongest_gust_next_hours`, `sensor.vigie_home_next_high_tide` and `sensor.vigie_home_gap_to_the_normal` (in
+French: `..._pluie_dans_l_heure`, `..._prochaine_pluie`, `..._rafale_la_plus_forte_prochaines_heures`, `..._prochaine_pleine_mer`,
+`..._ecart_a_la_normale`).
 
 ## Entities
 
@@ -241,7 +242,7 @@ attributes: `experimental` (true), `official` (false), `notice`, `province`, `pr
 instance does not run the pre-alert (404) or the place is not in Turkey (422). It reads the instance every 30 minutes (two
 runs a day) and never changes the warning entities. Its entity id ends in `_pre_alert_experimental_unofficial`.
 
-### Weather of the place (weather entity and three sensors, only when its option is ticked)
+### Weather of the place (weather entity and four sensors, only when its option is ticked)
 
 The values are those of `GET /v1/point` as the instance gives them: in France the models of Météo-France (AROME, ARPEGE, AROME
 Outre-mer), elsewhere Open-Meteo, said by the standard `attribution` attribute. A value the answer does not give is unknown,
@@ -271,6 +272,17 @@ hours (`/v1/tides` and `/v1/climate/normals`; their 404, inland or outside Franc
   `short_term`) and `horizon_minutes`. Unknown when neither gives a gust: it is never made from the mean wind.
 - **Next high tide** (a time): the next high water of `/v1/tides`, its `height_m`, the next low water and its height, and the
   credit of the tide model. Unknown inland.
+- **Gap to the normal** (°C, a temperature difference): today's forecast maximum at the place minus the normal maximum of the
+  month (1991-2020) of the nearest Météo-France station (`/v1/climate/normals`, read twice a day). Attribute `verdict`, the same
+  judgement as the Meridien screen: `heat_record` (forecast maximum above the heat record of the month) or `cold_record`
+  (forecast minimum below the cold record), only for a station that still measures; otherwise `near_normal` under 1 °C,
+  `above_normal` or `below_normal`. The other attributes: `forecast_max_c`, `forecast_min_c`, `normal_max_c`, `normal_min_c`,
+  `min_gap_c`, `mean_gap_c` (the mean of the two gaps, the rule of the card's Normal? page), `heat_record_c` and
+  `heat_record_date`, `cold_record_c` and `cold_record_date`, `forecast_rain_mm` (the rain forecast for the day), `rain_record_mm` and
+  `rain_record_date` (the record of rain in one day of the month), `month`, `station`, `station_distance_km`, `station_altitude_m`,
+  `station_active`, `sheet_edited`. The sheets give the normals and records of a **month**, never of a day; a station at
+  another altitude than the place can differ by several degrees. Unknown outside France and its overseas territories, the day
+  the month changes until the normals are read again, and when a value is missing (never 0).
 
 In France and its overseas territories (where the normals answer), the entry also reads the wind measured now by the nearest
 Météo-France station (`/v1/stations/wind`, in a box of 0.3° on each side of the place, some 30 km) and, every hour, the forest fire
@@ -549,7 +561,7 @@ Invoke-RestMethod -Method Post "http://<PC address>:8099/fake/remove?phenomenon=
 At the next poll (up to the interval; lower it to 1 minute in the options) the sensor goes to yellow and the event entity
 fires `new`, then `upgraded` (with `previous_level`), then `ended`. (`tests_ha/test_fake_instance.py` plays exactly this
 over real HTTP.) Delete the entry when done. The fake instance has no
-authentication: run it on a trusted network. It does not serve the weather: for its entry, the weather entity and its three
+authentication: run it on a trusted network. It does not serve the weather: for its entry, the weather entity and its
 sensors stay unavailable (or untick the option), and the warnings work as described.
 
 **To see the card without the public instance**, start it with `--replay tests_ha/fixtures`: it then also serves the weather

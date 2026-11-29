@@ -43,7 +43,8 @@ Choisissez comment l'installer :
 
 > **C'est bon si** *Paramètres → Appareils et services → Vigie* montre un appareil au nom de l'entrée, avec ses entités :
 > niveau maximal, vigilance active, vigilance, vigilance météo, les séismes et, avec la météo (cochée par défaut), la météo
-> du lieu, la pluie dans l'heure, la prochaine pluie, la rafale la plus forte et la prochaine pleine mer. La carte montre le
+> du lieu, la pluie dans l'heure, la prochaine pluie, la rafale la plus forte, la prochaine pleine mer et
+> l'écart à la normale. La carte montre le
 > lieu, sa météo et les vigilances en cours :
 >
 > <img src="images/ha-install-card.png" width="400" alt="La carte Vigie dans un tableau de bord (ici en anglais) : Biarritz, une vigilance jaune vent, 15 degrés, de la pluie dans 40 minutes et les sept prochains jours">
