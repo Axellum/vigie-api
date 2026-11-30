@@ -167,6 +167,8 @@ def test_quotas_are_declared_in_one_place_with_their_source() -> None:
         "geosphere_warnings",  # GeoSphere Austria's Warn API: no published quota, a ceiling of our own (see budget.py)
         "dmi_sea_level",  # DMI's oceanObs (ADR 0072): a fair use of 500 requests every 5 seconds (its FAQ)
         "fmi_sea_level",  # FMI's open data WFS (ADR 0072): the quota of fmi_stations, shared
+        "kartverket_sea_level",  # Kartverket's water level API (ADR 0072): no published quota, a ceiling of our own (see budget.py)
+        "coops_sea_level",  # NOAA CO-OPS (ADR 0072): no published quota, a ceiling of our own (see budget.py)
     }
     assert all(quota.source_url.startswith("https://") for quota in QUOTAS.values())
     assert len({id(QUOTAS[name]) for name in QUOTAS if name.startswith("open_meteo")}) == 1  # one shared quota

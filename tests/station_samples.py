@@ -57,6 +57,18 @@ def _fmi(request: httpx.Request) -> httpx.Response:
     return httpx.Response(200, content=(FIXTURES / "fmi_stations" / "multipointcoverage.xml").read_bytes())
 
 
+def _kartverket(request: httpx.Request) -> httpx.Response:  # the tide gauges of Norway (ADR 0072)
+    return httpx.Response(200, content=(FIXTURES / "kartverket_sea_level" / "stationdata.xml").read_bytes())
+
+
+def _coops_sos(request: httpx.Request) -> httpx.Response:  # the tide gauges of the United States (ADR 0072)
+    return httpx.Response(200, content=(FIXTURES / "coops_sea_level" / "latest.csv").read_bytes())
+
+
+def _coops_names(request: httpx.Request) -> httpx.Response:
+    return httpx.Response(200, content=(FIXTURES / "coops_sea_level" / "stations.json").read_bytes())
+
+
 def _swob(request: httpx.Request) -> httpx.Response:
     return httpx.Response(200, content=(FIXTURES / "eccc_swob" / "swob-20261130T1000Z.json").read_bytes())
 
@@ -72,6 +84,9 @@ def hosts(others: Mapping[str, Handler]) -> dict[str, Handler]:
         "dataset.api.hub.geosphere.at": _geosphere,
         "opendataapi.dmi.dk": _dmi,
         "opendata.fmi.fi": _fmi,
+        "vannstand.kartverket.no": _kartverket,
+        "opendap.co-ops.nos.noaa.gov": _coops_sos,
+        "api.tidesandcurrents.noaa.gov": _coops_names,
     }
     for host, (prefix, mine) in SHARED.items():
         theirs = others.get(host)
@@ -90,9 +105,31 @@ def broken_hosts() -> dict[str, Handler]:
     def maintenance(request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, text="<html><body>maintenance</body></html>")
 
-    return {host: maintenance for host in ("data.geo.admin.ch", "dataset.api.hub.geosphere.at", "opendataapi.dmi.dk", "opendata.fmi.fi")}
+    return {
+        host: maintenance
+        for host in (
+            "data.geo.admin.ch",
+            "dataset.api.hub.geosphere.at",
+            "opendataapi.dmi.dk",
+            "opendata.fmi.fi",
+            "vannstand.kartverket.no",
+            "opendap.co-ops.nos.noaa.gov",
+            "api.tidesandcurrents.noaa.gov",
+        )
+    }
 
 
 # The checks that must fail when the format changed: those of broken_hosts(), and the DWD's reports and ECCC's observations,
 # whose hosts the test of a changed format already answers with a page of maintenance (for the warnings of the DWD and ECCC).
-BROKEN = {"meteoswiss_smn", "dwd_stations", "geosphere_tawes", "dmi_stations", "fmi_stations", "eccc_swob", "dmi_sea_level", "fmi_sea_level"}
+BROKEN = {
+    "meteoswiss_smn",
+    "dwd_stations",
+    "geosphere_tawes",
+    "dmi_stations",
+    "fmi_stations",
+    "eccc_swob",
+    "dmi_sea_level",
+    "fmi_sea_level",
+    "kartverket_sea_level",
+    "coops_sea_level",
+}

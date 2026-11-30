@@ -249,8 +249,8 @@ its terms were not looked at. The other reasons, read on 2026-10-20 ([`app/servi
 repository** (`app/data/tides-eot20.npz` and `app/data/tides-arguments.npz`, rebuilt by [`tools/build_tides.py`](tools/build_tides.py));
 nothing is read from a provider while the API runs ([ADR 0015](docs/decisions/0015-tides-from-a-global-model.md)), but REFMAR when a
 corrected tide is asked. `GET /v1/stations/sea-level` lists the sea level that the tide gauges of other countries' national services
-measured, as they publish it, with their own predicted tide and surge when they publish them
-([ADR 0072](docs/decisions/0072-sea-level-measured-by-other-countries-gauges.md)). **Not for navigation.**
+measured, as they publish it, with their own predicted tide when they publish one and the surge (the level minus that prediction,
+calculated by Vigie) ([ADR 0072](docs/decisions/0072-sea-level-measured-by-other-countries-gauges.md)). **Not for navigation.**
 
 | Data (id) | Licence | Terms | Credit in the responses | Clauses, and what is not verified |
 | --- | --- | --- | --- | --- |

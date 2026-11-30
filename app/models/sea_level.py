@@ -25,12 +25,13 @@ class SeaLevelGauge(BaseModel):
     )
     datum: str = Field(
         description="the reference the service measures the level from, as it names it: `DVR90` (the Danish Vertical Reference "
-        "1990), `theoretical mean water (FMI)` (FMI's estimate of the long-term mean sea level of each place)"
+        "1990), `theoretical mean water (FMI)` (FMI's estimate of the long-term mean sea level of each place), `mean sea level "
+        "(Kartverket)`, `mean sea level (NOAA CO-OPS)` (each service's own mean, over its own years)"
     )
     predicted_m: Optional[float] = Field(
         None,
         description="the service's own predicted tide for the same time, against the same `datum`, in metres; null when the service "
-        "publishes none with its measures (Denmark, Finland)",
+        "publishes none with its measures (Denmark, Finland, the United States)",
     )
     surge_m: Optional[float] = Field(
         None,

@@ -12,8 +12,10 @@ import os
 from collections.abc import Mapping
 from typing import Optional
 
+from app.collectors.coops_sea_level import CoopsSeaLevelCollector
 from app.collectors.dmi_sea_level import DmiSeaLevelCollector
 from app.collectors.fmi_sea_level import FmiSeaLevelCollector
+from app.collectors.kartverket_sea_level import KartverketSeaLevelCollector
 from app.collectors.sea_level_networks import SeaLevelNetworkCollector
 
 log = logging.getLogger(__name__)
@@ -24,10 +26,14 @@ ENV = "VIGIE_SEA_LEVEL_NETWORKS"
 FACTORIES: dict[str, type[SeaLevelNetworkCollector]] = {
     "dmi_sea_level": DmiSeaLevelCollector,
     "fmi_sea_level": FmiSeaLevelCollector,
+    "kartverket_sea_level": KartverketSeaLevelCollector,
+    "coops_sea_level": CoopsSeaLevelCollector,
 }
 NAMES: dict[str, str] = {
     "dmi_sea_level": "DMI sea level of the tide gauges (oceanObs API)",
     "fmi_sea_level": "FMI sea level of the tide gauges (open data WFS)",
+    "kartverket_sea_level": "Kartverket sea level of the permanent tide gauges (water level API)",
+    "coops_sea_level": "NOAA CO-OPS sea level of the active tide gauges (IOOS SOS)",
 }
 
 

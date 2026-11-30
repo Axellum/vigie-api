@@ -468,6 +468,23 @@ CREDITS: dict[str, Credit] = {
             "ours",
         ),
         Credit(
+            "kartverket_sea_level",
+            "Kartverket (Norwegian Mapping Authority, Hydrographic Service), sea level of the tide gauges",
+            "Source: the Norwegian Mapping Authority, Hydrographic Service (Kartverket), sea level measured by the permanent tide "
+            "gauges of Norway and their predicted tide, against mean sea level (https://vannstand.kartverket.no, CC BY 4.0), latest "
+            "10-minute values, converted from centimetres to metres by Vigie; the age of each measure and the surge (the level "
+            "minus the predicted tide) are calculated by Vigie",
+            "ours",
+        ),
+        Credit(
+            "coops_sea_level",
+            "NOAA CO-OPS (National Ocean Service), sea level of the tide gauges",
+            "Source: NOAA National Ocean Service, Center for Operational Oceanographic Products and Services (CO-OPS), preliminary "
+            "sea level measured by the active tide gauges of the United States against mean sea level (https://tidesandcurrents.noaa.gov, "
+            "public domain), latest 6-minute values; the age of each measure is calculated by Vigie",
+            "ours",
+        ),
+        Credit(
             "eccc_swob",
             "Environment and Climate Change Canada (MSC), SWOB surface weather observations",
             "Data Source: Environment and Climate Change Canada, surface weather observations (SWOB, MSC GeoMet OGC API), latest "

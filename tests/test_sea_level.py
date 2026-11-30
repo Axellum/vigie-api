@@ -172,7 +172,7 @@ async def test_fmi_asks_one_coverage_with_an_end_time(sim_clock) -> None:  # typ
 
 
 def test_the_networks_are_chosen_by_the_environment() -> None:
-    assert sea_level_registry.chosen_from_env({}) == ["dmi_sea_level", "fmi_sea_level"]
+    assert sea_level_registry.chosen_from_env({}) == ["dmi_sea_level", "fmi_sea_level", "kartverket_sea_level", "coops_sea_level"]
     assert sea_level_registry.chosen_from_env({"VIGIE_SEA_LEVEL_NETWORKS": "none"}) == []
     assert sea_level_registry.chosen_from_env({"VIGIE_SEA_LEVEL_NETWORKS": "fmi_sea_level, nowhere"}) == ["fmi_sea_level"]
     assert "VIGIE_SEA_LEVEL_NETWORKS" in sea_level_registry.off_reason("dmi_sea_level")
@@ -216,7 +216,12 @@ def test_sea_level_route(monkeypatch: pytest.MonkeyPatch) -> None:
     assert on.status_code == 200 and on.headers["cache-control"] == "public, max-age=180"
     body = on.json()
     assert body["status"] == "ok" and body["count"] == 5 and body["bbox"] == [3.0, 53.0, 32.0, 71.0]
-    assert {n["source"]: n["status"] for n in body["networks"]} == {"dmi_sea_level": "ok", "fmi_sea_level": "unavailable"}
+    assert {n["source"]: n["status"] for n in body["networks"]} == {
+        "dmi_sea_level": "ok",
+        "fmi_sea_level": "unavailable",
+        "kartverket_sea_level": "not_configured",
+        "coops_sea_level": "not_configured",
+    }
     mando = next(g for g in body["gauges"] if g["id"] == "DK-9007101")
     assert mando == {
         "id": "DK-9007101",
