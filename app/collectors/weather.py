@@ -352,7 +352,8 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
 
         Both parts are needed: when one of them cannot be had, the error is raised so that the caller
         falls back to another provider. A part served from an expired entry because the call budget is
-        used up makes the whole bundle stale (``bundle["stale"]``, and the provider name says so).
+        used up makes the whole bundle stale (``bundle["stale"]``, and the provider name says so). When every stale part is
+        an answer held while the self-hosted instance was late (``Fetched.kept``), the bundle also carries ``kept``.
         ``elevation_m``: the altitude the weather is asked for (Open-Meteo's ``elevation``); ``None``, the cell's own.
         """
         s_lat, s_lon = snap_to_grid(lat, lon, self.grid_deg)
@@ -382,7 +383,13 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
                 raise part
         assert isinstance(now, Fetched) and isinstance(daily, Fetched)
         bundle = self._merge_parts(now.value, daily.value)
-        return as_stale_bundle(bundle) if (now.stale or daily.stale) else bundle
+        if not (now.stale or daily.stale):
+            return bundle
+        stale_bundle = as_stale_bundle(bundle)
+        if all(part.kept for part in (now, daily) if part.stale):
+            # Only answers held while our own Open-Meteo instance was late (``Fetched.kept``): the caller keeps them.
+            stale_bundle["kept"] = True
+        return stale_bundle
 
     async def fetch_hourly_clouds(self, lat: float, lon: float) -> tuple[list[tuple[int, Optional[float]]], Optional[int]]:
         """The hourly cloud cover of the next 48 hours near the coordinates, and the local UTC offset: the "daily" part alone.
@@ -457,7 +464,9 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
     async def _collect(self, client: httpx.AsyncClient, **kwargs: Any) -> dict[str, Any]:
         part = str(kwargs.get("part", "now"))
         params = self.request_params(part, float(kwargs["lat"]), float(kwargs["lon"]), kwargs.get("elevation_m"))
-        resp = await get_open_meteo(self, client, self.BASE_URL, DEFAULT_OPEN_METEO_FORECAST_URL, params)
+        resp = await get_open_meteo(
+            self, client, self.BASE_URL, DEFAULT_OPEN_METEO_FORECAST_URL, params, kept=kwargs.get("previous")
+        )
         resp.raise_for_status()
         payload = resp.json()
         if part == "daily":

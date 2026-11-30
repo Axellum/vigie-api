@@ -1409,7 +1409,8 @@ class AggregatorService:
 
         When the Open-Meteo call budget is used up, Open-Meteo hands back its expired entry: MET Norway
         is asked first, and that expired entry (marked stale) is served only when MET Norway has no
-        fresh answer either.
+        fresh answer either. When the self-hosted Open-Meteo instance is late instead, the entry it hands back
+        (``bundle["kept"]``, expired less than ``KEPT_ANSWER_GRACE_S`` ago) is served, marked stale, without asking MET Norway.
 
         ``elevation_m``: the altitude the weather is computed for (every provider is asked for it); ``None``, the altitude of the
         forecast cell. AROME-OM is then left aside: its gateway route takes no altitude, Open-Meteo gives the weather instead.
@@ -1442,6 +1443,11 @@ class AggregatorService:
             if not bundle.get("stale"):
                 self.last_weather_fallback_used = False
                 return bundle, False
+            if bundle.get("kept"):
+                # Answers held while our own Open-Meteo instance was late, minutes past their lifetime (ADR 0039, amended on
+                # 2026-11-30): served as they are, stale; MET Norway's shorter product does not replace them.
+                self.last_weather_fallback_used = True
+                return bundle, True
             try:
                 relay = await self.met_norway.fetch_point(
                     lat, lon, allow_stale_on_error=False, utc_offset_s=utc_offset_s, elevation_m=elevation_m

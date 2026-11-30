@@ -285,10 +285,14 @@ class SurfForecastCollector(BaseCollector[dict[str, Any]]):
         }
         if swell:
             params = {**common, "hourly": ",".join(SWELL_VARIABLES), "models": MARINE_MODEL}
-            response = await get_open_meteo(self, client, self.MARINE_URL, DEFAULT_OPEN_METEO_MARINE_URL, params)
+            response = await get_open_meteo(
+                self, client, self.MARINE_URL, DEFAULT_OPEN_METEO_MARINE_URL, params, kept=kwargs.get("previous")
+            )
         else:
             params = {**common, "hourly": ",".join(WIND_VARIABLES), "daily": ",".join(DAYLIGHT_VARIABLES)}
-            response = await get_open_meteo(self, client, self.FORECAST_URL, DEFAULT_OPEN_METEO_FORECAST_URL, params)
+            response = await get_open_meteo(
+                self, client, self.FORECAST_URL, DEFAULT_OPEN_METEO_FORECAST_URL, params, kept=kwargs.get("previous")
+            )
         response.raise_for_status()
         parse = parse_swell if swell else parse_wind
         if points is None:

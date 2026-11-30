@@ -42,4 +42,40 @@ bucket).
 - The public quota is spent only on the fallbacks; with no URL set nothing changes.
 - A place the instance answers with nulls (a model it does not sync) costs one request to each.
 - The counters `self_hosted_calls` and `public_fallbacks` of each collector say how often the fallback is used (in memory,
-  not in the health answer yet).
+  not in the health answer yet; in it since the amendment below).
+
+## Amendment (2026-11-30): a late instance hands back the answer already held
+
+**Seen on the server on 2026-11-30.** The API asked the public API 69 times between its restart at 08:24 and 10:02, none
+between 10:02 and 10:16 (times as read on the server). The only fallbacks in its log were 6 reads of the world instance that timed out between 08:50:07
+and 08:50:10, just after the instance rewrote a run of ECMWF IFS (45.6 GB in 17 minutes, then GFS until 08:48): the first reads
+of a new run are cold. Each timeout set the instance aside for 15 seconds, and every request of those seconds went to the
+public API (the fallbacks on an answer without data are logged at a level that was off, so they could not be counted). Outside
+those minutes the instance answered 40 random points in 0.18 s (median), 0.63 s at most.
+
+**Decision.** Point 3 changes for a request that the instance does not answer:
+
+1. A read that times out once the connection is open is **late**, not unreachable: the instance is set aside only after
+   `SELF_HOSTED_LATE_BEFORE_PAUSE` (3) late reads in a row, then again at each late read until it answers. A failed
+   connection still sets it aside for 15 seconds at once.
+2. When the instance is late, unreachable or set aside, the answer the collector already holds for the same request (its
+   cache entry) is served instead of asking the public API, as long as it expired less than `KEPT_ANSWER_GRACE_S` (30 minutes)
+   ago. It is served **stale**, like an expired entry when the call budget is used up (`Fetched.kept`; the forecast says
+   "Open-Meteo (stale cache)"), whatever the caller says about stale values, and it is not a failure of the provider (the
+   circuit breaker does not see it: the instance is ours). The entry is not refreshed, so the next read asks the instance again.
+3. For the weather of a point, such a held answer is kept as it is: MET Norway, whose product has no UV, no gusts, no 15-minute
+   rain and no rain probability, is not asked to replace it (it still is when the budget is used up).
+4. The public API is still asked, as before, when nothing recent enough is held, and when the instance answers an error, no
+   JSON, or no value at all: those answers say something about the place or the model, not about a slow minute.
+5. Each Open-Meteo collector reports its counters since the start in `GET /v1/health` and `GET /v1/providers`
+   (`self_hosted`: requests sent to the instance, late, unreachable, held answers served, public requests and their reason:
+   `late`, `unreachable`, `set_aside`, `error`, `no_data`), summed in `providers_summary.self_hosted_open_meteo`.
+
+**Not measured.** How long the cold minutes last after a sync (one burst seen, at 08:50), so the 30 minutes of grace is chosen,
+not measured: `public_fallback_reasons.late` and `set_aside` in the health say how often a request still went public because
+nothing recent enough was held. The timeout of 5 seconds is unchanged: a longer one would make every visitor of those minutes
+wait longer, for an answer that is held anyway.
+
+**Consequence.** In those minutes a visitor gets the answer of the previous refresh (the current conditions are at most 45
+minutes old, their lifetime being 15), marked stale, rather than the public API's. The public fallback stays on
+(`VIGIE_OPEN_METEO_PUBLIC_FALLBACK`); turning it off is a later step, once the counters have been read on the server.

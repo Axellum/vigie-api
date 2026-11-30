@@ -140,7 +140,9 @@ class OpenMeteoMarineCollector(BaseCollector[MarineConditions]):
                 "ocean_current_velocity,ocean_current_direction,sea_surface_temperature"
             ),
         }
-        resp = await get_open_meteo(self, client, self.BASE_URL, DEFAULT_OPEN_METEO_MARINE_URL, params)
+        resp = await get_open_meteo(
+            self, client, self.BASE_URL, DEFAULT_OPEN_METEO_MARINE_URL, params, kept=kwargs.get("previous")
+        )
         resp.raise_for_status()
         try:
             return self.parse_response(resp.json())
