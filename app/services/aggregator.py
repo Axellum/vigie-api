@@ -45,6 +45,7 @@ from app.attribution import (
     merge_credits,
     merge_disclaimers,
 )
+from app.collectors import station_registry
 from app.collectors.atmo_pollen import AtmoPollenCollector
 from app.collectors.aurora import (
     SWPCAlertsCollector,
@@ -133,6 +134,7 @@ from app.collectors.radar_half_hour import quarter_hour_amounts as half_hour_amo
 from app.collectors.refmar import RefmarCollector
 from app.collectors.seismic import EMSCCollector, USGSCollector
 from app.collectors.space_weather import NOAASWPCCollector
+from app.collectors.station_networks import StationNetworkCollector
 from app.collectors.surf import SurfForecastCollector
 from app.collectors.swic import SwicCollector
 from app.collectors.swic_registry import SwicRegistryCollector, wmo_sources_from_env
@@ -434,6 +436,7 @@ class AggregatorService:
         meteofrance: Optional[MeteoFranceVigilanceCollector] = None,
         meteofrance_overseas_vigilance: Optional[MeteoFranceOverseasVigilanceCollector] = None,
         meteofrance_obs: Optional[MeteoFranceObsCollector] = None,
+        station_networks: Optional[dict[str, StationNetworkCollector]] = None,
         meteofrance_bra: Optional[MeteoFranceBRACollector] = None,
         meteofrance_buoys: Optional[MeteoFranceBuoysCollector] = None,
         meteo_gateway: Optional[MeteoGatewayRainCollector] = None,
@@ -565,6 +568,11 @@ class AggregatorService:
         if meteofrance_obs is None and mf_obs_key is not None:
             meteofrance_obs = MeteoFranceObsCollector(mf_obs_key)
         self.meteofrance_obs = meteofrance_obs
+        # The ground stations of other countries' national services (ADR 0065): no key, every network unless
+        # ``VIGIE_STATION_NETWORKS`` says otherwise; read only when ``GET /v1/stations/wind`` is asked.
+        self.station_networks: dict[str, StationNetworkCollector] = (
+            station_registry.networks_from_env() if station_networks is None else station_networks
+        )
         # The Météo-France avalanche bulletins (DPBRA v1) need the same key: without it the massifs are still placed offline and
         # ``/v1/avalanches`` says the source is off.
         bra_key, bra_problem = meteofrance_bra_key_from_env()
@@ -999,6 +1007,7 @@ class AggregatorService:
             collectors.append(self.meteofrance_overseas_vigilance)
         if self.meteofrance_obs is not None:
             collectors.append(self.meteofrance_obs)
+        collectors.extend(self.station_networks.values())
         if self.meteofrance_bra is not None:
             collectors.append(self.meteofrance_bra)
         if self.meteofrance_buoys is not None:
@@ -1106,6 +1115,16 @@ class AggregatorService:
                     "reason": self.meteofrance_obs_off_reason,
                 }
             )
+        for key in station_registry.FACTORIES:
+            if key not in self.station_networks:
+                off.append(
+                    {
+                        "provider_id": key,
+                        "name": station_registry.NAMES[key],
+                        "domain": "weather",
+                        "reason": station_registry.off_reason(key),
+                    }
+                )
         if self.meteofrance_bra is None:
             off.append(
                 {

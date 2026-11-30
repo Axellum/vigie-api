@@ -254,6 +254,17 @@ from the Internet, like `POST /v1/zones` and `POST /v1/simulate`, so put the ins
 | **MET Norway Locationforecast 2.0**, compact ([terms of service](https://api.met.no/doc/TermsOfService), [licence](https://api.met.no/doc/License)) | **Fallback** when Open-Meteo fails or its call budget is used up: current conditions and hourly series. It has no gust, no apparent temperature, no UV and no 15-minute nowcast: those stay unknown. | Until the `Expires` of each answer (the terms: "don't repeat requests until the time indicated in the `Expires` response header"); 300 s only if an answer has none (**not verified**). |
 | **RainViewer**, `weather-maps.json` ([documentation](https://www.rainviewer.com/api/weather-maps-api.html), [changes of 2026](https://rainviewer.com/api/transition-faq.html)) | Latest observed radar frame timestamp and the tile URL template, sent in `/v1/point` only (past frames only; not used by the embedded frame). The API never downloads tiles. Not asked at all when `VIGIE_ENABLE_RAINVIEWER=0` (its free API is for personal use: see [`SOURCES.md`](../SOURCES.md)). | 10 minutes: the [documentation](https://www.rainviewer.com/api/weather-maps-api.html) says the file holds the past 2 hours of radar data with 10-minute intervals. |
 
+## Wind measured by the ground stations of other countries
+
+`GET /v1/stations/wind` lists, beside Météo-France's 6-minute stations, the wind measured by the networks of other countries'
+national services ([ADR 0065](decisions/0065-wind-measured-by-other-countries-stations.md)). Each network is read once each time
+it publishes, for every station at once, and only when someone asks the route; `VIGIE_STATION_NETWORKS` chooses them (all by
+default).
+
+| Network (id) | What is read | Cache | Requests a day |
+| --- | --- | --- | --- |
+| **MeteoSwiss SwissMetNet** (`meteoswiss_smn`) | `VQHA80.csv`: the latest 10-minute values of every station (`fu3010z0` mean wind, `fu3010z1` gust peak, `dkl010z0` direction, in km/h and degrees; temperature, humidity, QFF), the file the [documentation](https://opendatadocs.meteoswiss.ch/a-data-groundbased/a1-automatic-weather-stations) names as "one file with all stations", updated every 10 minutes; the names, altitudes and positions from `ogd-smn_meta_stations.csv` | The file until the next `xx:x9:30` (the documentation: "we recommend scheduling the query to run starting at minute xx:x9"), at least a minute; the list a day | 144 + 1 (`tests/test_meteoswiss_smn.py` replays a day of the site asking every 3 minutes) |
+
 ## Official weather warnings
 
 The warnings of the national services, relayed by `GET /v1/vigilances` with their words untouched (the model

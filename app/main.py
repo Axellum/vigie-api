@@ -50,7 +50,7 @@ Endpoints:
 - ``GET    /v1/surf/buoys``        : The nearest CANDHIS wave buoy of each surf spot and its distance (the list only).
 - ``GET    /v1/surf/spots/{id}/buoy`` : The latest record (height, period, direction, sea temperature) of the nearest buoy of a spot that has a current one.
 - ``GET    /v1/surf/stations``     : The nearest Météo-France coastal weather station of each surf spot and its distance (the list only).
-- ``GET    /v1/stations/wind``     : The wind measured now (6-minute observations) by every Météo-France ground station of a ``bbox``, strongest first.
+- ``GET    /v1/stations/wind``     : The wind measured now by every ground station of a ``bbox`` (Météo-France every 6 minutes, other countries' networks every 10, ADR 0065), strongest first.
 - ``GET    /v1/wind/field``        : The wind forecast by AROME and ARPEGE (Météo-France), three grids as PNG images for an animated map, at every step of the
   time axis of the map: every hour to +48 h over France, every 3 hours elsewhere (ADR 0062).
 - ``GET    /v1/wind/field/{level}/{stamp}.png`` : One of those images (immutable).
@@ -1518,12 +1518,14 @@ STATION_WIND_CACHE = "public, max-age=180"  # a new package every 6 minutes
     tags=["Weather"],
     responses={422: {"description": "A `bbox` that is not a box."}},
     description=(
-        "The wind measured now by every Météo-France ground station of a box, for a map: the latest 6-minute observation "
-        "(`DPPaquetObs/v2/paquet/stations/infrahoraire-6m`, Météo-France, Licence Ouverte 2.0) of each station whose anemometer "
-        "reported within `max_age_hours`: 10 m mean wind, gust and direction, the station's position (as the package gives it), its "
-        "name and altitude (`POSTES_MF.csv`). Strongest mean wind first, at most `limit`. The package is read at most once every "
-        "6 minutes for every client (a key is needed: without `VIGIE_METEOFRANCE_OBS_API_KEY` or `VIGIE_METEOFRANCE_API_KEY` on this "
-        "instance `status` is `not_configured`). France and its overseas territories only. **Not for safety.**"
+        "The wind measured now by every ground station of a box, for a map: the latest observation of each station whose anemometer "
+        "reported within `max_age_hours` (10 m mean wind, gust and direction, the station's position, name and altitude), strongest mean "
+        "wind first, at most `limit`. France and its overseas territories: Météo-France's 6-minute package "
+        "(`DPPaquetObs/v2/paquet/stations/infrahoraire-6m`, Licence Ouverte 2.0; names and altitudes from `POSTES_MF.csv`), which needs "
+        "a key (`VIGIE_METEOFRANCE_OBS_API_KEY` or `VIGIE_METEOFRANCE_API_KEY`). Other countries (ADR 0065): the 10-minute networks of "
+        "their national services, no key, chosen with `VIGIE_STATION_NETWORKS` (all by default): Switzerland (MeteoSwiss SwissMetNet, "
+        "CC BY 4.0). Each network is read at most once each time it publishes, for every client; `networks` says how each answered and "
+        "`attribution` credits those with a station in the answer. **Not for safety.**"
     ),
 )
 async def get_station_wind(
@@ -1537,7 +1539,8 @@ async def get_station_wind(
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
     response.headers["Cache-Control"] = STATION_WIND_CACHE
-    return await station_wind.wind_map(aggregator.meteofrance_obs, box, clock.wall(), limit)
+    networks = station_wind.networks_of(aggregator.meteofrance_obs, aggregator.station_networks)
+    return await station_wind.wind_map(networks, box, clock.wall(), limit)
 
 
 WIND_FIELD_CACHE = "public, max-age=300"  # a new hour at half past; the images keep their address

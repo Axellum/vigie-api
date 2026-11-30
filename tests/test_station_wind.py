@@ -1,4 +1,4 @@
-"""Tests for the wind of every Météo-France ground station of a box (``GET /v1/stations/wind``)."""
+"""Tests for the wind of every ground station of a box (``GET /v1/stations/wind``): Météo-France, and how the other networks join it."""
 
 from __future__ import annotations
 
@@ -67,9 +67,11 @@ def test_station_wind_route(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(clock, "_wall", lambda: NOW)
     client = TestClient(app)
 
+    monkeypatch.setattr(aggregator, "station_networks", {})  # the other countries' networks: tests/test_meteoswiss_smn.py
     monkeypatch.setattr(aggregator, "meteofrance_obs", None)
     off = client.get("/v1/stations/wind", params={"bbox": "-6,41,10,52"}).json()
     assert off["status"] == "not_configured" and off["count"] == 0 and off["stations"] == []
+    assert {n["source"]: n["status"] for n in off["networks"]} == {"meteofrance_obs": "not_configured", "meteoswiss_smn": "not_configured"}
 
     monkeypatch.setattr(aggregator, "meteofrance_obs", collector_with())
     on = client.get("/v1/stations/wind", params={"bbox": "-6,41,10,52"})
@@ -78,12 +80,13 @@ def test_station_wind_route(monkeypatch: pytest.MonkeyPatch) -> None:
     assert body["status"] == "ok" and body["bbox"] == [-6.0, 41.0, 10.0, 52.0]
     assert [s["id"] for s in body["stations"]] == ["29155005", "64024001", "17300009"]  # strongest first, no old, no unplaced
     first = body["stations"][0]
-    assert first["name"] == "OUESSANT-STIFF" and first["alt_m"] == 64
+    assert first["name"] == "OUESSANT-STIFF" and first["alt_m"] == 64 and first["source"] == "meteofrance_obs"
     assert first["wind_speed_kmh"] == 57.6 and first["wind_gust_kmh"] == 72.7 and first["wind_from_deg"] == 130
     assert first["age_minutes"] == 6 and body["measured_utc"] == first["measured_utc"]
     assert body["stations"][2]["wind_from_deg"] is None
     assert body["count"] == 3 and body["truncated"] is False
-    assert "PaquetObs" in body["attribution"] and "POSTES_MF.csv" in body["attribution"]
+    assert "PaquetObs" in body["attribution"] and "POSTES_MF.csv" in body["attribution"] and body["licence"] == "Licence Ouverte 2.0"
+    assert body["networks"][0] == {"source": "meteofrance_obs", "provider": "Météo-France", "country": "FR", "status": "ok", "count": 3, "stale": False}
 
     top = client.get("/v1/stations/wind", params={"bbox": "-6,41,10,52", "limit": 1}).json()
     assert [s["id"] for s in top["stations"]] == ["29155005"] and top["truncated"] is True
@@ -93,3 +96,21 @@ def test_station_wind_route(monkeypatch: pytest.MonkeyPatch) -> None:
 
     assert client.get("/v1/stations/wind", params={"bbox": "1,2,3"}).status_code == 422
     assert client.get("/v1/stations/wind").status_code == 422
+
+
+def test_a_network_that_fails_leaves_the_others_answering(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A network of another country that cannot be reached (the tests refuse the network) says so; Météo-France still answers."""
+    monkeypatch.setattr(clock, "_wall", lambda: NOW)
+    client = TestClient(app)
+    from app.collectors.meteoswiss_smn import MeteoSwissSmnCollector
+
+    monkeypatch.setattr(aggregator, "station_networks", {"meteoswiss_smn": MeteoSwissSmnCollector()})
+    monkeypatch.setattr(aggregator, "meteofrance_obs", collector_with())
+    body = client.get("/v1/stations/wind", params={"bbox": "-6,41,10,52"}).json()
+    assert body["status"] == "ok" and body["count"] == 3
+    assert {n["source"]: n["status"] for n in body["networks"]} == {"meteofrance_obs": "ok", "meteoswiss_smn": "unavailable"}
+    assert "MeteoSwiss" not in body["attribution"]
+
+    monkeypatch.setattr(aggregator, "meteofrance_obs", None)
+    alone = client.get("/v1/stations/wind", params={"bbox": "-6,41,10,52"}).json()
+    assert alone["status"] == "unavailable" and alone["stations"] == []

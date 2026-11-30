@@ -651,6 +651,18 @@ COMMERCIAL_USE: dict[str, CommercialUse] = {
             "2026-11-15",
         ),
         CommercialUse(
+            "meteoswiss_smn",
+            "allowed",
+            "MeteoSwiss's open data may be reused without restriction, even commercially, under CC BY 4.0, naming the source "
+            "(\"Source: MeteoSwiss\") without suggesting that MeteoSwiss supports the use; excessive access is forbidden (one file "
+            "for every station, read once every 10 minutes).",
+            (
+                "https://opendatadocs.meteoswiss.ch/general/terms-of-use",
+                "https://opendatadocs.meteoswiss.ch/a-data-groundbased/a1-automatic-weather-stations",
+            ),
+            "2026-11-30",
+        ),
+        CommercialUse(
             "copernicus_mfwam",
             "allowed",
             "Copernicus Marine licence: value-added products and derivative works may be distributed \"for any purpose\", "

@@ -57,7 +57,8 @@ def latest_6min_utc(now_unix: Optional[float] = None) -> datetime:
 
 @dataclass(frozen=True)
 class StationReading:
-    """The latest 6-minute observation of one Météo-France ground station."""
+    """The latest observation of one ground station: a 6-minute one of Météo-France, or a 10-minute one of another country's
+    network (``app/collectors/station_networks.py``, which gives the station's name and altitude with it)."""
 
     station_id: str
     measured_utc: int
@@ -70,6 +71,8 @@ class StationReading:
     precip_6m_mm: Optional[float]
     lat: Optional[float] = None
     lon: Optional[float] = None
+    name: Optional[str] = None
+    alt_m: Optional[int] = None
 
 
 Readings = dict[str, StationReading]

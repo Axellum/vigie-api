@@ -132,6 +132,10 @@ QUOTAS: dict[str, Quota] = {
     # Météo-France Portail API (DPBRA v1): 50 requests per minute, as stated by the owner for this subscription on 2026-11-16 (not
     # re-read on https://portail-api.meteofrance.fr/web/fr/api/DonneesPubliquesBRA; the same plan as DPVigilance).
     # This API sends at most one request per massif every 30 minutes (35 massifs: 70 an hour at the very most).
+    # MeteoSwiss publishes no number: its terms forbid "excessive use in terms of access frequency or data volume"
+    # (https://opendatadocs.meteoswiss.ch/general/terms-of-use, read 2026-11-30). A ceiling of ours: this API asks the file of
+    # every station once every 10 minutes and their list once a day (145 requests a day), so 400 leaves room for retries only.
+    "meteoswiss_smn": Quota("meteoswiss-ogd", (Limit(DAY_S, 400),), "https://github.com/Axellum/vigie-api/blob/main/SOURCES.md"),
     "meteofrance_bra": Quota(
         "meteofrance-bra",
         (Limit(60, 50),),
