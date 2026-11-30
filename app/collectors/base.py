@@ -352,6 +352,10 @@ class BaseCollector(ABC, Generic[T]):
                 return until
         return None
 
+    def _circuit_open_message(self, cache_key: str) -> str:
+        """What a caller is told when the circuit keeps the provider from being asked (a collector with a circuit per key says more)."""
+        return f"Circuit breaker OPEN for {self.name} ({self.last_error})"
+
     def _circuit_token(self, cache_key: str) -> Any:
         """An object that is replaced whenever the circuit of ``cache_key`` changes (compared by identity, see ``freshness``)."""
         return self.circuit_state
@@ -386,9 +390,7 @@ class BaseCollector(ABC, Generic[T]):
             stale = self._get_stale_cache(cache_key) if allow_stale else None
             if stale is not None:
                 return Fetched(stale, stale=True)
-            raise CollectorUnavailableError(
-                f"Circuit breaker OPEN for {self.name} ({self.last_error})"
-            )
+            raise CollectorUnavailableError(self._circuit_open_message(cache_key))
 
         try:
             return Fetched(await self._coalesced_upstream(cache_key, ttl_seconds, kwargs))

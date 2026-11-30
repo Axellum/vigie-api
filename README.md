@@ -305,6 +305,7 @@ GET /v1/vigilances?lat=35.6762&lon=139.6503      Tokyo (cut)
                  "reason": "Japanese law reserves the giving of warnings to the Japan Meteorological Agency (Meteorological Service Act, article 23): this instance reads none of its warnings."}],
   "note": "Japan (JP): Japanese law reserves ... The countries this instance reads: GET /v1/vigilances/countries."
 }
+GET /v1/vigilances?country=JP                    the same uncovered and note, for the country asked (200; a code that is no country is a 404)
 GET /v1/vigilances/countries?uncovered=true      every country, the ones with a source unchanged
 ```
 

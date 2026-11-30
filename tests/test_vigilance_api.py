@@ -125,11 +125,26 @@ def test_a_bad_question_is_refused_with_422(recorded: World, params: dict[str, A
     assert recorded.client.get("/v1/vigilances.geojson", params=params).status_code == 422
 
 
-def test_a_country_without_a_source_is_a_404_that_lists_the_countries(recorded: World) -> None:
-    response = recorded.client.get("/v1/vigilances", params={"country": "JP"})
+def test_a_country_without_a_source_is_answered_like_a_position_in_it(recorded: World) -> None:
+    """``?country=JP`` says why nothing is read, as a position in Japan does: ``uncovered`` with its ``reason_code``, and ``note``."""
+    body = recorded.client.get("/v1/vigilances", params={"country": "JP"}).json()
+    assert body["vigilances"] == [] and body["countries"] == [] and body["coverage"] == []
+    assert body["query"]["country"] == "JP"
+    [japan] = body["uncovered"]
+    assert (japan["country"], japan["name"], japan["covered"], japan["reason_code"]) == ("JP", "Japan", False, "law_restricts")
+    assert body["note"].startswith(f"Japan (JP): {japan['reason']}") and "/v1/vigilances/countries" in body["note"]
+    at_tokyo = recorded.client.get("/v1/vigilances", params={"lat": 35.6762, "lon": 139.6503}).json()
+    assert at_tokyo["uncovered"] == body["uncovered"] and at_tokyo["note"] == body["note"]
+    geojson = recorded.client.get("/v1/vigilances.geojson", params={"country": "TR"}).json()
+    assert geojson["features"] == [] and [item["country"] for item in geojson["metadata"]["uncovered"]] == ["TR"]
+
+
+def test_a_code_that_is_no_country_is_a_404_that_lists_the_countries(recorded: World) -> None:
+    response = recorded.client.get("/v1/vigilances", params={"country": "XX"})
     assert response.status_code == 404
     detail = response.json()["detail"]
-    assert "JP" in detail and "/v1/vigilances/countries" in detail  # the list of the countries is a route of its own
+    assert "XX" in detail and "/v1/vigilances/countries" in detail  # the list of the countries is a route of its own
+    assert recorded.client.get("/v1/vigilances.geojson", params={"country": "XX"}).status_code == 404
 
 
 def test_a_point_nobody_covers_is_a_200_that_names_the_country_and_why(recorded: World) -> None:

@@ -861,7 +861,11 @@ WMO_SAMPLE_PAUSE_S = 1.0
 # language in two feeds, codes only with no polygon).
 WMO_SAMPLE_EXTRA = ("ru-roshydromet-en", "in-ndma-xx")
 # What is not a format change: a server that does not answer in time, a bot check, a refusal to talk to this client.
-WMO_UNREACHABLE_WORDS = ("Timeout", "ConnectError", "ReadError", "RemoteProtocolError", "Server error", "403", "429", "SSL")
+# The words of a service that could not be reached (``swic.describe_failure`` and the names of httpx's errors): reported, not failed.
+WMO_UNREACHABLE_WORDS = (
+    "Timeout", "ConnectError", "ReadError", "RemoteProtocolError", "Server error", "403", "429", "SSL",
+    "HTTP 5", "no connection", "connection failed", "did not answer in time",
+)
 
 
 async def check_wmo_swic_registry(client: httpx.AsyncClient) -> Result:

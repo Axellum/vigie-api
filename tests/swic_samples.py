@@ -60,8 +60,8 @@ def source(source_id: str, country: str, *indexes: str, name: str = "", meteoala
 class FixtureServer:
     """Plays back the recorded indexes and documents at their real addresses; an address nobody recorded is a 404.
 
-    ``answers`` replaces a recorded answer for an address: bytes (an HTTP 200), an ``int`` (a status without a body) or an exception
-    (raised, as a network error). Like the real servers that gave validators, an index repeats them and answers ``304`` to a request
+    ``answers`` replaces a recorded answer for an address: bytes (an HTTP 200), an ``int`` (a status without a body), a ``(status,
+    headers)`` pair or an exception (raised, as a network error). Like the real servers that gave validators, an index repeats them and answers ``304`` to a request
     that repeats them.
     """
 
@@ -108,6 +108,8 @@ class FixtureServer:
                 raise answer
             if isinstance(answer, int):
                 return httpx.Response(answer)
+            if isinstance(answer, tuple):  # (status, headers): an error page the client does not read, with what its headers say
+                return httpx.Response(answer[0], headers=answer[1])
             return httpx.Response(200, content=answer)
         if url in self.bodies:
             held = self.validators[url]

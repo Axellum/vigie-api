@@ -124,6 +124,22 @@ def may_follow(link: str, feed_url: str) -> bool:
     return site_of(host) == site_of(feed_host)
 
 
+def describe_failure(exc: Exception) -> str:
+    """What went wrong with a feed, in words a reader of ``coverage`` can act on: a bot check, a server that takes no connection..."""
+    if isinstance(exc, httpx.HTTPStatusError):
+        response = exc.response
+        if response.headers.get("cf-mitigated", "").lower() == "challenge":
+            return f"HTTP {response.status_code} with a bot-detection challenge (Cloudflare): this instance does not get round it"
+        return f"HTTP {response.status_code}"
+    if isinstance(exc, httpx.ConnectTimeout):
+        return "the server accepted no connection in time"
+    if isinstance(exc, httpx.ConnectError):
+        return f"the connection failed ({str(exc)[:60] or 'no detail'})"
+    if isinstance(exc, httpx.TimeoutException):
+        return "the server did not answer in time"
+    return f"{type(exc).__name__}: {str(exc)[:80]}"
+
+
 def is_hub_bucket(url: str) -> bool:
     return (urlsplit(url).hostname or "") in HUB_BUCKET_HOSTS
 
@@ -335,6 +351,7 @@ class SwicCollector(BaseCollector[SwicFeed]):
         self._mirror_down_until = 0.0
         self._mirror_missing: dict[str, float] = {}  # mirror id -> when it answered 404
         self._service_failures: dict[str, tuple[int, float]] = {}  # service -> (failures in a row, when the last one was)
+        self._service_errors: dict[str, str] = {}  # service -> what its last failed read said
         self._persistent: set[str] = set()  # services whose every feed answered a client error at the last read
 
     # ------------------------------------------------------------------ one circuit per service
@@ -345,11 +362,13 @@ class SwicCollector(BaseCollector[SwicFeed]):
     def _record_failure(self, error_msg: str, cache_key: str = "global") -> None:
         count = self._service_failures.get(cache_key, (0, 0.0))[0] + 1
         self._service_failures[cache_key] = (count, clock.monotonic())
+        self._service_errors[cache_key] = error_msg.removeprefix("ValueError: ")[:300]
         self.last_error = error_msg[:240]
         self.consecutive_failures = sum(1 for failures, _ in self._service_failures.values() if failures >= SERVICE_FAILURES_BEFORE_BACKOFF)
 
     def _record_success(self, elapsed_ms: float, cache_key: str, data: Any, ttl_seconds: Optional[float] = None, validators: Optional[dict[str, str]] = None) -> None:
         self._service_failures.pop(cache_key, None)
+        self._service_errors.pop(cache_key, None)
         self._persistent.discard(cache_key)
         super()._record_success(elapsed_ms, cache_key, data, ttl_seconds, validators)
         self.consecutive_failures = sum(1 for failures, _ in self._service_failures.values() if failures >= SERVICE_FAILURES_BEFORE_BACKOFF)
@@ -367,6 +386,13 @@ class SwicCollector(BaseCollector[SwicFeed]):
         else:
             return None
         return until if clock.monotonic() < until else None
+
+    def _circuit_open_message(self, cache_key: str) -> str:
+        """The service's own failure (the collector's last error may be another service's): when it is asked again, and why not now."""
+        until = self._quiet_until(cache_key)
+        wait = f"asked again in {max(1, round((until - clock.monotonic()) / 60))} min" if until is not None else "asked again soon"
+        error = self._service_errors.get(cache_key, "no error recorded")
+        return f"{cache_key} is not asked for now ({wait}): its last read failed: {error}"
 
     def _circuit_token(self, cache_key: str) -> Any:
         return self._service_failures.get(cache_key)  # a new tuple at each failure, ``None`` after a success
@@ -493,7 +519,7 @@ class SwicCollector(BaseCollector[SwicFeed]):
             if isinstance(result, IndexState):
                 authority.append((url, result))
             elif isinstance(result, (httpx.HTTPError, ValueError)):
-                errors.append(f"{urlsplit(url).hostname}: {type(result).__name__}: {str(result)[:80]}")
+                errors.append(f"{urlsplit(url).hostname}: {describe_failure(result)}")
                 statuses.append(result.response.status_code if isinstance(result, httpx.HTTPStatusError) else None)
             else:
                 raise result  # a bug or a cancellation: let it show

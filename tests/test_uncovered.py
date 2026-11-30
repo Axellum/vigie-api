@@ -219,13 +219,18 @@ def test_the_geojson_carries_the_reasons_in_its_metadata(world: World) -> None:
     assert [item["country"] for item in metadata["uncovered"]] == ["JP"] and metadata["note"].startswith("Japan (JP)")
 
 
-def test_a_country_nobody_serves_is_a_404_that_says_why(world: World) -> None:
-    detail = world.client.get("/v1/vigilances", params={"country": "JP"})
-    assert detail.status_code == 404
-    text = detail.json()["detail"]
-    assert "Japan" in text and COUNTRY_REASONS["JP"].text in text and "/v1/vigilances/countries" in text
-    unknown = world.client.get("/v1/vigilances", params={"country": "ZZ"}).json()["detail"]  # not a country at all: no reason invented
-    assert "ZZ" in unknown and "reads" not in unknown and "/v1/vigilances/countries" in unknown
+def test_a_country_nobody_serves_is_answered_with_its_reason(world: World) -> None:
+    answer = world.client.get("/v1/vigilances", params={"country": "JP"})
+    assert answer.status_code == 200
+    body = answer.json()
+    assert [(item["country"], item["reason_code"], item["reason"]) for item in body["uncovered"]] == [
+        ("JP", "law_restricts", COUNTRY_REASONS["JP"].text)
+    ]
+    assert "Japan" in body["note"] and COUNTRY_REASONS["JP"].text in body["note"] and "/v1/vigilances/countries" in body["note"]
+    unknown = world.client.get("/v1/vigilances", params={"country": "ZZ"})  # not a country at all: no reason invented
+    assert unknown.status_code == 404
+    detail = unknown.json()["detail"]
+    assert "ZZ" in detail and "reads" not in detail and "/v1/vigilances/countries" in detail
 
 
 def test_the_answer_model_has_the_new_field_with_an_empty_default() -> None:

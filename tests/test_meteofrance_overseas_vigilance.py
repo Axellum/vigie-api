@@ -208,8 +208,8 @@ async def test_without_the_collector_the_territories_are_not_served_and_france_i
     service = make_service(Upstream(), national=True)
     assert service.meteofrance_overseas is None
     assert "GP" not in service.supported_countries()
-    with pytest.raises(KeyError):
-        await service.for_country("GP")
+    answer = await service.for_country("GP")  # answered like a position in it: nothing read, and why
+    assert answer.vigilances == [] and answer.coverage == [] and [item.country for item in answer.uncovered] == ["GP"]
 
 
 def test_the_outlines_hold_their_territory() -> None:

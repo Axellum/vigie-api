@@ -266,10 +266,13 @@ async def test_a_country_without_warnings_is_an_empty_but_covered_answer(service
     assert answer.vigilances == [] and answer.coverage[0].status == "ok" and answer.coverage[0].warnings_in_feed == 0
 
 
-async def test_a_country_without_a_source_is_refused(service: VigilanceService, upstream: Upstream) -> None:
-    with pytest.raises(KeyError):
-        await service.for_country("JP")
+async def test_a_country_without_a_source_is_answered_with_its_reason_and_asks_nothing(service: VigilanceService, upstream: Upstream) -> None:
+    answer = await service.for_country("JP")
+    assert answer.vigilances == [] and answer.coverage == []
+    assert [item.country for item in answer.uncovered] == ["JP"]
     assert upstream.meteoalarm.count == 0
+    with pytest.raises(KeyError):  # a code that is no country of the borders
+        await service.for_country("ZZ")
 
 
 # ---------------------------------------------------------------- a provider that does not answer
