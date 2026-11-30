@@ -239,3 +239,170 @@ async def test_the_nowcast_is_in_the_rain_answer_and_its_images_have_their_addre
     # a rain answer with the quarter-hour part missing is still an answer
     answer = await rain_field.rain_field_map(hourly, clock.wall(), collector(PiWcs(failing=True)))
     assert answer.status == "ok" and answer.nowcast is None
+
+
+# ============================================================================
+# The gateway's grid (``GET /v1/shortterm/grid`` of vigie-meteo)
+# ============================================================================
+
+GATEWAY = "http://gateway.test:8000"
+G_ROWS, G_COLS = 263, 413  # the gateway's blocks of 0.04 degree over France and Corsica (1051 x 1651 points of 0.01 degree)
+G_SOUTH, G_WEST, G_STEP = 41.015, -5.985, 0.04
+SPOT = (46.16, -1.15)  # where the fake gateway puts 2 mm in 15 minutes (8 mm/h)
+
+
+def gateway_body(run_at: datetime, step: int, **changes: object) -> dict[str, object]:
+    """An answer of the gateway's ``/v1/shortterm/grid``, as its route writes it (rows from the south)."""
+    import base64
+    import zlib
+
+    values = np.zeros((G_ROWS, G_COLS), dtype="<f2")
+    j, i = round((SPOT[0] - G_SOUTH) / G_STEP), round((SPOT[1] - G_WEST) / G_STEP)
+    values[j - 2 : j + 3, i - 2 : i + 3] = 2.0
+    body: dict[str, object] = {
+        "source_model": "meteofrance-arome-pi",
+        "attribution": "Source : Météo-France, modèle AROME-PI",
+        "run": run_at.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "step": step,
+        "valid": (run_at + timedelta(minutes=15 * step)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "interval_minutes": 15,
+        "quantity": "rain_mm",
+        "pool": 4,
+        "south": G_SOUTH,
+        "west": G_WEST,
+        "dlat": G_STEP,
+        "dlon": G_STEP,
+        "rows": G_ROWS,
+        "cols": G_COLS,
+        "dtype": "<f2",
+        "row_order": "south_to_north",
+        "encoding": "zlib+base64",
+        "data": base64.b64encode(zlib.compress(values.tobytes())).decode("ascii"),
+    }
+    body.update(changes)
+    return body
+
+
+class Gateway:
+    """The gateway in front of the portal: ``held`` = the runs it keeps; ``mode`` = how it fails when it does."""
+
+    def __init__(self, held: set[datetime], mode: str = "ok") -> None:
+        self.held = held
+        self.mode = mode
+        self.asked: list[tuple[int, int]] = []
+        self.portal = PiWcs()
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        url = urlsplit(str(request.url))
+        if url.netloc != "gateway.test:8000":
+            return self.portal(request)
+        assert url.path == "/v1/shortterm/grid" and "apikey" not in request.headers  # the portal's key never goes to the gateway
+        query = parse_qs(url.query)
+        run_s, step = int(query["run"][0]), int(query["step"][0])
+        self.asked.append((run_s, step))
+        if self.mode == "down":
+            raise httpx.ConnectError("refused", request=request)
+        if self.mode == "old":  # a gateway without the route: FastAPI's own 404
+            return httpx.Response(404, json={"detail": "Not Found"})
+        if self.mode == "error":
+            return httpx.Response(500, text="error")
+        held = ",".join(str(int(r.timestamp())) for r in sorted(self.held))
+        run = datetime.fromtimestamp(run_s, tz=timezone.utc)
+        if run not in self.held:
+            return httpx.Response(404, json={"detail": "not held"}, headers={"X-Aromepi-Runs": held})
+        if self.mode == "garbled":
+            return httpx.Response(200, json=gateway_body(run, step, rows=G_ROWS + 1), headers={"X-Aromepi-Runs": held})
+        return httpx.Response(200, json=gateway_body(run, step), headers={"X-Aromepi-Runs": held})
+
+
+def gateway_collector(server: Gateway) -> nc.MeteoFranceRainNowcastCollector:
+    return nc.MeteoFranceRainNowcastCollector(SAMPLE_KEY, http_client=Provider(answer=server).client(), gateway_url=GATEWAY + "/")
+
+
+def test_the_gateways_grid_is_read_as_an_hourly_rate_north_first_at_its_place() -> None:
+    valid = RUN + timedelta(minutes=90)
+    grid = nc.grid_from_gateway(gateway_body(RUN, 6), RUN, valid)
+    assert grid.shape == (G_ROWS, G_COLS) and grid.run == RUN and grid.valid == valid and not grid.whole_world
+    assert grid.south == G_SOUTH and grid.west == G_WEST and grid.step_lat == grid.step_lon == G_STEP
+    assert grid.north == pytest.approx(G_SOUTH + (G_ROWS - 1) * G_STEP) and grid.east == pytest.approx(G_WEST + (G_COLS - 1) * G_STEP)
+    assert float(grid.values.max()) == 8.0 and float(grid.values.sum()) == 25 * 8.0  # 2 mm in 15 minutes = 8 mm/h
+    rows, cols = np.nonzero(grid.values)
+    lat = grid.north - rows.mean() * grid.step_lat  # first row the northern one
+    lon = grid.west + cols.mean() * grid.step_lon
+    assert abs(lat - SPOT[0]) < 0.03 and abs(lon - SPOT[1]) < 0.03
+    # the same box as the overlay made from the portal's map (blocks of 4 x 4 points of 0.01 degree)
+    image = nc.make_rain_image(nc.LEVEL, grid)
+    assert image.bounds[0] == pytest.approx(-6.0, abs=0.03) and image.bounds[1] == pytest.approx(41.0, abs=0.03)
+    assert image.bounds[2] == pytest.approx(10.5, abs=0.03) and image.bounds[3] == pytest.approx(51.5, abs=0.03)
+    assert decode_png_rgba(image.png)[..., 3].any()
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"run": "2026-11-29T20:00:00Z"},
+        {"valid": "2026-11-29T22:45:00Z"},
+        {"rows": G_ROWS + 1},
+        {"rows": 1},
+        {"dtype": "<f4"},
+        {"row_order": "north_to_south"},
+        {"quantity": "gust_kmh"},
+        {"data": "not base64 at all"},
+        {"dlat": 0.0},
+    ],
+)
+def test_an_answer_of_the_gateway_that_is_not_the_grid_asked_is_refused(changes: dict[str, object]) -> None:
+    with pytest.raises(nc.GatewayGridError):
+        nc.grid_from_gateway(gateway_body(RUN, 6, **changes), RUN, RUN + timedelta(minutes=90))
+
+
+def test_negative_or_missing_values_are_refused() -> None:
+    import base64
+    import zlib
+
+    for bad in (-1.0, float("nan")):
+        values = np.full((G_ROWS, G_COLS), bad, dtype="<f2")
+        body = gateway_body(RUN, 6, data=base64.b64encode(zlib.compress(values.tobytes())).decode("ascii"))
+        with pytest.raises(nc.GatewayGridError):
+            nc.grid_from_gateway(body, RUN, RUN + timedelta(minutes=90))
+
+
+async def test_with_a_gateway_the_quarters_come_from_it_and_the_portal_is_not_asked(sim_clock: SimClock) -> None:
+    at_2210(sim_clock)
+    server = Gateway(held={RUN})
+    c = gateway_collector(server)
+    got = await filled(c, sim_clock)
+    level = got.value.levels[0]
+    assert got.value.complete and level.run == RUN and len(level.frames) == 20
+    assert server.portal.asked == [] and c.portal_frames == 0 and c.gateway_frames == 20 and c.last_gateway_error is None
+    assert server.asked[0] == (int(RUN.timestamp()), 5)  # the quarter that ends at 22:15 is the 5th step of the run of 21 UTC
+    assert len(set(server.asked)) == 20
+    assert [f.stamp for f in level.frames][:2] == ["202611292215-2026112921", "202611292230-2026112921"]
+    assert all(c.image("france_pi", f.stamp) == f.png for f in level.frames)
+
+
+async def test_a_run_the_gateway_does_not_hold_yet_waits_and_the_older_one_serves(sim_clock: SimClock) -> None:
+    at_2210(sim_clock)
+    server = Gateway(held={RUN})
+    c = gateway_collector(server)
+    await filled(c, sim_clock)
+    sim_clock.advance(15 * 60)  # 22:25: the run of 22 UTC is out at the portal, the gateway is still reading it
+    assert await c.field() is not None
+    await c.settle()
+    sim_clock.advance(61)
+    got = await c.field()
+    assert got is not None and got.value.levels[0].run == RUN  # the run of 21 UTC still serves
+    newer = int(datetime(2026, 11, 29, 22, tzinfo=timezone.utc).timestamp())
+    assert any(run_s == newer for run_s, _ in server.asked)  # it was asked of the gateway
+    assert server.portal.asked == [] and c.portal_frames == 0  # and not of the portal
+
+
+@pytest.mark.parametrize("mode", ["down", "old", "error", "garbled"])
+async def test_when_the_gateway_cannot_give_the_grid_the_portal_is_asked(sim_clock: SimClock, mode: str) -> None:
+    at_2210(sim_clock)
+    server = Gateway(held={RUN}, mode=mode)
+    c = gateway_collector(server)
+    got = await filled(c, sim_clock)
+    assert got.value.complete and len(got.value.levels[0].frames) == 20
+    assert c.gateway_frames == 0 and c.portal_frames == 20 and len(server.portal.asked) == 20
+    assert c.last_gateway_error is not None and SAMPLE_KEY not in c.last_gateway_error

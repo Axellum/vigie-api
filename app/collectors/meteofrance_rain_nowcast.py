@@ -8,12 +8,16 @@ WCS answers one step per request and takes the step as seconds since the run (``
 refused. The box asked is the one of the vigie-meteo gateway (``long(-6,10.5)``, ``lat(41,51.5)``: metropolitan France and Corsica; beyond it the
 full map holds a mask that the decoder refuses): 1651 x 1051 points, 3.5 MB a message, about 0.7 s a request (measured on 2026-11-29).
 
-**The gateway is not asked.** The vigie-meteo gateway already downloads this very product for its point forecast (``GET /v1/shortterm``)
-but serves points only, from blocks of 0.04 degree: it has no route that gives its grid. This API therefore reads the portal itself,
-**for the steps that are still to come** (about 22 of the 24 of a run: a run is made at the hour and read 20 minutes later) and **only while a visitor asked for the map**. The
-gateway and this API then both ask the portal for the same run once an hour: they share the 50 requests a minute of the AROME-PI API with
-the gateway's own reading (about 6 minutes an hour at 20 a minute), this API's share being paced at 12 a minute. A route of the gateway
-that gives the grid would save these 22 requests and 77 MB an hour: it is the change to ask for (ADR 0062).
+**The gateway first, the portal when it cannot answer.** The vigie-meteo gateway already downloads this very product for its point
+forecast (``GET /v1/shortterm``) and keeps each complete run as blocks of 0.04 degree, the 15-minute total being the mean of the block,
+as below. With ``VIGIE_METEO_GATEWAY_URL`` set, a step is read from its ``GET /v1/shortterm/grid?run=<unix seconds>&step=<1..24>``
+(16-bit floats, rows from the south, compressed): no request to the portal, no pacing. The gateway keeps a run only once it is whole
+(a few minutes after it is published): until then it answers 404 with the runs it holds in ``X-Aromepi-Runs``, and the step waits as a
+step not yet published does (the older run serves meanwhile). Any other failure of the gateway (no answer, an error, an answer that is
+not the grid, a 404 without that header: a gateway without the route) sends the step to the portal, as without a gateway: the portal's
+WCS is then read **for the steps that are still to come** (about 22 of the 24 of a run) and **only while a visitor asked for the map**,
+paced at 12 requests a minute, sharing the 50 a minute of the AROME-PI API with the gateway's own reading. ``gateway_frames`` and
+``portal_frames`` count the steps made each way, ``last_gateway_error`` says why the gateway was not used last.
 
 **What is served.** The same overlay as the one-hour rain (``meteofrance_rain_field.py``): a Web Mercator RGBA PNG, in the same nine classes of
 **mm/h**, so one legend serves both. A total of 15 minutes is multiplied by 4 to be an hourly rate. Each block of 4 x 4 points
@@ -27,8 +31,10 @@ are named, the data are not altered (the 15-minute total expressed as an hourly 
 
 from __future__ import annotations
 
+import base64
 import os
 import re
+import zlib
 from collections.abc import Mapping
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
@@ -163,6 +169,57 @@ def make_nowcast_image(grid: ModelGrid) -> RainFrameImage:
     return make_rain_image(LEVEL, pooled_rate(grid))
 
 
+GATEWAY_ROUTE = "/v1/shortterm/grid"
+GATEWAY_RUNS_HEADER = "x-aromepi-runs"
+GATEWAY_MAX_BYTES = 2_000_000  # one step is about 220 KB of 16-bit floats before compression
+GATEWAY_TIMEOUT_S = 10.0
+_MAX_SIDE = 4000
+
+
+class GatewayGridError(ValueError):
+    """The gateway's answer is not a grid of this run and step."""
+
+
+def grid_from_gateway(body: Mapping[str, Any], run: datetime, valid: datetime) -> ModelGrid:
+    """The 15-minute total of one step from the gateway's ``/v1/shortterm/grid`` answer, as an hourly rate on its 0.04-degree blocks,
+    first row the northern one; ``GatewayGridError`` when the answer is not that."""
+    try:
+        got_run = datetime.fromisoformat(str(body["run"]).replace("Z", "+00:00"))
+        got_valid = datetime.fromisoformat(str(body["valid"]).replace("Z", "+00:00"))
+        rows, cols = int(body["rows"]), int(body["cols"])
+        south, west = float(body["south"]), float(body["west"])
+        dlat, dlon = float(body["dlat"]), float(body["dlon"])
+        form = (body["quantity"], body["dtype"], body["row_order"], body["encoding"])
+        if not (1 < rows <= _MAX_SIDE and 1 < cols <= _MAX_SIDE):
+            raise ValueError("size")
+        inflate = zlib.decompressobj()
+        raw = inflate.decompress(base64.b64decode(str(body["data"]), validate=True), rows * cols * 2 + 1)  # never more than it states
+    except (KeyError, TypeError, ValueError, zlib.error) as exc:
+        raise GatewayGridError(f"the gateway's grid cannot be read: {type(exc).__name__}") from None
+    if got_run != run or got_valid != valid:
+        raise GatewayGridError(f"the gateway's grid is of run {got_run:%Y-%m-%d %H} UTC valid {got_valid:%H:%M}, not the one asked")
+    if form != ("rain_mm", "<f2", "south_to_north", "zlib+base64"):
+        raise GatewayGridError("the gateway's grid is not the 15-minute rain in the expected form")
+    if not (0 < dlat < 1 and 0 < dlon < 1) or len(raw) != rows * cols * 2:
+        raise GatewayGridError("the gateway's grid has not the size it states")
+    values = np.frombuffer(raw, dtype="<f2").reshape(rows, cols).astype(np.float32)
+    if not np.isfinite(values).all() or float(values.min()) < 0.0:
+        raise GatewayGridError("the gateway's grid holds values that are not rain")
+    return ModelGrid(
+        run=run,
+        valid=valid,
+        short_name="tp",
+        north=round(south + (rows - 1) * dlat, 6),
+        south=round(south, 6),
+        west=round(west, 6),
+        east=round(west + (cols - 1) * dlon, 6),
+        step_lat=dlat,
+        step_lon=dlon,
+        values=np.ascontiguousarray(values[::-1] * 4.0),  # rows from the north; the total of 15 minutes as an hourly rate
+        whole_world=False,
+    )
+
+
 class MeteoFranceRainNowcastCollector(HourlyMapCollector):
     """The rain of AROME-PI every 15 minutes up to 6 hours, as images (see the module and ``map_frames.py``)."""
 
@@ -171,7 +228,11 @@ class MeteoFranceRainNowcastCollector(HourlyMapCollector):
     minutes_in_stamp = True
 
     def __init__(
-        self, api_key: str, http_client: Optional[httpx.AsyncClient] = None, store: Optional[MapImageStore] = None
+        self,
+        api_key: str,
+        http_client: Optional[httpx.AsyncClient] = None,
+        store: Optional[MapImageStore] = None,
+        gateway_url: Optional[str] = None,
     ) -> None:
         super().__init__(
             provider_id="meteofrance_rain_nowcast",
@@ -181,6 +242,10 @@ class MeteoFranceRainNowcastCollector(HourlyMapCollector):
             store=store,
             timeout_seconds=45.0,
         )
+        self._gateway = gateway_url.rstrip("/") if gateway_url else None
+        self.gateway_frames = 0
+        self.portal_frames = 0
+        self.last_gateway_error: Optional[str] = None
 
     def targets(self, level: Any, now: float) -> list[datetime]:
         """From the step that ends first from now (the quarter of an hour in progress) to six hours later."""
@@ -207,6 +272,42 @@ class MeteoFranceRainNowcastCollector(HourlyMapCollector):
         return frame_from_stored(stored, LEVELS)
 
     async def make_frame(self, client: httpx.AsyncClient, level: Any, run: datetime, valid: datetime) -> RainFrameImage:
+        """From the gateway when it holds the run (``RunMissingError`` while it does not yet), else from the portal."""
+        if self._gateway is not None:
+            grid = await self._from_gateway(client, run, valid)
+            if grid is not None:
+                image = await clock.run_blocking(make_rain_image, LEVEL, grid)
+                self.gateway_frames += 1
+                return image
+        image = await self._from_portal(client, level, run, valid)
+        self.portal_frames += 1
+        return image
+
+    async def _from_gateway(self, client: httpx.AsyncClient, run: datetime, valid: datetime) -> Optional[ModelGrid]:
+        """The step's grid from the gateway; ``None`` when the gateway cannot give it (the portal is then asked)."""
+        step = int((valid - run).total_seconds()) // STEP_S
+        url = f"{self._gateway}{GATEWAY_ROUTE}?{urlencode({'run': int(run.timestamp()), 'step': step})}"
+        try:
+            response = await client.get(url, timeout=GATEWAY_TIMEOUT_S)
+        except httpx.HTTPError as exc:
+            self.last_gateway_error = f"no answer: {type(exc).__name__}"
+            return None
+        if response.status_code == 404 and GATEWAY_RUNS_HEADER in response.headers:
+            self.last_gateway_error = None
+            held = response.headers[GATEWAY_RUNS_HEADER] or "none"
+            raise RunMissingError(f"{LEVEL.id}: the gateway does not hold run {run_stamp(run)} yet (it holds {held})")
+        if response.status_code != 200 or len(response.content) > GATEWAY_MAX_BYTES:
+            self.last_gateway_error = f"HTTP {response.status_code}" if response.status_code != 200 else "answer too large"
+            return None
+        try:
+            grid = await clock.run_blocking(grid_from_gateway, response.json(), run, valid)
+        except ValueError as exc:  # GatewayGridError, or a body that is not JSON
+            self.last_gateway_error = str(exc)[:200]
+            return None
+        self.last_gateway_error = None
+        return grid
+
+    async def _from_portal(self, client: httpx.AsyncClient, level: Any, run: datetime, valid: datetime) -> RainFrameImage:
         seconds = int((valid - run).total_seconds())
         query = [
             ("service", "WCS"),
