@@ -12,6 +12,7 @@ import os
 from collections.abc import Mapping
 from typing import Optional
 
+from app.collectors.dwd_stations import DwdStationsCollector
 from app.collectors.meteoswiss_smn import MeteoSwissSmnCollector
 from app.collectors.station_networks import StationNetworkCollector
 
@@ -22,9 +23,11 @@ ENV = "VIGIE_STATION_NETWORKS"
 # The networks, in the order their credits are written; each is built with no argument and says what it is (``network``).
 FACTORIES: dict[str, type[StationNetworkCollector]] = {
     "meteoswiss_smn": MeteoSwissSmnCollector,
+    "dwd_stations": DwdStationsCollector,
 }
 NAMES: dict[str, str] = {
     "meteoswiss_smn": "MeteoSwiss SwissMetNet 10-minute observations",
+    "dwd_stations": "DWD 10-minute station reports (opendata.dwd.de)",
 }
 
 

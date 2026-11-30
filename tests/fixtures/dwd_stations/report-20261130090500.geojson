@@ -1,0 +1,3309 @@
+{
+ "type": "FeatureCollection",
+ "datetime_current": "2026-11-30 09:10",
+ "features": [
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     7.89199,
+     54.17497,
+     4.4
+    ]
+   },
+   "properties": {
+    "abbreviated_heading": "ISGD01 EDZW 300850",
+    "data_000": {
+     "name": "WIGOS IDENTIFIER SERIES",
+     "value": 0,
+     "shortname": "wigosIdentifierSeries"
+    },
+    "data_001": {
+     "name": "WIGOS ISSUER OF IDENTIFIER",
+     "value": 20000,
+     "shortname": "wigosIssuerOfIdentifier"
+    },
+    "data_002": {
+     "name": "WIGOS ISSUE NUMBER",
+     "value": 0,
+     "shortname": "wigosIssueNumber"
+    },
+    "data_003": {
+     "name": "WIGOS LOCAL IDENTIFIER (CHARACTER)",
+     "value": "10015           ",
+     "shortname": "wigosLocalIdentifierCharacter"
+    },
+    "data_004": {
+     "name": "SHORT STATION OR SITE NAME",
+     "value": null,
+     "shortname": "shortStationName"
+    },
+    "data_005": {
+     "name": "OBSERVATION SEQUENCE NUMBER",
+     "value": 0,
+     "shortname": "observationSequenceNumber"
+    },
+    "data_006": {
+     "name": "WMO BLOCK NUMBER",
+     "value": 10,
+     "shortname": "blockNumber"
+    },
+    "data_007": {
+     "name": "WMO STATION NUMBER",
+     "value": 15,
+     "shortname": "stationNumber"
+    },
+    "data_008": {
+     "name": "STATION OR SITE NAME",
+     "value": "Helgoland           ",
+     "shortname": "stationOrSiteName"
+    },
+    "data_009": {
+     "name": "TYPE OF STATION",
+     "value": "AUTOMATIC",
+     "shortname": "stationType"
+    },
+    "data_010": {
+     "name": "YEAR",
+     "value": 2026,
+     "shortname": "year",
+     "unit": "a"
+    },
+    "data_011": {
+     "name": "MONTH",
+     "value": 11,
+     "shortname": "month",
+     "unit": "mon"
+    },
+    "data_012": {
+     "name": "DAY",
+     "value": 30,
+     "shortname": "day",
+     "unit": "d"
+    },
+    "data_013": {
+     "name": "HOUR",
+     "value": 8,
+     "shortname": "hour",
+     "unit": "h"
+    },
+    "data_014": {
+     "name": "MINUTE",
+     "value": 50,
+     "shortname": "minute",
+     "unit": "min"
+    },
+    "data_015": {
+     "name": "HEIGHT OF BAROMETER ABOVE MEAN SEA LEVEL",
+     "value": 3.3,
+     "shortname": "heightOfBarometerAboveMeanSeaLevel",
+     "unit": "m"
+    },
+    "data_016": {
+     "name": "STATE IDENTIFIER",
+     "value": "GERMANY",
+     "shortname": "stateIdentifier"
+    },
+    "data_017": {
+     "name": "NATIONAL STATION NUMBER",
+     "value": null,
+     "shortname": "nationalStationNumber"
+    },
+    "data_018": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": 2.0,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_019": {
+     "name": "TEMPERATURE/AIR TEMPERATURE",
+     "value": 278.95,
+     "shortname": "airTemperature",
+     "unit": "K"
+    },
+    "data_020": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": 0.05,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_021": {
+     "name": "TEMPERATURE/AIR TEMPERATURE",
+     "value": 278.55,
+     "shortname": "airTemperature",
+     "unit": "K"
+    },
+    "data_022": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": 2.0,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_023": {
+     "name": "RELATIVE HUMIDITY",
+     "value": 95.8,
+     "shortname": "relativeHumidity",
+     "unit": "%"
+    },
+    "data_024": {
+     "name": "DEWPOINT TEMPERATURE",
+     "value": 278.33,
+     "shortname": "dewpointTemperature",
+     "unit": "K"
+    },
+    "data_025": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": null,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_026": {
+     "name": "DEPTH BELOW LAND SURFACE",
+     "value": null,
+     "shortname": "depthBelowLandSurface",
+     "unit": "m"
+    },
+    "data_027": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": 1.0,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_028": {
+     "name": "TIME PERIOD OR DISPLACEMENT",
+     "value": -10,
+     "shortname": "timePeriod",
+     "unit": "min"
+    },
+    "data_029": {
+     "name": "TOTAL PRECIPITATION/TOTAL WATER EQUIVALENT",
+     "value": 0.0,
+     "shortname": "totalPrecipitationOrTotalWaterEquivalent",
+     "unit": "kg m-2"
+    },
+    "data_030": {
+     "name": "DURATION OF PRECIPITATION",
+     "value": 0,
+     "shortname": "durationOfPrecipitation",
+     "unit": "min"
+    },
+    "data_031": {
+     "name": "TIME INCREMENT",
+     "value": -10,
+     "shortname": "timeIncrement",
+     "unit": "min"
+    },
+    "data_032": {
+     "name": "TIME PERIOD OR DISPLACEMENT",
+     "value": -1,
+     "shortname": "timePeriod",
+     "unit": "min"
+    },
+    "data_033": {
+     "name": "SHORT TIME INCREMENT",
+     "value": 1,
+     "shortname": "timeIncrement",
+     "unit": "min"
+    },
+    "data_034": {
+     "name": "TOTAL PRECIPITATION/TOTAL WATER EQUIVALENT",
+     "value": 0.0,
+     "shortname": "totalPrecipitationOrTotalWaterEquivalent",
+     "unit": "kg m-2"
+    },
+    "data_035": {
+     "name": "TOTAL PRECIPITATION/TOTAL WATER EQUIVALENT",
+     "value": 0.0,
+     "shortname": "totalPrecipitationOrTotalWaterEquivalent",
+     "unit": "kg m-2"
+    },
+    "data_036": {
+     "name": "TOTAL PRECIPITATION/TOTAL WATER EQUIVALENT",
+     "value": 0.0,
+     "shortname": "totalPrecipitationOrTotalWaterEquivalent",
+     "unit": "kg m-2"
+    },
+    "data_037": {
+     "name": "TOTAL PRECIPITATION/TOTAL WATER EQUIVALENT",
+     "value": 0.0,
+     "shortname": "totalPrecipitationOrTotalWaterEquivalent",
+     "unit": "kg m-2"
+    },
+    "data_038": {
+     "name": "TOTAL PRECIPITATION/TOTAL WATER EQUIVALENT",
+     "value": 0.0,
+     "shortname": "totalPrecipitationOrTotalWaterEquivalent",
+     "unit": "kg m-2"
+    },
+    "data_039": {
+     "name": "TOTAL PRECIPITATION/TOTAL WATER EQUIVALENT",
+     "value": 0.0,
+     "shortname": "totalPrecipitationOrTotalWaterEquivalent",
+     "unit": "kg m-2"
+    },
+    "data_040": {
+     "name": "TOTAL PRECIPITATION/TOTAL WATER EQUIVALENT",
+     "value": 0.0,
+     "shortname": "totalPrecipitationOrTotalWaterEquivalent",
+     "unit": "kg m-2"
+    },
+    "data_041": {
+     "name": "TOTAL PRECIPITATION/TOTAL WATER EQUIVALENT",
+     "value": 0.0,
+     "shortname": "totalPrecipitationOrTotalWaterEquivalent",
+     "unit": "kg m-2"
+    },
+    "data_042": {
+     "name": "TOTAL PRECIPITATION/TOTAL WATER EQUIVALENT",
+     "value": 0.0,
+     "shortname": "totalPrecipitationOrTotalWaterEquivalent",
+     "unit": "kg m-2"
+    },
+    "data_043": {
+     "name": "TOTAL PRECIPITATION/TOTAL WATER EQUIVALENT",
+     "value": 0.0,
+     "shortname": "totalPrecipitationOrTotalWaterEquivalent",
+     "unit": "kg m-2"
+    },
+    "data_044": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": null,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_045": {
+     "name": "TIME PERIOD OR DISPLACEMENT",
+     "value": 0,
+     "shortname": "timePeriod",
+     "unit": "min"
+    },
+    "data_046": {
+     "name": "PRESSURE",
+     "value": 102560,
+     "shortname": "nonCoordinatePressure",
+     "unit": "Pa"
+    },
+    "data_047": {
+     "name": "PRESSURE REDUCED TO MEAN SEA LEVEL",
+     "value": 102600,
+     "shortname": "pressureReducedToMeanSeaLevel",
+     "unit": "Pa"
+    },
+    "data_048": {
+     "name": "GEOPOTENTIAL HEIGHT",
+     "value": null,
+     "shortname": "nonCoordinateGeopotentialHeight",
+     "unit": "gpm"
+    },
+    "data_049": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": 2.5,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_050": {
+     "name": "METEOROLOGICAL OPTICAL RANGE",
+     "value": 8748,
+     "shortname": "MeteorologicalOpticalRange",
+     "unit": "m"
+    },
+    "data_051": {
+     "name": "MINIMUM METEOROLOGICAL OPTICAL RANGE",
+     "value": 8748,
+     "shortname": "MinimumMeteorologicalOpticalRange",
+     "unit": "m"
+    },
+    "data_052": {
+     "name": "MAXIMUM METEOROLOGICAL OPTICAL RANGE",
+     "value": 9459,
+     "shortname": "MaximumMeteorologicalOpticalRange",
+     "unit": "m"
+    },
+    "data_053": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": null,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_054": {
+     "name": "TIME PERIOD OR DISPLACEMENT",
+     "value": -10,
+     "shortname": "timePeriod",
+     "unit": "min"
+    },
+    "data_055": {
+     "name": "PRESENT WEATHER",
+     "value": null,
+     "shortname": "presentWeather"
+    },
+    "data_056": {
+     "name": "TIME INCREMENT",
+     "value": -10,
+     "shortname": "timeIncrement",
+     "unit": "min"
+    },
+    "data_057": {
+     "name": "TIME PERIOD OR DISPLACEMENT",
+     "value": -1,
+     "shortname": "timePeriod",
+     "unit": "min"
+    },
+    "data_058": {
+     "name": "SHORT TIME INCREMENT",
+     "value": 1,
+     "shortname": "timeIncrement",
+     "unit": "min"
+    },
+    "data_059": {
+     "name": "PRESENT WEATHER",
+     "value": null,
+     "shortname": "presentWeather"
+    },
+    "data_060": {
+     "name": "PRESENT WEATHER",
+     "value": "NO SIGNIFICANT WEATHER OBSERVED",
+     "shortname": "presentWeather"
+    },
+    "data_061": {
+     "name": "PRESENT WEATHER",
+     "value": "NO SIGNIFICANT WEATHER OBSERVED",
+     "shortname": "presentWeather"
+    },
+    "data_062": {
+     "name": "PRESENT WEATHER",
+     "value": "NO SIGNIFICANT WEATHER OBSERVED",
+     "shortname": "presentWeather"
+    },
+    "data_063": {
+     "name": "PRESENT WEATHER",
+     "value": "NO SIGNIFICANT WEATHER OBSERVED",
+     "shortname": "presentWeather"
+    },
+    "data_064": {
+     "name": "PRESENT WEATHER",
+     "value": "NO SIGNIFICANT WEATHER OBSERVED",
+     "shortname": "presentWeather"
+    },
+    "data_065": {
+     "name": "PRESENT WEATHER",
+     "value": "NO SIGNIFICANT WEATHER OBSERVED",
+     "shortname": "presentWeather"
+    },
+    "data_066": {
+     "name": "PRESENT WEATHER",
+     "value": "NO SIGNIFICANT WEATHER OBSERVED",
+     "shortname": "presentWeather"
+    },
+    "data_067": {
+     "name": "PRESENT WEATHER",
+     "value": "NO SIGNIFICANT WEATHER OBSERVED",
+     "shortname": "presentWeather"
+    },
+    "data_068": {
+     "name": "PRESENT WEATHER",
+     "value": "NO SIGNIFICANT WEATHER OBSERVED",
+     "shortname": "presentWeather"
+    },
+    "data_069": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": 2.3,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_070": {
+     "name": "TIME PERIOD OR DISPLACEMENT",
+     "value": 0,
+     "shortname": "timePeriod",
+     "unit": "min"
+    },
+    "data_071": {
+     "name": "TOTAL SNOW DEPTH",
+     "value": 0.0,
+     "shortname": "totalSnowDepth",
+     "unit": "m"
+    },
+    "data_072": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": 10.0,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_073": {
+     "name": "TIME PERIOD OR DISPLACEMENT",
+     "value": -10,
+     "shortname": "timePeriod",
+     "unit": "min"
+    },
+    "data_074": {
+     "name": "TIME SIGNIFICANCE",
+     "value": "TIME AVERAGED (SEE NOTE 1)",
+     "shortname": "timeSignificance"
+    },
+    "data_075": {
+     "name": "WIND SPEED",
+     "value": 6.4,
+     "shortname": "windSpeed",
+     "unit": "m/s"
+    },
+    "data_076": {
+     "name": "WIND DIRECTION",
+     "value": 200,
+     "shortname": "windDirection",
+     "unit": "deg"
+    },
+    "data_077": {
+     "name": "TIME SIGNIFICANCE",
+     "value": null,
+     "shortname": "timeSignificance"
+    },
+    "data_078": {
+     "name": "MAXIMUM WIND GUST SPEED",
+     "value": 9.1,
+     "shortname": "maximumWindGustSpeed",
+     "unit": "m/s"
+    },
+    "data_079": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": null,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_080": {
+     "name": "SUNSHINE OVER PERIOD SPECIFIED",
+     "value": 0,
+     "shortname": "sunshineOverPeriodSpecified",
+     "unit": "min"
+    },
+    "data_081": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": 6.0,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_082": {
+     "name": "LONG-WAVE RADIATION, INTEGRATED OVER PERIOD SPECIFIED",
+     "value": null,
+     "shortname": "longWaveRadiationIntegratedOverPeriodSpecified",
+     "unit": "J m-2"
+    },
+    "data_083": {
+     "name": "GLOBAL SOLAR RADIATION (HIGH ACCURACY), INTEGRATED OVER PERIOD SPECIFIED",
+     "value": 2000,
+     "shortname": "globalSolarRadiationIntegratedOverPeriodSpecified",
+     "unit": "J m-2"
+    },
+    "data_084": {
+     "name": "DIFFUSE SOLAR RADIATION (HIGH ACCURACY), INTEGRATED OVER PERIOD SPECIFIED",
+     "value": 2000,
+     "shortname": "diffuseSolarRadiationIntegratedOverPeriodSpecified",
+     "unit": "J m-2"
+    },
+    "data_085": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": 1.55,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_086": {
+     "name": "TIME PERIOD OR DISPLACEMENT",
+     "value": 0,
+     "shortname": "timePeriod",
+     "unit": "min"
+    },
+    "data_087": {
+     "name": "VERTICAL SIGNIFICANCE (SURFACE OBSERVATIONS)",
+     "value": "CLOUDS NOT DETECTED BELOW THE FOLLOWING HEIGHT(S)",
+     "shortname": "verticalSignificanceSurfaceObservations"
+    },
+    "data_088": {
+     "name": "HEIGHT OF BASE OF CLOUD",
+     "value": 138,
+     "shortname": "heightOfBaseOfCloud",
+     "unit": "m"
+    },
+    "data_089": {
+     "name": "VERTICAL SIGNIFICANCE (SURFACE OBSERVATIONS)",
+     "value": null,
+     "shortname": "verticalSignificanceSurfaceObservations"
+    },
+    "data_090": {
+     "name": "CLOUD COVER (TOTAL)",
+     "value": 100,
+     "shortname": "cloudCoverTotal",
+     "unit": "%"
+    },
+    "data_091": {
+     "name": "VERTICAL SIGNIFICANCE (SURFACE OBSERVATIONS)",
+     "value": "FIRST INSTRUMENT DETECTED CLOUD LAYER",
+     "shortname": "verticalSignificanceSurfaceObservations"
+    },
+    "data_092": {
+     "name": "CLOUD AMOUNT",
+     "value": "8 OKTAS",
+     "shortname": "cloudAmount"
+    },
+    "data_093": {
+     "name": "HEIGHT OF BASE OF CLOUD",
+     "value": 138,
+     "shortname": "heightOfBaseOfCloud",
+     "unit": "m"
+    },
+    "data_094": {
+     "name": "VERTICAL SIGNIFICANCE (SURFACE OBSERVATIONS)",
+     "value": null,
+     "shortname": "verticalSignificanceSurfaceObservations"
+    }
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     10.61828,
+     51.79861,
+     1134.7
+    ]
+   },
+   "properties": {
+    "abbreviated_heading": "ISGD02 EDZW 300850",
+    "data_000": {
+     "name": "WIGOS IDENTIFIER SERIES",
+     "value": 0,
+     "shortname": "wigosIdentifierSeries"
+    },
+    "data_001": {
+     "name": "WIGOS ISSUER OF IDENTIFIER",
+     "value": 20000,
+     "shortname": "wigosIssuerOfIdentifier"
+    },
+    "data_002": {
+     "name": "WIGOS ISSUE NUMBER",
+     "value": 0,
+     "shortname": "wigosIssueNumber"
+    },
+    "data_003": {
+     "name": "WIGOS LOCAL IDENTIFIER (CHARACTER)",
+     "value": "10453           ",
+     "shortname": "wigosLocalIdentifierCharacter"
+    },
+    "data_004": {
+     "name": "SHORT STATION OR SITE NAME",
+     "value": null,
+     "shortname": "shortStationName"
+    },
+    "data_005": {
+     "name": "OBSERVATION SEQUENCE NUMBER",
+     "value": 0,
+     "shortname": "observationSequenceNumber"
+    },
+    "data_006": {
+     "name": "WMO BLOCK NUMBER",
+     "value": 10,
+     "shortname": "blockNumber"
+    },
+    "data_007": {
+     "name": "WMO STATION NUMBER",
+     "value": 453,
+     "shortname": "stationNumber"
+    },
+    "data_008": {
+     "name": "STATION OR SITE NAME",
+     "value": "Brocken             ",
+     "shortname": "stationOrSiteName"
+    },
+    "data_009": {
+     "name": "TYPE OF STATION",
+     "value": "AUTOMATIC",
+     "shortname": "stationType"
+    },
+    "data_010": {
+     "name": "YEAR",
+     "value": 2026,
+     "shortname": "year",
+     "unit": "a"
+    },
+    "data_011": {
+     "name": "MONTH",
+     "value": 11,
+     "shortname": "month",
+     "unit": "mon"
+    },
+    "data_012": {
+     "name": "DAY",
+     "value": 30,
+     "shortname": "day",
+     "unit": "d"
+    },
+    "data_013": {
+     "name": "HOUR",
+     "value": 8,
+     "shortname": "hour",
+     "unit": "h"
+    },
+    "data_014": {
+     "name": "MINUTE",
+     "value": 50,
+     "shortname": "minute",
+     "unit": "min"
+    },
+    "data_015": {
+     "name": "HEIGHT OF BAROMETER ABOVE MEAN SEA LEVEL",
+     "value": 1151.7,
+     "shortname": "heightOfBarometerAboveMeanSeaLevel",
+     "unit": "m"
+    },
+    "data_016": {
+     "name": "STATE IDENTIFIER",
+     "value": "GERMANY",
+     "shortname": "stateIdentifier"
+    },
+    "data_017": {
+     "name": "NATIONAL STATION NUMBER",
+     "value": null,
+     "shortname": "nationalStationNumber"
+    },
+    "data_018": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": 22.8,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_019": {
+     "name": "TEMPERATURE/AIR TEMPERATURE",
+     "value": 273.55,
+     "shortname": "airTemperature",
+     "unit": "K"
+    },
+    "data_020": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": 0.05,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_021": {
+     "name": "TEMPERATURE/AIR TEMPERATURE",
+     "value": 273.15,
+     "shortname": "airTemperature",
+     "unit": "K"
+    },
+    "data_022": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": 22.8,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_023": {
+     "name": "RELATIVE HUMIDITY",
+     "value": 98.0,
+     "shortname": "relativeHumidity",
+     "unit": "%"
+    },
+    "data_024": {
+     "name": "DEWPOINT TEMPERATURE",
+     "value": 273.27,
+     "shortname": "dewpointTemperature",
+     "unit": "K"
+    },
+    "data_025": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": null,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_026": {
+     "name": "DEPTH BELOW LAND SURFACE",
+     "value": null,
+     "shortname": "depthBelowLandSurface",
+     "unit": "m"
+    },
+    "data_027": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": 2.0,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_028": {
+     "name": "TIME PERIOD OR DISPLACEMENT",
+     "value": -10,
+     "shortname": "timePeriod",
+     "unit": "min"
+    },
+    "data_029": {
+     "name": "TOTAL PRECIPITATION/TOTAL WATER EQUIVALENT",
+     "value": 0.0,
+     "shortname": "totalPrecipitationOrTotalWaterEquivalent",
+     "unit": "kg m-2"
+    },
+    "data_030": {
+     "name": "DURATION OF PRECIPITATION",
+     "value": 0,
+     "shortname": "durationOfPrecipitation",
+     "unit": "min"
+    },
+    "data_031": {
+     "name": "TIME INCREMENT",
+     "value": -10,
+     "shortname": "timeIncrement",
+     "unit": "min"
+    },
+    "data_032": {
+     "name": "TIME PERIOD OR DISPLACEMENT",
+     "value": -1,
+     "shortname": "timePeriod",
+     "unit": "min"
+    },
+    "data_033": {
+     "name": "SHORT TIME INCREMENT",
+     "value": 1,
+     "shortname": "timeIncrement",
+     "unit": "min"
+    },
+    "data_034": {
+     "name": "TOTAL PRECIPITATION/TOTAL WATER EQUIVALENT",
+     "value": 0.0,
+     "shortname": "totalPrecipitationOrTotalWaterEquivalent",
+     "unit": "kg m-2"
+    },
+    "data_035": {
+     "name": "TOTAL PRECIPITATION/TOTAL WATER EQUIVALENT",
+     "value": 0.0,
+     "shortname": "totalPrecipitationOrTotalWaterEquivalent",
+     "unit": "kg m-2"
+    },
+    "data_036": {
+     "name": "TOTAL PRECIPITATION/TOTAL WATER EQUIVALENT",
+     "value": 0.0,
+     "shortname": "totalPrecipitationOrTotalWaterEquivalent",
+     "unit": "kg m-2"
+    },
+    "data_037": {
+     "name": "TOTAL PRECIPITATION/TOTAL WATER EQUIVALENT",
+     "value": 0.0,
+     "shortname": "totalPrecipitationOrTotalWaterEquivalent",
+     "unit": "kg m-2"
+    },
+    "data_038": {
+     "name": "TOTAL PRECIPITATION/TOTAL WATER EQUIVALENT",
+     "value": 0.0,
+     "shortname": "totalPrecipitationOrTotalWaterEquivalent",
+     "unit": "kg m-2"
+    },
+    "data_039": {
+     "name": "TOTAL PRECIPITATION/TOTAL WATER EQUIVALENT",
+     "value": 0.0,
+     "shortname": "totalPrecipitationOrTotalWaterEquivalent",
+     "unit": "kg m-2"
+    },
+    "data_040": {
+     "name": "TOTAL PRECIPITATION/TOTAL WATER EQUIVALENT",
+     "value": 0.0,
+     "shortname": "totalPrecipitationOrTotalWaterEquivalent",
+     "unit": "kg m-2"
+    },
+    "data_041": {
+     "name": "TOTAL PRECIPITATION/TOTAL WATER EQUIVALENT",
+     "value": 0.0,
+     "shortname": "totalPrecipitationOrTotalWaterEquivalent",
+     "unit": "kg m-2"
+    },
+    "data_042": {
+     "name": "TOTAL PRECIPITATION/TOTAL WATER EQUIVALENT",
+     "value": 0.0,
+     "shortname": "totalPrecipitationOrTotalWaterEquivalent",
+     "unit": "kg m-2"
+    },
+    "data_043": {
+     "name": "TOTAL PRECIPITATION/TOTAL WATER EQUIVALENT",
+     "value": 0.0,
+     "shortname": "totalPrecipitationOrTotalWaterEquivalent",
+     "unit": "kg m-2"
+    },
+    "data_044": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": null,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_045": {
+     "name": "TIME PERIOD OR DISPLACEMENT",
+     "value": 0,
+     "shortname": "timePeriod",
+     "unit": "min"
+    },
+    "data_046": {
+     "name": "PRESSURE",
+     "value": 89350,
+     "shortname": "nonCoordinatePressure",
+     "unit": "Pa"
+    },
+    "data_047": {
+     "name": "PRESSURE REDUCED TO MEAN SEA LEVEL",
+     "value": null,
+     "shortname": "pressureReducedToMeanSeaLevel",
+     "unit": "Pa"
+    },
+    "data_048": {
+     "name": "GEOPOTENTIAL HEIGHT",
+     "value": 1550,
+     "shortname": "nonCoordinateGeopotentialHeight",
+     "unit": "gpm"
+    },
+    "data_049": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": 23.0,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_050": {
+     "name": "METEOROLOGICAL OPTICAL RANGE",
+     "value": 30326,
+     "shortname": "MeteorologicalOpticalRange",
+     "unit": "m"
+    },
+    "data_051": {
+     "name": "MINIMUM METEOROLOGICAL OPTICAL RANGE",
+     "value": 1058,
+     "shortname": "MinimumMeteorologicalOpticalRange",
+     "unit": "m"
+    },
+    "data_052": {
+     "name": "MAXIMUM METEOROLOGICAL OPTICAL RANGE",
+     "value": 70982,
+     "shortname": "MaximumMeteorologicalOpticalRange",
+     "unit": "m"
+    },
+    "data_053": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": null,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_054": {
+     "name": "TIME PERIOD OR DISPLACEMENT",
+     "value": -10,
+     "shortname": "timePeriod",
+     "unit": "min"
+    },
+    "data_055": {
+     "name": "PRESENT WEATHER",
+     "value": null,
+     "shortname": "presentWeather"
+    },
+    "data_056": {
+     "name": "TIME INCREMENT",
+     "value": -10,
+     "shortname": "timeIncrement",
+     "unit": "min"
+    },
+    "data_057": {
+     "name": "TIME PERIOD OR DISPLACEMENT",
+     "value": -1,
+     "shortname": "timePeriod",
+     "unit": "min"
+    },
+    "data_058": {
+     "name": "SHORT TIME INCREMENT",
+     "value": 1,
+     "shortname": "timeIncrement",
+     "unit": "min"
+    },
+    "data_059": {
+     "name": "PRESENT WEATHER",
+     "value": "MIST",
+     "shortname": "presentWeather"
+    },
+    "data_060": {
+     "name": "PRESENT WEATHER",
+     "value": "MIST",
+     "shortname": "presentWeather"
+    },
+    "data_061": {
+     "name": "PRESENT WEATHER",
+     "value": "NO SIGNIFICANT WEATHER OBSERVED",
+     "shortname": "presentWeather"
+    },
+    "data_062": {
+     "name": "PRESENT WEATHER",
+     "value": "NO SIGNIFICANT WEATHER OBSERVED",
+     "shortname": "presentWeather"
+    },
+    "data_063": {
+     "name": "PRESENT WEATHER",
+     "value": "NO SIGNIFICANT WEATHER OBSERVED",
+     "shortname": "presentWeather"
+    },
+    "data_064": {
+     "name": "PRESENT WEATHER",
+     "value": "MIST",
+     "shortname": "presentWeather"
+    },
+    "data_065": {
+     "name": "PRESENT WEATHER",
+     "value": "NO SIGNIFICANT WEATHER OBSERVED",
+     "shortname": "presentWeather"
+    },
+    "data_066": {
+     "name": "PRESENT WEATHER",
+     "value": "NO SIGNIFICANT WEATHER OBSERVED",
+     "shortname": "presentWeather"
+    },
+    "data_067": {
+     "name": "PRESENT WEATHER",
+     "value": "NO SIGNIFICANT WEATHER OBSERVED",
+     "shortname": "presentWeather"
+    },
+    "data_068": {
+     "name": "PRESENT WEATHER",
+     "value": "NO SIGNIFICANT WEATHER OBSERVED",
+     "shortname": "presentWeather"
+    },
+    "data_069": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": 2.3,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_070": {
+     "name": "TIME PERIOD OR DISPLACEMENT",
+     "value": 0,
+     "shortname": "timePeriod",
+     "unit": "min"
+    },
+    "data_071": {
+     "name": "TOTAL SNOW DEPTH",
+     "value": 0.01,
+     "shortname": "totalSnowDepth",
+     "unit": "m"
+    },
+    "data_072": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": 27.0,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_073": {
+     "name": "TIME PERIOD OR DISPLACEMENT",
+     "value": -10,
+     "shortname": "timePeriod",
+     "unit": "min"
+    },
+    "data_074": {
+     "name": "TIME SIGNIFICANCE",
+     "value": "TIME AVERAGED (SEE NOTE 1)",
+     "shortname": "timeSignificance"
+    },
+    "data_075": {
+     "name": "WIND SPEED",
+     "value": 8.4,
+     "shortname": "windSpeed",
+     "unit": "m/s"
+    },
+    "data_076": {
+     "name": "WIND DIRECTION",
+     "value": 320,
+     "shortname": "windDirection",
+     "unit": "deg"
+    },
+    "data_077": {
+     "name": "TIME SIGNIFICANCE",
+     "value": null,
+     "shortname": "timeSignificance"
+    },
+    "data_078": {
+     "name": "MAXIMUM WIND GUST SPEED",
+     "value": 10.3,
+     "shortname": "maximumWindGustSpeed",
+     "unit": "m/s"
+    },
+    "data_079": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": null,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_080": {
+     "name": "SUNSHINE OVER PERIOD SPECIFIED",
+     "value": null,
+     "shortname": "sunshineOverPeriodSpecified",
+     "unit": "min"
+    },
+    "data_081": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": null,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_082": {
+     "name": "LONG-WAVE RADIATION, INTEGRATED OVER PERIOD SPECIFIED",
+     "value": null,
+     "shortname": "longWaveRadiationIntegratedOverPeriodSpecified",
+     "unit": "J m-2"
+    },
+    "data_083": {
+     "name": "GLOBAL SOLAR RADIATION (HIGH ACCURACY), INTEGRATED OVER PERIOD SPECIFIED",
+     "value": null,
+     "shortname": "globalSolarRadiationIntegratedOverPeriodSpecified",
+     "unit": "J m-2"
+    },
+    "data_084": {
+     "name": "DIFFUSE SOLAR RADIATION (HIGH ACCURACY), INTEGRATED OVER PERIOD SPECIFIED",
+     "value": null,
+     "shortname": "diffuseSolarRadiationIntegratedOverPeriodSpecified",
+     "unit": "J m-2"
+    },
+    "data_085": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": 23.0,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_086": {
+     "name": "TIME PERIOD OR DISPLACEMENT",
+     "value": 0,
+     "shortname": "timePeriod",
+     "unit": "min"
+    },
+    "data_087": {
+     "name": "VERTICAL SIGNIFICANCE (SURFACE OBSERVATIONS)",
+     "value": "CLOUDS NOT DETECTED BELOW THE FOLLOWING HEIGHT(S)",
+     "shortname": "verticalSignificanceSurfaceObservations"
+    },
+    "data_088": {
+     "name": "HEIGHT OF BASE OF CLOUD",
+     "value": 16,
+     "shortname": "heightOfBaseOfCloud",
+     "unit": "m"
+    },
+    "data_089": {
+     "name": "VERTICAL SIGNIFICANCE (SURFACE OBSERVATIONS)",
+     "value": null,
+     "shortname": "verticalSignificanceSurfaceObservations"
+    },
+    "data_090": {
+     "name": "CLOUD COVER (TOTAL)",
+     "value": 100,
+     "shortname": "cloudCoverTotal",
+     "unit": "%"
+    },
+    "data_091": {
+     "name": "VERTICAL SIGNIFICANCE (SURFACE OBSERVATIONS)",
+     "value": "FIRST INSTRUMENT DETECTED CLOUD LAYER",
+     "shortname": "verticalSignificanceSurfaceObservations"
+    },
+    "data_092": {
+     "name": "CLOUD AMOUNT",
+     "value": "3 OKTAS",
+     "shortname": "cloudAmount"
+    },
+    "data_093": {
+     "name": "HEIGHT OF BASE OF CLOUD",
+     "value": 16,
+     "shortname": "heightOfBaseOfCloud",
+     "unit": "m"
+    },
+    "data_094": {
+     "name": "VERTICAL SIGNIFICANCE (SURFACE OBSERVATIONS)",
+     "value": "SECOND INSTRUMENT DETECTED CLOUD LAYER",
+     "shortname": "verticalSignificanceSurfaceObservations"
+    },
+    "data_095": {
+     "name": "CLOUD AMOUNT",
+     "value": "8 OKTAS",
+     "shortname": "cloudAmount"
+    },
+    "data_096": {
+     "name": "HEIGHT OF BASE OF CLOUD",
+     "value": 547,
+     "shortname": "heightOfBaseOfCloud",
+     "unit": "m"
+    },
+    "data_097": {
+     "name": "VERTICAL SIGNIFICANCE (SURFACE OBSERVATIONS)",
+     "value": null,
+     "shortname": "verticalSignificanceSurfaceObservations"
+    }
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     10.98476,
+     47.42104,
+     2956.0
+    ]
+   },
+   "properties": {
+    "abbreviated_heading": "ISGD03 EDZW 300850",
+    "data_000": {
+     "name": "WIGOS IDENTIFIER SERIES",
+     "value": 0,
+     "shortname": "wigosIdentifierSeries"
+    },
+    "data_001": {
+     "name": "WIGOS ISSUER OF IDENTIFIER",
+     "value": 20000,
+     "shortname": "wigosIssuerOfIdentifier"
+    },
+    "data_002": {
+     "name": "WIGOS ISSUE NUMBER",
+     "value": 0,
+     "shortname": "wigosIssueNumber"
+    },
+    "data_003": {
+     "name": "WIGOS LOCAL IDENTIFIER (CHARACTER)",
+     "value": "10961           ",
+     "shortname": "wigosLocalIdentifierCharacter"
+    },
+    "data_004": {
+     "name": "SHORT STATION OR SITE NAME",
+     "value": null,
+     "shortname": "shortStationName"
+    },
+    "data_005": {
+     "name": "OBSERVATION SEQUENCE NUMBER",
+     "value": 0,
+     "shortname": "observationSequenceNumber"
+    },
+    "data_006": {
+     "name": "WMO BLOCK NUMBER",
+     "value": 10,
+     "shortname": "blockNumber"
+    },
+    "data_007": {
+     "name": "WMO STATION NUMBER",
+     "value": 961,
+     "shortname": "stationNumber"
+    },
+    "data_008": {
+     "name": "STATION OR SITE NAME",
+     "value": "Zugspitze           ",
+     "shortname": "stationOrSiteName"
+    },
+    "data_009": {
+     "name": "TYPE OF STATION",
+     "value": "AUTOMATIC",
+     "shortname": "stationType"
+    },
+    "data_010": {
+     "name": "YEAR",
+     "value": 2026,
+     "shortname": "year",
+     "unit": "a"
+    },
+    "data_011": {
+     "name": "MONTH",
+     "value": 11,
+     "shortname": "month",
+     "unit": "mon"
+    },
+    "data_012": {
+     "name": "DAY",
+     "value": 30,
+     "shortname": "day",
+     "unit": "d"
+    },
+    "data_013": {
+     "name": "HOUR",
+     "value": 8,
+     "shortname": "hour",
+     "unit": "h"
+    },
+    "data_014": {
+     "name": "MINUTE",
+     "value": 50,
+     "shortname": "minute",
+     "unit": "min"
+    },
+    "data_015": {
+     "name": "HEIGHT OF BAROMETER ABOVE MEAN SEA LEVEL",
+     "value": 2960.2,
+     "shortname": "heightOfBarometerAboveMeanSeaLevel",
+     "unit": "m"
+    },
+    "data_016": {
+     "name": "STATE IDENTIFIER",
+     "value": "GERMANY",
+     "shortname": "stateIdentifier"
+    },
+    "data_017": {
+     "name": "NATIONAL STATION NUMBER",
+     "value": null,
+     "shortname": "nationalStationNumber"
+    },
+    "data_018": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": 10.13,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_019": {
+     "name": "TEMPERATURE/AIR TEMPERATURE",
+     "value": 266.85,
+     "shortname": "airTemperature",
+     "unit": "K"
+    },
+    "data_020": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": 10.13,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_021": {
+     "name": "RELATIVE HUMIDITY",
+     "value": 94.2,
+     "shortname": "relativeHumidity",
+     "unit": "%"
+    },
+    "data_022": {
+     "name": "DEWPOINT TEMPERATURE",
+     "value": 266.07,
+     "shortname": "dewpointTemperature",
+     "unit": "K"
+    },
+    "data_023": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": null,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_024": {
+     "name": "DEPTH BELOW LAND SURFACE",
+     "value": null,
+     "shortname": "depthBelowLandSurface",
+     "unit": "m"
+    },
+    "data_025": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": null,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_026": {
+     "name": "TIME PERIOD OR DISPLACEMENT",
+     "value": -10,
+     "shortname": "timePeriod",
+     "unit": "min"
+    },
+    "data_027": {
+     "name": "TOTAL PRECIPITATION/TOTAL WATER EQUIVALENT",
+     "value": null,
+     "shortname": "totalPrecipitationOrTotalWaterEquivalent",
+     "unit": "kg m-2"
+    },
+    "data_028": {
+     "name": "DURATION OF PRECIPITATION",
+     "value": 10,
+     "shortname": "durationOfPrecipitation",
+     "unit": "min"
+    },
+    "data_029": {
+     "name": "TIME INCREMENT",
+     "value": -10,
+     "shortname": "timeIncrement",
+     "unit": "min"
+    },
+    "data_030": {
+     "name": "TIME PERIOD OR DISPLACEMENT",
+     "value": -1,
+     "shortname": "timePeriod",
+     "unit": "min"
+    },
+    "data_031": {
+     "name": "SHORT TIME INCREMENT",
+     "value": 1,
+     "shortname": "timeIncrement",
+     "unit": "min"
+    },
+    "data_032": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": null,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_033": {
+     "name": "TIME PERIOD OR DISPLACEMENT",
+     "value": 0,
+     "shortname": "timePeriod",
+     "unit": "min"
+    },
+    "data_034": {
+     "name": "PRESSURE",
+     "value": 71270,
+     "shortname": "nonCoordinatePressure",
+     "unit": "Pa"
+    },
+    "data_035": {
+     "name": "PRESSURE REDUCED TO MEAN SEA LEVEL",
+     "value": null,
+     "shortname": "pressureReducedToMeanSeaLevel",
+     "unit": "Pa"
+    },
+    "data_036": {
+     "name": "GEOPOTENTIAL HEIGHT",
+     "value": 3101,
+     "shortname": "nonCoordinateGeopotentialHeight",
+     "unit": "gpm"
+    },
+    "data_037": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": 10.0,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_038": {
+     "name": "METEOROLOGICAL OPTICAL RANGE",
+     "value": 352,
+     "shortname": "MeteorologicalOpticalRange",
+     "unit": "m"
+    },
+    "data_039": {
+     "name": "MINIMUM METEOROLOGICAL OPTICAL RANGE",
+     "value": 352,
+     "shortname": "MinimumMeteorologicalOpticalRange",
+     "unit": "m"
+    },
+    "data_040": {
+     "name": "MAXIMUM METEOROLOGICAL OPTICAL RANGE",
+     "value": 512,
+     "shortname": "MaximumMeteorologicalOpticalRange",
+     "unit": "m"
+    },
+    "data_041": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": null,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_042": {
+     "name": "TIME PERIOD OR DISPLACEMENT",
+     "value": -10,
+     "shortname": "timePeriod",
+     "unit": "min"
+    },
+    "data_043": {
+     "name": "PRESENT WEATHER",
+     "value": null,
+     "shortname": "presentWeather"
+    },
+    "data_044": {
+     "name": "TIME INCREMENT",
+     "value": -10,
+     "shortname": "timeIncrement",
+     "unit": "min"
+    },
+    "data_045": {
+     "name": "TIME PERIOD OR DISPLACEMENT",
+     "value": -1,
+     "shortname": "timePeriod",
+     "unit": "min"
+    },
+    "data_046": {
+     "name": "SHORT TIME INCREMENT",
+     "value": 1,
+     "shortname": "timeIncrement",
+     "unit": "min"
+    },
+    "data_047": {
+     "name": "PRESENT WEATHER",
+     "value": "SNOW, SLIGHT",
+     "shortname": "presentWeather"
+    },
+    "data_048": {
+     "name": "PRESENT WEATHER",
+     "value": "SNOW, SLIGHT",
+     "shortname": "presentWeather"
+    },
+    "data_049": {
+     "name": "PRESENT WEATHER",
+     "value": "SNOW, SLIGHT",
+     "shortname": "presentWeather"
+    },
+    "data_050": {
+     "name": "PRESENT WEATHER",
+     "value": "SNOW, SLIGHT",
+     "shortname": "presentWeather"
+    },
+    "data_051": {
+     "name": "PRESENT WEATHER",
+     "value": "SNOW, SLIGHT",
+     "shortname": "presentWeather"
+    },
+    "data_052": {
+     "name": "PRESENT WEATHER",
+     "value": "SNOW, SLIGHT",
+     "shortname": "presentWeather"
+    },
+    "data_053": {
+     "name": "PRESENT WEATHER",
+     "value": "SNOW, SLIGHT",
+     "shortname": "presentWeather"
+    },
+    "data_054": {
+     "name": "PRESENT WEATHER",
+     "value": "SNOW, SLIGHT",
+     "shortname": "presentWeather"
+    },
+    "data_055": {
+     "name": "PRESENT WEATHER",
+     "value": "SNOW, SLIGHT",
+     "shortname": "presentWeather"
+    },
+    "data_056": {
+     "name": "PRESENT WEATHER",
+     "value": "SNOW, SLIGHT",
+     "shortname": "presentWeather"
+    },
+    "data_057": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": null,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_058": {
+     "name": "TIME PERIOD OR DISPLACEMENT",
+     "value": 0,
+     "shortname": "timePeriod",
+     "unit": "min"
+    },
+    "data_059": {
+     "name": "TOTAL SNOW DEPTH",
+     "value": null,
+     "shortname": "totalSnowDepth",
+     "unit": "m"
+    },
+    "data_060": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": 15.45,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_061": {
+     "name": "TIME PERIOD OR DISPLACEMENT",
+     "value": -10,
+     "shortname": "timePeriod",
+     "unit": "min"
+    },
+    "data_062": {
+     "name": "TIME SIGNIFICANCE",
+     "value": "TIME AVERAGED (SEE NOTE 1)",
+     "shortname": "timeSignificance"
+    },
+    "data_063": {
+     "name": "WIND SPEED",
+     "value": 4.4,
+     "shortname": "windSpeed",
+     "unit": "m/s"
+    },
+    "data_064": {
+     "name": "WIND DIRECTION",
+     "value": 360,
+     "shortname": "windDirection",
+     "unit": "deg"
+    },
+    "data_065": {
+     "name": "TIME SIGNIFICANCE",
+     "value": null,
+     "shortname": "timeSignificance"
+    },
+    "data_066": {
+     "name": "MAXIMUM WIND GUST SPEED",
+     "value": 5.6,
+     "shortname": "maximumWindGustSpeed",
+     "unit": "m/s"
+    },
+    "data_067": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": 9.77,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_068": {
+     "name": "SUNSHINE OVER PERIOD SPECIFIED",
+     "value": 0,
+     "shortname": "sunshineOverPeriodSpecified",
+     "unit": "min"
+    },
+    "data_069": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": 10.25,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_070": {
+     "name": "LONG-WAVE RADIATION, INTEGRATED OVER PERIOD SPECIFIED",
+     "value": 169000,
+     "shortname": "longWaveRadiationIntegratedOverPeriodSpecified",
+     "unit": "J m-2"
+    },
+    "data_071": {
+     "name": "GLOBAL SOLAR RADIATION (HIGH ACCURACY), INTEGRATED OVER PERIOD SPECIFIED",
+     "value": 60700,
+     "shortname": "globalSolarRadiationIntegratedOverPeriodSpecified",
+     "unit": "J m-2"
+    },
+    "data_072": {
+     "name": "DIFFUSE SOLAR RADIATION (HIGH ACCURACY), INTEGRATED OVER PERIOD SPECIFIED",
+     "value": 60700,
+     "shortname": "diffuseSolarRadiationIntegratedOverPeriodSpecified",
+     "unit": "J m-2"
+    },
+    "data_073": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": 10.05,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_074": {
+     "name": "TIME PERIOD OR DISPLACEMENT",
+     "value": 0,
+     "shortname": "timePeriod",
+     "unit": "min"
+    },
+    "data_075": {
+     "name": "VERTICAL SIGNIFICANCE (SURFACE OBSERVATIONS)",
+     "value": "CLOUDS NOT DETECTED BELOW THE FOLLOWING HEIGHT(S)",
+     "shortname": "verticalSignificanceSurfaceObservations"
+    },
+    "data_076": {
+     "name": "HEIGHT OF BASE OF CLOUD",
+     "value": 17,
+     "shortname": "heightOfBaseOfCloud",
+     "unit": "m"
+    },
+    "data_077": {
+     "name": "VERTICAL SIGNIFICANCE (SURFACE OBSERVATIONS)",
+     "value": null,
+     "shortname": "verticalSignificanceSurfaceObservations"
+    },
+    "data_078": {
+     "name": "CLOUD COVER (TOTAL)",
+     "value": 100,
+     "shortname": "cloudCoverTotal",
+     "unit": "%"
+    },
+    "data_079": {
+     "name": "VERTICAL SIGNIFICANCE (SURFACE OBSERVATIONS)",
+     "value": "FIRST INSTRUMENT DETECTED CLOUD LAYER",
+     "shortname": "verticalSignificanceSurfaceObservations"
+    },
+    "data_080": {
+     "name": "CLOUD AMOUNT",
+     "value": "8 OKTAS",
+     "shortname": "cloudAmount"
+    },
+    "data_081": {
+     "name": "HEIGHT OF BASE OF CLOUD",
+     "value": 17,
+     "shortname": "heightOfBaseOfCloud",
+     "unit": "m"
+    },
+    "data_082": {
+     "name": "VERTICAL SIGNIFICANCE (SURFACE OBSERVATIONS)",
+     "value": null,
+     "shortname": "verticalSignificanceSurfaceObservations"
+    }
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     8.57609,
+     53.53321,
+     6.4
+    ]
+   },
+   "properties": {
+    "abbreviated_heading": "ISGD04 EDZW 300850",
+    "data_000": {
+     "name": "WIGOS IDENTIFIER SERIES",
+     "value": 0,
+     "shortname": "wigosIdentifierSeries"
+    },
+    "data_001": {
+     "name": "WIGOS ISSUER OF IDENTIFIER",
+     "value": 20000,
+     "shortname": "wigosIssuerOfIdentifier"
+    },
+    "data_002": {
+     "name": "WIGOS ISSUE NUMBER",
+     "value": 0,
+     "shortname": "wigosIssueNumber"
+    },
+    "data_003": {
+     "name": "WIGOS LOCAL IDENTIFIER (CHARACTER)",
+     "value": "10129           ",
+     "shortname": "wigosLocalIdentifierCharacter"
+    },
+    "data_004": {
+     "name": "SHORT STATION OR SITE NAME",
+     "value": null,
+     "shortname": "shortStationName"
+    },
+    "data_005": {
+     "name": "OBSERVATION SEQUENCE NUMBER",
+     "value": 0,
+     "shortname": "observationSequenceNumber"
+    },
+    "data_006": {
+     "name": "WMO BLOCK NUMBER",
+     "value": 10,
+     "shortname": "blockNumber"
+    },
+    "data_007": {
+     "name": "WMO STATION NUMBER",
+     "value": 129,
+     "shortname": "stationNumber"
+    },
+    "data_008": {
+     "name": "STATION OR SITE NAME",
+     "value": "Bremerhaven         ",
+     "shortname": "stationOrSiteName"
+    },
+    "data_009": {
+     "name": "TYPE OF STATION",
+     "value": "AUTOMATIC",
+     "shortname": "stationType"
+    },
+    "data_010": {
+     "name": "YEAR",
+     "value": 2026,
+     "shortname": "year",
+     "unit": "a"
+    },
+    "data_011": {
+     "name": "MONTH",
+     "value": 11,
+     "shortname": "month",
+     "unit": "mon"
+    },
+    "data_012": {
+     "name": "DAY",
+     "value": 30,
+     "shortname": "day",
+     "unit": "d"
+    },
+    "data_013": {
+     "name": "HOUR",
+     "value": 8,
+     "shortname": "hour",
+     "unit": "h"
+    },
+    "data_014": {
+     "name": "MINUTE",
+     "value": 50,
+     "shortname": "minute",
+     "unit": "min"
+    },
+    "data_015": {
+     "name": "HEIGHT OF BAROMETER ABOVE MEAN SEA LEVEL",
+     "value": 5.5,
+     "shortname": "heightOfBarometerAboveMeanSeaLevel",
+     "unit": "m"
+    },
+    "data_016": {
+     "name": "STATE IDENTIFIER",
+     "value": "GERMANY",
+     "shortname": "stateIdentifier"
+    },
+    "data_017": {
+     "name": "NATIONAL STATION NUMBER",
+     "value": null,
+     "shortname": "nationalStationNumber"
+    },
+    "data_018": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": 2.0,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_019": {
+     "name": "TEMPERATURE/AIR TEMPERATURE",
+     "value": 275.75,
+     "shortname": "airTemperature",
+     "unit": "K"
+    },
+    "data_020": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": 0.05,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_021": {
+     "name": "TEMPERATURE/AIR TEMPERATURE",
+     "value": 275.85,
+     "shortname": "airTemperature",
+     "unit": "K"
+    },
+    "data_022": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": 2.0,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_023": {
+     "name": "RELATIVE HUMIDITY",
+     "value": 99.9,
+     "shortname": "relativeHumidity",
+     "unit": "%"
+    },
+    "data_024": {
+     "name": "DEWPOINT TEMPERATURE",
+     "value": 275.74,
+     "shortname": "dewpointTemperature",
+     "unit": "K"
+    },
+    "data_025": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": null,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_026": {
+     "name": "DEPTH BELOW LAND SURFACE",
+     "value": 0.05,
+     "shortname": "depthBelowLandSurface",
+     "unit": "m"
+    },
+    "data_027": {
+     "name": "SOIL TEMPERATURE",
+     "value": 275.15,
+     "shortname": "soilTemperature",
+     "unit": "K"
+    },
+    "data_028": {
+     "name": "DEPTH BELOW LAND SURFACE",
+     "value": 0.1,
+     "shortname": "depthBelowLandSurface",
+     "unit": "m"
+    },
+    "data_029": {
+     "name": "SOIL TEMPERATURE",
+     "value": 274.55,
+     "shortname": "soilTemperature",
+     "unit": "K"
+    },
+    "data_030": {
+     "name": "DEPTH BELOW LAND SURFACE",
+     "value": 0.2,
+     "shortname": "depthBelowLandSurface",
+     "unit": "m"
+    },
+    "data_031": {
+     "name": "SOIL TEMPERATURE",
+     "value": 274.75,
+     "shortname": "soilTemperature",
+     "unit": "K"
+    },
+    "data_032": {
+     "name": "DEPTH BELOW LAND SURFACE",
+     "value": 0.5,
+     "shortname": "depthBelowLandSurface",
+     "unit": "m"
+    },
+    "data_033": {
+     "name": "SOIL TEMPERATURE",
+     "value": 277.15,
+     "shortname": "soilTemperature",
+     "unit": "K"
+    },
+    "data_034": {
+     "name": "DEPTH BELOW LAND SURFACE",
+     "value": null,
+     "shortname": "depthBelowLandSurface",
+     "unit": "m"
+    },
+    "data_035": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": 1.0,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_036": {
+     "name": "TIME PERIOD OR DISPLACEMENT",
+     "value": -10,
+     "shortname": "timePeriod",
+     "unit": "min"
+    },
+    "data_037": {
+     "name": "TOTAL PRECIPITATION/TOTAL WATER EQUIVALENT",
+     "value": 0.0,
+     "shortname": "totalPrecipitationOrTotalWaterEquivalent",
+     "unit": "kg m-2"
+    },
+    "data_038": {
+     "name": "DURATION OF PRECIPITATION",
+     "value": 0,
+     "shortname": "durationOfPrecipitation",
+     "unit": "min"
+    },
+    "data_039": {
+     "name": "TIME INCREMENT",
+     "value": -10,
+     "shortname": "timeIncrement",
+     "unit": "min"
+    },
+    "data_040": {
+     "name": "TIME PERIOD OR DISPLACEMENT",
+     "value": -1,
+     "shortname": "timePeriod",
+     "unit": "min"
+    },
+    "data_041": {
+     "name": "SHORT TIME INCREMENT",
+     "value": 1,
+     "shortname": "timeIncrement",
+     "unit": "min"
+    },
+    "data_042": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": null,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_043": {
+     "name": "TIME PERIOD OR DISPLACEMENT",
+     "value": 0,
+     "shortname": "timePeriod",
+     "unit": "min"
+    },
+    "data_044": {
+     "name": "PRESSURE",
+     "value": 102670,
+     "shortname": "nonCoordinatePressure",
+     "unit": "Pa"
+    },
+    "data_045": {
+     "name": "PRESSURE REDUCED TO MEAN SEA LEVEL",
+     "value": 102740,
+     "shortname": "pressureReducedToMeanSeaLevel",
+     "unit": "Pa"
+    },
+    "data_046": {
+     "name": "GEOPOTENTIAL HEIGHT",
+     "value": null,
+     "shortname": "nonCoordinateGeopotentialHeight",
+     "unit": "gpm"
+    },
+    "data_047": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": 2.5,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_048": {
+     "name": "METEOROLOGICAL OPTICAL RANGE",
+     "value": 385,
+     "shortname": "MeteorologicalOpticalRange",
+     "unit": "m"
+    },
+    "data_049": {
+     "name": "MINIMUM METEOROLOGICAL OPTICAL RANGE",
+     "value": 294,
+     "shortname": "MinimumMeteorologicalOpticalRange",
+     "unit": "m"
+    },
+    "data_050": {
+     "name": "MAXIMUM METEOROLOGICAL OPTICAL RANGE",
+     "value": 385,
+     "shortname": "MaximumMeteorologicalOpticalRange",
+     "unit": "m"
+    },
+    "data_051": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": null,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_052": {
+     "name": "TIME PERIOD OR DISPLACEMENT",
+     "value": -10,
+     "shortname": "timePeriod",
+     "unit": "min"
+    },
+    "data_053": {
+     "name": "PRESENT WEATHER",
+     "value": null,
+     "shortname": "presentWeather"
+    },
+    "data_054": {
+     "name": "TIME INCREMENT",
+     "value": -10,
+     "shortname": "timeIncrement",
+     "unit": "min"
+    },
+    "data_055": {
+     "name": "TIME PERIOD OR DISPLACEMENT",
+     "value": -1,
+     "shortname": "timePeriod",
+     "unit": "min"
+    },
+    "data_056": {
+     "name": "SHORT TIME INCREMENT",
+     "value": 1,
+     "shortname": "timeIncrement",
+     "unit": "min"
+    },
+    "data_057": {
+     "name": "PRESENT WEATHER",
+     "value": "FOG",
+     "shortname": "presentWeather"
+    },
+    "data_058": {
+     "name": "PRESENT WEATHER",
+     "value": "FOG",
+     "shortname": "presentWeather"
+    },
+    "data_059": {
+     "name": "PRESENT WEATHER",
+     "value": "FOG",
+     "shortname": "presentWeather"
+    },
+    "data_060": {
+     "name": "PRESENT WEATHER",
+     "value": "FOG",
+     "shortname": "presentWeather"
+    },
+    "data_061": {
+     "name": "PRESENT WEATHER",
+     "value": "FOG",
+     "shortname": "presentWeather"
+    },
+    "data_062": {
+     "name": "PRESENT WEATHER",
+     "value": "FOG",
+     "shortname": "presentWeather"
+    },
+    "data_063": {
+     "name": "PRESENT WEATHER",
+     "value": "FOG",
+     "shortname": "presentWeather"
+    },
+    "data_064": {
+     "name": "PRESENT WEATHER",
+     "value": "FOG",
+     "shortname": "presentWeather"
+    },
+    "data_065": {
+     "name": "PRESENT WEATHER",
+     "value": "FOG",
+     "shortname": "presentWeather"
+    },
+    "data_066": {
+     "name": "PRESENT WEATHER",
+     "value": "FOG",
+     "shortname": "presentWeather"
+    },
+    "data_067": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": 2.0,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_068": {
+     "name": "TIME PERIOD OR DISPLACEMENT",
+     "value": 0,
+     "shortname": "timePeriod",
+     "unit": "min"
+    },
+    "data_069": {
+     "name": "TOTAL SNOW DEPTH",
+     "value": 0.0,
+     "shortname": "totalSnowDepth",
+     "unit": "m"
+    },
+    "data_070": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": 10.0,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_071": {
+     "name": "TIME PERIOD OR DISPLACEMENT",
+     "value": -10,
+     "shortname": "timePeriod",
+     "unit": "min"
+    },
+    "data_072": {
+     "name": "TIME SIGNIFICANCE",
+     "value": "TIME AVERAGED (SEE NOTE 1)",
+     "shortname": "timeSignificance"
+    },
+    "data_073": {
+     "name": "WIND SPEED",
+     "value": 4.2,
+     "shortname": "windSpeed",
+     "unit": "m/s"
+    },
+    "data_074": {
+     "name": "WIND DIRECTION",
+     "value": 160,
+     "shortname": "windDirection",
+     "unit": "deg"
+    },
+    "data_075": {
+     "name": "TIME SIGNIFICANCE",
+     "value": null,
+     "shortname": "timeSignificance"
+    },
+    "data_076": {
+     "name": "MAXIMUM WIND GUST SPEED",
+     "value": 6.5,
+     "shortname": "maximumWindGustSpeed",
+     "unit": "m/s"
+    },
+    "data_077": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": null,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_078": {
+     "name": "SUNSHINE OVER PERIOD SPECIFIED",
+     "value": 0,
+     "shortname": "sunshineOverPeriodSpecified",
+     "unit": "min"
+    },
+    "data_079": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": 7.0,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_080": {
+     "name": "LONG-WAVE RADIATION, INTEGRATED OVER PERIOD SPECIFIED",
+     "value": null,
+     "shortname": "longWaveRadiationIntegratedOverPeriodSpecified",
+     "unit": "J m-2"
+    },
+    "data_081": {
+     "name": "GLOBAL SOLAR RADIATION (HIGH ACCURACY), INTEGRATED OVER PERIOD SPECIFIED",
+     "value": 16600,
+     "shortname": "globalSolarRadiationIntegratedOverPeriodSpecified",
+     "unit": "J m-2"
+    },
+    "data_082": {
+     "name": "DIFFUSE SOLAR RADIATION (HIGH ACCURACY), INTEGRATED OVER PERIOD SPECIFIED",
+     "value": 16600,
+     "shortname": "diffuseSolarRadiationIntegratedOverPeriodSpecified",
+     "unit": "J m-2"
+    },
+    "data_083": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": 1.55,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_084": {
+     "name": "TIME PERIOD OR DISPLACEMENT",
+     "value": 0,
+     "shortname": "timePeriod",
+     "unit": "min"
+    },
+    "data_085": {
+     "name": "VERTICAL SIGNIFICANCE (SURFACE OBSERVATIONS)",
+     "value": "CLOUDS NOT DETECTED BELOW THE FOLLOWING HEIGHT(S)",
+     "shortname": "verticalSignificanceSurfaceObservations"
+    },
+    "data_086": {
+     "name": "HEIGHT OF BASE OF CLOUD",
+     "value": 20,
+     "shortname": "heightOfBaseOfCloud",
+     "unit": "m"
+    },
+    "data_087": {
+     "name": "VERTICAL SIGNIFICANCE (SURFACE OBSERVATIONS)",
+     "value": null,
+     "shortname": "verticalSignificanceSurfaceObservations"
+    },
+    "data_088": {
+     "name": "CLOUD COVER (TOTAL)",
+     "value": 100,
+     "shortname": "cloudCoverTotal",
+     "unit": "%"
+    },
+    "data_089": {
+     "name": "VERTICAL SIGNIFICANCE (SURFACE OBSERVATIONS)",
+     "value": "FIRST INSTRUMENT DETECTED CLOUD LAYER",
+     "shortname": "verticalSignificanceSurfaceObservations"
+    },
+    "data_090": {
+     "name": "CLOUD AMOUNT",
+     "value": "8 OKTAS",
+     "shortname": "cloudAmount"
+    },
+    "data_091": {
+     "name": "HEIGHT OF BASE OF CLOUD",
+     "value": 20,
+     "shortname": "heightOfBaseOfCloud",
+     "unit": "m"
+    },
+    "data_092": {
+     "name": "VERTICAL SIGNIFICANCE (SURFACE OBSERVATIONS)",
+     "value": null,
+     "shortname": "verticalSignificanceSurfaceObservations"
+    }
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     13.30173,
+     52.45371,
+     51.0
+    ]
+   },
+   "properties": {
+    "abbreviated_heading": "ISID02 EDZW 300900 RRA",
+    "data_000": {
+     "name": "WIGOS IDENTIFIER SERIES",
+     "value": 0,
+     "shortname": "wigosIdentifierSeries"
+    },
+    "data_001": {
+     "name": "WIGOS ISSUER OF IDENTIFIER",
+     "value": 20000,
+     "shortname": "wigosIssuerOfIdentifier"
+    },
+    "data_002": {
+     "name": "WIGOS ISSUE NUMBER",
+     "value": 0,
+     "shortname": "wigosIssueNumber"
+    },
+    "data_003": {
+     "name": "WIGOS LOCAL IDENTIFIER (CHARACTER)",
+     "value": "10381           ",
+     "shortname": "wigosLocalIdentifierCharacter"
+    },
+    "data_004": {
+     "name": "WMO BLOCK NUMBER",
+     "value": 10,
+     "shortname": "blockNumber"
+    },
+    "data_005": {
+     "name": "WMO STATION NUMBER",
+     "value": 381,
+     "shortname": "stationNumber"
+    },
+    "data_006": {
+     "name": "STATION OR SITE NAME",
+     "value": "Berlin-Dahlem(FU)   ",
+     "shortname": "stationOrSiteName"
+    },
+    "data_007": {
+     "name": "TYPE OF STATION",
+     "value": "MANNED",
+     "shortname": "stationType"
+    },
+    "data_008": {
+     "name": "YEAR",
+     "value": 2026,
+     "shortname": "year",
+     "unit": "a"
+    },
+    "data_009": {
+     "name": "MONTH",
+     "value": 11,
+     "shortname": "month",
+     "unit": "mon"
+    },
+    "data_010": {
+     "name": "DAY",
+     "value": 30,
+     "shortname": "day",
+     "unit": "d"
+    },
+    "data_011": {
+     "name": "HOUR",
+     "value": 9,
+     "shortname": "hour",
+     "unit": "h"
+    },
+    "data_012": {
+     "name": "MINUTE",
+     "value": 0,
+     "shortname": "minute",
+     "unit": "min"
+    },
+    "data_013": {
+     "name": "HEIGHT OF BAROMETER ABOVE MEAN SEA LEVEL",
+     "value": 80.0,
+     "shortname": "heightOfBarometerAboveMeanSeaLevel",
+     "unit": "m"
+    },
+    "data_014": {
+     "name": "PRESSURE",
+     "value": 102010,
+     "shortname": "nonCoordinatePressure",
+     "unit": "Pa"
+    },
+    "data_015": {
+     "name": "PRESSURE REDUCED TO MEAN SEA LEVEL",
+     "value": 103040,
+     "shortname": "pressureReducedToMeanSeaLevel",
+     "unit": "Pa"
+    },
+    "data_016": {
+     "name": "3-HOUR PRESSURE CHANGE",
+     "value": 120,
+     "shortname": "3HourPressureChange",
+     "unit": "Pa"
+    },
+    "data_017": {
+     "name": "CHARACTERISTIC OF PRESSURE TENDENCY",
+     "value": "INCREASING (STEADILY OR UNSTEADILY)",
+     "shortname": "characteristicOfPressureTendency"
+    },
+    "data_018": {
+     "name": "24-HOUR PRESSURE CHANGE",
+     "value": null,
+     "shortname": "24HourPressureChange",
+     "unit": "Pa"
+    },
+    "data_019": {
+     "name": "PRESSURE",
+     "value": null,
+     "shortname": "pressure",
+     "unit": "Pa"
+    },
+    "data_020": {
+     "name": "GEOPOTENTIAL HEIGHT",
+     "value": null,
+     "shortname": "nonCoordinateGeopotentialHeight",
+     "unit": "gpm"
+    },
+    "data_021": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": 2.0,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_022": {
+     "name": "TEMPERATURE/AIR TEMPERATURE",
+     "value": 270.55,
+     "shortname": "airTemperature",
+     "unit": "K"
+    },
+    "data_023": {
+     "name": "DEWPOINT TEMPERATURE",
+     "value": 270.05,
+     "shortname": "dewpointTemperature",
+     "unit": "K"
+    },
+    "data_024": {
+     "name": "RELATIVE HUMIDITY",
+     "value": null,
+     "shortname": "relativeHumidity",
+     "unit": "%"
+    },
+    "data_025": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": null,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_026": {
+     "name": "HORIZONTAL VISIBILITY",
+     "value": 15000,
+     "shortname": "horizontalVisibility",
+     "unit": "m"
+    },
+    "data_027": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": 1.0,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_028": {
+     "name": "TOTAL PRECIPITATION PAST 24 HOURS",
+     "value": null,
+     "shortname": "totalPrecipitationPast24Hours",
+     "unit": "kg m-2"
+    },
+    "data_029": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": null,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_030": {
+     "name": "CLOUD COVER (TOTAL)",
+     "value": 62,
+     "shortname": "cloudCoverTotal",
+     "unit": "%"
+    },
+    "data_031": {
+     "name": "VERTICAL SIGNIFICANCE (SURFACE OBSERVATIONS)",
+     "value": "MIDDLE CLOUD",
+     "shortname": "verticalSignificanceSurfaceObservations"
+    },
+    "data_032": {
+     "name": "CLOUD AMOUNT",
+     "value": "1 OKTA OR LESS, BUT NOT ZERO",
+     "shortname": "cloudAmount"
+    },
+    "data_033": {
+     "name": "HEIGHT OF BASE OF CLOUD",
+     "value": 4000,
+     "shortname": "heightOfBaseOfCloud",
+     "unit": "m"
+    },
+    "data_034": {
+     "name": "CLOUD TYPE",
+     "value": "NO CL CLOUDS",
+     "shortname": "cloudType"
+    },
+    "data_035": {
+     "name": "CLOUD TYPE",
+     "value": "ALTOCUMULUS TRANSLUCIDUS AT A SINGLE LEVEL",
+     "shortname": "cloudType"
+    },
+    "data_036": {
+     "name": "CLOUD TYPE",
+     "value": "CIRROSTRATUS NOT PROGRESSIVELY INVADING THE SKY AND NOT ENTIRELY COVERING IT",
+     "shortname": "cloudType"
+    },
+    "data_037": {
+     "name": "VERTICAL SIGNIFICANCE (SURFACE OBSERVATIONS)",
+     "value": null,
+     "shortname": "verticalSignificanceSurfaceObservations"
+    },
+    "data_038": {
+     "name": "STATE OF THE GROUND (WITH OR WITHOUT SNOW)",
+     "value": null,
+     "shortname": "stateOfGround"
+    },
+    "data_039": {
+     "name": "TOTAL SNOW DEPTH",
+     "value": null,
+     "shortname": "totalSnowDepth",
+     "unit": "m"
+    },
+    "data_040": {
+     "name": "GROUND MINIMUM TEMPERATURE, PAST 12 HOURS",
+     "value": 267.15,
+     "shortname": "groundMinimumTemperaturePast12Hours",
+     "unit": "K"
+    },
+    "data_041": {
+     "name": "OTHER WEATHER PHENOMENA",
+     "value": null,
+     "shortname": "otherWeatherPhenomena"
+    },
+    "data_042": {
+     "name": "INTENSITY OF PHENOMENA",
+     "value": null,
+     "shortname": "intensityOfPhenomena"
+    },
+    "data_043": {
+     "name": "PHENOMENA OCCURRENCE",
+     "value": null,
+     "shortname": "phenomenaOccurrence"
+    },
+    "data_044": {
+     "name": "TRUE DIRECTION FROM WHICH A PHENOMENON OR CLOUDS ARE MOVING OR IN WHICH THEY ARE OBSERVED",
+     "value": null,
+     "shortname": "trueDirectionFromWhichAPhenomenonOrCloudsAreMovingOrInWhichTheyAreObserved",
+     "unit": "deg"
+    },
+    "data_045": {
+     "name": "OTHER WEATHER PHENOMENA",
+     "value": null,
+     "shortname": "otherWeatherPhenomena"
+    },
+    "data_046": {
+     "name": "PHENOMENA OCCURRENCE",
+     "value": null,
+     "shortname": "phenomenaOccurrence"
+    },
+    "data_047": {
+     "name": "TRUE DIRECTION FROM WHICH A PHENOMENON OR CLOUDS ARE MOVING OR IN WHICH THEY ARE OBSERVED",
+     "value": null,
+     "shortname": "trueDirectionFromWhichAPhenomenonOrCloudsAreMovingOrInWhichTheyAreObserved",
+     "unit": "deg"
+    },
+    "data_048": {
+     "name": "OBSCURATION",
+     "value": null,
+     "shortname": "obscuration"
+    },
+    "data_049": {
+     "name": "CHARACTER OF OBSCURATION",
+     "value": null,
+     "shortname": "characterOfObscuration"
+    },
+    "data_050": {
+     "name": "PHENOMENA OCCURRENCE",
+     "value": null,
+     "shortname": "phenomenaOccurrence"
+    },
+    "data_051": {
+     "name": "EVOLUTION OF DRIFT SNOW",
+     "value": null,
+     "shortname": "evolutionOfDriftSnow"
+    },
+    "data_052": {
+     "name": "MAXIMUM DIAMETER OF HAILSTONES",
+     "value": null,
+     "shortname": "maximumDiameterOfHailstones",
+     "unit": "m"
+    },
+    "data_053": {
+     "name": "PHENOMENA OCCURRENCE",
+     "value": null,
+     "shortname": "phenomenaOccurrence"
+    },
+    "data_054": {
+     "name": "TYPE OF PRECIPITATION",
+     "value": null,
+     "shortname": "precipitationType"
+    },
+    "data_055": {
+     "name": "DIAMETER OF DEPOSIT",
+     "value": null,
+     "shortname": "diameterOfDeposit",
+     "unit": "m"
+    },
+    "data_056": {
+     "name": "PHENOMENA OCCURRENCE",
+     "value": null,
+     "shortname": "phenomenaOccurrence"
+    },
+    "data_057": {
+     "name": "PRESENT WEATHER",
+     "value": "NO SIGNIFICANT PHENOMENON TO REPORT, PRESENT AND PAST WEATHER OMITTED",
+     "shortname": "presentWeather"
+    },
+    "data_058": {
+     "name": "TIME PERIOD OR DISPLACEMENT",
+     "value": -3,
+     "shortname": "timePeriod",
+     "unit": "h"
+    },
+    "data_059": {
+     "name": "PAST WEATHER (1)",
+     "value": "NO SIGNIFICANT WEATHER OBSERVED",
+     "shortname": "pastWeather1"
+    },
+    "data_060": {
+     "name": "PAST WEATHER (2)",
+     "value": "NO SIGNIFICANT WEATHER OBSERVED",
+     "shortname": "pastWeather2"
+    },
+    "data_061": {
+     "name": "TIME PERIOD OR DISPLACEMENT",
+     "value": -1,
+     "shortname": "timePeriod",
+     "unit": "h"
+    },
+    "data_062": {
+     "name": "TOTAL SUNSHINE",
+     "value": 0,
+     "shortname": "totalSunshine",
+     "unit": "min"
+    },
+    "data_063": {
+     "name": "TIME PERIOD OR DISPLACEMENT",
+     "value": -24,
+     "shortname": "timePeriod",
+     "unit": "h"
+    },
+    "data_064": {
+     "name": "TOTAL SUNSHINE",
+     "value": null,
+     "shortname": "totalSunshine",
+     "unit": "min"
+    },
+    "data_065": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": 1.0,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_066": {
+     "name": "TIME PERIOD OR DISPLACEMENT",
+     "value": null,
+     "shortname": "timePeriod",
+     "unit": "h"
+    },
+    "data_067": {
+     "name": "TOTAL PRECIPITATION/TOTAL WATER EQUIVALENT",
+     "value": null,
+     "shortname": "totalPrecipitationOrTotalWaterEquivalent",
+     "unit": "kg m-2"
+    },
+    "data_068": {
+     "name": "TIME PERIOD OR DISPLACEMENT",
+     "value": -3,
+     "shortname": "timePeriod",
+     "unit": "h"
+    },
+    "data_069": {
+     "name": "TOTAL PRECIPITATION/TOTAL WATER EQUIVALENT",
+     "value": 0.0,
+     "shortname": "totalPrecipitationOrTotalWaterEquivalent",
+     "unit": "kg m-2"
+    },
+    "data_070": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": 2.0,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_071": {
+     "name": "TIME PERIOD OR DISPLACEMENT",
+     "value": -12,
+     "shortname": "timePeriod",
+     "unit": "h"
+    },
+    "data_072": {
+     "name": "TIME PERIOD OR DISPLACEMENT",
+     "value": 0,
+     "shortname": "timePeriod",
+     "unit": "h"
+    },
+    "data_073": {
+     "name": "MAXIMUM TEMPERATURE, AT HEIGHT AND OVER PERIOD SPECIFIED",
+     "value": null,
+     "shortname": "maximumTemperatureAtHeightAndOverPeriodSpecified",
+     "unit": "K"
+    },
+    "data_074": {
+     "name": "TIME PERIOD OR DISPLACEMENT",
+     "value": -12,
+     "shortname": "timePeriod",
+     "unit": "h"
+    },
+    "data_075": {
+     "name": "TIME PERIOD OR DISPLACEMENT",
+     "value": 0,
+     "shortname": "timePeriod",
+     "unit": "h"
+    },
+    "data_076": {
+     "name": "MINIMUM TEMPERATURE, AT HEIGHT AND OVER PERIOD SPECIFIED",
+     "value": 269.85,
+     "shortname": "minimumTemperatureAtHeightAndOverPeriodSpecified",
+     "unit": "K"
+    },
+    "data_077": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": 36.0,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_078": {
+     "name": "TYPE OF INSTRUMENTATION FOR WIND MEASUREMENT",
+     "value": "CERTIFIED INSTRUMENTS",
+     "shortname": "instrumentationForWindMeasurement"
+    },
+    "data_079": {
+     "name": "TIME SIGNIFICANCE",
+     "value": "TIME AVERAGED (SEE NOTE 1)",
+     "shortname": "timeSignificance"
+    },
+    "data_080": {
+     "name": "TIME PERIOD OR DISPLACEMENT",
+     "value": -10,
+     "shortname": "timePeriod",
+     "unit": "min"
+    },
+    "data_081": {
+     "name": "WIND DIRECTION",
+     "value": 160,
+     "shortname": "windDirection",
+     "unit": "deg"
+    },
+    "data_082": {
+     "name": "WIND SPEED",
+     "value": 3.0,
+     "shortname": "windSpeed",
+     "unit": "m/s"
+    },
+    "data_083": {
+     "name": "TIME SIGNIFICANCE",
+     "value": null,
+     "shortname": "timeSignificance"
+    },
+    "data_084": {
+     "name": "TIME PERIOD OR DISPLACEMENT",
+     "value": -10,
+     "shortname": "timePeriod",
+     "unit": "min"
+    },
+    "data_085": {
+     "name": "MAXIMUM WIND GUST DIRECTION",
+     "value": null,
+     "shortname": "maximumWindGustDirection",
+     "unit": "deg"
+    },
+    "data_086": {
+     "name": "MAXIMUM WIND GUST SPEED",
+     "value": null,
+     "shortname": "maximumWindGustSpeed",
+     "unit": "m/s"
+    },
+    "data_087": {
+     "name": "TIME PERIOD OR DISPLACEMENT",
+     "value": -180,
+     "shortname": "timePeriod",
+     "unit": "min"
+    },
+    "data_088": {
+     "name": "MAXIMUM WIND GUST DIRECTION",
+     "value": null,
+     "shortname": "maximumWindGustDirection",
+     "unit": "deg"
+    },
+    "data_089": {
+     "name": "MAXIMUM WIND GUST SPEED",
+     "value": null,
+     "shortname": "maximumWindGustSpeed",
+     "unit": "m/s"
+    },
+    "data_090": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": null,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_091": {
+     "name": "TIME PERIOD OR DISPLACEMENT",
+     "value": null,
+     "shortname": "timePeriod",
+     "unit": "h"
+    },
+    "data_092": {
+     "name": "TYPE OF INSTRUMENTATION FOR EVAPORATION MEASUREMENT OR TYPE OF CROP FOR WHICH EVAPOTRANSPIRATION IS REPORTED",
+     "value": null,
+     "shortname": "typeOfInstrumentationForEvaporationMeasurement"
+    },
+    "data_093": {
+     "name": "EVAPORATION/EVAPOTRANSPIRATION",
+     "value": null,
+     "shortname": "evaporation",
+     "unit": "kg m-2"
+    },
+    "data_094": {
+     "name": "TIME PERIOD OR DISPLACEMENT",
+     "value": null,
+     "shortname": "timePeriod",
+     "unit": "h"
+    },
+    "data_095": {
+     "name": "LONG-WAVE RADIATION, INTEGRATED OVER PERIOD SPECIFIED",
+     "value": null,
+     "shortname": "longWaveRadiationIntegratedOverPeriodSpecified",
+     "unit": "J m-2"
+    },
+    "data_096": {
+     "name": "SHORT-WAVE RADIATION, INTEGRATED OVER PERIOD SPECIFIED",
+     "value": null,
+     "shortname": "shortWaveRadiationIntegratedOverPeriodSpecified",
+     "unit": "J m-2"
+    },
+    "data_097": {
+     "name": "NET RADIATION, INTEGRATED OVER PERIOD SPECIFIED",
+     "value": null,
+     "shortname": "netRadiationIntegratedOverPeriodSpecified",
+     "unit": "J m-2"
+    },
+    "data_098": {
+     "name": "GLOBAL SOLAR RADIATION (HIGH ACCURACY), INTEGRATED OVER PERIOD SPECIFIED",
+     "value": null,
+     "shortname": "globalSolarRadiationIntegratedOverPeriodSpecified",
+     "unit": "J m-2"
+    },
+    "data_099": {
+     "name": "DIFFUSE SOLAR RADIATION (HIGH ACCURACY), INTEGRATED OVER PERIOD SPECIFIED",
+     "value": null,
+     "shortname": "diffuseSolarRadiationIntegratedOverPeriodSpecified",
+     "unit": "J m-2"
+    },
+    "data_100": {
+     "name": "DIRECT SOLAR RADIATION (HIGH ACCURACY), INTEGRATED OVER PERIOD SPECIFIED",
+     "value": null,
+     "shortname": "directSolarRadiationIntegratedOverPeriodSpecified",
+     "unit": "J m-2"
+    },
+    "data_101": {
+     "name": "TIME PERIOD OR DISPLACEMENT",
+     "value": null,
+     "shortname": "timePeriod",
+     "unit": "h"
+    },
+    "data_102": {
+     "name": "LONG-WAVE RADIATION, INTEGRATED OVER PERIOD SPECIFIED",
+     "value": null,
+     "shortname": "longWaveRadiationIntegratedOverPeriodSpecified",
+     "unit": "J m-2"
+    },
+    "data_103": {
+     "name": "SHORT-WAVE RADIATION, INTEGRATED OVER PERIOD SPECIFIED",
+     "value": null,
+     "shortname": "shortWaveRadiationIntegratedOverPeriodSpecified",
+     "unit": "J m-2"
+    },
+    "data_104": {
+     "name": "NET RADIATION, INTEGRATED OVER PERIOD SPECIFIED",
+     "value": null,
+     "shortname": "netRadiationIntegratedOverPeriodSpecified",
+     "unit": "J m-2"
+    },
+    "data_105": {
+     "name": "GLOBAL SOLAR RADIATION (HIGH ACCURACY), INTEGRATED OVER PERIOD SPECIFIED",
+     "value": null,
+     "shortname": "globalSolarRadiationIntegratedOverPeriodSpecified",
+     "unit": "J m-2"
+    },
+    "data_106": {
+     "name": "DIFFUSE SOLAR RADIATION (HIGH ACCURACY), INTEGRATED OVER PERIOD SPECIFIED",
+     "value": null,
+     "shortname": "diffuseSolarRadiationIntegratedOverPeriodSpecified",
+     "unit": "J m-2"
+    },
+    "data_107": {
+     "name": "DIRECT SOLAR RADIATION (HIGH ACCURACY), INTEGRATED OVER PERIOD SPECIFIED",
+     "value": null,
+     "shortname": "directSolarRadiationIntegratedOverPeriodSpecified",
+     "unit": "J m-2"
+    },
+    "data_108": {
+     "name": "OBSERVATION SEQUENCE NUMBER",
+     "value": 0,
+     "shortname": "observationSequenceNumber"
+    },
+    "data_109": {
+     "name": "TIME PERIOD OR DISPLACEMENT",
+     "value": 0,
+     "shortname": "timePeriod",
+     "unit": "min"
+    },
+    "data_110": {
+     "name": "METHOD OF SNOW DEPTH MEASUREMENT",
+     "value": null,
+     "shortname": "methodOfSnowDepthMeasurement"
+    },
+    "data_111": {
+     "name": "TIME PERIOD OR DISPLACEMENT",
+     "value": null,
+     "shortname": "timePeriod",
+     "unit": "min"
+    },
+    "data_112": {
+     "name": "DEPTH OF FRESH SNOW",
+     "value": null,
+     "shortname": "depthOfFreshSnow",
+     "unit": "m"
+    },
+    "data_113": {
+     "name": "TIME PERIOD OR DISPLACEMENT",
+     "value": -3,
+     "shortname": "timePeriod",
+     "unit": "min"
+    },
+    "data_114": {
+     "name": "MAXIMUM WIND SPEED (10-MINUTE MEAN WIND)",
+     "value": 3.0,
+     "shortname": "maximumWindSpeed10MinuteMeanWind",
+     "unit": "m/s"
+    }
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     10.881,
+     51.66467,
+     505.0
+    ]
+   },
+   "properties": {
+    "abbreviated_heading": "ISGD31 AMDS 300850",
+    "data_000": {
+     "name": "WIGOS IDENTIFIER SERIES",
+     "value": 0,
+     "shortname": "wigosIdentifierSeries"
+    },
+    "data_001": {
+     "name": "WIGOS ISSUER OF IDENTIFIER",
+     "value": 276,
+     "shortname": "wigosIssuerOfIdentifier"
+    },
+    "data_002": {
+     "name": "WIGOS ISSUE NUMBER",
+     "value": 3,
+     "shortname": "wigosIssueNumber"
+    },
+    "data_003": {
+     "name": "WIGOS LOCAL IDENTIFIER (CHARACTER)",
+     "value": "4878            ",
+     "shortname": "wigosLocalIdentifierCharacter"
+    },
+    "data_004": {
+     "name": "SHORT STATION OR SITE NAME",
+     "value": "N616 ",
+     "shortname": "shortStationName"
+    },
+    "data_005": {
+     "name": "OBSERVATION SEQUENCE NUMBER",
+     "value": 0,
+     "shortname": "observationSequenceNumber"
+    },
+    "data_006": {
+     "name": "WMO BLOCK NUMBER",
+     "value": null,
+     "shortname": "blockNumber"
+    },
+    "data_007": {
+     "name": "WMO STATION NUMBER",
+     "value": null,
+     "shortname": "stationNumber"
+    },
+    "data_008": {
+     "name": "STATION OR SITE NAME",
+     "value": "Oberharz am Brocken-",
+     "shortname": "stationOrSiteName"
+    },
+    "data_009": {
+     "name": "TYPE OF STATION",
+     "value": "AUTOMATIC",
+     "shortname": "stationType"
+    },
+    "data_010": {
+     "name": "YEAR",
+     "value": 2026,
+     "shortname": "year",
+     "unit": "a"
+    },
+    "data_011": {
+     "name": "MONTH",
+     "value": 11,
+     "shortname": "month",
+     "unit": "mon"
+    },
+    "data_012": {
+     "name": "DAY",
+     "value": 30,
+     "shortname": "day",
+     "unit": "d"
+    },
+    "data_013": {
+     "name": "HOUR",
+     "value": 8,
+     "shortname": "hour",
+     "unit": "h"
+    },
+    "data_014": {
+     "name": "MINUTE",
+     "value": 50,
+     "shortname": "minute",
+     "unit": "min"
+    },
+    "data_015": {
+     "name": "HEIGHT OF BAROMETER ABOVE MEAN SEA LEVEL",
+     "value": 505.0,
+     "shortname": "heightOfBarometerAboveMeanSeaLevel",
+     "unit": "m"
+    },
+    "data_016": {
+     "name": "STATE IDENTIFIER",
+     "value": "GERMANY",
+     "shortname": "stateIdentifier"
+    },
+    "data_017": {
+     "name": "NATIONAL STATION NUMBER",
+     "value": null,
+     "shortname": "nationalStationNumber"
+    },
+    "data_018": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": 2.0,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_019": {
+     "name": "TEMPERATURE/AIR TEMPERATURE",
+     "value": 273.35,
+     "shortname": "airTemperature",
+     "unit": "K"
+    },
+    "data_020": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": 0.05,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_021": {
+     "name": "TEMPERATURE/AIR TEMPERATURE",
+     "value": 273.25,
+     "shortname": "airTemperature",
+     "unit": "K"
+    },
+    "data_022": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": 2.0,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_023": {
+     "name": "RELATIVE HUMIDITY",
+     "value": 96.8,
+     "shortname": "relativeHumidity",
+     "unit": "%"
+    },
+    "data_024": {
+     "name": "DEWPOINT TEMPERATURE",
+     "value": 272.9,
+     "shortname": "dewpointTemperature",
+     "unit": "K"
+    },
+    "data_025": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": null,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_026": {
+     "name": "DEPTH BELOW LAND SURFACE",
+     "value": null,
+     "shortname": "depthBelowLandSurface",
+     "unit": "m"
+    },
+    "data_027": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": 1.5,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_028": {
+     "name": "TIME PERIOD OR DISPLACEMENT",
+     "value": -10,
+     "shortname": "timePeriod",
+     "unit": "min"
+    },
+    "data_029": {
+     "name": "TOTAL PRECIPITATION/TOTAL WATER EQUIVALENT",
+     "value": 0.0,
+     "shortname": "totalPrecipitationOrTotalWaterEquivalent",
+     "unit": "kg m-2"
+    },
+    "data_030": {
+     "name": "DURATION OF PRECIPITATION",
+     "value": null,
+     "shortname": "durationOfPrecipitation",
+     "unit": "min"
+    },
+    "data_031": {
+     "name": "TIME INCREMENT",
+     "value": -10,
+     "shortname": "timeIncrement",
+     "unit": "min"
+    },
+    "data_032": {
+     "name": "TIME PERIOD OR DISPLACEMENT",
+     "value": -1,
+     "shortname": "timePeriod",
+     "unit": "min"
+    },
+    "data_033": {
+     "name": "SHORT TIME INCREMENT",
+     "value": 1,
+     "shortname": "timeIncrement",
+     "unit": "min"
+    },
+    "data_034": {
+     "name": "TOTAL PRECIPITATION/TOTAL WATER EQUIVALENT",
+     "value": 0.0,
+     "shortname": "totalPrecipitationOrTotalWaterEquivalent",
+     "unit": "kg m-2"
+    },
+    "data_035": {
+     "name": "TOTAL PRECIPITATION/TOTAL WATER EQUIVALENT",
+     "value": 0.0,
+     "shortname": "totalPrecipitationOrTotalWaterEquivalent",
+     "unit": "kg m-2"
+    },
+    "data_036": {
+     "name": "TOTAL PRECIPITATION/TOTAL WATER EQUIVALENT",
+     "value": 0.0,
+     "shortname": "totalPrecipitationOrTotalWaterEquivalent",
+     "unit": "kg m-2"
+    },
+    "data_037": {
+     "name": "TOTAL PRECIPITATION/TOTAL WATER EQUIVALENT",
+     "value": 0.0,
+     "shortname": "totalPrecipitationOrTotalWaterEquivalent",
+     "unit": "kg m-2"
+    },
+    "data_038": {
+     "name": "TOTAL PRECIPITATION/TOTAL WATER EQUIVALENT",
+     "value": 0.0,
+     "shortname": "totalPrecipitationOrTotalWaterEquivalent",
+     "unit": "kg m-2"
+    },
+    "data_039": {
+     "name": "TOTAL PRECIPITATION/TOTAL WATER EQUIVALENT",
+     "value": 0.0,
+     "shortname": "totalPrecipitationOrTotalWaterEquivalent",
+     "unit": "kg m-2"
+    },
+    "data_040": {
+     "name": "TOTAL PRECIPITATION/TOTAL WATER EQUIVALENT",
+     "value": 0.0,
+     "shortname": "totalPrecipitationOrTotalWaterEquivalent",
+     "unit": "kg m-2"
+    },
+    "data_041": {
+     "name": "TOTAL PRECIPITATION/TOTAL WATER EQUIVALENT",
+     "value": 0.0,
+     "shortname": "totalPrecipitationOrTotalWaterEquivalent",
+     "unit": "kg m-2"
+    },
+    "data_042": {
+     "name": "TOTAL PRECIPITATION/TOTAL WATER EQUIVALENT",
+     "value": 0.0,
+     "shortname": "totalPrecipitationOrTotalWaterEquivalent",
+     "unit": "kg m-2"
+    },
+    "data_043": {
+     "name": "TOTAL PRECIPITATION/TOTAL WATER EQUIVALENT",
+     "value": 0.0,
+     "shortname": "totalPrecipitationOrTotalWaterEquivalent",
+     "unit": "kg m-2"
+    },
+    "data_044": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": null,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_045": {
+     "name": "TIME PERIOD OR DISPLACEMENT",
+     "value": 0,
+     "shortname": "timePeriod",
+     "unit": "min"
+    },
+    "data_046": {
+     "name": "PRESSURE",
+     "value": null,
+     "shortname": "nonCoordinatePressure",
+     "unit": "Pa"
+    },
+    "data_047": {
+     "name": "PRESSURE REDUCED TO MEAN SEA LEVEL",
+     "value": null,
+     "shortname": "pressureReducedToMeanSeaLevel",
+     "unit": "Pa"
+    },
+    "data_048": {
+     "name": "GEOPOTENTIAL HEIGHT",
+     "value": null,
+     "shortname": "nonCoordinateGeopotentialHeight",
+     "unit": "gpm"
+    },
+    "data_049": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": null,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_050": {
+     "name": "METEOROLOGICAL OPTICAL RANGE",
+     "value": null,
+     "shortname": "MeteorologicalOpticalRange",
+     "unit": "m"
+    },
+    "data_051": {
+     "name": "MINIMUM METEOROLOGICAL OPTICAL RANGE",
+     "value": null,
+     "shortname": "MinimumMeteorologicalOpticalRange",
+     "unit": "m"
+    },
+    "data_052": {
+     "name": "MAXIMUM METEOROLOGICAL OPTICAL RANGE",
+     "value": null,
+     "shortname": "MaximumMeteorologicalOpticalRange",
+     "unit": "m"
+    },
+    "data_053": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": null,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_054": {
+     "name": "TIME PERIOD OR DISPLACEMENT",
+     "value": -10,
+     "shortname": "timePeriod",
+     "unit": "min"
+    },
+    "data_055": {
+     "name": "PRESENT WEATHER",
+     "value": null,
+     "shortname": "presentWeather"
+    },
+    "data_056": {
+     "name": "TIME INCREMENT",
+     "value": -10,
+     "shortname": "timeIncrement",
+     "unit": "min"
+    },
+    "data_057": {
+     "name": "TIME PERIOD OR DISPLACEMENT",
+     "value": -1,
+     "shortname": "timePeriod",
+     "unit": "min"
+    },
+    "data_058": {
+     "name": "SHORT TIME INCREMENT",
+     "value": 1,
+     "shortname": "timeIncrement",
+     "unit": "min"
+    },
+    "data_059": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": null,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_060": {
+     "name": "TIME PERIOD OR DISPLACEMENT",
+     "value": 0,
+     "shortname": "timePeriod",
+     "unit": "min"
+    },
+    "data_061": {
+     "name": "TOTAL SNOW DEPTH",
+     "value": null,
+     "shortname": "totalSnowDepth",
+     "unit": "m"
+    },
+    "data_062": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": null,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_063": {
+     "name": "TIME PERIOD OR DISPLACEMENT",
+     "value": -10,
+     "shortname": "timePeriod",
+     "unit": "min"
+    },
+    "data_064": {
+     "name": "TIME SIGNIFICANCE",
+     "value": "TIME AVERAGED (SEE NOTE 1)",
+     "shortname": "timeSignificance"
+    },
+    "data_065": {
+     "name": "WIND SPEED",
+     "value": null,
+     "shortname": "windSpeed",
+     "unit": "m/s"
+    },
+    "data_066": {
+     "name": "WIND DIRECTION",
+     "value": null,
+     "shortname": "windDirection",
+     "unit": "deg"
+    },
+    "data_067": {
+     "name": "TIME SIGNIFICANCE",
+     "value": null,
+     "shortname": "timeSignificance"
+    },
+    "data_068": {
+     "name": "MAXIMUM WIND GUST SPEED",
+     "value": null,
+     "shortname": "maximumWindGustSpeed",
+     "unit": "m/s"
+    },
+    "data_069": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": null,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_070": {
+     "name": "SUNSHINE OVER PERIOD SPECIFIED",
+     "value": null,
+     "shortname": "sunshineOverPeriodSpecified",
+     "unit": "min"
+    },
+    "data_071": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": null,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_072": {
+     "name": "LONG-WAVE RADIATION, INTEGRATED OVER PERIOD SPECIFIED",
+     "value": null,
+     "shortname": "longWaveRadiationIntegratedOverPeriodSpecified",
+     "unit": "J m-2"
+    },
+    "data_073": {
+     "name": "GLOBAL SOLAR RADIATION (HIGH ACCURACY), INTEGRATED OVER PERIOD SPECIFIED",
+     "value": null,
+     "shortname": "globalSolarRadiationIntegratedOverPeriodSpecified",
+     "unit": "J m-2"
+    },
+    "data_074": {
+     "name": "DIFFUSE SOLAR RADIATION (HIGH ACCURACY), INTEGRATED OVER PERIOD SPECIFIED",
+     "value": null,
+     "shortname": "diffuseSolarRadiationIntegratedOverPeriodSpecified",
+     "unit": "J m-2"
+    },
+    "data_075": {
+     "name": "HEIGHT OF SENSOR ABOVE LOCAL GROUND (OR DECK OF MARINE PLATFORM)",
+     "value": null,
+     "shortname": "heightOfSensorAboveLocalGroundOrDeckOfMarinePlatform",
+     "unit": "m"
+    },
+    "data_076": {
+     "name": "TIME PERIOD OR DISPLACEMENT",
+     "value": 0,
+     "shortname": "timePeriod",
+     "unit": "min"
+    },
+    "data_077": {
+     "name": "VERTICAL SIGNIFICANCE (SURFACE OBSERVATIONS)",
+     "value": "CLOUDS NOT DETECTED BELOW THE FOLLOWING HEIGHT(S)",
+     "shortname": "verticalSignificanceSurfaceObservations"
+    },
+    "data_078": {
+     "name": "HEIGHT OF BASE OF CLOUD",
+     "value": null,
+     "shortname": "heightOfBaseOfCloud",
+     "unit": "m"
+    },
+    "data_079": {
+     "name": "VERTICAL SIGNIFICANCE (SURFACE OBSERVATIONS)",
+     "value": null,
+     "shortname": "verticalSignificanceSurfaceObservations"
+    },
+    "data_080": {
+     "name": "CLOUD COVER (TOTAL)",
+     "value": null,
+     "shortname": "cloudCoverTotal",
+     "unit": "%"
+    },
+    "data_081": {
+     "name": "VERTICAL SIGNIFICANCE (SURFACE OBSERVATIONS)",
+     "value": null,
+     "shortname": "verticalSignificanceSurfaceObservations"
+    }
+   }
+  }
+ ]
+}

@@ -47,9 +47,9 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
 
 from app import clock  # noqa: E402
+from app.collectors import dwd_stations, travel_codes  # noqa: E402
 from app.collectors import health as health_feeds  # noqa: E402
 from app.collectors import travel as travel_feeds  # noqa: E402
-from app.collectors import travel_codes  # noqa: E402
 from app.collectors.atmo_pollen import AtmoPollenCollector  # noqa: E402
 from app.collectors.aurora import (  # noqa: E402
     SWPCAlertsCollector,
@@ -378,6 +378,33 @@ async def _check_station_network(collector: StationNetworkCollector) -> Result:
 async def check_meteoswiss_smn(client: httpx.AsyncClient) -> Result:
     """MeteoSwiss SwissMetNet: the file of every station (VQHA80.csv) and the list of the stations."""
     return await _check_station_network(MeteoSwissSmnCollector(http_client=client))
+
+
+async def check_dwd_stations(client: httpx.AsyncClient) -> Result:
+    """DWD: the listing of the report folder, then its newest files (at most 6) until one holds a station with a 10-minute wind.
+
+    The collector reads only the files of the last 75 minutes: reading the newest ones here keeps the check apart from the clock.
+    """
+    collector = dwd_stations.DwdStationsCollector(http_client=client)
+    listing = await collector._get(client, dwd_stations.FOLDER_URL)
+    listing.raise_for_status()
+    files = dwd_stations.files_in_listing(listing.text)
+    if not files:
+        raise ValueError("the DWD report folder lists no report file")
+    for _, name in reversed(files[-6:]):
+        resp = await collector._get(client, dwd_stations.FOLDER_URL + name)
+        resp.raise_for_status()
+        readings = dwd_stations.parse_reports(dwd_stations._json(resp.content))
+        if readings:
+            named = sum(1 for r in readings.values() if r.name)
+            newest = datetime.fromtimestamp(max(r.measured_utc for r in readings.values()), tz=timezone.utc)
+            return Result(
+                "dwd_stations",
+                "ok",
+                f"{len(files)} files listed; {len(readings)} stations with a wind ({named} named) in the newest such file, "
+                f"measured up to {newest:%Y-%m-%d %H:%M} UTC",
+            )
+    raise ValueError("none of the 6 newest DWD report files holds a station with a 10-minute wind")
 
 
 async def check_surf(client: httpx.AsyncClient) -> Result:
@@ -1104,6 +1131,7 @@ CHECKS: dict[str, Check] = {
     "candhis_tr": check_candhis,
     "noaa_ndbc": check_ndbc,
     "meteoswiss_smn": check_meteoswiss_smn,
+    "dwd_stations": check_dwd_stations,
     "open_meteo_flood": check_flood,
     "open_meteo_aqi": check_air_quality,
     "met_norway_fallback": check_met_norway,

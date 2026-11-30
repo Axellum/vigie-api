@@ -363,6 +363,13 @@ CREDITS: dict[str, Credit] = {
             "ours",
         ),
         Credit(
+            "dwd_stations",
+            "Deutscher Wetterdienst (DWD), station reports",
+            "Source: Deutscher Wetterdienst, reports of the German weather stations (opendata.dwd.de, CC BY 4.0), latest "
+            "10-minute wind; the age of each observation is calculated by Vigie",
+            "ours",
+        ),
+        Credit(
             "meteofrance_buoys",
             "Météo-France (DPObs), latest records of the moored buoys",
             "Source: Météo-France, observations des bouées (https://portail-api.meteofrance.fr/web/fr/api/DonneesPubliquesObservation), "

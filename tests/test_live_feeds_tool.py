@@ -196,7 +196,7 @@ def eclipse_clouds_answer(request: httpx.Request) -> httpx.Response:
 def good_answers() -> dict[str, Callable[[httpx.Request], httpx.Response]]:
     """What each provider answers when nothing changed, keyed by host."""
     marine = samples.marine_payload()
-    return {
+    answers: dict[str, Callable[[httpx.Request], httpx.Response]] = {
         "earthquake.usgs.gov": lambda r: httpx.Response(200, json=GOOD_USGS),
         "www.seismicportal.eu": lambda r: httpx.Response(200, json=GOOD_EMSC),
         "www.gdacs.org": lambda r: httpx.Response(200, json=GOOD_GDACS),
@@ -255,8 +255,8 @@ def good_answers() -> dict[str, Callable[[httpx.Request], httpx.Response]]:
         **swic_samples.wmo_hosts(),
         **travel_samples.hosts(),
         "www.ecdc.europa.eu": health_samples.host,
-        **station_samples.hosts(),
     }
+    return {**answers, **station_samples.hosts(answers)}  # a network that shares a host answers under its own path only
 
 
 ECMWF_HOST = "ecmwf-forecasts.s3.eu-central-1.amazonaws.com"

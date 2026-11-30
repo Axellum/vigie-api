@@ -34,8 +34,9 @@ DEFAULT_LIMIT = 3000
 NOTE = (
     "Every ground station of the box whose latest wind observation is at most `max_age_hours` old, strongest mean wind first: "
     "Météo-France's (every 6 minutes) and those of the national services of other countries named in `networks` (every 10 "
-    "minutes). The wind is measured at 10 m where the station stands: a summit (`alt_m`) or a sheltered valley can differ much "
-    "from the places around. `age_minutes` is calculated by Vigie. Not for safety."
+    "minutes). The wind is measured where the station stands, at 10 m above the ground unless `anemometer_m` gives another "
+    "height: a summit (`alt_m`), a high mast or a sheltered valley can differ much from the places around. `age_minutes` is "
+    "calculated by Vigie. Not for safety."
 )
 METEOFRANCE = StationNetwork(source="meteofrance_obs", provider="Météo-France", country="FR", licence="Licence Ouverte 2.0")
 
@@ -104,6 +105,7 @@ def _rows(network: Network, latest: LatestStations, box: Box, now_unix: float) -
                 source=network.info.source,
                 name=name,
                 alt_m=alt,
+                anemometer_m=reading.anemometer_m,
                 lat=reading.lat,
                 lon=reading.lon,
                 measured_utc=reading.measured_utc,
