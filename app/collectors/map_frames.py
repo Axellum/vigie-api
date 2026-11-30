@@ -425,6 +425,7 @@ class HourlyMapCollector(BaseCollector[Held[Any]]):
                         return
                     if level.id in down or self._skipped(level, run, valid):
                         continue
+                    self.reads_total += 1  # a read outside ``_upstream``: counted here for the history (ADR 0069)
                     try:
                         await self._make(client, level, run, valid)
                         progressed = True
@@ -435,7 +436,7 @@ class HourlyMapCollector(BaseCollector[Held[Any]]):
                         self.last_fill_error = self.redact(str(exc))
                         return
                     except (httpx.HTTPError, OSError) as exc:  # the portal or the network: this level waits, the others go on
-                        self._record_failure(f"{type(exc).__name__}: {exc}", "field")
+                        self._note_failure(f"{type(exc).__name__}: {exc}", "field")
                         self.last_fill_error = self.redact(f"{type(exc).__name__}: {exc}")
                         self._down[level.id] = clock.monotonic()
                         down.add(level.id)

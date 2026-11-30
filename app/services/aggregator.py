@@ -259,6 +259,7 @@ from app.services.geodesy import (
 from app.services.geoindex import CountryIndex, GeometryIndex, default_countries, default_geometries
 from app.services.health import HealthService
 from app.services.places import FaultIndex, NearPlacesService, PlaceSettings
+from app.services.provider_history import ProviderHistory
 from app.services.storage_wal import DEFAULT_WATCHLIST_SEED, SQLiteWALStorage
 from app.services.towns_weather import TownsWeatherService, load_towns, self_hosted_forecast_url
 from app.services.travel import TravelService
@@ -817,6 +818,8 @@ class AggregatorService:
         self.last_weather_fallback_used: bool = False
         # Every official warning a source lists is archived (``GET /v1/vigilances/archive``), in the database of the moment.
         self.vigilance_archive = VigilanceArchive(lambda: self.storage)
+        # What each source did, hour by hour, written every 5 minutes (``GET /v1/providers/month``, ADR 0069).
+        self.provider_history = ProviderHistory(lambda: self.storage, self.get_all_collectors)
         # The surf forecasts the API reads are kept, with their issue time, to measure their error (no request of its own).
         self.surf_archive = SurfForecastArchive(lambda: self.storage)
         self.events_answers = EventsAnswers()  # GET /v1/events, serialized, kept while nothing it was made from changed
