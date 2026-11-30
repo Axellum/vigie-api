@@ -2,6 +2,9 @@
 
 - Status: accepted (five points are questions for the owner: see "Open points")
 - Date: 2026-10-23
+- Amended 2026-11-30: `?country=JP` is no longer a 404. A country of the borders that nothing is read for is answered like a position
+  in it (200, no warning, the reason in `uncovered` with its `reason_code`, and `note`), so that a client gets the code to translate
+  either way; only a code that is no country here (`ZZ`) is a 404 (point 3).
 
 ## Context
 
@@ -53,7 +56,8 @@ secret without a route being able to escape, and without changing anything for t
 3. **Where it appears.** `GET /v1/vigilances` has `uncovered: [{country, name, covered: false, reason_code, reason}]` for each country of the
    position (or within about 2 km of it, or 25 km at sea) that nothing is read for, also next to countries that are read; the `note` names them
    when nothing at all is read ("Japan (JP): ..."). A position in no country (at sea, further than about 25 km from a coast) says exactly that.
-   The same list is in the `metadata` of the GeoJSON, and the 404 of `?country=JP` gives the reason. The sentence of a registry service
+   The same list is in the `metadata` of the GeoJSON, and the 404 of `?country=JP` gives the reason (amended 2026-11-30: the answer to
+   `?country=JP` is now a 200 with the same `uncovered` and `note` as a position in Japan). The sentence of a registry service
    names it and says how it would be read (`VIGIE_WMO_SOURCES=all`); a registry service never counts as a reason for a country that has a
    collector (`_covered`), since it would not be read even with `all`.
 4. **The countries route keeps its shape.** `GET /v1/vigilances/countries` is a bare list that clients and a test read field by field.

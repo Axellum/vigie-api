@@ -105,12 +105,14 @@ def test_new_zealand_is_not_listed_when_metservice_is_turned_off(served: World, 
     assert "NZ" not in listing(served)
 
 
-def test_a_country_nobody_serves_is_a_404_that_points_to_the_list(served: World, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_country_nobody_serves_says_why_and_points_to_the_list(served: World, monkeypatch: pytest.MonkeyPatch) -> None:
     use(served, monkeypatch, "verified")
-    response = served.client.get("/v1/vigilances", params={"country": "IN"})  # unverified: not served by default
-    assert response.status_code == 404 and "/v1/vigilances/countries" in response.json()["detail"]
+    body = served.client.get("/v1/vigilances", params={"country": "IN"}).json()  # unverified: not served by default
+    assert body["coverage"] == [] and [(item["country"], item["reason_code"]) for item in body["uncovered"]] == [("IN", "licence_unverified")]
+    assert "/v1/vigilances/countries" in body["note"]
     use(served, monkeypatch, "all")
-    assert served.client.get("/v1/vigilances", params={"country": "IN"}).status_code == 200
+    body = served.client.get("/v1/vigilances", params={"country": "IN"}).json()
+    assert body["uncovered"] == [] and {line["source"] for line in body["coverage"]} == {"swic"}
 
 
 def test_spain_is_answered_by_aemet_with_a_coverage_line_of_its_own(served: World, monkeypatch: pytest.MonkeyPatch) -> None:

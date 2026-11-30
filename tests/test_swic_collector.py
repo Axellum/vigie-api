@@ -427,6 +427,34 @@ async def test_a_failing_service_is_asked_less_and_less_often(sim_clock: SimCloc
     assert asked >= swic.SERVICE_FAILURES_BEFORE_BACKOFF
 
 
+async def test_each_service_says_its_own_failure_a_bot_check_or_a_server_that_takes_no_connection(sim_clock: SimClock) -> None:
+    """Synthetic, after what was seen from the server on 2026-11-30: Argentina's SMN behind a Cloudflare challenge (HTTP 403 with
+    ``cf-mitigated: challenge``), PAGASA's server taking no connection. The collector's last error is the other service's: each says its own."""
+    sim_clock.advance(samples.at(RECORDED))
+    server = FixtureServer()
+    blocked_url, silent_url = "https://blocked.example.org/feed.xml", "https://silent.example.org/feed.xml"
+    server.answers[blocked_url] = (403, {"cf-mitigated": "challenge", "server": "cloudflare"})
+    server.answers[silent_url] = httpx.ConnectTimeout("timed out")
+    swic_collector = collector(server)
+    blocked = SwicSource("xx-blocked-es", "XX", "", "blocked", (blocked_url,))
+    silent = SwicSource("yy-silent-en", "YY", "", "silent", (silent_url,))
+    for _ in range(swic.SERVICE_FAILURES_BEFORE_BACKOFF):
+        sim_clock.advance(swic.SOURCE_TTL_S + 1)
+        for source in (blocked, silent):
+            with pytest.raises(CollectorUnavailableError):
+                await swic_collector.fetch_source(source)
+    with pytest.raises(CollectorUnavailableError) as first:  # both wait now: the bot check an hour, the other a minute
+        await swic_collector.fetch_source(blocked)
+    with pytest.raises(CollectorUnavailableError) as second:
+        await swic_collector.fetch_source(silent)
+    assert "xx-blocked-es is not asked for now" in str(first.value)
+    assert "HTTP 403 with a bot-detection challenge (Cloudflare)" in str(first.value)
+    assert "silent" not in str(first.value)
+    assert "yy-silent-en is not asked for now" in str(second.value)
+    assert "silent.example.org: the server accepted no connection in time" in str(second.value)
+    assert "Cloudflare" not in str(second.value)
+
+
 async def test_a_feed_that_is_gone_is_asked_again_in_an_hour_not_in_a_minute(sim_clock: SimClock) -> None:
     """A 404 or a 403 (a bot check) is not a hiccup: Saudi Arabia's feed address of the registry answers 404."""
     sim_clock.advance(samples.at(RECORDED))

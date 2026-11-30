@@ -2585,7 +2585,9 @@ async def get_cap_alerts() -> CAPFeedResponse:
 
 VIGILANCE_DESCRIPTION = (
     "Ask either for a position (`lat` and `lon`: the warnings whose area contains that exact point) or for a country "
-    "(`country`, ISO 3166-1 alpha-2: every warning of that country). Sources: the MeteoAlarm feeds of 39 European "
+    "(`country`, ISO 3166-1 alpha-2: every warning of that country). A country this instance reads nothing for is answered like a "
+    "position in it: no warning, and why in `uncovered` (with a stable `reason_code`) and `note`; a code that is no country is a 404. "
+    "Sources: the MeteoAlarm feeds of 39 European "
     "countries, the Deutscher Wetterdienst for Germany (preferred to MeteoAlarm's copies), Environment and Climate "
     "Change Canada, MetService for New Zealand, the Severe and Extreme alerts of the US National Weather Service, "
     "Vigicrues for the river floods of France, and the national services of the WMO Severe Weather Information Centre "
@@ -2617,14 +2619,12 @@ def _vigilance_request(lat: Optional[float], lon: Optional[float], country: Opti
         raise HTTPException(status_code=422, detail="Ask for a position (`lat`, `lon`) or for a `country`, not both")
     if lat is None and country is None:
         raise HTTPException(status_code=422, detail="Ask for a position (`lat` and `lon`), a `country` or `source=tsunami`")
-    if country is not None and country.upper() not in aggregator.vigilances.supported_countries():
-        why = aggregator.vigilances.uncovered_reason(country.upper())
+    if country is not None and not aggregator.vigilances.knows(country):
         raise HTTPException(
             status_code=404,
             detail=(
-                f"No official warning source for country '{country.upper()}'"
-                + (f" ({why.name}): {why.reason}" if why is not None else "")
-                + " on this instance. Countries with a source: GET /v1/vigilances/countries"
+                f"'{country.upper()}' is not a country of this instance's borders. "
+                "Countries with a source: GET /v1/vigilances/countries; every country and why: GET /v1/vigilances/countries?uncovered=true"
             ),
         )
 
@@ -2653,7 +2653,7 @@ async def _vigilances(
     tags=["Vigilances"],
     description=VIGILANCE_DESCRIPTION,
     responses={
-        404: {"description": "No source of official warnings for this country."},
+        404: {"description": "Not a country of this instance's borders."},
         422: {"description": "Neither a position nor a country, or both."},
     },
 )
@@ -2689,7 +2689,7 @@ async def get_vigilances(
     description=VIGILANCE_DESCRIPTION
     + " Each feature is a warning; its geometry is the polygon of the source, or the shape of its code, or null.",
     responses={
-        404: {"description": "No source of official warnings for this country."},
+        404: {"description": "Not a country of this instance's borders."},
         422: {"description": "Neither a position nor a country, or both."},
     },
 )
@@ -2771,6 +2771,16 @@ async def get_events(
     code = country.upper() if country else None
     if code is not None:
         _vigilance_request(None, None, code)
+        if code not in aggregator.vigilances.supported_countries():  # the events of a country are built on its warnings
+            why = aggregator.vigilances.uncovered_reason(code)
+            raise HTTPException(
+                status_code=404,
+                detail=(
+                    f"No official warning source for country '{code}'"
+                    + (f" ({why.name}): {why.reason}" if why is not None else ".")
+                    + " Countries with a source: GET /v1/vigilances/countries"
+                ),
+            )
     wanted = [family.strip() for family in families.split(",") if family.strip()] if families else None
     unknown = [family for family in wanted or [] if family not in FAMILY_IDS]
     if unknown:

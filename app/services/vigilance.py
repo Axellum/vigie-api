@@ -1011,12 +1011,24 @@ class VigilanceService:
         query = VigilanceQuery(lat=lat, lon=lon, river_radius_km=river_radius_km)
         return self._response(query, countries, sources, enriched, without, self.uncovered_of(at_point))
 
+    def knows(self, country: str) -> bool:
+        """Whether a code is a country this instance can answer about: one it serves, or one of its borders (it then says why it reads nothing)."""
+        country = country.upper()
+        return country in self.supported_countries() or country in self.countries.countries()
+
     async def for_country(self, country: str, languages: Optional[tuple[str, ...]] = None) -> VigilancesResponse:
-        """Every warning of a country, whether or not its area can be matched to a point."""
+        """Every warning of a country, whether or not its area can be matched to a point.
+
+        A country of the borders that this instance reads nothing for is answered like a position in it: no warning, and the reason in
+        ``uncovered`` and ``note`` (``reason_code`` for a client to translate). Only a code that is no country here raises ``KeyError``.
+        """
         country = country.upper()
         await self.ensure_registry()
         if country not in self.supported_countries():
-            raise KeyError(country)
+            uncovered = self.uncovered_of([country]) if country in self.countries.countries() else []
+            if not uncovered:
+                raise KeyError(country)
+            return self._response(VigilanceQuery(country=country), [], [], [], 0, uncovered)
         self.remember(country)
         sources = await self._sources([country], archive=False)
         found: list[Vigilance] = []
