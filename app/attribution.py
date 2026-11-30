@@ -427,6 +427,14 @@ CREDITS: dict[str, Credit] = {
             "ours",
         ),
         Credit(
+            "eccc_swob",
+            "Environment and Climate Change Canada (MSC), SWOB surface weather observations",
+            "Data Source: Environment and Climate Change Canada, surface weather observations (SWOB, MSC GeoMet OGC API), latest "
+            "10-minute wind. Contains information licenced under the Data Server End-use Licence of Environment and Climate Change "
+            "Canada (https://eccc-msc.github.io/open-data/licence/readme_en/); the age of each observation is calculated by Vigie",
+            "provider",
+        ),
+        Credit(
             "meteofrance_buoys",
             "Météo-France (DPObs), latest records of the moored buoys",
             "Source: Météo-France, observations des bouées (https://portail-api.meteofrance.fr/web/fr/api/DonneesPubliquesObservation), "

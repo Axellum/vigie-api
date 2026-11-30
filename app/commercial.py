@@ -778,6 +778,16 @@ COMMERCIAL_USE: dict[str, CommercialUse] = {
             "2026-11-30",
         ),
         CommercialUse(
+            "eccc_swob",
+            "allowed",
+            "ECCC Data Servers End-use Licence: a licence to use the Information \"including for commercial purposes\", the source "
+            "acknowledged (\"Data Source: Environment and Climate Change Canada\"). The usage policy asks to be told at 86,400 "
+            "requests a day or more and to retrieve only the data used (one request every 10 minutes, with only the properties "
+            "read).",
+            ("https://eccc-msc.github.io/open-data/licence/readme_en/", "https://eccc-msc.github.io/open-data/usage-policy/readme_en/"),
+            "2026-11-30",
+        ),
+        CommercialUse(
             "copernicus_mfwam",
             "allowed",
             "Copernicus Marine licence: value-added products and derivative works may be distributed \"for any purpose\", "

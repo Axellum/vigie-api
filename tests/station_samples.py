@@ -52,8 +52,12 @@ def _fmi(request: httpx.Request) -> httpx.Response:
     return httpx.Response(200, content=(FIXTURES / "fmi_stations" / "multipointcoverage.xml").read_bytes())
 
 
+def _swob(request: httpx.Request) -> httpx.Response:
+    return httpx.Response(200, content=(FIXTURES / "eccc_swob" / "swob-20261130T1000Z.json").read_bytes())
+
+
 # A host that a network shares with another source: the network's answers are under this path only.
-SHARED = {"opendata.dwd.de": (DWD_FOLDER, _dwd)}
+SHARED = {"opendata.dwd.de": (DWD_FOLDER, _dwd), "api.weather.gc.ca": ("/collections/swob-realtime/", _swob)}
 
 
 def hosts(others: Mapping[str, Handler]) -> dict[str, Handler]:
@@ -84,6 +88,6 @@ def broken_hosts() -> dict[str, Handler]:
     return {host: maintenance for host in ("data.geo.admin.ch", "dataset.api.hub.geosphere.at", "opendataapi.dmi.dk", "opendata.fmi.fi")}
 
 
-# The checks that must fail when the format changed: those of broken_hosts(), and the DWD's reports, whose host the test of a
-# changed format already answers with a page of maintenance (for the DWD's warnings).
-BROKEN = {"meteoswiss_smn", "dwd_stations", "geosphere_tawes", "dmi_stations", "fmi_stations"}
+# The checks that must fail when the format changed: those of broken_hosts(), and the DWD's reports and ECCC's observations,
+# whose hosts the test of a changed format already answers with a page of maintenance (for the warnings of the DWD and ECCC).
+BROKEN = {"meteoswiss_smn", "dwd_stations", "geosphere_tawes", "dmi_stations", "fmi_stations", "eccc_swob"}

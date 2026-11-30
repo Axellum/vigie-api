@@ -78,6 +78,8 @@ QUOTAS: dict[str, Quota] = {
     # higher (about 1 request per second), contact us" (read 2026-10-20). A threshold above which the MSC asks to be
     # told, not a quota that refuses: it is kept as the limit all the same (this API sends under 300 a day).
     "eccc_alerts": Quota("eccc-msc", (Limit(DAY_S, 86_400),), "https://eccc-msc.github.io/open-data/usage-policy/readme_en/"),
+    # The same policy and the same counter for the SWOB observations of the stations (ADR 0065): one request every 10 minutes.
+    "eccc_swob": Quota("eccc-msc", (Limit(DAY_S, 86_400),), "https://eccc-msc.github.io/open-data/usage-policy/readme_en/"),
     # The national services of the WMO registry publish no quota, and neither does the WMO: this is a ceiling of our own, not a
     # published limit, against a loop or an instance that follows the whole world. The worst case measured by the simulation
     # (every country of the registry followed all day, tests/test_swic_sobriety.py) is about 37,000 requests: the ceiling is 50,000.
