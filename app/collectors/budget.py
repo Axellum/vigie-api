@@ -280,7 +280,9 @@ QUOTAS: dict[str, Quota] = {
     # verified), meteoalarm_atom and meteoalarm_cap neither. The other travel advice sources (travel_us, travel_ca, travel_au,
     # travel_nl) publish none on the pages read on 2026-10-28 (not verified that none exists).
     # slf_avalanche and euregio_avalanche publish no numeric rate limit on their open-data pages (2026-11-15: SLF terms
-    # forbid impairing/overloading infrastructure; both use a 1800s TTL + conditional ETag/304).
+    # forbid impairing/overloading infrastructure; both use a 1800s TTL + conditional ETag/304). nve_avalanche publishes
+    # none either (its API documentation, https://api.nve.no/doc/snoeskredvarsel/, read on 2026-11-30, states no rate): one
+    # request for the whole of Norway, cached 30 minutes, at most 48 a day.
 }
 
 

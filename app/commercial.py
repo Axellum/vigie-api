@@ -344,6 +344,14 @@ COMMERCIAL_USE: dict[str, CommercialUse] = {
             "2026-11-16",
         ),
         CommercialUse(
+            "nve_avalanche",
+            "allowed",
+            "NLOD, stated on the page of NVE's avalanche API, which allows any use, commercial included, with the credit NVE asks for "
+            "(\"Varsler fra Snøskredvarslingen i Norge og www.varsom.no\"), a reference to the licence and the changes made said.",
+            ("https://api.nve.no/doc/snoeskredvarsel/", "https://data.norge.no/nlod/en/2.0"),
+            "2026-11-30",
+        ),
+        CommercialUse(
             "euregio_avalanche",
             "allowed",
             "CC BY 4.0 DEED on Avalanche.report Open Data (Tirol, Südtirol, Trentino CAAML v6 bulletins; EAWS micro-region boundaries are CC0 1.0 Universal).",

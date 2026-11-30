@@ -1,4 +1,5 @@
-"""Sober avalanche bulletin collectors (SLF Switzerland/Liechtenstein, EAWS Euregio, and Météo-France BRA in ``meteofrance_bra.py``).
+"""Sober avalanche bulletin collectors (SLF Switzerland/Liechtenstein, EAWS Euregio; Météo-France BRA in ``meteofrance_bra.py`` and NVE
+Norway in ``nve_avalanche.py``).
 
 The two CAAML feeds are single-document downloads updated once or twice per day during the snow
 season and on unscheduled snow events:
@@ -18,8 +19,10 @@ bundled offline country and micro-region shapefiles, and a 30-minute TTL with co
 validators keeps upstream traffic minimal.
 
 The third source, ``meteofrance_bra`` (France: Alps, Corsica, Pyrenees), is one small request per massif, cached 30 minutes, and needs
-a key; its massifs are matched offline against ``app/data/meteofrance-bra-massifs.geojson.gz``. ``resolve_avalanche_coverage`` tries
-SLF (CH/LI), then Euregio, then the BRA massifs.
+a key; its massifs are matched offline against ``app/data/meteofrance-bra-massifs.geojson.gz``. The fourth, ``nve_avalanche`` (Norway and
+Svalbard), is one request for every region of Norway, cached 30 minutes; its regions are matched offline against
+``app/data/nve-avalanche-regions.geojson.gz``. ``resolve_avalanche_coverage`` tries SLF (CH/LI), then Euregio, then the BRA massifs, then
+the NVE regions.
 """
 from __future__ import annotations
 
@@ -41,6 +44,7 @@ from shapely.strtree import STRtree
 from app import clock
 from app.collectors.base import BaseCollector, CacheEntry, Collected, Fetched, parse_iso_utc
 from app.collectors.meteofrance_bra import BRA_ATTRIBUTION, BRA_WEB_URL, BRAMassifIndex, get_bra_index
+from app.collectors.nve_avalanche import NVE_ATTRIBUTION, NVE_WEB_URL, NVERegionIndex, get_nve_index
 from app.models.avalanches import (
     EAWS_DANGER_LABELS,
     EAWS_DANGER_LEVELS,
@@ -72,6 +76,7 @@ SOURCE_LINKS: dict[str, tuple[str, str]] = {
     "slf_avalanche": (SLF_BULLETIN_WEB_URL, SLF_ATTRIBUTION),
     "euregio_avalanche": (EUREGIO_BULLETIN_WEB_URL, EUREGIO_ATTRIBUTION),
     "meteofrance_bra": (BRA_WEB_URL, BRA_ATTRIBUTION),
+    "nve_avalanche": (NVE_WEB_URL, NVE_ATTRIBUTION),
 }
 
 EUREGIO_REGIONS_PATH = Path(__file__).resolve().parent.parent / "data" / "eaws-euregio-regions.geojson.gz"
@@ -591,10 +596,11 @@ def resolve_avalanche_coverage(
     *,
     euregio_index: Optional[EuregioRegionIndex] = None,
     bra_index: Optional[BRAMassifIndex] = None,
+    nve_index: Optional[NVERegionIndex] = None,
     countries: Optional[CountryIndex] = None,
     preferred_source: Optional[str] = None,
 ) -> tuple[Optional[AvalancheSourceId], list[AvalancheRegion]]:
-    """Determine offline whether ``(lat, lon)`` belongs to SLF, Euregio or Météo-France BRA coverage (in that order).
+    """Determine offline whether ``(lat, lon)`` belongs to SLF, Euregio, Météo-France BRA or NVE coverage (in that order).
 
     Returns ``(source_id, matched_regions)``. Performs zero network requests.
     """
@@ -615,12 +621,19 @@ def resolve_avalanche_coverage(
     if preferred_source == "meteofrance":
         return ("meteofrance_bra", bra_regions) if bra_regions else (None, [])
 
+    nve_regions = (nve_index or get_nve_index()).matches(lat, lon)
+
+    if preferred_source == "nve":
+        return ("nve_avalanche", nve_regions) if nve_regions else (None, [])
+
     if any(c in SLF_COUNTRIES for c in country_codes):
         return "slf_avalanche", []
     if eur_regions:
         return "euregio_avalanche", eur_regions
     if bra_regions:
         return "meteofrance_bra", bra_regions
+    if nve_regions:
+        return "nve_avalanche", nve_regions
     return None, []
 
 

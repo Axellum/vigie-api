@@ -702,6 +702,13 @@ CREDITS: dict[str, Credit] = {
             "Licence Ouverte 2.0 (Etalab)",
             "ours",
         ),
+        Credit(
+            "nve_avalanche",
+            "NVE (Norwegian Water Resources and Energy Directorate), avalanche warnings (Varsom)",
+            "Varsler fra Snøskredvarslingen i Norge og www.varsom.no (NVE, Norwegian Licence for Open Government Data, NLOD: "
+            "https://data.norge.no/nlod/). Changed by Vigie: times in UTC; levels, problems, aspects and heights in EAWS terms",
+            "ours",
+        ),
         # The travel advice of the foreign ministries (SOURCES.md, "Travel advice").
         Credit(
             "travel_gb",
@@ -803,6 +810,7 @@ PREALERT = ("ecmwf_opendata",)
 AVALANCHE_SLF = ("slf_avalanche",)
 AVALANCHE_EUREGIO = ("euregio_avalanche",)
 AVALANCHE_BRA = ("meteofrance_bra",)
+AVALANCHE_NVE = ("nve_avalanche",)
 RAIN_PIAF = ("meteofrance_piaf",)
 RAIN_RADAR_HALF_HOUR = ("meteofrance_radar_nowcast",)
 METEOFRANCE_CLIMATE = ("meteofrance_climate",)
