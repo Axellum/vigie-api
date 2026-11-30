@@ -40,7 +40,10 @@ maps; the last 6 messages are kept (the rain of an hour reads the total of the h
 
 The requests to the store have their own pace (600 a minute at most; in practice the time of an answer, about 0.1 s) and are not
 counted in the budget of the portal's key. `second_source` in the health of each map (`GET /v1/health`) gives the frames made from
-the packages, the requests and bytes sent to them, the failures of the portal that sent the map there and the last one.
+the packages, the requests and bytes sent to them, the failures of the portal that sent the map there and the last one. A failure
+of the portal the packages made up for (or could not, lacking the run) is a failed read in the hourly history of the source (ADR
+0069) but does not count towards the circuit breaker, since the map is served; a budget used up is not counted, as in ADR 0069.
+When the packages fail too, the map engine counts the portal's failure as before, circuit breaker included.
 `VIGIE_AROME_OPEN_DATA=0` turns the second way off.
 
 The credits of the three maps name data.gouv.fr beside the portal: the source (Météo-France), the licence (Licence Ouverte 2.0) and

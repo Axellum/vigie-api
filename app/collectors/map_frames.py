@@ -240,6 +240,13 @@ class HourlyMapCollector(BaseCollector[Held[Any]]):
             health.second_source = self.second_way.use()
         return health
 
+    def _note_made_up_failure(self, error_msg: str) -> None:
+        """A failure of the portal that the second way made up for (ADR 0070): counted for the hourly history of the source as a failed
+        read (ADR 0069), the circuit breaker left as it is (the map is served)."""
+        self.failures_total += 1
+        self.last_failure_utc = int(clock.wall())
+        self.last_failure_error = self.redact(error_msg)[:240]
+
     # ------------------------------------------------------------------ what a visitor asks
 
     async def field(self, asked: bool = True) -> Any:

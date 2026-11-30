@@ -453,6 +453,7 @@ class MeteoFranceWindFieldCollector(HourlyMapCollector):
                 lambda: self._portal_frame(client, level, run, valid),
                 lambda: self._packages_frame(client, second_way, level, run, valid),
                 self.redact,
+                self._note_made_up_failure,
             )
         return await self._portal_frame(client, level, run, valid)
 

@@ -21,6 +21,7 @@ from app.collectors import arome_open_data as aod
 from app.collectors import meteofrance_cloud_field as cf
 from app.collectors import meteofrance_rain_field as rf
 from app.collectors import meteofrance_wind_field as wf
+from app.collectors.budget import BudgetExhaustedError
 from app.collectors.grib import DECODE_LOCK
 from app.collectors.map_frames import RunMissingError
 from tests.helpers import Provider, SimClock, decode_png_rgba
@@ -309,6 +310,33 @@ async def test_the_clouds_come_from_the_packages_when_the_portal_fails(sim_clock
     assert use.requests == len(store.asked) and use.bytes > 0 and use.last_used_utc is not None
     assert use.last_portal_error is not None and "500" in use.last_portal_error and SAMPLE_KEY not in use.last_portal_error
     assert health.healthy and health.last_error is None
+    # the history of the source (ADR 0069) sees the failure of the portal; the circuit breaker does not (the map is served)
+    assert c.failures_total == 1 and c.consecutive_failures == 0 and c.outages_total == 0
+    assert c.last_failure_error is not None and "500" in c.last_failure_error and SAMPLE_KEY not in c.last_failure_error
+
+
+async def test_a_failure_made_up_for_is_counted_once_and_a_budget_used_up_is_not(sim_clock: SimClock) -> None:
+    at_1610(sim_clock)
+    portal: list[str] = []
+    _store, answer = portal_down(portal)
+    second_way = aod.SecondWay(aod.AromePackages())
+    c = cf.MeteoFranceCloudFieldCollector(SAMPLE_KEY, http_client=Provider(answer=answer).client(), second_way=second_way)
+    client = Provider(answer=answer).client()
+    level = cf.LEVELS[0]
+    await c.make_frame(client, level, RUN, RUN + timedelta(hours=8))
+    await c.make_frame(client, level, RUN, RUN + timedelta(hours=9))  # the portal left aside: not asked, nothing counted
+    assert c.failures_total == 1 and c.consecutive_failures == 0 and second_way.frames == 2
+
+    async def used_up() -> object:
+        raise BudgetExhaustedError("budget used up")
+
+    async def from_packages() -> object:
+        return "frame"
+
+    budget = aod.SecondWay(aod.AromePackages())
+    noted: list[str] = []
+    assert await budget.make(used_up, from_packages, str, noted.append) == "frame"
+    assert noted == [] and budget.portal_failures == 1  # a refusal for the budget is not a failure of the source (ADR 0069)
 
 
 async def test_the_portal_is_asked_again_after_the_hold(sim_clock: SimClock) -> None:

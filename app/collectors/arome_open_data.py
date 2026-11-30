@@ -346,11 +346,13 @@ class SecondWay:
         portal: Callable[[], Awaitable[F]],
         from_packages: Callable[[], Awaitable[F]],
         redact: Callable[[str], str],
+        note_failure: Optional[Callable[[str], None]] = None,
     ) -> F:
         """The frame from the portal, or from the packages when the portal fails or was left aside after a failure.
 
         When the packages fail too, the error of the portal is raised (``RunMissingError`` of the packages as it is: an older run is
-        then asked, as when the portal lacks a run)."""
+        then asked, as when the portal lacks a run). ``note_failure`` is told of a failure of the portal (not of a budget used up) that
+        the map engine will not see, for the hourly history of the source (ADR 0069): when the packages made up for it or lacked the run."""
         failure: Optional[BaseException] = None
         if self._aside_until is None or clock.monotonic() >= self._aside_until:
             try:
@@ -360,14 +362,19 @@ class SecondWay:
                 self.last_portal_error = redact(f"{type(exc).__name__}: {exc}")[:240]
                 self._aside_until = clock.monotonic() + HOLD_S
                 failure = exc
+        unseen = failure is not None and not isinstance(failure, BudgetExhaustedError) and note_failure is not None
         try:
             frame = await from_packages()
         except RunMissingError:
+            if unseen and note_failure is not None:
+                note_failure(f"{type(failure).__name__}: {failure}")
             raise
         except Exception as exc:
             if failure is not None:
                 raise failure from exc
             raise
+        if unseen and note_failure is not None:
+            note_failure(f"{type(failure).__name__}: {failure}")
         self.frames += 1
         self.last_used_utc = int(clock.wall())
         return frame
