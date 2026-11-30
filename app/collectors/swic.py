@@ -2,8 +2,10 @@
 
 One service of the registry (``SwicSource``) is read like this, at most once per ``SOURCE_TTL_S``:
 
-1. **The service's own feeds** (``capAlertFeed``: one per language for 51 of the 140 records). A feed is an RSS 2.0 or Atom
-   *index* of links to CAP documents. It is asked with ``If-None-Match`` / ``If-Modified-Since`` whenever the server gave a
+1. **The service's own feeds** (``capAlertFeed``: one per language for 51 of the 140 records; for a record that names MeteoAlarm's
+   copy, the service's own feed of ``swic_terms.OWN_FEEDS``). A feed is an RSS 2.0 or Atom *index* of links to CAP documents, or a
+   CAP document itself at a fixed address whose content changes (Croatia's DHMZ: one for today, one for tomorrow, one for the day
+   after), read as one alert each time it changes. It is asked with ``If-None-Match`` / ``If-Modified-Since`` whenever the server gave a
    validator (138 of the 150 feeds that answered on 2026-10-20 did; a ``304`` costs a few hundred bytes). The feed of
    Trinidad and Tobago lists 848 items and gives no validator: its items are ignored once older than ``ITEM_MAX_AGE_S``.
 2. **The WMO's copy of the service's feed** (``https://severeweather.wmo.int/v2/cap-alerts/<id>/rss.xml``), only for the
@@ -60,7 +62,7 @@ from app.collectors.swic_cap import (
     translation_key,
 )
 from app.collectors.swic_registry import SwicSource
-from app.collectors.swic_terms import credit_of
+from app.collectors.swic_terms import OWN_FEEDS, credit_of
 from app.models.vigilance import Vigilance
 
 SOURCE_TTL_S = 300  # 5 minutes: see docs/data-sources.md
@@ -69,6 +71,8 @@ MAX_SOURCE_TTL_S = 1800  # ... up to half an hour
 MIRROR_URL = "https://severeweather.wmo.int/v2/cap-alerts/{source_id}/rss.xml"
 HUB_BUCKET_HOSTS = ("cap-sources.s3.amazonaws.com", "alert-feed-worldweather-org.s3.amazonaws.com")
 MAX_INDEX_BYTES = 2_000_000
+# An own feed of ``OWN_FEEDS`` may carry its CAP documents inside (Finland's Atom: 2.1 MB for 13 entries on 2026-11-30, 772 KB with gzip).
+MAX_OWN_FEED_BYTES = 16_000_000
 MAX_DOCUMENT_BYTES = 1_000_000
 MAX_INDEX_ITEMS = 1_500
 MAX_NEW_DOCUMENTS = 60  # per read of one service
@@ -183,6 +187,7 @@ class IndexState:
     updated_utc: Optional[int] = None
     validators: Optional[dict[str, str]] = None
     size: int = 0  # bytes that came over the network for the last full answer (compressed, as sent)
+    alerts: tuple[CapAlert, ...] = ()  # a "feed" that is a CAP document itself (Croatia): the alert it holds
 
 
 def _feed_date(value: Optional[str]) -> Optional[int]:
@@ -233,9 +238,15 @@ def _atom_link(entry: ET.Element, feed_url: str) -> Optional[str]:
 
 
 def parse_index(content: bytes, feed_url: str) -> IndexState:
-    """The items of an RSS 2.0 or Atom feed that index CAP documents. Raises ``CapError`` for anything else."""
+    """The items of an RSS 2.0 or Atom feed that index CAP documents, or the one alert of a CAP document published as a feed.
+
+    Raises ``CapError`` for anything else.
+    """
     root = parse_xml(content, "the feed")
     kind = local(root.tag)
+    if kind == "alert":
+        alert = parse_alert(content, feed_url)
+        return IndexState(entries=1, updated_utc=alert.sent_utc, alerts=(alert,))
     if kind not in ("rss", "feed"):
         raise CapError(f"the feed is neither RSS nor Atom ({root.tag})")
     items: list[IndexItem] = []
@@ -413,7 +424,7 @@ class SwicCollector(BaseCollector[SwicFeed]):
 
     # ------------------------------------------------------------------ the feeds
 
-    async def _read_index(self, client: httpx.AsyncClient, url: str) -> IndexState:
+    async def _read_index(self, client: httpx.AsyncClient, url: str, max_bytes: int = MAX_INDEX_BYTES) -> IndexState:
         """One feed, asked conditionally; the state it had on a ``304``. Raises on an answer that is not a feed."""
         previous = self._indexes.get(url)
         headers = {"Accept": INDEX_ACCEPT}
@@ -422,7 +433,7 @@ class SwicCollector(BaseCollector[SwicFeed]):
                 headers["If-None-Match"] = previous.validators["ETag"]
             if previous.validators.get("Last-Modified"):
                 headers["If-Modified-Since"] = previous.validators["Last-Modified"]
-        response = await self._get_capped(client, url, max_bytes=MAX_INDEX_BYTES, headers=headers)
+        response = await self._get_capped(client, url, max_bytes=max_bytes, headers=headers)
         if response.status_code == 304 and previous is not None:
             return previous
         if response.status_code == 204:  # no content: the service has no warning (Iceland's feed does this)
@@ -432,14 +443,14 @@ class SwicCollector(BaseCollector[SwicFeed]):
             state = parse_index(response.content, url)
         validators = {name: response.headers[name] for name in ("ETag", "Last-Modified") if response.headers.get(name)}
         wire = int(response.extensions.get("wire_bytes") or len(response.content))
-        state = IndexState(state.items, state.entries, state.updated_utc, validators or None, wire)
+        state = IndexState(state.items, state.entries, state.updated_utc, validators or None, wire, state.alerts)
         self._indexes[url] = state
         return state
 
     async def _read_mirror(self, client: httpx.AsyncClient, source: SwicSource) -> tuple[str, list[tuple[str, IndexState]]]:
         """The WMO's copy of a service: ``(what happened, (address, feed) read)``. Sober: see the module docstring."""
-        if source.meteoalarm or all(is_hub_bucket(feed) for feed in source.feeds):
-            return "not asked", []
+        if source.meteoalarm or source.source_id in OWN_FEEDS or all(is_hub_bucket(feed) for feed in source.feeds):
+            return "not asked", []  # MeteoAlarm's own feed; the WMO's copy of a record of OWN_FEEDS is MeteoAlarm's; the Hub's bucket
         now = clock.monotonic()
         if now < self._mirror_down_until:
             return "paused", []
@@ -509,7 +520,8 @@ class SwicCollector(BaseCollector[SwicFeed]):
 
     async def _read(self, client: httpx.AsyncClient, source: SwicSource) -> SwicFeed:
         now_wall = clock.wall()
-        results = await asyncio.gather(*(self._read_index(client, url) for url in source.feeds), return_exceptions=True)
+        cap = MAX_OWN_FEED_BYTES if source.source_id in OWN_FEEDS else MAX_INDEX_BYTES
+        results = await asyncio.gather(*(self._read_index(client, url, cap) for url in source.feeds), return_exceptions=True)
         mirror_outcome, mirror_read = await self._read_mirror(client, source)
 
         authority: list[tuple[str, IndexState]] = []
@@ -560,12 +572,15 @@ class SwicCollector(BaseCollector[SwicFeed]):
                 unreadable += 1
             else:
                 alerts.append(document.alert)
-        vigilances, skipped_areas = self._warnings(source, alerts, now_wall)
+        inline = [alert for _, state in authority for alert in state.alerts]  # the CAP documents published as feeds
+        alerts.extend(inline)
+        fixed = frozenset(alert.link for alert in inline if alert.link)
+        vigilances, skipped_areas = self._warnings(source, alerts, now_wall, fixed)
         updated = max((state.updated_utc for _, state in [*authority, *mirror_read] if state.updated_utc is not None), default=None)
         return SwicFeed(
             source_id=source.source_id,
             vigilances=tuple(vigilances),
-            documents=len(links),
+            documents=len(links) + len(inline),
             unreadable=unreadable,
             pending=left + failed,
             old_items=old,
@@ -589,21 +604,32 @@ class SwicCollector(BaseCollector[SwicFeed]):
                 self._failures.pop(link, None)
 
     @staticmethod
-    def _warnings(source: SwicSource, alerts: list[CapAlert], now: float) -> tuple[list[Vigilance], int]:
-        """The warnings of the alerts read: replaced ones left out, languages of one warning joined, each turned into ``Vigilance``."""
+    def _warnings(
+        source: SwicSource, alerts: list[CapAlert], now: float, fixed: frozenset[str] = frozenset()
+    ) -> tuple[list[Vigilance], int]:
+        """The warnings of the alerts read: replaced ones left out, languages of one warning joined, each turned into ``Vigilance``.
+
+        ``fixed`` are the addresses of CAP documents published as feeds (Croatia's DHMZ): each is a document of its own, even when it
+        repeats the identifier of another (its "tomorrow" and "day after tomorrow" documents share one, and hold different days).
+        """
         # One alert is one (sender, identifier) in one set of languages: the document of a feed and its copy are one, but a service
         # that writes one document per language under one identifier has two (the translations of one warning, joined below).
-        unique: dict[tuple[str, str, frozenset[str]], CapAlert] = {}
+        unique: dict[tuple[str, str, frozenset[str], str], CapAlert] = {}
         for alert in alerts:  # the first copy of an alert wins: the service's own feed is read before the WMO's copy
-            unique.setdefault((alert.sender, alert.identifier, frozenset(fold(info.language) for info in alert.infos)), alert)
+            where = alert.link if alert.link is not None and alert.link in fixed else ""
+            unique.setdefault((alert.sender, alert.identifier, frozenset(fold(info.language) for info in alert.infos), where), alert)
         gone = superseded(list(unique.values()))
         live = [alert for key, alert in unique.items() if key[:2] not in gone and is_warning(alert)]
         warnings: list[_Warning] = []
         by_key: dict[tuple[object, ...], list[_Warning]] = {}
         skipped = 0
+        numbered: dict[tuple[str, str], int] = {}  # the warnings of one identifier are numbered across its documents: one id each
         for alert in live:
             skipped += sum(info.skipped_areas for info in alert.infos)
-            for variant, group in enumerate(group_translations(alert.infos)):
+            groups = group_translations(alert.infos)
+            first = numbered.get((alert.sender, alert.identifier), 0)
+            numbered[(alert.sender, alert.identifier)] = first + len(groups)
+            for variant, group in enumerate(groups, start=first):
                 if not is_in_force(alert, group, now):
                     continue
                 candidate = _Warning(alert, group, variant)

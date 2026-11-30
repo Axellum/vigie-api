@@ -192,6 +192,42 @@ CREDITS: dict[str, Credit] = {
             "ours",
         ),
         Credit(
+            "warnings_met_norway",
+            "MET Norway (Norwegian Meteorological Institute)",
+            "Source: MET Norway (Norwegian Meteorological Institute). Data from MET Norway, licensed under the Norwegian Licence for Open "
+            "Government Data (NLOD) 2.0 and Creative Commons BY 4.0 (https://creativecommons.org/licenses/by/4.0/)",
+            "ours",
+        ),
+        Credit(
+            "warnings_nve",
+            "NVE (Norwegian Water Resources and Energy Directorate)",
+            "Source: NVE (Norwegian Water Resources and Energy Directorate), varsom.no, licensed under the Norwegian Licence for Open "
+            "Government Data (NLOD) and Creative Commons BY 4.0 (https://creativecommons.org/licenses/by/4.0/)",
+            "ours",
+        ),
+        Credit(
+            "warnings_fmi",
+            "Finnish Meteorological Institute (FMI)",
+            "Source: Finnish Meteorological Institute (FMI). Copyright Finnish Meteorological Institute. Licensed under Creative Commons "
+            "BY 4.0 (https://creativecommons.org/licenses/by/4.0/)",
+            "ours",
+        ),
+        Credit(
+            "warnings_met_eireann",
+            "Met Éireann",
+            "Source: met.ie. Copyright Met Éireann. Published under the Met Éireann Custom Open Data Licence (CC BY 4.0, the warnings kept "
+            "up to date and their content unaltered). Met Éireann does not accept any liability whatsoever for any error or omission in "
+            "the data, their availability, or for any loss or damage arising from their use. The warnings are shown as issued; the "
+            "common level beside them is Vigie's",
+            "ours",
+        ),
+        Credit(
+            "warnings_dhmz",
+            "DHMZ (Croatian Meteorological and Hydrological Service)",
+            "Source: DHMZ (Državni hidrometeorološki zavod), Croatia, under the Open Licence of the Republic of Croatia",
+            "ours",
+        ),
+        Credit(
             "gem_faults",
             "GEM Global Active Faults Database",
             "Active faults: GEM Global Active Faults Database (Styron and Pagani, 2020, Earthquake Spectra, "

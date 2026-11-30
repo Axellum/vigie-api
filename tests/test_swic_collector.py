@@ -37,8 +37,8 @@ def test_every_recorded_index_is_read(name: str) -> None:
     if name == "index_jm_no_active.xml":
         # "There are no active watches, warnings or advisories": one entry, which links to the feed itself, so no CAP document.
         assert state.entries == 1 and state.items == ()
-    else:
-        assert len(state.items) == expected, name
+    else:  # a CAP document published as a feed (Croatia's DHMZ) holds its one alert
+        assert len(state.items) + len(state.alerts) == expected, name
     for item in state.items:
         assert item.link.startswith("http")
 
