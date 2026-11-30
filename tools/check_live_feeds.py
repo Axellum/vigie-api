@@ -114,6 +114,14 @@ from app.collectors.metservice import MetServiceCollector  # noqa: E402
 from app.collectors.nasa_gibs_imerg import NasaGibsImergCollector  # noqa: E402
 from app.collectors.ndbc import NdbcCollector  # noqa: E402
 from app.collectors.nhc import NHCCollector  # noqa: E402
+from app.collectors.nve_avalanche import (  # noqa: E402
+    NVE_PROBLEMS,
+    NVEAvalancheCollector,
+    get_nve_index,
+    norwegian_date,
+    parse_nve_warnings,
+    warnings_url,
+)
 from app.collectors.refmar import RefmarCollector  # noqa: E402
 from app.collectors.seismic import EMSCCollector, USGSCollector  # noqa: E402
 from app.collectors.space_weather import NOAASWPCCollector  # noqa: E402
@@ -736,6 +744,45 @@ async def check_euregio_avalanche(client: httpx.AsyncClient) -> Result:
     return Result("euregio_avalanche", "ok", f"{len(feed.bulletins)} bulletins parsed ({active} active now)")
 
 
+async def check_nve_avalanche(client: httpx.AsyncClient) -> Result:
+    """NVE (Varsom): the warnings of every region of Norway for today and tomorrow must parse, name exactly the regions of the bundled
+    outlines (else ``tools/build_nve_regions.py`` must be run again) and use only the problem types the table knows. No assessed
+    warning is a valid answer (off-season: every region answers danger level 0)."""
+    collector = NVEAvalancheCollector()
+    now_utc = datetime.fromtimestamp(clock.wall(), tz=timezone.utc)
+    resp = await collector._get(client, warnings_url(norwegian_date(now_utc)), headers={"Accept": "application/json"})
+    resp.raise_for_status()
+    payload = resp.json()
+    feed = parse_nve_warnings(payload, now_utc)
+    if not feed.regions_in_answer:
+        return Result("nve_avalanche", "FAIL", "the answer names no region")
+    bundled = {f"NO-{number}" for number in get_nve_index().ids()}
+    unknown, missing = sorted(feed.regions_in_answer - bundled), sorted(bundled - feed.regions_in_answer)
+    if unknown or missing:
+        return Result(
+            "nve_avalanche",
+            "FAIL",
+            f"the regions changed (not in the outlines: {', '.join(unknown) or 'none'}; not in the answer: {', '.join(missing) or 'none'}): "
+            "run tools/build_nve_regions.py",
+        )
+    types = {
+        problem.get("AvalancheProblemTypeId")
+        for item in payload
+        if isinstance(item, dict) and item.get("RegId")
+        for problem in (item.get("AvalancheProblems") or [])
+        if isinstance(problem, dict)
+    }
+    strange = sorted(str(t) for t in types if t not in NVE_PROBLEMS and t != 0)
+    if strange:
+        return Result("nve_avalanche", "FAIL", f"problem types the table does not know: {', '.join(strange)}")
+    if not feed.bulletins:
+        return Result("nve_avalanche", "empty", f"{len(feed.regions_in_answer)} regions, no assessed warning (off-season)")
+    active = sum(1 for b in feed.bulletins if is_bulletin_active(b, now_utc))
+    return Result(
+        "nve_avalanche", "ok", f"{len(feed.bulletins)} warnings parsed for {len(feed.regions_in_answer)} regions ({active} active now)"
+    )
+
+
 async def check_meteofrance_lightning(client: httpx.AsyncClient) -> Result:
     """Météo-France AROME: one hour of the lightning forecast over France, from the newest run served (up to three requests: a run
     not out yet answers 404). The API needs a key: without ``VIGIE_METEOFRANCE_API_KEY`` nothing is asked."""
@@ -1216,6 +1263,7 @@ CHECKS: dict[str, Check] = {
     "vigieau": check_vigieau,
     "slf_avalanche": check_slf_avalanche,
     "euregio_avalanche": check_euregio_avalanche,
+    "nve_avalanche": check_nve_avalanche,
     "meteofrance_lightning": check_meteofrance_lightning,
     "meteofrance_snow_model": check_meteofrance_snow_model,
     "meteofrance_nivo": check_meteofrance_nivo,

@@ -257,7 +257,23 @@ def good_answers() -> dict[str, Callable[[httpx.Request], httpx.Response]]:
         **travel_samples.hosts(),
         "www.ecdc.europa.eu": health_samples.host,
     }
+    answers["api01.nve.no"] = nve_host(
+        lambda r: httpx.Response(200, content=gzip.decompress((AVALANCHE_FIXTURES / "nve_warnings_en_2026-03-10.json.gz").read_bytes())),
+        answers["api01.nve.no"],
+    )
     return {**answers, **station_samples.hosts(answers)}  # a network that shares a host answers under its own path only
+
+
+def nve_host(
+    avalanche: Callable[[httpx.Request], httpx.Response], cap: Callable[[httpx.Request], httpx.Response] | None = None
+) -> Callable[[httpx.Request], httpx.Response]:
+    """NVE's host serves the avalanche API and the CAP documents of its warnings: each under its own path."""
+    cap = cap or good_answers()["api01.nve.no"]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return avalanche(request) if "/forecast/avalanche/" in request.url.path else cap(request)
+
+    return handler
 
 
 ECMWF_HOST = "ecmwf-forecasts.s3.eu-central-1.amazonaws.com"
@@ -515,6 +531,7 @@ async def test_a_changed_format_is_a_failure_for_each_kind_of_source() -> None:
             "api.vigieau.gouv.fr": lambda r: httpx.Response(200, json={"unexpected": "format"}),
             "aws.slf.ch": lambda r: httpx.Response(200, json={"unexpected": "format"}),
             "static.avalanche.report": lambda r: httpx.Response(200, json={"unexpected": "format"}),
+            "api01.nve.no": nve_host(lambda r: httpx.Response(200, json={"unexpected": "format"})),
             "www.tsunami.gov": lambda r: httpx.Response(200, text="<html><body>maintenance</body></html>"),
             "www.nhc.noaa.gov": lambda r: httpx.Response(200, json={"error": "maintenance"}),
             "services.data.shom.fr": lambda r: httpx.Response(200, json={"error": "maintenance"}),
@@ -550,6 +567,7 @@ async def test_a_changed_format_is_a_failure_for_each_kind_of_source() -> None:
         "vigieau",
         "slf_avalanche",
         "euregio_avalanche",
+        "nve_avalanche",
     }
 
 

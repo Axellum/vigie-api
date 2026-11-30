@@ -1,0 +1,2 @@
+<!-- section: Commercial use (for the paid app to come) -->
+| `nve_avalanche` | NVE (Norwegian Water Resources and Energy Directorate), avalanche warnings (Varsom) | **allowed** | NLOD, stated on the page of NVE's avalanche API, which allows any use, commercial included, with the credit NVE asks for ("Varsler fra Snøskredvarslingen i Norge og www.varsom.no"), a reference to the licence and the changes made said. | [1](https://api.nve.no/doc/snoeskredvarsel/), [2](https://data.norge.no/nlod/en/2.0) | 2026-11-30 |

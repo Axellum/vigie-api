@@ -139,6 +139,7 @@ def test_the_shapes_are_small_enough_to_live_in_the_repository() -> None:
         "geocodes-nuts.geojson.gz",
         "gem-active-faults.geojson.gz",
         "meteofrance-bra-massifs.geojson.gz",
+        "nve-avalanche-regions.geojson.gz",
         "provinces-tr.geojson.gz",
     }
     # The shapes the warnings are localized with: every country of Natural Earth, 244 borders (it was 135 for the countries with a source,
@@ -148,6 +149,8 @@ def test_the_shapes_are_small_enough_to_live_in_the_repository() -> None:
     assert sizes["gem-active-faults.geojson.gz"] < 300 * 1024, sizes
     # The 81 provinces of Turkey of the unofficial pre-alert pilot (ADR 0011): about 30 KiB.
     assert sizes["provinces-tr.geojson.gz"] < 64 * 1024, sizes
+    # The 46 avalanche forecast regions of NVE (Norway and Svalbard): about 16 KiB.
+    assert sizes["nve-avalanche-regions.geojson.gz"] < 32 * 1024, sizes
 
 
 def test_a_point_belongs_to_the_one_region_it_lies_in() -> None:

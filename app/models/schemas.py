@@ -811,8 +811,9 @@ class PointResponse(BaseModel):
     )
     avalanche: Optional[AvalancheStatus] = Field(
         default=None,
-        description="CAAML v6 avalanche bulletin summary (SLF CC BY 4.0 for `CH`/`LI`, Avalanche.report CC BY 4.0 DEED for Euregio "
-        "`AT-07`/`IT-32-BZ`/`IT-32-TN`); null outside verified coverage or when upstream is unavailable. Informative only: never "
+        description="Avalanche bulletin summary (SLF CC BY 4.0 for `CH`/`LI`, Avalanche.report CC BY 4.0 DEED for Euregio "
+        "`AT-07`/`IT-32-BZ`/`IT-32-TN`, Météo-France BRA Licence Ouverte 2.0 for the French massifs, NVE NLOD for Norway and "
+        "Svalbard); null outside verified coverage or when upstream is unavailable. Informative only: never "
         "part of `local_alert_level`",
     )
     short_term: Optional[ShortTerm] = Field(

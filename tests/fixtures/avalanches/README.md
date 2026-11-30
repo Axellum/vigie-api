@@ -21,3 +21,15 @@ Recorded on `2026-11-16` from the Météo-France `DPBRA/v1` API (Licence Ouverte
   "pas de situation prédominante", no aspect marked).
 
 Written by Météo-France with Paris wall-clock dates and CRLF line endings (converted to LF here, as everywhere in the repository).
+
+Recorded on `2026-11-30` from NVE's avalanche API (Norwegian Licence for Open Government Data, NLOD; "Varsler fra
+Snøskredvarslingen i Norge og www.varsom.no"), the answers kept whole and gzipped here:
+
+- `nve_warnings_en_2026-03-10.json.gz`:
+  `GET https://api01.nve.no/hydrology/forecast/avalanche/v6.3.2/api/Warning/All/2/2026-03-10/2026-03-11` (a past day of the
+  2025-2026 season: 92 entries, the 46 regions for both days; on 10 March the 24 "A" regions have a warning, 18 at level 2,
+  5 at level 3 and 1 at level 1, and the 22 "B" regions answer `RegId` 0 and level 0).
+- `nve_warnings_en_2026-11-30.json.gz`: the same call for `2026-11-30/2026-12-01`, before the season: the 92 entries all
+  answer `RegId` 0 and level 0.
+
+Written by NVE with Norwegian wall-clock dates and no zone; the English edition leaves some long texts in Norwegian.

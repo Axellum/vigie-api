@@ -33,6 +33,7 @@ from app.collectors.marine import OpenMeteoMarineCollector
 from app.collectors.meteoalarm import MeteoAlarmCapCollector, MeteoAlarmCollector
 from app.collectors.metservice import MetServiceCollector
 from app.collectors.nhc import NHCCollector
+from app.collectors.nve_avalanche import NVEAvalancheCollector
 from app.collectors.seismic import EMSCCollector, USGSCollector
 from app.collectors.space_weather import NOAASWPCCollector
 from app.collectors.tsunami import TsunamiCollector
@@ -176,6 +177,7 @@ def make_service(db_path: Path, **collectors: Any) -> AggregatorService:
         "vigieau": VigiEauCollector(http_client=down),
         "slf_avalanche": SLFAvalancheCollector(http_client=down),
         "euregio_avalanche": EuregioAvalancheCollector(http_client=down),
+        "nve_avalanche": NVEAvalancheCollector(http_client=down),
         "nhc": NHCCollector(http_client=down),
         "tsunami": TsunamiCollector(http_client=down),
     }

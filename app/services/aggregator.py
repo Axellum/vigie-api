@@ -130,6 +130,7 @@ from app.collectors.metservice import MetServiceCollector, metservice_enabled_fr
 from app.collectors.nasa_gibs_imerg import NasaGibsImergCollector, observed_rain_enabled
 from app.collectors.ndbc import NdbcCollector
 from app.collectors.nhc import NHCCollector
+from app.collectors.nve_avalanche import NVEAvalancheCollector
 from app.collectors.radar_half_hour import HORIZON_MINUTES as RADAR_HALF_HOUR_MINUTES
 from app.collectors.radar_half_hour import RadarHalfHourCollector
 from app.collectors.radar_half_hour import quarter_hour_amounts as half_hour_amounts
@@ -471,6 +472,7 @@ class AggregatorService:
         vigieau: Optional[VigiEauCollector] = None,
         slf_avalanche: Optional[SLFAvalancheCollector] = None,
         euregio_avalanche: Optional[EuregioAvalancheCollector] = None,
+        nve_avalanche: Optional[NVEAvalancheCollector] = None,
         nhc: Optional[NHCCollector] = None,
         tsunami: Optional[TsunamiCollector] = None,
         swic: Optional[SwicCollector] = None,
@@ -776,6 +778,8 @@ class AggregatorService:
         self.vigieau = vigieau or VigiEauCollector()
         self.slf_avalanche = slf_avalanche or SLFAvalancheCollector()
         self.euregio_avalanche = euregio_avalanche or EuregioAvalancheCollector()
+        # NVE's avalanche warnings for Norway: one request for every region, asked when a client asks for a point in one of them.
+        self.nve_avalanche = nve_avalanche or NVEAvalancheCollector()
         self.nhc = nhc or NHCCollector()
         self.tsunami = tsunami or TsunamiCollector()
         self.swic = swic or SwicCollector()
@@ -994,6 +998,7 @@ class AggregatorService:
             self.vigieau,
             self.slf_avalanche,
             self.euregio_avalanche,
+            self.nve_avalanche,
             self.nhc,
             self.tsunami,
             self.swic,
@@ -1684,11 +1689,12 @@ class AggregatorService:
         return await self.meteofrance_ensemble.probabilities(lat, lon)
 
     def is_in_avalanche_coverage(self, lat: float, lon: float) -> bool:
-        """Return ``True`` offline when ``(lat, lon)`` lies inside SLF (CH/LI), Euregio (AT-07/IT-32-BZ/IT-32-TN) or Météo-France BRA coverage."""
+        """Return ``True`` offline when ``(lat, lon)`` lies inside SLF (CH/LI), Euregio (AT-07/IT-32-BZ/IT-32-TN), Météo-France BRA or NVE coverage."""
         source, _ = resolve_avalanche_coverage(
             lat,
             lon,
             euregio_index=self.euregio_avalanche.region_index,
+            nve_index=self.nve_avalanche.region_index,
             countries=self.vigilances.countries,
         )
         return source is not None
@@ -1699,6 +1705,7 @@ class AggregatorService:
             lat,
             lon,
             euregio_index=self.euregio_avalanche.region_index,
+            nve_index=self.nve_avalanche.region_index,
             countries=self.vigilances.countries,
         )
         if source is None:
@@ -1740,6 +1747,19 @@ class AggregatorService:
                 region_id=primary.region_id,
                 region_name=primary.name,
             )
+        if source == "nve_avalanche":
+            if primary is None:
+                return None
+            nve = await _or_none(self.nve_avalanche.fetch_feed())
+            if nve is None or (nve.value.regions_in_answer and primary.region_id not in nve.value.regions_in_answer):
+                return None  # no answer, or an answer that does not know the region: nothing is claimed
+            return summarize_point_avalanche(
+                source="nve_avalanche",
+                active_bulletins=[b for b in nve.value.match_region(primary.region_id) if is_bulletin_active(b, now_utc)],
+                stale=nve.stale,
+                region_id=primary.region_id,
+                region_name=primary.name,
+            )
         fetched = await _or_none(self.euregio_avalanche.fetch_feed())
         if fetched is None:
             return None
@@ -1758,7 +1778,7 @@ class AggregatorService:
         *,
         lat: float,
         lon: float,
-        source: Optional[Literal["slf", "euregio", "meteofrance"]] = None,
+        source: Optional[Literal["slf", "euregio", "meteofrance", "nve"]] = None,
         include_expired: bool = False,
     ) -> AvalancheResponse:
         """Return the detailed avalanche bulletins at ``lat, lon`` for verified open-data coverage."""
@@ -1767,6 +1787,7 @@ class AggregatorService:
             lat,
             lon,
             euregio_index=self.euregio_avalanche.region_index,
+            nve_index=self.nve_avalanche.region_index,
             countries=self.vigilances.countries,
             preferred_source=source,
         )
@@ -1779,8 +1800,8 @@ class AggregatorService:
                 status="outside_coverage",
                 covered_by=None,
                 note=(
-                    "Point lies outside verified avalanche bulletin coverage "
-                    "(SLF Switzerland/Liechtenstein, Avalanche.report Euregio Tirol/Südtirol/Trentino and Météo-France BRA massifs)."
+                    "Point lies outside verified avalanche bulletin coverage (SLF Switzerland/Liechtenstein, Avalanche.report Euregio "
+                    "Tirol/Südtirol/Trentino, Météo-France BRA massifs and NVE forecast regions of Norway)."
                 ),
                 bulletins=[],
                 stale=False,
@@ -1844,6 +1865,9 @@ class AggregatorService:
         if chosen == "meteofrance_bra":
             return await self._get_bra_avalanches(regions, query=query, now_utc=now_utc, include_expired=include_expired)
 
+        if chosen == "nve_avalanche":
+            return await self._get_nve_avalanches(regions, query=query, now_utc=now_utc, include_expired=include_expired)
+
         try:
             fetched = await self.euregio_avalanche.fetch_feed(allow_stale_on_error=True)
         except Exception as exc:
@@ -1885,6 +1909,83 @@ class AggregatorService:
             bulletins=returned,
             stale=fetched.stale,
             attribution=SOURCE_LINKS["euregio_avalanche"][1],
+        )
+
+    async def _get_nve_avalanches(
+        self,
+        regions: list[AvalancheRegion],
+        *,
+        query: AvalancheQuery,
+        now_utc: datetime,
+        include_expired: bool,
+    ) -> AvalancheResponse:
+        """The NVE warning of the forecast region holding the point (one request for every region of Norway, cached 30 minutes)."""
+        primary = regions[0]
+        region = primary.name or primary.region_id
+        try:
+            fetched = await self.nve_avalanche.fetch_feed(allow_stale_on_error=True)
+        except Exception as exc:
+            raise CollectorUnavailableError(f"NVE avalanche warnings are unavailable: {exc}") from exc
+        feed = fetched.value
+        if feed.regions_in_answer and primary.region_id not in feed.regions_in_answer:
+            # NVE answered for its regions but not for this one: the outlines bundled here are older than NVE's regions.
+            return AvalancheResponse(
+                version=__version__,
+                server_utc=now_utc,
+                query=query,
+                status="unavailable",
+                covered_by="nve_avalanche",
+                note=(
+                    f"Point lies in NVE forecast region {region} of the outlines of this instance, but NVE's answer names no such region: "
+                    "the outlines may be out of date."
+                ),
+                region_id=primary.region_id,
+                region_name=primary.name,
+                bulletins=[],
+                stale=fetched.stale,
+                attribution=None,
+            )
+        matched = refresh_expiry_flags(feed.match_region(primary.region_id), now_utc)
+        active = [b for b in matched if is_bulletin_active(b, now_utc)]
+        expired = [b for b in matched if b.is_expired]
+        # The warning of the next day, once written, is not in force yet: it is not served.
+        returned = active + expired if include_expired else active
+        summary = summarize_point_avalanche(
+            source="nve_avalanche",
+            active_bulletins=active,
+            stale=fetched.stale,
+            region_id=primary.region_id,
+            region_name=primary.name,
+        )
+        if active:
+            note = f"{len(active)} active NVE avalanche warning(s) for forecast region {region}."
+        elif expired:
+            latest_end = max((b.valid_until for b in expired if b.valid_until is not None), default=None)
+            note = (
+                f"Point lies in NVE forecast region {region}; its latest warning expired at "
+                f"{latest_end.isoformat() if latest_end else 'unknown'}."
+            )
+        else:
+            kind = self.nve_avalanche.region_index.kind_of(primary.region_id)
+            note = (
+                f"Point lies in NVE forecast region {region}"
+                + (f" (a type {kind} region)" if kind else "")
+                + "; NVE publishes no assessed warning for it right now (its answer gives danger level 0, not assessed)."
+            )
+        return AvalancheResponse(
+            version=__version__,
+            server_utc=now_utc,
+            query=query,
+            status=summary.status,
+            covered_by="nve_avalanche",
+            note=note,
+            region_id=primary.region_id,
+            region_name=primary.name,
+            max_danger_level=summary.max_danger_level,
+            max_danger_label=summary.max_danger_label,
+            bulletins=returned,
+            stale=fetched.stale,
+            attribution=SOURCE_LINKS["nve_avalanche"][1],
         )
 
     async def _get_bra_avalanches(

@@ -1,4 +1,4 @@
-"""Pydantic models for avalanche bulletins (CAAML v6 from SLF Switzerland/Liechtenstein and EAWS Euregio; Météo-France BRA)."""
+"""Pydantic models for avalanche bulletins (CAAML v6 from SLF Switzerland/Liechtenstein and EAWS Euregio; Météo-France BRA; NVE Norway)."""
 from __future__ import annotations
 
 from datetime import datetime
@@ -16,7 +16,7 @@ EAWS_DANGER_LEVELS: dict[str, int] = {
 }
 EAWS_DANGER_LABELS: dict[int, str] = {level: label for label, level in EAWS_DANGER_LEVELS.items()}
 
-AvalancheSourceId = Literal["slf_avalanche", "euregio_avalanche", "meteofrance_bra"]
+AvalancheSourceId = Literal["slf_avalanche", "euregio_avalanche", "meteofrance_bra", "nve_avalanche"]
 AvalancheFeedStatus = Literal["active", "confirmed_none", "outside_coverage", "unavailable"]
 
 
@@ -60,7 +60,8 @@ class AvalancheProblem(BaseModel):
         ...,
         description="EAWS avalanche problem type (`new_snow`, `wind_slab`, `persistent_weak_layers`, `wet_snow`, `gliding_snow`, `favourable_situation`). "
         "For `meteofrance_bra` it is derived from the code of the typical avalanche situation (`SitAvalTyp`): codes 1, 2 and 4 were checked against live "
-        "bulletins, 3 and 5 follow the EAWS order and are not confirmed.",
+        "bulletins, 3 and 5 follow the EAWS order and are not confirmed. For `nve_avalanche` it is derived from NVE's `AvalancheProblemTypeId` "
+        "(new snow 3 and 7, wind-drifted snow 10, persistent weak layer 30, wet snow 5 and 45, glide avalanches 50).",
     )
     danger_rating_value: Optional[str] = Field(default=None, description="Problem-specific CAAML danger value when provided.")
     danger_level: Optional[int] = Field(default=None, ge=1, le=5, description="Numeric danger level 1..5 for this problem, if any.")
@@ -78,7 +79,11 @@ class AvalancheProblem(BaseModel):
 class AvalancheRegion(BaseModel):
     """EAWS micro-region referenced by a CAAML v6 bulletin."""
 
-    region_id: str = Field(..., description="Official EAWS/national micro-region identifier (e.g. `CH-6111`, `AT-07-14`).")
+    region_id: str = Field(
+        ...,
+        description="Official EAWS/national micro-region identifier (e.g. `CH-6111`, `AT-07-14`); `FR-BRA-<massif code>` for Météo-France and "
+        "`NO-<region id>` for NVE (the prefix is Vigie's, the number the provider's).",
+    )
     name: Optional[str] = Field(default=None, description="Official micro-region name from the bulletin or EAWS shapefile.")
 
 
@@ -95,8 +100,11 @@ class AvalancheTendency(BaseModel):
 class AvalancheBulletin(BaseModel):
     """Normalized CAAML v6 avalanche bulletin covering a query point or region."""
 
-    bulletin_id: str = Field(..., description="Official provider bulletin UUID/identifier (`FR-BRA-<massif code>-<date>` for Météo-France, built by Vigie).")
-    source: AvalancheSourceId = Field(..., description="Collector key (`slf_avalanche`, `euregio_avalanche` or `meteofrance_bra`).")
+    bulletin_id: str = Field(
+        ...,
+        description="Official provider bulletin UUID/identifier (`FR-BRA-<massif code>-<date>` for Météo-France, built by Vigie; NVE's `RegId` for NVE).",
+    )
+    source: AvalancheSourceId = Field(..., description="Collector key (`slf_avalanche`, `euregio_avalanche`, `meteofrance_bra` or `nve_avalanche`).")
     lang: Optional[str] = Field(default=None, description="Bulletin language (`en`).")
     publication_time: Optional[datetime] = Field(default=None, description="Publication timestamp (UTC).")
     valid_from: Optional[datetime] = Field(default=None, description="Bulletin validity start (UTC).")
@@ -114,6 +122,15 @@ class AvalancheBulletin(BaseModel):
     snowpack_highlights: Optional[str] = Field(default=None)
     snowpack_comment: Optional[str] = Field(default=None)
     tendency: list[AvalancheTendency] = Field(default_factory=list)
+    advice: list[str] = Field(
+        default_factory=list,
+        description="Provider verbatim pieces of advice for travel in avalanche terrain, in the provider's order (NVE gives them; the other sources none).",
+    )
+    mountain_weather: list[str] = Field(
+        default_factory=list,
+        description="Provider verbatim sentences of the mountain weather that goes with the bulletin, in the provider's order (NVE gives them; "
+        "the other sources none).",
+    )
     bulletin_url: Optional[str] = Field(default=None, description="Official public bulletin page URL.")
     attribution: str = Field(..., description="Required attribution line and licence for this bulletin.")
 
@@ -130,8 +147,10 @@ class AvalancheStatus(BaseModel):
         "`confirmed_none` when the point lies in a covered territory with no currently active bulletin "
         "(off-season, expired feed, or uncovered summer day).",
     )
-    covered_by: AvalancheSourceId = Field(..., description="Authoritative CAAML provider matched for this coordinate.")
-    region_id: Optional[str] = Field(default=None, description="Matched EAWS/SLF micro-region identifier or `FR-BRA-<massif code>`, when resolved.")
+    covered_by: AvalancheSourceId = Field(..., description="Authoritative bulletin provider matched for this coordinate.")
+    region_id: Optional[str] = Field(
+        default=None, description="Matched EAWS/SLF micro-region identifier, `FR-BRA-<massif code>` or `NO-<NVE region id>`, when resolved."
+    )
     region_name: Optional[str] = Field(default=None, description="Matched micro-region name, when resolved.")
     max_danger_level: Optional[int] = Field(default=None, ge=1, le=5, description="Highest danger level (1..5) in force, or null.")
     max_danger_label: Optional[str] = Field(
@@ -145,7 +164,7 @@ class AvalancheStatus(BaseModel):
     unscheduled: bool = Field(default=False, description="True if SLF marks the active bulletin as unscheduled.")
     bulletin_url: str = Field(..., description="Official public bulletin page URL.")
     stale: bool = Field(default=False, description="True when served from stale cache after an upstream error.")
-    attribution: str = Field(..., description="Required provider attribution and CC BY 4.0 licence.")
+    attribution: str = Field(..., description="Required provider attribution and licence.")
 
 
 class AvalancheResponse(BaseModel):
@@ -157,10 +176,14 @@ class AvalancheResponse(BaseModel):
     status: AvalancheFeedStatus = Field(
         ...,
         description="`active` (current bulletin in force), `confirmed_none` (in coverage, no active bulletin right now), "
-        "`outside_coverage` (outside SLF CH/LI, Euregio AT-07/IT-32-BZ/IT-32-TN and the Météo-France BRA massifs), or `unavailable` "
-        "(upstream error without cache, or `meteofrance_bra` covers the point but this instance has no Météo-France key).",
+        "`outside_coverage` (outside SLF CH/LI, Euregio AT-07/IT-32-BZ/IT-32-TN, the Météo-France BRA massifs and the NVE forecast regions of "
+        "Norway), or `unavailable` (upstream error without cache, `meteofrance_bra` covers the point but this instance has no Météo-France key, "
+        "or NVE's answer has no entry for the region of the point).",
     )
-    covered_by: Optional[AvalancheSourceId] = Field(default=None, description="Provider that covers the point (`slf_avalanche`, `euregio_avalanche` or `meteofrance_bra`).")
+    covered_by: Optional[AvalancheSourceId] = Field(
+        default=None,
+        description="Provider that covers the point (`slf_avalanche`, `euregio_avalanche`, `meteofrance_bra` or `nve_avalanche`).",
+    )
     note: str = Field(..., description="Explicit explanation of validity, off-season status, or coverage boundary.")
     region_id: Optional[str] = Field(default=None, description="Matched micro-region ID, when resolved.")
     region_name: Optional[str] = Field(default=None, description="Matched micro-region name, when resolved.")

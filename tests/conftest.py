@@ -243,6 +243,19 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[World]:
     )
     monkeypatch.setattr(aggregator.slf_avalanche, "fetch_feed", AsyncMock(return_value=_slf_feed))
     monkeypatch.setattr(aggregator.euregio_avalanche, "fetch_feed", AsyncMock(return_value=_eur_feed))
+    import gzip as _gzip
+
+    from app.collectors.nve_avalanche import parse_nve_warnings as _parse_nve_warnings
+
+    _nve_feed = Fetched(
+        _parse_nve_warnings(
+            _json.loads(
+                _gzip.decompress((Path(__file__).resolve().parent / "fixtures" / "avalanches" / "nve_warnings_en_2026-11-30.json.gz").read_bytes())
+            ),
+            _now_utc,
+        )
+    )
+    monkeypatch.setattr(aggregator.nve_avalanche, "fetch_feed", AsyncMock(return_value=_nve_feed))
 
     _vigieau_paris = Fetched(
         parse_zones_v2_payload(

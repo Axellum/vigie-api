@@ -43,6 +43,7 @@ from app.collectors.marine import OpenMeteoMarineCollector
 from app.collectors.meteoalarm import MeteoAlarmCapCollector, MeteoAlarmCollector
 from app.collectors.metservice import MetServiceCollector
 from app.collectors.nhc import NHCCollector
+from app.collectors.nve_avalanche import NVEAvalancheCollector
 from app.collectors.seismic import EMSCCollector, USGSCollector
 from app.collectors.space_weather import NOAASWPCCollector
 from app.collectors.swic import SwicCollector
@@ -228,6 +229,8 @@ def source_of(request: httpx.Request) -> Optional[str]:
         return "meteoalarm_cap" if request.url.path.startswith("/api/v1/warnings/") else "meteoalarm_atom"
     if request.url.host == "public-api.meteofrance.fr" and "/DPBRA/" in request.url.path:
         return "meteofrance_bra"  # the other Météo-France APIs on this host are not simulated
+    if request.url.host == "api01.nve.no" and "/forecast/avalanche/" in request.url.path:
+        return "nve_avalanche"
     return HOST_TO_SOURCE.get(request.url.host)
 
 
@@ -434,6 +437,8 @@ class Upstream:
             return httpx.Response(200, content=(FIXTURES / "avalanches" / "slf_caaml_en.geojson").read_bytes())
         if source == "euregio_avalanche":
             return httpx.Response(200, content=(FIXTURES / "avalanches" / "euregio_caaml_en.json").read_bytes())
+        if source == "nve_avalanche":
+            return httpx.Response(200, content=gzip.decompress((FIXTURES / "avalanches" / "nve_warnings_en_2026-11-30.json.gz").read_bytes()))
         if source == "meteofrance_bra":
             names = {"3": "meteofrance_bra_mont_blanc.xml", "66": "meteofrance_bra_haute_bigorre.xml"}
             name = names.get(request.url.params.get("id-massif", ""))
@@ -652,6 +657,7 @@ class Simulation:
             vigieau=VigiEauCollector(http_client=http),
             slf_avalanche=SLFAvalancheCollector(http_client=http),
             euregio_avalanche=EuregioAvalancheCollector(http_client=http),
+            nve_avalanche=NVEAvalancheCollector(http_client=http),
             nhc=NHCCollector(http_client=http),
             tsunami=TsunamiCollector(http_client=http),
             swic=SwicCollector(http_client=http),

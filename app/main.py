@@ -84,7 +84,7 @@ Endpoints:
 - ``GET    /v1/drought``           : French drought restriction zones, decrees and water-usage rules (VigiEau, Licence Ouverte 2.0) for a position (``lat, lon``) or commune INSEE code.
 - ``GET    /v1/drought/departments``: French departmental maximum drought levels (101 departments) from VigiEau.
 - ``GET    /v1/pollens``           : European pollen concentrations and 4-day daily peaks (CAMS Europe via Open-Meteo Air Quality); ``outside_coverage`` outside Europe with zero upstream calls.
-- ``GET    /v1/avalanches``        : Official avalanche bulletins (SLF Switzerland/Liechtenstein, Avalanche.report Euregio Tirol/Südtirol/Trentino, Météo-France BRA for the French massifs) for a position (``lat, lon``).
+- ``GET    /v1/avalanches``        : Official avalanche bulletins (SLF Switzerland/Liechtenstein, Avalanche.report Euregio Tirol/Südtirol/Trentino, Météo-France BRA for the French massifs, NVE for Norway) for a position (``lat, lon``).
 - ``GET    /v1/pollen-index``      : The pollen index of the commune of a position in metropolitan France and Corsica (Atmo France / AASQA): six levels per taxon, today and the next days.
 - ``GET    /v1/soil-moisture``     : The moisture of the soil at a position in metropolitan France (Météo-France SIM2, 8 km): the soil wetness index and its standardized index over 10 days.
 - ``GET    /v1/sargassum/gases``   : The daily bulletin of the gases (H2S, NH3) of the sargassum stranded on the shore of Martinique (Madininair), the sites nearest a position first.
@@ -2580,8 +2580,10 @@ AVALANCHE_DESCRIPTION = (
     "(`slf_avalanche`, WSL Institute for Snow and Avalanche Research SLF, CC BY 4.0), Euregio Tirol / Südtirol / Trentino "
     "(`euregio_avalanche`, Avalanche.report, CC BY 4.0 DEED with CC0 1.0 EAWS micro-region boundaries) and the French massifs "
     "(Alps, Corsica, Pyrenees: `meteofrance_bra`, Météo-France bulletins d'estimation du risque d'avalanche, Licence Ouverte 2.0; "
-    "the bulletin is in French, and it is read only on an instance with a Météo-France key: without one `status` is `unavailable`). "
-    "The source is chosen offline in this order: SLF, Euregio, Météo-France. Coordinates outside verified coverage return "
+    "the bulletin is in French, and it is read only on an instance with a Météo-France key: without one `status` is `unavailable`) "
+    "and Norway with Svalbard (`nve_avalanche`, the Norwegian Avalanche Warning Service of NVE, varsom.no, NLOD; the English edition, "
+    "where some long texts stay in Norwegian as NVE wrote them). "
+    "The source is chosen offline in this order: SLF, Euregio, Météo-France, NVE. Coordinates outside verified coverage return "
     "`status: outside_coverage` with zero upstream calls. "
     "Expired/off-season bulletins are excluded by default (`status: confirmed_none`) unless `include_expired=true`."
 )
@@ -2597,16 +2599,16 @@ AVALANCHE_DESCRIPTION = (
 async def get_avalanches(
     lat: float = Query(..., ge=-90.0, le=90.0, description="WGS84 latitude"),
     lon: float = Query(..., ge=-180.0, le=180.0, description="WGS84 longitude"),
-    source: Optional[Literal["slf", "euregio", "meteofrance"]] = Query(
+    source: Optional[Literal["slf", "euregio", "meteofrance", "nve"]] = Query(
         default=None,
-        description="Optional feed override (`slf`, `euregio` or `meteofrance`); defaults to automatic offline spatial match.",
+        description="Optional feed override (`slf`, `euregio`, `meteofrance` or `nve`); defaults to automatic offline spatial match.",
     ),
     include_expired: bool = Query(
         default=False,
         description="Include expired or off-season bulletins in `bulletins` (never promoted into `max_danger_level`).",
     ),
 ) -> AvalancheResponse:
-    """Official avalanche bulletins (SLF CH/LI, Avalanche.report Euregio, Météo-France BRA) for a GPS point."""
+    """Official avalanche bulletins (SLF CH/LI, Avalanche.report Euregio, Météo-France BRA, NVE Norway) for a GPS point."""
     try:
         return await aggregator.get_avalanches(
             lat=lat,
