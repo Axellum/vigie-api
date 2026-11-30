@@ -172,6 +172,7 @@ from app.models.events import EventsResponse, FamiliesResponse
 from app.models.fires import FiresCollection, FiresGrid
 from app.models.forecast import HazardForecast
 from app.models.forest_fire import ForestFireResponse
+from app.models.gust_hail_soon import GUST_HAIL_SOON_MAX, GustHailSoonResponse
 from app.models.place_risks import PlaceRisksResponse
 from app.models.places import WatchedPoint, WatchedPointUpsertRequest
 from app.models.pollen_index import PollenIndexResponse
@@ -235,6 +236,7 @@ from app.services import (
     beaches,
     buoys,
     cloud_field,
+    gust_hail_soon,
     official_tides,
     radar_france,
     rain_field,
@@ -1126,7 +1128,7 @@ async def get_point_weather_and_hazards(
 
 
 def _parse_places(values: list[str], maximum: int = POINTS_MAX) -> list[tuple[float, float]]:
-    """The ``at=lat,lon`` values of ``/v1/points`` and ``/v1/rain/soon``, checked: 1 to ``maximum`` WGS84 positions."""
+    """The ``at=lat,lon`` values of ``/v1/points``, ``/v1/rain/soon`` and ``/v1/gusts-hail/soon``, checked: 1 to ``maximum`` WGS84 positions."""
     if not 1 <= len(values) <= maximum:
         raise HTTPException(status_code=422, detail=f"Pass between 1 and {maximum} places (at=lat,lon), not {len(values)}")
     places: list[tuple[float, float]] = []
@@ -1174,6 +1176,25 @@ async def get_rain_soon(
     response.headers["Cache-Control"] = "no-store"
     return await rain_soon.build_rain_soon(
         _parse_places(at, RAIN_SOON_MAX), clock.wall(), aggregator.meteo_gateway, aggregator.radar_half_hour
+    )
+
+
+@app.get("/v1/gusts-hail/soon", response_model=GustHailSoonResponse, tags=["Weather"])
+async def get_gust_hail_soon(
+    response: Response,
+    at: list[str] = Query(
+        ...,
+        description=f"A place, as `lat,lon` in WGS84 decimal degrees; repeat the parameter for each place (1 to {GUST_HAIL_SOON_MAX})",
+    ),
+) -> GustHailSoonResponse:
+    """The strong gusts and the hail of the next hours at several places, for alerts such as "gusts of 85 km/h around 15:30" (ADR
+    0075): the 15-minute steps of Météo-France's AROME-PI model (metropolitan France and Corsica, up to 6 hours), read from the same
+    gateway and cache as `short_term` of `/v1/point`, with the strongest gust, the hail level (Météo-France's thresholds) and when they
+    come. No threshold of its own on the gusts: a client compares the steps with its own. A place elsewhere is `outside`; a covered
+    place that cannot be read now is `unknown`, never calm. A model forecast, not an official warning. **Not for safety.**"""
+    response.headers["Cache-Control"] = "no-store"
+    return await gust_hail_soon.build_gust_hail_soon(
+        _parse_places(at, GUST_HAIL_SOON_MAX), clock.wall(), aggregator.meteofrance_shortterm
     )
 
 

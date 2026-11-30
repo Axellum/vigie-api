@@ -248,12 +248,18 @@ class MeteoFranceShortTermCollector(BaseCollector[ShortTermRaw]):
         response.raise_for_status()
         return parse_gateway_shortterm(response.json())
 
-    async def short_term(self, lat: float, lon: float) -> Optional[ShortTerm]:
-        """The levels for the next hours at a point, or ``None`` (outside the map, gateway down, run too old, no step left)."""
+    async def raw_steps(self, lat: float, lon: float) -> Optional[ShortTermRaw]:
+        """The checked steps of the cell of a point, all of them (past ones too), or ``None`` when the gateway cannot give them now
+        (down, refused answer, budget used up). No step at all: the point is outside the model's map. Shared by ``short_term`` of
+        ``/v1/point`` and ``GET /v1/gusts-hail/soon`` (ADR 0075): same cells, same cache, same budget."""
         s_lat, s_lon = snap_to_grid(lat, lon, self.grid_deg)
         try:
-            raw = await self.fetch(f"shortterm:{coord_str(s_lat)},{coord_str(s_lon)}", lat=s_lat, lon=s_lon)
+            # An expired entry is fine: the steps are checked against the clock by the callers, a run too old leaves none.
+            return await self.fetch(f"shortterm:{coord_str(s_lat)},{coord_str(s_lon)}", lat=s_lat, lon=s_lon)
         except Exception:
             return None
-        # An expired entry is fine: the steps are checked against the clock, a run too old leaves none.
-        return summarize(raw, clock.wall())
+
+    async def short_term(self, lat: float, lon: float) -> Optional[ShortTerm]:
+        """The levels for the next hours at a point, or ``None`` (outside the map, gateway down, run too old, no step left)."""
+        raw = await self.raw_steps(lat, lon)
+        return None if raw is None else summarize(raw, clock.wall())
