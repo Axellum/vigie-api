@@ -246,6 +246,8 @@ def recorded(world: World, sim_clock: SimClock, monkeypatch: pytest.MonkeyPatch)
     monkeypatch.setattr(world.aggregator.vigicrues, "fetch_flow", AsyncMock(return_value=Fetched(samples.all_green_flow())))
     monkeypatch.setattr(world.aggregator.swic, "fetch_source", AsyncMock(side_effect=CollectorUnavailableError("not in this test")))
     monkeypatch.setattr(world.aggregator.smhi, "fetch_warnings", AsyncMock(side_effect=CollectorUnavailableError("not in this test")))
+    # GeoSphere unavailable, so MeteoAlarm stands in for Austria (a real call would be refused: no network in the tests).
+    monkeypatch.setattr(world.aggregator.geosphere, "fetch_warnings", AsyncMock(side_effect=CollectorUnavailableError("not in this test")))
     return world
 
 

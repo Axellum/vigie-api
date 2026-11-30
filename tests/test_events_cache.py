@@ -82,6 +82,8 @@ def upstream(world: World, sim_clock: SimClock, monkeypatch: pytest.MonkeyPatch)
     monkeypatch.setattr(aggregator.swic, "fetch_source", AsyncMock(side_effect=CollectorUnavailableError("not in this test")))
     # Sweden as MeteoAlarm recorded it: SMHI, unreachable here, would open its circuit for 60 s and the kept answer would expire with it
     monkeypatch.setattr(aggregator.smhi, "fetch_warnings", AsyncMock(side_effect=CollectorUnavailableError("not in this test")))
+    # Austria as MeteoAlarm recorded it, for the same reason: GeoSphere, unreachable here, would open its circuit too
+    monkeypatch.setattr(aggregator.geosphere, "fetch_warnings", AsyncMock(side_effect=CollectorUnavailableError("not in this test")))
     monkeypatch.setattr(aggregator, "events_answers", EventsAnswers())
     yield up
     reset()
