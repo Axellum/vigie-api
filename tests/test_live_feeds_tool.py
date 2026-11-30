@@ -162,6 +162,7 @@ REFMAR_FIXTURES = Path(__file__).resolve().parent / "fixtures" / "refmar"
 CANDHIS_FIXTURES = Path(__file__).resolve().parent / "fixtures" / "candhis"
 KNMI_FIXTURES = Path(__file__).resolve().parent / "fixtures" / "knmi"
 SMHI_FIXTURES = Path(__file__).resolve().parent / "fixtures" / "smhi"
+GEOSPHERE_FIXTURES = Path(__file__).resolve().parent / "fixtures" / "geosphere"
 NDBC_FIXTURES = Path(__file__).resolve().parent / "fixtures" / "ndbc"
 CANDHIS_KEY = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"  # made up, in the shape of a key (low entropy on purpose: the secret scan reads a key-like literal as a leak)
 
@@ -233,6 +234,7 @@ def good_answers() -> dict[str, Callable[[httpx.Request], httpx.Response]]:
         "api.weather.gc.ca": lambda r: httpx.Response(200, content=national.national_fixture("eccc", "weather_alerts_items.json")),
         "alerts.metservice.com": lambda r: httpx.Response(200, content=national.national_fixture("metservice", "rss_empty.xml")),
         "opendata-download-warnings.smhi.se": lambda r: httpx.Response(200, content=(SMHI_FIXTURES / "warning-2026-11-30.json").read_bytes()),
+        "warnungen.zamg.at": geosphere_host(),
         "www.vigicrues.gouv.fr": vigicrues_host(full_vigicrues_flow()),
         "api.vigieau.gouv.fr": lambda r: httpx.Response(
             200,
@@ -757,6 +759,25 @@ async def test_the_national_checks_describe_what_they_read() -> None:
     assert results["vigicrues_flow"].detail == "209 of 341 sections above green (187 yellow, 22 orange)"
 
 
+def geosphere_host(thunderstorms: Optional[dict[str, Any]] = None, wtype: int = 7) -> Callable[[httpx.Request], httpx.Response]:
+    """GeoSphere's Warn API as recorded on 2026-11-30 (tests/fixtures/geosphere); ``wtype`` changes the type of the warning."""
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        name = request.url.path.rsplit("/", 1)[-1]
+        if name == "getWarnstatus":
+            status = json.loads((GEOSPHERE_FIXTURES / "warnstatus-2026-11-30.json").read_text(encoding="utf-8"))
+            status["features"][0]["properties"]["wtype"] = wtype
+            return httpx.Response(200, json=status)
+        if name == "getGewitterAuto":
+            return httpx.Response(200, json=thunderstorms or {"type": "FeatureCollection", "features": []})
+        if name in ("getWarningsForCoords", "getRTConfig"):
+            prefix = "coords" if name == "getWarningsForCoords" else "rtconfig"
+            return httpx.Response(200, content=(GEOSPHERE_FIXTURES / f"{prefix}-{request.url.params['lang']}-2026-11-30.json").read_bytes())
+        return httpx.Response(404)
+
+    return answer
+
+
 def national_run(host: str, answer: Callable[[httpx.Request], httpx.Response], source: str) -> Any:
     return run({host: answer}, only=[source])
 
@@ -813,6 +834,18 @@ async def test_eccc_no_alert_is_empty_and_an_unknown_colour_or_status_is_a_failu
 async def test_eccc_a_removed_endpoint_is_a_failure() -> None:
     results = await national_run("api.weather.gc.ca", lambda r: httpx.Response(404), "eccc_alerts")
     assert results["eccc_alerts"].outcome == "FAIL" and "HTTP 404" in results["eccc_alerts"].detail
+
+
+@pytest.mark.asyncio
+async def test_geosphere_a_warning_is_read_whole_and_a_new_type_or_name_is_a_failure(monkeypatch: pytest.MonkeyPatch) -> None:
+    ok = (await national_run("warnungen.zamg.at", geosphere_host(), "geosphere_warnings"))["geosphere_warnings"]
+    assert ok.outcome == "ok" and ok.detail.startswith("1 warnings read with their outline and words")
+    quiet = {"type": "FeatureCollection", "features": []}
+    empty = (await national_run("warnungen.zamg.at", geosphere_host(quiet, wtype=8), "geosphere_warnings"))["geosphere_warnings"]
+    assert empty.outcome == "FAIL" and "8/1" in empty.detail  # a type the specification does not list
+    monkeypatch.setitem(tool.GEOSPHERE_EVENT_NAMES, 7, {"de": "Kälte", "en": "Cold"})
+    renamed = (await national_run("warnungen.zamg.at", geosphere_host(), "geosphere_warnings"))["geosphere_warnings"]
+    assert renamed.outcome == "FAIL" and "names of the types" in renamed.detail
 
 
 @pytest.mark.asyncio

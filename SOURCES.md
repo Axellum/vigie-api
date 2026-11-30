@@ -137,9 +137,9 @@ What this means today (observed on the feeds of 2026-10-20; a country with no wa
 examined, and a feed can change): the warnings of **France** (NUTS3), **Belgium** (NUTS2) and of the countries that
 give **polygons** (Andorra, Estonia, Israel, Norway, Slovenia, Sweden, Switzerland, Ukraine, and part of Iceland and
 the Netherlands) can be matched to a point, and so can those of **Germany** (the DWD gives the polygon of every
-district), **Canada** (ECCC, a polygon per forecast area) and **New Zealand** (MetService: a polygon when the CAP
-document has one, **not verified**), and the river sections of France (a line, within a radius). The warnings that name only
-`EMMA_ID` codes (Austria, Bosnia and Herzegovina, Czechia, Finland, Italy, Montenegro, Poland, Portugal, Slovakia,
+district), **Canada** (ECCC, a polygon per forecast area), **Austria** (GeoSphere Austria: the outlines of the
+municipalities) and **New Zealand** (MetService: a polygon when the CAP document has one, **not verified**), and the river sections of France (a line, within a radius). The warnings that name only
+`EMMA_ID` codes (Austria when MeteoAlarm stands in for GeoSphere, Bosnia and Herzegovina, Czechia, Finland, Italy, Montenegro, Poland, Portugal, Slovakia,
 Spain, and part of Croatia, Ireland, Iceland and the Netherlands) are listed by `country=` and are **not matched to a
 point**: the answer for a point says so in `coverage` (`warnings_not_matchable`), it does not say "no warning".
 Romania and Croatia name NUTS3 codes with no shape bundled.

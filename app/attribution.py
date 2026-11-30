@@ -202,6 +202,15 @@ CREDITS: dict[str, Credit] = {
             "ours",
         ),
         Credit(
+            "geosphere_warnings",
+            "GeoSphere Austria",
+            "Source: GeoSphere Austria, weather warnings (https://warnungen.zamg.at, dataset warnungen v1 of "
+            "https://data.hub.geosphere.at), licensed under Creative Commons BY 4.0 (https://creativecommons.org/licenses/by/4.0/); "
+            "municipality outlines by GeoSphere from Statistik Austria (data.statistik.gv.at). Converted to WGS 84 by Vigie; the "
+            "common level and phenomenon beside each warning are Vigie's",
+            "ours",
+        ),
+        Credit(
             "wmo_swic",
             "WMO Severe Weather Information Centre (national services)",
             "Warnings of a national meteorological service, from the registry of the WMO Severe Weather Information "
