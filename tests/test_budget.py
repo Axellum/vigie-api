@@ -158,6 +158,9 @@ def test_quotas_are_declared_in_one_place_with_their_source() -> None:
         "georisques",  # Géorisques API: 1,000 requests a minute per address (its page on data.gouv.fr)
         "meteoswiss_smn",  # SwissMetNet (ADR 0065): no published quota, a ceiling of our own (see budget.py)
         "dwd_stations",  # the DWD's station reports (ADR 0065): no published quota, a ceiling of our own (see budget.py)
+        "dmi_stations",  # DMI's observations (ADR 0065): no published quota, a ceiling of our own (see budget.py)
+        "geosphere_tawes",  # GeoSphere Austria's Data Hub (ADR 0065): 5 requests a second and 240 an hour (its request-limit page)
+        "fmi_stations",  # FMI's open data WFS (ADR 0065): 20,000 requests a day and 600 every 5 minutes (its WFS manual)
     }
     assert all(quota.source_url.startswith("https://") for quota in QUOTAS.values())
     assert len({id(QUOTAS[name]) for name in QUOTAS if name.startswith("open_meteo")}) == 1  # one shared quota

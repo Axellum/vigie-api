@@ -139,6 +139,26 @@ QUOTAS: dict[str, Quota] = {
     # The DWD's open data server publishes no number (https://opendata.dwd.de/README.txt, read 2026-11-30). A ceiling of ours:
     # the listing of the report folder every 10 minutes (144) and each new file once (201 on 2026-11-29), so 1,000 leaves room.
     "dwd_stations": Quota("dwd-opendata-reports", (Limit(DAY_S, 1000),), "https://github.com/Axellum/vigie-api/blob/main/SOURCES.md"),
+    # GeoSphere Austria's Data Hub: "5 requests per second and 240 requests per hour"
+    # (https://dataset.api.hub.geosphere.at/v1/docs/user-guide/request-limit.html, read 2026-11-30). This API asks the latest
+    # values of every TAWES station once every 10 minutes and their list once a day: 6 or 7 an hour.
+    "geosphere_tawes": Quota(
+        "geosphere-datahub",
+        (Limit(1, 5), Limit(3600, 240)),
+        "https://dataset.api.hub.geosphere.at/v1/docs/user-guide/request-limit.html",
+    ),
+    # DMI publishes no number: its fair use asks to avoid "unnecessary polling"
+    # (https://www.dmi.dk/friedata/dokumentation/terms-of-use, read 2026-11-30). A ceiling of ours: this API asks three
+    # parameters once every 10 minutes and the list of the stations once a day (433 requests a day), so 600 leaves room.
+    "dmi_stations": Quota("dmi-metobs", (Limit(DAY_S, 600),), "https://github.com/Axellum/vigie-api/blob/main/SOURCES.md"),
+    # FMI's download service: "20000 requests per day" and "600 requests per 5 minutes"
+    # (https://en.ilmatieteenlaitos.fi/open-data-manual-fmi-wfs-services, read 2026-11-30). This API asks one request every
+    # 10 minutes (144 a day).
+    "fmi_stations": Quota(
+        "fmi-opendata",
+        (Limit(300, 600), Limit(DAY_S, 20_000)),
+        "https://en.ilmatieteenlaitos.fi/open-data-manual-fmi-wfs-services",
+    ),
     "meteofrance_bra": Quota(
         "meteofrance-bra",
         (Limit(60, 50),),

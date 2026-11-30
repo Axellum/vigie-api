@@ -35,13 +35,35 @@ def _dwd(request: httpx.Request) -> httpx.Response:
     return httpx.Response(200, content=gzip.compress(body))
 
 
+def _geosphere(request: httpx.Request) -> httpx.Response:
+    name = "metadata.json" if request.url.path.endswith("/metadata") else "current.json"
+    return httpx.Response(200, content=(FIXTURES / "geosphere_tawes" / name).read_bytes())
+
+
+def _dmi(request: httpx.Request) -> httpx.Response:
+    if request.url.path.endswith("/station/items"):
+        name = "stations.json"
+    else:
+        name = f"{request.url.params['parameterId']}.json"
+    return httpx.Response(200, content=(FIXTURES / "dmi_stations" / name).read_bytes())
+
+
+def _fmi(request: httpx.Request) -> httpx.Response:
+    return httpx.Response(200, content=(FIXTURES / "fmi_stations" / "multipointcoverage.xml").read_bytes())
+
+
 # A host that a network shares with another source: the network's answers are under this path only.
 SHARED = {"opendata.dwd.de": (DWD_FOLDER, _dwd)}
 
 
 def hosts(others: Mapping[str, Handler]) -> dict[str, Handler]:
     """What each network answers when nothing changed; on a host shared with ``others``, the rest of the host is theirs."""
-    answers: dict[str, Handler] = {"data.geo.admin.ch": _meteoswiss}
+    answers: dict[str, Handler] = {
+        "data.geo.admin.ch": _meteoswiss,
+        "dataset.api.hub.geosphere.at": _geosphere,
+        "opendataapi.dmi.dk": _dmi,
+        "opendata.fmi.fi": _fmi,
+    }
     for host, (prefix, mine) in SHARED.items():
         theirs = others.get(host)
 
@@ -56,9 +78,12 @@ def hosts(others: Mapping[str, Handler]) -> dict[str, Handler]:
 
 def broken_hosts() -> dict[str, Handler]:
     """What each network answers when its format changed: a page of maintenance in place of its file."""
-    return {"data.geo.admin.ch": lambda r: httpx.Response(200, text="<html><body>maintenance</body></html>")}
+    def maintenance(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, text="<html><body>maintenance</body></html>")
+
+    return {host: maintenance for host in ("data.geo.admin.ch", "dataset.api.hub.geosphere.at", "opendataapi.dmi.dk", "opendata.fmi.fi")}
 
 
 # The checks that must fail when the format changed: those of broken_hosts(), and the DWD's reports, whose host the test of a
 # changed format already answers with a page of maintenance (for the DWD's warnings).
-BROKEN = {"meteoswiss_smn", "dwd_stations"}
+BROKEN = {"meteoswiss_smn", "dwd_stations", "geosphere_tawes", "dmi_stations", "fmi_stations"}

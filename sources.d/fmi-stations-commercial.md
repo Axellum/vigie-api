@@ -1,0 +1,2 @@
+<!-- section: Commercial use (for the paid app to come) -->
+| `fmi_stations` | Finnish Meteorological Institute (FMI), latest 10-minute observations | **allowed** | FMI's open data is under CC BY 4.0, which allows commercial use. The download service allows 20,000 requests a day and 600 every 5 minutes (one request every 10 minutes). | [1](https://en.ilmatieteenlaitos.fi/open-data-licence), [2](https://en.ilmatieteenlaitos.fi/open-data-manual-fmi-wfs-services) | 2026-11-30 |

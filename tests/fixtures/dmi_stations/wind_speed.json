@@ -1,0 +1,105 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "id": "07573dbb-ecc9-8d29-dfc5-552398220fb7",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -53.7294,
+     66.9514
+    ]
+   },
+   "properties": {
+    "parameterId": "wind_speed",
+    "created": "2026-11-30T10:00:26.394326Z",
+    "value": 4.63,
+    "observed": "2026-11-30T10:00:00Z",
+    "stationId": "04234"
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "ef81f82b-743a-0882-1391-f2c7438792b9",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.6454,
+     55.614
+    ]
+   },
+   "properties": {
+    "parameterId": "wind_speed",
+    "created": "2026-11-30T10:00:26.773629Z",
+    "value": 3.6,
+    "observed": "2026-11-30T10:00:00Z",
+    "stationId": "06180"
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "573b082d-bb24-3390-2341-dfc837f12a5e",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -6.7647,
+     62.0231
+    ]
+   },
+   "properties": {
+    "parameterId": "wind_speed",
+    "created": "2026-11-30T10:01:04.466984Z",
+    "value": 7.0,
+    "observed": "2026-11-30T10:00:00Z",
+    "stationId": "06011"
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "e7564fb1-e863-81e8-463a-c82e01732308",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     10.6316,
+     57.7364
+    ]
+   },
+   "properties": {
+    "parameterId": "wind_speed",
+    "created": "2026-11-30T10:01:32.569736Z",
+    "value": 8.36,
+    "observed": "2026-11-30T10:00:00Z",
+    "stationId": "06041"
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "cec9d8e0-f6ff-248b-8341-eac85084c0fc",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     14.7718,
+     55.2979
+    ]
+   },
+   "properties": {
+    "parameterId": "wind_speed",
+    "created": "2026-11-30T10:02:09.122618Z",
+    "value": 3.71,
+    "observed": "2026-11-30T10:00:00Z",
+    "stationId": "06193"
+   }
+  }
+ ],
+ "timeStamp": "2026-11-30T10:03:05Z",
+ "numberReturned": 5,
+ "links": [
+  {
+   "href": "https://opendataapi.dmi.dk/v2/metObs/collections/observation/items?period=latest-10-minutes&parameterId=wind_speed&limit=1000",
+   "rel": "self",
+   "type": "application/geo+json",
+   "title": "This document"
+  }
+ ]
+}
