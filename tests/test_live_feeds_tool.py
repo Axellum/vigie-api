@@ -18,7 +18,7 @@ import httpx
 import pytest
 
 from app.collectors.meteofrance_radar import TRANSPARENT_PNG
-from tests import firms_samples, health_samples, samples, storm_samples, swic_samples, travel_samples
+from tests import firms_samples, health_samples, samples, station_samples, storm_samples, swic_samples, travel_samples
 from tests import vigilance_samples as national
 from tests.helpers import SimClock
 from tests.test_dwd import archive, cap_document
@@ -255,6 +255,7 @@ def good_answers() -> dict[str, Callable[[httpx.Request], httpx.Response]]:
         **swic_samples.wmo_hosts(),
         **travel_samples.hosts(),
         "www.ecdc.europa.eu": health_samples.host,
+        **station_samples.hosts(),
     }
 
 
@@ -475,10 +476,11 @@ async def test_a_changed_format_is_a_failure_for_each_kind_of_source() -> None:
             "www.tsunami.gov": lambda r: httpx.Response(200, text="<html><body>maintenance</body></html>"),
             "www.nhc.noaa.gov": lambda r: httpx.Response(200, json={"error": "maintenance"}),
             "services.data.shom.fr": lambda r: httpx.Response(200, json={"error": "maintenance"}),
+            **station_samples.broken_hosts(),
         }
     )
     failed = {name for name, r in results.items() if r.outcome == "FAIL"}
-    assert failed == {
+    assert failed == station_samples.BROKEN | {
         "tsunami_warning_centers",
         "nhc_storms",
         "gdacs_global",

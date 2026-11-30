@@ -356,6 +356,13 @@ CREDITS: dict[str, Credit] = {
             "ours",
         ),
         Credit(
+            "meteoswiss_smn",
+            "MeteoSwiss (SwissMetNet), latest 10-minute observations",
+            "Source: MeteoSwiss, automatic weather stations SwissMetNet (https://opendatadocs.meteoswiss.ch, CC BY 4.0), latest "
+            "10-minute values; the age of each observation is calculated by Vigie",
+            "ours",
+        ),
+        Credit(
             "meteofrance_buoys",
             "Météo-France (DPObs), latest records of the moored buoys",
             "Source: Météo-France, observations des bouées (https://portail-api.meteofrance.fr/web/fr/api/DonneesPubliquesObservation), "

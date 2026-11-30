@@ -102,6 +102,7 @@ from app.collectors.meteofrance_lightning import (  # noqa: E402
 )
 from app.collectors.meteofrance_sim import MeteoFranceSimCollector  # noqa: E402
 from app.collectors.meteofrance_snow import MeteoFranceNivoCollector, MeteoFranceSnowModelCollector  # noqa: E402
+from app.collectors.meteoswiss_smn import MeteoSwissSmnCollector  # noqa: E402
 from app.collectors.metservice import COLOUR_PARAMETER as METSERVICE_COLOUR  # noqa: E402
 from app.collectors.metservice import EVENTS as METSERVICE_EVENTS  # noqa: E402
 from app.collectors.metservice import MetServiceCollector  # noqa: E402
@@ -111,6 +112,7 @@ from app.collectors.nhc import NHCCollector  # noqa: E402
 from app.collectors.refmar import RefmarCollector  # noqa: E402
 from app.collectors.seismic import EMSCCollector, USGSCollector  # noqa: E402
 from app.collectors.space_weather import NOAASWPCCollector  # noqa: E402
+from app.collectors.station_networks import StationNetworkCollector  # noqa: E402
 from app.collectors.surf import SurfForecastCollector  # noqa: E402
 from app.collectors.swic import SwicCollector  # noqa: E402
 from app.collectors.swic_registry import SwicRegistryCollector, bundled_registry  # noqa: E402
@@ -361,6 +363,21 @@ async def check_ndbc(client: httpx.AsyncClient) -> Result:
         raise ValueError("NDBC latest_obs.txt answered no station with a wave height")
     age = int(datetime.now(timezone.utc).timestamp() - max(r.measured_utc for r in latest.readings.values())) // 60
     return Result("noaa_ndbc", "ok", f"{len(latest.readings)} wave stations, the newest record {age} minutes old")
+
+
+async def _check_station_network(collector: StationNetworkCollector) -> Result:
+    """A network of another country's stations (ADR 0065): its stations with a wind, placed, and the age of the newest."""
+    latest = await collector.fetch_latest()
+    if not latest.readings:
+        raise ValueError(f"{collector.network.provider} answered no placed station with a 10-minute wind")
+    age = int(datetime.now(timezone.utc).timestamp() - max(r.measured_utc for r in latest.readings.values())) // 60
+    named = sum(1 for r in latest.readings.values() if r.name)
+    return Result(collector.provider_id, "ok", f"{len(latest.readings)} stations with a wind ({named} named), the newest {age} minutes old")
+
+
+async def check_meteoswiss_smn(client: httpx.AsyncClient) -> Result:
+    """MeteoSwiss SwissMetNet: the file of every station (VQHA80.csv) and the list of the stations."""
+    return await _check_station_network(MeteoSwissSmnCollector(http_client=client))
 
 
 async def check_surf(client: httpx.AsyncClient) -> Result:
@@ -1082,6 +1099,7 @@ CHECKS: dict[str, Check] = {
     "shom_refmar": check_refmar,
     "candhis_tr": check_candhis,
     "noaa_ndbc": check_ndbc,
+    "meteoswiss_smn": check_meteoswiss_smn,
     "open_meteo_flood": check_flood,
     "open_meteo_aqi": check_air_quality,
     "met_norway_fallback": check_met_norway,

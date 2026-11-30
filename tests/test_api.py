@@ -115,13 +115,14 @@ def test_health_and_providers(world: World) -> None:
     assert data["status"] == "ok"
     assert data["storage_journal_mode"] == "wal"
     assert {"waveshare-7b", "tab5"} <= set(data["supported_devices"])
-    assert data["providers_summary"]["total"] == 47  # 22, four SWPC products of the aurora, four travel ministries (Smartraveller is off by default), ECDC, the surf forecast, REFMAR tide gauges, NOAA NDBC buoys, VigiEau, SLF and Euregio avalanches, NASA GIBS IMERG observed rain, Météo-France's snow model and snow stations, Géorisques, Hub'Eau rivers and groundwater, Météo-France soil moisture, Atmo France pollen index, Madininair sargassum gases, the clouds of an eclipse (Open-Meteo Ensemble and Historical)
+    networks = len(world.aggregator.station_networks)  # the stations of other countries (ADR 0065), one source each
+    assert data["providers_summary"]["total"] == 47 + networks  # 22, four SWPC products of the aurora, four travel ministries (Smartraveller is off by default), ECDC, the surf forecast, REFMAR tide gauges, NOAA NDBC buoys, VigiEau, SLF and Euregio avalanches, NASA GIBS IMERG observed rain, Météo-France's snow model and snow stations, Géorisques, Hub'Eau rivers and groundwater, Météo-France soil moisture, Atmo France pollen index, Madininair sargassum gases, the clouds of an eclipse (Open-Meteo Ensemble and Historical)
     assert data["scheduler"]["running"] is False  # the scheduler is opt-in (VIGIE_SCHEDULER)
 
     providers = world.client.get("/v1/providers")
     assert providers.status_code == 200
     ids = {p["provider_id"] for p in providers.json()}
-    assert len(providers.json()) == 47
+    assert len(providers.json()) == 47 + len(world.aggregator.station_networks)
     assert "nasa_gibs_imerg" in ids
     assert "vigieau" in ids
     assert "slf_avalanche" in ids
