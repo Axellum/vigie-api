@@ -419,29 +419,37 @@ async def test_candhis_is_read_with_its_key_and_a_changed_format_is_a_failure(mo
 
 @pytest.mark.asyncio
 async def test_knmi_is_read_with_its_key_and_a_snapshot_without_heartbeat_is_a_failure(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The listing and the download address are SYNTHETIC (see tests/test_knmi.py); the snapshot is KNMI's, its time moved to now."""
+    """The listings and the download addresses are SYNTHETIC (see tests/test_knmi.py); the snapshots are KNMI's, their time moved."""
     monkeypatch.setenv("VIGIE_KNMI_API_KEY", CANDHIS_KEY)  # a made-up key of the same shape
     snapshot = json.loads((KNMI_FIXTURES / "public_warnings_2026-11-29T234246359987Z.json").read_text(encoding="utf-8"))
+    maritime = json.loads((KNMI_FIXTURES / "warnings_2026-11-30T111921301444Z.json").read_text(encoding="utf-8"))
     seen: list[httpx.Request] = []
 
-    def platform(generated: str) -> Callable[[httpx.Request], httpx.Response]:
+    def platform(generated: str, maritime_generated: str) -> Callable[[httpx.Request], httpx.Response]:
         def answer(request: httpx.Request) -> httpx.Response:
             seen.append(request)
+            if request.url.host == "download.knmi.example" and request.url.path == "/m.json":
+                return httpx.Response(200, json={**maritime, "metadata": {**maritime["metadata"], "generated": maritime_generated}})
             if request.url.host == "download.knmi.example":
                 return httpx.Response(200, json={**snapshot, "metadata": {**snapshot["metadata"], "generated_at": generated}})
+            at_sea = "/maritime-warnings/" in request.url.path
             if request.url.path.endswith("/url"):
-                return httpx.Response(200, json={"temporaryDownloadUrl": "https://download.knmi.example/x.json"})
-            return httpx.Response(200, json={"files": [{"filename": "public_warnings_2026-11-29T234246359987Z.json"}]})
+                return httpx.Response(200, json={"temporaryDownloadUrl": f"https://download.knmi.example/{'m' if at_sea else 'x'}.json"})
+            name = "warnings_2026-11-30T111921301444Z.json" if at_sea else "public_warnings_2026-11-29T234246359987Z.json"
+            return httpx.Response(200, json={"files": [{"filename": name}]})
 
         return answer
 
     now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     hosts = ("api.dataplatform.knmi.nl", "download.knmi.example")
-    ok = (await run({host: platform(now) for host in hosts}, only=["knmi_warnings"]))["knmi_warnings"]
-    assert ok.outcome == "ok" and ok.detail.startswith("1 warnings in force") and CANDHIS_KEY not in ok.detail
-    assert [r.headers.get("Authorization") for r in seen] == [CANDHIS_KEY, CANDHIS_KEY, None]
-    old = (await run({host: platform("2026-11-01T05:30:00Z") for host in hosts}, only=["knmi_warnings"]))["knmi_warnings"]
-    assert old.outcome == "FAIL" and "no heartbeat" in old.detail
+    ok = (await run({host: platform(now, now) for host in hosts}, only=["knmi_warnings"]))["knmi_warnings"]
+    assert ok.outcome == "ok" and ok.detail.startswith("10 warnings in force") and "4 of the North Sea" in ok.detail
+    assert CANDHIS_KEY not in ok.detail
+    assert [r.headers.get("Authorization") for r in seen] == [CANDHIS_KEY, CANDHIS_KEY, None, CANDHIS_KEY, CANDHIS_KEY, None]
+    old = (await run({host: platform("2026-11-01T05:30:00Z", now) for host in hosts}, only=["knmi_warnings"]))["knmi_warnings"]
+    assert old.outcome == "FAIL" and "no heartbeat" in old.detail and "public_warnings" in old.detail
+    old_sea = (await run({host: platform(now, "2026-11-01T08:30:00Z") for host in hosts}, only=["knmi_warnings"]))["knmi_warnings"]
+    assert old_sea.outcome == "FAIL" and "no heartbeat" in old_sea.detail and "(warnings_" in old_sea.detail
     refused = (await run({"api.dataplatform.knmi.nl": lambda r: httpx.Response(403)}, only=["knmi_warnings"]))["knmi_warnings"]
     assert refused.outcome == "FAIL" and "403" in refused.detail and CANDHIS_KEY not in refused.detail
 

@@ -663,7 +663,8 @@ class VigilanceService:
             f"{count} {words}"
             for count, words in (
                 (snapshot.outlooks, 'parts of "potentially dangerous weather" (early indications that may or may not become a warning)'),
-                (snapshot.skipped, "parts that could not be read"),
+                (snapshot.open_sea, "maritime warnings of the North Sea districts (shipping areas of the open sea)"),
+                (snapshot.skipped, "parts or maritime warnings that could not be read"),
             )
             if count
         ]

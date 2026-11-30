@@ -592,9 +592,10 @@ async def check_eccc(client: httpx.AsyncClient) -> Result:
 
 
 async def check_knmi(client: httpx.AsyncClient) -> Result:
-    """KNMI public weather warnings: the newest snapshot of the dataset, listed, downloaded and read (three requests). The API needs a
-    key: without ``VIGIE_KNMI_API_KEY`` nothing is asked. A snapshot is published at least once a day (the heartbeat at 05:30 UTC): one
-    older than 30 hours means the dataset stopped, as its predecessor did."""
+    """KNMI public weather warnings and maritime warnings: the newest snapshot of each dataset, listed, downloaded and read (six
+    requests). The API needs a key: without ``VIGIE_KNMI_API_KEY`` nothing is asked. A snapshot of each is published at least once a
+    day (the heartbeats at 05:30 and about 08:30 UTC): one older than 30 hours means the dataset stopped, as the predecessor of the
+    public one did."""
     key = knmi_key_from_env()
     if key is None:
         return Result("knmi_warnings", "skipped", "no VIGIE_KNMI_API_KEY on this machine: nothing was asked")
@@ -604,20 +605,25 @@ async def check_knmi(client: httpx.AsyncClient) -> Result:
         if err_http.response.status_code in (401, 403):  # a key that stopped working is the owner's to know
             return Result("knmi_warnings", "FAIL", f"HTTP {err_http.response.status_code}: the Open Data API does not accept the key any more")
         raise
-    if snapshot.generated_utc is None:
-        return Result("knmi_warnings", "FAIL", f"the snapshot {snapshot.file} has no generated_at")
-    age_h = (datetime.now(timezone.utc).timestamp() - snapshot.generated_utc) / 3600
-    if age_h > KNMI_MAX_AGE_H:
-        return Result("knmi_warnings", "FAIL", f"the newest snapshot ({snapshot.file}) is {age_h:.0f} hours old: no heartbeat")
+    ages: list[float] = []
+    for file, generated in ((snapshot.file, snapshot.generated_utc), (snapshot.maritime_file, snapshot.maritime_generated_utc)):
+        if generated is None:
+            return Result("knmi_warnings", "FAIL", f"the snapshot {file} has no time of generation")
+        ages.append((datetime.now(timezone.utc).timestamp() - generated) / 3600)
+        if ages[-1] > KNMI_MAX_AGE_H:
+            return Result("knmi_warnings", "FAIL", f"the newest snapshot ({file}) is {ages[-1]:.0f} hours old: no heartbeat")
     if snapshot.skipped:
-        return Result("knmi_warnings", "FAIL", f"{snapshot.skipped} warning parts of {snapshot.file} could not be read")
+        return Result(
+            "knmi_warnings", "FAIL", f"{snapshot.skipped} warning parts or maritime warnings of {snapshot.file} and {snapshot.maritime_file} could not be read"
+        )
     unknown = sorted({v.phenomenon_original or "" for v in snapshot.vigilances if v.level is None or v.phenomenon is VigilancePhenomenon.OTHER})
     if unknown:
         return Result("knmi_warnings", "FAIL", f"a colour or a phenomenon no table covers (app/collectors/knmi.py): {unknown}")
     return Result(
         "knmi_warnings",
         "ok",
-        f"{len(snapshot.vigilances)} warnings in force, {snapshot.outlooks} early indications, snapshot {age_h:.1f} hours old",
+        f"{len(snapshot.vigilances)} warnings in force, {snapshot.outlooks} early indications, {snapshot.open_sea} of the North Sea not "
+        f"served, snapshots {ages[0]:.1f} and {ages[1]:.1f} hours old",
     )
 
 

@@ -1,4 +1,5 @@
-"""KNMI: the public weather warnings of the Netherlands, read from the snapshots recorded on 2026-11-29 and 30 (``tests/fixtures/knmi``).
+"""KNMI: the public weather warnings and the coastal maritime warnings of the Netherlands, read from the snapshots recorded on
+2026-11-29 and 30 (``tests/fixtures/knmi``).
 
 The listing and the download address of the Open Data API are written here (**synthetic**, in the shape of the answers seen on
 2026-11-30: a real download address is signed and is not recorded); the snapshots are KNMI's own. Nothing reaches the network.
@@ -22,10 +23,13 @@ from app.collectors.base import CollectorUnavailableError
 from app.collectors.knmi import (
     FILES_URL,
     KEY_ENV,
+    MARITIME_FILES_URL,
     KNMICollector,
     derive_level,
+    derive_maritime_level,
     derive_phenomenon,
     knmi_key_from_env,
+    parse_maritime,
     parse_snapshot,
     redact_signed,
 )
@@ -40,12 +44,16 @@ FIXTURES = Path(__file__).resolve().parent / "fixtures" / "knmi"
 FOG = "public_warnings_2026-11-29T234246359987Z.json"  # a yellow fog warning in force, over most of the country
 FOG_OVER = "public_warnings_2026-11-30T024058638696Z.json"  # the same warning, expired ("AllClear"), in its last snapshot
 NOTHING = "public_warnings_2026-11-30T094613200388Z.json"  # no warning set at all
+WINDY = "warnings_2026-11-30T111921301444Z.json"  # maritime: 9 coastal and 4 North Sea wind warnings, all yellow (level 1)
+CALM = "warnings_2026-11-29T083135230391Z.json"  # maritime: the daily heartbeat, no warning
 KEY = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"  # made up, in the shape of a key (low entropy on purpose: the secret scan reads a key-like literal as a leak)
 DOWNLOAD_HOST = "download.knmi.example"  # SYNTHETIC: the real address is another host's, signed, and expires
 # SYNTHETIC: the query of a signed address, in the shape of the real one (AWS signature version 4), with made-up values
 SIGNED = "X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Security-Token=made-up-token&x-user=made-up-user&X-Amz-Signature=made-up-signature"
 IN_THE_FOG = 1_795_998_600  # 2026-11-30T00:30:00Z, between the onset (29th, 18:00) and the end (30th, 09:00) of the fog warning
+NOON = 1_796_040_000  # 2026-11-30T12:00:00Z: no public warning (the 09:46 snapshot), the coastal wind warnings of 11:19 in force
 GRONINGEN, AMSTERDAM, MAASTRICHT = (53.219, 6.567), (52.372, 4.900), (50.851, 5.691)  # inside, inside, outside its polygons
+IJSSELMEER, UTRECHT = (52.80, 5.40), (52.09, 5.12)  # in the IJsselmeer district, and inland, in no maritime district
 
 
 def recorded(name: str) -> dict[str, Any]:
@@ -53,10 +61,12 @@ def recorded(name: str) -> dict[str, Any]:
 
 
 class Platform:
-    """The Open Data API (SYNTHETIC listing and address answers) and the download host (the recorded snapshots)."""
+    """The Open Data API (SYNTHETIC listing and address answers) and the download host (the recorded snapshots), for the public
+    weather warnings (``newest``) and the maritime warnings (``maritime``)."""
 
-    def __init__(self, newest: str = FOG, signed: bool = False) -> None:
+    def __init__(self, newest: str = FOG, signed: bool = False, maritime: str = CALM) -> None:
         self.newest = newest
+        self.maritime = maritime
         self.signed = signed  # the download address carries a signed query, like the real one
         self.requests: list[httpx.Request] = []
         self.fail: Optional[int] = None
@@ -71,13 +81,14 @@ class Platform:
             if self.download_fails is not None:
                 return httpx.Response(self.download_fails, text=f"no access to {url}")
             return httpx.Response(200, json=recorded(request.url.path.rsplit("/", 1)[-1]))
-        if url.startswith(FILES_URL + "/") and url.endswith("/url"):
-            name = request.url.path.split("/")[-2]
-            address = f"https://{DOWNLOAD_HOST}/{name}" + (f"?{SIGNED}" if self.signed else "")
-            return httpx.Response(200, json={"contentType": "application/json", "temporaryDownloadUrl": address})
-        if url.startswith(FILES_URL):
-            listing = {"isTruncated": True, "resultCount": 1, "maxResults": 1, "files": [{"filename": self.newest, "size": 1}]}
-            return httpx.Response(200, json=listing)
+        for files_url, newest in ((FILES_URL, self.newest), (MARITIME_FILES_URL, self.maritime)):
+            if url.startswith(files_url + "/") and url.endswith("/url"):
+                name = request.url.path.split("/")[-2]
+                address = f"https://{DOWNLOAD_HOST}/{name}" + (f"?{SIGNED}" if self.signed else "")
+                return httpx.Response(200, json={"contentType": "application/json", "temporaryDownloadUrl": address})
+            if url.startswith(files_url):
+                listing = {"isTruncated": True, "resultCount": 1, "maxResults": 1, "files": [{"filename": newest, "size": 1}]}
+                return httpx.Response(200, json=listing)
         return httpx.Response(404)
 
     def downloads(self) -> list[str]:
@@ -205,6 +216,81 @@ def test_the_three_colours_and_nothing_else() -> None:
     assert [derive_level(c) for c in ("yellow", "Orange", "red", "green", None)] == [SeverityLevel.YELLOW, SeverityLevel.ORANGE, SeverityLevel.RED, None, None]
 
 
+# ------------------------------------------------------------------------------------------------------------------ the coastal waters
+
+
+def test_the_coastal_wind_warnings_keep_knmis_words_and_the_north_sea_ones_are_counted() -> None:
+    maritime = parse_maritime(recorded(WINDY), WINDY)
+    assert (maritime.maritime_file, maritime.open_sea, maritime.skipped, maritime.not_active) == (WINDY, 4, 0, 0)
+    assert maritime.maritime_generated_utc == 1_796_037_561  # 2026-11-30T11:19:21Z
+    assert [v.area.description for v in maritime.vigilances] == [
+        "Flushing", "Hook of Holland", "IJmuiden", "Texel", "Rottum", "Delfzijl", "Harlingen", "IJsselmeer", "Marken",
+    ]
+    flushing = maritime.vigilances[0]
+    assert (flushing.id, flushing.source, flushing.country, flushing.identifier) == (
+        "knmi:vlissingen:fde1aa33-c821-4395-84b2-667a256912dd", "knmi", "NL", "fde1aa33-c821-4395-84b2-667a256912dd",
+    )
+    assert (flushing.level, flushing.level_original, flushing.phenomenon, flushing.phenomenon_original, flushing.event) == (
+        SeverityLevel.YELLOW, "1", VigilancePhenomenon.WIND, "wind", "wind",
+    )
+    assert flushing.derived == ["level", "phenomenon"] and flushing.issuer == "KNMI" and flushing.area.has_polygon
+    # ``expires`` is administrative (the documentation): kept as it is, and the end of the conditions stays unknown.
+    assert (flushing.onset_utc, flushing.expires_utc, flushing.ends_utc, flushing.sent_utc) == (1_796_011_384, 1_796_123_957, None, 1_796_037_558)
+    dutch, english = flushing.texts
+    assert (dutch.language, dutch.headline, dutch.description) == ("nl", None, "zuid tot zuidwest 6 Bft")  # "n.v.t." is no headline
+    assert (english.language, english.headline, english.description) == ("en", None, "south to southwest 6 Bft")
+    assert {p.name: p.value for p in dutch.parameters} == {"author": "Noordzeemeteoroloog", "probability": "100", "version_id": "2"}
+    assert flushing.attribution == credit_text("knmi_warnings")
+
+
+def test_the_heartbeat_without_a_warning_gives_nothing() -> None:
+    calm = parse_maritime(recorded(CALM), CALM)
+    assert calm.vigilances == () and (calm.open_sea, calm.skipped, calm.not_active) == (0, 0, 0)
+    assert calm.maritime_generated_utc == 1_795_941_095  # 2026-11-29T08:31:35Z
+
+
+def windy(change: Callable[[dict[str, Any]], None]) -> dict[str, Any]:
+    """The recorded maritime snapshot with one change written here (SYNTHETIC)."""
+    payload = copy.deepcopy(recorded(WINDY))
+    change(payload)
+    return payload
+
+
+def test_a_cancelled_maritime_warning_is_counted_not_served() -> None:
+    def cancel(payload: dict[str, Any]) -> None:
+        payload["areas"][1]["warnings"][0]["status"] = "cancelled"
+        payload["num_warnings"] = 12  # the documentation: the active ones only
+
+    maritime = parse_maritime(windy(cancel))
+    assert len(maritime.vigilances) == 8 and maritime.not_active == 1 and "Flushing" not in [v.area.description for v in maritime.vigilances]
+
+
+def test_a_warning_without_its_own_area_takes_the_districts_and_an_unknown_category_is_skipped() -> None:
+    def change(payload: dict[str, Any]) -> None:
+        payload["areas"][1]["warnings"][0].pop("area")
+        payload["areas"][2]["area_category"] = "estuary"
+
+    maritime = parse_maritime(windy(change))
+    assert maritime.vigilances[0].area.description == "Flushing" and maritime.vigilances[0].area.has_polygon
+    assert len(maritime.vigilances) == 8 and maritime.skipped == 1
+
+
+@pytest.mark.parametrize(
+    "change",
+    [lambda p: p.update(num_warnings=9), lambda p: p.pop("metadata"), lambda p: p.update(areas={})],
+    ids=["counter", "metadata", "areas"],
+)
+def test_a_maritime_snapshot_whose_counter_or_shape_does_not_match_raises(change: Callable[[dict[str, Any]], None]) -> None:
+    with pytest.raises(ValueError):
+        parse_maritime(windy(change))
+
+
+def test_the_three_maritime_levels_and_nothing_else() -> None:
+    assert [derive_maritime_level(level) for level in (1, 2, 3, 4, 0, "1", True, None)] == [
+        SeverityLevel.YELLOW, SeverityLevel.ORANGE, SeverityLevel.RED, None, None, None, None, None,
+    ]
+
+
 # ------------------------------------------------------------------------------------------------------------------ the collector
 
 
@@ -217,11 +303,15 @@ def test_the_newest_snapshot_is_listed_then_downloaded_and_the_key_never_leaves_
     platform = Platform()
     collector = collector_on(platform)
     warnings = asyncio.run(collector.fetch_warnings()).value
-    assert len(warnings.vigilances) == 1 and warnings.file == FOG
-    listing, address, download = platform.requests
-    assert listing.url.params["orderBy"] == "filename" and listing.url.params["sorting"] == "desc" and listing.url.params["maxKeys"] == "1"
-    assert listing.headers["Authorization"] == KEY and address.headers["Authorization"] == KEY
-    assert "Authorization" not in download.headers and KEY not in str(download.url)
+    assert len(warnings.vigilances) == 1 and (warnings.file, warnings.maritime_file) == (FOG, CALM)
+    listing, address, download, maritime_listing, maritime_address, maritime_download = platform.requests
+    for one in (listing, maritime_listing):
+        assert one.url.params["orderBy"] == "filename" and one.url.params["sorting"] == "desc" and one.url.params["maxKeys"] == "1"
+    assert listing.url.params["begin"] == "public_warnings" and maritime_listing.url.params["begin"] == "warnings"
+    assert str(maritime_listing.url).startswith(MARITIME_FILES_URL) and str(maritime_address.url).startswith(MARITIME_FILES_URL)
+    assert all(one.headers["Authorization"] == KEY for one in (listing, address, maritime_listing, maritime_address))
+    for one in (download, maritime_download):
+        assert "Authorization" not in one.headers and KEY not in str(one.url)
     assert all(KEY not in str(request.url) for request in platform.requests)
 
 
@@ -231,15 +321,15 @@ def test_a_snapshot_already_read_is_not_downloaded_again(sim_clock: SimClock) ->
     asyncio.run(collector.fetch_warnings())
     sim_clock.advance(601)
     again = asyncio.run(collector.fetch_warnings()).value
-    assert len(again.vigilances) == 1 and platform.downloads() == [FOG] and len(platform.requests) == 4  # one more listing only
-    platform.newest = FOG_OVER
+    assert len(again.vigilances) == 1 and platform.downloads() == [FOG, CALM] and len(platform.requests) == 8  # two listings only
+    platform.newest, platform.maritime = FOG_OVER, WINDY
     sim_clock.advance(601)
     over = asyncio.run(collector.fetch_warnings()).value
-    assert over.vigilances == () and platform.downloads() == [FOG, FOG_OVER]
+    assert len(over.vigilances) == 9 and over.open_sea == 4 and platform.downloads() == [FOG, CALM, FOG_OVER, WINDY]
 
 
 def test_a_day_of_reads_every_90_seconds_costs_at_most_one_listing_per_ten_minutes(sim_clock: SimClock) -> None:
-    """The scheduler's cycle (90 s) on a day the dataset publishes nothing new: the cache, not the clients, sets the cost."""
+    """The scheduler's cycle (90 s) on a day the datasets publish nothing new: the cache, not the clients, sets the cost."""
     platform = Platform()
     collector = collector_on(platform)
 
@@ -249,8 +339,9 @@ def test_a_day_of_reads_every_90_seconds_costs_at_most_one_listing_per_ten_minut
             sim_clock.advance(90)
 
     asyncio.run(day())
-    listings = [r for r in platform.requests if str(r.url).startswith(FILES_URL) and not str(r.url).endswith("/url")]
-    assert len(listings) <= 144 and platform.downloads() == [FOG]
+    listings = [r for r in platform.requests if r.url.host != DOWNLOAD_HOST and not r.url.path.endswith("/url")]
+    public = [r for r in listings if str(r.url).startswith(FILES_URL)]
+    assert len(public) <= 144 and len(listings) - len(public) <= 144 and platform.downloads() == [FOG, CALM]
 
 
 def test_when_the_api_fails_no_message_carries_the_key(sim_clock: SimClock) -> None:
@@ -281,7 +372,8 @@ def test_the_log_of_httpx_never_holds_the_signed_query(sim_clock: SimClock, capl
     asyncio.run(collector_on(platform).fetch_warnings())
     assert SIGNED in str(platform.requests[-1].url)  # the download was asked with its signature
     lines = [record.getMessage() for record in caplog.records if record.name == "httpx"]
-    assert len(lines) == 3 and any(f"{DOWNLOAD_HOST}/{FOG}?REDACTED" in line for line in lines)
+    assert len(lines) == 6 and any(f"{DOWNLOAD_HOST}/{FOG}?REDACTED" in line for line in lines)
+    assert any(f"{DOWNLOAD_HOST}/{CALM}?REDACTED" in line for line in lines)
     assert not any(leaks(line) for line in lines) and not leaks(caplog.text)
 
 
@@ -322,7 +414,7 @@ def test_the_quota_is_the_one_of_the_registered_key_and_the_listing_is_asked_eve
     collector = collector_on(Platform())
     quota = collector.budget.status(0.0)
     assert quota is not None and [(limit.window_s, limit.limit) for limit in quota.limits] == [(3600, 1000.0)]
-    assert collector.ttl_seconds == 600  # the fair use policy: not more often than the dataset changes (see knmi.py)
+    assert collector.ttl_seconds == 600  # the fair use policy: not more often than the datasets change (see knmi.py)
 
 
 # ------------------------------------------------------------------------------------------------------------------ the service
@@ -355,6 +447,19 @@ async def test_the_netherlands_are_answered_by_knmi_and_meteoalarm_is_not_asked(
     assert upstream.feed_requests == []  # one country, one issuer
     [netherlands] = [c for c in service.countries_listing() if c.country == "NL"]
     assert isinstance(netherlands, VigilanceCountry) and (netherlands.sources, netherlands.licence_verified) == (["knmi"], True)
+
+
+async def test_the_coastal_waters_are_answered_by_knmi_and_the_north_sea_is_said(upstream: Upstream, sim_clock: SimClock) -> None:
+    sim_clock.advance(NOON - SimClock.EPOCH)
+    service = knmi_service(upstream, Platform(newest=NOTHING, maritime=WINDY))
+    lake = await service.for_point(*IJSSELMEER)
+    assert [v.id for v in lake.vigilances] == ["knmi:ijsselmeer:fd3a264a-6423-47ee-8257-34831f0f4397"]
+    assert lake.vigilances[0].level is SeverityLevel.YELLOW and lake.vigilances[0].phenomenon is VigilancePhenomenon.WIND
+    assert (await service.for_point(*UTRECHT)).vigilances == []
+    country = await service.for_country("NL")
+    assert len(country.vigilances) == 9 and [(c.source, c.status) for c in country.coverage] == [("knmi", "ok")]
+    assert "4 maritime warnings of the North Sea districts" in (country.coverage[0].note or "")
+    assert upstream.feed_requests == []
 
 
 async def test_meteoalarm_stands_in_when_knmi_gives_no_answer(upstream: Upstream, sim_clock: SimClock) -> None:

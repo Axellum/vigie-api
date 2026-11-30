@@ -187,8 +187,9 @@ CREDITS: dict[str, Credit] = {
         Credit(
             "knmi_warnings",
             "KNMI (Royal Netherlands Meteorological Institute)",
-            "Source: KNMI (https://dataplatform.knmi.nl/dataset/knmi-public-weather-warnings-1-0), licensed under Creative Commons BY "
-            "4.0 (https://creativecommons.org/licenses/by/4.0/). Not a KNMI product and not endorsed by KNMI; the common level and "
+            "Source: KNMI (https://dataplatform.knmi.nl/dataset/knmi-public-weather-warnings-1-0 and, for the coastal waters, "
+            "https://dataplatform.knmi.nl/dataset/maritime-warnings-1-0), licensed under Creative Commons BY 4.0 "
+            "(https://creativecommons.org/licenses/by/4.0/). Not a KNMI product and not endorsed by KNMI; the common level and "
             "phenomenon beside each warning are Vigie's",
             "suggested",
         ),
