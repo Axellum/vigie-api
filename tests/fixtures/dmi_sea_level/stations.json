@@ -1,0 +1,217 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "id": "e0a7291e-094f-38f4-03a2-2f3cbfb87191",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.5989,
+     55.7043
+    ]
+   },
+   "properties": {
+    "owner": "DMI",
+    "country": "DNK",
+    "wmoCountryCode": "6080",
+    "operationFrom": "1999-06-24T00:00:00Z",
+    "parameterId": [
+     "sea_reg",
+     "sealev_dvr",
+     "sealev_ln",
+     "tw"
+    ],
+    "instrumentParameter": [],
+    "created": "2026-11-10T10:01:10Z",
+    "validFrom": "2011-01-19T00:00:00Z",
+    "type": "Tide-gauge-primary",
+    "regionId": "6",
+    "name": "Københavns Havn",
+    "wmoStationId": "30336",
+    "operationTo": null,
+    "updated": null,
+    "stationId": "30336",
+    "validTo": "2023-12-19T13:24:41Z",
+    "status": "Active"
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "b381dc21-df45-6d46-9a99-cf7faab2d867",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     9.9576,
+     57.0525
+    ]
+   },
+   "properties": {
+    "owner": "Harbours & municipalities",
+    "country": "DNK",
+    "wmoCountryCode": "6080",
+    "operationFrom": "2002-05-07T00:00:00Z",
+    "parameterId": [
+     "sea_reg"
+    ],
+    "instrumentParameter": [],
+    "created": "2026-11-10T10:01:11Z",
+    "validFrom": "2015-01-01T00:00:00Z",
+    "type": "WaterLevel",
+    "regionId": "6",
+    "name": "Ålborg Øst I",
+    "wmoStationId": "20302",
+    "operationTo": null,
+    "updated": null,
+    "stationId": "20302",
+    "validTo": null,
+    "status": "Active"
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "66a5230a-6e5f-5c59-def0-42b28f9a1dda",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.4571,
+     56.0934
+    ]
+   },
+   "properties": {
+    "owner": "DMI",
+    "country": "DNK",
+    "wmoCountryCode": null,
+    "operationFrom": "1991-11-08T00:00:00Z",
+    "parameterId": [
+     "sea_reg",
+     "sealev_dvr",
+     "sealev_ln",
+     "tw"
+    ],
+    "instrumentParameter": [],
+    "created": "2026-11-10T10:01:10Z",
+    "validFrom": "1991-11-08T00:00:00Z",
+    "type": "Tide-gauge-primary",
+    "regionId": null,
+    "name": "Hornbæk Havn",
+    "wmoStationId": null,
+    "operationTo": null,
+    "updated": null,
+    "stationId": "30017",
+    "validTo": null,
+    "status": "Active"
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "25ca9e6f-50fe-f1db-a2e4-edeabc8d12e6",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.6514,
+     55.6426
+    ]
+   },
+   "properties": {
+    "owner": "DMI",
+    "country": "DNK",
+    "wmoCountryCode": "6080",
+    "operationFrom": "2023-06-01T00:00:00Z",
+    "parameterId": [
+     "sea_reg",
+     "tw"
+    ],
+    "instrumentParameter": [],
+    "created": "2026-11-10T10:01:10Z",
+    "validFrom": "2023-06-01T00:00:00Z",
+    "type": "Tide-gauge-secondary",
+    "regionId": "6",
+    "name": "Kastrup Havn II",
+    "wmoStationId": "30333",
+    "operationTo": null,
+    "updated": null,
+    "stationId": "30333",
+    "validTo": null,
+    "status": "Active"
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "1bfccd88-5fe7-fc2f-3ea9-8dce7e51737d",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.5997,
+     55.6894
+    ]
+   },
+   "properties": {
+    "owner": "DMI",
+    "country": "DNK",
+    "wmoCountryCode": "6080",
+    "operationFrom": "1999-06-24T00:00:00Z",
+    "parameterId": [
+     "sea_reg",
+     "sealev_dvr",
+     "sealev_ln",
+     "tw"
+    ],
+    "instrumentParameter": [],
+    "created": "2026-11-10T10:01:10Z",
+    "validFrom": "2023-12-19T13:38:20Z",
+    "type": "Tide-gauge-primary",
+    "regionId": "6",
+    "name": "Københavns Havn",
+    "wmoStationId": "30336",
+    "operationTo": null,
+    "updated": null,
+    "stationId": "30336",
+    "validTo": null,
+    "status": "Active"
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "d3ecb23e-3aaa-1e17-b21b-e231f34c13ad",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     8.5739,
+     55.2764
+    ]
+   },
+   "properties": {
+    "owner": "Kystdirektoratet / Coastal Authority",
+    "country": "DNK",
+    "wmoCountryCode": null,
+    "operationFrom": "2000-11-02T00:00:00Z",
+    "parameterId": [
+     "sea_reg"
+    ],
+    "instrumentParameter": [],
+    "created": "2026-11-10T10:01:10Z",
+    "validFrom": "2000-11-02T00:00:00Z",
+    "type": "Tide-gauge-primary",
+    "regionId": null,
+    "name": "Mandø I",
+    "wmoStationId": null,
+    "operationTo": null,
+    "updated": null,
+    "stationId": "9007101",
+    "validTo": null,
+    "status": "Active"
+   }
+  }
+ ],
+ "timeStamp": "2026-11-30T16:44:50Z",
+ "numberReturned": 6,
+ "links": [
+  {
+   "href": "https://opendataapi.dmi.dk/v2/oceanObs/collections/station/items?status=Active&datetime=2026-11-30T16:44:50Z&limit=10000",
+   "rel": "self",
+   "type": "application/geo+json",
+   "title": "This document"
+  }
+ ]
+}

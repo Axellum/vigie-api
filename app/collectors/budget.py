@@ -176,6 +176,17 @@ QUOTAS: dict[str, Quota] = {
         (Limit(300, 600), Limit(DAY_S, 20_000)),
         "https://en.ilmatieteenlaitos.fi/open-data-manual-fmi-wfs-services",
     ),
+    # DMI's open data: "a fair use limit to allow only 500 requests per 5 seconds" (https://www.dmi.dk/friedata/dokumentation/faq,
+    # read 2026-11-30). This API asks two parameters of the oceanObs API every 10 minutes and the list of the gauges once a day
+    # (289 a day, ADR 0072).
+    "dmi_sea_level": Quota("dmi-oceanobs", (Limit(5, 500),), "https://www.dmi.dk/friedata/dokumentation/faq"),
+    # FMI's download service, the same quota as its weather stations (``fmi-opendata``): one request every 10 minutes (144 a day,
+    # ADR 0072).
+    "fmi_sea_level": Quota(
+        "fmi-opendata",
+        (Limit(300, 600), Limit(DAY_S, 20_000)),
+        "https://en.ilmatieteenlaitos.fi/open-data-manual-fmi-wfs-services",
+    ),
     "meteofrance_bra": Quota(
         "meteofrance-bra",
         (Limit(60, 50),),

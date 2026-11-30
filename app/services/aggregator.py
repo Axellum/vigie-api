@@ -45,7 +45,7 @@ from app.attribution import (
     merge_credits,
     merge_disclaimers,
 )
-from app.collectors import station_registry
+from app.collectors import sea_level_registry, station_registry
 from app.collectors.arome_open_data import AromePackages, SecondWay, second_way_on
 from app.collectors.atmo_pollen import AtmoPollenCollector
 from app.collectors.aurora import (
@@ -136,6 +136,7 @@ from app.collectors.radar_half_hour import HORIZON_MINUTES as RADAR_HALF_HOUR_MI
 from app.collectors.radar_half_hour import RadarHalfHourCollector
 from app.collectors.radar_half_hour import quarter_hour_amounts as half_hour_amounts
 from app.collectors.refmar import RefmarCollector
+from app.collectors.sea_level_networks import SeaLevelNetworkCollector
 from app.collectors.seismic import EMSCCollector, USGSCollector
 from app.collectors.smhi import SMHICollector
 from app.collectors.space_weather import NOAASWPCCollector
@@ -446,6 +447,7 @@ class AggregatorService:
         meteofrance_overseas_vigilance: Optional[MeteoFranceOverseasVigilanceCollector] = None,
         meteofrance_obs: Optional[MeteoFranceObsCollector] = None,
         station_networks: Optional[dict[str, StationNetworkCollector]] = None,
+        sea_level_networks: Optional[dict[str, SeaLevelNetworkCollector]] = None,
         meteofrance_bra: Optional[MeteoFranceBRACollector] = None,
         meteofrance_buoys: Optional[MeteoFranceBuoysCollector] = None,
         meteo_gateway: Optional[MeteoGatewayRainCollector] = None,
@@ -590,6 +592,11 @@ class AggregatorService:
         # ``VIGIE_STATION_NETWORKS`` says otherwise; read only when ``GET /v1/stations/wind`` is asked.
         self.station_networks: dict[str, StationNetworkCollector] = (
             station_registry.networks_from_env() if station_networks is None else station_networks
+        )
+        # The tide gauges of other countries' national services (ADR 0072): no key, every network unless
+        # ``VIGIE_SEA_LEVEL_NETWORKS`` says otherwise; read only when ``GET /v1/stations/sea-level`` is asked.
+        self.sea_level_networks: dict[str, SeaLevelNetworkCollector] = (
+            sea_level_registry.networks_from_env() if sea_level_networks is None else sea_level_networks
         )
         # The Météo-France avalanche bulletins (DPBRA v1) need the same key: without it the massifs are still placed offline and
         # ``/v1/avalanches`` says the source is off.
@@ -1045,6 +1052,7 @@ class AggregatorService:
         if self.meteofrance_obs is not None:
             collectors.append(self.meteofrance_obs)
         collectors.extend(self.station_networks.values())
+        collectors.extend(self.sea_level_networks.values())
         if self.meteofrance_bra is not None:
             collectors.append(self.meteofrance_bra)
         if self.meteofrance_buoys is not None:
@@ -1169,6 +1177,16 @@ class AggregatorService:
                         "name": station_registry.NAMES[key],
                         "domain": "weather",
                         "reason": station_registry.off_reason(key),
+                    }
+                )
+        for key in sea_level_registry.FACTORIES:
+            if key not in self.sea_level_networks:
+                off.append(
+                    {
+                        "provider_id": key,
+                        "name": sea_level_registry.NAMES[key],
+                        "domain": "tides",
+                        "reason": sea_level_registry.off_reason(key),
                     }
                 )
         if self.meteofrance_bra is None:

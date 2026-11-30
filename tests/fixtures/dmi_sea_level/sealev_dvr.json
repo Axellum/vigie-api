@@ -1,0 +1,186 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "id": "99010d5e-c3f7-466f-43f1-e9f1267bb836",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     9.9856,
+     54.9944
+    ]
+   },
+   "properties": {
+    "parameterId": "sealev_dvr",
+    "qcStatus": "auto",
+    "created": "2026-11-30T16:40:43.854802Z",
+    "value": 15.0,
+    "observed": "2026-11-30T16:40:00Z",
+    "stationId": "26457"
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "e7a3115c-0787-fdc3-cdc0-f57d45b99d4c",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.5997,
+     55.6894
+    ]
+   },
+   "properties": {
+    "parameterId": "sealev_dvr",
+    "qcStatus": "auto",
+    "created": "2026-11-30T16:40:43.742391Z",
+    "value": 9.0,
+    "observed": "2026-11-30T16:40:00Z",
+    "stationId": "30336"
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "1edd1687-5f2b-9faf-84d9-cf7aefd914cd",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.4571,
+     56.0934
+    ]
+   },
+   "properties": {
+    "parameterId": "sealev_dvr",
+    "qcStatus": "auto",
+    "created": "2026-11-30T16:41:42.951074Z",
+    "value": 3.0,
+    "observed": "2026-11-30T16:40:00Z",
+    "stationId": "30017"
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "69ca6efd-f146-6ed2-ad86-622dc601abab",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     9.9856,
+     54.9944
+    ]
+   },
+   "properties": {
+    "parameterId": "sealev_dvr",
+    "qcStatus": "auto",
+    "created": "2026-11-30T16:30:44.042959Z",
+    "value": 13.0,
+    "observed": "2026-11-30T16:30:00Z",
+    "stationId": "26457"
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "5e64fc11-d7b2-b7e5-9332-4ca999504f23",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.4571,
+     56.0934
+    ]
+   },
+   "properties": {
+    "parameterId": "sealev_dvr",
+    "qcStatus": "auto",
+    "created": "2026-11-30T16:31:42.658758Z",
+    "value": 3.0,
+    "observed": "2026-11-30T16:30:00Z",
+    "stationId": "30017"
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "de13558d-b1d3-ec77-5d51-b1a8b44ccba5",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.5997,
+     55.6894
+    ]
+   },
+   "properties": {
+    "parameterId": "sealev_dvr",
+    "qcStatus": "auto",
+    "created": "2026-11-30T16:31:54.744315Z",
+    "value": 9.0,
+    "observed": "2026-11-30T16:30:00Z",
+    "stationId": "30336"
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "03a3cbef-050b-aca9-56ab-560201919408",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     9.9856,
+     54.9944
+    ]
+   },
+   "properties": {
+    "parameterId": "sealev_dvr",
+    "qcStatus": "auto",
+    "created": "2026-11-30T16:20:44.542848Z",
+    "value": 12.0,
+    "observed": "2026-11-30T16:20:00Z",
+    "stationId": "26457"
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "202679f7-eb5f-609c-ce71-0728d01e1c86",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.5997,
+     55.6894
+    ]
+   },
+   "properties": {
+    "parameterId": "sealev_dvr",
+    "qcStatus": "auto",
+    "created": "2026-11-30T16:20:44.338732Z",
+    "value": 9.0,
+    "observed": "2026-11-30T16:20:00Z",
+    "stationId": "30336"
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "1dcfa49e-1abc-a62c-19bc-89601791edd4",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.4571,
+     56.0934
+    ]
+   },
+   "properties": {
+    "parameterId": "sealev_dvr",
+    "qcStatus": "auto",
+    "created": "2026-11-30T16:21:54.463912Z",
+    "value": 7.0,
+    "observed": "2026-11-30T16:20:00Z",
+    "stationId": "30017"
+   }
+  }
+ ],
+ "timeStamp": "2026-11-30T16:44:50Z",
+ "numberReturned": 9,
+ "links": [
+  {
+   "href": "https://opendataapi.dmi.dk/v2/oceanObs/collections/observation/items?parameterId=sealev_dvr&datetime=2026-11-30T16:14:50Z/..&limit=10000",
+   "rel": "self",
+   "type": "application/geo+json",
+   "title": "This document"
+  }
+ ]
+}
