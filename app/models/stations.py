@@ -131,13 +131,23 @@ class WindStation(BaseModel):
     alt_m: Optional[int] = Field(
         None, description="altitude of the station as its service gives it: a summit station measures the wind of the crest"
     )
+    anemometer_m: Optional[float] = Field(
+        None,
+        description="height of the anemometer above the ground, in metres, when the service gives it (the standard is 10 m; a mast "
+        "on a summit or a roof can be higher); null when the service does not say",
+    )
     lat: float = Field(description="as the service gives it")
     lon: float = Field(description="as the service gives it")
     measured_utc: int = Field(description="validity timestamp of the observation, UTC")
     age_minutes: int = Field(description="minutes since the observation, never below 0")
-    wind_speed_kmh: float = Field(description="10-minute mean wind speed at 10 m, in km/h (converted from m/s where the service gives m/s)")
+    wind_speed_kmh: float = Field(
+        description="10-minute mean wind speed at the anemometer (10 m unless `anemometer_m` says otherwise), in km/h (converted "
+        "from m/s where the service gives m/s)"
+    )
     wind_gust_kmh: Optional[float] = Field(
-        None, description="maximum gust of the 10 minutes at 10 m, in km/h (Météo-France `raf10`, else `fxi10` or `fxy`; the service's peak elsewhere)"
+        None,
+        description="maximum gust of the 10 minutes at the anemometer, in km/h (Météo-France `raf10`, else `fxi10` or `fxy`; the "
+        "service's peak elsewhere)",
     )
     wind_from_deg: Optional[int] = Field(None, description="degrees the wind blows from (0..359); null when calm or not measured")
 

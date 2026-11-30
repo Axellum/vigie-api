@@ -24,6 +24,8 @@ reads it as before:
 
 - `source` of each station: the network that measured it (`meteofrance_obs`, `meteoswiss_smn`...);
 - `networks`: every network this instance knows, its status (`ok`, `not_configured`, `unavailable`) and its stations in the answer;
+- `anemometer_m` of each station: the height of its anemometer above the ground when the service gives it (added with Germany,
+  whose stations measure at 10 to 36 m);
 - `attribution` and `licence` credit the networks that have a station in the answer (else those that answered).
 
 The top-level `status` is `ok` when at least one network was read; a box over Switzerland is answered on an instance that has no
@@ -58,6 +60,7 @@ key, as before.
 | Country | Id | What is read | Requests | Licence |
 | --- | --- | --- | --- | --- |
 | Switzerland | `meteoswiss_smn` | `VQHA80.csv` (every SwissMetNet station, latest 10-minute values; documented as "one file with all stations"), the list `ogd-smn_meta_stations.csv` once a day | 145 a day: the file once after each publication (minute `xx:x9`, as the documentation advises) | CC BY 4.0, "Source: MeteoSwiss" |
+| Germany | `dwd_stations` | The DWD's station reports in GeoJSON on `opendata.dwd.de` (a file every few minutes, each with the reports received since the last one), not the 10-minute files of its Climate Data Center (one ZIP per station: about 13,000 requests a day, 25 to 55 minutes late) | About 345 a day: the listing every 10 minutes, each new file once | CC BY 4.0 with a source note |
 
 Each network added later adds its row here, its collector, its credit, its line of `app/commercial.py` with the address of the
 licence read, its row of `SOURCES.md`, its recorded answers in `tests/fixtures/<source>/` and its check in

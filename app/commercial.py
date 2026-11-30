@@ -685,6 +685,18 @@ COMMERCIAL_USE: dict[str, CommercialUse] = {
             "2026-11-30",
         ),
         CommercialUse(
+            "dwd_stations",
+            "allowed",
+            "The DWD's legal notice: all its freely accessible geodata, which include all its weather information with a location, "
+            "may be reused under CC BY 4.0 with a source note; CC BY 4.0 allows commercial use. The open data server needs no "
+            "registration.",
+            (
+                "https://www.dwd.de/DE/service/rechtliche_hinweise/rechtliche_hinweise_node.html",
+                "https://opendata.dwd.de/README.txt",
+            ),
+            "2026-11-30",
+        ),
+        CommercialUse(
             "copernicus_mfwam",
             "allowed",
             "Copernicus Marine licence: value-added products and derivative works may be distributed \"for any purpose\", "

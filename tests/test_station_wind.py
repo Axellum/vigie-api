@@ -10,6 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import clock
+from app.collectors import station_registry
 from app.collectors.meteofrance_obs import MeteoFranceObsCollector, parse_latest
 from app.main import aggregator, app
 from app.services import station_wind
@@ -71,7 +72,8 @@ def test_station_wind_route(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(aggregator, "meteofrance_obs", None)
     off = client.get("/v1/stations/wind", params={"bbox": "-6,41,10,52"}).json()
     assert off["status"] == "not_configured" and off["count"] == 0 and off["stations"] == []
-    assert {n["source"]: n["status"] for n in off["networks"]} == {"meteofrance_obs": "not_configured", "meteoswiss_smn": "not_configured"}
+    others = {key: "not_configured" for key in station_registry.FACTORIES}  # every network of ADR 0065, none read here
+    assert {n["source"]: n["status"] for n in off["networks"]} == {"meteofrance_obs": "not_configured", **others}
 
     monkeypatch.setattr(aggregator, "meteofrance_obs", collector_with())
     on = client.get("/v1/stations/wind", params={"bbox": "-6,41,10,52"})
@@ -108,7 +110,8 @@ def test_a_network_that_fails_leaves_the_others_answering(monkeypatch: pytest.Mo
     monkeypatch.setattr(aggregator, "meteofrance_obs", collector_with())
     body = client.get("/v1/stations/wind", params={"bbox": "-6,41,10,52"}).json()
     assert body["status"] == "ok" and body["count"] == 3
-    assert {n["source"]: n["status"] for n in body["networks"]} == {"meteofrance_obs": "ok", "meteoswiss_smn": "unavailable"}
+    others = {key: "not_configured" for key in station_registry.FACTORIES}
+    assert {n["source"]: n["status"] for n in body["networks"]} == {"meteofrance_obs": "ok", **others, "meteoswiss_smn": "unavailable"}
     assert "MeteoSwiss" not in body["attribution"]
 
     monkeypatch.setattr(aggregator, "meteofrance_obs", None)

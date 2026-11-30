@@ -1,0 +1,2 @@
+<!-- section: Commercial use (for the paid app to come) -->
+| `dwd_stations` | Deutscher Wetterdienst (DWD), station reports | **allowed** | The DWD's legal notice: all its freely accessible geodata, which include all its weather information with a location, may be reused under CC BY 4.0 with a source note; CC BY 4.0 allows commercial use. The open data server needs no registration. | [1](https://www.dwd.de/DE/service/rechtliche_hinweise/rechtliche_hinweise_node.html), [2](https://opendata.dwd.de/README.txt) | 2026-11-30 |
