@@ -61,7 +61,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
 
 from app.collectors.weather import OpenMeteoCollector  # noqa: E402
-from app.collectors.weights import VARIABLE_PARAMETERS, open_meteo_weight  # noqa: E402
+from app.collectors.weights import open_meteo_weight  # noqa: E402
 
 # ---------------------------------------------------------------------------------------------------------------------
 # What is measured
@@ -159,23 +159,17 @@ class BudgetExceeded(RuntimeError):
 
 
 def request_weight(params: Mapping[str, str]) -> float:
-    """Weight of a request to Open-Meteo, in API calls.
+    """Weight of a request to Open-Meteo, in API calls: the rule of ``app/collectors/weights.py``.
 
-    The rule of ``app/collectors/weights.py`` counts the names of the variables; the Open-Meteo source counts the variables
-    times the models (``nVariablesTimesDomains``, ``Sources/App/Controllers/ForecastapiController.swift``), so each list of
-    variables is repeated once per model before the rule is applied. A request without ``models`` is one model.
+    The rule counts the variables times the models, as the Open-Meteo source does (``nVariablesTimesDomains``,
+    ``Sources/App/Controllers/ForecastapiController.swift``); a request without ``models`` is one model.
     """
-    models = [name for name in params.get("models", "").split(",") if name.strip()] or [BEST_MATCH]
-    expanded = dict(params)
-    for parameter in VARIABLE_PARAMETERS:
-        names = [name for name in params.get(parameter, "").split(",") if name.strip()]
-        if names:
-            expanded[parameter] = ",".join(f"{name}@{model}" for model in models for name in names)
+    counted = dict(params)
     if "start_date" in params and "end_date" in params:
         # The rule counts ``forecast_days`` + ``past_days``; a request by dates covers the days from the first to the last.
         days = (date.fromisoformat(params["end_date"]) - date.fromisoformat(params["start_date"])).days + 1
-        expanded["forecast_days"], expanded["past_days"] = str(days), "0"
-    return open_meteo_weight(expanded, default_forecast_days=7)
+        counted["forecast_days"], counted["past_days"] = str(days), "0"
+    return open_meteo_weight(counted, default_forecast_days=7)
 
 
 def canonical_url(base: str, params: Mapping[str, str]) -> str:
