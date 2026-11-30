@@ -63,6 +63,14 @@ def test_variables_of_every_block_and_locations_are_counted() -> None:
     assert open_meteo_weight({"latitude": "1", "hourly": hourly(10), "forecast_days": "7", "past_days": "14"}) == 1.5
 
 
+def test_each_model_asked_counts_every_variable_again() -> None:
+    params = {"latitude": "1", "daily": hourly(2), "forecast_days": "14"}
+    assert open_meteo_weight(params) == 1.0
+    assert open_meteo_weight({**params, "models": "icon_d2"}) == 1.0  # one model, named or not, weighs the same
+    # ADR 0010's example: the two temperatures of eight models are 16 variables, 1.6 calls.
+    assert open_meteo_weight({**params, "models": ",".join(f"m{i}" for i in range(8))}) == 1.6
+
+
 def test_the_default_length_applies_when_the_request_names_none() -> None:
     params = {"latitude": "1", "daily": hourly(3)}
     assert open_meteo_weight(params, default_forecast_days=7) == 1.0

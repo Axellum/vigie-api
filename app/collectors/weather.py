@@ -11,7 +11,8 @@ Multi-provider weather:
    quarter-hour already over, the other three the quarter-hour in progress and the next two
    (``RainNowcast`` in ``app/models/schemas.py``). This is the source of the short-term rain
    of the embedded frame (``ZONE`` fields 16 to 18 and ``RAIN5M``) unless Météo-France PIAF
-   gives it in France (``app/collectors/meteo_gateway.py``).
+   gives it in France (``app/collectors/meteo_gateway.py``). In the Netherlands DWD ICON-D2 is also asked by its name, and its
+   values are used where it has them (``app/collectors/named_models.py``, ADR 0071).
 2. ``MetNorwayCollector`` (fallback): ``api.met.no`` Locationforecast 2.0 (compact),
    used when Open-Meteo is unavailable.
 3. ``RainViewerCollector`` (radar): timestamp and tile URL template of the latest observed
@@ -50,6 +51,13 @@ from app.collectors.grid import (
     elevation_key,
     grid_step_from_env,
     snap_to_grid,
+)
+from app.collectors.named_models import (
+    NamedModel,
+    named_hours,
+    named_model_at,
+    with_named_daily,
+    with_named_now,
 )
 from app.collectors.open_meteo_hosts import get_open_meteo
 from app.collectors.weights import open_meteo_weight
@@ -245,6 +253,13 @@ def rainviewer_enabled_from_env() -> bool:
     return os.environ.get("VIGIE_ENABLE_RAINVIEWER", "1").strip().lower() not in {"0", "false", "no", "off"}
 
 
+def _fresh(result: Any) -> Optional[dict[str, Any]]:
+    """The value of a part asked of a model by its name when it came fresh; ``None`` when it failed or is an expired entry."""
+    if isinstance(result, Fetched) and not result.stale and isinstance(result.value, dict):
+        return result.value
+    return None
+
+
 def as_stale_bundle(bundle: dict[str, Any]) -> dict[str, Any]:
     """The weather bundle labelled as coming from an expired cache entry (``stale``, and the provider name says so)."""
     return {**bundle, "provider_name": f"{bundle['provider_name']} (stale cache)", "stale": True}
@@ -264,6 +279,10 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
     Asked as one request they would weigh 1.8 calls (18 variables) at every refresh of the shortest
     lifetime; two requests with their own lifetimes weigh 1.1 + 1.0 / 4 per quarter of an hour.
     Splitting never costs a field: the two sets of variables are the ones the single request had.
+
+    Where a model is asked by its name (``named_model_at``: DWD ICON-D2 in the Netherlands, ADR 0071), each part is asked twice,
+    once of ``best_match`` and once of that model alone (``models=<key>``, the same variables, the same weight, its own cache
+    entry), and the model's values are used where it has them. A cell there costs twice what it costs elsewhere.
     """
 
     BASE_URL = "https://api.open-meteo.com/v1/forecast"
@@ -321,17 +340,23 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
             else grid_step_from_env("VIGIE_GRID_FORECAST_DEG", DEFAULT_FORECAST_GRID_DEG)
         )
 
-    def cache_keys_for(self, lat: float, lon: float, elevation_m: Optional[int] = None) -> tuple[str, str]:
+    def cache_keys_for(
+        self, lat: float, lon: float, elevation_m: Optional[int] = None, model: Optional[str] = None
+    ) -> tuple[str, str]:
         """Cache keys of the "now" and the "daily" parts of a point: its cell on the forecast grid (no number of days), and the
-        altitude asked when there is one."""
+        altitude asked when there is one. ``model``: the parts asked of that model by its name (``om-now-icon_d2:...``)."""
         s_lat, s_lon = snap_to_grid(lat, lon, self.grid_deg)
         cell = f"{coord_str(s_lat)},{coord_str(s_lon)}{elevation_key(elevation_m)}"
-        return f"om-now:{cell}", f"om-daily:{cell}"
+        tag = f"-{model}" if model else ""
+        return f"om-now{tag}:{cell}", f"om-daily{tag}:{cell}"
 
-    def hourly_cache_key_for(self, lat: float, lon: float, elevation_m: Optional[int] = None) -> str:
+    def hourly_cache_key_for(
+        self, lat: float, lon: float, elevation_m: Optional[int] = None, model: Optional[str] = None
+    ) -> str:
         """Cache key of the detailed hourly series (72h forecast + 24h past pressure) for non-compact ``/v1/point``."""
         s_lat, s_lon = snap_to_grid(lat, lon, self.grid_deg)
-        return f"om-hourly:{coord_str(s_lat)},{coord_str(s_lon)}{elevation_key(elevation_m)}"
+        tag = f"-{model}" if model else ""
+        return f"om-hourly{tag}:{coord_str(s_lat)},{coord_str(s_lon)}{elevation_key(elevation_m)}"
 
     def get_stale_point(self, lat: float, lon: float, elevation_m: Optional[int] = None) -> Optional[dict[str, Any]]:
         """Return the last cached forecast of a point, even if its TTL has expired.
@@ -343,7 +368,14 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
         if now is None:
             return None
         daily = self._get_stale_cache(daily_key) or {"utc_offset_s": None, "daily_10d": []}
-        return self._merge_parts(now, daily)
+        bundle = self._merge_parts(now, daily)
+        model = named_model_at(*snap_to_grid(lat, lon, self.grid_deg))
+        if model is None:
+            return bundle
+        named_now_key, named_daily_key = self.cache_keys_for(lat, lon, elevation_m, model.key)
+        return self._with_named_model(
+            bundle, model, self._get_stale_cache(named_now_key), self._get_stale_cache(named_daily_key)
+        )
 
     async def fetch_point(
         self, lat: float, lon: float, allow_stale_on_error: bool = False, elevation_m: Optional[int] = None
@@ -358,7 +390,8 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
         """
         s_lat, s_lon = snap_to_grid(lat, lon, self.grid_deg)
         now_key, daily_key = self.cache_keys_for(lat, lon, elevation_m)
-        now, daily = await asyncio.gather(
+        model = named_model_at(s_lat, s_lon)
+        asks = [
             self.fetch_ex(
                 now_key,
                 lat=s_lat,
@@ -376,13 +409,40 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
                 ttl_seconds=self.DAILY_TTL_SECONDS,
                 allow_stale_on_error=allow_stale_on_error,
             ),
-            return_exceptions=True,
-        )
+        ]
+        if model is not None:
+            # The same two parts asked of the model alone; used only fresh: when they fail, ``best_match`` gives the weather.
+            named_now_key, named_daily_key = self.cache_keys_for(lat, lon, elevation_m, model.key)
+            asks += [
+                self.fetch_ex(
+                    named_now_key,
+                    lat=s_lat,
+                    lon=s_lon,
+                    part="now",
+                    elevation_m=elevation_m,
+                    model=model.key,
+                    allow_stale_on_error=False,
+                ),
+                self.fetch_ex(
+                    named_daily_key,
+                    lat=s_lat,
+                    lon=s_lon,
+                    part="daily",
+                    elevation_m=elevation_m,
+                    model=model.key,
+                    ttl_seconds=self.DAILY_TTL_SECONDS,
+                    allow_stale_on_error=False,
+                ),
+            ]
+        parts = await asyncio.gather(*asks, return_exceptions=True)
+        now, daily = parts[0], parts[1]
         for part in (now, daily):
             if isinstance(part, BaseException):
                 raise part
         assert isinstance(now, Fetched) and isinstance(daily, Fetched)
         bundle = self._merge_parts(now.value, daily.value)
+        if model is not None:
+            bundle = self._with_named_model(bundle, model, _fresh(parts[2]), _fresh(parts[3]))
         if not (now.stale or daily.stale):
             return bundle
         stale_bundle = as_stale_bundle(bundle)
@@ -422,9 +482,12 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
     async def fetch_hourly(
         self, lat: float, lon: float, allow_stale_on_error: bool = True, elevation_m: Optional[int] = None
     ) -> dict[str, Any]:
-        """Detailed hourly weather series (24h past + 72h forecast) for non-compact ``/v1/point``, cached 6 hours."""
+        """Detailed hourly weather series (24h past + 72h forecast) for non-compact ``/v1/point``, cached 6 hours.
+
+        Where a model is asked by its name (``named_model_at``), its hours are used where it has a temperature."""
         s_lat, s_lon = snap_to_grid(lat, lon, self.grid_deg)
-        return await self.fetch(
+        model = named_model_at(s_lat, s_lon)
+        best = self.fetch(
             self.hourly_cache_key_for(lat, lon, elevation_m),
             lat=s_lat,
             lon=s_lon,
@@ -433,11 +496,40 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
             ttl_seconds=self.HOURLY_TTL_SECONDS,
             allow_stale_on_error=allow_stale_on_error,
         )
+        if model is None:
+            return await best
+        hourly, named = await asyncio.gather(
+            best,
+            self.fetch_ex(
+                self.hourly_cache_key_for(lat, lon, elevation_m, model.key),
+                lat=s_lat,
+                lon=s_lon,
+                part="hourly",
+                elevation_m=elevation_m,
+                model=model.key,
+                ttl_seconds=self.HOURLY_TTL_SECONDS,
+                allow_stale_on_error=False,
+            ),
+            return_exceptions=True,
+        )
+        if isinstance(hourly, BaseException):
+            raise hourly
+        named_value = _fresh(named)
+        if named_value is None:
+            return hourly
+        return {**hourly, "hourly_all": named_hours(hourly.get("hourly_all") or [], named_value.get("hourly_all") or [])}
 
     @staticmethod
-    def request_params(part: str, lat: float, lon: float, elevation_m: Optional[int] = None) -> dict[str, str]:
-        """Query parameters of the "now", "daily", or "hourly" request at ``lat, lon``, at ``elevation_m`` metres when given."""
+    def request_params(
+        part: str, lat: float, lon: float, elevation_m: Optional[int] = None, model: Optional[str] = None
+    ) -> dict[str, str]:
+        """Query parameters of the "now", "daily", or "hourly" request at ``lat, lon``, at ``elevation_m`` metres when given.
+
+        ``model``: that model alone (``models=<key>``) instead of ``best_match``. One model: the variables of the answer keep their
+        names, and the weight of the request is the same."""
         params = {"latitude": coord_str(lat), "longitude": coord_str(lon), "timezone": "auto"}
+        if model:
+            params["models"] = model
         if elevation_m is not None:
             # Open-Meteo corrects the temperature for this altitude and picks the grid cell of the nearest height
             # (https://open-meteo.com/en/docs, ``elevation`` and ``cell_selection``); without it, the altitude of the point asked.
@@ -463,7 +555,10 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
 
     async def _collect(self, client: httpx.AsyncClient, **kwargs: Any) -> dict[str, Any]:
         part = str(kwargs.get("part", "now"))
-        params = self.request_params(part, float(kwargs["lat"]), float(kwargs["lon"]), kwargs.get("elevation_m"))
+        model = kwargs.get("model")
+        params = self.request_params(
+            part, float(kwargs["lat"]), float(kwargs["lon"]), kwargs.get("elevation_m"), model=model
+        )
         resp = await get_open_meteo(
             self, client, self.BASE_URL, DEFAULT_OPEN_METEO_FORECAST_URL, params, kept=kwargs.get("previous")
         )
@@ -473,7 +568,21 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
             return self.parse_daily(payload)
         if part == "hourly":
             return self.parse_hourly(payload)
-        return self.parse_now(payload)
+        if model is None:
+            return self.parse_now(payload)
+        try:
+            return self.parse_now(payload)
+        except ValueError:
+            # A model asked by its name that has no current temperature here is not a failure of Open-Meteo: the circuit breaker,
+            # shared with ``best_match``, must not open for it. The answer is kept as "nothing", and ``best_match`` gives the weather.
+            return {"utc_offset_s": None, "current": None, "rain_next_60m": None, "rain_next_60m_start_utc": None}
+
+    @staticmethod
+    def _with_named_model(
+        bundle: dict[str, Any], model: NamedModel, now: Optional[dict[str, Any]], daily: Optional[dict[str, Any]]
+    ) -> dict[str, Any]:
+        """``bundle`` (``best_match``'s) with the values of ``model`` where it has them (``app/collectors/named_models.py``)."""
+        return with_named_daily(with_named_now(bundle, model, now), daily)
 
     @staticmethod
     def _merge_parts(now: dict[str, Any], daily: dict[str, Any]) -> dict[str, Any]:
