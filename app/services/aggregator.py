@@ -46,6 +46,7 @@ from app.attribution import (
     merge_disclaimers,
 )
 from app.collectors import station_registry
+from app.collectors.arome_open_data import AromePackages, SecondWay, second_way_on
 from app.collectors.atmo_pollen import AtmoPollenCollector
 from app.collectors.aurora import (
     SWPCAlertsCollector,
@@ -627,9 +628,16 @@ class AggregatorService:
             "no Météo-France API key: set VIGIE_METEOFRANCE_API_KEY (portail-api.meteofrance.fr, AROME and ARPEGE), and not VIGIE_WIND_FIELD=0"
         )
         map_images_dir = map_images_dir_from_env()  # the images of the wind and rain maps kept across a restart (map_image_store.py)
+        # When the portal fails, the AROME grid of the wind, rain and cloud maps is read from the packages of data.gouv.fr (ADR 0070):
+        # one reader for the three, so that a file is walked once.
+        arome_packages = AromePackages() if second_way_on() else None
+
+        def second_way() -> Optional[SecondWay]:
+            return SecondWay(arome_packages) if arome_packages is not None else None
+
         if meteofrance_wind_field is None and wind_key is not None:
             meteofrance_wind_field = MeteoFranceWindFieldCollector(
-                wind_key, store=MapImageStore(map_images_dir, "wind") if map_images_dir is not None else None
+                wind_key, store=MapImageStore(map_images_dir, "wind") if map_images_dir is not None else None, second_way=second_way()
             )
         self.meteofrance_wind_field = meteofrance_wind_field
         # The forecast rain of the map (AROME, ARPEGE _PT1H), read from the WCS of the portal with the same key.
@@ -641,7 +649,7 @@ class AggregatorService:
         )
         if meteofrance_rain_field is None and rain_key is not None:
             meteofrance_rain_field = MeteoFranceRainFieldCollector(
-                rain_key, store=MapImageStore(map_images_dir, "rain") if map_images_dir is not None else None
+                rain_key, store=MapImageStore(map_images_dir, "rain") if map_images_dir is not None else None, second_way=second_way()
             )
         self.meteofrance_rain_field = meteofrance_rain_field
         # The forecast clouds of the map (AROME low, medium and high cloud cover, ADR 0062), read from the WCS of the portal with the same key.
@@ -653,7 +661,7 @@ class AggregatorService:
         )
         if meteofrance_cloud_field is None and cloud_key is not None:
             meteofrance_cloud_field = MeteoFranceCloudFieldCollector(
-                cloud_key, store=MapImageStore(map_images_dir, "cloud") if map_images_dir is not None else None
+                cloud_key, store=MapImageStore(map_images_dir, "cloud") if map_images_dir is not None else None, second_way=second_way()
             )
         self.meteofrance_cloud_field = meteofrance_cloud_field
         # The rain every 15 minutes up to 6 hours (AROME-PI, ADR 0062): from the gateway's grid when there is a gateway, else (or when it

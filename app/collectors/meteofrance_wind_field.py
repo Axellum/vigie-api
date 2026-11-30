@@ -35,6 +35,9 @@ where it has no value.
 
 A forecast, never a measure (``GET /v1/stations/wind`` gives the wind measured).
 
+**When the portal fails**, the AROME grid is read from Météo-France's AROME packages on data.gouv.fr for 10 minutes, the same
+model, run and grid, giving the same images (``arome_open_data.py``, ADR 0070); the ARPEGE grids have no second way.
+
 Licence: Licence Ouverte 2.0 (Etalab), as the licence documents of the AROME and ARPEGE APIs on the portal say (read on
 2026-11-22): reuse, commercial included, with the source and the date of the run named and the data not altered; the reduced
 resolution is said in the credit (see ADR 0038 and 0062).
@@ -57,6 +60,7 @@ import httpx
 import numpy as np
 
 from app import clock
+from app.collectors.arome_open_data import WIND_U, WIND_V, SecondWay
 from app.collectors.grib import DECODE_LOCK, split_messages
 from app.collectors.map_frames import (
     HourlyMapCollector,
@@ -410,7 +414,11 @@ class MeteoFranceWindFieldCollector(HourlyMapCollector):
     levels = LEVELS
 
     def __init__(
-        self, api_key: str, http_client: Optional[httpx.AsyncClient] = None, store: Optional[MapImageStore] = None
+        self,
+        api_key: str,
+        http_client: Optional[httpx.AsyncClient] = None,
+        store: Optional[MapImageStore] = None,
+        second_way: Optional[SecondWay] = None,
     ) -> None:
         super().__init__(
             provider_id="meteofrance_wind_field",
@@ -419,6 +427,7 @@ class MeteoFranceWindFieldCollector(HourlyMapCollector):
             http_client=http_client,
             store=store,
             timeout_seconds=40.0,
+            second_way=second_way,
         )
 
     def targets(self, level: Any, now: float) -> list[datetime]:
@@ -438,8 +447,32 @@ class MeteoFranceWindFieldCollector(HourlyMapCollector):
         return image_from_stored(stored)
 
     async def make_frame(self, client: httpx.AsyncClient, level: Any, run: datetime, valid: datetime) -> LevelImage:
+        second_way = self.second_way
+        if second_way is not None and level.model == "AROME":  # the packages of data.gouv.fr when the portal fails (ADR 0070)
+            return await second_way.make(
+                lambda: self._portal_frame(client, level, run, valid),
+                lambda: self._packages_frame(client, second_way, level, run, valid),
+                self.redact,
+                self._note_made_up_failure,
+            )
+        return await self._portal_frame(client, level, run, valid)
+
+    async def _portal_frame(self, client: httpx.AsyncClient, level: Level, run: datetime, valid: datetime) -> LevelImage:
         u = await self._component(client, level, run, valid, "U")
         v = await self._component(client, level, run, valid, "V")
+        return await self._image(level, run, valid, u, v)
+
+    async def _packages_frame(
+        self, client: httpx.AsyncClient, second_way: SecondWay, level: Level, run: datetime, valid: datetime
+    ) -> LevelImage:
+        step = int((valid - run).total_seconds() // 3600)
+        grids = []
+        for parameter in (WIND_U, WIND_V):
+            data = await second_way.packages.message(client, run, parameter, step, step, second_way.tally)
+            grids.append(await clock.run_blocking(decode_component, data))
+        return await self._image(level, run, valid, grids[0], grids[1])
+
+    async def _image(self, level: Level, run: datetime, valid: datetime, u: Grid, v: Grid) -> LevelImage:
         image = await clock.run_blocking(make_image, level, u, v)
         if image.run != run or image.valid != valid:
             raise ValueError(f"{level.id}: the file is of the run {image.run:%Y-%m-%d %H} UTC at {image.valid:%H} UTC, not the one asked")

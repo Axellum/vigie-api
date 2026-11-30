@@ -40,6 +40,7 @@ from app import clock
 from app.collectors.base import BaseCollector, Collected
 from app.collectors.budget import BudgetExhaustedError
 from app.collectors.map_image_store import MapImageStore, StoredImage
+from app.models.schemas import ProviderHealth
 
 log = logging.getLogger(__name__)
 
@@ -171,6 +172,7 @@ class HourlyMapCollector(BaseCollector[Held[Any]]):
         http_client: Optional[httpx.AsyncClient] = None,
         store: Optional[MapImageStore] = None,
         timeout_seconds: float = 45.0,
+        second_way: Optional[Any] = None,
     ) -> None:
         super().__init__(
             provider_id=provider_id,
@@ -199,6 +201,8 @@ class HourlyMapCollector(BaseCollector[Held[Any]]):
         self.last_fill_error: Optional[str] = None
         self.restored_images = 0
         self.last_asked_utc: Optional[float] = None  # when a visitor last asked for the map (wall clock)
+        # The AROME packages of data.gouv.fr when the portal fails (``arome_open_data.SecondWay``, ADR 0070); ``None``: the portal only.
+        self.second_way = second_way
 
     # ------------------------------------------------------------------ hooks
 
@@ -229,6 +233,19 @@ class HourlyMapCollector(BaseCollector[Held[Any]]):
         if not complete:
             return INCOMPLETE_FRESH_S
         return min(COMPLETE_FRESH_S, seconds_to_next_hour_change(now))
+
+    def get_health(self) -> ProviderHealth:
+        health = super().get_health()
+        if self.second_way is not None:
+            health.second_source = self.second_way.use()
+        return health
+
+    def _note_made_up_failure(self, error_msg: str) -> None:
+        """A failure of the portal that the second way made up for (ADR 0070): counted for the hourly history of the source as a failed
+        read (ADR 0069), the circuit breaker left as it is (the map is served)."""
+        self.failures_total += 1
+        self.last_failure_utc = int(clock.wall())
+        self.last_failure_error = self.redact(error_msg)[:240]
 
     # ------------------------------------------------------------------ what a visitor asks
 
