@@ -136,6 +136,9 @@ QUOTAS: dict[str, Quota] = {
     # (https://opendatadocs.meteoswiss.ch/general/terms-of-use, read 2026-11-30). A ceiling of ours: this API asks the file of
     # every station once every 10 minutes and their list once a day (145 requests a day), so 400 leaves room for retries only.
     "meteoswiss_smn": Quota("meteoswiss-ogd", (Limit(DAY_S, 400),), "https://github.com/Axellum/vigie-api/blob/main/SOURCES.md"),
+    # The DWD's open data server publishes no number (https://opendata.dwd.de/README.txt, read 2026-11-30). A ceiling of ours:
+    # the listing of the report folder every 10 minutes (144) and each new file once (201 on 2026-11-29), so 1,000 leaves room.
+    "dwd_stations": Quota("dwd-opendata-reports", (Limit(DAY_S, 1000),), "https://github.com/Axellum/vigie-api/blob/main/SOURCES.md"),
     "meteofrance_bra": Quota(
         "meteofrance-bra",
         (Limit(60, 50),),

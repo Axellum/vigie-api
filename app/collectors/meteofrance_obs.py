@@ -73,6 +73,7 @@ class StationReading:
     lon: Optional[float] = None
     name: Optional[str] = None
     alt_m: Optional[int] = None
+    anemometer_m: Optional[float] = None  # height of the anemometer above the ground, when the service gives it
 
 
 Readings = dict[str, StationReading]
