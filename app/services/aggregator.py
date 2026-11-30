@@ -647,7 +647,8 @@ class AggregatorService:
                 cloud_key, store=MapImageStore(map_images_dir, "cloud") if map_images_dir is not None else None
             )
         self.meteofrance_cloud_field = meteofrance_cloud_field
-        # The rain every 15 minutes up to 6 hours (AROME-PI, ADR 0062), read from the WCS of the portal with the same key.
+        # The rain every 15 minutes up to 6 hours (AROME-PI, ADR 0062): from the gateway's grid when there is a gateway, else (or when it
+        # cannot give it) from the WCS of the portal with the same key.
         nowcast_key, nowcast_problem = nowcast_key_from_env()
         if nowcast_problem is not None:
             log.warning(nowcast_problem)
@@ -656,7 +657,9 @@ class AggregatorService:
         )
         if meteofrance_rain_nowcast is None and nowcast_key is not None:
             meteofrance_rain_nowcast = MeteoFranceRainNowcastCollector(
-                nowcast_key, store=MapImageStore(map_images_dir, "rainpi") if map_images_dir is not None else None
+                nowcast_key,
+                store=MapImageStore(map_images_dir, "rainpi") if map_images_dir is not None else None,
+                gateway_url=gateway_url,
             )
         self.meteofrance_rain_nowcast = meteofrance_rain_nowcast
         # The lightning AROME forecasts around a point (``storms`` of ``/v1/point``, ADR 0055), read from the WCS of the portal with the same key.

@@ -155,6 +155,15 @@ Corsica `long(-6,10.5)`, `lat(41,51.5)`, 3.47 MB a frame). **Change to ask of th
 reduced grid it already holds for each step of the run, e.g. `GET /v1/shortterm/grid?step=` with the 0.04-degree blocks. It would save this
 API's 22 requests and 76 MB an hour, and the two readers would no longer ask the portal for the same run.
 
+**Done on 2026-11-30** (vigie-meteo `GET /v1/shortterm/grid?run=<unix seconds>&step=<1..24>`): the gateway gives the 15-minute total of
+a step of a run it holds, on its blocks of 0.04 degree (the mean of 4 x 4 points, the very blocks this API used to average), as 16-bit
+floats compressed; with `VIGIE_METEO_GATEWAY_URL` set, the collector reads that and asks the portal nothing. The gateway keeps a run
+only once it is whole, a few minutes after the portal starts publishing it: until then it answers 404 with the runs it holds in
+`X-Aromepi-Runs`, and the step waits as a step not yet published does (`MISSING_RETRY_S`, the older run serving meanwhile), so a new
+run reaches the map some minutes later than when it was read step by step from the portal. Any other failure of the gateway (no
+answer, an error, an answer that is not the grid, a 404 without that header, as from a gateway without the route) sends the step to the
+portal as before. The 22 requests an hour of the table above become none while the gateway answers.
+
 ## What the site must read
 
 1. **Wind**: `levels[].frames[]` (image per step, `lead_hours`, `valid_at`); `image` stays the step nearest to now. A level's steps are
@@ -173,7 +182,7 @@ API's 22 requests and 76 MB an hour, and the two readers would no longer ask the
 
 - **Not deployed.** Nothing has run on the server; the figures above are computed from the code's steps and measured on single files
   (and on one real fill from a desktop computer, in the section above), not on a day of the live server.
-- **The gateway** is unchanged (above).
+- **The gateway**: gives its grid since 2026-11-30 (above).
 - **Not verified**: how the cloud layers compare with satellite images, and how AROME defines low, medium and high (the credit says "of the
   model" and no more); how often a run is published step by step and how long it takes at the portal (the fill expects and handles it);
   the memory of the process with 50 MB of images kept on the real server; the site, which was not touched.
