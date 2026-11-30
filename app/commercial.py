@@ -742,6 +742,42 @@ COMMERCIAL_USE: dict[str, CommercialUse] = {
             "2026-11-30",
         ),
         CommercialUse(
+            "geosphere_tawes",
+            "allowed",
+            "GeoSphere Austria: the data of its Data Hub that needs no authentication, the dataset TAWES included, is under "
+            "CC BY 4.0, which allows commercial use. The API allows 5 requests a second and 240 an hour (one request every 10 "
+            "minutes, the list of the stations once a day).",
+            (
+                "https://data.hub.geosphere.at/dataset/tawes-v1-10min",
+                "https://dataset.api.hub.geosphere.at/v1/docs/user-guide/license.html",
+                "https://dataset.api.hub.geosphere.at/v1/docs/user-guide/request-limit.html",
+            ),
+            "2026-11-30",
+        ),
+        CommercialUse(
+            "dmi_stations",
+            "allowed",
+            "DMI's open data is under CC BY 4.0, commercial use included, crediting DMI. Since 2 December 2025 the API needs no "
+            "key; its fair use asks to request only the data needed (three filtered requests every 10 minutes, the list of the "
+            "stations once a day).",
+            (
+                "https://www.dmi.dk/friedata/dokumentation/terms-of-use",
+                "https://www.dmi.dk/friedata/dokumentation/authentication",
+            ),
+            "2026-11-30",
+        ),
+        CommercialUse(
+            "fmi_stations",
+            "allowed",
+            "FMI's open data is under CC BY 4.0, which allows commercial use. The download service allows 20,000 requests a day "
+            "and 600 every 5 minutes (one request every 10 minutes).",
+            (
+                "https://en.ilmatieteenlaitos.fi/open-data-licence",
+                "https://en.ilmatieteenlaitos.fi/open-data-manual-fmi-wfs-services",
+            ),
+            "2026-11-30",
+        ),
+        CommercialUse(
             "copernicus_mfwam",
             "allowed",
             "Copernicus Marine licence: value-added products and derivative works may be distributed \"for any purpose\", "

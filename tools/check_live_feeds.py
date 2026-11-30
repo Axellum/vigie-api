@@ -65,6 +65,7 @@ from app.collectors.avalanches import (  # noqa: E402
 from app.collectors.base import build_user_agent  # noqa: E402
 from app.collectors.candhis import CandhisCollector, candhis_key_from_env  # noqa: E402
 from app.collectors.disasters import GDACSCollector, NOAANWSCollector  # noqa: E402
+from app.collectors.dmi_stations import DmiStationsCollector  # noqa: E402
 from app.collectors.dwd import DWDCollector  # noqa: E402
 from app.collectors.eccc import ITEMS_URL, ECCCCollector, parse_items  # noqa: E402
 from app.collectors.eccc import LEVELS as ECCC_LEVELS  # noqa: E402
@@ -78,7 +79,9 @@ from app.collectors.flood_air import (  # noqa: E402
     OpenMeteoFloodCollector,
     USGSVolcanoCollector,
 )
+from app.collectors.fmi_stations import FmiStationsCollector  # noqa: E402
 from app.collectors.georisques import GeorisquesCollector  # noqa: E402
+from app.collectors.geosphere_stations import GeoSphereTawesCollector  # noqa: E402
 from app.collectors.hubeau import HubEauHydrometryCollector, HubEauPiezometryCollector  # noqa: E402
 from app.collectors.madininair_sargassum import MadininairSargassumCollector  # noqa: E402
 from app.collectors.marine import OpenMeteoMarineCollector  # noqa: E402
@@ -405,6 +408,21 @@ async def check_dwd_stations(client: httpx.AsyncClient) -> Result:
                 f"measured up to {newest:%Y-%m-%d %H:%M} UTC",
             )
     raise ValueError("none of the 6 newest DWD report files holds a station with a 10-minute wind")
+
+
+async def check_geosphere_tawes(client: httpx.AsyncClient) -> Result:
+    """GeoSphere Austria TAWES: the list of the stations, then the latest values of every active one."""
+    return await _check_station_network(GeoSphereTawesCollector(http_client=client))
+
+
+async def check_dmi_stations(client: httpx.AsyncClient) -> Result:
+    """DMI: the list of the stations, then the latest 10-minute wind speed, gust and direction of every station."""
+    return await _check_station_network(DmiStationsCollector(http_client=client))
+
+
+async def check_fmi_stations(client: httpx.AsyncClient) -> Result:
+    """FMI: the latest 10-minute wind of every station of Finland, in one coverage."""
+    return await _check_station_network(FmiStationsCollector(http_client=client))
 
 
 async def check_surf(client: httpx.AsyncClient) -> Result:
@@ -1133,6 +1151,9 @@ CHECKS: dict[str, Check] = {
     "noaa_ndbc": check_ndbc,
     "meteoswiss_smn": check_meteoswiss_smn,
     "dwd_stations": check_dwd_stations,
+    "geosphere_tawes": check_geosphere_tawes,
+    "dmi_stations": check_dmi_stations,
+    "fmi_stations": check_fmi_stations,
     "open_meteo_flood": check_flood,
     "open_meteo_aqi": check_air_quality,
     "met_norway_fallback": check_met_norway,

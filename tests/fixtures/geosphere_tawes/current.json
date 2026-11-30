@@ -1,0 +1,255 @@
+{
+ "media_type": "application/json",
+ "type": "FeatureCollection",
+ "version": "v1",
+ "timestamps": [
+  "2026-11-29T23:50+00:00",
+  "2026-11-30T06:50+00:00",
+  "2026-11-30T08:40+00:00",
+  "2026-11-30T09:10+00:00",
+  "2026-11-30T09:30+00:00"
+ ],
+ "features": [
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     13.670833333333333,
+     48.105555555555554
+    ]
+   },
+   "properties": {
+    "parameters": {
+     "FF": {
+      "name": "Windgeschwindigkeit",
+      "unit": "m/s",
+      "data": [
+       null,
+       null,
+       null,
+       null,
+       1.7
+      ]
+     },
+     "FFX": {
+      "name": "Windspitze",
+      "unit": "m/s",
+      "data": [
+       null,
+       null,
+       null,
+       null,
+       2.8
+      ]
+     },
+     "DD": {
+      "name": "Windrichtung",
+      "unit": "°",
+      "data": [
+       null,
+       null,
+       null,
+       null,
+       82.0
+      ]
+     }
+    },
+    "station": "11001"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     16.906666666666666,
+     48.13638888888889
+    ]
+   },
+   "properties": {
+    "parameters": {
+     "FF": {
+      "name": "Windgeschwindigkeit",
+      "unit": "m/s",
+      "data": [
+       null,
+       null,
+       null,
+       null,
+       null
+      ]
+     },
+     "FFX": {
+      "name": "Windspitze",
+      "unit": "m/s",
+      "data": [
+       null,
+       null,
+       null,
+       null,
+       null
+      ]
+     },
+     "DD": {
+      "name": "Windrichtung",
+      "unit": "°",
+      "data": [
+       null,
+       null,
+       null,
+       null,
+       null
+      ]
+     }
+    },
+    "station": "11046"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     10.861666666666666,
+     46.91277777777778
+    ]
+   },
+   "properties": {
+    "parameters": {
+     "FF": {
+      "name": "Windgeschwindigkeit",
+      "unit": "m/s",
+      "data": [
+       null,
+       null,
+       null,
+       null,
+       1.5
+      ]
+     },
+     "FFX": {
+      "name": "Windspitze",
+      "unit": "m/s",
+      "data": [
+       null,
+       null,
+       null,
+       null,
+       3.2
+      ]
+     },
+     "DD": {
+      "name": "Windrichtung",
+      "unit": "°",
+      "data": [
+       null,
+       null,
+       null,
+       null,
+       360.0
+      ]
+     }
+    },
+    "station": "11318"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.9575,
+     47.05416666666667
+    ]
+   },
+   "properties": {
+    "parameters": {
+     "FF": {
+      "name": "Windgeschwindigkeit",
+      "unit": "m/s",
+      "data": [
+       null,
+       null,
+       null,
+       null,
+       8.8
+      ]
+     },
+     "FFX": {
+      "name": "Windspitze",
+      "unit": "m/s",
+      "data": [
+       null,
+       null,
+       null,
+       null,
+       9.9
+      ]
+     },
+     "DD": {
+      "name": "Windrichtung",
+      "unit": "°",
+      "data": [
+       null,
+       null,
+       null,
+       null,
+       12.0
+      ]
+     }
+    },
+    "station": "11343"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     14.739444444444445,
+     48.668055555555554
+    ]
+   },
+   "properties": {
+    "parameters": {
+     "FF": {
+      "name": "Windgeschwindigkeit",
+      "unit": "m/s",
+      "data": [
+       null,
+       null,
+       null,
+       0.2,
+       null
+      ]
+     },
+     "FFX": {
+      "name": "Windspitze",
+      "unit": "m/s",
+      "data": [
+       null,
+       null,
+       null,
+       0.5,
+       null
+      ]
+     },
+     "DD": {
+      "name": "Windrichtung",
+      "unit": "°",
+      "data": [
+       null,
+       null,
+       null,
+       50.0,
+       null
+      ]
+     }
+    },
+    "station": "8989083"
+   }
+  }
+ ],
+ "datapoints": 4260
+}

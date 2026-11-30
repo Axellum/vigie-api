@@ -1,0 +1,2 @@
+<!-- section: Commercial use (for the paid app to come) -->
+| `dmi_stations` | DMI (Danish Meteorological Institute), latest 10-minute observations | **allowed** | DMI's open data is under CC BY 4.0, commercial use included, crediting DMI. Since 2 December 2025 the API needs no key; its fair use asks to request only the data needed (three filtered requests every 10 minutes, the list of the stations once a day). | [1](https://www.dmi.dk/friedata/dokumentation/terms-of-use), [2](https://www.dmi.dk/friedata/dokumentation/authentication) | 2026-11-30 |

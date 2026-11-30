@@ -61,6 +61,9 @@ key, as before.
 | --- | --- | --- | --- | --- |
 | Switzerland | `meteoswiss_smn` | `VQHA80.csv` (every SwissMetNet station, latest 10-minute values; documented as "one file with all stations"), the list `ogd-smn_meta_stations.csv` once a day | 145 a day: the file once after each publication (minute `xx:x9`, as the documentation advises) | CC BY 4.0, "Source: MeteoSwiss" |
 | Germany | `dwd_stations` | The DWD's station reports in GeoJSON on `opendata.dwd.de` (a file every few minutes, each with the reports received since the last one), not the 10-minute files of its Climate Data Center (one ZIP per station: about 13,000 requests a day, 25 to 55 minutes late) | About 345 a day: the listing every 10 minutes, each new file once | CC BY 4.0 with a source note |
+| Austria | `geosphere_tawes` | The latest values of every active TAWES station in one request of GeoSphere's Data Hub API, the list of the stations once a day | At most 145 a day (the API allows 240 an hour) | CC BY 4.0 |
+| Denmark | `dmi_stations` | The `latest-10-minutes` observations of DMI's metObs API, one request for each of the mean wind, the gust and the direction (Denmark, Greenland, the Faroe Islands); the list of the stations valid now once a day | About 433 a day | CC BY 4.0 |
+| Finland | `fmi_stations` | One coverage of FMI's open data WFS with the 10-minute wind of every station of Finland | At most 144 a day (the service allows 20,000) | CC BY 4.0 |
 
 Each network added later adds its row here, its collector, its credit, its line of `app/commercial.py` with the address of the
 licence read, its row of `SOURCES.md`, its recorded answers in `tests/fixtures/<source>/` and its check in

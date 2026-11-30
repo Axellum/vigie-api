@@ -406,6 +406,27 @@ CREDITS: dict[str, Credit] = {
             "ours",
         ),
         Credit(
+            "geosphere_tawes",
+            "GeoSphere Austria (TAWES), latest 10-minute observations",
+            "Source: GeoSphere Austria, automatic weather stations TAWES (https://data.hub.geosphere.at, CC BY 4.0), latest "
+            "10-minute values; the age of each observation is calculated by Vigie",
+            "ours",
+        ),
+        Credit(
+            "dmi_stations",
+            "DMI (Danish Meteorological Institute), latest 10-minute observations",
+            "Source: DMI, observations of the weather stations of Denmark, Greenland and the Faroe Islands "
+            "(https://opendataapi.dmi.dk, CC BY 4.0), latest 10-minute values; the age of each observation is calculated by Vigie",
+            "ours",
+        ),
+        Credit(
+            "fmi_stations",
+            "Finnish Meteorological Institute (FMI), latest 10-minute observations",
+            "Source: Finnish Meteorological Institute, observations of the weather stations of Finland (https://opendata.fmi.fi, "
+            "CC BY 4.0), latest 10-minute values; the age of each observation is calculated by Vigie",
+            "ours",
+        ),
+        Credit(
             "meteofrance_buoys",
             "Météo-France (DPObs), latest records of the moored buoys",
             "Source: Météo-France, observations des bouées (https://portail-api.meteofrance.fr/web/fr/api/DonneesPubliquesObservation), "
