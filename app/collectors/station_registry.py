@@ -14,6 +14,7 @@ from typing import Optional
 
 from app.collectors.dmi_stations import DmiStationsCollector
 from app.collectors.dwd_stations import DwdStationsCollector
+from app.collectors.eccc_swob import EcccSwobCollector
 from app.collectors.fmi_stations import FmiStationsCollector
 from app.collectors.geosphere_stations import GeoSphereTawesCollector
 from app.collectors.meteoswiss_smn import MeteoSwissSmnCollector
@@ -30,6 +31,7 @@ FACTORIES: dict[str, type[StationNetworkCollector]] = {
     "geosphere_tawes": GeoSphereTawesCollector,
     "dmi_stations": DmiStationsCollector,
     "fmi_stations": FmiStationsCollector,
+    "eccc_swob": EcccSwobCollector,
 }
 NAMES: dict[str, str] = {
     "meteoswiss_smn": "MeteoSwiss SwissMetNet 10-minute observations",
@@ -37,6 +39,7 @@ NAMES: dict[str, str] = {
     "geosphere_tawes": "GeoSphere Austria TAWES 10-minute observations (Data Hub)",
     "dmi_stations": "DMI 10-minute station observations (metObs API)",
     "fmi_stations": "FMI 10-minute station observations (open data WFS)",
+    "eccc_swob": "ECCC SWOB surface weather observations (MSC GeoMet OGC API)",
 }
 
 

@@ -71,6 +71,7 @@ from app.collectors.eccc import ITEMS_URL, ECCCCollector, parse_items  # noqa: E
 from app.collectors.eccc import LEVELS as ECCC_LEVELS  # noqa: E402
 from app.collectors.eccc import STATUSES as ECCC_STATUSES  # noqa: E402
 from app.collectors.eccc import is_ended as eccc_is_ended  # noqa: E402
+from app.collectors.eccc_swob import EcccSwobCollector  # noqa: E402
 from app.collectors.eclipse_clouds import ENSEMBLE_MEMBERS, EclipseCloudsCollector  # noqa: E402
 from app.collectors.firms import FIRMSCollector, FIRMSError, parse_csv, utc_dates  # noqa: E402
 from app.collectors.firms import load_settings as load_firms_settings  # noqa: E402
@@ -423,6 +424,11 @@ async def check_dmi_stations(client: httpx.AsyncClient) -> Result:
 async def check_fmi_stations(client: httpx.AsyncClient) -> Result:
     """FMI: the latest 10-minute wind of every station of Finland, in one coverage."""
     return await _check_station_network(FmiStationsCollector(http_client=client))
+
+
+async def check_eccc_swob(client: httpx.AsyncClient) -> Result:
+    """ECCC SWOB: the records of the last 10-minute instant, with the wind of every Canadian station that reported."""
+    return await _check_station_network(EcccSwobCollector(http_client=client))
 
 
 async def check_surf(client: httpx.AsyncClient) -> Result:
@@ -1154,6 +1160,7 @@ CHECKS: dict[str, Check] = {
     "geosphere_tawes": check_geosphere_tawes,
     "dmi_stations": check_dmi_stations,
     "fmi_stations": check_fmi_stations,
+    "eccc_swob": check_eccc_swob,
     "open_meteo_flood": check_flood,
     "open_meteo_aqi": check_air_quality,
     "met_norway_fallback": check_met_norway,
