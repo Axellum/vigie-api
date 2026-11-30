@@ -12,6 +12,9 @@ Provides:
    without a gap that "nothing happened" rests on (``source_runs``, see ``docs/decisions/0008-sensitive-points.md``).
 5. The **archive of the official warnings** behind ``/v1/vigilances/archive`` (``vigilance_archive``, its payloads and shapes,
    and ``vigilance_reads``, the hours each source was read): see ``app/services/vigilance_archive.py``.
+6. The **hourly history of each source** behind ``/v1/providers/{provider_id}/history`` and ``/v1/providers/month``
+   (``provider_hours``: reads, failures, outages, requests and the last error of each hour): see
+   ``app/services/provider_history.py``.
 
 The database file is ``VIGIE_DB_PATH`` when set, otherwise ``vigie.db`` at the repository
 root (git-ignored). A ``vigie_mondiale.db`` left by an earlier layout is reused when present.
@@ -254,6 +257,22 @@ class SQLiteWALStorage:
                     hours INTEGER NOT NULL,
                     PRIMARY KEY (source_key, country, day)
                 );
+
+                CREATE TABLE IF NOT EXISTS provider_hours (
+                    provider_id TEXT NOT NULL,
+                    hour_utc INTEGER NOT NULL,
+                    reads INTEGER NOT NULL DEFAULT 0,
+                    failures INTEGER NOT NULL DEFAULT 0,
+                    outages INTEGER NOT NULL DEFAULT 0,
+                    requests INTEGER NOT NULL DEFAULT 0,
+                    budget_refusals INTEGER NOT NULL DEFAULT 0,
+                    self_hosted_calls INTEGER,
+                    kept_answers INTEGER,
+                    public_fallbacks INTEGER,
+                    last_error TEXT,
+                    last_error_utc INTEGER,
+                    PRIMARY KEY (provider_id, hour_utc)
+                ) WITHOUT ROWID;
                 """
             )
             self._make_hazard_value_nullable(conn)
@@ -864,6 +883,99 @@ class SQLiteWALStorage:
             conn.execute("DELETE FROM vigilance_reads WHERE day < date(?, 'unixepoch')", (before_utc,))
             conn.commit()
         return int(removed)
+
+    # ------------------------------------------------------------------ the hourly history of each source (ADR 0069)
+
+    def add_provider_hours(self, rows: Iterable[tuple[Any, ...]]) -> None:
+        """Add counts to the hours of the sources: each row is ``PROVIDER_HOUR_COLUMNS``, its counts added to the ones already there.
+
+        A self-hosted count that is ``None`` leaves the stored one as it is (``None`` stays ``None``); an error replaces the
+        stored one only when it is given.
+        """
+        with self._connect() as conn:
+            conn.executemany(_PROVIDER_HOURS_UPSERT, list(rows))
+            conn.commit()
+
+    def provider_hours(self, provider_id: str, since_utc: int, until_utc: int) -> list[tuple[Any, ...]]:
+        """The hours of one source from ``since_utc`` (included) to ``until_utc`` (excluded), oldest first (``PROVIDER_HOUR_COLUMNS``)."""
+        with self._connect() as conn:
+            return conn.execute(
+                f"SELECT {', '.join(PROVIDER_HOUR_COLUMNS)} FROM provider_hours "
+                "WHERE provider_id = ? AND hour_utc >= ? AND hour_utc < ? ORDER BY hour_utc",
+                (provider_id, since_utc, until_utc),
+            ).fetchall()
+
+    def provider_totals(self, since_utc: int, until_utc: int) -> tuple[list[tuple[Any, ...]], dict[str, tuple[str, int]], int]:
+        """Each source's totals from ``since_utc`` to ``until_utc``, its last error then, and the hours with any row at all.
+
+        A total row is ``(provider_id, reads, failures, outages, requests, budget_refusals, self_hosted_calls, kept_answers,
+        public_fallbacks, hours, hours_with_failures, hours_all_failed)``; a self-hosted total is ``None`` when no hour has one.
+        """
+        window = (since_utc, until_utc)
+        with self._connect() as conn:
+            totals = conn.execute(
+                """
+                SELECT provider_id, SUM(reads), SUM(failures), SUM(outages), SUM(requests), SUM(budget_refusals),
+                       SUM(self_hosted_calls), SUM(kept_answers), SUM(public_fallbacks), COUNT(*),
+                       SUM(CASE WHEN failures > 0 THEN 1 ELSE 0 END),
+                       SUM(CASE WHEN reads > 0 AND failures >= reads THEN 1 ELSE 0 END)
+                FROM provider_hours WHERE hour_utc >= ? AND hour_utc < ? GROUP BY provider_id ORDER BY provider_id
+                """,
+                window,
+            ).fetchall()
+            # SQLite takes the bare columns of a MAX() aggregate from the row that holds the maximum.
+            errors = conn.execute(
+                "SELECT provider_id, last_error, MAX(last_error_utc) FROM provider_hours "
+                "WHERE hour_utc >= ? AND hour_utc < ? AND last_error_utc IS NOT NULL GROUP BY provider_id",
+                window,
+            ).fetchall()
+            hours = conn.execute(
+                "SELECT COUNT(DISTINCT hour_utc) FROM provider_hours WHERE hour_utc >= ? AND hour_utc < ?", window
+            ).fetchone()[0]
+        return totals, {row[0]: (row[1], int(row[2])) for row in errors}, int(hours)
+
+    def provider_hours_summary(self) -> tuple[int, Optional[int]]:
+        """The rows of the history of the sources and its first hour."""
+        with self._connect() as conn:
+            rows, first = conn.execute("SELECT COUNT(*), MIN(hour_utc) FROM provider_hours").fetchone()
+        return int(rows), first
+
+    def prune_provider_hours(self, before_utc: int) -> int:
+        """Forget the hours of the sources before ``before_utc``."""
+        with self._connect() as conn:
+            removed = conn.execute("DELETE FROM provider_hours WHERE hour_utc < ?", (before_utc,)).rowcount
+            conn.commit()
+        return int(removed)
+
+
+# The columns of an hour of a source, in the order ``add_provider_hours`` takes them and ``provider_hours`` gives them.
+PROVIDER_HOUR_COLUMNS: tuple[str, ...] = (
+    "provider_id",
+    "hour_utc",
+    "reads",
+    "failures",
+    "outages",
+    "requests",
+    "budget_refusals",
+    "self_hosted_calls",
+    "kept_answers",
+    "public_fallbacks",
+    "last_error",
+    "last_error_utc",
+)
+# On a second write of the same hour the counts add up (in ``DO UPDATE``, a bare column is the stored row); a self-hosted count
+# left ``None`` keeps the stored one, and the error is replaced only by a newer one.
+_PROVIDER_HOURS_SET = [f"{c} = {c} + excluded.{c}" for c in ("reads", "failures", "outages", "requests", "budget_refusals")] + [
+    f"{c} = CASE WHEN excluded.{c} IS NULL THEN {c} ELSE COALESCE({c}, 0) + excluded.{c} END"
+    for c in ("self_hosted_calls", "kept_answers", "public_fallbacks")
+] + [
+    "last_error = CASE WHEN excluded.last_error_utc IS NULL THEN last_error ELSE excluded.last_error END",
+    "last_error_utc = COALESCE(excluded.last_error_utc, last_error_utc)",
+]
+_PROVIDER_HOURS_UPSERT = (
+    f"INSERT INTO provider_hours ({', '.join(PROVIDER_HOUR_COLUMNS)}) VALUES ({', '.join('?' for _ in PROVIDER_HOUR_COLUMNS)}) "
+    f"ON CONFLICT(provider_id, hour_utc) DO UPDATE SET {', '.join(_PROVIDER_HOURS_SET)}"
+)
 
 
 # The columns of a warning in the archive, in the order of the rows ``archive_vigilances`` writes.
