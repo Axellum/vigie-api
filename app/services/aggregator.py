@@ -66,6 +66,7 @@ from app.collectors.avalanches import (
 from app.collectors.base import BaseCollector, CollectorUnavailableError
 from app.collectors.budget import share_budgets
 from app.collectors.candhis import CandhisCollector, candhis_key_from_env
+from app.collectors.coops_tides import CoopsTidesCollector
 from app.collectors.disasters import GDACSCollector, NOAANWSCollector
 from app.collectors.dwd import DWDCollector
 from app.collectors.eccc import ECCCCollector
@@ -83,6 +84,7 @@ from app.collectors.geosphere import GeoSphereCollector
 from app.collectors.grid import DEFAULT_RAIN_NOWCAST_GRID_DEG, grid_step_from_env, snap_to_grid
 from app.collectors.health import ECDCHealthCollector
 from app.collectors.hubeau import HubEauHydrometryCollector, HubEauPiezometryCollector
+from app.collectors.kartverket_tides import KartverketTidesCollector
 from app.collectors.knmi import KNMICollector, knmi_key_from_env
 from app.collectors.madininair_sargassum import MadininairSargassumCollector
 from app.collectors.map_image_store import MapImageStore, map_images_dir_from_env
@@ -424,6 +426,8 @@ class AggregatorService:
         marine: Optional[OpenMeteoMarineCollector] = None,
         surf: Optional[SurfForecastCollector] = None,
         refmar: Optional[RefmarCollector] = None,
+        kartverket_tides: Optional[KartverketTidesCollector] = None,
+        coops_tides: Optional[CoopsTidesCollector] = None,
         candhis: Optional[CandhisCollector] = None,
         ndbc: Optional[NdbcCollector] = None,
         flood: Optional[OpenMeteoFloodCollector] = None,
@@ -521,6 +525,9 @@ class AggregatorService:
         self.marine = marine or OpenMeteoMarineCollector()
         self.surf = surf or SurfForecastCollector()
         self.refmar = refmar or RefmarCollector()
+        # The official tide predictions of Norway and the United States, asked only for a point they may cover (ADR 0073).
+        self.kartverket_tides = kartverket_tides or KartverketTidesCollector()
+        self.coops_tides = coops_tides or CoopsTidesCollector()
         # The wave buoys of CANDHIS need a key: with no (valid) ``VIGIE_CANDHIS_API_KEY`` there is no collector, ``GET /v1/health``
         # lists the source as disabled and the buoy route says ``not_configured``.
         candhis_key, candhis_problem = candhis_key_from_env()
@@ -996,6 +1003,8 @@ class AggregatorService:
             self.marine,
             self.surf,
             self.refmar,
+            self.kartverket_tides,
+            self.coops_tides,
             self.flood,
             self.eclipse_clouds,
             self.air_quality,

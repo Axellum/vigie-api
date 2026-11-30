@@ -1,8 +1,10 @@
-"""Models of the tide (``GET /v1/tides``, ``GET /v1/tides/coast``; ADR 0015).
+"""Models of the tide (``GET /v1/tides``, ``GET /v1/tides/coast``; ADR 0015, ADR 0073).
 
-Every figure here is computed by Vigie from the EOT20 ocean tide model at the nearest model cell: nothing is a provider's report, no
-provider is asked, and it is **not for navigation**. The heights are relative to the mean sea level of the model, not to the chart
-datum of a port. The "estimated coefficient" is ours, unofficial: the French coefficient is SHOM's and is not used.
+The tide is computed by Vigie from the EOT20 ocean tide model at the nearest model cell, or, when ``GET /v1/tides`` serves it (ADR
+0073), it is the official prediction of a national service (Kartverket in Norway, NOAA CO-OPS at its harmonic stations), as the
+service published it: ``prediction`` says which. It is **not for navigation**. The heights are relative to a mean sea level (the
+model's, or the service's), not to the chart datum of a port. The "estimated coefficient" is ours, unofficial: the French coefficient
+is SHOM's and is not used.
 """
 
 from __future__ import annotations
@@ -11,10 +13,26 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
 
+MODEL_DATUM = "mean sea level of the model"
 NOT_FOR_NAVIGATION = (
     "Tide computed by Vigie from a global ocean tide model: not for navigation, and not an official tide table. Heights are relative "
     "to the mean sea level of the model, not to the chart datum of a port."
 )
+OFFICIAL_DISCLAIMER = (
+    "Tide predicted by a national service and served by Vigie as the service published it: not for navigation as served here. "
+    "Heights are relative to the service's mean sea level, not to the chart datum of a port."
+)
+OFFICIAL_LIMITS = {
+    "kartverket_tides": (
+        "The astronomical tide that Kartverket predicts for the tidal zone of the point: the prediction of one of its permanent tide "
+        "gauges, with a factor for the height and a delay for the time (`prediction.note`). The weather (surge) is not included."
+    ),
+    "coops_tides": (
+        "The astronomical tide that NOAA CO-OPS predicts at its harmonic station `prediction.station_name`, `cell.distance_km` from the "
+        "point: another harbour, bay or inlet nearby can have its tide earlier or later, and higher or lower. The weather (surge) is "
+        "not included."
+    ),
+}
 LIMITS = (
     "The tide of the open coast near the point, from a model cell up to 30 km away. Inside a bay, a harbour, an estuary, a lagoon or a "
     "sound the real tide can come an hour or more later and be higher or lower, and the model can be wrong there; the weather (surge) is "
@@ -40,16 +58,16 @@ class TideCoefficientMethod(BaseModel):
 
 
 class TideCell(BaseModel):
-    """The model cell the tide is computed at."""
+    """The model cell the tide is computed at, or the place of the official prediction (``prediction``)."""
 
-    lat: float = Field(..., description="Latitude of the centre of the cell")
-    lon: float = Field(..., description="Longitude of the centre of the cell")
-    distance_km: float = Field(..., description="Distance from the point asked to the centre of the cell (km)")
+    lat: float = Field(..., description="Latitude of the centre of the cell, or of the place of the official prediction")
+    lon: float = Field(..., description="Longitude of the centre of the cell, or of the place of the official prediction")
+    distance_km: float = Field(..., description="Distance from the point asked to that place (km)")
 
 
 class TideHeight(BaseModel):
     time_utc: int = Field(..., description="UTC epoch seconds")
-    height_m: float = Field(..., description="Height relative to the model's mean sea level (m)")
+    height_m: float = Field(..., description="Height relative to the mean sea level of `prediction.datum` (m)")
 
 
 class TideExtreme(BaseModel):
@@ -57,7 +75,7 @@ class TideExtreme(BaseModel):
 
     time_utc: int = Field(..., description="UTC epoch seconds, to the minute")
     kind: Literal["high", "low"]
-    height_m: float = Field(..., description="Height relative to the model's mean sea level (m)")
+    height_m: float = Field(..., description="Height relative to the mean sea level of `prediction.datum` (m)")
     range_m: Optional[float] = Field(
         default=None, description="The range of the tide that ends here: the difference with the previous extreme (m); null for the first"
     )
@@ -106,6 +124,37 @@ class TideCorrection(BaseModel):
     note: str = Field(..., description="What the correction is and is not")
 
 
+class TidePrediction(BaseModel):
+    """Where the tide of the answer comes from: the model computed by Vigie, or the official prediction of a service (ADR 0073)."""
+
+    source: Literal["model", "official"] = Field(
+        ..., description="`model`: computed by Vigie from the model (`model`); `official`: the prediction of the service `provider`"
+    )
+    provider: Optional[str] = Field(
+        default=None,
+        description="The credit key of the service whose prediction it is (`kartverket_tides`, `coops_tides`); with `model`, the "
+        "service that was asked and could not answer, if one was",
+    )
+    station_id: Optional[str] = Field(default=None, description="The service's own station the prediction comes from")
+    station_name: Optional[str] = Field(default=None, description="Its name, as the service gives it")
+    datum: str = Field(..., description="The reference of the heights, as the source names it")
+    step_minutes: Optional[int] = Field(default=None, description="The step of the service's own heights (minutes)")
+    interpolated: bool = Field(
+        default=False,
+        description="True when some `heights` fall between two of the service's heights and were interpolated by Vigie (linearly): "
+        "the step asked is not a multiple of the service's. `now` is always Vigie's (`derived`)",
+    )
+    note: Optional[str] = Field(default=None, description="What the service says of its prediction (method, quality), in its words")
+    reason: Optional[Literal["not_asked", "outside_coverage", "outside_window", "unavailable"]] = Field(
+        default=None,
+        description="With `model`: why no official prediction answers. `not_asked`: the model was asked (`prediction=model`); "
+        "`outside_coverage`: no service covers the point (not in Norway, no CO-OPS harmonic station within 10 km, or the service "
+        "says so: `detail`); `outside_window`: the window asked is outside the days read from the service; `unavailable`: the "
+        "service could not be read",
+    )
+    detail: Optional[str] = Field(default=None, description="The service's own words when it said why it has no prediction")
+
+
 class TidesQuery(BaseModel):
     lat: float
     lon: float
@@ -134,8 +183,14 @@ class TidesResponse(BaseModel):
 
     generated_utc: int
     query: TidesQuery
-    model: str = Field(..., description="The ocean tide model the tide is computed from")
+    model: str = Field(
+        ..., description="What the tide comes from: the ocean tide model (`EOT20`), or the service's prediction (`prediction`)"
+    )
     cell: TideCell
+    prediction: TidePrediction = Field(
+        default_factory=lambda: TidePrediction(source="model", datum=MODEL_DATUM),
+        description="Whether the tide is the model's or a service's official prediction, and why (ADR 0073)",
+    )
     end_utc: int
     heights: list[TideHeight] = Field(default_factory=list, description="Every `interval_minutes` from `start_utc` to `end_utc`")
     extremes: list[TideExtreme] = Field(default_factory=list, description="The high and low waters of the window, in time order")

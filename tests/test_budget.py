@@ -169,6 +169,8 @@ def test_quotas_are_declared_in_one_place_with_their_source() -> None:
         "fmi_sea_level",  # FMI's open data WFS (ADR 0072): the quota of fmi_stations, shared
         "kartverket_sea_level",  # Kartverket's water level API (ADR 0072): no published quota, a ceiling of our own (see budget.py)
         "coops_sea_level",  # NOAA CO-OPS (ADR 0072): no published quota, a ceiling of our own (see budget.py)
+        "kartverket_tides",  # Kartverket's tide prediction (ADR 0073): the ceiling of kartverket_sea_level, shared
+        "coops_tides",  # NOAA CO-OPS' tide prediction (ADR 0073): the ceiling of coops_sea_level, shared
     }
     assert all(quota.source_url.startswith("https://") for quota in QUOTAS.values())
     assert len({id(QUOTAS[name]) for name in QUOTAS if name.startswith("open_meteo")}) == 1  # one shared quota

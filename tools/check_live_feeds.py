@@ -65,6 +65,7 @@ from app.collectors.avalanches import (  # noqa: E402
 from app.collectors.base import build_user_agent  # noqa: E402
 from app.collectors.candhis import CandhisCollector, candhis_key_from_env  # noqa: E402
 from app.collectors.coops_sea_level import CoopsSeaLevelCollector  # noqa: E402
+from app.collectors.coops_tides import CoopsTidesCollector  # noqa: E402
 from app.collectors.disasters import GDACSCollector, NOAANWSCollector  # noqa: E402
 from app.collectors.dmi_sea_level import DmiSeaLevelCollector  # noqa: E402
 from app.collectors.dmi_stations import DmiStationsCollector  # noqa: E402
@@ -92,6 +93,7 @@ from app.collectors.geosphere import GeoSphereCollector  # noqa: E402
 from app.collectors.geosphere_stations import GeoSphereTawesCollector  # noqa: E402
 from app.collectors.hubeau import HubEauHydrometryCollector, HubEauPiezometryCollector  # noqa: E402
 from app.collectors.kartverket_sea_level import KartverketSeaLevelCollector  # noqa: E402
+from app.collectors.kartverket_tides import KartverketTidesCollector  # noqa: E402
 from app.collectors.knmi import KEY_ENV as KNMI_KEY_ENV  # noqa: E402
 from app.collectors.knmi import KNMICollector, knmi_key_from_env  # noqa: E402
 from app.collectors.knmi_stations import KnmiStationsCollector  # noqa: E402
@@ -132,6 +134,7 @@ from app.collectors.nve_avalanche import (  # noqa: E402
     parse_nve_warnings,
     warnings_url,
 )
+from app.collectors.official_tides import OfficialTide  # noqa: E402
 from app.collectors.refmar import RefmarCollector  # noqa: E402
 from app.collectors.sea_level_networks import SeaLevelNetworkCollector  # noqa: E402
 from app.collectors.seismic import EMSCCollector, USGSCollector  # noqa: E402
@@ -487,6 +490,37 @@ async def check_kartverket_sea_level(client: httpx.AsyncClient) -> Result:
 async def check_coops_sea_level(client: httpx.AsyncClient) -> Result:
     """NOAA CO-OPS: the latest sea level of the active tide gauges of the United States, and their names."""
     return await _check_sea_level_network(CoopsSeaLevelCollector(http_client=client))
+
+
+async def check_kartverket_tides(client: httpx.AsyncClient) -> Result:
+    """Kartverket: the tide prediction and the tide table at Bergen, for the window of today (ADR 0073)."""
+    answer = await KartverketTidesCollector(http_client=client).prediction(60.39, 5.31)
+    if not isinstance(answer, OfficialTide):
+        raise ValueError(f"Kartverket answered no prediction at Bergen: {answer.reason}")
+    return Result(
+        "kartverket_tides",
+        "ok",
+        f"{len(answer.heights)} heights every {answer.step_s // 60} minutes and {len(answer.extremes)} high and low waters at Bergen, "
+        f"from {answer.station_name or 'an unnamed gauge'}",
+    )
+
+
+async def check_coops_tides(client: httpx.AsyncClient) -> Result:
+    """NOAA CO-OPS: the list of the harmonic prediction stations, then the prediction at The Battery, New York (ADR 0073)."""
+    collector = CoopsTidesCollector(http_client=client)
+    stations = await collector.stations()
+    battery = next((s for s in stations if s.id == "8518750"), None)
+    if battery is None:
+        raise ValueError("CO-OPS lists no harmonic prediction station 8518750 (The Battery)")
+    answer = await collector.prediction(battery)
+    if not isinstance(answer, OfficialTide):
+        raise ValueError(f"CO-OPS answered no prediction at The Battery: {answer.reason}")
+    return Result(
+        "coops_tides",
+        "ok",
+        f"{len(stations)} harmonic stations; at The Battery, {len(answer.heights)} heights every {answer.step_s // 60} minutes and "
+        f"{len(answer.extremes)} high and low waters",
+    )
 
 
 async def check_knmi_stations(client: httpx.AsyncClient) -> Result:
@@ -1361,6 +1395,8 @@ CHECKS: dict[str, Check] = {
     "fmi_sea_level": check_fmi_sea_level,
     "kartverket_sea_level": check_kartverket_sea_level,
     "coops_sea_level": check_coops_sea_level,
+    "kartverket_tides": check_kartverket_tides,
+    "coops_tides": check_coops_tides,
     "open_meteo_flood": check_flood,
     "open_meteo_aqi": check_air_quality,
     "met_norway_fallback": check_met_norway,

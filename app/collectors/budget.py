@@ -59,6 +59,11 @@ OPEN_METEO_QUOTA = Quota(
     source_url="https://open-meteo.com/en/terms",
 )
 
+# Kartverket's water level API and NOAA CO-OPS publish no quota: a ceiling of ours each, shared by the collectors of the same service
+# (see QUOTAS).
+KARTVERKET_QUOTA = Quota("kartverket-tideapi", (Limit(DAY_S, 2000),), "https://github.com/Axellum/vigie-api/blob/main/SOURCES.md")
+NOAA_COOPS_QUOTA = Quota("noaa-coops", (Limit(DAY_S, 2000),), "https://github.com/Axellum/vigie-api/blob/main/SOURCES.md")
+
 # provider_id -> published quota. A provider that is not listed publishes none (not verified): it has no
 # budget, and its calls are still counted.
 QUOTAS: dict[str, Quota] = {
@@ -189,13 +194,16 @@ QUOTAS: dict[str, Quota] = {
     ),
     # Kartverket publishes no number: it asks not to "abuse the API by excessive polling of data" and says it "should be able to
     # handle about 20 requests per second" for all its users together (https://vannstand.kartverket.no/tideapi_en.html, read
-    # 2026-11-30). A ceiling of ours: this API asks every permanent gauge once every 10 minutes (144 a day, ADR 0072), so 400
-    # leaves room for retries only.
-    "kartverket_sea_level": Quota("kartverket-tideapi", (Limit(DAY_S, 400),), "https://github.com/Axellum/vigie-api/blob/main/SOURCES.md"),
+    # 2026-11-30). A ceiling of ours, for its tide gauges and its tide predictions together: every permanent gauge once every 10
+    # minutes (144 a day, ADR 0072) and two requests a day for each position of the coast asked (ADR 0073), so 2,000 a day.
+    "kartverket_sea_level": KARTVERKET_QUOTA,
+    "kartverket_tides": KARTVERKET_QUOTA,
     # NOAA CO-OPS publishes no number (https://api.tidesandcurrents.noaa.gov/api/prod/ and
-    # https://tidesandcurrents.noaa.gov/disclaimers.html, read 2026-11-30). A ceiling of ours: this API asks every active gauge once
-    # every 6 minutes and their names once a day (241 a day, ADR 0072), so 600 leaves room for retries only.
-    "coops_sea_level": Quota("noaa-coops", (Limit(DAY_S, 600),), "https://github.com/Axellum/vigie-api/blob/main/SOURCES.md"),
+    # https://tidesandcurrents.noaa.gov/disclaimers.html, read 2026-11-30). A ceiling of ours, for its tide gauges and its tide
+    # predictions together: every active gauge once every 6 minutes and their names once a day (241 a day, ADR 0072), the list of
+    # the prediction stations once a week and two requests a day for each station asked (ADR 0073), so 2,000 a day.
+    "coops_sea_level": NOAA_COOPS_QUOTA,
+    "coops_tides": NOAA_COOPS_QUOTA,
     "meteofrance_bra": Quota(
         "meteofrance-bra",
         (Limit(60, 50),),

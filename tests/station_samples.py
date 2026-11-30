@@ -58,6 +58,9 @@ def _fmi(request: httpx.Request) -> httpx.Response:
 
 
 def _kartverket(request: httpx.Request) -> httpx.Response:  # the tide gauges of Norway (ADR 0072)
+    if request.url.params.get("tide_request") == "locationdata":  # the tide prediction of a position (ADR 0073)
+        name = "pre.xml" if request.url.params.get("datatype") == "pre" else "tab.xml"
+        return httpx.Response(200, content=(FIXTURES / "kartverket_tides" / name).read_bytes())
     return httpx.Response(200, content=(FIXTURES / "kartverket_sea_level" / "stationdata.xml").read_bytes())
 
 
@@ -65,7 +68,13 @@ def _coops_sos(request: httpx.Request) -> httpx.Response:  # the tide gauges of 
     return httpx.Response(200, content=(FIXTURES / "coops_sea_level" / "latest.csv").read_bytes())
 
 
-def _coops_names(request: httpx.Request) -> httpx.Response:
+def _coops_api(request: httpx.Request) -> httpx.Response:
+    """The names of the tide gauges (ADR 0072), and the prediction stations and the predictions of a station (ADR 0073)."""
+    if request.url.path.endswith("/datagetter"):
+        name = "predictions.json" if request.url.params.get("interval") == "6" else "hilo.json"
+        return httpx.Response(200, content=(FIXTURES / "coops_tides" / name).read_bytes())
+    if request.url.params.get("type") == "tidepredictions":
+        return httpx.Response(200, content=(FIXTURES / "coops_tides" / "stations.json").read_bytes())
     return httpx.Response(200, content=(FIXTURES / "coops_sea_level" / "stations.json").read_bytes())
 
 
@@ -86,7 +95,7 @@ def hosts(others: Mapping[str, Handler]) -> dict[str, Handler]:
         "opendata.fmi.fi": _fmi,
         "vannstand.kartverket.no": _kartverket,
         "opendap.co-ops.nos.noaa.gov": _coops_sos,
-        "api.tidesandcurrents.noaa.gov": _coops_names,
+        "api.tidesandcurrents.noaa.gov": _coops_api,
     }
     for host, (prefix, mine) in SHARED.items():
         theirs = others.get(host)
@@ -132,4 +141,6 @@ BROKEN = {
     "fmi_sea_level",
     "kartverket_sea_level",
     "coops_sea_level",
+    "kartverket_tides",
+    "coops_tides",
 }

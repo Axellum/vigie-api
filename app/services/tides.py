@@ -1,4 +1,5 @@
-"""The tide at a coastal point, computed from the EOT20 ocean tide model (ADR 0015).
+"""The tide at a coastal point, computed from the EOT20 ocean tide model (ADR 0015), or the official prediction of a national service
+where ``GET /v1/tides`` serves one (ADR 0073, ``official_answer``).
 
 No provider is asked: the harmonic constants of the model cells near a coast and a table of the astronomical arguments are
 bundled in ``app/data`` (built by ``tools/build_tides.py``, which checks this module against pyTMD). The height at a time is
@@ -28,6 +29,9 @@ import numpy as np
 
 from app.attribution import TIDES, TIDES_CALIBRATED, credit_text
 from app.models.tides import (
+    MODEL_DATUM,
+    OFFICIAL_DISCLAIMER,
+    OFFICIAL_LIMITS,
     CoastalTideFeature,
     CoastalTideProperties,
     CoastalTides,
@@ -38,12 +42,15 @@ from app.models.tides import (
     TideExtreme,
     TideHeight,
     TideNow,
+    TidePrediction,
     TidesQuery,
     TidesResponse,
 )
 from app.services.geodesy import haversine_km
 
 if TYPE_CHECKING:
+    from app.collectors.official_tides import OfficialTide
+    from app.services.official_tides import Resolved
     from app.services.tide_correction import Correction
 
 DATA_DIR = Path(__file__).resolve().parents[1] / "data"
@@ -291,13 +298,27 @@ def _now(mjd: float, first_two: np.ndarray, extremes: list[Extreme]) -> tuple[fl
 
 
 def tides_at(
-    lat: float, lon: float, start_unix: int, days: float, interval_minutes: int, now_unix: float, correction: Optional[Correction] = None
+    lat: float,
+    lon: float,
+    start_unix: int,
+    days: float,
+    interval_minutes: int,
+    now_unix: float,
+    correction: Optional[Correction] = None,
+    official: Optional[Resolved] = None,
 ) -> TidesResponse:
-    """The tide at a point over ``days`` from ``start_unix``, corrected when ``correction`` carries a gap. Raises ``NoTideHere`` (no
-    model cell near) or ``ValueError`` (a time outside the table of the arguments)."""
+    """The tide at a point over ``days`` from ``start_unix``: the official prediction of ``official`` when it holds the window
+    (ADR 0073), else the model, corrected when ``correction`` carries a gap. Raises ``NoTideHere`` (no model cell near, and no
+    official prediction) or ``ValueError`` (a time outside the table of the arguments)."""
     from app.services import tide_correction
 
     correction = correction or tide_correction.NO_CORRECTION
+    prediction = _model_prediction(official)
+    if official is not None and official.tide is not None:
+        answer = official_answer(lat, lon, start_unix, days, interval_minutes, now_unix, official.tide, correction)
+        if answer is not None:
+            return answer
+        prediction = TidePrediction(source="model", datum=MODEL_DATUM, provider=official.source, reason="outside_window")
     tide_model = model()
     cell = tide_model.nearest_cell(lat, lon)
     calibration = calibration_for(lat, lon)
@@ -334,6 +355,98 @@ def tides_at(
         correction=tide_correction.correction_report(correction),
         derived=["heights", "extremes", "now", "coefficients_estimated"] + (["calibration"] if calibration else []) + ["correction"],
         attribution=credit_text(*(TIDES_CALIBRATED if calibration else TIDES)),
+        prediction=prediction,
+    )
+
+
+# ------------------------------------------------------------------------------------- the official predictions (ADR 0073)
+
+OFFICIAL_NAMES = {"kartverket_tides": "Kartverket tide prediction", "coops_tides": "NOAA CO-OPS tide prediction"}
+
+
+def _model_prediction(official: Optional[Resolved]) -> TidePrediction:
+    """The ``prediction`` of an answer of the model: why no official prediction answers it."""
+    if official is None:
+        return TidePrediction(source="model", datum=MODEL_DATUM, reason="not_asked")
+    return TidePrediction(source="model", datum=MODEL_DATUM, provider=official.source, reason=official.reason, detail=official.detail)
+
+
+def official_heights(tide: OfficialTide, moments: np.ndarray) -> Optional[tuple[np.ndarray, bool]]:
+    """The service's heights at ``moments`` (UTC epoch seconds), and whether any was interpolated (linearly, between two of its
+    heights at most ``step_s`` apart); ``None`` when a moment is outside its heights or in a gap of them."""
+    times = np.array([t for t, _ in tide.heights], dtype=np.int64)
+    values = np.array([h for _, h in tide.heights], dtype=np.float64)
+    if moments.size == 0 or moments.min() < times[0] or moments.max() > times[-1]:
+        return None
+    right = np.clip(np.searchsorted(times, moments), 0, len(times) - 1)
+    exact = times[right] == moments
+    left = np.clip(right - 1, 0, len(times) - 1)
+    if np.any(~exact & (times[right] - times[left] > tide.step_s)):
+        return None
+    return np.interp(moments, times, values), bool(np.any(~exact))
+
+
+def _official_extreme(extremes: tuple[tuple[int, str, float], ...], i: int) -> TideExtreme:
+    time_utc, kind, height = extremes[i]
+    previous = extremes[i - 1][2] if i else None
+    return TideExtreme(
+        time_utc=time_utc,
+        kind=kind,  # type: ignore[arg-type]
+        height_m=round(height, 3),
+        range_m=None if previous is None else round(abs(height - previous), 3),
+    )
+
+
+def official_answer(
+    lat: float, lon: float, start_unix: int, days: float, interval_minutes: int, now_unix: float, tide: OfficialTide, correction: Correction
+) -> Optional[TidesResponse]:
+    """The answer from a service's official prediction, or ``None`` when its heights do not hold the window and now."""
+    from app.services import tide_correction
+
+    end_unix = int(round(start_unix + days * 86400))
+    grid = start_unix + np.arange(int(round(days * 1440 / interval_minutes)) + 1, dtype=np.int64) * interval_minutes * 60
+    curve = official_heights(tide, grid)
+    around_now = official_heights(tide, np.array([int(now_unix), int(now_unix) + 60], dtype=np.int64))
+    if curve is None or around_now is None:
+        return None
+    heights, between = curve
+    (now_height, after), _ = around_now
+    following: dict[str, Optional[TideExtreme]] = {"high": None, "low": None}
+    for i, (time_utc, kind, _) in enumerate(tide.extremes):
+        if time_utc > now_unix and following[kind] is None:
+            following[kind] = _official_extreme(tide.extremes, i)
+    return TidesResponse(
+        generated_utc=int(now_unix),
+        query=TidesQuery(lat=lat, lon=lon, start_utc=start_unix, days=days, interval_minutes=interval_minutes),
+        model=OFFICIAL_NAMES[tide.source],
+        cell=TideCell(lat=tide.place_lat, lon=tide.place_lon, distance_km=round(haversine_km(lat, lon, tide.place_lat, tide.place_lon), 1)),
+        prediction=TidePrediction(
+            source="official",
+            provider=tide.source,
+            station_id=tide.station_id,
+            station_name=tide.station_name,
+            datum=tide.datum,
+            step_minutes=tide.step_s // 60,
+            interpolated=between,
+            note=tide.note,
+        ),
+        end_utc=end_unix,
+        heights=[TideHeight(time_utc=int(t), height_m=round(float(h), 3)) for t, h in zip(grid, heights, strict=True)],
+        extremes=[_official_extreme(tide.extremes, i) for i, (t, _, _) in enumerate(tide.extremes) if start_unix <= t <= end_unix],
+        now=TideNow(
+            time_utc=int(now_unix),
+            height_m=round(float(now_height), 3),
+            trend="rising" if after > now_height else "falling",
+            next_high=following["high"],
+            next_low=following["low"],
+        ),
+        coefficients_estimated=[],  # the French coefficient says nothing of these coasts (COEFFICIENT_NOTE)
+        calibration=TideCalibration(applied=False),
+        correction=tide_correction.correction_report(correction),
+        derived=(["heights"] if between else []) + ["extremes.range_m", "now", "correction"],
+        limits=OFFICIAL_LIMITS[tide.source],
+        disclaimer=OFFICIAL_DISCLAIMER,
+        attribution=credit_text(tide.source),
     )
 
 

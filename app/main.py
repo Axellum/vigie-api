@@ -233,6 +233,7 @@ from app.services import (
     beaches,
     buoys,
     cloud_field,
+    official_tides,
     radar_france,
     rain_field,
     rain_observed,
@@ -1292,6 +1293,8 @@ TIDES_ERRORS: dict[int | str, dict[str, Any]] = {
 }
 TIDES_CACHE = "public, max-age=300"
 TIDE_INTERVALS = (10, 15, 30, 60)
+# What `GET /v1/tides` answers when `prediction` is not given (ADR 0073).
+TIDE_PREDICTION_DEFAULT = "model"
 
 
 @app.get(
@@ -1307,7 +1310,9 @@ TIDE_INTERVALS = (10, 15, 30, 60)
         "REFMAR tide gauge (SHOM, Licence Ouverte 2.0) within 50 km measured in the last hour, fading over 12 hours: `correction` says "
         "whether it was applied, from which gauge and measure, and why not otherwise (ADR 0017). **Not for navigation**: the measure of "
         "2026-10 found the model within a quarter of an hour on the open coasts of France, and up to two hours early inside harbours and "
-        "bays of the United States (`limits`, docs/measurements/tides-2026-10.md)."
+        "bays of the United States (`limits`, docs/measurements/tides-2026-10.md). With `prediction=official` the tide is, where a national "
+        "service publishes one, its **official prediction** as it published it (ADR 0073): Kartverket for a point of the Norwegian coast, "
+        "NOAA CO-OPS at its harmonic station within 10 km; `prediction` says which, or why the model answers."
     ),
 )
 async def get_tides(
@@ -1326,6 +1331,12 @@ async def get_tides(
         description="`true`: correct the model with the nearest REFMAR tide gauge when it measured in the last hour (ADR 0017); `false`: the "
         "model alone. Without it the instance decides (the model alone, unless it sets `VIGIE_TIDE_CORRECTION=on`). `correction` says what was done.",
     ),
+    prediction: Literal["official", "model"] = Query(
+        default=TIDE_PREDICTION_DEFAULT,
+        description="`official`: the official prediction of a national service where one covers the point (Kartverket in Norway, NOAA "
+        "CO-OPS within 10 km of its harmonic stations), else the model; `model`: the model everywhere (ADR 0073). `prediction` in "
+        "the answer says which answered, and why",
+    ),
 ) -> TidesResponse:
     """The tide at a coastal point."""
     if interval_minutes not in TIDE_INTERVALS:
@@ -1336,8 +1347,13 @@ async def get_tides(
         correction = (
             await tide_correction.resolve(aggregator.refmar, round(lat, 4), round(lon, 4), now) if (tide_correction.on_by_default() if correct is None else correct) else tide_correction.NOT_ASKED
         )
+        official = (
+            await official_tides.resolve(aggregator.kartverket_tides, aggregator.coops_tides, round(lat, 4), round(lon, 4))
+            if prediction == "official"
+            else None
+        )
         answer = await clock.run_blocking(
-            tides.tides_at, round(lat, 4), round(lon, 4), start_unix, days, interval_minutes, now, correction
+            tides.tides_at, round(lat, 4), round(lon, 4), start_unix, days, interval_minutes, now, correction, official
         )
     except tides.NoTideHere as error:
         raise HTTPException(status_code=404, detail=str(error)) from None

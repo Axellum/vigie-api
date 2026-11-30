@@ -117,6 +117,7 @@ def test_health_and_providers(world: World) -> None:
     assert {"waveshare-7b", "tab5"} <= set(data["supported_devices"])
     networks = len(world.aggregator.station_networks)  # the stations of other countries (ADR 0065), one source each
     networks += len(world.aggregator.sea_level_networks)  # and their tide gauges (ADR 0072)
+    networks += 2  # the official tide predictions of Kartverket and NOAA CO-OPS (ADR 0073)
     assert data["providers_summary"]["total"] == 50 + networks  # 22, GeoSphere's warnings of Austria, four SWPC products of the aurora, four travel ministries (Smartraveller is off by default), ECDC, the surf forecast, REFMAR tide gauges, NOAA NDBC buoys, VigiEau, SLF, Euregio and NVE avalanches, NASA GIBS IMERG observed rain, Météo-France's snow model and snow stations, Géorisques, Hub'Eau rivers and groundwater, Météo-France soil moisture, Atmo France pollen index, Madininair sargassum gases, the clouds of an eclipse (Open-Meteo Ensemble and Historical), SMHI's warnings of Sweden
     assert data["scheduler"]["running"] is False  # the scheduler is opt-in (VIGIE_SCHEDULER)
 
