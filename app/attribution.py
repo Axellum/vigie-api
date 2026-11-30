@@ -485,6 +485,23 @@ CREDITS: dict[str, Credit] = {
             "ours",
         ),
         Credit(
+            "kartverket_tides",
+            "Kartverket (Norwegian Mapping Authority, Hydrographic Service), tide prediction",
+            "Source: the Norwegian Mapping Authority, Hydrographic Service (Kartverket), tide prediction for the tidal zone of the "
+            "point and its high and low waters, against mean sea level (https://vannstand.kartverket.no, CC BY 4.0), converted from "
+            "centimetres to metres by Vigie; the ranges, the tide now and any height between two of Kartverket's are calculated by "
+            "Vigie",
+            "ours",
+        ),
+        Credit(
+            "coops_tides",
+            "NOAA CO-OPS (National Ocean Service), tide prediction",
+            "Source: NOAA National Ocean Service, Center for Operational Oceanographic Products and Services (CO-OPS), tide "
+            "prediction at its harmonic station and its high and low waters, against mean sea level (https://tidesandcurrents.noaa.gov, "
+            "public domain); the ranges, the tide now and any height between two of CO-OPS' are calculated by Vigie",
+            "ours",
+        ),
+        Credit(
             "eccc_swob",
             "Environment and Climate Change Canada (MSC), SWOB surface weather observations",
             "Data Source: Environment and Climate Change Canada, surface weather observations (SWOB, MSC GeoMet OGC API), latest "

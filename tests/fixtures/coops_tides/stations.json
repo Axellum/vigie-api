@@ -1,0 +1,2886 @@
+{
+ "count": 3502,
+ "units": null,
+ "stations": [
+  {
+   "id": "8460751",
+   "name": "WEST MYSTIC, MYSTIC RIVER",
+   "lat": 41.343299865722656,
+   "lng": -71.9749984741211,
+   "type": "R",
+   "state": "CT"
+  },
+  {
+   "id": "8461392",
+   "name": "Norwich",
+   "lat": 41.5233,
+   "lng": -72.0783,
+   "type": "S",
+   "state": "CT"
+  },
+  {
+   "id": "8461467",
+   "name": "Yale boathouse",
+   "lat": 41.43,
+   "lng": -72.0933,
+   "type": "S",
+   "state": "CT"
+  },
+  {
+   "id": "8461490",
+   "name": "NEW LONDON, State Pier",
+   "lat": 41.371667,
+   "lng": -72.095556,
+   "type": "R",
+   "state": "CT"
+  },
+  {
+   "id": "8461925",
+   "name": "Niantic, Niantic River",
+   "lat": 41.325,
+   "lng": -72.1867,
+   "type": "S",
+   "state": "CT"
+  },
+  {
+   "id": "8462723",
+   "name": "Saybrook Jetty",
+   "lat": 41.2633,
+   "lng": -72.3433,
+   "type": "S",
+   "state": "CT"
+  },
+  {
+   "id": "8462752",
+   "name": "Saybrook Point",
+   "lat": 41.2833,
+   "lng": -72.35,
+   "type": "S",
+   "state": "CT"
+  },
+  {
+   "id": "8462764",
+   "name": "Lyme, highway bridge",
+   "lat": 41.3217,
+   "lng": -72.35,
+   "type": "S",
+   "state": "CT"
+  },
+  {
+   "id": "8462925",
+   "name": "Essex",
+   "lat": 41.3483,
+   "lng": -72.385,
+   "type": "S",
+   "state": "CT"
+  },
+  {
+   "id": "8463155",
+   "name": "Hadlyme",
+   "lat": 41.42,
+   "lng": -72.4283,
+   "type": "S",
+   "state": "CT"
+  },
+  {
+   "id": "8463348",
+   "name": "Tylerville",
+   "lat": 41.4517,
+   "lng": -72.465,
+   "type": "S",
+   "state": "CT"
+  },
+  {
+   "id": "8463409",
+   "name": "Westbrook, Duck Island Roads",
+   "lat": 41.2733,
+   "lng": -72.475,
+   "type": "S",
+   "state": "CT"
+  },
+  {
+   "id": "8463582",
+   "name": "Haddam",
+   "lat": 41.4817,
+   "lng": -72.5067,
+   "type": "S",
+   "state": "CT"
+  },
+  {
+   "id": "8463701",
+   "name": "Clinton Harbor",
+   "lat": 41.2683,
+   "lng": -72.5317,
+   "type": "R",
+   "state": "CT"
+  },
+  {
+   "id": "8463827",
+   "name": "Maromas",
+   "lat": 41.5417,
+   "lng": -72.5517,
+   "type": "S",
+   "state": "CT"
+  },
+  {
+   "id": "8463836",
+   "name": "Higganum Creek",
+   "lat": 41.5033,
+   "lng": -72.5533,
+   "type": "S",
+   "state": "CT"
+  },
+  {
+   "id": "8464041",
+   "name": "Madison",
+   "lat": 41.27,
+   "lng": -72.59,
+   "type": "S",
+   "state": "CT"
+  },
+  {
+   "id": "8464255",
+   "name": "Rocky Hill",
+   "lat": 41.6633,
+   "lng": -72.63,
+   "type": "S",
+   "state": "CT"
+  },
+  {
+   "id": "8464336",
+   "name": "Middletown",
+   "lat": 41.56,
+   "lng": -72.645,
+   "type": "S",
+   "state": "CT"
+  },
+  {
+   "id": "8464418",
+   "name": "South Hartford",
+   "lat": 41.755,
+   "lng": -72.6583,
+   "type": "S",
+   "state": "CT"
+  },
+  {
+   "id": "8464445",
+   "name": "Guilford Harbor",
+   "lat": 41.2717,
+   "lng": -72.6667,
+   "type": "S",
+   "state": "CT"
+  },
+  {
+   "id": "8464464",
+   "name": "Hartford",
+   "lat": 41.77,
+   "lng": -72.6683,
+   "type": "S",
+   "state": "CT"
+  },
+  {
+   "id": "8464687",
+   "name": "Sachem Head",
+   "lat": 41.245,
+   "lng": -72.7083,
+   "type": "S",
+   "state": "CT"
+  },
+  {
+   "id": "8465233",
+   "name": "Branford, Branford River",
+   "lat": 41.2617,
+   "lng": -72.8183,
+   "type": "S",
+   "state": "CT"
+  },
+  {
+   "id": "8465692",
+   "name": "Lighthouse Point, New Haven Harbor",
+   "lat": 41.2517,
+   "lng": -72.905,
+   "type": "S",
+   "state": "CT"
+  },
+  {
+   "id": "8465705",
+   "name": "New Haven Harbor, New Haven Reach",
+   "lat": 41.28329849243164,
+   "lng": -72.9083023071289,
+   "type": "R",
+   "state": "CT"
+  },
+  {
+   "id": "8466375",
+   "name": "Gulf Beach",
+   "lat": 41.205,
+   "lng": -73.0417,
+   "type": "S",
+   "state": "CT"
+  },
+  {
+   "id": "8466442",
+   "name": "Milford Harbor",
+   "lat": 41.2183,
+   "lng": -73.055,
+   "type": "S",
+   "state": "CT"
+  },
+  {
+   "id": "8466573",
+   "name": "Shelton",
+   "lat": 41.3017,
+   "lng": -73.0717,
+   "type": "S",
+   "state": "CT"
+  },
+  {
+   "id": "8466664",
+   "name": "Long Hill",
+   "lat": 41.275,
+   "lng": -73.0883,
+   "type": "S",
+   "state": "CT"
+  },
+  {
+   "id": "8466791",
+   "name": "Sniffens Point",
+   "lat": 41.1867,
+   "lng": -73.1133,
+   "type": "S",
+   "state": "CT"
+  },
+  {
+   "id": "8466797",
+   "name": "Stratford, I-95 bridge",
+   "lat": 41.2033,
+   "lng": -73.1117,
+   "type": "S",
+   "state": "CT"
+  },
+  {
+   "id": "8467150",
+   "name": "BRIDGEPORT",
+   "lat": 41.17581944444444,
+   "lng": -73.18396944444444,
+   "type": "R",
+   "state": "CT"
+  },
+  {
+   "id": "8467373",
+   "name": "Black Rock Harbor",
+   "lat": 41.1567,
+   "lng": -73.2133,
+   "type": "R",
+   "state": "CT"
+  },
+  {
+   "id": "8467726",
+   "name": "Southport, Southport Harbor",
+   "lat": 41.1333,
+   "lng": -73.2833,
+   "type": "R",
+   "state": "CT"
+  },
+  {
+   "id": "8468191",
+   "name": "SAUGATUCK, SAUGATUCK RIVER",
+   "lat": 41.119998931884766,
+   "lng": -73.36830139160156,
+   "type": "R",
+   "state": "CT"
+  },
+  {
+   "id": "8468448",
+   "name": "South Norwalk",
+   "lat": 41.0967,
+   "lng": -73.415,
+   "type": "R",
+   "state": "CT"
+  },
+  {
+   "id": "8468609",
+   "name": "Rowayton, Fivemile River",
+   "lat": 41.065,
+   "lng": -73.445,
+   "type": "S",
+   "state": "CT"
+  },
+  {
+   "id": "8468799",
+   "name": "Long Neck Point",
+   "lat": 41.0383,
+   "lng": -73.48,
+   "type": "R",
+   "state": "CT"
+  },
+  {
+   "id": "8469198",
+   "name": "Stamford",
+   "lat": 41.0383,
+   "lng": -73.5467,
+   "type": "R",
+   "state": "CT"
+  },
+  {
+   "id": "8469549",
+   "name": "Cos Cob Harbor",
+   "lat": 41.0167,
+   "lng": -73.5967,
+   "type": "S",
+   "state": "CT"
+  },
+  {
+   "id": "8510448",
+   "name": "Lake Montauk",
+   "lat": 41.0733,
+   "lng": -71.935,
+   "type": "R",
+   "state": "NY"
+  },
+  {
+   "id": "8510502",
+   "name": "Montauk Harbor entrance",
+   "lat": 41.075,
+   "lng": -71.9367,
+   "type": "S",
+   "state": "NY"
+  },
+  {
+   "id": "8510560",
+   "name": "Montauk, Fort Pond Bay",
+   "lat": 41.0483333,
+   "lng": -71.9594444,
+   "type": "R",
+   "state": "NY"
+  },
+  {
+   "id": "8510719",
+   "name": "Silver Eel Pond, Fishers Island, N.Y.",
+   "lat": 41.2567,
+   "lng": -72.03,
+   "type": "R",
+   "state": "NY"
+  },
+  {
+   "id": "8510884",
+   "name": "Little Gull Island",
+   "lat": 41.2067,
+   "lng": -72.1017,
+   "type": "S",
+   "state": "NY"
+  },
+  {
+   "id": "8511171",
+   "name": "Threemile Harbor entrance, Gardiners Bay",
+   "lat": 41.035,
+   "lng": -72.19,
+   "type": "S",
+   "state": "NY"
+  },
+  {
+   "id": "8511236",
+   "name": "Plum Gut Harbor, Plum Island",
+   "lat": 41.1717,
+   "lng": -72.205,
+   "type": "R",
+   "state": "NY"
+  },
+  {
+   "id": "8511629",
+   "name": "Sag Harbor",
+   "lat": 41.0033,
+   "lng": -72.2967,
+   "type": "R",
+   "state": "NY"
+  },
+  {
+   "id": "8511671",
+   "name": "Orient",
+   "lat": 41.1367,
+   "lng": -72.3067,
+   "type": "R",
+   "state": "NY"
+  },
+  {
+   "id": "8511779",
+   "name": "Noyack Bay",
+   "lat": 40.995,
+   "lng": -72.3317,
+   "type": "S",
+   "state": "NY"
+  },
+  {
+   "id": "8511907",
+   "name": "Greenport",
+   "lat": 41.101,
+   "lng": -72.36116666666666,
+   "type": "R",
+   "state": "NY"
+  },
+  {
+   "id": "8512053",
+   "name": "Hashamomuck Beach",
+   "lat": 41.095,
+   "lng": -72.3983,
+   "type": "S",
+   "state": "NY"
+  },
+  {
+   "id": "8512114",
+   "name": "Southold",
+   "lat": 41.06,
+   "lng": -72.4133,
+   "type": "S",
+   "state": "NY"
+  },
+  {
+   "id": "8512328",
+   "name": "New Suffolk",
+   "lat": 40.9917,
+   "lng": -72.4717,
+   "type": "S",
+   "state": "NY"
+  },
+  {
+   "id": "8512354",
+   "name": "Shinnecock Inlet (ocean)",
+   "lat": 40.8367,
+   "lng": -72.48,
+   "type": "R",
+   "state": "NY"
+  },
+  {
+   "id": "8512451",
+   "name": "Ponquoque Point",
+   "lat": 40.85,
+   "lng": -72.5033,
+   "type": "R",
+   "state": "NY"
+  },
+  {
+   "id": "8512668",
+   "name": "Mattituck Inlet",
+   "lat": 41.01499938964844,
+   "lng": -72.56169891357422,
+   "type": "R",
+   "state": "NY"
+  },
+  {
+   "id": "8512671",
+   "name": "Shinnecock Bay entrance",
+   "lat": 40.82,
+   "lng": -72.5617,
+   "type": "S",
+   "state": "NY"
+  },
+  {
+   "id": "8512735",
+   "name": "South Jamesport",
+   "lat": 40.935,
+   "lng": -72.5817,
+   "type": "R",
+   "state": "NY"
+  },
+  {
+   "id": "8512769",
+   "name": "Shinnecock Yacht Club, Penniman Creek",
+   "lat": 40.81855555555556,
+   "lng": -72.58661111111111,
+   "type": "R",
+   "state": "NY"
+  },
+  {
+   "id": "8512987",
+   "name": "Northville",
+   "lat": 40.9817,
+   "lng": -72.645,
+   "type": "R",
+   "state": "NY"
+  },
+  {
+   "id": "8513388",
+   "name": "Moriches Coast Guard Station",
+   "lat": 40.7867,
+   "lng": -72.75,
+   "type": "R",
+   "state": "NY"
+  },
+  {
+   "id": "8513398",
+   "name": "Moriches Inlet",
+   "lat": 40.76441666666667,
+   "lng": -72.75597222222223,
+   "type": "R",
+   "state": "NY"
+  },
+  {
+   "id": "8513825",
+   "name": "Smith Point Bridge, Narrow Bay",
+   "lat": 40.7383,
+   "lng": -72.8683,
+   "type": "R",
+   "state": "NY"
+  },
+  {
+   "id": "8514322",
+   "name": "Patchogue",
+   "lat": 40.75035095214844,
+   "lng": -73.01780700683594,
+   "type": "R",
+   "state": "NY"
+  },
+  {
+   "id": "8514421",
+   "name": "Mount Sinai Harbor",
+   "lat": 40.9633,
+   "lng": -73.04,
+   "type": "S",
+   "state": "NY"
+  },
+  {
+   "id": "8514422",
+   "name": "Cedar Beach",
+   "lat": 40.965,
+   "lng": -73.0433,
+   "type": "R",
+   "state": "NY"
+  },
+  {
+   "id": "8514560",
+   "name": "Port Jefferson",
+   "lat": 40.95000076293945,
+   "lng": -73.07669830322266,
+   "type": "R",
+   "state": "NY"
+  },
+  {
+   "id": "8514594",
+   "name": "Port Jefferson Harbor entrance",
+   "lat": 40.9717,
+   "lng": -73.0917,
+   "type": "S",
+   "state": "NY"
+  },
+  {
+   "id": "8514779",
+   "name": "Seaview Ferry Dock",
+   "lat": 40.64925,
+   "lng": -73.15061111111112,
+   "type": "R",
+   "state": "NY"
+  },
+  {
+   "id": "8514783",
+   "name": "Great River, Connetquot River",
+   "lat": 40.7233,
+   "lng": -73.1517,
+   "type": "S",
+   "state": "NY"
+  },
+  {
+   "id": "8514961",
+   "name": "West Fire Island",
+   "lat": 40.6567,
+   "lng": -73.205,
+   "type": "S",
+   "state": "NY"
+  },
+  {
+   "id": "8515014",
+   "name": "Fire Island Light",
+   "lat": 40.635,
+   "lng": -73.22,
+   "type": "S",
+   "state": "NY"
+  },
+  {
+   "id": "8515102",
+   "name": "Bay Shore, Watchogue Creek Entrance",
+   "lat": 40.7167,
+   "lng": -73.24,
+   "type": "S",
+   "state": "NY"
+  },
+  {
+   "id": "8515186",
+   "name": "Fire Island Coast Guard Station",
+   "lat": 40.6267,
+   "lng": -73.26,
+   "type": "R",
+   "state": "NY"
+  },
+  {
+   "id": "8515228",
+   "name": "Democrat Point, Fire Island Inlet",
+   "lat": 40.6333,
+   "lng": -73.2933,
+   "type": "S",
+   "state": "NY"
+  },
+  {
+   "id": "8515336",
+   "name": "Oak Beach",
+   "lat": 40.64,
+   "lng": -73.295,
+   "type": "S",
+   "state": "NY"
+  },
+  {
+   "id": "8515421",
+   "name": "Babylon",
+   "lat": 40.685,
+   "lng": -73.315,
+   "type": "S",
+   "state": "NY"
+  },
+  {
+   "id": "8515586",
+   "name": "Northport, Northport Bay",
+   "lat": 40.9,
+   "lng": -73.3533,
+   "type": "R",
+   "state": "NY"
+  },
+  {
+   "id": "8515764",
+   "name": "Gilgo Heading",
+   "lat": 40.62,
+   "lng": -73.395,
+   "type": "S",
+   "state": "NY"
+  },
+  {
+   "id": "8515786",
+   "name": "Eatons Neck Point",
+   "lat": 40.9533,
+   "lng": -73.4,
+   "type": "R",
+   "state": "NY"
+  },
+  {
+   "id": "8515864",
+   "name": "Amityville",
+   "lat": 40.655,
+   "lng": -73.4183,
+   "type": "S",
+   "state": "NY"
+  },
+  {
+   "id": "8515921",
+   "name": "Lloyd Harbor, Huntington Bay",
+   "lat": 40.91,
+   "lng": -73.4317,
+   "type": "R",
+   "state": "NY"
+  },
+  {
+   "id": "8516055",
+   "name": "Biltmore Shores, South Oyster Bay",
+   "lat": 40.6667,
+   "lng": -73.4683,
+   "type": "S",
+   "state": "NY"
+  },
+  {
+   "id": "8516061",
+   "name": "Cold Spring Harbor",
+   "lat": 40.87329864501953,
+   "lng": -73.47000122070312,
+   "type": "R",
+   "state": "NY"
+  },
+  {
+   "id": "8516155",
+   "name": "Green Island",
+   "lat": 40.6233,
+   "lng": -73.5017,
+   "type": "R",
+   "state": "NY"
+  },
+  {
+   "id": "8516201",
+   "name": "Oyster Bay Harbor",
+   "lat": 40.8667,
+   "lng": -73.5167,
+   "type": "S",
+   "state": "NY"
+  },
+  {
+   "id": "8516211",
+   "name": "Bellmore, Bellmore Creek",
+   "lat": 40.6633,
+   "lng": -73.52,
+   "type": "S",
+   "state": "NY"
+  },
+  {
+   "id": "8516221",
+   "name": "Cuba Island",
+   "lat": 40.62,
+   "lng": -73.5233,
+   "type": "S",
+   "state": "NY"
+  },
+  {
+   "id": "8516225",
+   "name": "Deep Creek Meadow",
+   "lat": 40.6033,
+   "lng": -73.525,
+   "type": "S",
+   "state": "NY"
+  },
+  {
+   "id": "8516299",
+   "name": "Bayville Bridge",
+   "lat": 40.9033,
+   "lng": -73.55,
+   "type": "R",
+   "state": "NY"
+  },
+  {
+   "id": "8516315",
+   "name": "Neds Creek",
+   "lat": 40.6233,
+   "lng": -73.555,
+   "type": "S",
+   "state": "NY"
+  },
+  {
+   "id": "8516385",
+   "name": "Jones Inlet (Point Lookout)",
+   "lat": 40.5867,
+   "lng": -73.5783,
+   "type": "S",
+   "state": "NY"
+  },
+  {
+   "id": "8516402",
+   "name": "Point Lookout (marina), Jones Inlet",
+   "lat": 40.59388888888889,
+   "lng": -73.58397222222223,
+   "type": "R",
+   "state": "NY"
+  },
+  {
+   "id": "8516411",
+   "name": "Freeport, Baldwin Bay",
+   "lat": 40.6333,
+   "lng": -73.5867,
+   "type": "S",
+   "state": "NY"
+  },
+  {
+   "id": "8516501",
+   "name": "Baldwin, Parsonage Cove, Hempstead Bay",
+   "lat": 40.6333,
+   "lng": -73.6167,
+   "type": "R",
+   "state": "NY"
+  },
+  {
+   "id": "8516601",
+   "name": "Long Beach (Inside)",
+   "lat": 40.6,
+   "lng": -73.65,
+   "type": "S",
+   "state": "NY"
+  },
+  {
+   "id": "8516607",
+   "name": "Harry Tappen Marina, Hempstead Harbor",
+   "lat": 40.83461111111111,
+   "lng": -73.65241666666667,
+   "type": "R",
+   "state": "NY"
+  },
+  {
+   "id": "8516614",
+   "name": "Glen Cove, Hempstead Harbor",
+   "lat": 40.8633,
+   "lng": -73.655,
+   "type": "R",
+   "state": "NY"
+  },
+  {
+   "id": "8516661",
+   "name": "Bay Park, Hewlett Bay",
+   "lat": 40.63,
+   "lng": -73.67,
+   "type": "R",
+   "state": "NY"
+  },
+  {
+   "id": "8516663",
+   "name": "Long Beach, Bridgewater Yacht Club, New York",
+   "lat": 40.59633333333333,
+   "lng": -73.65508333333334,
+   "type": "R",
+   "state": "NY"
+  },
+  {
+   "id": "8516745",
+   "name": "Woodmere, Brosewere Bay",
+   "lat": 40.62,
+   "lng": -73.6983,
+   "type": "S",
+   "state": "NY"
+  },
+  {
+   "id": "8516761",
+   "name": "Port Washington, Manhasset Bay",
+   "lat": 40.8317,
+   "lng": -73.7033,
+   "type": "R",
+   "state": "NY"
+  },
+  {
+   "id": "8516881",
+   "name": "East Rockaway Inlet, Atlantic Beach",
+   "lat": 40.595,
+   "lng": -73.7433,
+   "type": "R",
+   "state": "NY"
+  },
+  {
+   "id": "8516891",
+   "name": "Norton Point, Head of Bay",
+   "lat": 40.635,
+   "lng": -73.7467,
+   "type": "R",
+   "state": "NY"
+  },
+  {
+   "id": "8516925",
+   "name": "Motts Basin",
+   "lat": 40.6167,
+   "lng": -73.7583,
+   "type": "S",
+   "state": "NY"
+  },
+  {
+   "id": "8516945",
+   "name": "Kings Point",
+   "lat": 40.810298919677734,
+   "lng": -73.76490020751953,
+   "type": "R",
+   "state": "NY"
+  },
+  {
+   "id": "8516990",
+   "name": "Willets Point",
+   "lat": 40.7933,
+   "lng": -73.7817,
+   "type": "R",
+   "state": "NY"
+  },
+  {
+   "id": "8516999",
+   "name": "J.F.K. International Airport",
+   "lat": 40.6233,
+   "lng": -73.7833,
+   "type": "S",
+   "state": "NY"
+  },
+  {
+   "id": "8517125",
+   "name": "Whitestone",
+   "lat": 40.7983,
+   "lng": -73.8133,
+   "type": "S",
+   "state": "NY"
+  },
+  {
+   "id": "8517137",
+   "name": "Beach Channel (bridge)",
+   "lat": 40.5883,
+   "lng": -73.82,
+   "type": "R",
+   "state": "NY"
+  },
+  {
+   "id": "8517201",
+   "name": "North Channel Bridge, Grassy Bay",
+   "lat": 40.645,
+   "lng": -73.8367,
+   "type": "R",
+   "state": "NY"
+  },
+  {
+   "id": "8517251",
+   "name": "Worlds Fair Marina, Flushing Bay",
+   "lat": 40.761,
+   "lng": -73.85036111111111,
+   "type": "R",
+   "state": "NY"
+  },
+  {
+   "id": "8517276",
+   "name": "College Point, Flushing Bay",
+   "lat": 40.7833,
+   "lng": -73.8567,
+   "type": "S",
+   "state": "NY"
+  },
+  {
+   "id": "8517381",
+   "name": "Canarsie",
+   "lat": 40.63,
+   "lng": -73.885,
+   "type": "S",
+   "state": "NY"
+  },
+  {
+   "id": "8517394",
+   "name": "Barren Island, Rockaway Inlet",
+   "lat": 40.5783,
+   "lng": -73.8883,
+   "type": "S",
+   "state": "NY"
+  },
+  {
+   "id": "8517401",
+   "name": "Hell Gate, Wards Island",
+   "lat": 40.7867,
+   "lng": -73.9217,
+   "type": "S",
+   "state": "NY"
+  },
+  {
+   "id": "8517519",
+   "name": "Mill Basin",
+   "lat": 40.6083,
+   "lng": -73.9217,
+   "type": "S",
+   "state": "NY"
+  },
+  {
+   "id": "8517531",
+   "name": "Plumb Beach Channel",
+   "lat": 40.585,
+   "lng": -73.925,
+   "type": "S",
+   "state": "NY"
+  },
+  {
+   "id": "8517673",
+   "name": "Hunters Point, Newtown Creek",
+   "lat": 40.74,
+   "lng": -73.9617,
+   "type": "S",
+   "state": "NY"
+  },
+  {
+   "id": "8517732",
+   "name": "Wallabout Bay, Brooklyn Navy Yard",
+   "lat": 40.7067,
+   "lng": -73.975,
+   "type": "S",
+   "state": "NY"
+  },
+  {
+   "id": "8517741",
+   "name": "Coney Island",
+   "lat": 40.57,
+   "lng": -73.9833,
+   "type": "S",
+   "state": "NY"
+  },
+  {
+   "id": "8517756",
+   "name": "Kingsborough, Sheepshead Bay",
+   "lat": 40.581199645996094,
+   "lng": -73.93379974365234,
+   "type": "R",
+   "state": "NY"
+  },
+  {
+   "id": "8517811",
+   "name": "Norton Point, Gravesend Bay",
+   "lat": 40.59,
+   "lng": -73.9983,
+   "type": "S",
+   "state": "NY"
+  },
+  {
+   "id": "8517847",
+   "name": "Brooklyn Bridge",
+   "lat": 40.7033,
+   "lng": -73.995,
+   "type": "R",
+   "state": "NY"
+  },
+  {
+   "id": "8517921",
+   "name": "Gowanus Bay",
+   "lat": 40.665,
+   "lng": -74.0133,
+   "type": "S",
+   "state": "NY"
+  },
+  {
+   "id": "8517942",
+   "name": "Fort Hamilton, The Narrows",
+   "lat": 40.6083,
+   "lng": -74.035,
+   "type": "S",
+   "state": "NY"
+  },
+  {
+   "id": "8518091",
+   "name": "Rye Beach",
+   "lat": 40.9617,
+   "lng": -73.6717,
+   "type": "R",
+   "state": "NY"
+  },
+  {
+   "id": "8518490",
+   "name": "New Rochelle",
+   "lat": 40.8933,
+   "lng": -73.7817,
+   "type": "S",
+   "state": "NY"
+  },
+  {
+   "id": "8518526",
+   "name": "Throgs Neck, Fort Schuyler",
+   "lat": 40.805,
+   "lng": -73.795,
+   "type": "R",
+   "state": "NY"
+  },
+  {
+   "id": "8518621",
+   "name": "Hunts Point",
+   "lat": 40.8,
+   "lng": -73.8733,
+   "type": "S",
+   "state": "NY"
+  },
+  {
+   "id": "8518635",
+   "name": "North Brother Island",
+   "lat": 40.7983,
+   "lng": -73.8983,
+   "type": "S",
+   "state": "NY"
+  },
+  {
+   "id": "8518639",
+   "name": "Port Morris (Stony Point)",
+   "lat": 40.8017,
+   "lng": -73.9067,
+   "type": "R",
+   "state": "NY"
+  },
+  {
+   "id": "8518643",
+   "name": "Harlem River, Randalls Island",
+   "lat": 40.8,
+   "lng": -73.9283,
+   "type": "R",
+   "state": "NY"
+  },
+  {
+   "id": "8518668",
+   "name": "Horns Hook, East 90th Street",
+   "lat": 40.7767,
+   "lng": -73.9417,
+   "type": "R",
+   "state": "NY"
+  },
+  {
+   "id": "8518687",
+   "name": "Queensboro Bridge",
+   "lat": 40.7583,
+   "lng": -73.9583,
+   "type": "R",
+   "state": "NY"
+  },
+  {
+   "id": "8518695",
+   "name": "East 41st Street, New York City",
+   "lat": 40.7467,
+   "lng": -73.9683,
+   "type": "S",
+   "state": "NY"
+  },
+  {
+   "id": "8518699",
+   "name": "Williamsburg Bridge",
+   "lat": 40.7117,
+   "lng": -73.9683,
+   "type": "R",
+   "state": "NY"
+  },
+  {
+   "id": "8518750",
+   "name": "NEW YORK (The Battery)",
+   "lat": 40.70055389404297,
+   "lng": -74.01416778564453,
+   "type": "R",
+   "state": "NY"
+  },
+  {
+   "id": "8518902",
+   "name": "Dyckman Street, Ferry Slip",
+   "lat": 40.8683,
+   "lng": -73.9333,
+   "type": "R",
+   "state": "NY"
+  },
+  {
+   "id": "8518903",
+   "name": "Spuyten Duyvil Creek ent., N.Y.",
+   "lat": 40.8783,
+   "lng": -73.925,
+   "type": "S",
+   "state": "NY"
+  },
+  {
+   "id": "8518905",
+   "name": "Riverdale, N.Y.",
+   "lat": 40.9033,
+   "lng": -73.9167,
+   "type": "S",
+   "state": "NY"
+  },
+  {
+   "id": "8518919",
+   "name": "Tarrytown",
+   "lat": 41.0783,
+   "lng": -73.87,
+   "type": "S",
+   "state": "NY"
+  },
+  {
+   "id": "8518924",
+   "name": "Haverstraw",
+   "lat": 41.2183,
+   "lng": -73.9633,
+   "type": "R",
+   "state": "NY"
+  },
+  {
+   "id": "8518934",
+   "name": "Beacon, Flushkill",
+   "lat": 41.5,
+   "lng": -73.9833,
+   "type": "R",
+   "state": "NY"
+  },
+  {
+   "id": "8518935",
+   "name": "Newburgh",
+   "lat": 41.5,
+   "lng": -74.0067,
+   "type": "S",
+   "state": "NY"
+  },
+  {
+   "id": "8518939",
+   "name": "New Hamburg",
+   "lat": 41.5833,
+   "lng": -73.95,
+   "type": "S",
+   "state": "NY"
+  },
+  {
+   "id": "8518945",
+   "name": "Poughkeepsie",
+   "lat": 41.7,
+   "lng": -73.9333,
+   "type": "S",
+   "state": "NY"
+  },
+  {
+   "id": "8518949",
+   "name": "Peekskill",
+   "lat": 41.2883,
+   "lng": -73.9317,
+   "type": "S",
+   "state": "NY"
+  },
+  {
+   "id": "8518951",
+   "name": "Hyde Park",
+   "lat": 41.7833,
+   "lng": -73.95,
+   "type": "R",
+   "state": "NY"
+  },
+  {
+   "id": "8518962",
+   "name": "TURKEY POINT, HUDSON RIVER",
+   "lat": 42.01390075683594,
+   "lng": -73.93920135498047,
+   "type": "R",
+   "state": "NY"
+  },
+  {
+   "id": "8518964",
+   "name": "Tivoli",
+   "lat": 42.0583,
+   "lng": -73.9167,
+   "type": "S",
+   "state": "NY"
+  },
+  {
+   "id": "8518974",
+   "name": "Hudson",
+   "lat": 42.25,
+   "lng": -73.8,
+   "type": "S",
+   "state": "NY"
+  },
+  {
+   "id": "8518979",
+   "name": "Coxsackie, Hudson River",
+   "lat": 42.352638244628906,
+   "lng": -73.79486083984375,
+   "type": "R",
+   "state": "NY"
+  },
+  {
+   "id": "8518989",
+   "name": "Castleton",
+   "lat": 42.5333,
+   "lng": -73.7667,
+   "type": "S",
+   "state": "NY"
+  },
+  {
+   "id": "8518993",
+   "name": "Kingston",
+   "lat": 41.9183,
+   "lng": -73.9833,
+   "type": "S",
+   "state": "NY"
+  },
+  {
+   "id": "8518995",
+   "name": "ALBANY",
+   "lat": 42.65,
+   "lng": -73.7467,
+   "type": "R",
+   "state": "NY"
+  },
+  {
+   "id": "8519050",
+   "name": "USCG Station NY",
+   "lat": 40.612,
+   "lng": -74.0598611111111,
+   "type": "R",
+   "state": "NY"
+  },
+  {
+   "id": "8519112",
+   "name": "St. George, Staten Island",
+   "lat": 40.6433,
+   "lng": -74.0733,
+   "type": "S",
+   "state": "NY"
+  },
+  {
+   "id": "8519200",
+   "name": "Port Ivory, Howland Hook, N.Y.",
+   "lat": 40.645,
+   "lng": -74.18,
+   "type": "S",
+   "state": "NY"
+  },
+  {
+   "id": "8519436",
+   "name": "Great Kills Harbor",
+   "lat": 40.5433,
+   "lng": -74.14,
+   "type": "R",
+   "state": "NY"
+  },
+  {
+   "id": "8519483",
+   "name": "Bayonne Bridge, Bergen Point",
+   "lat": 40.63911111111111,
+   "lng": -74.14630555555556,
+   "type": "R",
+   "state": "NY"
+  },
+  {
+   "id": "8519726",
+   "name": "Princes Bay",
+   "lat": 40.5117,
+   "lng": -74.2,
+   "type": "S",
+   "state": "NY"
+  },
+  {
+   "id": "8519789",
+   "name": "Rossville, N.Y.",
+   "lat": 40.5567,
+   "lng": -74.2233,
+   "type": "S",
+   "state": "NY"
+  },
+  {
+   "id": "8530095",
+   "name": "Alpine, N.J.",
+   "lat": 40.945,
+   "lng": -73.9183,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8530186",
+   "name": "New Millford",
+   "lat": 40.935,
+   "lng": -74.03,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8530278",
+   "name": "Hackensack",
+   "lat": 40.88,
+   "lng": -74.04,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8530398",
+   "name": "Ridgefield Park",
+   "lat": 40.85,
+   "lng": -74.03,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8530403",
+   "name": "East Rutherford",
+   "lat": 40.8467,
+   "lng": -74.12,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8530505",
+   "name": "Edgewater, N.J.",
+   "lat": 40.8133,
+   "lng": -73.9783,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8530528",
+   "name": "Carlstadt, Garretts Reach",
+   "lat": 40.8067,
+   "lng": -74.06,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8530531",
+   "name": "North Secaucus, Garretts Reach",
+   "lat": 40.805,
+   "lng": -74.0533,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8530586",
+   "name": "Fish Creek, Berrys Creek",
+   "lat": 40.7933,
+   "lng": -74.0917,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8530591",
+   "name": "Belleville",
+   "lat": 40.7867,
+   "lng": -74.1467,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8530645",
+   "name": "Weehawken, Union City, N.J.",
+   "lat": 40.765,
+   "lng": -74.0183,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8530696",
+   "name": "Amtrak RR. swing bridge",
+   "lat": 40.7517,
+   "lng": -74.0967,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8530743",
+   "name": "Point No Point",
+   "lat": 40.7317,
+   "lng": -74.1167,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8530772",
+   "name": "Kearny Point",
+   "lat": 40.7283,
+   "lng": -74.1033,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8530882",
+   "name": "Port Elizabeth",
+   "lat": 40.673301696777344,
+   "lng": -74.13999938964844,
+   "type": "R",
+   "state": "NJ"
+  },
+  {
+   "id": "8530884",
+   "name": "Port Newark Terminal",
+   "lat": 40.69,
+   "lng": -74.1333,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8530985",
+   "name": "Constable Hook",
+   "lat": 40.655,
+   "lng": -74.085,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8531077",
+   "name": "Rahway River, RR. Bridge",
+   "lat": 40.5983,
+   "lng": -74.2317,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8531095",
+   "name": "Carteret",
+   "lat": 40.5867,
+   "lng": -74.21,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8531142",
+   "name": "Port Reading, Arthur Kill",
+   "lat": 40.55500030517578,
+   "lng": -74.24500274658203,
+   "type": "R",
+   "state": "NJ"
+  },
+  {
+   "id": "8531156",
+   "name": "Woodbridge Creek, 0.8 n.mi. above entrance",
+   "lat": 40.545,
+   "lng": -74.265,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8531223",
+   "name": "Cheesequake Creek, Garden State Parkway",
+   "lat": 40.4533,
+   "lng": -74.2733,
+   "type": "R",
+   "state": "NJ"
+  },
+  {
+   "id": "8531232",
+   "name": "South Amboy",
+   "lat": 40.4917,
+   "lng": -74.2817,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8531262",
+   "name": "Keasbey",
+   "lat": 40.50830078125,
+   "lng": -74.31169891357422,
+   "type": "R",
+   "state": "NJ"
+  },
+  {
+   "id": "8531369",
+   "name": "Old Bridge, South River",
+   "lat": 40.41669845581055,
+   "lng": -74.36329650878906,
+   "type": "R",
+   "state": "NJ"
+  },
+  {
+   "id": "8531390",
+   "name": "Sayreville",
+   "lat": 40.47829818725586,
+   "lng": -74.35669708251953,
+   "type": "R",
+   "state": "NJ"
+  },
+  {
+   "id": "8531463",
+   "name": "New Brunswick",
+   "lat": 40.48830032348633,
+   "lng": -74.43499755859375,
+   "type": "R",
+   "state": "NJ"
+  },
+  {
+   "id": "8531526",
+   "name": "Matawan Creek, Route 35 bridge",
+   "lat": 40.4333,
+   "lng": -74.2183,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8531545",
+   "name": "Keyport",
+   "lat": 40.44,
+   "lng": -74.1983,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8531592",
+   "name": "Waackaack Creek",
+   "lat": 40.4483,
+   "lng": -74.1433,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8531662",
+   "name": "Atlantic Highlands",
+   "lat": 40.4183,
+   "lng": -74.035,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8531680",
+   "name": "Sandy Hook, Fort Hancock",
+   "lat": 40.46689987182617,
+   "lng": -74.0093994140625,
+   "type": "R",
+   "state": "NJ"
+  },
+  {
+   "id": "8531712",
+   "name": "Highlands, Route 36 bridge",
+   "lat": 40.3967,
+   "lng": -73.9817,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8531753",
+   "name": "Oceanic Bridge, Navesink River",
+   "lat": 40.3767,
+   "lng": -74.015,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8531804",
+   "name": "Sea Bright",
+   "lat": 40.365,
+   "lng": -73.975,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8531833",
+   "name": "Red Bank, Navesink River",
+   "lat": 40.355,
+   "lng": -74.065,
+   "type": "R",
+   "state": "NJ"
+  },
+  {
+   "id": "8531925",
+   "name": "Gooseneck Point, bridge",
+   "lat": 40.3267,
+   "lng": -74.0167,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8531942",
+   "name": "Long Branch Reach",
+   "lat": 40.325,
+   "lng": -73.9967,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8531991",
+   "name": "Long Branch (fishing pier)",
+   "lat": 40.3033,
+   "lng": -73.9767,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8532322",
+   "name": "Shark River Hills",
+   "lat": 40.1917,
+   "lng": -74.0383,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8532337",
+   "name": "Belmar, Atlantic Ocean",
+   "lat": 40.185,
+   "lng": -74.0083,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8532339",
+   "name": "Shark River Island, fixed RR. bridge",
+   "lat": 40.1867,
+   "lng": -74.0267,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8532371",
+   "name": "New Bedford",
+   "lat": 40.1783,
+   "lng": -74.0467,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8532585",
+   "name": "Brielle, Route 35 bridge",
+   "lat": 40.105,
+   "lng": -74.055,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8532591",
+   "name": "Manasquan Inlet, USCG Station",
+   "lat": 40.1017,
+   "lng": -74.035,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8532611",
+   "name": "Riviera Beach",
+   "lat": 40.0967,
+   "lng": -74.0867,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8532703",
+   "name": "Forge Pond",
+   "lat": 40.065,
+   "lng": -74.135,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8532715",
+   "name": "Beaverdam Creek entrance",
+   "lat": 40.0617,
+   "lng": -74.0617,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8532716",
+   "name": "Beaverdam Creek, inside",
+   "lat": 40.0617,
+   "lng": -74.0733,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8532721",
+   "name": "Tall Pines Camp",
+   "lat": 40.0583,
+   "lng": -74.1167,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8532786",
+   "name": "Mantoloking",
+   "lat": 40.0367,
+   "lng": -74.0533,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8532835",
+   "name": "Kettle Creek, Green Island",
+   "lat": 40.0133,
+   "lng": -74.1133,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8532885",
+   "name": "Ocean Beach",
+   "lat": 39.9883,
+   "lng": -74.0683,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8532921",
+   "name": "Silver Bay, Silver Bay Marina",
+   "lat": 39.9967,
+   "lng": -74.1483,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8533005",
+   "name": "Goose Creek entrance",
+   "lat": 39.9633,
+   "lng": -74.115,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8533051",
+   "name": "Toms River (town), Toms River",
+   "lat": 39.95000076293945,
+   "lng": -74.19830322265625,
+   "type": "R",
+   "state": "NJ"
+  },
+  {
+   "id": "8533055",
+   "name": "Coates Point",
+   "lat": 39.9483,
+   "lng": -74.115,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8533071",
+   "name": "Seaside Heights, ocean",
+   "lat": 39.9433,
+   "lng": -74.035,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8533135",
+   "name": "Seaside Park",
+   "lat": 39.9217,
+   "lng": -74.0833,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8533141",
+   "name": "Barnegat Pier",
+   "lat": 39.9183,
+   "lng": -74.11,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8533185",
+   "name": "Sloop Creek",
+   "lat": 39.905,
+   "lng": -74.1333,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8533295",
+   "name": "Cedar Creek",
+   "lat": 39.87,
+   "lng": -74.155,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8533345",
+   "name": "Island Beach",
+   "lat": 39.8517,
+   "lng": -74.0883,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8533365",
+   "name": "Stouts Creek",
+   "lat": 39.845001220703125,
+   "lng": -74.15170288085938,
+   "type": "R",
+   "state": "NJ"
+  },
+  {
+   "id": "8533391",
+   "name": "Forked River",
+   "lat": 39.825,
+   "lng": -74.1733,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8533465",
+   "name": "Oyster Creek",
+   "lat": 39.8083,
+   "lng": -74.1883,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8533535",
+   "name": "Island Beach, Sedge Islands",
+   "lat": 39.7883,
+   "lng": -74.0983,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8533541",
+   "name": "Waretown",
+   "lat": 39.7917,
+   "lng": -74.1817,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8533615",
+   "name": "Barnegat Inlet, USCG Station",
+   "lat": 39.7617,
+   "lng": -74.1117,
+   "type": "R",
+   "state": "NJ"
+  },
+  {
+   "id": "8533631",
+   "name": "High Bar",
+   "lat": 39.7567,
+   "lng": -74.1283,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8533665",
+   "name": "Double Creek",
+   "lat": 39.745,
+   "lng": -74.2017,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8533738",
+   "name": "Loveladies Harbor",
+   "lat": 39.725,
+   "lng": -74.1367,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8533780",
+   "name": "Flat Creek",
+   "lat": 39.7067,
+   "lng": -74.1917,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8533862",
+   "name": "North Beach",
+   "lat": 39.675,
+   "lng": -74.16,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8533905",
+   "name": "Mill Creek, 1 n.mi. above entrance",
+   "lat": 39.665,
+   "lng": -74.2317,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8533909",
+   "name": "Manahawkin Creek",
+   "lat": 39.6667,
+   "lng": -74.215,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8533935",
+   "name": "Manahawkin Drawbridge",
+   "lat": 39.6533,
+   "lng": -74.185,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8533941",
+   "name": "Cedar Run",
+   "lat": 39.6533,
+   "lng": -74.2567,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8533982",
+   "name": "Dinner Point Creek, upper end",
+   "lat": 39.6567,
+   "lng": -74.27,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8533987",
+   "name": "West Creek, Westecunk Creek",
+   "lat": 39.6317,
+   "lng": -74.2967,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8534002",
+   "name": "Sweetwater, Mullica River Marina",
+   "lat": 39.625,
+   "lng": -74.6417,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8534043",
+   "name": "Wading River (town), Wading River",
+   "lat": 39.6183,
+   "lng": -74.4967,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8534044",
+   "name": "Westecunk Creek entrance",
+   "lat": 39.6133,
+   "lng": -74.2633,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8534048",
+   "name": "Beach Haven Crest",
+   "lat": 39.6133,
+   "lng": -74.21,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8534049",
+   "name": "Parker Run, upper end",
+   "lat": 39.6167,
+   "lng": -74.31,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8534080",
+   "name": "Tuckerton, Tuckerton Creek",
+   "lat": 39.6017,
+   "lng": -74.3417,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8534104",
+   "name": "New Gretna, Bass River",
+   "lat": 39.5917,
+   "lng": -74.4417,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8534117",
+   "name": "Green Bank",
+   "lat": 39.6117,
+   "lng": -74.59,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8534139",
+   "name": "Tuckerton Creek entrance",
+   "lat": 39.5767,
+   "lng": -74.3317,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8534208",
+   "name": "Beach Haven Coast Guard Station",
+   "lat": 39.5483,
+   "lng": -74.2567,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8534212",
+   "name": "Chestnut Neck Boat Yard",
+   "lat": 39.5483,
+   "lng": -74.4617,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8534244",
+   "name": "Graveling Point",
+   "lat": 39.540000915527344,
+   "lng": -74.38670349121094,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8534256",
+   "name": "Nacote Creek, U.S. Highway 9 bridge",
+   "lat": 39.535,
+   "lng": -74.4633,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8534287",
+   "name": "Little Sheepshead Creek",
+   "lat": 39.5217,
+   "lng": -74.32,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8534296",
+   "name": "Seven Island, Newmans Thorofare",
+   "lat": 39.5167,
+   "lng": -74.3367,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8534319",
+   "name": "Tuckerton, Shooting Thorofare, Little Egg Inlet",
+   "lat": 39.50830078125,
+   "lng": -74.32499694824219,
+   "type": "R",
+   "state": "NJ"
+  },
+  {
+   "id": "8534393",
+   "name": "Main Marsh Thorofare",
+   "lat": 39.4783,
+   "lng": -74.3833,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8534468",
+   "name": "Mays Landing, Great Egg Harbor River",
+   "lat": 39.4483,
+   "lng": -74.7283,
+   "type": "R",
+   "state": "NJ"
+  },
+  {
+   "id": "8534496",
+   "name": "Brigantine Channel @ Hoffman Thorofare",
+   "lat": 39.435,
+   "lng": -74.3633,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8534540",
+   "name": "Absecon, Absecon Creek, U.S. Hwy. 30 bridge",
+   "lat": 39.4233,
+   "lng": -74.5,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8534638",
+   "name": "Absecon Channel, State Route 87 bridge",
+   "lat": 39.385,
+   "lng": -74.425,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8534657",
+   "name": "Pleasantville, Lakes Bay, Great Egg Harbor Inlet",
+   "lat": 39.3817,
+   "lng": -74.5183,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8534691",
+   "name": "River Bend Marina, Great Egg Harbor River",
+   "lat": 39.3683,
+   "lng": -74.7167,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8534720",
+   "name": "Atlantic City (Ocean)",
+   "lat": 39.356666564941406,
+   "lng": -74.41805267333984,
+   "type": "R",
+   "state": "NJ"
+  },
+  {
+   "id": "8534739",
+   "name": "Dock Thorofare, Risley Channel",
+   "lat": 39.3517,
+   "lng": -74.54,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8534770",
+   "name": "Ventnor City, ocean pier",
+   "lat": 39.335,
+   "lng": -74.4767,
+   "type": "R",
+   "state": "NJ"
+  },
+  {
+   "id": "8534778",
+   "name": "Steelmanville, Patcong Ck., 2.5 nm above ent.",
+   "lat": 39.334999084472656,
+   "lng": -74.5967025756836,
+   "type": "R",
+   "state": "NJ"
+  },
+  {
+   "id": "8534836",
+   "name": "Longport (inside), Great Egg Harbor Inlet",
+   "lat": 39.3083,
+   "lng": -74.5333,
+   "type": "R",
+   "state": "NJ"
+  },
+  {
+   "id": "8534883",
+   "name": "Tuckahoe, Tuckahoe River",
+   "lat": 39.295,
+   "lng": -74.7483,
+   "type": "R",
+   "state": "NJ"
+  },
+  {
+   "id": "8534975",
+   "name": "Beesleys Point",
+   "lat": 39.2883,
+   "lng": -74.6283,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8535001",
+   "name": "Cedar Swamp Creek, Tuckahoe River",
+   "lat": 39.2467,
+   "lng": -74.7183,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8535055",
+   "name": "Bivalve, Maurice River",
+   "lat": 39.23249816894531,
+   "lng": -75.03279876708984,
+   "type": "R",
+   "state": "NJ"
+  },
+  {
+   "id": "8535101",
+   "name": "Middle Thorofare, Ocean Drive bridge",
+   "lat": 39.215,
+   "lng": -74.6483,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8535163",
+   "name": "Strathmere, Strathmere Bay",
+   "lat": 39.2,
+   "lng": -74.6567,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8535221",
+   "name": "Ludlam Bay, west side",
+   "lat": 39.1767,
+   "lng": -74.71,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8535309",
+   "name": "Townsend Sound",
+   "lat": 39.1467,
+   "lng": -74.75,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8535357",
+   "name": "Stites Sound",
+   "lat": 39.12,
+   "lng": -74.755,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8535375",
+   "name": "Ocean Drive bridge",
+   "lat": 39.1217,
+   "lng": -74.7167,
+   "type": "R",
+   "state": "NJ"
+  },
+  {
+   "id": "8535419",
+   "name": "Ingram Thorofare",
+   "lat": 39.11,
+   "lng": -74.7383,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8535451",
+   "name": "Long Reach, Ingram Thorofare",
+   "lat": 39.1017,
+   "lng": -74.755,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8535581",
+   "name": "Stone Harbor, Great Channel",
+   "lat": 39.05670166015625,
+   "lng": -74.76499938964844,
+   "type": "R",
+   "state": "NJ"
+  },
+  {
+   "id": "8535661",
+   "name": "Nummy Island, Grassy Sound Channel",
+   "lat": 39.0283,
+   "lng": -74.8017,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8535695",
+   "name": "Old Turtle Thorofare, RR. bridge",
+   "lat": 39.0183,
+   "lng": -74.8417,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8535726",
+   "name": "West Wildwood, Grassy Sound",
+   "lat": 39.005,
+   "lng": -74.8267,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8535805",
+   "name": "Swain Channel, Taylor Sound",
+   "lat": 38.98,
+   "lng": -74.8633,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8535835",
+   "name": "Wildwood Crest, ocean pier",
+   "lat": 38.975,
+   "lng": -74.8233,
+   "type": "R",
+   "state": "NJ"
+  },
+  {
+   "id": "8535838",
+   "name": "Wildwood Crest, Sunset Lake",
+   "lat": 38.9783,
+   "lng": -74.8367,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8535901",
+   "name": "Cape May Harbor",
+   "lat": 38.9483,
+   "lng": -74.8917,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8535902",
+   "name": "Cape Island Creek, Cape May",
+   "lat": 38.9467,
+   "lng": -74.9133,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8535962",
+   "name": "Cape May, Atlantic Ocean",
+   "lat": 38.93,
+   "lng": -74.935,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8536021",
+   "name": "Cape May Point, Sunset Beach",
+   "lat": 38.9467,
+   "lng": -74.9717,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8536110",
+   "name": "Cape May, ferry terminal",
+   "lat": 38.968299865722656,
+   "lng": -74.95999908447266,
+   "type": "R",
+   "state": "NJ"
+  },
+  {
+   "id": "8536271",
+   "name": "North Highlands Beach",
+   "lat": 39.0183,
+   "lng": -74.9533,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8536449",
+   "name": "Dias Creek, Route 47 bridge",
+   "lat": 39.0833,
+   "lng": -74.8867,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8536551",
+   "name": "Bidwell Creek, Route 47 bridge",
+   "lat": 39.1183,
+   "lng": -74.8683,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8536581",
+   "name": "Bidwell Creek entrance",
+   "lat": 39.1283,
+   "lng": -74.8917,
+   "type": "R",
+   "state": "NJ"
+  },
+  {
+   "id": "8536687",
+   "name": "Sluice Creek, Route 47 bridge, Dennis Creek",
+   "lat": 39.1617,
+   "lng": -74.8317,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8536736",
+   "name": "Dennis Creek, 2.5 n.mi. above entrance",
+   "lat": 39.1783,
+   "lng": -74.8517,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8536752",
+   "name": "Dennis Creek, Route 47 bridge",
+   "lat": 39.1833,
+   "lng": -74.8217,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8536764",
+   "name": "West Creek, 0.7 n.mi. above entrance",
+   "lat": 39.1883,
+   "lng": -74.915,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8536780",
+   "name": "East Point, Maurice River Cove",
+   "lat": 39.2,
+   "lng": -75.02,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8536801",
+   "name": "Riggins Ditch, 0.5 n.mi. above entrance",
+   "lat": 39.2,
+   "lng": -74.97,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8536823",
+   "name": "East Creek, Route 47 bridge",
+   "lat": 39.2083,
+   "lng": -74.9017,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8536848",
+   "name": "Fishing Creek entrance",
+   "lat": 39.2167,
+   "lng": -75.1583,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8536849",
+   "name": "Dividing Creek entrance",
+   "lat": 39.2167,
+   "lng": -75.1033,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8536851",
+   "name": "West Creek, Route 47 bridge",
+   "lat": 39.2167,
+   "lng": -74.925,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8536855",
+   "name": "Riggins Ditch, Heislerville",
+   "lat": 39.2183,
+   "lng": -74.98,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8536931",
+   "name": "Fortescue Creek",
+   "lat": 39.2383,
+   "lng": -75.175,
+   "type": "R",
+   "state": "NJ"
+  },
+  {
+   "id": "8536935",
+   "name": "Weir Creek bridge, Dividing Creek",
+   "lat": 39.25,
+   "lng": -75.1283,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8537026",
+   "name": "Hollywood Beach, The Glades",
+   "lat": 39.275,
+   "lng": -75.1417,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8537052",
+   "name": "Money Island, Nantuxent Creek entrance",
+   "lat": 39.285,
+   "lng": -75.2383,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8537059",
+   "name": "Mauricetown",
+   "lat": 39.285,
+   "lng": -74.9917,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8537079",
+   "name": "Newport Landing, Nantuxent Creek",
+   "lat": 39.2917,
+   "lng": -75.1983,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8537101",
+   "name": "Cedar Creek entrance, Nantuxent Cove",
+   "lat": 39.2983,
+   "lng": -75.2467,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8537116",
+   "name": "Back Creek entrance, Nantuxent Cove",
+   "lat": 39.305,
+   "lng": -75.2783,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8537121",
+   "name": "Ship John Shoal",
+   "lat": 39.30538888888889,
+   "lng": -75.37667777777777,
+   "type": "R",
+   "state": "NJ"
+  },
+  {
+   "id": "8537147",
+   "name": "Port Elizabeth, Manumuskin River",
+   "lat": 39.3133,
+   "lng": -74.985,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8537242",
+   "name": "Menantico Creek entrance",
+   "lat": 39.3433,
+   "lng": -75.0083,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8537353",
+   "name": "Tindalls Wharf, Cohansey River",
+   "lat": 39.3783,
+   "lng": -75.235,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8537359",
+   "name": "Millville",
+   "lat": 39.3917,
+   "lng": -75.0417,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8537374",
+   "name": "Greenwich Pier, Cohansey River",
+   "lat": 39.3833,
+   "lng": -75.35,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8537416",
+   "name": "Stathems Neck, Stow Creek, N.J.",
+   "lat": 39.4067,
+   "lng": -75.405,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8537488",
+   "name": "Pine Island, Malapartis Creek, N.J.",
+   "lat": 39.4217,
+   "lng": -75.4283,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8537489",
+   "name": "Raccoon Ditch, Newport Meadows, Stow Creek, N.J.",
+   "lat": 39.4217,
+   "lng": -75.3817,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8537535",
+   "name": "1 n.mi. above entrance, N.J.",
+   "lat": 39.4317,
+   "lng": -75.4467,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8537562",
+   "name": "Canton, Stow Creek, N.J.",
+   "lat": 39.4617,
+   "lng": -75.4033,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8537614",
+   "name": "Artificial Island, Salem Nuclear Plant, N.J.",
+   "lat": 39.46,
+   "lng": -75.5317,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8537667",
+   "name": "Hope Creek, 0.6 n.mi. above entrance, N.J.",
+   "lat": 39.4583,
+   "lng": -75.495,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8537731",
+   "name": "0.8 n.mi. above entrance",
+   "lat": 39.4967,
+   "lng": -75.5167,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8537753",
+   "name": "2.5 n.mi. above entrance",
+   "lat": 39.505,
+   "lng": -75.4833,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8537774",
+   "name": "Abbots Meadow",
+   "lat": 39.5117,
+   "lng": -75.4933,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8537779",
+   "name": "Coopers Creek bridge",
+   "lat": 39.5133,
+   "lng": -75.4467,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8537889",
+   "name": "Quinton",
+   "lat": 39.5483,
+   "lng": -75.415,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8537961",
+   "name": "Sinnickson Landing",
+   "lat": 39.57,
+   "lng": -75.4983,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8537979",
+   "name": "Salem",
+   "lat": 39.5767,
+   "lng": -75.4767,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8538231",
+   "name": "Salem Canal entrance, N.J.",
+   "lat": 39.6833,
+   "lng": -75.51,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8538274",
+   "name": "Auburn, Oldmans Creek, N.J.",
+   "lat": 39.715,
+   "lng": -75.36,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8538369",
+   "name": "Pedricktown, Oldmans Creek, N.J.",
+   "lat": 39.7617,
+   "lng": -75.4033,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8538438",
+   "name": "Mantua, Mantua Creek, N.J.",
+   "lat": 39.795,
+   "lng": -75.1767,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8538449",
+   "name": "Bridgeport, Raccoon Creek, N.J.",
+   "lat": 39.8067,
+   "lng": -75.355,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8538512",
+   "name": "Paulsboro, Mantua Creek, N.J.",
+   "lat": 39.835,
+   "lng": -75.2383,
+   "type": "R",
+   "state": "NJ"
+  },
+  {
+   "id": "8538548",
+   "name": "Woodbury Creek, N.J.",
+   "lat": 39.86,
+   "lng": -75.1867,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8538552",
+   "name": "Billingsport, N.J.",
+   "lat": 39.85,
+   "lng": -75.25,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8538601",
+   "name": "Westville, Rt. 47 bridge, Big Timber Creek, N.J.",
+   "lat": 39.8733,
+   "lng": -75.1233,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8538752",
+   "name": "Pavonia, Cooper River, RR. bridge, N.J.",
+   "lat": 39.9467,
+   "lng": -75.105,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8538824",
+   "name": "Hainesport, South Branch",
+   "lat": 39.9783,
+   "lng": -74.8233,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8538848",
+   "name": "North Branch",
+   "lat": 39.9983,
+   "lng": -74.8183,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8538853",
+   "name": "Palmyra, Pennsauken Creek, Route 73 bridge, N.J.",
+   "lat": 39.9933,
+   "lng": -75.0283,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8538875",
+   "name": "Pompeston Creek, N.J.",
+   "lat": 40.0133,
+   "lng": -75.0083,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8538886",
+   "name": "Tacony-Palmyra Bridge",
+   "lat": 40.01190185546875,
+   "lng": -75.04299926757812,
+   "type": "R",
+   "state": "NJ"
+  },
+  {
+   "id": "8538921",
+   "name": "Bridgeboro",
+   "lat": 40.0283,
+   "lng": -74.9317,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8539058",
+   "name": "Assiscunk Creek, Route 130 bridge, N.J.",
+   "lat": 40.0733,
+   "lng": -74.8483,
+   "type": "S",
+   "state": "NJ"
+  },
+  {
+   "id": "8539094",
+   "name": "Burlington, N.J.",
+   "lat": 40.08169937133789,
+   "lng": -74.86969757080078,
+   "type": "R",
+   "state": "NJ"
+  },
+  {
+   "id": "8539487",
+   "name": "Fieldsboro, N.J.",
+   "lat": 40.1367,
+   "lng": -74.7367,
+   "type": "R",
+   "state": "NJ"
+  },
+  {
+   "id": "8539993",
+   "name": "Trenton, N.J.",
+   "lat": 40.1883,
+   "lng": -74.755,
+   "type": "R",
+   "state": "NJ"
+  }
+ ]
+}

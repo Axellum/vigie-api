@@ -890,7 +890,7 @@ answered for the spot or the call failed, `vigilance.status` is `unknown`: nothi
 **The tide** is `tide.extremes` (high and low waters) and `tide.coefficients_estimated`, as `GET /v1/tides`; where the model has no cell
 near the spot or does not reach the dates, `tide` is `null` and `shore_fishing` is `available: false`.
 
-## Tides (computed; one provider, REFMAR, to correct them)
+## Tides (computed; REFMAR to correct them, Kartverket and NOAA CO-OPS for the official prediction)
 
 `GET /v1/tides` and `GET /v1/tides/coast` compute the tide: the sum of 34 cosines, from the constants of the EOT20 cells near
 a coast and a table of the astronomical arguments, both in `app/data` ([ADR 0015](decisions/0015-tides-from-a-global-model.md),
@@ -903,6 +903,16 @@ with the gap that the nearest REFMAR tide gauge (SHOM, Licence Ouverte 2.0) meas
 | The raw measures of the last 14 hours of a gauge, `services.data.shom.fr/maregraphie/observation/json/{id}?sources=1` (one value a minute; its newest value was 3 to 20 minutes old when read on 2026-11-08) | 15 minutes per gauge (the correction fades over 12 hours, so a quarter of an hour changes it by millimetres); the last answer is served when REFMAR fails | One per gauge per quarter of an hour, whatever the number of clients, and only for a gauge a client asked a corrected tide of: at most 11 gauges, 1,056 a day. No published quota; counted in `/v1/health` like the others (`shom_refmar`) |
 
 `app/data/refmar-stations.json`: the 11 gauges with their datum offset against the model, built by `tools/measure_tide_correction.py`.
+
+**The official prediction**: `GET /v1/tides?prediction=official` (not `/coast`, and not by default) serves, where a national service
+covers the point, its own tide prediction in place of the model ([ADR 0073](decisions/0073-official-tide-predictions-where-open.md),
+`app/services/official_tides.py`, `app/collectors/kartverket_tides.py`, `app/collectors/coops_tides.py`). The window read is fixed for a
+UTC day (from the day before to 9 days after), so that neither `days` nor `interval_minutes` is in a cache key:
+
+| What | Cache | Requests |
+| --- | --- | --- |
+| **Kartverket** (`kartverket_tides`), for a point in the boxes of Norway: `vannstand.kartverket.no/tideapi.php?tide_request=locationdata&refcode=msl&tzone=0` at the position snapped to 0.01 degree, `datatype=pre&interval=10` (about 100 KB for the window) and `datatype=tab` (about 3 KB) | A UTC day per position (the window moves at midnight UTC); a position outside its zones a day too | Two per position asked a day (one when it is outside the zones). No published quota; a ceiling of ours, 2,000 a day with `kartverket_sea_level` |
+| **NOAA CO-OPS** (`coops_tides`), elsewhere: the prediction stations, `api.tidesandcurrents.noaa.gov/mdapi/prod/webapi/stations.json?type=tidepredictions` (about 2 MB, 1,260 harmonic stations of 3,502 on 2026-11-30); the nearest harmonic station within 10 km, `api/prod/datagetter?product=predictions&datum=MSL&units=metric&time_zone=gmt`, `interval=6` (about 90 KB) and `interval=hilo` (about 2 KB) | The list a week; a UTC day per station | The list once a week and two per station asked a day. No published quota; a ceiling of ours, 2,000 a day with `coops_sea_level` |
 
 | What | Where it comes from | Cost |
 | --- | --- | --- |
