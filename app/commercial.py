@@ -594,25 +594,29 @@ COMMERCIAL_USE: dict[str, CommercialUse] = {
             "allowed",
             "Licence Ouverte 2.0 (Etalab): the licence documents of the AROME and ARPEGE APIs on Météo-France's portal (read on 2026-11-22) "
             "grant a free, non-exclusive reuse, commercial included, with the source and the date of the last update (the run) named and "
-            "the data neither altered nor their meaning distorted. Vigie serves every 2nd node after a light smoothing and says so in the credit.",
+            "the data neither altered nor their meaning distorted. Vigie serves every 2nd node after a light smoothing and says so in the credit."
+            " When the portal fails, the AROME grid comes from Météo-France's \"Paquets AROME\" on data.gouv.fr, under the same licence (read on 2026-11-30).",
             (
                 "https://portail-api.meteofrance.fr/api/am/devportal/v3/apis/68b02250-382e-46b7-916d-87743b1c08cc/documents/e3ca367b-e3e6-4bf6-9e23-31b6bd837cf3/content",
                 "https://portail-api.meteofrance.fr/api/am/devportal/v3/apis/c1f60973-310f-4ec0-961d-f15fa66372c4/documents/8d176a36-6524-40cc-aebf-9c61e64c7674/content",
+                "https://www.data.gouv.fr/datasets/paquets-arome-resolution-0-025deg",
                 "https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
             ),
-            "2026-11-22",
+            "2026-11-30",
         ),
         CommercialUse(
             "meteofrance_cloud_field",
             "allowed",
             "Licence Ouverte 2.0 (Etalab): the licence document of the AROME API on Météo-France's portal (read on 2026-11-29) grants a free, "
             "non-exclusive reuse, commercial included, with the source and the date of the last update (the run) named and the data neither "
-            "altered nor their meaning distorted. Vigie serves every 2nd node as percentages in an image and says so in the credit.",
+            "altered nor their meaning distorted. Vigie serves every 2nd node as percentages in an image and says so in the credit."
+            " When the portal fails, the AROME grid comes from Météo-France's \"Paquets AROME\" on data.gouv.fr, under the same licence (read on 2026-11-30).",
             (
                 "https://portail-api.meteofrance.fr/api/am/devportal/v3/apis/68b02250-382e-46b7-916d-87743b1c08cc/documents/e3ca367b-e3e6-4bf6-9e23-31b6bd837cf3/content",
+                "https://www.data.gouv.fr/datasets/paquets-arome-resolution-0-025deg",
                 "https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
             ),
-            "2026-11-29",
+            "2026-11-30",
         ),
         CommercialUse(
             "meteofrance_rain_nowcast",
@@ -643,13 +647,15 @@ COMMERCIAL_USE: dict[str, CommercialUse] = {
             "allowed",
             "Licence Ouverte 2.0 (Etalab): the licence documents of the AROME and ARPEGE APIs on Météo-France's portal (read on 2026-11-22) "
             "grant a free, non-exclusive reuse, commercial included, with the source and the date of the last update (the run) named and "
-            "the data neither altered nor their meaning distorted. Vigie renders every 2nd node in Web Mercator intensity classes and says so in the credit.",
+            "the data neither altered nor their meaning distorted. Vigie renders every 2nd node in Web Mercator intensity classes and says so in the credit."
+            " When the portal fails, the AROME grid comes from Météo-France's \"Paquets AROME\" on data.gouv.fr, under the same licence (read on 2026-11-30).",
             (
                 "https://portail-api.meteofrance.fr/api/am/devportal/v3/apis/68b02250-382e-46b7-916d-87743b1c08cc/documents/e3ca367b-e3e6-4bf6-9e23-31b6bd837cf3/content",
                 "https://portail-api.meteofrance.fr/api/am/devportal/v3/apis/c1f60973-310f-4ec0-961d-f15fa66372c4/documents/8d176a36-6524-40cc-aebf-9c61e64c7674/content",
+                "https://www.data.gouv.fr/datasets/paquets-arome-resolution-0-025deg",
                 "https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
             ),
-            "2026-11-22",
+            "2026-11-30",
         ),
         CommercialUse(
             "meteofrance_buoys",

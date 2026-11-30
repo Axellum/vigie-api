@@ -21,6 +21,9 @@ every hour for AROME, every 3 hours (00, 03, 06 ... UTC) for the two ARPEGE grid
 ``app/collectors/map_frames.py``: in the background, one request at a time spaced out for the portal, kept on disk, and served from
 one run per level.
 
+**When the portal fails**, the AROME grid is read from Météo-France's AROME packages on data.gouv.fr for 10 minutes, the same
+model, run and grid, giving the same images (``arome_open_data.py``, ADR 0070); the ARPEGE grids have no second way.
+
 **Projection and rendering.** Each grid is rendered to a lightweight 8-bit RGBA PNG whose rows are linearly spaced in Web Mercator
 Y (clamped to ±85° latitude for the global grid, wrapping longitude cleanly from -180° to +180°), so a Web Mercator map client
 (MapLibre ``type: "image"`` source) places the overlay without latitude distortion. Pixels below 0.1 mm/h or outside the model
@@ -47,6 +50,7 @@ import httpx
 import numpy as np
 
 from app import clock
+from app.collectors.arome_open_data import TOTAL_PRECIPITATION, SecondWay
 from app.collectors.grib import DECODE_LOCK, split_messages
 from app.collectors.map_frames import (
     HourlyMapCollector,
@@ -273,6 +277,52 @@ def decode_precipitation(data: bytes) -> RainGrid:
     return make_grid(run, run + timedelta(hours=end_step), short_name, values, lat1, lat2, lon1, lon2)
 
 
+def _read_accumulation(data: bytes) -> tuple["np.ndarray[Any, Any]", float, float, float, float, datetime, str, int, int]:
+    """The values, the corners, the run, the short name and the steps of one GRIB2 message of total precipitation."""
+    import eccodes  # imported lazily when a file is decoded
+
+    messages = split_messages(data)
+    if len(messages) != 1:
+        raise ValueError(f"{len(messages)} messages where one precipitation grid was expected")
+    with DECODE_LOCK:
+        handle = eccodes.codes_new_from_message(messages[0])
+        try:
+            short_name = str(eccodes.codes_get(handle, "shortName"))
+            if short_name not in ("tp", "apcp"):
+                raise ValueError(f"{short_name} is not total precipitation")
+            values, lat1, lat2, lon1, lon2 = read_regular_grid(handle)
+            run = run_of(handle)
+            step_units = str(eccodes.codes_get(handle, "stepUnits"))
+            start_step = int(eccodes.codes_get(handle, "startStep"))
+            end_step = int(eccodes.codes_get(handle, "endStep"))
+        finally:
+            eccodes.codes_release(handle)
+    if step_units not in ("1", "h"):
+        raise ValueError(f"steps in unit {step_units} are not read")
+    return values, lat1, lat2, lon1, lon2, run, short_name, start_step, end_step
+
+
+def decode_accumulated_hour(total: bytes, before: Optional[bytes]) -> RainGrid:
+    """The precipitation of the hour ending at the step of ``total`` from totals accumulated since the start of the run (the AROME
+    packages of data.gouv.fr, ADR 0070): ``total - before`` (``before`` one hour shorter), or ``total`` alone for the first hour. What
+    the packing makes a hair below zero is zero. ``ValueError`` when the two messages are not two such totals of one run and grid."""
+    values, lat1, lat2, lon1, lon2, run, short_name, start, end = _read_accumulation(total)
+    if start != 0 or end < 1:
+        raise ValueError(f"expected a total from the start of the run, got {start}-{end} h")
+    if before is None:
+        if end != 1:
+            raise ValueError(f"the total to {end} h needs the one to {end - 1} h")
+        hour = values
+    else:
+        earlier, e_lat1, e_lat2, e_lon1, e_lon2, earlier_run, _name, earlier_start, earlier_end = _read_accumulation(before)
+        if (earlier_run, earlier_start, earlier_end) != (run, 0, end - 1) or (e_lat1, e_lat2, e_lon1, e_lon2) != (lat1, lat2, lon1, lon2):
+            raise ValueError("the two totals are not of the same run and grid, one hour apart")
+        if earlier.shape != values.shape:
+            raise ValueError("the two totals are not on the same grid")
+        hour = np.maximum(values - earlier, 0.0)
+    return make_grid(run, run + timedelta(hours=end), short_name, hour, lat1, lat2, lon1, lon2)
+
+
 # ============================================================================
 # Web Mercator RGBA PNG rendering
 # ============================================================================
@@ -416,7 +466,11 @@ class MeteoFranceRainFieldCollector(HourlyMapCollector):
     levels = LEVELS
 
     def __init__(
-        self, api_key: str, http_client: Optional[httpx.AsyncClient] = None, store: Optional[MapImageStore] = None
+        self,
+        api_key: str,
+        http_client: Optional[httpx.AsyncClient] = None,
+        store: Optional[MapImageStore] = None,
+        second_way: Optional[SecondWay] = None,
     ) -> None:
         super().__init__(
             provider_id="meteofrance_rain_field",
@@ -425,6 +479,7 @@ class MeteoFranceRainFieldCollector(HourlyMapCollector):
             http_client=http_client,
             store=store,
             timeout_seconds=45.0,
+            second_way=second_way,
         )
 
     def targets(self, level: Any, now: float) -> list[datetime]:
@@ -444,6 +499,27 @@ class MeteoFranceRainFieldCollector(HourlyMapCollector):
         return frame_from_stored(stored)
 
     async def make_frame(self, client: httpx.AsyncClient, level: Any, run: datetime, valid: datetime) -> RainFrameImage:
+        second_way = self.second_way
+        if second_way is not None and level.model == "AROME":  # the packages of data.gouv.fr when the portal fails (ADR 0070)
+            return await second_way.make(
+                lambda: self._portal_frame(client, level, run, valid),
+                lambda: self._packages_frame(client, second_way, level, run, valid),
+                self.redact,
+            )
+        return await self._portal_frame(client, level, run, valid)
+
+    async def _packages_frame(
+        self, client: httpx.AsyncClient, second_way: SecondWay, level: RainLevel, run: datetime, valid: datetime
+    ) -> RainFrameImage:
+        step = int((valid - run).total_seconds() // 3600)
+        total = await second_way.packages.message(client, run, TOTAL_PRECIPITATION, 0, step, second_way.tally)
+        before = None
+        if step > 1:
+            before = await second_way.packages.message(client, run, TOTAL_PRECIPITATION, 0, step - 1, second_way.tally)
+        grid = await clock.run_blocking(decode_accumulated_hour, total, before)
+        return await self._image(level, run, valid, grid)
+
+    async def _portal_frame(self, client: httpx.AsyncClient, level: RainLevel, run: datetime, valid: datetime) -> RainFrameImage:
         query = [
             ("service", "WCS"),
             ("version", "2.0.1"),
@@ -458,6 +534,9 @@ class MeteoFranceRainFieldCollector(HourlyMapCollector):
             raise RunMissingError(f"{level.id}: run {run_stamp(run)} lacks {valid:%Y-%m-%d %H} UTC (HTTP {response.status_code})")
         response.raise_for_status()
         grid = await clock.run_blocking(decode_precipitation, response.content)
+        return await self._image(level, run, valid, grid)
+
+    async def _image(self, level: RainLevel, run: datetime, valid: datetime, grid: RainGrid) -> RainFrameImage:
         if grid.run != run or grid.valid != valid:
             raise ValueError(
                 f"{level.id}: the file is of run {grid.run:%Y-%m-%d %H} UTC valid {grid.valid:%Y-%m-%d %H} UTC, not the one asked"

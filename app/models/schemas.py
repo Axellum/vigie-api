@@ -123,6 +123,21 @@ class SelfHostedUse(BaseModel):
     )
 
 
+class SecondSourceUse(BaseModel):
+    """How a forecast map used its second way to its model since the API started: the AROME packages of data.gouv.fr when Météo-France's
+    API portal failed (ADR 0070)."""
+
+    source: str = Field(..., description="Where the second way reads (the dataset and its licence)")
+    frames: int = Field(..., ge=0, description="Frames of the map made from it")
+    requests: int = Field(..., ge=0, description="Requests this map sent to it (ranges of bytes of its files)")
+    bytes: int = Field(..., ge=0, description="Bytes this map read from it")
+    portal_failures: int = Field(
+        ..., ge=0, description="Requests to the portal that failed (or could not be sent: its call budget used up) and sent the map to it"
+    )
+    last_used_utc: Optional[int] = Field(default=None, description="UTC timestamp of the last frame made from it; null when none was")
+    last_portal_error: Optional[str] = Field(default=None, description="The last failure of the portal that sent the map to it")
+
+
 class ProviderHealth(BaseModel):
     """Live health of one external data provider."""
 
@@ -153,6 +168,11 @@ class ProviderHealth(BaseModel):
         default=None,
         description="Its use of a self-hosted Open-Meteo instance since the start; null when it has asked none (no instance set, "
         "or not asked yet)",
+    )
+    second_source: Optional[SecondSourceUse] = Field(
+        default=None,
+        description="Its use of a second way to its model since the start (the forecast maps: the AROME packages of data.gouv.fr when the "
+        "portal fails, ADR 0070); null when it has none",
     )
 
 

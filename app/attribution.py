@@ -540,7 +540,7 @@ CREDITS: dict[str, Credit] = {
             "meteofrance_wind_field",
             "Météo-France (AROME, ARPEGE), wind forecast at 10 m for the map",
             "Source: Météo-France, forecast models AROME (France) and ARPEGE (Europe, world), wind at 10 m "
-            "(https://portail-api.meteofrance.fr, Licence Ouverte 2.0), dated by the run in the answer (run_at); drawn by Vigie "
+            "(https://portail-api.meteofrance.fr, or data.gouv.fr when the portal fails; Licence Ouverte 2.0), dated by the run in the answer (run_at); drawn by Vigie "
             "at a reduced resolution (every 2nd node, lightly smoothed)",
             "ours",
         ),
@@ -548,7 +548,7 @@ CREDITS: dict[str, Credit] = {
             "meteofrance_rain_field",
             "Météo-France (AROME, ARPEGE), precipitation forecast for the map",
             "Source: Météo-France, forecast models AROME (France) and ARPEGE (Europe, world), total precipitation "
-            "(https://portail-api.meteofrance.fr, Licence Ouverte 2.0), dated by the run in the answer (run_at); rendered by Vigie "
+            "(https://portail-api.meteofrance.fr, or data.gouv.fr when the portal fails; Licence Ouverte 2.0), dated by the run in the answer (run_at); rendered by Vigie "
             "at a reduced resolution",
             "ours",
         ),
@@ -556,7 +556,7 @@ CREDITS: dict[str, Credit] = {
             "meteofrance_cloud_field",
             "Météo-France (AROME), low, medium and high cloud cover forecast for the map",
             "Source: Météo-France, modèle AROME, couverture nuageuse basse, moyenne et haute (https://portail-api.meteofrance.fr, "
-            "Licence Ouverte 2.0), dated by the run in the answer (run_at); resampled by Vigie to a reduced resolution",
+            "or data.gouv.fr when the portal fails; Licence Ouverte 2.0), dated by the run in the answer (run_at); resampled by Vigie to a reduced resolution",
             "ours",
         ),
         Credit(

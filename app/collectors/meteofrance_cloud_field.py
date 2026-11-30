@@ -22,6 +22,9 @@ linearly spaced in Web Mercator Y, as the rain overlays are, every second node (
 (MapLibre ``type: "image"``) places it without latitude distortion. The site draws the three layers (colour, texture, opacity).
 A browser that decodes the PNG to read the numbers gets them exactly where the alpha is 255.
 
+**When the portal fails**, the AROME grid is read from Météo-France's AROME packages on data.gouv.fr for 10 minutes, the same
+model, run and grid, giving the same images (``arome_open_data.py``, ADR 0070).
+
 A forecast of a model, not an observation of the sky (no satellite image is read), not a weather warning. Not for safety.
 
 Licence: Licence Ouverte 2.0 (Etalab), as the licence document of the AROME API on the portal says (read on 2026-11-22 and
@@ -43,6 +46,7 @@ import httpx
 import numpy as np
 
 from app import clock
+from app.collectors.arome_open_data import HIGH_CLOUDS, LOW_CLOUDS, MEDIUM_CLOUDS, SecondWay
 from app.collectors.grib import DECODE_LOCK, split_messages
 from app.collectors.map_frames import (
     HourlyMapCollector,
@@ -243,7 +247,11 @@ class MeteoFranceCloudFieldCollector(HourlyMapCollector):
     levels = LEVELS
 
     def __init__(
-        self, api_key: str, http_client: Optional[httpx.AsyncClient] = None, store: Optional[MapImageStore] = None
+        self,
+        api_key: str,
+        http_client: Optional[httpx.AsyncClient] = None,
+        store: Optional[MapImageStore] = None,
+        second_way: Optional[SecondWay] = None,
     ) -> None:
         super().__init__(
             provider_id="meteofrance_cloud_field",
@@ -252,6 +260,7 @@ class MeteoFranceCloudFieldCollector(HourlyMapCollector):
             http_client=http_client,
             store=store,
             timeout_seconds=45.0,
+            second_way=second_way,
         )
 
     def targets(self, level: Any, now: float) -> list[datetime]:
@@ -271,6 +280,26 @@ class MeteoFranceCloudFieldCollector(HourlyMapCollector):
         return frame_from_stored(stored)
 
     async def make_frame(self, client: httpx.AsyncClient, level: Any, run: datetime, valid: datetime) -> CloudFrameImage:
+        second_way = self.second_way
+        if second_way is not None and level.model == "AROME":  # the packages of data.gouv.fr when the portal fails (ADR 0070)
+            return await second_way.make(
+                lambda: self._portal_frame(client, level, run, valid),
+                lambda: self._packages_frame(client, second_way, level, run, valid),
+                self.redact,
+            )
+        return await self._portal_frame(client, level, run, valid)
+
+    async def _packages_frame(
+        self, client: httpx.AsyncClient, second_way: SecondWay, level: CloudLevel, run: datetime, valid: datetime
+    ) -> CloudFrameImage:
+        step = int((valid - run).total_seconds() // 3600)
+        grids: list[ModelGrid] = []
+        for (_name, short_name, _coverage), parameter in zip(LAYERS, (LOW_CLOUDS, MEDIUM_CLOUDS, HIGH_CLOUDS), strict=True):
+            data = await second_way.packages.message(client, run, parameter, step, step, second_way.tally)
+            grids.append(await clock.run_blocking(decode_cloud, data, short_name))
+        return await self._image(level, run, valid, grids)
+
+    async def _portal_frame(self, client: httpx.AsyncClient, level: CloudLevel, run: datetime, valid: datetime) -> CloudFrameImage:
         grids: list[ModelGrid] = []
         for _name, short_name, coverage in LAYERS:
             query = [
@@ -287,6 +316,9 @@ class MeteoFranceCloudFieldCollector(HourlyMapCollector):
                 raise RunMissingError(f"{level.id}: run {run_stamp(run)} lacks {valid:%Y-%m-%d %H} UTC (HTTP {response.status_code})")
             response.raise_for_status()
             grids.append(await clock.run_blocking(decode_cloud, response.content, short_name))
+        return await self._image(level, run, valid, grids)
+
+    async def _image(self, level: CloudLevel, run: datetime, valid: datetime, grids: list[ModelGrid]) -> CloudFrameImage:
         if any(grid.run != run or grid.valid != valid for grid in grids):
             raise ValueError(f"{level.id}: a file is not of the run {run:%Y-%m-%d %H} UTC valid {valid:%Y-%m-%d %H} UTC")
         return await clock.run_blocking(make_cloud_image, level, grids[0], grids[1], grids[2])
