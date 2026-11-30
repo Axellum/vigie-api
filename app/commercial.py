@@ -252,6 +252,18 @@ COMMERCIAL_USE: dict[str, CommercialUse] = {
             ("https://alerts.metservice.com/cap/rss", "https://about.metservice.com/web-terms-of-use"),
         ),
         CommercialUse(
+            "geosphere_warnings",
+            "allowed",
+            "The dataset warnungen v1 (the Warn API) is under CC BY 4.0, as its page and the licence of the API's specification say; "
+            "the page lists it as an EU High-Value Dataset (meteorological, weather alerts). CC BY 4.0 allows commercial use with "
+            "the credit.",
+            (
+                "https://data.hub.geosphere.at/en/dataset/warnungen-v1",
+                "https://openapi.hub.geosphere.at/warnapi/v1/openapi.json",
+            ),
+            "2026-11-30",
+        ),
+        CommercialUse(
             "warnings_met_norway",
             "allowed",
             "NLOD 2.0 and CC BY 4.0, stated in the copyright element of its warnings feed and on its licence page, with the credit "

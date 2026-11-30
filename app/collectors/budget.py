@@ -158,6 +158,12 @@ QUOTAS: dict[str, Quota] = {
         (Limit(1, 5), Limit(3600, 240)),
         "https://dataset.api.hub.geosphere.at/v1/docs/user-guide/request-limit.html",
     ),
+    # GeoSphere's Warn API publishes no number (https://openapi.hub.geosphere.at/warnapi/v1/openapi.json, read 2026-11-30; the
+    # 240 an hour of the Data Hub is for its dataset API, another host). A ceiling of ours: the warnings and the automated
+    # thunderstorm warnings every 5 minutes (576 a day), plus at most 30 lookups of words or outlines per refresh: two per version
+    # of a warning, one per municipality of an automated thunderstorm warning (2,092 municipalities, each asked once while the
+    # process runs); 4,000 leaves room for a first day of storms over the whole country.
+    "geosphere_warnings": Quota("geosphere-warnapi", (Limit(DAY_S, 4000),), "https://github.com/Axellum/vigie-api/blob/main/SOURCES.md"),
     # DMI publishes no number: its fair use asks to avoid "unnecessary polling"
     # (https://www.dmi.dk/friedata/dokumentation/terms-of-use, read 2026-11-30). A ceiling of ours: this API asks three
     # parameters once every 10 minutes and the list of the stations once a day (433 requests a day), so 600 leaves room.

@@ -79,6 +79,7 @@ from app.collectors.flood_air import (
     is_in_cams_europe,
 )
 from app.collectors.georisques import GeorisquesCollector
+from app.collectors.geosphere import GeoSphereCollector
 from app.collectors.grid import DEFAULT_RAIN_NOWCAST_GRID_DEG, grid_step_from_env, snap_to_grid
 from app.collectors.health import ECDCHealthCollector
 from app.collectors.hubeau import HubEauHydrometryCollector, HubEauPiezometryCollector
@@ -440,6 +441,7 @@ class AggregatorService:
         metservice: Optional[MetServiceCollector] = None,
         knmi: Optional[KNMICollector] = None,
         smhi: Optional[SMHICollector] = None,
+        geosphere: Optional[GeoSphereCollector] = None,
         meteofrance: Optional[MeteoFranceVigilanceCollector] = None,
         meteofrance_overseas_vigilance: Optional[MeteoFranceOverseasVigilanceCollector] = None,
         meteofrance_obs: Optional[MeteoFranceObsCollector] = None,
@@ -553,6 +555,7 @@ class AggregatorService:
             knmi = KNMICollector(knmi_key)
         self.knmi = knmi
         self.smhi = smhi or SMHICollector()
+        self.geosphere = geosphere or GeoSphereCollector()
         # Météo-France's own vigilance API (DPVigilance v1) needs an API key: without ``VIGIE_METEOFRANCE_API_KEY`` there is no
         # collector and ``MeteoAlarm`` continues to answer for France.
         mf_key, mf_problem = meteofrance_key_from_env()
@@ -856,6 +859,7 @@ class AggregatorService:
             metservice=self.metservice if self.metservice_enabled else None,
             knmi=self.knmi,
             smhi=self.smhi,
+            geosphere=self.geosphere,
             meteofrance=self.meteofrance,
             meteofrance_overseas=self.meteofrance_overseas_vigilance,
             vigicrues=self.vigicrues,
@@ -999,6 +1003,7 @@ class AggregatorService:
             self.eccc,
             self.metservice,
             self.smhi,
+            self.geosphere,
             self.vigicrues,
             self.vigieau,
             self.slf_avalanche,

@@ -1,0 +1,2 @@
+<!-- section: Commercial use (for the paid app to come) -->
+| `geosphere_warnings` | GeoSphere Austria | **allowed** | The dataset warnungen v1 (the Warn API) is under CC BY 4.0, as its page and the licence of the API's specification say; the page lists it as an EU High-Value Dataset (meteorological, weather alerts). CC BY 4.0 allows commercial use with the credit. | [1](https://data.hub.geosphere.at/en/dataset/warnungen-v1), [2](https://openapi.hub.geosphere.at/warnapi/v1/openapi.json) | 2026-11-30 |

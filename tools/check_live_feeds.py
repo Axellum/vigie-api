@@ -82,6 +82,10 @@ from app.collectors.flood_air import (  # noqa: E402
 )
 from app.collectors.fmi_stations import FmiStationsCollector  # noqa: E402
 from app.collectors.georisques import GeorisquesCollector  # noqa: E402
+from app.collectors.geosphere import API as GEOSPHERE_API  # noqa: E402
+from app.collectors.geosphere import EVENT_NAMES as GEOSPHERE_EVENT_NAMES  # noqa: E402
+from app.collectors.geosphere import MAX_LOOKUPS as GEOSPHERE_MAX_LOOKUPS  # noqa: E402
+from app.collectors.geosphere import GeoSphereCollector  # noqa: E402
 from app.collectors.geosphere_stations import GeoSphereTawesCollector  # noqa: E402
 from app.collectors.hubeau import HubEauHydrometryCollector, HubEauPiezometryCollector  # noqa: E402
 from app.collectors.knmi import KEY_ENV as KNMI_KEY_ENV  # noqa: E402
@@ -669,6 +673,40 @@ async def check_smhi(client: httpx.AsyncClient) -> Result:
     if any(not v.area.has_polygon for v in document.vigilances):
         return Result("smhi_warnings", "FAIL", "an area without a polygon")
     return Result("smhi_warnings", "ok", f"{len(document.vigilances)} areas of {document.warnings} warnings and messages read, all with a polygon")
+
+
+async def check_geosphere(client: httpx.AsyncClient) -> Result:
+    """GeoSphere Austria: the warnings and the automated thunderstorm warnings (two requests), the words of each warning (two each, 30
+    lookups at most), and the names of the types on GeoSphere's warning page (two). Every warning must be read with its outline, a
+    level and a type of the specification's tables and its words; the names must still be the ones of app/collectors/geosphere.py."""
+    warnings = (await GeoSphereCollector(http_client=client)._collect(client)).value
+    labels: dict[int, dict[str, str]] = {}
+    for language in ("de", "en"):
+        resp = await client.get(f"{GEOSPHERE_API}/getRTConfig", params={"lang": language})
+        resp.raise_for_status()
+        for parameter in resp.json().get("warnparameters") or []:
+            if isinstance(parameter, dict) and isinstance(parameter.get("wtype"), int) and parameter["wtype"] > 0:
+                labels.setdefault(parameter["wtype"], {})[language] = parameter.get("label")
+    if labels != GEOSPHERE_EVENT_NAMES:
+        return Result("geosphere_warnings", "FAIL", f"the names of the types on GeoSphere's page changed (app/collectors/geosphere.py): {labels}")
+    if warnings.skipped:
+        return Result("geosphere_warnings", "FAIL", f"{warnings.skipped} features of getWarnstatus or getGewitterAuto could not be read")
+    experts = [v for v in warnings.vigilances if not v.identifier.startswith("gewitterauto:")]
+    unknown = sorted({f"{v.phenomenon_original}/{v.level_original}" for v in experts if v.level is None or v.phenomenon is VigilancePhenomenon.OTHER})
+    if unknown:
+        return Result("geosphere_warnings", "FAIL", f"a type or a level not in the specification's tables: {unknown}")
+    if any(not v.area.has_polygon for v in experts):
+        return Result("geosphere_warnings", "FAIL", "a warning without an outline")
+    if warnings.without_words and len(experts) * 2 <= GEOSPHERE_MAX_LOOKUPS:
+        return Result("geosphere_warnings", "FAIL", f"{warnings.without_words} warnings whose words were not found by getWarningsForCoords")
+    if not warnings.vigilances:
+        return Result("geosphere_warnings", "empty", "no warning and no automated thunderstorm warning in force")
+    return Result(
+        "geosphere_warnings",
+        "ok",
+        f"{len(experts)} warnings read with their outline and words, {warnings.thunderstorms} automated thunderstorm warnings "
+        f"({warnings.without_outline} without the outline of their municipality yet)",
+    )
 
 
 async def check_metservice(client: httpx.AsyncClient) -> Result:
@@ -1291,6 +1329,7 @@ CHECKS: dict[str, Check] = {
     "metservice_cap": check_metservice,
     "knmi_warnings": check_knmi,
     "smhi_warnings": check_smhi,
+    "geosphere_warnings": check_geosphere,
     "vigicrues_flow": check_vigicrues,
     "vigieau": check_vigieau,
     "slf_avalanche": check_slf_avalanche,

@@ -29,6 +29,7 @@ from app.collectors.flood_air import (
     OpenMeteoFloodCollector,
     USGSVolcanoCollector,
 )
+from app.collectors.geosphere import GeoSphereCollector
 from app.collectors.marine import OpenMeteoMarineCollector
 from app.collectors.meteoalarm import MeteoAlarmCapCollector, MeteoAlarmCollector
 from app.collectors.metservice import MetServiceCollector
@@ -175,6 +176,7 @@ def make_service(db_path: Path, **collectors: Any) -> AggregatorService:
         "eccc": ECCCCollector(http_client=down),
         "metservice": MetServiceCollector(http_client=down),
         "smhi": SMHICollector(http_client=down),
+        "geosphere": GeoSphereCollector(http_client=down),
         "vigicrues": VigicruesCollector(http_client=down),
         "vigieau": VigiEauCollector(http_client=down),
         "slf_avalanche": SLFAvalancheCollector(http_client=down),

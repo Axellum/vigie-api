@@ -1,0 +1,12 @@
+HTTP/1.1 200 OK
+Date: Mon, 30 Nov 2026 12:13:36 GMT
+Server: Apache
+Access-Control-Allow-Origin: *
+Access-Control-Allow-Methods: GET, HEAD
+Access-Control-Allow-Headers: x-requested-with, Content-Type, origin, authorization, accept, client-security-token
+Access-Control-Expose-Headers: Content-Security-Policy, Location
+Access-Control-Max-Age: 600
+Vary: Accept-Encoding
+Transfer-Encoding: chunked
+Content-Type: application/json; charset=utf-8
+
