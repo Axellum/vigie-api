@@ -57,6 +57,7 @@ from app.collectors.meteofrance import MeteoFranceVigilanceCollector
 from app.collectors.meteofrance_overseas_vigilance import COUNTRY_FEEDS as OVERSEAS_FEEDS
 from app.collectors.meteofrance_overseas_vigilance import MeteoFranceOverseasVigilanceCollector
 from app.collectors.metservice import MetServiceCollector
+from app.collectors.smhi import SMHICollector
 from app.collectors.swic import SwicCollector, notes_of
 from app.collectors.swic_registry import SwicRegistryCollector, SwicSource, bundled_registry
 from app.collectors.swic_terms import COUNTRY_OVERRIDES, credit_of, is_eligible, is_overridden, status_of, with_own_feed
@@ -99,10 +100,10 @@ NWS_COUNTRY = "US"
 FRANCE = "FR"
 # The countries that have a national collector: the source is preferred to MeteoAlarm for them (Canada and New Zealand
 # are not in MeteoAlarm at all; the Netherlands' KNMI is asked only when the instance has a key of its data platform).
-NATIONAL_SOURCES: dict[str, str] = {"DE": "dwd", "CA": "eccc", "NZ": "metservice", "NL": "knmi"}
+NATIONAL_SOURCES: dict[str, str] = {"DE": "dwd", "CA": "eccc", "NZ": "metservice", "NL": "knmi", "SE": "smhi"}
 SUPPORTED_COUNTRIES = sorted({*COUNTRY_FEEDS, NWS_COUNTRY, *NATIONAL_SOURCES})
 # The sources whose warnings carry their words inline (no CAP document to fetch afterwards).
-INLINE_TEXT_SOURCES = ("dwd", "eccc", "meteofrance", "metservice", "knmi", "swic")
+INLINE_TEXT_SOURCES = ("dwd", "eccc", "meteofrance", "metservice", "knmi", "smhi", "swic")
 REGISTRY_RECHECK_S = 3600  # how often the registry cache is looked at (the registry itself is asked once a day)
 REGISTRY_RETRY_S = 3600  # after a registry that did not answer (the snapshot bundled with the code is used meanwhile)
 # Source -> key of its credit in ``app/attribution.py``, in the order the credits are printed.
@@ -113,6 +114,7 @@ CREDIT_KEYS: dict[str, str] = {
     "eccc": "eccc_alerts",
     "metservice": "metservice_alerts",
     "knmi": "knmi_warnings",
+    "smhi": "smhi_warnings",
     "vigicrues": "vigicrues",
     "noaa_nws": "noaa_nws",
     "tsunami": "noaa_tsunami",
@@ -130,6 +132,7 @@ LICENCE_VERIFIED: dict[str, bool] = {
     "vigicrues": True,
     "metservice": False,
     "knmi": True,
+    "smhi": True,
 }
 TSUNAMI_SOURCE = "tsunami"
 TSUNAMI_COUNTRIES = ("US", "CA")  # the countries the UGC zone codes of the domestic tsunami messages belong to
@@ -266,6 +269,7 @@ class VigilanceService:
         eccc: Optional[ECCCCollector] = None,
         metservice: Optional[MetServiceCollector] = None,
         knmi: Optional[KNMICollector] = None,
+        smhi: Optional[SMHICollector] = None,
         meteofrance: Optional[MeteoFranceVigilanceCollector] = None,
         meteofrance_overseas: Optional[MeteoFranceOverseasVigilanceCollector] = None,
         vigicrues: Optional[VigicruesCollector] = None,
@@ -283,6 +287,7 @@ class VigilanceService:
         self.eccc = eccc
         self.metservice = metservice
         self.knmi = knmi
+        self.smhi = smhi
         self.meteofrance = meteofrance
         self.meteofrance_overseas = meteofrance_overseas
         self.vigicrues = vigicrues
@@ -672,6 +677,16 @@ class VigilanceService:
         return self._national_data(
             "knmi", "NL", self.knmi, "warnings", fetched, list(snapshot.vigilances), snapshot.generated_utc, note=note
         )
+
+    async def _smhi(self) -> SourceData:
+        assert self.smhi is not None
+        try:
+            fetched = await self.smhi.fetch_warnings()
+        except (CollectorUnavailableError, ValueError) as exc:
+            return self._unavailable("smhi", "SE", exc)
+        document = fetched.value
+        note = f"{document.skipped} areas of the document could not be read: they are not in this answer." if document.skipped else None
+        return self._national_data("smhi", "SE", self.smhi, "warnings", fetched, list(document.vigilances), note=note)
 
     async def _vigicrues(self) -> SourceData:
         assert self.vigicrues is not None

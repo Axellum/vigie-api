@@ -126,6 +126,8 @@ from app.collectors.nve_avalanche import (  # noqa: E402
 )
 from app.collectors.refmar import RefmarCollector  # noqa: E402
 from app.collectors.seismic import EMSCCollector, USGSCollector  # noqa: E402
+from app.collectors.smhi import PHENOMENA as SMHI_PHENOMENA  # noqa: E402
+from app.collectors.smhi import SMHICollector  # noqa: E402
 from app.collectors.space_weather import NOAASWPCCollector  # noqa: E402
 from app.collectors.station_networks import StationNetworkCollector  # noqa: E402
 from app.collectors.surf import SurfForecastCollector  # noqa: E402
@@ -650,6 +652,23 @@ async def check_knmi(client: httpx.AsyncClient) -> Result:
         f"{len(snapshot.vigilances)} warnings in force, {snapshot.outlooks} early indications, {snapshot.open_sea} of the North Sea not "
         f"served, snapshots {ages[0]:.1f} and {ages[1]:.1f} hours old",
     )
+
+
+async def check_smhi(client: httpx.AsyncClient) -> Result:
+    """SMHI impact-based warnings: the whole document (one request). Every area must be read, with a polygon, and every event and level
+    must be in the tables (SMHI's own lists, app/collectors/smhi.py)."""
+    document = (await SMHICollector()._collect(client)).value
+    if document.skipped:
+        return Result("smhi_warnings", "FAIL", f"{document.skipped} areas of the document could not be read")
+    unknown = sorted(
+        {v.phenomenon_original or "" for v in document.vigilances if v.phenomenon_original not in SMHI_PHENOMENA}
+        | {v.level_original or "" for v in document.vigilances if v.level is None and v.level_original != "MESSAGE"}
+    )
+    if unknown:
+        return Result("smhi_warnings", "FAIL", f"an event or a level SMHI's lists did not have (app/collectors/smhi.py): {unknown}")
+    if any(not v.area.has_polygon for v in document.vigilances):
+        return Result("smhi_warnings", "FAIL", "an area without a polygon")
+    return Result("smhi_warnings", "ok", f"{len(document.vigilances)} areas of {document.warnings} warnings and messages read, all with a polygon")
 
 
 async def check_metservice(client: httpx.AsyncClient) -> Result:
@@ -1271,6 +1290,7 @@ CHECKS: dict[str, Check] = {
     "eccc_alerts": check_eccc,
     "metservice_cap": check_metservice,
     "knmi_warnings": check_knmi,
+    "smhi_warnings": check_smhi,
     "vigicrues_flow": check_vigicrues,
     "vigieau": check_vigieau,
     "slf_avalanche": check_slf_avalanche,

@@ -100,7 +100,7 @@ class Vigilance(BaseModel):
     """One official warning for one area."""
 
     id: str = Field(..., description="Identifier of this warning for this area in this API (unique, stable while the source keeps it)")
-    source: Literal["meteoalarm", "meteofrance", "noaa_nws", "dwd", "eccc", "metservice", "knmi", "vigicrues", "tsunami", "swic"] = Field(
+    source: Literal["meteoalarm", "meteofrance", "noaa_nws", "dwd", "eccc", "metservice", "knmi", "smhi", "vigicrues", "tsunami", "swic"] = Field(
         ...,
         description=(
             "Where the warning comes from. `swic`: a national service listed in the registry of the WMO Severe Weather "
@@ -180,7 +180,7 @@ class VigilanceQuery(BaseModel):
 class VigilanceCoverage(BaseModel):
     """What the API knows of one source for one country, so that an empty answer is not read as "nothing to fear"."""
 
-    source: str = Field(..., description="meteoalarm, noaa_nws, dwd, eccc, metservice, knmi, vigicrues, tsunami or swic")
+    source: str = Field(..., description="meteoalarm, noaa_nws, dwd, eccc, metservice, knmi, smhi, vigicrues, tsunami or swic")
     source_id: Optional[str] = Field(
         default=None,
         description="For `swic`: the id of the service in the WMO registry (`mx-smn-es`). Each registry service is its own line. Null for the other sources",
@@ -205,7 +205,7 @@ class VigilanceCountry(BaseModel):
     sources: list[str] = Field(
         ...,
         description=(
-            "The sources asked for this country: `meteoalarm`, `vigicrues`, `dwd`, `eccc`, `metservice`, `knmi`, `noaa_nws`, or "
+            "The sources asked for this country: `meteoalarm`, `vigicrues`, `dwd`, `eccc`, `metservice`, `knmi`, `smhi`, `noaa_nws`, or "
             "`swic:<id>` for a service of the WMO registry (the id is the one of `coverage[].source_id`)"
         ),
     )
@@ -292,7 +292,7 @@ class VigilanceArchiveQuery(BaseModel):
 
     country: Optional[str] = None
     area: Optional[str] = Field(default=None, description="A code of the area (`NUTS3:FR101` or `FR101`) or a part of its name")
-    source: Optional[str] = Field(default=None, description="`meteoalarm`, `dwd`, `eccc`, `metservice`, `knmi`, `noaa_nws`, `vigicrues`, `tsunami`, `swic` or `swic:<service>`")
+    source: Optional[str] = Field(default=None, description="`meteoalarm`, `dwd`, `eccc`, `metservice`, `knmi`, `smhi`, `noaa_nws`, `vigicrues`, `tsunami`, `swic` or `swic:<service>`")
     phenomenon: Optional[VigilancePhenomenon] = None
     level: Optional[SeverityLevel] = None
     min_level: Optional[SeverityLevel] = None

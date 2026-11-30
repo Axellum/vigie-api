@@ -1,0 +1,1 @@
+- The warnings of Sweden come from SMHI itself (its impact-based warnings and messages, with polygons and the Swedish and English texts, passed unchanged as its terms ask); MeteoAlarm stands in when SMHI gives no answer.

@@ -245,6 +245,7 @@ def recorded(world: World, sim_clock: SimClock, monkeypatch: pytest.MonkeyPatch)
     monkeypatch.setattr(world.aggregator.metservice, "fetch_feed", AsyncMock(return_value=Fetched(samples.empty_metservice())))
     monkeypatch.setattr(world.aggregator.vigicrues, "fetch_flow", AsyncMock(return_value=Fetched(samples.all_green_flow())))
     monkeypatch.setattr(world.aggregator.swic, "fetch_source", AsyncMock(side_effect=CollectorUnavailableError("not in this test")))
+    monkeypatch.setattr(world.aggregator.smhi, "fetch_warnings", AsyncMock(side_effect=CollectorUnavailableError("not in this test")))
     return world
 
 
