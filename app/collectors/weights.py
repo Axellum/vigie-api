@@ -16,7 +16,9 @@ least 1 because the pricing page counts a request below the limits as one call, 
 Open-Meteo wrote in the blog comments that the weight uses a minimum of 14 days. The 15-minute
 variables (``minutely_15``) are counted with the others, although the blog does not name them: the
 weight can only be over-estimated, never under-estimated. The number of days is ``forecast_days`` plus
-``past_days``. Open-Meteo gives no formula for the models, which this project does not select.
+``past_days``. Open-Meteo's pages give no formula for the models; its source multiplies the variables by the number of models
+asked (``docs/data-sources.md``, "Weight of the Open-Meteo calls"), and so does this rule. No ``models`` is one model, the
+``best_match`` blend; the forecast asks for one model at a time (``best_match``, or one by its name: ADR 0071).
 
 Both the quota of the free API (10,000 calls a day, 5,000 an hour, 600 a minute) and the call counts of
 ``GET /v1/providers`` use this weight.
@@ -47,6 +49,7 @@ def open_meteo_weight(params: Mapping[str, str], default_forecast_days: int = 7)
     forecast and the marine APIs, 5 for air quality, 92 for river discharge).
     """
     variables = sum(len(_names(params.get(name))) for name in VARIABLE_PARAMETERS)
+    variables *= max(1, len(_names(params.get("models"))))  # each model asked answers every variable
     try:
         forecast_days = int(params.get("forecast_days", default_forecast_days))
         past_days = int(params.get("past_days", 0))
