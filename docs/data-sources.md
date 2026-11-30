@@ -305,7 +305,8 @@ A feed is asked **only for a country that is needed**; 39 MeteoAlarm feeds exist
 | New Zealand | MetService | |
 | France | MeteoAlarm, and Vigicrues | |
 | the Netherlands, on an instance with a KNMI key (`VIGIE_KNMI_API_KEY`) | KNMI's public weather warnings and the maritime warnings of its coastal districts (both, or neither) | MeteoAlarm's Dutch feed, unless KNMI gave no answer (then it stands in, and the answer says so); without a key, MeteoAlarm answers |
-| the other 31 MeteoAlarm countries | MeteoAlarm | |
+| Sweden | SMHI's impact-based warnings | MeteoAlarm's Swedish feed, unless SMHI gave no answer (then it stands in, and the answer says so) |
+| the other 30 MeteoAlarm countries | MeteoAlarm | |
 | the United States | nothing of its own (the NWS answer of the hazards) | |
 | Spain | AEMET's own feed, through the registry | MeteoAlarm's Spanish feed, unless AEMET gave no answer (then it stands in, and the answer says so) |
 | Norway | MET Norway's and NVE's own feeds, through the registry ([ADR 0066](decisions/0066-national-warnings-before-meteoalarm.md)) | MeteoAlarm's Norwegian feed, unless neither answered |
