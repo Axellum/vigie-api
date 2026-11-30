@@ -74,8 +74,10 @@ def recorded_flow_with(code: str, level: int) -> bytes:
 # ---------------------------------------------------------------- which source answers for a country
 
 
-def test_the_national_sources_are_germany_canada_and_new_zealand() -> None:
-    assert NATIONAL_SOURCES == {"DE": "dwd", "CA": "eccc", "NZ": "metservice"}
+def test_the_national_sources_are_germany_canada_new_zealand_and_the_netherlands() -> None:
+    # KNMI (the Netherlands) is asked only on an instance with a key: without it there is no collector and MeteoAlarm answers
+    # (tests/test_knmi.py).
+    assert NATIONAL_SOURCES == {"DE": "dwd", "CA": "eccc", "NZ": "metservice", "NL": "knmi"}
 
 
 @pytest.mark.parametrize(

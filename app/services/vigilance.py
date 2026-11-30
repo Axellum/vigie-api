@@ -44,6 +44,7 @@ from app.collectors.base import CollectorUnavailableError
 from app.collectors.disasters import NOAANWSCollector
 from app.collectors.dwd import DWDCollector
 from app.collectors.eccc import ECCCCollector
+from app.collectors.knmi import KNMICollector
 from app.collectors.meteoalarm import (
     COUNTRY_FEEDS,
     CapDocument,
@@ -97,11 +98,11 @@ FOLLOW_DECIMALS = 4  # a followed position is rounded to about 11 m
 NWS_COUNTRY = "US"
 FRANCE = "FR"
 # The countries that have a national collector: the source is preferred to MeteoAlarm for them (Canada and New Zealand
-# are not in MeteoAlarm at all).
-NATIONAL_SOURCES: dict[str, str] = {"DE": "dwd", "CA": "eccc", "NZ": "metservice"}
+# are not in MeteoAlarm at all; the Netherlands' KNMI is asked only when the instance has a key of its data platform).
+NATIONAL_SOURCES: dict[str, str] = {"DE": "dwd", "CA": "eccc", "NZ": "metservice", "NL": "knmi"}
 SUPPORTED_COUNTRIES = sorted({*COUNTRY_FEEDS, NWS_COUNTRY, *NATIONAL_SOURCES})
 # The sources whose warnings carry their words inline (no CAP document to fetch afterwards).
-INLINE_TEXT_SOURCES = ("dwd", "eccc", "meteofrance", "metservice", "swic")
+INLINE_TEXT_SOURCES = ("dwd", "eccc", "meteofrance", "metservice", "knmi", "swic")
 REGISTRY_RECHECK_S = 3600  # how often the registry cache is looked at (the registry itself is asked once a day)
 REGISTRY_RETRY_S = 3600  # after a registry that did not answer (the snapshot bundled with the code is used meanwhile)
 # Source -> key of its credit in ``app/attribution.py``, in the order the credits are printed.
@@ -111,6 +112,7 @@ CREDIT_KEYS: dict[str, str] = {
     "dwd": "dwd_warnings",
     "eccc": "eccc_alerts",
     "metservice": "metservice_alerts",
+    "knmi": "knmi_warnings",
     "vigicrues": "vigicrues",
     "noaa_nws": "noaa_nws",
     "tsunami": "noaa_tsunami",
@@ -127,6 +129,7 @@ LICENCE_VERIFIED: dict[str, bool] = {
     "eccc": True,
     "vigicrues": True,
     "metservice": False,
+    "knmi": True,
 }
 TSUNAMI_SOURCE = "tsunami"
 TSUNAMI_COUNTRIES = ("US", "CA")  # the countries the UGC zone codes of the domestic tsunami messages belong to
@@ -262,6 +265,7 @@ class VigilanceService:
         dwd: Optional[DWDCollector] = None,
         eccc: Optional[ECCCCollector] = None,
         metservice: Optional[MetServiceCollector] = None,
+        knmi: Optional[KNMICollector] = None,
         meteofrance: Optional[MeteoFranceVigilanceCollector] = None,
         meteofrance_overseas: Optional[MeteoFranceOverseasVigilanceCollector] = None,
         vigicrues: Optional[VigicruesCollector] = None,
@@ -278,6 +282,7 @@ class VigilanceService:
         self.dwd = dwd
         self.eccc = eccc
         self.metservice = metservice
+        self.knmi = knmi
         self.meteofrance = meteofrance
         self.meteofrance_overseas = meteofrance_overseas
         self.vigicrues = vigicrues
@@ -646,6 +651,26 @@ class VigilanceService:
             else None
         )
         return self._national_data("metservice", "NZ", self.metservice, "feed", fetched, list(feed.vigilances), note=note)
+
+    async def _knmi(self) -> SourceData:
+        assert self.knmi is not None
+        try:
+            fetched = await self.knmi.fetch_warnings()
+        except (CollectorUnavailableError, ValueError) as exc:
+            return self._unavailable("knmi", "NL", exc)
+        snapshot = fetched.value
+        left = [
+            f"{count} {words}"
+            for count, words in (
+                (snapshot.outlooks, 'parts of "potentially dangerous weather" (early indications that may or may not become a warning)'),
+                (snapshot.skipped, "parts that could not be read"),
+            )
+            if count
+        ]
+        note = f"Not in this answer: {'; '.join(left)}." if left else None
+        return self._national_data(
+            "knmi", "NL", self.knmi, "warnings", fetched, list(snapshot.vigilances), snapshot.generated_utc, note=note
+        )
 
     async def _vigicrues(self) -> SourceData:
         assert self.vigicrues is not None

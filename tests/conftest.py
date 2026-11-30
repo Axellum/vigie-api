@@ -34,6 +34,7 @@ for _name in (
     "VIGIE_ENABLE_SMARTRAVELLER",
     "VIGIE_ADMIN_TOKEN",
     "VIGIE_FIRMS_MAP_KEY",
+    "VIGIE_KNMI_API_KEY",
     "VIGIE_METEO_GATEWAY_URL",
 ):
     os.environ.pop(_name, None)

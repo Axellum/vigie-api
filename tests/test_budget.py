@@ -133,6 +133,7 @@ def test_quotas_are_declared_in_one_place_with_their_source() -> None:
         "nasa_gibs_imerg",  # not published by NASA GIBS: a ceiling of our own (600/min, see budget.py)
         "ecmwf_opendata",  # not published: a ceiling of our own for the pre-alert pilot (see budget.py)
         "travel_gb",  # GOV.UK Content API: 10 requests a second per client
+        "knmi_warnings",  # KNMI Open Data API, registered key: 1,000 requests an hour, shared by every dataset read with the key
         "candhis_tr",  # 150 requests a day, as the e-mail that gives the key says (see budget.py)
         "meteofrance_vigilance",  # Météo-France API portal (DPVigilance v1): 50 requests a minute on the free plan
         "meteofrance_buoys",  # Météo-France API portal (DPObs v2 buoys): 50 requests a minute, one request every 30 minutes
