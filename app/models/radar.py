@@ -26,14 +26,16 @@ class RadarFrance(BaseModel):
     area: str = Field(
         "france",
         description="the radar mosaic: `france` (metropolitan), `antilles` (Guadeloupe, Martinique, Saint-Barthélemy, Saint-Martin's south), "
-        "`reunion` (La Réunion and Mauritius) or `new-caledonia`",
+        "`reunion` (La Réunion and Mauritius) or `new-caledonia` (Météo-France), `europe` (EUMETNET OPERA) or `north-america` (ECCC)",
     )
     status: Literal["ok", "not_configured", "unavailable"] = Field(
         description="`ok`: the images are listed; `not_configured`: no radar gateway on this instance; `unavailable`: the gateway has no image to give"
     )
-    frames: list[RadarFrame] = Field(description="the images kept, oldest first (the last three hours, one every 5 minutes)")
+    frames: list[RadarFrame] = Field(
+        description="the images kept, oldest first (one every `interval_minutes`: the last three hours of Météo-France's, the last hour of `europe` and `north-america`)"
+    )
     latest_utc: Optional[int] = Field(None, description="`epoch` of the newest image")
-    interval_minutes: int = 5
+    interval_minutes: int = Field(5, description="minutes between two images: 5, or 6 for `north-america`")
     tile_url_template: Optional[str] = Field(
         None,
         description="path, relative to the root of this API, of a 256 px Web Mercator tile (`{epoch}` one of `frames`, `{z}`, `{x}`, `{y}`); "

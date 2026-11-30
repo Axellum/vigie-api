@@ -107,7 +107,7 @@ from app.collectors.meteofrance_overseas_vigilance import (
     overseas_vigilance_enabled_from_env,
 )
 from app.collectors.meteofrance_radar import FRANCE as RADAR_FRANCE
-from app.collectors.meteofrance_radar import MeteoFranceRadarCollector, overseas_area_of
+from app.collectors.meteofrance_radar import MeteoFranceRadarCollector, credit_of, overseas_area_of, world_area_of
 from app.collectors.meteofrance_radar import tile_path as radar_tile_path
 from app.collectors.meteofrance_rain_field import MeteoFranceRainFieldCollector, rain_field_key_from_env
 from app.collectors.meteofrance_rain_nowcast import MeteoFranceRainNowcastCollector, nowcast_key_from_env
@@ -1228,7 +1228,7 @@ class AggregatorService:
             off.append(
                 {
                     "provider_id": "meteofrance_radar",
-                    "name": "Météo-France radar mosaic (vigie-meteo gateway)",
+                    "name": "Radar mosaics of Météo-France, OPERA and ECCC (vigie-meteo gateway)",
                     "domain": "weather",
                     "reason": self.meteofrance_radar_off_reason,
                 }
@@ -2121,8 +2121,12 @@ class AggregatorService:
         """Build the ``/v1/point`` response for a GPS device (boat, M5Stack Tab5, vehicle). ``elevation_m``: the altitude of the
         weather (current, days, hours); the other blocks stay those of the place."""
         include_marine = bool(marine or device_type == DeviceType.MARINE)
-        # The radar of the area the point lies in: metropolitan France, or an overseas mosaic (ADR 0037); none elsewhere.
-        radar_area = RADAR_FRANCE if in_france_box(lat, lon) else overseas_area_of(lat, lon)
+        # The radar of the area the point lies in: metropolitan France, an overseas mosaic (ADR 0037), else Europe's (OPERA) or
+        # North America's (ECCC, ADR 0068); none elsewhere.
+        if in_france_box(lat, lon):
+            radar_area: Optional[str] = RADAR_FRANCE
+        else:
+            radar_area = overseas_area_of(lat, lon) or world_area_of(lat, lon)
         days_count = 5 if compact else MAX_FORECAST_DAYS
         limit_hazards = max_hazards or DEVICE_DEFAULT_MAX_HAZARDS.get(device_type, 15)
 
@@ -2158,13 +2162,13 @@ class AggregatorService:
             self.get_storms_safe(lat, lon),
         )
         radar_meta = radar_meta or {}
-        # In France and in the overseas areas of its radars the radar is Météo-France's, relayed by this API (``GET /v1/radar/{area}``); elsewhere, or when the gateway has no
-        # image, RainViewer's when it is on.
-        if france_radar_frames is not None:
+        # In France and in the overseas areas of its radars the radar is Météo-France's, in Europe OPERA's and in North America ECCC's,
+        # relayed by this API (``GET /v1/radar/{area}``); elsewhere, or when the gateway has no image, RainViewer's when it is on.
+        if france_radar_frames is not None and radar_area is not None:
             radar_meta = {
                 "radar_tile_url_template": radar_tile_path(radar_area).replace("{epoch}", str(france_radar_frames.epochs[-1])),
                 "radar_timestamp_utc": france_radar_frames.epochs[-1],
-                "credit": ("meteofrance_radar",),
+                "credit": (credit_of(radar_area),),
             }
 
         if include_marine and self.simulation_active and self.active_scenario == SimulationScenario.SEVERE_SQUALL_MARINE:

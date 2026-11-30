@@ -34,7 +34,7 @@ FIRST, LAST = 1794990900, 1794991200  # the two images of the fixture (08:35 and
 FAKE_PNG = PNG_SIGNATURE + b"tile"
 PARIS_TILE = (8, 129, 88)  # z, x, y of Paris
 VANNES = (47.66, -2.76)
-OSLO = (59.91, 10.75)
+TOKYO = (35.68, 139.69)  # inside no radar grid of the gateway
 
 
 def frames_payload() -> dict[str, Any]:
@@ -292,10 +292,10 @@ async def test_a_point_in_france_points_to_the_newest_image(sim_clock: SimClock,
     assert rain.attribution is not None and credit_text("meteofrance_radar") in rain.attribution
 
 
-async def test_a_point_outside_france_never_asks_the_radar(sim_clock: SimClock, tmp_path: Path) -> None:
+async def test_a_point_outside_every_radar_grid_never_asks_the_radar(sim_clock: SimClock, tmp_path: Path) -> None:
     provider = gateway()
     service = _service(tmp_path, collector(provider))
-    point = await service.build_point_response(*OSLO)
+    point = await service.build_point_response(*TOKYO)
     assert point.rain_nowcast.radar_tile_url_template is None and point.rain_nowcast.radar_timestamp_utc is None
     assert provider.count == 0
 
@@ -317,7 +317,7 @@ async def test_in_france_the_radar_of_meteo_france_replaces_rainviewers(sim_cloc
     france = await service.build_point_response(*VANNES)
     assert france.rain_nowcast.radar_timestamp_utc == LAST and "rainviewer" not in (france.rain_nowcast.radar_tile_url_template or "")
     assert france.rain_nowcast.attribution is not None and "RainViewer" not in france.rain_nowcast.attribution
-    abroad = await service.build_point_response(*OSLO)
+    abroad = await service.build_point_response(*TOKYO)
     assert abroad.rain_nowcast.radar_timestamp_utc == 1792334400
     assert abroad.rain_nowcast.attribution is not None and "RainViewer" in abroad.rain_nowcast.attribution
 
@@ -372,7 +372,7 @@ def area_gateway(tile_status: int = 200) -> Provider:
 
 
 def test_the_overseas_boxes_are_the_grids_of_the_files() -> None:
-    assert meteofrance_radar.AREAS == ("france", "antilles", "reunion", "new-caledonia")
+    assert meteofrance_radar.AREAS == ("france", "antilles", "reunion", "new-caledonia", "europe", "north-america")
     for name, point in OVERSEAS_POINTS.items():
         assert meteofrance_radar.overseas_area_of(*point) == name
     # La Réunion's mosaic reaches Mauritius; neither Mayotte, Guyane, Tahiti, Saint-Pierre nor Paris has a radar of its own
@@ -459,6 +459,132 @@ async def test_a_point_without_a_radar_of_its_own_asks_nothing(sim_clock: SimClo
     service = _service(tmp_path, collector(provider))
     mayotte = await service.build_point_response(-12.8, 45.2)
     assert mayotte.rain_nowcast.radar_tile_url_template is None and provider.count == 0
+
+
+# ------------------------------------------------------------------------------------------------ the radar outside France (ADR 0068)
+
+WORLD_POINTS = {
+    "Madrid": ((40.42, -3.70), "europe"),
+    "Vienna": ((48.21, 16.37), "europe"),
+    "Rome": ((41.90, 12.50), "europe"),
+    "Oslo": ((59.91, 10.75), "europe"),
+    "Montreal": ((45.50, -73.57), "north-america"),
+    "New York": ((40.71, -74.01), "north-america"),
+}
+WORLD_SOURCE_MODELS = {"europe": "eumetnet-opera-dbzh", "north-america": "eccc-radar-1km-rrai"}
+WORLD_CREDITS = {"europe": "eumetnet_opera_radar", "north-america": "eccc_radar"}
+WORLD_INTERVALS = {"europe": 5, "north-america": 6}
+
+
+def world_payload(area: str) -> dict[str, Any]:
+    """What the gateway answers for ``europe`` or ``north-america`` (vigie-meteo#41): the recorded answer of France with the area's own
+    source, box, step and tile path."""
+    payload = frames_payload()
+    payload.update(
+        area=area,
+        source_model=WORLD_SOURCE_MODELS[area],
+        bounds=list(meteofrance_radar.WORLD_AREAS[area].box),
+        interval_minutes=WORLD_INTERVALS[area],
+        tile_path=f"/v1/radar/{area}/tiles/{{epoch}}/{{z}}/{{x}}/{{y}}.png",
+    )
+    return payload
+
+
+def world_gateway() -> Provider:
+    """A gateway that has an image of France and of the two areas of other services, and refuses any other address."""
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if path == "/v1/radar/frames":
+            return httpx.Response(200, json=frames_payload())
+        for area in meteofrance_radar.WORLD_AREAS:
+            if path == f"/v1/radar/{area}/frames":
+                return httpx.Response(200, json=world_payload(area))
+            if path.startswith(f"/v1/radar/{area}/tiles/"):
+                return httpx.Response(200, content=FAKE_PNG, headers={"content-type": "image/png"})
+        raise AssertionError(f"unexpected request to the gateway: {path}")
+
+    return Provider(answer=answer)
+
+
+def test_the_boxes_of_the_radars_of_other_services() -> None:
+    for name, (point, area) in WORLD_POINTS.items():
+        assert meteofrance_radar.world_area_of(*point) == area, name
+        assert meteofrance_radar.overseas_area_of(*point) is None, name
+    for name, point in {"Tokyo": TOKYO, "Mayotte": (-12.8, 45.2), "Cayenne": (4.94, -52.33), "Sydney": (-33.87, 151.21)}.items():
+        assert meteofrance_radar.world_area_of(*point) is None, name
+    assert meteofrance_radar.source_model_of("europe") == "eumetnet-opera-dbzh"
+    assert meteofrance_radar.source_model_of("antilles") == meteofrance_radar.SOURCE_MODEL
+    assert meteofrance_radar.credit_of("north-america") == "eccc_radar" and meteofrance_radar.credit_of("france") == "meteofrance_radar"
+
+
+async def test_an_area_answered_with_another_source_is_refused(sim_clock: SimClock) -> None:
+    """The gateway must name the source of the area: Météo-France's answer under ``europe`` (or OPERA's under ``france``) is no image."""
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/v1/radar/frames":
+            return httpx.Response(200, json=world_payload("europe"))
+        return httpx.Response(200, json=frames_payload())
+
+    radar = collector(Provider(answer=answer))
+    assert await radar.frames("europe") is None and await radar.frames() is None
+
+
+def test_a_step_of_the_gateway_that_is_not_minutes_is_refused() -> None:
+    payload = world_payload("north-america")
+    assert parse_frames(payload, "eccc-radar-1km-rrai").interval_minutes == 6
+    assert parse_frames(frames_payload()).interval_minutes == 5  # an older gateway names no step: 5 minutes
+    for bad in (0, 61, "6", True):
+        payload["interval_minutes"] = bad
+        with pytest.raises(ValueError):
+            parse_frames(payload, "eccc-radar-1km-rrai")
+
+
+@pytest.mark.parametrize("area", list(WORLD_SOURCE_MODELS))
+def test_the_lists_and_tiles_of_the_radars_of_other_services(world: World, sim_clock: SimClock, area: str) -> None:
+    provider = world_gateway()
+    world.aggregator.meteofrance_radar = collector(provider)
+    body = world.client.get(f"/v1/radar/{area}").json()
+    assert body["status"] == "ok" and body["area"] == area and body["latest_utc"] == LAST
+    assert body["interval_minutes"] == WORLD_INTERVALS[area]
+    assert body["tile_url_template"] == f"/v1/radar/{area}/tiles/{{epoch}}/{{z}}/{{x}}/{{y}}.png"
+    assert body["bounds"] == list(meteofrance_radar.WORLD_AREAS[area].box)
+    assert body["attribution"] == credit_text(WORLD_CREDITS[area]) and "Météo-France" not in body["attribution"]
+    assert "Météo-France" not in body["licence"]
+    lat, lon = next(point for point, a in WORLD_POINTS.values() if a == area)
+    z = 9
+    x = int((lon + 180.0) / 360.0 * 2**z)
+    y = int((1.0 - math.asinh(math.tan(math.radians(lat))) / math.pi) / 2.0 * 2**z)
+    r = world.client.get(f"/v1/radar/{area}/tiles/{LAST}/{z}/{x}/{y}.png")
+    assert r.status_code == 200 and r.content == FAKE_PNG
+    assert provider.requests[-1].url.path == f"/v1/radar/{area}/tiles/{LAST}/{z}/{x}/{y}.png"
+    # without a gateway: not configured, with the source's own credit
+    world.aggregator.meteofrance_radar = None
+    off = world.client.get(f"/v1/radar/{area}").json()
+    assert off["status"] == "not_configured" and off["attribution"] == credit_text(WORLD_CREDITS[area])
+
+
+@pytest.mark.parametrize("name", list(WORLD_POINTS))
+async def test_a_point_of_europe_or_north_america_points_to_its_radar(sim_clock: SimClock, tmp_path: Path, name: str) -> None:
+    place, area = WORLD_POINTS[name]
+    provider = world_gateway()
+    service = _service(tmp_path, collector(provider))
+    rain = (await service.build_point_response(*place)).rain_nowcast
+    assert rain.radar_timestamp_utc == LAST
+    assert rain.radar_tile_url_template == f"/v1/radar/{area}/tiles/{LAST}/{{z}}/{{x}}/{{y}}.png"
+    assert rain.attribution is not None and credit_text(WORLD_CREDITS[area]) in rain.attribution
+    assert credit_text("meteofrance_radar") not in rain.attribution
+    assert [r.url.path for r in provider.requests] == [f"/v1/radar/{area}/frames"]
+
+
+async def test_in_france_the_radar_stays_meteo_frances_inside_the_european_grid(sim_clock: SimClock, tmp_path: Path) -> None:
+    provider = world_gateway()
+    service = _service(tmp_path, collector(provider))
+    assert meteofrance_radar.world_area_of(*VANNES) == "europe"  # the European grid holds France too
+    rain = (await service.build_point_response(*VANNES)).rain_nowcast
+    assert rain.radar_tile_url_template == f"/v1/radar/france/tiles/{LAST}/{{z}}/{{x}}/{{y}}.png"
+    assert rain.attribution is not None and credit_text("meteofrance_radar") in rain.attribution
+    assert [r.url.path for r in provider.requests] == ["/v1/radar/frames"]
 
 
 # ------------------------------------------------------------------------------------------------ PIAF +1h nowcast tiles (ADR 0041)
