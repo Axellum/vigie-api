@@ -35,6 +35,7 @@ from app.collectors.metservice import MetServiceCollector
 from app.collectors.nhc import NHCCollector
 from app.collectors.nve_avalanche import NVEAvalancheCollector
 from app.collectors.seismic import EMSCCollector, USGSCollector
+from app.collectors.smhi import SMHICollector
 from app.collectors.space_weather import NOAASWPCCollector
 from app.collectors.tsunami import TsunamiCollector
 from app.collectors.vigicrues import VigicruesCollector
@@ -173,6 +174,7 @@ def make_service(db_path: Path, **collectors: Any) -> AggregatorService:
         "dwd": DWDCollector(http_client=down),
         "eccc": ECCCCollector(http_client=down),
         "metservice": MetServiceCollector(http_client=down),
+        "smhi": SMHICollector(http_client=down),
         "vigicrues": VigicruesCollector(http_client=down),
         "vigieau": VigiEauCollector(http_client=down),
         "slf_avalanche": SLFAvalancheCollector(http_client=down),

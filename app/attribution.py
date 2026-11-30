@@ -194,6 +194,14 @@ CREDITS: dict[str, Credit] = {
             "suggested",
         ),
         Credit(
+            "smhi_warnings",
+            "SMHI (Swedish Meteorological and Hydrological Institute)",
+            "Source: SMHI (Swedish Meteorological and Hydrological Institute), impact-based weather warnings and messages "
+            "(https://opendata-download-warnings.smhi.se), shown as issued. The common level and phenomenon beside each warning "
+            "are Vigie's",
+            "ours",
+        ),
+        Credit(
             "wmo_swic",
             "WMO Severe Weather Information Centre (national services)",
             "Warnings of a national meteorological service, from the registry of the WMO Severe Weather Information "

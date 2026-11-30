@@ -136,6 +136,7 @@ from app.collectors.radar_half_hour import RadarHalfHourCollector
 from app.collectors.radar_half_hour import quarter_hour_amounts as half_hour_amounts
 from app.collectors.refmar import RefmarCollector
 from app.collectors.seismic import EMSCCollector, USGSCollector
+from app.collectors.smhi import SMHICollector
 from app.collectors.space_weather import NOAASWPCCollector
 from app.collectors.station_networks import StationNetworkCollector
 from app.collectors.surf import SurfForecastCollector
@@ -438,6 +439,7 @@ class AggregatorService:
         eccc: Optional[ECCCCollector] = None,
         metservice: Optional[MetServiceCollector] = None,
         knmi: Optional[KNMICollector] = None,
+        smhi: Optional[SMHICollector] = None,
         meteofrance: Optional[MeteoFranceVigilanceCollector] = None,
         meteofrance_overseas_vigilance: Optional[MeteoFranceOverseasVigilanceCollector] = None,
         meteofrance_obs: Optional[MeteoFranceObsCollector] = None,
@@ -550,6 +552,7 @@ class AggregatorService:
         if knmi is None and knmi_key is not None:
             knmi = KNMICollector(knmi_key)
         self.knmi = knmi
+        self.smhi = smhi or SMHICollector()
         # Météo-France's own vigilance API (DPVigilance v1) needs an API key: without ``VIGIE_METEOFRANCE_API_KEY`` there is no
         # collector and ``MeteoAlarm`` continues to answer for France.
         mf_key, mf_problem = meteofrance_key_from_env()
@@ -852,6 +855,7 @@ class AggregatorService:
             eccc=self.eccc,
             metservice=self.metservice if self.metservice_enabled else None,
             knmi=self.knmi,
+            smhi=self.smhi,
             meteofrance=self.meteofrance,
             meteofrance_overseas=self.meteofrance_overseas_vigilance,
             vigicrues=self.vigicrues,
@@ -994,6 +998,7 @@ class AggregatorService:
             self.dwd,
             self.eccc,
             self.metservice,
+            self.smhi,
             self.vigicrues,
             self.vigieau,
             self.slf_avalanche,

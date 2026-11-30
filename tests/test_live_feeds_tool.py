@@ -161,6 +161,7 @@ SURF_FIXTURES = Path(__file__).resolve().parent / "fixtures" / "surf"
 REFMAR_FIXTURES = Path(__file__).resolve().parent / "fixtures" / "refmar"
 CANDHIS_FIXTURES = Path(__file__).resolve().parent / "fixtures" / "candhis"
 KNMI_FIXTURES = Path(__file__).resolve().parent / "fixtures" / "knmi"
+SMHI_FIXTURES = Path(__file__).resolve().parent / "fixtures" / "smhi"
 NDBC_FIXTURES = Path(__file__).resolve().parent / "fixtures" / "ndbc"
 CANDHIS_KEY = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"  # made up, in the shape of a key (low entropy on purpose: the secret scan reads a key-like literal as a leak)
 
@@ -231,6 +232,7 @@ def good_answers() -> dict[str, Callable[[httpx.Request], httpx.Response]]:
         "opendata.dwd.de": lambda r: httpx.Response(200, content=national.national_fixture("dwd", "status_district_mul.zip")),
         "api.weather.gc.ca": lambda r: httpx.Response(200, content=national.national_fixture("eccc", "weather_alerts_items.json")),
         "alerts.metservice.com": lambda r: httpx.Response(200, content=national.national_fixture("metservice", "rss_empty.xml")),
+        "opendata-download-warnings.smhi.se": lambda r: httpx.Response(200, content=(SMHI_FIXTURES / "warning-2026-11-30.json").read_bytes()),
         "www.vigicrues.gouv.fr": vigicrues_host(full_vigicrues_flow()),
         "api.vigieau.gouv.fr": lambda r: httpx.Response(
             200,
