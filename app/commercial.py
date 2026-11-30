@@ -239,9 +239,9 @@ COMMERCIAL_USE: dict[str, CommercialUse] = {
         CommercialUse(
             "smhi_warnings",
             "allowed",
-            "The terms of SMHI's impact-based warnings and messages (in force since 2021-10-26): free to use, \"även för "
-            "kommersiella ändamål\" (also for commercial purposes); the information must not be changed and its source must "
-            "always be given.",
+            "The terms of the impact-based warnings and messages (in force since 2021-10-26): free to use, \"även för kommersiella "
+            "ändamål\" (also for commercial purposes); \"Informationen får inte ändras och källan till informationen skall alltid "
+            "anges\" (the information must not be changed, and its source must always be given).",
             ("https://www.smhi.se/data/oppna-data/information-om-oppna-data/villkor-for-anvandning",),
             "2026-11-30",
         ),
