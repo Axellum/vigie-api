@@ -68,6 +68,7 @@ Endpoints:
 - ``GET    /v1/sea/places/{id}``   : One of them.
 - ``GET    /v1/beaches``           : The named beaches of France, overseas included (IGN BD TOPO, OpenStreetMap), by the sea or inland, near a point.
 - ``GET    /v1/ski/areas``         : The named ski areas of France (OpenStreetMap) with the IGN's lifts and their lowest and highest points.
+- ``GET    /v1/ski/snowfall``      : The snowfall forecast of the next 24 and 48 hours at the top of every ski area, in one answer (ADR 0074).
 - ``GET    /v1/activities/{id}``   : A verdict hour by hour for surf, kite, boat and shore fishing at a spot, with the tide and the
                                      coastal warnings (ADR 0016); every verdict is a rule of Vigie, written in the answer.
 - ``GET    /v1/activities/overview``: Every spot's four activities in short (best verdict of the next 24 hours, why, best slot, now),
@@ -202,6 +203,7 @@ from app.models.schemas import (
 )
 from app.models.sea_buoys import SeaBuoys
 from app.models.sea_places import PlaceAnswer, PlaceList, PlaceType
+from app.models.ski_snowfall import SkiSnowfallResponse
 from app.models.sky import AuroraOvalCollection, AuroraResponse, EclipseDetail, EclipseList, EclipseMapCollection
 from app.models.snow import SnowDepthResponse
 from app.models.soil_moisture import SoilMoistureResponse
@@ -236,6 +238,7 @@ from app.services import (
     rain_soon,
     sea_buoys,
     sea_places,
+    ski_snowfall,
     station_wind,
     stations,
     surf,
@@ -1978,6 +1981,31 @@ async def get_ski_areas(
     answer = await clock.run_blocking(beaches.search_ski_areas, near, radius_km, box, q, limit, offset)
     response.headers["Cache-Control"] = PLACES_CACHE
     return answer
+
+
+@app.get(
+    "/v1/ski/snowfall",
+    response_model=SkiSnowfallResponse,
+    tags=["Weather"],
+    description=(
+        "The snowfall forecast at the top of every ski area of `GET /v1/ski/areas`, in one answer, for alerts such as \"15 cm of fresh snow "
+        "in 48 hours\": for each area, the sums of the model's snow of each hour over the next 24 and 48 hours (null when an hour is "
+        "missing, never a partial sum) and when the snow starts and ends. Read once an hour in batches from instances of Vigie's own (the "
+        "vigie-meteo gateway with Météo-France's AROME and ARPEGE over France, a self-hosted Open-Meteo elsewhere), at the area's top "
+        "(`elevation_m`), never from the public Open-Meteo API; an answer older than an hour is read again when asked for and served "
+        "meanwhile. Send back the `ETag` in `If-None-Match` to get a 304. A model forecast, not a measure, and not a statement that an "
+        "area is open. ADR 0074. **Not for safety.**"
+    ),
+    responses=NOT_MODIFIED,
+)
+async def get_ski_snowfall(request: Request) -> Response:
+    """The snowfall forecast of the ski areas, already serialized, with its entity tag."""
+    service = await clock.run_blocking(ski_snowfall.shared, aggregator.open_meteo.grid_deg)
+    body, etag = service.answer()
+    headers = {"ETag": etag, "Cache-Control": ski_snowfall.CACHE_CONTROL}
+    if etag_matches(request.headers.get("if-none-match"), etag):
+        return Response(status_code=304, headers=headers)
+    return Response(content=body, media_type="application/json", headers=headers)
 
 
 SEA_BUOYS_CACHE = "public, max-age=600"  # hourly records, read every 30 minutes
