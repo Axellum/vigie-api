@@ -9,7 +9,10 @@ Provides, at the exact GPS position of a vessel (``lat, lon``):
 - Sea state classification (Douglas scale) and a navigation warning.
 
 A variable the API does not supply stays ``None``. The Marine API returns nothing for
-inland points: the collector then raises, and the caller reports "no marine data". The sea
+inland points: ``fetch_marine`` then answers ``None`` ("no marine data"). That is an answer of the
+provider, not a failure of it: it is kept ``NO_SEA_TTL_S`` for the cell and does not count towards
+the circuit breaker, which is shared by every point (a home inland asking with ``marine=true`` every
+ten minutes used to open it, and the coast then got no sea for a minute; seen on 2026-11-30). The sea
 temperature alone is enough for an answer (a lagoon or a bay can have it and no wave).
 """
 
@@ -22,7 +25,7 @@ from typing import Any, Literal, Optional
 import httpx
 
 from app.attribution import MARINE, MARINE_SEA_TEMPERATURE, credit_text
-from app.collectors.base import OPEN_METEO_CONNECTION, BaseCollector, optional_float
+from app.collectors.base import OPEN_METEO_CONNECTION, BaseCollector, Collected, optional_float
 from app.collectors.grid import DEFAULT_MARINE_GRID_DEG, coord_str, grid_step_from_env, snap_to_grid
 from app.collectors.open_meteo_hosts import get_open_meteo
 from app.collectors.weights import open_meteo_weight
@@ -37,10 +40,21 @@ def open_meteo_marine_url(env: Optional[Mapping[str, str]] = None) -> str:
     raw = ((env if env is not None else os.environ).get("VIGIE_OPEN_METEO_MARINE_URL") or "").strip()
     return raw or DEFAULT_OPEN_METEO_MARINE_URL
 
+# An inland cell stays inland: its empty answer is kept this long (a sea cell's values are kept ``ttl_seconds``, an hour).
+NO_SEA_TTL_S = 6 * 3600
+
 # Sea water goes from -2 °C (ice at the pole) to the Red Sea; any other number is a gap of the provider, not a temperature.
 SEA_MIN_C, SEA_MAX_C = -3.0, 45.0
 
 SeaStateLabel = Literal["CALM", "SMOOTH", "MODERATE", "ROUGH", "VERY_ROUGH", "HIGH", "PHENOMENAL"]
+
+
+class NoMarineValueError(ValueError):
+    """The Marine answer holds no marine value at all: the place is inland (or beyond the models)."""
+
+
+# What the cache keeps for an inland cell; ``fetch_marine`` turns it into ``None``.
+NO_SEA = MarineConditions()
 
 
 def classify_sea_state_douglas(wave_height_m: float) -> SeaStateLabel:
@@ -105,14 +119,16 @@ class OpenMeteoMarineCollector(BaseCollector[MarineConditions]):
         """Weight of one request under the Open-Meteo rule (9 current variables: 1.0)."""
         return open_meteo_weight(params, default_forecast_days=7)
 
-    async def fetch_marine(self, lat: float, lon: float) -> MarineConditions:
-        """Fetch the marine conditions near ``lat, lon`` (snapped to the marine grid)."""
+    async def fetch_marine(self, lat: float, lon: float) -> Optional[MarineConditions]:
+        """Fetch the marine conditions near ``lat, lon`` (snapped to the marine grid); ``None`` when the place has no sea."""
         lat_r, lon_r = snap_to_grid(lat, lon, self.grid_deg)
         cache_key = f"marine:{coord_str(lat_r)},{coord_str(lon_r)}"
         fetched = await self.fetch_ex(cache_key=cache_key, lat=lat_r, lon=lon_r)
+        if fetched.value is NO_SEA:
+            return None
         return fetched.value.model_copy(update={"stale": True}) if fetched.stale else fetched.value
 
-    async def _collect(self, client: httpx.AsyncClient, **kwargs: Any) -> MarineConditions:
+    async def _collect(self, client: httpx.AsyncClient, **kwargs: Any) -> MarineConditions | Collected[MarineConditions]:
         lat = float(kwargs["lat"])
         lon = float(kwargs["lon"])
         params = {
@@ -126,13 +142,16 @@ class OpenMeteoMarineCollector(BaseCollector[MarineConditions]):
         }
         resp = await get_open_meteo(self, client, self.BASE_URL, DEFAULT_OPEN_METEO_MARINE_URL, params)
         resp.raise_for_status()
-        return self.parse_response(resp.json())
+        try:
+            return self.parse_response(resp.json())
+        except NoMarineValueError:
+            return Collected(NO_SEA, fresh_for_s=NO_SEA_TTL_S)  # inland: an answer, not a failure
 
     @staticmethod
     def parse_response(payload: dict[str, Any]) -> MarineConditions:
         """Normalize an Open-Meteo Marine response. Missing variables become ``None``.
 
-        Raises ``ValueError`` when the response carries no marine value at all.
+        Raises ``NoMarineValueError`` (a ``ValueError``) when the response carries no marine value at all.
         """
         curr = payload.get("current") or {}
 
@@ -141,7 +160,7 @@ class OpenMeteoMarineCollector(BaseCollector[MarineConditions]):
         curr_vel = _rounded(curr.get("ocean_current_velocity"), 2)
         sea_temp = _sea_temperature(curr.get("sea_surface_temperature"))
         if wave_h is None and swell_h is None and curr_vel is None and sea_temp is None:
-            raise ValueError("Open-Meteo Marine response has no marine value")
+            raise NoMarineValueError("Open-Meteo Marine response has no marine value")
 
         nav_warning = bool(
             (wave_h is not None and wave_h >= 3.5)
