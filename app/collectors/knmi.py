@@ -26,11 +26,18 @@ is updated, and points to the Notification Service (MQTT) to learn of new files.
 from 2026-10-13 to 2026-11-30, at most 20 in a day, a median of 89 minutes between two (counted from one listing on 2026-11-30). The
 listing is asked every 10 minutes at most, and only while the Netherlands are asked for: at most 6 requests an hour, plus 2 per new
 file. The Notification Service is not used (a session of its own, with a token of its own: not set up).
+
+The temporary download address is signed: its query holds a security token, the signature and a parameter that names the user of
+the key. It is never written anywhere: ``httpx`` logs every request with its address at the INFO level, so a filter on its logger
+replaces the query of a signed address (``redact_signed``); a failed download raises an error without the address; and this
+collector's ``redact`` (applied to every recorded error) removes it too.
 """
 
 from __future__ import annotations
 
+import logging
 import os
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Optional
@@ -84,6 +91,9 @@ PHENOMENA: tuple[tuple[tuple[str, ...], VigilancePhenomenon], ...] = (
     (("wind",), VigilancePhenomenon.WIND),
 )
 
+# A signed address (AWS signature version 4): its query is replaced wherever it would be written.
+SIGNED_QUERY = re.compile(r"(https?://[^\s\"'<>?]+)\?[^\s\"'<>]*(?:X-Amz-|x-amz-)[^\s\"'<>]*")
+
 ACTUAL = "actual"
 ACTIVE = "active"
 WARNING = "warning"
@@ -93,6 +103,29 @@ def knmi_key_from_env(env: Optional[Mapping[str, str]] = None) -> Optional[str]:
     """The key of the Open Data API, read from ``VIGIE_KNMI_API_KEY`` (``None`` when it is not set: the source is then off)."""
     raw = ((env if env is not None else os.environ).get(KEY_ENV) or "").strip()
     return raw or None
+
+
+def redact_signed(text: str) -> str:
+    """``text`` with the query of every signed address replaced by ``REDACTED``."""
+    return SIGNED_QUERY.sub(r"\1?REDACTED", text)
+
+
+class SignedAddressFilter(logging.Filter):
+    """Removes the query of a signed address from the records of a logger (``httpx`` logs each request with its address)."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if isinstance(record.msg, str):
+            record.msg = redact_signed(record.msg)
+        if isinstance(record.args, tuple):
+            record.args = tuple(redact_signed(str(arg)) if isinstance(arg, (str, httpx.URL)) else arg for arg in record.args)
+        return True
+
+
+def install_log_filter() -> None:
+    """Put the filter on the logger of ``httpx`` once (httpcore logs no address: hosts and ports only)."""
+    logger = logging.getLogger("httpx")
+    if not any(isinstance(existing, SignedAddressFilter) for existing in logger.filters):
+        logger.addFilter(SignedAddressFilter())
 
 
 @dataclass(frozen=True)
@@ -251,6 +284,10 @@ class KNMICollector(BaseCollector[KNMIWarnings]):
         self._key = api_key
         self.secrets = (api_key,)
         self._last: Optional[KNMIWarnings] = None  # the last snapshot read: not downloaded again while it is the newest
+        install_log_filter()
+
+    def redact(self, text: str) -> str:
+        return redact_signed(super().redact(text))
 
     async def fetch_warnings(self, allow_stale_on_error: bool = True) -> Fetched[KNMIWarnings]:
         return await self.fetch_ex(cache_key="warnings", allow_stale_on_error=allow_stale_on_error)
@@ -277,9 +314,13 @@ class KNMICollector(BaseCollector[KNMIWarnings]):
         url = _obj(address.json()).get("temporaryDownloadUrl")
         if not isinstance(url, str) or not url.startswith("https://"):
             raise ValueError("KNMI gave no download address")
-        # Another host's address (signed, it expires): the key is not sent to it, and the answer is capped.
-        snapshot = await self._get_capped(client, url, max_bytes=MAX_SNAPSHOT_BYTES)
-        snapshot.raise_for_status()
+        # Another host's address (signed, it expires): the key is not sent to it, the answer is capped, and an error does not carry it.
+        try:
+            snapshot = await self._get_capped(client, url, max_bytes=MAX_SNAPSHOT_BYTES)
+        except httpx.HTTPError as failed:
+            raise ValueError(f"KNMI download of {name} failed: {type(failed).__name__}") from None
+        if snapshot.status_code >= 400:
+            raise ValueError(f"KNMI download of {name} answered HTTP {snapshot.status_code}")
         warnings = parse_snapshot(snapshot.json(), name)
         self._last = warnings
         return Collected(warnings)

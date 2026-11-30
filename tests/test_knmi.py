@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import copy
 import json
+import logging
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Optional
@@ -26,6 +27,7 @@ from app.collectors.knmi import (
     derive_phenomenon,
     knmi_key_from_env,
     parse_snapshot,
+    redact_signed,
 )
 from app.collectors.meteoalarm import MeteoAlarmCollector
 from app.models.schemas import SeverityLevel
@@ -40,6 +42,8 @@ FOG_OVER = "public_warnings_2026-11-30T024058638696Z.json"  # the same warning, 
 NOTHING = "public_warnings_2026-11-30T094613200388Z.json"  # no warning set at all
 KEY = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"  # made up, in the shape of a key (low entropy on purpose: the secret scan reads a key-like literal as a leak)
 DOWNLOAD_HOST = "download.knmi.example"  # SYNTHETIC: the real address is another host's, signed, and expires
+# SYNTHETIC: the query of a signed address, in the shape of the real one (AWS signature version 4), with made-up values
+SIGNED = "X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Security-Token=made-up-token&x-user=made-up-user&X-Amz-Signature=made-up-signature"
 IN_THE_FOG = 1_795_998_600  # 2026-11-30T00:30:00Z, between the onset (29th, 18:00) and the end (30th, 09:00) of the fog warning
 GRONINGEN, AMSTERDAM, MAASTRICHT = (53.219, 6.567), (52.372, 4.900), (50.851, 5.691)  # inside, inside, outside its polygons
 
@@ -51,10 +55,12 @@ def recorded(name: str) -> dict[str, Any]:
 class Platform:
     """The Open Data API (SYNTHETIC listing and address answers) and the download host (the recorded snapshots)."""
 
-    def __init__(self, newest: str = FOG) -> None:
+    def __init__(self, newest: str = FOG, signed: bool = False) -> None:
         self.newest = newest
+        self.signed = signed  # the download address carries a signed query, like the real one
         self.requests: list[httpx.Request] = []
         self.fail: Optional[int] = None
+        self.download_fails: Optional[int] = None
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(request)
@@ -62,10 +68,13 @@ class Platform:
             return httpx.Response(self.fail, text="boom")
         url = str(request.url)
         if request.url.host == DOWNLOAD_HOST:
+            if self.download_fails is not None:
+                return httpx.Response(self.download_fails, text=f"no access to {url}")
             return httpx.Response(200, json=recorded(request.url.path.rsplit("/", 1)[-1]))
         if url.startswith(FILES_URL + "/") and url.endswith("/url"):
             name = request.url.path.split("/")[-2]
-            return httpx.Response(200, json={"contentType": "application/json", "temporaryDownloadUrl": f"https://{DOWNLOAD_HOST}/{name}"})
+            address = f"https://{DOWNLOAD_HOST}/{name}" + (f"?{SIGNED}" if self.signed else "")
+            return httpx.Response(200, json={"contentType": "application/json", "temporaryDownloadUrl": address})
         if url.startswith(FILES_URL):
             listing = {"isTruncated": True, "resultCount": 1, "maxResults": 1, "files": [{"filename": self.newest, "size": 1}]}
             return httpx.Response(200, json=listing)
@@ -252,6 +261,54 @@ def test_when_the_api_fails_no_message_carries_the_key(sim_clock: SimClock) -> N
     with pytest.raises(CollectorUnavailableError) as raised:
         asyncio.run(collector.fetch_warnings())
     assert KEY not in str(raised.value) and KEY not in (collector.last_error or "")
+
+
+def leaks(text: str) -> bool:
+    """Whether ``text`` holds a part of the signed query (the token, the user, the signature)."""
+    return any(part in text for part in ("X-Amz-", "made-up-token", "made-up-user", "made-up-signature"))
+
+
+def test_a_signed_address_loses_its_query_and_any_other_address_is_untouched() -> None:
+    signed = f"GET https://{DOWNLOAD_HOST}/{FOG}?{SIGNED} \"HTTP/1.1 200 OK\""
+    assert redact_signed(signed) == f"GET https://{DOWNLOAD_HOST}/{FOG}?REDACTED \"HTTP/1.1 200 OK\""
+    listing = f"{FILES_URL}?maxKeys=1&sorting=desc&orderBy=filename&begin=public_warnings"
+    assert redact_signed(listing) == listing
+
+
+def test_the_log_of_httpx_never_holds_the_signed_query(sim_clock: SimClock, caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.INFO, logger="httpx")
+    platform = Platform(signed=True)
+    asyncio.run(collector_on(platform).fetch_warnings())
+    assert SIGNED in str(platform.requests[-1].url)  # the download was asked with its signature
+    lines = [record.getMessage() for record in caplog.records if record.name == "httpx"]
+    assert len(lines) == 3 and any(f"{DOWNLOAD_HOST}/{FOG}?REDACTED" in line for line in lines)
+    assert not any(leaks(line) for line in lines) and not leaks(caplog.text)
+
+
+@pytest.mark.parametrize("status", [403, 500])
+def test_a_failed_download_records_no_part_of_the_signed_address(sim_clock: SimClock, status: int) -> None:
+    platform = Platform(signed=True)
+    platform.download_fails = status
+    collector = collector_on(platform)
+    with pytest.raises(CollectorUnavailableError) as raised:
+        asyncio.run(collector.fetch_warnings())
+    assert f"HTTP {status}" in str(raised.value)
+    assert not leaks(str(raised.value)) and not leaks(collector.last_error or "")
+
+
+def test_a_download_that_cannot_connect_records_no_part_of_the_signed_address(sim_clock: SimClock) -> None:
+    platform = Platform(signed=True)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host == DOWNLOAD_HOST:
+            raise httpx.ConnectError(f"cannot reach {request.url}")
+        return platform(request)
+
+    collector = collector_on(handler)
+    with pytest.raises(CollectorUnavailableError) as raised:
+        asyncio.run(collector.fetch_warnings())
+    assert "ConnectError" in str(raised.value)
+    assert not leaks(str(raised.value)) and not leaks(collector.last_error or "")
 
 
 def test_a_listing_without_a_json_snapshot_raises(sim_clock: SimClock) -> None:
