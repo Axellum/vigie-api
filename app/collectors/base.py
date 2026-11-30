@@ -266,6 +266,15 @@ class BaseCollector(ABC, Generic[T]):
         self.public_fallback_reasons: dict[str, int] = {}
         self.self_hosted_paused_until: dict[str, float] = {}
         self.self_hosted_late_in_a_row: dict[str, int] = {}
+        # Counted since the start for the hourly history of each source (``app/services/provider_history.py``, ADR 0069): the
+        # reads of the provider (each ``_collect``), those that failed, the outages (the circuit opening after a success: a new
+        # spell, not each failed retry), the requests counted in the budget, and the last failure (when, and its redacted text).
+        self.reads_total: int = 0
+        self.failures_total: int = 0
+        self.outages_total: int = 0
+        self.requests_total: int = 0
+        self.last_failure_utc: Optional[int] = None
+        self.last_failure_error: Optional[str] = None
 
     def redact(self, text: str) -> str:
         """``text`` with every secret of this collector replaced by ``REDACTED`` (it is applied to everything that is recorded)."""
@@ -315,6 +324,17 @@ class BaseCollector(ABC, Generic[T]):
         )
         while len(self._cache) > self.cache_max_entries:
             del self._cache[next(iter(self._cache))]
+
+    def _note_failure(self, error_msg: str, cache_key: str = "global") -> None:
+        """A read of the provider failed: count it for the history (and an outage when the circuit opens after a success), then
+        ``_record_failure``. A collector that reads outside ``_upstream`` calls this one, not ``_record_failure``."""
+        closed_before = self.circuit_state == CircuitState.CLOSED
+        self.failures_total += 1
+        self.last_failure_utc = int(clock.wall())
+        self.last_failure_error = self.redact(error_msg)[:240]
+        self._record_failure(error_msg, cache_key)
+        if closed_before and self.circuit_state == CircuitState.OPEN:
+            self.outages_total += 1
 
     def _record_failure(self, error_msg: str, cache_key: str = "global") -> None:
         """Count a failure and open the circuit once the threshold is reached (``cache_key``: for a collector with a circuit per key)."""
@@ -474,6 +494,7 @@ class BaseCollector(ABC, Generic[T]):
         """
         start_mono = clock.monotonic()
         previous = self._cache.get(cache_key)
+        self.reads_total += 1
         try:
             result = await self._collect(self._http_client(), previous=previous, **kwargs)
         except BudgetExhaustedError:
@@ -482,7 +503,7 @@ class BaseCollector(ABC, Generic[T]):
         except UseKeptAnswer:  # our own instance was late: not a failure of the provider
             raise
         except Exception as exc:
-            self._record_failure(f"{type(exc).__name__}: {exc}", cache_key)
+            self._note_failure(f"{type(exc).__name__}: {exc}", cache_key)
             raise
 
         elapsed_ms = (clock.monotonic() - start_mono) * 1000.0
@@ -639,6 +660,7 @@ class BaseCollector(ABC, Generic[T]):
         if not self.budget.try_spend(weight, now):
             raise BudgetExhaustedError(f"{self.provider_id}: a request of weight {weight:g} does not fit in the budget")
         self.usage.add(now, weight)
+        self.requests_total += 1
 
     def call_weight(self, params: Mapping[str, str]) -> float:
         """Weight of one upstream request in the quota of the provider: 1.0 unless the provider weights its calls."""

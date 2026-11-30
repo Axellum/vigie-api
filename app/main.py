@@ -174,6 +174,7 @@ from app.models.places import WatchedPoint, WatchedPointUpsertRequest
 from app.models.pollen_index import PollenIndexResponse
 from app.models.pollens import PollensResponse
 from app.models.prealert import PrealertResponse
+from app.models.provider_history import ProviderHistoryResponse, ProviderMonthResponse
 from app.models.radar import RadarFrance, RadarNowcastFrance
 from app.models.rain_field import RainFieldMap
 from app.models.rain_observed import ObservedRainMap
@@ -184,6 +185,7 @@ from app.models.schemas import (
     POINTS_HOURS_DEFAULT,
     POINTS_MAX,
     CAPFeedResponse,
+    CircuitState,
     DeviceType,
     GeoJSONFeatureCollection,
     HazardCategory,
@@ -416,6 +418,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     await aggregator.towns_weather.restore()  # the weather of the towns read before the restart (ADR 0052)
     if scheduler_enabled():
         scheduler.start()
+    aggregator.provider_history.start()  # the hourly history of each source, written every 5 minutes (ADR 0069)
     aggregator.fires.warm_up()  # the first read of the fires (unless the instance turned FIRMS off) starts now, not at the first visitor
     if prealert_pilot is not None:
         prealert_pilot.start()
@@ -423,6 +426,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         yield
     finally:
         await scheduler.stop()
+        await aggregator.provider_history.stop()  # writes what was counted since the last write
         if prealert_pilot is not None:
             await prealert_pilot.stop()
         await aggregator.aclose()
@@ -501,6 +505,27 @@ def self_hosted_totals(providers: list[ProviderHealth]) -> Optional[dict[str, An
     }
 
 
+# The sources of France that are not named ``meteofrance_*``: the providers of ``providers_summary.france_circuits_open``.
+FRENCH_SOURCES = frozenset(
+    {
+        "vigicrues_flow",
+        "vigieau",
+        "hubeau_hydrometry",
+        "hubeau_piezometry",
+        "georisques",
+        "atmo_pollen",
+        "madininair_sargassum",
+        "shom_refmar",
+        "candhis_tr",
+    }
+)
+
+
+def french_source(provider_id: str) -> bool:
+    """Whether a provider is a source of France (Météo-France, and the French public services of ``FRENCH_SOURCES``)."""
+    return provider_id.startswith("meteofrance") or provider_id in FRENCH_SOURCES
+
+
 @app.get("/v1/health", tags=["Monitoring"])
 async def get_health() -> dict[str, Any]:
     """Return the global health, the SQLite mode, the scheduler and the collector summary."""
@@ -522,6 +547,7 @@ async def get_health() -> dict[str, Any]:
         "active_scenario": aggregator.active_scenario.value,
         "scheduler": scheduler.get_status(),
         "vigilance_archive": aggregator.vigilance_archive.health(),
+        "provider_history": aggregator.provider_history.health(),
         "surf_forecast_archive": aggregator.surf_archive.health(),
         "events_cache": aggregator.events_answers.stats(),
         "towns_weather": aggregator.towns_weather.status(),
@@ -533,6 +559,12 @@ async def get_health() -> dict[str, Any]:
             "healthy": healthy_count,
             "weather_fallback_active": aggregator.last_weather_fallback_used,
             "self_hosted_open_meteo": self_hosted_totals(providers),
+            # The sources whose circuit breaker is open now (they failed several times in a row), and those of France alone:
+            # an empty list is what a monitor checks (``len(...) == 0``).
+            "circuits_open": sorted(p.provider_id for p in providers if p.circuit_state == CircuitState.OPEN),
+            "france_circuits_open": sorted(
+                p.provider_id for p in providers if p.circuit_state == CircuitState.OPEN and french_source(p.provider_id)
+            ),
         },
         "providers": [p.model_dump() for p in providers],
     }
@@ -555,6 +587,47 @@ async def get_health_live() -> dict[str, str]:
 async def get_providers() -> list[ProviderHealth]:
     """Return the circuit breaker and TTL cache state of each provider, and its calls, weight and quota over 24 hours."""
     return aggregator.get_providers_health()
+
+
+@app.get(
+    "/v1/providers/month",
+    response_model=ProviderMonthResponse,
+    tags=["Monitoring"],
+    description=(
+        "Every source over one UTC month, as this instance counted it (ADR 0069): its reads, failures, outages (the circuit breaker "
+        "opening after a success), the hours in which it failed and in which every read failed, its requests, and its last error. "
+        "`hours_observed` says how many hours of the month the instance ran and counted: a gap is a restart, not an outage of a "
+        "source. The current month by default, up to the end of the current hour; the counts are written every 5 minutes."
+    ),
+)
+async def get_providers_month(
+    month: Optional[str] = Query(
+        default=None, pattern=r"^\d{4}-(0[1-9]|1[0-2])$", description="The month, `YYYY-MM` (UTC); the current one by default"
+    ),
+) -> ProviderMonthResponse:
+    """The totals of every source over a month."""
+    return await aggregator.provider_history.month(month)
+
+
+@app.get(
+    "/v1/providers/{provider_id}/history",
+    response_model=ProviderHistoryResponse,
+    tags=["Monitoring"],
+    description=(
+        "What one source did, hour by hour, as this instance counted it (ADR 0069): reads, failures, outages, requests, and the "
+        "last error of each hour (secrets removed). An hour without a row: the source was not read, or the instance did not run. "
+        "404 for a source this instance does not have and never counted."
+    ),
+)
+async def get_provider_history(
+    provider_id: str = FastAPIPath(..., pattern=r"^[a-z0-9_]{1,64}$", description="A `provider_id` of `GET /v1/providers`"),
+    hours: int = Query(default=48, ge=1, le=744, description="How many hours, the current one included (744: 31 days)"),
+) -> ProviderHistoryResponse:
+    """The hours of one source."""
+    answer = await aggregator.provider_history.hours(provider_id, hours)
+    if answer is None:
+        raise HTTPException(status_code=404, detail=f"No source {provider_id!r} on this instance")
+    return answer
 
 
 @app.get("/v1/scheduler/status", tags=["Monitoring"])
