@@ -345,6 +345,41 @@ def test_marine_parser_raises_without_any_value() -> None:
         OpenMeteoMarineCollector.parse_response({"current": {"wave_height": None, "sea_surface_temperature": None}})
 
 
+async def test_an_inland_point_is_no_sea_not_a_failure_and_the_coast_still_gets_its_sea() -> None:
+    from app.collectors.marine import NO_SEA_TTL_S
+
+    asked: list[tuple[str, str]] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        lat, lon = request.url.params["latitude"], request.url.params["longitude"]
+        asked.append((lat, lon))
+        if float(lon) > 0:  # east of Greenwich: inland in this test
+            return httpx.Response(200, json={"current": {"time": "2026-11-30T07:00", "interval": 900, "wave_height": None}})
+        return httpx.Response(200, json=samples.marine_payload())
+
+    collector = OpenMeteoMarineCollector(http_client=Provider(answer=answer).client(), grid_deg=0.1)
+    inland = [(48.85, 2.35), (45.76, 4.84), (43.6, 1.44), (47.32, 5.04), (44.84, 0.58)]
+    for lat, lon in inland:  # more than the three failures that used to open the circuit
+        assert await collector.fetch_marine(lat, lon) is None
+    assert collector.consecutive_failures == 0 and collector.circuit_state.value == "CLOSED" and collector.last_error is None
+    coast = await collector.fetch_marine(45.5, -2.0)
+    assert coast is not None and coast.wave_height_m == 4.2
+    before = len(asked)
+    assert await collector.fetch_marine(48.85, 2.35) is None  # the inland answer is kept: not asked again
+    assert len(asked) == before
+    assert NO_SEA_TTL_S >= 3600
+
+
+async def test_a_real_failure_of_the_marine_provider_still_counts() -> None:
+    from app.collectors.base import CollectorUnavailableError
+
+    collector = OpenMeteoMarineCollector(http_client=Provider(answer=lambda request: httpx.Response(500)).client(), grid_deg=0.1)
+    for lat in (45.5, 45.6, 45.7):
+        with pytest.raises(CollectorUnavailableError):
+            await collector.fetch_marine(lat, -2.0)
+    assert collector.consecutive_failures >= 3 and collector.circuit_state.value == "OPEN"
+
+
 def test_marine_parser_reads_the_sea_temperature_to_the_tenth_and_credits_its_source() -> None:
     parsed = OpenMeteoMarineCollector.parse_response(samples.marine_with_sea_temperature())
     assert parsed.sea_surface_temperature_c == 16.8
