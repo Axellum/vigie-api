@@ -82,6 +82,7 @@ from app.collectors.georisques import GeorisquesCollector
 from app.collectors.grid import DEFAULT_RAIN_NOWCAST_GRID_DEG, grid_step_from_env, snap_to_grid
 from app.collectors.health import ECDCHealthCollector
 from app.collectors.hubeau import HubEauHydrometryCollector, HubEauPiezometryCollector
+from app.collectors.knmi import KNMICollector, knmi_key_from_env
 from app.collectors.madininair_sargassum import MadininairSargassumCollector
 from app.collectors.map_image_store import MapImageStore, map_images_dir_from_env
 from app.collectors.marine import OpenMeteoMarineCollector
@@ -435,6 +436,7 @@ class AggregatorService:
         dwd: Optional[DWDCollector] = None,
         eccc: Optional[ECCCCollector] = None,
         metservice: Optional[MetServiceCollector] = None,
+        knmi: Optional[KNMICollector] = None,
         meteofrance: Optional[MeteoFranceVigilanceCollector] = None,
         meteofrance_overseas_vigilance: Optional[MeteoFranceOverseasVigilanceCollector] = None,
         meteofrance_obs: Optional[MeteoFranceObsCollector] = None,
@@ -540,6 +542,12 @@ class AggregatorService:
         self.dwd = dwd or DWDCollector()
         self.eccc = eccc or ECCCCollector()
         self.metservice = metservice or MetServiceCollector()
+        # The warnings of KNMI need a key of its data platform: with no ``VIGIE_KNMI_API_KEY`` there is no collector, MeteoAlarm
+        # answers for the Netherlands and ``GET /v1/health`` lists the source as disabled.
+        knmi_key = knmi_key_from_env()
+        if knmi is None and knmi_key is not None:
+            knmi = KNMICollector(knmi_key)
+        self.knmi = knmi
         # Météo-France's own vigilance API (DPVigilance v1) needs an API key: without ``VIGIE_METEOFRANCE_API_KEY`` there is no
         # collector and ``MeteoAlarm`` continues to answer for France.
         mf_key, mf_problem = meteofrance_key_from_env()
@@ -839,6 +847,7 @@ class AggregatorService:
             dwd=self.dwd,
             eccc=self.eccc,
             metservice=self.metservice if self.metservice_enabled else None,
+            knmi=self.knmi,
             meteofrance=self.meteofrance,
             meteofrance_overseas=self.meteofrance_overseas_vigilance,
             vigicrues=self.vigicrues,
@@ -1011,6 +1020,8 @@ class AggregatorService:
             collectors.append(self.firms)
         if self.candhis is not None:
             collectors.append(self.candhis)
+        if self.knmi is not None:
+            collectors.append(self.knmi)
         collectors.append(self.ndbc)
         if self.meteofrance is not None:
             collectors.append(self.meteofrance)
@@ -1097,6 +1108,15 @@ class AggregatorService:
                     "name": "CANDHIS wave buoys (Cerema)",
                     "domain": "marine",
                     "reason": self.candhis_off_reason,
+                }
+            )
+        if self.knmi is None:
+            off.append(
+                {
+                    "provider_id": "knmi_warnings",
+                    "name": "KNMI public weather warnings",
+                    "domain": "warnings",
+                    "reason": "no KNMI key: set VIGIE_KNMI_API_KEY (a key of the Open Data API of the KNMI Data Platform); MeteoAlarm answers for the Netherlands",
                 }
             )
         if self.meteofrance is None:

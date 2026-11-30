@@ -1,0 +1,1 @@
+- The warnings of the Netherlands come from KNMI itself (its public weather warnings and the wind warnings of its coastal districts, CC BY 4.0, with polygons and the Dutch and English texts) when the instance has a key of the KNMI Data Platform (`VIGIE_KNMI_API_KEY`); MeteoAlarm stands in when KNMI gives no answer, and answers as before without a key.

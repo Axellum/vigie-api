@@ -10,7 +10,7 @@ from __future__ import annotations
 import gzip
 import json
 from collections.abc import Callable
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Optional
 
@@ -160,6 +160,7 @@ def swpc_answer(request: httpx.Request) -> httpx.Response:
 SURF_FIXTURES = Path(__file__).resolve().parent / "fixtures" / "surf"
 REFMAR_FIXTURES = Path(__file__).resolve().parent / "fixtures" / "refmar"
 CANDHIS_FIXTURES = Path(__file__).resolve().parent / "fixtures" / "candhis"
+KNMI_FIXTURES = Path(__file__).resolve().parent / "fixtures" / "knmi"
 NDBC_FIXTURES = Path(__file__).resolve().parent / "fixtures" / "ndbc"
 CANDHIS_KEY = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"  # made up, in the shape of a key (low entropy on purpose: the secret scan reads a key-like literal as a leak)
 
@@ -354,6 +355,7 @@ def firms_as_an_instance_with_no_key(monkeypatch: pytest.MonkeyPatch) -> None:
     floor of rows is the recording's, not the real file's (the tests that want the real one say so)."""
     monkeypatch.delenv("VIGIE_FIRMS_MAP_KEY", raising=False)
     monkeypatch.delenv("VIGIE_CANDHIS_API_KEY", raising=False)  # CANDHIS needs one: the check says "skipped" without it
+    monkeypatch.delenv("VIGIE_KNMI_API_KEY", raising=False)  # so do KNMI's warnings
     monkeypatch.delenv("VIGIE_METEOFRANCE_API_KEY", raising=False)  # so does Météo-France's AROME lightning
     monkeypatch.setenv("VIGIE_ENABLE_FIRMS", "1")
     monkeypatch.setattr(tool, "FIRMS_MIN_ROWS", 200)
@@ -365,12 +367,14 @@ def test_there_is_a_check_for_each_collector() -> None:
     # NASA FIRMS has a check although the application of the tests has no collector for it (it is turned off there): the check says "skipped" then.
     # ECMWF open data is the pre-alert pilot (ADR 0011), not a collector of the aggregator: it has its check too.
     # CANDHIS needs a key: the application of the tests has none, so no collector (the check says "skipped" without a key).
+    # So do KNMI's warnings.
     # So does Météo-France's AROME lightning (ADR 0055).
     # Smartraveller is off unless VIGIE_ENABLE_SMARTRAVELLER turns it on: its check stays, to see when it answers again.
     assert set(tool.CHECKS) == {c.provider_id for c in aggregator.get_all_collectors()} | {
         "nasa_firms",
         "ecmwf_opendata",
         "candhis_tr",
+        "knmi_warnings",
         "meteofrance_lightning",
         "travel_au",
     }
@@ -382,7 +386,8 @@ async def test_every_source_passes_when_nothing_changed() -> None:
     # MetService's feed was empty the day it was recorded: a valid answer, not yet a proof that its items are read.
     # FIRMS needs no key: its static file is read like any other source (the weekly workflow has none).
     # CANDHIS needs a key that the weekly workflow has not: nothing is asked, and that never fails the run.
-    assert {k for k, v in results.items() if v.outcome != "ok"} == {"metservice_cap", "candhis_tr", "meteofrance_lightning"}
+    assert {k for k, v in results.items() if v.outcome != "ok"} == {"metservice_cap", "candhis_tr", "knmi_warnings", "meteofrance_lightning"}
+    assert results["knmi_warnings"].outcome == "skipped" and "VIGIE_KNMI_API_KEY" in results["knmi_warnings"].detail
     assert results["metservice_cap"].outcome == "empty"
     assert results["candhis_tr"].outcome == "skipped" and "VIGIE_CANDHIS_API_KEY" in results["candhis_tr"].detail
     assert results["meteofrance_lightning"].outcome == "skipped" and "VIGIE_METEOFRANCE_API_KEY" in results["meteofrance_lightning"].detail
@@ -410,6 +415,43 @@ async def test_candhis_is_read_with_its_key_and_a_changed_format_is_a_failure(mo
     assert refused.outcome == "FAIL" and "401" in refused.detail and CANDHIS_KEY not in refused.detail
     busy = (await run({"candhis.cerema.fr": lambda r: httpx.Response(429, json={"success": False})}, only=["candhis_tr"]))["candhis_tr"]
     assert busy.outcome == "unreachable"  # the quota of the day is reached: nothing to say about the format
+
+
+@pytest.mark.asyncio
+async def test_knmi_is_read_with_its_key_and_a_snapshot_without_heartbeat_is_a_failure(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The listings and the download addresses are SYNTHETIC (see tests/test_knmi.py); the snapshots are KNMI's, their time moved."""
+    monkeypatch.setenv("VIGIE_KNMI_API_KEY", CANDHIS_KEY)  # a made-up key of the same shape
+    snapshot = json.loads((KNMI_FIXTURES / "public_warnings_2026-11-29T234246359987Z.json").read_text(encoding="utf-8"))
+    maritime = json.loads((KNMI_FIXTURES / "warnings_2026-11-30T111921301444Z.json").read_text(encoding="utf-8"))
+    seen: list[httpx.Request] = []
+
+    def platform(generated: str, maritime_generated: str) -> Callable[[httpx.Request], httpx.Response]:
+        def answer(request: httpx.Request) -> httpx.Response:
+            seen.append(request)
+            if request.url.host == "download.knmi.example" and request.url.path == "/m.json":
+                return httpx.Response(200, json={**maritime, "metadata": {**maritime["metadata"], "generated": maritime_generated}})
+            if request.url.host == "download.knmi.example":
+                return httpx.Response(200, json={**snapshot, "metadata": {**snapshot["metadata"], "generated_at": generated}})
+            at_sea = "/maritime-warnings/" in request.url.path
+            if request.url.path.endswith("/url"):
+                return httpx.Response(200, json={"temporaryDownloadUrl": f"https://download.knmi.example/{'m' if at_sea else 'x'}.json"})
+            name = "warnings_2026-11-30T111921301444Z.json" if at_sea else "public_warnings_2026-11-29T234246359987Z.json"
+            return httpx.Response(200, json={"files": [{"filename": name}]})
+
+        return answer
+
+    now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    hosts = ("api.dataplatform.knmi.nl", "download.knmi.example")
+    ok = (await run({host: platform(now, now) for host in hosts}, only=["knmi_warnings"]))["knmi_warnings"]
+    assert ok.outcome == "ok" and ok.detail.startswith("10 warnings in force") and "4 of the North Sea" in ok.detail
+    assert CANDHIS_KEY not in ok.detail
+    assert [r.headers.get("Authorization") for r in seen] == [CANDHIS_KEY, CANDHIS_KEY, None, CANDHIS_KEY, CANDHIS_KEY, None]
+    old = (await run({host: platform("2026-11-01T05:30:00Z", now) for host in hosts}, only=["knmi_warnings"]))["knmi_warnings"]
+    assert old.outcome == "FAIL" and "no heartbeat" in old.detail and "public_warnings" in old.detail
+    old_sea = (await run({host: platform(now, "2026-11-01T08:30:00Z") for host in hosts}, only=["knmi_warnings"]))["knmi_warnings"]
+    assert old_sea.outcome == "FAIL" and "no heartbeat" in old_sea.detail and "(warnings_" in old_sea.detail
+    refused = (await run({"api.dataplatform.knmi.nl": lambda r: httpx.Response(403)}, only=["knmi_warnings"]))["knmi_warnings"]
+    assert refused.outcome == "FAIL" and "403" in refused.detail and CANDHIS_KEY not in refused.detail
 
 
 @pytest.mark.asyncio

@@ -224,6 +224,19 @@ COMMERCIAL_USE: dict[str, CommercialUse] = {
             "2026-11-30",
         ),
         CommercialUse(
+            "knmi_warnings",
+            "allowed",
+            "The datasets KNMI-public-weather-warnings and maritime-warnings are under CC BY 4.0. The fair use policy of the KNMI Data "
+            "Platform: \"The data is free to use, also commercially, but not without conditions\": KNMI credited, derived data said to be "
+            "ours, no endorsement suggested; the key stays on the server.",
+            (
+                "https://dataplatform.knmi.nl/dataset/knmi-public-weather-warnings-1-0",
+                "https://dataplatform.knmi.nl/dataset/maritime-warnings-1-0",
+                "https://developer.dataplatform.knmi.nl/fair-use",
+            ),
+            "2026-11-30",
+        ),
+        CommercialUse(
             "metservice_alerts",
             "not_verified",
             "The feed says CC BY 4.0; the website terms it links to allow personal use only.",

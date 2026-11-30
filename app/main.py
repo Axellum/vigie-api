@@ -2908,7 +2908,7 @@ async def get_families() -> FamiliesResponse:
     return FamiliesResponse(families=list(FAMILIES), world_min_impact=WORLD_MIN_IMPACT, note=FAMILIES_NOTE)
 
 
-ARCHIVE_SOURCE_PATTERN = r"^(meteoalarm|noaa_nws|dwd|eccc|metservice|vigicrues|tsunami|swic(:[A-Za-z0-9_.-]{1,64})?)$"
+ARCHIVE_SOURCE_PATTERN = r"^(meteoalarm|noaa_nws|dwd|eccc|metservice|knmi|vigicrues|tsunami|swic(:[A-Za-z0-9_.-]{1,64})?)$"
 
 
 @app.get(
@@ -2933,7 +2933,7 @@ async def get_vigilance_archive(
         default=None, min_length=2, max_length=120, description="A code of the area (`NUTS3:FR101`, `FR101`, `EMMA_ID:FR075`) or a part of its name"
     ),
     source: Optional[str] = Query(
-        default=None, pattern=ARCHIVE_SOURCE_PATTERN, description="The source: `meteoalarm`, `dwd`, `eccc`, `metservice`, `noaa_nws`, `vigicrues`, `tsunami`, `swic` or `swic:<service>`"
+        default=None, pattern=ARCHIVE_SOURCE_PATTERN, description="The source: `meteoalarm`, `dwd`, `eccc`, `metservice`, `knmi`, `noaa_nws`, `vigicrues`, `tsunami`, `swic` or `swic:<service>`"
     ),
     phenomenon: Optional[VigilancePhenomenon] = Query(default=None, description="The phenomenon (the API's own, `derived`)"),
     level: Optional[SeverityLevel] = Query(default=None, description="Exactly this level (the API's own, `derived`)"),

@@ -84,6 +84,7 @@ from app.collectors.fmi_stations import FmiStationsCollector  # noqa: E402
 from app.collectors.georisques import GeorisquesCollector  # noqa: E402
 from app.collectors.geosphere_stations import GeoSphereTawesCollector  # noqa: E402
 from app.collectors.hubeau import HubEauHydrometryCollector, HubEauPiezometryCollector  # noqa: E402
+from app.collectors.knmi import KNMICollector, knmi_key_from_env  # noqa: E402
 from app.collectors.madininair_sargassum import MadininairSargassumCollector  # noqa: E402
 from app.collectors.marine import OpenMeteoMarineCollector  # noqa: E402
 from app.collectors.meteoalarm import (  # noqa: E402
@@ -127,6 +128,7 @@ from app.collectors.vigicrues import SIGNAL_URL as VIGICRUES_SIGNAL_URL  # noqa:
 from app.collectors.vigicrues import VigicruesCollector  # noqa: E402
 from app.collectors.vigieau import VigiEauCollector  # noqa: E402
 from app.collectors.weather import MetNorwayCollector, OpenMeteoCollector, RainViewerCollector  # noqa: E402
+from app.models.vigilance import VigilancePhenomenon  # noqa: E402
 from app.services.geoindex import default_countries, default_geometries, localization_of  # noqa: E402
 
 # Fixed points: Paris for the land sources, the Bay of Biscay for the sea.
@@ -529,6 +531,8 @@ VIGICRUES_IMAGE_AFTER_S = 1800
 
 # The kinds of ECCC alert that carry a colour (a statement or an ended alert does not).
 ECCC_COLOURED_KINDS = {"warning", "advisory", "watch"}
+# A KNMI snapshot older than this means the daily heartbeat (05:30 UTC) did not come.
+KNMI_MAX_AGE_H = 30
 
 
 async def check_dwd(client: httpx.AsyncClient) -> Result:
@@ -591,6 +595,42 @@ async def check_eccc(client: httpx.AsyncClient) -> Result:
     if without_polygon:
         return Result("eccc_alerts", "FAIL", f"{len(without_polygon)} alerts without a polygon")
     return Result("eccc_alerts", "ok", f"{len(alerts.vigilances)} of {len(features)} alerts read, all with a polygon")
+
+
+async def check_knmi(client: httpx.AsyncClient) -> Result:
+    """KNMI public weather warnings and maritime warnings: the newest snapshot of each dataset, listed, downloaded and read (six
+    requests). The API needs a key: without ``VIGIE_KNMI_API_KEY`` nothing is asked. A snapshot of each is published at least once a
+    day (the heartbeats at 05:30 and about 08:30 UTC): one older than 30 hours means the dataset stopped, as the predecessor of the
+    public one did."""
+    key = knmi_key_from_env()
+    if key is None:
+        return Result("knmi_warnings", "skipped", "no VIGIE_KNMI_API_KEY on this machine: nothing was asked")
+    try:
+        snapshot = (await KNMICollector(key)._collect(client)).value
+    except httpx.HTTPStatusError as err_http:
+        if err_http.response.status_code in (401, 403):  # a key that stopped working is the owner's to know
+            return Result("knmi_warnings", "FAIL", f"HTTP {err_http.response.status_code}: the Open Data API does not accept the key any more")
+        raise
+    ages: list[float] = []
+    for file, generated in ((snapshot.file, snapshot.generated_utc), (snapshot.maritime_file, snapshot.maritime_generated_utc)):
+        if generated is None:
+            return Result("knmi_warnings", "FAIL", f"the snapshot {file} has no time of generation")
+        ages.append((datetime.now(timezone.utc).timestamp() - generated) / 3600)
+        if ages[-1] > KNMI_MAX_AGE_H:
+            return Result("knmi_warnings", "FAIL", f"the newest snapshot ({file}) is {ages[-1]:.0f} hours old: no heartbeat")
+    if snapshot.skipped:
+        return Result(
+            "knmi_warnings", "FAIL", f"{snapshot.skipped} warning parts or maritime warnings of {snapshot.file} and {snapshot.maritime_file} could not be read"
+        )
+    unknown = sorted({v.phenomenon_original or "" for v in snapshot.vigilances if v.level is None or v.phenomenon is VigilancePhenomenon.OTHER})
+    if unknown:
+        return Result("knmi_warnings", "FAIL", f"a colour or a phenomenon no table covers (app/collectors/knmi.py): {unknown}")
+    return Result(
+        "knmi_warnings",
+        "ok",
+        f"{len(snapshot.vigilances)} warnings in force, {snapshot.outlooks} early indications, {snapshot.open_sea} of the North Sea not "
+        f"served, snapshots {ages[0]:.1f} and {ages[1]:.1f} hours old",
+    )
 
 
 async def check_metservice(client: httpx.AsyncClient) -> Result:
@@ -1171,6 +1211,7 @@ CHECKS: dict[str, Check] = {
     "dwd_cap": check_dwd,
     "eccc_alerts": check_eccc,
     "metservice_cap": check_metservice,
+    "knmi_warnings": check_knmi,
     "vigicrues_flow": check_vigicrues,
     "vigieau": check_vigieau,
     "slf_avalanche": check_slf_avalanche,

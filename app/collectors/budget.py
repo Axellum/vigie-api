@@ -104,6 +104,10 @@ QUOTAS: dict[str, Quota] = {
     # GOV.UK Content API (the FCDO's travel advice): "There is a maximum limit of 10 requests per second per client"
     # (https://content-api.publishing.service.gov.uk/, read 2026-10-28). The pages are read one after the other, 0.2 s apart.
     "travel_gb": Quota("gov-uk-content-api", (Limit(1, 10),), "https://content-api.publishing.service.gov.uk/"),
+    # The registered key of the KNMI Open Data API: 1,000 requests an hour (and 200 a second), read on 2026-11-30. The quota is
+    # the key's: every dataset read with the same key shares it (``knmi-open-data``). The warnings read two datasets: at most
+    # 12 listings an hour, plus 2 requests per new file.
+    "knmi_warnings": Quota("knmi-open-data", (Limit(3600, 1_000),), "https://developer.dataplatform.knmi.nl/open-data-api"),
     # CANDHIS (Cerema): "150 requêtes par jour et 12 mois de données par requête maxi", in the e-mail of the Candhis team that came with
     # the key (2026-11-09). The guide (https://candhis.cerema.fr/doc/04_Candhis_API_v1_Utilisateur.pdf, read 2026-11-09) states no number: it
     # only says that a 429 answers once the daily quota is reached. This API sends at most 72 a day (three kinds, once an hour).
