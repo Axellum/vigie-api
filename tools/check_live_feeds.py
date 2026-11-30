@@ -116,8 +116,8 @@ from app.collectors.station_networks import StationNetworkCollector  # noqa: E40
 from app.collectors.surf import SurfForecastCollector  # noqa: E402
 from app.collectors.swic import MAX_INDEX_BYTES, MAX_OWN_FEED_BYTES, SwicCollector  # noqa: E402
 from app.collectors.swic_registry import SwicRegistryCollector, bundled_registry  # noqa: E402
-from app.collectors.swic_terms import TERMS as WMO_TERMS  # noqa: E402
 from app.collectors.swic_terms import OWN_FEEDS, is_eligible, terms_of, with_own_feed  # noqa: E402
+from app.collectors.swic_terms import TERMS as WMO_TERMS  # noqa: E402
 from app.collectors.tsunami import TsunamiCollector, parse_message  # noqa: E402
 from app.collectors.vigicrues import SIGNAL_URL as VIGICRUES_SIGNAL_URL  # noqa: E402
 from app.collectors.vigicrues import VigicruesCollector  # noqa: E402

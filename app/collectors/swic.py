@@ -71,7 +71,7 @@ MAX_SOURCE_TTL_S = 1800  # ... up to half an hour
 MIRROR_URL = "https://severeweather.wmo.int/v2/cap-alerts/{source_id}/rss.xml"
 HUB_BUCKET_HOSTS = ("cap-sources.s3.amazonaws.com", "alert-feed-worldweather-org.s3.amazonaws.com")
 MAX_INDEX_BYTES = 2_000_000
-# An own feed of ``OWN_FEEDS`` may carry its CAP documents inside (Finland's Atom: 2.1 MB for 13 entries on 2026-11-30, 772 KB with gzip).
+# An own feed of ``OWN_FEEDS`` may carry its CAP documents inside (Finland's Atom: 2.35 MB for 13 entries on 2026-11-30, 772 KB with gzip).
 MAX_OWN_FEED_BYTES = 16_000_000
 MAX_DOCUMENT_BYTES = 1_000_000
 MAX_INDEX_ITEMS = 1_500
