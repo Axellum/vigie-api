@@ -1596,10 +1596,10 @@ STATION_WIND_CACHE = "public, max-age=180"  # a new package every 6 minutes
         "wind first, at most `limit`. France and its overseas territories: Météo-France's 6-minute package "
         "(`DPPaquetObs/v2/paquet/stations/infrahoraire-6m`, Licence Ouverte 2.0; names and altitudes from `POSTES_MF.csv`), which needs "
         "a key (`VIGIE_METEOFRANCE_OBS_API_KEY` or `VIGIE_METEOFRANCE_API_KEY`). Other countries (ADR 0065): the 10-minute networks of "
-        "their national services, no key, chosen with `VIGIE_STATION_NETWORKS` (all by default): Switzerland (MeteoSwiss SwissMetNet, "
+        "their national services, chosen with `VIGIE_STATION_NETWORKS` (all by default): Switzerland (MeteoSwiss SwissMetNet, "
         "CC BY 4.0), Germany (the DWD's station reports, CC BY 4.0), Austria (GeoSphere Austria TAWES, CC BY 4.0), Denmark, "
         "Greenland and the Faroe Islands (DMI, CC BY 4.0), Finland (FMI, CC BY 4.0), Canada (ECCC's SWOB observations, ECCC Data "
-        "Servers End-use Licence). Each network is read at most once each time it publishes, for every client; `networks` says how each answered and "
+        "Servers End-use Licence), the Netherlands (KNMI, CC BY 4.0, with a key: `VIGIE_KNMI_API_KEY`). Each network is read at most once each time it publishes, for every client; `networks` says how each answered and "
         "`attribution` credits those with a station in the answer. **Not for safety.**"
     ),
 )

@@ -5,6 +5,7 @@ pydantic>=2.6.0
 shapely>=2.0.0
 astronomy-engine>=2.1.19
 numpy>=1.26
+h5py>=3.10
 eccodes>=2.50
 eccodeslib>=2.50; sys_platform != 'win32'
 pytest>=8.0.0

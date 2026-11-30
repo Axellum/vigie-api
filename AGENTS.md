@@ -50,8 +50,10 @@ owner (no `&&`).
    the `Authorization` header, redacted in every error: `tests/test_candhis.py`; without it the source is off and says so); no other provider needs one.
    NASA FIRMS accepts an optional one (`VIGIE_FIRMS_MAP_KEY`, read from the environment; it is in the URL of
    every area API request, so it is redacted in every error, `last_error` and log line: `tests/test_firms_secret.py`, never print it).
-   KNMI's warnings accept an optional one too (`VIGIE_KNMI_API_KEY`, sent in the `Authorization` header to the Open Data API only, never to
-   the download address it gives, redacted in every error: `tests/test_knmi.py`; without it MeteoAlarm answers for the Netherlands). Contact data (`VIGIE_CONTACT`) and
+   KNMI's warnings and stations accept an optional one too (`VIGIE_KNMI_API_KEY`, sent in the `Authorization` header to the Open Data API only,
+   never to the download address it gives, redacted in every error, and that signed address is never in an error nor in a log line:
+   `tests/test_knmi.py`, `tests/test_knmi_stations.py`; without it MeteoAlarm answers for the Netherlands and the Dutch stations are off).
+   Contact data (`VIGIE_CONTACT`) and
    the CAP sender are environment variables. Do not write a private repository URL or an invented
    address into code or into data sent to third parties.
 7. **Respect the providers' terms** ([`SOURCES.md`](SOURCES.md) lists them; how each source is used is in

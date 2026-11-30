@@ -444,6 +444,13 @@ CREDITS: dict[str, Credit] = {
             "provider",
         ),
         Credit(
+            "knmi_stations",
+            "KNMI (Royal Netherlands Meteorological Institute), 10-minute in-situ observations",
+            "Source: KNMI, 10-minute in-situ meteorological observations of the stations of the Netherlands and the Caribbean "
+            "Netherlands (https://dataplatform.knmi.nl, CC BY 4.0), latest values; the age of each observation is calculated by Vigie",
+            "ours",
+        ),
+        Credit(
             "meteofrance_buoys",
             "Météo-France (DPObs), latest records of the moored buoys",
             "Source: Météo-France, observations des bouées (https://portail-api.meteofrance.fr/web/fr/api/DonneesPubliquesObservation), "

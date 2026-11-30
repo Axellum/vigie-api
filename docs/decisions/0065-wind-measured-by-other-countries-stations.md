@@ -64,6 +64,7 @@ key, as before.
 | Austria | `geosphere_tawes` | The latest values of every active TAWES station in one request of GeoSphere's Data Hub API, the list of the stations once a day | At most 145 a day (the API allows 240 an hour) | CC BY 4.0 |
 | Denmark | `dmi_stations` | The `latest-10-minutes` observations of DMI's metObs API, one request for each of the mean wind, the gust and the direction (Denmark, Greenland, the Faroe Islands); the list of the stations valid now once a day | About 433 a day | CC BY 4.0 |
 | Finland | `fmi_stations` | One coverage of FMI's open data WFS with the 10-minute wind of every station of Finland | At most 144 a day (the service allows 20,000) | CC BY 4.0 |
+| Netherlands | `knmi_stations` | The newest 10-minute file (NetCDF-4) of KNMI's Open Data API, which needs a key (`VIGIE_KNMI_API_KEY`; without it the network is off and says so) | About 432 a day: the name, the address and the file every 10 minutes (a registered key has 1,000 an hour) | CC BY 4.0 |
 | Canada | `eccc_swob` | The SWOB records of one instant (the last `xx:x0`) of the MSC GeoMet OGC API, only the properties read | At most 144 a day | ECCC Data Servers End-use Licence, "Data Source: Environment and Climate Change Canada" |
 
 Each network added later adds its row here, its collector, its credit, its line of `app/commercial.py` with the address of the

@@ -80,6 +80,11 @@ QUOTAS: dict[str, Quota] = {
     "eccc_alerts": Quota("eccc-msc", (Limit(DAY_S, 86_400),), "https://eccc-msc.github.io/open-data/usage-policy/readme_en/"),
     # The same policy and the same counter for the SWOB observations of the stations (ADR 0065): one request every 10 minutes.
     "eccc_swob": Quota("eccc-msc", (Limit(DAY_S, 86_400),), "https://eccc-msc.github.io/open-data/usage-policy/readme_en/"),
+    # KNMI's Open Data API: a registered key has "1000 requests/hour" (https://developer.dataplatform.knmi.nl/open-data-api, read
+    # 2026-11-30; the API answered x-ratelimit-limit 1000 the same day). This API asks the newest file, its address and the file
+    # (on KNMI's storage, counted all the same) every 10 minutes: 18 an hour. One counter with the warnings (``knmi_warnings``
+    # below): the quota is the key's.
+    "knmi_stations": Quota("knmi-open-data", (Limit(3600, 1_000),), "https://developer.dataplatform.knmi.nl/open-data-api"),
     # The national services of the WMO registry publish no quota, and neither does the WMO: this is a ceiling of our own, not a
     # published limit, against a loop or an instance that follows the whole world. The worst case measured by the simulation
     # (every country of the registry followed all day, tests/test_swic_sobriety.py) is about 37,000 requests: the ceiling is 50,000.

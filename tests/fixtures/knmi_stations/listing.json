@@ -1,0 +1,15 @@
+{
+ "isTruncated": true,
+ "resultCount": 1,
+ "files": [
+  {
+   "filename": "KMDS__OPER_P___10M_OBS_L2_202611301110.nc",
+   "size": 156247,
+   "created": "2026-11-30T11:13:42+00:00",
+   "lastModified": "2026-11-30T11:14:10+00:00"
+  }
+ ],
+ "maxResults": 1,
+ "startAfterFilename": "",
+ "nextPageToken": "page-token-removed"
+}
