@@ -391,6 +391,28 @@ COMMERCIAL_USE: dict[str, CommercialUse] = {
             "2026-11-18",
         ),
         CommercialUse(
+            "eumetnet_opera_radar",
+            "allowed",
+            "CC BY 4.0: the Open Radar Data documentation says EUMETNET holds the rights of the OPERA composites and 'has decided to "
+            "distribute these products under the CC BY 4.0 license', and each file says CC BY 4.0. Read anonymously through MeteoGate's "
+            "API, which the same documentation calls not recommended for permanent use without a key; MeteoGate's own terms of service "
+            "were not read. A written confirmation of the commercial use is still to be asked of EUMETNET.",
+            (
+                "https://eumetnet.github.io/openradardata-documentation/1-ORD-API-overview/",
+                "https://creativecommons.org/licenses/by/4.0/",
+            ),
+            "2026-11-30",
+        ),
+        CommercialUse(
+            "eccc_radar",
+            "allowed",
+            "ECCC Data Server End-use Licence: a licence to use the Information 'including for commercial purposes, subject to the terms "
+            "below', with the sentence of attribution it gives when no other is asked (in the credit). The images are read back into rain "
+            "classes and drawn in Vigie's colours, which the credit says.",
+            ("https://eccc-msc.github.io/open-data/licence/readme_en/",),
+            "2026-11-30",
+        ),
+        CommercialUse(
             "towns_list",
             "allowed",
             "A list chosen by Vigie from two sources that allow it: the list of communes of data.gouv.fr (Licence Ouverte 2.0, as the "

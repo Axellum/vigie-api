@@ -1929,7 +1929,10 @@ RADAR_NOWCAST_TILE_SHORT_CACHE = "public, max-age=60"
 
 
 RadarAreaName = Enum("RadarAreaName", {name.replace("-", "_"): name for name in RADAR_AREAS}, type=str)
-RADAR_AREA_DOC = "`france` (metropolitan France and Corsica), `antilles`, `reunion` or `new-caledonia`"
+RADAR_AREA_DOC = (
+    "`france` (metropolitan France and Corsica), `antilles`, `reunion` or `new-caledonia` (Météo-France), `europe` (EUMETNET OPERA) or "
+    "`north-america` (ECCC, the radars of Canada and the United States)"
+)
 
 
 @app.get(
@@ -2002,9 +2005,11 @@ async def get_radar_france_nowcast_tile(
     response_model=RadarFrance,
     tags=["Weather"],
     description=(
-        "The radar mosaic of Météo-France over an area: the rain the radars measured, one image every 5 minutes, the last "
-        "three hours kept. `area` is " + RADAR_AREA_DOC + " (the overseas mosaics are those of `DPRadar`: the French West Indies, La Réunion "
-        "and New Caledonia; none exists for Guyane, Mayotte, French Polynesia or Saint-Pierre-et-Miquelon). Returns the dates of the images "
+        "The radar mosaic over an area: the rain the radars measured, one image every 5 minutes (6 for `north-america`), the last "
+        "three hours kept (the last hour for `europe` and `north-america`). `area` is " + RADAR_AREA_DOC + " (the overseas mosaics are "
+        "those of `DPRadar`: the French West Indies, La Réunion and New Caledonia; none exists for Guyane, Mayotte, French Polynesia or "
+        "Saint-Pierre-et-Miquelon. `europe` is the composite of EUMETNET OPERA, its strongest echo of each column turned into rain; "
+        "`north-america` is ECCC's mosaic; both are drawn in the same classes and colours as Météo-France's). Returns the dates of the images "
         "(`frames`), the path of their tiles (`tile_url_template`, `GET /v1/radar/{area}/tiles/{epoch}/{z}/{x}/{y}.png`: 256 px Web Mercator "
         "tiles to put on a map as a raster layer), the area they cover and the intensity classes with their colours (`legend`). The same "
         "newest image is the one `GET /v1/point` points to in `rain_nowcast.radar_tile_url_template` for a point in the area. The gateway "
@@ -2012,7 +2017,7 @@ async def get_radar_france_nowcast_tile(
     ),
 )
 async def get_radar_area(response: Response, area: RadarAreaName = Path(description="The radar mosaic: " + RADAR_AREA_DOC)) -> RadarFrance:
-    """The images of a radar of Météo-France and how to ask for their tiles."""
+    """The images of a radar mosaic and how to ask for their tiles."""
     answer = await radar_france.radar_france(aggregator.meteofrance_radar, area.value)
     response.headers["Cache-Control"] = RADAR_FRANCE_CACHE
     return answer
@@ -2027,7 +2032,7 @@ async def get_radar_area(response: Response, area: RadarAreaName = Path(descript
         404: {"description": "No such image (not in `GET /v1/radar/{area}`), no radar here, or a tile outside the map."},
         503: {"description": "The gateway that draws the tiles does not answer."},
     },
-    description="One tile of an image of a radar mosaic of Météo-France (see `GET /v1/radar/{area}`). Immutable: cached for a day.",
+    description="One tile of an image of a radar mosaic (see `GET /v1/radar/{area}`). Immutable: cached for a day.",
 )
 async def get_radar_area_tile(
     area: RadarAreaName = Path(description="The radar mosaic: " + RADAR_AREA_DOC),
@@ -2039,7 +2044,7 @@ async def get_radar_area_tile(
     """A tile of a radar mosaic, relayed from the gateway."""
     collector = aggregator.meteofrance_radar
     if collector is None:
-        raise HTTPException(status_code=404, detail="the radar of Météo-France is not configured on this instance")
+        raise HTTPException(status_code=404, detail="the radar gateway is not configured on this instance")
     frames = await collector.frames(area.value)
     if frames is None:
         raise HTTPException(status_code=503, detail="the radar gateway does not answer")

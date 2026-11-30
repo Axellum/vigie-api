@@ -1,4 +1,5 @@
-"""Météo-France radar mosaics (rain actually measured: metropolitan France, the Antilles, La Réunion and New Caledonia), relayed from a vigie-meteo gateway (optional).
+"""Radar mosaics (rain actually measured) relayed from a vigie-meteo gateway (optional): Météo-France's over metropolitan France, the
+Antilles, La Réunion and New Caledonia, EUMETNET OPERA's over Europe and ECCC's over North America.
 
 Météo-France's ``DPRadar`` publishes one mosaic of the radars of metropolitan France every 5 minutes (the ``LAME_D_EAU`` product:
 the rain accumulated over the 5 minutes before the date of the image, 500 m pixels, a file of HDF5 in a polar stereographic grid).
@@ -12,7 +13,12 @@ The three overseas mosaics (``ANTILLES``, ``REUNION``, ``NOUVELLE-CALEDONIE``, A
 serves each under ``/v1/radar/{area}/...`` (the metropolitan one keeps its first routes, ``/v1/radar/frames`` and ``/v1/radar/tiles/...``)
 and this collector asks for each area on its own, with its own list of images and its own tiles in memory.
 
-Nothing is drawn or invented here: the tiles are the gateway's, the credit is Météo-France's. The image that ends at a given time is
+Two mosaics of other services are drawn by the same gateway in the same classes and colours (ADR 0068): ``europe``, the composite of
+the radars of Europe of EUMETNET OPERA (its maximum reflectivity, 1 km, every 5 minutes, read by the gateway from MeteoGate's Open
+Radar Data API) and ``north-america``, ECCC's mosaic of the radars of Canada and the United States (GeoMet ``RADAR_1KM_RRAI``, every
+6 minutes). Each area names the ``source_model`` the gateway must answer and the credit of its source (``WORLD_AREAS``).
+
+Nothing is drawn or invented here: the tiles are the gateway's, the credit is the source's. The image that ends at a given time is
 published about two minutes after it; a tile is immutable (its address holds the date), so it is cached for a day by the client and
 for a few minutes in memory here, where a crowd asking for the same new tile at the same moment makes one request to the gateway.
 
@@ -63,7 +69,24 @@ AREA_BOXES: dict[str, tuple[float, float, float, float]] = {
     "reunion": (51.0, -25.02, 62.02, -16.0),
     "new-caledonia": (159.7, -27.27, 171.58, -16.2),
 }
-AREAS: tuple[str, ...] = (FRANCE, *AREA_BOXES)
+
+
+@dataclass(frozen=True)
+class WorldRadarArea:
+    """A radar mosaic of another service the gateway draws as Météo-France's (ADR 0068)."""
+
+    box: tuple[float, float, float, float]  # west, south, east, north (degrees): the box of the grid, as the gateway gives it
+    source_model: str  # the ``source_model`` the gateway answers for it
+    credit: str  # a key of ``app.attribution.CREDITS``
+
+
+# The boxes are the ones the gateway answered on 2026-11-30 (``Axellum/vigie-meteo``, ``app/radar_world.py``). They do not touch the
+# boxes of Météo-France's mosaics in a way that matters: a point of France or of an overseas grid is given Météo-France's radar first.
+WORLD_AREAS: dict[str, WorldRadarArea] = {
+    "europe": WorldRadarArea((-39.54, 31.74, 57.82, 73.93), "eumetnet-opera-dbzh", "eumetnet_opera_radar"),
+    "north-america": WorldRadarArea((-170.33, 16.91, -49.99, 67.2), "eccc-radar-1km-rrai", "eccc_radar"),
+}
+AREAS: tuple[str, ...] = (FRANCE, *AREA_BOXES, *WORLD_AREAS)
 
 
 def tile_path(area: str = FRANCE) -> str:
@@ -77,6 +100,27 @@ def overseas_area_of(lat: float, lon: float) -> Optional[str]:
         if west <= lon <= east and south <= lat <= north:
             return area
     return None
+
+
+def world_area_of(lat: float, lon: float) -> Optional[str]:
+    """The radar area of another service whose grid holds a point (``europe``, ``north-america``), else ``None``."""
+    for area, world in WORLD_AREAS.items():
+        west, south, east, north = world.box
+        if west <= lon <= east and south <= lat <= north:
+            return area
+    return None
+
+
+def source_model_of(area: str) -> str:
+    """The ``source_model`` the gateway answers for an area."""
+    world = WORLD_AREAS.get(area)
+    return SOURCE_MODEL if world is None else world.source_model
+
+
+def credit_of(area: str) -> str:
+    """The key of the credit of an area's radar (``app.attribution.CREDITS``)."""
+    world = WORLD_AREAS.get(area)
+    return PROVIDER_ID if world is None else world.credit
 
 
 
@@ -115,6 +159,7 @@ class RadarFrames:
     min_zoom: int
     max_zoom: int
     legend: tuple[LegendClass, ...]
+    interval_minutes: int = 5  # 6 for ECCC's mosaic
 
 
 @dataclass(frozen=True)
@@ -176,11 +221,12 @@ def _parse_bounds_and_zoom(payload: dict[str, Any], label: str) -> tuple[tuple[f
     return (west, south, east, north), min_zoom, max_zoom, tuple(legend)
 
 
-def parse_frames(payload: Any) -> RadarFrames:
-    """The images of a gateway answer. ``ValueError`` when the answer is not the radar of Météo-France or cannot be read."""
+def parse_frames(payload: Any, source_model: str = SOURCE_MODEL) -> RadarFrames:
+    """The images of a gateway answer. ``ValueError`` when the answer is not the radar of ``source_model`` (Météo-France's by default)
+    or cannot be read."""
     if not isinstance(payload, dict):
         raise ValueError("radar frames: the answer is not an object")
-    if payload.get("source_model") != SOURCE_MODEL:
+    if payload.get("source_model") != source_model:
         raise ValueError(f"radar frames: unexpected source_model {str(payload.get('source_model'))[:40]!r}")
     raw_frames = payload.get("frames")
     if not isinstance(raw_frames, list) or not raw_frames:
@@ -194,12 +240,16 @@ def parse_frames(payload: Any) -> RadarFrames:
             raise ValueError("radar frames: a frame without a valid epoch")
         epochs.append(epoch)
     bounds, min_zoom, max_zoom, legend = _parse_bounds_and_zoom(payload, "radar frames")
+    interval = payload.get("interval_minutes", 5)
+    if isinstance(interval, bool) or not isinstance(interval, int) or not 1 <= interval <= 60:
+        raise ValueError("radar frames: interval_minutes is not a number of minutes")
     return RadarFrames(
         epochs=tuple(sorted(set(epochs))),
         bounds=bounds,
         min_zoom=min_zoom,
         max_zoom=max_zoom,
         legend=legend,
+        interval_minutes=interval,
     )
 
 
@@ -266,7 +316,7 @@ class MeteoFranceRadarCollector(BaseCollector[RadarFrames]):
     def __init__(self, base_url: str, http_client: Optional[httpx.AsyncClient] = None) -> None:
         super().__init__(
             provider_id=PROVIDER_ID,
-            name="Météo-France radar mosaic (vigie-meteo gateway)",
+            name="Radar mosaics of Météo-France, OPERA and ECCC (vigie-meteo gateway)",
             domain="weather",
             ttl_seconds=TTL_SECONDS,
             failure_threshold=3,
@@ -288,7 +338,7 @@ class MeteoFranceRadarCollector(BaseCollector[RadarFrames]):
         path = "/v1/radar/frames" if area == FRANCE else f"/v1/radar/{area}/frames"
         response = await self._get(client, f"{self.base_url}{path}")
         response.raise_for_status()
-        return parse_frames(response.json())
+        return parse_frames(response.json(), source_model_of(area))
 
     async def frames(self, area: str = FRANCE) -> Optional[RadarFrames]:
         """The images the gateway lists for an area, or ``None`` when it does not answer or lists none (an expired list is not served:

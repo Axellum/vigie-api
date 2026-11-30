@@ -407,6 +407,23 @@ CREDITS: dict[str, Credit] = {
             "ours",
         ),
         Credit(
+            "eumetnet_opera_radar",
+            "EUMETNET OPERA, composite of the radars of Europe",
+            "Source: EUMETNET OPERA, composite radar européen (https://eumetnet.github.io/openradardata-documentation/, CC BY 4.0), read "
+            "through MeteoGate's Open Radar Data API and drawn as tiles by a vigie-meteo gateway: its maximum reflectivity is turned into "
+            "rain by Vigie (Marshall-Palmer), the intensity classes and their colours are ours",
+            "ours",
+        ),
+        Credit(
+            "eccc_radar",
+            "Environment and Climate Change Canada (GeoMet), North American radar mosaic",
+            "Data Source: Environment and Climate Change Canada, North American radar mosaic (GeoMet RADAR_1KM_RRAI, the radars of Canada "
+            "and the United States). Contains information licenced under the Data Server End-use Licence of Environment and Climate Change "
+            "Canada (https://eccc-msc.github.io/open-data/licence/readme_en/); read back from its images and drawn as tiles by a vigie-meteo "
+            "gateway: the intensity classes and their colours are ours",
+            "provider",
+        ),
+        Credit(
             "towns_list",
             "Vigie's list of towns (communes of France, Natural Earth)",
             "Towns: chosen by Vigie from the Liste des communes de France (Ville de rêve, data.gouv.fr, Licence Ouverte 2.0) "
