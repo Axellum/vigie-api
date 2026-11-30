@@ -80,6 +80,8 @@ def upstream(world: World, sim_clock: SimClock, monkeypatch: pytest.MonkeyPatch)
     monkeypatch.setattr(aggregator.metservice, "fetch_feed", AsyncMock(return_value=Fetched(samples.empty_metservice())))
     monkeypatch.setattr(aggregator.vigicrues, "fetch_flow", AsyncMock(return_value=Fetched(samples.all_green_flow())))
     monkeypatch.setattr(aggregator.swic, "fetch_source", AsyncMock(side_effect=CollectorUnavailableError("not in this test")))
+    # Sweden as MeteoAlarm recorded it: SMHI, unreachable here, would open its circuit for 60 s and the kept answer would expire with it
+    monkeypatch.setattr(aggregator.smhi, "fetch_warnings", AsyncMock(side_effect=CollectorUnavailableError("not in this test")))
     monkeypatch.setattr(aggregator, "events_answers", EventsAnswers())
     yield up
     reset()
