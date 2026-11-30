@@ -357,6 +357,7 @@ def firms_as_an_instance_with_no_key(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("VIGIE_CANDHIS_API_KEY", raising=False)  # CANDHIS needs one: the check says "skipped" without it
     monkeypatch.delenv("VIGIE_KNMI_API_KEY", raising=False)  # so do KNMI's warnings
     monkeypatch.delenv("VIGIE_METEOFRANCE_API_KEY", raising=False)  # so does Météo-France's AROME lightning
+    monkeypatch.delenv("VIGIE_KNMI_API_KEY", raising=False)  # and KNMI's stations (ADR 0065)
     monkeypatch.setenv("VIGIE_ENABLE_FIRMS", "1")
     monkeypatch.setattr(tool, "FIRMS_MIN_ROWS", 200)
 
@@ -367,7 +368,7 @@ def test_there_is_a_check_for_each_collector() -> None:
     # NASA FIRMS has a check although the application of the tests has no collector for it (it is turned off there): the check says "skipped" then.
     # ECMWF open data is the pre-alert pilot (ADR 0011), not a collector of the aggregator: it has its check too.
     # CANDHIS needs a key: the application of the tests has none, so no collector (the check says "skipped" without a key).
-    # So do KNMI's warnings.
+    # So do KNMI's warnings, and KNMI's stations (ADR 0065).
     # So does Météo-France's AROME lightning (ADR 0055).
     # Smartraveller is off unless VIGIE_ENABLE_SMARTRAVELLER turns it on: its check stays, to see when it answers again.
     assert set(tool.CHECKS) == {c.provider_id for c in aggregator.get_all_collectors()} | {
@@ -376,6 +377,7 @@ def test_there_is_a_check_for_each_collector() -> None:
         "candhis_tr",
         "knmi_warnings",
         "meteofrance_lightning",
+        "knmi_stations",
         "travel_au",
     }
 
@@ -386,8 +388,15 @@ async def test_every_source_passes_when_nothing_changed() -> None:
     # MetService's feed was empty the day it was recorded: a valid answer, not yet a proof that its items are read.
     # FIRMS needs no key: its static file is read like any other source (the weekly workflow has none).
     # CANDHIS needs a key that the weekly workflow has not: nothing is asked, and that never fails the run.
-    assert {k for k, v in results.items() if v.outcome != "ok"} == {"metservice_cap", "candhis_tr", "knmi_warnings", "meteofrance_lightning"}
+    assert {k for k, v in results.items() if v.outcome != "ok"} == {
+        "metservice_cap",
+        "candhis_tr",
+        "knmi_warnings",
+        "meteofrance_lightning",
+        "knmi_stations",
+    }
     assert results["knmi_warnings"].outcome == "skipped" and "VIGIE_KNMI_API_KEY" in results["knmi_warnings"].detail
+    assert results["knmi_stations"].outcome == "skipped" and "VIGIE_KNMI_API_KEY" in results["knmi_stations"].detail
     assert results["metservice_cap"].outcome == "empty"
     assert results["candhis_tr"].outcome == "skipped" and "VIGIE_CANDHIS_API_KEY" in results["candhis_tr"].detail
     assert results["meteofrance_lightning"].outcome == "skipped" and "VIGIE_METEOFRANCE_API_KEY" in results["meteofrance_lightning"].detail

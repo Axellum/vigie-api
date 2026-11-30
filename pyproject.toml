@@ -21,6 +21,8 @@ dependencies = [
     "astronomy-engine>=2.1.19",
     # The tide (app/services/tides.py) is computed with numpy; shapely brings it too.
     "numpy>=1.26",
+    # The 10-minute files of KNMI's stations are NetCDF-4, read as HDF5 (app/collectors/knmi_stations.py); BSD-3-Clause.
+    "h5py>=3.10",
 ]
 
 [project.optional-dependencies]

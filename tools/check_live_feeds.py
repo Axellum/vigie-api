@@ -84,7 +84,9 @@ from app.collectors.fmi_stations import FmiStationsCollector  # noqa: E402
 from app.collectors.georisques import GeorisquesCollector  # noqa: E402
 from app.collectors.geosphere_stations import GeoSphereTawesCollector  # noqa: E402
 from app.collectors.hubeau import HubEauHydrometryCollector, HubEauPiezometryCollector  # noqa: E402
+from app.collectors.knmi import KEY_ENV as KNMI_KEY_ENV  # noqa: E402
 from app.collectors.knmi import KNMICollector, knmi_key_from_env  # noqa: E402
+from app.collectors.knmi_stations import KnmiStationsCollector  # noqa: E402
 from app.collectors.madininair_sargassum import MadininairSargassumCollector  # noqa: E402
 from app.collectors.marine import OpenMeteoMarineCollector  # noqa: E402
 from app.collectors.meteoalarm import (  # noqa: E402
@@ -431,6 +433,15 @@ async def check_fmi_stations(client: httpx.AsyncClient) -> Result:
 async def check_eccc_swob(client: httpx.AsyncClient) -> Result:
     """ECCC SWOB: the records of the last 10-minute instant, with the wind of every Canadian station that reported."""
     return await _check_station_network(EcccSwobCollector(http_client=client))
+
+
+async def check_knmi_stations(client: httpx.AsyncClient) -> Result:
+    """KNMI: the newest 10-minute file of the Open Data API, downloaded and read. The API needs a key: without
+    ``VIGIE_KNMI_API_KEY`` nothing is asked (the weekly workflow has none unless one is set as a secret)."""
+    key = knmi_key_from_env()
+    if key is None:
+        return Result("knmi_stations", "skipped", f"no {KNMI_KEY_ENV} on this machine: nothing was asked")
+    return await _check_station_network(KnmiStationsCollector(api_key=key, http_client=client))
 
 
 async def check_surf(client: httpx.AsyncClient) -> Result:
@@ -1201,6 +1212,7 @@ CHECKS: dict[str, Check] = {
     "dmi_stations": check_dmi_stations,
     "fmi_stations": check_fmi_stations,
     "eccc_swob": check_eccc_swob,
+    "knmi_stations": check_knmi_stations,
     "open_meteo_flood": check_flood,
     "open_meteo_aqi": check_air_quality,
     "met_norway_fallback": check_met_norway,

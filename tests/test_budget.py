@@ -163,6 +163,7 @@ def test_quotas_are_declared_in_one_place_with_their_source() -> None:
         "geosphere_tawes",  # GeoSphere Austria's Data Hub (ADR 0065): 5 requests a second and 240 an hour (its request-limit page)
         "fmi_stations",  # FMI's open data WFS (ADR 0065): 20,000 requests a day and 600 every 5 minutes (its WFS manual)
         "eccc_swob",  # ECCC's SWOB observations (ADR 0065): the MSC usage policy, shared with eccc_alerts
+        "knmi_stations",  # KNMI's Open Data API (ADR 0065): 1,000 requests an hour for a registered key
     }
     assert all(quota.source_url.startswith("https://") for quota in QUOTAS.values())
     assert len({id(QUOTAS[name]) for name in QUOTAS if name.startswith("open_meteo")}) == 1  # one shared quota

@@ -20,6 +20,7 @@ What every network keeps:
 from __future__ import annotations
 
 from abc import abstractmethod
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Optional
 
@@ -72,6 +73,18 @@ class StationNetworkCollector(BaseCollector[Any]):
     """A national network of ground stations: ``fetch_latest`` answers its latest observations as ``LatestStations``."""
 
     network: StationNetwork
+    # What an instance must set to read a network that needs something (a key); ``None`` for a network that needs nothing.
+    off_reason: Optional[str] = None
+
+    @classmethod
+    def configured(cls, env: Optional[Mapping[str, str]] = None) -> bool:
+        """Whether this instance has what the network needs (a key): always, for a network that needs nothing."""
+        return True
+
+    @classmethod
+    def from_env(cls, env: Optional[Mapping[str, str]] = None) -> StationNetworkCollector:
+        """The collector, with what the environment gives it."""
+        return cls()
 
     @abstractmethod
     async def fetch_latest(self) -> LatestStations:

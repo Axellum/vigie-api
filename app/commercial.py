@@ -801,6 +801,14 @@ COMMERCIAL_USE: dict[str, CommercialUse] = {
             "2026-11-30",
         ),
         CommercialUse(
+            "knmi_stations",
+            "allowed",
+            "The dataset of KNMI's 10-minute in-situ observations is under CC BY 4.0, which allows commercial use. KNMI's Open Data "
+            "API needs a key: a registered key has 1,000 requests an hour (this API asks three every 10 minutes).",
+            ("https://dataplatform.knmi.nl/dataset/10-minute-in-situ-meteorological-observations-1-0", "https://developer.dataplatform.knmi.nl/open-data-api"),
+            "2026-11-30",
+        ),
+        CommercialUse(
             "copernicus_mfwam",
             "allowed",
             "Copernicus Marine licence: value-added products and derivative works may be distributed \"for any purpose\", "

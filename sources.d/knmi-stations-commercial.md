@@ -1,0 +1,2 @@
+<!-- section: Commercial use (for the paid app to come) -->
+| `knmi_stations` | KNMI (Royal Netherlands Meteorological Institute), 10-minute in-situ observations | **allowed** | The dataset of KNMI's 10-minute in-situ observations is under CC BY 4.0, which allows commercial use. KNMI's Open Data API needs a key: a registered key has 1,000 requests an hour (this API asks three every 10 minutes). | [1](https://dataplatform.knmi.nl/dataset/10-minute-in-situ-meteorological-observations-1-0), [2](https://developer.dataplatform.knmi.nl/open-data-api) | 2026-11-30 |
