@@ -177,6 +177,7 @@ from app.models.prealert import PrealertResponse
 from app.models.radar import RadarFrance, RadarNowcastFrance
 from app.models.rain_field import RainFieldMap
 from app.models.rain_observed import ObservedRainMap
+from app.models.rain_soon import RAIN_SOON_MAX, RainSoonResponse
 from app.models.sargassum import SargassumGasesResponse
 from app.models.schemas import (
     POINTS_DAYS_DEFAULT,
@@ -230,6 +231,7 @@ from app.services import (
     radar_france,
     rain_field,
     rain_observed,
+    rain_soon,
     sea_buoys,
     sea_places,
     station_wind,
@@ -1021,10 +1023,10 @@ async def get_point_weather_and_hazards(
     )
 
 
-def _parse_places(values: list[str]) -> list[tuple[float, float]]:
-    """The ``at=lat,lon`` values of ``/v1/points``, checked: 1 to ``POINTS_MAX`` WGS84 positions."""
-    if not 1 <= len(values) <= POINTS_MAX:
-        raise HTTPException(status_code=422, detail=f"Pass between 1 and {POINTS_MAX} places (at=lat,lon), not {len(values)}")
+def _parse_places(values: list[str], maximum: int = POINTS_MAX) -> list[tuple[float, float]]:
+    """The ``at=lat,lon`` values of ``/v1/points`` and ``/v1/rain/soon``, checked: 1 to ``maximum`` WGS84 positions."""
+    if not 1 <= len(values) <= maximum:
+        raise HTTPException(status_code=422, detail=f"Pass between 1 and {maximum} places (at=lat,lon), not {len(values)}")
     places: list[tuple[float, float]] = []
     for value in values:
         parts = value.split(",")
@@ -1052,6 +1054,25 @@ async def get_points_weather(
     caches, so each place agrees with `/v1/point` there. No hazards, marine, air or fires: ask `/v1/point` for the place opened. A
     place whose weather could not be read has `current` null and empty lists."""
     return await aggregator.build_points_response(_parse_places(at), hours=hours, days=days)
+
+
+@app.get("/v1/rain/soon", response_model=RainSoonResponse, tags=["Weather"])
+async def get_rain_soon(
+    response: Response,
+    at: list[str] = Query(
+        ...,
+        description=f"A place, as `lat,lon` in WGS84 decimal degrees; repeat the parameter for each place (1 to {RAIN_SOON_MAX})",
+    ),
+) -> RainSoonResponse:
+    """When the rain of the next minutes starts and stops at several places, for alerts such as "rain in 12 minutes" (ADR 0063):
+    the 5-minute steps of Météo-France PIAF (metropolitan France and Corsica, 60 minutes) or of Météo-France's radar extended by
+    Vigie (Martinique and Guadeloupe, 30 minutes), read from the same sources and caches as `rain_nowcast` of `/v1/point`, and
+    when the rain starts and ends in them. A place elsewhere is `outside`; a covered place whose rain cannot be read now is
+    `unknown`, never dry. A forecast, not an official warning. **Not for safety.**"""
+    response.headers["Cache-Control"] = "no-store"
+    return await rain_soon.build_rain_soon(
+        _parse_places(at, RAIN_SOON_MAX), clock.wall(), aggregator.meteo_gateway, aggregator.radar_half_hour
+    )
 
 
 # The hazards are read by the scheduler every 90 s: a minute in a cache, then two more minutes served while it is asked again.
