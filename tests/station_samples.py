@@ -41,6 +41,9 @@ def _geosphere(request: httpx.Request) -> httpx.Response:
 
 
 def _dmi(request: httpx.Request) -> httpx.Response:
+    if "/oceanObs/" in request.url.path:  # the tide gauges (ADR 0072)
+        name = "stations.json" if request.url.path.endswith("/station/items") else f"{request.url.params['parameterId']}.json"
+        return httpx.Response(200, content=(FIXTURES / "dmi_sea_level" / name).read_bytes())
     if request.url.path.endswith("/station/items"):
         name = "stations.json"
     else:
@@ -49,6 +52,8 @@ def _dmi(request: httpx.Request) -> httpx.Response:
 
 
 def _fmi(request: httpx.Request) -> httpx.Response:
+    if "mareograph" in request.url.params.get("storedquery_id", ""):  # the tide gauges (ADR 0072)
+        return httpx.Response(200, content=(FIXTURES / "fmi_sea_level" / "multipointcoverage.xml").read_bytes())
     return httpx.Response(200, content=(FIXTURES / "fmi_stations" / "multipointcoverage.xml").read_bytes())
 
 
@@ -90,4 +95,4 @@ def broken_hosts() -> dict[str, Handler]:
 
 # The checks that must fail when the format changed: those of broken_hosts(), and the DWD's reports and ECCC's observations,
 # whose hosts the test of a changed format already answers with a page of maintenance (for the warnings of the DWD and ECCC).
-BROKEN = {"meteoswiss_smn", "dwd_stations", "geosphere_tawes", "dmi_stations", "fmi_stations", "eccc_swob"}
+BROKEN = {"meteoswiss_smn", "dwd_stations", "geosphere_tawes", "dmi_stations", "fmi_stations", "eccc_swob", "dmi_sea_level", "fmi_sea_level"}

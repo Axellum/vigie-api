@@ -820,6 +820,31 @@ COMMERCIAL_USE: dict[str, CommercialUse] = {
             "2026-11-30",
         ),
         CommercialUse(
+            "dmi_sea_level",
+            "allowed",
+            "DMI's open data is under CC BY 4.0, commercial use included, crediting DMI and saying what was changed (the unit). The "
+            "API needs no key and allows 500 requests every 5 seconds (two requests every 10 minutes, the list of the gauges once a "
+            "day).",
+            (
+                "https://www.dmi.dk/friedata/dokumentation/terms-of-use",
+                "https://www.dmi.dk/friedata/dokumentation/faq",
+                "https://www.dmi.dk/friedata/dokumentation/oceanographic-observations-data",
+            ),
+            "2026-11-30",
+        ),
+        CommercialUse(
+            "fmi_sea_level",
+            "allowed",
+            "FMI's open data is under CC BY 4.0, which allows commercial use. The download service allows 20,000 requests a day "
+            "and 600 every 5 minutes, shared with FMI's weather stations (one request every 10 minutes).",
+            (
+                "https://en.ilmatieteenlaitos.fi/open-data-licence",
+                "https://en.ilmatieteenlaitos.fi/open-data-manual-fmi-wfs-services",
+                "https://en.ilmatieteenlaitos.fi/guidance-to-observations",
+            ),
+            "2026-11-30",
+        ),
+        CommercialUse(
             "eccc_swob",
             "allowed",
             "ECCC Data Servers End-use Licence: a licence to use the Information \"including for commercial purposes\", the source "

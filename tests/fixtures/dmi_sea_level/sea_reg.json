@@ -1,0 +1,357 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "id": "3bfb862b-404c-7fdc-1294-8f31b6e4572a",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     9.9576,
+     57.0525
+    ]
+   },
+   "properties": {
+    "parameterId": "sea_reg",
+    "qcStatus": "auto",
+    "created": "2026-11-30T16:40:13.66965Z",
+    "value": 10.0,
+    "observed": "2026-11-30T16:40:00Z",
+    "stationId": "20302"
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "ddcd4ed3-6f9c-df93-327c-a0f62d62cc9d",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.6514,
+     55.6426
+    ]
+   },
+   "properties": {
+    "parameterId": "sea_reg",
+    "qcStatus": "none",
+    "created": "2026-11-30T16:40:13.677125Z",
+    "value": 8.0,
+    "observed": "2026-11-30T16:40:00Z",
+    "stationId": "30333"
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "44a6db18-159b-8ef9-9441-c6430411df57",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     9.9856,
+     54.9944
+    ]
+   },
+   "properties": {
+    "parameterId": "sea_reg",
+    "qcStatus": "auto",
+    "created": "2026-11-30T16:40:43.854555Z",
+    "value": 15.0,
+    "observed": "2026-11-30T16:40:00Z",
+    "stationId": "26457"
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "ef39cf79-33a8-ccaa-a553-a5872962653e",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.5997,
+     55.6894
+    ]
+   },
+   "properties": {
+    "parameterId": "sea_reg",
+    "qcStatus": "auto",
+    "created": "2026-11-30T16:40:43.74194Z",
+    "value": 9.0,
+    "observed": "2026-11-30T16:40:00Z",
+    "stationId": "30336"
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "b69cf20a-0a39-25e8-b8f3-486f70154fc0",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     8.5739,
+     55.2764
+    ]
+   },
+   "properties": {
+    "parameterId": "sea_reg",
+    "qcStatus": "auto",
+    "created": "2026-11-30T16:43:18.041397Z",
+    "value": 71.0,
+    "observed": "2026-11-30T16:40:00Z",
+    "stationId": "9007101"
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "74210934-8cd3-0a0a-7f61-112f68e23f0d",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.4571,
+     56.0934
+    ]
+   },
+   "properties": {
+    "parameterId": "sea_reg",
+    "qcStatus": "auto",
+    "created": "2026-11-30T16:41:42.950545Z",
+    "value": 2.0,
+    "observed": "2026-11-30T16:40:00Z",
+    "stationId": "30017"
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "53846dff-95ef-883a-1669-4686f2bdc3f1",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     9.9856,
+     54.9944
+    ]
+   },
+   "properties": {
+    "parameterId": "sea_reg",
+    "qcStatus": "auto",
+    "created": "2026-11-30T16:30:44.042675Z",
+    "value": 13.0,
+    "observed": "2026-11-30T16:30:00Z",
+    "stationId": "26457"
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "074c554e-8e39-043f-129f-8b8646f57c74",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.6514,
+     55.6426
+    ]
+   },
+   "properties": {
+    "parameterId": "sea_reg",
+    "qcStatus": "none",
+    "created": "2026-11-30T16:30:16.462417Z",
+    "value": 9.0,
+    "observed": "2026-11-30T16:30:00Z",
+    "stationId": "30333"
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "dcc3b054-92b4-04b1-0031-1fa1cc3cbb72",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     9.9576,
+     57.0525
+    ]
+   },
+   "properties": {
+    "parameterId": "sea_reg",
+    "qcStatus": "auto",
+    "created": "2026-11-30T16:30:16.465669Z",
+    "value": 11.0,
+    "observed": "2026-11-30T16:30:00Z",
+    "stationId": "20302"
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "71df1f1f-d760-09bd-2ef8-5e086a16348f",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.4571,
+     56.0934
+    ]
+   },
+   "properties": {
+    "parameterId": "sea_reg",
+    "qcStatus": "auto",
+    "created": "2026-11-30T16:31:42.658124Z",
+    "value": 2.0,
+    "observed": "2026-11-30T16:30:00Z",
+    "stationId": "30017"
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "bbc9d291-16c9-b3c9-f4ad-58c1e356e88f",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.5997,
+     55.6894
+    ]
+   },
+   "properties": {
+    "parameterId": "sea_reg",
+    "qcStatus": "auto",
+    "created": "2026-11-30T16:31:54.742862Z",
+    "value": 9.0,
+    "observed": "2026-11-30T16:30:00Z",
+    "stationId": "30336"
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "f8c32291-e5b2-66a1-aa5b-229525933cbc",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     8.5739,
+     55.2764
+    ]
+   },
+   "properties": {
+    "parameterId": "sea_reg",
+    "qcStatus": "auto",
+    "created": "2026-11-30T16:33:15.832067Z",
+    "value": 68.0,
+    "observed": "2026-11-30T16:30:00Z",
+    "stationId": "9007101"
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "0efde061-0271-a9a3-142d-8deacb653598",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.6514,
+     55.6426
+    ]
+   },
+   "properties": {
+    "parameterId": "sea_reg",
+    "qcStatus": "none",
+    "created": "2026-11-30T16:20:18.769376Z",
+    "value": 9.0,
+    "observed": "2026-11-30T16:20:00Z",
+    "stationId": "30333"
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "55d7df5f-c9c4-0fda-3582-c30ff9a4795f",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     9.9856,
+     54.9944
+    ]
+   },
+   "properties": {
+    "parameterId": "sea_reg",
+    "qcStatus": "auto",
+    "created": "2026-11-30T16:20:44.541104Z",
+    "value": 12.0,
+    "observed": "2026-11-30T16:20:00Z",
+    "stationId": "26457"
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "05e38cc0-34bf-3d81-e4f9-cc67d13385e7",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.4571,
+     56.0934
+    ]
+   },
+   "properties": {
+    "parameterId": "sea_reg",
+    "qcStatus": "auto",
+    "created": "2026-11-30T16:21:54.462469Z",
+    "value": 6.0,
+    "observed": "2026-11-30T16:20:00Z",
+    "stationId": "30017"
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "5934492e-930b-5088-1f2a-d90a5a88b8b0",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.5997,
+     55.6894
+    ]
+   },
+   "properties": {
+    "parameterId": "sea_reg",
+    "qcStatus": "auto",
+    "created": "2026-11-30T16:20:44.338149Z",
+    "value": 9.0,
+    "observed": "2026-11-30T16:20:00Z",
+    "stationId": "30336"
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "b2946b2d-a060-caa2-4a40-ba54fef4bd42",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     9.9576,
+     57.0525
+    ]
+   },
+   "properties": {
+    "parameterId": "sea_reg",
+    "qcStatus": "auto",
+    "created": "2026-11-30T16:20:18.754967Z",
+    "value": 12.0,
+    "observed": "2026-11-30T16:20:00Z",
+    "stationId": "20302"
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "fe24be02-31cf-a953-86df-a03868fadb47",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     8.5739,
+     55.2764
+    ]
+   },
+   "properties": {
+    "parameterId": "sea_reg",
+    "qcStatus": "auto",
+    "created": "2026-11-30T16:23:15.122436Z",
+    "value": 65.0,
+    "observed": "2026-11-30T16:20:00Z",
+    "stationId": "9007101"
+   }
+  }
+ ],
+ "timeStamp": "2026-11-30T16:44:50Z",
+ "numberReturned": 18,
+ "links": [
+  {
+   "href": "https://opendataapi.dmi.dk/v2/oceanObs/collections/observation/items?parameterId=sea_reg&datetime=2026-11-30T16:14:50Z/..&limit=10000",
+   "rel": "self",
+   "type": "application/geo+json",
+   "title": "This document"
+  }
+ ]
+}

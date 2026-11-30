@@ -272,6 +272,19 @@ default).
 | **ECCC SWOB** (`eccc_swob`) | `api.weather.gc.ca/collections/swob-realtime/items` of the MSC GeoMet OGC API: the records of one instant, the last `xx:x0` at least 2 minutes old (`datetime=`), with only the properties read (`msc_id-value`, `stn_nam-value`, `date_tm-value`, `avg_wnd_spd_10m_pst10mts` and `max_wnd_spd_10m_pst10mts` with their unit, `avg_wnd_dir_10m_pst10mts`): 720 stations with a wind at 10:00 UTC, 355 at a later instant that was not `xx:00` (2026-11-30); a station that sent the same observation in its minute and hourly files is read once. The records of `xx:x0` are in the API within about a minute (2026-11-30) | Until the next instant is 2 minutes old | At most 144, about 475 KB each at `xx:00` (`tests/test_eccc_swob.py` replays a day; shared with `eccc_alerts` under the MSC usage policy) |
 | **KNMI 10-minute observations** (`knmi_stations`) | The newest file of the dataset `10-minute-in-situ-meteorological-observations` of KNMI's Open Data API (`KMDS__OPER_P___10M_OBS_L2_<time>.nc`, NetCDF-4, about 156 KB, every station of the Netherlands, its North Sea platforms and the Caribbean Netherlands): `ff` (10-minute mean at 10 m), `gff` (its gust), `dd`, in m/s and degrees, with the name, position and elevation of each station. The API needs a key (`VIGIE_KNMI_API_KEY`); the file is downloaded from a signed address of KNMI's storage, without the key. The file of `xx:x0` is in the API about 3 minutes 40 seconds later (2026-11-30) | Until the next `xx:x4:30`; a file is downloaded once | About 432: the name of the newest file, its address and the file every 10 minutes (`tests/test_knmi_stations.py` replays a day; a registered key has 1,000 an hour) |
 
+## Sea level measured by the tide gauges of other countries
+
+`GET /v1/stations/sea-level` lists the latest water level measured by the tide gauges of other countries' national services, with
+their own predicted tide when they publish one with their measures, and the surge (the level minus that prediction, calculated by Vigie)
+([ADR 0072](decisions/0072-sea-level-measured-by-other-countries-gauges.md)). Each network is read once each time it publishes, for
+every gauge at once, and only when someone asks the route; `VIGIE_SEA_LEVEL_NETWORKS` chooses them (all by default). The level is the
+service's, against the reference it names (`datum`); only the unit is converted.
+
+| Network (id) | What is read | Cache | Requests a day |
+| --- | --- | --- | --- |
+| **DMI oceanObs** (`dmi_sea_level`) | `/v2/oceanObs/collections/observation/items` of `opendataapi.dmi.dk` for `sealev_dvr` and for `sea_reg` (cm, every 10 minutes, the last 30 minutes: about 40 KB and 120 KB), `sealev_dvr` first and `sea_reg` for the gauges of DMI and the Coastal Authority; `station/items?status=Active&datetime=<now>` for the name, position and owner. 106 gauges on 2026-11-30 (32 with `sealev_dvr`) | The values until the next `xx:x1` (the values of `xx:x0` were in the API less than a minute later, 2026-11-30); the list a day | About 289: two every 10 minutes and the list once (a fair use of 500 every 5 seconds) |
+| **FMI open data WFS** (`fmi_sea_level`) | The stored query `fmi::observations::mareograph::instant::multipointcoverage` of `opendata.fmi.fi/wfs`, `WATLEV` (mm, the theoretical mean water), the last 30 minutes at a 10-minute step, with `endtime` (the query refuses a request without it): one coverage with the name and position of the 14 gauges; the latest time with a level of each is kept | 10 minutes | At most 144 (20,000 a day allowed, shared with `fmi_stations`) |
+
 ## Official weather warnings
 
 The warnings of the national services, relayed by `GET /v1/vigilances` with their words untouched (the model

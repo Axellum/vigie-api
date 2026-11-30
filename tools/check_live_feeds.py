@@ -65,6 +65,7 @@ from app.collectors.avalanches import (  # noqa: E402
 from app.collectors.base import build_user_agent  # noqa: E402
 from app.collectors.candhis import CandhisCollector, candhis_key_from_env  # noqa: E402
 from app.collectors.disasters import GDACSCollector, NOAANWSCollector  # noqa: E402
+from app.collectors.dmi_sea_level import DmiSeaLevelCollector  # noqa: E402
 from app.collectors.dmi_stations import DmiStationsCollector  # noqa: E402
 from app.collectors.dwd import DWDCollector  # noqa: E402
 from app.collectors.eccc import ITEMS_URL, ECCCCollector, parse_items  # noqa: E402
@@ -80,6 +81,7 @@ from app.collectors.flood_air import (  # noqa: E402
     OpenMeteoFloodCollector,
     USGSVolcanoCollector,
 )
+from app.collectors.fmi_sea_level import FmiSeaLevelCollector  # noqa: E402
 from app.collectors.fmi_stations import FmiStationsCollector  # noqa: E402
 from app.collectors.georisques import GeorisquesCollector  # noqa: E402
 from app.collectors.geosphere import API as GEOSPHERE_API  # noqa: E402
@@ -129,6 +131,7 @@ from app.collectors.nve_avalanche import (  # noqa: E402
     warnings_url,
 )
 from app.collectors.refmar import RefmarCollector  # noqa: E402
+from app.collectors.sea_level_networks import SeaLevelNetworkCollector  # noqa: E402
 from app.collectors.seismic import EMSCCollector, USGSCollector  # noqa: E402
 from app.collectors.smhi import PHENOMENA as SMHI_PHENOMENA  # noqa: E402
 from app.collectors.smhi import SMHICollector  # noqa: E402
@@ -447,6 +450,31 @@ async def check_fmi_stations(client: httpx.AsyncClient) -> Result:
 async def check_eccc_swob(client: httpx.AsyncClient) -> Result:
     """ECCC SWOB: the records of the last 10-minute instant, with the wind of every Canadian station that reported."""
     return await _check_station_network(EcccSwobCollector(http_client=client))
+
+
+async def _check_sea_level_network(collector: SeaLevelNetworkCollector) -> Result:
+    """A network of another country's tide gauges (ADR 0072): its gauges with a level, placed, and the age of the newest."""
+    latest = await collector.fetch_latest()
+    if not latest.readings:
+        raise ValueError(f"{collector.network.provider} answered no placed tide gauge with a level")
+    age = int(datetime.now(timezone.utc).timestamp() - max(r.measured_utc for r in latest.readings.values())) // 60
+    named = sum(1 for r in latest.readings.values() if r.name)
+    predicted = sum(1 for r in latest.readings.values() if r.predicted_m is not None)
+    return Result(
+        collector.provider_id,
+        "ok",
+        f"{len(latest.readings)} tide gauges with a level ({named} named, {predicted} with a predicted tide), the newest {age} minutes old",
+    )
+
+
+async def check_dmi_sea_level(client: httpx.AsyncClient) -> Result:
+    """DMI: the list of the tide gauges, then the latest sea level (sealev_dvr and sea_reg) of every gauge."""
+    return await _check_sea_level_network(DmiSeaLevelCollector(http_client=client))
+
+
+async def check_fmi_sea_level(client: httpx.AsyncClient) -> Result:
+    """FMI: the latest sea level of the 14 tide gauges of Finland, in one coverage."""
+    return await _check_sea_level_network(FmiSeaLevelCollector(http_client=client))
 
 
 async def check_knmi_stations(client: httpx.AsyncClient) -> Result:
@@ -1317,6 +1345,8 @@ CHECKS: dict[str, Check] = {
     "fmi_stations": check_fmi_stations,
     "eccc_swob": check_eccc_swob,
     "knmi_stations": check_knmi_stations,
+    "dmi_sea_level": check_dmi_sea_level,
+    "fmi_sea_level": check_fmi_sea_level,
     "open_meteo_flood": check_flood,
     "open_meteo_aqi": check_air_quality,
     "met_norway_fallback": check_met_norway,

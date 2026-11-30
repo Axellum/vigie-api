@@ -453,6 +453,21 @@ CREDITS: dict[str, Credit] = {
             "ours",
         ),
         Credit(
+            "dmi_sea_level",
+            "DMI (Danish Meteorological Institute), sea level of the tide gauges",
+            "Source: DMI, sea level measured by the tide gauges of Denmark against DVR90 (https://opendataapi.dmi.dk, CC BY 4.0), "
+            "latest 10-minute values, converted from centimetres to metres by Vigie; the age of each measure is calculated by Vigie",
+            "ours",
+        ),
+        Credit(
+            "fmi_sea_level",
+            "Finnish Meteorological Institute (FMI), sea level of the tide gauges",
+            "Source: Finnish Meteorological Institute, sea level measured by the tide gauges of Finland against the theoretical mean "
+            "water (https://opendata.fmi.fi, CC BY 4.0), converted from millimetres to metres by Vigie; the age of each measure is "
+            "calculated by Vigie",
+            "ours",
+        ),
+        Credit(
             "eccc_swob",
             "Environment and Climate Change Canada (MSC), SWOB surface weather observations",
             "Data Source: Environment and Climate Change Canada, surface weather observations (SWOB, MSC GeoMet OGC API), latest "

@@ -51,6 +51,8 @@ Endpoints:
 - ``GET    /v1/surf/spots/{id}/buoy`` : The latest record (height, period, direction, sea temperature) of the nearest buoy of a spot that has a current one.
 - ``GET    /v1/surf/stations``     : The nearest Météo-France coastal weather station of each surf spot and its distance (the list only).
 - ``GET    /v1/stations/wind``     : The wind measured now by every ground station of a ``bbox`` (Météo-France every 6 minutes, other countries' networks every 10, ADR 0065), strongest first.
+- ``GET    /v1/stations/sea-level`` : The sea level measured now by the tide gauges of other countries' national services in a ``bbox``, with
+  their own predicted tide when they publish one, and the surge (the difference, ours) (ADR 0072).
 - ``GET    /v1/wind/field``        : The wind forecast by AROME and ARPEGE (Météo-France), three grids as PNG images for an animated map, at every step of the
   time axis of the map: every hour to +48 h over France, every 3 hours elsewhere (ADR 0062).
 - ``GET    /v1/wind/field/{level}/{stamp}.png`` : One of those images (immutable).
@@ -201,6 +203,7 @@ from app.models.schemas import (
     SnapshotResponse,
 )
 from app.models.sea_buoys import SeaBuoys
+from app.models.sea_level import SeaLevelMap
 from app.models.sea_places import PlaceAnswer, PlaceList, PlaceType
 from app.models.sky import AuroraOvalCollection, AuroraResponse, EclipseDetail, EclipseList, EclipseMapCollection
 from app.models.snow import SnowDepthResponse
@@ -235,6 +238,7 @@ from app.services import (
     rain_observed,
     rain_soon,
     sea_buoys,
+    sea_level,
     sea_places,
     station_wind,
     stations,
@@ -1616,6 +1620,37 @@ async def get_station_wind(
     response.headers["Cache-Control"] = STATION_WIND_CACHE
     networks = station_wind.networks_of(aggregator.meteofrance_obs, aggregator.station_networks)
     return await station_wind.wind_map(networks, box, clock.wall(), limit)
+
+
+SEA_LEVEL_CACHE = "public, max-age=180"  # the networks publish every 10 minutes
+
+
+@app.get(
+    "/v1/stations/sea-level",
+    response_model=SeaLevelMap,
+    tags=["Sea"],
+    responses={422: {"description": "A `bbox` that is not a box."}},
+    description=(
+        "The sea level measured now by the tide gauges of other countries' national services in a box, for a map (ADR 0072): the "
+        "latest measure of each gauge within `max_age_hours`, the water level in metres against the reference the service names "
+        "(`datum`), the service's own predicted tide (`predicted_m`) when it publishes one with its measures, and the difference "
+        "of the two (`surge_m`, calculated by Vigie). The networks, chosen with `VIGIE_SEA_LEVEL_NETWORKS` (all by default): Denmark (DMI, DVR90, CC BY 4.0), Finland "
+        "(FMI, the theoretical mean water, CC BY 4.0). Each network is read at most once each time it publishes, for every client; "
+        "`networks` says how each answered and `attribution` credits those with a gauge in the answer. France's gauges (REFMAR) "
+        "are not listed here. **Not for navigation, not for safety.**"
+    ),
+)
+async def get_sea_level(
+    response: Response,
+    bbox: str = Query(..., description="`west,south,east,north` in degrees, e.g. `3,54,32,71`"),
+) -> SeaLevelMap:
+    """The latest sea level of every tide gauge of a box."""
+    try:
+        box = parse_bbox(bbox)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    response.headers["Cache-Control"] = SEA_LEVEL_CACHE
+    return await sea_level.sea_level_map(sea_level.networks_of(aggregator.sea_level_networks), box, clock.wall())
 
 
 WIND_FIELD_CACHE = "public, max-age=300"  # a new hour at half past; the images keep their address
