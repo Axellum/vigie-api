@@ -481,6 +481,26 @@ async def refuse_invalid_request(_: Request, exc: RequestValidationError) -> JSO
     return JSONResponse(status_code=422, content={"detail": errors})
 
 
+def self_hosted_totals(providers: list[ProviderHealth]) -> Optional[dict[str, Any]]:
+    """The counters of the self-hosted Open-Meteo instances (``ProviderHealth.self_hosted``) summed over the collectors since the
+    start, or ``None`` when no collector has asked one."""
+    uses = [p.self_hosted for p in providers if p.self_hosted is not None]
+    if not uses:
+        return None
+    reasons: dict[str, int] = {}
+    for use in uses:
+        for reason, count in use.public_fallback_reasons.items():
+            reasons[reason] = reasons.get(reason, 0) + count
+    return {
+        "calls": sum(use.calls for use in uses),
+        "late": sum(use.late for use in uses),
+        "unreachable": sum(use.unreachable for use in uses),
+        "kept_answers": sum(use.kept_answers for use in uses),
+        "public_fallbacks": sum(use.public_fallbacks for use in uses),
+        "public_fallback_reasons": reasons,
+    }
+
+
 @app.get("/v1/health", tags=["Monitoring"])
 async def get_health() -> dict[str, Any]:
     """Return the global health, the SQLite mode, the scheduler and the collector summary."""
@@ -512,6 +532,7 @@ async def get_health() -> dict[str, Any]:
             "total": len(providers),
             "healthy": healthy_count,
             "weather_fallback_active": aggregator.last_weather_fallback_used,
+            "self_hosted_open_meteo": self_hosted_totals(providers),
         },
         "providers": [p.model_dump() for p in providers],
     }

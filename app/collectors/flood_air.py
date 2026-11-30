@@ -224,7 +224,9 @@ class OpenMeteoAirQualityCollector(BaseCollector[AirQualityStatus]):
         lat = float(kwargs["lat"])
         lon = float(kwargs["lon"])
         params = self.request_params(lat, lon)
-        resp = await get_open_meteo(self, client, self.BASE_URL, DEFAULT_OPEN_METEO_AIR_QUALITY_URL, params)
+        resp = await get_open_meteo(
+            self, client, self.BASE_URL, DEFAULT_OPEN_METEO_AIR_QUALITY_URL, params, kept=kwargs.get("previous")
+        )
         resp.raise_for_status()
         return self.parse_response(resp.json())
 

@@ -35,7 +35,7 @@ from app.collectors.budget import (
     UsageWindow,
     budget_fraction_from_env,
 )
-from app.models.schemas import CircuitState, ProviderHealth
+from app.models.schemas import SELF_HOSTED_FALLBACK_REASONS, CircuitState, ProviderHealth, SelfHostedUse
 
 T = TypeVar("T")
 
@@ -175,10 +175,29 @@ class Collected(Generic[T]):
 @dataclass(frozen=True)
 class Fetched(Generic[T]):
     """A value and whether it is **stale**: served from an expired cache entry because the provider
-    failed or its call budget is used up. The callers whose response can say so mark it."""
+    failed or its call budget is used up. The callers whose response can say so mark it.
+
+    ``kept``: the stale value stands in for a self-hosted Open-Meteo instance that did not answer in time (or is left aside),
+    instead of a request to the public API (``UseKeptAnswer``, ADR 0039 amended on 2026-11-30). Always ``stale`` too."""
 
     value: T
     stale: bool = False
+    kept: bool = False
+
+
+class UseKeptAnswer(Exception):
+    """Raised inside ``_collect`` when the answer the collector already holds for the request stands in for a new one.
+
+    ``open_meteo_hosts.get_open_meteo`` raises it when the self-hosted Open-Meteo instance did not answer in time or is left
+    aside and the entry is recent enough: the public API is not asked. It is not a failure of the provider (the circuit
+    breaker does not see it, the instance is ours) and the entry is served stale, whatever ``allow_stale_on_error`` says,
+    like an expired entry when the budget is used up. The entry travels with the exception: it is served even if the cache
+    dropped it meanwhile.
+    """
+
+    def __init__(self, entry: "CacheEntry[Any]") -> None:
+        super().__init__("the kept answer stands in for the self-hosted Open-Meteo instance")
+        self.entry = entry
 
 
 class BaseCollector(ABC, Generic[T]):
@@ -234,11 +253,19 @@ class BaseCollector(ABC, Generic[T]):
         self.usage = UsageWindow()
         self.budget = CallBudget(QUOTAS.get(provider_id), budget_fraction_from_env())
         self.budget_refusals: int = 0
-        # A self-hosted Open-Meteo asked first (``open_meteo_hosts.py``): requests sent to it, requests that went to the
-        # public API instead, and until when (monotonic) an instance that could not be reached is left aside.
+        # A self-hosted Open-Meteo asked first (``open_meteo_hosts.py``), counted since the start: requests sent to it, those it
+        # did not answer in time (``late``) or that found no connection (``unreachable``), the kept answers served instead of a
+        # public request, the requests that went to the public API instead (and why), until when (monotonic) the instance is
+        # left aside, and how many requests in a row it let time out. ``self_hosted_asked``: whether one was asked at all.
+        self.self_hosted_asked: bool = False
         self.self_hosted_calls: int = 0
+        self.self_hosted_late: int = 0
+        self.self_hosted_unreachable: int = 0
+        self.kept_answers: int = 0
         self.public_fallbacks: int = 0
+        self.public_fallback_reasons: dict[str, int] = {}
         self.self_hosted_paused_until: dict[str, float] = {}
+        self.self_hosted_late_in_a_row: dict[str, int] = {}
 
     def redact(self, text: str) -> str:
         """``text`` with every secret of this collector replaced by ``REDACTED`` (it is applied to everything that is recorded)."""
@@ -376,6 +403,10 @@ class BaseCollector(ABC, Generic[T]):
 
         ``ttl_seconds`` (optional) replaces the TTL of the collector for the entry this call stores;
         a ``_collect`` that returns ``Collected(fresh_for_s=...)`` replaces it with what the provider said.
+
+        A ``_collect`` that raises ``UseKeptAnswer`` (a self-hosted Open-Meteo instance that did not answer in time) gets the
+        entry it named, flagged stale and ``kept``, whatever ``allow_stale_on_error`` says; the entry is not refreshed, so the
+        next read asks again.
         """
         allow_stale: bool = bool(kwargs.pop("allow_stale_on_error", True))
         ttl = kwargs.pop("ttl_seconds", None)
@@ -399,6 +430,8 @@ class BaseCollector(ABC, Generic[T]):
             if stale is not None:
                 return Fetched(stale, stale=True)
             raise CollectorUnavailableError(f"Call budget of {self.name} exhausted: {self.redact(str(exc))}") from exc
+        except UseKeptAnswer as kept:
+            return Fetched(kept.entry.value, stale=True, kept=True)
         except Exception as exc:
             stale = self._get_stale_cache(cache_key) if allow_stale else None
             if stale is not None:
@@ -445,6 +478,8 @@ class BaseCollector(ABC, Generic[T]):
             result = await self._collect(self._http_client(), previous=previous, **kwargs)
         except BudgetExhaustedError:
             self.budget_refusals += 1
+            raise
+        except UseKeptAnswer:  # our own instance was late: not a failure of the provider
             raise
         except Exception as exc:
             self._record_failure(f"{type(exc).__name__}: {exc}", cache_key)
@@ -643,4 +678,18 @@ class BaseCollector(ABC, Generic[T]):
             weight_24h=self.usage.weight(clock.monotonic()),
             quota=self.budget.status(clock.monotonic()),
             budget_refusals=self.budget_refusals,
+            self_hosted=self.self_hosted_use(),
+        )
+
+    def self_hosted_use(self) -> Optional[SelfHostedUse]:
+        """The counters of the self-hosted Open-Meteo instance since the start, or ``None`` when none was asked."""
+        if not self.self_hosted_asked:
+            return None
+        return SelfHostedUse(
+            calls=self.self_hosted_calls,
+            late=self.self_hosted_late,
+            unreachable=self.self_hosted_unreachable,
+            kept_answers=self.kept_answers,
+            public_fallbacks=self.public_fallbacks,
+            public_fallback_reasons={reason: self.public_fallback_reasons.get(reason, 0) for reason in SELF_HOSTED_FALLBACK_REASONS},
         )

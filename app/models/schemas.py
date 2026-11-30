@@ -99,6 +99,30 @@ class QuotaStatus(BaseModel):
     limits: list[QuotaLimitStatus]
 
 
+SELF_HOSTED_FALLBACK_REASONS = ("late", "unreachable", "set_aside", "error", "no_data")
+
+
+class SelfHostedUse(BaseModel):
+    """How a collector used its self-hosted Open-Meteo instance since the API started (ADR 0039 and its amendment)."""
+
+    calls: int = Field(..., ge=0, description="Requests sent to the self-hosted instance")
+    late: int = Field(..., ge=0, description="Of those, the requests it did not answer in time")
+    unreachable: int = Field(..., ge=0, description="Of those, the requests that found no connection to it")
+    kept_answers: int = Field(
+        ...,
+        ge=0,
+        description="Answers already held for the same request, served (stale) instead of asking the public API because the "
+        "instance was late, unreachable or left aside",
+    )
+    public_fallbacks: int = Field(..., ge=0, description="Requests sent to the public Open-Meteo API instead")
+    public_fallback_reasons: dict[str, int] = Field(
+        ...,
+        description="The public requests by reason: `late` (not answered in time), `unreachable` (no connection), `set_aside` "
+        "(not asked: left aside after failures), `error` (an error answer or no JSON), `no_data` (an answer without a single "
+        "value); the first three only when no answer recent enough was held",
+    )
+
+
 class ProviderHealth(BaseModel):
     """Live health of one external data provider."""
 
@@ -124,6 +148,11 @@ class ProviderHealth(BaseModel):
     )
     budget_refusals: int = Field(
         default=0, ge=0, description="Requests not sent since the start because the budget was exhausted"
+    )
+    self_hosted: Optional[SelfHostedUse] = Field(
+        default=None,
+        description="Its use of a self-hosted Open-Meteo instance since the start; null when it has asked none (no instance set, "
+        "or not asked yet)",
     )
 
 

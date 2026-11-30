@@ -116,7 +116,7 @@ words of the issuing services left as they are, the national services listed in 
 | `GET/POST /v1/watched-points`, `DELETE /v1/watched-points/{id}` | The points you watch (a place, a fault, a volcano...), each with a radius. **Personal**: listed here and in the status, never in the hazards. `POST` and `DELETE` are **off** (403) unless `VIGIE_ENABLE_WATCHED_POINTS_WRITE=1`. |
 | `GET /v1/watched-points/status?days=7` | For each watched point, the events within its radius over the last days, and `quiet` only when every hazard source answered and was read without a gap. |
 | `GET /v1/history` | Hazard history stored in SQLite. |
-| `GET /v1/health`, `GET /v1/providers` | Health, circuit breaker and cache state of each provider, and its calls, weight and quota over 24 hours. |
+| `GET /v1/health`, `GET /v1/providers` | Health, circuit breaker and cache state of each provider, and its calls, weight and quota over 24 hours; for an Open-Meteo collector, its use of a self-hosted instance since the start (`self_hosted`: requests, late ones, held answers served, public requests and why), summed in `providers_summary.self_hosted_open_meteo`. |
 | `GET /v1/health/live` | `{"status": "ok"}` while the process answers; it reads no provider, database or archive (for a container health check). |
 | `GET/POST /v1/scheduler/...` | State of the optional background scheduler, run one cycle now. |
 | `POST /v1/simulate` | Inject a **simulated** scenario for testing (always labelled as a simulation). **Off by default**: it answers 403 unless `VIGIE_ENABLE_SIMULATION=1`. |
@@ -822,7 +822,7 @@ All settings are optional environment variables.
 | `VIGIE_OPEN_METEO_FORECAST_URL` | `https://api.open-meteo.com/v1/forecast` | Optional. Base URL of the Open-Meteo forecast endpoint (for example a self-hosted Open-Meteo instance). Used by both the weather collector and the surf wind collector. |
 | `VIGIE_OPEN_METEO_MARINE_URL` | `https://marine-api.open-meteo.com/v1/marine` | Optional. Base URL of the Open-Meteo Marine endpoint (for example a self-hosted Open-Meteo instance). Used by both the marine collector and the surf swell collector. |
 | `VIGIE_OPEN_METEO_AIR_QUALITY_URL` | `https://air-quality-api.open-meteo.com/v1/air-quality` | Optional. Base URL of the Open-Meteo Air Quality endpoint (for example a self-hosted Open-Meteo instance). Used by the air quality collector. |
-| `VIGIE_OPEN_METEO_PUBLIC_FALLBACK` | `1` | When one of the three Open-Meteo URLs above points to a self-hosted instance, the request goes there first, outside the public quota, and to the public API when the instance cannot be reached, answers an error or has no value for the place (ADR 0039). `0` turns that fallback off. |
+| `VIGIE_OPEN_METEO_PUBLIC_FALLBACK` | `1` | When one of the three Open-Meteo URLs above points to a self-hosted instance, the request goes there first, outside the public quota, and to the public API when the instance answers an error or has no value for the place, or does not answer in time and no answer to the same request is held (one that expired less than 30 minutes ago is served instead, stale) (ADR 0039 and its amendment). `0` turns that fallback off. |
 
 No API key is needed by any provider but CANDHIS (`VIGIE_CANDHIS_API_KEY`) and the optional direct Météo-France vigilance collector (`VIGIE_METEOFRANCE_API_KEY`; NASA FIRMS also accepts an optional one: `VIGIE_FIRMS_MAP_KEY`). A grid value outside 0.0001 to 10 degrees is ignored (the
 default is used). Only the request sent to the provider and the cache key use the snapped point: the
