@@ -187,6 +187,15 @@ QUOTAS: dict[str, Quota] = {
         (Limit(300, 600), Limit(DAY_S, 20_000)),
         "https://en.ilmatieteenlaitos.fi/open-data-manual-fmi-wfs-services",
     ),
+    # Kartverket publishes no number: it asks not to "abuse the API by excessive polling of data" and says it "should be able to
+    # handle about 20 requests per second" for all its users together (https://vannstand.kartverket.no/tideapi_en.html, read
+    # 2026-11-30). A ceiling of ours: this API asks every permanent gauge once every 10 minutes (144 a day, ADR 0072), so 400
+    # leaves room for retries only.
+    "kartverket_sea_level": Quota("kartverket-tideapi", (Limit(DAY_S, 400),), "https://github.com/Axellum/vigie-api/blob/main/SOURCES.md"),
+    # NOAA CO-OPS publishes no number (https://api.tidesandcurrents.noaa.gov/api/prod/ and
+    # https://tidesandcurrents.noaa.gov/disclaimers.html, read 2026-11-30). A ceiling of ours: this API asks every active gauge once
+    # every 6 minutes and their names once a day (241 a day, ADR 0072), so 600 leaves room for retries only.
+    "coops_sea_level": Quota("noaa-coops", (Limit(DAY_S, 600),), "https://github.com/Axellum/vigie-api/blob/main/SOURCES.md"),
     "meteofrance_bra": Quota(
         "meteofrance-bra",
         (Limit(60, 50),),

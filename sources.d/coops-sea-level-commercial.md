@@ -1,0 +1,2 @@
+<!-- section: Commercial use (for the paid app to come) -->
+| `coops_sea_level` | NOAA CO-OPS (National Ocean Service), sea level of the tide gauges | **allowed** | Public domain unless annotated otherwise, "may be used freely by the public"; attribution requested, no content modified and then presented as official. The raw data are preliminary, to be used with caution. | [1](https://tidesandcurrents.noaa.gov/disclaimers.html) | 2026-11-30 |

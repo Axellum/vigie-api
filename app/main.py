@@ -1634,8 +1634,10 @@ SEA_LEVEL_CACHE = "public, max-age=180"  # the networks publish every 10 minutes
         "The sea level measured now by the tide gauges of other countries' national services in a box, for a map (ADR 0072): the "
         "latest measure of each gauge within `max_age_hours`, the water level in metres against the reference the service names "
         "(`datum`), the service's own predicted tide (`predicted_m`) when it publishes one with its measures, and the difference "
-        "of the two (`surge_m`, calculated by Vigie). The networks, chosen with `VIGIE_SEA_LEVEL_NETWORKS` (all by default): Denmark (DMI, DVR90, CC BY 4.0), Finland "
-        "(FMI, the theoretical mean water, CC BY 4.0). Each network is read at most once each time it publishes, for every client; "
+        "of the two (`surge_m`, calculated by Vigie). The networks, chosen with `VIGIE_SEA_LEVEL_NETWORKS` (all by default): "
+        "Denmark (DMI, DVR90, CC BY 4.0), Finland (FMI, the theoretical mean water, CC BY 4.0), Norway (Kartverket, mean sea "
+        "level, with its predicted tide, CC BY 4.0), the United States (NOAA CO-OPS, mean sea level, preliminary data, public "
+        "domain). Each network is read at most once each time it publishes, for every client; "
         "`networks` says how each answered and `attribution` credits those with a gauge in the answer. France's gauges (REFMAR) "
         "are not listed here. **Not for navigation, not for safety.**"
     ),

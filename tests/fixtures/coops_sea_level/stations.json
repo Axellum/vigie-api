@@ -1,0 +1,2733 @@
+{
+ "count": 303,
+ "units": null,
+ "stations": [
+  {
+   "id": "1611400",
+   "name": "Nawiliwili",
+   "lat": 21.9544,
+   "lng": -159.3561,
+   "state": "HI",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "1612340",
+   "name": "Honolulu",
+   "lat": 21.303333,
+   "lng": -157.86453,
+   "state": "HI",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "1612401",
+   "name": "Pearl Harbor",
+   "lat": 21.3675,
+   "lng": -157.9639,
+   "state": "HI",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "1612480",
+   "name": "Mokuoloe",
+   "lat": 21.433056,
+   "lng": -157.79,
+   "state": "HI",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "1615680",
+   "name": "Kahului, Kahului Harbor",
+   "lat": 20.894945,
+   "lng": -156.469,
+   "state": "HI",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "1617433",
+   "name": "Kawaihae",
+   "lat": 20.0366,
+   "lng": -155.8294,
+   "state": "HI",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "1617760",
+   "name": "Hilo, Hilo Bay, Kuhio Bay",
+   "lat": 19.730278,
+   "lng": -155.05556,
+   "state": "HI",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "1619910",
+   "name": "Sand Island, Midway Islands",
+   "lat": 28.211666,
+   "lng": -177.36,
+   "state": "United States of America",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "1630000",
+   "name": "Apra Harbor, Guam",
+   "lat": 13.443389,
+   "lng": 144.65636,
+   "state": "United States of America",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "1631428",
+   "name": "Pago Bay, Guam",
+   "lat": 13.428333,
+   "lng": 144.79889,
+   "state": "United States of America",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "1770000",
+   "name": "Pago Pago, American Samoa",
+   "lat": -14.28,
+   "lng": -170.69,
+   "state": "American Samoa",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "1820000",
+   "name": "Kwajalein, Marshall Islands",
+   "lat": 8.731667,
+   "lng": 167.73611,
+   "state": "United States of America",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "1890000",
+   "name": "Wake Island, Pacific Ocean",
+   "lat": 19.290556,
+   "lng": 166.6175,
+   "state": "United States of America",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "2695535",
+   "name": "Bermuda Biological Station",
+   "lat": 32.370224,
+   "lng": -64.695724,
+   "state": "Bermuda",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "2695540",
+   "name": "Bermuda, St. Georges Island",
+   "lat": 32.3734,
+   "lng": -64.7033,
+   "state": "Bermuda",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8311030",
+   "name": "Ogdensburg",
+   "lat": 44.702778,
+   "lng": -75.494446,
+   "state": "NY",
+   "tidal": false,
+   "greatlakes": true
+  },
+  {
+   "id": "8311062",
+   "name": "Alexandria Bay",
+   "lat": 44.33111,
+   "lng": -75.934525,
+   "state": "NY",
+   "tidal": false,
+   "greatlakes": true
+  },
+  {
+   "id": "8410140",
+   "name": "Eastport",
+   "lat": 44.90461,
+   "lng": -66.98289,
+   "state": "ME",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8411060",
+   "name": "Cutler Farris Wharf",
+   "lat": 44.6567,
+   "lng": -67.21,
+   "state": "ME",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8413320",
+   "name": "Bar Harbor",
+   "lat": 44.392193,
+   "lng": -68.20428,
+   "state": "ME",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8418150",
+   "name": "Portland",
+   "lat": 43.658054,
+   "lng": -70.24416,
+   "state": "ME",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8419870",
+   "name": "Seavey Island",
+   "lat": 43.079723,
+   "lng": -70.74111,
+   "state": "ME",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8443970",
+   "name": "Boston",
+   "lat": 42.35389,
+   "lng": -71.05028,
+   "state": "MA",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8447386",
+   "name": "Fall River",
+   "lat": 41.7043,
+   "lng": -71.1641,
+   "state": "MA",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8447435",
+   "name": "Chatham",
+   "lat": 41.6885,
+   "lng": -69.9511,
+   "state": "MA",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8447636",
+   "name": "New Bedford Harbor",
+   "lat": 41.6212,
+   "lng": -70.9137,
+   "state": "MA",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8447930",
+   "name": "Woods Hole",
+   "lat": 41.523613,
+   "lng": -70.67111,
+   "state": "MA",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8449130",
+   "name": "Nantucket Island",
+   "lat": 41.285,
+   "lng": -70.0967,
+   "state": "MA",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8452660",
+   "name": "Newport",
+   "lat": 41.504333,
+   "lng": -71.32614,
+   "state": "RI",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8452944",
+   "name": "Conimicut Light",
+   "lat": 41.7167,
+   "lng": -71.3433,
+   "state": "RI",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8454000",
+   "name": "Providence",
+   "lat": 41.807167,
+   "lng": -71.400665,
+   "state": "RI",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8461490",
+   "name": "New London",
+   "lat": 41.371666,
+   "lng": -72.09556,
+   "state": "CT",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8465705",
+   "name": "New Haven",
+   "lat": 41.2833,
+   "lng": -72.9083,
+   "state": "CT",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8467150",
+   "name": "Bridgeport",
+   "lat": 41.17582,
+   "lng": -73.18397,
+   "state": "CT",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8510560",
+   "name": "Montauk",
+   "lat": 41.048332,
+   "lng": -71.95944,
+   "state": "NY",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8516945",
+   "name": "Kings Point",
+   "lat": 40.8103,
+   "lng": -73.7649,
+   "state": "NY",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8518750",
+   "name": "The Battery",
+   "lat": 40.700554,
+   "lng": -74.01417,
+   "state": "NY",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8518962",
+   "name": "Turkey Point Hudson River NERRS",
+   "lat": 42.0139,
+   "lng": -73.9392,
+   "state": "NY",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8518979",
+   "name": "Coxsackie, Hudson River",
+   "lat": 42.35264,
+   "lng": -73.79486,
+   "state": "NY",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8531680",
+   "name": "Sandy Hook",
+   "lat": 40.4669,
+   "lng": -74.0094,
+   "state": "NJ",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8534720",
+   "name": "Atlantic City",
+   "lat": 39.356667,
+   "lng": -74.41805,
+   "state": "NJ",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8536110",
+   "name": "Cape May",
+   "lat": 38.9683,
+   "lng": -74.96,
+   "state": "NJ",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8537121",
+   "name": "Ship John Shoal",
+   "lat": 39.30539,
+   "lng": -75.37668,
+   "state": "NJ",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8539094",
+   "name": "Burlington, Delaware River",
+   "lat": 40.0817,
+   "lng": -74.8697,
+   "state": "NJ",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8540433",
+   "name": "Marcus Hook",
+   "lat": 39.811806,
+   "lng": -75.4095,
+   "state": "PA",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8545240",
+   "name": "Philadelphia",
+   "lat": 39.933056,
+   "lng": -75.14198,
+   "state": "PA",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8546252",
+   "name": "Bridesburg",
+   "lat": 39.979683,
+   "lng": -75.079315,
+   "state": "PA",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8548989",
+   "name": "Newbold",
+   "lat": 40.137333,
+   "lng": -74.75183,
+   "state": "PA",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8551762",
+   "name": "Delaware City",
+   "lat": 39.582195,
+   "lng": -75.588974,
+   "state": "DE",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8551910",
+   "name": "Reedy Point",
+   "lat": 39.558334,
+   "lng": -75.571945,
+   "state": "DE",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8555889",
+   "name": "Brandywine Shoal Light",
+   "lat": 38.986668,
+   "lng": -75.113335,
+   "state": "DE",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8557380",
+   "name": "Lewes",
+   "lat": 38.782833,
+   "lng": -75.11928,
+   "state": "DE",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8570283",
+   "name": "Ocean City Inlet",
+   "lat": 38.32833,
+   "lng": -75.09167,
+   "state": "MD",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8571421",
+   "name": "Bishops Head",
+   "lat": 38.22,
+   "lng": -76.0383,
+   "state": "MD",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8571892",
+   "name": "Cambridge",
+   "lat": 38.5725,
+   "lng": -76.06167,
+   "state": "MD",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8573364",
+   "name": "Tolchester Beach",
+   "lat": 39.213444,
+   "lng": -76.24455,
+   "state": "MD",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8573927",
+   "name": "Chesapeake City",
+   "lat": 39.52667,
+   "lng": -75.81,
+   "state": "MD",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8574680",
+   "name": "Baltimore",
+   "lat": 39.266693,
+   "lng": -76.57831,
+   "state": "MD",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8575512",
+   "name": "Annapolis",
+   "lat": 38.983883,
+   "lng": -76.480034,
+   "state": "MD",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8577330",
+   "name": "Solomons Island",
+   "lat": 38.3167,
+   "lng": -76.4517,
+   "state": "MD",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8594900",
+   "name": "Washington",
+   "lat": 38.873333,
+   "lng": -77.02167,
+   "state": "DC",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8631044",
+   "name": "Wachapreague",
+   "lat": 37.607777,
+   "lng": -75.68584,
+   "state": "VA",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8632200",
+   "name": "Kiptopeke",
+   "lat": 37.1652,
+   "lng": -75.9884,
+   "state": "VA",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8635027",
+   "name": "Dahlgren",
+   "lat": 38.31975,
+   "lng": -77.0366,
+   "state": "VA",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8635750",
+   "name": "Lewisetta",
+   "lat": 37.9961,
+   "lng": -76.4644,
+   "state": "VA",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8636580",
+   "name": "Windmill Point",
+   "lat": 37.6155,
+   "lng": -76.28978,
+   "state": "VA",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8637689",
+   "name": "Yorktown USCG Training Center",
+   "lat": 37.2265,
+   "lng": -76.478806,
+   "state": "VA",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8638610",
+   "name": "Sewells Point",
+   "lat": 36.94278,
+   "lng": -76.32861,
+   "state": "VA",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8638901",
+   "name": "CBBT, Chesapeake Channel",
+   "lat": 37.0329,
+   "lng": -76.0833,
+   "state": "VA",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8639348",
+   "name": "Money Point",
+   "lat": 36.778194,
+   "lng": -76.301865,
+   "state": "VA",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8651370",
+   "name": "Duck",
+   "lat": 36.1833,
+   "lng": -75.7467,
+   "state": "NC",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8652587",
+   "name": "Oregon Inlet Marina",
+   "lat": 35.795696,
+   "lng": -75.548195,
+   "state": "NC",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8654467",
+   "name": "USCG Station Hatteras",
+   "lat": 35.2086,
+   "lng": -75.7042,
+   "state": "NC",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8656483",
+   "name": "Beaufort, Duke Marine Lab",
+   "lat": 34.71733,
+   "lng": -76.67066,
+   "state": "NC",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8658120",
+   "name": "Wilmington",
+   "lat": 34.2267,
+   "lng": -77.9533,
+   "state": "NC",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8658163",
+   "name": "Wrightsville Beach",
+   "lat": 34.213306,
+   "lng": -77.7867,
+   "state": "NC",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8661070",
+   "name": "Springmaid Pier",
+   "lat": 33.655,
+   "lng": -78.9183,
+   "state": "SC",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8665530",
+   "name": "Charleston",
+   "lat": 32.780834,
+   "lng": -79.923615,
+   "state": "SC",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8670870",
+   "name": "Fort Pulaski",
+   "lat": 32.034695,
+   "lng": -80.90303,
+   "state": "GA",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8679598",
+   "name": "Kings Bay MSF Pier",
+   "lat": 30.7781,
+   "lng": -81.4914,
+   "state": "GA",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8720030",
+   "name": "Fernandina Beach",
+   "lat": 30.671356,
+   "lng": -81.46584,
+   "state": "FL",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8720218",
+   "name": "Mayport (Bar Pilots Dock)",
+   "lat": 30.398167,
+   "lng": -81.42789,
+   "state": "FL",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8720219",
+   "name": "Dames Point",
+   "lat": 30.3867,
+   "lng": -81.5583,
+   "state": "FL",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8720226",
+   "name": "Southbank Riverwalk, St Johns River",
+   "lat": 30.32,
+   "lng": -81.6583,
+   "state": "FL",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8720357",
+   "name": "I-295 Buckman Bridge",
+   "lat": 30.192417,
+   "lng": -81.68889,
+   "state": "FL",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8721604",
+   "name": "Trident Pier, Port Canaveral",
+   "lat": 28.4158,
+   "lng": -80.5931,
+   "state": "FL",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8722670",
+   "name": "Lake Worth Pier, Atlantic Ocean",
+   "lat": 26.612778,
+   "lng": -80.034164,
+   "state": "FL",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8722956",
+   "name": "South Port Everglades",
+   "lat": 26.081667,
+   "lng": -80.11667,
+   "state": "FL",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8723214",
+   "name": "Virginia Key",
+   "lat": 25.7314,
+   "lng": -80.1618,
+   "state": "FL",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8723970",
+   "name": "Vaca Key, Florida Bay",
+   "lat": 24.711,
+   "lng": -81.1065,
+   "state": "FL",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8724580",
+   "name": "Key West",
+   "lat": 24.5557,
+   "lng": -81.8079,
+   "state": "FL",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8725114",
+   "name": "Naples Bay, North",
+   "lat": 26.1367,
+   "lng": -81.7883,
+   "state": "FL",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8725520",
+   "name": "Fort Myers",
+   "lat": 26.647778,
+   "lng": -81.87111,
+   "state": "FL",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8726384",
+   "name": "Port Manatee",
+   "lat": 27.6387,
+   "lng": -82.5621,
+   "state": "FL",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8726520",
+   "name": "St. Petersburg",
+   "lat": 27.7606,
+   "lng": -82.6269,
+   "state": "FL",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8726607",
+   "name": "Old Port Tampa",
+   "lat": 27.8578,
+   "lng": -82.5528,
+   "state": "FL",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8726674",
+   "name": "East Bay",
+   "lat": 27.9231,
+   "lng": -82.4214,
+   "state": "FL",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8726724",
+   "name": "Clearwater Beach",
+   "lat": 27.9783,
+   "lng": -82.8317,
+   "state": "FL",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8727520",
+   "name": "Cedar Key",
+   "lat": 29.135,
+   "lng": -83.0317,
+   "state": "FL",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8728690",
+   "name": "Apalachicola",
+   "lat": 29.724445,
+   "lng": -84.98055,
+   "state": "FL",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8729108",
+   "name": "Panama City",
+   "lat": 30.149723,
+   "lng": -85.664444,
+   "state": "FL",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8729210",
+   "name": "Panama City Beach",
+   "lat": 30.21375,
+   "lng": -85.878586,
+   "state": "FL",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8729840",
+   "name": "Pensacola",
+   "lat": 30.4044,
+   "lng": -87.2112,
+   "state": "FL",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8735180",
+   "name": "Dauphin Island",
+   "lat": 30.25,
+   "lng": -88.075,
+   "state": "AL",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8735391",
+   "name": "Dog River Bridge",
+   "lat": 30.5652,
+   "lng": -88.088,
+   "state": "AL",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8735523",
+   "name": "East Fowl River Bridge",
+   "lat": 30.4437,
+   "lng": -88.1139,
+   "state": "AL",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8736897",
+   "name": "Coast Guard Sector Mobile",
+   "lat": 30.6495,
+   "lng": -88.05811,
+   "state": "AL",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8737048",
+   "name": "Mobile State Docks",
+   "lat": 30.70461,
+   "lng": -88.03961,
+   "state": "AL",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8737138",
+   "name": "Chickasaw Creek",
+   "lat": 30.7819,
+   "lng": -88.0736,
+   "state": "AL",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8738043",
+   "name": "West Fowl River Bridge",
+   "lat": 30.3766,
+   "lng": -88.1586,
+   "state": "AL",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8739803",
+   "name": "Bayou La Batre Bridge",
+   "lat": 30.4057,
+   "lng": -88.2477,
+   "state": "AL",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8741533",
+   "name": "Pascagoula NOAA Lab",
+   "lat": 30.367777,
+   "lng": -88.56306,
+   "state": "MS",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8747437",
+   "name": "Bay Waveland Yacht Club",
+   "lat": 30.326342,
+   "lng": -89.3258,
+   "state": "MS",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8760721",
+   "name": "Pilottown",
+   "lat": 29.179306,
+   "lng": -89.258835,
+   "state": "LA",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8760922",
+   "name": "Pilots Station East, S.W. Pass",
+   "lat": 28.9322,
+   "lng": -89.4075,
+   "state": "LA",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8761305",
+   "name": "Shell Beach",
+   "lat": 29.86811,
+   "lng": -89.67325,
+   "state": "LA",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8761724",
+   "name": "Grand Isle",
+   "lat": 29.2633,
+   "lng": -89.9567,
+   "state": "LA",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8761927",
+   "name": "New Canal Station",
+   "lat": 30.027222,
+   "lng": -90.113335,
+   "state": "LA",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8761955",
+   "name": "Carrollton",
+   "lat": 29.932888,
+   "lng": -90.135475,
+   "state": "LA",
+   "tidal": false,
+   "greatlakes": false
+  },
+  {
+   "id": "8762075",
+   "name": "Port Fourchon, Belle Pass",
+   "lat": 29.1142,
+   "lng": -90.1993,
+   "state": "LA",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8762482",
+   "name": "West Bank 1, Bayou Gauche",
+   "lat": 29.78861,
+   "lng": -90.42028,
+   "state": "LA",
+   "tidal": false,
+   "greatlakes": false
+  },
+  {
+   "id": "8764044",
+   "name": "Berwick, Atchafalaya River",
+   "lat": 29.6675,
+   "lng": -91.23761,
+   "state": "LA",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8764227",
+   "name": "LAWMA, Amerada Pass",
+   "lat": 29.4496,
+   "lng": -91.3381,
+   "state": "LA",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8764314",
+   "name": "Eugene Island, North of, Atchafalaya Bay",
+   "lat": 29.3675,
+   "lng": -91.3839,
+   "state": "LA",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8766072",
+   "name": "Freshwater Canal Locks",
+   "lat": 29.551695,
+   "lng": -92.30519,
+   "state": "LA",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8767816",
+   "name": "Lake Charles",
+   "lat": 30.223612,
+   "lng": -93.221664,
+   "state": "LA",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8767961",
+   "name": "Bulk Terminal",
+   "lat": 30.1903,
+   "lng": -93.3007,
+   "state": "LA",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8768094",
+   "name": "Calcasieu Pass",
+   "lat": 29.768167,
+   "lng": -93.34289,
+   "state": "LA",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8770475",
+   "name": "Port Arthur",
+   "lat": 29.8667,
+   "lng": -93.93,
+   "state": "TX",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8770520",
+   "name": "Rainbow Bridge",
+   "lat": 29.98,
+   "lng": -93.8817,
+   "state": "TX",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8770613",
+   "name": "Morgans Point, Barbours Cut",
+   "lat": 29.681667,
+   "lng": -94.985,
+   "state": "TX",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8770777",
+   "name": "Manchester",
+   "lat": 29.7263,
+   "lng": -95.2658,
+   "state": "TX",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8770808",
+   "name": "High Island",
+   "lat": 29.5947,
+   "lng": -94.3903,
+   "state": "TX",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8770822",
+   "name": "Texas Point, Sabine Pass",
+   "lat": 29.6893,
+   "lng": -93.8418,
+   "state": "TX",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8770971",
+   "name": "Rollover Pass",
+   "lat": 29.515,
+   "lng": -94.5133,
+   "state": "TX",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8771013",
+   "name": "Eagle Point, Galveston Bay",
+   "lat": 29.481306,
+   "lng": -94.91725,
+   "state": "TX",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8771341",
+   "name": "Galveston Bay Entrance, North Jetty",
+   "lat": 29.357462,
+   "lng": -94.724724,
+   "state": "TX",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8771367",
+   "name": "Sabine Offshore Light",
+   "lat": 29.469,
+   "lng": -93.72,
+   "state": "TX",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8771450",
+   "name": "Galveston Pier 21",
+   "lat": 29.31,
+   "lng": -94.7933,
+   "state": "TX",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8771486",
+   "name": "Galveston Railroad Bridge",
+   "lat": 29.3026,
+   "lng": -94.8971,
+   "state": "TX",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8771972",
+   "name": "San Luis Pass",
+   "lat": 29.095,
+   "lng": -95.1133,
+   "state": "TX",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8772471",
+   "name": "Freeport Harbor",
+   "lat": 28.9357,
+   "lng": -95.2942,
+   "state": "TX",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8772985",
+   "name": "Sargent",
+   "lat": 28.771639,
+   "lng": -95.61684,
+   "state": "TX",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8773037",
+   "name": "Seadrift",
+   "lat": 28.4069,
+   "lng": -96.7124,
+   "state": "TX",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8773146",
+   "name": "Matagorda City",
+   "lat": 28.71,
+   "lng": -95.9139,
+   "state": "TX",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8773259",
+   "name": "Port Lavaca",
+   "lat": 28.6406,
+   "lng": -96.6098,
+   "state": "TX",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8773701",
+   "name": "Port O'Connor",
+   "lat": 28.4517,
+   "lng": -96.3883,
+   "state": "TX",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8773767",
+   "name": "Matagorda Bay Entrance Channel",
+   "lat": 28.4269,
+   "lng": -96.3301,
+   "state": "TX",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8774230",
+   "name": "Aransas Wildlife Refuge",
+   "lat": 28.2283,
+   "lng": -96.795,
+   "state": "TX",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8774513",
+   "name": "Copano Bay",
+   "lat": 28.118305,
+   "lng": -97.0217,
+   "state": "TX",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8774770",
+   "name": "Rockport",
+   "lat": 28.021667,
+   "lng": -97.04667,
+   "state": "TX",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8775132",
+   "name": "La Quinta Channel North",
+   "lat": 27.8804,
+   "lng": -97.2735,
+   "state": "TX",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8775222",
+   "name": "Viola Turning Basin",
+   "lat": 27.8461,
+   "lng": -97.5207,
+   "state": "TX",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8775237",
+   "name": "Port Aransas",
+   "lat": 27.8397,
+   "lng": -97.0725,
+   "state": "TX",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8775241",
+   "name": "Aransas, Aransas Pass",
+   "lat": 27.8366,
+   "lng": -97.0391,
+   "state": "TX",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8775283",
+   "name": "Enbridge, Ingleside",
+   "lat": 27.818611,
+   "lng": -97.20895,
+   "state": "TX",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8775296",
+   "name": "USS Lexington, Corpus Christi Bay",
+   "lat": 27.8149,
+   "lng": -97.3892,
+   "state": "TX",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8775792",
+   "name": "Packery Channel",
+   "lat": 27.6333,
+   "lng": -97.2367,
+   "state": "TX",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8775870",
+   "name": "Bob Hall Pier, Corpus Christi",
+   "lat": 27.58,
+   "lng": -97.2167,
+   "state": "TX",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8776139",
+   "name": "S. Bird Island",
+   "lat": 27.484362,
+   "lng": -97.31811,
+   "state": "TX",
+   "tidal": false,
+   "greatlakes": false
+  },
+  {
+   "id": "8776604",
+   "name": "Baffin Bay",
+   "lat": 27.297,
+   "lng": -97.40517,
+   "state": "TX",
+   "tidal": false,
+   "greatlakes": false
+  },
+  {
+   "id": "8777812",
+   "name": "Rincon Del San Jose",
+   "lat": 26.801195,
+   "lng": -97.47056,
+   "state": "TX",
+   "tidal": false,
+   "greatlakes": false
+  },
+  {
+   "id": "8778490",
+   "name": "Port Mansfield",
+   "lat": 26.557638,
+   "lng": -97.42572,
+   "state": "TX",
+   "tidal": false,
+   "greatlakes": false
+  },
+  {
+   "id": "8779280",
+   "name": "Realitos Peninsula",
+   "lat": 26.2624,
+   "lng": -97.2853,
+   "state": "TX",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8779748",
+   "name": "South Padre Island CG Station",
+   "lat": 26.0731,
+   "lng": -97.1675,
+   "state": "TX",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8779749",
+   "name": "SPI Brazos Santiago",
+   "lat": 26.0675,
+   "lng": -97.1548,
+   "state": "TX",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "8779770",
+   "name": "Port Isabel",
+   "lat": 26.061167,
+   "lng": -97.21553,
+   "state": "TX",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9014070",
+   "name": "Algonac",
+   "lat": 42.621113,
+   "lng": -82.526665,
+   "state": "MI",
+   "tidal": false,
+   "greatlakes": true
+  },
+  {
+   "id": "9014080",
+   "name": "St. Clair State Police",
+   "lat": 42.81222,
+   "lng": -82.48556,
+   "state": "MI",
+   "tidal": false,
+   "greatlakes": true
+  },
+  {
+   "id": "9014087",
+   "name": "Dry Dock",
+   "lat": 42.94528,
+   "lng": -82.44334,
+   "state": "MI",
+   "tidal": false,
+   "greatlakes": true
+  },
+  {
+   "id": "9014090",
+   "name": "Mouth of the Black River",
+   "lat": 42.9738,
+   "lng": -82.4204,
+   "state": "MI",
+   "tidal": false,
+   "greatlakes": true
+  },
+  {
+   "id": "9014098",
+   "name": "Fort Gratiot",
+   "lat": 43.0069,
+   "lng": -82.4225,
+   "state": "MI",
+   "tidal": false,
+   "greatlakes": true
+  },
+  {
+   "id": "9034052",
+   "name": "St Clair Shores",
+   "lat": 42.47322,
+   "lng": -82.87925,
+   "state": "MI",
+   "tidal": false,
+   "greatlakes": true
+  },
+  {
+   "id": "9044020",
+   "name": "Gibraltar",
+   "lat": 42.090862,
+   "lng": -83.186,
+   "state": "MI",
+   "tidal": false,
+   "greatlakes": true
+  },
+  {
+   "id": "9044030",
+   "name": "Wyandotte",
+   "lat": 42.202305,
+   "lng": -83.1475,
+   "state": "MI",
+   "tidal": false,
+   "greatlakes": true
+  },
+  {
+   "id": "9044036",
+   "name": "Fort Wayne",
+   "lat": 42.298912,
+   "lng": -83.092636,
+   "state": "MI",
+   "tidal": false,
+   "greatlakes": true
+  },
+  {
+   "id": "9044049",
+   "name": "Windmill Point",
+   "lat": 42.357777,
+   "lng": -82.92995,
+   "state": "MI",
+   "tidal": false,
+   "greatlakes": true
+  },
+  {
+   "id": "9052000",
+   "name": "Cape Vincent",
+   "lat": 44.13028,
+   "lng": -76.33222,
+   "state": "NY",
+   "tidal": false,
+   "greatlakes": true
+  },
+  {
+   "id": "9052030",
+   "name": "Oswego",
+   "lat": 43.46417,
+   "lng": -76.51183,
+   "state": "NY",
+   "tidal": false,
+   "greatlakes": true
+  },
+  {
+   "id": "9052058",
+   "name": "Rochester",
+   "lat": 43.26903,
+   "lng": -77.62575,
+   "state": "NY",
+   "tidal": false,
+   "greatlakes": true
+  },
+  {
+   "id": "9052076",
+   "name": "Olcott",
+   "lat": 43.33839,
+   "lng": -78.72733,
+   "state": "NY",
+   "tidal": false,
+   "greatlakes": true
+  },
+  {
+   "id": "9063007",
+   "name": "Ashland Ave",
+   "lat": 43.09992,
+   "lng": -79.05991,
+   "state": "NY",
+   "tidal": false,
+   "greatlakes": true
+  },
+  {
+   "id": "9063009",
+   "name": "American Falls",
+   "lat": 43.08106,
+   "lng": -79.06136,
+   "state": "NY",
+   "tidal": false,
+   "greatlakes": true
+  },
+  {
+   "id": "9063012",
+   "name": "Niagara Intake",
+   "lat": 43.07689,
+   "lng": -79.01403,
+   "state": "NY",
+   "tidal": false,
+   "greatlakes": true
+  },
+  {
+   "id": "9063020",
+   "name": "Buffalo",
+   "lat": 42.877445,
+   "lng": -78.89047,
+   "state": "NY",
+   "tidal": false,
+   "greatlakes": true
+  },
+  {
+   "id": "9063028",
+   "name": "Sturgeon Point",
+   "lat": 42.691307,
+   "lng": -79.04733,
+   "state": "NY",
+   "tidal": false,
+   "greatlakes": true
+  },
+  {
+   "id": "9063038",
+   "name": "Erie, Lake Erie",
+   "lat": 42.15389,
+   "lng": -80.075836,
+   "state": "PA",
+   "tidal": false,
+   "greatlakes": true
+  },
+  {
+   "id": "9063053",
+   "name": "Fairport",
+   "lat": 41.75975,
+   "lng": -81.28106,
+   "state": "OH",
+   "tidal": false,
+   "greatlakes": true
+  },
+  {
+   "id": "9063063",
+   "name": "Cleveland",
+   "lat": 41.54086,
+   "lng": -81.635475,
+   "state": "OH",
+   "tidal": false,
+   "greatlakes": true
+  },
+  {
+   "id": "9063079",
+   "name": "Marblehead",
+   "lat": 41.54364,
+   "lng": -82.73139,
+   "state": "OH",
+   "tidal": false,
+   "greatlakes": true
+  },
+  {
+   "id": "9063085",
+   "name": "Toledo",
+   "lat": 41.693554,
+   "lng": -83.472275,
+   "state": "OH",
+   "tidal": false,
+   "greatlakes": true
+  },
+  {
+   "id": "9063090",
+   "name": "Fermi Power Plant",
+   "lat": 41.96,
+   "lng": -83.25667,
+   "state": "MI",
+   "tidal": false,
+   "greatlakes": true
+  },
+  {
+   "id": "9075002",
+   "name": "Lakeport",
+   "lat": 43.141693,
+   "lng": -82.49331,
+   "state": "MI",
+   "tidal": false,
+   "greatlakes": true
+  },
+  {
+   "id": "9075014",
+   "name": "Harbor Beach",
+   "lat": 43.84639,
+   "lng": -82.64306,
+   "state": "MI",
+   "tidal": false,
+   "greatlakes": true
+  },
+  {
+   "id": "9075035",
+   "name": "Essexville",
+   "lat": 43.6404,
+   "lng": -83.8468,
+   "state": "MI",
+   "tidal": false,
+   "greatlakes": true
+  },
+  {
+   "id": "9075065",
+   "name": "Alpena",
+   "lat": 45.063,
+   "lng": -83.4286,
+   "state": "MI",
+   "tidal": false,
+   "greatlakes": true
+  },
+  {
+   "id": "9075080",
+   "name": "Mackinaw City",
+   "lat": 45.77722,
+   "lng": -84.72111,
+   "state": "MI",
+   "tidal": false,
+   "greatlakes": true
+  },
+  {
+   "id": "9075099",
+   "name": "De Tour Village",
+   "lat": 45.9925,
+   "lng": -83.8982,
+   "state": "MI",
+   "tidal": false,
+   "greatlakes": true
+  },
+  {
+   "id": "9076024",
+   "name": "Rock Cut",
+   "lat": 46.264805,
+   "lng": -84.19119,
+   "state": "MI",
+   "tidal": false,
+   "greatlakes": true
+  },
+  {
+   "id": "9076027",
+   "name": "West Neebish Island",
+   "lat": 46.28469,
+   "lng": -84.20981,
+   "state": "MI",
+   "tidal": false,
+   "greatlakes": true
+  },
+  {
+   "id": "9076033",
+   "name": "Little Rapids",
+   "lat": 46.485832,
+   "lng": -84.30167,
+   "state": "MI",
+   "tidal": false,
+   "greatlakes": true
+  },
+  {
+   "id": "9076060",
+   "name": "U.S. Slip",
+   "lat": 46.500805,
+   "lng": -84.34036,
+   "state": "MI",
+   "tidal": false,
+   "greatlakes": true
+  },
+  {
+   "id": "9076070",
+   "name": "S.W. Pier, St. Marys River",
+   "lat": 46.50111,
+   "lng": -84.37261,
+   "state": "MI",
+   "tidal": false,
+   "greatlakes": true
+  },
+  {
+   "id": "9087023",
+   "name": "Ludington",
+   "lat": 43.94736,
+   "lng": -86.4415,
+   "state": "MI",
+   "tidal": false,
+   "greatlakes": true
+  },
+  {
+   "id": "9087031",
+   "name": "Holland",
+   "lat": 42.773335,
+   "lng": -86.212776,
+   "state": "MI",
+   "tidal": false,
+   "greatlakes": true
+  },
+  {
+   "id": "9087044",
+   "name": "Calumet Harbor",
+   "lat": 41.72972,
+   "lng": -87.53833,
+   "state": "IL",
+   "tidal": false,
+   "greatlakes": true
+  },
+  {
+   "id": "9087057",
+   "name": "Milwaukee",
+   "lat": 43.001972,
+   "lng": -87.88764,
+   "state": "WI",
+   "tidal": false,
+   "greatlakes": true
+  },
+  {
+   "id": "9087068",
+   "name": "Kewaunee, Lake Michigan",
+   "lat": 44.46389,
+   "lng": -87.50103,
+   "state": "WI",
+   "tidal": false,
+   "greatlakes": true
+  },
+  {
+   "id": "9087072",
+   "name": "Sturgeon Bay Canal",
+   "lat": 44.794693,
+   "lng": -87.31392,
+   "state": "WI",
+   "tidal": false,
+   "greatlakes": true
+  },
+  {
+   "id": "9087077",
+   "name": "Green Bay East",
+   "lat": 44.539024,
+   "lng": -88.00106,
+   "state": "WI",
+   "tidal": false,
+   "greatlakes": true
+  },
+  {
+   "id": "9087088",
+   "name": "Menominee",
+   "lat": 45.09589,
+   "lng": -87.58994,
+   "state": "MI",
+   "tidal": false,
+   "greatlakes": true
+  },
+  {
+   "id": "9087096",
+   "name": "Port Inland",
+   "lat": 45.96989,
+   "lng": -85.8715,
+   "state": "MI",
+   "tidal": false,
+   "greatlakes": true
+  },
+  {
+   "id": "9099004",
+   "name": "Point Iroquois",
+   "lat": 46.484444,
+   "lng": -84.63084,
+   "state": "MI",
+   "tidal": false,
+   "greatlakes": true
+  },
+  {
+   "id": "9099018",
+   "name": "Marquette C.G.",
+   "lat": 46.545555,
+   "lng": -87.37861,
+   "state": "MI",
+   "tidal": false,
+   "greatlakes": true
+  },
+  {
+   "id": "9099044",
+   "name": "Ontonagon",
+   "lat": 46.874443,
+   "lng": -89.324165,
+   "state": "MI",
+   "tidal": false,
+   "greatlakes": true
+  },
+  {
+   "id": "9099064",
+   "name": "Duluth",
+   "lat": 46.77575,
+   "lng": -92.092026,
+   "state": "MN",
+   "tidal": false,
+   "greatlakes": true
+  },
+  {
+   "id": "9099090",
+   "name": "Grand Marais, Lake Superior",
+   "lat": 47.748554,
+   "lng": -90.34128,
+   "state": "MN",
+   "tidal": false,
+   "greatlakes": true
+  },
+  {
+   "id": "9410170",
+   "name": "San Diego",
+   "lat": 32.715557,
+   "lng": -117.17667,
+   "state": "CA",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9410230",
+   "name": "La Jolla",
+   "lat": 32.86689,
+   "lng": -117.25714,
+   "state": "CA",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9410660",
+   "name": "Los Angeles",
+   "lat": 33.72,
+   "lng": -118.272,
+   "state": "CA",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9410678",
+   "name": "Long Beach Fire Boat Pier",
+   "lat": 33.7478,
+   "lng": -118.2158,
+   "state": "CA",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9410840",
+   "name": "Santa Monica",
+   "lat": 34.0083,
+   "lng": -118.5,
+   "state": "CA",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9411340",
+   "name": "Santa Barbara",
+   "lat": 34.40459,
+   "lng": -119.6925,
+   "state": "CA",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9412110",
+   "name": "Port San Luis",
+   "lat": 35.168888,
+   "lng": -120.754166,
+   "state": "CA",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9413450",
+   "name": "Monterey",
+   "lat": 36.60889,
+   "lng": -121.89139,
+   "state": "CA",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9414290",
+   "name": "San Francisco",
+   "lat": 37.806305,
+   "lng": -122.46589,
+   "state": "CA",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9414523",
+   "name": "Redwood City",
+   "lat": 37.506813,
+   "lng": -122.21191,
+   "state": "CA",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9414750",
+   "name": "Alameda",
+   "lat": 37.771954,
+   "lng": -122.30026,
+   "state": "CA",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9414863",
+   "name": "Richmond",
+   "lat": 37.9283,
+   "lng": -122.4,
+   "state": "CA",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9415020",
+   "name": "Point Reyes",
+   "lat": 37.994167,
+   "lng": -122.97361,
+   "state": "CA",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9415102",
+   "name": "Martinez-Amorco Pier",
+   "lat": 38.0346,
+   "lng": -122.1252,
+   "state": "CA",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9415144",
+   "name": "Port Chicago",
+   "lat": 38.056,
+   "lng": -122.0395,
+   "state": "CA",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9416131",
+   "name": "Port of West Sacramento, Washington Lake",
+   "lat": 38.56225,
+   "lng": -121.5463,
+   "state": "CA",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9416841",
+   "name": "Arena Cove",
+   "lat": 38.914555,
+   "lng": -123.71108,
+   "state": "CA",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9418767",
+   "name": "North Spit",
+   "lat": 40.766907,
+   "lng": -124.21735,
+   "state": "CA",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9419750",
+   "name": "Crescent City",
+   "lat": 41.74561,
+   "lng": -124.18439,
+   "state": "CA",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9431647",
+   "name": "Port Orford",
+   "lat": 42.739,
+   "lng": -124.4983,
+   "state": "OR",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9432780",
+   "name": "Charleston",
+   "lat": 43.345,
+   "lng": -124.322,
+   "state": "OR",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9435380",
+   "name": "South Beach",
+   "lat": 44.625446,
+   "lng": -124.044945,
+   "state": "OR",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9437540",
+   "name": "Garibaldi",
+   "lat": 45.55453,
+   "lng": -123.918945,
+   "state": "OR",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9439040",
+   "name": "Astoria",
+   "lat": 46.207306,
+   "lng": -123.7683,
+   "state": "OR",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9439099",
+   "name": "Wauna",
+   "lat": 46.16,
+   "lng": -123.405,
+   "state": "OR",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9439201",
+   "name": "St Helens",
+   "lat": 45.865,
+   "lng": -122.797,
+   "state": "OR",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9440083",
+   "name": "Vancouver",
+   "lat": 45.631172,
+   "lng": -122.69577,
+   "state": "WA",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9440357",
+   "name": "TEMCO Kalama Terminal",
+   "lat": 45.9867,
+   "lng": -122.8367,
+   "state": "WA",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9440422",
+   "name": "Longview",
+   "lat": 46.1061,
+   "lng": -122.9542,
+   "state": "WA",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9440569",
+   "name": "Skamokawa",
+   "lat": 46.270306,
+   "lng": -123.4565,
+   "state": "WA",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9440581",
+   "name": "Cape Disappointment",
+   "lat": 46.28103,
+   "lng": -124.04628,
+   "state": "WA",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9440910",
+   "name": "Toke Point",
+   "lat": 46.7075,
+   "lng": -123.96694,
+   "state": "WA",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9441102",
+   "name": "Westport",
+   "lat": 46.90431,
+   "lng": -124.10508,
+   "state": "WA",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9442396",
+   "name": "La Push, Quillayute River",
+   "lat": 47.912838,
+   "lng": -124.63574,
+   "state": "WA",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9443090",
+   "name": "Neah Bay",
+   "lat": 48.370724,
+   "lng": -124.601585,
+   "state": "WA",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9444090",
+   "name": "Port Angeles",
+   "lat": 48.125,
+   "lng": -123.44,
+   "state": "WA",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9444900",
+   "name": "Port Townsend",
+   "lat": 48.11122,
+   "lng": -122.759674,
+   "state": "WA",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9445958",
+   "name": "Bremerton",
+   "lat": 47.5617,
+   "lng": -122.623,
+   "state": "WA",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9446484",
+   "name": "Tacoma",
+   "lat": 47.2667,
+   "lng": -122.4133,
+   "state": "WA",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9447130",
+   "name": "Seattle",
+   "lat": 47.60264,
+   "lng": -122.3393,
+   "state": "WA",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9449424",
+   "name": "Cherry Point",
+   "lat": 48.862717,
+   "lng": -122.75858,
+   "state": "WA",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9449880",
+   "name": "Friday Harbor",
+   "lat": 48.545277,
+   "lng": -123.0125,
+   "state": "WA",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9450460",
+   "name": "Ketchikan",
+   "lat": 55.331944,
+   "lng": -131.62611,
+   "state": "AK",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9451054",
+   "name": "Port Alexander",
+   "lat": 56.2467,
+   "lng": -134.647,
+   "state": "AK",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9451600",
+   "name": "Sitka",
+   "lat": 57.051056,
+   "lng": -135.34412,
+   "state": "AK",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9452210",
+   "name": "Juneau",
+   "lat": 58.2988,
+   "lng": -134.4106,
+   "state": "AK",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9452400",
+   "name": "Skagway, Taiya Inlet",
+   "lat": 59.4508,
+   "lng": -135.328,
+   "state": "AK",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9452634",
+   "name": "Elfin Cove",
+   "lat": 58.19472,
+   "lng": -136.34694,
+   "state": "AK",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9453220",
+   "name": "Yakutat, Yakutat Bay",
+   "lat": 59.5485,
+   "lng": -139.7334,
+   "state": "AK",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9454050",
+   "name": "Cordova",
+   "lat": 60.5583,
+   "lng": -145.753,
+   "state": "AK",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9454240",
+   "name": "Valdez",
+   "lat": 61.125,
+   "lng": -146.362,
+   "state": "AK",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9455090",
+   "name": "Seward",
+   "lat": 60.1193,
+   "lng": -149.42812,
+   "state": "AK",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9455500",
+   "name": "Seldovia",
+   "lat": 59.4405,
+   "lng": -151.7199,
+   "state": "AK",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9455760",
+   "name": "Nikiski",
+   "lat": 60.6833,
+   "lng": -151.398,
+   "state": "AK",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9455920",
+   "name": "Anchorage",
+   "lat": 61.2375,
+   "lng": -149.8904,
+   "state": "AK",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9457292",
+   "name": "Kodiak Island",
+   "lat": 57.7317,
+   "lng": -152.512,
+   "state": "AK",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9457804",
+   "name": "Alitak",
+   "lat": 56.89739,
+   "lng": -154.248,
+   "state": "AK",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9459450",
+   "name": "Sand Point",
+   "lat": 55.331722,
+   "lng": -160.50433,
+   "state": "AK",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9459881",
+   "name": "King Cove",
+   "lat": 55.05989,
+   "lng": -162.32611,
+   "state": "AK",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9461380",
+   "name": "Adak Island",
+   "lat": 51.860638,
+   "lng": -176.63759,
+   "state": "AK",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9461710",
+   "name": "Atka",
+   "lat": 52.231945,
+   "lng": -174.1725,
+   "state": "AK",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9462450",
+   "name": "Nikolski",
+   "lat": 52.94061,
+   "lng": -168.8713,
+   "state": "AK",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9462620",
+   "name": "Unalaska",
+   "lat": 53.879196,
+   "lng": -166.5403,
+   "state": "AK",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9463502",
+   "name": "Port Moller",
+   "lat": 55.985832,
+   "lng": -160.57361,
+   "state": "AK",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9464212",
+   "name": "Village Cove, St Paul Island",
+   "lat": 57.1253,
+   "lng": -170.2852,
+   "state": "AK",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9468333",
+   "name": "Unalakleet",
+   "lat": 63.875,
+   "lng": -160.788,
+   "state": "AK",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9468756",
+   "name": "Nome, Norton Sound",
+   "lat": 64.49461,
+   "lng": -165.43964,
+   "state": "AK",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9491094",
+   "name": "Red Dog Dock",
+   "lat": 67.575806,
+   "lng": -164.06439,
+   "state": "AK",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9497645",
+   "name": "Prudhoe Bay",
+   "lat": 70.41139,
+   "lng": -148.53166,
+   "state": "AK",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9751364",
+   "name": "Christiansted Harbor, St Croix",
+   "lat": 17.747694,
+   "lng": -64.69839,
+   "state": "VI",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9751381",
+   "name": "Lameshur Bay, St John",
+   "lat": 18.31825,
+   "lng": -64.72422,
+   "state": "VI",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9751401",
+   "name": "Limetree Bay",
+   "lat": 17.6947,
+   "lng": -64.7538,
+   "state": "VI",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9751639",
+   "name": "Charlotte Amalie",
+   "lat": 18.330584,
+   "lng": -64.925804,
+   "state": "VI",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9752235",
+   "name": "Culebra",
+   "lat": 18.300861,
+   "lng": -65.302475,
+   "state": "PR",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9752621",
+   "name": "Isabel Segunda, Vieques Island",
+   "lat": 18.152527,
+   "lng": -65.4438,
+   "state": "PR",
+   "tidal": false,
+   "greatlakes": false
+  },
+  {
+   "id": "9752695",
+   "name": "Esperanza, Vieques Island",
+   "lat": 18.09386,
+   "lng": -65.47136,
+   "state": "PR",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9753216",
+   "name": "Fajardo",
+   "lat": 18.335278,
+   "lng": -65.63111,
+   "state": "PR",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9754229",
+   "name": "Yabucoa Harbor",
+   "lat": 18.055084,
+   "lng": -65.833,
+   "state": "PR",
+   "tidal": false,
+   "greatlakes": false
+  },
+  {
+   "id": "9755371",
+   "name": "San Juan, La Puntilla, San Juan Bay",
+   "lat": 18.458944,
+   "lng": -66.11642,
+   "state": "PR",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9755968",
+   "name": "Salinas, Bahia de Jobos",
+   "lat": 17.949083,
+   "lng": -66.225945,
+   "state": "PR",
+   "tidal": false,
+   "greatlakes": false
+  },
+  {
+   "id": "9757811",
+   "name": "Arecibo",
+   "lat": 18.480528,
+   "lng": -66.70236,
+   "state": "PR",
+   "tidal": false,
+   "greatlakes": false
+  },
+  {
+   "id": "9758066",
+   "name": "Guayanilla, Bahia de Guayanilla",
+   "lat": 18.005861,
+   "lng": -66.76661,
+   "state": "PR",
+   "tidal": false,
+   "greatlakes": false
+  },
+  {
+   "id": "9759110",
+   "name": "Magueyes Island",
+   "lat": 17.970112,
+   "lng": -67.04639,
+   "state": "PR",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9759394",
+   "name": "Mayaguez",
+   "lat": 18.218834,
+   "lng": -67.162445,
+   "state": "PR",
+   "tidal": true,
+   "greatlakes": false
+  },
+  {
+   "id": "9759413",
+   "name": "Aguadilla, Crashboat Beach",
+   "lat": 18.456638,
+   "lng": -67.16458,
+   "state": "PR",
+   "tidal": false,
+   "greatlakes": false
+  },
+  {
+   "id": "9759938",
+   "name": "Mona Island",
+   "lat": 18.089289,
+   "lng": -67.93821,
+   "state": "PR",
+   "tidal": true,
+   "greatlakes": false
+  }
+ ]
+}

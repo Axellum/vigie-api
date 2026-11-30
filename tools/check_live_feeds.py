@@ -64,6 +64,7 @@ from app.collectors.avalanches import (  # noqa: E402
 )
 from app.collectors.base import build_user_agent  # noqa: E402
 from app.collectors.candhis import CandhisCollector, candhis_key_from_env  # noqa: E402
+from app.collectors.coops_sea_level import CoopsSeaLevelCollector  # noqa: E402
 from app.collectors.disasters import GDACSCollector, NOAANWSCollector  # noqa: E402
 from app.collectors.dmi_sea_level import DmiSeaLevelCollector  # noqa: E402
 from app.collectors.dmi_stations import DmiStationsCollector  # noqa: E402
@@ -90,6 +91,7 @@ from app.collectors.geosphere import MAX_LOOKUPS as GEOSPHERE_MAX_LOOKUPS  # noq
 from app.collectors.geosphere import GeoSphereCollector  # noqa: E402
 from app.collectors.geosphere_stations import GeoSphereTawesCollector  # noqa: E402
 from app.collectors.hubeau import HubEauHydrometryCollector, HubEauPiezometryCollector  # noqa: E402
+from app.collectors.kartverket_sea_level import KartverketSeaLevelCollector  # noqa: E402
 from app.collectors.knmi import KEY_ENV as KNMI_KEY_ENV  # noqa: E402
 from app.collectors.knmi import KNMICollector, knmi_key_from_env  # noqa: E402
 from app.collectors.knmi_stations import KnmiStationsCollector  # noqa: E402
@@ -475,6 +477,16 @@ async def check_dmi_sea_level(client: httpx.AsyncClient) -> Result:
 async def check_fmi_sea_level(client: httpx.AsyncClient) -> Result:
     """FMI: the latest sea level of the 14 tide gauges of Finland, in one coverage."""
     return await _check_sea_level_network(FmiSeaLevelCollector(http_client=client))
+
+
+async def check_kartverket_sea_level(client: httpx.AsyncClient) -> Result:
+    """Kartverket: the latest sea level and predicted tide of the permanent tide gauges of Norway, in one answer."""
+    return await _check_sea_level_network(KartverketSeaLevelCollector(http_client=client))
+
+
+async def check_coops_sea_level(client: httpx.AsyncClient) -> Result:
+    """NOAA CO-OPS: the latest sea level of the active tide gauges of the United States, and their names."""
+    return await _check_sea_level_network(CoopsSeaLevelCollector(http_client=client))
 
 
 async def check_knmi_stations(client: httpx.AsyncClient) -> Result:
@@ -1347,6 +1359,8 @@ CHECKS: dict[str, Check] = {
     "knmi_stations": check_knmi_stations,
     "dmi_sea_level": check_dmi_sea_level,
     "fmi_sea_level": check_fmi_sea_level,
+    "kartverket_sea_level": check_kartverket_sea_level,
+    "coops_sea_level": check_coops_sea_level,
     "open_meteo_flood": check_flood,
     "open_meteo_aqi": check_air_quality,
     "met_norway_fallback": check_met_norway,

@@ -845,6 +845,26 @@ COMMERCIAL_USE: dict[str, CommercialUse] = {
             "2026-11-30",
         ),
         CommercialUse(
+            "kartverket_sea_level",
+            "allowed",
+            "Kartverket's water level data is under CC BY 4.0, which allows commercial use, crediting the Norwegian Mapping "
+            "Authority, Hydrographic Service. The API needs no registration and publishes no quota; it asks not to poll it "
+            "excessively (one request every 10 minutes).",
+            (
+                "https://kartverket.no/en/api-and-data/tidal-and-water-level-data",
+                "https://vannstand.kartverket.no/tideapi_en.html",
+            ),
+            "2026-11-30",
+        ),
+        CommercialUse(
+            "coops_sea_level",
+            "allowed",
+            "Public domain unless annotated otherwise, \"may be used freely by the public\"; attribution requested, no content "
+            "modified and then presented as official. The raw data are preliminary, to be used with caution.",
+            ("https://tidesandcurrents.noaa.gov/disclaimers.html",),
+            "2026-11-30",
+        ),
+        CommercialUse(
             "eccc_swob",
             "allowed",
             "ECCC Data Servers End-use Licence: a licence to use the Information \"including for commercial purposes\", the source "
