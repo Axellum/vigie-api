@@ -114,10 +114,10 @@ from app.collectors.seismic import EMSCCollector, USGSCollector  # noqa: E402
 from app.collectors.space_weather import NOAASWPCCollector  # noqa: E402
 from app.collectors.station_networks import StationNetworkCollector  # noqa: E402
 from app.collectors.surf import SurfForecastCollector  # noqa: E402
-from app.collectors.swic import SwicCollector  # noqa: E402
+from app.collectors.swic import MAX_INDEX_BYTES, MAX_OWN_FEED_BYTES, SwicCollector  # noqa: E402
 from app.collectors.swic_registry import SwicRegistryCollector, bundled_registry  # noqa: E402
+from app.collectors.swic_terms import OWN_FEEDS, is_eligible, terms_of, with_own_feed  # noqa: E402
 from app.collectors.swic_terms import TERMS as WMO_TERMS  # noqa: E402
-from app.collectors.swic_terms import is_eligible, terms_of  # noqa: E402
 from app.collectors.tsunami import TsunamiCollector, parse_message  # noqa: E402
 from app.collectors.vigicrues import SIGNAL_URL as VIGICRUES_SIGNAL_URL  # noqa: E402
 from app.collectors.vigicrues import VigicruesCollector  # noqa: E402
@@ -950,7 +950,7 @@ async def check_wmo_swic(client: httpx.AsyncClient) -> Result:
     for index, sid in enumerate(sample):
         if index:
             await asyncio.sleep(WMO_SAMPLE_PAUSE_S)
-        source = by_id[sid]
+        source = with_own_feed(by_id[sid])  # Finland, Ireland, Croatia: their own feeds, not MeteoAlarm's copy the registry names
         try:
             feed = await collector._read(client, source)
         except Exception as exc:
@@ -963,7 +963,8 @@ async def check_wmo_swic(client: httpx.AsyncClient) -> Result:
         words.update(f"{v.level_original}" for v in feed.vigilances if v.level is None and v.level_original)
         terms = terms_of(sid)
         if terms is not None and terms.status == "verified" and terms.feed_marker:
-            response = await collector._get_capped(client, source.feeds[0], max_bytes=2_000_000, headers={"Accept": "application/xml, */*;q=0.5"})
+            cap = MAX_OWN_FEED_BYTES if sid in OWN_FEEDS else MAX_INDEX_BYTES
+            response = await collector._get_capped(client, source.feeds[0], max_bytes=cap, headers={"Accept": "application/xml, */*;q=0.5"})
             if terms.feed_marker not in response.text.lower():
                 problems.append(f"{sid}: the licence line ({terms.feed_marker!r}) is not in its feed any more, re-read its terms before serving it")
         read.append(f"{sid} {len(feed.vigilances)}/{feed.documents}/{feed.documents + feed.old_items}")

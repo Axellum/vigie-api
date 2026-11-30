@@ -12,6 +12,7 @@ from app.collectors.swic_registry import SwicSource, bundled_registry
 from app.collectors.swic_terms import (
     COUNTRY_OVERRIDES,
     EXCLUDED,
+    OWN_FEEDS,
     TERMS,
     credit_of,
     is_eligible,
@@ -95,12 +96,27 @@ def test_a_service_without_a_feed_or_a_country_is_never_read() -> None:
     assert is_eligible(SwicSource("a-b-c", None, "", "x", ("https://example.org/f.xml",)), "all") is False
 
 
-def test_the_credit_of_a_verified_service_names_the_issuer_and_the_registry() -> None:
+def test_the_credit_of_a_verified_service_names_the_issuer_and_the_registry_that_gave_its_feed() -> None:
     for terms in VERIFIED:
         credit = credit_of(REGISTRY[terms.source_id])
-        assert terms.credit in credit and "WMO Severe Weather Information Centre" in credit, terms.source_id
+        assert terms.credit in credit, terms.source_id
+        # A service read from its own feed in place of MeteoAlarm's copy (OWN_FEEDS) did not get its feed from the registry.
+        assert ("WMO Severe Weather Information Centre" in credit) == (terms.source_id not in OWN_FEEDS), terms.source_id
 
 
-def test_the_country_overrides_name_a_verified_service_of_that_country() -> None:
-    for country, source_id in COUNTRY_OVERRIDES.items():
-        assert REGISTRY[source_id].country == country and status_of(source_id) == "verified"
+def test_the_country_overrides_name_verified_services_of_that_country() -> None:
+    for country, source_ids in COUNTRY_OVERRIDES.items():
+        for source_id in source_ids:
+            assert REGISTRY[source_id].country == country and status_of(source_id) == "verified", source_id
+
+
+def test_an_own_feed_replaces_only_meteoalarms_copy_and_is_on_the_issuers_site() -> None:
+    from app.collectors.swic import may_follow
+
+    for source_id, feeds in OWN_FEEDS.items():
+        record = REGISTRY[source_id]
+        assert record.meteoalarm and any(source_id in ids for ids in COUNTRY_OVERRIDES.values()), source_id
+        terms = terms_of(source_id)
+        assert terms is not None and terms.status == "verified"
+        assert all(feed.startswith("https://") for feed in feeds)
+        assert all(may_follow(feed, feeds[0]) for feed in feeds)  # one site for all the feeds of a service

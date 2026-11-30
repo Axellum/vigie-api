@@ -297,9 +297,13 @@ A feed is asked **only for a country that is needed**; 39 MeteoAlarm feeds exist
 | Canada | ECCC | |
 | New Zealand | MetService | |
 | France | MeteoAlarm, and Vigicrues | |
-| the other 38 MeteoAlarm countries | MeteoAlarm | |
+| the other 32 MeteoAlarm countries | MeteoAlarm | |
 | the United States | nothing of its own (the NWS answer of the hazards) | |
 | Spain | AEMET's own feed, through the registry | MeteoAlarm's Spanish feed, unless AEMET gave no answer (then it stands in, and the answer says so) |
+| Norway | MET Norway's and NVE's own feeds, through the registry ([ADR 0066](decisions/0066-national-warnings-before-meteoalarm.md)) | MeteoAlarm's Norwegian feed, unless neither answered |
+| Finland | the FMI's own Atom feed (the registry names MeteoAlarm's copy) | MeteoAlarm's Finnish feed, unless the FMI gave no answer |
+| Ireland | Met Éireann's own RSS (the registry names MeteoAlarm's copy) | MeteoAlarm's Irish feed, unless Met Éireann gave no answer |
+| Croatia | the DHMZ's three CAP documents (today, tomorrow, the day after; the registry names MeteoAlarm's copy) | MeteoAlarm's Croatian feed, unless the DHMZ gave no answer |
 | any other country with a verified service of the registry (Algeria, Argentina, Barbados, Jamaica, Mexico, the Philippines) | that service | |
 | any other country with a service of the registry, `VIGIE_WMO_SOURCES=all` only | that service | |
 
@@ -349,13 +353,15 @@ terms of each service: [`SOURCES.md`](../SOURCES.md). **Which services an instan
 
 | Setting | Services read | Countries (on 2026-10-20) |
 | --- | --- | --- |
-| `verified` (the default) | the 7 whose reuse terms were read and allow it | 7: Algeria, Argentina, Barbados, Jamaica, Mexico, the Philippines, and Spain (AEMET instead of MeteoAlarm) |
+| `verified` (the default) | the 12 whose reuse terms were read and allow it | 11: Algeria, Argentina, Barbados, Jamaica, Mexico, the Philippines; and, instead of MeteoAlarm, Spain (AEMET), Norway (MET Norway, NVE), Finland (FMI), Ireland (Met Éireann), Croatia (DHMZ) since 2026-11-30 |
 | `all` | the 95 that are not excluded and not shadowed by a collector | 94 |
 | `off` | none | none |
 
 Of the 140 records, 43 are for countries that already have a collector (the MeteoAlarm countries, the United States, Germany,
-Canada, New Zealand), and 2 are never read (Hong Kong, China). `GET /v1/vigilances/countries` lists what the instance serves
-with its setting.
+Canada, New Zealand), and 2 are never read (Hong Kong, China). Six of the 43 are read all the same, before MeteoAlarm
+(`COUNTRY_OVERRIDES`: Spain, Norway's two, Finland, Ireland, Croatia); for the three whose record names MeteoAlarm's copy, the
+service's own feed is read instead (`OWN_FEEDS`), and the WMO's copy is not asked. `GET /v1/vigilances/countries` lists what the
+instance serves with its setting.
 
 **How a service is read.**
 
@@ -389,7 +395,7 @@ The issuer's own words (`event`, `texts` in every language, `level_original`, `p
 **Coverage.** Each service is its own line of `coverage[]`, with `source: swic` and its `source_id`: `ok`, `stale` (the last good answer
 is served, marked), or `unavailable` (nothing was ever read; never read as "nothing in force"), with a note when only part of its
 feeds answered, when its warnings came from the WMO's copy only, or when documents were left for the next read. A service
-that is `unavailable` is silent for the push: it ends nothing. Spain's MeteoAlarm copies appear only if AEMET is `unavailable`.
+that is `unavailable` is silent for the push: it ends nothing. The MeteoAlarm copies of Spain, Norway, Finland, Ireland and Croatia appear only if every national service of the country is `unavailable`.
 
 **The rhythm of a service**, and why:
 
@@ -414,6 +420,13 @@ each country, the worst case a personal instance can ask of this part; the numbe
 
 The Philippines and Mexico are heavy because their feeds give no validator; a validator would cut them to a few hundred bytes a
 request. Nothing is sent to anyone: the services are asked read-only, with the `User-Agent` of the API.
+
+The national feeds read before MeteoAlarm since 2026-11-30 are not in that simulation (it plays back the feeds measured on
+2026-10-20). Measured on 2026-11-30: MET Norway's feed (34 KB, `Last-Modified`, two languages), NVE's (3.8 KB, no validator), the
+FMI's Atom (2.35 MB, 772 KB compressed, `ETag`, the documents inline), Met Éireann's RSS (3.5 KB, `ETag`), the DHMZ's three CAP
+documents (23 to 57 KB each, `ETag` and `Last-Modified`). With a followed point in each of the four countries: at most 288 requests
+a day for each of these 8 addresses, a 304 when nothing changed (NVE's is downloaded whole, 3.8 KB), and each CAP document once.
+How often the FMI's feed changes was not measured.
 
 ### Levels, phenomena and status: the tables
 

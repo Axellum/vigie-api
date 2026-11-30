@@ -230,6 +230,45 @@ COMMERCIAL_USE: dict[str, CommercialUse] = {
             ("https://alerts.metservice.com/cap/rss", "https://about.metservice.com/web-terms-of-use"),
         ),
         CommercialUse(
+            "warnings_met_norway",
+            "allowed",
+            "NLOD 2.0 and CC BY 4.0, stated in the copyright element of its warnings feed and on its licence page, with the credit "
+            "\"Data from MET Norway\".",
+            ("https://alert.met.no/feed?lang=en", "https://api.met.no/doc/License"),
+            "2026-11-30",
+        ),
+        CommercialUse(
+            "warnings_nve",
+            "allowed",
+            "NLOD and CC BY 4.0, stated in the copyright element of its warnings feed.",
+            ("https://cap.nve.no/",),
+            "2026-11-30",
+        ),
+        CommercialUse(
+            "warnings_fmi",
+            "allowed",
+            "CC BY 4.0: the FMI's open data licence, and the rights element of its warnings feed (\"Licensed under Creative Commons BY "
+            "4.0\").",
+            ("https://en.ilmatieteenlaitos.fi/open-data-licence", "https://alerts.fmi.fi/cap/feed/atom_en-GB.xml"),
+            "2026-11-30",
+        ),
+        CommercialUse(
+            "warnings_met_eireann",
+            "allowed",
+            "Met Éireann Custom Open Data Licence: free to copy and redistribute \"even commercially\", the material content of the "
+            "warnings not altered and the warnings kept up to date, expired ones removed.",
+            ("https://data.gov.ie/en_GB/dataset/weather-warnings", "https://www.met.ie/about-us/specialised-services/open-data"),
+            "2026-11-30",
+        ),
+        CommercialUse(
+            "warnings_dhmz",
+            "not_verified",
+            "The DHMZ's page names the Open Licence of the Republic of Croatia and asks only that the DHMZ be named; the text of the "
+            "licence is drawn by JavaScript and was not read.",
+            ("https://meteo.hr/proizvodi.php?section=podaci&param=xml_korisnici", "https://data.gov.hr/open-licence-republic-croatia"),
+            "2026-11-30",
+        ),
+        CommercialUse(
             "wmo_swic",
             "not_verified",
             "Each national service has its own terms (app/collectors/swic_terms.py); they were not reviewed for "

@@ -53,21 +53,29 @@ def test_a_country_with_a_collector_keeps_it_whatever_the_registry_says() -> Non
     """US NWS, DE DWD, CA ECCC, NZ MetService, FR MeteoAlarm + Vigicrues, the other MeteoAlarm countries: the registry never replaces them."""
     service = samples.service_serving_everything("all")
     registry_countries = set(service._swic_index()[0])  # noqa: SLF001
-    for country in ("US", "DE", "CA", "NZ", "FR", "IT", "GB", "NO", "CH", "IS"):
+    for country in ("US", "DE", "CA", "NZ", "FR", "IT", "GB", "CH", "IS"):  # Norway: one of COUNTRY_OVERRIDES (ADR 0066)
         assert country not in registry_countries, country
     listed = {item.country: item.sources for item in service.countries_listing()}
     assert listed["US"] == ["noaa_nws"] and listed["DE"] == ["dwd"] and listed["CA"] == ["eccc"] and listed["NZ"] == ["metservice"]
     assert listed["FR"] == ["meteoalarm", "vigicrues"] and listed["IT"] == ["meteoalarm"]
 
 
-def test_spain_is_the_one_exception_and_the_evidence_is_written_down() -> None:
-    """AEMET gives polygons where MeteoAlarm gives codes whose shape is not bundled (docs/decisions/0006-wmo-registry-services.md)."""
-    assert COUNTRY_OVERRIDES == {"ES": "es-aemet-es"}
+def test_the_national_services_read_before_meteoalarm_are_the_ones_with_written_evidence() -> None:
+    """Spain: AEMET gives polygons where MeteoAlarm gives codes whose shape is not bundled (ADR 0006). Norway, Finland, Ireland and
+    Croatia: the issuer's own feed, under a licence that was read (ADR 0066)."""
+    assert COUNTRY_OVERRIDES == {
+        "ES": ("es-aemet-es",),
+        "NO": ("no-met-en", "no-nve-xx"),
+        "FI": ("fi-fmi-xx",),
+        "IE": ("ie-met-en",),
+        "HR": ("hr-meteo-hr",),
+    }
     service = samples.service_serving_everything("verified")
-    assert [source.source_id for source in service.swic_sources("ES")] == ["es-aemet-es"]
-    assert service._plan("ES") == ["swic:es-aemet-es"]  # noqa: SLF001
     off = samples.service_serving_everything("off")
-    assert off._plan("ES") == ["meteoalarm"]  # noqa: SLF001
+    for country, ids in COUNTRY_OVERRIDES.items():
+        assert [source.source_id for source in service.swic_sources(country)] == list(ids), country
+        assert service._plan(country) == [f"swic:{source_id}" for source_id in ids]  # noqa: SLF001
+        assert off._plan(country) == ["meteoalarm"]  # noqa: SLF001
 
 
 async def test_when_aemet_does_not_answer_meteoalarm_stands_in_and_says_so(sim_clock: SimClock) -> None:

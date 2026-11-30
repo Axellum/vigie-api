@@ -63,10 +63,16 @@ def test_the_default_instance_lists_the_collectors_countries_and_the_verified_se
     assert countries["IS"]["sources"] == ["meteoalarm"] and countries["IS"]["licence_verified"] is True
     # Spain: AEMET's own feed (polygons), MeteoAlarm only stands in when AEMET gives no answer.
     assert countries["ES"] == {"country": "ES", "sources": ["swic:es-aemet-es"], "licence_verified": True}
+    # Norway, Finland, Ireland, Croatia: their national services, MeteoAlarm only as a stand-in (ADR 0066).
+    assert countries["NO"]["sources"] == ["swic:no-met-en", "swic:no-nve-xx"] and countries["FI"]["sources"] == ["swic:fi-fmi-xx"]
+    assert countries["IE"]["sources"] == ["swic:ie-met-en"] and countries["HR"]["sources"] == ["swic:hr-meteo-hr"]
     # The verified services of the registry, and only them.
     registry = {code: item for code, item in countries.items() if any(name.startswith("swic:") for name in item["sources"])}
-    verified = {t.country: t.source_id for t in TERMS if t.status == "verified"}
-    assert {code: item["sources"] for code, item in registry.items()} == {code: [f"swic:{sid}"] for code, sid in verified.items()}
+    verified: dict[str, list[str]] = {}
+    for terms in TERMS:
+        if terms.status == "verified":
+            verified.setdefault(terms.country, []).append(f"swic:{terms.source_id}")
+    assert {code: item["sources"] for code, item in registry.items()} == verified
     assert all(item["licence_verified"] is True for item in registry.values())
     assert "IN" not in countries and "RU" not in countries and "BR" not in countries  # unverified: not served by default
     assert "JP" not in countries

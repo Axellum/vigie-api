@@ -58,7 +58,7 @@ from app.collectors.meteofrance_overseas_vigilance import MeteoFranceOverseasVig
 from app.collectors.metservice import MetServiceCollector
 from app.collectors.swic import SwicCollector, notes_of
 from app.collectors.swic_registry import SwicRegistryCollector, SwicSource, bundled_registry
-from app.collectors.swic_terms import COUNTRY_OVERRIDES, credit_of, is_eligible, status_of
+from app.collectors.swic_terms import COUNTRY_OVERRIDES, credit_of, is_eligible, is_overridden, status_of, with_own_feed
 from app.collectors.tsunami import TsunamiCollector, vtec_event_key
 from app.collectors.vigicrues import VigicruesCollector
 from app.geo import shape_to_geojson
@@ -352,7 +352,8 @@ class VigilanceService:
     def _swic_index(self) -> tuple[dict[str, list[SwicSource]], dict[str, list[SwicSource]]]:
         """The registry services by country: the ones this instance reads, and (for a note) all the ones it could read.
 
-        A registry service answers for a country that has no collector; the only exception is ``COUNTRY_OVERRIDES``.
+        A registry service answers for a country that has no collector; the only exception is ``COUNTRY_OVERRIDES`` (a national service
+        read before MeteoAlarm), whose record names its own feed when the registry gives MeteoAlarm's copy (``with_own_feed``).
         The registry is the live one when it was read, else the bundled snapshot.
         """
         registry = self._registry_now()
@@ -363,9 +364,9 @@ class VigilanceService:
         for source in registry:
             if source.country is None or not is_eligible(source, "all"):
                 continue
-            overridden = COUNTRY_OVERRIDES.get(source.country) == source.source_id
-            if self._covered(source.country) and not overridden:
+            if self._covered(source.country) and not is_overridden(source):
                 continue
+            source = with_own_feed(source)
             every.setdefault(source.country, []).append(source)
             if self.swic is not None and is_eligible(source, self.swic_mode):
                 read.setdefault(source.country, []).append(source)
@@ -731,12 +732,14 @@ class VigilanceService:
         if country == NWS_COUNTRY:
             return [await self._nws()]
         services = self.swic_sources(country)
-        if services and country in COUNTRY_OVERRIDES:  # Spain: AEMET (polygons), MeteoAlarm (codes only) if every service failed
+        if services and country in COUNTRY_OVERRIDES:  # the national services (ADR 0006, 0066); MeteoAlarm if every one of them failed
             group = list(await asyncio.gather(*(self._swic(service) for service in services)))
             if all(data.coverage.status == "unavailable" for data in group):
                 fallback = await self._meteoalarm(country)
                 fallback.fallback = True
-                fallback.note = "Used because the national service gave no answer; its warnings name codes whose shape is not available."
+                fallback.note = (
+                    "Used because the national service gave no answer; its copies of the warnings may not be matched to a point."
+                )
                 group.append(fallback)
             return group
         national = self._national(country)

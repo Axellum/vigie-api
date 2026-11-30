@@ -15,6 +15,11 @@ copied from the Alert Hub's sample feed: 15 of the 25 services whose feed is out
 them four (Singapore, Thailand, Kuwait, Trinidad and Tobago) whose issuer's own site terms restrict copying. It says nothing sure of
 what the issuer allows (docs/decisions/0006-wmo-registry-services.md).
 
+Five European services are read **before MeteoAlarm** for their country (``COUNTRY_OVERRIDES``, ADR 0006 and 0066): Spain's AEMET,
+Norway's MET Norway and NVE, Finland's FMI, Ireland's Met Éireann and Croatia's DHMZ. The registry record of the last three names
+MeteoAlarm's copy of their warnings as their feed: they are read from **their own** feeds instead (``OWN_FEEDS``), and their warnings
+carry their own credit only (the registry did not give the feed).
+
 An instance reads only the ``verified`` services unless it is told otherwise (``VIGIE_WMO_SOURCES=all``, for an instance only its
 owner uses). The services in ``EXCLUDED`` are never read, whatever the setting.
 
@@ -24,7 +29,7 @@ owner uses). The services in ``EXCLUDED`` are never read, whatever the setting.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Literal, Optional
 
 from app.attribution import credit_text, merge_credits
@@ -121,6 +126,62 @@ TERMS: tuple[SwicTerms, ...] = (
         "the original for direct profit: this API is neither. It speaks of the site's information, data, maps and services, not "
         "of the CAP feed by name.",
         "creative commons attribution 4.0",
+    ),
+    SwicTerms(
+        "no-met-en", "NO", "Norwegian Meteorological Institute (MET Norway)", "verified",
+        "NLOD 2.0 and CC BY 4.0, stated in the copyright element of its feed (\"licensed under Norwegian license for public data "
+        "(NLOD) and Creative Commons 4.0 BY\")",
+        "https://alert.met.no/feed?lang=en", "own feed",
+        credit_text("warnings_met_norway"),
+        "The licence page of api.met.no (https://api.met.no/doc/License) says the same and suggests \"Data from MET Norway\"; its "
+        "terms of service ask for an identifying User-Agent and that each CAP file be downloaded once (it never changes): the API "
+        "does both. Read on 2026-11-30.",
+        "creative commons 4.0 by",
+    ),
+    SwicTerms(
+        "no-nve-xx", "NO", "Norwegian Water Resources and Energy Directorate (NVE)", "verified",
+        "NLOD and CC BY 4.0, stated in the copyright element of its feed (\"licensed under Norwegian license for public data (NLOD) "
+        "and Creative Commons 4.0 BY\")",
+        "https://cap.nve.no/", "own feed",
+        credit_text("warnings_nve"),
+        "The flood, landslide and avalanche warnings of NVE (MeteoAlarm's feed for Norway carries its flood warnings too, under the "
+        "name of NVE: 6 of 22 on 2026-11-30). The CAP documents are on api01.nve.no, the site of the feed. Read on 2026-11-30.",
+        "creative commons 4.0 by",
+    ),
+    SwicTerms(
+        "fi-fmi-xx", "FI", "Finnish Meteorological Institute (FMI)", "verified",
+        "CC BY 4.0: the open data licence of the FMI; \"Warnings in CAP-format\" are in its list of open data sets",
+        "https://en.ilmatieteenlaitos.fi/open-data-licence", "terms page",
+        credit_text("warnings_fmi"),
+        "The licence page applies to the FMI's open data sets and does not name the warnings itself; the list of open data sets "
+        "(https://en.ilmatieteenlaitos.fi/open-data-sets-available) does. Read from its own Atom feed (the registry names "
+        "MeteoAlarm's copy): one CAP document holds the Finnish, Swedish and English texts, with a polygon for each area. Read on "
+        "2026-11-30.",
+        "licensed under creative commons by 4.0",
+    ),
+    SwicTerms(
+        "ie-met-en", "IE", "Met Éireann", "verified",
+        "Met Éireann Custom Open Data Licence: CC BY 4.0, \"even commercially\", with the material content of the warnings not "
+        "altered and the warnings kept up to date (expired ones removed)",
+        "https://data.gov.ie/en_GB/dataset/weather-warnings", "terms page",
+        credit_text("warnings_met_eireann"),
+        "No material change to the time of issue, onset and expiration, area, description, severity, certainty, event and headline: "
+        "the API passes them as written. The five statements Met Éireann asks for (https://www.met.ie/about-us/specialised-services/"
+        "open-data) are in the credit. Its feed says \"Public Domain\", a bare line that is not what verified it: the weekly check "
+        "looks for that line only to see it change. Read from its own RSS (the registry names MeteoAlarm's copy). The text of the "
+        "custom licence itself is an ODT file that was not read. Read on 2026-11-30.",
+        "<copyright>public domain</copyright>",
+    ),
+    SwicTerms(
+        "hr-meteo-hr", "HR", "Državni hidrometeorološki zavod (DHMZ)", "verified",
+        "Open Licence of the Republic of Croatia; the DHMZ's page of files for users says the only condition of use is to name the "
+        "DHMZ as the source, and lists the CAP files",
+        "https://meteo.hr/proizvodi.php?section=podaci&param=xml_korisnici", "terms page",
+        credit_text("warnings_dhmz"),
+        "The text of the Open Licence (https://data.gov.hr/open-licence-republic-croatia) is drawn by JavaScript and could not be "
+        "read. The DHMZ publishes three CAP documents (today, tomorrow, the day after) at fixed addresses, not a feed: the API reads "
+        "each as one alert. Their areas are named with EMMA_ID and NUTS3 codes, no polygon. Read on 2026-11-30.",
+        "dhmz",
     ),
     SwicTerms(
         "ph-pagasa-en", "PH", "PAGASA (Philippine Atmospheric, Geophysical and Astronomical Services Administration)", "verified",
@@ -322,9 +383,39 @@ EXCLUDED: dict[str, str] = {
     ),
 }
 
-# A country that has MeteoAlarm's feed but whose own service gives what MeteoAlarm's does not (polygons). Decided on evidence:
-# docs/decisions/0006-wmo-registry-services.md.
-COUNTRY_OVERRIDES: dict[str, str] = {"ES": "es-aemet-es"}
+# A country that has MeteoAlarm's feed but is answered by its own services, MeteoAlarm standing in only when all of them fail. Spain
+# for its polygons (docs/decisions/0006-wmo-registry-services.md); Norway, Finland, Ireland and Croatia because the national feed is
+# the issuer's own, under a licence that was read (docs/decisions/0066-national-warnings-before-meteoalarm.md).
+COUNTRY_OVERRIDES: dict[str, tuple[str, ...]] = {
+    "ES": ("es-aemet-es",),
+    "NO": ("no-met-en", "no-nve-xx"),
+    "FI": ("fi-fmi-xx",),
+    "IE": ("ie-met-en",),
+    "HR": ("hr-meteo-hr",),
+}
+
+# A service whose registry record names MeteoAlarm's copy of its warnings as its feed (``feeds.meteoalarm.org``): its own feed, read in
+# place of the record's. The WMO's copy of such a record is MeteoAlarm's, so it is not asked either.
+OWN_FEEDS: dict[str, tuple[str, ...]] = {
+    "fi-fmi-xx": ("https://alerts.fmi.fi/cap/feed/atom_en-GB.xml",),  # each document holds the fi-FI, sv-FI and en-GB texts
+    "ie-met-en": ("https://www.met.ie/warningsxml/rss.xml",),
+    "hr-meteo-hr": (
+        "https://meteo.hr/upozorenja/cap_hr_today.xml",
+        "https://meteo.hr/upozorenja/cap_hr_tomorrow.xml",
+        "https://meteo.hr/upozorenja/cap_hr_day_after_tomorrow.xml",
+    ),
+}
+
+
+def with_own_feed(source: SwicSource) -> SwicSource:
+    """The record as it is read: with the service's own feed when the registry names MeteoAlarm's copy (``OWN_FEEDS``)."""
+    own = OWN_FEEDS.get(source.source_id)
+    return source if own is None else replace(source, feeds=own, meteoalarm=False)
+
+
+def is_overridden(source: SwicSource) -> bool:
+    """Whether a registry service answers for its country before MeteoAlarm (``COUNTRY_OVERRIDES``)."""
+    return source.country is not None and source.source_id in COUNTRY_OVERRIDES.get(source.country, ())
 
 _BY_ID = {terms.source_id: terms for terms in TERMS}
 
@@ -347,11 +438,14 @@ def is_eligible(source: SwicSource, mode: str) -> bool:
 
 
 def credit_of(source: SwicSource) -> str:
-    """The credit of a service's warnings: the record's text, else one built from the registry; then the WMO's."""
+    """The credit of a service's warnings: the record's text, else one built from the registry; then the WMO's, unless the service is
+    read from its own feed (``OWN_FEEDS``: the registry did not give it)."""
     terms = _BY_ID.get(source.source_id)
     if terms is not None:
         own = terms.credit
     else:
         where = f" ({source.country_name})" if source.country_name and source.country_name not in source.name else ""
         own = f"Source: {source.name}{where}. Reuse terms not verified"
+    if source.source_id in OWN_FEEDS:
+        return own
     return merge_credits(own, credit_text("wmo_swic")) or own
