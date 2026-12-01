@@ -30,6 +30,7 @@ from app.collectors.flood_air import (
     USGSVolcanoCollector,
 )
 from app.collectors.geosphere import GeoSphereCollector
+from app.collectors.jtwc import JTWCCollector
 from app.collectors.marine import OpenMeteoMarineCollector
 from app.collectors.meteoalarm import MeteoAlarmCapCollector, MeteoAlarmCollector
 from app.collectors.metservice import MetServiceCollector
@@ -184,6 +185,7 @@ def make_service(db_path: Path, **collectors: Any) -> AggregatorService:
         "euregio_avalanche": EuregioAvalancheCollector(http_client=down),
         "nve_avalanche": NVEAvalancheCollector(http_client=down),
         "nhc": NHCCollector(http_client=down),
+        "jtwc": JTWCCollector(http_client=down),
         "tsunami": TsunamiCollector(http_client=down),
     }
     defaults.update(collectors)

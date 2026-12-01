@@ -291,7 +291,7 @@ def test_a_point_nobody_reported_near_is_quiet_for_the_whole_window_when_the_sou
     [camp] = status["points"]
     assert camp["state"] == "quiet" and camp["window_covered"] is True and camp["quiet_since_utc"] == status["window_start_utc"]
     assert camp["events"] == [] and camp["unreachable_sources"] == []
-    assert [s["answered"] for s in status["sources"]] == [True] * 8  # with the felt earthquakes of EMSC (ADR 0076)
+    assert [s["answered"] for s in status["sources"]] == [True] * 9  # with the felt earthquakes of EMSC (ADR 0076) and the JTWC
     assert status["derived"] and status["window_days"] == 7
 
 
