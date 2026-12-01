@@ -67,6 +67,7 @@ from app.models.schemas import (
     HourlyWeatherPoint,
     PressureHistoryPoint,
     RainHourly,
+    SkyHourly,
 )
 
 # The longest forecast any route returns (non-compact ``/v1/snapshot`` and ``/v1/point``: 14 days, the longest request
@@ -243,6 +244,64 @@ def rain_hourly_of(bundle: Optional[Mapping[str, Any]], reference_utc: int) -> O
     known = [t for t in values if t < end]
     steps = [values.get(t) for t in range(start, max(known) + 3600, 3600)]
     return RainHourly(start_utc=start, mm_per_step=steps)
+
+
+def _sky_values(point: HourlyWeatherPoint) -> tuple[Optional[int], Optional[int], Optional[int], Optional[float]]:
+    """The clouds by level and the radiation of an hour: the four values of a row of ``sky_hours``."""
+    return (point.cloud_low_pct, point.cloud_mid_pct, point.cloud_high_pct, point.shortwave_wm2)
+
+
+def sky_hourly_of(bundle: Optional[Mapping[str, Any]], reference_utc: int) -> Optional[SkyHourly]:
+    """The clouds by level and the solar radiation of each hour of the forecast from the hour in progress at ``reference_utc``
+    (``sky_hourly`` of ``/v1/point``), from the same hours as ``rain_hourly_of``: the bundle's ``hourly_all`` first, then, after
+    the last of them, the rows of its ``sky_hours`` (``(UTC epoch of the hour, low, mid, high, W/m2)``, Open-Meteo's hourly part).
+
+    A step is the hour that starts at its time. Its clouds are the source's at that time (an instant); its radiation is the
+    source's value one hour later, which is the mean of the hour before it (Open-Meteo's rule, read on 2026-12-01 in Biarritz:
+    6 W/m2 at 18:00 with the sun set at 17:30, 12 at 09:00 with the sun up at 08:20). ``None`` when no step from the hour in
+    progress has a value."""
+    if not bundle:
+        return None
+    own: dict[int, tuple[Any, ...]] = {
+        p.time_utc: _sky_values(p)
+        for p in bundle.get("hourly_all") or []
+        if isinstance(p, HourlyWeatherPoint) and any(v is not None for v in _sky_values(p))
+    }
+    last_own = max(own, default=None)
+    later: dict[int, tuple[Any, ...]] = {}
+    for row in bundle.get("sky_hours") or []:
+        if len(row) >= 5 and (last_own is None or int(row[0]) > last_own) and any(v is not None for v in row[1:5]):
+            later[int(row[0])] = tuple(row[1:5])
+    values = {**later, **own}
+    starts = [t for t in values if t + 3600 > reference_utc]
+    if not starts:
+        return None
+    start = min(starts)
+    end = start + MAX_FORECAST_DAYS * 24 * 3600
+    empty: tuple[Any, ...] = (None, None, None, None)
+
+    def step(t: int) -> tuple[Optional[int], Optional[int], Optional[int], Optional[int]]:
+        low, mid, high = values.get(t, empty)[:3]
+        sw = values.get(t + 3600, empty)[3]
+        return (
+            _clamped_int(low, 0, 100),
+            _clamped_int(mid, 0, 100),
+            _clamped_int(high, 0, 100),
+            None if sw is None else max(0, int(round(float(sw)))),
+        )
+
+    steps = [step(t) for t in range(start, end, 3600)]
+    while steps and all(v is None for v in steps[-1]):
+        steps.pop()
+    if not steps:
+        return None
+    return SkyHourly(
+        start_utc=start,
+        cloud_low_pct=[s[0] for s in steps],
+        cloud_mid_pct=[s[1] for s in steps],
+        cloud_high_pct=[s[2] for s in steps],
+        shortwave_wm2=[s[3] for s in steps],
+    )
 
 
 def _clamped_int(value: Any, low: int, high: int) -> Optional[int]:
@@ -764,16 +823,18 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
     def keep_rain_beyond(hourly: dict[str, Any]) -> dict[str, Any]:
         """The hourly part with its whole hours cut to the past ones, the 72 ahead and the 6 its cache can age
         (``HOURLY_PAST_HOURS + HOURLY_DETAIL_HOURS`` + 6 from its first hour), and the precipitation of every hour of the answer
-        kept apart as ``rain_hours``: ``(UTC epoch of the hour, mm)``, ``None`` where Open-Meteo gave none."""
+        kept apart as ``rain_hours``: ``(UTC epoch of the hour, mm)``, ``None`` where Open-Meteo gave none; its clouds by level and
+        its radiation as ``sky_hours``: ``(UTC epoch of the hour, low %, mid %, high %, W/m2)``, for ``sky_hourly_of``."""
         points = [p for p in hourly.get("hourly_all") or [] if isinstance(p, HourlyWeatherPoint)]
         if not points:
-            return {**hourly, "rain_hours": []}
+            return {**hourly, "rain_hours": [], "sky_hours": []}
         whole = OpenMeteoCollector.HOURLY_PAST_HOURS + OpenMeteoCollector.HOURLY_DETAIL_HOURS + OpenMeteoCollector.HOURLY_TTL_SECONDS // 3600
         end = points[0].time_utc + whole * 3600
         return {
             **hourly,
             "hourly_all": [p for p in points if p.time_utc < end],
             "rain_hours": [(p.time_utc, p.precipitation_mm) for p in points],
+            "sky_hours": [(p.time_utc, *_sky_values(p)) for p in points],
         }
 
     @staticmethod

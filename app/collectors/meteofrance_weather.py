@@ -275,6 +275,30 @@ def with_rain_hours(bundle: Optional[dict[str, Any]], public_hourly: Optional[Ma
     return {**bundle, "rain_hours": later, "attribution": merge_credits(bundle.get("attribution"), credit_text(*OPEN_METEO_WEATHER))}
 
 
+def with_sky_hours(bundle: Optional[dict[str, Any]], public_hourly: Optional[Mapping[str, Any]]) -> Optional[dict[str, Any]]:
+    """``bundle`` with the clouds by level and the radiation of Open-Meteo's hourly part (``sky_hours``, up to 14 days) for the
+    hours after the last hour of the Météo-France models that has one of them, and Open-Meteo's credit: ``sky_hourly`` of
+    ``/v1/point`` goes on with them where the models stop, as ``rain_hourly`` does. ``bundle`` unchanged when the hourly part
+    gives no later hour."""
+    if bundle is None or not public_hourly:
+        return bundle
+    own = [
+        point.time_utc
+        for point in bundle.get("hourly_all") or []
+        if isinstance(point, HourlyWeatherPoint)
+        and any(v is not None for v in (point.cloud_low_pct, point.cloud_mid_pct, point.cloud_high_pct, point.shortwave_wm2))
+    ]
+    last = max(own, default=None)
+    later = [
+        row
+        for row in public_hourly.get("sky_hours") or []
+        if len(row) >= 5 and any(v is not None for v in row[1:5]) and (last is None or row[0] > last)
+    ]
+    if not later:
+        return bundle
+    return {**bundle, "sky_hours": later, "attribution": merge_credits(bundle.get("attribution"), credit_text(*OPEN_METEO_WEATHER))}
+
+
 def with_freezing_level(bundle: Optional[dict[str, Any]], public_hourly: Optional[Mapping[str, Any]]) -> Optional[dict[str, Any]]:
     """``bundle`` with the freezing level (iso 0) of Open-Meteo's hourly part (``public_hourly``) set on its hours of the same start.
 

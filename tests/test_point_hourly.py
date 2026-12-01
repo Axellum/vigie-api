@@ -22,8 +22,15 @@ from app.collectors.meteofrance_weather import (
     MeteoFranceWeatherCollector,
     merge_france_bundle,
     with_rain_hours,
+    with_sky_hours,
 )
-from app.collectors.weather import MetNorwayCollector, OpenMeteoCollector, rain_hourly_of, split_hourly_series
+from app.collectors.weather import (
+    MetNorwayCollector,
+    OpenMeteoCollector,
+    rain_hourly_of,
+    sky_hourly_of,
+    split_hourly_series,
+)
 from app.models.schemas import DeviceType, HourlyWeatherPoint
 from app.services.embedded_frame import verify_embedded_frame_crc
 from tests import samples
@@ -328,6 +335,96 @@ async def test_france_rain_hourly_goes_on_with_open_meteo_after_the_models(sim_c
     # The 72 hours of the models (0.4 mm every 6 hours) first, then Open-Meteo's (1.5 mm) for the later ones.
     assert rain.mm_per_step[0] == 0.4 and rain.mm_per_step[71] == 0.0
     assert set(rain.mm_per_step[72:]) == {1.5}
+
+
+# ============================================================================
+# The clouds by level and the radiation of each hour of the forecast (``sky_hourly``)
+# ============================================================================
+
+
+def test_keep_rain_beyond_keeps_the_sky_of_every_hour() -> None:
+    payload = _open_meteo_hourly_payload(past_hours=24, forecast_hours=336)
+    kept = OpenMeteoCollector.keep_rain_beyond(OpenMeteoCollector.parse_hourly(payload))
+    assert len(kept["sky_hours"]) == 360
+    # Hour 24 of the payload: low (24 x 5) % 101, mid (24 x 3) % 101, high 24 x 2, and the night (no radiation).
+    assert kept["sky_hours"][24] == (BASE_UTC, 19, 72, 48, 0.0)
+    assert OpenMeteoCollector.keep_rain_beyond({"utc_offset_s": 0, "hourly_all": []})["sky_hours"] == []
+
+
+def test_sky_hourly_of_takes_the_radiation_of_the_hour_that_ends_each_step() -> None:
+    own = [
+        HourlyWeatherPoint(time_utc=BASE_UTC + h * 3600, cloud_low_pct=10, cloud_mid_pct=20, cloud_high_pct=30, shortwave_wm2=100.0 * max(h, 0))
+        for h in range(-2, 3)
+    ]
+    later = [(BASE_UTC + h * 3600, 50, 60, 70, 500.0) for h in range(6)]
+    later += [(BASE_UTC + 7 * 3600, None, None, None, None), (BASE_UTC + 8 * 3600, 1, 2, 3, 4.6)]
+    sky = sky_hourly_of({"hourly_all": own, "sky_hours": later}, BASE_UTC + 1800)
+    assert sky is not None
+    assert sky.start_utc == BASE_UTC and sky.interval_minutes == 60  # the hour in progress, never a past one
+    # The clouds of ``hourly`` where they are, Open-Meteo's after the last of them; a value nobody gives is null.
+    assert sky.cloud_low_pct == [10, 10, 10, 50, 50, 50, None, None, 1]
+    assert sky.cloud_high_pct == [30, 30, 30, 70, 70, 70, None, None, 3]
+    # The radiation of a step is the value one hour later (Open-Meteo gives the mean of the hour before), rounded to the W/m2.
+    assert sky.shortwave_wm2 == [100, 200, 500, 500, 500, None, None, 5, None]
+
+
+def test_sky_hourly_of_stops_at_the_days_of_the_forecast_and_needs_a_value() -> None:
+    sky = sky_hourly_of({"hourly_all": [], "sky_hours": [(BASE_UTC + h * 3600, 10, 20, 30, 50.0) for h in range(400)]}, BASE_UTC)
+    assert sky is not None and len(sky.cloud_low_pct) == len(sky.shortwave_wm2) == 14 * 24
+    assert sky_hourly_of({"hourly_all": [], "sky_hours": [(BASE_UTC, None, None, None, None)]}, BASE_UTC) is None
+    assert sky_hourly_of({"hourly_all": [], "sky_hours": [(BASE_UTC - 7200, 1, 1, 1, 1.0)]}, BASE_UTC) is None  # over
+    assert sky_hourly_of(None, BASE_UTC) is None
+
+
+def test_with_sky_hours_adds_open_meteo_and_its_credit_only_for_later_hours() -> None:
+    own = [HourlyWeatherPoint(time_utc=BASE_UTC + h * 3600, temp_c=10.0, cloud_low_pct=40) for h in range(3)]
+    bundle = {"attribution": "Météo-France", "hourly_all": own}
+    later = {"sky_hours": [(BASE_UTC + h * 3600, 80, 0, 0, 120.0) for h in range(5)]}
+    out = with_sky_hours(bundle, later)
+    assert out is not None and out["sky_hours"] == [(BASE_UTC + 3 * 3600, 80, 0, 0, 120.0), (BASE_UTC + 4 * 3600, 80, 0, 0, 120.0)]
+    assert credit_text(*OPEN_METEO_WEATHER) in out["attribution"]
+    # Nothing after the models' hours: the bundle as it was, without Open-Meteo's credit.
+    assert with_sky_hours(bundle, {"sky_hours": [(BASE_UTC + h * 3600, 80, 0, 0, 120.0) for h in range(3)]}) is bundle
+    assert with_sky_hours(bundle, None) is bundle
+
+
+@pytest.mark.asyncio
+async def test_sky_hourly_reaches_the_days_of_the_forecast_on_full_points_only(sim_clock: SimClock, tmp_path: Path) -> None:
+    om_provider = _open_meteo_router(_open_meteo_hourly_payload(forecast_hours=336))
+    service = make_service(tmp_path / "sky.db", open_meteo=OpenMeteoCollector(http_client=om_provider.client()))
+    compact_point = await service.build_point_response(40.71, -74.01, compact=True)
+    assert compact_point.sky_hourly is None
+    point = await service.build_point_response(40.71, -74.01, device_type=DeviceType.WEB, compact=False)
+    sky = point.sky_hourly
+    assert sky is not None and sky.start_utc == BASE_UTC and len(sky.cloud_low_pct) == 336
+    assert sky.cloud_low_pct[:3] == [19, 24, 29]
+    # The payload's sun shines from 06:00 to 18:00 (UTC + 1): the step of 05:00 has the mean of the hour ending at 06:00.
+    assert sky.shortwave_wm2[:7] == [0, 0, 0, 0, 0, 240, 240]
+
+
+@pytest.mark.asyncio
+async def test_france_sky_hourly_goes_on_with_open_meteo_after_the_models(sim_clock: SimClock, tmp_path: Path) -> None:
+    mf_hourly = _open_meteo_hourly_payload(base_utc=BASE_UTC, past_hours=24, forecast_hours=72, offset_s=3600, include_uv_and_prob=False)
+    daily_with_hourly = {**gateway_daily(), "hourly": mf_hourly["hourly"]}
+
+    def gw_answer(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json=gateway_now() if "current" in request.url.params else daily_with_hourly)
+
+    public_hourly = _open_meteo_hourly_payload(base_utc=BASE_UTC, past_hours=24, forecast_hours=336, offset_s=3600)
+    public_hourly["hourly"]["cloud_cover_low"] = [90] * len(public_hourly["hourly"]["time"])
+    service = make_service(
+        tmp_path / "fr-sky.db",
+        open_meteo=OpenMeteoCollector(http_client=_open_meteo_router(public_hourly).client()),
+        meteofrance_weather=MeteoFranceWeatherCollector("http://gateway.test", http_client=Provider(answer=gw_answer).client()),
+    )
+    point = await service.build_point_response(*VANNES, device_type=DeviceType.WEB, compact=False)
+    assert point.weather_provider == "Météo-France (AROME, ARPEGE)"
+    sky = point.sky_hourly
+    assert sky is not None and sky.start_utc == BASE_UTC and len(sky.cloud_low_pct) == 336
+    # The 72 hours of the models first (their own low clouds), then Open-Meteo's (90 %) for the later ones, with its credit.
+    assert sky.cloud_low_pct[:3] == [19, 24, 29]
+    assert set(sky.cloud_low_pct[72:]) == {90}
+    assert credit_text(*OPEN_METEO_WEATHER) in (point.weather_attribution or "")
 
 
 # ============================================================================
