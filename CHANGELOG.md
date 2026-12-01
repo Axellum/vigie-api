@@ -5,6 +5,194 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-01
+
+### Added
+
+- **A second way to AROME for the maps** (ADR 0070): when a request to Météo-France's API portal fails (no answer, an error, or the
+  budget of its key used up), the France grid of the wind, rain and cloud maps is read for 10 minutes from Météo-France's AROME
+  packages on data.gouv.fr (the same model, run and grid, Licence Ouverte 2.0, no key), one GRIB2 message at a time by ranges of bytes;
+  the frames are the same images (measured on the run of 2026-11-30 03 UTC: wind and clouds identical byte for byte, rain identical but
+  for 0.01 to 0.04 % of the pixels, at the edge of a class). `second_source` of `GET /v1/health` says how much each map used it;
+  `VIGIE_AROME_OPEN_DATA=0` turns it off. The ARPEGE grids, the rain every 15 minutes and the lightning have no second way.
+- **The ASNR's notices of incidents in the French nuclear installations**: `GET /v1/nuclear/notices` lists them newest first, from the RSS feed of the Autorité de sûreté nucléaire et de radioprotection (Licence Ouverte 2.0), each with the ASNR's title, text, date and link as given (in French). The `site` a notice names (its position and, with `lat`, `lon` and `radius_km`, its distance) and the `ines_level` its text states are worked out by Vigie from the words and listed in `derived`; a notice that names no known site stays listed with `site: null`, and a text that states no INES level has `ines_level: null`, never 0. The sites are 29 (the 18 of EDF's reactors in operation, from EDF's open data, and 11 more from Wikidata) in `app/data/nuclear-sites.json`. This is not a hazard and never raises an alert: it is in none of the hazards, the frame or the Home Assistant integration (ADR 0079).
+- **Beaches and ski areas outside France**: `GET /v1/beaches` and `GET /v1/ski/areas` list those of Belgium, Luxembourg, Switzerland, Austria, Italy, Spain, Andorra, Canada, Germany, Portugal, Greece, Croatia, the Netherlands, the United Kingdom, Norway and the United States too, from OpenStreetMap alone, with the heights of the lift stations from the Copernicus DEM GLO-90; each beach and area
+  says its `country` (ADR 0067). The surf spots of these countries are not served:
+  the surf verdicts wait for a swell whose commercial use is allowed. `GET /v1/ski/snowfall` gives the fresh snow of these ski areas too.
+- **Home Assistant card, home page**: the clouds by level and the light to come in the strips of the hours and of the days
+  (sketch C, chosen on 2026-12-01). Under the icons, three rows of small strokes give the high, middle and low clouds, more
+  opaque as the sky is more covered, an hour each (3 hours in the days), as the rain; under the temperatures, a dotted line
+  gives the solar radiation, grey to gold with its strength, its scale a clear sky at noon in the season, for the peaks of
+  light of each day (solar panels); the hours write each day's peak in W/m². They come from `sky_hourly` (14 days) when the
+  instance gives it, else from the hours (72). The card is one row higher for them: 824 px, 13 rows of the sections view
+  (760 px and 12 rows before).
+- **Travel health**: `GET /v1/travel/health` and the `health` of `GET /v1/travel/{country}` now carry the CDC's (U.S. Centers for
+  Disease Control and Prevention) Travel Health Notices next to the ECDC's publications: `source: cdc`, `kind: travel_notice`, the
+  title as given, the CDC's own `level` (1 to 4) and `level_text`, the date and the link, **never the text of a notice** (the CDC says
+  some material of its sites belongs to third parties and a notice does not mark which; `summary` is `null`). The countries are
+  matched by Vigie on the title (`derived`). The feed is asked once every 6 hours, and each agency has its own `state` in
+  `agencies`; the CDC is `read: true`, with its commercial use `not_verified` (`app/commercial.py`).
+- **Felt earthquakes around the Mediterranean** (ADR 0076): a second EMSC request reads the earthquakes of magnitude 3 and above of the last
+  24 hours in a box from latitude 27 to 52 and longitude -12 to 46 (France, Iberia, the Maghreb, Italy, the Balkans, Greece, Turkey, the
+  Levant), which the world feeds (4.5 and above) never listed. They are green hazards like any other (map, events, `GET /v1/earthquakes?min_magnitude=3`,
+  watched points) but are never pushed over the WebSocket nor put in the CAP feed. At most 288 requests and about 0.8 MB a day;
+  `VIGIE_ENABLE_EMSC_REGIONAL=0` turns it off. A point is no longer called `quiet` while this request is down.
+- The warnings of Austria come from GeoSphere Austria itself (CC BY 4.0): the warnings of its meteorologists with the outlines of their municipalities, converted to WGS 84, and their German and English words, and its automated thunderstorm warnings by municipality; they can now be matched to a point. MeteoAlarm stands in when GeoSphere gives no answer.
+- **The gusts and hail soon at many places** (`GET /v1/gusts-hail/soon`, ADR 0075): for up to 100 places in one request, the
+  strongest gust and the hail diagnostic of each 15 minutes of the next hours (Météo-France's AROME-PI model, metropolitan France and
+  Corsica, up to 6 hours), with the strongest gust, the hail level and when they come, for alerts such as "gusts of 85 km/h around
+  15:30" or "hail possible". Read from the same gateway and cache as `short_term` of `/v1/point`; a covered place that cannot be read
+  now is `unknown`, never calm.
+- **The tropical cyclones of the western Pacific, the Indian Ocean and the southern hemisphere** (ADR 0077): the storms with a warning from the Joint Typhoon Warning Center, a source of the U.S. armed forces and **not the WMO's regional centre** for these basins, join the hazards (category `HURRICANE`, wind in km/h, the NHC's levels). Their forecast route gives `position` points and a `track` line (no cone), the date line is cut as for the NHC, and a storm GDACS also reports is one event with the JTWC's level. The feed is asked conditionally and each warning text once.
+- The warnings of the Netherlands come from KNMI itself (its public weather warnings and the wind warnings of its coastal districts, CC BY 4.0, with polygons and the Dutch and English texts) when the instance has a key of the KNMI Data Platform (`VIGIE_KNMI_API_KEY`); MeteoAlarm stands in when KNMI gives no answer, and answers as before without a key.
+- **The forecast clouds of the map** (`GET /v1/cloud/field`, `GET /v1/cloud/field/{level}/{stamp}.png`, ADR 0062): the low, medium and
+  high cloud cover of Météo-France's AROME over France, one RGBA PNG an hour from now to +48 h (red the low, green the medium, blue the
+  high cloud cover as `byte / 255 * 100`, alpha 255 where the model has a value, Web Mercator like the rain overlays), made in the
+  background from one run, Licence Ouverte 2.0 with the run named. AROME over France only for now; `VIGIE_CLOUD_FIELD=0` turns it off.
+- **The rain every 15 minutes** (`nowcast` of `GET /v1/rain/field`, ADR 0062): the rain of the next 6 hours at every quarter of an hour
+  from Météo-France's AROME-PI (metropolitan France and Corsica, Licence Ouverte 2.0), as the same overlays in mm/h as the hourly rain
+  (`/v1/rain/field/france_pi/{stamp}.png`, the stamp holding the minute), read from the portal while a visitor asked for the map
+  (about 22 requests an hour). `VIGIE_RAIN_NOWCAST=0` turns it off.
+- **Vigilances**: Norway, Finland, Ireland and Croatia are answered by their national services (MET Norway and NVE, the FMI, Met
+  Éireann, the DHMZ), read from their own CAP feeds under the licences recorded in `SOURCES.md`; MeteoAlarm's copy stands in only
+  when every national service of the country gives no answer. Finland's warnings now carry polygons and can be matched to a point
+  (ADR 0066).
+- **Avalanche warnings for Norway and Svalbard** (`GET /v1/avalanches`, `PointResponse.avalanche`): the daily warnings of NVE's
+  Norwegian Avalanche Warning Service (varsom.no, NLOD) for its 46 forecast regions, found offline with NVE's outlines, in one
+  request for the whole of Norway cached 30 minutes; `source=nve` forces it. NVE's words are kept, with its advice and mountain
+  weather; the English edition leaves some long texts in Norwegian.
+- **The bathing water of the overseas departments** (`GET /v1/sea/places?type=bathing`): the monitored coastal bathing sites of
+  Guadeloupe, Martinique, Guyane, La Réunion and Mayotte, with the class of their water over the four years 2021 to 2024, from the
+  same file as metropolitan France ("Qualité des sites de baignade", TACCT, Licence Ouverte 2.0): 194 sites (87 in Guadeloupe,
+  59 in Martinique, 8 in Guyane, 19 in La Réunion, 21 in Mayotte; 118 excellent, 41 good, 21 sufficient, 12 poor, 2 not classified),
+  so the catalogue holds 4,265 places. They are the only places of the catalogue overseas. `tools/build_places.py --bathing-only`
+  reads the bathing sites again and keeps every other place as it is.
+- **The hourly history of each source** (ADR 0069): the reads, failures, outages, requests and last error of every source are
+  written by UTC hour in the database (every 5 minutes, kept 400 days, `VIGIE_PROVIDER_HISTORY_KEEP_DAYS`).
+  `GET /v1/providers/{provider_id}/history?hours=48` answers the hours of one source, `GET /v1/providers/month?month=YYYY-MM` every
+  source over a month. `GET /v1/health` lists the open circuit breakers (`providers_summary.circuits_open`, and
+  `france_circuits_open` for the sources that serve France) and when the history was last written (`provider_history`).
+- **The radar outside France** (ADR 0068): `GET /v1/radar/europe` and `GET /v1/radar/north-america` list the images of two more
+  mosaics a vigie-meteo gateway draws in the same classes and colours as Météo-France's, and `/v1/radar/{area}/tiles/...` relays
+  their tiles: the composite of the radars of Europe of EUMETNET OPERA (CC BY 4.0, every 5 minutes, its strongest echo turned into
+  rain) and ECCC's mosaic of the radars of Canada and the United States (every 6 minutes). Outside France and the overseas grids, a
+  point of these grids gets that radar in `rain_nowcast.radar_tile_url_template` of `/v1/point`.
+- **Rain of every hour of the forecast** in `GET /v1/point` with `compact=false`: `rain_hourly` gives the precipitation (mm)
+  of each hour from the hour in progress up to the 14th day, for a chart of the rain of each day. The hours of `hourly` come
+  first (the Météo-France models in France); Open-Meteo's hourly part, now asked over 14 days at the same weight (1.8), gives
+  the later ones, and only its first 72 hours are kept whole. An hour no source gives is null, never 0.
+- **The rain soon at many places** (`GET /v1/rain/soon`, ADR 0063): for up to 100 places in one request, the 5-minute steps of the
+  rain of the next minutes (Météo-France PIAF over metropolitan France and Corsica, Météo-France's radar extended by Vigie in
+  Martinique and Guadeloupe) and when a wet step starts and ends in them, for alerts such as "rain in 12 minutes". Read from the
+  same sources and caches as `rain_nowcast` of `/v1/point`; a covered place that cannot be read now is `unknown`, never dry.
+- **The tide gauges of Norway and the United States on `GET /v1/stations/sea-level`** (ADR 0072): Kartverket's permanent gauges
+  (32 with a level on 2026-11-30), with Kartverket's predicted tide for the same time and the surge (the level minus that prediction,
+  calculated by Vigie), and the active gauges of NOAA CO-OPS (239 on 2026-11-30, preliminary data), both against mean sea level,
+  read for every gauge at once (every 10 minutes for Norway, every 6 minutes for the United States).
+- **Sea level measured by the tide gauges of other countries** (ADR 0072): `GET /v1/stations/sea-level?bbox=` lists the latest
+  water level of each tide gauge of the national services of Denmark (DMI, DVR90; 106 gauges on 2026-11-30) and Finland (FMI, the 14
+  gauges, the theoretical mean water), in metres against the reference the service names (`datum`), read once every 10 minutes for every
+  client; `VIGIE_SEA_LEVEL_NETWORKS` chooses the networks. Nothing is computed but the unit and the age of a measure.
+- **Fresh snow of the ski areas**: `GET /v1/ski/snowfall` gives, in one answer, the snowfall forecast of the next 24 and 48 hours at
+  the top of every ski area of `GET /v1/ski/areas`, and when the snow starts and ends, for alerts such as "15 cm of fresh snow in
+  48 hours"; read once an hour in batches from the vigie-meteo gateway (Météo-France AROME, ARPEGE) and a self-hosted Open-Meteo only,
+  never the public API, with an `ETag` (ADR 0074).
+- **Clouds and sunlight of every hour of the forecast** in `GET /v1/point` with `compact=false`: `sky_hourly` gives the low,
+  middle and high cloud cover (%) and the mean solar radiation (W/m2) of each hour from the hour in progress up to the 14th
+  day, from the same hours as `rain_hourly` (the Météo-France models first in France, then Open-Meteo's), with no request
+  more: Open-Meteo's hourly part already asked them. A value no source gives is null, never 0.
+- The warnings of Sweden come from SMHI itself (its impact-based warnings and messages, with polygons and the Swedish and English texts, passed unchanged as its terms ask); MeteoAlarm stands in when SMHI gives no answer.
+- **The wind measured in Austria, Denmark and Finland** (`GET /v1/stations/wind`, ADR 0065): the latest 10-minute wind, gust
+  and direction of the weather stations of GeoSphere Austria (TAWES), of DMI (Denmark, Greenland and the Faroe Islands) and of
+  the Finnish Meteorological Institute, all CC BY 4.0, with their names; each network is read once per publication for every
+  client. A Danish station says the height of its anemometer when it is not 10 m (`anemometer_m`).
+- **The wind measured in Canada** (`GET /v1/stations/wind`, ADR 0065): the latest 10-minute mean wind, maximum and direction of
+  the Canadian surface weather stations, from ECCC's SWOB observations (MSC GeoMet OGC API), with their names: one request every
+  10 minutes for every station, only the properties read.
+- **The wind measured in Germany** (`GET /v1/stations/wind`, ADR 0065): the latest 10-minute wind, gust and direction of the
+  German weather stations, from the reports the DWD publishes on its open data server (CC BY 4.0), with their names: the listing of
+  the folder every 10 minutes and each new file once. A station whose anemometer is not at 10 m says its height (`anemometer_m`,
+  27 m on the Brocken, 36 m at Berlin-Dahlem).
+- **The wind measured in the Netherlands** (`GET /v1/stations/wind`, ADR 0065): the latest 10-minute wind, gust and direction of
+  KNMI's stations, on land, on the North Sea platforms and in the Caribbean Netherlands (CC BY 4.0), when the instance has a key
+  of KNMI's Open Data API (`VIGIE_KNMI_API_KEY`); without it the network is off and `GET /v1/health` says why.
+- **The wind measured in Switzerland** (`GET /v1/stations/wind`, ADR 0065): beside Météo-France's stations, the latest 10-minute
+  wind, gust and direction of the SwissMetNet automatic weather stations of MeteoSwiss (CC BY 4.0), with their names and altitudes:
+  one file for every station each time MeteoSwiss publishes it (every 10 minutes) and the list of the stations once a day. Each
+  station says its network (`source`, ids such as `CH-ABO`), `networks` says how each network answered, and the credit names the
+  networks shown. `VIGIE_STATION_NETWORKS` chooses the networks of other countries (all by default, `none` for none).
+- **The official tide prediction of Norway and the United States on `GET /v1/tides?prediction=official`** (ADR 0073): Kartverket's
+  prediction for a point of the Norwegian coast (north of 66 N too, where the model has no tide) and NOAA CO-OPS' at its harmonic
+  station within 10 km, as the service published it (its heights, its high and low waters, its mean sea level), in place of the
+  EOT20 model; `prediction` says which answered, or why the model did. Without `prediction`, the answer is the model's, as before.
+
+### Changed
+
+- **Home Assistant card, home page** (in France): the clock and the date head the page instead of the title, with the place
+  and the time of the last reading beside them. Now has four gauges in colour beside it: the wind (a compass and its gust), the
+  pressure (a dial, its trend and its word), the humidity (a drop) and the air quality (a ring); a band of the sky follows it:
+  the course of the sun over the day, sunrise and sunset, the length of the day and its change from the day before, the UV on
+  the WHO scale with the day's highest, and the moon (its phase drawn and its lit share, from a short series of Meeus). A wall
+  screen adds the clouds by level and the freezing level to the row of the gauges. On a phone, now stands in a column beside
+  smaller gauges, and the band holds on one line when the page would not fit. The gust to come leaves the home page (the days
+  and Details say the gusts), and the wind of now takes the colours of its gauge.
+- **Home Assistant card, home page**: the rain of the hours and of the days is drawn as small columns in the colours of the rain
+  radar, on a logarithmic height (0.1 to 32 mm/h, one notch a class), instead of its figures: a column per quarter hour of the
+  nowcast and of AROME-PI, then per hour; a column per 3 hours in each day (from `rain_hourly` when the instance gives it, else
+  from the hours). The scale stands in the title of the days; a day with no hour known keeps its total in small. The strips of
+  the hours and of the days scroll sideways over all of them (72 hours, 10 or 14 days; 24 hours and 7 days in view), with a
+  finger or the mouse, without changing the page; their temperature scale covers all of them. The strip of quarter hours under
+  the rain tile and the chance of rain of the days leave the home page (the first stays on Details), and the hours of sunshine
+  of the days move to Details ("Sunshine · hours a day"); the columns of the days stay tinted by them.
+- **Commercial use**: the alerts of Environment and Climate Change Canada (`eccc_alerts`) are marked allowed. The ECCC Data
+  Services End-use Licence 2.1.1 grants their use "including for commercial purposes", the alert unaltered, the source
+  acknowledged and no official status suggested (read on 2026-11-30).
+- **Home Assistant integration 0.12.0**: the version installed by HACS and the Marketplace of Home Assistant moves from
+  0.11.0 to 0.12.0, with the new home page, the rain in small columns, the strips that scroll and the clouds and light of the
+  strips listed here for its dashboard card.
+- **DWD ICON-D2 in the Netherlands** (ADR 0071): outside the box of PIAF, the weather of `GET /v1/point`, `/v1/snapshot` and the
+  frame is also asked of ICON-D2 by its name, and its values are used where it has them: the current conditions and the 15-minute
+  rain, today and tomorrow, the hours up to 48 hours ahead; the UV index and the later days stay `best_match`'s. `weather_provider`
+  is then `Open-Meteo (DWD ICON-D2)`. Against the METAR of three Dutch airports over 21 days, the temperature of the current day
+  was 0.13 to 0.30 °C closer than with ECMWF IFS, which `best_match` gave there. The weight of an Open-Meteo request now counts
+  its models.
+- **One time axis for the forecast maps** (ADR 0062): `GET /v1/wind/field` and `GET /v1/rain/field` give every step of the axis of the
+  map, not one hour: every hour to +48 h over France (AROME), every 3 hours elsewhere (ARPEGE), from one run per level that the API
+  makes in the background, step after step, instead of at the visitor's request. The wind answer keeps its shape (`image` is the step
+  nearest to now) and gains `frames` for each level; the rain answer's `frames` are no longer the six lead times +1, +2, +3, +6, +12
+  and +24 h. The requests to the portal are spaced out (30 a minute
+  to the AROME API, 12 to ARPEGE and 12 to AROME-PI), shared with the lightning forecast, and counted in one budget: a new AROME run
+  is about 340 requests with the lightning's, and the maps send about 3,700 requests a day in all (up to about 1,000 before).
+- **The rain every 15 minutes is read from the gateway** (`nowcast` of `GET /v1/rain/field`, ADR 0062): with
+  `VIGIE_METEO_GATEWAY_URL` set, each quarter of an hour comes from the grid the vigie-meteo gateway already keeps
+  (`GET /v1/shortterm/grid`), so the map no longer asks Météo-France's portal for AROME-PI (about 22 requests an hour fewer); the
+  portal is still asked when the gateway cannot give a step.
+- **Self-hosted Open-Meteo, a late instance no longer sends requests to the public API** (ADR 0039, amended): when the
+  instance does not answer in time, cannot be reached or is set aside, the answer already held for the same request (expired
+  less than 30 minutes ago) is served, marked stale, instead of asking the public API; a single slow read no longer sets the
+  instance aside (three in a row do). `GET /v1/health` and `GET /v1/providers` report each collector's use of the instance since
+  the start (`self_hosted`: requests, late ones, held answers served, public requests and why), summed in
+  `providers_summary.self_hosted_open_meteo`.
+- **Countries with no source**: four countries a traveller often asks about now say why no warning is read there. Turkey: the
+  terms of the MGM ask for its permission, and it publishes no open feed. Tunisia: the reproduction rights of the INM forbid passing
+  its services on without its written agreement. Egypt: no terms found. Morocco: no feed found. The code `no_source` now also
+  covers a country where none was found.
+
+### Fixed
+
+- **Open-Meteo Marine no longer looks down because of inland places** (`marine` of `GET /v1/point`): a place without sea is an
+  answer (no marine data, kept 6 hours for its cell), no longer a failure of the provider. Places inland asked with `marine=true`
+  used to open its circuit breaker, which then left the coast without sea data for a minute at a time.
+- **The ski areas of France drawn as relations are listed** (`GET /v1/ski/areas`, `GET /v1/ski/snowfall`): the build left out the members of
+  every multipolygon, so the 15 areas OpenStreetMap draws that way were missing, Chamrousse, Flaine, Le Grand Massif, Le Grand Sancy,
+  Super-Besse and Les Portes du Soleil among them. France now lists 260 ski areas (245 before), 227 with lifts. Five of them, whose outline
+  reaches France, were in the list of the other countries with only their lifts there (Avoriaz, Les Portes du Soleil, Espace Liberté,
+  Champéry and Candanchú): they are listed once, as French, with the IGN's lifts of France (ADR 0049).
+- **Vigilances**: `?country=` for a country with no source (Turkey, Morocco, Japan...) answers like a position in it, with the
+  reason in `uncovered` (its `reason_code`) and `note`, instead of a 404; a code that is no country is still a 404. A service of
+  the WMO registry that cannot be read says its own failure in `coverage` (a bot-detection challenge, a server that takes no
+  connection) instead of the last error of another service.
+
 ## [1.5.0] - 2026-11-29
 
 ### Added

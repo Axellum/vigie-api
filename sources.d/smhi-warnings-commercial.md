@@ -1,2 +1,0 @@
-<!-- section: Commercial use (for the paid app to come) -->
-| `smhi_warnings` | SMHI (Swedish Meteorological and Hydrological Institute) | **allowed** | The terms of the impact-based warnings and messages (in force since 2021-10-26): free to use, "även för kommersiella ändamål" (also for commercial purposes); "Informationen får inte ändras och källan till informationen skall alltid anges" (the information must not be changed, and its source must always be given). | [1](https://www.smhi.se/data/oppna-data/information-om-oppna-data/villkor-for-anvandning) | 2026-11-30 |

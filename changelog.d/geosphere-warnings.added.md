@@ -1,1 +1,0 @@
-- The warnings of Austria come from GeoSphere Austria itself (CC BY 4.0): the warnings of its meteorologists with the outlines of their municipalities, converted to WGS 84, and their German and English words, and its automated thunderstorm warnings by municipality; they can now be matched to a point. MeteoAlarm stands in when GeoSphere gives no answer.

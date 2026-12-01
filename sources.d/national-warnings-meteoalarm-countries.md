@@ -1,3 +1,0 @@
-<!-- section: Official weather warnings (vigilances) -->
-<!-- replaces: | The other 38 countries of MeteoAlarm | -->
-| The other 29 countries of MeteoAlarm; the Netherlands; Sweden; Austria | **MeteoAlarm**; the Netherlands: **KNMI** (`knmi_warnings`) when the instance has a key of the KNMI Data Platform (`VIGIE_KNMI_API_KEY`), MeteoAlarm without one; Sweden: **SMHI** (`smhi_warnings`); Austria: **GeoSphere Austria** (`geosphere_warnings`) | No national collector, and no national service read before it. KNMI and SMHI: the national service itself, its own warnings with polygons; GeoSphere: the national service itself, its warnings with the outlines of their municipalities, and its automated thunderstorm warnings. MeteoAlarm stands in if one of them gives no answer. |
