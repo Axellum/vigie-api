@@ -1119,6 +1119,17 @@ COMMERCIAL_USE: dict[str, CommercialUse] = {
             ("https://www.ecdc.europa.eu/en/copyright",),
             "2026-10-28",
         ),
+        CommercialUse(
+            "health_cdc",
+            "not_verified",
+            "\"Most of the information on the CDC and ATSDR websites is not subject to copyright, is in the public domain, and may be "
+            "freely used or reproduced\", with exceptions (material of contractors, grantees, third parties) that a travel notice "
+            "does not mark, and four conditions (attribution, a disclaimer of endorsement, no change to the substance, a statement "
+            "that it is on the agency's website at no charge). Only the title, level, date and link are relayed, never the "
+            "description, but nothing says that a notice is not such an exception. Never the logo.",
+            ("https://www.cdc.gov/other/agencymaterials.html",),
+            "2026-12-01",
+        ),
     )
 }
 

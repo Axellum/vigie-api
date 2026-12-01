@@ -243,29 +243,65 @@ class TravelChange(BaseModel):
     published_text: Optional[str] = None
 
 
-HealthKind = Literal["epidemiological_update", "risk_assessment", "threats_report"]
+HealthKind = Literal["epidemiological_update", "risk_assessment", "threats_report", "travel_notice"]
 
 
 class HealthItem(BaseModel):
     """One publication of a public health agency about a communicable disease threat, in its own words."""
 
-    source: Literal["ecdc"] = Field(..., description="The agency: `ecdc`, the European Centre for Disease Prevention and Control")
+    source: Literal["ecdc", "cdc"] = Field(
+        ...,
+        description=(
+            "The agency: `ecdc`, the European Centre for Disease Prevention and Control, or `cdc`, the U.S. Centers for Disease "
+            "Control and Prevention"
+        ),
+    )
     kind: HealthKind = Field(
         ...,
-        description="The feed it comes from: an epidemiological update, a threat or risk assessment, the weekly threats report",
+        description=(
+            "What it is: an ECDC epidemiological update, threat or risk assessment, or weekly threats report, or a CDC travel "
+            "notice (`travel_notice`)"
+        ),
     )
-    title: str = Field(..., description="The title, as given")
+    title: str = Field(..., description="The title, as given (a CDC title starts with its level: `Level 2 - ...`)")
     url: str = Field(..., description="The publication on the agency's site")
-    summary: Optional[TravelText] = Field(default=None, description="The summary of the feed, as given (HTML)")
+    summary: Optional[TravelText] = Field(
+        default=None,
+        description=(
+            "The summary of the feed, as given (HTML), for an ECDC item; always `null` for a CDC item: Vigie relays the title, "
+            "the level, the date and the link of a CDC notice, never its text"
+        ),
+    )
     published_utc: Optional[int] = Field(default=None, description="When the agency published it (UTC epoch seconds)")
+    level: Optional[int] = Field(
+        default=None,
+        ge=1,
+        le=4,
+        description=(
+            "A CDC notice only: the CDC's own level, 1 to 4, read from the `Level N` that starts its title (not the level of "
+            "the ministries of `GET /v1/travel`, and not comparable with it); `null` for an ECDC item and for a title that "
+            "states none"
+        ),
+    )
+    level_text: Optional[str] = Field(
+        default=None,
+        description=(
+            "A CDC notice only: the CDC's own words for that level, as its notices page gives them (`Practice Usual "
+            "Precautions`, `Practice Enhanced Precautions`, `Reconsider Nonessential Travel`, `Avoid All Travel`)"
+        ),
+    )
     countries: Optional[list[str]] = Field(
         default=None,
         description=(
-            "The countries whose name the title or the summary contains (ISO 3166-1 alpha-2), matched by Vigie: the agency "
-            "does not state them, and a country can be named for another reason than a threat there; `null`: not worked out"
+            "The countries whose name the title (for the ECDC, or the summary) contains (ISO 3166-1 alpha-2), matched by "
+            "Vigie: neither agency states them, and a country can be named for another reason than a threat there; `null`: "
+            "not worked out"
         ),
     )
-    derived: list[str] = Field(default_factory=list, description="The fields worked out by Vigie (`countries`)")
+    derived: list[str] = Field(
+        default_factory=list,
+        description="The fields worked out by Vigie: `countries`, and `level` (read from the CDC's title: the number is the CDC's)",
+    )
     attribution: str = Field(..., description="Credit of the agency")
 
 
@@ -287,14 +323,17 @@ class HealthAgency(BaseModel):
 
 
 class TravelHealth(BaseModel):
-    """``GET /v1/travel/health``: the ECDC's latest publications on communicable disease threats, and the agencies linked only."""
+    """``GET /v1/travel/health``: the ECDC's latest publications and the CDC's travel notices, and the agency linked only."""
 
     generated_utc: int
     country: Optional[str] = Field(default=None, description="In `GET /v1/travel/{cc}`: the items that name this country only")
     agencies: list[HealthAgency]
-    items: list[HealthItem] = Field(default_factory=list, description="Newest first")
+    items: list[HealthItem] = Field(default_factory=list, description="Newest first, the ECDC's and the CDC's together (`source`)")
     notice: str
-    attribution: Optional[str] = None
+    attribution: Optional[str] = Field(
+        default=None,
+        description="The ECDC's credit; each item and each agency carries its own (`attribution`): show the one of every `source` shown",
+    )
 
 
 class TravelCountryDetail(BaseModel):
@@ -313,7 +352,7 @@ class TravelCountryDetail(BaseModel):
     not_covered: list[str] = Field(default_factory=list, description="The ministries read that publish no advice for this country")
     ministries: list[TravelMinistry]
     health: Optional[TravelHealth] = Field(
-        default=None, description="The ECDC's recent publications that name this country (the countries are matched by Vigie)"
+        default=None, description="The recent publications of the ECDC and the CDC's travel notices that name this country (the countries are matched by Vigie)"
     )
     notice: str
     attribution: Optional[str] = None

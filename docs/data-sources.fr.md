@@ -952,6 +952,27 @@ mises à jour et évaluations par mois (le 28/10/2026, les dix dernières mises 
 noms de `ALIASES`) dans le titre et le résumé, mots entiers avec leurs majuscules, le plus long d'abord (« Guinea-Bissau » n'est pas
 « Guinea ») ; `countries` est listé dans `derived`.
 
+### Menaces sanitaires (CDC)
+
+`app/collectors/health_cdc.py` lit un flux RSS du CDC américain, ses Travel Health Notices
+(`https://wwwnc.cdc.gov/travel/rss/notices.xml`) : les 25 derniers avis, 22,2 ko, **5,0 ko compressés** (mesuré le 01/12/2026). Il ne
+répond **ni `ETag` ni `Last-Modified`** (`Cache-Control: no-cache`), et une requête avec `If-Modified-Since` a reçu `200` avec tout
+le corps : rien ne peut être demandé de façon conditionnelle aujourd'hui, donc le collecteur envoie une requête simple, et
+utiliserait un validateur si le serveur en donnait un un jour (un test le fixe). Le CDC ajoute quelques avis par mois (les 25
+derniers couvrent 18 mois, six sont datés des quatre semaines avant le 01/12/2026) : le flux est demandé **toutes les 6 heures**,
+soit **4 requêtes et environ 20 ko sur le réseau par jour** (89 ko décodés), quel que soit le nombre de clients ; six heures de
+retard est le compromis. La réponse enregistrée est `tests/fixtures/health/cdc_notices.*`. Le flux répond `Content-Type: text/html`
+pour un corps XML : le corps est lu quel que soit son type.
+
+**Ce qui est gardé d'un élément : son titre tel que donné, le niveau (de 1 à 4, lu dans le `Level N` qui commence le titre : rien
+n'est deviné quand un titre n'en a pas), sa date et son lien. Jamais la `description`** : elle n'est ni lue, ni gardée, ni envoyée,
+parce que le CDC dit qu'une part du contenu de ses sites appartient à des tiers et qu'un avis ne dit pas laquelle (`SOURCES.md`). Les
+mots du CDC pour chaque niveau (1 « Practice Usual Precautions », 2 « Practice Enhanced Precautions », 3 « Reconsider Nonessential
+Travel », 4 « Avoid All Travel ») sont ceux de sa page des avis, lue le 01/12/2026. Le niveau est l'échelle du CDC, de 1 à 4, pas celle
+des ministères (il n'est pas comparé avec elles). **Les pays d'un avis sont à nous** : le flux n'en nomme aucun, donc
+`app/services/health.py` cherche les noms anglais des pays dans le titre seul, comme pour l'ECDC ; `countries` et `level` sont listés
+dans `derived`.
+
 ## Volume d'appels
 
 NASA FIRMS n'ajoute rien quand personne n'interroge les routes de feux, et quand quelqu'un le fait, 86 requêtes et environ 56 Mo par jour avec un rafraîchissement d'une heure, sans clé et sans transaction (la première version coûtait 60 lectures mondiales, 2 160 transactions et environ 170 Mo : voir « Feux actifs »).
@@ -1015,7 +1036,7 @@ heures et rapportée par `GET /v1/providers` (`calls_24h`, `weight_24h`, `quota`
 `app/collectors/budget.py` (`QUOTAS`), et listés avec leur page source dans [`SOURCES.md`](../SOURCES.md) (en anglais) :
 Open-Meteo (un quota pour ses quatre API : prévisions, qualité de l'air, débit de rivière, marine), MET Norway,
 RainViewer et ECCC (une ligne de la politique d'usage de 86 400 requêtes par jour : un seuil pour prévenir ECCC, gardé quand même comme une limite) en ont un. NASA FIRMS en a un aussi pour son API de zone, en transactions : 5 000 en 10 minutes, et une lecture mondiale d'un jour pèse 36 (cette API ne lit celle-là qu'en repli, avec une clé ; les fichiers statiques ne pèsent rien). NOAA NWS a une limite qui « is not public information », et USGS, EMSC, GDACS,
-USGS Volcano, NOAA SWPC, le NHC, les centres de tsunami, MeteoAlarm, le DWD, MetService et Vigicrues n'en publient aucune : pas de budget pour eux (**non vérifié**), leurs appels sont seulement comptés. Parmi les sources de conseils aux voyageurs, l'API de contenu de GOV.UK en publie une (10 requêtes par seconde et par client, `travel_gb`) ; les quatre autres n'en publient aucune qu'on ait trouvée, et l'ECDC non plus (`health_ecdc`). Les services du registre de l'OMM n'en publient pas non plus ; l'ensemble a un plafond de 50 000 requêtes par jour (`wmo_swic`), qui est le nôtre et non une limite publiée.
+USGS Volcano, NOAA SWPC, le NHC, les centres de tsunami, MeteoAlarm, le DWD, MetService et Vigicrues n'en publient aucune : pas de budget pour eux (**non vérifié**), leurs appels sont seulement comptés. Parmi les sources de conseils aux voyageurs, l'API de contenu de GOV.UK en publie une (10 requêtes par seconde et par client, `travel_gb`) ; les quatre autres n'en publient aucune qu'on ait trouvée, et l'ECDC (`health_ecdc`) et le CDC (`health_cdc`) non plus. Les services du registre de l'OMM n'en publient pas non plus ; l'ensemble a un plafond de 50 000 requêtes par jour (`wmo_swic`), qui est le nôtre et non une limite publiée.
 
 Le budget laisse passer 90 % de chaque limite (`VIGIE_BUDGET_FRACTION`) : une marge pour un autre programme sur
 la même adresse IP et pour l'écart entre ce compte et celui du fournisseur. Une requête qui

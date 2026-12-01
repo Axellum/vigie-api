@@ -1,0 +1,9 @@
+# https://wwwnc.cdc.gov/travel/rss/notices.xml
+# recorded 2026-12-01T07:41:58Z, HTTP 200 (no ETag, no Last-Modified: a request with If-Modified-Since was answered 200 with the whole body)
+content-type: text/html; charset=utf-8
+content-encoding: gzip
+content-length: 5013
+cache-control: no-cache
+pragma: no-cache
+expires: Tue, 01 Dec 2026 07:41:58 GMT
+date: Tue, 01 Dec 2026 07:41:58 GMT

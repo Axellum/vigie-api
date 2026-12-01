@@ -260,6 +260,7 @@ def good_answers() -> dict[str, Callable[[httpx.Request], httpx.Response]]:
         **swic_samples.wmo_hosts(),
         **travel_samples.hosts(),
         "www.ecdc.europa.eu": health_samples.host,
+        "wwwnc.cdc.gov": health_samples.cdc_host,
     }
     answers["api01.nve.no"] = nve_host(
         lambda r: httpx.Response(200, content=gzip.decompress((AVALANCHE_FIXTURES / "nve_warnings_en_2026-03-10.json.gz").read_bytes())),
@@ -1159,6 +1160,18 @@ async def test_the_travel_checks_read_each_ministry_and_say_what_they_read() -> 
     assert results["travel_us"].detail == "216 advices, 216 with a level"
     assert "Mexico's risk levels read in English and French" in results["travel_ca"].detail
     assert results["travel_nl"].detail == "226 advices, 155 with a level"
+
+
+@pytest.mark.asyncio
+async def test_the_cdc_check_reads_the_notices_feed() -> None:
+    results = await run(only=["health_cdc"])
+    assert results["health_cdc"].outcome == "ok"
+    assert results["health_cdc"].detail.startswith("25 notices, newest Level 2 - Chikungunya in Honduras")
+    empty = await run(
+        overrides={"wwwnc.cdc.gov": lambda r: httpx.Response(200, content=b"<rss><channel></channel></rss>")},
+        only=["health_cdc"],
+    )
+    assert empty["health_cdc"].outcome == "FAIL"
 
 
 @pytest.mark.asyncio

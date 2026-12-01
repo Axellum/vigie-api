@@ -83,6 +83,7 @@ from app.collectors.georisques import GeorisquesCollector
 from app.collectors.geosphere import GeoSphereCollector
 from app.collectors.grid import DEFAULT_RAIN_NOWCAST_GRID_DEG, grid_step_from_env, snap_to_grid
 from app.collectors.health import ECDCHealthCollector
+from app.collectors.health_cdc import CDCNoticesCollector
 from app.collectors.hubeau import HubEauHydrometryCollector, HubEauPiezometryCollector
 from app.collectors.kartverket_tides import KartverketTidesCollector
 from app.collectors.knmi import KNMICollector, knmi_key_from_env
@@ -507,6 +508,7 @@ class AggregatorService:
         travel_au: Optional[SmartravellerCollector] = None,
         travel_nl: Optional[NetherlandsTravelCollector] = None,
         health_ecdc: Optional[ECDCHealthCollector] = None,
+        health_cdc: Optional[CDCNoticesCollector] = None,
     ) -> None:
         self.started_at_utc = int(time.time())
         # How far the hazards look for the places near them (faults, volcanoes in alert): settings, not
@@ -823,6 +825,8 @@ class AggregatorService:
         self.travel_nl = travel_nl or NetherlandsTravelCollector()
         # The ECDC's publications on communicable disease threats, for the travel pages.
         self.health_ecdc = health_ecdc or ECDCHealthCollector()
+        # The CDC's Travel Health Notices (title, level, date and link only), next to them.
+        self.health_cdc = health_cdc or CDCNoticesCollector()
         # NASA FIRMS (active fires) is read from its static files, which need no key, unless ``VIGIE_ENABLE_FIRMS=0`` (or no collector is
         # given): then there is no collector, ``GET /v1/health`` lists the source as disabled and the fire routes say so. An optional
         # ``VIGIE_FIRMS_MAP_KEY`` lets a source whose file could not be read be read from the area API.
@@ -899,7 +903,7 @@ class AggregatorService:
             ministries,
             countries=self.vigilances.countries,
             store=travel_store,
-            health=HealthService(self.health_ecdc, self.vigilances.countries),
+            health=HealthService(self.health_ecdc, self.vigilances.countries, self.health_cdc),
             off={} if self.smartraveller_enabled else {"au": SMARTRAVELLER_NOT_READ},
         )
 
@@ -1044,6 +1048,7 @@ class AggregatorService:
             self.travel_au,
             self.travel_nl,
             self.health_ecdc,
+            self.health_cdc,
         ]
         off = [
             c

@@ -368,12 +368,28 @@ Not read, and why (the requests are drafted for the owner to send; nothing is re
 
 ### Health threats for travellers
 
-`GET /v1/travel/health`, and the items that name a country in `GET /v1/travel/{country}` (`app/collectors/health.py`). Read on
-**2026-10-28**.
+`GET /v1/travel/health`, and the items that name a country in `GET /v1/travel/{country}` (`app/collectors/health.py` for the ECDC,
+`app/collectors/health_cdc.py` for the CDC). The ECDC was read on **2026-10-28**, the CDC on **2026-12-01**.
 
 | Source (id) | Licence | Commercial use | Terms | Credit in the responses | Quota | Clauses, and what is not verified |
 | --- | --- | --- | --- | --- | --- | --- |
 | **European Centre for Disease Prevention and Control (ECDC)**: three RSS feeds of `www.ecdc.europa.eu` (epidemiological updates `taxonomy/term/1310`, threat and risk assessments `1295`, the weekly Communicable disease threats report `1505`) (`health_ecdc`) | **CC BY 4.0**: "Unless otherwise stated, information and documents made publicly available on ECDC web pages and for which ECDC owns the copyright are licenced in accordance with the CC BY 4.0 licence". | **allowed**: "for commercial or non-commercial purposes", provided that ECDC is acknowledged as the creator, a link to the licence is given, and changes are indicated. | [ECDC intellectual property notices](https://www.ecdc.europa.eu/en/copyright), [RSS feeds](https://www.ecdc.europa.eu/en/rss-feeds) | `Source: European Centre for Disease Prevention and Control (ECDC), https://www.ecdc.europa.eu. Licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/); the countries an item names are matched by Vigie` (wording: ours; the licence asks for the creator, a link to it and the changes: the titles and summaries are relayed unchanged, and the countries are said to be Vigie's) | none found. | The permission does not cover content of third parties nor the ECDC logo (never used). The feeds name no country: the countries are matched by Vigie on the names in the title and the summary (`derived`). |
+
+The CDC's Travel Health Notices (`health_cdc`) are **read in part**, and only in part on purpose. The CDC's page "Use of Agency
+Materials" ([cdc.gov](https://www.cdc.gov/other/agencymaterials.html), read on 2026-12-01) says that "most of the information on the
+CDC and ATSDR websites is not subject to copyright, is in the public domain", with exceptions (resources of contractors or
+grantees, material licensed by a third party, works of state and local governments, and the laws of other countries), and asks four
+things of a re-use of the public domain content: an attribution to the agency, a disclaimer that the use does not imply its
+endorsement, no change of the substance, and a statement that the material is otherwise available on its website at no charge. A
+notice does not say whether it holds material of a third party. So Vigie reads the notices feed
+(`https://wwwnc.cdc.gov/travel/rss/notices.xml`) and relays **only the title as given, the level (1 to 4, read from the `Level N` that
+starts the title, with the CDC's own words for it from its [notices page](https://wwwnc.cdc.gov/travel/notices)), the date and the
+link of each notice; never the description** (the sentence or two of text of each item, which the code does not read, keep or send:
+`tests/test_travel_health_cdc.py`). The countries a title names are matched by Vigie, never stated by the CDC. The CDC's levels are
+its own scale (1 "Practice Usual Precautions" to 4 "Avoid All Travel"): they are not put next to the ministries' levels and not
+compared with them. Its terms say nothing more on commercial use, and a notice is not marked as the public domain: **not verified**
+(`app/commercial.py`). The CDC logo is never used. The credit says that the use does not imply endorsement and that the notices are
+on the CDC's website at no charge; its wording is ours, and the four conditions are applied as read, not checked with the CDC.
 
 Linked, not read:
 
@@ -382,10 +398,7 @@ Linked, not read:
   ([terms of use](https://www.who.int/about/policies/terms-of-use), [copyright](https://www.who.int/about/policies/publishing/copyright),
   read on 2026-10-28). Not compatible with the paid app to come: Vigie links to
   [its page](https://www.who.int/emergencies/disease-outbreak-news).
-- **U.S. Centers for Disease Control and Prevention (CDC)**, Travel Health Notices: "Most of the information on the CDC and ATSDR
-  websites is not subject to copyright, is in the public domain", with exceptions (material of contractors, grantees or third
-  parties) that a notice does not mark ([use of agency materials](https://www.cdc.gov/other/agencymaterials.html), read on
-  2026-10-28). Not read until that is clear: Vigie links to [its notices](https://wwwnc.cdc.gov/travel/notices).
+
 ## Commercial use (for the paid app to come)
 
 The website and this API stay free and non-commercial. An Android app with a paid membership will come from them
