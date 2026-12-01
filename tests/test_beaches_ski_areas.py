@@ -313,7 +313,19 @@ def test_the_beaches_of_countries_without_a_coast_are_all_inland() -> None:
 
 @pytest.mark.parametrize(
     ("word", "country"),
-    [("arlberg", "AT"), ("ordino", "AD"), ("sierra nevada", "ES"), ("garmisch", "DE"), ("baqueira", "ES")],
+    [
+        ("arlberg", "AT"),
+        ("ordino", "AD"),
+        ("sierra nevada", "ES"),
+        ("garmisch", "DE"),
+        ("baqueira", "ES"),
+        ("tremblant", "CA"),  # Quebec
+        ("mont-sainte-anne", "CA"),  # Quebec
+        ("whistler", "CA"),
+        ("hemsedal", "NO"),
+        ("serra da estrela", "PT"),
+        ("cairngorm", "GB"),
+    ],
 )
 def test_ski_areas_abroad_everybody_knows_are_there(word: str, country: str) -> None:
     answer = beaches.search_ski_areas(None, 30, None, word, 50, 0)
@@ -334,3 +346,34 @@ def test_the_routes_give_the_country_outside_france(client: TestClient) -> None:
         "/v1/beaches", params={"near_lat": SAN_SEBASTIAN[0], "near_lon": SAN_SEBASTIAN[1], "radius_km": 3}
     ).json()
     assert beach["beaches"] and beach["beaches"][0]["country"] == "ES"
+
+
+def test_the_ski_areas_drawn_as_relations_are_there_with_their_outline() -> None:
+    # until 2026-12-01 the question left the members of a relation out, and every area drawn as one was missing (Hemsedal among them)
+    areas = beaches._read(beaches.SKI_AREAS_ABROAD_FILE)["areas"]
+    relations = [a for a in areas if a["ref"].startswith("relation/")]
+    assert len(relations) > 150 and all(a["shape"]["coordinates"] for a in relations)
+    hemsedal = [a for a in relations if a["name"].startswith("Hemsedal")]
+    assert len(hemsedal) == 1 and hemsedal[0]["lifts"] > 10 and 1000 < (hemsedal[0]["top_m"] or 0) < 1600
+
+
+def test_no_place_of_a_territory_with_a_code_of_its_own_is_given_the_country() -> None:
+    # OpenStreetMap's areas of the United Kingdom, the Netherlands and Norway hold the Caribbean islands, Tristan da Cunha, Svalbard...
+    found = [e.beach for e in beaches.beach_entries()] + [e.area for e in beaches.area_entries()]
+    for code, (south, west, north, east) in {
+        "GB": (49.8, -8.7, 61.0, 2.0),
+        "NL": (50.7, 3.2, 53.7, 7.3),
+        "NO": (57.9, 4.0, 71.3, 31.3),
+    }.items():
+        mine = [p for p in found if p.country == code]
+        assert mine and all(south <= p.lat <= north and west <= p.lon <= east for p in mine), code
+    assert not [
+        b for b in beaches.search_beaches(None, 30, None, None, "arashi", 50, 0).beaches if b.country == "NL"
+    ]  # Aruba
+
+
+def test_the_beaches_of_greece_with_names_in_greek_are_not_taken_for_one_another() -> None:
+    # the merge used to compare names by their ASCII letters only: every Greek name was the same, and 1,058 beaches were lost
+    greek = [e.beach for e in beaches.beach_entries() if e.beach.country == "GR"]
+    assert len(greek) > 2500 and sum(1 for b in greek if b.water == "sea") > 2500
+    assert len({b.name for b in greek}) > 2000

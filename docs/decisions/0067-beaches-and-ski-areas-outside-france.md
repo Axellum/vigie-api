@@ -1,9 +1,11 @@
 # 0067. The beaches and the ski areas outside France, from OpenStreetMap and the Copernicus DEM
 
-- Status: accepted. Extends [ADR 0049](0049-beaches-and-ski-areas-of-france.md) to other countries: nine built (Belgium, Luxembourg,
-  Switzerland, Austria, Italy, Spain, Andorra, Germany, Portugal), seven more the tool asks for and that are not built yet (see "Result").
-  France keeps its files and its sources. The weather at a beach, and a surf verdict outside France, are **not** decided here.
-- Date: 2026-11-30
+- Status: accepted. Extends [ADR 0049](0049-beaches-and-ski-areas-of-france.md) to other countries: fifteen built (Belgium, Luxembourg,
+  Switzerland, Austria, Italy, Spain, Andorra, Canada, Germany, Portugal, Greece, Croatia, the Netherlands, the United Kingdom, Norway),
+  the United States asked for and not built yet (see "What this does not decide"). France keeps its files and its sources. The weather at
+  a beach, and a surf verdict outside France, are **not** decided here.
+- Date: 2026-11-30 (the first nine countries); 2026-12-01 (six more, the outlines drawn as relations, the territories, the names in other
+  scripts)
 
 ## Context
 
@@ -24,12 +26,21 @@ areas for Switzerland, Austria, Italy and Germany, few surf spots anywhere.
 2. **The countries**, in this order: Belgium, Luxembourg, Switzerland (the French-speaking neighbours first), Austria, Italy, Spain,
    Andorra, Canada (for Quebec, asked next), Germany, Portugal, Greece, Croatia, the Netherlands, the United Kingdom, Norway and the
    United States. The order is also the one a place on a border is given its country: the first country whose
-   OpenStreetMap area holds it. A place the files of France already hold is not written again.
+   OpenStreetMap area holds it. A place the files of France already hold is not written again. The United States are asked **state by
+   state** (51 questions with the District of Columbia; one question for the whole country ended in a 504 of the instance on 2026-12-01),
+   their places still `US`. The OpenStreetMap areas of the United Kingdom, the Netherlands and Norway hold territories that have an
+   ISO 3166-1 code of their own (the British islands of the Caribbean and of the South Atlantic, Aruba, Curaçao, Sint Maarten and the
+   Caribbean Netherlands, Svalbard and Jan Mayen): only the places within a box drawn around the country's home are written
+   (`HOME_BOXES`), the others are left out rather than given a code that is not theirs, and the build says how many.
 3. **The places are OpenStreetMap's**, asked through Overpass: the named `natural=beach` (private or disused left out, two of the same name
    closer than 1.5 km merged, as in France), the named `landuse=winter_sports` with an outline, the lifts for skiers (`aerialway` drag
    lifts, chairlifts, gondolas, cable cars, mixed lifts and moving carpets; not a cable for goods nor a zip line, not a disused one). **One
-   question a country** for these. Then, for the coastline, the bounds of the country's coastline ways (one more question a country:
-   OpenStreetMap draws a country's area out to its territorial waters), and **one question a box** of 2° that holds a beach and lies within
+   question a country** for these. The question asks for the tags and the geometry (`out geom tags`), which leaves out the members of a
+   relation: the ski areas drawn as relations are asked again **by their identifiers** in one more question (`out geom`, which keeps
+   them). Two names are the same beach's when they are the same once their accents, case and signs are set aside, in every script (a
+   Greek name too), and once a French "Plage de" at their start is set aside, as in France. Then, for the coastline, the bounds of the
+   country's coastline ways (one more question a country: OpenStreetMap draws a country's area out to its territorial waters), and **one
+   question a box** of 2° that holds a beach and lies within
    0.1° of those bounds; the beaches of a box farther from every coastline way are `inland` without a question. Asked for the whole of Spain
    at once, the coastline measure took Overpass more than the 1,070 s it gave it (2026-11-30); every box of 2° of Canada and of the United
    States that holds a lake beach would have been hundreds of questions. A box Overpass cannot finish, or that no endpoint answers, is asked
@@ -53,9 +64,10 @@ areas for Switzerland, Austria, Italy and Germany, few surf spots anywhere.
    abroad waits for a swell whose commercial use is allowed.
 7. **The fresh snow of the ski areas** ([ADR 0074](0074-fresh-snow-of-the-ski-areas.md)) reads every area of `GET /v1/ski/areas`, so
    the areas abroad too, as that ADR provides: those outside the box of metropolitan France and Corsica from the self-hosted Open-Meteo,
-   those inside it (the Alps of Switzerland and Italy, the Pyrenees of Spain and Andorra) from the gateway. On the files of 2026-12-01 it is
-   13 requests a refresh instead of 3 (8 to the gateway, 5 to the self-hosted Open-Meteo, which answered the hourly snowfall at Zermatt and
-   at Axamer Lizum that day), only while the answer is asked for; its credit adds the Copernicus DEM (the heights asked).
+   those inside it (the Alps of Switzerland and Italy, the Pyrenees of Spain and Andorra) from the gateway. On the files of 2026-12-01
+   (1,726 areas, 1,703 nodes of the grid) it is 19 requests a refresh instead of 3 (9 to the gateway, 10 to the self-hosted Open-Meteo,
+   which answered the hourly snowfall at Zermatt and at Axamer Lizum that day), only while the answer is asked for; its credit adds the
+   Copernicus DEM (the heights asked).
 8. **Licences**: both files are databases made with OpenStreetMap, shared under the ODbL with their notices
    (`app/data/beaches-abroad.NOTICE.md`, `app/data/ski-areas-abroad.NOTICE.md`). The licence of the Copernicus DEM was read (the
    licences of the Copernicus contributing missions, COP-DEM-GLO-90-F: reproduce, distribute and adapt, free of charge, with a notice and a
@@ -70,9 +82,12 @@ areas for Switzerland, Austria, Italy and Germany, few surf spots anywhere.
 - **A layer of the website.** The website shows neither route today, in France either; the Android app lists the beaches and the ski areas
   near a place without a France-only filter.
 - **The surf verdicts, the pistes, the snow, the weather at the top**: as in ADR 0049.
-- **The seven countries not built yet** (Canada first, for Quebec, then Greece, Croatia, the Netherlands, the United Kingdom, Norway and
-  the United States): the tool asks for them and keeps every answer, so a later build goes on from its cache; it needs an Overpass
-  instance that takes a country's question (see "Result"). **The other countries** (Morocco, the rest of Europe): a later list.
+- **The United States, not built yet**: the tool asks for them state by state and keeps every answer, so a later build goes on from its
+  cache. On 2026-12-01 the VK Maps instance answered 16 of the 51 states, then ended every state's question with a 504 from 08:08; the
+  other countries' questions had been answered at night. **The other countries** (Morocco, the rest of Europe): a later list.
+- **The ski areas of France drawn as relations**: `tools/build_beaches_ski_areas.py` asks with `out geom tags` too, which leaves out the
+  members of a relation, so the 245 areas of France's file are all ways and an area drawn as a relation is missing there. Its next build
+  is to ask them by their identifiers, as here.
 
 ## Result (measured on 2026-11-30 and 2026-12-01)
 
@@ -81,30 +96,42 @@ French files use: a mean difference of -3.3 m and a median of -2.2 m; half the e
 the largest 108 m. A station on a needle reads low, a 90 m cell taking in the slopes around it: the top of the Aiguille du Midi is 3,685 m
 in the DEM and 3,771 m in the RGE ALTI. So `top_m` outside France may be some tens of metres under the station on a sharp summit.
 
-**The counts** of the build of 2026-12-01 (OpenStreetMap data of 2026-11-30), against the counts of taginfo (Geofabrik) read for the
-report of 2026-11-30, which count every element with the tag, named or not:
+**The counts** of the build of 2026-12-01 (OpenStreetMap data of 2026-11-30 and 2026-12-01: `osm_data_utc`, the oldest answer, is
+2026-11-30 10:48 UTC), against the counts of taginfo (Geofabrik) read for the report of 2026-11-30, which count every element with the
+tag, named or not:
 
 | Country | `natural=beach` on taginfo | named, asked | written (by the sea) | `landuse=winter_sports` on taginfo | named, asked | written (with lifts) | lifts in them | `sport=surfing` on taginfo / asked |
 |---|---|---|---|---|---|---|---|---|
 | Belgium | 206 | 46 | 40 (3) | 5 | 4 | 4 (4) | 13 | 9 / 9 |
 | Luxembourg | not read | 6 | 5 (0) | not read | 0 | 0 | 0 | not read / 0 |
-| Switzerland | 661 | 131 | 123 (0) | 304 | 299 | 288 (273) | 1,577 | 10 / 10 |
-| Austria | 593 | 69 | 66 (0) | 296 | 281 | 263 (250) | 2,159 | 10 / 10 |
-| Italy | 6,294 | 2,328 | 2,124 (1,936) | 227 | 209 | 170 (146) | 1,115 | 51 / 51 |
-| Spain | 5,393 | 4,761 | 4,605 (4,443) | 37 | 36 | 28 (26) | 306 | 65 / 106 |
+| Switzerland | 661 | 131 | 123 (0) | 304 | 299 | 293 (278) | 1,687 | 10 / 10 |
+| Austria | 593 | 69 | 66 (0) | 296 | 281 | 280 (267) | 2,813 | 10 / 10 |
+| Italy | 6,294 | 2,328 | 2,124 (1,936) | 227 | 209 | 196 (172) | 2,187 | 51 / 51 |
+| Spain | 5,393 | 4,761 | 4,604 (4,461) | 37 | 36 | 35 (31) | 380 | 65 / 106 |
 | Andorra | not read | 0 | 0 | not read | 3 | 1 (1) | 11 | not read / 0 |
-| Germany | 6,308 | 1,075 | 996 (237) | 251 | 221 | 196 (179) | 615 | 63 / 63 |
-| Portugal | 1,487 | 1,049 | 1,006 (749) | 1 | 1 | 0 | 0 | 93 / 93 |
+| Canada | not read | 1,749 | 1,711 (902) | not read | 230 | 230 (159) | 692 | not read / 22 |
+| Germany | 6,308 | 1,075 | 996 (242) | 251 | 221 | 214 (197) | 681 | 63 / 63 |
+| Portugal | 1,487 | 1,049 | 1,006 (757) | 1 | 1 | 1 (1) | 4 | 93 / 93 |
+| Greece | 6,734 | 2,938 | 2,811 (2,795) | 8 | 8 | 8 (8) | 47 | 13 / 13 |
+| Croatia | 3,032 | 859 | 817 (790) | 2 | 2 | 2 (2) | 4 | 2 / 2 |
+| The Netherlands | 2,412 | 225 | 198 (55) | 11 | 10 | 10 (6) | 22 | 18 / 18 |
+| The United Kingdom | 6,799 | 1,377 | 1,333 (1,288) | 25 | 18 | 18 (14) | 87 | 18 / 19 |
+| Norway | 4,911 | 759 | 728 (589) | 251 | 189 | 189 (122) | 451 | 4 / 4 |
 
-In all, 8,965 beaches (7,368 by the sea, 1,597 inland) and 950 ski areas (879 with lifts); 8,746 lifts, 2,961 of them in no named area;
-all 17,492 lift ends have a height. The files weigh 279 KiB and 140 KiB (gzip). Where the counts part:
+In all, 16,562 beaches (13,818 by the sea, 2,744 inland) and 1,481 ski areas (1,262 with lifts); 10,884 lifts, 3,197 of them in no named
+area; all 21,768 lift ends have a height (the highest top, 3,882 m, is Zermatt - Breuil-Cervinia; the lowest foot, -1 m, De Uithof in the
+Netherlands). The files weigh 521 KiB and 232 KiB (gzip). **Quebec**, in one more question (the places of Canada inside the area
+`ISO3166-2=CA-QC`, OpenStreetMap data of 2026-12-01): 281 beaches (84 by the sea) and 74 ski areas (58 with lifts, 228 lifts), Mont
+Tremblant, Mont-Sainte-Anne, Le Massif, Mont Orford and Bromont among them. Where the counts part:
 
-- **Beaches**: taginfo counts the beaches with no name, which are not kept (most of Germany's and Italy's). A named beach drawn in pieces
-  is written once, a private or disused one is left out.
-- **Ski areas**: 74 relations have no closed outline (70 multipolygons that do not close, 4 relations of type `site`) and are left out as
-  in France: Portugal's only area (Serra da Estrela) is one of them. 16 are in the files of France already (6 of Switzerland, 8 of Italy,
-  1 of Spain, 1 of Andorra: Grandvalira, whose outline reaches France, stays `FR`), 14 were given to an earlier country of the order (an
-  area across a border).
+- **Beaches**: taginfo counts the beaches with no name, which are not kept (most of Germany's, Italy's, Greece's and the Netherlands').
+  A named beach drawn in pieces is written once, a private or disused one is left out. 103 places in the area of the Netherlands (Aruba,
+  Curaçao, Bonaire, Sint Maarten), 74 in that of the United Kingdom (Anguilla, the British Virgin Islands, the Cayman Islands, Montserrat,
+  the Turks and Caicos Islands, Ascension, St Helena, Tristan da Cunha) and 7 in that of Norway (Svalbard, Jan Mayen) are left out
+  (point 2), one ski area of Svalbard among them.
+- **Ski areas**: every relation asked has its outline (198, 110 of them in Norway). 16 areas are in the files of France already (6 of
+  Switzerland, 8 of Italy, 1 of Spain, 1 of Andorra: Grandvalira, whose outline reaches France, stays `FR`), 14 were given to an earlier
+  country of the order (an area across a border: 10 to Austria, 3 to Switzerland, 1 to Spain); none is left out for its outline.
 - **Surf spots** are counted, not written (point 6). Spain's 106 against taginfo's 65 is not explained (not verified).
 - **A known error**: in Belgium 11 of the 40 beaches are horse tracks (8), a pétanque ground, a beach volleyball court and a playground
   tagged `natural=beach`; no tag tells them apart, and they are kept as the French build keeps such places. The Belgian coast itself has
@@ -112,8 +139,18 @@ all 17,492 lift ends have a height. The files weigh 279 KiB and 140 KiB (gzip). 
 - **A beach drawn twice under two names** is written twice: at San Sebastián, "Kontxa hondartza" (Basque) and "La Concha" (Spanish)
   are two OpenStreetMap elements on one beach; only two pieces of the same name are merged.
 
-**The seven countries not built.** On the night of 2026-11-30 to 2026-12-01 no Overpass instance could take their questions:
-overpass-api.de no longer took our connections (after a build that went far beyond its 10 minutes of processing a day), the instance of
-private.coffee answered a question on Luxembourg's beaches with a 504 after 140 s, and the VK Maps instance, whose policy sets no limit,
-ends a question at about a minute (504), less than a country's question needs (Luxembourg's beaches took it 31 s). Greece's country
-question and coastline bounds are in the build's cache with part of its boxes.
+**How it was built.** On the night of 2026-11-30 to 2026-12-01 overpass-api.de no longer took our connections (after a build that went far
+beyond its 10 minutes of processing a day) and the instance of private.coffee answered a question on Luxembourg's beaches with a 504 after
+140 s. The VK Maps instance, whose policy sets no limit, often ends a question at about a minute (504); retried with the waits of point 3,
+it answered the country questions of Canada, Greece, Croatia, the Netherlands, the United Kingdom and Norway that night, and the outlines
+and the boxes asked again on the morning of 2026-12-01.
+
+**Corrected on 2026-12-01.** What this ADR said on 2026-11-30 about the first nine countries was wrong in two places:
+
+- "74 relations have no closed outline": it was the question (point 3), which gave no relation its members. Asked by their identifiers,
+  the outlines are all there, and the 74 areas drawn as relations come in: Portugal's only area (Serra da Estrela), 5 more in
+  Switzerland, 17 in Austria, 26 in Italy, 7 in Spain, 18 in Germany, with their lifts (1,577 to 1,687 in Switzerland, 2,159 to 2,813 in
+  Austria).
+- "OpenStreetMap data of 2026-11-30": the files said `osm_data_utc` 2026-06-01. Seven coastline boxes of those countries had been
+  answered by an instance whose data were of June and July 2026 (1 of Italy, 2 of Spain, 2 of Germany, 2 of Portugal); they were asked
+  again of VK Maps, and the beaches by the sea changed a little (Spain 4,443 to 4,461, Germany 237 to 242, Portugal 749 to 757).

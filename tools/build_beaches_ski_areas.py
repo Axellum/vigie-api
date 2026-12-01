@@ -51,7 +51,7 @@ import sys
 import time
 from itertools import pairwise
 from pathlib import Path
-from typing import Any, Iterable, Optional
+from typing import Any, Callable, Iterable, Optional
 
 from shapely.geometry import LineString, Polygon, mapping
 from shapely.geometry.base import BaseGeometry
@@ -196,19 +196,22 @@ def osm_beaches(elements: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
     return sorted(found, key=lambda b: b["ref"])
 
 
-def merge_beaches(ign: list[dict[str, Any]], osm: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """The IGN's beaches, then those of OpenStreetMap that are not one of them (see the module docstring)."""
+def merge_beaches(
+    ign: list[dict[str, Any]], osm: list[dict[str, Any]], key: Callable[[str], str] = beach_key
+) -> list[dict[str, Any]]:
+    """The IGN's beaches, then those of OpenStreetMap that are not one of them (see the module docstring); two names are the same
+    when their ``key`` is (the build abroad gives one that keeps the letters of every script)."""
     kept = list(ign)
     any_grid, named = Grid(), Grid()
     for beach in ign:
         any_grid.add(*beach["at"])
-        named.add(*beach["at"], beach_key(beach["name"]))
+        named.add(*beach["at"], key(beach["name"]))
     for beach in osm:
-        key = beach_key(beach["name"])
-        if any_grid.nearest(beach["at"], MERGE_KM) is not None or _same_name_near(named, beach["at"], key):
+        name = key(beach["name"])
+        if any_grid.nearest(beach["at"], MERGE_KM) is not None or _same_name_near(named, beach["at"], name):
             continue
         kept.append(beach)
-        named.add(*beach["at"], key)
+        named.add(*beach["at"], name)
     return kept
 
 
