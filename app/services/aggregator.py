@@ -131,6 +131,7 @@ from app.collectors.meteofrance_weather import (
     meteo_weather_enabled_from_env,
     with_freezing_level,
     with_rain_hours,
+    with_sky_hours,
 )
 from app.collectors.meteofrance_wind_field import MeteoFranceWindFieldCollector, wind_field_key_from_env
 from app.collectors.metservice import MetServiceCollector, metservice_enabled_from_env
@@ -183,6 +184,7 @@ from app.collectors.weather import (
     as_stale_bundle,
     rain_hourly_of,
     rainviewer_enabled_from_env,
+    sky_hourly_of,
     split_hourly_series,
 )
 from app.models.activities import ActivitiesForecast
@@ -1492,7 +1494,7 @@ class AggregatorService:
             uv = None
         bundle = merge_france_bundle(france, public_daily, uv, lat, lon, clock.wall())
         hourly_part = public_hourly if isinstance(public_hourly, dict) else None
-        return with_rain_hours(with_freezing_level(bundle, hourly_part), hourly_part)
+        return with_sky_hours(with_rain_hours(with_freezing_level(bundle, hourly_part), hourly_part), hourly_part)
 
     async def _overseas_bundle(self, lat: float, lon: float) -> Optional[dict[str, Any]]:
         """The weather of a point of the overseas territories from AROME-OM (``merge_overseas_bundle``); ``None`` when this is not configured,
@@ -1566,7 +1568,12 @@ class AggregatorService:
         if not isinstance(point_res, BaseException):
             bundle = point_res
             if isinstance(hourly_res, dict) and hourly_res.get("hourly_all"):
-                bundle = {**bundle, "hourly_all": hourly_res["hourly_all"], "rain_hours": hourly_res.get("rain_hours") or []}
+                bundle = {
+                    **bundle,
+                    "hourly_all": hourly_res["hourly_all"],
+                    "rain_hours": hourly_res.get("rain_hours") or [],
+                    "sky_hours": hourly_res.get("sky_hours") or [],
+                }
             if not bundle.get("stale"):
                 self.last_weather_fallback_used = False
                 return bundle, False
@@ -2433,12 +2440,14 @@ class AggregatorService:
         pressure_history = None
         air_hourly = None
         rain_hourly = None
+        sky_hourly = None
         if not compact:
             if weather_bundle and weather_bundle.get("hourly_all"):
                 hourly_points, pressure_history = split_hourly_series(
                     list(weather_bundle["hourly_all"]), reference_utc=int(clock.wall())
                 )
             rain_hourly = rain_hourly_of(weather_bundle, int(clock.wall()))
+            sky_hourly = sky_hourly_of(weather_bundle, int(clock.wall()))
             if aqi_status is not None:
                 air_hourly = aqi_status.hourly_series
 
@@ -2470,6 +2479,7 @@ class AggregatorService:
             air_hourly=air_hourly,
             rain_nowcast=rain_nowcast,
             rain_hourly=rain_hourly,
+            sky_hourly=sky_hourly,
             marine=marine_conditions,
             flood_risk=flood_status,
             air_quality=aqi_status,

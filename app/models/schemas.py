@@ -298,6 +298,25 @@ class RainHourly(BaseModel):
     )
 
 
+class SkyHourly(BaseModel):
+    """The clouds by level and the solar radiation hour by hour over the days of the forecast (14 at most), from the hour in
+    progress (``/v1/point`` with ``compact=false``), for the clouds and the light of each day: when the sun will shine on
+    solar panels, for instance.
+
+    Same hours and same sources as `rain_hourly`: those of `hourly` first, then Open-Meteo's. A step is the hour that starts
+    at its time: its clouds are the forecast at that time, its radiation the mean over that hour. A value no source gives is
+    null, never 0."""
+
+    start_utc: int = Field(description="Start of the first hour (UTC epoch seconds): the hour in progress")
+    interval_minutes: int = Field(default=60, description="Length of a step (minutes)")
+    cloud_low_pct: list[Optional[int]] = Field(description="Low-level cloud cover (%) of each step, 336 at most")
+    cloud_mid_pct: list[Optional[int]] = Field(description="Mid-level cloud cover (%) of each step")
+    cloud_high_pct: list[Optional[int]] = Field(description="High-level cloud cover (%) of each step")
+    shortwave_wm2: list[Optional[int]] = Field(
+        description="Mean shortwave solar radiation on a horizontal surface over each step (W/m2), 0 at night",
+    )
+
+
 class RainNowcast(BaseModel):
     """The rain of four 15-minute steps around the next hour (two over the next half hour in Martinique and Guadeloupe), and
     the latest observed radar frame.
@@ -803,6 +822,12 @@ class PointResponse(BaseModel):
         description="The precipitation of each hour of the forecast (14 days at most) from the hour in progress: the hours of "
         "`hourly` first, then Open-Meteo's for the later ones. Populated only when `compact=false` and a provider gave hourly "
         "precipitation; null otherwise",
+    )
+    sky_hourly: Optional[SkyHourly] = Field(
+        default=None,
+        description="The clouds by level and the solar radiation of each hour of the forecast (14 days at most) from the hour "
+        "in progress, from the same hours as `rain_hourly`. Populated only when `compact=false` and a provider gave them; null "
+        "otherwise",
     )
     marine: Optional[MarineConditions] = Field(
         default=None, description="Marine conditions (present when requested and available)"
