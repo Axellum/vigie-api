@@ -1,0 +1,16 @@
+HTTP/1.1 200 OK
+Date: Tue, 01 Dec 2026 07:56:43 GMT
+Content-Type: application/xhtml+xml
+Content-Length: 43725
+Connection: keep-alive
+Last-Modified: Mon, 30 Nov 2026 16:28:05 GMT
+X-Backend: app
+X-ttl: 3600.000
+X-Varnish: 187173804 192666944
+Age: 200
+Via: 1.1 asn-fr-varnish-554db6646c-cx9fd (Varnish/7.7)
+Accept-Ranges: bytes
+Vary: Origin
+cache-control: public, s-maxage=600, stale-while-revalidate=300, stale-if-error=300
+X-Frame-Options: SAMEORIGIN
+Strict-Transport-Security: max-age=31536000; includeSubDomains

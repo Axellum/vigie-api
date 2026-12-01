@@ -47,7 +47,11 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
 
 from app import clock  # noqa: E402
-from app.collectors import dwd_stations, travel_codes  # noqa: E402
+from app.collectors import (  # noqa: E402
+    asnr_nuclear,  # noqa: E402
+    dwd_stations,
+    travel_codes,
+)
 from app.collectors import health as health_feeds  # noqa: E402
 from app.collectors import health_cdc as health_cdc_feeds  # noqa: E402
 from app.collectors import travel as travel_feeds  # noqa: E402
@@ -155,6 +159,7 @@ from app.collectors.vigicrues import VigicruesCollector  # noqa: E402
 from app.collectors.vigieau import VigiEauCollector  # noqa: E402
 from app.collectors.weather import MetNorwayCollector, OpenMeteoCollector, RainViewerCollector  # noqa: E402
 from app.models.vigilance import VigilancePhenomenon  # noqa: E402
+from app.services import nuclear_sites  # noqa: E402
 from app.services.geoindex import default_countries, default_geometries, localization_of  # noqa: E402
 
 # Fixed points: Paris for the land sources, the Bay of Biscay for the sea.
@@ -999,6 +1004,20 @@ async def check_georisques(client: httpx.AsyncClient) -> Result:
     return Result("georisques", "ok", f"{place.commune_name}: {known} risks named, seismic zone {place.seismic_zone}, {place.sites_total} installations within 5 km")
 
 
+async def check_asnr_nuclear_notices(client: httpx.AsyncClient) -> Result:
+    """The ASNR's feed of the notices of incidents: items with a title, a link and a date, and the sites Vigie knows found in their words."""
+    collector = asnr_nuclear.AsnrNuclearNoticesCollector()
+    resp = await collector._get(client, asnr_nuclear.FEED_URL)
+    resp.raise_for_status()
+    feed = asnr_nuclear.parse_feed(resp.content)
+    if not feed.notices:
+        return Result("asnr_nuclear_notices", "FAIL", "the feed has no item with a title and a link")
+    if any(notice.published_utc is None for notice in feed.notices):
+        return Result("asnr_nuclear_notices", "FAIL", "an item has no date that can be read")
+    placed = sum(1 for notice in feed.notices if nuclear_sites.find_site(notice.title, notice.description) is not None)
+    return Result("asnr_nuclear_notices", "ok", f"{len(feed.notices)} notices, {placed} name a known site")
+
+
 async def check_hubeau_hydrometry(client: httpx.AsyncClient) -> Result:
     """Hub'Eau hydrometry: the stations around a place must be found and their newest readings read."""
     collector = HubEauHydrometryCollector()
@@ -1469,6 +1488,7 @@ CHECKS: dict[str, Check] = {
     "meteofrance_snow_model": check_meteofrance_snow_model,
     "meteofrance_nivo": check_meteofrance_nivo,
     "georisques": check_georisques,
+    "asnr_nuclear_notices": check_asnr_nuclear_notices,
     "hubeau_hydrometry": check_hubeau_hydrometry,
     "hubeau_piezometry": check_hubeau_piezometry,
     "meteofrance_sim": check_meteofrance_sim,

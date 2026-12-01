@@ -663,6 +663,15 @@ CREDITS: dict[str, Credit] = {
             "ours",
         ),
         Credit(
+            "asnr_nuclear_notices",
+            "ASNR (Autorité de sûreté nucléaire et de radioprotection), notices of incidents in the nuclear installations",
+            "Source: ASNR, Autorité de sûreté nucléaire et de radioprotection (https://reglementation-controle.asnr.fr, Licence Ouverte 2.0), "
+            "notices of incidents in the nuclear installations (avis d'incidents), titles and texts as published, dated as in the answer "
+            "(published_utc); the site a notice names and its INES level are read by Vigie from the words (derived), and the positions of the "
+            "sites come from EDF's open data (Licence Ouverte 2.0) and from Wikidata (CC0)",
+            "ours",
+        ),
+        Credit(
             "hubeau_hydrometry",
             "Hub'Eau hydrometry (OFB, BRGM), rivers in real time",
             "Source: Hub'Eau, API Hydrométrie (https://hubeau.eaufrance.fr, OFB and BRGM, Licence Ouverte), raw heights and flows of the "

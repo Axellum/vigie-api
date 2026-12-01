@@ -80,6 +80,7 @@ VIGIEAU_FIXTURES = Path(__file__).parent / "fixtures" / "vigieau"
 AVALANCHE_FIXTURES = Path(__file__).parent / "fixtures" / "avalanches"
 SNOW_FIXTURES = Path(__file__).parent / "fixtures" / "meteofrance_snow"
 GEORISQUES_FIXTURES = Path(__file__).parent / "fixtures" / "georisques"
+ASNR_FIXTURES = Path(__file__).parent / "fixtures" / "asnr"
 HUBEAU_FIXTURES = Path(__file__).parent / "fixtures" / "hubeau"
 SIM_FIXTURES = Path(__file__).parent / "fixtures" / "meteofrance_sim"
 POLLEN_FIXTURES = Path(__file__).parent / "fixtures" / "atmo_pollen"
@@ -265,6 +266,7 @@ def good_answers() -> dict[str, Callable[[httpx.Request], httpx.Response]]:
             content=(AVALANCHE_FIXTURES / "euregio_caaml_en.json").read_bytes(),
         ),
         "www.georisques.gouv.fr": georisques_host,
+        "reglementation-controle.asnr.fr": lambda r: httpx.Response(200, content=(ASNR_FIXTURES / "avis-incidents-INB.xml").read_bytes()),
         "hubeau.eaufrance.fr": hubeau_host,
         "meteofrance.s3.sbg.io.cloud.ovh.net": storage_host,
         "data.atmo-france.org": lambda r: httpx.Response(200, content=(POLLEN_FIXTURES / "ind_national_pol_2026-11-29_extrait.csv").read_bytes()),
