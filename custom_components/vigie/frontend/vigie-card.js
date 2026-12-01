@@ -1749,19 +1749,21 @@ function skyBand(c, w, h) {
 }
 
 // The band of the sky on one line, when the home page would not fit the card otherwise: the course of the day in small, sunrise
-// and sunset, the length of the day where there is room, the UV and the moon.
+// and sunset, the length of the day where there is room, the UV and the moon. On the narrowest cards (under 320 px inside) the
+// course is shorter, the blocks closer and the two times without their dot: at 300 px the line was 11 px too wide for the band
+// (measured in Roboto, 2026-12-01). Should the times still not fit, they are cut rather than the moon pushed past the edge.
 function skyLine(c, w, D) {
-  const P = c.P, m = moonPhase(c.now), aw = 54, ah = 18, cur = c.point?.current || {};
+  const P = c.P, m = moonPhase(c.now), tight = w < 320, aw = tight ? 40 : 54, ah = 18, cur = c.point?.current || {};
   const X = (ts) => 2 + ((ts - D.start) / 86400) * (aw - 4), Yv = (e) => ah - 2 - Math.max(0, e / Math.max(50, D.top)) * (ah - 6);
   const pts = [];
   for (let k = 0; k <= 48; k++) { const ts = D.start + k * 1800; pts.push(`${k ? 'L' : 'M'}${r1(X(ts))} ${r1(Yv(D.el(ts)))}`); }
   const up = D.el(c.now) > -0.833;
   const arc = `<svg width="${aw}" height="${ah}" viewBox="0 0 ${aw} ${ah}" aria-hidden="true" style="flex:none"><line x1="0" x2="${aw}" y1="${ah - 2}" y2="${ah - 2}" stroke="${P.t4}"/>` +
     `<path class="course" d="${pts.join('')}" fill="none" stroke="${P.lueurSoleil}" stroke-width="2"/><circle cx="${r1(X(c.now))}" cy="${r1(up ? Yv(D.el(c.now)) : ah - 2)}" r="3.5" fill="${up ? P.icon.soleil : P.icon.lune}"/></svg>`;
-  const times = [D.rise !== null ? `↑&nbsp;${c.hm(D.rise)}` : '', D.set !== null ? `↓&nbsp;${c.hm(D.set)}` : ''].filter(Boolean).join(' · ');
+  const times = [D.rise !== null ? `↑&nbsp;${c.hm(D.rise)}` : '', D.set !== null ? `↓&nbsp;${c.hm(D.set)}` : ''].filter(Boolean).join(tight ? ' ' : ' · ');
   const len = D.len && w >= 420 ? `<span class="dj">${c.t('daylight', { d: dayLength(c, D.len) })}</span>` : '';
   const uv = num(cur.uv_index) ? `<span class="uvb" style="background:${P[UV_TONE[notch(UV_FROM, cur.uv_index)]]};color:${P.sur}">UV&nbsp;${c.fmt(cur.uv_index)}</span>` : '';
-  return `<div class="ciel ligne">${arc}<b>${times}</b>${len}${uv}<span class="ml2">${moonDisc(P, 16, m)}${c.fmt(m.lit * 100)}&nbsp;%</span></div>`;
+  return `<div class="ciel ligne${tight ? ' serre' : ''}">${arc}<b>${times}</b>${len}${uv}<span class="ml2">${moonDisc(P, 16, m)}${c.fmt(m.lit * 100)}&nbsp;%</span></div>`;
 }
 
 // The gauges. The compass: a ring in the colour of the wind's strength, the arrow going where the wind goes, the north up.
@@ -3648,7 +3650,8 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .now.col .now-t{flex:none;gap:2px}
 .now.col .nt{display:flex;align-items:center;gap:4px;overflow:visible}
 .ciel.ligne{align-items:center;gap:8px;height:24px;padding:0 10px;font-size:12px;color:var(--vc-t2);white-space:nowrap;overflow:hidden}
-.ciel.ligne b{color:var(--vc-texte);font-weight:700}
+.ciel.ligne.serre{gap:6px}
+.ciel.ligne b{color:var(--vc-texte);font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .ciel.ligne .dj{overflow:hidden;text-overflow:ellipsis;min-width:0}
 .ciel.ligne .uvb{border-radius:5px;padding:1px 5px;font-weight:800;font-size:11px;flex:none}
 .ciel.ligne .ml2{display:flex;align-items:center;gap:4px;margin-left:auto;flex:none}
