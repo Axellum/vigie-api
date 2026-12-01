@@ -82,7 +82,7 @@ def test_the_terms_records_say_what_the_terms_do() -> None:
     assert contradictory == {t.source_id for t in TERMS if t.restriction == "contradictory"} == {
         "kw-dom-en", "kz-kazhydromet-ru", "sg-mss-en", "th-tmd-th", "tt-ttms-en",
     }
-    assert {t.source_id for t in TERMS if t.restriction == "restricts"} == {"id-inatews-id", "vu-vms-xx", "za-saws-en"}
+    assert {t.source_id for t in TERMS if t.restriction == "restricts"} == {"id-inatews-id", "tn-meteo-en", "vu-vms-xx", "za-saws-en"}
     assert all(t.restriction == "" for t in TERMS if t.status == "verified")  # a verified service is read: nothing to say
 
 
@@ -101,6 +101,10 @@ def test_the_terms_records_say_what_the_terms_do() -> None:
         ("TH", "Thailand", "terms_contradictory"),
         ("ID", "Indonesia", "terms_restrict"),
         ("ZA", "South Africa", "terms_restrict"),
+        ("TN", "Tunisia", "terms_restrict"),  # a service of the registry whose site terms forbid passing its services on
+        ("TR", "Turkey", "terms_restrict"),  # no service in the registry: a stated reason
+        ("EG", "Egypt", "licence_unverified"),  # a service of the registry, no terms found
+        ("MA", "Morocco", "no_source"),  # no feed found, a sentence that says so
         ("BR", "Brazil", "licence_unverified"),  # a service of the registry, no terms found
         ("RU", "Russia", "licence_unverified"),  # a bare "public domain" line
         ("AF", "Afghanistan", "licence_unverified"),  # a service of the registry that no record looked at

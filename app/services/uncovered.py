@@ -8,7 +8,8 @@ translate; the sentence is English.
 **A reason is written only when it was read.** Where it comes from, in the order the functions below look:
 
 1. ``COUNTRY_REASONS``: a country the instance was never meant to read, with what was read about it (``SOURCES.md`` has one row for
-   each, with the address). Australia and Japan have no service in the WMO registry.
+   each, with the address). Australia, Japan, Morocco and Turkey have no service in the WMO registry. Morocco keeps ``no_source``
+   (nothing restricts, no feed was found) with a sentence that says what was looked at.
 2. The services of the WMO registry the instance does not read: the reason is the record of ``swic_terms.TERMS`` (``restriction``) or,
    when no record looks at the service, that its terms were not looked at; ``swic_terms.EXCLUDED`` (Hong Kong, China) are never read,
    whatever the setting (``EXCLUDED_REASONS``); with ``VIGIE_WMO_SOURCES=off`` none is read (``source_off``).
@@ -59,6 +60,23 @@ COUNTRY_REASONS: dict[str, Reason] = {
         "licence_unverified",
         "The reuse terms of the national weather service of Korea were not verified: this instance reads none.",
         "none: no terms were read (the plan of 2026-10-20 lists Korea among the licences not verified)",
+    ),
+    # Added on 2026-12-01: two countries a traveller from France often asks about.
+    "MA": Reason(
+        "no_source",
+        "The Moroccan weather service (Direction Générale de la Météorologie) shows its warnings on its own site, but no feed a "
+        "machine can read was found, and the WMO registry lists none: this instance reads none.",
+        "https://www.marocmeteo.ma/fr (read 2026-12-01: a vigilance map and a terms page that names the publisher only, no feed "
+        "found; no service of Morocco in the bundled WMO registry)",
+    ),
+    "TR": Reason(
+        "terms_restrict",
+        "The Turkish State Meteorological Service (MGM) publishes no open feed of its MeteoUYARI warnings, and its site terms ask for "
+        "its permission before its content is passed on: this instance reads none.",
+        "https://www.mgm.gov.tr/site/yasal-uyari.aspx (read 2026-10-25: nothing on the site may be copied or republished without "
+        "prior permission and a citation of the source; no service of Turkey in the WMO registry, and the record of the MGM in the "
+        "WMO register of alerting authorities has no CAP feed; the site's own data service answers \"Not allowed by MGM\" outside "
+        "mgm.gov.tr, and the API does not get round it)",
     ),
 }
 

@@ -346,6 +346,24 @@ TERMS: tuple[SwicTerms, ...] = (
         "The registry lists a feed in the WMO's bucket, which carries the WMO's template line, not NiMet's words.",
     ),
     SwicTerms(
+        "eg-ema-en", "EG", "Egyptian Meteorological Authority (EMA)", "unverified",
+        "None found (its site shows no terms page and no copyright line)",
+        "http://ema.gov.eg/wp/", "none found",
+        "Source: Egyptian Meteorological Authority (EMA). Reuse terms not verified",
+        "Read on 2026-12-01. The registry lists feeds in the WMO's bucket, which carry the WMO's template line, not the EMA's "
+        "words; they held no alert that day.",
+    ),
+    SwicTerms(
+        "tn-meteo-en", "TN", "Institut National de la Météorologie (INM), Tunisia", "unverified",
+        "Reproduction rights: a person uses the INM's services for their own needs only and may not, without the INM's prior, "
+        "formal and written agreement, make them or copies of them available to a third party, free or paid",
+        "https://www.meteo.tn/fr/droits-de-reproduction", "terms page",
+        "Source: Institut National de la Météorologie (INM), Tunisia. Reuse terms not verified",
+        "Read on 2026-12-01. The page speaks of the INM's services and products, not of its warnings by name. The registry lists "
+        "feeds in the WMO's bucket (English, Arabic, French), which carry the WMO's template line; they held no alert that day.",
+        restriction="restricts",
+    ),
+    SwicTerms(
         "sa-ncm-en", "SA", "National Center for Meteorology (NCM), Saudi Arabia", "unverified",
         "None read (the NCM's site did not answer)",
         "https://ncm.gov.sa/", "none found",
