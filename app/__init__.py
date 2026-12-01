@@ -1,3 +1,3 @@
 """Vigie API: world hazards and weather for the Vigie displays."""
 
-__version__ = "1.5.0"
+__version__ = "1.6.0"

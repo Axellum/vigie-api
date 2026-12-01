@@ -1,2 +1,0 @@
-<!-- section: Commercial use (for the paid app to come) -->
-| `fmi_sea_level` | Finnish Meteorological Institute (FMI), sea level of the tide gauges | **allowed** | FMI's open data is under CC BY 4.0, which allows commercial use. The download service allows 20,000 requests a day and 600 every 5 minutes, shared with FMI's weather stations (one request every 10 minutes). | [1](https://en.ilmatieteenlaitos.fi/open-data-licence), [2](https://en.ilmatieteenlaitos.fi/open-data-manual-fmi-wfs-services), [3](https://en.ilmatieteenlaitos.fi/guidance-to-observations) | 2026-11-30 |
