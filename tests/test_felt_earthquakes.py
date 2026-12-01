@@ -250,7 +250,7 @@ def test_a_felt_earthquake_changes_no_level_and_no_count(world: World, monkeypat
     snapshot = world.client.get("/v1/snapshot").json()
     status = snapshot["global_status"]
     assert status["max_severity"] == "GREEN" and status["active_red_count"] == status["active_orange_count"] == status["active_yellow_count"] == 0
-    assert [h["id"] for h in snapshot["hazards"]] == ["emsc_l1"] and status["hazard_sources_ok"] == status["hazard_sources_total"] == 8
+    assert [h["id"] for h in snapshot["hazards"]] == ["emsc_l1"] and status["hazard_sources_ok"] == status["hazard_sources_total"] == 9
     point = world.client.get("/v1/point", params={"lat": 47.75, "lon": -3.36, "radius_km": 100}).json()
     assert [h["id"] for h in point["nearby_hazards"]] == ["emsc_l1"] and point["local_alert_level"] == "GREEN"
 
@@ -309,7 +309,7 @@ def test_the_felt_request_down_makes_the_point_unknown_and_names_it(world: World
     status = world.client.get("/v1/watched-points/status").json()
     [camp] = status["points"]
     assert camp["state"] == "unknown" and camp["unreachable_sources"] == ["emsc_regional"] and camp["quiet_since_utc"] is None
-    assert world.client.get("/v1/snapshot").json()["global_status"]["hazard_sources_ok"] == 7  # the other seven still answer
+    assert world.client.get("/v1/snapshot").json()["global_status"]["hazard_sources_ok"] == 8  # the other eight still answer
 
 
 def test_the_credit_of_a_felt_earthquake_is_the_one_of_emsc(world: World, monkeypatch: pytest.MonkeyPatch) -> None:

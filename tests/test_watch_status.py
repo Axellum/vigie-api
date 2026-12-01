@@ -394,4 +394,4 @@ def test_the_runs_are_kept_in_the_database(world: World) -> None:
 
 def test_the_status_of_an_instance_with_no_point_is_the_state_of_its_sources(world: World) -> None:
     status = ask(world)
-    assert status["points"] == [] and len(status["sources"]) == 8 and status["attribution"] is None
+    assert status["points"] == [] and len(status["sources"]) == 9 and status["attribution"] is None
