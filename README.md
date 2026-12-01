@@ -314,7 +314,7 @@ GET /v1/vigilances?country=JP                    the same uncovered and note, fo
 GET /v1/vigilances/countries?uncovered=true      every country, the ones with a source unchanged
 ```
 
-The codes: `no_source` (no official warning feed is read for the country, and nothing more is known), `licence_unverified`, `terms_restrict`,
+The codes: `no_source` (no official warning feed is read for the country: none was found, or nothing more is known), `licence_unverified`, `terms_restrict`,
 `terms_contradictory`, `redistribution_forbidden`, `law_restricts` and `source_off`. **A reason is written only when it was read**: where, and what is
 not verified, is in [`SOURCES.md`](SOURCES.md), "Countries with no source". A position at sea, further than about 25 km from a coast, is in no country and
 says so. [ADR 0009](docs/decisions/0009-every-border-a-reason-per-country-and-the-admin-token.md).

@@ -223,9 +223,9 @@ this instance for this country." It says neither that the country has no warning
 
 | Code | Means |
 | --- | --- |
-| `no_source` | No official warning feed is read for the country, and nothing more is known. |
+| `no_source` | No official warning feed is read for the country: none was found (Morocco, below), or nothing more is known. |
 | `licence_unverified` | A national service exists (the WMO registry lists it, or the research of 2026-10-20 names it), but its reuse terms were not verified, or none were found. A service of the registry is then read only with `VIGIE_WMO_SOURCES=all`. |
-| `terms_restrict` | The terms found for the service ask for its permission before its warnings are passed on (Indonesia, Vanuatu, South Africa: the rows of their services above). |
+| `terms_restrict` | The terms found for the service ask for its permission before its warnings are passed on (Indonesia, Tunisia, Vanuatu, South Africa: the rows of their services above; Turkey, below). |
 | `terms_contradictory` | The terms found contradict each other, for example a feed that says "public domain" and a site that restricts copying (Kuwait, Kazakhstan, Singapore, Thailand, Trinidad and Tobago: the rows of their services above; Hong Kong, below). |
 | `redistribution_forbidden` | The service does not allow its warnings to be redistributed (Australia, below). |
 | `law_restricts` | A law of the country reserves the giving of warnings to its service (Japan, below). |
@@ -233,7 +233,7 @@ this instance for this country." It says neither that the country has no warning
 
 The reason of a country of the WMO registry comes from the row of its service in the table above (`restriction` of its record in
 [`app/collectors/swic_terms.py`](app/collectors/swic_terms.py)); a service that no record looked at is `licence_unverified` and says that
-its terms were not looked at. The other reasons, read on 2026-10-20 ([`app/services/uncovered.py`](app/services/uncovered.py)):
+its terms were not looked at. The other reasons, read on the date each row gives ([`app/services/uncovered.py`](app/services/uncovered.py)):
 
 | Country | Name | Code | Sentence in the answer | Read in |
 | --- | --- | --- | --- | --- |

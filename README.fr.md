@@ -324,7 +324,7 @@ GET /v1/vigilances?lat=35.6762&lon=139.6503      Tokyo (abrégé)
 GET /v1/vigilances/countries?uncovered=true      tous les pays, ceux qui ont une source inchangés
 ```
 
-Les codes : `no_source` (aucun flux d'alertes officiel n'est lu pour le pays, et rien de plus n'est connu), `licence_unverified`, `terms_restrict`,
+Les codes : `no_source` (aucun flux d'alertes officiel n'est lu pour le pays : aucun n'a été trouvé, ou rien de plus n'est connu), `licence_unverified`, `terms_restrict`,
 `terms_contradictory`, `redistribution_forbidden`, `law_restricts` et `source_off`. **Une raison n'est écrite que si elle a été lue** : où, et ce qui
 n'est pas vérifié, est dans [`SOURCES.md`](SOURCES.md) (en anglais), « Countries with no source ». Un point en mer, à plus de 25 km environ d'une côte,
 n'est dans aucun pays et le dit. [ADR 0009](docs/decisions/0009-every-border-a-reason-per-country-and-the-admin-token.md).
