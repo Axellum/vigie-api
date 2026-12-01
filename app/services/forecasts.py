@@ -1,7 +1,7 @@
 """The forecast of a hazard as GeoJSON: what ``GET /v1/geojson/hazards/{id}/forecast`` answers (``app/models/forecast.py``).
 
-Two sources have a forecast to draw: the tropical cyclones of the National Hurricane Center (cone, track, forecast positions, coastal
-watches and warnings) and the tsunami messages of the U.S. warning centres (epicentre, estimated arrival times). The geometries were
+Three sources have a forecast to draw: the tropical cyclones of the National Hurricane Center (cone, track, forecast positions, coastal
+watches and warnings), those of the Joint Typhoon Warning Center (track and forecast positions, no cone) and the tsunami messages of the U.S. warning centres (epicentre, estimated arrival times). The geometries were
 made when the source's bundle was read (``app/storm_geo.py``); here they are only put in features.
 """
 
@@ -11,6 +11,7 @@ import time
 from typing import Any, Optional
 
 from app.attribution import credit_text
+from app.collectors.jtwc import JTWCStorm
 from app.collectors.nhc import KNOT_KMH, Storm
 from app.collectors.tsunami import CENTRES, THREAT_PRODUCTS, TsunamiEvent
 from app.models.forecast import ForecastFeature, HazardForecast
@@ -18,7 +19,8 @@ from app.models.schemas import HazardAlert
 
 NO_FORECAST_REASON = (
     "This hazard has no forecast: the API relays one for the tropical cyclones of the National Hurricane Center "
-    "(cone, track, forecast positions) and the arrival times of the tsunami messages of the U.S. warning centres."
+    "(cone, track, forecast positions) and of the Joint Typhoon Warning Center (track, forecast positions) and the arrival times of the "
+    "tsunami messages of the U.S. warning centres."
 )
 
 
@@ -46,14 +48,22 @@ def _bbox(features: list[ForecastFeature]) -> Optional[list[float]]:
     return [min(lons), min(lats), max(lons), max(lats)] if lons else None
 
 
-def storm_forecast(hazard: HazardAlert, storm: Storm) -> HazardForecast:
-    """The cone, the track, the forecast positions and the watches and warnings of a storm's latest advisory."""
+def storm_forecast(
+    hazard: HazardAlert,
+    storm: Storm | JTWCStorm,
+    *,
+    source: str = "NHC",
+    credit: str = "noaa_nhc",
+    centre: str = "the National Hurricane Center",
+) -> HazardForecast:
+    """The cone, the track, the forecast positions and the watches and warnings of a storm's latest advisory (the NHC's by default;
+    the JTWC's has a track and positions, no cone and no watches or warnings)."""
     forecast = storm.forecast
     if forecast is None:
         return empty(
             hazard,
-            "The forecast of this storm could not be read from the National Hurricane Center this time "
-            "(its advisory bundle was not available or not readable): the current position is the hazard itself.",
+            f"The forecast of this storm could not be read from {centre} this time "
+            f"(its {'advisory bundle' if source == 'NHC' else 'warning text'} was not available or not readable): the current position is the hazard itself.",
         )
     common = {"storm_id": storm.id, "storm_name": storm.name, "advisory": forecast.advisory}
     features: list[ForecastFeature] = []
@@ -89,16 +99,16 @@ def storm_forecast(hazard: HazardAlert, storm: Storm) -> HazardForecast:
             )
         )
     if not features:
-        return empty(hazard, "The advisory bundle of this storm holds no geometry to draw.")
+        return empty(hazard, f"The {'advisory bundle' if source == 'NHC' else 'warning text'} of this storm holds no geometry to draw.")
     return HazardForecast(
         hazard_id=hazard.id,
         title=hazard.title,
         kind="tropical_cyclone",
-        source="NHC",
+        source=source,
         issued_utc=forecast.issued_utc,
         advisory=forecast.advisory,
         advisory_url=storm.advisory_url,
-        attribution=credit_text("noaa_nhc"),
+        attribution=credit_text(credit),
         generated_utc=int(time.time()),
         bbox=_bbox(features),
         features=features,
@@ -159,8 +169,8 @@ def tsunami_forecast(hazard: HazardAlert, event: TsunamiEvent) -> HazardForecast
     )
 
 
-def has_storm_forecast(storm: Storm) -> bool:
-    """A storm has a forecast to fetch when its bundle was read and holds a cone, a track or a position."""
+def has_storm_forecast(storm: Storm | JTWCStorm) -> bool:
+    """A storm has a forecast to fetch when its bundle (the NHC) or its text (the JTWC) was read and holds a cone, a track or a position."""
     forecast = storm.forecast
     return forecast is not None and bool(forecast.cones or forecast.tracks or forecast.points)
 

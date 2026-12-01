@@ -26,7 +26,7 @@ GRAVITY_M_S2: float = 9.80665
 CARDINAL_8: tuple[str, ...] = ("N", "NE", "E", "SE", "S", "SW", "W", "NW")
 
 # The sources that observe the event themselves, in the order their title and position are preferred when several report it.
-FIRST_HAND_SOURCES: tuple[str, ...] = ("USGS", "NHC", "PTWC", "NTWC")
+FIRST_HAND_SOURCES: tuple[str, ...] = ("USGS", "NHC", "JTWC", "PTWC", "NTWC")
 
 
 def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
