@@ -291,10 +291,12 @@ of ours, explained criterion by criterion. **Not for safety.**
 
 ## Beaches and ski areas (IGN, OpenStreetMap)
 
-`GET /v1/beaches` and `GET /v1/ski/areas` read two files bundled in the repository, `app/data/beaches.json.gz` and
+`GET /v1/beaches` and `GET /v1/ski/areas` read files bundled in the repository: for France `app/data/beaches.json.gz` and
 `app/data/ski-areas.json.gz`, built once by [`tools/build_beaches_ski_areas.py`](tools/build_beaches_ski_areas.py) from the IGN's BD TOPO
-and OpenStreetMap (each file has its notice beside it). Nothing is read from these sources while the API runs. They say where a beach or a
-ski area is, **never whether it is open, monitored or safe today**, and hold no forecast.
+and RGE ALTI and OpenStreetMap; for other countries `app/data/beaches-abroad.json.gz` and `app/data/ski-areas-abroad.json.gz`, built once by
+[`tools/build_beaches_ski_areas_abroad.py`](tools/build_beaches_ski_areas_abroad.py) from OpenStreetMap and the Copernicus DEM (ADR 0067).
+Each file has its notice beside it. Nothing is read from these sources while the API runs. They say where a beach or a ski area is, **never
+whether it is open, monitored or safe today**, and hold no forecast.
 
 | Data (id) | Licence | Terms | Credit in the responses | Clauses, and what is not verified |
 | --- | --- | --- | --- | --- |

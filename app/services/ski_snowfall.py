@@ -3,15 +3,17 @@ ADR 0074).
 
 An alert such as "15 cm or more of fresh snow in the next 48 hours at a ski area you follow" (lot 4 of the alerts of the site's
 notification server) needs the snow to come at every followed area, every hour, whatever the number of people who follow them. Asking
-``GET /v1/point?elevation=`` for each area would make one reading per area and per client. This module reads **the 245 areas at once**
-(``app/data/ski-areas.json.gz``, ``GET /v1/ski/areas``) in a few batched requests and keeps **one answer ready**, as the weather of the
+``GET /v1/point?elevation=`` for each area would make one reading per area and per client. This module reads **every area of the list
+at once** (``GET /v1/ski/areas``: the 245 of France, ``app/data/ski-areas.json.gz``, and those of other countries,
+``app/data/ski-areas-abroad.json.gz``, ADR 0067) in a few batched requests and keeps **one answer ready**, as the weather of the
 towns does (``towns_weather.py``, ADR 0052).
 
 **Where the snow comes from.** Only from instances of our own, never from the public Open-Meteo API:
 
 - in the box of metropolitan France and Corsica (``in_france_box``), the vigie-meteo gateway (``VIGIE_METEO_GATEWAY_URL``) with
   ``models=meteofrance_seamless``, the source ``GET /v1/point`` reads there (AROME HD to about +51 hours, then ARPEGE);
-- elsewhere (no area of the list today), the self-hosted Open-Meteo (``VIGIE_OPEN_METEO_FORECAST_URL``, ADR 0039).
+- elsewhere (the areas of the other countries outside that box), the self-hosted Open-Meteo (``VIGIE_OPEN_METEO_FORECAST_URL``,
+  ADR 0039).
 
 Both take a list of coordinates and of heights in one request: ``BATCH_SIZE`` areas a request, ``CONCURRENCY`` at a time. Measured on
 2026-11-30 on the gateway of the public server: 100 areas in 0.5 s. An area is asked at the node of the weather grid it falls in
@@ -72,7 +74,8 @@ EXPECTED_UNIT = "cm"
 SOURCE_METEOFRANCE = "meteofrance"
 SOURCE_OPEN_METEO = "open-meteo"
 SOURCE_CREDITS = {SOURCE_METEOFRANCE: ("meteofrance_weather",), SOURCE_OPEN_METEO: ("open_meteo",)}
-LIST_CREDITS = ("ign_bdtopo", "ign_rge_alti", "osm_beaches_ski")
+# the list: the IGN and OpenStreetMap in France, OpenStreetMap and the Copernicus DEM (the heights asked) elsewhere (ADR 0067)
+LIST_CREDITS = ("ign_bdtopo", "ign_rge_alti", "osm_beaches_ski", "copernicus_dem")
 NOTE = (
     "The snowfall forecast at the top of every ski area of GET /v1/ski/areas (its highest lift station), read once an hour at the node of "
     "the weather grid it falls in: the sum of the model's snow of each hour over the next 24 and 48 hours. A model forecast, not a "
