@@ -17,13 +17,13 @@ Assistant, on answers of the API recorded at three public places.
 | You want | Go to |
 | :--- | :--- |
 | Vigie in Home Assistant: warnings, weather and a card | **[Install Vigie in Home Assistant](docs/install-home-assistant.md)**, five steps, no key |
-| A screen with no Home Assistant | [vigie-display](https://github.com/Axellum/vigie-display) |
+| A screen with no Home Assistant | [Meridien](https://github.com/Axellum/meridien), early days |
 | A map of the warnings in your browser | [vigie.auxfilsdesidees.fr](https://vigie.auxfilsdesidees.fr) |
 | The API itself | [Try it](#try-it), then [run your own](#run) |
 
-| The website, [vigie-web](https://github.com/Axellum/vigie-web) | A screen without Home Assistant, [vigie-display](https://github.com/Axellum/vigie-display) |
+| The website, [vigie-web](https://github.com/Axellum/vigie-web) | A screen without Home Assistant, [Meridien](https://github.com/Axellum/meridien) |
 | :---: | :---: |
-| ![The world map of the Vigie website: the point of the moment, the alerts the strongest first, the hazards on the map](docs/images/website-en.png) | ![The Vigie screen on a Waveshare ESP32-P4 7-inch display: world map of the hazards, alert list and local weather](docs/images/display-en.png) |
+| ![The world map of the Vigie website: the point of the moment, the alerts the strongest first, the hazards on the map](docs/images/website-en.png) | ![Meridien rendered on a PC, in French: the time, 11 degrees, rain in 15 minutes, the curve of the hours and five days](docs/images/meridien.png) |
 
 A personal project, made with the help of AI and shared in case it helps someone. It comes as is, with
 no promise of support, availability or accuracy. It is not an official warning service: follow the warnings
@@ -51,12 +51,13 @@ Wetterdienst in Germany, Environment and Climate Change Canada, MetService in Ne
 Service in the United States, and Vigicrues for the rivers of France) from public sources, and serves them to:
 
 - **a standalone weather and alert screen**, no Home Assistant needed: an ESP32-P4 display fetches a compact text
-  frame ([`docs/embedded-frame.md`](docs/embedded-frame.md)), see
-  [vigie-display](https://github.com/Axellum/vigie-display) (Waveshare 7B);
+  frame ([`docs/embedded-frame.md`](docs/embedded-frame.md)), see [Meridien](https://github.com/Axellum/meridien)
+  (early days; the first one, [vigie-display](https://github.com/Axellum/vigie-display), is set aside);
 - **a home automation screen tied to Home Assistant**, such as
   [M5-Tab5-ESPHome-LVGL](https://github.com/Axellum/M5-Tab5-ESPHome-LVGL) (M5Stack Tab5, Waveshare 7B);
 - **Home Assistant itself**, through its integration (`custom_components/vigie`, see [Home Assistant](#home-assistant)):
   sensors and events to start automations;
+- **an Android app**, in [vigie-web](https://github.com/Axellum/vigie-web) (in testing, not released yet);
 - any other client, website or script.
 
 It sticks to the international standards: GeoJSON (IETF RFC 7946), OASIS CAP 1.2 for the warnings, the levels and

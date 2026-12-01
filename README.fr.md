@@ -17,13 +17,13 @@ Home Assistant, sur des réponses de l'API enregistrées en trois lieux publics.
 | Vous voulez | Allez à |
 | :--- | :--- |
 | Vigie dans Home Assistant : vigilances, météo et une carte | **[Installer Vigie dans Home Assistant](docs/install-home-assistant.fr.md)**, cinq étapes, sans clé |
-| Un écran sans Home Assistant | [vigie-display](https://github.com/Axellum/vigie-display) |
+| Un écran sans Home Assistant | [Meridien](https://github.com/Axellum/meridien), début de projet |
 | Une carte des vigilances dans le navigateur | [vigie.auxfilsdesidees.fr](https://vigie.auxfilsdesidees.fr) |
 | L'API elle-même | [Essayer](#essayer), puis [lancer la vôtre](#lancer) |
 
-| Le site, [vigie-web](https://github.com/Axellum/vigie-web) | Un écran sans Home Assistant, [vigie-display](https://github.com/Axellum/vigie-display) |
+| Le site, [vigie-web](https://github.com/Axellum/vigie-web) | Un écran sans Home Assistant, [Meridien](https://github.com/Axellum/meridien) |
 | :---: | :---: |
-| ![La carte du monde du site Vigie : le point du moment, les alertes les plus fortes d'abord, les dangers sur la carte](docs/images/website-fr.png) | ![L'écran Vigie sur une Waveshare ESP32-P4 de 7 pouces : carte des dangers, liste des alertes et météo locale](docs/images/display-fr.png) |
+| ![La carte du monde du site Vigie : le point du moment, les alertes les plus fortes d'abord, les dangers sur la carte](docs/images/website-fr.png) | ![Meridien rendu sur PC : l'heure, 11 degrés, de la pluie dans 15 minutes, la courbe des heures et cinq jours](docs/images/meridien.png) |
 
 Un projet personnel, fait avec l'aide de l'IA et partagé au cas où il servirait à quelqu'un. Il est fourni
 tel quel, sans aucune promesse de support, de disponibilité ni d'exactitude. Ce n'est pas un service d'alerte
@@ -52,12 +52,13 @@ MetService en Nouvelle-Zélande, le National Weather Service aux États-Unis, et
 France) à partir de sources publiques, puis les sert :
 
 - **à un écran météo et d'alerte autonome**, sans Home Assistant : un écran ESP32-P4 lit une trame texte compacte
-  ([`docs/embedded-frame.fr.md`](docs/embedded-frame.fr.md)), voir
-  [vigie-display](https://github.com/Axellum/vigie-display) (Waveshare 7B) ;
+  ([`docs/embedded-frame.fr.md`](docs/embedded-frame.fr.md)), voir [Meridien](https://github.com/Axellum/meridien)
+  (début de projet ; le premier, [vigie-display](https://github.com/Axellum/vigie-display), est mis de côté) ;
 - **à un écran domotique relié à Home Assistant**, comme
   [M5-Tab5-ESPHome-LVGL](https://github.com/Axellum/M5-Tab5-ESPHome-LVGL) (M5Stack Tab5, Waveshare 7B) ;
 - **à Home Assistant lui-même**, par son intégration (`custom_components/vigie`) : capteurs et événements pour
   lancer des automatisations ;
+- **à une appli Android**, dans [vigie-web](https://github.com/Axellum/vigie-web) (en test, pas encore publiée) ;
 - à tout autre client, site ou script.
 
 Elle suit les normes internationales : GeoJSON (IETF RFC 7946), OASIS CAP 1.2 pour les vigilances, niveaux et textes
