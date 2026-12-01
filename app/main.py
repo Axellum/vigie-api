@@ -68,8 +68,8 @@ Endpoints:
 - ``GET    /v1/surf/spots/{id}/station`` : The latest 6-minute observation (wind speed, gusts, direction, relative regime, air temperature, pressure) of the nearest coastal station of a spot, with optional live comparison against the wind forecast (`compare=true`).
 - ``GET    /v1/sea/places``        : The ports, slipways, anchorages, dive sites and bathing sites of the French coast (OpenStreetMap, Sandre, QSB).
 - ``GET    /v1/sea/places/{id}``   : One of them.
-- ``GET    /v1/beaches``           : The named beaches of France, overseas included (IGN BD TOPO, OpenStreetMap), and of fifteen other countries of Europe and North America (OpenStreetMap), by the sea or inland, near a point.
-- ``GET    /v1/ski/areas``         : The named ski areas of France and of fifteen other countries of Europe and North America (OpenStreetMap) with their lifts and their lowest and highest points.
+- ``GET    /v1/beaches``           : The named beaches of France, overseas included (IGN BD TOPO, OpenStreetMap), and of sixteen other countries of Europe and North America (OpenStreetMap), by the sea or inland, near a point.
+- ``GET    /v1/ski/areas``         : The named ski areas of France and of sixteen other countries of Europe and North America (OpenStreetMap) with their lifts and their lowest and highest points.
 - ``GET    /v1/ski/snowfall``      : The snowfall forecast of the next 24 and 48 hours at the top of every ski area, in one answer (ADR 0074).
 - ``GET    /v1/activities/{id}``   : A verdict hour by hour for surf, kite, boat and shore fishing at a spot, with the tide and the
                                      coastal warnings (ADR 0016); every verdict is a rule of Vigie, written in the answer.
@@ -2051,7 +2051,7 @@ def _near_and_box(near_lat: Optional[float], near_lon: Optional[float], bbox: Op
     responses={422: {"description": "`near_lat` without `near_lon` (or the other way round), or a `bbox` that is not a box."}},
     description=(
         "The named beaches of France, overseas departments included: the beaches of the IGN's BD TOPO, completed by the named beaches of "
-        "OpenStreetMap that the IGN does not hold; and the named beaches of OpenStreetMap in Belgium, Luxembourg, Switzerland, Austria, Italy, Spain, Andorra, Canada, Germany, Portugal, Greece, Croatia, the Netherlands, the United Kingdom and Norway (`country`). Each says whether it is by the sea or on a lake or a river (`water`, worked out by "
+        "OpenStreetMap that the IGN does not hold; and the named beaches of OpenStreetMap in Belgium, Luxembourg, Switzerland, Austria, Italy, Spain, Andorra, Canada, Germany, Portugal, Greece, Croatia, the Netherlands, the United Kingdom, Norway and the United States (`country`). Each says whether it is by the sea or on a lake or a river (`water`, worked out by "
         "Vigie from the IGN's land and sea limit at high water in France, from OpenStreetMap's coastline elsewhere). Filter by distance from a point (`near_lat`, `near_lon`, `radius_km`: nearest first, "
         "with `distance_km`), by box (`bbox`, `west,south,east,north`), by `water` or by a word of the name "
         "(`q`). A catalogue, **not a forecast** and not a statement that a beach is monitored or safe today. No request to any source "
@@ -2082,7 +2082,7 @@ async def get_beaches(
     tags=["Weather"],
     responses={422: {"description": "`near_lat` without `near_lon` (or the other way round), or a `bbox` that is not a box."}},
     description=(
-        "The named ski areas (`landuse=winter_sports` of OpenStreetMap) of France and of Belgium, Luxembourg, Switzerland, Austria, Italy, Spain, Andorra, Canada, Germany, Portugal, Greece, Croatia, the Netherlands, the United Kingdom and Norway (`country`), each with the lifts in service inside it (in France the IGN's BD "
+        "The named ski areas (`landuse=winter_sports` of OpenStreetMap) of France and of Belgium, Luxembourg, Switzerland, Austria, Italy, Spain, Andorra, Canada, Germany, Portugal, Greece, Croatia, the Netherlands, the United Kingdom, Norway and the United States (`country`), each with the lifts in service inside it (in France the IGN's BD "
         "TOPO, French lifts only; elsewhere OpenStreetMap's) and the lowest and highest ground at the ends of those lifts (`foot_m`, `top_m`: the stations, "
         "from the IGN's RGE ALTI in France and the Copernicus DEM GLO-90 elsewhere, worked out by Vigie; `null` when no lift gives a height). Filter by distance from a point to the edge of the area (`near_lat`, `near_lon`, `radius_km`: "
         "nearest first, `distance_km` is `0` inside), by box (`bbox`) or by a word of the name (`q`). Not a statement that an area is "

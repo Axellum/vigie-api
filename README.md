@@ -645,12 +645,11 @@ Both read files built once by `tools/build_beaches_ski_areas.py` from the IGN's 
 (**ODbL 1.0**) (`app/data/beaches.NOTICE.md`, `app/data/ski-areas.NOTICE.md`, [ADR 0049](docs/decisions/0049-beaches-and-ski-areas-of-france.md)). Nothing is asked of a source when you
 ask. **A catalogue, not a forecast**: whether a beach is monitored or a ski area open is not given.
 
-They also list those of fifteen other countries, Belgium, Luxembourg, Switzerland, Austria, Italy, Spain, Andorra, Canada, Germany,
-Portugal, Greece, Croatia, the Netherlands, the United Kingdom and Norway (about 16,500 beaches and 1,500 ski areas, each with its `country`),
-from OpenStreetMap alone, with the heights of the lift stations from the Copernicus DEM GLO-90 (`tools/build_beaches_ski_areas_abroad.py`,
-`app/data/beaches-abroad.NOTICE.md`, `app/data/ski-areas-abroad.NOTICE.md`,
-[ADR 0067](docs/decisions/0067-beaches-and-ski-areas-outside-france.md)). The tool also asks for the United States, state by state; their
-places are not in the files yet.
+They also list those of sixteen other countries, Belgium, Luxembourg, Switzerland, Austria, Italy, Spain, Andorra, Canada, Germany,
+Portugal, Greece, Croatia, the Netherlands, the United Kingdom, Norway and the United States (about 21,000 beaches and 2,100 ski areas, each
+with its `country`), from OpenStreetMap alone, with the heights of the lift stations from the Copernicus DEM GLO-90
+(`tools/build_beaches_ski_areas_abroad.py`, `app/data/beaches-abroad.NOTICE.md`, `app/data/ski-areas-abroad.NOTICE.md`,
+[ADR 0067](docs/decisions/0067-beaches-and-ski-areas-outside-france.md)).
 
 ```
 GET /v1/beaches?near_lat=14.44&near_lon=-60.88&radius_km=5         the beaches around Sainte-Anne (Martinique), nearest first
