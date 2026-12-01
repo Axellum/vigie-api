@@ -10,7 +10,8 @@ this machine, opens it in Chromium (Playwright) for each place, in French and in
 wide (the widget of the Windows app is 300 px, a phone 340 to 400, a column of a desktop 339 to 560). The home page fails when:
 
 - it scrolls (the card is 760 px high in a sections view; `_render` draws its home page again until it fits);
-- a text or a box goes past its left or right edge (the page hides what goes over, so it is cut off without an ellipsis);
+- a text or a box goes past its left or right edge (the page hides what goes over, so it is cut off without an ellipsis); the
+  strips of the hours and of the days scroll sideways, so only the strip itself is held inside the page, not what it scrolls to;
 - a text of a block of columns (the hours, the days) goes under its bottom (the gusts of the days did, on 2026-11-27);
 - from 340 px, a text is cut by an ellipsis or two neighbouring columns crowd (`CROWDED` of `tools/card_in_home_assistant.py`).
 
@@ -66,17 +67,20 @@ PAST_EDGES = r"""(p) => {
     }
     return false;
   };
+  // A strip that scrolls sideways (the hours, the days) holds more than it shows: what is past its edges is scrolled to, and only
+  // the strip itself must stay inside the page.
   const walk = document.createTreeWalker(p, NodeFilter.SHOW_TEXT);
   for (let t = walk.nextNode(); t; t = walk.nextNode()) {
-    if (!t.textContent.trim() || ellipsis(t)) continue;
+    if (!t.textContent.trim() || ellipsis(t) || t.parentElement.closest('.defil')) continue;
     range.selectNodeContents(t);
     if (past(range.getBoundingClientRect())) out.push('text: ' + t.textContent.trim().slice(0, 30));
   }
   for (const e of p.querySelectorAll('*')) {
     const s = getComputedStyle(e);
-    if (!(parseFloat(s.borderLeftWidth) || parseFloat(s.borderRightWidth))) continue;
+    if (!(parseFloat(s.borderLeftWidth) || parseFloat(s.borderRightWidth)) || e.closest('.defil')) continue;
     if (past(e.getBoundingClientRect())) out.push('box: ' + (e.textContent || e.className).trim().slice(0, 30));
   }
+  for (const d of p.querySelectorAll('.defil')) if (past(d.getBoundingClientRect())) out.push('strip: ' + d.dataset.defil);
   // A block of columns (the hours, the days) holds what it says: a text under its bottom crosses the ring of today's column.
   for (const cols of p.querySelectorAll('.cols')) {
     const bottom = cols.getBoundingClientRect().bottom, inside = document.createTreeWalker(cols, NodeFilter.SHOW_TEXT);

@@ -19,6 +19,7 @@ It fails when the frontend did not load the card, when the card shows no page or
 ``echec_<width>_<theme>.png`` and what the card and Home Assistant said are kept), when a page of the card is missing,
 when its home page or the Sea page of its beach does not fit the card (760 px high: it must not scroll, with Home Assistant's
 own fonts and line height) or cuts a text (an ellipsis) or crowds two neighbouring columns (their texts less than 3 px apart),
+when its strip of the hours does not scroll when dragged by the mouse or the drag changes the page,
 when the editor does not draw all its fields or its stations do not change the card's configuration, or when the browser
 logs an error of the card (or any uncaught error while
 the editor is open). The other errors of Home Assistant's frontend are printed, with the elements their file names. Standard library and Playwright only; it never talks to anything but the
@@ -228,6 +229,32 @@ def edit_stations(page: Page, out: Path) -> list[str]:
     return []
 
 
+def drag_hours(page: Page, card: Any) -> list[str]:
+    """Drag the strip of the hours of the home page from right to left with the mouse, as on a desktop: the strip scrolls to the
+    hours after, and the card stays on its home page (a swipe changes the page everywhere else on it)."""
+    strip = card.locator('.defil[data-defil="h"]')
+    if not strip.count():
+        return ["no strip of the hours"]
+    strip.scroll_into_view_if_needed()
+    box = strip.bounding_box()
+    if not box:
+        return ["the strip of the hours is not drawn"]
+    y = box["y"] + box["height"] / 2
+    page.mouse.move(box["x"] + box["width"] - 20, y)
+    page.mouse.down()
+    page.mouse.move(box["x"] + 20, y, steps=12)
+    page.mouse.up()
+    page.wait_for_timeout(300)
+    scrolled = strip.evaluate("(d) => d.scrollLeft")
+    shown = card.locator('.nav button[aria-selected="true"]').get_attribute("data-go")
+    problems = []
+    if scrolled < 50:
+        problems.append(f"dragged by the mouse, the strip of the hours scrolled by {scrolled} px only")
+    if shown != "home":
+        problems.append(f"dragging the strip of the hours changed the page, to {shown}")
+    return problems
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument("--ha", default="http://127.0.0.1:8123")
@@ -353,6 +380,9 @@ def main(argv: list[str] | None = None) -> int:
                         crowded = card.locator(".page").evaluate(CROWDED)
                         if crowded:
                             problems.append(f"{name}/{theme}/{page_id}: {'; '.join(crowded[:4])}")
+                    if page_id == "home":  # its strip of the hours scrolls sideways, dragged by the mouse; the page stays
+                        problems.extend(f"{name}/{theme}/home: {problem}" for problem in drag_hours(page, card))
+                        card.screenshot(path=str(args.out / f"{name}_{theme}_home_defile.png"))
                 if dark and name == "wall":  # the editor of the card, in Home Assistant's own form
                     phase[0] = "editor"
                     page.set_viewport_size({"width": width, "height": 3400})  # the whole editor, down to its second station (a map each)
