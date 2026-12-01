@@ -185,6 +185,16 @@ def test_past_the_gusts_of_the_days_the_band_of_the_sky_goes_on_one_line() -> No
     line = render(squeeze=57)["home"]
     assert '<div class="ciel ligne">' in line and '<div class="pile" style="gap:6px">' in line
     assert "↑ 8 h 08 · ↓ 17 h 22" in text(line) and "UV 0" in text(line)
+    assert '<svg width="54"' in line.split('class="ciel ligne">')[1]
+
+
+def test_on_the_narrowest_card_the_line_of_the_sky_is_tighter() -> None:
+    """A card of 300 px (268 inside): the line of the sky was 11 px too wide for its band in Roboto, and in CI its moon went past
+    the edge (2026-12-01): a shorter course, closer blocks, the two times without their dot; the times give way before the moon."""
+    line = render(width=300, squeeze=57)["home"]
+    band = line.split('<div class="ciel ligne serre">')[1]
+    assert band.startswith('<svg width="40"') and "↑ 8 h 08 ↓ 17 h 22" in text(band)
+    assert '<div class="ciel ligne">' in render(width=352, squeeze=57)["home"]  # 320 inside: room enough
 
 
 def test_without_sunrise_nor_sunset_the_band_still_draws_the_day() -> None:
