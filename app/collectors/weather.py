@@ -66,6 +66,7 @@ from app.models.schemas import (
     DailyForecast,
     HourlyWeatherPoint,
     PressureHistoryPoint,
+    RainHourly,
 )
 
 # The longest forecast any route returns (non-compact ``/v1/snapshot`` and ``/v1/point``: 14 days, the longest request
@@ -214,6 +215,36 @@ def split_hourly_series(
     return (forecast or None), (past or None)
 
 
+def rain_hourly_of(bundle: Optional[Mapping[str, Any]], reference_utc: int) -> Optional[RainHourly]:
+    """The precipitation of each hour of the forecast from the hour in progress at ``reference_utc`` (``rain_hourly`` of
+    ``/v1/point``): the hours of the bundle's ``hourly_all`` (the source of ``hourly``) first, then, after the last of them, the
+    hours of its ``rain_hours`` (Open-Meteo's hourly part, up to ``MAX_FORECAST_DAYS``). An hour neither gives is ``None``.
+
+    The hours are the source's (local hours: in a time zone of half hours they start at half past in UTC), counted from the
+    first one that has not ended; ``None`` when no hour from then on has a precipitation."""
+    if not bundle:
+        return None
+    own: dict[int, float] = {
+        p.time_utc: p.precipitation_mm
+        for p in bundle.get("hourly_all") or []
+        if isinstance(p, HourlyWeatherPoint) and p.precipitation_mm is not None and p.time_utc + 3600 > reference_utc
+    }
+    last_own = max(own, default=None)
+    later: dict[int, float] = {
+        int(t): float(mm)
+        for t, mm in bundle.get("rain_hours") or []
+        if mm is not None and int(t) + 3600 > reference_utc and (last_own is None or int(t) > last_own)
+    }
+    values = {**later, **own}
+    if not values:
+        return None
+    start = min(values)
+    end = start + MAX_FORECAST_DAYS * 24 * 3600
+    known = [t for t in values if t < end]
+    steps = [values.get(t) for t in range(start, max(known) + 3600, 3600)]
+    return RainHourly(start_utc=start, mm_per_step=steps)
+
+
 def _clamped_int(value: Any, low: int, high: int) -> Optional[int]:
     """Round a provider number to an int within ``[low, high]``, or ``None`` if it is missing."""
     number = optional_float(value)
@@ -315,6 +346,10 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
     HOURLY_DETAIL_HOURS = 72
     HOURLY_PAST_HOURS = 24
     HOURLY_TTL_SECONDS = 21600
+    # The same request reaches the 14 days of the daily forecast (``forecast_days`` 14, ``forecast_hours`` 336) for the precipitation of
+    # each hour (``rain_hourly`` of ``/v1/point``): the weight stays 1.8, since it counts days only beyond 14. Past the hours kept whole
+    # (the 72 ahead, plus the 6 a cached answer can age), only the precipitation is kept: the cache does not grow by 264 full hours.
+    HOURLY_RAIN_DAYS = MAX_FORECAST_DAYS
     # The daily forecast is refreshed every hour: the models are updated hourly at best
     # (https://open-meteo.com/en/docs, table "Update frequency"). The "now" part uses ``ttl_seconds``.
     DAILY_TTL_SECONDS = 3600
@@ -541,7 +576,8 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
             params["forecast_hours"] = str(OpenMeteoCollector.HOURLY_FORECAST_HOURS)
         elif part == "hourly":
             params["hourly"] = OpenMeteoCollector.HOURLY_DETAIL_VARIABLES
-            params["forecast_hours"] = str(OpenMeteoCollector.HOURLY_DETAIL_HOURS)
+            params["forecast_days"] = str(OpenMeteoCollector.HOURLY_RAIN_DAYS)
+            params["forecast_hours"] = str(OpenMeteoCollector.HOURLY_RAIN_DAYS * 24)
             params["past_hours"] = str(OpenMeteoCollector.HOURLY_PAST_HOURS)
         else:
             params["current"] = OpenMeteoCollector.CURRENT_VARIABLES
@@ -567,7 +603,7 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
         if part == "daily":
             return self.parse_daily(payload)
         if part == "hourly":
-            return self.parse_hourly(payload)
+            return self.keep_rain_beyond(self.parse_hourly(payload))
         if model is None:
             return self.parse_now(payload)
         try:
@@ -723,6 +759,22 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
             cover = optional_float(value)
             hours.append((epoch, None if cover is None else max(0.0, min(100.0, cover))))
         return hours
+
+    @staticmethod
+    def keep_rain_beyond(hourly: dict[str, Any]) -> dict[str, Any]:
+        """The hourly part with its whole hours cut to the past ones, the 72 ahead and the 6 its cache can age
+        (``HOURLY_PAST_HOURS + HOURLY_DETAIL_HOURS`` + 6 from its first hour), and the precipitation of every hour of the answer
+        kept apart as ``rain_hours``: ``(UTC epoch of the hour, mm)``, ``None`` where Open-Meteo gave none."""
+        points = [p for p in hourly.get("hourly_all") or [] if isinstance(p, HourlyWeatherPoint)]
+        if not points:
+            return {**hourly, "rain_hours": []}
+        whole = OpenMeteoCollector.HOURLY_PAST_HOURS + OpenMeteoCollector.HOURLY_DETAIL_HOURS + OpenMeteoCollector.HOURLY_TTL_SECONDS // 3600
+        end = points[0].time_utc + whole * 3600
+        return {
+            **hourly,
+            "hourly_all": [p for p in points if p.time_utc < end],
+            "rain_hours": [(p.time_utc, p.precipitation_mm) for p in points],
+        }
 
     @staticmethod
     def parse_hourly(payload: dict[str, Any]) -> dict[str, Any]:

@@ -257,6 +257,24 @@ def merge_france_bundle(
     }
 
 
+def with_rain_hours(bundle: Optional[dict[str, Any]], public_hourly: Optional[Mapping[str, Any]]) -> Optional[dict[str, Any]]:
+    """``bundle`` with the precipitation of Open-Meteo's hourly part (``rain_hours``, up to 14 days) for the hours after the last
+    hour of the Météo-France models that has one, and Open-Meteo's credit: ``rain_hourly`` of ``/v1/point`` goes on with them
+    where the models stop. ``bundle`` unchanged when the hourly part gives no later hour."""
+    if bundle is None or not public_hourly:
+        return bundle
+    own = [
+        point.time_utc
+        for point in bundle.get("hourly_all") or []
+        if isinstance(point, HourlyWeatherPoint) and point.precipitation_mm is not None
+    ]
+    last = max(own, default=None)
+    later = [(t, mm) for t, mm in public_hourly.get("rain_hours") or [] if mm is not None and (last is None or t > last)]
+    if not later:
+        return bundle
+    return {**bundle, "rain_hours": later, "attribution": merge_credits(bundle.get("attribution"), credit_text(*OPEN_METEO_WEATHER))}
+
+
 def with_freezing_level(bundle: Optional[dict[str, Any]], public_hourly: Optional[Mapping[str, Any]]) -> Optional[dict[str, Any]]:
     """``bundle`` with the freezing level (iso 0) of Open-Meteo's hourly part (``public_hourly``) set on its hours of the same start.
 
