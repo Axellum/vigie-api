@@ -138,6 +138,15 @@ COMMERCIAL_USE: dict[str, CommercialUse] = {
             ("https://www.nhc.noaa.gov/disclaimer.shtml",),
         ),
         CommercialUse(
+            "jtwc",
+            "allowed",
+            "Public information that \"may be freely distributed or copied\" (17 U.S.C. 403 notice for works made mostly of its material; "
+            "no altered content presented as copyrighted). Its notice says the products are intended for U.S. government agencies. "
+            "Read on an archived copy: the live pages answered 403 from here.",
+            ("https://www.metoc.navy.mil/jtwc/html/notices.html",),
+            read_on="2026-12-01",
+        ),
+        CommercialUse(
             "noaa_tsunami",
             "allowed",
             "Public domain, by the NWS disclaimer that tsunami.gov links to.",

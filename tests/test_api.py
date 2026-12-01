@@ -118,13 +118,13 @@ def test_health_and_providers(world: World) -> None:
     networks = len(world.aggregator.station_networks)  # the stations of other countries (ADR 0065), one source each
     networks += len(world.aggregator.sea_level_networks)  # and their tide gauges (ADR 0072)
     networks += 2  # the official tide predictions of Kartverket and NOAA CO-OPS (ADR 0073)
-    assert data["providers_summary"]["total"] == 52 + networks  # 22, GeoSphere's warnings of Austria, four SWPC products of the aurora, four travel ministries (Smartraveller is off by default), ECDC, the CDC's travel notices, the surf forecast, REFMAR tide gauges, NOAA NDBC buoys, VigiEau, SLF, Euregio and NVE avalanches, NASA GIBS IMERG observed rain, Météo-France's snow model and snow stations, Géorisques, Hub'Eau rivers and groundwater, Météo-France soil moisture, Atmo France pollen index, Madininair sargassum gases, the clouds of an eclipse (Open-Meteo Ensemble and Historical), SMHI's warnings of Sweden
+    assert data["providers_summary"]["total"] == 53 + networks  # 22, GeoSphere's warnings of Austria, four SWPC products of the aurora, four travel ministries (Smartraveller is off by default), ECDC, the CDC's travel notices, the surf forecast, REFMAR tide gauges, NOAA NDBC buoys, VigiEau, SLF, Euregio and NVE avalanches, NASA GIBS IMERG observed rain, Météo-France's snow model and snow stations, Géorisques, Hub'Eau rivers and groundwater, Météo-France soil moisture, Atmo France pollen index, Madininair sargassum gases, the clouds of an eclipse (Open-Meteo Ensemble and Historical), SMHI's warnings of Sweden, the JTWC's storms
     assert data["scheduler"]["running"] is False  # the scheduler is opt-in (VIGIE_SCHEDULER)
 
     providers = world.client.get("/v1/providers")
     assert providers.status_code == 200
     ids = {p["provider_id"] for p in providers.json()}
-    assert len(providers.json()) == 52 + networks
+    assert len(providers.json()) == 53 + networks
     assert "nasa_gibs_imerg" in ids
     assert "vigieau" in ids
     assert "slf_avalanche" in ids
@@ -143,6 +143,7 @@ def test_health_and_providers(world: World) -> None:
         "meteoalarm_atom",
         "meteoalarm_cap",
         "noaa_ndbc",
+        "jtwc_storms",
         "travel_gb",
         "travel_us",
         "travel_ca",
@@ -258,20 +259,20 @@ def test_snapshot_zone_without_weather_is_empty_not_invented(world: World, monke
 
 def test_hazards_unknown_when_no_source_answers(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
     """If every hazard feed is down the status is "unknown", not an all-clear GREEN."""
-    for collector in (aggregator.usgs, aggregator.emsc, aggregator.emsc_regional, aggregator.gdacs, aggregator.noaa_nws, aggregator.volcano, aggregator.nhc, aggregator.tsunami):
+    for collector in (aggregator.usgs, aggregator.emsc, aggregator.emsc_regional, aggregator.gdacs, aggregator.noaa_nws, aggregator.volcano, aggregator.nhc, aggregator.jtwc, aggregator.tsunami):
         monkeypatch.setattr(collector, "fetch", AsyncMock(side_effect=CollectorUnavailableError("down")))
 
     status = world.client.get("/v1/snapshot").json()["global_status"]
     assert status["max_severity"] is None
     assert status["active_red_count"] is None
-    assert status["hazard_sources_ok"] == 0 and status["hazard_sources_total"] == 8
+    assert status["hazard_sources_ok"] == 0 and status["hazard_sources_total"] == 9
 
 
 def test_hazards_green_when_sources_answer_with_nothing(world: World) -> None:
     status = world.client.get("/v1/snapshot").json()["global_status"]
     assert status["max_severity"] == "GREEN"
     assert status["active_red_count"] == 0
-    assert status["hazard_sources_ok"] == 8
+    assert status["hazard_sources_ok"] == 9
 
 
 def test_simulation_snapshot_size_and_standards(world: World, simulation_on: None, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -39,6 +39,7 @@ from app.collectors.flood_air import (
     OpenMeteoFloodCollector,
     USGSVolcanoCollector,
 )
+from app.collectors.jtwc import JTWCCollector
 from app.collectors.marine import OpenMeteoMarineCollector
 from app.collectors.meteoalarm import MeteoAlarmCapCollector, MeteoAlarmCollector
 from app.collectors.metservice import MetServiceCollector
@@ -90,6 +91,7 @@ HOST_TO_SOURCE: dict[str, str] = {
     "static.avalanche.report": "euregio_avalanche",
     "www.tsunami.gov": "tsunami_warning_centers",
     "www.nhc.noaa.gov": "nhc_storms",
+    "www.metoc.navy.mil": "jtwc_storms",
     "www.ndbc.noaa.gov": "noaa_ndbc",
     "firms.modaps.eosdis.nasa.gov": "nasa_firms",
     # feeds.meteoalarm.org serves the Atom feeds and the CAP documents: see ``source_of``.
@@ -122,6 +124,9 @@ METSERVICE_LAST_MODIFIED = "Tue, 20 Oct 2026 11:55:21 GMT"
 # bytes of head); that file is not compressed.
 TSUNAMI_304_HEAD_BYTES = 239
 NHC_304_HEAD_BYTES = 484
+# The JTWC's feed (tests/fixtures/jtwc): the real one with no storm active, 2,378 bytes, sent with an ETag (the MD5 of the body, as S3 does) and a
+# Last-Modified, and no Cache-Control. A request with ``If-None-Match`` is answered 304 with a head of 678 bytes (measured on 2026-12-01).
+JTWC_304_HEAD_BYTES = 678
 
 # NASA FIRMS, measured on 2026-10-20 (docs/data-sources.md). The static files (``/data/active_fire/{folder}/csv/{prefix}_Global_{24|48}h.csv``)
 # need no key and weigh nothing against it: only the rare read of the area API (the fallback, with a key) costs 36 transactions of the 5,000
@@ -250,6 +255,7 @@ class Upstream:
         self.record_urls = False
         # What the national services answer, when a test wants something other than the recordings of 2026-10-20.
         self.bodies: dict[str, bytes] = {}
+        self.jtwc_texts: dict[str, bytes] = {}  # the warning texts of the JTWC by file name, when a test wants other than the recordings
         self.not_modified: Counter[str] = Counter()  # requests answered 304 (they are in ``calls`` too)
         # Bytes the providers send back (the body; plus the head for a HEAD). The Vigicrues flow is counted at its real weight.
         self.bytes: Counter[str] = Counter()
@@ -334,6 +340,26 @@ class Upstream:
             self.bytes[source] += len(bundle)
             return httpx.Response(200, content=bundle, headers={"Content-Type": "application/zip"})
         return httpx.Response(404, text="Not found")
+
+    def _jtwc(self, request: httpx.Request) -> httpx.Response:
+        source = "jtwc_storms"
+        path = request.url.path
+        if path == "/jtwc/rss/jtwc.rss":
+            body = self.bodies.get(source) or (FIXTURES / "jtwc" / "jtwc_2026-12-01_no_storm.rss").read_bytes()
+            etag = '"' + hashlib.md5(body).hexdigest() + '"'  # noqa: S324 (what S3 sends, not a security use)
+            if request.headers.get("If-None-Match") == etag:
+                self.not_modified[source] += 1
+                self.bytes[source] += JTWC_304_HEAD_BYTES
+                return httpx.Response(304, headers={"ETag": etag})
+            self.bytes[source] += len(body)
+            return httpx.Response(200, content=body, headers={"ETag": etag, "Content-Type": "application/rss+xml"})
+        name = path.rsplit("/", 1)[-1]
+        recorded = FIXTURES / "jtwc" / name
+        if path.startswith("/jtwc/products/") and (name in self.jtwc_texts or recorded.is_file()):
+            body = self.jtwc_texts.get(name) or recorded.read_bytes()
+            self.bytes[source] += len(body)
+            return httpx.Response(200, content=body, headers={"Content-Type": "text/plain"})
+        return httpx.Response(403, text="Access Denied")
 
     def _firms(self, request: httpx.Request) -> httpx.Response:
         """A static file of FIRMS as it is at this moment: the recorded rows cut to the model's size, with its validators, ranges and no 304."""
@@ -453,6 +479,8 @@ class Upstream:
             return self._tsunami(request)
         if source == "nhc_storms":
             return self._nhc(request)
+        if source == "jtwc_storms":
+            return self._jtwc(request)
         if source == "noaa_ndbc":
             path = request.url.path
             fixture = "activestations-2026-11-15.xml" if path.endswith(".xml") else "latest_obs-2026-11-15.txt"
@@ -666,6 +694,7 @@ class Simulation:
             euregio_avalanche=EuregioAvalancheCollector(http_client=http),
             nve_avalanche=NVEAvalancheCollector(http_client=http),
             nhc=NHCCollector(http_client=http),
+            jtwc=JTWCCollector(http_client=http),
             tsunami=TsunamiCollector(http_client=http),
             swic=SwicCollector(http_client=http),
             swic_registry=SwicRegistryCollector(http_client=http),

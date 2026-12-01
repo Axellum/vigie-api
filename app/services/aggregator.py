@@ -3,7 +3,7 @@
 Main responsibilities:
 
 1. Collect the seismic, volcanic and disaster feeds in parallel (USGS, EMSC, GDACS, NOAA NWS,
-   USGS Volcano, the NHC storms, the tsunami warning centres) and merge duplicates with ``deduplicate_hazards``.
+   USGS Volcano, the NHC and JTWC storms, the tsunami warning centres) and merge duplicates with ``deduplicate_hazards``.
 2. Keep the weather available at any GPS position with an automatic switch:
    Open-Meteo (``minutely_15``) -> MET Norway Locationforecast 2.0 -> the last cached Open-Meteo
    value. When all three fail the position has **no weather** (``None``): nothing is invented.
@@ -85,6 +85,7 @@ from app.collectors.grid import DEFAULT_RAIN_NOWCAST_GRID_DEG, grid_step_from_en
 from app.collectors.health import ECDCHealthCollector
 from app.collectors.health_cdc import CDCNoticesCollector
 from app.collectors.hubeau import HubEauHydrometryCollector, HubEauPiezometryCollector
+from app.collectors.jtwc import JTWCCollector
 from app.collectors.kartverket_tides import KartverketTidesCollector
 from app.collectors.knmi import KNMICollector, knmi_key_from_env
 from app.collectors.madininair_sargassum import MadininairSargassumCollector
@@ -489,6 +490,7 @@ class AggregatorService:
         euregio_avalanche: Optional[EuregioAvalancheCollector] = None,
         nve_avalanche: Optional[NVEAvalancheCollector] = None,
         nhc: Optional[NHCCollector] = None,
+        jtwc: Optional[JTWCCollector] = None,
         tsunami: Optional[TsunamiCollector] = None,
         swic: Optional[SwicCollector] = None,
         swic_registry: Optional[SwicRegistryCollector] = None,
@@ -810,6 +812,7 @@ class AggregatorService:
         # NVE's avalanche warnings for Norway: one request for every region, asked when a client asks for a point in one of them.
         self.nve_avalanche = nve_avalanche or NVEAvalancheCollector()
         self.nhc = nhc or NHCCollector()
+        self.jtwc = jtwc or JTWCCollector()
         self.tsunami = tsunami or TsunamiCollector()
         self.swic = swic or SwicCollector()
         self.swic_registry = swic_registry or SwicRegistryCollector()
@@ -962,7 +965,7 @@ class AggregatorService:
     def hazard_collectors(self) -> list[Any]:
         """The collectors of the hazards, in the order ``collect_hazards_with_status`` reads them."""
         seismic = [self.usgs, self.emsc, *([self.emsc_regional] if self.emsc_regional_enabled else [])]  # the regional one after the world one: a merge keeps the first title
-        return [*seismic, self.gdacs, self.noaa_nws, self.volcano, self.nhc, self.tsunami]
+        return [*seismic, self.gdacs, self.noaa_nws, self.volcano, self.nhc, self.jtwc, self.tsunami]
 
     def source_reads(self) -> SourceReads:
         """What the API knows of the readings of the hazard sources (the runs are loaded from SQLite once per storage)."""
@@ -1039,6 +1042,7 @@ class AggregatorService:
             self.euregio_avalanche,
             self.nve_avalanche,
             self.nhc,
+            self.jtwc,
             self.tsunami,
             self.swic,
             self.swic_registry,
@@ -1656,7 +1660,7 @@ class AggregatorService:
             pass
 
     async def collect_and_fuse_hazards(self) -> list[HazardAlert]:
-        """Collect USGS, EMSC, GDACS, NOAA NWS, USGS Volcano, the NHC storms and the tsunami centres in parallel, de-duplicate and record them."""
+        """Collect USGS, EMSC, GDACS, NOAA NWS, USGS Volcano, the NHC and JTWC storms and the tsunami centres in parallel, de-duplicate and record them."""
         hazards, _, _ = await self.collect_hazards_with_status()
         return hazards
 
@@ -2960,6 +2964,7 @@ class AggregatorService:
     def hazards_with_forecast(self) -> set[str]:
         """The ids of the hazards that have a forecast to draw (``/v1/geojson/hazards/{id}/forecast``), from the last answers read."""
         ids = {f"nhc_{storm.id}" for storm in self.nhc.last_state.storms if has_storm_forecast(storm)}
+        ids.update(f"jtwc_{storm.id}" for storm in self.jtwc.last_state.storms if has_storm_forecast(storm))
         ids.update(event.hazard_id for event in self.tsunami.last_state.events if has_tsunami_forecast(event))
         return ids
 
@@ -2972,6 +2977,9 @@ class AggregatorService:
         storm = self.nhc.storm_for(hazard.id)
         if storm is not None:
             return storm_forecast(hazard, storm)
+        typhoon = self.jtwc.storm_for(hazard.id)
+        if typhoon is not None:
+            return storm_forecast(hazard, typhoon, source="JTWC", credit="jtwc", centre="the Joint Typhoon Warning Center")
         event = self.tsunami.event_for(hazard.id)
         if event is not None:
             return tsunami_forecast(hazard, event)

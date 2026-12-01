@@ -112,6 +112,13 @@ CREDITS: dict[str, Credit] = {
             "ours",
         ),
         Credit(
+            "jtwc",
+            "Joint Typhoon Warning Center",
+            "Source: Joint Typhoon Warning Center, Pearl Harbor (https://www.metoc.navy.mil/jtwc/): a warning centre of the U.S. armed "
+            "forces, not the WMO's regional centre for these basins. Levels computed by Vigie. Not endorsed by the U.S. Navy",
+            "ours",
+        ),
+        Credit(
             "noaa_tsunami",
             "NOAA U.S. Tsunami Warning Centers",
             "Source: NOAA National Weather Service, U.S. Tsunami Warning Centers (https://www.tsunami.gov). Not endorsed by NOAA or the NWS",
@@ -861,6 +868,7 @@ HAZARD_SOURCE_CREDITS: dict[str, str] = {
     "NOAA_NWS": "noaa_nws",
     "USGS_VOLCANO": "usgs_volcano",
     "NHC": "noaa_nhc",
+    "JTWC": "jtwc",
     "PTWC": "noaa_tsunami",
     "NTWC": "noaa_tsunami",
 }

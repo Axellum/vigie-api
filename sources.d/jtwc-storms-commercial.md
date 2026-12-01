@@ -1,0 +1,2 @@
+<!-- section: Commercial use (for the paid app to come) -->
+| `jtwc` | Joint Typhoon Warning Center | **allowed** | Public information that "may be freely distributed or copied" (17 U.S.C. 403 notice for works made mostly of its material; no altered content presented as copyrighted). Its notice says the products are intended for U.S. government agencies. Read on an archived copy: the live pages answered 403 from here. | [1](https://www.metoc.navy.mil/jtwc/html/notices.html) | 2026-12-01 |

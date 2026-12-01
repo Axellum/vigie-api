@@ -93,6 +93,7 @@ from app.collectors.geosphere import MAX_LOOKUPS as GEOSPHERE_MAX_LOOKUPS  # noq
 from app.collectors.geosphere import GeoSphereCollector  # noqa: E402
 from app.collectors.geosphere_stations import GeoSphereTawesCollector  # noqa: E402
 from app.collectors.hubeau import HubEauHydrometryCollector, HubEauPiezometryCollector  # noqa: E402
+from app.collectors.jtwc import JTWCCollector  # noqa: E402
 from app.collectors.kartverket_sea_level import KartverketSeaLevelCollector  # noqa: E402
 from app.collectors.kartverket_tides import KartverketTidesCollector  # noqa: E402
 from app.collectors.knmi import KEY_ENV as KNMI_KEY_ENV  # noqa: E402
@@ -1098,6 +1099,23 @@ async def check_nhc(client: httpx.AsyncClient) -> Result:
     return Result("nhc_storms", "ok", f"{len(state.storms)} active storm(s) with their cone: {names}")
 
 
+async def check_jtwc(client: httpx.AsyncClient) -> Result:
+    """Joint Typhoon Warning Center: the feed must be the one the parser knows, and the text of each storm of the basins read must give a position and a forecast."""
+    collector = JTWCCollector()
+    await collector._collect(client)
+    state, feed = collector.last_state, collector._feed
+    if state.unreadable:
+        return Result("jtwc_storms", "FAIL", f"{state.unreadable} storms of the feed could not be read")
+    if feed is None or not feed.entries:
+        return Result("jtwc_storms", "empty", "no active storm (the feed is read; the warning texts are checked when a storm is active)")
+    problems = [f"{entry.heading}: its warning text could not be read" for entry in feed.entries if (entry.text_url, entry.warning) not in collector._texts]
+    problems += [f"{storm.name}: its warning text gives no forecast position" for storm in state.storms if storm.forecast is None]
+    if problems:
+        return Result("jtwc_storms", "FAIL", "; ".join(problems))
+    names = ", ".join(f"{storm.name} ({storm.designation})" for storm in state.storms)
+    return Result("jtwc_storms", "ok", f"{len(state.storms)} active storm(s) with their forecast positions: {names}")
+
+
 # The file of one VIIRS satellite holds about 100,000 detections for 24 hours and 150,000 for 48 (102,540 and 149,942 on 2026-10-20): fewer than this is a
 # cut or a changed file.
 FIRMS_MIN_ROWS = 5_000
@@ -1458,6 +1476,7 @@ CHECKS: dict[str, Check] = {
     "madininair_sargassum": check_madininair_sargassum,
     "tsunami_warning_centers": check_tsunami,
     "nhc_storms": check_nhc,
+    "jtwc_storms": check_jtwc,
     "wmo_swic_registry": check_wmo_swic_registry,
     "wmo_swic": check_wmo_swic,
     "nasa_firms": check_firms,

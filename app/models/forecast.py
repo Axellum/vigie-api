@@ -3,7 +3,7 @@
 A hazard of ``/v1/geojson/hazards`` is a point (the current position of a storm, the epicentre of an earthquake). When
 the source also gives where it goes, ``has_forecast`` is true on that hazard and this answer holds the geometries:
 
-- a tropical cyclone of the NHC: ``cone`` (Polygon, or MultiPolygon across the date line: the cone of uncertainty), ``track``
+- a tropical cyclone of the NHC (or of the JTWC, which gives no cone and no watches or warnings): ``cone`` (Polygon, or MultiPolygon across the date line: the cone of uncertainty), ``track``
   (LineString, or MultiLineString across the date line: the forecast track), ``position`` (Point, the forecast positions: ``tau_h``, ``valid_utc``, ``wind_kt``, ``gust_kt``, ``pressure_hpa``) and
   ``watch_warning`` (LineString, a coastal stretch under a watch or a warning: ``code``, ``label``);
 - a tsunami of the U.S. warning centres: ``epicentre`` (Point) and ``eta`` (Point with ``eta_utc``, the estimated arrival time of
@@ -39,7 +39,7 @@ class HazardForecast(BaseModel):
     kind: Optional[Literal["tropical_cyclone", "tsunami"]] = Field(
         default=None, description="What kind of forecast this is; null when the hazard has none"
     )
-    source: Optional[str] = Field(default=None, description="Who issued it: NHC, PTWC or NTWC")
+    source: Optional[str] = Field(default=None, description="Who issued it: NHC, JTWC, PTWC or NTWC")
     issued_utc: Optional[int] = Field(default=None, description="Time of issue of the forecast (UTC epoch seconds)")
     advisory: Optional[str] = Field(
         default=None, description="Its number as the issuer writes it (NHC advisory `13A`), or the identifier of the tsunami message"

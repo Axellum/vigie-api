@@ -497,7 +497,7 @@ GET /v1/travel/UG         Uganda: the texts, the comparison and the archive
 
 ## Storms and tsunamis
 
-`GET /v1/geojson/hazards` also lists the **tropical cyclones** of the National Hurricane Center (NHC) and the **tsunami
+`GET /v1/geojson/hazards` also lists the **tropical cyclones** of the National Hurricane Center (NHC) and, outside its basins, of the Joint Typhoon Warning Center (JTWC, not the WMO's regional centre; [ADR 0077](docs/decisions/0077-tropical-cyclones-of-the-jtwc.md)) and the **tsunami
 messages** of the U.S. Tsunami Warning Centers (the NTWC for the United States and Canada, the PTWC for the Pacific and
 the Caribbean). Each is one **point** like every other hazard (a storm at its current position, a tsunami at the
 epicentre), with the usual properties and `has_forecast`. The forecast is another route, so that a map fetches it only for
@@ -984,7 +984,7 @@ CI (`.github/workflows/`):
   job that builds the Docker image, runs it and asks `/v1/health` and `/v1/embedded/frame`.
 - `secret-scan.yml`: gitleaks over the whole git history, on every pull request and push to `main`.
 - `live-feeds.yml`: every Monday and on demand, never in a pull request, `tools/check_live_feeds.py` asks
-  each real provider once (MeteoAlarm, the NWS warnings, the DWD, ECCC, MetService, Vigicrues, the NHC and the tsunami centres included). A red run means a provider changed its
+  each real provider once (MeteoAlarm, the NWS warnings, the DWD, ECCC, MetService, Vigicrues, the NHC, the JTWC and the tsunami centres included). A red run means a provider changed its
   format, removed an endpoint, or sent a level or phenomenon word the tables do not know.
 - `home-assistant.yml`: the Home Assistant integration (`custom_components/vigie`), only when it changes, and weekly:
   its tests (`tests_ha/`, in an environment of their own: Python 3.14 and the Home Assistant release they pin), hassfest

@@ -144,6 +144,22 @@ def nhc_host(status: bytes | None = None, bundle: bytes | int | None = None) -> 
     return answer
 
 
+JTWC_FIXTURES = Path(__file__).resolve().parent / "fixtures" / "jtwc"
+
+
+def jtwc_host(feed: bytes | None = None, texts: bool = True) -> Callable[[httpx.Request], httpx.Response]:
+    """The JTWC as recorded: the feed of 2026-10-28 (Super Typhoon In-fa, Tropical Cyclone Arnab) and their two warning texts (or the answer a test puts in their place)."""
+    body = (JTWC_FIXTURES / "jtwc_2026-10-28_nwpac_nio.rss").read_bytes() if feed is None else feed
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/jtwc/rss/jtwc.rss":
+            return httpx.Response(200, content=body)
+        recorded = JTWC_FIXTURES / request.url.path.rsplit("/", 1)[-1]
+        return httpx.Response(200, content=recorded.read_bytes()) if texts and recorded.is_file() else httpx.Response(403, text="Access Denied")
+
+    return answer
+
+
 SWPC_FIXTURES = Path(__file__).resolve().parent / "fixtures" / "swpc"
 
 
@@ -255,6 +271,7 @@ def good_answers() -> dict[str, Callable[[httpx.Request], httpx.Response]]:
         "api-madininair.fr": sargassum_host,
         "www.tsunami.gov": tsunami_host(),
         "www.nhc.noaa.gov": nhc_host(),
+        "www.metoc.navy.mil": jtwc_host(),
         FIRMS_HOST: firms_host()[0],
         ECMWF_HOST: ecmwf_answer,
         **swic_samples.wmo_hosts(),
@@ -548,6 +565,7 @@ async def test_a_changed_format_is_a_failure_for_each_kind_of_source() -> None:
             "api01.nve.no": nve_host(lambda r: httpx.Response(200, json={"unexpected": "format"})),
             "www.tsunami.gov": lambda r: httpx.Response(200, text="<html><body>maintenance</body></html>"),
             "www.nhc.noaa.gov": lambda r: httpx.Response(200, json={"error": "maintenance"}),
+            "www.metoc.navy.mil": lambda r: httpx.Response(200, text="<html><body>maintenance</body></html>"),
             "services.data.shom.fr": lambda r: httpx.Response(200, json={"error": "maintenance"}),
             **station_samples.broken_hosts(),
         }
@@ -556,6 +574,7 @@ async def test_a_changed_format_is_a_failure_for_each_kind_of_source() -> None:
     assert failed == station_samples.BROKEN | {
         "tsunami_warning_centers",
         "nhc_storms",
+        "jtwc_storms",
         "gdacs_global",
         "noaa_nws",
         "usgs_volcano_gvp",
@@ -610,6 +629,31 @@ async def test_the_hurricane_center_fails_when_a_storm_has_no_bundle_or_no_cone_
     assert garbled["nhc_storms"].outcome == "FAIL"
     busy = await run({"www.nhc.noaa.gov": lambda r: httpx.Response(503)}, only=["nhc_storms"])
     assert busy["nhc_storms"].outcome == "unreachable"
+
+
+@pytest.mark.asyncio
+async def test_the_typhoon_warning_center_with_storms_must_give_their_forecast_positions() -> None:
+    results = await run(only=["jtwc_storms"])
+    assert results["jtwc_storms"].outcome == "ok" and "In-fa (30W)" in results["jtwc_storms"].detail and "Arnab (02B)" in results["jtwc_storms"].detail
+
+
+@pytest.mark.asyncio
+async def test_the_typhoon_warning_center_with_no_storm_is_a_valid_empty_answer() -> None:
+    results = await run({"www.metoc.navy.mil": jtwc_host(feed=(JTWC_FIXTURES / "jtwc_2026-12-01_no_storm.rss").read_bytes())}, only=["jtwc_storms"])
+    assert results["jtwc_storms"].outcome == "empty" and "no active storm" in results["jtwc_storms"].detail
+    assert tool.exit_code(list(results.values())) == 0
+
+
+@pytest.mark.asyncio
+async def test_the_typhoon_warning_center_fails_when_a_text_is_not_there_or_the_feed_changed() -> None:
+    no_text = await run({"www.metoc.navy.mil": jtwc_host(texts=False)}, only=["jtwc_storms"])
+    assert no_text["jtwc_storms"].outcome == "FAIL" and "Super Typhoon 30W (In-fa): its warning text could not be read" in no_text["jtwc_storms"].detail
+    no_link = await run({"www.metoc.navy.mil": jtwc_host(feed=(JTWC_FIXTURES / "jtwc_2026-10-28_nwpac_nio.rss").read_bytes().replace(b"TC Warning Text", b"Warning"))}, only=["jtwc_storms"])
+    assert no_link["jtwc_storms"].outcome == "FAIL" and "2 storms of the feed could not be read" in no_link["jtwc_storms"].detail  # not a quiet day
+    garbled = await run({"www.metoc.navy.mil": jtwc_host(feed=b"<html>maintenance</html>")}, only=["jtwc_storms"])
+    assert garbled["jtwc_storms"].outcome == "FAIL"
+    busy = await run({"www.metoc.navy.mil": lambda r: httpx.Response(503)}, only=["jtwc_storms"])
+    assert busy["jtwc_storms"].outcome == "unreachable"
 
 
 @pytest.mark.asyncio
