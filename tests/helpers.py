@@ -35,7 +35,7 @@ from app.collectors.meteoalarm import MeteoAlarmCapCollector, MeteoAlarmCollecto
 from app.collectors.metservice import MetServiceCollector
 from app.collectors.nhc import NHCCollector
 from app.collectors.nve_avalanche import NVEAvalancheCollector
-from app.collectors.seismic import EMSCCollector, USGSCollector
+from app.collectors.seismic import EMSCCollector, EMSCRegionalCollector, USGSCollector
 from app.collectors.smhi import SMHICollector
 from app.collectors.space_weather import NOAASWPCCollector
 from app.collectors.tsunami import TsunamiCollector
@@ -155,6 +155,7 @@ def make_service(db_path: Path, **collectors: Any) -> AggregatorService:
     defaults: dict[str, Any] = {
         "usgs": USGSCollector(http_client=down),
         "emsc": EMSCCollector(http_client=down),
+        "emsc_regional": EMSCRegionalCollector(http_client=down),
         "gdacs": GDACSCollector(http_client=down),
         "noaa_nws": NOAANWSCollector(http_client=down),
         "volcano": USGSVolcanoCollector(http_client=down),

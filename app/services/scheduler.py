@@ -42,6 +42,7 @@ from app.collectors.meteofrance_wind_field import nearest_hour
 from app.models.schemas import SEVERITY_RANK, HazardAlert
 from app.services import surf as surf_service
 from app.services.aggregator import AggregatorService
+from app.services.earthquakes import is_felt_only
 from app.services.embedded_frame import serialize_embedded_frame
 from app.services.towns_weather import READ_MINUTE as TOWNS_READ_MINUTE
 from app.services.vigilance import FollowedPoint
@@ -80,6 +81,8 @@ def detect_new_or_upgraded_hazards(
     """Return the alerts that are new or whose severity / intensity increased."""
     changed: list[HazardAlert] = []
     for h in current_hazards:
+        if is_felt_only(h):
+            continue  # an earthquake below the world feeds (ADR 0076) is shown, never pushed: its magnitude is revised often
         prev = previous_by_id.get(h.id)
         if prev is None:
             changed.append(h)

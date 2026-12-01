@@ -43,7 +43,7 @@ class NearbyEarthquake(BaseModel):
     listed_now: bool = Field(
         ...,
         description="True when a source lists the event in its feed now; false when it comes from the history the instance kept "
-        "(the feeds keep a short window: USGS the last day, EMSC its last 40 events)",
+        "(the feeds keep a short window: USGS the last day, EMSC its last 40 events, and around the Mediterranean its last day from magnitude 3)",
     )
     attribution: Optional[str] = Field(default=None, description="Credit of the sources that report the event")
 
@@ -54,7 +54,8 @@ class EarthquakesResponse(BaseModel):
     generated_utc: int
     query: EarthquakesQuery
     feeds_min_magnitude: float = Field(
-        ..., description="The smallest magnitude the feeds this instance reads list: a smaller `min_magnitude` finds nothing more"
+        ..., description="The smallest magnitude the world feeds list: a smaller `min_magnitude` finds nothing more, except around the Mediterranean "
+        "(latitude 27 to 52, longitude -12 to 46) where `emsc_regional`, when it is among the `sources`, lists the last day from magnitude 3"
     )
     sources: list[WatchedSource] = Field(
         ..., description="The seismic sources, whether they answered at this reading, and since when they have been read without a gap"

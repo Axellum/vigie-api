@@ -1,0 +1,3 @@
+<!-- section: Hazards -->
+<!-- replaces: (`emsc_seismic`) -->
+| **EMSC / SeismicPortal** (`emsc_seismic`, and `emsc_regional` for its second request, the earthquakes of magnitude 3 and above of the last 24 hours around the Mediterranean, ADR 0076), FDSN event service | CC BY 4.0 | [Terms](https://www.seismicportal.eu/terms.html) | `Credit: EMSC-CSEM SeismicPortal, https://www.seismicportal.eu` (wording: provider) | none published | Mirroring or bulk copying of the database needs written permission. The data is for information only and can be incomplete, late or wrong; EMSC accepts no liability. |

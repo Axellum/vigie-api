@@ -308,7 +308,7 @@ QUOTAS: dict[str, Quota] = {
         (Limit(900, 300),),
         "https://api.vigieau.gouv.fr/swagger-json",
     ),
-    # Not listed, no published quota: usgs_eq, emsc_seismic, gdacs_global, noaa_nws (a limit exists but "is
+    # Not listed, no published quota: usgs_eq, emsc_seismic, emsc_regional, gdacs_global, noaa_nws (a limit exists but "is
     # not public information"), usgs_volcano_gvp, noaa_swpc, and the other warning services: dwd_cap, metservice_cap and
     # vigicrues_flow publish none (nothing about a request rate on their terms or documentation pages, 2026-10-20: not
     # verified), meteoalarm_atom and meteoalarm_cap neither. The other travel advice sources (travel_us, travel_ca, travel_au,

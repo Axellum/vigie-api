@@ -5,7 +5,9 @@ The two sources complement each other:
 - ``USGSCollector``: world reference for moment magnitudes, the PAGER alert level and the
   oceanic ``tsunami`` flag.
 - ``EMSCCollector``: Euro-Mediterranean Seismological Centre (SeismicPortal), particularly
-  fast in Europe, the Mediterranean, the Middle East and Asia.
+  fast in Europe, the Mediterranean, the Middle East and Asia (magnitude 4.5 and above, world).
+- ``EMSCRegionalCollector``: the same service, a second request for the earthquakes people feel around the
+  Mediterranean (magnitude 3 and above, last 24 hours, in a box; ADR 0076).
 
 Duplicates between providers are merged afterwards by ``deduplicate_hazards()`` in ``geodesy.py``.
 An event without a magnitude or without an event time is skipped: nothing is dated "now" or
@@ -14,11 +16,13 @@ given a default depth.
 
 from __future__ import annotations
 
+import os
 from datetime import datetime, timezone
 from typing import Any, Optional
 
 import httpx
 
+from app import clock
 from app.collectors.base import BaseCollector, optional_float
 from app.models.schemas import HazardAlert, HazardCategory, SeverityLevel
 
@@ -121,10 +125,8 @@ class USGSCollector(BaseCollector[list[HazardAlert]]):
 class EMSCCollector(BaseCollector[list[HazardAlert]]):
     """Asynchronous collector of EMSC / SeismicPortal (Euro-Mediterranean Seismological Centre)."""
 
-    FEED_URL = (
-        "https://www.seismicportal.eu/fdsnws/event/1/query"
-        "?limit=40&minmag=4.5&format=json"
-    )
+    QUERY_URL = "https://www.seismicportal.eu/fdsnws/event/1/query"
+    FEED_URL = QUERY_URL + "?limit=40&minmag=4.5&format=json"
 
     def __init__(self, http_client: Optional[httpx.AsyncClient] = None) -> None:
         super().__init__(
@@ -203,3 +205,68 @@ class EMSCCollector(BaseCollector[list[HazardAlert]]):
                 continue
 
         return alerts
+
+
+# The box of the felt earthquakes (ADR 0076): metropolitan France and Corsica, Iberia, the Maghreb, Italy, the Balkans, Greece, Turkey,
+# Cyprus, the Levant and the north of Egypt. A choice of ours, not a fact of the service.
+REGIONAL_BOX: dict[str, str] = {"minlatitude": "27", "maxlatitude": "52", "minlongitude": "-12", "maxlongitude": "46"}
+REGIONAL_WINDOW_S = 24 * 3600
+# What one day of the box weighed on 2026-12-01 (5 to 8 events a day above magnitude 3, about 540 bytes each, 2.8 kB for the day):
+# 200 is more than twenty times that, and an answer of that size is about 110 kB. ``orderby=time`` keeps the newest if a swarm exceeds it.
+REGIONAL_LIMIT = 200
+REGIONAL_DEFAULT_MIN_MAGNITUDE = 3.0
+REGIONAL_MIN_MAGNITUDE_RANGE = (2.0, 4.5)  # below, the day would not fit ``REGIONAL_LIMIT``; above, the world request already says it
+
+
+def emsc_regional_enabled_from_env() -> bool:
+    """Whether the felt earthquakes are asked: on unless ``VIGIE_ENABLE_EMSC_REGIONAL`` is ``0`` / ``false`` / ``no`` / ``off``."""
+    return os.environ.get("VIGIE_ENABLE_EMSC_REGIONAL", "1").strip().lower() not in {"0", "false", "no", "off"}
+
+
+def emsc_regional_min_magnitude_from_env() -> float:
+    """The smallest magnitude of the felt earthquakes (``VIGIE_EMSC_REGIONAL_MIN_MAGNITUDE``); 3.0 when unset, unreadable or out of 2.0 to 4.5."""
+    raw = os.environ.get("VIGIE_EMSC_REGIONAL_MIN_MAGNITUDE", "").strip()
+    try:
+        value = float(raw)
+    except ValueError:
+        return REGIONAL_DEFAULT_MIN_MAGNITUDE
+    low, high = REGIONAL_MIN_MAGNITUDE_RANGE
+    return round(value, 1) if low <= value <= high else REGIONAL_DEFAULT_MIN_MAGNITUDE
+
+
+class EMSCRegionalCollector(BaseCollector[list[HazardAlert]]):
+    """The earthquakes of the last 24 hours around the Mediterranean from magnitude 3 (EMSC / SeismicPortal, FDSN ``query`` with a box).
+
+    It is a source of its own (``emsc_regional``) because it is a request of its own: when it fails the world request still answers, and a
+    watched point is then not called quiet (a felt earthquake could be missing). An event the two requests both list has the same
+    ``unid``, so the same id; ``deduplicate_hazards`` makes it one hazard.
+    """
+
+    def __init__(self, http_client: Optional[httpx.AsyncClient] = None, min_magnitude: Optional[float] = None) -> None:
+        super().__init__(
+            provider_id="emsc_regional",
+            name="EMSC / SeismicPortal (felt earthquakes, Mediterranean)",
+            domain="seismic",
+            # 300 s: the world request (60 s) already carries the earthquakes of 4.5 and above; a felt one of 3 to 4.5 is no less useful
+            # five minutes late, and the request is five times rarer. The service documents no update rhythm (it sends max-age=15).
+            ttl_seconds=300,
+            http_client=http_client,
+        )
+        self.min_magnitude = emsc_regional_min_magnitude_from_env() if min_magnitude is None else min_magnitude
+
+    def query_params(self) -> dict[str, str]:
+        """The FDSN parameters of one request: the box, the smallest magnitude, the last 24 hours, the newest first, the limit."""
+        start = datetime.fromtimestamp(clock.wall() - REGIONAL_WINDOW_S, tz=timezone.utc)
+        return {
+            **REGIONAL_BOX,
+            "minmagnitude": f"{self.min_magnitude:.1f}",
+            "starttime": start.strftime("%Y-%m-%dT%H:%M:%S"),
+            "orderby": "time",
+            "limit": str(REGIONAL_LIMIT),
+            "format": "json",
+        }
+
+    async def _collect(self, client: httpx.AsyncClient, **kwargs: Any) -> list[HazardAlert]:
+        resp = await self._get(client, EMSCCollector.QUERY_URL, params=self.query_params())
+        resp.raise_for_status()
+        return EMSCCollector.parse_geojson(resp.json())

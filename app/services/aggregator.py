@@ -140,7 +140,7 @@ from app.collectors.radar_half_hour import RadarHalfHourCollector
 from app.collectors.radar_half_hour import quarter_hour_amounts as half_hour_amounts
 from app.collectors.refmar import RefmarCollector
 from app.collectors.sea_level_networks import SeaLevelNetworkCollector
-from app.collectors.seismic import EMSCCollector, USGSCollector
+from app.collectors.seismic import EMSCCollector, EMSCRegionalCollector, USGSCollector, emsc_regional_enabled_from_env
 from app.collectors.smhi import SMHICollector
 from app.collectors.space_weather import NOAASWPCCollector
 from app.collectors.station_networks import StationNetworkCollector
@@ -250,7 +250,7 @@ from app.models.watch import WatchedPointsStatus, WatchedSource
 from app.services import activities as activities_service
 from app.services import surf as surf_service
 from app.services.aurora import AuroraService
-from app.services.earthquakes import build_earthquakes, ids_within
+from app.services.earthquakes import build_earthquakes, ids_within, is_felt_only
 from app.services.eclipses import EclipseService
 from app.services.embedded_frame import serialize_embedded_frame
 from app.services.events import count as count_events
@@ -419,6 +419,8 @@ class AggregatorService:
         self,
         usgs: Optional[USGSCollector] = None,
         emsc: Optional[EMSCCollector] = None,
+        emsc_regional: Optional[EMSCRegionalCollector] = None,
+        emsc_regional_enabled: Optional[bool] = None,
         gdacs: Optional[GDACSCollector] = None,
         noaa_nws: Optional[NOAANWSCollector] = None,
         volcano: Optional[USGSVolcanoCollector] = None,
@@ -518,6 +520,9 @@ class AggregatorService:
         self.wmo_sources = wmo_sources_from_env() if wmo_sources is None else wmo_sources
         self.usgs = usgs or USGSCollector()
         self.emsc = emsc or EMSCCollector()
+        # The felt earthquakes around the Mediterranean (ADR 0076): on unless VIGIE_ENABLE_EMSC_REGIONAL turns them off.
+        self.emsc_regional_enabled = emsc_regional_enabled_from_env() if emsc_regional_enabled is None else emsc_regional_enabled
+        self.emsc_regional = emsc_regional or EMSCRegionalCollector()
         self.gdacs = gdacs or GDACSCollector()
         self.noaa_nws = noaa_nws or NOAANWSCollector()
         self.volcano = volcano or USGSVolcanoCollector()
@@ -952,7 +957,8 @@ class AggregatorService:
 
     def hazard_collectors(self) -> list[Any]:
         """The collectors of the hazards, in the order ``collect_hazards_with_status`` reads them."""
-        return [self.usgs, self.emsc, self.gdacs, self.noaa_nws, self.volcano, self.nhc, self.tsunami]
+        seismic = [self.usgs, self.emsc, *([self.emsc_regional] if self.emsc_regional_enabled else [])]  # the regional one after the world one: a merge keeps the first title
+        return [*seismic, self.gdacs, self.noaa_nws, self.volcano, self.nhc, self.tsunami]
 
     def source_reads(self) -> SourceReads:
         """What the API knows of the readings of the hazard sources (the runs are loaded from SQLite once per storage)."""
@@ -996,6 +1002,7 @@ class AggregatorService:
         collectors: list[Any] = [
             self.usgs,
             self.emsc,
+            self.emsc_regional,
             self.gdacs,
             self.noaa_nws,
             self.volcano,
@@ -1041,6 +1048,7 @@ class AggregatorService:
         off = [
             c
             for c, enabled in (
+                (self.emsc_regional, self.emsc_regional_enabled),
                 (self.rainviewer, self.rainviewer_enabled),
                 (self.metservice, self.metservice_enabled),
                 (self.travel_au, self.smartraveller_enabled),
@@ -1369,6 +1377,15 @@ class AggregatorService:
                     "name": "Smartraveller travel advice (Australia, DFAT)",
                     "domain": "travel",
                     "reason": SMARTRAVELLER_OFF_REASON,
+                }
+            )
+        if not self.emsc_regional_enabled:
+            off.append(
+                {
+                    "provider_id": "emsc_regional",
+                    "name": "EMSC / SeismicPortal (felt earthquakes, Mediterranean)",
+                    "domain": "seismic",
+                    "reason": "turned off on this instance (VIGIE_ENABLE_EMSC_REGIONAL=0): the earthquakes of magnitude 3 to 4.5 around the Mediterranean are not read",
                 }
             )
         return off
@@ -2921,7 +2938,7 @@ class AggregatorService:
         positions = self.storage.hazard_positions_since(now_utc - int(query.hours * 3600))
         history = self.storage.hazards_by_ids(ids_within(positions, query.lat, query.lon, query.radius_km))
         reads = self.source_reads()
-        seismic = [self.usgs, self.emsc]
+        seismic = [self.usgs, self.emsc, *([self.emsc_regional] if self.emsc_regional_enabled else [])]
         sources = [
             WatchedSource(
                 provider_id=c.provider_id,
@@ -2931,7 +2948,8 @@ class AggregatorService:
             )
             for c in seismic
         ]
-        credits = [credit_text(key) for c, key in zip(seismic, ("usgs", "emsc"), strict=True) if reads.answered.get(c.provider_id, False)]
+        credit_keys = ("usgs", "emsc", "emsc")[: len(seismic)]
+        credits = [credit_text(key) for c, key in zip(seismic, credit_keys, strict=True) if reads.answered.get(c.provider_id, False)]
         return build_earthquakes(query, hazards, history, sources, now_utc, limit, merge_credits(*credits))
 
     def hazards_with_forecast(self) -> set[str]:
@@ -2955,8 +2973,8 @@ class AggregatorService:
         return empty_forecast(hazard)
 
     async def build_cap_feed(self) -> CAPFeedResponse:
-        """Build the alert feed in the OASIS CAP 1.2 standard."""
-        hazards = await self.collect_and_fuse_hazards()
+        """Build the alert feed in the OASIS CAP 1.2 standard (the earthquakes below the world feeds, ADR 0076, are not in it)."""
+        hazards = [h for h in await self.collect_and_fuse_hazards() if not is_felt_only(h)]
         now_iso = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
 
         cap_category_map: dict[HazardCategory, str] = {

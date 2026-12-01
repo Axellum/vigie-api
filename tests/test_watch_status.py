@@ -291,7 +291,7 @@ def test_a_point_nobody_reported_near_is_quiet_for_the_whole_window_when_the_sou
     [camp] = status["points"]
     assert camp["state"] == "quiet" and camp["window_covered"] is True and camp["quiet_since_utc"] == status["window_start_utc"]
     assert camp["events"] == [] and camp["unreachable_sources"] == []
-    assert [s["answered"] for s in status["sources"]] == [True] * 7
+    assert [s["answered"] for s in status["sources"]] == [True] * 8  # with the felt earthquakes of EMSC (ADR 0076)
     assert status["derived"] and status["window_days"] == 7
 
 
@@ -394,4 +394,4 @@ def test_the_runs_are_kept_in_the_database(world: World) -> None:
 
 def test_the_status_of_an_instance_with_no_point_is_the_state_of_its_sources(world: World) -> None:
     status = ask(world)
-    assert status["points"] == [] and len(status["sources"]) == 7 and status["attribution"] is None
+    assert status["points"] == [] and len(status["sources"]) == 8 and status["attribution"] is None

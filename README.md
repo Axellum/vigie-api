@@ -84,7 +84,7 @@ words of the issuing services left as they are, the national services listed in 
 | `GET /v1/gusts-hail/soon?at=lat,lon&at=…` | The strongest gust and the hail diagnostic of each 15 minutes of the next hours (up to 6) at up to 100 places in one request, for alerts such as "gusts of 85 km/h around 15:30" or "hail possible": the steps of Météo-France's AROME-PI model (metropolitan France and Corsica), read from the same gateway and cache as `short_term` of `/v1/point`, with the strongest gust and when it comes, and the hail level (Météo-France's thresholds, 8 and 16 kg/m2) and when it first comes; no threshold of its own on the gusts. Elsewhere `outside`; a covered place that cannot be read now is `unknown`, never calm ([ADR 0075](docs/decisions/0075-gusts-and-hail-soon-for-alerts.md)). A model forecast, not an official warning. |
 | `GET /v1/geojson/hazards` | Active hazards as GeoJSON (RFC 7946): one point each. `has_forecast` says whether a storm or a tsunami has a forecast; `near_places` and `derived` say what an earthquake, a volcanic event or a wildfire is close to (calculated by Vigie). See "Places near a hazard" below. |
 | `GET /v1/geojson/hazards/{id}/forecast` | The forecast of a hazard as GeoJSON: the cone, track and positions of a tropical cyclone, the epicentre and arrival times of a tsunami. See "Storms and tsunamis" below. |
-| `GET /v1/earthquakes?lat=&lon=` | The earthquakes (USGS and EMSC, merged) within `radius_km` of a position over the last `hours`, the strongest first, with their distance; `min_magnitude` filters them. No weather provider is asked. Not an official warning. |
+| `GET /v1/earthquakes?lat=&lon=` | The earthquakes (USGS and EMSC, merged) within `radius_km` of a position over the last `hours`, the strongest first, with their distance; `min_magnitude` filters them (4.5 by default; `3` also lists the felt earthquakes around the Mediterranean, ADR 0076). No weather provider is asked. Not an official warning. |
 | `GET /v1/sky/aurora?lat=&lon=` | The aurora: NOAA SWPC's data as it gives it (OVATION summary, Kp observed and predicted for 3 days, solar wind, geomagnetic messages) and, for a place, **Vigie's own estimate** of the chance to see one hour by hour over the coming night, with its best window (magnetic latitude, Kp, darkness, Moon, forecast clouds; [ADR 0013](docs/decisions/0013-aurora-estimate.md), measured on past nights). Not an official forecast. |
 | `GET /v1/sky/aurora.geojson` | SWPC's OVATION aurora forecast (30 to 90 minutes ahead) as map bands (GeoJSON). |
 | `GET /v1/sky/eclipses?year_from=&year_to=&lat=&lon=` | NASA's solar eclipses (2001 to 2100; by default the next ten years) as NASA states them and, for a place, what it sees of each: contacts, share of the Sun hidden, totality or annularity, computed by Vigie from NASA's Besselian elements and checked against NASA's tables ([the check](docs/measurements/eclipse-2027-08-02.md)). |
@@ -422,7 +422,7 @@ comes first, then the highest level, then the broadest. Two real events of the w
   ],
   "counts": {"events": 95, "by_family": {"...": "..."}, "by_level": {"RED": 5, "ORANGE": 19, "YELLOW": 54, "GREEN": 16, "unknown": 1}},
   "coverage": ["... one line per source and country, as in GET /v1/vigilances ..."],
-  "hazard_sources_answered": 7, "hazard_sources_total": 7
+  "hazard_sources_answered": 8, "hazard_sources_total": 8
 }
 ```
 
@@ -795,6 +795,8 @@ All settings are optional environment variables.
 | `VIGIE_ENABLE_WATCHED_POINTS_WRITE` | `0` | `1` enables `POST` and `DELETE` of `/v1/watched-points` (403 otherwise; the reads always work). The routes have no authentication and a watched point is personal: enable it only on an instance that trusted clients alone can reach, and block the two routes in the reverse proxy of a public instance. |
 | `VIGIE_ADMIN_TOKEN` | none | When set, every request that is not a read (`POST`, `PUT`, `PATCH`, `DELETE`) must carry `Authorization: Bearer <token>`, else the answer is 401; the reads never need it. Unset or blank: nothing changes (the network is trusted). It stacks with the two switches above: a disabled route stays 403. Compared in constant time; it appears in no log and no answer (`GET /v1/health` only says `admin_token_set`). A shared secret in a header: put TLS in front of any instance that is not on a trusted network. |
 | `VIGIE_ENABLE_RAINVIEWER` | `1`; `0` in the Docker image | `0` stops asking RainViewer (the radar fields of `/v1/point` stay unknown). Its free API is for personal and educational use: set `0` on an instance that serves other people. |
+| `VIGIE_ENABLE_EMSC_REGIONAL` | `1` | `0` stops the second EMSC request, the earthquakes of magnitude 3 and above of the last 24 hours around the Mediterranean (latitude 27 to 52, longitude -12 to 46; [ADR 0076](docs/decisions/0076-felt-earthquakes-around-the-mediterranean.md)): the map, the lists and `GET /v1/earthquakes?min_magnitude=3` then show the earthquakes of 4.5 and above only. At most 288 requests and about 0.8 MB a day. |
+| `VIGIE_EMSC_REGIONAL_MIN_MAGNITUDE` | `3.0` | The smallest magnitude of that request, from `2.0` to `4.5` (another value is ignored). A lower floor lists more events: the request keeps the newest 200. |
 | `VIGIE_ENABLE_METSERVICE` | `1` (also in the Docker image) | `0` stops asking MetService (New Zealand): a position there then gets no source, and the answer says it is turned off. Its feed says CC BY 4.0 but the website terms it points to allow personal use only and forbid resupply, and which one governs is not verified: set `0` on an instance that serves other people unless MetService agrees. |
 | `VIGIE_ENABLE_SMARTRAVELLER` | `0` (also in the Docker image) | `1` asks Smartraveller (Australia) again. Off by default since 2026-11-22: the protection of its server answers neither the TLS client of the image nor the addresses of hosting providers, so every read timed out or was refused. Off, Australia is listed with the reason it is not read (`ministries[].why_not_read` of `GET /v1/travel`) and the source appears in `disabled_sources` of `GET /v1/health`. |
 | `VIGIE_WMO_SOURCES` | `verified` | Which national services of the WMO registry are read for the countries that have no source of their own: `verified` (only those whose own terms were read and allow relaying them), `all` (every service that is not excluded, for an instance only its owner uses) or `off`. An unknown value means `verified`. See "More countries, through the WMO registry". |
@@ -870,6 +872,7 @@ upstream, and counts the requests each source receives:
 | Open-Meteo marine | 2,216 | 240 |
 | **Open-Meteo, weighted** (the free quota is 10,000 a day) | **46,502** | **8,412** |
 | USGS earthquakes, EMSC | 1,980 each | 1,393 each |
+| EMSC felt earthquakes around the Mediterranean (ADR 0076; new, so no "before") | none | 286 (795 kB) |
 | NOAA NWS alerts | 1,069 | 705 |
 | GDACS | 676 | 474 |
 | RainViewer | 662 | 144 |
