@@ -12,6 +12,7 @@ import pytest
 
 from app.collectors import travel as collectors
 from app.collectors.health import ECDCHealthCollector
+from app.collectors.health_cdc import CDCNoticesCollector
 from app.models.travel import TravelLevel
 from app.services import travel as service_module
 from app.services.geoindex import default_countries
@@ -37,6 +38,7 @@ def recorded_hosts(gb_pages: tuple[str, ...] = tuple(samples.GB_RECORDED)) -> Ca
 
     hosts["www.gov.uk"] = gb
     hosts["www.ecdc.europa.eu"] = health_samples.host
+    hosts["wwwnc.cdc.gov"] = health_samples.cdc_host
     return lambda request: hosts[request.url.host](request)
 
 
@@ -56,7 +58,7 @@ def make_travel(
     }
     for ministry in off or {}:
         del sources[ministry]  # switched off: not read at all
-    health = HealthService(ECDCHealthCollector(http_client=client), default_countries())
+    health = HealthService(ECDCHealthCollector(http_client=client), default_countries(), CDCNoticesCollector(http_client=client))
     return TravelService(sources, default_countries(), store, health=health, off=off)
 
 
@@ -265,11 +267,14 @@ def test_the_routes_answer_and_check_the_country(world: World, tmp_path: Path, m
     assert world.client.get("/v1/travel/FRA").status_code == 422
     assert world.client.get("/v1/travel/1A").status_code == 422
     health = world.client.get("/v1/travel/health")  # declared before /v1/travel/{country}: not a code refused
-    assert health.status_code == 200 and len(health.json()["items"]) == 30
+    assert health.status_code == 200 and len(health.json()["items"]) == 30 + 25  # the ECDC's three feeds and the CDC's notices
     assert [a["id"] for a in health.json()["agencies"]] == ["ecdc", "who", "cdc"]
+    assert {i["source"] for i in health.json()["items"]} == {"ecdc", "cdc"}
     kenya = world.client.get("/v1/travel/KE").json()["health"]
-    assert kenya["country"] == "KE" and [i["countries"] for i in kenya["items"]] == [["KE", "NG"]]
-    assert kenya["items"][0]["derived"] == ["countries"]
+    assert kenya["country"] == "KE"
+    assert [(i["source"], i["level"]) for i in kenya["items"] if i["source"] == "cdc"] == [("cdc", 1)]  # "Level 1 - Ebola ... in Kenya"
+    assert [i["countries"] for i in kenya["items"] if i["source"] == "ecdc"] == [["KE", "NG"]]
+    assert all("countries" in i["derived"] for i in kenya["items"])
 
 
 # --- Smartraveller, off unless the instance turns it on -----------------------------------------------------------------

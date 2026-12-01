@@ -1029,6 +1029,26 @@ item keeps the ECDC's title, summary (HTML, as given), date and link. **The coun
 names of `ALIASES`) in the title and the summary, whole words with their capitals, the longest first ("Guinea-Bissau" is not
 "Guinea"); `countries` is listed in `derived`.
 
+### Health threats (CDC)
+
+`app/collectors/health_cdc.py` reads one RSS feed of the U.S. CDC, its Travel Health Notices
+(`https://wwwnc.cdc.gov/travel/rss/notices.xml`): the 25 latest notices, 22.2 kB, **5.0 kB compressed** (measured on 2026-12-01). It
+answers **no `ETag` and no `Last-Modified`** (`Cache-Control: no-cache`), and a request with `If-Modified-Since` was answered `200`
+with the whole body: nothing can be asked conditionally today, so the collector sends a plain request, and would use a validator if
+the server one day gave one (a test pins it). The CDC adds a few notices a month (the 25 latest span 18 months, six are dated in
+the four weeks before 2026-12-01): the feed is asked **every 6 hours**, so **4 requests and about 20 kB on the wire a day** (89 kB
+decoded), whatever the number of clients; six hours of delay is the trade-off. It is the least that the source's rhythm allows;
+the recorded answer is `tests/fixtures/health/cdc_notices.*`. The feed answers `Content-Type: text/html` for an XML body: the body
+is parsed whatever its type says.
+
+**What is kept of an item: its title as given, the level (1 to 4, read from the `Level N` that starts the title: nothing is
+guessed when a title has none), its date and its link. Never the `description`**: it is not read, not kept, not sent, because the
+CDC says some material of its sites belongs to third parties and a notice does not mark which (`SOURCES.md`). The CDC's own words
+for each level (1 "Practice Usual Precautions", 2 "Practice Enhanced Precautions", 3 "Reconsider Nonessential Travel", 4 "Avoid
+All Travel") are those of its notices page, read on 2026-12-01. The level is the CDC's scale of 1 to 4, not the ministries' (it is
+not compared with them). **The countries of a notice are ours**: the feed names none, so `app/services/health.py` looks for the
+English names of the countries in the title only, like for the ECDC; `countries` and `level` are listed in `derived`.
+
 ## Call volume
 
 NASA FIRMS adds nothing when nobody asks the fire routes, and with someone asking 86 requests and about 56 MB a day at the refresh of an hour, with no key and no transaction (the first version cost 60 world reads, 2,160 transactions and about 170 MB: see "Active fires").
@@ -1092,7 +1112,7 @@ hours and reported by `GET /v1/providers` (`calls_24h`, `weight_24h`, `quota`). 
 `app/collectors/budget.py` (`QUOTAS`), and listed with their source page in [`SOURCES.md`](../SOURCES.md):
 Open-Meteo (one quota for its four APIs: forecast, air quality, river discharge, marine), MET Norway,
 RainViewer and ECCC (a usage-policy line of 86,400 requests a day: a threshold to tell ECCC about, kept as a limit all the same) have one. NASA FIRMS has one too for its area API, in transactions: 5,000 in 10 minutes, and a world read of a day weighs 36 (this API reads that API only as a fallback, with a key; the static files weigh nothing). NOAA NWS has a limit that "is not public information", and USGS, EMSC, GDACS,
-USGS Volcano, NOAA SWPC, the NHC, the tsunami centres, MeteoAlarm, the DWD, MetService and Vigicrues publish none: no budget for them (**not verified**), their calls are only counted. Of the travel advice sources, the GOV.UK Content API publishes one (10 requests a second per client, `travel_gb`); the four others publish none that was found, and neither does the ECDC (`health_ecdc`). The services of the WMO registry publish none either; the set has a ceiling of 50,000 requests a day (`wmo_swic`), which is ours and not a published limit.
+USGS Volcano, NOAA SWPC, the NHC, the tsunami centres, MeteoAlarm, the DWD, MetService and Vigicrues publish none: no budget for them (**not verified**), their calls are only counted. Of the travel advice sources, the GOV.UK Content API publishes one (10 requests a second per client, `travel_gb`); the four others publish none that was found, and neither do the ECDC (`health_ecdc`) nor the CDC (`health_cdc`). The services of the WMO registry publish none either; the set has a ceiling of 50,000 requests a day (`wmo_swic`), which is ours and not a published limit.
 
 The budget lets through 90 % of each limit (`VIGIE_BUDGET_FRACTION`): a margin for another program on
 the same IP address and for the difference between this count and the provider's. A request that

@@ -49,6 +49,7 @@ sys.path.insert(0, str(REPO_ROOT))
 from app import clock  # noqa: E402
 from app.collectors import dwd_stations, travel_codes  # noqa: E402
 from app.collectors import health as health_feeds  # noqa: E402
+from app.collectors import health_cdc as health_cdc_feeds  # noqa: E402
 from app.collectors import travel as travel_feeds  # noqa: E402
 from app.collectors.atmo_pollen import AtmoPollenCollector  # noqa: E402
 from app.collectors.aurora import (  # noqa: E402
@@ -1366,6 +1367,22 @@ async def check_health_ecdc(client: httpx.AsyncClient) -> Result:
     return Result("health_ecdc", "ok", ", ".join(counts))
 
 
+async def check_health_cdc(client: httpx.AsyncClient) -> Result:
+    """The CDC: its notices feed answers, each notice with a title, a level, a link and a date."""
+    collector = health_cdc_feeds.CDCNoticesCollector()
+    resp = await collector._get(client, health_cdc_feeds.CDC_FEED)
+    resp.raise_for_status()
+    items = health_cdc_feeds.parse_cdc(resp.content)
+    if not items:
+        return Result("health_cdc", "FAIL", "the feed has no notice with a title and a link")
+    if any(item.published_utc is None for item in items):
+        return Result("health_cdc", "FAIL", "a notice has no date that can be read")
+    unleveled = [item.title for item in items if item.level is None]
+    if unleveled:
+        return Result("health_cdc", "FAIL", f"a title states no level (the format changed?): {unleveled[0]}")
+    return Result("health_cdc", "ok", f"{len(items)} notices, newest {items[0].title}")
+
+
 async def check_nasa_gibs_imerg(client: httpx.AsyncClient) -> Result:
     """NASA GIBS GPM IMERG 30-min observed precipitation: DescribeDomains XML and one z=0 tile."""
     collector = NasaGibsImergCollector(http_client=client)
@@ -1451,6 +1468,7 @@ CHECKS: dict[str, Check] = {
     "travel_au": check_travel_au,
     "travel_nl": check_travel_nl,
     "health_ecdc": check_health_ecdc,
+    "health_cdc": check_health_cdc,
 }
 
 

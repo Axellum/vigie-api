@@ -8,6 +8,7 @@ import httpx
 import pytest
 
 from app.collectors.health import TTL_S, ECDCHealthCollector, HealthFeed, parse_ecdc, plain
+from app.collectors.health_cdc import CDCNoticesCollector
 from app.services.geoindex import default_countries
 from app.services.health import ALIASES, HealthService, NameMatcher
 from tests import health_samples as samples
@@ -24,6 +25,10 @@ class EcdcHost:
         response = samples.host(request)
         self.calls.append(response.status_code)
         return response
+
+
+def cdc_collector() -> CDCNoticesCollector:
+    return CDCNoticesCollector(http_client=httpx.AsyncClient(transport=httpx.MockTransport(samples.cdc_host)))
 
 
 def collector(host: EcdcHost) -> ECDCHealthCollector:
@@ -79,22 +84,24 @@ async def test_the_feeds_are_asked_conditionally_and_a_304_keeps_the_items(sim_c
     assert first.items[0].published_utc >= first.items[-1].published_utc  # newest first
 
 
-def test_the_answer_names_the_countries_as_ours_and_links_the_who_and_the_cdc() -> None:
-    service = HealthService(collector(EcdcHost()), default_countries())
+def test_the_answer_names_the_countries_as_ours_and_links_the_who_only() -> None:
+    service = HealthService(collector(EcdcHost()), default_countries(), cdc_collector())
     answer = asyncio.run(service.answer())
-    assert len(answer.items) == 30
-    assert all(item.derived == ["countries"] for item in answer.items)
-    brief = next(item for item in answer.items if item.title.startswith("Threat assessment brief – Importation of Ebola"))
+    ecdc_items = [item for item in answer.items if item.source == "ecdc"]
+    assert len(ecdc_items) == 30
+    assert all(item.derived == ["countries"] for item in ecdc_items)
+    brief = next(item for item in ecdc_items if item.title.startswith("Threat assessment brief – Importation of Ebola"))
     assert brief.countries == ["KE", "NG"]
-    assert [(agency.id, agency.read) for agency in answer.agencies] == [("ecdc", True), ("who", False), ("cdc", False)]
+    assert [(agency.id, agency.read) for agency in answer.agencies] == [("ecdc", True), ("who", False), ("cdc", True)]
     ecdc, who, cdc = answer.agencies
     assert ecdc.state == "ok" and ecdc.items == 30 and ecdc.commercial_use == "allowed"
     assert who.why_not_read and "commercial" in who.why_not_read and who.commercial_use is None
-    assert cdc.why_not_read and cdc.url == "https://wwwnc.cdc.gov/travel/notices"
+    assert cdc.state == "ok" and cdc.items == 25 and cdc.why_not_read is None and cdc.commercial_use == "not_verified"
+    assert cdc.url == "https://wwwnc.cdc.gov/travel/notices" and cdc.attribution and "CDC" in cdc.attribution
     assert answer.attribution and "CC BY 4.0" in answer.attribution
 
     kenya = asyncio.run(service.answer("KE"))
-    assert [item.title for item in kenya.items] == [brief.title]
+    assert [item.title for item in kenya.items if item.source == "ecdc"] == [brief.title]
     assert kenya.country == "KE"
     assert asyncio.run(service.answer("IS")).items == []
 

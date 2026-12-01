@@ -29,6 +29,16 @@ def etag(name: str) -> str:
     raise AssertionError(f"{name} has no ETag")
 
 
+CDC_NOTICES = "cdc_notices"
+
+
+def cdc_host(request: httpx.Request) -> httpx.Response:
+    """``wwwnc.cdc.gov`` as recorded on 2026-12-01: the notices feed, always whole (it gave no validator, and ignored a date)."""
+    if request.url.path != "/travel/rss/notices.xml":
+        return httpx.Response(404)
+    return httpx.Response(200, content=raw(CDC_NOTICES), headers={"Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache"})
+
+
 def host(request: httpx.Request) -> httpx.Response:
     """``www.ecdc.europa.eu`` as recorded: each feed with its ``ETag``, and ``304`` to a request that carries it."""
     term = request.url.path.removeprefix("/en/taxonomy/term/").removesuffix("/feed")

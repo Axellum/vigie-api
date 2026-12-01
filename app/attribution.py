@@ -824,6 +824,14 @@ CREDITS: dict[str, Credit] = {
             "(https://creativecommons.org/licenses/by/4.0/); the countries an item names are matched by Vigie",
             "ours",
         ),
+        Credit(
+            "health_cdc",
+            "U.S. Centers for Disease Control and Prevention (CDC), Travel Health Notices",
+            "Source: U.S. Centers for Disease Control and Prevention (CDC), Travel Health Notices, https://wwwnc.cdc.gov/travel/notices "
+            "(title, level, date and link only, as published; the notices are on the CDC's website at no charge). Use of this material "
+            "does not imply endorsement by the CDC, HHS or the U.S. Government; the countries a title names are matched by Vigie",
+            "ours",
+        ),
     )
 }
 
