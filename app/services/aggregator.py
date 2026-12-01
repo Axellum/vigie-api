@@ -47,6 +47,7 @@ from app.attribution import (
 )
 from app.collectors import sea_level_registry, station_registry
 from app.collectors.arome_open_data import AromePackages, SecondWay, second_way_on
+from app.collectors.asnr_nuclear import AsnrNuclearNoticesCollector
 from app.collectors.atmo_pollen import AtmoPollenCollector
 from app.collectors.aurora import (
     SWPCAlertsCollector,
@@ -482,6 +483,7 @@ class AggregatorService:
         atmo_pollen: Optional[AtmoPollenCollector] = None,
         madininair_sargassum: Optional[MadininairSargassumCollector] = None,
         georisques: Optional[GeorisquesCollector] = None,
+        asnr_nuclear: Optional[AsnrNuclearNoticesCollector] = None,
         hubeau_hydrometry: Optional[HubEauHydrometryCollector] = None,
         hubeau_piezometry: Optional[HubEauPiezometryCollector] = None,
         vigicrues: Optional[VigicruesCollector] = None,
@@ -803,6 +805,9 @@ class AggregatorService:
         # The known risks of a place (Géorisques) and the rivers and groundwater near it (Hub'Eau), ADR 0057: no key, asked when a
         # client asks (`GET /v1/risks/place`, `GET /v1/water/levels`).
         self.georisques = georisques or GeorisquesCollector()
+        # The ASNR's notices of incidents in the nuclear installations (ADR 0079): one RSS feed without a key, asked when a client asks
+        # (`GET /v1/nuclear/notices`). Not a hazard: it never enters the hazards, the frame or the alerts.
+        self.asnr_nuclear = asnr_nuclear or AsnrNuclearNoticesCollector()
         self.hubeau_hydrometry = hubeau_hydrometry or HubEauHydrometryCollector()
         self.hubeau_piezometry = hubeau_piezometry or HubEauPiezometryCollector()
         self.vigicrues = vigicrues or VigicruesCollector()
@@ -1123,6 +1128,7 @@ class AggregatorService:
         collectors.append(self.atmo_pollen)
         collectors.append(self.madininair_sargassum)
         collectors.append(self.georisques)
+        collectors.append(self.asnr_nuclear)
         collectors.append(self.hubeau_hydrometry)
         collectors.append(self.hubeau_piezometry)
         if self.towns_weather.collector is not None:

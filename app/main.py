@@ -93,6 +93,8 @@ Endpoints:
 - ``GET    /v1/sargassum/gases``   : The daily bulletin of the gases (H2S, NH3) of the sargassum stranded on the shore of Martinique (Madininair), the sites nearest a position first.
 - ``GET    /v1/snow/depth``        : Snow on the ground from the base to the top of a place in the French massifs (Météo-France snow model, and the nearest snow station that measured).
 - ``GET    /v1/risks/place``       : The known natural and technological risks of a place in France (Géorisques).
+- ``GET    /v1/nuclear/notices``   : The ASNR's notices of incidents in the French nuclear installations, with the site they name
+                                     and the INES level they state (worked out by Vigie). Not a hazard, never an alert.
 - ``GET    /v1/water/levels``      : The rivers (height, flow) and the groundwater near a place in France (Hub'Eau).
 - ``GET    /v1/cap/alerts``        : OASIS CAP 1.2 (Common Alerting Protocol).
 - ``GET    /v1/vigilances``        : Official national weather warnings (MeteoAlarm, DWD, ECCC, MetService, NWS, the Vigicrues
@@ -174,6 +176,7 @@ from app.models.fires import FiresCollection, FiresGrid
 from app.models.forecast import HazardForecast
 from app.models.forest_fire import ForestFireResponse
 from app.models.gust_hail_soon import GUST_HAIL_SOON_MAX, GustHailSoonResponse
+from app.models.nuclear import NuclearNotices
 from app.models.place_risks import PlaceRisksResponse
 from app.models.places import WatchedPoint, WatchedPointUpsertRequest
 from app.models.pollen_index import PollenIndexResponse
@@ -279,6 +282,7 @@ from app.services.fires import (
 )
 from app.services.forest_fire import query_forest_fire
 from app.services.geoindex import DEFAULT_RIVER_RADIUS_KM, MAX_RIVER_RADIUS_KM
+from app.services.nuclear_notices import DEFAULT_RADIUS_KM, MAX_DAYS, MAX_RADIUS_KM, query_notices
 from app.services.place_risks import query_place_risks
 from app.services.pollen_index import query_pollen_index
 from app.services.sargassum import query_sargassum_gases
@@ -524,6 +528,7 @@ FRENCH_SOURCES = frozenset(
         "hubeau_hydrometry",
         "hubeau_piezometry",
         "georisques",
+        "asnr_nuclear_notices",
         "atmo_pollen",
         "madininair_sargassum",
         "shom_refmar",
@@ -1053,6 +1058,48 @@ async def get_place_risks(
     """The known risks of a place in France."""
     result = await query_place_risks(aggregator.georisques, lat=lat, lon=lon)
     response.headers["Cache-Control"] = "public, max-age=86400" if result.status != "unavailable" else "public, max-age=300"
+    return result
+
+
+NUCLEAR_NOTICES_DESCRIPTION = (
+    "The notices of incidents in the French nuclear installations, as the ASNR (Autorité de sûreté nucléaire et de radioprotection) publishes "
+    "them in its RSS feed (Licence Ouverte 2.0), newest first: its title, its text, its date of publication and its link, **as given**, in French "
+    "(`title`, `description`, `published_utc`, `url`). The feed has no category and no position: the `site` a notice names (its name, its position "
+    "and, with `lat` and `lon`, its distance) and the `ines_level` its text states (« au niveau 1 de l'échelle INES ») are **worked out by Vigie "
+    "from the words** and listed in `derived`. A notice that names no known site, or two, has `site: null` and is still listed; a text that "
+    "states no level (an event « non classé », « hors échelle ») has `ines_level: null`, never 0 (0 is a level the text states). "
+    "The positions of the sites come from EDF's open data and from Wikidata, one point per site, not its fence. "
+    f"With `lat` and `lon`, only the notices whose site lies within `radius_km` (default {DEFAULT_RADIUS_KM:g}, at most {MAX_RADIUS_KM:g}) are kept, "
+    "and `unplaced` counts those of the period that name no site and cannot be placed. `days` keeps the notices published in the last days. "
+    "**This is not a hazard, not a vigilance, and it never raises an alert**: an incident notice at INES level 0 or 1 is not a danger to "
+    "the public, and in case of a real accident the public is told by the prefecture and by FR-Alert. It is in none of the hazards, the "
+    "frame or the Home Assistant integration. The feed is asked at most every 10 minutes, only when a client asks. ADR 0079."
+)
+
+
+@app.get(
+    "/v1/nuclear/notices",
+    response_model=NuclearNotices,
+    tags=["Natural Hazards"],
+    description=NUCLEAR_NOTICES_DESCRIPTION,
+    responses={422: {"description": "`lat` without `lon` (or the reverse), `radius_km` without a position, or a value out of range."}},
+)
+async def get_nuclear_notices(
+    response: Response,
+    lat: Optional[float] = Query(default=None, ge=-90.0, le=90.0, description="WGS84 latitude; asks for the notices near a position (with `lon`)"),
+    lon: Optional[float] = Query(default=None, ge=-180.0, le=180.0, description="WGS84 longitude (with `lat`)"),
+    radius_km: Optional[float] = Query(
+        default=None, gt=0.0, le=MAX_RADIUS_KM, description=f"Radius around the position, in km (default {DEFAULT_RADIUS_KM:g}, at most {MAX_RADIUS_KM:g})"
+    ),
+    days: Optional[int] = Query(default=None, ge=1, le=MAX_DAYS, description="Only the notices published in the last days"),
+) -> NuclearNotices:
+    """The ASNR's notices of incidents in the French nuclear installations, with the site they name and the INES level they state."""
+    if (lat is None) != (lon is None):
+        raise HTTPException(status_code=422, detail="`lat` and `lon` go together")
+    if radius_km is not None and lat is None:
+        raise HTTPException(status_code=422, detail="`radius_km` needs a position (`lat` and `lon`)")
+    result = await query_notices(aggregator.asnr_nuclear, lat=lat, lon=lon, radius_km=radius_km, days=days)
+    response.headers["Cache-Control"] = "public, max-age=600" if result.status != "unavailable" else "public, max-age=60"
     return result
 
 

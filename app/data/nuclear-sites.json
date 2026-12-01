@@ -1,0 +1,303 @@
+{
+ "built": "2026-12-01",
+ "sources": {
+  "edf": "https://opendata.edf.fr/datasets/centrales-de-production-nucleaire-edf",
+  "wikidata": "https://www.wikidata.org/"
+ },
+ "sites": [
+  {
+   "id": "belleville",
+   "name": "Belleville-sur-Loire",
+   "lat": 47.5089,
+   "lon": 2.8757,
+   "aliases": [
+    "Belleville-sur-Loire"
+   ],
+   "position_source": "EDF open data, Licence Ouverte 2.0"
+  },
+  {
+   "id": "blayais",
+   "name": "Blayais",
+   "lat": 45.2576,
+   "lon": -0.6906,
+   "aliases": [
+    "Blayais"
+   ],
+   "position_source": "EDF open data, Licence Ouverte 2.0"
+  },
+  {
+   "id": "bugey",
+   "name": "Bugey",
+   "lat": 45.8011,
+   "lon": 5.2661,
+   "aliases": [
+    "Bugey"
+   ],
+   "position_source": "EDF open data, Licence Ouverte 2.0"
+  },
+  {
+   "id": "cattenom",
+   "name": "Cattenom",
+   "lat": 49.416,
+   "lon": 6.2183,
+   "aliases": [
+    "Cattenom"
+   ],
+   "position_source": "EDF open data, Licence Ouverte 2.0"
+  },
+  {
+   "id": "chinon",
+   "name": "Chinon",
+   "lat": 47.2287,
+   "lon": 0.1683,
+   "aliases": [
+    "Chinon"
+   ],
+   "position_source": "EDF open data, Licence Ouverte 2.0"
+  },
+  {
+   "id": "chooz",
+   "name": "Chooz",
+   "lat": 50.0903,
+   "lon": 4.7896,
+   "aliases": [
+    "Chooz"
+   ],
+   "position_source": "EDF open data, Licence Ouverte 2.0"
+  },
+  {
+   "id": "civaux",
+   "name": "Civaux",
+   "lat": 46.4622,
+   "lon": 0.6489,
+   "aliases": [
+    "Civaux"
+   ],
+   "position_source": "EDF open data, Licence Ouverte 2.0"
+  },
+  {
+   "id": "cruas",
+   "name": "Cruas-Meysse",
+   "lat": 44.6328,
+   "lon": 4.7508,
+   "aliases": [
+    "Cruas-Meysse",
+    "Cruas"
+   ],
+   "position_source": "EDF open data, Licence Ouverte 2.0"
+  },
+  {
+   "id": "dampierre",
+   "name": "Dampierre-en-Burly",
+   "lat": 47.7326,
+   "lon": 2.5178,
+   "aliases": [
+    "Dampierre-en-Burly"
+   ],
+   "position_source": "EDF open data, Licence Ouverte 2.0"
+  },
+  {
+   "id": "flamanville",
+   "name": "Flamanville",
+   "lat": 49.536,
+   "lon": -1.8833,
+   "aliases": [
+    "Flamanville"
+   ],
+   "position_source": "EDF open data, Licence Ouverte 2.0"
+  },
+  {
+   "id": "golfech",
+   "name": "Golfech",
+   "lat": 44.1058,
+   "lon": 0.8457,
+   "aliases": [
+    "Golfech"
+   ],
+   "position_source": "EDF open data, Licence Ouverte 2.0"
+  },
+  {
+   "id": "gravelines",
+   "name": "Gravelines",
+   "lat": 51.0128,
+   "lon": 2.1393,
+   "aliases": [
+    "Gravelines"
+   ],
+   "position_source": "EDF open data, Licence Ouverte 2.0"
+  },
+  {
+   "id": "nogent",
+   "name": "Nogent-sur-Seine",
+   "lat": 48.5146,
+   "lon": 3.5242,
+   "aliases": [
+    "Nogent-sur-Seine"
+   ],
+   "position_source": "EDF open data, Licence Ouverte 2.0"
+  },
+  {
+   "id": "paluel",
+   "name": "Paluel",
+   "lat": 49.8588,
+   "lon": 0.6348,
+   "aliases": [
+    "Paluel"
+   ],
+   "position_source": "EDF open data, Licence Ouverte 2.0"
+  },
+  {
+   "id": "penly",
+   "name": "Penly",
+   "lat": 49.9761,
+   "lon": 1.2102,
+   "aliases": [
+    "Penly"
+   ],
+   "position_source": "EDF open data, Licence Ouverte 2.0"
+  },
+  {
+   "id": "saint-alban",
+   "name": "Saint-Alban",
+   "lat": 45.4054,
+   "lon": 4.7556,
+   "aliases": [
+    "Saint-Alban-Saint-Maurice",
+    "Saint-Alban"
+   ],
+   "position_source": "EDF open data, Licence Ouverte 2.0"
+  },
+  {
+   "id": "saint-laurent",
+   "name": "Saint-Laurent-des-Eaux",
+   "lat": 47.7202,
+   "lon": 1.5802,
+   "aliases": [
+    "Saint-Laurent-des-Eaux"
+   ],
+   "position_source": "EDF open data, Licence Ouverte 2.0"
+  },
+  {
+   "id": "tricastin",
+   "name": "Tricastin",
+   "lat": 44.3264,
+   "lon": 4.7315,
+   "aliases": [
+    "Tricastin"
+   ],
+   "position_source": "EDF open data, Licence Ouverte 2.0"
+  },
+  {
+   "id": "fessenheim",
+   "name": "Fessenheim",
+   "lat": 47.9036,
+   "lon": 7.5625,
+   "aliases": [
+    "Fessenheim"
+   ],
+   "position_source": "Wikidata Q676411, CC0"
+  },
+  {
+   "id": "brennilis",
+   "name": "Brennilis",
+   "lat": 48.3533,
+   "lon": -3.8722,
+   "aliases": [
+    "Brennilis"
+   ],
+   "position_source": "Wikidata Q1489205, CC0"
+  },
+  {
+   "id": "creys-malville",
+   "name": "Creys-Malville",
+   "lat": 45.7583,
+   "lon": 5.4722,
+   "aliases": [
+    "Creys-Malville",
+    "Superphénix"
+   ],
+   "position_source": "Wikidata Q1739389, CC0"
+  },
+  {
+   "id": "la-hague",
+   "name": "La Hague",
+   "lat": 49.6783,
+   "lon": -1.8794,
+   "aliases": [
+    "La Hague",
+    "Beaumont-Hague"
+   ],
+   "position_source": "Wikidata Q1411438, CC0"
+  },
+  {
+   "id": "marcoule",
+   "name": "Marcoule",
+   "lat": 44.1433,
+   "lon": 4.7094,
+   "aliases": [
+    "Marcoule"
+   ],
+   "position_source": "Wikidata Q580142, CC0"
+  },
+  {
+   "id": "cadarache",
+   "name": "Cadarache",
+   "lat": 43.6875,
+   "lon": 5.7619,
+   "aliases": [
+    "Cadarache"
+   ],
+   "position_source": "Wikidata Q855102, CC0"
+  },
+  {
+   "id": "saclay",
+   "name": "Saclay",
+   "lat": 48.7198,
+   "lon": 2.1491,
+   "aliases": [
+    "Saclay"
+   ],
+   "position_source": "Wikidata Q30299470, CC0"
+  },
+  {
+   "id": "fontenay-aux-roses",
+   "name": "Fontenay-aux-Roses",
+   "lat": 48.7891,
+   "lon": 2.2755,
+   "aliases": [
+    "Fontenay-aux-Roses"
+   ],
+   "position_source": "Wikidata Q17066599, CC0"
+  },
+  {
+   "id": "ill",
+   "name": "Institut Laue-Langevin",
+   "lat": 45.2062,
+   "lon": 5.6928,
+   "aliases": [
+    "Laue-Langevin"
+   ],
+   "position_source": "Wikidata Q1536754, CC0"
+  },
+  {
+   "id": "csa",
+   "name": "Centre de stockage de l'Aube",
+   "lat": 48.3958,
+   "lon": 4.6731,
+   "aliases": [
+    "centre de stockage de l'Aube"
+   ],
+   "position_source": "Wikidata Q1054187, CC0"
+  },
+  {
+   "id": "csm",
+   "name": "Centre de stockage de la Manche",
+   "lat": 49.6778,
+   "lon": -1.8622,
+   "aliases": [
+    "centre de stockage de la Manche"
+   ],
+   "position_source": "Wikidata Q1054179, CC0"
+  }
+ ]
+}

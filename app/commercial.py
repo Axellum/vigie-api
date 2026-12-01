@@ -603,6 +603,22 @@ COMMERCIAL_USE: dict[str, CommercialUse] = {
             "2026-11-29",
         ),
         CommercialUse(
+            "asnr_nuclear_notices",
+            "allowed",
+            "Licence Ouverte 2.0 (Etalab), as the page of the dataset \"Flux RSS de l'Autorité de sûreté nucléaire et de radioprotection\" on "
+            "data.gouv.fr states it (read on 2026-12-01, its licence `lov2` through the data.gouv.fr API): reuse, commercial included, with "
+            "the source named and the date of the data given. The feed is listed there at the address of the ASN (asn.fr/rss/...) and is read at "
+            "the address of the ASNR's site (reglementation-controle.asnr.fr/rss/...), which answers the same notices; that the second is under "
+            "the same licence is **not verified** on a page of the ASNR. The positions of the sites are EDF's open data (Licence Ouverte 2.0) "
+            "and Wikidata (CC0); the site named and the INES level are Vigie's reading of the words.",
+            (
+                "https://www.data.gouv.fr/datasets/flux-rss-de-lautorite-de-surete-nucleaire-et-de-radioprotection",
+                "https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
+                "https://opendata.edf.fr/datasets/centrales-de-production-nucleaire-edf",
+            ),
+            "2026-12-01",
+        ),
+        CommercialUse(
             "hubeau_hydrometry",
             "allowed",
             "Licence Ouverte (Etalab), as the terms of use of Hub'Eau state it (read on 2026-11-29): reuse free, commercial included, with the "
