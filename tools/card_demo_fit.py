@@ -9,7 +9,7 @@ a pill of the season: the avalanches) and Tokyo (abroad, the home page of the wo
 this machine, opens it in Chromium (Playwright) for each place, in French and in English, and sets the card from 300 to 720 px
 wide (the widget of the Windows app is 300 px, a phone 340 to 400, a column of a desktop 339 to 560). The home page fails when:
 
-- it scrolls (the card is 760 px high in a sections view; `_render` draws its home page again until it fits);
+- it scrolls (the card is 824 px high in a sections view; `_render` draws its home page again until it fits);
 - a text or a box goes past its left or right edge (the page hides what goes over, so it is cut off without an ellipsis); the
   strips of the hours and of the days scroll sideways, so only the strip itself is held inside the page, not what it scrolls to;
 - a text of a block of columns (the hours, the days) goes under its bottom (the gusts of the days did, on 2026-11-27);

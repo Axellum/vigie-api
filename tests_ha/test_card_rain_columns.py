@@ -190,10 +190,10 @@ def test_the_strips_go_on_over_every_hour_and_every_day_scrolled_to() -> None:
     assert "72 h · par 2 h" in text(home) and "10 jours · max et min" in text(home)
     english = text(render(point, lang="en")["home"])
     assert "72 h · every 2 h" in english and "10 days · high and low" in english
-    # The scale of the hours over all of them: 30° at the top of the curve (y 22, its label 7 px under), the 24 hours in view
-    # in its lower half (the curve is 13 px flatter here, for the pill of the season).
+    # The scale of the hours over all of them: 30° at the top of the curve (y 22, its label 7 px under, 16 px lower again under
+    # the rows of the clouds), the 24 hours in view in its lower half (the curve is 13 px flatter here, for the pill of the season).
     labels = re.findall(r'<span class="lb" style="left:[\d.-]+px;top:([\d.-]+)px;width:40px;[^"]*">([-\d]+)°</span>', hours_block(home))
-    assert ("29", "30") in labels and min(float(top) for top, _ in labels[:12]) > 45
+    assert ("45", "30") in labels and min(float(top) for top, _ in labels[:12]) > 61
     assert "31°" in text(days_block(home))
     wide = render(point, width=1200)["home"]
     assert '<div class="defil" data-defil="d"><div class="cols" style="width:1156px' in wide  # the 10 days in view
