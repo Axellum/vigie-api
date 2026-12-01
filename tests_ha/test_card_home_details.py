@@ -1,7 +1,7 @@
 """The home page and the Details page of the card, as the sketches chosen on 2026-11-27 draw them, and its fixed size.
 
-Home: now, the rain of the hour as a tile, the next 24 hours and the days in columns tinted by their sun; no credits (the other
-pages give them). Details: the rain until tomorrow noon in a few periods, the hour by 5 minutes, the evening by quarter hour,
+Home: now, the rain of the hour as a tile, the hours and the days in columns tinted by their sun, which scroll sideways (24 hours
+and 7 days in view); no credits (the other pages give them). The rain of their columns: tests_ha/test_card_rain_columns.py. Details: the rain until tomorrow noon in a few periods, the hour by 5 minutes, the evening by quarter hour,
 48 hours hour by hour and the chances per 3 hours. The answers are the ones recorded on 2026-11-22; the pages are drawn by Node
 outside a browser, and their look is checked in a real Home Assistant by the `card` job of the workflow.
 """
@@ -82,7 +82,7 @@ def test_a_home_page_measured_too_tall_is_drawn_with_flatter_curves_never_flatte
     drawn = heights(render(ANGOULEME)["home"])
     over12 = heights(render(ANGOULEME, squeeze=12)["home"])
     assert over12[0] == drawn[0] - 4 and over12[1] == drawn[1] - 8
-    assert heights(render(ANGOULEME, squeeze=500)["home"]) == [192 - 26, 250 - 52]  # no chance per hour, a chance per day
+    assert heights(render(ANGOULEME, squeeze=500)["home"]) == [184 - 26, 235 - 52]  # no chance per hour; the days say none
 
 
 def test_the_gusts_of_the_days_have_their_own_line_in_the_columns_and_go_once_the_curves_are_at_their_flattest() -> None:
@@ -90,13 +90,13 @@ def test_the_gusts_of_the_days_have_their_own_line_in_the_columns_and_go_once_th
     both curves are at their flattest and the page is still too tall, the days leave it out (the gusts stay on Details)."""
     # Angoulême has gusts on two days and a pill of the season, which flattens the curves by 38 px on a narrow card: 40 px more
     # and both are at their flattest (26 and 52 px), one more and the days leave their gusts out.
-    days = lambda page: text(page).split("jours · max et min", 1)[1]  # noqa: E731
+    days = lambda page: text(page).split("10 jours", 1)[1]  # noqa: E731
     home, flattest, over = (render(ANGOULEME, squeeze=s)["home"] for s in (0, 40, 41))
-    assert home.count('class="pc rf"') == 2 and "vent / rafales" in days(home) and "raf." in days(home)
-    assert heights(home) == [192 - 13, 250 + 16 - 25]
-    assert flattest.count('class="pc rf"') == 2 and heights(flattest) == [192 - 26, 250 + 16 - 52]
-    assert 'class="pc rf"' not in over and "rafales" not in days(over) and "raf." not in days(over)
-    assert heights(over) == [192 - 26, 250 - 52]
+    assert home.count('class="pc rf"') == 2 and "raf." in days(home)
+    assert heights(home) == [184 - 13, 235 + 16 - 25]
+    assert flattest.count('class="pc rf"') == 2 and heights(flattest) == [184 - 26, 235 + 16 - 52]
+    assert 'class="pc rf"' not in over and "raf." not in days(over)
+    assert heights(over) == [184 - 26, 235 - 52]
 
 
 def test_on_a_narrow_card_the_now_block_leaves_out_what_would_be_cut() -> None:
@@ -105,7 +105,7 @@ def test_on_a_narrow_card_the_now_block_leaves_out_what_would_be_cut() -> None:
     wide = text(render(ANGOULEME, width=412)["home"])  # 380 px inside, the phone of the author
     assert "ressenti 8° · 83 %" in wide and "raf. 22" in wide
     narrow = text(render(ANGOULEME, width=374)["home"])
-    now = narrow.split("24 h")[0]  # the days say their gusts ("raf. 25") since the "Calme" sketch
+    now = narrow.split("72 h")[0]  # the days say their gusts ("raf. 25") since the "Calme" sketch
     assert "ressenti 8° · 83 %" in narrow and "raf." not in now and "Rafales 26 vers 21 h 30" in narrow
     narrower = text(render(ANGOULEME, width=360)["home"])
     assert "ressenti 8°" in narrower and "83 %" not in narrower.split("Rafales")[0]
@@ -127,7 +127,7 @@ def test_narrow_day_columns_say_the_day_name_alone_and_smaller_amounts() -> None
     """Seen on the dashboard of the author on 2026-11-27: a card 339 px wide (a section of three on a desktop), seven
     columns of 44 px, "Sam 28Dim 29" and "21 mm0,5 mm" touching."""
     narrow = render(ANGOULEME, width=339)["home"]
-    assert day_names(narrow) == ["Auj.", "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam"] and 'class="bloc serre"' in narrow
+    assert day_names(narrow)[:7] == ["Auj.", "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam"] and 'class="bloc serre"' in narrow
     wide = render(ANGOULEME, width=412)["home"]
     assert day_names(wide)[:3] == ["Auj.", "Lun 23", "Mar 24"] and "serre" not in wide
     css = CARD_FILE.read_text(encoding="utf-8")
@@ -135,11 +135,12 @@ def test_narrow_day_columns_say_the_day_name_alone_and_smaller_amounts() -> None
 
 
 def test_on_narrow_hour_columns_english_says_the_hour_alone() -> None:
-    """"21:00" does not fit a column of 32 px beside "23:00"; "21 h" does."""
-    hours = lambda html: [text(x) for x in re.findall(r'<span class="hr"[^>]*>(.*?)</span>', html)]  # noqa: E731
-    assert hours(render(ANGOULEME, lang="en", width=412)["home"])[:3] == ["21", "23", "01"]
-    assert hours(render(ANGOULEME, lang="en", width=1200)["home"])[:2] == ["21:00", "22:00"]
-    assert hours(render(ANGOULEME, width=412)["home"])[:2] == ["21 h", "23 h"]
+    """"21:00" does not fit a column of 32 px beside "23:00"; "21 h" does. The first slot of a day says the day's name: the
+    hours go on over three days (from 2026-12-01), scrolled to."""
+    hours = lambda html: [text(x) for x in re.findall(r'<span class="hr[^"]*"[^>]*>(.*?)</span>', html)]  # noqa: E731
+    assert hours(render(ANGOULEME, lang="en", width=412)["home"])[:4] == ["21", "23", "Mon", "03"]
+    assert hours(render(ANGOULEME, lang="en", width=1200)["home"])[:5] == ["21:00", "22:00", "23:00", "Mon", "01:00"]
+    assert hours(render(ANGOULEME, width=412)["home"])[:4] == ["21 h", "23 h", "Lun", "3 h"]
 
 
 def day_cells(html: str) -> list[str]:
@@ -167,7 +168,7 @@ def test_the_gust_of_today_is_left_out_when_below_the_wind_of_the_whole_day() ->
 
 def test_colour_only_where_it_says_something() -> None:
     """The "Calme" sketch: the temperatures keep the colour of their value, the wind is grey, a gust has a colour only from
-    60 km/h (yellow, orange from 80), the rain of a day is a gauge of the same width every day."""
+    60 km/h (yellow, orange from 80); the rain is in the colours of the radar (sketch C of 2026-12-01)."""
     home = render(ANGOULEME, width=412)["home"]
     now = home.split('class="tuile"')[0]
     assert '<b style="color:#F4F7FA">12</b>&nbsp;km/h' in now  # the wind of now in the colour of the text
@@ -175,11 +176,7 @@ def test_colour_only_where_it_says_something() -> None:
     assert re.search(r'font-size:\d+px;color:#[0-9a-f]{6}">[0-9]+°', now)  # the temperature in its colour (a mix of the ramp)
     hours = home.split('class="cols"')[1]
     assert "<small" not in "".join(re.findall(r'<div class="vt">(.*?)</div>', hours))  # gusts of 18 to 26 km/h: left out
-    cells = day_cells(home)
-    assert all('<span class="gauge">' in cell for cell in cells) and 'class="bw"><i' not in home
-    wet = [cell for cell in cells if "mm</b>" in cell]
-    assert wet and all('<span class="gauge"><i style="width:' in cell for cell in wet)
-    assert '<span class="gauge"></span>' in "".join(cell for cell in cells if "sec</b>" in cell)
+    assert 'class="gauge"' not in home  # the gauge of the days of before
     css = CARD_FILE.read_text(encoding="utf-8")
     assert re.search(r"\n\.vt span\{[^}]*color:var\(--vc-t2\)", css) and re.search(r"\n\.vt2\{[^}]*color:var\(--vc-t2\)", css)
     # A strong gust, of an hour and of a day, in its colour.
@@ -227,16 +224,17 @@ def test_home_says_now_the_rain_of_the_hour_the_hours_and_the_days_without_credi
     assert "Bruine faible" in home and "ressenti 8° · 83 %" in home
     assert "Rafales 26 vers 21 h 30" in home and "1021 hPa ↗" in home and "Air assez bon · UV 0" in home
     assert "Pas de pluie dans l’heure" in home and "Prochaine pluie vers 22 h 30" in home
-    assert "24 h · par 2 h" in home and "7 jours · max et min" in home and "Auj." in home
+    assert "72 h · par 2 h" in home and "10 jours" in home and "Auj." in home  # "· max et min" left out under 352 px
+    assert "10 jours · max et min" in text(render(ANGOULEME, width=412)["home"])
     assert "Données" not in home
-    # A column per 2-hour slot and per day; the current one and today ringed.
-    assert out["home"].count('class="cl"') == 12 + 7 and out["home"].count("box-shadow:inset") == 2
+    # A column per 2-hour slot (72 hours, 24 in view) and per day (10, 7 in view); the current one and today ringed.
+    assert out["home"].count('class="cl"') == 36 + 10 and out["home"].count("box-shadow:inset") == 2
 
 
 def test_on_a_wall_screen_the_hours_go_one_by_one_over_ten_days() -> None:
     home = render(ANGOULEME, width=1200)["home"]
-    assert "24 h · heure par heure" in text(home) and "10 jours · max et min" in text(home)
-    assert home.count('class="cl"') == 24 + 10
+    assert "72 h · heure par heure" in text(home) and "10 jours · max et min" in text(home)
+    assert home.count('class="cl"') == 72 + 10
 
 
 def columns(html: str) -> str:
@@ -320,29 +318,37 @@ def sun_lines(html: str) -> list[str]:
     return [text(x) for x in re.findall(r'<span class="ds"[^>]*>(.*?)</span>', html)]
 
 
-def test_the_days_say_their_hours_of_sunshine_under_their_icon_as_the_sketch() -> None:
-    """The "Lueur" sketch: "● 2 h" under the icon of each day; under an hour, in minutes ("0,5 h" in a narrow column)."""
+def test_details_say_the_hours_of_sunshine_of_the_days() -> None:
+    """Moved from the home page on 2026-12-01 (it keeps them as the tint of its columns): "Soleil · heures par jour", each day
+    its name and "● 2 h"; under an hour in minutes ("0,5 h" in a narrow column)."""
     point = with_sunshine(ANGOULEME, [2.0, 1.0, 4.2, 0.5, 0.0, 5.0, 7.3])
-    home = render(point, width=412)["home"]
-    assert sun_lines(home) == ["2 h", "1 h", "4 h", "30 min", "0 h", "5 h", "7 h"]
-    assert "soleil · pluie · vent / rafales" in text(home)
-    assert sun_lines(render(point, width=339)["home"])[3] == "0,5 h"
-    assert "sun · rain · wind / gusts" in text(render(point, lang="en")["home"])
+    details = render(point, width=412)["details"]
+    assert "Soleil · heures par jour" in text(details) and sun_lines(details) == ["2 h", "1 h", "4 h", "30 min", "0 h", "5 h", "7 h"]
+    names = [text(x) for x in re.findall(r'<span><b style="[^"]*">(.*?)</b><span class="ds"', details)]
+    assert names == ["Auj.", "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam"]
+    assert sun_lines(render(point, width=339)["details"])[3] == "0,5 h"
+    assert "Sunshine · hours a day" in text(render(point, lang="en")["details"])
+    home = render(point)["home"]
+    assert 'class="ds"' not in home and "soleil · pluie" not in text(home)
 
 
-def test_a_day_whose_sunshine_is_unknown_keeps_an_empty_line_and_a_page_without_any_draws_as_before() -> None:
-    point = with_sunshine(ANGOULEME, [2.0, None, 4.0])
-    lines = sun_lines(render(point)["home"])
-    assert lines[:3] == ["2 h", "", "4 h"] and set(lines[3:]) == {""}
-    before = render(ANGOULEME)["home"]  # the recorded answer: no hours of sunshine at all
-    assert 'class="ds"' not in before and "soleil" not in text(before).split("7 jours")[1]
-    assert heights(before)[1] + 14 == heights(render(point)["home"])[1]  # the line of sunshine: 14 px more for the days
+def test_the_dot_of_a_sunny_day_is_golden() -> None:
+    """Gold for a day whose sunshine is a large share of its daylight (late November: about 9 h), grey for a day without."""
+    details = render(with_sunshine(ANGOULEME, [8.0, 0.0, 2.5]))["details"]
+    dots = [x.lower() for x in re.findall(r'<span class="ds" style="color:(#[0-9a-fA-F]{6})">', details)]
+    assert dots[0] == "#ffc83d" and dots[1] != dots[0] and dots[2] not in (dots[0], dots[1])  # the sun of the icons, dark theme
+
+
+def test_the_days_whose_sunshine_is_unknown_are_left_out_and_without_any_there_is_no_block() -> None:
+    assert sun_lines(render(with_sunshine(ANGOULEME, [2.0, None, 4.0]))["details"]) == ["2 h", "4 h"]
+    assert "Soleil" not in text(render(ANGOULEME)["details"])  # the recorded answer: no hours of sunshine at all
+    assert heights(render(ANGOULEME)["home"]) == heights(render(with_sunshine(ANGOULEME, [2.0] * 10))["home"])
 
 
 def test_the_glow_of_a_day_follows_its_share_of_sunshine_when_the_answer_gives_it() -> None:
     """Gold for a day of sun, grey for a day without, whatever the cloud cover of its hours says (it is only an estimate)."""
     def day_columns(point: dict[str, Any]) -> list[str]:
-        return re.findall(r'class="cl" style="([^"]*)"', render(point)["home"])[-7:]
+        return re.findall(r'class="cl" style="([^"]*)"', render(point)["home"].split('data-defil="d"')[1])
     def top(style: str) -> tuple[int, int, int, int]:  # the colour at the top of the column, "#rrggbbaa"
         h = re.search(r"#([0-9a-f]{8}) 0%", style.lower()).group(1)
         return tuple(int(h[k:k + 2], 16) for k in (0, 2, 4, 6))
