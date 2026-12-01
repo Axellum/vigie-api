@@ -334,6 +334,9 @@ def test_the_beaches_of_countries_without_a_coast_are_all_inland() -> None:
         ("hemsedal", "NO"),
         ("serra da estrela", "PT"),
         ("cairngorm", "GB"),
+        ("vail", "US"),
+        ("breckenridge", "US"),
+        ("alyeska", "US"),  # Alaska
     ],
 )
 def test_ski_areas_abroad_everybody_knows_are_there(word: str, country: str) -> None:
@@ -387,7 +390,7 @@ def test_no_place_of_a_territory_with_a_code_of_its_own_is_given_the_country() -
         mine = [p for p in found if p.country == code]
         assert mine and all(south <= p.lat <= north and west <= p.lon <= east for p in mine), code
     assert not [
-        b for b in beaches.search_beaches(None, 30, None, None, "arashi", 50, 0).beaches if b.country == "NL"
+        b for b in beaches.search_beaches(None, 30, None, "arashi", None, 50, 0).beaches if b.country == "NL"
     ]  # Aruba
 
 
@@ -396,3 +399,15 @@ def test_the_beaches_of_greece_with_names_in_greek_are_not_taken_for_one_another
     greek = [e.beach for e in beaches.beach_entries() if e.beach.country == "GR"]
     assert len(greek) > 2500 and sum(1 for b in greek if b.water == "sea") > 2500
     assert len({b.name for b in greek}) > 2000
+
+
+def test_the_united_states_are_there_state_by_state_hawaii_and_alaska_included() -> None:
+    # asked state by state (51 parts with the District of Columbia): a territory such as Puerto Rico is not a state and is not asked
+    us = [e.beach for e in beaches.beach_entries() if e.beach.country == "US"]
+    assert len(us) > 4000 and sum(1 for b in us if b.water == "sea") > 2000
+    assert any(b.lat < 23 and b.lon < -150 for b in us) and any(b.lat > 55 for b in us)  # Hawaii, Alaska
+    assert not [b for b in us if b.lat < 20 and b.lon > -70]  # Puerto Rico, the US Virgin Islands
+    hanauma = [b for b in beaches.search_beaches(None, 30, None, "hanauma", None, 50, 0).beaches if b.country == "US"]
+    assert hanauma and all(b.water == "sea" for b in hanauma)
+    top = [a for a in beaches.search_ski_areas(None, 30, None, "breckenridge", 50, 0).areas if a.country == "US"]
+    assert top and 3500 < (top[0].top_m or 0) < 4000 and top[0].lifts > 20
