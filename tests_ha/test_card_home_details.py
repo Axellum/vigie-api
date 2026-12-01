@@ -99,24 +99,26 @@ def test_the_gusts_of_the_days_have_their_own_line_in_the_columns_and_go_once_th
     assert heights(over) == [184 - 26, 235 - 52]
 
 
-def test_on_a_narrow_card_the_now_block_leaves_out_what_would_be_cut() -> None:
-    """Measured on 2026-11-27 with Home Assistant's fonts: the gust of now does not fit under 370 px inside, the humidity under
-    340; the gusts to come stay beside."""
-    wide = text(render(ANGOULEME, width=412)["home"])  # 380 px inside, the phone of the author
-    assert "ressenti 8° · 83 %" in wide and "raf. 22" in wide
-    narrow = text(render(ANGOULEME, width=374)["home"])
-    now = narrow.split("72 h")[0]  # the days say their gusts ("raf. 25") since the "Calme" sketch
-    assert "ressenti 8° · 83 %" in narrow and "raf." not in now and "Rafales 26 vers 21 h 30" in narrow
-    narrower = text(render(ANGOULEME, width=360)["home"])
-    assert "ressenti 8°" in narrower and "83 %" not in narrower.split("Rafales")[0]
+def test_on_a_phone_now_stands_in_a_column_with_its_gauges_beside() -> None:
+    """Sketch A of 2026-12-01: four gauges beside now. On a phone's card (under 448 px inside) now is a column, icon and
+    temperature over the words, which leaves the gauges the room of their words (measured on the demo, 300 to 480 px); from 448 px
+    now is a line and the gauges 212 px wide; under 340 px, all a little smaller."""
+    for width in (339, 374, 412):
+        home = render(ANGOULEME, width=width)["home"]
+        assert '<div class="now col">' in home and ('class="jauges petites mini"' in home) == (width < 340)
+        now = text(home.split('class="ciel')[0])
+        assert "Bruine faible" in now and "ressenti 8°" in now and "12 km/h" in now and "SO · raf. 22" in now
+    wide = render(ANGOULEME, width=480)["home"]
+    assert '<div class="now col">' not in wide and '<div class="jauges" style="width:212px">' in wide
 
 
-def test_a_line_of_now_measured_cut_is_drawn_again_with_less() -> None:
-    """The widths above are measured in French; a longer word ("gusts") or another font is measured by the card itself."""
-    assert "gusts 22" in text(render(ANGOULEME, lang="en", width=412)["home"])
-    less = text(render(ANGOULEME, lang="en", width=412, now_less=1)["home"])
-    assert "gusts 22" not in less and "feels like 8° · 83 %" in less
-    assert "83 %" not in text(render(ANGOULEME, lang="en", width=412, now_less=2)["home"]).split("Gusts")[0]
+def test_a_text_of_now_measured_cut_puts_the_gauges_under_it_in_a_row() -> None:
+    """A longer word than in French or another font is measured by the card itself (`_render`): the gauges go under now, four in
+    a row."""
+    home = render(ANGOULEME, lang="en", width=412)["home"]
+    assert 'class="jauges petites"' in home and "SW · gusts 22" in text(home)
+    less = render(ANGOULEME, lang="en", width=412, now_less=1)["home"]
+    assert '<div class="jauges quatre">' in less and '<div class="now col">' not in less and "feels like 8°" in text(less)
 
 
 def day_names(html: str) -> list[str]:
@@ -167,12 +169,12 @@ def test_the_gust_of_today_is_left_out_when_below_the_wind_of_the_whole_day() ->
 
 
 def test_colour_only_where_it_says_something() -> None:
-    """The "Calme" sketch: the temperatures keep the colour of their value, the wind is grey, a gust has a colour only from
-    60 km/h (yellow, orange from 80); the rain is in the colours of the radar (sketch C of 2026-12-01)."""
+    """The "Calme" sketch: the temperatures keep the colour of their value, the wind of the hours and of the days is grey, a gust
+    has a colour only from 60 km/h (yellow, orange from 80); the rain is in the colours of the radar (sketch C of 2026-12-01).
+    Since sketch A of 2026-12-01 the wind of now is in its gauge, in the colour of its band (under 20 km/h: green)."""
     home = render(ANGOULEME, width=412)["home"]
     now = home.split('class="tuile"')[0]
-    assert '<b style="color:#F4F7FA">12</b>&nbsp;km/h' in now  # the wind of now in the colour of the text
-    assert "raf. <b style=\"color:#F4F7FA\">22</b>" in now and 'Rafales <b style="color:#F4F7FA">26</b>' in now
+    assert '<b style="color:#6FE3B0">12<small> km/h</small></b><small>SO · raf. 22</small>' in now
     assert re.search(r'font-size:\d+px;color:#[0-9a-f]{6}">[0-9]+°', now)  # the temperature in its colour (a mix of the ramp)
     hours = home.split('class="cols"')[1]
     assert "<small" not in "".join(re.findall(r'<div class="vt">(.*?)</div>', hours))  # gusts of 18 to 26 km/h: left out
@@ -221,8 +223,9 @@ def test_the_redrawn_pages_set_their_own_line_height_and_the_rain_tile_drops_the
 def test_home_says_now_the_rain_of_the_hour_the_hours_and_the_days_without_credits() -> None:
     out = render(ANGOULEME)
     home = text(out["home"])
-    assert "Bruine faible" in home and "ressenti 8° · 83 %" in home
-    assert "Rafales 26 vers 21 h 30" in home and "1021 hPa ↗" in home and "Air assez bon · UV 0" in home
+    assert "Bruine faible" in home and "ressenti 8°" in home and "83 % très humide" in home
+    assert "1021 ↗ beau temps" in home and "Assez bon air" in home and "UV faible" in home
+    assert "Rafales" not in home  # the gust to come left the home page with sketch A (2026-12-01); the days and Details say gusts
     assert "Pas de pluie dans l’heure" in home and "Prochaine pluie vers 22 h 30" in home
     assert "72 h · par 2 h" in home and "10 jours" in home and "Auj." in home  # "· max et min" left out under 352 px
     assert "10 jours · max et min" in text(render(ANGOULEME, width=412)["home"])
