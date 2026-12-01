@@ -17,7 +17,7 @@ the dashboard resource the integration lists where the www folder is served), an
 
 It fails when the frontend did not load the card, when the card shows no page or an error (then a capture
 ``echec_<width>_<theme>.png`` and what the card and Home Assistant said are kept), when a page of the card is missing,
-when its home page or the Sea page of its beach does not fit the card (760 px high: it must not scroll, with Home Assistant's
+when its home page or the Sea page of its beach does not fit the card (824 px high: it must not scroll, with Home Assistant's
 own fonts and line height) or cuts a text (an ellipsis) or crowds two neighbouring columns (their texts less than 3 px apart),
 when a strip of its home page (the hours, the days) does not scroll when dragged by the mouse or the drag changes the page,
 when the editor does not draw all its fields or its stations do not change the card's configuration, or when the browser

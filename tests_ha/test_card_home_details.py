@@ -65,15 +65,22 @@ def render(point: dict[str, Any], *, lang: str = "fr", width: int = 374, now: in
 
 
 def test_the_card_has_the_fixed_size_of_the_sketches() -> None:
-    """480 x 760 px: 12 rows and the whole width of a section of the sections grid, not resizable, 15 units of 50 px elsewhere."""
+    """480 x 824 px: 13 rows and the whole width of a section of the sections grid, not resizable, 16 units of 50 px elsewhere
+    (760 px and 12 rows until the clouds and the light of the strips, 2026-12-01)."""
     out = render(ANGOULEME)
-    assert out["grid"] == {"columns": 12, "min_columns": 12, "rows": 12, "min_rows": 12, "max_rows": 12}
-    assert out["size"] == 15
+    assert out["grid"] == {"columns": 12, "min_columns": 12, "rows": 13, "min_rows": 13, "max_rows": 13}
+    assert out["size"] == 16
+    assert "ha-card{height:824px;" in CARD_FILE.read_text(encoding="utf-8")
 
 
 def heights(html: str) -> list[int]:
     """The heights of the blocks of columns, hours then days."""
     return [int(h) for h in re.findall(r'class="cols" style="width:[^;"]*;height:(\d+)px"', html)]
+
+
+# The rows of the clouds by level (16 px) and the band of the light (17 px, 4 px into the rain of the hours, 2 into the days'),
+# from the clouds and the radiation of Angoulême's hours (see test_card_clouds_light.py).
+SKY_H, SKY_D = 16 + 17 - 4, 16 + 17 - 2
 
 
 def test_a_home_page_measured_too_tall_is_drawn_with_flatter_curves_never_flatter_than_set() -> None:
@@ -82,7 +89,7 @@ def test_a_home_page_measured_too_tall_is_drawn_with_flatter_curves_never_flatte
     drawn = heights(render(ANGOULEME)["home"])
     over12 = heights(render(ANGOULEME, squeeze=12)["home"])
     assert over12[0] == drawn[0] - 4 and over12[1] == drawn[1] - 8
-    assert heights(render(ANGOULEME, squeeze=500)["home"]) == [184 - 26, 235 - 52]  # no chance per hour; the days say none
+    assert heights(render(ANGOULEME, squeeze=500)["home"]) == [184 - 26 + SKY_H, 235 - 52 + SKY_D]  # no chance per hour
 
 
 def test_the_gusts_of_the_days_have_their_own_line_in_the_columns_and_go_once_the_curves_are_at_their_flattest() -> None:
@@ -93,10 +100,10 @@ def test_the_gusts_of_the_days_have_their_own_line_in_the_columns_and_go_once_th
     days = lambda page: text(page).split("10 jours", 1)[1]  # noqa: E731
     home, flattest, over = (render(ANGOULEME, squeeze=s)["home"] for s in (0, 40, 41))
     assert home.count('class="pc rf"') == 2 and "raf." in days(home)
-    assert heights(home) == [184 - 13, 235 + 16 - 25]
-    assert flattest.count('class="pc rf"') == 2 and heights(flattest) == [184 - 26, 235 + 16 - 52]
+    assert heights(home) == [184 - 13 + SKY_H, 235 + 16 - 25 + SKY_D]
+    assert flattest.count('class="pc rf"') == 2 and heights(flattest) == [184 - 26 + SKY_H, 235 + 16 - 52 + SKY_D]
     assert 'class="pc rf"' not in over and "raf." not in days(over)
-    assert heights(over) == [184 - 26, 235 - 52]
+    assert heights(over) == [184 - 26 + SKY_H, 235 - 52 + SKY_D]
 
 
 def test_on_a_phone_now_stands_in_a_column_with_its_gauges_beside() -> None:
@@ -213,7 +220,7 @@ def test_the_redrawn_pages_set_their_own_line_height_and_the_rain_tile_drops_the
     """Home Assistant gives its text a line height of 1.6, which made the home page of the fixed card scroll on a phone."""
     css = CARD_FILE.read_text(encoding="utf-8")
     assert re.search(r"\n\.pile\{[^}]*line-height:normal", css)
-    assert re.search(r"\n:host\{display:block\}", css)  # not the height of a panel view: the card is 760 px high
+    assert re.search(r"\n:host\{display:block\}", css)  # not the height of a panel view: the card is 824 px high
     assert "@container (max-width:130px){.tuile .tl span:nth-child(2){display:none}}" in css
     assert "@container (max-width:80px){.tuile .tl{display:none}}" in css
     # its second line ("Prochaine pluie après-demain vers 6 h") goes on two lines rather than ending in "…"

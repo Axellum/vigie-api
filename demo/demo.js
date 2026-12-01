@@ -26,7 +26,7 @@ const PLACES = [
   },
 ];
 const PAGES = ['home', 'details', 'alerts', 'place', 'sea', 'map', 'mountain', 'normal'];
-const CARD_HEIGHT = 760; // the fixed size of the card in a sections view: 12 rows of the grid
+const CARD_HEIGHT = 824; // the fixed size of the card in a sections view: 13 rows of the grid
 const MAP_RECORD = 'map'; // data/map.json
 const MAX_BEACHES = 6; // the beaches kept at most, as the integration and the card (`MAX_BEACHES`)
 

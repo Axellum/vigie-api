@@ -174,7 +174,7 @@ h2 {
 .frame {
   flex: none;
   width: min(var(--card-width, 480px), 100%);
-  height: var(--card-height, 760px);
+  height: var(--card-height, 824px);
   background: var(--ha-card-background);
   border-radius: 12px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
