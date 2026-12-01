@@ -15,7 +15,7 @@ from app.collectors.flood_air import (
     USGSVolcanoCollector,
 )
 from app.collectors.marine import OpenMeteoMarineCollector
-from app.collectors.seismic import EMSCCollector, USGSCollector
+from app.collectors.seismic import EMSCCollector, EMSCRegionalCollector, USGSCollector
 from app.collectors.space_weather import NOAASWPCCollector
 from app.collectors.weather import MetNorwayCollector, OpenMeteoCollector, RainViewerCollector
 from tests.helpers import Provider, SimClock
@@ -31,6 +31,7 @@ EXPECTED_TTL_S = {
     "rainviewer_radar": 600,  # radar frames every 10 minutes
     "usgs_eq": 60,  # feed updated every minute
     "emsc_seismic": 60,  # not verified
+    "emsc_regional": 300,  # not verified; the world request already carries 4.5 and above, a felt earthquake can be five minutes late (ADR 0076)
     "gdacs_global": 180,  # not verified
     "noaa_nws": 120,  # not verified
     "usgs_volcano_gvp": 600,  # not verified
@@ -48,6 +49,7 @@ def all_collectors() -> list[BaseCollector[Any]]:
         RainViewerCollector(),
         USGSCollector(),
         EMSCCollector(),
+        EMSCRegionalCollector(),
         GDACSCollector(),
         NOAANWSCollector(),
         USGSVolcanoCollector(),

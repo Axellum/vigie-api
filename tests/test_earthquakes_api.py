@@ -40,6 +40,7 @@ def quake(event_id: str, age_s: int, **update: object) -> HazardAlert:
 def listed(world: World, monkeypatch: pytest.MonkeyPatch, usgs: list[HazardAlert], emsc: list[HazardAlert] | None = None) -> None:
     monkeypatch.setattr(world.aggregator.usgs, "fetch", AsyncMock(return_value=usgs))
     monkeypatch.setattr(world.aggregator.emsc, "fetch", AsyncMock(return_value=emsc or []))
+    monkeypatch.setattr(world.aggregator.emsc_regional, "fetch", AsyncMock(return_value=[]))
 
 
 def test_the_earthquakes_within_the_radius_strongest_first(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -54,7 +55,7 @@ def test_the_earthquakes_within_the_radius_strongest_first(world: World, monkeyp
     assert body["count"] == 2 and body["feeds_min_magnitude"] == FEEDS_MIN_MAGNITUDE == 4.5
     assert body["query"] == {**PANAMA, "radius_km": 200.0, "min_magnitude": 4.5, "hours": 24.0}
     assert set(body["derived"]) == {"distance_km", "bearing_deg", "bearing_cardinal", "listed_now"}
-    assert {s["provider_id"]: s["answered"] for s in body["sources"]} == {"usgs_eq": True, "emsc_seismic": True}
+    assert {s["provider_id"]: s["answered"] for s in body["sources"]} == {"usgs_eq": True, "emsc_seismic": True, "emsc_regional": True}
     assert credit_text("usgs") in body["attribution"] and credit_text("emsc") in body["attribution"]
 
 
@@ -100,7 +101,7 @@ def test_a_source_that_does_not_answer_is_said_and_not_credited(world: World, mo
     monkeypatch.setattr(world.aggregator.emsc, "fetch", AsyncMock(return_value=[]))
     body = world.client.get("/v1/earthquakes", params=PANAMA).json()
     assert body["earthquakes"] == [] and body["count"] == 0
-    assert {s["provider_id"]: s["answered"] for s in body["sources"]} == {"usgs_eq": False, "emsc_seismic": True}
+    assert {s["provider_id"]: s["answered"] for s in body["sources"]} == {"usgs_eq": False, "emsc_seismic": True, "emsc_regional": True}
     assert body["attribution"] == credit_text("emsc")
 
 

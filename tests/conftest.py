@@ -147,6 +147,7 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[World]:
     weather = samples.parsed_open_meteo()
     monkeypatch.setattr(aggregator.usgs, "fetch", AsyncMock(return_value=[]))
     monkeypatch.setattr(aggregator.emsc, "fetch", AsyncMock(return_value=[]))
+    monkeypatch.setattr(aggregator.emsc_regional, "fetch", AsyncMock(return_value=[]))
     monkeypatch.setattr(aggregator.gdacs, "fetch", AsyncMock(return_value=[]))
     monkeypatch.setattr(aggregator.noaa_nws, "fetch", AsyncMock(return_value=[]))
     monkeypatch.setattr(aggregator.volcano, "fetch", AsyncMock(return_value=[]))

@@ -135,6 +135,11 @@ def _are_duplicate_hazards(
     dist_km = haversine_km(a.lat, a.lon, b.lat, b.lon)
 
     if a.category == HazardCategory.EARTHQUAKE:
+        # Two events of one source with two ids are two earthquakes (a source does not report one event twice): the aftershocks of magnitude 3
+        # that the felt-earthquake request lists (ADR 0076) must not melt into each other, nor take the magnitude of the biggest.
+        reporters_a, reporters_b = set(a.sources or [a.source]), set(b.sources or [b.source])
+        if a.id != b.id and len(reporters_a) == 1 and reporters_a == reporters_b:
+            return False
         return time_diff <= max_time_diff_s and dist_km <= max_dist_km
 
     # Extended phenomena (cyclones, volcanoes, tsunamis, floods): 6 hour window and 150 km

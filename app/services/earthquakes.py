@@ -1,6 +1,6 @@
 """The earthquakes near a position (``GET /v1/earthquakes``): the hazards the seismic sources listed, and the history the API kept.
 
-The feeds keep a short window (USGS the last day, EMSC its last 40 events), so an earthquake of the last days comes from the
+The feeds keep a short window (USGS the last day, EMSC its last 40 events of 4.5 and above, and its last day from magnitude 3 around the Mediterranean), so an earthquake of the last days comes from the
 history of hazards the API records at each reading; ``listed_now`` tells the two apart. Two sources that report the same event
 are one earthquake (``deduplicate_hazards``), whether they are in the feeds now or only in the history. Nothing here asks a provider.
 """
@@ -15,7 +15,9 @@ from app.models.schemas import HazardAlert, HazardCategory
 from app.models.watch import WatchedSource
 from app.services.geodesy import _are_duplicate_hazards, deduplicate_hazards, enrich_hazard_for_point, haversine_km
 
-# The feeds the collectors read list nothing smaller (``app/collectors/seismic.py``: USGS `4.5_day`, EMSC `minmag=4.5`).
+# The world feeds the collectors read list nothing smaller (``app/collectors/seismic.py``: USGS `4.5_day`, EMSC `minmag=4.5`). Around the
+# Mediterranean a second EMSC request goes down to magnitude 3 (ADR 0076): the earthquakes it alone brings are "felt only", and no
+# alert goes out for them (``is_felt_only``).
 FEEDS_MIN_MAGNITUDE = 4.5
 
 DEFAULT_RADIUS_KM = 300.0
@@ -24,6 +26,11 @@ DEFAULT_HOURS = 24.0
 MAX_HOURS = 168.0  # a week of history
 DEFAULT_LIMIT = 20
 MAX_LIMIT = 100
+
+
+def is_felt_only(hazard: HazardAlert) -> bool:
+    """An earthquake smaller than the world feeds list: it is there to be seen (map, list, events, ``/v1/earthquakes``), never pushed or put in the CAP feed."""
+    return hazard.category == HazardCategory.EARTHQUAKE and hazard.value_primary is not None and hazard.value_primary < FEEDS_MIN_MAGNITUDE
 
 
 def _is_quake(hazard: HazardAlert) -> bool:

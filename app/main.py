@@ -1286,7 +1286,9 @@ async def get_embedded_frame(
     description=(
         "The earthquakes the seismic sources reported (USGS and EMSC, one event when both report it) within `radius_km` of a "
         "position over the last `hours` hours, the strongest first. The feeds keep a short window (USGS the last day, EMSC its "
-        "last 40 events) and list nothing below magnitude 4.5 (`feeds_min_magnitude`); an earthquake they no longer list comes "
+        "last 40 events) and list nothing below magnitude 4.5 (`feeds_min_magnitude`), except around the Mediterranean where a second "
+        "EMSC request lists the last day from magnitude 3 (`emsc_regional` in `sources`, ADR 0076; ask `min_magnitude=3` to see them); "
+        "an earthquake they no longer list comes "
         "from the history the instance kept (`listed_now` false), so an instance started recently knows less. `sources` says "
         "whether each source answered and since when it has been read without a gap. No weather provider is asked: this route "
         "costs no call per client. A magnitude is not an official warning."

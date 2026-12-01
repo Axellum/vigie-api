@@ -44,7 +44,7 @@ from app.collectors.meteoalarm import MeteoAlarmCapCollector, MeteoAlarmCollecto
 from app.collectors.metservice import MetServiceCollector
 from app.collectors.nhc import NHCCollector
 from app.collectors.nve_avalanche import NVEAvalancheCollector
-from app.collectors.seismic import EMSCCollector, USGSCollector
+from app.collectors.seismic import EMSCCollector, EMSCRegionalCollector, USGSCollector
 from app.collectors.space_weather import NOAASWPCCollector
 from app.collectors.swic import SwicCollector
 from app.collectors.swic_registry import SwicRegistryCollector
@@ -229,6 +229,8 @@ def source_of(request: httpx.Request) -> Optional[str]:
         return "meteoalarm_cap" if request.url.path.startswith("/api/v1/warnings/") else "meteoalarm_atom"
     if request.url.host == "public-api.meteofrance.fr" and "/DPBRA/" in request.url.path:
         return "meteofrance_bra"  # the other Météo-France APIs on this host are not simulated
+    if request.url.host == "www.seismicportal.eu" and "minlatitude" in request.url.params:
+        return "emsc_regional"  # the felt earthquakes (ADR 0076): the same host, a request with a box
     if request.url.host == "api01.nve.no" and "/forecast/avalanche/" in request.url.path:
         return "nve_avalanche"
     return HOST_TO_SOURCE.get(request.url.host)
@@ -443,6 +445,10 @@ class Upstream:
             names = {"3": "meteofrance_bra_mont_blanc.xml", "66": "meteofrance_bra_haute_bigorre.xml"}
             name = names.get(request.url.params.get("id-massif", ""))
             return httpx.Response(200, content=(FIXTURES / "avalanches" / name).read_bytes()) if name else httpx.Response(404)
+        if source == "emsc_regional":
+            body = self.bodies.get(source) or (FIXTURES / "emsc" / "regional_day_2026-12-01.json").read_bytes()
+            self.bytes[source] += len(body)
+            return httpx.Response(200, content=body, headers={"Content-Type": "application/json"})
         if source == "tsunami_warning_centers":
             return self._tsunami(request)
         if source == "nhc_storms":
@@ -638,6 +644,7 @@ class Simulation:
         self.aggregator = AggregatorService(
             usgs=USGSCollector(http_client=http),
             emsc=EMSCCollector(http_client=http),
+            emsc_regional=EMSCRegionalCollector(http_client=http),
             gdacs=GDACSCollector(http_client=http),
             noaa_nws=NOAANWSCollector(http_client=http),
             volcano=USGSVolcanoCollector(http_client=http),

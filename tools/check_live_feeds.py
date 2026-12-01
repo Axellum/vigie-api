@@ -137,7 +137,7 @@ from app.collectors.nve_avalanche import (  # noqa: E402
 from app.collectors.official_tides import OfficialTide  # noqa: E402
 from app.collectors.refmar import RefmarCollector  # noqa: E402
 from app.collectors.sea_level_networks import SeaLevelNetworkCollector  # noqa: E402
-from app.collectors.seismic import EMSCCollector, USGSCollector  # noqa: E402
+from app.collectors.seismic import EMSCCollector, EMSCRegionalCollector, USGSCollector  # noqa: E402
 from app.collectors.smhi import PHENOMENA as SMHI_PHENOMENA  # noqa: E402
 from app.collectors.smhi import SMHICollector  # noqa: E402
 from app.collectors.space_weather import NOAASWPCCollector  # noqa: E402
@@ -213,6 +213,20 @@ async def check_emsc(client: httpx.AsyncClient) -> Result:
     if parsed == 0:
         return Result("emsc_seismic", "FAIL", f"{raw} events in the answer, none understood")
     return Result("emsc_seismic", "ok", f"{parsed} of {raw} events parsed")
+
+
+async def check_emsc_regional(client: httpx.AsyncClient) -> Result:
+    """EMSC felt earthquakes (ADR 0076): the request of the collector, its parameters accepted, the events understood when there are some."""
+    collector = EMSCRegionalCollector()
+    resp = await collector._get(client, EMSCCollector.QUERY_URL, params=collector.query_params())
+    resp.raise_for_status()
+    payload = resp.json()
+    raw, parsed = len(_features(payload)), len(EMSCCollector.parse_geojson(payload))
+    if raw == 0:
+        return Result("emsc_regional", "empty", "the service lists no event in the box over the last day")
+    if parsed == 0:
+        return Result("emsc_regional", "FAIL", f"{raw} events in the answer, none understood")
+    return Result("emsc_regional", "ok", f"{parsed} of {raw} events parsed")
 
 
 async def check_gdacs(client: httpx.AsyncClient) -> Result:
@@ -1369,6 +1383,7 @@ async def check_nasa_gibs_imerg(client: httpx.AsyncClient) -> Result:
 CHECKS: dict[str, Check] = {
     "usgs_eq": check_usgs,
     "emsc_seismic": check_emsc,
+    "emsc_regional": check_emsc_regional,
     "gdacs_global": check_gdacs,
     "noaa_nws": check_noaa_nws,
     "usgs_volcano_gvp": check_usgs_volcano,

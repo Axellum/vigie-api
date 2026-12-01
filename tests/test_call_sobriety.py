@@ -115,6 +115,11 @@ async def test_a_day_of_1000_clients_on_50_points_stays_under_the_open_meteo_quo
     print(f"tsunami.gov: {tsunami_calls} requests, {simulation.upstream.bytes['tsunami_warning_centers'] / 1000:.0f} kB; NHC: {nhc_calls} requests, "
           f"{simulation.upstream.bytes['nhc_storms'] / 1000:.0f} kB")
 
+    # The felt earthquakes around the Mediterranean (ADR 0076): one request per lifetime of its cache entry (300 s), never more, whatever the load.
+    regional_calls = result.calls["emsc_regional"]
+    assert 240 < regional_calls <= DAY_S // 300 + 1
+    print(f"EMSC felt earthquakes: {regional_calls} requests, {simulation.upstream.bytes['emsc_regional'] / 1000:.0f} kB")
+
     # What the API counted is what the providers received (the figures of GET /v1/providers are real).
     sim_clock.now = DAY_S - 1.0  # inside the 24 h window of the first requests
     for collector in simulation.aggregator.get_all_collectors():
