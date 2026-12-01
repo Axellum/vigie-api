@@ -283,6 +283,21 @@ class AirHourlyPoint(BaseModel):
     european_aqi: Optional[int] = Field(default=None, ge=0, description="European air quality index (EAQI)")
 
 
+class RainHourly(BaseModel):
+    """The precipitation hour by hour over the days of the forecast (14 at most), from the hour in progress (``/v1/point``
+    with ``compact=false``), for a chart of the rain of each day.
+
+    The hours `hourly` gives come first, from its source (the Météo-France models in France); the later ones come from
+    Open-Meteo's hourly forecast (its global models), asked up to the 14 days of `daily`. An hour no source gives is null,
+    never 0."""
+
+    start_utc: int = Field(description="Start of the first hour (UTC epoch seconds): the hour in progress")
+    interval_minutes: int = Field(default=60, description="Length of a step of `mm_per_step` (minutes)")
+    mm_per_step: list[Optional[float]] = Field(
+        description="Precipitation (mm) of each hour from `start_utc` on, 336 at most; null for an hour no source gives",
+    )
+
+
 class RainNowcast(BaseModel):
     """The rain of four 15-minute steps around the next hour (two over the next half hour in Martinique and Guadeloupe), and
     the latest observed radar frame.
@@ -783,6 +798,12 @@ class PointResponse(BaseModel):
         "Open-Meteo Air Quality (CAMS). Populated only when `compact=false` and the provider supplied hourly data; null otherwise",
     )
     rain_nowcast: RainNowcast
+    rain_hourly: Optional[RainHourly] = Field(
+        default=None,
+        description="The precipitation of each hour of the forecast (14 days at most) from the hour in progress: the hours of "
+        "`hourly` first, then Open-Meteo's for the later ones. Populated only when `compact=false` and a provider gave hourly "
+        "precipitation; null otherwise",
+    )
     marine: Optional[MarineConditions] = Field(
         default=None, description="Marine conditions (present when requested and available)"
     )
