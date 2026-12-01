@@ -13,6 +13,7 @@ from app.attribution import CREDITS
 from app.main import app
 from app.services import beaches
 from tools.build_beaches_ski_areas import TERRITORIES
+from tools.build_beaches_ski_areas_abroad import COUNTRIES as ABROAD_COUNTRIES
 from tools.build_spots import slug
 
 SAINTE_ANNE = (14.4412, -60.8799)  # Martinique
@@ -181,7 +182,8 @@ def test_the_beach_route_answers_with_the_licence_and_a_day_of_cache(client: Tes
         and body["count"] >= 3
         and body["beaches"][0]["distance_km"] <= body["beaches"][1]["distance_km"]
     )
-    assert set(body["beaches"][0]) == {"id", "name", "lat", "lon", "water", "distance_km", "source", "ref"}
+    assert set(body["beaches"][0]) == {"id", "name", "lat", "lon", "water", "distance_km", "source", "ref", "country"}
+    assert {b["country"] for b in body["beaches"]} == {"FR"}
     sea = client.get("/v1/beaches", params={"water": "sea", "bbox": "-61.3,14.3,-60.7,14.9", "limit": 500}).json()
     assert sea["count"] > 50 and {b["water"] for b in sea["beaches"]} == {"sea"}
 
@@ -225,3 +227,110 @@ def test_a_wrong_water_is_a_422(client: TestClient) -> None:
 def test_the_routes_are_in_the_api_description(client: TestClient) -> None:
     paths = client.get("/openapi.json").json()["paths"]
     assert paths["/v1/beaches"]["get"]["tags"] == ["Sea"] and paths["/v1/ski/areas"]["get"]["tags"] == ["Weather"]
+
+
+# ------------------------------------------------------------------------------------------------------------ outside France
+
+
+ZERMATT = (46.0207, 7.7491)  # the village, under its ski area
+SAN_SEBASTIAN = (43.3183, -1.9812)  # La Concha
+
+
+def built_in_order(countries: list[str]) -> bool:
+    """The countries of a file are countries of the build, in its order (a later build adds the others)."""
+    return list(countries) == [c for c in ABROAD_COUNTRIES if c in countries]
+
+
+def test_the_files_abroad_hold_the_countries_built_and_the_counts_add_up() -> None:
+    data = beaches._read(beaches.BEACHES_ABROAD_FILE)
+    assert built_in_order(data["countries"]) and {"BE", "LU", "CH"} <= set(
+        data["countries"]
+    )  # the French-speaking neighbours
+    assert set(data["by_country"]) == set(data["countries"]) and data["count"] == len(data["beaches"])
+    assert data["counts"]["sea"] + data["counts"]["inland"] == data["count"]
+    assert sum(n["beaches"] for n in data["by_country"].values()) == data["count"]
+    assert data["osm_data_utc"].startswith("2026-")
+    ski = beaches._read(beaches.SKI_AREAS_ABROAD_FILE)
+    assert ski["countries"] == data["countries"] and ski["count"] == len(ski["areas"])
+    assert sum(n["ski_areas"] for n in ski["by_country"].values()) == ski["count"]
+    assert ski["heights"] == "copernicus_dem_glo90" and sum(ski["lift_ends"].values()) == 2 * ski["lifts"]
+
+
+def test_every_beach_abroad_is_unique_and_none_is_one_of_france() -> None:
+    abroad = beaches._read(beaches.BEACHES_ABROAD_FILE)["beaches"]
+    countries = set(beaches._read(beaches.BEACHES_ABROAD_FILE)["countries"])
+    french = {b["ref"] for b in beaches._read(beaches.BEACHES_FILE)["beaches"]}
+    assert len({b["id"] for b in abroad}) == len(abroad) and not french & {b["ref"] for b in abroad}
+    for b in abroad:
+        assert b["id"].startswith("beach-") and b["name"] == b["name"].strip() and b["source"] == "osm"
+        assert (
+            b["country"] in countries
+            and b["water"] in {"sea", "inland"}
+            and b["ref"].split("/")[0] in {"node", "way", "relation"}
+        )
+    ids = [e.beach.id for e in beaches.beach_entries()]
+    assert len(set(ids)) == len(ids)  # France's ids and the others' never meet
+
+
+def test_every_ski_area_abroad_is_unique_and_its_heights_and_lifts_agree() -> None:
+    areas = beaches._read(beaches.SKI_AREAS_ABROAD_FILE)["areas"]
+    ski_countries = set(beaches._read(beaches.SKI_AREAS_ABROAD_FILE)["countries"])
+    french = {a["ref"] for a in beaches._read(beaches.SKI_AREAS_FILE)["areas"]}
+    assert len({a["id"] for a in areas}) == len(areas) and not french & {a["ref"] for a in areas}
+    for a in areas:
+        assert a["country"] in ski_countries and a["source"] == "osm" and sum(a["lift_kinds"].values()) == a["lifts"]
+        assert (a["foot_m"] is None) == (a["top_m"] is None)
+        if a["top_m"] is not None:
+            assert (
+                a["lifts"] > 0 and -100 < a["foot_m"] <= a["top_m"] < 4100
+            )  # the highest lift station of the countries asked: below 4,000 m
+        west, south, east, north = a["bbox"]
+        assert west <= a["lon"] <= east and south <= a["lat"] <= north
+
+
+def test_zermatt_is_next_to_its_ski_area_with_heights_from_the_copernicus_dem() -> None:
+    answer = beaches.search_ski_areas(ZERMATT, 10, None, None, 50, 0)
+    nearest = answer.areas[0]  # the village lies just outside the outline OpenStreetMap draws
+    assert (
+        "Zermatt" in nearest.name and nearest.country == "CH" and (nearest.distance_km or 0) < 1 and nearest.lifts > 20
+    )
+    assert nearest.top_m is not None and 3500 < nearest.top_m < 4000  # the Matterhorn glacier paradise is at 3,883 m
+    assert CREDITS["copernicus_dem"].text in answer.attribution and "Copernicus" in answer.licence
+
+
+def test_the_beaches_of_san_sebastian_are_spanish_sea_beaches() -> None:
+    answer = beaches.search_beaches(SAN_SEBASTIAN, 3, None, None, None, 50, 0)
+    assert answer.count >= 2 and {b.country for b in answer.beaches} == {"ES"}
+    assert any("Concha" in b.name and b.water == "sea" for b in answer.beaches)
+
+
+def test_the_beaches_of_countries_without_a_coast_are_all_inland() -> None:
+    alps = [e.beach for e in beaches.beach_entries() if e.beach.country in {"CH", "AT", "AD"}]
+    assert len(alps) > 100 and all(
+        b.water == "inland" for b in alps
+    )  # lakes and rivers: no coastline in these countries
+
+
+@pytest.mark.parametrize(
+    ("word", "country"),
+    [("arlberg", "AT"), ("ordino", "AD"), ("sierra nevada", "ES"), ("garmisch", "DE"), ("baqueira", "ES")],
+)
+def test_ski_areas_abroad_everybody_knows_are_there(word: str, country: str) -> None:
+    answer = beaches.search_ski_areas(None, 30, None, word, 50, 0)
+    assert any(a.country == country for a in answer.areas), [(a.name, a.country) for a in answer.areas]
+
+
+def test_an_area_across_the_border_that_the_files_of_france_hold_is_listed_once_as_french() -> None:
+    # Grandvalira (Andorra): its OpenStreetMap outline reaches France, so the French build holds it and the build abroad leaves it out
+    found = [a for a in beaches.search_ski_areas(None, 30, None, "grandvalira", 50, 0).areas if a.name == "Grandvalira"]
+    assert [a.country for a in found] == ["FR"]
+
+
+def test_the_routes_give_the_country_outside_france(client: TestClient) -> None:
+    body = client.get("/v1/ski/areas", params={"near_lat": ZERMATT[0], "near_lon": ZERMATT[1], "radius_km": 5}).json()
+    assert body["areas"] and all(set(a) >= {"country", "foot_m", "top_m"} for a in body["areas"])
+    assert body["osm_data_utc"] <= beaches._read(beaches.SKI_AREAS_ABROAD_FILE)["osm_data_utc"]
+    beach = client.get(
+        "/v1/beaches", params={"near_lat": SAN_SEBASTIAN[0], "near_lon": SAN_SEBASTIAN[1], "radius_km": 3}
+    ).json()
+    assert beach["beaches"] and beach["beaches"][0]["country"] == "ES"

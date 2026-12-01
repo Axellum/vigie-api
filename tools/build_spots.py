@@ -116,13 +116,13 @@ _SHOM_MUD = {"NFV"}
 Point = tuple[float, float]
 
 
-def overpass(query: str, cache_dir: Optional[Path]) -> dict[str, Any]:
+def overpass(query: str, cache_dir: Optional[Path], timeout_s: float = 180.0) -> dict[str, Any]:
     """The answer of Overpass to ``query``, kept in ``cache_dir`` (by the hash of the query) when one is given."""
     key = hashlib.sha256(query.encode("utf-8")).hexdigest()[:16]
     cached = cache_dir / f"overpass-{key}.json" if cache_dir else None
     if cached and cached.exists():
         return json.loads(cached.read_text(encoding="utf-8"))
-    with httpx.Client(timeout=180.0, headers={"User-Agent": USER_AGENT}) as client:
+    with httpx.Client(timeout=timeout_s, headers={"User-Agent": USER_AGENT}) as client:
         last_error: Optional[Exception] = None
         for url in OVERPASS_URLS:
             for wait_s in (10, 30, 0):

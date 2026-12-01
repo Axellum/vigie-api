@@ -68,8 +68,8 @@ Endpoints:
 - ``GET    /v1/surf/spots/{id}/station`` : The latest 6-minute observation (wind speed, gusts, direction, relative regime, air temperature, pressure) of the nearest coastal station of a spot, with optional live comparison against the wind forecast (`compare=true`).
 - ``GET    /v1/sea/places``        : The ports, slipways, anchorages, dive sites and bathing sites of the French coast (OpenStreetMap, Sandre, QSB).
 - ``GET    /v1/sea/places/{id}``   : One of them.
-- ``GET    /v1/beaches``           : The named beaches of France, overseas included (IGN BD TOPO, OpenStreetMap), by the sea or inland, near a point.
-- ``GET    /v1/ski/areas``         : The named ski areas of France (OpenStreetMap) with the IGN's lifts and their lowest and highest points.
+- ``GET    /v1/beaches``           : The named beaches of France, overseas included (IGN BD TOPO, OpenStreetMap), and of nine other countries of Europe (OpenStreetMap), by the sea or inland, near a point.
+- ``GET    /v1/ski/areas``         : The named ski areas of France and of nine other countries of Europe (OpenStreetMap) with their lifts and their lowest and highest points.
 - ``GET    /v1/ski/snowfall``      : The snowfall forecast of the next 24 and 48 hours at the top of every ski area, in one answer (ADR 0074).
 - ``GET    /v1/activities/{id}``   : A verdict hour by hour for surf, kite, boat and shore fishing at a spot, with the tide and the
                                      coastal warnings (ADR 0016); every verdict is a rule of Vigie, written in the answer.
@@ -2001,11 +2001,11 @@ def _near_and_box(near_lat: Optional[float], near_lon: Optional[float], bbox: Op
     responses={422: {"description": "`near_lat` without `near_lon` (or the other way round), or a `bbox` that is not a box."}},
     description=(
         "The named beaches of France, overseas departments included: the beaches of the IGN's BD TOPO, completed by the named beaches of "
-        "OpenStreetMap that the IGN does not hold. Each says whether it is by the sea or on a lake or a river (`water`, worked out by "
-        "Vigie from the IGN's land and sea limit at high water). Filter by distance from a point (`near_lat`, `near_lon`, `radius_km`: nearest first, "
+        "OpenStreetMap that the IGN does not hold; and the named beaches of OpenStreetMap in Belgium, Luxembourg, Switzerland, Austria, Italy, Spain, Andorra, Germany and Portugal (`country`). Each says whether it is by the sea or on a lake or a river (`water`, worked out by "
+        "Vigie from the IGN's land and sea limit at high water in France, from OpenStreetMap's coastline elsewhere). Filter by distance from a point (`near_lat`, `near_lon`, `radius_km`: nearest first, "
         "with `distance_km`), by box (`bbox`, `west,south,east,north`), by `water` or by a word of the name "
         "(`q`). A catalogue, **not a forecast** and not a statement that a beach is monitored or safe today. No request to any source "
-        "is made when you ask: the file is built by `tools/build_beaches_ski_areas.py`."
+        "is made when you ask: the files are built by `tools/build_beaches_ski_areas.py` and `tools/build_beaches_ski_areas_abroad.py`."
     ),
 )
 async def get_beaches(
@@ -2019,7 +2019,7 @@ async def get_beaches(
     limit: int = Query(default=50, ge=1, le=500, description="Most beaches returned"),
     offset: int = Query(default=0, ge=0, description="Beaches to skip (the order is nearest first with `near_lat`, else by name)"),
 ) -> BeachList:
-    """The beaches of France that match the filters."""
+    """The beaches that match the filters."""
     near, box = _near_and_box(near_lat, near_lon, bbox)
     answer = await clock.run_blocking(beaches.search_beaches, near, radius_km, box, q, water, limit, offset)
     response.headers["Cache-Control"] = PLACES_CACHE
@@ -2032,12 +2032,12 @@ async def get_beaches(
     tags=["Weather"],
     responses={422: {"description": "`near_lat` without `near_lon` (or the other way round), or a `bbox` that is not a box."}},
     description=(
-        "The named ski areas of France (`landuse=winter_sports` of OpenStreetMap), each with the IGN's lifts in service inside it (BD "
-        "TOPO, French lifts only) and the lowest and highest ground at the ends of those lifts (`foot_m`, `top_m`: the stations, "
-        "from the IGN's RGE ALTI, worked out by Vigie; `null` when no lift gives a height). Filter by distance from a point to the edge of the area (`near_lat`, `near_lon`, `radius_km`: "
+        "The named ski areas (`landuse=winter_sports` of OpenStreetMap) of France and of Belgium, Luxembourg, Switzerland, Austria, Italy, Spain, Andorra, Germany and Portugal (`country`), each with the lifts in service inside it (in France the IGN's BD "
+        "TOPO, French lifts only; elsewhere OpenStreetMap's) and the lowest and highest ground at the ends of those lifts (`foot_m`, `top_m`: the stations, "
+        "from the IGN's RGE ALTI in France and the Copernicus DEM GLO-90 elsewhere, worked out by Vigie; `null` when no lift gives a height). Filter by distance from a point to the edge of the area (`near_lat`, `near_lon`, `radius_km`: "
         "nearest first, `distance_km` is `0` inside), by box (`bbox`) or by a word of the name (`q`). Not a statement that an area is "
         "open or has snow; the weather at a height is `GET /v1/point?elevation=`. No request to any source is made when you ask: the "
-        "file is built by `tools/build_beaches_ski_areas.py`."
+        "files are built by `tools/build_beaches_ski_areas.py` and `tools/build_beaches_ski_areas_abroad.py`."
     ),
 )
 async def get_ski_areas(
@@ -2050,7 +2050,7 @@ async def get_ski_areas(
     limit: int = Query(default=50, ge=1, le=500, description="Most areas returned"),
     offset: int = Query(default=0, ge=0, description="Areas to skip (the order is nearest first with `near_lat`, else by name)"),
 ) -> SkiAreaList:
-    """The ski areas of France that match the filters."""
+    """The ski areas that match the filters."""
     near, box = _near_and_box(near_lat, near_lon, bbox)
     answer = await clock.run_blocking(beaches.search_ski_areas, near, radius_km, box, q, limit, offset)
     response.headers["Cache-Control"] = PLACES_CACHE

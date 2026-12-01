@@ -1,4 +1,5 @@
-"""The beaches of France (``GET /v1/beaches``) and its ski areas (``GET /v1/ski/areas``): where they are, near a point."""
+"""The beaches (``GET /v1/beaches``) and the ski areas (``GET /v1/ski/areas``) of France and of other countries: where they are,
+near a point."""
 
 from __future__ import annotations
 
@@ -8,13 +9,16 @@ from pydantic import BaseModel, Field
 
 
 class Beach(BaseModel):
-    id: str = Field(description="stable id: `beach-`, the name and four hexadecimal characters of the source reference")
+    id: str = Field(
+        description="stable id: `beach-`, the name and hexadecimal characters of the source reference (four in France, six elsewhere)"
+    )
     name: str = Field(description="the name the source gives")
     lat: float
     lon: float
     water: Literal["sea", "inland"] = Field(
-        description="`sea` when the beach is within 1 km of the IGN's land and sea limit at high water, `inland` (a lake, a river) otherwise "
-        "(worked out by Vigie)"
+        description="`sea` when the beach is within 1 km of the coastline, `inland` (a lake, a river) otherwise (worked out by Vigie). "
+        "In France the distance is from the beach's point to the IGN's land and sea limit at high water; elsewhere from the beach's "
+        "outline to OpenStreetMap's coastline"
     )
     distance_km: Optional[float] = Field(
         None, description="from the point asked with `near_lat` and `near_lon`; only then"
@@ -22,6 +26,11 @@ class Beach(BaseModel):
     source: Literal["ign", "osm"] = Field(description="`ign` (BD TOPO of the IGN), `osm` (OpenStreetMap)")
     ref: str = Field(
         description="the reference in the source: the BD TOPO `cleabs`, the OpenStreetMap element (`way/1`)"
+    )
+    country: str = Field(
+        description="ISO 3166-1 code of the country: `FR` for every beach of the files of France (overseas departments included, and "
+        "a place across the border that they hold); elsewhere the first country, in the order of the build, whose OpenStreetMap "
+        "area holds it (worked out by Vigie)"
     )
 
 
@@ -31,8 +40,11 @@ class BeachList(BaseModel):
     limit: int
     offset: int
     beaches: list[Beach]
-    osm_data_utc: str = Field(description="the date of the OpenStreetMap data the file was built from (UTC)")
-    ign_read_utc: str = Field(description="when the BD TOPO of the IGN was read to build the file (UTC)")
+    osm_data_utc: str = Field(
+        description="the date of the OpenStreetMap data the files were built from (UTC): the oldest, when France's and the other "
+        "countries' were taken on different days"
+    )
+    ign_read_utc: str = Field(description="when the BD TOPO of the IGN was read to build the file of France (UTC)")
     note: str
     derived: list[str] = Field(description="what Vigie works out and the sources do not give")
     licence: str
@@ -48,7 +60,7 @@ class LiftKinds(BaseModel):
 
 class SkiArea(BaseModel):
     id: str = Field(
-        description="stable id: `ski-`, the name and four hexadecimal characters of the OpenStreetMap reference"
+        description="stable id: `ski-`, the name and hexadecimal characters of the OpenStreetMap reference (four in France, six elsewhere)"
     )
     name: str = Field(description="the name OpenStreetMap gives the area")
     lat: float = Field(description="a point inside the area")
@@ -60,18 +72,26 @@ class SkiArea(BaseModel):
     )
     foot_m: Optional[int] = Field(
         None,
-        description="the lowest end of the IGN's lifts inside the area: the ground at the station, IGN RGE ALTI (m); `null` when no lift of the area has a height (worked out by Vigie)",
+        description="the lowest end of the lifts inside the area: the ground at the station (m), from the IGN's RGE ALTI in France and the "
+        "Copernicus DEM GLO-90 elsewhere (a surface model at 90 m); `null` when no lift of the area has a height (worked out by Vigie)",
     )
     top_m: Optional[int] = Field(
         None,
-        description="the highest end of the IGN's lifts inside the area: the ground at the station, IGN RGE ALTI (m); `null` like `foot_m` (worked out by Vigie)",
+        description="the highest end of the lifts inside the area: the ground at the station (m), as `foot_m`; `null` like `foot_m` "
+        "(worked out by Vigie)",
     )
     lifts: int = Field(
-        description="the IGN's lifts in service whose middle is inside the area (worked out by Vigie); French lifts only"
+        description="the lifts in service whose middle is inside the area (worked out by Vigie): in France the IGN's, French lifts only; "
+        "elsewhere OpenStreetMap's (`aerialway`), of every country the build asks"
     )
     lift_kinds: LiftKinds
     source: Literal["osm"] = Field(description="`osm` (OpenStreetMap, `landuse=winter_sports`)")
     ref: str = Field(description="the OpenStreetMap element (`way/1`, `relation/1`)")
+    country: str = Field(
+        description="ISO 3166-1 code of the country: `FR` for every ski area of the files of France (overseas departments included, and "
+        "a place across the border that they hold); elsewhere the first country, in the order of the build, whose OpenStreetMap "
+        "area holds it (worked out by Vigie)"
+    )
 
 
 class SkiAreaList(BaseModel):
@@ -80,8 +100,13 @@ class SkiAreaList(BaseModel):
     limit: int
     offset: int
     areas: list[SkiArea]
-    osm_data_utc: str = Field(description="the date of the OpenStreetMap data the file was built from (UTC)")
-    ign_read_utc: str = Field(description="when the lifts of the IGN's BD TOPO were read to build the file (UTC)")
+    osm_data_utc: str = Field(
+        description="the date of the OpenStreetMap data the files were built from (UTC): the oldest, when France's and the other "
+        "countries' were taken on different days"
+    )
+    ign_read_utc: str = Field(
+        description="when the lifts of the IGN's BD TOPO were read to build the file of France (UTC)"
+    )
     note: str
     derived: list[str] = Field(description="what Vigie works out and the sources do not give")
     licence: str

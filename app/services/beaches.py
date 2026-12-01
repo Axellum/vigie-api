@@ -1,14 +1,18 @@
-"""The beaches and the ski areas of France, near a point (``GET /v1/beaches``, ``GET /v1/ski/areas``).
+"""The beaches and the ski areas of France and of other countries, near a point (``GET /v1/beaches``, ``GET /v1/ski/areas``).
 
-The files are ``app/data/beaches.json.gz`` and ``app/data/ski-areas.json.gz`` (``tools/build_beaches_ski_areas.py``: the IGN's BD TOPO
-and OpenStreetMap; nothing is read from them at run time). A catalogue says where a beach or a ski area is, never whether it is open,
-monitored or safe today, and holds no forecast: the weather of a place is ``GET /v1/point``.
+The files of France are ``app/data/beaches.json.gz`` and ``app/data/ski-areas.json.gz`` (``tools/build_beaches_ski_areas.py``: the
+IGN's BD TOPO and RGE ALTI, and OpenStreetMap); those of the other countries ``app/data/beaches-abroad.json.gz`` and
+``app/data/ski-areas-abroad.json.gz`` (``tools/build_beaches_ski_areas_abroad.py``: OpenStreetMap, and the Copernicus DEM for the
+heights; ADR 0067). Nothing is read from the sources at run time. A catalogue says where a beach or a ski area is, never whether it is
+open, monitored or safe today, and holds no forecast: the weather of a place is ``GET /v1/point``.
 """
 
 from __future__ import annotations
 
 import gzip
 import json
+import re
+import unicodedata
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -27,22 +31,28 @@ from app.services.sea_places import fold
 DATA = Path(__file__).resolve().parents[1] / "data"
 BEACHES_FILE = DATA / "beaches.json.gz"
 SKI_AREAS_FILE = DATA / "ski-areas.json.gz"
+BEACHES_ABROAD_FILE = DATA / "beaches-abroad.json.gz"
+SKI_AREAS_ABROAD_FILE = DATA / "ski-areas-abroad.json.gz"
+FRANCE = "FR"  # the country of every place of the files of France, overseas departments included
 MAX_RADIUS_KM = 200.0
 
 BEACHES_LICENCE = "ODbL-1.0 (OpenStreetMap), Licence Ouverte 2.0 (IGN, BD TOPO)"
 BEACHES_NOTE = (
     "A catalogue of beaches, not a forecast and not a statement that a beach is monitored, open or safe today. `water` says whether "
-    "the beach is by the sea or on a lake or a river, as worked out by Vigie from the IGN's land and sea limit; `distance_km` is "
-    "worked out by Vigie too."
+    "the beach is by the sea or on a lake or a river, as worked out by Vigie from a coastline: the IGN's land and sea limit in "
+    "France, OpenStreetMap's coastline elsewhere; `distance_km` is worked out by Vigie too. Outside France the beaches are "
+    "OpenStreetMap's alone."
 )
-BEACHES_DERIVED = ["id", "water", "distance_km", "merge of the IGN's beaches and those of OpenStreetMap"]
-SKI_LICENCE = "ODbL-1.0 (OpenStreetMap), Licence Ouverte 2.0 (IGN, BD TOPO and RGE ALTI)"
+BEACHES_DERIVED = ["id", "water", "distance_km", "country", "merge of the IGN's beaches and those of OpenStreetMap"]
+SKI_LICENCE = "ODbL-1.0 (OpenStreetMap), Licence Ouverte 2.0 (IGN, BD TOPO and RGE ALTI), Copernicus DEM GLO-90 licence (heights outside France)"
 SKI_NOTE = (
-    "A catalogue of ski areas, not a statement that an area is open or has snow. The lifts are the IGN's lifts in service whose "
-    "middle is inside the area (French lifts only); `foot_m` and `top_m` are the lowest and the highest ground at their ends (the "
-    "stations, IGN RGE ALTI), `null` when no lift gives a height. The weather at a height is `GET /v1/point?elevation=`."
+    "A catalogue of ski areas, not a statement that an area is open or has snow. The lifts are those in service whose middle is "
+    "inside the area: in France the IGN's (French lifts only), elsewhere OpenStreetMap's. `foot_m` and `top_m` are the lowest and "
+    "the highest ground at their ends (the stations): the IGN's RGE ALTI in France, the Copernicus DEM GLO-90 elsewhere (a surface "
+    "model at 90 m, trees and buildings included); `null` when no lift gives a height. The weather at a height is "
+    "`GET /v1/point?elevation=`."
 )
-SKI_DERIVED = ["id", "distance_km", "lifts", "lift_kinds", "foot_m", "top_m"]
+SKI_DERIVED = ["id", "distance_km", "country", "lifts", "lift_kinds", "foot_m", "top_m"]
 
 
 @dataclass(frozen=True)
@@ -59,29 +69,46 @@ class AreaEntry:
     inside: PreparedGeometry
 
 
-@lru_cache(maxsize=2)
+@lru_cache(maxsize=4)
 def _read(path: Path) -> dict[str, Any]:
     with gzip.open(path, "rt", encoding="utf-8") as handle:
         return json.load(handle)
 
 
+def _name_key(name: str) -> str:
+    """The order by name of the files (``slug`` of the build tools): ASCII, lower case, any other character a hyphen."""
+    plain = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode("ascii")
+    return re.sub(r"[^a-z0-9]+", "-", plain.lower()).strip("-")
+
+
 @lru_cache(maxsize=1)
 def beach_entries() -> tuple[BeachEntry, ...]:
-    found = []
-    for raw in _read(BEACHES_FILE)["beaches"]:
-        beach = Beach(**raw)
-        found.append(BeachEntry(beach, fold(beach.name)))
-    return tuple(found)
+    """The beaches of France and of the other countries, in one order by name."""
+    found = [
+        BeachEntry(beach, fold(beach.name))
+        for beach in (Beach(**raw, country=FRANCE) for raw in _read(BEACHES_FILE)["beaches"])
+    ]
+    found += [
+        BeachEntry(beach, fold(beach.name)) for beach in (Beach(**raw) for raw in _read(BEACHES_ABROAD_FILE)["beaches"])
+    ]
+    return tuple(sorted(found, key=lambda e: (_name_key(e.beach.name), e.beach.id)))
 
 
 @lru_cache(maxsize=1)
 def area_entries() -> tuple[AreaEntry, ...]:
+    """The ski areas of France and of the other countries, in one order by name."""
     found = []
-    for raw in _read(SKI_AREAS_FILE)["areas"]:
-        outline = shape(raw["shape"])
-        area = SkiArea(**{k: v for k, v in raw.items() if k != "shape"})
-        found.append(AreaEntry(area, fold(area.name), outline, prep(outline)))
-    return tuple(found)
+    for path, country in ((SKI_AREAS_FILE, {"country": FRANCE}), (SKI_AREAS_ABROAD_FILE, {})):
+        for raw in _read(path)["areas"]:
+            outline = shape(raw["shape"])
+            area = SkiArea(**{k: v for k, v in raw.items() if k != "shape"}, **country)
+            found.append(AreaEntry(area, fold(area.name), outline, prep(outline)))
+    return tuple(sorted(found, key=lambda e: (_name_key(e.area.name), e.area.id)))
+
+
+def _osm_data_utc(*paths: Path) -> str:
+    """The oldest of the dates of the OpenStreetMap data of the files: no part of an answer is older."""
+    return min(_read(path)["osm_data_utc"] for path in paths)
 
 
 def _in_box(lat: float, lon: float, bbox: Optional[tuple[float, float, float, float]]) -> bool:
@@ -94,8 +121,9 @@ def _credit() -> str:
 
 
 def _ski_credit() -> str:
-    # The heights of the ski areas are the ground at their lift stations, from the IGN's RGE ALTI (ADR 0059).
-    return credit_text("ign_bdtopo", "ign_rge_alti", "osm_beaches_ski")
+    # The heights of the ski areas are the ground at their lift stations: the IGN's RGE ALTI in France (ADR 0059), the Copernicus
+    # DEM elsewhere (ADR 0067), whose licence asks for its notice wherever heights made from it are shown.
+    return credit_text("ign_bdtopo", "ign_rge_alti", "osm_beaches_ski", "copernicus_dem")
 
 
 def search_beaches(
@@ -127,15 +155,14 @@ def search_beaches(
     if near:
         matched.sort(key=lambda b: (b.distance_km or 0.0, b.id))
     page = matched[offset : offset + limit]
-    data = _read(BEACHES_FILE)
     return BeachList(
         count=len(matched),
         returned=len(page),
         limit=limit,
         offset=offset,
         beaches=page,
-        osm_data_utc=data["osm_data_utc"],
-        ign_read_utc=data["ign_read_utc"],
+        osm_data_utc=_osm_data_utc(BEACHES_FILE, BEACHES_ABROAD_FILE),
+        ign_read_utc=_read(BEACHES_FILE)["ign_read_utc"],
         note=BEACHES_NOTE,
         derived=BEACHES_DERIVED,
         licence=BEACHES_LICENCE,
@@ -180,15 +207,14 @@ def search_ski_areas(
     if near:
         matched.sort(key=lambda a: (a.distance_km or 0.0, a.id))
     page = matched[offset : offset + limit]
-    data = _read(SKI_AREAS_FILE)
     return SkiAreaList(
         count=len(matched),
         returned=len(page),
         limit=limit,
         offset=offset,
         areas=page,
-        osm_data_utc=data["osm_data_utc"],
-        ign_read_utc=data["ign_read_utc"],
+        osm_data_utc=_osm_data_utc(SKI_AREAS_FILE, SKI_AREAS_ABROAD_FILE),
+        ign_read_utc=_read(SKI_AREAS_FILE)["ign_read_utc"],
         note=SKI_NOTE,
         derived=SKI_DERIVED,
         licence=SKI_LICENCE,

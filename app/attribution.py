@@ -345,9 +345,18 @@ CREDITS: dict[str, Credit] = {
         Credit(
             "osm_beaches_ski",
             "OpenStreetMap (beaches and ski areas)",
-            "Beaches and ski areas: © OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright); merged with the "
-            "IGN's beaches by Vigie",
+            "Beaches and ski areas, and outside France the lifts and the coastline: © OpenStreetMap contributors, ODbL 1.0 "
+            "(https://www.openstreetmap.org/copyright); in France merged with the IGN's beaches by Vigie",
             "ours",
+        ),
+        Credit(
+            "copernicus_dem",
+            "Copernicus DEM GLO-90 (heights of the lift stations outside France)",
+            "Heights of the lift stations outside France: produced using Copernicus WorldDEM-90 © DLR e.V. 2010-2014 and © Airbus "
+            "Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The "
+            "organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of "
+            "the Copernicus WorldDEM-90",
+            "provider",
         ),
         Credit(
             "candhis_stations",

@@ -656,11 +656,19 @@ points le plus bas et le plus haut qu'elles atteignent. Les deux lisent des fich
 `app/data/ski-areas.NOTICE.md`, [ADR 0049](docs/decisions/0049-beaches-and-ski-areas-of-france.md)). Aucune source n'est interrogée quand vous demandez. **Un catalogue, pas une
 prévision** : ni la surveillance d'une plage ni l'ouverture d'un domaine ne sont données.
 
+Ils listent aussi ceux de neuf autres pays d'Europe, la Belgique, le Luxembourg, la Suisse, l'Autriche, l'Italie, l'Espagne, Andorre,
+l'Allemagne et le Portugal (environ 9 000 plages et 950 domaines, chacun avec son `country`), d'après OpenStreetMap seul, avec l'altitude
+des gares tirée du Copernicus DEM GLO-90 (`tools/build_beaches_ski_areas_abroad.py`, `app/data/beaches-abroad.NOTICE.md`,
+`app/data/ski-areas-abroad.NOTICE.md`, [ADR 0067](docs/decisions/0067-beaches-and-ski-areas-outside-france.md) (en anglais)). L'outil
+demande aussi le Canada (Québec), la Grèce, la Croatie, les Pays-Bas, le Royaume-Uni, la Norvège et les États-Unis ; leurs lieux ne
+sont pas encore dans les fichiers.
+
 ```
 GET /v1/beaches?near_lat=14.44&near_lon=-60.88&radius_km=5         les plages autour de Sainte-Anne (Martinique), de la plus proche à la plus loin
 GET /v1/beaches?bbox=-1.6,46.0,-1.0,46.4&water=sea                les plages de mer d'un cadre (ouest,sud,est,nord)
 GET /v1/ski/areas?near_lat=45.30&near_lon=6.58                    les domaines à moins de 30 km, du bord le plus proche (0 dedans)
 GET /v1/ski/areas?q=chamonix                                       par un mot du nom
+GET /v1/ski/areas?near_lat=46.02&near_lon=7.75                    Zermatt (Suisse) : la même réponse hors de France
 ```
 
 ## Activités
