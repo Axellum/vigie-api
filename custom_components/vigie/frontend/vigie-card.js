@@ -1469,7 +1469,7 @@ const rainColumn = (x, w, h, zone, r) => `<rect class="rc" x="${r1(x)}" y="${r1(
 // The sky of each hour from the current one, by the time it starts: its clouds by level (0 to 1, the forecast at its start) and
 // its mean solar radiation over it (W/m²). `sky_hourly` of the answer (up to 14 days); else the hours of `hourly` (72 hours: an
 // API from before it, a recorded answer), whose radiation at a time is the mean of the hour before it (Open-Meteo's rule, read
-// in Biarritz on 2026-12-01: 6 W/m² at 18:00 with the sun set at 17:32).
+// in Biarritz on 2026-12-01: 6 W/m² at 18:00 with the sun set at about 17:30).
 function skyHours(c) {
   const from = c.now - (c.now % 3600), out = new Map(), sh = c.point?.sky_hourly;
   const cover = (v) => (num(v) ? clamp(v, 0, 100) / 100 : null), wm2 = (v) => (num(v) ? Math.max(0, v) : null);
