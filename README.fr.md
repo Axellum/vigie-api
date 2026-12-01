@@ -656,12 +656,12 @@ points le plus bas et le plus haut qu'elles atteignent. Les deux lisent des fich
 `app/data/ski-areas.NOTICE.md`, [ADR 0049](docs/decisions/0049-beaches-and-ski-areas-of-france.md)). Aucune source n'est interrogée quand vous demandez. **Un catalogue, pas une
 prévision** : ni la surveillance d'une plage ni l'ouverture d'un domaine ne sont données.
 
-Ils listent aussi ceux de neuf autres pays d'Europe, la Belgique, le Luxembourg, la Suisse, l'Autriche, l'Italie, l'Espagne, Andorre,
-l'Allemagne et le Portugal (environ 9 000 plages et 950 domaines, chacun avec son `country`), d'après OpenStreetMap seul, avec l'altitude
-des gares tirée du Copernicus DEM GLO-90 (`tools/build_beaches_ski_areas_abroad.py`, `app/data/beaches-abroad.NOTICE.md`,
-`app/data/ski-areas-abroad.NOTICE.md`, [ADR 0067](docs/decisions/0067-beaches-and-ski-areas-outside-france.md) (en anglais)). L'outil
-demande aussi le Canada (Québec), la Grèce, la Croatie, les Pays-Bas, le Royaume-Uni, la Norvège et les États-Unis ; leurs lieux ne
-sont pas encore dans les fichiers.
+Ils listent aussi ceux de quinze autres pays, la Belgique, le Luxembourg, la Suisse, l'Autriche, l'Italie, l'Espagne, Andorre, le
+Canada, l'Allemagne, le Portugal, la Grèce, la Croatie, les Pays-Bas, le Royaume-Uni et la Norvège (environ 16 500 plages et 1 500
+domaines, chacun avec son `country`), d'après OpenStreetMap seul, avec l'altitude des gares tirée du Copernicus DEM GLO-90
+(`tools/build_beaches_ski_areas_abroad.py`, `app/data/beaches-abroad.NOTICE.md`, `app/data/ski-areas-abroad.NOTICE.md`,
+[ADR 0067](docs/decisions/0067-beaches-and-ski-areas-outside-france.md) (en anglais)). L'outil demande aussi les États-Unis, État par
+État ; leurs lieux ne sont pas encore dans les fichiers.
 
 ```
 GET /v1/beaches?near_lat=14.44&near_lon=-60.88&radius_km=5         les plages autour de Sainte-Anne (Martinique), de la plus proche à la plus loin
