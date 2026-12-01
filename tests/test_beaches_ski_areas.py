@@ -161,6 +161,15 @@ def test_ski_areas_everybody_knows_are_there(word: str) -> None:
     assert beaches.search_ski_areas(None, 30, None, word, 5, 0).count >= 1
 
 
+def test_the_ski_areas_of_france_drawn_as_relations_are_there_with_their_lifts() -> None:
+    # until 2026-12-01 the French build left the members of a relation out too, and the 15 areas drawn as one were missing
+    areas = beaches._read(beaches.SKI_AREAS_FILE)["areas"]
+    relations = {a["name"]: a for a in areas if a["ref"].startswith("relation/")}
+    assert len(relations) >= 15 and all(a["shape"]["coordinates"] for a in relations.values())
+    for name in ("Chamrousse", "Flaine", "Le Grand Massif", "Le Grand Sancy", "Les Portes du Soleil"):
+        assert relations[name]["lifts"] >= 15 and relations[name]["top_m"] is not None, name
+
+
 def test_a_ski_area_answer_credits_its_sources_and_has_no_outline() -> None:
     answer = beaches.search_ski_areas(VAL_THORENS, 10, None, None, 3, 0)
     assert CREDITS["ign_bdtopo"].text in answer.attribution and CREDITS["osm_beaches_ski"].text in answer.attribution
@@ -332,9 +341,19 @@ def test_ski_areas_abroad_everybody_knows_are_there(word: str, country: str) -> 
     assert any(a.country == country for a in answer.areas), [(a.name, a.country) for a in answer.areas]
 
 
-def test_an_area_across_the_border_that_the_files_of_france_hold_is_listed_once_as_french() -> None:
-    # Grandvalira (Andorra): its OpenStreetMap outline reaches France, so the French build holds it and the build abroad leaves it out
-    found = [a for a in beaches.search_ski_areas(None, 30, None, "grandvalira", 50, 0).areas if a.name == "Grandvalira"]
+@pytest.mark.parametrize(
+    ("word", "name"),
+    [
+        ("grandvalira", "Grandvalira"),  # Andorra
+        ("avoriaz", "Avoriaz"),  # a relation: given to Switzerland, with 2 lifts, until 2026-12-01
+        ("portes du soleil", "Les Portes du Soleil"),  # a relation across the border
+        ("candanchu", "Estación de esquí de Candanchú"),  # a relation of Spain whose outline reaches France
+    ],
+)
+def test_an_area_across_the_border_that_the_files_of_france_hold_is_listed_once_as_french(word: str, name: str) -> None:
+    # its OpenStreetMap outline reaches France, so the French build holds it (with the IGN's lifts, those of France only) and the
+    # build abroad leaves it out
+    found = [a for a in beaches.search_ski_areas(None, 30, None, word, 50, 0).areas if a.name == name]
     assert [a.country for a in found] == ["FR"]
 
 

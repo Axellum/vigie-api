@@ -14,11 +14,15 @@ Sources (the licences and the credits to give are in ``app/data/beaches.NOTICE.m
   the WFS of the Géoplateforme, then the named ``natural=beach`` of OpenStreetMap (ODbL 1.0) that the IGN does not already hold. Kept in
   the territories the BD TOPO covers (``TERRITORIES``: metropolitan France with Corsica, the French West Indies with Saint-Martin and
   Saint-Barthélemy, French Guiana, La Réunion, Mayotte, Saint-Pierre-et-Miquelon), where its coastline tells a sea beach from another;
-- **ski areas**: the named ``landuse=winter_sports`` areas of OpenStreetMap; the IGN's lifts in service (BD TOPO
-  ``transport_par_cable``: drag lifts, chairlifts, gondolas and cable cars, other lifts and moving carpets) give each area its lifts.
-  A cable for goods and a zip line are not lifts;
+- **ski areas**: the named ``landuse=winter_sports`` areas of OpenStreetMap, drawn as ways or as multipolygon relations (the outline
+  of a relation is asked apart, by its identifier: ``outlines_query``); the IGN's lifts in service (BD TOPO ``transport_par_cable``:
+  drag lifts, chairlifts, gondolas and cable cars, other lifts and moving carpets) give each area its lifts. A cable for goods and a
+  zip line are not lifts;
 - **heights**: the height of the ground at both ends of each lift, read in the IGN's RGE ALTI (Licence Ouverte 2.0) through the
   altimetry service of the Géoplateforme (``ALTI_URL``, ``ALTI_RESOURCE``), ``ALTI_BATCH`` points a question (ADR 0059).
+
+OpenStreetMap is asked through Overpass one request at a time, every answer kept in the cache (``overpass_gently`` of the build
+abroad; ``--overpass-url`` names the instance to ask).
 
 What Vigie works out (``derived`` in the answers):
 
@@ -49,6 +53,7 @@ import json
 import re
 import sys
 import time
+from functools import partial
 from itertools import pairwise
 from pathlib import Path
 from typing import Any, Callable, Iterable, Optional
@@ -63,7 +68,7 @@ sys.path.insert(0, str(REPO_ROOT))
 
 from tools.build_geometries import download  # noqa: E402
 from tools.build_places import Grid, clean  # noqa: E402
-from tools.build_spots import FRANCE, distance_km, osm_ref, overpass, position, slug  # noqa: E402
+from tools.build_spots import FRANCE, OVERPASS_URLS, distance_km, osm_ref, position, slug  # noqa: E402
 
 BEACHES_OUTPUT = REPO_ROOT / "app" / "data" / "beaches.json.gz"
 SKI_AREAS_OUTPUT = REPO_ROOT / "app" / "data" / "ski-areas.json.gz"
@@ -112,13 +117,15 @@ LIFT_KINDS = {
 NO_HEIGHT = -999.0  # the IGN writes -1000 for a lift whose height was not measured
 SHAPE_TOLERANCE_DEG = 0.0005  # about 50 m: the outline kept to tell whether a point is inside an area
 BEACH_PREFIX = re.compile(r"^plages?-(?:de-la-|de-l-|des-|du-|de-|d-)?")
+OSM_TIMEOUT_S = 300  # what Overpass may take for one question of ``osm_queries``
+OUTLINES_TIMEOUT_S = 300  # what Overpass may take for the outlines of the areas drawn as relations (``outlines_query``)
 
 
 def osm_queries() -> dict[str, str]:
     """The questions asked to Overpass, by name."""
 
     def q(body: str, output: str) -> str:
-        return f"[out:json][timeout:300];{FRANCE}{body}out{output};"
+        return f"[out:json][timeout:{OSM_TIMEOUT_S}];{FRANCE}{body}out{output};"
 
     return {
         "beach": q('(nwr["natural"="beach"]["name"](area.fr););', " center tags"),
@@ -127,6 +134,55 @@ def osm_queries() -> dict[str, str]:
             " geom tags",
         ),
     }
+
+
+def outlines_query(ids: Iterable[int]) -> str:
+    """The ski areas drawn as relations, by their identifiers, with the geometry of their members (``out geom``). The questions of
+    the places (``osm_queries``, ``country_query`` of the build abroad) write them out at the ``tags`` level, which leaves the
+    members out: every relation of their answers had none, and 15 areas of France and 197 of 15 other countries were taken for
+    areas without an outline (2026-12-01). Asked apart and by identifier (no area to work out: a light question, which a busy
+    instance still answers), so that the answers of the questions of the places in the cache stay good."""
+    return (
+        f"[out:json][timeout:{OUTLINES_TIMEOUT_S}];relation(id:{','.join(str(i) for i in sorted(set(ids)))});out geom;"
+    )
+
+
+def bare_relations(elements: Iterable[dict[str, Any]]) -> list[int]:
+    """The identifiers of the ski areas drawn as relations that came without their members."""
+    return sorted(
+        {
+            e["id"]
+            for e in elements
+            if e["type"] == "relation" and e.get("tags", {}).get("landuse") == "winter_sports" and not e.get("members")
+        }
+    )
+
+
+def with_outlines(elements: Iterable[dict[str, Any]], outlines: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The elements, each relation that came without its members replaced by the same relation with them (an answer of
+    ``outlines_query``); an element with no outline in ``outlines`` stays as it came, and is then left out as having no outline."""
+    full = {osm_ref(e): e for e in outlines if e["type"] == "relation" and e.get("members")}
+    return [full.get(osm_ref(e), e) if e["type"] == "relation" and not e.get("members") else e for e in elements]
+
+
+def ski_elements(
+    answer: dict[str, Any], cache: Path, offline: bool, ask: Callable[..., dict[str, Any]]
+) -> tuple[list[dict[str, Any]], list[str], str]:
+    """The ski areas of the answer of the ``ski`` question with the outlines of those drawn as relations (one more question,
+    ``outlines_query``), the OpenStreetMap date of that question's answer, and a line on what was asked."""
+    elements = answer["elements"]
+    bare = bare_relations(elements)
+    if not bare:
+        return elements, [], "ski areas: no relation without its outline"
+    question = outlines_query(bare)
+    if offline and not (cache / f"overpass-{hashlib.sha256(question.encode()).hexdigest()[:16]}.json").exists():
+        raise FileNotFoundError("no Overpass answer in the cache for the outlines of the ski areas drawn as relations")
+    raw = ask(question, cache, timeout_s=OUTLINES_TIMEOUT_S + 60)
+    if raw.get("remark"):
+        raise RuntimeError(f"outlines of the ski areas: Overpass says {raw['remark']!r}: the answer is not whole")
+    found = sum(1 for e in raw["elements"] if e["type"] == "relation" and e.get("members"))
+    line = f"ski areas: {found} of {len(bare)} relations with their outline"
+    return with_outlines(elements, raw["elements"]), [raw["osm3s"]["timestamp_osm_base"]], line
 
 
 def wfs(params: dict[str, str], cache: Path, name: str, offline: bool) -> dict[str, Any]:
@@ -439,10 +495,19 @@ def main(argv: Optional[list[str]] = None) -> None:
     parser.add_argument(
         "--offline", action="store_true", help="download nothing: the cache directory must hold every source"
     )
+    parser.add_argument(
+        "--overpass-url",
+        action="append",
+        help="an Overpass endpoint to ask, in place of those of tools/build_spots.py (repeat it for several, asked in turn)",
+    )
     parser.add_argument("--beaches", type=Path, default=BEACHES_OUTPUT)
     parser.add_argument("--ski-areas", type=Path, default=SKI_AREAS_OUTPUT)
     args = parser.parse_args(argv)
     cache: Path = args.cache_dir
+    # Imported here: the build abroad imports this module.
+    from tools.build_beaches_ski_areas_abroad import overpass_gently
+
+    ask = partial(overpass_gently, urls=tuple(args.overpass_url or OVERPASS_URLS))
 
     ign_beach_data = wfs(WFS_BEACHES, cache, "ign-beaches", args.offline)
     ign_lift_data = wfs(WFS_LIFTS, cache, "ign-lifts", args.offline)
@@ -456,8 +521,13 @@ def main(argv: Optional[list[str]] = None) -> None:
         ]
         if missing:
             parser.error(f"--offline: no Overpass answer in the cache for {', '.join(missing)}")
-    raw = {name: overpass(query, cache) for name, query in queries.items()}
-    osm_data_utc = min(a["osm3s"]["timestamp_osm_base"] for a in raw.values())
+    raw = {name: ask(query, cache, timeout_s=OSM_TIMEOUT_S + 60) for name, query in queries.items()}
+    try:
+        ski, outline_dates, line = ski_elements(raw["ski"], cache, args.offline, ask)
+    except FileNotFoundError as exc:
+        parser.error(f"--offline: {exc}")
+    print(line, flush=True)
+    osm_data_utc = min([a["osm3s"]["timestamp_osm_base"] for a in raw.values()] + outline_dates)
     ign_read_utc = min(ign_beach_data["timeStamp"], ign_lift_data["timeStamp"], ign_coast_data["timeStamp"])
 
     beaches = build_beaches(
@@ -475,7 +545,7 @@ def main(argv: Optional[list[str]] = None) -> None:
 
     lifts = ign_lifts(ign_lift_data)
     ends = ground_heights(lifts, cache, args.offline)
-    areas, outside = build_ski_areas(raw["ski"]["elements"], lifts)
+    areas, outside = build_ski_areas(ski, lifts)
     write(args.ski_areas, {
         "osm_data_utc": osm_data_utc, "ign_read_utc": ign_read_utc, "count": len(areas),
         "lifts": len(lifts), "lifts_in_no_area": outside, "heights": "rge_alti", "lift_ends": ends, "areas": areas,

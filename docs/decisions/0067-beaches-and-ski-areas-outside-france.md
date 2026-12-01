@@ -5,7 +5,7 @@
   the United States asked for and not built yet (see "What this does not decide"). France keeps its files and its sources. The weather at
   a beach, and a surf verdict outside France, are **not** decided here.
 - Date: 2026-11-30 (the first nine countries); 2026-12-01 (six more, the outlines drawn as relations, the territories, the names in other
-  scripts)
+  scripts; the five areas the files of France now hold)
 
 ## Context
 
@@ -85,9 +85,8 @@ areas for Switzerland, Austria, Italy and Germany, few surf spots anywhere.
 - **The United States, not built yet**: the tool asks for them state by state and keeps every answer, so a later build goes on from its
   cache. On 2026-12-01 the VK Maps instance answered 16 of the 51 states, then ended every state's question with a 504 from 08:08; the
   other countries' questions had been answered at night. **The other countries** (Morocco, the rest of Europe): a later list.
-- **The ski areas of France drawn as relations**: `tools/build_beaches_ski_areas.py` asks with `out geom tags` too, which leaves out the
-  members of a relation, so the 245 areas of France's file are all ways and an area drawn as a relation is missing there. Its next build
-  is to ask them by their identifiers, as here.
+- **Which file an area across the border belongs to**: the files of France hold every area whose OpenStreetMap outline reaches France,
+  with its French lifts only; the build abroad leaves it out (Grandvalira, Champéry, Candanchú: see the result).
 
 ## Result (measured on 2026-11-30 and 2026-12-01)
 
@@ -104,10 +103,10 @@ tag, named or not:
 |---|---|---|---|---|---|---|---|---|
 | Belgium | 206 | 46 | 40 (3) | 5 | 4 | 4 (4) | 13 | 9 / 9 |
 | Luxembourg | not read | 6 | 5 (0) | not read | 0 | 0 | 0 | not read / 0 |
-| Switzerland | 661 | 131 | 123 (0) | 304 | 299 | 293 (278) | 1,687 | 10 / 10 |
+| Switzerland | 661 | 131 | 123 (0) | 304 | 299 | 289 (274) | 1,583 | 10 / 10 |
 | Austria | 593 | 69 | 66 (0) | 296 | 281 | 280 (267) | 2,813 | 10 / 10 |
 | Italy | 6,294 | 2,328 | 2,124 (1,936) | 227 | 209 | 196 (172) | 2,187 | 51 / 51 |
-| Spain | 5,393 | 4,761 | 4,604 (4,461) | 37 | 36 | 35 (31) | 380 | 65 / 106 |
+| Spain | 5,393 | 4,761 | 4,604 (4,461) | 37 | 36 | 34 (30) | 356 | 65 / 106 |
 | Andorra | not read | 0 | 0 | not read | 3 | 1 (1) | 11 | not read / 0 |
 | Canada | not read | 1,749 | 1,711 (902) | not read | 230 | 230 (159) | 692 | not read / 22 |
 | Germany | 6,308 | 1,075 | 996 (242) | 251 | 221 | 214 (197) | 681 | 63 / 63 |
@@ -118,9 +117,9 @@ tag, named or not:
 | The United Kingdom | 6,799 | 1,377 | 1,333 (1,288) | 25 | 18 | 18 (14) | 87 | 18 / 19 |
 | Norway | 4,911 | 759 | 728 (589) | 251 | 189 | 189 (122) | 451 | 4 / 4 |
 
-In all, 16,562 beaches (13,818 by the sea, 2,744 inland) and 1,481 ski areas (1,262 with lifts); 10,884 lifts, 3,197 of them in no named
+In all, 16,562 beaches (13,818 by the sea, 2,744 inland) and 1,476 ski areas (1,257 with lifts); 10,884 lifts, 3,273 of them in no named
 area; all 21,768 lift ends have a height (the highest top, 3,882 m, is Zermatt - Breuil-Cervinia; the lowest foot, -1 m, De Uithof in the
-Netherlands). The files weigh 521 KiB and 232 KiB (gzip). **Quebec**, in one more question (the places of Canada inside the area
+Netherlands). The files weigh 521 KiB and 230 KiB (gzip). **Quebec**, in one more question (the places of Canada inside the area
 `ISO3166-2=CA-QC`, OpenStreetMap data of 2026-12-01): 281 beaches (84 by the sea) and 74 ski areas (58 with lifts, 228 lifts), Mont
 Tremblant, Mont-Sainte-Anne, Le Massif, Mont Orford and Bromont among them. Where the counts part:
 
@@ -129,8 +128,8 @@ Tremblant, Mont-Sainte-Anne, Le Massif, Mont Orford and Bromont among them. Wher
   Curaçao, Bonaire, Sint Maarten), 74 in that of the United Kingdom (Anguilla, the British Virgin Islands, the Cayman Islands, Montserrat,
   the Turks and Caicos Islands, Ascension, St Helena, Tristan da Cunha) and 7 in that of Norway (Svalbard, Jan Mayen) are left out
   (point 2), one ski area of Svalbard among them.
-- **Ski areas**: every relation asked has its outline (198, 110 of them in Norway). 16 areas are in the files of France already (6 of
-  Switzerland, 8 of Italy, 1 of Spain, 1 of Andorra: Grandvalira, whose outline reaches France, stays `FR`), 14 were given to an earlier
+- **Ski areas**: every relation asked has its outline (198, 110 of them in Norway). 21 areas are in the files of France already (10 of
+  Switzerland, 8 of Italy, 2 of Spain, 1 of Andorra: Grandvalira, whose outline reaches France, stays `FR`), 14 were given to an earlier
   country of the order (an area across a border: 10 to Austria, 3 to Switzerland, 1 to Spain); none is left out for its outline.
 - **Surf spots** are counted, not written (point 6). Spain's 106 against taginfo's 65 is not explained (not verified).
 - **A known error**: in Belgium 11 of the 40 beaches are horse tracks (8), a pétanque ground, a beach volleyball court and a playground
@@ -154,3 +153,10 @@ and the boxes asked again on the morning of 2026-12-01.
 - "OpenStreetMap data of 2026-11-30": the files said `osm_data_utc` 2026-06-01. Seven coastline boxes of those countries had been
   answered by an instance whose data were of June and July 2026 (1 of Italy, 2 of Spain, 2 of Germany, 2 of Portugal); they were asked
   again of VK Maps, and the beaches by the sea changed a little (Spain 4,443 to 4,461, Germany 237 to 242, Portugal 749 to 757).
+
+**The relations of France, 2026-12-01.** The build of France had the error of point 3 too, and was corrected the same way (ADR 0049,
+"Corrected on 2026-12-01"): its file now holds the 15 areas of France drawn as relations. Five of them were in this file, and the build
+abroad, run again from its cache, leaves them out (the counts above are those of that build): Avoriaz, Champéry – Les Crosets –
+Champoussin – Morgins, Espace Liberté and Les Portes du Soleil (`CH`, 2, 32, 18 and 52 lifts) and Candanchú (`ES`, 24 lifts). Nothing
+else of the files changed; 76 lifts of Switzerland and Spain are now in no named area of this file. Champéry and Candanchú lose their
+lifts, as Grandvalira: the French file counts the IGN's lifts of France only.

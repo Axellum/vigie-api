@@ -2,7 +2,7 @@
 
 - Status: accepted. Amends point 2 of [ADR 0021](0021-sea-places-catalogue-from-open-data.md): generic beaches are now listed, in a
   catalogue of their own and not among the places of the coast. The weather at a beach or at the top of a ski area is **not** decided here.
-- Date: 2026-11-28
+- Date: 2026-11-28; corrected on 2026-12-01 (the ski areas drawn as relations, at the end)
 
 ## Context
 
@@ -89,3 +89,31 @@ line; their names were read one by one: lakes of the Landes and of the Gironde, 
 of the Salins du Midi in the Camargue, Chalé in Mayotte). The 419 others are more than 5 km from the sea. **Not checked**: that `water` is
 right in every estuary and lagoon, that every beach can be reached, and that an area whose outline in OpenStreetMap misses some lifts
 counts them all.
+
+## Corrected on 2026-12-01: the ski areas drawn as relations
+
+Point 6 takes a multipolygon as an outline, but the build gave none: its question asked for the tags and the geometry (`out geom tags`),
+which leaves out the members of a relation, so the 15 relations of its answer had no outline and were left out. The 245 areas of the file
+were all ways. The build abroad had the same error (ADR 0067, point 3), corrected the same way here: the relations that came without their
+members are asked again **by their identifiers** in one more question (`outlines_query`, `out geom`), and only the same relation with its
+members takes the place of the one without. The question of the places is unchanged, so its answer in the cache stays good. Overpass is
+asked one request at a time (`overpass_gently` of the build abroad; `--overpass-url` names the instance).
+
+Built from the cache of 2026-11-28 (the same OpenStreetMap data, the same IGN lifts and heights: the beaches file is the same bytes), with
+the outlines asked of the VK Maps instance on 2026-12-01 (15 relations of 15 with their outline):
+
+- **260 ski areas** (245 before), 227 with lifts (213); 157 of the 2,890 lifts in no named area (335); 47 KiB gzipped (42). The 245 ways
+  are unchanged.
+- The 15 relations, with the IGN's lifts of France inside them: Les Portes du Soleil 158 (920 to 2,244 m), Evasion Mont Blanc 100, Espace
+  Haute Maurienne Vanoise 77 (up to 2,949 m), Le Grand Massif 64, Espace Liberté 48, Villages 39, Avoriaz 35, Le Grand Sancy 34, Flaine
+  25, Station de ski de Super-Besse 21, Chamrousse 17, Domaine Autrans - Méaudre 15, Plateau du Revard 6, Champéry – Les Crosets –
+  Champoussin – Morgins 3, Estación de esquí de Candanchú 0.
+- **Five of them were in the file of the other countries**, which leaves out what the files of France hold (ADR 0067): they are now
+  listed once, as French, and that file goes from 1,481 to 1,476 areas. For three it is better: Avoriaz had 2 lifts as `CH` and has 35,
+  Les Portes du Soleil 52 (Swiss) and 158 (French), Espace Liberté 18 and 48. **For two it is worse**, as for Grandvalira (ADR 0067):
+  Champéry – Les Crosets – Champoussin – Morgins (Switzerland) had 32 lifts from 1,034 to 2,216 m and has 3, from 1,854 to 2,151 m;
+  Candanchú (Spain) had 24 lifts from 1,522 to 2,230 m and has none and no height. Their OpenStreetMap outline reaches France, and an area
+  across the border counts its French lifts only (point 6). Not decided here: which file an area across the border belongs to.
+- **Known**: Chamrousse is listed twice, because OpenStreetMap draws it twice (the relation "Chamrousse" and the way "Domaine Skiable
+  Chamrousse", the same 17 lifts). An area may hold others, whose lifts it counts too: Le Grand Massif holds Flaine and Villages, Les
+  Portes du Soleil holds Avoriaz, Espace Liberté and Champéry, as Les 3 Vallées holds Val Thorens.
