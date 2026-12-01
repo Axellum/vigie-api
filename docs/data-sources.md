@@ -31,6 +31,7 @@ polled for a position is also asked for a grid cell, not for the exact point (se
 | **NOAA National Weather Service**, `api.weather.gov/alerts/active` ([disclaimer](https://www.weather.gov/disclaimer), [API documentation](https://www.weather.gov/documentation/services-web-api)) | Severe and extreme alerts: tornado, hurricane, tsunami, flash flood, fire. | 120 s: update rhythm **not verified**. The API sends `Cache-Control: max-age=5` and documents only that its content "expires based upon the information life cycle". |
 | **USGS Volcano Hazards Program**, `volcanoApi/elevated` ([endpoint](https://volcanoes.usgs.gov/vsc/api/volcanoApi/elevated)) | Volcanoes under an elevated alert: aviation colour code, alert level, notice time, position. No VEI is given. | 600 s: update rhythm **not verified** (the endpoint documents none and sends no cache header). |
 | **NOAA National Hurricane Center (NHC)**, `www.nhc.noaa.gov/CurrentStorms.json` and the ZIP of each storm's advisory ([GIS data](https://www.nhc.noaa.gov/gis/), [status file reference](https://www.nhc.noaa.gov/productexamples/NHC_Tropical_Cyclone_Status_JSON_File_Reference.pdf)) | The tropical cyclones with an advisory now (Atlantic, eastern and central Pacific): name, classification, position, wind, pressure, movement, advisory number; and from the bundle of the advisory the cone, the track, the forecast positions and the coastal watches and warnings. See "Storms and tsunamis" below. | 300 s: the file is sent with `Cache-Control: max-age=300` and an `ETag`, and the NHC issues an advisory every three to six hours. Asked conditionally; a bundle once per advisory. |
+| **Joint Typhoon Warning Center (JTWC)**, `www.metoc.navy.mil/jtwc/rss/jtwc.rss` and the text of each storm's warning (`.../jtwc/products/wp3026web.txt`; [Products and Services Notice](https://www.metoc.navy.mil/jtwc/html/notices.html)) | The tropical cyclones with a warning now **outside the NHC's basins**: the western North Pacific, the north Indian Ocean and the southern hemisphere (the central and eastern Pacific are the NHC's and are not read): classification, name, number, position, wind and gusts, and the forecast positions (12 to 120 hours) from the text of the warning. No cone. The JTWC is the warning centre of the U.S. armed forces, **not the WMO's regional centre** for these basins. See "Storms and tsunamis" below and [ADR 0077](decisions/0077-tropical-cyclones-of-the-jtwc.md). | 600 s (ours): the feed is sent with an `ETag` and a `Last-Modified` and **no** `Cache-Control` (read on 2026-12-01), and the JTWC issues a warning every six hours. Asked conditionally; a text once per warning number. |
 | **NOAA U.S. Tsunami Warning Centers** (NTWC, PTWC), `www.tsunami.gov/events/js/previous.js` and the CAP message of each bulletin ([tsunami.gov](https://www.tsunami.gov/), [CAP page](https://www.tsunami.gov/?page=cap)) | The list of the latest bulletins (about forty: of each event, each product, the newest), then the CAP message of the newest bulletin of each alert or threat product, and the text bulletin of a threat message (its table of arrival times). See "Storms and tsunamis" below. | 60 s: update rhythm **not verified** (nothing is published; on 2026-10-20 the list was modified 3 seconds after a bulletin was stored). Asked conditionally (`Last-Modified`); a document once. |
 | **NOAA Space Weather Prediction Center**, `noaa-planetary-k-index.json` ([data access](https://www.spaceweather.gov/content/data-access)) | Planetary Kp index (3-hourly): latest value, and the G-scale derived from it. | 300 s: the [product page](https://www.spaceweather.gov/products/planetary-k-index) says the chart "updates every minute" and the file is sent with `max-age=60`; the index has 3-hour intervals, so 5 minutes loses nothing. |
 | **VigiEau** (`vigieau`, Ministère de la Transition écologique), `api.vigieau.gouv.fr/api/zones/v2` and `/api/departements` ([OpenAPI spec](https://api.vigieau.gouv.fr/swagger-json)) | Active drought restriction zones (`AEP` drinking water, `SUP` surface water, `SOU` groundwater), native `niveauGravite` (`vigilance`, `alerte`, `alerte_renforcee`, `crise`), prefectural decree PDF links, usage restrictions, per-resource `availability`, and 101-department summaries. Only coordinates inside covered French territories (`FR, GP, MQ, GF, RE, YT`) are asked (`CountryIndex` offline check); the 315 MB bulk GeoJSON is never downloaded. | 3600 s (1 hour): the datasets on data.gouv.fr declare a `daily` update frequency and the API sends `Cache-Control: no-store`. Coordinates snap to a `0.02°` grid (`VigiEauCollector`) and filter `water_type`/`profile` locally; departmental summaries fetch all 101 departments once per hour. Quota (`300` requests / 15 min) enforced in `app/collectors/budget.py`. |
@@ -67,6 +68,15 @@ The levels are ours; the words are the sources':
 | | Tsunami 1-3 meters, Tsunami potential threat | orange |
 | | Tsunami 0.3-1 meters | yellow |
 
+**The storms of the JTWC** (western North Pacific, north Indian Ocean, southern hemisphere) are hazards of the same kind as the NHC's: category
+`HURRICANE`, `id` `jtwc_<basin letter><number><year>` (`jtwc_w302026`: 30W of 2026), the current position (the warning position, which the text
+dates three hours before the warning), the wind in km/h, the same levels from the wind (the table above), a title in the JTWC's words
+(`Super Typhoon 30W (In-fa)`), `source` `JTWC`. Their forecast has `position` points (12 to 120 hours: time, position, wind, gusts, and the JTWC's words
+on the stage) and a `track` line, and **no cone, no watches or warnings** (the JTWC publishes none in a format read here; the wind radii of its
+texts are not read). The central and eastern Pacific, which the feed also lists, are the NHC's and are never read. **The JTWC is the warning centre of
+the U.S. armed forces, not the WMO's regional centre for these basins** (RSMC Tokyo, New Delhi, La Réunion, Nadi, the Bureau of Meteorology's
+centres): for a storm near you, the national service is the official source. A storm whose text cannot be read has no position and is not shown.
+
 **An information statement is not an alert**, nor is a cancellation, a test or an exercise (only `Actual` messages count), a threat
 class that is in no table, or the "final" PTWC message (a CAP with no `info`), which ends the event. A threat message has no end of
 its own and counts for three hours (ours). The 36 information statements of the 40 bulletins of 2026-10-20 are counted and never
@@ -84,7 +94,7 @@ of which the cone is 21 kB (`tests/test_storm_api.py`).
 
 **One event, once.** GDACS reports the same storms, and the NWS relays the domestic tsunami messages. A storm is recognised by its
 name and season (`ISAIAS-26` is `cyclone:isaias:2026`), a tsunami message by its VTEC code; the hazard of the source that observes
-the event (the NHC, the tsunami centres) is kept, with **its** level and wind. An NWS alert that carries the VTEC code of a message
+the event (the NHC, the JTWC, the tsunami centres) is kept, with **its** level and wind. An NWS alert that carries the VTEC code of a message
 of the centres is left out of the warnings of the same answer.
 
 | Day (simulated, `tests/test_storm_sobriety.py`) | Requests | Bytes |
@@ -93,9 +103,11 @@ of the centres is left out of the warnings of the same answer.
 | tsunami.gov, the day of the Panama earthquake (2026-10-09, four threat messages) | 967: 960 looks at the list (15 read in full), 7 documents | 253 kB |
 | NHC, no storm (286 with 1,000 clients) | 240, all but the first a `304` | 116 kB |
 | NHC, Hurricane Isaias with a new advisory every three hours | 248: 240 looks and 8 bundles | 387 kB |
+| JTWC, no storm (`tests/test_jtwc_sobriety.py`) | 138, all but the first a `304` | 95 kB |
+| JTWC, two storms, a new warning of one every six hours | 143: 138 looks and 5 texts | 151 kB |
 
-Neither provider publishes a rate limit (**not verified** that none exists): the calls are counted, not limited. A request that
-finds nothing new is a `304` of 239 bytes (tsunami.gov) or 484 bytes (the NHC); the weekly check (`tools/check_live_feeds.py`)
+None of the providers publishes a rate limit (**not verified** that none exists): the calls are counted, not limited. A request that
+finds nothing new is a `304` of 239 bytes (tsunami.gov) 484 bytes (the NHC) or 678 bytes (the JTWC, whose feed is 2,378 bytes with no storm); the weekly check (`tools/check_live_feeds.py`)
 reads each once.
 
 ## Places near a hazard, and watched points
@@ -219,10 +231,10 @@ from the Internet, like `POST /v1/zones` and `POST /v1/simulate`, so put the ins
 - **The events** come from the history of hazards the API keeps and from the hazards active now. An earthquake counts by the time it happened; any other hazard (a
   storm, a flood, a volcano in alert) by the last time the API saw it active, because it lasts. A simulated alert never counts. A hazard is compared by its position: the extent of a storm
   or a flood is not known, so one whose centre is farther than the radius is not listed.
-- **"Nothing happened" is proved, not assumed.** A point is `quiet` only if every one of the 8 hazard sources (USGS, EMSC, EMSC's request for the felt earthquakes around the Mediterranean (7 when it is turned off), GDACS, the NWS, the USGS volcanoes, the NHC, the tsunami centres) answered at the last
+- **"Nothing happened" is proved, not assumed.** A point is `quiet` only if every one of the 9 hazard sources (USGS, EMSC, EMSC's request for the felt earthquakes around the Mediterranean (8 when it is turned off), GDACS, the NWS, the USGS volcanoes, the NHC, the JTWC, the tsunami centres) answered at the last
   reading (a stale answer served after a failure does not count), **and** each has been read without a gap longer than `VIGIE_QUIET_MAX_GAP_S` since `quiet_since_utc`. The history holds only what the API saw: an instance
   started an hour ago says "nothing in the last hour" (`window_covered: false`), never "nothing in the last week". The runs are kept in SQLite (`source_runs`), so a restart does not forget them and a long stop breaks them.
-- **No part of the world is excused.** The NWS covers the United States and the NHC some oceans, but the API keeps no verified map of what each source could report where, so a source that is down stops
+- **No part of the world is excused.** The NWS covers the United States and the NHC and the JTWC some oceans, but the API keeps no verified map of what each source could report where, so a source that is down stops
   the claim everywhere: the safe side, not the most precise one.
 - The status is computed by Vigie, not reported by a source, and is not an official warning.
 
@@ -1063,7 +1075,7 @@ at most 96 "now" requests of the forecast (15 minutes) and 24 daily ones (1 hour
 calls (1 hour), 24 marine calls (1 hour) and 4 river discharge calls (6 hours). A GPS position adds
 those calls (marine and river discharge when requested); two positions in the same cell share them.
 The hazard feeds add one call per feed per TTL (at most 1,440 a day for USGS and EMSC, which have the
-shortest TTL; the scheduler alone refreshes them every 90 s, 960 a day; the felt earthquakes of EMSC, 300 s, at most 288 a day and about 0.8 MB, 2.8 kB each as recorded on 2026-12-01). `GET /v1/earthquakes` (the earthquakes near a position, read by the Home Assistant integration at each poll) reads the same feeds behind the same cache and the history in SQLite: it adds no call, whatever the number of clients, and asks no weather provider. The storm and tsunami sources add one conditional call per cache lifetime: tsunami.gov 960 a day from the scheduler (1,393 with 1,000 clients; all but the first a `304` of 239 bytes) and the NHC 240 (286), plus a document per new bulletin and a bundle per new advisory (see "Storms and tsunamis"). The official warnings add one call per MeteoAlarm feed per 180 s, only for the countries that are needed
+shortest TTL; the scheduler alone refreshes them every 90 s, 960 a day; the felt earthquakes of EMSC, 300 s, at most 288 a day and about 0.8 MB, 2.8 kB each as recorded on 2026-12-01). `GET /v1/earthquakes` (the earthquakes near a position, read by the Home Assistant integration at each poll) reads the same feeds behind the same cache and the history in SQLite: it adds no call, whatever the number of clients, and asks no weather provider. The storm and tsunami sources add one conditional call per cache lifetime: tsunami.gov 960 a day from the scheduler (1,393 with 1,000 clients; all but the first a `304` of 239 bytes) the NHC 240 (286) and the JTWC 138, plus a document per new bulletin, a bundle per new advisory and a text per new JTWC warning (see "Storms and tsunamis"). The official warnings add one call per MeteoAlarm feed per 180 s, only for the countries that are needed
 (320 a day per feed when the scheduler keeps it fresh; none for the NWS, whose answer is the hazards' own), and the national services one call per cache lifetime of their own for the countries that are needed (DWD 480 a day, mostly `304`; ECCC and MetService 240; Vigicrues 88 looks at an image and 4 reads of the flow on a calm day, 240 and 4 in a flood; see above). The README gives the calls
 a day measured by a simulation of 1,000 clients on 50 points, before and after the TTLs, grids and
 budget.
@@ -1112,7 +1124,7 @@ hours and reported by `GET /v1/providers` (`calls_24h`, `weight_24h`, `quota`). 
 `app/collectors/budget.py` (`QUOTAS`), and listed with their source page in [`SOURCES.md`](../SOURCES.md):
 Open-Meteo (one quota for its four APIs: forecast, air quality, river discharge, marine), MET Norway,
 RainViewer and ECCC (a usage-policy line of 86,400 requests a day: a threshold to tell ECCC about, kept as a limit all the same) have one. NASA FIRMS has one too for its area API, in transactions: 5,000 in 10 minutes, and a world read of a day weighs 36 (this API reads that API only as a fallback, with a key; the static files weigh nothing). NOAA NWS has a limit that "is not public information", and USGS, EMSC, GDACS,
-USGS Volcano, NOAA SWPC, the NHC, the tsunami centres, MeteoAlarm, the DWD, MetService and Vigicrues publish none: no budget for them (**not verified**), their calls are only counted. Of the travel advice sources, the GOV.UK Content API publishes one (10 requests a second per client, `travel_gb`); the four others publish none that was found, and neither do the ECDC (`health_ecdc`) nor the CDC (`health_cdc`). The services of the WMO registry publish none either; the set has a ceiling of 50,000 requests a day (`wmo_swic`), which is ours and not a published limit.
+USGS Volcano, NOAA SWPC, the NHC, the JTWC, the tsunami centres, MeteoAlarm, the DWD, MetService and Vigicrues publish none: no budget for them (**not verified**), their calls are only counted. Of the travel advice sources, the GOV.UK Content API publishes one (10 requests a second per client, `travel_gb`); the four others publish none that was found, and neither do the ECDC (`health_ecdc`) nor the CDC (`health_cdc`). The services of the WMO registry publish none either; the set has a ceiling of 50,000 requests a day (`wmo_swic`), which is ours and not a published limit.
 
 The budget lets through 90 % of each limit (`VIGIE_BUDGET_FRACTION`): a margin for another program on
 the same IP address and for the difference between this count and the provider's. A request that

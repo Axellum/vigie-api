@@ -501,7 +501,7 @@ GET /v1/travel/UG         l'Ouganda : les textes, la comparaison et l'archive
 
 ## Tempêtes et tsunamis
 
-`GET /v1/geojson/hazards` liste aussi les **cyclones tropicaux** du National Hurricane Center (NHC) et les **messages de
+`GET /v1/geojson/hazards` liste aussi les **cyclones tropicaux** du National Hurricane Center (NHC) et, hors de ses bassins, du Joint Typhoon Warning Center (JTWC, pas le centre régional de l'OMM ; [ADR 0077](docs/decisions/0077-tropical-cyclones-of-the-jtwc.md)) et les **messages de
 tsunami** des U.S. Tsunami Warning Centers (le NTWC pour les États-Unis et le Canada, le PTWC pour le Pacifique et les
 Caraïbes). Chacun est un **point**, comme tout autre danger (une tempête à sa position actuelle, un tsunami à
 l'épicentre), avec les propriétés habituelles et `has_forecast`. La prévision est une autre route, pour qu'une carte ne la
@@ -1005,7 +1005,7 @@ CI (`.github/workflows/`) :
 - `secret-scan.yml` : gitleaks sur tout l'historique git, à chaque pull request et envoi sur `main`.
 - `live-feeds.yml` : chaque lundi et à la demande, jamais dans une pull request, `tools/check_live_feeds.py`
   interroge chaque vraie source une fois (MeteoAlarm, les vigilances du NWS, le DWD, ECCC, MetService, Vigicrues, le
-NHC et les centres d'alerte aux tsunamis compris). Une exécution rouge
+NHC, le JTWC et les centres d'alerte aux tsunamis compris). Une exécution rouge
   veut dire qu'une source a changé de format, retiré un point d'accès, ou envoyé un mot de niveau ou de
   phénomène que les tables ne connaissent pas.
 - `home-assistant.yml` : l'intégration Home Assistant (`custom_components/vigie`), seulement quand elle change, et
