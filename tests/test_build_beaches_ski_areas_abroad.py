@@ -236,6 +236,106 @@ def test_the_coastline_question_asks_the_bounds_of_the_country_s_coastline_ways_
     assert "beach" not in query and tool.coastline_query("US") != query
 
 
+def test_a_part_of_a_country_is_asked_by_its_iso_3166_2_code_and_its_area_is_written_out() -> None:
+    # the question of a country keeps the text of the build of 2026-11-30: its answer is still the one in the cache
+    assert tool.area_of("CH") == 'area["ISO3166-1"="CH"][admin_level=2]->.c;'
+    query = tool.country_query("US-CA")
+    assert '"ISO3166-2"="US-CA"' in query and "[admin_level=4]" in query and ".c out ids;" in query
+    assert '"natural"="beach"' in query and '"ISO3166-1"' not in query and tool.country_query("US-OR") != query
+    coastline = tool.coastline_query("US-CA")
+    assert '"ISO3166-2"="US-CA"' in coastline and ".c out ids;" in coastline and "out ids bb;" in coastline
+    states = tool.COUNTRY_PARTS["US"]
+    assert len(states) == len(set(states)) == 51 and "US-DC" in states  # fifty states and the District of Columbia
+    assert set(tool.COUNTRY_PARTS) <= set(tool.COUNTRIES)
+
+
+def answered(*elements: dict[str, Any]) -> dict[str, Any]:
+    return {"osm3s": {"timestamp_osm_base": "2026-12-01T05:00:00Z"}, "elements": list(elements)}
+
+
+def test_the_ski_areas_drawn_as_relations_are_asked_with_their_members() -> None:
+    query = tool.outlines_query([2150871, 1762278, 2150871])
+    assert (
+        query.endswith(";relation(id:1762278,2150871);out geom;") and tool.outlines_query([1762278, 2150871]) == query
+    )
+    assert "tags" not in query  # the tags level leaves the members out: on 2026-12-01 every relation came without them
+    assert "area" not in query and f"[timeout:{tool.COAST_TIMEOUT_S}]" in query  # by identifier: a light question
+
+
+def test_a_relation_without_its_members_takes_the_one_with_its_outline(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(tool.time, "sleep", lambda _s: None)
+    bare = {
+        "type": "relation",
+        "id": 7,
+        "tags": {"landuse": "winter_sports", "name": "Hemsedal", "type": "multipolygon"},
+    }
+    outer = {"type": "way", "ref": 70, "role": "outer", "geometry": square(60.85, 8.4, 60.9, 8.5)}
+    whole = {**bare, "members": [outer]}
+    chair = lift(8, "chair_lift", (60.86, 8.42), (60.88, 8.45))
+    # a beach drawn as a relation with a landuse: its outline is not asked, and it keeps its centre
+    river_beach = beach(9, "Elvestranda", 60.87, 8.43, kind="relation", landuse="recreation_ground")
+    answers = {
+        tool.country_query("NO"): answered(bare, chair, river_beach),
+        tool.coastline_query("NO"): answered(),
+        tool.outlines_query([7]): answered(whole),
+    }
+    answer, dates, _ = tool.ask_country(
+        "NO", tmp_path, offline=False, ask=lambda query, cache, timeout_s: answers[query]
+    )
+    assert [a.get("members") for a in answer["areas"]] == [[outer]] and len(dates) == 3
+    assert answer["beaches"] == [river_beach]
+    assert tool.area_shape(bare) is None and tool.area_shape(answer["areas"][0]) is not None
+    areas, outside = tool.build_ski_areas({"NO": answer["areas"]}, tool.osm_lifts(answer["lifts"]), set())
+    assert [(a["name"], a["lifts"], a["country"]) for a in areas] == [("Hemsedal", 1, "NO")] and outside == 0
+
+
+def test_a_country_asked_by_parts_puts_them_together_and_keeps_a_place_two_parts_return_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(tool, "COUNTRY_PARTS", {"US": ("US-OR", "US-WA")})
+    monkeypatch.setattr(tool.time, "sleep", lambda _s: None)
+    area = {"type": "area", "id": 3600000001}
+    across = ski(12, "Across The Line", square(45.95, -118.2, 46.05, -118.1))  # a ski area across the state line
+    coast_way = {"type": "way", "id": 5, "bounds": {"minlat": 45.5, "minlon": -124.0, "maxlat": 45.6, "maxlon": -123.9}}
+    answers = {
+        tool.country_query("US-OR"): answered(area, beach(1, "Cannon Beach", 45.89, -123.96), across),
+        tool.coastline_query("US-OR"): answered(area, coast_way),
+        tool.country_query("US-WA"): answered(area, beach(2, "Lake Beach", 47.5, -120.5), across),
+        tool.coastline_query("US-WA"): answered(area),
+    }
+    asked: list[str] = []
+
+    def ask(query: str, cache: Path, timeout_s: float) -> dict[str, Any]:
+        asked.append(query)
+        return answers.get(query) or answered(sea(1))  # a box of the coast: Cannon Beach is by the sea
+
+    answer, dates, line = tool.ask_country("US", tmp_path, offline=False, ask=ask)
+    assert asked[:4] == list(answers) and asked[4:] == [tool.coast_query((44.0, -124.0, 46.0, -122.0))]
+    assert [b["id"] for b in answer["beaches"]] == [1, 2] and [a["id"] for a in answer["areas"]] == [12]
+    assert answer["sea"] == {"way/1"} and len(dates) == 5
+    assert "2 named beach elements, 1 near the coastline" in line and "asked in 2 parts" in line
+    assert {b["ref"]: (b["country"], b["water"]) for b in tool.country_beaches(answer, "US")} == {
+        "way/1": ("US", "sea"),
+        "way/2": ("US", "inland"),
+    }
+
+
+def test_a_part_openstreetmap_does_not_know_is_an_error_not_a_part_with_nothing_in_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(tool, "COUNTRY_PARTS", {"US": ("US-XX",)})
+    monkeypatch.setattr(tool.time, "sleep", lambda _s: None)
+    with pytest.raises(RuntimeError, match="US-XX"):
+        tool.ask_country("US", tmp_path, offline=False, ask=lambda query, cache, timeout_s: answered())
+    # a country asked whole has no area written out, as in the build of 2026-11-30, and may have nothing to give
+    answer, _, line = tool.ask_country("LU", tmp_path, offline=False, ask=lambda query, cache, timeout_s: answered())
+    assert answer["beaches"] == [] and "parts" not in line
+    with pytest.raises(FileNotFoundError, match="US-XX"):
+        tool.ask_country("US", tmp_path, offline=True)
+
+
 def test_a_box_far_from_every_coastline_is_not_asked_and_its_beaches_are_inland(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -305,6 +405,41 @@ def test_the_pieces_of_one_beach_are_one_and_a_private_beach_is_left_out() -> No
         beach(3, "Lido Privato", 38.69, 15.90, access="private"),
     )
     assert [b["ref"] for b in tool.country_beaches(answer, "IT")] == ["way/1"]
+
+
+def test_a_place_of_a_territory_with_a_code_of_its_own_is_left_out_not_given_the_country(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(tool.time, "sleep", lambda _s: None)
+    places = answered(
+        beach(1, "Scheveningen", 52.11, 4.27),
+        beach(2, "Arashi Beach", 12.61, -70.05),  # Aruba, inside OpenStreetMap's area "NL" (2026-12-01)
+        ski(3, "SnowWorld Landgraaf", square(50.89, 6.02, 50.9, 6.04)),
+        lift(4, "drag_lift", (50.892, 6.025), (50.895, 6.03)),
+    )
+    answers = {tool.country_query("NL"): places, tool.coastline_query("NL"): answered()}
+    answer, _, line = tool.ask_country(
+        "NL", tmp_path, offline=False, ask=lambda query, cache, timeout_s: answers[query]
+    )
+    assert [b["id"] for b in answer["beaches"]] == [1] and [a["id"] for a in answer["areas"]] == [3]
+    assert len(answer["lifts"]) == 1 and "1 places outside its home box left out" in line
+    assert tool.position({"type": "way", "geometry": [None, {"lat": 78.2, "lon": 15.6}]}) == (78.2, 15.6)
+    assert not tool.at_home("NO", {"type": "node", "lat": 78.2, "lon": 15.6})  # Svalbard
+    assert tool.at_home("NO", {"type": "node", "lat": 59.9, "lon": 10.7})  # Oslo
+    assert tool.at_home("ES", {"type": "node", "lat": 28.1, "lon": -15.4})  # the Canaries are Spain: no home box
+    assert tool.at_home("NO", {"type": "relation", "id": 1})  # no position: not left out here
+
+
+def test_two_greek_beaches_of_different_names_close_together_are_two() -> None:
+    # the French key keeps the ASCII letters only: every Greek name had the empty key, and these two were one (2026-12-01)
+    assert tool.name_key("Ψιλή Άμμος") == "ψιλη-αμμοσ" and tool.name_key("Λιβάδι") != tool.name_key("Ψιλή Άμμος")
+    assert tool.name_key("Plage de l'Anse Figuier") == tool.name_key("Anse Figuier") == "anse-figuier"
+    answer = answer_of(
+        beach(1, "Ψιλή Άμμος", 37.08, 25.15),
+        beach(2, "Λιβάδι", 37.085, 25.155),  # 0.7 km on: another beach
+        beach(3, "Ψιλή Άμμος", 37.081, 25.151),  # 0.1 km on: a piece of the first
+    )
+    assert [b["ref"] for b in tool.country_beaches(answer, "GR")] == ["way/1", "way/2"]
 
 
 def test_a_beach_of_two_countries_or_of_the_files_of_france_is_written_once() -> None:
