@@ -80,6 +80,7 @@ from tools.build_beaches_ski_areas import (  # noqa: E402
     area_shape,
     merge_beaches,
     osm_beaches,
+    outlines_query,
     write,
 )
 from tools.build_places import clean  # noqa: E402
@@ -175,14 +176,6 @@ def coast_query(box: Box) -> str:
         f'way(around.b:{SEA_M})["natural"="coastline"]->.coast;nwr.b(around.coast:{SEA_M})->.sea;'
         ".sea convert sea ::id=id(),kind=type();out;"
     )
-
-
-def outlines_query(ids: Iterable[int]) -> str:
-    """The ski areas drawn as relations, by their identifiers, with the geometry of their members (``out geom``). ``country_query``
-    writes them out at the ``tags`` level, which leaves the members out: on 2026-12-01 every relation of its answers had none, and 197
-    areas of 15 countries were taken for areas without an outline. Asked apart and by identifier (no area to work out: a light
-    question, which a busy instance still answers), so that the answers of ``country_query`` in the cache stay good."""
-    return f"[out:json][timeout:{COAST_TIMEOUT_S}];relation(id:{','.join(str(i) for i in sorted(set(ids)))});out geom;"
 
 
 def coastline_query(code: str) -> str:

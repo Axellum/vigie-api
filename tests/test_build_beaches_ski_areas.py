@@ -268,3 +268,87 @@ def test_a_multipolygon_ski_area_is_assembled_from_its_outer_ways() -> None:
     }  # fmt: skip
     shape = tool.area_shape(relation)
     assert shape is not None and abs(shape.area - 0.01) < 1e-9
+
+
+def answered(*elements: dict[str, Any], remark: str | None = None) -> dict[str, Any]:
+    """An answer of Overpass, in the shape the real ones have."""
+    answer = {"osm3s": {"timestamp_osm_base": "2026-12-01T10:00:00Z"}, "elements": list(elements)}
+    return {**answer, "remark": remark} if remark else answer
+
+
+def bare_relation(element_id: int, name: str) -> dict[str, Any]:
+    """A ski area drawn as a relation as the ``ski`` question gives it: ``out geom tags`` leaves its members out."""
+    return {
+        "type": "relation",
+        "id": element_id,
+        "tags": {"landuse": "winter_sports", "name": name, "type": "multipolygon"},
+    }
+
+
+def test_the_ski_areas_drawn_as_relations_are_asked_again_by_identifier_with_their_members() -> None:
+    query = tool.outlines_query([13766277, 8763133, 13766277])
+    assert (
+        query.endswith(";relation(id:8763133,13766277);out geom;") and tool.outlines_query([8763133, 13766277]) == query
+    )
+    # the tags level leaves the members out: on 2026-12-01 the 15 relations of France came without them
+    assert "tags" not in query
+    assert "area" not in query and f"[timeout:{tool.OUTLINES_TIMEOUT_S}]" in query  # by identifier: a light question
+    # the question of the places is unchanged: its answer in the cache stays good
+    assert tool.osm_queries()["ski"].endswith("out geom tags;")
+
+
+def test_a_relation_without_its_members_takes_the_one_with_its_outline_and_counts_its_lifts(tmp_path: Path) -> None:
+    lifts = tool.ign_lifts({"features": [lift("L1", "Télésiège", (45.03, 6.03, 1500.0), (45.07, 6.07, 2100.0))]})
+    ring = square(45.0, 6.0, 45.1, 6.1)
+    massif = {
+        **bare_relation(7, "Grand Massif"),
+        "members": [{"type": "way", "ref": 70, "role": "outer", "geometry": ring}],
+    }
+    lost = bare_relation(8, "Lost Outline")  # Overpass gives back no members for it: it stays without an outline
+    village = ski_way(1, "Village", square(45.2, 6.2, 45.21, 6.21))
+    asked: list[str] = []
+
+    def ask(query: str, cache: Path, timeout_s: float) -> dict[str, Any]:
+        asked.append(query)
+        return answered(massif, bare_relation(8, "Lost Outline"))
+
+    elements, dates, line = tool.ski_elements(
+        answered(bare_relation(7, "Grand Massif"), lost, village), tmp_path, offline=False, ask=ask
+    )
+    assert asked == [tool.outlines_query([7, 8])] and dates == ["2026-12-01T10:00:00Z"]
+    assert elements == [massif, lost, village] and line == "ski areas: 1 of 2 relations with their outline"
+    areas, outside = tool.build_ski_areas(elements, lifts)
+    assert [(a["name"], a["ref"], a["lifts"], a["foot_m"], a["top_m"]) for a in areas] == [
+        ("Grand Massif", "relation/7", 1, 1500, 2100), ("Village", "way/1", 0, None, None),
+    ] and outside == 0  # fmt: skip
+
+
+def test_a_relation_that_came_with_its_members_or_an_answer_without_relations_asks_nothing(tmp_path: Path) -> None:
+    whole = {
+        **bare_relation(7, "Grand Massif"),
+        "members": [{"type": "way", "role": "outer", "geometry": square(45, 6, 45.1, 6.1)}],
+    }
+
+    def ask(*_: Any, **__: Any) -> dict[str, Any]:
+        raise AssertionError("nothing to ask")
+
+    answer = answered(whole, ski_way(1, "Village", square(45.2, 6.2, 45.21, 6.21)))
+    assert tool.ski_elements(answer, tmp_path, offline=False, ask=ask)[:2] == (answer["elements"], [])
+
+
+def test_offline_the_outlines_must_be_in_the_cache_and_an_answer_cut_short_is_refused(tmp_path: Path) -> None:
+    answer = answered(bare_relation(7, "Grand Massif"))
+
+    def ask(query: str, cache: Path, timeout_s: float) -> dict[str, Any]:
+        return answered(remark='runtime error: Query timed out in "query" at line 1 after 301 seconds.')
+
+    with pytest.raises(FileNotFoundError, match="outlines of the ski areas"):
+        tool.ski_elements(answer, tmp_path, offline=True, ask=ask)
+    with pytest.raises(RuntimeError, match="not whole"):
+        tool.ski_elements(answer, tmp_path, offline=False, ask=ask)
+    # in the cache under the name ``overpass`` and ``overpass_gently`` give it: a build from the cache reads it
+    name = f"overpass-{hashlib.sha256(tool.outlines_query([7]).encode()).hexdigest()[:16]}.json"
+    (tmp_path / name).write_text(json.dumps(answered()), encoding="utf-8")
+    assert tool.ski_elements(answer, tmp_path, offline=True, ask=lambda *_a, **_k: answered())[0] == [
+        answer["elements"][0]
+    ]
