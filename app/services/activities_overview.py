@@ -4,7 +4,7 @@ Same verdicts as ``GET /v1/activities/{spot_id}``, worked out by the same code (
 activity: the best verdict of the daylight hours of the next 24 hours, why it is not ``good``, its best slot, and the verdict of the
 current hour. No request is added to a provider: the swell and the wind of all the spots are the two every-spot answers that
 ``GET /v1/surf/overview`` reads and keeps (same cache entries), the tide is computed here, and the official coastal warnings are the
-cached ones of ``GET /v1/vigilances``, asked once per spot and kept five minutes.
+cached ones of ``GET /v1/vigilances``, asked once per spot and kept five minutes (and prewarmed by ``warm_overview`` while fresh).
 
 A spot the wave model gave nothing for is left out, never filled in. A spot whose warnings could not be read says so (``warnings:
 unknown``) and nothing is capped there.
@@ -156,13 +156,23 @@ async def overview(
     wind_min_kn: float = activities.DEFAULT_WIND_MIN_KN,
     wind_max_kn: float = activities.DEFAULT_WIND_MAX_KN,
     boat_category: Optional[BoatCategory] = None,
+    *,
+    demand: bool = True,
 ) -> ActivitiesOverview:
-    """Every spot in short. ``surf.NoSurfForecast`` when the swell of no spot can be had; ``ValueError`` when the wind range is not one."""
+    """Every spot in short. ``surf.NoSurfForecast`` when the swell of no spot can be had; ``ValueError`` when the wind range is not one.
+
+    ``demand=False`` is for the scheduler's prewarming read (forwarded to ``collector.fetch_all`` without recording client demand).
+    """
     global _memo
     if not 0 < wind_min_kn < wind_max_kn <= activities.MAX_WIND_KN:
         raise ValueError(f"the wind range needs 0 < wind_min_kn < wind_max_kn <= {activities.MAX_WIND_KN:g}")
     points = tuple((raw["id"], raw["lat"], raw["lon"]) for raw in surf.spot_file()["spots"])
-    swell, wind = await asyncio.gather(collector.fetch_all("swell", points), collector.fetch_all("wind", points), return_exceptions=True)
+    quiet: dict[str, bool] = {} if demand else {"demand": False}  # keep compatibility with stubs that omit ``demand``
+    swell, wind = await asyncio.gather(
+        collector.fetch_all("swell", points, **quiet),
+        collector.fetch_all("wind", points, **quiet),
+        return_exceptions=True,
+    )
     if isinstance(swell, BaseException):
         raise surf.NoSurfForecast(f"the wave model gave no answer for the spots ({type(swell).__name__})")
     swell_data, swell_stale = swell
@@ -199,3 +209,27 @@ async def overview(
     )
     _memo = (swell_data, wind_data, hour, bucket, wind_min_kn, wind_max_kn, boat_category, built)
     return built
+
+
+async def warm_overview(collector: SurfForecastCollector, vigilances: Any, now_unix: float) -> bool:
+    """Keep the default ``GET /v1/activities/overview`` cache ready without adding provider demand.
+
+    Rebuilds ``_memo`` (and refreshes expired ``_warnings_memo`` entries) for the default profile
+    (``DEFAULT_WIND_MIN_KN``, ``DEFAULT_WIND_MAX_KN``, ``boat_category=None``) only when ``vigilances`` is available
+    and both every-spot surf answers are already fresh in cache (``collector.all_fresh("swell") and
+    collector.all_fresh("wind")``), passing ``demand=False`` so no unrequested Open-Meteo call is triggered.
+    Returns ``True`` when ``_memo`` was rebuilt, ``False`` when skipped or already current.
+    """
+    if vigilances is None or not (collector.all_fresh("swell") and collector.all_fresh("wind")):
+        return False
+    before = _memo
+    await overview(
+        collector,
+        vigilances,
+        now_unix,
+        activities.DEFAULT_WIND_MIN_KN,
+        activities.DEFAULT_WIND_MAX_KN,
+        None,
+        demand=False,
+    )
+    return _memo is not before
