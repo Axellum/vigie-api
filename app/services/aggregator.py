@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import threading
 import time
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -865,6 +866,7 @@ class AggregatorService:
         self._watched_storage: Optional[SQLiteWALStorage] = None
         self._reads: Optional[SourceReads] = None
         self._reads_storage: Optional[SQLiteWALStorage] = None
+        self._reads_lock = threading.Lock()
         self.simulation_active: bool = False
         self.active_scenario: SimulationScenario = SimulationScenario.CLEAR
         self.simulated_hazards: list[HazardAlert] = []
@@ -976,14 +978,16 @@ class AggregatorService:
 
     def source_reads(self) -> SourceReads:
         """What the API knows of the readings of the hazard sources (the runs are loaded from SQLite once per storage)."""
-        if self._reads is None or self._reads_storage is not self.storage:
-            try:
-                runs = self.storage.load_source_runs()
-            except Exception:
-                runs = {}
-            self._reads = SourceReads(runs, self.place_settings.quiet_max_gap_s)
-            self._reads_storage = self.storage
-        return self._reads
+        with self._reads_lock:
+            if self._reads is None or self._reads_storage is not self.storage:
+                try:
+                    runs = self.storage.load_source_runs()
+                except Exception:
+                    runs = {}
+                reads = SourceReads(runs, self.place_settings.quiet_max_gap_s)
+                self._reads_storage = self.storage
+                self._reads = reads
+            return self._reads
 
     def _note_source_reads(self, collectors: list[Any], results: list[Any]) -> None:
         """Note which hazard sources answered this time. An answer counts only if it is not a stale one served after a failure."""

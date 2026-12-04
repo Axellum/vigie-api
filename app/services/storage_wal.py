@@ -28,6 +28,8 @@ import sqlite3
 import threading
 import time
 import weakref
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Iterable, Optional
 
@@ -89,7 +91,10 @@ class SQLiteWALStorage:
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._local = threading.local()
         self._conn_lock = threading.Lock()
+        self._cond = threading.Condition(self._conn_lock)
         self._conns: list[sqlite3.Connection] = []
+        self._active_ops = 0
+        self._closing = False
         self._closed = False
         self._finalizer = weakref.finalize(self, _close_connections, self._conns, self._conn_lock)
         self._init_schema_and_seed()
@@ -103,10 +108,25 @@ class SQLiteWALStorage:
     def close(self) -> None:
         """Close every thread-local SQLite connection opened by this storage instance."""
         with self._conn_lock:
+            while self._closing:
+                self._cond.wait()
+            self._closing = True
             self._closed = True
-        _close_connections(self._conns, self._conn_lock)
-        self._finalizer.detach()
-        self._local = threading.local()
+            try:
+                while self._active_ops > 0:
+                    self._cond.wait()
+                to_close = list(self._conns)
+                self._conns.clear()
+                self._finalizer.detach()
+                self._local = threading.local()
+            finally:
+                self._closing = False
+                self._cond.notify_all()
+        for conn in to_close:
+            try:
+                conn.close()
+            except Exception:
+                pass
 
     @staticmethod
     def _open_connection(db_path_str: str) -> sqlite3.Connection:
@@ -131,8 +151,8 @@ class SQLiteWALStorage:
         conn.create_function("casefold", 1, _casefold, deterministic=True)
         return conn
 
-    def _connect(self) -> sqlite3.Connection:
-        """Return the persistent thread-local SQLite connection, opening or reopening it when needed."""
+    def _connect_locked(self) -> sqlite3.Connection:
+        """Return or reopen the thread-local SQLite connection; caller must hold ``self._conn_lock``."""
         db_path_str = str(self.db_path)
         local = self._local
         conn: Optional[sqlite3.Connection] = getattr(local, "conn", None)
@@ -144,11 +164,10 @@ class SQLiteWALStorage:
                     return conn
                 except sqlite3.ProgrammingError:
                     pass
-            with self._conn_lock:
-                try:
-                    self._conns.remove(conn)
-                except ValueError:
-                    pass
+            try:
+                self._conns.remove(conn)
+            except ValueError:
+                pass
             try:
                 conn.close()
             except Exception:
@@ -157,14 +176,43 @@ class SQLiteWALStorage:
             local.db_path = None
 
         new_conn = self._open_connection(db_path_str)
-        with self._conn_lock:
-            self._closed = False
-            self._conns.append(new_conn)
-            if not self._finalizer.alive:
-                self._finalizer = weakref.finalize(self, _close_connections, self._conns, self._conn_lock)
+        self._closed = False
+        self._conns.append(new_conn)
+        if not self._finalizer.alive:
+            self._finalizer = weakref.finalize(self, _close_connections, self._conns, self._conn_lock)
         local.conn = new_conn
         local.db_path = db_path_str
         return new_conn
+
+    def _connect(self) -> sqlite3.Connection:
+        """Return the persistent thread-local SQLite connection, opening or reopening it when needed."""
+        with self._conn_lock:
+            while self._closing:
+                self._cond.wait()
+            return self._connect_locked()
+
+    @contextmanager
+    def _session(self) -> Iterator[sqlite3.Connection]:
+        """Acquire the thread-local SQLite connection while preventing ``close()`` from tearing it down mid-query."""
+        with self._conn_lock:
+            while self._closing:
+                self._cond.wait()
+            self._active_ops += 1
+            try:
+                conn = self._connect_locked()
+            except BaseException:
+                self._active_ops -= 1
+                if self._active_ops == 0:
+                    self._cond.notify_all()
+                raise
+        try:
+            with conn:
+                yield conn
+        finally:
+            with self._conn_lock:
+                self._active_ops -= 1
+                if self._active_ops == 0:
+                    self._cond.notify_all()
 
     @staticmethod
     def _make_hazard_value_nullable(conn: sqlite3.Connection) -> None:
@@ -215,7 +263,7 @@ class SQLiteWALStorage:
 
     def _init_schema_and_seed(self) -> None:
         """Create the tables when missing and seed the initial watchlist."""
-        with self._connect() as conn:
+        with self._session() as conn:
             conn.execute("PRAGMA journal_mode=WAL;")
             conn.executescript(
                 """
@@ -395,7 +443,7 @@ class SQLiteWALStorage:
 
     def get_journal_mode(self) -> str:
         """Return the active SQLite journal mode (lets the tests check for ``wal``)."""
-        with self._connect() as conn:
+        with self._session() as conn:
             row = conn.execute("PRAGMA journal_mode;").fetchone()
             return str(row[0]).lower() if row else "unknown"
 
@@ -405,7 +453,7 @@ class SQLiteWALStorage:
 
     def list_zones(self) -> list[MonitoredZoneConfig]:
         """Return all watched zones sorted by identifier."""
-        with self._connect() as conn:
+        with self._session() as conn:
             rows = conn.execute(
                 "SELECT id, name, lat, lon, utc_offset_s, alert_radius_km, is_marine FROM monitored_zones ORDER BY id ASC"
             ).fetchall()
@@ -425,7 +473,7 @@ class SQLiteWALStorage:
     def upsert_zone(self, req: MonitoredZoneUpsertRequest) -> MonitoredZoneConfig:
         """Add or update a watched zone."""
         now_utc = int(time.time())
-        with self._connect() as conn:
+        with self._session() as conn:
             zone_id = (req.id or "").strip()
             if not zone_id:
                 existing_ids = {
@@ -474,7 +522,7 @@ class SQLiteWALStorage:
 
     def delete_zone(self, zone_id: str) -> bool:
         """Delete a watched zone by identifier. Return True when a zone was deleted."""
-        with self._connect() as conn:
+        with self._session() as conn:
             cur = conn.execute("DELETE FROM monitored_zones WHERE id = ?", (zone_id,))
             conn.commit()
             return cur.rowcount > 0
@@ -507,7 +555,7 @@ class SQLiteWALStorage:
         if not rows_to_upsert:
             return 0
 
-        with self._connect() as conn:
+        with self._session() as conn:
             conn.executemany(
                 """
                 INSERT INTO hazards_history (
@@ -557,7 +605,7 @@ class SQLiteWALStorage:
             ORDER BY severity_rank DESC, timestamp_utc DESC
             LIMIT ?
         """
-        with self._connect() as conn:
+        with self._session() as conn:
             rows = conn.execute(sql, tuple(params)).fetchall()
 
         alerts: list[HazardAlert] = []
@@ -574,7 +622,7 @@ class SQLiteWALStorage:
 
     def save_snapshot(self, snapshot: SnapshotResponse) -> None:
         """Persist the last valid snapshot of a display profile."""
-        with self._connect() as conn:
+        with self._session() as conn:
             conn.execute(
                 """
                 INSERT INTO snapshot_cache (device_type, server_utc, payload_json)
@@ -595,7 +643,7 @@ class SQLiteWALStorage:
         self, device_type: DeviceType = DeviceType.WAVESHARE_7B
     ) -> Optional[SnapshotResponse]:
         """Load the last saved snapshot, for an instant cold start."""
-        with self._connect() as conn:
+        with self._session() as conn:
             row = conn.execute(
                 "SELECT payload_json FROM snapshot_cache WHERE device_type = ?",
                 (device_type.value,),
@@ -613,7 +661,7 @@ class SQLiteWALStorage:
 
     def list_watched_points(self) -> list[WatchedPoint]:
         """Return the watched points sorted by creation, then identifier."""
-        with self._connect() as conn:
+        with self._session() as conn:
             rows = conn.execute(
                 "SELECT id, name, kind, lat, lon, radius_km FROM watched_points ORDER BY created_utc ASC, id ASC"
             ).fetchall()
@@ -632,7 +680,7 @@ class SQLiteWALStorage:
     def upsert_watched_point(self, req: WatchedPointUpsertRequest, max_points: int) -> WatchedPoint:
         """Add or update a watched point. A new point over ``max_points`` raises ``WatchedPointsLimitError``."""
         now_utc = int(time.time())
-        with self._connect() as conn:
+        with self._session() as conn:
             existing_ids = {str(r["id"]) for r in conn.execute("SELECT id FROM watched_points").fetchall()}
             point_id = (req.id or "").strip()
             if not point_id:
@@ -668,14 +716,14 @@ class SQLiteWALStorage:
 
     def delete_watched_point(self, point_id: str) -> bool:
         """Delete a watched point by identifier. Return True when a point was deleted."""
-        with self._connect() as conn:
+        with self._session() as conn:
             cur = conn.execute("DELETE FROM watched_points WHERE id = ?", (point_id,))
             conn.commit()
             return cur.rowcount > 0
 
     def load_source_runs(self) -> dict[str, tuple[int, int]]:
         """For each hazard source the start of its current run of reads without a gap, and its last good read (UTC seconds)."""
-        with self._connect() as conn:
+        with self._session() as conn:
             rows = conn.execute("SELECT source, since_utc, last_ok_utc FROM source_runs").fetchall()
         return {str(r["source"]): (int(r["since_utc"]), int(r["last_ok_utc"])) for r in rows}
 
@@ -683,7 +731,7 @@ class SQLiteWALStorage:
         """Persist the runs of reads of the hazard sources."""
         if not runs:
             return
-        with self._connect() as conn:
+        with self._session() as conn:
             conn.executemany(
                 """
                 INSERT INTO source_runs (source, since_utc, last_ok_utc) VALUES (?, ?, ?)
@@ -699,15 +747,9 @@ class SQLiteWALStorage:
         An earthquake counts by the time it happened; any other hazard (a storm, a flood, a volcano in alert) by the last time the
         API saw it active, because it lasts. Simulated alerts are never counted.
         """
-        with self._connect() as conn:
+        with self._session() as conn:
             rows = conn.execute(
-                r"""
-                SELECT id, lat, lon FROM hazards_history
-                WHERE ((category = 'EARTHQUAKE' AND timestamp_utc >= ?) OR (category != 'EARTHQUAKE' AND updated_utc >= ?))
-                  AND id NOT LIKE 'sim\_%' ESCAPE '\'
-                ORDER BY timestamp_utc DESC
-                LIMIT ?
-                """,
+                _HAZARD_POSITIONS_SINCE_SQL,
                 (window_start_utc, window_start_utc, int(limit)),
             ).fetchall()
         return [(str(r["id"]), float(r["lat"]), float(r["lon"])) for r in rows]
@@ -716,7 +758,7 @@ class SQLiteWALStorage:
         """The history entries with these identifiers, most recent event first."""
         wanted = list(dict.fromkeys(ids))
         alerts: list[HazardAlert] = []
-        with self._connect() as conn:
+        with self._session() as conn:
             for start in range(0, len(wanted), 500):  # SQLite accepts a limited number of parameters at once
                 chunk = wanted[start : start + 500]
                 marks = ",".join("?" for _ in chunk)
@@ -749,7 +791,7 @@ class SQLiteWALStorage:
         number of warnings that share it). ``touched``: the ``(id, identifier)`` of the warnings seen again, unchanged (their last
         sighting becomes ``now_utc``). ``reads``: ``(source_key, country, day, hour bit, time)`` of the sources that answered.
         """
-        with self._connect() as conn:
+        with self._session() as conn:
             if shapes:
                 conn.executemany("INSERT OR IGNORE INTO vigilance_shapes (hash, wkb) VALUES (?, ?)", list(shapes.items()))
             for row, payload in written:
@@ -844,7 +886,7 @@ class SQLiteWALStorage:
             clauses.append(r"(area_codes LIKE ? ESCAPE '\' OR area_codes LIKE ? ESCAPE '\' OR casefold(area_desc) LIKE ? ESCAPE '\')")
             params.extend([f"%,{code},%", f"%:{code},%", f"%{_like_escaped(area.strip().casefold())}%"])
         where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
-        with self._connect() as conn:
+        with self._session() as conn:
             total = int(conn.execute(f"SELECT COUNT(*) FROM vigilance_archive {where_sql}", tuple(params)).fetchone()[0])
             rows = conn.execute(
                 f"""
@@ -867,7 +909,7 @@ class SQLiteWALStorage:
         if country is not None:
             clauses.append("country = ?")
             params.append(country)
-        with self._connect() as conn:
+        with self._session() as conn:
             rows = conn.execute(
                 f"""
                 SELECT source_key, country, day, first_utc, last_utc, hours FROM vigilance_reads
@@ -879,7 +921,7 @@ class SQLiteWALStorage:
 
     def vigilance_archive_summary(self) -> tuple[int, Optional[int], Optional[int]]:
         """How many warnings the archive holds, its first sighting and its last."""
-        with self._connect() as conn:
+        with self._session() as conn:
             row = conn.execute("SELECT COUNT(*), MIN(first_seen_utc), MAX(last_seen_utc) FROM vigilance_archive").fetchone()
         return int(row[0]), (None if row[1] is None else int(row[1])), (None if row[2] is None else int(row[2]))
 
@@ -889,7 +931,7 @@ class SQLiteWALStorage:
         Returns the days ``(day, warnings first seen, bytes of their payloads, countries)``, the reads per day
         ``{day: (sources, countries)}``, the bytes of every payload and the bytes of every shape.
         """
-        with self._connect() as conn:
+        with self._session() as conn:
             days = conn.execute(
                 """
                 SELECT date(a.first_seen_utc, 'unixepoch') AS day, COUNT(*), SUM(LENGTH(p.payload)), COUNT(DISTINCT a.country)
@@ -920,7 +962,7 @@ class SQLiteWALStorage:
         sets = ", ".join(f"{c} = COALESCE({c}, excluded.{c})" for c in columns)
         names = ", ".join(columns)
         marks = ", ".join("?" for _ in range(4 + len(columns)))
-        with self._connect() as conn:
+        with self._session() as conn:
             conn.executemany(
                 f"INSERT INTO surf_forecast_archive (spot_id, issued_bucket, valid_utc, issued_utc, {names}) VALUES ({marks}) "
                 f"ON CONFLICT (spot_id, issued_bucket, valid_utc) DO UPDATE SET {sets}",
@@ -930,12 +972,12 @@ class SQLiteWALStorage:
 
     def prune_surf_forecast(self, before_utc: int) -> int:
         """Forget the forecasts issued before ``before_utc``."""
-        with self._connect() as conn:
+        with self._session() as conn:
             return conn.execute("DELETE FROM surf_forecast_archive WHERE issued_utc < ?", (before_utc,)).rowcount
 
     def surf_forecast_summary(self) -> tuple[int, Optional[int], Optional[int]]:
         """Rows, oldest and newest issue time of the forecast archive."""
-        with self._connect() as conn:
+        with self._session() as conn:
             row = conn.execute("SELECT COUNT(*), MIN(issued_utc), MAX(issued_utc) FROM surf_forecast_archive").fetchone()
         return int(row[0]), row[1], row[2]
 
@@ -951,7 +993,7 @@ class SQLiteWALStorage:
 
     def prune_vigilance_archive(self, before_utc: int) -> int:
         """Forget the warnings last seen before ``before_utc``, the shapes no warning uses any more and the older reads."""
-        with self._connect() as conn:
+        with self._session() as conn:
             conn.execute(
                 "DELETE FROM vigilance_archive_payload WHERE archive_rowid IN (SELECT rowid FROM vigilance_archive WHERE last_seen_utc < ?)",
                 (before_utc,),
@@ -970,13 +1012,13 @@ class SQLiteWALStorage:
         A self-hosted count that is ``None`` leaves the stored one as it is (``None`` stays ``None``); an error replaces the
         stored one only when it is given.
         """
-        with self._connect() as conn:
+        with self._session() as conn:
             conn.executemany(_PROVIDER_HOURS_UPSERT, list(rows))
             conn.commit()
 
     def provider_hours(self, provider_id: str, since_utc: int, until_utc: int) -> list[tuple[Any, ...]]:
         """The hours of one source from ``since_utc`` (included) to ``until_utc`` (excluded), oldest first (``PROVIDER_HOUR_COLUMNS``)."""
-        with self._connect() as conn:
+        with self._session() as conn:
             return conn.execute(
                 f"SELECT {', '.join(PROVIDER_HOUR_COLUMNS)} FROM provider_hours "
                 "WHERE provider_id = ? AND hour_utc >= ? AND hour_utc < ? ORDER BY hour_utc",
@@ -990,7 +1032,7 @@ class SQLiteWALStorage:
         public_fallbacks, hours, hours_with_failures, hours_all_failed)``; a self-hosted total is ``None`` when no hour has one.
         """
         window = (since_utc, until_utc)
-        with self._connect() as conn:
+        with self._session() as conn:
             totals = conn.execute(
                 """
                 SELECT provider_id, SUM(reads), SUM(failures), SUM(outages), SUM(requests), SUM(budget_refusals),
@@ -1014,13 +1056,13 @@ class SQLiteWALStorage:
 
     def provider_hours_summary(self) -> tuple[int, Optional[int]]:
         """The rows of the history of the sources and its first hour."""
-        with self._connect() as conn:
+        with self._session() as conn:
             rows, first = conn.execute("SELECT COUNT(*), MIN(hour_utc) FROM provider_hours").fetchone()
         return int(rows), first
 
     def prune_provider_hours(self, before_utc: int) -> int:
         """Forget the hours of the sources before ``before_utc``."""
-        with self._connect() as conn:
+        with self._session() as conn:
             removed = conn.execute("DELETE FROM provider_hours WHERE hour_utc < ?", (before_utc,)).rowcount
             conn.commit()
         return int(removed)
@@ -1098,6 +1140,26 @@ _ARCHIVE_UPSERT = f"""
 # its expiry (else its last sighting). SQLite's max() of several values is null when one of them is, hence the fall-backs.
 _ARCHIVE_START = "COALESCE(onset_utc, effective_utc, sent_utc, first_seen_utc)"
 _ARCHIVE_END = "COALESCE(MAX(ends_utc, expires_utc), ends_utc, expires_utc, last_seen_utc)"
+
+# Split on category so SQLite uses ``idx_hazards_ts`` for earthquakes and ``idx_hazards_updated`` for other hazards.
+_HAZARD_POSITIONS_SINCE_SQL = r"""
+SELECT id, lat, lon
+FROM (
+    SELECT id, lat, lon, timestamp_utc
+    FROM hazards_history
+    WHERE category = 'EARTHQUAKE'
+      AND timestamp_utc >= ?
+      AND id NOT LIKE 'sim\_%' ESCAPE '\'
+    UNION ALL
+    SELECT id, lat, lon, timestamp_utc
+    FROM hazards_history
+    WHERE category != 'EARTHQUAKE'
+      AND updated_utc >= ?
+      AND id NOT LIKE 'sim\_%' ESCAPE '\'
+)
+ORDER BY timestamp_utc DESC
+LIMIT ?
+"""
 
 
 def _like_escaped(text: str) -> str:

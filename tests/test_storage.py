@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import gc
 import sqlite3
+import threading
+import time
 import warnings
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
@@ -191,3 +193,96 @@ def test_perf_indexes_and_casefold_function_exist(tmp_path: Path) -> None:
         assert {"idx_hazards_updated", "idx_vigilance_archive_shape", "idx_surf_forecast_issued"} <= indexes
         total, rows = store.query_vigilance_archive(area="île")
         assert total == 0 and rows == []
+
+
+def test_concurrent_close_while_workers_active_has_no_errors_or_resource_warnings(tmp_path: Path) -> None:
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always", ResourceWarning)
+        store = SQLiteWALStorage(db_path=tmp_path / "race.db")
+        stop = threading.Event()
+        errors: list[BaseException] = []
+        started = threading.Barrier(9)
+
+        def worker(worker_id: int, active_store: SQLiteWALStorage) -> None:
+            try:
+                started.wait(timeout=5.0)
+                idx = 0
+                while not stop.is_set():
+                    active_store.record_hazards(
+                        [_hazard(f"w{worker_id}_{idx % 20}", HazardCategory.EARTHQUAKE, SeverityLevel.YELLOW, 4.5)]
+                    )
+                    active_store.hazard_positions_since(0, limit=50)
+                    idx += 1
+            except BaseException as exc:
+                errors.append(exc)
+
+        threads = [threading.Thread(target=worker, args=(i, store)) for i in range(8)]
+        for thread in threads:
+            thread.start()
+
+        started.wait(timeout=5.0)
+        time.sleep(0.02)
+        for _ in range(12):
+            store.close()
+            time.sleep(0.005)
+        stop.set()
+        for thread in threads:
+            thread.join(timeout=10.0)
+            assert not thread.is_alive()
+
+        store.close()
+        assert store._conns == []
+        del store
+        gc.collect()
+
+    assert errors == []
+    assert not [w for w in caught if issubclass(w.category, ResourceWarning)]
+
+
+def test_hazard_positions_since_uses_updated_index_and_matches_window_semantics(tmp_path: Path) -> None:
+    with SQLiteWALStorage(db_path=tmp_path / "positions.db") as store:
+        with store._connect() as conn:
+            filler = [
+                (
+                    f"filler_{i}",
+                    "EARTHQUAKE" if i % 2 == 0 else "WILDFIRE",
+                    "YELLOW",
+                    1,
+                    100 + i,
+                    1.0,
+                    2.0,
+                    4.0,
+                    "USGS",
+                    "{}",
+                    100 + i,
+                )
+                for i in range(200)
+            ]
+            target_rows = [
+                ("eq_recent", "EARTHQUAKE", "YELLOW", 1, 1050, 10.0, 20.0, 5.0, "USGS", "{}", 1050),
+                ("eq_old_updated", "EARTHQUAKE", "YELLOW", 1, 900, 11.0, 21.0, 5.0, "USGS", "{}", 1090),
+                ("wf_active", "WILDFIRE", "ORANGE", 2, 800, 12.0, 22.0, 1.0, "GDACS", "{}", 1060),
+                ("wf_old", "WILDFIRE", "ORANGE", 2, 850, 13.0, 23.0, 1.0, "GDACS", "{}", 950),
+                ("sim_eq_1", "EARTHQUAKE", "RED", 3, 1100, 14.0, 24.0, 7.0, "USGS", "{}", 1100),
+                ("sim_wf_1", "WILDFIRE", "RED", 3, 1100, 15.0, 25.0, 2.0, "GDACS", "{}", 1100),
+            ]
+            conn.executemany(
+                "INSERT INTO hazards_history VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                filler + target_rows,
+            )
+            conn.execute("ANALYZE")
+            plan = "\n".join(
+                str(row[3])
+                for row in conn.execute(
+                    f"EXPLAIN QUERY PLAN {storage_wal._HAZARD_POSITIONS_SINCE_SQL}",
+                    (1000, 1000, 50000),
+                ).fetchall()
+            )
+        assert "SEARCH hazards_history USING INDEX idx_hazards_updated" in plan
+        assert "SEARCH hazards_history USING INDEX idx_hazards_ts" in plan
+
+        assert store.hazard_positions_since(1000, limit=50) == [
+            ("eq_recent", 10.0, 20.0),
+            ("wf_active", 12.0, 22.0),
+        ]
+        assert store.hazard_positions_since(1000, limit=1) == [("eq_recent", 10.0, 20.0)]
