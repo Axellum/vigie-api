@@ -27,7 +27,7 @@ from app.collectors.meteofrance_ensemble import (
     summarize,
 )
 from app.commercial import COMMERCIAL_USE
-from app.models.schemas import DailyForecast, SeverityLevel
+from app.models.schemas import DailyForecast
 from tests.helpers import Provider, SimClock, make_service
 
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "meteofrance_ensemble" / "probabilities-2026-11-18.json"
@@ -272,7 +272,8 @@ async def test_a_point_in_france_carries_the_probabilities_and_their_credit(sim_
     assert probabilities.rain_peak_next_24h.to_utc == BASE + 3 * 3600 * 3
     assert credit_text("meteofrance_ensemble") in probabilities.attribution
     # informative only: a model forecast is not a warning, so the level of the position does not move
-    assert point.local_alert_level == SeverityLevel.GREEN
+    assert point.local_alert_level is None
+    assert point.hazards_coverage == "unavailable"
     dumped = point.model_dump(mode="json")
     assert dumped["probabilities"]["short_range"]["windows"][2]["storm_pct"] == 35
     # the daily probability of the weather source is left as it came: nothing merged

@@ -2343,7 +2343,7 @@ class AggregatorService:
 
         (
             (weather_bundle, fallback_used),
-            all_hazards,
+            (all_hazards, hazards_sources_ok, hazards_sources_total),
             space_status,
             flood_status,
             aqi_status,
@@ -2358,7 +2358,7 @@ class AggregatorService:
             storms,
         ) = await asyncio.gather(
             self.fetch_weather_with_fallback(lat, lon, include_hourly=not compact, elevation_m=elevation_m),
-            self.collect_and_fuse_hazards(),
+            self.collect_hazards_with_status(),
             self.get_space_weather_safe(),
             self.get_flood_risk_safe(lat, lon),
             self.get_air_quality_safe(lat, lon),
@@ -2397,8 +2397,16 @@ class AggregatorService:
                 attribution=SIMULATION_CREDIT,
             )
 
+        if hazards_sources_total == 0 or hazards_sources_ok == 0:
+            hazards_coverage: Literal["complete", "partial", "unavailable"] = "unavailable"
+        elif hazards_sources_ok < hazards_sources_total:
+            hazards_coverage = "partial"
+        else:
+            hazards_coverage = "complete"
+        hazards_known = hazards_sources_ok > 0 or (self.simulation_active and bool(self.simulated_hazards))
+
         enriched_nearby: list[HazardAlert] = []
-        local_level = SeverityLevel.GREEN
+        local_level: Optional[SeverityLevel] = SeverityLevel.GREEN if hazards_known else None
 
         for h in all_hazards:
             enriched = enrich_hazard_for_point(
@@ -2407,7 +2415,9 @@ class AggregatorService:
             dist = enriched.distance_to_zone_km if enriched.distance_to_zone_km is not None else 99999.0
             if dist <= radius_km or enriched.severity == SeverityLevel.RED:
                 enriched_nearby.append(enriched)
-                if dist <= radius_km and SEVERITY_RANK[enriched.severity] > SEVERITY_RANK[local_level]:
+                if dist <= radius_km and (
+                    local_level is None or SEVERITY_RANK[enriched.severity] > SEVERITY_RANK[local_level]
+                ):
                     local_level = enriched.severity
 
         enriched_nearby.sort(
@@ -2424,13 +2434,13 @@ class AggregatorService:
         rain_nowcast = rain_nowcast_of(weather_bundle, radar_meta)
 
         if marine_conditions and marine_conditions.navigation_warning:
-            if SEVERITY_RANK[SeverityLevel.ORANGE] > SEVERITY_RANK[local_level]:
+            if local_level is None or SEVERITY_RANK[SeverityLevel.ORANGE] > SEVERITY_RANK[local_level]:
                 local_level = SeverityLevel.ORANGE
 
         # River discharge never raises the level: the source gives no flood threshold (see flood_air.parse_response).
 
         if aqi_status is not None and aqi_status.ash_or_dust_warning:
-            if SEVERITY_RANK[SeverityLevel.ORANGE] > SEVERITY_RANK[local_level]:
+            if local_level is None or SEVERITY_RANK[SeverityLevel.ORANGE] > SEVERITY_RANK[local_level]:
                 local_level = SeverityLevel.ORANGE
 
         current_weather: Optional[CurrentWeather] = (
@@ -2472,6 +2482,9 @@ class AggregatorService:
                 else None
             ),
             local_alert_level=local_level,
+            hazards_coverage=hazards_coverage,
+            hazards_sources_ok=hazards_sources_ok,
+            hazards_sources_total=hazards_sources_total,
             current=current_weather,
             daily=list(weather_bundle.get("daily_10d") or [])[:days_count] if weather_bundle else [],
             hourly=hourly_points,
