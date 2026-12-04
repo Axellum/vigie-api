@@ -4,7 +4,7 @@ Same verdicts as ``GET /v1/activities/{spot_id}``, worked out by the same code (
 activity: the best verdict of the daylight hours of the next 24 hours, why it is not ``good``, its best slot, and the verdict of the
 current hour. No request is added to a provider: the swell and the wind of all the spots are the two every-spot answers that
 ``GET /v1/surf/overview`` reads and keeps (same cache entries), the tide is computed here, and the official coastal warnings are the
-cached ones of ``GET /v1/vigilances``, asked once per spot and kept five minutes.
+cached ones of ``GET /v1/vigilances``, asked once per spot and kept five minutes (and prewarmed by ``warm_overview`` while fresh).
 
 A spot the wave model gave nothing for is left out, never filled in. A spot whose warnings could not be read says so (``warnings:
 unknown``) and nothing is capped there.
@@ -39,8 +39,8 @@ WARNINGS_TTL_S = 300.0  # the answers cache says five minutes (ACTIVITIES_CACHE)
 WARNINGS_PARALLEL = 6  # how many spots ask the warnings at once; the sources are cached, this only keeps the first call from piling up
 _LEVELS = (SeverityLevel.RED.value, SeverityLevel.ORANGE.value)  # the levels that change a verdict, the highest first
 
-# Warnings read per spot: (read at, alerts). Only an answer that could be read is kept: a failure is asked again on the next call.
-_warnings_memo: dict[str, tuple[float, list[ActivityAlert]]] = {}
+# Warnings read per spot: (5-minute wall bucket, alerts). Only an answer that could be read is kept: a failure is asked again on the next call.
+_warnings_memo: dict[str, tuple[int, list[ActivityAlert]]] = {}
 # The last overview worked out: what it was made from, and the overview.
 _memo: Optional[tuple[object, object, int, int, float, float, Optional[BoatCategory], ActivitiesOverview]] = None
 
@@ -133,9 +133,11 @@ def build(
     )
 
 
-async def _warnings_of(vigilances: Any, spot_id: str, lat: float, lon: float, gate: asyncio.Semaphore) -> tuple[list[ActivityAlert], bool]:
+async def _warnings_of(
+    vigilances: Any, spot_id: str, lat: float, lon: float, bucket: int, gate: asyncio.Semaphore
+) -> tuple[list[ActivityAlert], bool]:
     kept = _warnings_memo.get(spot_id)
-    if kept is not None and clock.monotonic() - kept[0] < WARNINGS_TTL_S:
+    if kept is not None and kept[0] == bucket:
         return kept[1], True
     async with gate:
         try:
@@ -145,7 +147,9 @@ async def _warnings_of(vigilances: Any, spot_id: str, lat: float, lon: float, ga
             return [], False
     alerts, known = activities.coastal_alerts(answer), activities.warnings_read(answer)
     if known:
-        _warnings_memo[spot_id] = (clock.monotonic(), alerts)
+        prev = _warnings_memo.get(spot_id)
+        if prev is None or bucket >= prev[0]:
+            _warnings_memo[spot_id] = (bucket, alerts)
     return alerts, known
 
 
@@ -156,13 +160,29 @@ async def overview(
     wind_min_kn: float = activities.DEFAULT_WIND_MIN_KN,
     wind_max_kn: float = activities.DEFAULT_WIND_MAX_KN,
     boat_category: Optional[BoatCategory] = None,
+    *,
+    demand: bool = True,
+    cache_only: bool = False,
 ) -> ActivitiesOverview:
-    """Every spot in short. ``surf.NoSurfForecast`` when the swell of no spot can be had; ``ValueError`` when the wind range is not one."""
+    """Every spot in short. ``surf.NoSurfForecast`` when the swell of no spot can be had; ``ValueError`` when the wind range is not one.
+
+    ``demand=False`` is for the scheduler's prewarming read (forwarded to ``collector.fetch_all`` without recording client demand).
+    ``cache_only=True`` reads only fresh cached surf answers without sending any upstream request.
+    """
     global _memo
     if not 0 < wind_min_kn < wind_max_kn <= activities.MAX_WIND_KN:
         raise ValueError(f"the wind range needs 0 < wind_min_kn < wind_max_kn <= {activities.MAX_WIND_KN:g}")
     points = tuple((raw["id"], raw["lat"], raw["lon"]) for raw in surf.spot_file()["spots"])
-    swell, wind = await asyncio.gather(collector.fetch_all("swell", points), collector.fetch_all("wind", points), return_exceptions=True)
+    quiet: dict[str, bool] = {}  # keep compatibility with stubs that omit ``demand`` / ``cache_only``
+    if not demand:
+        quiet["demand"] = False
+    if cache_only:
+        quiet["cache_only"] = True
+    swell, wind = await asyncio.gather(
+        collector.fetch_all("swell", points, **quiet),
+        collector.fetch_all("wind", points, **quiet),
+        return_exceptions=True,
+    )
     if isinstance(swell, BaseException):
         raise surf.NoSurfForecast(f"the wave model gave no answer for the spots ({type(swell).__name__})")
     swell_data, swell_stale = swell
@@ -170,6 +190,8 @@ async def overview(
     wind_stale = False
     if not isinstance(wind, BaseException):
         wind_data, wind_stale = wind
+    if cache_only and (swell_stale or isinstance(wind, BaseException) or wind_stale):
+        raise surf.NoSurfForecast("cached surf answers are no longer fresh")
     hour = int(now_unix // HOUR)
     bucket = int(now_unix // WARNINGS_TTL_S)
     memo = _memo
@@ -184,7 +206,7 @@ async def overview(
         return memo[7]
     gate = asyncio.Semaphore(WARNINGS_PARALLEL)
     asked = [(spot_id, lat, lon) for spot_id, lat, lon in points if spot_id in swell_data]
-    answers = await asyncio.gather(*(_warnings_of(vigilances, spot_id, lat, lon, gate) for spot_id, lat, lon in asked))
+    answers = await asyncio.gather(*(_warnings_of(vigilances, spot_id, lat, lon, bucket, gate) for spot_id, lat, lon in asked))
     warnings = dict(zip((spot_id for spot_id, _, _ in asked), answers, strict=True))
     # Sea conditions rating and tide across all bundled spots: a fraction of a second of numpy, in a worker thread, as the surf overview.
     built = await clock.run_blocking(
@@ -197,5 +219,35 @@ async def overview(
         swell_stale or wind_stale,
         boat_category,
     )
-    _memo = (swell_data, wind_data, hour, bucket, wind_min_kn, wind_max_kn, boat_category, built)
+    if all(known for _, known in warnings.values()) and (_memo is None or (hour, bucket) >= (_memo[2], _memo[3])):
+        _memo = (swell_data, wind_data, hour, bucket, wind_min_kn, wind_max_kn, boat_category, built)
     return built
+
+
+async def warm_overview(collector: SurfForecastCollector, vigilances: Any, now_unix: float) -> bool:
+    """Keep the default ``GET /v1/activities/overview`` cache ready without adding provider demand.
+
+    Rebuilds ``_memo`` (and refreshes expired ``_warnings_memo`` entries) for the default profile
+    (``DEFAULT_WIND_MIN_KN``, ``DEFAULT_WIND_MAX_KN``, ``boat_category=None``) only when ``vigilances`` is available
+    and both every-spot surf answers are already fresh in cache (``collector.all_fresh("swell") and
+    collector.all_fresh("wind")``), passing ``demand=False`` and ``cache_only=True`` so no unrequested Open-Meteo
+    call can ever be triggered. Skips pinning ``_memo`` if surf caches expired meanwhile or any spot's warnings
+    could not be read. Returns ``True`` when ``_memo`` was rebuilt, ``False`` when skipped or already current.
+    """
+    if vigilances is None or not (collector.all_fresh("swell") and collector.all_fresh("wind")):
+        return False
+    before = _memo
+    try:
+        built = await overview(
+            collector,
+            vigilances,
+            now_unix,
+            activities.DEFAULT_WIND_MIN_KN,
+            activities.DEFAULT_WIND_MAX_KN,
+            None,
+            demand=False,
+            cache_only=True,
+        )
+    except surf.NoSurfForecast:
+        return False
+    return _memo is not before and _memo is not None and _memo[7] is built

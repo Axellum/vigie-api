@@ -15,10 +15,11 @@ This service:
    or that ends. The feeds of the countries that are needed are kept fresh (a cached feed costs no request).
 5. Keeps the travel advice of the ministries fresh, in a loop of its own (``run_travel_cycle``, every ``TRAVEL_INTERVAL_S``): each new
    version of an advice is archived even when nobody asks, and the first read of the FCDO's 226 pages never delays a cycle.
-6. Keeps what is slow to work out when its cache is cold ready, in a loop of its own (``run_warm_cycle``, every cycle): the two every-spot answers
-   of ``GET /v1/surf/overview`` are read again a few minutes before they expire, so that no visitor waits for them (3.3 s measured).
-   The same cache entries and requests as the route (at most one read per cache lifetime, a few minutes early), and none for an answer
-   nobody asked for within the last day.
+6. Keeps what is slow to work out when its cache is cold ready, in a loop of its own (``run_warm_cycle``, every cycle and
+   just after each 5-minute coastal-warnings bucket and hour rollover): the two every-spot answers of ``GET /v1/surf/overview``
+   are read again a few minutes before they expire, and both ``GET /v1/surf/overview`` and ``GET /v1/activities/overview`` are
+   worked out ahead of visitors (3.3 s and 7-8 s measured on cold hits). The same cache entries and requests as the route (at
+   most one read per cache lifetime, a few minutes early), and none for an answer nobody asked for within the last day.
 7. Makes the forecast wind, rain, cloud and quarter-hour rain maps of the next hour before it comes, in a loop of its own
    (``_maps_loop``): ``MAPS_PREPARE_LEAD_S`` before the half past (when ``nearest_hour`` changes) the frames of the coming hour are made
    from the GRIB files of Météo-France (``prepare`` of each collector: it starts the background fill of ``map_frames.py``, which makes
@@ -40,6 +41,7 @@ from typing import Any, Optional
 from app import clock
 from app.collectors.meteofrance_wind_field import nearest_hour
 from app.models.schemas import SEVERITY_RANK, HazardAlert
+from app.services import activities_overview as activities_overview_service
 from app.services import surf as surf_service
 from app.services.aggregator import AggregatorService
 from app.services.earthquakes import is_felt_only
@@ -244,18 +246,28 @@ class BackgroundAlertScheduler:
             self.last_travel_error = f"{type(exc).__name__}: {exc}"
 
     async def run_warm_cycle(self) -> bool:
-        """Keep the surf overview ready (see ``surf.warm_overview``); True when an answer was read again. A failure is only noted."""
+        """Keep the surf and activities overviews ready (see ``surf.warm_overview`` and ``activities_overview.warm_overview``).
+
+        Returns True when an every-spot surf answer was read again. Failures in either warm step are isolated and
+        noted in ``last_warm_error`` without discarding the other step's refresh or crashing the warm loop.
+        """
         now_utc = int(clock.wall())
+        refreshed = False
+        errors: list[str] = []
         try:
             refreshed = await surf_service.warm_overview(self.aggregator.surf, clock.wall())
-            self.last_warm_run_utc = now_utc
-            self.last_warm_error = None
-            if refreshed:
-                self.last_warm_refreshed_utc = now_utc
-            return refreshed
         except Exception as exc:
-            self.last_warm_error = f"{type(exc).__name__}: {exc}"
-            return False
+            errors.append(f"surf: {type(exc).__name__}: {exc}")
+        try:
+            vigilances = getattr(self.aggregator, "vigilances", None)
+            await activities_overview_service.warm_overview(self.aggregator.surf, vigilances, clock.wall())
+        except Exception as exc:
+            errors.append(f"activities: {type(exc).__name__}: {exc}")
+        self.last_warm_run_utc = now_utc
+        self.last_warm_error = "; ".join(errors) or None
+        if refreshed:
+            self.last_warm_refreshed_utc = now_utc
+        return refreshed
 
     def _map_collectors(self) -> list[Any]:
         """The collectors of the forecast wind and rain maps that this instance has and that a visitor asked for within the last day."""
@@ -340,9 +352,9 @@ class BackgroundAlertScheduler:
             await asyncio.sleep(TRAVEL_INTERVAL_S)
 
     def warm_delay(self) -> float:
-        """Seconds to the next warm cycle: the usual interval, shortened to land just after the turn of the hour, when the overview
-        of the surf spots has to be worked out again (a few seconds), so that the first visitor of the hour does not wait for it."""
-        return min(float(self.interval_seconds), 3600.0 - (clock.wall() % 3600.0) + 1.0)
+        """Seconds to the next warm cycle: the usual interval, shortened to land just after each 5-minute coastal-warnings
+        bucket (and every turn of the hour), when the surf or activities overview has to be worked out again."""
+        return min(float(self.interval_seconds), 300.0 - (clock.wall() % 300.0) + 1.0)
 
     async def _warm_loop(self) -> None:
         while self.running:
