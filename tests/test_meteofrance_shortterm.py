@@ -28,7 +28,6 @@ from app.collectors.meteofrance_shortterm import (
     precipitation_kind,
     summarize,
 )
-from app.models.schemas import SeverityLevel
 from tests.helpers import Provider, SimClock, make_service
 
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "meteofrance_shortterm" / "shortterm-2026-11-18.json"
@@ -324,7 +323,8 @@ async def test_a_point_in_france_carries_the_forecast_and_its_credit(sim_clock: 
     assert [(s.kind, s.first_at_utc, s.last_at_utc) for s in forecast.precipitation] == [("rain", BASE + 900 * 5, BASE + 900 * 6)]
     assert credit_text("meteofrance_shortterm") in forecast.attribution
     # informative only: a forecast of a model is not a warning, so the level of the position does not move
-    assert point.local_alert_level == SeverityLevel.GREEN
+    assert point.local_alert_level is None
+    assert point.hazards_coverage == "unavailable"
     dumped = point.model_dump(mode="json")
     assert dumped["short_term"]["gusts"]["level"] == "very_strong" and len(dumped["short_term"]["steps"]) == 24
 

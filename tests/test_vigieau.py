@@ -21,7 +21,7 @@ from app.collectors.vigieau import (
     to_point_status,
 )
 from app.models.drought import DroughtDepartmentsResponse, DroughtResponse
-from app.models.schemas import CircuitState, PointResponse, SeverityLevel
+from app.models.schemas import CircuitState, PointResponse
 from tests.conftest import World
 from tests.helpers import Provider, SimClock, make_service
 
@@ -163,7 +163,8 @@ async def test_outside_coverage_makes_zero_upstream_calls_and_french_point_keeps
     assert pt_paris.drought is not None
     assert pt_paris.drought.max_level == "vigilance"
     assert pt_paris.drought.restrictions_in_force is False
-    assert pt_paris.local_alert_level == SeverityLevel.GREEN
+    assert pt_paris.local_alert_level is None
+    assert pt_paris.hazards_coverage == "unavailable"
     assert provider.count == 1
 
 

@@ -797,7 +797,31 @@ class PointResponse(BaseModel):
         description="Credit for `current` and `daily` (the weather provider); null when no provider answered. "
         "The other blocks carry their own `attribution`.",
     )
-    local_alert_level: SeverityLevel = Field(default=SeverityLevel.GREEN)
+    local_alert_level: Optional[SeverityLevel] = Field(
+        default=None,
+        description=(
+            "Highest severity among hazards within radius_km (and marine or air-quality warnings); "
+            "null when no hazard source answered and neither marine nor air quality warned"
+        ),
+    )
+    hazards_coverage: Optional[Literal["complete", "partial", "unavailable"]] = Field(
+        default=None,
+        description=(
+            "Hazard source coverage for `local_alert_level` and `nearby_hazards`: "
+            "`complete` (all polled hazard sources answered), `partial` (some answered), "
+            "`unavailable` (none answered; null on legacy payloads)"
+        ),
+    )
+    hazards_sources_ok: Optional[int] = Field(
+        default=None,
+        ge=0,
+        description="Hazard sources that answered this cycle",
+    )
+    hazards_sources_total: Optional[int] = Field(
+        default=None,
+        ge=0,
+        description="Hazard sources polled",
+    )
     current: Optional[CurrentWeather] = Field(default=None, description="Current weather; null when unknown")
     daily: list[DailyForecast] = Field(default_factory=list, description="Daily forecasts at the position")
     hourly: Optional[list[HourlyWeatherPoint]] = Field(
