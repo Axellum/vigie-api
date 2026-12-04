@@ -187,15 +187,22 @@ class SurfForecastCollector(BaseCollector[dict[str, Any]]):
         return self.SWELL_TTL_SECONDS if kind == "swell" else self.OVERVIEW_WIND_TTL_SECONDS
 
     async def fetch_all(
-        self, kind: str, points: tuple[Point, ...], *, demand: bool = True
+        self, kind: str, points: tuple[Point, ...], *, demand: bool = True, cache_only: bool = False
     ) -> tuple[dict[str, dict[str, Any]], bool]:
         """The swell or the wind (``kind``) of every spot of ``points`` (id, lat, lon), by spot id, in one request; and whether
         it is a stale copy. Neighbouring spots already learned to share an Open-Meteo grid cell are collapsed to one coordinate
         per cell on refresh while preserving the full per-spot mapping. ``demand=False`` is for the scheduler, which keeps the
-        answer ready: only a client's read says that someone wants it (``warm_all``)."""
+        answer ready: only a client's read says that someone wants it (``warm_all``). ``cache_only=True`` reads only what is
+        already cached without ever sending an upstream request."""
         if demand:
             self._asked_all_at = clock.monotonic()
-        fetched = await self.fetch_ex(cache_key=f"surf-{kind}:all", kind=kind, points=points, ttl_seconds=self._all_ttl(kind))
+        fetched = await self.fetch_ex(
+            cache_key=f"surf-{kind}:all",
+            kind=kind,
+            points=points,
+            ttl_seconds=self._all_ttl(kind),
+            cache_only=cache_only,
+        )
         return fetched.value, fetched.stale
 
     def all_fresh(self, kind: str) -> bool:

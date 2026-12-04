@@ -429,6 +429,7 @@ class BaseCollector(ABC, Generic[T]):
         next read asks again.
         """
         allow_stale: bool = bool(kwargs.pop("allow_stale_on_error", True))
+        cache_only: bool = bool(kwargs.pop("cache_only", False))
         ttl = kwargs.pop("ttl_seconds", None)
         ttl_seconds: float = self.ttl_seconds if ttl is None else float(ttl)
 
@@ -436,6 +437,12 @@ class BaseCollector(ABC, Generic[T]):
             fresh = self._get_cached_if_fresh(cache_key)
             if fresh is not None:
                 return Fetched(fresh)
+
+        if cache_only:
+            stale = self._get_stale_cache(cache_key) if allow_stale else None
+            if stale is not None:
+                return Fetched(stale, stale=True)
+            raise CollectorUnavailableError(f"No cached entry for {self.name} ({cache_key})")
 
         if not self._can_attempt_network(cache_key):
             stale = self._get_stale_cache(cache_key) if allow_stale else None
