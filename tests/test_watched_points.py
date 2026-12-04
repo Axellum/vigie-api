@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from contextlib import closing
 from pathlib import Path
 from typing import Any
 from unittest.mock import AsyncMock
@@ -149,7 +150,7 @@ def test_a_database_made_before_this_feature_gets_the_new_tables_and_keeps_its_d
     import sqlite3
 
     database = tmp_path / "before.db"
-    with sqlite3.connect(database) as old:
+    with closing(sqlite3.connect(database)) as old, old:
         old.executescript(
             """
             CREATE TABLE monitored_zones (
@@ -336,7 +337,7 @@ def test_a_watched_point_is_not_kept_in_the_hazard_history_either(panama: World)
     """The history is the database the status reads: what is stored is the hazard, never the name of a point."""
     put_home_on_the_earthquake(panama)
     panama.client.get("/v1/geojson/hazards")
-    with sqlite3.connect(panama.aggregator.storage.db_path) as connection:
+    with closing(sqlite3.connect(panama.aggregator.storage.db_path)) as connection, connection:
         rows = connection.execute("SELECT payload_json FROM hazards_history").fetchall()
     assert rows and all(HOME not in payload for (payload,) in rows)
 

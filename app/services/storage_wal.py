@@ -25,7 +25,9 @@ from __future__ import annotations
 import json
 import os
 import sqlite3
+import threading
 import time
+import weakref
 from pathlib import Path
 from typing import Any, Iterable, Optional
 
@@ -67,32 +69,102 @@ def default_db_path() -> Path:
     return legacy if (not current.exists() and legacy.exists()) else current
 
 
+def _close_connections(conns: list[sqlite3.Connection], lock: threading.Lock) -> None:
+    """Close every tracked SQLite connection (used by ``SQLiteWALStorage.close`` and ``weakref.finalize``)."""
+    with lock:
+        to_close = list(conns)
+        conns.clear()
+    for conn in to_close:
+        try:
+            conn.close()
+        except Exception:
+            pass
+
+
 class SQLiteWALStorage:
     """High-concurrency SQLite storage in Write-Ahead Logging (WAL) mode."""
 
     def __init__(self, db_path: Optional[str | Path] = None) -> None:
         self.db_path = default_db_path() if db_path is None else Path(db_path)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        self._local = threading.local()
+        self._conn_lock = threading.Lock()
+        self._conns: list[sqlite3.Connection] = []
+        self._closed = False
+        self._finalizer = weakref.finalize(self, _close_connections, self._conns, self._conn_lock)
         self._init_schema_and_seed()
 
-    def _connect(self) -> sqlite3.Connection:
-        """Open a SQLite connection configured with WAL, synchronous=NORMAL, a busy timeout and the read settings below.
+    def __enter__(self) -> SQLiteWALStorage:
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        self.close()
+
+    def close(self) -> None:
+        """Close every thread-local SQLite connection opened by this storage instance."""
+        with self._conn_lock:
+            self._closed = True
+        _close_connections(self._conns, self._conn_lock)
+        self._finalizer.detach()
+        self._local = threading.local()
+
+    @staticmethod
+    def _open_connection(db_path_str: str) -> sqlite3.Connection:
+        """Open a SQLite connection configured with synchronous=NORMAL, a busy timeout, read settings and ``casefold``.
+
+        ``check_same_thread=False`` is used solely so ``close()`` and ``weakref.finalize`` can close worker-thread
+        connections cleanly at shutdown; each thread keeps its own connection in ``self._local``.
 
         Sorts and groupings in memory, a 16 MB page cache and the file mapped up to 256 MB: the summary of the warnings archive
         over 30 days (``vigilance_archive_days``) took 408 ms without them, 183 ms with the three (median of 15 runs on a copy of
         a production database of 260 MB, measured on 2026-11-24; ``temp_store`` alone gave 240 ms). The other reads gained under
         2 ms. Memory: the cache fills only as pages are read and goes with the connection; the mapping is the system's file cache.
         """
-        conn = sqlite3.connect(str(self.db_path), timeout=5.0)
+        conn = sqlite3.connect(db_path_str, timeout=5.0, check_same_thread=False)
         conn.row_factory = sqlite3.Row
-        conn.execute("PRAGMA journal_mode=WAL;")
         conn.execute("PRAGMA synchronous=NORMAL;")
         conn.execute("PRAGMA busy_timeout=5000;")
         conn.execute("PRAGMA foreign_keys=ON;")
         conn.execute("PRAGMA temp_store=MEMORY;")
         conn.execute("PRAGMA cache_size=-16384;")
         conn.execute("PRAGMA mmap_size=268435456;")
+        conn.create_function("casefold", 1, _casefold, deterministic=True)
         return conn
+
+    def _connect(self) -> sqlite3.Connection:
+        """Return the persistent thread-local SQLite connection, opening or reopening it when needed."""
+        db_path_str = str(self.db_path)
+        local = self._local
+        conn: Optional[sqlite3.Connection] = getattr(local, "conn", None)
+        conn_path: Optional[str] = getattr(local, "db_path", None)
+        if conn is not None:
+            if conn_path == db_path_str and not self._closed:
+                try:
+                    _ = conn.total_changes
+                    return conn
+                except sqlite3.ProgrammingError:
+                    pass
+            with self._conn_lock:
+                try:
+                    self._conns.remove(conn)
+                except ValueError:
+                    pass
+            try:
+                conn.close()
+            except Exception:
+                pass
+            local.conn = None
+            local.db_path = None
+
+        new_conn = self._open_connection(db_path_str)
+        with self._conn_lock:
+            self._closed = False
+            self._conns.append(new_conn)
+            if not self._finalizer.alive:
+                self._finalizer = weakref.finalize(self, _close_connections, self._conns, self._conn_lock)
+        local.conn = new_conn
+        local.db_path = db_path_str
+        return new_conn
 
     @staticmethod
     def _make_hazard_value_nullable(conn: sqlite3.Connection) -> None:
@@ -144,6 +216,7 @@ class SQLiteWALStorage:
     def _init_schema_and_seed(self) -> None:
         """Create the tables when missing and seed the initial watchlist."""
         with self._connect() as conn:
+            conn.execute("PRAGMA journal_mode=WAL;")
             conn.executescript(
                 """
                 CREATE TABLE IF NOT EXISTS monitored_zones (
@@ -283,12 +356,18 @@ class SQLiteWALStorage:
                     ON hazards_history(timestamp_utc DESC);
                 CREATE INDEX IF NOT EXISTS idx_hazards_cat_sev
                     ON hazards_history(category, severity_rank DESC, timestamp_utc DESC);
+                CREATE INDEX IF NOT EXISTS idx_hazards_updated
+                    ON hazards_history(updated_utc DESC);
                 CREATE INDEX IF NOT EXISTS idx_vigilance_archive_seen
                     ON vigilance_archive(first_seen_utc DESC);
                 CREATE INDEX IF NOT EXISTS idx_vigilance_archive_country
                     ON vigilance_archive(country, first_seen_utc DESC);
                 CREATE INDEX IF NOT EXISTS idx_vigilance_archive_last_seen
                     ON vigilance_archive(last_seen_utc);
+                CREATE INDEX IF NOT EXISTS idx_vigilance_archive_shape
+                    ON vigilance_archive(shape_hash) WHERE shape_hash IS NOT NULL;
+                CREATE INDEX IF NOT EXISTS idx_surf_forecast_issued
+                    ON surf_forecast_archive(issued_utc);
                 """
             )
 
@@ -766,7 +845,6 @@ class SQLiteWALStorage:
             params.extend([f"%,{code},%", f"%:{code},%", f"%{_like_escaped(area.strip().casefold())}%"])
         where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
         with self._connect() as conn:
-            conn.create_function("casefold", 1, _casefold, deterministic=True)
             total = int(conn.execute(f"SELECT COUNT(*) FROM vigilance_archive {where_sql}", tuple(params)).fetchone()[0])
             rows = conn.execute(
                 f"""

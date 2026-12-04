@@ -146,7 +146,7 @@ from fastapi.responses import JSONResponse, PlainTextResponse
 
 from app import __version__, clock
 from app.collectors.base import CollectorUnavailableError
-from app.collectors.grid import MAX_ELEVATION_M, MIN_ELEVATION_M
+from app.collectors.grid import MAX_ELEVATION_M, MIN_ELEVATION_M, snap_elevation_m
 from app.collectors.meteofrance_cloud_field import LEVEL_IDS as CLOUD_FIELD_LEVELS
 from app.collectors.meteofrance_radar import AREAS as RADAR_AREAS
 from app.collectors.meteofrance_radar import TRANSPARENT_PNG, tile_touches
@@ -542,19 +542,29 @@ def french_source(provider_id: str) -> bool:
     return provider_id.startswith("meteofrance") or provider_id in FRENCH_SOURCES
 
 
+def _read_health_storage() -> tuple[str, int, dict[str, Any], dict[str, Any]]:
+    return (
+        aggregator.storage.get_journal_mode(),
+        len(aggregator.watched_points),
+        aggregator.vigilance_archive.health(),
+        aggregator.surf_archive.health(),
+    )
+
+
 @app.get("/v1/health", tags=["Monitoring"])
 async def get_health() -> dict[str, Any]:
     """Return the global health, the SQLite mode, the scheduler and the collector summary."""
     providers = aggregator.get_providers_health()
     healthy_count = sum(1 for p in providers if p.healthy)
+    journal_mode, watched_count, vig_health, surf_health = await clock.run_blocking(_read_health_storage)
     return {
         "status": "ok" if healthy_count > 0 else "degraded",
         "version": __version__,
         "server_utc": int(time.time()),
         "uptime_seconds": max(0, int(time.time()) - aggregator.started_at_utc),
-        "storage_journal_mode": aggregator.storage.get_journal_mode(),
+        "storage_journal_mode": journal_mode,
         "monitored_zones_count": len(aggregator.monitored_zones),
-        "watched_points_count": len(aggregator.watched_points),
+        "watched_points_count": watched_count,
         "active_faults_loaded": len(faults) if (faults := aggregator.places.faults()) is not None else None,
         "watched_points_write_enabled": watched_points_write_enabled(),
         "admin_token_set": admin_token() is not None,
@@ -562,9 +572,9 @@ async def get_health() -> dict[str, Any]:
         "simulation_active": aggregator.simulation_active,
         "active_scenario": aggregator.active_scenario.value,
         "scheduler": scheduler.get_status(),
-        "vigilance_archive": aggregator.vigilance_archive.health(),
+        "vigilance_archive": vig_health,
         "provider_history": aggregator.provider_history.health(),
-        "surf_forecast_archive": aggregator.surf_archive.health(),
+        "surf_forecast_archive": surf_health,
         "events_cache": aggregator.events_answers.stats(),
         "towns_weather": aggregator.towns_weather.status(),
         "ready_answers": aggregator.ready_answers.stats(),  # GET /v1/snapshot and GET /v1/geojson/hazards, kept the same way
@@ -661,19 +671,19 @@ async def post_scheduler_trigger() -> dict[str, Any]:
 @app.get("/v1/zones", response_model=list[MonitoredZoneConfig], tags=["Watchlist"])
 async def get_zones() -> list[MonitoredZoneConfig]:
     """List the watched geographic zones stored in SQLite."""
-    return aggregator.list_zones()
+    return await clock.run_blocking(aggregator.list_zones)
 
 
 @app.post("/v1/zones", response_model=MonitoredZoneConfig, tags=["Watchlist"])
 async def upsert_zone(request: MonitoredZoneUpsertRequest) -> MonitoredZoneConfig:
     """Add or update a watched zone in SQLite."""
-    return aggregator.upsert_zone(request)
+    return await clock.run_blocking(aggregator.upsert_zone, request)
 
 
 @app.delete("/v1/zones/{zone_id}", tags=["Watchlist"])
 async def delete_zone(zone_id: str) -> dict[str, Any]:
     """Delete a watched zone from the SQLite watchlist."""
-    deleted = aggregator.delete_zone(zone_id)
+    deleted = await clock.run_blocking(aggregator.delete_zone, zone_id)
     if not deleted:
         raise HTTPException(status_code=404, detail=f"Zone '{zone_id}' not found")
     return {"status": "deleted", "zone_id": zone_id}
@@ -682,7 +692,7 @@ async def delete_zone(zone_id: str) -> dict[str, Any]:
 @app.get("/v1/watched-points", response_model=list[WatchedPoint], tags=["Watchlist"])
 async def get_watched_points() -> list[WatchedPoint]:
     """List the points the instance watches. The list is not protected (like `/v1/zones`): it is public on a public instance."""
-    return aggregator.watched_points
+    return await clock.run_blocking(lambda: list(aggregator.watched_points))
 
 
 @app.post(
@@ -704,7 +714,7 @@ async def upsert_watched_point(request: WatchedPointUpsertRequest) -> WatchedPoi
     in a reverse proxy, like `/v1/zones` and `/v1/simulate`.
     """
     try:
-        return aggregator.upsert_watched_point(request)
+        return await clock.run_blocking(aggregator.upsert_watched_point, request)
     except WatchedPointsLimitError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
@@ -717,7 +727,7 @@ async def upsert_watched_point(request: WatchedPointUpsertRequest) -> WatchedPoi
 )
 async def delete_watched_point(point_id: str) -> dict[str, Any]:
     """Delete a watched point. Same switch as the `POST`: off unless `VIGIE_ENABLE_WATCHED_POINTS_WRITE=1`."""
-    if not aggregator.delete_watched_point(point_id):
+    if not await clock.run_blocking(aggregator.delete_watched_point, point_id):
         raise HTTPException(status_code=404, detail=f"Watched point '{point_id}' not found")
     return {"status": "deleted", "point_id": point_id}
 
@@ -749,7 +759,9 @@ async def get_hazards_history(
     limit: int = Query(default=50, ge=1, le=500, description="Maximum number of history entries"),
 ) -> HistoryResponse:
     """Query the SQLite history of de-duplicated world hazards."""
-    return aggregator.get_history(category=category, min_severity=min_severity, limit=limit)
+    return await clock.run_blocking(
+        lambda: aggregator.get_history(category=category, min_severity=min_severity, limit=limit)
+    )
 
 
 CATNAT_DESCRIPTION = (
@@ -804,15 +816,17 @@ async def get_catnat_history(
         raise HTTPException(status_code=422, detail="Provide either (lat, lon) or commune")
 
     try:
-        result = query_catnat_history(
-            lat=lat,
-            lon=lon,
-            commune=commune,
-            hazard_type=hazard_type,
-            since_year=since_year,
-            until_year=until_year,
-            limit=limit,
-            offset=offset,
+        result = await clock.run_blocking(
+            lambda: query_catnat_history(
+                lat=lat,
+                lon=lon,
+                commune=commune,
+                hazard_type=hazard_type,
+                since_year=since_year,
+                until_year=until_year,
+                limit=limit,
+                offset=offset,
+            )
         )
     except UnknownCommuneError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from None
@@ -856,8 +870,10 @@ async def get_climate_normals(
     rain_mm: Optional[float] = Query(default=None, ge=0.0, le=2000.0, description="Rain of one day (mm) to set against the record"),
 ) -> ClimateNormalsResponse:
     """Normals and records of the month at the nearest Météo-France station, and the values given set against them."""
-    result = query_climate_normals(
-        lat=lat, lon=lon, month=month, max_distance_km=max_distance_km, tmax=tmax, tmin=tmin, rain_mm=rain_mm
+    result = await clock.run_blocking(
+        lambda: query_climate_normals(
+            lat=lat, lon=lon, month=month, max_distance_km=max_distance_km, tmax=tmax, tmin=tmin, rain_mm=rain_mm
+        )
     )
     response.headers["Cache-Control"] = "public, max-age=86400"
     return result
@@ -1153,7 +1169,7 @@ async def get_point_weather_and_hazards(
         default=None,
         ge=MIN_ELEVATION_M,
         le=MAX_ELEVATION_M,
-        description="Altitude (m) the weather is computed for, rounded to the metre (the top of a ski area, a mountain hut): the "
+        description="Altitude (m) the weather is computed for, snapped to 50 m (the top of a ski area, a mountain hut): the "
         "current conditions, the days and the hours of the place at that height. Without it, the weather of the forecast cell "
         "(about 5 km) at the cell's own altitude, which in the mountains can be hundreds of metres from the point's. The other "
         "blocks (rain of the next hour, short term, probabilities, air, hazards) stay those of the place.",
@@ -1171,7 +1187,7 @@ async def get_point_weather_and_hazards(
         max_hazards=max_hazards,
         compact=compact,
         fire_radius_km=fire_radius_km,
-        elevation_m=None if elevation is None else int(round(elevation)),
+        elevation_m=None if elevation is None else snap_elevation_m(elevation),
     )
 
 
@@ -3206,7 +3222,7 @@ async def post_simulate(request: SimulationRequest) -> SimulationResponse:
             status_code=403,
             detail="The simulator is disabled on this instance. Set VIGIE_ENABLE_SIMULATION=1 to enable it.",
         )
-    response = aggregator.trigger_simulation(request)
+    response = await clock.run_blocking(aggregator.trigger_simulation, request)
     await ws_hub.broadcast(
         {
             "event": "simulation_update",

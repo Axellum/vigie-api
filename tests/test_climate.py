@@ -4,8 +4,10 @@ from __future__ import annotations
 
 from typing import Any
 
+import pytest
 from fastapi.testclient import TestClient
 
+from app import clock as app_clock
 from app.attribution import CREDITS
 from app.main import app
 from app.services.climate import default_index, load_index, query_climate_normals
@@ -129,3 +131,18 @@ def test_the_bundle_holds_the_sheets_of_france_and_overseas() -> None:
     assert len(idx.stations) > 1500
     assert idx.dataset_updated is not None
     assert any(s.lat < 0 for s in idx.stations) and any(s.lat > 48 for s in idx.stations)
+
+
+def test_climate_normals_route_dispatches_through_clock_run_blocking(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = 0
+    real_blocking = app_clock._blocking
+
+    async def spy_blocking(fn, *args):  # type: ignore[no-untyped-def]
+        nonlocal calls
+        calls += 1
+        return await real_blocking(fn, *args)
+
+    monkeypatch.setattr(app_clock, "_blocking", spy_blocking)
+    resp = client.get("/v1/climate/normals", params={"lat": 48.8566, "lon": 2.3522, "month": 11})
+    assert resp.status_code == 200
+    assert calls >= 1

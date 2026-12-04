@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import gzip
+import heapq
+import itertools
 import json
 import math
 from collections import Counter
@@ -137,23 +139,24 @@ def _nearest_commune(
 ) -> tuple[_CommuneEntry, float]:
     """Find nearest commune centroid inside the candidate French territories."""
     cos_lat = math.cos(math.radians(lat))
-    candidates: list[_CommuneEntry] = []
-    for territory in territories:
-        candidates.extend(index.by_territory.get(territory, ()))
-    if not candidates:
-        raise LookupError(f"No communes indexed for territories {territories}")
 
-    # Fast squared equirectangular pass, then exact Haversine on top 5 to avoid 35k trig calls.
-    scored: list[tuple[float, _CommuneEntry]] = []
-    for entry in candidates:
+    def _dist_sq(entry: _CommuneEntry) -> float:
         dlat = entry.lat - lat
         dlon = (entry.lon - lon) * cos_lat
-        scored.append((dlat * dlat + dlon * dlon, entry))
-    scored.sort(key=lambda item: item[0])
+        return dlat * dlat + dlon * dlon
 
-    best_entry = scored[0][1]
+    # Fast squared equirectangular pass, then exact Haversine on top 5 to avoid 35k trig calls or sorting all 35k rows.
+    top5 = heapq.nsmallest(
+        5,
+        itertools.chain.from_iterable(index.by_territory.get(territory, ()) for territory in territories),
+        key=_dist_sq,
+    )
+    if not top5:
+        raise LookupError(f"No communes indexed for territories {territories}")
+
+    best_entry = top5[0]
     best_dist = haversine_km(lat, lon, best_entry.lat, best_entry.lon)
-    for _, entry in scored[1:5]:
+    for entry in top5[1:]:
         dist = haversine_km(lat, lon, entry.lat, entry.lon)
         if dist < best_dist:
             best_dist = dist

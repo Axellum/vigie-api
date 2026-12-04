@@ -2,10 +2,16 @@
 
 from __future__ import annotations
 
+import math
+
+import pytest
 from fastapi.testclient import TestClient
 
+from app import clock as app_clock
 from app.attribution import CREDITS
 from app.main import app
+from app.services.catnat import CatNatIndex, _CommuneEntry, _nearest_commune, default_catnat_index
+from app.services.geodesy import haversine_km
 
 client = TestClient(app)
 
@@ -136,3 +142,55 @@ def test_catnat_validation_errors() -> None:
     assert client.get("/v1/history/catnat", params={"commune": "75056", "since_year": 2020, "until_year": 2010}).status_code == 422
     assert client.get("/v1/history/catnat", params={"commune": "BAD"}).status_code == 422
     assert client.get("/v1/history/catnat", params={"commune": "99999"}).status_code == 404
+
+
+def test_nearest_commune_heapq_matches_full_sort_and_handles_edge_cases() -> None:
+    idx = default_catnat_index()
+    for lat, lon, territories in (
+        (48.8566, 2.3522, ["FR"]),
+        (43.2965, 5.3698, ["FR"]),
+        (45.9237, 6.8694, ["FR"]),
+        (16.2410, -61.5330, ["GP"]),
+    ):
+        cos_lat = math.cos(math.radians(lat))
+        candidates = [entry for t in territories for entry in idx.by_territory.get(t, ())]
+        scored = sorted(
+            candidates,
+            key=lambda e: (e.lat - lat) ** 2 + ((e.lon - lon) * cos_lat) ** 2,
+        )
+        expected_entry = min(scored[:5], key=lambda e: haversine_km(lat, lon, e.lat, e.lon))
+        expected_dist = round(haversine_km(lat, lon, expected_entry.lat, expected_entry.lon), 2)
+        actual_entry, actual_dist = _nearest_commune(lat, lon, territories, idx)
+        assert actual_entry == expected_entry and actual_dist == expected_dist
+
+    with pytest.raises(LookupError):
+        _nearest_commune(48.8566, 2.3522, ["XX"], idx)
+
+    tiny_a = _CommuneEntry("01001", "A", "01", "FR", 46.0, 5.0, "")
+    tiny_b = _CommuneEntry("01002", "B", "01", "FR", 46.1, 5.1, "")
+    tiny = CatNatIndex(
+        dataset_updated="2026-01-01",
+        period_start=None,
+        period_end=None,
+        type_by_idx=(),
+        idx_by_slug={},
+        by_code={"01001": tiny_a, "01002": tiny_b},
+        by_territory={"FR": (tiny_a, tiny_b)},
+    )
+    found, _ = _nearest_commune(46.02, 5.02, ["FR"], tiny)
+    assert found == tiny_a
+
+
+def test_catnat_route_dispatches_through_clock_run_blocking(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = 0
+    real_blocking = app_clock._blocking
+
+    async def spy_blocking(fn, *args):  # type: ignore[no-untyped-def]
+        nonlocal calls
+        calls += 1
+        return await real_blocking(fn, *args)
+
+    monkeypatch.setattr(app_clock, "_blocking", spy_blocking)
+    resp = client.get("/v1/history/catnat", params={"commune": "75056"})
+    assert resp.status_code == 200
+    assert calls >= 1

@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+import pytest
 
 from app.attribution import credit_text
 from app.collectors.grid import elevation_key
@@ -199,3 +200,16 @@ def test_the_route_rounds_the_elevation_to_the_metre_and_refuses_an_impossible_o
     assert world.client.get("/v1/point?lat=45.92&lon=6.87").json()["coordinates"]["elevation_m"] is None
     for bad in (-501, 9001, "haut"):
         assert world.client.get(f"/v1/point?lat=45.92&lon=6.87&elevation={bad}").status_code == 422
+
+
+def test_elevations_within_50m_step_share_upstream_call_and_cache(
+    world: World, monkeypatch: pytest.MonkeyPatch, sim_clock: SimClock
+) -> None:
+    provider = forecast_provider()
+    monkeypatch.setattr(world.aggregator, "open_meteo", OpenMeteoCollector(http_client=provider.client()))
+    first = world.client.get("/v1/point?lat=45.92&lon=6.87&elevation=2412").json()
+    second = world.client.get("/v1/point?lat=45.92&lon=6.87&elevation=2424").json()
+    assert first["coordinates"]["elevation_m"] == 2400
+    assert second["coordinates"]["elevation_m"] == 2400
+    assert provider.count == 2  # now + daily fetched once for both points
+    assert {r.url.params.get("elevation") for r in provider.requests} == {"2400"}

@@ -10,6 +10,7 @@ from typing import Any, Optional
 import httpx
 import pytest
 
+from app import clock as app_clock
 from app.collectors.base import CollectorUnavailableError
 from app.collectors.meteofrance_station_daily import MeteoFranceStationDailyCollector, parse_gateway_station_daily
 from app.services.climate import load_index
@@ -220,3 +221,21 @@ def test_the_route_serves_the_days_of_a_station_through_the_gateway(monkeypatch:
     body = reply.json()
     assert body["status"] == "available" and body["station"]["id"] == LILLE
     assert [d["date"] for d in body["days"]] == ["2026-11-16", "2026-11-17"]
+
+
+async def test_climate_recent_dispatches_station_ranking_through_clock_run_blocking(
+    sim_clock: SimClock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls = 0
+    real_blocking = app_clock._blocking
+
+    async def spy_blocking(fn, *args):  # type: ignore[no-untyped-def]
+        nonlocal calls
+        calls += 1
+        return await real_blocking(fn, *args)
+
+    monkeypatch.setattr(app_clock, "_blocking", spy_blocking)
+    provider = _per_station({})
+    out = await query_climate_recent(_collector(provider), lat=50.63, lon=3.06, days=2, max_distance_km=50.0, index=INDEX)
+    assert out.status == "available"
+    assert calls >= 1

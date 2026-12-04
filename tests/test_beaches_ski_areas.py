@@ -411,3 +411,25 @@ def test_the_united_states_are_there_state_by_state_hawaii_and_alaska_included()
     assert hanauma and all(b.water == "sea" for b in hanauma)
     top = [a for a in beaches.search_ski_areas(None, 30, None, "breckenridge", 50, 0).areas if a.country == "US"]
     assert top and 3500 < (top[0].top_m or 0) < 4000 and top[0].lifts > 20
+
+
+def test_read_is_uncached_while_catalog_is_cached(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert not hasattr(beaches._read, "cache_info")
+    # Warm up compact catalog caches.
+    beaches.search_beaches(SAINTE_ANNE, 5, None, None, None, 5, 0)
+    beaches.search_ski_areas(VAL_THORENS, 10, None, None, 5, 0)
+
+    read_calls = 0
+    real_read = beaches._read
+
+    def counting_read(path):  # type: ignore[no-untyped-def]
+        nonlocal read_calls
+        read_calls += 1
+        return real_read(path)
+
+    monkeypatch.setattr(beaches, "_read", counting_read)
+    beach_answer = beaches.search_beaches(SAINTE_ANNE, 5, None, None, None, 5, 0)
+    ski_answer = beaches.search_ski_areas(VAL_THORENS, 10, None, None, 5, 0)
+    assert read_calls == 0
+    assert beach_answer.osm_data_utc.startswith("2026-") and beach_answer.ign_read_utc.startswith("2026-")
+    assert ski_answer.osm_data_utc.startswith("2026-") and ski_answer.ign_read_utc.startswith("2026-")

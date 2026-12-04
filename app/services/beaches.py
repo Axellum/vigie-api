@@ -69,7 +69,20 @@ class AreaEntry:
     inside: PreparedGeometry
 
 
-@lru_cache(maxsize=4)
+@dataclass(frozen=True)
+class _BeachCatalog:
+    entries: tuple[BeachEntry, ...]
+    osm_data_utc: str
+    ign_read_utc: str
+
+
+@dataclass(frozen=True)
+class _AreaCatalog:
+    entries: tuple[AreaEntry, ...]
+    osm_data_utc: str
+    ign_read_utc: str
+
+
 def _read(path: Path) -> dict[str, Any]:
     with gzip.open(path, "rt", encoding="utf-8") as handle:
         return json.load(handle)
@@ -82,33 +95,51 @@ def _name_key(name: str) -> str:
 
 
 @lru_cache(maxsize=1)
-def beach_entries() -> tuple[BeachEntry, ...]:
-    """The beaches of France and of the other countries, in one order by name."""
+def _beach_catalog() -> _BeachCatalog:
+    fr_data = _read(BEACHES_FILE)
+    abroad_data = _read(BEACHES_ABROAD_FILE)
     found = [
         BeachEntry(beach, fold(beach.name))
-        for beach in (Beach(**raw, country=FRANCE) for raw in _read(BEACHES_FILE)["beaches"])
+        for beach in (Beach(**raw, country=FRANCE) for raw in fr_data["beaches"])
     ]
     found += [
-        BeachEntry(beach, fold(beach.name)) for beach in (Beach(**raw) for raw in _read(BEACHES_ABROAD_FILE)["beaches"])
+        BeachEntry(beach, fold(beach.name))
+        for beach in (Beach(**raw) for raw in abroad_data["beaches"])
     ]
-    return tuple(sorted(found, key=lambda e: (_name_key(e.beach.name), e.beach.id)))
+    entries = tuple(sorted(found, key=lambda e: (_name_key(e.beach.name), e.beach.id)))
+    return _BeachCatalog(
+        entries=entries,
+        osm_data_utc=min(fr_data["osm_data_utc"], abroad_data["osm_data_utc"]),
+        ign_read_utc=fr_data["ign_read_utc"],
+    )
 
 
 @lru_cache(maxsize=1)
-def area_entries() -> tuple[AreaEntry, ...]:
-    """The ski areas of France and of the other countries, in one order by name."""
-    found = []
-    for path, country in ((SKI_AREAS_FILE, {"country": FRANCE}), (SKI_AREAS_ABROAD_FILE, {})):
-        for raw in _read(path)["areas"]:
+def _area_catalog() -> _AreaCatalog:
+    fr_data = _read(SKI_AREAS_FILE)
+    abroad_data = _read(SKI_AREAS_ABROAD_FILE)
+    found: list[AreaEntry] = []
+    for data, country in ((fr_data, {"country": FRANCE}), (abroad_data, {})):
+        for raw in data["areas"]:
             outline = shape(raw["shape"])
             area = SkiArea(**{k: v for k, v in raw.items() if k != "shape"}, **country)
             found.append(AreaEntry(area, fold(area.name), outline, prep(outline)))
-    return tuple(sorted(found, key=lambda e: (_name_key(e.area.name), e.area.id)))
+    entries = tuple(sorted(found, key=lambda e: (_name_key(e.area.name), e.area.id)))
+    return _AreaCatalog(
+        entries=entries,
+        osm_data_utc=min(fr_data["osm_data_utc"], abroad_data["osm_data_utc"]),
+        ign_read_utc=fr_data["ign_read_utc"],
+    )
 
 
-def _osm_data_utc(*paths: Path) -> str:
-    """The oldest of the dates of the OpenStreetMap data of the files: no part of an answer is older."""
-    return min(_read(path)["osm_data_utc"] for path in paths)
+def beach_entries() -> tuple[BeachEntry, ...]:
+    """The beaches of France and of the other countries, in one order by name."""
+    return _beach_catalog().entries
+
+
+def area_entries() -> tuple[AreaEntry, ...]:
+    """The ski areas of France and of the other countries, in one order by name."""
+    return _area_catalog().entries
 
 
 def _in_box(lat: float, lon: float, bbox: Optional[tuple[float, float, float, float]]) -> bool:
@@ -136,9 +167,10 @@ def search_beaches(
     offset: int,
 ) -> BeachList:
     """The beaches that match every filter given. With ``near`` they come nearest first (``distance_km`` set), else by name."""
+    catalog = _beach_catalog()
     wanted = fold(q.strip()) if q and q.strip() else None
     matched: list[Beach] = []
-    for entry in beach_entries():
+    for entry in catalog.entries:
         beach = entry.beach
         if (
             (water and beach.water != water)
@@ -161,8 +193,8 @@ def search_beaches(
         limit=limit,
         offset=offset,
         beaches=page,
-        osm_data_utc=_osm_data_utc(BEACHES_FILE, BEACHES_ABROAD_FILE),
-        ign_read_utc=_read(BEACHES_FILE)["ign_read_utc"],
+        osm_data_utc=catalog.osm_data_utc,
+        ign_read_utc=catalog.ign_read_utc,
         note=BEACHES_NOTE,
         derived=BEACHES_DERIVED,
         licence=BEACHES_LICENCE,
@@ -188,9 +220,10 @@ def search_ski_areas(
     offset: int,
 ) -> SkiAreaList:
     """The ski areas that match every filter given. With ``near`` they come nearest first (``distance_km`` set), else by name."""
+    catalog = _area_catalog()
     wanted = fold(q.strip()) if q and q.strip() else None
     matched: list[SkiArea] = []
-    for entry in area_entries():
+    for entry in catalog.entries:
         area = entry.area
         if wanted and wanted not in entry.text:
             continue
@@ -213,8 +246,8 @@ def search_ski_areas(
         limit=limit,
         offset=offset,
         areas=page,
-        osm_data_utc=_osm_data_utc(SKI_AREAS_FILE, SKI_AREAS_ABROAD_FILE),
-        ign_read_utc=_read(SKI_AREAS_FILE)["ign_read_utc"],
+        osm_data_utc=catalog.osm_data_utc,
+        ign_read_utc=catalog.ign_read_utc,
         note=SKI_NOTE,
         derived=SKI_DERIVED,
         licence=SKI_LICENCE,

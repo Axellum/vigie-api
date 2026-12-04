@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import gc
 import sqlite3
+import warnings
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from pathlib import Path
 
 import pytest
@@ -72,13 +76,13 @@ def test_a_hazard_without_value_is_stored_as_unknown(tmp_path: Path) -> None:
     store = SQLiteWALStorage(db_path=tmp_path / "wal.db")
     store.record_hazards([_hazard("noaa_1", HazardCategory.TORNADO, SeverityLevel.RED, None)])
     assert store.query_history()[0].value_primary is None
-    with sqlite3.connect(tmp_path / "wal.db") as conn:
+    with closing(sqlite3.connect(tmp_path / "wal.db")) as conn, conn:
         assert conn.execute("SELECT value_primary FROM hazards_history").fetchone() == (None,)
 
 
 def test_old_database_with_not_null_value_is_migrated(tmp_path: Path) -> None:
     db_file = tmp_path / "old.db"
-    with sqlite3.connect(db_file) as conn:
+    with closing(sqlite3.connect(db_file)) as conn, conn:
         conn.executescript(
             """
             CREATE TABLE hazards_history (
@@ -93,7 +97,7 @@ def test_old_database_with_not_null_value_is_migrated(tmp_path: Path) -> None:
         )
     store = SQLiteWALStorage(db_path=db_file)
     store.record_hazards([_hazard("noaa_2", HazardCategory.TORNADO, SeverityLevel.RED, None)])
-    with sqlite3.connect(db_file) as conn:
+    with closing(sqlite3.connect(db_file)) as conn, conn:
         rows = dict(conn.execute("SELECT id, value_primary FROM hazards_history").fetchall())
     assert rows == {"old_1": 7.0, "noaa_2": None}  # the old row survived the migration
 
@@ -124,3 +128,66 @@ def test_default_database_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
     default = storage_wal.default_db_path()
     assert default.parent == Path(storage_wal.__file__).resolve().parents[2]  # inside the repository
     assert default.suffix == ".db"  # ignored by .gitignore (*.db)
+
+
+def test_thread_local_connection_reuse_and_multithread_close(tmp_path: Path) -> None:
+    with SQLiteWALStorage(db_path=tmp_path / "threads.db") as store:
+        main_conn = store._connect()
+        assert store._connect() is main_conn
+
+        def worker() -> tuple[sqlite3.Connection, int]:
+            c1 = store._connect()
+            c2 = store._connect()
+            assert c1 is c2
+            row = c1.execute("SELECT 1").fetchone()
+            return c1, int(row[0])
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            f1 = pool.submit(worker)
+            f2 = pool.submit(worker)
+            w1_conn, v1 = f1.result()
+            w2_conn, v2 = f2.result()
+
+        assert v1 == 1 and v2 == 1
+        assert w1_conn is not main_conn and w2_conn is not main_conn
+        assert len(store._conns) >= 2
+
+    # Exiting the context manager closes every tracked connection.
+    assert store._conns == []
+    with pytest.raises(sqlite3.ProgrammingError):
+        main_conn.execute("SELECT 1")
+
+    # Reopening after close() works safely.
+    assert len(store.list_zones()) == 5
+    reopened_conn = store._connect()
+    assert reopened_conn is not main_conn
+
+    # Changing db_path opens a connection to the new database path.
+    store.db_path = tmp_path / "other.db"
+    store._init_schema_and_seed()
+    other_conn = store._connect()
+    assert other_conn is not reopened_conn
+    store.close()
+
+
+def test_zero_resource_warnings_on_gc(tmp_path: Path) -> None:
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always", ResourceWarning)
+        store = SQLiteWALStorage(db_path=tmp_path / "gc.db")
+        assert len(store.list_zones()) == 5
+        store.record_hazards([_hazard("gc_1", HazardCategory.EARTHQUAKE, SeverityLevel.YELLOW, 5.2)])
+        del store
+        gc.collect()
+    assert not [w for w in caught if issubclass(w.category, ResourceWarning)]
+
+
+def test_perf_indexes_and_casefold_function_exist(tmp_path: Path) -> None:
+    with SQLiteWALStorage(db_path=tmp_path / "idx.db") as store:
+        with store._connect() as conn:
+            indexes = {
+                str(row["name"])
+                for row in conn.execute("SELECT name FROM sqlite_master WHERE type = 'index'").fetchall()
+            }
+        assert {"idx_hazards_updated", "idx_vigilance_archive_shape", "idx_surf_forecast_issued"} <= indexes
+        total, rows = store.query_vigilance_archive(area="île")
+        assert total == 0 and rows == []
