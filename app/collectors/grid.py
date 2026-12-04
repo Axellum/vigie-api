@@ -17,6 +17,7 @@ Variable                           Default  Used for
 ``VIGIE_GRID_FLOOD_DEG``           0.1      Open-Meteo Flood (GloFAS)
 ``VIGIE_GRID_MARINE_DEG``          0.1      Open-Meteo Marine
 ``VIGIE_GRID_RAIN_NOWCAST_DEG``    0.01     Météo-France PIAF rain (vigie-meteo gateway)
+``VIGIE_GRID_ELEVATION_M``         50       Elevation quantization step in metres (``GET /v1/point?elevation=``)
 =================================  =======  =========================================
 
 PIAF is the exception: its grid is about 1 km (0.01 degree) and a shower is often smaller than the 5 km cell of the forecast
@@ -78,6 +79,35 @@ def snap_to_grid(lat: float, lon: float, step_deg: float) -> tuple[float, float]
 # The altitudes a point's weather can be asked for (m above sea level): the shores of the Dead Sea, a little above Everest.
 MIN_ELEVATION_M = -500
 MAX_ELEVATION_M = 9000
+DEFAULT_ELEVATION_STEP_M = 50
+MIN_ELEVATION_STEP_M = 1
+MAX_ELEVATION_STEP_M = 1000
+
+
+def elevation_step_from_env(
+    name: str = "VIGIE_GRID_ELEVATION_M",
+    default: int = DEFAULT_ELEVATION_STEP_M,
+) -> int:
+    """Read an elevation quantization step in metres from ``name``; ``default`` when unusable."""
+    raw = os.environ.get(name, "").strip()
+    if not raw:
+        return default
+    try:
+        value = int(raw)
+    except ValueError:
+        return default
+    if not (MIN_ELEVATION_STEP_M <= value <= MAX_ELEVATION_STEP_M):
+        return default
+    return value
+
+
+def snap_elevation_m(elevation_m: float, step_m: Optional[int] = None) -> int:
+    """Snap ``elevation_m`` to the nearest multiple of ``step_m`` (default ``VIGIE_GRID_ELEVATION_M`` or 50 m), clamped to valid bounds."""
+    step = elevation_step_from_env() if step_m is None else int(step_m)
+    if step <= 0:
+        step = DEFAULT_ELEVATION_STEP_M
+    snapped = int(round(float(elevation_m) / step)) * step
+    return max(MIN_ELEVATION_M, min(MAX_ELEVATION_M, snapped))
 
 
 def elevation_key(elevation_m: Optional[int]) -> str:

@@ -11,6 +11,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
+from app import clock as app_clock
 from app.collectors.base import CollectorUnavailableError, Fetched
 from app.collectors.meteoalarm import CapDocument
 from app.models.schemas import HazardAlert, HazardCategory, SeverityLevel
@@ -323,3 +324,20 @@ async def test_a_world_view_costs_the_clock_not_the_clients(sim_clock: SimClock)
     print(f"\n20 world views: MeteoAlarm feeds {sum(feeds.values())} requests for {len(feeds)} feeds, {len(upstream.cap_requests)} CAP documents")
     assert feeds and max(feeds.values()) == 2
     assert max(Counter(upstream.cap_requests).values()) == 1  # a document once
+
+
+def test_events_and_hazards_offload_blocking_work_through_clock(
+    recorded: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls = 0
+    real_blocking = app_clock._blocking
+
+    async def spy_blocking(fn, *args):  # type: ignore[no-untyped-def]
+        nonlocal calls
+        calls += 1
+        return await real_blocking(fn, *args)
+
+    monkeypatch.setattr(app_clock, "_blocking", spy_blocking)
+    resp = recorded.client.get("/v1/events", params={"country": "FR"})
+    assert resp.status_code == 200
+    assert calls >= 3  # hazard fusion/recording, events grouping, JSON serialization

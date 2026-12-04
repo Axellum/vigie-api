@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import threading
 import time
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -865,6 +866,7 @@ class AggregatorService:
         self._watched_storage: Optional[SQLiteWALStorage] = None
         self._reads: Optional[SourceReads] = None
         self._reads_storage: Optional[SQLiteWALStorage] = None
+        self._reads_lock = threading.Lock()
         self.simulation_active: bool = False
         self.active_scenario: SimulationScenario = SimulationScenario.CLEAR
         self.simulated_hazards: list[HazardAlert] = []
@@ -976,14 +978,16 @@ class AggregatorService:
 
     def source_reads(self) -> SourceReads:
         """What the API knows of the readings of the hazard sources (the runs are loaded from SQLite once per storage)."""
-        if self._reads is None or self._reads_storage is not self.storage:
-            try:
-                runs = self.storage.load_source_runs()
-            except Exception:
-                runs = {}
-            self._reads = SourceReads(runs, self.place_settings.quiet_max_gap_s)
-            self._reads_storage = self.storage
-        return self._reads
+        with self._reads_lock:
+            if self._reads is None or self._reads_storage is not self.storage:
+                try:
+                    runs = self.storage.load_source_runs()
+                except Exception:
+                    runs = {}
+                reads = SourceReads(runs, self.place_settings.quiet_max_gap_s)
+                self._reads_storage = self.storage
+                self._reads = reads
+            return self._reads
 
     def _note_source_reads(self, collectors: list[Any], results: list[Any]) -> None:
         """Note which hazard sources answered this time. An answer counts only if it is not a stale one served after a failure."""
@@ -997,6 +1001,25 @@ class AggregatorService:
         if reads.dirty(now_utc):
             try:
                 self.storage.save_source_runs(reads.runs)
+            except Exception:
+                pass  # the runs stay in memory; the next reading writes them
+            reads.persisted(now_utc)
+
+    async def _note_source_reads_async(self, collectors: list[Any], results: list[Any]) -> None:
+        """Async variant of ``_note_source_reads`` that offloads SQLite reads and writes off the event loop."""
+        answered = {
+            c.provider_id: isinstance(res, list) and c.consecutive_failures == 0 and c.circuit_state == CircuitState.CLOSED
+            for c, res in zip(collectors, results, strict=True)
+        }
+        if self._reads is not None and self._reads_storage is self.storage:
+            reads = self._reads
+        else:
+            reads = await clock.run_blocking(self.source_reads)
+        now_utc = int(clock.wall())
+        reads.record(answered, now_utc)
+        if reads.dirty(now_utc):
+            try:
+                await clock.run_blocking(self.storage.save_source_runs, dict(reads.runs))
             except Exception:
                 pass  # the runs stay in memory; the next reading writes them
             reads.persisted(now_utc)
@@ -1147,6 +1170,12 @@ class AggregatorService:
                 await aclose()
             except Exception:  # the server is stopping: nothing left to protect
                 log.debug("closing the client of %s failed", getattr(collector, "provider_id", collector), exc_info=True)
+        close = getattr(self.storage, "close", None)
+        if callable(close):
+            try:
+                close()
+            except Exception:
+                log.debug("closing the storage failed", exc_info=True)
 
     def disabled_sources(self) -> list[dict[str, str]]:
         """The optional sources that are off on this instance and why (``GET /v1/health``); a source that is off is not in the providers."""
@@ -1625,7 +1654,7 @@ class AggregatorService:
             if isinstance(res, list):
                 sources_ok += 1
                 raw_hazards.extend(res)
-        self._note_source_reads(collectors, list(results))
+        await self._note_source_reads_async(collectors, list(results))
 
         if self.simulation_active and self.simulated_hazards:
             raw_hazards.extend(self.simulated_hazards)
@@ -1652,16 +1681,20 @@ class AggregatorService:
             if now - memo.recorded_at >= HAZARD_RECORD_REFRESH_S:
                 # The history keeps "last seen active" (``updated_utc``) for the lasting hazards: refresh it now and then.
                 memo.recorded_at = now
-                self._record_hazards(memo.hazards)
+                await clock.run_blocking(self._record_hazards, memo.hazards)
             return list(memo.hazards), sources_ok, len(results)
 
-        fused = deduplicate_hazards(raw_hazards)
-        enriched = [self._attach_nearest_monitored_zone(h) for h in fused]
-        try:  # the places near each hazard; they never change a severity, and a failure of theirs never stops the hazards
-            enriched = self.places.annotate(enriched, fires=recent_fires)
-        except Exception:
-            log.warning("near_places could not be worked out", exc_info=True)
-        self._record_hazards(enriched)
+        def _fuse_annotate_and_record() -> list[HazardAlert]:
+            fused = deduplicate_hazards(raw_hazards)
+            enriched_items = [self._attach_nearest_monitored_zone(h) for h in fused]
+            try:  # the places near each hazard; they never change a severity, and a failure of theirs never stops the hazards
+                enriched_items = self.places.annotate(enriched_items, fires=recent_fires)
+            except Exception:
+                log.warning("near_places could not be worked out", exc_info=True)
+            self._record_hazards(enriched_items)
+            return enriched_items
+
+        enriched = await clock.run_blocking(_fuse_annotate_and_record)
         self._hazard_memo = _HazardMemo(inputs=inputs, hazards=tuple(enriched), recorded_at=now)
         return enriched, sources_ok, len(results)
 
@@ -2722,7 +2755,7 @@ class AggregatorService:
             if (witness := freshness.current()) is not None:
                 witness.until_wall(clock.wall() + SNAPSHOT_MAX_AGE_S, "the server time is old")
             self._snapshots[key] = snapshot
-            return to_json(snapshot, by_alias=True)
+            return await clock.run_blocking(lambda: to_json(snapshot, by_alias=True))
 
         return await self.ready_answers.get_tagged(key, self._events_state, work, asked=asked)
 
@@ -2736,7 +2769,8 @@ class AggregatorService:
         """The answer of ``GET /v1/geojson/hazards``, serialized, and its entity tag, kept ready like ``events_body``."""
 
         async def work() -> bytes:
-            return to_json(await self.build_geojson_feature_collection(), by_alias=True)
+            feature_collection = await self.build_geojson_feature_collection()
+            return await clock.run_blocking(lambda: to_json(feature_collection, by_alias=True))
 
         return await self.ready_answers.get_tagged(("geojson",), self._events_state, work)
 
@@ -2882,7 +2916,8 @@ class AggregatorService:
         key = (country, languages, compact, min_impact, tuple(families) if families else None)
 
         async def work() -> bytes:
-            return to_json(await self.events(country, languages, compact, min_impact, families), by_alias=True)
+            response = await self.events(country, languages, compact, min_impact, families)
+            return await clock.run_blocking(lambda: to_json(response, by_alias=True))
 
         return await self.events_answers.get_tagged(key, self._events_state, work)
 
@@ -2910,45 +2945,60 @@ class AggregatorService:
         hazards, answered, asked = await self.collect_hazards_with_status()
         index = self.vigilances.countries
 
-        def country_of(hazard: HazardAlert) -> Optional[str]:
-            found = index.countries_for_point(hazard.lat, hazard.lon)
-            return found[0] if len(found) == 1 else None
+        def _build_events_response() -> EventsResponse:
+            def country_of(hazard: HazardAlert) -> Optional[str]:
+                found = index.countries_for_point(hazard.lat, hazard.lon)
+                return found[0] if len(found) == 1 else None
 
-        if NWS_COUNTRY in warnings.countries:
-            hazards = [h for h in hazards if set(h.sources or [h.source]) != {"NOAA_NWS"}]
-        if country is not None:
-            hazards = [h for h in hazards if country in index.countries_for_point(h.lat, h.lon)]
-        messages = [v for v in warnings.vigilances if v.source == TSUNAMI_SOURCE]
-        hazard_events, joined = group_hazards(hazards, country_of, messages)
-        warning_events = group_warnings([v for v in warnings.vigilances if v.id not in joined], self.vigilances.box_of, index.name)
-        found = sorted_events(hazard_events + warning_events)
-        if min_impact is not None:
-            found = [event for event in found if event.impact >= min_impact]
-        if families:
-            found = [event for event in found if event.family in families]
-        if compact:
-            found = [event.model_copy(update={"alerts": [], "hazards": []}) for event in found]
-        kept_hazards = [h for event in found for h in event.hazards]
-        return EventsResponse(
-            server_utc=int(clock.wall()),
-            query=EventsQuery(country=country, min_impact=min_impact, families=families, compact=compact),
-            events=found,
-            counts=count_events(found),
-            coverage=warnings.coverage,
-            hazard_sources_answered=answered,
-            hazard_sources_total=asked,
-            attribution=merge_credits(*(event.attribution for event in found)),
-            disclaimer=merge_disclaimers(warnings.disclaimer, fires_disclaimer_for(kept_hazards)),
-            note=EVENTS_NOTE,
-        )
+            local_hazards = hazards
+            if NWS_COUNTRY in warnings.countries:
+                local_hazards = [h for h in local_hazards if set(h.sources or [h.source]) != {"NOAA_NWS"}]
+            if country is not None:
+                local_hazards = [h for h in local_hazards if country in index.countries_for_point(h.lat, h.lon)]
+            messages = [v for v in warnings.vigilances if v.source == TSUNAMI_SOURCE]
+            hazard_events, joined = group_hazards(local_hazards, country_of, messages)
+            warning_events = group_warnings(
+                [v for v in warnings.vigilances if v.id not in joined], self.vigilances.box_of, index.name
+            )
+            found = sorted_events(hazard_events + warning_events)
+            if min_impact is not None:
+                found = [event for event in found if event.impact >= min_impact]
+            if families:
+                found = [event for event in found if event.family in families]
+            if compact:
+                found = [event.model_copy(update={"alerts": [], "hazards": []}) for event in found]
+            kept_hazards = [h for event in found for h in event.hazards]
+            return EventsResponse(
+                server_utc=int(clock.wall()),
+                query=EventsQuery(country=country, min_impact=min_impact, families=families, compact=compact),
+                events=found,
+                counts=count_events(found),
+                coverage=warnings.coverage,
+                hazard_sources_answered=answered,
+                hazard_sources_total=asked,
+                attribution=merge_credits(*(event.attribution for event in found)),
+                disclaimer=merge_disclaimers(warnings.disclaimer, fires_disclaimer_for(kept_hazards)),
+                note=EVENTS_NOTE,
+            )
+
+        return await clock.run_blocking(_build_events_response)
 
     async def watched_points_status(self, days: Optional[int] = None) -> WatchedPointsStatus:
         """What happened near each watched point in the last ``days`` days (7 by default), and whether "nothing" can be said."""
         window_days = parse_window_days(days)
         hazards, _, _ = await self.collect_hazards_with_status()  # reads the sources now, and notes which ones answered
         now_utc = int(clock.wall())
-        points = list(self.watched_points)
-        reads = self.source_reads()
+
+        def _load_status_data() -> tuple[list[WatchedPoint], SourceReads, list[HazardAlert]]:
+            points_list = list(self.watched_points)
+            reads_state = self.source_reads()
+            history_list: list[HazardAlert] = []
+            if points_list:
+                positions = self.storage.hazard_positions_since(now_utc - window_days * 86400)
+                history_list = self.storage.hazards_by_ids(candidate_ids(points_list, positions))
+            return points_list, reads_state, history_list
+
+        points, reads, history = await clock.run_blocking(_load_status_data)
         sources = [
             WatchedSource(
                 provider_id=c.provider_id,
@@ -2958,10 +3008,6 @@ class AggregatorService:
             )
             for c in self.hazard_collectors()
         ]
-        history: list[HazardAlert] = []
-        if points:
-            positions = self.storage.hazard_positions_since(now_utc - window_days * 86400)
-            history = self.storage.hazards_by_ids(candidate_ids(points, positions))
         active = [h for h in hazards if not h.id.startswith(SIMULATED_ID_PREFIX)]
         return build_status(points, history, active, sources, now_utc, window_days)
 
@@ -2973,9 +3019,14 @@ class AggregatorService:
         """
         hazards, _, _ = await self.collect_hazards_with_status()
         now_utc = int(clock.wall())
-        positions = self.storage.hazard_positions_since(now_utc - int(query.hours * 3600))
-        history = self.storage.hazards_by_ids(ids_within(positions, query.lat, query.lon, query.radius_km))
-        reads = self.source_reads()
+
+        def _load_quake_history() -> tuple[list[HazardAlert], SourceReads]:
+            positions = self.storage.hazard_positions_since(now_utc - int(query.hours * 3600))
+            history_list = self.storage.hazards_by_ids(ids_within(positions, query.lat, query.lon, query.radius_km))
+            reads_state = self.source_reads()
+            return history_list, reads_state
+
+        history, reads = await clock.run_blocking(_load_quake_history)
         seismic = [self.usgs, self.emsc, *([self.emsc_regional] if self.emsc_regional_enabled else [])]
         sources = [
             WatchedSource(

@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import sqlite3
 import time
+from contextlib import closing
 from pathlib import Path
 from typing import Any, Optional
 
@@ -26,7 +27,7 @@ class TravelStore:
 
         self.db_path = default_db_path() if db_path is None else Path(db_path)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
-        with self._connect() as conn:
+        with closing(self._connect()) as conn, conn:
             conn.execute(
                 """
                 CREATE TABLE IF NOT EXISTS travel_pages (
@@ -62,13 +63,13 @@ class TravelStore:
 
     def load_pages(self, ministry: str) -> dict[str, str]:
         """The pages kept for ``ministry``: page name -> what the collector stored."""
-        with self._connect() as conn:
+        with closing(self._connect()) as conn, conn:
             rows = conn.execute("SELECT page, payload_json FROM travel_pages WHERE ministry = ?", (ministry,)).fetchall()
         return {page: payload for page, payload in rows}
 
     def save_page(self, ministry: str, page: str, updated_utc: int, payload: str) -> None:
         """Keep the version of ``page`` dated ``updated_utc`` (it replaces the one kept)."""
-        with self._connect() as conn:
+        with closing(self._connect()) as conn, conn:
             conn.execute(
                 "INSERT OR REPLACE INTO travel_pages (ministry, page, updated_utc, stored_utc, payload_json) VALUES (?, ?, ?, ?, ?)",
                 (ministry, page, int(updated_utc), int(time.time()), payload),
@@ -76,7 +77,7 @@ class TravelStore:
 
     def last_signatures(self) -> dict[tuple[str, str, str], str]:
         """The signature of the latest version archived of each advice: (ministry, country, title) -> signature."""
-        with self._connect() as conn:
+        with closing(self._connect()) as conn, conn:
             rows = conn.execute(
                 """
                 SELECT ministry, country, title, signature FROM travel_changes
@@ -89,7 +90,7 @@ class TravelStore:
         """Archive new versions: (ministry, country, title, observed_utc, signature, payload) each."""
         if not rows:
             return
-        with self._connect() as conn:
+        with closing(self._connect()) as conn, conn:
             conn.executemany(
                 "INSERT INTO travel_changes (ministry, country, title, observed_utc, signature, payload_json) VALUES (?, ?, ?, ?, ?, ?)",
                 [(m, c, t, int(o), sig, json.dumps(p, ensure_ascii=False)) for m, c, t, o, sig, p in rows],
@@ -97,7 +98,7 @@ class TravelStore:
 
     def versions(self, country: str, limit: int = 200) -> list[dict[str, Any]]:
         """The versions archived for ``country``, newest first: each with ``ministry``, ``title``, ``observed_utc`` and its payload."""
-        with self._connect() as conn:
+        with closing(self._connect()) as conn, conn:
             rows = conn.execute(
                 "SELECT ministry, title, observed_utc, payload_json FROM travel_changes WHERE country = ? ORDER BY observed_utc DESC, id DESC LIMIT ?",
                 (country, int(limit)),
@@ -106,6 +107,6 @@ class TravelStore:
 
     def first_version_utc(self) -> Optional[int]:
         """When the archive starts (the first version written), ``None`` when it is empty."""
-        with self._connect() as conn:
+        with closing(self._connect()) as conn, conn:
             row = conn.execute("SELECT MIN(observed_utc) FROM travel_changes").fetchone()
         return int(row[0]) if row and row[0] is not None else None

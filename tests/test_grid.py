@@ -7,7 +7,14 @@ from pathlib import Path
 import pytest
 
 from app.collectors.flood_air import OpenMeteoAirQualityCollector, OpenMeteoFloodCollector
-from app.collectors.grid import coord_str, grid_step_from_env, snap_to_grid
+from app.collectors.grid import (
+    DEFAULT_ELEVATION_STEP_M,
+    coord_str,
+    elevation_step_from_env,
+    grid_step_from_env,
+    snap_elevation_m,
+    snap_to_grid,
+)
 from app.collectors.marine import OpenMeteoMarineCollector
 from app.collectors.seismic import USGSCollector
 from app.collectors.weather import MetNorwayCollector, OpenMeteoCollector
@@ -67,6 +74,33 @@ def test_usable_grid_setting_is_read(monkeypatch: pytest.MonkeyPatch) -> None:
     assert grid_step_from_env("VIGIE_GRID_TEST_DEG", 0.05) == 0.25
     monkeypatch.delenv("VIGIE_GRID_TEST_DEG")
     assert grid_step_from_env("VIGIE_GRID_TEST_DEG", 0.05) == 0.05
+
+
+def test_snap_elevation_m_quantizes_to_50m_and_clamps(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("VIGIE_GRID_ELEVATION_M", raising=False)
+    assert DEFAULT_ELEVATION_STEP_M == 50
+    assert snap_elevation_m(2400.4) == 2400
+    assert snap_elevation_m(2412) == 2400
+    assert snap_elevation_m(2424) == 2400
+    assert snap_elevation_m(2426) == 2450
+    assert snap_elevation_m(1350) == 1350
+    assert snap_elevation_m(1200) == 1200
+    assert snap_elevation_m(-12) == 0
+    assert snap_elevation_m(-520) == -500
+    assert snap_elevation_m(9050) == 9000
+
+
+@pytest.mark.parametrize("raw", ["", "abc", "0", "-10", "1001", "25.5"])
+def test_unusable_elevation_step_falls_back_to_default(monkeypatch: pytest.MonkeyPatch, raw: str) -> None:
+    monkeypatch.setenv("VIGIE_GRID_ELEVATION_M", raw)
+    assert elevation_step_from_env() == DEFAULT_ELEVATION_STEP_M
+
+
+def test_usable_elevation_step_is_read(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("VIGIE_GRID_ELEVATION_M", " 100 ")
+    assert elevation_step_from_env() == 100
+    assert snap_elevation_m(2440) == 2400
+    assert snap_elevation_m(2460) == 2500
 
 
 # ============================================================================

@@ -11,6 +11,7 @@ from __future__ import annotations
 from datetime import date
 from typing import Optional
 
+from app import clock
 from app.attribution import credit_text
 from app.collectors.meteofrance_station_daily import MeteoFranceStationDailyCollector, StationDaily
 from app.models.climate import ClimateStation
@@ -53,6 +54,15 @@ def _normals(candidate: _Station, last_day: str) -> ClimateRecentNormals:
     return ClimateRecentNormals(month=month, tmax_mean_c=tmax.value, tmin_mean_c=tmin.value, period=tmax.period or tmin.period)
 
 
+def _rank_stations(
+    lat: float, lon: float, max_distance_km: float, index: Optional[ClimateIndex]
+) -> tuple[list[tuple[float, _Station]], list[tuple[float, _Station]]]:
+    idx = index or default_index()
+    ranked = _candidates(lat, lon, max_distance_km, idx)
+    nearest = [] if ranked else _nearest(lat, lon, idx)
+    return ranked, nearest
+
+
 async def query_climate_recent(
     collector: Optional[MeteoFranceStationDailyCollector],
     *,
@@ -71,10 +81,8 @@ async def query_climate_recent(
             note="The daily climatological data of Météo-France are read through a vigie-meteo gateway: set VIGIE_METEO_GATEWAY_URL.",
             **base,
         )
-    idx = index or default_index()
-    ranked = _candidates(lat, lon, max_distance_km, idx)
+    ranked, nearest = await clock.run_blocking(_rank_stations, lat, lon, max_distance_km, index)
     if not ranked:
-        nearest = _nearest(lat, lon, idx)
         far = f" (the nearest measuring station is {nearest[0][0]:.1f} km away)" if nearest else ""
         return ClimateRecentResponse(
             status="outside_coverage",

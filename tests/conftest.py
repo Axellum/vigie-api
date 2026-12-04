@@ -275,3 +275,4 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[World]:
 
     yield World(aggregator=aggregator, client=TestClient(app), weather=weather)
     aggregator.trigger_simulation(SimulationRequest(scenario=SimulationScenario.CLEAR))
+    store.close()
