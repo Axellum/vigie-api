@@ -65,8 +65,9 @@ _REAL_SEND = httpx.AsyncClient.send
 @pytest.fixture(autouse=True)
 def _no_portal_pacing(monkeypatch: pytest.MonkeyPatch) -> None:
     """The portal pacers (``app/collectors/map_frames.py``) wait for real: no test waits, the tests of the pacer set their own."""
-    from app.collectors import map_frames
+    from app.collectors import map_frames, open_meteo_hosts
 
+    open_meteo_hosts.reset_host_state()
     for pacer in map_frames.PACERS.values():
         monkeypatch.setattr(pacer, "interval_s", 0.0)
         monkeypatch.setattr(pacer, "_next", 0.0)

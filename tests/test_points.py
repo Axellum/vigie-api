@@ -82,6 +82,36 @@ async def test_a_place_that_fails_or_is_too_slow_has_no_weather_and_the_others_k
         assert place.current is None and place.hourly == [] and place.daily == [] and place.weather_provider is None
 
 
+async def test_concurrent_points_requests_share_points_concurrency_cap(
+    sim_clock: SimClock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service = make_service(tmp_path / "shared_sem.db", open_meteo=OpenMeteoCollector(http_client=open_meteo_router().client()))
+    real = service.fetch_weather_with_fallback
+    in_flight = 0
+    peak = 0
+
+    async def tracked(lat: float, lon: float, **kw: Any) -> Any:
+        nonlocal in_flight, peak
+        in_flight += 1
+        peak = max(peak, in_flight)
+        await asyncio.sleep(0.02)
+        try:
+            return await real(lat, lon, **kw)
+        finally:
+            in_flight -= 1
+
+    monkeypatch.setattr(service, "fetch_weather_with_fallback", tracked)
+    monkeypatch.setattr(aggregator_module, "POINTS_CONCURRENCY", 2)
+
+    places_a = [(45.0, 5.0), (45.2, 5.2)]
+    places_b = [(46.0, 6.0), (46.2, 6.2)]
+    await asyncio.gather(
+        service.build_points_response(places_a, hours=6, days=2),
+        service.build_points_response(places_b, hours=6, days=2),
+    )
+    assert peak == 2
+
+
 # ------------------------------------------------------------------------------------------------ the route
 
 

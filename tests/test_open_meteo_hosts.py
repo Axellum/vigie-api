@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
 from pathlib import Path
 from typing import Any
@@ -21,6 +22,7 @@ from app.collectors.open_meteo_hosts import (
     SELF_HOSTED_PAUSE_S,
     get_open_meteo,
     has_values,
+    missing_requested_variables,
     public_fallback_enabled,
 )
 from app.collectors.weather import DEFAULT_OPEN_METEO_FORECAST_URL, MetNorwayCollector, OpenMeteoCollector
@@ -253,12 +255,99 @@ async def test_an_answer_without_data_still_goes_public_even_with_a_kept_answer(
     assert collector.public_fallback_reasons == {reason: 1} and collector.kept_answers == 0
 
 
-async def test_with_the_fallback_off_a_late_instance_raises_as_before(sim_clock: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_with_the_fallback_off_a_late_instance_serves_kept_within_grace_and_raises_without(
+    sim_clock: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setenv("VIGIE_OPEN_METEO_PUBLIC_FALLBACK", "0")
     collector = OpenMeteoCollector()
+    kept = _kept(sim_clock)
+    with pytest.raises(UseKeptAnswer) as raised:
+        await _ask_kept(collector, Upstream(own=httpx.ReadTimeout("slow")), kept)
+    assert raised.value.entry is kept
+    assert collector.kept_answers == 1 and collector.public_fallbacks == 0
+    # Once the kept answer is past grace (or missing), the error still propagates and the public API is never asked.
+    sim_clock.advance(900.0 + KEPT_ANSWER_GRACE_S + 1)
     with pytest.raises(httpx.ReadTimeout):
-        await _ask_kept(collector, Upstream(own=httpx.ReadTimeout("slow")), _kept(sim_clock))
-    assert collector.kept_answers == 0 and collector.public_fallbacks == 0
+        await _ask_kept(collector, Upstream(own=httpx.ReadTimeout("slow")), kept)
+    with pytest.raises(httpx.ReadTimeout):
+        await _ask_kept(collector, Upstream(own=httpx.ReadTimeout("slow")), None)
+    assert collector.kept_answers == 1 and collector.public_fallbacks == 0
+
+
+async def test_pause_state_is_shared_by_host_across_open_meteo_collectors(sim_clock: Any) -> None:
+    """Two collectors targeting different paths on the same self-hosted host share its pause state."""
+    forecast = OpenMeteoCollector()
+    air = OpenMeteoAirQualityCollector()
+    air_url = "http://open-meteo.internal:8081/v1/air-quality"
+    upstream = Upstream(own=httpx.ReadTimeout("slow"))
+
+    for _ in range(SELF_HOSTED_LATE_BEFORE_PAUSE - 1):
+        await _ask(forecast, upstream)
+    async with upstream.client() as client:
+        await get_open_meteo(air, client, air_url, DEFAULT_OPEN_METEO_AIR_QUALITY_URL, PARAMS)
+    # The third timeout on the shared host pauses the origin for every collector.
+    await _ask(forecast, upstream)
+    assert upstream.hosts.count("open-meteo.internal") == SELF_HOSTED_LATE_BEFORE_PAUSE
+    assert forecast.public_fallback_reasons.get("set_aside") == 1
+
+
+async def test_self_hosted_concurrency_is_capped_per_host(sim_clock: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("VIGIE_OPEN_METEO_LOCAL_CONCURRENCY", "2")
+    in_flight = 0
+    peak = 0
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal in_flight, peak
+        in_flight += 1
+        peak = max(peak, in_flight)
+        await asyncio.sleep(0.02)
+        in_flight -= 1
+        return httpx.Response(200, json=WITH_VALUES)
+
+    forecast = OpenMeteoCollector()
+    air = OpenMeteoAirQualityCollector()
+    air_url = "http://open-meteo.internal:8081/v1/air-quality"
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        await asyncio.gather(
+            get_open_meteo(forecast, client, OWN, DEFAULT_OPEN_METEO_FORECAST_URL, PARAMS),
+            get_open_meteo(forecast, client, OWN, DEFAULT_OPEN_METEO_FORECAST_URL, PARAMS),
+            get_open_meteo(air, client, air_url, DEFAULT_OPEN_METEO_AIR_QUALITY_URL, PARAMS),
+            get_open_meteo(air, client, air_url, DEFAULT_OPEN_METEO_AIR_QUALITY_URL, PARAMS),
+        )
+    assert peak == 2
+
+
+async def test_missing_requested_variables_tracks_partial_nulls_per_place(sim_clock: Any) -> None:
+    params = {
+        "latitude": "48.8,51.5",
+        "longitude": "2.3,-0.1",
+        "current": "temperature_2m,wind_speed_10m",
+        "hourly": "precipitation,cloud_cover",
+    }
+    batch_payload = [
+        {
+            "current": {"time": 1, "temperature_2m": 11.0, "wind_speed_10m": None},
+            "hourly": {"time": [1, 2], "precipitation": [0.0, 0.2], "cloud_cover": [None, None]},
+        },
+        {
+            "current": {"time": 1, "temperature_2m": 9.5, "wind_speed_10m": None},
+            "hourly": {"time": [1, 2], "precipitation": [0.1, None], "cloud_cover": [40, None]},
+        },
+    ]
+    assert has_values(batch_payload)
+    assert missing_requested_variables(batch_payload, params) == {
+        "current.wind_speed_10m": 2,
+        "hourly.cloud_cover": 1,
+    }
+    collector = OpenMeteoCollector()
+    upstream = Upstream(own=batch_payload)
+    async with upstream.client() as client:
+        resp = await get_open_meteo(collector, client, OWN, DEFAULT_OPEN_METEO_FORECAST_URL, params)
+    assert resp.status_code == 200
+    assert collector.public_fallbacks == 0
+    assert collector.self_hosted_missing_vars == {"current.wind_speed_10m": 2, "hourly.cloud_cover": 1}
+    use = collector.get_health().self_hosted
+    assert use is not None and use.missing_vars == {"current.wind_speed_10m": 2, "hourly.cloud_cover": 1}
 
 
 async def test_the_collector_serves_its_kept_entry_stale_and_does_not_count_a_failure(
@@ -334,6 +423,7 @@ async def test_the_counters_are_in_the_provider_health(sim_clock: Any) -> None:
         "kept_answers": 1,
         "public_fallbacks": 1,
         "public_fallback_reasons": {"late": 0, "unreachable": 0, "set_aside": 0, "error": 0, "no_data": 1},
+        "missing_vars": {},
     }
 
 

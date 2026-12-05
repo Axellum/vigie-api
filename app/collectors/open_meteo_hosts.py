@@ -7,11 +7,15 @@ request is not counted in the quota of the public API: the instance is ours, the
 
 When the instance does not answer in time, cannot be reached, or is left aside, the answer the collector already holds for
 the same request is served instead (stale, ``UseKeptAnswer``), as long as it expired less than ``KEPT_ANSWER_GRACE_S`` ago.
-The public API is asked only when no such answer is held. The instance is slow, not down, in the minutes after it rewrites a
-large model (ECMWF IFS, about 45 GB a run, measured on 2026-11-30): the public API used to take every request of those
-minutes.
+This also applies when ``VIGIE_OPEN_METEO_PUBLIC_FALLBACK=0`` so a slow model refresh serves the kept answer instead of
+failing the request. The public API is asked only when fallback is enabled and no such answer is held. The instance is slow,
+not down, in the minutes after it rewrites a large model (ECMWF IFS, about 45 GB a run, measured on 2026-11-30): the public
+API used to take every request of those minutes.
 
-The same request goes to the public API, counted in its quota as before, when the instance:
+Pause state and in-flight concurrency are shared **by host origin** (``scheme://netloc``) across all Open-Meteo collectors
+(forecast, marine, surf, air quality) so a slow refresh on one host does not trigger independent timeout bursts per collector.
+
+The same request goes to the public API, counted in its quota as before, when fallback is enabled and the instance:
 
 - does not answer in time or cannot be reached, and no answer recent enough is held. An instance that cannot be reached
   (no connection) is then left aside for ``SELF_HOSTED_PAUSE_S`` seconds, so that a stopped instance does not add its wait to
@@ -20,17 +24,23 @@ The same request goes to the public API, counted in its quota as before, when th
 - answers without a single value (every series null): the model the instance syncs does not cover the place, or its
   data is not there yet.
 
-``VIGIE_OPEN_METEO_PUBLIC_FALLBACK=0`` turns the fallback off: the answer of the instance is used as it is.
+``VIGIE_OPEN_METEO_PUBLIC_FALLBACK=0`` turns the public fallback off: kept answers are still served within grace when the
+instance is slow or unreachable, and otherwise the answer or error of the instance is used as it is.
 
-The counters of each collector (``BaseCollector.self_hosted_use``, in ``GET /v1/health``) say how often each case happens.
+The counters of each collector (``BaseCollector.self_hosted_use``, in ``GET /v1/health``) say how often each case happens,
+including requested variables returned entirely null in accepted self-hosted answers (``missing_vars``).
 """
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import logging
 import os
-from collections.abc import Mapping
+from collections.abc import AsyncIterator, Mapping
 from typing import TYPE_CHECKING, Any, Optional
+from urllib.parse import urlsplit
+from weakref import WeakKeyDictionary
 
 import httpx
 
@@ -43,6 +53,9 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 PUBLIC_FALLBACK_ENV = "VIGIE_OPEN_METEO_PUBLIC_FALLBACK"
+LOCAL_CONCURRENCY_ENV = "VIGIE_OPEN_METEO_LOCAL_CONCURRENCY"
+# Max concurrent in-flight requests to a single self-hosted Open-Meteo host across all collectors (0 = uncapped).
+DEFAULT_LOCAL_CONCURRENCY = 6
 # A self-hosted read takes well under a second (a few hundred milliseconds when the data is not in memory yet,
 # measured on 2026-11-22); past this delay the public API answers sooner.
 SELF_HOSTED_TIMEOUT_S = 5.0
@@ -64,11 +77,70 @@ KEPT_ANSWER_GRACE_S = 1800.0
 # The blocks of an Open-Meteo answer that hold series (``time`` aside).
 DATA_BLOCKS = ("current", "minutely_15", "hourly", "daily")
 
+# Shared per-host state across all Open-Meteo collectors in the process.
+_HOST_PAUSED_UNTIL: dict[str, float] = {}
+_HOST_LATE_IN_A_ROW: dict[str, int] = {}
+_HOST_SEMAPHORES: WeakKeyDictionary[asyncio.AbstractEventLoop, dict[str, tuple[int, asyncio.Semaphore]]] = WeakKeyDictionary()
+
+
+def reset_host_state() -> None:
+    """Clear shared per-host pause and concurrency state (used between tests)."""
+    _HOST_PAUSED_UNTIL.clear()
+    _HOST_LATE_IN_A_ROW.clear()
+    _HOST_SEMAPHORES.clear()
+
+
+def host_key(url: str) -> str:
+    """Origin key (``scheme://netloc``) shared by every endpoint served by the same self-hosted Open-Meteo instance."""
+    parts = urlsplit(url)
+    if parts.scheme and parts.netloc:
+        return f"{parts.scheme}://{parts.netloc}".lower()
+    return url.rstrip("/")
+
 
 def public_fallback_enabled(env: Optional[Mapping[str, str]] = None) -> bool:
     """``False`` only when ``VIGIE_OPEN_METEO_PUBLIC_FALLBACK`` says so (``0``, ``false``, ``no``, ``off``)."""
     raw = ((env if env is not None else os.environ).get(PUBLIC_FALLBACK_ENV) or "").strip().lower()
     return raw not in ("0", "false", "no", "off")
+
+
+def local_concurrency_limit(env: Optional[Mapping[str, str]] = None) -> int:
+    """Max concurrent requests per self-hosted Open-Meteo host (``VIGIE_OPEN_METEO_LOCAL_CONCURRENCY``, ``0`` = uncapped)."""
+    raw = ((env if env is not None else os.environ).get(LOCAL_CONCURRENCY_ENV) or "").strip()
+    if not raw:
+        return DEFAULT_LOCAL_CONCURRENCY
+    try:
+        parsed = int(raw)
+    except ValueError:
+        return DEFAULT_LOCAL_CONCURRENCY
+    return max(0, parsed)
+
+
+@contextlib.asynccontextmanager
+async def _host_concurrency_guard(host: str) -> AsyncIterator[None]:
+    limit = local_concurrency_limit()
+    if limit <= 0:
+        yield
+        return
+    loop = asyncio.get_running_loop()
+    per_loop = _HOST_SEMAPHORES.get(loop)
+    if per_loop is None:
+        per_loop = {}
+        _HOST_SEMAPHORES[loop] = per_loop
+    entry = per_loop.get(host)
+    if entry is None or entry[0] != limit:
+        sem = asyncio.Semaphore(limit)
+        per_loop[host] = (limit, sem)
+    else:
+        sem = entry[1]
+    async with sem:
+        yield
+
+
+def _value_present(value: Any) -> bool:
+    if isinstance(value, list):
+        return any(v is not None for v in value)
+    return value is not None
 
 
 def has_values(payload: Any) -> bool:
@@ -84,23 +156,68 @@ def has_values(payload: Any) -> bool:
         for key, value in block.items():
             if key == "time":
                 continue
-            if isinstance(value, list):
-                if any(v is not None for v in value):
-                    return True
-            elif value is not None:
+            if _value_present(value):
                 return True
     return False
 
 
-def _unusable_reason(response: httpx.Response) -> Optional[str]:
-    """Why an answer of the instance cannot be used (``error`` or ``no_data``), or ``None`` when it can."""
+def missing_requested_variables(payload: Any, params: Mapping[str, str]) -> dict[str, int]:
+    """Count per requested variable how many places in ``payload`` returned no non-null value.
+
+    Keys are formatted as ``"<block>.<variable>"`` (e.g. ``"current.wind_speed_10m"``). Only blocks requested in
+    ``params`` (``current``, ``minutely_15``, ``hourly``, ``daily``) are checked, so partial coverage on a single
+    variable (such as missing wind while temperature is present) is surfaced without altering ``has_values()``.
+    """
+    if isinstance(payload, dict):
+        items = [payload]
+    elif isinstance(payload, list):
+        items = [item for item in payload if isinstance(item, dict)]
+    else:
+        return {}
+    if not items:
+        return {}
+
+    missing: dict[str, int] = {}
+    for block_name in DATA_BLOCKS:
+        raw_vars = params.get(block_name)
+        if not raw_vars:
+            continue
+        variables = [var.strip() for var in raw_vars.split(",") if var.strip()]
+        if not variables:
+            continue
+        for var in variables:
+            absent = 0
+            for item in items:
+                block = item.get(block_name)
+                if not isinstance(block, dict) or not _value_present(block.get(var)):
+                    absent += 1
+            if absent:
+                missing[f"{block_name}.{var}"] = absent
+    return missing
+
+
+def _inspect_response(response: httpx.Response) -> tuple[Optional[str], Any]:
+    """Return ``(unusable_reason, parsed_json)`` for a self-hosted response."""
     if response.status_code >= 400:
-        return "error"
+        return "error", None
     try:
         payload = response.json()
     except ValueError:
-        return "error"
-    return None if has_values(payload) else "no_data"
+        return "error", None
+    return (None if has_values(payload) else "no_data"), payload
+
+
+def _record_missing_vars(collector: "BaseCollector[Any]", payload: Any, params: Mapping[str, str]) -> None:
+    missing = missing_requested_variables(payload, params)
+    if not missing:
+        return
+    for key, count in missing.items():
+        collector.self_hosted_missing_vars[key] = collector.self_hosted_missing_vars.get(key, 0) + count
+    log.debug(
+        "%s: self-hosted Open-Meteo returned null for requested variables: %s",
+        collector.provider_id,
+        ", ".join(sorted(missing)),
+    )
 
 
 def _is_late(exc: httpx.HTTPError) -> bool:
@@ -125,7 +242,7 @@ async def get_open_meteo(
 
     ``kept`` is the answer the collector already holds for this request (the ``previous`` entry of ``_collect``): when the
     instance is late, unreachable or left aside and ``kept`` is recent enough, ``UseKeptAnswer`` is raised instead of asking
-    the public API, and the collector serves it.
+    the public API (or failing when public fallback is disabled), and the collector serves it.
 
     When ``url`` is the public endpoint this is ``collector._get`` (counted in the quota, as before).
     """
@@ -134,45 +251,71 @@ async def get_open_meteo(
 
     collector.self_hosted_asked = True
     fallback = public_fallback_enabled()
-    paused_until = collector.self_hosted_paused_until.get(url, 0.0)
-    if fallback and clock.monotonic() < paused_until:
+    host = host_key(url)
+    now = clock.monotonic()
+    paused_until = max(collector.self_hosted_paused_until.get(url, 0.0), _HOST_PAUSED_UNTIL.get(host, 0.0))
+    reason: Optional[str] = None
+    last_exc: Optional[httpx.HTTPError] = None
+
+    if now < paused_until and (fallback or kept_answer_usable(kept, now)):
         reason = "set_aside"
     else:
         collector.self_hosted_calls += 1
         try:
-            try:
-                response = await client.get(url, params=params, timeout=SELF_HOSTED_TIMEOUTS)
-            except httpx.RemoteProtocolError:
-                # A kept connection the instance closed just as the request left: asked once more, on a new connection.
-                response = await client.get(url, params=params, timeout=SELF_HOSTED_TIMEOUTS)
+            async with _host_concurrency_guard(host):
+                try:
+                    response = await client.get(url, params=params, timeout=SELF_HOSTED_TIMEOUTS)
+                except httpx.RemoteProtocolError:
+                    # A kept connection the instance closed just as the request left: asked once more, on a new connection.
+                    response = await client.get(url, params=params, timeout=SELF_HOSTED_TIMEOUTS)
         except httpx.HTTPError as exc:
+            last_exc = exc
+            now = clock.monotonic()
             if _is_late(exc):
                 collector.self_hosted_late += 1
-                in_a_row = collector.self_hosted_late_in_a_row.get(url, 0) + 1
+                in_a_row = max(collector.self_hosted_late_in_a_row.get(url, 0), _HOST_LATE_IN_A_ROW.get(host, 0)) + 1
                 collector.self_hosted_late_in_a_row[url] = in_a_row
+                _HOST_LATE_IN_A_ROW[host] = in_a_row
                 reason = "late"
                 set_aside = in_a_row >= SELF_HOSTED_LATE_BEFORE_PAUSE
             else:
                 collector.self_hosted_unreachable += 1
                 reason = "unreachable"
                 set_aside = True
-            if not fallback:
-                raise
             if set_aside:
-                collector.self_hosted_paused_until[url] = clock.monotonic() + SELF_HOSTED_PAUSE_S
-            log.warning("%s: self-hosted Open-Meteo %s (%s)", collector.provider_id,
-                        "did not answer in time" if reason == "late" else "unreachable", type(exc).__name__)
+                until = now + SELF_HOSTED_PAUSE_S
+                collector.self_hosted_paused_until[url] = until
+                _HOST_PAUSED_UNTIL[host] = until
+            log.warning(
+                "%s: self-hosted Open-Meteo %s (%s)",
+                collector.provider_id,
+                "did not answer in time" if reason == "late" else "unreachable",
+                type(exc).__name__,
+            )
         else:
             collector.self_hosted_late_in_a_row.pop(url, None)
-            unusable = _unusable_reason(response) if fallback else None
-            if unusable is None:
+            collector.self_hosted_paused_until.pop(url, None)
+            _HOST_LATE_IN_A_ROW.pop(host, None)
+            _HOST_PAUSED_UNTIL.pop(host, None)
+            unusable, payload = _inspect_response(response)
+            if not fallback or unusable is None:
+                if payload is not None:
+                    _record_missing_vars(collector, payload, params)
                 return response
             reason = unusable
-            log.info("%s: self-hosted Open-Meteo answered %s without data, public API used",
-                     collector.provider_id, response.status_code)
+            log.info(
+                "%s: self-hosted Open-Meteo answered %s without data, public API used",
+                collector.provider_id,
+                response.status_code,
+            )
+
     if reason in ("late", "unreachable", "set_aside") and kept is not None and kept_answer_usable(kept, clock.monotonic()):
         collector.kept_answers += 1
         raise UseKeptAnswer(kept)
+    if not fallback:
+        assert last_exc is not None
+        raise last_exc
+    assert reason is not None
     collector.public_fallbacks += 1
     collector.public_fallback_reasons[reason] = collector.public_fallback_reasons.get(reason, 0) + 1
     return await collector._get(client, public_url, params=params)

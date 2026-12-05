@@ -264,6 +264,7 @@ class BaseCollector(ABC, Generic[T]):
         self.kept_answers: int = 0
         self.public_fallbacks: int = 0
         self.public_fallback_reasons: dict[str, int] = {}
+        self.self_hosted_missing_vars: dict[str, int] = {}
         self.self_hosted_paused_until: dict[str, float] = {}
         self.self_hosted_late_in_a_row: dict[str, int] = {}
         # Counted since the start for the hourly history of each source (``app/services/provider_history.py``, ADR 0069): the
@@ -721,4 +722,5 @@ class BaseCollector(ABC, Generic[T]):
             kept_answers=self.kept_answers,
             public_fallbacks=self.public_fallbacks,
             public_fallback_reasons={reason: self.public_fallback_reasons.get(reason, 0) for reason in SELF_HOSTED_FALLBACK_REASONS},
+            missing_vars=dict(self.self_hosted_missing_vars),
         )
