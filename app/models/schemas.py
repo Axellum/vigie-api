@@ -121,6 +121,11 @@ class SelfHostedUse(BaseModel):
         "(not asked: left aside after failures), `error` (an error answer or no JSON), `no_data` (an answer without a single "
         "value); the first three only when no answer recent enough was held",
     )
+    missing_vars: dict[str, int] = Field(
+        default_factory=dict,
+        description="Requested variables returned entirely null in accepted self-hosted answers, counted per place "
+        "(e.g. `current.wind_speed_10m`)",
+    )
 
 
 class SecondSourceUse(BaseModel):

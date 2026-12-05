@@ -507,9 +507,12 @@ def self_hosted_totals(providers: list[ProviderHealth]) -> Optional[dict[str, An
     if not uses:
         return None
     reasons: dict[str, int] = {}
+    missing_vars: dict[str, int] = {}
     for use in uses:
         for reason, count in use.public_fallback_reasons.items():
             reasons[reason] = reasons.get(reason, 0) + count
+        for var_name, count in use.missing_vars.items():
+            missing_vars[var_name] = missing_vars.get(var_name, 0) + count
     return {
         "calls": sum(use.calls for use in uses),
         "late": sum(use.late for use in uses),
@@ -517,6 +520,7 @@ def self_hosted_totals(providers: list[ProviderHealth]) -> Optional[dict[str, An
         "kept_answers": sum(use.kept_answers for use in uses),
         "public_fallbacks": sum(use.public_fallbacks for use in uses),
         "public_fallback_reasons": reasons,
+        "missing_vars": missing_vars,
     }
 
 

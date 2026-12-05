@@ -518,6 +518,7 @@ class AggregatorService:
         health_cdc: Optional[CDCNoticesCollector] = None,
     ) -> None:
         self.started_at_utc = int(time.time())
+        self._points_semaphore: Optional[tuple[asyncio.AbstractEventLoop, int, asyncio.Semaphore]] = None
         # How far the hazards look for the places near them (faults, volcanoes in alert): settings, not
         # sourced facts (``PlaceSettings``). ``faults`` replaces the bundled fault file (a test).
         self.places = NearPlacesService(place_settings or PlaceSettings.from_env(), (lambda: faults) if faults is not None else None)
@@ -2549,6 +2550,17 @@ class AggregatorService:
             storms=compact_storms(storms) if storms is not None and compact else storms,
         )
 
+    def _get_points_semaphore(self) -> asyncio.Semaphore:
+        """Shared concurrency cap across concurrent ``/v1/points`` requests on the current event loop."""
+        loop = asyncio.get_running_loop()
+        limit = POINTS_CONCURRENCY
+        current = self._points_semaphore
+        if current is None or current[0] is not loop or current[1] != limit:
+            sem = asyncio.Semaphore(limit)
+            self._points_semaphore = (loop, limit, sem)
+            return sem
+        return current[2]
+
     async def build_points_response(
         self,
         places: Sequence[tuple[float, float]],
@@ -2561,8 +2573,9 @@ class AggregatorService:
         Each place is read with ``fetch_weather_with_fallback``, the reading of ``/v1/point``: same sources, same grid, same caches,
         so a place costs what ``/v1/point`` would cost there, and nothing when a client asked it in the last minutes (two places of
         the same cell share one request, ``BaseCollector`` joins the requests in flight). At most ``POINTS_CONCURRENCY`` places are
-        read at a time. A place whose reading fails or takes longer than ``POINTS_TIMEOUT_S`` has no weather, never another's."""
-        semaphore = asyncio.Semaphore(POINTS_CONCURRENCY)
+        read at a time across concurrent requests. A place whose reading fails or takes longer than ``POINTS_TIMEOUT_S`` has no
+        weather, never another's."""
+        semaphore = self._get_points_semaphore()
         now_s = int(clock.wall())
 
         async def read(lat: float, lon: float) -> tuple[Optional[dict[str, Any]], bool]:
