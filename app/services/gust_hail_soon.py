@@ -32,9 +32,10 @@ TIMEOUT_S = 10.0
 
 DERIVED = ["gust_max_kmh", "gust_max_at_utc", "hail_level", "hail_max_kg_m2", "hail_first_at_utc", "horizon_minutes"]
 NOTE = (
-    "The strongest gust and the hail diagnostic of each 15 minutes of the next hours (up to 6) at each place, from Météo-France's AROME-PI "
-    "model (metropolitan France and Corsica), each the worst of a block of about 4 x 3 km around the place. A model forecast, not a "
-    "measure and not an official warning; the strongest gust and the hail level are worked out by Vigie from the steps. Not for safety."
+    "The strongest gust, the hail diagnostic and optional 15-minute precipitation (`rain_mm`, mean of the block) of each 15 minutes of the "
+    "next hours (up to 6) at each place, from Météo-France's AROME-PI model (metropolitan France and Corsica), gusts and hail the worst of "
+    "a block of about 4 x 3 km around the place. A model forecast, not a measure and not an official warning; the strongest gust and the hail "
+    "level are worked out by Vigie from the steps. Not for safety."
 )
 
 
@@ -58,6 +59,7 @@ async def _read_place(lat: float, lon: float, now_s: float, collector: Optional[
     ends = [row[0] for row in rows]
     gusts = [row[1] for row in rows]
     hail = [row[2] for row in rows]
+    rain = [row[5] for row in rows]
     gust_max = max(gusts)
     hail_max = max(hail)
     return GustHailSoonPlace(
@@ -70,6 +72,7 @@ async def _read_place(lat: float, lon: float, now_s: float, collector: Optional[
         step_end_utc=ends,
         gust_kmh=gusts,
         hail_kg_m2=hail,
+        rain_mm=rain,
         gust_max_kmh=gust_max,
         gust_max_at_utc=ends[gusts.index(gust_max)],
         hail_level=hail_level(hail_max),  # type: ignore[arg-type]
