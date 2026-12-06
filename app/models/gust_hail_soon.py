@@ -59,6 +59,13 @@ class GustHailSoonPlace(BaseModel):
             "the answer the model forecasts small hail, from `hail_kg_m2` hail"
         ),
     )
+    rain_mm: list[Optional[float]] = Field(
+        default_factory=list,
+        description=(
+            "AROME-PI precipitation of each step (mm, rain and melted snow), the mean of the block of about 4 x 3 km "
+            "around the place; null entries when the gateway's run does not carry it yet, empty unless `ok`"
+        ),
+    )
     gust_max_kmh: Optional[int] = Field(default=None, description="The strongest gust of the steps")
     gust_max_at_utc: Optional[int] = Field(default=None, description="End of the first step that reaches `gust_max_kmh`")
     hail_level: Optional[HailLevel] = Field(

@@ -1255,11 +1255,12 @@ async def get_gust_hail_soon(
         description=f"A place, as `lat,lon` in WGS84 decimal degrees; repeat the parameter for each place (1 to {GUST_HAIL_SOON_MAX})",
     ),
 ) -> GustHailSoonResponse:
-    """The strong gusts and the hail of the next hours at several places, for alerts such as "gusts of 85 km/h around 15:30" (ADR
-    0075): the 15-minute steps of Météo-France's AROME-PI model (metropolitan France and Corsica, up to 6 hours), read from the same
-    gateway and cache as `short_term` of `/v1/point`, with the strongest gust, the hail level (Météo-France's thresholds) and when they
-    come. No threshold of its own on the gusts: a client compares the steps with its own. A place elsewhere is `outside`; a covered
-    place that cannot be read now is `unknown`, never calm. A model forecast, not an official warning. **Not for safety.**"""
+    """The strong gusts, hail and optional 15-minute precipitation (`rain_mm`, mean of the 4 x 3 km block) of the next hours at several
+    places, for alerts such as "gusts of 85 km/h around 15:30" (ADR 0075): the 15-minute steps of Météo-France's AROME-PI model
+    (metropolitan France and Corsica, up to 6 hours), read from the same gateway and cache as `short_term` of `/v1/point`, with the
+    strongest gust, the hail level (Météo-France's thresholds) and when they come. No threshold of its own on the gusts: a client compares
+    the steps with its own. A place elsewhere is `outside`; a covered place that cannot be read now is `unknown`, never calm. A model
+    forecast, not an official warning. **Not for safety.**"""
     response.headers["Cache-Control"] = "no-store"
     return await gust_hail_soon.build_gust_hail_soon(
         _parse_places(at, GUST_HAIL_SOON_MAX), clock.wall(), aggregator.meteofrance_shortterm
