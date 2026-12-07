@@ -27,7 +27,7 @@ from typing import Any, Generic, Optional, TypeVar
 
 import httpx
 
-from app import clock, freshness
+from app import clock, freshness, metrics
 from app.collectors.budget import (
     QUOTAS,
     BudgetExhaustedError,
@@ -323,8 +323,12 @@ class BaseCollector(ABC, Generic[T]):
         self._cache[cache_key] = CacheEntry(
             stored_at=now_mono, value=data, fresh_until=now_mono + lifetime, validators=validators
         )
+        evictions = 0
         while len(self._cache) > self.cache_max_entries:
             del self._cache[next(iter(self._cache))]
+            evictions += 1
+        if evictions:
+            metrics.record_provider_cache_eviction(self.provider_id, evictions)
 
     def _note_failure(self, error_msg: str, cache_key: str = "global") -> None:
         """A read of the provider failed: count it for the history (and an outage when the circuit opens after a success), then
@@ -437,33 +441,45 @@ class BaseCollector(ABC, Generic[T]):
         if not force_refresh:
             fresh = self._get_cached_if_fresh(cache_key)
             if fresh is not None:
+                metrics.record_provider_cache_outcome(self.provider_id, "hit")
                 return Fetched(fresh)
 
         if cache_only:
             stale = self._get_stale_cache(cache_key) if allow_stale else None
             if stale is not None:
+                metrics.record_provider_cache_outcome(self.provider_id, "stale")
                 return Fetched(stale, stale=True)
+            metrics.record_provider_cache_outcome(self.provider_id, "miss")
             raise CollectorUnavailableError(f"No cached entry for {self.name} ({cache_key})")
 
         if not self._can_attempt_network(cache_key):
             stale = self._get_stale_cache(cache_key) if allow_stale else None
             if stale is not None:
+                metrics.record_provider_cache_outcome(self.provider_id, "stale")
                 return Fetched(stale, stale=True)
+            metrics.record_provider_cache_outcome(self.provider_id, "miss")
             raise CollectorUnavailableError(self._circuit_open_message(cache_key))
 
         try:
-            return Fetched(await self._coalesced_upstream(cache_key, ttl_seconds, kwargs))
+            value = await self._coalesced_upstream(cache_key, ttl_seconds, kwargs)
+            metrics.record_provider_cache_outcome(self.provider_id, "miss")
+            return Fetched(value)
         except BudgetExhaustedError as exc:
             stale = self._get_stale_cache(cache_key)
             if stale is not None:
+                metrics.record_provider_cache_outcome(self.provider_id, "stale")
                 return Fetched(stale, stale=True)
+            metrics.record_provider_cache_outcome(self.provider_id, "miss")
             raise CollectorUnavailableError(f"Call budget of {self.name} exhausted: {self.redact(str(exc))}") from exc
         except UseKeptAnswer as kept:
+            metrics.record_provider_cache_outcome(self.provider_id, "stale")
             return Fetched(kept.entry.value, stale=True, kept=True)
         except Exception as exc:
             stale = self._get_stale_cache(cache_key) if allow_stale else None
             if stale is not None:
+                metrics.record_provider_cache_outcome(self.provider_id, "stale")
                 return Fetched(stale, stale=True)
+            metrics.record_provider_cache_outcome(self.provider_id, "miss")
             raise CollectorUnavailableError(
                 self.redact(f"Collector {self.name} failed: {type(exc).__name__}: {exc}")
             ) from exc
@@ -505,14 +521,20 @@ class BaseCollector(ABC, Generic[T]):
         self.reads_total += 1
         try:
             result = await self._collect(self._http_client(), previous=previous, **kwargs)
-        except BudgetExhaustedError:
+        except BudgetExhaustedError as exc:
             self.budget_refusals += 1
+            if not getattr(exc, "_counted_by_spend", False):
+                metrics.record_provider_budget_refusal(self.provider_id)
+                metrics.record_provider_error(self.provider_id, "budget")
             raise
         except UseKeptAnswer:  # our own instance was late: not a failure of the provider
             raise
         except Exception as exc:
             self._note_failure(f"{type(exc).__name__}: {exc}", cache_key)
+            metrics.record_provider_error(self.provider_id, metrics.classify_provider_error(exc))
             raise
+        finally:
+            metrics.record_provider_duration(self.provider_id, clock.monotonic() - start_mono)
 
         elapsed_ms = (clock.monotonic() - start_mono) * 1000.0
         if isinstance(result, Collected):
@@ -666,9 +688,14 @@ class BaseCollector(ABC, Generic[T]):
             weight = self.call_weight(params)
         now = clock.monotonic()
         if not self.budget.try_spend(weight, now):
-            raise BudgetExhaustedError(f"{self.provider_id}: a request of weight {weight:g} does not fit in the budget")
+            metrics.record_provider_budget_refusal(self.provider_id)
+            metrics.record_provider_error(self.provider_id, "budget")
+            exc = BudgetExhaustedError(f"{self.provider_id}: a request of weight {weight:g} does not fit in the budget")
+            exc._counted_by_spend = True  # type: ignore[attr-defined]
+            raise exc
         self.usage.add(now, weight)
         self.requests_total += 1
+        metrics.record_provider_call(self.provider_id)
 
     def call_weight(self, params: Mapping[str, str]) -> float:
         """Weight of one upstream request in the quota of the provider: 1.0 unless the provider weights its calls."""
