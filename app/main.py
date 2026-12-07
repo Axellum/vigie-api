@@ -155,6 +155,14 @@ from app.collectors.meteofrance_wind_field import LEVEL_IDS as WIND_FIELD_LEVELS
 from app.collectors.nasa_gibs_imerg import MAX_ZOOM as OBSERVED_RAIN_MAX_ZOOM
 from app.collectors.nasa_gibs_imerg import MIN_ZOOM as OBSERVED_RAIN_MIN_ZOOM
 from app.etag import etag_matches
+from app.metrics import (
+    METRICS_CONTENT_TYPE,
+    MetricsMiddleware,
+    preinitialize_open_meteo_metrics,
+    start_event_loop_lag_monitor,
+    stop_event_loop_lag_monitor,
+    sync_and_render_metrics,
+)
 from app.models.activities import ActivitiesForecast, ActivitiesOverview, BoatCategory
 from app.models.avalanches import AvalancheResponse
 from app.models.beaches import BeachList, SkiAreaList
@@ -437,9 +445,12 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     aggregator.fires.warm_up()  # the first read of the fires (unless the instance turned FIRMS off) starts now, not at the first visitor
     if prealert_pilot is not None:
         prealert_pilot.start()
+    preinitialize_open_meteo_metrics(aggregator.get_all_collectors())
+    start_event_loop_lag_monitor()
     try:
         yield
     finally:
+        await stop_event_loop_lag_monitor()
         await scheduler.stop()
         await aggregator.provider_history.stop()  # writes what was counted since the last write
         if prealert_pilot is not None:
@@ -478,6 +489,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.add_middleware(MetricsMiddleware)
 
 app.include_router(dashboard_router)
 
@@ -611,6 +623,13 @@ async def get_health() -> dict[str, Any]:
 async def get_health_live() -> dict[str, str]:
     """The process is up: no provider, database or archive is read."""
     return {"status": "ok"}
+
+
+@app.get("/internal/metrics", include_in_schema=False)
+async def get_internal_metrics() -> Response:
+    """Internal Prometheus metrics endpoint (zero PII)."""
+    payload = await sync_and_render_metrics(aggregator=aggregator, ws_hub=ws_hub, scheduler=scheduler)
+    return Response(content=payload, media_type=METRICS_CONTENT_TYPE)
 
 
 @app.get("/v1/providers", response_model=list[ProviderHealth], tags=["Monitoring"])

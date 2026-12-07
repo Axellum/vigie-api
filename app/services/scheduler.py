@@ -38,7 +38,7 @@ import contextlib
 import time
 from typing import Any, Optional
 
-from app import clock
+from app import clock, metrics
 from app.collectors.meteofrance_wind_field import nearest_hour
 from app.models.schemas import SEVERITY_RANK, HazardAlert
 from app.services import activities_overview as activities_overview_service
@@ -159,6 +159,8 @@ class BackgroundAlertScheduler:
 
     async def run_vigilance_cycle(self) -> int:
         """Look at the official warnings of the followed positions and push what changed; returns how many changes."""
+        start = time.perf_counter()
+        ok = False
         try:
             points = self.followed_points()
             await self.aggregator.vigilances.refresh(points)
@@ -171,13 +173,18 @@ class BackgroundAlertScheduler:
                     await self.ws_hub.send_to_followers((point.lat, point.lon), message)
             self.last_vigilance_changes_count = len(changes)
             self.last_vigilance_error = None
+            ok = True
             return len(changes)
         except Exception as exc:
             self.last_vigilance_error = f"{type(exc).__name__}: {exc}"
             return 0
+        finally:
+            metrics.record_scheduler_job("vigilance", time.perf_counter() - start, ok=ok)
 
     async def run_single_cycle(self) -> dict[str, Any]:
         """Run one full cycle: collect, compute the difference, push over WebSocket if needed."""
+        start = time.perf_counter()
+        ok = False
         now_utc = int(time.time())
         try:
             # The snapshot of the displays, made and serialized once for every client (``GET /v1/snapshot`` serves these bytes).
@@ -212,6 +219,7 @@ class BackgroundAlertScheduler:
                 )
 
             vigilance_changes = await self.run_vigilance_cycle()
+            ok = True
 
             return {
                 "status": "ok",
@@ -235,15 +243,22 @@ class BackgroundAlertScheduler:
                 "last_run_utc": self.last_run_utc,
                 "error": self.last_error,
             }
+        finally:
+            metrics.record_scheduler_job("main", time.perf_counter() - start, ok=ok)
 
     async def run_travel_cycle(self) -> None:
         """Keep the travel advice fresh and archive its new versions (a ministry that fails is only noted)."""
+        start = time.perf_counter()
+        ok = False
         try:
             await self.aggregator.travel.refresh()
             self.last_travel_run_utc = int(time.time())
             self.last_travel_error = None
+            ok = True
         except Exception as exc:
             self.last_travel_error = f"{type(exc).__name__}: {exc}"
+        finally:
+            metrics.record_scheduler_job("travel", time.perf_counter() - start, ok=ok)
 
     async def run_warm_cycle(self) -> bool:
         """Keep the surf and activities overviews ready (see ``surf.warm_overview`` and ``activities_overview.warm_overview``).
@@ -251,23 +266,29 @@ class BackgroundAlertScheduler:
         Returns True when an every-spot surf answer was read again. Failures in either warm step are isolated and
         noted in ``last_warm_error`` without discarding the other step's refresh or crashing the warm loop.
         """
+        start = time.perf_counter()
         now_utc = int(clock.wall())
         refreshed = False
         errors: list[str] = []
+        ok = False
         try:
-            refreshed = await surf_service.warm_overview(self.aggregator.surf, clock.wall())
-        except Exception as exc:
-            errors.append(f"surf: {type(exc).__name__}: {exc}")
-        try:
-            vigilances = getattr(self.aggregator, "vigilances", None)
-            await activities_overview_service.warm_overview(self.aggregator.surf, vigilances, clock.wall())
-        except Exception as exc:
-            errors.append(f"activities: {type(exc).__name__}: {exc}")
-        self.last_warm_run_utc = now_utc
-        self.last_warm_error = "; ".join(errors) or None
-        if refreshed:
-            self.last_warm_refreshed_utc = now_utc
-        return refreshed
+            try:
+                refreshed = await surf_service.warm_overview(self.aggregator.surf, clock.wall())
+            except Exception as exc:
+                errors.append(f"surf: {type(exc).__name__}: {exc}")
+            try:
+                vigilances = getattr(self.aggregator, "vigilances", None)
+                await activities_overview_service.warm_overview(self.aggregator.surf, vigilances, clock.wall())
+            except Exception as exc:
+                errors.append(f"activities: {type(exc).__name__}: {exc}")
+            self.last_warm_run_utc = now_utc
+            self.last_warm_error = "; ".join(errors) or None
+            if refreshed:
+                self.last_warm_refreshed_utc = now_utc
+            ok = not errors
+            return refreshed
+        finally:
+            metrics.record_scheduler_job("warm", time.perf_counter() - start, ok=ok)
 
     def _map_collectors(self) -> list[Any]:
         """The collectors of the forecast wind and rain maps that this instance has and that a visitor asked for within the last day."""
@@ -286,31 +307,43 @@ class BackgroundAlertScheduler:
 
     async def run_maps_prepare(self) -> int:
         """Make the images of the hour that begins at the next half past; how many grids are ready (a failure is only noted)."""
-        now = clock.wall()
-        switch_at = now + seconds_to_hour_change(now)
-        coming = nearest_hour(switch_at + 1.0)
-        ready = 0
-        problems: list[str] = []
-        for collector in self._map_collectors():
-            try:
-                ready += await collector.prepare(coming, switch_at)
-                if collector.last_prepare_error:
-                    problems.append(f"{collector.provider_id}: {collector.last_prepare_error}")
-            except Exception as exc:
-                problems.append(f"{collector.provider_id}: {type(exc).__name__}: {exc}")
-        self.last_maps_prepare_utc = int(now)
-        self.last_maps_prepared = ready
-        self.last_maps_error = "; ".join(problems) or None
-        return ready
+        start = time.perf_counter()
+        ok = False
+        try:
+            now = clock.wall()
+            switch_at = now + seconds_to_hour_change(now)
+            coming = nearest_hour(switch_at + 1.0)
+            ready = 0
+            problems: list[str] = []
+            for collector in self._map_collectors():
+                try:
+                    ready += await collector.prepare(coming, switch_at)
+                    if collector.last_prepare_error:
+                        problems.append(f"{collector.provider_id}: {collector.last_prepare_error}")
+                except Exception as exc:
+                    problems.append(f"{collector.provider_id}: {type(exc).__name__}: {exc}")
+            self.last_maps_prepare_utc = int(now)
+            self.last_maps_prepared = ready
+            self.last_maps_error = "; ".join(problems) or None
+            ok = not problems
+            return ready
+        finally:
+            metrics.record_scheduler_job("maps_prepare", time.perf_counter() - start, ok=ok)
 
     async def run_maps_switch(self) -> None:
         """Just after the half past, put the answer of the new hour together from the images made before (a failure is only noted)."""
-        for collector in self._map_collectors():
-            try:
-                await collector.field(asked=False)
-            except Exception as exc:
-                self.last_maps_error = f"{collector.provider_id}: {type(exc).__name__}: {exc}"
-        self.last_maps_switch_utc = int(clock.wall())
+        start = time.perf_counter()
+        ok = True
+        try:
+            for collector in self._map_collectors():
+                try:
+                    await collector.field(asked=False)
+                except Exception as exc:
+                    ok = False
+                    self.last_maps_error = f"{collector.provider_id}: {type(exc).__name__}: {exc}"
+            self.last_maps_switch_utc = int(clock.wall())
+        finally:
+            metrics.record_scheduler_job("maps_switch", time.perf_counter() - start, ok=ok)
 
     async def _maps_loop(self) -> None:
         while self.running:
@@ -327,11 +360,16 @@ class BackgroundAlertScheduler:
         towns = getattr(self.aggregator, "towns_weather", None)
         if towns is None or not towns.configured or not towns.wanted(clock.wall()):
             return False
+        start = time.perf_counter()
+        ok = False
         try:
             read = await towns.refresh()
+            ok = getattr(towns, "last_error", None) is None
         except Exception as exc:  # the loop goes on: the answer held is served
             read = False
             towns.last_error = f"{type(exc).__name__}: {exc}"
+        finally:
+            metrics.record_scheduler_job("towns", time.perf_counter() - start, ok=ok)
         self.last_towns_run_utc = int(clock.wall())
         self.last_towns_error = towns.last_error
         return read
