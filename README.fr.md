@@ -760,17 +760,35 @@ et `/v1/simulate`. Détails, chiffres et ce qui n'est pas vérifié : [`docs/dat
 
 ## Home Assistant
 
-`custom_components/vigie` est une intégration Home Assistant qui lit ces vigilances pour un lieu et donne un capteur
-de niveau maximal, un capteur binaire « vigilance active » et une entité événement (`new`, `upgraded`, `ended`) pour
-déclencher des automatisations. Avec son option « Météo du lieu et carte du tableau de bord » (cochée par défaut), elle
-lit aussi la météo du lieu et donne une entité météo, la pluie dans l'heure, la rafale la plus forte des prochaines heures,
-la prochaine pleine mer et l'écart du jour à la normale du mois ([ADR 0042](docs/decisions/0042-home-assistant-weather-of-the-place-and-card.md), en anglais),
-et une carte de tableau de bord l'accompagne : la météo, les vigilances, la mer et les normales du lieu sur des pages,
-chargée par Home Assistant sans ressource à ajouter. Il lui faut une instance de cette API que Home Assistant peut joindre, et rien d'autre.
-**Pour l'installer : [Installer Vigie dans Home Assistant](docs/install-home-assistant.fr.md)**, cinq étapes avec des captures.
-Options, la règle « inconnu n'est pas aucune », un exemple d'automatisation et les limites :
-[`docs/home-assistant.fr.md`](docs/home-assistant.fr.md). Elle est fournie telle quelle, comme le reste du
-projet, et n'est pas non plus un service d'alerte officiel.
+`custom_components/vigie` est une intégration Home Assistant qui relie Home Assistant à une instance de l'API Vigie
+(l'instance publique `https://vigie.auxfilsdesidees.fr` est pré-remplie, ou votre propre instance) : sans clé d'API,
+sans compte et sans YAML.
+
+| Accueil : jauges, pluie 5 min, 70 h et 14 jours | Mer : vagues, marée et créneaux d'activités | Montagne : neige au sol, haut/bas et avalanches |
+| :---: | :---: | :---: |
+| <img src="docs/images/ha-card-home-fr.png" alt="Carte Vigie pour Home Assistant, page Accueil : horloge, météo, jauges vent, pression, humidité et air, arc solaire, pluie dans l'heure, frises 70 h et 14 jours" width="260"> | <img src="docs/images/ha-card-sea-fr.png" alt="Carte Vigie pour Home Assistant, page Mer : vagues, houle, vent, baïnes, qualité de l'eau, créneaux surf, kite, bateau, pêche à pied et courbe de marée 24 h" width="260"> | <img src="docs/images/ha-card-mountain-fr.png" alt="Carte Vigie pour Home Assistant, page Montagne : isotherme 0°, neige fraîche, neige au sol du pied au sommet, bulletin d'avalanches et courbe 24 h haut/bas" width="260"> |
+
+Ce que l'intégration fournit pour chaque lieu surveillé (une entrée par lieu) :
+
+- **Vigilances officielles et automatisations** : un capteur de niveau maximal (`none`, `yellow`, `orange`, `red`, selon
+  la règle « inconnu n'est pas aucune »), un capteur binaire *vigilance active*, une entité événement (`new`,
+  `upgraded`, `ended`) pour déclencher des automatisations, ainsi que des capteurs au format de l'intégration
+  Météo-France pour les cartes existantes ([ADR 0046](docs/decisions/0046-home-assistant-meteo-france-format-sensors.md), en anglais).
+- **Séismes proches** : un capteur du séisme le plus fort et une entité événement `new_earthquake` (USGS et EMSC),
+  séparés des vigilances météo officielles.
+- **Météo du lieu** (activée par défaut, désactivable) : une entité `weather` et quatre capteurs — pluie dans l'heure
+  (pas de 5 minutes PIAF en France métropolitaine), rafale la plus forte des prochaines heures, prochaine pleine mer et
+  écart du jour à la normale du mois ([ADR 0042](docs/decisions/0042-home-assistant-weather-of-the-place-and-card.md), en anglais).
+- **Carte de tableau de bord embarquée (`vigie-card`)** : livrée avec l'intégration et chargée automatiquement sans
+  ressource manuelle à ajouter ([ADR 0044](docs/decisions/0044-home-assistant-card-as-a-dashboard-resource.md), en anglais).
+  Elle répartit les données du lieu sur des pages navigables (*Accueil*, *Détails*, *Alertes*, *Lieu*, *Mer*, *Carte*,
+  *Montagne*, *Normal ?*). Démo interactive dans le navigateur : **[axellum.github.io/vigie-api](https://axellum.github.io/vigie-api/)**.
+
+**Installation en cinq étapes** (Marketplace Home Assistant 2026.11+, HACS ou manuelle) :
+**[Installer Vigie dans Home Assistant](docs/install-home-assistant.fr.md)** (avec captures). Documentation complète
+(options, entités, exemples d'automatisations, configuration de la carte et limites) :
+[`docs/home-assistant.fr.md`](docs/home-assistant.fr.md). Elle est fournie telle quelle, comme le reste du projet, et
+n'est pas non plus un service d'alerte officiel.
 
 ## Lancer
 

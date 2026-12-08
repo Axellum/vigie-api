@@ -743,16 +743,32 @@ with a message otherwise; the reads always work), and on a public instance they 
 
 ## Home Assistant
 
-`custom_components/vigie` is a Home Assistant integration that reads these warnings for a place and gives a
-maximum-level sensor, a "warning active" binary sensor and an event entity (`new`, `upgraded`, `ended`) to start
-automations. With its option "Weather of the place and dashboard card" (on by default) it also reads the weather of
-the place and gives a weather entity, the rain of the next hour, the strongest gust of the next hours, the next high
-tide and the gap of the day to the normal of the month ([ADR 0042](docs/decisions/0042-home-assistant-weather-of-the-place-and-card.md)), and a dashboard card ships with
-it: the weather, the warnings, the sea and the normals of the place on pages, loaded by Home Assistant with no resource to
-add by hand (ADR 0044). It needs an instance of this API
-that Home Assistant can reach, and nothing else. **To install it: [Install Vigie in Home Assistant](docs/install-home-assistant.md)**,
-five steps with screenshots. Options, the
-rules of "unknown is not none", an automation example and the limits: [`docs/home-assistant.md`](docs/home-assistant.md).
+`custom_components/vigie` is a Home Assistant integration that connects Home Assistant to any Vigie API instance
+(the public instance `https://vigie.auxfilsdesidees.fr` is prefilled, or your own): no API key, no account and no YAML
+needed.
+
+| Home: gauges, 5-min rain, 70 h & 14 days | Sea: waves, tides and activity verdicts | Mountain: snow depth, top/base & avalanches |
+| :---: | :---: | :---: |
+| <img src="docs/images/ha-card-home-en.png" alt="Vigie Home Assistant card, Home page: clock, weather, wind/pressure/humidity/air gauges, solar arc, rain in the next hour, 70-hour and 14-day strips" width="260"> | <img src="docs/images/ha-card-sea-en.png" alt="Vigie Home Assistant card, Sea page: waves, swell, wind, rip currents, water quality, surf/kite/boat/shore fishing verdicts and 24-hour tide curve" width="260"> | <img src="docs/images/ha-card-mountain-en.png" alt="Vigie Home Assistant card, Mountain page: freezing level, fresh snow, snow depth from base to top, avalanche bulletin and 24-hour top/base curve" width="260"> |
+
+What the integration provides for each watched place (one entry per place):
+
+- **Official warnings & automations**: a maximum-level sensor (`none`, `yellow`, `orange`, `red`, following the rule
+  "unknown is not none"), a "warning active" binary sensor, an event entity (`new`, `upgraded`, `ended`) to trigger
+  automations, plus Météo-France-compatible sensors for existing cards ([ADR 0046](docs/decisions/0046-home-assistant-meteo-france-format-sensors.md)).
+- **Nearby earthquakes**: a strongest-earthquake sensor and a `new_earthquake` event entity (USGS and EMSC), kept
+  separate from official weather warnings.
+- **Weather of the place** (on by default, optional): a `weather` entity and four sensors — rain in the next hour
+  (5-minute PIAF steps in metropolitan France), strongest gust of the next hours, next high tide, and gap to the normal
+  of the month ([ADR 0042](docs/decisions/0042-home-assistant-weather-of-the-place-and-card.md)).
+- **Built-in dashboard card (`vigie-card`)**: ships with the integration and loads automatically with no manual
+  dashboard resource to add ([ADR 0044](docs/decisions/0044-home-assistant-card-as-a-dashboard-resource.md)). It
+  organises the place across swipeable pages (*Home*, *Details*, *Alerts*, *Place*, *Sea*, *Map*, *Mountain*, *Normal?*).
+  Try it live in the browser: **[axellum.github.io/vigie-api](https://axellum.github.io/vigie-api/)**.
+
+**Install in five steps** (Home Assistant Marketplace 2026.11+, HACS, or by hand):
+**[Install Vigie in Home Assistant](docs/install-home-assistant.md)** (with screenshots). Full documentation
+(options, entities, automation examples, card configuration and limits): [`docs/home-assistant.md`](docs/home-assistant.md).
 It comes as is, like the rest of the project, and it is not an official warning service either.
 
 ## Run
