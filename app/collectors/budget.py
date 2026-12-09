@@ -171,8 +171,9 @@ QUOTAS: dict[str, Quota] = {
     "geosphere_warnings": Quota("geosphere-warnapi", (Limit(DAY_S, 4000),), "https://github.com/Axellum/vigie-api/blob/main/SOURCES.md"),
     # DMI publishes no number: its fair use asks to avoid "unnecessary polling"
     # (https://www.dmi.dk/friedata/dokumentation/terms-of-use, read 2026-11-30). A ceiling of ours: this API asks three
-    # parameters once every 10 minutes and the list of the stations once a day (433 requests a day), so 600 leaves room.
-    "dmi_stations": Quota("dmi-metobs", (Limit(DAY_S, 600),), "https://github.com/Axellum/vigie-api/blob/main/SOURCES.md"),
+    # parameters once every 10 minutes and the list of the stations once a day (433 requests a day), so 1,000 leaves
+    # room (48% of the 900 effective budget at 90%, avoiding false-positive >75% quota alerts under normal operation).
+    "dmi_stations": Quota("dmi-metobs", (Limit(DAY_S, 1000),), "https://github.com/Axellum/vigie-api/blob/main/SOURCES.md"),
     # FMI's download service: "20000 requests per day" and "600 requests per 5 minutes"
     # (https://en.ilmatieteenlaitos.fi/open-data-manual-fmi-wfs-services, read 2026-11-30). This API asks one request every
     # 10 minutes (144 a day).
