@@ -1239,12 +1239,16 @@ async def get_points_weather(
     ),
     hours: int = Query(default=POINTS_HOURS_DEFAULT, ge=1, le=72, description="Hours of forecast returned for each place, from the current one"),
     days: int = Query(default=POINTS_DAYS_DEFAULT, ge=1, le=14, description="Days of forecast returned for each place, from today"),
+    medium_range: bool = Query(
+        default=False,
+        description="Include 3-hour forecast steps from +72 h to day 7 (+168 h) when available",
+    ),
 ) -> PointsResponse:
     """The weather of several places in one request, for the weather icons of a map (ADR 0047): for each place, the current
     conditions, the rain of the next hour, the hours and the days of `/v1/point` (`compact=false`), read from the same sources and
     caches, so each place agrees with `/v1/point` there. No hazards, marine, air or fires: ask `/v1/point` for the place opened. A
     place whose weather could not be read has `current` null and empty lists."""
-    return await aggregator.build_points_response(_parse_places(at), hours=hours, days=days)
+    return await aggregator.build_points_response(_parse_places(at), hours=hours, days=days, medium_range=medium_range)
 
 
 @app.get("/v1/rain/soon", response_model=RainSoonResponse, tags=["Weather"])

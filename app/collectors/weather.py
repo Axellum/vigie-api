@@ -822,19 +822,33 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
     @staticmethod
     def keep_rain_beyond(hourly: dict[str, Any]) -> dict[str, Any]:
         """The hourly part with its whole hours cut to the past ones, the 72 ahead and the 6 its cache can age
-        (``HOURLY_PAST_HOURS + HOURLY_DETAIL_HOURS`` + 6 from its first hour), and the precipitation of every hour of the answer
-        kept apart as ``rain_hours``: ``(UTC epoch of the hour, mm)``, ``None`` where Open-Meteo gave none; its clouds by level and
-        its radiation as ``sky_hours``: ``(UTC epoch of the hour, low %, mid %, high %, W/m2)``, for ``sky_hourly_of``."""
+        (``HOURLY_PAST_HOURS + HOURLY_DETAIL_HOURS`` + 6 from its first hour), the precipitation of every hour kept apart as
+        ``rain_hours`` (``(UTC epoch of the hour, mm)``), its clouds by level and radiation as ``sky_hours``
+        (``(UTC epoch of the hour, low %, mid %, high %, W/m2)``), and 3-hour medium-range samples beyond +72 h up to
+        day 7 (+168 h, plus the 6-hour cache lifetime) as ``medium_hours``."""
         points = [p for p in hourly.get("hourly_all") or [] if isinstance(p, HourlyWeatherPoint)]
         if not points:
-            return {**hourly, "rain_hours": [], "sky_hours": []}
-        whole = OpenMeteoCollector.HOURLY_PAST_HOURS + OpenMeteoCollector.HOURLY_DETAIL_HOURS + OpenMeteoCollector.HOURLY_TTL_SECONDS // 3600
+            return {**hourly, "rain_hours": [], "sky_hours": [], "medium_hours": []}
+        cache_age_hours = OpenMeteoCollector.HOURLY_TTL_SECONDS // 3600
+        whole = OpenMeteoCollector.HOURLY_PAST_HOURS + OpenMeteoCollector.HOURLY_DETAIL_HOURS + cache_age_hours
         end = points[0].time_utc + whole * 3600
+        ordered = sorted(points, key=lambda p: p.time_utc)
+        if ordered[-1].time_utc - ordered[0].time_utc >= (MAX_FORECAST_DAYS * 24 - 1) * 3600:
+            origin = ordered[-1].time_utc - (MAX_FORECAST_DAYS * 24 - 1) * 3600
+        else:
+            origin = ordered[0].time_utc + OpenMeteoCollector.HOURLY_PAST_HOURS * 3600
+        medium_start = origin + OpenMeteoCollector.HOURLY_DETAIL_HOURS * 3600
+        medium_end = origin + (168 + cache_age_hours) * 3600
         return {
             **hourly,
             "hourly_all": [p for p in points if p.time_utc < end],
             "rain_hours": [(p.time_utc, p.precipitation_mm) for p in points],
             "sky_hours": [(p.time_utc, *_sky_values(p)) for p in points],
+            "medium_hours": [
+                p
+                for p in points
+                if medium_start <= p.time_utc <= medium_end and (p.time_utc // 3600) % 3 == 0
+            ],
         }
 
     @staticmethod

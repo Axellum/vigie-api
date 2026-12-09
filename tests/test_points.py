@@ -131,7 +131,7 @@ def test_the_route_documents_itself_in_openapi(world: World) -> None:
     spec = world.client.get("/openapi.json").json()
     route = spec["paths"]["/v1/points"]["get"]
     assert "Embedded & GPS" in route["tags"]
-    assert {p["name"] for p in route["parameters"]} == {"at", "hours", "days"}
+    assert {p["name"] for p in route["parameters"]} == {"at", "hours", "days", "medium_range"}
 
 
 @pytest.mark.parametrize(
@@ -153,3 +153,98 @@ def test_the_route_documents_itself_in_openapi(world: World) -> None:
 )
 def test_the_route_refuses_what_is_not_1_to_40_positions(world: World, params: list[tuple[str, str]]) -> None:
     assert world.client.get("/v1/points", params=params).status_code == 422
+
+
+async def test_points_medium_range_returns_3h_steps_up_to_168h_without_extra_upstream_calls(
+    sim_clock: SimClock, tmp_path: Path
+) -> None:
+    from tests.test_point_hourly import BASE_UTC, _open_meteo_hourly_payload, _open_meteo_router
+
+    base_daily = _open_meteo_router(_open_meteo_hourly_payload(past_hours=24, forecast_hours=336))
+    # Extend daily payload to 14 days to verify days=14 + medium_range=true together.
+    from tests import samples
+
+    daily_14 = {
+        key: (vals * 3)[:14] if isinstance(vals, list) else vals
+        for key, vals in samples.open_meteo_payload()["daily"].items()
+    }
+    daily_14["time"] = [f"2026-10-{18 + i:02d}" if 18 + i <= 31 else f"2026-11-{18 + i - 31:02d}" for i in range(14)]
+    orig_answer = base_daily.answer
+
+    def answer_14d(request: Any) -> Any:
+        if "daily" in request.url.params:
+            import httpx
+
+            return httpx.Response(200, json={"utc_offset_seconds": 7200, "daily": daily_14})
+        assert orig_answer is not None
+        return orig_answer(request)
+
+    base_daily.answer = answer_14d
+    service = make_service(tmp_path / "medium.db", open_meteo=OpenMeteoCollector(http_client=base_daily.client()))
+
+    default_resp = await service.build_points_response([CHAMONIX], hours=72, days=14)
+    assert len(base_daily.requests) == 3  # now, daily, hourly once
+    assert default_resp.places[0].medium_hourly is None
+    assert len(default_resp.places[0].hourly) == 72
+    assert len(default_resp.places[0].daily) == 14
+
+    medium_resp = await service.build_points_response([CHAMONIX], hours=72, days=14, medium_range=True)
+    assert len(base_daily.requests) == 3  # zero extra upstream calls
+    place = medium_resp.places[0]
+    assert len(place.hourly) == 72
+    assert place.medium_hourly is not None and len(place.medium_hourly) == 32
+    assert all((h.time_utc // 3600) % 3 == 0 for h in place.medium_hourly)
+    assert place.medium_hourly[0].time_utc > place.hourly[-1].time_utc
+    assert place.medium_hourly[-1].time_utc <= BASE_UTC + 168 * 3600
+
+    # Advancing inside the 6-hour hourly TTL still avoids overlap and reaches +168 h from the new now.
+    sim_clock.advance(4 * 3600)
+    aged_resp = await service.build_points_response([CHAMONIX], hours=72, days=14, medium_range=True)
+    assert len(base_daily.with_param("past_hours")) == 1
+    aged_place = aged_resp.places[0]
+    assert aged_place.medium_hourly is not None
+    assert aged_place.medium_hourly[0].time_utc > aged_place.hourly[-1].time_utc
+    assert aged_place.medium_hourly[-1].time_utc <= BASE_UTC + 172 * 3600
+
+
+def test_the_route_medium_range_flag_controls_medium_hourly(
+    world: World, monkeypatch: pytest.MonkeyPatch, sim_clock: SimClock
+) -> None:
+    import httpx
+
+    from tests import samples
+    from tests.test_point_hourly import _open_meteo_hourly_payload, _open_meteo_router
+
+    base_router = _open_meteo_router(_open_meteo_hourly_payload(past_hours=24, forecast_hours=336))
+    daily_14 = {
+        key: (vals * 3)[:14] if isinstance(vals, list) else vals
+        for key, vals in samples.open_meteo_payload()["daily"].items()
+    }
+    daily_14["time"] = [f"2026-10-{18 + i:02d}" if 18 + i <= 31 else f"2026-11-{18 + i - 31:02d}" for i in range(14)]
+    orig_answer = base_router.answer
+
+    def answer_14d(request: Any) -> Any:
+        if "daily" in request.url.params:
+            return httpx.Response(200, json={"utc_offset_seconds": 7200, "daily": daily_14})
+        assert orig_answer is not None
+        return orig_answer(request)
+
+    base_router.answer = answer_14d
+    monkeypatch.setattr(world.aggregator, "open_meteo", OpenMeteoCollector(http_client=base_router.client()))
+
+    without_flag = world.client.get("/v1/points", params=[("at", "40.4168,-3.7038"), ("hours", "72"), ("days", "14")])
+    assert without_flag.status_code == 200
+    assert without_flag.json()["places"][0]["medium_hourly"] is None
+
+    with_flag = world.client.get(
+        "/v1/points",
+        params=[("at", "40.4168,-3.7038"), ("hours", "72"), ("days", "14"), ("medium_range", "true")],
+    )
+    assert with_flag.status_code == 200
+    body = with_flag.json()
+    place = body["places"][0]
+    assert len(place["hourly"]) == 72
+    assert len(place["daily"]) == 14
+    assert place["medium_hourly"] is not None and len(place["medium_hourly"]) == 32
+    assert place["medium_hourly"][0]["time_utc"] > place["hourly"][-1]["time_utc"]
+    assert len(base_router.requests) == 3

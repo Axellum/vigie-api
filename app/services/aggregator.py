@@ -131,6 +131,7 @@ from app.collectors.meteofrance_weather import (
     merge_france_bundle,
     meteo_weather_enabled_from_env,
     with_freezing_level,
+    with_medium_hours,
     with_rain_hours,
     with_sky_hours,
 )
@@ -233,6 +234,7 @@ from app.models.schemas import (
     HazardAlert,
     HazardCategory,
     HistoryResponse,
+    HourlyWeatherPoint,
     MarineConditions,
     MonitoredZoneConfig,
     MonitoredZoneUpsertRequest,
@@ -1524,7 +1526,10 @@ class AggregatorService:
             uv = None
         bundle = merge_france_bundle(france, public_daily, uv, lat, lon, clock.wall())
         hourly_part = public_hourly if isinstance(public_hourly, dict) else None
-        return with_sky_hours(with_rain_hours(with_freezing_level(bundle, hourly_part), hourly_part), hourly_part)
+        return with_medium_hours(
+            with_sky_hours(with_rain_hours(with_freezing_level(bundle, hourly_part), hourly_part), hourly_part),
+            hourly_part,
+        )
 
     async def _overseas_bundle(self, lat: float, lon: float) -> Optional[dict[str, Any]]:
         """The weather of a point of the overseas territories from AROME-OM (``merge_overseas_bundle``); ``None`` when this is not configured,
@@ -1597,12 +1602,13 @@ class AggregatorService:
 
         if not isinstance(point_res, BaseException):
             bundle = point_res
-            if isinstance(hourly_res, dict) and hourly_res.get("hourly_all"):
+            if isinstance(hourly_res, dict) and (hourly_res.get("hourly_all") or hourly_res.get("medium_hours")):
                 bundle = {
                     **bundle,
-                    "hourly_all": hourly_res["hourly_all"],
+                    "hourly_all": hourly_res.get("hourly_all") or [],
                     "rain_hours": hourly_res.get("rain_hours") or [],
                     "sky_hours": hourly_res.get("sky_hours") or [],
+                    "medium_hours": hourly_res.get("medium_hours") or [],
                 }
             if not bundle.get("stale"):
                 self.last_weather_fallback_used = False
@@ -2481,17 +2487,32 @@ class AggregatorService:
             self._with_air_quality(weather_bundle["current"], aqi_status) if weather_bundle else None
         )
         hourly_points = None
+        medium_hourly = None
         pressure_history = None
         air_hourly = None
         rain_hourly = None
         sky_hourly = None
         if not compact:
+            now_wall = int(clock.wall())
             if weather_bundle and weather_bundle.get("hourly_all"):
                 hourly_points, pressure_history = split_hourly_series(
-                    list(weather_bundle["hourly_all"]), reference_utc=int(clock.wall())
+                    list(weather_bundle["hourly_all"]), reference_utc=now_wall
                 )
-            rain_hourly = rain_hourly_of(weather_bundle, int(clock.wall()))
-            sky_hourly = sky_hourly_of(weather_bundle, int(clock.wall()))
+            if device_type == DeviceType.WEB and weather_bundle and weather_bundle.get("medium_hours"):
+                last_hourly_utc = (
+                    hourly_points[-1].time_utc
+                    if hourly_points
+                    else (now_wall + OpenMeteoCollector.HOURLY_DETAIL_HOURS * 3600)
+                )
+                medium_end_utc = now_wall + 168 * 3600
+                medium_by_time = {
+                    p.time_utc: p
+                    for p in weather_bundle["medium_hours"]
+                    if isinstance(p, HourlyWeatherPoint) and last_hourly_utc < p.time_utc <= medium_end_utc
+                }
+                medium_hourly = [medium_by_time[t] for t in sorted(medium_by_time)] or None
+            rain_hourly = rain_hourly_of(weather_bundle, now_wall)
+            sky_hourly = sky_hourly_of(weather_bundle, now_wall)
             if aqi_status is not None:
                 air_hourly = aqi_status.hourly_series
 
@@ -2522,6 +2543,7 @@ class AggregatorService:
             current=current_weather,
             daily=list(weather_bundle.get("daily_10d") or [])[:days_count] if weather_bundle else [],
             hourly=hourly_points,
+            medium_hourly=medium_hourly,
             pressure_history=pressure_history,
             air_hourly=air_hourly,
             rain_nowcast=rain_nowcast,
@@ -2566,6 +2588,7 @@ class AggregatorService:
         places: Sequence[tuple[float, float]],
         hours: int = POINTS_HOURS_DEFAULT,
         days: int = POINTS_DAYS_DEFAULT,
+        medium_range: bool = False,
     ) -> PointsResponse:
         """The weather of several places at once (``/v1/points``, ADR 0047): for each, the weather block of ``/v1/point``
         (``compact=false``), cut to what the weather icons of a map draw.
@@ -2590,6 +2613,7 @@ class AggregatorService:
         readings = await asyncio.gather(*(read(lat, lon) for lat, lon in places))
         out: list[PointsPlace] = []
         credits: list[Optional[str]] = []
+        medium_end_utc = now_s + 168 * 3600
         for (lat, lon), (bundle, fallback_used) in zip(places, readings, strict=True):
             if not bundle:
                 out.append(PointsPlace(lat=round(lat, 4), lon=round(lon, 4)))
@@ -2597,6 +2621,19 @@ class AggregatorService:
             forecast, _ = (
                 split_hourly_series(list(bundle["hourly_all"]), reference_utc=now_s) if bundle.get("hourly_all") else (None, None)
             )
+            hourly_list = [PointsHour.model_construct(**h.model_dump(include=POINTS_HOUR_FIELDS)) for h in (forecast or [])[:hours]]
+            medium_hourly: Optional[list[PointsHour]] = None
+            if medium_range and bundle.get("medium_hours"):
+                last_hourly_utc = hourly_list[-1].time_utc if hourly_list else (now_s + hours * 3600)
+                medium_by_time = {
+                    p.time_utc: p
+                    for p in bundle["medium_hours"]
+                    if isinstance(p, HourlyWeatherPoint) and last_hourly_utc < p.time_utc <= medium_end_utc
+                }
+                medium_hourly = [
+                    PointsHour.model_construct(**medium_by_time[t].model_dump(include=POINTS_HOUR_FIELDS))
+                    for t in sorted(medium_by_time)
+                ] or None
             nowcast = rain_nowcast_of(bundle, {})
             credits.append(bundle.get("attribution"))
             out.append(
@@ -2608,7 +2645,8 @@ class AggregatorService:
                     fallback_used=fallback_used,
                     current=bundle.get("current"),
                     rain_nowcast=nowcast if nowcast.mm_per_step is not None else None,
-                    hourly=[PointsHour.model_construct(**h.model_dump(include=POINTS_HOUR_FIELDS)) for h in (forecast or [])[:hours]],
+                    hourly=hourly_list,
+                    medium_hourly=medium_hourly,
                     daily=list(bundle.get("daily_10d") or [])[:days],
                 )
             )

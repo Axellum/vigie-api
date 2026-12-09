@@ -21,6 +21,7 @@ from app.collectors.meteofrance_weather import (
 from app.collectors.meteofrance_weather import (
     MeteoFranceWeatherCollector,
     merge_france_bundle,
+    with_medium_hours,
     with_rain_hours,
     with_sky_hours,
 )
@@ -269,6 +270,80 @@ def test_keep_rain_beyond_keeps_the_whole_hours_short_and_every_hour_of_rain() -
     assert OpenMeteoCollector.keep_rain_beyond({"utc_offset_s": 0, "hourly_all": []})["rain_hours"] == []
 
 
+def test_keep_rain_beyond_keeps_3h_medium_hours_from_72h_to_168h() -> None:
+    payload = _open_meteo_hourly_payload(past_hours=24, forecast_hours=336)
+    kept = OpenMeteoCollector.keep_rain_beyond(OpenMeteoCollector.parse_hourly(payload))
+    # Existing fields remain untouched.
+    assert len(kept["hourly_all"]) == 24 + 72 + 6
+    assert len(kept["rain_hours"]) == 360
+    assert len(kept["sky_hours"]) == 360
+    medium = kept["medium_hours"]
+    assert medium
+    assert all((p.time_utc // 3600) % 3 == 0 for p in medium)
+    assert medium[0].time_utc >= BASE_UTC + 72 * 3600
+    assert medium[-1].time_utc <= BASE_UTC + (168 + 6) * 3600
+    assert OpenMeteoCollector.keep_rain_beyond({"utc_offset_s": 0, "hourly_all": []})["medium_hours"] == []
+
+    # Missing leading past hours (e.g. skipped all-null rows) must not skip +72h..+77h from medium_hours.
+    missing_past = {
+        "utc_offset_seconds": payload["utc_offset_seconds"],
+        "hourly": {k: v[6:] for k, v in payload["hourly"].items()},
+    }
+    kept_missing = OpenMeteoCollector.keep_rain_beyond(OpenMeteoCollector.parse_hourly(missing_past))
+    assert kept_missing["medium_hours"] == medium
+
+
+def test_with_medium_hours_keeps_arpege_beyond_72h_and_completes_from_open_meteo() -> None:
+    # Météo-France bundle stopping at +71h: Open-Meteo medium_hours completes from +72h on with credit.
+    own_72h = [HourlyWeatherPoint(time_utc=BASE_UTC + h * 3600, temp_c=11.0) for h in range(-24, 72)]
+    bundle = {"attribution": "Météo-France", "hourly_all": own_72h}
+    om_medium = [HourlyWeatherPoint(time_utc=BASE_UTC + h * 3600, temp_c=14.0) for h in range(72, 175) if ((BASE_UTC + h * 3600) // 3600) % 3 == 0]
+    out = with_medium_hours(bundle, {"medium_hours": om_medium})
+    assert out is not None
+    assert out["medium_hours"] == [p for p in om_medium if p.time_utc > BASE_UTC + 71 * 3600]
+    assert credit_text(*OPEN_METEO_WEATHER) in out["attribution"]
+
+    # When ARPEGE reaches +96h, hours +72h..+95h at 3h steps come from ARPEGE first, then Open-Meteo after.
+    own_96h = [HourlyWeatherPoint(time_utc=BASE_UTC + h * 3600, temp_c=9.0) for h in range(-24, 96)]
+    arpege_bundle = {"attribution": "Météo-France", "hourly_all": own_96h}
+    arpege_only = with_medium_hours(arpege_bundle, None)
+    assert arpege_only is not None
+    assert all(p.temp_c == 9.0 and (p.time_utc // 3600) % 3 == 0 for p in arpege_only["medium_hours"])
+    assert arpege_only["medium_hours"][0].time_utc >= BASE_UTC + 72 * 3600
+    assert arpege_only["medium_hours"][-1].time_utc <= BASE_UTC + 95 * 3600
+    assert credit_text(*OPEN_METEO_WEATHER) not in arpege_only["attribution"]
+
+    completed = with_medium_hours(arpege_bundle, {"medium_hours": om_medium})
+    assert completed is not None
+    assert [p for p in completed["medium_hours"] if p.time_utc <= BASE_UTC + 95 * 3600] == arpege_only["medium_hours"]
+    assert all(p.temp_c == 14.0 and p.time_utc > BASE_UTC + 95 * 3600 for p in completed["medium_hours"] if p.time_utc > BASE_UTC + 95 * 3600)
+    assert credit_text(*OPEN_METEO_WEATHER) in completed["attribution"]
+
+    # Nothing after the model hours: bundle returned unchanged without Open-Meteo credit.
+    assert with_medium_hours(bundle, {"medium_hours": [HourlyWeatherPoint(time_utc=BASE_UTC + 3 * 3600, temp_c=14.0)]}) is bundle
+    assert with_medium_hours(bundle, None) is bundle
+    assert with_medium_hours(None, {"medium_hours": om_medium}) is None
+
+
+def test_with_medium_hours_reaches_day_7_when_france_bundle_has_fewer_than_96_points() -> None:
+    om_medium = [
+        HourlyWeatherPoint(time_utc=BASE_UTC + h * 3600, temp_c=14.0)
+        for h in range(51, 175)
+        if ((BASE_UTC + h * 3600) // 3600) % 3 == 0
+    ]
+    # AROME-only 51h horizon with 24 past hours (75 points < 96): must still complete through +168h (day 7).
+    own_51h = [HourlyWeatherPoint(time_utc=BASE_UTC + h * 3600, temp_c=11.0) for h in range(-24, 51)]
+    out_51h = with_medium_hours({"attribution": "Météo-France", "hourly_all": own_51h}, {"medium_hours": om_medium})
+    assert out_51h is not None
+    assert out_51h["medium_hours"][-1].time_utc >= BASE_UTC + 168 * 3600
+
+    # 24 past hours with 1 all-null hour skipped + 72 forecast hours (95 points < 96): must still reach +168h.
+    own_95 = [HourlyWeatherPoint(time_utc=BASE_UTC + h * 3600, temp_c=11.0) for h in range(-24, 72) if h != -20]
+    out_95 = with_medium_hours({"attribution": "Météo-France", "hourly_all": own_95}, {"medium_hours": om_medium})
+    assert out_95 is not None
+    assert out_95["medium_hours"][-1].time_utc >= BASE_UTC + 168 * 3600
+
+
 def test_rain_hourly_of_puts_the_hours_of_hourly_first_then_the_later_ones() -> None:
     own = [HourlyWeatherPoint(time_utc=BASE_UTC + h * 3600, temp_c=10.0, precipitation_mm=1.0) for h in range(-2, 3)]
     later = [(BASE_UTC + h * 3600, 5.0) for h in range(6)] + [(BASE_UTC + 7 * 3600, None), (BASE_UTC + 8 * 3600, 2.0)]
@@ -311,6 +386,14 @@ async def test_rain_hourly_reaches_the_days_of_the_forecast_on_full_points_only(
     assert point.rain_hourly is not None and point.rain_hourly.start_utc == BASE_UTC
     assert len(point.rain_hourly.mm_per_step) == 336
     assert point.rain_hourly.mm_per_step[:7] == [0.4, 0.0, 0.0, 0.0, 0.0, 0.0, 0.4]
+    # Non-France Open-Meteo path exposes medium_hourly only on web + compact=false.
+    assert point.medium_hourly is not None
+    assert all((h.time_utc // 3600) % 3 == 0 for h in point.medium_hourly)
+    assert point.medium_hourly[0].time_utc > point.hourly[-1].time_utc
+    assert point.medium_hourly[-1].time_utc <= BASE_UTC + 168 * 3600
+    assert compact_point.medium_hourly is None
+    generic_point = await service.build_point_response(40.71, -74.01, device_type=DeviceType.GENERIC, compact=False)
+    assert generic_point.medium_hourly is None
 
 
 @pytest.mark.asyncio
@@ -425,6 +508,11 @@ async def test_france_sky_hourly_goes_on_with_open_meteo_after_the_models(sim_cl
     assert sky.cloud_low_pct[:3] == [19, 24, 29]
     assert set(sky.cloud_low_pct[72:]) == {90}
     assert credit_text(*OPEN_METEO_WEATHER) in (point.weather_attribution or "")
+    # Medium-range 3-hour steps beyond +72 h up to +168 h are populated on web + compact=false.
+    assert point.medium_hourly is not None and len(point.medium_hourly) == 32
+    assert all((h.time_utc // 3600) % 3 == 0 for h in point.medium_hourly)
+    assert point.medium_hourly[0].time_utc > point.hourly[-1].time_utc
+    assert point.medium_hourly[-1].time_utc <= BASE_UTC + 168 * 3600
 
 
 # ============================================================================
