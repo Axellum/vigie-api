@@ -835,6 +835,11 @@ class PointResponse(BaseModel):
         "Populated only when `compact=false` (omitted as null in the 16 KiB compact profile) and when the weather "
         "provider supplied hourly data; every field a provider did not supply stays null",
     )
+    medium_hourly: Optional[list[HourlyWeatherPoint]] = Field(
+        default=None,
+        description="3-hour weather forecast steps beyond +72 h up to day 7 (+168 h). Populated only when `compact=false` "
+        "and `device_type=web` when available; null otherwise",
+    )
     pressure_history: Optional[list[PressureHistoryPoint]] = Field(
         default=None,
         description="Hourly mean sea-level pressure over the past 24 hours before the current hour (hPa), for barometer "
@@ -959,6 +964,10 @@ class PointsPlace(BaseModel):
         description="The rain of the next hour, as `rain_nowcast` of `/v1/point` without its radar fields; null when unknown",
     )
     hourly: list[PointsHour] = Field(default_factory=list, description="The hours from the current one on (`hours` of them at most)")
+    medium_hourly: Optional[list[PointsHour]] = Field(
+        default=None,
+        description="3-hour forecast steps from +72 h to day 7 (+168 h) when `medium_range=true` and available; null otherwise",
+    )
     daily: list[DailyForecast] = Field(default_factory=list, description="The days from today on (`days` of them at most)")
 
 

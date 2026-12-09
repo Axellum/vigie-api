@@ -325,3 +325,69 @@ def with_freezing_level(bundle: Optional[dict[str, Any]], public_hourly: Optiona
         "attribution": merge_credits(bundle.get("attribution"), credit_text(*OPEN_METEO_WEATHER)),
     }
 
+
+def with_medium_hours(
+    bundle: Optional[dict[str, Any]], public_hourly: Optional[Mapping[str, Any]]
+) -> Optional[dict[str, Any]]:
+    """``bundle`` with 3-hour medium-range points beyond +72 h up to +168 h (J+7): any ARPEGE hours of the
+    Météo-France models beyond +72 h at 3-hour intervals first, then Open-Meteo's ``medium_hours`` after the last
+    model hour (merging Open-Meteo's credit only when Open-Meteo adds hours)."""
+    if bundle is None:
+        return None
+    own_points = sorted(
+        (point for point in bundle.get("hourly_all") or [] if isinstance(point, HourlyWeatherPoint)),
+        key=lambda point: point.time_utc,
+    )
+    existing_medium = [
+        point
+        for point in bundle.get("medium_hours") or []
+        if isinstance(point, HourlyWeatherPoint) and (point.time_utc // 3600) % 3 == 0
+    ]
+    arpege_medium = list(existing_medium)
+    if own_points and (own_points[-1].time_utc - own_points[0].time_utc) >= (
+        HOURLY_PAST_HOURS + HOURLY_FORECAST_HOURS
+    ) * 3600:
+        arpege_start = own_points[0].time_utc + (HOURLY_PAST_HOURS + HOURLY_FORECAST_HOURS) * 3600
+        seen = {point.time_utc for point in arpege_medium}
+        for point in own_points:
+            if (
+                point.time_utc >= arpege_start
+                and (point.time_utc // 3600) % 3 == 0
+                and point.time_utc not in seen
+            ):
+                arpege_medium.append(point)
+                seen.add(point.time_utc)
+    horizon_end: Optional[int] = None
+    if own_points:
+        # Derive the +168 h (+ 6 h cache TTL) ceiling without assuming len(own_points) >= 96:
+        # leading past hours may be missing or the model horizon may be shorter than 72 h (e.g. AROME 51 h).
+        horizon_base = max(
+            own_points[0].time_utc + HOURLY_PAST_HOURS * 3600,
+            own_points[-1].time_utc - HOURLY_FORECAST_HOURS * 3600,
+        )
+        horizon_end = horizon_base + 168 * 3600 + OpenMeteoCollector.HOURLY_TTL_SECONDS
+    last = max(
+        [point.time_utc for point in own_points] + [point.time_utc for point in arpege_medium],
+        default=None,
+    )
+    later: list[HourlyWeatherPoint] = []
+    if public_hourly:
+        later = [
+            point
+            for point in public_hourly.get("medium_hours") or []
+            if isinstance(point, HourlyWeatherPoint)
+            and (point.time_utc // 3600) % 3 == 0
+            and (last is None or point.time_utc > last)
+            and (horizon_end is None or point.time_utc <= horizon_end)
+        ]
+    if not later:
+        if not arpege_medium or arpege_medium == existing_medium:
+            return bundle
+        return {**bundle, "medium_hours": sorted(arpege_medium, key=lambda point: point.time_utc)}
+    combined = sorted(arpege_medium + later, key=lambda point: point.time_utc)
+    return {
+        **bundle,
+        "medium_hours": combined,
+        "attribution": merge_credits(bundle.get("attribution"), credit_text(*OPEN_METEO_WEATHER)),
+    }
+
