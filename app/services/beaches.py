@@ -23,8 +23,10 @@ from shapely.geometry.base import BaseGeometry
 from shapely.ops import nearest_points
 from shapely.prepared import PreparedGeometry, prep
 
+from app import clock
 from app.attribution import credit_text
-from app.models.beaches import Beach, BeachList, SkiArea, SkiAreaList
+from app.etag import etag_of
+from app.models.beaches import Beach, BeachFlag, BeachList, SkiArea, SkiAreaList
 from app.services.geodesy import haversine_km
 from app.services.sea_places import fold
 
@@ -44,6 +46,13 @@ BEACHES_NOTE = (
     "OpenStreetMap's alone."
 )
 BEACHES_DERIVED = ["id", "water", "distance_km", "country", "merge of the IGN's beaches and those of OpenStreetMap"]
+BEACH_MAP_FIELDS = ("id", "name", "lat", "lon", "water", "country", "flag")
+BEACH_MAP_NOTE = (
+    "A catalogue of beaches for a map, not a forecast and not a statement that a beach is monitored, open or safe today. `water` says "
+    "whether the beach is by the sea or on a lake or a river, as worked out by Vigie from a coastline: the IGN's land and sea limit in "
+    "France, OpenStreetMap's coastline elsewhere. `flag` is always null today (no official surveillance feed). Outside France the "
+    "beaches are OpenStreetMap's alone."
+)
 SKI_LICENCE = "ODbL-1.0 (OpenStreetMap), Licence Ouverte 2.0 (IGN, BD TOPO and RGE ALTI), Copernicus DEM GLO-90 licence (heights outside France)"
 SKI_NOTE = (
     "A catalogue of ski areas, not a statement that an area is open or has snow. The lifts are those in service whose middle is "
@@ -253,3 +262,27 @@ def search_ski_areas(
         licence=SKI_LICENCE,
         attribution=_ski_credit(),
     )
+
+
+@lru_cache(maxsize=1)
+def beach_map_answer() -> tuple[bytes, str]:
+    """Pre-serialized UTF-8 JSON payload and entity tag for ``GET /v1/beaches/map``."""
+    catalog = _beach_catalog()
+    flag: Optional[BeachFlag] = None  # no official beach surveillance feed yet: never fabricated
+    rows = [
+        [entry.beach.id, entry.beach.name, entry.beach.lat, entry.beach.lon, entry.beach.water, entry.beach.country, flag]
+        for entry in catalog.entries
+    ]
+    payload = {
+        "status": "ok",
+        "generated_utc": int(clock.wall()),
+        "osm_data_utc": catalog.osm_data_utc,
+        "ign_read_utc": catalog.ign_read_utc,
+        "count": len(rows),
+        "fields": list(BEACH_MAP_FIELDS),
+        "beaches": rows,
+        "attribution": _credit(),
+        "note": BEACH_MAP_NOTE,
+    }
+    body = json.dumps(payload, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode("utf-8")
+    return body, etag_of(body)

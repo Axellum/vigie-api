@@ -69,8 +69,10 @@ Endpoints:
 - ``GET    /v1/sea/places``        : The ports, slipways, anchorages, dive sites and bathing sites of the French coast (OpenStreetMap, Sandre, QSB).
 - ``GET    /v1/sea/places/{id}``   : One of them.
 - ``GET    /v1/beaches``           : The named beaches of France, overseas included (IGN BD TOPO, OpenStreetMap), and of sixteen other countries of Europe and North America (OpenStreetMap), by the sea or inland, near a point.
+- ``GET    /v1/beaches/map``       : Every beach of that catalogue in one compact positional-array answer, with `ETag` and `304 Not Modified` support.
 - ``GET    /v1/ski/areas``         : The named ski areas of France and of sixteen other countries of Europe and North America (OpenStreetMap) with their lifts and their lowest and highest points.
 - ``GET    /v1/ski/snowfall``      : The snowfall forecast of the next 24 and 48 hours at the top of every ski area, in one answer (ADR 0074).
+- ``GET    /v1/ski/snow-summary``  : Precomputed snow model summary (massif depths, snowline, fill ratio) and cached snowfall for every ski area, with `ETag` and `304 Not Modified` support.
 - ``GET    /v1/activities/{id}``   : A verdict hour by hour for surf, kite, boat and shore fishing at a spot, with the tide and the
                                      coastal warnings (ADR 0016); every verdict is a rule of Vigie, written in the answer.
 - ``GET    /v1/activities/overview``: Every spot's four activities in short (best verdict of the next 24 hours, why, best slot, now),
@@ -165,7 +167,7 @@ from app.metrics import (
 )
 from app.models.activities import ActivitiesForecast, ActivitiesOverview, BoatCategory
 from app.models.avalanches import AvalancheResponse
-from app.models.beaches import BeachList, SkiAreaList
+from app.models.beaches import BeachList, BeachMapResponse, SkiAreaList
 from app.models.buoys import SpotBuoyReading, SpotBuoys
 from app.models.catnat import CatNatHazardType, CatNatHistoryResponse
 from app.models.climate import ClimateNormalsResponse
@@ -219,6 +221,7 @@ from app.models.schemas import (
 from app.models.sea_buoys import SeaBuoys
 from app.models.sea_level import SeaLevelMap
 from app.models.sea_places import PlaceAnswer, PlaceList, PlaceType
+from app.models.ski_snow_summary import SkiSnowSummaryResponse
 from app.models.ski_snowfall import SkiSnowfallResponse
 from app.models.sky import AuroraOvalCollection, AuroraResponse, EclipseDetail, EclipseList, EclipseMapCollection
 from app.models.snow import SnowDepthResponse
@@ -257,6 +260,7 @@ from app.services import (
     sea_buoys,
     sea_level,
     sea_places,
+    ski_snow_summary,
     ski_snowfall,
     station_wind,
     stations,
@@ -2121,6 +2125,24 @@ async def get_beaches(
 
 
 @app.get(
+    "/v1/beaches/map",
+    response_model=BeachMapResponse,
+    tags=["Sea"],
+    responses=NOT_MODIFIED,
+    description=(
+        "Every beach of the catalogue (`GET /v1/beaches`) in one compact positional-array answer for a map (`fields`: `id`, `name`, `lat`, "
+        "`lon`, `water`, `country`, `flag`). `flag` (`green`, `yellow`, `red`, `purple`, or `null` when unknown) is always `null` today "
+        "(no official surveillance feed is read yet). Pre-serialized with `ETag` and `304 Not Modified` support. No request to any source "
+        "is made when you ask."
+    ),
+)
+async def get_beaches_map(request: Request) -> Response:
+    """Every beach of the catalogue in one compact positional-array answer."""
+    body, etag = await clock.run_blocking(beaches.beach_map_answer)
+    return ready_response(request, body, etag, PLACES_CACHE)
+
+
+@app.get(
     "/v1/ski/areas",
     response_model=SkiAreaList,
     tags=["Weather"],
@@ -2174,6 +2196,27 @@ async def get_ski_snowfall(request: Request) -> Response:
     if etag_matches(request.headers.get("if-none-match"), etag):
         return Response(status_code=304, headers=headers)
     return Response(content=body, media_type="application/json", headers=headers)
+
+
+@app.get(
+    "/v1/ski/snow-summary",
+    response_model=SkiSnowSummaryResponse,
+    tags=["Weather"],
+    responses=NOT_MODIFIED,
+    description=(
+        "A snow summary for every ski area of `GET /v1/ski/areas`: its massif of Météo-France's avalanche bulletins (matched offline), "
+        "the snow depth on flat ground at `foot_m` and `top_m`, the lowest modelled snowy level (`snowline_m`) and the vertical snow-cover "
+        "ratio (`snow_fill_ratio`) from Météo-France's snow model (`GET /v1/snow/depth`), plus the latest cached 24 h and 48 h snowfall "
+        "forecast (`GET /v1/ski/snowfall`) when already ready. Areas outside the 35 French massifs carry `snow_model_status: "
+        "\"outside_coverage\"` and `null` ground snow fields; areas inside whose model data or lift altitudes are missing or out of bounds "
+        "carry `\"unavailable\"` and `null`. Pre-serialized with `ETag` and `304 Not Modified` support. **Not for safety.**"
+    ),
+)
+async def get_ski_snow_summary(request: Request) -> Response:
+    """Snow depth summary and snowline fill ratio for every ski area."""
+    snowfall_service = await clock.run_blocking(ski_snowfall.shared, aggregator.open_meteo.grid_deg)
+    body, etag = await ski_snow_summary.answer(aggregator.meteofrance_snow_model, snowfall_service)
+    return ready_response(request, body, etag, ski_snow_summary.CACHE_CONTROL)
 
 
 SEA_BUOYS_CACHE = "public, max-age=600"  # hourly records, read every 30 minutes

@@ -51,6 +51,29 @@ class BeachList(BaseModel):
     attribution: str
 
 
+BeachFlag = Literal["green", "yellow", "red", "purple"]
+BeachMapRow = tuple[str, str, float, float, Literal["sea", "inland"], str, Optional[BeachFlag]]
+
+
+class BeachMapResponse(BaseModel):
+    """Every beach of the catalogue in a compact positional-array answer (``GET /v1/beaches/map``)."""
+
+    status: Literal["ok"] = Field(description="Always `ok`: the catalogue is bundled with the API")
+    generated_utc: int = Field(description="When the map answer was built (Unix seconds)")
+    osm_data_utc: str = Field(
+        description="the date of the OpenStreetMap data the files were built from (UTC): the oldest, when France's and the other "
+        "countries' were taken on different days"
+    )
+    ign_read_utc: str = Field(description="when the BD TOPO of the IGN was read to build the file of France (UTC)")
+    count: int = Field(description="The number of beaches (rows)")
+    fields: list[str] = Field(description="The columns of each row: id, name, lat, lon, water, country, flag")
+    beaches: list[BeachMapRow] = Field(
+        description="One row per beach in catalogue order (`id`, `name`, `lat`, `lon`, `water`, `country`, `flag`); `flag` is always `null` today"
+    )
+    attribution: str
+    note: str
+
+
 class LiftKinds(BaseModel):
     drag: int = Field(description="drag lifts")
     chair: int = Field(description="chairlifts")

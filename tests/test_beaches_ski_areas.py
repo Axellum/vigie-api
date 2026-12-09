@@ -236,6 +236,43 @@ def test_a_wrong_water_is_a_422(client: TestClient) -> None:
 def test_the_routes_are_in_the_api_description(client: TestClient) -> None:
     paths = client.get("/openapi.json").json()["paths"]
     assert paths["/v1/beaches"]["get"]["tags"] == ["Sea"] and paths["/v1/ski/areas"]["get"]["tags"] == ["Weather"]
+    assert paths["/v1/beaches/map"]["get"]["tags"] == ["Sea"]
+    assert "304" in paths["/v1/beaches/map"]["get"]["responses"]
+
+
+def test_the_beach_map_route_serves_all_beaches_as_positional_rows_with_etag_and_304(client: TestClient) -> None:
+    response = client.get("/v1/beaches/map")
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "public, max-age=86400"
+    etag = response.headers["etag"]
+    assert etag.startswith('"')
+
+    body = response.json()
+    assert body["status"] == "ok"
+    assert isinstance(body["generated_utc"], int)
+    assert body["osm_data_utc"].startswith("2026-") and body["ign_read_utc"].startswith("2026-")
+    assert body["fields"] == ["id", "name", "lat", "lon", "water", "country", "flag"]
+    expected_count = len(beaches.beach_entries())
+    assert body["count"] == len(body["beaches"]) == expected_count > 20_000
+    assert CREDITS["ign_bdtopo"].text in body["attribution"]
+    assert CREDITS["osm_beaches_ski"].text in body["attribution"]
+    assert "not a forecast" in body["note"] and "always null today" in body["note"]
+
+    for row in body["beaches"][:200]:
+        assert len(row) == 7
+        assert isinstance(row[0], str) and row[0].startswith("beach-")
+        assert isinstance(row[1], str) and row[1]
+        assert isinstance(row[2], (int, float)) and isinstance(row[3], (int, float))
+        assert row[4] in {"sea", "inland"}
+        assert isinstance(row[5], str) and len(row[5]) == 2
+    assert all(row[6] is None for row in body["beaches"])
+
+    not_modified = client.get("/v1/beaches/map", headers={"If-None-Match": etag})
+    assert not_modified.status_code == 304 and not_modified.content == b""
+
+    cached_body, cached_etag = beaches.beach_map_answer()
+    again_body, again_etag = beaches.beach_map_answer()
+    assert cached_body is again_body and cached_etag == again_etag == etag
 
 
 # ------------------------------------------------------------------------------------------------------------ outside France
