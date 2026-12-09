@@ -67,6 +67,9 @@ HOURLY_VARIABLES = (
 )
 HOURLY_FORECAST_HOURS = 72
 HOURLY_PAST_HOURS = 24
+# One hour more is asked than is kept: the precipitation, the gust, the radiation and the weather code of the last hour kept are
+# given at the next time (``PRECEDING_HOUR_VARIABLES``, ADR 0080). The extra hour gives no point of its own.
+HOURLY_ASKED_HOURS = HOURLY_FORECAST_HOURS + 1
 
 
 def meteo_weather_enabled_from_env(env: Optional[Mapping[str, str]] = None) -> bool:
@@ -113,7 +116,7 @@ class MeteoFranceWeatherCollector(BaseCollector[dict[str, Any]]):
             params["daily"] = DAILY_VARIABLES
             params["forecast_days"] = str(MAX_FORECAST_DAYS)
             params["hourly"] = HOURLY_VARIABLES
-            params["forecast_hours"] = str(HOURLY_FORECAST_HOURS)
+            params["forecast_hours"] = str(HOURLY_ASKED_HOURS)
             params["past_hours"] = str(HOURLY_PAST_HOURS)
         else:
             params["current"] = CURRENT_VARIABLES
@@ -178,7 +181,7 @@ class MeteoFranceWeatherCollector(BaseCollector[dict[str, Any]]):
             days = [day for day in parsed["daily_10d"] if day.tmax is not None and day.tmin is not None]
             if not days:
                 raise ValueError("gateway answer has no complete day")
-            hourly_parsed = OpenMeteoCollector.parse_hourly(payload)
+            hourly_parsed = OpenMeteoCollector.parse_hourly(payload, extra_hour=True)
             return {
                 "utc_offset_s": parsed["utc_offset_s"],
                 "daily_10d": days,

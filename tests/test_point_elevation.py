@@ -14,7 +14,7 @@ import pytest
 from app.attribution import credit_text
 from app.collectors.grid import elevation_key
 from app.collectors.meteofrance_overseas import MeteoFranceOverseasCollector
-from app.collectors.meteofrance_weather import MeteoFranceWeatherCollector, with_freezing_level
+from app.collectors.meteofrance_weather import HOURLY_ASKED_HOURS, MeteoFranceWeatherCollector, with_freezing_level
 from app.collectors.weather import MetNorwayCollector, OpenMeteoCollector
 from app.models.schemas import DeviceType, HourlyWeatherPoint
 from tests import samples
@@ -149,7 +149,8 @@ async def test_a_world_point_at_an_elevation_asks_every_part_there_and_says_so(s
 async def test_a_point_in_france_at_an_elevation_asks_the_gateway_there_and_takes_the_iso_0_of_open_meteo(
     sim_clock: SimClock, tmp_path: Path
 ) -> None:
-    mf_hourly = _open_meteo_hourly_payload(past_hours=24, forecast_hours=72, offset_s=3600, include_uv_and_prob=False)
+    # The gateway answers the hours it is asked: 72 and one more for the rain of the 72nd (ADR 0080).
+    mf_hourly = _open_meteo_hourly_payload(past_hours=24, forecast_hours=HOURLY_ASKED_HOURS, offset_s=3600, include_uv_and_prob=False)
     daily_with_hourly = {**gateway_daily(), "hourly": mf_hourly["hourly"]}
 
     def gw_answer(request: httpx.Request) -> httpx.Response:

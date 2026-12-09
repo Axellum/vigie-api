@@ -16,6 +16,9 @@ import pytest
 from app.attribution import OPEN_METEO_WEATHER, credit_text
 from app.collectors.flood_air import AIR_HOURLY_VARIABLES, OpenMeteoAirQualityCollector
 from app.collectors.meteofrance_weather import (
+    HOURLY_ASKED_HOURS as MF_ASKED_HOURS,
+)
+from app.collectors.meteofrance_weather import (
     HOURLY_VARIABLES as MF_HOURLY_VARIABLES,
 )
 from app.collectors.meteofrance_weather import (
@@ -265,8 +268,11 @@ def test_keep_rain_beyond_keeps_the_whole_hours_short_and_every_hour_of_rain() -
     assert len(kept["hourly_all"]) == 24 + 72 + 6
     assert kept["hourly_all"][-1].time_utc == BASE_UTC + 77 * 3600
     assert len(kept["rain_hours"]) == 360
-    assert kept["rain_hours"][24] == (BASE_UTC, 0.4)
-    assert kept["rain_hours"][-1][0] == BASE_UTC + 335 * 3600
+    # The payload's 0.4 mm labelled BASE_UTC by Open-Meteo is the hour that ends then: the hour that starts an hour before.
+    assert kept["rain_hours"][23] == (BASE_UTC - 3600, 0.4)
+    assert kept["rain_hours"][24] == (BASE_UTC, 0.0)
+    # The last time of the answer gives only the hour before it: the hour that starts then is unknown, never 0.
+    assert kept["rain_hours"][-1] == (BASE_UTC + 335 * 3600, None)
     assert OpenMeteoCollector.keep_rain_beyond({"utc_offset_s": 0, "hourly_all": []})["rain_hours"] == []
 
 
@@ -384,8 +390,10 @@ async def test_rain_hourly_reaches_the_days_of_the_forecast_on_full_points_only(
     point = await service.build_point_response(40.71, -74.01, device_type=DeviceType.WEB, compact=False)
     assert point.hourly is not None and len(point.hourly) == 72
     assert point.rain_hourly is not None and point.rain_hourly.start_utc == BASE_UTC
-    assert len(point.rain_hourly.mm_per_step) == 336
-    assert point.rain_hourly.mm_per_step[:7] == [0.4, 0.0, 0.0, 0.0, 0.0, 0.0, 0.4]
+    # 335 hours: the last time of the answer (BASE_UTC + 335 h) gives only the rain of the hour before it.
+    assert len(point.rain_hourly.mm_per_step) == 335
+    # The payload has 0.4 mm at the times BASE_UTC + 6k h, each the hour that ends then: the hours that start 5, 11... h on.
+    assert point.rain_hourly.mm_per_step[:12] == [0.0, 0.0, 0.0, 0.0, 0.0, 0.4, 0.0, 0.0, 0.0, 0.0, 0.0, 0.4]
     # Non-France Open-Meteo path exposes medium_hourly only on web + compact=false.
     assert point.medium_hourly is not None
     assert all((h.time_utc // 3600) % 3 == 0 for h in point.medium_hourly)
@@ -398,7 +406,7 @@ async def test_rain_hourly_reaches_the_days_of_the_forecast_on_full_points_only(
 
 @pytest.mark.asyncio
 async def test_france_rain_hourly_goes_on_with_open_meteo_after_the_models(sim_clock: SimClock, tmp_path: Path) -> None:
-    mf_hourly = _open_meteo_hourly_payload(base_utc=BASE_UTC, past_hours=24, forecast_hours=72, offset_s=3600, include_uv_and_prob=False)
+    mf_hourly = _open_meteo_hourly_payload(base_utc=BASE_UTC, past_hours=24, forecast_hours=MF_ASKED_HOURS, offset_s=3600, include_uv_and_prob=False)
     daily_with_hourly = {**gateway_daily(), "hourly": mf_hourly["hourly"]}
 
     def gw_answer(request: httpx.Request) -> httpx.Response:
@@ -414,9 +422,11 @@ async def test_france_rain_hourly_goes_on_with_open_meteo_after_the_models(sim_c
     point = await service.build_point_response(*VANNES, device_type=DeviceType.WEB, compact=False)
     assert point.weather_provider == "Météo-France (AROME, ARPEGE)"
     rain = point.rain_hourly
-    assert rain is not None and rain.start_utc == BASE_UTC and len(rain.mm_per_step) == 336
-    # The 72 hours of the models (0.4 mm every 6 hours) first, then Open-Meteo's (1.5 mm) for the later ones.
-    assert rain.mm_per_step[0] == 0.4 and rain.mm_per_step[71] == 0.0
+    # 335 hours: Open-Meteo's last time gives only the hour before it.
+    assert rain is not None and rain.start_utc == BASE_UTC and len(rain.mm_per_step) == 335
+    # The 72 hours of the models first (0.4 mm at the times BASE_UTC + 6k h, each the hour that ends then: the hours that start
+    # 5, 11... 71 h on; the 72nd keeps its rain thanks to the extra hour asked), then Open-Meteo's (1.5 mm) for the later ones.
+    assert rain.mm_per_step[0] == 0.0 and rain.mm_per_step[5] == 0.4 and rain.mm_per_step[71] == 0.4
     assert set(rain.mm_per_step[72:]) == {1.5}
 
 
@@ -434,7 +444,9 @@ def test_keep_rain_beyond_keeps_the_sky_of_every_hour() -> None:
     assert OpenMeteoCollector.keep_rain_beyond({"utc_offset_s": 0, "hourly_all": []})["sky_hours"] == []
 
 
-def test_sky_hourly_of_takes_the_radiation_of_the_hour_that_ends_each_step() -> None:
+def test_sky_hourly_of_takes_the_radiation_of_each_step_as_it_is() -> None:
+    # The hours of ``hourly_all`` and ``sky_hours`` already start at their time (the parser read Open-Meteo's radiation one hour
+    # later, ADR 0080): nothing is shifted here any more.
     own = [
         HourlyWeatherPoint(time_utc=BASE_UTC + h * 3600, cloud_low_pct=10, cloud_mid_pct=20, cloud_high_pct=30, shortwave_wm2=100.0 * max(h, 0))
         for h in range(-2, 3)
@@ -447,8 +459,8 @@ def test_sky_hourly_of_takes_the_radiation_of_the_hour_that_ends_each_step() -> 
     # The clouds of ``hourly`` where they are, Open-Meteo's after the last of them; a value nobody gives is null.
     assert sky.cloud_low_pct == [10, 10, 10, 50, 50, 50, None, None, 1]
     assert sky.cloud_high_pct == [30, 30, 30, 70, 70, 70, None, None, 3]
-    # The radiation of a step is the value one hour later (Open-Meteo gives the mean of the hour before), rounded to the W/m2.
-    assert sky.shortwave_wm2 == [100, 200, 500, 500, 500, None, None, 5, None]
+    # The radiation of a step is its own, rounded to the W/m2.
+    assert sky.shortwave_wm2 == [0, 100, 200, 500, 500, 500, None, None, 5]
 
 
 def test_sky_hourly_of_stops_at_the_days_of_the_forecast_and_needs_a_value() -> None:
@@ -487,7 +499,7 @@ async def test_sky_hourly_reaches_the_days_of_the_forecast_on_full_points_only(s
 
 @pytest.mark.asyncio
 async def test_france_sky_hourly_goes_on_with_open_meteo_after_the_models(sim_clock: SimClock, tmp_path: Path) -> None:
-    mf_hourly = _open_meteo_hourly_payload(base_utc=BASE_UTC, past_hours=24, forecast_hours=72, offset_s=3600, include_uv_and_prob=False)
+    mf_hourly = _open_meteo_hourly_payload(base_utc=BASE_UTC, past_hours=24, forecast_hours=MF_ASKED_HOURS, offset_s=3600, include_uv_and_prob=False)
     daily_with_hourly = {**gateway_daily(), "hourly": mf_hourly["hourly"]}
 
     def gw_answer(request: httpx.Request) -> httpx.Response:
@@ -524,7 +536,7 @@ async def test_france_sky_hourly_goes_on_with_open_meteo_after_the_models(sim_cl
 async def test_france_gateway_populates_hourly_and_pressure_history_without_fabricating_uv_or_prob(
     sim_clock: SimClock, tmp_path: Path
 ) -> None:
-    mf_hourly = _open_meteo_hourly_payload(base_utc=BASE_UTC, past_hours=24, forecast_hours=72, offset_s=3600, include_uv_and_prob=False)
+    mf_hourly = _open_meteo_hourly_payload(base_utc=BASE_UTC, past_hours=24, forecast_hours=MF_ASKED_HOURS, offset_s=3600, include_uv_and_prob=False)
     daily_with_hourly = {**gateway_daily(), "hourly": mf_hourly["hourly"]}
 
     def gw_answer(request: httpx.Request) -> httpx.Response:
@@ -554,7 +566,8 @@ async def test_france_gateway_populates_hourly_and_pressure_history_without_fabr
     assert all(h.freezing_level_m is None for h in point.hourly)
     daily_req = next(r for r in gateway.requests if "daily" in r.url.params)
     assert daily_req.url.params["hourly"] == MF_HOURLY_VARIABLES
-    assert daily_req.url.params["forecast_hours"] == "72"
+    # One hour more than the 72 kept: the last one gives the rain of the hour before it (ADR 0080).
+    assert daily_req.url.params["forecast_hours"] == "73"
     assert daily_req.url.params["past_hours"] == "24"
     assert "uv_index" not in daily_req.url.params["hourly"] and "probability" not in daily_req.url.params["hourly"]
 

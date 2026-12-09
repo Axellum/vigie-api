@@ -182,8 +182,8 @@ def current_weather(raw: OverseasRaw, now_s: float) -> Optional[CurrentWeather]:
 def daily_forecasts(raw: OverseasRaw) -> list[DailyForecast]:
     """The local days whose 24 hours are all in the series: minimum and maximum temperature, rain total, maximum wind and the most severe
     weather code of the hours. The rain probability and the UV maximum are not the model's (``None``: the caller completes them)."""
-    # A step is the hour that ENDS at its time (the rain and the gust are those of that hour): it belongs to the local day of its middle, so a
-    # day is the steps from 01:00 to 24:00 (00:00 of the next day).
+    # A step of the gateway is the hour that ENDS at its time (the rain and the gust are those of that hour; ``hourly_points`` relabels them
+    # by the start of the hour): it belongs to the local day of its middle, so a day is the steps from 01:00 to 24:00 (00:00 of the next day).
     shift = timedelta(seconds=raw.utc_offset_s - 1800)
     days: dict[str, list[OverseasHour]] = {}
     for hour in raw.hours:
@@ -239,20 +239,6 @@ def merge_overseas_bundle(raw: OverseasRaw, public_daily: Optional[Mapping[str, 
     credits = [credit_text(PROVIDER_ID)]
     if public_daily is not None:
         credits.append(credit_text(*OPEN_METEO_WEATHER))
-    hourly_all = [
-        HourlyWeatherPoint(
-            time_utc=h.time_utc,
-            temp_c=_round(h.temp_c),
-            precipitation_mm=_round(h.rain_mm, 2),
-            wind_kmh=_round(h.wind_kmh),
-            wind_gust_kmh=_round(h.gust_kmh),
-            wind_deg=None if h.wind_deg is None else int(round(h.wind_deg)) % 360,
-            cloud_cover_pct=None if h.cloud_pct is None else int(round(h.cloud_pct)),
-            pressure_hpa=_round(h.pressure_hpa),
-            weather_code=weather_code(h.rain_mm, h.cloud_pct),
-        )
-        for h in raw.hours
-    ]
     return {
         "provider_name": PROVIDER_NAME,
         "attribution": merge_credits(*credits),
@@ -262,8 +248,36 @@ def merge_overseas_bundle(raw: OverseasRaw, public_daily: Optional[Mapping[str, 
         "rain_next_60m_start_utc": None,
         "daily_10d": [days[date] for date in sorted(days)],
         "hourly_cloud_cover": list((public_daily or {}).get("hourly_cloud_cover", [])),
-        "hourly_all": hourly_all,
+        "hourly_all": hourly_points(raw),
     }
+
+
+def hourly_points(raw: OverseasRaw) -> list[HourlyWeatherPoint]:
+    """The hours of the series, each the hour that STARTS at its time (``HourlyWeatherPoint``, ADR 0080).
+
+    A step of the gateway is an instant for the temperature, the wind, its direction, the pressure and the cloud cover, but the
+    hour that ENDS at its time for the rain and the gust (``precip_mm``, "Pluie de l'heure qui finit à `time`", and ``gust_kmh``,
+    "Rafale maximale de l'heure qui finit à `time`", in the gateway's ``OverseasStep``). So the hour that starts at a step takes
+    the instants of that step and the rain, the gust and the weather code (ours, from that rain and the cloud cover at the end of
+    the hour, as Open-Meteo's code) of the step one hour later; the last hour of the series has none of them (``None``)."""
+    by_time = {h.time_utc: h for h in raw.hours}
+    points: list[HourlyWeatherPoint] = []
+    for h in raw.hours:
+        end = by_time.get(h.time_utc + 3600)
+        points.append(
+            HourlyWeatherPoint(
+                time_utc=h.time_utc,
+                temp_c=_round(h.temp_c),
+                precipitation_mm=None if end is None else _round(end.rain_mm, 2),
+                wind_kmh=_round(h.wind_kmh),
+                wind_gust_kmh=None if end is None else _round(end.gust_kmh),
+                wind_deg=None if h.wind_deg is None else int(round(h.wind_deg)) % 360,
+                cloud_cover_pct=None if h.cloud_pct is None else int(round(h.cloud_pct)),
+                pressure_hpa=_round(h.pressure_hpa),
+                weather_code=None if end is None else weather_code(end.rain_mm, end.cloud_pct),
+            )
+        )
+    return points
 
 
 class MeteoFranceOverseasCollector(BaseCollector[OverseasRaw]):

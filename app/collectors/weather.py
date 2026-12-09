@@ -78,6 +78,17 @@ MAX_FORECAST_DAYS = 14
 NOWCAST_STEP_S = 900  # a step of ``minutely_15``
 DEFAULT_OPEN_METEO_FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
 
+# The hourly variables Open-Meteo gives for the hour that ENDS at their time, in the "Valid time" column of its documentation
+# (https://open-meteo.com/en/docs, "Hourly Parameter Definition", read on 2026-12-09): ``precipitation`` "Preceding hour sum",
+# ``precipitation_probability`` "Preceding hour probability", ``wind_gusts_10m`` "Preceding hour max", ``uv_index`` and
+# ``shortwave_radiation`` "Preceding hour mean", ``weather_code`` "Instant for clouds and fog, preceding hour for precipitation"
+# ("a rain code at 14:00 reflects precipitation accumulated from 13:00 to 14:00"). Every other hourly variable Vigie asks is
+# "Instant". An hour of ``hourly_all`` is the hour that STARTS at its time (ADR 0080): ``parse_hourly`` reads these variables at
+# the next time, the instant ones at the time itself.
+PRECEDING_HOUR_VARIABLES = frozenset(
+    {"precipitation", "precipitation_probability", "wind_gusts_10m", "uv_index", "shortwave_radiation", "weather_code"}
+)
+
 
 def open_meteo_forecast_url(env: Optional[Mapping[str, str]] = None) -> str:
     """The Open-Meteo forecast endpoint: ``VIGIE_OPEN_METEO_FORECAST_URL`` when set (e.g. a self-hosted Open-Meteo),
@@ -222,7 +233,9 @@ def rain_hourly_of(bundle: Optional[Mapping[str, Any]], reference_utc: int) -> O
     hours of its ``rain_hours`` (Open-Meteo's hourly part, up to ``MAX_FORECAST_DAYS``). An hour neither gives is ``None``.
 
     The hours are the source's (local hours: in a time zone of half hours they start at half past in UTC), counted from the
-    first one that has not ended; ``None`` when no hour from then on has a precipitation."""
+    first one that has not ended; a step is the precipitation of the hour that starts at its time, as an hour of ``hourly_all``
+    is (the parsers read the sources that label an amount by the end of its hour one hour later, ADR 0080). ``None`` when no
+    hour from then on has a precipitation."""
     if not bundle:
         return None
     own: dict[int, float] = {
@@ -256,9 +269,10 @@ def sky_hourly_of(bundle: Optional[Mapping[str, Any]], reference_utc: int) -> Op
     (``sky_hourly`` of ``/v1/point``), from the same hours as ``rain_hourly_of``: the bundle's ``hourly_all`` first, then, after
     the last of them, the rows of its ``sky_hours`` (``(UTC epoch of the hour, low, mid, high, W/m2)``, Open-Meteo's hourly part).
 
-    A step is the hour that starts at its time. Its clouds are the source's at that time (an instant); its radiation is the
-    source's value one hour later, which is the mean of the hour before it (Open-Meteo's rule, read on 2026-12-01 in Biarritz:
-    6 W/m2 at 18:00 with the sun set at 17:30, 12 at 09:00 with the sun up at 08:20). ``None`` when no step from the hour in
+    A step is the hour that starts at its time, as an hour of ``hourly_all`` is: its clouds are the source's at that time (an
+    instant), its radiation the mean over that hour. The parser already reads Open-Meteo's radiation one hour later, where it
+    gives the mean of the hour before (``PRECEDING_HOUR_VARIABLES``; seen on 2026-12-01 in Biarritz: 6 W/m2 at 18:00 with the
+    sun set at 17:30, 12 at 09:00 with the sun up at 08:20), so nothing is shifted here. ``None`` when no step from the hour in
     progress has a value."""
     if not bundle:
         return None
@@ -281,8 +295,7 @@ def sky_hourly_of(bundle: Optional[Mapping[str, Any]], reference_utc: int) -> Op
     empty: tuple[Any, ...] = (None, None, None, None)
 
     def step(t: int) -> tuple[Optional[int], Optional[int], Optional[int], Optional[int]]:
-        low, mid, high = values.get(t, empty)[:3]
-        sw = values.get(t + 3600, empty)[3]
+        low, mid, high, sw = values.get(t, empty)[:4]
         return (
             _clamped_int(low, 0, 100),
             _clamped_int(mid, 0, 100),
@@ -852,8 +865,14 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
         }
 
     @staticmethod
-    def parse_hourly(payload: dict[str, Any]) -> dict[str, Any]:
-        """Normalize an Open-Meteo ``hourly`` block into ``HourlyWeatherPoint`` objects.
+    def parse_hourly(payload: dict[str, Any], extra_hour: bool = False) -> dict[str, Any]:
+        """Normalize an Open-Meteo ``hourly`` block into ``HourlyWeatherPoint`` objects, each the hour that starts at its time.
+
+        An instant variable is read at the time of the point. A variable of ``PRECEDING_HOUR_VARIABLES`` (the precipitation, its
+        probability, the gust, the UV index, the radiation, the weather code) is read at the time one hour later: Open-Meteo gives
+        there the value of the hour that starts at the point's time. The last hour of the answer has no later time, so those values
+        are ``None`` on it. With ``extra_hour`` the answer was asked one hour longer than it is kept: its last time is read only
+        for the hour before it and gives no point.
 
         Missing variables stay ``None``; rows with an unparseable timestamp or where every weather variable is ``None``
         (e.g. past a regional model's horizon) are skipped.
@@ -867,58 +886,46 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
         if not isinstance(times, list):
             return {"utc_offset_s": None if offset is None else int(offset), "hourly_all": []}
 
-        def col(name: str) -> list[Any]:
-            raw = hourly.get(name)
-            return raw if isinstance(raw, list) else []
+        epochs = [_parse_local_or_utc_epoch(stamp, offset) for stamp in times]
+        row_at = {epoch: idx for idx, epoch in enumerate(epochs) if epoch is not None}
+        last_epoch = max(row_at, default=None)
 
-        def at(values: list[Any], idx: int) -> Any:
-            return values[idx] if idx < len(values) else None
-
-        temps = col("temperature_2m")
-        feels = col("apparent_temperature")
-        dews = col("dew_point_2m")
-        precips = col("precipitation")
-        precip_probs = col("precipitation_probability")
-        winds = col("wind_speed_10m")
-        gusts = col("wind_gusts_10m")
-        wind_dirs = col("wind_direction_10m")
-        clouds = col("cloud_cover")
-        clouds_low = col("cloud_cover_low")
-        clouds_mid = col("cloud_cover_mid")
-        clouds_high = col("cloud_cover_high")
-        pressures = col("pressure_msl")
-        uvs = col("uv_index")
-        shortwaves = col("shortwave_radiation")
-        codes = col("weather_code")
-        is_days = col("is_day")
-        freezing_levels = col("freezing_level_height")
+        def read(name: str, idx: int, next_idx: Optional[int]) -> Any:
+            """``name`` for the hour that starts at the time of row ``idx``: that row's value for an instant variable, the
+            value of the row one hour later (``next_idx``, ``None`` when the answer has none) for a variable of the hour before
+            its time."""
+            row = next_idx if name in PRECEDING_HOUR_VARIABLES else idx
+            values = hourly.get(name)
+            if row is None or not isinstance(values, list) or row >= len(values):
+                return None
+            return values[row]
 
         points: list[HourlyWeatherPoint] = []
-        for idx, stamp in enumerate(times):
-            epoch = _parse_local_or_utc_epoch(stamp, offset)
-            if epoch is None:
+        for idx, epoch in enumerate(epochs):
+            if epoch is None or (extra_hour and epoch == last_epoch):
                 continue
-            wd = optional_float(at(wind_dirs, idx))
-            freezing = optional_float(at(freezing_levels, idx))
+            nxt = row_at.get(epoch + 3600)
+            wd = optional_float(read("wind_direction_10m", idx, nxt))
+            freezing = optional_float(read("freezing_level_height", idx, nxt))
             point = HourlyWeatherPoint(
                 time_utc=epoch,
-                temp_c=_rounded(at(temps, idx)),
-                feels_like_c=_rounded(at(feels, idx)),
-                dew_point_c=_rounded(at(dews, idx)),
-                precipitation_mm=_non_negative(at(precips, idx), 2),
-                precipitation_probability_pct=_clamped_int(at(precip_probs, idx), 0, 100),
-                wind_kmh=_non_negative(at(winds, idx)),
-                wind_gust_kmh=_non_negative(at(gusts, idx)),
+                temp_c=_rounded(read("temperature_2m", idx, nxt)),
+                feels_like_c=_rounded(read("apparent_temperature", idx, nxt)),
+                dew_point_c=_rounded(read("dew_point_2m", idx, nxt)),
+                precipitation_mm=_non_negative(read("precipitation", idx, nxt), 2),
+                precipitation_probability_pct=_clamped_int(read("precipitation_probability", idx, nxt), 0, 100),
+                wind_kmh=_non_negative(read("wind_speed_10m", idx, nxt)),
+                wind_gust_kmh=_non_negative(read("wind_gusts_10m", idx, nxt)),
                 wind_deg=None if wd is None else int(round(wd)) % 360,
-                cloud_cover_pct=_clamped_int(at(clouds, idx), 0, 100),
-                cloud_low_pct=_clamped_int(at(clouds_low, idx), 0, 100),
-                cloud_mid_pct=_clamped_int(at(clouds_mid, idx), 0, 100),
-                cloud_high_pct=_clamped_int(at(clouds_high, idx), 0, 100),
-                pressure_hpa=_non_negative(at(pressures, idx)),
-                uv_index=_non_negative(at(uvs, idx)),
-                shortwave_wm2=_non_negative(at(shortwaves, idx)),
-                weather_code=_clamped_int(at(codes, idx), 0, 99),
-                is_day=_optional_bool(at(is_days, idx)),
+                cloud_cover_pct=_clamped_int(read("cloud_cover", idx, nxt), 0, 100),
+                cloud_low_pct=_clamped_int(read("cloud_cover_low", idx, nxt), 0, 100),
+                cloud_mid_pct=_clamped_int(read("cloud_cover_mid", idx, nxt), 0, 100),
+                cloud_high_pct=_clamped_int(read("cloud_cover_high", idx, nxt), 0, 100),
+                pressure_hpa=_non_negative(read("pressure_msl", idx, nxt)),
+                uv_index=_non_negative(read("uv_index", idx, nxt)),
+                shortwave_wm2=_non_negative(read("shortwave_radiation", idx, nxt)),
+                weather_code=_clamped_int(read("weather_code", idx, nxt), 0, 99),
+                is_day=_optional_bool(read("is_day", idx, nxt)),
                 freezing_level_m=None if freezing is None else int(round(freezing)),
             )
             if all(
