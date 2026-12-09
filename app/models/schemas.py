@@ -239,27 +239,52 @@ class DailyForecast(BaseModel):
 
 
 class HourlyWeatherPoint(BaseModel):
-    """One hour of the point weather forecast (up to 72 hours). Every field a provider did not supply is ``None``."""
+    """One hour of the point weather forecast (up to 72 hours), the hour that starts at ``time_utc`` (ADR 0080).
 
-    time_utc: int = Field(..., description="Start of the hour, UTC epoch seconds")
+    An instant value (temperature, wind, direction, clouds, pressure, freezing level, day or night) is the forecast at
+    ``time_utc``; an amount over the hour (precipitation, its probability, the gust, the UV index, the radiation) covers the hour
+    from ``time_utc`` to one hour later, even where the source labels it by the end of that hour. Every field a provider did not
+    supply is ``None``."""
+
+    time_utc: int = Field(
+        ...,
+        description="Start of the hour, UTC epoch seconds: the instant values are the forecast at this time, the amounts over "
+        "the hour cover the hour that starts at it",
+    )
     temp_c: Optional[float] = Field(default=None, description="Temperature at 2 m (deg C)")
     feels_like_c: Optional[float] = Field(default=None, description="Apparent temperature (deg C)")
     dew_point_c: Optional[float] = Field(default=None, description="Dew point temperature at 2 m (deg C)")
-    precipitation_mm: Optional[float] = Field(default=None, ge=0.0, description="Hourly precipitation total (mm)")
+    precipitation_mm: Optional[float] = Field(
+        default=None, ge=0.0, description="Precipitation total of the hour that starts at `time_utc` (mm)"
+    )
     precipitation_probability_pct: Optional[int] = Field(
-        default=None, ge=0, le=100, description="Hourly precipitation probability (%)"
+        default=None, ge=0, le=100, description="Precipitation probability of the hour that starts at `time_utc` (%)"
     )
     wind_kmh: Optional[float] = Field(default=None, ge=0.0, description="Wind speed at 10 m (km/h)")
-    wind_gust_kmh: Optional[float] = Field(default=None, ge=0.0, description="Wind gusts at 10 m (km/h)")
+    wind_gust_kmh: Optional[float] = Field(
+        default=None, ge=0.0, description="Strongest wind gust at 10 m of the hour that starts at `time_utc` (km/h)"
+    )
     wind_deg: Optional[int] = Field(default=None, ge=0, le=360, description="Wind direction at 10 m (degrees)")
     cloud_cover_pct: Optional[int] = Field(default=None, ge=0, le=100, description="Total cloud cover (%)")
     cloud_low_pct: Optional[int] = Field(default=None, ge=0, le=100, description="Low-level cloud cover (%)")
     cloud_mid_pct: Optional[int] = Field(default=None, ge=0, le=100, description="Mid-level cloud cover (%)")
     cloud_high_pct: Optional[int] = Field(default=None, ge=0, le=100, description="High-level cloud cover (%)")
     pressure_hpa: Optional[float] = Field(default=None, ge=0.0, description="Mean sea-level pressure (hPa)")
-    uv_index: Optional[float] = Field(default=None, ge=0.0, description="Hourly UV index")
-    shortwave_wm2: Optional[float] = Field(default=None, ge=0.0, description="Shortwave solar radiation (W/m2)")
-    weather_code: Optional[int] = Field(default=None, ge=0, le=99, description="WMO weather interpretation code")
+    uv_index: Optional[float] = Field(
+        default=None, ge=0.0, description="Mean UV index of the hour that starts at `time_utc`"
+    )
+    shortwave_wm2: Optional[float] = Field(
+        default=None,
+        ge=0.0,
+        description="Mean shortwave solar radiation on a horizontal surface over the hour that starts at `time_utc` (W/m2)",
+    )
+    weather_code: Optional[int] = Field(
+        default=None,
+        ge=0,
+        le=99,
+        description="WMO weather interpretation code of the hour that starts at `time_utc`: its precipitation is that hour's "
+        "(with Open-Meteo, its clouds and fog are the forecast at the end of the hour)",
+    )
     is_day: Optional[bool] = Field(default=None, description="True during local daylight, False at night, null when unknown")
     freezing_level_m: Optional[int] = Field(
         default=None,
@@ -931,19 +956,33 @@ POINTS_DAYS_DEFAULT = 5
 
 
 class PointsHour(BaseModel):
-    """One hour of a place of ``/v1/points``: the fields of ``HourlyWeatherPoint`` a map draws, with the same values."""
+    """One hour of a place of ``/v1/points``: the fields of ``HourlyWeatherPoint`` a map draws, with the same values (the hour
+    that starts at ``time_utc``, ADR 0080)."""
 
-    time_utc: int = Field(..., description="Start of the hour, UTC epoch seconds")
+    time_utc: int = Field(
+        ...,
+        description="Start of the hour, UTC epoch seconds: the instant values are the forecast at this time, the amounts over "
+        "the hour cover the hour that starts at it",
+    )
     temp_c: Optional[float] = Field(default=None, description="Temperature at 2 m (deg C)")
-    precipitation_mm: Optional[float] = Field(default=None, ge=0.0, description="Hourly precipitation total (mm)")
+    precipitation_mm: Optional[float] = Field(
+        default=None, ge=0.0, description="Precipitation total of the hour that starts at `time_utc` (mm)"
+    )
     precipitation_probability_pct: Optional[int] = Field(
-        default=None, ge=0, le=100, description="Hourly precipitation probability (%)"
+        default=None, ge=0, le=100, description="Precipitation probability of the hour that starts at `time_utc` (%)"
     )
     wind_kmh: Optional[float] = Field(default=None, ge=0.0, description="Wind speed at 10 m (km/h)")
-    wind_gust_kmh: Optional[float] = Field(default=None, ge=0.0, description="Wind gusts at 10 m (km/h)")
+    wind_gust_kmh: Optional[float] = Field(
+        default=None, ge=0.0, description="Strongest wind gust at 10 m of the hour that starts at `time_utc` (km/h)"
+    )
     wind_deg: Optional[int] = Field(default=None, ge=0, le=360, description="Wind direction at 10 m (degrees)")
     cloud_cover_pct: Optional[int] = Field(default=None, ge=0, le=100, description="Total cloud cover (%)")
-    weather_code: Optional[int] = Field(default=None, ge=0, le=99, description="WMO weather interpretation code")
+    weather_code: Optional[int] = Field(
+        default=None,
+        ge=0,
+        le=99,
+        description="WMO weather interpretation code of the hour that starts at `time_utc`: its precipitation is that hour's",
+    )
     is_day: Optional[bool] = Field(default=None, description="True during local daylight, False at night, null when unknown")
 
 
