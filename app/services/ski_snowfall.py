@@ -359,6 +359,28 @@ class SkiSnowfallService:
         assert self._etag is not None
         return self._body, self._etag
 
+    def latest_if_ready(self) -> tuple[Optional[dict[str, Reading]], Optional[str], tuple[str, ...]]:
+        """Return cached ``(readings_by_area_id, etag, credit_keys)`` purely from memory, without starting a refresh."""
+        if self._generated_utc is None or not self._readings:
+            return None, None, ()
+        stale = self._is_stale(clock.wall())
+        if self._body is None or self._body_stale != stale:
+            self._body = self._serialize(stale)
+            self._body_stale = stale
+            self._etag = etag_of(self._body)
+        by_area_id: dict[str, Reading] = {}
+        sources_used: set[str] = set()
+        for area in self.areas:
+            source = self.source_of[area.id]
+            if source is None:
+                continue
+            reading = self._readings.get((source, self.node_of[area.id]))
+            if reading is not None:
+                by_area_id[area.id] = reading
+                sources_used.add(reading.source)
+        credits = tuple(key for source in sorted(sources_used) for key in SOURCE_CREDITS[source])
+        return by_area_id, self._etag, credits
+
     def _is_stale(self, now_unix: float) -> bool:
         if not self._readings:
             return False
