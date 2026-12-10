@@ -363,6 +363,22 @@ class TempHourly(BaseModel):
     )
 
 
+class CodeHourly(BaseModel):
+    """The WMO weather code hour by hour over the days of the forecast (14 at most), from the hour in progress
+    (``/v1/point`` with ``compact=false``), to draw the kind of weather (rain, drizzle, snow, fog, thunder) under the clouds
+    of each hour: ``hourly`` gives it for 72 hours and ``daily`` one a day.
+
+    Same hours and same sources as `temp_hourly`: those of `hourly` first, then Open-Meteo's. A step is the code of the hour
+    that starts at its time, as `weather_code` of an hour of `hourly`. A value no source gives is null, never 0 (clear sky).
+    Beyond about +72 h the sources are no finer than 3 hours (then 6 hours beyond +144 h): neighbouring steps then repeat."""
+
+    start_utc: int = Field(description="Start of the first hour (UTC epoch seconds): the hour in progress")
+    interval_minutes: int = Field(default=60, description="Length of a step of `code` (minutes)")
+    code: list[Optional[int]] = Field(
+        description="WMO weather code of each hour from `start_utc` on, 336 at most; null for an hour no source gives",
+    )
+
+
 class RainNowcast(BaseModel):
     """The rain of four 15-minute steps around the next hour (two over the next half hour in Martinique and Guadeloupe), and
     the latest observed radar frame.
@@ -909,6 +925,11 @@ class PointResponse(BaseModel):
         description="The air temperature at the start of each hour of the forecast (14 days at most) from the hour in "
         "progress, from the same hours as `rain_hourly`. Populated only when `compact=false` and a provider gave hourly "
         "temperatures; null otherwise",
+    )
+    code_hourly: Optional[CodeHourly] = Field(
+        default=None,
+        description="The WMO weather code of each hour of the forecast (14 days at most) from the hour in progress, from the "
+        "same hours as `temp_hourly`. Populated only when `compact=false` and a provider gave hourly codes; null otherwise",
     )
     marine: Optional[MarineConditions] = Field(
         default=None, description="Marine conditions (present when requested and available)"

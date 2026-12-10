@@ -130,6 +130,7 @@ from app.collectors.meteofrance_weather import (
     in_france_box,
     merge_france_bundle,
     meteo_weather_enabled_from_env,
+    with_code_hours,
     with_freezing_level,
     with_medium_hours,
     with_rain_hours,
@@ -185,6 +186,7 @@ from app.collectors.weather import (
     OpenMeteoCollector,
     RainViewerCollector,
     as_stale_bundle,
+    code_hourly_of,
     rain_hourly_of,
     rainviewer_enabled_from_env,
     sky_hourly_of,
@@ -1529,8 +1531,11 @@ class AggregatorService:
         bundle = merge_france_bundle(france, public_daily, uv, lat, lon, clock.wall())
         hourly_part = public_hourly if isinstance(public_hourly, dict) else None
         return with_medium_hours(
-            with_temp_hours(
-                with_sky_hours(with_rain_hours(with_freezing_level(bundle, hourly_part), hourly_part), hourly_part),
+            with_code_hours(
+                with_temp_hours(
+                    with_sky_hours(with_rain_hours(with_freezing_level(bundle, hourly_part), hourly_part), hourly_part),
+                    hourly_part,
+                ),
                 hourly_part,
             ),
             hourly_part,
@@ -1614,6 +1619,7 @@ class AggregatorService:
                     "rain_hours": hourly_res.get("rain_hours") or [],
                     "sky_hours": hourly_res.get("sky_hours") or [],
                     "temp_hours": hourly_res.get("temp_hours") or [],
+                    "code_hours": hourly_res.get("code_hours") or [],
                     "medium_hours": hourly_res.get("medium_hours") or [],
                 }
             if not bundle.get("stale"):
@@ -2499,6 +2505,7 @@ class AggregatorService:
         rain_hourly = None
         sky_hourly = None
         temp_hourly = None
+        code_hourly = None
         if not compact:
             now_wall = int(clock.wall())
             if weather_bundle and weather_bundle.get("hourly_all"):
@@ -2521,6 +2528,7 @@ class AggregatorService:
             rain_hourly = rain_hourly_of(weather_bundle, now_wall)
             sky_hourly = sky_hourly_of(weather_bundle, now_wall)
             temp_hourly = temp_hourly_of(weather_bundle, now_wall)
+            code_hourly = code_hourly_of(weather_bundle, now_wall)
             if aqi_status is not None:
                 air_hourly = aqi_status.hourly_series
 
@@ -2558,6 +2566,7 @@ class AggregatorService:
             rain_hourly=rain_hourly,
             sky_hourly=sky_hourly,
             temp_hourly=temp_hourly,
+            code_hourly=code_hourly,
             marine=marine_conditions,
             flood_risk=flood_status,
             air_quality=aqi_status,

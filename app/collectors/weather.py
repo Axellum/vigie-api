@@ -62,6 +62,7 @@ from app.collectors.named_models import (
 from app.collectors.open_meteo_hosts import get_open_meteo
 from app.collectors.weights import open_meteo_weight
 from app.models.schemas import (
+    CodeHourly,
     CurrentWeather,
     DailyForecast,
     HourlyWeatherPoint,
@@ -347,6 +348,37 @@ def temp_hourly_of(bundle: Optional[Mapping[str, Any]], reference_utc: int) -> O
     known = [t for t in values if t < end]
     steps = [values.get(t) for t in range(start, max(known) + 3600, 3600)]
     return TempHourly(start_utc=start, temp_c=steps)
+
+
+def code_hourly_of(bundle: Optional[Mapping[str, Any]], reference_utc: int) -> Optional[CodeHourly]:
+    """The WMO weather code of each hour of the forecast from the hour in progress at ``reference_utc`` (``code_hourly`` of
+    ``/v1/point``), from the same hours as ``temp_hourly_of``: the bundle's ``hourly_all`` first, then, after the last of them,
+    the hours of its ``code_hours`` (``(UTC epoch of the hour, code)``, Open-Meteo's hourly part, up to ``MAX_FORECAST_DAYS``).
+    An hour neither gives is ``None``, never 0.
+
+    A step is the code of the hour that starts at its time, as ``weather_code`` of an hour of ``hourly_all``: nothing is
+    shifted. ``None`` when no hour from the hour in progress on has a code."""
+    if not bundle:
+        return None
+    own: dict[int, int] = {
+        p.time_utc: p.weather_code
+        for p in bundle.get("hourly_all") or []
+        if isinstance(p, HourlyWeatherPoint) and p.weather_code is not None and p.time_utc + 3600 > reference_utc
+    }
+    last_own = max(own, default=None)
+    later: dict[int, int] = {
+        int(t): int(c)
+        for t, c in bundle.get("code_hours") or []
+        if c is not None and int(t) + 3600 > reference_utc and (last_own is None or int(t) > last_own)
+    }
+    values = {**later, **own}
+    if not values:
+        return None
+    start = min(values)
+    end = start + MAX_FORECAST_DAYS * 24 * 3600
+    known = [t for t in values if t < end]
+    steps = [values.get(t) for t in range(start, max(known) + 3600, 3600)]
+    return CodeHourly(start_utc=start, code=steps)
 
 
 def _clamped_int(value: Any, low: int, high: int) -> Optional[int]:
@@ -870,11 +902,11 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
         (``HOURLY_PAST_HOURS + HOURLY_DETAIL_HOURS`` + 6 from its first hour), the precipitation of every hour kept apart as
         ``rain_hours`` (``(UTC epoch of the hour, mm)``), its clouds by level and radiation as ``sky_hours``
         (``(UTC epoch of the hour, low %, mid %, high %, W/m2)``), its temperature as ``temp_hours`` (``(UTC epoch of the
-        hour, degrees C)``), and 3-hour medium-range samples beyond +72 h up to day 7 (+168 h, plus the 6-hour cache
+        hour, degrees C)``), its weather code as ``code_hours`` (``(UTC epoch of the hour, WMO code)``), and 3-hour medium-range samples beyond +72 h up to day 7 (+168 h, plus the 6-hour cache
         lifetime) as ``medium_hours``."""
         points = [p for p in hourly.get("hourly_all") or [] if isinstance(p, HourlyWeatherPoint)]
         if not points:
-            return {**hourly, "rain_hours": [], "sky_hours": [], "temp_hours": [], "medium_hours": []}
+            return {**hourly, "rain_hours": [], "sky_hours": [], "temp_hours": [], "code_hours": [], "medium_hours": []}
         cache_age_hours = OpenMeteoCollector.HOURLY_TTL_SECONDS // 3600
         whole = OpenMeteoCollector.HOURLY_PAST_HOURS + OpenMeteoCollector.HOURLY_DETAIL_HOURS + cache_age_hours
         end = points[0].time_utc + whole * 3600
@@ -891,6 +923,7 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
             "rain_hours": [(p.time_utc, p.precipitation_mm) for p in points],
             "sky_hours": [(p.time_utc, *_sky_values(p)) for p in points],
             "temp_hours": [(p.time_utc, p.temp_c) for p in points],
+            "code_hours": [(p.time_utc, p.weather_code) for p in points],
             "medium_hours": [
                 p
                 for p in points
