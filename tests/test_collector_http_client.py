@@ -17,6 +17,7 @@ import pytest
 from app.collectors import open_meteo_hosts
 from app.collectors.base import (
     CACHE_MAX_ENTRIES,
+    METEO_FRANCE_PORTAL_CONNECTION,
     OPEN_METEO_CONNECTION,
     PUBLIC_CONNECTION,
     SELF_HOSTED_CONNECTION,
@@ -26,13 +27,24 @@ from app.collectors.base import (
 from app.collectors.flood_air import OpenMeteoAirQualityCollector, OpenMeteoFloodCollector
 from app.collectors.marine import OpenMeteoMarineCollector
 from app.collectors.meteo_gateway import MeteoGatewayRainCollector
+from app.collectors.meteofrance import MeteoFranceVigilanceCollector
+from app.collectors.meteofrance_bra import MeteoFranceBRACollector
+from app.collectors.meteofrance_buoys import MeteoFranceBuoysCollector
+from app.collectors.meteofrance_cloud_field import MeteoFranceCloudFieldCollector
 from app.collectors.meteofrance_ensemble import MeteoFranceEnsembleCollector
 from app.collectors.meteofrance_forests import MeteoFranceForestsCollector
+from app.collectors.meteofrance_lightning import MeteoFranceLightningCollector
+from app.collectors.meteofrance_obs import MeteoFranceObsCollector
 from app.collectors.meteofrance_overseas import MeteoFranceOverseasCollector
+from app.collectors.meteofrance_overseas_vigilance import MeteoFranceOverseasVigilanceCollector
 from app.collectors.meteofrance_radar import MeteoFranceRadarCollector
+from app.collectors.meteofrance_rain_field import MeteoFranceRainFieldCollector
+from app.collectors.meteofrance_rain_nowcast import MeteoFranceRainNowcastCollector
 from app.collectors.meteofrance_shortterm import MeteoFranceShortTermCollector
 from app.collectors.meteofrance_station_daily import MeteoFranceStationDailyCollector
+from app.collectors.meteofrance_uv import MeteoFranceUvCollector
 from app.collectors.meteofrance_weather import MeteoFranceWeatherCollector
+from app.collectors.meteofrance_wind_field import MeteoFranceWindFieldCollector
 from app.collectors.radar_half_hour import RadarHalfHourCollector
 from app.collectors.surf import SurfForecastCollector
 from app.collectors.weather import DEFAULT_OPEN_METEO_FORECAST_URL, OpenMeteoCollector
@@ -143,6 +155,19 @@ async def test_self_hosted_policy_gives_up_a_silent_connection_soon(transports: 
         await probe.aclose()
 
 
+async def test_portal_policy_tries_a_turned_away_connection_twice_more(transports: list[dict[str, Any]]) -> None:
+    probe = Probe(connection=METEO_FRANCE_PORTAL_CONNECTION, timeout=20.0)
+    client = probe._http_client()
+    try:
+        # The portal of Météo-France turned away up to a third of the new connections (measured on 2026-12-10): a new
+        # connection turned away, or not open after 3 s, is tried twice more; the read keeps the timeout of the collector.
+        assert client.timeout.connect == 3.0 and client.timeout.read == 20.0
+        assert transports[-1]["retries"] == 2
+        assert transports[-1]["limits"].keepalive_expiry == 5.0  # the httpx default
+    finally:
+        await probe.aclose()
+
+
 async def test_a_timeout_object_is_kept_as_it_is(transports: list[dict[str, Any]]) -> None:
     probe = Probe(connection=SELF_HOSTED_CONNECTION)
     probe.timeout_seconds = httpx.Timeout(60.0, connect=15.0)  # a collector that sets every timeout itself
@@ -176,6 +201,26 @@ def test_the_gateway_collectors_connect_as_to_a_nearby_host(make: Any) -> None:
 )
 def test_the_open_meteo_collectors_try_a_new_connection_once_more(make: Any) -> None:
     assert make().connection == OPEN_METEO_CONNECTION
+
+
+@pytest.mark.parametrize(
+    "make",
+    [
+        lambda: MeteoFranceVigilanceCollector("key"),
+        lambda: MeteoFranceOverseasVigilanceCollector("key"),
+        lambda: MeteoFranceBRACollector("key"),
+        lambda: MeteoFranceBuoysCollector("key"),
+        lambda: MeteoFranceObsCollector("key"),
+        lambda: MeteoFranceUvCollector("key"),
+        lambda: MeteoFranceLightningCollector("key"),
+        lambda: MeteoFranceWindFieldCollector("key"),
+        lambda: MeteoFranceRainFieldCollector("key"),
+        lambda: MeteoFranceCloudFieldCollector("key"),
+        lambda: MeteoFranceRainNowcastCollector("key"),
+    ],
+)
+def test_the_collectors_of_the_meteo_france_portal_try_a_turned_away_connection_twice_more(make: Any) -> None:
+    assert make().connection == METEO_FRANCE_PORTAL_CONNECTION
 
 
 def test_the_other_collectors_keep_the_public_policy() -> None:

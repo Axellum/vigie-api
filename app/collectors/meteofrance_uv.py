@@ -38,7 +38,7 @@ import httpx
 import numpy as np
 
 from app import clock
-from app.collectors.base import BaseCollector
+from app.collectors.base import METEO_FRANCE_PORTAL_CONNECTION, BaseCollector
 from app.collectors.grib import DECODE_LOCK
 
 BASE_URL = "https://public-api.meteofrance.fr/previnum/DPPaquetENVIRONNEMENT/v1"
@@ -264,6 +264,7 @@ class MeteoFranceUvCollector(BaseCollector[UvGrids]):
             recovery_timeout_seconds=300,
             timeout_seconds=30.0,
             http_client=http_client,
+            connection=METEO_FRANCE_PORTAL_CONNECTION,
         )
         self._key = api_key
         self.secrets = (api_key,)

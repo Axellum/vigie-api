@@ -142,6 +142,12 @@ SELF_HOSTED_CONNECTION = ConnectionPolicy(connect_timeout_s=2.0, connect_retries
 # own 2 s to connect), the public API otherwise or as a fallback. A self-hosted instance kept an idle connection over 200 s
 # (measured on 2026-11-24): kept 30 s here too.
 OPEN_METEO_CONNECTION = ConnectionPolicy(connect_retries=1, keepalive_s=30.0)
+# The portal of Météo-France (public-api.meteofrance.fr) turned away (a TCP reset) 2 to 13 of every 30 or 40 new connections
+# from the server of this API, none of 120 from a home line, and the other hosts of Météo-France none (measured on
+# 2026-12-10). Each one failed a read, and a few in a row opened the circuit of a source of France. A new connection that is
+# turned away, or not open after 3 s (a few ms is the rule), is tried twice more: httpx waits 0 s, then 0.5 s. With a third of
+# them turned away about 1 read in 27 still fails, with a tenth 1 in 1 000. A silent portal costs at most 3 x 3 s + 0.5 s.
+METEO_FRANCE_PORTAL_CONNECTION = ConnectionPolicy(connect_timeout_s=3.0, connect_retries=2)
 # Entries a collector keeps in its cache (``BaseCollector.cache_max_entries``). A collector with one entry per place grows with
 # the places asked; the oldest refreshed go first. One place of the forecast is about 165 kB (the "now", "daily" and "hourly"
 # parts, measured on 2026-11-24), so the forecast cache stays under about 230 MB.

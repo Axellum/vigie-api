@@ -43,7 +43,7 @@ import numpy as np
 
 from app import clock
 from app.attribution import credit_text
-from app.collectors.base import BaseCollector, Collected, Fetched
+from app.collectors.base import METEO_FRANCE_PORTAL_CONNECTION, BaseCollector, Collected, Fetched
 from app.collectors.budget import BudgetExhaustedError
 from app.collectors.grib import DECODE_LOCK, split_messages
 from app.collectors.map_frames import pacer_for
@@ -309,6 +309,7 @@ class MeteoFranceLightningCollector(BaseCollector[LightningField]):
             recovery_timeout_seconds=600,
             timeout_seconds=30.0,
             http_client=http_client,
+            connection=METEO_FRANCE_PORTAL_CONNECTION,
         )
         self._key = api_key
         self.secrets = (api_key,)

@@ -35,7 +35,7 @@ from typing import Any, Optional
 import httpx
 
 from app import clock
-from app.collectors.base import BaseCollector, optional_float
+from app.collectors.base import METEO_FRANCE_PORTAL_CONNECTION, BaseCollector, optional_float
 
 BUOYS_URL = "https://public-api.meteofrance.fr/public/DPObs/v2/bouees"
 KEY_ENV = "VIGIE_METEOFRANCE_API_KEY"
@@ -180,6 +180,7 @@ class MeteoFranceBuoysCollector(BaseCollector[Records]):
             ttl_seconds=TTL_SECONDS,
             timeout_seconds=20.0,
             http_client=http_client,
+            connection=METEO_FRANCE_PORTAL_CONNECTION,
         )
         self._key = api_key
         self.secrets = (api_key,)
