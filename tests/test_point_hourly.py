@@ -27,6 +27,7 @@ from app.collectors.meteofrance_weather import (
     with_medium_hours,
     with_rain_hours,
     with_sky_hours,
+    with_temp_hours,
 )
 from app.collectors.weather import (
     MetNorwayCollector,
@@ -34,6 +35,7 @@ from app.collectors.weather import (
     rain_hourly_of,
     sky_hourly_of,
     split_hourly_series,
+    temp_hourly_of,
 )
 from app.models.schemas import DeviceType, HourlyWeatherPoint
 from app.services.embedded_frame import verify_embedded_frame_crc
@@ -525,6 +527,92 @@ async def test_france_sky_hourly_goes_on_with_open_meteo_after_the_models(sim_cl
     assert all((h.time_utc // 3600) % 3 == 0 for h in point.medium_hourly)
     assert point.medium_hourly[0].time_utc > point.hourly[-1].time_utc
     assert point.medium_hourly[-1].time_utc <= BASE_UTC + 168 * 3600
+
+
+# ============================================================================
+# The temperature of each hour of the forecast (``temp_hourly``)
+# ============================================================================
+
+
+def test_keep_rain_beyond_keeps_the_temperature_of_every_hour() -> None:
+    payload = _open_meteo_hourly_payload(past_hours=24, forecast_hours=336)
+    kept = OpenMeteoCollector.keep_rain_beyond(OpenMeteoCollector.parse_hourly(payload))
+    assert len(kept["temp_hours"]) == 360
+    # Hour 24 of the payload is BASE_UTC: 10.0 + (24 % 12) x 0.5, an instant, read at its own time.
+    assert kept["temp_hours"][24] == (BASE_UTC, 10.0)
+    assert kept["temp_hours"][25] == (BASE_UTC + 3600, 10.5)
+    assert OpenMeteoCollector.keep_rain_beyond({"utc_offset_s": 0, "hourly_all": []})["temp_hours"] == []
+
+
+def test_temp_hourly_of_takes_the_hours_of_hourly_first_then_open_meteo() -> None:
+    own = [HourlyWeatherPoint(time_utc=BASE_UTC + h * 3600, temp_c=10.0 + h) for h in range(-2, 3)]
+    later = [(BASE_UTC + h * 3600, 20.0) for h in range(6)]
+    later += [(BASE_UTC + 7 * 3600, None), (BASE_UTC + 8 * 3600, 3.04)]
+    temp = temp_hourly_of({"hourly_all": own, "temp_hours": later}, BASE_UTC + 1800)
+    assert temp is not None
+    assert temp.start_utc == BASE_UTC and temp.interval_minutes == 60  # the hour in progress, never a past one
+    # The temperatures of ``hourly`` where they are, Open-Meteo's after the last of them; an hour nobody gives is null.
+    assert temp.temp_c == [10.0, 11.0, 12.0, 20.0, 20.0, 20.0, None, None, 3.0]
+
+
+def test_temp_hourly_of_stops_at_the_days_of_the_forecast_and_needs_a_value() -> None:
+    temp = temp_hourly_of({"hourly_all": [], "temp_hours": [(BASE_UTC + h * 3600, 5.0) for h in range(400)]}, BASE_UTC)
+    assert temp is not None and len(temp.temp_c) == 14 * 24
+    assert temp_hourly_of({"hourly_all": [], "temp_hours": [(BASE_UTC, None)]}, BASE_UTC) is None
+    assert temp_hourly_of({"hourly_all": [], "temp_hours": [(BASE_UTC - 7200, 1.0)]}, BASE_UTC) is None  # over
+    assert temp_hourly_of(None, BASE_UTC) is None
+
+
+def test_with_temp_hours_adds_open_meteo_and_its_credit_only_for_later_hours() -> None:
+    own = [HourlyWeatherPoint(time_utc=BASE_UTC + h * 3600, temp_c=10.0) for h in range(3)]
+    bundle = {"attribution": "Météo-France", "hourly_all": own}
+    out = with_temp_hours(bundle, {"temp_hours": [(BASE_UTC + h * 3600, 25.0) for h in range(5)]})
+    assert out is not None and out["temp_hours"] == [(BASE_UTC + 3 * 3600, 25.0), (BASE_UTC + 4 * 3600, 25.0)]
+    assert credit_text(*OPEN_METEO_WEATHER) in out["attribution"]
+    # Nothing after the models' hours: the bundle as it was, without Open-Meteo's credit.
+    assert with_temp_hours(bundle, {"temp_hours": [(BASE_UTC + h * 3600, 25.0) for h in range(3)]}) is bundle
+    assert with_temp_hours(bundle, None) is bundle
+
+
+@pytest.mark.asyncio
+async def test_temp_hourly_reaches_the_days_of_the_forecast_on_full_points_only(sim_clock: SimClock, tmp_path: Path) -> None:
+    om_provider = _open_meteo_router(_open_meteo_hourly_payload(forecast_hours=336))
+    service = make_service(tmp_path / "temp.db", open_meteo=OpenMeteoCollector(http_client=om_provider.client()))
+    compact_point = await service.build_point_response(40.71, -74.01, compact=True)
+    assert compact_point.temp_hourly is None
+    for device_type in (DeviceType.WEB, DeviceType.GENERIC):  # every client of the full point, not only the web one
+        point = await service.build_point_response(40.71, -74.01, device_type=device_type, compact=False)
+        temp = point.temp_hourly
+        # 336 hours: a temperature is an instant, so the last time of the answer gives its own hour.
+        assert temp is not None and temp.start_utc == BASE_UTC and len(temp.temp_c) == 336
+        assert temp.temp_c[:3] == [10.0, 10.5, 11.0]
+        # The first hours agree with ``hourly``.
+        assert point.hourly is not None and [h.temp_c for h in point.hourly[:3]] == temp.temp_c[:3]
+
+
+@pytest.mark.asyncio
+async def test_france_temp_hourly_goes_on_with_open_meteo_after_the_models(sim_clock: SimClock, tmp_path: Path) -> None:
+    mf_hourly = _open_meteo_hourly_payload(base_utc=BASE_UTC, past_hours=24, forecast_hours=MF_ASKED_HOURS, offset_s=3600, include_uv_and_prob=False)
+    daily_with_hourly = {**gateway_daily(), "hourly": mf_hourly["hourly"]}
+
+    def gw_answer(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json=gateway_now() if "current" in request.url.params else daily_with_hourly)
+
+    public_hourly = _open_meteo_hourly_payload(base_utc=BASE_UTC, past_hours=24, forecast_hours=336, offset_s=3600)
+    public_hourly["hourly"]["temperature_2m"] = [25.0] * len(public_hourly["hourly"]["time"])
+    service = make_service(
+        tmp_path / "fr-temp.db",
+        open_meteo=OpenMeteoCollector(http_client=_open_meteo_router(public_hourly).client()),
+        meteofrance_weather=MeteoFranceWeatherCollector("http://gateway.test", http_client=Provider(answer=gw_answer).client()),
+    )
+    point = await service.build_point_response(*VANNES, device_type=DeviceType.GENERIC, compact=False)
+    assert point.weather_provider == "Météo-France (AROME, ARPEGE)"
+    temp = point.temp_hourly
+    assert temp is not None and temp.start_utc == BASE_UTC and len(temp.temp_c) == 336
+    # The 72 hours of the models first (their own temperatures), then Open-Meteo's (25.0) for the later ones, with its credit.
+    assert temp.temp_c[:3] == [10.0, 10.5, 11.0]
+    assert set(temp.temp_c[72:]) == {25.0}
+    assert credit_text(*OPEN_METEO_WEATHER) in (point.weather_attribution or "")
 
 
 # ============================================================================

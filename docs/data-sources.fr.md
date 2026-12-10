@@ -1029,7 +1029,7 @@ requête à part qui pèse ce que pèse la même requête du `best_match` ([ADR 
 | Prévision, en une seule requête (avant) | 10 actuelles + 1 à 15 minutes + 7 journalières = 18 | 10 | **1,8** |
 | Prévision, partie « maintenant » (après) | 10 actuelles + 1 à 15 minutes = 11 | défaut | **1,1** |
 | Prévision, partie « journalière » (après) | 7 journalières, puis 9 journalières + 1 horaire (la nébulosité) = 10 | 10, puis 14 | **1,0** |
-| Prévision, partie « horaire » (`compact=false`, gardée 6 heures) | 17 horaires, puis 18 (l'isotherme 0) | 72 + 24 heures, puis 14 jours + 24 heures (la pluie de `rain_hourly`, les nuages et le rayonnement de `sky_hourly`) | 1,7, puis **1,8** |
+| Prévision, partie « horaire » (`compact=false`, gardée 6 heures) | 17 horaires, puis 18 (l'isotherme 0) | 72 + 24 heures, puis 14 jours + 24 heures (la pluie de `rain_hourly`, les nuages et le rayonnement de `sky_hourly`, la température de `temp_hourly`) | 1,7, puis **1,8** |
 | Qualité de l'air | 6 actuelles | défaut | 1,0 |
 | Débit de rivière | 3 journalières | 7 | 1,0 |
 | Marine | 9 actuelles | défaut | 1,0 |

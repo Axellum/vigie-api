@@ -347,6 +347,22 @@ class SkyHourly(BaseModel):
     )
 
 
+class TempHourly(BaseModel):
+    """The air temperature hour by hour over the days of the forecast (14 at most), from the hour in progress
+    (``/v1/point`` with ``compact=false``), for one temperature curve over the days: when a day will be at its warmest and at
+    its coldest, which a daily minimum and maximum do not say.
+
+    Same hours and same sources as `rain_hourly`: those of `hourly` first, then Open-Meteo's. A step is the temperature at
+    the start of its hour, an instant, as `temp_c` of an hour of `hourly`. A value no source gives is null, never 0."""
+
+    start_utc: int = Field(description="Start of the first hour (UTC epoch seconds): the hour in progress")
+    interval_minutes: int = Field(default=60, description="Length of a step of `temp_c` (minutes)")
+    temp_c: list[Optional[float]] = Field(
+        description="Air temperature at 2 m (degrees Celsius) at the start of each hour from `start_utc` on, 336 at most; "
+        "null for an hour no source gives",
+    )
+
+
 class RainNowcast(BaseModel):
     """The rain of four 15-minute steps around the next hour (two over the next half hour in Martinique and Guadeloupe), and
     the latest observed radar frame.
@@ -887,6 +903,12 @@ class PointResponse(BaseModel):
         description="The clouds by level and the solar radiation of each hour of the forecast (14 days at most) from the hour "
         "in progress, from the same hours as `rain_hourly`. Populated only when `compact=false` and a provider gave them; null "
         "otherwise",
+    )
+    temp_hourly: Optional[TempHourly] = Field(
+        default=None,
+        description="The air temperature at the start of each hour of the forecast (14 days at most) from the hour in "
+        "progress, from the same hours as `rain_hourly`. Populated only when `compact=false` and a provider gave hourly "
+        "temperatures; null otherwise",
     )
     marine: Optional[MarineConditions] = Field(
         default=None, description="Marine conditions (present when requested and available)"

@@ -1104,7 +1104,7 @@ request of its own that weighs what the same request of `best_match` weighs ([AD
 | Forecast, as one request (before) | 10 current + 1 15-minute + 7 daily = 18 | 10 | **1.8** |
 | Forecast, "now" part (after) | 10 current + 1 15-minute = 11 | default | **1.1** |
 | Forecast, "daily" part (after) | 7 daily, then 9 daily + 1 hourly (the cloud cover) = 10 | 10, then 14 | **1.0** |
-| Forecast, "hourly" part (`compact=false`, kept 6 hours) | 17 hourly, then 18 (the freezing level) | 72 + 24 hours, then 14 days + 24 hours (the rain of `rain_hourly`, the clouds and the radiation of `sky_hourly`) | 1.7, then **1.8** |
+| Forecast, "hourly" part (`compact=false`, kept 6 hours) | 17 hourly, then 18 (the freezing level) | 72 + 24 hours, then 14 days + 24 hours (the rain of `rain_hourly`, the clouds and the radiation of `sky_hourly`, the temperature of `temp_hourly`) | 1.7, then **1.8** |
 | Air quality | 6 current | default | 1.0 |
 | River discharge | 3 daily | 7 | 1.0 |
 | Marine | 9 current | default | 1.0 |

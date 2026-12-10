@@ -134,6 +134,7 @@ from app.collectors.meteofrance_weather import (
     with_medium_hours,
     with_rain_hours,
     with_sky_hours,
+    with_temp_hours,
 )
 from app.collectors.meteofrance_wind_field import MeteoFranceWindFieldCollector, wind_field_key_from_env
 from app.collectors.metservice import MetServiceCollector, metservice_enabled_from_env
@@ -188,6 +189,7 @@ from app.collectors.weather import (
     rainviewer_enabled_from_env,
     sky_hourly_of,
     split_hourly_series,
+    temp_hourly_of,
 )
 from app.models.activities import ActivitiesForecast
 from app.models.avalanches import (
@@ -1527,7 +1529,10 @@ class AggregatorService:
         bundle = merge_france_bundle(france, public_daily, uv, lat, lon, clock.wall())
         hourly_part = public_hourly if isinstance(public_hourly, dict) else None
         return with_medium_hours(
-            with_sky_hours(with_rain_hours(with_freezing_level(bundle, hourly_part), hourly_part), hourly_part),
+            with_temp_hours(
+                with_sky_hours(with_rain_hours(with_freezing_level(bundle, hourly_part), hourly_part), hourly_part),
+                hourly_part,
+            ),
             hourly_part,
         )
 
@@ -1608,6 +1613,7 @@ class AggregatorService:
                     "hourly_all": hourly_res.get("hourly_all") or [],
                     "rain_hours": hourly_res.get("rain_hours") or [],
                     "sky_hours": hourly_res.get("sky_hours") or [],
+                    "temp_hours": hourly_res.get("temp_hours") or [],
                     "medium_hours": hourly_res.get("medium_hours") or [],
                 }
             if not bundle.get("stale"):
@@ -2492,6 +2498,7 @@ class AggregatorService:
         air_hourly = None
         rain_hourly = None
         sky_hourly = None
+        temp_hourly = None
         if not compact:
             now_wall = int(clock.wall())
             if weather_bundle and weather_bundle.get("hourly_all"):
@@ -2513,6 +2520,7 @@ class AggregatorService:
                 medium_hourly = [medium_by_time[t] for t in sorted(medium_by_time)] or None
             rain_hourly = rain_hourly_of(weather_bundle, now_wall)
             sky_hourly = sky_hourly_of(weather_bundle, now_wall)
+            temp_hourly = temp_hourly_of(weather_bundle, now_wall)
             if aqi_status is not None:
                 air_hourly = aqi_status.hourly_series
 
@@ -2549,6 +2557,7 @@ class AggregatorService:
             rain_nowcast=rain_nowcast,
             rain_hourly=rain_hourly,
             sky_hourly=sky_hourly,
+            temp_hourly=temp_hourly,
             marine=marine_conditions,
             flood_risk=flood_status,
             air_quality=aqi_status,
