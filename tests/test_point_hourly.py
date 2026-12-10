@@ -24,6 +24,7 @@ from app.collectors.meteofrance_weather import (
 from app.collectors.meteofrance_weather import (
     MeteoFranceWeatherCollector,
     merge_france_bundle,
+    with_code_hours,
     with_medium_hours,
     with_rain_hours,
     with_sky_hours,
@@ -32,6 +33,7 @@ from app.collectors.meteofrance_weather import (
 from app.collectors.weather import (
     MetNorwayCollector,
     OpenMeteoCollector,
+    code_hourly_of,
     rain_hourly_of,
     sky_hourly_of,
     split_hourly_series,
@@ -612,6 +614,93 @@ async def test_france_temp_hourly_goes_on_with_open_meteo_after_the_models(sim_c
     # The 72 hours of the models first (their own temperatures), then Open-Meteo's (25.0) for the later ones, with its credit.
     assert temp.temp_c[:3] == [10.0, 10.5, 11.0]
     assert set(temp.temp_c[72:]) == {25.0}
+    assert credit_text(*OPEN_METEO_WEATHER) in (point.weather_attribution or "")
+
+
+# ============================================================================
+# The weather code of each hour of the forecast (``code_hourly``)
+# ============================================================================
+
+
+def test_keep_rain_beyond_keeps_the_weather_code_of_every_hour() -> None:
+    payload = _open_meteo_hourly_payload(past_hours=24, forecast_hours=336)
+    kept = OpenMeteoCollector.keep_rain_beyond(OpenMeteoCollector.parse_hourly(payload))
+    assert len(kept["code_hours"]) == 360
+    # The code is the one of the hour before its time: the hour of row 24 (BASE_UTC) takes row 25 (2), the hour of row 29 row 30 (61).
+    assert kept["code_hours"][24] == (BASE_UTC, 2)
+    assert kept["code_hours"][29] == (BASE_UTC + 5 * 3600, 61)
+    assert OpenMeteoCollector.keep_rain_beyond({"utc_offset_s": 0, "hourly_all": []})["code_hours"] == []
+
+
+def test_code_hourly_of_takes_the_hours_of_hourly_first_then_open_meteo() -> None:
+    own = [HourlyWeatherPoint(time_utc=BASE_UTC + h * 3600, weather_code=60 + h) for h in range(-2, 3)]
+    later = [(BASE_UTC + h * 3600, 95) for h in range(6)]
+    later += [(BASE_UTC + 7 * 3600, None), (BASE_UTC + 8 * 3600, 0)]
+    code = code_hourly_of({"hourly_all": own, "code_hours": later}, BASE_UTC + 1800)
+    assert code is not None
+    assert code.start_utc == BASE_UTC and code.interval_minutes == 60  # the hour in progress, never a past one
+    # The codes of ``hourly`` where they are, Open-Meteo's after the last of them; an hour nobody gives is null, and a clear sky (0) stays 0.
+    assert code.code == [60, 61, 62, 95, 95, 95, None, None, 0]
+
+
+def test_code_hourly_of_stops_at_the_days_of_the_forecast_and_needs_a_value() -> None:
+    code = code_hourly_of({"hourly_all": [], "code_hours": [(BASE_UTC + h * 3600, 3) for h in range(400)]}, BASE_UTC)
+    assert code is not None and len(code.code) == 14 * 24
+    assert code_hourly_of({"hourly_all": [], "code_hours": [(BASE_UTC, None)]}, BASE_UTC) is None
+    assert code_hourly_of({"hourly_all": [], "code_hours": [(BASE_UTC - 7200, 1)]}, BASE_UTC) is None  # over
+    assert code_hourly_of(None, BASE_UTC) is None
+
+
+def test_with_code_hours_adds_open_meteo_and_its_credit_only_for_later_hours() -> None:
+    own = [HourlyWeatherPoint(time_utc=BASE_UTC + h * 3600, weather_code=3) for h in range(3)]
+    bundle = {"attribution": "Météo-France", "hourly_all": own}
+    out = with_code_hours(bundle, {"code_hours": [(BASE_UTC + h * 3600, 95) for h in range(5)]})
+    assert out is not None and out["code_hours"] == [(BASE_UTC + 3 * 3600, 95), (BASE_UTC + 4 * 3600, 95)]
+    assert credit_text(*OPEN_METEO_WEATHER) in out["attribution"]
+    # Nothing after the models' hours: the bundle as it was, without Open-Meteo's credit.
+    assert with_code_hours(bundle, {"code_hours": [(BASE_UTC + h * 3600, 95) for h in range(3)]}) is bundle
+    assert with_code_hours(bundle, None) is bundle
+
+
+@pytest.mark.asyncio
+async def test_code_hourly_reaches_the_days_of_the_forecast_on_full_points_only(sim_clock: SimClock, tmp_path: Path) -> None:
+    om_provider = _open_meteo_router(_open_meteo_hourly_payload(forecast_hours=336))
+    service = make_service(tmp_path / "code.db", open_meteo=OpenMeteoCollector(http_client=om_provider.client()))
+    compact_point = await service.build_point_response(40.71, -74.01, compact=True)
+    assert compact_point.code_hourly is None
+    for device_type in (DeviceType.WEB, DeviceType.GENERIC):  # every client of the full point, not only the web one
+        point = await service.build_point_response(40.71, -74.01, device_type=device_type, compact=False)
+        code = point.code_hourly
+        # 335 hours: the last time of the answer gives only the code of the hour before it, as for the rain.
+        assert code is not None and code.start_utc == BASE_UTC and len(code.code) == 335
+        assert all(isinstance(c, int) for c in code.code)
+        # The first hours agree with ``hourly``.
+        assert point.hourly is not None and [h.weather_code for h in point.hourly[:6]] == code.code[:6]
+
+
+@pytest.mark.asyncio
+async def test_france_code_hourly_goes_on_with_open_meteo_after_the_models(sim_clock: SimClock, tmp_path: Path) -> None:
+    mf_hourly = _open_meteo_hourly_payload(base_utc=BASE_UTC, past_hours=24, forecast_hours=MF_ASKED_HOURS, offset_s=3600, include_uv_and_prob=False)
+    daily_with_hourly = {**gateway_daily(), "hourly": mf_hourly["hourly"]}
+
+    def gw_answer(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json=gateway_now() if "current" in request.url.params else daily_with_hourly)
+
+    public_hourly = _open_meteo_hourly_payload(base_utc=BASE_UTC, past_hours=24, forecast_hours=336, offset_s=3600)
+    public_hourly["hourly"]["weather_code"] = [95] * len(public_hourly["hourly"]["time"])
+    service = make_service(
+        tmp_path / "fr-code.db",
+        open_meteo=OpenMeteoCollector(http_client=_open_meteo_router(public_hourly).client()),
+        meteofrance_weather=MeteoFranceWeatherCollector("http://gateway.test", http_client=Provider(answer=gw_answer).client()),
+    )
+    point = await service.build_point_response(*VANNES, device_type=DeviceType.GENERIC, compact=False)
+    assert point.weather_provider == "Météo-France (AROME, ARPEGE)"
+    code = point.code_hourly
+    # 335 hours: Open-Meteo's last time gives only the code of the hour before it.
+    assert code is not None and code.start_utc == BASE_UTC and len(code.code) == 335
+    # The 72 hours of the models first (their own codes, 2 or 61), then Open-Meteo's (95) for the later ones, with its credit.
+    assert set(code.code[:72]) <= {2, 61}
+    assert set(code.code[72:]) == {95}
     assert credit_text(*OPEN_METEO_WEATHER) in (point.weather_attribution or "")
 
 
