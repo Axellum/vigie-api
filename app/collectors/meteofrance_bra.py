@@ -39,7 +39,7 @@ from shapely.prepared import prep
 from shapely.strtree import STRtree
 
 from app import clock
-from app.collectors.base import BaseCollector
+from app.collectors.base import METEO_FRANCE_PORTAL_CONNECTION, BaseCollector
 from app.models.avalanches import (
     EAWS_DANGER_LABELS,
     AvalancheBulletin,
@@ -335,6 +335,7 @@ class MeteoFranceBRACollector(BaseCollector[BRAMassifBulletin]):
             ttl_seconds=BRA_TTL_SECONDS,
             timeout_seconds=15.0,
             http_client=http_client,
+            connection=METEO_FRANCE_PORTAL_CONNECTION,
         )
         self._key = api_key
         self.secrets = (api_key,)

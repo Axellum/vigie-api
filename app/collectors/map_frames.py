@@ -37,7 +37,7 @@ from typing import Any, Generic, Optional, TypeVar
 import httpx
 
 from app import clock
-from app.collectors.base import BaseCollector, Collected
+from app.collectors.base import METEO_FRANCE_PORTAL_CONNECTION, BaseCollector, Collected
 from app.collectors.budget import BudgetExhaustedError
 from app.collectors.map_image_store import MapImageStore, StoredImage
 from app.models.schemas import ProviderHealth
@@ -183,6 +183,7 @@ class HourlyMapCollector(BaseCollector[Held[Any]]):
             recovery_timeout_seconds=300,
             timeout_seconds=timeout_seconds,
             http_client=http_client,
+            connection=METEO_FRANCE_PORTAL_CONNECTION,
         )
         self._key = api_key
         self.secrets = (api_key,)

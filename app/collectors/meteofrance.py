@@ -34,7 +34,7 @@ from typing import Any, Optional
 import httpx
 
 from app.attribution import credit_text
-from app.collectors.base import BaseCollector
+from app.collectors.base import METEO_FRANCE_PORTAL_CONNECTION, BaseCollector
 from app.models.schemas import SeverityLevel
 from app.models.vigilance import (
     Vigilance,
@@ -427,6 +427,7 @@ class MeteoFranceVigilanceCollector(BaseCollector[MeteoFranceVigilanceStatus]):
             ttl_seconds=TTL_SECONDS,
             timeout_seconds=15.0,
             http_client=http_client,
+            connection=METEO_FRANCE_PORTAL_CONNECTION,
         )
         self._key = api_key
         self.secrets = (api_key,)
