@@ -238,7 +238,8 @@ Le nombre d'appels aux fournisseurs ne doit pas croître avec le nombre de clien
   Open-Meteo ci-dessous ; une panne des deux autres n'omet que ce qu'ils auraient donné. Avec les heures (`compact=false`), la partie horaire
   d'Open-Meteo est demandée aussi, pour l'altitude de la limite de gel que les modèles ne donnent pas (`with_freezing_level`) et pour la pluie
   des heures qui suivent les leurs, jusqu'au 14e jour (`with_rain_hours`, lue par `rain_hourly_of` dans `rain_hourly`), et pour les nuages
-  par étage et le rayonnement solaire de ces mêmes heures (`with_sky_hours`, lus par `sky_hourly_of` dans `sky_hourly`).
+  par étage et le rayonnement solaire de ces mêmes heures (`with_sky_hours`, lus par `sky_hourly_of` dans `sky_hourly`), et pour leur
+  température (`with_temp_hours`, lue par `temp_hourly_of` dans `temp_hourly`).
 - **Un budget d'appels par source.** Chaque requête passe par `BaseCollector._get`, qui la compte
   (et son poids) sur une fenêtre glissante de 24 heures. Un fournisseur qui a un quota publié (Open-Meteo,
   MET Norway, RainViewer ; `app/collectors/budget.py`) ne reçoit jamais une requête qui le dépasserait :
