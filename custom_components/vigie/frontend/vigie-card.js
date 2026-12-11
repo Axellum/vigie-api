@@ -54,6 +54,7 @@ const PALETTES = {
     vent: '#7FD1FF', pluie: '#58B4FF', pluieFaible: '#7FD1FF', pluieForte: '#3A8CF0',
     ramp: ['#7FB2FF', '#5CD6FF', '#7BE495', '#FFC94A', '#FF6B4A'],
     lueurNuit: '#6F8FE0', lueurCouvert: '#A9B6C4', lueurSoleil: '#FFC94A', lueurA: 1, creux: '#3A4654',
+    nuitJours: '#0A1120', nuitJoursA: 0.3,  // the nights behind the curve of the days (Meridien's)
     icon: { soleil: '#FFC83D', lune: '#EFE9CF', nuage: '#E3EAF2', nuageSombre: '#8F9DB2', eau: '#58B4FF', neige: '#FFFFFF', eclair: '#FFD93D', brume: '#AAB6C4' },
   },
   light: {
@@ -63,6 +64,7 @@ const PALETTES = {
     vent: '#0F78B0', pluie: '#1E78D6', pluieFaible: '#4A9BE8', pluieForte: '#155DB0',
     ramp: ['#2F6FDB', '#0A88B8', '#2E9E55', '#C77A00', '#D0391E'],
     lueurNuit: '#4A68C4', lueurCouvert: '#8C9AAA', lueurSoleil: '#F0B400', lueurA: 0.8, creux: '#C9D1DA',
+    nuitJours: '#12171C', nuitJoursA: 0.07,
     icon: { soleil: '#F2A900', lune: '#B9A642', nuage: '#B8C3CF', nuageSombre: '#7D8B9B', eau: '#1E78D6', neige: '#7FA6CC', eclair: '#E0A800', brume: '#8C99A8' },
   },
 };
@@ -1643,9 +1645,126 @@ function dayRainBins(c, date, steps) {
   return { from: Math.min(...list.map((x) => x.a)), to: Math.max(...list.map((x) => x.b)), bins: list };
 }
 
+// The one temperature curve of the days (the Meridien screen's, chosen by the owner on 2026-12-10 and asked for here on
+// 2026-12-11): `temp_hourly` of the answer, the temperature at the start of each hour over 14 days, so that the days say WHEN
+// they are coldest and warmest, which their low and high do not. The known hours from the hour under way, linked up to the first
+// hole of more than 3 unknown hours in a row (a curve over it would make up hours); the days from today it goes through WHOLE
+// (their end at most 3 unknown hours after its last hour), each hour placed in its day at its share of the day; the days after
+// keep their high and low. Its peaks and dips (zigzag: kept once the curve has moved 1.5 °C away from them; never the first
+// point, the temperature of now, nor the last extreme, which nothing confirms yet); the nights of its days at the place. Nothing
+// is made up from a day's low and high (Paris on 2026-12-10: up to 3.9 °C off, 3 days of 7 at their extreme at midnight or
+// 11 pm). null without a series (an answer from before 2026-12-10) or when it covers no day: then the days are as before.
+const CURVE_GAP_H = 3, CURVE_TURN_C = 1.5;
+function dayCurve(c, list) {
+  const th = c.point?.temp_hourly;
+  if (!num(th?.start_utc) || !Array.isArray(th.temp_c) || !list.length) return null;
+  const s = (num(th.interval_minutes) && th.interval_minutes > 0 ? th.interval_minutes : 60) * 60, gap = (CURVE_GAP_H + 1) * 3600;
+  const start = Date.parse(`${list[0].date}T00:00:00Z`) / 1000 - c.offset;
+  let n = 1;  // the days one after the other from today (a day the answer left out stops the curve there)
+  while (n < list.length && Date.parse(`${list[n].date}T00:00:00Z`) / 1000 - c.offset === start + n * 86400) n++;
+  const from = Math.max(c.now, start), known = [];
+  th.temp_c.forEach((v, i) => { const t = th.start_utc + i * s; if (num(v) && t + s > from && t < start + n * 86400) known.push({ t, v }); });
+  if (known.length < 2 || known[0].t - from > CURVE_GAP_H * 3600) return null;
+  let m = 1;
+  while (m < known.length && known[m].t - known[m - 1].t <= gap) m++;
+  let k = 0;
+  while (k < n && known[m - 1].t >= start + (k + 1) * 86400 - gap) k++;
+  const pts = known.slice(0, m).filter((p) => p.t < start + k * 86400);
+  if (pts.length < 2) return null;
+  // The low and high of the hours of each day it goes through; a day with none of them (a series that starts after it) keeps
+  // its high and low.
+  const ext = Array.from({ length: k }, (_, j) => {
+    const v = pts.filter((p) => p.t >= start + j * 86400 && p.t < start + (j + 1) * 86400).map((p) => p.v);
+    return v.length ? { lo: Math.min(...v), hi: Math.max(...v) } : null;
+  });
+  const turns = [];
+  let hi = 0, lo = 0, dir = 0;  // 1: looking for a peak; -1: for a dip; 0: not yet
+  for (let i = 1; i < pts.length; i++) {
+    if (pts[i].v > pts[hi].v) hi = i;
+    if (pts[i].v < pts[lo].v) lo = i;
+    if (dir >= 0 && pts[hi].v - pts[i].v >= CURVE_TURN_C) { if (hi) turns.push({ i: hi, top: true }); dir = -1; hi = i; lo = i; }
+    else if (dir <= 0 && pts[i].v - pts[lo].v >= CURVE_TURN_C) { if (lo) turns.push({ i: lo, top: false }); dir = 1; hi = i; lo = i; }
+  }
+  const co = c.point?.coordinates, nights = [];
+  if (num(co?.lat) && num(co?.lon)) for (let j = 0; j < k; j++) if (ext[j]) nights.push(...nightsOf(co.lat, co.lon, start + j * 86400, start + (j + 1) * 86400));
+  return { start, k, pts, ext, turns, nights };
+}
+// The parts of [a, b) when the sun is down at a place (its centre under -0.833°), by 5 minutes then to 20 s: before sunrise and
+// after sunset, the whole of it in a polar night, nothing in a polar day.
+function nightsOf(lat, lon, a, b) {
+  const up = (ts) => sunElevation(lat, lon, ts) > -0.833, edge = (x, y, was) => { while (y - x > 20) { const m = (x + y) / 2; if (up(m) === was) x = m; else y = m; } return Math.round(y); };
+  const out = [];
+  let was = up(a), from = was ? null : a;
+  for (let t = a + 300; t <= b; t += 300) {
+    const u = up(Math.min(t, b - 1));
+    if (u === was) continue;
+    const at = edge(t - 300, Math.min(t, b - 1), was);
+    if (u) { out.push([from, at]); from = null; } else from = at;
+    was = u;
+  }
+  if (from !== null) out.push([from, b]);
+  return out;
+}
+
+// The temperatures of the days over the one curve (`dayCurve`), the drawing chosen on 2026-12-10 for Meridien: the nights in dark
+// bands behind it (from under the clouds to the bottom of the zone of the temperatures), a veil of its colour under it, the curve
+// in the colours of its temperatures, a circled point and the temperature at each peak (above, as the highs were) and each dip
+// (below, as the lows were), at their hour. The labels are laid in the order of the hours, kept inside the strip; one that would
+// overlap one already laid is left out, with its point. The days after the curve keep their two curves, their band and their
+// points, as before. `g`: the geometry of `daysBlock`.
+function oneCurve(c, C, list, g) {
+  const P = c.P, { cw, wa, cut, dC, yOf, mx, mn, id, dot, on } = g, H = 170 - cut + dC;
+  const xOf = (t) => (cw * (t - C.start)) / 86400, xy = C.pts.map((p) => ({ x: xOf(p.t), y: yOf(p.v) }));
+  const meanT = sum(C.pts.map((p) => p.v)) / C.pts.length, base = yOf(Math.min(...C.pts.map((p) => p.v))) + 26, top = Math.min(...xy.map((p) => p.y));
+  const every = Math.ceil(C.pts.length / 112);
+  let defs = `<linearGradient id="${id}v" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${r1(top)}" y2="${r1(base)}"><stop offset="0" stop-color="${tempColour(P, meanT)}" stop-opacity=".26"/><stop offset="1" stop-color="${tempColour(P, meanT)}" stop-opacity="0"/></linearGradient>` +
+    `<linearGradient id="${id}c" gradientUnits="userSpaceOnUse" x1="0" x2="${r1(wa)}" y1="0" y2="0">` +
+    C.pts.filter((p, i) => i % every === 0 || i === C.pts.length - 1).map((p) => `<stop offset="${r1(clamp(xOf(p.t) / wa, 0, 1) * 100)}%" stop-color="${tempColour(P, p.v)}"/>`).join('') + '</linearGradient>';
+  let s = C.nights.map(([a, b]) => `<rect x="${r1(xOf(a))}" y="${50 + dC}" width="${r1(xOf(b) - xOf(a))}" height="${H - 50 - dC}" fill="${P.nuitJours}" fill-opacity="${P.nuitJoursA}"/>`).join('');
+  const line = smooth(xy);
+  s += `<path d="${line} L${r1(xy[xy.length - 1].x)} ${r1(base)} L${r1(xy[0].x)} ${r1(base)} Z" fill="url(#${id}v)"/>` +
+    `<path d="${line}" fill="none" stroke="url(#${id}c)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>`;
+  // The days off the curve, in runs of days one after the other: their two curves and their band, as before.
+  const runs = [];
+  list.forEach((d, i) => { if (on(i)) return; if (runs.length && runs[runs.length - 1][runs[runs.length - 1].length - 1] === i - 1) runs[runs.length - 1].push(i); else runs.push([i]); });
+  if (runs.length) {
+    defs += tempStops(P, `${id}x`, list.map((d) => d.tmax), wa) + tempStops(P, `${id}n`, list.map((d) => d.tmin), wa);
+    runs.forEach((r, k) => {
+      const a = r.map((i) => mx[i]), b = r.map((i) => mn[i]), m = (key) => sum(r.map((i) => list[i][key])) / r.length;
+      if (r.length > 1) {
+        defs += `<linearGradient id="${id}b${k}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${tempColour(P, m('tmax'))}" stop-opacity=".2"/><stop offset="1" stop-color="${tempColour(P, m('tmin'))}" stop-opacity=".16"/></linearGradient>`;
+        s += `<path d="${smooth(a)}${smooth(b.slice().reverse()).replace(/^M/, ' L')} Z" fill="url(#${id}b${k})"/><path d="${smooth(a)}" fill="none" stroke="url(#${id}x)" stroke-width="4" stroke-linecap="round"/>` +
+          `<path d="${smooth(b)}" fill="none" stroke="url(#${id}n)" stroke-width="3" stroke-linecap="round"/>`;
+      }
+      s += r.map((i) => dot(mx[i], tempColour(P, list[i].tmax)) + dot(mn[i], tempColour(P, list[i].tmin))).join('');
+    });
+  }
+  // The peaks and dips: their label as wide as its characters (Roboto: a digit 0.56 of the size, the minus 0.55, the degree 0.38,
+  // and 2 px), inside the strip, never over another.
+  const laid = [];
+  let labels = '';
+  for (const tp of C.turns) {
+    const p = xy[tp.i], v = C.pts[tp.i].v, txt = `${c.fmt(v)}°`, fs = tp.top ? 15 : 13, h = fs + 3;
+    const w = fs * (0.56 * txt.replace(/[^0-9]/g, '').length + (txt.startsWith('-') ? 0.55 : 0) + 0.38) + 2;
+    const box = { x: clamp(p.x - w / 2, 0, wa - w), y: tp.top ? p.y - 26 : p.y + 7, w, h };
+    if (laid.some((q) => box.x < q.x + q.w && q.x < box.x + box.w && box.y < q.y + q.h && q.y < box.y + box.h)) continue;
+    laid.push(box);
+    s += dot(p, tempColour(P, v));
+    labels += `<span class="lb" style="left:${r1(box.x + w / 2 - 22)}px;top:${r1(box.y)}px;width:44px;font-size:${fs}px;${tp.top ? '' : 'font-weight:500;'}color:${tempColour(P, v)}">${txt}</span>`;
+  }
+  for (const r of runs) for (const i of r) {
+    const d = list[i];
+    labels += `<span class="lb" style="left:${r1(mx[i].x - 22)}px;top:${r1(mx[i].y - 26)}px;width:44px;font-size:15px;color:${tempColour(P, d.tmax)}">${c.fmt(d.tmax)}°</span>` +
+      `<span class="lb" style="left:${r1(mn[i].x - 22)}px;top:${r1(mn[i].y + 7)}px;width:44px;font-size:13px;font-weight:500;color:${tempColour(P, d.tmin)}">${c.fmt(d.tmin)}°</span>`;
+  }
+  return `<svg class="ov" style="top:0" width="${r1(wa)}" height="${H}" viewBox="0 0 ${r1(wa)} ${H}" aria-hidden="true"><defs>${defs}</defs>${s}</svg>${labels}`;
+}
+
 // The days, as far as the answer gives them (14 days), 7 in view (10 on a wide card) and the others scrolled to: a column per
 // day, tinted by its sun (its hours of sunshine over its daylight where the answer gives them, else the cloud cover of its hours,
-// then its weather code); the highest and lowest as two curves around a band (their scale over all the days); the rain as small
+// then its weather code); one temperature curve through the hours of the days the answer gives them for (`dayCurve`: a veil under
+// it, the nights in dark bands behind it, its peaks and dips written at their hour), the highest and lowest of the other days as
+// two curves around a band (their scale over all the days); the rain as small
 // columns, one per 3 hours, as in the hours (sketch C of 2026-12-01: the scale of the radar in the title, no amount written), over
 // a thin line as long as the hours known; a day the answer gives no hour of writes its amount in small instead, so that it never
 // looks dry. Then the strongest wind with its unit (and its direction where the hours of the answer cover the day), the gusts
@@ -1691,27 +1810,32 @@ function daysBlock(c, w, nMax, cut = 0, rest = 0) {
   // The line of the gusts under the wind (14 px and its gap) where a day has some: without it, it went past the bottom of the
   // columns (seen on 2026-11-27 in Biarritz, 5 px past, the ring of today's column across it).
   const hasG = rest <= 0 && info.some((x) => num(x.gust)), H = 235 + (hasG ? 16 : 0) - cut + D;
-  const lo = Math.floor(Math.min(...list.map((d) => d.tmin))) - 1, hi = Math.ceil(Math.max(...list.map((d) => d.tmax))) + 1;
+  // The one curve through the hours of the days it goes through whole, their scale the low and high of those hours.
+  const C = dayCurve(c, list), on = (i) => !!C && i < C.k && !!C.ext[i];
+  const lows = list.map((d, i) => (on(i) ? C.ext[i].lo : d.tmin)), highs = list.map((d, i) => (on(i) ? C.ext[i].hi : d.tmax));
+  const lo = Math.floor(Math.min(...lows)) - 1, hi = Math.ceil(Math.max(...highs)) + 1;
   const yOf = (t) => 150 - cut - ((t - lo) / (hi - lo)) * (76 - cut) + dC;
   const mx = list.map((d, i) => ({ x: cw * (i + 0.5), y: yOf(d.tmax) })), mn = list.map((d, i) => ({ x: cw * (i + 0.5), y: yOf(d.tmin) }));
   const maxD = smooth(mx), minD = smooth(mn), band = `${maxD}${smooth(mn.slice().reverse()).replace(/^M/, ' L')} Z`, id = uid();
   const mean = (key) => sum(list.map((d) => d[key])) / n;
   // The title and the scale on one line: the title without "max and min" where they do not fit beside each other (measured 344 px
-  // in French, 352 in English, Roboto), then the scale tighter (`c.daysTitle`, raised by `_render` when it measures the line cut).
-  const level = Math.max(c.daysTitle || 0, w < 352 ? 1 : 0);
+  // in French, 352 in English, Roboto), then the scale tighter (`c.daysTitle`, raised by `_render` when it measures the line cut);
+  // never "max and min" over the one curve.
+  const level = Math.max(c.daysTitle || 0, w < 352 || C ? 1 : 0);
   let s = section(c.t(level ? 'days_title_short' : 'days_title', { n }), rainScale(c, level >= 2)) + `<div class="defil" data-defil="d"><div class="cols" style="width:${r1(wa)}px;height:${H}px">` +
     list.map((d, i) => column(c, cw * i, cw, H, glow(P, info[i].sun, true), i === 0, 10)).join('');
   s += cells(n, 3, list.map((d, i) => `<div class="dh"><b style="color:${i === 0 ? P.accent : P.texte}">${i === 0 ? c.t('today_short') : tight ? c.dayName(d.date) : `${c.dayName(d.date)} ${Number(d.date.slice(8))}`}</b>${icon(P, wmoKind(d.code), 30)}</div>`));
   // The clouds: a bin of 3 hours at its place in the day, 6 px off the sides of the column, as the rain.
   if (dC) s += `<svg class="ov nuages" style="top:50px" width="${r1(wa)}" height="${dC}" viewBox="0 0 ${r1(wa)} ${dC}" aria-hidden="true">${bins.map((B) => B.map((b) => cloudStrokes(P, b.x, (cw - 12) / 8, b)).join('')).join('')}</svg>`;
   const dot = (p, col) => `<circle cx="${r1(p.x)}" cy="${r1(p.y)}" r="3.75" fill="var(--vc-carte)" stroke="${col}" stroke-width="2.5"/>`;
-  s += `<svg class="ov" style="top:0" width="${r1(wa)}" height="${170 - cut + dC}" viewBox="0 0 ${r1(wa)} ${170 - cut + dC}" aria-hidden="true"><defs>` +
+  if (C) s += oneCurve(c, C, list, { cw, wa, n, cut, dC, yOf, mx, mn, id, dot, on });
+  else s += `<svg class="ov" style="top:0" width="${r1(wa)}" height="${170 - cut + dC}" viewBox="0 0 ${r1(wa)} ${170 - cut + dC}" aria-hidden="true"><defs>` +
     `<linearGradient id="${id}b" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${tempColour(P, mean('tmax'))}" stop-opacity=".2"/><stop offset="1" stop-color="${tempColour(P, mean('tmin'))}" stop-opacity=".16"/></linearGradient>` +
     tempStops(P, `${id}x`, list.map((d) => d.tmax), wa) + tempStops(P, `${id}n`, list.map((d) => d.tmin), wa) + '</defs>' +
     `<path d="${band}" fill="url(#${id}b)"/><path d="${maxD}" fill="none" stroke="url(#${id}x)" stroke-width="4" stroke-linecap="round"/>` +
     `<path d="${minD}" fill="none" stroke="url(#${id}n)" stroke-width="3" stroke-linecap="round"/>` +
     list.map((d, i) => dot(mx[i], tempColour(P, d.tmax)) + dot(mn[i], tempColour(P, d.tmin))).join('') + '</svg>';
-  s += list.map((d, i) => `<span class="lb" style="left:${r1(mx[i].x - 22)}px;top:${r1(mx[i].y - 26)}px;width:44px;font-size:15px;color:${tempColour(P, d.tmax)}">${c.fmt(d.tmax)}°</span>` +
+  if (!C) s += list.map((d, i) => `<span class="lb" style="left:${r1(mx[i].x - 22)}px;top:${r1(mx[i].y - 26)}px;width:44px;font-size:15px;color:${tempColour(P, d.tmax)}">${c.fmt(d.tmax)}°</span>` +
     `<span class="lb" style="left:${r1(mn[i].x - 22)}px;top:${r1(mn[i].y + 7)}px;width:44px;font-size:13px;font-weight:500;color:${tempColour(P, d.tmin)}">${c.fmt(d.tmin)}°</span>`).join('');
   // The light: its band reaches 2 px into the top of the zone of the rain.
   if (dL) {
