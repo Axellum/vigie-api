@@ -553,8 +553,10 @@ def test_temp_hourly_of_takes_the_hours_of_hourly_first_then_open_meteo() -> Non
     temp = temp_hourly_of({"hourly_all": own, "temp_hours": later}, BASE_UTC + 1800)
     assert temp is not None
     assert temp.start_utc == BASE_UTC and temp.interval_minutes == 60  # the hour in progress, never a past one
-    # The temperatures of ``hourly`` where they are, Open-Meteo's after the last of them; an hour nobody gives is null.
-    assert temp.temp_c == [10.0, 11.0, 12.0, 20.0, 20.0, 20.0, None, None, 3.0]
+    # The temperatures of ``hourly`` where they are, Open-Meteo's after the last of them; an hour nobody gives is null. Open-Meteo
+    # says 20.0 at the last hour of ``hourly`` (12.0): its next hours are brought down by 8.0 x 5/6, 4/6, 3/6, ... (the seam).
+    assert temp.temp_c == [10.0, 11.0, 12.0, 13.3, 14.7, 16.0, None, None, 3.0]
+    assert temp.seams_utc == [BASE_UTC + 2 * 3600]
 
 
 def test_temp_hourly_of_stops_at_the_days_of_the_forecast_and_needs_a_value() -> None:
@@ -569,11 +571,82 @@ def test_with_temp_hours_adds_open_meteo_and_its_credit_only_for_later_hours() -
     own = [HourlyWeatherPoint(time_utc=BASE_UTC + h * 3600, temp_c=10.0) for h in range(3)]
     bundle = {"attribution": "Météo-France", "hourly_all": own}
     out = with_temp_hours(bundle, {"temp_hours": [(BASE_UTC + h * 3600, 25.0) for h in range(5)]})
-    assert out is not None and out["temp_hours"] == [(BASE_UTC + 3 * 3600, 25.0), (BASE_UTC + 4 * 3600, 25.0)]
+    # The later hours, and the last hour of the models: the difference there is the step ``temp_hourly_of`` fades.
+    assert out is not None and out["temp_hours"] == [(BASE_UTC + h * 3600, 25.0) for h in (2, 3, 4)]
     assert credit_text(*OPEN_METEO_WEATHER) in out["attribution"]
     # Nothing after the models' hours: the bundle as it was, without Open-Meteo's credit.
     assert with_temp_hours(bundle, {"temp_hours": [(BASE_UTC + h * 3600, 25.0) for h in range(3)]}) is bundle
     assert with_temp_hours(bundle, None) is bundle
+
+
+# The seams read on 2026-12-11: ``/v1/point?compact=false`` of the public instance at 08:01 UTC (its hourly part cached before the
+# run of 00 UTC of ECMWF IFS came in, at 07:44 UTC) and our Open-Meteo at 08:02 UTC (that run in).
+SEEN_AT = int(datetime(2026, 12, 11, 7, 40, tzinfo=timezone.utc).timestamp())  # when the step of Paris was seen
+RUN_SEAM_DAY = int(datetime(2026, 12, 16, 10, tzinfo=timezone.utc).timestamp())  # 10:00 UTC, the first hour of the tests below
+RUN_SEAM = RUN_SEAM_DAY + 8 * 3600  # 18:00 UTC: the +144 h of the run of 18 UTC on 2026-12-10
+
+
+def _one_hour_steps(values: list[Any]) -> list[float]:
+    return [round(b - a, 1) for a, b in zip(values, values[1:], strict=False)]
+
+
+def test_temp_hourly_of_fades_the_seam_between_two_runs_of_ecmwf_in_paris() -> None:
+    # Paris, 16/12 from 10:00 to 08:00 UTC the next day: 6.5 at 18:00, the last hour of the newer run, then 9.9 (the older one).
+    served = [8.6, 8.9, 9.2, 9.3, 9.2, 9.0, 8.2, 7.2, 6.5, 9.9, 9.9, 9.9, 9.9, 9.8, 9.7, 9.5, 9.3, 8.9, 8.6, 8.4, 8.3, 8.3, 8.4]
+    assert max(_one_hour_steps(served)) == 3.4  # the step drawn before
+    bundle = {"hourly_all": [], "temp_hours": [(RUN_SEAM_DAY + i * 3600, c) for i, c in enumerate(served)]}
+    temp = temp_hourly_of(bundle, SEEN_AT)
+    assert temp is not None and temp.start_utc == RUN_SEAM_DAY
+    assert temp.seams_utc == [RUN_SEAM]
+    # Off the mean slope by 3.75: the older run is brought down by 3.75 x 5/6, 4/6, ... and is untouched from 00:00 UTC on.
+    assert temp.temp_c[:9] == served[:9]
+    assert temp.temp_c[9:14] == [6.8, 7.4, 8.0, 8.7, 9.2]
+    assert temp.temp_c[14:] == served[14:]
+    # From 18:00 UTC on it rises by 0.7 an hour at most; the largest step left is the newer run's own (8.2 to 7.2 at 17:00).
+    assert max(_one_hour_steps(temp.temp_c[8:15])) <= 0.7
+    assert max(abs(s) for s in _one_hour_steps(temp.temp_c)) == 1.0
+
+
+def test_temp_hourly_of_fades_the_seam_between_two_runs_of_ecmwf_in_lorient() -> None:
+    # Lorient, the same hours: 8.3 at 18:00 UTC while the evening cools, then 9.9.
+    served = [12.4, 12.7, 12.7, 12.6, 12.3, 11.7, 10.6, 9.3, 8.3, 9.9, 9.4, 9.0, 8.6, 8.2, 7.9, 7.7, 7.5, 7.4, 7.3, 7.4, 7.5, 7.9, 8.5]
+    bundle = {"hourly_all": [], "temp_hours": [(RUN_SEAM_DAY + i * 3600, c) for i, c in enumerate(served)]}
+    temp = temp_hourly_of(bundle, SEEN_AT)
+    assert temp is not None and temp.seams_utc == [RUN_SEAM]
+    assert temp.temp_c[:9] == served[:9] and temp.temp_c[14:] == served[14:]
+    assert temp.temp_c[9:14] == [7.9, 7.8, 7.8, 7.8, 7.8]
+    assert all(s <= 0.1 for s in _one_hour_steps(temp.temp_c[7:15]))  # it goes on cooling, it no longer jumps up
+
+
+def test_temp_hourly_of_fades_the_step_where_open_meteo_takes_over_from_the_models() -> None:
+    # Lorient on 14/12, the last hours of the Météo-France models (to 06:00 UTC), then Open-Meteo, 3.2 above them at 06:00.
+    day = int(datetime(2026, 12, 14, tzinfo=timezone.utc).timestamp())
+    models = [7.1, 7.5, 7.9, 8.4, 8.6, 8.8, 9.0]
+    open_meteo = [12.2, 12.1, 12.0, 12.2, 12.8, 13.3, 13.7, 13.7]  # from 06:00 UTC
+    bundle = {
+        "hourly_all": [HourlyWeatherPoint(time_utc=day + h * 3600, temp_c=c) for h, c in enumerate(models)],
+        "temp_hours": [(day + (6 + h) * 3600, c) for h, c in enumerate(open_meteo)],
+    }
+    temp = temp_hourly_of(bundle, day)
+    assert temp is not None and temp.seams_utc == [day + 6 * 3600]
+    # Before: 9.0 then 12.1, a step of 3.1 in one hour. After: the models untouched, Open-Meteo reached at 12:00 UTC.
+    assert temp.temp_c == models + [9.4, 9.9, 10.6, 11.7, 12.8, 13.7, 13.7]
+    assert max(_one_hour_steps(temp.temp_c)) <= 1.1
+
+
+def test_temp_hourly_of_leaves_a_step_the_hours_around_explain() -> None:
+    # A real fall at 06:00 UTC in the window of the seams, on the slope of the hours around it: no seam.
+    falling = [10.0 - 1.1 * i for i in range(8)]  # from 14:00 UTC, through 18:00
+    bundle = {"hourly_all": [], "temp_hours": [(RUN_SEAM + (i - 4) * 3600, round(c, 1)) for i, c in enumerate(falling)]}
+    temp = temp_hourly_of(bundle, RUN_SEAM - 130 * 3600)
+    assert temp is not None and temp.seams_utc == [] and temp.temp_c == [round(c, 1) for c in falling]
+    # A step off the slope at 18:00 UTC but 35 hours ahead (the models give every hour there: it can be a front), and the same step
+    # 130 hours ahead at 22:00 UTC (no run of ECMWF IFS ends then): untouched.
+    steep = [20.0, 20.4, 15.9, 15.6, 15.4]
+    for first, ahead in ((RUN_SEAM - 3600, 35), (RUN_SEAM + 3 * 3600, 130)):
+        bundle = {"hourly_all": [], "temp_hours": [(first + i * 3600, c) for i, c in enumerate(steep)]}
+        temp = temp_hourly_of(bundle, first + 3600 - ahead * 3600)
+        assert temp is not None and temp.seams_utc == [] and temp.temp_c == steep
 
 
 @pytest.mark.asyncio
@@ -613,7 +686,10 @@ async def test_france_temp_hourly_goes_on_with_open_meteo_after_the_models(sim_c
     assert temp is not None and temp.start_utc == BASE_UTC and len(temp.temp_c) == 336
     # The 72 hours of the models first (their own temperatures), then Open-Meteo's (25.0) for the later ones, with its credit.
     assert temp.temp_c[:3] == [10.0, 10.5, 11.0]
-    assert set(temp.temp_c[72:]) == {25.0}
+    assert set(temp.temp_c[77:]) == {25.0}
+    # Open-Meteo is 9.5 above the models at their last hour (15.5): the step is spread over its first six hours.
+    assert temp.temp_c[71] == 15.5 and temp.temp_c[72:77] == [17.1, 18.7, 20.2, 21.8, 23.4]
+    assert temp.seams_utc == [BASE_UTC + 71 * 3600]
     assert credit_text(*OPEN_METEO_WEATHER) in (point.weather_attribution or "")
 
 

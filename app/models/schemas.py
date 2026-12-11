@@ -353,13 +353,22 @@ class TempHourly(BaseModel):
     its coldest, which a daily minimum and maximum do not say.
 
     Same hours and same sources as `rain_hourly`: those of `hourly` first, then Open-Meteo's. A step is the temperature at
-    the start of its hour, an instant, as `temp_c` of an hour of `hourly`. A value no source gives is null, never 0."""
+    the start of its hour, an instant, as `temp_c` of an hour of `hourly`. A value no source gives is null, never 0.
+
+    Where one forecast gives way to another (Open-Meteo after the hours of `hourly`, or an older run of a model inside
+    Open-Meteo), the step between the two is spread by Vigie over the six hours after the seam, which `seams_utc` lists."""
 
     start_utc: int = Field(description="Start of the first hour (UTC epoch seconds): the hour in progress")
     interval_minutes: int = Field(default=60, description="Length of a step of `temp_c` (minutes)")
     temp_c: list[Optional[float]] = Field(
         description="Air temperature at 2 m (degrees Celsius) at the start of each hour from `start_utc` on, 336 at most; "
         "null for an hour no source gives",
+    )
+    seams_utc: list[int] = Field(
+        default_factory=list,
+        description="Start of each hour (UTC epoch seconds) where one forecast gives way to another: the temperatures of the five "
+        "hours after it are moved by Vigie, so that the step between the two forecasts is spread over six hours instead of drawn in "
+        "one (calculated by Vigie, not by a source); empty when none was found",
     )
 
 

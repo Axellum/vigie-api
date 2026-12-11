@@ -305,7 +305,8 @@ def with_sky_hours(bundle: Optional[dict[str, Any]], public_hourly: Optional[Map
 def with_temp_hours(bundle: Optional[dict[str, Any]], public_hourly: Optional[Mapping[str, Any]]) -> Optional[dict[str, Any]]:
     """``bundle`` with the temperatures of Open-Meteo's hourly part (``temp_hours``, up to 14 days) for the hours after the
     last hour of the Météo-France models that has one, and Open-Meteo's credit: ``temp_hourly`` of ``/v1/point`` goes on with
-    them where the models stop, as ``rain_hourly`` does. ``bundle`` unchanged when the hourly part gives no later hour."""
+    them where the models stop, as ``rain_hourly`` does. That last hour is kept too: ``temp_hourly_of`` fades the step between
+    the two from the difference there. ``bundle`` unchanged when the hourly part gives no later hour."""
     if bundle is None or not public_hourly:
         return bundle
     own = [
@@ -314,8 +315,8 @@ def with_temp_hours(bundle: Optional[dict[str, Any]], public_hourly: Optional[Ma
         if isinstance(point, HourlyWeatherPoint) and point.temp_c is not None
     ]
     last = max(own, default=None)
-    later = [(t, c) for t, c in public_hourly.get("temp_hours") or [] if c is not None and (last is None or t > last)]
-    if not later:
+    later = [(t, c) for t, c in public_hourly.get("temp_hours") or [] if c is not None and (last is None or t >= last)]
+    if not any(last is None or t > last for t, _ in later):
         return bundle
     return {**bundle, "temp_hours": later, "attribution": merge_credits(bundle.get("attribution"), credit_text(*OPEN_METEO_WEATHER))}
 

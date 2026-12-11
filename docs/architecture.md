@@ -240,6 +240,9 @@ The number of calls to the providers must not grow with the number of clients. W
   theirs, up to the 14th day (`with_rain_hours`, read by `rain_hourly_of` into `rain_hourly`), and for the clouds by level and
   the solar radiation of the same hours (`with_sky_hours`, read by `sky_hourly_of` into `sky_hourly`), and for their temperature
   (`with_temp_hours`, read by `temp_hourly_of` into `temp_hourly`) and weather code (`with_code_hours`, read by `code_hourly_of` into `code_hourly`).
+  Where Open-Meteo takes over from the models, and where it goes from a run of ECMWF IFS to an older one (the runs of 06 and 18 UTC
+  stop at +144 h), `temp_hourly_of` spreads the step between the two forecasts over the six hours after the seam and lists the seam
+  in `seams_utc`.
 - **A call budget per source.** Every request goes through `BaseCollector._get`, which counts it
   (and its weight) over a sliding window of 24 hours. A provider with a published quota (Open-Meteo,
   MET Norway, RainViewer; `app/collectors/budget.py`) never gets a request that would exceed it:
