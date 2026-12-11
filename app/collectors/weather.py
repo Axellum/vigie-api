@@ -91,6 +91,28 @@ PRECEDING_HOUR_VARIABLES = frozenset(
     {"precipitation", "precipitation_probability", "wind_gusts_10m", "uv_index", "shortwave_radiation", "weather_code"}
 )
 
+# Where one forecast gives way to another in ``temp_hourly`` (the models of ``hourly`` to Open-Meteo, or two runs of one model inside
+# Open-Meteo), the two rarely agree on the hour where they meet, and the curve of the days drew a vertical step there. The step is
+# spread over the ``SEAM_FADE_HOURS`` hours after the seam: the hours up to the seam keep their values, the hour ``k`` hours after it
+# moves by the mismatch times ``(SEAM_FADE_HOURS - k) / SEAM_FADE_HOURS``, and the later forecast is back, untouched, at the sixth hour.
+# No hour is added: an hour no source gives stays null. The seams are listed in ``TempHourly.seams_utc``: the values there are Vigie's.
+SEAM_FADE_HOURS = 6
+# Open-Meteo keeps one series per model and variable, each run overwriting the hours it reaches. ECMWF IFS, the model our instance's
+# ``best_match`` gives over France after the Météo-France models, runs four times a day, but the runs of 06 and 18 UTC stop at +144 h:
+# until the next run of 00 or 12 UTC comes in (six hours later, plus the time to sync it), the hours after +144 h are still the older
+# run's. Read on our instance on 2026-12-11: its run of 18 UTC on 2026-12-10 was the latest until 07:44 UTC, and Paris went from 6.5 to
+# 9.9 degrees C between 18:00 and 19:00 UTC on 2026-12-16, its +144 h (8.3 to 9.9 in Lorient, the same hour). The answer does not say
+# which run it holds, so a seam is looked for only where such a run ends: an hour at 06 or 18 UTC, 114 to 144 hours ahead (a run at most
+# ``SHORT_RUN_MAX_AGE_HOURS`` old, with the 6 hours of the cache), whose step to the next hour is off the mean slope of the hour before
+# and the hour after it by ``SEAM_MIN_EXCESS_C`` or more (3.75 in Paris, 2.35 in Lorient). Measured the same day on 40 places around the
+# world, with no seam (the run of 00 UTC in): that excess stayed under 0.5 at every 06 and 18 UTC hour beyond +90 h (946 hours; 0.25
+# for 99 % of them), where the models give 3- or 6-hourly steps that Open-Meteo joins smoothly. Before +90 h a real front can make
+# such a step, and none is looked for there.
+SHORT_RUN_UTC_HOURS = (6, 18)
+SHORT_RUN_HORIZON_HOURS = 144
+SHORT_RUN_MAX_AGE_HOURS = 30
+SEAM_MIN_EXCESS_C = 1.0
+
 
 def open_meteo_forecast_url(env: Optional[Mapping[str, str]] = None) -> str:
     """The Open-Meteo forecast endpoint: ``VIGIE_OPEN_METEO_FORECAST_URL`` when set (e.g. a self-hosted Open-Meteo),
@@ -319,14 +341,46 @@ def sky_hourly_of(bundle: Optional[Mapping[str, Any]], reference_utc: int) -> Op
     )
 
 
+def _fade_seam(values: dict[int, float], seam: int, mismatch: float) -> None:
+    """Spread ``mismatch`` (degrees C: how far the forecast after ``seam`` is above the one up to it) over the ``SEAM_FADE_HOURS``
+    hours after ``seam``: the hour ``k`` hours after it moves by ``-mismatch * (SEAM_FADE_HOURS - k) / SEAM_FADE_HOURS``. An hour
+    without a value stays without one."""
+    for k in range(1, SEAM_FADE_HOURS):
+        t = seam + k * 3600
+        if t in values:
+            values[t] = round(values[t] - mismatch * (SEAM_FADE_HOURS - k) / SEAM_FADE_HOURS, 1)
+
+
+def _run_seams(values: Mapping[int, float], reference_utc: int) -> list[tuple[int, float]]:
+    """The seams between two runs of ECMWF IFS in Open-Meteo's hours (``SHORT_RUN_HORIZON_HOURS``): ``(start of the last hour of the
+    newer run, mismatch)``, the mismatch being how far the step to the next hour is off the mean slope of the hour before and the hour
+    after it. In a time zone of half hours no hour starts at the end of the run, and none is looked for."""
+    seams: list[tuple[int, float]] = []
+    lowest = (SHORT_RUN_HORIZON_HOURS - SHORT_RUN_MAX_AGE_HOURS) * 3600
+    for seam in sorted(values):
+        if seam % 3600 or (seam // 3600) % 24 not in SHORT_RUN_UTC_HOURS:
+            continue
+        if not lowest <= seam - reference_utc <= SHORT_RUN_HORIZON_HOURS * 3600:
+            continue
+        before, after, beyond = values.get(seam - 3600), values.get(seam + 3600), values.get(seam + 7200)
+        if before is None or after is None or beyond is None:
+            continue
+        mismatch = (after - values[seam]) - ((values[seam] - before) + (beyond - after)) / 2
+        if abs(mismatch) >= SEAM_MIN_EXCESS_C:
+            seams.append((seam, mismatch))
+    return seams
+
+
 def temp_hourly_of(bundle: Optional[Mapping[str, Any]], reference_utc: int) -> Optional[TempHourly]:
     """The air temperature at the start of each hour of the forecast from the hour in progress at ``reference_utc``
     (``temp_hourly`` of ``/v1/point``), from the same hours as ``rain_hourly_of``: the bundle's ``hourly_all`` first, then,
     after the last of them, the hours of its ``temp_hours`` (``(UTC epoch of the hour, degrees C)``, Open-Meteo's hourly part,
     up to ``MAX_FORECAST_DAYS``). An hour neither gives is ``None``.
 
-    A step is the temperature at its time, an instant, as ``temp_c`` of an hour of ``hourly_all``: nothing is shifted. ``None``
-    when no hour from the hour in progress on has a temperature."""
+    A step is the temperature at its time, an instant, as ``temp_c`` of an hour of ``hourly_all``: nothing is shifted. Two seams
+    are faded (``SEAM_FADE_HOURS``): where Open-Meteo takes over, by the difference of the two at the last hour of ``hourly_all``
+    (``temp_hours`` gives that hour too); and where Open-Meteo goes from one run of ECMWF IFS to an older one (``_run_seams``).
+    ``None`` when no hour from the hour in progress on has a temperature."""
     if not bundle:
         return None
     own: dict[int, float] = {
@@ -335,19 +389,25 @@ def temp_hourly_of(bundle: Optional[Mapping[str, Any]], reference_utc: int) -> O
         if isinstance(p, HourlyWeatherPoint) and p.temp_c is not None and p.time_utc + 3600 > reference_utc
     }
     last_own = max(own, default=None)
-    later: dict[int, float] = {
-        int(t): round(float(c), 1)
-        for t, c in bundle.get("temp_hours") or []
-        if c is not None and int(t) + 3600 > reference_utc and (last_own is None or int(t) > last_own)
-    }
+    public: dict[int, float] = {int(t): round(float(c), 1) for t, c in bundle.get("temp_hours") or [] if c is not None}
+    later = {t: c for t, c in public.items() if t + 3600 > reference_utc and (last_own is None or t > last_own)}
     values = {**later, **own}
     if not values:
         return None
+    seams: list[int] = []
+    if last_own is not None and last_own in public and later:
+        mismatch = public[last_own] - own[last_own]
+        if round(mismatch, 1):
+            _fade_seam(values, last_own, mismatch)
+            seams.append(last_own)
+    for seam, mismatch in _run_seams(values, reference_utc):
+        _fade_seam(values, seam, mismatch)
+        seams.append(seam)
     start = min(values)
     end = start + MAX_FORECAST_DAYS * 24 * 3600
     known = [t for t in values if t < end]
     steps = [values.get(t) for t in range(start, max(known) + 3600, 3600)]
-    return TempHourly(start_utc=start, temp_c=steps)
+    return TempHourly(start_utc=start, temp_c=steps, seams_utc=sorted(s for s in seams if start <= s < end))
 
 
 def code_hourly_of(bundle: Optional[Mapping[str, Any]], reference_utc: int) -> Optional[CodeHourly]:
