@@ -1,0 +1,192 @@
+"""The days of the home page as one temperature curve through the hours (the Meridien screen's, chosen on 2026-12-10).
+
+`temp_hourly` of the answer gives the temperature at the start of each hour over 14 days: the days it goes through whole draw it as
+one curve (a veil under it, the nights in dark bands behind it), with a point and a label only at its peaks and dips, at their
+hour, so that the strip says WHEN a day is coldest and warmest; the days after a hole of more than 3 unknown hours keep their two
+curves of the high and the low. Without the series (an answer from before 2026-12-10, every other recorded answer here) the days
+are drawn as before. The answer is the one recorded at Lorient on 2026-12-11 (336 hours, none unknown); the series of the other
+cases is made up from it and labelled as such. Drawn by Node outside a browser (``card_render.cjs``).
+"""
+
+from __future__ import annotations
+
+import copy
+import json
+import re
+import shutil
+import subprocess
+from collections.abc import Sequence
+from typing import Any
+
+import pytest
+
+from custom_components.vigie.card import CARD_FILE
+
+from .conftest import recorded
+from .test_card_season import HARNESS, text
+
+pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is not installed here (it is in CI)")
+
+LORIENT = recorded("point_lorient_2026-12-11.json")
+NOW = LORIENT["server_utc"]  # 2026-12-11 07:15 UTC, 08:15 in Lorient (UTC+1)
+OFFSET = LORIENT["utc_offset_s"]
+START = LORIENT["temp_hourly"]["start_utc"]  # 07:00 UTC (08:00 in Lorient), the hour under way
+MIDNIGHT = NOW - (NOW + OFFSET) % 86400  # the start of today in Lorient (UTC epoch seconds)
+
+
+def render(point: dict[str, Any], *, lang: str = "fr", width: int = 412) -> str:
+    data = {"point": point, "forest_fire": None, "warnings": None, "earthquakes": None, "tides": None, "normals": None}
+    result = subprocess.run(
+        ["node", str(HARNESS), str(CARD_FILE)],
+        input=json.dumps({"lang": lang, "width": width, "now_ms": NOW * 1000, "data": data}),
+        capture_output=True, text=True, encoding="utf-8", check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    return json.loads(result.stdout)["home"]
+
+
+def days_block(home: str) -> str:
+    return home.split('data-defil="d"')[1]
+
+
+def strip_width(days: str) -> float:
+    found = re.search(r'<div class="cols" style="width:([\d.]+)px', days)
+    assert found
+    return float(found.group(1))
+
+
+def curve(days: str) -> str | None:
+    found = re.search(r'<path d="([^"]+)" fill="none" stroke="url\(#v[0-9a-z]+c\)" stroke-width="3.5"', days)
+    return found.group(1) if found else None
+
+
+def points(days: str) -> list[tuple[float, float]]:
+    """The circled points of the days: (x, y)."""
+    return [(float(x), float(y)) for x, y in re.findall(r'<circle cx="([\d.-]+)" cy="([\d.-]+)" r="3.75"', days)]
+
+
+def labels(days: str) -> list[tuple[float, float, int, str]]:
+    """The temperatures written on the days: (left, top, font size, text)."""
+    found = re.findall(r'<span class="lb" style="left:([\d.-]+)px;top:([\d.-]+)px;width:44px;font-size:(\d+)px;[^"]*">([-\d]+)°</span>', days)
+    return [(float(left), float(top), int(size), t) for left, top, size, t in found]
+
+
+def nights(days: str) -> list[tuple[float, float]]:
+    return [(float(x), float(w)) for x, w in re.findall(r'<rect x="([\d.-]+)" y="[\d.]+" width="([\d.]+)" height="[\d.]+" fill="#0A1120" fill-opacity="0.3"/>', days)]
+
+
+def with_series(values: Sequence[float | None], *, start: int = START) -> dict[str, Any]:
+    """The Lorient answer with a temperature series made up for the test."""
+    point = copy.deepcopy(LORIENT)
+    point["temp_hourly"] = {"start_utc": start, "interval_minutes": 60, "temp_c": list(values)}
+    return point
+
+
+def test_the_days_the_series_goes_through_are_one_curve_with_their_peaks_and_dips_at_their_hour() -> None:
+    """Today from 08:00: 11.2° at 10:00 (dip), 13.1° at 15:00 (peak), 10.2° at 21:00 (dip), each where its hour falls in the column."""
+    days = days_block(render(LORIENT))
+    path = curve(days)
+    assert path is not None
+    cw = strip_width(days) / 14
+    first = re.match(r"M([\d.]+) ([\d.]+)", path)
+    assert first
+    assert abs(float(first.group(1)) - cw * 8 / 24) < 0.1  # the curve starts at the hour under way, not at midnight
+    today = [lb for lb in labels(days) if lb[0] + 22 < cw]
+    assert [lb[3] for lb in today] == ["11", "13", "10"]
+    dots = [p for p in points(days) if p[0] < cw]
+    for (x, _), hour in zip(dots, (10, 15, 21), strict=True):
+        assert abs(x - cw * hour / 24) < 0.1
+    # A peak written above its point in the size of the highs, a dip below in the size of the lows.
+    for (left, top, size, _), (x, y), up in zip(today, dots, (False, True, False), strict=True):
+        assert abs(left + 22 - x) < 0.1
+        assert (top, size) == ((round((y - 26) * 10) / 10, 15) if up else (round((y + 7) * 10) / 10, 13))
+    # The first point, the temperature of now (11.3° at 08:00), is never written.
+    assert all(abs(x - cw * 8 / 24) > 1 for x, _ in points(days))
+
+
+def test_the_title_no_longer_says_high_and_low_over_the_curve() -> None:
+    home, english = text(render(LORIENT)), text(render(LORIENT, lang="en"))
+    assert "14 jours" in home and "max et min" not in home
+    assert "14 days" in english and "high and low" not in english
+
+
+def test_nothing_is_written_for_a_move_under_one_and_a_half_degrees() -> None:
+    """Made up: 10° then a wave of 1.4° all along (no label), then one of 1.5° exactly (a peak and a dip)."""
+    hours = 336
+    flat = [10.0 + (1.4 if (i // 6) % 2 else 0.0) for i in range(hours)]
+    assert not labels(days_block(render(with_series(flat))))
+    wave = [10.0 + (1.5 if (i // 6) % 2 else 0.0) for i in range(hours)]
+    written = labels(days_block(render(with_series(wave))))
+    assert {t for *_, t in written} == {"10", "12"}  # 11.5° is written 12° (rounded), 10° stays 10°
+
+
+def test_a_hole_of_three_unknown_hours_is_crossed_and_one_of_four_ends_the_curve_at_the_last_whole_day() -> None:
+    """Made up from the recorded series: three unknown hours on day 3 are crossed; four end the curve after day 2, and the days
+    from there keep their high and low (two curves, their points and labels at the middle of their column)."""
+    series = LORIENT["temp_hourly"]["temp_c"]
+    base = (MIDNIGHT - START) // 3600  # the index of today's midnight in the series (negative: it starts at 08:00)
+    hole3 = list(series)
+    for i in range(base + 3 * 24 + 10, base + 3 * 24 + 13):
+        hole3[i] = None
+    days3 = days_block(render(with_series(hole3)))
+    assert "max et min" not in text(render(with_series(hole3)))
+    cw = strip_width(days3) / 14
+    assert not [p for p in points(days3) if abs((p[0] / cw) % 1 - 0.5) < 0.01 and p[0] < 13 * cw]  # no max/min point anywhere
+    hole4 = list(series)
+    for i in range(base + 3 * 24 + 10, base + 3 * 24 + 14):
+        hole4[i] = None
+    days4 = days_block(render(with_series(hole4)))
+    path = curve(days4)
+    assert path is not None and max(float(x) for x in re.findall(r"[ CM]([\d.]+) [\d.-]+", path)) <= 3 * cw + 0.1
+    middles = sorted({round(x / cw - 0.5) for x, _ in points(days4) if abs((x / cw) % 1 - 0.5) < 0.01})
+    assert middles == list(range(3, 14))  # each day from the fourth on has its two points
+    assert '<path d="M' in days4 and 'stroke-width="4" stroke-linecap="round"/>' in days4  # the curve of their highs
+
+
+def test_a_series_that_starts_more_than_three_hours_late_draws_no_curve() -> None:
+    late = with_series([12.0] * 300, start=START + 4 * 3600)
+    days = days_block(render(late))
+    assert curve(days) is None and "max et min" in text(render(late))
+
+
+def test_without_the_series_the_days_are_as_before() -> None:
+    """An answer from before 2026-12-10: the two curves, a point and a label for each high and each low."""
+    point = copy.deepcopy(LORIENT)
+    del point["temp_hourly"]
+    days = days_block(render(point))
+    assert curve(days) is None and not nights(days)
+    assert len(points(days)) == 28 and len(labels(days)) == 28
+    assert "14 jours · max et min" in text(render(point, width=600))
+
+
+def test_the_nights_are_dark_bands_from_sunset_to_sunrise_at_the_place() -> None:
+    """Lorient on 2026-12-11: sunrise about 08:52, sunset about 17:21 (local time); two bands a day, before and after."""
+    days = days_block(render(LORIENT))
+    cw = strip_width(days) / 14
+    bands = nights(days)
+    assert len(bands) == 28
+    (x0, w0), (x1, w1) = bands[0], bands[1]
+    assert x0 == 0 and 8.7 < w0 / cw * 24 < 9.0
+    assert 17.2 < x1 / cw * 24 < 17.5 and abs(x1 + w1 - cw) < 0.2
+    # A polar night (made up: the same answer at 78° N): every day is one band.
+    north = copy.deepcopy(LORIENT)
+    north["coordinates"]["lat"] = 78.2
+    polar = nights(days_block(render(north)))
+    assert len(polar) == 14 and all(abs(w - cw) < 0.2 for _, w in polar)
+
+
+def test_the_labels_never_overlap_and_stay_in_the_strip() -> None:
+    """Made up: a peak or a dip every two hours (each 3° away from the next): most labels must give way."""
+    zigzag = [10.0 + (3.0 if i % 4 < 2 else 0.0) for i in range(336)]
+    days = days_block(render(with_series(zigzag)))
+    wa = strip_width(days)
+    boxes = []
+    for left, top, size, t in labels(days):
+        w = size * (0.56 * len(t.lstrip('-')) + (0.55 if t.startswith('-') else 0) + 0.38) + 2  # the card's measure of a label
+        x = left + 22 - w / 2
+        assert -0.1 <= x and x + w <= wa + 0.1
+        boxes.append((x, top, w, size + 3))
+    for i, a in enumerate(boxes):
+        for b in boxes[:i]:
+            assert not (a[0] < b[0] + b[2] - 0.2 and b[0] < a[0] + a[2] - 0.2 and a[1] < b[1] + b[3] and b[1] < a[1] + a[3])
+    assert 0 < len(boxes) < len([i for i in range(1, 335) if zigzag[i] != zigzag[i - 1]])
