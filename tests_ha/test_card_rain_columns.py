@@ -116,12 +116,12 @@ def test_the_hours_draw_a_column_per_quarter_hour_then_per_hour_in_the_colours_o
     home = render(point)["home"]
     cols = columns(hours_block(home))
     assert [c["fill"] for c in cols] == ["#22c55e", "#2563eb", "#facc15", "#dc2626"]  # 2, 1, 4 and 20 mm/h
-    cw = 380 / 12  # 412 px wide: 380 inside, 12 slots of 2 hours in view
-    assert cols[0]["w"] < cw / 8 + 0.5 and cols[1]["w"] < cw / 8 + 0.5  # a quarter hour of a 2-hour slot
-    assert abs(cols[2]["w"] - ((cw - 8) / 2 - 1)) < 0.1  # an hour: half the slot, 4 px off its sides, 1 px apart
+    cw = 380 / 7  # 412 px wide: 380 inside, 7 hours in view (since 2026-12-12; 12 slots of 2 hours before)
+    assert cols[0]["w"] < cw / 4 + 0.5 and cols[1]["w"] < cw / 4 + 0.5  # a quarter hour of an hour's column
+    assert abs(cols[2]["w"] - (cw - 8 - 1)) < 0.1  # an hour: the whole column, 4 px off its sides, 1 px apart
     assert cols[3]["x"] > 380  # scrolled to
-    # A thin line under every slot, the 72 hours.
-    assert hours_block(home).count('class="rb"') == 36
+    # A thin line under every hour, the 72 hours.
+    assert hours_block(home).count('class="rb"') == 72
 
 
 def test_the_height_of_a_column_is_logarithmic_each_class_one_notch_higher() -> None:
@@ -157,7 +157,7 @@ def test_the_days_take_the_rain_hours_of_the_answer_by_three_hours() -> None:
     assert days.count('class="rb"') == 9  # every day but the unknown one
     cols = columns(days)
     assert [c["fill"] for c in cols] == ["#22c55e"]  # 3 mm/h, the bin 09:00 to 12:00
-    cw = 380 / 7
+    cw = 380 / 5  # 5 days in view on a phone (7 before 2026-12-12)
     assert 5 * cw < cols[0]["x"] < 6 * cw  # the 27th is the sixth day
     assert abs(cols[0]["x"] - (5 * cw + 6 + 9 / 24 * (cw - 12))) < 0.2 and abs(cols[0]["w"] - ((cw - 12) / 8 - 1)) < 0.2
     rz = [text(x) for x in re.findall(r'<span class="rz">(.*?)</span>', days)]
@@ -172,31 +172,32 @@ def test_without_rain_hourly_the_days_take_the_hours_and_a_day_without_any_says_
     assert rz == ["", "", "", "", "sec", "sec", "sec", "0,8 mm", "sec", "sec"]
     bases = re.findall(r'<rect class="rb" x="([\d.]+)" y="24" width="([\d.]+)"', days)
     assert len(bases) == 4
-    cw = 380 / 7
+    cw = 380 / 5
     assert abs(float(bases[1][1]) - (cw - 12)) < 0.2  # a whole day
     # Today from 21:00 (local), the fourth day to 21:00, the end of the 72 hours.
     assert abs(float(bases[0][1]) - 3 / 24 * (cw - 12)) < 0.2 and abs(float(bases[3][1]) - 21 / 24 * (cw - 12)) < 0.2
 
 
 def test_the_strips_go_on_over_every_hour_and_every_day_scrolled_to() -> None:
-    """24 hours and 7 days in view (10 on a wide card), the others to the right; the temperatures on one scale for all."""
+    """7 hours and 5 days in view on a phone (since 2026-12-12; 24 hours by 2 and 7 days before; 18 hours and 9 days on a wide
+    card), the others to the right; the temperatures on one scale for all."""
     point = copy.deepcopy(ANGOULEME)
     hot = next(h for h in point["hourly"] if h["time_utc"] == HOUR + 50 * 3600)
     hot["temp_c"] = 30.0  # made up, 50 hours on
     point["daily"][9]["tmax"] = 31.0  # made up, the tenth day
     home = render(point)["home"]
-    assert '<div class="defil" data-defil="h"><div class="cols" style="width:1140px' in home  # 36 slots of 380 / 12 px
-    assert '<div class="defil" data-defil="d"><div class="cols" style="width:542.9px' in home  # 10 days of 380 / 7 px
-    assert "72 h · par 2 h" in text(home) and "10 jours · max et min" in text(home)
+    assert '<div class="defil" data-defil="h"><div class="cols" style="width:3908.6px' in home  # 72 hours of 380 / 7 px
+    assert '<div class="defil" data-defil="d"><div class="cols" style="width:760px' in home  # 10 days of 380 / 5 px
+    assert "72 h · heure par heure" in text(home) and "10 jours · max et min" in text(home)
     english = text(render(point, lang="en")["home"])
-    assert "72 h · every 2 h" in english and "10 days · high and low" in english
-    # The scale of the hours over all of them: 30° at the top of the curve (y 22, its label 7 px under, 16 px lower again under
-    # the rows of the clouds), the 24 hours in view in its lower half (the curve is 13 px flatter here, for the pill of the season).
-    labels = re.findall(r'<span class="lb" style="left:[\d.-]+px;top:([\d.-]+)px;width:40px;[^"]*">([-\d]+)°</span>', hours_block(home))
-    assert ("45", "30") in labels and min(float(top) for top, _ in labels[:12]) > 61
+    assert "72 h · hour by hour" in english and "10 days · high and low" in english
+    # The scale of the hours over all of them: 30° at the top of the curve (y 22, its label 9 px under, 16 px lower again under
+    # the rows of the clouds), the 7 hours in view in its lower half (the curve is 13 px flatter here, for the pill of the season).
+    labels = re.findall(r'<span class="lb" style="left:[\d.-]+px;top:([\d.-]+)px;width:44px;[^"]*">([-\d]+)°</span>', hours_block(home))
+    assert ("47", "30") in labels and min(float(top) for top, _ in labels[:7]) > 70
     assert "31°" in text(days_block(home))
     wide = render(point, width=1200)["home"]
-    assert '<div class="defil" data-defil="d"><div class="cols" style="width:1156px' in wide  # the 10 days in view
+    assert '<div class="defil" data-defil="d"><div class="cols" style="width:1284.4px' in wide  # 9 days of 1156 / 9 px in view
 
 
 def test_a_swipe_on_a_strip_scrolls_it_and_never_changes_the_page() -> None:

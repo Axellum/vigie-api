@@ -96,10 +96,10 @@ def test_the_days_the_series_goes_through_are_one_curve_with_their_peaks_and_dip
     dots = [p for p in points(days) if p[0] < cw]
     for (x, _), hour in zip(dots, (10, 15, 21), strict=True):
         assert abs(x - cw * hour / 24) < 0.1
-    # A peak written above its point in the size of the highs, a dip below in the size of the lows.
+    # A peak written above its point in the size of the highs, a dip below in the size of the lows (16 and 14 px since 2026-12-12).
     for (left, top, size, _), (x, y), up in zip(today, dots, (False, True, False), strict=True):
         assert abs(left + 22 - x) < 0.1
-        assert (top, size) == ((round((y - 26) * 10) / 10, 15) if up else (round((y + 7) * 10) / 10, 13))
+        assert (top, size) == ((round((y - 27) * 10) / 10, 16) if up else (round((y + 7) * 10) / 10, 14))
     # The first point, the temperature of now (11.3° at 08:00), is never written.
     assert all(abs(x - cw * 8 / 24) > 1 for x, _ in points(days))
 

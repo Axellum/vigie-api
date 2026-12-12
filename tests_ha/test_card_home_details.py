@@ -89,7 +89,7 @@ def test_a_home_page_measured_too_tall_is_drawn_with_flatter_curves_never_flatte
     drawn = heights(render(ANGOULEME)["home"])
     over12 = heights(render(ANGOULEME, squeeze=12)["home"])
     assert over12[0] == drawn[0] - 4 and over12[1] == drawn[1] - 8
-    assert heights(render(ANGOULEME, squeeze=500)["home"]) == [184 - 26 + SKY_H, 235 - 52 + SKY_D]  # no chance per hour
+    assert heights(render(ANGOULEME, squeeze=500)["home"]) == [192 - 26 + SKY_H, 241 - 52 + SKY_D]  # no chance per hour
 
 
 def test_the_gusts_of_the_days_have_their_own_line_in_the_columns_and_go_once_the_curves_are_at_their_flattest() -> None:
@@ -100,10 +100,10 @@ def test_the_gusts_of_the_days_have_their_own_line_in_the_columns_and_go_once_th
     days = lambda page: text(page).split("10 jours", 1)[1]  # noqa: E731
     home, flattest, over = (render(ANGOULEME, squeeze=s)["home"] for s in (0, 40, 41))
     assert home.count('class="pc rf"') == 2 and "raf." in days(home)
-    assert heights(home) == [184 - 13 + SKY_H, 235 + 16 - 25 + SKY_D]
-    assert flattest.count('class="pc rf"') == 2 and heights(flattest) == [184 - 26 + SKY_H, 235 + 16 - 52 + SKY_D]
+    assert heights(home) == [192 - 13 + SKY_H, 241 + 16 - 25 + SKY_D]
+    assert flattest.count('class="pc rf"') == 2 and heights(flattest) == [192 - 26 + SKY_H, 241 + 16 - 52 + SKY_D]
     assert 'class="pc rf"' not in over and "raf." not in days(over)
-    assert heights(over) == [184 - 26 + SKY_H, 235 - 52 + SKY_D]
+    assert heights(over) == [192 - 26 + SKY_H, 241 - 52 + SKY_D]
 
 
 def test_on_a_phone_now_stands_in_a_column_with_its_gauges_beside() -> None:
@@ -132,24 +132,29 @@ def day_names(html: str) -> list[str]:
     return [text(b) for b in re.findall(r'<div class="dh"><b[^>]*>(.*?)</b>', html)]
 
 
-def test_narrow_day_columns_say_the_day_name_alone_and_smaller_amounts() -> None:
-    """Seen on the dashboard of the author on 2026-11-27: a card 339 px wide (a section of three on a desktop), seven
-    columns of 44 px, "Sam 28Dim 29" and "21 mm0,5 mm" touching."""
+def test_the_day_columns_are_wide_enough_for_the_day_and_its_date() -> None:
+    """Seen on the dashboard of the author on 2026-11-27: a card 339 px wide (a section of three on a desktop), seven columns of
+    44 px, "Sam 28Dim 29" and "21 mm0,5 mm" touching; they said the day name alone. Since 2026-12-12 ("less crowded, like
+    Meridien") a column of the days is 72 px or more where the card has room for four of them (60 px at the narrowest card):
+    4 days in view at 339 px, 5 on a phone, the day and its date in each."""
     narrow = render(ANGOULEME, width=339)["home"]
-    assert day_names(narrow)[:7] == ["Auj.", "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam"] and 'class="bloc serre"' in narrow
+    assert day_names(narrow)[:3] == ["Auj.", "Lun 23", "Mar 24"] and "serre" not in narrow
+    assert '<div class="defil" data-defil="d"><div class="cols" style="width:767.5px' in narrow  # 10 days of 307 / 4 px
     wide = render(ANGOULEME, width=412)["home"]
     assert day_names(wide)[:3] == ["Auj.", "Lun 23", "Mar 24"] and "serre" not in wide
-    css = CARD_FILE.read_text(encoding="utf-8")
-    assert ".serre .db b{font-size:11px}" in css and ".serre .vt2{font-size:11px" in css
+    assert '<div class="bloc aere">' in wide and ".aere .dh b{font-size:15px}" in CARD_FILE.read_text(encoding="utf-8")
 
 
-def test_on_narrow_hour_columns_english_says_the_hour_alone() -> None:
-    """"21:00" does not fit a column of 32 px beside "23:00"; "21 h" does. The first slot of a day says the day's name: the
-    hours go on over three days (from 2026-12-01), scrolled to."""
+def test_every_hour_has_a_column_wide_enough_to_say_it_whole() -> None:
+    """Until 2026-12-12 a phone showed the hours by 2 in columns of 32 px, too narrow for "21:00" (English said "21"). Since then
+    an hour has its own column of 52 px or more ("less crowded, like Meridien"): 7 in view on a phone, the hour said whole. The
+    first hour of a day says the day's name: the hours go on over three days (from 2026-12-01), scrolled to."""
     hours = lambda html: [text(x) for x in re.findall(r'<span class="hr[^"]*"[^>]*>(.*?)</span>', html)]  # noqa: E731
-    assert hours(render(ANGOULEME, lang="en", width=412)["home"])[:4] == ["21", "23", "Mon", "03"]
+    phone = render(ANGOULEME, lang="en", width=412)["home"]
+    assert hours(phone)[:5] == ["21:00", "22:00", "23:00", "Mon", "01:00"]
+    assert '<div class="defil" data-defil="h"><div class="cols" style="width:3908.6px' in phone  # 72 hours of 380 / 7 px
     assert hours(render(ANGOULEME, lang="en", width=1200)["home"])[:5] == ["21:00", "22:00", "23:00", "Mon", "01:00"]
-    assert hours(render(ANGOULEME, width=412)["home"])[:4] == ["21 h", "23 h", "Lun", "3 h"]
+    assert hours(render(ANGOULEME, width=412)["home"])[:5] == ["21 h", "22 h", "23 h", "Lun", "1 h"]
 
 
 def day_cells(html: str) -> list[str]:
@@ -202,18 +207,20 @@ def test_colour_only_where_it_says_something() -> None:
 
 def test_on_narrow_day_columns_the_wind_keeps_its_unit_and_loses_its_arrow() -> None:
     """339 px, the dashboard of the author: "↖ 11 km/h" came within 3 px of its neighbour; on a 412 px phone "↖ 28 km/h"
-    touched the ring of today's column. The arrow only where the line stays 4 px off it; the direction is in the hours."""
+    touched the ring of today's column. The arrow only where the line stays 4 px off it; the direction is in the hours. Since
+    2026-12-12 the columns of the days are 72 px or more from a card of 322 px: the arrow is there from 339 px, and "↖ 105 km/h"
+    loses its arrow on the narrowest cards (290 px, four columns of 64 px)."""
     def arrows(point: dict[str, Any], width: int) -> list[bool]:
         found = [re.search(r'<span class="vt2">(.*?)</span>', c) for c in day_cells(render(point, width=width)["home"])]
         return [m is not None and "<svg" in m.group(1) for m in found]
 
     cells = day_cells(render(ANGOULEME, width=339)["home"])
     assert day_wind(cells[1]) == "13 km/h"
-    assert not any(arrows(ANGOULEME, 339)) and not any(arrows(ANGOULEME, 412))
-    assert arrows(ANGOULEME, 480)[1]
+    assert arrows(ANGOULEME, 339)[1] and arrows(ANGOULEME, 412)[1] and arrows(ANGOULEME, 480)[1]
     gale = copy.deepcopy(ANGOULEME)
     gale["daily"][1]["wind_max"] = 105  # "↖ 105 km/h" is 7 px wider
-    assert not arrows(gale, 480)[1] and day_wind(day_cells(render(gale, width=480)["home"])[1]) == "105 km/h"
+    assert arrows(gale, 339)[1]
+    assert not arrows(gale, 290)[1] and day_wind(day_cells(render(gale, width=290)["home"])[1]) == "105 km/h"
 
 
 def test_the_redrawn_pages_set_their_own_line_height_and_the_rain_tile_drops_the_times_it_has_no_room_for() -> None:
@@ -234,11 +241,11 @@ def test_home_says_now_the_rain_of_the_hour_the_hours_and_the_days_without_credi
     assert "1021 ↗ beau temps" in home and "Assez bon air" in home and "UV faible" in home
     assert "Rafales" not in home  # the gust to come left the home page with sketch A (2026-12-01); the days and Details say gusts
     assert "Pas de pluie dans l’heure" in home and "Prochaine pluie vers 22 h 30" in home
-    assert "72 h · par 2 h" in home and "10 jours" in home and "Auj." in home  # "· max et min" left out under 352 px
+    assert "72 h · heure par heure" in home and "10 jours" in home and "Auj." in home  # "· max et min" left out under 352 px
     assert "10 jours · max et min" in text(render(ANGOULEME, width=412)["home"])
     assert "Données" not in home
-    # A column per 2-hour slot (72 hours, 24 in view) and per day (10, 7 in view); the current one and today ringed.
-    assert out["home"].count('class="cl"') == 36 + 10 and out["home"].count("box-shadow:inset") == 2
+    # A column per hour (72 hours, 6 in view at 374 px) and per day (10, 4 in view); the current one and today ringed.
+    assert out["home"].count('class="cl"') == 72 + 10 and out["home"].count("box-shadow:inset") == 2
 
 
 def test_on_a_wall_screen_the_hours_go_one_by_one_over_ten_days() -> None:
