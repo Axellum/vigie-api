@@ -1,0 +1,163 @@
+"""The two styles of the hours and the days of the home page, chosen in the editor (`forecast_style`, asked on 2026-12-12).
+
+`clouds`, the default: the drawing of the Meridien screen (the sky by level, the light, a temperature curve, columns of rain).
+`classic`: a tile for each hour and each day with its icon and its figures, closer to the first versions of the card. The home
+page is drawn by Node outside a browser (``card_render.cjs``) with the answer recorded at Angoulême on 2026-11-22, some days of it
+changed here and labelled as such. That the classic tiles fit the card in a browser, at every width, is checked by
+``tools/card_demo_fit.py`` (the `fit` job of the workflow).
+"""
+
+from __future__ import annotations
+
+import copy
+import json
+import re
+import shutil
+import subprocess
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from custom_components.vigie.card import CARD_FILE
+
+from .conftest import recorded
+from .test_card_season import text
+
+pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is not installed here (it is in CI)")
+
+HARNESS = Path(__file__).with_name("card_render.cjs")
+EVENING = 1_795_378_800  # 2026-11-22 20:20 UTC, a few minutes after the read of Angoulême
+ANGOULEME = recorded("point_angouleme_2026-11-22.json")
+SOURCE = CARD_FILE.read_text(encoding="utf-8")
+
+
+def home(point: dict[str, Any] = ANGOULEME, config: dict[str, Any] | None = None, *, lang: str = "fr", width: int = 412) -> str:
+    data = {"point": point, "forest_fire": None, "warnings": None, "earthquakes": None, "tides": None, "normals": None}
+    result = subprocess.run(
+        ["node", str(HARNESS), str(CARD_FILE)],
+        input=json.dumps({"lang": lang, "width": width, "now_ms": EVENING * 1000, "data": data, "config": config or {}}),
+        capture_output=True, text=True, encoding="utf-8", check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    return json.loads(result.stdout)["home"]
+
+
+def same_ids(page: str) -> str:
+    """A page with the ids of its drawings left out: each drawing numbers its own at random."""
+    return re.sub(r'(id="|url\(#|href="#)[^")]*', r"\1", page)
+
+
+def strip(page: str, key: str) -> str:
+    """The strip of the hours (`h`) or of the days (`d`), from its scroller to the next one."""
+    start = page.index(f'data-defil="{key}"')
+    end = page.find('data-defil="', start + 1)
+    return page[start : end if end > 0 else len(page)]
+
+
+def tiles(page: str, key: str) -> list[str]:
+    """The text of each tile of a strip of the classic style."""
+    return [text(t) for t in re.split(r'<div class="kc">', strip(page, key))[1:]]
+
+
+def test_the_clouds_are_the_default_and_an_unknown_style_falls_back_to_them() -> None:
+    """A card set up before the option, or with a style this version does not know, keeps the drawing of the Meridien screen."""
+    default = home()
+    assert same_ids(home(config={"forecast_style": "clouds"})) == same_ids(default)
+    assert same_ids(home(config={"forecast_style": "tiles"})) == same_ids(default)
+    assert 'class="ov nuages"' in default and 'class="ov lumiere"' in default and 'class="kc"' not in default
+
+
+def test_the_classic_style_draws_a_tile_for_each_hour_and_each_day_and_no_clouds() -> None:
+    """The same 72 hours and 10 days, as many in view as the clouds show (7 and 5 on a phone), the same titles; no clouds by
+    level, no light, no curve and no columns of rain."""
+    clouds, classic = home(), home(config={"forecast_style": "classic"})
+    assert len(tiles(classic, "h")) == 72 and len(tiles(classic, "d")) == 10
+    for key in ("h", "d"):
+        width = re.compile(rf'data-defil="{key}"><div class="cols" style="width:([\d.]+)px')
+        assert width.findall(classic) == width.findall(clouds) and len(width.findall(classic)) == 1
+    assert "72 h · heure par heure" in text(classic) and "10 jours" in text(classic)
+    assert 'class="ov nuages"' not in classic and 'class="ov lumiere"' not in classic
+    assert 'class="lb"' not in classic and 'class="rb"' not in classic
+    # The rest of the page is the same: what is above the strips does not change with their style.
+    assert classic[: classic.index('data-defil="h"')].count('class="now') == clouds[: clouds.index('data-defil="h"')].count('class="now')
+
+
+def test_an_hour_says_its_time_its_temperature_its_rain_and_its_wind() -> None:
+    """The first hour (20:00 local, 21 h in France) in the accent colour, the day's name at the first hour of a day, the rain of
+    the hour from 0.1 mm with a drop, else its chance from 10 %, nothing when dry; the gust from 40 km/h."""
+    point = copy.deepcopy(ANGOULEME)
+    hours = point["hourly"]
+    hours[1]["precipitation_mm"], hours[2]["precipitation_mm"] = 1.24, 0.0  # made up
+    hours[2]["precipitation_probability_pct"], hours[3]["precipitation_probability_pct"] = 40, 5  # made up
+    hours[3]["precipitation_mm"] = 0.0  # made up
+    hours[1]["wind_gust_kmh"] = 65.0  # made up
+    page = home(point, {"forecast_style": "classic"})
+    h = tiles(page, "h")
+    assert h[0].startswith("21 h") and "10°" in h[0]
+    assert h[1].startswith("22 h") and "1,2" in h[1] and "raf. 65" in h[1]
+    assert "40 %" in h[2] and "%" not in h[3]
+    assert h[3].startswith("Lun")  # midnight: the first hour of Monday 23
+    english = tiles(home(point, {"forecast_style": "classic"}, lang="en"), "h")
+    assert english[0].startswith("21:00") and "1.2" in english[1] and "gusts 65" in english[1] and english[3].startswith("Mon")
+
+
+def test_a_day_says_its_temperatures_its_rain_or_snow_and_its_wind() -> None:
+    """The high and the low over a bar of the day, the rain in a pill from 0.5 mm, "dry" when the answer gives less, nothing when
+    it gives no amount, the fresh snow in place of the rain from 1 cm."""
+    point = copy.deepcopy(ANGOULEME)
+    days = point["daily"]
+    days[1]["rain_mm"], days[2]["rain_mm"] = 4.2, 0.1  # made up
+    days[3].pop("rain_mm", None)  # made up: no amount
+    days[4]["snowfall_cm"] = 3.0  # made up
+    page = home(point, {"forecast_style": "classic"})
+    d = tiles(page, "d")
+    assert d[0].startswith("Auj.") and d[1].startswith("Lun 23")
+    assert "13°" in d[1] and "9°" in d[1]  # 13.4 and 8.5
+    assert "4 mm" in d[1] and "sec" not in d[1]
+    assert "sec" in d[2] and "mm" not in d[2]
+    assert "sec" not in d[3] and "mm" not in d[3]
+    assert "3 cm" in d[4] and "mm" not in d[4]
+    assert "km/h" in d[1]
+    assert strip(page, "d").count('class="kb"') == 10  # the bar of each day, on the scale of all of them
+
+
+def test_a_card_measured_too_tall_gives_back_the_gaps_of_the_tiles_then_lines_never_figures() -> None:
+    """Home Assistant's fonts can make the page taller than the card: the tiles give back their gaps first, then the line of the
+    gusts and the bar of the days; the hour, the icon, the temperatures, the rain and the wind stay."""
+    point = copy.deepcopy(ANGOULEME)
+    point["hourly"][1]["wind_gust_kmh"] = 65.0  # made up
+
+    def heights(page: str) -> list[int]:
+        return [int(x) for x in re.findall(r'class="cols" style="width:[^;"]*;height:(\d+)px"', page)]
+
+    data = {"point": point, "forest_fire": None, "warnings": None, "earthquakes": None, "tides": None, "normals": None}
+
+    def squeezed(px: int) -> str:
+        result = subprocess.run(
+            ["node", str(HARNESS), str(CARD_FILE)],
+            input=json.dumps({"lang": "fr", "width": 412, "now_ms": EVENING * 1000, "data": data, "config": {"forecast_style": "classic"},
+                              "squeeze": px}),
+            capture_output=True, text=True, encoding="utf-8", check=False,
+        )  # fmt: skip
+        assert result.returncode == 0, result.stderr
+        return json.loads(result.stdout)["home"]
+
+    roomy, tight = home(point, {"forecast_style": "classic"}), squeezed(500)
+    assert heights(roomy)[0] > heights(tight)[0] and heights(roomy)[1] > heights(tight)[1]
+    assert "raf. 65" in text(strip(roomy, "h")) and "raf." not in text(strip(tight, "h"))
+    assert 'class="kb"' not in strip(tight, "d")
+    for t in tiles(tight, "h")[:3]:  # the hour, the temperature, the wind (its unit in the legend of the strip)
+        assert re.fullmatch(r"\d+ h \d+° .*\d+", t), t
+    for t in tiles(tight, "d")[:3]:
+        assert "°" in t and "km/h" in t, t
+
+
+def test_the_editor_offers_both_styles_in_both_languages() -> None:
+    """The option is a list in the visual editor, with a line of help, and the clouds come first (the default)."""
+    assert "const FORECAST_STYLES = ['clouds', 'classic'];" in SOURCE
+    assert "{ name: 'forecast_style', selector: { select: { mode: 'dropdown', options: FORECAST_STYLES.map(" in SOURCE
+    assert "forecast_style: FORECAST_STYLES[0]" in SOURCE
+    for key in ("forecast_style", "forecast_clouds", "forecast_classic", "forecast_style_help"):
+        assert SOURCE.count(f"{key}: '") == 2, key  # French and English
+    assert "['weather_entity', 'forecast_style', 'icon_style', 'beaches'].includes(s.name)" in SOURCE

@@ -41,8 +41,8 @@ def opacity(pct: float) -> float:
 
 
 def test_the_hours_draw_three_rows_of_clouds_an_hour_each_from_the_hours_of_the_answer() -> None:
-    """Without `sky_hourly` (an instance from before it, this recording), the clouds of `hourly`: 72 hours by 2 hours on a phone,
-    two strokes per row and per slot, at the place of their hour; a covered sky more opaque."""
+    """Without `sky_hourly` (an instance from before it, this recording), the clouds of `hourly`: 72 hours, an hour a column (7 in
+    view on a phone since 2026-12-12), a stroke per row and per hour, 4 px off the sides of its column; a covered sky more opaque."""
     hours = hours_block(render(ANGOULEME)["home"])
     drawn = strokes(hours)
     given = [h for h in ANGOULEME["hourly"] if h["time_utc"] >= HOUR]
@@ -54,9 +54,11 @@ def test_the_hours_draw_three_rows_of_clouds_an_hour_each_from_the_hours_of_the_
     assert [s["row"] for s in first] == ["high", "mid", "low"]
     for s, key in zip(first, SKY_KEYS[:3], strict=True):
         assert abs(s["o"] - opacity(given[0][key])) < 0.002, (key, s, given[0][key])
-    # Two hours a slot: the stroke of the second hour of a slot starts where the first one ends (covered hours meet).
+    # An hour a column of 380 / 7 px: its stroke as wide as the column less 4 px each side, the next one in the next column.
     highs = [s for s in drawn if s["row"] == "high"]
-    assert abs(highs[0]["x"] + highs[0]["w"] - highs[1]["x"]) < 0.15
+    cw = 380 / 7
+    assert abs(highs[0]["x"] - 4) < 0.15 and abs(highs[0]["w"] - (cw - 8)) < 0.15
+    assert abs(highs[1]["x"] - (cw + 4)) < 0.15
 
 
 def test_the_light_is_a_dotted_line_and_the_hours_write_the_peak_of_each_day() -> None:
@@ -92,8 +94,8 @@ def test_sky_hourly_comes_first_and_reaches_the_days_after_the_hours() -> None:
     hours, days = strokes(hours_block(home)), strokes(days_block(home))
     assert hours and all(s["row"] == "low" and s["o"] == 0.85 for s in hours)
     assert peaks(hours_block(home)) == [300, 300, 300]
-    # The days: 7 in view on a phone (380 / 7 px each), the 10 of the answer scrolled to; strokes in all of them.
-    cw = 380 / 7
+    # The days: 5 in view on a phone (380 / 5 px each, 7 before 2026-12-12), the 10 of the answer scrolled to; strokes in all of them.
+    cw = 380 / 5
     assert {int(s["x"] // cw) for s in days} == set(range(10))
     # Without it, the clouds of the 72 hours only: nothing past the fourth day.
     assert max(s["x"] for s in strokes(days_block(render(ANGOULEME)["home"]))) < 4 * cw
@@ -107,12 +109,14 @@ def test_without_clouds_nor_light_nothing_is_drawn_and_no_room_is_taken() -> Non
             h.pop(key, None)
     home = render(bare)["home"]
     assert 'class="ov nuages"' not in home and 'class="ov lumiere"' not in home and "W/m²" not in home
-    # The pill of the season flattens the curves by 13 and 25 px; the days have their line of gusts.
-    assert heights(home) == [184 - 13, 235 + 16 - 25]
+    # The pill of the season flattens the curves by 13 and 25 px; the days have their line of gusts and, since 2026-12-12, the
+    # line of their amounts of rain (`am`, 16 px).
+    am = 16
+    assert heights(home) == [192 - 13, 241 + 16 - 25 + am]
     clouds = copy.deepcopy(ANGOULEME)
     for h in clouds["hourly"]:
         h.pop("shortwave_wm2", None)
     home = render(clouds)["home"]
     assert 'class="ov nuages"' in home and 'class="ov lumiere"' not in home
-    assert heights(home) == [184 - 13 + 16, 235 + 16 - 25 + 16]
-    assert heights(render(ANGOULEME)["home"]) == [184 - 13 + 16 + 17 - 4, 235 + 16 - 25 + 16 + 17 - 2]
+    assert heights(home) == [192 - 13 + 16, 241 + 16 - 25 + am + 16]
+    assert heights(render(ANGOULEME)["home"]) == [192 - 13 + 16 + 17 - 4, 241 + 16 - 25 + am + 16 + 17 - 2]

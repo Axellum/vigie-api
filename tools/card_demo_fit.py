@@ -7,7 +7,8 @@ The demo (`demo/`, put together by `tools/build_card_demo.py`) draws the card of
 Assistant's font and line height, on answers recorded at three public places: Biarritz (a beach), Chamonix (the mountains, with
 a pill of the season: the avalanches) and Tokyo (abroad, the home page of the world). This script serves the built folder on
 this machine, opens it in Chromium (Playwright) for each place, in French and in English, and sets the card from 300 to 720 px
-wide (the widget of the Windows app is 300 px, a phone 340 to 400, a column of a desktop 339 to 560). The home page fails when:
+wide (the widget of the Windows app is 300 px, a phone 340 to 400, a column of a desktop 339 to 560). The home page, in each style
+of its forecasts (`forecast_style`: the clouds, then the classic tiles), fails when:
 
 - it scrolls (the card is 824 px high in a sections view; `_render` draws its home page again until it fits);
 - a text or a box goes past its left or right edge (the page hides what goes over, so it is cut off without an ellipsis); the
@@ -50,6 +51,8 @@ from card_in_home_assistant import CROWDED  # noqa: E402
 
 PLACES = ("biarritz", "chamonix", "tokyo")
 LANGS = ("fr", "en")
+# The styles of the forecasts of the home page (`FORECAST_STYLES` of the card), the default first.
+FORECAST_STYLES = ("clouds", "classic")
 WIDTHS = (300, 320, 340, 360, 390, 420, 480, 560, 720)
 # Narrower, the card may end a long word with an ellipsis (it still fits, and puts nothing past its edges).
 STRICT_FROM = 340
@@ -249,6 +252,19 @@ def main(argv: list[str] | None = None) -> int:
                             f"{width}:{judge(page, width, f'{place}_{lang}_{width}', found, args.out, problems)}"
                         )
                     print(f"{place} {lang}: {' '.join(row)}")
+                    # The home page again in the other styles of its forecasts (`forecast_style`), judged the same way.
+                    for style in FORECAST_STYLES[1:]:
+                        card.evaluate("(c, s) => c.setConfig({ ...c._config, forecast_style: s })", style)
+                        row = []
+                        for width in WIDTHS:
+                            set_width(page, width)
+                            shown = card.evaluate("(c) => c._page")
+                            found = [] if shown == "home" else [f"the page shown is {shown}, not home"]
+                            row.append(
+                                f"{width}:{judge(page, width, f'{place}_{lang}_{style}_{width}', found, args.out, problems)}"
+                            )
+                        print(f"{place} {lang} {style}: {' '.join(row)}")
+                    card.evaluate("(c, s) => c.setConfig({ ...c._config, forecast_style: s })", FORECAST_STYLES[0])
                     # The Sea page of each beach the card is set to (one tab each), on a phone's card and wider.
                     beaches = card.evaluate("(c) => (c._config.beaches || []).length")
                     if beaches:
@@ -313,7 +329,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  {line}", file=sys.stderr)
         return 1
     print(
-        f"\nThe home page fits the card at {len(WIDTHS)} widths, for {len(PLACES)} places, in {len(LANGS)} languages;"
+        f"\nThe home page fits the card at {len(WIDTHS)} widths, in {len(FORECAST_STYLES)} styles, for {len(PLACES)} places, in {len(LANGS)} languages;"
         " so do the Sea page of each beach of the demo from a phone's card up, and the Normal? page of its places in France at every width."
     )
     return 0

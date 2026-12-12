@@ -81,7 +81,7 @@ def test_the_columns_of_the_hours_carry_a_bolt_and_the_home_page_keeps_its_size(
     before = render(ANGOULEME)["home"]
     home = render(with_storms(ANGOULEME, TOMORROW))["home"]
     assert 'class="bo"' not in before
-    assert home.count('class="bo"') == 4  # by 2 hours on a phone: 08-10, 10-12, 12-14 and 14-16 UTC are hours 12 to 19
+    assert home.count('class="bo"') == 7  # an hour a column (since 2026-12-12): the storm's 7 hours, 08 to 15 UTC
     assert heights(home) == heights(before)  # nothing added under the tile: the home page has a fixed size
     lightning_beyond_a_day = text(render(with_storms(ANGOULEME, {30: 3.0}))["home"])
     assert "Orage" not in lightning_beyond_a_day and "Pas de pluie dans l’heure" in lightning_beyond_a_day

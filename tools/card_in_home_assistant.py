@@ -392,7 +392,9 @@ def main(argv: list[str] | None = None) -> int:
                         card.screenshot(path=str(args.out / f"{name}_{theme}_home_defile.png"))
                 if dark and name == "wall":  # the editor of the card, in Home Assistant's own form
                     phase[0] = "editor"
-                    page.set_viewport_size({"width": width, "height": 3400})  # the whole editor, down to its second station (a map each)
+                    # The whole editor, down to its second station (a map each): about 3,600 px since the style of the forecasts
+                    # (2026-12-12); the editor is fixed on the page, what is under the viewport cannot be clicked.
+                    page.set_viewport_size({"width": width, "height": 3800})
                     page.evaluate("""async () => {
                         const holder = document.createElement('div');
                         holder.id = 'editeur';
