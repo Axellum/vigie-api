@@ -1783,9 +1783,10 @@ function oneCurve(c, C, list, g) {
 // then its weather code); one temperature curve through the hours of the days the answer gives them for (`dayCurve`: a veil under
 // it, the nights in dark bands behind it, its peaks and dips written at their hour), the highest and lowest of the other days as
 // two curves around a band (their scale over all the days); the rain as small
-// columns, one per 3 hours, as in the hours (sketch C of 2026-12-01: the scale of the radar in the title, no amount written), over
-// a thin line as long as the hours known; a day the answer gives no hour of writes its amount in small instead, so that it never
-// looks dry. Then the strongest wind with its unit (and its direction where the hours of the answer cover the day), the gusts
+// columns, one per 3 hours, as in the hours (sketch C of 2026-12-01: the scale of the radar in the title), over a thin line as long
+// as the hours known. Since 2026-12-12 (Axel's choice: "1 oui 2 oui"), the hours of sunshine of each day under its icon ("● 6 h",
+// the dot golden for a day of sun, see `sunTint`) and its amount of rain under its columns ("2 mm" from 0.5 mm, else "dry", as the
+// classic style), on every day the answer gives them, so that a day without hours of rain never looks dry. Then the strongest wind with its unit (and its direction where the hours of the answer cover the day), the gusts
 // below it, in their colour when strong. The clouds by level and the light by 3 hours, as the rain (see `skyHours`; no peak
 // written). `cut`: flatter curves, that many px less (at most 52); `rest`: px still missing with the curves at their flattest,
 // which leaves out the line of the gusts. Since 2026-12-12 ("less crowded, like Meridien"): wider columns (`dayCols`), 2 px
@@ -1838,12 +1839,17 @@ function daysBlock(c, w, nMax, cut = 0, rest = 0) {
   const dC = hasC ? CLOUD_ROWS : 0, dL = lit.length > 2 ? LIGHT_ROWS : 0, D = dC + (dL ? dL - 2 : 0);
   // The line of the gusts under the wind (14 px and its gap) where a day has some: without it, it went past the bottom of the
   // columns (seen on 2026-11-27 in Biarritz, 5 px past, the ring of today's column across it).
-  const hasG = rest <= 0 && info.some((x) => num(x.gust)), H = 241 + (hasG ? 16 : 0) - cut + D;
+  // The line of sunshine under the icons (`sh`, 15 px) and the line of the amounts under the rain (`am`, 16 px), where a day has one.
+  // A page still too tall with the band of the sky on one line (`snug`, see `pageHome`): the icons 4 px smaller (`k`, all that is
+  // under them goes up), the wind right under the amount and the foot of the columns 6 px shorter (9 px less in all).
+  const sh = list.some((d) => num(d.sunshine_h)) ? 15 : 0, am = list.some((d) => num(d.rain_mm)) ? 16 : 0;
+  const snug = rest > 52, k = snug ? 4 : 0;
+  const hasG = rest <= 0 && info.some((x) => num(x.gust)), H = 241 + sh + am + (hasG ? 16 : 0) - cut + D - k - (snug ? 9 : 0);
   // The one curve through the hours of the days it goes through whole, their scale the low and high of those hours.
   const C = dayCurve(c, list), on = (i) => !!C && i < C.k && !!C.ext[i];
   const lows = list.map((d, i) => (on(i) ? C.ext[i].lo : d.tmin)), highs = list.map((d, i) => (on(i) ? C.ext[i].hi : d.tmax));
   const lo = Math.floor(Math.min(...lows)) - 1, hi = Math.ceil(Math.max(...highs)) + 1;
-  const yOf = (t) => 156 - cut - ((t - lo) / (hi - lo)) * (76 - cut) + dC;
+  const yOf = (t) => 156 - cut - ((t - lo) / (hi - lo)) * (76 - cut) + dC + sh - k;
   const mx = list.map((d, i) => ({ x: cw * (i + 0.5), y: yOf(d.tmax) })), mn = list.map((d, i) => ({ x: cw * (i + 0.5), y: yOf(d.tmin) }));
   const maxD = smooth(mx), minD = smooth(mn), band = `${maxD}${smooth(mn.slice().reverse()).replace(/^M/, ' L')} Z`, id = uid();
   const mean = (key) => sum(list.map((d) => d[key])) / n;
@@ -1853,12 +1859,18 @@ function daysBlock(c, w, nMax, cut = 0, rest = 0) {
   const level = Math.max(c.daysTitle || 0, w < 352 || C ? 1 : 0);
   let s = section(c.t(level ? 'days_title_short' : 'days_title', { n }), rainScale(c, level >= 2)) + `<div class="defil" data-defil="d"><div class="cols" style="width:${r1(wa)}px;height:${H}px">` +
     list.map((d, i) => column(c, cw * i, cw, H, glow(P, info[i].sun, true), i === 0, 10, 2)).join('');
-  s += cells(n, 3, list.map((d, i) => `<div class="dh"><b style="color:${i === 0 ? P.accent : P.texte}">${i === 0 ? c.t('today_short') : tight ? c.dayName(d.date) : `${c.dayName(d.date)} ${Number(d.date.slice(8))}`}</b>${icon(P, wmoKind(d.code), 34)}</div>`));
+  const sunLine = (d) => {
+    if (!num(d.sunshine_h)) return '<span class="ds"></span>';
+    const col = sunTint(c, d);
+    return `<span class="ds" style="color:${col}"><i style="background:${col}"></i>${sunHoursText(c, d.sunshine_h, tight)}</span>`;
+  };
+  s += cells(n, 3, list.map((d, i) => `<div class="dh"><b style="color:${i === 0 ? P.accent : P.texte}">${i === 0 ? c.t('today_short') : tight ? c.dayName(d.date) : `${c.dayName(d.date)} ${Number(d.date.slice(8))}`}</b>${icon(P, wmoKind(d.code), 34 - k)}${sh ? sunLine(d) : ''}</div>`));
   // The clouds: a bin of 3 hours at its place in the day, 6 px off the sides of the column, as the rain.
-  if (dC) s += `<svg class="ov nuages" style="top:56px" width="${r1(wa)}" height="${dC}" viewBox="0 0 ${r1(wa)} ${dC}" aria-hidden="true">${bins.map((B) => B.map((b) => cloudStrokes(P, b.x, (cw - 12) / 8, b)).join('')).join('')}</svg>`;
+  if (dC) s += `<svg class="ov nuages" style="top:${56 + sh - k}px" width="${r1(wa)}" height="${dC}" viewBox="0 0 ${r1(wa)} ${dC}" aria-hidden="true">${bins.map((B) => B.map((b) => cloudStrokes(P, b.x, (cw - 12) / 8, b)).join('')).join('')}</svg>`;
   const dot = (p, col) => `<circle cx="${r1(p.x)}" cy="${r1(p.y)}" r="3.75" fill="var(--vc-carte)" stroke="${col}" stroke-width="2.5"/>`;
-  if (C) s += oneCurve(c, C, list, { cw, wa, n, cut, dC, yOf, mx, mn, id, dot, on });
-  else s += `<svg class="ov" style="top:0" width="${r1(wa)}" height="${176 - cut + dC}" viewBox="0 0 ${r1(wa)} ${176 - cut + dC}" aria-hidden="true"><defs>` +
+  // The curve's nights start under the clouds, under the line of sunshine: for it, that line is a part of the clouds' height.
+  if (C) s += oneCurve(c, C, list, { cw, wa, n, cut, dC: dC + sh - k, yOf, mx, mn, id, dot, on });
+  else s += `<svg class="ov" style="top:0" width="${r1(wa)}" height="${176 - cut + dC + sh - k}" viewBox="0 0 ${r1(wa)} ${176 - cut + dC + sh - k}" aria-hidden="true"><defs>` +
     `<linearGradient id="${id}b" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${tempColour(P, mean('tmax'))}" stop-opacity=".2"/><stop offset="1" stop-color="${tempColour(P, mean('tmin'))}" stop-opacity=".16"/></linearGradient>` +
     tempStops(P, `${id}x`, list.map((d) => d.tmax), wa) + tempStops(P, `${id}n`, list.map((d) => d.tmin), wa) + '</defs>' +
     `<path d="${band}" fill="url(#${id}b)"/><path d="${maxD}" fill="none" stroke="url(#${id}x)" stroke-width="4" stroke-linecap="round"/>` +
@@ -1868,11 +1880,11 @@ function daysBlock(c, w, nMax, cut = 0, rest = 0) {
     `<span class="lb" style="left:${r1(mn[i].x - 22)}px;top:${r1(mn[i].y + 7)}px;width:44px;font-size:14px;font-weight:500;color:${tempColour(P, d.tmin)}">${c.fmt(d.tmin)}°</span>`).join('');
   // The light: its band reaches 2 px into the top of the zone of the rain.
   if (dL) {
-    const yL = 179 - cut + dC, hb = dL - 1, top = Math.max(60, ...lit.map((p) => clearSky(c, p.a, p.a + 10800)));
+    const yL = 179 - cut + dC + sh - k, hb = dL - 1, top = Math.max(60, ...lit.map((p) => clearSky(c, p.a, p.a + 10800)));
     s += `<svg class="ov lumiere" style="top:${yL}px" width="${r1(wa)}" height="${hb + 4}" viewBox="0 0 ${r1(wa)} ${hb + 4}" aria-hidden="true">${lightLine(P, lit, top, 2, hb, wa, `${id}l`)}</svg>`;
   }
   // The rain: a bin of 3 hours at its place in the day, 6 px off the sides of the column, over the hours it knows.
-  const zone = 24, yR = 182 - cut + D;
+  const zone = 24, yR = 182 - cut + D + sh - k;
   let g = `<svg class="ov" style="top:${yR}px" width="${r1(wa)}" height="${zone + 2}" viewBox="0 0 ${r1(wa)} ${zone + 2}" aria-hidden="true">`;
   list.forEach((d, i) => {
     const R = rain[i];
@@ -1886,14 +1898,14 @@ function daysBlock(c, w, nMax, cut = 0, rest = 0) {
   });
   s += `${g}</svg>`;
   s += cells(n, yR, list.map((d, i) => {
-    const mm = !rain[i] && num(d.rain_mm) ? d.rain_mm : null, wet = mm !== null && mm >= 0.5;
+    const mm = num(d.rain_mm) ? d.rain_mm : null, wet = mm !== null && mm >= 0.5;
     const txt = mm === null ? '' : wet ? `${mm < 1 ? c.fmt(mm, 1) : c.fmt(mm)}&nbsp;mm` : c.t('dry');
     const gc = num(info[i].gust) ? gustColour(P, info[i].gust) : null;
-    return `<div class="db"><span class="rz">${txt ? `<b style="color:${wet ? P.pluieFaible : P.t3}">${txt}</b>` : ''}</span>` +
+    return `<div class="db"><span class="rz"></span>${am ? `<b class="dm" style="color:${wet ? P.pluieFaible : P.t3}">${txt}</b>` : ''}` +
       `<span class="vt2">${num(info[i].deg) && roomy(d.wind_max) ? arrow(9, info[i].deg, P.t3) : ''}${num(d.wind_max) ? `${c.fmt(d.wind_max)}<small>${c.t('kmh')}</small>` : ''}</span>` +
       (hasG && num(info[i].gust) ? `<span class="pc rf"${gc ? ` style="color:${gc};font-weight:700"` : ''}>${c.t('gusts_abbr')} ${c.fmt(info[i].gust)}</span>` : '') + '</div>';
   }));
-  return `<div class="bloc aere${tight ? ' serre' : ''}">${s}</div></div></div>`;
+  return `<div class="bloc aere${tight ? ' serre' : ''}${snug ? ' tasse' : ''}">${s}</div></div></div>`;
 }
 
 // ---------------------------------------------------------------------------------------------------------- classic style
@@ -2570,25 +2582,29 @@ function chancesBlock(c, w) {
 // ------------------------------------------------------------------------------------------------------------------- pages
 // The home page in France: the clock and the date at the top (clockTop), now with its gauges (sketch A of 2026-12-01; the rain tile
 // is the one of piste A of 2026-11), the band of the sky, the rain of the hour, the strongest line of the season, the hours and the
-// days (they scroll sideways). The credits are on the other pages; since 2026-12-01 the strip of AROME-PI's quarter hours and the
-// hours of sunshine of the days are on the Details page only, and the gust to come with them. It has to fit the card: with the pill
+// days (they scroll sideways). The credits are on the other pages; since 2026-12-01 the strip of AROME-PI's quarter hours is on the
+// Details page only, and the gust to come with it (the hours of sunshine of the days are under them again since 2026-12-12). It has to fit the card: with the pill
 // of the season on a narrow card, or when the card measures it too tall (`c.squeeze`, px, see `_render`), the curves of the hours
 // and of the days are flattened, a third and two thirds of what is missing: 78 px at most. Past that (the line of the gusts of the
 // days on top, 16 px), the days leave out that line: the gusts stay on the Details page; past that again, the band of the sky
-// goes on one line (36 px less) and the blocks 2 px closer. A wide card has its gauges in a row under the band of the sky, with the clouds and the freezing
-// level.
+// goes on one line (36 px less) and the blocks 2 px closer; past that again (`snug`, since the days say their sunshine and their
+// rain again, 2026-12-12: 31 px more, 10 to 24 px past the card), the blocks 2 px closer still (4 on a wide card), the pill of the
+// season 6 px thinner, the icons of the days 4 px smaller and the foot of their columns 9 px shorter. A wide card has its gauges
+// in a row under the band of the sky, with the clouds and the freezing level.
 function pageHome(c) {
   if (!c.inFrance) return pageHomeWorld(c);
   const W = c.W, season = seasonPill(c, 13, 18, true, '7px 12px');
   const less = (season && !c.wide ? 38 : 0) + (c.squeeze || 0), cutH = Math.min(26, Math.round(less / 3)), cutD = Math.min(52, less - cutH);
   const rest = less - cutH - cutD, line = rest > 16; // past the line of the gusts of the days, the band of the sky on one line
+  const snug = rest > 52; // past the band of the sky on one line (it gives back 36 to 46 px), tighter still
+  const pill = snug && season ? seasonPill(c, 13, 18, true, '4px 12px') : season;
   const classic = c.style === 'classic', hours = (classic ? hoursClassic : hoursBlock)(c, W, cutH), days = (classic ? daysClassic : daysBlock)(c, W, dayCols(W), cutD, rest);
   if (c.wide) {
     const left = Math.round(W * 0.52), right = W - left - 20;
-    return `<div class="pile" style="gap:10px"><div class="duo" style="grid-template-columns:${left}px ${right}px">${homeNow(c, left, false)}` +
-      `<div class="pile" style="gap:8px">${rainTile(c, right)}${season}</div></div>${skyBand(c, W, line ? 'ligne' : 64)}${gauges(c, 'rang')}${hours}${days}</div>`;
+    return `<div class="pile" style="gap:${snug ? 6 : 10}px"><div class="duo" style="grid-template-columns:${left}px ${right}px">${homeNow(c, left, false)}` +
+      `<div class="pile" style="gap:8px">${rainTile(c, right)}${pill}</div></div>${skyBand(c, W, line ? 'ligne' : 64)}${gauges(c, 'rang')}${hours}${days}</div>`;
   }
-  return `<div class="pile" style="gap:${line ? 6 : 8}px">${homeNow(c, W)}${skyBand(c, W, line ? 'ligne' : 60)}${rainTile(c, W)}${season}${hours}${days}</div>`;
+  return `<div class="pile" style="gap:${snug ? 4 : line ? 6 : 8}px">${homeNow(c, W)}${skyBand(c, W, line ? 'ligne' : 60)}${rainTile(c, W)}${pill}${hours}${days}</div>`;
 }
 
 // Outside France: the weather of the home's own entity when one is chosen; else the warnings, the earthquakes and the tide.
@@ -2656,16 +2672,21 @@ function pageDetails(c) {
   }
   return `<div class="pile" style="gap:14px">${chipsBlock}${minutesBlock(c, W)}${quarterBlock(c, W)}${hours48Block(c, W)}${sunDaysBlock(c, W)}${chancesBlock(c, W)}</div>${credit}`;
 }
-// The hours of sunshine of the days (`daily[].sunshine_h`), here since 2026-12-01 (the home page keeps them as the tint of its
-// columns): the name of each day and "● 4 h", the dot golden for a day of sun (its share of the daylight), grey for a day without.
+// The colour of a day's hours of sunshine: golden for a day of sun (its share of the daylight from 45 %), half golden from 20 %,
+// grey under that.
+function sunTint(c, d) {
+  const P = c.P, light = daylightHours(c, d.date), k = light > 0 ? clamp(d.sunshine_h / light, 0, 1) : d.sunshine_h / 9;
+  return k >= 0.45 ? P.icon.soleil : k >= 0.2 ? mix(P.t3, P.icon.soleil, 0.55) : P.t3;
+}
+// The hours of sunshine of the days (`daily[].sunshine_h`), here since 2026-12-01 (the home page has them under its days again
+// since 2026-12-12): the name of each day and "● 4 h", in the colour of `sunTint`.
 function sunDaysBlock(c, w) {
   const P = c.P, today = c.dayKey(c.now);
   const list = (Array.isArray(c.point?.daily) ? c.point.daily : []).filter((d) => d && typeof d.date === 'string' && d.date >= today && num(d.sunshine_h)).slice(0, 7);
   if (list.length < 2) return '';
   const tight = w / list.length < 52; // "30 min" beside its neighbour: "0,5 h"
   return `<div class="bloc">${section(c.t('sun_days'))}<div class="sund" style="grid-template-columns:repeat(${list.length},minmax(0,1fr))">` + list.map((d) => {
-    const light = daylightHours(c, d.date), k = light > 0 ? clamp(d.sunshine_h / light, 0, 1) : d.sunshine_h / 9;
-    const col = k >= 0.45 ? P.icon.soleil : k >= 0.2 ? mix(P.t3, P.icon.soleil, 0.55) : P.t3, on = d.date === today;
+    const col = sunTint(c, d), on = d.date === today;
     return `<span><b style="color:${on ? P.accent : P.t2}">${on ? c.t('today_short') : c.dayName(d.date)}</b><span class="ds" style="color:${col}"><i style="background:${col}"></i>${sunHoursText(c, d.sunshine_h, tight)}</span></span>`;
   }).join('') + '</div></div>';
 }
@@ -4053,6 +4074,8 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .vt2{display:flex;align-items:center;gap:2px;margin-top:3px;font-size:12px;font-weight:700;color:var(--vc-t2);white-space:nowrap}
 .vt2 small{font-size:9px;font-weight:500;color:var(--vc-t3);margin-left:2px}
 .serre .db b{font-size:11px}.serre .vt2{font-size:11px;gap:1px}.serre .vt2 small{font-size:8px;margin-left:1px}
+.aere .dh .ds{display:flex;align-items:center;gap:3px;height:14px;font-size:12px;font-weight:600;white-space:nowrap}.aere .dh .ds i{display:block;flex:none;width:6px;height:6px;border-radius:50%}
+.aere.tasse .vt2{margin-top:0}
 .aere .hr{font-size:13px}.aere .vt span{font-size:13px}.aere .vt small{font-size:11px}.aere .dh b{font-size:15px}.aere .db b{font-size:13px}.aere .vt2{font-size:13px}
 .kl{left:0;right:0;justify-items:stretch}.kc{display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;height:100%;min-width:0;padding:5px 2px;box-sizing:border-box;line-height:1.15;white-space:nowrap}
 .kc .kh{font-size:13px}.kc .kt{font-size:17px;font-weight:700}.kc .kp{display:flex;align-items:center;gap:2px;min-height:14px;font-size:12px;font-weight:700}

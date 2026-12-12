@@ -81,6 +81,8 @@ def heights(html: str) -> list[int]:
 # The rows of the clouds by level (16 px) and the band of the light (17 px, 4 px into the rain of the hours, 2 into the days'),
 # from the clouds and the radiation of Angoulême's hours (see test_card_clouds_light.py).
 SKY_H, SKY_D = 16 + 17 - 4, 16 + 17 - 2
+# The line of the amounts of rain under the days (16 px, since 2026-12-12), from the daily amounts of Angoulême.
+AM = 16
 
 
 def test_a_home_page_measured_too_tall_is_drawn_with_flatter_curves_never_flatter_than_set() -> None:
@@ -89,7 +91,23 @@ def test_a_home_page_measured_too_tall_is_drawn_with_flatter_curves_never_flatte
     drawn = heights(render(ANGOULEME)["home"])
     over12 = heights(render(ANGOULEME, squeeze=12)["home"])
     assert over12[0] == drawn[0] - 4 and over12[1] == drawn[1] - 8
-    assert heights(render(ANGOULEME, squeeze=500)["home"]) == [192 - 26 + SKY_H, 241 - 52 + SKY_D]  # no chance per hour
+    # Past the band of the sky on one line, the days 13 px shorter still (their icons 4 px smaller, their foot 9 px shorter).
+    assert heights(render(ANGOULEME, squeeze=500)["home"]) == [192 - 26 + SKY_H, 241 - 52 + SKY_D + AM - 13]  # no chance per hour
+
+
+def test_a_home_page_still_too_tall_with_the_sky_on_one_line_is_drawn_tighter() -> None:
+    """Since the days say their sunshine and their rain again (2026-12-12, 31 px), a phone's card was 10 to 24 px too short
+    with everything else at its tightest: past the band of the sky on one line, the blocks 4 px apart (6 before), the pill of the
+    season 4 px of padding (7), the icons of the days 30 px (34) and the wind of the days right under their amount."""
+    point = with_sunshine(ANGOULEME, [6.0] * 10)
+    line = render(point, squeeze=60)["home"]  # rest 20: the band on one line, not tighter
+    tight = render(point, squeeze=100)["home"]  # rest 60
+    assert "gap:6px" in line and "gap:4px" in tight and "7px 12px" in line and "4px 12px" in tight
+    assert 'bloc aere tasse' not in line and 'bloc aere tasse' in tight
+    days = lambda page: page.split('data-defil="d"')[1]  # noqa: E731
+    assert '<svg width="34" height="34"' in days(line) and '<svg width="30" height="30"' in days(tight)
+    assert heights(tight)[1] == heights(line)[1] - 13 and heights(tight)[0] == heights(line)[0]
+    assert sun_lines(days(tight))[:3] == ["6 h"] * 3 and "sec" in text(days(tight))
 
 
 def test_the_gusts_of_the_days_have_their_own_line_in_the_columns_and_go_once_the_curves_are_at_their_flattest() -> None:
@@ -100,10 +118,10 @@ def test_the_gusts_of_the_days_have_their_own_line_in_the_columns_and_go_once_th
     days = lambda page: text(page).split("10 jours", 1)[1]  # noqa: E731
     home, flattest, over = (render(ANGOULEME, squeeze=s)["home"] for s in (0, 40, 41))
     assert home.count('class="pc rf"') == 2 and "raf." in days(home)
-    assert heights(home) == [192 - 13 + SKY_H, 241 + 16 - 25 + SKY_D]
-    assert flattest.count('class="pc rf"') == 2 and heights(flattest) == [192 - 26 + SKY_H, 241 + 16 - 52 + SKY_D]
+    assert heights(home) == [192 - 13 + SKY_H, 241 + 16 - 25 + SKY_D + AM]
+    assert flattest.count('class="pc rf"') == 2 and heights(flattest) == [192 - 26 + SKY_H, 241 + 16 - 52 + SKY_D + AM]
     assert 'class="pc rf"' not in over and "raf." not in days(over)
-    assert heights(over) == [192 - 26 + SKY_H, 241 - 52 + SKY_D]
+    assert heights(over) == [192 - 26 + SKY_H, 241 - 52 + SKY_D + AM]
 
 
 def test_on_a_phone_now_stands_in_a_column_with_its_gauges_beside() -> None:
@@ -336,8 +354,9 @@ def sun_lines(html: str) -> list[str]:
 
 
 def test_details_say_the_hours_of_sunshine_of_the_days() -> None:
-    """Moved from the home page on 2026-12-01 (it keeps them as the tint of its columns): "Soleil · heures par jour", each day
-    its name and "● 2 h"; under an hour in minutes ("0,5 h" in a narrow column)."""
+    """Moved from the home page on 2026-12-01 (it kept them as the tint of its columns): "Soleil · heures par jour", each day
+    its name and "● 2 h"; under an hour in minutes ("0,5 h" in a narrow column). Back under the days of the home page since
+    2026-12-12 (Axel's choice), the days the answer gives none an empty line."""
     point = with_sunshine(ANGOULEME, [2.0, 1.0, 4.2, 0.5, 0.0, 5.0, 7.3])
     details = render(point, width=412)["details"]
     assert "Soleil · heures par jour" in text(details) and sun_lines(details) == ["2 h", "1 h", "4 h", "30 min", "0 h", "5 h", "7 h"]
@@ -346,7 +365,7 @@ def test_details_say_the_hours_of_sunshine_of_the_days() -> None:
     assert sun_lines(render(point, width=339)["details"])[3] == "0,5 h"
     assert "Sunshine · hours a day" in text(render(point, lang="en")["details"])
     home = render(point)["home"]
-    assert 'class="ds"' not in home and "soleil · pluie" not in text(home)
+    assert sun_lines(home) == ["2 h", "1 h", "4 h", "30 min", "0 h", "5 h", "7 h", "", "", ""] and "soleil · pluie" not in text(home)
 
 
 def test_the_dot_of_a_sunny_day_is_golden() -> None:
@@ -359,7 +378,9 @@ def test_the_dot_of_a_sunny_day_is_golden() -> None:
 def test_the_days_whose_sunshine_is_unknown_are_left_out_and_without_any_there_is_no_block() -> None:
     assert sun_lines(render(with_sunshine(ANGOULEME, [2.0, None, 4.0]))["details"]) == ["2 h", "4 h"]
     assert "Soleil" not in text(render(ANGOULEME)["details"])  # the recorded answer: no hours of sunshine at all
-    assert heights(render(ANGOULEME)["home"]) == heights(render(with_sunshine(ANGOULEME, [2.0] * 10))["home"])
+    # The home page: the line of sunshine under the icons of the days (15 px) only where the answer gives some.
+    bare, sunny = heights(render(ANGOULEME)["home"]), heights(render(with_sunshine(ANGOULEME, [2.0] * 10))["home"])
+    assert sunny == [bare[0], bare[1] + 15] and 'class="ds"' not in render(ANGOULEME)["home"]
 
 
 def test_the_glow_of_a_day_follows_its_share_of_sunshine_when_the_answer_gives_it() -> None:

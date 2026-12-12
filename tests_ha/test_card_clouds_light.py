@@ -109,12 +109,14 @@ def test_without_clouds_nor_light_nothing_is_drawn_and_no_room_is_taken() -> Non
             h.pop(key, None)
     home = render(bare)["home"]
     assert 'class="ov nuages"' not in home and 'class="ov lumiere"' not in home and "W/m²" not in home
-    # The pill of the season flattens the curves by 13 and 25 px; the days have their line of gusts.
-    assert heights(home) == [192 - 13, 241 + 16 - 25]
+    # The pill of the season flattens the curves by 13 and 25 px; the days have their line of gusts and, since 2026-12-12, the
+    # line of their amounts of rain (`am`, 16 px).
+    am = 16
+    assert heights(home) == [192 - 13, 241 + 16 - 25 + am]
     clouds = copy.deepcopy(ANGOULEME)
     for h in clouds["hourly"]:
         h.pop("shortwave_wm2", None)
     home = render(clouds)["home"]
     assert 'class="ov nuages"' in home and 'class="ov lumiere"' not in home
-    assert heights(home) == [192 - 13 + 16, 241 + 16 - 25 + 16]
-    assert heights(render(ANGOULEME)["home"]) == [192 - 13 + 16 + 17 - 4, 241 + 16 - 25 + 16 + 17 - 2]
+    assert heights(home) == [192 - 13 + 16, 241 + 16 - 25 + am + 16]
+    assert heights(render(ANGOULEME)["home"]) == [192 - 13 + 16 + 17 - 4, 241 + 16 - 25 + am + 16 + 17 - 2]

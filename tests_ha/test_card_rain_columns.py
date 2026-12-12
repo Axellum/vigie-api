@@ -55,6 +55,11 @@ def days_block(home: str) -> str:
     return home.split('data-defil="d"')[1]
 
 
+def amounts(days: str) -> list[str]:
+    """The amount of rain written under each day (since 2026-12-12): "21 mm", "0,5 mm" or "sec"."""
+    return [text(x) for x in re.findall(r'<b class="dm"[^>]*>(.*?)</b>', days)]
+
+
 def columns(html: str) -> list[dict[str, Any]]:
     """The columns of rain: their x, width, height and colour."""
     found = re.findall(r'<rect class="rc" x="([\d.]+)" y="[\d.-]+" width="([\d.]+)" height="([\d.]+)" rx="[\d.]+" fill="(#[0-9a-f]{6})"/>', html)
@@ -88,9 +93,10 @@ def test_the_scale_of_the_radar_is_in_the_title_of_the_days() -> None:
     assert "soleil · pluie · vent" not in text(home) and "pluie · vent" not in text(home)
 
 
-def test_no_amount_of_rain_is_written_in_the_strips_nor_a_chance_under_the_days() -> None:
+def test_the_hours_write_no_amount_of_rain_the_days_write_theirs_and_no_chance() -> None:
     """Made-up rain at every hour of 14 days (`rain_hourly`) and a chance of rain each hour and each day: the hours keep their
-    chance, the days lose theirs, and no "mm" is written but the unit of the scale."""
+    chance and write no amount ("mm" only in the unit of the scale), the days lose their chance and write their amount (the daily
+    total, since 2026-12-12)."""
     point = copy.deepcopy(ANGOULEME)
     point["rain_hourly"] = {"start_utc": HOUR, "interval_minutes": 60, "mm_per_step": [0.6] * 336}
     for h in point["hourly"]:
@@ -98,7 +104,8 @@ def test_no_amount_of_rain_is_written_in_the_strips_nor_a_chance_under_the_days(
     for d in point["daily"]:
         d["rain_probability_pct"] = 80
     home = render(point)["home"]
-    assert re.sub(r"mm/h", "", text(home)).count("mm") == 0 and " sec " not in f" {text(home)} "
+    assert re.sub(r"mm/h", "", text(hours_block(home))).count("mm") == 0 and " sec " not in f" {text(hours_block(home))} "
+    assert amounts(days_block(home)) == ["21 mm", "0,5 mm", "4 mm", "8 mm", "sec", "sec", "sec", "0,8 mm", "sec", "sec"]
     assert "40 %" in text(hours_block(home)) and "%" not in text(days_block(home))
 
 
@@ -142,7 +149,8 @@ def test_the_height_of_a_column_is_logarithmic_each_class_one_notch_higher() -> 
 
 def test_the_days_take_the_rain_hours_of_the_answer_by_three_hours() -> None:
     """Made-up `rain_hourly` for 14 days from the hour under way: 3 mm at 09:00, 10:00 and 11:00 (local) on the 27th, the 4th
-    to 7th days of the hours beyond `hourly`; one day all unknown (null), which says its amount (the daily total) instead."""
+    to 7th days of the hours beyond `hourly`; one day all unknown (null), which has no columns but its amount (the daily total)
+    as every day."""
     point = copy.deepcopy(ANGOULEME)
     values: list[float | None] = [0.0] * 336
     start_27 = 1_795_734_000  # 2026-11-27 00:00 in Angoulême (UTC+1), in UTC
@@ -160,16 +168,14 @@ def test_the_days_take_the_rain_hours_of_the_answer_by_three_hours() -> None:
     cw = 380 / 5  # 5 days in view on a phone (7 before 2026-12-12)
     assert 5 * cw < cols[0]["x"] < 6 * cw  # the 27th is the sixth day
     assert abs(cols[0]["x"] - (5 * cw + 6 + 9 / 24 * (cw - 12))) < 0.2 and abs(cols[0]["w"] - ((cw - 12) / 8 - 1)) < 0.2
-    rz = [text(x) for x in re.findall(r'<span class="rz">(.*?)</span>', days)]
-    assert rz[7] in ("sec", f"{point['daily'][7]['rain_mm']:.1f} mm".replace(".", ",")) and [x for i, x in enumerate(rz) if i != 7] == [""] * 9
+    assert amounts(days) == ["21 mm", "0,5 mm", "4 mm", "8 mm", "sec", "sec", "sec", "0,8 mm", "sec", "sec"]
 
 
 def test_without_rain_hourly_the_days_take_the_hours_and_a_day_without_any_says_its_amount() -> None:
     """An API from before `rain_hourly`, or a recorded answer: the 72 hours of `hourly` for the first days, never a dry look for
-    the others: their total in small words, as before."""
+    the others: their total under their columns, as every day."""
     days = days_block(render(ANGOULEME)["home"])
-    rz = [text(x) for x in re.findall(r'<span class="rz">(.*?)</span>', days)]
-    assert rz == ["", "", "", "", "sec", "sec", "sec", "0,8 mm", "sec", "sec"]
+    assert amounts(days) == ["21 mm", "0,5 mm", "4 mm", "8 mm", "sec", "sec", "sec", "0,8 mm", "sec", "sec"]
     bases = re.findall(r'<rect class="rb" x="([\d.]+)" y="24" width="([\d.]+)"', days)
     assert len(bases) == 4
     cw = 380 / 5
