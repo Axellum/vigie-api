@@ -562,7 +562,10 @@ and very heavy rain each have larger drops, closer together, in the colour of th
 is fine pale dots. The rain falls slice by slice at the finest step of the answer: by 5 minutes over the hour of the nowcast
 (the step of now as the radar measures it), then by quarter hour over the hours of AROME-PI (about five), then by hour; each
 case draws its drops over the minutes that rain only, whatever the code of its hour says, and writes under it the amount of its
-slices (the case of now in its details), and a thin bar at the foot of the sky marks each slice in the colour of its rain. With `sky_animation: true` each drop leaves its row under the clouds and falls to the ground, slowly (3 to 5.4 s,
+slices from 0.05 mm (the case of now in its details), and a thin bar at the foot of the sky marks each slice in the colour of its rain.
+One rule says where it rains, the rain tile's: a quarter hour of AROME-PI rains when it names a precipitation or brings
+0.05 mm at least, a step of the nowcast when its rate is above zero, an hour from 0.1 mm; the drops, the bar and the veil all
+show those slices, and none of them shows the others. With `sky_animation: true` each drop leaves its row under the clouds and falls to the ground, slowly (3 to 5.4 s,
 slower when it rains less), under the arcs of the sun and the moon and clear of the temperature curve, its figures and the times written
 on the sky; the lightning of a storm lights its cloud in a soft glow every 10 seconds or so; nothing moves when the system asks for less motion.
 

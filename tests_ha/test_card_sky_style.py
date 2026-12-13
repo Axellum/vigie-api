@@ -175,6 +175,38 @@ def test_every_hour_rains_slice_by_slice_with_its_amount_under_it() -> None:
     assert any(left(12) <= x and w > cw - 8 for x, w in slices)  # the hour of 19:00
 
 
+
+CURTAIN = re.compile(r'<linearGradient id="[^"]+ub\d+" gradientUnits="userSpaceOnUse" x1="([\d.]+)" x2="([\d.]+)"')
+
+
+def test_one_rule_says_where_it_rains() -> None:
+    """The owner, 2026-12-13: "why don't we have the same thing on the detection of the rain?". The bar of the slices marked a
+    quarter hour of 0.01 mm that AROME-PI calls dry, and the veil missed a quarter of light rain that the drops and the rain
+    tile counted. One rule now, the tile's: a quarter of AROME-PI rains when it says a kind of precipitation or 0.05 mm at
+    least; the bar, the drops and the veil all show it, and none shows a dry quarter. Its amount is written from 0.05 mm, as
+    the tile writes it."""
+    point = copy.deepcopy(LORIENT)
+    for step in point["short_term"]["steps"]:
+        if step["time_utc"] == HOUR + 8100:  # made up: 0.01 mm from 09:00 to 09:15 UTC, that AROME-PI calls dry
+            step.update(precipitation="none", rain_mm=0.01)
+        if step["time_utc"] == HOUR + 9900:  # made up: light rain, 0.02 mm, from 09:30 to 09:45 UTC
+            step.update(precipitation="rain", rain_mm=0.02)
+    hours = strip(home(point), "h")
+    grid = re.search(r"grid-template-columns:([\d.]+)px repeat\(\d+,([\d.]+)px\)", hours)
+    assert grid
+    w1, cw = map(float, grid.groups())
+    q = lambda k: (w1 + cw + cw * k / 4, w1 + cw + cw * (k + 1) / 4)  # noqa: E731 - the quarter k of the case of 09:00
+    slices = [(float(x), float(w)) for x, w in SLICE.findall(hours)]
+    assert any(abs(x - q(2)[0]) < 2 and abs(x + w - q(2)[1]) < 2 for x, w in slices), (q(2), slices)
+    assert not [x for x, _ in slices if q(0)[0] - 2 <= x < q(1)[0]], slices
+    drops = [float(x) for x in DROP_X.findall(hours)]
+    assert any(q(2)[0] - 4 <= x <= q(2)[1] + 4 for x in drops), (q(2), drops)
+    assert not [x for x in drops if q(0)[0] <= x < q(1)[0] - 4], drops
+    veils = [(float(a), float(b)) for a, b in CURTAIN.findall(hours)]
+    assert any(a <= q(2)[0] + 1 and b >= q(2)[1] - 1 for a, b in veils), (q(2), veils)
+    assert not any(a < q(1)[0] - 1 and b > q(0)[0] + 1 for a, b in veils), veils
+    assert not [x for x, _ in AMOUNT.findall(hours) if w1 + cw <= float(x) + 30 < w1 + 2 * cw]  # 0.02 mm: no amount
+
 def test_the_hours_write_no_time_of_the_sun() -> None:
     """The sunrise and the sunset are a point at the foot of the arc, without their time (the owner, 2026-12-13: "do not write
     the times of the sun and the moon, it will look less crowded")."""

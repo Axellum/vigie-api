@@ -2678,8 +2678,10 @@ function hoursSky(c, w, cut = 0) {
   const left = (i) => (i ? w1 + cw * (i - 1) : 0), width = (i) => (i ? cw : w1), mid = (i) => left(i) + width(i) / 2;
   const x1 = (t) => (t - h0) * (w1 / 3600), xR = (t) => w1 + (t - h0 - 3600) * (cw / 3600), xAt = (t) => (t < h0 + 3600 ? x1(t) : xR(t));
   const cases = (from) => list.map((x, i) => (i < from ? '' : roundedRect(left(i) + 2, hh, width(i) - 4, H - hh, 9))).join('');
-  const slots = rainSlots(c).map((s) => ({ ...s, r: num(s.r) ? s.r : s.wet ? 0.1 : 0 })).filter((s) => s.from < h0 + 3600);
-  const steps = rainSteps(c).filter((b) => b.to > h0 + 3600).map((b) => ({ ...b, from: Math.max(b.start, h0 + 3600) }));
+  // The veil and the ribbon of the rain: the same slices as the drops and the bar, a wet slice at least at the first class.
+  const all = rainSlices(c), veil = (q) => ({ from: q.from, to: q.to, r: q.wet ? Math.max(q.r, 0.1) : 0 });
+  const slots = all.filter((q) => q.from < h0 + 3600).map((q) => ({ ...veil(q), to: Math.min(q.to, h0 + 3600) }));
+  const steps = all.filter((q) => q.to > h0 + 3600).map((q) => ({ ...veil(q), from: Math.max(q.from, h0 + 3600) }));
   const common = { t0: h0, top: hh, hs, g, sun: { base, h: band }, bottom: H, past: c.now };
   // The sign of each hour, in its case (laid over the headers, below); the sky moving, its drops fall to the ground under the
   // arcs, the first case's in its own sky. The rain is drawn slice by slice at the finest step the answer gives (`rainSlices`:
@@ -2688,7 +2690,7 @@ function hoursSky(c, w, cut = 0) {
   // hour's code says drizzle, flakes where AROME-PI says snow, a slice too narrow for its drops widened to them. A case wholly in
   // the hours keeps the sign of its code, and any case its fog and its bolt. Under each case but the first (which says its own
   // rain), the amount of its slices; at the foot of the sky, a bar of the slices in the colours of the rain.
-  const codes = hourCodes(c), falls = [{ s: '', gy: base }, { s: '', gy: base }], all = rainSlices(c), amounts = [], bar = [];
+  const codes = hourCodes(c), falls = [{ s: '', gy: base }, { s: '', gy: base }], amounts = [], bar = [];
   let signs = '';
   list.forEach((x, i) => {
     const k = codes.get(x.ts), sg = k ? signOf(k.code, k.mm) : null, seed = (x.ts / 3600) >>> 0, X = i ? xR : x1, t2 = x.ts + 3600;
@@ -2696,10 +2698,10 @@ function hoursSky(c, w, cut = 0) {
     const at = (sign, x0, w, n = 0) => signsIn(sign, x0, hh + g.signs[0], w, g.signs[1] - g.signs[0], g.u, seed + n, base - 13, 16, c.skyMotion, falls[i ? 1 : 0], hh + (g.centre[1] + g.centre[2]) / 2 + 1);
     const mine = all.filter((q) => q.to > x.ts && q.from < t2);
     if (i) {
-      const mm = sum(mine.map((q) => (q.r * (Math.min(q.to, t2) - Math.max(q.from, x.ts))) / 3600));
+      const mm = sum(mine.filter((q) => q.wet).map((q) => (q.r * (Math.min(q.to, t2) - Math.max(q.from, x.ts))) / 3600));
       if (mm >= 0.05) amounts.push({ x: mid(i), mm });
     }
-    for (const q of mine) bar.push({ a: clamp(X(Math.max(q.from, x.ts)), left(i) + 2, left(i) + width(i) - 2), b: clamp(X(Math.min(q.to, t2)), left(i) + 2, left(i) + width(i) - 2), r: q.r });
+    for (const q of mine) bar.push({ a: clamp(X(Math.max(q.from, x.ts)), left(i) + 2, left(i) + width(i) - 2), b: clamp(X(Math.min(q.to, t2)), left(i) + 2, left(i) + width(i) - 2), r: q.wet ? Math.max(q.r, 0.1) : 0 });
     if (mine.some((q) => q.to - q.from < 3600) && (!sg || sg.p === '' || sg.p === 'rain' || sg.p === 'drizzle')) {
       if (sg && (sg.fog || sg.bolt)) signs += at({ ...sg, p: '', n: 0 }, lo, hi - lo);
       let run = null, n = 0;
@@ -2713,7 +2715,7 @@ function hoursSky(c, w, cut = 0) {
       };
       for (const q of mine) {
         const kind = SNOWY.includes(q.kind) ? 71 : q.kind === 'drizzle' || (!q.kind && sg?.p === 'drizzle') ? 53 : 61;
-        const a = clamp(X(Math.max(q.from, x.ts)), lo, hi), b = clamp(X(Math.min(q.to, t2)), lo, hi), wet = q.r > 0 ? signOf(kind, q.r) : null;
+        const a = clamp(X(Math.max(q.from, x.ts)), lo, hi), b = clamp(X(Math.min(q.to, t2)), lo, hi), wet = q.wet ? signOf(kind, q.r) : null;
         if (run && wet && sameSign(run.s, wet) && Math.abs(run.b - a) < 0.5) { run.b = b; continue; }
         flush();
         if (wet && b > a) run = { s: wet, a, b };
@@ -2772,7 +2774,7 @@ function hoursSky(c, w, cut = 0) {
     labels += `<span class="lb2 sk-t" style="left:${r1(q.x - 30)}px;width:60px;text-align:center;top:${r1(base - 15)}px;color:${I.pluieFaible}">${mmText(c, q.mm)}</span>`;
     clear.push({ x: q.x - 20, y: base - 14, w: 40, h: 14 });
   }
-  svg += bar.filter((q) => q.b - q.a > 1.5).map((q) => `<rect x="${r1(q.a + 0.5)}" y="${r1(base + 1)}" width="${r1(q.b - q.a - 1)}" height="3" rx="1" fill="${q.r > 0 ? skyRainColour(Math.max(q.r, 0.1)) : '#FFFFFF'}" fill-opacity="${q.r > 0 ? 0.95 : 0.12}"/>`).join('');
+  svg += bar.filter((q) => q.b - q.a > 1.5).map((q) => `<rect x="${r1(q.a + 0.5)}" y="${r1(base + 1)}" width="${r1(q.b - q.a - 1)}" height="3" rx="1" fill="${q.r > 0 ? skyRainColour(q.r) : '#FFFFFF'}" fill-opacity="${q.r > 0 ? 0.95 : 0.12}"/>`).join('');
   if (falls[0].s || falls[1].s) svg += fallMask(`${id}fm`, wa, H, [smooth(pts)], clear);
   // Under the sky: the band of the wind (the first case: now's wind and the strongest gust of its quarter hours).
   const st = c.point?.short_term, qg = (Array.isArray(st?.steps) ? st.steps : []).filter((q) => num(q.time_utc) && q.time_utc > h0 && q.time_utc <= h0 + 3600 && num(q.wind_gust_kmh)).map((q) => q.wind_gust_kmh);
@@ -3181,24 +3183,28 @@ function rainSlots(c) {
   for (const h of currentHours(c)) if (num(h.precipitation_mm)) push(h.time_utc, h.time_utc + 3600, h.precipitation_mm >= 0.1, wmoPrecip(h.weather_code), h.precipitation_mm);
   return out;
 }
-// The rain from now slice by slice at the finest step the answer gives, for the drops of the cases of the drawn sky
-// ({from, to, r, kind}, r in mm per hour): the nowcast's steps (5 minutes over its hour, the step of now as the radar measured
-// it: `nowcastBars`), then AROME-PI's quarter hours (about 5 hours; each ends at its `time_utc`), then the hours of
-// `rain_hourly` (`rainAhead`); each source from where the one before ends.
+// The rain from now slice by slice at the finest step the answer gives, for the cases of the drawn sky ({from, to, r, kind,
+// wet}, r in mm per hour): the nowcast's steps (5 minutes over its hour, the step of now as the radar measured it:
+// `nowcastBars`), then AROME-PI's quarter hours (about 5 hours; each ends at its `time_utc`), then the hours of `rain_hourly`
+// (`rainAhead`); each source from where the one before ends. `wet` is the one rule of the card for "it rains" (`rainsAt`); the
+// drops, the bar of the slices, the veil and the amount of a case all follow it (the owner, 2026-12-13: "why don't we have the
+// same thing on the detection of the rain?": the bar marked 0.01 mm that AROME-PI calls no rain, the veil missed its light rain).
 function rainSlices(c) {
   const out = [];
   let end = c.now;
-  const push = (from, to, r, kind) => { if (to <= end || !num(r)) return; out.push({ from: Math.max(from, end), to, r: Math.max(0, r), kind }); end = to; };
-  for (const b of nowcastBars(c)) push(b.at, b.at + b.minutes * 60, b.r, null);
+  const push = (from, to, r, kind, wet) => { if (to <= end || !num(r)) return; out.push({ from: Math.max(from, end), to, r: Math.max(0, r), kind, wet }); end = to; };
+  for (const b of nowcastBars(c)) push(b.at, b.at + b.minutes * 60, b.r, null, b.r > 0);
   const st = c.point?.short_term, m = (st?.interval_minutes || 15) * 60;
   for (const s of Array.isArray(st?.steps) ? st.steps : []) {
     if (!num(s.time_utc) || typeof s.precipitation !== 'string') continue;
-    const wet = s.precipitation !== 'none';
-    push(s.time_utc - m, s.time_utc, num(s.rain_mm) ? (s.rain_mm * 3600) / m : wet ? 0.1 : 0, wet ? s.precipitation : null);
+    const wet = rainsAt(s);
+    push(s.time_utc - m, s.time_utc, num(s.rain_mm) ? (s.rain_mm * 3600) / m : wet ? 0.1 : 0, s.precipitation !== 'none' ? s.precipitation : null, wet);
   }
-  for (const h of rainAhead(c)) push(h.at, h.at + h.s, (h.mm * 3600) / h.s, null);
+  for (const h of rainAhead(c)) push(h.at, h.at + h.s, (h.mm * 3600) / h.s, null, h.mm >= 0.1);
   return out;
 }
+// Whether a quarter hour of AROME-PI rains: its kind, or an amount of 0.05 mm at least (as the rain tile says it, `nextShower`).
+const rainsAt = (s) => (typeof s.precipitation === 'string' && s.precipitation !== 'none') || (num(s.rain_mm) && s.rain_mm >= 0.05);
 // The same rain at the finest step the answer gives, for the columns of the hours: the nowcast (5 minutes) by quarter hour, then
 // AROME-PI's quarter hours, then the hours. A step: {start, from, to, r}, r in mm per hour (0 dry; wet without an amount, an
 // API from before the amounts, at the bottom of the scale), `start` where its column starts (a quarter hour under way: its start).
@@ -3229,7 +3235,7 @@ function nextShower(c, after) {
   const st = c.point?.short_term, m = (st?.interval_minutes || 15) * 60;
   const steps = (Array.isArray(st?.steps) ? st.steps : []).filter((x) => num(x.time_utc) && x.time_utc > c.now);
   if (!steps.some((x) => num(x.rain_mm))) return null;
-  const wet = (x) => (typeof x.precipitation === 'string' && x.precipitation !== 'none') || (num(x.rain_mm) && x.rain_mm >= 0.05);
+  const wet = rainsAt;
   const i0 = steps.findIndex((x) => x.time_utc > after && wet(x));
   if (i0 < 0) return null;
   let i1 = i0, mm = 0;
