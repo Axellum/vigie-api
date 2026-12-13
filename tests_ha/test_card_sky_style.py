@@ -1,6 +1,8 @@
 """The third style of the hours and the days of the home page, `forecast_style: sky` (asked on 2026-12-13): the drawn sky of the
 Meridien screen in a case for each hour and each day (sketch C, with the owner's changes: the clouds packed at the top, the
-temperatures on the sky, the arc of the sun and the rain under it, a wider case for the current hour with its details).
+temperatures on the sky, the arc of the sun and the rain under it, a wider case for the current hour with its details; then the
+hours in a header as the days, the headers coloured by their sunshine, the sky down to just over the wind over larger arcs of the
+sun, the days from tomorrow with one less in view).
 
 The home page is drawn by Node outside a browser (``card_render.cjs``) with the answer recorded at Lorient on 2026-12-11 at
 08:15 (UTC+1), some values of it changed here and labelled as such. That the strips fit the card in a browser, at every width,
@@ -43,7 +45,7 @@ def home(point: dict[str, Any] = LORIENT, config: dict[str, Any] | None = None, 
 
 
 def hour_labels(page: str) -> list[str]:
-    """The labels of the row of the hours: the time of now, then the hours (a day's name at its first hour)."""
+    """The labels of the headers of the hours: the time of now, then the hours (a day's name at its first hour)."""
     return [text(x) for x in re.findall(r'<span class="hr(?: jr)?" style="[^"]*">([^<]*)</span>', strip(page, "h"))]
 
 
@@ -52,7 +54,9 @@ def test_the_sky_style_draws_a_case_for_each_hour_and_each_day_without_tiles_or_
     dotted light of the clouds style; the first case twice as wide as the others."""
     sky, clouds = home(), home(config={"forecast_style": "clouds"})
     assert len(hour_labels(sky)) == len(re.findall(r'<span class="hr[ "]', strip(clouds, "h"))) == 72
-    assert strip(sky, "d").count('<div class="dh">') == len(LORIENT["daily"])
+    today = LORIENT["daily"][0]["date"]
+    assert today == "2026-12-11"  # the recorded answer starts with today
+    assert strip(sky, "d").count('<div class="dh">') == len([d for d in LORIENT["daily"] if d["date"] > today])  # the hours have today
     for key in ("h", "d"):
         assert f'data-defil="{key}"><div class="cols sk-i"' in sky
     assert 'class="kc"' not in sky and 'class="ov nuages"' not in sky and 'class="ov lumiere"' not in sky
@@ -60,6 +64,17 @@ def test_the_sky_style_draws_a_case_for_each_hour_and_each_day_without_tiles_or_
     assert grid
     first, rest = map(float, grid.groups())
     assert abs(first - 2 * rest) <= 0.5
+    # The hours in a header, over the sky; one day less in view than the clouds, for larger cases.
+    hours = strip(sky, "h")
+    assert re.search(r'<div class="gr" style="top:2px;[^"]*"><span class="hr"', hours)
+    assert hours.index('class="hr') < hours.index('class="vt"')
+
+    def day_width(page: str) -> float:
+        wide = re.search(r'data-defil="d"><div class="cols[^"]*" style="width:([\d.]+)px', page)
+        assert wide
+        return float(wide.group(1)) / strip(page, "d").count('<div class="dh')
+
+    assert day_width(sky) > 1.2 * day_width(clouds)
     # The clouds stay the default, and what is above the strips does not change with their style.
     assert same_ids(home(config={"forecast_style": None})) == same_ids(clouds)  # a card set up before the option
     assert sky[: sky.index('data-defil="h"')].count('class="now') == clouds[: clouds.index('data-defil="h"')].count('class="now')
@@ -112,6 +127,41 @@ def test_the_arc_of_the_sun_fills_with_the_light_only_where_the_answer_gives_it(
     without = strip(home(point), "d")
     assert not re.findall(r'fill="url\(#[^)]*li\)"', without)
     assert len(re.findall(r'stroke="url\(#[^)]*su\)"', without)) >= 14
+
+
+def test_the_headers_take_the_colour_of_their_sunshine() -> None:
+    """A day's header is plain glass without sun, gold in full sun (its hours of sunshine over its daylight); an hour's header the
+    same with the light of the hour over a clear sky's, plain at night and where the light is not given."""
+    glass, gold = "#22304a", "#a27a12"
+
+    def heads(page: str, key: str, height: int) -> list[str]:
+        return [x.lower() for x in re.findall(rf'y="0" width="[\d.]+" height="{height}" rx="\d" fill="(#[0-9A-Fa-f]{{6}})"', strip(page, key))]
+
+    point = copy.deepcopy(LORIENT)
+    point["daily"][1]["sunshine_h"] = 0  # made up: tomorrow without sun
+    point["daily"][2]["sunshine_h"] = 12  # made up: more than its daylight, a day of full sun
+    days = heads(home(point), "d", 34)
+    assert len(days) == len(LORIENT["daily"]) - 1
+    assert days[0] == glass and days[1] == gold
+    point["sky_hourly"]["shortwave_wm2"] = [None] * len(point["sky_hourly"]["shortwave_wm2"])  # made up: no light given
+    assert set(heads(home(point), "h", 19)) == {glass}
+    point["sky_hourly"]["shortwave_wm2"] = [1000.0] * len(point["sky_hourly"]["shortwave_wm2"])  # made up: a clear sky all day
+    hours = heads(home(point), "h", 19)
+    assert len(hours) == 72 and gold in hours and glass in hours  # the hours of full sun, and the nights
+
+
+def test_the_sky_goes_down_over_the_arc_of_the_sun_to_just_over_the_wind() -> None:
+    """The sky ends 3 px under the line of the sun, over the wind; the arc of the sun is taller than in the first sketch (26 and
+    24 px then)."""
+    page = home()
+    for key, arc in (("h", 34), ("d", 36)):
+        part = strip(page, key)
+        top, height = map(float, re.search(r'<rect x="[^"]*" y="([\d.]+)" width="[^"]*" height="([\d.]+)" fill="url\(#[^)]*bg\)"/>', part).groups())
+        base = float(re.search(r'<rect x="[^"]*" y="([\d.]+)" width="[^"]*" height="1" fill="#fff" fill-opacity="\.14"/>', part).group(1))
+        under = min(float(x) for x in re.findall(r'<div class="gr" style="top:(\d+)px', part) if float(x) > base)
+        assert top + height == base + 3 and base < under <= base + 6
+        a, b = map(float, re.search(r'id="[^"]*li" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="([\d.]+)" y2="([\d.]+)"', part).groups())
+        assert b - a == arc
 
 
 def test_a_card_measured_too_tall_flattens_the_curves_and_keeps_every_figure() -> None:
