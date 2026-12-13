@@ -556,6 +556,7 @@ const EDITOR_TEXT = {
     sky_rain: 'Pluie du ciel dessiné', rain_veil: 'Voile bleu sous l’arc du soleil', rain_ribbon: 'Ruban sous le ciel', rain_columns: 'Colonnes bleues',
     sky_wind: 'Vent du ciel dessiné', wind_band: 'Bande teintée par sa force', wind_pills: 'Pastilles', wind_line: 'Courbe et rafales',
     sky_help: 'Seulement pour les heures ou les jours en ciel dessiné.',
+    sky_animation: 'Pluie et éclair animés', sky_animation_help: 'Les gouttes tombent lentement, l’éclair illumine le nuage de temps en temps ; rien ne bouge si le système demande moins d’animations.',
     forecast_clouds: 'Nuages (comme l’écran Meridien)', forecast_classic: 'Classique (icônes et chiffres)', forecast_sky: 'Ciel dessiné (comme l’écran Meridien)',
     forecast_style_help: 'Les heures et les jours de l’accueil. Nuages : le ciel par étage, la lumière et une courbe des températures, comme l’écran Meridien. Classique : une tuile par heure et par jour, avec son icône, ses températures, sa pluie, son soleil et son vent. Ciel dessiné : le ciel de l’écran Meridien dans une case par heure et par jour (à partir de demain), sous un en-tête doré selon l’ensoleillement, les nuages en haut, les températures dessus, l’arc du soleil rempli de sa lumière, la pluie en voile bleu à son pied et le vent dans une bande teintée par sa force.',
     stations: 'Stations de la page Montagne', stations_help: 'Le nom et la position (sur la carte) suffisent : les altitudes du bas et du haut sont celles des remontées de son domaine skiable, celui du même nom ou celui où est la position, ou celui choisi dans la liste. Une altitude saisie remplace celle du domaine ; sans domaine, le bas est l’altitude de la maille du modèle et le haut est à saisir.',
@@ -581,6 +582,7 @@ const EDITOR_TEXT = {
     sky_rain: 'Rain of the drawn sky', rain_veil: 'Blue veil under the arc of the sun', rain_ribbon: 'Ribbon under the sky', rain_columns: 'Blue columns',
     sky_wind: 'Wind of the drawn sky', wind_band: 'Band tinted by its force', wind_pills: 'Pills', wind_line: 'Curve and gusts',
     sky_help: 'Only for hours or days in the drawn sky.',
+    sky_animation: 'Animated rain and lightning', sky_animation_help: 'The drops fall slowly, the lightning lights the cloud now and then; nothing moves when the system asks for less motion.',
     forecast_clouds: 'Clouds (like the Meridien screen)', forecast_classic: 'Classic (icons and figures)', forecast_sky: 'Drawn sky (like the Meridien screen)',
     forecast_style_help: 'The hours and the days of the home page. Clouds: the sky by level, the light and a temperature curve, as on the Meridien screen. Classic: a tile for each hour and each day, with its icon, its temperatures, its rain, its sunshine and its wind. Drawn sky: the sky of the Meridien screen in a case for each hour and each day (from tomorrow), under a header gilded by the sunshine, the clouds at the top, the temperatures on it, the arc of the sun filled with its light, the rain in a blue veil at its foot and the wind in a band tinted by its force.',
     stations: 'Stations of the Mountain page', stations_help: 'The name and the position (on the map) are enough: the altitudes of the base and of the top are those of the lifts of its ski area, the one of the same name or the one the position stands in, or the one chosen in the list. An altitude typed replaces the area’s; without an area, the base is the altitude of the model’s cell and the top is to be typed.',
@@ -883,7 +885,8 @@ function makeContext(lang, dark, width, data, config) {
   const styles = { hours: pick(config?.hours_style, FORECAST_STYLES, style), days: pick(config?.days_style, FORECAST_STYLES, style) };
   const asked = Array.isArray(config?.home_blocks) ? HOME_BLOCKS.filter((b) => config.home_blocks.includes(b)) : [];
   const blocks = asked.length ? asked : HOME_BLOCKS, skyRain = pick(config?.sky_rain, SKY_RAINS, SKY_RAINS[0]), skyWind = pick(config?.sky_wind, SKY_WINDS, SKY_WINDS[0]);
-  return { lang, dark, width, P, wide, pad, W, k, now, offset, point, data, config, normals, inFrance, style, styles, blocks, skyRain, skyWind, short: shortCard(config), t, fmt, local, hm, hourOnly, dayKey, dayName, monthName, sector };
+  const skyMotion = config?.sky_animation === true; // the drops fall and the bolt lights the cloud (`signsIn`)
+  return { lang, dark, width, P, wide, pad, W, k, now, offset, point, data, config, normals, inFrance, style, styles, blocks, skyRain, skyWind, skyMotion, short: shortCard(config), t, fmt, local, hm, hourOnly, dayKey, dayName, monthName, sector };
 }
 
 // ------------------------------------------------------------------------------------------------------------------ blocks
@@ -2160,7 +2163,9 @@ function skyModel(c, t0, t1) {
 
 // What falls under the cloud in an hour, the screen's rules (its sous_nuage::classer): what the weather code says, at least as
 // strong as the rain measured (0.1, 0.43 and 3.7 mm/h); a rain without a code is rain; fog from the code; a storm's bolt.
-// {p: rain|drizzle|snow|mix|hail|'' , n: 0 to 3, fog: 0 or 1, bolt}.
+// {p: rain|drizzle|snow|mix|hail|'' , n: 0 to 3, fog: 0 or 1, bolt}; for the drops of the sky style (`skyDrops`), `k`, the level of
+// the rain on the scale of the legend (0 drizzle, 1 light under 1 mm/h, 2 moderate under 4, 3 heavy under 16, 4 very heavy; at
+// least the one of its code), and `tone`, its colour (`skyRainColour` of the rain, or of the least of its level).
 function signOf(code, mm) {
   const s = { p: '', n: 0, fog: 0, bolt: false };
   const by = { 51: ['drizzle', 1], 56: ['drizzle', 1], 53: ['drizzle', 2], 55: ['drizzle', 3], 57: ['drizzle', 3], 61: ['rain', 1], 66: ['rain', 1],
@@ -2170,9 +2175,14 @@ function signOf(code, mm) {
   if (code >= 95 && code <= 99) s.bolt = true;
   const lvl = !num(mm) || mm < 0.1 ? 0 : mm < 0.43 ? 1 : mm < 3.7 ? 2 : 3;
   if (by) { s.p = by[0]; s.n = Math.max(by[1], lvl); } else if (lvl) { s.p = 'rain'; s.n = lvl; }
+  if (s.p === 'drizzle') { s.k = 0; s.tone = DRIZZLE; }
+  if (s.p === 'rain') {
+    const r = num(mm) ? mm : 0, k = Math.max(DROP_FROM.reduce((v, m, i) => (i && r >= m ? i : v), 1), by ? Math.min(3, by[1]) : 1);
+    s.k = k; s.tone = mix(skyRainColour(Math.max(r, DROP_FROM[k])), '#FFFFFF', k < 4 ? 0.12 : 0);
+  }
   return s;
 }
-const sameSign = (a, b) => a.p === b.p && a.n === b.n && a.fog === b.fog && a.bolt === b.bolt;
+const sameSign = (a, b) => a.p === b.p && a.n === b.n && a.fog === b.fog && a.bolt === b.bolt && a.k === b.k && a.tone === b.tone;
 // The weather code of each hour (`code_hourly`) and its rain (`rain_hourly`, mm in the hour = mm/h), by the start of the hour.
 function hourCodes(c) {
   const out = new Map(), ch = c.point?.code_hourly, rh = c.point?.rain_hourly;
@@ -2217,10 +2227,47 @@ function signSymbol(kind, x, y, u) {
   const r = 2 * u;
   return `<circle cx="${r1(x)}" cy="${r1(y)}" r="${r1(r + 0.8)}" fill="${SKY.drop}"/><circle cx="${r1(x)}" cy="${r1(y)}" r="${r1(r)}" fill="${SKY.snow}"/>`;
 }
+// The rain under the clouds of the sky style (sketch A of 2026-12-13, the owner: "more graphic, prettier, that tells the amount"):
+// drops that grow, crowd and darken with the rain, in the colours of the legend (blues, orange from 16 mm/h, red from 32), a dark
+// rim and a light glint on each; the drizzle in fine pale dots. By level (`signOf`'s `k`): from what rain (mm/h), the size of a
+// drop and the room between two (in units of the screen), the share of the places drawn (%), the time of its fall when the sky
+// moves (s; the owner: "slower, classy").
+const DROP_FROM = [0, 0.1, 1, 4, 16], DROP_SIZE = [0, 2, 2.5, 3, 3.5], DROP_STEP = [0, 11, 9, 8, 7], DROP_SHARE = [0, 55, 75, 95, 100];
+const DROP_FALL = [4.2, 3.4, 2.9, 2.4, 2], DRIZZLE = '#BFE0FF', DROP_RIM = '#0B1426';
+// The places of a zone w × h px: rows half a step apart one in two, a share of them drawn by a stable seed, at least one; each
+// with a phase (0 to 1) for its fall.
+function dropPlaces(w, h, sx, sy, share, seed, mx, my) {
+  const out = [], rows = Math.max(1, Math.floor((h - 2 * my) / sy) + 1), free = w - 2 * mx;
+  if (free < 0) return out;
+  const n = Math.floor(free / sx) + 1, x0 = mx + (free - (n - 1) * sx) / 2, y0 = my + (h - 2 * my - (rows - 1) * sy) / 2;
+  for (let r = 0; r < rows; r++) for (let j = 0; j < n; j++) {
+    const x = x0 + j * sx + (r % 2 ? sx / 2 : 0);
+    if (x > w - mx || seedHash(seed, r, j) % 1000 >= share * 10) continue;
+    out.push({ x: x + (((seedHash(seed + 3, j, r) % 100) - 50) * sx) / 400, y: y0 + r * sy, d: (seedHash(seed + 9, r, j) % 1000) / 1000 });
+  }
+  if (!out.length) out.push({ x: w / 2, y: h / 2, d: 0 });
+  return out;
+}
+// The fall of a drop when the sky moves: its time and its phase, in its own animation (`vcdrop`, in the style of the card).
+const dropFall = (motion, k, d) => (motion ? ` style="animation:vcdrop ${DROP_FALL[k]}s ease-in ${r1(-d * DROP_FALL[k] * 10) / 10}s infinite"` : '');
+// One drop, its point up at (x, y - 1.75 r), its belly of radius r.
+function skyDrop(x, y, r, col, fall) {
+  const yc = y + r * 0.55, top = y - r * 1.75;
+  return `<path d="M${r1(x)} ${r1(top)}C${r1(x + r * 0.35)} ${r1(top + r * 0.9)} ${r1(x + r)} ${r1(yc - r * 0.55)} ${r1(x + r)} ${r1(yc)}A${r1(r)} ${r1(r)} 0 0 1 ${r1(x - r)} ${r1(yc)}C${r1(x - r)} ${r1(yc - r * 0.55)} ${r1(x - r * 0.35)} ${r1(top + r * 0.9)} ${r1(x)} ${r1(top)}Z" fill="${col}" stroke="${DROP_RIM}" stroke-opacity=".45" stroke-width=".7"${fall}/>` +
+    (r >= 2 ? `<ellipse cx="${r1(x - r * 0.38)}" cy="${r1(yc - r * 0.15)}" rx="${r1(r * 0.24)}" ry="${r1(r * 0.42)}" fill="#FFFFFF" fill-opacity=".6"${fall}/>` : '');
+}
+// The rain or the drizzle of a zone (x, y, w, h) in drops of its level.
+function skyDrops(s, x, y, w, h, u, seed, motion) {
+  if (s.k === 0) return dropPlaces(w, h, 6 * u, 5 * u, 55, seed, 2, 2).map((q) => `<circle cx="${r1(x + q.x)}" cy="${r1(y + q.y)}" r="${r1(1.05 * u)}" fill="${DRIZZLE}" fill-opacity=".85"${dropFall(motion, 0, q.d)}/>`).join('');
+  const r = DROP_SIZE[s.k] * u;
+  return dropPlaces(w, h + 2, DROP_STEP[s.k] * u, 6.5 * u, DROP_SHARE[s.k], seed, r + 1, r * 1.1).map((q) => skyDrop(x + q.x, y + q.y, r, s.tone, dropFall(motion, s.k, q.d))).join('');
+}
 const BOLT_X = [15, -40, -4, -20, 42, 6, 26], BOLT_Y = [-80, 10, 10, 80, -14, -14, -80];
 const boltAt = (x, y, k) => `<polygon points="${BOLT_X.map((v, i) => `${r1(x + (v / 10) * k)},${r1(y + (BOLT_Y[i] / 10) * k)}`).join(' ')}" fill="${SKY.bolt}" stroke="${mix(SKY.bolt, '#000000', 0.6)}" stroke-width="1" stroke-linejoin="round"/>`;
-// The signs of a run of hours with the same sign in a zone (x, y, w, h); fog as a veil and dashes on the horizon (`fy`, `fh`).
-function signsIn(s, x, y, w, h, u, seed, fy, fh) {
+// The signs of a run of hours with the same sign in a zone (x, y, w, h); fog as a veil and dashes on the horizon (`fy`, `fh`);
+// the rain and the drizzle in drops of their level (`skyDrops`). `motion` (`sky_animation`): the drops fall, slowly, and the bolt
+// lights the cloud now and then.
+function signsIn(s, x, y, w, h, u, seed, fy, fh, motion = false) {
   let out = '';
   if (s.fog) {
     out += `<rect x="${r1(x)}" y="${r1(fy)}" width="${r1(w)}" height="${r1(fh)}" rx="3" fill="${SKY.mist}" fill-opacity=".17"/>`;
@@ -2230,10 +2277,12 @@ function signsIn(s, x, y, w, h, u, seed, fy, fh) {
       for (let a = m + (r % 2) * 4 * u; a + 1 <= w - m; a += dash + gap) out += `<line x1="${r1(x + a)}" y1="${r1(ly)}" x2="${r1(x + Math.min(a + dash, w - m))}" y2="${r1(ly)}" stroke="${mix(SKY.mist, SKY.text, 0.5)}" stroke-opacity=".74" stroke-width="${r1(Math.max(1, 1.5 * u))}" stroke-linecap="round"/>`;
     }
   }
-  if (s.p && s.n) {
+  if (s.p === 'rain' || s.p === 'drizzle') out += skyDrops(s, x, y, w, h, u, seed, motion);
+  else if (s.p && s.n) {
     const shape = (r) => (s.p === 'drizzle' ? 'dot' : s.p === 'snow' ? 'flake' : s.p === 'hail' ? 'hail' : s.p === 'mix' && r % 2 ? 'flake' : 'drop');
     for (const q of signSeeds(s.p === 'mix' ? 'snow' : s.p, s.n, w, h, u, seed)) out += signSymbol(shape(q.r), x + q.x, y + q.y, u);
   }
+  if (s.bolt && motion) out += `<circle cx="${r1(x + w / 2)}" cy="${r1(y - 4)}" r="14" fill="#FFF3B0" opacity="0" style="animation:vcflash 6s ease-out ${r1(-(seed % 11) / 2)}s infinite"/>`;
   if (s.bolt) out += boltAt(x + w / 2, y + h / 2, Math.min(u * 1.15, h / 18));
   return out;
 }
@@ -2562,7 +2611,7 @@ function hoursSky(c, w, cut = 0) {
   const codes = hourCodes(c);
   list.forEach((x, i) => {
     const k = codes.get(x.ts), sg = k ? signOf(k.code, k.mm) : null;
-    if (sg && (sg.p || sg.fog || sg.bolt)) svg += signsIn(sg, left(i) + 4, hh + g.signs[0], width(i) - 8, g.signs[1] - g.signs[0], g.u, (x.ts / 3600) >>> 0, base - 13, 16);
+    if (sg && (sg.p || sg.fog || sg.bolt)) svg += signsIn(sg, left(i) + 4, hh + g.signs[0], width(i) - 8, g.signs[1] - g.signs[0], g.u, (x.ts / 3600) >>> 0, base - 13, 16, c.skyMotion);
   });
   // The sunrise and the sunset on the line of the sun, their time over the start and the end of the arc.
   let labels = '';
@@ -2651,7 +2700,7 @@ function daysSky(c, w, nMax, cut = 0, rest = 0) {
   list.forEach((d, i) => {
     const a = Math.max(start + i * 86400, from), b = start + (i + 1) * 86400;
     let run = null;
-    const flush = (end) => { if (run && (run.s.p || run.s.fog || run.s.bolt)) svg += signsIn(run.s, xOf(run.t) + 0.5, sy0, xOf(end) - xOf(run.t) - 1, sy1 - sy0, g.u, (run.t / 3600) >>> 0, yh - 16, 16); run = null; };
+    const flush = (end) => { if (run && (run.s.p || run.s.fog || run.s.bolt)) svg += signsIn(run.s, xOf(run.t) + 0.5, sy0, xOf(end) - xOf(run.t) - 1, sy1 - sy0, g.u, (run.t / 3600) >>> 0, yh - 16, 16, c.skyMotion); run = null; };
     for (let t = a - (a % 3600); t < b; t += 3600) {
       const k = codes.get(t), sg = k ? signOf(k.code, k.mm) : { p: '', n: 0, fog: 0, bolt: false };
       if (run && sameSign(run.s, sg)) continue;
@@ -4825,6 +4874,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .aere .hr{font-size:13px}.aere .vt span{font-size:13px}.aere .vt small{font-size:11px}.aere .dh b{font-size:15px}.aere .db b{font-size:13px}.aere .vt2{font-size:13px}
 .sk-t,.sk-i .lb,.sk-i .hr,.sk-i .vt span,.sk-i .vt small,.sk-i .dh b,.sk-i .ds,.sk-i .db b,.sk-i .vt2{text-shadow:0 0 3px #13203A,0 0 2px #13203A,0 0 1px #13203A}
 .lb2.sk-t{font-size:11px;font-weight:700}
+@keyframes vcdrop{0%{transform:translateY(-3px);opacity:0}30%{opacity:1}75%{opacity:1}100%{transform:translateY(5px);opacity:0}}@keyframes vcflash{0%,88%,100%{opacity:0}90%{opacity:.5}92%{opacity:.15}94%{opacity:.45}}@media (prefers-reduced-motion:reduce){[style*="animation:vc"]{animation:none!important;opacity:1}circle[style*="vcflash"]{opacity:0!important}}
 .wp,.wl{display:flex;align-items:center;justify-content:center;gap:2px;white-space:nowrap;font-weight:700;color:var(--vc-t2)}.wp{height:24px;font-size:13px}.wl{height:16px;font-size:12px}.wp small,.wl small{font-size:10px;color:var(--vc-t3)}.wp .wg,.wl .wg{font-weight:700}
 .wf{display:flex;align-items:center;justify-content:center;gap:2px;height:22px;font-size:13px;font-weight:700;color:#fff;white-space:nowrap;text-shadow:0 0 2px #13203A}.wf small{font-size:10px;opacity:.85}.wf .wg{font-weight:700;opacity:.9}
 .kl{left:0;right:0;justify-items:stretch}.kc{display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;height:100%;min-width:0;padding:5px 2px;box-sizing:border-box;line-height:1.15;white-space:nowrap}
@@ -7226,6 +7276,7 @@ class VigieCardEditor extends HTMLElement {
     if (Array.isArray(config.home_blocks) && HOME_BLOCKS.every((b) => config.home_blocks.includes(b))) delete config.home_blocks; // all of them: the default
     if (config.sky_rain === SKY_RAINS[0]) delete config.sky_rain; // the defaults of the sky are not written
     if (config.sky_wind === SKY_WINDS[0]) delete config.sky_wind;
+    if (config.sky_animation !== true) delete config.sky_animation; // still, the default
     if (this._keptOk) {
       const next = [...new Set(Array.isArray(value.beaches) ? value.beaches : [])].slice(0, MAX_BEACHES);
       const shown = this._kept ?? (Array.isArray(this._config.beaches) ? this._config.beaches : []);
@@ -7301,6 +7352,7 @@ class VigieCardEditor extends HTMLElement {
       ...(styles.includes('sky') ? [
         { name: 'sky_rain', selector: { select: { mode: 'dropdown', options: SKY_RAINS.map((v) => ({ value: v, label: this._t(`rain_${v}`) })) } } },
         { name: 'sky_wind', selector: { select: { mode: 'dropdown', options: SKY_WINDS.map((v) => ({ value: v, label: this._t(`wind_${v}`) })) } } },
+        { name: 'sky_animation', selector: { boolean: {} } },
       ] : []),
       { name: 'home_blocks', selector: { select: { multiple: true, mode: 'list', options: HOME_BLOCKS.map((v) => ({ value: v, label: this._t(`block_${v}`) })) } } },
       { name: 'icon_style', selector: { select: { mode: 'dropdown', options: ICON_STYLES.map((v) => ({ value: v, label: this._t(`icons_${v}`) })) } } },
@@ -7309,7 +7361,7 @@ class VigieCardEditor extends HTMLElement {
       hours_style: styles[0], days_style: styles[1], home_blocks: blocks, ...(this._keptOk && this._kept ? { beaches: this._kept } : {}) };
     this._form.computeLabel = (s) => this._t(s.name);
     this._form.computeHelper = (s) => (s.name === 'beaches' && this._keptOk ? this._t('beaches_kept_help') : s.name === 'hours_style' ? this._t('forecast_style_help')
-      : s.name === 'sky_rain' ? this._t('sky_help') : ['weather_entity', 'icon_style', 'beaches', 'home_blocks'].includes(s.name) ? this._t(`${s.name}_help`) : undefined);
+      : s.name === 'sky_rain' ? this._t('sky_help') : ['weather_entity', 'icon_style', 'beaches', 'home_blocks', 'sky_animation'].includes(s.name) ? this._t(`${s.name}_help`) : undefined);
   }
   // The stations of the Mountain page: one small form each (rebuilt only when their number changes, so typing keeps its focus).
   _renderStations() {

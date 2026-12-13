@@ -1,0 +1,86 @@
+"""The rain under the clouds of the sky style (sketch A, chosen by the owner on 2026-12-13: "more graphic, prettier, that tells
+the amount"; then "the animation slower, classy"): drops that grow, crowd and darken with the rain, in the colours of the legend,
+the drizzle in fine dots; and, as an option (`sky_animation`), drops that fall slowly and a bolt that lights the cloud.
+
+The home page is drawn by Node outside a browser (``card_render.cjs``) with the answer recorded at Lorient on 2026-12-11 at
+08:15 (UTC+1), its codes and its rain changed here and labelled as such.
+"""
+
+from __future__ import annotations
+
+import copy
+import re
+import shutil
+from typing import Any
+
+import pytest
+
+from custom_components.vigie.card import CARD_FILE
+
+from .test_card_forecast_style import strip
+from .test_card_sky_style import LORIENT, home
+
+pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is not installed here (it is in CI)")
+
+SOURCE = CARD_FILE.read_text(encoding="utf-8")
+DROP = re.compile(r'A([\d.]+) [\d.]+ 0 0 1 [^"]*" fill="(#[0-9A-Fa-f]{6})" stroke="#0B1426"')  # a drop: its radius, its colour
+
+
+def rainy(mm: float, code: int = 3) -> dict[str, Any]:
+    """Made up: the same rain every hour, under the same weather code (3: covered, no rain in it)."""
+    point = copy.deepcopy(LORIENT)
+    point["rain_hourly"]["mm_per_step"] = [mm] * len(point["rain_hourly"]["mm_per_step"])
+    point["code_hourly"]["code"] = [code] * len(point["code_hourly"]["code"])
+    return point
+
+
+def drops(page: str, key: str = "h") -> list[tuple[float, str]]:
+    return [(float(r), fill.upper()) for r, fill in DROP.findall(strip(page, key))]
+
+
+def test_the_drops_grow_crowd_and_darken_with_the_rain() -> None:
+    """Light (under 1 mm/h), moderate (under 4), heavy (under 16), very heavy: each level larger drops, more of them, its colour;
+    orange from 16 mm/h and red from 32, as in the legend."""
+    levels = []
+    for mm in (0.5, 2.5, 8.0, 22.0):
+        found = drops(home(rainy(mm)))
+        sizes, colours = {r for r, _ in found}, {f for _, f in found}
+        assert found and len(sizes) == 1 and len(colours) == 1, (mm, sizes, colours)
+        levels.append((sizes.pop(), colours.pop(), len(found)))
+    assert [r for r, _, _ in levels] == sorted({r for r, _, _ in levels})  # four sizes, growing
+    assert len({c for _, c, _ in levels}) == 4
+    assert [n for _, _, n in levels] == sorted(n for _, _, n in levels) and levels[0][2] < levels[-1][2]
+    assert levels[3][1] == "#FF8C42"
+    assert {f for _, f in drops(home(rainy(40.0)))} == {"#EF4452"}
+    # The days the same way, a run of hours of the same rain in one zone.
+    assert {f for _, f in drops(home(rainy(22.0)), "d")} == {"#FF8C42"}
+
+
+def test_the_drizzle_is_fine_dots_and_a_code_sets_the_least_level() -> None:
+    drizzle = strip(home(rainy(0.2, 53)), "h")
+    assert 'fill="#BFE0FF"' in drizzle and not DROP.search(drizzle)
+    # A heavy rain by its code (65) with little rain measured: the drops of a heavy rain.
+    heavy = {r for r, _ in drops(home(rainy(0.3, 65)))}
+    assert heavy == {r for r, _ in drops(home(rainy(8.0)))}
+
+
+def test_the_drops_fall_and_the_bolt_lights_the_cloud_only_when_asked() -> None:
+    point = rainy(0.5)
+    point["code_hourly"]["code"][3] = 95  # made up: a storm at 10:00 UTC
+    still = home(point)
+    assert "animation:" not in strip(still, "h") and "animation:" not in strip(still, "d")
+    moving = home(point, {"sky_animation": True})
+    hours = strip(moving, "h")
+    assert "animation:vcdrop 3.4s ease-in" in hours and "animation:vcdrop" in strip(moving, "d")
+    assert "animation:vcflash 6s" in hours
+    # Slow, and slower when it rains less (2 s for a very heavy rain); nothing moves for who asks the system for less motion.
+    assert "animation:vcdrop 2s ease-in" in strip(home(rainy(22.0), {"sky_animation": True}), "h")
+    assert "@media (prefers-reduced-motion:reduce)" in SOURCE and "@keyframes vcdrop{" in SOURCE
+    assert "animation:" not in strip(home(point, {"sky_animation": "yes"}), "h")  # only true moves it
+
+
+def test_the_editor_offers_the_animation_in_both_languages() -> None:
+    assert "{ name: 'sky_animation', selector: { boolean: {} } }," in SOURCE
+    assert "if (config.sky_animation !== true) delete config.sky_animation;" in SOURCE
+    for key in ("sky_animation", "sky_animation_help"):
+        assert SOURCE.count(f"{key}: '") == 2, key  # French and English
