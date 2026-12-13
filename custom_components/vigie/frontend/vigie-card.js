@@ -2211,7 +2211,7 @@ function skyPaint(c, M, o) {
     `<radialGradient id="${id}gl"><stop offset="0" stop-color="${SKY.dawn}"/><stop offset="1" stop-color="${SKY.dawn}" stop-opacity="0"/></radialGradient>` +
     `<linearGradient id="${id}li" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${r1(o.sun.base - o.sun.h)}" y2="${r1(o.sun.base)}"><stop offset="0" stop-color="${SKY.gold}" stop-opacity=".74"/><stop offset="1" stop-color="${SKY.gold}" stop-opacity=".23"/></linearGradient>` +
     `<linearGradient id="${id}su" gradientUnits="userSpaceOnUse" x1="${r1(X1)}" x2="${r1(X2)}" y1="0" y2="0">${stops((t) => `stop-color="${mix(SKY.pale, SKY.gold, clamp(M.share(t), 0, 1) ** 0.6)}"`)}</linearGradient>` +
-    `<linearGradient id="${id}rv" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${SKY.rainVeil}" stop-opacity=".15"/><stop offset=".35" stop-color="${SKY.rainVeil}"/><stop offset="1" stop-color="${SKY.rainVeil}" stop-opacity=".55"/></linearGradient>`;
+    [['rv', SKY.rainVeil], ['rn', SKY.shade]].map(([k, col]) => `<linearGradient id="${id}${k}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".15"/><stop offset=".35" stop-color="${col}"/><stop offset="1" stop-color="${col}" stop-opacity=".55"/></linearGradient>`).join('');
   let s = band(top, hs, `url(#${id}bg)`) + band(top, hs, `url(#${id}sh)`);
   // The stars of the dark hours, veiled by the middle and low clouds.
   M.hours.forEach((h, i) => {
@@ -2231,12 +2231,17 @@ function skyPaint(c, M, o) {
     const h = M.hours[M.at(e).i0], op = (0.2 + 0.6 * (1 - 0.8 * h.cover)) * 0.547;
     s += `<ellipse cx="${r1(x)}" cy="${r1(yh)}" rx="${r1(rx)}" ry="${r1(Math.min(rx * 0.45, hs * 0.6))}" fill="url(#${id}gl)" opacity="${r1(op * 100) / 100}"/>`;
   }
-  // The veil of the rain under the low cloud, 13 to 40 % with its strength.
+  // The veil of the rain under the low cloud, 13 to 40 % with its strength: blue by day, as the screen's; at night the shade of the
+  // sky (2026-12-13, the owner: "when it rains at night, the sky clears up?"), so that a rainy night is darker, not lighter; in
+  // between, the two by the dawn.
   for (const b of o.rain || []) {
     if (!(b.r >= 0.1)) continue;
     const k = clamp(Math.log2(b.r / 0.05) / Math.log2(640), 0, 1), xa = xOf(b.from), xb = xOf(b.to);
     if (xb < X1 || xa > X2) continue;
-    s += `<rect x="${r1(xa)}" y="${r1(top + g.centre[2])}" width="${r1(xb - xa)}" height="${r1(hs - g.centre[2])}" fill="url(#${id}rv)" opacity="${r1((0.13 + 0.27 * k) * 100) / 100}"/>`;
+    const op = 0.13 + 0.27 * k, day = clamp(M.dawn((b.from + b.to) / 2), 0, 1);
+    for (const [key, f] of [['rv', day], ['rn', 1 - day]]) {
+      if (f * op >= 0.01) s += `<rect x="${r1(xa)}" y="${r1(top + g.centre[2])}" width="${r1(xb - xa)}" height="${r1(hs - g.centre[2])}" fill="url(#${id}${key})" opacity="${r1(op * f * 100) / 100}"/>`;
+    }
   }
   // The three layers: as thick as they cover (half of it each side of their row), eased from the middle of one hour to the next;
   // averaged over `g.smooth` hours (the days: an hour is 3 px there).
