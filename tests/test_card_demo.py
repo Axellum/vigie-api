@@ -103,7 +103,7 @@ def test_a_recorded_answer_has_the_shape_the_integration_gives_the_card(place: s
         "then record again with `python tools/record_card_demo.py`"
     )
     if answer["warnings"] is not None:
-        assert set(answer["warnings"]) == _keys(_dict_with(card_data, "max_level"))
+        assert set(answer["warnings"]) == _keys(_dict_with(_function("_warnings"), "max_level"))  # shared with vigie/card/data_at
         for language in recorder.LANGUAGES:
             assert isinstance(record["vigilances"][language], list)
     quakes = _function("_quakes")

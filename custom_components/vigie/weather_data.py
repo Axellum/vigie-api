@@ -54,6 +54,7 @@ from .const import (
     DOMAIN,
     ECLIPSE_KEEP,
     ECLIPSE_REFRESH,
+    ELSEWHERE_WARNINGS_REFRESH,
     FOREST_FIRE_KEEP,
     FOREST_FIRE_REFRESH,
     MAP_KEEP,
@@ -61,6 +62,7 @@ from .const import (
     MAX_BEACHES,
     MAX_ELEVATION_M,
     MAX_ELEVATION_STEP_M,
+    MAX_ELSEWHERE,
     MAX_LISTED_SPOTS,
     MAX_PLACES,
     MAX_SPOT_DISTANCE_KM,
@@ -923,6 +925,18 @@ class _Station:
         self.lock = asyncio.Lock()  # two screens asking at once: one read
 
 
+class _Elsewhere:
+    """Another point than the place (a place kept on the Map page, a point touched on it): its weather, its tide, its normals
+    and its warnings, each kept as long as those of the place."""
+
+    def __init__(self) -> None:
+        self.point = _Slow(WEATHER_INTERVAL)
+        self.tides = _Slow(TIDES_REFRESH)
+        self.normals = _Slow(NORMALS_REFRESH)
+        self.warnings = _Slow(ELSEWHERE_WARNINGS_REFRESH)
+        self.lock = asyncio.Lock()  # two screens asking at once: one read
+
+
 def weather_from_disk(kept: Any) -> WeatherData | None:
     """The weather of the place read back from the disk (``kept.py``): only an answer of ``/v1/point`` read less than
     ``WEATHER_KEEP`` ago, with the parts read with it; ``None`` otherwise."""
@@ -971,6 +985,7 @@ class VigieWeatherCoordinator(DataUpdateCoordinator[WeatherData]):
         self._activities: dict[str, _Slow] = {}
         self._activities_kept: dict[str, Any] = {}  # read back from the disk, taken when a spot is asked
         self._stations: OrderedDict[tuple[float, float, int | None, int], _Station] = OrderedDict()
+        self._elsewhere: OrderedDict[tuple[float, float], _Elsewhere] = OrderedDict()
         self._ski_areas: OrderedDict[tuple[float, float], _Slow] = OrderedDict()
         self._beaches: OrderedDict[str, _Beach] = OrderedDict()
         self._overview = self._slow(MAP_REFRESH, MAP_KEEP, "overview")
@@ -1308,6 +1323,34 @@ class VigieWeatherCoordinator(DataUpdateCoordinator[WeatherData]):
             "elevation_ignored": (top_point is None and isinstance(top, dict) and isinstance(top.get("daily"), list))
             or (base_point is None and base_m is not None and isinstance(base, dict) and isinstance(base.get("daily"), list)),
             **heights,
+        }
+
+    async def async_elsewhere(self, lat: float, lon: float, river_radius_km: float) -> dict[str, Any] | None:
+        """Another point than the place, for the card shown there (ADR 0081): the answer of ``/v1/point`` with the sea, and the
+        tide, the normals and the answer of ``/v1/vigilances`` of that point, each read when a card asks and kept as long as
+        those of the place (``MAX_ELSEWHERE`` points at most, the oldest asked goes first). ``None`` while the weather of the
+        point could not be read; a part that could not be read is ``None``. The other parts of the place (the station's wind,
+        the forest fire danger, the pollen...) are not read for another point."""
+        key = (round(lat, 3), round(lon, 3))
+        point = self._elsewhere.pop(key, None) or _Elsewhere()
+        self._elsewhere[key] = point
+        while len(self._elsewhere) > MAX_ELSEWHERE:
+            self._elsewhere.popitem(last=False)
+        async with point.lock:
+            weather, tides, normals, warnings = await asyncio.gather(
+                point.point.get(lambda: self.client.point(lat, lon)),
+                point.tides.get(lambda: self.client.tides(lat, lon)),
+                point.normals.get(lambda: self.client.climate_normals(lat, lon)),
+                point.warnings.get(lambda: self.client.vigilances(lat, lon, river_radius_km)),
+            )
+        if not isinstance(weather, dict) or not isinstance(weather.get("daily"), list) or point.point.read_utc is None:
+            return None
+        return {
+            "point": weather,
+            "read_utc": int(point.point.read_utc),
+            "tides": tides if isinstance(tides, dict) else None,
+            "normals": normals if isinstance(normals, dict) else None,
+            "warnings": warnings,
         }
 
 
