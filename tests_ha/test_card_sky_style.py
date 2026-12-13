@@ -249,6 +249,13 @@ def test_a_card_measured_too_tall_flattens_the_curves_and_keeps_every_figure() -
     assert text(strip(roomy, "d")).count("km/h") == text(strip(tight, "d")).count("km/h")
 
 
+def test_room_left_on_the_page_does_not_stretch_the_sky() -> None:
+    """The owner, 2026-12-13: "the cells a bit tall for what they hold": what the page leaves under the strips (a card of several
+    pages keeps the height of its longest one) stays under them; the sky keeps its own height, as the clouds do."""
+    heights = lambda page: [int(x) for x in re.findall(r'class="cols sk-i" style="width:[^;"]*;height:(\d+)px', page)]  # noqa: E731
+    assert heights(home(width=1024, squeeze=-96)) == heights(home(width=1024)) and len(heights(home(width=1024))) == 2
+
+
 def test_the_rain_is_a_veil_in_shades_of_blue_under_the_strokes_of_the_arc() -> None:
     """No more columns in the colours of the radar: a veil smoothed through the rain of each step, blue up to 16 mm/h, orange from
     16, red from 32; drawn over the light of the arc and under its strokes, which stay legible; nothing when it stays dry."""

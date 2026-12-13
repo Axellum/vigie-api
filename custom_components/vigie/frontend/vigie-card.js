@@ -3458,16 +3458,16 @@ function chancesBlock(c, w) {
 // season 6 px thinner, the icons of the days 4 px smaller and the foot of their columns 9 px shorter. A wide card has its gauges
 // in a row under the band of the sky, with the clouds and the freezing level. The hours and the days each in their style
 // (`c.styles`), only the blocks the card shows (`c.blocks`): a strip alone takes what the other gave back or left (the clouds keep
-// their height when the page leaves room: only the classic and the sky grow).
+// their height when the page leaves room, and so does the sky since 2026-12-13: only the classic grows).
 function pageHome(c) {
   if (!c.inFrance) return pageHomeWorld(c);
   const W = c.W, on = (b) => c.blocks.includes(b), sH = c.styles.hours, sD = c.styles.days, hoursOn = on('hours'), daysOn = on('days');
   const season = on('season') ? seasonPill(c, 13, 18, true, '7px 12px') : '';
   const less = c.short ? 0 : (season && !c.wide ? 38 : 0) + (c.squeeze || 0); // a short card cuts nothing
   let cutH = hoursOn ? Math.max(-32, Math.min(sH === 'sky' ? 10 : 26, daysOn ? Math.round(less / 3) : less)) : 0;
-  if (cutH < 0 && sH === 'clouds') cutH = 0;
+  if (cutH < 0 && sH !== 'classic') cutH = 0;  // only the classic grows into the room left
   let cutD = daysOn ? Math.max(-64, Math.min(sD === 'sky' ? 18 : 52, less - cutH)) : 0;
-  if (cutD < 0 && sD === 'clouds') cutD = 0;
+  if (cutD < 0 && sD !== 'classic') cutD = 0;
   const rest = Math.max(0, less - cutH - cutD), line = rest > 16; // past the line of the gusts of the days, the band of the sky on one line
   const snug = rest > 52; // past the band of the sky on one line (it gives back 36 to 46 px), tighter still
   const pill = snug && season ? seasonPill(c, 13, 18, true, '4px 12px') : season;
@@ -7796,9 +7796,10 @@ class VigieCard extends HTMLElement {
       try { page.innerHTML = pageHome(c); } catch (err) { console.error('Vigie card:', err); break; }
     }
     // The classic strips take less room than the clouds: their tiles grow into what the page leaves under them (a third to the
-    // hours, the rest to the days), at most 96 px, drawn once again (what goes over then is given back below). The sky grows
-    // likewise; the clouds do not.
-    const pile = page.firstElementChild, grows = (k) => c.blocks.includes(k) && c.styles[k] !== 'clouds';
+    // hours, the rest to the days), at most 96 px, drawn once again (what goes over then is given back below). The clouds and the
+    // sky keep their own height (the sky grew likewise until the owner, 2026-12-13: "the cells a bit tall for what they hold":
+    // what the page leaves stays under it).
+    const pile = page.firstElementChild, grows = (k) => c.blocks.includes(k) && c.styles[k] === 'classic';
     if (this._page === 'home' && c.inFrance && !c.short && (grows('hours') || grows('days')) && !c.squeeze && pile) {
       const spare = Math.floor(page.clientHeight - pile.getBoundingClientRect().height) - 4;
       if (spare > 8) {
