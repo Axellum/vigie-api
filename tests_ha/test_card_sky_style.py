@@ -83,6 +83,21 @@ def test_the_sky_style_draws_a_case_for_each_hour_and_each_day_without_tiles_or_
     assert sky[: sky.index('data-defil="h"')].count('class="now') == clouds[: clouds.index('data-defil="h"')].count('class="now')
 
 
+def test_a_gradient_of_the_sky_leaves_out_the_stops_between_two_of_the_same_paint() -> None:
+    """Between two stops of the same paint a gradient is that paint, so the stops in between are left out (`leanStops`): the sky
+    is drawn the same, pixel for pixel in a browser, with about half its stops (1,557 of 3,345 on a rainy afternoon at 480 px,
+    2026-12-13): its colour, its dawn and its light are one paint through a night, its moon's arc through a day."""
+    page = home()
+    lean = re.findall(r'<linearGradient id="[^"]*(?:bg|dy|su|mb\d+)"[^>]*>(.*?)</linearGradient>', page)
+    assert len(lean) >= 6
+    paints = [re.findall(r'<stop offset="[\d.]+%" ([^/]*)/>', g) for g in lean]
+    assert all(len(p) >= 2 for p in paints) and sum(map(len, paints)) > 60
+    for p in paints:
+        assert not any(p[i - 1] == p[i] == p[i + 1] for i in range(1, len(p) - 1))
+    # both ends of a run of one paint are kept, so the gradient changes where it did, not across the whole run
+    assert any(p[i] == p[i + 1] for p in paints for i in range(len(p) - 1))
+
+
 def test_the_first_case_gives_the_hour_under_way_at_the_finest_step_of_the_answer() -> None:
     """Now's temperature to a tenth, the strongest gust of the quarter hours of AROME-PI in the hour, the rain of the nowcast by 5
     minutes and its amount, the light of the hour, the time of now; the other hours as before. The cover of each layer is no
