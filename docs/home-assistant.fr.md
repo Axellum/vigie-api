@@ -516,15 +516,18 @@ les nuages par étage (hauts, moyens, bas), la lumière du soleil, une courbe de
 heure par colonne. *Classique* donne une tuile à chaque heure et à chaque jour, plus proche des premières versions de la
 carte : l'icône, les températures (avec une barre du jour sur l'échelle de tous les jours), la pluie (sa quantité, ou sa
 probabilité), la neige, le soleil, le vent et les fortes rafales. *Ciel dessiné* (`sky`) donne à chaque heure et à chaque
-jour une case où est peint le ciel de l'écran Meridien : de la nuit au jour avec le lever et le coucher du soleil, gris sous
+jour une case avec un petit en-tête (l'heure ; le jour et ses heures de soleil), teinté du neutre au doré selon
+l'ensoleillement, et dessous le ciel de l'écran Meridien : de la nuit au jour avec le lever et le coucher du soleil, gris sous
 les nuages et bleu au soleil, les étoiles la nuit et la lueur de l'aube et du soir ; les trois couches de nuages tassées en
 haut, aussi épaisses qu'elles couvrent ; sous elles ce qui tombe (gouttes, bruine, neige, grêle, éclair, brouillard), d'après
-le code du temps et la pluie de chaque heure ; les températures écrites sur le ciel. Sous le ciel, l'arc du soleil du lever au
-coucher, rempli de la lumière prévue (seulement là où la réponse la donne), et la pluie en colonnes aux couleurs du radar.
+le code du temps et la pluie de chaque heure ; les températures écrites sur le ciel ; à son pied, juste au-dessus du vent, l'arc du soleil du lever
+au coucher, rempli de la lumière prévue (seulement là où la réponse la donne), et la pluie en colonnes aux couleurs du radar.
+Les jours commencent demain (les heures ont aujourd'hui), avec un jour de moins en vue que dans les autres styles, pour des
+cases plus grandes.
 L'heure en cours a une case deux fois plus large, avec ses détails au pas le plus fin de la réponse : la température du moment
 au dixième, la couverture de chaque étage, la lumière en W/m², la pluie par 5 minutes et son cumul, la plus forte rafale de
-ses quarts d'heure. Le ciel est un tableau : il reste sombre en thème clair. Les trois montrent les mêmes 72 heures et les
-mêmes jours, et défilent de la même façon.
+ses quarts d'heure. Le ciel est un tableau : il reste sombre en thème clair. Les trois montrent les mêmes 72 heures et
+défilent de la même façon.
 
 **Les icônes météo** sont le jeu d'icônes de la famille Vigie ([ADR 0045](decisions/0045-home-assistant-card-weather-icons.md), en anglais), les dessins de l'écran Meridien, en
 quatre styles : *Meridien*, les formes propres à l'écran ; *Trait*, un contour ; *Duo*, le contour rempli de sa couleur au
