@@ -226,3 +226,20 @@ def test_the_wind_is_a_band_tinted_by_its_force_with_its_gust() -> None:
     assert len(bands) == 72
     assert bands[3] == "#C24A37" and bands[4] == "#3A4861" and bands[5] == "#C24A37"  # 110 km/h of gust: as a wind of 66
     assert 'class="vt"' not in hours and 'class="vt2"' not in days  # the rows of the wind before
+
+
+def test_the_veil_of_the_rain_is_blue_by_day_and_dark_at_night() -> None:
+    """Under the low cloud the rain draws a veil: blue by day (the screen's), the shade of the sky at night, so that a rainy night
+    is darker than a dry one, not lighter (2026-12-13)."""
+
+    def veils(hour: int) -> tuple[int, int]:
+        point = copy.deepcopy(LORIENT)
+        point["rain_hourly"]["mm_per_step"] = [0.0] * len(point["rain_hourly"]["mm_per_step"])
+        for x in point["hourly"]:
+            x["precipitation_mm"] = 0.0
+        point["rain_hourly"]["mm_per_step"][hour] = 4.0  # made up: 4 mm in that hour
+        days = strip(home(point), "d")
+        return len(re.findall(r'fill="url\(#[^)]*rv\)"', days)), len(re.findall(r'fill="url\(#[^)]*rn\)"', days))
+
+    assert veils(18) == (0, 1)  # 02:00 on the 12th in Lorient (UTC+1): night
+    assert veils(28) == (1, 0)  # noon on the 12th: day

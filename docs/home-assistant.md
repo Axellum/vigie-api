@@ -489,7 +489,8 @@ temperatures (with a bar of the day on the scale of all of them), the rain (its 
 the wind and the strong gusts. *Drawn sky* (`sky`) gives each hour and each day a case with a small header (the hour; the
 day), coloured from plain to gold by the sunshine (the light of the hour; the hours of sunshine of the day over its daylight), and the sky of the Meridien screen painted under it: night to day with the sunrise and the sunset, grey under the clouds and blue in the sun, the stars at night and
 the glow of the dawn and the dusk; the three layers of clouds packed at the top, as thick as they cover; under them what falls
-(drops, drizzle, snow, hail, a bolt, fog), from the weather code and the rain of each hour; the temperatures written on the
+(drops, drizzle, snow, hail, a bolt, fog), from the weather code and the rain of each hour, over a veil of the rain (blue by
+day, darker at night); the temperatures written on the
 sky; at its foot, just over the wind, the arc of the sun from sunrise to sunset, filled with the light forecast (only where the
 answer gives it), and the rain in a veil under the line of the arc, as high as it falls hard (the same logarithmic steps as the
 columns of the other styles), in shades of blue up to 16 mm/h, then orange, and red from 32 mm/h. Under the sky, the wind is a
@@ -506,7 +507,9 @@ under the sky (`sky_rain: ribbon`) or in thin blue columns under the arc (`colum
 and its wind in pills (`sky_wind: pills`) or in a curve over the band of its gusts (`line`) instead of the band of its force.
 `home_blocks` keeps only some blocks of the home page in France, always in the order of the page: now and its gauges (`now`),
 the course of the sun and the moon (`sky_band`), the rain of the next hour (`rain_hour`), the line of the season (`season`),
-the hours (`hours`) and the days (`days`); the strips that stay take the room left. The visual editor offers all of them.
+the hours (`hours`) and the days (`days`); the strips that stay take the room left. With the home page alone (`pages: [home]`)
+and only some blocks, the card is as high as what it shows (in a sections view, its height follows its content) instead of
+the 13 rows of the other pages. The visual editor offers all of them.
 
 **The rain under the clouds of the drawn sky** tells its amount: light (under 1 mm/h), moderate (under 4), heavy (under 16)
 and very heavy rain each have larger drops, closer together, in the colour of the legend (blues, orange from 16 mm/h, red from

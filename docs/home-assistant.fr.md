@@ -526,7 +526,7 @@ jour une case avec un petit en-tête (l'heure ; le jour), teinté du neutre au d
 l'heure ; les heures de soleil du jour sur sa durée), et dessous le ciel de l'écran Meridien : de la nuit au jour avec le lever et le coucher du soleil, gris sous
 les nuages et bleu au soleil, les étoiles la nuit et la lueur de l'aube et du soir ; les trois couches de nuages tassées en
 haut, aussi épaisses qu'elles couvrent ; sous elles ce qui tombe (gouttes, bruine, neige, grêle, éclair, brouillard), d'après
-le code du temps et la pluie de chaque heure ; les températures écrites sur le ciel ; à son pied, juste au-dessus du vent, l'arc du soleil du lever
+le code du temps et la pluie de chaque heure, sur un voile de la pluie (bleu le jour, plus sombre la nuit) ; les températures écrites sur le ciel ; à son pied, juste au-dessus du vent, l'arc du soleil du lever
 au coucher, rempli de la lumière prévue (seulement là où la réponse la donne), et la pluie en voile sous le trait de l'arc, d'autant plus
 haut qu'elle tombe fort (les mêmes paliers logarithmiques que les colonnes des autres styles), en nuances de bleu jusqu'à
 16 mm/h, puis orange, et rouge dès 32 mm/h. Sous le ciel, le vent est une bande teintée par sa force (ardoise jusqu'à 30 km/h,
@@ -546,7 +546,9 @@ montrer sa pluie en ruban sous le ciel (`sky_rain: ribbon`) ou en fines colonnes
 (`line`) au lieu de la bande de sa force. `home_blocks` ne garde que certains blocs de l'accueil en France, toujours dans
 l'ordre de la page : le moment et ses jauges (`now`), la course du soleil et la lune (`sky_band`), la pluie de l'heure
 (`rain_hour`), la ligne de la saison (`season`), les heures (`hours`) et les jours (`days`) ; les bandes qui restent prennent
-la place libérée. L'éditeur visuel les propose tous.
+la place libérée. Avec l'accueil seul (`pages: [home]`) et une partie seulement des blocs, la carte est aussi haute que ce
+qu'elle montre (dans une vue en sections, sa hauteur suit son contenu) au lieu des 13 rangées des autres pages. L'éditeur
+visuel les propose tous.
 
 **La pluie sous les nuages du ciel dessiné** dit sa quantité : la pluie faible (moins de 1 mm/h), modérée (moins de 4), forte
 (moins de 16) et très forte ont chacune des gouttes plus grosses et plus serrées, de la couleur de la légende (des bleus, orange

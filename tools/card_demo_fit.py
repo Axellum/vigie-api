@@ -56,13 +56,15 @@ LANGS = ("fr", "en")
 FORECAST_STYLES = ("clouds", "classic", "sky")
 # The settings of the home page measured after the default (named in the report and the captures), each on top of the card's own:
 # the other styles, the hours and the days in two styles each way, the tallest ways of the drawn sky (the ribbon, 11 px, and the
-# curve of the wind, 8 px) and the days alone (the strip that grows the most).
+# curve of the wind, 8 px) and the days alone (the strip that grows the most; then in a card of the home page alone, as high as
+# what it shows).
 VARIANTS = (
     *((s, {"forecast_style": s}) for s in FORECAST_STYLES[1:]),
     ("sky-classic", {"hours_style": "sky", "days_style": "classic"}),
     ("classic-sky", {"hours_style": "classic", "days_style": "sky"}),
     ("sky-tall", {"forecast_style": "sky", "sky_rain": "ribbon", "sky_wind": "line"}),
     ("days", {"forecast_style": "sky", "home_blocks": ["days"]}),
+    ("days-short", {"forecast_style": "sky", "home_blocks": ["days"], "pages": ["home"]}),
 )
 WIDTHS = (300, 320, 340, 360, 390, 420, 480, 560, 720)
 # Narrower, the card may end a long word with an ellipsis (it still fits, and puts nothing past its edges).
