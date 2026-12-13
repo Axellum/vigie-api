@@ -7794,13 +7794,23 @@ class VigieCard extends HTMLElement {
     // The name being typed keeps its focus and its caret through a drawing of the page (a town read meanwhile).
     const typing = this.shadowRoot.activeElement?.matches?.('[data-name-input]') ? this.shadowRoot.activeElement : null;
     const caret = typing ? [typing.selectionStart, typing.selectionEnd] : null;
-    root.innerHTML = `${top}${menu}<div class="page" tabindex="0">${body}</div>`;
+    // The home page is fitted to the card below (its clock, its gauges, its height), each time drawn again. Where its last
+    // drawing at this width had to be, it is measured with its drawings empty: an <svg> takes the same room whatever it holds,
+    // so the page lays out the same in a tenth of the markup, and it is laid down whole once, when it fits (a self-closed
+    // <svg/> is left as it is). A page that fits at once, as most do, is laid down whole at once.
+    const fitKey = `${width}|${c.lang}`, sketch = this._page === 'home' && c.inFrance && this._refit === fitKey;
+    let full = body, refit = false;
+    const bare = (html) => (sketch ? html.replace(/<svg(\s[^>]*[^/>])?>[\s\S]*?<\/svg>/g, (m, attrs) => `<svg${attrs || ''}></svg>`) : html);
+    root.innerHTML = `${top}${menu}<div class="page" tabindex="0">${bare(body)}</div>`;
     // The head of the home page cut (a long name of the place, a narrow card, a longer date in English): drawn again without
     // the time of the answer, then with a smaller clock and a short date.
     const headCut = () => { const h = root.querySelector('.horloge-tete'); return !!h && ([...h.querySelectorAll('.lh b,.jd>*')].some((e) => e.scrollWidth > e.clientWidth + 0.5) || h.scrollWidth > h.clientWidth + 0.5); };
+    // Only the head is drawn again: the page under it stays as it is.
     for (let i = 0; i < 2 && clockHead && headCut(); i++) {
       c.clockLess = (c.clockLess || 0) + 1;
-      root.innerHTML = `${clockTop(c, head, bar)}${menu}<div class="page" tabindex="0">${body}</div>`;
+      const pageEl = root.lastElementChild;
+      while (root.firstChild !== pageEl) root.firstChild.remove();
+      pageEl.insertAdjacentHTML('beforebegin', `${clockTop(c, head, bar)}${menu}`);
     }
     if (this._page !== 'map') { this._flowEngine?.run(false); this._radarStop(); } // the trails and the radar stop on another page
     if (this._page === 'map') {
@@ -7861,7 +7871,7 @@ class VigieCard extends HTMLElement {
       [...page.querySelectorAll('.now-t>.wx')].some((e) => e.scrollHeight > e.clientHeight + 1);
     for (let i = 0; i < 2 && this._page === 'home' && c.inFrance && cut(); i++) {
       c.nowLess = (c.nowLevel || 0) + 1;
-      try { page.innerHTML = pageHome(c); } catch (err) { console.error('Vigie card:', err); break; }
+      try { full = pageHome(c); page.innerHTML = bare(full); refit = true; } catch (err) { console.error('Vigie card:', err); break; }
     }
     // The title of the days and the scale of the rain beside it, measured cut (another font, a longer word): drawn again with the
     // title short, then the scale tighter.
@@ -7873,7 +7883,7 @@ class VigieCard extends HTMLElement {
     };
     for (let i = 0; i < 2 && this._page === 'home' && c.inFrance && scaleCut(); i++) {
       c.daysTitle = Math.max(c.daysTitle || 0, c.W < 352 ? 1 : 0) + 1;
-      try { page.innerHTML = pageHome(c); } catch (err) { console.error('Vigie card:', err); break; }
+      try { full = pageHome(c); page.innerHTML = bare(full); refit = true; } catch (err) { console.error('Vigie card:', err); break; }
     }
     // The classic strips take less room than the clouds: their tiles grow into what the page leaves under them (a third to the
     // hours, the rest to the days), at most 96 px, drawn once again (what goes over then is given back below). The clouds and the
@@ -7884,15 +7894,17 @@ class VigieCard extends HTMLElement {
       const spare = Math.floor(page.clientHeight - pile.getBoundingClientRect().height) - 4;
       if (spare > 8) {
         c.squeeze = -Math.min(96, spare);
-        try { page.innerHTML = pageHome(c); } catch (err) { console.error('Vigie card:', err); }
+        try { full = pageHome(c); page.innerHTML = bare(full); refit = true; } catch (err) { console.error('Vigie card:', err); }
       }
     }
     for (let i = 0; i < 3 && this._page === 'home' && c.inFrance; i++) {
       const over = page.scrollHeight - page.clientHeight;
       if (over <= 0) break;
       c.squeeze = (c.squeeze || 0) + over;
-      try { page.innerHTML = pageHome(c); } catch (err) { console.error('Vigie card:', err); break; }
+      try { full = pageHome(c); page.innerHTML = bare(full); refit = true; } catch (err) { console.error('Vigie card:', err); break; }
     }
+    if (sketch) page.innerHTML = full;
+    if (this._page === 'home') this._refit = refit ? fitKey : null;
     // The Sea page of a beach fits a phone's card the same way: the rows of its activities, its tide and its table give back
     // what it is over (what the sea is made of fills the height of the activities it stands in for).
     for (let i = 0; i < 3 && this._page === 'sea' && !c.wide && page.querySelector('.bts,.bact,.bmer'); i++) {
