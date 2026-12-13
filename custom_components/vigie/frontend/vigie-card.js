@@ -1802,9 +1802,18 @@ function dayCurve(c, list) {
     if (dir >= 0 && pts[hi].v - pts[i].v >= CURVE_TURN_C) { if (hi) turns.push({ i: hi, top: true }); dir = -1; hi = i; lo = i; }
     else if (dir <= 0 && pts[i].v - pts[lo].v >= CURVE_TURN_C) { if (lo) turns.push({ i: lo, top: false }); dir = 1; hi = i; lo = i; }
   }
+  // The high and the low of each day, at their hour (the first of the hours that reach it), for the same two figures every day.
+  const daily = [];
+  for (let j = 0; j < k; j++) {
+    const day = pts.map((p, i) => i).filter((i) => pts[i].t >= start + j * 86400 && pts[i].t < start + (j + 1) * 86400);
+    if (!day.length) continue;
+    const top = day.reduce((a, i) => (pts[i].v > pts[a].v ? i : a)), dip = day.reduce((a, i) => (pts[i].v < pts[a].v ? i : a));
+    daily.push({ i: top, top: true, day: j });
+    if (dip !== top) daily.push({ i: dip, top: false, day: j });  // a day of a single hour (the series ends with it): its figure once
+  }
   const co = c.point?.coordinates, nights = [];
   if (num(co?.lat) && num(co?.lon)) for (let j = 0; j < k; j++) if (ext[j]) nights.push(...nightsOf(co.lat, co.lon, start + j * 86400, start + (j + 1) * 86400));
-  return { start, k, pts, ext, turns, nights };
+  return { start, k, pts, ext, turns, daily, nights };
 }
 // The parts of [a, b) when the sun is down at a place (its centre under -0.833°), by 5 minutes then to 20 s: before sunrise and
 // after sunset, the whole of it in a polar night, nothing in a polar day.
@@ -1829,7 +1838,9 @@ function nightsOf(lat, lon, a, b) {
 // (below, as the lows were), at their hour. The labels are laid in the order of the hours, kept inside the strip; one that would
 // overlap one already laid is left out, with its point. The days after the curve keep their two curves, their band and their
 // points, as before. `g`: the geometry of `daysBlock` (`veil: false` leaves out the veil, `halo` draws a dark rim under the
-// curve, for the sky style; `clear` ({ lines, boxes }) gets the path of each curve and the box of each figure, for `fallMask`).
+// curve, for the sky style; `clear` ({ lines, boxes }) gets the path of each curve and the box of each figure, for `fallMask`;
+// `daily`, for the sky style too: the high and the low of each day at their hour, in its column, rather than the peaks and dips —
+// the owner, 2026-12-13: "three temperatures one day, none the next: harmonise").
 function oneCurve(c, C, list, g) {
   const P = c.P, { cw, wa, cut, dC, yOf, mx, mn, id, dot, on } = g, H = 176 - cut + dC;
   const xOf = (t) => (cw * (t - C.start)) / 86400, xy = C.pts.map((p) => ({ x: xOf(p.t), y: yOf(p.v) }));
@@ -1864,10 +1875,10 @@ function oneCurve(c, C, list, g) {
   // and 2 px), inside the strip, never over another.
   const laid = [];
   let labels = '';
-  for (const tp of C.turns) {
+  for (const tp of g.daily ? C.daily : C.turns) {
     const p = xy[tp.i], v = C.pts[tp.i].v, txt = `${c.fmt(v)}°`, fs = tp.top ? 16 : 14, h = fs + 3;
     const w = fs * (0.56 * txt.replace(/[^0-9]/g, '').length + (txt.startsWith('-') ? 0.55 : 0) + 0.38) + 2;
-    const box = { x: clamp(p.x - w / 2, 0, wa - w), y: tp.top ? p.y - 27 : p.y + 7, w, h };
+    const box = { x: g.daily ? clamp(p.x - w / 2, cw * tp.day + 2, cw * (tp.day + 1) - 2 - w) : clamp(p.x - w / 2, 0, wa - w), y: tp.top ? p.y - 27 : p.y + 7, w, h };
     if (laid.some((q) => box.x < q.x + q.w && q.x < box.x + box.w && box.y < q.y + q.h && q.y < box.y + box.h)) continue;
     laid.push(box);
     g.clear?.boxes.push(box);
@@ -2664,12 +2675,31 @@ function hoursSky(c, w, cut = 0) {
   const steps = rainSteps(c).filter((b) => b.to > h0 + 3600).map((b) => ({ ...b, from: Math.max(b.start, h0 + 3600) }));
   const common = { t0: h0, top: hh, hs, g, sun: { base, h: band }, bottom: H, past: c.now };
   // The sign of each hour, in its case (laid over the headers, below); the sky moving, its drops fall to the ground under the
-  // arcs, the first case's in its own sky.
-  const codes = hourCodes(c), falls = [{ s: '', gy: base }, { s: '', gy: base }];
+  // arcs, the first case's in its own sky. The case of now draws its rain or drizzle by the steps of the nowcast still to come (5
+  // or 15 minutes; the step of now as the radar measured it, see `nowcastBars`), the drops of each wet step over its own part of
+  // the case, drizzle where AROME-PI or the hour's code says drizzle, flakes where AROME-PI says snow (the owner, 2026-12-13: "I
+  // can't see the showers by 5 minutes"); its code keeps its fog and its bolt, and its snow and its rain where the answer has
+  // no such steps.
+  const codes = hourCodes(c), falls = [{ s: '', gy: base }, { s: '', gy: base }], fine = slots.filter((s) => s.to - s.from <= 900);
   let signs = '';
   list.forEach((x, i) => {
-    const k = codes.get(x.ts), sg = k ? signOf(k.code, k.mm) : null;
-    if (sg && (sg.p || sg.fog || sg.bolt)) signs += signsIn(sg, left(i) + 4, hh + g.signs[0], width(i) - 8, g.signs[1] - g.signs[0], g.u, (x.ts / 3600) >>> 0, base - 13, 16, c.skyMotion, falls[i ? 1 : 0]);
+    const k = codes.get(x.ts), sg = k ? signOf(k.code, k.mm) : null, seed = (x.ts / 3600) >>> 0;
+    const at = (sign, x0, w, n = 0) => signsIn(sign, x0, hh + g.signs[0], w, g.signs[1] - g.signs[0], g.u, seed + n, base - 13, 16, c.skyMotion, falls[i ? 1 : 0]);
+    if (!i && fine.length && (!sg || sg.p === '' || sg.p === 'rain' || sg.p === 'drizzle')) {
+      if (sg && (sg.fog || sg.bolt)) signs += at({ ...sg, p: '', n: 0 }, left(0) + 4, width(0) - 8);
+      let run = null, n = 0;
+      const flush = () => { if (run && run.b - run.a >= 3) signs += at(run.s, run.a, run.b - run.a, ++n); run = null; };
+      for (const q of fine) {
+        const kind = SNOWY.includes(q.kind) ? 71 : q.kind === 'drizzle' || (!q.kind && sg?.p === 'drizzle') ? 53 : 61;
+        const a = clamp(x1(q.from), 4, w1 - 4), b = clamp(x1(q.to), 4, w1 - 4), wet = q.r > 0 ? signOf(kind, q.r) : null;
+        if (run && wet && sameSign(run.s, wet) && Math.abs(run.b - a) < 0.5) { run.b = b; continue; }
+        flush();
+        if (wet) run = { s: wet, a, b };
+      }
+      flush();
+      return;
+    }
+    if (sg && (sg.p || sg.fog || sg.bolt)) signs += at(sg, left(i) + 4, width(i) - 8);
   });
   const fall = (f) => (f.s ? `<g mask="url(#${id}fm)">${f.s}</g>` : '');
   let svg = skyPaint(c, M, { ...common, id: `${id}a`, pps: w1 / 3600, wa: w1, clip: roundedRect(2, hh, w1 - 4, H - hh, 10), rain: slots, under: skyRainUnder(c, slots, x1, base, band - 13, `${id}ua`, 1), fall: fall(falls[0]) }) +
@@ -2680,25 +2710,14 @@ function hoursSky(c, w, cut = 0) {
   svg += list.map((x, i) => `<rect x="${r1(left(i) + 2)}" y="0" width="${r1(width(i) - 4)}" height="${hh - 3}" rx="7" fill="${headGlass(hourSun(M, x.ts))}"/>`).join('');
   // Under the cloud: the sign of each hour, in its case.
   svg += signs;
-  // The sunrise and the sunset on the line of the sun, their time over the start and the end of the arc. `clear`: where the falling
-  // drops give way (`fallMask`), each time and each figure written on the sky.
+  // The sunrise and the sunset: a point on the line of the sun at the start and the end of the arc, without their time (the owner,
+  // 2026-12-13: "do not write the times of the sun and the moon, it will look less crowded"; the moon's arc says its rise and set).
+  // `clear`: where the falling drops give way (`fallMask`), each figure written on the sky.
   let labels = '';
   const clear = [];
-  for (const d of M.days) for (const [e, up] of [[d.rise, true], [d.set, false]]) {
+  for (const d of M.days) for (const e of [d.rise, d.set]) {
     if (e === null || e <= Math.max(c.now, h0) || e >= t1) continue;
-    const x = xAt(e);
-    svg += `<circle cx="${r1(x)}" cy="${r1(base)}" r="3" fill="${SKY.gold}" stroke="${SKY.halo}" stroke-width="1"/>`;
-    labels += `<span class="lb2 sk-t" style="${up ? `left:${r1(x + 4)}px` : `left:${r1(x - 64)}px;width:60px;text-align:right`};top:${r1(base - 15)}px;color:${SKY.gold}">${up ? '↑' : '↓'}&#8202;${c.hm(e)}</span>`;
-    clear.push({ x: up ? x + 4 : x - 50, y: base - 14, w: 46, h: 14 });
-  }
-  // The moonrise and the moonset, in the colour of the moon, a line higher where a time of the sun is near; to the minute.
-  const sunX = [];
-  for (const d of M.days) for (const e of [d.rise, d.set]) if (e !== null && e > Math.max(c.now, h0) && e < t1) sunX.push(xAt(e));
-  for (const p of moonPasses(c)) for (const [e, up] of [[p.rise, true], [p.set, false]]) {
-    if (e <= Math.max(c.now, h0) || e >= t1) continue;
-    const x = xAt(e), near = sunX.some((v) => Math.abs(v - x) < 70);
-    labels += `<span class="lb2 sk-t sk-ml" style="${up ? `left:${r1(x + 4)}px` : `left:${r1(x - 64)}px;width:60px;text-align:right`};top:${r1(base - 15 - (near ? 13 : 0))}px;color:${MOON.lit}">☾${up ? '↑' : '↓'}&#8202;${c.hm(e + 30)}</span>`;
-    clear.push({ x: up ? x + 4 : x - 60, y: base - 14 - (near ? 13 : 0), w: 56, h: 14 });
+    svg += `<circle cx="${r1(xAt(e))}" cy="${r1(base)}" r="3" fill="${SKY.gold}" stroke="${SKY.halo}" stroke-width="1"/>`;
   }
   // A new day: a dashed line between the cases (its name is in the header of its first hour).
   const newDay = list.map((x, i) => i > 0 && c.dayKey(x.ts) !== c.dayKey(list[i - 1].ts));
@@ -2715,11 +2734,9 @@ function hoursSky(c, w, cut = 0) {
     `<path d="${smooth(pts)}" fill="none" stroke="url(#${id}t)" stroke-width="3.2" stroke-linecap="round"/>`;
   labels += temps.map((t, i) => `<span class="lb" style="left:${r1(pts[i].x - 30)}px;top:${r1(pts[i].y - (i ? 21 : 24))}px;width:60px;font-size:${i ? 15 : 18}px;color:${tempColour(I, t)}">${c.fmt(t, i ? 0 : 1)}°</span>`).join('');
   pts.forEach((p, i) => clear.push({ x: p.x - (i ? 16 : 26), y: p.y - (i ? 19 : 22), w: i ? 32 : 52, h: i ? 18 : 22 }));
-  // The first case: the cover of each layer beside it, the light of the hour and its rain at the foot of its sky.
-  const k0 = skyHours(c).get(h0), lv = c.t('cloud_levels');
-  if (k0) [k0.high, k0.mid, k0.low].forEach((v, k) => {
-    if (num(v) && v >= 0.05) labels += `<span class="lb2 sk-t" style="left:${r1(w1 - 66)}px;width:60px;text-align:right;top:${r1(hh + g.centre[k] - 6)}px;color:${I.t2}">${Array.isArray(lv) ? `${lv[k]} ` : ''}${Math.round(v * 100)}&nbsp;%</span>`;
-  });
+  // The first case: the light of the hour and its rain at the foot of its sky (the cover of each layer is no longer written beside
+  // its cloud, the owner on 2026-12-13: "I do not understand the M 100 %, the B 100 %"; the cloud itself says it).
+  const k0 = skyHours(c).get(h0);
   if (num(k0?.sw) && k0.sw >= 1) {
     labels += `<span class="lb2 sk-t" style="left:7px;top:${r1(base - 15)}px;color:${SKY.gold}">${Math.round(k0.sw)}&nbsp;W/m²</span>`;
     clear.push({ x: 7, y: base - 14, w: 52, h: 14 });
@@ -2799,7 +2816,7 @@ function daysSky(c, w, nMax, cut = 0, rest = 0) {
   const dot = (p, col) => `<circle cx="${r1(p.x)}" cy="${r1(p.y)}" r="3.5" fill="${SKY.halo}" stroke="${col}" stroke-width="2.3"/>`;
   let curve = '';
   const clear = { lines: [], boxes: [] }; // where the falling drops give way (`fallMask`): the curves, their figures
-  if (C) curve = oneCurve(cI, { ...C, nights: [] }, list, { cw, wa, n, cut: 0, dC: H - 176, yOf, mx, mn: mnp, id: `${id}x`, dot, on, veil: false, halo: SKY.halo, clear });
+  if (C) curve = oneCurve(cI, { ...C, nights: [] }, list, { cw, wa, n, cut: 0, dC: H - 176, yOf, mx, mn: mnp, id: `${id}x`, dot, on, veil: false, halo: SKY.halo, clear, daily: true });
   else curve = `<svg class="ov" style="top:0" width="${r1(wa)}" height="${H}" viewBox="0 0 ${r1(wa)} ${H}" aria-hidden="true"><defs>${tempStops(I, `${id}a`, list.map((d) => d.tmax), wa)}${tempStops(I, `${id}b`, list.map((d) => d.tmin), wa)}</defs>` +
     `<path d="${smooth(mx)}" fill="none" stroke="url(#${id}a)" stroke-width="3.5" stroke-linecap="round"/><path d="${smooth(mnp)}" fill="none" stroke="url(#${id}b)" stroke-width="3" stroke-linecap="round"/>` +
     list.map((d, i) => dot(mx[i], tempColour(I, d.tmax)) + dot(mnp[i], tempColour(I, d.tmin))).join('') + '</svg>' +
@@ -3441,16 +3458,16 @@ function chancesBlock(c, w) {
 // season 6 px thinner, the icons of the days 4 px smaller and the foot of their columns 9 px shorter. A wide card has its gauges
 // in a row under the band of the sky, with the clouds and the freezing level. The hours and the days each in their style
 // (`c.styles`), only the blocks the card shows (`c.blocks`): a strip alone takes what the other gave back or left (the clouds keep
-// their height when the page leaves room: only the classic and the sky grow).
+// their height when the page leaves room, and so does the sky since 2026-12-13: only the classic grows).
 function pageHome(c) {
   if (!c.inFrance) return pageHomeWorld(c);
   const W = c.W, on = (b) => c.blocks.includes(b), sH = c.styles.hours, sD = c.styles.days, hoursOn = on('hours'), daysOn = on('days');
   const season = on('season') ? seasonPill(c, 13, 18, true, '7px 12px') : '';
   const less = c.short ? 0 : (season && !c.wide ? 38 : 0) + (c.squeeze || 0); // a short card cuts nothing
   let cutH = hoursOn ? Math.max(-32, Math.min(sH === 'sky' ? 10 : 26, daysOn ? Math.round(less / 3) : less)) : 0;
-  if (cutH < 0 && sH === 'clouds') cutH = 0;
+  if (cutH < 0 && sH !== 'classic') cutH = 0;  // only the classic grows into the room left
   let cutD = daysOn ? Math.max(-64, Math.min(sD === 'sky' ? 18 : 52, less - cutH)) : 0;
-  if (cutD < 0 && sD === 'clouds') cutD = 0;
+  if (cutD < 0 && sD !== 'classic') cutD = 0;
   const rest = Math.max(0, less - cutH - cutD), line = rest > 16; // past the line of the gusts of the days, the band of the sky on one line
   const snug = rest > 52; // past the band of the sky on one line (it gives back 36 to 46 px), tighter still
   const pill = snug && season ? seasonPill(c, 13, 18, true, '4px 12px') : season;
@@ -7779,9 +7796,10 @@ class VigieCard extends HTMLElement {
       try { page.innerHTML = pageHome(c); } catch (err) { console.error('Vigie card:', err); break; }
     }
     // The classic strips take less room than the clouds: their tiles grow into what the page leaves under them (a third to the
-    // hours, the rest to the days), at most 96 px, drawn once again (what goes over then is given back below). The sky grows
-    // likewise; the clouds do not.
-    const pile = page.firstElementChild, grows = (k) => c.blocks.includes(k) && c.styles[k] !== 'clouds';
+    // hours, the rest to the days), at most 96 px, drawn once again (what goes over then is given back below). The clouds and the
+    // sky keep their own height (the sky grew likewise until the owner, 2026-12-13: "the cells a bit tall for what they hold":
+    // what the page leaves stays under it).
+    const pile = page.firstElementChild, grows = (k) => c.blocks.includes(k) && c.styles[k] === 'classic';
     if (this._page === 'home' && c.inFrance && !c.short && (grows('hours') || grows('days')) && !c.squeeze && pile) {
       const spare = Math.floor(page.clientHeight - pile.getBoundingClientRect().height) - 4;
       if (spare > 8) {

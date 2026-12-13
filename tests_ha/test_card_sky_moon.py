@@ -54,7 +54,7 @@ def test_without_the_moon_of_the_answer_nothing_of_it_is_drawn() -> None:
     assert "sk-moon" not in page and "sk-ml" not in page
 
 
-def test_the_moon_draws_its_arcs_its_discs_and_its_times() -> None:
+def test_the_moon_draws_its_arcs_and_its_discs_without_their_times() -> None:
     page = home(with_moon(PASSES))
     hours, days = strip(page, "h"), strip(page, "d")
     # An arc in the hours for each pass in view (the 11th, 12th and 13th), filled with the moonlight in silver dots.
@@ -63,8 +63,9 @@ def test_the_moon_draws_its_arcs_its_discs_and_its_times() -> None:
     # The disc at the top of each arc of the hours, in its phase, lit on the right (90 degrees: no turn).
     assert hours.count('<g class="sk-moon">') == 3
     assert re.search(r'transform="rotate\(0 ', hours)
-    # The rise and the set to the minute, from now on: 11:08:49, 19:13:45, 11:39:09, 20:20:48, 12:03:01, 21:29:05 in Lorient.
-    assert moon_labels(page) == ["☾↑ 11 h 09", "☾↓ 19 h 14", "☾↑ 11 h 39", "☾↓ 20 h 21", "☾↑ 12 h 03", "☾↓ 21 h 29"]
+    # Their rise and set are not written (the owner, 2026-12-13: "do not write the times of the moon, it will look less crowded"):
+    # the arc says them.
+    assert moon_labels(page) == [] and "☾" not in text(hours)
 
 
 def test_the_lit_side_is_the_one_seen_from_the_place() -> None:

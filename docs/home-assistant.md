@@ -535,13 +535,15 @@ answer gives it), and the rain in a veil under the line of the arc, as high as i
 columns of the other styles), in shades of blue up to 16 mm/h, then orange, and red from 32 mm/h. Beside it, the path of the
 moon from its rise to its set, a little lower, its top at the transit, filled in silver dots with the moonlight to expect (its lit
 part, less the middle and low clouds, at night only), the disc at the top in its phase and lit on the side seen from the place,
-and over the hours the time of its rise and its set (☾↑, ☾↓), from the passes the instance computes (`moon` of the answer: an
-instance that does not give them draws no moon). Under the sky, the wind is a
+from the passes the instance computes (`moon` of the answer: an instance that does not give them draws no moon); the times of the
+sun and the moon are not written over the hours, a point at the foot of the arc of the sun marks its rise and its set. Under the sky, the wind is a
 band tinted by its force (slate up to 30 km/h, then ochre, orange, red from 60 km/h; a strong gust counts for 60 % of its
 speed), with where it comes from, its speed and, 5 km/h or more above it, its gust ("11–21"). The days start tomorrow (the hours have today), with
-one day less in view than in the other styles, for larger cases. The current hour has a case twice as wide with its details at the finest
-step of the answer: the temperature of now to a tenth, the cover of each layer, the light in W/m², the rain by 5 minutes and
-its amount, the wind of now and the strongest gust of its quarter hours. The sky is a picture: it stays dark in the light theme. All three show the
+one day less in view than in the other styles, for larger cases; their curve writes the high and the low of each day, at their
+hour and inside its column (the other styles write its peaks and dips). The current hour has a case twice as wide with its details at the finest
+step of the answer: the temperature of now to a tenth, the light in W/m², its rain by 5 minutes (the drops over the minutes of
+the nowcast that rain, the step of now as the radar measures it) and its amount, the wind of now and the strongest gust of its
+quarter hours. The sky is a picture: it stays dark in the light theme. All three show the
 same 72 hours and scroll the same way.
 
 **Each strip its style, and only the blocks wanted.** The hours and the days can each take their own style (`hours_style`,
