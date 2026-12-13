@@ -572,16 +572,17 @@ au coucher, rempli de la lumière prévue (seulement là où la réponse la donn
 haut qu'elle tombe fort (les mêmes paliers logarithmiques que les colonnes des autres styles), en nuances de bleu jusqu'à
 16 mm/h, puis orange, et rouge dès 32 mm/h. À côté, le trajet de la lune de son lever à son coucher, un peu plus bas, son
 sommet à son passage au méridien, rempli de points argentés selon le clair de lune à attendre (sa part éclairée, moins les nuages
-moyens et bas, la nuit seulement), le disque au sommet dans sa phase et éclairé du côté vu du lieu, et au-dessus des heures
-l'heure de son lever et de son coucher (☾↑, ☾↓), d'après les passages que calcule l'instance (`moon` de la réponse : une
-instance qui ne les donne pas ne dessine pas de lune). Sous le ciel, le vent est une bande teintée par sa force (ardoise jusqu'à 30 km/h,
+moyens et bas, la nuit seulement), le disque au sommet dans sa phase et éclairé du côté vu du lieu, d'après les passages que
+calcule l'instance (`moon` de la réponse : une instance qui ne les donne pas ne dessine pas de lune) ; les heures du soleil et
+de la lune ne sont pas écrites sur les heures, un point au pied de l'arc du soleil marque son lever et son coucher. Sous le ciel, le vent est une bande teintée par sa force (ardoise jusqu'à 30 km/h,
 puis ocre, orange, rouge dès 60 km/h ; une forte rafale compte pour 60 % de sa vitesse), avec sa provenance, sa vitesse et,
 5 km/h ou plus au-dessus, sa rafale (« 11–21 »).
 Les jours commencent demain (les heures ont aujourd'hui), avec un jour de moins en vue que dans les autres styles, pour des
-cases plus grandes.
+cases plus grandes ; leur courbe écrit le maximum et le minimum de chaque jour, à leur heure et dans sa colonne (les autres
+styles écrivent ses sommets et ses creux).
 L'heure en cours a une case deux fois plus large, avec ses détails au pas le plus fin de la réponse : la température du moment
-au dixième, la couverture de chaque étage, la lumière en W/m², la pluie par 5 minutes et son cumul, le vent du moment et la plus
-forte rafale de ses quarts d'heure. Le ciel est un tableau : il reste sombre en thème clair. Les trois montrent les mêmes 72 heures et
+au dixième, la lumière en W/m², sa pluie par 5 minutes (les gouttes sur les minutes de la prévision immédiate qui pleuvent, le
+pas du moment tel que le radar le mesure) et son cumul, le vent du moment et la plus forte rafale de ses quarts d'heure. Le ciel est un tableau : il reste sombre en thème clair. Les trois montrent les mêmes 72 heures et
 défilent de la même façon.
 
 **Chaque bande son style, et seulement les blocs voulus.** Les heures et les jours peuvent prendre chacun leur style

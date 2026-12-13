@@ -90,6 +90,7 @@ def test_moving_the_drops_fall_from_their_row_to_the_ground_under_the_arcs() -> 
     """Still, the row as it was, over the arcs; moving, the same drops, each falling from its place to 3 px over the line of the
     sun, drawn before the stroke of the sun's arc and through a mask that clears a lane along the curve of the temperatures."""
     point = rainy(0.2, 53)  # made up: drizzle every hour (dots, their centre read plainly)
+    point["rain_nowcast"]["rate_5m_mm_h"] = [0.2] * 12  # made up: and in the nowcast, which the case of now follows
     still, moving = home(point), home(point, {"sky_animation": True})
     for key in ("h", "d"):
         st, mv = strip(still, key), strip(moving, key)

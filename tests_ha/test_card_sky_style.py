@@ -84,8 +84,9 @@ def test_the_sky_style_draws_a_case_for_each_hour_and_each_day_without_tiles_or_
 
 
 def test_the_first_case_gives_the_hour_under_way_at_the_finest_step_of_the_answer() -> None:
-    """Now's temperature to a tenth, the cover of each layer from 5 %, the strongest gust of the quarter hours of AROME-PI in the
-    hour, the rain of the nowcast by 5 minutes and its amount, the light of the hour, the time of now; the other hours as before."""
+    """Now's temperature to a tenth, the strongest gust of the quarter hours of AROME-PI in the hour, the rain of the nowcast by 5
+    minutes and its amount, the light of the hour, the time of now; the other hours as before. The cover of each layer is no
+    longer written (the owner, 2026-12-13: "I do not understand the M 100 %, the B 100 %"): the cloud says it."""
     point = copy.deepcopy(LORIENT)
     rates = point["rain_nowcast"]["rate_5m_mm_h"]
     rates[2] = rates[3] = rates[4] = 3.6  # made up: 0.3 mm in each of 07:25, 07:30 and 07:35 UTC
@@ -94,12 +95,70 @@ def test_the_first_case_gives_the_hour_under_way_at_the_finest_step_of_the_answe
     hours = strip(home(point), "h")
     first = text(hours.split('class="gr"')[0])  # the labels drawn on the strip, before its rows
     assert "11,2°" in first  # current.temp_c, where the other hours are whole degrees
-    assert "H 100 %" in first and "B 18 %" in first and "M 0 %" not in first  # sky_hourly of 07:00 UTC
+    assert not re.search(r"\b[HMB] \d+ %", first) and "100 %" not in first and "18 %" not in first  # sky_hourly of 07:00 UTC
     assert "0,9 mm" in first and "40 W/m²" in first
     assert quarters and f"raf. {max(quarters)}" in text(hours)
     assert hour_labels(home(point))[0] == "8 h 15" and hour_labels(home(point))[1] == "9 h"
     english = home(point, lang="en")
-    assert hour_labels(english)[0] == "08:15" and "gusts" in text(strip(english, "h")) and "L 18 %" in text(strip(english, "h"))
+    assert hour_labels(english)[0] == "08:15" and "gusts" in text(strip(english, "h")) and "18 %" not in text(strip(english, "h"))
+
+
+DROP_X = re.compile(r'<path d="M([\d.]+) [\d.]+C[^"]*" fill="#[0-9A-Fa-f]{6}" stroke="#0B1426"')  # a drop: the x of its point
+
+
+def first_case(page: str) -> tuple[float, list[float]]:
+    """The width of the case of now and the x of the drops drawn in it."""
+    hours = strip(page, "h")
+    grid = re.search(r"grid-template-columns:([\d.]+)px repeat", hours)
+    assert grid
+    w1 = float(grid.group(1))
+    return w1, [x for x in map(float, DROP_X.findall(hours)) if x < w1]
+
+
+def test_the_case_of_now_rains_over_the_minutes_of_the_nowcast_that_rain() -> None:
+    """The owner, 2026-12-13: the showers by 5 minutes did not show in the case of now. Its drops are the nowcast's: over the
+    minutes of its wet steps only, whatever the hour's code says, none when its steps are dry; the radar's measure of now
+    (`wet_now` from the `radar`, ADR 0082 of the API) makes the step of now wet."""
+    point = copy.deepcopy(LORIENT)
+    point["code_hourly"]["code"] = [61] * len(point["code_hourly"]["code"])  # made up: rain in every hour
+    point["rain_hourly"]["mm_per_step"] = [0.5] * len(point["rain_hourly"]["mm_per_step"])
+    _, dry = first_case(home(point))
+    assert dry == []  # the nowcast of Lorient is dry: no drop in the case of now, the next hours rain
+    assert len(DROP_X.findall(strip(home(point), "h"))) > 20
+    rates = point["rain_nowcast"]["rate_5m_mm_h"]
+    rates[6] = rates[7] = rates[8] = 3.6  # made up: 07:45 to 08:00 UTC, the last quarter of the hour under way (it starts at 07:15)
+    w1, wet = first_case(home(point))
+    assert wet and all(0.75 * w1 - 3 <= x <= w1 for x in wet), (w1, wet)
+    rates[6] = rates[7] = rates[8] = 0.0
+    measured = {**point["rain_nowcast"], "wet_now": True, "wet_now_source": "radar", "radar_utc": NOW - 120, "radar_mm_h": 2.0}
+    w1, now = first_case(home({**point, "rain_nowcast": measured}))
+    assert now and all(0.25 * w1 - 3 <= x <= 20 / 60 * w1 + 3 for x in now), (w1, now)  # 07:15 to 07:20, the step of now
+
+
+def test_the_hours_write_no_time_of_the_sun() -> None:
+    """The sunrise and the sunset are a point at the foot of the arc, without their time (the owner, 2026-12-13: "do not write
+    the times of the sun and the moon, it will look less crowded")."""
+    hours = text(strip(home(), "h"))
+    assert "↑" not in hours and "↓" not in hours
+    assert len(re.findall(r'<circle cx="[\d.]+" cy="[\d.]+" r="3" fill="#FFC94A"', strip(home(), "h"))) >= 5
+
+
+def test_the_curve_of_the_days_writes_the_high_and_the_low_of_each_day_in_its_column() -> None:
+    """The same two figures every day (the owner, 2026-12-13: "three temperatures one day, none the next: harmonise"): the high of
+    each day of the curve over it and its low under it, at their hour, each inside the column of its day."""
+    from .test_card_day_curve import labels
+
+    for width in (412, 720):
+        days = strip(home(width=width), "d")
+        cw = float(re.search(r'<div class="cols sk-i" style="width:([\d.]+)px', days).group(1)) / days.count('<div class="dh">')
+        by_day: dict[int, list[int]] = {}
+        for left, _, size, _ in labels(days):
+            centre = left + 22
+            day = int(centre // cw)
+            assert cw * day + 2 <= centre - 4 and centre + 4 <= cw * (day + 1) - 2, (width, left, cw)
+            by_day.setdefault(day, []).append(size)
+        assert len(by_day) >= 10, (width, by_day)  # the 13 days of Lorient's answer, the curve over most of them
+        assert all(sorted(sizes) == [14, 16] for sizes in by_day.values()), (width, by_day)
 
 
 def test_what_falls_is_drawn_under_the_cloud_by_its_weather_code_and_its_rain() -> None:
