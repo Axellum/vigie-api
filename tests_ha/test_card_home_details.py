@@ -258,7 +258,7 @@ def test_home_says_now_the_rain_of_the_hour_the_hours_and_the_days_without_credi
     assert "Bruine faible" in home and "ressenti 8°" in home and "83 % très humide" in home
     assert "1021 ↗ beau temps" in home and "Assez bon air" in home and "UV faible" in home
     assert "Rafales" not in home  # the gust to come left the home page with sketch A (2026-12-01); the days and Details say gusts
-    assert "Pas de pluie dans l’heure" in home and "Prochaine pluie vers 22 h 30" in home
+    assert "Pas de pluie dans l’heure" in home and "Prochaine pluie vers 22 h 20" in home  # AROME-PI from 22:15, after the dry hour
     assert "72 h · heure par heure" in home and "10 jours" in home and "Auj." in home  # "· max et min" left out under 352 px
     assert "10 jours · max et min" in text(render(ANGOULEME, width=412)["home"])
     assert "Données" not in home
@@ -288,15 +288,20 @@ def test_the_glow_of_a_column_follows_its_sun() -> None:
 
 
 def test_snow_is_said_as_snow() -> None:
-    home = text(render(CHAMONIX)["home"])
+    """The kind of now is AROME-PI's quarter hour under way, else the weather of now: at Chamonix's read AROME-PI says rain from
+    20:15 to 20:30 UTC (its step ends at its time), the weather of now snow (73)."""
+    assert "Il pleut" in text(render(CHAMONIX)["home"])
+    point = copy.deepcopy(CHAMONIX)
+    del point["short_term"]
+    home = text(render(point)["home"])
     assert "Il neige" in home and "modérée" in home
 
 
 def test_details_give_the_rain_until_tomorrow_noon_the_three_magnifiers_and_the_chances() -> None:
     details = text(render(ANGOULEME)["details"])
-    assert "La pluie d’ici demain midi" in details and "Sec → 22 h 30" in details and "Pluie → 0 h" in details and "Sec → 12 h" in details
+    assert "La pluie d’ici demain midi" in details and "Sec → 22 h 20" in details and "Pluie → 23 h 45" in details and "Sec → 12 h" in details
     assert "Dans l’heure · toutes les 5 min" in details and "radar PIAF · mm/h" in details
-    assert "Jusqu’à 2 h 15 · par quart d’heure" in details and "48 h · heure par heure" in details
+    assert "Jusqu’à 2 h · par quart d’heure" in details  # the end of its last step and "48 h · heure par heure" in details
     assert "Chances par 3 h" in details and "35 scénarios PE-AROME" in details
     assert "Pluie ≥ 1 mm" in details and "Rafales ≥ 56" in details and "Orage" in details
     assert "Neige ≥ 1 mm" not in details and "Rafales ≥ 93" not in details  # none of the windows has some
@@ -311,12 +316,13 @@ def test_details_add_the_rows_of_snow_and_of_strong_gusts_when_there_are_some() 
 
 
 def test_a_dry_half_hour_between_two_rains_is_part_of_the_rain() -> None:
-    """Biarritz at its read, the nowcast from its 5-minute boundary: PIAF, then AROME-PI by quarter hour."""
+    """Biarritz at its read, the nowcast from its 5-minute boundary: PIAF, then AROME-PI by quarter hour (each step ending at its
+    `time_utc`)."""
     point = copy.deepcopy(BIARRITZ)
     point["rain_nowcast"]["start_utc"] = BIARRITZ_READ - BIARRITZ_READ % 300
     details = text(render(point, now=BIARRITZ_READ)["details"])
-    assert "Sec → 14 h 50" in details and "Pluie faible → 16 h" in details and "Accalmie → 17 h 30" in details
-    assert "Pluie → 18 h 45" in details and "Pluie → 17 h 45" not in details  # 17:45 to 18:15 dry: one rain
+    assert "Sec → 14 h 50" in details and "Pluie faible → 15 h 45" in details and "Accalmie → 17 h 15" in details
+    assert "Pluie → 18 h 30" in details and "Pluie → 17 h 30" not in details  # 17:30 to 18:00 dry: one rain
     assert "maint." in details and "14 h 50" in details  # the first rain of the hour is labelled
 
 
@@ -431,19 +437,20 @@ def test_light_amounts_make_a_light_rain() -> None:
 
 
 def test_a_dry_hour_before_a_rain_of_arome_pi_says_when_it_comes_and_how_much() -> None:
-    """Angoulême in the evening: no rain in the hour; AROME-PI rains at its 5th and 6th quarter hours (22:30 to 23:00)."""
+    """Angoulême in the evening: no rain in the hour; AROME-PI rains at its 5th and 6th quarter hours (22:15 to 22:45,
+    each ending at its time), said from the end of the dry hour (22:20)."""
     home = render(with_amounts(ANGOULEME, {4: 0.5, 5: 0.3}))["home"]
-    assert "Pluie à 22 h 30" in text(home) and "0,8 mm jusqu’à 23 h" in text(home)
+    assert "Pluie à 22 h 20" in text(home) and "0,8 mm jusqu’à 22 h 45" in text(home)
     assert "Pas de pluie dans l’heure" not in text(home) and "Prochaine pluie" not in text(home)
     tile = home[home.index('class="bars"'):home.index('</span>', home.index('class="bars"'))]
     assert tile.count("<i ") == 19  # a bar per quarter hour of AROME-PI, up to its six hours
     english = text(render(with_amounts(ANGOULEME, {4: 0.5, 5: 0.3}), lang="en")["home"])
-    assert "Rain at 22:30" in english and "0.8 mm until 23:00" in english
+    assert "Rain at 22:20" in english and "0.8 mm until 22:45" in english
 
 
 def test_a_snow_of_arome_pi_is_said_as_snow() -> None:
     point = with_amounts(ANGOULEME, {4: 0.5, 5: 0.3}, "snow")
-    assert "Neige à 22 h 30" in text(render(point)["home"])
+    assert "Neige à 22 h 20" in text(render(point)["home"])
 
 
 def test_a_rain_within_the_hour_adds_the_amount_of_arome_pi() -> None:

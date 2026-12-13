@@ -2748,7 +2748,7 @@ function hoursSky(c, w, cut = 0) {
   }
   if (falls[0].s || falls[1].s) svg += fallMask(`${id}fm`, wa, H, [smooth(pts)], clear);
   // Under the sky: the band of the wind (the first case: now's wind and the strongest gust of its quarter hours).
-  const st = c.point?.short_term, qg = (Array.isArray(st?.steps) ? st.steps : []).filter((q) => num(q.time_utc) && q.time_utc >= h0 && q.time_utc < h0 + 3600 && num(q.wind_gust_kmh)).map((q) => q.wind_gust_kmh);
+  const st = c.point?.short_term, qg = (Array.isArray(st?.steps) ? st.steps : []).filter((q) => num(q.time_utc) && q.time_utc > h0 && q.time_utc <= h0 + 3600 && num(q.wind_gust_kmh)).map((q) => q.wind_gust_kmh);
   const gust0 = qg.length ? Math.max(...qg) : num(cur?.gust_kmh) ? cur.gust_kmh : list[0].gust;
   const wind = skyWind(c, list.map((x, i) => (i ? { v: x.wind, g: x.gust, deg: x.deg } : { v: num(cur?.wind_kmh) ? cur.wind_kmh : x.wind, g: gust0, deg: num(cur?.wind_deg) ? cur.wind_deg : x.deg, first: true })), left, width, yWind, mid);
   svg += wind.svg;
@@ -3135,7 +3135,7 @@ function wmoPrecip(code) {
 // The kind of precipitation at a time: AROME-PI's step there, else the hour of the answer, else the weather now.
 function kindAt(c, ts) {
   const st = c.point?.short_term, m = (st?.interval_minutes || 15) * 60;
-  const s = (Array.isArray(st?.steps) ? st.steps : []).find((x) => num(x.time_utc) && x.time_utc <= ts && ts < x.time_utc + m && typeof x.precipitation === 'string' && x.precipitation !== 'none');
+  const s = (Array.isArray(st?.steps) ? st.steps : []).find((x) => num(x.time_utc) && x.time_utc - m <= ts && ts < x.time_utc && typeof x.precipitation === 'string' && x.precipitation !== 'none');
   if (s) return s.precipitation;
   const h = currentHours(c).find((x) => x.time_utc <= ts && ts < x.time_utc + 3600);
   return wmoPrecip(h ? h.weather_code : c.point?.current?.weather_code);
@@ -3149,7 +3149,7 @@ function rainSlots(c) {
   for (const b of nowcastBars(c)) push(b.at, b.at + b.minutes * 60, b.r > 0, null, b.r);
   const st = c.point?.short_term, m = (st?.interval_minutes || 15) * 60;
   for (const s of Array.isArray(st?.steps) ? st.steps : []) {
-    if (num(s.time_utc) && typeof s.precipitation === 'string') push(s.time_utc, s.time_utc + m, s.precipitation !== 'none', s.precipitation === 'none' ? null : s.precipitation, num(s.rain_mm) ? s.rain_mm * 3600 / m : null);
+    if (num(s.time_utc) && typeof s.precipitation === 'string') push(s.time_utc - m, s.time_utc, s.precipitation !== 'none', s.precipitation === 'none' ? null : s.precipitation, num(s.rain_mm) ? s.rain_mm * 3600 / m : null);
   }
   for (const h of currentHours(c)) if (num(h.precipitation_mm)) push(h.time_utc, h.time_utc + 3600, h.precipitation_mm >= 0.1, wmoPrecip(h.weather_code), h.precipitation_mm);
   return out;
@@ -3178,18 +3178,19 @@ function nextRain(c, after) {
   return last && last.to > after ? c.t('dry_until', dayAndHour(c, last.to)) : '';
 }
 // The first rain of AROME-PI's quarter hours that goes on after `after`, with its amount: {from, to, mm, kind, steps, m}; null
-// when the answer gives no amounts (an API from before them) or AROME-PI sees no rain in its six hours.
+// when the answer gives no amounts (an API from before them) or AROME-PI sees no rain in its six hours. A step ends at its
+// `time_utc` (the API's, the gateway's: the end of its 15 minutes).
 function nextShower(c, after) {
   const st = c.point?.short_term, m = (st?.interval_minutes || 15) * 60;
-  const steps = (Array.isArray(st?.steps) ? st.steps : []).filter((x) => num(x.time_utc) && x.time_utc + m > c.now);
+  const steps = (Array.isArray(st?.steps) ? st.steps : []).filter((x) => num(x.time_utc) && x.time_utc > c.now);
   if (!steps.some((x) => num(x.rain_mm))) return null;
   const wet = (x) => (typeof x.precipitation === 'string' && x.precipitation !== 'none') || (num(x.rain_mm) && x.rain_mm >= 0.05);
-  const i0 = steps.findIndex((x) => x.time_utc + m > after && wet(x));
+  const i0 = steps.findIndex((x) => x.time_utc > after && wet(x));
   if (i0 < 0) return null;
   let i1 = i0, mm = 0;
   for (; i1 < steps.length && wet(steps[i1]); i1++) mm += num(steps[i1].rain_mm) ? steps[i1].rain_mm : 0;
   const kind = steps[i0].precipitation && steps[i0].precipitation !== 'none' ? steps[i0].precipitation : 'rain';
-  return { from: Math.max(steps[i0].time_utc, c.now), to: steps[i1 - 1].time_utc + m, mm, kind, steps, m };
+  return { from: Math.max(steps[i0].time_utc - m, after, c.now), to: steps[i1 - 1].time_utc, mm, kind, steps, m };  // not before `after` (the nowcast's hour, the finer)
 }
 const mmText = (c, v) => `${c.fmt(v, v < 10 ? 1 : 0)}&nbsp;mm`;
 // The lightning that AROME forecasts around the place (`storms` of the answer, France only, ADR 0055): the hours not past, each
@@ -3247,7 +3248,7 @@ function rainTile(c, w) {
     if (sh) {
       head = c.t(SNOWY.includes(sh.kind) ? 'snow_at' : 'rain_at', dayAndHour(c, sh.from));
       sub = sh.mm >= 0.05 ? c.t('amount_until', { mm: mmText(c, sh.mm), ...dayAndHour(c, sh.to) }) : '';
-      bars = sh.steps.map((x) => ({ r: num(x.rain_mm) ? (x.rain_mm * 3600) / sh.m : 0, at: x.time_utc, known: true, minutes: sh.m / 60 }));
+      bars = sh.steps.map((x) => ({ r: num(x.rain_mm) ? (x.rain_mm * 3600) / sh.m : 0, at: x.time_utc - sh.m, known: true, minutes: sh.m / 60 }));
     } else sub = nextRain(c, half ? hourEnd : c.now + 3600);
   }
   const marks = bars.length && bars[0].known ? [...new Set([0, Math.floor((bars.length - 1) / 2), bars.length - 1])] : [];
@@ -3312,21 +3313,22 @@ function minutesBlock(c, w) {
   return `<div class="bloc">${s}</div>`;
 }
 // Until the evening by quarter hour (AROME-PI): the gusts as a curve with their peak, the rain (a bar per quarter hour and the
-// amount of each rain when the answer gives the amounts, else its periods), hail and visibility.
+// amount of each rain when the answer gives the amounts, else its periods), hail and visibility. A step ends at its `time_utc`:
+// its column says its start, the title the end of the last.
 function quarterBlock(c, w) {
   const st = c.point?.short_term, m = (st?.interval_minutes || 15) * 60;
-  const steps = (Array.isArray(st?.steps) ? st.steps : []).filter((s) => num(s.time_utc) && s.time_utc + m > c.now).slice(0, 20);
+  const steps = (Array.isArray(st?.steps) ? st.steps : []).filter((s) => num(s.time_utc) && s.time_utc > c.now).slice(0, 20);
   if (steps.length < 2) return '';
   const P = c.P, n = steps.length, cw = w / n, colon = colonOf(c), amounts = steps.some((x) => num(x.rain_mm));
   const gy = amounts ? 42 : 46, gh = amounts ? 34 : 36;  // with the amounts the curve leaves them room under it
   const said = (level) => level && (level !== 'none' || w >= 420);
   const right = [said(st.hail?.level) ? `${c.t('hail').toLowerCase()}${colon}${c.t(`hail_${st.hail.level}`)}` : '', said(st.visibility?.level) ? `${c.t('visibility').toLowerCase()}${colon}${c.t(`vis_${st.visibility.level}`)}` : ''].filter(Boolean).join(' · ');
-  let s = section(c.t('quarter_until', { t: c.hm(steps[n - 1].time_utc + m) }), right) + `<div class="cols" style="width:${r1(w)}px;height:92px">`;
+  let s = section(c.t('quarter_until', { t: c.hm(steps[n - 1].time_utc) }), right) + `<div class="cols" style="width:${r1(w)}px;height:92px">`;
   const g = steps.map((x) => (num(x.wind_gust_kmh) ? x.wind_gust_kmh : null)), gv = g.filter(num);
   if (gv.length >= 2) {
     const lo = Math.max(0, Math.floor((Math.min(...gv) - 5) / 10) * 10), hi = Math.max(lo + 30, Math.ceil((Math.max(...gv) + 5) / 10) * 10);
     const Y = (v) => gy - ((v - lo) / (hi - lo)) * gh;
-    const pts = g.map((v, i) => (num(v) ? { x: cw * (i + 0.5), y: Y(v), v, ts: steps[i].time_utc } : null)).filter(Boolean);
+    const pts = g.map((v, i) => (num(v) ? { x: cw * (i + 0.5), y: Y(v), v, ts: steps[i].time_utc - m } : null)).filter(Boolean);
     const d = smooth(pts), best = pts.reduce((a, b) => (b.v > a.v ? b : a)), hot = gustColour(P, best.v) || P.texte;
     s += `<span class="lb2" style="${best.x > w / 2 ? 'left:0' : 'right:0'};top:0">${c.t('gusts_unit')}</span>` +
       `<svg class="ov" style="top:0" width="${r1(w)}" height="${gy + 2}" viewBox="0 0 ${r1(w)} ${gy + 2}" aria-hidden="true">` +
@@ -3365,8 +3367,8 @@ function quarterBlock(c, w) {
     }).join('');
   }
   const marks = [];
-  steps.forEach((x, i) => { if ((i === 0 || c.local(x.time_utc).getUTCMinutes() === 0) && (!marks.length || i - marks[marks.length - 1] >= 3)) marks.push(i); });
-  s += marks.map((i) => `<span class="lb2 tk" style="left:${r1(clamp(cw * (i + 0.5) - 22, 0, w - 44))}px;top:76px;width:44px">${c.hm(steps[i].time_utc)}</span>`).join('');
+  steps.forEach((x, i) => { if ((i === 0 || c.local(x.time_utc - m).getUTCMinutes() === 0) && (!marks.length || i - marks[marks.length - 1] >= 3)) marks.push(i); });
+  s += marks.map((i) => `<span class="lb2 tk" style="left:${r1(clamp(cw * (i + 0.5) - 22, 0, w - 44))}px;top:76px;width:44px">${c.hm(steps[i].time_utc - m)}</span>`).join('');
   return `<div class="bloc">${s}</div></div>`;
 }
 // The next 48 hours hour by hour: a column per hour tinted by its sun, the days apart, the rain, its chance when the forecast

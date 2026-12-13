@@ -111,11 +111,11 @@ def test_the_hours_write_no_amount_of_rain_the_days_write_theirs_and_no_chance()
 
 def test_the_hours_draw_a_column_per_quarter_hour_then_per_hour_in_the_colours_of_the_radar() -> None:
     """Made up: the nowcast rains 2 mm/h from 20:20 to 20:30 UTC (its quarter hour, 20:15), AROME-PI 0.25 mm in its quarter hour
-    of 21:30, the hours 4 mm at 06:00 the next day and 20 mm 40 hours on, beyond the 24 hours in view; dry elsewhere."""
+    of 21:30 (the step that ends at 21:45), the hours 4 mm at 06:00 the next day and 20 mm 40 hours on, beyond the 24 hours in view; dry elsewhere."""
     point = dry(ANGOULEME)
     point["rain_nowcast"]["rate_5m_mm_h"] = [2.0, 2.0] + [0.0] * 10
     for step in point["short_term"]["steps"]:
-        if step["time_utc"] == HOUR + 90 * 60:
+        if step["time_utc"] == HOUR + 105 * 60:
             step.update(precipitation="rain", rain_mm=0.25)
     for h in point["hourly"]:
         if h["time_utc"] in (HOUR + 10 * 3600, HOUR + 40 * 3600):
@@ -222,4 +222,4 @@ def test_the_home_page_has_no_strip_of_quarter_hours_and_details_keep_theirs() -
         step.update(precipitation="rain", rain_mm=0.3)
     out = render(point)
     assert 'class="q6"' not in out["home"] and "par quart d’heure" not in text(out["home"])
-    assert "Jusqu’à 2 h 15 · par quart d’heure" in text(out["details"])
+    assert "Jusqu’à 2 h · par quart d’heure" in text(out["details"])

@@ -91,7 +91,7 @@ def test_the_first_case_gives_the_hour_under_way_at_the_finest_step_of_the_answe
     rates = point["rain_nowcast"]["rate_5m_mm_h"]
     rates[2] = rates[3] = rates[4] = 3.6  # made up: 0.3 mm in each of 07:25, 07:30 and 07:35 UTC
     point["sky_hourly"]["shortwave_wm2"][0] = 40  # made up
-    quarters = [q["wind_gust_kmh"] for q in point["short_term"]["steps"] if HOUR <= q["time_utc"] < HOUR + 3600]
+    quarters = [q["wind_gust_kmh"] for q in point["short_term"]["steps"] if HOUR < q["time_utc"] <= HOUR + 3600]  # end times
     hours = strip(home(point), "h")
     first = text(hours.split('class="gr"')[0])  # the labels drawn on the strip, before its rows
     assert "11,2°" in first  # current.temp_c, where the other hours are whole degrees
