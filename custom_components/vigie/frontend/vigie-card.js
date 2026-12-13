@@ -1511,6 +1511,11 @@ const column = (c, left, width, height, bg, ring, radius, gap = 1) => `<div clas
 const cells = (n, top, list, style = '') => `<div class="gr" style="top:${top}px;grid-template-columns:repeat(${n},minmax(0,1fr));${style}">${list.join('')}</div>`;
 const section = (left, right = '') => `<div class="st"><b>${left}</b>${right ? `<span>${right}</span>` : ''}</div>`;
 const uid = () => `v${Math.random().toString(36).slice(2, 8)}`;
+// The stops of a gradient from a list of [offset %, the paint of the stop], in the order of their offsets; a stop between two of the
+// same paint is left out: the gradient is that paint all the way between them, so it is drawn the same with fewer elements (the sky
+// of a night or of a sunny day, the arc of the moon by day, a run of rain of one class: half the stops of the drawn sky).
+const leanStops = (list) => list.filter(([, paint], i) => i === 0 || i === list.length - 1 || paint !== list[i - 1][1] || paint !== list[i + 1][1])
+  .map(([at, paint]) => `<stop offset="${at}%" ${paint}/>`).join('');
 const sum = (l) => l.reduce((a, b) => a + b, 0);
 const vals = (list, key) => list.map((x) => x[key]).filter(num);
 const gustColour = (P, v) => (v >= 80 ? P.orange : v >= 60 ? P.jaune : null);
@@ -1630,7 +1635,7 @@ function lightLine(P, pts, top, y0, hb, wa, id, peaks = []) {
   const xy = pts.map((p) => ({ x: p.x, y: y0 + hb - clamp(p.v / top, 0, 1.08) * hb }));
   const gold = P.lueurSoleil;
   return `<defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" x2="${r1(wa)}" y1="0" y2="0">` +
-    pts.map((p) => `<stop offset="${r1(clamp(p.x / wa, 0, 1) * 100)}%" stop-color="${mix(P.t4, gold, clamp(p.v / top, 0, 1) ** 0.7)}"/>`).join('') + '</linearGradient></defs>' +
+    leanStops(pts.map((p) => [r1(clamp(p.x / wa, 0, 1) * 100), `stop-color="${mix(P.t4, gold, clamp(p.v / top, 0, 1) ** 0.7)}"`])) + '</linearGradient></defs>' +
     `<path class="lum" d="${smooth(xy)}" fill="none" stroke="url(#${id})" stroke-width="2.3" stroke-dasharray="0.1 4.2" stroke-linecap="round" opacity=".95"/>` +
     peaks.map((i) => `<circle cx="${r1(xy[i].x)}" cy="${r1(xy[i].y)}" r="2.8" fill="${gold}"/>`).join('');
 }
@@ -2422,7 +2427,7 @@ function moonPaint(c, M, o, v) {
     arcs += `<path d="M${r1(xOf(p.rise))} ${r1(base)} ${fill.replace(/^M/, 'L')} L${r1(xOf(p.set))} ${r1(base)}Z" fill="url(#${id}mp)" opacity=".9"/>`;
     // The arc brighter where the moon is seen, fainter under the clouds and by day.
     defs += `<linearGradient id="${id}mb${j}" gradientUnits="userSpaceOnUse" x1="${r1(xOf(p.rise))}" x2="${r1(xOf(p.set))}" y1="0" y2="0">` +
-      ts.map((t) => `<stop offset="${at(t)}%" stop-color="${MOON.line}" stop-opacity="${r1((0.4 + 0.6 * clamp(seen(p, t) / Math.max(p.lit, 0.01), 0, 1)) * 100) / 100}"/>`).join('') + '</linearGradient>';
+      leanStops(ts.map((t) => [at(t), `stop-color="${MOON.line}" stop-opacity="${r1((0.4 + 0.6 * clamp(seen(p, t) / Math.max(p.lit, 0.01), 0, 1)) * 100) / 100}"`])) + '</linearGradient>';
     arcs += `<path class="sk-moon" d="${smooth(ts.map((t) => ({ x: xOf(t), y: base - moonShape(p, t) * Hm })))}" fill="none" stroke="url(#${id}mb${j})" stroke-width="${r1(1.6 * u)}" stroke-linecap="round"/>`;
     for (const e of [p.rise, p.set]) dots += `<circle cx="${r1(xOf(e))}" cy="${r1(base)}" r="2.4" fill="${MOON.lit}" stroke="${SKY.halo}" stroke-width="1"/>`;
     const xt = xOf(p.top);
@@ -2441,7 +2446,7 @@ function skyPaint(c, M, o) {
   for (const d of M.days) for (const e of [d.rise, d.set]) if (e !== null) for (const k of [-2520, -1260, 0, 1260, 2520]) if (inView(e + k)) marks.push(e + k);
   marks.sort((a, b) => a - b);
   const tint = (t) => mix(SKY.night, mix(SKY.grey, SKY.blue, clamp(M.share(t), 0, 1)), M.dawn(t));
-  const stops = (f) => marks.map((t) => `<stop offset="${off(xOf(t))}%" ${f(t)}/>`).join('');
+  const stops = (f) => leanStops(marks.map((t) => [off(xOf(t)), f(t)]));
   const band = (y, h, fill, more = '') => `<rect x="${r1(X1)}" y="${r1(y)}" width="${r1(X2 - X1)}" height="${r1(Math.max(0, h))}" fill="${fill}"${more}/>`;
   let defs = `<linearGradient id="${id}bg" gradientUnits="userSpaceOnUse" x1="${r1(X1)}" x2="${r1(X2)}" y1="0" y2="0">${stops((t) => `stop-color="${tint(t)}"`)}</linearGradient>` +
     `<linearGradient id="${id}sh" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${SKY.shade}" stop-opacity=".4"/><stop offset=".62" stop-color="${SKY.shade}" stop-opacity="0"/><stop offset=".62" stop-color="${SKY.veil}" stop-opacity="0"/><stop offset="1" stop-color="${SKY.veil}" stop-opacity=".12"/></linearGradient>` +
@@ -2571,7 +2576,7 @@ function rainCurtain(list, xOf, base, full, id) {
     const pts = [{ x: xOf(a.from), y: base, r: a.r }, ...run.map((x) => ({ x: xOf((x.from + x.to) / 2), y: base - rainHeight(x.r, full), r: x.r })), { x: xOf(b.to), y: base, r: b.r }];
     const g = `${id}${k++}`, x0 = pts[0].x, x1 = pts[pts.length - 1].x, line = smooth(pts), top = Math.min(...pts.map((p) => p.y));
     defs += `<linearGradient id="${g}" gradientUnits="userSpaceOnUse" x1="${r1(x0)}" x2="${r1(x1)}" y1="0" y2="0">` +
-      pts.map((p) => `<stop offset="${r1(clamp((p.x - x0) / Math.max(1, x1 - x0), 0, 1) * 100)}%" stop-color="${skyRainColour(p.r)}"/>`).join('') + '</linearGradient>' +
+      leanStops(pts.map((p) => [r1(clamp((p.x - x0) / Math.max(1, x1 - x0), 0, 1) * 100), `stop-color="${skyRainColour(p.r)}"`])) + '</linearGradient>' +
       `<linearGradient id="${g}f" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${r1(top)}" y2="${r1(base)}"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity=".35"/></linearGradient>` +
       `<mask id="${g}m" maskUnits="userSpaceOnUse" x="${r1(x0 - 2)}" y="${r1(top - 2)}" width="${r1(x1 - x0 + 4)}" height="${r1(base - top + 4)}" style="mask-type:alpha"><rect x="${r1(x0 - 2)}" y="${r1(top - 2)}" width="${r1(x1 - x0 + 4)}" height="${r1(base - top + 4)}" fill="url(#${g}f)"/></mask>`;
     out += `<path d="${line} L${r1(x1)} ${r1(base)} L${r1(x0)} ${r1(base)}Z" fill="url(#${g})" mask="url(#${g}m)"/><path d="${line}" fill="none" stroke="url(#${g})" stroke-width="1.6" stroke-linejoin="round"/>`;
