@@ -144,6 +144,37 @@ def test_the_case_of_now_rains_over_the_minutes_of_the_nowcast_that_rain() -> No
     assert any(x <= 20 / 60 * w1 + 3 for x in again), (w1, again)
 
 
+AMOUNT = re.compile(r'<span class="lb2 sk-t" style="left:([\d.]+)px;width:60px;text-align:center;[^"]*">([\d,]+)&nbsp;mm</span>')
+SLICE = re.compile(r'<rect x="([\d.]+)" y="[\d.]+" width="([\d.]+)" height="3" rx="1" fill="#[0-9A-Fa-f]{6}" fill-opacity="0.95"/>')
+
+
+def test_every_hour_rains_slice_by_slice_with_its_amount_under_it() -> None:
+    """The owner, 2026-12-13: the showers of AROME-PI by quarter hour did not show in the hours ("beyond, we have them by 15
+    minutes"), then sketch B. Each case draws its drops over the quarter hours that rain only (a step of AROME-PI ends at its
+    `time_utc`), whatever the code of its hour; writes under it the amount of its slices; and a bar at the foot of the sky
+    marks the wet slices. Beyond AROME-PI's hours, the hour of `rain_hourly`."""
+    point = copy.deepcopy(LORIENT)
+    point["code_hourly"]["code"][3] = 61  # made up: rain in the code of 10:00 UTC, where AROME-PI is dry
+    for step in point["short_term"]["steps"]:
+        if step["time_utc"] in (HOUR + 9000, HOUR + 9900):  # made up: 0.4 then 0.2 mm from 09:15 to 09:45 UTC
+            step.update(precipitation="rain", rain_mm=0.4 if step["time_utc"] == HOUR + 9000 else 0.2)
+    point["rain_hourly"]["mm_per_step"][12] = 1.5  # made up: 1.5 mm at 19:00 UTC, beyond AROME-PI
+    hours = strip(home(point), "h")
+    grid = re.search(r"grid-template-columns:([\d.]+)px repeat\(\d+,([\d.]+)px\)", hours)
+    assert grid
+    w1, cw = map(float, grid.groups())
+    left = lambda i: w1 + cw * (i - 1)  # noqa: E731 - the left of the case of the hour i (0 the case of now)
+    drops = [float(x) for x in DROP_X.findall(hours)]
+    assert drops and all(left(2) + cw / 4 - 4 <= x <= left(2) + 3 * cw / 4 + 4 for x in drops if x < left(12)), (left(2), drops)
+    assert not [x for x in drops if left(3) <= x < left(4)]  # the code of 10:00 says rain, AROME-PI says dry
+    assert [x for x in drops if left(12) <= x < left(13)]  # 19:00, from rain_hourly
+    amounts = {round((float(x) + 30 - w1) // cw) + 1: v for x, v in AMOUNT.findall(hours)}
+    assert {k: v for k, v in amounts.items() if k <= 12} == {2: "0,6", 12: "1,5"}, amounts  # Lorient's own rain, the next day
+    slices = [(float(x), float(w)) for x, w in SLICE.findall(hours)]
+    assert any(abs(x - (left(2) + cw / 4)) < 2 and w < cw / 4 for x, w in slices), slices  # the quarter of 09:15
+    assert any(left(12) <= x and w > cw - 8 for x, w in slices)  # the hour of 19:00
+
+
 def test_the_hours_write_no_time_of_the_sun() -> None:
     """The sunrise and the sunset are a point at the foot of the arc, without their time (the owner, 2026-12-13: "do not write
     the times of the sun and the moon, it will look less crowded")."""
@@ -171,8 +202,10 @@ def test_the_curve_of_the_days_writes_the_high_and_the_low_of_each_day_in_its_co
 
 
 def test_what_falls_is_drawn_under_the_cloud_by_its_weather_code_and_its_rain() -> None:
-    """Drops for rain, flakes for snow, a bolt for a storm, from the code of each hour; a rain without a code is rain."""
+    """Drops for rain, flakes for snow, a bolt for a storm, from the code of each hour beyond the quarter hours of AROME-PI (none
+    here); a rain without a code is rain."""
     point = copy.deepcopy(LORIENT)
+    del point["short_term"]
     point["rain_hourly"]["mm_per_step"] = [0.0] * len(point["rain_hourly"]["mm_per_step"])  # made up: dry
     point["code_hourly"]["code"] = codes = [3] * len(point["code_hourly"]["code"])  # made up: covered
     dry = strip(home(point), "h")

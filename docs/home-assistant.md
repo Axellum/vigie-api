@@ -528,8 +528,8 @@ temperatures (with a bar of the day on the scale of all of them), the rain (its 
 the wind and the strong gusts. *Drawn sky* (`sky`) gives each hour and each day a case with a small header (the hour; the
 day), coloured from plain to gold by the sunshine (the light of the hour; the hours of sunshine of the day over its daylight), and the sky of the Meridien screen painted under it: night to day with the sunrise and the sunset, grey under the clouds and blue in the sun, the stars at night and
 the glow of the dawn and the dusk; the three layers of clouds packed at the top, as thick as they cover; under them what falls
-(drops, drizzle, snow, hail, a bolt, fog), from the weather code and the rain of each hour, over a veil of the rain (blue by
-day, darker at night); the temperatures written on the
+(drops, drizzle, snow, hail, a bolt, fog), the rain slice by slice and the rest from the weather code of each hour, over a
+veil of the rain (blue by day, darker at night); the temperatures written on the
 sky; at its foot, just over the wind, the arc of the sun from sunrise to sunset, filled with the light forecast (only where the
 answer gives it), and the rain in a veil under the line of the arc, as high as it falls hard (the same logarithmic steps as the
 columns of the other styles), in shades of blue up to 16 mm/h, then orange, and red from 32 mm/h. Beside it, the path of the
@@ -559,7 +559,10 @@ the 13 rows of the other pages. The visual editor offers all of them.
 **The rain under the clouds of the drawn sky** tells its amount: light (under 1 mm/h), moderate (under 4), heavy (under 16)
 and very heavy rain each have larger drops, closer together, in the colour of the legend (blues, orange from 16 mm/h, red from
 32), with a dark rim and a glint; at least the level of the weather code (a code of heavy rain draws heavy drops); the drizzle
-is fine pale dots. With `sky_animation: true` each drop leaves its row under the clouds and falls to the ground, slowly (slower
+is fine pale dots. The rain falls slice by slice at the finest step of the answer: by 5 minutes over the hour of the nowcast
+(the step of now as the radar measures it), then by quarter hour over the hours of AROME-PI (about five), then by hour; each
+case draws its drops over the minutes that rain only, whatever the code of its hour says, and writes under it the amount of its
+slices (the case of now in its details), and a thin bar at the foot of the sky marks each slice in the colour of its rain. With `sky_animation: true` each drop leaves its row under the clouds and falls to the ground, slowly (slower
 when it rains less), under the arcs of the sun and the moon and clear of the temperature curve, its figures and the times written
 on the sky; the lightning of a storm lights the cloud now and then; nothing moves when the system asks for less motion.
 
