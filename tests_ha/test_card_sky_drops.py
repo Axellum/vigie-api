@@ -1,6 +1,8 @@
 """The rain under the clouds of the sky style (sketch A, chosen by the owner on 2026-12-13: "more graphic, prettier, that tells
 the amount"; then "the animation slower, classy"): drops that grow, crowd and darken with the rain, in the colours of the legend,
-the drizzle in fine dots; and, as an option (`sky_animation`), drops that fall slowly and a bolt that lights the cloud.
+the drizzle in fine dots; and, as an option (`sky_animation`), drops that fall slowly and a bolt that lights the cloud. The
+same day ("and if the drops went down to the ground?", then "A" of drawing 13): still, the drops keep their row under the
+clouds; moving, each one falls from it to the ground, under the arcs of the sun and the moon, clear of the temperature curve.
 
 The home page is drawn by Node outside a browser (``card_render.cjs``) with the answer recorded at Lorient on 2026-12-11 at
 08:15 (UTC+1), its codes and its rain changed here and labelled as such.
@@ -24,6 +26,10 @@ pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is
 
 SOURCE = CARD_FILE.read_text(encoding="utf-8")
 DROP = re.compile(r'A([\d.]+) [\d.]+ 0 0 1 [^"]*" fill="(#[0-9A-Fa-f]{6})" stroke="#0B1426"')  # a drop: its radius, its colour
+# A falling drizzle dot: the length of its fall, its time, its centre; a drizzle dot; the line of the sun (the ground of the sky).
+FALL = re.compile(r'<g style="--d:([\d.]+)px;animation:vcfall ([\d.]+)s linear -?[\d.]+s infinite"><circle cx="[\d.]+" cy="([\d.]+)"')
+DOT = re.compile(r'<circle cx="([\d.]+)" cy="([\d.]+)" r="[\d.]+" fill="#BFE0FF"')
+BASE = re.compile(r'<rect x="-?[\d.]+" y="([\d.]+)" width="[\d.]+" height="1" fill="#fff" fill-opacity=".14"/>')
 
 
 def rainy(mm: float, code: int = 3) -> dict[str, Any]:
@@ -71,12 +77,31 @@ def test_the_drops_fall_and_the_bolt_lights_the_cloud_only_when_asked() -> None:
     assert "animation:" not in strip(still, "h") and "animation:" not in strip(still, "d")
     moving = home(point, {"sky_animation": True})
     hours = strip(moving, "h")
-    assert "animation:vcdrop 3.4s ease-in" in hours and "animation:vcdrop" in strip(moving, "d")
+    assert "animation:vcfall 3s linear" in hours and "animation:vcfall" in strip(moving, "d")
     assert "animation:vcflash 6s" in hours
     # Slow, and slower when it rains less (2 s for a very heavy rain); nothing moves for who asks the system for less motion.
-    assert "animation:vcdrop 2s ease-in" in strip(home(rainy(22.0), {"sky_animation": True}), "h")
-    assert "@media (prefers-reduced-motion:reduce)" in SOURCE and "@keyframes vcdrop{" in SOURCE
+    assert "animation:vcfall 1.9s linear" in strip(home(rainy(22.0), {"sky_animation": True}), "h")
+    assert '@media (prefers-reduced-motion:reduce){[style*="animation:vc"]{animation:none!important' in SOURCE
+    assert "@keyframes vcfall{" in SOURCE and "vcdrop" not in SOURCE
     assert "animation:" not in strip(home(point, {"sky_animation": "yes"}), "h")  # only true moves it
+
+
+def test_moving_the_drops_fall_from_their_row_to_the_ground_under_the_arcs() -> None:
+    """Still, the row as it was, over the arcs; moving, the same drops, each falling from its place to 3 px over the line of the
+    sun, drawn before the stroke of the sun's arc and through a mask that clears a lane along the curve of the temperatures."""
+    point = rainy(0.2, 53)  # made up: drizzle every hour (dots, their centre read plainly)
+    still, moving = home(point), home(point, {"sky_animation": True})
+    for key in ("h", "d"):
+        st, mv = strip(still, key), strip(moving, key)
+        assert "vcfall" not in st and not re.search(r'mask="url\(#[^"]+fm\)"|<mask id="[^"]+fm"', st)  # no mask of the falls
+        assert sorted(DOT.findall(st)) == sorted(DOT.findall(mv)) and DOT.findall(st), key  # the same places
+        base, falls = float(BASE.search(mv).group(1)), FALL.findall(mv)
+        assert len(falls) == len(DOT.findall(mv)), key  # every dot falls
+        for d, time, cy in falls:
+            assert time == "3.4" and abs(float(cy) + float(d) - (base - 3)) <= 0.15, (key, d, cy, base)
+        assert mv.index("animation:vcfall") < mv.index('su)"')  # under the arc of the sun
+        assert re.search(r'<mask id="[^"]+fm" maskUnits="userSpaceOnUse"', mv), key
+        assert 'fill="none" stroke="#000" stroke-width="13"' in mv and 'rx="4" fill="#000"' in mv, key  # the lane, the figures
 
 
 def test_the_editor_offers_the_animation_in_both_languages() -> None:

@@ -495,7 +495,7 @@ days_style: classic          # optional: the style of the days alone (else forec
 home_blocks: [now, sky_band, rain_hour, season, hours, days]   # optional: the blocks of the home page in France (all of them when left out)
 sky_rain: veil               # the rain of the drawn sky: veil (the default), ribbon or columns
 sky_wind: band               # the wind of the drawn sky: band (the default), pills or line
-sky_animation: false         # true: in the drawn sky, the drops fall slowly and the lightning lights the cloud
+sky_animation: false         # true: in the drawn sky, the drops fall slowly to the ground and the lightning lights the cloud
 icon_style: meridien         # the weather icons: meridien (the screen's, the default), line, duo or badge
 stations:                    # optional: the stations of the Mountain page, at most 6
   - name: Gourette           # the name shown
@@ -549,8 +549,9 @@ the 13 rows of the other pages. The visual editor offers all of them.
 **The rain under the clouds of the drawn sky** tells its amount: light (under 1 mm/h), moderate (under 4), heavy (under 16)
 and very heavy rain each have larger drops, closer together, in the colour of the legend (blues, orange from 16 mm/h, red from
 32), with a dark rim and a glint; at least the level of the weather code (a code of heavy rain draws heavy drops); the drizzle
-is fine pale dots. With `sky_animation: true` the drops fall, slowly (slower when it rains less), and the lightning of a storm
-lights the cloud now and then; nothing moves when the system asks for less motion.
+is fine pale dots. With `sky_animation: true` each drop leaves its row under the clouds and falls to the ground, slowly (slower
+when it rains less), under the arcs of the sun and the moon and clear of the temperature curve, its figures and the times written
+on the sky; the lightning of a storm lights the cloud now and then; nothing moves when the system asks for less motion.
 
 **The weather icons** are the icon set of the Vigie family ([ADR 0045](decisions/0045-home-assistant-card-weather-icons.md)), the drawings of the Meridien screen, in
 four styles: *Meridien*, the screen's own shapes; *Line*, an outline; *Duo*, the outline filled with its colour at a third;
