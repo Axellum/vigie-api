@@ -981,6 +981,22 @@ IMCCE, the contacts went from 1 to 16 s early to within 2 s ([the measure](measu
 The method and its check against NASA's path table of 2027-08-02 (0.2 s on the times, 0.12 km on the limits) and against astronomy-engine:
 [the measure](measurements/eclipse-2027-08-02.md).
 
+## The sky: the Moon over a point
+
+`moon` of `GET /v1/point` with `compact=false` (none in the compact answer). **No request**: the passes of the Moon over the place, from the
+day before to 15 days ahead, are computed by Vigie with `astronomy-engine` (MIT, as the Sun and the Moon of the aurora), at sea level,
+refraction included, in a thread (about 25 ms for 16 passes) and kept for the UTC day per place rounded to 0.01 degree (a few seconds on
+the times; the cache is in memory, 512 places). A pass is keyed by its transit (the meridian): its rise is searched backwards and its set
+forwards, each within 0.7 day, so that a pass that ends the next day is one pass and a day without a rise or without a set needs nothing
+special; a transit under the horizon is no pass, a Moon still up 0.7 day away has no rise or no set (`null`, far north or south). At the
+transit: its height, its lit fraction, whether it grows, and the side it is lit from as seen from the place (`bright_limb_deg`, degrees
+clockwise from the top of the disc: Meeus' position angle of the bright limb, ch. 48, turned by the parallactic angle, 0 or 180 degrees at
+the transit), so that a drawing shows it as it is seen, on the right for a waxing Moon in France, on the left in New Caledonia.
+
+Checked against Meeus' short series of the Moon (Astronomical Algorithms, ch. 47) over 2027 at five places (Biarritz, Lille,
+Pointe-à-Pitre, Saint-Denis of Réunion, Nouméa; 353 passes each): rise and set within 0.7 minute, height at the transit within 0.1 degree,
+lit fraction within 0.1 point (`tests/test_moon.py` keeps one pass of each and the days without a rise or a set).
+
 ## Travel advice
 
 The travel advice of five foreign ministries (`app/collectors/travel.py`; licences and credits in [`SOURCES.md`](../SOURCES.md), "Travel

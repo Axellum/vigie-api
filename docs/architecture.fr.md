@@ -242,7 +242,8 @@ Le nombre d'appels aux fournisseurs ne doit pas croître avec le nombre de clien
   température (`with_temp_hours`, lue par `temp_hourly_of` dans `temp_hourly`) et leur code météo (`with_code_hours`, lu par `code_hourly_of` dans `code_hourly`).
   Là où Open-Meteo prend le relais des modèles, et là où il passe d'un run d'ECMWF IFS à un run plus ancien (les runs de 06 et 18 UTC
   s'arrêtent à +144 h), `temp_hourly_of` étale la marche entre les deux prévisions sur les six heures après le raccord et le note
-  dans `seams_utc`.
+  dans `seams_utc`. Les passages de la lune au-dessus du lieu (`moon`) sont calculés, pas demandés : `app/services/moon.py`, avec
+  astronomy-engine, dans un fil, gardés pour la journée.
 - **Un budget d'appels par source.** Chaque requête passe par `BaseCollector._get`, qui la compte
   (et son poids) sur une fenêtre glissante de 24 heures. Un fournisseur qui a un quota publié (Open-Meteo,
   MET Norway, RainViewer ; `app/collectors/budget.py`) ne reçoit jamais une requête qui le dépasserait :

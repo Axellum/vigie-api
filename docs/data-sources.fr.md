@@ -905,6 +905,23 @@ et les éléments de Bessel des 224 éclipses solaires de 2001 à 2100 sont four
 La méthode et sa vérification contre la table de trajectoire de la NASA du 02/08/2027 (0,2 s sur les heures, 0,12 km sur les limites) et contre astronomy-engine :
 [la mesure](measurements/eclipse-2027-08-02.md) (en anglais).
 
+## Le ciel : la lune d'un point
+
+`moon` de `GET /v1/point` avec `compact=false` (absent de la réponse compacte). **Aucune requête** : les passages de la lune au-dessus du
+lieu, de la veille à 15 jours, sont calculés par Vigie avec `astronomy-engine` (MIT, comme le soleil et la lune des aurores), au niveau de
+la mer, réfraction comprise, dans un fil (environ 25 ms pour 16 passages), et gardés pour le jour UTC par lieu arrondi à 0,01 degré
+(quelques secondes sur les heures ; cache en mémoire, 512 lieux). Un passage est repéré par son passage au méridien : son lever est cherché
+en arrière et son coucher en avant, chacun à 0,7 jour au plus, de sorte qu'un passage qui finit le lendemain reste un seul passage et
+qu'un jour sans lever ou sans coucher ne demande rien de particulier ; un passage au méridien sous l'horizon n'est pas un passage, une lune
+encore levée à 0,7 jour n'a pas de lever ou pas de coucher (`null`, grand nord ou grand sud). Au méridien : sa hauteur, sa part éclairée,
+si elle croît, et le côté d'où elle est éclairée vue du lieu (`bright_limb_deg`, en degrés dans le sens des aiguilles d'une montre depuis
+le haut du disque : l'angle de position du limbe éclairé de Meeus, ch. 48, tourné de l'angle parallactique, 0 ou 180 degrés au méridien),
+pour qu'un dessin la montre comme on la voit : à droite pour une lune croissante en France, à gauche en Nouvelle-Calédonie.
+
+Vérifié contre la série courte de la lune de Meeus (Astronomical Algorithms, ch. 47) sur 2027 en cinq lieux (Biarritz, Lille,
+Pointe-à-Pitre, Saint-Denis de La Réunion, Nouméa ; 353 passages chacun) : lever et coucher à moins de 0,7 minute, hauteur au méridien à
+0,1 degré, part éclairée à 0,1 point (`tests/test_moon.py` garde un passage de chaque et les jours sans lever ou sans coucher).
+
 ## Conseils aux voyageurs
 
 Les conseils aux voyageurs de cinq ministères étrangers (`app/collectors/travel.py` ; licences et crédits dans [`SOURCES.md`](../SOURCES.md) (en anglais), « Travel

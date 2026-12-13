@@ -279,6 +279,7 @@ from app.services.geodesy import (
 )
 from app.services.geoindex import CountryIndex, GeometryIndex, default_countries, default_geometries
 from app.services.health import HealthService
+from app.services.moon import moon_sky
 from app.services.places import FaultIndex, NearPlacesService, PlaceSettings
 from app.services.provider_history import ProviderHistory
 from app.services.storage_wal import DEFAULT_WATCHLIST_SEED, SQLiteWALStorage
@@ -2506,8 +2507,11 @@ class AggregatorService:
         sky_hourly = None
         temp_hourly = None
         code_hourly = None
+        moon = None
         if not compact:
             now_wall = int(clock.wall())
+            # The Moon is computed, not asked to a provider: in a thread (about 25 ms for a place not seen today), kept for the day.
+            moon = await clock.run_blocking(moon_sky, lat, lon, now_wall)
             if weather_bundle and weather_bundle.get("hourly_all"):
                 hourly_points, pressure_history = split_hourly_series(
                     list(weather_bundle["hourly_all"]), reference_utc=now_wall
@@ -2567,6 +2571,7 @@ class AggregatorService:
             sky_hourly=sky_hourly,
             temp_hourly=temp_hourly,
             code_hourly=code_hourly,
+            moon=moon,
             marine=marine_conditions,
             flood_risk=flood_status,
             air_quality=aqi_status,
