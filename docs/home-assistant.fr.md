@@ -528,7 +528,11 @@ haut, aussi épaisses qu'elles couvrent ; sous elles ce qui tombe (gouttes, brui
 le code du temps et la pluie de chaque heure, sur un voile de la pluie (bleu le jour, plus sombre la nuit) ; les températures écrites sur le ciel ; à son pied, juste au-dessus du vent, l'arc du soleil du lever
 au coucher, rempli de la lumière prévue (seulement là où la réponse la donne), et la pluie en voile sous le trait de l'arc, d'autant plus
 haut qu'elle tombe fort (les mêmes paliers logarithmiques que les colonnes des autres styles), en nuances de bleu jusqu'à
-16 mm/h, puis orange, et rouge dès 32 mm/h. Sous le ciel, le vent est une bande teintée par sa force (ardoise jusqu'à 30 km/h,
+16 mm/h, puis orange, et rouge dès 32 mm/h. À côté, le trajet de la lune de son lever à son coucher, un peu plus bas, son
+sommet à son passage au méridien, rempli de points argentés selon le clair de lune à attendre (sa part éclairée, moins les nuages
+moyens et bas, la nuit seulement), le disque au sommet dans sa phase et éclairé du côté vu du lieu, et au-dessus des heures
+l'heure de son lever et de son coucher (☾↑, ☾↓), d'après les passages que calcule l'instance (`moon` de la réponse : une
+instance qui ne les donne pas ne dessine pas de lune). Sous le ciel, le vent est une bande teintée par sa force (ardoise jusqu'à 30 km/h,
 puis ocre, orange, rouge dès 60 km/h ; une forte rafale compte pour 60 % de sa vitesse), avec sa provenance, sa vitesse et,
 5 km/h ou plus au-dessus, sa rafale (« 11–21 »).
 Les jours commencent demain (les heures ont aujourd'hui), avec un jour de moins en vue que dans les autres styles, pour des
