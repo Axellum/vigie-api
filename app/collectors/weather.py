@@ -45,6 +45,7 @@ from app.collectors.base import (
     optional_float,
     response_lifetime_s,
 )
+from app.collectors.day_winds import summarise_days
 from app.collectors.grid import (
     DEFAULT_FORECAST_GRID_DEG,
     coord_str,
@@ -1080,9 +1081,17 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
                 continue
             points.append(point)
 
+        # The wind of each local day, from these hours (``wind_days``): worked out before the cache cuts the hours to 72, so that the
+        # days up to the 14th have a direction and a gust without a variable or a request more. The day of an hour is the date of its
+        # local time as the source wrote it (exact over a change of time), read where it is a date.
+        local_date = {epoch: str(stamp)[:10] for stamp, epoch in zip(times, epochs, strict=True) if epoch is not None}
+        wind_days = summarise_days(
+            (local_date[p.time_utc], p.wind_kmh, p.wind_gust_kmh, p.wind_deg) for p in points if offset is not None
+        )
         return {
             "utc_offset_s": None if offset is None else int(offset),
             "hourly_all": points,
+            "wind_days": wind_days,
         }
 
 

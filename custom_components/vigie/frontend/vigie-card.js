@@ -1846,9 +1846,11 @@ function dayFacts(c, list) {
     const start = Date.parse(`${d.date}T00:00:00Z`) / 1000 - c.offset, need = Math.round((start + 86400 - Math.max(start, c.now - (c.now % 3600))) / 3600);
     const whole = need > 0 && hrs.length >= need - 1; // an hour of slack for the change of time
     // Today the gust is the one of the hours still to come, sometimes below the wind of the whole day: then none (not "33/24").
-    const gusts = vals(hrs, 'wind_gust_kmh'), gust = whole && gusts.length ? Math.max(...gusts) : null;
+    // Where the hours do not cover the day (from the fourth day on), the day's own direction and strongest gust (`wind_deg`,
+    // `gust_max` of the answer, worked out by the API from its 14 days of hours): the same rule, no gust that is not above the wind.
+    const gusts = vals(hrs, 'wind_gust_kmh'), gust = whole ? (gusts.length ? Math.max(...gusts) : null) : (num(d.gust_max) ? d.gust_max : null);
     const light = num(d.sunshine_h) ? daylightHours(c, d.date) : null, share = light > 0 ? clamp(d.sunshine_h / light, 0, 1) : null;
-    return { sun: share ?? sunOfHours(hrs.filter((h) => h.is_day === true)) ?? sunOfCode(d.code), gust: num(gust) && !(num(d.wind_max) && gust <= d.wind_max) ? gust : null, deg: whole ? windFrom(hrs) : null };
+    return { sun: share ?? sunOfHours(hrs.filter((h) => h.is_day === true)) ?? sunOfCode(d.code), gust: num(gust) && !(num(d.wind_max) && gust <= d.wind_max) ? gust : null, deg: whole ? windFrom(hrs) : (num(d.wind_deg) ? d.wind_deg : null) };
   });
 }
 function daysBlock(c, w, nMax, cut = 0, rest = 0) {

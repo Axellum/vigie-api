@@ -69,6 +69,7 @@ from app.collectors.base import BaseCollector, CollectorUnavailableError
 from app.collectors.budget import share_budgets
 from app.collectors.candhis import CandhisCollector, candhis_key_from_env
 from app.collectors.coops_tides import CoopsTidesCollector
+from app.collectors.day_winds import with_day_winds
 from app.collectors.disasters import GDACSCollector, NOAANWSCollector
 from app.collectors.dwd import DWDCollector
 from app.collectors.eccc import ECCCCollector
@@ -136,6 +137,9 @@ from app.collectors.meteofrance_weather import (
     with_rain_hours,
     with_sky_hours,
     with_temp_hours,
+)
+from app.collectors.meteofrance_weather import (
+    with_day_winds as with_france_day_winds,
 )
 from app.collectors.meteofrance_wind_field import MeteoFranceWindFieldCollector, wind_field_key_from_env
 from app.collectors.metservice import MetServiceCollector, metservice_enabled_from_env
@@ -279,6 +283,7 @@ from app.services.geodesy import (
 )
 from app.services.geoindex import CountryIndex, GeometryIndex, default_countries, default_geometries
 from app.services.health import HealthService
+from app.services.moon import moon_sky
 from app.services.places import FaultIndex, NearPlacesService, PlaceSettings
 from app.services.provider_history import ProviderHistory
 from app.services.storage_wal import DEFAULT_WATCHLIST_SEED, SQLiteWALStorage
@@ -1530,6 +1535,7 @@ class AggregatorService:
             uv = None
         bundle = merge_france_bundle(france, public_daily, uv, lat, lon, clock.wall())
         hourly_part = public_hourly if isinstance(public_hourly, dict) else None
+        bundle = with_france_day_winds(bundle, hourly_part)
         return with_medium_hours(
             with_code_hours(
                 with_temp_hours(
@@ -1621,6 +1627,7 @@ class AggregatorService:
                     "temp_hours": hourly_res.get("temp_hours") or [],
                     "code_hours": hourly_res.get("code_hours") or [],
                     "medium_hours": hourly_res.get("medium_hours") or [],
+                    "daily_10d": with_day_winds(bundle.get("daily_10d") or [], hourly_res.get("wind_days") or []),
                 }
             if not bundle.get("stale"):
                 self.last_weather_fallback_used = False
@@ -2506,8 +2513,11 @@ class AggregatorService:
         sky_hourly = None
         temp_hourly = None
         code_hourly = None
+        moon = None
         if not compact:
             now_wall = int(clock.wall())
+            # The Moon is computed, not asked to a provider: in a thread (about 25 ms for a place not seen today), kept for the day.
+            moon = await clock.run_blocking(moon_sky, lat, lon, now_wall)
             if weather_bundle and weather_bundle.get("hourly_all"):
                 hourly_points, pressure_history = split_hourly_series(
                     list(weather_bundle["hourly_all"]), reference_utc=now_wall
@@ -2567,6 +2577,7 @@ class AggregatorService:
             sky_hourly=sky_hourly,
             temp_hourly=temp_hourly,
             code_hourly=code_hourly,
+            moon=moon,
             marine=marine_conditions,
             flood_risk=flood_status,
             air_quality=aqi_status,

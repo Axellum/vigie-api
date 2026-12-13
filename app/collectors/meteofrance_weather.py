@@ -37,6 +37,8 @@ import httpx
 
 from app.attribution import OPEN_METEO_WEATHER, credit_text, merge_credits
 from app.collectors.base import SELF_HOSTED_CONNECTION, BaseCollector
+from app.collectors.day_winds import dates_with_winds, winds_of_points
+from app.collectors.day_winds import with_day_winds as set_day_winds
 from app.collectors.grid import DEFAULT_FORECAST_GRID_DEG, coord_str, elevation_key, snap_to_grid
 from app.collectors.meteo_gateway import in_piaf_box
 from app.collectors.meteofrance_uv import UvGrids, uv_now
@@ -337,6 +339,26 @@ def with_code_hours(bundle: Optional[dict[str, Any]], public_hourly: Optional[Ma
     if not later:
         return bundle
     return {**bundle, "code_hours": later, "attribution": merge_credits(bundle.get("attribution"), credit_text(*OPEN_METEO_WEATHER))}
+
+
+def with_day_winds(bundle: Optional[dict[str, Any]], public_hourly: Optional[Mapping[str, Any]]) -> Optional[dict[str, Any]]:
+    """``bundle`` with ``wind_deg`` and ``gust_max`` set on its days (``app/collectors/day_winds.py``): worked out from the hours of
+    the Météo-France models for a day they cover (at least 18 of its 24 hours), else from the summary of Open-Meteo's hourly part
+    (``wind_days``, up to 14 days), whose credit is then added. A day neither covers keeps them unknown. ``bundle`` unchanged when
+    nothing is added."""
+    if bundle is None:
+        return bundle
+    days = list(bundle.get("daily_10d") or [])
+    own = winds_of_points(bundle.get("hourly_all") or [], bundle.get("utc_offset_s"))
+    public = list((public_hourly or {}).get("wind_days") or [])
+    updated = set_day_winds(days, own, public)
+    if all(new is old for new, old in zip(updated, days, strict=True)):
+        return bundle
+    out = {**bundle, "daily_10d": updated}
+    from_public = {day.date for day in updated if day.wind_deg is not None or day.gust_max is not None} & dates_with_winds(public)
+    if from_public - dates_with_winds(own):
+        out["attribution"] = merge_credits(bundle.get("attribution"), credit_text(*OPEN_METEO_WEATHER))
+    return out
 
 
 def with_freezing_level(bundle: Optional[dict[str, Any]], public_hourly: Optional[Mapping[str, Any]]) -> Optional[dict[str, Any]]:

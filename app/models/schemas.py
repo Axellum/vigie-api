@@ -213,8 +213,8 @@ class CurrentWeather(BaseModel):
     aqi_eu: Optional[int] = Field(default=None, ge=0, description="European air quality index (EAQI)")
 
 
-class DailyForecast(BaseModel):
-    """Daily forecast. Every numeric field is ``None`` when the provider did not supply it."""
+class ZoneDailyForecast(BaseModel):
+    """Daily forecast of a watched zone of the compact snapshot. Every numeric field is ``None`` when the provider did not supply it."""
 
     date: str = Field(..., description="Local calendar day, ISO 8601 (YYYY-MM-DD)")
     code: Optional[int] = Field(default=None, description="WMO weather code of the day (most severe)")
@@ -235,6 +235,26 @@ class DailyForecast(BaseModel):
     )
     snowfall_cm: Optional[float] = Field(
         default=None, ge=0.0, description="Fresh snow of the day (cm), as the model gives it (Open-Meteo's snowfall sum)"
+    )
+
+
+class DailyForecast(ZoneDailyForecast):
+    """Daily forecast of ``/v1/point``: the zone's, with the wind of the day worked out from its hours (kept out of the compact
+    snapshot, whose budget it would exceed and whose display does not read it)."""
+
+    wind_deg: Optional[int] = Field(
+        default=None,
+        ge=0,
+        le=359,
+        description="Direction the wind comes from for most of the day (degrees, 0 = north): the mean of the hourly directions "
+        "weighted by the hourly wind speed, as Open-Meteo's dominant wind direction. Ours, worked out from the hours of the "
+        "forecast; unknown when fewer than 18 of the 24 hours are known or the winds cancel out",
+    )
+    gust_max: Optional[float] = Field(
+        default=None,
+        ge=0.0,
+        description="Strongest hourly gust of the day (km/h). Ours, worked out from the hours of the forecast; unknown when fewer "
+        "than 18 of the 24 hours have a gust",
     )
 
 
@@ -386,6 +406,39 @@ class CodeHourly(BaseModel):
     code: list[Optional[int]] = Field(
         description="WMO weather code of each hour from `start_utc` on, 336 at most; null for an hour no source gives",
     )
+
+
+class MoonPass(BaseModel):
+    """One pass of the Moon over the place, from its rise to its set, at its highest at the transit (``moon`` of ``/v1/point``).
+
+    Computed by Vigie with astronomy-engine, as seen from the place at sea level, refraction included: no provider."""
+
+    rise_utc: Optional[int] = Field(
+        default=None,
+        description="When the top of the Moon rises (UTC epoch seconds); null when it was already up 0.7 day before the transit "
+        "(far north or south)",
+    )
+    transit_utc: int = Field(description="When the Moon crosses the meridian, at its highest (UTC epoch seconds)")
+    set_utc: Optional[int] = Field(
+        default=None,
+        description="When the top of the Moon sets (UTC epoch seconds); null when it is still up 0.7 day after the transit",
+    )
+    altitude_deg: float = Field(description="The height of the Moon at the transit (degrees)")
+    illuminated: float = Field(ge=0.0, le=1.0, description="The lit fraction of the Moon's disc at the transit")
+    waxing: bool = Field(description="True while the Moon grows (from the new to the full Moon)")
+    bright_limb_deg: int = Field(
+        ge=0,
+        lt=360,
+        description="Where the lit side of the disc faces at the transit, as seen from the place: degrees clockwise from the top of "
+        "the disc (90: the right, as a waxing Moon seen from France; 270: the left, as a waxing Moon seen from New Caledonia)",
+    )
+
+
+class MoonSky(BaseModel):
+    """The passes of the Moon over the place from the day before to 15 days ahead (``/v1/point`` with ``compact=false``), to draw
+    its path as the Sun's: a pass that starts one day and ends the next is one pass; a day can have no rise or no set."""
+
+    passes: list[MoonPass] = Field(default_factory=list, description="The passes in order, each keyed by its transit")
 
 
 class RainNowcast(BaseModel):
@@ -643,7 +696,7 @@ class ZoneWeather(BaseModel):
         description="Rain rate (mm/h) of each 5-minute step of the hour from `rain_next_60m_start_utc` on, from "
         "Météo-France PIAF; null otherwise",
     )
-    daily_10d: list[DailyForecast] = Field(default_factory=list, description="Daily forecasts")
+    daily_10d: list[ZoneDailyForecast] = Field(default_factory=list, description="Daily forecasts")
     attribution: Optional[str] = Field(
         default=None,
         description="Credit for the weather of the zone (its provider, and the air quality provider when "
@@ -939,6 +992,12 @@ class PointResponse(BaseModel):
         default=None,
         description="The WMO weather code of each hour of the forecast (14 days at most) from the hour in progress, from the "
         "same hours as `temp_hourly`. Populated only when `compact=false` and a provider gave hourly codes; null otherwise",
+    )
+    moon: Optional[MoonSky] = Field(
+        default=None,
+        description="The passes of the Moon over the place from the day before to 15 days ahead: rise, transit and set, the height "
+        "at the transit, the lit fraction and the side it is lit from. Computed by Vigie with astronomy-engine (no provider). "
+        "Populated only when `compact=false`; null otherwise",
     )
     marine: Optional[MarineConditions] = Field(
         default=None, description="Marine conditions (present when requested and available)"
