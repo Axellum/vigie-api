@@ -6215,7 +6215,7 @@ class VigieCard extends HTMLElement {
     }
     const now = this._stationNow();
     if (now && stationKey(this._config, now) !== key) { this._fetchMountain(); return; } // another station was chosen meanwhile
-    this._render();
+    this._renderSoon();
   }
 
   // The beach of the Sea page shown (its rank in the list): a beach of the configuration, or the spot of the data.
@@ -6248,7 +6248,7 @@ class VigieCard extends HTMLElement {
     }
     const now = this._beachNow();
     if (now && beachKey(this._config, now.id) !== key) { this._fetchBeach(); return; } // another beach was chosen meanwhile
-    this._render();
+    this._renderSoon();
   }
 
   // The names of the beaches chosen, for their chips: the spots near the place, as the editor lists them.
@@ -6267,7 +6267,7 @@ class VigieCard extends HTMLElement {
       this._askingSpots = false;
     }
     this._namesOfBeaches();
-    this._render();
+    this._renderSoon();
   }
   // A beach kept far from the place (a star of the Map page): its name from the spots of the map, asked for it.
   _namesOfBeaches() {
@@ -6311,7 +6311,7 @@ class VigieCard extends HTMLElement {
     }
     this._resize?.observe(this);
     // Drawn before the fonts are there, the home page was measured with others: once they are, it is drawn and measured again.
-    document.fonts?.ready?.then(() => { if (this.isConnected) this._render(); });
+    document.fonts?.ready?.then(() => { if (this.isConnected) this._renderSoon(); });
     if (this._hass && this._data) this._fetch();
     this._subscribeForecast();
     this._subscribeKept();
@@ -6350,7 +6350,7 @@ class VigieCard extends HTMLElement {
     } finally {
       this._askingPlace = false;
     }
-    this._render();
+    this._renderSoon();
   }
 
   async _fetch() {
@@ -6376,7 +6376,7 @@ class VigieCard extends HTMLElement {
       this._asking = false;
     }
     if (key !== this._dataKey) { this._fetch(); return; } // the editor changed the entry or the spot meanwhile
-    this._render();
+    this._renderSoon();
     this._mapWarm();
     // The spot of the data is the beach of the Sea page when none is chosen: asked once the data says which it is.
     const b = this._beachNow();
@@ -6392,7 +6392,7 @@ class VigieCard extends HTMLElement {
     this._unsubscribeForecast();
     this._forecastFor = id;
     try {
-      this._unsub = await this._hass.connection.subscribeMessage((msg) => { this._forecast = msg?.forecast || []; this._render(); },
+      this._unsub = await this._hass.connection.subscribeMessage((msg) => { this._forecast = msg?.forecast || []; this._renderSoon(); },
         { type: 'weather/subscribe_forecast', entity_id: id, forecast_type: 'daily' });
     } catch (err) {
       this._forecast = [];
@@ -6464,7 +6464,7 @@ class VigieCard extends HTMLElement {
     if (shownId) { const i = beachesOf(this._config).indexOf(shownId); if (i >= 0) this._beachIdx = i; }
     this._fetchSpotNames();
     this._namesOfBeaches(); // a beach kept on another screen, far from the place: its name
-    this._render();
+    this._renderSoon();
   }
   // The star of a beach: kept or not, for every screen of the entry. Drawn at once, put back if Home Assistant refuses it.
   async _keep(id) {
@@ -6525,7 +6525,7 @@ class VigieCard extends HTMLElement {
     if (this._mapSel?.kind === 'mine' && !this._saved.some((p) => p.id === this._mapSel.id)) this._mapSel = null;
     this._fetchMine();
     this._mapMineLayout();
-    this._render();
+    this._renderSoon();
   }
   // Write the new list of the entry; the subscription brings it back to every screen, this one included.
   async _saveSaved(next) {
@@ -6597,7 +6597,7 @@ class VigieCard extends HTMLElement {
     this._mineFailed = !answer;
     if (this._mineAgain) { this._mineAgain = false; this._fetchMine(); }
     this._mapMineLayout();
-    this._render();
+    this._renderSoon();
   }
   // A double click, a long press or a right click on the map: the weather of that point, in its sheet.
   _mapPick(lngLat) {
@@ -6644,7 +6644,7 @@ class VigieCard extends HTMLElement {
       this._askingAt = false;
     }
     if (this._at && this._atKey !== key) { this._fetchAt(); return; } // another place was chosen meanwhile
-    this._render();
+    this._renderSoon();
   }
   // The pins of the places kept (their icon, their name and their temperature), the place of Home Assistant in grey, and the
   // point picked; given to the towns and to MapLibre as obstacles, like the spots' pins.
@@ -6709,6 +6709,7 @@ class VigieCard extends HTMLElement {
     if (key !== this._mapFor) { this._mapFor = key; this._mapData = lastAnswer(key); this._mapError = null; this._mapSel = null; }
     const msg = { type: 'vigie/card/map' };
     if (this._config.entry_id) msg.entry_id = this._config.entry_id;
+    const gone = () => ['unknown_command', 'not_found'].includes(this._mapError), wasGone = gone();
     this._askingMap = true;
     try {
       const data = await this._hass.callWS(msg);
@@ -6722,7 +6723,9 @@ class VigieCard extends HTMLElement {
     }
     if (this._mapKey() !== key) { this._fetchMap(); return; } // another entry was chosen meanwhile
     this._mapDraw();
-    this._render();
+    // The spots are shown by the Map page and name the beaches of the Sea page; elsewhere (asked ahead from the home page) the
+    // answer changes the page only when it says the integration has no map: the tab of the Map page goes.
+    if (this._page === 'map' || this._page === 'sea' || gone() !== wasGone) this._renderSoon();
   }
   // The places of the coast, asked once for every card of the page (the integration reads them once a day).
   async _fetchPlaces() {
@@ -6738,7 +6741,8 @@ class VigieCard extends HTMLElement {
     const { places, ...about } = answer && typeof answer === 'object' ? answer : {};
     const got = { at: Date.now(), about: answer ? about : null, list: placesOf(answer) };
     placesKept.set(key, got);
-    if (this._mapKey() === key) { this._places = got; this._mapDraw(); this._render(); }
+    // Only the Map page shows them (asked ahead while another page is shown, they change nothing there).
+    if (this._mapKey() === key) { this._places = got; this._mapDraw(); if (this._page === 'map') this._renderSoon(); }
   }
   // The Map page made ready while another page is shown: once the card has drawn its data, when the browser has nothing else
   // to do, MapLibre is loaded and the spots and the places are asked, so the page opens on them. The map itself (its WebGL
@@ -7522,7 +7526,21 @@ class VigieCard extends HTMLElement {
     this._page = page; this._touched = Date.now(); this._defil = {}; this._render(); // a page shows its strips from now
   }
 
+  // A drawing asked by what comes back on its own (an answer of Home Assistant, a subscription, the fonts): made once, before the
+  // next frame, for all those that came meanwhile; a drawing made at once (a touch, a new configuration) takes its place. As the
+  // answers of a dashboard arrived one by one, its card was drawn seven times in a row (0.4 s of a desktop's processor, 2 s of a
+  // phone's, measured on 2026-12-13); what is shown is the same, from the same frame. A hidden tab draws nothing until it is
+  // shown. Without frames (Node, in the tests), the drawing is made at once, as before.
+  // An answer, a subscription or the fonts draw the card at the next frame: those that come back together (the data, the Place
+  // page, the beach, the forecast of the entity) make one drawing of the whole card, not one each. A drawing asked meanwhile
+  // (a touch, a new page) is made at once and takes the place of the one waiting.
+  _renderSoon() {
+    if (typeof requestAnimationFrame !== 'function') { this._render(); return; }
+    if (!this._soon) this._soon = requestAnimationFrame(() => { this._soon = 0; this._render(); });
+  }
+
   _render() {
+    if (this._soon) { cancelAnimationFrame(this._soon); this._soon = 0; }
     if (!this._config) return;
     if (!this.shadowRoot) {
       this.attachShadow({ mode: 'open' });
@@ -7670,8 +7688,10 @@ class VigieCard extends HTMLElement {
         if (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft') { const pages = this._visible || [], i = pages.indexOf(this._page); const next = pages[clamp(i + (ev.key === 'ArrowRight' ? 1 : -1), 0, pages.length - 1)]; if (next) this._go(next); } });
     }
     const root = this.shadowRoot.querySelector('.root');
-    // The blocks are drawn to the pixel: the width inside the border of ha-card (1 px each side by default).
-    const width = (this._width || this.getBoundingClientRect().width || 380) - 2;
+    // The blocks are drawn to the pixel: the width inside the border of ha-card (1 px each side by default). Read here before the
+    // card is observed, it is kept as the observer would give it, so its first observation of the same width draws nothing again.
+    if (!this._width) this._width = Math.round(this.getBoundingClientRect().width) || undefined;
+    const width = (this._width || 380) - 2;
     const lang = this._lang || 'en';
     // The beach a sheet of the Map page opened stays a tab of the Sea page only while the Sea page is shown.
     if (this._temp && this._page !== 'sea') { this._temp = null; this._config = { ...this._config, _temp: null }; }
