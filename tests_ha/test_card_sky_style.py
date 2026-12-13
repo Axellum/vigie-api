@@ -1,0 +1,127 @@
+"""The third style of the hours and the days of the home page, `forecast_style: sky` (asked on 2026-12-13): the drawn sky of the
+Meridien screen in a case for each hour and each day (sketch C, with the owner's changes: the clouds packed at the top, the
+temperatures on the sky, the arc of the sun and the rain under it, a wider case for the current hour with its details).
+
+The home page is drawn by Node outside a browser (``card_render.cjs``) with the answer recorded at Lorient on 2026-12-11 at
+08:15 (UTC+1), some values of it changed here and labelled as such. That the strips fit the card in a browser, at every width,
+is checked by ``tools/card_demo_fit.py`` (the `fit` job of the workflow).
+"""
+
+from __future__ import annotations
+
+import copy
+import json
+import re
+import shutil
+import subprocess
+from typing import Any
+
+import pytest
+
+from custom_components.vigie.card import CARD_FILE
+
+from .conftest import recorded
+from .test_card_forecast_style import same_ids, strip
+from .test_card_season import HARNESS, text
+
+pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is not installed here (it is in CI)")
+
+LORIENT = recorded("point_lorient_2026-12-11.json")
+NOW = LORIENT["server_utc"]  # 2026-12-11 07:15 UTC, 08:15 in Lorient
+HOUR = LORIENT["sky_hourly"]["start_utc"]  # 07:00 UTC, the hour under way
+DROP, SNOW, BOLT = "#62BCFF", "#FFFFFF", "#FFD93D"  # the colours of the signs under the cloud (the screen's)
+
+
+def home(point: dict[str, Any] = LORIENT, config: dict[str, Any] | None = None, *, lang: str = "fr", width: int = 412, squeeze: int = 0) -> str:
+    data = {"point": point, "forest_fire": None, "warnings": None, "earthquakes": None, "tides": None, "normals": None}
+    payload = {"lang": lang, "width": width, "now_ms": NOW * 1000, "data": data, "config": {"forecast_style": "sky", **(config or {})}}
+    if squeeze:
+        payload["squeeze"] = squeeze
+    result = subprocess.run(["node", str(HARNESS), str(CARD_FILE)], input=json.dumps(payload), capture_output=True, text=True, encoding="utf-8", check=False)
+    assert result.returncode == 0, result.stderr
+    return json.loads(result.stdout)["home"]
+
+
+def hour_labels(page: str) -> list[str]:
+    """The labels of the row of the hours: the time of now, then the hours (a day's name at its first hour)."""
+    return [text(x) for x in re.findall(r'<span class="hr(?: jr)?" style="[^"]*">([^<]*)</span>', strip(page, "h"))]
+
+
+def test_the_sky_style_draws_a_case_for_each_hour_and_each_day_without_tiles_or_strokes() -> None:
+    """The same hours and days as the clouds, in cases of the drawn sky: no tile of the classic style, no clouds in strokes nor
+    dotted light of the clouds style; the first case twice as wide as the others."""
+    sky, clouds = home(), home(config={"forecast_style": "clouds"})
+    assert len(hour_labels(sky)) == len(re.findall(r'<span class="hr[ "]', strip(clouds, "h"))) == 72
+    assert strip(sky, "d").count('<div class="dh">') == len(LORIENT["daily"])
+    for key in ("h", "d"):
+        assert f'data-defil="{key}"><div class="cols sk-i"' in sky
+    assert 'class="kc"' not in sky and 'class="ov nuages"' not in sky and 'class="ov lumiere"' not in sky
+    grid = re.search(r"grid-template-columns:([\d.]+)px repeat\(71,([\d.]+)px\)", strip(sky, "h"))
+    assert grid
+    first, rest = map(float, grid.groups())
+    assert abs(first - 2 * rest) <= 0.5
+    # The clouds stay the default, and what is above the strips does not change with their style.
+    assert same_ids(home(config={"forecast_style": None})) == same_ids(clouds)  # a card set up before the option
+    assert sky[: sky.index('data-defil="h"')].count('class="now') == clouds[: clouds.index('data-defil="h"')].count('class="now')
+
+
+def test_the_first_case_gives_the_hour_under_way_at_the_finest_step_of_the_answer() -> None:
+    """Now's temperature to a tenth, the cover of each layer from 5 %, the strongest gust of the quarter hours of AROME-PI in the
+    hour, the rain of the nowcast by 5 minutes and its amount, the light of the hour, the time of now; the other hours as before."""
+    point = copy.deepcopy(LORIENT)
+    rates = point["rain_nowcast"]["rate_5m_mm_h"]
+    rates[2] = rates[3] = rates[4] = 3.6  # made up: 0.3 mm in each of 07:25, 07:30 and 07:35 UTC
+    point["sky_hourly"]["shortwave_wm2"][0] = 40  # made up
+    quarters = [q["wind_gust_kmh"] for q in point["short_term"]["steps"] if HOUR <= q["time_utc"] < HOUR + 3600]
+    hours = strip(home(point), "h")
+    first = text(hours.split('class="gr"')[0])  # the labels drawn on the strip, before its rows
+    assert "11,2°" in first  # current.temp_c, where the other hours are whole degrees
+    assert "H 100 %" in first and "B 18 %" in first and "M 0 %" not in first  # sky_hourly of 07:00 UTC
+    assert "0,9 mm" in first and "40 W/m²" in first
+    assert quarters and f"raf. {max(quarters)}" in text(hours)
+    assert hour_labels(home(point))[0] == "8 h 15" and hour_labels(home(point))[1] == "9 h"
+    english = home(point, lang="en")
+    assert hour_labels(english)[0] == "08:15" and "gusts" in text(strip(english, "h")) and "L 18 %" in text(strip(english, "h"))
+
+
+def test_what_falls_is_drawn_under_the_cloud_by_its_weather_code_and_its_rain() -> None:
+    """Drops for rain, flakes for snow, a bolt for a storm, from the code of each hour; a rain without a code is rain."""
+    point = copy.deepcopy(LORIENT)
+    point["rain_hourly"]["mm_per_step"] = [0.0] * len(point["rain_hourly"]["mm_per_step"])  # made up: dry
+    point["code_hourly"]["code"] = codes = [3] * len(point["code_hourly"]["code"])  # made up: covered
+    dry = strip(home(point), "h")
+    assert f'fill="{DROP}"' not in dry and f'fill="{BOLT}"' not in dry
+    codes[2], codes[4], codes[6] = 63, 73, 95  # made up: 09:00, 11:00 and 13:00 UTC
+    page = strip(home(point), "h")
+    assert f'fill="{DROP}"' in page  # the rain of 63 and the storm of 95
+    assert f'stroke="{SNOW}"' in page  # the flakes of 73
+    assert f'fill="{BOLT}"' in page
+    point["code_hourly"]["code"] = [3] * len(codes)  # made up: covered again, no rain in the code
+    point["rain_hourly"]["mm_per_step"][3] = 2.0  # made up: 2 mm at 10:00 UTC
+    assert f'fill="{DROP}"' in strip(home(point), "h")
+
+
+def test_the_arc_of_the_sun_fills_with_the_light_only_where_the_answer_gives_it() -> None:
+    """Each day's arc is drawn from its sunrise to its sunset; the gold area inside it only with the light of `sky_hourly`,
+    never guessed from the clouds."""
+    with_light = strip(home(), "d")
+    assert len(re.findall(r'fill="url\(#[^)]*li\)"', with_light)) >= 10
+    assert len(re.findall(r'stroke="url\(#[^)]*su\)"', with_light)) >= 14
+    point = copy.deepcopy(LORIENT)
+    point["sky_hourly"]["shortwave_wm2"] = [None] * len(point["sky_hourly"]["shortwave_wm2"])  # made up: no light given
+    without = strip(home(point), "d")
+    assert not re.findall(r'fill="url\(#[^)]*li\)"', without)
+    assert len(re.findall(r'stroke="url\(#[^)]*su\)"', without)) >= 14
+
+
+def test_a_card_measured_too_tall_flattens_the_curves_and_keeps_every_figure() -> None:
+    """Home Assistant's fonts can make the page taller than the card: the curves of the temperatures flatten (the sky gets
+    shorter), the figures stay."""
+
+    def heights(page: str) -> list[int]:
+        return [int(x) for x in re.findall(r'class="cols sk-i" style="width:[^;"]*;height:(\d+)px', page)]
+
+    roomy, tight = home(width=1024), home(width=1024, squeeze=500)  # a wall screen: no pill of the season to make room for
+    assert heights(roomy)[0] > heights(tight)[0] and heights(roomy)[1] > heights(tight)[1]
+    assert hour_labels(tight)[0] == "8 h 15" and "11,2°" in text(strip(tight, "h"))
+    assert text(strip(roomy, "d")).count("km/h") == text(strip(tight, "d")).count("km/h")

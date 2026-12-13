@@ -8,7 +8,7 @@ Assistant's font and line height, on answers recorded at three public places: Bi
 a pill of the season: the avalanches) and Tokyo (abroad, the home page of the world). This script serves the built folder on
 this machine, opens it in Chromium (Playwright) for each place, in French and in English, and sets the card from 300 to 720 px
 wide (the widget of the Windows app is 300 px, a phone 340 to 400, a column of a desktop 339 to 560). The home page, in each style
-of its forecasts (`forecast_style`: the clouds, then the classic tiles), fails when:
+of its forecasts (`forecast_style`: the clouds, then the classic tiles, then the drawn sky), fails when:
 
 - it scrolls (the card is 824 px high in a sections view; `_render` draws its home page again until it fits);
 - a text or a box goes past its left or right edge (the page hides what goes over, so it is cut off without an ellipsis); the
@@ -52,7 +52,7 @@ from card_in_home_assistant import CROWDED  # noqa: E402
 PLACES = ("biarritz", "chamonix", "tokyo")
 LANGS = ("fr", "en")
 # The styles of the forecasts of the home page (`FORECAST_STYLES` of the card), the default first.
-FORECAST_STYLES = ("clouds", "classic")
+FORECAST_STYLES = ("clouds", "classic", "sky")
 WIDTHS = (300, 320, 340, 360, 390, 420, 480, 560, 720)
 # Narrower, the card may end a long word with an ellipsis (it still fits, and puts nothing past its edges).
 STRICT_FROM = 340

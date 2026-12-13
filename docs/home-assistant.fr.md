@@ -497,7 +497,7 @@ spot: auto                   # auto : le spot le plus proche à moins de 20 km ;
 beaches:                     # facultatif : les plages de la page Mer, 6 au plus, chacune une pastille (sans elles : le spot ci-dessus),
   - biarritz-plage-des-corsaires   # jusqu'à ce qu'une étoile ou l'éditeur en garde pour l'entrée (voir plus bas) ; l'identifiant d'un spot
 weather_entity: weather.home # facultatif, hors de France : l'entité météo de la page d'accueil
-forecast_style: clouds       # les heures et les jours de l'accueil : clouds (les nuages, comme l'écran Meridien, par défaut) ou classic
+forecast_style: clouds       # les heures et les jours de l'accueil : clouds (les nuages, comme l'écran Meridien, par défaut), classic ou sky
 icon_style: meridien         # les icônes météo : meridien (celles de l'écran, par défaut), line, duo ou badge
 stations:                    # facultatif : les stations de la page Montagne, 6 au plus
   - name: Gourette           # le nom affiché
@@ -511,12 +511,20 @@ stations:                    # facultatif : les stations de la page Montagne, 6 
 très loin de celle d'une station (mesuré le 27/11/2026 : la maille de Gourette se trouve 320 m au-dessus du village et y est
 plus froide de 2,6 °C). La page Montagne demande la météo du sommet et de la base chacune à sa propre altitude.
 
-**Les heures et les jours de l'accueil** existent en deux styles. *Nuages*, par défaut, les dessine comme l'écran Meridien :
+**Les heures et les jours de l'accueil** existent en trois styles. *Nuages*, par défaut, les dessine comme l'écran Meridien :
 les nuages par étage (hauts, moyens, bas), la lumière du soleil, une courbe des températures et la pluie en colonnes, une
 heure par colonne. *Classique* donne une tuile à chaque heure et à chaque jour, plus proche des premières versions de la
 carte : l'icône, les températures (avec une barre du jour sur l'échelle de tous les jours), la pluie (sa quantité, ou sa
-probabilité), la neige, le soleil, le vent et les fortes rafales. Les deux montrent les mêmes 72 heures et les mêmes jours, et
-défilent de la même façon.
+probabilité), la neige, le soleil, le vent et les fortes rafales. *Ciel dessiné* (`sky`) donne à chaque heure et à chaque
+jour une case où est peint le ciel de l'écran Meridien : de la nuit au jour avec le lever et le coucher du soleil, gris sous
+les nuages et bleu au soleil, les étoiles la nuit et la lueur de l'aube et du soir ; les trois couches de nuages tassées en
+haut, aussi épaisses qu'elles couvrent ; sous elles ce qui tombe (gouttes, bruine, neige, grêle, éclair, brouillard), d'après
+le code du temps et la pluie de chaque heure ; les températures écrites sur le ciel. Sous le ciel, l'arc du soleil du lever au
+coucher, rempli de la lumière prévue (seulement là où la réponse la donne), et la pluie en colonnes aux couleurs du radar.
+L'heure en cours a une case deux fois plus large, avec ses détails au pas le plus fin de la réponse : la température du moment
+au dixième, la couverture de chaque étage, la lumière en W/m², la pluie par 5 minutes et son cumul, la plus forte rafale de
+ses quarts d'heure. Le ciel est un tableau : il reste sombre en thème clair. Les trois montrent les mêmes 72 heures et les
+mêmes jours, et défilent de la même façon.
 
 **Les icônes météo** sont le jeu d'icônes de la famille Vigie ([ADR 0045](decisions/0045-home-assistant-card-weather-icons.md), en anglais), les dessins de l'écran Meridien, en
 quatre styles : *Meridien*, les formes propres à l'écran ; *Trait*, un contour ; *Duo*, le contour rempli de sa couleur au
