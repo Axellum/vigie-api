@@ -138,6 +138,18 @@ WATER_KEEP: Final = timedelta(hours=3)
 FAVORITES_STORAGE_KEY: Final = f"{DOMAIN}.favorites"
 FAVORITES_STORAGE_VERSION: Final = 1
 SIGNAL_FAVORITES: Final = f"{DOMAIN}_favorites"
+# The places kept from the Map page (ADR 0081 of the API), one list per entry like the beaches: a name, a position, an icon.
+SAVED_PLACES_STORAGE_KEY: Final = f"{DOMAIN}.saved_places"
+SAVED_PLACES_STORAGE_VERSION: Final = 1
+SIGNAL_SAVED_PLACES: Final = f"{DOMAIN}_saved_places"
+MAX_SAVED_PLACES: Final = 20
+SAVED_PLACE_NAME_MAX: Final = 40
+SAVED_PLACE_ICONS: Final = ("pin", "home", "fish", "mountain", "waves", "star")
+# The card shown for another point than the place (a kept place, or a point touched on the map): its weather, its tide, its
+# normals and its warnings, read when a card asks and kept like those of the place; at most MAX_ELSEWHERE points are kept (the
+# oldest asked goes first). Settings of ours.
+ELSEWHERE_WARNINGS_REFRESH: Final = timedelta(minutes=5)
+MAX_ELSEWHERE: Final = 8
 # The altitudes the API accepts for a point (`GET /v1/point?elevation=`), in metres.
 MIN_ELEVATION_M: Final = -500
 MAX_ELEVATION_M: Final = 9000
