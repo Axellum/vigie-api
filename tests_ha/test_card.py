@@ -91,6 +91,14 @@ def test_the_card_has_both_languages_for_every_word() -> None:
     assert keys(fr) == keys(en)
 
 
+def test_the_card_is_latin_1_so_a_browser_keeps_it_on_one_byte_a_character() -> None:
+    """One character past Latin-1 anywhere in the file (a typographic apostrophe, a dash, an arrow, even in a comment) and the
+    browser keeps the whole of its source on two bytes a character: 1.36 MB in place of 0.68 MB in every tab that shows the card
+    (memory dump of Chromium, 2026-12-13). Such a character is written as its escape, `\\u2019` in a string, the same on screen."""
+    wide = sorted({ch for ch in SOURCE if ord(ch) > 0xFF})
+    assert not wide, "write these as \\uXXXX escapes: " + ", ".join(f"{ch} \\u{ord(ch):04X}" for ch in wide)
+
+
 @pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is not installed here (it is in CI)")
 def test_the_card_is_valid_javascript() -> None:
     result = subprocess.run(["node", "--check", str(CARD_FILE)], capture_output=True, text=True, check=False)

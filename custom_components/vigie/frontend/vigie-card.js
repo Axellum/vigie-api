@@ -111,9 +111,9 @@ const TEXT = {
     pl_flow_near: 'Débit proche de la normale de {m} ({q}&nbsp;m³/s)', pl_vigicrues: 'Vigicrues&nbsp;: vigilance {level}', pl_vigicrues_none: 'Vigicrues&nbsp;: pas de vigilance',
     pl_read_at: 'relevé à {t}', pl_season_very_low: 'Très basse pour la saison', pl_season_low: 'Basse pour la saison', pl_season_normal: 'Normale pour la saison',
     pl_season_high: 'Haute pour la saison', pl_season_very_high: 'Très haute pour la saison', pl_season_none: 'Niveau de la nappe',
-    pl_depth: '{d}&nbsp;m sous le sol', pl_level: '{l}&nbsp;m d’altitude', pl_g_low: 'Très bas', pl_g_normal: 'Normal', pl_g_high: 'Très haut',
+    pl_depth: '{d}&nbsp;m sous le sol', pl_level: '{l}&nbsp;m d\u2019altitude', pl_g_low: 'Très bas', pl_g_normal: 'Normal', pl_g_high: 'Très haut',
     pl_measured_on: 'relevé du {d}', pl_share: '{p}&nbsp;% des relevés de cette saison depuis {y} étaient plus bas',
-    pl_at_place: 'à l’adresse', pl_in_commune: 'dans la commune', pl_here_commune: '{a} ici, {b} dans la commune', pl_lv_here: '{a} à l’adresse',
+    pl_at_place: 'à l\u2019adresse', pl_in_commune: 'dans la commune', pl_here_commune: '{a} ici, {b} dans la commune', pl_lv_here: '{a} à l\u2019adresse',
     pl_lv_very_low: 'très faible', pl_lv_low: 'faible', pl_lv_moderate: 'moyen', pl_lv_high: 'fort', pl_lv_very_high: 'très fort',
     pl_zone: '{w} (zone {n})', pl_zone_1: 'très faible', pl_zone_2: 'faible', pl_zone_3: 'modéré', pl_zone_4: 'moyen', pl_zone_5: 'fort',
     pl_class: '{w} (classe {n})', pl_radon_1: 'faible', pl_radon_2: 'faible', pl_radon_3: 'significatif',
@@ -125,100 +125,100 @@ const TEXT = {
     page_map: 'Carte', ma_surf: 'Surf', ma_kite: 'Kite', ma_boat: 'Bateau', ma_shore_fishing: 'Pêche', mp_swell: 'houle', mp_wind: 'vent',
     mp_rising: 'monte', mp_falling: 'descend', mp_stage_high: 'tiers haut', mp_stage_mid: 'mi-marée', mp_stage_low: 'tiers bas', mp_facing: 'tournée vers {d}°',
     mp_keep: 'Garder', mp_kept: 'Gardée', mp_keep_help: 'Garder cette plage dans la page Mer, sur tous les écrans', mp_unkeep_help: 'Retirer cette plage de la page Mer',
-    mp_full: '6 plages au plus : retirez-en une pour garder celle-ci.', mp_keep_error: 'L’étoile n’a pas été enregistrée.', mp_open: 'Page Mer', mp_close: 'Fermer',
-    mp_no_verdict: 'non évalué', mp_near: 'près de {n}', mp_place_note: 'Un lieu de la côte, sans prévision.', pl_port: 'Port', pl_slipway: 'Cale de mise à l’eau',
-    pl_anchorage: 'Mouillage', pl_dive: 'Site de plongée', pl_bathing: 'Site de baignade', mp_loading: 'Chargement de la carte…',
-    mp_no_gl: 'Carte indisponible sur cet appareil', mp_error: 'La carte ne s’est pas chargée.',
-    mp_layers: 'Calques', mp_l_towns: 'Météo des villes', mp_towns_paused: 'En pause : le serveur public limite les lectures de l’heure.',
-    mp_moment: 'Échéance', mp_now: 'Maintenant', mp_tomorrow: 'Demain {h}', mp_town_now: 'Maintenant · {t}', mp_today: 'Aujourd’hui',
+    mp_full: '6 plages au plus : retirez-en une pour garder celle-ci.', mp_keep_error: 'L\u2019étoile n\u2019a pas été enregistrée.', mp_open: 'Page Mer', mp_close: 'Fermer',
+    mp_no_verdict: 'non évalué', mp_near: 'près de {n}', mp_place_note: 'Un lieu de la côte, sans prévision.', pl_port: 'Port', pl_slipway: 'Cale de mise à l\u2019eau',
+    pl_anchorage: 'Mouillage', pl_dive: 'Site de plongée', pl_bathing: 'Site de baignade', mp_loading: 'Chargement de la carte\u2026',
+    mp_no_gl: 'Carte indisponible sur cet appareil', mp_error: 'La carte ne s\u2019est pas chargée.',
+    mp_layers: 'Calques', mp_l_towns: 'Météo des villes', mp_towns_paused: 'En pause : le serveur public limite les lectures de l\u2019heure.',
+    mp_moment: 'Échéance', mp_now: 'Maintenant', mp_tomorrow: 'Demain {h}', mp_town_now: 'Maintenant · {t}', mp_today: 'Aujourd\u2019hui',
     mp_dry: 'sec', mp_humidity: 'humidité {n}&nbsp;%', mp_rain_mm: 'pluie {v} mm',
-    mp_point: 'Point choisi', mp_saved_place: 'Lieu gardé', mp_point_loading: 'Lecture de la météo de ce point…',
-    mp_point_failed: 'La météo de ce point n’a pas pu être lue.', mp_keep_place: 'Garder ce lieu', mp_all_weather: 'Toute sa météo',
+    mp_point: 'Point choisi', mp_saved_place: 'Lieu gardé', mp_point_loading: 'Lecture de la météo de ce point\u2026',
+    mp_point_failed: 'La météo de ce point n\u2019a pas pu être lue.', mp_keep_place: 'Garder ce lieu', mp_all_weather: 'Toute sa météo',
     mp_rename: 'Renommer', mp_remove: 'Retirer', mp_remove_ask: 'Retirer «&nbsp;{n}&nbsp;» de vos lieux&nbsp;?', mp_cancel: 'Annuler', mp_keep_ok: 'Garder',
     mp_name_label: 'Nom du lieu', mp_name_placeholder: 'Ex.&nbsp;: Maison de campagne', mp_icon: 'Icône',
     mp_name_ideas: ['Maison de campagne', 'Coin de pêche', 'Chalet'],
     mp_icon_pin: 'Repère', mp_icon_home: 'Maison', mp_icon_fish: 'Pêche', mp_icon_mountain: 'Montagne', mp_icon_waves: 'Mer', mp_icon_star: 'Étoile',
     mp_places: 'Lieux', mp_places_hint: 'Double-clic ou appui long sur la carte&nbsp;: la météo de ce point, à garder sous un nom.',
     mp_pick_hint: 'Double-clic ou appui long&nbsp;: la météo de ce point', mp_home_place: 'le lieu de Home Assistant',
-    mp_saved_full: '{n} lieux au plus&nbsp;: retirez-en un pour en garder un autre.', mp_saved_error: 'Home Assistant n’a pas gardé ce changement.',
+    mp_saved_full: '{n} lieux au plus&nbsp;: retirez-en un pour en garder un autre.', mp_saved_error: 'Home Assistant n\u2019a pas gardé ce changement.',
     at_menu: 'Choisir le lieu affiché', at_add: 'Ajouter un lieu sur la carte', at_back: 'Revenir à {n}',
     mp_l_flow: 'Vent prévu (animé)', mp_l_wind: 'Vent mesuré', mp_flow_at: 'Vent prévu pour {t}',
-    mp_flow_at_old: 'Vent prévu pour {t} (le suivant n’est pas encore lu)', mp_flow_strong: '{s} et plus',
-    mp_flow_loading: 'Chargement du vent prévu…', mp_flow_failed: 'Le vent prévu n’a pas pu être chargé.',
-    mp_flow_off: 'Le vent prévu n’est pas disponible pour le moment.', mp_wind_at: 'Vent mesuré à {t}',
-    mp_wind_loading: 'Chargement du vent…', mp_wind_failed: 'Le vent n’a pas pu être chargé.',
+    mp_flow_at_old: 'Vent prévu pour {t} (le suivant n\u2019est pas encore lu)', mp_flow_strong: '{s} et plus',
+    mp_flow_loading: 'Chargement du vent prévu\u2026', mp_flow_failed: 'Le vent prévu n\u2019a pas pu être chargé.',
+    mp_flow_off: 'Le vent prévu n\u2019est pas disponible pour le moment.', mp_wind_at: 'Vent mesuré à {t}',
+    mp_wind_loading: 'Chargement du vent\u2026', mp_wind_failed: 'Le vent n\u2019a pas pu être chargé.',
     mp_wind_empty: 'Aucune mesure de vent dans cette zone.', mp_wind_from: 'Vent {s} {d}', mp_wind_calm: 'Vent {s}, sans direction',
     mp_wind_gusts: 'Rafales {s}', mp_station_at: 'Station à {a} m · mesure de {t}', mp_station_at_noalt: 'Station · mesure de {t}',
     mp_buoy_at: 'Bouée au large · mesure de {t}', mp_station: 'Station de Météo-France', mp_buoy_name: 'Bouée {name}',
     mp_wind_note: 'Mesuré, pas une prévision : la moyenne sur 10 minutes ; le bec montre où va le vent.',
     mp_l_radar: 'Pluie au radar', mp_radar_at: 'Radar de pluie · {t}', mp_radar_play: 'Lecture', mp_radar_pause: 'Pause',
     mp_radar_slider: 'Image du radar, de la plus ancienne à la plus récente', mp_radar_legend: 'Intensité de la pluie en millimètres par heure',
-    mp_radar_note: 'Mesuré par radar, pas une prévision.', mp_radar_loading: 'Chargement du radar de pluie…',
-    mp_radar_failed: 'Le radar de pluie n’a pas pu être chargé.', mp_radar_off: 'Le radar de pluie n’est pas disponible pour le moment.',
+    mp_radar_note: 'Mesuré par radar, pas une prévision.', mp_radar_loading: 'Chargement du radar de pluie\u2026',
+    mp_radar_failed: 'Le radar de pluie n\u2019a pas pu être chargé.', mp_radar_off: 'Le radar de pluie n\u2019est pas disponible pour le moment.',
     mp_radar_none: 'Pas de radar sur cette zone : France, Antilles, La Réunion et Nouvelle-Calédonie seulement.',
-    station_n: 'Station {n}', mtn_now: 'en ce moment', mtn_from: 'dès {t}', mtn_snow_down: 'Neige {w} jusqu’au pied',
-    mtn_snow_top: 'Neige {w} en haut, pluie en bas', mtn_rain: 'Pluie {w} jusqu’en haut', mtn_snow: 'Neige {w}', mtn_rain_only: 'Pluie {w}',
-    mtn_dry: 'Sec pour 24&nbsp;h', mtn_fine: 'grand beau {d}', iso0: 'Iso 0', iso_up: 'jusqu’à {v} {d}', iso_down: 'descend à {v} {d}',
+    station_n: 'Station {n}', mtn_now: 'en ce moment', mtn_from: 'dès {t}', mtn_snow_down: 'Neige {w} jusqu\u2019au pied',
+    mtn_snow_top: 'Neige {w} en haut, pluie en bas', mtn_rain: 'Pluie {w} jusqu\u2019en haut', mtn_snow: 'Neige {w}', mtn_rain_only: 'Pluie {w}',
+    mtn_dry: 'Sec pour 24&nbsp;h', mtn_fine: 'grand beau {d}', iso0: 'Iso 0', iso_up: 'jusqu\u2019à {v} {d}', iso_down: 'descend à {v} {d}',
     iso_steady: 'stable sur 3 jours', fresh_snow: 'Neige fraîche', snow_none: 'rien sur {n} jours', chance_p: 'chance {p}&nbsp;%',
-    aval_no_bulletin: 'pas de bulletin', aval_not_covered: 'non couvert', aval_bulletin: 'Bulletin d’avalanches',
+    aval_no_bulletin: 'pas de bulletin', aval_not_covered: 'non couvert', aval_bulletin: 'Bulletin d\u2019avalanches',
     aval_above: 'au-dessus de {a}', aval_below: 'en dessous de {b}', aval_between: 'de {a} à {b}', aval_all: 'à toutes les altitudes',
-    aval_treeline: 'la limite des arbres', aval_morning: 'le matin, ', aval_afternoon: 'l’après-midi, ', aspects_all: 'toutes les pentes',
+    aval_treeline: 'la limite des arbres', aval_morning: 'le matin, ', aval_afternoon: 'l\u2019après-midi, ', aspects_all: 'toutes les pentes',
     aspects: 'pentes {l}', aspect_names: ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'], trend: 'Tendance : {t}', trend_decreasing: 'en baisse',
     trend_steady: 'stable', trend_increasing: 'en hausse', next_bulletin: 'Ensuite : {t}',
-    aval_none: 'Pas de bulletin d’avalanche en cours pour ce lieu (hors saison, ou bulletin expiré).',
-    aval_outside: 'Aucun bulletin d’avalanche relayé par Vigie ne couvre ce lieu.', aval_unavailable: 'Le bulletin d’avalanche ne répond pas pour le moment.',
+    aval_none: 'Pas de bulletin d\u2019avalanche en cours pour ce lieu (hors saison, ou bulletin expiré).',
+    aval_outside: 'Aucun bulletin d\u2019avalanche relayé par Vigie ne couvre ce lieu.', aval_unavailable: 'Le bulletin d\u2019avalanche ne répond pas pour le moment.',
     mtn_24h: '24&nbsp;h · en haut et en bas', mtn_top: 'en haut', mtn_base: 'en bas', snow_word: 'neige', rain_word: 'pluie',
-    mtn_phase_note: 'Neige ou pluie estimée d’après la température de l’heure.', mtn_days: '{n} jours · en haut', mtn_days_legend: 'neige fraîche · max / min · vent',
+    mtn_phase_note: 'Neige ou pluie estimée d\u2019après la température de l\u2019heure.', mtn_days: '{n} jours · en haut', mtn_days_legend: 'neige fraîche · max / min · vent',
     mtn_days_legend_nosnow: 'max / min · vent',
     snow_ground: 'Neige au sol · du pied au sommet', snow_none_here: 'pas de neige', snow_measured: 'mesuré&nbsp;: {v}',
-    snow_day0: 'aujourd’hui', snow_day1: 'hier',
+    snow_day0: 'aujourd\u2019hui', snow_day1: 'hier',
     snow_note: 'Barres : modèle de Météo-France pour le massif {m}, terrain plat ({d}).',
     snow_note_between: 'Entre deux paliers de 300&nbsp;m, la hauteur est interpolée.',
     snow_note_scale: 'Une barre pleine = {s}, un pointillé par mètre.',
     snow_note_station: 'En bleu : hauteur mesurée {w} par le poste {n}.',
-    mtn_old: 'L’instance Vigie ne donne pas encore la météo à l’altitude choisie : la page Montagne attend sa mise à jour.',
-    mtn_no_area: 'Aucun domaine skiable du même nom ni à cette position : choisissez-le, ou saisissez l’altitude du haut, dans l’éditeur de la carte.',
-    mtn_area_gone: 'Le domaine skiable choisi n’est plus à moins de 30&nbsp;km de cette position : choisissez-en un autre dans l’éditeur de la carte.',
+    mtn_old: 'L\u2019instance Vigie ne donne pas encore la météo à l\u2019altitude choisie : la page Montagne attend sa mise à jour.',
+    mtn_no_area: 'Aucun domaine skiable du même nom ni à cette position : choisissez-le, ou saisissez l\u2019altitude du haut, dans l\u2019éditeur de la carte.',
+    mtn_area_gone: 'Le domaine skiable choisi n\u2019est plus à moins de 30&nbsp;km de cette position : choisissez-en un autre dans l\u2019éditeur de la carte.',
     mtn_heights_of: 'Altitudes des remontées du domaine {n}',
-    loading: 'Chargement…', not_found: 'Aucune entrée Vigie chargée dans Home Assistant.',
-    weather_off: 'L’option « Météo du lieu et carte du tableau de bord » de cette entrée est décochée.',
+    loading: 'Chargement\u2026', not_found: 'Aucune entrée Vigie chargée dans Home Assistant.',
+    weather_off: 'L\u2019option « Météo du lieu et carte du tableau de bord » de cette entrée est décochée.',
     error: 'Les données de Vigie ne répondent pas pour le moment.',
     updated: 'Mis à jour à {t}', feels: 'ressenti {t}°', gusts: 'rafales', kmh: 'km/h',
     warning: 'Vigilance {level}', level_yellow: 'jaune', level_orange: 'orange', level_red: 'rouge',
-    rain_in: 'Pluie dans {n}&nbsp;min', rain_now: 'Il pleut', rain_none: 'Pas de pluie dans l’heure', rain_none_half: 'Pas de pluie dans la demi-heure',
-    until: 'jusqu’à {t}', from: 'dès {t}',
+    rain_in: 'Pluie dans {n}&nbsp;min', rain_now: 'Il pleut', rain_none: 'Pas de pluie dans l\u2019heure', rain_none_half: 'Pas de pluie dans la demi-heure',
+    until: 'jusqu\u2019à {t}', from: 'dès {t}',
     no_warning: 'Aucune vigilance en cours', warnings_unknown: 'Vigilances inconnues', dry: 'sec',
     data: 'Données', relayed: 'relayées par Vigie', warning_of: '{p} {level}',
     gusts_abbr: 'raf.', updated_short: 'màj {t}', daylight: '{d} de jour', moon_lit: 'lune {n}&nbsp;%', moon_waxing: 'croissante', moon_waning: 'décroissante',
     air_k: 'air', clouds_k: 'nuages', freezing_k: 'isotherme 0', cloud_levels: ['H', 'M', 'B'], uv_words: ['faible', 'modéré', 'élevé', 'très élevé', 'extrême'],
     baro_words: ['tempête', 'pluie', 'variable', 'beau temps', 'très sec'], hum_words: ['sec', 'confort', 'humide', 'très humide'],
     aqi_word: ['bon', 'assez bon', 'moyen', 'dégradé', 'mauvais', 'très mauvais'],
-    snow_in: 'Neige dans {n}&nbsp;min', snow_now: 'Il neige', rain_at: 'Pluie {d}à {t}', snow_at: 'Neige {d}à {t}', amount_until: '{mm} jusqu’à {d}{t}', int_light: 'faible', int_moderate: 'modérée', int_heavy: 'forte',
-    then: '{a}, puis {b}', next_rain: 'Prochaine pluie {d}vers {t}', dry_until: 'Sec jusqu’à {d}{t}',
+    snow_in: 'Neige dans {n}&nbsp;min', snow_now: 'Il neige', rain_at: 'Pluie {d}à {t}', snow_at: 'Neige {d}à {t}', amount_until: '{mm} jusqu\u2019à {d}{t}', int_light: 'faible', int_moderate: 'modérée', int_heavy: 'forte',
+    then: '{a}, puis {b}', next_rain: 'Prochaine pluie {d}vers {t}', dry_until: 'Sec jusqu\u2019à {d}{t}',
     hours_by: '{h}&nbsp;h · par {n}&nbsp;h', hours_each: '{h}&nbsp;h · heure par heure', night: 'nuit', sun: 'soleil',
     days_title: '{n} jours · max et min', days_title_short: '{n} jours', sun_days: 'Soleil · heures par jour', sun_h: '{n} h', sun_min: '{n} min', today_short: 'Auj.',
-    rain_until: 'La pluie d’ici {t}', noon: 'midi', dry_word: 'Sec', lull: 'Accalmie', light_kind: '{k} faible',
-    in_hour: 'Dans l’heure · toutes les {n}&nbsp;min', in_half_hour: 'Dans la demi-heure · toutes les {n}&nbsp;min', now_short: 'maint.', radar_piaf: 'radar PIAF',
+    rain_until: 'La pluie d\u2019ici {t}', noon: 'midi', dry_word: 'Sec', lull: 'Accalmie', light_kind: '{k} faible',
+    in_hour: 'Dans l\u2019heure · toutes les {n}&nbsp;min', in_half_hour: 'Dans la demi-heure · toutes les {n}&nbsp;min', now_short: 'maint.', radar_piaf: 'radar PIAF',
     radar_extended: 'radar prolongé par Vigie',
-    quarter_until: 'Jusqu’à {t} · par quart d’heure', in_all: '{mm} en tout', gusts_unit: 'rafales km/h', peak_at: '{v} à {t}',
+    quarter_until: 'Jusqu\u2019à {t} · par quart d\u2019heure', in_all: '{mm} en tout', gusts_unit: 'rafales km/h', peak_at: '{v} à {t}',
     h48: '{n}&nbsp;h · heure par heure', h48_legend: 'mm · chance de pluie · vent', h48_legend_nop: 'mm · vent', chance: 'chance',
     h48_legend_sky: 'ciel · mm · vent', sky_rows: 'nuages hauts · moyens · bas', bolts_arome: 'éclairs AROME',
-    storm_possible: 'Orage possible', storm_likely: 'Orage probable', storm_span: '{w} {d}de {a} à {b}', storm_until: '{w} jusqu’à {d}{b}',
+    storm_possible: 'Orage possible', storm_likely: 'Orage probable', storm_span: '{w} {d}de {a} à {b}', storm_until: '{w} jusqu\u2019à {d}{b}',
     storm_peak: 'Le plus fort vers {t} · {v} éclairs / 100&nbsp;km²', storm_peak_now: 'Le plus fort maintenant · {v} éclairs / 100&nbsp;km²',
     hail: 'Grêle', hail_none: 'non', hail_small_hail: 'petite grêle', hail_hail: 'grêle',
     visibility: 'Visibilité', vis_none: 'bonne', vis_reduced: 'réduite', vis_very_reduced: 'très réduite',
     chances: 'Chances par {h}&nbsp;h', chances_src: '{n} scénarios PE-AROME · fin du créneau', chances_src_plain: 'PE-AROME · fin du créneau',
-    pe_rain: 'Pluie ≥&nbsp;1&nbsp;mm', pe_gust56: 'Rafales ≥&nbsp;56', pe_gust93: 'Rafales ≥&nbsp;93', pe_storm: 'Orage', pe_snow: 'Neige ≥&nbsp;1&nbsp;mm', pe_hail: 'Grêle',
+    pe_rain: 'Pluie \u2265&nbsp;1&nbsp;mm', pe_gust56: 'Rafales \u2265&nbsp;56', pe_gust93: 'Rafales \u2265&nbsp;93', pe_storm: 'Orage', pe_snow: 'Neige \u2265&nbsp;1&nbsp;mm', pe_hail: 'Grêle',
     kind_rain: 'Pluie', kind_drizzle: 'Bruine', kind_freezing: 'Pluie verglaçante', kind_snow: 'Neige', kind_wet_snow: 'Neige mouillée',
     kind_rain_snow: 'Pluie et neige', kind_ice_pellets: 'Granules de glace', kind_snow_pellets: 'Neige roulée', kind_hail: 'Grêle',
     kind_unknown: 'Précipitations',
     read_at: 'lue à {t}', bulletin: 'Le bulletin et les conseils de {issuer}', bulletin_plain: 'Le bulletin officiel',
     floods: 'Crues', no_river: 'Aucun tronçon de rivière en vigilance près du lieu.',
-    no_coverage: 'Aucune source d’alertes officielles relayée par Vigie ne couvre ce lieu.',
+    no_coverage: 'Aucune source d\u2019alertes officielles relayée par Vigie ne couvre ce lieu.',
     nothing: 'Aucune vigilance en cours ni annoncée.', official_text: 'texte officiel tel quel',
     quakes: 'Séismes proches', quake: 'Séisme M&nbsp;{m} à {km}&nbsp;km', quake_dir: 'Séisme M&nbsp;{m} à {km}&nbsp;km {dir}',
     nothing_to_report: 'Rien à signaler', not_relayed: 'Alertes officielles non relayées ici',
-    yesterday: 'hier', today_word: 'aujourd’hui',
+    yesterday: 'hier', today_word: 'aujourd\u2019hui',
     sea_rising: 'La mer monte', sea_falling: 'La mer descend', tide: 'Marée', coef: 'coef. {c} (estimé)',
     high_short: 'PM', low_short: 'BM', waves: 'Vagues', water: 'eau',
     sea_CALM: 'calme', sea_SMOOTH: 'belle', sea_MODERATE: 'agitée', sea_ROUGH: 'forte', sea_VERY_ROUGH: 'très forte', sea_HIGH: 'grosse', sea_PHENOMENAL: 'énorme',
@@ -226,10 +226,10 @@ const TEXT = {
     act_surf: 'Surf', act_kite: 'Kite / wing', act_boat: 'Bateau', act_shore_fishing: 'Pêche à pied',
     verdict_good: 'Bon', verdict_possible: 'Possible', verdict_poor: 'Déconseillé', no_verdict: 'Pas de verdict', cannot_judge: 'Ne peut pas être jugé ici',
     rules_note: 'Règles de Vigie, pas pour la sécurité ni la navigation',
-    tide_note: 'Marée du large calculée par Vigie, pas pour la navigation ; dans une baie, la marée réelle peut arriver plus d’une heure après.',
+    tide_note: 'Marée du large calculée par Vigie, pas pour la navigation ; dans une baie, la marée réelle peut arriver plus d\u2019une heure après.',
     milder: 'Plus doux que la normale', cooler: 'Plus frais que la normale', near_normal: 'Proche des normales',
     gust_near_record: 'Rafales proches du record de {month}', gust_record: 'Rafales au niveau du record de {month}',
-    today_vs: 'Aujourd’hui, comparé à {month}', station_at: 'station à {km}&nbsp;km',
+    today_vs: 'Aujourd\u2019hui, comparé à {month}', station_at: 'station à {km}&nbsp;km',
     gusts_kmh: 'Rafales, en km/h', measured_lbl: 'mesuré {v}', forecast_lbl: 'prévu {v}', record_lbl: 'record {v} ({y})',
     forecast_src: 'prévu : {src}', measured_wind: 'Vent mesuré', ago: 'il y a {n}&nbsp;min', station: 'Station {n}',
     normal_foot: 'Données : Météo-France (fiches climatologiques, observations) · comparaison calculée par Vigie',
@@ -245,54 +245,54 @@ const TEXT = {
     weather_title: 'Météo', home_entity: 'entité météo de la maison, pas Vigie',
     season: 'De saison', tomorrow: 'demain', day_after: 'après-demain',
     aval: 'Avalanches', aval_word: ['', 'faible', 'limité', 'marqué', 'fort', 'très fort'], aval_pill: 'Avalanches · risque {l} ({w})',
-    aval_sector: 'Secteur : {n}', aval_until: 'Bulletin valable jusqu’à {t}', aval_note: 'Risque du bulletin de montagne (BRA), distinct de la vigilance',
-    aval_link: 'Le bulletin d’avalanche de {issuer}',
+    aval_sector: 'Secteur : {n}', aval_until: 'Bulletin valable jusqu\u2019à {t}', aval_note: 'Risque du bulletin de montagne (BRA), distinct de la vigilance',
+    aval_link: 'Le bulletin d\u2019avalanche de {issuer}',
     problem_new_snow: 'neige fraîche', problem_wind_slab: 'neige soufflée', problem_persistent_weak_layers: 'couches fragiles persistantes',
     problem_wet_snow: 'neige mouillée', problem_gliding_snow: 'avalanches de glissement', problem_cornices: 'corniches',
     problem_favourable_situation: 'situation favorable', problem_no_distinct_avalanche_problem: 'pas de problème avalancheux marqué',
     drought: 'Sécheresse', drought_vigilance: 'vigilance', drought_alerte: 'alerte', drought_alerte_renforcee: 'alerte renforcée', drought_crise: 'crise',
-    restrictions: 'restrictions d’eau', restrictions_long: 'Des restrictions d’usage de l’eau sont en vigueur.',
-    water_AEP: 'Eau potable', water_SUP: 'Eaux de surface', water_SOU: 'Eaux souterraines', until_date: 'jusqu’au {d}',
+    restrictions: 'restrictions d\u2019eau', restrictions_long: 'Des restrictions d\u2019usage de l\u2019eau sont en vigueur.',
+    water_AEP: 'Eau potable', water_SUP: 'Eaux de surface', water_SOU: 'Eaux souterraines', until_date: 'jusqu\u2019au {d}',
     drought_link: 'Les restrictions sur VigiEau',
-    pollen: 'Pollens', pollen_pill: 'Pollens · {s}', pollen_det: 'jusqu’à {p}&nbsp;grains/m³',
-    pollen_note: 'Pic du jour en grains par m³ d’air, prévision du modèle européen CAMS, pas un comptage.',
+    pollen: 'Pollens', pollen_pill: 'Pollens · {s}', pollen_det: 'jusqu\u2019à {p}&nbsp;grains/m³',
+    pollen_note: 'Pic du jour en grains par m³ d\u2019air, prévision du modèle européen CAMS, pas un comptage.',
     species_alder: 'aulne', species_birch: 'bouleau', species_grass: 'graminées', species_mugwort: 'armoise', species_olive: 'olivier',
     species_ragweed: 'ambroisie',
-    pollen_word: ['', 'très faible', 'faible', 'modéré', 'élevé', 'très élevé', 'extrêmement élevé'], today: 'aujourd’hui',
-    pollen_atmo_note: 'Indice d’Atmo France pour la commune ({n}), sur {d} jours.',
+    pollen_word: ['', 'très faible', 'faible', 'modéré', 'élevé', 'très élevé', 'extrêmement élevé'], today: 'aujourd\u2019hui',
+    pollen_atmo_note: 'Indice d\u2019Atmo France pour la commune ({n}), sur {d} jours.',
     soil: 'Sols', soil_note: 'Humidité du sol sur 10 jours, comparée aux années 1991-2020 (Météo-France, maille de 8 km).',
     soil_class: { extremely_dry: 'Extrêmement sec', very_dry: 'Très sec', moderately_dry: 'Modérément sec', normal: 'Autour de la normale',
       moderately_wet: 'Modérément humide', very_wet: 'Très humide', extremely_wet: 'Extrêmement humide' },
     soil_dry: 'sec', soil_normal: 'normal', soil_wet: 'humide',
     soil_back_dry: 'Un sol aussi sec revient {p} en cette saison.', soil_back_wet: 'Un sol aussi humide revient {p} en cette saison.',
-    soil_period: ['moins d’une année sur 25', 'une année sur 10 à 25', 'une année sur 5 à 10'],
+    soil_period: ['moins d\u2019une année sur 25', 'une année sur 10 à 25', 'une année sur 5 à 10'],
     sarg: 'Sargasses', sarg_word: ['', 'très faible', 'faible', 'moyen', 'élevé', 'très élevé'], sarg_pill: 'Sargasses · H2S {w}',
     sarg_line: 'Gaz des algues échouées, moyenne des 24 h publiée {d} à midi.', sarg_sensor: '{h} capteur sur {n} · {w}',
     sarg_sensors: '{h} capteurs sur {n} · {w}', sarg_note: 'Mesuré par Madininair près du rivage : une mesure, pas une prévision des échouements.',
     sarg_title: 'Gaz des sargasses échouées', sarg_when: '{d}, midi', sarg_sub: 'H2S, moyenne des 24 h, un point par capteur de Madininair.',
-    sarg_view_note: 'Une mesure de l’air près du rivage, pas une prévision des échouements.',
-    ecl: 'Éclipse', ecl_kind: { total: 'totale', annular: 'annulaire', partial: 'partielle' }, ecl_today: 'aujourd’hui', ecl_tomorrow: 'demain',
+    sarg_view_note: 'Une mesure de l\u2019air près du rivage, pas une prévision des échouements.',
+    ecl: 'Éclipse', ecl_kind: { total: 'totale', annular: 'annulaire', partial: 'partielle' }, ecl_today: 'aujourd\u2019hui', ecl_tomorrow: 'demain',
     ecl_pill: 'Éclipse {d} · {p}', ecl_pill_central: 'Éclipse {k} {d}', ecl_hidden: '{p} du Soleil caché à {t}', ecl_span: 'de {a} à {b}',
     ecl_sun_at: 'Soleil à {a}°', ecl_sun_down: 'Soleil couché', ecl_here: 'Éclipse {k} ici', ecl_here_hidden: '{p} du Soleil caché',
-    ecl_total_for: '{d} de totalité', ecl_annular_for: '{d} d’anneau', ecl_begin: 'Début', ecl_max: 'Maximum', ecl_end: 'Fin',
+    ecl_total_for: '{d} de totalité', ecl_annular_for: '{d} d\u2019anneau', ecl_begin: 'Début', ecl_max: 'Maximum', ecl_end: 'Fin',
     ecl_rise: 'Le Soleil se lève éclipsé à {t}', ecl_set: 'Le Soleil se couche éclipsé à {t}', ecl_rise_short: 'lever', ecl_set_short: 'coucher',
-    ecl_clouds: 'Les nuages à l’heure du maximum', ecl_hourly: 'Prévision heure par heure', ecl_cover: '{p} de nuages',
+    ecl_clouds: 'Les nuages à l\u2019heure du maximum', ecl_hourly: 'Prévision heure par heure', ecl_cover: '{p} de nuages',
     ecl_ens: 'Prévision · {n} scénarios ECMWF', ecl_ens_later: 'Prévision · scénarios ECMWF', ecl_ens_clear: '{k}/{n} dégagés', ecl_from: 'dès le {d}',
-    ecl_past: 'Années passées · {y}', ecl_past_clear: '{p} dégagé', ecl_clear: 'dégagé (≤ 25 %)', ecl_between: 'entre les deux', ecl_cloudy: 'couvert (≥ 75 %)',
-    ecl_later: 'La prévision d’ensemble s’ajoutera 14 jours avant l’éclipse.',
+    ecl_past: 'Années passées · {y}', ecl_past_clear: '{p} dégagé', ecl_clear: 'dégagé (\u2264 25 %)', ecl_between: 'entre les deux', ecl_cloudy: 'couvert (\u2265 75 %)',
+    ecl_later: 'La prévision d\u2019ensemble s\u2019ajoutera 14 jours avant l\u2019éclipse.',
     ecl_uncertain: 'Plusieurs jours avant, la prévision des nuages reste incertaine : les scénarios se contredisent souvent.',
-    ecl_safety: 'Ne jamais regarder le Soleil sans lunettes d’éclipse.', ecl_elsewhere: '{k} ailleurs sur sa bande',
+    ecl_safety: 'Ne jamais regarder le Soleil sans lunettes d\u2019éclipse.', ecl_elsewhere: '{k} ailleurs sur sa bande',
     fire: 'Feux de forêt', fire_word: ['', 'faible', 'modéré', 'élevé', 'très élevé'], fire_pill: 'Feux de forêt · danger {w}',
     fire_note: 'Météo des forêts : un danger pour tout le département, publié de juin à septembre.', dept: 'Département : {n}',
-    dir_from: ['du nord', 'du nord-est', 'd’est', 'du sud-est', 'du sud', 'du sud-ouest', 'd’ouest', 'du nord-ouest'],
-    dir_to: ['au nord', 'au nord-est', 'à l’est', 'au sud-est', 'au sud', 'au sud-ouest', 'à l’ouest', 'au nord-ouest'],
+    dir_from: ['du nord', 'du nord-est', 'd\u2019est', 'du sud-est', 'du sud', 'du sud-ouest', 'd\u2019ouest', 'du nord-ouest'],
+    dir_to: ['au nord', 'au nord-est', 'à l\u2019est', 'au sud-est', 'au sud', 'au sud-ouest', 'à l\u2019ouest', 'au nord-ouest'],
     beach_n: 'Plage {n}', high_at: 'pleine mer {t}', low_at: 'basse mer {t}', swell_k: 'Houle', wind_k: 'Vent', wind_onshore: 'de mer',
-    wind_offshore: 'de terre', wind_cross_shore: 'le long de la côte', baines: 'Baïnes', baines_now: 'En cours', baines_until: 'jusqu’à {t}',
-    baines_tip: 'Courant des baïnes le plus fort de {a} à {b} (basse mer à {low})', water_quality: 'Qualité de l’eau', water_quality_short: 'Qualité',
+    wind_offshore: 'de terre', wind_cross_shore: 'le long de la côte', baines: 'Baïnes', baines_now: 'En cours', baines_until: 'jusqu\u2019à {t}',
+    baines_tip: 'Courant des baïnes le plus fort de {a} à {b} (basse mer à {low})', water_quality: 'Qualité de l\u2019eau', water_quality_short: 'Qualité',
     quality_excellent: 'Excellente', quality_good: 'Bonne', quality_sufficient: 'Suffisante', quality_poor: 'Insuffisante', quality_unclassified: 'Non classée',
     quality_d: 'classe sur 4 ans', quality_d_short: 'sur 4 ans', guard_k: 'Plage surveillée', guard_k_short: 'Surveillance', guard_v: 'En saison', guard_d: 'pas tous les jours', guard_d_short: 'selon les jours', sunset_k: 'Coucher du soleil',
     sunrise_k: 'Lever du soleil', sunrise_d: 'lever {t}', sunset_d: 'coucher {t}', activities: 'Activités', next_24h: 'dans les 24&nbsp;h',
-    best_from: 'au mieux {a}–{b}', best_until: 'au mieux jusqu’à {b}', tide_24: 'Marée · 24&nbsp;h', tide_nav: 'pas pour la navigation',
+    best_from: 'au mieux {a}\u2013{b}', best_until: 'au mieux jusqu\u2019à {b}', tide_24: 'Marée · 24&nbsp;h', tide_nav: 'pas pour la navigation',
     next_hours: 'Les prochaines heures', every_3h: 'toutes les 3&nbsp;h', row_waves: 'Vagues <small>m</small>', row_period: 'Période <small>s</small>',
     row_wind: 'Vent <small>km/h</small>', sea_at: 'La mer à {t}', part_swell1: 'Houle principale', part_swell2: 'Houle secondaire',
     part_wind: 'Mer du vent', part_long: 'longue, du large', part_medium: 'période moyenne', part_short: 'période courte', part_chop: 'clapot local', part_from: 'de {d}', part_dirs: ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'],
@@ -325,14 +325,14 @@ const TEXT = {
     mp_keep: 'Keep', mp_kept: 'Kept', mp_keep_help: 'Keep this beach on the Sea page, on every screen', mp_unkeep_help: 'Remove this beach from the Sea page',
     mp_full: 'Six beaches at most: remove one to keep this one.', mp_keep_error: 'The star was not saved.', mp_open: 'Sea page', mp_close: 'Close',
     mp_no_verdict: 'not rated', mp_near: 'near {n}', mp_place_note: 'A place of the coast, without a forecast.', pl_port: 'Port', pl_slipway: 'Slipway',
-    pl_anchorage: 'Anchorage', pl_dive: 'Dive site', pl_bathing: 'Bathing site', mp_loading: 'Loading the map…',
+    pl_anchorage: 'Anchorage', pl_dive: 'Dive site', pl_bathing: 'Bathing site', mp_loading: 'Loading the map\u2026',
     mp_no_gl: 'Map not available on this device', mp_error: 'The map did not load.',
     mp_layers: 'Layers', mp_l_towns: 'Weather in towns', mp_towns_paused: 'Paused: the public server limits the reads of the hour.',
     mp_moment: 'Time', mp_now: 'Now', mp_tomorrow: 'Tomorrow {h}', mp_town_now: 'Now · {t}', mp_today: 'Today',
     mp_dry: 'dry', mp_humidity: 'humidity {n}&nbsp;%', mp_rain_mm: 'rain {v} mm',
-    mp_point: 'Point chosen', mp_saved_place: 'Kept place', mp_point_loading: 'Reading the weather of this point…',
+    mp_point: 'Point chosen', mp_saved_place: 'Kept place', mp_point_loading: 'Reading the weather of this point\u2026',
     mp_point_failed: 'The weather of this point could not be read.', mp_keep_place: 'Keep this place', mp_all_weather: 'All its weather',
-    mp_rename: 'Rename', mp_remove: 'Remove', mp_remove_ask: 'Remove “{n}” from your places?', mp_cancel: 'Cancel', mp_keep_ok: 'Keep',
+    mp_rename: 'Rename', mp_remove: 'Remove', mp_remove_ask: 'Remove \u201C{n}\u201D from your places?', mp_cancel: 'Cancel', mp_keep_ok: 'Keep',
     mp_name_label: 'Name of the place', mp_name_placeholder: 'E.g. Country house', mp_icon: 'Icon',
     mp_name_ideas: ['Country house', 'Fishing spot', 'Chalet'],
     mp_icon_pin: 'Pin', mp_icon_home: 'House', mp_icon_fish: 'Fishing', mp_icon_mountain: 'Mountain', mp_icon_waves: 'Sea', mp_icon_star: 'Star',
@@ -342,16 +342,16 @@ const TEXT = {
     at_menu: 'Choose the place shown', at_add: 'Add a place on the map', at_back: 'Back to {n}',
     mp_l_flow: 'Forecast wind (animated)', mp_l_wind: 'Measured wind', mp_flow_at: 'Forecast wind for {t}',
     mp_flow_at_old: 'Forecast wind for {t} (the next one not read yet)', mp_flow_strong: '{s} and more',
-    mp_flow_loading: 'Loading the forecast wind…', mp_flow_failed: 'The forecast wind could not be loaded.',
+    mp_flow_loading: 'Loading the forecast wind\u2026', mp_flow_failed: 'The forecast wind could not be loaded.',
     mp_flow_off: 'The forecast wind is not available at the moment.', mp_wind_at: 'Wind measured at {t}',
-    mp_wind_loading: 'Loading the wind…', mp_wind_failed: 'The wind could not be loaded.',
+    mp_wind_loading: 'Loading the wind\u2026', mp_wind_failed: 'The wind could not be loaded.',
     mp_wind_empty: 'No wind measure in this area.', mp_wind_from: 'Wind {s} {d}', mp_wind_calm: 'Wind {s}, no direction',
     mp_wind_gusts: 'Gusts {s}', mp_station_at: 'Station at {a} m · measured at {t}', mp_station_at_noalt: 'Station · measured at {t}',
     mp_buoy_at: 'Offshore buoy · measured at {t}', mp_station: 'Météo-France station', mp_buoy_name: '{name} buoy',
     mp_wind_note: 'Measured, not a forecast: the mean over 10 minutes; the beak shows where the wind goes.',
     mp_l_radar: 'Rain radar', mp_radar_at: 'Rain radar · {t}', mp_radar_play: 'Play', mp_radar_pause: 'Pause',
     mp_radar_slider: 'Radar image, from the oldest to the newest', mp_radar_legend: 'Rain intensity in millimetres per hour',
-    mp_radar_note: 'Measured by radar, not a forecast.', mp_radar_loading: 'Loading the rain radar…',
+    mp_radar_note: 'Measured by radar, not a forecast.', mp_radar_loading: 'Loading the rain radar\u2026',
     mp_radar_failed: 'The rain radar could not be loaded.', mp_radar_off: 'The rain radar is not available at the moment.',
     mp_radar_none: 'No radar over this area: France, the Antilles, La Réunion and New Caledonia only.',
     station_n: 'Station {n}', mtn_now: 'now', mtn_from: 'from {t}', mtn_snow_down: 'Snow {w}, down to the base',
@@ -370,16 +370,16 @@ const TEXT = {
     mtn_days_legend_nosnow: 'high / low · wind',
     snow_ground: 'Snow on the ground · base to top', snow_none_here: 'no snow', snow_measured: 'measured: {v}',
     snow_day0: 'today', snow_day1: 'yesterday',
-    snow_note: 'Bars: Météo-France’s model for the {m} massif, flat ground ({d}).',
+    snow_note: 'Bars: Météo-France\u2019s model for the {m} massif, flat ground ({d}).',
     snow_note_between: 'Between two 300&nbsp;m levels, the depth is interpolated.',
     snow_note_scale: 'A full bar = {s}, a dotted line per metre.',
     snow_note_station: 'In blue: depth measured {w} by the {n} station.',
     mtn_old: 'The Vigie instance does not give the weather at a chosen altitude yet: the Mountain page waits for its update.',
-    mtn_no_area: 'No ski area of this name nor at this position: choose it, or type the altitude of the top, in the card’s editor.',
-    mtn_area_gone: 'The ski area chosen is no longer within 30&nbsp;km of this position: choose another in the card’s editor.',
+    mtn_no_area: 'No ski area of this name nor at this position: choose it, or type the altitude of the top, in the card\u2019s editor.',
+    mtn_area_gone: 'The ski area chosen is no longer within 30&nbsp;km of this position: choose another in the card\u2019s editor.',
     mtn_heights_of: 'Altitudes of the lifts of the {n} area',
-    loading: 'Loading…', not_found: 'No Vigie entry is loaded in Home Assistant.',
-    weather_off: 'The option “Weather of the place and dashboard card” of this entry is unticked.',
+    loading: 'Loading\u2026', not_found: 'No Vigie entry is loaded in Home Assistant.',
+    weather_off: 'The option \u201CWeather of the place and dashboard card\u201D of this entry is unticked.',
     error: 'The data of Vigie do not answer for now.',
     updated: 'Updated at {t}', feels: 'feels like {t}°', gusts: 'gusts', kmh: 'km/h',
     warning: '{level} warning', level_yellow: 'Yellow', level_orange: 'Orange', level_red: 'Red',
@@ -406,7 +406,7 @@ const TEXT = {
     hail: 'Hail', hail_none: 'no', hail_small_hail: 'small hail', hail_hail: 'hail',
     visibility: 'Visibility', vis_none: 'good', vis_reduced: 'reduced', vis_very_reduced: 'very reduced',
     chances: 'Chances per {h}&nbsp;h', chances_src: '{n} PE-AROME scenarios · end of the window', chances_src_plain: 'PE-AROME · end of the window',
-    pe_rain: 'Rain ≥&nbsp;1&nbsp;mm', pe_gust56: 'Gusts ≥&nbsp;56', pe_gust93: 'Gusts ≥&nbsp;93', pe_storm: 'Thunderstorm', pe_snow: 'Snow ≥&nbsp;1&nbsp;mm', pe_hail: 'Hail',
+    pe_rain: 'Rain \u2265&nbsp;1&nbsp;mm', pe_gust56: 'Gusts \u2265&nbsp;56', pe_gust93: 'Gusts \u2265&nbsp;93', pe_storm: 'Thunderstorm', pe_snow: 'Snow \u2265&nbsp;1&nbsp;mm', pe_hail: 'Hail',
     kind_rain: 'Rain', kind_drizzle: 'Drizzle', kind_freezing: 'Freezing rain', kind_snow: 'Snow', kind_wet_snow: 'Wet snow',
     kind_rain_snow: 'Rain and snow', kind_ice_pellets: 'Ice pellets', kind_snow_pellets: 'Snow pellets', kind_hail: 'Hail',
     kind_unknown: 'Precipitation',
@@ -476,7 +476,7 @@ const TEXT = {
     ecl_rise: 'The Sun rises eclipsed at {t}', ecl_set: 'The Sun sets eclipsed at {t}', ecl_rise_short: 'sunrise', ecl_set_short: 'sunset',
     ecl_clouds: 'The clouds at the hour of the peak', ecl_hourly: 'Hourly forecast', ecl_cover: '{p} cloud cover',
     ecl_ens: 'Forecast · {n} ECMWF scenarios', ecl_ens_later: 'Forecast · ECMWF scenarios', ecl_ens_clear: '{k}/{n} clear', ecl_from: 'from {d}',
-    ecl_past: 'Past years · {y}', ecl_past_clear: '{p} clear', ecl_clear: 'clear (≤ 25 %)', ecl_between: 'in between', ecl_cloudy: 'cloudy (≥ 75 %)',
+    ecl_past: 'Past years · {y}', ecl_past_clear: '{p} clear', ecl_clear: 'clear (\u2264 25 %)', ecl_between: 'in between', ecl_cloudy: 'cloudy (\u2265 75 %)',
     ecl_later: 'The ensemble forecast will be added 14 days before the eclipse.',
     ecl_uncertain: 'Several days ahead, the cloud forecast stays uncertain: the scenarios often disagree.',
     ecl_safety: 'Never look at the Sun without eclipse glasses.', ecl_elsewhere: '{k} elsewhere along its path',
@@ -490,7 +490,7 @@ const TEXT = {
     quality_excellent: 'Excellent', quality_good: 'Good', quality_sufficient: 'Sufficient', quality_poor: 'Poor', quality_unclassified: 'Unclassified',
     quality_d: 'class over 4 years', quality_d_short: 'over 4 years', guard_k: 'Lifeguarded beach', guard_k_short: 'Lifeguards', guard_v: 'In season', guard_d: 'not every day', guard_d_short: 'some days', sunset_k: 'Sunset',
     sunrise_k: 'Sunrise', sunrise_d: 'sunrise {t}', sunset_d: 'sunset {t}', activities: 'Activities', next_24h: 'next 24&nbsp;h',
-    best_from: 'best {a}–{b}', best_until: 'best until {b}', tide_24: 'Tide · 24&nbsp;h', tide_nav: 'not for navigation',
+    best_from: 'best {a}\u2013{b}', best_until: 'best until {b}', tide_24: 'Tide · 24&nbsp;h', tide_nav: 'not for navigation',
     next_hours: 'The next hours', every_3h: 'every 3&nbsp;h', row_waves: 'Waves <small>m</small>', row_period: 'Period <small>s</small>',
     row_wind: 'Wind <small>km/h</small>', sea_at: 'The sea at {t}', part_swell1: 'Primary swell', part_swell2: 'Secondary swell',
     part_wind: 'Wind sea', part_long: 'long, from offshore', part_medium: 'medium period', part_short: 'short period', part_chop: 'local chop', part_from: 'from {d}', part_dirs: ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'],
@@ -537,7 +537,7 @@ const REASON = {
     low_water: 'Basse mer', coefficient: 'Coefficient', swell_height: 'Houle', swell_period: 'Période', swell_direction: 'Houle', tide: 'Marée', vigilance: 'Vigilance' },
     state: { 'swell_height.too_small': 'trop petite', 'swell_height.small': 'petite', 'swell_height.right': 'bonne', 'swell_height.big': 'forte',
       'swell_height.too_big': 'trop forte', 'swell_period.short': 'courte', 'swell_period.medium': 'moyenne', 'swell_period.long': 'longue',
-      'swell_direction.facing': 'de face', 'swell_direction.oblique': 'de biais', 'swell_direction.off_axis': 'hors de l’axe', 'wind.light': 'léger',
+      'swell_direction.facing': 'de face', 'swell_direction.oblique': 'de biais', 'swell_direction.off_axis': 'hors de l\u2019axe', 'wind.light': 'léger',
       'wind.offshore': 'de terre', 'wind.cross_shore': 'parallèle à la côte', 'wind.onshore': 'de mer', 'wind.strong': 'trop fort', 'wind.in_range': 'dans la plage voulue',
       'wind.a_bit_light': 'un peu faible', 'wind.a_bit_strong': 'un peu fort', 'wind.too_light': 'trop faible', 'wind.too_strong': 'trop fort',
       'tide.right_stage': 'bon moment', 'tide.wrong_stage': 'mauvais moment', 'gust_gap.steady': 'régulières', 'gust_gap.gusty': 'marquées',
@@ -564,32 +564,32 @@ const REASON = {
       'coefficient.large': 'large', 'coefficient.very_large': 'very large', 'vigilance.red': 'red', 'vigilance.orange': 'orange' } },
 };
 const EDITOR_TEXT = {
-  fr: { entry_id: 'Lieu (entrée Vigie)', name: 'Nom affiché', pages: 'Pages affichées et leur ordre', pages_help: 'Glisser une ligne ou utiliser les flèches pour changer l’ordre. Une page sans donnée pour le lieu ne s’affiche pas, même cochée.',
-    start_page: 'Page d’ouverture', idle: 'Écran qu’on ne touche pas', idle_return: 'Retour à la page d’ouverture après une minute', idle_cycle: 'Faire défiler les pages toutes les 20 secondes',
+  fr: { entry_id: 'Lieu (entrée Vigie)', name: 'Nom affiché', pages: 'Pages affichées et leur ordre', pages_help: 'Glisser une ligne ou utiliser les flèches pour changer l\u2019ordre. Une page sans donnée pour le lieu ne s\u2019affiche pas, même cochée.',
+    start_page: 'Page d\u2019ouverture', idle: 'Écran qu\u2019on ne touche pas', idle_return: 'Retour à la page d\u2019ouverture après une minute', idle_cycle: 'Faire défiler les pages toutes les 20 secondes',
     idle_none: 'Rester sur la page choisie', beaches: 'Plages de la page Mer',
-    beaches_help: 'Jusqu’à 6 spots à moins de 60 km, chacun dans un onglet de la page Mer ; sans plage cochée, la page Mer montre le spot ci-dessous.',
-    beaches_kept_help: 'Jusqu’à 6 plages, chacune dans un onglet de la page Mer : les spots à moins de 60 km, et ceux gardés d’une étoile sur la page Carte. La liste vaut pour tous les écrans de ce lieu et s’enregistre tout de suite ; sans plage, la page Mer montre le spot ci-dessous.',
+    beaches_help: 'Jusqu\u2019à 6 spots à moins de 60 km, chacun dans un onglet de la page Mer ; sans plage cochée, la page Mer montre le spot ci-dessous.',
+    beaches_kept_help: 'Jusqu\u2019à 6 plages, chacune dans un onglet de la page Mer : les spots à moins de 60 km, et ceux gardés d\u2019une étoile sur la page Carte. La liste vaut pour tous les écrans de ce lieu et s\u2019enregistre tout de suite ; sans plage, la page Mer montre le spot ci-dessous.',
     spot: 'Sans plage cochée : spot de la page Mer', spot_auto: 'Le plus proche (moins de 20 km)', spot_none: 'Aucun',
-    weather_entity: 'Hors de France : entité météo de la maison', weather_entity_help: 'Pour l’accueil d’un lieu hors de France ; sans elle, l’accueil montre les alertes, les séismes et la marée.',
-    icon_style: 'Style des icônes météo', icon_style_help: 'Les icônes de l’écran Meridien, en quatre styles ; leurs couleurs suivent le thème clair ou sombre.',
-    icons_meridien: 'Meridien (celles de l’écran)', icons_line: 'Trait', icons_duo: 'Duo', icons_badge: 'Pastille',
-    hours_style: 'Style des heures de l’accueil', days_style: 'Style des jours de l’accueil',
-    home_blocks: 'Blocs de l’accueil', home_blocks_help: 'Ce que l’accueil montre, en France ; décocher un bloc le retire, les autres prennent sa place. Tout décocher revient à tout montrer.',
-    block_now: 'Maintenant et ses jauges', block_sky_band: 'Course du soleil et lune', block_rain_hour: 'Pluie de l’heure (ou orage)', block_season: 'Ligne de la saison', block_hours: 'Heures', block_days: 'Jours',
-    sky_rain: 'Pluie du ciel dessiné', rain_veil: 'Voile bleu sous l’arc du soleil', rain_ribbon: 'Ruban sous le ciel', rain_columns: 'Colonnes bleues',
+    weather_entity: 'Hors de France : entité météo de la maison', weather_entity_help: 'Pour l\u2019accueil d\u2019un lieu hors de France ; sans elle, l\u2019accueil montre les alertes, les séismes et la marée.',
+    icon_style: 'Style des icônes météo', icon_style_help: 'Les icônes de l\u2019écran Meridien, en quatre styles ; leurs couleurs suivent le thème clair ou sombre.',
+    icons_meridien: 'Meridien (celles de l\u2019écran)', icons_line: 'Trait', icons_duo: 'Duo', icons_badge: 'Pastille',
+    hours_style: 'Style des heures de l\u2019accueil', days_style: 'Style des jours de l\u2019accueil',
+    home_blocks: 'Blocs de l\u2019accueil', home_blocks_help: 'Ce que l\u2019accueil montre, en France ; décocher un bloc le retire, les autres prennent sa place. Tout décocher revient à tout montrer.',
+    block_now: 'Maintenant et ses jauges', block_sky_band: 'Course du soleil et lune', block_rain_hour: 'Pluie de l\u2019heure (ou orage)', block_season: 'Ligne de la saison', block_hours: 'Heures', block_days: 'Jours',
+    sky_rain: 'Pluie du ciel dessiné', rain_veil: 'Voile bleu sous l\u2019arc du soleil', rain_ribbon: 'Ruban sous le ciel', rain_columns: 'Colonnes bleues',
     sky_wind: 'Vent du ciel dessiné', wind_band: 'Bande teintée par sa force', wind_pills: 'Pastilles', wind_line: 'Courbe et rafales',
     sky_help: 'Seulement pour les heures ou les jours en ciel dessiné.',
-    sky_animation: 'Pluie et éclair animés', sky_animation_help: 'Les gouttes tombent lentement jusqu’au sol, l’éclair illumine le nuage de temps en temps ; rien ne bouge si le système demande moins d’animations.',
-    forecast_clouds: 'Nuages (comme l’écran Meridien)', forecast_classic: 'Classique (icônes et chiffres)', forecast_sky: 'Ciel dessiné (comme l’écran Meridien)',
-    forecast_style_help: 'Les heures et les jours de l’accueil. Nuages : le ciel par étage, la lumière et une courbe des températures, comme l’écran Meridien. Classique : une tuile par heure et par jour, avec son icône, ses températures, sa pluie, son soleil et son vent. Ciel dessiné : le ciel de l’écran Meridien dans une case par heure et par jour (à partir de demain), sous un en-tête doré selon l’ensoleillement, les nuages en haut, les températures dessus, l’arc du soleil rempli de sa lumière, la pluie en voile bleu à son pied et le vent dans une bande teintée par sa force.',
-    stations: 'Stations de la page Montagne', stations_help: 'Le nom et la position (sur la carte) suffisent : les altitudes du bas et du haut sont celles des remontées de son domaine skiable, celui du même nom ou celui où est la position, ou celui choisi dans la liste. Une altitude saisie remplace celle du domaine ; sans domaine, le bas est l’altitude de la maille du modèle et le haut est à saisir.',
+    sky_animation: 'Pluie et éclair animés', sky_animation_help: 'Les gouttes tombent lentement jusqu\u2019au sol, l\u2019éclair illumine le nuage de temps en temps ; rien ne bouge si le système demande moins d\u2019animations.',
+    forecast_clouds: 'Nuages (comme l\u2019écran Meridien)', forecast_classic: 'Classique (icônes et chiffres)', forecast_sky: 'Ciel dessiné (comme l\u2019écran Meridien)',
+    forecast_style_help: 'Les heures et les jours de l\u2019accueil. Nuages : le ciel par étage, la lumière et une courbe des températures, comme l\u2019écran Meridien. Classique : une tuile par heure et par jour, avec son icône, ses températures, sa pluie, son soleil et son vent. Ciel dessiné : le ciel de l\u2019écran Meridien dans une case par heure et par jour (à partir de demain), sous un en-tête doré selon l\u2019ensoleillement, les nuages en haut, les températures dessus, l\u2019arc du soleil rempli de sa lumière, la pluie en voile bleu à son pied et le vent dans une bande teintée par sa force.',
+    stations: 'Stations de la page Montagne', stations_help: 'Le nom et la position (sur la carte) suffisent : les altitudes du bas et du haut sont celles des remontées de son domaine skiable, celui du même nom ou celui où est la position, ou celui choisi dans la liste. Une altitude saisie remplace celle du domaine ; sans domaine, le bas est l\u2019altitude de la maille du modèle et le haut est à saisir.',
     ski_area: 'Domaine skiable', ski_area_help: 'Les domaines à moins de 30 km de la position, le plus proche en premier.',
-    area_auto: 'Automatique : {n}', area_auto_none: 'Automatique : aucun domaine du même nom ni à cette position', area_reading: 'Automatique (lecture des domaines proches…)',
-    area_unread: 'Automatique (la liste des domaines n’a pas pu être lue)', area_gone: '{n} (plus dans les 30 km)',
-    base_from: 'Vide : {a}, le pied du domaine {n}.', base_cell: 'Vide : l’altitude de la maille du modèle.',
+    area_auto: 'Automatique : {n}', area_auto_none: 'Automatique : aucun domaine du même nom ni à cette position', area_reading: 'Automatique (lecture des domaines proches\u2026)',
+    area_unread: 'Automatique (la liste des domaines n\u2019a pas pu être lue)', area_gone: '{n} (plus dans les 30 km)',
+    base_from: 'Vide : {a}, le pied du domaine {n}.', base_cell: 'Vide : l\u2019altitude de la maille du modèle.',
     top_from: 'Vide : {a}, le sommet du domaine {n}.', top_needed: 'À saisir : aucun domaine skiable trouvé pour cette station.',
     station_name: 'Nom de la station', location: 'Position', base_m: 'Altitude du bas (m)', top_m: 'Altitude du haut (m)', add_station: 'Ajouter une station', remove: 'Retirer',
-    up: 'Monter', down: 'Descendre', no_form: 'L’éditeur visuel ne s’est pas chargé : la carte se règle aussi en YAML (voir la documentation).' },
+    up: 'Monter', down: 'Descendre', no_form: 'L\u2019éditeur visuel ne s\u2019est pas chargé : la carte se règle aussi en YAML (voir la documentation).' },
   en: { entry_id: 'Place (Vigie entry)', name: 'Name shown', pages: 'Pages shown and their order', pages_help: 'Drag a row or use the arrows to change the order. A page with no data for the place is not shown, even ticked.',
     start_page: 'Opening page', idle: 'Screen nobody touches', idle_return: 'Back to the opening page after a minute', idle_cycle: 'Go through the pages every 20 seconds',
     idle_none: 'Stay on the page chosen', beaches: 'Beaches of the Sea page',
@@ -598,7 +598,7 @@ const EDITOR_TEXT = {
     spot: 'With no beach ticked: spot of the Sea page', spot_auto: 'The nearest (within 20 km)', spot_none: 'None',
     weather_entity: 'Outside France: weather entity of the home', weather_entity_help: 'For the home page of a place outside France; without it the home page shows the warnings, the earthquakes and the tide.',
     icon_style: 'Style of the weather icons', icon_style_help: 'The icons of the Meridien screen, in four styles; their colours follow the light or dark theme.',
-    icons_meridien: 'Meridien (the screen’s)', icons_line: 'Line', icons_duo: 'Duo', icons_badge: 'Badge',
+    icons_meridien: 'Meridien (the screen\u2019s)', icons_line: 'Line', icons_duo: 'Duo', icons_badge: 'Badge',
     hours_style: 'Style of the hours of the home page', days_style: 'Style of the days of the home page',
     home_blocks: 'Blocks of the home page', home_blocks_help: 'What the home page shows, in France; a block unticked goes, the others take its room. Nothing ticked shows them all.',
     block_now: 'Now and its gauges', block_sky_band: 'Course of the sun and moon', block_rain_hour: 'Rain of the hour (or storm)', block_season: 'Line of the season', block_hours: 'Hours', block_days: 'Days',
@@ -608,11 +608,11 @@ const EDITOR_TEXT = {
     sky_animation: 'Animated rain and lightning', sky_animation_help: 'The drops fall slowly to the ground, the lightning lights the cloud now and then; nothing moves when the system asks for less motion.',
     forecast_clouds: 'Clouds (like the Meridien screen)', forecast_classic: 'Classic (icons and figures)', forecast_sky: 'Drawn sky (like the Meridien screen)',
     forecast_style_help: 'The hours and the days of the home page. Clouds: the sky by level, the light and a temperature curve, as on the Meridien screen. Classic: a tile for each hour and each day, with its icon, its temperatures, its rain, its sunshine and its wind. Drawn sky: the sky of the Meridien screen in a case for each hour and each day (from tomorrow), under a header gilded by the sunshine, the clouds at the top, the temperatures on it, the arc of the sun filled with its light, the rain in a blue veil at its foot and the wind in a band tinted by its force.',
-    stations: 'Stations of the Mountain page', stations_help: 'The name and the position (on the map) are enough: the altitudes of the base and of the top are those of the lifts of its ski area, the one of the same name or the one the position stands in, or the one chosen in the list. An altitude typed replaces the area’s; without an area, the base is the altitude of the model’s cell and the top is to be typed.',
+    stations: 'Stations of the Mountain page', stations_help: 'The name and the position (on the map) are enough: the altitudes of the base and of the top are those of the lifts of its ski area, the one of the same name or the one the position stands in, or the one chosen in the list. An altitude typed replaces the area\u2019s; without an area, the base is the altitude of the model\u2019s cell and the top is to be typed.',
     ski_area: 'Ski area', ski_area_help: 'The areas within 30 km of the position, the nearest first.',
-    area_auto: 'Automatic: {n}', area_auto_none: 'Automatic: no area of the same name nor at this position', area_reading: 'Automatic (reading the areas nearby…)',
+    area_auto: 'Automatic: {n}', area_auto_none: 'Automatic: no area of the same name nor at this position', area_reading: 'Automatic (reading the areas nearby\u2026)',
     area_unread: 'Automatic (the list of the areas could not be read)', area_gone: '{n} (no longer within 30 km)',
-    base_from: 'Empty: {a}, the foot of the {n} area.', base_cell: 'Empty: the altitude of the model’s cell.',
+    base_from: 'Empty: {a}, the foot of the {n} area.', base_cell: 'Empty: the altitude of the model\u2019s cell.',
     top_from: 'Empty: {a}, the top of the {n} area.', top_needed: 'To type: no ski area found for this station.',
     station_name: 'Station name', location: 'Position', base_m: 'Base altitude (m)', top_m: 'Top altitude (m)', add_station: 'Add a station', remove: 'Remove',
     up: 'Up', down: 'Down', no_form: 'The visual editor did not load: the card can also be set in YAML (see the documentation).' },
@@ -888,7 +888,7 @@ function makeContext(lang, dark, width, data, config) {
     return typeof s === 'string' ? s.replace(/\{(\w+)\}/g, (_, k) => (vars[k] ?? '')) : s;
   };
   const fmt = (v, digits = 0) => {
-    if (!num(v)) return '–';
+    if (!num(v)) return '\u2013';
     const s = digits ? String(Math.round(v * 10 ** digits) / 10 ** digits) : String(Math.round(v));
     return lang === 'fr' ? s.replace('.', ',') : s;
   };
@@ -1308,7 +1308,7 @@ function eclipseView(c, chips) {
     `<span class="t2">${c.t('ecl_here', { k, K })}${sub ? ` · ${sub}` : ''}</span>${wider ? `<span class="t3" style="font-size:12px">${wider}</span>` : ''}</div></div>`;
   const rise = num(h.sunrise_utc) ? { t: h.sunrise_utc, w: 'ecl_rise_short' } : null, set = num(h.sunset_utc) ? { t: h.sunset_utc, w: 'ecl_set_short' } : null;
   const col = (label, ct, edge, main) => {
-    const time = ct ? eclHm(c, x, ct.time_utc) : edge ? eclHm(c, x, edge.t) : '–';
+    const time = ct ? eclHm(c, x, ct.time_utc) : edge ? eclHm(c, x, edge.t) : '\u2013';
     const below = ct ? (ct.sun_up && num(ct.sun_altitude_deg) ? c.t('ecl_sun_at', { a: c.fmt(ct.sun_altitude_deg) }) : c.t('ecl_sun_down')) : edge ? c.t(edge.w) : '';
     return `<div class="ecol"><span class="k">${c.t(label)}</span><b style="font-size:${main ? 20 : 17}px">${time}</b><span class="t3">${below}</span></div>`;
   };
@@ -1844,7 +1844,7 @@ function nightsOf(lat, lon, a, b) {
 // overlap one already laid is left out, with its point. The days after the curve keep their two curves, their band and their
 // points, as before. `g`: the geometry of `daysBlock` (`veil: false` leaves out the veil, `halo` draws a dark rim under the
 // curve, for the sky style; `clear` ({ lines, boxes }) gets the path of each curve and the box of each figure, for `fallMask`;
-// `daily`, for the sky style too: the high and the low of each day at their hour, in its column, rather than the peaks and dips —
+// `daily`, for the sky style too: the high and the low of each day at their hour, in its column, rather than the peaks and dips \u2014
 // the owner, 2026-12-13: "three temperatures one day, none the next: harmonise").
 function oneCurve(c, C, list, g) {
   const P = c.P, { cw, wa, cut, dC, yOf, mx, mn, id, dot, on } = g, H = 176 - cut + dC;
@@ -1905,7 +1905,7 @@ function oneCurve(c, C, list, g) {
 // it, the nights in dark bands behind it, its peaks and dips written at their hour), the highest and lowest of the other days as
 // two curves around a band (their scale over all the days); the rain as small
 // columns, one per 3 hours, as in the hours (sketch C of 2026-12-01: the scale of the radar in the title), over a thin line as long
-// as the hours known. Since 2026-12-12 (Axel's choice: "1 oui 2 oui"), the hours of sunshine of each day under its icon ("● 6 h",
+// as the hours known. Since 2026-12-12 (Axel's choice: "1 oui 2 oui"), the hours of sunshine of each day under its icon ("\u25CF 6 h",
 // the dot golden for a day of sun, see `sunTint`) and its amount of rain under its columns ("2 mm" from 0.5 mm, else "dry", as the
 // classic style), on every day the answer gives them, so that a day without hours of rain never looks dry. Then the strongest wind with its unit (and its direction where the hours of the answer cover the day), the gusts
 // below it, in their colour when strong. The clouds by level and the light by 3 hours, as the rain (see `skyHours`; no peak
@@ -1939,7 +1939,7 @@ function daysBlock(c, w, nMax, cut = 0, rest = 0) {
   const n = list.length;
   if (n < 2) return '';
   // Under 50 px a column has no room for "Mar 24" nor "0,5 mm" beside its neighbour: the day name alone, smaller amounts.
-  // "↖ 28 km/h" is 50 px wide (57 with three digits): its arrow only where it stays 4 px off the ring of today's column (a
+  // "\u2196 28 km/h" is 50 px wide (57 with three digits): its arrow only where it stays 4 px off the ring of today's column (a
   // 412 px phone has 54 px columns); else the wind with its unit alone (its direction is in the hours and on Details).
   const cw = w / Math.min(n, nMax), wa = cw * n, tight = cw < 50;
   const roomy = (v) => cw >= (v >= 100 ? 66 : 58);
@@ -2592,7 +2592,7 @@ function rainCurtain(list, xOf, base, full, id) {
 // The wind of the sky style (sketch C of the wind, 2026-12-13: "better integrated, as precise"): a band under each case, coloured
 // by the force of the wind (or of 60 % of its gust, when stronger), with no green nor blue (the blue is the rain's): slate to
 // 30 km/h, ochre, orange, red from 60, crimson from 80. On it, in white: where the wind comes from, its speed and, 5 km/h or more
-// above it, its gust ("11–21": 11 km/h, gusts at 21; "km/h" and "gusts" in full in the case of now and in the days).
+// above it, its gust ("11\u201321": 11 km/h, gusts at 21; "km/h" and "gusts" in full in the case of now and in the days).
 const WIND_FORCE = [[0, '#2E3A4E'], [10, '#3A4861'], [20, '#4D5A74'], [30, '#7C6C3C'], [40, '#A6732B'], [50, '#BF612F'], [60, '#C24A37'], [80, '#A8305A']];
 const windForce = (v) => WIND_FORCE.reduce((col, [m, k]) => (v >= m ? k : col), WIND_FORCE[0][1]);
 // `list`: {v, g, deg, first, day} for each case (v and g in km/h, null unknown); `x`, `w`: the left and the width of a case.
@@ -2603,13 +2603,13 @@ function windBand(c, list, x, w, y) {
     const v = num(e.v) ? e.v : null, g = num(e.g) ? e.g : null;
     svg += `<rect x="${r1(x(i) + 3)}" y="${y}" width="${r1(w(i) - 6)}" height="22" rx="6" fill="${windForce(Math.max(v ?? 0, (g ?? 0) * 0.6))}"/>`;
     if (v === null) return '<div class="wf"></div>';
-    const gust = g !== null && g >= v + 5 ? `<small class="wg">${e.first ? `&nbsp;${c.t('gusts_abbr')}&nbsp;` : '–'}${c.fmt(g)}</small>` : '';
+    const gust = g !== null && g >= v + 5 ? `<small class="wg">${e.first ? `&nbsp;${c.t('gusts_abbr')}&nbsp;` : '\u2013'}${c.fmt(g)}</small>` : '';
     return `<div class="wf">${num(e.deg) ? arrow(11, e.deg, '#FFFFFF') : ''}${c.fmt(v)}${e.first || e.day ? `<small>&nbsp;${c.t('kmh')}</small>` : ''}${gust}</div>`;
   });
   return { svg, cells, h: 24, at: 0 };
 }
-// The gust after the speed ("–21"; "gusts 21" in the case of now), in its colour when strong (`gustColour`), else grey.
-const gustAfter = (c, e, I) => (num(e.g) && num(e.v) && e.g >= e.v + 5 ? `<small class="wg" style="color:${gustColour(I, e.g) || I.t3}">${e.first ? `&nbsp;${c.t('gusts_abbr')}&nbsp;` : '–'}${c.fmt(e.g)}</small>` : '');
+// The gust after the speed ("\u201321"; "gusts 21" in the case of now), in its colour when strong (`gustColour`), else grey.
+const gustAfter = (c, e, I) => (num(e.g) && num(e.v) && e.g >= e.v + 5 ? `<small class="wg" style="color:${gustColour(I, e.g) || I.t3}">${e.first ? `&nbsp;${c.t('gusts_abbr')}&nbsp;` : '\u2013'}${c.fmt(e.g)}</small>` : '');
 // The wind in pills (`sky_wind: pills`): a pill of glass under each case, its arrow, its speed and its gust in grey.
 function windPills(c, list, x, w, y) {
   const I = PALETTES.dark;
@@ -2886,7 +2886,7 @@ function pressureTrend(c) {
   const hours = (last.time_utc - old.time_utc) / 3600;
   if (hours < 1.5) return '';
   const per3 = ((last.pressure_hpa - old.pressure_hpa) * 3) / hours;
-  return per3 >= 1 ? '↗' : per3 <= -1 ? '↘' : '→';
+  return per3 >= 1 ? '\u2197' : per3 <= -1 ? '\u2198' : '\u2192';
 }
 // The European air quality index in the bands of the site, and their colours.
 const AQI_FROM = [20, 40, 60, 80, 100];
@@ -2982,8 +2982,8 @@ function skyBand(c, w, h) {
   if (nowE > -0.833) s += `<circle cx="${r1(nowX)}" cy="${r1(nowY)}" r="11" fill="${alpha(P.icon.soleil, 0.22)}"/><circle class="astre" cx="${r1(nowX)}" cy="${r1(nowY)}" r="6.5" fill="${P.icon.soleil}"/>`;
   else s += `<circle class="astre" cx="${r1(nowX)}" cy="${r1(nowY)}" r="5" fill="${P.icon.lune}" stroke="${alpha(P.lueurNuit, 0.9)}" stroke-width="1.5"/>`;
   const label = (ts, txt, anchor, dx) => `<text x="${r1(X(ts) + dx)}" y="${base - 5}" font-size="11.5" font-weight="700" fill="${P.texte}" text-anchor="${anchor}">${txt}</text>`;
-  if (D.rise !== null) s += `<circle cx="${r1(X(D.rise))}" cy="${base}" r="3.2" fill="${P.jaune}"/>` + label(D.rise, `↑&nbsp;${c.hm(D.rise)}`, 'end', -5);
-  if (D.set !== null) s += `<circle cx="${r1(X(D.set))}" cy="${base}" r="3.2" fill="${P.orange}"/>` + label(D.set, `↓&nbsp;${c.hm(D.set)}`, 'start', 5);
+  if (D.rise !== null) s += `<circle cx="${r1(X(D.rise))}" cy="${base}" r="3.2" fill="${P.jaune}"/>` + label(D.rise, `\u2191&nbsp;${c.hm(D.rise)}`, 'end', -5);
+  if (D.set !== null) s += `<circle cx="${r1(X(D.set))}" cy="${base}" r="3.2" fill="${P.orange}"/>` + label(D.set, `\u2193&nbsp;${c.hm(D.set)}`, 'start', 5);
   const uv = c.point?.current?.uv_index, uvMax = c.point?.daily?.[0]?.uv_max;
   if (num(uv)) {
     const n = notch(UV_FROM, uv), col = P[UV_TONE[n]];
@@ -2992,7 +2992,7 @@ function skyBand(c, w, h) {
   }
   if (D.len) {
     const gain = Y?.len ? Math.round((D.len - Y.len) / 60) : 0;
-    s += `<text x="2" y="13" font-size="11" fill="${P.t2}">${c.t('daylight', { d: `<tspan font-weight="700" fill="${P.texte}">${dayLength(c, D.len)}</tspan>` })}${gain && gw >= 200 ? ` · ${gain > 0 ? '+' : '−'}${Math.abs(gain)}&nbsp;min` : ''}</text>`;
+    s += `<text x="2" y="13" font-size="11" fill="${P.t2}">${c.t('daylight', { d: `<tspan font-weight="700" fill="${P.texte}">${dayLength(c, D.len)}</tspan>` })}${gain && gw >= 200 ? ` · ${gain > 0 ? '+' : '\u2212'}${Math.abs(gain)}&nbsp;min` : ''}</text>`;
   }
   const moon = `<div class="lune">${moonDisc(P, 30, m, moonRight(c, m))}<b>${c.t('moon_lit', { n: c.fmt(m.lit * 100) })}</b><small>${c.t(m.waxing ? 'moon_waxing' : 'moon_waning')}</small></div>`;
   return `<div class="ciel" style="height:${h}px">${s}</svg>${moon}</div>`;
@@ -3010,7 +3010,7 @@ function skyLine(c, w, D) {
   const up = D.el(c.now) > -0.833;
   const arc = `<svg width="${aw}" height="${ah}" viewBox="0 0 ${aw} ${ah}" aria-hidden="true" style="flex:none"><line x1="0" x2="${aw}" y1="${ah - 2}" y2="${ah - 2}" stroke="${P.t4}"/>` +
     `<path class="course" d="${pts.join('')}" fill="none" stroke="${P.lueurSoleil}" stroke-width="2"/><circle cx="${r1(X(c.now))}" cy="${r1(up ? Yv(D.el(c.now)) : ah - 2)}" r="3.5" fill="${up ? P.icon.soleil : P.icon.lune}"/></svg>`;
-  const times = [D.rise !== null ? `↑&nbsp;${c.hm(D.rise)}` : '', D.set !== null ? `↓&nbsp;${c.hm(D.set)}` : ''].filter(Boolean).join(tight ? ' ' : ' · ');
+  const times = [D.rise !== null ? `\u2191&nbsp;${c.hm(D.rise)}` : '', D.set !== null ? `\u2193&nbsp;${c.hm(D.set)}` : ''].filter(Boolean).join(tight ? ' ' : ' · ');
   const len = D.len && w >= 420 ? `<span class="dj">${c.t('daylight', { d: dayLength(c, D.len) })}</span>` : '';
   const uv = num(cur.uv_index) ? `<span class="uvb" style="background:${P[UV_TONE[notch(UV_FROM, cur.uv_index)]]};color:${P.sur}">UV&nbsp;${c.fmt(cur.uv_index)}</span>` : '';
   return `<div class="ciel ligne${tight ? ' serre' : ''}">${arc}<b>${times}</b>${len}${uv}<span class="ml2">${moonDisc(P, 16, m, moonRight(c, m))}${c.fmt(m.lit * 100)}&nbsp;%</span></div>`;
@@ -3324,7 +3324,7 @@ function nextNoon(c) {
   while (ts - c.now < 12 * 3600) ts += 86400;
   return ts;
 }
-// The rain until then, said in a few periods: "Dry → 14:50", "Rain → 16:15", "Lull → 17:30"... A dry gap of 30 minutes or
+// The rain until then, said in a few periods: "Dry \u2192 14:50", "Rain \u2192 16:15", "Lull \u2192 17:30"... A dry gap of 30 minutes or
 // less between two rains is part of the rain, and a rain whose known rates all stay under 1 mm/h is light.
 function rainChips(c, until) {
   const P = c.P, runs = [];
@@ -3349,7 +3349,7 @@ function rainChips(c, until) {
       what = r.rs.length && Math.max(...r.rs) < 1 ? c.t('light_kind', { k: c.lang === 'fr' ? k : k.toLowerCase() }) : k;
     } else what = i > 0 && i < runs.length - 1 && r.to - r.from < 3 * 3600 ? c.t('lull') : c.t('dry_word');
     const st = r.wet ? rain : dry;
-    return `<span class="pp" style="background:${st.bg};border-color:${st.bd}"><i style="background:${st.dot}"></i>${what}<span>→ ${c.hm(r.to)}</span></span>`;
+    return `<span class="pp" style="background:${st.bg};border-color:${st.bd}"><i style="background:${st.dot}"></i>${what}<span>\u2192 ${c.hm(r.to)}</span></span>`;
   }).join('') + '</div>';
 }
 // Within the hour: a bar per step of the nowcast, the levels of a moderate and a heavy rain dashed.
@@ -3441,7 +3441,7 @@ function hours48Block(c, w) {
     // The sky by level (sketch A of 2026-11-29): a row per level of clouds, high on top, denser as it is covered; under it a bolt
     // on each hour of lightning of AROME, by level (France only).
     const storms = c.point?.storms ? stormHours(c) : null;
-    s += `<div class="skyl"><span>${c.t('sky_rows')}</span>${storms ? `<span style="color:${P.jaune}">⚡ ${c.t('bolts_arome')}</span>` : ''}</div>` +
+    s += `<div class="skyl"><span>${c.t('sky_rows')}</span>${storms ? `<span style="color:${P.jaune}">\u26A1 ${c.t('bolts_arome')}</span>` : ''}</div>` +
       `<div class="cols" style="width:${r1(w)}px;height:${storms ? 42 : 31}px;margin-bottom:4px">`;
     ['cloud_high_pct', 'cloud_mid_pct', 'cloud_low_pct'].forEach((k, r) => {
       s += hrs.map((h, i) => `<i class="sk" style="left:${r1(i * cw + 0.5)}px;top:${r * 11}px;width:${r1(Math.max(1, cw - 1))}px;background:${alpha(P.texte, 0.06 + (num(h[k]) ? clamp(h[k], 0, 100) / 100 : 0) * 0.8)}"></i>`).join('');
@@ -3615,7 +3615,7 @@ function sunTint(c, d) {
   return k >= 0.45 ? P.icon.soleil : k >= 0.2 ? mix(P.t3, P.icon.soleil, 0.55) : P.t3;
 }
 // The hours of sunshine of the days (`daily[].sunshine_h`), here since 2026-12-01 (the home page has them under its days again
-// since 2026-12-12): the name of each day and "● 4 h", in the colour of `sunTint`.
+// since 2026-12-12): the name of each day and "\u25CF 4 h", in the colour of `sunTint`.
 function sunDaysBlock(c, w) {
   const P = c.P, today = c.dayKey(c.now);
   const list = (Array.isArray(c.point?.daily) ? c.point.daily : []).filter((d) => d && typeof d.date === 'string' && d.date >= today && num(d.sunshine_h)).slice(0, 7);
@@ -3721,7 +3721,7 @@ const beachKey = (config, id) => `b|${config?.entry_id || ''}|${id}`;
 // "Plage des Corsaires" -> "Corsaires" in the chips; the whole name under them.
 function shortBeach(name) {
   if (typeof name !== 'string' || !name.trim()) return null;
-  const s = name.trim().replace(/^(plages?|beach)\s+(de\s+la\s+|de\s+l['’]\s*|des\s+|du\s+|de\s+|d['’]\s*)?/i, '').trim();
+  const s = name.trim().replace(/^(plages?|beach)\s+(de\s+la\s+|de\s+l['\u2019]\s*|des\s+|du\s+|de\s+|d['\u2019]\s*)?/i, '').trim();
   return s ? cap(s) : name.trim();
 }
 const beachName = (c, b, i) => b?.name || c.t('beach_n', { n: i + 1 });
@@ -3796,7 +3796,7 @@ function beachTiles(c, B, H0, level = 0, pad = 6, toParts = false) {
   }
   const sw = H0?.swell;
   if (num(sw?.height_m)) {
-    tiles.push(tile(open ? `${c.t('swell_k')} <span class="chev">›</span>` : c.t('swell_k'), `${c.fmt(sw.height_m, 1)}&nbsp;m`,
+    tiles.push(tile(open ? `${c.t('swell_k')} <span class="chev">\u203A</span>` : c.t('swell_k'), `${c.fmt(sw.height_m, 1)}&nbsp;m`,
       line(num(sw.period_s) && `${c.fmt(sw.period_s)}&nbsp;s`, dir(sw.from_deg)), P.texte, sw.from_deg, '', open));
   }
   const wd = H0?.wind;
@@ -3886,10 +3886,10 @@ function beachTable(c, B, cellH) {
   const windBg = (v) => (v >= 80 ? tone(P.rouge, 0.42) : v >= 60 ? tone(P.orange, 0.4) : v >= 40 ? tone(P.jaune, 0.34) : v >= 20 ? tone(P.vent, 0.28) : tone(P.vent, 0.12));
   const cell = (style, inner) => `<span class="c" style="height:${cellH}px;${style}">${inner}</span>`;
   let s = '<span></span>' + slots.map((t, i) => `<span class="h"${i === 0 ? ` style="color:${P.accent}"` : ''}>${c.hourOnly(t)}</span>`).join('');
-  s += `<span class="l">${c.t('row_waves')}</span>` + list.map((x) => (num(x.waves?.height_m) ? cell(waveBg(x.waves.height_m), c.fmt(x.waves.height_m, 1)) : cell('', '–'))).join('');
-  s += `<span class="l">${c.t('row_period')}</span>` + list.map((x) => cell(tone(P.t4, 0.12), num(x.waves?.period_s) ? c.fmt(x.waves.period_s) : '–')).join('');
+  s += `<span class="l">${c.t('row_waves')}</span>` + list.map((x) => (num(x.waves?.height_m) ? cell(waveBg(x.waves.height_m), c.fmt(x.waves.height_m, 1)) : cell('', '\u2013'))).join('');
+  s += `<span class="l">${c.t('row_period')}</span>` + list.map((x) => cell(tone(P.t4, 0.12), num(x.waves?.period_s) ? c.fmt(x.waves.period_s) : '\u2013')).join('');
   s += `<span class="l">${c.t('row_wind')}</span>` + list.map((x) => (num(x.wind?.speed_kmh)
-    ? cell(windBg(x.wind.speed_kmh), `${num(x.wind.from_deg) ? arrow(9, x.wind.from_deg, P.texte) : ''}${c.fmt(x.wind.speed_kmh)}`) : cell('', '–'))).join('');
+    ? cell(windBg(x.wind.speed_kmh), `${num(x.wind.from_deg) ? arrow(9, x.wind.from_deg, P.texte) : ''}${c.fmt(x.wind.speed_kmh)}`) : cell('', '\u2013'))).join('');
   return `<div class="bloc">${section(c.t('next_hours'), c.t('every_3h'))}<div class="btab" style="grid-template-columns:62px repeat(${list.length},minmax(0,1fr))">${s}</div></div>`;
 }
 
@@ -3929,12 +3929,12 @@ function beachParts(c, B, H0, w, bodyH = 0) {
     const none = p.m < PART_MIN_M;
     const right = none ? '' : [num(p.s) && `${c.fmt(p.s)}&nbsp;s`, p.wind ? num(p.deg) && c.t('wind_from', { d: from(p.deg) }) : from(p.deg)].filter(Boolean).join(' · ');
     return `<div class="bpr"${bodyH ? ` style="height:${r1(bodyH / 3)}px;padding:0"` : ''}><i class="bpd" style="background:${none ? P.filet : p.col}"></i><span class="bpn"><b>${c.t(p.k)}</b><small>${none ? c.t('part_none') : p.d}</small></span>` +
-      `<span class="bpv"><b${none ? ` style="color:${P.t3}"` : ''}>${none ? '–' : `${c.fmt(p.m, 1)}&nbsp;m`}</b>${right ? `<small>${right}</small>` : ''}</span></div>`;
+      `<span class="bpv"><b${none ? ` style="color:${P.t3}"` : ''}>${none ? '\u2013' : `${c.fmt(p.m, 1)}&nbsp;m`}</b>${right ? `<small>${right}</small>` : ''}</span></div>`;
   }).join('');
   const hs = H0?.waves?.height_m, hmax = num(hs) && hs >= PART_MIN_M ? `${c.fmt(hs * HMAX_FACTOR, 1)}&nbsp;m` : null;
   const notes = bodyH ? [c.t(hmax ? 'parts_note_short' : 'parts_note_short_nomax', { m: hmax })] : [c.t('parts_note'), ...(hmax ? [c.t('hmax_note', { m: hmax })] : [])];
   const model = typeof B?.forecast?.swell_model === 'string' && /MFWAM/.test(B.forecast.swell_model) ? 'Météo-France' : '';
-  const right = bodyH ? `<button class="bback" data-sea-parts aria-pressed="true">${c.t('activities')} ›</button>` : model;
+  const right = bodyH ? `<button class="bback" data-sea-parts aria-pressed="true">${c.t('activities')} \u203A</button>` : model;
   return `<div class="bloc bmer">${section(c.t('sea_at', { t: c.hourOnly(H0.time_utc) }), right)}<div class="bparts"${bodyH ? ` style="height:${bodyH}px"` : ''}>` +
     `<svg viewBox="0 0 ${S} ${S}" width="${S}" height="${S}" role="img" aria-label="${c.t('sea_at', { t: c.hourOnly(H0.time_utc) })}" style="flex:none">${g}</svg>` +
     `<div class="bprs">${rows}</div></div><div class="note${bodyH ? ' one' : ''}" style="margin-top:4px">${notes.join(' ')}</div></div>`;
@@ -4191,7 +4191,7 @@ function monthThermometer(c, w, h, m) {
   if (num(m.dMax) && num(m.dMin)) s += `<rect x="${x - 5}" y="${r1(Y(m.dMax))}" width="10" height="${r1(Math.max(4, Y(m.dMin) - Y(m.dMax)))}" rx="5" fill="url(#${id}d)"/>`;
   else for (const v of [m.dMax, m.dMin].filter(num)) s += `<circle cx="${x}" cy="${r1(Y(v))}" r="6" fill="${tempColour(P, v)}" stroke="var(--vc-carte)" stroke-width="2"/>`;
   const deg = (v) => `<tspan font-weight="700">${c.fmt(v, 1)}°</tspan>`;
-  const signed = (d) => `${d >= 0 ? '+' : '−'}${c.fmt(Math.abs(d), 1)}°`;
+  const signed = (d) => `${d >= 0 ? '+' : '\u2212'}${c.fmt(Math.abs(d), 1)}°`;
   const marks = [];
   if (m.hot) marks.push({ v: m.hot.value, colour: tempColour(P, m.hot.value), text: `${deg(m.hot.value)} ${c.t('heat_record_lbl')}`, date: recordDay(c, m.hot.date, false) });
   if (num(m.dMax)) marks.push({ v: m.dMax, colour: P.texte, text: `${deg(m.dMax)} ${c.t('day_max_lbl')}${num(m.nMax) ? ` · ${signed(m.dMax - m.nMax)}` : ''}` });
@@ -4237,7 +4237,7 @@ function yesterdayBlock(c, w) {
   const d = days[days.length - 1], ago = d?.date === c.dayKey(c.now - 86400) ? 1 : d?.date === c.dayKey(c.now - 2 * 86400) ? 2 : 0;
   if (!ago || !(num(d.tmin_c) || num(d.tmax_c))) return '';
   const name = stationPlace(R.station?.name), word = c.t(ago === 1 ? 'st_yesterday' : 'st_ago2');
-  const temp = (v) => (num(v) ? `<span style="color:${tempColour(P, v)}">${c.fmt(v)}°</span>` : '–');
+  const temp = (v) => (num(v) ? `<span style="color:${tempColour(P, v)}">${c.fmt(v)}°</span>` : '\u2013');
   const said = [num(d.rain_mm) ? (d.rain_mm >= 0.1 ? c.t('st_rain', { mm: mmText(c, d.rain_mm) }) : c.t('st_dry')) : '',
     num(d.wind_mean_ms) ? c.t('st_wind', { v: c.fmt(d.wind_mean_ms * 3.6) }) : ''].filter(Boolean).join(' · ');
   const N = R.normals_month, normal = num(N?.tmin_mean_c) && num(N?.tmax_mean_c) && num(N?.month)
@@ -4364,7 +4364,7 @@ function mountainTiles(c, M, S, narrowAsked = false) {
   const A = M.avalanches, l = A?.status === 'active' && num(A.max_danger_level) ? A.max_danger_level : null;
   if (A) {
     const col = l ? P[avalancheTone(l)] : P.t3;
-    tiles.push(`<div class="mt mtav"><span class="sq" style="background:${l ? col : 'transparent'};color:${P.sur};border-color:${l ? col : P.filet}">${l ?? '–'}</span>` +
+    tiles.push(`<div class="mt mtav"><span class="sq" style="background:${l ? col : 'transparent'};color:${P.sur};border-color:${l ? col : P.filet}">${l ?? '\u2013'}</span>` +
       `<div class="mtt"><span class="k">${c.t('aval')}</span><b class="v" style="color:${col}">${l ? c.t('aval_word')[l] : c.t(A.status === 'confirmed_none' ? 'aval_no_bulletin' : 'aval_not_covered')}</b></div></div>`);
   }
   const iso = hoursFrom(c, top).filter((h) => num(h.freezing_level_m));
@@ -4516,7 +4516,7 @@ function mountainDays(c, top, w) {
     const hrs = hourly.filter((h) => c.dayKey(h.time_utc) === d.date);
     const start = Date.parse(`${d.date}T00:00:00Z`) / 1000 - c.offset, need = Math.round((start + 86400 - Math.max(start, c.now - (c.now % 3600))) / 3600);
     const deg = need > 0 && hrs.length >= need - 1 ? windFrom(hrs) : null;
-    const snow = !hasSnow ? '' : num(d.snowfall_cm) && d.snowfall_cm >= FRESH_CM ? `<span class="sn" style="background:${P.icon.neige};color:${P.sur}">${c.fmt(d.snowfall_cm)}${tight ? '' : '&nbsp;cm'}</span>` : `<span class="sn" style="color:${P.t3}">–</span>`;
+    const snow = !hasSnow ? '' : num(d.snowfall_cm) && d.snowfall_cm >= FRESH_CM ? `<span class="sn" style="background:${P.icon.neige};color:${P.sur}">${c.fmt(d.snowfall_cm)}${tight ? '' : '&nbsp;cm'}</span>` : `<span class="sn" style="color:${P.t3}">\u2013</span>`;
     return `<div class="mj"><b style="color:${i === 0 ? P.accent : P.texte}">${i === 0 ? c.t('today_short') : c.dayName(d.date)}</b>${icon(P, wmoKind(d.code), 28)}${snow}` +
       `<span class="tt"><b style="color:${tempColour(P, d.tmax)}">${c.fmt(d.tmax)}°</b><span style="color:${tempColour(P, d.tmin)}">${c.fmt(d.tmin)}°</span></span>` +
       `<span class="vt2">${num(deg) ? arrow(11, deg, P.vent) : ''}${num(d.wind_max) ? c.fmt(d.wind_max) : ''}</span></div>`;
@@ -4561,7 +4561,7 @@ function snowBlock(c, N, w) {
     }
   });
   const day = Date.parse(`${N.model_date}T12:00:00Z`) / 1000, when = snowDayWord(c, day);
-  const notes = [c.t('snow_note', { m: esc(N.massif?.name || '–'), d: when }), c.t('snow_note_scale', { s: snowDepth(c, max) })];
+  const notes = [c.t('snow_note', { m: esc(N.massif?.name || '\u2013'), d: when }), c.t('snow_note_scale', { s: snowDepth(c, max) })];
   if (L.some((l) => l.interpolated)) notes.push(c.t('snow_note_between'));
   if (S && num(S.observed_utc)) notes.push(c.t('snow_note_station', { w: `${snowDayWord(c, S.observed_utc)} ${c.hm(S.observed_utc)}`, n: esc(S.name), a: metres(c, S.elevation_m) }));
   return `<div class="bloc">${section(c.t('snow_ground'), when)}<div class="mt" style="padding:10px 12px;gap:6px">` +
@@ -4578,7 +4578,7 @@ function pageMountain(c) {
   if (!st.length) return '';
   const i = clamp(c.config._station || 0, 0, st.length - 1), M = c.mountain, S = stationRead(st[i], M);
   const chips = st.length > 1 ? `<div class="schs" role="tablist">${st.map((s, j) => `<button role="tab" aria-selected="${j === i}" class="sch${j === i ? ' on' : ''}" data-station="${j}">${esc(stationName(c, j === i ? S : s, j))}</button>`).join('')}</div>` : '';
-  const alt = S.top_m === null ? '' : `${num(S.base_m) ? `${metres(c, S.base_m)} – ` : ''}${metres(c, S.top_m)}`;
+  const alt = S.top_m === null ? '' : `${num(S.base_m) ? `${metres(c, S.base_m)} \u2013 ` : ''}${metres(c, S.top_m)}`;
   const from = S.area ? `<div class="t3 mts2" style="font-size:12px">${c.t('mtn_heights_of', { n: esc(S.area.name) })}</div>` : '';
   const head = (sentence) => `<div class="mth"><b>${esc(stationName(c, S, i))}</b><span>${alt}</span></div>${from}${sentence ? `<div class="t2 mts2">${sentence}</div>` : ''}`;
   // The answer came without a top: no altitude typed, and no ski area found for the station.
@@ -4635,7 +4635,7 @@ const placeViews = (p, c) => [placeHasWater(p?.water) ? 'water' : null, placeHas
 
 function placeChips(c, views, view) {
   const chips = views.map((v) => `<button role="tab" aria-selected="${v === view}" class="sch${v === view ? ' on' : ''}" data-pview="${v}">${c.t(`pl_${v}`)}</button>`).join('');
-  const hint = views.length > 1 ? `<span class="glisse">‹ ${c.t('pl_swipe')} ›</span>` : '';
+  const hint = views.length > 1 ? `<span class="glisse">\u2039 ${c.t('pl_swipe')} \u203A</span>` : '';
   return `<div class="vues"><div class="schs" role="tablist">${chips}</div>${hint}</div>`;
 }
 
@@ -4673,10 +4673,10 @@ function riverBlock(c, W, w) {
   let trend = '';
   if (series.length >= 2) {
     const d = series[series.length - 1].height_m - series[0].height_m;
-    const [key, col, sign] = d <= -TREND_M ? ['pl_falling', P.vert, '↘'] : d >= TREND_M ? ['pl_rising', P.orange, '↗'] : ['pl_steady', P.t2, '→'];
+    const [key, col, sign] = d <= -TREND_M ? ['pl_falling', P.vert, '\u2198'] : d >= TREND_M ? ['pl_rising', P.orange, '\u2197'] : ['pl_steady', P.t2, '\u2192'];
     trend = `<span class="tend" style="color:${col}">${sign} ${c.t(key)}</span>`;
   } else if (R.trend) {
-    const [key, col, sign] = R.trend === 'falling' ? ['pl_falling_now', P.vert, '↘'] : R.trend === 'rising' ? ['pl_rising_now', P.orange, '↗'] : ['pl_steady_now', P.t2, '→'];
+    const [key, col, sign] = R.trend === 'falling' ? ['pl_falling_now', P.vert, '\u2198'] : R.trend === 'rising' ? ['pl_rising_now', P.orange, '\u2197'] : ['pl_steady_now', P.t2, '\u2192'];
     trend = `<span class="tend" style="color:${col}">${sign} ${c.t(key)}</span>`;
   }
   const height = num(R.height_m) ? `<b class="haut">${fixed(c, R.height_m, 2)}&nbsp;m</b>` : '';
@@ -5413,7 +5413,7 @@ const MAP_TIDE = {
 const MAP_ARROW = '<path d="M8 13V3M4 7l4-4 4 4"/>';
 const MAP_LOCALE_FR = {
   'CooperativeGesturesHandler.WindowsHelpText': 'Ctrl + molette pour zoomer',
-  'CooperativeGesturesHandler.MacHelpText': '⌘ + molette pour zoomer',
+  'CooperativeGesturesHandler.MacHelpText': '\u2318 + molette pour zoomer',
   'CooperativeGesturesHandler.MobileHelpText': 'Deux doigts pour déplacer la carte',
   'NavigationControl.ZoomIn': 'Zoomer', 'NavigationControl.ZoomOut': 'Dézoomer',
   'AttributionControl.ToggleAttribution': 'Afficher les crédits', 'AttributionControl.MapFeedback': 'Signaler une erreur de la carte',
@@ -5755,7 +5755,7 @@ const FLOW_ALPHA_STEPS = 6, FLOW_ALPHA_MAX = 0.66, FLOW_WIDTHS = [1.1, 1.5], FLO
 const FLOW_FRESH_MS = 10 * 60 * 1000, LAYER_RETRY_MS = 60 * 1000, WIND_FRESH_MS = 6 * 60 * 1000;
 const WIND_STEPS = [20, 30, 40, 60]; // km/h: the five colours of a badge
 const WIND_GUST_ABOVE_KMH = 15; // the gust written on a badge when it is this much above the mean
-// The site's tokens (`--wind-1` … `--wind-5`, `--on-wind-1`, `--flow` of vigie-web `src/app.css`), light and dark.
+// The site's tokens (`--wind-1` \u2026 `--wind-5`, `--on-wind-1`, `--flow` of vigie-web `src/app.css`), light and dark.
 const WIND_COLOURS = {
   light: { w: ['#8fc3a6', '#3f9fb8', '#2f5fa8', '#6b3fa0', '#b0287a'], on1: '#12222c', flow: '#23465b' },
   dark: { w: ['#7cc39b', '#3a9bb5', '#4f7fd0', '#8d5fcf', '#d04a8c'], on1: '#0c151b', flow: '#d2e1ea' },
@@ -5993,7 +5993,7 @@ async function imagePixels(blob, level) {
 
 // ---- the wind measured: a badge per station or buoy
 // "OUESSANT-STIFF" -> "Ouessant-Stiff": the station names of Météo-France are in capitals.
-const mfStationName = (raw) => (raw ? raw.toLocaleLowerCase('fr-FR').replace(/(^|[\s\-'’(])(\p{L})/gu, (_, sep, l) => sep + l.toLocaleUpperCase('fr-FR')) : null);
+const mfStationName = (raw) => (raw ? raw.toLocaleLowerCase('fr-FR').replace(/(^|[\s\-'\u2019(])(\p{L})/gu, (_, sep, l) => sep + l.toLocaleUpperCase('fr-FR')) : null);
 const windStep = (kmh) => { const i = WIND_STEPS.findIndex((x) => kmh < x); return i === -1 ? 5 : i + 1; };
 const windGustShown = (p) => num(p.gust_kmh) && p.gust_kmh >= p.kmh + WIND_GUST_ABOVE_KMH;
 const badgeRadius = (zoom) => (zoom < 6 ? 10 : zoom < 8 ? 12 : 14); // small over a whole country, larger close in
@@ -6063,7 +6063,7 @@ function mapLegend(c) {
   if (on.wind && !c.windOff) {
     const w = c.wind || {};
     const head = w.status === 'ok' ? (w.count ? c.t('mp_wind_at', { t: num(w.measured) ? c.hm(w.measured) : '' }) : c.t('mp_wind_empty')) : c.t(w.status === 'failed' ? 'mp_wind_failed' : 'mp_wind_loading');
-    const steps = w.status === 'ok' && w.count ? [0, ...WIND_STEPS].map((k, i) => `<span><i class="dot" style="background:var(--w${i + 1})"></i>${i === 0 ? `&lt;${WIND_STEPS[0]}` : i === 4 ? `${k}+` : `${k}–${WIND_STEPS[i]}`}</span>`).join('') + '<span>km/h</span>' : '';
+    const steps = w.status === 'ok' && w.count ? [0, ...WIND_STEPS].map((k, i) => `<span><i class="dot" style="background:var(--w${i + 1})"></i>${i === 0 ? `&lt;${WIND_STEPS[0]}` : i === 4 ? `${k}+` : `${k}\u2013${WIND_STEPS[i]}`}</span>`).join('') + '<span>km/h</span>' : '';
     rows.push(`<div class="lg"><b>${head}</b>${steps}</div>`);
   }
   return rows.length ? `<div class="carte-legend">${rows.join('')}</div>` : '';
@@ -6078,7 +6078,7 @@ const RADAR_AREAS = { // France when the view overlaps the mainland, an area ove
   france: [-5.5, 41.2, 9.8, 51.3], antilles: [-66, 10.59, -57, 21], reunion: [51, -25.02, 62.02, -16], 'new-caledonia': [159.7, -27.27, 171.58, -16.2],
 };
 const RADAR_MIN_ZOOM = 3, RADAR_STEP_MS = 600, RADAR_LAST_MS = 1500, RADAR_OPACITY = 0.85, RADAR_FRESH_MS = 5 * 60 * 1000;
-const RADAR_PROTOCOL = 'vigie-ha'; // `vigie-ha:///api/vigie/…`: a tile of the integration, read by `radarTileFetch`
+const RADAR_PROTOCOL = 'vigie-ha'; // `vigie-ha:///api/vigie/\u2026`: a tile of the integration, read by `radarTileFetch`
 const RADAR_LAYER = 'vigie-radar-';
 let radarHass = null; // the Home Assistant of the last card drawn: its login reads the tiles of every card of the page
 let radarProtocolAdded = false; // once for the page (a module of MapLibre takes no property of ours)
@@ -6118,7 +6118,7 @@ function radarLegend(c, legend) {
   if (!classes.length) return '';
   const n = classes.length, named = [...new Set([0, 2, 5, n - 1].filter((i) => i < n))];
   const value = (v) => c.fmt(v, v < 1 ? 1 : 0);
-  const label = `${c.t('mp_radar_legend')}${c.lang === 'fr' ? ' : ' : ': '}${classes.map((l) => `≥ ${value(l.min_mm_h)}`).join(', ')}`;
+  const label = `${c.t('mp_radar_legend')}${c.lang === 'fr' ? ' : ' : ': '}${classes.map((l) => `\u2265 ${value(l.min_mm_h)}`).join(', ')}`;
   return `<div class="rl" role="img" aria-label="${esc(label)}">${classes.map((l) => `<i style="background:${radarRgba(l.color, l.alpha)}"></i>`).join('')}</div>` +
     `<div class="rk" aria-hidden="true">${named.map((i) => (i === n - 1 ? `<span style="right:0">${value(classes[i].min_mm_h)}&nbsp;mm/h</span>`
       : `<span style="left:${((i / n) * 100).toFixed(1)}%">${value(classes[i].min_mm_h)}</span>`)).join('')}</div>`;
@@ -6824,7 +6824,7 @@ class VigieCard extends HTMLElement {
         // One finger moves the dashboard, two move the map (the card is on a page that scrolls); Ctrl and the wheel zoom.
         cooperativeGestures: true,
         dragRotate: false, pitchWithRotate: false, touchPitch: false,
-        doubleClickZoom: false, // a double click picks a point (its weather, a place to keep): the zoom is on + and −, two fingers, Ctrl and the wheel
+        doubleClickZoom: false, // a double click picks a point (its weather, a place to keep): the zoom is on + and \u2212, two fingers, Ctrl and the wheel
         keyboard: false, // the arrows change the pages of the card
         locale: this._lang === 'fr' ? MAP_LOCALE_FR : {},
       }));
@@ -8129,9 +8129,9 @@ class VigieCardEditor extends HTMLElement {
     return null;
   }
   _metres(v) { return `${new Intl.NumberFormat(this._lang || 'en').format(Math.round(v))}\u00a0m`; }
-  // "Cauterets · 1 730–2 420 m · 3,1 km": the name, the foot and the top of its lifts, and how far (in the list).
+  // "Cauterets · 1 730\u20132 420 m · 3,1 km": the name, the foot and the top of its lifts, and how far (in the list).
   _areaLabel(a, far = false) {
-    const fmt = new Intl.NumberFormat(this._lang || 'en'), heights = num(a.foot_m) && num(a.top_m) ? `${fmt.format(a.foot_m)}–${fmt.format(a.top_m)}\u00a0m` : '';
+    const fmt = new Intl.NumberFormat(this._lang || 'en'), heights = num(a.foot_m) && num(a.top_m) ? `${fmt.format(a.foot_m)}\u2013${fmt.format(a.top_m)}\u00a0m` : '';
     return [a.name, heights, far && num(a.distance_km) ? `${fmt.format(a.distance_km)}\u00a0km` : ''].filter(Boolean).join(' · ');
   }
   _tf(key, vars) { return Object.entries(vars).reduce((t, [k, v]) => t.split(`{${k}}`).join(v), this._t(key)); }
@@ -8153,8 +8153,8 @@ class VigieCardEditor extends HTMLElement {
     const T = TEXT[this._lang || 'en'], order = this._order(), shown = this._shown();
     holder.innerHTML = `<h4>${this._t('pages')}</h4><div class="help">${this._t('pages_help')}</div><div class="pages">` + order.map((p, i) =>
       `<div class="row" draggable="true" data-page="${p}"><label><input type="checkbox" ${shown.includes(p) ? 'checked' : ''} data-check="${p}">${T[`page_${p}`]}</label>` +
-      `<button data-move="${p}" data-by="-1" title="${this._t('up')}" aria-label="${this._t('up')}" ${i === 0 ? 'disabled' : ''}>▲</button>` +
-      `<button data-move="${p}" data-by="1" title="${this._t('down')}" aria-label="${this._t('down')}" ${i === order.length - 1 ? 'disabled' : ''}>▼</button></div>`).join('') + `</div>`;
+      `<button data-move="${p}" data-by="-1" title="${this._t('up')}" aria-label="${this._t('up')}" ${i === 0 ? 'disabled' : ''}>\u25B2</button>` +
+      `<button data-move="${p}" data-by="1" title="${this._t('down')}" aria-label="${this._t('down')}" ${i === order.length - 1 ? 'disabled' : ''}>\u25BC</button></div>`).join('') + `</div>`;
     holder.querySelectorAll('[data-check]').forEach((box) => box.addEventListener('change', () => {
       const next = box.checked ? [...shown, box.dataset.check] : shown.filter((p) => p !== box.dataset.check);
       this._setPages(order, next);
