@@ -227,6 +227,34 @@ def test_the_wind_is_a_band_tinted_by_its_force_with_its_gust() -> None:
     assert 'class="vt"' not in hours and 'class="vt2"' not in days  # the rows of the wind before
 
 
+def day_winds(page: str) -> list[str]:
+    """The wind line of each day under the sky (from tomorrow), its arrow drawn as ``[SVG]``."""
+    return [re.sub(r"<svg.*?</svg>", "[SVG]", x) for x in re.findall(r'<div class="wf">(.*?)</div>', strip(page, "d"))]
+
+
+def test_a_day_past_the_72_hours_gets_its_arrow_and_its_gust_from_the_day_of_the_answer() -> None:
+    """The hours of the answer cover the first days: they give those their arrow and their gust. From the fourth day on, the answer's
+    own `wind_deg` and `gust_max` of the day do (the API works them out from its 14 days of hours); the gust only where it is above
+    the wind of the day, as with the hours."""
+    base = day_winds(home())
+    assert base[0].startswith("[SVG]") and base[1].startswith("[SVG]")  # tomorrow and the day after: covered by the hours
+    assert not any("[SVG]" in x or "wg" in x for x in base[2:])  # the others had no direction nor gust
+    point = copy.deepcopy(LORIENT)
+    days = {d["date"]: d for d in point["daily"]}
+    assert days["2026-12-14"]["wind_max"] == 14.1 and days["2026-12-15"]["wind_max"] == 23.1 and days["2026-12-12"]["wind_max"] == 15.6
+    days["2026-12-14"].update(wind_deg=0, gust_max=70.0)  # north (0 is a direction), a gust well above the wind
+    days["2026-12-15"].update(wind_deg=225, gust_max=20.0)  # a gust below the wind of the day: not shown
+    days["2026-12-16"].update(wind_deg=None, gust_max=None)  # unknown: nothing, never a zero
+    days["2026-12-12"].update(wind_deg=180, gust_max=99.0)  # covered by the hours: the hours speak, not this
+    page = day_winds(home(point))
+    assert page[2].startswith("[SVG]14") and page[2].endswith("–70</small>")
+    assert page[3].startswith("[SVG]23") and "wg" not in page[3]
+    assert page[4] == base[4]
+    assert page[0] == base[0]  # unchanged: the same arrow and the same gust
+    arrows = re.findall(r'<div class="wf">(<svg.*?</svg>)', strip(home(point), "d"))
+    assert arrows[2] != arrows[3] and arrows[0] == re.findall(r'<div class="wf">(<svg.*?</svg>)', strip(home(), "d"))[0]
+
+
 def test_the_veil_of_the_rain_is_blue_by_day_and_dark_at_night() -> None:
     """Under the low cloud the rain draws a veil: blue by day (the screen's), the shade of the sky at night, so that a rainy night
     is darker than a dry one, not lighter (2026-12-13)."""

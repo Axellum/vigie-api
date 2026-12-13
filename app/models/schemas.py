@@ -213,8 +213,8 @@ class CurrentWeather(BaseModel):
     aqi_eu: Optional[int] = Field(default=None, ge=0, description="European air quality index (EAQI)")
 
 
-class DailyForecast(BaseModel):
-    """Daily forecast. Every numeric field is ``None`` when the provider did not supply it."""
+class ZoneDailyForecast(BaseModel):
+    """Daily forecast of a watched zone of the compact snapshot. Every numeric field is ``None`` when the provider did not supply it."""
 
     date: str = Field(..., description="Local calendar day, ISO 8601 (YYYY-MM-DD)")
     code: Optional[int] = Field(default=None, description="WMO weather code of the day (most severe)")
@@ -235,6 +235,26 @@ class DailyForecast(BaseModel):
     )
     snowfall_cm: Optional[float] = Field(
         default=None, ge=0.0, description="Fresh snow of the day (cm), as the model gives it (Open-Meteo's snowfall sum)"
+    )
+
+
+class DailyForecast(ZoneDailyForecast):
+    """Daily forecast of ``/v1/point``: the zone's, with the wind of the day worked out from its hours (kept out of the compact
+    snapshot, whose budget it would exceed and whose display does not read it)."""
+
+    wind_deg: Optional[int] = Field(
+        default=None,
+        ge=0,
+        le=359,
+        description="Direction the wind comes from for most of the day (degrees, 0 = north): the mean of the hourly directions "
+        "weighted by the hourly wind speed, as Open-Meteo's dominant wind direction. Ours, worked out from the hours of the "
+        "forecast; unknown when fewer than 18 of the 24 hours are known or the winds cancel out",
+    )
+    gust_max: Optional[float] = Field(
+        default=None,
+        ge=0.0,
+        description="Strongest hourly gust of the day (km/h). Ours, worked out from the hours of the forecast; unknown when fewer "
+        "than 18 of the 24 hours have a gust",
     )
 
 
@@ -676,7 +696,7 @@ class ZoneWeather(BaseModel):
         description="Rain rate (mm/h) of each 5-minute step of the hour from `rain_next_60m_start_utc` on, from "
         "Météo-France PIAF; null otherwise",
     )
-    daily_10d: list[DailyForecast] = Field(default_factory=list, description="Daily forecasts")
+    daily_10d: list[ZoneDailyForecast] = Field(default_factory=list, description="Daily forecasts")
     attribution: Optional[str] = Field(
         default=None,
         description="Credit for the weather of the zone (its provider, and the air quality provider when "

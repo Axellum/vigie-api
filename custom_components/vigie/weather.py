@@ -148,6 +148,8 @@ class VigieWeather(CoordinatorEntity[VigieWeatherCoordinator], WeatherEntity):
                     native_precipitation=_number(day.get("rain_mm")),
                     precipitation_probability=_number(day.get("rain_probability_pct")),
                     native_wind_speed=_number(day.get("wind_max")),
+                    native_wind_gust_speed=_number(day.get("gust_max")),
+                    wind_bearing=_number(day.get("wind_deg")),
                     uv_index=_number(day.get("uv_max")),
                 )
             )
