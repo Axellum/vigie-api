@@ -393,8 +393,9 @@ def main(argv: list[str] | None = None) -> int:
                 if dark and name == "wall":  # the editor of the card, in Home Assistant's own form
                     phase[0] = "editor"
                     # The whole editor, down to its second station (a map each): about 3,600 px since the style of the forecasts
-                    # (2026-12-12); the editor is fixed on the page, what is under the viewport cannot be clicked.
-                    page.set_viewport_size({"width": width, "height": 3800})
+                    # (2026-12-12), some 400 more with the settings of the home page (2026-12-13: two styles and the list of the
+                    # blocks); the editor is fixed on the page, what is under the viewport cannot be clicked.
+                    page.set_viewport_size({"width": width, "height": 4800})
                     page.evaluate("""async () => {
                         const holder = document.createElement('div');
                         holder.id = 'editeur';
@@ -415,6 +416,11 @@ def main(argv: list[str] | None = None) -> int:
                         page.locator("vigie-card-editor ha-entity-picker").wait_for(timeout=30_000)
                     except PlaywrightTimeout:
                         problems.append(f"{name}/{theme}: the editor does not draw its field of the weather entity")
+                    # The settings of the home page (2026-12-13): a style for the hours and one for the days, the blocks shown.
+                    fields = page.locator("vigie-card-editor ha-form").first.evaluate("(f) => (f.schema || []).map((s) => s.name)")
+                    missing = [k for k in ("hours_style", "days_style", "home_blocks") if k not in fields]
+                    if missing:
+                        problems.append(f"{name}/{theme}: the editor does not offer {', '.join(missing)} (fields: {fields})")
                     problems.extend(f"{name}/{theme}: {problem}" for problem in edit_stations(page, args.out))
                     page.wait_for_timeout(1500)
                     page.locator("#editeur").screenshot(path=str(args.out / "wall_sombre_editeur.png"))

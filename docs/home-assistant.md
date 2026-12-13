@@ -463,6 +463,11 @@ beaches:                     # optional: the beaches of the Sea page, at most 6,
   - biarritz-plage-des-corsaires   # until a star or the editor keeps some for the entry (see below); the id of a spot
 weather_entity: weather.home # optional, outside France: the weather entity of the home page
 forecast_style: clouds       # the hours and the days of the home page: clouds (like the Meridien screen, the default), classic or sky
+hours_style: sky             # optional: the style of the hours alone (else forecast_style)
+days_style: classic          # optional: the style of the days alone (else forecast_style)
+home_blocks: [now, sky_band, rain_hour, season, hours, days]   # optional: the blocks of the home page in France (all of them when left out)
+sky_rain: veil               # the rain of the drawn sky: veil (the default), ribbon or columns
+sky_wind: band               # the wind of the drawn sky: band (the default), pills or line
 icon_style: meridien         # the weather icons: meridien (the screen's, the default), line, duo or badge
 stations:                    # optional: the stations of the Mountain page, at most 6
   - name: Gourette           # the name shown
@@ -494,6 +499,16 @@ one day less in view than in the other styles, for larger cases. The current hou
 step of the answer: the temperature of now to a tenth, the cover of each layer, the light in W/m², the rain by 5 minutes and
 its amount, the wind of now and the strongest gust of its quarter hours. The sky is a picture: it stays dark in the light theme. All three show the
 same 72 hours and scroll the same way.
+
+**Each strip its style, and only the blocks wanted.** The hours and the days can each take their own style (`hours_style`,
+`days_style`; `forecast_style` sets both, as in the cards set up before them). The drawn sky can show its rain in a ribbon
+under the sky (`sky_rain: ribbon`) or in thin blue columns under the arc (`columns`, the days by 3 hours) instead of the veil,
+and its wind in pills (`sky_wind: pills`) or in a curve over the band of its gusts (`line`) instead of the band of its force.
+`home_blocks` keeps only some blocks of the home page in France, always in the order of the page: now and its gauges (`now`),
+the course of the sun and the moon (`sky_band`), the rain of the next hour (`rain_hour`), the line of the season (`season`),
+the hours (`hours`) and the days (`days`); the strips that stay take the room left. With the home page alone (`pages: [home]`)
+and only some blocks, the card is as high as what it shows (in a sections view, its height follows its content) instead of
+the 13 rows of the other pages. The visual editor offers all of them.
 
 **The weather icons** are the icon set of the Vigie family ([ADR 0045](decisions/0045-home-assistant-card-weather-icons.md)), the drawings of the Meridien screen, in
 four styles: *Meridien*, the screen's own shapes; *Line*, an outline; *Duo*, the outline filled with its colour at a third;

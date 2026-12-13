@@ -154,11 +154,12 @@ def test_a_card_measured_too_tall_gives_back_the_gaps_of_the_tiles_then_lines_ne
 
 
 def test_the_editor_offers_the_three_styles_in_both_languages() -> None:
-    """The option is a list in the visual editor, with a line of help, and the clouds come first (the default); the drawn sky
-    (`sky`, 2026-12-13) is the third."""
+    """The styles are two lists in the visual editor, one for the hours and one for the days (2026-12-13), with a line of help;
+    the clouds come first (the default), the drawn sky (`sky`) is the third. A card set up with `forecast_style` shows it in both;
+    the form, once it writes the two, drops it."""
     assert "const FORECAST_STYLES = ['clouds', 'classic', 'sky'];" in SOURCE
-    assert "{ name: 'forecast_style', selector: { select: { mode: 'dropdown', options: FORECAST_STYLES.map(" in SOURCE
-    assert "forecast_style: FORECAST_STYLES[0]" in SOURCE
-    for key in ("forecast_style", "forecast_clouds", "forecast_classic", "forecast_sky", "forecast_style_help"):
+    assert "...['hours_style', 'days_style'].map((name) => ({ name, selector: { select: { mode: 'dropdown', options: FORECAST_STYLES.map(" in SOURCE
+    assert "const cf = this._config, both = FORECAST_STYLES.includes(cf.forecast_style) ? cf.forecast_style : FORECAST_STYLES[0];" in SOURCE
+    assert "delete config.forecast_style;" in SOURCE
+    for key in ("hours_style", "days_style", "forecast_clouds", "forecast_classic", "forecast_sky", "forecast_style_help"):
         assert SOURCE.count(f"{key}: '") == 2, key  # French and English
-    assert "['weather_entity', 'forecast_style', 'icon_style', 'beaches'].includes(s.name)" in SOURCE

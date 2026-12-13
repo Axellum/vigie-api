@@ -498,6 +498,11 @@ beaches:                     # facultatif : les plages de la page Mer, 6 au plus
   - biarritz-plage-des-corsaires   # jusqu'à ce qu'une étoile ou l'éditeur en garde pour l'entrée (voir plus bas) ; l'identifiant d'un spot
 weather_entity: weather.home # facultatif, hors de France : l'entité météo de la page d'accueil
 forecast_style: clouds       # les heures et les jours de l'accueil : clouds (les nuages, comme l'écran Meridien, par défaut), classic ou sky
+hours_style: sky             # facultatif : le style des heures seules (sinon forecast_style)
+days_style: classic          # facultatif : le style des jours seuls (sinon forecast_style)
+home_blocks: [now, sky_band, rain_hour, season, hours, days]   # facultatif : les blocs de l'accueil en France (tous si absent)
+sky_rain: veil               # la pluie du ciel dessiné : veil (le voile, par défaut), ribbon (ruban) ou columns (colonnes)
+sky_wind: band               # le vent du ciel dessiné : band (la bande, par défaut), pills (pastilles) ou line (courbe)
 icon_style: meridien         # les icônes météo : meridien (celles de l'écran, par défaut), line, duo ou badge
 stations:                    # facultatif : les stations de la page Montagne, 6 au plus
   - name: Gourette           # le nom affiché
@@ -532,6 +537,17 @@ L'heure en cours a une case deux fois plus large, avec ses détails au pas le pl
 au dixième, la couverture de chaque étage, la lumière en W/m², la pluie par 5 minutes et son cumul, le vent du moment et la plus
 forte rafale de ses quarts d'heure. Le ciel est un tableau : il reste sombre en thème clair. Les trois montrent les mêmes 72 heures et
 défilent de la même façon.
+
+**Chaque bande son style, et seulement les blocs voulus.** Les heures et les jours peuvent prendre chacun leur style
+(`hours_style`, `days_style` ; `forecast_style` règle les deux, comme dans les cartes réglées avant eux). Le ciel dessiné peut
+montrer sa pluie en ruban sous le ciel (`sky_rain: ribbon`) ou en fines colonnes bleues sous l'arc (`columns`, les jours par
+3 heures) au lieu du voile, et son vent en pastilles (`sky_wind: pills`) ou en courbe au-dessus de la bande de ses rafales
+(`line`) au lieu de la bande de sa force. `home_blocks` ne garde que certains blocs de l'accueil en France, toujours dans
+l'ordre de la page : le moment et ses jauges (`now`), la course du soleil et la lune (`sky_band`), la pluie de l'heure
+(`rain_hour`), la ligne de la saison (`season`), les heures (`hours`) et les jours (`days`) ; les bandes qui restent prennent
+la place libérée. Avec l'accueil seul (`pages: [home]`) et une partie seulement des blocs, la carte est aussi haute que ce
+qu'elle montre (dans une vue en sections, sa hauteur suit son contenu) au lieu des 13 rangées des autres pages. L'éditeur
+visuel les propose tous.
 
 **Les icônes météo** sont le jeu d'icônes de la famille Vigie ([ADR 0045](decisions/0045-home-assistant-card-weather-icons.md), en anglais), les dessins de l'écran Meridien, en
 quatre styles : *Meridien*, les formes propres à l'écran ; *Trait*, un contour ; *Duo*, le contour rempli de sa couleur au
