@@ -503,6 +503,7 @@ days_style: classic          # facultatif : le style des jours seuls (sinon fore
 home_blocks: [now, sky_band, rain_hour, season, hours, days]   # facultatif : les blocs de l'accueil en France (tous si absent)
 sky_rain: veil               # la pluie du ciel dessiné : veil (le voile, par défaut), ribbon (ruban) ou columns (colonnes)
 sky_wind: band               # le vent du ciel dessiné : band (la bande, par défaut), pills (pastilles) ou line (courbe)
+sky_animation: false         # true : dans le ciel dessiné, les gouttes tombent lentement et l'éclair illumine le nuage
 icon_style: meridien         # les icônes météo : meridien (celles de l'écran, par défaut), line, duo ou badge
 stations:                    # facultatif : les stations de la page Montagne, 6 au plus
   - name: Gourette           # le nom affiché
@@ -546,6 +547,13 @@ montrer sa pluie en ruban sous le ciel (`sky_rain: ribbon`) ou en fines colonnes
 l'ordre de la page : le moment et ses jauges (`now`), la course du soleil et la lune (`sky_band`), la pluie de l'heure
 (`rain_hour`), la ligne de la saison (`season`), les heures (`hours`) et les jours (`days`) ; les bandes qui restent prennent
 la place libérée. L'éditeur visuel les propose tous.
+
+**La pluie sous les nuages du ciel dessiné** dit sa quantité : la pluie faible (moins de 1 mm/h), modérée (moins de 4), forte
+(moins de 16) et très forte ont chacune des gouttes plus grosses et plus serrées, de la couleur de la légende (des bleus, orange
+dès 16 mm/h, rouge dès 32), avec un liseré sombre et un reflet ; au moins le niveau du code du temps (un code de forte pluie
+dessine des gouttes de forte pluie) ; la bruine est en fins points pâles. Avec `sky_animation: true`, les gouttes tombent,
+lentement (d'autant plus lentement qu'il pleut peu), et l'éclair d'un orage illumine le nuage de temps en temps ; rien ne bouge
+quand le système demande moins d'animations.
 
 **Les icônes météo** sont le jeu d'icônes de la famille Vigie ([ADR 0045](decisions/0045-home-assistant-card-weather-icons.md), en anglais), les dessins de l'écran Meridien, en
 quatre styles : *Meridien*, les formes propres à l'écran ; *Trait*, un contour ; *Duo*, le contour rempli de sa couleur au

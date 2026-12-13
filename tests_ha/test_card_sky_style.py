@@ -32,7 +32,8 @@ pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is
 LORIENT = recorded("point_lorient_2026-12-11.json")
 NOW = LORIENT["server_utc"]  # 2026-12-11 07:15 UTC, 08:15 in Lorient
 HOUR = LORIENT["sky_hourly"]["start_utc"]  # 07:00 UTC, the hour under way
-DROP, SNOW, BOLT = "#62BCFF", "#FFFFFF", "#FFD93D"  # the colours of the signs under the cloud (the screen's)
+SNOW, BOLT = "#FFFFFF", "#FFD93D"  # the colours of the signs under the cloud (the screen's)
+DROP = 'stroke="#0B1426"'  # the dark rim of a drop of rain (`skyDrop`)
 VEIL = r'mask="url\(#[^)]*u[ab]?\d+m\)"'  # a veil of rain (`rainCurtain`; in the hours, of the first case or of the others)
 
 
@@ -107,15 +108,15 @@ def test_what_falls_is_drawn_under_the_cloud_by_its_weather_code_and_its_rain() 
     point["rain_hourly"]["mm_per_step"] = [0.0] * len(point["rain_hourly"]["mm_per_step"])  # made up: dry
     point["code_hourly"]["code"] = codes = [3] * len(point["code_hourly"]["code"])  # made up: covered
     dry = strip(home(point), "h")
-    assert f'fill="{DROP}"' not in dry and f'fill="{BOLT}"' not in dry
+    assert DROP not in dry and f'fill="{BOLT}"' not in dry
     codes[2], codes[4], codes[6] = 63, 73, 95  # made up: 09:00, 11:00 and 13:00 UTC
     page = strip(home(point), "h")
-    assert f'fill="{DROP}"' in page  # the rain of 63 and the storm of 95
+    assert DROP in page  # the rain of 63 and the storm of 95
     assert f'stroke="{SNOW}"' in page  # the flakes of 73
     assert f'fill="{BOLT}"' in page
     point["code_hourly"]["code"] = [3] * len(codes)  # made up: covered again, no rain in the code
     point["rain_hourly"]["mm_per_step"][3] = 2.0  # made up: 2 mm at 10:00 UTC
-    assert f'fill="{DROP}"' in strip(home(point), "h")
+    assert DROP in strip(home(point), "h")
 
 
 def test_the_arc_of_the_sun_fills_with_the_light_only_where_the_answer_gives_it() -> None:
