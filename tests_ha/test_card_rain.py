@@ -83,3 +83,35 @@ def test_an_answer_without_the_start_counts_from_its_first_step() -> None:
     """An older API gives no ``start_utc``: the card counts as before, from the first step."""
     out = render({"rate_5m_mm_h": None, "mm_per_step": [0.0, 0.0, 0.4, 0.0], "start_utc": None})
     assert out["nowcast"] == 30
+
+
+# The shower of 2026-12-13 (ADR 0082 of the API): PIAF, published a quarter of an hour after its time, said dry now while the
+# radar measured 0.5 mm/h on the place. The steps here are made up in its image; the radar fields are those the API adds.
+DRY_PIAF = {"rate_5m_mm_h": [0.0] * 6 + [0.24] + [0.0] * 5, "mm_per_step": [0.0, 0.0, 0.02, 0.0], "start_utc": NOW - NOW % 300}
+
+
+def radar(wet: bool, at_mm_h: float, near_mm_h: float, image: int = NOW - 120) -> dict[str, Any]:
+    return {"wet_now": wet, "wet_now_source": "radar", "radar_utc": image, "radar_mm_h": at_mm_h, "radar_near_mm_h": near_mm_h}
+
+
+def test_the_rain_the_radar_measures_now_is_rain_now_whatever_the_forecast_says() -> None:
+    out = render({**DRY_PIAF, **radar(True, 0.5, 1.0)})
+    assert out["nowcast"] == 0
+    assert "Il pleut" in text(out["home"])
+    without = render(DRY_PIAF)  # what the card said that day
+    assert without["nowcast"] == 30 and "Il pleut" not in text(without["home"])
+
+
+def test_no_rain_measured_now_leaves_the_rain_to_come_to_the_forecast() -> None:
+    """The forecast's step of now is wet, its next one too; the radar measures nothing: the rain is in 5 minutes, not now."""
+    wet_piaf = {**DRY_PIAF, "rate_5m_mm_h": [1.2, 1.2] + [0.0] * 10}
+    out = render({**wet_piaf, **radar(False, 0.0, 0.1)})
+    assert out["nowcast"] == 5
+    assert "Pluie dans 5 min" in text(out["home"]) and "Il pleut" not in text(out["home"])
+
+
+def test_an_old_radar_image_is_left_to_the_forecast() -> None:
+    """An answer kept more than 20 minutes after its radar image: the forecast says the rest, as before the radar."""
+    out = render({**DRY_PIAF, **radar(True, 0.5, 1.0, image=NOW - 1500)})
+    assert out["nowcast"] == 30
+    assert render({**DRY_PIAF, "wet_now": True, "wet_now_source": "forecast"})["nowcast"] == 30  # not the radar's: the steps say it

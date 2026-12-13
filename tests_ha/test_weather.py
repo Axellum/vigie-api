@@ -22,7 +22,14 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry, async_
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.vigie.const import CONF_WEATHER_AND_CARD, DOMAIN
-from custom_components.vigie.weather_data import condition_of, nearby_spots, rain_next_hour, rain_slots, strongest_gust
+from custom_components.vigie.weather_data import (
+    condition_of,
+    measured_rate_now,
+    nearby_spots,
+    rain_next_hour,
+    rain_slots,
+    strongest_gust,
+)
 
 from .conftest import BIARRITZ, POINT, SPOTS, recorded, setup_entry
 from .payloads import URL, hourly
@@ -262,6 +269,44 @@ def test_the_slots_start_at_the_start_the_api_gives() -> None:
     assert slots is not None
     assert slots[0]["start"] == datetime.fromtimestamp(start, tz=UTC).isoformat()
     assert slots[8]["start"] == datetime.fromtimestamp(start + 3000, tz=UTC).isoformat()
+
+
+def _with_radar(point: dict[str, Any], wet: bool, at_mm_h: float, near_mm_h: float) -> dict[str, Any]:
+    """The answer with the rain of now the API read on the radar (ADR 0082 of the API), at the time of the answer."""
+    point["rain_nowcast"]["start_utc"] = point["server_utc"] // 300 * 300
+    point["rain_nowcast"].update(
+        wet_now=wet, wet_now_source="radar", radar_utc=point["server_utc"] // 300 * 300, radar_mm_h=at_mm_h, radar_near_mm_h=near_mm_h
+    )
+    return point
+
+
+def test_the_rain_the_radar_measures_now_is_the_first_slot() -> None:
+    """The shower of 2026-12-13: PIAF, a forecast made a quarter of an hour before, says dry now; the radar measures 0.5 mm/h on
+    the place. The first slot (the 5 minutes of now) is the radar's, the others stay PIAF's."""
+    point = deepcopy(recorded(POINT))
+    point["rain_nowcast"]["rate_5m_mm_h"] = [0.0] * 6 + [0.24] + [0.0] * 5
+    slots = rain_slots(_with_radar(point, True, 0.5, 1.0))
+    assert slots is not None and [slot["mm_h"] for slot in slots] == [0.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.24, 0.0, 0.0]
+    # Rain only within 1 km: the strongest there; the lightest class alone (0.1) is still "Pluie faible" (0.2), never "Temps sec".
+    assert rain_slots(_with_radar(deepcopy(point), True, 0.0, 0.5))[0]["mm_h"] == 0.5  # type: ignore[index]
+    assert rain_slots(_with_radar(deepcopy(point), True, 0.1, 0.1))[0]["mm_h"] == 0.2  # type: ignore[index]
+
+
+def test_no_rain_measured_now_makes_the_first_slot_dry() -> None:
+    point = deepcopy(recorded(POINT))
+    point["rain_nowcast"]["rate_5m_mm_h"] = [1.2] * 12
+    slots = rain_slots(_with_radar(point, False, 0.0, 0.1))
+    assert slots is not None and slots[0]["mm_h"] == 0.0 and slots[1]["mm_h"] == 1.2
+
+
+def test_the_radar_is_left_out_when_the_first_slot_is_not_now_or_was_not_read() -> None:
+    point = _with_radar(deepcopy(recorded(POINT)), True, 2.0, 2.0)
+    point["rain_nowcast"]["rate_5m_mm_h"] = [0.0] * 12
+    point["rain_nowcast"]["start_utc"] -= 300  # the answer was made after the first slot: that slot is not now
+    assert rain_slots(point)[0]["mm_h"] == 0.0  # type: ignore[index]
+    assert measured_rate_now({"wet_now": True, "wet_now_source": "forecast"}) is None  # the forecast's own step stands
+    assert measured_rate_now({"wet_now": None, "wet_now_source": None}) is None
+    assert measured_rate_now(None) is None
 
 
 def test_no_slots_without_the_twelve_rates() -> None:
