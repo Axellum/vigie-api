@@ -82,6 +82,18 @@ async def test_the_days_are_the_days_of_the_answer_and_no_hours_when_the_instanc
         await forecasts(hass, "hourly")  # the instance gave no hour: the entity does not offer them
 
 
+async def test_a_day_has_its_direction_and_its_gust_when_the_instance_gives_them(
+    hass: HomeAssistant, mock_instance: Callable[..., None], mock_entry: MockConfigEntry, no_stream: None
+) -> None:
+    point = recorded(POINT)
+    point["daily"][0]["wind_deg"], point["daily"][0]["gust_max"] = 225, 91.4
+    mock_instance(point=point)
+    await setup_entry(hass, mock_entry)
+    days = await forecasts(hass, "daily")
+    assert days[0]["wind_bearing"] == 225 and days[0]["wind_gust_speed"] == 91.4
+    assert days[1].get("wind_bearing") is None and days[1].get("wind_gust_speed") is None  # an answer without them: unknown, not 0
+
+
 async def test_the_hours_when_the_instance_gives_them(
     hass: HomeAssistant, mock_instance: Callable[..., None], mock_entry: MockConfigEntry, no_stream: None
 ) -> None:
