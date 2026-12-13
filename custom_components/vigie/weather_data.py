@@ -187,11 +187,31 @@ def rain_next_hour(point: dict[str, Any] | None) -> float | None:
 RAIN_SLOTS: tuple[tuple[int, int], ...] = ((0, 5), (5, 5), (10, 5), (15, 5), (20, 5), (25, 5), (30, 10), (40, 10), (50, 10))
 
 
+# A rain the radar measured is at least "Pluie faible" in the words of Météo-France (``meteo_france_format.RAIN_WORDS``): its lightest
+# class starts at 0.1 mm/h, under the 0.2 mm/h of "Temps sec".
+MEASURED_RAIN_AT_LEAST_MM_H = 0.2
+
+
+def measured_rate_now(nowcast: Any) -> float | None:
+    """The rain of now the radar measured (`rain_nowcast.wet_now` from the `radar`, ADR 0082 of the API), as a rate (mm/h): the
+    class of the place, else the strongest within 1 km, at least ``MEASURED_RAIN_AT_LEAST_MM_H``; 0 when it measured no rain;
+    `None` when the radar was not read (the forecast's step of now stands)."""
+    if not isinstance(nowcast, dict) or nowcast.get("wet_now_source") != "radar" or not isinstance(nowcast.get("wet_now"), bool):
+        return None
+    if not nowcast["wet_now"]:
+        return 0.0
+    at = _number(nowcast.get("radar_mm_h")) or 0.0
+    near = _number(nowcast.get("radar_near_mm_h")) or 0.0
+    return max(at if at > 0 else near, MEASURED_RAIN_AT_LEAST_MM_H)
+
+
 def rain_slots(point: dict[str, Any] | None) -> list[dict[str, Any]] | None:
     """The next hour in the nine slots of the former Météo-France API, from the twelve 5-minute rates (mm/h) of
     `rain_nowcast.rate_5m_mm_h` (Météo-France PIAF, metropolitan France only). Each slot: `start` (ISO, UTC), `minutes` (its
     length) and `mm_h`. The first slot starts at `rain_nowcast.start_utc`, the 5-minute boundary at which the API read the rain
-    (from an older API without it, `server_utc` floored to 5 minutes).
+    (from an older API without it, `server_utc` floored to 5 minutes). When the API read the radar for the rain of now
+    (`measured_rate_now`) and the first slot holds the time of the answer, that slot is the radar's, as Météo-France's own "rain
+    in the hour" starts with its radar: the forecast's step of now is a forecast made a quarter of an hour before.
     `None` without the twelve rates (outside France, a rate unknown): never a dry hour made up."""
     nowcast = point.get("rain_nowcast") if isinstance(point, dict) else None
     rates = nowcast.get("rate_5m_mm_h") if isinstance(nowcast, dict) else None
@@ -213,6 +233,9 @@ def rain_slots(point: dict[str, Any] | None) -> list[dict[str, Any]] | None:
                 "mm_h": max(steps),  # type: ignore[type-var]
             }
         )
+    measured = measured_rate_now(nowcast)
+    if measured is not None and (server_utc is None or first <= server_utc < first + RAIN_SLOTS[0][1] * 60):
+        slots[0]["mm_h"] = measured
     return slots
 
 

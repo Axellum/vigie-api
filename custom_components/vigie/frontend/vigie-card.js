@@ -1017,11 +1017,22 @@ function currentHours(c) {
 // Whether the nowcast covers only the next half hour (`horizon_minutes` 30: Météo-France's radar extended by Vigie in
 // Martinique and Guadeloupe), which says nothing of the rain after it; an older API without the field covers the hour.
 const halfHour = (rn) => num(rn?.horizon_minutes) && rn.horizon_minutes < 60;
+// Whether it rains now as the radar measured it (`rain_nowcast.wet_now` from the `radar`, ADR 0082 of the API), while its image is
+// at most 20 minutes old: it says the step of now, which in the forecast is a forecast made a quarter of an hour before; null when
+// the radar was not read (the forecast's steps say it all).
+const MEASURED_FOR_S = 1200;
+function measuredNow(c) {
+  const rn = c.point?.rain_nowcast;
+  if (rn?.wet_now_source !== 'radar' || typeof rn.wet_now !== 'boolean' || !num(rn.radar_utc)) return null;
+  return c.now - rn.radar_utc <= MEASURED_FOR_S ? rn.wet_now : null;
+}
 function nowcastFirst(c) {
   const rn = c.point?.rain_nowcast;
   const rates = Array.isArray(rn?.rate_5m_mm_h) && rn.rate_5m_mm_h.length && rn.rate_5m_mm_h.every(num) ? rn.rate_5m_mm_h : null;
   const steps = Array.isArray(rn?.mm_per_step) && rn.mm_per_step.length && rn.mm_per_step.every(num) ? rn.mm_per_step : null;
   const series = rates || steps;
+  const measured = measuredNow(c);
+  if (measured === true) return 0;
   if (!series) return null;
   const minutes = rates ? 5 : rn.interval_minutes || 15;
   const start = num(rn.start_utc) ? rn.start_utc : null;
@@ -1030,6 +1041,8 @@ function nowcastFirst(c) {
     if (start === null) return i * minutes;
     const from = start + i * minutes * 60;
     if (from + minutes * 60 <= c.now) continue;
+    // The radar measured no rain now: the step of now is not rain, whatever the forecast said; the rain to come is after it.
+    if (measured === false && from <= c.now) continue;
     return Math.max(0, Math.ceil((from - c.now) / 60));
   }
   return -1;
@@ -3087,8 +3100,12 @@ function nowcastBars(c) {
   const steps = Array.isArray(rn?.mm_per_step) && rn.mm_per_step.length && rn.mm_per_step.every(num) ? rn.mm_per_step : null;
   if (!rates && !steps) return [];
   const minutes = rates ? 5 : rn.interval_minutes || 15, start = num(rn.start_utc) ? rn.start_utc : null;
+  // The step of now is the radar's when it was read (measuredNow): its class on the place, else the strongest within 1 km.
+  const measured = measuredNow(c);
+  const radar = measured ? Math.max(rn.radar_mm_h > 0 ? rn.radar_mm_h : num(rn.radar_near_mm_h) ? rn.radar_near_mm_h : 0, 0.1) : 0;
   return (rates || steps.map((v) => (v * 60) / minutes)).map((r, i) => ({ r, minutes, known: start !== null, at: (start ?? c.now) + i * minutes * 60 }))
-    .filter((b) => !b.known || b.at + b.minutes * 60 > c.now);
+    .filter((b) => !b.known || b.at + b.minutes * 60 > c.now)
+    .map((b) => (measured !== null && b.known && b.at <= c.now ? { ...b, r: measured ? Math.max(b.r, radar) : 0 } : b));
 }
 const SNOWY = ['snow', 'wet_snow', 'snow_pellets'];
 // The kind of precipitation of a WMO code, in the words of AROME-PI.

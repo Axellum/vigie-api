@@ -94,7 +94,9 @@ class VigieRainNextHourSensor(VigieWeatherDataEntity, SensorEntity):
         (`horizon_minutes`: 60, or 30 in Martinique and Guadeloupe), whether it expects rain within the hour, and the strongest
         rate. In metropolitan France also the twelve 5-minute rates of PIAF and the nine slots of the former Météo-France API
         (`slots`: 5 minutes for the first half hour, then 10); in Martinique and Guadeloupe the six 5-minute rates of the half
-        hour, without slots; `None` elsewhere."""
+        hour, without slots; `None` elsewhere. Whether it rains now (`wet_now`) and where it comes from (`wet_now_source`:
+        `radar`, measured on the latest radar image, or `forecast`), with what the radar measured (`radar_utc`, the end of its
+        image; `radar_mm_h` on the place and `radar_near_mm_h` within 1 km, the lowest rate of their class), ADR 0082 of the API."""
         nowcast = self._nowcast
         point = self.coordinator.data.point if self.coordinator.data is not None else None
         return {
@@ -106,6 +108,11 @@ class VigieRainNextHourSensor(VigieWeatherDataEntity, SensorEntity):
             "max_mm_h": nowcast.get("max_mm_h"),
             "rate_5m_mm_h": nowcast.get("rate_5m_mm_h"),
             "slots": rain_slots(point),
+            "wet_now": nowcast.get("wet_now"),
+            "wet_now_source": nowcast.get("wet_now_source"),
+            "radar_utc": nowcast.get("radar_utc"),
+            "radar_mm_h": nowcast.get("radar_mm_h"),
+            "radar_near_mm_h": nowcast.get("radar_near_mm_h"),
         }
 
     @property
@@ -117,7 +124,8 @@ class VigieNextRainSensor(VigieWeatherDataEntity, SensorEntity):
     """The next rain of the hour in the format of Météo-France's integration, for the cards written for it (ADR 0046).
 
     The state is the start of the first part of the hour that is not dry ("Temps sec"), unknown when the whole hour is dry or
-    the hour is not known. Attributes `forecast_time_ref` (the start of the hour, ISO, UTC) and `1_hour_forecast`
+    the hour is not known. Where the API read the radar for the rain of now (ADR 0082 of the API), the first part is the radar's:
+    while it rains, the state is the start of the hour. Attributes `forecast_time_ref` (the start of the hour, ISO, UTC) and `1_hour_forecast`
     (`{"0 min": "Temps sec", "5 min": "Pluie faible", ..., "55 min": ...}`, Météo-France's nine keys): in metropolitan France
     the nine slots of PIAF, elsewhere the four 15-minute steps of the forecast model spread over them.
     """

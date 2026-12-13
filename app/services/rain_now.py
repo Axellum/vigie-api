@@ -1,0 +1,255 @@
+"""Whether it rains now at a place, read on the latest radar image (ADR 0082).
+
+The rain of the next minutes (``rain_nowcast`` of ``GET /v1/point``, ``GET /v1/rain/soon``) is a forecast: Météo-France's PIAF over
+metropolitan France and Corsica, published 15 to 19 minutes after its time, so its step of "now" is a forecast made at least a quarter
+of an hour before. On 2026-12-13 a shower of 0.5 to 8 mm/h measured by the radar fell for twenty minutes on a place whose PIAF said
+dry at every step of "now". The radar mosaic of Météo-France is published about two minutes after the end of its 5 minutes of rain:
+what it measured is what this module reads, and what "it rains now" means in this API.
+
+**What is read.** The tiles of the gateway (``MeteoFranceRadarCollector.tile``, the same images and the same cache as the radar map),
+zoom ``ZOOM``: 256 px PNG with a palette whose index is the intensity class of the 500 m cell of the mosaic under each pixel (the
+gateway draws a cell per pixel up to that zoom, about 220 m a pixel in France). A colour is turned back into the lowest rate of its
+class with the legend the gateway gives with its images (``RadarFrames.legend``): nothing is read finer than the classes the map
+shows. A place beyond the range of the radars is drawn transparent like a dry one: only the places where Vigie reads the rain of the
+next minutes from Météo-France are read (``measured_area_of``), where the mosaic covers the land.
+
+**The rule.** It rains at the place when the latest image (ending at most ``MAX_AGE_S`` ago) measured at least ``AT_POINT_MM_H``
+(the first class of the map) in the pixel of the place, or at least ``NEAR_MM_H`` within ``NEAR_RADIUS_M``: the drops measured some
+hundreds of metres up drift with the wind before they reach the ground, and a place lies anywhere in its 500 m cell. When the tiles of
+the latest image cannot be read, the image before it is read, if it is recent enough. Nothing is read: ``None`` (unknown), never dry.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import math
+import struct
+import zlib
+from collections.abc import Sequence
+from dataclasses import dataclass
+from typing import Optional
+
+from app.collectors.meteo_gateway import in_piaf_box
+from app.collectors.meteofrance_radar import FRANCE, LegendClass, MeteoFranceRadarCollector
+from app.collectors.radar_half_hour import island_of
+
+ZOOM = 9
+TILE = 256
+MAX_AGE_S = 15 * 60
+AT_POINT_MM_H = 0.1
+NEAR_MM_H = 0.5
+NEAR_RADIUS_M = 1000.0
+TIMEOUT_S = 4.0
+IMAGES_TRIED = 2
+_METRES_PER_PIXEL_AT_ZOOM_0 = 156543.03392
+_PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+
+
+@dataclass(frozen=True)
+class RainNow:
+    """What the radar measured at a place in one image: the lowest rate of the class of the pixel of the place, and the strongest
+    class within ``NEAR_RADIUS_M`` (mm/h, 0 when nothing was measured)."""
+
+    image_utc: int  # the end of the 5 minutes of rain of the image (UTC epoch seconds)
+    at_mm_h: float
+    near_mm_h: float
+
+    @property
+    def wet(self) -> bool:
+        return self.at_mm_h >= AT_POINT_MM_H or self.near_mm_h >= NEAR_MM_H
+
+    @property
+    def dry_around(self) -> bool:
+        """Nothing at all measured within ``NEAR_RADIUS_M``: not even the lightest class."""
+        return self.near_mm_h <= 0.0
+
+
+def measured_area_of(lat: float, lon: float) -> Optional[str]:
+    """The radar area read for a place: ``antilles`` on the islands whose rain is extended, ``france`` where PIAF is read; else ``None``
+    (no rain of the next minutes from Météo-France there, and a radar that may not see the place)."""
+    if island_of(lat, lon) is not None:
+        return "antilles"
+    if in_piaf_box(lat, lon):
+        return FRANCE
+    return None
+
+
+# ------------------------------------------------------------------------------------------------ the tiles
+
+
+def _unfilter(raw: bytes, width: int, height: int) -> list[bytes]:
+    """The rows of an 8-bit, one-byte-per-pixel PNG image, its filters undone (PNG specification, section 9)."""
+    stride = width + 1
+    if len(raw) != stride * height:
+        raise ValueError("radar tile: the image data has not the size of the image")
+    rows: list[bytes] = []
+    previous = bytes(width)
+    for r in range(height):
+        kind = raw[r * stride]
+        line = bytearray(raw[r * stride + 1 : (r + 1) * stride])
+        if kind == 1:
+            for i in range(1, width):
+                line[i] = (line[i] + line[i - 1]) & 0xFF
+        elif kind == 2:
+            for i in range(width):
+                line[i] = (line[i] + previous[i]) & 0xFF
+        elif kind == 3:
+            for i in range(width):
+                left = line[i - 1] if i else 0
+                line[i] = (line[i] + (left + previous[i]) // 2) & 0xFF
+        elif kind == 4:
+            for i in range(width):
+                a = line[i - 1] if i else 0
+                b = previous[i]
+                c = previous[i - 1] if i else 0
+                p = a + b - c
+                pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
+                line[i] = (line[i] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 0xFF
+        elif kind != 0:
+            raise ValueError("radar tile: unknown PNG filter")
+        previous = bytes(line)
+        rows.append(previous)
+    return rows
+
+
+def tile_rates(png: bytes, legend: Sequence[LegendClass]) -> tuple[int, list[bytes], list[float]]:
+    """The size, rows of palette indices and the rate of each index (mm/h, the lowest of its class; 0 for a transparent index) of
+    a radar tile of the gateway. ``ValueError`` when it is not a PNG with a palette whose colours are those of ``legend``."""
+    if not png.startswith(_PNG_SIGNATURE):
+        raise ValueError("radar tile: not a PNG")
+    pos, header, palette, alpha, data = 8, None, b"", b"", bytearray()
+    while pos + 8 <= len(png):
+        (length,) = struct.unpack(">I", png[pos : pos + 4])
+        kind, body = png[pos + 4 : pos + 8], png[pos + 8 : pos + 8 + length]
+        pos += 12 + length
+        if kind == b"IHDR":
+            header = struct.unpack(">IIBBBBB", body)
+        elif kind == b"PLTE":
+            palette = body
+        elif kind == b"tRNS":
+            alpha = body
+        elif kind == b"IDAT":
+            data += body
+        elif kind == b"IEND":
+            break
+    if header is None:
+        raise ValueError("radar tile: no header")
+    width, height, depth, colour, _, _, interlace = header
+    if depth != 8 or colour != 3 or interlace != 0 or not palette or len(palette) % 3:
+        raise ValueError("radar tile: not an 8-bit image with a palette")
+    by_colour = {c.color.lower(): c.min_mm_h for c in legend}
+    rates: list[float] = []
+    for i in range(len(palette) // 3):
+        opacity = alpha[i] if i < len(alpha) else 255
+        colour_hex = "#%02x%02x%02x" % tuple(palette[3 * i : 3 * i + 3])
+        if opacity == 0:
+            rates.append(0.0)
+        elif colour_hex in by_colour:
+            rates.append(by_colour[colour_hex])
+        else:
+            raise ValueError("radar tile: a colour that is not in the legend")
+    rows = _unfilter(zlib.decompress(bytes(data)), width, height)
+    for row in rows:
+        if max(row, default=0) >= len(rates):
+            raise ValueError("radar tile: an index beyond the palette")
+    return width, rows, rates
+
+
+def _pixel(lat: float, lon: float, zoom: int) -> tuple[float, float]:
+    """The position of a place in the pixels of the whole Web Mercator map at ``zoom`` (x to the east, y to the south)."""
+    size = TILE * 2**zoom
+    lat = max(-85.0, min(85.0, lat))
+    x = (lon + 180.0) / 360.0 * size
+    y = (1.0 - math.asinh(math.tan(math.radians(lat))) / math.pi) / 2.0 * size
+    return x, y
+
+
+async def _read_image(
+    collector: MeteoFranceRadarCollector, area: str, epoch: int, legend: Sequence[LegendClass], lat: float, lon: float, zoom: int
+) -> Optional[RainNow]:
+    """The radar at a place in one image, or ``None`` when a tile it needs is not served."""
+    x, y = _pixel(lat, lon, zoom)
+    radius = NEAR_RADIUS_M / (_METRES_PER_PIXEL_AT_ZOOM_0 * math.cos(math.radians(lat)) / 2**zoom)
+    tiles: dict[tuple[int, int], tuple[int, list[bytes], list[float]]] = {}
+    for tx in range(int((x - radius) // TILE), int((x + radius) // TILE) + 1):
+        for ty in range(int((y - radius) // TILE), int((y + radius) // TILE) + 1):
+            png = await collector.tile(epoch, zoom, tx, ty, area)
+            if png is None:
+                return None
+            tiles[(tx, ty)] = tile_rates(png, legend)
+
+    def rate(px: int, py: int) -> float:
+        width, rows, rates = tiles[(px // TILE, py // TILE)]
+        if width != TILE:  # a tile drawn smaller than a full one holds no rain (the gateway draws its tiles full)
+            return 0.0
+        return rates[rows[py % TILE][px % TILE]]
+
+    near = 0.0
+    for px in range(int(x - radius), int(x + radius) + 1):
+        for py in range(int(y - radius), int(y + radius) + 1):
+            if (px + 0.5 - x) ** 2 + (py + 0.5 - y) ** 2 <= radius * radius:
+                near = max(near, rate(px, py))
+    at = rate(int(x), int(y))
+    return RainNow(image_utc=epoch, at_mm_h=at, near_mm_h=max(near, at))
+
+
+async def _measure(collector: MeteoFranceRadarCollector, lat: float, lon: float, now_s: float) -> Optional[RainNow]:
+    area = measured_area_of(lat, lon)
+    if area is None:
+        return None
+    frames = await collector.frames(area)
+    if frames is None or not frames.legend:
+        return None
+    zoom = max(frames.min_zoom, min(ZOOM, frames.max_zoom))
+    for epoch in list(reversed(frames.epochs))[:IMAGES_TRIED]:
+        if epoch < now_s - MAX_AGE_S:
+            break
+        reading = await _read_image(collector, area, epoch, frames.legend, lat, lon, zoom)
+        if reading is not None:
+            return reading
+    return None
+
+
+async def measured_rain_now(
+    collector: Optional[MeteoFranceRadarCollector], lat: float, lon: float, now_s: float
+) -> Optional[RainNow]:
+    """What the radar measured at a place in its latest image, or ``None`` when it cannot be known now (no gateway, a place where
+    the radar is not read, no image of the last ``MAX_AGE_S``, a tile that fails or is slow)."""
+    if collector is None:
+        return None
+    try:
+        return await asyncio.wait_for(_measure(collector, lat, lon, now_s), timeout=TIMEOUT_S)
+    except Exception:
+        return None
+
+
+# ------------------------------------------------------------------------------------------------ the weather code of now
+
+# The WMO codes of rain the radar replaces when it measures nothing at all around the place (drizzle, too fine for the radar, freezing
+# rain, snow and thunderstorms are left to the model).
+RAIN_CODES = frozenset({61, 63, 65, 80, 81, 82})
+# The WMO codes of precipitation: one of them is kept when the radar measures rain (the model knows rain from snow or a thunderstorm).
+PRECIPITATION_CODES = frozenset({*range(51, 68), *range(71, 78), *range(80, 87), 95, 96, 99})
+CLOUDY_CODE = 3  # overcast: what is left of a sky the model said rainy when the radar measures no rain
+SNOW_BELOW_C = 0.5
+
+
+def code_of_measured_rain(rain_now: RainNow, temp_c: Optional[float]) -> int:
+    """The WMO code of the rain the radar measured: slight, moderate or heavy (below 2.5, below 7.6, from 7.6 mm/h, WMO), as snow
+    under ``SNOW_BELOW_C``."""
+    rate = rain_now.at_mm_h if rain_now.at_mm_h > 0 else rain_now.near_mm_h
+    level = 0 if rate < 2.5 else 1 if rate < 7.6 else 2
+    snow = temp_c is not None and temp_c < SNOW_BELOW_C
+    return (71, 73, 75)[level] if snow else (61, 63, 65)[level]
+
+
+def weather_code_now(model_code: Optional[int], rain_now: Optional[RainNow], temp_c: Optional[float]) -> Optional[int]:
+    """The weather code of now: the model's, unless the radar says otherwise. Rain measured turns a code without precipitation into
+    rain; nothing measured around the place turns a code of rain into an overcast sky. An unknown code stays unknown."""
+    if model_code is None or rain_now is None:
+        return model_code
+    if rain_now.wet and model_code not in PRECIPITATION_CODES:
+        return code_of_measured_rain(rain_now, temp_c)
+    if rain_now.dry_around and model_code in RAIN_CODES:
+        return CLOUDY_CODE
+    return model_code

@@ -252,7 +252,10 @@ hours (`/v1/tides` and `/v1/climate/normals`; their 404, inland or outside Franc
 - **Weather** (`weather`): the current weather (condition, temperature, apparent temperature, humidity, pressure, wind, gust,
   bearing, UV index) and the **days** of the answer, dated at midnight of the place's own day. The **hours** are offered only when
   the instance gives them (`hourly`, ADR 0040); an instance without them offers the days only. The condition comes from the WMO
-  code of the answer; "clear night" is decided by the sun at the place, not at the home of Home Assistant.
+  code of the answer; "clear night" is decided by the sun at the place, not at the home of Home Assistant. Where the API reads
+  the radar of Météo-France for the rain of now (metropolitan France, Corsica, Martinique and Guadeloupe, ADR 0082), that code
+  follows the radar: rain measured on the place makes the condition rainy, no rain measured around it makes a rainy code
+  cloudy.
 - **Rain in the next hour** (mm): the sum of the four 15-minute steps of the answer's nowcast (`rain_nowcast`), with the steps,
   the start of the first (`start_utc`, UTC epoch seconds), `rain_expected_60m` and `max_mm_h` in the attributes. **Unknown when
   one step is unknown**, never 0. The steps are the hour from the 5-minute boundary at which the API read the rain with
@@ -262,6 +265,11 @@ hours (`/v1/tides` and `/v1/climate/normals`; their 404, inland or outside Franc
   the attributes also give the twelve 5-minute rates of Météo-France PIAF (`rate_5m_mm_h`, mm/h, read at about 1 km of the
   place) and `slots`, the nine slots of the former Météo-France "rain in the hour" (5 minutes for the first half hour, then 10;
   each `start`, `minutes`, `mm_h`, the 10-minute slots keep the stronger of their two rates); elsewhere both are null.
+  **Whether it rains now** (`wet_now`) is measured by the latest image of Météo-France's radar where the API reads it
+  (`wet_now_source` `radar`, with `radar_utc`, `radar_mm_h` and `radar_near_mm_h`, ADR 0082), else the forecast's step of now
+  (`forecast`): PIAF is published a quarter of an hour after its time, so its step of now is a forecast made before. The first
+  slot (the 5 minutes of now) is then the radar's, and so is the start of the Météo-France-style "next rain" sensor while it
+  rains; the card says "it is raining" from the radar too.
   In Martinique and Guadeloupe the API gives only the **next half hour** (Météo-France's radar extended by Vigie,
   `horizon_minutes` 30 in the attributes, ADR 0050): the sensor and the Météo-France-style "next rain" sensor stay **unknown**
   (the hour is not known), the attributes give the two quarter-hours and the six 5-minute rates, and the card says

@@ -103,10 +103,10 @@ some sources answered the frame cannot say so; see `GET /v1/health` and `GET /v1
 | 10 | `wind_kmh` | 1 decimal | empty |
 | 11 | `gust_kmh` | 1 decimal | empty (MET Norway gives none) |
 | 12 | `wind_deg` | direction the wind comes from, integer 0 to 359 | empty |
-| 13 | `weather_code` | WMO code (`0` clear, `61` rain, `95` thunderstorm...) | empty |
+| 13 | `weather_code` | WMO code (`0` clear, `61` rain, `95` thunderstorm...); for the `GPS` zone, `current.weather_code` of `GET /v1/point`, set by the radar where it is read (ADR 0082) | empty |
 | 14 | `uv` | UV index, 1 decimal | empty |
 | 15 | `aqi` | European air quality index, integer | empty when the air quality provider failed |
-| 16 | `rain_eta_min` | minutes from `HEAD` field 1 to the start of the first step of field 18 above 0.05 mm that has not ended, rounded up (`0` = that step has begun); a step already over is skipped (see "Times of the steps" under `RAIN5M`); `-1` = no step still to come above 0.05 mm | empty when the nowcast is unknown |
+| 16 | `rain_eta_min` | minutes from `HEAD` field 1 to the start of the first step of field 18 above 0.05 mm that has not ended, rounded up (`0` = that step has begun); a step already over is skipped (see "Times of the steps" under `RAIN5M`); `-1` = no step still to come above 0.05 mm; for the `GPS` zone also `0` when the latest radar image measured rain at the position (`rain_nowcast.wet_now` from the `radar`, ADR 0082), whatever the steps say | empty when the nowcast is unknown |
 | 17 | `rain_max_mm_h` | the largest step of field 18 times 4, 1 decimal | empty with field 16 |
 | 18 | `rain_15m_csv` | four values separated by `,`: mm per 15-minute step, oldest first, 2 decimals (times: see `RAIN5M`) | empty with field 16 |
 | 19 | `wave_m` | significant wave height, 2 decimals | empty |

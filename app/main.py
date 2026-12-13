@@ -1266,11 +1266,16 @@ async def get_rain_soon(
     """When the rain of the next minutes starts and stops at several places, for alerts such as "rain in 12 minutes" (ADR 0063):
     the 5-minute steps of Météo-France PIAF (metropolitan France and Corsica, 60 minutes) or of Météo-France's radar extended by
     Vigie (Martinique and Guadeloupe, 30 minutes), read from the same sources and caches as `rain_nowcast` of `/v1/point`, and
-    when the rain starts and ends in them. A place elsewhere is `outside`; a covered place whose rain cannot be read now is
-    `unknown`, never dry. A forecast, not an official warning. **Not for safety.**"""
+    when the rain starts and ends in them. Whether it rains now is measured on the latest image of Météo-France's radar when it
+    can be read (ADR 0082). A place elsewhere is `outside`; a covered place whose rain cannot be read now is `unknown`, never
+    dry. A forecast, not an official warning. **Not for safety.**"""
     response.headers["Cache-Control"] = "no-store"
     return await rain_soon.build_rain_soon(
-        _parse_places(at, RAIN_SOON_MAX), clock.wall(), aggregator.meteo_gateway, aggregator.radar_half_hour
+        _parse_places(at, RAIN_SOON_MAX),
+        clock.wall(),
+        aggregator.meteo_gateway,
+        aggregator.radar_half_hour,
+        aggregator.meteofrance_radar,
     )
 
 

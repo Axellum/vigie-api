@@ -34,6 +34,7 @@ from .payloads import coverage, response, vigilance
 
 NOW = "2026-11-22T13:12:00+00:00"  # just after the recorded answers of Biarritz
 NEXT_RAIN = "sensor.vigie_test_next_rain"
+RAIN_NEXT_HOUR = "sensor.vigie_test_rain_in_the_next_hour"
 ALERT = "sensor.vigie_test_weather_alert"
 
 # The words and the names of Météo-France's integration (meteofrance-api: ALERT_TYPE_DICTIONARY_FR, ALERT_COLOR_LIST_FR; the
@@ -86,6 +87,27 @@ async def test_the_next_rain_of_biarritz_in_the_slots_of_meteo_france(
     assert state.state == datetime.fromisoformat(slots[7]["start"]).isoformat()  # the real start of the slot keyed 45
     assert state.attributes["device_class"] == "timestamp"
     assert "Météo-France" in state.attributes["attribution"]
+
+
+async def test_while_the_radar_measures_rain_the_next_rain_is_now(
+    hass: HomeAssistant, mock_instance: Callable[..., None], mock_entry: MockConfigEntry, no_stream: None
+) -> None:
+    """The shower of 2026-12-13 replayed on the Biarritz answer: PIAF says dry for 40 minutes, the radar measures rain now. The
+    next rain is the start of the hour, "0 min" is "Pluie faible", and the rain sensor says where it comes from."""
+    point = deepcopy(recorded(POINT))
+    start = point["server_utc"] // 300 * 300
+    point["rain_nowcast"].update(
+        start_utc=start, wet_now=True, wet_now_source="radar", radar_utc=start, radar_mm_h=0.5, radar_near_mm_h=1.0
+    )
+    mock_instance(point=point)
+    await setup_entry(hass, mock_entry)
+    state = hass.states.get(NEXT_RAIN)
+    assert state.attributes["1_hour_forecast"]["0 min"] == "Pluie faible"
+    assert state.attributes["1_hour_forecast"]["5 min"] == "Temps sec"  # the rest of the hour stays PIAF's
+    assert state.state == datetime.fromtimestamp(start, tz=UTC).isoformat()
+    rain = hass.states.get(RAIN_NEXT_HOUR)
+    assert rain.attributes["wet_now"] is True and rain.attributes["wet_now_source"] == "radar"
+    assert (rain.attributes["radar_mm_h"], rain.attributes["radar_near_mm_h"]) == (0.5, 1.0)
 
 
 async def test_the_weather_alert_of_haute_corse_in_the_words_of_meteo_france(

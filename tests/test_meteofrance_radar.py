@@ -451,7 +451,12 @@ async def test_an_overseas_point_points_to_the_radar_of_its_area(sim_clock: SimC
     assert rain.radar_timestamp_utc == LAST
     assert rain.radar_tile_url_template == f"/v1/radar/{area}/tiles/{LAST}/{{z}}/{{x}}/{{y}}.png"
     assert rain.attribution is not None and credit_text("meteofrance_radar") in rain.attribution
-    assert [r.url.path for r in provider.requests] == [f"/v1/radar/{area}/frames"]  # only the area's list, never France's
+    paths = [r.url.path for r in provider.requests]
+    assert [p for p in paths if "/tiles/" not in p] == [f"/v1/radar/{area}/frames"]  # only the area's list, never France's
+    # The rain of now (ADR 0082) is read on the area's latest image, in the Antilles only (where the rain of the next minutes is).
+    tiles = [p for p in paths if "/tiles/" in p]
+    assert all(p.startswith(f"/v1/radar/{area}/tiles/{LAST}/9/") for p in tiles)
+    assert bool(tiles) == (area == "antilles")
 
 
 async def test_a_point_without_a_radar_of_its_own_asks_nothing(sim_clock: SimClock, tmp_path: Path) -> None:
@@ -584,7 +589,9 @@ async def test_in_france_the_radar_stays_meteo_frances_inside_the_european_grid(
     rain = (await service.build_point_response(*VANNES)).rain_nowcast
     assert rain.radar_tile_url_template == f"/v1/radar/france/tiles/{LAST}/{{z}}/{{x}}/{{y}}.png"
     assert rain.attribution is not None and credit_text("meteofrance_radar") in rain.attribution
-    assert [r.url.path for r in provider.requests] == ["/v1/radar/frames"]
+    paths = [r.url.path for r in provider.requests]
+    assert [p for p in paths if "/tiles/" not in p] == ["/v1/radar/frames"]
+    assert all(p.startswith(f"/v1/radar/tiles/{LAST}/9/") for p in paths if "/tiles/" in p)  # the rain of now, France's radar
 
 
 # ------------------------------------------------------------------------------------------------ PIAF +1h nowcast tiles (ADR 0041)
