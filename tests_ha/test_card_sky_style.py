@@ -133,6 +133,15 @@ def test_the_case_of_now_rains_over_the_minutes_of_the_nowcast_that_rain() -> No
     measured = {**point["rain_nowcast"], "wet_now": True, "wet_now_source": "radar", "radar_utc": NOW - 120, "radar_mm_h": 2.0}
     w1, now = first_case(home({**point, "rain_nowcast": measured}))
     assert now and all(0.25 * w1 - 3 <= x <= 20 / 60 * w1 + 3 for x in now), (w1, now)  # 07:15 to 07:20, the step of now
+    # The radar measures no rain now: the step of now is dry whatever the nowcast said; its next steps still rain.
+    rates[0] = rates[6] = 3.6  # made up: 07:15 to 07:20 UTC (now) and 07:45 to 07:50
+    dry_now = {**point["rain_nowcast"], "wet_now": False, "wet_now_source": "radar", "radar_utc": NOW - 120}
+    w1, later = first_case(home({**point, "rain_nowcast": dry_now}))
+    assert later and all(0.75 * w1 - 3 <= x <= 50 / 60 * w1 + 3 for x in later), (w1, later)
+    # An image of the radar older than 20 minutes says nothing of now: the nowcast's step of now rains again.
+    old = {**dry_now, "radar_utc": NOW - 1500}
+    w1, again = first_case(home({**point, "rain_nowcast": old}))
+    assert any(x <= 20 / 60 * w1 + 3 for x in again), (w1, again)
 
 
 def test_the_hours_write_no_time_of_the_sun() -> None:
