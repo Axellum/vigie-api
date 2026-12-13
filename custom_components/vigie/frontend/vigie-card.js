@@ -526,7 +526,7 @@ const EDITOR_TEXT = {
     icon_style: 'Style des icônes météo', icon_style_help: 'Les icônes de l’écran Meridien, en quatre styles ; leurs couleurs suivent le thème clair ou sombre.',
     icons_meridien: 'Meridien (celles de l’écran)', icons_line: 'Trait', icons_duo: 'Duo', icons_badge: 'Pastille',
     forecast_style: 'Style des prévisions de l’accueil', forecast_clouds: 'Nuages (comme l’écran Meridien)', forecast_classic: 'Classique (icônes et chiffres)', forecast_sky: 'Ciel dessiné (comme l’écran Meridien)',
-    forecast_style_help: 'Les heures et les jours de l’accueil. Nuages : le ciel par étage, la lumière et une courbe des températures, comme l’écran Meridien. Classique : une tuile par heure et par jour, avec son icône, ses températures, sa pluie, son soleil et son vent. Ciel dessiné : le ciel de l’écran Meridien dans une case par heure et par jour (à partir de demain), sous un en-tête doré selon l’ensoleillement, les nuages en haut, les températures dessus, l’arc du soleil rempli de sa lumière et la pluie à son pied.',
+    forecast_style_help: 'Les heures et les jours de l’accueil. Nuages : le ciel par étage, la lumière et une courbe des températures, comme l’écran Meridien. Classique : une tuile par heure et par jour, avec son icône, ses températures, sa pluie, son soleil et son vent. Ciel dessiné : le ciel de l’écran Meridien dans une case par heure et par jour (à partir de demain), sous un en-tête doré selon l’ensoleillement, les nuages en haut, les températures dessus, l’arc du soleil rempli de sa lumière, la pluie en voile bleu à son pied et le vent dans une bande teintée par sa force.',
     stations: 'Stations de la page Montagne', stations_help: 'Le nom, la position (sur la carte), l’altitude du bas et celle du haut ; sans l’altitude du bas, le bas est l’altitude de la maille du modèle. La page Montagne ne s’affiche qu’avec au moins une station complète.',
     station_name: 'Nom de la station', location: 'Position', base_m: 'Altitude du bas (m)', top_m: 'Altitude du haut (m)', add_station: 'Ajouter une station', remove: 'Retirer',
     up: 'Monter', down: 'Descendre', no_form: 'L’éditeur visuel ne s’est pas chargé : la carte se règle aussi en YAML (voir la documentation).' },
@@ -540,7 +540,7 @@ const EDITOR_TEXT = {
     icon_style: 'Style of the weather icons', icon_style_help: 'The icons of the Meridien screen, in four styles; their colours follow the light or dark theme.',
     icons_meridien: 'Meridien (the screen’s)', icons_line: 'Line', icons_duo: 'Duo', icons_badge: 'Badge',
     forecast_style: 'Style of the forecasts of the home page', forecast_clouds: 'Clouds (like the Meridien screen)', forecast_classic: 'Classic (icons and figures)', forecast_sky: 'Drawn sky (like the Meridien screen)',
-    forecast_style_help: 'The hours and the days of the home page. Clouds: the sky by level, the light and a temperature curve, as on the Meridien screen. Classic: a tile for each hour and each day, with its icon, its temperatures, its rain, its sunshine and its wind. Drawn sky: the sky of the Meridien screen in a case for each hour and each day (from tomorrow), under a header gilded by the sunshine, the clouds at the top, the temperatures on it, the arc of the sun filled with its light and the rain at its foot.',
+    forecast_style_help: 'The hours and the days of the home page. Clouds: the sky by level, the light and a temperature curve, as on the Meridien screen. Classic: a tile for each hour and each day, with its icon, its temperatures, its rain, its sunshine and its wind. Drawn sky: the sky of the Meridien screen in a case for each hour and each day (from tomorrow), under a header gilded by the sunshine, the clouds at the top, the temperatures on it, the arc of the sun filled with its light, the rain in a blue veil at its foot and the wind in a band tinted by its force.',
     stations: 'Stations of the Mountain page', stations_help: 'The name, the position (on the map), the altitude of the base and the one of the top; without the altitude of the base, the base is the altitude of the model’s cell. The Mountain page is shown only with at least one complete station.',
     station_name: 'Station name', location: 'Position', base_m: 'Base altitude (m)', top_m: 'Top altitude (m)', add_station: 'Add a station', remove: 'Remove',
     up: 'Up', down: 'Down', no_form: 'The visual editor did not load: the card can also be set in YAML (see the documentation).' },
@@ -1469,8 +1469,8 @@ const dayCols = (w) => clamp(Math.floor(w / DAY_COL_PX), 4, 9);
 const glowLegend = (c) => `${c.t('night')}<span class="ramp" style="background:linear-gradient(to right,${alpha(c.P.lueurNuit, 0.55)} 0%,${alpha(c.P.lueurNuit, 0.55)} 22%,${alpha(c.P.lueurCouvert, 0.45)} 30%,${alpha(c.P.lueurSoleil, 0.85)} 100%)"></span>${c.t('sun')}`;
 // The scale of the columns of rain, in the title of the days (sketch C of 2026-12-01, no line of its own): a swatch per class of
 // the radar, every other bound written, and the unit.
-const rainScale = (c, tighter) => `<span class="rli${tighter ? ' serree' : ''}">${RAIN_SCALE.map(([m, col], i) => `<i style="background:${col}"></i>` +
-  (i % 2 === 0 || i === RAIN_SCALE.length - 1 ? `<small>${i === RAIN_SCALE.length - 1 ? `${c.fmt(m)}+` : c.fmt(m, m < 1 ? 1 : 0)}</small>` : '')).join('')}<small class="u">mm/h</small></span>`;
+const rainScale = (c, tighter, scale = RAIN_SCALE) => `<span class="rli${tighter ? ' serree' : ''}">${scale.map(([m, col], i) => `<i style="background:${col}"></i>` +
+  (i % 2 === 0 || i === scale.length - 1 ? `<small>${i === scale.length - 1 ? `${c.fmt(m)}+` : c.fmt(m, m < 1 ? 1 : 0)}</small>` : '')).join('')}<small class="u">mm/h</small></span>`;
 // A strip that goes on past its left or right side fades there (`fg`, `fd`): there is more to scroll to.
 const defilEdges = (strip) => {
   strip.classList.toggle('fg', strip.scrollLeft > 1);
@@ -2009,7 +2009,10 @@ function daysClassic(c, w, nMax, cut = 0, rest = 0) {
 // The colours are the screen's: the sky is a picture, the same in the light and the dark themes. The owner's second changes, the
 // same day: "the hours at the top, in a small header, as the days; the headers of the hours and the days coloured by their
 // sunshine; the sky goes down to just over the wind and covers the bubbles of sunshine, a little larger and more legible; the
-// days without today (the hours have it) and one day less in view, for larger cases".
+// days without today (the hours have it) and one day less in view, for larger cases". The third, after sketches of the rain
+// and the wind (A and C chosen): "the rain in shades of blue, orange and red only for very strong rain, without hiding the
+// sunshine; the hours of sunshine out of the headers of the days (their colour says them); the wind better integrated, as
+// precise".
 const SKY = {
   night: '#131D36', grey: '#46566E', blue: '#5FA0E0', shade: '#060A18', veil: '#FFFFFF', star: '#EAF0FF', dawn: '#FF9A4A',
   pale: '#D3DBE6', gold: '#FFC94A', cloudTop: '#FFFFFF', cloudFoot: '#AEBBCB', cloudNight: '#7E8CA6', ground: '#0E1624',
@@ -2185,9 +2188,10 @@ function signsIn(s, x, y, w, h, u, seed, fy, fh) {
 // The sky of [t0, t1) in an SVG, in the cases of `clip`: x = `x0` + (t - t0) × `pps` (px per second); the sky from `top` down to
 // its foot `hs` px lower (the temperatures, then the arc of the sun on the line `sun.base`, `sun.h` px high at noon, and the rain
 // beside it are drawn on it), the ground under it to `bottom`. `g`: the rows of the clouds and the signs (SKY_HOURS,
-// SKY_DAYS); `past`: today's past, dimmed, before that time. The drawing order is the screen's: the sky and its two veils, the
-// stars, the glow of the dawn and the dusk on the foot of the sky, the veil of the rain, the three layers, the foot, then the
-// ground with the light and the arc of the sun, the past.
+// SKY_DAYS); `past`: today's past, dimmed, before that time; `under`: the rain at the foot of the sky (`rainCurtain`). The
+// drawing order is the screen's: the sky and its two veils, the stars, the glow of the dawn and the dusk on the foot of the sky,
+// the veil of the rain, the three layers, the foot, then the ground, the light in the arc of the sun, the rain over it and the
+// strokes of the arc over the rain, the past.
 function skyPaint(c, M, o) {
   const { id, t0, pps, wa, top, hs, g } = o, x0 = o.x0 || 0, u = g.u, yh = top + hs, xOf = (t) => x0 + (t - t0) * pps;
   const hourPx = 3600 * pps, pad = hourPx + 40, X1 = x0 - pad, X2 = x0 + wa + pad, off = (x) => r1(clamp((x - X1) / (X2 - X1), 0, 1) * 100);
@@ -2263,6 +2267,7 @@ function skyPaint(c, M, o) {
   // under the clouds and golden in the sun.
   s += band(yh, o.bottom - yh, SKY.ground) + band(yh, 1, SKY.gold, ' fill-opacity=".45"');
   const base = o.sun.base, H = o.sun.h, step = clamp(4 / pps, 300, 1800);
+  let fills = '', strokes = '';
   for (const d of M.days) {
     if (d.rise === null || d.set === null || d.set <= d.rise || xOf(d.set) < X1 || xOf(d.rise) > X2) continue;
     const pts = [];
@@ -2272,15 +2277,16 @@ function skyPaint(c, M, o) {
     const flush = () => {
       if (run.length > 1) {
         const line = smooth(run.map((p) => ({ x: p.x, y: base - Math.max(0, p.l) * Math.max(0, p.a) * H })));
-        s += `<path d="M${r1(run[0].x)} ${r1(base)} ${line.replace(/^M/, 'L')} L${r1(run[run.length - 1].x)} ${r1(base)}Z" fill="url(#${id}li)"/>` +
-          `<path d="${line}" fill="none" stroke="${SKY.gold}" stroke-width="${r1(1.6 * u)}" stroke-linejoin="round"/>`;
+        fills += `<path d="M${r1(run[0].x)} ${r1(base)} ${line.replace(/^M/, 'L')} L${r1(run[run.length - 1].x)} ${r1(base)}Z" fill="url(#${id}li)"/>`;
+        strokes += `<path d="${line}" fill="none" stroke="${SKY.gold}" stroke-width="${r1(1.6 * u)}" stroke-linejoin="round"/>`;
       }
       run = [];
     };
     for (const p of pts) { if (p.l > 0) run.push(p); else flush(); }
     flush();
-    s += `<path d="${smooth(pts.map((p) => ({ x: p.x, y: base - Math.max(0, p.a) * H })))}" fill="none" stroke="url(#${id}su)" stroke-width="${r1(g.line)}" stroke-linecap="round"/>`;
+    strokes += `<path d="${smooth(pts.map((p) => ({ x: p.x, y: base - Math.max(0, p.a) * H })))}" fill="none" stroke="url(#${id}su)" stroke-width="${r1(g.line)}" stroke-linecap="round"/>`;
   }
+  s += fills + (o.under || '') + strokes;
   s += `<rect x="${r1(X1)}" y="${r1(base)}" width="${r1(X2 - X1)}" height="1" fill="#fff" fill-opacity=".14"/>`;
   if (o.past && o.past > t0) s += `<rect x="${r1(X1)}" y="${r1(top)}" width="${r1(xOf(o.past) - X1)}" height="${r1(o.bottom - top)}" fill="${SKY.past}" fill-opacity=".42"/>`;
   return `<defs>${defs}<clipPath id="${id}k">${o.clip}</clipPath></defs><g clip-path="url(#${id}k)">${s}</g>`;
@@ -2304,18 +2310,60 @@ function hourSun(M, ts) {
 const onSky = (c) => ({ ...c, P: PALETTES.dark });
 const darkVars = `;--vc-t2:${PALETTES.dark.t2};--vc-t3:${PALETTES.dark.t3};--vc-t4:${PALETTES.dark.t4}`;
 const roundedRect = (x, y, w, h, r) => `<rect x="${r1(x)}" y="${r1(y)}" width="${r1(Math.max(0, w))}" height="${r1(Math.max(0, h))}" rx="${r}"/>`;
-// The rain of a strip on the line of the sun, at the finest step given: columns in the colours of the radar.
-const skyRain = (list, xOf, base, full, gap) => list.map((b) => {
-  const xa = xOf(b.from), xb = xOf(b.to), bw = xb - xa - (xb - xa > 3 ? gap : 0.3), bh = rainHeight(b.r, full);
-  return bw > 0.3 && bh ? `<rect x="${r1(xa + (xb - xa > 3 ? gap / 2 : 0))}" y="${r1(base - bh)}" width="${r1(bw)}" height="${r1(bh)}" rx="${bw > 4 ? 1.5 : 0.5}" fill="${radarColour(b.r)}"/>` : '';
-}).join('');
+// The rain of the sky style in shades of blue (sketch A of the rain, 2026-12-13: "shades of blue, orange and red only for very
+// strong rain"), on the classes of the radar (mm/h, each from its lower bound): orange from 16 mm/h, red from 32.
+const SKY_RAIN = [[0.1, '#CFE6FF'], [0.5, '#A0CCFF'], [1, '#70B0FF'], [2, '#4A94FF'], [4, '#2F78F2'], [8, '#3A5BDD'], [16, '#FF8C42'], [32, '#EF4452']];
+const skyRainColour = (r) => SKY_RAIN.reduce((col, [m, k]) => (r >= m ? k : col), SKY_RAIN[0][1]);
+// The rain of a strip at the foot of its sky, at the finest step given: a veil smoothed through the middle of its steps, as high as
+// the columns were (`rainHeight`), in the colour of each step, more opaque at its top; drawn under the strokes of the arc of the
+// sun, which stays legible over it. A run of wet steps rises from the start of its first and falls to the end of its last.
+function rainCurtain(list, xOf, base, full, id) {
+  let out = '', defs = '', run = [], k = 0;
+  const flush = () => {
+    if (!run.length) return;
+    const a = run[0], b = run[run.length - 1];
+    const pts = [{ x: xOf(a.from), y: base, r: a.r }, ...run.map((x) => ({ x: xOf((x.from + x.to) / 2), y: base - rainHeight(x.r, full), r: x.r })), { x: xOf(b.to), y: base, r: b.r }];
+    const g = `${id}${k++}`, x0 = pts[0].x, x1 = pts[pts.length - 1].x, line = smooth(pts), top = Math.min(...pts.map((p) => p.y));
+    defs += `<linearGradient id="${g}" gradientUnits="userSpaceOnUse" x1="${r1(x0)}" x2="${r1(x1)}" y1="0" y2="0">` +
+      pts.map((p) => `<stop offset="${r1(clamp((p.x - x0) / Math.max(1, x1 - x0), 0, 1) * 100)}%" stop-color="${skyRainColour(p.r)}"/>`).join('') + '</linearGradient>' +
+      `<linearGradient id="${g}f" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${r1(top)}" y2="${r1(base)}"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity=".35"/></linearGradient>` +
+      `<mask id="${g}m" maskUnits="userSpaceOnUse" x="${r1(x0 - 2)}" y="${r1(top - 2)}" width="${r1(x1 - x0 + 4)}" height="${r1(base - top + 4)}" style="mask-type:alpha"><rect x="${r1(x0 - 2)}" y="${r1(top - 2)}" width="${r1(x1 - x0 + 4)}" height="${r1(base - top + 4)}" fill="url(#${g}f)"/></mask>`;
+    out += `<path d="${line} L${r1(x1)} ${r1(base)} L${r1(x0)} ${r1(base)}Z" fill="url(#${g})" mask="url(#${g}m)"/><path d="${line}" fill="none" stroke="url(#${g})" stroke-width="1.6" stroke-linejoin="round"/>`;
+    run = [];
+  };
+  for (const x of list) {
+    if (x.r >= 0.1 && (!run.length || Math.abs(run[run.length - 1].to - x.from) < 1)) run.push(x);
+    else { flush(); if (x.r >= 0.1) run.push(x); }
+  }
+  flush();
+  return (defs ? `<defs>${defs}</defs>` : '') + out;
+}
+// The wind of the sky style (sketch C of the wind, 2026-12-13: "better integrated, as precise"): a band under each case, coloured
+// by the force of the wind (or of 60 % of its gust, when stronger), with no green nor blue (the blue is the rain's): slate to
+// 30 km/h, ochre, orange, red from 60, crimson from 80. On it, in white: where the wind comes from, its speed and, 5 km/h or more
+// above it, its gust ("11–21": 11 km/h, gusts at 21; "km/h" and "gusts" in full in the case of now and in the days).
+const WIND_FORCE = [[0, '#2E3A4E'], [10, '#3A4861'], [20, '#4D5A74'], [30, '#7C6C3C'], [40, '#A6732B'], [50, '#BF612F'], [60, '#C24A37'], [80, '#A8305A']];
+const windForce = (v) => WIND_FORCE.reduce((col, [m, k]) => (v >= m ? k : col), WIND_FORCE[0][1]);
+// `list`: {v, g, deg, first, day} for each case (v and g in km/h, null unknown); `x`, `w`: the left and the width of a case.
+function windBand(c, list, x, w, y) {
+  let svg = '';
+  const cells = list.map((e, i) => {
+    const v = num(e.v) ? e.v : null, g = num(e.g) ? e.g : null;
+    svg += `<rect x="${r1(x(i) + 3)}" y="${y}" width="${r1(w(i) - 6)}" height="22" rx="6" fill="${windForce(Math.max(v ?? 0, (g ?? 0) * 0.6))}"/>`;
+    if (v === null) return '<div class="wf"></div>';
+    const gust = g !== null && g >= v + 5 ? `<small class="wg">${e.first ? `&nbsp;${c.t('gusts_abbr')}&nbsp;` : '–'}${c.fmt(g)}</small>` : '';
+    return `<div class="wf">${num(e.deg) ? arrow(11, e.deg, '#FFFFFF') : ''}${c.fmt(v)}${e.first || e.day ? `<small>&nbsp;${c.t('kmh')}</small>` : ''}${gust}</div>`;
+  });
+  return { svg, cells };
+}
 
 // The hours from now (72 hours) in the sky style, a case per hour (sketch C of 2026-12-13, with the owner's changes: "pack the
 // clouds; a wider case for the first hour with all its details"; then "the hours at the top, in a small header; the sky down to
-// just over the wind, over the bubbles of sunshine"): a header for each hour (its time, the name of a new day), coloured by its
-// sunshine; then its sky, the clouds packed in its top, what falls under them, the temperature of each hour over its curve, and
-// at its foot the arc of the sun filled with its light, the sunrise and the sunset with their time, and the rain; under the sky
-// the wind (the gust when strong). The hour of now in a case twice as wide, at the finest step of the answer: the time, the
+// just over the wind, over the bubbles of sunshine"; then the rain in a blue veil and the wind in a band of its force): a header
+// for each hour (its time, the name of a new day), coloured by its sunshine; then its sky, the clouds packed in its top, what
+// falls under them, the temperature of each hour over its curve, and at its foot the arc of the sun filled with its light, the
+// sunrise and the sunset with their time, and the rain in a veil under the strokes of the arc; under the sky the band of the
+// wind (`windBand`). The hour of now in a case twice as wide, at the finest step of the answer: the time, the
 // temperature of now to a tenth, the cover of each layer, the light, the rain by 5 minutes with its amount, the strongest gust of
 // its quarter hours. `cut`: px the card is over (the curve flatter), below 0 the px the page leaves (the curve taller).
 function hoursSky(c, w, cut = 0) {
@@ -2329,16 +2377,15 @@ function hoursSky(c, w, cut = 0) {
   // is above (to a curve 8 px high), so that the page fits in one more drawing. The header, then the sky from `hh` to just over
   // the wind, the arc of the sun `band` px high at its foot.
   const hh = 22, gT = Math.round(grow / 2), yT = hh + g.signs[1] + 22 + grow - gT, hT = Math.max(8, 18 + gT - flat), band = SKY_SUN.hours;
-  const base = yT + hT + 6 + band, hs = base + 3 - hh, yWind = base + 6, H = yWind + 30, id = uid();
+  const base = yT + hT + 6 + band, hs = base + 3 - hh, yWind = base + 5, H = yWind + 24, id = uid();
   const left = (i) => (i ? w1 + cw * (i - 1) : 0), width = (i) => (i ? cw : w1), mid = (i) => left(i) + width(i) / 2;
   const x1 = (t) => (t - h0) * (w1 / 3600), xR = (t) => w1 + (t - h0 - 3600) * (cw / 3600), xAt = (t) => (t < h0 + 3600 ? x1(t) : xR(t));
   const cases = (from) => list.map((x, i) => (i < from ? '' : roundedRect(left(i) + 2, hh, width(i) - 4, H - hh, 9))).join('');
   const slots = rainSlots(c).map((s) => ({ ...s, r: num(s.r) ? s.r : s.wet ? 0.1 : 0 })).filter((s) => s.from < h0 + 3600);
   const steps = rainSteps(c).filter((b) => b.to > h0 + 3600).map((b) => ({ ...b, from: Math.max(b.start, h0 + 3600) }));
   const common = { t0: h0, top: hh, hs, g, sun: { base, h: band }, bottom: H, past: c.now };
-  let svg = skyPaint(c, M, { ...common, id: `${id}a`, pps: w1 / 3600, wa: w1, clip: roundedRect(2, hh, w1 - 4, H - hh, 10), rain: slots }) +
-    skyPaint(c, M, { ...common, id: `${id}b`, t0: h0 + 3600, pps: cw / 3600, wa: wa - w1, x0: w1, clip: cases(1), rain: steps });
-  svg += skyRain(slots, x1, base, band - 13, 1) + skyRain(steps, xR, base, band - 4, 1);
+  let svg = skyPaint(c, M, { ...common, id: `${id}a`, pps: w1 / 3600, wa: w1, clip: roundedRect(2, hh, w1 - 4, H - hh, 10), rain: slots, under: rainCurtain(slots, x1, base, band - 13, `${id}ua`) }) +
+    skyPaint(c, M, { ...common, id: `${id}b`, t0: h0 + 3600, pps: cw / 3600, wa: wa - w1, x0: w1, clip: cases(1), rain: steps, under: rainCurtain(steps, xR, base, band - 6, `${id}ub`) });
   // The headers, coloured by the sunshine of their hour.
   svg += list.map((x, i) => `<rect x="${r1(left(i) + 2)}" y="0" width="${r1(width(i) - 4)}" height="${hh - 3}" rx="7" fill="${headGlass(hourSun(M, x.ts))}"/>`).join('');
   // Under the cloud: the sign of each hour, in its case.
@@ -2377,33 +2424,27 @@ function hoursSky(c, w, cut = 0) {
   if (num(k0?.sw) && k0.sw >= 1) labels += `<span class="lb2 sk-t" style="left:7px;top:${r1(base - 15)}px;color:${SKY.gold}">${Math.round(k0.sw)}&nbsp;W/m²</span>`;
   const mm0 = sum(slots.filter((s) => s.to > c.now).map((s) => (s.r * (s.to - s.from)) / 3600));
   if (mm0 >= 0.05) labels += `<span class="lb2 sk-t" style="left:${r1(w1 - 66)}px;width:60px;text-align:right;top:${r1(base - band + 1)}px;color:${I.pluieFaible}">${mmText(c, mm0)}</span>`;
-  // Under the sky: the wind (the first case: the strongest gust of its quarter hours).
+  // Under the sky: the band of the wind (the first case: now's wind and the strongest gust of its quarter hours).
   const st = c.point?.short_term, qg = (Array.isArray(st?.steps) ? st.steps : []).filter((q) => num(q.time_utc) && q.time_utc >= h0 && q.time_utc < h0 + 3600 && num(q.wind_gust_kmh)).map((q) => q.wind_gust_kmh);
   const gust0 = qg.length ? Math.max(...qg) : num(cur?.gust_kmh) ? cur.gust_kmh : list[0].gust;
-  const winds = list.map((x, i) => {
-    if (!i) {
-      const wv = num(cur?.wind_kmh) ? cur.wind_kmh : x.wind, deg = num(cur?.wind_deg) ? cur.wind_deg : x.deg, gc = num(gust0) ? gustColour(I, gust0) : null;
-      return `<div class="vt"><span style="color:${I.t2}">${num(deg) ? arrow(11, deg, I.t3) : ''}${c.fmt(wv)}<small>&nbsp;${c.t('kmh')}</small></span>` +
-        (num(gust0) ? `<small style="color:${gc || I.t3};font-weight:700">${c.t('gusts_abbr')} ${c.fmt(gust0)}</small>` : '') + '</div>';
-    }
-    const gc = num(x.gust) ? gustColour(I, x.gust) : null;
-    return `<div class="vt"><span style="color:${I.t2}">${num(x.deg) ? arrow(11, x.deg, I.t3) : ''}${c.fmt(x.wind)}</span>${gc ? `<small style="color:${gc};font-weight:700">${c.fmt(x.gust)}</small>` : ''}</div>`;
-  });
+  const wind = windBand(c, list.map((x, i) => (i ? { v: x.wind, g: x.gust, deg: x.deg } : { v: num(cur?.wind_kmh) ? cur.wind_kmh : x.wind, g: gust0, deg: num(cur?.wind_deg) ? cur.wind_deg : x.deg, first: true })), left, width, yWind);
+  svg += wind.svg;
   const grid = `grid-template-columns:${r1(w1)}px repeat(${n - 1},${r1(cw)}px)`;
   let s = section(c.t('hours_each', { n: 1, h: n })) + `<div class="defil" data-defil="h"><div class="cols sk-i" style="width:${r1(wa)}px;height:${H}px${darkVars}">` +
     `<svg class="ov" style="top:0" width="${r1(wa)}" height="${H}" viewBox="0 0 ${r1(wa)} ${H}" aria-hidden="true">${svg}</svg>${labels}`;
   s += cells(n, 2, list.map((x, i) => (i === 0 ? `<span class="hr" style="color:${SKY.accent}">${c.hm(Math.max(c.now, h0))}</span>`
     : newDay[i] ? `<span class="hr jr" style="color:${SKY.accent}">${c.dayName(c.dayKey(x.ts))}</span>` : `<span class="hr" style="color:${SKY.text}">${c.hourOnly(x.ts)}</span>`)), grid);
-  s += cells(n, yWind, winds, grid);
+  s += cells(n, yWind, wind.cells, grid);
   return `<div class="bloc aere peint">${s}</div></div></div>`;
 }
 
 // The days in the sky style, a case per day from tomorrow (sketch C of 2026-12-13, with the owner's changes; then "the days
-// without today, the hours have it, and one day less in view, for larger cases"): a header for each day (its name, a small sun
-// and its hours of sunshine), coloured by its share of sun; then its sky from midnight to midnight, the clouds packed in its top
-// and what falls under them by the hour, the one temperature curve on it (`dayCurve`: its peaks and dips at their hour; the days
-// after it their high and low), and at its foot the arc of the day filled with its light and the rain of its hours; under the sky
-// the rain of the day ("2 mm", else "dry") and the strongest wind. `nMax`: the days in view of the other styles, one less here.
+// without today, the hours have it, and one day less in view, for larger cases"; then the hours of sunshine out of the headers,
+// the rain in a blue veil and the wind in a band of its force): a header for each day (its name), coloured by its share of sun;
+// then its sky from midnight to midnight, the clouds packed in its top and what falls under them by the hour, the one
+// temperature curve on it (`dayCurve`: its peaks and dips at their hour; the days after it their high and low), and at its foot
+// the arc of the day filled with its light and the rain of its hours in a veil under the strokes of the arc; under the sky the
+// rain of the day ("2 mm", else "dry") and the band of its strongest wind (`windBand`). `nMax`: the days in view of the other styles, one less here.
 // `cut`: px the card is over; `rest`: what is still over with the curve at its flattest; below 0, px the page leaves (the curve
 // taller).
 function daysSky(c, w, nMax, cut = 0, rest = 0) {
@@ -2415,14 +2456,15 @@ function daysSky(c, w, nMax, cut = 0, rest = 0) {
   const over = Math.max(0, cut) + rest, grow = cut < 0 ? Math.min(64, -cut) : 0, gT = Math.round(grow / 2);
   // The header, then the sky from `hh` to just over the rain and the wind of the day, the arc of the sun `band` px high at its
   // foot, under the lows of the curve.
-  const hh = 38, yT = hh + g.signs[1] + 29 + grow - gT, hT = Math.max(8, 26 + gT - over), band = SKY_SUN.days;
-  const base = yT + hT + 18 + band, yh = base + 3, hs = yh - hh, yRain = base + 6, H = yRain + 36, id = uid(), pps = cw / 86400, xOf = (t) => (t - start) * pps;
+  const hh = 26, yT = hh + g.signs[1] + 29 + grow - gT, hT = Math.max(8, 26 + gT - over), band = SKY_SUN.days;
+  const base = yT + hT + 18 + band, yh = base + 3, hs = yh - hh, yRain = base + 6, yWind = yRain + 19, H = yWind + 24, id = uid(), pps = cw / 86400, xOf = (t) => (t - start) * pps;
   const clip = list.map((d, i) => roundedRect(cw * i + 2, hh, cw - 4, H - hh, 10)).join('');
   const steps = rainAhead(c).map((x) => ({ from: Math.max(x.at, c.now, start), to: x.at + x.s, r: x.mm / (x.s / 3600) })).filter((b) => b.to > b.from);
-  let svg = skyPaint(c, M, { id, t0: start, pps, wa, top: hh, hs, g, clip, rain: steps, sun: { base, h: band }, bottom: H });
+  let svg = skyPaint(c, M, { id, t0: start, pps, wa, top: hh, hs, g, clip, rain: steps, sun: { base, h: band }, bottom: H, under: rainCurtain(steps.filter((b) => b.from < t1), xOf, base, band - 6, `${id}u`) });
   const share = list.map((d) => { const light = num(d.sunshine_h) ? daylightHours(c, d.date) : null; return light > 0 ? clamp(d.sunshine_h / light, 0, 1) : null; });
   svg += list.map((d, i) => `<rect x="${r1(cw * i + 2)}" y="0" width="${r1(cw - 4)}" height="${hh - 4}" rx="8" fill="${headGlass(share[i])}"/>`).join('');
-  svg += skyRain(steps.filter((b) => b.from < t1), xOf, base, band - 4, 0.3);
+  const wind = windBand(c, list.map((d, i) => ({ v: d.wind_max, g: info[i].gust, deg: info[i].deg, day: true })), (i) => cw * i, () => cw, yWind);
+  svg += wind.svg;
   // Under the cloud, by the hour: the runs of hours with the same sign in their day.
   const codes = hourCodes(c), [sy0, sy1] = g.signs.map((v) => hh + v), from = c.now - (c.now % 3600);
   list.forEach((d, i) => {
@@ -2449,20 +2491,17 @@ function daysSky(c, w, nMax, cut = 0, rest = 0) {
     list.map((d, i) => dot(mx[i], tempColour(I, d.tmax)) + dot(mnp[i], tempColour(I, d.tmin))).join('') + '</svg>' +
     list.map((d, i) => `<span class="lb" style="left:${r1(mx[i].x - 22)}px;top:${r1(mx[i].y - 23)}px;width:44px;font-size:15px;color:${tempColour(I, d.tmax)}">${c.fmt(d.tmax)}°</span>` +
       `<span class="lb" style="left:${r1(mnp[i].x - 22)}px;top:${r1(mnp[i].y + 6)}px;width:44px;font-size:13px;font-weight:500;color:${tempColour(I, d.tmin)}">${c.fmt(d.tmin)}°</span>`).join('');
-  const head = list.map((d) => {
-    const sun = num(d.sunshine_h) ? `<span class="ds" style="color:${SKY.text}">${sunDot(11, SKY.gold)}${c.fmt(d.sunshine_h, d.sunshine_h < 10 ? 1 : 0)}&nbsp;h</span>` : '<span class="ds"></span>';
-    return `<div class="dh"><b style="color:${SKY.text}">${tight ? c.dayName(d.date) : `${c.dayName(d.date)} ${Number(d.date.slice(8))}`}</b>${sun}</div>`;
-  });
-  let s = section(c.t(w < 352 || C ? 'days_title_short' : 'days_title', { n }), rainScale(c, (c.daysTitle || 0) >= 2)) +
+  const head = list.map((d) => `<div class="dh"><b style="color:${SKY.text}">${tight ? c.dayName(d.date) : `${c.dayName(d.date)} ${Number(d.date.slice(8))}`}</b></div>`);
+  let s = section(c.t(w < 352 || C ? 'days_title_short' : 'days_title', { n }), rainScale(c, (c.daysTitle || 0) >= 2, SKY_RAIN)) +
     `<div class="defil" data-defil="d"><div class="cols sk-i" style="width:${r1(wa)}px;height:${H}px${darkVars}">` +
     `<svg class="ov" style="top:0" width="${r1(wa)}" height="${H}" viewBox="0 0 ${r1(wa)} ${H}" aria-hidden="true">${svg}</svg>${curve}`;
   s += cells(n, 2, head);
-  s += cells(n, yRain, list.map((d, i) => {
+  s += cells(n, yRain, list.map((d) => {
     const mm = num(d.rain_mm) ? d.rain_mm : null, wet = mm !== null && mm >= 0.5;
     const txt = mm === null ? '' : wet ? `${mm < 1 ? c.fmt(mm, 1) : c.fmt(mm)}&nbsp;mm` : c.t('dry');
-    return `<div class="db"><b class="dm" style="color:${wet ? I.pluieFaible : I.t3}">${txt}</b>` +
-      `<span class="vt2" style="color:${I.t2}">${num(info[i].deg) && cw >= (d.wind_max >= 100 ? 66 : 58) ? arrow(9, info[i].deg, I.t3) : ''}${num(d.wind_max) ? `${c.fmt(d.wind_max)}<small>${c.t('kmh')}</small>` : ''}</span></div>`;
+    return `<div class="db"><b class="dm" style="color:${wet ? I.pluieFaible : I.t3}">${txt}</b></div>`;
   }));
+  s += cells(n, yWind, wind.cells);
   return `<div class="bloc aere peint${tight ? ' serre' : ''}">${s}</div></div></div>`;
 }
 
@@ -4557,6 +4596,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .aere .hr{font-size:13px}.aere .vt span{font-size:13px}.aere .vt small{font-size:11px}.aere .dh b{font-size:15px}.aere .db b{font-size:13px}.aere .vt2{font-size:13px}
 .sk-t,.sk-i .lb,.sk-i .hr,.sk-i .vt span,.sk-i .vt small,.sk-i .dh b,.sk-i .ds,.sk-i .db b,.sk-i .vt2{text-shadow:0 0 3px #13203A,0 0 2px #13203A,0 0 1px #13203A}
 .lb2.sk-t{font-size:11px;font-weight:700}
+.wf{display:flex;align-items:center;justify-content:center;gap:2px;height:22px;font-size:13px;font-weight:700;color:#fff;white-space:nowrap;text-shadow:0 0 2px #13203A}.wf small{font-size:10px;opacity:.85}.wf .wg{font-weight:700;opacity:.9}
 .kl{left:0;right:0;justify-items:stretch}.kc{display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;height:100%;min-width:0;padding:5px 2px;box-sizing:border-box;line-height:1.15;white-space:nowrap}
 .kc .kh{font-size:13px}.kc .kt{font-size:17px;font-weight:700}.kc .kp{display:flex;align-items:center;gap:2px;min-height:14px;font-size:12px;font-weight:700}
 .kc .kv{display:flex;align-items:center;gap:2px;font-size:13px;font-weight:700;color:var(--vc-t2)}.kc .kg{min-height:12px;font-size:10px;color:var(--vc-t3)}

@@ -481,14 +481,17 @@ does: the clouds by level (high, middle, low), the light of the sun, a curve of 
 hour to a column. *Classic* gives a tile to each hour and each day, closer to the first versions of the card: the icon, the
 temperatures (with a bar of the day on the scale of all of them), the rain (its amount, or its chance), the snow, the sunshine,
 the wind and the strong gusts. *Drawn sky* (`sky`) gives each hour and each day a case with a small header (the hour; the
-day and its hours of sunshine), coloured from plain to gold by the sunshine, and the sky of the Meridien screen painted under it: night to day with the sunrise and the sunset, grey under the clouds and blue in the sun, the stars at night and
+day), coloured from plain to gold by the sunshine (the light of the hour; the hours of sunshine of the day over its daylight), and the sky of the Meridien screen painted under it: night to day with the sunrise and the sunset, grey under the clouds and blue in the sun, the stars at night and
 the glow of the dawn and the dusk; the three layers of clouds packed at the top, as thick as they cover; under them what falls
 (drops, drizzle, snow, hail, a bolt, fog), from the weather code and the rain of each hour; the temperatures written on the
 sky; at its foot, just over the wind, the arc of the sun from sunrise to sunset, filled with the light forecast (only where the
-answer gives it), and the rain in columns in the colours of the radar. The days start tomorrow (the hours have today), with
+answer gives it), and the rain in a veil under the line of the arc, as high as it falls hard (the same logarithmic steps as the
+columns of the other styles), in shades of blue up to 16 mm/h, then orange, and red from 32 mm/h. Under the sky, the wind is a
+band tinted by its force (slate up to 30 km/h, then ochre, orange, red from 60 km/h; a strong gust counts for 60 % of its
+speed), with where it comes from, its speed and, 5 km/h or more above it, its gust ("11–21"). The days start tomorrow (the hours have today), with
 one day less in view than in the other styles, for larger cases. The current hour has a case twice as wide with its details at the finest
 step of the answer: the temperature of now to a tenth, the cover of each layer, the light in W/m², the rain by 5 minutes and
-its amount, the strongest gust of its quarter hours. The sky is a picture: it stays dark in the light theme. All three show the
+its amount, the wind of now and the strongest gust of its quarter hours. The sky is a picture: it stays dark in the light theme. All three show the
 same 72 hours and scroll the same way.
 
 **The weather icons** are the icon set of the Vigie family ([ADR 0045](decisions/0045-home-assistant-card-weather-icons.md)), the drawings of the Meridien screen, in
