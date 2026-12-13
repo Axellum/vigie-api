@@ -86,6 +86,13 @@ MAX_LISTED_SPOTS: Final = 12
 # and kept as long as the weather of the place; at most MAX_STATIONS stations are kept (the oldest asked goes first).
 MOUNTAIN_REFRESH: Final = WEATHER_INTERVAL
 MAX_STATIONS: Final = 6
+# The ski areas near a station (`/v1/ski/areas`): where a station left without an altitude takes them, the lowest and the highest
+# end of the lifts of its area. The instance's file changes only with its version: kept a day. SKI_AREAS_KM around the station,
+# the nearest SKI_AREAS_LIMIT; without one chosen or of the same name, the nearest within SKI_AREA_NEAR_KM is the station's.
+SKI_AREAS_REFRESH: Final = timedelta(hours=24)
+SKI_AREAS_KM: Final = 30.0
+SKI_AREAS_LIMIT: Final = 12
+SKI_AREA_NEAR_KM: Final = 1.0
 # The beaches of the card's Sea page (spots of the list above, chosen in the editor): the forecast of the spot hour by hour
 # (`/v1/surf/spots/{id}`) and the water at its cell (`/v1/point` with the sea) are kept as long as its verdicts; its monitored
 # bathing site (`/v1/sea/places`, a class over four years) for a day. At most MAX_BEACHES beaches are kept (the oldest asked

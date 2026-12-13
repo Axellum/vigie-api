@@ -180,6 +180,8 @@ REPLAY_ROUTES = {
     "/v1/soil-moisture": "soilmoisture_biarritz_2026-11-29.json",
     "/v1/climate/recent": "climaterecent_biarritz_2026-11-29.json",
     "/v1/avalanches": "avalanches_chamonix_2026-11-27.json",
+    # The ski areas near a station of the Mountain page (its altitudes when none is typed, and the list of the card's editor).
+    "/v1/ski/areas": "skiareas_chamonix_2026-12-13.json",
     # The Map page of the card: every spot's verdicts and hour.
     "/v1/activities/overview": "activitiesoverview_2026-11-28.json",
     "/v1/surf/overview": "surfoverview_2026-11-28.json",
