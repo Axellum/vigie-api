@@ -49,26 +49,49 @@ class RainSoonPlace(BaseModel):
     rate_5m_mm_h: list[float] = Field(default_factory=list, description="The rain rate of each 5-minute step (mm/h), as the source gave it, oldest first")
     max_mm_h: Optional[float] = Field(default=None, description="The highest rate of the steps not yet over")
     wet_now: Optional[bool] = Field(
-        default=None, description="Whether the step holding `generated_utc` is wet (its rate is above `wet_rate_mm_h` of the answer)"
+        default=None,
+        description=(
+            "Whether it rains now (ADR 0082): measured by the latest image of Météo-France's radar when it was read (`wet_now_source` "
+            "`radar`: at least `radar_wet_at_mm_h` in the pixel of the place, or `radar_wet_near_mm_h` within `radar_near_m`), else "
+            "whether the step holding `generated_utc` is wet (its rate is above `wet_rate_mm_h` of the answer; `forecast`)"
+        ),
+    )
+    wet_now_source: Optional[Literal["radar", "forecast"]] = Field(
+        default=None,
+        description="Where `wet_now` comes from: `radar` (a measure, at most 15 minutes old) or `forecast` (the step of now); null with it",
     )
     rain_starts_utc: Optional[int] = Field(
         default=None,
         description=(
             "Start of the first wet step among the steps not yet over (the start of the current step when `wet_now`); null when no "
-            "step ahead is wet"
+            "step ahead is wet. When the radar measures no rain now, the current step is not wet, whatever the forecast said"
         ),
     )
     rain_ends_utc: Optional[int] = Field(
         default=None,
         description=(
             "End of the run of wet steps that starts at `rain_starts_utc` (the start of the first dry step after it); null when there "
-            "is no rain ahead, or when it lasts to the end of the horizon"
+            "is no rain ahead, when it lasts to the end of the horizon, or when the radar measures rain now that the forecast has "
+            "neither at the current step nor at the next one (its end is then not known)"
         ),
+    )
+    radar_utc: Optional[int] = Field(
+        default=None, description="End of the 5 minutes of rain of the radar image read for `wet_now` (UTC epoch seconds); null when none"
+    )
+    radar_mm_h: Optional[float] = Field(
+        default=None,
+        description=(
+            "The rain the radar measured in the pixel of the place, as the lowest rate of its class of the radar map (0.1, 0.5, 1, 2, "
+            "4, 8, 16, 32, 64 mm/h; 0 when none): a class, not a rate; null when no image was read"
+        ),
+    )
+    radar_near_mm_h: Optional[float] = Field(
+        default=None, description="The strongest rain the radar measured within `radar_near_m` of the place, as `radar_mm_h`"
     )
 
 
 class RainSoonResponse(BaseModel):
-    generated_utc: int = Field(description="When the answer was made (UTC epoch seconds): `wet_now` is read at this time")
+    generated_utc: int = Field(description="When the answer was made (UTC epoch seconds): the steps are read at this time")
     count: int
     wet_rate_mm_h: float = Field(
         description=(
@@ -77,6 +100,9 @@ class RainSoonResponse(BaseModel):
             "quarter of an hour that `/v1/point` calls dry"
         )
     )
+    radar_wet_at_mm_h: float = Field(description="The radar measures rain now at a place from this class in its pixel (mm/h)")
+    radar_wet_near_mm_h: float = Field(description="... or from this class within `radar_near_m` of it (mm/h)")
+    radar_near_m: int = Field(description="The distance around a place within which `radar_wet_near_mm_h` is read (metres)")
     places: list[RainSoonPlace] = Field(description="One per place asked, in the order asked")
     derived: list[str] = Field(description="The fields calculated by Vigie from the steps of the source")
     note: str

@@ -286,6 +286,8 @@ from app.services.health import HealthService
 from app.services.moon import moon_sky
 from app.services.places import FaultIndex, NearPlacesService, PlaceSettings
 from app.services.provider_history import ProviderHistory
+from app.services.rain_now import RainNow, measured_rain_now, weather_code_now
+from app.services.rain_soon import read_steps
 from app.services.storage_wal import DEFAULT_WATCHLIST_SEED, SQLiteWALStorage
 from app.services.towns_weather import TownsWeatherService, load_towns, self_hosted_forecast_url
 from app.services.travel import TravelService
@@ -374,10 +376,59 @@ async def _none_coro() -> None:
     return None
 
 
-def rain_nowcast_of(weather_bundle: Optional[Mapping[str, Any]], radar_meta: Mapping[str, Any]) -> RainNowcast:
+# The credit of the radar read for the rain of now (ADR 0082): the mosaic of Météo-France in France and in the Antilles.
+RADAR_NOW_CREDIT = "meteofrance_radar"
+
+
+def rain_nowcast_of(
+    weather_bundle: Optional[Mapping[str, Any]],
+    radar_meta: Mapping[str, Any],
+    rain_now: Optional[RainNow] = None,
+    now_s: Optional[float] = None,
+) -> RainNowcast:
     """The ``rain_nowcast`` block of a point: the rain of the next hour of its weather bundle (of the next half hour, from
     Météo-France's radar extended by Vigie, when the bundle has it: ``_with_radar_half_hour``), and the radar frame of
-    ``radar_meta`` (empty: no radar field). The same block for ``/v1/point`` and, without radar, for ``/v1/points``."""
+    ``radar_meta`` (empty: no radar field). The same block for ``/v1/point`` and, without radar, for ``/v1/points``.
+
+    ``rain_now``: what the radar measured at the place (ADR 0082), which says whether it rains now; without it, the 5-minute step
+    of the forecast holding ``now_s`` does."""
+    block = _rain_steps_of(weather_bundle, radar_meta)
+    return _with_rain_now(block, rain_now, now_s)
+
+
+def _with_rain_now(block: RainNowcast, rain_now: Optional[RainNow], now_s: Optional[float]) -> RainNowcast:
+    """``wet_now`` of a ``rain_nowcast`` block: measured by the radar when it was read, else the forecast's step of now."""
+    if rain_now is not None:
+        return block.model_copy(
+            update={
+                "wet_now": rain_now.wet,
+                "wet_now_source": "radar",
+                "radar_utc": rain_now.image_utc,
+                "radar_mm_h": rain_now.at_mm_h,
+                "radar_near_mm_h": rain_now.near_mm_h,
+                # rain now is rain within the hour, whatever the forecast's steps say
+                "rain_expected_60m": True if rain_now.wet else block.rain_expected_60m,
+                "attribution": merge_credits(block.attribution, credit_text(RADAR_NOW_CREDIT)),
+            }
+        )
+    if now_s is None or block.rate_5m_mm_h is None or block.start_utc is None:
+        return block
+    forecast = read_steps(block.start_utc, block.rate_5m_mm_h, now_s).wet_now
+    if forecast is None:
+        return block
+    return block.model_copy(update={"wet_now": forecast, "wet_now_source": "forecast"})
+
+
+def _with_measured_rain(current: CurrentWeather, rain_now: Optional[RainNow]) -> CurrentWeather:
+    """The current weather with its weather code set by the radar where it was read (``weather_code_now``, ADR 0082)."""
+    code = weather_code_now(current.weather_code, rain_now, current.temp_c)
+    if code == current.weather_code:
+        return current
+    return current.model_copy(update={"weather_code": code, "model_weather_code": current.weather_code})
+
+
+def _rain_steps_of(weather_bundle: Optional[Mapping[str, Any]], radar_meta: Mapping[str, Any]) -> RainNowcast:
+    """The steps of the ``rain_nowcast`` block, as the forecast gives them, without ``wet_now``."""
     radar_credit = (
         credit_text(*radar_meta.get("credit", RADAR))
         if radar_meta.get("radar_tile_url_template") or radar_meta.get("radar_timestamp_utc") is not None
@@ -2399,6 +2450,7 @@ class AggregatorService:
             radar_area = overseas_area_of(lat, lon) or world_area_of(lat, lon)
         days_count = 5 if compact else MAX_FORECAST_DAYS
         limit_hazards = max_hazards or DEVICE_DEFAULT_MAX_HAZARDS.get(device_type, 15)
+        now_s = clock.wall()
 
         (
             (weather_bundle, fallback_used),
@@ -2415,6 +2467,7 @@ class AggregatorService:
             short_term,
             probabilities,
             storms,
+            rain_now,
         ) = await asyncio.gather(
             self.fetch_weather_with_fallback(lat, lon, include_hourly=not compact, elevation_m=elevation_m),
             self.collect_hazards_with_status(),
@@ -2430,6 +2483,8 @@ class AggregatorService:
             self.get_short_term_safe(lat, lon),
             self.get_probabilities_safe(lat, lon),
             self.get_storms_safe(lat, lon),
+            # Whether it rains now, measured by the radar of Météo-France where its rain of the next minutes is read (ADR 0082).
+            measured_rain_now(self.meteofrance_radar, lat, lon, now_s),
         )
         radar_meta = radar_meta or {}
         # In France and in the overseas areas of its radars the radar is Météo-France's, in Europe OPERA's and in North America ECCC's,
@@ -2490,7 +2545,7 @@ class AggregatorService:
         if compact:  # the 16 KiB profile carries no `near_places` (docs/decisions/0008-sensitive-points.md): ask `compact=false`
             enriched_nearby = [h.model_copy(update={"near_places": None}) for h in enriched_nearby]
 
-        rain_nowcast = rain_nowcast_of(weather_bundle, radar_meta)
+        rain_nowcast = rain_nowcast_of(weather_bundle, radar_meta, rain_now, now_s)
 
         if marine_conditions and marine_conditions.navigation_warning:
             if local_level is None or SEVERITY_RANK[SeverityLevel.ORANGE] > SEVERITY_RANK[local_level]:
@@ -2503,7 +2558,9 @@ class AggregatorService:
                 local_level = SeverityLevel.ORANGE
 
         current_weather: Optional[CurrentWeather] = (
-            self._with_air_quality(weather_bundle["current"], aqi_status) if weather_bundle else None
+            _with_measured_rain(self._with_air_quality(weather_bundle["current"], aqi_status), rain_now)
+            if weather_bundle
+            else None
         )
         hourly_points = None
         medium_hourly = None

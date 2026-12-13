@@ -208,7 +208,17 @@ class CurrentWeather(BaseModel):
     rain_1h_mm: Optional[float] = Field(
         default=None, ge=0.0, description="Precipitation reported by the provider for the current period (mm)"
     )
-    weather_code: Optional[int] = Field(default=None, description="WMO weather interpretation code")
+    weather_code: Optional[int] = Field(
+        default=None,
+        description="WMO weather interpretation code. In `/v1/point`, where the radar of Météo-France is read for the rain of now "
+        "(`rain_nowcast.wet_now_source` `radar`, ADR 0082), the radar overrides the model: rain measured turns a code without "
+        "precipitation into rain (61, 63, 65, or snow 71, 73, 75 under 0.5 deg C), and no rain measured within 1 km turns a code "
+        "of rain (61 to 65, 80 to 82) into 3 (overcast); `model_weather_code` then keeps the model's code",
+    )
+    model_weather_code: Optional[int] = Field(
+        default=None,
+        description="The weather code of the model when the radar changed `weather_code` (ADR 0082); null when it did not",
+    )
     uv_index: Optional[float] = Field(default=None, ge=0.0, description="UV index")
     aqi_eu: Optional[int] = Field(default=None, ge=0, description="European air quality index (EAQI)")
 
@@ -497,7 +507,34 @@ class RainNowcast(BaseModel):
         default=None,
         description="Whether one of the four steps of `mm_per_step` has more than 0.05 mm (with Open-Meteo the first step "
         "is already over); with `horizon_minutes` 30 true when one of the two steps has, else null (the rest of the hour is "
-        "not known); null when unknown",
+        "not known); also true when the radar measures rain now (`wet_now` from the `radar`); null when unknown",
+    )
+    wet_now: Optional[bool] = Field(
+        default=None,
+        description="Whether it rains now (ADR 0082). Measured by the radar of Météo-France when its latest image (at most 15 "
+        "minutes old) was read at the place (`wet_now_source` `radar`): at least 0.1 mm/h in the pixel of the place or at least "
+        "0.5 mm/h within 1 km. Otherwise the 5-minute step of the forecast holding `server_utc` above 0.7 mm/h, as `wet_now` of "
+        "`GET /v1/rain/soon` (`forecast`). null when neither is known (no radar read, no 5-minute steps)",
+    )
+    wet_now_source: Optional[Literal["radar", "forecast"]] = Field(
+        default=None,
+        description="Where `wet_now` comes from: `radar` (the latest image of Météo-France's radar, a measure) or `forecast` (the "
+        "step of now of `rate_5m_mm_h`, a forecast made before now); null with `wet_now`",
+    )
+    radar_utc: Optional[int] = Field(
+        default=None,
+        description="End of the 5 minutes of rain of the radar image read for `wet_now` (UTC epoch seconds); null when none was read",
+    )
+    radar_mm_h: Optional[float] = Field(
+        default=None,
+        ge=0.0,
+        description="The rain the radar measured in the pixel of the place, as the lowest rate of its class of the radar map "
+        "(0.1, 0.5, 1, 2, 4, 8, 16, 32, 64 mm/h; 0 when none): a class, not a rate; null when no image was read",
+    )
+    radar_near_mm_h: Optional[float] = Field(
+        default=None,
+        ge=0.0,
+        description="The strongest rain the radar measured within 1 km of the place, as `radar_mm_h`; null when no image was read",
     )
     max_mm_h: Optional[float] = Field(
         default=None,

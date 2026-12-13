@@ -126,7 +126,18 @@ async def test_each_place_reads_its_source_in_the_order_asked(sim_clock: SimCloc
     assert answer.generated_utc == int(now)
     assert answer.attribution is not None
     assert credit_text(*RAIN_PIAF) in answer.attribution and credit_text(*RAIN_RADAR_HALF_HOUR) in answer.attribution
-    assert set(answer.derived) == {"wet_now", "rain_starts_utc", "rain_ends_utc", "max_mm_h"}
+    assert set(answer.derived) == {
+        "wet_now",
+        "wet_now_source",
+        "rain_starts_utc",
+        "rain_ends_utc",
+        "max_mm_h",
+        "radar_mm_h",
+        "radar_near_mm_h",
+    }
+    # Without the radar mosaics, whether it rains now is the forecast's step of now.
+    assert paris.wet_now_source == "forecast" and paris.radar_utc is None and paris.radar_mm_h is None
+    assert oslo.wet_now_source is None
 
 
 async def test_a_covered_place_that_cannot_be_read_is_unknown_never_dry(sim_clock: SimClock) -> None:

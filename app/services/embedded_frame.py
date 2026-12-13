@@ -107,8 +107,10 @@ def _emit_zone_block(
     rain_rate_5m: Optional[list[float]] = None,
     rain_start_utc: Optional[int] = None,
     now_utc: int = 0,
+    measured_wet_now: bool = False,
 ) -> None:
-    """Emit the ``ZONE|``, ``RAIN5M|`` and ``DAY|`` lines of one zone. ``now_utc`` is the time of the frame (``HEAD`` field 1)."""
+    """Emit the ``ZONE|``, ``RAIN5M|`` and ``DAY|`` lines of one zone. ``now_utc`` is the time of the frame (``HEAD`` field 1).
+    ``measured_wet_now``: the radar measured rain now at the zone (ADR 0082), so its rain has begun whatever the steps say."""
     zid = _clean_field(zone_id, 12)
     zname = _clean_field(zone_name, 32)
     # The nowcast is known with the start of its steps, or not at all (``ZONE`` field 16 counts from that start).
@@ -120,7 +122,7 @@ def _emit_zone_block(
         if c15 is None or rain_start_utc is None:
             eta_col = max_col = c15_col = ""
         else:
-            eta_col = str(_rain_eta_min(c15, rain_start_utc, now_utc))
+            eta_col = "0" if measured_wet_now else str(_rain_eta_min(c15, rain_start_utc, now_utc))
             max_col = f"{round(max(c15) * 4.0, 1):.1f}"
             c15_col = ",".join(f"{v:.2f}" for v in c15)
         current_kt = (
@@ -358,6 +360,7 @@ def serialize_embedded_frame(
             rain_rate_5m=point.rain_nowcast.rate_5m_mm_h,
             rain_start_utc=point.rain_nowcast.start_utc,
             now_utc=snapshot.server_utc,
+            measured_wet_now=point.rain_nowcast.wet_now is True and point.rain_nowcast.wet_now_source == "radar",
         )
 
     # 3. Watched zones (ZONE + RAIN5M + DAY)
