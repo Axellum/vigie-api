@@ -566,7 +566,7 @@ probabilité), la neige, le soleil, le vent et les fortes rafales. *Ciel dessin�
 jour une case avec un petit en-tête (l'heure ; le jour), teinté du neutre au doré selon l'ensoleillement (la lumière de
 l'heure ; les heures de soleil du jour sur sa durée), et dessous le ciel de l'écran Meridien : de la nuit au jour avec le lever et le coucher du soleil, gris sous
 les nuages et bleu au soleil, les étoiles la nuit et la lueur de l'aube et du soir ; les trois couches de nuages tassées en
-haut, aussi épaisses qu'elles couvrent ; sous elles ce qui tombe (gouttes, bruine, neige, grêle, éclair, brouillard), la pluie
+haut, aussi épaisses qu'elles couvrent, l'éclair d'un orage en elles ; sous elles ce qui tombe (gouttes, bruine, neige, grêle, brouillard), la pluie
 tranche par tranche et le reste d'après le code du temps de chaque heure, sur un voile de la pluie (bleu le jour, plus sombre la nuit) ; les températures écrites sur le ciel ; à son pied, juste au-dessus du vent, l'arc du soleil du lever
 au coucher, rempli de la lumière prévue (seulement là où la réponse la donne), et la pluie en voile sous le trait de l'arc, d'autant plus
 haut qu'elle tombe fort (les mêmes paliers logarithmiques que les colonnes des autres styles), en nuances de bleu jusqu'à
@@ -604,9 +604,9 @@ l'heure de la prévision immédiate (le pas du moment tel que le radar le mesure
 d'AROME-PI (environ cinq), puis par heure ; chaque case dessine ses gouttes sur les seules minutes qui pleuvent, quoi que dise le
 code de son heure, et écrit sous elle la quantité de ses tranches (la case du moment dans ses détails), et une fine barre au pied
 du ciel marque chaque tranche de la couleur de sa pluie. Avec `sky_animation: true`, chaque goutte quitte sa
-rangée sous les nuages et tombe jusqu'au sol, lentement (d'autant plus lentement qu'il pleut peu), sous les arcs du soleil et de
+rangée sous les nuages et tombe jusqu'au sol, lentement (3 à 5,4 s, d'autant plus lentement qu'il pleut peu), sous les arcs du soleil et de
 la lune et en s'écartant de la courbe des températures, de ses chiffres et des heures écrites sur le ciel ; l'éclair d'un orage
-illumine le nuage de temps en temps ; rien ne bouge quand le système demande moins d'animations.
+illumine son nuage d'une lueur douce toutes les 10 secondes environ ; rien ne bouge quand le système demande moins d'animations.
 
 **Les icônes météo** sont le jeu d'icônes de la famille Vigie ([ADR 0045](decisions/0045-home-assistant-card-weather-icons.md), en anglais), les dessins de l'écran Meridien, en
 quatre styles : *Meridien*, les formes propres à l'écran ; *Trait*, un contour ; *Duo*, le contour rempli de sa couleur au
