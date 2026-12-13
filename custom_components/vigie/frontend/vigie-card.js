@@ -3178,7 +3178,7 @@ function rainSlots(c) {
   for (const b of nowcastBars(c)) push(b.at, b.at + b.minutes * 60, b.r > 0, null, b.r);
   const st = c.point?.short_term, m = (st?.interval_minutes || 15) * 60;
   for (const s of Array.isArray(st?.steps) ? st.steps : []) {
-    if (num(s.time_utc) && typeof s.precipitation === 'string') push(s.time_utc - m, s.time_utc, s.precipitation !== 'none', s.precipitation === 'none' ? null : s.precipitation, num(s.rain_mm) ? s.rain_mm * 3600 / m : null);
+    if (num(s.time_utc) && typeof s.precipitation === 'string') push(s.time_utc - m, s.time_utc, rainsAt(s), s.precipitation === 'none' ? null : s.precipitation, num(s.rain_mm) ? s.rain_mm * 3600 / m : null);
   }
   for (const h of currentHours(c)) if (num(h.precipitation_mm)) push(h.time_utc, h.time_utc + 3600, h.precipitation_mm >= 0.1, wmoPrecip(h.weather_code), h.precipitation_mm);
   return out;
@@ -3299,7 +3299,8 @@ function rainTile(c, w) {
     if (sh) {
       head = c.t(SNOWY.includes(sh.kind) ? 'snow_at' : 'rain_at', dayAndHour(c, sh.from));
       sub = sh.mm >= 0.05 ? c.t('amount_until', { mm: mmText(c, sh.mm), ...dayAndHour(c, sh.to) }) : '';
-      bars = sh.steps.map((x) => ({ r: num(x.rain_mm) ? (x.rain_mm * 3600) / sh.m : 0, at: x.time_utc - sh.m, known: true, minutes: sh.m / 60 }));
+      // A bar lit for a quarter hour that rains only (`rainsAt`, the rule of the whole card), at least at the first class.
+      bars = sh.steps.map((x) => ({ r: rainsAt(x) ? Math.max(num(x.rain_mm) ? (x.rain_mm * 3600) / sh.m : 0, 0.1) : 0, at: x.time_utc - sh.m, known: true, minutes: sh.m / 60 }));
     } else sub = nextRain(c, half ? hourEnd : c.now + 3600);
   }
   const marks = bars.length && bars[0].known ? [...new Set([0, Math.floor((bars.length - 1) / 2), bars.length - 1])] : [];
@@ -3388,17 +3389,17 @@ function quarterBlock(c, w) {
       `<circle cx="${r1(best.x)}" cy="${r1(best.y)}" r="4.5" fill="var(--vc-carte)" stroke="${hot}" stroke-width="2.5"/></svg>` +
       `<span class="lb2 pk" style="${best.x > w - 100 ? `right:${r1(w - best.x - 6)}px` : `left:${r1(Math.max(0, best.x - 6))}px`};top:${r1(best.y >= 22 ? best.y - 22 : best.y + 7)}px;color:${hot}">${c.t('peak_at', { v: c.fmt(best.v), t: c.hm(best.ts) })}</span>`;
   }
-  const wetAt = (x) => typeof x.precipitation === 'string' && x.precipitation !== 'none', mmOf = (x) => (num(x.rain_mm) ? x.rain_mm : 0);
+  const wetAt = rainsAt, mmOf = (x) => (num(x.rain_mm) ? x.rain_mm : 0);
   const runs = [];
   steps.forEach((x, i) => {
     const wet = wetAt(x), r = runs[runs.length - 1];
-    if (r && r.wet === wet) { r.n += 1; r.mm += mmOf(x); } else runs.push({ wet, n: 1, i0: i, kind: wet ? x.precipitation : null, mm: mmOf(x) });
+    if (r && r.wet === wet) { r.n += 1; r.mm += mmOf(x); } else runs.push({ wet, n: 1, i0: i, kind: wet && x.precipitation !== 'none' ? x.precipitation : null, mm: mmOf(x) });
   });
   if (amounts) {
     // A bar per quarter hour: its height by the amount (the mean of AROME-PI over the few km around the place), its colour by
     // the rate; over each rain its amount, with its kind when it is not rain. A label that would touch the one before is left out.
     s += steps.map((x, i) => {
-      const v = mmOf(x), wet = wetAt(x) || v >= 0.05, h = wet ? r1(3 + Math.sqrt(Math.min(v, 2) / 2) * 13) : 2;
+      const v = mmOf(x), wet = wetAt(x), h = wet ? r1(3 + Math.sqrt(Math.min(v, 2) / 2) * 13) : 2;
       return `<i class="q15" style="left:${r1(i * cw + 1.5)}px;width:${r1(Math.max(1, cw - 3))}px;top:${r1(74 - h)}px;height:${h}px;background:${wet ? rainColour(P, (v * 3600) / m) : P.creux}"></i>`;
     }).join('');
     let end = -Infinity;
