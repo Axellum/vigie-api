@@ -68,4 +68,22 @@ const old = new Card();
 old.setConfig({ spot: 'auto', entry_id: 'old' });
 out.old_before = drawn(old);
 
+// 7. The answers that come back together (the data, then its Place page) are drawn once, at the next frame.
+const frames = [];
+globalThis.requestAnimationFrame = (f) => frames.push(f);
+globalThis.cancelAnimationFrame = (n) => { frames[n - 1] = null; };
+const together = new Card();
+together.setConfig({ spot: 'auto', entry_id: 'together' });
+let draws = 0;
+together._render = function () { draws += 1; return Card.prototype._render.call(this); };
+together.hass = hass(async (msg) => (msg?.type === 'vigie/card/data' ? answer : { risks: null, water: null }));
+await tick();
+out.together_before_frame = drawn(together);
+out.together_draws_before_frame = draws;
+for (const f of frames.splice(0)) if (f) f();
+out.together_after_frame = drawn(together);
+out.together_draws = draws;
+delete globalThis.requestAnimationFrame;
+delete globalThis.cancelAnimationFrame;
+
 console.log(JSON.stringify(out));

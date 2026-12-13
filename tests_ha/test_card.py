@@ -257,6 +257,10 @@ def test_the_card_draws_its_last_answer_at_once(tmp_path: Path) -> None:
     assert loading(out["other_spot_before"])
     assert "Aucune entrée Vigie" in out["failed_after"]
     assert loading(out["old_before"])
+    # The answers that come back together (the data, its Place page): drawn once, at the next frame; before it, the card shows
+    # the one drawing it made when it got Home Assistant, which says it is loading.
+    assert out["together_draws_before_frame"] == 1 and loading(out["together_before_frame"])
+    assert out["together_draws"] == 2 and len(out["together_after_frame"]) > 1000 and not loading(out["together_after_frame"])
 
 
 def test_maplibre_ships_a_compressed_copy_of_each_file() -> None:
