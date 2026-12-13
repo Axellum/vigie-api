@@ -86,4 +86,26 @@ out.together_draws = draws;
 delete globalThis.requestAnimationFrame;
 delete globalThis.cancelAnimationFrame;
 
+// 8. The spots and the places of the Map page, asked ahead while the home page is shown: not drawn again for them, unless the
+// answer says the integration has no map (the tab of the Map page goes).
+let mapReply = { spots: [] };
+const ahead = new Card();
+ahead.setConfig({ spot: 'auto', entry_id: 'ahead' });
+ahead.hass = hass(async (msg) => {
+  if (msg?.type === 'vigie/card/data') return answer;
+  if (msg?.type === 'vigie/card/map') { if (mapReply instanceof Error) throw { code: 'unknown_command' }; return mapReply; }
+  if (msg?.type === 'vigie/card/places') return { places: [] };
+  return { risks: null, water: null };
+});
+await tick();
+let aheadDraws = 0;
+ahead._render = function () { aheadDraws += 1; return Card.prototype._render.call(this); };
+out.ahead_page = ahead._page;
+await ahead._fetchPlaces();
+await ahead._fetchMap();
+out.ahead_draws = aheadDraws;
+mapReply = new Error();
+await ahead._fetchMap();
+out.ahead_draws_no_map = aheadDraws;
+
 console.log(JSON.stringify(out));

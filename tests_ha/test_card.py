@@ -261,6 +261,9 @@ def test_the_card_draws_its_last_answer_at_once(tmp_path: Path) -> None:
     # the one drawing it made when it got Home Assistant, which says it is loading.
     assert out["together_draws_before_frame"] == 1 and loading(out["together_before_frame"])
     assert out["together_draws"] == 2 and len(out["together_after_frame"]) > 1000 and not loading(out["together_after_frame"])
+    # The spots and the places of the Map page asked ahead from the home page: no drawing for them, but one when the integration
+    # turns out to have no map.
+    assert out["ahead_page"] == "home" and out["ahead_draws"] == 0 and out["ahead_draws_no_map"] == 1
 
 
 def test_maplibre_ships_a_compressed_copy_of_each_file() -> None:
