@@ -3299,8 +3299,9 @@ function rainTile(c, w) {
     if (sh) {
       head = c.t(SNOWY.includes(sh.kind) ? 'snow_at' : 'rain_at', dayAndHour(c, sh.from));
       sub = sh.mm >= 0.05 ? c.t('amount_until', { mm: mmText(c, sh.mm), ...dayAndHour(c, sh.to) }) : '';
-      // A bar lit for a quarter hour that rains only (`rainsAt`, the rule of the whole card), at least at the first class.
-      bars = sh.steps.map((x) => ({ r: rainsAt(x) ? Math.max(num(x.rain_mm) ? (x.rain_mm * 3600) / sh.m : 0, 0.1) : 0, at: x.time_utc - sh.m, known: true, minutes: sh.m / 60 }));
+      // A bar lit for a quarter hour that rains only (`rainsAt`, the rule of the whole card), at least at the first class; dark
+      // for one that ends within the hour of the nowcast, which the radar, the fresher, sees dry (as the head and the cases do).
+      bars = sh.steps.map((x) => ({ r: x.time_utc > hourEnd && rainsAt(x) ? Math.max(num(x.rain_mm) ? (x.rain_mm * 3600) / sh.m : 0, 0.1) : 0, at: x.time_utc - sh.m, known: true, minutes: sh.m / 60 }));
     } else sub = nextRain(c, half ? hourEnd : c.now + 3600);
   }
   const marks = bars.length && bars[0].known ? [...new Set([0, Math.floor((bars.length - 1) / 2), bars.length - 1])] : [];
