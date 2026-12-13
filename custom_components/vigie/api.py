@@ -56,6 +56,8 @@ ECLIPSE_ID = re.compile(r"\d{4}-\d{2}-\d{2}")
 AVALANCHES_PATH = "/v1/avalanches"
 # The snow on the ground of a station of the Mountain page, from its base to its top (ADR 0053).
 SNOW_DEPTH_PATH = "/v1/snow/depth"
+# The ski areas near a station of the Mountain page: the lowest and the highest end of their lifts, its altitudes when none is typed.
+SKI_AREAS_PATH = "/v1/ski/areas"
 # The beaches of the card's Sea page: the monitored bathing sites near a spot (its forecast is `SPOTS_PATH/{spot_id}`).
 SEA_PLACES_PATH = "/v1/sea/places"
 BASEMAP_PATH = "/data/basemap"  # the website's, beside the API on the public server (vigie-web `docs/basemap.md`)
@@ -366,6 +368,17 @@ class VigieClient:
         massif, and the nearest snow station that measured). An instance older than this route answers 404."""
         params = {**self._position(lat, lon), "base_m": str(base_m), "top_m": str(top_m)}
         return await self._get_json(SNOW_DEPTH_PATH, params, WEATHER_TIMEOUT_S)
+
+    async def ski_areas(self, lat: float, lon: float, radius_km: float, limit: int) -> Any:
+        """``GET /v1/ski/areas`` around a point: the ski areas within ``radius_km`` of it, nearest first, each with the lowest and the
+        highest end of its lifts (``foot_m``, ``top_m``). An instance older than this route answers 404."""
+        params = {
+            "near_lat": f"{lat:.{POSITION_DECIMALS}f}",
+            "near_lon": f"{lon:.{POSITION_DECIMALS}f}",
+            "radius_km": f"{radius_km:g}",
+            "limit": str(limit),
+        }
+        return await self._get_json(SKI_AREAS_PATH, params, WEATHER_TIMEOUT_S)
 
     async def place_risks(self, lat: float, lon: float) -> Any:
         """``GET /v1/risks/place``: the known risks of a place in France (Géorisques). An instance older than this route answers 404."""

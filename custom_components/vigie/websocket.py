@@ -11,9 +11,12 @@ card's demand, and kept for 30 minutes.
 - ``vigie/card/beach``: a beach of the Sea page (``spot``, any spot of the instance: one near the place, or one kept with a star
   on the Map page, far from it): its forecast hour by hour, its verdicts, the water at its cell and its monitored bathing
   site, read when the card asks and kept for 30 minutes (the bathing site, a class over four years, for a day).
-- ``vigie/card/mountain``: a station of the Mountain page (``lat``, ``lon``, ``top_m``, and ``base_m``, the altitude of the model's
-  cell when it is left out): the weather at its top and at its base, and its avalanche bulletin, read when the card asks and
-  kept for 10 minutes.
+- ``vigie/card/mountain``: a station of the Mountain page (``lat``, ``lon``, and ``top_m`` and ``base_m`` when typed; an altitude
+  left out is the one of its ski area, ``ski_area`` chosen in the editor or else found by its ``name`` or its place, and without
+  an area the base is the altitude of the model's cell): the weather at its top and at its base, and its avalanche bulletin,
+  read when the card asks and kept for 10 minutes, with the altitudes read and their area.
+- ``vigie/card/ski_areas``: the ski areas near a station (``lat``, ``lon``), for the card's editor, and the one it takes when none
+  is chosen (``auto``, from its ``name`` or its place); read once a day for each place.
 - ``vigie/card/place``: the Place page (ADR 0057 of the API): the known risks of the place of the entry (Géorisques, read once a
   day) and the rivers and groundwater near it (Hub'Eau, every 15 minutes), read when the card asks. France only: elsewhere both
   parts say `outside_coverage`.
@@ -67,6 +70,7 @@ def async_register_commands(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_spots)
     websocket_api.async_register_command(hass, ws_beach)
     websocket_api.async_register_command(hass, ws_mountain)
+    websocket_api.async_register_command(hass, ws_ski_areas)
     websocket_api.async_register_command(hass, ws_place)
     websocket_api.async_register_command(hass, ws_map)
     websocket_api.async_register_command(hass, ws_places)
@@ -132,16 +136,21 @@ async def ws_beach(hass: HomeAssistant, connection: websocket_api.ActiveConnecti
 
 
 _ALTITUDE = vol.All(vol.Coerce(int), vol.Range(min=MIN_ELEVATION_M, max=MAX_ELEVATION_M))
+_LATITUDE = vol.All(vol.Coerce(float), vol.Range(min=-90, max=90))
+_LONGITUDE = vol.All(vol.Coerce(float), vol.Range(min=-180, max=180))
+_WORDS = vol.Any(None, vol.All(str, vol.Length(max=80)))  # a name typed in the editor, an id of a ski area
 
 
 @websocket_api.websocket_command(
     {
         vol.Required("type"): "vigie/card/mountain",
         vol.Optional("entry_id"): str,
-        vol.Required("lat"): vol.All(vol.Coerce(float), vol.Range(min=-90, max=90)),
-        vol.Required("lon"): vol.All(vol.Coerce(float), vol.Range(min=-180, max=180)),
-        vol.Required("top_m"): _ALTITUDE,
+        vol.Required("lat"): _LATITUDE,
+        vol.Required("lon"): _LONGITUDE,
+        vol.Optional("top_m"): vol.Any(None, _ALTITUDE),
         vol.Optional("base_m"): vol.Any(None, _ALTITUDE),
+        vol.Optional("ski_area"): _WORDS,
+        vol.Optional("name"): _WORDS,
     }
 )
 @websocket_api.async_response
@@ -152,8 +161,30 @@ async def ws_mountain(hass: HomeAssistant, connection: websocket_api.ActiveConne
         connection.send_error(msg["id"], "not_found", "No Vigie entry with the option Weather and card")
         return
     weather = entry.runtime_data.weather
-    station = await weather.async_mountain(msg["lat"], msg["lon"], msg.get("base_m"), msg["top_m"])  # type: ignore[union-attr]
+    station = await weather.async_mountain(  # type: ignore[union-attr]
+        msg["lat"], msg["lon"], msg.get("base_m"), msg.get("top_m"), ski_area=msg.get("ski_area"), name=msg.get("name")
+    )
     connection.send_result(msg["id"], {"language": hass.config.language, **station})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "vigie/card/ski_areas",
+        vol.Optional("entry_id"): str,
+        vol.Required("lat"): _LATITUDE,
+        vol.Required("lon"): _LONGITUDE,
+        vol.Optional("name"): _WORDS,
+    }
+)
+@websocket_api.async_response
+async def ws_ski_areas(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """The ski areas near a station of the Mountain page, for the editor, read through the entry (its instance, its cache)."""
+    entry = _entry(hass, msg.get("entry_id"))
+    if entry is None or not _with_weather(entry):
+        connection.send_error(msg["id"], "not_found", NO_WEATHER)
+        return
+    answer = await entry.runtime_data.weather.async_station_areas(msg["lat"], msg["lon"], msg.get("name"))  # type: ignore[union-attr]
+    connection.send_result(msg["id"], answer)
 
 
 NO_WEATHER = "No Vigie entry with the option Weather and card"

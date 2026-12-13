@@ -2,7 +2,8 @@
 // pages one swipes or picks in the bar at the top. It is shipped inside the integration and registered by it (a dashboard resource
 // where it can, ADR 0044), and it asks its data of Home Assistant (WebSocket command `vigie/card/data`), never of the instance; the
 // last answer is kept, so the card draws at once while it asks again. A value the data does not give is not drawn:
-// no empty box, no guess. The Mountain page asks for the stations chosen in the editor the same way (`vigie/card/mountain`).
+// no empty box, no guess. The Mountain page asks for the stations chosen in the editor the same way (`vigie/card/mountain`),
+// their altitudes, when none is typed, those of their ski area (the editor lists the areas near a station: `vigie/card/ski_areas`).
 // The Sea page asks for its beaches the same way (`vigie/card/beach`). The Map page asks for the spots and the places of the coast
 // (`vigie/card/map`, `vigie/card/places`), and its star keeps a beach for the Sea page of every screen (`vigie/card/favorites`).
 // Colours: the "Sombre uni" and "Clair" themes of the Vigie family, chosen by the dark mode of Home
@@ -163,6 +164,9 @@ const TEXT = {
     snow_note_scale: 'Une barre pleine = {s}, un pointillé par mètre.',
     snow_note_station: 'En bleu : hauteur mesurée {w} par le poste {n}.',
     mtn_old: 'L’instance Vigie ne donne pas encore la météo à l’altitude choisie : la page Montagne attend sa mise à jour.',
+    mtn_no_area: 'Aucun domaine skiable du même nom ni à cette position : choisissez-le, ou saisissez l’altitude du haut, dans l’éditeur de la carte.',
+    mtn_area_gone: 'Le domaine skiable choisi n’est plus à moins de 30&nbsp;km de cette position : choisissez-en un autre dans l’éditeur de la carte.',
+    mtn_heights_of: 'Altitudes des remontées du domaine {n}',
     loading: 'Chargement…', not_found: 'Aucune entrée Vigie chargée dans Home Assistant.',
     weather_off: 'L’option « Météo du lieu et carte du tableau de bord » de cette entrée est décochée.',
     error: 'Les données de Vigie ne répondent pas pour le moment.',
@@ -348,6 +352,9 @@ const TEXT = {
     snow_note_scale: 'A full bar = {s}, a dotted line per metre.',
     snow_note_station: 'In blue: depth measured {w} by the {n} station.',
     mtn_old: 'The Vigie instance does not give the weather at a chosen altitude yet: the Mountain page waits for its update.',
+    mtn_no_area: 'No ski area of this name nor at this position: choose it, or type the altitude of the top, in the card’s editor.',
+    mtn_area_gone: 'The ski area chosen is no longer within 30&nbsp;km of this position: choose another in the card’s editor.',
+    mtn_heights_of: 'Altitudes of the lifts of the {n} area',
     loading: 'Loading…', not_found: 'No Vigie entry is loaded in Home Assistant.',
     weather_off: 'The option “Weather of the place and dashboard card” of this entry is unticked.',
     error: 'The data of Vigie do not answer for now.',
@@ -551,7 +558,12 @@ const EDITOR_TEXT = {
     sky_help: 'Seulement pour les heures ou les jours en ciel dessiné.',
     forecast_clouds: 'Nuages (comme l’écran Meridien)', forecast_classic: 'Classique (icônes et chiffres)', forecast_sky: 'Ciel dessiné (comme l’écran Meridien)',
     forecast_style_help: 'Les heures et les jours de l’accueil. Nuages : le ciel par étage, la lumière et une courbe des températures, comme l’écran Meridien. Classique : une tuile par heure et par jour, avec son icône, ses températures, sa pluie, son soleil et son vent. Ciel dessiné : le ciel de l’écran Meridien dans une case par heure et par jour (à partir de demain), sous un en-tête doré selon l’ensoleillement, les nuages en haut, les températures dessus, l’arc du soleil rempli de sa lumière, la pluie en voile bleu à son pied et le vent dans une bande teintée par sa force.',
-    stations: 'Stations de la page Montagne', stations_help: 'Le nom, la position (sur la carte), l’altitude du bas et celle du haut ; sans l’altitude du bas, le bas est l’altitude de la maille du modèle. La page Montagne ne s’affiche qu’avec au moins une station complète.',
+    stations: 'Stations de la page Montagne', stations_help: 'Le nom et la position (sur la carte) suffisent : les altitudes du bas et du haut sont celles des remontées de son domaine skiable, celui du même nom ou celui où est la position, ou celui choisi dans la liste. Une altitude saisie remplace celle du domaine ; sans domaine, le bas est l’altitude de la maille du modèle et le haut est à saisir.',
+    ski_area: 'Domaine skiable', ski_area_help: 'Les domaines à moins de 30 km de la position, le plus proche en premier.',
+    area_auto: 'Automatique : {n}', area_auto_none: 'Automatique : aucun domaine du même nom ni à cette position', area_reading: 'Automatique (lecture des domaines proches…)',
+    area_unread: 'Automatique (la liste des domaines n’a pas pu être lue)', area_gone: '{n} (plus dans les 30 km)',
+    base_from: 'Vide : {a}, le pied du domaine {n}.', base_cell: 'Vide : l’altitude de la maille du modèle.',
+    top_from: 'Vide : {a}, le sommet du domaine {n}.', top_needed: 'À saisir : aucun domaine skiable trouvé pour cette station.',
     station_name: 'Nom de la station', location: 'Position', base_m: 'Altitude du bas (m)', top_m: 'Altitude du haut (m)', add_station: 'Ajouter une station', remove: 'Retirer',
     up: 'Monter', down: 'Descendre', no_form: 'L’éditeur visuel ne s’est pas chargé : la carte se règle aussi en YAML (voir la documentation).' },
   en: { entry_id: 'Place (Vigie entry)', name: 'Name shown', pages: 'Pages shown and their order', pages_help: 'Drag a row or use the arrows to change the order. A page with no data for the place is not shown, even ticked.',
@@ -571,7 +583,12 @@ const EDITOR_TEXT = {
     sky_help: 'Only for hours or days in the drawn sky.',
     forecast_clouds: 'Clouds (like the Meridien screen)', forecast_classic: 'Classic (icons and figures)', forecast_sky: 'Drawn sky (like the Meridien screen)',
     forecast_style_help: 'The hours and the days of the home page. Clouds: the sky by level, the light and a temperature curve, as on the Meridien screen. Classic: a tile for each hour and each day, with its icon, its temperatures, its rain, its sunshine and its wind. Drawn sky: the sky of the Meridien screen in a case for each hour and each day (from tomorrow), under a header gilded by the sunshine, the clouds at the top, the temperatures on it, the arc of the sun filled with its light, the rain in a blue veil at its foot and the wind in a band tinted by its force.',
-    stations: 'Stations of the Mountain page', stations_help: 'The name, the position (on the map), the altitude of the base and the one of the top; without the altitude of the base, the base is the altitude of the model’s cell. The Mountain page is shown only with at least one complete station.',
+    stations: 'Stations of the Mountain page', stations_help: 'The name and the position (on the map) are enough: the altitudes of the base and of the top are those of the lifts of its ski area, the one of the same name or the one the position stands in, or the one chosen in the list. An altitude typed replaces the area’s; without an area, the base is the altitude of the model’s cell and the top is to be typed.',
+    ski_area: 'Ski area', ski_area_help: 'The areas within 30 km of the position, the nearest first.',
+    area_auto: 'Automatic: {n}', area_auto_none: 'Automatic: no area of the same name nor at this position', area_reading: 'Automatic (reading the areas nearby…)',
+    area_unread: 'Automatic (the list of the areas could not be read)', area_gone: '{n} (no longer within 30 km)',
+    base_from: 'Empty: {a}, the foot of the {n} area.', base_cell: 'Empty: the altitude of the model’s cell.',
+    top_from: 'Empty: {a}, the top of the {n} area.', top_needed: 'To type: no ski area found for this station.',
     station_name: 'Station name', location: 'Position', base_m: 'Base altitude (m)', top_m: 'Top altitude (m)', add_station: 'Add a station', remove: 'Remove',
     up: 'Up', down: 'Down', no_form: 'The visual editor did not load: the card can also be set in YAML (see the documentation).' },
 };
@@ -4037,6 +4054,7 @@ function gustRuler(c, w, forecast, measured, record, recordDate) {
 // avalanche bulletin (WebSocket command `vigie/card/mountain`). Snow or rain is told by the temperature of the hour (snow at
 // 1 °C or below, or with a snow code up to 3 °C): an estimate, and the legend says so.
 const MAX_STATIONS = 6;
+const AREA_AUTO = 'auto';  // the editor's "ski area" left to the integration: the one of the same name, or the one of the position
 const MIN_ALTITUDE_M = -500;
 const MAX_ALTITUDE_M = 9000;
 const SNOW_CODES = new Set([71, 73, 75, 77, 85, 86]);
@@ -4044,17 +4062,37 @@ const FRESH_CM = 0.5;  // the fresh snow a day shows: what rounds to 1 cm
 const ASPECTS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 const altitude = (v) => num(v) && v >= MIN_ALTITUDE_M && v <= MAX_ALTITUDE_M;
 
-// The stations of the configuration that can be read: a position and the altitude of the top (the base is optional: without
-// it, the base is the altitude of the model's cell). At most MAX_STATIONS.
+// The stations of the configuration that can be read: a position, at most MAX_STATIONS. An altitude not typed (or out of bounds)
+// is the one of the station's ski area, which the integration finds: `ski_area`, chosen in the editor, else the area of the same
+// name, else the one the position stands in; its highest lift end is the top, its lowest the base. Without an area the base is
+// the altitude of the model's cell, and without a top the page says how to give one.
+const shortText = (v) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 80) : null);
 function stationsOf(config) {
   const list = Array.isArray(config?.stations) ? config.stations : [];
-  return list.filter((s) => s && num(s.latitude) && num(s.longitude) && Math.abs(s.latitude) <= 90 && Math.abs(s.longitude) <= 180 && altitude(s.top_m))
+  return list.filter((s) => s && num(s.latitude) && num(s.longitude) && Math.abs(s.latitude) <= 90 && Math.abs(s.longitude) <= 180)
     .slice(0, MAX_STATIONS)
-    .map((s) => ({ name: typeof s.name === 'string' && s.name.trim() ? s.name.trim() : null, latitude: s.latitude, longitude: s.longitude,
-      top_m: Math.round(s.top_m), base_m: altitude(s.base_m) ? Math.round(s.base_m) : null }));
+    .map((s) => ({ name: shortText(s.name), latitude: s.latitude, longitude: s.longitude, ski_area: shortText(s.ski_area),
+      top_m: altitude(s.top_m) ? Math.round(s.top_m) : null, base_m: altitude(s.base_m) ? Math.round(s.base_m) : null }));
 }
-const stationKey = (config, s) => `m|${config?.entry_id || ''}|${s.latitude.toFixed(4)},${s.longitude.toFixed(4)}|${s.base_m ?? ''}|${s.top_m}`;
+// What the integration needs to find the altitudes of a station: those typed, and, when one is missing, its area and its name.
+function stationAsk(s) {
+  const ask = { lat: s.latitude, lon: s.longitude };
+  if (s.top_m !== null) ask.top_m = s.top_m;
+  if (s.base_m !== null) ask.base_m = s.base_m;
+  if (s.top_m === null || s.base_m === null) {
+    if (s.ski_area) ask.ski_area = s.ski_area;
+    if (s.name) ask.name = s.name;
+  }
+  return ask;
+}
+const stationKey = (config, s) => { const a = stationAsk(s); return `m|${config?.entry_id || ''}|${s.latitude.toFixed(4)},${s.longitude.toFixed(4)}|${a.base_m ?? ''}|${a.top_m ?? ''}|${a.ski_area ?? ''}|${a.name ?? ''}`; };
 const stationName = (c, s, i) => s.name || c.t('station_n', { n: i + 1 });
+// The station with the altitudes of the answer where none was typed, and the ski area they come from (null when both were typed).
+function stationRead(S, M) {
+  const top = S.top_m ?? (altitude(M?.top_m) ? Math.round(M.top_m) : null), base = S.base_m ?? (altitude(M?.base_m) ? Math.round(M.base_m) : null);
+  const area = M?.area && typeof M.area.name === 'string' && (S.top_m === null || S.base_m === null) ? M.area : null;
+  return { ...S, top_m: top, base_m: base, area, name: S.name || (area ? area.name : null) };
+}
 
 const snowAt = (h) => (num(h.temp_c) ? h.temp_c <= 1 || (SNOW_CODES.has(h.weather_code) && h.temp_c <= 3) : SNOW_CODES.has(h.weather_code));
 function hoursFrom(c, pt) {
@@ -4309,21 +4347,31 @@ function snowBlock(c, N, w) {
     `<div style="font-size:11px;color:${P.t4};line-height:1.35">${notes.join(' ')}</div></div></div>`;
 }
 
+// Who gives the altitudes of a ski area: its lifts and their ground, the IGN's in France; elsewhere OpenStreetMap's lifts and the
+// ground of Copernicus; its outline is OpenStreetMap's everywhere.
+const areaCredit = (area) => (area ? (area.country === 'FR' ? ['IGN', 'OpenStreetMap'] : ['OpenStreetMap', 'Copernicus']) : []);
+
 function pageMountain(c) {
   const st = stationsOf(c.config);
   if (!st.length) return '';
-  const i = clamp(c.config._station || 0, 0, st.length - 1), S = st[i], M = c.mountain;
-  const chips = st.length > 1 ? `<div class="schs" role="tablist">${st.map((s, j) => `<button role="tab" aria-selected="${j === i}" class="sch${j === i ? ' on' : ''}" data-station="${j}">${esc(stationName(c, s, j))}</button>`).join('')}</div>` : '';
-  const alt = `${num(S.base_m) ? `${metres(c, S.base_m)} – ` : ''}${metres(c, S.top_m)}`;
-  const head = (sentence) => `<div class="mth"><b>${esc(stationName(c, S, i))}</b><span>${alt}</span></div>${sentence ? `<div class="t2 mts2">${sentence}</div>` : ''}`;
+  const i = clamp(c.config._station || 0, 0, st.length - 1), M = c.mountain, S = stationRead(st[i], M);
+  const chips = st.length > 1 ? `<div class="schs" role="tablist">${st.map((s, j) => `<button role="tab" aria-selected="${j === i}" class="sch${j === i ? ' on' : ''}" data-station="${j}">${esc(stationName(c, j === i ? S : s, j))}</button>`).join('')}</div>` : '';
+  const alt = S.top_m === null ? '' : `${num(S.base_m) ? `${metres(c, S.base_m)} – ` : ''}${metres(c, S.top_m)}`;
+  const from = S.area ? `<div class="t3 mts2" style="font-size:12px">${c.t('mtn_heights_of', { n: esc(S.area.name) })}</div>` : '';
+  const head = (sentence) => `<div class="mth"><b>${esc(stationName(c, S, i))}</b><span>${alt}</span></div>${from}${sentence ? `<div class="t2 mts2">${sentence}</div>` : ''}`;
+  // The answer came without a top: no altitude typed, and no ski area found for the station.
+  if (M && !c.mountainError && S.top_m === null && !M.top && !M.base) {
+    return `<div class="pile" style="gap:10px">${chips}${head('')}<div class="vide">${c.t(st[i].ski_area ? 'mtn_area_gone' : 'mtn_no_area')}</div></div>`;
+  }
   if (!M || M.elevation_ignored || (!M.top && !M.base && !M.avalanches)) {
-    const words = M?.elevation_ignored ? c.t('mtn_old') : c.mountainError ? c.t('error') : M ? c.t('error') : c.t('loading');
-    return `<div class="pile" style="gap:10px">${chips}${head('')}<div class="vide">${words}</div></div>`;
+    const said = M?.elevation_ignored ? c.t('mtn_old') : c.mountainError ? c.t('error') : M ? c.t('error') : c.t('loading');
+    return `<div class="pile" style="gap:10px">${chips}${head('')}<div class="vide">${said}</div></div>`;
   }
   // The station's own clock and place (its answer), for the hours, the days and the night.
   const mc = makeContext(c.lang, c.dark, c.width, { ...c.data, point: M.top || M.base }, c.config);
   const top = M.top || null, base = M.base || null;
-  const credit = foot(c, providers(top?.weather_attribution, base?.weather_attribution, M.avalanches?.attribution, M.snow?.attribution));
+  const names = providers(top?.weather_attribution, base?.weather_attribution, M.avalanches?.attribution, M.snow?.attribution);
+  const credit = foot(c, [...names, ...areaCredit(S.area).filter((n) => !names.includes(n))]);
   const left = (w) => [head(top ? mountainSentence(mc, top, base) : ''), mountainTiles(mc, M, S), snowBlock(mc, M.snow, w), bulletinBlock(mc, M.avalanches, w)].join('');
   c.mountainTilesNarrow = () => mountainTiles(mc, M, S, true);  // drawn again by the card when a word of the tiles is cut
   const right = (w) => (top ? mountainHours(mc, top, base, w) + mountainDays(mc, top, w) : '');
@@ -5754,7 +5802,7 @@ class VigieCard extends HTMLElement {
     if (!config || typeof config !== 'object') throw new Error('Invalid configuration');
     const pages = Array.isArray(config.pages) ? config.pages.filter((p) => PAGE_IDS.includes(p)) : PAGE_IDS;
     if (!pages.length) throw new Error(`pages: at least one of ${PAGE_IDS.join(', ')}`);
-    if (config.stations !== undefined && !Array.isArray(config.stations)) throw new Error('stations: a list of {name, latitude, longitude, base_m, top_m}');
+    if (config.stations !== undefined && !Array.isArray(config.stations)) throw new Error('stations: a list of {name, latitude, longitude, ski_area, base_m, top_m}');
     if (config.beaches !== undefined && !Array.isArray(config.beaches)) throw new Error('beaches: a list of spot ids (the spots near the place)');
     this._config = { ...config, _pages: pages, _kept: this._kept ?? null, _temp: this._temp ?? null };
     if (!this._page || !pages.includes(this._page)) this._page = pages.includes(config.start_page) ? config.start_page : pages[0];
@@ -5781,8 +5829,7 @@ class VigieCard extends HTMLElement {
     const key = stationKey(this._config, S);
     if (key !== this._mKey) { this._mKey = key; this._mountain = lastAnswer(key); this._mError = null; }
     if (this._askingMountain) return;
-    const msg = { type: 'vigie/card/mountain', lat: S.latitude, lon: S.longitude, top_m: S.top_m };
-    if (S.base_m !== null) msg.base_m = S.base_m;
+    const msg = { type: 'vigie/card/mountain', ...stationAsk(S) };
     if (this._config.entry_id) msg.entry_id = this._config.entry_id;
     this._askingMountain = true;
     try {
@@ -7295,23 +7342,72 @@ class VigieCardEditor extends HTMLElement {
     const altitude = { number: { min: MIN_ALTITUDE_M, max: MAX_ALTITUDE_M, step: 10, mode: 'box', unit_of_measurement: 'm' } };
     this._stationForms.forEach((form, i) => {
       const s = list[i] || {};
+      const at = num(s.latitude) && num(s.longitude);
+      const found = at ? this._areasNear(s) : undefined;  // undefined: being read
+      const areas = Array.isArray(found?.areas) ? found.areas : [];
+      const chosen = typeof s.ski_area === 'string' && s.ski_area.trim() ? s.ski_area.trim() : null;
+      const auto = areas.find((a) => a.id === found?.auto) || null;
+      const area = chosen ? areas.find((a) => a.id === chosen) || null : auto;
+      const options = [{ value: AREA_AUTO, label: !at || found === undefined ? this._t('area_reading') : found.areas === null ? this._t('area_unread')
+        : auto ? this._tf('area_auto', { n: this._areaLabel(auto) }) : this._t('area_auto_none') }, ...areas.map((a) => ({ value: a.id, label: this._areaLabel(a, true) }))];
+      if (chosen && !area) options.push({ value: chosen, label: this._tf('area_gone', { n: chosen }) });
+      // Under the altitudes: what an empty field takes (the integration's rule, `pick_ski_area`: the foot only under the top).
+      const top = num(s.top_m) ? s.top_m : area && num(area.top_m) ? area.top_m : null;
+      const foot = area && num(area.foot_m) && (top === null || area.foot_m < top) ? area.foot_m : null;
+      const helper = { ski_area: this._t('ski_area_help'),
+        base_m: foot !== null ? this._tf('base_from', { a: this._metres(foot), n: area.name }) : this._t('base_cell'),
+        top_m: area && num(area.top_m) ? this._tf('top_from', { a: this._metres(area.top_m), n: area.name }) : found !== undefined && at ? this._t('top_needed') : undefined };
       form.hass = this._hass;
       form.schema = [
         { name: 'name', selector: { text: {} } },
         { name: 'location', selector: { location: { radius: false } } },
+        { name: 'ski_area', selector: { select: { mode: 'dropdown', options } } },
         { name: 'base_m', selector: altitude },
         { name: 'top_m', selector: altitude },
       ];
-      form.data = { name: s.name ?? '', location: num(s.latitude) && num(s.longitude) ? { latitude: s.latitude, longitude: s.longitude } : undefined, base_m: s.base_m, top_m: s.top_m };
+      form.data = { name: s.name ?? '', location: at ? { latitude: s.latitude, longitude: s.longitude } : undefined, ski_area: chosen || AREA_AUTO, base_m: s.base_m, top_m: s.top_m };
       form.computeLabel = (f) => this._t(f.name === 'name' ? 'station_name' : f.name);
+      form.computeHelper = (f) => helper[f.name];
     });
   }
   _setStation(i, value) {
     const list = Array.isArray(this._config.stations) ? [...this._config.stations] : [];
-    const station = { name: value.name || undefined, latitude: value.location?.latitude, longitude: value.location?.longitude, base_m: value.base_m, top_m: value.top_m };
+    const before = list[i] || {};
+    const ski = typeof value.ski_area === 'string' && value.ski_area && value.ski_area !== AREA_AUTO ? value.ski_area : undefined;
+    // An area chosen names the station when it has no name yet.
+    const named = ski && ski !== before.ski_area && !value.name ? this._areaById(ski)?.name : undefined;
+    const station = { name: value.name || named || undefined, latitude: value.location?.latitude, longitude: value.location?.longitude, ski_area: ski,
+      base_m: value.base_m, top_m: value.top_m };
     list[i] = Object.fromEntries(Object.entries(station).filter(([, v]) => v !== undefined && v !== null && v !== ''));
     this._changed({ ...this._config, stations: list });
   }
+  // The ski areas near a station (`vigie/card/ski_areas`, the integration keeps them a day): asked once for a position and a name,
+  // `undefined` while they are read, `{ areas: null }` when they could not be (an integration older than the command).
+  _areasNear(s) {
+    const name = typeof s.name === 'string' ? s.name.trim().slice(0, 80) : '';
+    const key = `${this._config?.entry_id || ''}|${s.latitude.toFixed(3)},${s.longitude.toFixed(3)}|${name}`;
+    this._areas = this._areas || new Map();
+    if (this._areas.has(key)) return this._areas.get(key);
+    if (this._areas.size > 60) this._areas.clear();
+    this._areas.set(key, undefined);
+    const msg = { type: 'vigie/card/ski_areas', lat: s.latitude, lon: s.longitude };
+    if (name) msg.name = name;
+    if (this._config?.entry_id) msg.entry_id = this._config.entry_id;
+    this._hass.callWS(msg).then((answer) => (answer && typeof answer === 'object' ? answer : { areas: null }), () => ({ areas: null }))
+      .then((answer) => { this._areas.set(key, { areas: Array.isArray(answer.areas) ? answer.areas : null, auto: answer.auto || null }); if (this.shadowRoot) this._renderStations(); });
+    return undefined;
+  }
+  _areaById(id) {
+    for (const found of (this._areas || new Map()).values()) { const a = (found?.areas || []).find((x) => x && x.id === id); if (a) return a; }
+    return null;
+  }
+  _metres(v) { return `${new Intl.NumberFormat(this._lang || 'en').format(Math.round(v))}\u00a0m`; }
+  // "Cauterets · 1 730–2 420 m · 3,1 km": the name, the foot and the top of its lifts, and how far (in the list).
+  _areaLabel(a, far = false) {
+    const fmt = new Intl.NumberFormat(this._lang || 'en'), heights = num(a.foot_m) && num(a.top_m) ? `${fmt.format(a.foot_m)}–${fmt.format(a.top_m)}\u00a0m` : '';
+    return [a.name, heights, far && num(a.distance_km) ? `${fmt.format(a.distance_km)}\u00a0km` : ''].filter(Boolean).join(' · ');
+  }
+  _tf(key, vars) { return Object.entries(vars).reduce((t, [k, v]) => t.split(`{${k}}`).join(v), this._t(key)); }
   _order() {
     const chosen = Array.isArray(this._config.pages) ? this._config.pages.filter((p) => PAGE_IDS.includes(p)) : [];
     const order = Array.isArray(this._config._order) ? this._config._order : null;

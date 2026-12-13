@@ -25,6 +25,7 @@ import asyncio
 import logging
 import math
 import time
+import unicodedata
 from collections import OrderedDict
 from collections.abc import Awaitable, Callable, Coroutine
 from dataclasses import asdict, dataclass
@@ -58,10 +59,12 @@ from .const import (
     MAP_KEEP,
     MAP_REFRESH,
     MAX_BEACHES,
+    MAX_ELEVATION_M,
     MAX_LISTED_SPOTS,
     MAX_PLACES,
     MAX_SPOT_DISTANCE_KM,
     MAX_STATIONS,
+    MIN_ELEVATION_M,
     MOUNTAIN_REFRESH,
     NORMALS_KEEP,
     NORMALS_REFRESH,
@@ -74,6 +77,10 @@ from .const import (
     RISKS_REFRESH,
     SARGASSUM_GASES_KEEP,
     SARGASSUM_GASES_REFRESH,
+    SKI_AREA_NEAR_KM,
+    SKI_AREAS_KM,
+    SKI_AREAS_LIMIT,
+    SKI_AREAS_REFRESH,
     SOIL_MOISTURE_KEEP,
     SOIL_MOISTURE_REFRESH,
     SPOTS_KEEP,
@@ -651,6 +658,80 @@ def mountain_snow(answer: Any) -> dict[str, Any] | None:
     return _pick(answer, _SNOW_KEEP)
 
 
+# --------------------------------------------------------------------------------------------------------------- ski areas
+# The altitudes of a station typed by nobody: those of its ski area (`/v1/ski/areas`), the lowest and the highest end of its lifts.
+# What the editor and the page keep of an area: its name, how far it is, its two altitudes, and its country (the credit of the
+# altitudes: the IGN in France, Copernicus elsewhere).
+_SKI_AREA_KEEP = ("id", "name", "distance_km", "foot_m", "top_m", "country")
+
+
+def ski_areas_near(answer: Any) -> list[dict[str, Any]] | None:
+    """The ski areas of an answer of ``/v1/ski/areas``, nearest first, trimmed to what the editor and the page show; ``None`` when
+    it is not one (an instance older than the route answers 404)."""
+    if not isinstance(answer, dict) or not isinstance(answer.get("areas"), list):
+        return None
+    return [
+        _pick(area, _SKI_AREA_KEEP)
+        for area in answer["areas"]
+        if isinstance(area, dict) and isinstance(area.get("id"), str) and isinstance(area.get("name"), str)
+    ]
+
+
+def _folded(text: str) -> str:
+    """A name without accents, capitals nor signs: "Saint-Lary Soulan" -> "saint lary soulan"."""
+    plain = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode().lower()
+    return " ".join("".join(ch if ch.isalnum() else " " for ch in plain).split())
+
+
+def _edits(a: str, b: str) -> int:
+    """How many letters to change, add or remove to make ``b`` of ``a`` (Levenshtein)."""
+    row = list(range(len(b) + 1))
+    for i, letter in enumerate(a, 1):
+        before, row[0] = row[0], i
+        for j, other in enumerate(b, 1):
+            before, row[j] = row[j], min(row[j] + 1, row[j - 1] + 1, before + (letter != other))
+    return row[-1]
+
+
+def _slips(length: int) -> int:
+    """The slips of typing a name of this length is allowed: none under 5 letters, one under 8, two from 8."""
+    return 0 if length < 5 else 1 if length < 8 else 2
+
+
+def same_name(typed: str, area: str) -> bool:
+    """Whether the name typed for a station is the one of a ski area: the same once folded, one inside the other by whole words
+    (4 letters at least), or a slip or two away from the whole name or from one of its words ("coterets" is Cauterets)."""
+    a, b = _folded(typed), _folded(area)
+    if not a or not b:
+        return False
+    short, long_ = sorted((a, b), key=len)
+    if a == b or (len(short) >= 4 and f" {short} " in f" {long_} "):
+        return True
+    return any(_edits(a, word) <= _slips(min(len(a), len(word))) for word in {b, *b.split()})
+
+
+def pick_ski_area(areas: list[dict[str, Any]], *, area_id: str | None, name: str | None) -> dict[str, Any] | None:
+    """The ski area of a station among those near it, nearest first: the one chosen in the editor (``area_id``; ``None`` when it
+    is not among them, never another), else the nearest of the same name, else the nearest within ``SKI_AREA_NEAR_KM``."""
+    if area_id:
+        return next((area for area in areas if area.get("id") == area_id), None)
+    if name:
+        named = next((area for area in areas if same_name(name, area["name"])), None)
+        if named is not None:
+            return named
+    nearest = areas[0] if areas else None
+    distance = nearest.get("distance_km") if nearest else None
+    return nearest if isinstance(distance, int | float) and distance <= SKI_AREA_NEAR_KM else None
+
+
+def _height(area: dict[str, Any] | None, key: str) -> int | None:
+    """An altitude of a ski area (``foot_m`` or ``top_m``) the page can ask the weather at; ``None`` without one."""
+    value = (area or {}).get(key)
+    if isinstance(value, int) and not isinstance(value, bool) and MIN_ELEVATION_M <= value <= MAX_ELEVATION_M:
+        return value
+    return None
+
+
 # --------------------------------------------------------------------------------------------------------------- beaches
 # What the Sea page draws of a beach. The spot: its place, its facing and bottom (the coast of the baïnes), its lifeguards.
 _SPOT_KEEP = ("id", "name", "place", "lat", "lon", "facing_deg", "bottom", "beach_surface", "lifeguarded")
@@ -886,6 +967,7 @@ class VigieWeatherCoordinator(DataUpdateCoordinator[WeatherData]):
         self._activities: dict[str, _Slow] = {}
         self._activities_kept: dict[str, Any] = {}  # read back from the disk, taken when a spot is asked
         self._stations: OrderedDict[tuple[float, float, int | None, int], _Station] = OrderedDict()
+        self._ski_areas: OrderedDict[tuple[float, float], _Slow] = OrderedDict()
         self._beaches: OrderedDict[str, _Beach] = OrderedDict()
         self._overview = self._slow(MAP_REFRESH, MAP_KEEP, "overview")
         self._surf_overview = self._slow(MAP_REFRESH, MAP_KEEP, "surf_overview")
@@ -1158,9 +1240,43 @@ class VigieWeatherCoordinator(DataUpdateCoordinator[WeatherData]):
         )
         return {"risks": place_risks(risks), "water": water_levels(water)}
 
-    async def async_mountain(self, lat: float, lon: float, base_m: int | None, top_m: int) -> dict[str, Any]:
-        """A station of the Mountain page: the weather at its top and at its base (``None``: at the altitude of the model's cell),
-        and its avalanche bulletin, read every ``MOUNTAIN_REFRESH`` at most. A part that could not be read is ``None``."""
+    async def async_ski_areas(self, lat: float, lon: float) -> list[dict[str, Any]] | None:
+        """The ski areas within ``SKI_AREAS_KM`` of a station, nearest first, read once a day for each place (``None`` from an
+        instance without the route, or before a first answer)."""
+        key = (round(lat, 3), round(lon, 3))
+        areas = self._ski_areas.pop(key, None) or _Slow(SKI_AREAS_REFRESH)
+        self._ski_areas[key] = areas
+        while len(self._ski_areas) > 2 * MAX_STATIONS:
+            self._ski_areas.popitem(last=False)
+        return ski_areas_near(await areas.get(lambda: self.client.ski_areas(lat, lon, SKI_AREAS_KM, SKI_AREAS_LIMIT)))
+
+    async def async_station_areas(self, lat: float, lon: float, name: str | None) -> dict[str, Any]:
+        """For the card's editor: the ski areas near a station, and the one it takes when none is chosen (``auto``, its id)."""
+        areas = await self.async_ski_areas(lat, lon)
+        auto = pick_ski_area(areas or [], area_id=None, name=name)
+        return {"areas": areas, "auto": auto["id"] if auto else None}
+
+    async def async_mountain(
+        self, lat: float, lon: float, base_m: int | None, top_m: int | None, *, ski_area: str | None = None, name: str | None = None
+    ) -> dict[str, Any]:
+        """A station of the Mountain page: the weather at its top and at its base, and its avalanche bulletin, read every
+        ``MOUNTAIN_REFRESH`` at most. A part that could not be read is ``None``.
+
+        An altitude left out is the one of the station's ski area (``pick_ski_area``: the one chosen, ``ski_area``, else the
+        nearest of its ``name``, else the one it stands in): its highest lift end for the top, its lowest for the base. Without
+        an area the base is the altitude of the model's cell, and without a top nothing is read at a height (``top_m`` ``None``
+        in the answer). The answer says the altitudes read and the area they come from (``area``, ``None`` when both were typed)."""
+        area = None
+        if top_m is None or base_m is None:
+            area = pick_ski_area(await self.async_ski_areas(lat, lon) or [], area_id=ski_area, name=name)
+            if top_m is None:
+                top_m = _height(area, "top_m")
+            foot = _height(area, "foot_m")
+            if base_m is None and foot is not None and (top_m is None or foot < top_m):
+                base_m = foot
+        heights = {"area": area, "top_m": top_m, "base_m": base_m}
+        if top_m is None:
+            return {"top": None, "base": None, "avalanches": None, "snow": None, "elevation_ignored": False, **heights}
         key = (round(lat, 4), round(lon, 4), base_m, top_m)
         station = self._stations.pop(key, None) or _Station()
         self._stations[key] = station
@@ -1187,6 +1303,7 @@ class VigieWeatherCoordinator(DataUpdateCoordinator[WeatherData]):
             # The instance answered, but without the altitude asked: older than `GET /v1/point?elevation=`.
             "elevation_ignored": (top_point is None and isinstance(top, dict) and isinstance(top.get("daily"), list))
             or (base_point is None and base_m is not None and isinstance(base, dict) and isinstance(base.get("daily"), list)),
+            **heights,
         }
 
 

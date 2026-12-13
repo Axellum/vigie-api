@@ -313,11 +313,12 @@ Cette mesure, ces réponses, les normales et les verdicts d'un spot (`/v1/activi
 seulement quand une carte demande un spot à moins de 60 km, et gardés 30 minutes) vont à la carte du tableau de bord, pas à des
 entités : ils sont trop gros pour les attributs d'un état.
 
-**Pour la carte**, l'intégration répond à seize commandes sur le WebSocket de Home Assistant lui-même : `vigie/card/entries`
+**Pour la carte**, l'intégration répond à dix-sept commandes sur le WebSocket de Home Assistant lui-même : `vigie/card/entries`
 et `vigie/card/spots` (pour l'éditeur de la carte), `vigie/card/data` (ce que la carte montre pour une entrée, avec les
 verdicts de `spot`, un identifiant ou `auto` pour le spot le plus proche à moins de 20 km), `vigie/card/beach` (une plage de
 la page Mer : `spot`, n'importe quel spot de l'instance), `vigie/card/mountain` (une station de la page Montagne : `lat`,
-`lon`, `top_m` et `base_m` facultatif), `vigie/card/place` (la page Lieu), `vigie/card/map`, `vigie/card/places`, `vigie/card/towns`, `vigie/card/wind_field`,
+`lon`, et `top_m`, `base_m`, `ski_area` et `name`, tous facultatifs), `vigie/card/ski_areas` (les domaines skiables près d'une
+station, pour l'éditeur), `vigie/card/place` (la page Lieu), `vigie/card/map`, `vigie/card/places`, `vigie/card/towns`, `vigie/card/wind_field`,
 `vigie/card/wind`, `vigie/card/radar` et `vigie/card/basemap` (la page Carte), et `vigie/card/favorites`, `vigie/card/favorites/set` et
 `vigie/card/favorites/subscribe` (les plages gardées pour la page Mer). La carte n'appelle jamais l'instance elle-même.
 Les images du vent prévu et les tuiles du radar de pluie passent par des vues de Home Assistant, avec la connexion de l'écran
@@ -329,6 +330,16 @@ de sa base à son sommet (`/v1/snow/depth`, demandée seulement quand l'altitude
 et partagées par tous les écrans ; 6 stations au plus sont gardées. Les réponses sont réduites à ce que la page dessine. Une
 instance plus ancienne que `elevation` répond à l'altitude de sa maille de prévision : l'intégration le dit alors
 (`elevation_ignored`) plutôt que de dessiner la même météo au sommet et à la base.
+
+**Les altitudes d'une station viennent de son domaine skiable** quand elles ne sont pas saisies : l'intégration lit les domaines
+skiables à moins de 30 km de la station (`/v1/ski/areas`, une fois par jour pour chaque lieu) et prend celui choisi dans l'éditeur
+(`ski_area`), sinon le plus proche dont le nom est celui de la station (une ou deux fautes de frappe admises : « coterets » est
+Cauterets), sinon celui où se trouve la station (à 1 km près) ; le plus haut bout de ses remontées donne le sommet, le plus bas la
+base (le sol aux gares des remontées : le RGE ALTI de l'IGN en France, ADR 0059, le MNT Copernicus ailleurs). Le domaine le plus
+proche ne suffit pas : un point de la vallée de Cauterets est à 2,9 km de Luz Ardiden et à 3,1 km de Cauterets. Une altitude
+saisie l'emporte sur celle du domaine. Sans domaine, la base est l'altitude de la maille de prévision et le sommet est à saisir :
+la page le dit, et ne lit rien à une altitude que personne n'a donnée. La page nomme le domaine dont viennent ses altitudes, et
+crédite l'IGN et OpenStreetMap (OpenStreetMap et Copernicus hors de France).
 
 **La page Lieu** n'est lue que lorsqu'une carte la demande, en France : les risques connus du lieu de l'entrée
 (`/v1/risks/place`, Géorisques, relus une fois par jour) et les rivières et la nappe à proximité (`/v1/water/levels`, Hub'Eau,
@@ -508,9 +519,13 @@ stations:                    # facultatif : les stations de la page Montagne, 6 
   - name: Gourette           # le nom affiché
     latitude: 42.96          # la position (l'éditeur la règle sur une carte)
     longitude: -0.335
-    base_m: 1350             # facultatif : l'altitude de la base, en mètres (sinon l'altitude de la maille de prévision)
-    top_m: 2400              # l'altitude du sommet, en mètres
+    ski_area: ski-gourette-1a2b   # facultatif : le domaine skiable dont les remontées donnent les altitudes (sinon celui du nom, ou de la position)
+    base_m: 1350             # facultatif : l'altitude de la base, en mètres (sinon le plus bas bout des remontées du domaine, ou la maille de prévision)
+    top_m: 2400              # facultatif : l'altitude du sommet, en mètres (sinon le plus haut bout des remontées du domaine)
 ```
+
+L'identifiant d'un domaine skiable est celui de `GET /v1/ski/areas` (`ski-gourette-1a2b` ci-dessus est inventé) ; l'éditeur liste
+les domaines à moins de 30 km de la position, le plus proche en premier, et dit sous chaque altitude ce que prend une case vide.
 
 **Pourquoi les deux altitudes** : une maille de prévision fait environ 5 km de large, et en montagne son altitude peut être
 très loin de celle d'une station (mesuré le 27/11/2026 : la maille de Gourette se trouve 320 m au-dessus du village et y est

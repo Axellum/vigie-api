@@ -297,11 +297,11 @@ is the place's (summer time may have started or ended by then), else in UTC. Tha
 spot (`/v1/activities/{spot_id}`, read only when a card asks for a spot within 60 km, and kept 30 minutes) go to the dashboard
 card, not to entities: they are too large for the attributes of a state.
 
-**For the card**, the integration answers sixteen commands on Home Assistant's own WebSocket: `vigie/card/entries` and
+**For the card**, the integration answers seventeen commands on Home Assistant's own WebSocket: `vigie/card/entries` and
 `vigie/card/spots` (for the card's editor), `vigie/card/data` (what the card shows for one entry, with the verdicts of
 `spot`, an identifier or `auto` for the nearest spot within 20 km), `vigie/card/beach` (a beach of the Sea page: `spot`, any
-spot of the instance), `vigie/card/mountain` (a station of the Mountain page: `lat`, `lon`, `top_m` and the optional
-`base_m`), `vigie/card/place` (the Place page), `vigie/card/map`, `vigie/card/places`, `vigie/card/towns`, `vigie/card/wind_field`, `vigie/card/wind`, `vigie/card/radar` and `vigie/card/basemap` (the Map page), and `vigie/card/favorites`, `vigie/card/favorites/set`
+spot of the instance), `vigie/card/mountain` (a station of the Mountain page: `lat`, `lon`, and `top_m`, `base_m`, `ski_area` and `name`,
+all optional), `vigie/card/ski_areas` (the ski areas near a station, for the editor), `vigie/card/place` (the Place page), `vigie/card/map`, `vigie/card/places`, `vigie/card/towns`, `vigie/card/wind_field`, `vigie/card/wind`, `vigie/card/radar` and `vigie/card/basemap` (the Map page), and `vigie/card/favorites`, `vigie/card/favorites/set`
 and `vigie/card/favorites/subscribe` (the beaches kept for the Sea page). The card never calls the instance itself.
 The images of the forecast wind and the tiles of the rain radar come through views of Home Assistant, with the login of the
 screen (`/api/vigie/{entry_id}/wind_field/{level}/{stamp}.png`, `/api/vigie/{entry_id}/radar/{area}/{epoch}/{z}/{x}/{y}.png`).
@@ -312,6 +312,15 @@ from its base to its top (`/v1/snow/depth`, asked only when the altitude of the 
 shared by every screen; at most 6 stations are kept. The answers are trimmed to what the page draws. An instance older than
 `elevation` answers at the altitude of its forecast cell: the integration then says so (`elevation_ignored`) rather than draw the
 same weather as the top and the base.
+
+**The altitudes of a station come from its ski area** when they are not typed: the integration reads the ski areas within 30 km of
+the station (`/v1/ski/areas`, once a day for each place) and takes the one chosen in the editor (`ski_area`), else the nearest
+whose name is the station's (a slip or two of typing allowed: "coterets" is Cauterets), else the one the station stands in (within
+1 km); the highest end of its lifts is the top, the lowest the base (the ground at the lift stations: the IGN's RGE ALTI in France,
+ADR 0059, the Copernicus DEM elsewhere). The nearest area alone is not enough: a point of the valley of Cauterets is 2.9 km from
+Luz Ardiden and 3.1 km from Cauterets. An altitude typed wins over the area's. Without an area the base is the altitude of the
+forecast cell and the top is to be typed: the page says so, and reads nothing at a height nobody gave. The page names the area
+its altitudes come from, and credits the IGN and OpenStreetMap (OpenStreetMap and Copernicus outside France).
 
 **The Place page** is read only when a card asks for it, in France: the known risks of the place of the entry
 (`/v1/risks/place`, Géorisques, read again once a day) and the rivers and groundwater near it (`/v1/water/levels`, Hub'Eau,
@@ -473,9 +482,13 @@ stations:                    # optional: the stations of the Mountain page, at m
   - name: Gourette           # the name shown
     latitude: 42.96          # the position (the editor sets it on a map)
     longitude: -0.335
-    base_m: 1350             # optional: the altitude of the base, in metres (else the altitude of the forecast cell)
-    top_m: 2400              # the altitude of the top, in metres
+    ski_area: ski-gourette-1a2b   # optional: the ski area whose lifts give the altitudes (else the one of the name, or of the position)
+    base_m: 1350             # optional: the altitude of the base, in metres (else the area's lowest lift end, or the forecast cell's)
+    top_m: 2400              # optional: the altitude of the top, in metres (else the area's highest lift end)
 ```
+
+The id of a ski area is the one of `GET /v1/ski/areas` (`ski-gourette-1a2b` above is made up); the editor lists the areas within
+30 km of the position, nearest first, and says under each altitude what an empty box takes.
 
 **Why both altitudes**: a forecast cell is about 5 km wide, and in the mountains its altitude can be far from a station's
 (measured on 2026-11-27: the cell of Gourette sits 320 m above the village and is 2.6 °C colder). The Mountain page asks the

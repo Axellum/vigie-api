@@ -54,7 +54,9 @@ Aiguille du Midi's station, 3,771 m (3,788 m before: the line, not the ground).
 
 - **The altitudes of the stations of the Mountain page** of the Home Assistant card ([ADR 0053](0053-snow-on-the-ground-of-the-massifs.md)):
   they are the ones the owner types in the card's editor, and stay so. Offering the heights of the nearest ski area there is a later
-  choice, with a sketch.
+  choice, with a sketch. *Taken on 2026-12-13 at the owner's request ("the heights should come from the station"): an altitude not
+  typed is the one of the station's ski area, the one chosen in the editor, else the one of its name, else the one it stands in; the
+  nearest alone is not enough (`docs/home-assistant.md`).*
 - **The weather at a height** (`GET /v1/point?elevation=`) is unchanged; the RGE ALTI is not read when the API answers.
 - **The IGN's place search** (the geocoding of the Géoplateforme) was measured at the same time, on 60 searches typical of the site
   (the site keeps no log of the real ones): the IGN found 25 places that the search of the site (GeoNames) does not hold (Hossegor,

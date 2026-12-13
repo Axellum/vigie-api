@@ -48,7 +48,7 @@ process.stdout.write(vm.runInContext(`(() => {
   c.mountain = i.mountain;
   c.mountainError = i.error || null;
   const page = pageMountain(c);
-  return JSON.stringify({ page, pages: availablePages(c, PAGE_IDS), stations: stationsOf(config),
+  return JSON.stringify({ page, pages: availablePages(c, PAGE_IDS), stations: stationsOf(config), asks: stationsOf(config).map(stationAsk),
     icons: nav(c, ['home', 'mountain'], 'mountain', true), names: nav(c, ['home', 'mountain'], 'mountain', 'names'),
     narrow: c.mountainTilesNarrow ? c.mountainTilesNarrow() : null });
 })()`, context));
@@ -79,12 +79,21 @@ def render(mountain: Any, *, lang: str = "fr", width: int = 480, stations: Any =
 
 
 def test_the_page_is_there_only_with_a_station_that_can_be_read() -> None:
+    """A position is enough: an altitude not typed, or out of bounds, is the one of the station's ski area (the integration's)."""
     assert "mountain" in render(station())["pages"]
     assert "mountain" not in render(station(), stations=[])["pages"]
-    odd = [{"name": "No top", "latitude": 45.9, "longitude": 6.8}, {"latitude": 95, "longitude": 6.8, "top_m": 2000},
-           {"latitude": 45.9, "longitude": 6.8, "top_m": 12000}, {"latitude": 45.9, "longitude": 6.8, "top_m": 2000, "base_m": "bas"}]
+    odd = [{"name": " No top ", "latitude": 45.9, "longitude": 6.8}, {"latitude": 95, "longitude": 6.8, "top_m": 2000},
+           {"latitude": 45.9, "longitude": 6.8, "top_m": 12000, "ski_area": "ski-x-1"}, {"latitude": 45.9, "longitude": 6.8, "top_m": 2000, "base_m": "bas"},
+           {"name": "No place", "top_m": 2000}]
     out = render(station(), stations=odd)
-    assert out["stations"] == [{"name": None, "latitude": 45.9, "longitude": 6.8, "top_m": 2000, "base_m": None}]
+    assert out["stations"] == [
+        {"name": "No top", "latitude": 45.9, "longitude": 6.8, "ski_area": None, "top_m": None, "base_m": None},
+        {"name": None, "latitude": 45.9, "longitude": 6.8, "ski_area": "ski-x-1", "top_m": None, "base_m": None},
+        {"name": None, "latitude": 45.9, "longitude": 6.8, "ski_area": None, "top_m": 2000, "base_m": None},
+    ]
+    # What the integration is asked: the altitudes typed, and the area and the name only when one is missing.
+    assert out["asks"] == [{"lat": 45.9, "lon": 6.8, "name": "No top"}, {"lat": 45.9, "lon": 6.8, "ski_area": "ski-x-1"}, {"lat": 45.9, "lon": 6.8, "top_m": 2000}]
+    assert render(station())["asks"][0] == {"lat": 45.92, "lon": 6.87, "top_m": 2400, "base_m": 1350}  # as before: no name sent
     assert len(render(station(), stations=[STATIONS[0]] * 9)["stations"]) == 6
 
 
@@ -243,3 +252,40 @@ def test_the_snow_bars_have_a_fixed_scale_of_two_metres() -> None:
     # Deeper than 2 m: the scale goes to the next whole metre, the bars keep their order.
     deeper, words = _snow_bars([320, 250, 120])
     assert deeper[0] > deeper[1] > deeper[2] and "Une barre pleine = 4 m" in words
+
+
+AREA = {"id": "ski-brevent-flegere-chamonix-e2ce", "name": "Brévent/Flégère (Chamonix)", "distance_km": 0.6, "foot_m": 1350, "top_m": 2400, "country": "FR"}
+
+
+def test_a_station_without_altitudes_draws_those_of_its_ski_area_and_says_so() -> None:
+    """Nothing typed but a position: the name, the altitudes and the credit come with the answer (its area)."""
+    out = render({**station(), "area": AREA, "top_m": 2400, "base_m": 1350}, stations=[{"latitude": 45.92, "longitude": 6.87}])
+    words = text(out["page"])
+    assert "Brévent/Flégère (Chamonix) 1 350 m – 2 400 m" in words
+    assert "Altitudes des remontées du domaine Brévent/Flégère (Chamonix)" in words
+    assert "IGN, OpenStreetMap · relayées par Vigie" in words  # after the weather's (Copernicus is the model's, not the area's)
+    assert "Neige en ce moment jusqu’au pied" in words and "en haut -6°" in words  # the page as with the altitudes typed
+    # Its own name kept; abroad the ground of the lifts is Copernicus'.
+    out = render({**station(), "area": {**AREA, "country": "CH"}, "top_m": 2400, "base_m": 1350}, lang="en",
+                 stations=[{"name": "Home slope", "latitude": 45.92, "longitude": 6.87}])
+    words = text(out["page"])
+    assert "Home slope 1,350 m – 2,400 m" in words and "Altitudes of the lifts of the Brévent/Flégère (Chamonix) area" in words
+    assert "OpenStreetMap · relayed by Vigie" in words and "IGN" not in words
+
+
+def test_altitudes_typed_are_drawn_without_the_area() -> None:
+    words = text(render({**station(), "area": None, "top_m": 2400, "base_m": 1350})["page"])
+    assert "Chamonix 1 350 m – 2 400 m" in words and "remontées" not in words and "IGN" not in words
+
+
+def test_a_station_whose_altitudes_nobody_gives_says_how_to_give_them() -> None:
+    nothing = {"language": "fr", "top": None, "base": None, "avalanches": None, "snow": None, "elevation_ignored": False, "area": None,
+               "top_m": None, "base_m": None}
+    out = render(nothing, stations=[{"name": "coterets", "latitude": 42.889, "longitude": -0.114}])
+    words = text(out["page"])
+    assert words.startswith("coterets Aucun") and not re.search(r"\d m", words)
+    assert "Aucun domaine skiable du même nom ni à cette position : choisissez-le, ou saisissez l’altitude du haut, dans l’éditeur de la carte." in words
+    words = text(render(nothing, stations=[{"name": "coterets", "latitude": 42.889, "longitude": -0.114, "ski_area": "ski-gone-0000"}])["page"])
+    assert "Le domaine skiable choisi n’est plus à moins de 30 km de cette position" in words
+    # Before the answer: the station's name and "loading", no altitude.
+    assert "Chargement" in text(render(None, stations=[{"name": "coterets", "latitude": 42.889, "longitude": -0.114}])["page"])
