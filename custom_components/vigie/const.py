@@ -141,6 +141,9 @@ SIGNAL_FAVORITES: Final = f"{DOMAIN}_favorites"
 # The altitudes the API accepts for a point (`GET /v1/point?elevation=`), in metres.
 MIN_ELEVATION_M: Final = -500
 MAX_ELEVATION_M: Final = 9000
+# The largest step an instance snaps an asked altitude to (its `VIGIE_GRID_ELEVATION_M`, 50 m by default, 1 to 1 000 m): the
+# altitude it answers is within half of it of the one asked.
+MAX_ELEVATION_STEP_M: Final = 1000
 
 # Time given to an answer. The first read of a country can fetch a feed and up to 40 CAP documents.
 HEALTH_TIMEOUT_S: Final = 10

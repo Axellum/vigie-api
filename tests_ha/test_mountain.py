@@ -40,6 +40,11 @@ VALLEY = {"lat": 42.889, "lon": -0.114}  # the valley of Cauterets: Luz Ardiden 
 CAUTERETS, LUZ = "ski-cauterets-e610", "ski-luz-ardiden-0b20"
 
 
+def snapped(height: int) -> int:
+    """The altitude a real instance reads at for ``height``: its default grid of 50 m (``VIGIE_GRID_ELEVATION_M``)."""
+    return 50 * round(height / 50)
+
+
 @pytest.fixture(autouse=True)
 def _frozen(freezer: FrozenDateTimeFactory) -> None:
     freezer.move_to("2026-11-22T20:20:00+00:00")
@@ -66,11 +71,11 @@ def mountain(
 ) -> None:
     """The instance as a station reads it: the top at 2 400 m, the base at 1 350 m (or at the cell, without an altitude), the
     bulletin of Chamonix recorded on 2026-11-27; no ski area near unless ``areas`` is given, the weather at the ``heights`` of
-    the areas too."""
+    the areas too, read at the altitude snapped to the instance's 50 m grid as the real one does (2 420 m at 2 400 m)."""
     aioclient_mock.clear_requests()
     aioclient_mock.get(f"{URL}/v1/ski/areas", json=NO_AREA if areas is None else areas, status=areas_status)
     for height in heights:
-        aioclient_mock.get(f"{URL}/v1/point", params={"elevation": str(height)}, json=station_point(CHAMONIX, height, -3.0))
+        aioclient_mock.get(f"{URL}/v1/point", params={"elevation": str(height)}, json=station_point(CHAMONIX, snapped(height), -3.0))
     aioclient_mock.get(f"{URL}/v1/point", params={"elevation": "2400"}, json=station_point(CHAMONIX, 2400, -8.0) if top is None else top)
     aioclient_mock.get(f"{URL}/v1/point", params={"elevation": "1350"}, json=station_point(CHAMONIX, 1350, -1.5) if base is None else base)
     aioclient_mock.get(f"{URL}/v1/point", json=CHAMONIX)  # no altitude asked: the cell's
@@ -233,6 +238,12 @@ async def test_at_most_six_stations_are_kept_the_oldest_asked_goes_first(
 def test_what_the_page_does_not_draw_is_left_out() -> None:
     assert mountain_point({"detail": "Not Found"}, 2400) is None and mountain_point(None, None) is None
     assert mountain_point(station_point(CHAMONIX, 2400, -8.0), 1350) is None  # answered at another altitude than asked
+    assert mountain_point(CHAMONIX, 2400) is None  # an instance older than `elevation`: no altitude in its answer
+    assert mountain_point(station_point(CHAMONIX, None, -8.0), 2400) is None
+    # Snapped to the instance's grid (50 m by default, at most 1 000 m): the altitude it read at, within half a step.
+    assert mountain_point(station_point(CHAMONIX, 2400, -8.0), 2420)["coordinates"]["elevation_m"] == 2400
+    assert mountain_point(station_point(CHAMONIX, 2000, -8.0), 2420) is not None
+    assert mountain_point(station_point(CHAMONIX, 3000, -8.0), 2420) is None
     assert mountain_avalanches("not an answer") is None
     expired = {**AVALANCHES, "bulletins": [{**AVALANCHES["bulletins"][0], "is_expired": True}]}
     assert mountain_avalanches(expired)["bulletins"] == []
@@ -278,7 +289,8 @@ async def test_a_station_without_altitudes_takes_those_of_the_ski_area_of_its_na
     data = (await ask(hass_ws_client, hass, {"type": "vigie/card/mountain", **VALLEY, "name": "coterets"}))["result"]
     assert data["area"] == {"id": CAUTERETS, "name": "Cauterets", "distance_km": 3.1, "foot_m": 1730, "top_m": 2420, "country": "FR"}
     assert (data["top_m"], data["base_m"]) == (2420, 1730)
-    assert data["top"]["coordinates"]["elevation_m"] == 2420 and data["base"]["coordinates"]["elevation_m"] == 1730
+    # The weather of each, read at the altitude the instance snapped it to: drawn, not taken for an instance too old for altitudes.
+    assert data["top"]["coordinates"]["elevation_m"] == 2400 and data["base"]["coordinates"]["elevation_m"] == 1750
     assert data["elevation_ignored"] is False and data["avalanches"]["status"] == "active"
     asked = calls(aioclient_mock, "/v1/ski/areas")[0].query
     assert dict(asked) == {"near_lat": "42.88900", "near_lon": "-0.11400", "radius_km": "30", "limit": "12"}

@@ -311,7 +311,9 @@ and at its base (`/v1/point?elevation=`, without the sea), its avalanche bulleti
 from its base to its top (`/v1/snow/depth`, asked only when the altitude of the base is known; ADR 0053), kept 10 minutes and
 shared by every screen; at most 6 stations are kept. The answers are trimmed to what the page draws. An instance older than
 `elevation` answers at the altitude of its forecast cell: the integration then says so (`elevation_ignored`) rather than draw the
-same weather as the top and the base.
+same weather as the top and the base. The instance reads the weather at the altitude snapped to its grid (50 m by
+default: 2 420 m is read at 2 400 m) and gives it in `coordinates.elevation_m`; the integration draws it when it is within half
+of the largest step an instance can set (1 000 m).
 
 **The altitudes of a station come from its ski area** when they are not typed: the integration reads the ski areas within 30 km of
 the station (`/v1/ski/areas`, once a day for each place) and takes the one chosen in the editor (`ski_area`), else the nearest
