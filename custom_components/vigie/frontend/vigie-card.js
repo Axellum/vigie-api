@@ -2277,6 +2277,63 @@ function signsIn(s, x, y, w, h, u, seed, fy, fh, motion = false) {
 // drawing order is the screen's: the sky and its two veils, the stars, the glow of the dawn and the dusk on the foot of the sky,
 // the veil of the rain, the three layers, the foot, then the ground, the light in the arc of the sun, the rain over it and the
 // strokes of the arc over the rain, the past.
+// The path of the moon in the sky style, as the sun's (asked on 2026-12-13; sketch B, "moonlight"): from its rise to its set, an arc
+// a little lower than the sun's with its top at the transit (two half parabolas: the transit is not always halfway), filled in silver
+// dots with the moonlight to expect (its lit part, less the middle and low clouds, at night only); at the top, the disc in its phase,
+// lit on the side seen from the place. From the passes the API computes (`moon.passes`): nothing is drawn without them, nor for a
+// pass without a rise or a set (far north or south).
+const MOON = { lit: '#EFE9CF', dark: '#202A44', line: '#A3B6FF', glow: '#DCE6FF' };
+function moonPasses(c) {
+  const list = c.point?.moon?.passes;
+  if (!Array.isArray(list)) return [];
+  return list
+    .filter((p) => num(p?.rise_utc) && num(p.transit_utc) && num(p.set_utc) && num(p.illuminated) && p.rise_utc < p.transit_utc && p.transit_utc < p.set_utc)
+    .map((p) => ({ rise: p.rise_utc, top: p.transit_utc, set: p.set_utc, lit: clamp(p.illuminated, 0, 1), psi: num(p.bright_limb_deg) ? p.bright_limb_deg : p.waxing ? 90 : 270 }));
+}
+const moonShape = (p, t) => {
+  if (t <= p.rise || t >= p.set) return 0;
+  const k = t < p.top ? (p.top - t) / (p.top - p.rise) : (t - p.top) / (p.set - p.top);
+  return 1 - k * k;
+};
+// The disc in its phase: the lit part turned to `psi` (degrees clockwise from the top), the rest dark; a halo as bright as `glow`.
+function moonFace(cx, cy, r, p, glow, gid) {
+  const k = 1 - 2 * p.lit, rx = Math.abs(k) * r;
+  const d = `M${r1(cx)} ${r1(cy - r)} A${r1(r)} ${r1(r)} 0 0 1 ${r1(cx)} ${r1(cy + r)} A${r1(rx)} ${r1(r)} 0 0 ${k > 0 ? 0 : 1} ${r1(cx)} ${r1(cy - r)}Z`;
+  const halo = glow > 0.02 ? `<circle cx="${r1(cx)}" cy="${r1(cy)}" r="${r1(r * 2.8)}" fill="url(#${gid})" opacity="${r1(glow * 100) / 100}"/>` : '';
+  return `<g class="sk-moon">${halo}<circle cx="${r1(cx)}" cy="${r1(cy)}" r="${r1(r)}" fill="${MOON.dark}" fill-opacity=".9"/>` +
+    `<path d="${d}" fill="${MOON.lit}" transform="rotate(${r1(p.psi - 90)} ${r1(cx)} ${r1(cy)})"/>` +
+    `<circle cx="${r1(cx)}" cy="${r1(cy)}" r="${r1(r)}" fill="none" stroke="${MOON.lit}" stroke-opacity=".5" stroke-width=".8"/></g>`;
+}
+// The moon of one call of `skyPaint`: its gradients and pattern, its arcs (under the fill of the sun), the dots of its rise and set
+// (over the arc of the sun) and the discs (over the cases, outside their clip: a disc at the edge of a case is not cut in half).
+function moonPaint(c, M, o, v) {
+  const passes = moonPasses(c).filter((p) => v.xOf(p.set) >= v.X1 && v.xOf(p.rise) <= v.X2);
+  if (!passes.length) return { defs: '', arcs: '', dots: '', discs: '' };
+  const { xOf, x0, pps, wa, u, id, hourPx } = v, base = o.sun.base, Hm = o.sun.h * 0.8, rD = hourPx > 10 ? 7 : 5.5, step = clamp(4 / pps, 300, 1800);
+  const cover = (t) => { const e = M.at(t); return M.hours[e.i0].cover + (M.hours[e.i1].cover - M.hours[e.i0].cover) * e.f; };
+  const seen = (p, t) => p.lit * (1 - 0.95 * cover(t)) * (1 - M.dawn(t));
+  let defs = `<radialGradient id="${id}mg"><stop offset="0" stop-color="${MOON.glow}" stop-opacity=".75"/><stop offset=".45" stop-color="${MOON.glow}" stop-opacity=".22"/><stop offset="1" stop-color="${MOON.glow}" stop-opacity="0"/></radialGradient>` +
+    `<pattern id="${id}mp" width="4" height="4" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".8" fill="${MOON.lit}"/><circle cx="3" cy="3" r=".8" fill="${MOON.lit}" fill-opacity=".7"/></pattern>`;
+  let arcs = '', dots = '', discs = '';
+  passes.forEach((p, j) => {
+    const ts = [];
+    for (let t = p.rise; t < p.set; t += Math.min(step, (p.set - p.rise) / 16)) ts.push(t);
+    ts.push(p.top, p.set);
+    ts.sort((a, b) => a - b);
+    const at = (t) => r1(clamp((t - p.rise) / (p.set - p.rise), 0, 1) * 100);
+    const fill = smooth(ts.map((t) => ({ x: xOf(t), y: base - moonShape(p, t) * Hm * seen(p, t) })));
+    arcs += `<path d="M${r1(xOf(p.rise))} ${r1(base)} ${fill.replace(/^M/, 'L')} L${r1(xOf(p.set))} ${r1(base)}Z" fill="url(#${id}mp)" opacity=".9"/>`;
+    // The arc brighter where the moon is seen, fainter under the clouds and by day.
+    defs += `<linearGradient id="${id}mb${j}" gradientUnits="userSpaceOnUse" x1="${r1(xOf(p.rise))}" x2="${r1(xOf(p.set))}" y1="0" y2="0">` +
+      ts.map((t) => `<stop offset="${at(t)}%" stop-color="${MOON.line}" stop-opacity="${r1((0.4 + 0.6 * clamp(seen(p, t) / Math.max(p.lit, 0.01), 0, 1)) * 100) / 100}"/>`).join('') + '</linearGradient>';
+    arcs += `<path class="sk-moon" d="${smooth(ts.map((t) => ({ x: xOf(t), y: base - moonShape(p, t) * Hm })))}" fill="none" stroke="url(#${id}mb${j})" stroke-width="${r1(1.6 * u)}" stroke-linecap="round"/>`;
+    for (const e of [p.rise, p.set]) dots += `<circle cx="${r1(xOf(e))}" cy="${r1(base)}" r="2.4" fill="${MOON.lit}" stroke="${SKY.halo}" stroke-width="1"/>`;
+    const xt = xOf(p.top);
+    if (xt >= x0 - 0.5 && xt <= x0 + wa + 0.5) discs += moonFace(xt, base - Hm, rD, p, seen(p, p.top), `${id}mg`);
+  });
+  return { defs, arcs, dots, discs };
+}
+
 function skyPaint(c, M, o) {
   const { id, t0, pps, wa, top, hs, g } = o, x0 = o.x0 || 0, u = g.u, yh = top + hs, xOf = (t) => x0 + (t - t0) * pps;
   const hourPx = 3600 * pps, pad = hourPx + 40, X1 = x0 - pad, X2 = x0 + wa + pad, off = (x) => r1(clamp((x - X1) / (X2 - X1), 0, 1) * 100);
@@ -2328,6 +2385,8 @@ function skyPaint(c, M, o) {
       if (f * op >= 0.01) s += `<rect x="${r1(xa)}" y="${r1(top + g.centre[2])}" width="${r1(xb - xa)}" height="${r1(hs - g.centre[2])}" fill="url(#${id}${key})" opacity="${r1(op * f * 100) / 100}"/>`;
     }
   }
+  const MP = moonPaint(c, M, o, { xOf, X1, X2, x0, pps, wa, u, id, hourPx });
+  defs += MP.defs;
   // The three layers: as thick as they cover (half of it each side of their row), eased from the middle of one hour to the next;
   // averaged over `g.smooth` hours (the days: an hour is 3 px there).
   for (let k = 0; k < 3; k++) {
@@ -2376,10 +2435,10 @@ function skyPaint(c, M, o) {
     flush();
     strokes += `<path d="${smooth(pts.map((p) => ({ x: p.x, y: base - Math.max(0, p.a) * H })))}" fill="none" stroke="url(#${id}su)" stroke-width="${r1(g.line)}" stroke-linecap="round"/>`;
   }
-  s += fills + (o.under || '') + strokes;
+  s += MP.arcs + fills + (o.under || '') + strokes + MP.dots;
   s += `<rect x="${r1(X1)}" y="${r1(base)}" width="${r1(X2 - X1)}" height="1" fill="#fff" fill-opacity=".14"/>`;
   if (o.past && o.past > t0) s += `<rect x="${r1(X1)}" y="${r1(top)}" width="${r1(xOf(o.past) - X1)}" height="${r1(o.bottom - top)}" fill="${SKY.past}" fill-opacity=".42"/>`;
-  return `<defs>${defs}<clipPath id="${id}k">${o.clip}</clipPath></defs><g clip-path="url(#${id}k)">${s}</g>`;
+  return `<defs>${defs}<clipPath id="${id}k">${o.clip}</clipPath></defs><g clip-path="url(#${id}k)">${s}</g>${MP.discs}`;
 }
 
 // The glass of a header coloured by its sunshine (0 to 1: the share of the possible sun; null, unknown: plain glass).
@@ -2544,6 +2603,14 @@ function hoursSky(c, w, cut = 0) {
     const x = xAt(e);
     svg += `<circle cx="${r1(x)}" cy="${r1(base)}" r="3" fill="${SKY.gold}" stroke="${SKY.halo}" stroke-width="1"/>`;
     labels += `<span class="lb2 sk-t" style="${up ? `left:${r1(x + 4)}px` : `left:${r1(x - 64)}px;width:60px;text-align:right`};top:${r1(base - 15)}px;color:${SKY.gold}">${up ? '↑' : '↓'}&#8202;${c.hm(e)}</span>`;
+  }
+  // The moonrise and the moonset, in the colour of the moon, a line higher where a time of the sun is near; to the minute.
+  const sunX = [];
+  for (const d of M.days) for (const e of [d.rise, d.set]) if (e !== null && e > Math.max(c.now, h0) && e < t1) sunX.push(xAt(e));
+  for (const p of moonPasses(c)) for (const [e, up] of [[p.rise, true], [p.set, false]]) {
+    if (e <= Math.max(c.now, h0) || e >= t1) continue;
+    const x = xAt(e), near = sunX.some((v) => Math.abs(v - x) < 70);
+    labels += `<span class="lb2 sk-t sk-ml" style="${up ? `left:${r1(x + 4)}px` : `left:${r1(x - 64)}px;width:60px;text-align:right`};top:${r1(base - 15 - (near ? 13 : 0))}px;color:${MOON.lit}">☾${up ? '↑' : '↓'}&#8202;${c.hm(e + 30)}</span>`;
   }
   // A new day: a dashed line between the cases (its name is in the header of its first hour).
   const newDay = list.map((x, i) => i > 0 && c.dayKey(x.ts) !== c.dayKey(list[i - 1].ts));
@@ -2712,8 +2779,16 @@ function moonPhase(ts) {
   return { lit: (1 + Math.cos(rad(i))) / 2, waxing: ((D % 360) + 360) % 360 < 180, cos: Math.cos(rad(i)) };
 }
 // The disc of the moon, its lit part in the colour of the moon icon, the rest faint.
-function moonDisc(P, s, m) {
-  const r = s / 2 - 1, cx = s / 2, cy = s / 2, k = -m.cos, rx = Math.abs(k) * r, right = m.waxing;
+// Whether the moon is lit on its right as seen from the place: the side the API gives at the transit nearest to now while the moon
+// grows or wanes as now; without it, a waxing moon is lit on the right north of the equator, on the left south of it.
+function moonRight(c, m) {
+  const p = moonPasses(c).reduce((a, b) => (!a || Math.abs(b.top - c.now) < Math.abs(a.top - c.now) ? b : a), null);
+  const raw = c.point?.moon?.passes?.find((x) => x?.transit_utc === p?.top);
+  if (p && raw?.waxing === m.waxing && num(raw.bright_limb_deg)) return p.psi < 180;
+  return m.waxing !== (c.point?.coordinates?.lat < 0);
+}
+function moonDisc(P, s, m, right = m.waxing) {
+  const r = s / 2 - 1, cx = s / 2, cy = s / 2, k = -m.cos, rx = Math.abs(k) * r;
   const d = `M${cx} ${r1(cy - r)} A${r1(r)} ${r1(r)} 0 0 ${right ? 1 : 0} ${cx} ${r1(cy + r)} A${r1(rx)} ${r1(r)} 0 0 ${(k > 0) === right ? 0 : 1} ${cx} ${r1(cy - r)}Z`;
   return `<svg width="${s}" height="${s}" viewBox="0 0 ${s} ${s}" aria-hidden="true" style="flex:none"><circle cx="${cx}" cy="${cy}" r="${r1(r)}" fill="${alpha(P.t4, 0.35)}"/><path d="${d}" fill="${P.icon.lune}"/></svg>`;
 }
@@ -2762,7 +2837,7 @@ function skyBand(c, w, h) {
     const gain = Y?.len ? Math.round((D.len - Y.len) / 60) : 0;
     s += `<text x="2" y="13" font-size="11" fill="${P.t2}">${c.t('daylight', { d: `<tspan font-weight="700" fill="${P.texte}">${dayLength(c, D.len)}</tspan>` })}${gain && gw >= 200 ? ` · ${gain > 0 ? '+' : '−'}${Math.abs(gain)}&nbsp;min` : ''}</text>`;
   }
-  const moon = `<div class="lune">${moonDisc(P, 30, m)}<b>${c.t('moon_lit', { n: c.fmt(m.lit * 100) })}</b><small>${c.t(m.waxing ? 'moon_waxing' : 'moon_waning')}</small></div>`;
+  const moon = `<div class="lune">${moonDisc(P, 30, m, moonRight(c, m))}<b>${c.t('moon_lit', { n: c.fmt(m.lit * 100) })}</b><small>${c.t(m.waxing ? 'moon_waxing' : 'moon_waning')}</small></div>`;
   return `<div class="ciel" style="height:${h}px">${s}</svg>${moon}</div>`;
 }
 
@@ -2781,7 +2856,7 @@ function skyLine(c, w, D) {
   const times = [D.rise !== null ? `↑&nbsp;${c.hm(D.rise)}` : '', D.set !== null ? `↓&nbsp;${c.hm(D.set)}` : ''].filter(Boolean).join(tight ? ' ' : ' · ');
   const len = D.len && w >= 420 ? `<span class="dj">${c.t('daylight', { d: dayLength(c, D.len) })}</span>` : '';
   const uv = num(cur.uv_index) ? `<span class="uvb" style="background:${P[UV_TONE[notch(UV_FROM, cur.uv_index)]]};color:${P.sur}">UV&nbsp;${c.fmt(cur.uv_index)}</span>` : '';
-  return `<div class="ciel ligne${tight ? ' serre' : ''}">${arc}<b>${times}</b>${len}${uv}<span class="ml2">${moonDisc(P, 16, m)}${c.fmt(m.lit * 100)}&nbsp;%</span></div>`;
+  return `<div class="ciel ligne${tight ? ' serre' : ''}">${arc}<b>${times}</b>${len}${uv}<span class="ml2">${moonDisc(P, 16, m, moonRight(c, m))}${c.fmt(m.lit * 100)}&nbsp;%</span></div>`;
 }
 
 // The gauges. The compass: a ring in the colour of the wind's strength, the arrow going where the wind goes, the north up.

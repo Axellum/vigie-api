@@ -493,7 +493,11 @@ the glow of the dawn and the dusk; the three layers of clouds packed at the top,
 day, darker at night); the temperatures written on the
 sky; at its foot, just over the wind, the arc of the sun from sunrise to sunset, filled with the light forecast (only where the
 answer gives it), and the rain in a veil under the line of the arc, as high as it falls hard (the same logarithmic steps as the
-columns of the other styles), in shades of blue up to 16 mm/h, then orange, and red from 32 mm/h. Under the sky, the wind is a
+columns of the other styles), in shades of blue up to 16 mm/h, then orange, and red from 32 mm/h. Beside it, the path of the
+moon from its rise to its set, a little lower, its top at the transit, filled in silver dots with the moonlight to expect (its lit
+part, less the middle and low clouds, at night only), the disc at the top in its phase and lit on the side seen from the place,
+and over the hours the time of its rise and its set (☾↑, ☾↓), from the passes the instance computes (`moon` of the answer: an
+instance that does not give them draws no moon). Under the sky, the wind is a
 band tinted by its force (slate up to 30 km/h, then ochre, orange, red from 60 km/h; a strong gust counts for 60 % of its
 speed), with where it comes from, its speed and, 5 km/h or more above it, its gust ("11–21"). The days start tomorrow (the hours have today), with
 one day less in view than in the other styles, for larger cases. The current hour has a case twice as wide with its details at the finest
