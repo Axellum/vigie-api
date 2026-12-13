@@ -462,7 +462,7 @@ spot: auto                   # auto: the nearest spot within 20 km; none; or the
 beaches:                     # optional: the beaches of the Sea page, at most 6, each a chip (without them: the spot above),
   - biarritz-plage-des-corsaires   # until a star or the editor keeps some for the entry (see below); the id of a spot
 weather_entity: weather.home # optional, outside France: the weather entity of the home page
-forecast_style: clouds       # the hours and the days of the home page: clouds (like the Meridien screen, the default) or classic
+forecast_style: clouds       # the hours and the days of the home page: clouds (like the Meridien screen, the default), classic or sky
 icon_style: meridien         # the weather icons: meridien (the screen's, the default), line, duo or badge
 stations:                    # optional: the stations of the Mountain page, at most 6
   - name: Gourette           # the name shown
@@ -476,11 +476,19 @@ stations:                    # optional: the stations of the Mountain page, at m
 (measured on 2026-11-27: the cell of Gourette sits 320 m above the village and is 2.6 °C colder). The Mountain page asks the
 weather of the top and of the base each at its own altitude.
 
-**The hours and the days of the home page** come in two styles. *Clouds*, the default, draws them as the Meridien screen
+**The hours and the days of the home page** come in three styles. *Clouds*, the default, draws them as the Meridien screen
 does: the clouds by level (high, middle, low), the light of the sun, a curve of the temperatures and the rain in columns, an
 hour to a column. *Classic* gives a tile to each hour and each day, closer to the first versions of the card: the icon, the
 temperatures (with a bar of the day on the scale of all of them), the rain (its amount, or its chance), the snow, the sunshine,
-the wind and the strong gusts. Both show the same 72 hours and the same days, and scroll the same way.
+the wind and the strong gusts. *Drawn sky* (`sky`) gives each hour and each day a case with the sky of the Meridien screen
+painted in it: night to day with the sunrise and the sunset, grey under the clouds and blue in the sun, the stars at night and
+the glow of the dawn and the dusk; the three layers of clouds packed at the top, as thick as they cover; under them what falls
+(drops, drizzle, snow, hail, a bolt, fog), from the weather code and the rain of each hour; the temperatures written on the
+sky. Under the sky, the arc of the sun from sunrise to sunset, filled with the light forecast (only where the answer gives it),
+and the rain in columns in the colours of the radar. The current hour has a case twice as wide with its details at the finest
+step of the answer: the temperature of now to a tenth, the cover of each layer, the light in W/m², the rain by 5 minutes and
+its amount, the strongest gust of its quarter hours. The sky is a picture: it stays dark in the light theme. All three show the
+same 72 hours and the same days, and scroll the same way.
 
 **The weather icons** are the icon set of the Vigie family ([ADR 0045](decisions/0045-home-assistant-card-weather-icons.md)), the drawings of the Meridien screen, in
 four styles: *Meridien*, the screen's own shapes; *Line*, an outline; *Duo*, the outline filled with its colour at a third;
