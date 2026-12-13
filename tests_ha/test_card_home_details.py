@@ -448,6 +448,23 @@ def test_a_dry_hour_before_a_rain_of_arome_pi_says_when_it_comes_and_how_much() 
     assert "Rain at 22:20" in english and "0.8 mm until 22:45" in english
 
 
+
+def test_the_bars_of_the_rain_tile_light_the_quarter_hours_that_rain_only() -> None:
+    """The owner, 2026-12-13, on the app and the card: the bars of "Rain at 20:15" were lit for quarter hours of 0.01 mm that
+    AROME-PI calls dry, while the hours stayed dry. One rule for the whole card (`rainsAt`): a quarter hour rains when it names
+    a precipitation or brings 0.05 mm at least; a wet one without an amount is lit at the first class."""
+    point = with_amounts(ANGOULEME, {4: 0.5, 5: 0.3, 7: 0.01, 8: 0.0})
+    steps = point["short_term"]["steps"]
+    for i in (4, 5, 7):
+        steps[i]["precipitation"] = "rain" if i != 7 else "none"  # made up: the 8th quarter hour 0.01 mm, that AROME-PI calls dry
+    steps[8].update(precipitation="drizzle", rain_mm=None)  # made up: drizzle without an amount
+    home = render(point)["home"]
+    tile = home[home.index('class="bars"'):home.index("</span>", home.index('class="bars"'))]
+    heights = [float(h) for h in re.findall(r'<i style="height:([\d.]+)px', tile)]
+    assert len(heights) == 19, heights
+    assert heights[4] > 3 and heights[5] > 3 and heights[8] > 3, heights  # rain, rain, drizzle without an amount
+    assert heights[7] == 3 and heights[6] == 3, heights  # 0.01 mm that AROME-PI calls dry, and a dry one
+
 def test_a_snow_of_arome_pi_is_said_as_snow() -> None:
     point = with_amounts(ANGOULEME, {4: 0.5, 5: 0.3}, "snow")
     assert "Neige à 22 h 20" in text(render(point)["home"])
