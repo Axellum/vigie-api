@@ -415,6 +415,11 @@ def main(argv: list[str] | None = None) -> int:
                         page.locator("vigie-card-editor ha-entity-picker").wait_for(timeout=30_000)
                     except PlaywrightTimeout:
                         problems.append(f"{name}/{theme}: the editor does not draw its field of the weather entity")
+                    # The settings of the home page (2026-12-13): a style for the hours and one for the days, the blocks shown.
+                    fields = page.locator("vigie-card-editor ha-form").first.evaluate("(f) => (f.schema || []).map((s) => s.name)")
+                    missing = [k for k in ("hours_style", "days_style", "home_blocks") if k not in fields]
+                    if missing:
+                        problems.append(f"{name}/{theme}: the editor does not offer {', '.join(missing)} (fields: {fields})")
                     problems.extend(f"{name}/{theme}: {problem}" for problem in edit_stations(page, args.out))
                     page.wait_for_timeout(1500)
                     page.locator("#editeur").screenshot(path=str(args.out / "wall_sombre_editeur.png"))
