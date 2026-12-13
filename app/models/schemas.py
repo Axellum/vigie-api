@@ -388,6 +388,39 @@ class CodeHourly(BaseModel):
     )
 
 
+class MoonPass(BaseModel):
+    """One pass of the Moon over the place, from its rise to its set, at its highest at the transit (``moon`` of ``/v1/point``).
+
+    Computed by Vigie with astronomy-engine, as seen from the place at sea level, refraction included: no provider."""
+
+    rise_utc: Optional[int] = Field(
+        default=None,
+        description="When the top of the Moon rises (UTC epoch seconds); null when it was already up 0.7 day before the transit "
+        "(far north or south)",
+    )
+    transit_utc: int = Field(description="When the Moon crosses the meridian, at its highest (UTC epoch seconds)")
+    set_utc: Optional[int] = Field(
+        default=None,
+        description="When the top of the Moon sets (UTC epoch seconds); null when it is still up 0.7 day after the transit",
+    )
+    altitude_deg: float = Field(description="The height of the Moon at the transit (degrees)")
+    illuminated: float = Field(ge=0.0, le=1.0, description="The lit fraction of the Moon's disc at the transit")
+    waxing: bool = Field(description="True while the Moon grows (from the new to the full Moon)")
+    bright_limb_deg: int = Field(
+        ge=0,
+        lt=360,
+        description="Where the lit side of the disc faces at the transit, as seen from the place: degrees clockwise from the top of "
+        "the disc (90: the right, as a waxing Moon seen from France; 270: the left, as a waxing Moon seen from New Caledonia)",
+    )
+
+
+class MoonSky(BaseModel):
+    """The passes of the Moon over the place from the day before to 15 days ahead (``/v1/point`` with ``compact=false``), to draw
+    its path as the Sun's: a pass that starts one day and ends the next is one pass; a day can have no rise or no set."""
+
+    passes: list[MoonPass] = Field(default_factory=list, description="The passes in order, each keyed by its transit")
+
+
 class RainNowcast(BaseModel):
     """The rain of four 15-minute steps around the next hour (two over the next half hour in Martinique and Guadeloupe), and
     the latest observed radar frame.
@@ -939,6 +972,12 @@ class PointResponse(BaseModel):
         default=None,
         description="The WMO weather code of each hour of the forecast (14 days at most) from the hour in progress, from the "
         "same hours as `temp_hourly`. Populated only when `compact=false` and a provider gave hourly codes; null otherwise",
+    )
+    moon: Optional[MoonSky] = Field(
+        default=None,
+        description="The passes of the Moon over the place from the day before to 15 days ahead: rise, transit and set, the height "
+        "at the transit, the lit fraction and the side it is lit from. Computed by Vigie with astronomy-engine (no provider). "
+        "Populated only when `compact=false`; null otherwise",
     )
     marine: Optional[MarineConditions] = Field(
         default=None, description="Marine conditions (present when requested and available)"
