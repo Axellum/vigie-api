@@ -2293,7 +2293,8 @@ function signSymbol(kind, x, y, u) {
 // when the sky moves (s; the owner: "slower, classy", then on the same day "and if the drops went down to the ground?": sketch A of
 // drawing 13, the row kept still, the fall from it to the ground when moving).
 const DROP_FROM = [0, 0.1, 1, 4, 16], DROP_SIZE = [0, 2, 2.5, 3, 3.5], DROP_STEP = [0, 11, 9, 8, 7], DROP_SHARE = [0, 55, 75, 95, 100];
-const DROP_DOWN = [3.4, 3, 2.6, 2.2, 1.9], DRIZZLE = '#BFE0FF', DROP_RIM = '#0B1426';
+// The time of a fall, by level: slow, slower when it rains less (the owner, 2026-12-13: "slower animations"; 1.6 times the first).
+const DROP_DOWN = [5.4, 4.8, 4.2, 3.5, 3], DRIZZLE = '#BFE0FF', DROP_RIM = '#0B1426';
 // The places of a zone w × h px: rows half a step apart one in two, a share of them drawn by a stable seed, at least one; each
 // with a phase (0 to 1) for its fall.
 function dropPlaces(w, h, sx, sy, share, seed, mx, my) {
@@ -2336,10 +2337,11 @@ function fallMask(id, wa, H, lines, boxes) {
 const BOLT_X = [15, -40, -4, -20, 42, 6, 26], BOLT_Y = [-80, 10, 10, 80, -14, -14, -80];
 const boltAt = (x, y, k) => `<polygon points="${BOLT_X.map((v, i) => `${r1(x + (v / 10) * k)},${r1(y + (BOLT_Y[i] / 10) * k)}`).join(' ')}" fill="${SKY.bolt}" stroke="${mix(SKY.bolt, '#000000', 0.6)}" stroke-width="1" stroke-linejoin="round"/>`;
 // The signs of a run of hours with the same sign in a zone (x, y, w, h); fog as a veil and dashes on the horizon (`fy`, `fh`);
-// the rain and the drizzle in drops of their level (`skyDrops`). `motion` (`sky_animation`): the bolt lights the cloud now and
+// the rain and the drizzle in drops of their level (`skyDrops`); the bolt of a storm in the clouds, around `cy` (the owner,
+// 2026-12-13: "the lightning in the clouds"), else in the zone. `motion` (`sky_animation`): the bolt lights its cloud now and
 // then, and the drops fall to the ground, into `falls` ({ s, gy }: the drops, the ground; drawn under the arcs, see `skyPaint`'s
 // `fall`) rather than here.
-function signsIn(s, x, y, w, h, u, seed, fy, fh, motion = false, falls = null) {
+function signsIn(s, x, y, w, h, u, seed, fy, fh, motion = false, falls = null, cy = null) {
   let out = '';
   if (s.fog) {
     out += `<rect x="${r1(x)}" y="${r1(fy)}" width="${r1(w)}" height="${r1(fh)}" rx="3" fill="${SKY.mist}" fill-opacity=".17"/>`;
@@ -2355,8 +2357,13 @@ function signsIn(s, x, y, w, h, u, seed, fy, fh, motion = false, falls = null) {
     const shape = (r) => (s.p === 'drizzle' ? 'dot' : s.p === 'snow' ? 'flake' : s.p === 'hail' ? 'hail' : s.p === 'mix' && r % 2 ? 'flake' : 'drop');
     for (const q of signSeeds(s.p === 'mix' ? 'snow' : s.p, s.n, w, h, u, seed)) out += signSymbol(shape(q.r), x + q.x, y + q.y, u);
   }
-  if (s.bolt && motion) out += `<circle cx="${r1(x + w / 2)}" cy="${r1(y - 4)}" r="14" fill="#FFF3B0" opacity="0" style="animation:vcflash 6s ease-out ${r1(-(seed % 11) / 2)}s infinite"/>`;
-  if (s.bolt) out += boltAt(x + w / 2, y + h / 2, Math.min(u * 1.15, h / 18));
+  const by = cy ?? y + h / 2;
+  if (s.bolt && motion) {
+    const gid = uid();  // the flash: a soft glow of the cloud around the bolt
+    out += `<defs><radialGradient id="${gid}"><stop offset="0" stop-color="#FFF3B0"/><stop offset=".45" stop-color="#FFF3B0" stop-opacity=".55"/><stop offset="1" stop-color="#FFF3B0" stop-opacity="0"/></radialGradient></defs>` +
+      `<circle cx="${r1(x + w / 2)}" cy="${r1(by)}" r="20" fill="url(#${gid})" opacity="0" style="animation:vcflash 10s ease-out ${r1(-(seed % 11) * 0.9)}s infinite"/>`;
+  }
+  if (s.bolt) out += boltAt(x + w / 2, by, cy === null ? Math.min(u * 1.15, h / 18) : u);
   return out;
 }
 
@@ -2686,7 +2693,7 @@ function hoursSky(c, w, cut = 0) {
   list.forEach((x, i) => {
     const k = codes.get(x.ts), sg = k ? signOf(k.code, k.mm) : null, seed = (x.ts / 3600) >>> 0, X = i ? xR : x1, t2 = x.ts + 3600;
     const lo = left(i) + 4, hi = left(i) + width(i) - 4;
-    const at = (sign, x0, w, n = 0) => signsIn(sign, x0, hh + g.signs[0], w, g.signs[1] - g.signs[0], g.u, seed + n, base - 13, 16, c.skyMotion, falls[i ? 1 : 0]);
+    const at = (sign, x0, w, n = 0) => signsIn(sign, x0, hh + g.signs[0], w, g.signs[1] - g.signs[0], g.u, seed + n, base - 13, 16, c.skyMotion, falls[i ? 1 : 0], hh + (g.centre[1] + g.centre[2]) / 2 + 1);
     const mine = all.filter((q) => q.to > x.ts && q.from < t2);
     if (i) {
       const mm = sum(mine.map((q) => (q.r * (Math.min(q.to, t2) - Math.max(q.from, x.ts))) / 3600));
@@ -2812,7 +2819,7 @@ function daysSky(c, w, nMax, cut = 0, rest = 0) {
   list.forEach((d, i) => {
     const a = Math.max(start + i * 86400, from), b = start + (i + 1) * 86400;
     let run = null;
-    const flush = (end) => { if (run && (run.s.p || run.s.fog || run.s.bolt)) signs += signsIn(run.s, xOf(run.t) + 0.5, sy0, xOf(end) - xOf(run.t) - 1, sy1 - sy0, g.u, (run.t / 3600) >>> 0, yh - 16, 16, c.skyMotion, falls); run = null; };
+    const flush = (end) => { if (run && (run.s.p || run.s.fog || run.s.bolt)) signs += signsIn(run.s, xOf(run.t) + 0.5, sy0, xOf(end) - xOf(run.t) - 1, sy1 - sy0, g.u, (run.t / 3600) >>> 0, yh - 16, 16, c.skyMotion, falls, hh + (g.centre[1] + g.centre[2]) / 2 + 1); run = null; };
     for (let t = a - (a % 3600); t < b; t += 3600) {
       const k = codes.get(t), sg = k ? signOf(k.code, k.mm) : { p: '', n: 0, fog: 0, bolt: false };
       if (run && sameSign(run.s, sg)) continue;
@@ -5027,7 +5034,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .aere .hr{font-size:13px}.aere .vt span{font-size:13px}.aere .vt small{font-size:11px}.aere .dh b{font-size:15px}.aere .db b{font-size:13px}.aere .vt2{font-size:13px}
 .sk-t,.sk-i .lb,.sk-i .hr,.sk-i .vt span,.sk-i .vt small,.sk-i .dh b,.sk-i .ds,.sk-i .db b,.sk-i .vt2{text-shadow:0 0 3px #13203A,0 0 2px #13203A,0 0 1px #13203A}
 .lb2.sk-t{font-size:11px;font-weight:700}
-@keyframes vcfall{0%{transform:translateY(0);opacity:0}8%{opacity:1}88%{opacity:1}100%{transform:translateY(var(--d));opacity:0}}@keyframes vcflash{0%,88%,100%{opacity:0}90%{opacity:.5}92%{opacity:.15}94%{opacity:.45}}@media (prefers-reduced-motion:reduce){[style*="animation:vc"]{animation:none!important;opacity:1}circle[style*="vcflash"]{opacity:0!important}}
+@keyframes vcfall{0%{transform:translateY(0);opacity:0}8%{opacity:1}88%{opacity:1}100%{transform:translateY(var(--d));opacity:0}}@keyframes vcflash{0%,84%,100%{opacity:0}86%{opacity:.8}89%{opacity:.25}92%{opacity:.7}}@media (prefers-reduced-motion:reduce){[style*="animation:vc"]{animation:none!important;opacity:1}circle[style*="vcflash"]{opacity:0!important}}
 .wp,.wl{display:flex;align-items:center;justify-content:center;gap:2px;white-space:nowrap;font-weight:700;color:var(--vc-t2)}.wp{height:24px;font-size:13px}.wl{height:16px;font-size:12px}.wp small,.wl small{font-size:10px;color:var(--vc-t3)}.wp .wg,.wl .wg{font-weight:700}
 .wf{display:flex;align-items:center;justify-content:center;gap:2px;height:22px;font-size:13px;font-weight:700;color:#fff;white-space:nowrap;text-shadow:0 0 2px #13203A}.wf small{font-size:10px;opacity:.85}.wf .wg{font-weight:700;opacity:.9}
 .kl{left:0;right:0;justify-items:stretch}.kc{display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;height:100%;min-width:0;padding:5px 2px;box-sizing:border-box;line-height:1.15;white-space:nowrap}

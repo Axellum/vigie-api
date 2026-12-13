@@ -77,13 +77,33 @@ def test_the_drops_fall_and_the_bolt_lights_the_cloud_only_when_asked() -> None:
     assert "animation:" not in strip(still, "h") and "animation:" not in strip(still, "d")
     moving = home(point, {"sky_animation": True})
     hours = strip(moving, "h")
-    assert "animation:vcfall 3s linear" in hours and "animation:vcfall" in strip(moving, "d")
-    assert "animation:vcflash 6s" in hours
-    # Slow, and slower when it rains less (2 s for a very heavy rain); nothing moves for who asks the system for less motion.
-    assert "animation:vcfall 1.9s linear" in strip(home(rainy(22.0), {"sky_animation": True}), "h")
+    assert "animation:vcfall 4.8s linear" in hours and "animation:vcfall" in strip(moving, "d")
+    assert "animation:vcflash 10s" in hours
+    # Slow, and slower when it rains less (3 s for a very heavy rain; the owner, 2026-12-13: "slower animations"); nothing moves
+    # for who asks the system for less motion.
+    assert "animation:vcfall 3s linear" in strip(home(rainy(22.0), {"sky_animation": True}), "h")
     assert '@media (prefers-reduced-motion:reduce){[style*="animation:vc"]{animation:none!important' in SOURCE
     assert "@keyframes vcfall{" in SOURCE and "vcdrop" not in SOURCE
     assert "animation:" not in strip(home(point, {"sky_animation": "yes"}), "h")  # only true moves it
+
+
+BOLT = re.compile(r'<polygon points="([\d.,\s]+)" fill="#FFD93D"')
+
+
+def test_the_bolt_of_a_storm_is_in_the_clouds() -> None:
+    """The owner, 2026-12-13: "the lightning in the clouds". The bolt of a storm hour sits between the middle and the low clouds,
+    over the row of the rain under them; its flash lights it there."""
+    point = rainy(0.5)
+    point["code_hourly"]["code"][3] = point["code_hourly"]["code"][30] = 95  # made up: storms at 10:00 UTC and tomorrow 13:00
+    for key, row in (("h", 37), ("d", 44)):  # the top of the row of the rain under the clouds (`SKY_HOURS`, `SKY_DAYS`)
+        page = strip(home(point, {"sky_animation": True}), key)
+        bolts = BOLT.findall(page)
+        assert bolts, key
+        for pts in bolts:
+            ys = [float(q.split(",")[1]) for q in pts.split()]
+            assert max(ys) < 26 + row, (key, ys)  # above the rain, under the header (26 px)
+            assert min(ys) > 26 + 8, (key, ys)  # under the high clouds
+        assert re.search(r'<circle cx="[\d.]+" cy="[\d.]+" r="20" fill="url\(#[^)]+\)" opacity="0" style="animation:vcflash 10s', page)
 
 
 def test_moving_the_drops_fall_from_their_row_to_the_ground_under_the_arcs() -> None:
@@ -99,7 +119,7 @@ def test_moving_the_drops_fall_from_their_row_to_the_ground_under_the_arcs() -> 
         base, falls = float(BASE.search(mv).group(1)), FALL.findall(mv)
         assert len(falls) == len(DOT.findall(mv)), key  # every dot falls
         for d, time, cy in falls:
-            assert time == "3.4" and abs(float(cy) + float(d) - (base - 3)) <= 0.15, (key, d, cy, base)
+            assert time == "5.4" and abs(float(cy) + float(d) - (base - 3)) <= 0.15, (key, d, cy, base)
         assert mv.index("animation:vcfall") < mv.index('su)"')  # under the arc of the sun
         assert re.search(r'<mask id="[^"]+fm" maskUnits="userSpaceOnUse"', mv), key
         assert 'fill="none" stroke="#000" stroke-width="13"' in mv and 'rx="4" fill="#000"' in mv, key  # the lane, the figures
