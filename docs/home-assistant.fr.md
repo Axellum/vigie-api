@@ -329,7 +329,9 @@ sommet et à sa base (`/v1/point?elevation=`, sans la mer), son bulletin d'avala
 de sa base à son sommet (`/v1/snow/depth`, demandée seulement quand l'altitude de la base est connue ; ADR 0053), gardées 10 minutes
 et partagées par tous les écrans ; 6 stations au plus sont gardées. Les réponses sont réduites à ce que la page dessine. Une
 instance plus ancienne que `elevation` répond à l'altitude de sa maille de prévision : l'intégration le dit alors
-(`elevation_ignored`) plutôt que de dessiner la même météo au sommet et à la base.
+(`elevation_ignored`) plutôt que de dessiner la même météo au sommet et à la base. L'instance lit la météo à l'altitude arrondie à sa grille (50 m par défaut : 2 420 m
+est lue à 2 400 m) et la donne dans `coordinates.elevation_m` ; l'intégration la dessine quand elle est à moins de la moitié
+du plus grand pas qu'une instance peut choisir (1 000 m).
 
 **Les altitudes d'une station viennent de son domaine skiable** quand elles ne sont pas saisies : l'intégration lit les domaines
 skiables à moins de 30 km de la station (`/v1/ski/areas`, une fois par jour pour chaque lieu) et prend celui choisi dans l'éditeur

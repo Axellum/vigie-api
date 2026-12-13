@@ -60,6 +60,7 @@ from .const import (
     MAP_REFRESH,
     MAX_BEACHES,
     MAX_ELEVATION_M,
+    MAX_ELEVATION_STEP_M,
     MAX_LISTED_SPOTS,
     MAX_PLACES,
     MAX_SPOT_DISTANCE_KM,
@@ -611,13 +612,16 @@ def _pick(item: Any, keys: tuple[str, ...]) -> dict[str, Any]:
 
 def mountain_point(answer: Any, elevation_m: int | None) -> dict[str, Any] | None:
     """What the Mountain page draws of an answer of ``/v1/point`` asked at ``elevation_m``: ``None`` when it is not one, or when
-    the instance did not take the altitude (an instance older than the parameter answers at the altitude of its cell, which
-    would draw the base and the top alike)."""
+    the instance did not take the altitude (an instance older than the parameter answers at the altitude of its cell without
+    ``coordinates.elevation_m``, which would draw the base and the top alike). The instance snaps the altitude to its grid
+    (2 420 m is read at 2 400 m with its 50 m step), and its answer says the one it read at."""
     if not isinstance(answer, dict) or not isinstance(answer.get("daily"), list):
         return None
-    coordinates = answer.get("coordinates")
-    if elevation_m is not None and (not isinstance(coordinates, dict) or coordinates.get("elevation_m") != elevation_m):
-        return None
+    if elevation_m is not None:
+        coordinates = answer.get("coordinates")
+        read_at = coordinates.get("elevation_m") if isinstance(coordinates, dict) else None
+        if not isinstance(read_at, int) or isinstance(read_at, bool) or 2 * abs(read_at - elevation_m) > MAX_ELEVATION_STEP_M:
+            return None
     hourly = answer.get("hourly")
     return {
         **_pick(answer, _POINT_KEEP),
