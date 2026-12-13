@@ -253,3 +253,20 @@ def test_a_day_past_the_72_hours_gets_its_arrow_and_its_gust_from_the_day_of_the
     assert page[0] == base[0]  # unchanged: the same arrow and the same gust
     arrows = re.findall(r'<div class="wf">(<svg.*?</svg>)', strip(home(point), "d"))
     assert arrows[2] != arrows[3] and arrows[0] == re.findall(r'<div class="wf">(<svg.*?</svg>)', strip(home(), "d"))[0]
+
+
+def test_the_veil_of_the_rain_is_blue_by_day_and_dark_at_night() -> None:
+    """Under the low cloud the rain draws a veil: blue by day (the screen's), the shade of the sky at night, so that a rainy night
+    is darker than a dry one, not lighter (2026-12-13)."""
+
+    def veils(hour: int) -> tuple[int, int]:
+        point = copy.deepcopy(LORIENT)
+        point["rain_hourly"]["mm_per_step"] = [0.0] * len(point["rain_hourly"]["mm_per_step"])
+        for x in point["hourly"]:
+            x["precipitation_mm"] = 0.0
+        point["rain_hourly"]["mm_per_step"][hour] = 4.0  # made up: 4 mm in that hour
+        days = strip(home(point), "d")
+        return len(re.findall(r'fill="url\(#[^)]*rv\)"', days)), len(re.findall(r'fill="url\(#[^)]*rn\)"', days))
+
+    assert veils(18) == (0, 1)  # 02:00 on the 12th in Lorient (UTC+1): night
+    assert veils(28) == (1, 0)  # noon on the 12th: day

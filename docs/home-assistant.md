@@ -483,7 +483,8 @@ temperatures (with a bar of the day on the scale of all of them), the rain (its 
 the wind and the strong gusts. *Drawn sky* (`sky`) gives each hour and each day a case with a small header (the hour; the
 day), coloured from plain to gold by the sunshine (the light of the hour; the hours of sunshine of the day over its daylight), and the sky of the Meridien screen painted under it: night to day with the sunrise and the sunset, grey under the clouds and blue in the sun, the stars at night and
 the glow of the dawn and the dusk; the three layers of clouds packed at the top, as thick as they cover; under them what falls
-(drops, drizzle, snow, hail, a bolt, fog), from the weather code and the rain of each hour; the temperatures written on the
+(drops, drizzle, snow, hail, a bolt, fog), from the weather code and the rain of each hour, over a veil of the rain (blue by
+day, darker at night); the temperatures written on the
 sky; at its foot, just over the wind, the arc of the sun from sunrise to sunset, filled with the light forecast (only where the
 answer gives it), and the rain in a veil under the line of the arc, as high as it falls hard (the same logarithmic steps as the
 columns of the other styles), in shades of blue up to 16 mm/h, then orange, and red from 32 mm/h. Under the sky, the wind is a
