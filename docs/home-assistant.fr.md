@@ -606,7 +606,8 @@ code de son heure, et écrit sous elle la quantité de ses tranches dès 0,05 mm
 du ciel marque chaque tranche de la couleur de sa pluie. Une seule règle dit où il pleut, celle de la tuile de la pluie : un quart
 d'heure d'AROME-PI pleut quand il nomme une précipitation ou apporte 0,05 mm au moins, un pas de la prévision immédiate quand son
 taux dépasse zéro, une heure dès 0,1 mm ; les gouttes, la barre et le voile montrent toutes ces tranches, et aucun ne montre les autres. Les barres de la tuile de la
-pluie et les quarts d'heure de la page Détails suivent la même règle. Avec `sky_animation: true`, chaque goutte quitte sa
+pluie et les quarts d'heure de la page Détails suivent la même règle ; dans la tuile, un quart d'heure qui finit dans l'heure
+de la prévision immédiate reste éteint, comme le radar la voit. Avec `sky_animation: true`, chaque goutte quitte sa
 rangée sous les nuages et tombe jusqu'au sol, lentement (3 à 5,4 s, d'autant plus lentement qu'il pleut peu), sous les arcs du soleil et de
 la lune et en s'écartant de la courbe des températures, de ses chiffres et des heures écrites sur le ciel ; l'éclair d'un orage
 illumine son nuage d'une lueur douce toutes les 10 secondes environ ; rien ne bouge quand le système demande moins d'animations.
