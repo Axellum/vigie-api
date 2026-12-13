@@ -26,6 +26,14 @@ const FORECAST_STYLES = ['clouds', 'classic', 'sky'];
 const HOME_BLOCKS = ['now', 'sky_band', 'rain_hour', 'season', 'hours', 'days'];
 // The rain and the wind of the sky style (`sky_rain`, `sky_wind`): the veil and the band chosen on 2026-12-13 first, then the other
 // ways of the same sketches (a ribbon under the sky or blue columns; pills or a curve).
+// A card of the home page alone with only some of its blocks (`pages: [home]`, `home_blocks`; the owner, 2026-12-13: "the card
+// shorter" rather than its strips stretched) is as high as what it shows, its strips at their own height; the others keep the
+// 824 px of their longest pages (`cardGrid`, the `court` class of `_render`).
+function shortCard(config) {
+  const pages = config?._pages || [], b = config?.home_blocks;
+  return pages.length === 1 && pages[0] === 'home' && Array.isArray(b) && b.some((k) => HOME_BLOCKS.includes(k)) && HOME_BLOCKS.some((k) => !b.includes(k));
+}
+const cardGrid = (config) => (shortCard(config) ? { columns: 12, min_columns: 12, rows: 'auto' } : { columns: 12, min_columns: 12, rows: 13, min_rows: 13, max_rows: 13 });
 const SKY_RAINS = ['veil', 'ribbon', 'columns'];
 const SKY_WINDS = ['band', 'pills', 'line'];
 // The integration reads the weather every 10 minutes, but the warnings of `vigie/card/data` as often as its option says (5
@@ -858,7 +866,7 @@ function makeContext(lang, dark, width, data, config) {
   const styles = { hours: pick(config?.hours_style, FORECAST_STYLES, style), days: pick(config?.days_style, FORECAST_STYLES, style) };
   const asked = Array.isArray(config?.home_blocks) ? HOME_BLOCKS.filter((b) => config.home_blocks.includes(b)) : [];
   const blocks = asked.length ? asked : HOME_BLOCKS, skyRain = pick(config?.sky_rain, SKY_RAINS, SKY_RAINS[0]), skyWind = pick(config?.sky_wind, SKY_WINDS, SKY_WINDS[0]);
-  return { lang, dark, width, P, wide, pad, W, k, now, offset, point, data, config, normals, inFrance, style, styles, blocks, skyRain, skyWind, t, fmt, local, hm, hourOnly, dayKey, dayName, monthName, sector };
+  return { lang, dark, width, P, wide, pad, W, k, now, offset, point, data, config, normals, inFrance, style, styles, blocks, skyRain, skyWind, short: shortCard(config), t, fmt, local, hm, hourOnly, dayKey, dayName, monthName, sector };
 }
 
 // ------------------------------------------------------------------------------------------------------------------ blocks
@@ -3194,7 +3202,7 @@ function pageHome(c) {
   if (!c.inFrance) return pageHomeWorld(c);
   const W = c.W, on = (b) => c.blocks.includes(b), sH = c.styles.hours, sD = c.styles.days, hoursOn = on('hours'), daysOn = on('days');
   const season = on('season') ? seasonPill(c, 13, 18, true, '7px 12px') : '';
-  const less = (season && !c.wide ? 38 : 0) + (c.squeeze || 0);
+  const less = c.short ? 0 : (season && !c.wide ? 38 : 0) + (c.squeeze || 0); // a short card cuts nothing
   let cutH = hoursOn ? Math.max(-32, Math.min(sH === 'sky' ? 10 : 26, daysOn ? Math.round(less / 3) : less)) : 0;
   if (cutH < 0 && sH === 'clouds') cutH = 0;
   let cutD = daysOn ? Math.max(-64, Math.min(sD === 'sky' ? 18 : 52, less - cutH)) : 0;
@@ -4484,6 +4492,7 @@ const PAGE_RENDER = { home: pageHome, details: pageDetails, alerts: pageAlerts, 
 // taller than drawn and the card of fixed height overflow on a phone (seen on 2026-11-27). The other pages keep Home Assistant's.
 const STYLE = `
 :host{display:block}
+ha-card.court{height:auto}
 ha-card{height:824px;box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden;--vc-carte:var(--ha-card-background,var(--card-background-color,#19232E))}
 .root{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;padding:var(--vc-pad);font-weight:500;touch-action:pan-y;user-select:none;-webkit-user-select:none}
 svg{display:block;overflow:visible} svg text{font-family:inherit}
@@ -5781,9 +5790,13 @@ class VigieCard extends HTMLElement {
 
   // A fixed size, the one of the sketches (480 x 824 px; 760 until the clouds and the light of the strips, 2026-12-01): 13 rows
   // and the whole width of a section of the sections grid (half of it, about 240 px, cuts its texts), 16 units of 50 px
-  // elsewhere; a page longer than the card scrolls inside it.
-  getCardSize() { return 16; }
-  getGridOptions() { return { columns: 12, min_columns: 12, rows: 13, min_rows: 13, max_rows: 13 }; }
+  // elsewhere; a page longer than the card scrolls inside it. A short card (`shortCard`) is as high as what it shows.
+  getCardSize() {
+    if (!shortCard(this._config)) return 16;
+    const h = this.shadowRoot?.querySelector('ha-card')?.offsetHeight;
+    return h ? Math.max(2, Math.ceil(h / 50)) : 8;
+  }
+  getGridOptions() { return cardGrid(this._config); }
 
   connectedCallback() {
     this._timer = setInterval(() => this._fetch(), REFRESH_MS);
@@ -6849,6 +6862,7 @@ class VigieCard extends HTMLElement {
     if (Bn && beachKey(this._config, Bn.id) !== this._bKey) { this._bKey = beachKey(this._config, Bn.id); this._beach = lastAnswer(this._bKey); this._bError = null; }
     const config = { ...this._config, _weatherState: this._entity || null, _forecast: this._forecast || [], _station: this._station || 0, _beach: this._beachIdx || 0 };
     const c = makeContext(lang, !!this._dark, width, this._data, config);
+    this.shadowRoot.querySelector('ha-card')?.classList?.toggle('court', c.short); // as high as what it shows (`shortCard`)
     c.mountain = S ? this._mountain : null;
     c.mountainError = S ? this._mError : null;
     c.beach = Bn ? this._beach : null;
@@ -6992,7 +7006,7 @@ class VigieCard extends HTMLElement {
     // hours, the rest to the days), at most 96 px, drawn once again (what goes over then is given back below). The sky grows
     // likewise; the clouds do not.
     const pile = page.firstElementChild, grows = (k) => c.blocks.includes(k) && c.styles[k] !== 'clouds';
-    if (this._page === 'home' && c.inFrance && (grows('hours') || grows('days')) && !c.squeeze && pile) {
+    if (this._page === 'home' && c.inFrance && !c.short && (grows('hours') || grows('days')) && !c.squeeze && pile) {
       const spare = Math.floor(page.clientHeight - pile.getBoundingClientRect().height) - 4;
       if (spare > 8) {
         c.squeeze = -Math.min(96, spare);

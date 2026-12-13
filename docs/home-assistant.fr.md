@@ -545,7 +545,9 @@ montrer sa pluie en ruban sous le ciel (`sky_rain: ribbon`) ou en fines colonnes
 (`line`) au lieu de la bande de sa force. `home_blocks` ne garde que certains blocs de l'accueil en France, toujours dans
 l'ordre de la page : le moment et ses jauges (`now`), la course du soleil et la lune (`sky_band`), la pluie de l'heure
 (`rain_hour`), la ligne de la saison (`season`), les heures (`hours`) et les jours (`days`) ; les bandes qui restent prennent
-la place libérée. L'éditeur visuel les propose tous.
+la place libérée. Avec l'accueil seul (`pages: [home]`) et une partie seulement des blocs, la carte est aussi haute que ce
+qu'elle montre (dans une vue en sections, sa hauteur suit son contenu) au lieu des 13 rangées des autres pages. L'éditeur
+visuel les propose tous.
 
 **Les icônes météo** sont le jeu d'icônes de la famille Vigie ([ADR 0045](decisions/0045-home-assistant-card-weather-icons.md), en anglais), les dessins de l'écran Meridien, en
 quatre styles : *Meridien*, les formes propres à l'écran ; *Trait*, un contour ; *Duo*, le contour rempli de sa couleur au

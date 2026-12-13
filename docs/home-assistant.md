@@ -505,7 +505,9 @@ under the sky (`sky_rain: ribbon`) or in thin blue columns under the arc (`colum
 and its wind in pills (`sky_wind: pills`) or in a curve over the band of its gusts (`line`) instead of the band of its force.
 `home_blocks` keeps only some blocks of the home page in France, always in the order of the page: now and its gauges (`now`),
 the course of the sun and the moon (`sky_band`), the rain of the next hour (`rain_hour`), the line of the season (`season`),
-the hours (`hours`) and the days (`days`); the strips that stay take the room left. The visual editor offers all of them.
+the hours (`hours`) and the days (`days`); the strips that stay take the room left. With the home page alone (`pages: [home]`)
+and only some blocks, the card is as high as what it shows (in a sections view, its height follows its content) instead of
+the 13 rows of the other pages. The visual editor offers all of them.
 
 **The weather icons** are the icon set of the Vigie family ([ADR 0045](decisions/0045-home-assistant-card-weather-icons.md)), the drawings of the Meridien screen, in
 four styles: *Meridien*, the screen's own shapes; *Line*, an outline; *Duo*, the outline filled with its colour at a third;
