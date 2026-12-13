@@ -2,7 +2,8 @@
 Meridien screen in a case for each hour and each day (sketch C, with the owner's changes: the clouds packed at the top, the
 temperatures on the sky, the arc of the sun and the rain under it, a wider case for the current hour with its details; then the
 hours in a header as the days, the headers coloured by their sunshine, the sky down to just over the wind over larger arcs of the
-sun, the days from tomorrow with one less in view).
+sun, the days from tomorrow with one less in view; then the rain in a veil in shades of blue, the wind in a band tinted by its
+force, the headers of the days without their hours of sunshine).
 
 The home page is drawn by Node outside a browser (``card_render.cjs``) with the answer recorded at Lorient on 2026-12-11 at
 08:15 (UTC+1), some values of it changed here and labelled as such. That the strips fit the card in a browser, at every width,
@@ -32,6 +33,7 @@ LORIENT = recorded("point_lorient_2026-12-11.json")
 NOW = LORIENT["server_utc"]  # 2026-12-11 07:15 UTC, 08:15 in Lorient
 HOUR = LORIENT["sky_hourly"]["start_utc"]  # 07:00 UTC, the hour under way
 DROP, SNOW, BOLT = "#62BCFF", "#FFFFFF", "#FFD93D"  # the colours of the signs under the cloud (the screen's)
+VEIL = r'mask="url\(#[^)]*u[ab]?\d+m\)"'  # a veil of rain (`rainCurtain`; in the hours, of the first case or of the others)
 
 
 def home(point: dict[str, Any] = LORIENT, config: dict[str, Any] | None = None, *, lang: str = "fr", width: int = 412, squeeze: int = 0) -> str:
@@ -67,7 +69,7 @@ def test_the_sky_style_draws_a_case_for_each_hour_and_each_day_without_tiles_or_
     # The hours in a header, over the sky; one day less in view than the clouds, for larger cases.
     hours = strip(sky, "h")
     assert re.search(r'<div class="gr" style="top:2px;[^"]*"><span class="hr"', hours)
-    assert hours.index('class="hr') < hours.index('class="vt"')
+    assert hours.index('class="hr') < hours.index('class="wf"')
 
     def day_width(page: str) -> float:
         wide = re.search(r'data-defil="d"><div class="cols[^"]*" style="width:([\d.]+)px', page)
@@ -140,8 +142,9 @@ def test_the_headers_take_the_colour_of_their_sunshine() -> None:
     point = copy.deepcopy(LORIENT)
     point["daily"][1]["sunshine_h"] = 0  # made up: tomorrow without sun
     point["daily"][2]["sunshine_h"] = 12  # made up: more than its daylight, a day of full sun
-    days = heads(home(point), "d", 34)
+    days = heads(home(point), "d", 22)
     assert len(days) == len(LORIENT["daily"]) - 1
+    assert 'class="ds"' not in strip(home(point), "d")  # the colour says the hours of sunshine
     assert days[0] == glass and days[1] == gold
     point["sky_hourly"]["shortwave_wm2"] = [None] * len(point["sky_hourly"]["shortwave_wm2"])  # made up: no light given
     assert set(heads(home(point), "h", 19)) == {glass}
@@ -175,3 +178,50 @@ def test_a_card_measured_too_tall_flattens_the_curves_and_keeps_every_figure() -
     assert heights(roomy)[0] > heights(tight)[0] and heights(roomy)[1] > heights(tight)[1]
     assert hour_labels(tight)[0] == "8 h 15" and "11,2°" in text(strip(tight, "h"))
     assert text(strip(roomy, "d")).count("km/h") == text(strip(tight, "d")).count("km/h")
+
+
+def test_the_rain_is_a_veil_in_shades_of_blue_under_the_strokes_of_the_arc() -> None:
+    """No more columns in the colours of the radar: a veil smoothed through the rain of each step, blue up to 16 mm/h, orange from
+    16, red from 32; drawn over the light of the arc and under its strokes, which stay legible; nothing when it stays dry."""
+    blues = ["#cfe6ff", "#a0ccff", "#70b0ff", "#4a94ff", "#2f78f2", "#3a5bdd"]
+    radar = ["#22c55e", "#facc15", "#f97316", "#dc2626", "#a21caf"]
+    point = copy.deepcopy(LORIENT)
+    rain = point["rain_hourly"]["mm_per_step"]
+    rain[27], rain[33] = 20.0, 40.0  # made up: 20 and 40 mm in the hours of 11 and 17 h on the 12th (UTC+1)
+    page = home(point)
+    for key in ("h", "d"):
+        part = strip(page, key).lower()
+        assert not [x for x in radar if x in part]
+        assert re.search(VEIL, part)
+    days = strip(page, "d")
+    masked = re.findall(r'<mask id="([^"]+u\d+)m"', days)  # a veil's mask is named after its gradient of colours
+    veils = {c for g in masked for c in re.findall(r'stop-color="(#[0-9A-Fa-f]{6})"', re.search(rf'<linearGradient id="{g}"[^>]*>(.*?)</linearGradient>', days).group(1))}
+    assert veils and {x.lower() for x in veils} <= {*blues, "#ff8c42", "#ef4452"}
+    assert {"#FF8C42", "#EF4452"} <= veils
+    light = [m.start() for m in re.finditer(r'fill="url\(#[^)]*li\)"', days)]
+    veil = [m.start() for m in re.finditer(VEIL, days)]
+    arc = [m.start() for m in re.finditer(r'stroke="url\(#[^)]*su\)"', days)]
+    assert light and veil and arc and max(light) < min(veil) and max(veil) < min(arc)
+    dry = copy.deepcopy(LORIENT)
+    dry["rain_hourly"]["mm_per_step"] = [0.0] * len(rain)
+    for x in dry["hourly"]:
+        x["precipitation_mm"] = 0.0
+    assert not re.search(VEIL, strip(home(dry), "d"))
+
+
+def test_the_wind_is_a_band_tinted_by_its_force_with_its_gust() -> None:
+    """Under the sky a band for each hour and each day, slate in a light wind, ochre, orange, red from 60 km/h (a gust counts for
+    60 % of its speed); on it where the wind comes from, its speed and its gust when 5 km/h or more above it."""
+    point = copy.deepcopy(LORIENT)
+    point["hourly"][3].update(wind_kmh=65.0, wind_gust_kmh=90.0)  # made up
+    point["hourly"][4].update(wind_kmh=10.0, wind_gust_kmh=12.0)  # made up
+    point["hourly"][5].update(wind_kmh=12.0, wind_gust_kmh=110.0)  # made up: a gust far over its wind
+    page = home(point)
+    hours, days = strip(page, "h"), strip(page, "d")
+    cells = [text(x).replace(" ", "") for x in re.findall(r'<div class="wf">(.*?)</div>', hours)]
+    assert len(cells) == 72 and len(re.findall(r'<div class="wf">', days)) == len([d for d in LORIENT["daily"] if d["date"] > "2026-12-11"])
+    assert cells[3] == "65–90" and cells[4] == "10" and cells[5] == "12–110"
+    bands = re.findall(r'height="22" rx="6" fill="(#[0-9A-Fa-f]{6})"', hours)
+    assert len(bands) == 72
+    assert bands[3] == "#C24A37" and bands[4] == "#3A4861" and bands[5] == "#C24A37"  # 110 km/h of gust: as a wind of 66
+    assert 'class="vt"' not in hours and 'class="vt2"' not in days  # the rows of the wind before
