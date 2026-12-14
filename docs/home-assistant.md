@@ -530,7 +530,10 @@ day), coloured from plain to gold by the sunshine (the light of the hour; the ho
 the glow of the dawn and the dusk; the three layers of clouds packed at the top, as thick as they cover, the bolt of a storm in them; under them what
 falls (drops, drizzle, snow, hail, fog), the rain slice by slice and the rest from the weather code of each hour, over a
 veil of the rain (blue by day, darker at night); the temperatures written on the
-sky; at its foot, just over the wind, the arc of the sun from sunrise to sunset, filled with the light forecast (only where the
+sky; at its foot, just over the wind, the arc of the sun from sunrise to sunset, at the height the sun really reaches at the
+place (low in winter, high in summer, on a scale that goes to the highest day of the year there; two dotted lines behind it are the
+highest day, golden, and the lowest, blue; in the hours the band is taller, and writes the highest height of each day in degrees and
+is graduated at 30 and 60 degrees), filled with the light forecast (only where the
 answer gives it), and the rain in a veil under the line of the arc, as high as it falls hard (the same logarithmic steps as the
 columns of the other styles), in shades of blue up to 16 mm/h, then orange, and red from 32 mm/h. Beside it, the path of the
 moon from its rise to its set, a little lower, its top at the transit, filled in silver dots with the moonlight to expect (its lit

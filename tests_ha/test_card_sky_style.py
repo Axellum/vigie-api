@@ -305,8 +305,8 @@ def test_the_headers_take_the_colour_of_their_sunshine() -> None:
 def test_the_sky_goes_down_over_the_arc_of_the_sun_to_just_over_the_wind() -> None:
     """The sky ends 3 px under the line of the sun, over the wind; the arc of the sun is taller than in the first sketch (26 and
     24 px then)."""
-    page = home()
-    for key, arc in (("h", 34), ("d", 36)):
+    page = home(width=1024)  # no pill of the season: the hours keep the whole 62 px of their band (52 px with the pill, at 412 px)
+    for key, arc in (("h", 62), ("d", 36)):  # the hours' band was 34 px until 2026-12-14 (the real height of the sun needs room)
         part = strip(page, key)
         top, height = map(float, re.search(r'<rect x="[^"]*" y="([\d.]+)" width="[^"]*" height="([\d.]+)" fill="url\(#[^)]*bg\)"/>', part).groups())
         base = float(re.search(r'<rect x="[^"]*" y="([\d.]+)" width="[^"]*" height="1" fill="#fff" fill-opacity="\.14"/>', part).group(1))

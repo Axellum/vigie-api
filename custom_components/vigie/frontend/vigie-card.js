@@ -2147,7 +2147,24 @@ const SKY = {
 const SKY_HOURS = { centre: [7, 16, 27], thick: [9, 12, 16], signs: [37, 48], stars: 4, smooth: 1, line: 2.2, u: 0.85 };
 const SKY_DAYS = { centre: [8, 19, 32], thick: [11, 15, 20], signs: [44, 57], stars: 1, smooth: 3, line: 2.4, u: 0.9 };
 // The height of the arc of the sun at noon, px (2026-12-13, "the bubbles of sunshine a little larger, more legible": 26 and 24 before).
-const SKY_SUN = { hours: 34, days: 36 };
+// The band of the sun at the foot of a case, in px (asked on 2026-12-14: the arc is the real height of the sun, so the hours'
+// band is taller to read it, down to the 34 px it had (`hoursLeast`) when the page is too tall; the moon's arc keeps its 34 px, `moon`).
+const SKY_SUN = { hours: 62, hoursLeast: 34, days: 36, moon: 34 };
+// The two heights of reference drawn dotted behind the arc: the sun of the highest day of the year here (golden) and of the
+// lowest (blue), on the same clock, so that a day reads between its two seasons.
+const SKY_SUN_REF = { high: '#FFD27A', low: '#8FB4FF' };
+const SUN_REF_CACHE = new Map();
+// The heights of those two days (the solstices) every quarter of an hour from midnight, 0 to 1 as `M.height`.
+function sunReferences(c, M) {
+  const co = c.point.coordinates, key = `${co.lat.toFixed(2)}|${co.lon.toFixed(2)}|${c.offset}`;
+  if (!SUN_REF_CACHE.has(key)) {
+    if (SUN_REF_CACHE.size > 16) SUN_REF_CACHE.clear();
+    const curve = (month) => { const t0 = Date.UTC(2026, month, 21) / 1000 - c.offset, v = []; for (let k = 0; k <= 96; k++) v.push(M.height(t0 + k * 900)); return v; };
+    const june = curve(5), december = curve(11), north = co.lat >= 0;
+    SUN_REF_CACHE.set(key, { high: north ? june : december, low: north ? december : june });
+  }
+  return SUN_REF_CACHE.get(key);
+}
 
 // The hashes of the screen: the stars of an hour are the same whether the strip is scrolled or not (its trame), the symbols
 // under a cloud the same at each drawing (its sous_nuage).
@@ -2220,9 +2237,13 @@ function skyModel(c, t0, t1) {
     return best;
   };
   const dark = (t) => !days.some((d) => d.rise !== null && d.set !== null && t > d.rise - 1440 && t < d.set + 1440);
-  // The height of the sun, 0 to 1 (a parabola from the sunrise to the sunset, the same every day: a picture, not a measure); -1 down.
+  // Whether the sun is up: 0 to 1 (a parabola from the sunrise to the sunset, the same every day: a picture, not a measure; the arc
+  // is drawn with `height`, below); -1 down.
   const arc = (t) => { for (const d of days) if (d.rise !== null && d.set !== null && d.set > d.rise && t > d.rise && t < d.set) { const x = (t - d.rise) / (d.set - d.rise); return 4 * x * (1 - x); } return -1; };
-  return { T0, n, hours, days, at, share, light, dawn, dark, arc };
+  // The real height of the sun (`elev`, in degrees) and its share of the highest it ever goes here (`ref`, the solstice's), 0 to 1,
+  // 0 under the horizon: the arc of the sun is drawn with it, a measure (the parabola `arc` only says whether the sun is up).
+  const ref = Math.min(90, 90 - Math.abs(co.lat) + 23.44), elev = (t) => sunElevation(co.lat, co.lon, t), height = (t) => clamp(elev(t) / ref, 0, 1);
+  return { T0, n, hours, days, at, share, light, dawn, dark, arc, ref, elev, height };
 }
 
 // What falls under the cloud in an hour, the screen's rules (its sous_nuage::classer): what the weather code says, at least as
@@ -2411,7 +2432,7 @@ function moonFace(cx, cy, r, p, glow, gid) {
 function moonPaint(c, M, o, v) {
   const passes = moonPasses(c).filter((p) => v.xOf(p.set) >= v.X1 && v.xOf(p.rise) <= v.X2);
   if (!passes.length) return { defs: '', arcs: '', dots: '', discs: '' };
-  const { xOf, x0, pps, wa, u, id, hourPx } = v, base = o.sun.base, Hm = o.sun.h * 0.8, rD = hourPx > 10 ? 7 : 5.5, step = clamp(4 / pps, 300, 1800);
+  const { xOf, x0, pps, wa, u, id, hourPx } = v, base = o.sun.base, Hm = (o.sun.moon || o.sun.h) * 0.8, rD = hourPx > 10 ? 7 : 5.5, step = clamp(4 / pps, 300, 1800);
   const cover = (t) => { const e = M.at(t); return M.hours[e.i0].cover + (M.hours[e.i1].cover - M.hours[e.i0].cover) * e.f; };
   const seen = (p, t) => p.lit * (1 - 0.95 * cover(t)) * (1 - M.dawn(t));
   let defs = `<radialGradient id="${id}mg"><stop offset="0" stop-color="${MOON.glow}" stop-opacity=".75"/><stop offset=".45" stop-color="${MOON.glow}" stop-opacity=".22"/><stop offset="1" stop-color="${MOON.glow}" stop-opacity="0"/></radialGradient>` +
@@ -2518,11 +2539,20 @@ function skyPaint(c, M, o) {
   // under the clouds and golden in the sun.
   s += band(yh, o.bottom - yh, SKY.ground) + band(yh, 1, SKY.gold, ' fill-opacity=".45"');
   const base = o.sun.base, H = o.sun.h, step = clamp(4 / pps, 300, 1800);
-  let fills = '', strokes = '';
+  let fills = '', strokes = '', refs = '', peaks = '';
+  // The graduations (30\u00b0 and 60\u00b0 when the sun gets there), the first case's the only one with their figures.
+  if (o.sun.marks) {
+    for (const deg of [30, 60]) {
+      if (deg >= M.ref - 2) continue;
+      const yy = base - (deg / M.ref) * H;
+      strokes += `<rect x="${r1(X1)}" y="${r1(yy)}" width="${r1(X2 - X1)}" height=".7" fill="#fff" fill-opacity=".2"/>` +
+        (o.x0 ? '' : `<text x="${r1(X1 + 3)}" y="${r1(yy - 2)}" font-size="${r1(7.5 * u)}" fill="#fff" fill-opacity=".6">${deg}\u00b0</text>`);
+    }
+  }
   for (const d of M.days) {
     if (d.rise === null || d.set === null || d.set <= d.rise || xOf(d.set) < X1 || xOf(d.rise) > X2) continue;
     const pts = [];
-    for (let t = d.rise; t <= d.set + 1; t += Math.min(step, (d.set - d.rise) / 12)) { const tt = Math.min(t, d.set); pts.push({ t: tt, x: xOf(tt), a: M.arc(tt), l: M.light(tt) }); if (tt === d.set) break; }
+    for (let t = d.rise; t <= d.set + 1; t += Math.min(step, (d.set - d.rise) / 12)) { const tt = Math.min(t, d.set); pts.push({ t: tt, x: xOf(tt), a: M.height(tt), l: M.light(tt) }); if (tt === d.set) break; }
     if (pts[pts.length - 1].t < d.set) pts.push({ t: d.set, x: xOf(d.set), a: 0, l: M.light(d.set) });
     let run = [];
     const flush = () => {
@@ -2536,11 +2566,29 @@ function skyPaint(c, M, o) {
     for (const p of pts) { if (p.l > 0) run.push(p); else flush(); }
     flush();
     strokes += `<path d="${smooth(pts.map((p) => ({ x: p.x, y: base - Math.max(0, p.a) * H })))}" fill="none" stroke="url(#${id}su)" stroke-width="${r1(g.line)}" stroke-linecap="round"/>`;
+    // The two days of reference, dotted behind the arc, over the whole day.
+    if (o.sun.refs) {
+      const R = sunReferences(c, M);
+      for (const [v, col] of [[R.low, SKY_SUN_REF.low], [R.high, SKY_SUN_REF.high]]) {
+        const q = [];
+        v.forEach((e, k) => { if (e > 0.004) q.push({ x: xOf(d.start + k * 900), y: base - e * H }); });
+        if (q.length > 1) refs += `<path d="${smooth(q)}" fill="none" stroke="${col}" stroke-opacity=".6" stroke-width="${r1(1.1 * u)}" stroke-dasharray="${r1(2 * u)} ${r1(3 * u)}"/>`;
+      }
+    }
+    // The highest the sun goes that day, in degrees, over its arc (inside it when the arc is high), where its top is in view.
+    if (o.sun.marks) {
+      const pk = pts.reduce((m, q) => (q.a > m.a ? q : m), pts[0]);
+      if (pk.a > 0.03 && pk.x > X1 + 10 && pk.x < X2 - 10) {
+        let best = -90;
+        for (let t = pk.t - step; t <= pk.t + step; t += step / 12) best = Math.max(best, M.elev(t));
+        peaks += `<text x="${r1(pk.x)}" y="${r1(pk.a > 0.62 ? base - pk.a * H + 12 * u : base - pk.a * H - 3)}" text-anchor="middle" font-size="${r1(9.5 * u)}" font-weight="700" fill="#fff" fill-opacity=".95">${Math.round(best)}\u00b0</text>`;
+      }
+    }
   }
-  s += (o.fall || '') + MP.arcs + fills + (o.under || '') + strokes + MP.dots;
+  s += (o.fall || '') + MP.arcs + refs + fills + (o.under || '') + strokes + MP.dots;
   s += `<rect x="${r1(X1)}" y="${r1(base)}" width="${r1(X2 - X1)}" height="1" fill="#fff" fill-opacity=".14"/>`;
   if (o.past && o.past > t0) s += `<rect x="${r1(X1)}" y="${r1(top)}" width="${r1(xOf(o.past) - X1)}" height="${r1(o.bottom - top)}" fill="${SKY.past}" fill-opacity=".42"/>`;
-  return `<defs>${defs}<clipPath id="${id}k">${o.clip}</clipPath></defs><g clip-path="url(#${id}k)">${s}</g>${MP.discs}`;
+  return `<defs>${defs}<clipPath id="${id}k">${o.clip}</clipPath></defs><g clip-path="url(#${id}k)">${s}</g>${MP.discs}${peaks}`;
 }
 
 // The glass of a header coloured by its sunshine (0 to 1: the share of the possible sun; null, unknown: plain glass).
@@ -2667,7 +2715,7 @@ const RIBBON = 11; // the room of the ribbon under the sky: 7 px and its gaps
 // wind (`windBand`). The hour of now in a case twice as wide, at the finest step of the answer: the time, the
 // temperature of now to a tenth, the cover of each layer, the light, the rain by 5 minutes with its amount, the strongest gust of
 // its quarter hours. `cut`: px the card is over (the curve flatter), below 0 the px the page leaves (the curve taller).
-function hoursSky(c, w, cut = 0) {
+function hoursSky(c, w, cut = 0, give = 0) {
   const S = hourSlots(c, w);
   if (!S) return '';
   const I = PALETTES.dark, P = c.P, g = SKY_HOURS, list = S.slots, n = list.length, cw = w / S.shown, w1 = Math.round(2 * cw), wa = w1 + cw * (n - 1);
@@ -2677,7 +2725,7 @@ function hoursSky(c, w, cut = 0) {
   // What the page leaves goes half to the curve, half over it: the strip grows as much as `cut` is below 0, shrinks as much as it
   // is above (to a curve 8 px high), so that the page fits in one more drawing. The header, then the sky from `hh` to just over
   // the wind, the arc of the sun `band` px high at its foot.
-  const hh = 22, gT = Math.round(grow / 2), yT = hh + g.signs[1] + 22 + grow - gT, hT = Math.max(8, 18 + gT - flat), band = SKY_SUN.hours;
+  const hh = 22, gT = Math.round(grow / 2), yT = hh + g.signs[1] + 22 + grow - gT, hT = Math.max(8, 18 + gT - flat), band = SKY_SUN.hours - give;
   const WH = { band: 24, pills: 26, line: 32 }[c.skyWind], rib = c.skyRain === 'ribbon' ? RIBBON : 0;
   const base = yT + hT + 6 + band, hs = base + 3 - hh, yWind = base + 5 + rib, H = yWind + WH, id = uid();
   const left = (i) => (i ? w1 + cw * (i - 1) : 0), width = (i) => (i ? cw : w1), mid = (i) => left(i) + width(i) / 2;
@@ -2687,7 +2735,7 @@ function hoursSky(c, w, cut = 0) {
   const all = rainSlices(c), veil = (q) => ({ from: q.from, to: q.to, r: q.wet ? Math.max(q.r, 0.1) : 0 });
   const slots = all.filter((q) => q.from < h0 + 3600).map((q) => ({ ...veil(q), to: Math.min(q.to, h0 + 3600) }));
   const steps = all.filter((q) => q.to > h0 + 3600).map((q) => ({ ...veil(q), from: Math.max(q.from, h0 + 3600) }));
-  const common = { t0: h0, top: hh, hs, g, sun: { base, h: band }, bottom: H, past: c.now };
+  const common = { t0: h0, top: hh, hs, g, sun: { base, h: band, moon: SKY_SUN.moon, refs: true, marks: true }, bottom: H, past: c.now };
   // The sign of each hour, in its case (laid over the headers, below); the sky moving, its drops fall to the ground under the
   // arcs, the first case's in its own sky. The rain is drawn slice by slice at the finest step the answer gives (`rainSlices`:
   // the nowcast by 5 minutes, AROME-PI by quarter hour, then the hours; the owner, 2026-12-13: "I can't see the showers by 5
@@ -2834,7 +2882,7 @@ function daysSky(c, w, nMax, cut = 0, rest = 0) {
     }
     flush(b);
   });
-  let svg = skyPaint(c, M, { id, t0: start, pps, wa, top: hh, hs, g, clip, rain: steps, sun: { base, h: band }, bottom: H, under: skyRainUnder(c, c.skyRain === 'columns' ? byThree(shown, start) : shown, xOf, base, band - 6, `${id}u`, 2), fall: falls.s ? `<g mask="url(#${id}fm)">${falls.s}</g>` : '' });
+  let svg = skyPaint(c, M, { id, t0: start, pps, wa, top: hh, hs, g, clip, rain: steps, sun: { base, h: band, refs: true }, bottom: H, under: skyRainUnder(c, c.skyRain === 'columns' ? byThree(shown, start) : shown, xOf, base, band - 6, `${id}u`, 2), fall: falls.s ? `<g mask="url(#${id}fm)">${falls.s}</g>` : '' });
   if (rib) svg += list.map((d, i) => `<rect x="${r1(cw * i + 2)}" y="${r1(base + 6)}" width="${r1(cw - 4)}" height="7" fill="#1B2537"/>`).join('') + `<g clip-path="url(#${id}k)">${rainRibbon(shown, xOf, base + 6, 7)}</g>`;
   const share = list.map((d) => { const light = num(d.sunshine_h) ? daylightHours(c, d.date) : null; return light > 0 ? clamp(d.sunshine_h / light, 0, 1) : null; });
   svg += list.map((d, i) => `<rect x="${r1(cw * i + 2)}" y="0" width="${r1(cw - 4)}" height="${hh - 4}" rx="8" fill="${headGlass(share[i])}"/>`).join('');
@@ -3528,11 +3576,14 @@ function pageHome(c) {
   if (cutH < 0 && sH !== 'classic') cutH = 0;  // only the classic grows into the room left
   let cutD = daysOn ? Math.max(-64, Math.min(sD === 'sky' ? 18 : 52, less - cutH)) : 0;
   if (cutD < 0 && sD !== 'classic') cutD = 0;
-  const rest = Math.max(0, less - cutH - cutD), line = rest > 16; // past the line of the gusts of the days, the band of the sky on one line
+  // What is still missing after the two curves is taken first from the hours' band of the sun, down to the 34 px it had before it
+  // drew the real height of the sun (2026-12-14); then the days leave out the line of the gusts, and so on.
+  const over = Math.max(0, less - cutH - cutD), give = sH === 'sky' && hoursOn ? Math.min(SKY_SUN.hours - SKY_SUN.hoursLeast, over) : 0;
+  const rest = over - give, line = rest > 16; // past the line of the gusts of the days, the band of the sky on one line
   const snug = rest > 52; // past the band of the sky on one line (it gives back 36 to 46 px), tighter still
   const pill = snug && season ? seasonPill(c, 13, 18, true, '4px 12px') : season;
   const H = { clouds: hoursBlock, classic: hoursClassic, sky: hoursSky }[sH] || hoursBlock, D = { clouds: daysBlock, classic: daysClassic, sky: daysSky }[sD] || daysBlock;
-  const hours = hoursOn ? H(c, W, cutH) : '', days = daysOn ? D(c, W, dayCols(W), cutD, rest) : '';
+  const hours = hoursOn ? H(c, W, cutH, give) : '', days = daysOn ? D(c, W, dayCols(W), cutD, rest) : '';
   const band = on('sky_band') ? skyBand(c, W, line ? 'ligne' : c.wide ? 64 : 60) : '';
   if (c.wide) {
     const left = Math.round(W * 0.52), right = W - left - 20;
