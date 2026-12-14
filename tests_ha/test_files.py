@@ -38,7 +38,8 @@ def test_the_manifest() -> None:
     assert manifest["dependencies"] == ["websocket_api"]  # the commands of the dashboard card (ADR 0042)
     # the card is served once they run, and listed as a dashboard resource once the dashboards are set up (ADR 0044); never required
     assert manifest["after_dependencies"] == ["frontend", "http", "lovelace"]
-    assert re.fullmatch(r"\d+\.\d+\.\d+", manifest["version"])
+    # a SemVer version, a test version (pre-release) included: HACS offers 0.13.0-rc.1 only where beta versions are shown
+    assert re.fullmatch(r"\d+\.\d+\.\d+(-(alpha|beta|rc)\.\d+)?", manifest["version"])
     assert manifest["documentation"].startswith("https://github.com/Axellum/vigie-api")
     assert manifest["issue_tracker"] == "https://github.com/Axellum/vigie-api/issues"
 
