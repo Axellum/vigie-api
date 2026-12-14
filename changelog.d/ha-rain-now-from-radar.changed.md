@@ -1,1 +1,0 @@
-- **Home Assistant, the rain of now from the radar**: the weather entity says rainy under a shower the radar measures, the first slot of the "rain in the hour" and "next rain" sensors is the radar's, the rain sensor gives `wet_now` and where it comes from, and the card says "it is raining" from it (ADR 0082).

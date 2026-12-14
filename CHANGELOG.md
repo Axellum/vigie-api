@@ -5,6 +5,154 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.7.0-rc.1] - 2026-12-14
+
+### Added
+
+- **Home Assistant card, a style for the forecasts of the home page**: a choice in the editor (`forecast_style`)
+  between `clouds`, the drawing of the Meridien screen (the default, as before), and `classic`, a tile for each hour and each
+  day with its icon, its temperatures (a bar of the day on the scale of all of them), its rain or snow, its sunshine, its wind
+  and its strong gusts, closer to the first versions of the card.
+- **Home Assistant card, the home page set to taste**: the hours and the days each in their own style (`hours_style`,
+  `days_style`; `forecast_style` still sets both), only the blocks wanted (`home_blocks`: now and its gauges, the course of the
+  sun and the moon, the rain of the next hour, the line of the season, the hours, the days; the strips that stay take the room
+  left; with the home page alone, the card is as high as what it shows), and in the drawn sky the rain in a ribbon or in blue columns (`sky_rain`) and the wind in pills or in a curve
+  (`sky_wind`) instead of the veil and the band. All of them in the visual editor.
+- **Home Assistant card, Mountain page**: a station no longer needs its altitudes typed. Left empty, they are those of its ski
+  area (`GET /v1/ski/areas`): the one chosen in the editor, else the one of its name (a slip of typing allowed: "coterets" is
+  Cauterets), else the one it stands in; the highest end of its lifts is the top, the lowest the base. An altitude typed still
+  wins. The editor lists the areas within 30 km of the position and says what an empty box takes; the page names the area and
+  credits its sources. New command `vigie/card/ski_areas`; `top_m` of `vigie/card/mountain` is now optional.
+- **Home Assistant card, the rain under the clouds of the drawn sky tells its amount**: light, moderate, heavy and very heavy
+  rain each with larger drops, closer together, in the colours of the legend (orange from 16 mm/h, red from 32), the drizzle in
+  fine dots; and, as an option (`sky_animation`, in the visual editor), drops that fall slowly from their row to the ground,
+  under the arcs of the sun and the moon and clear of the temperature curve, and a lightning that lights its cloud in a soft
+  glow every 10 seconds or so (the bolt of a storm is drawn in the clouds), still for who asks the system for less motion.
+- **Home Assistant card, the path of the moon in the drawn sky** (`forecast_style: sky`): as the sun's, from its rise to its
+  set, its top at the transit, filled in silver dots with the moonlight to expect (its lit part, less the clouds, at night
+  only), the disc at the top in its phase and lit on the side seen from the place; from `moon` of the answer. The moon of the band of the sky is now lit on the side seen from the place too (on the
+  left for a waxing moon south of the equator).
+- **Home Assistant card, a third style for the forecasts of the home page**: `forecast_style: sky`, the drawn sky of the
+  Meridien screen in a case for each hour and each day from tomorrow, under a small header coloured by the sunshine (the
+  clouds by level packed at the top, what falls under them, the rain slice by slice at the finest step of the answer (5
+  minutes, then the quarter hours of AROME-PI, then the hour) with the amount of each case under it and a bar of the slices at
+  the foot of the sky, the temperatures on the sky; at its foot, over the wind, the arc
+  of the sun filled with the light forecast and the rain in a veil in shades of blue, orange and red only for very strong rain;
+  under the sky the wind in a band tinted by its force, with its gust; one day less in view than the other styles, their curve
+  with the high and the low of each day), with a wider case for the current hour that gives its details at the finest step of
+  the answer (the temperature to a tenth, the light, its rain by 5 minutes drawn over the minutes that rain, the step of now as
+  the radar measures it, and its amount, the strongest gust of its quarter hours). `clouds` stays the default.
+- **`GET /v1/point`, the wind of each day**: every day of `daily` has `wind_deg` (the direction the wind comes from for most of the day,
+  the mean of the hourly directions weighted by the wind speed) and `gust_max` (its strongest gust), worked out from the 14 days of
+  hours Open-Meteo is already asked for (no variable and no request more, the weight of the call is the same) and, in France and in
+  the overseas territories, from the Météo-France models' hours where they cover the day. A day with fewer than 18 of its 24 hours
+  known has neither. The Home Assistant weather entity gives them in its daily forecast (`wind_bearing`, `wind_gust_speed`), and the
+  card draws the arrow and the gust of the days past the 72 hours.
+- **`GET /v1/gusts-hail/soon`**: Expose optional AROME-PI 15-minute precipitation (`rain_mm`,
+  block mean in mm, with `null` when absent from the gateway run and `[]` for `outside` or
+  `unknown` places) on each place alongside gusts and hail.
+- **Home Assistant card, places picked on the map** ([ADR 0081](docs/decisions/0081-places-kept-from-the-card-map.md)): a
+  double click, a long press or a right click on the Map page shows the weather of that point; it can be kept under a name and
+  an icon (a house in the country, a fishing spot) for every screen of the house (`.storage/vigie.saved_places`, 20 at most).
+  The places kept show as named pins and in the list of the map's "Places" button, and the name of the place in the head of
+  the card becomes a menu that shows the whole card (home, details, warnings, normals) for one of them, through
+  `vigie/card/data_at`, until the place of Home Assistant is chosen again or the card is left alone a minute.
+- **`GET /v1/point`**: Add `code_hourly`, the WMO weather code of each hour over the days of the forecast (14 at most,
+  `compact=false`), from the same hours and sources as `temp_hourly`, to draw the kind of weather (rain, drizzle, snow, fog,
+  thunder) hour by hour. Read from the Open-Meteo hourly part already asked for `rain_hourly`, which already includes
+  `weather_code`: no new request. Beyond about +72 h it has the grain of the sources (3 hours, then 6 hours).
+- **The Moon of `/v1/point`**: with `compact=false`, `moon.passes` gives the passes of the Moon over the place from the day
+  before to 15 days ahead (rise, transit and set, the height at the transit, the lit fraction, whether it grows and the side
+  it is lit from as seen from the place), computed by Vigie with astronomy-engine, without a request.
+- **`GET /v1/point`**: Add `temp_hourly`, the air temperature at the start of each hour over the days of the forecast (14 at
+  most, `compact=false`), from the same hours and sources as `rain_hourly`: one temperature curve over the days, which says
+  when a day is at its warmest and at its coldest. Read from the Open-Meteo hourly part already asked for `rain_hourly`: no
+  new request.
+- **`GET /v1/points` & `GET /v1/point`**: Add optional 3-hour medium-range forecast steps (`medium_hourly`)
+  from `+72 h` to day 7 (`+168 h`) extracted from already-fetched 14-day hourly payloads, gated behind
+  `medium_range=true` on `/v1/points` and `device_type=web&compact=false` on `/v1/point`.
+- **Observability**: add an internal `GET /internal/metrics` Prometheus endpoint exposing zero-PII HTTP, WebSocket, event-loop lag,
+  provider quota/cache/circuit/fallback, scheduler job, and SQLite capacity metrics.
+- **It rains now, measured by the radar** (ADR 0082): `wet_now` of `GET /v1/rain/soon` and of `rain_nowcast` of `GET /v1/point` is read on the latest image of Météo-France's radar (at most 15 minutes old) where the rain of the next minutes is Météo-France's, with `wet_now_source`, `radar_utc`, `radar_mm_h` and `radar_near_mm_h`; `current.weather_code` follows it, the model's code kept in `current.model_weather_code`. PIAF, published a quarter of an hour after its time, missed a shower of 0.5 to 8 mm/h for twenty minutes on 2026-12-13.
+- **Precomputed beach map and ski snow summary endpoints**: added `GET /v1/beaches/map` (compact positional-array
+  catalogue of all bundled beaches with `flag` reserved as `null` until an official surveillance feed exists, `ETag`
+  and `304 Not Modified`) and `GET /v1/ski/snow-summary` (all bundled ski areas paired offline with Météo-France's
+  35 avalanche-bulletin massifs, flat-ground snow depth at `foot_m` and `top_m`, `snowline_m`, `snow_fill_ratio`,
+  and non-blocking cached 24 h / 48 h snowfall from `GET /v1/ski/snowfall`).
+
+### Changed
+
+- **Home Assistant integration 0.13.0-rc.1**: a test version, offered by HACS only where its beta versions are shown. It
+  moves from 0.12.0 with the drawn sky of the home page, the places chosen on the map, the one rule of the rain and the
+  lighter drawing of the card listed here.
+- **Activities overview**: the background scheduler (`run_warm_cycle`) now prewarms the default
+  `GET /v1/activities/overview` cache (`activities_overview.warm_overview`, `demand=False`) and wakes just after
+  each 5-minute coastal-warnings bucket rollover when surf data is already fresh, with isolated error handling so
+  surf and activities warming never block or discard each other and zero extra Open-Meteo calls are triggered when
+  nobody asked for an overview.
+- **Home Assistant card, the hours and the days of the home page less crowded**: an hour to a column (52 px or more,
+  7 hours in view on a phone, by 2 hours before) and a day to a column of 72 px or more (5 days in view on a phone, 7 before),
+  the hour said whole ("21:00"), the day with its date, larger figures and more room between the rows of the clouds, the
+  curve and the rain; each day says its hours of sunshine under its icon ("● 6 h") and its amount of rain under its columns
+  ("2 mm", or "dry") again.
+- **Home Assistant card**: the drawn sky (`forecast_style: sky`) leaves out a gradient stop that lies between two stops of
+  the same paint (a night, a sunny day, the arc of the moon by day, a run of rain of one class): the same pixels with about
+  half its stops, 1,557 fewer of 3,345 on a rainy afternoon at 480 px, so a lighter page to build and lay out.
+- **Home Assistant card**: fitting the home page to the card no longer parses the whole page again. A head cut by a long
+  name or a narrow card is drawn again alone, without the page under it; a page whose last drawing at this width had to be
+  fitted again is measured with its drawings empty (an `<svg>` takes the same room whatever it holds), then laid down whole
+  once. The same pixels.
+- **Home Assistant card**: `vigie-card.js` is written in Latin-1 only, every other character as its `\uXXXX` escape, the
+  same on screen: a browser then keeps its source on one byte a character, 0.68 MB in place of 1.36 MB in each tab that
+  shows the card (memory dump of Chromium).
+- **Home Assistant card**: the days of the home page draw one temperature curve through their hours (`temp_hourly`, 14 days)
+  instead of two curves of the highest and the lowest, as on the Meridien screen: a veil under it, the nights in dark bands behind
+  it, a point and the temperature only at its peaks and dips, at their hour. The days after a hole of more than 3 unknown hours,
+  and every day with an instance that does not give the series, keep their two curves.
+- **Home Assistant card**: the card is drawn once for the answers that come back together (its data, the Place page, the
+  beach, the forecast of the weather entity, the fonts), at the next frame, and no longer for an answer that changes nothing
+  on the page shown (the spots and places of the Map page asked ahead, the first width read by its observer): 4 drawings of
+  the whole card in place of 11 as the demo opens, 2 with the data in place of 6, the same pixels.
+- **Home Assistant, the rain of now from the radar**: the weather entity says rainy under a shower the radar measures, the first slot of the "rain in the hour" and "next rain" sensors is the radar's, the rain sensor gives `wet_now` and where it comes from, and the card says "it is raining" from it (ADR 0082).
+- **Self-hosted Open-Meteo**: share pause state and a per-host concurrency cap (`VIGIE_OPEN_METEO_LOCAL_CONCURRENCY`,
+  default 6) across all Open-Meteo collectors and concurrent `/v1/points` requests, serve recent kept answers even when
+  `VIGIE_OPEN_METEO_PUBLIC_FALLBACK=0`, and report per-variable null gaps (`missing_vars`) in `GET /v1/health`.
+- **Performance**: Reuse thread-local SQLite connections in WAL mode with missing archive/history indexes, replace cached raw beach/ski JSON dicts with compact catalog caches, offload blocking CPU/SQLite operations and JSON serialization off the event loop via `clock.run_blocking` (using `heapq.nsmallest` in CatNat lookup), and snap `GET /v1/point?elevation=` to 50 m steps (`VIGIE_GRID_ELEVATION_M`).
+- **`GET /v1/point`**: Expose explicit hazard source coverage (`hazards_coverage`, `hazards_sources_ok`,
+  `hazards_sources_total`) and return `local_alert_level` as `null` when no hazard source answered and
+  neither marine nor air quality warned, instead of defaulting to `GREEN`.
+
+### Fixed
+
+- **Home Assistant card, the quarter hours of AROME-PI 15 minutes too late**: a step of `short_term` ends at its
+  `time_utc` (the end of its 15 minutes, as the API documents it); the card read it as its start, so the next rain, its amount
+  and its end, the columns of the hours, the quarter hours of the Details page and the gust of the current hour came 15
+  minutes late. The rain is now said from the end of the dry hour of the nowcast when AROME-PI starts it within that hour.
+- **Home Assistant card, Mountain page**: the weather of a station whose altitude is not a multiple of the instance's grid (50 m by
+  default) is drawn again. Since the instance snaps the altitude asked (2 420 m is read at 2 400 m), the integration took its answer
+  for one of an instance older than `elevation` and drew no weather; the altitudes of a ski area made it the usual case.
+- **Home Assistant card, the drawn sky said rain in three ways**: the bar of the slices marked a quarter hour of AROME-PI
+  that it calls dry (0.01 mm), while the veil of the rain left out the light rain that the drops and the rain tile count. One
+  rule now, the tile's: a quarter hour rains when it names a precipitation or brings 0.05 mm at least, and the drops, the bar,
+  the veil and the amount of each hour all follow it, as do the bars of the rain tile (lit before for any amount, dark for a
+  drizzle without one) and the quarter hours of the Details page.
+- **Home Assistant card, the rain tile lit the quarter hours that the radar sees dry**: after a dry hour of the nowcast, the
+  bars of "Rain at" still lit the quarter hours of AROME-PI that end within that hour, while its head and the hours skip them.
+  They stay dark now.
+- **Point weather**: every hour of `hourly`, `medium_hourly`, `rain_hourly` and `/v1/points` is now the hour that starts at its time,
+  as the schema said: the precipitation, its probability, the gust, the UV index, the radiation and the weather code, which Open-Meteo and
+  AROME-OM give for the hour that ends at their time, were one hour late (a shower showed an hour after it falls). The instant values do
+  not move; the last hour of an answer has none of these amounts (`null`) (ADR 0080).
+- **Météo-France sources**: a new connection to the Météo-France portal (`public-api.meteofrance.fr`) that is turned away, or not open
+  after 3 s, is now tried twice more before the read fails. The portal turned away up to a third of the new connections from the server
+  of this API at times (measured on 2026-12-10), which failed vigilance, overseas vigilance, lightning and observation reads one by one
+  and opened their circuits. Applies to every collector that calls the portal directly; the gateway collectors keep their own policy.
+- **Dependencies**: cap `opentelemetry-api` below `1.46.0` so FastAPI's telemetry middleware does not fail with `TypeError` on every request.
+- **`GET /v1/point`**: `temp_hourly` no longer jumps where one forecast gives way to another. Where Open-Meteo takes over from
+  the Météo-France models (+72 h), and where Open-Meteo goes from a run of ECMWF IFS to an older one (the runs of 06 and 18 UTC
+  stop at +144 h: Paris went from 6.5 to 9.9 °C in one hour on 2026-12-16), the step between the two is spread over the six
+  hours after the seam; the new `seams_utc` lists those hours, whose values are Vigie's.
+
 ## [1.6.0] - 2026-12-01
 
 ### Added

@@ -1,1 +1,0 @@
-- **Dependencies**: cap `opentelemetry-api` below `1.46.0` so FastAPI's telemetry middleware does not fail with `TypeError` on every request.
