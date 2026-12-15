@@ -190,10 +190,11 @@ def beach_answer(
     activities: Any,
     water: Any,
     bathing: Any,
+    seabed: Any,
     now_utc: int,
 ) -> dict[str, Any]:
-    """`async_beach` of `weather_data.py`, after its reads: the forecast, the verdicts, the water and the bathing site of the
-    spot, trimmed by its helpers to what the Sea page draws."""
+    """`async_beach` of `weather_data.py`, after its reads: the forecast, the verdicts, the water, the bathing site, the sea
+    floor and the air of the spot, trimmed by its helpers to what the Sea, Surf and Beach pages draw."""
     spot = forecast.get("spot") if isinstance(forecast, dict) and isinstance(forecast.get("spot"), dict) else {}
     trimmed = weather_data.beach_forecast(forecast, now_utc)
     return {
@@ -202,6 +203,9 @@ def beach_answer(
         "activities": weather_data.beach_activities(activities, now_utc),
         "water": weather_data.beach_water(water),
         "bathing": weather_data.bathing_site(bathing, spot),
+        "outlook": weather_data.beach_outlook(forecast, now_utc),
+        "weather": weather_data.beach_weather(water, now_utc),
+        "seabed": weather_data.beach_seabed(seabed),
     }
 
 
@@ -299,8 +303,9 @@ async def record(base: str, place: dict[str, Any], place_base: str | None = None
                 water = await optional(read_point(b_lat, b_lon))
                 bathing = await optional(client.bathing_sites(b_lat, b_lon, const.BATHING_ASK_KM))
             beach_verdicts = await optional(client.activities(spot_id))
+            seabed = await optional(client.surf_seabed(spot_id))
             # Trimmed at the time of the place's read, the card's clock in the demo.
-            beaches.append(beach_answer(weather_data, near, forecast, beach_verdicts, water, bathing, read_utc))
+            beaches.append(beach_answer(weather_data, near, forecast, beach_verdicts, water, bathing, seabed, read_utc))
         mountain = []
         for station in place.get("stations", []):
             s_lat, s_lon = station["latitude"], station["longitude"]
