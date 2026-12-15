@@ -315,6 +315,12 @@ CREDITS: dict[str, Credit] = {
             "provider",
         ),
         Credit(
+            "shom_ign_litto3d",
+            "Shom - IGN (Litto3D Nouvelle-Aquitaine 2020-2022)",
+            "Shom - IGN, 2025. https://doi.org/10.17183/LITTO3D_NAQ_2020_2022 (not for navigation)",
+            "provider",
+        ),
+        Credit(
             "osm_places",
             "OpenStreetMap (places of the coast)",
             "Places and localities: © OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright); chosen, merged "

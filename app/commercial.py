@@ -977,6 +977,18 @@ COMMERCIAL_USE: dict[str, CommercialUse] = {
             "2026-11-15",
         ),
         CommercialUse(
+            "shom_ign_litto3d",
+            "allowed",
+            "Licence Ouverte 2.0 d'avril 2017 (read in the ISO 19115 CSW metadata of the archives of Litto3D Nouvelle-Aquitaine "
+            "2020-2022): any free reuse citing `Shom - IGN, 2025. https://doi.org/10.17183/LITTO3D_NAQ_2020_2022`; not for "
+            "navigation.",
+            (
+                "https://services.data.shom.fr/geonetwork/INSPIRE?service=CSW&version=2.0.2&request=GetRecordById&elementSetName=full&Id=BATHYMETRIE_LITTO3D_NAQ_2020_2022_PREPAQUET_0365_6560.xml",
+                "https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
+            ),
+            "2026-12-14",
+        ),
+        CommercialUse(
             "osm_places",
             "allowed",
             "ODbL 1.0: any use, with the credit, and a database made from it is shared under the ODbL too (the place file is).",
