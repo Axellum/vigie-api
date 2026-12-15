@@ -39,6 +39,7 @@ from app.models.sargassum import SargassumGasesResponse
 from app.models.schemas import PointResponse, PointsResponse, SeverityLevel
 from app.models.sea_buoys import SeaBuoys
 from app.models.sea_places import PlaceList
+from app.models.seabed import SpotSeabed
 from app.models.sky import EclipseDetail, EclipseList
 from app.models.snow import SnowDepthResponse
 from app.models.soil_moisture import SoilMoistureResponse
@@ -64,6 +65,7 @@ WEATHER_MODELS: dict[str, type[BaseModel]] = {
     "stationwind_": StationWindMap,
     "spots_": SurfSpots,
     "surfspot_": SurfForecast,
+    "seabed_": SpotSeabed,
     "seaplaces_": PlaceList,
     "activities_": ActivitiesForecast,
     "forestfire_": ForestFireResponse,

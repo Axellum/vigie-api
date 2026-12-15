@@ -47,6 +47,7 @@ Endpoints:
 - ``GET    /v1/sky/eclipses/{date}.geojson``: its path, central line and bands of the share of the Sun hidden (RFC 7946).
 - ``GET    /v1/surf/spots``        : The surf spots of the French Atlantic and Channel coasts (OpenStreetMap, ODbL).
 - ``GET    /v1/surf/spots/{id}``   : The hourly surf forecast of a spot (MFWAM swell, wind, tide) with a rating of ours, explained.
+- ``GET    /v1/surf/spots/{id}/seabed`` : The sea floor under a spot, five profiles read once in Litto3D (Nouvelle-Aquitaine only, ADR 0083 and 0084).
 - ``GET    /v1/surf/buoys``        : The nearest CANDHIS wave buoy of each surf spot and its distance (the list only).
 - ``GET    /v1/surf/spots/{id}/buoy`` : The latest record (height, period, direction, sea temperature) of the nearest buoy of a spot that has a current one.
 - ``GET    /v1/surf/stations``     : The nearest Météo-France coastal weather station of each surf spot and its distance (the list only).
@@ -221,6 +222,7 @@ from app.models.schemas import (
 from app.models.sea_buoys import SeaBuoys
 from app.models.sea_level import SeaLevelMap
 from app.models.sea_places import PlaceAnswer, PlaceList, PlaceType
+from app.models.seabed import SpotSeabed
 from app.models.ski_snow_summary import SkiSnowSummaryResponse
 from app.models.ski_snowfall import SkiSnowfallResponse
 from app.models.sky import AuroraOvalCollection, AuroraResponse, EclipseDetail, EclipseList, EclipseMapCollection
@@ -260,6 +262,7 @@ from app.services import (
     sea_buoys,
     sea_level,
     sea_places,
+    seabed,
     ski_snow_summary,
     ski_snowfall,
     station_wind,
@@ -1678,6 +1681,30 @@ async def get_spot_buoy(
     except surf.UnknownSpot:
         raise HTTPException(status_code=404, detail=f"no surf spot {spot_id!r}") from None
     response.headers["Cache-Control"] = SURF_CACHE
+    return answer
+
+
+@app.get(
+    "/v1/surf/spots/{spot_id}/seabed",
+    response_model=SpotSeabed,
+    tags=["Sea"],
+    responses={404: {"description": "No spot has this id (`GET /v1/surf/spots` lists them)."}},
+    description=(
+        "The sea floor under a surf spot: five profiles perpendicular to its facing, from 100 m inland to 500 m seaward, a value every "
+        "5 m (`profiles`, heights in decimetres in the IGN69 system, `null` where the survey has no data, never filled in), and what "
+        "Vigie works out from them (`derived`: where the shoreline is, the slope of the upper beach, where the water is 5 m deep, a bar "
+        "of sand when one is found). Read once in Litto3D Nouvelle-Aquitaine 2020-2022 (Shom - IGN, Licence Ouverte 2.0): a photograph "
+        "of those years, not of today, since a bar moves in days after a storm; `status` is `not_surveyed` for a spot outside that "
+        "region. **Not for navigation.**"
+    ),
+)
+async def get_spot_seabed(response: Response, spot_id: str) -> SpotSeabed:
+    """The sea floor under a surf spot."""
+    try:
+        answer = seabed.for_spot(spot_id)
+    except surf.UnknownSpot:
+        raise HTTPException(status_code=404, detail=f"no surf spot {spot_id!r}") from None
+    response.headers["Cache-Control"] = "public, max-age=86400"
     return answer
 
 
