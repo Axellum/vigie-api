@@ -48,7 +48,10 @@ from .const import (
     BATHING_NEAR_KM,
     BATHING_REFRESH,
     BEACH_HOURS,
+    BEACH_OUTLOOK_HOURS,
     BEACH_REFRESH,
+    BEACH_WEATHER_DAYS,
+    BEACH_WEATHER_HOURS,
     CLIMATE_RECENT_KEEP,
     CLIMATE_RECENT_REFRESH,
     DOMAIN,
@@ -80,6 +83,7 @@ from .const import (
     RISKS_REFRESH,
     SARGASSUM_GASES_KEEP,
     SARGASSUM_GASES_REFRESH,
+    SEABED_REFRESH,
     SKI_AREA_NEAR_KM,
     SKI_AREAS_KM,
     SKI_AREAS_LIMIT,
@@ -764,7 +768,7 @@ def _height(area: dict[str, Any] | None, key: str) -> int | None:
 # --------------------------------------------------------------------------------------------------------------- beaches
 # What the Sea page draws of a beach. The spot: its place, its facing and bottom (the coast of the baïnes), its lifeguards.
 _SPOT_KEEP = ("id", "name", "place", "lat", "lon", "facing_deg", "bottom", "beach_surface", "lifeguarded")
-_SEA_HOUR_KEEP = ("time_utc", "daylight", "waves", "swell", "secondary_swell", "wind_wave_height_m", "wind", "tide")
+_SEA_HOUR_KEEP = ("time_utc", "daylight", "waves", "swell", "secondary_swell", "wind_wave_height_m", "wind", "tide", "swell_power_kw_m", "swell_angle_deg")
 _FORECAST_KEEP = ("generated_utc", "swell_model", "stale", "attribution")
 _ACTIVITY_KEEP = ("id", "available", "verdict", "reason", "best_slot")
 _ACTIVITY_HOUR_KEEP = ("time_utc", "daylight", "verdict", "reason")
@@ -796,6 +800,37 @@ def beach_forecast(answer: Any, now_utc: int) -> dict[str, Any] | None:
             if isinstance(hour, dict) and _in_window(hour.get("time_utc"), now_utc)
         ],
     }
+
+
+def beach_outlook(answer: Any, now_utc: int) -> list[dict[str, Any]] | None:
+    """What the Surf page draws of the next ``BEACH_OUTLOOK_HOURS`` hours of an answer of ``/v1/surf/spots/{spot}``, one short
+    entry per hour: the sea, the primary swell, the wind and how it blows to the shore, the tide and the rating of ours (points
+    out of what could be scored). ``None`` when it is not an answer of that route."""
+    if not isinstance(answer, dict) or not isinstance(answer.get("hours"), list):
+        return None
+    out: list[dict[str, Any]] = []
+    for hour in answer["hours"]:
+        t = hour.get("time_utc") if isinstance(hour, dict) else None
+        if not isinstance(t, int | float) or not now_utc - 3600 <= t <= now_utc + BEACH_OUTLOOK_HOURS * 3600:
+            continue
+        waves, swell, wind, tide, rating = (hour.get(k) if isinstance(hour.get(k), dict) else {} for k in ("waves", "swell", "wind", "tide", "rating"))
+        out.append({
+            "time_utc": t,
+            "daylight": hour.get("daylight"),
+            "waves_m": waves.get("height_m"),
+            "swell_m": swell.get("height_m"),
+            "swell_s": swell.get("period_s"),
+            "swell_deg": swell.get("from_deg"),
+            "swell_kw_m": hour.get("swell_power_kw_m"),
+            "wind_kmh": wind.get("speed_kmh"),
+            "gust_kmh": wind.get("gust_kmh"),
+            "wind_deg": wind.get("from_deg"),
+            "wind_rel": wind.get("relative"),
+            "tide_m": tide.get("height_m"),
+            "points": rating.get("points"),
+            "out_of": rating.get("out_of"),
+        })
+    return out
 
 
 def beach_activities(answer: Any, now_utc: int) -> dict[str, Any] | None:
@@ -838,6 +873,44 @@ def beach_water(answer: Any) -> dict[str, Any] | None:
     ocean model at its cell (not a measure at the beach); ``None`` without the sea."""
     marine = answer.get("marine") if isinstance(answer, dict) else None
     return (_pick(marine, _WATER_KEEP) or None) if isinstance(marine, dict) else None
+
+
+_WX_CURRENT_KEEP = ("temp_c", "feels_like_c", "humidity_pct", "weather_code", "wind_kmh", "wind_deg", "gust_kmh", "uv_index", "rain_1h_mm")
+_WX_HOUR_KEEP = (
+    "time_utc", "temp_c", "precipitation_mm", "precipitation_probability_pct", "weather_code", "is_day", "wind_kmh", "wind_deg",
+    "wind_gust_kmh", "uv_index",
+)
+_WX_DAY_KEEP = ("date", "code", "tmin", "tmax", "rain_mm", "rain_probability_pct", "wind_max", "wind_deg", "gust_max", "uv_max", "sunshine_h")
+
+
+def beach_weather(answer: Any, now_utc: int) -> dict[str, Any] | None:
+    """The air of an answer of ``/v1/point`` asked at the beach (the same answer as its water): now, the next
+    ``BEACH_WEATHER_HOURS`` hours and the next ``BEACH_WEATHER_DAYS`` days, for the Beach page; ``None`` when it is not one."""
+    if not isinstance(answer, dict) or not isinstance(answer.get("current"), dict):
+        return None
+    hours = answer.get("hourly") if isinstance(answer.get("hourly"), list) else []
+    days = answer.get("daily") if isinstance(answer.get("daily"), list) else []
+    return {
+        **_pick(answer, ("utc_offset_s", "server_utc", "weather_attribution")),
+        "current": _pick(answer["current"], _WX_CURRENT_KEEP),
+        "hourly": [
+            _pick(hour, _WX_HOUR_KEEP)
+            for hour in hours
+            if isinstance(hour, dict) and isinstance(hour.get("time_utc"), int | float) and now_utc - 3600 <= hour["time_utc"] <= now_utc + BEACH_WEATHER_HOURS * 3600
+        ],
+        "daily": [_pick(day, _WX_DAY_KEEP) for day in days[:BEACH_WEATHER_DAYS] if isinstance(day, dict)],
+    }
+
+
+_SEABED_KEEP = ("survey", "vertical_reference", "profile", "profiles", "derived", "attribution")
+
+
+def beach_seabed(answer: Any) -> dict[str, Any] | None:
+    """The sea floor of an answer of ``/v1/surf/spots/{spot}/seabed``; ``None`` for a spot outside the survey, an instance
+    older than the route, or an answer that is not one (nothing is drawn from a floor nobody measured)."""
+    if not isinstance(answer, dict) or answer.get("status") != "ok" or not isinstance(answer.get("profiles"), list):
+        return None
+    return _pick(answer, _SEABED_KEEP)
 
 
 def bearing_deg(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
@@ -934,6 +1007,7 @@ class _Beach:
         self.forecast = _Slow(BEACH_REFRESH)
         self.water = _Slow(BEACH_REFRESH)
         self.bathing = _Slow(BATHING_REFRESH)
+        self.seabed = _Slow(SEABED_REFRESH)
         self.lock = asyncio.Lock()  # two screens asking at once: one read
 
 
@@ -1215,13 +1289,15 @@ class VigieWeatherCoordinator(DataUpdateCoordinator[WeatherData]):
             spot = forecast.get("spot") if isinstance(forecast, dict) and isinstance(forecast.get("spot"), dict) else {}
             lat, lon = _number(spot.get("lat")), _number(spot.get("lon"))
             if lat is not None and lon is not None:
-                water, bathing, activities = await asyncio.gather(
+                water, bathing, activities, seabed = await asyncio.gather(
                     beach.water.get(lambda: self.client.point(lat, lon)),
                     beach.bathing.get(lambda: self.client.bathing_sites(lat, lon, BATHING_ASK_KM)),
                     self.async_activities(spot_id),
+                    beach.seabed.get(lambda: self.client.surf_seabed(spot_id)),
                 )
             else:
-                water, bathing, activities = None, None, await self.async_activities(spot_id)
+                water, bathing = None, None
+                activities, seabed = await asyncio.gather(self.async_activities(spot_id), beach.seabed.get(lambda: self.client.surf_seabed(spot_id)))
         now = int(time.time())
         trimmed = beach_forecast(forecast, now)
         return {
@@ -1230,6 +1306,9 @@ class VigieWeatherCoordinator(DataUpdateCoordinator[WeatherData]):
             "activities": beach_activities(activities, now),
             "water": beach_water(water),
             "bathing": bathing_site(bathing, spot),
+            "outlook": beach_outlook(forecast, now),
+            "weather": beach_weather(water, now),
+            "seabed": beach_seabed(seabed),
         }
 
     async def async_map(self) -> dict[str, Any]:

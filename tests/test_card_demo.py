@@ -16,6 +16,8 @@ from typing import Any
 
 import pytest
 
+from app.collectors.grid import snap_elevation_m
+
 ROOT = Path(__file__).resolve().parents[1]
 DEMO = ROOT / "demo"
 WEBSOCKET = ROOT / "custom_components" / "vigie" / "websocket.py"
@@ -129,11 +131,11 @@ def test_each_station_has_its_answer_with_the_shape_the_integration_gives_the_mo
                 f"vigie/card/mountain changed ({sorted(expected ^ set(answer))}): update mountain_station in "
                 "tools/record_card_demo.py, then record again"
             )
-            # Read at the altitudes asked: the top and the base are not the same weather.
+            # Read at the altitudes asked, each snapped to the instance's grid of altitudes: the top and the base are not the same weather.
             assert answer["elevation_ignored"] is False
-            assert answer["top"]["coordinates"]["elevation_m"] == station["top_m"]
+            assert answer["top"]["coordinates"]["elevation_m"] == snap_elevation_m(station["top_m"])
             if station.get("base_m") is not None:
-                assert answer["base"]["coordinates"]["elevation_m"] == station["base_m"]
+                assert answer["base"]["coordinates"]["elevation_m"] == snap_elevation_m(station["base_m"])
     assert stations_seen, "no place has a station: the Mountain page is not in the demo"
 
 
