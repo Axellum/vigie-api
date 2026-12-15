@@ -2424,16 +2424,18 @@ const moonShape = (p, t) => {
 // the sine of its height is the one of the transit times (cos H - cos H0) / (1 - cos H0), H its hour angle, which turns 14.49 degrees
 // an hour, H0 its value at the rise and at the set (half the time from one to the other): the height of a body of a fixed
 // declination, to 0.75 degree of astronomy-engine's on four passes of Lorient (24/12, 30/06, 10/12, 03/09). A pass of an answer
-// without `altitude_deg` keeps the old picture (two half parabolas, four fifths of the band). Over the band it is held at the top.
+// without `altitude_deg` keeps the old picture (two half parabolas, four fifths of the band). It is not held at the top of the band:
+// the moon goes up to 28.6 degrees from the equator against the sun's 23.44, so a high moon (a full moon in winter) goes a tenth
+// over the band, and its disc stays on its arc (held in the band, it sat under the arc's top: asked by the owner, 2026-12-15).
 const MOON_TURN = (14.49 * Math.PI) / 180 / 3600; // radians a second
 function moonHeight(M, p, t) {
   if (t <= p.rise || t >= p.set) return 0;
   const up = t < p.top, half = up ? p.top - p.rise : p.set - p.top, k = (up ? p.top - t : t - p.top) / half;
   if (p.alt === null) return moonShape(p, t) * 0.8;
   const h0 = Math.min(Math.PI * 0.999, MOON_TURN * half), den = 1 - Math.cos(h0);
-  if (den < 1e-3) return moonShape(p, t) * Math.min(1, p.alt / M.ref);
+  if (den < 1e-3) return moonShape(p, t) * (p.alt / M.ref);
   const u = (Math.cos(h0 * k) - Math.cos(h0)) / den;
-  return clamp((Math.asin(clamp(Math.sin(rad(p.alt)) * u, 0, 1)) * 180) / Math.PI / M.ref, 0, 1);
+  return clamp((Math.asin(clamp(Math.sin(rad(p.alt)) * u, 0, 1)) * 180) / Math.PI / M.ref, 0, 1.2);
 }
 // The disc in its phase: the lit part turned to `psi` (degrees clockwise from the top), the rest dark; a halo as bright as `glow`.
 function moonFace(cx, cy, r, p, glow, gid) {
@@ -2470,8 +2472,8 @@ function moonPaint(c, M, o, v) {
     for (const e of [p.rise, p.set]) dots += `<circle cx="${r1(xOf(e))}" cy="${r1(base)}" r="2.4" fill="${MOON.lit}" stroke="${SKY.halo}" stroke-width="1"/>`;
     const xt = xOf(p.top);
     if (xt >= x0 - 0.5 && xt <= x0 + wa + 0.5) {
-      // The disc at the top of its arc, kept inside the band (a high moon's top is then a disc's radius under its arc's).
-      const yd = base - Math.min(moonHeight(M, p, p.top) * Hm, Hm - rD);
+      // The disc on the top of its arc, whatever its height (over the band for a moon higher than the sun's highest day).
+      const yd = base - moonHeight(M, p, p.top) * Hm;
       discs += moonFace(xt, yd, rD, p, seen(p, p.top), `${id}mg`);
       // Its height at the transit in degrees, beside the disc, where the hours write the sun's (`o.sun.marks`).
       if (o.sun.marks && p.alt !== null) discs += `<text x="${r1(xt + rD + 3)}" y="${r1(yd + 3.2 * u)}" font-size="${r1(9 * u)}" font-weight="700" fill="${MOON.line}" fill-opacity=".95">${Math.round(p.alt)}\u00b0</text>`;

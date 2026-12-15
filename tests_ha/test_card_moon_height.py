@@ -49,10 +49,12 @@ def test_the_height_between_the_rise_and_the_transit_is_the_moons_within_a_degre
     assert all(abs(got - want) <= 1.0 for got, want in zip(heights(pass_), truth, strict=True)), (heights(pass_), truth)
 
 
-def test_a_moon_higher_than_the_sun_ever_goes_is_held_at_the_top_of_the_band() -> None:
+def test_a_moon_higher_than_the_suns_highest_day_is_not_flattened() -> None:
+    """A full moon of December goes to 69.3 degrees at Lorient, the sun's highest day to 65.7: the arc goes on over the band's top
+    (it was held there, a flat top, with its disc under it: asked by the owner, 2026-12-15, "the moon is lower and lower than its parabola")."""
     got = heights(DEC_24[0])
-    assert max(got) == pytest.approx(SCALE, abs=0.01)  # 69.3 degrees at the transit, the scale stops at 65.69
-    assert all(abs(g - min(w, SCALE)) <= 1.0 for g, w in zip(got, DEC_24[1], strict=True)), got
+    assert max(got) == pytest.approx(69.3, abs=0.1)
+    assert all(abs(g - w) <= 1.0 for g, w in zip(got, DEC_24[1], strict=True)), got
 
 
 def arc_tops(block: str) -> list[float]:
@@ -80,16 +82,20 @@ def test_the_hours_write_the_height_of_each_moon_at_its_transit_and_the_days_do_
     assert "#A3B6FF\" fill-opacity=\".95\"" not in days
 
 
-def test_the_disc_stays_inside_the_band_of_the_sun() -> None:
-    """A moon as high as the sun's highest day would put its disc over the band, where the curve of the temperatures is."""
-    high = {**PASSES[2], "altitude_deg": 69.3, "illuminated": 1.0}  # the pass of the 12th, raised to a full moon's height in December
+@pytest.mark.parametrize("height", [14.4, 40.0, 58.0, 69.3])
+def test_the_disc_sits_on_the_top_of_its_arc_at_every_height(height: float) -> None:
+    """Its centre is on the arc where the moon crosses the meridian, from a low moon to one above the sun's highest day (a disc
+    held in the band sat a radius under the top of its arc, more and more as the moon rose through the month)."""
+    high = {**PASSES[2], "altitude_deg": height, "illuminated": 1.0}
     page = home(with_moon([high]), width=WIDE)
     for key, band in (("h", HOURS_BAND), ("d", DAYS_BAND)):
         block = strip(page, key)
         base = ground(block)
+        arc = re.findall(r'<path class="sk-moon" d="([^"]+)"', block)
         centres = [float(y) for y in re.findall(r'<circle cx="[\d.]+" cy="([\d.]+)" r="[\d.]+" fill="#202A44"', block)]
-        assert centres, key
-        assert all(base - y <= band + 0.01 for y in centres), (key, centres)
+        assert len(arc) == 1 and len(centres) == 1, key
+        assert abs(base - rise_of(arc[0]) - height / SCALE * band) <= 1.0, key  # the arc reaches its height, even over the band
+        assert abs(centres[0] - rise_of(arc[0])) <= 0.6, (key, centres, rise_of(arc[0]))
 
 
 def test_a_pass_without_its_height_keeps_the_old_picture_four_fifths_of_the_band() -> None:

@@ -536,7 +536,7 @@ highest day, golden, and the lowest, blue; in the hours the band is taller, and 
 is graduated at 30 and 60 degrees), filled with the light forecast (only where the
 answer gives it), and the rain in a veil under the line of the arc, as high as it falls hard (the same logarithmic steps as the
 columns of the other styles), in shades of blue up to 16 mm/h, then orange, and red from 32 mm/h. Beside it, the path of the
-moon from its rise to its set at its real height, on the same scale as the sun's (the API gives its height at the transit, `altitude_deg`; the card works out the rest from the rise, the transit and the set, to within a degree; a moon higher than the sun ever goes is held at the top of the band; in the hours its height in degrees is written beside its disc), its top at the transit, filled in silver dots with the moonlight to expect (its lit
+moon from its rise to its set at its real height, on the same scale as the sun's (the API gives its height at the transit, `altitude_deg`; the card works out the rest from the rise, the transit and the set, to within a degree; a moon higher than the sun's highest day goes a little over the band, its disc always on its arc; in the hours its height in degrees is written beside its disc), its top at the transit, filled in silver dots with the moonlight to expect (its lit
 part, less the middle and low clouds, at night only), the disc at the top in its phase and lit on the side seen from the place,
 from the passes the instance computes (`moon` of the answer: an instance that does not give them draws no moon); the times of the
 sun and the moon are not written over the hours, a point at the foot of the arc of the sun marks its rise and its set. Under the sky, the wind is a
