@@ -2186,8 +2186,9 @@ const SKY_HOURS = { centre: [7, 16, 27], thick: [9, 12, 16], signs: [37, 48], st
 const SKY_DAYS = { centre: [8, 19, 32], thick: [11, 15, 20], signs: [44, 57], stars: 1, smooth: 3, line: 2.4, u: 0.9 };
 // The height of the arc of the sun at noon, px (2026-12-13, "the bubbles of sunshine a little larger, more legible": 26 and 24 before).
 // The band of the sun at the foot of a case, in px (asked on 2026-12-14: the arc is the real height of the sun, so the hours'
-// band is taller to read it, down to the 34 px it had (`hoursLeast`) when the page is too tall; the moon's arc keeps its 34 px, `moon`).
-const SKY_SUN = { hours: 62, hoursLeast: 34, days: 36, moon: 34 };
+// band is taller to read it, down to the 34 px it had (`hoursLeast`) when the page is too tall; the moon's arc, a measure too since
+// 2026-12-15, is on the same band).
+const SKY_SUN = { hours: 62, hoursLeast: 34, days: 36 };
 // The two heights of reference drawn dotted behind the arc: the sun of the highest day of the year here (golden) and of the
 // lowest (blue), on the same clock, so that a day reads between its two seasons.
 const SKY_SUN_REF = { high: '#FFD27A', low: '#8FB4FF' };
@@ -2449,13 +2450,29 @@ function moonPasses(c) {
   if (!Array.isArray(list)) return [];
   return list
     .filter((p) => num(p?.rise_utc) && num(p.transit_utc) && num(p.set_utc) && num(p.illuminated) && p.rise_utc < p.transit_utc && p.transit_utc < p.set_utc)
-    .map((p) => ({ rise: p.rise_utc, top: p.transit_utc, set: p.set_utc, lit: clamp(p.illuminated, 0, 1), psi: num(p.bright_limb_deg) ? p.bright_limb_deg : p.waxing ? 90 : 270 }));
+    .map((p) => ({ rise: p.rise_utc, top: p.transit_utc, set: p.set_utc, alt: num(p.altitude_deg) && p.altitude_deg > 0 ? Math.min(90, p.altitude_deg) : null, lit: clamp(p.illuminated, 0, 1), psi: num(p.bright_limb_deg) ? p.bright_limb_deg : p.waxing ? 90 : 270 }));
 }
 const moonShape = (p, t) => {
   if (t <= p.rise || t >= p.set) return 0;
   const k = t < p.top ? (p.top - t) / (p.top - p.rise) : (t - p.top) / (p.set - p.top);
   return 1 - k * k;
 };
+// The real height of the moon, 0 to 1 of the highest the sun goes here in the year (`M.ref`, the same scale as the sun's arc, so that
+// the two are read against each other), 0 at its rise and its set. The API gives its height at the transit (`altitude_deg`); between,
+// the sine of its height is the one of the transit times (cos H - cos H0) / (1 - cos H0), H its hour angle, which turns 14.49 degrees
+// an hour, H0 its value at the rise and at the set (half the time from one to the other): the height of a body of a fixed
+// declination, to 0.75 degree of astronomy-engine's on four passes of Lorient (24/12, 30/06, 10/12, 03/09). A pass of an answer
+// without `altitude_deg` keeps the old picture (two half parabolas, four fifths of the band). Over the band it is held at the top.
+const MOON_TURN = (14.49 * Math.PI) / 180 / 3600; // radians a second
+function moonHeight(M, p, t) {
+  if (t <= p.rise || t >= p.set) return 0;
+  const up = t < p.top, half = up ? p.top - p.rise : p.set - p.top, k = (up ? p.top - t : t - p.top) / half;
+  if (p.alt === null) return moonShape(p, t) * 0.8;
+  const h0 = Math.min(Math.PI * 0.999, MOON_TURN * half), den = 1 - Math.cos(h0);
+  if (den < 1e-3) return moonShape(p, t) * Math.min(1, p.alt / M.ref);
+  const u = (Math.cos(h0 * k) - Math.cos(h0)) / den;
+  return clamp((Math.asin(clamp(Math.sin(rad(p.alt)) * u, 0, 1)) * 180) / Math.PI / M.ref, 0, 1);
+}
 // The disc in its phase: the lit part turned to `psi` (degrees clockwise from the top), the rest dark; a halo as bright as `glow`.
 function moonFace(cx, cy, r, p, glow, gid) {
   const k = 1 - 2 * p.lit, rx = Math.abs(k) * r;
@@ -2470,7 +2487,7 @@ function moonFace(cx, cy, r, p, glow, gid) {
 function moonPaint(c, M, o, v) {
   const passes = moonPasses(c).filter((p) => v.xOf(p.set) >= v.X1 && v.xOf(p.rise) <= v.X2);
   if (!passes.length) return { defs: '', arcs: '', dots: '', discs: '' };
-  const { xOf, x0, pps, wa, u, id, hourPx } = v, base = o.sun.base, Hm = (o.sun.moon || o.sun.h) * 0.8, rD = hourPx > 10 ? 7 : 5.5, step = clamp(4 / pps, 300, 1800);
+  const { xOf, x0, pps, wa, u, id, hourPx } = v, base = o.sun.base, Hm = o.sun.h, rD = hourPx > 10 ? 7 : 5.5, step = clamp(4 / pps, 300, 1800);
   const cover = (t) => { const e = M.at(t); return M.hours[e.i0].cover + (M.hours[e.i1].cover - M.hours[e.i0].cover) * e.f; };
   const seen = (p, t) => p.lit * (1 - 0.95 * cover(t)) * (1 - M.dawn(t));
   let defs = `<radialGradient id="${id}mg"><stop offset="0" stop-color="${MOON.glow}" stop-opacity=".75"/><stop offset=".45" stop-color="${MOON.glow}" stop-opacity=".22"/><stop offset="1" stop-color="${MOON.glow}" stop-opacity="0"/></radialGradient>` +
@@ -2482,15 +2499,21 @@ function moonPaint(c, M, o, v) {
     ts.push(p.top, p.set);
     ts.sort((a, b) => a - b);
     const at = (t) => r1(clamp((t - p.rise) / (p.set - p.rise), 0, 1) * 100);
-    const fill = smooth(ts.map((t) => ({ x: xOf(t), y: base - moonShape(p, t) * Hm * seen(p, t) })));
+    const fill = smooth(ts.map((t) => ({ x: xOf(t), y: base - moonHeight(M, p, t) * Hm * seen(p, t) })));
     arcs += `<path d="M${r1(xOf(p.rise))} ${r1(base)} ${fill.replace(/^M/, 'L')} L${r1(xOf(p.set))} ${r1(base)}Z" fill="url(#${id}mp)" opacity=".9"/>`;
     // The arc brighter where the moon is seen, fainter under the clouds and by day.
     defs += `<linearGradient id="${id}mb${j}" gradientUnits="userSpaceOnUse" x1="${r1(xOf(p.rise))}" x2="${r1(xOf(p.set))}" y1="0" y2="0">` +
       leanStops(ts.map((t) => [at(t), `stop-color="${MOON.line}" stop-opacity="${r1((0.4 + 0.6 * clamp(seen(p, t) / Math.max(p.lit, 0.01), 0, 1)) * 100) / 100}"`])) + '</linearGradient>';
-    arcs += `<path class="sk-moon" d="${smooth(ts.map((t) => ({ x: xOf(t), y: base - moonShape(p, t) * Hm })))}" fill="none" stroke="url(#${id}mb${j})" stroke-width="${r1(1.6 * u)}" stroke-linecap="round"/>`;
+    arcs += `<path class="sk-moon" d="${smooth(ts.map((t) => ({ x: xOf(t), y: base - moonHeight(M, p, t) * Hm })))}" fill="none" stroke="url(#${id}mb${j})" stroke-width="${r1(1.6 * u)}" stroke-linecap="round"/>`;
     for (const e of [p.rise, p.set]) dots += `<circle cx="${r1(xOf(e))}" cy="${r1(base)}" r="2.4" fill="${MOON.lit}" stroke="${SKY.halo}" stroke-width="1"/>`;
     const xt = xOf(p.top);
-    if (xt >= x0 - 0.5 && xt <= x0 + wa + 0.5) discs += moonFace(xt, base - Hm, rD, p, seen(p, p.top), `${id}mg`);
+    if (xt >= x0 - 0.5 && xt <= x0 + wa + 0.5) {
+      // The disc at the top of its arc, kept inside the band (a high moon's top is then a disc's radius under its arc's).
+      const yd = base - Math.min(moonHeight(M, p, p.top) * Hm, Hm - rD);
+      discs += moonFace(xt, yd, rD, p, seen(p, p.top), `${id}mg`);
+      // Its height at the transit in degrees, beside the disc, where the hours write the sun's (`o.sun.marks`).
+      if (o.sun.marks && p.alt !== null) discs += `<text x="${r1(xt + rD + 3)}" y="${r1(yd + 3.2 * u)}" font-size="${r1(9 * u)}" font-weight="700" fill="${MOON.line}" fill-opacity=".95">${Math.round(p.alt)}\u00b0</text>`;
+    }
   });
   return { defs, arcs, dots, discs };
 }
@@ -2773,7 +2796,7 @@ function hoursSky(c, w, cut = 0, give = 0) {
   const all = rainSlices(c), veil = (q) => ({ from: q.from, to: q.to, r: q.wet ? Math.max(q.r, 0.1) : 0 });
   const slots = all.filter((q) => q.from < h0 + 3600).map((q) => ({ ...veil(q), to: Math.min(q.to, h0 + 3600) }));
   const steps = all.filter((q) => q.to > h0 + 3600).map((q) => ({ ...veil(q), from: Math.max(q.from, h0 + 3600) }));
-  const common = { t0: h0, top: hh, hs, g, sun: { base, h: band, moon: SKY_SUN.moon, refs: true, marks: true }, bottom: H, past: c.now };
+  const common = { t0: h0, top: hh, hs, g, sun: { base, h: band, refs: true, marks: true }, bottom: H, past: c.now };
   // The sign of each hour, in its case (laid over the headers, below); the sky moving, its drops fall to the ground under the
   // arcs, the first case's in its own sky. The rain is drawn slice by slice at the finest step the answer gives (`rainSlices`:
   // the nowcast by 5 minutes, AROME-PI by quarter hour, then the hours; the owner, 2026-12-13: "I can't see the showers by 5
