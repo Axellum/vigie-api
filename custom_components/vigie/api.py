@@ -287,8 +287,13 @@ class VigieClient:
 
     async def surf_forecast(self, spot_id: str) -> Any:
         """``GET /v1/surf/spots/{spot_id}?days=2``: the forecast of a spot hour by hour (waves, swell, wind and how it blows to the
-        shore, tide), and the spot's facing, bottom and lifeguards."""
-        return await self._get_json(f"{SPOTS_PATH}/{quote(spot_id, safe='')}", {"days": "2"}, WEATHER_TIMEOUT_S)
+        shore, tide, the rating of ours), and the spot's facing, bottom and lifeguards. Three days: the Surf page draws 72 hours."""
+        return await self._get_json(f"{SPOTS_PATH}/{quote(spot_id, safe='')}", {"days": "3"}, WEATHER_TIMEOUT_S)
+
+    async def surf_seabed(self, spot_id: str) -> Any:
+        """``GET /v1/surf/spots/{spot_id}/seabed``: the sea floor under a spot, five profiles read in a survey of 2020-2022 (an
+        instance older than this route answers 404, and a spot outside the survey ``not_surveyed``)."""
+        return await self._get_json(f"{SPOTS_PATH}/{quote(spot_id, safe='')}/seabed", None, WEATHER_TIMEOUT_S)
 
     async def bathing_sites(self, lat: float, lon: float, radius_km: float) -> Any:
         """``GET /v1/sea/places?type=bathing`` around a point: the monitored bathing sites, nearest first, with the class of their

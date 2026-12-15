@@ -99,6 +99,12 @@ SKI_AREA_NEAR_KM: Final = 1.0
 # goes first). A bathing site counts as the beach's own within BATHING_NEAR_KM (the site's rule, vigie-web `bathing.ts`).
 BEACH_REFRESH: Final = ACTIVITIES_REFRESH
 BATHING_REFRESH: Final = timedelta(hours=24)
+# The sea floor under a beach (`/v1/surf/spots/{id}/seabed`, a survey of 2020-2022 bundled with the API): it does not change, a day is plenty.
+SEABED_REFRESH: Final = timedelta(hours=24)
+# The Surf page's outlook and the Beach page's weather reach this far (hours), from the same answers as the Sea page's.
+BEACH_OUTLOOK_HOURS: Final = 72
+BEACH_WEATHER_HOURS: Final = 48
+BEACH_WEATHER_DAYS: Final = 7
 MAX_BEACHES: Final = 6
 BEACH_HOURS: Final = 27
 BATHING_ASK_KM: Final = 2.0
