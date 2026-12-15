@@ -7,6 +7,7 @@ leave out a spot the wave model gave nothing for; and say, spot by spot, when th
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 from typing import Any
 from unittest.mock import AsyncMock
@@ -20,7 +21,7 @@ from app.main import aggregator, app
 from app.models.activities import WindRange
 from app.models.schemas import SeverityLevel
 from app.models.vigilance import VigilancePhenomenon
-from app.services import activities, activities_overview, surf
+from app.services import activities, activities_overview, surf, tides
 from tests.test_activities import (
     HOUR,
     NOW,
@@ -92,6 +93,41 @@ def test_now_is_the_verdict_of_the_current_hour() -> None:
     for short, long in zip(pure().spots[0].activities, full.activities, strict=True):
         wanted = next((h.verdict for h in long.hours if h.time_utc == NOW_HOUR), None)
         assert short.now == wanted
+
+
+def test_the_tide_of_the_same_hours_is_worked_out_once_for_all_the_spots_and_the_answers_do_not_change(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Every spot asks the tide of the same hours (171 spots: 1,026 calls on 9 sets of times, about 3 s of the 3.3 s of an overview):
+    a second spot adds no tide to work out, and the overviews are the ones worked out spot by spot."""
+    second = {**SPOT_FILE["spots"][0], "id": "hossegor-la-graviere", "name": "La Gravière", "lat": 43.6703, "lon": -1.4445}
+    monkeypatch.setattr(surf, "spot_file", lambda: {**SPOT_FILE, "spots": [*SPOT_FILE["spots"], second]})
+    worked: list[int] = []
+    inner = tides.TideModel._oscillations
+
+    def counted(self: tides.TideModel, mjd: Any) -> Any:
+        worked.append(len(mjd))
+        return inner(self, mjd)
+
+    monkeypatch.setattr(tides.TideModel, "_oscillations", counted)
+    swell, wind = parse_swell(SWELL), parse_wind(WIND)
+
+    def both(ids: list[str]) -> tuple[int, int, str, str]:
+        worked.clear()
+        overview = activities_overview.build({i: swell for i in ids}, {i: wind for i in ids}, {}, RANGE, NOW)
+        activity_calls = len(worked)
+        surf_overview = surf.build_overview({i: swell for i in ids}, {i: wind for i in ids}, NOW)
+        return activity_calls, len(worked) - activity_calls, overview.model_dump_json(), surf_overview.model_dump_json()
+
+    one = both([SPOT_ID])
+    two = both([SPOT_ID, second["id"]])
+    assert two[2].count('"id":"hossegor-la-graviere"') == 1 and two[3].count('"id":"hossegor-la-graviere"') == 1
+    assert (two[0], two[1]) == (one[0], one[1])  # the second spot reuses every set of times of the first
+    monkeypatch.setattr(tides, "shared_oscillations", contextlib.nullcontext)
+    lone = both([SPOT_ID])
+    alone = both([SPOT_ID, second["id"]])
+    assert (alone[0], alone[1]) == (2 * lone[0], 2 * lone[1]) and alone[0] > two[0]  # spot by spot, each works them out again
+    assert (alone[2], alone[3]) == (two[2], two[3])  # to the byte
 
 
 def test_the_overview_carries_the_rules_the_limits_and_the_credit() -> None:

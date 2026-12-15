@@ -32,7 +32,7 @@ from app.models.activities import (
 )
 from app.models.schemas import SeverityLevel
 from app.models.surf import SurfSpot
-from app.services import activities, surf
+from app.services import activities, surf, tides
 
 _log = logging.getLogger("vigie.activities.overview")
 
@@ -109,17 +109,18 @@ def build(
     """Every spot in short from the parsed every-spot answers (pure: no request, no clock). ``warnings``: by spot id, the alerts and
     whether they could be read; a spot with no entry has its warnings unknown."""
     listed: list[SpotActivities] = []
-    for raw in surf.spot_file()["spots"]:
-        if raw["id"] not in swell:
-            continue
-        spot = surf.find_spot(raw["id"])
-        alerts, known = warnings.get(spot.id, ([], False))
-        try:
-            listed.append(
-                summarize(spot, swell[spot.id], (wind or {}).get(spot.id), alerts, known, wind_range, now_unix, stale, boat_category)
-            )
-        except ValueError:
-            _log.warning("activities overview: spot %s left out, its forecast could not be built", spot.id, exc_info=True)
+    with tides.shared_oscillations():  # every spot asks the tide of the same hours: worked out once, not once per spot
+        for raw in surf.spot_file()["spots"]:
+            if raw["id"] not in swell:
+                continue
+            spot = surf.find_spot(raw["id"])
+            alerts, known = warnings.get(spot.id, ([], False))
+            try:
+                listed.append(
+                    summarize(spot, swell[spot.id], (wind or {}).get(spot.id), alerts, known, wind_range, now_unix, stale, boat_category)
+                )
+            except ValueError:
+                _log.warning("activities overview: spot %s left out, its forecast could not be built", spot.id, exc_info=True)
     return ActivitiesOverview(
         generated_utc=int(now_unix),
         count=len(listed),

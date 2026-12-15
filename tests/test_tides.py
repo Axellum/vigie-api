@@ -55,6 +55,33 @@ def test_several_cells_at_once_give_the_same_heights_as_one_by_one() -> None:
         assert np.allclose(row, model.heights(cell.constants, times))
 
 
+def test_within_shared_oscillations_a_set_of_times_is_worked_out_once_then_forgotten(monkeypatch: pytest.MonkeyPatch) -> None:
+    """An overview asks the same times for every spot: within the block they are worked out once (read-only), after it again."""
+    model = tides.model()
+    worked: list[int] = []
+    inner = tides.TideModel._oscillations
+
+    def counted(self: tides.TideModel, mjd: np.ndarray) -> np.ndarray:
+        worked.append(len(mjd))
+        return inner(self, mjd)
+
+    monkeypatch.setattr(tides.TideModel, "_oscillations", counted)
+    times = mjd_from_unix(NOW) + np.arange(0, 2, tides.MINUTE)
+    alone = model.oscillations(times)
+    brest, biarritz = model.nearest_cell(48.38, -4.5), model.nearest_cell(43.48, -1.56)
+    with tides.shared_oscillations():
+        first = model.oscillations(times)
+        again = model.oscillations(times.copy())  # the same times, another array
+        shorter = model.oscillations(times[:-1])
+        heights = [model.heights(cell.constants, times) for cell in (brest, biarritz)]
+    after = model.oscillations(times)
+    assert worked == [len(times), len(times), len(times) - 1, len(times)]  # alone, first, shorter, after: "again" and the heights reuse
+    assert again is first and np.array_equal(first, alone) and np.array_equal(shorter, alone[:-1])
+    assert not first.flags.writeable and after.flags.writeable  # what is shared cannot be changed by one of the spots
+    for row, cell in zip(heights, (brest, biarritz), strict=True):
+        assert np.array_equal(row, model.heights(cell.constants, times))
+
+
 def test_the_nearest_cell_is_within_the_radius_or_there_is_none() -> None:
     model = tides.model()
     brest = model.nearest_cell(48.3829, -4.4950)
