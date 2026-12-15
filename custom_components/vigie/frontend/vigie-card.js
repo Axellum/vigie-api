@@ -18,7 +18,7 @@
 
 const TAG = 'vigie-card';
 const EDITOR_TAG = 'vigie-card-editor';
-const PAGE_IDS = ['home', 'details', 'alerts', 'place', 'sea', 'map', 'mountain', 'normal'];
+const PAGE_IDS = ['home', 'details', 'alerts', 'place', 'sea', 'surf', 'plage', 'map', 'mountain', 'normal'];
 // The styles of the strips of the hours and of the days of the home page (`forecast_style`): `clouds`, the drawing of the Meridien
 // screen (columns tinted by the sun, the clouds by level, the light, one temperature curve), the default and the only style before
 // 2026-12-12; `classic`, a tile of an icon and figures for each hour and each day. A style the card does not know draws `clouds`.
@@ -104,6 +104,25 @@ const VERDICT_COLOUR = { good: 'vert', possible: 'jaune', poor: 'rouge' };
 const TEXT = {
   fr: {
     page_home: 'Accueil', page_details: 'Détails', page_alerts: 'Alertes', page_sea: 'Mer', page_mountain: 'Montagne', page_normal: 'Normal ?',
+    page_surf: 'Surf', page_plage: 'Plage', bf_none: 'Pas de plage à montrer ici',
+    sf_faces: 'La plage regarde vers {d} · {deg}°', sf_key_swell: 'Houle de {d}', sf_key_wind: 'Vent de {d}', sf_score_of: 'sur {n}',
+    sf_head_on: 'de face', sf_bias: 'de biais', sf_off: 'hors de l\u2019axe', sf_swell_chip: 'Houle {w} · {a}°', sf_wind_chip: 'Vent {w}',
+    sf_rising: 'montante', sf_falling: 'descendante', sf_bottom_k: 'Fond', sf_b_sand: 'Sable', sf_b_rock: 'Roche', sf_b_gravel: 'Gravier', sf_b_mixed: 'Mixte', sf_b_mud: 'Vase',
+    sf_survey_d: 'levé 2020-2022', sf_cut_k: 'Coupe du fond', sf_calc: 'calculé', sf_cut_label: 'COUPE · LEVÉ 2020-2022',
+    sf_breaks_at: 'Déferle à \u2248\u00A0{m}\u00A0m', sf_breaks_line: 'La vague casse à environ {m}\u00A0m du spot, par {h}\u00A0m de fond (estimation).',
+    sf_breaks_none: 'La houle ne trouve pas assez de fond pour déferler sur ce profil.', sf_breaks_unknown: 'Hauteur de la houle inconnue : pas de déferlement estimé.',
+    sf_ind_k: 'Ce que dit le profil', sf_slope: 'Pente du haut de plage', sf_shore: 'Trait de côte (0 m IGN69)', sf_at_m: 'à {m}\u00A0m',
+    sf_bar: 'Barre de sable', sf_bar_v: '{a}\u00A0m, crête à {d}\u00A0m', sf_bar_none: 'non repérée', sf_deep300: 'Profondeur à 300\u00A0m',
+    sf_nofloor: 'Pas de levé du fond pour cette plage : la houle et le vent sont donnés, pas la coupe.',
+    sf_out_k: 'Les prochaines heures', sf_out_d: 'houle, note de Vigie, marée', sf_best: 'Meilleur : {t}', sf_days_k: 'Jour par jour', sf_best_h: 'meilleur {t} · {p}/{n}',
+    sf_note: 'Le fond est celui d\u2019un levé de 2020-2022 : une barre de sable bouge en quelques jours après une tempête. Le déferlement est une estimation, la note est calculée par Vigie : ni l\u2019un ni l\u2019autre ne remplacent les consignes de sécurité.',
+    pl_sea: 'Mer {w}', pl_wind_sub: 'vent {w} de {v}\u00A0km/h', pl_wind_sub0: 'vent de {v}\u00A0km/h',
+    pl_sand_now: 'de sable maintenant', pl_sand_high: 'à pleine mer', pl_sand_low: 'à basse mer', pl_cut_label: 'PLAGE EN COUPE · LEVÉ 2020-2022',
+    pl_sand_of: '\u2248\u00A0{m}\u00A0m de sable', pl_high_level: 'pleine mer {v}\u00A0m', pl_low_level: 'basse mer {v}\u00A0m', pl_tide_now: '{v}\u00A0m maintenant',
+    pl_cut_note: 'Le sable est celui du profil levé en 2020-2022. La marée de Vigie est posée sur l\u2019IGN69 comme si c\u2019était le niveau moyen : l\u2019écart n\u2019est pas calculé. Pied de dune : repère à +4\u00A0m IGN69.',
+    pl_rain_k: 'Pluie', pl_dry: 'Sec', pl_this_hour: 'cette heure', pl_dry_day: 'sec', pl_fish_d: 'marée basse', pl_baines_key: 'baïnes en orange',
+    pl_hours_k: 'Les heures qui viennent', pl_hours_d: 'ciel, pluie, vent km/h', pl_days_k: 'Les jours qui viennent', pl_days_d: 'ciel, pluie, vent, mer',
+    pl_note: 'Marée calculée par Vigie, pas pour la navigation. Les courants de baïne suivent la règle du site (de 3 h avant à 3 h après la basse mer) : ils ne sont pas observés. Vigie ne remplace ni les consignes des sauveteurs ni la vigilance officielle.',
     page_place: 'Lieu', pl_water: 'Eau', pl_risks: 'Risques', pl_sargassum: 'Sargasses', pl_eclipse: 'Éclipse', pl_swipe: 'glisser', pl_groundwater: 'Nappe', pl_natural: 'Naturels', pl_technological: 'Technologiques',
     pl_falling: 'baisse depuis avant-hier', pl_rising: 'hausse depuis avant-hier', pl_steady: 'stable depuis avant-hier',
     pl_falling_now: 'en baisse', pl_rising_now: 'en hausse', pl_steady_now: 'stable', pl_ago2: 'avant-hier', pl_yesterday: 'hier', pl_now: 'maintenant',
@@ -302,6 +321,25 @@ const TEXT = {
   },
   en: {
     page_home: 'Home', page_details: 'Details', page_alerts: 'Alerts', page_sea: 'Sea', page_mountain: 'Mountain', page_normal: 'Normal?',
+    page_surf: 'Surf', page_plage: 'Beach', bf_none: 'No beach to show here',
+    sf_faces: 'The beach faces {d} · {deg}°', sf_key_swell: 'Swell from {d}', sf_key_wind: 'Wind from {d}', sf_score_of: 'out of {n}',
+    sf_head_on: 'head-on', sf_bias: 'at an angle', sf_off: 'off the axis', sf_swell_chip: 'Swell {w} · {a}°', sf_wind_chip: 'Wind {w}',
+    sf_rising: 'rising', sf_falling: 'falling', sf_bottom_k: 'Bottom', sf_b_sand: 'Sand', sf_b_rock: 'Rock', sf_b_gravel: 'Gravel', sf_b_mixed: 'Mixed', sf_b_mud: 'Mud',
+    sf_survey_d: 'surveyed 2020-2022', sf_cut_k: 'Sea floor in section', sf_calc: 'worked out', sf_cut_label: 'SECTION · SURVEY 2020-2022',
+    sf_breaks_at: 'Breaks at \u2248\u00A0{m}\u00A0m', sf_breaks_line: 'The wave breaks about {m}\u00A0m from the spot, in {h}\u00A0m of water (estimate).',
+    sf_breaks_none: 'The swell finds too little depth to break on this profile.', sf_breaks_unknown: 'Swell height unknown: no breaking point estimated.',
+    sf_ind_k: 'What the profile says', sf_slope: 'Slope of the upper beach', sf_shore: 'Shoreline (0 m IGN69)', sf_at_m: 'at {m}\u00A0m',
+    sf_bar: 'Sand bar', sf_bar_v: '{a}\u00A0m, crest at {d}\u00A0m', sf_bar_none: 'none found', sf_deep300: 'Depth at 300\u00A0m',
+    sf_nofloor: 'No survey of the sea floor for this beach: the swell and the wind are given, not the section.',
+    sf_out_k: 'The coming hours', sf_out_d: 'swell, Vigie\u2019s rating, tide', sf_best: 'Best: {t}', sf_days_k: 'Day by day', sf_best_h: 'best {t} \u00B7 {p}/{n}',
+    sf_note: 'The sea floor is that of a survey of 2020-2022: a sand bar moves within days of a storm. The breaking point is an estimate and the rating is worked out by Vigie: neither replaces safety advice.',
+    pl_sea: '{w} sea', pl_wind_sub: '{w} wind of {v}\u00A0km/h', pl_wind_sub0: 'wind of {v}\u00A0km/h',
+    pl_sand_now: 'of sand now', pl_sand_high: 'at high water', pl_sand_low: 'at low water', pl_cut_label: 'BEACH IN SECTION \u00B7 SURVEY 2020-2022',
+    pl_sand_of: '\u2248\u00A0{m}\u00A0m of sand', pl_high_level: 'high water {v}\u00A0m', pl_low_level: 'low water {v}\u00A0m', pl_tide_now: '{v}\u00A0m now',
+    pl_cut_note: 'The sand is that of the profile surveyed in 2020-2022. Vigie\u2019s tide is laid on IGN69 as if it were the mean level: the gap is not worked out. Dune foot: the mark at +4\u00A0m IGN69.',
+    pl_rain_k: 'Rain', pl_dry: 'Dry', pl_this_hour: 'this hour', pl_dry_day: 'dry', pl_fish_d: 'low tide', pl_baines_key: 'rip currents in orange',
+    pl_hours_k: 'The hours to come', pl_hours_d: 'sky, rain, wind km/h', pl_days_k: 'The days to come', pl_days_d: 'sky, rain, wind, sea',
+    pl_note: 'Tide worked out by Vigie, not for navigation. The baine currents follow the site\u2019s rule (3 hours before to 3 hours after low water): they are not observed. Vigie replaces neither the lifeguards\u2019 advice nor the official warnings.',
     page_place: 'Place', pl_water: 'Water', pl_risks: 'Risks', pl_sargassum: 'Sargassum', pl_eclipse: 'Eclipse', pl_swipe: 'swipe', pl_groundwater: 'Groundwater', pl_natural: 'Natural', pl_technological: 'Technological',
     pl_falling: 'falling for two days', pl_rising: 'rising for two days', pl_steady: 'steady for two days',
     pl_falling_now: 'falling', pl_rising_now: 'rising', pl_steady_now: 'steady', pl_ago2: '2 days ago', pl_yesterday: 'yesterday', pl_now: 'now',
@@ -864,7 +902,7 @@ const glyph = (name, s, c, sw = 2) => `<svg width="${s}" height="${s}" viewBox="
 // Wind arrow: it points where the wind GOES.
 const arrow = (s, fromDeg, c) => `<svg width="${s}" height="${s}" viewBox="-1.1 -1.1 2.2 2.2" style="flex:none" aria-hidden="true"><g transform="rotate(${(fromDeg + 180) % 360})"><path d="M0 -1 L0.62 0.85 L0 0.42 L-0.62 0.85 Z" fill="${c}"/></g></svg>`;
 const ACTIVITY_GLYPH = { surf: 'planche', kite: 'cerfVolant', boat: 'voilier', shore_fishing: 'seau' };
-const PAGE_GLYPH = { home: 'accueil', details: 'horloge', alerts: 'danger', place: 'lieu', sea: 'vagues', map: 'carte', mountain: 'montagne', normal: 'jauge' };
+const PAGE_GLYPH = { home: 'accueil', details: 'horloge', alerts: 'danger', place: 'lieu', sea: 'vagues', surf: 'planche', plage: 'parapluie', map: 'carte', mountain: 'montagne', normal: 'jauge' };
 
 // The providers named in the credits the data give, in the order of the list: the pages say who the values are from.
 const PROVIDERS = ['Météo-France', 'Vigicrues', 'VigiEau', 'Atmo France', 'MeteoAlarm', 'Open-Meteo', 'Copernicus', 'SLF', 'Avalanche.report', 'EOT20', 'OpenStreetMap', 'USGS', 'EMSC', 'NOAA', 'ECMWF', 'DWD', "Hub'Eau", 'Géorisques', 'Madininair', 'NASA'];
@@ -4882,13 +4920,403 @@ function availablePages(c, wanted) {
     alerts: true,
     place: c.inFrance && c.placeAvailable !== false && placeViews(c.place, c).length > 0,
     sea: !!(d?.tides || (d?.spot && d?.activities)) || beachesOf(c.config).length > 0,
+    surf: !!(d?.spot && d?.activities) || beachesOf(c.config).length > 0,
+    plage: !!(d?.spot && d?.activities) || beachesOf(c.config).length > 0,
     mountain: stationsOf(c.config).length > 0,
     normal: c.normals?.status === 'available',
     map: c.mapAvailable !== false, // not with an integration that does not answer `vigie/card/map`
   };
   return wanted.filter((p) => has[p]);
 }
-const PAGE_RENDER = { home: pageHome, details: pageDetails, alerts: pageAlerts, place: pagePlace, sea: pageSea, map: pageMap, mountain: pageMountain, normal: pageNormal };
+// ------------------------------------------------------------------------------------------------- the Surf and Beach pages
+// Two faces of one beach (ADR 0084 of the API): Surf for the one who rides, Beach for the one who walks. Both read the beach the Sea
+// page reads (`vigie/card/beach`: the forecast, the outlook of 72 hours, the verdicts, the water, the air, the bathing site and the
+// sea floor) and show the state of now, then what comes, sea and weather.
+const BEACH_PAGES = ['sea', 'surf', 'plage'];
+const BREAK_SHARE = 0.78;   // a wave breaks where the water is about 1.3 times as deep as it is high: a rule of thumb, ours
+const DUNE_FOOT_M = 4;      // the foot of the dune, read at +4 m IGN69 (ours)
+const SAND = { dry: '#e6cf9c', top: '#f4e2b4', wet: '#c9ab6c' };
+const bottomWords = { sand: 'sf_b_sand', rock: 'sf_b_rock', gravel: 'sf_b_gravel', mixed: 'sf_b_mixed', mud: 'sf_b_mud' };
+
+// The sea floor under the beach: the profile with the fewest values missing (the middle one on a tie), as a function of the distance
+// from the spot (m, seaward positive) to a height in metres IGN69, `null` where the survey has none (never filled in).
+function seabedOf(B) {
+  const S = B?.seabed, ax = S?.profile;
+  if (!S || !ax || !Array.isArray(S.profiles) || !num(ax.step_m) || !num(ax.from_m)) return null;
+  const rows = S.profiles.filter((p) => Array.isArray(p) && p.length > 8);
+  if (!rows.length) return null;
+  let best = null;
+  rows.forEach((p, i) => {
+    const miss = p.filter((v) => !num(v)).length, off = Math.abs(num(ax.offsets_m?.[i]) ? ax.offsets_m[i] : 0);
+    if (!best || miss < best.miss || (miss === best.miss && off < best.off)) best = { p, miss, off };
+  });
+  if (best.p.filter(num).length < best.p.length / 2) return null;
+  const p = best.p, last = p.length - 1;
+  const Z = (d) => {
+    const x = (d - ax.from_m) / ax.step_m;
+    if (x < 0 || x > last) return null;
+    const i = Math.min(Math.floor(x), last), a = p[i], b = p[Math.min(i + 1, last)];
+    if (!num(a)) return null;
+    if (i === last || x === i) return a / 10;
+    return num(b) ? (a + (b - a) * (x - i)) / 10 : null;
+  };
+  return { Z, from: ax.from_m, to: ax.from_m + ax.step_m * last, derived: S.derived || {}, survey: S.survey, attribution: S.attribution };
+}
+// Where the water stands on the profile at `level` (m IGN69): the first point seaward of `from` that is under it; `null` when the
+// survey has a gap there or the water is not on the profile.
+function waterlineAt(Z, level, from = 0, to = 500) {
+  for (let d = from; d <= to; d += 1) {
+    const z = Z(d);
+    if (z === null) return null;
+    if (z <= level) return d;
+  }
+  return null;
+}
+function duneFoot(Z, from = -100) {
+  for (let d = from; d <= 300; d += 1) { const z = Z(d); if (z !== null && z <= DUNE_FOOT_M) return d; }
+  return null;
+}
+// Where a wave of this height breaks: seaward to landward, the first point where the water is about 1.3 times as deep as the wave is high.
+function breakAt(Z, tide, hs, far = 500) {
+  for (let d = far; d >= 0; d -= 1) {
+    const z = Z(d);
+    if (z !== null && tide - z <= hs / BREAK_SHARE && tide - z > 0.1) return Math.round(d / 5) * 5;
+  }
+  return null;
+}
+// The first run of the profile in which the waves can come in: the deepest of it is not needed, only the part at hand.
+function barOf(derived) {
+  return num(derived?.bar_amplitude_m) && derived.bar_amplitude_m >= 0.25 && num(derived?.bar_crest_m) ? { amp: derived.bar_amplitude_m, crest: derived.bar_crest_m, of: derived.profiles_with_bar } : null;
+}
+
+// The tide at a moment, between the extremes of the verdicts (the half-cosine of a tide), else from the hours of the outlook.
+function tideAtTime(B, t) {
+  const ex = extremesOf(B).filter((e) => num(e.height_m));
+  for (let i = 0; i + 1 < ex.length; i++) {
+    const a = ex[i], b = ex[i + 1];
+    if (t >= a.time_utc && t <= b.time_utc) return a.height_m + ((b.height_m - a.height_m) * (1 - Math.cos((Math.PI * (t - a.time_utc)) / (b.time_utc - a.time_utc)))) / 2;
+  }
+  const hs = outlookOf(B).filter((h) => num(h.tide_m));
+  for (let i = 0; i + 1 < hs.length; i++) {
+    const a = hs[i], b = hs[i + 1];
+    if (t >= a.time_utc && t <= b.time_utc) return a.tide_m + ((b.tide_m - a.tide_m) * (t - a.time_utc)) / (b.time_utc - a.time_utc);
+  }
+  return null;
+}
+const outlookOf = (B) => (Array.isArray(B?.outlook) ? B.outlook : []).filter((h) => h && num(h.time_utc)).sort((a, b) => a.time_utc - b.time_utc);
+function outlookFrom(c, B) { const from = hourFrom(c); return outlookOf(B).filter((h) => hourOf(h.time_utc) >= from); }
+const relKey = (r) => (typeof r === 'string' ? r.replace('-', '_') : null);
+const relWord = (c, r) => { const k = { onshore: 'wind_onshore', offshore: 'wind_offshore', cross_shore: 'wind_cross_shore' }[relKey(r)]; return k ? c.t(k) : ''; };
+const relTone = (P, r) => ({ onshore: P.orange, offshore: P.vert, cross_shore: P.t2 })[relKey(r)] || P.t2;
+// The verdict of the activities for an hour (`good`, `possible`, `poor`), else null.
+function verdictAt(B, id, t) {
+  const a = (Array.isArray(B?.activities?.activities) ? B.activities.activities : []).find((x) => x && x.id === id);
+  const h = (Array.isArray(a?.hours) ? a.hours : []).find((x) => x && num(x.time_utc) && hourOf(x.time_utc) === hourOf(t));
+  return QUALITY_TONE_OF_VERDICT[h?.verdict] ? h.verdict : null;
+}
+const QUALITY_TONE_OF_VERDICT = { good: 'vert', possible: 'jaune', poor: 'rouge' };
+const pointsTone = (P, p, of) => (!num(p) || !num(of) || of <= 0 ? P.t3 : p / of >= 0.7 ? P.vert : p / of >= 0.45 ? P.jaune : P.rouge);
+
+// The tabs of the beaches, the same as the Sea page's (a star keeps the beach shown), and what the page needs of the beach.
+function beachFrame(c) {
+  const list = beachList(c.config, c.data, c.spots), chosen = beachesOf(c.config).length > 0;
+  const B = c.beach, ready = !!(B && (B.forecast || B.activities));
+  if (!list.length || c.beachError === 'unknown_command' || (!chosen && !ready)) return { none: `<div class="vide">${c.t('bf_none')}</div>` };
+  const i = clamp(c.config._beach || 0, 0, list.length - 1), name = (ready && B.spot?.name) || beachName(c, list[i], i);
+  const chipName = (x, j) => (j === i && ready && B.spot?.name ? shortBeach(B.spot.name) : shortBeach(x.name)) || c.t('beach_n', { n: j + 1 });
+  const starred = !!(c.keptReady && list[i]?.id);
+  const tab = (x, j) => `<button role="tab" aria-selected="${j === i}" class="sch${j === i ? ' on' : ''}" data-beach="${j}">${esc(chipName(x, j))}</button>`;
+  const tabs = list.length > 1 || starred ? `<div class="schs" role="tablist">${list.map((x, j) => (j === i && starred ? `<span class="schx">${tab(x, j)}${keepButton(c, x.id, true)}</span>` : tab(x, j))).join('')}</div>` : '';
+  if (!ready) return { none: `${tabs}<div class="bh"><div class="bht"><b>${esc(name)}</b></div></div><div class="vide">${c.beachError || B ? c.t('error') : c.t('loading')}</div>` };
+  return { B, name, tabs, spot: B.spot || {}, H0: beachHours(c, B)[0] || null, O0: outlookFrom(c, B)[0] || null, floor: seabedOf(B) };
+}
+// A tile of the beach (the markup of the Sea page's).
+function beachTile(c, k, v, d, col = c.P.texte, deg = null, tip = '') {
+  return `<div class="bt"${tip ? ` title="${esc(tip)}"` : ''}><span class="k">${k}</span><b class="v" style="color:${col}">${num(deg) ? arrow(13, deg, col) : ''}<span>${v}</span></b>${d ? `<span class="d">${d}</span>` : ''}</div>`;
+}
+const compassOf = (c, deg) => (num(deg) ? c.t('part_dirs')[c.sector(deg)] : '');
+
+// ---- the drawings
+// The round of the site's map: the line of the beach (the sea on its side), the arrow of the swell and the dashed one of the wind,
+// each turned to where it comes from.
+function seaRose(c, facing, swell, wind, size) {
+  const P = c.P, lab = (deg, t) => { const a = (deg * Math.PI) / 180; return `<text x="${r1(60 + 55 * Math.sin(a))}" y="${r1(60 - 55 * Math.cos(a) + 4)}" text-anchor="middle" font-size="10" font-weight="700" fill="${P.t3}">${t}</text>`; };
+  const d = c.t('part_dirs');
+  let s = `<svg viewBox="0 0 120 120" width="${size}" height="${size}" role="img" aria-label="${esc(c.t('sf_faces', { d: compassOf(c, facing), deg: Math.round(facing) }))}" style="flex:none"><circle cx="60" cy="60" r="46" fill="none" stroke="${P.filet}" stroke-width="1.5"/>`;
+  s += lab(0, d[0]) + lab(90, d[2]) + lab(180, d[4]) + lab(270, d[6]);
+  if (num(facing)) s += `<g transform="rotate(${facing} 60 60)"><path d="M14 60 A46 46 0 0 1 106 60 Z" fill="${P.pluie}" fill-opacity=".22"/><path d="M14 60 H106" stroke="${P.texte}" stroke-width="3" stroke-linecap="round"/></g>`;
+  if (num(wind)) s += `<g transform="rotate(${wind} 60 60)"><path d="M60 12 V40 M54 34 L60 41 L66 34" fill="none" stroke="${P.vent}" stroke-width="2" stroke-dasharray="4 3" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+  if (num(swell)) s += `<g transform="rotate(${swell} 60 60)"><path d="M60 10 V54 M53 46 L60 55 L67 46" fill="none" stroke="${P.pluie}" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+  return `${s}</svg>`;
+}
+// The note of the hour as a ring.
+function scoreRing(c, pts, of, size) {
+  const P = c.P, R = 21, col = pointsTone(P, pts, of), a = 2 * Math.PI * R * clamp(pts / of, 0, 1);
+  return `<svg viewBox="0 0 50 50" width="${size}" height="${size}" aria-hidden="true"><circle cx="25" cy="25" r="${R}" fill="none" stroke="${P.filet}" stroke-width="5"/><circle cx="25" cy="25" r="${R}" fill="none" stroke="${col}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${r1(a)} 999" transform="rotate(-90 25 25)"/></svg>`;
+}
+// The beach in section: the sea floor (sand), the water at the tide of now, the waves where they break (surf) or the sand left dry
+// (beach). `o`: { Z, tide, hs (surf), d0, d1, top, bottom, label, foot (beach) }.
+function beachCut(c, w, h, o) {
+  const P = c.P, Z = o.Z, d0 = o.d0, d1 = o.d1, yT = o.top, yB = o.bottom, surf = o.mode === 'surf';
+  const X = (d) => ((d - d0) / (d1 - d0)) * w, Y = (m) => ((yT - m) / (yT - yB)) * h, id = uid(), fs = w > 400 ? 12.5 : 11.5;
+  const step = Math.max(1, Math.round((d1 - d0) / 160));
+  const xb = surf ? breakAt(Z, o.tide, o.hs) : null, xs = waterlineAt(Z, o.tide, num(o.foot) ? o.foot : Math.max(d0, 0), d1);
+  // the surface: a swell that grows steeper as the water gets shallow, and breaks at xb
+  const pts = [];
+  for (let d = d0; d <= d1; d += step) {
+    let y = o.tide;
+    if (surf && xb !== null) {
+      const z = Z(d), dep = Math.max(o.tide - (z ?? o.tide - 6), 0.3), a = o.hs / 2;
+      if (d >= xb) { const sh = Math.min(1.5, Math.pow(Math.max((o.hs * 1.6) / dep, 1), 0.25)), ph = ((d - xb) / 72) * 2 * Math.PI; y += a * sh * (Math.cos(ph) + 0.3 * Math.cos(2 * ph)) * clamp(1 - (d - xb) / 380 + 0.35, 0.5, 1); }
+      else if (xs !== null) y += o.hs * 0.2 * clamp((d - xs) / Math.max(xb - xs, 1), 0, 1) * (0.6 + 0.4 * Math.sin(d * 0.4));
+    } else y += 0.05 * Math.sin(d * 0.25);
+    pts.push([d, y]);
+  }
+  let s = `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${esc(o.aria)}"><clipPath id="${id}"><rect width="${w}" height="${h}" rx="12"/></clipPath><g clip-path="url(#${id})"><rect width="${w}" height="${h}" fill="${P.pluie}" fill-opacity=".07"/>`;
+  s += `<path d="M0 ${h} ${pts.map((p) => `L${r1(X(p[0]))} ${r1(Y(p[1]))}`).join(' ')} L${w} ${h} Z" fill="${P.pluie}" fill-opacity=".45"/>`;
+  if (surf && xb !== null && xs !== null) {
+    const foam = pts.filter((p) => p[0] >= xs && p[0] <= xb);
+    if (foam.length > 2) {
+      const top = foam.map((p) => `${r1(X(p[0]))} ${r1(Y(p[1]) - h * 0.02 * clamp((p[0] - xs) / Math.max(xb - xs, 1), 0, 1) - 3)}`).join(' L');
+      s += `<path d="M${top} L${foam.slice().reverse().map((p) => `${r1(X(p[0]))} ${r1(Y(p[1]))}`).join(' L')} Z" fill="#fff" fill-opacity=".7"/>`;
+    }
+  }
+  s += `<path d="M${pts.map((p) => `${r1(X(p[0]))} ${r1(Y(p[1]))}`).join(' L')}" fill="none" stroke="${P.pluie}" stroke-width="2"/>`;
+  // the sand: segments where the survey has a value, a gap left open
+  let run = [];
+  const flush = () => {
+    if (run.length > 1) s += `<path d="M${r1(X(run[0][0]))} ${h} ${run.map((p) => `L${r1(X(p[0]))} ${r1(Y(p[1]))}`).join(' ')} L${r1(X(run[run.length - 1][0]))} ${h} Z" fill="${SAND.dry}" fill-opacity=".92"/><path d="M${run.map((p) => `${r1(X(p[0]))} ${r1(Y(p[1]))}`).join(' L')}" fill="none" stroke="${SAND.top}" stroke-width="2"/>`;
+    run = [];
+  };
+  for (let d = d0; d <= d1; d += step) { const z = Z(d); if (z === null) flush(); else run.push([d, z]); }
+  flush();
+  const yy = (m) => r1(Y(m));
+  if (surf) {
+    if (xb !== null) {
+      const bx = X(xb), end = bx > w * 0.62, tx = end ? bx - 8 : bx + 8, zb = Z(xb);
+      s += `<line x1="${r1(bx)}" x2="${r1(bx)}" y1="${r1(h * 0.1)}" y2="${zb === null ? h : yy(zb)}" stroke="${P.orange}" stroke-width="2" stroke-dasharray="5 5"/>`;
+      s += `<text x="${r1(tx)}" y="${r1(h * 0.1 + fs + 2)}" text-anchor="${end ? 'end' : 'start'}" font-size="${fs + 1}" font-weight="700" fill="${P.texte}">${c.t('sf_breaks_at', { m: xb })}</text>`;
+    } else s += `<text x="${r1(w / 2)}" y="${r1(h * 0.14)}" text-anchor="middle" font-size="${fs}" font-weight="700" fill="${P.texte}">${c.t('sf_breaks_none')}</text>`;
+  } else {
+    const lv = (m, t, above) => `<line x1="0" x2="${w}" y1="${yy(m)}" y2="${yy(m)}" stroke="${P.t3}" stroke-opacity=".6" stroke-dasharray="6 6"/><text x="${w - 10}" y="${r1(Y(m) + (above ? -6 : fs + 3))}" text-anchor="end" font-size="${fs}" fill="${P.texte}" font-weight="600" stroke="var(--vc-carte)" stroke-width="3" paint-order="stroke">${t}</text>`;
+    if (num(o.high)) s += lv(o.high, c.t('pl_high_level', { v: c.fmt(o.high, 1) }), true);
+    if (num(o.low)) s += lv(o.low, c.t('pl_low_level', { v: c.fmt(o.low, 1) }), false);
+    if (xs !== null) s += `<circle cx="${r1(X(xs))}" cy="${yy(o.tide)}" r="6" fill="${P.orange}" stroke="${P.sur}" stroke-width="2"/><text x="${r1(clamp(X(xs) + 12, 0, w - fs * 10))}" y="${r1(Y(o.tide) - 12)}" font-size="${fs + 1}" font-weight="700" fill="${P.texte}" stroke="var(--vc-carte)" stroke-width="3" paint-order="stroke">${c.t('pl_tide_now', { v: c.fmt(o.tide, 1) })}</text>`;
+    if (num(o.foot) && xs !== null && X(xs) - X(o.foot) > 14) {
+      const y = Y(DUNE_FOOT_M + 0.3), a = X(o.foot), b = X(xs);
+      s += `<path d="M${r1(a)} ${r1(y - 6)}V${r1(y + 6)}M${r1(b)} ${r1(y - 6)}V${r1(y + 6)}M${r1(a)} ${r1(y)}H${r1(b)}" stroke="${P.texte}" stroke-width="2.2" fill="none"/>`;
+      s += `<text x="${r1(a)}" y="${r1(y - 10)}" font-size="${fs + 2}" font-weight="800" fill="${P.texte}" stroke="var(--vc-carte)" stroke-width="3" paint-order="stroke">${c.t('pl_sand_of', { m: Math.round(xs - o.foot) })}</text>`;
+    }
+  }
+  s += `<text x="10" y="${h - 9}" font-size="${fs - 1}" font-weight="700" letter-spacing=".6" fill="${P.t2}">${esc(o.label)}</text>`;
+  return `${s}</g></svg>`;
+}
+// The 72 hours of the surf: a bar an hour for the height of the swell, in the colour of the note of Vigie (the daylight full, the
+// night pale), the tide as a line, the night as bands, the best hour of the daylight marked.
+function surfFrieze(c, hours, w, h) {
+  if (hours.length < 6) return '';
+  const P = c.P, n = hours.length, bw = w / n, top = 30, bot = h - 20, hsMax = Math.max(2.5, ...hours.map((x) => (num(x.swell_m) ? x.swell_m : 0))) * 1.08;
+  let best = -1, bi = -1, bars = '', tide = '', ticks = '';
+  const tides = hours.map((x) => x.tide_m).filter(num), tMin = Math.min(...tides, -1), tMax = Math.max(...tides, 1);
+  hours.forEach((x, i) => {
+    const bh = num(x.swell_m) ? clamp(x.swell_m / hsMax, 0.03, 1) * (bot - top) : 0, col = pointsTone(P, x.points, x.out_of), day = x.daylight !== false;
+    if (bh) bars += `<rect x="${r1(i * bw + 0.6)}" y="${r1(bot - bh)}" width="${r1(Math.max(bw - 1.2, 1))}" height="${r1(bh)}" rx="1.5" fill="${col}" fill-opacity="${day ? 0.95 : 0.38}"/>`;
+    const share = num(x.points) && num(x.out_of) && x.out_of > 0 ? x.points / x.out_of : -1;
+    if (day && x.daylight === true && share > best) { best = share; bi = i; }
+    if (num(x.tide_m)) tide += `${tide ? 'L' : 'M'}${r1(i * bw + bw / 2)} ${r1(bot - ((x.tide_m - tMin) / (tMax - tMin)) * (bot - top))}`;
+    const d = c.local(x.time_utc);
+    if (i === 0 || d.getUTCHours() === 0) ticks += `<line x1="${r1(i * bw)}" x2="${r1(i * bw)}" y1="${top - 6}" y2="${bot + 3}" stroke="${P.filet}"/><text x="${r1(i * bw + 3)}" y="${h - 5}" font-size="11" font-weight="700" fill="${P.t3}">${c.dayName(c.dayKey(x.time_utc))}</text>`;
+  });
+  let star = '';
+  if (bi >= 0 && best >= 0) { const bx = bi * bw + bw / 2, tt = hours[bi].time_utc; star = `<path d="M${r1(bx)} ${top - 4}l-5 -9h10Z" fill="${P.orange}"/><text x="${r1(clamp(bx, 60, w - 60))}" y="${top - 16}" text-anchor="middle" font-size="12" font-weight="700" fill="${P.orange}">${c.t('sf_best', { t: `${c.dayName(c.dayKey(tt))} ${c.hourOnly(tt)}` })}</text>`; }
+  return `<svg viewBox="0 0 ${r1(w)} ${h}" width="${r1(w)}" height="${h}" role="img" aria-label="${esc(c.t('sf_out_k'))}">${ticks}${bars}<path d="${tide}" fill="none" stroke="${P.t2}" stroke-width="1.5" stroke-opacity=".8"/>${star}</svg>`;
+}
+// The tide of the next 24 hours, the night shaded, the hours of the baïnes in orange, the tide of now marked.
+function beachTideStrip(c, B, hours, w, h) {
+  const tides = hours.filter((x) => num(x.tide_m));
+  if (tides.length < 6) return '';
+  const P = c.P, t0 = hourFrom(c), t1 = t0 + 24 * 3600, top = 20, bot = h - 32;
+  const vs = tides.map((x) => x.tide_m), lo = Math.min(...vs), hi = Math.max(...vs), X = (t) => ((t - t0) / (t1 - t0)) * w, Y = (v) => bot - ((v - lo) / Math.max(hi - lo, 0.5)) * (bot - top);
+  let s = '';
+  hours.filter((x) => x.time_utc >= t0 && x.time_utc < t1 && x.daylight === false).forEach((x) => { s += `<rect x="${r1(X(x.time_utc))}" y="${top}" width="${r1(w / 24 + 0.4)}" height="${bot - top}" fill="${P.t3}" fill-opacity=".14"/>`; });
+  if (onBaineCoast(B?.spot)) {
+    extremesOf(B).filter((e) => e.kind === 'low').forEach((e) => {
+      const a = clamp(e.time_utc - 3 * 3600, t0, t1), b = clamp(e.time_utc + 3 * 3600, t0, t1);
+      if (b > a) s += `<rect x="${r1(X(a))}" y="${top}" width="${r1(X(b) - X(a))}" height="${bot - top}" fill="${P.orange}" fill-opacity=".28"/>`;
+    });
+  }
+  const line = tides.filter((x) => x.time_utc <= t1 + 3600).map((x) => ({ x: X(x.time_utc + 1800), y: Y(x.tide_m) }));
+  s += `<path d="${smooth(line)}" fill="none" stroke="${P.pluie}" stroke-width="2.4"/>`;
+  [0, 6, 12, 18, 24].forEach((k) => { s += `<text x="${r1(clamp(X(t0 + k * 3600), 10, w - 12))}" y="${h - 4}" text-anchor="middle" font-size="11" font-weight="700" fill="${P.t3}">${c.hourOnly(t0 + k * 3600)}</text>`; });
+  const tn = tideAtTime(B, c.now);
+  s += `<line x1="${r1(X(c.now))}" x2="${r1(X(c.now))}" y1="${top - 2}" y2="${bot + 2}" stroke="${P.accent}" stroke-width="2"/>`;
+  if (num(tn)) s += `<circle cx="${r1(X(c.now))}" cy="${r1(Y(tn))}" r="4.5" fill="${P.accent}"/>`;
+  extremesOf(B).filter((e) => e.time_utc >= t0 && e.time_utc <= t1 && num(e.height_m)).forEach((e) => {
+    const txt = `${c.t(e.kind === 'high' ? 'high_short' : 'low_short')} ${c.hm(e.time_utc)}`, x = clamp(X(e.time_utc), 28, w - 28);
+    s += `<circle cx="${r1(X(e.time_utc))}" cy="${r1(Y(e.height_m))}" r="3.5" fill="${P.texte}"/><text x="${r1(x)}" y="${r1(e.kind === 'high' ? Y(e.height_m) - 8 : Y(e.height_m) + 16)}" text-anchor="middle" font-size="11.5" font-weight="700" fill="${P.texte}">${txt}</text>`;
+  });
+  return `<svg viewBox="0 0 ${r1(w)} ${h}" width="${r1(w)}" height="${h}" role="img" aria-label="${esc(c.t('tide_24').replace(/&nbsp;/g, ' '))}">${s}</svg>`;
+}
+
+// ---- the Surf page
+function pageSurf(c) {
+  const F = beachFrame(c);
+  if (F.none) return F.none;
+  const P = c.P, { B, H0, O0, floor } = F, wide = c.wide, half = Math.floor((c.W - 28) / 2), W = wide ? half : c.W;
+  const sw = H0?.swell || {}, wd = H0?.wind || {}, wv = H0?.waves || {}, facing = F.spot.facing_deg;
+  const swellDeg = num(sw.from_deg) ? sw.from_deg : O0?.swell_deg, windDeg = num(wd.from_deg) ? wd.from_deg : O0?.wind_deg;
+  const verdict = verdictAt(B, 'surf', c.now), pts = O0?.points, of = O0?.out_of, rel = wd.relative ?? O0?.wind_rel;
+  const head = `<div class="bh"><div class="bht"><b>${esc(F.name)}</b>${num(facing) ? `<span>${c.t('sf_faces', { d: compassOf(c, facing), deg: Math.round(facing) })}</span>` : ''}</div></div>`;
+  // the round, its keys, the note of the hour
+  const keys = `<ul class="sfk">${num(facing) ? `<li><i style="background:${P.texte}"></i>${c.t('sf_faces', { d: compassOf(c, facing), deg: Math.round(facing) })}</li>` : ''}` +
+    `${num(swellDeg) ? `<li><i style="background:${P.pluie}"></i>${c.t('sf_key_swell', { d: compassOf(c, swellDeg) })}</li>` : ''}${num(windDeg) ? `<li><i style="background:${P.vent}"></i>${c.t('sf_key_wind', { d: compassOf(c, windDeg) })}</li>` : ''}</ul>`;
+  const score = num(pts) && num(of) && of > 0 ? `<div class="sfs">${scoreRing(c, pts, of, 58)}<b style="color:${pointsTone(P, pts, of)}">${pts}</b><small>${c.t('sf_score_of', { n: of })}</small></div>` : '';
+  const round = `<div class="sfr">${num(facing) ? seaRose(c, facing, swellDeg, windDeg, wide ? 132 : 118) : ''}${keys}${score}</div>`;
+  // the words: the verdict, the angle of the swell, the wind against the shore
+  const ang = num(H0?.swell_angle_deg) ? H0.swell_angle_deg : null, angWord = ang === null ? '' : ang <= 30 ? c.t('sf_head_on') : ang <= 60 ? c.t('sf_bias') : c.t('sf_off');
+  const angTone = ang === null ? P.t2 : ang <= 30 ? P.vert : ang <= 60 ? P.jaune : P.rouge;
+  const chips = `<div class="sfc">${verdict ? `<span class="ch" style="border-color:${P[QUALITY_TONE_OF_VERDICT[verdict]]};color:${P[QUALITY_TONE_OF_VERDICT[verdict]]}"><b>${c.t(`verdict_${verdict}`)}</b></span>` : ''}` +
+    `${ang !== null ? `<span class="ch" style="border-color:${angTone}">${c.t('sf_swell_chip', { w: `<b style="color:${angTone}">${angWord}</b>`, a: Math.round(ang) })}</span>` : ''}` +
+    `${relWord(c, rel) ? `<span class="ch" style="border-color:${relTone(P, rel)}">${c.t('sf_wind_chip', { w: `<b style="color:${relTone(P, rel)}">${relWord(c, rel)}</b>` })}</span>` : ''}</div>`;
+  // the tiles
+  const tiles = [];
+  if (num(sw.height_m)) tiles.push(beachTile(c, c.t('swell_k'), `${c.fmt(sw.height_m, 1)}&nbsp;m${num(sw.period_s) ? ` · ${c.fmt(sw.period_s)}&nbsp;s` : ''}`, [compassOf(c, sw.from_deg), num(H0?.swell_power_kw_m) ? `${c.fmt(H0.swell_power_kw_m)}&nbsp;kW/m` : ''].filter(Boolean).join(' · '), P.texte, sw.from_deg));
+  if (num(wd.speed_kmh)) tiles.push(beachTile(c, c.t('wind_k'), `${c.fmt(wd.speed_kmh)}&nbsp;${c.t('kmh')}`, [num(wd.gust_kmh) ? `${c.t('gusts')} ${c.fmt(wd.gust_kmh)}` : '', relWord(c, rel)].filter(Boolean).join(' · '), P.vent, wd.from_deg));
+  const tn = tideAtTime(B, c.now), nx = extremesOf(B).find((e) => e.time_utc > c.now);
+  if (num(tn)) tiles.push(beachTile(c, c.t('tide'), `${tn > 0 ? '+' : ''}${c.fmt(tn, 1)}&nbsp;m`, [H0?.tide?.trend === 'rising' ? c.t('sf_rising') : H0?.tide?.trend === 'falling' ? c.t('sf_falling') : '', nx ? c.t(nx.kind === 'high' ? 'high_at' : 'low_at', { t: c.hm(nx.time_utc) }) : ''].filter(Boolean).join(' · ')));
+  if (F.spot.bottom && bottomWords[F.spot.bottom]) tiles.push(beachTile(c, c.t('sf_bottom_k'), c.t(bottomWords[F.spot.bottom]), floor ? c.t('sf_survey_d') : ''));
+  const tilesHtml = tiles.length ? `<div class="bts" style="grid-template-columns:repeat(${wide || tiles.length < 3 ? Math.min(tiles.length, 2) : 2},minmax(0,1fr))">${tiles.join('')}</div>` : '';
+  // the sea floor in section, and what the profile says
+  const hsBreak = num(sw.height_m) ? sw.height_m : num(wv.height_m) ? wv.height_m : null;
+  let cut = '', ind = '';
+  if (floor && num(tn)) {
+    const cw = W, ch = wide ? 250 : 200, xb = hsBreak !== null ? breakAt(floor.Z, tn, hsBreak) : null;
+    cut = `<div class="bloc">${section(c.t('sf_cut_k'), c.t('sf_calc'))}${beachCut(c, cw, ch, { mode: 'surf', Z: floor.Z, tide: tn, hs: hsBreak ?? 0, foot: duneFoot(floor.Z), d0: -90, d1: 500, top: 8, bottom: -8, label: c.t('sf_cut_label'), aria: c.t('sf_cut_k') })}` +
+      `<div class="note" style="margin-top:4px">${hsBreak === null ? c.t('sf_breaks_unknown') : xb !== null ? c.t('sf_breaks_line', { m: xb, h: c.fmt(hsBreak / BREAK_SHARE, 1) }) : c.t('sf_breaks_none')}</div></div>`;
+    const dv = floor.derived, bar = barOf(dv), d300 = floor.Z(300);
+    const rows = [
+      num(dv.upper_slope_pct) ? [c.t('sf_slope'), `${c.fmt(dv.upper_slope_pct, 1)}&nbsp;%`] : null,
+      num(dv.shoreline_m) ? [c.t('sf_shore'), c.t('sf_at_m', { m: dv.shoreline_m })] : null,
+      [c.t('sf_bar'), bar ? c.t('sf_bar_v', { a: c.fmt(bar.amp, 1), d: bar.crest }) : c.t('sf_bar_none')],
+      d300 !== null ? [c.t('sf_deep300'), `${c.fmt(Math.max(0, -d300), 1)}&nbsp;m`] : null,
+    ].filter(Boolean);
+    ind = `<div class="bloc">${section(c.t('sf_ind_k'), c.t('sf_calc'))}<dl class="sfd">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl></div>`;
+  } else if (!floor) cut = `<div class="note">${c.t('sf_nofloor')}</div>`;
+  // what comes: 72 hours, then day by day
+  const hours = outlookFrom(c, B).slice(0, 72);
+  const frieze = hours.length >= 6 ? `<div class="bloc">${section(c.t('sf_out_k'), c.t('sf_out_d'))}${surfFrieze(c, hours, W, wide ? 150 : 128)}</div>` : '';
+  const days = surfDays(c, hours);
+  const credit = foot(c, providers(B.forecast?.attribution, B.activities?.attribution, floor?.attribution));
+  const note = `<div class="note">${c.t('sf_note')}</div>`;
+  if (wide) return `<div class="pile" style="gap:12px">${F.tabs}${head}<div class="duo" style="grid-template-columns:${half}px ${half}px;align-items:start;gap:28px"><div class="pile" style="gap:12px">${round}${chips}${tilesHtml}${days}</div><div class="pile" style="gap:12px">${cut}${ind}${frieze}</div></div>${note}</div>${credit}`;
+  return `<div class="pile" style="gap:10px">${F.tabs}${head}${round}${chips}${tilesHtml}${cut}${ind}${frieze}${days}${note}</div>${credit}`;
+}
+// The days to come in three lines each: the swell at its highest, the wind, the best hour of the daylight.
+function surfDays(c, hours) {
+  const by = new Map();
+  hours.forEach((x) => { const k = c.dayKey(x.time_utc); if (!by.has(k)) by.set(k, []); by.get(k).push(x); });
+  const rows = [...by.entries()].filter(([, v]) => v.some((x) => num(x.swell_m))).slice(0, 3);
+  if (!rows.length) return '';
+  const P = c.P, today = c.dayKey(c.now);
+  const cells = rows.map(([k, v]) => {
+    const top = v.reduce((a, x) => (num(x.swell_m) && (!a || x.swell_m > a.swell_m) ? x : a), null), winds = v.map((x) => x.wind_kmh).filter(num);
+    const bestH = v.filter((x) => x.daylight === true && num(x.points) && num(x.out_of) && x.out_of > 0).sort((a, b) => b.points / b.out_of - a.points / a.out_of)[0];
+    return `<div class="sfj"><b style="color:${k === today ? P.accent : P.t2}">${k === today ? c.t('today_short') : c.dayName(k)}</b>` +
+      `<span>${top ? `${c.fmt(top.swell_m, 1)}&nbsp;m${num(top.swell_s) ? ` · ${c.fmt(top.swell_s)}&nbsp;s` : ''}` : '\u2013'}</span>` +
+      `<span class="t3">${winds.length ? `${c.t('wind_k')} ${c.fmt(Math.min(...winds))}\u2013${c.fmt(Math.max(...winds))}` : ''}</span>` +
+      `<span style="color:${bestH ? pointsTone(P, bestH.points, bestH.out_of) : P.t3}">${bestH ? c.t('sf_best_h', { t: c.hourOnly(bestH.time_utc), p: bestH.points, n: bestH.out_of }) : ''}</span></div>`;
+  }).join('');
+  return `<div class="bloc">${section(c.t('sf_days_k'))}<div class="sfjs" style="grid-template-columns:repeat(${rows.length},minmax(0,1fr))">${cells}</div></div>`;
+}
+
+// ---- the Beach page
+function pagePlage(c) {
+  const F = beachFrame(c);
+  if (F.none) return F.none;
+  const P = c.P, { B, H0, O0, floor } = F, wide = c.wide, half = Math.floor((c.W - 28) / 2), W = wide ? half : c.W, X = B.weather || {}, cur = X.current || {};
+  const waves = H0?.waves?.height_m ?? B.water?.wave_height_m, state = num(waves) ? seaState(waves) : null, rel = H0?.wind?.relative ?? O0?.wind_rel;
+  const sst = B.water?.sea_surface_temperature_c, windKmh = H0?.wind?.speed_kmh ?? cur.wind_kmh;
+  const nowH = (Array.isArray(X.hourly) ? X.hourly : []).filter((h) => h && num(h.time_utc) && hourOf(h.time_utc) >= hourFrom(c)).sort((a, b) => a.time_utc - b.time_utc);
+  // the head: the name and the water
+  const water = num(sst) ? `<div class="beau"><small>${c.t('water')}</small><b>${c.fmt(sst)}°</b></div>` : '';
+  const head = `<div class="bh"><div class="bht"><b>${esc(F.name)}</b><span>${c.local(c.now) ? `${cap(new Intl.DateTimeFormat(c.lang, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(c.local(c.now)))} · ${c.hm(c.now)}` : ''}</span></div>${water}</div>`;
+  // the sea in a sentence, then the air of now
+  const sea = state ? `<div class="plb">${c.t('pl_sea', { w: c.t(`sea_${state}`) })}</div>` : '';
+  const sub = [num(windKmh) ? c.t(relWord(c, rel) ? 'pl_wind_sub' : 'pl_wind_sub0', { w: relWord(c, rel), v: c.fmt(windKmh) }) : ''].filter(Boolean).join(' · ');
+  const kind = num(cur.weather_code) ? atNight(wmoKind(cur.weather_code), nowH[0]?.is_day) : null, label = num(cur.weather_code) ? WMO[c.lang]?.[cur.weather_code] : null;
+  const air = num(cur.temp_c) ? `<div class="pla">${icon(P, kind, 46)}<span class="temp" style="font-size:44px;color:${tempColour(P, cur.temp_c)}">${c.fmt(cur.temp_c)}°</span><div class="plt">${label ? `<b>${esc(label)}</b>` : ''}${num(cur.feels_like_c) ? `<span>${c.t('feels', { t: c.fmt(cur.feels_like_c) })}</span>` : ''}</div></div>` : '';
+  // the sand
+  let sand = '', cut = '';
+  const tn = tideAtTime(B, c.now);
+  if (floor && num(tn)) {
+    const foot = duneFoot(floor.Z), width = (lvl) => { const w = waterlineAt(floor.Z, lvl, Math.max(foot ?? -60, -60), 500); return foot !== null && w !== null ? Math.max(0, w - foot) : null; };
+    const ex = extremesOf(B).filter((e) => num(e.height_m)), nextHigh = ex.find((e) => e.kind === 'high' && e.time_utc > c.now - 3600), nextLow = ex.find((e) => e.kind === 'low' && e.time_utc > c.now - 3600);
+    const stat = (v, t, at) => `<div class="stat"><b>${v === null ? '\u2013' : `${Math.round(v)}&nbsp;m`}</b><span>${t}${at ? `<br>${at}` : ''}</span></div>`;
+    sand = `<div class="stats">${stat(width(tn), c.t('pl_sand_now'), '')}${nextHigh ? stat(width(nextHigh.height_m), c.t('pl_sand_high'), c.hm(nextHigh.time_utc)) : ''}${nextLow ? stat(width(nextLow.height_m), c.t('pl_sand_low'), c.hm(nextLow.time_utc)) : ''}</div>`;
+    cut = `<div class="bloc">${beachCut(c, W, wide ? 230 : 190, { mode: 'plage', Z: floor.Z, tide: tn, hs: 0, d0: -90, d1: 260, top: 8, bottom: -8, label: c.t('pl_cut_label'), aria: c.t('pl_cut_label'), foot, high: nextHigh?.height_m, low: nextLow?.height_m })}<div class="note" style="margin-top:4px">${c.t('pl_cut_note')}</div></div>`;
+  }
+  // the tiles: the baines, the lifeguards, the water, the sun, the UV, the rain, the fishing
+  const tiles = [];
+  if (onBaineCoast(F.spot)) {
+    const w = baineWindow(extremesOf(B), c.now);
+    if (w) tiles.push(beachTile(c, c.t('baines'), w.now ? c.t('baines_now') : c.t('from', { t: c.hm(w.from) }), c.t('baines_until', { t: c.hm(w.to) }), w.now ? P.orange : P.jaune, null, c.t('baines_tip', { a: c.hm(w.from), b: c.hm(w.to), low: c.hm(w.low.time_utc) })));
+  }
+  if (F.spot.lifeguarded === true) tiles.push(beachTile(c, c.t('guard_k'), c.t('guard_v'), c.t('guard_d')));
+  const q = B.bathing?.quality;
+  if (QUALITY_TONE[q]) tiles.push(beachTile(c, c.t('water_quality'), c.t(`quality_${q}`), c.t('quality_d'), P[QUALITY_TONE[q]], null, [B.bathing.name, B.bathing.commune].filter((x) => typeof x === 'string' && x).join(', ')));
+  const sunDays = (Array.isArray(B.activities?.sun) ? B.activities.sun : []).filter((d) => d && num(d.sunrise_utc) && num(d.sunset_utc)).sort((a, b) => a.sunrise_utc - b.sunrise_utc);
+  const sunToday = sunDays.find((d) => d.sunrise_utc <= c.now && c.now < d.sunset_utc), sunNext = sunDays.find((d) => d.sunrise_utc > c.now);
+  if (sunToday) tiles.push(beachTile(c, c.t('sunset_k'), c.hm(sunToday.sunset_utc), sunNext ? c.t('sunrise_d', { t: c.hm(sunNext.sunrise_utc) }) : '', P.icon.soleil));
+  else if (sunNext) tiles.push(beachTile(c, c.t('sunrise_k'), c.hm(sunNext.sunrise_utc), c.t('sunset_d', { t: c.hm(sunNext.sunset_utc) }), P.icon.soleil));
+  const uv = nowH[0]?.uv_index ?? cur.uv_index;
+  if (num(uv)) { const n = notch(UV_FROM, uv); tiles.push(beachTile(c, 'UV', c.fmt(uv, 1), c.t('uv_words')[n], P[UV_TONE[n]])); }
+  const mm = nowH[0]?.precipitation_mm;
+  if (num(mm)) tiles.push(beachTile(c, c.t('pl_rain_k'), mm >= 0.1 ? `${c.fmt(mm, 1)}&nbsp;mm` : c.t('pl_dry'), c.t('pl_this_hour'), mm >= 0.1 ? P.pluie : P.texte));
+  const fishing = (Array.isArray(B.activities?.activities) ? B.activities.activities : []).find((a) => a && a.id === 'shore_fishing' && a.available !== false);
+  if (fishing?.best_slot && num(fishing.best_slot.start_utc) && num(fishing.best_slot.end_utc)) tiles.push(beachTile(c, c.t('act_shore_fishing'), `${c.hm(fishing.best_slot.start_utc)}\u2013${c.hm(fishing.best_slot.end_utc)}`, c.t('pl_fish_d')));
+  const nx = extremesOf(B).find((e) => e.time_utc > c.now);
+  if (!sand && num(tn)) tiles.unshift(beachTile(c, c.t('tide'), `${tn > 0 ? '+' : ''}${c.fmt(tn, 1)}&nbsp;m`, nx ? c.t(nx.kind === 'high' ? 'high_at' : 'low_at', { t: c.hm(nx.time_utc) }) : ''));
+  const tilesHtml = tiles.length ? `<div class="bts">${tiles.join('')}</div>` : '';
+  // what comes: the tide of the day, the hours of the weather, the days of the weather and the sea
+  const hoursOut = outlookFrom(c, B), tideStrip = beachTideStrip(c, B, hoursOut, W, wide ? 110 : 92);
+  const tideBlk = tideStrip ? `<div class="bloc">${section(c.t('tide_24'), onBaineCoast(F.spot) ? c.t('pl_baines_key') : '')}${tideStrip}</div>` : '';
+  const hrs = plageHours(c, nowH, W), dys = plageDays(c, X, hoursOut, W);
+  const credit = foot(c, providers(B.forecast?.attribution, B.activities?.attribution, X.weather_attribution, floor?.attribution), '');
+  const note = `<div class="note">${c.t('pl_note')}</div>`;
+  if (wide) return `<div class="pile" style="gap:12px">${F.tabs}${head}<div class="duo" style="grid-template-columns:${half}px ${half}px;align-items:start;gap:28px"><div class="pile" style="gap:12px">${sea}${sub ? `<div class="t2" style="font-size:14px;margin-top:-6px">${sub}</div>` : ''}${air}${sand}${tilesHtml}</div><div class="pile" style="gap:12px">${cut}${tideBlk}${hrs}${dys}</div></div>${note}</div>${credit}`;
+  return `<div class="pile" style="gap:10px">${F.tabs}${head}${sea}${sub ? `<div class="t2" style="font-size:14px;margin-top:-6px">${sub}</div>` : ''}${air}${sand}${cut}${tilesHtml}${tideBlk}${hrs}${dys}${note}</div>${credit}`;
+}
+// The next 24 hours of the weather at the beach, one column every three hours (two on a narrow card): the hour, the sky, the
+// temperature, the rain and the wind.
+function plageHours(c, hours, w) {
+  const P = c.P, step = w < 340 ? 4 : 3, n = Math.max(4, Math.min(8, Math.floor(w / 46)));
+  const list = hours.filter((h, i) => i % step === 0).slice(0, n);
+  if (list.length < 3) return '';
+  const col = (h) => {
+    const kind = atNight(wmoKind(h.weather_code), h.is_day), rain = num(h.precipitation_mm) && h.precipitation_mm >= 0.1;
+    return `<span class="plh"><b>${c.hourOnly(h.time_utc)}</b>${icon(P, kind, 26)}<span class="pltmp" style="color:${num(h.temp_c) ? tempColour(P, h.temp_c) : P.t3}">${num(h.temp_c) ? `${c.fmt(h.temp_c)}°` : '\u2013'}</span>` +
+      `<span style="color:${rain ? P.pluie : P.t3}">${rain ? `${c.fmt(h.precipitation_mm, 1)}&nbsp;mm` : num(h.precipitation_probability_pct) && h.precipitation_probability_pct >= 20 ? `${c.fmt(h.precipitation_probability_pct)}&nbsp;%` : '&nbsp;'}</span>` +
+      `<span class="t3">${num(h.wind_kmh) ? c.fmt(h.wind_kmh) : '&nbsp;'}</span></span>`;
+  };
+  return `<div class="bloc">${section(c.t('pl_hours_k'), c.t('pl_hours_d'))}<div class="plhs" style="grid-template-columns:repeat(${list.length},minmax(0,1fr))">${list.map(col).join('')}</div></div>`;
+}
+// The days to come: the sky, the temperatures, the rain, the wind; for the three first the sea (the swell at its highest, from the outlook).
+function plageDays(c, X, hours, w) {
+  const P = c.P, today = c.dayKey(c.now), days = (Array.isArray(X.daily) ? X.daily : []).filter((d) => d && typeof d.date === 'string' && d.date >= today).slice(0, w < 340 ? 4 : 5);
+  if (days.length < 2) return '';
+  const sea = new Map();
+  hours.forEach((x) => { const k = c.dayKey(x.time_utc), m = sea.get(k) || 0; if (num(x.waves_m) && x.waves_m > m) sea.set(k, x.waves_m); });
+  const col = (d) => {
+    const k = d.date, kind = wmoKind(d.code), rain = num(d.rain_mm) && d.rain_mm >= 0.5;
+    return `<span class="pld"><b style="color:${k === today ? P.accent : P.t2}">${k === today ? c.t('today_short') : c.dayName(k)}</b>${icon(P, kind, 28)}` +
+      `<span class="pltmp" style="color:${num(d.tmax) ? tempColour(P, d.tmax) : P.t3}">${num(d.tmax) ? `${c.fmt(d.tmax)}°` : '\u2013'}</span><span class="t3">${num(d.tmin) ? `${c.fmt(d.tmin)}°` : '&nbsp;'}</span>` +
+      `<span style="color:${rain ? P.pluie : P.t3}">${rain ? `${c.fmt(d.rain_mm)}&nbsp;mm` : c.t('pl_dry_day')}</span>` +
+      `<span class="t3">${num(d.wind_max) ? c.fmt(d.wind_max) : '&nbsp;'}</span>` +
+      `<span style="color:${P.pluie}">${sea.has(k) ? `${c.fmt(sea.get(k), 1)}&nbsp;m` : '&nbsp;'}</span></span>`;
+  };
+  return `<div class="bloc">${section(c.t('pl_days_k'), c.t('pl_days_d'))}<div class="plds" style="grid-template-columns:repeat(${days.length},minmax(0,1fr))">${days.map(col).join('')}</div></div>`;
+}
+const PAGE_RENDER = { home: pageHome, details: pageDetails, alerts: pageAlerts, place: pagePlace, sea: pageSea, surf: pageSurf, plage: pagePlage, map: pageMap, mountain: pageMountain, normal: pageNormal };
 
 // ------------------------------------------------------------------------------------------------------------------- style
 // The home and Details pages (`.pile`) set their own line height: Home Assistant gives its text 1.6, which made their blocks
@@ -5202,6 +5630,23 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .bto{cursor:pointer}
 .bto.on{border-color:var(--vc-accent)}
 .bt .chev{color:var(--vc-accent);font-weight:700}
+.sfr{display:flex;align-items:center;gap:14px;min-width:0}
+.sfk{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px;font-size:13px;color:var(--vc-t2);flex:1 1 auto;min-width:0}
+.sfk li{display:flex;align-items:center;gap:8px}.sfk i{display:block;width:16px;height:4px;border-radius:2px;flex:none}
+.sfs{display:flex;flex-direction:column;align-items:center;position:relative;flex:none;line-height:1.05;width:62px}
+.sfs svg{display:block}.sfs b{position:absolute;top:17px;font-size:21px}.sfs small{font-size:11px;color:var(--vc-t3);margin-top:2px}
+.sfc{display:flex;flex-wrap:wrap;gap:6px}
+.ch{border:1.5px solid var(--vc-filet);border-radius:999px;padding:3px 10px;font-size:13px;color:var(--vc-t2)}
+.sfd{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 12px;margin:0;font-size:14px}.sfd dt{color:var(--vc-t2)}.sfd dd{margin:0;font-weight:700;text-align:right}
+.sfjs,.plhs,.plds{display:grid;gap:6px}
+.sfj{display:flex;flex-direction:column;gap:2px;border:1.5px solid var(--vc-filet);border-radius:12px;padding:6px 8px;min-width:0;font-size:12.5px}
+.sfj b{font-size:14px}.sfj span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.plb{font-size:26px;font-weight:700;line-height:1.1}
+.pla{display:flex;align-items:center;gap:12px}.plt{display:flex;flex-direction:column;gap:2px;font-size:14px;color:var(--vc-t2);min-width:0}.plt b{color:var(--vc-texte);font-size:16px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.stat{border:1.5px solid var(--vc-filet);border-radius:12px;padding:6px 8px;display:flex;flex-direction:column;gap:1px;min-width:0}.stat b{font-size:22px}.stat span{font-size:11.5px;color:var(--vc-t2)}
+.plh,.pld{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;font-size:12.5px;white-space:nowrap;line-height:1.15}
+.plh b,.pld b{font-size:12.5px;color:var(--vc-t2)}.pltmp{font-weight:700;font-size:15px}
 .bback{font-size:11px;font-weight:700;color:var(--vc-accent);white-space:nowrap}
 .bmer .note.one{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bpr>.bpd{width:10px;height:10px;border-radius:50%}
@@ -5711,7 +6156,7 @@ function pointWeather(c, lat, lon, weather) {
 // is chosen again or the card is left alone (`idle`). The place of Home Assistant stays the one of the entry.
 const MAX_SAVED_PLACES = 20, SAVED_NAME_MAX = 40;
 const SAVED_ICONS = { pin: 'repere', home: 'accueil', fish: 'poisson', mountain: 'montagne', waves: 'vagues', star: 'etoile' };
-const AT_PAGES_OFF = ['sea', 'place']; // pages of the place of Home Assistant only: its beaches, its risks and its rivers
+const AT_PAGES_OFF = ['sea', 'surf', 'plage', 'place']; // pages of the place of Home Assistant only: its beaches, its risks and its rivers
 const PICK_PRESS_MS = 550, PICK_MOVE_PX = 10, PICK_QUIET_MS = 700; // a long press; a click just after a pick is not a "close"
 const PICK_HINT_KEY = 'vigie-card-pick-hint'; // the hint of the gesture, shown until a point is picked on this screen
 const HOME_ID = '@home';
@@ -6271,7 +6716,7 @@ class VigieCard extends HTMLElement {
 
   // The beach of the Sea page shown (its rank in the list): a beach of the configuration, or the spot of the data.
   _beachNow() {
-    if (!(this._config?._pages || []).includes('sea')) return null;
+    if (!(this._config?._pages || []).some((p) => BEACH_PAGES.includes(p))) return null;
     const list = beachList(this._config, this._data, this._spotNames);
     if (!list.length) return null;
     this._beachIdx = clamp(this._beachIdx || 0, 0, list.length - 1);
@@ -6509,7 +6954,7 @@ class VigieCard extends HTMLElement {
     this._keptUnsub = null; this._keptFor = null;
   }
   // A new list of kept beaches (`null`: none written yet, the configuration's): the beach shown on the Sea page stays shown.
-  _applyKept(spots, shownId = this._page === 'sea' ? this._beachNow()?.id : null) {
+  _applyKept(spots, shownId = BEACH_PAGES.includes(this._page) ? this._beachNow()?.id : null) {
     this._kept = Array.isArray(spots) ? spots.filter((b) => typeof b === 'string' && b) : null;
     this._config = { ...this._config, _kept: this._kept, _temp: this._temp || null };
     if (shownId) { const i = beachesOf(this._config).indexOf(shownId); if (i >= 0) this._beachIdx = i; }
@@ -6524,7 +6969,7 @@ class VigieCard extends HTMLElement {
     const kept = keptOf(this._config), on = !kept.includes(id);
     if (on && kept.length >= MAX_BEACHES) return;
     const next = on ? [...kept, id] : kept.filter((b) => b !== id);
-    const shown = this._page === 'sea' ? this._beachNow()?.id : null;
+    const shown = BEACH_PAGES.includes(this._page) ? this._beachNow()?.id : null;
     if (!on && shown === id) this._temp = id; // the beach shown stays, its star empty, until another page is chosen
     if (on && this._temp === id) this._temp = null;
     const before = this._kept;
@@ -6776,7 +7221,7 @@ class VigieCard extends HTMLElement {
     this._mapDraw();
     // The spots are shown by the Map page and name the beaches of the Sea page; elsewhere (asked ahead from the home page) the
     // answer changes the page only when it says the integration has no map: the tab of the Map page goes.
-    if (this._page === 'map' || this._page === 'sea' || gone() !== wasGone) this._renderSoon();
+    if (this._page === 'map' || BEACH_PAGES.includes(this._page) || gone() !== wasGone) this._renderSoon();
   }
   // The places of the coast, asked once for every card of the page (the integration reads them once a day).
   async _fetchPlaces() {
@@ -7745,7 +8190,7 @@ class VigieCard extends HTMLElement {
     const width = (this._width || 380) - 2;
     const lang = this._lang || 'en';
     // The beach a sheet of the Map page opened stays a tab of the Sea page only while the Sea page is shown.
-    if (this._temp && this._page !== 'sea') { this._temp = null; this._config = { ...this._config, _temp: null }; }
+    if (this._temp && !BEACH_PAGES.includes(this._page)) { this._temp = null; this._config = { ...this._config, _temp: null }; }
     const S = this._stationNow();
     if (S && stationKey(this._config, S) !== this._mKey) { this._mKey = stationKey(this._config, S); this._mountain = lastAnswer(this._mKey); this._mError = null; }
     const Bn = this._beachNow();

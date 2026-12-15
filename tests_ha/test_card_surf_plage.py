@@ -1,0 +1,189 @@
+"""The Surf and Beach pages of the card (ADR 0084): the same beach as the Sea page, shown to the one who rides (the round, the sea
+floor in section with the estimated breaking point, what the profile says, the hours and the days to come) and to the one who
+walks (the sea in a word, the air, the sand left by the tide, the tiles, the tide of the day, the weather and the sea to come).
+
+The beach is what ``vigie/card/beach`` answers for the Plage des Corsaires, made by the integration's own trimming from the real
+answers recorded on 2026-11-27 (the air: the hours of Lorient of 2026-12-11, moved to the day of the beach), the sea floor from the
+bundled survey. The clock is frozen at 18:12 in Biarritz. The pages are drawn by Node outside a browser, like the others.
+"""
+
+from __future__ import annotations
+
+import copy
+import datetime as dt
+import json
+import shutil
+import subprocess
+from typing import Any
+
+import pytest
+
+from custom_components.vigie.card import CARD_FILE
+from custom_components.vigie.weather_data import (
+    bathing_site,
+    beach_activities,
+    beach_forecast,
+    beach_outlook,
+    beach_seabed,
+    beach_water,
+    beach_weather,
+)
+
+from .conftest import SPOT, recorded
+from .test_card_season import text
+
+pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is not installed here (it is in CI)")
+
+READ_UTC = 1_795_799_503  # 2026-11-27 17:11:43 UTC
+NOW = READ_UTC + 17  # 18:12 in Biarritz
+FORECAST = recorded(f"surfspot_{SPOT}_2026-11-27.json")
+ACTIVITIES = recorded(f"activities_{SPOT}_2026-11-27.json")
+BATHING = recorded(f"seaplaces_{SPOT}_2026-11-27.json")
+POINT = recorded("point_biarritz_2026-11-22.json")
+AIR = recorded("point_lorient_2026-12-11.json")
+SEABED = recorded(f"seabed_{SPOT}_2026-12-15.json")
+NEAR = {"id": SPOT, "name": "Plage des Corsaires", "place": "Biarritz", "distance_km": 1.2}
+
+RUNNER = r"""
+const fs = require('fs'), vm = require('vm');
+const input = JSON.parse(fs.readFileSync(0, 'utf8'));
+const context = { console, HTMLElement: class {}, customElements: { get: () => undefined, define: () => {} } };
+context.window = context;
+vm.createContext(context);
+vm.runInContext(`Date.now = () => ${Number(input.now_ms)};`, context);
+vm.runInContext(fs.readFileSync(process.argv[1], 'utf8'), context, { filename: 'vigie-card.js' });
+context.__input = input;
+process.stdout.write(vm.runInContext(`(() => {
+  const i = __input;
+  const config = { type: 'custom:vigie-card', _pages: PAGE_IDS, _beach: 0, beaches: [i.spot_id] };
+  const data = { point: i.home, warnings: null, tides: null, normals: null, spot: null, activities: null };
+  const c = makeContext(i.lang, true, i.width, data, config);
+  c.beach = i.beach; c.beachError = i.error || null; c.spots = [i.near]; c.keptReady = false;
+  return JSON.stringify({ surf: pageSurf(c), plage: pagePlage(c), pages: availablePages(c, PAGE_IDS),
+    breaks: i.floor_tests ? i.floor_tests.map(([tide, hs]) => { const f = seabedOf(c.beach); return f ? breakAt(f.Z, tide, hs) : 'nofloor'; }) : null });
+})()`, context));
+"""
+
+
+def shifted_air() -> dict[str, Any]:
+    """The hours and the days of Lorient moved onto the day of the beach, on the hour."""
+    air = copy.deepcopy(AIR)
+    delta = (READ_UTC // 3600) * 3600 - air["hourly"][0]["time_utc"]
+    for hour in air["hourly"]:
+        hour["time_utc"] += delta
+    gap = (dt.date(2026, 11, 27) - dt.date.fromisoformat(air["daily"][0]["date"])).days
+    for day in air["daily"]:
+        day["date"] = (dt.date.fromisoformat(day["date"]) + dt.timedelta(days=gap)).isoformat()
+    return air
+
+
+def beach(*, seabed: Any = SEABED, air: bool = True) -> dict[str, Any]:
+    forecast = beach_forecast(copy.deepcopy(FORECAST), READ_UTC)
+    assert forecast is not None
+    return {
+        "language": "fr",
+        "spot": {**NEAR, **forecast["spot"]},
+        "forecast": forecast,
+        "activities": beach_activities(copy.deepcopy(ACTIVITIES), READ_UTC),
+        "water": beach_water(POINT),
+        "bathing": bathing_site(BATHING, FORECAST["spot"]),
+        "outlook": beach_outlook(FORECAST, READ_UTC),
+        "weather": beach_weather(shifted_air(), READ_UTC) if air else None,
+        "seabed": beach_seabed(seabed) if seabed else None,
+    }
+
+
+def render(answer: Any, *, lang: str = "fr", width: int = 480, error: str | None = None, floor_tests: Any = None) -> dict[str, Any]:
+    result = subprocess.run(
+        ["node", "-e", RUNNER, str(CARD_FILE)],
+        input=json.dumps({"lang": lang, "width": width, "now_ms": NOW * 1000, "home": POINT, "beach": answer, "error": error,
+                          "spot_id": SPOT, "near": NEAR, "floor_tests": floor_tests}),
+        capture_output=True, text=True, encoding="utf-8", check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    return json.loads(result.stdout)
+
+
+def test_the_surf_page_gives_the_round_the_section_the_profile_and_what_comes() -> None:
+    out = render(beach())
+    page, words = out["surf"], text(out["surf"])
+    assert "Plage des Corsaires La plage regarde vers NO · 296°" in words
+    # The round, the note of the hour, the words on the swell and the wind against the shore.
+    assert "Houle de NO" in words and "Vent de SE" in words and "sur 8" in words
+    assert "Bon" in words and "Houle de face · 3°" in words and "Vent de terre" in words
+    # The tiles of the hour, and the sea floor of the survey.
+    assert "Houle 1,1 m · 9 s NO · 6 kW/m" in words and "Vent 3 km/h rafales 6 · de terre" in words
+    assert "Marée +1,6 m montante · pleine mer 18 h 25" in words and "Fond Sable levé 2020-2022" in words
+    # The section, with the breaking point worked out from the swell and the tide, and what the profile says.
+    assert "Coupe du fond calculé" in words and "Déferle à ≈ 85 m" in words
+    assert "La vague casse à environ 85 m du spot, par 1,5 m de fond (estimation)." in words
+    assert "Pente du haut de plage 2,2 %" in words and "Trait de côte (0 m IGN69) à 85 m" in words
+    assert "Barre de sable 0,5 m, crête à 180 m" in words and "Profondeur à 300 m 5 m" in words
+    # The hours and the days to come: a bar an hour (the tide as a line), the best hour, then day by day.
+    assert "Les prochaines heures houle, note de Vigie, marée" in words and "Meilleur : Sam 9 h" in words
+    assert "Jour par jour" in words and "Auj." in words and "2,4 m · 12 s" in words and "meilleur 9 h · 8/8" in words
+    # What the page does not claim, and the credit of the survey.
+    assert "levé de 2020-2022" in words and "ne remplacent les consignes de sécurité" in words
+    assert "Données :" in words and 'role="img"' in page
+
+
+def test_the_beach_page_gives_the_sea_the_air_the_sand_and_what_comes() -> None:
+    out = render(beach())
+    page, words = out["plage"], text(out["plage"])
+    assert "Plage des Corsaires Vendredi 27 novembre · 18 h 12 eau 16°" in words
+    assert "Mer agitée vent de terre de 3 km/h" in words and "11° Couvert ressenti 9°" in words
+    # The sand left by the tide, now and at the next high and low waters, from the survey.
+    assert "31 m de sable maintenant" in words and "31 m à pleine mer 18 h 25" in words and "82 m à basse mer 0 h 27" in words
+    assert "≈ 31 m de sable" in words and "pleine mer 1,7 m" in words and "basse mer -1,6 m" in words
+    assert "l’écart n’est pas calculé" in words and "levé en 2020-2022" in words
+    # The tiles: the baïnes, the lifeguards, the water, the sun, the UV, the rain, the fishing slot.
+    for tile in ("Baïnes dès 21 h 27 jusqu’à 3 h 27", "Plage surveillée En saison pas tous les jours", "Qualité de l’eau Excellente classe sur 4 ans",
+                 "Lever du soleil 8 h 15 coucher 17 h 32", "UV 0 faible", "Pluie Sec cette heure", "Pêche à pied 11 h–13 h marée basse"):
+        assert tile in words, tile
+    # The tide of the day, the hours of the weather by 3 hours, the days with the sea of the three first.
+    assert "Marée · 24 h baïnes en orange" in words and "PM 18 h 25" in words and "BM 0 h 27" in words
+    assert "Les heures qui viennent ciel, pluie, vent km/h" in words and "Les jours qui viennent ciel, pluie, vent, mer" in words
+    assert "Auj." in words and "1,6 m" in words and "2,4 m" in words and "2,1 m" in words
+    assert "Météo-France" in words.split("Données :")[1] and "ne remplace ni les consignes des sauveteurs" in words
+    assert page.count("<svg") >= 4
+
+
+def test_in_english_and_wide() -> None:
+    out = render(beach(), lang="en", width=1144)
+    surf, plage = text(out["surf"]), text(out["plage"])
+    assert 'class="duo"' in out["surf"] and 'class="duo"' in out["plage"]
+    assert "The beach faces NW · 296°" in surf and "Breaks at ≈ 85 m" in surf and "Slope of the upper beach 2.2 %" in surf
+    assert "Day by day" in surf and "best 09:00 · 8/8" in surf
+    assert "moderate sea offshore wind of 3 km/h" in plage and "11° Overcast feels like 9°" in plage
+    assert "31 m of sand now" in plage and "The days to come" in plage and "rip currents in orange" in plage
+
+
+def test_without_a_survey_or_an_air_the_pages_give_what_they_have_and_no_more() -> None:
+    out = render(beach(seabed=None, air=False))
+    surf, plage = text(out["surf"]), text(out["plage"])
+    # No section and no sand width: a line says why; the swell, the wind and the hours are still there.
+    assert "Pas de levé du fond pour cette plage" in surf and "Déferle" not in surf and "Pente du haut de plage" not in surf
+    assert "Houle 1,1 m · 9 s" in surf and "Les prochaines heures" in surf
+    assert "de sable" not in plage and "Coupe" not in plage and "PLAGE EN COUPE" not in out["plage"]
+    # No air: no weather, no hours and no days of it; the sea, the tide and the tiles stay.
+    assert "Mer agitée" in plage and "Marée +1,6 m" in plage and "Les heures qui viennent" not in plage and "Les jours qui viennent" not in plage
+    assert "ressenti" not in plage
+
+
+def test_a_survey_with_nothing_in_it_is_not_drawn_and_a_gap_stops_the_breaking_point() -> None:
+    empty = copy.deepcopy(SEABED)
+    empty["profiles"] = [[None] * len(row) for row in empty["profiles"]]
+    out = render(beach(seabed=empty))
+    assert "Pas de levé du fond pour cette plage" in text(out["surf"]) and "Déferle" not in text(out["surf"])
+    # A wave of 1.1 m at +1.6 m of tide breaks at 85 m ; a bigger one further out ; a tide too low or a flat sea, nowhere
+    # that is not on the profile ; never a value drawn across a gap.
+    out = render(beach(), floor_tests=[[1.6, 1.1], [1.6, 2.4], [1.6, 0.05]])
+    near, big, flat = out["breaks"]
+    assert near == 85 and big > near and (flat is None or flat <= near)
+
+
+def test_the_pages_are_listed_with_the_sea_and_fail_with_it() -> None:
+    out = render(beach())
+    assert {"sea", "surf", "plage"} <= set(out["pages"])
+    out = render(None, error="unknown_command")
+    assert "Pas de plage à montrer ici" in text(out["surf"]) and "Pas de plage à montrer ici" in text(out["plage"])
