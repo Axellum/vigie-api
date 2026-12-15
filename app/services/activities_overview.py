@@ -5,6 +5,9 @@ activity: the best verdict of the daylight hours of the next 24 hours, why it is
 current hour. No request is added to a provider: the swell and the wind of all the spots are the two every-spot answers that
 ``GET /v1/surf/overview`` reads and keeps (same cache entries), the tide is computed here, and the official coastal warnings are the
 cached ones of ``GET /v1/vigilances``, asked once per spot and kept five minutes (and prewarmed by ``warm_overview`` while fresh).
+Asking the warnings of every spot again takes seconds (about 17 on the server, up to 30 at the turn of the hour): while that is done,
+the overview worked out last, if no older than ``PREVIOUS_SERVED_S``, is the answer, and the next one is worked out once, in the
+background (``_rebuild``), rather than by every request that comes in meanwhile.
 
 A spot the wave model gave nothing for is left out, never filled in. A spot whose warnings could not be read says so (``warnings:
 unknown``) and nothing is capped there.
@@ -37,12 +40,15 @@ HOUR = 3600
 HEADLINE_HOURS = activities.HEADLINE_HOURS
 WARNINGS_TTL_S = 300.0  # the answers cache says five minutes (ACTIVITIES_CACHE): a warning can come in
 WARNINGS_PARALLEL = 6  # how many spots ask the warnings at once; the sources are cached, this only keeps the first call from piling up
+PREVIOUS_SERVED_S = 2 * WARNINGS_TTL_S  # the overview of the last bucket is the answer while the next is worked out, up to this age
 _LEVELS = (SeverityLevel.RED.value, SeverityLevel.ORANGE.value)  # the levels that change a verdict, the highest first
 
 # Warnings read per spot: (5-minute wall bucket, alerts). Only an answer that could be read is kept: a failure is asked again on the next call.
 _warnings_memo: dict[str, tuple[int, list[ActivityAlert]]] = {}
-# The last overview worked out: what it was made from, and the overview.
-_memo: Optional[tuple[object, object, int, int, float, float, Optional[BoatCategory], ActivitiesOverview]] = None
+# The last overview worked out: what it was made from, the overview, and when it was worked out.
+_memo: Optional[tuple[object, object, int, int, float, float, Optional[BoatCategory], ActivitiesOverview, float]] = None
+# The overview being worked out again in the background, while the previous one is served (one at a time).
+_rebuild: Optional[asyncio.Task[ActivitiesOverview]] = None
 
 
 def _coastal_level(alerts: list[ActivityAlert], first_hour: int) -> Optional[str]:
@@ -163,11 +169,14 @@ async def overview(
     *,
     demand: bool = True,
     cache_only: bool = False,
+    previous: bool = True,
 ) -> ActivitiesOverview:
     """Every spot in short. ``surf.NoSurfForecast`` when the swell of no spot can be had; ``ValueError`` when the wind range is not one.
 
     ``demand=False`` is for the scheduler's prewarming read (forwarded to ``collector.fetch_all`` without recording client demand).
     ``cache_only=True`` reads only fresh cached surf answers without sending any upstream request.
+    A request (``previous=True``, without ``cache_only``) whose overview is not worked out yet gets the one worked out last for the
+    same wind range and boat category, when no older than ``PREVIOUS_SERVED_S``, and the next one is worked out in the background.
     """
     global _memo
     if not 0 < wind_min_kn < wind_max_kn <= activities.MAX_WIND_KN:
@@ -204,6 +213,15 @@ async def overview(
         and (memo[4], memo[5], memo[6]) == (wind_min_kn, wind_max_kn, boat_category)
     ):
         return memo[7]
+    if (
+        previous
+        and not cache_only
+        and memo is not None
+        and (memo[4], memo[5], memo[6]) == (wind_min_kn, wind_max_kn, boat_category)
+        and 0 <= now_unix - memo[8] <= PREVIOUS_SERVED_S
+    ):
+        _rebuild_soon(collector, vigilances, now_unix, wind_min_kn, wind_max_kn, boat_category)
+        return memo[7]
     gate = asyncio.Semaphore(WARNINGS_PARALLEL)
     asked = [(spot_id, lat, lon) for spot_id, lat, lon in points if spot_id in swell_data]
     answers = await asyncio.gather(*(_warnings_of(vigilances, spot_id, lat, lon, bucket, gate) for spot_id, lat, lon in asked))
@@ -220,8 +238,47 @@ async def overview(
         boat_category,
     )
     if all(known for _, known in warnings.values()) and (_memo is None or (hour, bucket) >= (_memo[2], _memo[3])):
-        _memo = (swell_data, wind_data, hour, bucket, wind_min_kn, wind_max_kn, boat_category, built)
+        _memo = (swell_data, wind_data, hour, bucket, wind_min_kn, wind_max_kn, boat_category, built, now_unix)
     return built
+
+
+def _rebuild_soon(
+    collector: SurfForecastCollector,
+    vigilances: Any,
+    now_unix: float,
+    wind_min_kn: float,
+    wind_max_kn: float,
+    boat_category: Optional[BoatCategory],
+) -> None:
+    """Work the overview out again in the background, unless that is being done already (it then lands in ``_memo``)."""
+    global _rebuild
+    if _running() is not None:
+        return
+    _rebuild = asyncio.create_task(
+        overview(collector, vigilances, now_unix, wind_min_kn, wind_max_kn, boat_category, demand=False, previous=False)
+    )
+    _rebuild.add_done_callback(_said)
+
+
+def _said(task: asyncio.Task[ActivitiesOverview]) -> None:
+    """A background overview that failed is logged; the requests go on with the previous one until it is too old."""
+    if not task.cancelled() and task.exception() is not None:
+        _log.warning("the activities overview could not be worked out again", exc_info=task.exception())
+
+
+def _running() -> Optional[asyncio.Task[ActivitiesOverview]]:
+    """The background overview still being worked out in this event loop (one left by a loop that is gone is not)."""
+    task = _rebuild
+    if task is None or task.done() or task.get_loop() is not asyncio.get_running_loop():
+        return None
+    return task
+
+
+async def _rebuilt() -> None:
+    """Wait for the overview being worked out in the background, if any (its failure was logged by ``_said``)."""
+    task = _running()
+    if task is not None:
+        await asyncio.wait({task})
 
 
 async def warm_overview(collector: SurfForecastCollector, vigilances: Any, now_unix: float) -> bool:
@@ -237,6 +294,7 @@ async def warm_overview(collector: SurfForecastCollector, vigilances: Any, now_u
     if vigilances is None or not (collector.all_fresh("swell") and collector.all_fresh("wind")):
         return False
     before = _memo
+    await _rebuilt()  # a request had it worked out already: the same warnings are not asked twice at once
     try:
         built = await overview(
             collector,

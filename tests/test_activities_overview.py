@@ -6,6 +6,8 @@ leave out a spot the wave model gave nothing for; and say, spot by spot, when th
 
 from __future__ import annotations
 
+import asyncio
+import logging
 from typing import Any
 from unittest.mock import AsyncMock
 
@@ -41,6 +43,7 @@ def isolated(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     monkeypatch.setattr(surf, "spot_file", lambda: SPOT_FILE)
     monkeypatch.setattr(activities_overview, "_memo", None)
     monkeypatch.setattr(activities_overview, "_warnings_memo", {})
+    monkeypatch.setattr(activities_overview, "_rebuild", None)
     return SPOT_FILE
 
 
@@ -53,7 +56,7 @@ class FakeCollector:
         self.stale = stale
         self.asked: list[str] = []
 
-    async def fetch_all(self, kind: str, points: tuple[Any, ...]) -> tuple[dict[str, dict[str, Any]], bool]:
+    async def fetch_all(self, kind: str, points: tuple[Any, ...], **_: Any) -> tuple[dict[str, dict[str, Any]], bool]:
         self.asked.append(kind)
         data = self.swell if kind == "swell" else self.wind
         if isinstance(data, BaseException):
@@ -265,3 +268,108 @@ def test_the_route_is_documented_and_the_spot_route_still_answers(client: TestCl
     operation = paths["/v1/activities/overview"]["get"]
     assert set(operation["responses"]) >= {"200", "422", "503"} and "Not for safety" in operation["description"]
     assert "/v1/activities/{spot_id}" in paths
+
+
+# ------------------------------------------------------------------------------------------ while the next overview is worked out
+
+
+class HeldVigilances(FakeVigilances):
+    """Warnings that answer only once ``open`` is set: asking every spot's warnings again takes seconds on the server."""
+
+    def __init__(self) -> None:
+        super().__init__(response([], ["ok"]))
+        self.open = asyncio.Event()
+        self.open.set()
+
+    async def for_point(self, lat: float, lon: float) -> Any:
+        self.calls.append((lat, lon))
+        await self.open.wait()
+        assert self.answer is not None
+        return self.answer
+
+
+async def settle() -> None:
+    """Let the tasks started meanwhile run until they wait (a gather takes a few turns of the event loop)."""
+    for _ in range(20):
+        await asyncio.sleep(0)
+
+
+class FreshCollector(FakeCollector):
+    """The every-spot answers, fresh, as the scheduler's warm-up wants them."""
+
+    def all_fresh(self, kind: str) -> bool:
+        return True
+
+
+@pytest.mark.asyncio
+async def test_the_next_bucket_is_answered_at_once_by_the_last_overview_and_worked_out_once_behind() -> None:
+    collector, vigilances = FakeCollector(), HeldVigilances()
+    first = await activities_overview.overview(collector, vigilances, NOW)  # type: ignore[arg-type]
+    assert len(vigilances.calls) == 1
+    vigilances.open.clear()
+    later = NOW + activities_overview.WARNINGS_TTL_S  # the next five minutes: the warnings are asked again
+    answers = await asyncio.gather(*(activities_overview.overview(collector, vigilances, later) for _ in range(3)))  # type: ignore[arg-type]
+    assert all(answer is first for answer in answers)  # at once, without waiting for the warnings
+    await settle()
+    assert len(vigilances.calls) == 2  # worked out once in the background, not once per request
+    vigilances.open.set()
+    await activities_overview._rebuilt()
+    memo = activities_overview._memo
+    assert memo is not None and memo[7] is not first and memo[3] == int(later // activities_overview.WARNINGS_TTL_S)
+    assert await activities_overview.overview(collector, vigilances, later + 1) is memo[7]  # type: ignore[arg-type]
+    assert len(vigilances.calls) == 2
+
+
+@pytest.mark.asyncio
+async def test_an_overview_older_than_two_buckets_is_worked_out_before_the_answer() -> None:
+    collector, vigilances = FakeCollector(), HeldVigilances()
+    first = await activities_overview.overview(collector, vigilances, NOW)  # type: ignore[arg-type]
+    later = NOW + activities_overview.PREVIOUS_SERVED_S + 1
+    again = await activities_overview.overview(collector, vigilances, later)  # type: ignore[arg-type]
+    assert again is not first and again.generated_utc == int(later) and len(vigilances.calls) == 2
+    assert activities_overview._running() is None
+
+
+@pytest.mark.asyncio
+async def test_another_wind_range_is_never_answered_by_the_overview_of_the_default_one() -> None:
+    collector, vigilances = FakeCollector(), HeldVigilances()
+    first = await activities_overview.overview(collector, vigilances, NOW)  # type: ignore[arg-type]
+    later = NOW + activities_overview.WARNINGS_TTL_S
+    other = await activities_overview.overview(collector, vigilances, later, 10.0, 20.0)  # type: ignore[arg-type]
+    assert other is not first and other.wind_range == WindRange(min_kn=10.0, max_kn=20.0)
+    assert activities_overview._running() is None
+
+
+@pytest.mark.asyncio
+async def test_the_warm_up_waits_for_the_overview_a_request_has_set_working_instead_of_asking_twice() -> None:
+    collector, vigilances = FreshCollector(), HeldVigilances()
+    await activities_overview.overview(collector, vigilances, NOW)  # type: ignore[arg-type]
+    vigilances.open.clear()
+    later = NOW + activities_overview.WARNINGS_TTL_S
+    await activities_overview.overview(collector, vigilances, later)  # type: ignore[arg-type]
+    warm = asyncio.create_task(activities_overview.warm_overview(collector, vigilances, later + 1))  # type: ignore[arg-type]
+    await settle()
+    assert len(vigilances.calls) == 2 and not warm.done()
+    vigilances.open.set()
+    assert await warm is True  # the overview it keeps ready is the one the request set working
+    assert len(vigilances.calls) == 2
+
+
+@pytest.mark.asyncio
+async def test_a_background_overview_that_fails_is_logged_and_the_last_one_still_answers(caplog: pytest.LogCaptureFixture) -> None:
+    class QuietFails(FakeCollector):
+        async def fetch_all(self, kind: str, points: tuple[Any, ...], **quiet: Any) -> tuple[dict[str, dict[str, Any]], bool]:
+            if quiet.get("demand") is False:
+                raise RuntimeError("down")
+            return await super().fetch_all(kind, points)
+
+    collector, vigilances = QuietFails(), HeldVigilances()
+    first = await activities_overview.overview(collector, vigilances, NOW)  # type: ignore[arg-type]
+    later = NOW + activities_overview.WARNINGS_TTL_S
+    with caplog.at_level(logging.WARNING, logger="vigie.activities.overview"):
+        assert await activities_overview.overview(collector, vigilances, later) is first  # type: ignore[arg-type]
+        await activities_overview._rebuilt()
+        await asyncio.sleep(0)
+    assert "could not be worked out again" in caplog.text
+    assert await activities_overview.overview(collector, vigilances, later + 1) is first  # type: ignore[arg-type]
+    await activities_overview._rebuilt()  # the next try fails as well, quietly
