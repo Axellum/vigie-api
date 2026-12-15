@@ -518,30 +518,31 @@ def build_overview(
     """Every spot in short from the parsed every-spot answers: its current hour and its best slot (``null`` where unknown)."""
     current = int(now_unix // HOUR) * HOUR
     listed: list[SurfSpotOverview] = []
-    for raw in spot_file()["spots"]:
-        spot = _spot(raw)
-        now: Optional[SurfNow] = None
-        best: Optional[SurfBest] = None
-        if spot.id in swell:
-            built = build_forecast(spot, swell[spot.id], (wind or {}).get(spot.id), OVERVIEW_DAYS, now_unix)
-            first = built.hours[0] if built.hours else None
-            if first is not None and first.time_utc == current:
-                now = _now(first)
-            if built.best_slot is not None:
-                slot = built.best_slot
-                best = SurfBest(time_utc=slot.time_utc, points=slot.rating.points, out_of=slot.rating.out_of)
-        listed.append(
-            SurfSpotOverview(
-                id=spot.id,
-                name=spot.name,
-                place=spot.place,
-                lat=spot.lat,
-                lon=spot.lon,
-                facing_deg=spot.facing_deg,
-                now=now,
-                best_slot=best,
+    with tides.shared_oscillations():  # every spot asks the tide of the same hours: worked out once, not once per spot
+        for raw in spot_file()["spots"]:
+            spot = _spot(raw)
+            now: Optional[SurfNow] = None
+            best: Optional[SurfBest] = None
+            if spot.id in swell:
+                built = build_forecast(spot, swell[spot.id], (wind or {}).get(spot.id), OVERVIEW_DAYS, now_unix)
+                first = built.hours[0] if built.hours else None
+                if first is not None and first.time_utc == current:
+                    now = _now(first)
+                if built.best_slot is not None:
+                    slot = built.best_slot
+                    best = SurfBest(time_utc=slot.time_utc, points=slot.rating.points, out_of=slot.rating.out_of)
+            listed.append(
+                SurfSpotOverview(
+                    id=spot.id,
+                    name=spot.name,
+                    place=spot.place,
+                    lat=spot.lat,
+                    lon=spot.lon,
+                    facing_deg=spot.facing_deg,
+                    now=now,
+                    best_slot=best,
+                )
             )
-        )
     return SurfOverview(
         generated_utc=int(now_unix),
         count=len(listed),

@@ -20,10 +20,12 @@ import json
 import math
 import threading
 import time
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
-from typing import TYPE_CHECKING, Literal, Optional
+from typing import TYPE_CHECKING, Iterator, Literal, Optional
 
 import numpy as np
 
@@ -174,8 +176,23 @@ class TideModel:
         return np.moveaxis(raw[:, 0] + 1j * raw[:, 1], 0, -1)
 
     def oscillations(self, mjd: np.ndarray) -> np.ndarray:
-        """``f * exp(i * theta)`` of every constituent at the times ``mjd`` (Modified Julian Dates, UTC): shape (times, 34)."""
+        """``f * exp(i * theta)`` of every constituent at the times ``mjd`` (Modified Julian Dates, UTC): shape (times, 34).
+
+        They depend on the times only, not on the place: within ``shared_oscillations()`` the ones of a set of times are worked out
+        once and given again (read-only) to the next place asking the same times.
+        """
         mjd = np.asarray(mjd, dtype=np.float64)
+        kept = _shared_oscillations.get()
+        key = (mjd.shape, mjd.tobytes()) if kept is not None else None
+        if kept is not None and key in kept:
+            return kept[key]
+        answer = self._oscillations(mjd)
+        if kept is not None:
+            answer.flags.writeable = False
+            kept[key] = answer
+        return answer
+
+    def _oscillations(self, mjd: np.ndarray) -> np.ndarray:
         if mjd.size and (mjd.min() < self.first_mjd or mjd.max() > self.last_mjd):
             raise ValueError("time outside the table of the tide arguments")
         index = np.clip(np.searchsorted(self.table_mjd, mjd, side="right") - 1, 0, len(self.table_mjd) - 2)
@@ -189,6 +206,21 @@ class TideModel:
         heights of shape (times,)) or of several (shape (cells, 17): heights of shape (cells, times))."""
         every = np.concatenate([constants, constants @ self.inference.T], axis=-1)
         return np.real(every @ self.oscillations(mjd).T)
+
+
+# The oscillations already worked out in this pass, by set of times (``shared_oscillations``); ``None`` outside one.
+_shared_oscillations: ContextVar[Optional[dict[tuple[tuple[int, ...], bytes], np.ndarray]]] = ContextVar("shared_oscillations", default=None)
+
+
+@contextmanager
+def shared_oscillations() -> Iterator[None]:
+    """Within this block, ``TideModel.oscillations`` works out the ones of a set of times once (an overview asks the same times for
+    every spot: 1,026 calls on 9 sets of times for the 171 spots of the activities). They are forgotten at the end of the block."""
+    token = _shared_oscillations.set({})
+    try:
+        yield
+    finally:
+        _shared_oscillations.reset(token)
 
 
 def find_extremes(mjd: np.ndarray, heights: np.ndarray, min_difference_m: float = MIN_EXTREME_DIFFERENCE_M) -> list[Extreme]:
