@@ -31,6 +31,7 @@ def isolated(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(surf, "_overview_memo", None)
     monkeypatch.setattr(activities_overview, "_memo", None)
     monkeypatch.setattr(activities_overview, "_warnings_memo", {})
+    monkeypatch.setattr(activities_overview, "_rebuild", None)
 
 
 def make(
