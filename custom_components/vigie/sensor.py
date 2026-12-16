@@ -13,10 +13,15 @@ from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, Sen
 from homeassistant.const import UnitOfPrecipitationDepth, UnitOfSpeed, UnitOfTemperature
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.util import dt as dt_util
 
 from .const import MAX_LEVEL_STATES, PREALERT_LEVEL_STATES
 from .coordinator import VigieConfigEntry, VigieCoordinator, VigiePrealertCoordinator, VigieQuakeCoordinator
 from .entity import VigieEntity, VigiePrealertEntity, VigieQuakeEntity, VigieWeatherDataEntity
+from .hacf_vigilance_format import PERIODS as HACF_PERIODS
+from .hacf_vigilance_format import SOURCE as HACF_SOURCE
+from .hacf_vigilance_format import STATES as HACF_STATES
+from .hacf_vigilance_format import PeriodView, build_period, colour_attributes
 from .meteo_france_format import ALERT_STATES, alert_attributes, alert_state, next_rain_at, one_hour_forecast
 from .models import build_attributes
 from .normal_gap import NormalGap, normal_gap
@@ -43,6 +48,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: VigieConfigEntry, async_
         VigieWeatherAlertSensor(runtime.coordinator),
         VigieStrongestQuakeSensor(runtime.quakes),
     ]
+    # The two days of the HACF card (ADR 0086), only where Météo-France's warnings read this place: elsewhere they would stay unknown.
+    if runtime.coordinator.data is not None and any(item.source == HACF_SOURCE for item in runtime.coordinator.data.coverage):
+        entities += [VigieHacfVigilanceSensor(runtime.coordinator, period) for period in HACF_PERIODS]
     if runtime.prealert is not None:
         entities.append(VigiePrealertSensor(runtime.prealert))
     if runtime.weather is not None:
@@ -58,6 +66,56 @@ async def async_setup_entry(hass: HomeAssistant, entry: VigieConfigEntry, async_
 
 def _credit(value: Any) -> str | None:
     return value if isinstance(value, str) else None
+
+
+class VigieHacfVigilanceSensor(VigieEntity, SensorEntity):
+    """The vigilance of Météo-France for one day (`today` or `tomorrow`), in the format of the HACF "Vigilance Météo France" integration,
+    so that its card (`custom:meteo-france-vigilance-card`) draws it (ADR 0086).
+
+    The state is the highest colour of the day (`green`, `yellow`, `orange`, `red`), unknown when it cannot be told. The attributes are
+    the ones that card reads: `entry_id`, `department` and `period` to find the sensors of the same place, `department_name` for its
+    title, the colour, `update_time`, the day it covers (`begin_time`, `end_time`: the card's 24-hour bar is drawn on it) and `phenomena` with the slots of each. A place is not a department: `department` is the id of
+    the entry and `department_name` its title.
+    """
+
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = list(HACF_STATES)
+    # The detail weighs a few kilobytes and would be written to the database at every change; the history keeps the colour.
+    _unrecorded_attributes = frozenset({"phenomena", "alerts"})
+
+    def __init__(self, coordinator: VigieCoordinator, period: str) -> None:
+        super().__init__(coordinator, f"vigilance_{period}")
+        self._period = period
+        self._attr_translation_key = f"vigilance_{period}"
+        self._cache: tuple[object, PeriodView] | None = None
+
+    @property
+    def _view(self) -> PeriodView:
+        data = self.coordinator.data
+        if self._cache is None or self._cache[0] is not data:
+            self._cache = (data, build_period(data, self._period, dt_util.get_default_time_zone()))
+        return self._cache[1]
+
+    @property
+    def native_value(self) -> str | None:
+        return self._view.state
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        view = self._view
+        entry = self.coordinator.config_entry
+        return {
+            "entry_id": entry.entry_id,
+            "department": entry.entry_id,
+            "department_name": entry.title,
+            "period": self._period,
+            **colour_attributes(view.state),
+            "update_time": view.update_time,
+            "begin_time": view.begin_time,
+            "end_time": view.end_time,
+            "phenomena": list(view.phenomena),
+            "alerts": [phenomenon for phenomenon in view.phenomena if phenomenon["color_id"] >= 3],
+        }
 
 
 class VigieRainNextHourSensor(VigieWeatherDataEntity, SensorEntity):

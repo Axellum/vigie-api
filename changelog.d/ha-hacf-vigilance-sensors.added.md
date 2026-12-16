@@ -1,0 +1,1 @@
+- **Home Assistant**: two sensors per place in France and its overseas territories, `vigilance today` and `vigilance tomorrow`, in the format of the HACF "Vigilance Météo France" card (`custom:meteo-france-vigilance-card`): the colour of the day and the phenomena with their hours, from Météo-France's warnings, without a Météo-France key (ADR 0086).
