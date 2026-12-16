@@ -43,8 +43,9 @@ PUBLIC_INSTANCE = "https://vigie.auxfilsdesidees.fr"  # what the form suggests (
 CONNECTED = "() => document.querySelector('home-assistant')?.hass?.connected === true"
 # What the documentation lists for one entry with the option "Weather of the place and dashboard card", on by default:
 # maximum level, weather alert, strongest earthquake, rain in the next hour, next rain, strongest gust, next high tide, gap to
-# the normal; warning active; vigilance and earthquake events; the weather of the place.
-EXPECTED = {"sensor": 8, "binary_sensor": 1, "event": 2, "weather": 1}
+# the normal, vigilance today, vigilance tomorrow; warning active; vigilance and earthquake events; the weather of the
+# place.
+EXPECTED = {"sensor": 10, "binary_sensor": 1, "event": 2, "weather": 1}
 # The dialogs open on the screen, with their text, through the shadow roots of Home Assistant's elements.
 OPEN_DIALOGS = r"""() => {
     const found = [];
