@@ -83,6 +83,24 @@
           "red": "Red"
         }
       },
+      "vigilance_today": {
+        "name": "Vigilance today",
+        "state": {
+          "green": "Green",
+          "yellow": "Yellow",
+          "orange": "Orange",
+          "red": "Red"
+        }
+      },
+      "vigilance_tomorrow": {
+        "name": "Vigilance tomorrow",
+        "state": {
+          "green": "Green",
+          "yellow": "Yellow",
+          "orange": "Orange",
+          "red": "Red"
+        }
+      },
       "strongest_earthquake": {
         "name": "Strongest earthquake"
       },

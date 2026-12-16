@@ -491,6 +491,17 @@ réglez `rainForecastEntity` et `alertEntity` sur eux.
   `Orange` ou `Rouge`. Une vigilance pour une pluie qui inonde est `Pluie-inondation`, une crue de rivière `Inondation` ; les
   feux, le brouillard et les autres vigilances ne comptent que dans l'état.
 
+- **Vigilance aujourd'hui** et **Vigilance demain** (`sensor.vigie_home_vigilance_today` et `..._vigilance_tomorrow`, en français
+  `..._vigilance_aujourd_hui` et `..._vigilance_demain` ; seulement là où les vigilances de Météo-France couvrent le lieu, donc la
+  France et l'outre-mer), au format de l'intégration « Vigilance Météo France » de HACF, pour **sa carte**
+  (`custom:meteo-france-vigilance-card`, [`hacf-fr/meteo_france_vigilance`](https://github.com/hacf-fr/meteo_france_vigilance)),
+  qui n'a alors besoin d'aucune clé Météo-France : `type: custom:meteo-france-vigilance-card` et
+  `entity: sensor.vigie_home_vigilance_today` suffisent. L'état est la couleur la plus haute du jour local (`green`, `yellow`,
+  `orange`, `red` ; inconnu quand la source de Météo-France n'a pas répondu ou qu'une vigilance ne peut être ni graduée ni placée),
+  et `phenomena` liste chaque phénomène du jour avec son mot, sa couleur et ses créneaux, tels que Météo-France les a publiés.
+  Le titre de la carte est le nom de l'entrée. Pas de carte de France (l'API n'en sert pas) ni de capteur du littoral à part ; le
+  jour change à la prochaine lecture de l'API. ([ADR 0086](decisions/0086-home-assistant-vigilance-sensors-for-the-hacf-card.md).)
+
 Ces mots restent en français quelle que soit la langue de Home Assistant, comme dans l'intégration de Météo-France : les
 cartes les comparent. Pour les automatisations, préférez le niveau maximal et la pluie de l'heure suivante, qui gardent les
 valeurs de l'API.

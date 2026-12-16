@@ -115,6 +115,9 @@ class Vigilance:
     web: str | None
     link: str | None
     distance_km: float | None
+    # What Météo-France's own words add to the warning: `phenomenon_id`, `color_id` and `timelaps` (the slots of its day, as the API
+    # keeps them in the parameters of the text); empty for a source that gives none. The sensors in the format of the HACF card read them.
+    parameters: tuple[tuple[str, str], ...] = ()
 
     @property
     def track_key(self) -> str:
@@ -222,7 +225,27 @@ def parse_vigilance(raw: Any) -> Vigilance | None:
         web=_text(raw.get("web")),
         link=_text(raw.get("link")),
         distance_km=_number(raw.get("distance_km")),
+        parameters=_parameters(raw),
     )
+
+
+# The parameters of a warning's text that the integration keeps: Météo-France's phenomenon, colour and slots.
+KEPT_PARAMETERS = ("phenomenon_id", "color_id", "timelaps")
+
+
+def _parameters(raw: dict[str, Any]) -> tuple[tuple[str, str], ...]:
+    """The kept parameters of the first text that has them (every language of a warning carries the same ones)."""
+    for text in raw.get("texts") or []:
+        if not isinstance(text, dict):
+            continue
+        found = tuple(
+            (name, value)
+            for item in text.get("parameters") or []
+            if isinstance(item, dict) and (name := _text(item.get("name"))) in KEPT_PARAMETERS and (value := _text(item.get("value")))
+        )
+        if found:
+            return found
+    return ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -233,6 +256,7 @@ class Coverage:
     country: str | None
     status: str  # "ok" | "stale" (the last answer is served) | "unavailable"
     warnings_not_matchable: int
+    feed_updated_utc: int | None = None  # when the source published the answer the API serves
 
 
 def parse_coverage(raw: Any) -> Coverage | None:
@@ -245,6 +269,7 @@ def parse_coverage(raw: Any) -> Coverage | None:
         country=_text(raw.get("country")),
         status=status if status in COVERAGE_STATUSES else "unavailable",
         warnings_not_matchable=max(0, _int(raw.get("warnings_not_matchable")) or 0),
+        feed_updated_utc=_int(raw.get("feed_updated_utc")),
     )
 
 

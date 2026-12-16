@@ -30,6 +30,7 @@ here must match one of the prefixes that test knows.
 | `point_lorient_2026-12-11.json` | `GET /v1/point?compact=false&marine=true` | 2026-12-11 at 07:15 UTC, Lorient (the town centre): `temp_hourly` with its 336 hours, none unknown, for the one temperature curve of the days of the card |
 | `skiareas_chamonix_2026-12-13.json`, `skiareas_cauterets_2026-12-13.json` | `GET /v1/ski/areas?near_lat=&near_lon=&radius_km=30&limit=12` | 2026-12-13 at 10:59 UTC, around the centre of Chamonix (42 areas within 30 km, the Aiguille du Midi's 0.2 km away) and a point of the valley of Cauterets (11 areas: Luz Ardiden 2.9 km away, Cauterets 3.1 km): where a station of the Mountain page takes its altitudes |
 | `earthquakes_biarritz_2026-11-22.json` | `GET /v1/earthquakes` (300 km, magnitude 4.5, 24 h: what the integration asks) | 2026-11-22 around 18:28 UTC, Biarritz: none that day |
+| `vigilances_isere_2026-12-16.json`, `vigilances_mayotte_2026-12-16.json` | `GET /v1/vigilances` | 2026-12-16 at 19:54 UTC, the centre of Grenoble (a yellow wind, 15:00 to 23:00 UTC and on to 06:00) and Mayotte (a yellow "Pluie-orages", id 12): Météo-France's warnings with their `phenomenon_id`, `color_id` and `timelaps` (ADR 0086) |
 
 The places are public places (a city centre, a beach), never the home of anyone. The tests that read the weather freeze the clock
 just after the read, because "the next hours" and "the next high tide" are relative to now.

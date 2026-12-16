@@ -461,6 +461,17 @@ Weather Plus Card finds both by itself; in the card of HACF, set `rainForecastEn
   `Canicule`, `Grand-froid`, `Avalanches`, `Vagues-submersion`, each with `Vert`, `Jaune`, `Orange` or `Rouge`. A warning for
   rain that floods is `Pluie-inondation`, a river flood `Inondation`; fire, fog and other warnings only count in the state.
 
+- **Vigilance today** and **Vigilance tomorrow** (`sensor.vigie_home_vigilance_today` and `..._vigilance_tomorrow`, in French
+  `..._vigilance_aujourd_hui` and `..._vigilance_demain`; only where Météo-France's warnings read the place, so France and its
+  overseas territories), in the format of the HACF "Vigilance Météo France" integration, for **its card**
+  (`custom:meteo-france-vigilance-card`, [`hacf-fr/meteo_france_vigilance`](https://github.com/hacf-fr/meteo_france_vigilance)),
+  which then needs no Météo-France key: `type: custom:meteo-france-vigilance-card` and `entity: sensor.vigie_home_vigilance_today`
+  are enough. The state is the highest colour of the local day (`green`, `yellow`, `orange`, `red`; unknown when Météo-France's
+  source did not answer or a warning cannot be graded or placed), and `phenomena` lists each phenomenon of the day with its word,
+  its colour and its slots, as Météo-France published them. The card's title is the name of the entry. There is no national map
+  (the API serves none) and no separate coast sensor; the day changes at the next read of the API.
+  ([ADR 0086](decisions/0086-home-assistant-vigilance-sensors-for-the-hacf-card.md).)
+
 These words stay in French whatever the language of Home Assistant, as in Météo-France's integration: the cards compare them.
 For automations, prefer the maximum level and the rain of the next hour, which keep the API's values.
 

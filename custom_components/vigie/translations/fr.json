@@ -83,6 +83,24 @@
           "red": "Rouge"
         }
       },
+      "vigilance_today": {
+        "name": "Vigilance aujourd'hui",
+        "state": {
+          "green": "Vert",
+          "yellow": "Jaune",
+          "orange": "Orange",
+          "red": "Rouge"
+        }
+      },
+      "vigilance_tomorrow": {
+        "name": "Vigilance demain",
+        "state": {
+          "green": "Vert",
+          "yellow": "Jaune",
+          "orange": "Orange",
+          "red": "Rouge"
+        }
+      },
       "strongest_earthquake": {
         "name": "Séisme le plus fort"
       },
