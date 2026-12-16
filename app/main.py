@@ -148,6 +148,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, PlainTextResponse
 
 from app import __version__, clock
+from app.client_usage import ClientCounter, ClientCountMiddleware, ClientCountPilot
+from app.client_usage import enabled as client_count_enabled
 from app.collectors.base import CollectorUnavailableError
 from app.collectors.grid import MAX_ELEVATION_M, MIN_ELEVATION_M, snap_elevation_m
 from app.collectors.meteofrance_cloud_field import LEVEL_IDS as CLOUD_FIELD_LEVELS
@@ -432,6 +434,10 @@ def _make_prealert_pilot() -> Optional[Any]:
 
 prealert_pilot = _make_prealert_pilot()
 
+# The count of the clients that ask each day, without knowing which (ADR 0085): off unless VIGIE_CLIENT_COUNT=1.
+client_counter = ClientCounter() if client_count_enabled() else None
+client_count_pilot = ClientCountPilot(client_counter) if client_counter is not None else None
+
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -452,6 +458,8 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     aggregator.fires.warm_up()  # the first read of the fires (unless the instance turned FIRMS off) starts now, not at the first visitor
     if prealert_pilot is not None:
         prealert_pilot.start()
+    if client_count_pilot is not None:
+        client_count_pilot.start()
     preinitialize_open_meteo_metrics(aggregator.get_all_collectors())
     start_event_loop_lag_monitor()
     try:
@@ -462,6 +470,8 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         await aggregator.provider_history.stop()  # writes what was counted since the last write
         if prealert_pilot is not None:
             await prealert_pilot.stop()
+        if client_count_pilot is not None:
+            await client_count_pilot.stop()  # writes what was counted since the last write
         await aggregator.aclose()
 
 
@@ -497,6 +507,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 app.add_middleware(MetricsMiddleware)
+if client_counter is not None:
+    app.add_middleware(ClientCountMiddleware, counter=client_counter)
 
 app.include_router(dashboard_router)
 
