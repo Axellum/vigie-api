@@ -31,7 +31,7 @@ anybody: no address, no header, no path, no position may reach the disk.
    40 families a day, the rest under `other`), so a script that makes up addresses or user agents fills a counter, not the memory or
    the disk.
 4. **What is stored**: one row per day, family and run of the server in `client_usage` (`day`, `family`, `segment`, `callers`,
-   `reads`), written every ten minutes and when the server stops. `scripts/client_usage.py` reads it: callers are the largest count
+   `reads`), written every ten minutes and when the server stops. `python -m app.client_usage` reads it (the module is in the image; a script under `scripts/` is not): callers are the largest count
    of the day's runs (a restart starts the set again, so the figure is then a lower bound), reads are their sum. Nothing serves it
    over HTTP.
 5. **What it means, and does not**: callers are addresses, not people. Several clients behind one home count once; a phone that

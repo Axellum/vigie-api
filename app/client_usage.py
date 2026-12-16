@@ -7,6 +7,8 @@ key drawn for the day and never written anywhere; at midnight the key is forgott
 any address, not even by the person who runs the server. What reaches the database is a count: for a day and a family, how many
 different callers and how many reads (table ``client_usage``). No address, no header, no path, no position.
 
+Read the counts with ``python -m app.client_usage [--days N] [--db PATH]`` (inside the image: ``podman exec vigie-api python -m app.client_usage``).
+
 A count of callers is a count of addresses, not of people: several clients behind one home address count once, one phone that
 changes address counts twice. It is an order of magnitude, said as such in ``docs/``. After a restart the day's set starts again:
 the day then holds one row per run of the server and the reader keeps the largest (a lower bound), see ``read_usage``.
@@ -14,6 +16,7 @@ the day then holds one row per run of the server and the reader keeps the larges
 
 from __future__ import annotations
 
+import argparse
 import asyncio
 import hashlib
 import ipaddress
@@ -21,8 +24,10 @@ import logging
 import os
 import re
 import sqlite3
+import sys
 import threading
 import time
+from collections import defaultdict
 from contextlib import closing
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -217,3 +222,37 @@ def read_usage(db_path: str | Path, days: int = 14) -> list[dict[str, object]]:
             (since,),
         ).fetchall()
     return [{"day": d, "family": f, "callers": c, "reads": r, "runs": n} for d, f, c, r, n in found]
+
+
+def main(argv: Optional[list[str]] = None) -> int:
+    """Print the counts of the last days, one row per day and family, then the average and the largest per family."""
+    from app.services.storage_wal import default_db_path
+
+    parser = argparse.ArgumentParser(prog="python -m app.client_usage", description="The anonymous count of the clients of this instance (ADR 0085).")
+    parser.add_argument("--days", type=int, default=14, help="how many days back (default 14)")
+    parser.add_argument("--db", type=Path, default=None, help="the database (default: VIGIE_DB_PATH, else vigie.db)")
+    args = parser.parse_args(argv)
+    db = args.db or default_db_path()
+    try:
+        rows = read_usage(db, days=args.days)
+    except Exception as error:  # a missing database or table: the count was never turned on here
+        print(f"Nothing to read in {db}: {error}. Is {ENV_FLAG}=1 set on this instance?", file=sys.stderr)
+        return 1
+    if not rows:
+        print(f"No count in the last {args.days} days ({db}).")
+        return 0
+    print(f"{'day (UTC)':<11}{'family':<26}{'callers':>8}{'reads':>9}  note")
+    per_family: dict[str, list[int]] = defaultdict(list)
+    for row in rows:
+        note = f"{row['runs']} runs: lower bound" if int(str(row["runs"])) > 1 else ""
+        print(f"{row['day']:<11}{row['family']:<26}{row['callers']:>8}{row['reads']:>9}  {note}")
+        per_family[str(row["family"])].append(int(str(row["callers"])))
+    print()
+    print("Per family, over the days read (callers a day: average, largest):")
+    for family, counts in sorted(per_family.items(), key=lambda item: -max(item[1])):
+        print(f"  {family:<26}{sum(counts) / len(counts):>7.1f}{max(counts):>7}   ({len(counts)} days)")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

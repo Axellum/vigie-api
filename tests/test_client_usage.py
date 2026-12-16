@@ -201,3 +201,20 @@ def test_the_application_does_not_count_unless_asked() -> None:
 
     assert main.client_counter is None  # VIGIE_CLIENT_COUNT is not set in the tests
     assert not any(m.cls is ClientCountMiddleware for m in main.app.user_middleware)
+
+
+def test_the_reader_prints_the_counts_and_says_so_when_the_table_is_missing(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    from app.client_usage import main
+
+    assert main(["--db", str(tmp_path / "absent.db")]) == 1
+    assert "VIGIE_CLIENT_COUNT" in capsys.readouterr().err
+
+    counter = ClientCounter(tmp_path / "v.db")  # the real clock: the reader looks at the last days
+    counter.observe("203.0.113.1", "HomeAssistant/1")
+    counter.observe("203.0.113.2", "HomeAssistant/1")
+    counter.observe("203.0.113.1", "okhttp/4")
+    counter.flush()
+    assert main(["--db", str(tmp_path / "v.db"), "--days", "3"]) == 0
+    out = capsys.readouterr().out
+    assert "homeassistant" in out and "okhttp" in out
+    assert "203.0.113" not in out
