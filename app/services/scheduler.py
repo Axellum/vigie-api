@@ -29,6 +29,9 @@ This service:
 8. Reads the weather of the fixed list of towns once an hour, at ``towns_weather.READ_MINUTE`` past, in a loop of its own
    (``_towns_loop``, ADR 0052): batches to the gateway and the self-hosted Open-Meteo only, and nothing when nobody asked for
    ``GET /v1/towns/weather`` within the last day.
+9. Keeps the weather of the main towns' cells warm for ``GET /v1/points``, in a loop of its own (``_points_warm_loop``, ADR 0087): the
+   cells of the ``POINTS_WARM_CELLS`` most populous towns are read again just before their "now" part expires, from the self-hosted
+   Open-Meteo and the gateway only (never the public API), and nothing when no client asked ``/v1/points`` within the last day.
 """
 
 from __future__ import annotations
@@ -42,6 +45,7 @@ from app import clock, metrics
 from app.collectors.meteofrance_wind_field import nearest_hour
 from app.models.schemas import SEVERITY_RANK, HazardAlert
 from app.services import activities_overview as activities_overview_service
+from app.services import points_warm
 from app.services import surf as surf_service
 from app.services.aggregator import AggregatorService
 from app.services.earthquakes import is_felt_only
@@ -135,6 +139,11 @@ class BackgroundAlertScheduler:
         self._towns_task: Optional[asyncio.Task[None]] = None
         self.last_towns_run_utc: Optional[int] = None
         self.last_towns_error: Optional[str] = None
+        self._points_warm_task: Optional[asyncio.Task[None]] = None
+        self.last_points_warm_utc: Optional[int] = None
+        self.last_points_warm_read: Optional[int] = None
+        self.last_points_warm_failed: Optional[int] = None
+        self.last_points_warm_error: Optional[str] = None
         self._saved_snapshot: Optional[Any] = None  # the snapshot whose copy SQLite holds
         self.last_ready_answers_worked: Optional[int] = None  # answers worked out again by the last cycle before a visitor asked
 
@@ -379,6 +388,30 @@ class BackgroundAlertScheduler:
             await asyncio.sleep(seconds_to_towns_read(clock.wall()))
             await self.run_towns_cycle()
 
+    async def run_points_warm_cycle(self) -> bool:
+        """Read the cells of the main towns ahead when a client asked ``/v1/points`` within the last day; True when a pass ran."""
+        if not points_warm.configured() or not points_warm.wanted(self.aggregator):
+            return False
+        start = time.perf_counter()
+        ok = False
+        try:
+            result = await points_warm.warm_main_towns(self.aggregator)
+            self.last_points_warm_read = result.read
+            self.last_points_warm_failed = result.failed
+            self.last_points_warm_error = "the instance was late: the pass stopped early" if result.gave_up else None
+            ok = not result.gave_up
+        except Exception as exc:  # the loop goes on: a client who asks reads the place
+            self.last_points_warm_error = f"{type(exc).__name__}: {exc}"
+        finally:
+            metrics.record_scheduler_job("points_warm", time.perf_counter() - start, ok=ok)
+        self.last_points_warm_utc = int(clock.wall())
+        return True
+
+    async def _points_warm_loop(self) -> None:
+        while self.running:
+            await asyncio.sleep(points_warm.POINTS_WARM_INTERVAL_S)
+            await self.run_points_warm_cycle()
+
     async def _loop(self) -> None:
         while self.running:
             await self.run_single_cycle()
@@ -409,11 +442,12 @@ class BackgroundAlertScheduler:
         self._warm_task = asyncio.create_task(self._warm_loop())
         self._maps_task = asyncio.create_task(self._maps_loop())
         self._towns_task = asyncio.create_task(self._towns_loop())
+        self._points_warm_task = asyncio.create_task(self._points_warm_loop())
 
     async def stop(self) -> None:
         """Stop the asyncio background task cleanly."""
         self.running = False
-        for task in (self._task, self._travel_task, self._warm_task, self._maps_task, self._towns_task):
+        for task in (self._task, self._travel_task, self._warm_task, self._maps_task, self._towns_task, self._points_warm_task):
             if task is not None:
                 task.cancel()
                 with contextlib.suppress(asyncio.CancelledError):
@@ -423,6 +457,7 @@ class BackgroundAlertScheduler:
         self._warm_task = None
         self._maps_task = None
         self._towns_task = None
+        self._points_warm_task = None
 
     def get_status(self) -> dict[str, Any]:
         """Return the operational state of the scheduler."""
@@ -448,5 +483,9 @@ class BackgroundAlertScheduler:
             "last_maps_error": self.last_maps_error,
             "last_towns_run_utc": self.last_towns_run_utc,
             "last_towns_error": self.last_towns_error,
+            "last_points_warm_utc": self.last_points_warm_utc,
+            "last_points_warm_read": self.last_points_warm_read,
+            "last_points_warm_failed": self.last_points_warm_failed,
+            "last_points_warm_error": self.last_points_warm_error,
             "last_ready_answers_worked": self.last_ready_answers_worked,
         }

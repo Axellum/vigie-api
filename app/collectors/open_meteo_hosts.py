@@ -35,9 +35,10 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import contextvars
 import logging
 import os
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import AsyncIterator, Iterator, Mapping
 from typing import TYPE_CHECKING, Any, Optional
 from urllib.parse import urlsplit
 from weakref import WeakKeyDictionary
@@ -77,6 +78,10 @@ KEPT_ANSWER_GRACE_S = 1800.0
 # The blocks of an Open-Meteo answer that hold series (``time`` aside).
 DATA_BLOCKS = ("current", "minutely_15", "hourly", "daily")
 
+# Set while a read is made ahead of any visitor (``without_public_fallback``): such a read may use the self-hosted instance and the
+# answer already held, never the public API, whose daily quota is kept for the points visitors ask.
+_NO_PUBLIC_FALLBACK: contextvars.ContextVar[bool] = contextvars.ContextVar("open_meteo_no_public_fallback", default=False)
+
 # Shared per-host state across all Open-Meteo collectors in the process.
 _HOST_PAUSED_UNTIL: dict[str, float] = {}
 _HOST_LATE_IN_A_ROW: dict[str, int] = {}
@@ -96,6 +101,17 @@ def host_key(url: str) -> str:
     if parts.scheme and parts.netloc:
         return f"{parts.scheme}://{parts.netloc}".lower()
     return url.rstrip("/")
+
+
+@contextlib.contextmanager
+def without_public_fallback() -> Iterator[None]:
+    """For the reads made inside (and in the tasks they start): the public API is not asked when the instance is late, unreachable or
+    answers without data. A kept answer is still served; without one the read fails, and the caller goes on."""
+    token = _NO_PUBLIC_FALLBACK.set(True)
+    try:
+        yield
+    finally:
+        _NO_PUBLIC_FALLBACK.reset(token)
 
 
 def public_fallback_enabled(env: Optional[Mapping[str, str]] = None) -> bool:
@@ -250,7 +266,7 @@ async def get_open_meteo(
         return await collector._get(client, public_url, params=params)
 
     collector.self_hosted_asked = True
-    fallback = public_fallback_enabled()
+    fallback = public_fallback_enabled() and not _NO_PUBLIC_FALLBACK.get()
     host = host_key(url)
     now = clock.monotonic()
     paused_until = max(collector.self_hosted_paused_until.get(url, 0.0), _HOST_PAUSED_UNTIL.get(host, 0.0))
