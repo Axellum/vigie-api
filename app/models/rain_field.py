@@ -13,7 +13,7 @@ class RainFieldFrame(BaseModel):
     stamp: str = Field(description="image identifier (`valid`-`run`, `YYYYMMDDHH-YYYYMMDDHH`)")
     valid_utc: int = Field(description="end of the 1-hour accumulation period, UTC epoch seconds")
     valid_at: str = Field(description="`valid_utc` as an ISO 8601 date-time (UTC)")
-    lead_hours: int = Field(description="forecast lead time in hours from `base_utc` (every hour from 1 to 48 for `france`; every 3 hours for `europe` and `world`)")
+    lead_hours: int = Field(description="forecast lead time in hours from `base_utc` (every hour from 1 to 48 for `france`; every 3 hours for `europe` and `world`, the first one being the step in progress, so its lead may be 0 or negative)")
     url: str = Field(description="path of the RGBA PNG overlay on this API (immutable)")
     size_bytes: int = Field(description="size of the PNG in bytes")
 

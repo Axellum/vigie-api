@@ -55,8 +55,8 @@ from app.collectors.grib import DECODE_LOCK, split_messages
 from app.collectors.map_frames import (
     HourlyMapCollector,
     RunMissingError,
-    ceil_to_step,
     cycle_runs,
+    floor_to_step,
     hours_of_window,
     image_stamp,
     nearest_hour,
@@ -484,7 +484,9 @@ class MeteoFranceRainFieldCollector(HourlyMapCollector):
 
     def targets(self, level: Any, now: float) -> list[datetime]:
         base = nearest_hour(now)
-        return hours_of_window(ceil_to_step(base + timedelta(hours=1), level.step_s), base, level.step_s)
+        # From the step at or before base + 1 h: hourly over France that is base + 1 h; every 3 hours elsewhere it is the step that
+        # holds "now" (the one in progress), without which the map had no image of the current time for two hours out of three.
+        return hours_of_window(floor_to_step(base + timedelta(hours=1), level.step_s), base, level.step_s)
 
     def candidate_runs(self, level: Any, now: float) -> list[datetime]:
         return cycle_runs(level.cycle_h, level.delay_h, now)

@@ -292,7 +292,7 @@ async def test_the_first_read_is_quick_and_the_fill_makes_every_step_of_the_axis
     # Every 3 hours (00, 03, 06 ... UTC) elsewhere.
     for level_id in ("world", "europe"):
         valids = [f.valid for f in by_level[level_id].frames]
-        assert all(v.hour % 3 == 0 and v.minute == 0 for v in valids) and valids[0] == datetime(2026, 11, 22, 15, tzinfo=timezone.utc)
+        assert all(v.hour % 3 == 0 and v.minute == 0 for v in valids) and valids[0] == datetime(2026, 11, 22, 12, tzinfo=timezone.utc)
         assert valids == sorted(set(valids)) and valids[-1] <= datetime(2026, 11, 24, 13, tzinfo=timezone.utc)
     # One request for each frame and one for the run that was not there yet: none twice.
     asked = [(lv, v) for lv, _run, v in server.asked]
@@ -426,7 +426,7 @@ async def test_rain_field_routes(sim_clock: SimClock, monkeypatch: pytest.Monkey
     assert first["valid_at"] == "2026-11-22T14:00:00Z"
     assert first["url"] == "/v1/rain/field/france/2026112214-2026112209.png"
     world = body["levels"][0]
-    assert [f["lead_hours"] for f in world["frames"]][:3] == [2, 5, 8]  # 15, 18, 21 UTC
+    assert [f["lead_hours"] for f in world["frames"]][:3] == [-1, 2, 5]  # 12 (the step in progress at 13:10), 15, 18 UTC
 
     png_resp = client.get(first["url"])
     assert png_resp.status_code == 200 and png_resp.headers["content-type"] == "image/png"
@@ -460,3 +460,20 @@ async def test_route_unavailable_when_all_levels_fail(sim_clock: SimClock) -> No
     )
     assert answer.status == "unavailable" and answer.levels == [] and answer.legend == []
     assert answer.base_at == "2026-11-22T13:00:00Z"
+
+
+def test_every_minute_of_the_day_has_a_step_within_an_hour_and_a_half_of_now_on_the_three_hour_levels() -> None:
+    """The map shows the nearest step of the layer, never more than half a step away: a list that starts after "now" left the world
+    without rain for two hours out of three (ARPEGE every 3 hours). The hourly level starts at +1 h on purpose (the hour that ends now
+    is the past one), the nowcast covers the quarters of the first hours."""
+    c = collector(RainWcs())
+    levels = {level.id: level for level in rf.LEVELS}
+    for minute in range(0, 24 * 60, 10):
+        now = at("2026-11-22T00:00:00") + minute * 60
+        for level_id, level in levels.items():
+            if level.step_s <= 3600:
+                continue
+            steps = [t.timestamp() for t in c.targets(level, now)]
+            half = level.step_s / 2
+            assert any(-half <= t - now <= half for t in steps), (level_id, minute)
+
