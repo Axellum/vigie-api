@@ -441,6 +441,18 @@ async def test_rain_field_routes(sim_clock: SimClock, monkeypatch: pytest.Monkey
     assert client.get("/v1/rain/field/france/latest.png").status_code == 404
 
 
+async def test_the_answer_says_it_is_not_complete_while_the_frames_are_being_made(sim_clock: SimClock) -> None:
+    at_1310(sim_clock)
+    c = collector(RainWcs(missing_runs={("france", "2026-11-22T09.00.00Z")}))
+    first = await rain_field.rain_field_map(c, clock.wall())
+    # The first read of a quiet map holds one frame a level: a client asks again soon rather than keeping this list.
+    assert first.status == "ok" and first.complete is False and [len(lv.frames) for lv in first.levels] == [1, 1, 1]
+    await c.settle()
+    sim_clock.advance(61)
+    done = await rain_field.rain_field_map(c, clock.wall())
+    assert done.complete is True and all(len(lv.frames) > 1 for lv in done.levels)
+
+
 async def test_route_unavailable_when_all_levels_fail(sim_clock: SimClock) -> None:
     at_1310(sim_clock)
     answer = await rain_field.rain_field_map(

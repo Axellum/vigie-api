@@ -56,6 +56,7 @@ async def cloud_field_map(collector: Optional[MeteoFranceCloudFieldCollector], n
         base_utc=int(held.base.timestamp()),
         base_at=_iso(held.base),
         stale=fetched.stale,
+        complete=held.complete and not collector.filling,
         levels=[_level(held.base, level) for level in held.levels],
         attribution=credit_text("meteofrance_cloud_field"),
         **common,

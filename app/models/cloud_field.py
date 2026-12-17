@@ -52,6 +52,11 @@ class CloudFieldMap(BaseModel):
     base_utc: Optional[int] = Field(None, description="reference UTC hour (`lead_hours` is measured from this hour)")
     base_at: Optional[str] = Field(None, description="`base_utc` as an ISO 8601 date-time (UTC)")
     stale: bool = Field(False, description="the portal failed: an earlier answer is served")
+    complete: bool = Field(
+        True,
+        description="the grid has every step of its run: false while the frames are still being made (a first read after a quiet "
+        "while, or a new run), so that a client asks again in a minute or so instead of keeping this short list for long",
+    )
     projection: Literal["mercator"] = Field("mercator", description="image rows are linearly spaced in Web Mercator Y over `bounds`")
     layers: CloudFieldLayers = Field(default_factory=CloudFieldLayers)
     levels: list[CloudFieldLevel] = Field(default_factory=list, description="only `france` (AROME) for now")

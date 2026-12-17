@@ -192,6 +192,16 @@ async def test_every_hour_to_48_hours_is_made_from_one_run_with_three_requests_e
         assert c.image("france", frame.stamp) == frame.png
 
 
+async def test_the_answer_says_it_is_not_complete_while_the_frames_are_being_made(sim_clock: SimClock) -> None:
+    at_1610(sim_clock)
+    c = collector(CloudWcs(missing_runs={"2026-11-29T12.00.00Z"}))
+    first = await cloud_field.cloud_field_map(c, clock.wall())
+    assert first.status == "ok" and first.complete is False and len(first.levels[0].frames) == 1
+    await filled(c, sim_clock)
+    done = await cloud_field.cloud_field_map(c, clock.wall())
+    assert done.complete is True and len(done.levels[0].frames) > 1
+
+
 async def test_a_run_that_fails_leaves_nothing_and_says_so(sim_clock: SimClock) -> None:
     at_1610(sim_clock)
     assert await collector(CloudWcs(failing=True)).field() is None

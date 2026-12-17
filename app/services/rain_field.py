@@ -97,15 +97,18 @@ async def rain_field_map(
         return RainFieldMap(status="unavailable", base_utc=int(base.timestamp()), base_at=_iso(base), **common)
     held: Held[RainFrameImage] = fetched.value
     quarter: Optional[RainFieldNowcast] = None
+    complete = held.complete and not collector.filling
     if nowcast is not None:
         near = await nowcast.field()
         if near is not None:
             quarter = _nowcast(near.value)
+            complete = complete and near.value.complete and not nowcast.filling
     return RainFieldMap(
         status="ok",
         base_utc=int(held.base.timestamp()),
         base_at=_iso(held.base),
         stale=fetched.stale,
+        complete=complete,
         levels=[_level(held.base, level) for level in held.levels],
         legend=[RainFieldLegendClass(min_mm_h=c.min_mm_h, color=c.color, alpha=c.alpha) for c in RAIN_LEGEND],
         nowcast=quarter,
