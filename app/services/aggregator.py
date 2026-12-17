@@ -147,6 +147,7 @@ from app.collectors.nasa_gibs_imerg import NasaGibsImergCollector, observed_rain
 from app.collectors.ndbc import NdbcCollector
 from app.collectors.nhc import NHCCollector
 from app.collectors.nve_avalanche import NVEAvalancheCollector
+from app.collectors.open_meteo_hosts import without_public_fallback
 from app.collectors.radar_half_hour import HORIZON_MINUTES as RADAR_HALF_HOUR_MINUTES
 from app.collectors.radar_half_hour import RadarHalfHourCollector
 from app.collectors.radar_half_hour import quarter_hour_amounts as half_hour_amounts
@@ -581,6 +582,8 @@ class AggregatorService:
     ) -> None:
         self.started_at_utc = int(time.time())
         self._points_semaphore: Optional[tuple[asyncio.AbstractEventLoop, int, asyncio.Semaphore]] = None
+        # When a client last asked ``/v1/points`` (Unix seconds): the scheduler keeps the cells of the main towns warm only then.
+        self.points_asked_utc: Optional[float] = None
         # How far the hazards look for the places near them (faults, volcanoes in alert): settings, not
         # sourced facts (``PlaceSettings``). ``faults`` replaces the bundled fault file (a test).
         self.places = NearPlacesService(place_settings or PlaceSettings.from_env(), (lambda: faults) if faults is not None else None)
@@ -1521,6 +1524,30 @@ class AggregatorService:
         )
         bundle = await self._with_piaf_rain(bundle, lat, lon)
         return (await self._with_radar_half_hour(bundle, lat, lon) if half_hour else bundle), fallback_used
+
+    def points_wanted(self, now_unix: float, within_s: float = 86400.0) -> bool:
+        """Whether a client asked ``/v1/points`` within the last ``within_s`` seconds (a day by default)."""
+        return self.points_asked_utc is not None and now_unix - self.points_asked_utc < within_s
+
+    async def warm_point(self, lat: float, lon: float) -> bool:
+        """Read ahead of any client the parts of a place's weather that ``/v1/points`` reads first, into the same cache entries
+        (``_fetch_weather_sources``: Météo-France's gateway and Open-Meteo's three parts in France, Open-Meteo's elsewhere); ``True``
+        when the weather was read.
+
+        Never from the public Open-Meteo API (``without_public_fallback``) and never from MET Norway: a late instance leaves the
+        place cold, and a client who asks for it later pays what it would have paid. No rain of the next hour from PIAF here: it
+        is the gateway's own cache, and a client who asks reads it after the weather."""
+        with without_public_fallback():
+            if self.meteofrance_weather is not None and in_france_box(lat, lon):
+                return await self._france_bundle(lat, lon, include_hourly=True) is not None
+            if self.meteofrance_overseas is not None and in_overseas_box(lat, lon):
+                return await self._overseas_bundle(lat, lon) is not None
+            point, _hourly = await asyncio.gather(
+                self.open_meteo.fetch_point(lat, lon, allow_stale_on_error=False),
+                _or_none(self.open_meteo.fetch_hourly(lat, lon)),
+                return_exceptions=True,
+            )
+            return not isinstance(point, BaseException)
 
     async def _with_radar_half_hour(self, bundle: Optional[dict[str, Any]], lat: float, lon: float) -> Optional[dict[str, Any]]:
         """``bundle`` with the rain of the next half hour from Météo-France's radar extended by the gateway (``rain_half_hour``,
@@ -2686,6 +2713,7 @@ class AggregatorService:
         weather, never another's."""
         semaphore = self._get_points_semaphore()
         now_s = int(clock.wall())
+        self.points_asked_utc = clock.wall()
 
         async def read(lat: float, lon: float) -> tuple[Optional[dict[str, Any]], bool]:
             async with semaphore:

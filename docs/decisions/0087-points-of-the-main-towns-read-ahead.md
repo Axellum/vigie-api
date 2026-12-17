@@ -1,0 +1,30 @@
+# 0087. The cells of the main towns are read ahead for `GET /v1/points`
+
+- Status: accepted. Adds a background read next to [ADR 0047](0047-weather-of-several-places.md) (`GET /v1/points`) and [ADR 0052](0052-weather-of-the-towns.md) (the list of towns), which stay as they are.
+- Date: 2026-12-17
+
+## Context
+
+The home map of the site draws a pill per town of the base map in view, and asks `GET /v1/points` for their cells. On 2026-12-17 a full-screen map over North America took 9 to 15 s to draw all its pills. Measured that day on the public server:
+
+- the self-hosted Open-Meteo answers a cell in 5 to 18 ms, and 40 cells in one request in 0.56 s;
+- `GET /v1/points` on 40 cells nobody had asked recently took 2.1 s on the API alone, about 52 ms of processor a cell (the parsing of the hourly series is the main part), on one thread, so that concurrent requests wait for each other; the same 40 cells asked again took 67 ms;
+- the site added about 2.5 s for 40 cells.
+
+The API already caches the three parts of a place's forecast (the "now" part 15 minutes, the daily part 1 hour, the hourly part 6 hours), so the cost is paid by the first visitor of a cell. The towns of a wide map are the most populous ones, and they are the same for every visitor.
+
+## Decision
+
+1. **A background read of the cells of the 600 most populous towns of the list of ADR 0052**, into the cache entries `/v1/points` reads (`AggregatorService.warm_point`: the same parts, from the same collectors). A town is read at the node of the forecast grid it falls in; two towns of one node share a cell.
+2. **One pass every 14 minutes**, a little under the 15 minutes of the "now" part. A pass reads again only what has expired.
+3. **Only when it is useful**: when a client asked `/v1/points` within the last day, and on an instance that has its own Open-Meteo (`VIGIE_OPEN_METEO_FORECAST_URL`, not the public API).
+4. **Never from the public API or MET Norway.** The read goes through `without_public_fallback`: a late or silent instance leaves the cell cold, and the first client who asks it pays what it would have paid. The public quota (10,000 calls a day, ADR 0039) is kept for the places clients ask. A pass stops after 5 cells in a row that could not be read.
+5. **Two cells at a time**, one place yielding to the event loop between two cells, so that a client's request is served between them.
+
+## Consequences
+
+- A map over a continent finds the cells of its main towns ready: about 3 ms a cell instead of about 50 ms. Towns the list does not hold (smaller towns named at a high zoom) are still read when a client asks.
+- Memory: about 165 kB a cell (measured 2026-11-24), about 100 MB for 600 cells, and 1,800 of the 4,096 entries the forecast collector keeps. Processor: about 30 s for a cold pass after a restart (600 cells at about 50 ms, measured on a cold cell); the cost of a pass that only reads the "now" part again is not measured.
+- Requests to our own instance: about 600 of the "now" part every 14 minutes, plus the daily part every hour and the hourly part every 6 hours: about 3,300 an hour in all. None in the public quota.
+- `GET /v1/health` (`scheduler`) says when the last pass ran, how many cells it read and failed, and why it stopped early.
+- Not measured here: the effect on a visitor's screen after the deployment (to be measured the same way as above), and how many of the towns a base map names are in the list.
