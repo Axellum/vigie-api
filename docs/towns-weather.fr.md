@@ -62,7 +62,7 @@ Avec un `If-None-Match` qui désigne l'étiquette courante (ou `*`), la réponse
 | --- | --- |
 | `status` | `ok` une fois lue. `pending` avant la première lecture, après un démarrage sans rien sur le disque : les villes sont listées, leur météo est `null`, et une lecture a commencé. `not_configured` : l'instance n'a ni la passerelle (`VIGIE_METEO_GATEWAY_URL`) ni un Open-Meteo auto-hébergé (`VIGIE_OPEN_METEO_FORECAST_URL` qui n'est pas `open-meteo.com`) ; les villes sont listées avec une météo `null` |
 | `generated_utc`, `generated_at` | Quand la dernière lecture s'est terminée (secondes Unix, ISO 8601 UTC) ; `null` avant la première |
-| `stale` | `true` quand la lecture **la plus récente** de la réponse a plus de 30 minutes (les instances n'ont pas répondu : une lecture a été manquée). Elle ne dit rien d'un lot qui échoue en continu pendant que les autres sont lus : ses villes gardent une vieille lecture et `stale` reste `false`. **Un client qui a besoin de l'âge d'une ville lit le `time_utc` de sa ligne** (colonne 8), pas `stale` |
+| `stale` | `true` quand la lecture **la plus récente** de la réponse a plus de 60 minutes (les instances n'ont pas répondu : une lecture a été manquée ; entre deux lectures elle a au plus environ 49 minutes). Elle ne dit rien d'un lot qui échoue en continu pendant que les autres sont lus : ses villes gardent une vieille lecture et `stale` reste `false`. **Un client qui a besoin de l'âge d'une ville lit le `time_utc` de sa ligne** (colonne 8), pas `stale` |
 | `oldest_time_utc` | Le plus ancien `time_utc` des lignes (secondes Unix) : l'heure de la ville qui attend sa nouvelle lecture depuis le plus longtemps ; `null` quand aucune ville n'a de lecture. Une heure, pas un âge, donc la réponse et son étiquette ne changent pas avec l'horloge : l'âge est l'heure actuelle moins celle-ci. Un client qui veut « rien ici n'a plus de N minutes » la compare à l'horloge ; celui qui veut l'âge d'une ville lit le `time_utc` de sa ligne |
 | `count` | Le nombre de lignes (toutes les villes de la liste, toujours ; `towns_weather.towns` de `GET /v1/health`) |
 | `read_count` | Le nombre de **lignes** qui ont une lecture. Deux villes d'un même nœud de la grille se partagent une lecture et comptent toutes les deux (2 165 le 18/12/2026). Ce n'est pas le nombre de lectures : `towns_weather.read` de `GET /v1/health` compte les lectures gardées, une par nœud et par source (1 933 ce jour-là) |
@@ -107,11 +107,15 @@ une colonne n'est jamais retirée, renommée ni déplacée sans un nouvel ADR.
 
 ## Quand elle change
 
-Toutes les 15 minutes, à H + 7, H + 22, H + 37 et H + 52 minutes, quand le planificateur est en marche (`VIGIE_SCHEDULER=1`), et seulement si un visiteur a demandé
-la réponse dans la dernière journée (le bloc `current` des instances avance par quarts d'heure, [ADR 0089](decisions/0089-towns-weather-rain-of-three-hours-every-15-minutes.md) (en anglais)).
-Sans le planificateur, une réponse de plus de 15 minutes est relue en arrière-plan quand on la demande, et servie telle quelle
-en attendant. Un client peut la demander toutes les 5 minutes (`max-age`) avec `If-None-Match` : un 304 coûte quelques centaines d'octets.
-`stale-while-revalidate` vaut une période de lecture (900 s, c'était 3600 quand la liste était lue une fois par heure) : un cache qui détient la réponse peut la servir au plus 5 + 15 minutes pendant qu'il la redemande, en plus de l'âge des lectures elles-mêmes (environ 24 minutes au plus, une lecture manquée exceptée). Un client qui veut un « maintenant » plus frais la demande avec `If-None-Match` ; il n'a pas besoin d'un autre en-tête.
+Deux fois par heure, à H + 7 et H + 47 minutes, quand le planificateur est en marche (`VIGIE_SCHEDULER=1`), et seulement si un visiteur a demandé
+la réponse dans la dernière journée ([ADR 0089](decisions/0089-towns-weather-rain-of-three-hours-every-15-minutes.md) (en anglais), troisième changement ; c'était toutes les 15 minutes, à H + 7,
+H + 22, H + 37 et H + 52, le 18/12/2026). La pluie d'une ville change à l'heure pleine et quand un modèle a une nouvelle exécution, pas
+avec les quarts d'heure du `current` des instances : la lecture de H + 7 prend la nouvelle heure, celle de H + 47 l'exécution d'AROME
+(Météo-France) de l'heure, qui arrive sur l'instance de la passerelle 33 à 43 minutes après son heure. Sans le planificateur, une
+réponse de plus de 30 minutes est relue en arrière-plan quand on la demande, et servie telle quelle en attendant. Un client peut la
+demander toutes les 5 minutes (`max-age`) avec `If-None-Match` : un 304 coûte quelques centaines d'octets ; la demander plus souvent
+que deux fois par heure ne trouve que la même réponse.
+`stale-while-revalidate` vaut 900 s : avec `max-age`, cela fait 20 minutes, le plus court intervalle entre deux lectures (de H + 47 à H + 7), si bien qu'un cache qui détient la réponse sert, pendant qu'il la redemande, une copie qui a manqué au plus une lecture, en plus de l'âge des lectures elles-mêmes (environ 49 minutes au plus, une lecture manquée exceptée). Un client qui veut un « maintenant » plus frais la demande avec `If-None-Match` ; il n'a pas besoin d'un autre en-tête.
 
 ## Taille
 
