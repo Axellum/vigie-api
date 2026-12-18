@@ -100,7 +100,10 @@ Avec un `If-None-Match` qui désigne l'étiquette courante (ou `*`), la réponse
 
 Une valeur que la source n'a pas donnée, ou qu'elle a donnée dans une autre unité, vaut `null` : rien n'est converti, estimé ni copié d'un voisin.
 Les colonnes 7 à 16 valent toutes `null` ensemble quand aucune lecture n'est arrivée jusqu'à la ville ; les colonnes 17 et 18 (le nœud) sont connues sans lecture et ne valent `null` que pour une ville qu'aucune instance à nous ne lit. Quand un lot échoue, ses villes gardent leur lecture précédente
-avec son propre `time_utc` : les lignes d'une même réponse peuvent donc avoir des heures différentes.
+avec son propre `time_utc` : les lignes d'une même réponse peuvent donc avoir des heures différentes, et rien ne borne cet âge tant
+que le lot échoue (`oldest_time_utc` donne la plus ancienne). Une lecture dont le `time_utc` est antérieur à celui de la lecture
+gardée pour son nœud (une instance revenue à une exécution plus ancienne) ne la remplace pas : aucune ville ne recule dans le temps
+([ADR 0091](decisions/0091-towns-read-at-their-minutes-and-no-expired-hourly-part.md) (en anglais)).
 
 Un client lit une ligne par la position du nom dans `fields`, pas par un indice fixe : une colonne peut être **ajoutée à la fin** sans préavis ;
 une colonne n'est jamais retirée, renommée ni déplacée sans un nouvel ADR.
@@ -111,8 +114,14 @@ Deux fois par heure, à H + 7 et H + 47 minutes, quand le planificateur est en m
 la réponse dans la dernière journée ([ADR 0089](decisions/0089-towns-weather-rain-of-three-hours-every-15-minutes.md) (en anglais), troisième changement ; c'était toutes les 15 minutes, à H + 7,
 H + 22, H + 37 et H + 52, le 18/12/2026). La pluie d'une ville change à l'heure pleine et quand un modèle a une nouvelle exécution, pas
 avec les quarts d'heure du `current` des instances : la lecture de H + 7 prend la nouvelle heure, celle de H + 47 l'exécution d'AROME
-(Météo-France) de l'heure, qui arrive sur l'instance de la passerelle 33 à 43 minutes après son heure. Sans le planificateur, une
-réponse de plus de 30 minutes est relue en arrière-plan quand on la demande, et servie telle quelle en attendant. Un client peut la
+(Météo-France) de l'heure, qui arrive sur l'instance de la passerelle 33 à 43 minutes après son heure. Une demande fait relire la
+réponse en arrière-plan, et la reçoit telle quelle en attendant, quand elle a plus de 30 minutes sans le planificateur et plus d'une
+heure avec lui : ses lectures ne la laissent jamais vieillir autant, si bien qu'avec le planificateur une demande n'ajoute aucune
+lecture entre les siennes, et ne fait relire qu'une réponse que personne n'a demandée dans la journée, une réponse relue après un
+redémarrage ou une réponse dont les lectures ont échoué ([ADR 0091](decisions/0091-towns-read-at-their-minutes-and-no-expired-hourly-part.md) (en anglais)). Un redémarrage relit
+les lectures de la dernière journée et les sert aussitôt ; la première lecture qui suit attend une demande (aussitôt pour une réponse
+d'une heure, sinon à la prochaine de H + 7 et H + 47). Sans demande, rien n'est lu et rien ne borne l'âge de la réponse : `stale` le
+dit au bout d'une heure, et chaque ligne donne son propre `time_utc`. Un client peut la
 demander toutes les 5 minutes (`max-age`) avec `If-None-Match` : un 304 coûte quelques centaines d'octets ; la demander plus souvent
 que deux fois par heure ne trouve que la même réponse.
 `stale-while-revalidate` vaut 900 s : avec `max-age`, cela fait 20 minutes, le plus court intervalle entre deux lectures (de H + 47 à H + 7), si bien qu'un cache qui détient la réponse sert, pendant qu'il la redemande, une copie qui a manqué au plus une lecture, en plus de l'âge des lectures elles-mêmes (environ 49 minutes au plus, une lecture manquée exceptée). Un client qui veut un « maintenant » plus frais la demande avec `If-None-Match` ; il n'a pas besoin d'un autre en-tête.

@@ -41,6 +41,7 @@ from app.collectors.base import (
     BaseCollector,
     CacheEntry,
     Collected,
+    CollectorUnavailableError,
     Fetched,
     optional_float,
     response_lifetime_s,
@@ -712,22 +713,41 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
         )
 
     async def fetch_hourly(
-        self, lat: float, lon: float, allow_stale_on_error: bool = True, elevation_m: Optional[int] = None
+        self,
+        lat: float,
+        lon: float,
+        allow_stale_on_error: bool = True,
+        elevation_m: Optional[int] = None,
+        expired_fallback: bool = True,
     ) -> dict[str, Any]:
         """Detailed hourly weather series (24h past + 72h forecast) for non-compact ``/v1/point``, cached 6 hours.
 
-        Where a model is asked by its name (``named_model_at``), its hours are used where it has a temperature."""
+        Where a model is asked by its name (``named_model_at``), its hours are used where it has a temperature.
+
+        ``expired_fallback=False``: never the expired entry, of whatever age, in place of a read that could not be made (a failure, an
+        open circuit, a used-up budget): ``CollectorUnavailableError`` instead. The value returned carries no stale flag, so a caller
+        that completes another provider's hours with it (``_france_bundle``, ``_overseas_bundle``) asks for this, or a series hours
+        or days old would be served as fresh (ADR 0091). The answer held while our own instance is late (``kept``, at most
+        ``KEPT_ANSWER_GRACE_S`` past its 6 hours, ADR 0039) still stands in, as it does for every part."""
         s_lat, s_lon = snap_to_grid(lat, lon, self.grid_deg)
         model = named_model_at(s_lat, s_lon)
-        best = self.fetch(
-            self.hourly_cache_key_for(lat, lon, elevation_m),
-            lat=s_lat,
-            lon=s_lon,
-            part="hourly",
-            elevation_m=elevation_m,
-            ttl_seconds=self.HOURLY_TTL_SECONDS,
-            allow_stale_on_error=allow_stale_on_error,
-        )
+        key = self.hourly_cache_key_for(lat, lon, elevation_m)
+
+        async def best_series() -> dict[str, Any]:
+            fetched = await self.fetch_ex(
+                key,
+                lat=s_lat,
+                lon=s_lon,
+                part="hourly",
+                elevation_m=elevation_m,
+                ttl_seconds=self.HOURLY_TTL_SECONDS,
+                allow_stale_on_error=allow_stale_on_error and expired_fallback,
+            )
+            if not expired_fallback and fetched.stale and not fetched.kept:
+                raise CollectorUnavailableError(f"{self.name}: the hourly series of {key} is expired and could not be read again")
+            return fetched.value
+
+        best = best_series()
         if model is None:
             return await best
         hourly, named = await asyncio.gather(

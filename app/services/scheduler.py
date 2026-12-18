@@ -384,9 +384,17 @@ class BackgroundAlertScheduler:
         return read
 
     async def _towns_loop(self) -> None:
-        while self.running:
-            await clock.sleep(seconds_to_towns_read(clock.wall()))  # ``asyncio.sleep``; the tests play hours of it on a simulated clock
-            await self.run_towns_cycle()
+        # While this loop runs the list is read at its minutes: a visitor's request reads it only once it is an hour old (ADR 0091).
+        towns = getattr(self.aggregator, "towns_weather", None)
+        if towns is not None:
+            towns.scheduled = True
+        try:
+            while self.running:
+                await clock.sleep(seconds_to_towns_read(clock.wall()))  # ``asyncio.sleep``; the tests play hours of it on a simulated clock
+                await self.run_towns_cycle()
+        finally:
+            if towns is not None:
+                towns.scheduled = False
 
     async def run_points_warm_cycle(self, after_restart: bool = False) -> bool:
         """Read the cells of the main towns ahead when a client asked ``/v1/points`` within the last day; True when a pass ran.

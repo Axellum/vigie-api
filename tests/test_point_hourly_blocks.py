@@ -19,6 +19,7 @@ from typing import Any
 import httpx
 import pytest
 
+from app import clock as app_clock
 from app.attribution import OPEN_METEO_WEATHER, credit_text
 from app.collectors.meteofrance_overseas import MeteoFranceOverseasCollector
 from app.collectors.meteofrance_weather import MeteoFranceWeatherCollector
@@ -46,18 +47,25 @@ def _open_meteo_hours(place: str, key: str = "hourly_all") -> dict[int, HourlyWe
     return {p.time_utc: p for p in kept[key]}
 
 
-def _open_meteo(place: str, *, fail_hourly: bool = False) -> Provider:
-    hourly, daily = _recorded(f"{place}_open_meteo_hourly"), _recorded(f"{place}_open_meteo_daily")
+class OpenMeteoAnswers(Provider):
+    """Open-Meteo's recorded daily and hourly parts at a place; while ``fail_hourly`` is set, the hourly part answers 503."""
 
-    def answer(request: httpx.Request) -> httpx.Response:
+    def __init__(self, place: str, fail_hourly: bool = False) -> None:
+        self.fail_hourly = fail_hourly
+        self.hourly, self.daily = _recorded(f"{place}_open_meteo_hourly"), _recorded(f"{place}_open_meteo_daily")
+        super().__init__(answer=self.respond)
+
+    def respond(self, request: httpx.Request) -> httpx.Response:
         params = request.url.params
         if "past_hours" in params:
-            return httpx.Response(503) if fail_hourly else httpx.Response(200, json=hourly)
+            return httpx.Response(503) if self.fail_hourly else httpx.Response(200, json=self.hourly)
         if "daily" in params:
-            return httpx.Response(200, json=daily)
+            return httpx.Response(200, json=self.daily)
         return httpx.Response(503)  # the "now" part: a point served by the models does not ask for it
 
-    return Provider(answer=answer)
+
+def _open_meteo(place: str, *, fail_hourly: bool = False) -> OpenMeteoAnswers:
+    return OpenMeteoAnswers(place, fail_hourly)
 
 
 def _gateway_of_paris() -> Provider:
@@ -70,10 +78,15 @@ def _iso(epoch: int) -> str:
 
 
 def _gateway_overseas() -> Provider:
-    """AROME-OM as the gateway answers it: the hour that ends at each step, from the current hour on, no hour before it."""
+    """AROME-OM as the gateway answers it at the time of the request: the hour that ends at each step, from the current hour on, no
+    hour before it."""
+    return Provider(answer=lambda request: httpx.Response(200, json=_overseas_answer(int(app_clock.wall()) // 3600 * 3600)))
+
+
+def _overseas_answer(now_hour: int) -> dict[str, Any]:
     steps = [
         {
-            "time": _iso(NOW_HOUR + 3600 * k),
+            "time": _iso(now_hour + 3600 * k),
             "temperature_c": 27.0 + (k % 5) * 0.2,
             "humidity_pct": 75.0,
             "wind_kmh": 18.0,
@@ -90,11 +103,11 @@ def _gateway_overseas() -> Provider:
         "attribution": "x",
         "window": "guadeloupe-martinique",
         "utc_offset_s": OVERSEAS_OFFSET_S,
-        "run": _iso(NOW_HOUR - 3600 * 6),
+        "run": _iso(now_hour - 3600 * 6),
         "nearest_node": {"lat": 14.6, "lon": -61.075},
         "steps": steps,
     }
-    return Provider(body)
+    return body
 
 
 def _count(hours: list[HourlyWeatherPoint], field: str) -> str:
@@ -262,3 +275,89 @@ async def test_the_overseas_hourly_part_is_asked_once_and_only_for_the_full_poin
     for _ in range(2):
         await service.build_point_response(*FORT_DE_FRANCE, device_type=DeviceType.WEB, compact=False)
     assert len(full.with_param("past_hours")) == 1 and len(full.requests) == 2  # the hourly part once (cached), the daily part once
+
+
+# ------------------------------------------------------------------------------------------------ an expired hourly part
+
+
+@pytest.mark.asyncio
+async def test_an_expired_overseas_hourly_part_that_cannot_be_read_again_is_left_out(recorded_clock: SimClock, tmp_path: Path) -> None:
+    """The hourly part is kept 6 hours per cell. Asked again past that and failing, it used to be served from its expired entry without
+    a word: the UV index, the rain probability, the past pressure and the 3-hourly hours of a series hours old, as if fresh (failure
+    injected at +21,601 s). They are now left out, as when it fails cold, the point served by the model as before; the part is asked again
+    at the next full point (a failure is not kept, so a cell costs a request a point while it fails, not one per 6 hours), and its values
+    come back once it answers."""
+    gateway, public = _gateway_overseas(), _open_meteo("fort_de_france")
+    service = _overseas_service(tmp_path, gateway, public)
+    point = await service.build_point_response(*FORT_DE_FRANCE, device_type=DeviceType.WEB, compact=False)
+    assert point.pressure_history is not None and point.medium_hourly is not None  # read fresh
+
+    recorded_clock.advance(OpenMeteoCollector.HOURLY_TTL_SECONDS + 1)
+    public.fail_hourly = True
+    asked = [len(public.with_param("past_hours"))]
+    gateway_asked = []
+    for _ in range(2):  # the first full point after the 6 hours, then a second one
+        point = await service.build_point_response(*FORT_DE_FRANCE, device_type=DeviceType.WEB, compact=False)
+        assert point.weather_provider == "Météo-France (AROME Outre-mer)"
+        assert point.hourly is not None and len(point.hourly) == OVERSEAS_STEPS
+        assert all(h.uv_index is None and h.precipitation_probability_pct is None for h in point.hourly)
+        assert point.pressure_history is None and point.medium_hourly is None
+        asked.append(len(public.with_param("past_hours")))
+        gateway_asked.append(gateway.count)
+    assert asked[0] < asked[1] < asked[2]  # asked again at each full point
+    assert gateway_asked[0] == gateway_asked[1]  # while the model's answer of the cell is read once (kept 15 minutes)
+
+    public.fail_hourly = False
+    point = await service.build_point_response(*FORT_DE_FRANCE, device_type=DeviceType.WEB, compact=False)
+    assert point.hourly is not None and _count(point.hourly, "uv_index") == f"{OVERSEAS_STEPS}/{OVERSEAS_STEPS}"
+    assert point.pressure_history is not None and point.medium_hourly is not None
+
+
+@pytest.mark.asyncio
+async def test_paris_leaves_out_an_expired_hourly_part_that_cannot_be_read_again(recorded_clock: SimClock, tmp_path: Path) -> None:
+    """The same in France: past its 6 hours and failing, the hourly part gives the hours of the models nothing (UV index, rain
+    probability, freezing level), rather than the values of an expired series served as fresh."""
+    gateway, public = _gateway_of_paris(), _open_meteo("paris")
+    service = make_service(
+        tmp_path / "paris-expired.db",
+        open_meteo=OpenMeteoCollector(http_client=public.client()),
+        meteofrance_weather=MeteoFranceWeatherCollector("http://gateway.test", http_client=gateway.client()),
+    )
+    point = await service.build_point_response(*PARIS, device_type=DeviceType.WEB, compact=False)
+    assert point.hourly is not None and all(h.uv_index is not None for h in point.hourly)
+
+    recorded_clock.advance(OpenMeteoCollector.HOURLY_TTL_SECONDS + 1)
+    public.fail_hourly = True
+    point = await service.build_point_response(*PARIS, device_type=DeviceType.WEB, compact=False)
+    assert point.weather_provider == "Météo-France (AROME, ARPEGE)"
+    assert point.hourly
+    assert all(h.uv_index is None and h.precipitation_probability_pct is None and h.freezing_level_m is None for h in point.hourly)
+
+
+@pytest.mark.asyncio
+async def test_the_answer_held_for_a_late_instance_of_our_own_still_completes_the_hours(
+    recorded_clock: SimClock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The limit of the rule above: while our own Open-Meteo instance is late, the hourly part it gave stands in up to
+    ``KEPT_ANSWER_GRACE_S`` past its 6 hours, as every part does (ADR 0039); the public API is not asked. Only an expired series kept
+    for a read that failed, of whatever age, is left out."""
+    monkeypatch.setenv("VIGIE_OPEN_METEO_FORECAST_URL", "http://open-meteo.internal:8081/v1/forecast")
+    recorded = _open_meteo("fort_de_france")
+    late = {"now": False}
+
+    def own_instance(request: httpx.Request) -> httpx.Response:
+        if late["now"] and "past_hours" in request.url.params:
+            raise httpx.ReadTimeout("slow", request=request)
+        return recorded.respond(request)
+
+    own = Provider(answer=own_instance)
+    service = _overseas_service(tmp_path, _gateway_overseas(), own)
+    point = await service.build_point_response(*FORT_DE_FRANCE, device_type=DeviceType.WEB, compact=False)
+    assert point.pressure_history is not None and point.medium_hourly is not None
+
+    recorded_clock.advance(OpenMeteoCollector.HOURLY_TTL_SECONDS + 1)
+    late["now"] = True
+    point = await service.build_point_response(*FORT_DE_FRANCE, device_type=DeviceType.WEB, compact=False)
+    assert point.hourly is not None and _count(point.hourly, "uv_index") == f"{OVERSEAS_STEPS}/{OVERSEAS_STEPS}"
+    assert point.pressure_history is not None and point.medium_hourly is not None
+    assert {request.url.host for request in own.requests} == {"open-meteo.internal"}

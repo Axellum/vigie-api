@@ -1601,7 +1601,9 @@ class AggregatorService:
         Open-Meteo's daily part (rain probability, the days after the fourth, the hourly cloud cover) and Météo-France's UV grid
         complete it; when either fails the bundle is still returned, without what it would have given. With ``include_hourly``,
         Open-Meteo's hourly part gives the freezing level of the hours (``with_freezing_level``), their UV index and their rain
-        probability (``with_uv_and_rain_probability``): the models have none of the three."""
+        probability (``with_uv_and_rain_probability``): the models have none of the three. Past its 6 hours, a part that cannot be
+        read again gives nothing (``expired_fallback=False``), rather than an expired series served as fresh (ADR 0091); the answer
+        held for a late instance of our own still stands in within its grace (ADR 0039)."""
         if self.meteofrance_weather is None or not in_france_box(lat, lon):
             return None
         # Asked together: a cold point costs the slowest of them, not their sum. Open-Meteo's daily and hourly parts are the ones
@@ -1610,7 +1612,7 @@ class AggregatorService:
             self.meteofrance_weather.fetch_point(lat, lon, elevation_m=elevation_m),
             _or_none(self.open_meteo.fetch_daily(lat, lon, elevation_m=elevation_m)),
             self._uv_grids(),
-            _or_none(self.open_meteo.fetch_hourly(lat, lon, elevation_m=elevation_m)) if include_hourly else _none_coro(),
+            _or_none(self.open_meteo.fetch_hourly(lat, lon, elevation_m=elevation_m, expired_fallback=False)) if include_hourly else _none_coro(),
             return_exceptions=True,
         )
         if isinstance(france, BaseException):
@@ -1644,13 +1646,15 @@ class AggregatorService:
         With ``include_hourly``, Open-Meteo's hourly part (the one a full point asks for in France, kept 6 hours per cell) gives the UV index and
         the rain probability of the hours (``with_uv_and_rain_probability``), the pressure of the 24 hours before the current one, which
         the model has not (``with_past_pressure``), and the 3-hourly hours up to the 7th day (``with_medium_hours``); when it fails the
-        bundle is still returned, without them."""
+        bundle is still returned, without them, and so it is past its 6 hours when it cannot be read again (``expired_fallback=False``:
+        never an expired series served as fresh, ADR 0091; the answer held for a late instance of our own still stands in within its
+        grace, ADR 0039). ``medium_hourly`` goes to the web profile only, as everywhere; with an altitude this bundle is not used."""
         if self.meteofrance_overseas is None or not in_overseas_box(lat, lon):
             return None
         overseas, public_daily, public_hourly = await asyncio.gather(
             self.meteofrance_overseas.fetch_point(lat, lon),
             _or_none(self.open_meteo.fetch_daily(lat, lon)),
-            _or_none(self.open_meteo.fetch_hourly(lat, lon)) if include_hourly else _none_coro(),
+            _or_none(self.open_meteo.fetch_hourly(lat, lon, expired_fallback=False)) if include_hourly else _none_coro(),
             return_exceptions=True,
         )
         if isinstance(overseas, BaseException):

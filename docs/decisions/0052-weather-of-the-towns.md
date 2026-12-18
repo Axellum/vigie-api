@@ -1,6 +1,7 @@
 # 0052. The weather of a fixed list of towns, read in batches once an hour and served as one answer
 
-- Status: accepted. Adds a route next to [ADR 0047](0047-weather-of-several-places.md) (`GET /v1/points`), which stays as it is. Amended by [ADR 0089](0089-towns-weather-rain-of-three-hours-every-15-minutes.md): the column `rain_3h_mm`, a read every 15 minutes (not once an hour), `stale` at 30 minutes; and, the same day, the columns `grid_lat` and `grid_lon`, the field `oldest_time_utc`, `stale-while-revalidate=900`; and, the same day again, two reads an hour at 7 and 47 minutes past (not four), `stale` at an hour.
+- Status: accepted. Adds a route next to [ADR 0047](0047-weather-of-several-places.md) (`GET /v1/points`), which stays as it is. Amended by [ADR 0089](0089-towns-weather-rain-of-three-hours-every-15-minutes.md): the column `rain_3h_mm`, a read every 15 minutes (not once an hour), `stale` at 30 minutes; and, the same day, the columns `grid_lat` and `grid_lon`, the field `oldest_time_utc`, `stale-while-revalidate=900`; and, the same day again, two reads an hour at 7 and 47 minutes past (not four), `stale` at an hour. Amended by
+  [ADR 0091](0091-towns-read-at-their-minutes-and-no-expired-hourly-part.md): reads at those minutes only with the scheduler on, and no town goes back in time.
 - Date: 2026-11-29
 
 ## Context

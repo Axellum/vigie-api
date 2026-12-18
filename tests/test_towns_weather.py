@@ -683,6 +683,119 @@ async def test_the_scheduler_reads_at_seven_and_forty_seven_past_and_at_no_other
     assert all(requests == 2 for _, requests in reads)  # each read asks both instances (one batch each for the five towns)
 
 
+async def test_a_visitor_starts_no_read_between_the_minutes_of_the_scheduler(sim_clock: SimClock) -> None:
+    """With the scheduler on, the list is read at 7 and 47 past and at no other minute, however often a visitor asks. A visitor's
+    request used to read an answer 30 minutes old again: from 37 past, ten minutes before the scheduler's read, a third read an hour."""
+    from datetime import datetime, timezone
+    from types import SimpleNamespace
+
+    from app import clock
+    from app.services.scheduler import BackgroundAlertScheduler
+
+    set_time(sim_clock, "2026-11-29T06:59:00")
+    server = Instances()
+    s = service(server)
+    scheduler = BackgroundAlertScheduler(SimpleNamespace(towns_weather=s), ws_hub=SimpleNamespace())  # type: ignore[arg-type]
+    s.scheduled = True  # what the scheduler's loop says while it runs (next test)
+    reads: list[str] = []
+    for _ in range(3 * 60):  # three hours, a visitor every minute
+        moment = datetime.fromtimestamp(clock.wall(), timezone.utc)
+        asked = len(server.asked)
+        if moment.second == 0 and moment.minute in tw.READ_MINUTES:
+            await scheduler.run_towns_cycle()
+        s.answer()
+        if s._refresh_task is not None:
+            await s._refresh_task
+        if len(server.asked) > asked:
+            reads.append(moment.strftime("%H:%M"))
+        sim_clock.advance(60)
+    # The first visitor finds no answer at all (``pending``): that one is read at once, then only the scheduler reads.
+    assert reads == ["06:59", "07:07", "07:47", "08:07", "08:47", "09:07", "09:47"]
+
+
+async def test_a_visitor_reads_again_only_an_answer_the_scheduler_did_not_keep_fresh(sim_clock: SimClock) -> None:
+    """Without the scheduler a visitor's request reads again an answer ``REFRESH_S`` (30 minutes) old; with it, only an answer
+    ``STALE_S`` (an hour) old, which the scheduler's reads (every 20 or 40 minutes) never leave: nobody asked within a day, a restart read
+    back an older answer, or its reads failed."""
+    set_time(sim_clock, RECORDED_AT)
+    for scheduled, limit in ((False, tw.REFRESH_S), (True, tw.STALE_S)):
+        server = Instances()
+        s = service(server)
+        s.scheduled = scheduled
+        assert await s.refresh()
+        for age, reads in ((limit - 1, False), (limit, True)):
+            set_time(sim_clock, RECORDED_AT)
+            sim_clock.advance(age)
+            asked = len(server.asked)
+            s.answer()
+            if s._refresh_task is not None:
+                await s._refresh_task
+                s._refresh_task = None
+            assert (len(server.asked) > asked) is reads, (scheduled, age)
+            set_time(sim_clock, RECORDED_AT)
+            assert await s.refresh()  # the answer is fresh again for the next age
+    assert tw.REFRESH_S < tw.STALE_S
+
+
+async def test_the_loop_of_the_scheduler_tells_the_list_it_reads_it(sim_clock: SimClock) -> None:
+    import asyncio
+    from types import SimpleNamespace
+
+    from app import clock
+    from app.services.scheduler import BackgroundAlertScheduler
+
+    set_time(sim_clock, "2026-11-29T07:06:00")
+    s = service(Instances())
+    s.last_asked_utc = clock.wall()
+    scheduler = BackgroundAlertScheduler(SimpleNamespace(towns_weather=s), ws_hub=SimpleNamespace())  # type: ignore[arg-type]
+    seen: list[bool] = []
+    refresh = s.refresh
+
+    async def watched_refresh() -> bool:
+        seen.append(s.scheduled)
+        scheduler.running = False
+        return await refresh()
+
+    s.refresh = watched_refresh  # type: ignore[method-assign]
+    assert s.scheduled is False  # no scheduler: a visitor's request reads the list
+    scheduler.running = True
+    await asyncio.wait_for(scheduler._towns_loop(), timeout=10)
+    assert seen == [True] and s.scheduled is False  # said while the loop runs, and no longer once it stopped
+
+
+async def test_a_reading_older_than_the_one_held_does_not_replace_it(sim_clock: SimClock, tmp_path: Path) -> None:
+    """An instance that answers an earlier ``current.time`` than the one held (a run taken back, an instance restarted on older data)
+    does not make a town older: each town keeps the newer of the two, in memory and after a restart. A reading of the same time replaces
+    the one held (an instance changes what it says under the same time, ADR 0089)."""
+    set_time(sim_clock, RECORDED_AT)
+    store = tmp_path / "towns-weather.json"
+    server = Instances()
+    s = service(server, store=store)
+    assert await s.refresh()  # the readings of 07:15
+    first = rows_by_id(s.answer()[0])
+
+    def earlier(item: dict[str, Any]) -> None:
+        item["current"]["time"] = "2026-11-29T06:45"
+        item["current"]["temperature_2m"] -= 3
+
+    server.transform = earlier
+    sim_clock.advance(1800)
+    assert await s.refresh()
+    assert rows_by_id(s.answer()[0]) == first
+
+    restarted = service(server, store=store)
+    assert await restarted.restore() == 5
+    assert await restarted.refresh()  # its collector holds nothing yet: only the readings read back are newer
+    assert rows_by_id(restarted.answer()[0]) == first
+
+    def same_time_warmer(item: dict[str, Any]) -> None:
+        item["current"]["temperature_2m"] += 1  # still 07:15
+
+    server.transform = same_time_warmer
+    assert await s.refresh()
+    assert rows_by_id(s.answer()[0])["fr-75056"]["temp_c"] == first["fr-75056"]["temp_c"] + 1
+
+
 def _age_when_a_read_lands(missed: int) -> list[float]:
     """For each read of an hour, how old its newest reading is (seconds) when the next read lands, ``missed`` reads being missed. A
     read takes the quarter hour of Open-Meteo's ``current`` it falls in (``time_utc``)."""
