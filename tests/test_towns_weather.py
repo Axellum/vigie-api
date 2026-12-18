@@ -327,8 +327,34 @@ def test_a_sum_of_three_hours_is_the_amounts_as_points_reads_them() -> None:
     labels = {3600 * 12: 0.004, 3600 * 13: 0.004, 3600 * 14: 0.004}
     assert tw.rain_of_hours(labels, 3600 * 11) == 0.0  # each hour is two decimals before they are added, as in GET /v1/points
     assert tw.rain_of_hours({3600 * 12: 0.1, 3600 * 13: 0.2, 3600 * 14: 0.3}, 3600 * 11) == 0.6  # no noise of floats
-    assert tw.rain_of_hours({3600 * 12: -0.5, 3600 * 13: 1.0, 3600 * 14: 0.25}, 3600 * 11) == 1.25  # never below zero, like the points
     assert tw.rain_of_hours({3600 * 12: 1.0}, 3600 * 11, hours=1) == 1.0
+    assert tw.rain_of_hours({3600 * 12: -0.0, 3600 * 13: 0.0, 3600 * 14: 0.0}, 3600 * 11) == 0.0  # a negative zero is a zero
+
+
+def test_a_sum_is_null_when_an_amount_is_negative_or_not_a_finite_number_never_a_zero_in_its_place() -> None:
+    hour = 3600 * 11
+    good = {hour + 3600: 0.5, hour + 7200: 1.0, hour + 10800: 0.25}
+    assert tw.rain_of_hours(good, hour) == 1.75
+    for index in (1, 2, 3):
+        for bad in (-0.01, -5.0, float("nan"), float("inf"), float("-inf"), None):
+            assert tw.rain_of_hours({**good, hour + index * 3600: bad}, hour) is None, (index, bad)  # type: ignore[dict-item]
+    # The hours are the three CONSECUTIVE ones that start at the hour: a gap is a missing amount, not the next one along.
+    assert tw.rain_of_hours({hour + 3600: 0.5, hour + 7200: 1.0, hour + 14400: 0.25}, hour) is None
+    assert tw.rain_of_hours({hour + 7200: 1.0, hour + 10800: 0.25, hour + 14400: 0.5}, hour) is None  # the first hour is missing
+    # In an answer: a negative amount is null (the source's word is not hidden by a 0), and the other columns are untouched.
+    item = copy.deepcopy(GATEWAY_FOUR_HOURS[0])
+    item["hourly"]["precipitation"][2] = -0.3  # the second hour of the three
+    negative = tw.parse_location(item, tw.SOURCE_METEOFRANCE)
+    assert negative is not None and negative.rain_1h_mm == 6.8 and negative.rain_3h_mm is None
+    item = copy.deepcopy(GATEWAY_FOUR_HOURS[0])
+    item["hourly"]["precipitation"][3] = float("nan")  # what ``json.loads`` makes of a bare ``NaN``
+    not_a_number = tw.parse_location(item, tw.SOURCE_METEOFRANCE)
+    assert not_a_number is not None and not_a_number.rain_1h_mm == 6.8 and not_a_number.rain_3h_mm is None
+    item = copy.deepcopy(GATEWAY_FOUR_HOURS[0])
+    item["current"]["temperature_2m"] = float("inf")
+    item["hourly"]["precipitation"][0] = float("nan")  # the amount that ends at 11:00, the hour before the three: not used
+    odd = tw.parse_location(item, tw.SOURCE_METEOFRANCE)
+    assert odd is not None and odd.temp_c is None and odd.rain_1h_mm == 6.8 and odd.rain_3h_mm == 8.8
 
 
 def test_a_sum_over_hours_the_source_did_not_give_is_null_never_a_part_of_it() -> None:

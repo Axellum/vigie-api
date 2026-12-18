@@ -23,7 +23,7 @@ then the source, the time of the conditions (``time_utc``, Open-Meteo's ``curren
 day or night, the mean wind, its direction, the gust, the rain of the hour in progress (``rain_1h_mm``, the hourly amount that
 ends at the next whole hour) and the rain of the three hours from the start of that hour (``rain_3h_mm``, the sum of the three
 hourly amounts the maps add up for a pill, ``RAIN_WINDOW_HOURS``). A value the source did not give is ``null``, and so is the sum of
-three hours of which one is missing: no zero stands for an hour nobody gave. A town no reading reached has only ``null`` weather.
+three hours of which one is missing, not a number or negative: no zero stands for an hour nobody gave. A town no reading reached has only ``null`` weather.
 When a batch fails, its towns keep their previous reading, with its own ``time_utc``: an answer is never older than the one before.
 The answer says ``stale`` when its newest reading is older than ``STALE_S``.
 
@@ -41,6 +41,7 @@ import functools
 import gzip
 import json
 import logging
+import math
 import os
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass
@@ -163,7 +164,10 @@ def self_hosted_forecast_url(env: Optional[Mapping[str, str]] = None) -> Optiona
 
 
 def _number(value: Any) -> Optional[float]:
-    return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
+    """A number the source gave; ``None`` for anything else, ``NaN`` and infinity included (no value is made up from them)."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        return None
+    return float(value)
 
 
 def _iso_utc(text: Any) -> Optional[int]:
@@ -226,19 +230,25 @@ def parse_location(item: Any, source: str) -> Optional[Reading]:
 
 
 def rain_of_hours(amount_by_end: Mapping[int, Optional[float]], hour_start: int, hours: int = RAIN_WINDOW_HOURS) -> Optional[float]:
-    """The rain of the ``hours`` hours that start at ``hour_start`` (epoch seconds), mm; ``None`` when one of them has no amount.
+    """The rain of the ``hours`` hours that start at ``hour_start`` (epoch seconds), mm; ``None`` unless every one of them has an amount.
 
-    ``amount_by_end`` holds the hourly amounts as Open-Meteo gives them, by the epoch of the END of their hour. Each amount is read as
-    ``GET /v1/points`` reads it (never below zero, two decimals) and they are added up as the maps add up ``next3``; the one difference
-    is that a map counts an hour nobody gave as 0 and this sum is ``None`` instead, because no zero stands for what the source did
-    not say (AGENTS.md, rule 1). Two decimals, which hides the noise of adding floats.
+    ``amount_by_end`` holds the hourly amounts as Open-Meteo gives them, by the epoch of the END of their hour. The hours looked up are
+    the consecutive ones from ``hour_start`` (the amounts that end 1, 2 and 3 hours after it), so a gap in the answer is a missing
+    amount, never a neighbour's. The sum needs ``hours`` amounts that are finite numbers (``_number``) and not negative: one that is
+    missing, not a number or below zero makes the whole sum ``None``, never the sum of the others and never a zero put in its place
+    (AGENTS.md, rule 1). Each amount is rounded to two decimals as ``GET /v1/points`` rounds it before the maps add them up as
+    ``next3``, which hides the noise of adding floats.
+
+    Two differences from the maps, both on purpose: a map counts an hour nobody gave as 0, and ``GET /v1/points`` clamps a negative
+    amount to 0 (ADR 0080). A summary that did the same would show a pill a number the source did not say; ``null`` sends the client to
+    ``GET /v1/points``, which says what it says.
     """
     total = 0.0
     for hour in range(1, hours + 1):
         amount = amount_by_end.get(hour_start + hour * 3600)
-        if amount is None:
+        if amount is None or not math.isfinite(amount) or amount < 0.0:
             return None
-        total += round(max(0.0, amount), 2)
+        total += round(amount, 2)
     return round(total, 2)
 
 
