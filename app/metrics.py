@@ -7,7 +7,10 @@ data (no IP addresses, no GPS coordinates, no emails, no raw paths or query stri
 Each series says what it is in its own help text (``GET /internal/metrics``). Three groups were added to answer how big the weather
 caches have to be: why a cache read missed (``vigie_api_provider_cache_misses_total``, from ``BaseCollector``), how many distinct
 cells visitors ask for in an hour (``vigie_api_visitor_distinct_cells_*``, from ``app/visitor_cells.py``) and the CPU and memory of
-the process (``process_*``, Linux only).
+the process (``process_*``, Linux only). ``vigie_api_rain_nowcast_frames_total`` counts the steps of the six-hour rain map read from the
+gateway or from the portal: a step from the gateway sends no request to the portal, so ``vigie_api_provider_calls_total`` has nothing for it.
+``vigie_api_points_cells_total`` counts the cells asked of ``GET /v1/points`` by whether the towns summary (``GET /v1/towns/weather``)
+holds them (ADR 0089).
 """
 
 from __future__ import annotations
@@ -226,6 +229,20 @@ VISITOR_DISTINCT_CELLS_CURRENT_HOUR = Gauge(
     registry=REGISTRY,
 )
 
+POINTS_CELLS_REASONS = ("in_summary", "not_in_summary")
+
+POINTS_CELLS_TOTAL = Counter(
+    "vigie_api_points_cells_total",
+    "Cells (0.05-degree forecast nodes, each counted once per request) asked of GET /v1/points, by whether the cell is one of the nodes "
+    "of the towns of GET /v1/towns/weather (grid_lat, grid_lon of its rows): in_summary or not_in_summary. A count only, no place and no "
+    "visitor is kept. not_in_summary is an upper bound of the cells a map's pills ask for because the summary does not hold them, NOT "
+    "the fallback rate of the site: every other client of GET /v1/points (the Home Assistant card, the app, a script) is counted too.",
+    labelnames=("reason",),
+    registry=REGISTRY,
+)
+for _reason in POINTS_CELLS_REASONS:
+    POINTS_CELLS_TOTAL.labels(reason=_reason)  # both start at 0, so that the first 0 -> 1 is seen
+
 VISITOR_DISTINCT_CELLS_LAST_HOUR = Gauge(
     "vigie_api_visitor_distinct_cells_last_hour",
     "Distinct 0.05-degree forecast cells visitors asked for during the previous UTC hour (0 when nobody asked in it).",
@@ -268,6 +285,23 @@ OPEN_METEO_PUBLIC_FALLBACKS_TOTAL = Counter(
     "vigie_api_open_meteo_public_fallbacks_total",
     "Total public Open-Meteo API fallback calls by reason.",
     labelnames=("provider", "reason"),
+    registry=REGISTRY,
+)
+
+# ---------------------------------------------------------------------------
+# Rain forecast map (AROME-PI) read through the gateway
+# ---------------------------------------------------------------------------
+
+# Where a step of the map is read: the gateway first (no request to the Météo-France portal, so nothing in
+# vigie_api_provider_calls_total), the portal when the gateway cannot give it. Bounded: a label of a series, about no place.
+RAIN_NOWCAST_FRAME_SOURCES = ("gateway", "portal")
+
+RAIN_NOWCAST_FRAMES_TOTAL = Counter(
+    "vigie_api_rain_nowcast_frames_total",
+    "Steps of the six-hour rain forecast map (AROME-PI) made since the start, by where they were read: gateway (the vigie-meteo "
+    "gateway: no request to the Météo-France portal, so none in vigie_api_provider_calls_total) or portal (its WCS: each step is a "
+    "request counted there and held to its quota).",
+    labelnames=("source",),
     registry=REGISTRY,
 )
 
@@ -344,6 +378,7 @@ _CIRCUIT_STATE_VALUES: dict[CircuitState, int] = {
 }
 
 _OPEN_METEO_SYNCED: WeakKeyDictionary[Any, dict[str, int]] = WeakKeyDictionary()
+_RAIN_NOWCAST_SYNCED: WeakKeyDictionary[Any, dict[str, int]] = WeakKeyDictionary()
 _ARCHIVE_CACHE: Optional[tuple[Any, float, int]] = None
 _LAG_TASK: Optional[asyncio.Task[None]] = None
 
@@ -537,6 +572,14 @@ def record_provider_cache_eviction(provider_id: str, count: int = 1) -> None:
         PROVIDER_CACHE_EVICTIONS_TOTAL.labels(provider=provider_id).inc(count)
 
 
+def record_points_cells(in_summary: int, not_in_summary: int) -> None:
+    """Record the cells of one ``GET /v1/points`` request: how many are among the nodes of the towns of the summary and how many are not."""
+    if in_summary > 0:
+        POINTS_CELLS_TOTAL.labels(reason="in_summary").inc(in_summary)
+    if not_in_summary > 0:
+        POINTS_CELLS_TOTAL.labels(reason="not_in_summary").inc(not_in_summary)
+
+
 def record_scheduler_job(job: str, duration_s: float, *, ok: bool) -> None:
     """Record execution duration and outcome status for a scheduler job."""
     duration = max(0.0, duration_s)
@@ -622,6 +665,17 @@ def _sync_open_meteo_counters(collectors: list[Any]) -> None:
             )
 
 
+def _sync_rain_nowcast_frames(collectors: list[Any]) -> None:
+    """Add to ``vigie_api_rain_nowcast_frames_total`` the steps the map collector made since the last scrape (it counts them in memory)."""
+    for collector in collectors:
+        counts = {source: getattr(collector, f"{source}_frames", None) for source in RAIN_NOWCAST_FRAME_SOURCES}
+        if not all(isinstance(count, int) and not isinstance(count, bool) for count in counts.values()):
+            continue  # not the collector of that map
+        synced = _RAIN_NOWCAST_SYNCED.setdefault(collector, {})
+        for source, count in counts.items():
+            _sync_counter_delta(synced, source, int(count), RAIN_NOWCAST_FRAMES_TOTAL.labels(source=source))
+
+
 def _sync_collectors(collectors: list[Any]) -> None:
     now = clock.monotonic()
     for collector in collectors:
@@ -661,6 +715,7 @@ def _sync_collectors(collectors: list[Any]) -> None:
                 PROVIDER_QUOTA_LIMIT.labels(**labels).set(cap)
                 PROVIDER_QUOTA_RATIO.labels(**labels).set(ratio)
     _sync_open_meteo_counters(collectors)
+    _sync_rain_nowcast_frames(collectors)
 
 
 def _sync_scheduler(scheduler: Any, aggregator: Any) -> None:

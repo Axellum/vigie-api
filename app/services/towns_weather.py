@@ -23,9 +23,18 @@ then the source, the time of the conditions (``time_utc``, Open-Meteo's ``curren
 day or night, the mean wind, its direction, the gust, the rain of the hour in progress (``rain_1h_mm``, the hourly amount that
 ends at the next whole hour) and the rain of the three hours from the start of that hour (``rain_3h_mm``, the sum of the three
 hourly amounts the maps add up for a pill, ``RAIN_WINDOW_HOURS``). A value the source did not give is ``null``, and so is the sum of
-three hours of which one is missing: no zero stands for an hour nobody gave. A town no reading reached has only ``null`` weather.
+three hours of which one is missing, not a number or negative: no zero stands for an hour nobody gave. A town no reading reached has only ``null`` weather.
+At the end of the row, ``grid_lat`` and ``grid_lon`` are the node of the grid the town is read at, the very two numbers asked of the
+instance (``GRID_FIELDS``): two towns of one node have the same, and a town no instance of ours reads has ``null``.
 When a batch fails, its towns keep their previous reading, with its own ``time_utc``: an answer is never older than the one before.
-The answer says ``stale`` when its newest reading is older than ``STALE_S``.
+The answer says ``stale`` when its **newest** reading is older than ``STALE_S``, so one batch that keeps failing does not make it
+stale while the others are read: a client that needs the age of a town reads that row's own ``time_utc``, and ``oldest_time_utc``
+(the oldest ``time_utc`` of the rows) says how far behind the worst row is.
+
+**What is counted.** Three numbers that look alike count three different things. ``count`` is the number of rows (every town of the
+list, always). ``read_count`` is the number of **rows** that have a reading: two towns of one node share one reading and both count.
+``towns_weather.read`` of ``GET /v1/health`` (``status()``) is the number of **readings held**, one per node and source: fewer than
+``read_count`` as soon as two towns share a node (2,165 and 1,933 on 2026-12-18).
 
 **When.** With the scheduler on, every ``REFRESH_S`` (15 minutes: the ``current`` block of the instances moves by quarters of an hour,
 ADR 0089) from ``READ_MINUTE`` past the hour, that is at 7, 22, 37 and 52 minutes past (the instances take the new hour of their
@@ -41,6 +50,7 @@ import functools
 import gzip
 import json
 import logging
+import math
 import os
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass
@@ -69,7 +79,10 @@ READ_MINUTE = 7  # the first read of an hour; the next ones follow every ``REFRE
 STALE_S = 2 * REFRESH_S  # a reading is at most about 24 minutes old when the next one lands (a quarter, the read minute, a read); a missed read passes 30
 WANTED_S = 86400.0
 TIMEOUT_S = 60.0  # a batch of 100 places read from the instance's disk took 15.8 s
-CACHE_CONTROL = "public, max-age=300, stale-while-revalidate=3600"
+# A cache keeps the answer 5 minutes and may serve it for one more read period while it asks again: at worst an answer is served about
+# 20 minutes after it was made, on top of its readings' own age (up to ~24 minutes). It was an hour of grace when the list was read once
+# an hour, which for a map that says "now" is too long once the instances move every quarter of an hour (ADR 0089).
+CACHE_CONTROL = f"public, max-age=300, stale-while-revalidate={int(REFRESH_S)}"
 
 # The rain of a pill is the sum of the three hours that start at the start of the hour in progress (``sumOf(next3)`` of the site's
 # ``readAt`` and of the Home Assistant card). Open-Meteo labels an amount by the END of its hour and ``forecast_hours`` starts at
@@ -96,9 +109,14 @@ TOWN_FIELDS = ("id", "name", "name_fr", "country", "lat", "lon", "population")
 WEATHER_FIELDS = (
     "source", "time_utc", "temp_c", "weather_code", "is_day", "wind_kmh", "wind_dir_deg", "gust_kmh", "rain_1h_mm", "rain_3h_mm"
 )  # fmt: skip
-FIELDS = TOWN_FIELDS + WEATHER_FIELDS
+# The node of the weather grid each town is read at (``snap_to_grid``, ``grid_deg``): not a reading, a fact of the town, so it is there
+# before the first read and null only for a town no instance of ours reads. A client takes it from here instead of snapping the
+# town's position itself: Python rounds half to even and JavaScript half up, so the two do not agree on a town on a half step.
+GRID_FIELDS = ("grid_lat", "grid_lon")
+FIELDS = TOWN_FIELDS + WEATHER_FIELDS + GRID_FIELDS
 UNITS = {
     "temp_c": "°C", "wind_kmh": "km/h", "gust_kmh": "km/h", "wind_dir_deg": "degree", "rain_1h_mm": "mm", "rain_3h_mm": "mm", "time_utc": "s",
+    "grid_lat": "degree", "grid_lon": "degree",
 }  # fmt: skip
 NOTE = (
     "The weather of a fixed list of towns (chosen by Vigie from the communes of France of at least 10,000 inhabitants and the main "
@@ -163,7 +181,10 @@ def self_hosted_forecast_url(env: Optional[Mapping[str, str]] = None) -> Optiona
 
 
 def _number(value: Any) -> Optional[float]:
-    return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
+    """A number the source gave; ``None`` for anything else, ``NaN`` and infinity included (no value is made up from them)."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        return None
+    return float(value)
 
 
 def _iso_utc(text: Any) -> Optional[int]:
@@ -226,19 +247,25 @@ def parse_location(item: Any, source: str) -> Optional[Reading]:
 
 
 def rain_of_hours(amount_by_end: Mapping[int, Optional[float]], hour_start: int, hours: int = RAIN_WINDOW_HOURS) -> Optional[float]:
-    """The rain of the ``hours`` hours that start at ``hour_start`` (epoch seconds), mm; ``None`` when one of them has no amount.
+    """The rain of the ``hours`` hours that start at ``hour_start`` (epoch seconds), mm; ``None`` unless every one of them has an amount.
 
-    ``amount_by_end`` holds the hourly amounts as Open-Meteo gives them, by the epoch of the END of their hour. Each amount is read as
-    ``GET /v1/points`` reads it (never below zero, two decimals) and they are added up as the maps add up ``next3``; the one difference
-    is that a map counts an hour nobody gave as 0 and this sum is ``None`` instead, because no zero stands for what the source did
-    not say (AGENTS.md, rule 1). Two decimals, which hides the noise of adding floats.
+    ``amount_by_end`` holds the hourly amounts as Open-Meteo gives them, by the epoch of the END of their hour. The hours looked up are
+    the consecutive ones from ``hour_start`` (the amounts that end 1, 2 and 3 hours after it), so a gap in the answer is a missing
+    amount, never a neighbour's. The sum needs ``hours`` amounts that are finite numbers (``_number``) and not negative: one that is
+    missing, not a number or below zero makes the whole sum ``None``, never the sum of the others and never a zero put in its place
+    (AGENTS.md, rule 1). Each amount is rounded to two decimals as ``GET /v1/points`` rounds it before the maps add them up as
+    ``next3``, which hides the noise of adding floats.
+
+    Two differences from the maps, both on purpose: a map counts an hour nobody gave as 0, and ``GET /v1/points`` clamps a negative
+    amount to 0 (ADR 0080). A summary that did the same would show a pill a number the source did not say; ``null`` sends the client to
+    ``GET /v1/points``, which says what it says.
     """
     total = 0.0
     for hour in range(1, hours + 1):
         amount = amount_by_end.get(hour_start + hour * 3600)
-        if amount is None:
+        if amount is None or not math.isfinite(amount) or amount < 0.0:
             return None
-        total += round(max(0.0, amount), 2)
+        total += round(amount, 2)
     return round(total, 2)
 
 
@@ -360,6 +387,10 @@ class TownsWeatherService:
             if source is not None and (source, node) not in seen:
                 seen.add((source, node))
                 nodes[source].append(node)
+        # The nodes the answer names in ``grid_lat`` and ``grid_lon``: the cells a client can read from it, whichever the source.
+        self.summary_nodes: frozenset[tuple[float, float]] = frozenset(
+            self.node_of[town.id] for town in self.towns if self.source_of[town.id] is not None
+        )
         self.configured = any(nodes.values())
         self.collector: Optional[TownsWeatherCollector] = (
             TownsWeatherCollector(nodes, gateway_url, open_meteo_url, http_client=http_client) if self.configured else None
@@ -410,6 +441,13 @@ class TownsWeatherService:
         self._body = None
         await self._save()
         return True
+
+    def cells_in_summary(self, places: Sequence[tuple[float, float]]) -> tuple[int, int]:
+        """``(in, not in)``: how many of the distinct cells of ``places`` (snapped to the grid of the answer) are among the nodes the
+        answer names in ``grid_lat`` and ``grid_lon``, and how many are not. A count only: no place is kept (``GET /v1/points``)."""
+        cells = {snap_to_grid(lat, lon, self.grid_deg) for lat, lon in places}
+        inside = sum(1 for cell in cells if cell in self.summary_nodes)
+        return inside, len(cells) - inside
 
     def needs_refresh(self, now_unix: float) -> bool:
         return self._generated_utc is None or now_unix - self._generated_utc >= REFRESH_S
@@ -462,7 +500,8 @@ class TownsWeatherService:
         else:
             status = "ok"
         rows: list[list[Any]] = []
-        read = 0
+        rows_read = 0  # ``read_count``: the rows that have a reading, however many of them share one
+        oldest: Optional[int] = None  # the oldest ``time_utc`` of the rows
         sources_used: set[str] = set()
         for town in self.towns:
             source = self.source_of[town.id]
@@ -471,7 +510,8 @@ class TownsWeatherService:
             if reading is None:
                 row.extend([None] * len(WEATHER_FIELDS))
             else:
-                read += 1
+                rows_read += 1
+                oldest = reading.time_utc if oldest is None else min(oldest, reading.time_utc)
                 sources_used.add(reading.source)
                 row.extend(
                     [
@@ -487,6 +527,8 @@ class TownsWeatherService:
                         None if reading.rain_3h_mm is None else round(reading.rain_3h_mm, 2),
                     ]
                 )
+            node = self.node_of[town.id]
+            row.extend([None, None] if source is None else [node[0], node[1]])  # GRID_FIELDS
             rows.append(row)
         generated = self._generated_utc
         credits = [*(key for source in sorted(sources_used) for key in SOURCE_CREDITS[source]), "towns_list"]
@@ -495,8 +537,9 @@ class TownsWeatherService:
             "generated_utc": generated,
             "generated_at": None if generated is None else datetime.fromtimestamp(generated, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "stale": stale,
+            "oldest_time_utc": oldest,
             "count": len(rows),
-            "read_count": read,
+            "read_count": rows_read,
             "grid_deg": self.grid_deg,
             "fields": list(FIELDS),
             "units": UNITS,
@@ -551,7 +594,8 @@ class TownsWeatherService:
         return count
 
     def status(self) -> dict[str, Any]:
-        """What ``GET /v1/health`` says of it."""
+        """What ``GET /v1/health`` says of it. ``read`` is the number of readings held, one per node and source (1,933 on 2026-12-18),
+        not the ``read_count`` of the answer, which counts the rows that have one (2,165): a node read for two towns is one here."""
         return {
             "configured": self.configured,
             "towns": len(self.towns),

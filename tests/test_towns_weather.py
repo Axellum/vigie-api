@@ -21,6 +21,7 @@ from fastapi.testclient import TestClient
 
 from app.collectors.weather import OpenMeteoCollector
 from app.main import aggregator, app
+from app.models.towns_weather import TownsWeatherResponse
 from app.services import towns_weather as tw
 from tests.helpers import Provider, SimClock
 
@@ -197,6 +198,51 @@ async def test_two_towns_of_one_node_share_one_reading(sim_clock: SimClock) -> N
     assert rows["fr-99999"]["temp_c"] == rows["fr-75056"]["temp_c"]
 
 
+async def test_the_counts_say_what_they_count_rows_with_a_reading_and_readings_held(sim_clock: SimClock) -> None:
+    set_time(sim_clock, RECORDED_AT)
+    twin = tw.Town("fr-99999", "Next door", None, "FR", 48.86, 2.36, 10_000)
+    unreachable = tw.Town("ne-Q1", "Nowhere", None, "XX", 10.0, 10.0, 5_000)  # no instance of ours reads it (no Open-Meteo)
+    s = service(Instances(), towns=(TOWNS[0], twin, TOWNS[1], unreachable), open_meteo=None)
+    assert await s.refresh()
+    answer = json.loads(s.answer()[0])
+    # Four rows, three of them read, two of those by one reading: ``count`` rows, ``read_count`` rows with a reading, ``read`` readings.
+    assert answer["count"] == 4 and answer["read_count"] == 3
+    assert s.status()["towns"] == 4 and s.status()["read"] == 2
+
+
+async def test_the_answer_says_how_old_its_oldest_reading_is_while_stale_follows_the_newest(sim_clock: SimClock) -> None:
+    set_time(sim_clock, RECORDED_AT)
+    server = Instances()
+    s = service(server)
+    pending = json.loads(s.answer()[0])
+    assert pending["oldest_time_utc"] is None  # nothing is read
+    await s._refresh_task  # type: ignore[misc]
+    first = json.loads(s.answer()[0])
+    recorded = int(at("2026-11-29T07:15:00"))
+    assert first["oldest_time_utc"] == recorded and first["stale"] is False
+    # One hour later the gateway answers with newer conditions, the self-hosted Open-Meteo no longer does: its towns keep a reading
+    # that is now an hour old, and ``stale`` (the newest reading) stays false, which is why the answer carries the oldest one.
+    sim_clock.advance(3600)
+    server.failing = {"open-meteo.test"}
+
+    def newer(item: dict[str, Any]) -> None:
+        item["current"]["time"] = "2026-11-29T08:15"
+
+    server.transform = newer
+    assert await s.refresh()
+    answer = json.loads(s.answer()[0])
+    rows = rows_by_id(s.answer()[0])
+    assert answer["stale"] is False and answer["oldest_time_utc"] == recorded
+    assert rows["fr-75056"]["time_utc"] == int(at("2026-11-29T08:15:00")) and rows["ne-Q1490"]["time_utc"] == recorded
+    assert answer["oldest_time_utc"] == min(row["time_utc"] for row in rows.values())
+    assert json.loads(s.answer()[0])["oldest_time_utc"] == answer["oldest_time_utc"]
+    # A time, not an age: the clock moving does not change it, nor the entity tag while ``stale`` does not change.
+    body, etag = s.answer()
+    sim_clock.advance(300)
+    assert s.answer() == (body, etag)
+    assert set(answer) == set(TownsWeatherResponse.model_fields)  # the schema of the documentation says everything the answer says
+
+
 async def test_a_batch_that_fails_keeps_its_towns_previous_reading(sim_clock: SimClock) -> None:
     set_time(sim_clock, RECORDED_AT)
     server = Instances()
@@ -241,7 +287,7 @@ async def test_without_the_gateway_france_is_read_from_the_instance_and_without_
     nothing = service(Instances(), gateway=None, open_meteo=None)
     answer = json.loads(nothing.answer()[0])
     assert answer["status"] == "not_configured" and answer["read_count"] == 0 and answer["count"] == 5
-    assert all(row[7:] == [None] * len(tw.WEATHER_FIELDS) for row in answer["towns"])
+    assert all(row[7:] == [None] * (len(tw.WEATHER_FIELDS) + len(tw.GRID_FIELDS)) for row in answer["towns"])  # nothing reads them: no node
     assert nothing.collector is None and await nothing.refresh() is False
 
 
@@ -327,8 +373,34 @@ def test_a_sum_of_three_hours_is_the_amounts_as_points_reads_them() -> None:
     labels = {3600 * 12: 0.004, 3600 * 13: 0.004, 3600 * 14: 0.004}
     assert tw.rain_of_hours(labels, 3600 * 11) == 0.0  # each hour is two decimals before they are added, as in GET /v1/points
     assert tw.rain_of_hours({3600 * 12: 0.1, 3600 * 13: 0.2, 3600 * 14: 0.3}, 3600 * 11) == 0.6  # no noise of floats
-    assert tw.rain_of_hours({3600 * 12: -0.5, 3600 * 13: 1.0, 3600 * 14: 0.25}, 3600 * 11) == 1.25  # never below zero, like the points
     assert tw.rain_of_hours({3600 * 12: 1.0}, 3600 * 11, hours=1) == 1.0
+    assert tw.rain_of_hours({3600 * 12: -0.0, 3600 * 13: 0.0, 3600 * 14: 0.0}, 3600 * 11) == 0.0  # a negative zero is a zero
+
+
+def test_a_sum_is_null_when_an_amount_is_negative_or_not_a_finite_number_never_a_zero_in_its_place() -> None:
+    hour = 3600 * 11
+    good = {hour + 3600: 0.5, hour + 7200: 1.0, hour + 10800: 0.25}
+    assert tw.rain_of_hours(good, hour) == 1.75
+    for index in (1, 2, 3):
+        for bad in (-0.01, -5.0, float("nan"), float("inf"), float("-inf"), None):
+            assert tw.rain_of_hours({**good, hour + index * 3600: bad}, hour) is None, (index, bad)  # type: ignore[dict-item]
+    # The hours are the three CONSECUTIVE ones that start at the hour: a gap is a missing amount, not the next one along.
+    assert tw.rain_of_hours({hour + 3600: 0.5, hour + 7200: 1.0, hour + 14400: 0.25}, hour) is None
+    assert tw.rain_of_hours({hour + 7200: 1.0, hour + 10800: 0.25, hour + 14400: 0.5}, hour) is None  # the first hour is missing
+    # In an answer: a negative amount is null (the source's word is not hidden by a 0), and the other columns are untouched.
+    item = copy.deepcopy(GATEWAY_FOUR_HOURS[0])
+    item["hourly"]["precipitation"][2] = -0.3  # the second hour of the three
+    negative = tw.parse_location(item, tw.SOURCE_METEOFRANCE)
+    assert negative is not None and negative.rain_1h_mm == 6.8 and negative.rain_3h_mm is None
+    item = copy.deepcopy(GATEWAY_FOUR_HOURS[0])
+    item["hourly"]["precipitation"][3] = float("nan")  # what ``json.loads`` makes of a bare ``NaN``
+    not_a_number = tw.parse_location(item, tw.SOURCE_METEOFRANCE)
+    assert not_a_number is not None and not_a_number.rain_1h_mm == 6.8 and not_a_number.rain_3h_mm is None
+    item = copy.deepcopy(GATEWAY_FOUR_HOURS[0])
+    item["current"]["temperature_2m"] = float("inf")
+    item["hourly"]["precipitation"][0] = float("nan")  # the amount that ends at 11:00, the hour before the three: not used
+    odd = tw.parse_location(item, tw.SOURCE_METEOFRANCE)
+    assert odd is not None and odd.temp_c is None and odd.rain_1h_mm == 6.8 and odd.rain_3h_mm == 8.8
 
 
 def test_a_sum_over_hours_the_source_did_not_give_is_null_never_a_part_of_it() -> None:
@@ -380,6 +452,114 @@ async def test_a_reading_written_before_the_rain_of_three_hours_is_read_back_wit
 
 
 # ============================================================================
+# The node of the grid each town is read at
+# ============================================================================
+
+
+def asked_nodes(server: Instances) -> dict[str, set[tuple[float, float]]]:
+    """The ``(latitude, longitude)`` pairs really sent to each instance, by host, as the instance reads them."""
+    nodes: dict[str, set[tuple[float, float]]] = {}
+    for host, _count, params in server.asked:
+        pairs = zip(params["latitude"].split(","), params["longitude"].split(","), strict=True)
+        nodes.setdefault(host, set()).update((float(lat), float(lon)) for lat, lon in pairs)
+    return nodes
+
+
+async def test_the_node_of_a_town_is_the_one_really_asked_of_the_instance(sim_clock: SimClock) -> None:
+    set_time(sim_clock, "2026-12-18T11:35:00")
+    server = Instances(gateway=GATEWAY_FOUR_HOURS, open_meteo=OPEN_METEO_FOUR_HOURS)
+    half_step = tw.Town("ne-half", "On a half step", None, "ZZ", 0.025, 0.025, 50)  # 0.5 steps: Python rounds it to the even node, 0
+    s = service(server, towns=(*FOUR_HOURS_TOWNS, half_step))
+    assert await s.refresh()
+    answer = json.loads(s.answer()[0])
+    assert answer["fields"][-2:] == ["grid_lat", "grid_lon"] and answer["units"]["grid_lat"] == answer["units"]["grid_lon"] == "degree"
+    asked = asked_nodes(server)
+    host_of = {tw.SOURCE_METEOFRANCE: "gateway.test", tw.SOURCE_OPEN_METEO: "open-meteo.test"}
+    named: dict[str, set[tuple[float, float]]] = {}
+    for row in answer["towns"]:
+        town = dict(zip(answer["fields"], row, strict=True))
+        node = (town["grid_lat"], town["grid_lon"])
+        assert node == tw.snap_to_grid(town["lat"], town["lon"], answer["grid_deg"]), town["name"]  # the grid of the answer
+        assert node in asked[host_of[town["source"]]], town["name"]  # and a pair that was sent to the instance that gave this reading
+        named.setdefault(host_of[town["source"]], set()).add(node)
+    assert named == asked  # nothing asked that no row names, nothing named that was not asked
+    rows = rows_by_id(s.answer()[0])
+    assert (rows["ne-half"]["grid_lat"], rows["ne-half"]["grid_lon"]) == (0.0, 0.0)  # what the API asked; a client that rounds up asks 0.05
+
+
+async def test_two_towns_of_one_node_have_the_same_node_and_a_town_no_instance_reads_has_none(sim_clock: SimClock) -> None:
+    set_time(sim_clock, RECORDED_AT)
+    twin = tw.Town("fr-99999", "Next door", None, "FR", 48.86, 2.36, 10_000)
+    server = Instances()
+    s = service(server, towns=(TOWNS[0], twin, TOWNS[2]), open_meteo=None)  # Tokyo has no instance of ours
+    assert await s.refresh()
+    rows = rows_by_id(s.answer()[0])
+    assert rows["fr-75056"]["grid_lat"] == rows["fr-99999"]["grid_lat"] == 48.85
+    assert rows["fr-75056"]["grid_lon"] == rows["fr-99999"]["grid_lon"] == 2.35
+    assert asked_nodes(server) == {"gateway.test": {(48.85, 2.35)}}  # one node asked for the two towns
+    tokyo = rows["ne-Q1490"]
+    assert tokyo["source"] is None and tokyo["temp_c"] is None and tokyo["grid_lat"] is None and tokyo["grid_lon"] is None
+
+
+def test_the_bundled_list_has_a_node_per_town_in_the_range_of_the_grid() -> None:
+    s = tw.TownsWeatherService(tw.load_towns(), 0.05, GATEWAY, OPEN_METEO)
+    towns = tw.load_towns()
+    assert len(s.node_of) == len(towns)
+    for town in towns:
+        lat, lon = s.node_of[town.id]
+        assert -90 <= lat <= 90 and -180 <= lon <= 180
+        assert abs(lat - town.lat) <= 0.025 + 1e-9 and abs(lon - town.lon) <= 0.025 + 1e-9, town.id  # the nearest node, at most half a step
+        assert f"{lat:.4f}".rstrip("0").rstrip(".") == tw.coord_str(lat)  # the text asked of the instance reads back as this very number
+
+
+# ============================================================================
+# The cells asked of /v1/points that the summary does not hold
+# ============================================================================
+
+POINTS_CELLS = "vigie_api_points_cells_total"
+
+
+def points_cells(reason: str) -> float:
+    from app import metrics
+
+    return metrics.REGISTRY.get_sample_value(POINTS_CELLS, {"reason": reason}) or 0.0
+
+
+def test_the_cells_of_a_request_are_counted_once_each_and_told_apart_by_the_summary() -> None:
+    s = service(Instances(), open_meteo=None)  # Paris and Lyon are read, Tokyo, New York and Sao Paulo are not
+    paris = (48.8566, 2.3522)
+    same_cell = (48.86, 2.36)  # the node of Paris, 48.85 2.35
+    north = (48.9, 2.35)
+    assert s.cells_in_summary([paris, same_cell, north, (0.0, 0.0)]) == (1, 2)  # three cells of four places
+    assert s.cells_in_summary([(35.687, 139.7495)]) == (0, 1)  # a node no instance of ours reads is not in the summary
+    assert s.cells_in_summary([]) == (0, 0)
+    assert s.summary_nodes == {s.node_of["fr-75056"], s.node_of["fr-69123"]}
+    everything = service(Instances())
+    assert everything.cells_in_summary([(35.687, 139.7495), (40.7519, -73.982)]) == (2, 0)
+    assert service(Instances(), gateway=None, open_meteo=None).cells_in_summary([paris]) == (0, 1)  # nothing configured: none is held
+
+
+def test_the_cells_asked_of_points_are_counted_by_reason_and_nothing_else(world: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    from app import metrics
+
+    monkeypatch.setattr(world.aggregator, "towns_weather", service(Instances()))
+    before = {reason: points_cells(reason) for reason in metrics.POINTS_CELLS_REASONS}
+    query = [("at", f"{lat},{lon}") for lat, lon in ((48.8566, 2.3522), (48.86, 2.36), (48.9, 2.35), (48.85, 2.4))]
+    assert world.client.get("/v1/points", params=query).status_code == 200
+    assert points_cells("in_summary") - before["in_summary"] == 1  # Paris, and the other position in its cell, once
+    assert points_cells("not_in_summary") - before["not_in_summary"] == 2  # the cell to the north and the one to the east
+    assert world.client.get("/v1/point", params={"lat": 0.0, "lon": 0.0}).status_code == 200  # one place: not counted here
+    assert world.client.get("/v1/points", params=[("at", "48.85,2.35"), ("at", "not-a-place")]).status_code == 422  # refused: none
+    assert points_cells("in_summary") - before["in_summary"] == 1 and points_cells("not_in_summary") - before["not_in_summary"] == 2
+    # Two labels in all, bounded: no place, no visitor, no cell reaches the series.
+    samples = [sample for family in metrics.REGISTRY.collect() if family.name == POINTS_CELLS.removesuffix("_total") for sample in family.samples]
+    assert {sample.name for sample in samples} <= {POINTS_CELLS, POINTS_CELLS.removesuffix("_total") + "_created"}
+    assert {tuple(sample.labels) for sample in samples} == {("reason",)}
+    assert {sample.labels["reason"] for sample in samples} == set(metrics.POINTS_CELLS_REASONS)
+    assert "48.85" not in metrics.generate_latest(metrics.REGISTRY).decode()  # nowhere in what /internal/metrics says
+
+
+# ============================================================================
 # The answer
 # ============================================================================
 
@@ -392,7 +572,9 @@ async def test_the_first_answer_is_pending_and_starts_a_read_in_the_background(s
     assert json.loads(body)["status"] == "pending"
     # Before the first read no column of the weather is known, the rain included: this is what `rain_1h_mm` null on every town was
     # on 2026-12-18 at 09:01 UTC (nobody had asked for the answer for a day, so nothing had been read), not a gap in the reading.
-    assert all(row[7:] == [None] * len(tw.WEATHER_FIELDS) for row in json.loads(body)["towns"])
+    assert all(row[7 : 7 + len(tw.WEATHER_FIELDS)] == [None] * len(tw.WEATHER_FIELDS) for row in json.loads(body)["towns"])
+    # The node a town is read at is not a reading: it is there already, the very one the first read will ask.
+    assert all(row[-2:] == list(s.node_of[row[0]]) for row in json.loads(body)["towns"])
     assert s._refresh_task is not None
     await s._refresh_task
     assert json.loads(s.answer()[0])["status"] == "ok"
@@ -461,6 +643,13 @@ def test_the_towns_are_read_every_fifteen_minutes_from_seven_past_the_hour() -> 
     start = at("2026-11-29T07:00:00")
     next_reads = {(step * 60.0 + seconds_to_towns_read(start + step * 60.0)) / 60 % 60 for step in range(60)}  # minute of the next read
     assert next_reads == {7.0, 22.0, 37.0, 52.0}  # four reads an hour, whatever the minute one asks
+
+
+def test_a_cache_may_serve_the_answer_for_one_read_period_while_it_asks_again_no_longer() -> None:
+    """The grace of a cache is one read period: an hour of it would show a "now" that is more than an hour old, the list moves every quarter."""
+    assert tw.CACHE_CONTROL == "public, max-age=300, stale-while-revalidate=900"
+    swr = int(tw.CACHE_CONTROL.split("stale-while-revalidate=")[1])
+    assert swr == tw.REFRESH_S and swr + 300 <= 1200
 
 
 def test_the_contract_page_lists_the_columns_in_their_order() -> None:
