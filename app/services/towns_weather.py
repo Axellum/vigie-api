@@ -387,6 +387,10 @@ class TownsWeatherService:
             if source is not None and (source, node) not in seen:
                 seen.add((source, node))
                 nodes[source].append(node)
+        # The nodes the answer names in ``grid_lat`` and ``grid_lon``: the cells a client can read from it, whichever the source.
+        self.summary_nodes: frozenset[tuple[float, float]] = frozenset(
+            self.node_of[town.id] for town in self.towns if self.source_of[town.id] is not None
+        )
         self.configured = any(nodes.values())
         self.collector: Optional[TownsWeatherCollector] = (
             TownsWeatherCollector(nodes, gateway_url, open_meteo_url, http_client=http_client) if self.configured else None
@@ -437,6 +441,13 @@ class TownsWeatherService:
         self._body = None
         await self._save()
         return True
+
+    def cells_in_summary(self, places: Sequence[tuple[float, float]]) -> tuple[int, int]:
+        """``(in, not in)``: how many of the distinct cells of ``places`` (snapped to the grid of the answer) are among the nodes the
+        answer names in ``grid_lat`` and ``grid_lon``, and how many are not. A count only: no place is kept (``GET /v1/points``)."""
+        cells = {snap_to_grid(lat, lon, self.grid_deg) for lat, lon in places}
+        inside = sum(1 for cell in cells if cell in self.summary_nodes)
+        return inside, len(cells) - inside
 
     def needs_refresh(self, now_unix: float) -> bool:
         return self._generated_utc is None or now_unix - self._generated_utc >= REFRESH_S

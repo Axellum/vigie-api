@@ -513,6 +513,53 @@ def test_the_bundled_list_has_a_node_per_town_in_the_range_of_the_grid() -> None
 
 
 # ============================================================================
+# The cells asked of /v1/points that the summary does not hold
+# ============================================================================
+
+POINTS_CELLS = "vigie_api_points_cells_total"
+
+
+def points_cells(reason: str) -> float:
+    from app import metrics
+
+    return metrics.REGISTRY.get_sample_value(POINTS_CELLS, {"reason": reason}) or 0.0
+
+
+def test_the_cells_of_a_request_are_counted_once_each_and_told_apart_by_the_summary() -> None:
+    s = service(Instances(), open_meteo=None)  # Paris and Lyon are read, Tokyo, New York and Sao Paulo are not
+    paris = (48.8566, 2.3522)
+    same_cell = (48.86, 2.36)  # the node of Paris, 48.85 2.35
+    north = (48.9, 2.35)
+    assert s.cells_in_summary([paris, same_cell, north, (0.0, 0.0)]) == (1, 2)  # three cells of four places
+    assert s.cells_in_summary([(35.687, 139.7495)]) == (0, 1)  # a node no instance of ours reads is not in the summary
+    assert s.cells_in_summary([]) == (0, 0)
+    assert s.summary_nodes == {s.node_of["fr-75056"], s.node_of["fr-69123"]}
+    everything = service(Instances())
+    assert everything.cells_in_summary([(35.687, 139.7495), (40.7519, -73.982)]) == (2, 0)
+    assert service(Instances(), gateway=None, open_meteo=None).cells_in_summary([paris]) == (0, 1)  # nothing configured: none is held
+
+
+def test_the_cells_asked_of_points_are_counted_by_reason_and_nothing_else(world: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    from app import metrics
+
+    monkeypatch.setattr(world.aggregator, "towns_weather", service(Instances()))
+    before = {reason: points_cells(reason) for reason in metrics.POINTS_CELLS_REASONS}
+    query = [("at", f"{lat},{lon}") for lat, lon in ((48.8566, 2.3522), (48.86, 2.36), (48.9, 2.35), (48.85, 2.4))]
+    assert world.client.get("/v1/points", params=query).status_code == 200
+    assert points_cells("in_summary") - before["in_summary"] == 1  # Paris, and the other position in its cell, once
+    assert points_cells("not_in_summary") - before["not_in_summary"] == 2  # the cell to the north and the one to the east
+    assert world.client.get("/v1/point", params={"lat": 0.0, "lon": 0.0}).status_code == 200  # one place: not counted here
+    assert world.client.get("/v1/points", params=[("at", "48.85,2.35"), ("at", "not-a-place")]).status_code == 422  # refused: none
+    assert points_cells("in_summary") - before["in_summary"] == 1 and points_cells("not_in_summary") - before["not_in_summary"] == 2
+    # Two labels in all, bounded: no place, no visitor, no cell reaches the series.
+    samples = [sample for family in metrics.REGISTRY.collect() if family.name == POINTS_CELLS.removesuffix("_total") for sample in family.samples]
+    assert {sample.name for sample in samples} <= {POINTS_CELLS, POINTS_CELLS.removesuffix("_total") + "_created"}
+    assert {tuple(sample.labels) for sample in samples} == {("reason",)}
+    assert {sample.labels["reason"] for sample in samples} == set(metrics.POINTS_CELLS_REASONS)
+    assert "48.85" not in metrics.generate_latest(metrics.REGISTRY).decode()  # nowhere in what /internal/metrics says
+
+
+# ============================================================================
 # The answer
 # ============================================================================
 
