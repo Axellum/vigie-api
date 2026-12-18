@@ -3,6 +3,11 @@
 Exposes HTTP, WebSocket, event-loop lag, provider quota/cache/circuit/fallback,
 scheduler job, and SQLite metrics using ``prometheus_client`` without any personal
 data (no IP addresses, no GPS coordinates, no emails, no raw paths or query strings).
+
+Each series says what it is in its own help text (``GET /internal/metrics``). Three groups were added to answer how big the weather
+caches have to be: why a cache read missed (``vigie_api_provider_cache_misses_total``, from ``BaseCollector``), how many distinct
+cells visitors ask for in an hour (``vigie_api_visitor_distinct_cells_*``, from ``app/visitor_cells.py``) and the CPU and memory of
+the process (``process_*``, Linux only).
 """
 
 from __future__ import annotations
@@ -17,11 +22,11 @@ from typing import Any, Optional
 from weakref import WeakKeyDictionary
 
 import httpx
-from prometheus_client import CollectorRegistry, Counter, Gauge, Histogram, generate_latest
+from prometheus_client import CollectorRegistry, Counter, Gauge, Histogram, ProcessCollector, generate_latest
 from starlette.routing import Match
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from app import clock
+from app import clock, visitor_cells
 from app.collectors.budget import BudgetExhaustedError
 from app.models.schemas import SELF_HOSTED_FALLBACK_REASONS, CircuitState
 
@@ -30,6 +35,10 @@ ARCHIVE_CACHE_TTL_S = 60.0
 EVENT_LOOP_LAG_INTERVAL_S = 0.5
 
 REGISTRY = CollectorRegistry(auto_describe=True)
+# The CPU and the memory of the process itself (``process_cpu_seconds_total``, ``process_resident_memory_bytes``, open files...). The
+# default registry of ``prometheus_client`` has this collector, this one is the application's own and does not. It reads ``/proc``: on
+# a system that has none (Windows, macOS) it is registered and says nothing.
+ProcessCollector(registry=REGISTRY)
 
 # ---------------------------------------------------------------------------
 # HTTP & WebSocket metrics
@@ -169,6 +178,18 @@ PROVIDER_CACHE_REQUESTS_TOTAL = Counter(
     registry=REGISTRY,
 )
 
+# Why a read that was neither a hit nor served stale found nothing fresh (``BaseCollector._miss_reason``). Bounded: a label of a series.
+CACHE_MISS_REASONS = ("cold", "ttl_expired", "evicted_before_ttl", "forced")
+
+PROVIDER_CACHE_MISSES_TOTAL = Counter(
+    "vigie_api_provider_cache_misses_total",
+    "Total collector cache reads counted as a miss, by reason: cold (not held, and not dropped while fresh), ttl_expired (held, "
+    "lifetime over), evicted_before_ttl (dropped by the cap of the cache while fresh, then asked again), forced (the caller asked "
+    "for a refresh). The reasons of a provider add up to its misses in vigie_api_provider_cache_requests_total.",
+    labelnames=("provider", "reason"),
+    registry=REGISTRY,
+)
+
 PROVIDER_CACHE_EVICTIONS_TOTAL = Counter(
     "vigie_api_provider_cache_evictions_total",
     "Total LRU cache evictions per provider collector.",
@@ -180,6 +201,20 @@ PROVIDER_CACHE_ENTRIES = Gauge(
     "vigie_api_provider_cache_entries",
     "Current number of entries in each collector cache.",
     labelnames=("provider",),
+    registry=REGISTRY,
+)
+
+VISITOR_DISTINCT_CELLS_CURRENT_HOUR = Gauge(
+    "vigie_api_visitor_distinct_cells_current_hour",
+    "Distinct 0.05-degree forecast cells that visitors asked GET /v1/point or GET /v1/points for since the start of this UTC hour "
+    "(count only, the read-ahead of the main towns and the watched points are not counted; bounded at 32768, so that value means "
+    "'at least').",
+    registry=REGISTRY,
+)
+
+VISITOR_DISTINCT_CELLS_LAST_HOUR = Gauge(
+    "vigie_api_visitor_distinct_cells_last_hour",
+    "Distinct 0.05-degree forecast cells visitors asked for during the previous UTC hour (0 when nobody asked in it).",
     registry=REGISTRY,
 )
 
@@ -471,6 +506,11 @@ def record_provider_cache_outcome(provider_id: str, outcome: str) -> None:
     PROVIDER_CACHE_REQUESTS_TOTAL.labels(provider=provider_id, outcome=outcome).inc()
 
 
+def record_provider_cache_miss(provider_id: str, reason: str) -> None:
+    """Record why a cache read counted as a miss (one of ``CACHE_MISS_REASONS``)."""
+    PROVIDER_CACHE_MISSES_TOTAL.labels(provider=provider_id, reason=reason).inc()
+
+
 def record_provider_cache_eviction(provider_id: str, count: int = 1) -> None:
     """Record LRU cache evictions."""
     if count > 0:
@@ -567,6 +607,8 @@ def _sync_collectors(collectors: list[Any]) -> None:
     for collector in collectors:
         provider_id = collector.provider_id
         PROVIDER_CACHE_ENTRIES.labels(provider=provider_id).set(len(collector._cache))
+        for reason in CACHE_MISS_REASONS:  # a series that does not exist yet reads as absent, not as zero
+            PROVIDER_CACHE_MISSES_TOTAL.labels(provider=provider_id, reason=reason)
         PROVIDER_CIRCUIT_STATE.labels(provider=provider_id).set(
             _CIRCUIT_STATE_VALUES.get(collector.circuit_state, 0)
         )
@@ -599,6 +641,7 @@ def _sync_collectors(collectors: list[Any]) -> None:
 
 
 def _sync_scheduler(scheduler: Any, aggregator: Any) -> None:
+    from app.services import points_warm
     from app.services.scheduler import TRAVEL_INTERVAL_S
 
     if scheduler is None or not getattr(scheduler, "running", False):
@@ -612,6 +655,15 @@ def _sync_scheduler(scheduler: Any, aggregator: Any) -> None:
     SCHEDULER_JOB_INTERVAL_SECONDS.labels(job="warm").set(interval)
     SCHEDULER_JOB_INTERVAL_SECONDS.labels(job="maps_prepare").set(3600.0)
     SCHEDULER_JOB_INTERVAL_SECONDS.labels(job="maps_switch").set(3600.0)
+
+    # The read-ahead of the main towns (ADR 0087) runs only on an instance with an Open-Meteo of its own. Its interval is the pause
+    # after a pass, not the period: a pass of 40 s comes back 880 s later. ``AlertLoopSlow`` divides the last duration of the
+    # job by this number, so it fires on a pass of more than half of it (420 s).
+    if points_warm.configured():
+        SCHEDULER_JOB_INTERVAL_SECONDS.labels(job="points_warm").set(points_warm.POINTS_WARM_INTERVAL_S)
+    else:
+        with contextlib.suppress(KeyError):
+            SCHEDULER_JOB_INTERVAL_SECONDS.remove("points_warm")
 
     towns = getattr(aggregator, "towns_weather", None)
     if towns is not None and getattr(towns, "configured", False):
@@ -666,6 +718,12 @@ async def _sync_sqlite(aggregator: Any) -> None:
     SQLITE_VIGILANCE_ARCHIVE_ROWS.set(archive_rows)
 
 
+def _sync_visitor_cells() -> None:
+    current, last = visitor_cells.counts()
+    VISITOR_DISTINCT_CELLS_CURRENT_HOUR.set(current)
+    VISITOR_DISTINCT_CELLS_LAST_HOUR.set(last)
+
+
 def _sync_ws(ws_hub: Any) -> None:
     if ws_hub is None:
         return
@@ -682,6 +740,7 @@ def reset_archive_cache() -> None:
 async def sync_and_render_metrics(aggregator: Any, ws_hub: Any, scheduler: Any) -> bytes:
     """Synchronize scrape-time gauges/counters and render the Prometheus exposition payload."""
     _sync_ws(ws_hub)
+    _sync_visitor_cells()
     _sync_collectors(aggregator.get_all_collectors())
     _sync_scheduler(scheduler, aggregator)
     await _sync_sqlite(aggregator)
