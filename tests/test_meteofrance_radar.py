@@ -490,6 +490,7 @@ WORLD_POINTS = {
 }
 WORLD_SOURCE_MODELS = {"europe": "eumetnet-opera-dbzh", "north-america": "eccc-radar-1km-rrai"}
 WORLD_CREDITS = {"europe": "eumetnet_opera_radar", "north-america": "eccc_radar"}
+WORLD_CREDIT_KEYS = {"europe": ("eumetnet_opera_radar", "meteofrance_radar"), "north-america": ("eccc_radar",)}
 WORLD_INTERVALS = {"europe": 5, "north-america": 6}
 
 
@@ -566,8 +567,9 @@ def test_the_lists_and_tiles_of_the_radars_of_other_services(world: World, sim_c
     assert body["interval_minutes"] == WORLD_INTERVALS[area]
     assert body["tile_url_template"] == f"/v1/radar/{area}/tiles/{{epoch}}/{{z}}/{{x}}/{{y}}.png"
     assert body["bounds"] == list(meteofrance_radar.WORLD_AREAS[area].box)
-    assert body["attribution"] == credit_text(WORLD_CREDITS[area]) and "Météo-France" not in body["attribution"]
-    assert "Météo-France" not in body["licence"]
+    # the Europe mosaic is Météo-France's where it measures well and OPERA's elsewhere (ADR 0088): both are credited; North America's is ECCC's alone
+    assert body["attribution"] == credit_text(*WORLD_CREDIT_KEYS[area])
+    assert ("Météo-France" in body["attribution"] and "Météo-France" in body["licence"]) == (area == "europe")
     lat, lon = next(point for point, a in WORLD_POINTS.values() if a == area)
     z = 9
     x = int((lon + 180.0) / 360.0 * 2**z)
@@ -578,7 +580,7 @@ def test_the_lists_and_tiles_of_the_radars_of_other_services(world: World, sim_c
     # without a gateway: not configured, with the source's own credit
     world.aggregator.meteofrance_radar = None
     off = world.client.get(f"/v1/radar/{area}").json()
-    assert off["status"] == "not_configured" and off["attribution"] == credit_text(WORLD_CREDITS[area])
+    assert off["status"] == "not_configured" and off["attribution"] == credit_text(*WORLD_CREDIT_KEYS[area])
 
 
 @pytest.mark.parametrize("name", list(WORLD_POINTS))
@@ -589,8 +591,8 @@ async def test_a_point_of_europe_or_north_america_points_to_its_radar(sim_clock:
     rain = (await service.build_point_response(*place)).rain_nowcast
     assert rain.radar_timestamp_utc == LAST
     assert rain.radar_tile_url_template == f"/v1/radar/{area}/tiles/{LAST}/{{z}}/{{x}}/{{y}}.png"
-    assert rain.attribution is not None and credit_text(WORLD_CREDITS[area]) in rain.attribution
-    assert credit_text("meteofrance_radar") not in rain.attribution
+    assert rain.attribution is not None and credit_text(*WORLD_CREDIT_KEYS[area]) in rain.attribution
+    assert (credit_text("meteofrance_radar") in rain.attribution) == (area == "europe")
     assert [r.url.path for r in provider.requests] == [f"/v1/radar/{area}/frames"]
 
 
@@ -782,3 +784,11 @@ def test_nowcast_routes_end_to_end(world: World, sim_clock: SimClock) -> None:
     world.aggregator.meteofrance_radar = None
     assert world.client.get("/v1/radar/france/nowcast").json()["status"] == "not_configured"
     assert world.client.get(f"/v1/radar/france/nowcast/tiles/{NOWCAST_FIRST}/{z}/{x}/{y}.png").status_code == 404
+
+
+def test_the_europe_mosaic_credits_both_of_its_sources() -> None:
+    """The gateway's ``europe`` mosaic fills in OPERA where Météo-France's radar does not measure well (ADR 0088); the other areas have one credit."""
+    assert meteofrance_radar.credits_of("europe") == ("eumetnet_opera_radar", "meteofrance_radar")
+    assert meteofrance_radar.credits_of("north-america") == ("eccc_radar",)
+    assert meteofrance_radar.credits_of("france") == ("meteofrance_radar",)
+    assert meteofrance_radar.credits_of("antilles") == ("meteofrance_radar",)
