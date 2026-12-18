@@ -34,7 +34,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 import httpx
-from shapely.geometry import Point, shape
+from shapely.geometry import Point, box, shape
 from shapely.prepared import prep
 from shapely.strtree import STRtree
 
@@ -136,6 +136,14 @@ class BRAMassifIndex:
                     near.append((dist, entry))
             near.sort(key=lambda pair: (pair[0], pair[1].area))
             hits = [pair[1] for pair in near]
+        return [AvalancheRegion(region_id=f"{REGION_PREFIX}{entry.code}", name=entry.name) for entry in hits]
+
+    def touching(self, south: float, west: float, north: float, east: float) -> list[AvalancheRegion]:
+        """The massifs a point of the rectangle could be matched with (``matches``): those within ``_BOUNDARY_TOLERANCE_DEG`` of it,
+        smallest first. The rectangle is the grid cell of a node (ADR 0092)."""
+        area = box(west, south, east, north).buffer(_BOUNDARY_TOLERANCE_DEG)
+        hits = [self._entries[int(i)] for i in self._tree.query(area) if self._entries[int(i)].geom.intersects(area)]
+        hits.sort(key=lambda entry: (entry.area, entry.code))
         return [AvalancheRegion(region_id=f"{REGION_PREFIX}{entry.code}", name=entry.name) for entry in hits]
 
     def codes(self) -> list[int]:
