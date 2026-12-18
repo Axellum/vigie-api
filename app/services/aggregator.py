@@ -305,6 +305,11 @@ log = logging.getLogger(__name__)
 # (``updated_utc``) current for the windows of ``recent_hazard_points``.
 HAZARD_RECORD_REFRESH_S = 60.0
 
+# The longest ``/v1/point`` waits for the river discharge (GloFAS, ``flood_risk``) before it answers without it. The block never
+# enters ``local_alert_level``; the source takes up to its 6 s time-out when it is slow, and while its circuit is open one request
+# a minute (the probe) is let through. The read goes on in its own task after the wait (see ``get_flood_risk_safe``).
+FLOOD_POINT_WAIT_S = 0.6
+
 
 def _hazard_inputs(
     source_lists: list[Optional[list[Any]]],
@@ -1873,8 +1878,14 @@ class AggregatorService:
         return status
 
     async def get_flood_risk_safe(self, lat: float, lon: float) -> Optional[FloodRiskStatus]:
-        """Read the GloFAS river discharge at ``lat, lon``; ``None`` when it cannot be read."""
-        return await _or_none(self.flood.fetch_flood_risk(lat, lon))
+        """Read the GloFAS river discharge at ``lat, lon``; ``None`` when it cannot be read or not within ``FLOOD_POINT_WAIT_S``.
+
+        The river discharge is one block of ``/v1/point`` among many and never enters ``local_alert_level``: the answer does not
+        wait for it longer than that. A read that is late is not cancelled: the upstream request runs in its own task
+        (``BaseCollector._coalesced_upstream``), shared and shielded from the caller, and fills the cache when it ends, so the
+        next answer for the same cell has the value. What the caller drops here is its wait, not the request.
+        """
+        return await _or_none(asyncio.wait_for(self.flood.fetch_flood_risk(lat, lon), timeout=FLOOD_POINT_WAIT_S))
 
     def is_in_vigieau_coverage(self, lat: float, lon: float) -> bool:
         """Return ``True`` offline when ``(lat, lon)`` lies inside a territory covered by VigiEau."""

@@ -175,7 +175,10 @@ Rien n'est complété, rien n'a de valeur par défaut, rien n'est copié d'un au
   épuisé : MET Norway est interrogé avant que l'entrée expirée d'Open-Meteo soit servie : une zone a alors `current = null`, aucune prévision immédiate et aucune
   prévision, et la trame envoie vides ses colonnes météo de `ZONE`.
 - Qualité de l'air, débit des rivières, marine, radar, météo spatiale : chacun est facultatif ; un échec est
-  `null` en JSON et un champ vide dans la trame.
+  `null` en JSON et un champ vide dans la trame. `GET /v1/point` attend au plus 0,6 s le débit des rivières
+  (`FLOOD_POINT_WAIT_S` dans `app/services/aggregator.py`) : une lecture plus longue laisse `flood_risk` à `null`
+  pour cette réponse (pas connu à temps), continue dans sa propre tâche et remplit le cache, si bien que la
+  réponse suivante pour la même maille a la valeur.
 - Dangers : si aucune source de dangers ne répond, l'état global est inconnu (`max_severity = null`)
   au lieu d'un `GREEN` de fin d'alerte.
 - Simulation : des alertes simulées existent pour les tests (le simulateur est désactivé sauf si `VIGIE_ENABLE_SIMULATION=1`).
