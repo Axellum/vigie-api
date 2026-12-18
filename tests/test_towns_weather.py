@@ -535,6 +535,13 @@ def test_the_towns_are_read_every_fifteen_minutes_from_seven_past_the_hour() -> 
     assert next_reads == {7.0, 22.0, 37.0, 52.0}  # four reads an hour, whatever the minute one asks
 
 
+def test_a_cache_may_serve_the_answer_for_one_read_period_while_it_asks_again_no_longer() -> None:
+    """The grace of a cache is one read period: an hour of it would show a "now" that is more than an hour old, the list moves every quarter."""
+    assert tw.CACHE_CONTROL == "public, max-age=300, stale-while-revalidate=900"
+    swr = int(tw.CACHE_CONTROL.split("stale-while-revalidate=")[1])
+    assert swr == tw.REFRESH_S and swr + 300 <= 1200
+
+
 def test_the_contract_page_lists_the_columns_in_their_order() -> None:
     page = (Path(__file__).resolve().parents[1] / "docs" / "towns-weather.md").read_text(encoding="utf-8")
     for index, name in enumerate(tw.FIELDS):

@@ -26,7 +26,7 @@ No parameter. The answer is the same for every client.
 | --- | --- |
 | `Content-Type` | `application/json` |
 | `ETag` | a strong tag of the bytes (`"` + 32 hex digits + `"`); it changes when a reading or `stale` changes |
-| `Cache-Control` | `public, max-age=300, stale-while-revalidate=3600` |
+| `Cache-Control` | `public, max-age=300, stale-while-revalidate=900` |
 
 With an `If-None-Match` that names the current tag (or `*`), the answer is `304 Not Modified` with no body and the same headers.
 
@@ -109,6 +109,7 @@ Every 15 minutes, at 7, 22, 37 and 52 minutes past the hour, with the scheduler 
 for the answer within the last day (the `current` block of the instances moves by quarters of an hour, [ADR 0089](decisions/0089-towns-weather-rain-of-three-hours-every-15-minutes.md)).
 Without the scheduler, an answer more than 15 minutes old is read again in the background when it is asked for, and served as it is
 meanwhile. A client can ask every 5 minutes (`max-age`) with `If-None-Match`: a 304 costs a few hundred bytes.
+`stale-while-revalidate` is one read period (900 s, it was 3600 when the list was read once an hour): a cache that holds the answer may serve it for at most 5 + 15 minutes while it asks again, on top of the age of the readings themselves (about 24 minutes at most, a missed read excepted). A client that wants a fresher "now" asks with `If-None-Match`; it does not need another header.
 
 ## Size
 

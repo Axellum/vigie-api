@@ -77,7 +77,10 @@ READ_MINUTE = 7  # the first read of an hour; the next ones follow every ``REFRE
 STALE_S = 2 * REFRESH_S  # a reading is at most about 24 minutes old when the next one lands (a quarter, the read minute, a read); a missed read passes 30
 WANTED_S = 86400.0
 TIMEOUT_S = 60.0  # a batch of 100 places read from the instance's disk took 15.8 s
-CACHE_CONTROL = "public, max-age=300, stale-while-revalidate=3600"
+# A cache keeps the answer 5 minutes and may serve it for one more read period while it asks again: at worst an answer is served about
+# 20 minutes after it was made, on top of its readings' own age (up to ~24 minutes). It was an hour of grace when the list was read once
+# an hour, which for a map that says "now" is too long once the instances move every quarter of an hour (ADR 0089).
+CACHE_CONTROL = f"public, max-age=300, stale-while-revalidate={int(REFRESH_S)}"
 
 # The rain of a pill is the sum of the three hours that start at the start of the hour in progress (``sumOf(next3)`` of the site's
 # ``readAt`` and of the Home Assistant card). Open-Meteo labels an amount by the END of its hour and ``forecast_hours`` starts at

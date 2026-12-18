@@ -26,7 +26,7 @@ Aucun paramètre. La réponse est la même pour tous les clients.
 | --- | --- |
 | `Content-Type` | `application/json` |
 | `ETag` | une étiquette forte des octets (`"` + 32 chiffres hexadécimaux + `"`) ; elle change quand une lecture ou `stale` change |
-| `Cache-Control` | `public, max-age=300, stale-while-revalidate=3600` |
+| `Cache-Control` | `public, max-age=300, stale-while-revalidate=900` |
 
 Avec un `If-None-Match` qui désigne l'étiquette courante (ou `*`), la réponse est `304 Not Modified`, sans corps et avec les mêmes en-têtes.
 
@@ -109,6 +109,7 @@ Toutes les 15 minutes, à H + 7, H + 22, H + 37 et H + 52 minutes, quand le plan
 la réponse dans la dernière journée (le bloc `current` des instances avance par quarts d'heure, [ADR 0089](decisions/0089-towns-weather-rain-of-three-hours-every-15-minutes.md) (en anglais)).
 Sans le planificateur, une réponse de plus de 15 minutes est relue en arrière-plan quand on la demande, et servie telle quelle
 en attendant. Un client peut la demander toutes les 5 minutes (`max-age`) avec `If-None-Match` : un 304 coûte quelques centaines d'octets.
+`stale-while-revalidate` vaut une période de lecture (900 s, c'était 3600 quand la liste était lue une fois par heure) : un cache qui détient la réponse peut la servir au plus 5 + 15 minutes pendant qu'il la redemande, en plus de l'âge des lectures elles-mêmes (environ 24 minutes au plus, une lecture manquée exceptée). Un client qui veut un « maintenant » plus frais la demande avec `If-None-Match` ; il n'a pas besoin d'un autre en-tête.
 
 ## Taille
 
