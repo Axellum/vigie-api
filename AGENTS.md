@@ -17,7 +17,7 @@ python scripts/fragments.py --check        # the fragments of changelog.d/ and s
 python scripts/prochain_adr.py            # the next free ADR number, read on origin/main and in the open pull requests
 scripts\run.ps1                           # run the API on Windows (port 8080)
 python tools/capture_frame.py out.txt     # write a REAL frame from the live providers
-python tools/check_live_feeds.py          # ask each real provider once (the weekly live-feeds workflow does it)
+python tools/check_live_feeds.py          # ask each real provider once (the live-feeds workflow does it: all of them on Mondays, the warnings feeds on the other days)
 python tools/build_geometries.py          # rebuild app/data (borders, NUTS shapes) from Natural Earth and Wikidata
 python tools/fake_instance.py             # a fake instance with warnings you add by hand (to try the Home Assistant integration)
 python tools/measure_archive.py           # what the archive of the warnings takes in over a real day, on an instance you started
