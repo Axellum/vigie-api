@@ -9,6 +9,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
+from app import clock
 from app.collectors.base import CollectorUnavailableError
 from app.collectors.budget import (
     DEFAULT_BUDGET_FRACTION,
@@ -351,12 +352,19 @@ async def test_open_meteo_collectors_spend_from_the_same_budget(sim_clock: SimCl
 # ============================================================================
 
 
-def test_providers_endpoint_exposes_calls_weight_and_quota(world: World) -> None:
+def test_providers_endpoint_exposes_calls_weight_and_quota(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    # The collectors of the application live as long as the test process, and other tests send requests through them: their
+    # calls stayed in the window and this test read 3 instead of 0 after ``tests/test_visitor_cells.py``. The window is its own.
+    usage = UsageWindow()
+    monkeypatch.setattr(world.aggregator.open_meteo, "usage", usage)
     body = world.client.get("/v1/providers").json()
     by_id = {provider["provider_id"]: provider for provider in body}
 
     forecast = by_id["open_meteo_hd"]
     assert forecast["calls_24h"] == 0 and forecast["weight_24h"] == 0.0
+    usage.add(clock.monotonic(), 2.5)  # one request of weight 2.5, as ``BaseCollector._get`` counts it
+    after = {provider["provider_id"]: provider for provider in world.client.get("/v1/providers").json()}["open_meteo_hd"]
+    assert after["calls_24h"] == 1 and after["weight_24h"] == 2.5  # what the endpoint shows is the collector's own count
     assert forecast["quota"]["group"] == "open-meteo"
     assert forecast["quota"]["source_url"] == "https://open-meteo.com/en/terms"
     assert [limit["window_s"] for limit in forecast["quota"]["limits"]] == [86_400, 3_600, 60]
