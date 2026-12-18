@@ -24,7 +24,15 @@ department from the zones it finds at the point; with no zone there is no depart
 means "not known", not "nothing in force". Asked also for a ``commune`` it takes the department from the first digits of the commune code
 (it does not check that the point is in that commune), and then says ``confirmed_none`` when the department is certified with no zone.
 So a point with no zone and no date is asked once more with a commune of the department that holds it, found offline
-(``commune_of_point``). Nothing is ever read as "no restriction" unless VigiEau says ``confirmed_none``.
+(``commune_of_point``). The request is sent for the grid node of the cell, so it is asked again only when the node is in the department
+of the point itself (a cell can straddle a border: Ivry-sur-Seine, in the 94, has its node in Paris, 75); a point of another department
+keeps the first answer, under a cache key of its own, so that a confirmation read for one department is never served to another.
+
+Nothing is ever read as "no restriction" unless VigiEau says ``confirmed_none`` for each of the three water types (``AEP``, ``SUP``,
+``SOU``): a type its answer leaves out is not known, and VigiEau says ``available`` for a type only when it has a zone of that type at the
+point (``buildZoneTypeAvailability`` in ``zone-publication-reader.ts``, same source), so ``available`` with no zone is an answer read in
+part. A type left out of an answer that lists the others is listed ``unavailable`` with no date (``_with_unlisted_types_unknown``), so
+that a client that tells the types one by one says "not known" for it, never "none".
 """
 
 from __future__ import annotations
@@ -32,6 +40,7 @@ from __future__ import annotations
 import logging
 import math
 from dataclasses import dataclass, field
+from functools import lru_cache
 from typing import Any, Literal, Optional, cast
 
 import httpx
@@ -72,7 +81,9 @@ DEFAULT_GRID_STEP_DEG = 0.02
 VIGIEAU_COUNTRIES = frozenset({"FR", "GP", "MQ", "GF", "RE", "YT"})
 
 _VALID_LEVELS: frozenset[str] = frozenset({"vigilance", "alerte", "alerte_renforcee", "crise"})
-_VALID_WATER_TYPES: frozenset[str] = frozenset({"AEP", "SUP", "SOU"})
+# The three water types VigiEau answers for: drinking water, surface water, groundwater.
+WATER_TYPES: tuple[DroughtWaterType, ...] = ("AEP", "SUP", "SOU")
+_VALID_WATER_TYPES: frozenset[str] = frozenset(WATER_TYPES)
 _VALID_AVAILABILITY: frozenset[str] = frozenset({"available", "confirmed_none", "unavailable"})
 
 _PROFILE_FIELD: dict[DroughtProfile, str] = {
@@ -88,23 +99,38 @@ LEGAL_NOTE = (
 )
 
 
+def department_of_point(lat: float, lon: float) -> Optional[str]:
+    """The code of the department that holds the point, found offline (``"75"``, ``"2A"``, ``"972"``); ``None`` when none does.
+
+    From the bundled NUTS3 shapes for metropolitan France and Corsica (``department_of``, within about 2 km of the coast), else from the
+    country of the point for the overseas departments.
+    """
+    department = department_of(lat, lon)
+    if department is not None:
+        return department
+    overseas = [ISO_TO_OVERSEAS_DEPT[code] for code in default_countries().countries_for_point(lat, lon) if code in ISO_TO_OVERSEAS_DEPT]
+    return overseas[0] if overseas else None
+
+
+@lru_cache(maxsize=4096)
+def _department_of_node(slat: float, slon: float) -> Optional[str]:
+    """``department_of_point`` for a grid node: the nodes are few and asked again and again, so their department is kept."""
+    return department_of_point(slat, slon)
+
+
 def commune_of_point(lat: float, lon: float) -> Optional[str]:
     """The INSEE code of a commune of the department that holds the point, found offline; ``None`` when no department holds it.
 
     It is the commune whose centre is nearest **among the communes of that department** (the centres of the bundled GASPAR table), not
     the commune whose border holds the point: VigiEau reads only the department from the code, so what matters is that the code is of the
     right department. The department comes from the bundled NUTS3 shapes (metropolitan France and Corsica) or, for the overseas
-    departments, from the country of the point. A point near a border could have a commune of the next department as its nearest centre:
-    that is why the nearest is looked for in the department of the point only.
+    departments, from the country of the point (``department_of_point``). A point near a border could have a commune of the next
+    department as its nearest centre: that is why the nearest is looked for in the department of the point only.
     """
-    territory = "FR"
-    department = department_of(lat, lon)
+    department = department_of_point(lat, lon)
     if department is None:
-        overseas = [ISO_TO_OVERSEAS_DEPT[code] for code in default_countries().countries_for_point(lat, lon) if code in ISO_TO_OVERSEAS_DEPT]
-        if not overseas:
-            return None
-        department = overseas[0]
-        territory = next(iso for iso, dept in ISO_TO_OVERSEAS_DEPT.items() if dept == department)
+        return None
+    territory = next((iso for iso, dept in ISO_TO_OVERSEAS_DEPT.items() if dept == department), "FR")
     entries = [entry for entry in default_catnat_index().by_territory.get(territory, ()) if entry.dept == department]
     if not entries:
         return None
@@ -237,17 +263,38 @@ def aggregate_availability_status(
     zones: list[DroughtZone] | tuple[DroughtZone, ...],
     availability: dict[str, DroughtAvailability],
 ) -> Literal["available", "confirmed_none", "unavailable"]:
-    """Derive overall availability status without turning ``unavailable`` into ``confirmed_none``."""
-    statuses = {entry.status for entry in availability.values()}
+    """Derive the overall status of an answer without ever reading "not known" as "no restriction".
+
+    With a zone the answer is ``available``: the levels of its zones say what is in force. With no zone it is ``confirmed_none`` only when
+    VigiEau says ``confirmed_none`` for each of the three water types and says nothing else; anything less is ``unavailable``. A type the
+    answer leaves out is not known, and ``available`` with no zone is an answer read in part (VigiEau says ``available`` for a type only
+    with a zone of that type at the point).
+    """
     if zones:
         return "available"
-    if "available" in statuses:
-        return "available"
-    if statuses and statuses == {"confirmed_none"}:
-        return "confirmed_none"
-    if "confirmed_none" in statuses and "unavailable" not in statuses:
+    every_type_listed = all(water_type in availability for water_type in WATER_TYPES)
+    if every_type_listed and all(entry.status == "confirmed_none" for entry in availability.values()):
         return "confirmed_none"
     return "unavailable"
+
+
+def _with_unlisted_types_unknown(
+    availability: dict[str, DroughtAvailability],
+    zones: tuple[DroughtZone, ...],
+) -> dict[str, DroughtAvailability]:
+    """``availability`` with each water type it leaves out listed ``unavailable``, with no date (not known), when it lists any type.
+
+    A client that tells the water types one by one then says "not known" for a type the answer left out, never "none". An answer that
+    lists no type at all is left as it is: it says nothing of the availability, and with no zone its overall status is ``unavailable``.
+    A type with a zone in the answer is not added either: its zone says what is in force for it.
+    """
+    if not any(water_type in availability for water_type in WATER_TYPES):
+        return availability
+    zoned = {zone.water_type for zone in zones}
+    unlisted = [water_type for water_type in WATER_TYPES if water_type not in availability and water_type not in zoned]
+    if not unlisted:
+        return availability
+    return {**availability, **{water_type: DroughtAvailability(status="unavailable") for water_type in unlisted}}
 
 
 def latest_as_of(availability: dict[str, DroughtAvailability]) -> Optional[str]:
@@ -273,6 +320,7 @@ def parse_zones_v2_payload(
         raise ValueError("VigiEau /api/zones/v2 'zones' field is not a list")
     zones = tuple(z for item in raw_zones if (z := _parse_zone(item)) is not None)
     status = aggregate_availability_status(zones, availability)
+    availability = _with_unlisted_types_unknown(availability, zones)
     return VigiEauZonesResult(
         status=status,
         zones=zones,
@@ -394,10 +442,19 @@ class VigiEauCollector(BaseCollector[Any]):
         self.grid_step_deg = grid_step_deg
 
     async def fetch_point(self, lat: float, lon: float) -> Fetched[VigiEauZonesResult]:
-        """Fetch drought restriction zones for ``(lat, lon)`` snapped to the grid cache cell."""
+        """Fetch drought restriction zones for ``(lat, lon)`` snapped to the grid cache cell.
+
+        The request is sent for the grid node. When the node is in the department of the point, an answer with no zone and no date is
+        asked again with a commune of that department, and every point of that department in the cell shares the answer. When it is not
+        (a cell across a border), the point is never asked again with a commune, since VigiEau would read the availability of the node's
+        department, and its answer is kept under a key of its own: it neither takes nor gives a confirmation read for another department.
+        """
         slat, slon = snap_to_grid(lat, lon, self.grid_step_deg)
         key = f"pt:{coord_str(slat)},{coord_str(slon)}"
-        return await self.fetch_ex(cache_key=key, mode="point", lat=slat, lon=slon)
+        same_department = department_of_point(lat, lon) == _department_of_node(slat, slon)
+        if not same_department:
+            key += ":no-commune"
+        return await self.fetch_ex(cache_key=key, mode="point", lat=slat, lon=slon, ask_again_with_commune=same_department)
 
     async def fetch_commune(self, commune: str) -> Fetched[VigiEauZonesResult]:
         """Fetch drought restriction zones for one French INSEE commune code (e.g. ``75056``)."""
@@ -446,6 +503,7 @@ class VigiEauCollector(BaseCollector[Any]):
     ) -> VigiEauZonesResult:
         """Ask once more, with the commune of the point, when the answer for the point alone has no zone and no date.
 
+        The commune is one of the department of the grid node, which ``fetch_point`` has checked is the department of the point asked for.
         The first answer is a valid HTTP 200: whatever goes wrong here (no commune found offline, a late or refused request, an answer that
         is not the one expected, the budget) it is kept, as it is, and the failure is not counted against the provider. The second answer
         replaces it only when it says more: a zone, or a status other than ``unavailable``, or a date.
@@ -481,7 +539,8 @@ class VigiEauCollector(BaseCollector[Any]):
             )
             resp.raise_for_status()
             parsed = parse_zones_v2_payload(resp.json(), snapped_lat=slat, snapped_lon=slon)
-            if parsed.status == "unavailable" and not parsed.zones and latest_as_of(parsed.availability) is None:
+            ask_again = bool(kwargs.get("ask_again_with_commune", False))
+            if ask_again and parsed.status == "unavailable" and not parsed.zones and latest_as_of(parsed.availability) is None:
                 parsed = await self._ask_again_with_commune(client, headers, point_params, parsed, slat, slon)
             return self._collected(parsed)
 
