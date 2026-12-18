@@ -388,9 +388,12 @@ class BackgroundAlertScheduler:
             await asyncio.sleep(seconds_to_towns_read(clock.wall()))
             await self.run_towns_cycle()
 
-    async def run_points_warm_cycle(self) -> bool:
-        """Read the cells of the main towns ahead when a client asked ``/v1/points`` within the last day; True when a pass ran."""
-        if not points_warm.configured() or not points_warm.wanted(self.aggregator):
+    async def run_points_warm_cycle(self, after_restart: bool = False) -> bool:
+        """Read the cells of the main towns ahead when a client asked ``/v1/points`` within the last day; True when a pass ran.
+
+        ``after_restart``: the first pass of a process. The day's clients are not known to it (``points_asked_utc`` is in memory) and
+        the cache is empty, so the pass runs without that condition: only an instance without its own Open-Meteo stays out."""
+        if not points_warm.configured() or not (after_restart or points_warm.wanted(self.aggregator)):
             return False
         start = time.perf_counter()
         ok = False
@@ -408,6 +411,8 @@ class BackgroundAlertScheduler:
         return True
 
     async def _points_warm_loop(self) -> None:
+        await asyncio.sleep(points_warm.POINTS_WARM_FIRST_PASS_S)
+        await self.run_points_warm_cycle(after_restart=True)
         while self.running:
             await asyncio.sleep(points_warm.POINTS_WARM_INTERVAL_S)
             await self.run_points_warm_cycle()

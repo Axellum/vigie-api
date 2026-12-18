@@ -34,6 +34,10 @@ log = logging.getLogger(__name__)
 POINTS_WARM_CELLS = 600
 # A little under the 15 minutes of the "now" part.
 POINTS_WARM_INTERVAL_S = 840.0
+# The first pass of a process that has just started: the cache is empty (it is not kept across a restart) and every deployment is a
+# restart, so a visitor of the next minutes would pay for every cell. Short enough to be ready within the minute, long enough for the
+# start-up requests to go first.
+POINTS_WARM_FIRST_PASS_S = 30.0
 POINTS_WARM_CONCURRENCY = 2
 MAX_FAILURES_IN_A_ROW = 5
 WANTED_S = 86400.0

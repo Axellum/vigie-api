@@ -28,3 +28,9 @@ The API already caches the three parts of a place's forecast (the "now" part 15 
 - Requests to our own instance: about 600 of the "now" part every 14 minutes, plus the daily part every hour and the hourly part every 6 hours: about 3,300 an hour in all. None in the public quota.
 - `GET /v1/health` (`scheduler`) says when the last pass ran, how many cells it read and failed, and why it stopped early.
 - Not measured here: the effect on a visitor's screen after the deployment (to be measured the same way as above), and how many of the towns a base map names are in the list.
+
+## Amendment (2026-12-18): the first pass is 30 seconds after the start
+
+The first pass used to come one interval (14 minutes) after the start of the process, and only if a client had asked `/v1/points` since the start (the memory of the clients is in the process). The cache is not kept across a restart and every deployment is one, so for the next quarter of an hour (and until somebody had asked, then one interval more) every cell of a map was cold: seen on 2026-12-18 after three restarts in the morning, a map of the towns around New York or Tokyo took close to a minute to draw its pills (ten cold cells: 7 s through the site, the page asks ten at a time, all together), and 0.2 to 0.5 s once a pass had run (measured the same day on the public server, Mexico City, New York and Tokyo).
+
+The first pass now runs 30 seconds after the start, whatever the clients: a restarted process knows nothing of the day's clients, and the instance had some before it. The conditions of point 3 that do not depend on that memory stay: no pass on an instance without its own Open-Meteo, never the public API. The next passes are as before, one every 14 minutes and only when a client asked within the day. Cost: the 30 s of processor of a cold pass (about 100 MB of cache) once per start.
