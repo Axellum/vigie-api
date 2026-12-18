@@ -1,0 +1,108 @@
+# 0090. The list of the towns adds the places the base map names where it has none
+
+- Status: accepted. Amends [ADR 0052](0052-weather-of-the-towns.md) (the weather of the towns) on the list, and [ADR 0089](0089-towns-weather-rain-of-three-hours-every-15-minutes.md) on the ceiling of requests of one read.
+- Date: 2026-12-18
+
+## Context
+
+The site's pills of "now" are meant to be drawn from `GET /v1/towns/weather`, the snapshot read every 15 minutes, and not from one
+`GET /v1/points` per cell. A pill is drawn for a place the **base map** names (its tiles, `src/lib/townMarkers.ts` of vigie-web), at the
+cell of the weather grid (0.05 degree) of its position. The snapshot only holds the cells of the 2,165 towns of its list (ADR 0052:
+communes of France of at least 10,000 inhabitants, Natural Earth's main places). So the cell of a pill is often not in the snapshot,
+and the pill waits for its own request.
+
+Measured on 2026-12-18, on the site's own bench (`vigie-web`, PR 332), on the views of the two scenarios of the pill's measure:
+
+| View | Pills | Cells in the snapshot |
+| --- | --- | --- |
+| France, zoom 5.3 | 42 | 22 (52 %) |
+| Europe, zoom 3.6 | 57 | 32 (56 %) |
+| the Alps, zoom 7 | 24 | 15 (63 %) |
+
+The wait itself is not the snapshot's: the menu gestures of the bench and the 0.9 s of the camera make most of the 1.8 s, and reading
+the base map costs 3 to 6 ms. What the snapshot changes is the pills' own requests: at full coverage the last pill came 140 ms earlier in
+France and about 500 ms earlier in Europe on the bench. **The coverage of the catalogue is what decides**, so this ADR widens the
+catalogue and nothing else.
+
+## Decision
+
+1. **A third source of rows: the places of the base map.** `tools/build_towns.py` reads the tiles of the site's base map (the 1,586
+   tiles of `/data/basemap/20261122/light/`: the world to zoom 5, France and the overseas departments to zoom 8) with
+   `tools/base_map_places.py`: the `place` layer, classes `city`, `town` and `village`. The tiles are the planet of OpenFreeMap
+   (© OpenStreetMap contributors, ODbL 1.0); the manifest and the tiles are pinned by digests in the tool, and the tool says so when
+   they differ. It does not touch the network when its tiles are in the cache.
+2. **A place is added only for a cell the list lacks, and a cell is only added if a map asks it.** The tool replays the way the site
+   picks its pills (class by zoom: city from 3, town from 5, village from 6.5; the capital, then the class, then the rank first; the
+   greedy placement of boxes in a 1440 x 900 window; 95 at most), over 4,764 views: France from zoom 5 to 8.5 every 0.75 x 1 degree,
+   Europe from zoom 3 to 5.5 every 3 x 4, the world at zooms 3, 4 and 5 every 6 x 8. Each cell is scored by the number of views that
+   draw a pill in it. Cells are taken best first.
+3. **Within what a read may ask.** A read is `ceil(nodes of a source / 100)` requests per source (the gateway inside the box of
+   metropolitan France, the self-hosted Open-Meteo elsewhere, ADR 0052). The reads of an hour are four (at 7, 22, 37 and 52 past) and one more may
+   come in the same hour (a restart, a read made up after a stale answer): the requests of a read are at most
+   `floor(0.9 x ceiling / 5)`. With the ceiling at 120 that is 21; **at 135 it is 24**, which is what the list asks (`max_batches_a_read()`
+   in the tool, checked by a test against the bundled list and `BATCH_SIZE`). The ceiling `towns_weather` of `app/collectors/budget.py`
+   goes from 120 to **135 an hour** (121 held to 90 %): 96 requests an hour, 120 with the read more. It is the ceiling of our own, not
+   the sources': nothing goes to the public Open-Meteo API. It is a separate commit, so it can be reverted alone: at 120 the same tool
+   gives 21 requests a read and 167 added cells instead of 467.
+4. **The rows added come after all the rows of ADR 0052, which do not move.** The 2,165 first rows are byte for byte those of the
+   list the repository held (the tool rebuilt that list with the same sha256 before the change). A row added has the `id`
+   `bm-<id of the feature of the tile>` (`bm-<id>-2` for the same place at a second cell: the tile positions are rounded for the zoom
+   of the tile, 300 m at zoom 5, so one place can give two cells at two zooms), the names the tile gives (`name_en`, else `name:latin`,
+   else `name`; `name_fr` when it differs), the country of its position (Natural Earth's borders, `CountryIndex`; none, no row), the
+   position rounded so that it falls in the cell the map asks, and `population` null. The order of the rows by population is that of
+   the first 2,165 rows, so `app/services/points_warm.py` (it warms the first 600 cells of the list) is not changed.
+5. **Nothing is guessed.** A cell the map asks that no place of the base map reaches stays out; the tool never takes the nearest
+   town's value for a place (coast, mountain). A client that does not find the cell of a pill in the answer keeps `GET /v1/points`.
+
+## What it gives
+
+Measured on 2026-12-18 by the same replay of the site's pills (the share of pills whose cell is in the list, over the 4,764 views):
+
+| | List of ADR 0052 | 21 requests (167 cells) | **24 requests (467 cells), this list** | 27 requests (767 cells) |
+| --- | --- | --- | --- | --- |
+| France | 45 % | 66 % | **81 %** | 87 % |
+| Europe | 54 % | 86 % | **94 %** | 99 % |
+| the world | 51 % | 76 % | **87 %** | 89 % |
+
+On the named views of the bench: France at zoom 5.3 goes from 54 % to **100 %**, Europe at zoom 3.6 from 62 % to **98 %**; Paris and
+Lyon at zoom 6.5 from 69 % to 100 %; the Alps at zoom 7 from 36 % to **86 %** (51 % with 21 requests, 98 % with 27); Spain at zoom 5 from
+36 % to 96 %; Italy from 48 % to 98 %; Germany from 54 % to 100 %; the United Kingdom from 38 % to 94 %; the Mediterranean from 31 % to
+84 %. The replay was checked against the bench before use: France at zoom 5.3 gave 41 pills, 22 in the list (the bench: 42 and 22),
+Europe at zoom 3.6 gave 56 pills, 35 in the list where the bench counted 57 and 32; and its reader of the tiles against another
+reader on all the tiles: the same counts by zoom and class, the same positions (59,708 points).
+
+The list is 2,632 rows (62 KB, 204 countries), **2,400 cells** (900 for the gateway, 1,500 for the self-hosted Open-Meteo) against 1,933:
+24 requests of 100 a read (9 and 15), against 20 (8 and 12). That is **96 requests an hour** (36 and 60; 9,600 places), against 80, and
+none to the public API. The answer is about 305 KB of JSON (worked out from the mean row of the answer of the day, not measured). The time of a read was
+95.7 s with 20 requests (ADR 0089): with 24 it was not measured, and it is meant to stay in the 15 minutes (`AlertLoopSlow` fires above half of them).
+
+## What it does not give
+
+- **The views are a sweep Vigie designed**, not what visitors look at (the API and the site hold no telemetry of the views, on purpose).
+  Where visitors really go can differ: the share of pills covered is a share of the sweep.
+- **The replay only holds the tiles of the site's own base map**: the world to zoom 5, France to zoom 8. Beyond, the site draws live
+  tiles of OpenFreeMap that were not replayed (the places of zoom 5 stand in for them outside France). A desktop window only.
+- **Duplicates.** 295 of the 467 places added are towns the list already holds, at another node (same name within 15 km, a few
+  kilometres apart: London 0.9 km, Marseille 0.6 km, Bern 3.7 km): the base map draws the place where OpenStreetMap puts it, the list holds the
+  town where its source does, and the two fall in neighbouring cells. Only about 172 are towns the list did not hold. The rows are
+  kept, because it is the cell of the map's pill that has to be in the answer. A client that draws one pill per town of the list leaves
+  the `bm-` rows out (`docs/towns-weather.md`).
+- **The effect in production is not measured**: the tests and the replay are on the repository and the tiles, the list is not
+  deployed, and `VIGIE_BUDGET_FRACTION` of the server was not read (the ceiling counted here is the 0.9 of the code). The time of the
+  pills on the site follows the site's change (vigie-web PR 332), which waits for this list and the API serving the rain of three hours.
+- **A third source for the list.** The places are OpenStreetMap data, like the surf spots, the beaches and the ski areas the repository
+  already keeps, read once, offline, when the list is rebuilt, through the tiles the site already serves. The ODbL 1.0 asks for the
+  credit and that a database made from it is shared under it too: the list is (`app/data/towns.NOTICE.md`, `app/attribution.py`,
+  `SOURCES.md`).
+
+## Consequences
+
+- The list is rebuilt with `python tools/build_towns.py` (the tiles are downloaded once into the cache, `--no-base-map` rebuilds the list
+  of ADR 0052 alone, `--max-batches` changes the requests a read may take).
+- A change of the ceiling `towns_weather`, of `BATCH_SIZE` or of the rhythm of the reads moves the number of rows the tool may add: the test
+  `test_one_read_of_the_shipped_list_fits_the_ceiling_with_a_read_more` fails if the list asks more than the ceiling gives.
+- To go further: 27 requests a read (767 cells) gives the Alps 98 % and Spain, Italy, Germany 100 %, at a ceiling of 150 an hour (4 reads of 27 is 108,
+  and 135 with the read more, held to 90 %). That is the lever, not taken here: the 3 more requests a read are 12 more requests an hour
+  to the gateway and the instances, for 2 to 6 points of pills more.
+- `app/services/towns_weather.py` and the answer's contract are not changed: the rows are rows. The text `NOTE` of the answer still
+  says the list is chosen from the communes and Natural Earth; it is left for the change that is in review on the same file.

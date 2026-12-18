@@ -2,10 +2,11 @@
 
 The maps of the site, of the Android app and of the Home Assistant card draw the weather of the towns the base map names in view;
 each town was read one cell at a time when it came into view. A fixed list lets the API read them all once an hour, in batches,
-before anyone asks. Nothing is read from the Internet by the API: this script downloads the two sources once, when it is run::
+before anyone asks. Nothing is read from the Internet by the API: this script downloads its three sources once, when it is run::
 
     python tools/build_towns.py --cache-dir DIR            # download into DIR (kept for the next run), write app/data/towns.json.gz
     python tools/build_towns.py --cache-dir DIR --offline  # build from what DIR already holds
+    python tools/build_towns.py --cache-dir DIR --no-base-map  # the list of ADR 0052 alone (the two sources below)
 
 Sources (credits in ``app/attribution.py``, rows in ``SOURCES.md``):
 
@@ -17,11 +18,16 @@ Sources (credits in ``app/attribution.py``, rows in ``SOURCES.md``):
   (``ne_10m_populated_places``, public domain) of ``SCALERANK`` at most ``WORLD_MAX_SCALERANK``, the ones a world map names first,
   with Natural Earth's French name when it has one. The places of metropolitan France and of the overseas departments are left to
   the communes above.
+- **The places the base map names** (ADR 0090): the cities, towns and villages of the tiles of the site's own base map (OpenFreeMap's
+  tiles, data © OpenStreetMap contributors, ODbL), added where the two sources above leave a cell of the weather grid that a map
+  asks for without a town: ``tools/base_map_places.py`` replays the views of the site and keeps the cells that hold a pill most
+  often, as many as one read of the list can take within the ceiling of ``towns_weather`` (``max_batches_a_read``).
 
-What a town is in the file: an identifier (``fr-<INSEE code>`` or ``ne-<Wikidata id>``, else ``ne-<name>-<country>``), its name as
-the source writes it, the French name when Natural Earth gives another one, its country (ISO 3166-1 alpha-2), its position (4
-decimals) and the population the source gives (Natural Earth's ``POP_MAX`` is its own estimate, said so in the credit). Ordered by
-population, largest first, so that a map can take the first ones. No weather is in the file: the API reads it (ADR 0052).
+What a town is in the file: an identifier (``fr-<INSEE code>``, ``ne-<Wikidata id>`` or ``ne-<name>-<country>``, ``bm-<id of the
+feature of the base map>``), its name as the source writes it, the French name when the source gives another one, its country (ISO 3166-1
+alpha-2), its position (4 decimals) and the population the source gives (Natural Earth's ``POP_MAX`` is its own estimate, said so in
+the credit; the base map gives none). Ordered by population, largest first, so that a map can take the first ones; the places of the
+base map come after all of them, the most often drawn first. No weather is in the file: the API reads it (ADR 0052).
 """
 
 from __future__ import annotations
@@ -39,6 +45,12 @@ from typing import Any, Optional
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
 
+from app.collectors.budget import DEFAULT_BUDGET_FRACTION, QUOTAS  # noqa: E402
+from app.collectors.grid import DEFAULT_FORECAST_GRID_DEG, snap_to_grid  # noqa: E402
+from app.collectors.meteofrance_weather import in_france_box  # noqa: E402
+from app.services.geoindex import CountryIndex  # noqa: E402
+from app.services.towns_weather import BATCH_SIZE, REFRESH_S, SOURCE_METEOFRANCE, SOURCE_OPEN_METEO  # noqa: E402
+from tools import base_map_places as base_map  # noqa: E402
 from tools.build_geometries import download  # noqa: E402
 
 OUTPUT = REPO_ROOT / "app" / "data" / "towns.json.gz"
@@ -53,6 +65,15 @@ COMMUNES_PAGE = "https://www.data.gouv.fr/datasets/liste-des-communes-de-france-
 NE_COMMIT = "ca96624a56bd078437bca8184e78163e5039ad19"
 NE_URL = f"https://raw.githubusercontent.com/nvkelso/natural-earth-vector/{NE_COMMIT}/geojson/ne_10m_populated_places.geojson"
 NE_SHA256 = "9b8e3de09048ef00dfc70357dbb9fa324493f214b5e0ae4daf1aa79a8d10116b"
+
+# The base map of the site, as one planet of OpenFreeMap built it (``scripts/build-basemap.mjs`` of vigie-web, monthly): its manifest and
+# the digest of the 1,586 tiles of its ``light`` theme are pinned like the files above.
+BASEMAP_FOLDER = "20261122"
+BASEMAP_URL = f"https://vigie.auxfilsdesidees.fr/data/basemap/{BASEMAP_FOLDER}"
+BASEMAP_MANIFEST_SHA256 = "9ce22e7b868de7c85f9ae50fb69f83480b30bd3eda2df0f4870a9d5d882312d2"
+BASEMAP_TILES_SHA256 = "c932d78a66664388630487e482cf26ac8601929e75e04a3a11efcdb54c86667a"
+BASEMAP_PAGE = "https://openfreemap.org"
+BASEMAP_THEME = "light"
 
 FRANCE_MIN_POPULATION = 10_000
 WORLD_MAX_SCALERANK = 4
@@ -136,27 +157,133 @@ def world_towns(path: Path) -> list[dict[str, Any]]:
     return towns
 
 
-def build(cache_dir: Path, offline: bool) -> dict[str, Any]:
+def max_batches_a_read() -> int:
+    """How many requests one read of the list may take: the ceiling of ``towns_weather`` (``app/collectors/budget.py``, held to
+    ``DEFAULT_BUDGET_FRACTION`` of it) shared by the reads of an hour and one more, which a restart or a read made up after a stale
+    answer adds. With a read every 15 minutes and the ceiling of 120 an hour that is 21: five reads of 21 requests are 105 of the 108
+    the budget lets through."""
+    calls = next(limit.calls for limit in QUOTAS["towns_weather"].limits if limit.window_s == 3600)
+    reads_an_hour = 3600 / REFRESH_S
+    return int(calls * DEFAULT_BUDGET_FRACTION // (reads_an_hour + 1))
+
+
+def source_of(lat: float, lon: float) -> str:
+    """The instance that reads a node: the gateway in the box of France, the self-hosted Open-Meteo elsewhere (``towns_weather.py``)."""
+    return SOURCE_METEOFRANCE if in_france_box(lat, lon) else SOURCE_OPEN_METEO
+
+
+def base_map_towns(tiles_dir: Path, towns: list[dict[str, Any]], max_batches: int) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """The places of the base map to add to ``towns``, as rows, and what was done (printed by ``main``): see ``tools/base_map_places.py``."""
+    grid = DEFAULT_FORECAST_GRID_DEG
+
+    def cell_of(lat: float, lon: float) -> tuple[float, float]:
+        return snap_to_grid(lat, lon, grid)
+
+    held = {cell_of(town["lat"], town["lon"]) for town in towns}
+    held_by_source: dict[str, int] = {}
+    for cell in held:
+        source = source_of(*cell)
+        held_by_source[source] = held_by_source.get(source, 0) + 1
+    replay = base_map.Replay(base_map.read_all(tiles_dir))
+    score, stands_for, per_view = base_map.score_cells(replay, cell_of)
+    countries = CountryIndex.from_file()
+    candidates: list[base_map.Candidate] = []
+    rows: dict[tuple[float, float], dict[str, Any]] = {}
+    left_out = 0
+    for cell, place in stands_for.items():
+        if cell in held:
+            continue
+        found = countries.countries_for_point(place.lat, place.lon)
+        position = next(
+            ((round(place.lat, d), round(place.lon, d)) for d in (4, 5, 6) if cell_of(round(place.lat, d), round(place.lon, d)) == cell), None
+        )
+        if not found or position is None:
+            left_out += 1  # a place in no country is not given one by guess; a position that rounds into another cell is not moved
+            continue
+        name = place.name_en or place.name_latin or place.name
+        rows[cell] = {
+            "id": f"bm-{place.id}",  # made unique below: a place is read at the cell of each zoom's tile, which may differ
+            "name": name,
+            "name_fr": place.name_fr if place.name_fr and place.name_fr != name else None,
+            "country": found[0],
+            "lat": position[0],
+            "lon": position[1],
+            "population": None,
+        }
+        candidates.append(base_map.Candidate(cell, place, score[cell]))
+    chosen = base_map.choose(candidates, held_by_source, source_of, BATCH_SIZE, max_batches)
+    after = held | {c.cell for c in chosen}
+    counts = dict(held_by_source)
+    for c in chosen:
+        counts[source_of(*c.cell)] = counts.get(source_of(*c.cell), 0) + 1
+    coverage = {}
+    for family in ("france", "europe", "world"):
+        cells = [c for f, view in per_view if f == family for c in view]
+        if cells:
+            coverage[family] = {"before": round(sum(c in held for c in cells) / len(cells), 3), "after": round(sum(c in after for c in cells) / len(cells), 3)}
+    report = {
+        "places_read": replay.places,
+        "views_replayed": len(per_view),
+        "cells_with_a_pill": len(score),
+        "cells_with_a_pill_not_in_the_list": sum(1 for cell in score if cell not in held),
+        "cells_left_out_no_country_or_moved": left_out,
+        "cells_added": len(chosen),
+        "cells_before": len(held),
+        "cells_after": len(after),
+        "batches_a_read_before": base_map.batches_needed(held_by_source, BATCH_SIZE),
+        "batches_a_read_after": base_map.batches_needed(counts, BATCH_SIZE),
+        "batches_a_read_allowed": max_batches,
+        "share_of_the_pills_whose_cell_is_in_the_list": coverage,
+    }
+    added: list[dict[str, Any]] = []
+    uses: dict[str, int] = {}
+    for c in chosen:
+        row = dict(rows[c.cell])
+        uses[row["id"]] = uses.get(row["id"], 0) + 1
+        if uses[row["id"]] > 1:
+            row["id"] = f"{row['id']}-{uses[row['id']]}"  # the same feature of the base map at a second cell: the tiles of each zoom round its point
+        added.append(row)
+    return added, report
+
+
+def build(
+    cache_dir: Path, offline: bool, base_map_cells: bool = True, max_batches: Optional[int] = None
+) -> tuple[dict[str, Any], Optional[dict[str, Any]]]:
     communes = cache_dir / "communes-france-2026.csv.gz"
     places = cache_dir / f"ne_10m_populated_places-{NE_COMMIT[:7]}.geojson"
+    tiles = cache_dir / f"base-map-{BASEMAP_FOLDER}" / BASEMAP_THEME
+    manifest = cache_dir / f"base-map-{BASEMAP_FOLDER}-manifest.json"
     if not offline:
         download(COMMUNES_URL, communes)
         download(NE_URL, places)
+        if base_map_cells:
+            download(f"{BASEMAP_URL}/manifest.json", manifest)
+            base_map.download_tiles(f"{BASEMAP_URL}/{BASEMAP_THEME}", tiles)
     check_pin(communes, COMMUNES_SHA256, "the list of communes")
     check_pin(places, NE_SHA256, "Natural Earth's populated places")
     towns = french_towns(communes) + world_towns(places)
     towns.sort(key=lambda town: (-(town["population"] or 0), town["id"]))
+    sources = [
+        {"name": "Liste des communes de France (Ville de rêve, data.gouv.fr)", "url": COMMUNES_PAGE, "file": COMMUNES_URL,
+         "sha256": COMMUNES_SHA256, "licence": "Licence Ouverte 2.0", "kept": f"communes of at least {FRANCE_MIN_POPULATION} inhabitants"},
+        {"name": "Natural Earth ne_10m_populated_places", "url": "https://www.naturalearthdata.com/", "file": NE_URL,
+         "sha256": NE_SHA256, "licence": "public domain", "kept": f"SCALERANK at most {WORLD_MAX_SCALERANK}, outside France and its overseas departments"},
+    ]  # fmt: skip
+    report = None
+    if base_map_cells:
+        check_pin(manifest, BASEMAP_MANIFEST_SHA256, "the manifest of the base map")
+        digest = base_map.tiles_digest(tiles)
+        if digest != BASEMAP_TILES_SHA256:
+            print(f"warning: the tiles of the base map changed (digest {digest}, pinned {BASEMAP_TILES_SHA256}): rewrite the credit date", file=sys.stderr)
+        added, report = base_map_towns(tiles, towns, max_batches_a_read() if max_batches is None else max_batches)
+        towns = towns + added  # after every town of the other sources, the most often drawn first: the rows before are untouched
+        sources.append(
+            {"name": "Places of the base map of the site (tiles of OpenFreeMap, data © OpenStreetMap contributors)", "url": BASEMAP_PAGE,
+             "file": f"{BASEMAP_URL}/manifest.json", "sha256": BASEMAP_TILES_SHA256, "licence": "ODbL 1.0",
+             "kept": "the cities, towns and villages of the tiles, where the cell of the weather grid holds none of the towns above"}
+        )  # fmt: skip
     fields = ["id", "name", "name_fr", "country", "lat", "lon", "population"]
-    return {
-        "sources": [
-            {"name": "Liste des communes de France (Ville de rêve, data.gouv.fr)", "url": COMMUNES_PAGE, "file": COMMUNES_URL,
-             "sha256": COMMUNES_SHA256, "licence": "Licence Ouverte 2.0", "kept": f"communes of at least {FRANCE_MIN_POPULATION} inhabitants"},
-            {"name": "Natural Earth ne_10m_populated_places", "url": "https://www.naturalearthdata.com/", "file": NE_URL,
-             "sha256": NE_SHA256, "licence": "public domain", "kept": f"SCALERANK at most {WORLD_MAX_SCALERANK}, outside France and its overseas departments"},
-        ],
-        "fields": fields,
-        "towns": [[town[name] for name in fields] for town in towns],
-    }  # fmt: skip
+    return {"sources": sources, "fields": fields, "towns": [[town[name] for name in fields] for town in towns]}, report
 
 
 def main() -> int:
@@ -164,8 +291,12 @@ def main() -> int:
     parser.add_argument("--cache-dir", type=Path, required=True)
     parser.add_argument("--offline", action="store_true")
     parser.add_argument("--output", type=Path, default=OUTPUT)
+    parser.add_argument("--no-base-map", action="store_true", help="the list of ADR 0052 alone, without the places of the base map")
+    parser.add_argument("--max-batches", type=int, default=None, help=f"requests of one read (default: {max_batches_a_read()}, from the ceiling)")
     args = parser.parse_args()
-    data = build(args.cache_dir, args.offline)
+    data, report = build(args.cache_dir, args.offline, base_map_cells=not args.no_base_map, max_batches=args.max_batches)
+    if report:
+        print(json.dumps(report, indent=2, ensure_ascii=False), file=sys.stderr)
     payload = json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     args.output.write_bytes(gzip.compress(payload, compresslevel=9, mtime=0))
     countries = {row[3] for row in data["towns"]}

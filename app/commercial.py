@@ -508,14 +508,17 @@ COMMERCIAL_USE: dict[str, CommercialUse] = {
         CommercialUse(
             "towns_list",
             "allowed",
-            "A list chosen by Vigie from two sources that allow it: the list of communes of data.gouv.fr (Licence Ouverte 2.0, as the "
-            "dataset states it) and Natural Earth's populated places (public domain, as its terms page states it). Only the names, the "
-            "positions and the populations are kept; the weather given with them has its own lines.",
+            "A list chosen by Vigie from three sources that allow it: the list of communes of data.gouv.fr (Licence Ouverte 2.0, as the "
+            "dataset states it), Natural Earth's populated places (public domain, as its terms page states it) and the places of "
+            "OpenStreetMap that the tiles of the site's base map carry (ODbL 1.0: any use, with the credit, and a database made from it is "
+            "shared under the ODbL too, the list of towns is). Only the names, the positions and the populations are kept; the weather "
+            "given with them has its own lines.",
             (
                 "https://www.data.gouv.fr/datasets/liste-des-communes-de-france-code-insee-codes-postaux-epci-population-superficie-62-indicateurs",
                 "https://www.naturalearthdata.com/about/terms-of-use/",
+                "https://www.openstreetmap.org/copyright",
             ),
-            "2026-11-29",
+            "2026-12-18",
         ),
         CommercialUse(
             "meteofrance_overseas",
