@@ -160,9 +160,10 @@ async def test_a_massif_of_the_cell_that_cannot_be_read_is_unavailable_and_the_a
     assert (queyras.status, queyras.max_danger_level, queyras.bulletins) == ("unavailable", None, [])
 
 
-def test_briancon_over_http(world: World, sim_clock: SimClock) -> None:
+def test_briancon_over_http(world: World, sim_clock: SimClock, monkeypatch: pytest.MonkeyPatch) -> None:
     _set_now(sim_clock, BRA_NOW)
-    world.aggregator.meteofrance_bra = MeteoFranceBRACollector(SAMPLE_KEY, http_client=_bra_client([]))
+    # Put back after the test: the application of the tests has no BRA collector (no key), and other tests count its collectors.
+    monkeypatch.setattr(world.aggregator, "meteofrance_bra", MeteoFranceBRACollector(SAMPLE_KEY, http_client=_bra_client([])))
 
     plain = world.client.get(f"/v1/avalanches?lat={BRIANCON_NODE[0]}&lon={BRIANCON_NODE[1]}")
     assert plain.status_code == 200 and plain.json()["cell_regions"] == [] and plain.json()["region_id"] == "FR-BRA-13"
@@ -306,9 +307,9 @@ async def test_a_node_in_france_is_read_at_the_node_as_before(tmp_path: Path) ->
     assert _asked(provider) == [tuple(coord_str(v) for v in snap_to_grid(PARIS_NODE[0], PARIS_NODE[1], 0.02))]
 
 
-def test_halluin_over_http(world: World) -> None:
+def test_halluin_over_http(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
     provider = Provider(answer=_vigieau_at_halluin)
-    world.aggregator.vigieau = VigiEauCollector(http_client=provider.client())
+    monkeypatch.setattr(world.aggregator, "vigieau", VigiEauCollector(http_client=provider.client()))
 
     assert world.client.get(f"/v1/point?lat={HALLUIN_NODE[0]}&lon={HALLUIN_NODE[1]}").json()["drought"] is None
     point = world.client.get(f"/v1/point?lat={HALLUIN_NODE[0]}&lon={HALLUIN_NODE[1]}&cell={CELL}")
