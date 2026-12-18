@@ -61,7 +61,7 @@ Avec un `If-None-Match` qui désigne l'étiquette courante (ou `*`), la réponse
 | --- | --- |
 | `status` | `ok` une fois lue. `pending` avant la première lecture, après un démarrage sans rien sur le disque : les villes sont listées, leur météo est `null`, et une lecture a commencé. `not_configured` : l'instance n'a ni la passerelle (`VIGIE_METEO_GATEWAY_URL`) ni un Open-Meteo auto-hébergé (`VIGIE_OPEN_METEO_FORECAST_URL` qui n'est pas `open-meteo.com`) ; les villes sont listées avec une météo `null` |
 | `generated_utc`, `generated_at` | Quand la dernière lecture s'est terminée (secondes Unix, ISO 8601 UTC) ; `null` avant la première |
-| `stale` | `true` quand la lecture la plus récente a plus de 2 heures (les instances n'ont pas répondu) |
+| `stale` | `true` quand la lecture la plus récente a plus de 30 minutes (les instances n'ont pas répondu : une lecture a été manquée) |
 | `count` | Le nombre de lignes (toutes les villes de la liste, toujours) |
 | `read_count` | Le nombre de lignes qui ont une lecture |
 | `grid_deg` | Le pas de la grille météo : une ville est lue au nœud où elle tombe, et deux villes d'un même nœud partagent une seule lecture |
@@ -103,8 +103,9 @@ une colonne n'est jamais retirée, renommée ni déplacée sans un nouvel ADR.
 
 ## Quand elle change
 
-Une fois par heure, à 7 minutes passées, quand le planificateur est en marche (`VIGIE_SCHEDULER=1`), et seulement si un visiteur a demandé la réponse dans la dernière
-journée. Sans le planificateur, une réponse de plus d'une heure est relue en arrière-plan quand on la demande, et servie telle quelle
+Toutes les 15 minutes, à H + 7, H + 22, H + 37 et H + 52 minutes, quand le planificateur est en marche (`VIGIE_SCHEDULER=1`), et seulement si un visiteur a demandé
+la réponse dans la dernière journée (le bloc `current` des instances avance par quarts d'heure, [ADR 0089](decisions/0089-towns-weather-rain-of-three-hours-every-15-minutes.md) (en anglais)).
+Sans le planificateur, une réponse de plus de 15 minutes est relue en arrière-plan quand on la demande, et servie telle quelle
 en attendant. Un client peut la demander toutes les 5 minutes (`max-age`) avec `If-None-Match` : un 304 coûte quelques centaines d'octets.
 
 ## Taille

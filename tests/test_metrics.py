@@ -420,7 +420,7 @@ async def test_scheduler_metrics_all_jobs_and_interval_visibility(world: World, 
     assert _sample_value(samples_running, "vigie_api_scheduler_job_runs_total", job="travel", status="error") >= 1.0
     assert _sample_value(samples_running, "vigie_api_scheduler_job_interval_seconds", job="main") == 90.0
     assert _sample_value(samples_running, "vigie_api_scheduler_job_interval_seconds", job="travel") == 600.0
-    assert _sample_value(samples_running, "vigie_api_scheduler_job_interval_seconds", job="towns") == 3600.0
+    assert _sample_value(samples_running, "vigie_api_scheduler_job_interval_seconds", job="towns") == 900.0
 
     # Ensure running=False clears interval gauges again
     monkeypatch.setattr(scheduler, "running", False)

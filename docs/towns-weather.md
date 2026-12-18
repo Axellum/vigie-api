@@ -61,7 +61,7 @@ With an `If-None-Match` that names the current tag (or `*`), the answer is `304 
 | --- | --- |
 | `status` | `ok` once read. `pending` before the first read after a start with nothing on disk: the towns are listed, their weather is `null`, and a read has started. `not_configured`: the instance has neither the gateway (`VIGIE_METEO_GATEWAY_URL`) nor a self-hosted Open-Meteo (`VIGIE_OPEN_METEO_FORECAST_URL` that is not `open-meteo.com`); the towns are listed with `null` weather |
 | `generated_utc`, `generated_at` | When the last read ended (Unix seconds, ISO 8601 UTC); `null` before the first |
-| `stale` | `true` when the newest reading is more than 2 hours old (the instances did not answer) |
+| `stale` | `true` when the newest reading is more than 30 minutes old (the instances did not answer: a read was missed) |
 | `count` | The number of rows (every town of the list, always) |
 | `read_count` | The number of rows that have a reading |
 | `grid_deg` | The step of the weather grid: a town is read at the node it falls in, and two towns of one node share one reading |
@@ -103,8 +103,9 @@ a column is never removed, renamed or moved without a new ADR.
 
 ## When it changes
 
-Once an hour at 7 minutes past, with the scheduler on (`VIGIE_SCHEDULER=1`), and only while a visitor asked for the answer within the last
-day. Without the scheduler, an answer more than an hour old is read again in the background when it is asked for, and served as it is
+Every 15 minutes, at 7, 22, 37 and 52 minutes past the hour, with the scheduler on (`VIGIE_SCHEDULER=1`), and only while a visitor asked
+for the answer within the last day (the `current` block of the instances moves by quarters of an hour, [ADR 0089](decisions/0089-towns-weather-rain-of-three-hours-every-15-minutes.md)).
+Without the scheduler, an answer more than 15 minutes old is read again in the background when it is asked for, and served as it is
 meanwhile. A client can ask every 5 minutes (`max-age`) with `If-None-Match`: a 304 costs a few hundred bytes.
 
 ## Size

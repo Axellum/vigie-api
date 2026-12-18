@@ -1,4 +1,4 @@
-"""The weather of a fixed list of towns, read in batches once an hour and served as one answer (``GET /v1/towns/weather``, ADR 0052).
+"""The weather of a fixed list of towns, read in batches every 15 minutes and served as one answer (``GET /v1/towns/weather``, ADR 0052).
 
 The maps of the site, of the Android app and of the Home Assistant card draw a pill per town they name (the sky, the temperature,
 the rain, a strong wind). Each town was read one cell at a time when it came into view (``GET /v1/points``, ADR 0047): the first
@@ -27,9 +27,10 @@ three hours of which one is missing: no zero stands for an hour nobody gave. A t
 When a batch fails, its towns keep their previous reading, with its own ``time_utc``: an answer is never older than the one before.
 The answer says ``stale`` when its newest reading is older than ``STALE_S``.
 
-**When.** With the scheduler on, every hour at ``READ_MINUTE`` past (the instances take the new hour of their models in the minutes
-after it), for a list a visitor asked for within the last day. Without the scheduler, an answer older than ``REFRESH_S`` is read
-again in the background when it is asked for, and served as it is meanwhile. The last readings are written to
+**When.** With the scheduler on, every ``REFRESH_S`` (15 minutes: the ``current`` block of the instances moves by quarters of an hour,
+ADR 0089) from ``READ_MINUTE`` past the hour, that is at 7, 22, 37 and 52 minutes past (the instances take the new hour of their
+models, and each new quarter, in the minutes after it), for a list a visitor asked for within the last day. Without the scheduler, an
+answer older than ``REFRESH_S`` is read again in the background when it is asked for, and served as it is meanwhile. The last readings are written to
 ``<VIGIE_MAP_IMAGES_DIR>/towns-weather.json`` and read back at the start, so that a restart serves them at once.
 """
 
@@ -63,9 +64,9 @@ log = logging.getLogger(__name__)
 TOWNS_PATH = Path(__file__).resolve().parents[1] / "data" / "towns.json.gz"
 BATCH_SIZE = 100
 CONCURRENCY = 2
-REFRESH_S = 3600.0
-READ_MINUTE = 7
-STALE_S = 2 * 3600.0
+REFRESH_S = 900.0  # the ``current`` block of the instances is a value of a quarter of an hour (``interval: 900``), ADR 0089
+READ_MINUTE = 7  # the first read of an hour; the next ones follow every ``REFRESH_S``
+STALE_S = 2 * REFRESH_S  # a reading is at most about 24 minutes old when the next one lands (a quarter, the read minute, a read); a missed read passes 30
 WANTED_S = 86400.0
 TIMEOUT_S = 60.0  # a batch of 100 places read from the instance's disk took 15.8 s
 CACHE_CONTROL = "public, max-age=300, stale-while-revalidate=3600"
@@ -101,7 +102,7 @@ UNITS = {
 }  # fmt: skip
 NOTE = (
     "The weather of a fixed list of towns (chosen by Vigie from the communes of France of at least 10,000 inhabitants and the main "
-    "places of Natural Earth), read once an hour at the node of the weather grid each falls in. A model forecast of the conditions "
+    "places of Natural Earth), read every 15 minutes at the node of the weather grid each falls in. A model forecast of the conditions "
     "now, not a measure; GET /v1/points or GET /v1/point gives a place's full forecast. Not for safety."
 )
 PUBLIC_OPEN_METEO_HOSTS = ("open-meteo.com",)

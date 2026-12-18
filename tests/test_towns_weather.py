@@ -448,12 +448,19 @@ async def test_the_scheduler_reads_the_towns_only_for_an_answer_asked_within_a_d
     assert scheduler.get_status()["last_towns_run_utc"] is not None
 
 
-def test_the_towns_are_read_at_seven_past_the_hour() -> None:
+def test_the_towns_are_read_every_fifteen_minutes_from_seven_past_the_hour() -> None:
     from app.services.scheduler import seconds_to_towns_read
 
+    assert tw.REFRESH_S == 900.0 and tw.READ_MINUTE == 7 and tw.STALE_S == 2 * tw.REFRESH_S
     assert seconds_to_towns_read(at("2026-11-29T07:00:00")) == 7 * 60
-    assert seconds_to_towns_read(at("2026-11-29T07:07:00")) == 3600
-    assert seconds_to_towns_read(at("2026-11-29T07:30:00")) == 37 * 60
+    assert seconds_to_towns_read(at("2026-11-29T07:07:00")) == 900  # that moment now: the next one is a period later
+    assert seconds_to_towns_read(at("2026-11-29T07:08:30")) == 13 * 60 + 30  # 07:22
+    assert seconds_to_towns_read(at("2026-11-29T07:30:00")) == 7 * 60  # 07:37
+    assert seconds_to_towns_read(at("2026-11-29T07:52:00")) == 900  # 07:52 is a read; 08:07 follows 07:52 by 15 minutes
+    assert seconds_to_towns_read(at("2026-11-29T07:53:00")) == 14 * 60  # 08:07, the hour's first read again
+    start = at("2026-11-29T07:00:00")
+    next_reads = {(step * 60.0 + seconds_to_towns_read(start + step * 60.0)) / 60 % 60 for step in range(60)}  # minute of the next read
+    assert next_reads == {7.0, 22.0, 37.0, 52.0}  # four reads an hour, whatever the minute one asks
 
 
 def test_the_contract_page_lists_the_columns_in_their_order() -> None:

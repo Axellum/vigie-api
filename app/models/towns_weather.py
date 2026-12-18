@@ -16,7 +16,7 @@ class TownsWeatherResponse(BaseModel):
     )
     generated_utc: Optional[int] = Field(description="When the last read ended (Unix seconds); null before the first")
     generated_at: Optional[str] = Field(description="The same time, ISO 8601 UTC")
-    stale: bool = Field(description="True when the newest reading is more than 2 hours old")
+    stale: bool = Field(description="True when the newest reading is more than 30 minutes old (a read of the towns was missed)")
     count: int = Field(description="The number of towns (rows)")
     read_count: int = Field(description="The number of towns that have a reading")
     grid_deg: float = Field(description="The step of the weather grid: a town is read at the node it falls in")
