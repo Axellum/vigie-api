@@ -20,10 +20,12 @@ disk, 50 ms once in its memory; the whole list (20 batches) in 104 s cold and 1.
 
 **What is served** for each town: its identifier, its names, its country, its position and its population as the list gives them,
 then the source, the time of the conditions (``time_utc``, Open-Meteo's ``current.time``), the temperature, the weather code (WMO),
-day or night, the mean wind, its direction, the gust, and the rain of the hour in progress (``rain_1h_mm``, the hourly amount that
-ends at the next whole hour). A value the source did not give is ``null``; a town no reading reached has only ``null`` weather. When
-a batch fails, its towns keep their previous reading, with its own ``time_utc``: an answer is never older than the one before. The
-answer says ``stale`` when its newest reading is older than ``STALE_S``.
+day or night, the mean wind, its direction, the gust, the rain of the hour in progress (``rain_1h_mm``, the hourly amount that
+ends at the next whole hour) and the rain of the three hours from the start of that hour (``rain_3h_mm``, the sum of the three
+hourly amounts the maps add up for a pill, ``RAIN_WINDOW_HOURS``). A value the source did not give is ``null``, and so is the sum of
+three hours of which one is missing: no zero stands for an hour nobody gave. A town no reading reached has only ``null`` weather.
+When a batch fails, its towns keep their previous reading, with its own ``time_utc``: an answer is never older than the one before.
+The answer says ``stale`` when its newest reading is older than ``STALE_S``.
 
 **When.** With the scheduler on, every hour at ``READ_MINUTE`` past (the instances take the new hour of their models in the minutes
 after it), for a list a visitor asked for within the last day. Without the scheduler, an answer older than ``REFRESH_S`` is read
@@ -68,6 +70,12 @@ WANTED_S = 86400.0
 TIMEOUT_S = 60.0  # a batch of 100 places read from the instance's disk took 15.8 s
 CACHE_CONTROL = "public, max-age=300, stale-while-revalidate=3600"
 
+# The rain of a pill is the sum of the three hours that start at the start of the hour in progress (``sumOf(next3)`` of the site's
+# ``readAt`` and of the Home Assistant card). Open-Meteo labels an amount by the END of its hour and ``forecast_hours`` starts at
+# the hour in progress, so those three amounts are the 2nd, 3rd and 4th steps of the answer: four hours are asked, no fewer.
+RAIN_WINDOW_HOURS = 3
+FORECAST_HOURS = RAIN_WINDOW_HOURS + 1
+
 CURRENT_VARS = ("temperature_2m", "weather_code", "is_day", "wind_speed_10m", "wind_direction_10m", "wind_gusts_10m")
 HOURLY_VARS = ("precipitation",)
 # The units the fields are served in; a reading in other units is not used (the field is left null rather than converted by guess).
@@ -83,9 +91,14 @@ SOURCE_OPEN_METEO = "open-meteo"
 SOURCE_CREDITS = {SOURCE_METEOFRANCE: ("meteofrance_weather",), SOURCE_OPEN_METEO: ("open_meteo",)}
 
 TOWN_FIELDS = ("id", "name", "name_fr", "country", "lat", "lon", "population")
-WEATHER_FIELDS = ("source", "time_utc", "temp_c", "weather_code", "is_day", "wind_kmh", "wind_dir_deg", "gust_kmh", "rain_1h_mm")
+# A column is only ever added at the END (a client reads a row by the position of a name in ``fields``, and the old ones do not move).
+WEATHER_FIELDS = (
+    "source", "time_utc", "temp_c", "weather_code", "is_day", "wind_kmh", "wind_dir_deg", "gust_kmh", "rain_1h_mm", "rain_3h_mm"
+)  # fmt: skip
 FIELDS = TOWN_FIELDS + WEATHER_FIELDS
-UNITS = {"temp_c": "°C", "wind_kmh": "km/h", "gust_kmh": "km/h", "wind_dir_deg": "degree", "rain_1h_mm": "mm", "time_utc": "s"}
+UNITS = {
+    "temp_c": "°C", "wind_kmh": "km/h", "gust_kmh": "km/h", "wind_dir_deg": "degree", "rain_1h_mm": "mm", "rain_3h_mm": "mm", "time_utc": "s",
+}  # fmt: skip
 NOTE = (
     "The weather of a fixed list of towns (chosen by Vigie from the communes of France of at least 10,000 inhabitants and the main "
     "places of Natural Earth), read once an hour at the node of the weather grid each falls in. A model forecast of the conditions "
@@ -120,6 +133,8 @@ class Reading:
     wind_dir_deg: Optional[int]
     gust_kmh: Optional[float]
     rain_1h_mm: Optional[float]
+    # Added after the first release: a reading written to disk before it has none (``None``, not worked out), until the next read.
+    rain_3h_mm: Optional[float] = None
 
 
 @functools.lru_cache(maxsize=4)
@@ -179,15 +194,19 @@ def parse_location(item: Any, source: str) -> Optional[Reading]:
         return _number(current.get(name))
 
     rain: Optional[float] = None
+    rain_3h: Optional[float] = None
     hourly = item.get("hourly")
     if isinstance(hourly, dict) and units.get("precipitation") == EXPECTED_UNITS["precipitation"]:
-        hour_end = (time_utc // 3600) * 3600 + 3600  # the hour in progress ends at the next whole hour
+        hour_start = (time_utc // 3600) * 3600  # the hour in progress; its amount is labelled by its end, the next whole hour
         times = hourly.get("time") or []
         amounts = hourly.get("precipitation") or []
+        by_end: dict[int, Optional[float]] = {}
         for moment, amount in zip(times, amounts, strict=False):  # a shorter list of amounts gives no rain, not a guess
-            if _iso_utc(moment) == hour_end:
-                rain = _number(amount)
-                break
+            end = _iso_utc(moment)
+            if end is not None and end not in by_end:
+                by_end[end] = _number(amount)
+        rain = by_end.get(hour_start + 3600)
+        rain_3h = rain_of_hours(by_end, hour_start)
     code = _number(current.get("weather_code"))
     day = _number(current.get("is_day"))
     direction = field("wind_direction_10m")
@@ -201,7 +220,25 @@ def parse_location(item: Any, source: str) -> Optional[Reading]:
         wind_dir_deg=int(round(direction)) % 360 if direction is not None else None,
         gust_kmh=field("wind_gusts_10m"),
         rain_1h_mm=rain,
+        rain_3h_mm=rain_3h,
     )
+
+
+def rain_of_hours(amount_by_end: Mapping[int, Optional[float]], hour_start: int, hours: int = RAIN_WINDOW_HOURS) -> Optional[float]:
+    """The rain of the ``hours`` hours that start at ``hour_start`` (epoch seconds), mm; ``None`` when one of them has no amount.
+
+    ``amount_by_end`` holds the hourly amounts as Open-Meteo gives them, by the epoch of the END of their hour. Each amount is read as
+    ``GET /v1/points`` reads it (never below zero, two decimals) and they are added up as the maps add up ``next3``; the one difference
+    is that a map counts an hour nobody gave as 0 and this sum is ``None`` instead, because no zero stands for what the source did
+    not say (AGENTS.md, rule 1). Two decimals, which hides the noise of adding floats.
+    """
+    total = 0.0
+    for hour in range(1, hours + 1):
+        amount = amount_by_end.get(hour_start + hour * 3600)
+        if amount is None:
+            return None
+        total += round(max(0.0, amount), 2)
+    return round(total, 2)
 
 
 @dataclass(frozen=True)
@@ -270,7 +307,7 @@ class TownsWeatherCollector(BaseCollector[Readings]):
             "longitude": ",".join(coord_str(lon) for _, lon in points),
             "current": ",".join(CURRENT_VARS),
             "hourly": ",".join(HOURLY_VARS),
-            "forecast_hours": "2",
+            "forecast_hours": str(FORECAST_HOURS),
             "timezone": "GMT",
         }
         if source == SOURCE_METEOFRANCE:
@@ -446,6 +483,7 @@ class TownsWeatherService:
                         reading.wind_dir_deg,
                         None if reading.gust_kmh is None else round(reading.gust_kmh, 1),
                         None if reading.rain_1h_mm is None else round(reading.rain_1h_mm, 2),
+                        None if reading.rain_3h_mm is None else round(reading.rain_3h_mm, 2),
                     ]
                 )
             rows.append(row)
