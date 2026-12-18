@@ -55,12 +55,34 @@ def test_ci_builds_and_runs_the_image() -> None:
 
 
 def test_live_feeds_run_on_a_schedule_or_by_hand_never_in_a_pull_request() -> None:
-    on = triggers(load("live-feeds.yml"))
+    workflow = load("live-feeds.yml")
+    on = triggers(workflow)
     assert set(on) == {"schedule", "workflow_dispatch"}
-    (entry,) = on["schedule"]
-    minute, hour, day_of_month, month, day_of_week = entry["cron"].split()
-    assert day_of_month == "*" and month == "*" and day_of_week != "*"  # once a week
-    assert "check_live_feeds.py" in steps_text(load("live-feeds.yml"), "live-feeds")
+    weekly, daily = on["schedule"]  # Mondays: every provider; the other days: the sources of official warnings
+    for entry in (weekly, daily):
+        minute, hour, day_of_month, month, day_of_week = entry["cron"].split()
+        assert day_of_month == "*" and month == "*" and day_of_week != "*"  # on named days, never every day of the month
+    assert weekly["cron"].split()[4] == "1"
+    # Every day but Monday (the weekly run already asks them all): Sunday, then Tuesday to Saturday
+    assert daily["cron"].split()[4] == "0,2-6"
+    assert "check_live_feeds.py" in steps_text(workflow, "live-feeds")
+    # Each job runs on its own schedule only (a manual run asks everything unless `warnings_only` is ticked)
+    assert weekly["cron"] in workflow["jobs"]["live-feeds"]["if"] and daily["cron"] not in workflow["jobs"]["live-feeds"]["if"]
+    assert daily["cron"] in workflow["jobs"]["warnings-feeds"]["if"] and weekly["cron"] not in workflow["jobs"]["warnings-feeds"]["if"]
+
+
+def test_the_daily_live_feeds_run_asks_only_sources_that_exist_and_that_the_warnings_route_reads() -> None:
+    """A name that is not in ``CHECKS`` makes argparse refuse the whole run: the daily check would be red for the wrong reason."""
+    from tools import check_live_feeds as tool
+
+    step = next(s for s in load("live-feeds.yml")["jobs"]["warnings-feeds"]["steps"] if "check_live_feeds.py" in str(s.get("run", "")))
+    asked = str(step["run"]).split("--only", 1)[1].split()
+    unknown = [name for name in asked if name not in tool.CHECKS]
+    assert not unknown, f"not in CHECKS: {unknown}"
+    assert len(asked) == len(set(asked)) >= 12
+    # The sources `GET /v1/vigilances` reads that a run on GitHub can ask (Météo-France's needs a key, KNMI's is optional)
+    for needed in ("meteoalarm_atom", "dwd_cap", "eccc_alerts", "smhi_warnings", "geosphere_warnings", "noaa_nws", "vigicrues_flow"):
+        assert needed in asked, needed
 
 
 def test_the_image_is_published_only_for_a_version_tag() -> None:
