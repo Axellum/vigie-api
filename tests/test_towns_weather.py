@@ -287,7 +287,7 @@ async def test_without_the_gateway_france_is_read_from_the_instance_and_without_
     nothing = service(Instances(), gateway=None, open_meteo=None)
     answer = json.loads(nothing.answer()[0])
     assert answer["status"] == "not_configured" and answer["read_count"] == 0 and answer["count"] == 5
-    assert all(row[7:] == [None] * len(tw.WEATHER_FIELDS) for row in answer["towns"])
+    assert all(row[7:] == [None] * (len(tw.WEATHER_FIELDS) + len(tw.GRID_FIELDS)) for row in answer["towns"])  # nothing reads them: no node
     assert nothing.collector is None and await nothing.refresh() is False
 
 
@@ -452,6 +452,67 @@ async def test_a_reading_written_before_the_rain_of_three_hours_is_read_back_wit
 
 
 # ============================================================================
+# The node of the grid each town is read at
+# ============================================================================
+
+
+def asked_nodes(server: Instances) -> dict[str, set[tuple[float, float]]]:
+    """The ``(latitude, longitude)`` pairs really sent to each instance, by host, as the instance reads them."""
+    nodes: dict[str, set[tuple[float, float]]] = {}
+    for host, _count, params in server.asked:
+        pairs = zip(params["latitude"].split(","), params["longitude"].split(","), strict=True)
+        nodes.setdefault(host, set()).update((float(lat), float(lon)) for lat, lon in pairs)
+    return nodes
+
+
+async def test_the_node_of_a_town_is_the_one_really_asked_of_the_instance(sim_clock: SimClock) -> None:
+    set_time(sim_clock, "2026-12-18T11:35:00")
+    server = Instances(gateway=GATEWAY_FOUR_HOURS, open_meteo=OPEN_METEO_FOUR_HOURS)
+    half_step = tw.Town("ne-half", "On a half step", None, "ZZ", 0.025, 0.025, 50)  # 0.5 steps: Python rounds it to the even node, 0
+    s = service(server, towns=(*FOUR_HOURS_TOWNS, half_step))
+    assert await s.refresh()
+    answer = json.loads(s.answer()[0])
+    assert answer["fields"][-2:] == ["grid_lat", "grid_lon"] and answer["units"]["grid_lat"] == answer["units"]["grid_lon"] == "degree"
+    asked = asked_nodes(server)
+    host_of = {tw.SOURCE_METEOFRANCE: "gateway.test", tw.SOURCE_OPEN_METEO: "open-meteo.test"}
+    named: dict[str, set[tuple[float, float]]] = {}
+    for row in answer["towns"]:
+        town = dict(zip(answer["fields"], row, strict=True))
+        node = (town["grid_lat"], town["grid_lon"])
+        assert node == tw.snap_to_grid(town["lat"], town["lon"], answer["grid_deg"]), town["name"]  # the grid of the answer
+        assert node in asked[host_of[town["source"]]], town["name"]  # and a pair that was sent to the instance that gave this reading
+        named.setdefault(host_of[town["source"]], set()).add(node)
+    assert named == asked  # nothing asked that no row names, nothing named that was not asked
+    rows = rows_by_id(s.answer()[0])
+    assert (rows["ne-half"]["grid_lat"], rows["ne-half"]["grid_lon"]) == (0.0, 0.0)  # what the API asked; a client that rounds up asks 0.05
+
+
+async def test_two_towns_of_one_node_have_the_same_node_and_a_town_no_instance_reads_has_none(sim_clock: SimClock) -> None:
+    set_time(sim_clock, RECORDED_AT)
+    twin = tw.Town("fr-99999", "Next door", None, "FR", 48.86, 2.36, 10_000)
+    server = Instances()
+    s = service(server, towns=(TOWNS[0], twin, TOWNS[2]), open_meteo=None)  # Tokyo has no instance of ours
+    assert await s.refresh()
+    rows = rows_by_id(s.answer()[0])
+    assert rows["fr-75056"]["grid_lat"] == rows["fr-99999"]["grid_lat"] == 48.85
+    assert rows["fr-75056"]["grid_lon"] == rows["fr-99999"]["grid_lon"] == 2.35
+    assert asked_nodes(server) == {"gateway.test": {(48.85, 2.35)}}  # one node asked for the two towns
+    tokyo = rows["ne-Q1490"]
+    assert tokyo["source"] is None and tokyo["temp_c"] is None and tokyo["grid_lat"] is None and tokyo["grid_lon"] is None
+
+
+def test_the_bundled_list_has_a_node_per_town_in_the_range_of_the_grid() -> None:
+    s = tw.TownsWeatherService(tw.load_towns(), 0.05, GATEWAY, OPEN_METEO)
+    towns = tw.load_towns()
+    assert len(s.node_of) == len(towns)
+    for town in towns:
+        lat, lon = s.node_of[town.id]
+        assert -90 <= lat <= 90 and -180 <= lon <= 180
+        assert abs(lat - town.lat) <= 0.025 + 1e-9 and abs(lon - town.lon) <= 0.025 + 1e-9, town.id  # the nearest node, at most half a step
+        assert f"{lat:.4f}".rstrip("0").rstrip(".") == tw.coord_str(lat)  # the text asked of the instance reads back as this very number
+
+
+# ============================================================================
 # The answer
 # ============================================================================
 
@@ -464,7 +525,9 @@ async def test_the_first_answer_is_pending_and_starts_a_read_in_the_background(s
     assert json.loads(body)["status"] == "pending"
     # Before the first read no column of the weather is known, the rain included: this is what `rain_1h_mm` null on every town was
     # on 2026-12-18 at 09:01 UTC (nobody had asked for the answer for a day, so nothing had been read), not a gap in the reading.
-    assert all(row[7:] == [None] * len(tw.WEATHER_FIELDS) for row in json.loads(body)["towns"])
+    assert all(row[7 : 7 + len(tw.WEATHER_FIELDS)] == [None] * len(tw.WEATHER_FIELDS) for row in json.loads(body)["towns"])
+    # The node a town is read at is not a reading: it is there already, the very one the first read will ask.
+    assert all(row[-2:] == list(s.node_of[row[0]]) for row in json.loads(body)["towns"])
     assert s._refresh_task is not None
     await s._refresh_task
     assert json.loads(s.answer()[0])["status"] == "ok"

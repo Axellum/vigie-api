@@ -24,6 +24,8 @@ day or night, the mean wind, its direction, the gust, the rain of the hour in pr
 ends at the next whole hour) and the rain of the three hours from the start of that hour (``rain_3h_mm``, the sum of the three
 hourly amounts the maps add up for a pill, ``RAIN_WINDOW_HOURS``). A value the source did not give is ``null``, and so is the sum of
 three hours of which one is missing, not a number or negative: no zero stands for an hour nobody gave. A town no reading reached has only ``null`` weather.
+At the end of the row, ``grid_lat`` and ``grid_lon`` are the node of the grid the town is read at, the very two numbers asked of the
+instance (``GRID_FIELDS``): two towns of one node have the same, and a town no instance of ours reads has ``null``.
 When a batch fails, its towns keep their previous reading, with its own ``time_utc``: an answer is never older than the one before.
 The answer says ``stale`` when its **newest** reading is older than ``STALE_S``, so one batch that keeps failing does not make it
 stale while the others are read: a client that needs the age of a town reads that row's own ``time_utc``, and ``oldest_time_utc``
@@ -107,9 +109,14 @@ TOWN_FIELDS = ("id", "name", "name_fr", "country", "lat", "lon", "population")
 WEATHER_FIELDS = (
     "source", "time_utc", "temp_c", "weather_code", "is_day", "wind_kmh", "wind_dir_deg", "gust_kmh", "rain_1h_mm", "rain_3h_mm"
 )  # fmt: skip
-FIELDS = TOWN_FIELDS + WEATHER_FIELDS
+# The node of the weather grid each town is read at (``snap_to_grid``, ``grid_deg``): not a reading, a fact of the town, so it is there
+# before the first read and null only for a town no instance of ours reads. A client takes it from here instead of snapping the
+# town's position itself: Python rounds half to even and JavaScript half up, so the two do not agree on a town on a half step.
+GRID_FIELDS = ("grid_lat", "grid_lon")
+FIELDS = TOWN_FIELDS + WEATHER_FIELDS + GRID_FIELDS
 UNITS = {
     "temp_c": "°C", "wind_kmh": "km/h", "gust_kmh": "km/h", "wind_dir_deg": "degree", "rain_1h_mm": "mm", "rain_3h_mm": "mm", "time_utc": "s",
+    "grid_lat": "degree", "grid_lon": "degree",
 }  # fmt: skip
 NOTE = (
     "The weather of a fixed list of towns (chosen by Vigie from the communes of France of at least 10,000 inhabitants and the main "
@@ -509,6 +516,8 @@ class TownsWeatherService:
                         None if reading.rain_3h_mm is None else round(reading.rain_3h_mm, 2),
                     ]
                 )
+            node = self.node_of[town.id]
+            row.extend([None, None] if source is None else [node[0], node[1]])  # GRID_FIELDS
             rows.append(row)
         generated = self._generated_utc
         credits = [*(key for source in sorted(sources_used) for key in SOURCE_CREDITS[source]), "towns_list"]

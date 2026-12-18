@@ -43,15 +43,15 @@ Avec un `If-None-Match` qui désigne l'étiquette courante (ou `*`), la réponse
   "read_count": 2165,
   "grid_deg": 0.05,
   "fields": ["id", "name", "name_fr", "country", "lat", "lon", "population",
-             "source", "time_utc", "temp_c", "weather_code", "is_day", "wind_kmh", "wind_dir_deg", "gust_kmh", "rain_1h_mm", "rain_3h_mm"],
-  "units": {"temp_c": "°C", "wind_kmh": "km/h", "gust_kmh": "km/h", "wind_dir_deg": "degree", "rain_1h_mm": "mm", "rain_3h_mm": "mm", "time_utc": "s"},
+             "source", "time_utc", "temp_c", "weather_code", "is_day", "wind_kmh", "wind_dir_deg", "gust_kmh", "rain_1h_mm", "rain_3h_mm", "grid_lat", "grid_lon"],
+  "units": {"temp_c": "°C", "wind_kmh": "km/h", "gust_kmh": "km/h", "wind_dir_deg": "degree", "rain_1h_mm": "mm", "rain_3h_mm": "mm", "time_utc": "s", "grid_lat": "degree", "grid_lon": "degree"},
   "sources": {
     "meteofrance": "Source: Météo-France, modèles AROME et ARPEGE (https://portail-api.meteofrance.fr), through an Open-Meteo server ...",
     "open-meteo": "Weather data by Open-Meteo.com (https://open-meteo.com/)"
   },
   "towns": [
-    ["ne-Q1490", "Tokyo", null, "JP", 35.687, 139.7495, 35676000, "open-meteo", 1795936500, 11.1, 0, true, 10.5, 333, 46.4, 0.0, 0.0],
-    ["fr-75056", "Paris", null, "FR", 48.857, 2.352, 2103778, "meteofrance", 1795936500, 4.0, 53, false, 8.2, 165, 18.4, 0.0, 1.3]
+    ["ne-Q1490", "Tokyo", null, "JP", 35.687, 139.7495, 35676000, "open-meteo", 1795936500, 11.1, 0, true, 10.5, 333, 46.4, 0.0, 0.0, 35.7, 139.75],
+    ["fr-75056", "Paris", null, "FR", 48.857, 2.352, 2103778, "meteofrance", 1795936500, 4.0, 53, false, 8.2, 165, 18.4, 0.0, 1.3, 48.85, 2.35]
   ],
   "note": "The weather of a fixed list of towns ... Not for safety.",
   "attribution": "Source: Météo-France, modèles AROME et ARPEGE ... | Weather data by Open-Meteo.com (https://open-meteo.com/) | Towns: chosen by Vigie from ..."
@@ -95,9 +95,11 @@ Avec un `If-None-Match` qui désigne l'étiquette courante (ou `*`), la réponse
 | 14 | `gust_kmh` | nombre ou null | Rafale à 10 m, km/h, 1 décimale |
 | 15 | `rain_1h_mm` | nombre ou null | Pluie de l'heure en cours (le cumul horaire qui se termine à la prochaine heure pleine), mm, 2 décimales |
 | 16 | `rain_3h_mm` | nombre ou null | Pluie des trois heures qui commencent au début de l'heure en cours (l'heure en cours et les deux suivantes), mm, 2 décimales : la somme de trois cumuls horaires, chacun arrondi à 2 décimales comme le fait `GET /v1/points`. C'est la somme que les cartes additionnent pour la pluie d'une pastille à « maintenant » (`sumOf(next3)` du site, `next3` de la carte), **pas** la pluie des 60 prochaines minutes que le site et la carte calculent à partir des intensités à 5 minutes une fois la maille en main. `null` sauf si les trois heures consécutives ont chacune un cumul qui est un nombre fini et pas négatif : un cumul absent, qui n'est pas un nombre ou qui est sous zéro rend toute la colonne `null`, jamais la somme des autres, et aucun zéro ne tient lieu d'une heure que personne n'a donnée (une carte qui la compte pour 0 afficherait un nombre plus petit ; `GET /v1/points` ramène un cumul négatif à 0, cette colonne dit `null` et laisse le lieu à `GET /v1/points`) |
+| 17 | `grid_lat` | nombre ou null | Latitude du nœud de la grille météo (`grid_deg`) où la ville est lue, en degrés, 4 décimales au plus : **le nombre même que l'API a demandé à l'instance** pour cette ville. Deux villes d'un même nœud ont les deux mêmes nombres (et se partagent une lecture). Prendre le nœud ici plutôt que d'arrondir soi-même `lat` et `lon` : l'API arrondit au pair (Python) et le `Math.round` de JavaScript arrondit vers le haut, si bien qu'une ville sur un demi-pas tombe sur un autre nœud là-bas (22 des 2 165 villes, dont Dhaka, Surakarta, Ulan-Ude, Sousse et Bayonne : 1 933 nœuds distincts selon l'arrondi de l'API, 1 937 selon celui de JavaScript). C'est un fait de la ville, pas d'une lecture, donc il est là avant la première lecture ; `null` seulement pour une ville qu'aucune instance à nous ne lit (les mêmes villes dont `source` reste `null` pour toujours) |
+| 18 | `grid_lon` | nombre ou null | Longitude de ce nœud, en degrés, 4 décimales au plus (`-180` à `180`) |
 
 Une valeur que la source n'a pas donnée, ou qu'elle a donnée dans une autre unité, vaut `null` : rien n'est converti, estimé ni copié d'un voisin.
-Les colonnes 7 à 16 valent toutes `null` ensemble quand aucune lecture n'est arrivée jusqu'à la ville. Quand un lot échoue, ses villes gardent leur lecture précédente
+Les colonnes 7 à 16 valent toutes `null` ensemble quand aucune lecture n'est arrivée jusqu'à la ville ; les colonnes 17 et 18 (le nœud) sont connues sans lecture et ne valent `null` que pour une ville qu'aucune instance à nous ne lit. Quand un lot échoue, ses villes gardent leur lecture précédente
 avec son propre `time_utc` : les lignes d'une même réponse peuvent donc avoir des heures différentes.
 
 Un client lit une ligne par la position du nom dans `fields`, pas par un indice fixe : une colonne peut être **ajoutée à la fin** sans préavis ;
@@ -113,7 +115,7 @@ en attendant. Un client peut la demander toutes les 5 minutes (`max-age`) avec `
 
 ## Taille
 
-2 165 lignes : 245 Ko de JSON, 54 Ko compressés en gzip (mesuré le 29/11/2026, toutes les lignes lues). La liste elle-même est `app/data/towns.json.gz`
+2 165 lignes, toutes lues, 19 colonnes : 276 Ko de JSON, 86 Ko compressés en gzip (`gzip -6`), mesurés le 18/12/2026 en sérialisant les lectures de la réponse du serveur public (il ne sert pas encore `rain_3h_mm` : cette colonne a été remplie avec `rain_1h_mm` pour la mesure). Les deux colonnes du nœud en font 24 Ko et 10 Ko compressés (+9,5 % des octets, +13,1 % de la réponse compressée). Le chiffre qui était ici, 54 Ko compressés le 29/11/2026, n'est pas reproduit par une mesure du 18/12/2026 (75 Ko pour les 16 colonnes que sert le serveur public, `gzip -6`). La liste elle-même est `app/data/towns.json.gz`
 (50 Ko), refaite par `tools/build_towns.py` à partir de deux fichiers épinglés (voir `SOURCES.md`, `towns_list`).
 
 ## Ce qu'elle n'est pas
