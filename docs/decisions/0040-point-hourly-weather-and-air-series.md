@@ -90,3 +90,19 @@ across 40 points):
   provide them; solar radiation (`shortwave_wm2`) is populated.
 - In `tests/test_open_meteo_weight.py` and `tests/test_pollens.py`, the expected CAMS Europe air quality call weight updates from
   `1.2` to `1.4`.
+
+## Amendment (2026-12-18): the UV index and the rain probability of the hours, from Open-Meteo, in France and overseas
+
+The consequence above (`null` in France, "zero extra requests") held while France was served by the gateway alone. Since the freezing level
+of the hours ([#133](https://github.com/Axellum/vigie-api/pull/133)) a full point in France reads Open-Meteo's hourly part too, one request
+kept 6 hours per cell, which has both variables for every hour. Leaving them `null` made the site draw its UV tab without a curve and
+without a rain probability on the meteogram, on a request already paid for. The hours of the Météo-France models now take them from that
+part where they have none (`with_uv_and_rain_probability`, same start of the hour, ADR 0080); a value the models gave is kept, an hour the
+part lacks stays unknown, no hour is added. France costs no request more.
+
+For the overseas territories (AROME-OM: no UV index, no rain probability, no hour before the current one, hours to about +36 h) the hourly part
+is now read for a full point and for `GET /v1/points` (never for a compact point): one request more per cell and per 6 hours, to the
+instance of our own when there is one. It gives the same two values, the pressure of the 24 hours before the current one (`pressure_history`;
+those hours carry their pressure alone, `with_past_pressure`) and the 3-hourly hours up to the 7th day (`medium_hourly`). Not given by it, and
+left unknown: the other fields of an hour the model lacks, and the current apparent temperature (no source asked gives it; Vigie does not work
+it out). When the part fails, the point is served as before.

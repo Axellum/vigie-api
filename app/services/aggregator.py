@@ -134,9 +134,11 @@ from app.collectors.meteofrance_weather import (
     with_code_hours,
     with_freezing_level,
     with_medium_hours,
+    with_past_pressure,
     with_rain_hours,
     with_sky_hours,
     with_temp_hours,
+    with_uv_and_rain_probability,
 )
 from app.collectors.meteofrance_weather import (
     with_day_winds as with_france_day_winds,
@@ -1546,7 +1548,7 @@ class AggregatorService:
             if self.meteofrance_weather is not None and in_france_box(lat, lon):
                 return await self._france_bundle(lat, lon, include_hourly=True) is not None
             if self.meteofrance_overseas is not None and in_overseas_box(lat, lon):
-                return await self._overseas_bundle(lat, lon) is not None
+                return await self._overseas_bundle(lat, lon, include_hourly=True) is not None
             point, _hourly = await asyncio.gather(
                 self.open_meteo.fetch_point(lat, lon, allow_stale_on_error=False),
                 _or_none(self.open_meteo.fetch_hourly(lat, lon)),
@@ -1598,7 +1600,8 @@ class AggregatorService:
 
         Open-Meteo's daily part (rain probability, the days after the fourth, the hourly cloud cover) and Météo-France's UV grid
         complete it; when either fails the bundle is still returned, without what it would have given. With ``include_hourly``,
-        Open-Meteo's hourly part gives the freezing level of the hours (``with_freezing_level``): the models have none."""
+        Open-Meteo's hourly part gives the freezing level of the hours (``with_freezing_level``), their UV index and their rain
+        probability (``with_uv_and_rain_probability``): the models have none of the three."""
         if self.meteofrance_weather is None or not in_france_box(lat, lon):
             return None
         # Asked together: a cold point costs the slowest of them, not their sum. Open-Meteo's daily and hourly parts are the ones
@@ -1622,7 +1625,10 @@ class AggregatorService:
         return with_medium_hours(
             with_code_hours(
                 with_temp_hours(
-                    with_sky_hours(with_rain_hours(with_freezing_level(bundle, hourly_part), hourly_part), hourly_part),
+                    with_sky_hours(
+                        with_rain_hours(with_uv_and_rain_probability(with_freezing_level(bundle, hourly_part), hourly_part), hourly_part),
+                        hourly_part,
+                    ),
                     hourly_part,
                 ),
                 hourly_part,
@@ -1630,23 +1636,33 @@ class AggregatorService:
             hourly_part,
         )
 
-    async def _overseas_bundle(self, lat: float, lon: float) -> Optional[dict[str, Any]]:
+    async def _overseas_bundle(self, lat: float, lon: float, include_hourly: bool = False) -> Optional[dict[str, Any]]:
         """The weather of a point of the overseas territories from AROME-OM (``merge_overseas_bundle``); ``None`` when this is not configured,
         the point is outside the boxes or the windows of the gateway, or the gateway cannot give it: Open-Meteo's public API then gives the weather.
 
-        Open-Meteo's daily part (rain probability, UV, the days the model does not cover) completes it; when it fails the bundle is still returned."""
+        Open-Meteo's daily part (rain probability, UV, the days the model does not cover) completes it; when it fails the bundle is still returned.
+        With ``include_hourly``, Open-Meteo's hourly part (the one a full point asks for in France, kept 6 hours per cell) gives the UV index and
+        the rain probability of the hours (``with_uv_and_rain_probability``), the pressure of the 24 hours before the current one, which
+        the model has not (``with_past_pressure``), and the 3-hourly hours up to the 7th day (``with_medium_hours``); when it fails the
+        bundle is still returned, without them."""
         if self.meteofrance_overseas is None or not in_overseas_box(lat, lon):
             return None
-        overseas, public_daily = await asyncio.gather(
+        overseas, public_daily, public_hourly = await asyncio.gather(
             self.meteofrance_overseas.fetch_point(lat, lon),
             _or_none(self.open_meteo.fetch_daily(lat, lon)),
+            _or_none(self.open_meteo.fetch_hourly(lat, lon)) if include_hourly else _none_coro(),
             return_exceptions=True,
         )
         if isinstance(overseas, BaseException):
             return None
         if isinstance(public_daily, BaseException):
             public_daily = None
-        return merge_overseas_bundle(overseas, public_daily, clock.wall())
+        bundle = merge_overseas_bundle(overseas, public_daily, clock.wall())
+        hourly_part = public_hourly if isinstance(public_hourly, dict) else None
+        now_hour = int(clock.wall()) // 3600 * 3600
+        return with_medium_hours(
+            with_past_pressure(with_uv_and_rain_probability(bundle, hourly_part), hourly_part, now_hour), hourly_part
+        )
 
     async def _uv_grids(self) -> Any:
         return await self.meteofrance_uv.uv_grids() if self.meteofrance_uv is not None else None
@@ -1680,7 +1696,7 @@ class AggregatorService:
         """
         france = await self._france_bundle(lat, lon, elevation_m=elevation_m, include_hourly=include_hourly)
         if france is None and elevation_m is None:
-            france = await self._overseas_bundle(lat, lon)
+            france = await self._overseas_bundle(lat, lon, include_hourly=include_hourly)
         if france is not None:
             self.last_weather_fallback_used = False
             return france, False

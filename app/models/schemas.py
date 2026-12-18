@@ -165,7 +165,12 @@ class ProviderHealth(BaseModel):
         description="Seconds since `data_updated_utc`; null when the provider's answers carry no time (unknown, not fresh)",
     )
     last_error: Optional[str] = Field(default=None, description="Last error message, if any")
-    calls_24h: int = Field(default=0, ge=0, description="Requests really sent to the provider in the last 24 hours")
+    calls_24h: int = Field(
+        default=0,
+        ge=0,
+        description="Requests sent to the provider's own API in the last 24 hours, the ones held to its quota. A request to a self-hosted "
+        "Open-Meteo instance is not in it (outside that quota): it is counted in `self_hosted.calls`, so 0 here does not mean unused",
+    )
     weight_24h: float = Field(
         default=0.0,
         ge=0.0,

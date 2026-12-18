@@ -7,8 +7,10 @@ data (no IP addresses, no GPS coordinates, no emails, no raw paths or query stri
 Each series says what it is in its own help text (``GET /internal/metrics``). Three groups were added to answer how big the weather
 caches have to be: why a cache read missed (``vigie_api_provider_cache_misses_total``, from ``BaseCollector``), how many distinct
 cells visitors ask for in an hour (``vigie_api_visitor_distinct_cells_*``, from ``app/visitor_cells.py``) and the CPU and memory of
-the process (``process_*``, Linux only). ``vigie_api_points_cells_total`` counts the cells asked of ``GET /v1/points`` by whether the
-towns summary (``GET /v1/towns/weather``) holds them (ADR 0089).
+the process (``process_*``, Linux only). ``vigie_api_rain_nowcast_frames_total`` counts the steps of the six-hour rain map read from the
+gateway or from the portal: a step from the gateway sends no request to the portal, so ``vigie_api_provider_calls_total`` has nothing for it.
+``vigie_api_points_cells_total`` counts the cells asked of ``GET /v1/points`` by whether the towns summary (``GET /v1/towns/weather``)
+holds them (ADR 0089).
 """
 
 from __future__ import annotations
@@ -130,7 +132,8 @@ PROVIDER_QUOTA_LIMIT = Gauge(
 
 PROVIDER_CALLS_TOTAL = Counter(
     "vigie_api_provider_calls_total",
-    "Total upstream HTTP requests attempted by provider collectors.",
+    "Total upstream HTTP requests attempted by provider collectors against the provider's own API, the ones held to its quota. "
+    "Requests to a self-hosted Open-Meteo instance are not in it: see vigie_api_open_meteo_self_hosted_calls_total.",
     labelnames=("provider",),
     registry=REGISTRY,
 )
@@ -188,6 +191,19 @@ PROVIDER_CACHE_MISSES_TOTAL = Counter(
     "lifetime over), evicted_before_ttl (dropped by the cap of the cache while fresh, then asked again), forced (the caller asked "
     "for a refresh). The reasons of a provider add up to its misses in vigie_api_provider_cache_requests_total.",
     labelnames=("provider", "reason"),
+    registry=REGISTRY,
+)
+
+# What a source that says whether its data is there (``reports_availability`` on its collector) answered: bounded, and about no place.
+AVAILABILITY_STATUSES = ("available", "confirmed_none", "unavailable")
+
+PROVIDER_AVAILABILITY_OUTCOMES_TOTAL = Counter(
+    "vigie_api_provider_availability_outcomes_total",
+    "Answers read from a provider that says whether its data is there, by what it said: available (it has the data and some applies), "
+    "confirmed_none (it checked and nothing applies), unavailable (it cannot say). Counted once per answer read from the provider, not per "
+    "request of a visitor; no place in any label. A provider that answers 200 and unavailable for most of its reads looks healthy in "
+    "vigie_api_provider_circuit_state while giving nothing.",
+    labelnames=("provider", "status"),
     registry=REGISTRY,
 )
 
@@ -273,6 +289,23 @@ OPEN_METEO_PUBLIC_FALLBACKS_TOTAL = Counter(
 )
 
 # ---------------------------------------------------------------------------
+# Rain forecast map (AROME-PI) read through the gateway
+# ---------------------------------------------------------------------------
+
+# Where a step of the map is read: the gateway first (no request to the Météo-France portal, so nothing in
+# vigie_api_provider_calls_total), the portal when the gateway cannot give it. Bounded: a label of a series, about no place.
+RAIN_NOWCAST_FRAME_SOURCES = ("gateway", "portal")
+
+RAIN_NOWCAST_FRAMES_TOTAL = Counter(
+    "vigie_api_rain_nowcast_frames_total",
+    "Steps of the six-hour rain forecast map (AROME-PI) made since the start, by where they were read: gateway (the vigie-meteo "
+    "gateway: no request to the Météo-France portal, so none in vigie_api_provider_calls_total) or portal (its WCS: each step is a "
+    "request counted there and held to its quota).",
+    labelnames=("source",),
+    registry=REGISTRY,
+)
+
+# ---------------------------------------------------------------------------
 # Scheduler metrics
 # ---------------------------------------------------------------------------
 
@@ -345,6 +378,7 @@ _CIRCUIT_STATE_VALUES: dict[CircuitState, int] = {
 }
 
 _OPEN_METEO_SYNCED: WeakKeyDictionary[Any, dict[str, int]] = WeakKeyDictionary()
+_RAIN_NOWCAST_SYNCED: WeakKeyDictionary[Any, dict[str, int]] = WeakKeyDictionary()
 _ARCHIVE_CACHE: Optional[tuple[Any, float, int]] = None
 _LAG_TASK: Optional[asyncio.Task[None]] = None
 
@@ -526,6 +560,12 @@ def record_provider_cache_miss(provider_id: str, reason: str) -> None:
     PROVIDER_CACHE_MISSES_TOTAL.labels(provider=provider_id, reason=reason).inc()
 
 
+def record_provider_availability_outcome(provider_id: str, status: str) -> None:
+    """Record what a provider said about its data in one answer (one of ``AVAILABILITY_STATUSES``)."""
+    if status in AVAILABILITY_STATUSES:
+        PROVIDER_AVAILABILITY_OUTCOMES_TOTAL.labels(provider=provider_id, status=status).inc()
+
+
 def record_provider_cache_eviction(provider_id: str, count: int = 1) -> None:
     """Record LRU cache evictions."""
     if count > 0:
@@ -625,6 +665,17 @@ def _sync_open_meteo_counters(collectors: list[Any]) -> None:
             )
 
 
+def _sync_rain_nowcast_frames(collectors: list[Any]) -> None:
+    """Add to ``vigie_api_rain_nowcast_frames_total`` the steps the map collector made since the last scrape (it counts them in memory)."""
+    for collector in collectors:
+        counts = {source: getattr(collector, f"{source}_frames", None) for source in RAIN_NOWCAST_FRAME_SOURCES}
+        if not all(isinstance(count, int) and not isinstance(count, bool) for count in counts.values()):
+            continue  # not the collector of that map
+        synced = _RAIN_NOWCAST_SYNCED.setdefault(collector, {})
+        for source, count in counts.items():
+            _sync_counter_delta(synced, source, int(count), RAIN_NOWCAST_FRAMES_TOTAL.labels(source=source))
+
+
 def _sync_collectors(collectors: list[Any]) -> None:
     now = clock.monotonic()
     for collector in collectors:
@@ -632,6 +683,9 @@ def _sync_collectors(collectors: list[Any]) -> None:
         PROVIDER_CACHE_ENTRIES.labels(provider=provider_id).set(len(collector._cache))
         for reason in CACHE_MISS_REASONS:  # a series that does not exist yet reads as absent, not as zero
             PROVIDER_CACHE_MISSES_TOTAL.labels(provider=provider_id, reason=reason)
+        if getattr(collector, "reports_availability", False):
+            for status in AVAILABILITY_STATUSES:
+                PROVIDER_AVAILABILITY_OUTCOMES_TOTAL.labels(provider=provider_id, status=status)
         PROVIDER_CIRCUIT_STATE.labels(provider=provider_id).set(
             _CIRCUIT_STATE_VALUES.get(collector.circuit_state, 0)
         )
@@ -661,6 +715,7 @@ def _sync_collectors(collectors: list[Any]) -> None:
                 PROVIDER_QUOTA_LIMIT.labels(**labels).set(cap)
                 PROVIDER_QUOTA_RATIO.labels(**labels).set(ratio)
     _sync_open_meteo_counters(collectors)
+    _sync_rain_nowcast_frames(collectors)
 
 
 def _sync_scheduler(scheduler: Any, aggregator: Any) -> None:

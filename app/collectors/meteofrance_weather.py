@@ -388,6 +388,74 @@ def with_freezing_level(bundle: Optional[dict[str, Any]], public_hourly: Optiona
     }
 
 
+def with_uv_and_rain_probability(
+    bundle: Optional[dict[str, Any]], public_hourly: Optional[Mapping[str, Any]]
+) -> Optional[dict[str, Any]]:
+    """``bundle`` with the UV index and the rain probability of Open-Meteo's hourly part (``public_hourly``) set on its hours of the
+    same start that have none, and Open-Meteo's credit when one is set.
+
+    The Météo-France models (AROME, ARPEGE, AROME-OM) give neither, so every hour of ``hourly`` had them unknown. Open-Meteo's hours are
+    read where they exist: an hour it does not have, or has no value for, stays unknown, and a value the models gave is kept. No hour is
+    added. ``bundle`` unchanged when the hourly part is missing or completes nothing."""
+    if bundle is None or not public_hourly or not bundle.get("hourly_all"):
+        return bundle
+    given = {
+        point.time_utc: point
+        for point in public_hourly.get("hourly_all") or []
+        if isinstance(point, HourlyWeatherPoint)
+        and (point.uv_index is not None or point.precipitation_probability_pct is not None)
+    }
+    hours: list[Any] = []
+    for point in bundle["hourly_all"]:
+        update: dict[str, Any] = {}
+        other = given.get(point.time_utc) if isinstance(point, HourlyWeatherPoint) else None
+        if other is not None:
+            if point.uv_index is None and other.uv_index is not None:
+                update["uv_index"] = other.uv_index
+            if point.precipitation_probability_pct is None and other.precipitation_probability_pct is not None:
+                update["precipitation_probability_pct"] = other.precipitation_probability_pct
+        hours.append(point.model_copy(update=update) if update else point)
+    if all(new is old for new, old in zip(hours, bundle["hourly_all"], strict=True)):
+        return bundle
+    return {
+        **bundle,
+        "hourly_all": hours,
+        "attribution": merge_credits(bundle.get("attribution"), credit_text(*OPEN_METEO_WEATHER)),
+    }
+
+
+def with_past_pressure(
+    bundle: Optional[dict[str, Any]], public_hourly: Optional[Mapping[str, Any]], before_utc: int
+) -> Optional[dict[str, Any]]:
+    """``bundle`` with the mean sea-level pressure of Open-Meteo's hourly part (``public_hourly``) for the hours before the first hour
+    of the models and before ``before_utc`` (the start of the current hour), and Open-Meteo's credit: ``pressure_history`` of
+    ``/v1/point`` is read from them.
+
+    For AROME-OM, whose series starts with the current hour. Each hour added has its pressure alone: that is all ``pressure_history``
+    reads of a past hour, and no other series is given hours from another provider by it. ``bundle`` unchanged when the models have no
+    hour, or the hourly part has no earlier hour with a pressure."""
+    if bundle is None or not public_hourly:
+        return bundle
+    own = [point.time_utc for point in bundle.get("hourly_all") or [] if isinstance(point, HourlyWeatherPoint)]
+    if not own:
+        return bundle
+    stop = min(min(own), before_utc)
+    earlier = [
+        HourlyWeatherPoint(time_utc=point.time_utc, pressure_hpa=point.pressure_hpa)
+        for point in sorted(
+            (p for p in public_hourly.get("hourly_all") or [] if isinstance(p, HourlyWeatherPoint)), key=lambda p: p.time_utc
+        )
+        if point.pressure_hpa is not None and point.time_utc < stop
+    ]
+    if not earlier:
+        return bundle
+    return {
+        **bundle,
+        "hourly_all": [*earlier, *bundle["hourly_all"]],
+        "attribution": merge_credits(bundle.get("attribution"), credit_text(*OPEN_METEO_WEATHER)),
+    }
+
+
 def with_medium_hours(
     bundle: Optional[dict[str, Any]], public_hourly: Optional[Mapping[str, Any]]
 ) -> Optional[dict[str, Any]]:

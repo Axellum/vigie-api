@@ -10,6 +10,8 @@
 
 A variable a provider does not supply stays ``None``. A response that carries no usable
 value at all raises ``ValueError``, so the caller reports "unknown" instead of a default.
+The one exception is the river discharge of a place the river network does not cover: the Flood API then answers a
+series of ``null``, which is an answer ("no river here"), not a failure (see ``NoRiverDischargeError``).
 """
 
 from __future__ import annotations
@@ -17,12 +19,12 @@ from __future__ import annotations
 import os
 from collections.abc import Mapping
 from datetime import datetime, timezone
-from typing import Any, Optional
+from typing import Any, Optional, Union
 
 import httpx
 
 from app.attribution import AIR_QUALITY, FLOOD, credit_text
-from app.collectors.base import OPEN_METEO_CONNECTION, BaseCollector, optional_float, short_title
+from app.collectors.base import OPEN_METEO_CONNECTION, BaseCollector, Collected, optional_float, short_title
 from app.collectors.grid import (
     DEFAULT_AIR_QUALITY_GRID_DEG,
     DEFAULT_FLOOD_GRID_DEG,
@@ -64,8 +66,29 @@ def _numbers(values: Any) -> list[float]:
     return [x for x in (optional_float(v) for v in (values or [])) if x is not None]
 
 
-class OpenMeteoFloodCollector(BaseCollector[FloodRiskStatus]):
-    """Hydrological collector: Copernicus GloFAS through the Open-Meteo Flood API."""
+class NoRiverDischargeError(ValueError):
+    """The Flood answer is well formed and says there is no river here: every value of ``river_discharge`` is ``null``."""
+
+
+class NoRiver:
+    """What the cache keeps for a cell the river network does not cover; ``fetch_flood_risk`` turns it into ``None``."""
+
+
+NO_RIVER = NoRiver()
+
+# How long a cell without a river stays so before it is asked again: as long as an answer with one (``ttl_seconds`` of the
+# collector, 6 hours, the GloFAS forecast being updated once a day). Not longer: nothing proves that an empty series is for good
+# (a hole of the model run looks the same), and the block is only a missing river card for that time, not a wrong value.
+NO_RIVER_TTL_S = 21600
+
+
+class OpenMeteoFloodCollector(BaseCollector[Union[FloodRiskStatus, NoRiver]]):
+    """Hydrological collector: Copernicus GloFAS through the Open-Meteo Flood API.
+
+    A cell the river network does not cover (a coast, an island, a desert) is answered ``200`` with every discharge ``null``.
+    ``fetch_flood_risk`` says ``None`` for it, the empty answer is kept ``NO_RIVER_TTL_S`` for the cell and it does not count
+    towards the circuit breaker, which is shared by every point (the same as ``marine.py`` for an inland cell).
+    """
 
     BASE_URL = "https://flood-api.open-meteo.com/v1/flood"
 
@@ -88,14 +111,16 @@ class OpenMeteoFloodCollector(BaseCollector[FloodRiskStatus]):
         """Weight of one request under the Open-Meteo rule (3 variables, 7 days: 1.0)."""
         return open_meteo_weight(params, default_forecast_days=92)
 
-    async def fetch_flood_risk(self, lat: float, lon: float) -> FloodRiskStatus:
-        """Fetch river discharge and flood risk near ``lat, lon`` (snapped to the flood grid)."""
+    async def fetch_flood_risk(self, lat: float, lon: float) -> Optional[FloodRiskStatus]:
+        """Fetch river discharge and flood risk near ``lat, lon`` (snapped to the flood grid); ``None`` when the place has no river."""
         lat_r, lon_r = snap_to_grid(lat, lon, self.grid_deg)
         cache_key = f"flood:{coord_str(lat_r)},{coord_str(lon_r)}"
         fetched = await self.fetch_ex(cache_key=cache_key, lat=lat_r, lon=lon_r)
+        if isinstance(fetched.value, NoRiver):
+            return None
         return fetched.value.model_copy(update={"stale": True}) if fetched.stale else fetched.value
 
-    async def _collect(self, client: httpx.AsyncClient, **kwargs: Any) -> FloodRiskStatus:
+    async def _collect(self, client: httpx.AsyncClient, **kwargs: Any) -> Union[FloodRiskStatus, Collected[NoRiver]]:
         lat = float(kwargs["lat"])
         lon = float(kwargs["lon"])
         params = {
@@ -106,7 +131,10 @@ class OpenMeteoFloodCollector(BaseCollector[FloodRiskStatus]):
         }
         resp = await self._get(client, self.BASE_URL, params=params)
         resp.raise_for_status()
-        return self.parse_response(resp.json())
+        try:
+            return self.parse_response(resp.json())
+        except NoRiverDischargeError:
+            return Collected(NO_RIVER, fresh_for_s=NO_RIVER_TTL_S)  # no river here: an answer, not a failure
 
     @staticmethod
     def parse_response(payload: dict[str, Any]) -> FloodRiskStatus:
@@ -119,11 +147,15 @@ class OpenMeteoFloodCollector(BaseCollector[FloodRiskStatus]):
         (32.65 m3/s) was below the mean forecast (55.63 m3/s): the members only disagreed (maximum 146.57).
         The API gives no flood threshold or return period, so ``flood_alert_level`` stays null (unknown);
         official flood warnings come from ``/v1/vigilances`` (Vigicrues, MeteoAlarm, NWS...).
-        Raises ``ValueError`` when the response has no river discharge value.
+        Raises ``NoRiverDischargeError`` (a ``ValueError``) when the series of the discharge is there and holds nothing but ``null``
+        (the place has no river), and a plain ``ValueError`` when the answer is not such a series (malformed: a failure).
         """
         daily = payload.get("daily") or {}
-        discharges = _numbers(daily.get("river_discharge"))
+        series = daily.get("river_discharge")
+        discharges = _numbers(series)
         if not discharges:
+            if isinstance(series, list) and series and all(value is None for value in series):
+                raise NoRiverDischargeError("Open-Meteo Flood response has no river discharge here (every value is null)")
             raise ValueError("Open-Meteo Flood response has no river discharge")
         means = _numbers(daily.get("river_discharge_mean"))
         maxes = _numbers(daily.get("river_discharge_max")) or discharges
