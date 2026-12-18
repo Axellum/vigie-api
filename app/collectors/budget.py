@@ -297,9 +297,10 @@ QUOTAS: dict[str, Quota] = {
     # that protects the gateway (held to 90 %).
     "meteofrance_station_daily": Quota("vigie-meteo-station-daily", (Limit(300, 3000),), "https://github.com/Axellum/vigie-api/blob/main/SOURCES.md"),
     # The weather of the towns (``app/services/towns_weather.py``, ADR 0052), read from the gateway and the self-hosted Open-Meteo only, never
-    # from the public API: about 20 requests an hour of 100 places each. A ceiling of our own that protects those instances: 120 requests an
-    # hour (held to 90 %).
-    "towns_weather": Quota("vigie-towns-weather", (Limit(3600, 120),), "https://github.com/Axellum/vigie-api/blob/main/SOURCES.md"),
+    # from the public API: a read every 15 minutes of at most 24 requests of 100 places each (ADR 0090). A ceiling of our own that protects
+    # those instances: 135 requests an hour (held to 90 %: 121), the four reads of an hour and one more (a restart, a read made up after a
+    # stale answer) of 24 requests, 120. ``tools/build_towns.py`` takes the number of requests of a read from this line.
+    "towns_weather": Quota("vigie-towns-weather", (Limit(3600, 135),), "https://github.com/Axellum/vigie-api/blob/main/SOURCES.md"),
     "meteofrance_forests": Quota("vigie-meteo-forests", (Limit(300, 3000),), "https://github.com/Axellum/vigie-api/blob/main/SOURCES.md"),
     # VigiEau (https://api.vigieau.gouv.fr): MTES-MCT/vigieau-api configures ThrottlerModule at 300 requests per 15 minutes
     # per IP (``x-ratelimit-limit: 300`` observed on 2026-11-15, alongside a 1s reset header from throttler v6 ms units).
