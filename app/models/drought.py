@@ -44,7 +44,11 @@ def restrictions_in_force_for(level: Optional[DroughtLevel]) -> bool:
 
 
 class DroughtAvailability(BaseModel):
-    """Per-water-type availability metadata returned verbatim by VigiEau ``/api/zones/v2`` and ``/api/departements``."""
+    """Per-water-type availability metadata returned verbatim by VigiEau ``/api/zones/v2`` and ``/api/departements``.
+
+    A ``/api/zones/v2`` answer that lists some water types and leaves others out (with no zone of theirs) has each one left out listed
+    ``unavailable`` with nothing else: not known, never "none".
+    """
 
     status: DroughtAvailabilityStatus
     as_of: Optional[str] = Field(default=None, description="Upstream ``asOf`` ISO-8601 UTC timestamp when known")
@@ -118,7 +122,7 @@ class DroughtStatus(BaseModel):
 
     status: Literal["available", "confirmed_none", "unavailable"] = Field(
         ...,
-        description="Aggregate status across water types (`confirmed_none` = checked and no zone active; `unavailable` = incomplete/outage)",
+        description="Aggregate status across water types (`confirmed_none` = checked for the three water types and no zone active; `unavailable` = incomplete/outage)",
     )
     max_level: Optional[DroughtLevel] = Field(
         default=None,
