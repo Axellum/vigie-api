@@ -1,6 +1,6 @@
 # 0089. The weather of the towns serves the rain of the next three hours and is read every 15 minutes
 
-- Status: accepted. Amends [ADR 0052](0052-weather-of-the-towns.md) (the weather of the towns) on its columns, its rhythm and its `stale`. Amended on the same day by its own last section (the node of each town, the oldest reading, a stricter sum, a shorter grace of the caches, a count of the cells of `/v1/points`).
+- Status: accepted. Amends [ADR 0052](0052-weather-of-the-towns.md) (the weather of the towns) on its columns, its rhythm and its `stale`. Amended on the same day by its own last two sections (the node of each town, the oldest reading, a stricter sum, a shorter grace of the caches, a count of the cells of `/v1/points`; then two reads an hour, at 7 and 47 minutes past, instead of four, and `stale` at an hour).
 - Date: 2026-12-18
 
 ## Context
@@ -166,3 +166,84 @@ and tightens what was already served; nothing is removed or moved.
 **Not done, kept as a follow-up.** Comparing, over 24 hours, the values the instances give at the minutes 7, 22, 37 and 52 past each
 hour (the four reads of the scheduler), to see whether one minute of the quarter is better than another. The poll of the first change
 (12 samples in 44 minutes) only shows that a quarter is published within a few minutes.
+
+## Amendment of 2026-12-18, third change: two reads an hour, at 7 and 47 minutes past
+
+Decided by the owner on 2026-12-18 after a read-only audit of the rhythm of the models the public server serves, made the same day by
+Gemini at the owner's request and kept outside this repository ("Cadence réelle des modèles météo servis par Vigie", sections 2 and 4).
+It changes when the list is read and when the answer says `stale`; no column, no field and no value of a row changes.
+
+**What the audit measured.**
+
+- **A client's view over two hours** (section 2): 25 samples, one every 5 minutes from 12:24 to 14:26 UTC, of Paris and Lyon on the
+  gateway's instance (`meteofrance_seamless`) and of New York on the self-hosted Open-Meteo. Within one quarter hour `current` never
+  changed (0 times in 48), even just after a new run was written: it moves with the quarter. Of the 7 changes of quarter at the minutes of
+  the scheduler (12:37 to 14:22), 3 brought nothing new to the columns of this answer in Paris and 3 in Lyon. `rain_1h_mm` and
+  `rain_3h_mm` moved only at a change of hour that came with a new run: 2 times in 7 in Lyon (rain), 0 and 1 in Paris (dry), never in
+  New York. The temperature of `current` is worked out between two hours, not given by a model every quarter: a straight line between
+  the two hourly values gave the same tenth in 13, 15 and 16 of the 25 samples (Paris, Lyon, New York) and was never more than 0.1 to
+  0.2 °C off.
+- **The run that moves the rain** (sections 1 and 2): the hourly run of AROME by 15 minutes (`meteofrance_arome_france_hd_15min`) changed
+  the first hours of `meteofrance_seamless` as soon as it came (Lyon, the hour ending at 14:00: 0.2 then 1.1 mm). It came every hour over
+  48 hours (46 runs). The run of 11:00 was published by its source 32.7 minutes after its hour and reached the instance 57.4 minutes after
+  it, because the instance looked for new runs once an hour.
+- **Its recommendation** (section 4): not every 15 minutes while the instances take their models once an hour; every 30 minutes (7 and
+  37 past) as the compromise, or once an hour.
+
+**Decision.**
+
+1. **Two reads an hour, at 7 and 47 minutes past** (`READ_MINUTES = (7, 47)`). `REFRESH_S` is their mean period, 1,800 s: the age at
+   which an answer is read again without the scheduler, and what `vigie_api_scheduler_job_interval_seconds{job="towns"}` says. The rain
+   of a town moves at the whole hour and when a run comes, not with the quarters, so the two minutes are chosen for those two moments:
+   - **7 past** takes the new hour (the hour in progress and its three hours of rain move then). It stays the minute ADR 0052 chose and
+     this ADR kept (an instance replaced a reading between 3 and 7 minutes after the hour, Tokyo). While the instance looks for runs once an hour
+     it also takes the run of AROME that comes at about 57 past.
+   - **47 past, not 37.** The gateway's instance is being made to look for the runs of Météo-France every 10 minutes (a change of
+     vigie-meteo made the same day, not of this repository). The run of AROME of the hour should then reach it 33 to 43 minutes after its
+     hour: 32.7 minutes until it is published (one run measured, the 11:00 one) and up to 10 minutes until the instance looks. A read at
+     37 past would take it only when it comes in the first 4 of those 10 minutes, and leave it otherwise until 7 past the next hour, 24 to
+     34 minutes after it came; a read at 47 past takes it 4 to 14 minutes after it came. On the self-hosted Open-Meteo, HRRR came at about
+     43 past in the audit (taken at 47) and MET Nordic at about 8 past (it waits for the read at 47). **The 33 to 43 minutes are worked out,
+     not measured** with the instance looking every 10 minutes: if a run comes later than 47 past, the read at 7 past takes it, as it
+     does today.
+   - What the uneven gaps (40 and 20 minutes) cost: the temperature and the wind of a pill, worked out between two hours, are up to 49
+     minutes old, where reads at 7 and 37 past would leave them at most about 39.
+2. **`stale` after an hour** (`STALE_S = 3600`; it was 30 minutes). A read takes the quarter of `current` it falls in: read at 7 past, the
+   newest reading is the whole hour's, and it is 49 minutes old when the read of 47 past lands (a read of the list takes about two
+   minutes: 105 s on the public server on 2026-12-18 at 15:23 UTC, `last_refresh_s` of `GET /v1/health`, 24 requests). A missed read
+   makes it 64 minutes old (the read of 47 past missed) or 69 (the read of 7 past missed). With 30 minutes the answer would say `stale`
+   during most of the 40 minutes after each read at 7 past, and the site, which leaves an answer that is not `stale: false`, would read
+   its towns one cell at a time again for that time.
+3. **The header stays `public, max-age=300, stale-while-revalidate=900`, for a new reason.** The rule of the second change was a grace of
+   one read period; with gaps of 40 and 20 minutes there is no one period. The rule is now that `max-age` and `stale-while-revalidate`
+   together (20 minutes) stay within the shortest time between two reads (47 past to 7 past), so that a copy a cache serves while it asks
+   again has missed one read at most. A grace of 30 minutes would let a cache serve, once, a copy that has missed two. The code works the
+   number out from `READ_MINUTES` (`SHORTEST_GAP_S`).
+4. **The scheduler waits through `clock.sleep`**, which is `asyncio.sleep`, so that a test plays the loop itself for four simulated hours:
+   it reads at 7 and 47 past and at no other minute. The tests also pin the next read from any moment of an hour, the bounds of `stale`
+   and the header.
+
+**Cost.** A read is 24 requests of 100 places, 2 at a time: 9 to the gateway and 15 to the self-hosted Open-Meteo, 2,400 nodes
+([ADR 0090](0090-towns-list-with-the-places-of-the-base-map.md)). Two reads an hour are **48 requests an hour (18 and 30) and 1,152 a day
+(432 and 720)**, against 96 an hour and 2,304 a day every 15 minutes; 4,800 places an hour instead of 9,600. None goes to the public
+Open-Meteo API. `AlertLoopSlow` (the last duration over the interval, above 0.5): 105 / 1,800 = 0.06; it would fire on a read of more
+than 15 minutes, which is still under the 20 minutes before the next read.
+
+**The ceiling is not changed.** `towns_weather` stays at 135 requests an hour (held to 90 %: 121), set for four reads an hour and one more
+of 24 requests (120); the two reads and one more take 72 of it. `tools/build_towns.py` takes the number of requests a read may have from
+that ceiling and from the reads of an hour (`max_batches_a_read`): it was 24, it is now 40 (121 over three reads), while the list shipped
+takes 24. The list is not rebuilt here, and letting it grow to 40 requests a read would be a decision of its own. Lowering the ceiling to
+**81 an hour** (72 held) would keep that number at 24, still let one read more than the two through in an hour, and cap a burst towards our
+instances at 72 requests an hour instead of 121. That is a proposal, not done.
+
+**What it changes for the clients.** No column and no field. `stale` turns true later, after an hour. The site (vigie-web, `townsNow.ts`
+and `/data/towns-now.json`) is not changed: it keeps the answer a minute on its server, does not use it unless `stale` is `false`, and
+leaves out a row whose `time_utc` is more than two hours old (`TOWNS_NOW_MAX_AGE_S`). With this change a pill drawn from the answer has
+conditions up to 49 minutes old instead of about 24, its rain moves at 7 past and with the run of AROME at 47 past, and asking for the
+answer more often than twice an hour finds the same bytes (a 304). The Home Assistant integration and its card do not read this answer.
+A pill's three hours of rain still begin at the hour of its reading: from the whole hour to the read at 7 past they are the hour before,
+as with the reads every 15 minutes.
+
+**The follow-up of the first change** (comparing the values at the minutes 7, 22, 37 and 52) is answered in part by the audit: two hours
+of samples, three places, not 24 hours. Comparing what the reads at 7 and 47 past take over a day, once the instance looks for the runs of
+Météo-France every 10 minutes, is the follow-up now.

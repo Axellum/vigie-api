@@ -630,26 +630,95 @@ async def test_the_scheduler_reads_the_towns_only_for_an_answer_asked_within_a_d
     assert scheduler.get_status()["last_towns_run_utc"] is not None
 
 
-def test_the_towns_are_read_every_fifteen_minutes_from_seven_past_the_hour() -> None:
+# A read of the whole list lands about two minutes after it starts (105 s on the public server on 2026-12-18 at 15:23 UTC, 24 requests).
+READ_LANDS_S = 120
+
+
+def test_the_towns_are_read_twice_an_hour_at_seven_and_forty_seven_past() -> None:
     from app.services.scheduler import seconds_to_towns_read
 
-    assert tw.REFRESH_S == 900.0 and tw.READ_MINUTE == 7 and tw.STALE_S == 2 * tw.REFRESH_S
+    assert tw.READ_MINUTES == (7, 47) and tw.REFRESH_S == 1800.0  # two reads an hour: 30 minutes on average
     assert seconds_to_towns_read(at("2026-11-29T07:00:00")) == 7 * 60
-    assert seconds_to_towns_read(at("2026-11-29T07:07:00")) == 900  # that moment now: the next one is a period later
-    assert seconds_to_towns_read(at("2026-11-29T07:08:30")) == 13 * 60 + 30  # 07:22
-    assert seconds_to_towns_read(at("2026-11-29T07:30:00")) == 7 * 60  # 07:37
-    assert seconds_to_towns_read(at("2026-11-29T07:52:00")) == 900  # 07:52 is a read; 08:07 follows 07:52 by 15 minutes
+    assert seconds_to_towns_read(at("2026-11-29T07:07:00")) == 40 * 60  # that moment now: the next one is 07:47
+    assert seconds_to_towns_read(at("2026-11-29T07:08:30")) == 38 * 60 + 30  # 07:47
+    assert seconds_to_towns_read(at("2026-11-29T07:30:00")) == 17 * 60  # 07:47: no read at 07:22 or 07:37 any more
+    assert seconds_to_towns_read(at("2026-11-29T07:47:00")) == 20 * 60  # 07:47 is a read; 08:07 follows it by 20 minutes
     assert seconds_to_towns_read(at("2026-11-29T07:53:00")) == 14 * 60  # 08:07, the hour's first read again
+    assert seconds_to_towns_read(at("2026-11-29T07:59:59.5")) == 7 * 60 + 0.5
     start = at("2026-11-29T07:00:00")
-    next_reads = {(step * 60.0 + seconds_to_towns_read(start + step * 60.0)) / 60 % 60 for step in range(60)}  # minute of the next read
-    assert next_reads == {7.0, 22.0, 37.0, 52.0}  # four reads an hour, whatever the minute one asks
+    next_reads = {(step * 30.0 + seconds_to_towns_read(start + step * 30.0)) / 60 % 60 for step in range(120)}  # minute of the next read
+    assert next_reads == {7.0, 47.0}  # two reads an hour, whatever the moment one asks
 
 
-def test_a_cache_may_serve_the_answer_for_one_read_period_while_it_asks_again_no_longer() -> None:
-    """The grace of a cache is one read period: an hour of it would show a "now" that is more than an hour old, the list moves every quarter."""
+async def test_the_scheduler_reads_at_seven_and_forty_seven_past_and_at_no_other_minute(sim_clock: SimClock) -> None:
+    """The loop of the scheduler itself, run for four hours on the simulated clock: a read at 7 and 47 past each hour, none between."""
+    import asyncio
+    from datetime import datetime, timezone
+    from types import SimpleNamespace
+
+    from app import clock
+    from app.services.scheduler import BackgroundAlertScheduler
+
+    set_time(sim_clock, "2026-11-29T06:50:00")
+    server = Instances()
+    s = service(server)
+    s.last_asked_utc = clock.wall()  # a visitor asked
+    scheduler = BackgroundAlertScheduler(SimpleNamespace(towns_weather=s), ws_hub=SimpleNamespace())  # type: ignore[arg-type]
+    reads: list[tuple[str, int]] = []  # (time the read started, requests it sent)
+    refresh = s.refresh
+
+    async def counted_refresh() -> bool:
+        started, asked = clock.wall(), len(server.asked)
+        result = await refresh()
+        reads.append((datetime.fromtimestamp(started, timezone.utc).strftime("%H:%M:%S"), len(server.asked) - asked))
+        scheduler.running = len(reads) < 8
+        return result
+
+    s.refresh = counted_refresh  # type: ignore[method-assign]
+    scheduler.running = True
+    await asyncio.wait_for(scheduler._towns_loop(), timeout=10)  # the loop waits on the simulated clock, not for real
+    assert [started for started, _ in reads] == [
+        "07:07:00", "07:47:00", "08:07:00", "08:47:00", "09:07:00", "09:47:00", "10:07:00", "10:47:00"
+    ]  # fmt: skip
+    assert all(requests == 2 for _, requests in reads)  # each read asks both instances (one batch each for the five towns)
+
+
+def _age_when_a_read_lands(missed: int) -> list[float]:
+    """For each read of an hour, how old its newest reading is (seconds) when the next read lands, ``missed`` reads being missed. A
+    read takes the quarter hour of Open-Meteo's ``current`` it falls in (``time_utc``)."""
+    minutes = tw.READ_MINUTES
+    ages = []
+    for minute in minutes:
+        after = sorted(m + 60 * hour for hour in (0, 1, 2) for m in minutes if m + 60 * hour > minute)
+        ages.append((after[missed] - minute // 15 * 15) * 60.0 + READ_LANDS_S)
+    return ages
+
+
+async def test_the_answer_is_stale_once_a_read_was_missed_and_not_between_two_reads(sim_clock: SimClock) -> None:
+    """Read at 7 past, the reading is the whole hour's and it is 49 minutes old when the read of 47 past lands; a missed read makes the
+    newest reading 64 or 69 minutes old. ``stale`` (an hour) falls between the two."""
+    assert max(_age_when_a_read_lands(0)) == 49 * 60 and min(_age_when_a_read_lands(1)) == 64 * 60
+    assert max(_age_when_a_read_lands(0)) < tw.STALE_S < min(_age_when_a_read_lands(1))
+    assert tw.STALE_S == 3600.0
+    set_time(sim_clock, RECORDED_AT)
+    s = service(Instances())
+    assert await s.refresh()  # the recorded readings are of 07:15
+    set_time(sim_clock, "2026-11-29T08:04:00")  # 49 minutes later: the longest wait between two reads
+    assert json.loads(s.answer()[0])["stale"] is False
+    set_time(sim_clock, "2026-11-29T08:16:00")  # 61 minutes: a read was missed
+    assert json.loads(s.answer()[0])["stale"] is True
+
+
+def test_a_cache_never_serves_a_copy_that_missed_two_reads() -> None:
+    """A cache may serve its copy for ``max-age``, then for ``stale-while-revalidate`` more while it asks again. Together they stay within
+    the shortest time between two reads (20 minutes, from 47 past to 7 past), so a copy a cache serves has missed one read at most."""
+    minutes = tw.READ_MINUTES
+    gaps = [(after - before) % 60 * 60 for before, after in zip(minutes, minutes[1:] + minutes[:1], strict=True)]
+    assert sorted(gaps) == [1200, 2400]
     assert tw.CACHE_CONTROL == "public, max-age=300, stale-while-revalidate=900"
+    max_age = int(tw.CACHE_CONTROL.split("max-age=")[1].split(",")[0])
     swr = int(tw.CACHE_CONTROL.split("stale-while-revalidate=")[1])
-    assert swr == tw.REFRESH_S and swr + 300 <= 1200
+    assert max_age + swr == min(gaps)
 
 
 def test_the_contract_page_lists_the_columns_in_their_order() -> None:

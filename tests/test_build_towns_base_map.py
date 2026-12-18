@@ -214,10 +214,12 @@ def test_the_cells_are_taken_best_first_and_a_cell_that_needs_one_batch_more_is_
 
 
 def test_a_read_may_take_what_the_ceiling_leaves_the_reads_of_an_hour_and_one_more(monkeypatch: pytest.MonkeyPatch) -> None:
-    assert tool.max_batches_a_read() == 24  # 135 an hour held to 90 %: 121, over the four reads of an hour and one more
+    # 135 an hour held to 90 %: 121, over the two reads of an hour and one more (ADR 0089, third change). It was 24 with four reads an
+    # hour; the shipped list takes 24 a read, and growing it to what the tool now allows is a change of the list, not of the rhythm.
+    assert tool.max_batches_a_read() == 40
     monkeypatch.setitem(QUOTAS, "towns_weather", Quota("vigie-towns-weather", (Limit(3600, 120),), "https://example.test"))
-    assert tool.max_batches_a_read() == 21  # the ceiling of 120 an hour gave 21 requests a read
-    assert tw.REFRESH_S == 900  # the four reads of an hour are what the division counts
+    assert tool.max_batches_a_read() == 36  # the ceiling of 120 an hour: 108 over three reads
+    assert tw.REFRESH_S == 1800  # the two reads of an hour are what the division counts
 
 
 # ======================================================================== the tool, on a tile and a list written by hand
@@ -269,7 +271,7 @@ def test_one_read_of_the_shipped_list_fits_the_ceiling_with_a_read_more() -> Non
     requests = bm.batches_needed({source: len(cells) for source, cells in nodes.items()}, tw.BATCH_SIZE)
     assert requests <= tool.max_batches_a_read()
     ceiling = next(limit.calls for limit in QUOTAS["towns_weather"].limits) * 0.9
-    assert (3600 / tw.REFRESH_S + 1) * requests <= ceiling  # four reads and one more inside one hour
+    assert (3600 / tw.REFRESH_S + 1) * requests <= ceiling  # the reads of an hour and one more inside one hour
 
 
 def test_the_list_file_says_where_the_places_of_the_base_map_come_from() -> None:

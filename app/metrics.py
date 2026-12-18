@@ -744,6 +744,8 @@ def _sync_scheduler(scheduler: Any, aggregator: Any) -> None:
         with contextlib.suppress(KeyError):
             SCHEDULER_JOB_INTERVAL_SECONDS.remove("points_warm")
 
+    # The towns are read at 7 and 47 past (ADR 0089): the interval is their mean period, 1,800 s, so ``AlertLoopSlow`` fires on a read of
+    # more than 15 minutes, under the 20 minutes between the read of 47 past and the next one.
     towns = getattr(aggregator, "towns_weather", None)
     if towns is not None and getattr(towns, "configured", False):
         SCHEDULER_JOB_INTERVAL_SECONDS.labels(job="towns").set(TOWNS_REFRESH_S)

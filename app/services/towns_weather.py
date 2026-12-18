@@ -1,4 +1,4 @@
-"""The weather of a fixed list of towns, read in batches every 15 minutes and served as one answer (``GET /v1/towns/weather``, ADR 0052).
+"""The weather of a fixed list of towns, read in batches twice an hour and served as one answer (``GET /v1/towns/weather``, ADR 0052).
 
 The maps of the site, of the Android app and of the Home Assistant card draw a pill per town they name (the sky, the temperature,
 the rain, a strong wind). Each town was read one cell at a time when it came into view (``GET /v1/points``, ADR 0047): the first
@@ -36,10 +36,11 @@ list, always). ``read_count`` is the number of **rows** that have a reading: two
 ``towns_weather.read`` of ``GET /v1/health`` (``status()``) is the number of **readings held**, one per node and source: fewer than
 ``read_count`` as soon as two towns share a node (2,165 and 1,933 on 2026-12-18).
 
-**When.** With the scheduler on, every ``REFRESH_S`` (15 minutes: the ``current`` block of the instances moves by quarters of an hour,
-ADR 0089) from ``READ_MINUTE`` past the hour, that is at 7, 22, 37 and 52 minutes past (the instances take the new hour of their
-models, and each new quarter, in the minutes after it), for a list a visitor asked for within the last day. Without the scheduler, an
-answer older than ``REFRESH_S`` is read again in the background when it is asked for, and served as it is meanwhile. The last readings are written to
+**When.** With the scheduler on, at the minutes ``READ_MINUTES`` past each hour, 7 and 47 (ADR 0089, third change): the rain of a town
+moves at the whole hour and when a model has a new run, which the read at 7 past and the read at 47 past take; the quarters of
+``current`` between them only carry a temperature and a wind worked out between two hours. Only for a list a visitor asked for within
+the last day. Without the scheduler, an answer older than ``REFRESH_S`` (30 minutes) is read again in the background when it is asked
+for, and served as it is meanwhile. The last readings are written to
 ``<VIGIE_MAP_IMAGES_DIR>/towns-weather.json`` and read back at the start, so that a restart serves them at once.
 """
 
@@ -74,15 +75,23 @@ log = logging.getLogger(__name__)
 TOWNS_PATH = Path(__file__).resolve().parents[1] / "data" / "towns.json.gz"
 BATCH_SIZE = 100
 CONCURRENCY = 2
-REFRESH_S = 900.0  # the ``current`` block of the instances is a value of a quarter of an hour (``interval: 900``), ADR 0089
-READ_MINUTE = 7  # the first read of an hour; the next ones follow every ``REFRESH_S``
-STALE_S = 2 * REFRESH_S  # a reading is at most about 24 minutes old when the next one lands (a quarter, the read minute, a read); a missed read passes 30
+# The minutes past the hour the scheduler reads the list at (ADR 0089, third change). The rain of a town (the hourly amounts) moves at the
+# whole hour and when a new run of a model comes, not with the quarters of ``current``, whose temperature and wind are worked out
+# between two hours. 7 past takes the new hour (and a run that came just before it); 47 past takes the run of AROME of the hour, which
+# reaches the gateway's instance 33 to 43 minutes after its hour when the instance looks for it every 10 minutes (vigie-meteo).
+READ_MINUTES = (7, 47)
+REFRESH_S = 3600.0 / len(READ_MINUTES)  # 30 minutes on average: the age at which an answer is read again without the scheduler
+# Read at 7 past, the newest reading is the whole hour's and is 49 minutes old when the read of 47 past lands (a read takes about two
+# minutes); a missed read makes it 64 or 69 minutes old. ``stale`` comes between the two.
+STALE_S = 3600.0
 WANTED_S = 86400.0
 TIMEOUT_S = 60.0  # a batch of 100 places read from the instance's disk took 15.8 s
-# A cache keeps the answer 5 minutes and may serve it for one more read period while it asks again: at worst an answer is served about
-# 20 minutes after it was made, on top of its readings' own age (up to ~24 minutes). It was an hour of grace when the list was read once
-# an hour, which for a map that says "now" is too long once the instances move every quarter of an hour (ADR 0089).
-CACHE_CONTROL = f"public, max-age=300, stale-while-revalidate={int(REFRESH_S)}"
+# A cache keeps the answer 5 minutes and may serve it for 15 more while it asks again: 20 minutes, the shortest time between two reads
+# (47 past to 7 past), so a copy a cache serves has missed one read at most, on top of its readings' own age (up to 49 minutes). It was
+# an hour of grace when the list was read once an hour, which is too long for a map that says "now" (ADR 0089).
+MAX_AGE_S = 300
+SHORTEST_GAP_S = 60 * min((after - before) % 60 for before, after in zip(READ_MINUTES, READ_MINUTES[1:] + READ_MINUTES[:1], strict=True))
+CACHE_CONTROL = f"public, max-age={MAX_AGE_S}, stale-while-revalidate={SHORTEST_GAP_S - MAX_AGE_S}"
 
 # The rain of a pill is the sum of the three hours that start at the start of the hour in progress (``sumOf(next3)`` of the site's
 # ``readAt`` and of the Home Assistant card). Open-Meteo labels an amount by the END of its hour and ``forecast_hours`` starts at
@@ -120,7 +129,7 @@ UNITS = {
 }  # fmt: skip
 NOTE = (
     "The weather of a fixed list of towns (chosen by Vigie from the communes of France of at least 10,000 inhabitants and the main "
-    "places of Natural Earth), read every 15 minutes at the node of the weather grid each falls in. A model forecast of the conditions "
+    "places of Natural Earth), read twice an hour at the node of the weather grid each falls in. A model forecast of the conditions "
     "now, not a measure; GET /v1/points or GET /v1/point gives a place's full forecast. Not for safety."
 )
 PUBLIC_OPEN_METEO_HOSTS = ("open-meteo.com",)

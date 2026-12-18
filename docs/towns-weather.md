@@ -62,7 +62,7 @@ With an `If-None-Match` that names the current tag (or `*`), the answer is `304 
 | --- | --- |
 | `status` | `ok` once read. `pending` before the first read after a start with nothing on disk: the towns are listed, their weather is `null`, and a read has started. `not_configured`: the instance has neither the gateway (`VIGIE_METEO_GATEWAY_URL`) nor a self-hosted Open-Meteo (`VIGIE_OPEN_METEO_FORECAST_URL` that is not `open-meteo.com`); the towns are listed with `null` weather |
 | `generated_utc`, `generated_at` | When the last read ended (Unix seconds, ISO 8601 UTC); `null` before the first |
-| `stale` | `true` when the **newest** reading of the answer is more than 30 minutes old (the instances did not answer: a read was missed). It says nothing of a single batch that keeps failing while the others are read: its towns keep an old reading and `stale` stays `false`. **A client that needs the age of a town reads that row's `time_utc`** (column 8), not `stale` |
+| `stale` | `true` when the **newest** reading of the answer is more than 60 minutes old (the instances did not answer: a read was missed; between two reads it is at most about 49 minutes old). It says nothing of a single batch that keeps failing while the others are read: its towns keep an old reading and `stale` stays `false`. **A client that needs the age of a town reads that row's `time_utc`** (column 8), not `stale` |
 | `oldest_time_utc` | The oldest `time_utc` of the rows (Unix seconds): the time of the town that has gone longest without a new reading; `null` when no town has a reading. A time, not an age, so the answer and its tag do not change with the clock: the age is the time now minus this. A client that wants "nothing here is more than N minutes old" compares it with the clock; one that wants the age of one town reads that row's `time_utc` |
 | `count` | The number of rows (every town of the list, always; `towns_weather.towns` of `GET /v1/health`) |
 | `read_count` | The number of **rows** that have a reading. Two towns of one node of the grid share one reading and both count (2,165 on 2026-12-18). It is not the number of readings: `towns_weather.read` of `GET /v1/health` counts the readings held, one per node and source (1,933 that day) |
@@ -107,11 +107,14 @@ a column is never removed, renamed or moved without a new ADR.
 
 ## When it changes
 
-Every 15 minutes, at 7, 22, 37 and 52 minutes past the hour, with the scheduler on (`VIGIE_SCHEDULER=1`), and only while a visitor asked
-for the answer within the last day (the `current` block of the instances moves by quarters of an hour, [ADR 0089](decisions/0089-towns-weather-rain-of-three-hours-every-15-minutes.md)).
-Without the scheduler, an answer more than 15 minutes old is read again in the background when it is asked for, and served as it is
-meanwhile. A client can ask every 5 minutes (`max-age`) with `If-None-Match`: a 304 costs a few hundred bytes.
-`stale-while-revalidate` is one read period (900 s, it was 3600 when the list was read once an hour): a cache that holds the answer may serve it for at most 5 + 15 minutes while it asks again, on top of the age of the readings themselves (about 24 minutes at most, a missed read excepted). A client that wants a fresher "now" asks with `If-None-Match`; it does not need another header.
+Twice an hour, at 7 and 47 minutes past the hour, with the scheduler on (`VIGIE_SCHEDULER=1`), and only while a visitor asked
+for the answer within the last day ([ADR 0089](decisions/0089-towns-weather-rain-of-three-hours-every-15-minutes.md), third change; it was every 15 minutes, at 7, 22, 37 and 52 past, on
+2026-12-18). The rain of a town moves at the whole hour and when a model has a new run, not with the quarters of the instances'
+`current`: the read at 7 past takes the new hour, the read at 47 past the run of Météo-France's AROME of the hour, which reaches the
+gateway's instance 33 to 43 minutes after its hour. Without the scheduler, an answer more than 30 minutes old is read again in the
+background when it is asked for, and served as it is meanwhile. A client can ask every 5 minutes (`max-age`) with `If-None-Match`: a
+304 costs a few hundred bytes; asking more often than twice an hour only finds the same answer.
+`stale-while-revalidate` is 900 s: with `max-age` that is 20 minutes, the shortest time between two reads (47 past to 7 past), so a cache that holds the answer serves a copy that has missed one read at most while it asks again, on top of the age of the readings themselves (about 49 minutes at most, a missed read excepted). A client that wants a fresher "now" asks with `If-None-Match`; it does not need another header.
 
 ## Size
 
