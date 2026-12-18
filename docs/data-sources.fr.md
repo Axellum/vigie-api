@@ -1064,8 +1064,13 @@ pour les heures de `compact=false`) : chaque partie est demandée au `best_matc
 
 ### Budget d'appels
 
-Chaque requête que l'API envoie est comptée (appels, et poids pour Open-Meteo) sur une fenêtre glissante de 24
-heures et rapportée par `GET /v1/providers` (`calls_24h`, `weight_24h`, `quota`). Un fournisseur qui
+Chaque requête que l'API envoie à l'API propre d'un fournisseur est comptée (appels, et poids pour Open-Meteo) sur une fenêtre glissante de 24
+heures et rapportée par `GET /v1/providers` (`calls_24h`, `weight_24h`, `quota`). Une requête à l'instance Open-Meteo auto-hébergée
+ne l'est pas : elle est à nous et hors du quota public, donc comptée à part (`self_hosted.calls` de la santé, depuis le démarrage, et la
+série `vigie_api_open_meteo_self_hosted_calls_total`), et une source que l'instance répond seule affiche `calls_24h` 0 tant qu'elle
+fonctionne. Comptées dans `calls_24h`, ces lectures (environ 57 000 le 18/12/2026) feraient plusieurs fois le budget quotidien de l'API
+publique et lui feraient refuser les requêtes qu'on lui adresse en repli. Il en va de même pour la carte de la pluie des six prochaines
+heures quand la passerelle tient l'étape : aucune requête ne part au portail, donc aucune n'est comptée. Un fournisseur qui
 **publie un quota** a aussi un budget ; les quotas sont déclarés en un seul endroit,
 `app/collectors/budget.py` (`QUOTAS`), et listés avec leur page source dans [`SOURCES.md`](../SOURCES.md) (en anglais) :
 Open-Meteo (un quota pour ses quatre API : prévisions, qualité de l'air, débit de rivière, marine), MET Norway,

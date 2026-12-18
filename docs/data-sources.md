@@ -1138,8 +1138,13 @@ for the hours of `compact=false`): each part is asked of `best_match` and of ICO
 
 ### Call budget
 
-Every request the API sends is counted (calls, and weight for Open-Meteo) over a sliding window of 24
-hours and reported by `GET /v1/providers` (`calls_24h`, `weight_24h`, `quota`). A provider that
+Every request the API sends to a provider's own API is counted (calls, and weight for Open-Meteo) over a sliding window of 24
+hours and reported by `GET /v1/providers` (`calls_24h`, `weight_24h`, `quota`). A request to the self-hosted Open-Meteo instance is
+not: it is ours and outside the public quota, so it is counted apart (`self_hosted.calls` of the health, since the start, and the
+series `vigie_api_open_meteo_self_hosted_calls_total`), and a source that the instance answers alone shows `calls_24h` 0 while it
+works. Counted in `calls_24h` those reads (about 57,000 on 2026-12-18) would be several times the daily budget of the public API
+and would make it refuse the requests it is asked as a fallback. The same holds for the map of the rain of the next six hours when
+the gateway holds the step: no request goes to the portal, so none is counted. A provider that
 **publishes a quota** also has a budget; the quotas are declared in one place,
 `app/collectors/budget.py` (`QUOTAS`), and listed with their source page in [`SOURCES.md`](../SOURCES.md):
 Open-Meteo (one quota for its four APIs: forecast, air quality, river discharge, marine), MET Norway,

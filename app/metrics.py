@@ -129,7 +129,8 @@ PROVIDER_QUOTA_LIMIT = Gauge(
 
 PROVIDER_CALLS_TOTAL = Counter(
     "vigie_api_provider_calls_total",
-    "Total upstream HTTP requests attempted by provider collectors.",
+    "Total upstream HTTP requests attempted by provider collectors against the provider's own API, the ones held to its quota. "
+    "Requests to a self-hosted Open-Meteo instance are not in it: see vigie_api_open_meteo_self_hosted_calls_total.",
     labelnames=("provider",),
     registry=REGISTRY,
 )
