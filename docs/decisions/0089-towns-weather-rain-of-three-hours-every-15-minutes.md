@@ -76,8 +76,8 @@ Read on 2026-12-18 from the instances of the public server, read-only, every 4 m
 requests): six places with the parameters of the code (`forecast_hours=4`), Paris, Marseille and Lyon on the gateway, Tokyo, New York and
 São Paulo on the self-hosted Open-Meteo.
 
-- `current.time` went `11:15`, `11:30`, `11:45`, `12:00`, and each quarter was there at the first sample after it (1 to 3 minutes
-  after its time, never later than the 4 minutes between samples).
+- `current.time` went `11:15`, `11:30`, `11:45`, `12:00`, and each quarter was there at the first sample after its time (those samples
+  came 0:59, 1:59 and 2:59 after it), so a quarter is published within a few minutes.
 - At each of the three changes of quarter the temperature, the weather code, the wind or the gust was different in 17 of the 18 cases
   (6 places, 3 changes); the one that did not change is New York at 12:00.
 - Five more times the instance changed what it said **under the same time** (the three places of the gateway between 11:54:59 and
