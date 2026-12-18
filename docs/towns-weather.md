@@ -119,8 +119,9 @@ background when it is asked for, and served as it is meanwhile. A client can ask
 ## Size
 
 When the list had 2,165 rows, every one read, 19 columns: 276 KB of JSON, 86 KB gzipped (`gzip -6`), measured on 2026-12-18 by serializing the readings of the answer of the public server (it does not serve `rain_3h_mm` yet: that column was filled with `rain_1h_mm` for the measure). The two columns of the node are 24 KB of it and 10 KB gzipped (+9.5 % of the bytes, +13.1 % of the gzipped answer). The figure that stood here, 54 KB gzipped on 2026-11-29, is not one a measure of 2026-12-18 reproduces (75 KB for the 16 columns the public server serves, `gzip -6`). With the 467 rows of [ADR 0090](decisions/0090-towns-list-with-the-places-of-the-base-map.md), 2,632 rows, the public server sent it in 112 KB gzipped on 2026-12-18 at about 18:00 UTC
-(`Accept-Encoding: gzip`, through its proxy; the 105 KB that stood here were worked out). With the 1,200 rows more of its amendment of the
-same day, 3,832 rows, that is about 163 KB gzipped, in proportion to the rows (worked out, not measured). The list itself is
+(`Accept-Encoding: gzip`, through its proxy; the 105 KB that stood here were worked out). With the 1,200 rows more of its amendment of the same day, 3,832 rows: 498 KB of JSON and 164 KB gzipped (`gzip -6`), measured
+offline on 2026-12-18 by serializing a read of the service whose instances answer recorded items with values drawn at random; the same
+measure gives 340 KB and 112 KB for the 2,632 rows, as the public server sent them. The list itself is
 `app/data/towns.json.gz` (90 KB), rebuilt by `tools/build_towns.py` from two pinned files and the tiles of the base map (see `SOURCES.md`,
 `towns_list`).
 

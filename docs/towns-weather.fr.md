@@ -120,8 +120,9 @@ que deux fois par heure ne trouve que la même réponse.
 ## Taille
 
 Quand la liste avait 2 165 lignes, toutes lues, 19 colonnes : 276 Ko de JSON, 86 Ko compressés en gzip (`gzip -6`), mesurés le 18/12/2026 en sérialisant les lectures de la réponse du serveur public (il ne sert pas encore `rain_3h_mm` : cette colonne a été remplie avec `rain_1h_mm` pour la mesure). Les deux colonnes du nœud en font 24 Ko et 10 Ko compressés (+9,5 % des octets, +13,1 % de la réponse compressée). Le chiffre qui était ici, 54 Ko compressés le 29/11/2026, n'est pas reproduit par une mesure du 18/12/2026 (75 Ko pour les 16 colonnes que sert le serveur public, `gzip -6`). Avec les 467 lignes de l'[ADR 0090](decisions/0090-towns-list-with-the-places-of-the-base-map.md) (en anglais), soit 2 632 lignes, le serveur public l'a envoyée en 112 Ko compressés en gzip
-le 18/12/2026 vers 18 h UTC (`Accept-Encoding: gzip`, à travers son proxy ; les 105 Ko qui étaient ici étaient un calcul). Avec les 1 200 lignes
-de plus de son avenant du même jour, soit 3 832 lignes, cela fait environ 163 Ko compressés, au prorata des lignes (calculé, non mesuré). La liste
+le 18/12/2026 vers 18 h UTC (`Accept-Encoding: gzip`, à travers son proxy ; les 105 Ko qui étaient ici étaient un calcul). Avec les 1 200 lignes de plus de son avenant du même jour, soit 3 832 lignes : 498 Ko de JSON et 164 Ko compressés (`gzip -6`),
+mesurés hors ligne le 18/12/2026 en sérialisant une lecture du service dont les instances répondent des réponses enregistrées aux valeurs
+tirées au hasard ; la même mesure donne 340 Ko et 112 Ko pour les 2 632 lignes, comme le serveur public les a envoyées. La liste
 elle-même est `app/data/towns.json.gz` (90 Ko), refaite par `tools/build_towns.py` à partir de deux fichiers épinglés et des tuiles du fond de carte (voir
 `SOURCES.md`, `towns_list`).
 

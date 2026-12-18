@@ -162,8 +162,9 @@ without it. The lever of the consequences above (27 requests a read at a ceiling
 (after an hour) and `AlertLoopSlow` (a read of more than 15 minutes) leave room for a read of several minutes.
 
 **Size.** The answer was 112 KB gzipped with 2,632 rows, as the public server sent it on 2026-12-18 at about 18:00 UTC
-(`Accept-Encoding: gzip`, through its proxy); with 3,832 rows that is about 163 KB, in proportion to the rows (worked out, not measured).
-The site's route `/data/towns-now.json` (vigie-web) sent 36.6 KB gzipped at the same time, so about 53 KB.
+(`Accept-Encoding: gzip`, through its proxy); with 3,832 rows it is 164 KB gzipped (498 KB of JSON), measured offline by serializing a read of the service whose instances answer
+recorded items with values drawn at random (the same measure gives 112 KB for the 2,632 rows, as the public server sent).
+The site's route `/data/towns-now.json` (vigie-web) sent 36.6 KB gzipped at the same time; in proportion to the rows that is about 53 KB (not measured).
 
 **What it does not give.** The limits above hold: the views are a sweep Vigie designed, in a desktop window; outside France beyond zoom 5
 the places of zoom 5 stand in for the live tiles; and the time of the pills on the site is not measured with this list, on the bench or in
