@@ -8,7 +8,7 @@ from typing import Optional
 
 from app import clock
 from app.attribution import credit_text
-from app.collectors.meteofrance_radar import FRANCE, NOWCAST_TILE_PATH, MeteoFranceRadarCollector, credit_of, tile_path
+from app.collectors.meteofrance_radar import FRANCE, NOWCAST_TILE_PATH, MeteoFranceRadarCollector, credits_of, tile_path
 from app.models.radar import RadarFrame, RadarFrance, RadarLegendClass, RadarNowcastFrame, RadarNowcastFrance
 
 LICENCE = "Licence Ouverte 2.0 (Météo-France, dataset 'Package Radar' of data.gouv.fr; see SOURCES.md)"
@@ -20,11 +20,12 @@ NOTE = (
 # The mosaics of other services (ADR 0068): the gateway draws them in the same classes and colours as Météo-France's.
 WORLD_TEXTS: dict[str, tuple[str, str]] = {
     "europe": (
-        "The rain the radars of Europe measured (EUMETNET OPERA's composite; the places no radar sees are transparent): the strongest "
-        "echo of each column, every 5 minutes, turned into a rain rate by the Marshall-Palmer relation and shown as intensity classes "
-        "(`legend`), nothing under 15 dBZ. Over France it is Météo-France's mosaic that `france` gives. An image is published about four "
-        "minutes after its date and drawn by a gateway of this project; the tiles are not a forecast. **Not for safety.**",
-        "CC BY 4.0 (EUMETNET OPERA, as the Open Radar Data documentation states it; see SOURCES.md)",
+        "The rain the radars of Europe measured, in one mosaic (the places no radar sees are transparent): Météo-France's rain rate where "
+        "its radars measure well, EUMETNET OPERA's composite elsewhere (the strongest echo of each column, turned into a rain rate by the "
+        "Marshall-Palmer relation, nothing under 15 dBZ, one class lower to match Météo-France's), blended over about 10 km at the junction. "
+        "Every 5 minutes, shown as intensity classes (`legend`). An image is published about four minutes after its date and drawn by a "
+        "gateway of this project; the tiles are not a forecast. **Not for safety.**",
+        "CC BY 4.0 (EUMETNET OPERA, as the Open Radar Data documentation states it) and Licence Ouverte 2.0 (Météo-France); see SOURCES.md",
     ),
     "north-america": (
         "The rain the radars of Canada and the United States measured (ECCC's North American mosaic; the places no radar sees are "
@@ -51,7 +52,7 @@ def _iso_utc(epoch: int) -> str:
 async def radar_france(collector: Optional[MeteoFranceRadarCollector], area: str = FRANCE) -> RadarFrance:
     """The images of the radar of an area and how to ask for their tiles."""
     note, licence = WORLD_TEXTS.get(area, (NOTE, LICENCE))
-    base = {"area": area, "note": note, "licence": licence, "attribution": credit_text(credit_of(area))}
+    base = {"area": area, "note": note, "licence": licence, "attribution": credit_text(*credits_of(area))}
     if collector is None:
         return RadarFrance(status="not_configured", frames=[], **base)
     frames = await collector.frames(area)

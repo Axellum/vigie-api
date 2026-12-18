@@ -1,6 +1,6 @@
 # 0068. The radar outside France: EUMETNET OPERA over Europe, ECCC over North America, one mosaic per view
 
-- Status: accepted
+- Status: accepted; point 4 (one mosaic per view, no fusion of pixels) superseded by [ADR 0088](0088-one-merged-radar-mosaic-over-europe.md)
 - Date: 2026-11-30
 - Number: given by `scripts/prochain_adr.py` and reserved in the project's state file on 2026-11-30 (0064 to 0067 went to other lots of the same day).
 

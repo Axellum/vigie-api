@@ -117,7 +117,7 @@ from app.collectors.meteofrance_overseas_vigilance import (
     overseas_vigilance_enabled_from_env,
 )
 from app.collectors.meteofrance_radar import FRANCE as RADAR_FRANCE
-from app.collectors.meteofrance_radar import MeteoFranceRadarCollector, credit_of, overseas_area_of, world_area_of
+from app.collectors.meteofrance_radar import MeteoFranceRadarCollector, credits_of, overseas_area_of, world_area_of
 from app.collectors.meteofrance_radar import tile_path as radar_tile_path
 from app.collectors.meteofrance_rain_field import MeteoFranceRainFieldCollector, rain_field_key_from_env
 from app.collectors.meteofrance_rain_nowcast import MeteoFranceRainNowcastCollector, nowcast_key_from_env
@@ -2520,7 +2520,7 @@ class AggregatorService:
             radar_meta = {
                 "radar_tile_url_template": radar_tile_path(radar_area).replace("{epoch}", str(france_radar_frames.epochs[-1])),
                 "radar_timestamp_utc": france_radar_frames.epochs[-1],
-                "credit": (credit_of(radar_area),),
+                "credit": credits_of(radar_area),
             }
 
         if include_marine and self.simulation_active and self.active_scenario == SimulationScenario.SEVERE_SQUALL_MARINE:

@@ -1,0 +1,1 @@
+- The `europe` radar (`GET /v1/radar/europe`) is now one mosaic that joins Météo-France's rain rate (where its radars measure well) and EUMETNET OPERA's composite (elsewhere), so the picture no longer changes with the view; its attribution credits both sources ([ADR 0088](docs/decisions/0088-one-merged-radar-mosaic-over-europe.md)).

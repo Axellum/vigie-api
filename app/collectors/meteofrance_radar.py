@@ -123,6 +123,12 @@ def credit_of(area: str) -> str:
     return PROVIDER_ID if world is None else world.credit
 
 
+def credits_of(area: str) -> tuple[str, ...]:
+    """The keys of every credit the images of an area owe. The ``europe`` mosaic the gateway serves is Météo-France's rain rate where it
+    measures well and OPERA's elsewhere (ADR 0088): both are credited."""
+    return (credit_of(area), PROVIDER_ID) if area == "europe" else (credit_of(area),)
+
+
 
 def _transparent_png() -> bytes:
     """A 1x1 fully transparent PNG: the answer for a tile that does not touch the radar's area (no need to ask the gateway)."""
