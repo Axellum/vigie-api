@@ -80,8 +80,8 @@ def corsaires() -> dict[str, Any]:
 def test_the_page_its_activities_its_zone_and_its_credit() -> None:
     out = render()
     page, words = out["page"], text(out["page"])
-    assert page.count("data-mact=") == 4 and 'class="mact on" role="tab" aria-selected="true" data-mact="surf"' in page
-    assert words.startswith("Surf Kite Bateau Pêche") and '<div class="carte-zone"><button class="clq" data-layers' in page and "fiche" not in page
+    assert page.count("data-mact=") == 3 and 'class="mact on" role="tab" aria-selected="true" data-mact="surf"' in page
+    assert words.startswith("Surf Kite Bateau") and "Pêche" not in words and '<div class="carte-zone"><button class="clq" data-layers' in page and "fiche" not in page
     # who the points are from: the spots, their hour and the places (the background says its own in the map's corner)
     assert "Données : Open-Meteo, Copernicus, EOT20, OpenStreetMap, GIP Littoral, Shom, Sandre, ministère de la Santé (data.gouv.fr)" in words
     assert out["places"] == len(PLACES["places"]) == CATALOGUE["count"]
@@ -96,7 +96,8 @@ def test_the_sheet_of_a_spot() -> None:
     out = render(spot=SPOT)
     page, words = out["page"], text(out["page"])
     assert f"Plage des Corsaires Biarritz · tournée vers {s['facing_deg']}°" in words
-    for activity, name in (("surf", "Surf"), ("kite", "Kite"), ("boat", "Bateau"), ("shore_fishing", "Pêche")):
+    assert "Pêche" not in words and 'data-mact="shore_fishing"' not in page
+    for activity, name in (("surf", "Surf"), ("kite", "Kite"), ("boat", "Bateau")):
         verdict = s["verdicts"][activity]
         said = {"good": "Bon", "possible": "Possible", "poor": "Déconseillé", None: "non évalué"}[verdict]
         assert f'aria-label="{name}&nbsp;: {said}"' in page

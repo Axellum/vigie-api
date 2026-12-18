@@ -18,7 +18,7 @@
 
 const TAG = 'vigie-card';
 const EDITOR_TAG = 'vigie-card-editor';
-const PAGE_IDS = ['home', 'details', 'alerts', 'place', 'sea', 'surf', 'plage', 'map', 'mountain', 'normal'];
+const PAGE_IDS = ['home', 'details', 'alerts', 'place', 'sea', 'map', 'mountain', 'normal'];
 // The styles of the strips of the hours and of the days of the home page (`forecast_style`): `clouds`, the drawing of the Meridien
 // screen (columns tinted by the sun, the clouds by level, the light, one temperature curve), the default and the only style before
 // 2026-12-12; `classic`, a tile of an icon and figures for each hour and each day. A style the card does not know draws `clouds`.
@@ -105,6 +105,9 @@ const TEXT = {
   fr: {
     page_home: 'Accueil', page_details: 'Détails', page_alerts: 'Alertes', page_sea: 'Mer', page_mountain: 'Montagne', page_normal: 'Normal ?',
     page_surf: 'Surf', page_plage: 'Plage', bf_none: 'Pas de plage à montrer ici',
+    marine_time: 'Heure', marine_dir: 'Direction', marine_kn: 'nd', marine_diff: 'Écart des rafales', marine_profile: 'Profils du fond',
+    marine_more: 'Infos plage et prévisions',
+    marine_no_wind: 'Vent indisponible à cette heure', marine_sand: 'de sable à cette heure', marine_level: '{v} m à {t}', marine_water: 'eau actuelle',
     sf_faces: 'La plage regarde vers {d} · {deg}°', sf_key_swell: 'Houle de {d}', sf_key_wind: 'Vent de {d}', sf_score_of: 'sur {n}',
     sf_head_on: 'de face', sf_bias: 'de biais', sf_off: 'hors de l\u2019axe', sf_swell_chip: 'Houle {w} · {a}°', sf_wind_chip: 'Vent {w}',
     sf_rising: 'montante', sf_falling: 'descendante', sf_bottom_k: 'Fond', sf_b_sand: 'Sable', sf_b_rock: 'Roche', sf_b_gravel: 'Gravier', sf_b_mixed: 'Mixte', sf_b_mud: 'Vase',
@@ -322,6 +325,9 @@ const TEXT = {
   en: {
     page_home: 'Home', page_details: 'Details', page_alerts: 'Alerts', page_sea: 'Sea', page_mountain: 'Mountain', page_normal: 'Normal?',
     page_surf: 'Surf', page_plage: 'Beach', bf_none: 'No beach to show here',
+    marine_time: 'Time', marine_dir: 'Direction', marine_kn: 'kn', marine_diff: 'Gust spread', marine_profile: 'Seabed profiles',
+    marine_more: 'Beach details and forecast',
+    marine_no_wind: 'Wind unavailable at this hour', marine_sand: 'of sand at this hour', marine_level: '{v} m at {t}', marine_water: 'water now',
     sf_faces: 'The beach faces {d} · {deg}°', sf_key_swell: 'Swell from {d}', sf_key_wind: 'Wind from {d}', sf_score_of: 'out of {n}',
     sf_head_on: 'head-on', sf_bias: 'at an angle', sf_off: 'off the axis', sf_swell_chip: 'Swell {w} · {a}°', sf_wind_chip: 'Wind {w}',
     sf_rising: 'rising', sf_falling: 'falling', sf_bottom_k: 'Bottom', sf_b_sand: 'Sand', sf_b_rock: 'Rock', sf_b_gravel: 'Gravel', sf_b_mixed: 'Mixed', sf_b_mud: 'Mud',
@@ -902,7 +908,7 @@ const glyph = (name, s, c, sw = 2) => `<svg width="${s}" height="${s}" viewBox="
 // Wind arrow: it points where the wind GOES.
 const arrow = (s, fromDeg, c) => `<svg width="${s}" height="${s}" viewBox="-1.1 -1.1 2.2 2.2" style="flex:none" aria-hidden="true"><g transform="rotate(${(fromDeg + 180) % 360})"><path d="M0 -1 L0.62 0.85 L0 0.42 L-0.62 0.85 Z" fill="${c}"/></g></svg>`;
 const ACTIVITY_GLYPH = { surf: 'planche', kite: 'cerfVolant', boat: 'voilier', shore_fishing: 'seau' };
-const PAGE_GLYPH = { home: 'accueil', details: 'horloge', alerts: 'danger', place: 'lieu', sea: 'vagues', surf: 'planche', plage: 'parapluie', map: 'carte', mountain: 'montagne', normal: 'jauge' };
+const PAGE_GLYPH = { home: 'accueil', details: 'horloge', alerts: 'danger', place: 'lieu', sea: 'vagues', map: 'carte', mountain: 'montagne', normal: 'jauge' };
 
 // The providers named in the credits the data give, in the order of the list: the pages say who the values are from.
 const PROVIDERS = ['Météo-France', 'Vigicrues', 'VigiEau', 'Atmo France', 'MeteoAlarm', 'Open-Meteo', 'Copernicus', 'SLF', 'Avalanche.report', 'EOT20', 'OpenStreetMap', 'USGS', 'EMSC', 'NOAA', 'ECMWF', 'DWD', "Hub'Eau", 'Géorisques', 'Madininair', 'NASA'];
@@ -3878,14 +3884,24 @@ const extremesOf = (B) => (Array.isArray(B?.activities?.tide?.extremes) ? B.acti
 
 // The name, the tide (rising or falling, the next high or low water, the coefficient where there is one) and the water. The star
 // of the beach is in its tab (`pageSea`): beside the water, it cut "Plage de la Côte des Basques" on a phone (2026-11-28).
-function beachHead(c, B, name, H0) {
+// The tide may turn partway through the current forecast hour.
+function marineTrend(next, hour) {
+  if (next) return next.kind === 'high' ? 'rising' : 'falling';
+  const trend = hour?.tide?.trend;
+  return trend === 'rising' || trend === 'falling' ? trend : null;
+}
+function beachTideWords(c, B, H0) {
   const next = extremesOf(B).find((e) => e.time_utc > c.now);
-  const trend = H0?.tide?.trend === 'rising' || H0?.tide?.trend === 'falling' ? H0.tide.trend : next ? (next.kind === 'high' ? 'rising' : 'falling') : null;
+  const trend = marineTrend(next, H0);
   const parts = [];
   if (trend) parts.push(c.t(trend === 'rising' ? 'sea_rising' : 'sea_falling'));
   if (next) parts.push(c.t(next.kind === 'high' ? 'high_at' : 'low_at', { t: c.hm(next.time_utc) }));
   const coefs = (Array.isArray(B?.activities?.tide?.coefficients_estimated) ? B.activities.tide.coefficients_estimated : []).filter((k) => k && num(k.brest_high_water_utc) && num(k.value));
   if (coefs.length) parts.push(c.t('coef', { c: [...coefs].sort((a, b) => Math.abs(a.brest_high_water_utc - c.now) - Math.abs(b.brest_high_water_utc - c.now))[0].value }));
+  return parts;
+}
+function beachHead(c, B, name, H0) {
+  const parts = beachTideWords(c, B, H0);
   const sst = B?.water?.sea_surface_temperature_c;
   const water = num(sst) ? `<div class="beau"><small>${c.t('water')}</small><b>${c.fmt(sst)}°</b></div>` : '';
   return `<div class="bh"><div class="bht"><b>${esc(name)}</b>${parts.length ? `<span>${parts.join(' · ')}</span>` : ''}</div>${water}</div>`;
@@ -3948,7 +3964,7 @@ function beachTiles(c, B, H0, level = 0, pad = 6, toParts = false) {
 // The verdicts of the activities: each verdict with its best slot or why it is not good, and the 24 hours from the one under way,
 // the night dark (the verdicts are for the daylight). `rowH`: the height of a row (the card has a fixed size).
 function beachActivities(c, B, w, rowH) {
-  const P = c.P, acts = (Array.isArray(B?.activities?.activities) ? B.activities.activities : []).filter((a) => a && TEXT.en[`act_${a.id}`]);
+  const P = c.P, acts = (Array.isArray(B?.activities?.activities) ? B.activities.activities : []).filter((a) => a && MAP_ACTS.includes(a.id));
   if (!acts.length) return '';
   const from = hourFrom(c), nameW = Math.round(clamp(w * 0.24, 88, 120)), verdW = Math.round(clamp(w * 0.27, 100, 150));
   const grid = `grid-template-columns:${nameW + 8 + verdW}px minmax(0,1fr)`, pair = `grid-template-columns:${nameW}px ${verdW}px`;
@@ -4076,7 +4092,7 @@ function pageSea(c) {
   // The card has a fixed size: on a phone, the tide, the rows of the activities (two lines need 30 px), the cells of the table,
   // the gaps between the blocks, and last the tabs of the beaches and the tiles (their padding) give back what the page is over
   // (`c.squeeze`, measured by the card). With two beaches, the row of their tabs left a phone's card 10 px over (2026-11-27).
-  const nActs = Array.isArray(B.activities?.activities) ? B.activities.activities.length : 0;
+  const nActs = Array.isArray(B.activities?.activities) ? B.activities.activities.filter(a => MAP_ACTS.includes(a?.id)).length : 0;
   let over = c.wide ? 0 : c.squeeze || 0;
   const tideCut = clamp(over, 0, 24);
   over -= tideCut;
@@ -4178,7 +4194,7 @@ function spotBlock(c) {
   const chosen = c.config.spot && c.config.spot !== 'auto';
   const src = chosen ? c.t('spot_chosen') : c.t('spot_nearest', { km: c.fmt(spot.distance_km, 1) });
   const cols = c.wide ? 2 : 2, fs = c.wide ? 17 : 16;
-  const tiles = act.activities.map((a) => {
+  const tiles = act.activities.filter(a => MAP_ACTS.includes(a?.id)).map((a) => {
     const name = c.t(`act_${a.id}`);
     let word, col, why = '';
     if (!a.available) { word = c.t('cannot_judge'); col = c.P.t3; } else if (!a.verdict) { word = c.t('no_verdict'); col = c.P.t3; } else {
@@ -4945,8 +4961,6 @@ function availablePages(c, wanted) {
     alerts: true,
     place: c.inFrance && c.placeAvailable !== false && placeViews(c.place, c).length > 0,
     sea: !!(d?.tides || (d?.spot && d?.activities)) || beachesOf(c.config).length > 0,
-    surf: !!(d?.spot && d?.activities) || beachesOf(c.config).length > 0,
-    plage: !!(d?.spot && d?.activities) || beachesOf(c.config).length > 0,
     mountain: stationsOf(c.config).length > 0,
     normal: c.normals?.status === 'available',
     map: c.mapAvailable !== false, // not with an integration that does not answer `vigie/card/map`
@@ -4957,7 +4971,7 @@ function availablePages(c, wanted) {
 // Two faces of one beach (ADR 0084 of the API): Surf for the one who rides, Beach for the one who walks. Both read the beach the Sea
 // page reads (`vigie/card/beach`: the forecast, the outlook of 72 hours, the verdicts, the water, the air, the bathing site and the
 // sea floor) and show the state of now, then what comes, sea and weather.
-const BEACH_PAGES = ['sea', 'surf', 'plage'];
+const BEACH_PAGES = ['sea'];
 const BREAK_SHARE = 0.78;   // a wave breaks where the water is about 1.3 times as deep as it is high: a rule of thumb, ours
 const DUNE_FOOT_M = 4;      // the foot of the dune, read at +4 m IGN69 (ours)
 const SAND = { dry: '#e6cf9c', top: '#f4e2b4', wet: '#c9ab6c' };
@@ -4965,17 +4979,17 @@ const bottomWords = { sand: 'sf_b_sand', rock: 'sf_b_rock', gravel: 'sf_b_gravel
 
 // The sea floor under the beach: the profile with the fewest values missing (the middle one on a tie), as a function of the distance
 // from the spot (m, seaward positive) to a height in metres IGN69, `null` where the survey has none (never filled in).
-function seabedOf(B) {
+function seabedOf(B, requested) {
   const S = B?.seabed, ax = S?.profile;
   if (!S || !ax || !Array.isArray(S.profiles) || !num(ax.step_m) || !num(ax.from_m)) return null;
-  const rows = S.profiles.filter((p) => Array.isArray(p) && p.length > 8);
-  if (!rows.length) return null;
   let best = null;
-  rows.forEach((p, i) => {
+  S.profiles.forEach((p, i) => {
+    if (!Array.isArray(p) || p.length <= 8 || (best && best.index === requested)) return;
     const miss = p.filter((v) => !num(v)).length, off = Math.abs(num(ax.offsets_m?.[i]) ? ax.offsets_m[i] : 0);
-    if (!best || miss < best.miss || (miss === best.miss && off < best.off)) best = { p, miss, off };
+    if (miss > p.length / 2) return;
+    if (i === requested || !best || miss < best.miss || (miss === best.miss && off < best.off)) best = { p, miss, off, index: i };
   });
-  if (best.p.filter(num).length < best.p.length / 2) return null;
+  if (!best) return null;
   const p = best.p, last = p.length - 1;
   const Z = (d) => {
     const x = (d - ax.from_m) / ax.step_m;
@@ -4985,7 +4999,7 @@ function seabedOf(B) {
     if (i === last || x === i) return a / 10;
     return num(b) ? (a + (b - a) * (x - i)) / 10 : null;
   };
-  return { Z, from: ax.from_m, to: ax.from_m + ax.step_m * last, derived: S.derived || {}, survey: S.survey, attribution: S.attribution };
+  return { Z, index: best.index, from: ax.from_m, to: ax.from_m + ax.step_m * last, derived: S.derived || {}, survey: S.survey, attribution: S.attribution };
 }
 // Where the water stands on the profile at `level` (m IGN69): the first point seaward of `from` that is under it; `null` when the
 // survey has a gap there or the water is not on the profile.
@@ -5005,7 +5019,8 @@ function duneFoot(Z, from = -100) {
 function breakAt(Z, tide, hs, far = 500) {
   for (let d = far; d >= 0; d -= 1) {
     const z = Z(d);
-    if (z !== null && tide - z <= hs / BREAK_SHARE && tide - z > 0.1) return Math.round(d / 5) * 5;
+    if (z === null || (d === far && tide - z <= hs / BREAK_SHARE)) return null;
+    if (tide - z <= hs / BREAK_SHARE && tide - z > 0.1) return Math.round(d / 5) * 5;
   }
   return null;
 }
@@ -5053,7 +5068,9 @@ function beachFrame(c) {
   const tab = (x, j) => `<button role="tab" aria-selected="${j === i}" class="sch${j === i ? ' on' : ''}" data-beach="${j}">${esc(chipName(x, j))}</button>`;
   const tabs = list.length > 1 || starred ? `<div class="schs" role="tablist">${list.map((x, j) => (j === i && starred ? `<span class="schx">${tab(x, j)}${keepButton(c, x.id, true)}</span>` : tab(x, j))).join('')}</div>` : '';
   if (!ready) return { none: `${tabs}<div class="bh"><div class="bht"><b>${esc(name)}</b></div></div><div class="vide">${c.beachError || B ? c.t('error') : c.t('loading')}</div>` };
-  return { B, name, tabs, spot: B.spot || {}, H0: beachHours(c, B)[0] || null, O0: outlookFrom(c, B)[0] || null, floor: seabedOf(B) };
+  const H0 = beachHours(c, B).find(h => hourOf(h.time_utc) === hourFrom(c));
+  const O0 = outlookFrom(c, B).find(h => hourOf(h.time_utc) === hourFrom(c));
+  return { B, name, tabs, spot: B.spot || {}, H0, O0, floor: seabedOf(B, c.seaTab === 'surf' ? c.seaProfile : undefined) };
 }
 // A tile of the beach (the markup of the Sea page's).
 function beachTile(c, k, v, d, col = c.P.texte, deg = null, tip = '') {
@@ -5126,7 +5143,7 @@ function beachCut(c, w, h, o) {
     const lv = (m, t, above) => `<line x1="0" x2="${w}" y1="${yy(m)}" y2="${yy(m)}" stroke="${P.t3}" stroke-opacity=".6" stroke-dasharray="6 6"/><text x="${w - 10}" y="${r1(Y(m) + (above ? -6 : fs + 3))}" text-anchor="end" font-size="${fs}" fill="${P.texte}" font-weight="600" stroke="var(--vc-carte)" stroke-width="3" paint-order="stroke">${t}</text>`;
     if (num(o.high)) s += lv(o.high, c.t('pl_high_level', { v: c.fmt(o.high, 1) }), true);
     if (num(o.low)) s += lv(o.low, c.t('pl_low_level', { v: c.fmt(o.low, 1) }), false);
-    if (xs !== null) s += `<circle cx="${r1(X(xs))}" cy="${yy(o.tide)}" r="6" fill="${P.orange}" stroke="${P.sur}" stroke-width="2"/><text x="${r1(clamp(X(xs) + 12, 0, w - fs * 10))}" y="${r1(Y(o.tide) - 12)}" font-size="${fs + 1}" font-weight="700" fill="${P.texte}" stroke="var(--vc-carte)" stroke-width="3" paint-order="stroke">${c.t('pl_tide_now', { v: c.fmt(o.tide, 1) })}</text>`;
+    if (xs !== null) s += `<circle cx="${r1(X(xs))}" cy="${yy(o.tide)}" r="6" fill="${P.orange}" stroke="${P.sur}" stroke-width="2"/><text x="${r1(clamp(X(xs) + 12, 0, w - fs * 10))}" y="${r1(Y(o.tide) - 12)}" font-size="${fs + 1}" font-weight="700" fill="${P.texte}" stroke="var(--vc-carte)" stroke-width="3" paint-order="stroke">${c.t(c.future ? 'marine_level' : 'pl_tide_now', { t: c.hm(c.now), v: c.fmt(o.tide, 1) })}</text>`;
     if (num(o.foot) && xs !== null && X(xs) - X(o.foot) > 14) {
       const y = Y(DUNE_FOOT_M + 0.3), a = X(o.foot), b = X(xs);
       s += `<path d="M${r1(a)} ${r1(y - 6)}V${r1(y + 6)}M${r1(b)} ${r1(y - 6)}V${r1(y + 6)}M${r1(a)} ${r1(y)}H${r1(b)}" stroke="${P.texte}" stroke-width="2.2" fill="none"/>`;
@@ -5160,7 +5177,7 @@ function surfFrieze(c, hours, w, h) {
 function beachTideStrip(c, B, hours, w, h) {
   const tides = hours.filter((x) => num(x.tide_m));
   if (tides.length < 6) return '';
-  const P = c.P, t0 = hourFrom(c), t1 = t0 + 24 * 3600, top = 20, bot = h - 32;
+  const P = c.P, t0 = Math.floor((c.anchor ?? c.now) / 3600) * 3600, t1 = t0 + 24 * 3600, top = 20, bot = h - 32;
   const vs = tides.map((x) => x.tide_m), lo = Math.min(...vs), hi = Math.max(...vs), X = (t) => ((t - t0) / (t1 - t0)) * w, Y = (v) => bot - ((v - lo) / Math.max(hi - lo, 0.5)) * (bot - top);
   let s = '';
   hours.filter((x) => x.time_utc >= t0 && x.time_utc < t1 && x.daylight === false).forEach((x) => { s += `<rect x="${r1(X(x.time_utc))}" y="${top}" width="${r1(w / 24 + 0.4)}" height="${bot - top}" fill="${P.t3}" fill-opacity=".14"/>`; });
@@ -5170,17 +5187,189 @@ function beachTideStrip(c, B, hours, w, h) {
       if (b > a) s += `<rect x="${r1(X(a))}" y="${top}" width="${r1(X(b) - X(a))}" height="${bot - top}" fill="${P.orange}" fill-opacity=".28"/>`;
     });
   }
-  const line = tides.filter((x) => x.time_utc <= t1 + 3600).map((x) => ({ x: X(x.time_utc + 1800), y: Y(x.tide_m) }));
+  const line = tides.filter((x) => x.time_utc <= t1 + 3600).map((x) => ({ x: X(x.time_utc), y: Y(x.tide_m) }));
   s += `<path d="${smooth(line)}" fill="none" stroke="${P.pluie}" stroke-width="2.4"/>`;
-  [0, 6, 12, 18, 24].forEach((k) => { s += `<text x="${r1(clamp(X(t0 + k * 3600), 10, w - 12))}" y="${h - 4}" text-anchor="middle" font-size="11" font-weight="700" fill="${P.t3}">${c.hourOnly(t0 + k * 3600)}</text>`; });
+  [0, 6, 12, 18, 24].forEach((k) => { s += `<text x="${r1(clamp(X(t0 + k * 3600), 18, w - 18))}" y="${h - 4}" text-anchor="middle" font-size="11" font-weight="700" fill="${P.t3}">${c.hourOnly(t0 + k * 3600)}</text>`; });
   const tn = tideAtTime(B, c.now);
   s += `<line x1="${r1(X(c.now))}" x2="${r1(X(c.now))}" y1="${top - 2}" y2="${bot + 2}" stroke="${P.accent}" stroke-width="2"/>`;
   if (num(tn)) s += `<circle cx="${r1(X(c.now))}" cy="${r1(Y(tn))}" r="4.5" fill="${P.accent}"/>`;
   extremesOf(B).filter((e) => e.time_utc >= t0 && e.time_utc <= t1 && num(e.height_m)).forEach((e) => {
-    const txt = `${c.t(e.kind === 'high' ? 'high_short' : 'low_short')} ${c.hm(e.time_utc)}`, x = clamp(X(e.time_utc), 28, w - 28);
+    const txt = `${c.t(e.kind === 'high' ? 'high_short' : 'low_short')} ${c.hm(e.time_utc)}`, x = clamp(X(e.time_utc), 35, w - 35);
     s += `<circle cx="${r1(X(e.time_utc))}" cy="${r1(Y(e.height_m))}" r="3.5" fill="${P.texte}"/><text x="${r1(x)}" y="${r1(e.kind === 'high' ? Y(e.height_m) - 8 : Y(e.height_m) + 16)}" text-anchor="middle" font-size="11.5" font-weight="700" fill="${P.texte}">${txt}</text>`;
   });
   return `<svg viewBox="0 0 ${r1(w)} ${h}" width="${r1(w)}" height="${h}" role="img" aria-label="${esc(c.t('tide_24').replace(/&nbsp;/g, ' '))}">${s}</svg>`;
+}
+
+// Old dashboards may still name the two standalone pages. Keep the requested starting view.
+function marineConfig(config) {
+  const page = (p) => p === 'surf' || p === 'plage' ? 'sea' : p;
+  const result = { ...config };
+  if (Array.isArray(config.pages)) result.pages = [...new Set(config.pages.map(page))];
+  if (config.start_page) result.start_page = page(config.start_page);
+  return result;
+}
+
+// One time axis per beach, joining forecasts by UTC, never by position in a list.
+function marineHours(c) {
+  const B = c.beach, byTime = new Map(), start = hourFrom(c);
+  const add = (hours, key) => {
+    for (const h of Array.isArray(hours) ? hours : []) {
+      if (!num(h?.time_utc)) continue;
+      const t = hourOf(h.time_utc);
+      if (t < start || t >= start + 24 * 3600) continue;
+      if (!byTime.has(t)) byTime.set(t, { t });
+      byTime.get(t)[key] = h;
+    }
+  };
+  add(B?.weather?.hourly, 'air');
+  add(B?.forecast?.hours, 'sea');
+  add(B?.outlook, 'out');
+  return [...byTime.values()].sort((a, b) => a.t - b.t);
+}
+
+function marineTable(c, hours, windOnly = false) {
+  if (!hours.length) return '';
+  const speed = (v) => num(v) ? c.fmt(v / (windOnly && c.knots ? 1.852 : 1), 1) : null;
+  const unit = windOnly && c.knots ? c.t('marine_kn') : c.t('kmh');
+  const val = (n, d) => num(n) ? c.fmt(n, d) : null;
+  const rows = [
+    ...(!windOnly ? [
+      [cap(c.t('air_k')), '°C', h => val(h.air?.temp_c, 1)],
+      [c.t('pl_rain_k'), 'mm', h => val(h.air?.precipitation_mm, 1)],
+    ] : [[c.t('marine_dir'), '°', h => val(h.sea?.wind?.from_deg ?? h.out?.wind_deg, 0)]]),
+    [c.t('wind_k'), unit, h => speed(h.sea?.wind?.speed_kmh ?? h.out?.wind_kmh)],
+    [cap(c.t('gusts')), unit, h => speed(h.sea?.wind?.gust_kmh ?? h.out?.gust_kmh)],
+    [c.t('waves'), 'm', h => val(h.sea?.waves?.height_m ?? h.out?.waves_m, 2)],
+    [c.t('tide'), 'm', h => val(h.sea?.tide?.height_m ?? h.out?.tide_m, 2)],
+  ].filter(([, , read]) => hours.some(h => read(h) !== null));
+  if (!rows.length) return '';
+  const n = Math.min(hours.length, Math.max(3, Math.floor((c.W - 100) / 54)));
+  const start = clamp(c.seaIndex - Math.floor(n / 2), 0, Math.max(0, hours.length - n));
+  const shown = hours.slice(start, start + n);
+  const col = (h, i) => {
+    const picked = i + start === c.seaIndex, code = h.air?.weather_code;
+    const weather = !windOnly && num(code) ? icon(c.P, atNight(wmoKind(code), h.air.is_day), 24) : '';
+    return `<button type="button" data-marine-hour="${i + start}" aria-pressed="${picked}" aria-label="${c.dayName(c.dayKey(h.t))} ${c.hourOnly(h.t)}"><b>${c.hourOnly(h.t)}</b>${windOnly ? '' : `<span class="mc-sky">${weather}</span>`}${rows.map(([, , read]) => `<span>${read(h) ?? '\u2013'}</span>`).join('')}</button>`;
+  };
+  return `<div class="mc-hours" style="grid-template-columns:max-content repeat(${shown.length},minmax(0,1fr))"><div><b>${c.t('marine_time')}</b>${windOnly ? '' : '<span class="mc-sky"></span>'}${rows.map(([k, u]) => `<span>${k} <small>${u}</small></span>`).join('')}</div>${shown.map(col).join('')}</div>`;
+}
+
+// Original vector scenery. The sky follows the weather code and daylight of the selected hour.
+function seaPanorama(c, F, air, state, sub) {
+  const id = uid(), code = air.weather_code, night = air.is_day === false || F.H0?.daylight === false;
+  const wet = air.precipitation_mm > 0, clear = num(code) && code <= 1;
+  const sky = night ? ['#122d54', '#90769a'] : clear ? ['#267fc2', '#ffdda3'] : ['#50738e', '#bed3d9'];
+  const label = num(code) ? WMO[c.lang]?.[code] : null;
+  const headline = [label && esc(label), num(air.temp_c) ? `${c.fmt(air.temp_c, 1)}°` : ''].filter(Boolean).join(' · ');
+  const waves = F.H0?.waves || { height_m: F.O0?.waves_m }, wind = F.H0?.wind || { gust_kmh: F.O0?.gust_kmh };
+  const details = [num(air.feels_like_c) && c.t('feels', { t: c.fmt(air.feels_like_c) }), num(air.precipitation_mm) && `${c.fmt(air.precipitation_mm, 1)} mm/h`].filter(Boolean);
+  const sea = [state && c.t('pl_sea', { w: c.t(`sea_${state}`) }), num(waves?.height_m) && `${c.fmt(waves.height_m, 2)} m`, num(waves?.period_s) && `${c.fmt(waves.period_s, 1)} s`].filter(Boolean);
+  const gust = num(wind?.gust_kmh) ? c.t('mp_wind_gusts', { s: `${c.fmt(wind.gust_kmh)} ${c.t('kmh')}` }) : '';
+  const draw = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('');
+  return `<div class="mc-scene"><svg aria-hidden="true" viewBox="0 0 720 180" preserveAspectRatio="xMaxYMid slice">
+    <defs><linearGradient id="${id}" x2="0" y2="1"><stop stop-color="${sky[0]}"/><stop offset="1" stop-color="${sky[1]}"/></linearGradient>
+    <linearGradient id="${id}w" x2="0" y2="1"><stop stop-color="#155581"/><stop offset="1" stop-color="#40b7b2"/></linearGradient></defs>
+    <path fill="url(#${id})" d="M0 0H720V106H0Z"/>
+    ${clear && !wet && !night && (air.is_day === true || F.H0?.daylight === true) ? '<circle cx="595" cy="50" r="36" fill="#ffecad" opacity=".3"/><circle cx="595" cy="50" r="21" fill="#fff6ce"/>' : ''}
+    ${draw(6, i => `<path transform="translate(${i * 157 - 95} ${18 + i * 41 % 54})" fill="#e1edf8" opacity="${clear ? .14 : .45}" d="M0 0q28 -8 48 -7q38 -32 70 -6q20 -5 39 5l54 8Z"/>`)}
+    <path d="M350 102L447 95L479 97L543 88L585 92L660 75H720V115H0Z" fill="#41647b"/><path d="M0 102H720V180H0Z" fill="url(#${id}w)"/>
+    ${draw(68, i => `<path d="M${i * 73 % 710} ${104 + i * 43 % 70}h${10 + i % 39}" stroke="#ddffff" opacity=".38"/>`)}
+    ${draw(4, i => `<path transform="translate(${i * 33} ${108 + i * 13})" d="M100 8Q210 8 243 1T318 1Q340 4 388 4L485 6Q390 7 305 5T100 8" fill="#e5ffff" opacity=".8"/>`)}
+    <path fill="#e9c585" stroke="#f5f4dd" stroke-width="4" d="M730 103Q578 107 551 119T489 136Q384 147 310 184H730Z"/>
+    <path fill="#b88750" d="M455 180Q490 150 571 144T720 116V180Z"/><path fill="#775835" d="M489 180Q555 151 612 147T720 132V180Z"/>
+    ${draw(70, i => `<path d="M${515 + i * 71 % 210} ${r1(182 - (i * 71 % 210) * .23 + i % 15)}l${i * 5 % 17 - 10} ${-4 - i * 29 % 27}" stroke="${i % 3 ? '#a89755' : '#f3d48c'}" stroke-width="2"/>`)}
+    ${wet ? draw(65, i => `<path d="M${i * 121 % 718} ${i * 23 % 120}l-6 11" stroke="#cee5ef" opacity=".5"/>`) : ''}
+    ${night ? '<path fill="#051d44" opacity=".48" d="M0 0H720V180H0Z"/>' : ''}</svg>
+    <div>${headline ? `<b>${headline}</b>` : ''}${[details.join(' · '), sea.join(' · '), [sub, gust].filter(Boolean).join(' · ')].filter(Boolean).map(s => `<span>${s}</span>`).join('')}</div></div>`;
+}
+
+function marineWind(c) {
+  const F = beachFrame(c);
+  if (F.none) return F.none;
+  const { B, H0, O0 } = F, wind = H0?.wind, facing = F.spot.facing_deg;
+  const bearing = wind?.from_deg ?? O0?.wind_deg, swell = H0?.swell?.from_deg ?? O0?.swell_deg;
+  const mean = wind?.speed_kmh ?? O0?.wind_kmh, gust = wind?.gust_kmh ?? O0?.gust_kmh;
+  const unit = c.knots ? c.t('marine_kn') : c.t('kmh'), factor = c.knots ? 1.852 : 1;
+  const speed = v => `${c.fmt(v / factor, 1)}&nbsp;${unit}`;
+  const tiles = [
+    num(mean) && beachTile(c, c.t('wind_k'), speed(mean), relWord(c, wind?.relative ?? O0?.wind_rel), c.P.vent),
+    num(gust) && beachTile(c, cap(c.t('gusts')), speed(gust), '', c.P.orange),
+    num(mean) && num(gust) && beachTile(c, c.t('marine_diff'), speed(gust - mean), ''),
+    num(H0?.wind_wave_height_m) && beachTile(c, c.t('part_wind'), `${c.fmt(H0.wind_wave_height_m, 2)} m`, ''),
+  ].filter(Boolean);
+  const arrows = [[bearing, 'sf_key_wind', c.P.vent], [swell, 'sf_key_swell', c.P.pluie], [facing, 'sf_faces', c.P.texte]]
+    .filter(([a]) => num(a)).map(([a, key, color]) => `<li><i style="background:${color}"></i>${c.t(key, { d: compassOf(c, a), deg: c.fmt(a) })}${key === 'sf_faces' ? '' : ` · ${c.fmt(a)}°`}</li>`).join('');
+  const rose = `<div class="sfr">${num(facing) ? seaRose(c, facing, swell, bearing, c.wide ? 160 : 116) : ''}<ul class="sfk">${arrows}</ul></div>`;
+  const w = c.W, x = t => 12 + (w - 24) * (t - c.hours[0].t) / Math.max(3600, c.hours[c.hours.length - 1].t - c.hours[0].t);
+  const series = [
+    [c.P.vent, c.hours.map(h => h.sea?.wind?.speed_kmh ?? h.out?.wind_kmh)],
+    [c.P.orange, c.hours.map(h => h.sea?.wind?.gust_kmh ?? h.out?.gust_kmh)],
+  ];
+  const max = Math.max(1, ...series.flatMap(([, values]) => values.filter(num)));
+  const y = v => 93 - 80 * v / max;
+  let chart = '';
+  if (c.hours.length > 1 && series.some(([, a]) => a.some(num))) {
+    for (const [color, values] of series) {
+      values.forEach((v, i) => {
+        if (!num(v)) return;
+        const t = c.hours[i].t;
+        if (num(values[i - 1]) && t - c.hours[i - 1].t === 3600) chart += `<path stroke="${color}" stroke-width="2.5" d="M${r1(x(t - 3600))} ${r1(y(values[i - 1]))}L${r1(x(t))} ${r1(y(v))}"/>`;
+        chart += `<circle cx="${r1(x(t))}" cy="${r1(y(v))}" r="${i === c.seaIndex ? 5 : 1.8}" fill="${color}"/>`;
+      });
+    }
+    const at = r1(x(c.hours[c.seaIndex].t));
+    chart += `<path stroke="${c.P.t2}" stroke-dasharray="3 3" d="M${at} 3V96"/>`;
+    const step = Math.ceil(c.hours.length / (w < 430 ? 5 : 8));
+    c.hours.forEach(({ t }, i) => { if (!(i % step)) chart += `<text x="${clamp(x(t), 18, w - 18)}" y="112" text-anchor="middle" fill="${c.P.t2}" font-size="11">${c.hourOnly(t)}</text>`; });
+    chart = `<svg role="img" aria-label="${c.t('wind_k')} / ${c.t('gusts')} (${unit})" width="100%" viewBox="0 0 ${w} 118">${chart}</svg>`;
+  }
+  const units = ['marine_kn', 'kmh'].map((k, i) => `<button data-marine-unit="${i}" aria-pressed="${c.knots === !i}">${c.t(k)}</button>`).join('');
+  return `<div class="pile mc-wind"><div class="mc-row"><b>${esc(F.name)}</b><div class="mc-switch">${units}</div></div>
+    ${tiles.length ? `<div class="mc-summary">${tiles.join('')}</div>` : `<div class="note">${c.t('marine_no_wind')}</div>`}
+    ${rose}${chart}${marineTable(c, c.hours, true)}${beachActivities(c, B, w, 46)}</div>${foot(c, providers(B.forecast?.attribution, B.activities?.attribution))}`;
+}
+
+function marineView(c, index) {
+  const row = c.hours[index], future = row && row.t > hourFrom(c);
+  const at = future ? row.t : c.now;
+  const selection = { ...c, seaIndex: index, now: at, future, anchor: c.now };
+  const time = future ? `${c.dayName(c.dayKey(at))} ${c.hm(at)}` : c.hm(c.now);
+  const body = c.seaTab === 'surf' ? pageSurf(selection) : c.seaTab === 'wind' ? marineWind(selection) : pagePlage(selection);
+  return { time, body };
+}
+
+function pageMarine(c) {
+  if (!c.beach?.forecast && !c.beach?.activities) return pageSea(c);
+  if (!c.beach.outlook && !c.beach.weather && !c.beach.seabed) return pageSea(c);
+  const F = beachFrame(c);
+  if (F.none) return pageSea(c);
+  // A beach kept far from home can be in another time zone.
+  const offset = c.beach.weather?.utc_offset_s;
+  if (num(offset) && offset !== c.offset) {
+    const local = makeContext(c.lang, c.dark, c.width, { point: { utc_offset_s: offset } }, c.config);
+    for (const key of ['offset', 'local', 'hm', 'hourOnly', 'dayKey']) c[key] = local[key];
+  }
+  c.hours = marineHours(c);
+  if (!c.seaTab) c.seaTab = 'plage';
+  const index = Math.max(0, c.hours.findIndex(h => h.t === c.seaTime));
+  const { time, body } = marineView(c, index);
+  const tabs = [['plage', 'page_plage'], ['surf', 'page_surf'], ['wind', 'wind_k']].map(([tab, k]) =>
+    `<button data-marine-tab="${tab}" aria-pressed="${tab === c.seaTab}">${c.t(k)}</button>`).join('');
+  const range = c.hours.length > 1 ? `<div class="mc-time"><output>${time}</output><input type="range" min="0" max="${c.hours.length - 1}" step="1" value="${index}" data-marine-range aria-label="${c.t('marine_time')}" aria-valuetext="${time.replace(/&nbsp;/g, ' ')}"><button data-marine-hour="0">${c.t('mp_now')}</button></div>` : '';
+  return `<div class="mc"><div class="mc-head">${F.tabs}<div class="mc-switch">${tabs}</div></div>${range}<div class="mc-body">${body}</div></div>`;
+}
+
+function marineProfiles(c, floor) {
+  const B = c.beach, S = B?.seabed;
+  if (!floor || !Array.isArray(S?.profiles)) return '';
+  const options = S.profiles.map((row, i) => {
+    if (!Array.isArray(row) || row.length <= 8 || row.filter(num).length < row.length / 2) return '';
+    const p = row.map((z, j) => num(z) ? `${num(row[j - 1]) ? 'L' : 'M'}${j} ${clamp(17 - z / 5, 1, 33)}` : '').join('');
+    const offset = S.profile.offsets_m?.[i];
+    const label = num(offset) ? `${offset > 0 ? '+' : ''}${offset} m` : String(i + 1);
+    return `<button data-marine-profile="${i}" aria-pressed="${floor.index === i}"><svg viewBox="0 0 ${row.length} 34" preserveAspectRatio="none" aria-hidden="true"><path d="${p}" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>${label}</button>`;
+  }).filter(Boolean);
+  return options.length > 1 ? `<div class="bloc">${section(c.t('marine_profile'), c.t('sf_survey_d'))}<div class="mc-profiles">${options.join('')}</div></div>` : '';
 }
 
 // ---- the Surf page
@@ -5208,7 +5397,8 @@ function pageSurf(c) {
   if (num(sw.height_m)) tiles.push(beachTile(c, c.t('swell_k'), `${c.fmt(sw.height_m, 1)}&nbsp;m${num(sw.period_s) ? ` · ${c.fmt(sw.period_s)}&nbsp;s` : ''}`, [compassOf(c, sw.from_deg), num(H0?.swell_power_kw_m) ? `${c.fmt(H0.swell_power_kw_m)}&nbsp;kW/m` : ''].filter(Boolean).join(' · '), P.texte, sw.from_deg));
   if (num(wd.speed_kmh)) tiles.push(beachTile(c, c.t('wind_k'), `${c.fmt(wd.speed_kmh)}&nbsp;${c.t('kmh')}`, [num(wd.gust_kmh) ? `${c.t('gusts')} ${c.fmt(wd.gust_kmh)}` : '', relWord(c, rel)].filter(Boolean).join(' · '), P.vent, wd.from_deg));
   const tn = tideAtTime(B, c.now), nx = extremesOf(B).find((e) => e.time_utc > c.now);
-  if (num(tn)) tiles.push(beachTile(c, c.t('tide'), `${tn > 0 ? '+' : ''}${c.fmt(tn, 1)}&nbsp;m`, [H0?.tide?.trend === 'rising' ? c.t('sf_rising') : H0?.tide?.trend === 'falling' ? c.t('sf_falling') : '', nx ? c.t(nx.kind === 'high' ? 'high_at' : 'low_at', { t: c.hm(nx.time_utc) }) : ''].filter(Boolean).join(' · ')));
+  const trend = marineTrend(nx, H0);
+  if (num(tn)) tiles.push(beachTile(c, c.t('tide'), `${tn > 0 ? '+' : ''}${c.fmt(tn, 1)}&nbsp;m`, [trend === 'rising' ? c.t('sf_rising') : trend === 'falling' ? c.t('sf_falling') : '', nx ? c.t(nx.kind === 'high' ? 'high_at' : 'low_at', { t: c.hm(nx.time_utc) }) : ''].filter(Boolean).join(' · ')));
   if (F.spot.bottom && bottomWords[F.spot.bottom]) tiles.push(beachTile(c, c.t('sf_bottom_k'), c.t(bottomWords[F.spot.bottom]), floor ? c.t('sf_survey_d') : ''));
   const tilesHtml = tiles.length ? `<div class="bts" style="grid-template-columns:repeat(${wide || tiles.length < 3 ? Math.min(tiles.length, 2) : 2},minmax(0,1fr))">${tiles.join('')}</div>` : '';
   // the sea floor in section, and what the profile says
@@ -5233,8 +5423,9 @@ function pageSurf(c) {
   const days = surfDays(c, hours);
   const credit = foot(c, providers(B.forecast?.attribution, B.activities?.attribution, floor?.attribution));
   const note = `<div class="note">${c.t('sf_note')}</div>`;
-  if (wide) return `<div class="pile" style="gap:12px">${F.tabs}${head}<div class="duo" style="grid-template-columns:${half}px ${half}px;align-items:start;gap:28px"><div class="pile" style="gap:12px">${round}${chips}${tilesHtml}${days}</div><div class="pile" style="gap:12px">${cut}${ind}${frieze}</div></div>${note}</div>${credit}`;
-  return `<div class="pile" style="gap:10px">${F.tabs}${head}${round}${chips}${tilesHtml}${cut}${ind}${frieze}${days}${note}</div>${credit}`;
+  const profiles = marineProfiles(c, floor), parts = beachParts(c, B, H0, W);
+  if (wide) return `<div class="pile" style="gap:12px">${head}<div class="duo" style="grid-template-columns:${half}px ${half}px;align-items:start;gap:28px"><div class="pile" style="gap:12px">${round}${chips}${tilesHtml}${parts}${days}</div><div class="pile" style="gap:12px">${profiles}${cut}${ind}${frieze}</div></div>${note}</div>${credit}`;
+  return `<div class="pile" style="gap:10px">${head}${round}${chips}${tilesHtml}${profiles}${cut}${parts}${ind}${frieze}${days}${note}</div>${credit}`;
 }
 // The days to come in three lines each: the swell at its highest, the wind, the best hour of the daylight.
 function surfDays(c, hours) {
@@ -5258,18 +5449,15 @@ function surfDays(c, hours) {
 function pagePlage(c) {
   const F = beachFrame(c);
   if (F.none) return F.none;
-  const P = c.P, { B, H0, O0, floor } = F, wide = c.wide, half = Math.floor((c.W - 28) / 2), W = wide ? half : c.W, X = B.weather || {}, cur = X.current || {};
-  const waves = H0?.waves?.height_m ?? B.water?.wave_height_m, state = num(waves) ? seaState(waves) : null, rel = H0?.wind?.relative ?? O0?.wind_rel;
-  const sst = B.water?.sea_surface_temperature_c, windKmh = H0?.wind?.speed_kmh ?? cur.wind_kmh;
-  const nowH = (Array.isArray(X.hourly) ? X.hourly : []).filter((h) => h && num(h.time_utc) && hourOf(h.time_utc) >= hourFrom(c)).sort((a, b) => a.time_utc - b.time_utc);
+  const P = c.P, { B, H0, O0, floor } = F, wide = c.wide, half = Math.floor((c.W - 28) / 2), W = wide ? half : c.W, X = B.weather || {}, hour = X.hourly?.find?.(h => num(h?.time_utc) && hourOf(h.time_utc) === hourFrom(c)) || {};
+  const cur = c.future ? hour : { ...hour, ...X.current };
+  const waves = H0?.waves?.height_m ?? O0?.waves_m ?? (c.future ? null : B.water?.wave_height_m), state = num(waves) ? seaState(waves) : null, rel = H0?.wind?.relative ?? O0?.wind_rel;
+  const sst = B.water?.sea_surface_temperature_c, windKmh = H0?.wind?.speed_kmh ?? O0?.wind_kmh ?? cur.wind_kmh;
   // the head: the name and the water
-  const water = num(sst) ? `<div class="beau"><small>${c.t('water')}</small><b>${c.fmt(sst)}°</b></div>` : '';
+  const water = num(sst) ? `<div class="beau"><small>${c.t(c.future ? 'marine_water' : 'water')}</small><b>${c.fmt(sst)}°</b></div>` : '';
   const head = `<div class="bh"><div class="bht"><b>${esc(F.name)}</b><span>${c.local(c.now) ? `${cap(new Intl.DateTimeFormat(c.lang, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(c.local(c.now)))} · ${c.hm(c.now)}` : ''}</span></div>${water}</div>`;
-  // the sea in a sentence, then the air of now
-  const sea = state ? `<div class="plb">${c.t('pl_sea', { w: c.t(`sea_${state}`) })}</div>` : '';
   const sub = [num(windKmh) ? c.t(relWord(c, rel) ? 'pl_wind_sub' : 'pl_wind_sub0', { w: relWord(c, rel), v: c.fmt(windKmh) }) : ''].filter(Boolean).join(' · ');
-  const kind = num(cur.weather_code) ? atNight(wmoKind(cur.weather_code), nowH[0]?.is_day) : null, label = num(cur.weather_code) ? WMO[c.lang]?.[cur.weather_code] : null;
-  const air = num(cur.temp_c) ? `<div class="pla">${icon(P, kind, 46)}<span class="temp" style="font-size:44px;color:${tempColour(P, cur.temp_c)}">${c.fmt(cur.temp_c)}°</span><div class="plt">${label ? `<b>${esc(label)}</b>` : ''}${num(cur.feels_like_c) ? `<span>${c.t('feels', { t: c.fmt(cur.feels_like_c) })}</span>` : ''}</div></div>` : '';
+  const panorama = seaPanorama(c, F, cur, state, sub);
   // the sand
   let sand = '', cut = '';
   const tn = tideAtTime(B, c.now);
@@ -5277,10 +5465,10 @@ function pagePlage(c) {
     const foot = duneFoot(floor.Z), width = (lvl) => { const w = waterlineAt(floor.Z, lvl, Math.max(foot ?? -60, -60), 500); return foot !== null && w !== null ? Math.max(0, w - foot) : null; };
     const ex = extremesOf(B).filter((e) => num(e.height_m)), nextHigh = ex.find((e) => e.kind === 'high' && e.time_utc > c.now - 3600), nextLow = ex.find((e) => e.kind === 'low' && e.time_utc > c.now - 3600);
     const stat = (v, t, at) => `<div class="stat"><b>${v === null ? '\u2013' : `${Math.round(v)}&nbsp;m`}</b><span>${t}${at ? `<br>${at}` : ''}</span></div>`;
-    sand = `<div class="stats">${stat(width(tn), c.t('pl_sand_now'), '')}${nextHigh ? stat(width(nextHigh.height_m), c.t('pl_sand_high'), c.hm(nextHigh.time_utc)) : ''}${nextLow ? stat(width(nextLow.height_m), c.t('pl_sand_low'), c.hm(nextLow.time_utc)) : ''}</div>`;
+    sand = `<div class="stats">${stat(width(tn), c.t(c.future ? 'marine_sand' : 'pl_sand_now'), '')}${nextHigh ? stat(width(nextHigh.height_m), c.t('pl_sand_high'), c.hm(nextHigh.time_utc)) : ''}${nextLow ? stat(width(nextLow.height_m), c.t('pl_sand_low'), c.hm(nextLow.time_utc)) : ''}</div>`;
     cut = `<div class="bloc">${beachCut(c, W, wide ? 230 : 190, { mode: 'plage', Z: floor.Z, tide: tn, hs: 0, d0: -90, d1: 260, top: 8, bottom: -8, label: c.t('pl_cut_label'), aria: c.t('pl_cut_label'), foot, high: nextHigh?.height_m, low: nextLow?.height_m })}<div class="note" style="margin-top:4px">${c.t('pl_cut_note')}</div></div>`;
   }
-  // the tiles: the baines, the lifeguards, the water, the sun, the UV, the rain, the fishing
+  // the tiles: the baines, the lifeguards, the water, the sun, the UV, the rain
   const tiles = [];
   if (onBaineCoast(F.spot)) {
     const w = baineWindow(extremesOf(B), c.now);
@@ -5293,37 +5481,25 @@ function pagePlage(c) {
   const sunToday = sunDays.find((d) => d.sunrise_utc <= c.now && c.now < d.sunset_utc), sunNext = sunDays.find((d) => d.sunrise_utc > c.now);
   if (sunToday) tiles.push(beachTile(c, c.t('sunset_k'), c.hm(sunToday.sunset_utc), sunNext ? c.t('sunrise_d', { t: c.hm(sunNext.sunrise_utc) }) : '', P.icon.soleil));
   else if (sunNext) tiles.push(beachTile(c, c.t('sunrise_k'), c.hm(sunNext.sunrise_utc), c.t('sunset_d', { t: c.hm(sunNext.sunset_utc) }), P.icon.soleil));
-  const uv = nowH[0]?.uv_index ?? cur.uv_index;
+  const uv = hour.uv_index ?? cur.uv_index;
   if (num(uv)) { const n = notch(UV_FROM, uv); tiles.push(beachTile(c, 'UV', c.fmt(uv, 1), c.t('uv_words')[n], P[UV_TONE[n]])); }
-  const mm = nowH[0]?.precipitation_mm;
+  const mm = hour.precipitation_mm;
   if (num(mm)) tiles.push(beachTile(c, c.t('pl_rain_k'), mm >= 0.1 ? `${c.fmt(mm, 1)}&nbsp;mm` : c.t('pl_dry'), c.t('pl_this_hour'), mm >= 0.1 ? P.pluie : P.texte));
-  const fishing = (Array.isArray(B.activities?.activities) ? B.activities.activities : []).find((a) => a && a.id === 'shore_fishing' && a.available !== false);
-  if (fishing?.best_slot && num(fishing.best_slot.start_utc) && num(fishing.best_slot.end_utc)) tiles.push(beachTile(c, c.t('act_shore_fishing'), `${c.hm(fishing.best_slot.start_utc)}\u2013${c.hm(fishing.best_slot.end_utc)}`, c.t('pl_fish_d')));
   const nx = extremesOf(B).find((e) => e.time_utc > c.now);
   if (!sand && num(tn)) tiles.unshift(beachTile(c, c.t('tide'), `${tn > 0 ? '+' : ''}${c.fmt(tn, 1)}&nbsp;m`, nx ? c.t(nx.kind === 'high' ? 'high_at' : 'low_at', { t: c.hm(nx.time_utc) }) : ''));
   const tilesHtml = tiles.length ? `<div class="bts">${tiles.join('')}</div>` : '';
   // what comes: the tide of the day, the hours of the weather, the days of the weather and the sea
-  const hoursOut = outlookFrom(c, B), tideStrip = beachTideStrip(c, B, hoursOut, W, wide ? 110 : 92);
+  const hoursOut = outlookFrom({ now: c.anchor ?? c.now }, B), tideStrip = beachTideStrip(c, B, hoursOut, W, wide ? 110 : 92);
   const tideBlk = tideStrip ? `<div class="bloc">${section(c.t('tide_24'), onBaineCoast(F.spot) ? c.t('pl_baines_key') : '')}${tideStrip}</div>` : '';
-  const hrs = plageHours(c, nowH, W), dys = plageDays(c, X, hoursOut, W);
-  const credit = foot(c, providers(B.forecast?.attribution, B.activities?.attribution, X.weather_attribution, floor?.attribution), '');
+  const hrs = marineTable(c, c.hours || marineHours(c)), dys = plageDays({ ...c, now: c.anchor ?? c.now }, X, hoursOut, W);
+  const tideInfo = beachTideWords(c, B, H0).join(' · ');
+  const credit = foot(c, providers(B.forecast?.attribution, B.activities?.attribution, X.weather_attribution, B.water?.attribution, B.bathing?.attribution, floor?.attribution), '');
   const note = `<div class="note">${c.t('pl_note')}</div>`;
-  if (wide) return `<div class="pile" style="gap:12px">${F.tabs}${head}<div class="duo" style="grid-template-columns:${half}px ${half}px;align-items:start;gap:28px"><div class="pile" style="gap:12px">${sea}${sub ? `<div class="t2" style="font-size:14px;margin-top:-6px">${sub}</div>` : ''}${air}${sand}${tilesHtml}</div><div class="pile" style="gap:12px">${cut}${tideBlk}${hrs}${dys}</div></div>${note}</div>${credit}`;
-  return `<div class="pile" style="gap:10px">${F.tabs}${head}${sea}${sub ? `<div class="t2" style="font-size:14px;margin-top:-6px">${sub}</div>` : ''}${air}${sand}${cut}${tilesHtml}${tideBlk}${hrs}${dys}${note}</div>${credit}`;
-}
-// The next 24 hours of the weather at the beach, one column every three hours (two on a narrow card): the hour, the sky, the
-// temperature, the rain and the wind.
-function plageHours(c, hours, w) {
-  const P = c.P, step = w < 340 ? 4 : 3, n = Math.max(4, Math.min(8, Math.floor(w / 46)));
-  const list = hours.filter((h, i) => i % step === 0).slice(0, n);
-  if (list.length < 3) return '';
-  const col = (h) => {
-    const kind = atNight(wmoKind(h.weather_code), h.is_day), rain = num(h.precipitation_mm) && h.precipitation_mm >= 0.1;
-    return `<span class="plh"><b>${c.hourOnly(h.time_utc)}</b>${icon(P, kind, 26)}<span class="pltmp" style="color:${num(h.temp_c) ? tempColour(P, h.temp_c) : P.t3}">${num(h.temp_c) ? `${c.fmt(h.temp_c)}°` : '\u2013'}</span>` +
-      `<span style="color:${rain ? P.pluie : P.t3}">${rain ? `${c.fmt(h.precipitation_mm, 1)}&nbsp;mm` : num(h.precipitation_probability_pct) && h.precipitation_probability_pct >= 20 ? `${c.fmt(h.precipitation_probability_pct)}&nbsp;%` : '&nbsp;'}</span>` +
-      `<span class="t3">${num(h.wind_kmh) ? c.fmt(h.wind_kmh) : '&nbsp;'}</span></span>`;
-  };
-  return `<div class="bloc">${section(c.t('pl_hours_k'), c.t('pl_hours_d'))}<div class="plhs" style="grid-template-columns:repeat(${list.length},minmax(0,1fr))">${list.map(col).join('')}</div></div>`;
+  const summary = head + panorama + hrs + (tideInfo ? `<div class="mc-tide">${tideInfo}</div>` : '');
+  const left = sand + cut, right = tilesHtml + dys;
+  const below = wide ? `<div class="duo" style="grid-template-columns:${half}px ${half}px;align-items:start;gap:28px"><div class="pile" style="gap:12px">${left}</div><div class="pile" style="gap:12px">${right}</div></div>` : left + right;
+  const extra = `<details class="mc-extra"><summary>${c.t('marine_more')}</summary><div class="pile" style="gap:10px">${below}${note}${credit}</div></details>`;
+  return `<div class="pile mc-plage">${summary}${tideBlk}${extra}</div>`;
 }
 // The days to come: the sky, the temperatures, the rain, the wind; for the three first the sea (the swell at its highest, from the outlook).
 function plageDays(c, X, hours, w) {
@@ -5341,7 +5517,7 @@ function plageDays(c, X, hours, w) {
   };
   return `<div class="bloc">${section(c.t('pl_days_k'), c.t('pl_days_d'))}<div class="plds" style="grid-template-columns:repeat(${days.length},minmax(0,1fr))">${days.map(col).join('')}</div></div>`;
 }
-const PAGE_RENDER = { home: pageHome, details: pageDetails, alerts: pageAlerts, place: pagePlace, sea: pageSea, surf: pageSurf, plage: pagePlage, map: pageMap, mountain: pageMountain, normal: pageNormal };
+const PAGE_RENDER = { home: pageHome, details: pageDetails, alerts: pageAlerts, place: pagePlace, sea: pageMarine, map: pageMap, mountain: pageMountain, normal: pageNormal };
 
 // ------------------------------------------------------------------------------------------------------------------- style
 // The home and Details pages (`.pile`) set their own line height: Home Assistant gives its text 1.6, which made their blocks
@@ -5666,8 +5842,57 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .sfjs,.plhs,.plds{display:grid;gap:6px}
 .sfj{display:flex;flex-direction:column;gap:2px;border:1.5px solid var(--vc-filet);border-radius:12px;padding:6px 8px;min-width:0;font-size:12.5px}
 .sfj b{font-size:14px}.sfj span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.plb{font-size:26px;font-weight:700;line-height:1.1}
-.pla{display:flex;align-items:center;gap:12px}.plt{display:flex;flex-direction:column;gap:2px;font-size:14px;color:var(--vc-t2);min-width:0}.plt b{color:var(--vc-texte);font-size:16px}
+.mc{container-type:inline-size}
+.mc-head,.mc-row,.mc-time{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.mc-head{margin-bottom:8px}.mc-head .schs{gap:5px}
+.mc-head .sch{font-size:13px;padding:6px 9px;white-space:normal;overflow-wrap:anywhere}
+.mc-head .schx{min-width:0}
+.mc-switch{display:flex;gap:3px;padding:3px;border-radius:12px;background:var(--vc-piste);min-width:0}
+.mc-switch button,.mc-time button,.mc-profiles button{padding:7px 12px;border-radius:9px;font-size:14px;font-weight:650;color:var(--vc-t2);text-align:center;flex:1}
+.mc-switch button[aria-pressed=true],.mc-profiles button[aria-pressed=true]{background:var(--vc-texte);color:var(--vc-sur)}
+.mc-time{position:sticky;top:0;z-index:3;background:var(--vc-carte);padding:3px 0;margin:4px 0 7px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;font-size:13px}
+.mc-time input{width:100%;margin:0;height:32px;accent-color:var(--vc-accent);touch-action:pan-y;cursor:pointer}
+.mc-time output{font-weight:750;color:var(--vc-texte);min-width:79px}
+.mc-time button{padding:6px;font-size:12px;border:1px solid var(--vc-filet)}
+.mc-plage{gap:7px}
+.mc-tide{font-size:13px;font-weight:600;line-height:1.3;color:var(--vc-t2)}
+.mc-extra summary{padding:10px 8px;cursor:pointer;border-block:1px solid var(--vc-filet);font-size:14px;font-weight:650;color:var(--vc-t2)}
+.mc-extra[open] summary{margin-bottom:10px}
+.mc-extra .pied{margin-top:0}
+.mc-scene{position:relative;overflow:hidden;border-radius:14px;color:#fff;isolation:isolate;display:flex;align-items:center;min-height:145px;background:#1a566c}
+.mc-scene svg,.mc-scene:before{position:absolute;inset:0;width:100%;height:100%;z-index:-2}
+.mc-scene:before{content:"";z-index:-1;background:linear-gradient(90deg,#06203bf2,#06203b99 50%,transparent 86%)}
+.mc-scene>div{padding:16px;display:grid;gap:5px;font-size:14px;font-weight:550;max-width:76%}
+.mc-scene b{font-size:clamp(22px,4cqw,30px);letter-spacing:-.6px}
+.mc-hours{display:grid;gap:2px;line-height:1.25;font-variant-numeric:tabular-nums}
+.mc-hours>*{font-size:13px;display:grid;align-items:center;grid-auto-rows:23px;padding:5px 0}
+.mc-hours small{font-size:11px;color:var(--vc-t3)}
+.mc-hours>div{color:var(--vc-t2);padding-right:7px}
+.mc-hours button{text-align:center;border-radius:10px;background:var(--vc-piste)}
+.mc-hours button:hover{box-shadow:inset 0 0 0 1px var(--vc-accent)}
+.mc-hours button[aria-pressed=true]{color:var(--vc-sur);background:var(--vc-texte);font-weight:700}
+.mc-hours .mc-sky{display:grid;place-items:center}
+.mc-wind{gap:12px}.mc-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:7px}
+.mc-summary .bt .v{font-size:21px}
+.mc-profiles{display:flex;justify-content:center;gap:4px}
+.mc-profiles button{padding:4px;font-size:12px;border:1px solid var(--vc-filet)}
+.mc-profiles svg{width:100%;height:34px;display:block}
+.mc-body .bt .k,.mc-body .bt .d,.mc-body .bt .v span{white-space:normal;overflow-wrap:anywhere}
+@container(max-width:540px){
+  .mc-head .mc-switch{width:100%}.mc-switch button{min-height:36px}
+  .mc-scene:before{background:linear-gradient(90deg,#06203bf2,#06203ba8 66%,#06203b22)}
+  .mc-scene>div{max-width:95%;padding:10px;font-size:13px}
+  .mc-scene{min-height:120px}
+  .mc-head .mc-switch{padding:1px}
+  .mc-head{margin-bottom:0}
+  .mc-time{margin-block:2px}
+  .mc-plage{gap:5px}
+  .mc-hours>*{grid-auto-rows:21px}
+  .mc-sky svg{width:20px;height:20px}
+  .mc-body .bts{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .mc-hours>*{font-size:12px}.mc-hours>div{padding-right:1px}
+  .mc-time{gap:4px}
+}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .stat{border:1.5px solid var(--vc-filet);border-radius:12px;padding:6px 8px;display:flex;flex-direction:column;gap:1px;min-width:0}.stat b{font-size:22px}.stat span{font-size:11.5px;color:var(--vc-t2)}
 .plh,.pld{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;font-size:12.5px;white-space:nowrap;line-height:1.15}
@@ -5687,7 +5912,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .btab .c{border-radius:5px;display:flex;align-items:center;justify-content:center;gap:2px;font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden;min-width:0}
 .carte-page{display:flex;flex-direction:column;gap:10px;height:100%;min-height:0}
 .carte-page .pied{margin-top:0}
-.macts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;flex:none}
+.macts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;flex:none}
 .mact{display:flex;align-items:center;justify-content:center;gap:5px;border:1.5px solid var(--vc-filet);border-radius:999px;padding:6px 4px;font-size:13px;font-weight:700;color:var(--vc-t2);white-space:nowrap;overflow:hidden;min-width:0}
 .mact span{overflow:hidden;text-overflow:ellipsis}
 .mact.on{background:var(--vc-accent);border-color:var(--vc-accent);color:var(--vc-sur)}
@@ -5922,7 +6147,7 @@ const MAP_COLOURS = {
   light: { ink: '#12222c', muted: '#566873', line: '#d2dbe1', surface: '#f9fbfc', accent: '#1d5a85', q: ['#d5e0e7', '#9fc0d6', '#4f8fbd', '#1b5582'], bath: '#13857a' },
 };
 const MAP_BAND = { good: 3, possible: 2, poor: 0 };
-const MAP_ACTS = ['surf', 'kite', 'boat', 'shore_fishing'];
+const MAP_ACTS = ['surf', 'kite', 'boat'];
 const MAP_PINS = 12; // spots drawn with their figure at once, the best first; the other spots shown keep their dot
 const MAP_GAP = 34; // px between two spots shown: one in each zone of the map, the others appear closer in
 const MAP_PLACES_MS = 6 * 3600 * 1000; // the integration reads the places once a day
@@ -6181,7 +6406,7 @@ function pointWeather(c, lat, lon, weather) {
 // is chosen again or the card is left alone (`idle`). The place of Home Assistant stays the one of the entry.
 const MAX_SAVED_PLACES = 20, SAVED_NAME_MAX = 40;
 const SAVED_ICONS = { pin: 'repere', home: 'accueil', fish: 'poisson', mountain: 'montagne', waves: 'vagues', star: 'etoile' };
-const AT_PAGES_OFF = ['sea', 'surf', 'plage', 'place']; // pages of the place of Home Assistant only: its beaches, its risks and its rivers
+const AT_PAGES_OFF = ['sea', 'place']; // pages of the place of Home Assistant only: its beaches, its risks and its rivers
 const PICK_PRESS_MS = 550, PICK_MOVE_PX = 10, PICK_QUIET_MS = 700; // a long press; a click just after a pick is not a "close"
 const PICK_HINT_KEY = 'vigie-card-pick-hint'; // the hint of the gesture, shown until a point is picked on this screen
 const HOME_ID = '@home';
@@ -6692,6 +6917,10 @@ class VigieCard extends HTMLElement {
 
   setConfig(config) {
     if (!config || typeof config !== 'object') throw new Error('Invalid configuration');
+    const first = config.start_page || (Array.isArray(config.pages) ? config.pages[0] : null);
+    this._seaDefault = first === 'surf' ? 'surf' : 'plage';
+    this._seaTab = this._seaDefault;
+    config = marineConfig(config);
     const pages = Array.isArray(config.pages) ? config.pages.filter((p) => PAGE_IDS.includes(p)) : PAGE_IDS;
     if (!pages.length) throw new Error(`pages: at least one of ${PAGE_IDS.join(', ')}`);
     if (config.stations !== undefined && !Array.isArray(config.stations)) throw new Error('stations: a list of {name, latitude, longitude, ski_area, base_m, top_m}');
@@ -7630,6 +7859,7 @@ class VigieCard extends HTMLElement {
     this._temp = keptOf(this._config).includes(id) ? null : id;
     this._config = { ...this._config, _temp: this._temp };
     this._beachIdx = Math.max(0, beachesOf(this._config).indexOf(id));
+    this._seaTab = 'plage'; this._seaTime = null; this._seaProfile = null;
     this._page = 'sea';
     this._fetchBeach();
     this._render();
@@ -8041,6 +8271,27 @@ class VigieCard extends HTMLElement {
   }
   _word(key) { return TEXT[this._lang || 'en']?.[key] ?? TEXT.en[key] ?? key; }
 
+  // Leave the native range in the DOM while a finger moves it.
+  _selectMarineHour(index) {
+    const c = this._marine, row = c?.hours?.[index], el = this.shadowRoot.querySelector('.mc');
+    if (!row || !el) return;
+    this._touched = Date.now();
+    this._seaTime = row.t > hourFrom(c) ? row.t : null;
+    const { time, body } = marineView(c, index);
+    const input = el.querySelector('input');
+    if (input) {
+      input.value = index;
+      input.setAttribute('aria-valuetext', time.replace(/&nbsp;/g, ' '));
+      el.querySelector('output').innerHTML = time;
+    }
+    const focus = this.shadowRoot.activeElement?.closest?.('.mc-hours button');
+    const expanded = el.querySelector('.mc-extra')?.open;
+    el.querySelector('.mc-body').innerHTML = body;
+    const extra = el.querySelector('.mc-extra');
+    if (expanded && extra) extra.open = true;
+    if (focus) el.querySelector('.mc-hours [aria-pressed=true]')?.focus({ preventScroll: true });
+  }
+
   _go(page) {
     if (!this._visible?.includes(page)) return;
     if (page === 'map') this._glRetry = true; // a map that could not load is tried again
@@ -8067,6 +8318,24 @@ class VigieCard extends HTMLElement {
       this.attachShadow({ mode: 'open' });
       this.shadowRoot.innerHTML = `<style>${STYLE}</style><ha-card><div class="root" part="content"></div></ha-card>`;
       const root = this.shadowRoot.querySelector('.root');
+      root.addEventListener('input', (ev) => {
+        if (ev.target.matches('[data-marine-range]')) this._selectMarineHour(Number(ev.target.value));
+      });
+      root.addEventListener('click', (ev) => {
+        const control = ev.target.closest('[data-marine-tab],[data-marine-hour],[data-marine-unit],[data-marine-profile]');
+        if (!control) return;
+        ev.stopPropagation();
+        const d = control.dataset;
+        this._touched = Date.now();
+        if (d.marineHour !== undefined) { this._selectMarineHour(Number(d.marineHour)); return; }
+        if (d.marineTab) this._seaTab = d.marineTab;
+        if (d.marineUnit !== undefined) this._knots = d.marineUnit === '0';
+        if (d.marineProfile !== undefined) this._seaProfile = Number(d.marineProfile);
+        const scroll = d.marineTab ? 0 : root.querySelector('.page').scrollTop;
+        this._render();
+        root.querySelector('.page').scrollTop = scroll;
+        this.shadowRoot.querySelector('.mc button[aria-pressed=true][data-marine-' + (d.marineTab ? 'tab' : d.marineUnit !== undefined ? 'unit' : 'profile') + ']')?.focus({ preventScroll: true });
+      });
       root.addEventListener('click', (ev) => {
         // The menu of the places of the head closes at a touch anywhere else (which does what it does as well).
         const closeMenu = !!this._atMenuOpen && !ev.target.closest('.lieux-menu,[data-at-menu]');
@@ -8117,7 +8386,7 @@ class VigieCard extends HTMLElement {
         if (ev.target.closest('[data-name-cancel]')) { ev.stopPropagation(); this._touched = Date.now(); this._naming = null; this._render(); return; }
         if (ev.target.closest('[data-name-keep]')) { ev.stopPropagation(); this._nameKeep(); return; }
         const bt = ev.target.closest('[data-beach]');
-        if (bt) { ev.stopPropagation(); this._beachIdx = Number(bt.dataset.beach) || 0; this._touched = Date.now(); this._fetchBeach(); this._render(); return; }
+        if (bt) { ev.stopPropagation(); this._seaProfile = null; this._beachIdx = Number(bt.dataset.beach) || 0; this._touched = Date.now(); this._fetchBeach(); this._render(); return; }
         if (ev.target.closest('[data-sea-parts]')) { ev.stopPropagation(); this._seaParts = !this._seaParts; this._touched = Date.now(); this._render(); return; }
         const pv = ev.target.closest('[data-pview]');
         if (pv) { ev.stopPropagation(); this._placeView = pv.dataset.pview; this._touched = Date.now(); this._render(); return; }
@@ -8157,7 +8426,7 @@ class VigieCard extends HTMLElement {
       root.addEventListener('pointerdown', (ev) => {
         this._touched = Date.now();
         const strip = ev.target.closest('.defil');
-        this._swipe = ev.target.closest('.carte-zone') || strip ? null : { x: ev.clientX, y: ev.clientY };
+        this._swipe = ev.target.closest('.carte-zone,[data-marine-range]') || strip ? null : { x: ev.clientX, y: ev.clientY };
         if (strip && ev.pointerType === 'mouse' && ev.button === 0) {
           this._drag = { key: strip.dataset.defil, x: ev.clientX, left: strip.scrollLeft, id: ev.pointerId };
           strip.setPointerCapture?.(ev.pointerId);
@@ -8200,6 +8469,7 @@ class VigieCard extends HTMLElement {
         if (next && next !== this._page) this._go(next);
       });
       root.addEventListener('keydown', (ev) => {
+        if (ev.target.closest?.('[data-marine-range]')) { ev.stopPropagation(); return; }
         // A key typed in the name is the name's: not a change of page, nor a shortcut of Home Assistant.
         if (ev.target.closest?.('[data-name-input]')) {
           ev.stopPropagation();
@@ -8216,6 +8486,7 @@ class VigieCard extends HTMLElement {
     const lang = this._lang || 'en';
     // The beach a sheet of the Map page opened stays a tab of the Sea page only while the Sea page is shown.
     if (this._temp && !BEACH_PAGES.includes(this._page)) { this._temp = null; this._config = { ...this._config, _temp: null }; }
+    if (this._page !== 'sea') { this._seaTime = null; this._seaProfile = null; this._seaTab = this._seaDefault; }
     const S = this._stationNow();
     if (S && stationKey(this._config, S) !== this._mKey) { this._mKey = stationKey(this._config, S); this._mountain = lastAnswer(this._mKey); this._mError = null; }
     const Bn = this._beachNow();
@@ -8246,6 +8517,10 @@ class VigieCard extends HTMLElement {
     c.spots = this._mapData?.spots ? [...(this._spotNames || []), ...this._mapData.spots] : this._spotNames || null;
     c.keptReady = !!this._keptReady;
     c.seaParts = !!this._seaParts;
+    c.seaTab = this._seaTab || 'plage';
+    c.seaTime = this._seaTime;
+    c.seaProfile = this._seaProfile;
+    c.knots = this._knots !== false;
     c.keepError = this._keepError || null;
     c.mapAvailable = !['unknown_command', 'not_found'].includes(this._mapError);
     if (this._page === 'map') {
@@ -8299,6 +8574,7 @@ class VigieCard extends HTMLElement {
     this._visible = visible;
     config._pages = visible;
     if (!visible.includes(this._page)) this._page = this._startPage() || visible[0];
+    this._marine = this._page === 'sea' ? c : null;
     const head = header(c);
     const bar = visible.length > 1 ? nav(c, visible, this._page) : '';
     const clockHead = this._page === 'home' && c.inFrance; // the home page in France has the clock (clockTop)
@@ -8428,7 +8704,7 @@ class VigieCard extends HTMLElement {
     if (this._page === 'home') this._refit = refit ? fitKey : null;
     // The Sea page of a beach fits a phone's card the same way: the rows of its activities, its tide and its table give back
     // what it is over (what the sea is made of fills the height of the activities it stands in for).
-    for (let i = 0; i < 3 && this._page === 'sea' && !c.wide && page.querySelector('.bts,.bact,.bmer'); i++) {
+    for (let i = 0; i < 3 && this._page === 'sea' && !c.wide && !page.querySelector('.mc') && page.querySelector('.bts,.bact,.bmer'); i++) {
       const over = page.scrollHeight - page.clientHeight;
       if (over <= 0) break;
       c.squeeze = (c.squeeze || 0) + over;
@@ -8464,7 +8740,7 @@ async function loadHaForm() {
 }
 
 class VigieCardEditor extends HTMLElement {
-  setConfig(config) { this._config = { ...config }; this._render(); }
+  setConfig(config) { this._config = marineConfig(config); this._render(); }
   set hass(hass) {
     this._hass = hass;
     this._lang = String(hass?.locale?.language || hass?.language || 'en').toLowerCase().startsWith('fr') ? 'fr' : 'en';

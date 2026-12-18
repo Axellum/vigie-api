@@ -59,7 +59,11 @@ process.stdout.write(vm.runInContext(`(() => {
   const data = { point: i.home, warnings: null, tides: null, normals: null, spot: null, activities: null };
   const c = makeContext(i.lang, true, i.width, data, config);
   c.beach = i.beach; c.beachError = i.error || null; c.spots = [i.near]; c.keptReady = false;
-  return JSON.stringify({ surf: pageSurf(c), plage: pagePlage(c), pages: availablePages(c, PAGE_IDS),
+  const marine = (seaTab, extra = {}) => pageMarine({ ...c, seaTab, knots: true, ...extra });
+  const grouped = marineConfig({ pages: ['home', 'sea', 'plage', 'surf', 'map'], start_page: 'surf' });
+  return JSON.stringify({ grouped, main: marine('plage'), wind: marine('wind'), windKmh: marine('wind', { knots: false }),
+    ride: marine('surf', { seaProfile: 1 }), later: marine('plage', { seaTime: hourFrom(c) + 3600 }),
+    surf: pageSurf(c), plage: pagePlage(c), pages: availablePages(c, PAGE_IDS),
     breaks: i.floor_tests ? i.floor_tests.map(([tide, hs]) => { const f = seabedOf(c.beach); return f ? breakAt(f.Z, tide, hs) : 'nofloor'; }) : null });
 })()`, context));
 """
@@ -131,18 +135,19 @@ def test_the_beach_page_gives_the_sea_the_air_the_sand_and_what_comes() -> None:
     out = render(beach())
     page, words = out["plage"], text(out["plage"])
     assert "Plage des Corsaires Vendredi 27 novembre · 18 h 12 eau 16°" in words
-    assert "Mer agitée vent de terre de 3 km/h" in words and "11° Couvert ressenti 9°" in words
+    assert "Mer agitée · 1,24 m" in words and "vent de terre de 3 km/h" in words and "Couvert · 11,2° ressenti 9°" in words
     # The sand left by the tide, now and at the next high and low waters, from the survey.
     assert "31 m de sable maintenant" in words and "31 m à pleine mer 18 h 25" in words and "82 m à basse mer 0 h 27" in words
     assert "≈ 31 m de sable" in words and "pleine mer 1,7 m" in words and "basse mer -1,6 m" in words
     assert "l’écart n’est pas calculé" in words and "levé en 2020-2022" in words
-    # The tiles: the baïnes, the lifeguards, the water, the sun, the UV, the rain, the fishing slot.
+    # The tiles: the baïnes, the lifeguards, the water, the sun, the UV, the rain.
     for tile in ("Baïnes dès 21 h 27 jusqu’à 3 h 27", "Plage surveillée En saison pas tous les jours", "Qualité de l’eau Excellente classe sur 4 ans",
-                 "Lever du soleil 8 h 15 coucher 17 h 32", "UV 0 faible", "Pluie Sec cette heure", "Pêche à pied 11 h–13 h marée basse"):
+                 "Lever du soleil 8 h 15 coucher 17 h 32", "UV 0 faible", "Pluie Sec cette heure"):
         assert tile in words, tile
-    # The tide of the day, the hours of the weather by 3 hours, the days with the sea of the three first.
+    assert "Pêche à pied" not in words
+    # The tide of the day, the hourly table and the days with the sea.
     assert "Marée · 24 h baïnes en orange" in words and "PM 18 h 25" in words and "BM 0 h 27" in words
-    assert "Les heures qui viennent ciel, pluie, vent km/h" in words and "Les jours qui viennent ciel, pluie, vent, mer" in words
+    assert "class=\"mc-hours\"" in page and "Les jours qui viennent ciel, pluie, vent, mer" in words
     assert "Auj." in words and "1,6 m" in words and "2,4 m" in words and "2,1 m" in words
     assert "Météo-France" in words.split("Données :")[1] and "ne remplace ni les consignes des sauveteurs" in words
     assert page.count("<svg") >= 4
@@ -154,7 +159,7 @@ def test_in_english_and_wide() -> None:
     assert 'class="duo"' in out["surf"] and 'class="duo"' in out["plage"]
     assert "The beach faces NW · 296°" in surf and "Breaks at ≈ 85 m" in surf and "Slope of the upper beach 2.2 %" in surf
     assert "Day by day" in surf and "best 09:00 · 8/8" in surf
-    assert "moderate sea offshore wind of 3 km/h" in plage and "11° Overcast feels like 9°" in plage
+    assert "moderate sea · 1.24 m" in plage and "offshore wind of 3 km/h" in plage and "Overcast · 11.2° feels like 9°" in plage
     assert "31 m of sand now" in plage and "The days to come" in plage and "rip currents in orange" in plage
 
 
@@ -182,8 +187,27 @@ def test_a_survey_with_nothing_in_it_is_not_drawn_and_a_gap_stops_the_breaking_p
     assert near == 85 and big > near and (flat is None or flat <= near)
 
 
-def test_the_pages_are_listed_with_the_sea_and_fail_with_it() -> None:
+def test_the_tide_can_turn_during_the_selected_hour() -> None:
+    data = beach()
+    high = next(e for e in data["activities"]["tide"]["extremes"] if e["kind"] == "high" and e["time_utc"] > NOW)
+    high["time_utc"] = NOW - 60
+    out = render(data)
+    assert "La mer descend · basse mer" in text(out["main"])
+    assert "descendante · basse mer" in text(out["ride"])
+
+
+def test_only_sea_is_in_the_page_bar_and_the_tabs_share_the_beach() -> None:
     out = render(beach())
-    assert {"sea", "surf", "plage"} <= set(out["pages"])
+    assert "sea" in out["pages"] and not {"surf", "plage"}.intersection(out["pages"])
+    assert out["grouped"] == {"pages": ["home", "sea", "map"], "start_page": "sea"}
+    for mode in ("main", "wind", "ride"):
+        page = out[mode]
+        assert page.count("data-marine-tab=") == 3 and page.count("data-marine-range") == 1
+        assert "Pêche à pied" not in page and "NaN" not in page and "undefined" not in page
+    assert out["main"].index('class="mc-scene"') < out["main"].index('class="mc-hours"')
+    assert 'data-marine-hour="1" aria-pressed="true"' in out["later"]
+    assert 'data-marine-profile="1" aria-pressed="true"' in out["ride"]
+    assert "nd" in text(out["wind"]) and "km/h" in text(out["windKmh"])
+    assert 'data-marine-unit="1" aria-pressed="true"' in out["windKmh"]
     out = render(None, error="unknown_command")
     assert "Pas de plage à montrer ici" in text(out["surf"]) and "Pas de plage à montrer ici" in text(out["plage"])

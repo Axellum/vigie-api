@@ -53,7 +53,7 @@ STATION = {"name": "Chamonix", "latitude": 45.92, "longitude": 6.87, "base_m": 1
 # are in capitals on the screen, and "24 h" holds a no-break space: compared without case, every space a space).
 MOUNTAIN_WORDS = ("iso 0", "avalanches", "24 h · en haut et en bas", "bulletin d’avalanches")
 # What the Sea page draws of the beach of the spot recorded (its forecast, its verdicts and its bathing site).
-SEA_WORDS = ("plage des corsaires", "vagues", "qualité de l’eau", "activités", "marée · 24 h", "les prochaines heures")
+SEA_WORDS = ("plage des corsaires", "vagues", "rafales", "surf", "vent", "marée · 24 h", "infos plage et prévisions")
 # What is cut or crowded in a page of the card: a text ended by an ellipsis, or the texts of two neighbouring columns less
 # than 3 px apart (measured on the text itself: a cell stretched to its column hides where its text ends).
 CROWDED = r"""(p) => {
@@ -373,12 +373,18 @@ def main(argv: list[str] | None = None) -> int:
                         problems.append(f"{name}/{theme}/mountain: no {absent} in {text[:160]!r}")
                     if page_id == "sea":  # the beach is asked when the page is drawn: its answer replaces the page of before
                         try:
-                            card.locator(".page .bts").wait_for(timeout=30_000)
+                            card.locator(".page .mc-hours").wait_for(timeout=30_000)
                         except PlaywrightTimeout:
                             pass  # said just below
                         text = card.locator(".page").inner_text()
                         if absent := [w for w in SEA_WORDS if w not in re.sub(r"\s", " ", text.lower())]:
                             problems.append(f"{name}/{theme}/sea: no {absent} in {text[:160]!r}")
+                        extra = card.locator(".mc-extra summary")
+                        extra.click()
+                        if "qualité de l’eau" not in card.locator(".page").inner_text().lower():
+                            problems.append(f"{name}/{theme}/sea: missing bathing water classification")
+                        extra.click()
+                        card.locator(".page").evaluate("(p) => p.scrollTop = 0")
                     card.screenshot(path=str(args.out / f"{name}_{theme}_{page_id}.png"))
                     if page_id in ("home", "sea"):  # these pages fit the card of fixed height without scrolling
                         over = card.locator(".page").evaluate("(p) => p.scrollHeight - p.clientHeight")
