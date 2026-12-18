@@ -70,6 +70,25 @@ Outside the box of PIAF the two are the same sum. The choice was the owner's (20
 site keeps `nowcastRainMm` once it has the cell; the other choice (PIAF in the snapshot) would have cost 770 to 1,020 more requests of the
 gateway every read and was refused, as was `wet_now`.
 
+## Why every 15 minutes: what the instances gave over an hour
+
+Read on 2026-12-18 from the instances of the public server, read-only, every 4 minutes from 11:26:59 to 12:10:59 UTC (12 samples, 24
+requests): six places with the parameters of the code (`forecast_hours=4`), Paris, Marseille and Lyon on the gateway, Tokyo, New York and
+São Paulo on the self-hosted Open-Meteo.
+
+- `current.time` went `11:15`, `11:30`, `11:45`, `12:00`, and each quarter was there at the first sample after it (1 to 3 minutes
+  after its time, never later than the 4 minutes between samples).
+- At each of the three changes of quarter the temperature, the weather code, the wind or the gust was different in 17 of the 18 cases
+  (6 places, 3 changes); the one that did not change is New York at 12:00.
+- Five more times the instance changed what it said **under the same time** (the three places of the gateway between 11:54:59 and
+  11:58:59, Tokyo between 12:02:59 and 12:06:59, New York between 11:38:59 and 11:42:59). The time of `current` does not tell a client
+  that its reading was replaced, so the list is read again whether or not the time moved.
+- Tokyo changed between 12:02:59 and 12:06:59, after the hour: a read at 3 past the hour would have taken the reading before it.
+  `READ_MINUTE` stays at 7, the minute ADR 0052 chose.
+- Not shown: whether a quarter is an output of a model of its own or an interpolation between two hours. What is shown is that the
+  instance gives another value each quarter, which an hourly read does not carry: it left a pill's conditions up to 67 minutes old,
+  four quarters behind the instance, where the read every 15 minutes leaves them at most about 24.
+
 ## Cost
 
 A read is 20 requests of 100 places: **8 to the gateway (768 nodes) and 12 to the self-hosted Open-Meteo (1,165 nodes)**, 1,933 places,
