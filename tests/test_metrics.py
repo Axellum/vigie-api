@@ -36,12 +36,16 @@ def _sample_value(samples: dict[str, list[tuple[dict[str, str], float]]], name: 
     raise AssertionError(f"Metric sample {name}{labels} not found in {samples.get(name, [])}")
 
 
-def _assert_no_place_in_exposition(payload: str, *places: str) -> None:
+def _assert_no_place_in_exposition(payload: str, *places: str, values_of: tuple[str, ...] = ("",)) -> None:
     """No place in the exposition: not in a comment, not in a metric name or a label, and no sample is the value of one.
 
     A search for the digits over the whole text also reads the numbers, and a duration that merely begins with the digits of a
     longitude failed the test on a slow runner (``vigie_api_http_request_cpu_seconds_total{route="__unmatched__"} 2.3585...``).
     A place leaks as text of a comment, a name or a label, or as a value equal to it.
+
+    The text is searched on every line. A value is compared with the places only on the series whose name begins with one of
+    ``values_of`` (every series by default): the ones the code under test writes. The others hold measures of the run, and one
+    of them can equal a place by chance: on Linux ``process_cpu_seconds_total`` moves in steps of 0.01 s, so it can read ``2.35``.
     """
     for line in payload.splitlines():
         if not line.strip():
@@ -50,7 +54,7 @@ def _assert_no_place_in_exposition(payload: str, *places: str) -> None:
             text, value = line, None
         else:
             text, _, raw = line.rpartition(" ")
-            value = float(raw)
+            value = float(raw) if text.startswith(values_of) else None
         for place in places:
             assert place not in text, f"{place!r} is in the text of {line!r}"
             assert value is None or abs(value - float(place)) > 1e-9, f"{place!r} is the value of {line!r}"
@@ -74,6 +78,17 @@ def test_the_coordinates_guard_does_not_read_a_duration_that_begins_with_the_dig
     line = 'vigie_api_http_request_cpu_seconds_total{route="__unmatched__"} 2.3585438200001327'
     assert "2.35" in line  # what the old search for the digits took for a leak
     _assert_no_place_in_exposition(f"# TYPE vigie_api_x counter\n{line}\nvigie_api_y 48.0\n", "48.8566", "2.3522", "48.85", "2.35")
+
+
+def test_the_coordinates_guard_compares_values_only_on_the_series_it_is_given() -> None:
+    page = "# TYPE process_cpu_seconds_total counter\nprocess_cpu_seconds_total 2.35\n"
+    with pytest.raises(AssertionError):  # every series by default
+        _assert_no_place_in_exposition(page, "48.85", "2.35")
+    _assert_no_place_in_exposition(page, "48.85", "2.35", values_of=("vigie_api_ws_",))  # the CPU time of the run is not a place
+    with pytest.raises(AssertionError):  # a series it is given is still read
+        _assert_no_place_in_exposition(f"{page}vigie_api_ws_followed_points 48.85\n", "48.85", "2.35", values_of=("vigie_api_ws_",))
+    with pytest.raises(AssertionError):  # and the text of every line is still searched
+        _assert_no_place_in_exposition(f'{page}process_x{{place="2.35"}} 1.0\n', "48.85", "2.35", values_of=("vigie_api_ws_",))
 
 
 class _DummyCollector(BaseCollector[dict[str, Any]]):
@@ -147,7 +162,8 @@ def test_websocket_gauges_count_without_coordinates(world: World) -> None:
         samples = _parse_samples(payload)
         assert _sample_value(samples, "vigie_api_ws_connections_active") >= 1.0
         assert _sample_value(samples, "vigie_api_ws_followed_points") >= 1.0
-        _assert_no_place_in_exposition(payload, "48.8566", "2.3522", "48.85", "2.35")
+        # Following a point writes the gauges of the WebSocket: their values are the ones that could hold a place
+        _assert_no_place_in_exposition(payload, "48.8566", "2.3522", "48.85", "2.35", values_of=("vigie_api_ws_",))
 
     after_payload = world.client.get("/internal/metrics").text
     after_samples = _parse_samples(after_payload)
