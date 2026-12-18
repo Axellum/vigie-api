@@ -17,7 +17,7 @@ from typing import Any, Optional
 from weakref import WeakKeyDictionary
 
 import httpx
-from prometheus_client import CollectorRegistry, Counter, Gauge, Histogram, generate_latest
+from prometheus_client import CollectorRegistry, Counter, Gauge, Histogram, ProcessCollector, generate_latest
 from starlette.routing import Match
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
@@ -30,6 +30,10 @@ ARCHIVE_CACHE_TTL_S = 60.0
 EVENT_LOOP_LAG_INTERVAL_S = 0.5
 
 REGISTRY = CollectorRegistry(auto_describe=True)
+# The CPU and the memory of the process itself (``process_cpu_seconds_total``, ``process_resident_memory_bytes``, open files...). The
+# default registry of ``prometheus_client`` has this collector, this one is the application's own and does not. It reads ``/proc``: on
+# a system that has none (Windows, macOS) it is registered and says nothing.
+ProcessCollector(registry=REGISTRY)
 
 # ---------------------------------------------------------------------------
 # HTTP & WebSocket metrics
