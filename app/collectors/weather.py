@@ -718,16 +718,17 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
         lon: float,
         allow_stale_on_error: bool = True,
         elevation_m: Optional[int] = None,
-        fresh_only: bool = False,
+        expired_fallback: bool = True,
     ) -> dict[str, Any]:
         """Detailed hourly weather series (24h past + 72h forecast) for non-compact ``/v1/point``, cached 6 hours.
 
         Where a model is asked by its name (``named_model_at``), its hours are used where it has a temperature.
 
-        ``fresh_only``: never the expired entry in place of a new answer, whatever kept the series from being read again (a failure,
-        an open circuit, a used-up budget, a late instance): ``CollectorUnavailableError`` instead. The value returned carries no
-        stale flag, so a caller that completes another provider's hours with it (``_france_bundle``, ``_overseas_bundle``) asks for
-        this: an expired series would be served as fresh (ADR 0091)."""
+        ``expired_fallback=False``: never the expired entry, of whatever age, in place of a read that could not be made (a failure, an
+        open circuit, a used-up budget): ``CollectorUnavailableError`` instead. The value returned carries no stale flag, so a caller
+        that completes another provider's hours with it (``_france_bundle``, ``_overseas_bundle``) asks for this, or a series hours
+        or days old would be served as fresh (ADR 0091). The answer held while our own instance is late (``kept``, at most
+        ``KEPT_ANSWER_GRACE_S`` past its 6 hours, ADR 0039) still stands in, as it does for every part."""
         s_lat, s_lon = snap_to_grid(lat, lon, self.grid_deg)
         model = named_model_at(s_lat, s_lon)
         key = self.hourly_cache_key_for(lat, lon, elevation_m)
@@ -740,9 +741,9 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
                 part="hourly",
                 elevation_m=elevation_m,
                 ttl_seconds=self.HOURLY_TTL_SECONDS,
-                allow_stale_on_error=allow_stale_on_error and not fresh_only,
+                allow_stale_on_error=allow_stale_on_error and expired_fallback,
             )
-            if fresh_only and fetched.stale:
+            if not expired_fallback and fetched.stale and not fetched.kept:
                 raise CollectorUnavailableError(f"{self.name}: the hourly series of {key} is expired and could not be read again")
             return fetched.value
 

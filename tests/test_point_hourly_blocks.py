@@ -332,3 +332,32 @@ async def test_paris_leaves_out_an_expired_hourly_part_that_cannot_be_read_again
     assert point.weather_provider == "Météo-France (AROME, ARPEGE)"
     assert point.hourly
     assert all(h.uv_index is None and h.precipitation_probability_pct is None and h.freezing_level_m is None for h in point.hourly)
+
+
+@pytest.mark.asyncio
+async def test_the_answer_held_for_a_late_instance_of_our_own_still_completes_the_hours(
+    recorded_clock: SimClock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The limit of the rule above: while our own Open-Meteo instance is late, the hourly part it gave stands in up to
+    ``KEPT_ANSWER_GRACE_S`` past its 6 hours, as every part does (ADR 0039); the public API is not asked. Only an expired series kept
+    for a read that failed, of whatever age, is left out."""
+    monkeypatch.setenv("VIGIE_OPEN_METEO_FORECAST_URL", "http://open-meteo.internal:8081/v1/forecast")
+    recorded = _open_meteo("fort_de_france")
+    late = {"now": False}
+
+    def own_instance(request: httpx.Request) -> httpx.Response:
+        if late["now"] and "past_hours" in request.url.params:
+            raise httpx.ReadTimeout("slow", request=request)
+        return recorded.respond(request)
+
+    own = Provider(answer=own_instance)
+    service = _overseas_service(tmp_path, _gateway_overseas(), own)
+    point = await service.build_point_response(*FORT_DE_FRANCE, device_type=DeviceType.WEB, compact=False)
+    assert point.pressure_history is not None and point.medium_hourly is not None
+
+    recorded_clock.advance(OpenMeteoCollector.HOURLY_TTL_SECONDS + 1)
+    late["now"] = True
+    point = await service.build_point_response(*FORT_DE_FRANCE, device_type=DeviceType.WEB, compact=False)
+    assert point.hourly is not None and _count(point.hourly, "uv_index") == f"{OVERSEAS_STEPS}/{OVERSEAS_STEPS}"
+    assert point.pressure_history is not None and point.medium_hourly is not None
+    assert {request.url.host for request in own.requests} == {"open-meteo.internal"}
