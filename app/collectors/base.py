@@ -716,6 +716,25 @@ class BaseCollector(ABC, Generic[T]):
         arguments.
         """
 
+    def data_updated_utc(self) -> Optional[int]:
+        """The newest update time that the answers held in the cache carry themselves (their ``updated_utc``), or ``None``.
+
+        ``cache_age_s`` and ``last_success_utc`` say when **we** last read the provider; this says how old the provider's own
+        answer is. A provider that keeps answering ``200`` with a list it stopped updating shows there and nowhere else.
+        ``None`` when no cached answer carries such a time (many providers date nothing): it is not "fresh", it is unknown.
+        """
+        newest: Optional[int] = None
+        for entry in self._cache.values():
+            stamp = getattr(entry.value, "updated_utc", None)
+            if isinstance(stamp, int) and not isinstance(stamp, bool) and (newest is None or stamp > newest):
+                newest = stamp
+        return newest
+
+    def data_age_s(self) -> Optional[int]:
+        """Seconds since ``data_updated_utc`` (never negative), or ``None`` when the held answers carry no time."""
+        stamp = self.data_updated_utc()
+        return None if stamp is None else max(0, int(clock.wall()) - stamp)
+
     def get_health(self) -> ProviderHealth:
         """Return the instantaneous health of the collector."""
         newest_age_s: Optional[int] = None
@@ -736,6 +755,8 @@ class BaseCollector(ABC, Generic[T]):
             consecutive_failures=self.consecutive_failures,
             last_success_utc=self.last_success_utc,
             cache_age_s=newest_age_s,
+            data_updated_utc=self.data_updated_utc(),
+            data_age_s=self.data_age_s(),
             last_error=self.last_error,
             calls_24h=self.usage.calls(clock.monotonic()),
             weight_24h=self.usage.weight(clock.monotonic()),

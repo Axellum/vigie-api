@@ -156,6 +156,14 @@ class ProviderHealth(BaseModel):
     consecutive_failures: int = Field(default=0, description="Consecutive failures")
     last_success_utc: Optional[int] = Field(default=None, description="UTC timestamp of the last success")
     cache_age_s: Optional[int] = Field(default=None, description="Age of the cached data (seconds)")
+    data_updated_utc: Optional[int] = Field(
+        default=None,
+        description="The newest update time the provider's own cached answers carry (not when we read them); null when none carries one",
+    )
+    data_age_s: Optional[int] = Field(
+        default=None,
+        description="Seconds since `data_updated_utc`; null when the provider's answers carry no time (unknown, not fresh)",
+    )
     last_error: Optional[str] = Field(default=None, description="Last error message, if any")
     calls_24h: int = Field(default=0, ge=0, description="Requests really sent to the provider in the last 24 hours")
     weight_24h: float = Field(
