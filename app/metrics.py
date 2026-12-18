@@ -21,7 +21,7 @@ from prometheus_client import CollectorRegistry, Counter, Gauge, Histogram, gene
 from starlette.routing import Match
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from app import clock
+from app import clock, visitor_cells
 from app.collectors.budget import BudgetExhaustedError
 from app.models.schemas import SELF_HOSTED_FALLBACK_REASONS, CircuitState
 
@@ -192,6 +192,20 @@ PROVIDER_CACHE_ENTRIES = Gauge(
     "vigie_api_provider_cache_entries",
     "Current number of entries in each collector cache.",
     labelnames=("provider",),
+    registry=REGISTRY,
+)
+
+VISITOR_DISTINCT_CELLS_CURRENT_HOUR = Gauge(
+    "vigie_api_visitor_distinct_cells_current_hour",
+    "Distinct 0.05-degree forecast cells that visitors asked GET /v1/point or GET /v1/points for since the start of this UTC hour "
+    "(count only, the read-ahead of the main towns and the watched points are not counted; bounded at 32768, so that value means "
+    "'at least').",
+    registry=REGISTRY,
+)
+
+VISITOR_DISTINCT_CELLS_LAST_HOUR = Gauge(
+    "vigie_api_visitor_distinct_cells_last_hour",
+    "Distinct 0.05-degree forecast cells visitors asked for during the previous UTC hour (0 when nobody asked in it).",
     registry=REGISTRY,
 )
 
@@ -685,6 +699,12 @@ async def _sync_sqlite(aggregator: Any) -> None:
     SQLITE_VIGILANCE_ARCHIVE_ROWS.set(archive_rows)
 
 
+def _sync_visitor_cells() -> None:
+    current, last = visitor_cells.counts()
+    VISITOR_DISTINCT_CELLS_CURRENT_HOUR.set(current)
+    VISITOR_DISTINCT_CELLS_LAST_HOUR.set(last)
+
+
 def _sync_ws(ws_hub: Any) -> None:
     if ws_hub is None:
         return
@@ -701,6 +721,7 @@ def reset_archive_cache() -> None:
 async def sync_and_render_metrics(aggregator: Any, ws_hub: Any, scheduler: Any) -> bytes:
     """Synchronize scrape-time gauges/counters and render the Prometheus exposition payload."""
     _sync_ws(ws_hub)
+    _sync_visitor_cells()
     _sync_collectors(aggregator.get_all_collectors())
     _sync_scheduler(scheduler, aggregator)
     await _sync_sqlite(aggregator)

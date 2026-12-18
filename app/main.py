@@ -147,7 +147,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, PlainTextResponse
 
-from app import __version__, clock
+from app import __version__, clock, visitor_cells
 from app.client_usage import ClientCounter, ClientCountMiddleware, ClientCountPilot
 from app.client_usage import enabled as client_count_enabled
 from app.collectors.base import CollectorUnavailableError
@@ -1218,6 +1218,7 @@ async def get_point_weather_and_hazards(
     ),
 ) -> PointResponse:
     """Weather at one position (15-minute rain, marine, river discharge, air, space weather), nearby hazards and the fires detected nearby."""
+    visitor_cells.note(lat, lon)
     return await aggregator.build_point_response(
         lat=lat,
         lon=lon,
@@ -1267,7 +1268,9 @@ async def get_points_weather(
     conditions, the rain of the next hour, the hours and the days of `/v1/point` (`compact=false`), read from the same sources and
     caches, so each place agrees with `/v1/point` there. No hazards, marine, air or fires: ask `/v1/point` for the place opened. A
     place whose weather could not be read has `current` null and empty lists."""
-    return await aggregator.build_points_response(_parse_places(at), hours=hours, days=days, medium_range=medium_range)
+    places = _parse_places(at)
+    visitor_cells.note_all(places)
+    return await aggregator.build_points_response(places, hours=hours, days=days, medium_range=medium_range)
 
 
 @app.get("/v1/rain/soon", response_model=RainSoonResponse, tags=["Weather"])
