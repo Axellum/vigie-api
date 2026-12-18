@@ -636,6 +636,7 @@ def _sync_collectors(collectors: list[Any]) -> None:
 
 
 def _sync_scheduler(scheduler: Any, aggregator: Any) -> None:
+    from app.services import points_warm
     from app.services.scheduler import TRAVEL_INTERVAL_S
 
     if scheduler is None or not getattr(scheduler, "running", False):
@@ -649,6 +650,15 @@ def _sync_scheduler(scheduler: Any, aggregator: Any) -> None:
     SCHEDULER_JOB_INTERVAL_SECONDS.labels(job="warm").set(interval)
     SCHEDULER_JOB_INTERVAL_SECONDS.labels(job="maps_prepare").set(3600.0)
     SCHEDULER_JOB_INTERVAL_SECONDS.labels(job="maps_switch").set(3600.0)
+
+    # The read-ahead of the main towns (ADR 0087) runs only on an instance with an Open-Meteo of its own. Its interval is the pause
+    # after a pass, not the period: a pass of 40 s comes back 880 s later. ``AlertLoopSlow`` divides the last duration of the
+    # job by this number, so it fires on a pass of more than half of it (420 s).
+    if points_warm.configured():
+        SCHEDULER_JOB_INTERVAL_SECONDS.labels(job="points_warm").set(points_warm.POINTS_WARM_INTERVAL_S)
+    else:
+        with contextlib.suppress(KeyError):
+            SCHEDULER_JOB_INTERVAL_SECONDS.remove("points_warm")
 
     towns = getattr(aggregator, "towns_weather", None)
     if towns is not None and getattr(towns, "configured", False):
