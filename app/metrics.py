@@ -3,6 +3,11 @@
 Exposes HTTP, WebSocket, event-loop lag, provider quota/cache/circuit/fallback,
 scheduler job, and SQLite metrics using ``prometheus_client`` without any personal
 data (no IP addresses, no GPS coordinates, no emails, no raw paths or query strings).
+
+Each series says what it is in its own help text (``GET /internal/metrics``). Three groups were added to answer how big the weather
+caches have to be: why a cache read missed (``vigie_api_provider_cache_misses_total``, from ``BaseCollector``), how many distinct
+cells visitors ask for in an hour (``vigie_api_visitor_distinct_cells_*``, from ``app/visitor_cells.py``) and the CPU and memory of
+the process (``process_*``, Linux only).
 """
 
 from __future__ import annotations
