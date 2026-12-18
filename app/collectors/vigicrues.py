@@ -202,6 +202,18 @@ def _as_float(value: Optional[str]) -> Optional[float]:
         return None
 
 
+def _not_the_flow(resp: httpx.Response) -> str:
+    """Say what the flow address answered when it is not JSON, instead of a bare ``JSONDecodeError`` at character 0.
+
+    On 2026-12-17 the site went into a degraded mode and sent every service address (the flow, its documentation, the image) to
+    its home page: the redirect was followed, the page was HTML, and the only trace was ``Expecting value: line 1 column 1``.
+    """
+    kind = resp.headers.get("Content-Type", "").split(";")[0].strip() or "no content type"
+    if resp.history:
+        return f"the flow address was redirected to {resp.url} ({kind}), not to the flow: the site may be down or in maintenance"
+    return f"the flow address answered {kind}, which is not JSON ({len(resp.content)} bytes): the site may be down or in maintenance"
+
+
 class VigicruesCollector(BaseCollector[VigicruesFlow]):
     """The flood vigilance of France: the whole flow (2.2 MB) is read only when a publication changed it.
 
@@ -246,7 +258,10 @@ class VigicruesCollector(BaseCollector[VigicruesFlow]):
         resp = await self._get(client, FLOW_URL, headers={"Accept": "application/geo+json, application/json;q=0.9"})
         resp.raise_for_status()
         content = resp.content
-        flow = await asyncio.to_thread(lambda: parse_flow(json.loads(content)))
+        try:
+            flow = await asyncio.to_thread(lambda: parse_flow(json.loads(content)))
+        except json.JSONDecodeError as exc:
+            raise ValueError(_not_the_flow(resp)) from exc
         flood = _is_flood(flow)
         validators = {FULL_KEY: repr(now)}
         if signal is None:

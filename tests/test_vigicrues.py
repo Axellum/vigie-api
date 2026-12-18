@@ -18,8 +18,9 @@ import pytest
 
 from app.attribution import credit_text
 from app.collectors import vigicrues
-from app.collectors.base import Fetched
+from app.collectors.base import CollectorUnavailableError, Fetched
 from app.collectors.vigicrues import VigicruesCollector, derive_level, parse_flow
+from app.metrics import classify_provider_error
 from app.models.schemas import SeverityLevel
 from app.models.vigilance import VigilancePhenomenon
 from app.services.geoindex import line_distance_km
@@ -409,6 +410,65 @@ async def test_a_failing_server_falls_back_on_the_last_flow_and_says_so(sim_cloc
     fetched: Fetched[Any] = await collector.fetch_flow()
     assert fetched.stale is True and len(fetched.value.vigilances) == 19
     assert server.methods() == ["HEAD image", "GET flow", "HEAD image"]  # the flow was not asked of a server that is down
+
+
+HOME = "https://www.vigicrues.gouv.fr/"
+# What the site sent on 2026-12-18 (08:58 UTC) for every service address while it was in a degraded mode: a ``302`` to its home
+# page, whose title and notice are kept here (the rest of the page is left out). The image answered ``404``.
+MAINTENANCE_PAGE = (
+    "<!DOCTYPE html><html><head><title>Vigcrues d\u00e9grad\u00e9</title></head>"
+    "<body><p>Attention message de maintenance.</p></body></html>"
+)
+
+
+def maintenance_answer(request: httpx.Request) -> httpx.Response:
+    url = str(request.url)
+    if url == HOME:
+        return httpx.Response(200, content=MAINTENANCE_PAGE.encode(), headers={"Content-Type": "text/html"})
+    if url == IMAGE:
+        return httpx.Response(404, headers={"Content-Type": "text/html; charset=iso-8859-1"})
+    assert url == FLOW
+    return httpx.Response(302, headers={"Location": HOME, "Content-Type": "text/html; charset=iso-8859-1"}, content=b"<html>Found</html>")
+
+
+@pytest.mark.asyncio
+async def test_a_flow_address_sent_to_the_home_page_says_so_instead_of_a_json_error_at_character_0(sim_clock: SimClock) -> None:
+    provider = Provider(answer=maintenance_answer, latency_ticks=0)
+    client = httpx.AsyncClient(transport=httpx.MockTransport(provider), follow_redirects=True)  # as the collector's own client
+    collector = VigicruesCollector(http_client=client)
+    with pytest.raises(CollectorUnavailableError) as caught:
+        await collector.fetch_flow()
+    message = str(caught.value)
+    assert f"redirected to {HOME} (text/html)" in message and "maintenance" in message
+    assert "Expecting value" not in message and "JSONDecode" not in message
+    assert classify_provider_error(caught.value.__cause__) == "parse"  # still counted as an unreadable answer
+    assert "redirected to" in (collector.get_health().last_error or "")
+
+
+@pytest.mark.asyncio
+async def test_a_page_that_is_not_json_without_a_redirect_says_what_it_is(sim_clock: SimClock) -> None:
+    def answer(request: httpx.Request) -> httpx.Response:
+        if str(request.url) == IMAGE:
+            return httpx.Response(404)
+        return httpx.Response(200, content=MAINTENANCE_PAGE.encode(), headers={"Content-Type": "text/html; charset=utf-8"})
+
+    collector = VigicruesCollector(http_client=Provider(answer=answer, latency_ticks=0).client())
+    with pytest.raises(CollectorUnavailableError, match=r"answered text/html, which is not JSON \(\d+ bytes\)"):
+        await collector.fetch_flow()
+
+
+@pytest.mark.asyncio
+async def test_when_the_site_goes_into_maintenance_the_last_flow_is_kept_and_the_error_is_readable(sim_clock: SimClock) -> None:
+    server = FakeVigicrues(recorded_payload())
+    healthy = server.answer
+    server.provider.answer = lambda request: maintenance_answer(request) if server.down else healthy(request)
+    collector = VigicruesCollector(http_client=httpx.AsyncClient(transport=httpx.MockTransport(server.provider), follow_redirects=True))
+    await collector.fetch_flow()
+    server.down = True
+    sim_clock.advance(vigicrues.SAFETY_S + 1)  # the flow is read again whatever the image says
+    fetched: Fetched[Any] = await collector.fetch_flow()
+    assert fetched.stale is True and len(fetched.value.vigilances) == 19
+    assert "redirected to" in (collector.get_health().last_error or "")
 
 
 def test_the_image_the_collector_looks_at_is_the_recorded_one() -> None:
