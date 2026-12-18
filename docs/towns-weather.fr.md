@@ -10,7 +10,7 @@ dans le même changement.
 
 Une carte qui nomme des villes (le site, l'appli Android, la carte de Home Assistant) dessine une pastille par ville : le ciel, la température, la pluie,
 un vent fort. Jusqu'ici, chaque ville était lue une maille à la fois quand elle entrait dans la vue (`GET /v1/points`). Cette réponse donne les
-mêmes champs pour une **liste fixe de 2 165 villes** en une seule requête, lue avant que quiconque la demande. Un client dessine les villes de la liste qui sont
+mêmes champs pour une **liste fixe de 2 632 villes** en une seule requête, lue avant que quiconque la demande. Un client dessine les villes de la liste qui sont
 dans la vue, et garde `GET /v1/points` pour un lieu que la liste ne contient pas.
 
 ## Requête
@@ -38,8 +38,8 @@ Avec un `If-None-Match` qui désigne l'étiquette courante (ou `*`), la réponse
   "generated_utc": 1795936500,
   "generated_at": "2026-11-29T07:15:00Z",
   "stale": false,
-  "count": 2165,
-  "read_count": 2165,
+  "count": 2632,
+  "read_count": 2632,
   "grid_deg": 0.05,
   "fields": ["id", "name", "name_fr", "country", "lat", "lon", "population",
              "source", "time_utc", "temp_c", "weather_code", "is_day", "wind_kmh", "wind_dir_deg", "gust_kmh", "rain_1h_mm", "rain_3h_mm"],
@@ -110,8 +110,19 @@ en attendant. Un client peut la demander toutes les 5 minutes (`max-age`) avec `
 
 ## Taille
 
-2 165 lignes : 245 Ko de JSON, 54 Ko compressés en gzip (mesuré le 29/11/2026, toutes les lignes lues). La liste elle-même est `app/data/towns.json.gz`
-(50 Ko), refaite par `tools/build_towns.py` à partir de deux fichiers épinglés (voir `SOURCES.md`, `towns_list`).
+2 632 lignes : environ 305 Ko de JSON et 90 Ko compressés en gzip (calculé le 18/12/2026 d'après la taille moyenne d'une ligne de la réponse de ce
+jour, 252 461 octets pour 2 165 lignes ; non mesuré sur une réponse réelle). La liste elle-même est `app/data/towns.json.gz` (62 Ko), refaite par
+`tools/build_towns.py` à partir de deux fichiers épinglés et des tuiles du fond de carte (voir `SOURCES.md`, `towns_list`).
+
+## Les lignes qui viennent du fond de carte
+
+Les 2 165 premières lignes sont les villes de l'[ADR 0052](decisions/0052-weather-of-the-towns.md) (en anglais) : les communes de France d'au moins
+10 000 habitants et les grandes villes de Natural Earth, la plus peuplée d'abord. Les 467 suivantes (`id` commençant par `bm-`, `population` nulle)
+sont des lieux que le fond de carte du site nomme, ajoutés par l'[ADR 0090](decisions/0090-towns-list-with-the-places-of-the-base-map.md) (en anglais)
+pour les mailles qu'une carte demande et que la liste n'avait pas : une carte qui dessine la météo d'une ville lit sa maille ici quand elle y est, et par
+`GET /v1/points` sinon. Une ligne `bm-` est là où la carte dessine le lieu : ce peut être une ville que la liste a déjà, à quelques kilomètres et dans la
+maille voisine (Londres, Marseille) ; un client qui dessine une pastille par ville de la liste laisse de côté les lignes `bm-`. Un lieu lu à la maille de
+deux zooms de la carte a deux lignes (`bm-<id>`, `bm-<id>-2`).
 
 ## Ce qu'elle n'est pas
 

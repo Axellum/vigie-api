@@ -608,9 +608,10 @@ CREDITS: dict[str, Credit] = {
         ),
         Credit(
             "towns_list",
-            "Vigie's list of towns (communes of France, Natural Earth)",
-            "Towns: chosen by Vigie from the Liste des communes de France (Ville de rêve, data.gouv.fr, Licence Ouverte 2.0) "
-            "and the populated places of Natural Earth (public domain)",
+            "Vigie's list of towns (communes of France, Natural Earth, OpenStreetMap)",
+            "Towns: chosen by Vigie from the Liste des communes de France (Ville de rêve, data.gouv.fr, Licence Ouverte 2.0), "
+            "the populated places of Natural Earth (public domain) and the places of the base map of the site, © OpenStreetMap "
+            "contributors (ODbL 1.0, https://www.openstreetmap.org/copyright), through the tiles of OpenFreeMap (https://openfreemap.org)",
             "ours",
         ),
         Credit(

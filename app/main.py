@@ -1873,8 +1873,9 @@ async def get_wind_field(response: Response) -> WindFieldMap:
     tags=["Weather"],
     description=(
         "The conditions now (temperature, WMO weather code, day or night, mean wind and its direction, gust, rain of the hour in "
-        "progress) of a fixed list of 2,165 towns (the communes of France of at least 10,000 inhabitants, overseas departments "
-        "included, and the main places of the world), in one answer, for the pills of a map. Read once an hour in batches from "
+        "progress) of a fixed list of 2,632 towns (the communes of France of at least 10,000 inhabitants, overseas departments "
+        "included, the main places of the world, and the places the base map names where those leave a cell of the grid without a town: "
+        "ADR 0090), in one answer, for the pills of a map. Read once an hour in batches from "
         "instances of Vigie's own (the vigie-meteo gateway over France, a self-hosted Open-Meteo elsewhere), never from the public "
         "Open-Meteo API. One row per town, the columns named by `fields`; a value the source did not give is null. Send back the "
         "`ETag` in `If-None-Match` to get a 304 while it has not changed. A model forecast at a grid node, not a measure; "
