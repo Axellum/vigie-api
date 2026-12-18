@@ -395,8 +395,9 @@ seule) n'y répond rien, et la carte dessine le style d'OpenFreeMap comme avant 
 grille météo (0,05°) des villes que le fond nomme dans la vue, 40 au plus (`vigie/card/towns`), et l'intégration répond avec
 ce qu'elle garde, après une requête au `/v1/points` de l'instance pour les mailles qu'elle n'a pas ou qui datent de plus de
 15 minutes. Un seul lecteur par instance sert toutes les entrées et tous les écrans : un serveur public répond à `/v1/points`
-3 fois par minute et 30 fois par heure pour une adresse, que tous les écrans d'une maison se partagent, si bien que
-l'intégration envoie une requête toutes les 21 secondes au plus et 24 par heure, et attend le `Retry-After` d'un 429. Elle
+20 fois par minute et 100 fois par heure pour une adresse, que tous les écrans d'une maison se partagent, si bien que
+l'intégration envoie une requête toutes les 4 secondes au plus et 75 par heure (les trois quarts, un quart restant aux autres clients de la
+maison), et attend le `Retry-After` d'un 429. Elle
 répond avec ce qu'elle a et le nombre de secondes après lequel redemander (`retry_s` ; `paused` quand la part de l'heure est
 épuisée). Pas le `/data/towns.json` du site lui-même : cette route appartient au site, pas à l'API, et une autre instance ne
 l'a pas. Les réponses sont réduites à ce que dessinent les pastilles et la fiche.

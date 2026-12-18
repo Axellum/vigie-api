@@ -1,5 +1,6 @@
 """The weather of the towns of the card's Map page (``vigie/card/towns``, ``towns.py``): one request of the instance's
-``/v1/points`` for the cells the screens ask, kept 15 minutes, at the pace the public server allows (3 a minute, 30 an hour).
+``/v1/points`` for the cells the screens ask, kept 15 minutes, at the pace the public server allows (20 a minute, 100 an hour for an
+address, three quarters of it for this reader).
 
 ``points_basque_2026-11-28.json`` is a real answer of the public instance for five cells of the Basque coast."""
 
@@ -23,6 +24,11 @@ from .payloads import URL
 
 POINTS = recorded("points_basque_2026-11-28.json")
 CELLS = [(p["lat"], p["lon"]) for p in POINTS["places"]]
+
+# What the public server lets an address ask of `/v1/points` (vigie-web `deploy/vps/Caddyfile`, zones `points_minute` and `points_hour`,
+# keyed on the address, an IPv6 /64 counting as one). The reader leaves a quarter of it to the other clients of the house.
+SERVER_PER_MINUTE, SERVER_PER_HOUR = 20, 100
+SHARE = 0.75
 
 
 def test_a_position_falls_on_the_cell_of_the_weather_grid() -> None:
@@ -102,15 +108,37 @@ async def test_the_towns_of_a_view_in_one_request_then_kept(reader: tuple[TownsR
 async def test_a_screen_that_asks_too_soon_gets_what_is_kept_and_when_to_ask_again(reader: tuple[TownsReader, FakeClient, Clock]) -> None:
     towns, client, clock = reader
     await towns.read(CELLS[:2])
-    clock.now += 5
-    answer = await towns.read(CELLS)  # three new cells, 5 s after a request
+    clock.now += 1
+    answer = await towns.read(CELLS)  # three new cells, 1 s after a request
     assert len(client.asked) == 1
     assert [t["weather"] is not None for t in answer["towns"]] == [True, True, False, False, False]
-    assert answer["retry_s"] == GAP_S - 5 and answer["paused"] is False
-    clock.now += GAP_S - 5
+    assert answer["retry_s"] == GAP_S - 1 and answer["paused"] is False
+    clock.now += GAP_S - 1
     answer = await towns.read(CELLS)
     assert client.asked[-1] == CELLS[2:]  # only the missing ones
-    assert all(t["weather"] for t in answer["towns"]) and answer["retry_s"] == FRESH_S - GAP_S  # the first two, read 21 s before
+    assert all(t["weather"] for t in answer["towns"]) and answer["retry_s"] == FRESH_S - GAP_S  # the first two, read GAP_S s before
+
+
+def test_the_pace_is_three_quarters_of_the_limits_of_the_public_server() -> None:
+    assert 60 / GAP_S == SHARE * SERVER_PER_MINUTE  # one request every 4 s: 15 a minute
+    assert PER_HOUR == SHARE * SERVER_PER_HOUR  # 75 an hour
+
+
+async def test_a_map_panned_without_a_pause_never_passes_the_share_of_the_server(reader: tuple[TownsReader, FakeClient, Clock]) -> None:
+    """Two hours of a screen that asks a new cell every second: the requests that go, counted as the server counts them."""
+    towns, client, clock = reader
+    sent: list[float] = []
+    for i in range(2 * 3600):
+        before = len(client.asked)
+        await towns.read([(40.0 + (i % 400) * 0.05, -4.0 + (i // 400) * 0.05)])
+        sent += [clock.now] * (len(client.asked) - before)
+        clock.now += 1
+    assert sent, "nothing was asked"
+    for start in sent:
+        assert sum(1 for at in sent if start <= at < start + 60) <= SHARE * SERVER_PER_MINUTE
+        assert sum(1 for at in sent if start <= at < start + 3600) <= SHARE * SERVER_PER_HOUR
+    first_hour = [at for at in sent if at < sent[0] + 3600]
+    assert len(first_hour) == PER_HOUR  # and it uses the share: the hour's requests go, none is held back by the minute's
 
 
 async def test_the_share_of_the_hour_is_never_passed(reader: tuple[TownsReader, FakeClient, Clock]) -> None:
@@ -139,6 +167,23 @@ async def test_a_429_waits_for_its_retry_after(reader: tuple[TownsReader, FakeCl
     clock.now += 1
     answer = await towns.read(CELLS[:1])
     assert len(client.asked) == 2 and answer["towns"][0]["weather"] is not None
+
+
+@pytest.mark.parametrize(("retry_after", "waits"), [(1, GAP_S), (None, 60), (GAP_S + 10, GAP_S + 10)])
+async def test_a_429_never_shortens_the_gap_and_without_a_retry_after_waits_a_minute(
+    reader: tuple[TownsReader, FakeClient, Clock], retry_after: int | None, waits: int
+) -> None:
+    towns, client, clock = reader
+    client.error = VigieRateLimitedError("/v1/points: HTTP 429", retry_after)
+    answer = await towns.read(CELLS[:1])
+    assert answer["towns"][0]["weather"] is None and answer["retry_s"] == waits
+    client.error = None
+    clock.now += waits - 1
+    await towns.read(CELLS[:1])
+    assert len(client.asked) == 1  # still waiting
+    clock.now += 1
+    await towns.read(CELLS[:1])
+    assert len(client.asked) == 2
 
 
 async def test_a_failed_request_keeps_what_was_read_and_tries_again_a_minute_later(reader: tuple[TownsReader, FakeClient, Clock]) -> None:
