@@ -61,7 +61,7 @@ Avec un `If-None-Match` qui désigne l'étiquette courante (ou `*`), la réponse
 | --- | --- |
 | `status` | `ok` une fois lue. `pending` avant la première lecture, après un démarrage sans rien sur le disque : les villes sont listées, leur météo est `null`, et une lecture a commencé. `not_configured` : l'instance n'a ni la passerelle (`VIGIE_METEO_GATEWAY_URL`) ni un Open-Meteo auto-hébergé (`VIGIE_OPEN_METEO_FORECAST_URL` qui n'est pas `open-meteo.com`) ; les villes sont listées avec une météo `null` |
 | `generated_utc`, `generated_at` | Quand la dernière lecture s'est terminée (secondes Unix, ISO 8601 UTC) ; `null` avant la première |
-| `stale` | `true` quand la lecture la plus récente a plus de 30 minutes (les instances n'ont pas répondu : une lecture a été manquée) |
+| `stale` | `true` quand la lecture la plus récente a plus de 30 minutes (les instances n'ont pas répondu : une lecture a été manquée) |
 | `count` | Le nombre de lignes (toutes les villes de la liste, toujours) |
 | `read_count` | Le nombre de lignes qui ont une lecture |
 | `grid_deg` | Le pas de la grille météo : une ville est lue au nœud où elle tombe, et deux villes d'un même nœud partagent une seule lecture |
@@ -92,7 +92,7 @@ Avec un `If-None-Match` qui désigne l'étiquette courante (ou `*`), la réponse
 | 13 | `wind_dir_deg` | entier ou null | D'où vient le vent, en degrés (0 à 359) |
 | 14 | `gust_kmh` | nombre ou null | Rafale à 10 m, km/h, 1 décimale |
 | 15 | `rain_1h_mm` | nombre ou null | Pluie de l'heure en cours (le cumul horaire qui se termine à la prochaine heure pleine), mm, 2 décimales |
-| 16 | `rain_3h_mm` | nombre ou null | Pluie des trois heures qui commencent au début de l'heure en cours (l'heure en cours et les deux suivantes), mm, 2 décimales : la somme de trois cumuls horaires, chacun tel que `GET /v1/points` le donne (jamais sous zéro, 2 décimales). C'est la somme que les cartes additionnent pour la pluie d'une pastille à « maintenant » (`sumOf(next3)` du site, `next3` de la carte), **pas** la pluie des 60 prochaines minutes que le site et la carte calculent à partir des intensités à 5 minutes une fois la maille en main. `null` quand une des trois heures n'a pas de cumul : aucun zéro ne tient lieu d'une heure que personne n'a donnée, et une carte qui la compte pour 0 afficherait un nombre plus petit |
+| 16 | `rain_3h_mm` | nombre ou null | Pluie des trois heures qui commencent au début de l'heure en cours (l'heure en cours et les deux suivantes), mm, 2 décimales : la somme de trois cumuls horaires, chacun tel que `GET /v1/points` le donne (jamais sous zéro, 2 décimales). C'est la somme que les cartes additionnent pour la pluie d'une pastille à « maintenant » (`sumOf(next3)` du site, `next3` de la carte), **pas** la pluie des 60 prochaines minutes que le site et la carte calculent à partir des intensités à 5 minutes une fois la maille en main. `null` quand une des trois heures n'a pas de cumul : aucun zéro ne tient lieu d'une heure que personne n'a donnée, et une carte qui la compte pour 0 afficherait un nombre plus petit |
 
 Une valeur que la source n'a pas donnée, ou qu'elle a donnée dans une autre unité, vaut `null` : rien n'est converti, estimé ni copié d'un voisin.
 Les colonnes 7 à 16 valent toutes `null` ensemble quand aucune lecture n'est arrivée jusqu'à la ville. Quand un lot échoue, ses villes gardent leur lecture précédente
