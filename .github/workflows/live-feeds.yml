@@ -1,14 +1,25 @@
 name: Live feeds
 
-# Once a week, ask each real provider once with the real collectors and check that the parsers still read
-# the answer (at least one item parsed, or a valid empty answer such as GDACS's HTTP 204).
+# Ask the real providers once with the real collectors and check that the parsers still read the answer
+# (at least one item parsed, or a valid empty answer such as GDACS's HTTP 204).
+#
+# - Every Monday: all the providers.
+# - Every other day of the week: only the sources of official warnings, a dozen requests. A warnings feed that changes its
+#   format is a place that shows "no warning" instead of the warning, so it is not left for up to a week.
+#
 # It runs only on a schedule or by hand, never in a pull request: the tests of the repository stay offline,
 # and a provider that changes its format or is down for a day never blocks a merge. A red run is the signal.
 
 on:
   schedule:
-    - cron: "23 5 * * 1" # Mondays, 05:23 UTC
+    - cron: "23 5 * * 1" # Mondays, 05:23 UTC: everything
+    - cron: "41 5 * * 0,2-6" # the other days, 05:41 UTC: the warnings feeds
   workflow_dispatch:
+    inputs:
+      warnings_only:
+        description: "Ask only the sources of official warnings (what the daily run does)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -16,6 +27,10 @@ permissions:
 jobs:
   live-feeds:
     name: Providers still answer in the expected format
+    # Not on the daily schedule: that one is the job below. A manual run asks everything unless `warnings_only` is ticked.
+    if: >-
+      (github.event_name == 'schedule' && github.event.schedule == '23 5 * * 1')
+      || (github.event_name == 'workflow_dispatch' && !inputs.warnings_only)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -35,3 +50,32 @@ jobs:
           # MET Norway and NOAA ask for an identifying contact: the address of this repository.
           VIGIE_CONTACT: ${{ github.server_url }}/${{ github.repository }}
         run: python tools/check_live_feeds.py
+
+  warnings-feeds:
+    name: Warnings feeds still answer in the expected format
+    if: >-
+      (github.event_name == 'schedule' && github.event.schedule == '41 5 * * 0,2-6')
+      || (github.event_name == 'workflow_dispatch' && inputs.warnings_only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Ask each source of official warnings once
+        env:
+          VIGIE_CONTACT: ${{ github.server_url }}/${{ github.repository }}
+        # The sources `GET /v1/vigilances` reads (Météo-France's own needs a key and runs on the server, not here: its age is
+        # `vigie_api_provider_data_age_seconds`). KNMI is skipped without its key, as in the weekly run.
+        run: >
+          python tools/check_live_feeds.py --only
+          meteoalarm_atom meteoalarm_cap dwd_cap eccc_alerts metservice_cap knmi_warnings smhi_warnings
+          geosphere_warnings noaa_nws vigicrues_flow tsunami_warning_centers wmo_swic
