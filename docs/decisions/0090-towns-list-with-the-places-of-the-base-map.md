@@ -113,12 +113,12 @@ none to the public API. The answer is about 305 KB of JSON (worked out from the 
 four an hour to two, at 7 and 47 past, and left the ceiling `towns_weather` at 135 an hour (121 held to 90 %). Over the two reads of an hour
 and one more, `max_batches_a_read()` gives 40 requests a read, where the list took 24. The replay of decision 2 was run again for longer
 lists, offline, with the same tool and the same tiles (`tools/build_towns.py --offline --max-batches N`; at 24 it rebuilds the bundled list
-with the same sha256). The share of pills whose cell is in the list, over the 4,764 views, and on named views of a desktop window:
+with the same sha256 with the count of the tool before; see below). The share of pills whose cell is in the list, over the 4,764 views, and on named views of a desktop window:
 
 | Requests a read | 24 (before) | 27 | 30 | 33 | **36, this list** | 40 |
 | --- | --- | --- | --- | --- | --- | --- |
-| Cells (gateway + self-hosted Open-Meteo) | 2,400 (900 + 1,500) | 2,700 | 3,000 | 3,300 | **3,600 (1,400 + 2,200)** | 4,000 |
-| Requests an hour, two reads | 48 | 54 | 60 | 66 | **72** | 80 |
+| Nodes read (gateway + self-hosted Open-Meteo) | 2,400 (898 + 1,502) | 2,700 | 3,000 | 3,300 | **3,600 (1,400 + 2,200)** | 4,000 |
+| Requests an hour, two reads | 48 (50 sent, see below) | 54 | 60 | 66 | **72** | 80 |
 | France, all views | 81 % | 87 % | 92 % | 92 % | **96 %** | 98 % |
 | Europe | 94 % | 99 % | 99.6 % | 99.7 % | **99.8 %** | 100 % |
 | the world | 87 % | 89 % | 91 % | 95 % | **96 %** | 99 % |
@@ -138,8 +138,20 @@ where France seen close (zoom 8) goes to 98 to 100 %; 40 adds 2 points in France
 places of the base map like them, and the places of the base map (1,667 rows, from the 2,166th) are ordered by how often a map asks their
 cell, so the old and the new ones mix (the first row that differs from the list before is the 2,603rd).
 
+**A request more than counted.** The list of 2,632 rows took **25 requests a read, not 24**: 9 to the gateway and 16 to the
+self-hosted Open-Meteo (898 and 1,502 nodes). The tool gave a cell to the gateway when the node of the cell is inside the box of France,
+where the service sends a town to the gateway when the town itself is: three towns are just outside the box at a node inside it
+(London twice, at 51.50 N, and Lucca, at 10.50 E), so the service reads their two nodes from the self-hosted Open-Meteo, whose
+1,502 nodes take 16 requests. Four reads an hour were 100 requests, not 96, and two reads 50, not 48, all under the ceiling. The tool
+now counts the nodes as the service sends them (`nodes_by_source`: the instance of a town's own position, a node once per instance;
+the position of the row for a place added), a test checks it on London, and the tests of the bundled list count the requests of the
+service itself (`TownsWeatherService`), not the cells of the list. The lists of the table above were built with that count, and a read
+of the list of 36 by the service, against instances replaced in the test, sends 14 requests to the gateway (1,400 nodes) and 22 to the
+self-hosted Open-Meteo (2,200).
+
 **Cost.** Two reads an hour of 36 requests: **72 requests an hour (28 to the gateway, 44 to the self-hosted Open-Meteo), 1,728 a day (672
-and 1,056)**, against 48 and 1,152 with 24 requests a read, and 96 and 2,304 in the morning of the same day (four reads of 24). None goes to
+and 1,056)**, against 50 and 1,200 with the list before (25 requests a read, counted as 24), and 100 and 2,400 in the morning of the same day
+(four reads of it, counted as 96 and 2,304). None goes to
 the public API. With a read more in the hour, 108 of the 121 held. **The ceiling is not changed.** `max_batches_a_read()` still gives 40:
 the tool's default is what the ceiling allows, the list is 36 by choice, so it is rebuilt with `python tools/build_towns.py --max-batches 36`,
 and the test `test_the_shipped_list_takes_36_requests_a_read_14_to_the_gateway_and_22_to_the_self_hosted_open_meteo` fails on a list rebuilt
