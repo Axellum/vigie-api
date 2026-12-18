@@ -9,6 +9,8 @@ caches have to be: why a cache read missed (``vigie_api_provider_cache_misses_to
 cells visitors ask for in an hour (``vigie_api_visitor_distinct_cells_*``, from ``app/visitor_cells.py``) and the CPU and memory of
 the process (``process_*``, Linux only). ``vigie_api_rain_nowcast_frames_total`` counts the steps of the six-hour rain map read from the
 gateway or from the portal: a step from the gateway sends no request to the portal, so ``vigie_api_provider_calls_total`` has nothing for it.
+``vigie_api_points_cells_total`` counts the cells asked of ``GET /v1/points`` by whether the towns summary (``GET /v1/towns/weather``)
+holds them (ADR 0089).
 """
 
 from __future__ import annotations
@@ -226,6 +228,20 @@ VISITOR_DISTINCT_CELLS_CURRENT_HOUR = Gauge(
     "'at least').",
     registry=REGISTRY,
 )
+
+POINTS_CELLS_REASONS = ("in_summary", "not_in_summary")
+
+POINTS_CELLS_TOTAL = Counter(
+    "vigie_api_points_cells_total",
+    "Cells (0.05-degree forecast nodes, each counted once per request) asked of GET /v1/points, by whether the cell is one of the nodes "
+    "of the towns of GET /v1/towns/weather (grid_lat, grid_lon of its rows): in_summary or not_in_summary. A count only, no place and no "
+    "visitor is kept. not_in_summary is an upper bound of the cells a map's pills ask for because the summary does not hold them, NOT "
+    "the fallback rate of the site: every other client of GET /v1/points (the Home Assistant card, the app, a script) is counted too.",
+    labelnames=("reason",),
+    registry=REGISTRY,
+)
+for _reason in POINTS_CELLS_REASONS:
+    POINTS_CELLS_TOTAL.labels(reason=_reason)  # both start at 0, so that the first 0 -> 1 is seen
 
 VISITOR_DISTINCT_CELLS_LAST_HOUR = Gauge(
     "vigie_api_visitor_distinct_cells_last_hour",
@@ -554,6 +570,14 @@ def record_provider_cache_eviction(provider_id: str, count: int = 1) -> None:
     """Record LRU cache evictions."""
     if count > 0:
         PROVIDER_CACHE_EVICTIONS_TOTAL.labels(provider=provider_id).inc(count)
+
+
+def record_points_cells(in_summary: int, not_in_summary: int) -> None:
+    """Record the cells of one ``GET /v1/points`` request: how many are among the nodes of the towns of the summary and how many are not."""
+    if in_summary > 0:
+        POINTS_CELLS_TOTAL.labels(reason="in_summary").inc(in_summary)
+    if not_in_summary > 0:
+        POINTS_CELLS_TOTAL.labels(reason="not_in_summary").inc(not_in_summary)
 
 
 def record_scheduler_job(job: str, duration_s: float, *, ok: bool) -> None:

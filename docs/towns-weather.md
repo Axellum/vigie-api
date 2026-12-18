@@ -26,7 +26,7 @@ No parameter. The answer is the same for every client.
 | --- | --- |
 | `Content-Type` | `application/json` |
 | `ETag` | a strong tag of the bytes (`"` + 32 hex digits + `"`); it changes when a reading or `stale` changes |
-| `Cache-Control` | `public, max-age=300, stale-while-revalidate=3600` |
+| `Cache-Control` | `public, max-age=300, stale-while-revalidate=900` |
 
 With an `If-None-Match` that names the current tag (or `*`), the answer is `304 Not Modified` with no body and the same headers.
 
@@ -38,19 +38,20 @@ With an `If-None-Match` that names the current tag (or `*`), the answer is `304 
   "generated_utc": 1795936500,
   "generated_at": "2026-11-29T07:15:00Z",
   "stale": false,
+  "oldest_time_utc": 1795935600,
   "count": 2165,
   "read_count": 2165,
   "grid_deg": 0.05,
   "fields": ["id", "name", "name_fr", "country", "lat", "lon", "population",
-             "source", "time_utc", "temp_c", "weather_code", "is_day", "wind_kmh", "wind_dir_deg", "gust_kmh", "rain_1h_mm", "rain_3h_mm"],
-  "units": {"temp_c": "°C", "wind_kmh": "km/h", "gust_kmh": "km/h", "wind_dir_deg": "degree", "rain_1h_mm": "mm", "rain_3h_mm": "mm", "time_utc": "s"},
+             "source", "time_utc", "temp_c", "weather_code", "is_day", "wind_kmh", "wind_dir_deg", "gust_kmh", "rain_1h_mm", "rain_3h_mm", "grid_lat", "grid_lon"],
+  "units": {"temp_c": "°C", "wind_kmh": "km/h", "gust_kmh": "km/h", "wind_dir_deg": "degree", "rain_1h_mm": "mm", "rain_3h_mm": "mm", "time_utc": "s", "grid_lat": "degree", "grid_lon": "degree"},
   "sources": {
     "meteofrance": "Source: Météo-France, modèles AROME et ARPEGE (https://portail-api.meteofrance.fr), through an Open-Meteo server ...",
     "open-meteo": "Weather data by Open-Meteo.com (https://open-meteo.com/)"
   },
   "towns": [
-    ["ne-Q1490", "Tokyo", null, "JP", 35.687, 139.7495, 35676000, "open-meteo", 1795936500, 11.1, 0, true, 10.5, 333, 46.4, 0.0, 0.0],
-    ["fr-75056", "Paris", null, "FR", 48.857, 2.352, 2103778, "meteofrance", 1795936500, 4.0, 53, false, 8.2, 165, 18.4, 0.0, 1.3]
+    ["ne-Q1490", "Tokyo", null, "JP", 35.687, 139.7495, 35676000, "open-meteo", 1795936500, 11.1, 0, true, 10.5, 333, 46.4, 0.0, 0.0, 35.7, 139.75],
+    ["fr-75056", "Paris", null, "FR", 48.857, 2.352, 2103778, "meteofrance", 1795936500, 4.0, 53, false, 8.2, 165, 18.4, 0.0, 1.3, 48.85, 2.35]
   ],
   "note": "The weather of a fixed list of towns ... Not for safety.",
   "attribution": "Source: Météo-France, modèles AROME et ARPEGE ... | Weather data by Open-Meteo.com (https://open-meteo.com/) | Towns: chosen by Vigie from ..."
@@ -61,9 +62,10 @@ With an `If-None-Match` that names the current tag (or `*`), the answer is `304 
 | --- | --- |
 | `status` | `ok` once read. `pending` before the first read after a start with nothing on disk: the towns are listed, their weather is `null`, and a read has started. `not_configured`: the instance has neither the gateway (`VIGIE_METEO_GATEWAY_URL`) nor a self-hosted Open-Meteo (`VIGIE_OPEN_METEO_FORECAST_URL` that is not `open-meteo.com`); the towns are listed with `null` weather |
 | `generated_utc`, `generated_at` | When the last read ended (Unix seconds, ISO 8601 UTC); `null` before the first |
-| `stale` | `true` when the newest reading is more than 30 minutes old (the instances did not answer: a read was missed) |
-| `count` | The number of rows (every town of the list, always) |
-| `read_count` | The number of rows that have a reading |
+| `stale` | `true` when the **newest** reading of the answer is more than 30 minutes old (the instances did not answer: a read was missed). It says nothing of a single batch that keeps failing while the others are read: its towns keep an old reading and `stale` stays `false`. **A client that needs the age of a town reads that row's `time_utc`** (column 8), not `stale` |
+| `oldest_time_utc` | The oldest `time_utc` of the rows (Unix seconds): the time of the town that has gone longest without a new reading; `null` when no town has a reading. A time, not an age, so the answer and its tag do not change with the clock: the age is the time now minus this. A client that wants "nothing here is more than N minutes old" compares it with the clock; one that wants the age of one town reads that row's `time_utc` |
+| `count` | The number of rows (every town of the list, always; `towns_weather.towns` of `GET /v1/health`) |
+| `read_count` | The number of **rows** that have a reading. Two towns of one node of the grid share one reading and both count (2,165 on 2026-12-18). It is not the number of readings: `towns_weather.read` of `GET /v1/health` counts the readings held, one per node and source (1,933 that day) |
 | `grid_deg` | The step of the weather grid: a town is read at the node it falls in, and two towns of one node share one reading |
 | `fields` | The columns of each row of `towns`, in this order (below) |
 | `units` | The unit of each column that has one |
@@ -92,10 +94,12 @@ With an `If-None-Match` that names the current tag (or `*`), the answer is `304 
 | 13 | `wind_dir_deg` | integer or null | Where the wind comes from, degrees (0 to 359) |
 | 14 | `gust_kmh` | number or null | Gust at 10 m, km/h, 1 decimal |
 | 15 | `rain_1h_mm` | number or null | Rain of the hour in progress (the hourly amount that ends at the next whole hour), mm, 2 decimals |
-| 16 | `rain_3h_mm` | number or null | Rain of the three hours that start at the start of the hour in progress (the hour in progress and the two after it), mm, 2 decimals: the sum of three hourly amounts, each as `GET /v1/points` gives it (never below zero, 2 decimals). It is the sum the maps add up for the rain of a pill at "now" (`sumOf(next3)` of the site, `next3` of the card), **not** the rain of the next 60 minutes that the site and the card work out from the 5-minute rates once they hold the cell (below). `null` when one of the three hours has no amount: no zero stands for an hour nobody gave, and a map that counts it as 0 would show a smaller number |
+| 16 | `rain_3h_mm` | number or null | Rain of the three hours that start at the start of the hour in progress (the hour in progress and the two after it), mm, 2 decimals: the sum of three hourly amounts, each rounded to 2 decimals as `GET /v1/points` rounds it. It is the sum the maps add up for the rain of a pill at "now" (`sumOf(next3)` of the site, `next3` of the card), **not** the rain of the next 60 minutes that the site and the card work out from the 5-minute rates once they hold the cell (below). `null` unless the three consecutive hours each have an amount that is a finite number and not negative: one that is missing, not a number or below zero makes the whole column `null`, never the sum of the others, and no zero stands for an hour nobody gave (a map that counts it as 0 would show a smaller number; `GET /v1/points` clamps a negative amount to 0, this column says `null` and leaves the place to `GET /v1/points`) |
+| 17 | `grid_lat` | number or null | Latitude of the node of the weather grid (`grid_deg`) the town is read at, degrees, 4 decimals at most: **the very number the API asked of the instance** for this town. Two towns of one node have the same two numbers (and share a reading). Take the node from here rather than rounding `lat` and `lon` yourself: the API rounds half to even (Python) and JavaScript's `Math.round` rounds half up, so a town on a half step falls on another node there (22 of the 2,165 towns, among them Dhaka, Surakarta, Ulan-Ude, Sousse and Bayonne: 1,933 distinct nodes by the API's rounding, 1,937 by JavaScript's). It is a fact of the town, not of a reading, so it is there before the first read; `null` only for a town no instance of ours reads (the same towns whose `source` stays `null` for ever) |
+| 18 | `grid_lon` | number or null | Longitude of that node, degrees, 4 decimals at most (`-180` to `180`) |
 
 A value the source did not give, or gave in another unit, is `null`: nothing is converted, estimated or copied from a neighbour.
-Columns 7 to 16 are all `null` together when no reading reached the town. When a batch fails, its towns keep their previous reading
+Columns 7 to 16 are all `null` together when no reading reached the town; columns 17 and 18 (the node) are known without a reading and are `null` only for a town no instance of ours reads. When a batch fails, its towns keep their previous reading
 with its own `time_utc`, so the rows of one answer may have different times.
 
 A client reads a row by the position of the name in `fields`, not by a fixed index: a column may be **added at the end** without notice;
@@ -107,10 +111,11 @@ Every 15 minutes, at 7, 22, 37 and 52 minutes past the hour, with the scheduler 
 for the answer within the last day (the `current` block of the instances moves by quarters of an hour, [ADR 0089](decisions/0089-towns-weather-rain-of-three-hours-every-15-minutes.md)).
 Without the scheduler, an answer more than 15 minutes old is read again in the background when it is asked for, and served as it is
 meanwhile. A client can ask every 5 minutes (`max-age`) with `If-None-Match`: a 304 costs a few hundred bytes.
+`stale-while-revalidate` is one read period (900 s, it was 3600 when the list was read once an hour): a cache that holds the answer may serve it for at most 5 + 15 minutes while it asks again, on top of the age of the readings themselves (about 24 minutes at most, a missed read excepted). A client that wants a fresher "now" asks with `If-None-Match`; it does not need another header.
 
 ## Size
 
-2,165 rows: 245 KB of JSON, 54 KB gzipped (measured on 2026-11-29 with every row read). The list itself is `app/data/towns.json.gz`
+2,165 rows, every one read, 19 columns: 276 KB of JSON, 86 KB gzipped (`gzip -6`), measured on 2026-12-18 by serializing the readings of the answer of the public server (it does not serve `rain_3h_mm` yet: that column was filled with `rain_1h_mm` for the measure). The two columns of the node are 24 KB of it and 10 KB gzipped (+9.5 % of the bytes, +13.1 % of the gzipped answer). The figure that stood here, 54 KB gzipped on 2026-11-29, is not one a measure of 2026-12-18 reproduces (75 KB for the 16 columns the public server serves, `gzip -6`). The list itself is `app/data/towns.json.gz`
 (50 KB), rebuilt by `tools/build_towns.py` from two pinned files (see `SOURCES.md`, `towns_list`).
 
 ## What it is not

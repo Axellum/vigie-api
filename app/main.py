@@ -164,6 +164,7 @@ from app.metrics import (
     METRICS_CONTENT_TYPE,
     MetricsMiddleware,
     preinitialize_open_meteo_metrics,
+    record_points_cells,
     start_event_loop_lag_monitor,
     stop_event_loop_lag_monitor,
     sync_and_render_metrics,
@@ -1270,6 +1271,8 @@ async def get_points_weather(
     place whose weather could not be read has `current` null and empty lists."""
     places = _parse_places(at)
     visitor_cells.note_all(places)
+    # How many of these cells the towns summary (GET /v1/towns/weather) holds: a count by reason, no place kept (ADR 0089).
+    record_points_cells(*aggregator.towns_weather.cells_in_summary(places))
     return await aggregator.build_points_response(places, hours=hours, days=days, medium_range=medium_range)
 
 
