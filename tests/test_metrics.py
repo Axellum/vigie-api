@@ -36,6 +36,46 @@ def _sample_value(samples: dict[str, list[tuple[dict[str, str], float]]], name: 
     raise AssertionError(f"Metric sample {name}{labels} not found in {samples.get(name, [])}")
 
 
+def _assert_no_place_in_exposition(payload: str, *places: str) -> None:
+    """No place in the exposition: not in a comment, not in a metric name or a label, and no sample is the value of one.
+
+    A search for the digits over the whole text also reads the numbers, and a duration that merely begins with the digits of a
+    longitude failed the test on a slow runner (``vigie_api_http_request_cpu_seconds_total{route="__unmatched__"} 2.3585...``).
+    A place leaks as text of a comment, a name or a label, or as a value equal to it.
+    """
+    for line in payload.splitlines():
+        if not line.strip():
+            continue
+        if line.startswith("#"):
+            text, value = line, None
+        else:
+            text, _, raw = line.rpartition(" ")
+            value = float(raw)
+        for place in places:
+            assert place not in text, f"{place!r} is in the text of {line!r}"
+            assert value is None or abs(value - float(place)) > 1e-9, f"{place!r} is the value of {line!r}"
+
+
+@pytest.mark.parametrize(
+    "leaking",
+    [
+        'vigie_api_http_requests_total{route="/v1/point/48.8566/2.3522"} 1.0',  # in a label
+        "vigie_api_followed_48.8566_total 1.0",  # in a name
+        "vigie_api_ws_followed_points 48.8566",  # as a value
+        "# HELP vigie_api_ws_followed_points Points near 48.8566, 2.3522.",  # in a comment
+    ],
+)
+def test_the_coordinates_guard_still_catches_a_place_in_the_exposition(leaking: str) -> None:
+    with pytest.raises(AssertionError):
+        _assert_no_place_in_exposition(f"# TYPE vigie_api_x gauge\nvigie_api_x 1.0\n{leaking}\n", "48.8566", "2.3522")
+
+
+def test_the_coordinates_guard_does_not_read_a_duration_that_begins_with_the_digits_of_a_longitude() -> None:
+    line = 'vigie_api_http_request_cpu_seconds_total{route="__unmatched__"} 2.3585438200001327'
+    assert "2.35" in line  # what the old search for the digits took for a leak
+    _assert_no_place_in_exposition(f"# TYPE vigie_api_x counter\n{line}\nvigie_api_y 48.0\n", "48.8566", "2.3522", "48.85", "2.35")
+
+
 class _DummyCollector(BaseCollector[dict[str, Any]]):
     def __init__(self, provider_id: str = "dummy_metrics_provider", quota: Quota | None = None) -> None:
         super().__init__(
@@ -90,8 +130,7 @@ def test_http_middleware_route_normalization_and_zero_pii(world: World) -> None:
     assert _sample_value(samples, "vigie_api_http_in_flight_requests", route="__unmatched__") == 0.0
 
     # Zero PII in exposition output
-    assert "48.8566" not in payload
-    assert "2.3522" not in payload
+    _assert_no_place_in_exposition(payload, "48.8566", "2.3522")
     assert "alice@example.org" not in payload
     assert "secret-path" not in payload
     assert "does-not-exist" not in payload
@@ -108,8 +147,7 @@ def test_websocket_gauges_count_without_coordinates(world: World) -> None:
         samples = _parse_samples(payload)
         assert _sample_value(samples, "vigie_api_ws_connections_active") >= 1.0
         assert _sample_value(samples, "vigie_api_ws_followed_points") >= 1.0
-        assert "48.85" not in payload
-        assert "2.35" not in payload
+        _assert_no_place_in_exposition(payload, "48.8566", "2.3522", "48.85", "2.35")
 
     after_payload = world.client.get("/internal/metrics").text
     after_samples = _parse_samples(after_payload)
