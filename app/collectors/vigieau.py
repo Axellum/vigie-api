@@ -441,20 +441,22 @@ class VigiEauCollector(BaseCollector[Any]):
         self.base_url = base_url.rstrip("/")
         self.grid_step_deg = grid_step_deg
 
-    async def fetch_point(self, lat: float, lon: float) -> Fetched[VigiEauZonesResult]:
+    async def fetch_point(self, lat: float, lon: float, *, with_commune: bool = True) -> Fetched[VigiEauZonesResult]:
         """Fetch drought restriction zones for ``(lat, lon)`` snapped to the grid cache cell.
 
         The request is sent for the grid node. When the node is in the department of the point, an answer with no zone and no date is
         asked again with a commune of that department, and every point of that department in the cell shares the answer. When it is not
         (a cell across a border), the point is never asked again with a commune, since VigiEau would read the availability of the node's
         department, and its answer is kept under a key of its own: it neither takes nor gives a confirmation read for another department.
+        ``with_commune=False`` asks the node alone in every case, under that same key: for a node near a border, which VigiEau may place
+        in no zone, a commune of the department would turn "not known" into "no restriction" (ADR 0092).
         """
         slat, slon = snap_to_grid(lat, lon, self.grid_step_deg)
         key = f"pt:{coord_str(slat)},{coord_str(slon)}"
-        same_department = department_of_point(lat, lon) == _department_of_node(slat, slon)
-        if not same_department:
+        ask_again = with_commune and department_of_point(lat, lon) == _department_of_node(slat, slon)
+        if not ask_again:
             key += ":no-commune"
-        return await self.fetch_ex(cache_key=key, mode="point", lat=slat, lon=slon, ask_again_with_commune=same_department)
+        return await self.fetch_ex(cache_key=key, mode="point", lat=slat, lon=slon, ask_again_with_commune=ask_again)
 
     async def fetch_commune(self, commune: str) -> Fetched[VigiEauZonesResult]:
         """Fetch drought restriction zones for one French INSEE commune code (e.g. ``75056``)."""

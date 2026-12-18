@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import math
 import threading
 import time
 from collections.abc import Mapping, Sequence
@@ -62,10 +63,11 @@ from app.collectors.avalanches import (
     SLFAvalancheCollector,
     is_bulletin_active,
     refresh_expiry_flags,
+    regions_touching_cell,
     resolve_avalanche_coverage,
     summarize_point_avalanche,
 )
-from app.collectors.base import BaseCollector, CollectorUnavailableError
+from app.collectors.base import BaseCollector, CollectorUnavailableError, Fetched
 from app.collectors.budget import share_budgets
 from app.collectors.candhis import CandhisCollector, candhis_key_from_env
 from app.collectors.coops_tides import CoopsTidesCollector
@@ -180,6 +182,8 @@ from app.collectors.vigieau import (
 from app.collectors.vigieau import (
     VIGIEAU_COUNTRIES,
     VigiEauCollector,
+    VigiEauZonesResult,
+    to_point_status,
 )
 from app.collectors.vigieau import (
     filter_zones as filter_vigieau_zones,
@@ -202,13 +206,16 @@ from app.collectors.weather import (
 )
 from app.models.activities import ActivitiesForecast
 from app.models.avalanches import (
+    AvalancheCellRegion,
     AvalancheQuery,
     AvalancheRegion,
     AvalancheResponse,
+    AvalancheSourceId,
     AvalancheStatus,
 )
 from app.models.drought import (
     DROUGHT_LEVEL_RANK,
+    DroughtCellPart,
     DroughtDepartmentsResponse,
     DroughtLevel,
     DroughtProfile,
@@ -377,6 +384,18 @@ async def _or_none(awaitable: Awaitable[T]) -> Optional[T]:
         return await awaitable
     except Exception:
         return None
+
+
+# The nodes of VigiEau's grid asked at most for the part of a cell inside its territories (ADR 0092): the cell of a 0.05° node holds
+# nine nodes of 0.02°; near a border the nearest ones may be in no zone (Halluin, 2026-12-18: the third).
+CELL_PART_MAX_NODES = 3
+
+
+def _grid_values(low: float, high: float, step: float) -> list[float]:
+    """The multiples of ``step`` from ``low`` to ``high``, both included, rounded as the grid writes them."""
+    first = math.ceil(round(low / step, 9))
+    last = math.floor(round(high / step, 9))
+    return [round(k * step, 6) for k in range(first, last + 1)]
 
 
 async def _none_coro() -> None:
@@ -1907,11 +1926,47 @@ class AggregatorService:
         """Return ``True`` offline when ``(lat, lon)`` lies inside a territory covered by VigiEau."""
         return any(code in VIGIEAU_COUNTRIES for code in self.vigilances.countries.countries_for_point(lat, lon))
 
-    async def get_drought_safe(self, lat: float, lon: float) -> Optional[DroughtStatus]:
-        """Read the compact VigiEau summary at ``lat, lon`` when in French coverage; ``None`` otherwise."""
+    async def get_drought_safe(self, lat: float, lon: float, cell: Optional[float] = None) -> Optional[DroughtStatus]:
+        """The compact drought block of ``/v1/point``: VigiEau's at the position inside its territories; with ``cell``, for a node outside
+        them whose cell reaches into one, VigiEau's in that part of the cell (``cell_part``, ADR 0092); else none."""
         if not self.is_in_vigieau_coverage(lat, lon):
-            return None
+            if cell is None:
+                return None
+            found = await _or_none(self._drought_of_cell_part(lat, lon, cell))
+            if found is None:
+                return None
+            part, fetched = found
+            return to_point_status(fetched.value).model_copy(update={"cell_part": part})
         return await _or_none(self.vigieau.fetch_point_status(lat, lon))
+
+    def drought_cell_nodes(self, lat: float, lon: float, cell: float) -> list[DroughtCellPart]:
+        """The nodes of VigiEau's grid inside the cell of width ``cell`` around ``(lat, lon)`` that are in its territories (by the rule of
+        ``is_in_vigieau_coverage``), the nearest to ``(lat, lon)`` first. Offline."""
+        step = self.vigieau.grid_step_deg
+        half = cell / 2.0
+        scale = math.cos(math.radians(lat))
+        found: list[tuple[float, float, float, str]] = []
+        for node_lat in _grid_values(lat - half, lat + half, step):
+            for node_lon in _grid_values(lon - half, lon + half, step):
+                covered = [c for c in self.vigilances.countries.countries_for_point(node_lat, node_lon) if c in VIGIEAU_COUNTRIES]
+                if covered:
+                    distance = round(math.hypot(node_lat - lat, (node_lon - lon) * scale), 9)
+                    found.append((distance, node_lat, node_lon, covered[0]))
+        found.sort()
+        return [DroughtCellPart(lat=node_lat, lon=node_lon, country=country) for _, node_lat, node_lon, country in found]
+
+    async def _drought_of_cell_part(
+        self, lat: float, lon: float, cell: float
+    ) -> Optional[tuple[DroughtCellPart, Fetched[VigiEauZonesResult]]]:
+        """VigiEau's answer in the covered part of the cell of a node outside its territories: at the nearest nodes of its grid there
+        (``CELL_PART_MAX_NODES`` at most, each asked alone and kept an hour), the first VigiEau places in a zone. An answer without a zone
+        is never taken: VigiEau says the same of a point outside France, so it would turn "not known" into "no restriction". None when
+        no node is in a zone; a request that fails raises, as for a position."""
+        for part in self.drought_cell_nodes(lat, lon, cell)[:CELL_PART_MAX_NODES]:
+            fetched = await self.vigieau.fetch_point(part.lat, part.lon, with_commune=False)
+            if fetched.value.zones:
+                return part, fetched
+        return None
 
     async def get_short_term_safe(self, lat: float, lon: float) -> Optional[ShortTerm]:
         """The AROME-PI forecast of the next hours at ``lat, lon`` in the France box; ``None`` outside it or when the gateway gives none."""
@@ -2023,8 +2078,69 @@ class AggregatorService:
         lon: float,
         source: Optional[Literal["slf", "euregio", "meteofrance", "nve"]] = None,
         include_expired: bool = False,
+        cell: Optional[float] = None,
     ) -> AvalancheResponse:
-        """Return the detailed avalanche bulletins at ``lat, lon`` for verified open-data coverage."""
+        """Return the detailed avalanche bulletins at ``lat, lon`` for verified open-data coverage.
+
+        ``cell``: ``lat, lon`` is the node of a grid cell of this width that stands for a position the client keeps to itself; the answer
+        then also carries the answer of every BRA massif and Euregio micro-region the cell touches (``cell_regions``, ADR 0092).
+        """
+        answer = await self._avalanches_at(lat=lat, lon=lon, source=source, include_expired=include_expired)
+        if cell is None:
+            return answer
+        now_utc = datetime.fromtimestamp(clock.wall(), tz=timezone.utc)
+        query = AvalancheQuery(lat=lat, lon=lon, cell=cell)
+        regions = await self._avalanche_cell_regions(
+            lat, lon, cell, query=query, source=source, include_expired=include_expired, now_utc=now_utc
+        )
+        return answer.model_copy(update={"query": query, "cell_regions": regions})
+
+    async def _avalanche_cell_regions(
+        self,
+        lat: float,
+        lon: float,
+        cell: float,
+        *,
+        query: AvalancheQuery,
+        source: Optional[str],
+        include_expired: bool,
+        now_utc: datetime,
+    ) -> list[AvalancheCellRegion]:
+        """The answer of each BRA massif and Euregio micro-region the cell of the node touches, read as for a point inside it: one cached
+        request a massif (BRA), the one feed of the Euregio. A region whose bulletin cannot be read is ``unavailable``; the rest stands."""
+        touching = regions_touching_cell(lat, lon, cell, euregio_index=self.euregio_avalanche.region_index, preferred_source=source)
+
+        async def one(covered_by: AvalancheSourceId, region: AvalancheRegion) -> AvalancheCellRegion:
+            try:
+                if covered_by == "meteofrance_bra":
+                    read = await self._get_bra_avalanches([region], query=query, now_utc=now_utc, include_expired=include_expired)
+                else:
+                    read = await self._get_euregio_avalanches([region], query=query, now_utc=now_utc, include_expired=include_expired)
+            except CollectorUnavailableError:
+                return AvalancheCellRegion(region_id=region.region_id, region_name=region.name, covered_by=covered_by, status="unavailable")
+            return AvalancheCellRegion(
+                region_id=region.region_id,
+                region_name=read.region_name or region.name,
+                covered_by=covered_by,
+                status=read.status if read.status in ("active", "confirmed_none") else "unavailable",  # type: ignore[arg-type]
+                max_danger_level=read.max_danger_level,
+                max_danger_label=read.max_danger_label,
+                bulletins=read.bulletins,
+                stale=read.stale,
+                attribution=read.attribution,
+            )
+
+        return list(await asyncio.gather(*(one(covered_by, region) for covered_by, region in touching)))
+
+    async def _avalanches_at(
+        self,
+        *,
+        lat: float,
+        lon: float,
+        source: Optional[Literal["slf", "euregio", "meteofrance", "nve"]] = None,
+        include_expired: bool = False,
+    ) -> AvalancheResponse:
+        """The detailed avalanche bulletins at ``lat, lon`` (``get_avalanches`` without a cell)."""
         now_utc = datetime.fromtimestamp(clock.wall(), tz=timezone.utc)
         chosen, regions = resolve_avalanche_coverage(
             lat,
@@ -2111,6 +2227,17 @@ class AggregatorService:
         if chosen == "nve_avalanche":
             return await self._get_nve_avalanches(regions, query=query, now_utc=now_utc, include_expired=include_expired)
 
+        return await self._get_euregio_avalanches(regions, query=query, now_utc=now_utc, include_expired=include_expired)
+
+    async def _get_euregio_avalanches(
+        self,
+        regions: list[AvalancheRegion],
+        *,
+        query: AvalancheQuery,
+        now_utc: datetime,
+        include_expired: bool,
+    ) -> AvalancheResponse:
+        """The Euregio answer of the micro-region(s) holding the point, the smallest first (one feed for the whole Euregio)."""
         try:
             fetched = await self.euregio_avalanche.fetch_feed(allow_stale_on_error=True)
         except Exception as exc:
@@ -2310,8 +2437,12 @@ class AggregatorService:
         commune: Optional[str] = None,
         water_type: Optional[DroughtWaterType] = None,
         profile: Optional[DroughtProfile] = None,
+        cell: Optional[float] = None,
     ) -> DroughtResponse:
-        """Return detailed VigiEau restriction zones and usage rules for a French position or commune INSEE code."""
+        """Return detailed VigiEau restriction zones and usage rules for a French position or commune INSEE code.
+
+        ``cell``: the position is the node of a grid cell of this width; outside VigiEau's territories, the answer is read in the part of
+        the cell inside them, when there is one VigiEau places in a zone (``cell_part``, ADR 0092)."""
         now_utc = int(time.time())
         attribution = credit_text(*DROUGHT)
         query: dict[str, Any] = {
@@ -2323,20 +2454,30 @@ class AggregatorService:
             "water_type": water_type,
             "profile": profile,
         }
+        if cell is not None:
+            query["cell"] = cell
+        cell_part: Optional[DroughtCellPart] = None
         if commune is None:
             assert lat is not None and lon is not None
             if not self.is_in_vigieau_coverage(lat, lon):
-                return DroughtResponse(
-                    server_utc=now_utc,
-                    query=query,
-                    status="outside_coverage",
-                    note=(
-                        "This coordinate is outside VigiEau coverage (metropolitan France and overseas "
-                        "departments 971-974, 976). No upstream request was sent."
-                    ),
-                    attribution=attribution,
-                )
-            fetched = await self.vigieau.fetch_point(lat, lon)
+                found = await self._drought_of_cell_part(lat, lon, cell) if cell is not None else None
+                if found is None:
+                    return DroughtResponse(
+                        server_utc=now_utc,
+                        query=query,
+                        status="outside_coverage",
+                        note=(
+                            "This coordinate is outside VigiEau coverage (metropolitan France and overseas "
+                            "departments 971-974, 976). No upstream request was sent."
+                            if cell is None or not self.drought_cell_nodes(lat, lon, cell)
+                            else "This coordinate is outside VigiEau coverage, and VigiEau placed none of the nodes of its grid asked in "
+                            "the covered part of the cell in a zone: the drought there is not known."
+                        ),
+                        attribution=attribution,
+                    )
+                cell_part, fetched = found
+            else:
+                fetched = await self.vigieau.fetch_point(lat, lon)
         else:
             fetched = await self.vigieau.fetch_commune(commune)
 
@@ -2374,6 +2515,7 @@ class AggregatorService:
             zones=filtered,
             availability=dict(raw.availability),
             as_of=latest_vigieau_as_of(raw.availability),
+            cell_part=cell_part,
             stale=fetched.stale,
             attribution=attribution,
         )
@@ -2492,9 +2634,11 @@ class AggregatorService:
         compact: bool = True,
         fire_radius_km: float = NEARBY_RADIUS_DEFAULT_KM,
         elevation_m: Optional[int] = None,
+        cell: Optional[float] = None,
     ) -> PointResponse:
         """Build the ``/v1/point`` response for a GPS device (boat, M5Stack Tab5, vehicle). ``elevation_m``: the altitude of the
-        weather (current, days, hours); the other blocks stay those of the place."""
+        weather (current, days, hours); the other blocks stay those of the place. ``cell``: the position is the node of a grid cell of
+        this width, for the drought (``get_drought_safe``, ADR 0092)."""
         include_marine = bool(marine or device_type == DeviceType.MARINE)
         # The radar of the area the point lies in: metropolitan France, an overseas mosaic (ADR 0037), else Europe's (OPERA) or
         # North America's (ECCC, ADR 0068); none elsewhere.
@@ -2531,7 +2675,7 @@ class AggregatorService:
             _or_none(self.rainviewer.fetch()) if self.rainviewer_enabled else _none_coro(),
             _or_none(self.marine.fetch_marine(lat, lon)) if include_marine else _none_coro(),
             _or_none(self.fires.nearby(lat, lon, fire_radius_km)),
-            self.get_drought_safe(lat, lon),
+            self.get_drought_safe(lat, lon, cell),
             self.get_avalanche_safe(lat, lon),
             self.meteofrance_radar.frames(radar_area) if self.meteofrance_radar is not None and radar_area is not None else _none_coro(),
             self.get_short_term_safe(lat, lon),
