@@ -102,7 +102,7 @@ def rows_by_id(body: bytes) -> dict[str, dict[str, Any]]:
 
 def test_the_bundled_list_of_towns() -> None:
     towns = tw.load_towns()
-    assert 1_500 <= len(towns) <= 3_000
+    assert 1_500 <= len(towns) <= 4_000  # 3,832 since the list takes 36 requests a read (ADR 0090, amendment)
     assert len({town.id for town in towns}) == len(towns)
     populations = [town.population or 0 for town in towns]
     assert populations == sorted(populations, reverse=True)

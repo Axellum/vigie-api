@@ -274,6 +274,18 @@ def test_one_read_of_the_shipped_list_fits_the_ceiling_with_a_read_more() -> Non
     assert (3600 / tw.REFRESH_S + 1) * requests <= ceiling  # the reads of an hour and one more inside one hour
 
 
+def test_the_shipped_list_takes_36_requests_a_read_14_to_the_gateway_and_22_to_the_self_hosted_open_meteo() -> None:
+    # The length chosen on 2026-12-18 (ADR 0090, amendment), under the 40 the ceiling lets the tool take: rebuilt with --max-batches 36
+    nodes: dict[str, set[tuple[float, float]]] = {}
+    for town in tw.load_towns():
+        cell = snap_to_grid(town.lat, town.lon, 0.05)
+        nodes.setdefault(tool.source_of(*cell), set()).add(cell)
+    per_source = {source: math.ceil(len(cells) / tw.BATCH_SIZE) for source, cells in nodes.items()}
+    assert per_source == {tw.SOURCE_METEOFRANCE: 14, tw.SOURCE_OPEN_METEO: 22}
+    assert sum(len(cells) for cells in nodes.values()) == 3600
+    assert sum(per_source.values()) * len(tw.READ_MINUTES) == 72  # requests an hour, against 96 every 15 minutes in the morning
+
+
 def test_the_list_file_says_where_the_places_of_the_base_map_come_from() -> None:
     data = json.loads(gzip.decompress((Path(tw.TOWNS_PATH)).read_bytes()))
     names = [s["name"] for s in data["sources"]]

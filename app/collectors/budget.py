@@ -297,12 +297,12 @@ QUOTAS: dict[str, Quota] = {
     # that protects the gateway (held to 90 %).
     "meteofrance_station_daily": Quota("vigie-meteo-station-daily", (Limit(300, 3000),), "https://github.com/Axellum/vigie-api/blob/main/SOURCES.md"),
     # The weather of the towns (``app/services/towns_weather.py``, ADR 0052), read from the gateway and the self-hosted Open-Meteo only, never
-    # from the public API: two reads an hour, at 7 and 47 past (ADR 0089), of 24 requests of 100 places each (ADR 0090), 48 an hour. A ceiling
-    # of our own that protects those instances: 135 requests an hour (held to 90 %: 121), set for the four reads an hour of 2026-12-18 and
-    # one more (a restart, a read made up after a stale answer) of 24 requests, 120; the two reads and one more now take 72 of it. It is
-    # left as it is. ``tools/build_towns.py`` takes the number of requests a read may have from this line and from the reads of an hour:
-    # 121 over three reads is 40, where the shipped list takes 24 (a list that grows to it is a change of its own). A ceiling of 81 (72
-    # held) would keep that number at 24 and still let a third read through in an hour.
+    # from the public API: two reads an hour, at 7 and 47 past (ADR 0089), of 36 requests of 100 places each (ADR 0090 and its amendment), 72 an
+    # hour. A ceiling of our own that protects those instances: 135 requests an hour (held to 90 %: 121), set for the four reads an hour of
+    # 2026-12-18 and one more (a restart, a read made up after a stale answer) of 24 requests, 120; the two reads and one more of 36 requests
+    # now take 108 of it. It is left as it is. ``tools/build_towns.py`` takes the number of requests a read may have from this line and from
+    # the reads of an hour: 121 over three reads is 40; the shipped list takes 36 by choice (rebuilt with ``--max-batches 36``, pinned by a
+    # test of ``tests/test_build_towns_base_map.py``).
     "towns_weather": Quota("vigie-towns-weather", (Limit(3600, 135),), "https://github.com/Axellum/vigie-api/blob/main/SOURCES.md"),
     "meteofrance_forests": Quota("vigie-meteo-forests", (Limit(300, 3000),), "https://github.com/Axellum/vigie-api/blob/main/SOURCES.md"),
     # VigiEau (https://api.vigieau.gouv.fr): MTES-MCT/vigieau-api configures ThrottlerModule at 300 requests per 15 minutes
