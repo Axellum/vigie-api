@@ -29,7 +29,7 @@ class RadarFrance(BaseModel):
         "`reunion` (La Réunion and Mauritius) or `new-caledonia` (Météo-France), `europe` (EUMETNET OPERA) or `north-america` (ECCC)",
     )
     status: Literal["ok", "not_configured", "unavailable"] = Field(
-        description="`ok`: the images are listed; `not_configured`: no radar gateway on this instance; `unavailable`: the gateway has no image to give"
+        description="`ok`: the images are listed; `not_configured`: no radar gateway on this instance; `unavailable`: the gateway has no image to give, or its newest is more than 30 minutes old"
     )
     frames: list[RadarFrame] = Field(
         description="the images kept, oldest first (one every `interval_minutes`: the last three hours of Météo-France's, the last hour of `europe` and `north-america`)"

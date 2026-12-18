@@ -6,6 +6,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Optional
 
+from app import clock
 from app.attribution import credit_text
 from app.collectors.meteofrance_radar import FRANCE, NOWCAST_TILE_PATH, MeteoFranceRadarCollector, credit_of, tile_path
 from app.models.radar import RadarFrame, RadarFrance, RadarLegendClass, RadarNowcastFrame, RadarNowcastFrance
@@ -32,6 +33,10 @@ WORLD_TEXTS: dict[str, tuple[str, str]] = {
         "ECCC Data Server End-use Licence (see SOURCES.md)",
     ),
 }
+# An image is published about two minutes after its date. When the newest one is older than this, the mosaic is not given: on 14/12/2026 the
+# gateway stopped reading the files of Météo-France, and for four days the list kept answering `ok` with the last image of that day, so a map
+# centred on France drew an old rain and left out the fresh mosaic of Europe under it.
+MAX_AGE_SECONDS = 30 * 60
 NOWCAST_LICENCE = "Not verified (free of charge on the Météo-France API portal; catalogue entry names no licence; see SOURCES.md)"
 NOWCAST_NOTE = (
     "Short-term rain nowcast (+5 min up to +90 min) from Météo-France PIAF, 5-minute steps drawn as tiles by a vigie-meteo gateway. "
@@ -50,7 +55,7 @@ async def radar_france(collector: Optional[MeteoFranceRadarCollector], area: str
     if collector is None:
         return RadarFrance(status="not_configured", frames=[], **base)
     frames = await collector.frames(area)
-    if frames is None:
+    if frames is None or clock.wall() - frames.epochs[-1] > MAX_AGE_SECONDS:
         return RadarFrance(status="unavailable", frames=[], **base)
     return RadarFrance(
         status="ok",
