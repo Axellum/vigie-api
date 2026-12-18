@@ -13,20 +13,33 @@ Call sobriety:
   every user profile and water-type filter at the same cell shares one cached upstream answer
   (filtering is applied locally in Python).
 - All endpoints share the ``vigieau`` quota (300 requests per 15 minutes per IP per
-  ``MTES-MCT/vigieau-api`` ``ThrottlerModule``; held to 90% in ``budget.py``) and a 1-hour cache TTL.
+  ``MTES-MCT/vigieau-api`` ``ThrottlerModule``; held to 90% in ``budget.py``) and a 1-hour cache TTL. An answer that says
+  ``unavailable`` is kept five minutes only (``UNAVAILABLE_TTL_SECONDS``): the source can be unwell for a few minutes, and the
+  hour would keep that for every visitor of the cell.
 - The 315 MB bulk GeoJSON (``/api/zones/publication``) is never downloaded.
+
+Why a point can read ``unavailable`` (read in the source code of VigiEau, ``apps/backend/src/zones`` of ``MTES-MCT/vigieau``, 2026-12-18;
+its documentation says nothing of it): VigiEau works out the availability of a department. Asked for ``lat`` and ``lon`` only, it takes the
+department from the zones it finds at the point; with no zone there is no department, so it answers ``unavailable`` with no date, which
+means "not known", not "nothing in force". Asked also for a ``commune`` it takes the department from the first digits of the commune code
+(it does not check that the point is in that commune), and then says ``confirmed_none`` when the department is certified with no zone.
+So a point with no zone and no date is asked once more with a commune of the department that holds it, found offline
+(``commune_of_point``). Nothing is ever read as "no restriction" unless VigiEau says ``confirmed_none``.
 """
 
 from __future__ import annotations
 
 import logging
+import math
 from dataclasses import dataclass, field
 from typing import Any, Literal, Optional, cast
 
 import httpx
 
+from app import metrics
 from app.attribution import DROUGHT, credit_text
 from app.collectors.base import BaseCollector, Collected, Fetched
+from app.collectors.budget import BudgetExhaustedError
 from app.collectors.grid import coord_str, snap_to_grid
 from app.models.drought import (
     DroughtAvailability,
@@ -43,11 +56,16 @@ from app.models.drought import (
     restrictions_in_force_for,
     worst_drought_level,
 )
+from app.services.catnat import ISO_TO_OVERSEAS_DEPT, default_catnat_index
+from app.services.forest_fire import department_of
+from app.services.geoindex import default_countries
 
 log = logging.getLogger("vigie.collectors.vigieau")
 
 BASE_URL = "https://api.vigieau.gouv.fr"
 TTL_SECONDS = 3600
+# How long an answer that says ``unavailable`` is kept: the source can be unwell for a few minutes, and an hour would keep that for every visitor.
+UNAVAILABLE_TTL_SECONDS = 300
 DEFAULT_GRID_STEP_DEG = 0.02
 
 # ISO 3166-1 alpha-2 codes covered by VigiEau (metropolitan France + 5 overseas departments).
@@ -68,6 +86,30 @@ LEGAL_NOTE = (
     "Provided by VigiEau for information only; only prefectural decrees published in the "
     "Recueil des Actes Administratifs (RAA) are legally authoritative."
 )
+
+
+def commune_of_point(lat: float, lon: float) -> Optional[str]:
+    """The INSEE code of a commune of the department that holds the point, found offline; ``None`` when no department holds it.
+
+    It is the commune whose centre is nearest **among the communes of that department** (the centres of the bundled GASPAR table), not
+    the commune whose border holds the point: VigiEau reads only the department from the code, so what matters is that the code is of the
+    right department. The department comes from the bundled NUTS3 shapes (metropolitan France and Corsica) or, for the overseas
+    departments, from the country of the point. A point near a border could have a commune of the next department as its nearest centre:
+    that is why the nearest is looked for in the department of the point only.
+    """
+    territory = "FR"
+    department = department_of(lat, lon)
+    if department is None:
+        overseas = [ISO_TO_OVERSEAS_DEPT[code] for code in default_countries().countries_for_point(lat, lon) if code in ISO_TO_OVERSEAS_DEPT]
+        if not overseas:
+            return None
+        department = overseas[0]
+        territory = next(iso for iso, dept in ISO_TO_OVERSEAS_DEPT.items() if dept == department)
+    entries = [entry for entry in default_catnat_index().by_territory.get(territory, ()) if entry.dept == department]
+    if not entries:
+        return None
+    cos_lat = math.cos(math.radians(lat))
+    return min(entries, key=lambda entry: (entry.lat - lat) ** 2 + ((entry.lon - lon) * cos_lat) ** 2).code
 
 
 @dataclass(frozen=True)
@@ -329,6 +371,9 @@ def to_point_status(result: VigiEauZonesResult) -> DroughtStatus:
 class VigiEauCollector(BaseCollector[Any]):
     """Sober, grid-cached collector for VigiEau (``api.vigieau.gouv.fr``)."""
 
+    # Its answers say whether the data is there (``available``, ``confirmed_none``, ``unavailable``): ``app/metrics.py`` counts them.
+    reports_availability = True
+
     def __init__(
         self,
         *,
@@ -383,21 +428,62 @@ class VigiEauCollector(BaseCollector[Any]):
         fetched = await self.fetch_point(lat, lon)
         return to_point_status(fetched.value)
 
+    def _collected(self, parsed: VigiEauZonesResult) -> Collected[Any]:
+        """A parsed ``/api/zones/v2`` answer with its lifetime in the cache, counted by what the source says about its availability."""
+        if parsed.status in ("available", "confirmed_none", "unavailable"):
+            metrics.record_provider_availability_outcome(self.provider_id, parsed.status)
+        lifetime = min(self.ttl_seconds, UNAVAILABLE_TTL_SECONDS) if parsed.status == "unavailable" else self.ttl_seconds
+        return Collected(value=parsed, fresh_for_s=float(lifetime))
+
+    async def _ask_again_with_commune(
+        self,
+        client: httpx.AsyncClient,
+        headers: dict[str, str],
+        point_params: dict[str, str],
+        first: VigiEauZonesResult,
+        slat: float,
+        slon: float,
+    ) -> VigiEauZonesResult:
+        """Ask once more, with the commune of the point, when the answer for the point alone has no zone and no date.
+
+        The first answer is a valid HTTP 200: whatever goes wrong here (no commune found offline, a late or refused request, an answer that
+        is not the one expected, the budget) it is kept, as it is, and the failure is not counted against the provider. The second answer
+        replaces it only when it says more: a zone, or a status other than ``unavailable``, or a date.
+        """
+        commune = commune_of_point(slat, slon)
+        if commune is None:
+            return first
+        try:
+            resp = await self._get(client, f"{self.base_url}/api/zones/v2", params={**point_params, "commune": commune}, headers=headers)
+            if resp.status_code != 200:
+                log.info("VigiEau: the request with a commune answered HTTP %s, the answer for the point alone is kept", resp.status_code)
+                return first
+            again = parse_zones_v2_payload(resp.json(), snapped_lat=slat, snapped_lon=slon)
+        except (httpx.HTTPError, BudgetExhaustedError, ValueError) as exc:
+            log.info("VigiEau: the request with a commune failed (%s), the answer for the point alone is kept", type(exc).__name__)
+            return first
+        if again.zones or again.status != "unavailable" or latest_as_of(again.availability) is not None:
+            return again
+        return first
+
     async def _collect(self, client: httpx.AsyncClient, **kwargs: Any) -> Collected[Any]:
         mode = kwargs["mode"]
         headers = {"Accept": "application/json"}
         if mode == "point":
             slat = float(kwargs["lat"])
             slon = float(kwargs["lon"])
+            point_params = {"lat": coord_str(slat), "lon": coord_str(slon)}
             resp = await self._get(
                 client,
                 f"{self.base_url}/api/zones/v2",
-                params={"lat": coord_str(slat), "lon": coord_str(slon)},
+                params=point_params,
                 headers=headers,
             )
             resp.raise_for_status()
             parsed = parse_zones_v2_payload(resp.json(), snapped_lat=slat, snapped_lon=slon)
-            return Collected(value=parsed, fresh_for_s=float(self.ttl_seconds))
+            if parsed.status == "unavailable" and not parsed.zones and latest_as_of(parsed.availability) is None:
+                parsed = await self._ask_again_with_commune(client, headers, point_params, parsed, slat, slon)
+            return self._collected(parsed)
 
         if mode == "commune":
             commune = str(kwargs["commune"])
@@ -430,8 +516,7 @@ class VigiEauCollector(BaseCollector[Any]):
                     fresh_for_s=300.0,
                 )
             resp.raise_for_status()
-            parsed = parse_zones_v2_payload(resp.json())
-            return Collected(value=parsed, fresh_for_s=float(self.ttl_seconds))
+            return self._collected(parse_zones_v2_payload(resp.json()))
 
         if mode == "departments":
             params: dict[str, str] = {}
