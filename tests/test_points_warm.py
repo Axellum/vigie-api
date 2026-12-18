@@ -5,6 +5,7 @@ Zero network calls: every provider is simulated with ``httpx.MockTransport`` or 
 
 from __future__ import annotations
 
+import asyncio
 from pathlib import Path
 from typing import Any
 
@@ -124,6 +125,40 @@ async def test_the_scheduler_warms_only_for_an_instance_with_its_own_open_meteo_
     await service.build_points_response([CHAMONIX])
     assert await scheduler.run_points_warm_cycle() is True
     assert passes == [1]
+    # The first pass of a process needs no client: its memory of them is empty, and so is its cache.
+    service.points_asked_utc = None
+    assert await scheduler.run_points_warm_cycle(after_restart=True) is True
+    assert passes == [1, 1]
+    monkeypatch.setattr(points_warm, "configured", lambda: False)
+    assert await scheduler.run_points_warm_cycle(after_restart=True) is False  # still never the public API
+    monkeypatch.setattr(points_warm, "configured", lambda: True)
     status = scheduler.get_status()
     assert (status["last_points_warm_read"], status["last_points_warm_failed"], status["last_points_warm_error"]) == (600, 0, None)
     assert status["last_points_warm_utc"] is not None
+
+
+async def test_the_loop_reads_the_towns_soon_after_the_start_not_after_a_whole_interval(
+    sim_clock: SimClock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service = make_service(tmp_path / "loop.db", open_meteo=OpenMeteoCollector(http_client=open_meteo_router().client()))
+    scheduler = BackgroundAlertScheduler(service, ws_hub=None)
+    sleeps: list[float] = []
+    calls: list[bool] = []
+
+    async def fake_sleep(seconds: float) -> None:
+        sleeps.append(seconds)
+        if len(sleeps) >= 3:
+            scheduler.running = False
+
+    async def cycle(after_restart: bool = False) -> bool:
+        calls.append(after_restart)
+        return True
+
+    monkeypatch.setattr(asyncio, "sleep", fake_sleep)
+    monkeypatch.setattr(scheduler, "run_points_warm_cycle", cycle)
+    scheduler.running = True
+    await scheduler._points_warm_loop()
+    assert points_warm.POINTS_WARM_FIRST_PASS_S < 60.0 < points_warm.POINTS_WARM_INTERVAL_S
+    assert sleeps[0] == points_warm.POINTS_WARM_FIRST_PASS_S  # the first pass is waited for a few seconds only
+    assert sleeps[1] == points_warm.POINTS_WARM_INTERVAL_S
+    assert calls[:2] == [True, False]  # the first is the one of the restart, the next ones need a client

@@ -1,0 +1,1 @@
+- **Weather of the towns**: the cells of the main towns are read ahead 30 seconds after the start of the API (they were read one interval later, and only after a client had asked), so that the pills of a map no longer take close to a minute to draw after a deployment (ADR 0087, amended).
