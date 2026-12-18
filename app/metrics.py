@@ -190,6 +190,19 @@ PROVIDER_CACHE_MISSES_TOTAL = Counter(
     registry=REGISTRY,
 )
 
+# What a source that says whether its data is there (``reports_availability`` on its collector) answered: bounded, and about no place.
+AVAILABILITY_STATUSES = ("available", "confirmed_none", "unavailable")
+
+PROVIDER_AVAILABILITY_OUTCOMES_TOTAL = Counter(
+    "vigie_api_provider_availability_outcomes_total",
+    "Answers read from a provider that says whether its data is there, by what it said: available (it has the data and some applies), "
+    "confirmed_none (it checked and nothing applies), unavailable (it cannot say). Counted once per answer read from the provider, not per "
+    "request of a visitor; no place in any label. A provider that answers 200 and unavailable for most of its reads looks healthy in "
+    "vigie_api_provider_circuit_state while giving nothing.",
+    labelnames=("provider", "status"),
+    registry=REGISTRY,
+)
+
 PROVIDER_CACHE_EVICTIONS_TOTAL = Counter(
     "vigie_api_provider_cache_evictions_total",
     "Total LRU cache evictions per provider collector.",
@@ -511,6 +524,12 @@ def record_provider_cache_miss(provider_id: str, reason: str) -> None:
     PROVIDER_CACHE_MISSES_TOTAL.labels(provider=provider_id, reason=reason).inc()
 
 
+def record_provider_availability_outcome(provider_id: str, status: str) -> None:
+    """Record what a provider said about its data in one answer (one of ``AVAILABILITY_STATUSES``)."""
+    if status in AVAILABILITY_STATUSES:
+        PROVIDER_AVAILABILITY_OUTCOMES_TOTAL.labels(provider=provider_id, status=status).inc()
+
+
 def record_provider_cache_eviction(provider_id: str, count: int = 1) -> None:
     """Record LRU cache evictions."""
     if count > 0:
@@ -609,6 +628,9 @@ def _sync_collectors(collectors: list[Any]) -> None:
         PROVIDER_CACHE_ENTRIES.labels(provider=provider_id).set(len(collector._cache))
         for reason in CACHE_MISS_REASONS:  # a series that does not exist yet reads as absent, not as zero
             PROVIDER_CACHE_MISSES_TOTAL.labels(provider=provider_id, reason=reason)
+        if getattr(collector, "reports_availability", False):
+            for status in AVAILABILITY_STATUSES:
+                PROVIDER_AVAILABILITY_OUTCOMES_TOTAL.labels(provider=provider_id, status=status)
         PROVIDER_CIRCUIT_STATE.labels(provider=provider_id).set(
             _CIRCUIT_STATE_VALUES.get(collector.circuit_state, 0)
         )
