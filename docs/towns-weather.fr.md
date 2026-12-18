@@ -38,6 +38,7 @@ Avec un `If-None-Match` qui désigne l'étiquette courante (ou `*`), la réponse
   "generated_utc": 1795936500,
   "generated_at": "2026-11-29T07:15:00Z",
   "stale": false,
+  "oldest_time_utc": 1795935600,
   "count": 2165,
   "read_count": 2165,
   "grid_deg": 0.05,
@@ -61,9 +62,10 @@ Avec un `If-None-Match` qui désigne l'étiquette courante (ou `*`), la réponse
 | --- | --- |
 | `status` | `ok` une fois lue. `pending` avant la première lecture, après un démarrage sans rien sur le disque : les villes sont listées, leur météo est `null`, et une lecture a commencé. `not_configured` : l'instance n'a ni la passerelle (`VIGIE_METEO_GATEWAY_URL`) ni un Open-Meteo auto-hébergé (`VIGIE_OPEN_METEO_FORECAST_URL` qui n'est pas `open-meteo.com`) ; les villes sont listées avec une météo `null` |
 | `generated_utc`, `generated_at` | Quand la dernière lecture s'est terminée (secondes Unix, ISO 8601 UTC) ; `null` avant la première |
-| `stale` | `true` quand la lecture la plus récente a plus de 30 minutes (les instances n'ont pas répondu : une lecture a été manquée) |
-| `count` | Le nombre de lignes (toutes les villes de la liste, toujours) |
-| `read_count` | Le nombre de lignes qui ont une lecture |
+| `stale` | `true` quand la lecture **la plus récente** de la réponse a plus de 30 minutes (les instances n'ont pas répondu : une lecture a été manquée). Elle ne dit rien d'un lot qui échoue en continu pendant que les autres sont lus : ses villes gardent une vieille lecture et `stale` reste `false`. **Un client qui a besoin de l'âge d'une ville lit le `time_utc` de sa ligne** (colonne 8), pas `stale` |
+| `oldest_time_utc` | Le plus ancien `time_utc` des lignes (secondes Unix) : l'heure de la ville qui attend sa nouvelle lecture depuis le plus longtemps ; `null` quand aucune ville n'a de lecture. Une heure, pas un âge, donc la réponse et son étiquette ne changent pas avec l'horloge : l'âge est l'heure actuelle moins celle-ci. Un client qui veut « rien ici n'a plus de N minutes » la compare à l'horloge ; celui qui veut l'âge d'une ville lit le `time_utc` de sa ligne |
+| `count` | Le nombre de lignes (toutes les villes de la liste, toujours ; `towns_weather.towns` de `GET /v1/health`) |
+| `read_count` | Le nombre de **lignes** qui ont une lecture. Deux villes d'un même nœud de la grille se partagent une lecture et comptent toutes les deux (2 165 le 18/12/2026). Ce n'est pas le nombre de lectures : `towns_weather.read` de `GET /v1/health` compte les lectures gardées, une par nœud et par source (1 933 ce jour-là) |
 | `grid_deg` | Le pas de la grille météo : une ville est lue au nœud où elle tombe, et deux villes d'un même nœud partagent une seule lecture |
 | `fields` | Les colonnes de chaque ligne de `towns`, dans cet ordre (plus bas) |
 | `units` | L'unité de chaque colonne qui en a une |

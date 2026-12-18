@@ -38,6 +38,7 @@ With an `If-None-Match` that names the current tag (or `*`), the answer is `304 
   "generated_utc": 1795936500,
   "generated_at": "2026-11-29T07:15:00Z",
   "stale": false,
+  "oldest_time_utc": 1795935600,
   "count": 2165,
   "read_count": 2165,
   "grid_deg": 0.05,
@@ -61,9 +62,10 @@ With an `If-None-Match` that names the current tag (or `*`), the answer is `304 
 | --- | --- |
 | `status` | `ok` once read. `pending` before the first read after a start with nothing on disk: the towns are listed, their weather is `null`, and a read has started. `not_configured`: the instance has neither the gateway (`VIGIE_METEO_GATEWAY_URL`) nor a self-hosted Open-Meteo (`VIGIE_OPEN_METEO_FORECAST_URL` that is not `open-meteo.com`); the towns are listed with `null` weather |
 | `generated_utc`, `generated_at` | When the last read ended (Unix seconds, ISO 8601 UTC); `null` before the first |
-| `stale` | `true` when the newest reading is more than 30 minutes old (the instances did not answer: a read was missed) |
-| `count` | The number of rows (every town of the list, always) |
-| `read_count` | The number of rows that have a reading |
+| `stale` | `true` when the **newest** reading of the answer is more than 30 minutes old (the instances did not answer: a read was missed). It says nothing of a single batch that keeps failing while the others are read: its towns keep an old reading and `stale` stays `false`. **A client that needs the age of a town reads that row's `time_utc`** (column 8), not `stale` |
+| `oldest_time_utc` | The oldest `time_utc` of the rows (Unix seconds): the time of the town that has gone longest without a new reading; `null` when no town has a reading. A time, not an age, so the answer and its tag do not change with the clock: the age is the time now minus this. A client that wants "nothing here is more than N minutes old" compares it with the clock; one that wants the age of one town reads that row's `time_utc` |
+| `count` | The number of rows (every town of the list, always; `towns_weather.towns` of `GET /v1/health`) |
+| `read_count` | The number of **rows** that have a reading. Two towns of one node of the grid share one reading and both count (2,165 on 2026-12-18). It is not the number of readings: `towns_weather.read` of `GET /v1/health` counts the readings held, one per node and source (1,933 that day) |
 | `grid_deg` | The step of the weather grid: a town is read at the node it falls in, and two towns of one node share one reading |
 | `fields` | The columns of each row of `towns`, in this order (below) |
 | `units` | The unit of each column that has one |

@@ -25,7 +25,14 @@ ends at the next whole hour) and the rain of the three hours from the start of t
 hourly amounts the maps add up for a pill, ``RAIN_WINDOW_HOURS``). A value the source did not give is ``null``, and so is the sum of
 three hours of which one is missing, not a number or negative: no zero stands for an hour nobody gave. A town no reading reached has only ``null`` weather.
 When a batch fails, its towns keep their previous reading, with its own ``time_utc``: an answer is never older than the one before.
-The answer says ``stale`` when its newest reading is older than ``STALE_S``.
+The answer says ``stale`` when its **newest** reading is older than ``STALE_S``, so one batch that keeps failing does not make it
+stale while the others are read: a client that needs the age of a town reads that row's own ``time_utc``, and ``oldest_time_utc``
+(the oldest ``time_utc`` of the rows) says how far behind the worst row is.
+
+**What is counted.** Three numbers that look alike count three different things. ``count`` is the number of rows (every town of the
+list, always). ``read_count`` is the number of **rows** that have a reading: two towns of one node share one reading and both count.
+``towns_weather.read`` of ``GET /v1/health`` (``status()``) is the number of **readings held**, one per node and source: fewer than
+``read_count`` as soon as two towns share a node (2,165 and 1,933 on 2026-12-18).
 
 **When.** With the scheduler on, every ``REFRESH_S`` (15 minutes: the ``current`` block of the instances moves by quarters of an hour,
 ADR 0089) from ``READ_MINUTE`` past the hour, that is at 7, 22, 37 and 52 minutes past (the instances take the new hour of their
@@ -472,7 +479,8 @@ class TownsWeatherService:
         else:
             status = "ok"
         rows: list[list[Any]] = []
-        read = 0
+        rows_read = 0  # ``read_count``: the rows that have a reading, however many of them share one
+        oldest: Optional[int] = None  # the oldest ``time_utc`` of the rows
         sources_used: set[str] = set()
         for town in self.towns:
             source = self.source_of[town.id]
@@ -481,7 +489,8 @@ class TownsWeatherService:
             if reading is None:
                 row.extend([None] * len(WEATHER_FIELDS))
             else:
-                read += 1
+                rows_read += 1
+                oldest = reading.time_utc if oldest is None else min(oldest, reading.time_utc)
                 sources_used.add(reading.source)
                 row.extend(
                     [
@@ -505,8 +514,9 @@ class TownsWeatherService:
             "generated_utc": generated,
             "generated_at": None if generated is None else datetime.fromtimestamp(generated, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "stale": stale,
+            "oldest_time_utc": oldest,
             "count": len(rows),
-            "read_count": read,
+            "read_count": rows_read,
             "grid_deg": self.grid_deg,
             "fields": list(FIELDS),
             "units": UNITS,
@@ -561,7 +571,8 @@ class TownsWeatherService:
         return count
 
     def status(self) -> dict[str, Any]:
-        """What ``GET /v1/health`` says of it."""
+        """What ``GET /v1/health`` says of it. ``read`` is the number of readings held, one per node and source (1,933 on 2026-12-18),
+        not the ``read_count`` of the answer, which counts the rows that have one (2,165): a node read for two towns is one here."""
         return {
             "configured": self.configured,
             "towns": len(self.towns),

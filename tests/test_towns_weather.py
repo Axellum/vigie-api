@@ -21,6 +21,7 @@ from fastapi.testclient import TestClient
 
 from app.collectors.weather import OpenMeteoCollector
 from app.main import aggregator, app
+from app.models.towns_weather import TownsWeatherResponse
 from app.services import towns_weather as tw
 from tests.helpers import Provider, SimClock
 
@@ -195,6 +196,51 @@ async def test_two_towns_of_one_node_share_one_reading(sim_clock: SimClock) -> N
     assert server.asked[0][1] == 1  # one node asked
     rows = rows_by_id(s.answer()[0])
     assert rows["fr-99999"]["temp_c"] == rows["fr-75056"]["temp_c"]
+
+
+async def test_the_counts_say_what_they_count_rows_with_a_reading_and_readings_held(sim_clock: SimClock) -> None:
+    set_time(sim_clock, RECORDED_AT)
+    twin = tw.Town("fr-99999", "Next door", None, "FR", 48.86, 2.36, 10_000)
+    unreachable = tw.Town("ne-Q1", "Nowhere", None, "XX", 10.0, 10.0, 5_000)  # no instance of ours reads it (no Open-Meteo)
+    s = service(Instances(), towns=(TOWNS[0], twin, TOWNS[1], unreachable), open_meteo=None)
+    assert await s.refresh()
+    answer = json.loads(s.answer()[0])
+    # Four rows, three of them read, two of those by one reading: ``count`` rows, ``read_count`` rows with a reading, ``read`` readings.
+    assert answer["count"] == 4 and answer["read_count"] == 3
+    assert s.status()["towns"] == 4 and s.status()["read"] == 2
+
+
+async def test_the_answer_says_how_old_its_oldest_reading_is_while_stale_follows_the_newest(sim_clock: SimClock) -> None:
+    set_time(sim_clock, RECORDED_AT)
+    server = Instances()
+    s = service(server)
+    pending = json.loads(s.answer()[0])
+    assert pending["oldest_time_utc"] is None  # nothing is read
+    await s._refresh_task  # type: ignore[misc]
+    first = json.loads(s.answer()[0])
+    recorded = int(at("2026-11-29T07:15:00"))
+    assert first["oldest_time_utc"] == recorded and first["stale"] is False
+    # One hour later the gateway answers with newer conditions, the self-hosted Open-Meteo no longer does: its towns keep a reading
+    # that is now an hour old, and ``stale`` (the newest reading) stays false, which is why the answer carries the oldest one.
+    sim_clock.advance(3600)
+    server.failing = {"open-meteo.test"}
+
+    def newer(item: dict[str, Any]) -> None:
+        item["current"]["time"] = "2026-11-29T08:15"
+
+    server.transform = newer
+    assert await s.refresh()
+    answer = json.loads(s.answer()[0])
+    rows = rows_by_id(s.answer()[0])
+    assert answer["stale"] is False and answer["oldest_time_utc"] == recorded
+    assert rows["fr-75056"]["time_utc"] == int(at("2026-11-29T08:15:00")) and rows["ne-Q1490"]["time_utc"] == recorded
+    assert answer["oldest_time_utc"] == min(row["time_utc"] for row in rows.values())
+    assert json.loads(s.answer()[0])["oldest_time_utc"] == answer["oldest_time_utc"]
+    # A time, not an age: the clock moving does not change it, nor the entity tag while ``stale`` does not change.
+    body, etag = s.answer()
+    sim_clock.advance(300)
+    assert s.answer() == (body, etag)
+    assert set(answer) == set(TownsWeatherResponse.model_fields)  # the schema of the documentation says everything the answer says
 
 
 async def test_a_batch_that_fails_keeps_its_towns_previous_reading(sim_clock: SimClock) -> None:
