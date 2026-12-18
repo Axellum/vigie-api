@@ -1070,7 +1070,8 @@ ne l'est pas : elle est à nous et hors du quota public, donc comptée à part (
 série `vigie_api_open_meteo_self_hosted_calls_total`), et une source que l'instance répond seule affiche `calls_24h` 0 tant qu'elle
 fonctionne. Comptées dans `calls_24h`, ces lectures (environ 57 000 le 18/12/2026) feraient plusieurs fois le budget quotidien de l'API
 publique et lui feraient refuser les requêtes qu'on lui adresse en repli. Il en va de même pour la carte de la pluie des six prochaines
-heures quand la passerelle tient l'étape : aucune requête ne part au portail, donc aucune n'est comptée. Un fournisseur qui
+heures quand la passerelle tient l'étape : aucune requête ne part au portail, donc aucune n'est comptée ; les étapes sont comptées à part selon l'endroit où elles ont été
+lues (`vigie_api_rain_nowcast_frames_total{source="gateway|portal"}`). Un fournisseur qui
 **publie un quota** a aussi un budget ; les quotas sont déclarés en un seul endroit,
 `app/collectors/budget.py` (`QUOTAS`), et listés avec leur page source dans [`SOURCES.md`](../SOURCES.md) (en anglais) :
 Open-Meteo (un quota pour ses quatre API : prévisions, qualité de l'air, débit de rivière, marine), MET Norway,
