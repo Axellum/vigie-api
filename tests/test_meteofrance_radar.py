@@ -227,6 +227,18 @@ def test_the_list_route(world: World, sim_clock: SimClock) -> None:
     assert world.client.get("/v1/radar/france").json()["status"] == "not_configured"
 
 
+def test_a_mosaic_whose_newest_image_is_old_is_not_given(world: World, sim_clock: SimClock) -> None:
+    """On 14/12/2026 the gateway stopped reading Meteo-France's files and the list went on saying `ok` with the image of that day."""
+    world.aggregator.meteofrance_radar = collector(gateway())
+    sim_clock.now = LAST - sim_clock.EPOCH + 29 * 60  # 29 minutes after the newest image: still given
+    assert world.client.get("/v1/radar/france").json()["status"] == "ok"
+    sim_clock.now = LAST - sim_clock.EPOCH + 31 * 60
+    world.aggregator.meteofrance_radar = collector(gateway())  # a new list (the cache of the first one is kept two minutes)
+    body = world.client.get("/v1/radar/france").json()
+    assert body["status"] == "unavailable" and body["frames"] == [] and body["latest_utc"] is None
+    assert body["tile_url_template"] is None and body["legend"] == []
+
+
 def test_the_tile_route(world: World, sim_clock: SimClock) -> None:
     provider = gateway()
     world.aggregator.meteofrance_radar = collector(provider)
