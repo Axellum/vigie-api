@@ -42,15 +42,15 @@ With an `If-None-Match` that names the current tag (or `*`), the answer is `304 
   "read_count": 2165,
   "grid_deg": 0.05,
   "fields": ["id", "name", "name_fr", "country", "lat", "lon", "population",
-             "source", "time_utc", "temp_c", "weather_code", "is_day", "wind_kmh", "wind_dir_deg", "gust_kmh", "rain_1h_mm"],
-  "units": {"temp_c": "°C", "wind_kmh": "km/h", "gust_kmh": "km/h", "wind_dir_deg": "degree", "rain_1h_mm": "mm", "time_utc": "s"},
+             "source", "time_utc", "temp_c", "weather_code", "is_day", "wind_kmh", "wind_dir_deg", "gust_kmh", "rain_1h_mm", "rain_3h_mm"],
+  "units": {"temp_c": "°C", "wind_kmh": "km/h", "gust_kmh": "km/h", "wind_dir_deg": "degree", "rain_1h_mm": "mm", "rain_3h_mm": "mm", "time_utc": "s"},
   "sources": {
     "meteofrance": "Source: Météo-France, modèles AROME et ARPEGE (https://portail-api.meteofrance.fr), through an Open-Meteo server ...",
     "open-meteo": "Weather data by Open-Meteo.com (https://open-meteo.com/)"
   },
   "towns": [
-    ["ne-Q1490", "Tokyo", null, "JP", 35.687, 139.7495, 35676000, "open-meteo", 1795936500, 11.1, 0, true, 10.5, 333, 46.4, 0.0],
-    ["fr-75056", "Paris", null, "FR", 48.857, 2.352, 2103778, "meteofrance", 1795936500, 4.0, 53, false, 8.2, 165, 18.4, 0.0]
+    ["ne-Q1490", "Tokyo", null, "JP", 35.687, 139.7495, 35676000, "open-meteo", 1795936500, 11.1, 0, true, 10.5, 333, 46.4, 0.0, 0.0],
+    ["fr-75056", "Paris", null, "FR", 48.857, 2.352, 2103778, "meteofrance", 1795936500, 4.0, 53, false, 8.2, 165, 18.4, 0.0, 1.3]
   ],
   "note": "The weather of a fixed list of towns ... Not for safety.",
   "attribution": "Source: Météo-France, modèles AROME et ARPEGE ... | Weather data by Open-Meteo.com (https://open-meteo.com/) | Towns: chosen by Vigie from ..."
@@ -61,7 +61,7 @@ With an `If-None-Match` that names the current tag (or `*`), the answer is `304 
 | --- | --- |
 | `status` | `ok` once read. `pending` before the first read after a start with nothing on disk: the towns are listed, their weather is `null`, and a read has started. `not_configured`: the instance has neither the gateway (`VIGIE_METEO_GATEWAY_URL`) nor a self-hosted Open-Meteo (`VIGIE_OPEN_METEO_FORECAST_URL` that is not `open-meteo.com`); the towns are listed with `null` weather |
 | `generated_utc`, `generated_at` | When the last read ended (Unix seconds, ISO 8601 UTC); `null` before the first |
-| `stale` | `true` when the newest reading is more than 2 hours old (the instances did not answer) |
+| `stale` | `true` when the newest reading is more than 30 minutes old (the instances did not answer: a read was missed) |
 | `count` | The number of rows (every town of the list, always) |
 | `read_count` | The number of rows that have a reading |
 | `grid_deg` | The step of the weather grid: a town is read at the node it falls in, and two towns of one node share one reading |
@@ -92,9 +92,10 @@ With an `If-None-Match` that names the current tag (or `*`), the answer is `304 
 | 13 | `wind_dir_deg` | integer or null | Where the wind comes from, degrees (0 to 359) |
 | 14 | `gust_kmh` | number or null | Gust at 10 m, km/h, 1 decimal |
 | 15 | `rain_1h_mm` | number or null | Rain of the hour in progress (the hourly amount that ends at the next whole hour), mm, 2 decimals |
+| 16 | `rain_3h_mm` | number or null | Rain of the three hours that start at the start of the hour in progress (the hour in progress and the two after it), mm, 2 decimals: the sum of three hourly amounts, each as `GET /v1/points` gives it (never below zero, 2 decimals). It is the sum the maps add up for the rain of a pill at "now" (`sumOf(next3)` of the site, `next3` of the card), **not** the rain of the next 60 minutes that the site and the card work out from the 5-minute rates once they hold the cell (below). `null` when one of the three hours has no amount: no zero stands for an hour nobody gave, and a map that counts it as 0 would show a smaller number |
 
 A value the source did not give, or gave in another unit, is `null`: nothing is converted, estimated or copied from a neighbour.
-Columns 7 to 15 are all `null` together when no reading reached the town. When a batch fails, its towns keep their previous reading
+Columns 7 to 16 are all `null` together when no reading reached the town. When a batch fails, its towns keep their previous reading
 with its own `time_utc`, so the rows of one answer may have different times.
 
 A client reads a row by the position of the name in `fields`, not by a fixed index: a column may be **added at the end** without notice;
@@ -102,8 +103,9 @@ a column is never removed, renamed or moved without a new ADR.
 
 ## When it changes
 
-Once an hour at 7 minutes past, with the scheduler on (`VIGIE_SCHEDULER=1`), and only while a visitor asked for the answer within the last
-day. Without the scheduler, an answer more than an hour old is read again in the background when it is asked for, and served as it is
+Every 15 minutes, at 7, 22, 37 and 52 minutes past the hour, with the scheduler on (`VIGIE_SCHEDULER=1`), and only while a visitor asked
+for the answer within the last day (the `current` block of the instances moves by quarters of an hour, [ADR 0089](decisions/0089-towns-weather-rain-of-three-hours-every-15-minutes.md)).
+Without the scheduler, an answer more than 15 minutes old is read again in the background when it is asked for, and served as it is
 meanwhile. A client can ask every 5 minutes (`max-age`) with `If-None-Match`: a 304 costs a few hundred bytes.
 
 ## Size

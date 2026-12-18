@@ -643,6 +643,7 @@ def _sync_collectors(collectors: list[Any]) -> None:
 def _sync_scheduler(scheduler: Any, aggregator: Any) -> None:
     from app.services import points_warm
     from app.services.scheduler import TRAVEL_INTERVAL_S
+    from app.services.towns_weather import REFRESH_S as TOWNS_REFRESH_S
 
     if scheduler is None or not getattr(scheduler, "running", False):
         SCHEDULER_JOB_INTERVAL_SECONDS.clear()
@@ -667,7 +668,7 @@ def _sync_scheduler(scheduler: Any, aggregator: Any) -> None:
 
     towns = getattr(aggregator, "towns_weather", None)
     if towns is not None and getattr(towns, "configured", False):
-        SCHEDULER_JOB_INTERVAL_SECONDS.labels(job="towns").set(3600.0)
+        SCHEDULER_JOB_INTERVAL_SECONDS.labels(job="towns").set(TOWNS_REFRESH_S)
     else:
         with contextlib.suppress(KeyError):
             SCHEDULER_JOB_INTERVAL_SECONDS.remove("towns")

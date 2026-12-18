@@ -26,8 +26,8 @@ This service:
    the steps that are missing, one request at a time, and waits for it at most ``PREPARE_WAIT_S``), and just after the half past the
    answer of the hour is put together from them (``field``), so that no visitor waits for the portal. The same requests as a
    visitor would cause, a few minutes early, and none for a map nobody asked for within the last day (ADR 0062).
-8. Reads the weather of the fixed list of towns once an hour, at ``towns_weather.READ_MINUTE`` past, in a loop of its own
-   (``_towns_loop``, ADR 0052): batches to the gateway and the self-hosted Open-Meteo only, and nothing when nobody asked for
+8. Reads the weather of the fixed list of towns every 15 minutes (``towns_weather.REFRESH_S``), from ``towns_weather.READ_MINUTE`` past the
+   hour, in a loop of its own (``_towns_loop``, ADR 0052, ADR 0089): batches to the gateway and the self-hosted Open-Meteo only, and nothing when nobody asked for
    ``GET /v1/towns/weather`` within the last day.
 9. Keeps the weather of the main towns' cells warm for ``GET /v1/points``, in a loop of its own (``_points_warm_loop``, ADR 0087): the
    cells of the ``POINTS_WARM_CELLS`` most populous towns are read again just before their "now" part expires, from the self-hosted
@@ -51,6 +51,7 @@ from app.services.aggregator import AggregatorService
 from app.services.earthquakes import is_felt_only
 from app.services.embedded_frame import serialize_embedded_frame
 from app.services.towns_weather import READ_MINUTE as TOWNS_READ_MINUTE
+from app.services.towns_weather import REFRESH_S as TOWNS_REFRESH_S
 from app.services.vigilance import FollowedPoint
 
 # How often the travel advice is looked at: each ministry is asked only when its cache (an hour) is over, so a look costs nothing
@@ -70,9 +71,10 @@ def seconds_to_hour_change(now_unix: float) -> float:
 
 
 def seconds_to_towns_read(now_unix: float) -> float:
-    """Seconds until the next read of the towns, at ``TOWNS_READ_MINUTE`` past the hour (a whole hour when it is that minute now)."""
-    wait = (TOWNS_READ_MINUTE * 60.0 - now_unix) % 3600.0
-    return wait if wait > 0 else 3600.0
+    """Seconds until the next read of the towns: at ``TOWNS_READ_MINUTE`` past the hour and every ``TOWNS_REFRESH_S`` after it (a whole
+    period when it is that moment now)."""
+    wait = (TOWNS_READ_MINUTE * 60.0 - now_unix) % TOWNS_REFRESH_S
+    return wait if wait > 0 else TOWNS_REFRESH_S
 
 
 def _value_increased(previous: Optional[float], current: Optional[float]) -> bool:

@@ -42,15 +42,15 @@ Avec un `If-None-Match` qui désigne l'étiquette courante (ou `*`), la réponse
   "read_count": 2165,
   "grid_deg": 0.05,
   "fields": ["id", "name", "name_fr", "country", "lat", "lon", "population",
-             "source", "time_utc", "temp_c", "weather_code", "is_day", "wind_kmh", "wind_dir_deg", "gust_kmh", "rain_1h_mm"],
-  "units": {"temp_c": "°C", "wind_kmh": "km/h", "gust_kmh": "km/h", "wind_dir_deg": "degree", "rain_1h_mm": "mm", "time_utc": "s"},
+             "source", "time_utc", "temp_c", "weather_code", "is_day", "wind_kmh", "wind_dir_deg", "gust_kmh", "rain_1h_mm", "rain_3h_mm"],
+  "units": {"temp_c": "°C", "wind_kmh": "km/h", "gust_kmh": "km/h", "wind_dir_deg": "degree", "rain_1h_mm": "mm", "rain_3h_mm": "mm", "time_utc": "s"},
   "sources": {
     "meteofrance": "Source: Météo-France, modèles AROME et ARPEGE (https://portail-api.meteofrance.fr), through an Open-Meteo server ...",
     "open-meteo": "Weather data by Open-Meteo.com (https://open-meteo.com/)"
   },
   "towns": [
-    ["ne-Q1490", "Tokyo", null, "JP", 35.687, 139.7495, 35676000, "open-meteo", 1795936500, 11.1, 0, true, 10.5, 333, 46.4, 0.0],
-    ["fr-75056", "Paris", null, "FR", 48.857, 2.352, 2103778, "meteofrance", 1795936500, 4.0, 53, false, 8.2, 165, 18.4, 0.0]
+    ["ne-Q1490", "Tokyo", null, "JP", 35.687, 139.7495, 35676000, "open-meteo", 1795936500, 11.1, 0, true, 10.5, 333, 46.4, 0.0, 0.0],
+    ["fr-75056", "Paris", null, "FR", 48.857, 2.352, 2103778, "meteofrance", 1795936500, 4.0, 53, false, 8.2, 165, 18.4, 0.0, 1.3]
   ],
   "note": "The weather of a fixed list of towns ... Not for safety.",
   "attribution": "Source: Météo-France, modèles AROME et ARPEGE ... | Weather data by Open-Meteo.com (https://open-meteo.com/) | Towns: chosen by Vigie from ..."
@@ -61,7 +61,7 @@ Avec un `If-None-Match` qui désigne l'étiquette courante (ou `*`), la réponse
 | --- | --- |
 | `status` | `ok` une fois lue. `pending` avant la première lecture, après un démarrage sans rien sur le disque : les villes sont listées, leur météo est `null`, et une lecture a commencé. `not_configured` : l'instance n'a ni la passerelle (`VIGIE_METEO_GATEWAY_URL`) ni un Open-Meteo auto-hébergé (`VIGIE_OPEN_METEO_FORECAST_URL` qui n'est pas `open-meteo.com`) ; les villes sont listées avec une météo `null` |
 | `generated_utc`, `generated_at` | Quand la dernière lecture s'est terminée (secondes Unix, ISO 8601 UTC) ; `null` avant la première |
-| `stale` | `true` quand la lecture la plus récente a plus de 2 heures (les instances n'ont pas répondu) |
+| `stale` | `true` quand la lecture la plus récente a plus de 30 minutes (les instances n'ont pas répondu : une lecture a été manquée) |
 | `count` | Le nombre de lignes (toutes les villes de la liste, toujours) |
 | `read_count` | Le nombre de lignes qui ont une lecture |
 | `grid_deg` | Le pas de la grille météo : une ville est lue au nœud où elle tombe, et deux villes d'un même nœud partagent une seule lecture |
@@ -92,9 +92,10 @@ Avec un `If-None-Match` qui désigne l'étiquette courante (ou `*`), la réponse
 | 13 | `wind_dir_deg` | entier ou null | D'où vient le vent, en degrés (0 à 359) |
 | 14 | `gust_kmh` | nombre ou null | Rafale à 10 m, km/h, 1 décimale |
 | 15 | `rain_1h_mm` | nombre ou null | Pluie de l'heure en cours (le cumul horaire qui se termine à la prochaine heure pleine), mm, 2 décimales |
+| 16 | `rain_3h_mm` | nombre ou null | Pluie des trois heures qui commencent au début de l'heure en cours (l'heure en cours et les deux suivantes), mm, 2 décimales : la somme de trois cumuls horaires, chacun tel que `GET /v1/points` le donne (jamais sous zéro, 2 décimales). C'est la somme que les cartes additionnent pour la pluie d'une pastille à « maintenant » (`sumOf(next3)` du site, `next3` de la carte), **pas** la pluie des 60 prochaines minutes que le site et la carte calculent à partir des intensités à 5 minutes une fois la maille en main. `null` quand une des trois heures n'a pas de cumul : aucun zéro ne tient lieu d'une heure que personne n'a donnée, et une carte qui la compte pour 0 afficherait un nombre plus petit |
 
 Une valeur que la source n'a pas donnée, ou qu'elle a donnée dans une autre unité, vaut `null` : rien n'est converti, estimé ni copié d'un voisin.
-Les colonnes 7 à 15 valent toutes `null` ensemble quand aucune lecture n'est arrivée jusqu'à la ville. Quand un lot échoue, ses villes gardent leur lecture précédente
+Les colonnes 7 à 16 valent toutes `null` ensemble quand aucune lecture n'est arrivée jusqu'à la ville. Quand un lot échoue, ses villes gardent leur lecture précédente
 avec son propre `time_utc` : les lignes d'une même réponse peuvent donc avoir des heures différentes.
 
 Un client lit une ligne par la position du nom dans `fields`, pas par un indice fixe : une colonne peut être **ajoutée à la fin** sans préavis ;
@@ -102,8 +103,9 @@ une colonne n'est jamais retirée, renommée ni déplacée sans un nouvel ADR.
 
 ## Quand elle change
 
-Une fois par heure, à 7 minutes passées, quand le planificateur est en marche (`VIGIE_SCHEDULER=1`), et seulement si un visiteur a demandé la réponse dans la dernière
-journée. Sans le planificateur, une réponse de plus d'une heure est relue en arrière-plan quand on la demande, et servie telle quelle
+Toutes les 15 minutes, à H + 7, H + 22, H + 37 et H + 52 minutes, quand le planificateur est en marche (`VIGIE_SCHEDULER=1`), et seulement si un visiteur a demandé
+la réponse dans la dernière journée (le bloc `current` des instances avance par quarts d'heure, [ADR 0089](decisions/0089-towns-weather-rain-of-three-hours-every-15-minutes.md) (en anglais)).
+Sans le planificateur, une réponse de plus de 15 minutes est relue en arrière-plan quand on la demande, et servie telle quelle
 en attendant. Un client peut la demander toutes les 5 minutes (`max-age`) avec `If-None-Match` : un 304 coûte quelques centaines d'octets.
 
 ## Taille

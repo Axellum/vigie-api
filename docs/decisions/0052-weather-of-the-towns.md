@@ -1,6 +1,6 @@
 # 0052. The weather of a fixed list of towns, read in batches once an hour and served as one answer
 
-- Status: accepted. Adds a route next to [ADR 0047](0047-weather-of-several-places.md) (`GET /v1/points`), which stays as it is.
+- Status: accepted. Adds a route next to [ADR 0047](0047-weather-of-several-places.md) (`GET /v1/points`), which stays as it is. Amended by [ADR 0089](0089-towns-weather-rain-of-three-hours-every-15-minutes.md): the column `rain_3h_mm`, a read every 15 minutes (not once an hour), `stale` at 30 minutes.
 - Date: 2026-11-29
 
 ## Context

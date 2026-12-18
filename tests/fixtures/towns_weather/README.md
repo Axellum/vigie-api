@@ -11,3 +11,19 @@ Two real answers, recorded on 2026-11-29 at about 07:15 UTC on the server that r
 
 Unchanged, except for the indentation. Weather data by Open-Meteo.com (CC BY 4.0); the first file from the Météo-France models
 (Licence Ouverte 2.0) through Open-Meteo.
+
+## Four hours, twenty places (2026-12-18)
+
+Two more real answers, read at 11:29 UTC on 2026-12-18 on the same server, with the parameters of the code since the rain of three hours
+(`forecast_hours=4`, the other parameters unchanged), ten places in one request each. Their places are the nodes of the grid of twenty towns
+of the bundled list, chosen from the public answer of that morning so that about half of them had rain: they are listed, in the order they
+were asked, in `FOUR_HOURS_TOWNS` of `tests/test_towns_weather.py`. Unchanged, except for the indentation.
+
+| File | Asked to | Places |
+| --- | --- | --- |
+| `gateway-meteofrance-10-four-hours.json` | the vigie-meteo gateway, `GET /v1/forecast` with `models=meteofrance_seamless` | Monteux, Porto-Vecchio, Chalon-sur-Saône, Guilherand-Granges, Le Creusot, Carpentras, Barcelona, Bilbao, Bordeaux, Grenoble |
+| `open-meteo-10-four-hours.json` | the self-hosted Open-Meteo (world), `GET /v1/forecast` | Fianarantsoa, Antananarivo, Manaus, Juneau, Kinshasa, Guiyang, Tokyo, Kolkata, Beijing, Lima |
+
+Each answer has four hourly steps, `11:00` to `14:00`, and a `current` at `11:15`. Open-Meteo labels an amount of precipitation by the end of
+its hour, so the amount of the hour in progress (11:00 to 12:00) is at `12:00` and the three hours of a pill (11:00 to 14:00) are the last
+three steps. Weather data by Open-Meteo.com (CC BY 4.0); the first file from the Météo-France models (Licence Ouverte 2.0) through Open-Meteo.

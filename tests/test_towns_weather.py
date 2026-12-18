@@ -19,6 +19,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
+from app.collectors.weather import OpenMeteoCollector
 from app.main import aggregator, app
 from app.services import towns_weather as tw
 from tests.helpers import Provider, SimClock
@@ -26,6 +27,9 @@ from tests.helpers import Provider, SimClock
 FIXTURES = Path(__file__).parent / "fixtures" / "towns_weather"
 GATEWAY_ITEMS = json.loads((FIXTURES / "gateway-meteofrance-3.json").read_text(encoding="utf-8"))
 OPEN_METEO_ITEMS = json.loads((FIXTURES / "open-meteo-3.json").read_text(encoding="utf-8"))
+# Twenty real places read on 2026-12-18 at 11:29 UTC with the parameters of today (``forecast_hours=4``); see the README of the folder.
+GATEWAY_FOUR_HOURS = json.loads((FIXTURES / "gateway-meteofrance-10-four-hours.json").read_text(encoding="utf-8"))
+OPEN_METEO_FOUR_HOURS = json.loads((FIXTURES / "open-meteo-10-four-hours.json").read_text(encoding="utf-8"))
 GATEWAY = "http://gateway.test:8000"
 OPEN_METEO = "http://open-meteo.test:8081/v1/forecast"
 RECORDED_AT = "2026-11-29T07:20:00"  # five minutes after the recorded conditions (07:15 UTC)
@@ -54,10 +58,11 @@ class Instances:
     """The gateway and the self-hosted Open-Meteo: each location of a request is answered with a recorded location, its position
     replaced; ``failing`` hosts answer 500."""
 
-    def __init__(self) -> None:
+    def __init__(self, gateway: Optional[list[dict[str, Any]]] = None, open_meteo: Optional[list[dict[str, Any]]] = None) -> None:
         self.asked: list[tuple[str, int, dict[str, str]]] = []  # (host, locations, params)
         self.failing: set[str] = set()
         self.transform: Optional[Any] = None
+        self.recorded = {"gateway": gateway or GATEWAY_ITEMS, "open-meteo": open_meteo or OPEN_METEO_ITEMS}
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         host = urlsplit(str(request.url)).hostname or ""
@@ -68,7 +73,7 @@ class Instances:
         self.asked.append((host, len(lats), params))
         if host in self.failing:
             return httpx.Response(500, text="error")
-        recorded = GATEWAY_ITEMS if host.startswith("gateway") else OPEN_METEO_ITEMS
+        recorded = self.recorded["gateway" if host.startswith("gateway") else "open-meteo"]
         items = []
         for index, (lat, lon) in enumerate(zip(lats, lons, strict=True)):
             item = copy.deepcopy(recorded[index % len(recorded)])
@@ -169,6 +174,7 @@ async def test_france_asks_the_gateway_and_the_world_the_instance_in_batches(sim
     assert gateway_params["models"] == "meteofrance_seamless" and gateway_params["timezone"] == "GMT"
     assert gateway_params["latitude"] == "48.85,45.75" and gateway_params["longitude"] == "2.35,4.85"  # the nodes of the grid
     assert all("models" not in params for host, _, params in server.asked if host == "open-meteo.test")
+    assert {params["forecast_hours"] for _, _, params in server.asked} == {"4"}  # the hour in progress and the three after it
     body, _ = s.answer()
     answer = json.loads(body)
     assert answer["status"] == "ok" and answer["count"] == 5 and answer["read_count"] == 5 and answer["stale"] is False
@@ -249,6 +255,131 @@ async def test_only_the_gateway_leaves_the_world_unread(sim_clock: SimClock) -> 
 
 
 # ============================================================================
+# The rain of the three hours
+# ============================================================================
+
+# The places of the two recorded files, in the order they were asked (the node of the grid of each is its own position).
+FOUR_HOURS_TOWNS = (
+    tw.Town("fr-84080", "Monteux", None, "FR", 44.05, 5.0, 100),
+    tw.Town("fr-2A247", "Porto-Vecchio", None, "FR", 41.6, 9.3, 99),
+    tw.Town("fr-71076", "Chalon-sur-Saône", None, "FR", 46.8, 4.85, 98),
+    tw.Town("fr-07102", "Guilherand-Granges", None, "FR", 44.95, 4.85, 97),
+    tw.Town("fr-71153", "Le Creusot", None, "FR", 46.8, 4.45, 96),
+    tw.Town("fr-84031", "Carpentras", None, "FR", 44.05, 5.05, 95),
+    tw.Town("ne-Q1492", "Barcelona", None, "ES", 41.4, 2.2, 94),
+    tw.Town("ne-Q8692", "Bilbao", None, "ES", 43.25, -2.95, 93),
+    tw.Town("fr-33063", "Bordeaux", None, "FR", 44.85, -0.6, 92),
+    tw.Town("fr-38185", "Grenoble", None, "FR", 45.2, 5.75, 91),
+    tw.Town("ne-Q527441", "Fianarantsoa", None, "MG", -21.45, 47.1, 90),
+    tw.Town("ne-Q3915", "Antananarivo", None, "MG", -18.9, 47.5, 89),
+    tw.Town("ne-Q40236", "Manaus", None, "BR", -3.1, -60.0, 88),
+    tw.Town("ne-Q29445", "Juneau", None, "US", 58.3, -134.4, 87),
+    tw.Town("ne-Q3838", "Kinshasa", None, "CD", -4.35, 15.3, 86),
+    tw.Town("ne-Q192271", "Guiyang", None, "CN", 26.6, 106.7, 85),
+    tw.Town("ne-Q1490", "Tokyo", None, "JP", 35.7, 139.75, 84),
+    tw.Town("ne-Q1348", "Kolkata", None, "IN", 22.5, 88.3, 83),
+    tw.Town("ne-Q956", "Beijing", None, "CN", 39.95, 116.4, 82),
+    tw.Town("ne-Q2868", "Lima", None, "PE", -12.05, -77.05, 81),
+)
+
+
+def site_rain_of_next_three_hours(item: dict[str, Any], reading: tw.Reading, extra_hour: bool) -> tuple[float, int]:
+    """What the maps show as the rain of a pill at "now": ``sumOf(next3)`` of ``readAt`` (``vigie_web/src/lib/townWeather.ts``) and of
+    ``townReadAt`` (``vigie-card.js``), worked out from the hours ``GET /v1/points`` gives for the same answer of the instance.
+
+    ``at`` is the start of the hour of "now"; ``next3`` are the three hours of the series from the one that holds ``at`` (each hour is the
+    one that STARTS at its time, ADR 0080); a map adds their ``precipitation_mm`` and counts an hour without one as 0. Returns the sum and
+    the number of hours it was made of.
+    """
+    points = OpenMeteoCollector.parse_hourly(item, extra_hour=extra_hour)["hourly_all"]
+    at = reading.time_utc - reading.time_utc % 3600
+    index = next((i for i, point in enumerate(points) if point.time_utc <= at < point.time_utc + 3600), None)
+    next3 = [] if index is None else points[index : index + 3]
+    return sum(p.precipitation_mm if p.precipitation_mm is not None else 0 for p in next3), len(next3)
+
+
+async def test_the_rain_of_three_hours_is_the_sum_the_maps_make_of_the_next_three_hours(sim_clock: SimClock) -> None:
+    set_time(sim_clock, "2026-12-18T11:35:00")
+    server = Instances(gateway=GATEWAY_FOUR_HOURS, open_meteo=OPEN_METEO_FOUR_HOURS)
+    s = service(server, towns=FOUR_HOURS_TOWNS)
+    assert await s.refresh()
+    assert len(server.asked) == 2  # one request per instance: ten places each
+    rows = rows_by_id(s.answer()[0])
+    assert len(rows) == 20
+    different_from_the_hour = 0
+    for town, item in zip(FOUR_HOURS_TOWNS, [*GATEWAY_FOUR_HOURS, *OPEN_METEO_FOUR_HOURS], strict=True):
+        row = rows[town.id]
+        reading = tw.parse_location(item, row["source"])
+        assert reading is not None and row["time_utc"] == reading.time_utc
+        site_sum, hours = site_rain_of_next_three_hours(item, reading, extra_hour=row["source"] == tw.SOURCE_METEOFRANCE)
+        assert hours == 3, town.name
+        assert row["rain_3h_mm"] == round(site_sum, 2), town.name
+        assert row["rain_3h_mm"] >= row["rain_1h_mm"], town.name  # the hour in progress is the first of the three
+        different_from_the_hour += row["rain_3h_mm"] != row["rain_1h_mm"]
+    # The recorded places are not all dry, and the three hours are not the hour in progress (else the test would prove nothing).
+    assert sum(1 for row in rows.values() if row["rain_3h_mm"] > 0) >= 12
+    assert different_from_the_hour >= 10
+    assert rows["fr-84080"]["rain_1h_mm"] == 6.8 and rows["fr-84080"]["rain_3h_mm"] == 8.8  # Monteux: 6.8 + 1.1 + 0.9
+    assert rows["ne-Q1490"]["rain_3h_mm"] == 0.0  # a dry place is 0, a place without the hours is null (next test)
+
+
+def test_a_sum_of_three_hours_is_the_amounts_as_points_reads_them() -> None:
+    labels = {3600 * 12: 0.004, 3600 * 13: 0.004, 3600 * 14: 0.004}
+    assert tw.rain_of_hours(labels, 3600 * 11) == 0.0  # each hour is two decimals before they are added, as in GET /v1/points
+    assert tw.rain_of_hours({3600 * 12: 0.1, 3600 * 13: 0.2, 3600 * 14: 0.3}, 3600 * 11) == 0.6  # no noise of floats
+    assert tw.rain_of_hours({3600 * 12: -0.5, 3600 * 13: 1.0, 3600 * 14: 0.25}, 3600 * 11) == 1.25  # never below zero, like the points
+    assert tw.rain_of_hours({3600 * 12: 1.0}, 3600 * 11, hours=1) == 1.0
+
+
+def test_a_sum_over_hours_the_source_did_not_give_is_null_never_a_part_of_it() -> None:
+    item = copy.deepcopy(GATEWAY_FOUR_HOURS[0])  # Monteux: 1.4, 6.8, 1.1, 0.9 at 11:00 ... 14:00, read at 11:15
+    full = tw.parse_location(item, tw.SOURCE_METEOFRANCE)
+    assert full is not None and (full.rain_1h_mm, full.rain_3h_mm) == (6.8, 8.8)
+    item["hourly"]["precipitation"][3] = None  # the third hour has no amount
+    gap = tw.parse_location(item, tw.SOURCE_METEOFRANCE)
+    assert gap is not None and gap.rain_1h_mm == 6.8 and gap.rain_3h_mm is None  # not 7.9, not 8.8 with a 0
+    item = copy.deepcopy(GATEWAY_FOUR_HOURS[0])
+    for key in ("time", "precipitation"):
+        item["hourly"][key] = item["hourly"][key][:3]  # an answer asked for three hours: the last of the three is missing
+    short = tw.parse_location(item, tw.SOURCE_METEOFRANCE)
+    assert short is not None and short.rain_1h_mm == 6.8 and short.rain_3h_mm is None
+    item = copy.deepcopy(GATEWAY_FOUR_HOURS[0])
+    item["hourly_units"]["precipitation"] = "inch"  # another unit: nothing is converted
+    other_unit = tw.parse_location(item, tw.SOURCE_METEOFRANCE)
+    assert other_unit is not None and other_unit.rain_1h_mm is None and other_unit.rain_3h_mm is None
+    assert tw.parse_location({**item, "hourly": None}, tw.SOURCE_METEOFRANCE) is not None
+
+
+def test_four_hours_are_the_least_that_hold_the_three_amounts_of_a_pill() -> None:
+    """At any minute of an hour the amounts of its three hours are the 2nd to the 4th step of an answer that starts at the hour in progress."""
+    for hour_minutes in ("11:00", "11:14", "11:15", "11:44", "11:59"):
+        item = copy.deepcopy(GATEWAY_FOUR_HOURS[0])
+        item["current"]["time"] = f"2026-12-18T{hour_minutes}"
+        reading = tw.parse_location(item, tw.SOURCE_METEOFRANCE)
+        assert reading is not None and reading.rain_3h_mm == 8.8, hour_minutes
+        item["hourly"]["time"] = item["hourly"]["time"][:3]  # three hours asked: the amount that ends at 14:00 is missing
+        item["hourly"]["precipitation"] = item["hourly"]["precipitation"][:3]
+        reading = tw.parse_location(item, tw.SOURCE_METEOFRANCE)
+        assert reading is not None and reading.rain_3h_mm is None, hour_minutes
+    assert tw.FORECAST_HOURS == tw.RAIN_WINDOW_HOURS + 1 == 4
+
+
+async def test_a_reading_written_before_the_rain_of_three_hours_is_read_back_without_it(sim_clock: SimClock, tmp_path: Path) -> None:
+    set_time(sim_clock, RECORDED_AT)
+    store = tmp_path / "towns-weather.json"
+    first = service(Instances(), store=store)
+    assert await first.refresh()
+    written = json.loads(store.read_text(encoding="utf-8"))
+    for _source, _lat, _lon, fields in written["readings"]:
+        del fields["rain_3h_mm"]  # the file of an earlier version
+    store.write_text(json.dumps(written), encoding="utf-8")
+    second = service(Instances(), store=store)
+    assert await second.restore() == 5
+    rows = rows_by_id(second.answer()[0])
+    assert rows["fr-75056"]["rain_1h_mm"] == 0.0 and rows["fr-75056"]["rain_3h_mm"] is None  # not worked out, until the next read
+
+
+# ============================================================================
 # The answer
 # ============================================================================
 
@@ -259,6 +390,9 @@ async def test_the_first_answer_is_pending_and_starts_a_read_in_the_background(s
     s = service(server)
     body, _ = s.answer()
     assert json.loads(body)["status"] == "pending"
+    # Before the first read no column of the weather is known, the rain included: this is what `rain_1h_mm` null on every town was
+    # on 2026-12-18 at 09:01 UTC (nobody had asked for the answer for a day, so nothing had been read), not a gap in the reading.
+    assert all(row[7:] == [None] * len(tw.WEATHER_FIELDS) for row in json.loads(body)["towns"])
     assert s._refresh_task is not None
     await s._refresh_task
     assert json.loads(s.answer()[0])["status"] == "ok"
@@ -314,12 +448,19 @@ async def test_the_scheduler_reads_the_towns_only_for_an_answer_asked_within_a_d
     assert scheduler.get_status()["last_towns_run_utc"] is not None
 
 
-def test_the_towns_are_read_at_seven_past_the_hour() -> None:
+def test_the_towns_are_read_every_fifteen_minutes_from_seven_past_the_hour() -> None:
     from app.services.scheduler import seconds_to_towns_read
 
+    assert tw.REFRESH_S == 900.0 and tw.READ_MINUTE == 7 and tw.STALE_S == 2 * tw.REFRESH_S
     assert seconds_to_towns_read(at("2026-11-29T07:00:00")) == 7 * 60
-    assert seconds_to_towns_read(at("2026-11-29T07:07:00")) == 3600
-    assert seconds_to_towns_read(at("2026-11-29T07:30:00")) == 37 * 60
+    assert seconds_to_towns_read(at("2026-11-29T07:07:00")) == 900  # that moment now: the next one is a period later
+    assert seconds_to_towns_read(at("2026-11-29T07:08:30")) == 13 * 60 + 30  # 07:22
+    assert seconds_to_towns_read(at("2026-11-29T07:30:00")) == 7 * 60  # 07:37
+    assert seconds_to_towns_read(at("2026-11-29T07:52:00")) == 900  # 07:52 is a read; 08:07 follows 07:52 by 15 minutes
+    assert seconds_to_towns_read(at("2026-11-29T07:53:00")) == 14 * 60  # 08:07, the hour's first read again
+    start = at("2026-11-29T07:00:00")
+    next_reads = {(step * 60.0 + seconds_to_towns_read(start + step * 60.0)) / 60 % 60 for step in range(60)}  # minute of the next read
+    assert next_reads == {7.0, 22.0, 37.0, 52.0}  # four reads an hour, whatever the minute one asks
 
 
 def test_the_contract_page_lists_the_columns_in_their_order() -> None:
