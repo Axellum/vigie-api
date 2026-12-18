@@ -373,9 +373,10 @@ nothing there, and the card draws OpenFreeMap's style as before; so does a card 
 **The weather of the towns of the Map page** is read only while a card shows that layer: the card sends the cells of the
 weather grid (0.05°) of the towns the background names in view, 40 at most (`vigie/card/towns`), and the integration answers
 from what it keeps, after one request of the instance's `/v1/points` for the cells it does not have or that are older than
-15 minutes. One reader per instance serves every entry and every screen: a public server answers `/v1/points` 3 times a
-minute and 30 times an hour for an address, which every screen of a house shares, so the integration sends one request
-every 21 seconds at most and 24 an hour, and waits for the `Retry-After` of a 429. It answers what it has and the seconds
+15 minutes. One reader per instance serves every entry and every screen: a public server answers `/v1/points` 20 times a
+minute and 100 times an hour for an address, which every screen of a house shares, so the integration sends one request
+every 4 seconds at most and 75 an hour (three quarters, a quarter being left to the other clients of the house), and waits
+for the `Retry-After` of a 429. It answers what it has and the seconds
 after which to ask again (`retry_s`; `paused` when the hour's share is used up). Not the website's own `/data/towns.json`:
 that route belongs to the site, not to the API, and another instance does not have it. The answers are trimmed to what the
 pills and the sheet draw.

@@ -1,11 +1,12 @@
 """The weather of the towns of the card's Map page: what the instance's ``/v1/points`` (its ADR 0047) gives for the towns the
 background names in view, kept per cell of the weather grid and asked at the pace the public server allows.
 
-The public server answers ``/v1/points`` 3 times a minute and 30 times an hour for an address (vigie-web
-``deploy/vps/Caddyfile``), and every screen of a house shares that address. So one reader per instance, for every entry and
-every card of Home Assistant: a cell is kept as long as a point's forecast (15 minutes); the cells the screens ask meanwhile go
-in one request of 40 at most, one request every ``GAP_S`` seconds and ``PER_HOUR`` an hour at most (some room left for another
-client of the house); a 429 waits for its ``Retry-After``. A screen that asks too soon gets what is kept and the seconds to wait.
+The public server answers ``/v1/points`` 20 times a minute and 100 times an hour for an address (vigie-web
+``deploy/vps/Caddyfile``, zones ``points_minute`` and ``points_hour``), and every screen of a house shares that address. So one
+reader per instance, for every entry and every card of Home Assistant: a cell is kept as long as a point's forecast (15 minutes);
+the cells the screens ask meanwhile go in one request of 40 at most, one request every ``GAP_S`` seconds and ``PER_HOUR`` an hour
+at most (three quarters of the limits: a quarter is left to another client of the house); a 429 waits for its ``Retry-After``.
+A screen that asks too soon gets what is kept and the seconds to wait.
 
 What was read is kept on disk too (``kept.py``, ``.storage/vigie.towns.<digest of the address>``) with the time it was read, and
 read back at the first request after a restart: a cell within its 15 minutes answers without a request; one past them but read
@@ -34,8 +35,8 @@ HOURS = 40  # enough for tomorrow afternoon at any hour of today
 DAYS = 4  # today and the next three
 FRESH_S = 900  # as a point's forecast
 RETRY_S = 60  # a cell the API could not read, asked again after a minute
-GAP_S = 21  # 3 a minute on the public server
-PER_HOUR = 24  # 30 an hour on the public server
+GAP_S = 4  # 15 a minute: three quarters of the 20 a minute of the public server
+PER_HOUR = 75  # three quarters of the 100 an hour of the public server
 KEPT_S = 3 * 3600  # a cell nobody asked for so long is forgotten
 MAX_CELLS = 3000
 
