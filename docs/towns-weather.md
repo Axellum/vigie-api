@@ -100,7 +100,9 @@ With an `If-None-Match` that names the current tag (or `*`), the answer is `304 
 
 A value the source did not give, or gave in another unit, is `null`: nothing is converted, estimated or copied from a neighbour.
 Columns 7 to 16 are all `null` together when no reading reached the town; columns 17 and 18 (the node) are known without a reading and are `null` only for a town no instance of ours reads. When a batch fails, its towns keep their previous reading
-with its own `time_utc`, so the rows of one answer may have different times.
+with its own `time_utc`, so the rows of one answer may have different times; nothing bounds that age while the batch fails
+(`oldest_time_utc` gives the oldest). A reading whose `time_utc` is earlier than the one held for its node (an instance gone back to an
+older run) does not replace it: no town goes back in time ([ADR 0091](decisions/0091-towns-read-at-their-minutes-and-no-expired-hourly-part.md)).
 
 A client reads a row by the position of the name in `fields`, not by a fixed index: a column may be **added at the end** without notice;
 a column is never removed, renamed or moved without a new ADR.
@@ -111,8 +113,13 @@ Twice an hour, at 7 and 47 minutes past the hour, with the scheduler on (`VIGIE_
 for the answer within the last day ([ADR 0089](decisions/0089-towns-weather-rain-of-three-hours-every-15-minutes.md), third change; it was every 15 minutes, at 7, 22, 37 and 52 past, on
 2026-12-18). The rain of a town moves at the whole hour and when a model has a new run, not with the quarters of the instances'
 `current`: the read at 7 past takes the new hour, the read at 47 past the run of Météo-France's AROME of the hour, which reaches the
-gateway's instance 33 to 43 minutes after its hour. Without the scheduler, an answer more than 30 minutes old is read again in the
-background when it is asked for, and served as it is meanwhile. A client can ask every 5 minutes (`max-age`) with `If-None-Match`: a
+gateway's instance 33 to 43 minutes after its hour. A request reads the answer again in the background, and gets it as it is
+meanwhile, when it is more than 30 minutes old without the scheduler and more than an hour old with it: the scheduler's reads never
+leave it that old, so with the scheduler on a request adds no read between them, and reads only an answer nobody asked for within a
+day, one read back after a restart or one whose reads failed ([ADR 0091](decisions/0091-towns-read-at-their-minutes-and-no-expired-hourly-part.md)). A restart reads back the
+readings of the last day and serves them at once; the first read after it waits for a request (at once for an answer an hour old,
+else at the next of 7 and 47 past). Nobody asking, nothing is read and nothing bounds the age of the answer: `stale` says so after
+an hour, and each row says its own `time_utc`. A client can ask every 5 minutes (`max-age`) with `If-None-Match`: a
 304 costs a few hundred bytes; asking more often than twice an hour only finds the same answer.
 `stale-while-revalidate` is 900 s: with `max-age` that is 20 minutes, the shortest time between two reads (47 past to 7 past), so a cache that holds the answer serves a copy that has missed one read at most while it asks again, on top of the age of the readings themselves (about 49 minutes at most, a missed read excepted). A client that wants a fresher "now" asks with `If-None-Match`; it does not need another header.
 
