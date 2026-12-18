@@ -17,7 +17,7 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from app import clock
+from app import clock, metrics
 from app.collectors import meteofrance_rain_field as rf
 from app.collectors import meteofrance_rain_nowcast as nc
 from app.collectors.grib import DECODE_LOCK
@@ -406,3 +406,51 @@ async def test_when_the_gateway_cannot_give_the_grid_the_portal_is_asked(sim_clo
     assert got.value.complete and len(got.value.levels[0].frames) == 20
     assert c.gateway_frames == 0 and c.portal_frames == 20 and len(server.portal.asked) == 20
     assert c.last_gateway_error is not None and SAMPLE_KEY not in c.last_gateway_error
+
+
+def frames_made(source: str) -> float:
+    """``vigie_api_rain_nowcast_frames_total{source}`` of the metrics since the start of the process (0 when the series does not exist)."""
+    return metrics.REGISTRY.get_sample_value("vigie_api_rain_nowcast_frames_total", {"source": source}) or 0.0
+
+
+def requests_counted() -> float:
+    """``vigie_api_provider_calls_total`` of the collector: the requests it sent to the portal, held to its quota."""
+    return metrics.REGISTRY.get_sample_value("vigie_api_provider_calls_total", {"provider": "meteofrance_rain_nowcast"}) or 0.0
+
+
+async def test_the_steps_read_from_the_gateway_are_counted_as_such_and_are_no_request_to_the_portal(sim_clock: SimClock) -> None:
+    """Same reason as the self-hosted Open-Meteo: a step from the gateway sends nothing to the portal, so ``calls_24h`` says 0; this says how many."""
+    at_2210(sim_clock)
+    c = gateway_collector(Gateway(held={RUN}))
+    gateway_before, portal_before, calls_before = frames_made("gateway"), frames_made("portal"), requests_counted()
+    await filled(c, sim_clock)
+    assert (c.gateway_frames, c.portal_frames) == (20, 0)
+
+    metrics._sync_collectors([c])
+    assert frames_made("gateway") == gateway_before + 20
+    assert frames_made("portal") == portal_before
+    assert requests_counted() == calls_before  # nothing was sent to the portal, so nothing is counted there
+
+    metrics._sync_collectors([c])  # a second scrape counts the same steps once
+    assert frames_made("gateway") == gateway_before + 20
+
+
+async def test_the_steps_read_from_the_portal_are_counted_as_such_and_their_requests_are_too(sim_clock: SimClock) -> None:
+    at_2210(sim_clock)
+    c = gateway_collector(Gateway(held={RUN}, mode="down"))
+    gateway_before, portal_before, calls_before = frames_made("gateway"), frames_made("portal"), requests_counted()
+    await filled(c, sim_clock)
+    assert (c.gateway_frames, c.portal_frames) == (0, 20)
+
+    metrics._sync_collectors([c])
+    assert frames_made("gateway") == gateway_before
+    assert frames_made("portal") == portal_before + 20
+    assert requests_counted() >= calls_before + 20  # one request to the portal for each step, counted in the quota
+
+
+async def test_both_series_exist_at_zero_before_any_step_is_made() -> None:
+    c = gateway_collector(Gateway(held={RUN}))
+    metrics._sync_collectors([c])
+    text = metrics.generate_latest(metrics.REGISTRY).decode("utf-8")
+    assert 'vigie_api_rain_nowcast_frames_total{source="gateway"}' in text
+    assert 'vigie_api_rain_nowcast_frames_total{source="portal"}' in text

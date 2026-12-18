@@ -1144,7 +1144,8 @@ not: it is ours and outside the public quota, so it is counted apart (`self_host
 series `vigie_api_open_meteo_self_hosted_calls_total`), and a source that the instance answers alone shows `calls_24h` 0 while it
 works. Counted in `calls_24h` those reads (about 57,000 on 2026-12-18) would be several times the daily budget of the public API
 and would make it refuse the requests it is asked as a fallback. The same holds for the map of the rain of the next six hours when
-the gateway holds the step: no request goes to the portal, so none is counted. A provider that
+the gateway holds the step: no request goes to the portal, so none is counted; the steps are counted apart by where they were read
+(`vigie_api_rain_nowcast_frames_total{source="gateway|portal"}`). A provider that
 **publishes a quota** also has a budget; the quotas are declared in one place,
 `app/collectors/budget.py` (`QUOTAS`), and listed with their source page in [`SOURCES.md`](../SOURCES.md):
 Open-Meteo (one quota for its four APIs: forecast, air quality, river discharge, marine), MET Norway,
