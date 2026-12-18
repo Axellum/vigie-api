@@ -333,6 +333,24 @@ def recorded_provider(seen: Optional[list[httpx.Request]] = None) -> Provider:
 
 
 @pytest.mark.asyncio
+async def test_the_age_of_the_data_grows_while_the_dwd_answers_304_for_a_file_it_stopped_updating(sim_clock: SimClock) -> None:
+    """Every read succeeds (200 then 304), so the circuit and ``last_success_utc`` look fine; only the age of the data tells."""
+    collector = DWDCollector(http_client=recorded_provider().client())
+    sim_clock.advance(1_792_497_016 - SimClock.EPOCH + 3600)  # the recording was made 3600 s before the first read
+    await collector.fetch_status()
+    assert collector.data_updated_utc() == 1_792_497_016  # the Last-Modified of the recorded answer
+    first_age = collector.data_age_s()
+    assert first_age == 3600
+
+    sim_clock.advance(3 * 3600)
+    second = await collector.fetch_status()  # asked again with its validators: 304, the answer is the same
+    assert second.stale is False
+    assert collector.data_updated_utc() == 1_792_497_016
+    assert collector.data_age_s() == first_age + 3 * 3600
+    assert collector.get_health().data_age_s == first_age + 3 * 3600
+
+
+@pytest.mark.asyncio
 async def test_the_status_is_read_from_the_cache_for_two_minutes_then_asked_again_conditionally(sim_clock: SimClock) -> None:
     provider = recorded_provider()
     collector = DWDCollector(http_client=provider.client())

@@ -154,6 +154,14 @@ PROVIDER_CIRCUIT_STATE = Gauge(
     registry=REGISTRY,
 )
 
+PROVIDER_DATA_AGE_SECONDS = Gauge(
+    "vigie_api_provider_data_age_seconds",
+    "Age of the update time carried by the provider's own cached answer (the newest one held), per provider. "
+    "No sample when the answer carries no time: absent is unknown, never fresh.",
+    labelnames=("provider",),
+    registry=REGISTRY,
+)
+
 PROVIDER_CACHE_REQUESTS_TOTAL = Counter(
     "vigie_api_provider_cache_requests_total",
     "Total collector cache lookups by outcome (hit, miss, stale).",
@@ -562,6 +570,15 @@ def _sync_collectors(collectors: list[Any]) -> None:
         PROVIDER_CIRCUIT_STATE.labels(provider=provider_id).set(
             _CIRCUIT_STATE_VALUES.get(collector.circuit_state, 0)
         )
+        data_age = collector.data_age_s() if hasattr(collector, "data_age_s") else None
+        if data_age is not None:
+            PROVIDER_DATA_AGE_SECONDS.labels(provider=provider_id).set(data_age)
+        else:
+            # A sample left from an earlier answer would read as a date the provider no longer gives.
+            try:
+                PROVIDER_DATA_AGE_SECONDS.remove(provider_id)
+            except KeyError:
+                pass
         budget = getattr(collector, "budget", None)
         if budget is not None and budget.quota is not None:
             quota = budget.quota

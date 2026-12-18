@@ -229,6 +229,55 @@ async def test_provider_cache_eviction_errors_budget_and_quota(sim_clock: SimClo
     assert _sample_value(samples_open, "vigie_api_provider_circuit_state", provider=pid) == 2.0
 
 
+class _DatedAnswer:
+    """An answer that carries the time its provider says it was updated, as the warnings feeds' answers do."""
+
+    def __init__(self, updated_utc: Any) -> None:
+        self.updated_utc = updated_utc
+
+
+async def test_provider_data_age_is_the_age_of_the_answer_itself_and_absent_when_it_has_no_time(sim_clock: SimClock) -> None:
+    pid = "dummy_data_age_provider"
+    collector = _DummyCollector(provider_id=pid)
+    now = int(clock.wall())
+    answer: Any = _DatedAnswer(now - 4 * 86400)  # read a second ago, but the list is 4 days old: the radar's case of 2026-12-14
+    collector.handler = lambda client, kwargs: answer
+    await collector.fetch_ex("k")
+
+    health = collector.get_health()
+    assert health.cache_age_s is not None and health.cache_age_s < 60  # our read is recent...
+    assert health.data_updated_utc == now - 4 * 86400
+    assert health.data_age_s is not None and 4 * 86400 <= health.data_age_s < 4 * 86400 + 60  # ...the provider's answer is not
+
+    metrics._sync_collectors([collector])
+    samples = _parse_samples(metrics.generate_latest(metrics.REGISTRY).decode("utf-8"))
+    assert 4 * 86400 <= _sample_value(samples, "vigie_api_provider_data_age_seconds", provider=pid) < 4 * 86400 + 60
+
+    # An answer with no time (or a time that is not a number) is unknown: no sample, no value, never "fresh"
+    for undated in (None, "2026-12-14", True):
+        answer = _DatedAnswer(undated)
+        await collector.fetch_ex("k", force_refresh=True)
+        assert collector.data_updated_utc() is None and collector.data_age_s() is None
+        assert collector.get_health().data_age_s is None
+        metrics._sync_collectors([collector])
+        samples = _parse_samples(metrics.generate_latest(metrics.REGISTRY).decode("utf-8"))
+        assert not [labels for labels, _ in samples.get("vigie_api_provider_data_age_seconds", []) if labels.get("provider") == pid]
+
+
+async def test_provider_data_age_takes_the_newest_answer_and_is_never_negative(sim_clock: SimClock) -> None:
+    collector = _DummyCollector(provider_id="dummy_data_age_newest")
+    now = int(clock.wall())
+    answers: dict[str, Any] = {"old": _DatedAnswer(now - 7200), "new": _DatedAnswer(now - 600), "future": _DatedAnswer(now + 3600)}
+    collector.handler = lambda client, kwargs: answers[kwargs["which"]]
+    await collector.fetch_ex("old", which="old")
+    await collector.fetch_ex("new", which="new")
+    assert collector.data_updated_utc() == now - 600
+    assert collector.data_age_s() is not None and 600 <= collector.data_age_s() < 660  # type: ignore[operator]
+
+    await collector.fetch_ex("future", which="future")  # a provider's clock ahead of ours: age 0, not a negative number
+    assert collector.data_age_s() == 0
+
+
 async def test_open_meteo_fallback_preinitialized_and_zero_to_one(world: World, sim_clock: SimClock) -> None:
     payload_initial = world.client.get("/internal/metrics").text
     samples_initial = _parse_samples(payload_initial)
