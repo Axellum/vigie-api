@@ -1,6 +1,6 @@
 # 0089. The weather of the towns serves the rain of the next three hours and is read every 15 minutes
 
-- Status: accepted. Amends [ADR 0052](0052-weather-of-the-towns.md) (the weather of the towns) on its columns, its rhythm and its `stale`.
+- Status: accepted. Amends [ADR 0052](0052-weather-of-the-towns.md) (the weather of the towns) on its columns, its rhythm and its `stale`. Amended on the same day by its own last section (the node of each town, the oldest reading, a stricter sum, a shorter grace of the caches, a count of the cells of `/v1/points`).
 - Date: 2026-12-18
 
 ## Context
@@ -26,17 +26,17 @@ of each client is to draw the pills from this answer first and keep `GET /v1/poi
 ## Decision
 
 1. **A column `rain_3h_mm`, at the end of `fields` and `units`.** The rain of the three hours that start at the start of the hour of
-   the reading (`time_utc`), in mm, two decimals. It is the sum of three hourly amounts, each as `GET /v1/points` reads it (never below
-   zero, two decimals: `OpenMeteoCollector.parse_hourly`, [ADR 0080](0080-hourly-values-labelled-by-the-start-of-their-hour.md)), so
-   it is the `sumOf(next3)` of the site and the card. A client that reads a row by the name of a column does not break: nothing of the
+   the reading (`time_utc`), in mm, two decimals. It is the sum of three hourly amounts, each rounded to two decimals as `GET /v1/points` reads it
+   (`OpenMeteoCollector.parse_hourly`, [ADR 0080](0080-hourly-values-labelled-by-the-start-of-their-hour.md); a negative amount is no
+   longer read as 0, see the last section), so it is the `sumOf(next3)` of the site and the card. A client that reads a row by the name of a column does not break: nothing of the
    answer moves, the column is added at the end (`docs/towns-weather.md` already said so). No reader of the answer exists in the
    repository but the tests (checked on 2026-12-18 in `app/`, `custom_components/`, `tests/`, `tests_ha/` and by the clients).
 2. **Four hours are asked, no fewer.** Open-Meteo labels an amount by the end of its hour and `forecast_hours` starts at the hour in
    progress: asked on the public server's gateway and self-hosted instance on 2026-12-18 at 11:26 UTC with `forecast_hours=4`, both
    answered `11:00, 12:00, 13:00, 14:00`. The three hours of a pill (11:00 to 14:00) are the amounts labelled 12:00, 13:00 and 14:00:
    with three hours asked the last would be missing, at any minute of the hour.
-3. **A missing hour makes the sum `null`, never a smaller sum.** If one of the three amounts is absent, in another unit or not a number,
-   `rain_3h_mm` is `null` (rule 1 of `AGENTS.md`), where a map adds up `0` for an hour nobody gave. That is the one difference with
+3. **A missing hour makes the sum `null`, never a smaller sum.** If one of the three amounts is absent, in another unit, not a number
+   or (last section) negative, `rain_3h_mm` is `null` (rule 1 of `AGENTS.md`), where a map adds up `0` for an hour nobody gave. That is the one difference with
    the maps' sum, and it only shows where the source gave no hour: none of the 20 places recorded for the test lacks one.
 4. **Parity.** `tests/test_towns_weather.py::test_the_rain_of_three_hours_is_the_sum_the_maps_make_of_the_next_three_hours` takes
    twenty places read from the real instances on 2026-12-18 (`tests/fixtures/towns_weather/*-four-hours.json`), ten in France and ten
@@ -113,3 +113,56 @@ weight on real, more varied values was not measured.
 - A pill's three hours begin at the hour of the reading: between the last read of an hour (at 52) and the first of the next (at 7) the
   window is the hour before for up to 15 minutes. A client that needs the exact minute reads `GET /v1/points`.
 - Three hours for a pill is a decision of the maps; if they change it the column changes with them (an ADR).
+
+## Amendment of 2026-12-18, second change: the node of each town, the oldest reading, a stricter sum, a shorter grace, a count of cells
+
+Asked for by the work that draws the site's pills from the answer, after the first change was merged
+([vigie-api#321](https://github.com/Axellum/vigie-api/pull/321)). It changes the answer by two columns and a field added at the end,
+and tightens what was already served; nothing is removed or moved.
+
+1. **`grid_lat` and `grid_lon`, the last two columns.** The node of the weather grid (`grid_deg`, 0.05) the town is read at: the very
+   pair asked of the instance (`node_of`, `snap_to_grid`), in degrees, in `units`. Why: the API rounds half to even (Python `round`) and a
+   map's `Math.round` rounds half up, so a town on a half step falls on another node. Measured on the bundled list on 2026-12-18 with
+   both roundings: **22 of the 2,165 towns** (Dhaka, Surakarta, Ulan-Ude, Sousse, Thunder Bay, Bayonne, Grasse, Suresnes, Alès…) and
+   **1,933 distinct nodes by the API's rounding against 1,937 by JavaScript's**. A client that takes the node from the answer no longer
+   guesses it, and it knows which cell holds a town's reading. The node is a fact of the town, not of a reading: it is there before
+   the first read (a `pending` answer has it) and `null` only for a town no instance of ours reads (the towns whose `source` is `null` for
+   ever). Two towns of one node have the same two numbers. A test pins that, for twenty real places and a town on a half step, every pair
+   named in a row is a pair sent to the instance that gave the reading, and that every pair sent is named by a row.
+   - **Cost, measured** on 2026-12-18 by serializing the readings of the public server's answer with the service's own code (rain_3h_mm
+     filled with `rain_1h_mm`, since the public server does not serve it yet): 251,787 bytes for 17 columns, 275,593 for 19 (**+9.5 %**,
+     +23.8 KB); gzipped at level 6, 75,722 against 85,670 bytes (**+13.1 %**, +9.9 KB; +13.3 % at level 9). Against the 16 columns the
+     public server really serves (243,063 bytes, 75,008 gzipped), the two columns alone are +9.8 % and +12.9 %. Under the 15 % at
+     which a table of nodes and one index per town would have been proposed, so the columns are served as they are. (That table was
+     tried on the 16 columns the public server serves: **+17.2 %** gzipped, worse, because 1,933 nodes serve 2,165 towns, nearly a table row each.)
+   - **Compatibility.** A client that reads a row by the name of a column, or by a position of the first 17 columns, is unchanged. One
+     that takes `grid_lat` and `grid_lon` from `fields` when they are there and falls back on its own rounding when they are not works
+     with an API that does not serve them yet.
+2. **`oldest_time_utc`, a field of the answer.** The oldest `time_utc` of the rows (`null` when none is read). `stale` follows the
+   newest reading (`_is_stale`), so a batch that keeps failing, whose towns keep an old reading, does not make the answer stale while
+   the others are read. The field is a time and not an age, so the bytes and the entity tag do not change with the clock. The contract
+   page says that a client reads the age of a town from that row's `time_utc`.
+3. **`rain_3h_mm` needs three finite, non-negative amounts.** The three amounts are the ones labelled one, two and three hours after the
+   start of the hour of the reading (consecutive by construction: a gap is a missing amount, not the next one along). Open-Meteo's
+   precipitation at a time is the amount of the hour that ENDS then, which the maps read as the hour that starts an hour earlier
+   (ADR 0080): the same three amounts, the 2nd to the 4th step of an answer that starts at the hour in progress, as the parity test
+   shows on twenty real places. A missing amount, a `NaN` or an infinity (`_number` now refuses both everywhere) or a **negative** amount
+   makes the sum `null`. The negative one used to be read as 0, as `GET /v1/points` does: a pill that showed the summary's 0 where the
+   source said something else would hide what the source said; `null` sends the client to `GET /v1/points`.
+4. **What the counts count.** `count` is the number of rows. `read_count` is the number of **rows** that have a reading (2,165 on
+   2026-12-18, two towns of one node counting twice). `towns_weather.read` of `GET /v1/health` is the number of readings held, one
+   per node and source (1,933). The contract page and the docstring of `status()` say so, and a test pins the three.
+5. **`stale-while-revalidate=900`, not 3600.** `max-age=300` stays. A cache may serve a copy for one read period more while it asks again:
+   at most 5 + 15 minutes after it was fetched, on top of the readings' own age (about 24 minutes). An hour of grace made sense for
+   a list read once an hour; for a "now" read every quarter it showed an answer more than an hour old to a client that came back after a
+   while. This is for every client of the answer, not for the site.
+6. **`vigie_api_points_cells_total{reason="in_summary"|"not_in_summary"}`.** Each distinct 0.05-degree cell of a `GET /v1/points`
+   request is counted once, by whether it is one of the nodes the answer names in `grid_lat`/`grid_lon`. A count with a label of two
+   values: no place, no cell, no visitor reaches the series. **It is an upper bound of the cells a map's pills ask for because the
+   summary does not hold them, not the site's fallback rate**: the Home Assistant card, the apps and any script ask `GET /v1/points`
+   as well, and are counted. `in_summary` is not the number of requests the summary saved either. The town list, `tools/build_towns.py`
+   and the catalogue are not changed; whether to add towns from the tiles of a map is a separate lot, not decided here.
+
+**Not done, kept as a follow-up.** Comparing, over 24 hours, the values the instances give at the minutes 7, 22, 37 and 52 past each
+hour (the four reads of the scheduler), to see whether one minute of the quarter is better than another. The poll of the first change
+(12 samples in 44 minutes) only shows that a quarter is published within a few minutes.
