@@ -263,15 +263,41 @@ def test_the_shipped_list_keeps_the_towns_of_adr_0052_and_adds_the_places_of_the
     assert len(set(cells_added)) == len(cells_added) and not set(cells_added) & cells_before  # a place is added only for a cell the list lacks
 
 
-def test_one_read_of_the_shipped_list_fits_the_ceiling_with_a_read_more() -> None:
+def _requests_of_a_read_of_the_shipped_list() -> dict[str, int]:
+    """The requests of one read of the bundled list, per instance, as the service itself sends them (both instances configured)."""
+    service = tw.TownsWeatherService(tw.load_towns(), tool.DEFAULT_FORECAST_GRID_DEG, "http://gateway.test", "http://open-meteo.test")
     nodes: dict[str, set[tuple[float, float]]] = {}
-    for town in tw.load_towns():
-        cell = snap_to_grid(town.lat, town.lon, 0.05)
-        nodes.setdefault(tool.source_of(*cell), set()).add(cell)
-    requests = bm.batches_needed({source: len(cells) for source, cells in nodes.items()}, tw.BATCH_SIZE)
+    for town in service.towns:
+        source = service.source_of[town.id]
+        assert source is not None
+        nodes.setdefault(source, set()).add(service.node_of[town.id])
+    return {source: math.ceil(len(cells) / tw.BATCH_SIZE) for source, cells in nodes.items()}
+
+
+def test_one_read_of_the_shipped_list_fits_the_ceiling_with_a_read_more() -> None:
+    requests = sum(_requests_of_a_read_of_the_shipped_list().values())
     assert requests <= tool.max_batches_a_read()
     ceiling = next(limit.calls for limit in QUOTAS["towns_weather"].limits) * 0.9
     assert (3600 / tw.REFRESH_S + 1) * requests <= ceiling  # the reads of an hour and one more inside one hour
+
+
+def test_the_shipped_list_takes_36_requests_a_read_14_to_the_gateway_and_22_to_the_self_hosted_open_meteo() -> None:
+    # The length chosen on 2026-12-18 (ADR 0090, amendment), under the 40 the ceiling lets the tool take: rebuilt with --max-batches 36.
+    # Counted as the service sends the requests, not from the cells of the list: see the next test.
+    per_source = _requests_of_a_read_of_the_shipped_list()
+    assert per_source == {tw.SOURCE_METEOFRANCE: 14, tw.SOURCE_OPEN_METEO: 22}
+    assert sum(per_source.values()) * len(tw.READ_MINUTES) == 72  # requests an hour, against 96 every 15 minutes in the morning
+
+
+def test_the_tool_counts_the_nodes_of_each_instance_as_the_service_reads_them() -> None:
+    # The service sends a town to the instance of its own position: London (51.5019, -0.1187) is outside the box of France and its node
+    # (51.5, -0.1) inside it, so the gateway does not read it; a node is read once by each instance that has a town at it.
+    london = {"lat": 51.5019, "lon": -0.1187}
+    calais = {"lat": 50.9513, "lon": 1.8587}
+    inside_at_londons_node = {"lat": 51.4990, "lon": -0.0990}
+    assert tool.nodes_by_source([london]) == {tw.SOURCE_OPEN_METEO: 1}
+    assert tool.nodes_by_source([london, calais, calais]) == {tw.SOURCE_OPEN_METEO: 1, tw.SOURCE_METEOFRANCE: 1}
+    assert tool.nodes_by_source([london, inside_at_londons_node]) == {tw.SOURCE_OPEN_METEO: 1, tw.SOURCE_METEOFRANCE: 1}
 
 
 def test_the_list_file_says_where_the_places_of_the_base_map_come_from() -> None:

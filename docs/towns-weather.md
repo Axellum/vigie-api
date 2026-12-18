@@ -10,7 +10,7 @@ in the same change.
 
 A map that names towns (the site, the Android app, the Home Assistant card) draws a pill per town: the sky, the temperature, the rain,
 a strong wind. Until now each town was read one cell at a time when it came into view (`GET /v1/points`). This answer gives the
-same fields for a **fixed list of 2,632 towns** in one request, read before anyone asks. A client draws the towns of the list that are
+same fields for a **fixed list of 3,832 towns** in one request, read before anyone asks. A client draws the towns of the list that are
 in view and keeps `GET /v1/points` for a place the list does not hold.
 
 ## Request
@@ -39,8 +39,8 @@ With an `If-None-Match` that names the current tag (or `*`), the answer is `304 
   "generated_at": "2026-11-29T07:15:00Z",
   "stale": false,
   "oldest_time_utc": 1795935600,
-  "count": 2632,
-  "read_count": 2632,
+  "count": 3832,
+  "read_count": 3832,
   "grid_deg": 0.05,
   "fields": ["id", "name", "name_fr", "country", "lat", "lon", "population",
              "source", "time_utc", "temp_c", "weather_code", "is_day", "wind_kmh", "wind_dir_deg", "gust_kmh", "rain_1h_mm", "rain_3h_mm", "grid_lat", "grid_lon"],
@@ -118,16 +118,18 @@ background when it is asked for, and served as it is meanwhile. A client can ask
 
 ## Size
 
-When the list had 2,165 rows, every one read, 19 columns: 276 KB of JSON, 86 KB gzipped (`gzip -6`), measured on 2026-12-18 by serializing the readings of the answer of the public server (it does not serve `rain_3h_mm` yet: that column was filled with `rain_1h_mm` for the measure). The two columns of the node are 24 KB of it and 10 KB gzipped (+9.5 % of the bytes, +13.1 % of the gzipped answer). The figure that stood here, 54 KB gzipped on 2026-11-29, is not one a measure of 2026-12-18 reproduces (75 KB for the 16 columns the public server serves, `gzip -6`). With the 467 rows of [ADR 0090](decisions/0090-towns-list-with-the-places-of-the-base-map.md), 2,632 rows, that is about 335 KB of JSON and
-105 KB gzipped, in proportion to the rows (worked out on 2026-12-18, not measured: a row added has no population). The list itself is
-`app/data/towns.json.gz` (62 KB), rebuilt by `tools/build_towns.py` from two pinned files and the tiles of the base map (see `SOURCES.md`,
+When the list had 2,165 rows, every one read, 19 columns: 276 KB of JSON, 86 KB gzipped (`gzip -6`), measured on 2026-12-18 by serializing the readings of the answer of the public server (it does not serve `rain_3h_mm` yet: that column was filled with `rain_1h_mm` for the measure). The two columns of the node are 24 KB of it and 10 KB gzipped (+9.5 % of the bytes, +13.1 % of the gzipped answer). The figure that stood here, 54 KB gzipped on 2026-11-29, is not one a measure of 2026-12-18 reproduces (75 KB for the 16 columns the public server serves, `gzip -6`). With the 467 rows of [ADR 0090](decisions/0090-towns-list-with-the-places-of-the-base-map.md), 2,632 rows, the public server sent it in 112 KB gzipped on 2026-12-18 at about 18:00 UTC
+(`Accept-Encoding: gzip`, through its proxy; the 105 KB that stood here were worked out). With the 1,200 rows more of its amendment of the same day, 3,832 rows: 498 KB of JSON and 164 KB gzipped (`gzip -6`), measured
+offline on 2026-12-18 by serializing a read of the service whose instances answer recorded items with values drawn at random; the same
+measure gives 340 KB and 112 KB for the 2,632 rows, as the public server sent them. The list itself is
+`app/data/towns.json.gz` (90 KB), rebuilt by `tools/build_towns.py` from two pinned files and the tiles of the base map (see `SOURCES.md`,
 `towns_list`).
 
 ## The rows that come from the base map
 
 The first 2,165 rows are the towns of [ADR 0052](decisions/0052-weather-of-the-towns.md): the communes of France of at least 10,000
-inhabitants and Natural Earth's main places, largest population first. The 467 that follow (`id` starts with `bm-`, `population` null) are
-places the base map of the site names, added by [ADR 0090](decisions/0090-towns-list-with-the-places-of-the-base-map.md) for the cells a map
+inhabitants and Natural Earth's main places, largest population first. The 1,667 that follow (`id` starts with `bm-`, `population` null) are
+places the base map of the site names, added by [ADR 0090](decisions/0090-towns-list-with-the-places-of-the-base-map.md) (467, then 1,200 more by its amendment of the same day) for the cells a map
 asks and the list lacked: a map that draws the weather of a town reads its cell here when the cell is in the answer, and through
 `GET /v1/points` when it is not. A `bm-` row is where the map draws the place, so it can be a town the list already holds, a few kilometres
 away and in the next cell of the grid (London, Marseille): a client that draws one pill per town of the list leaves the `bm-` rows out.

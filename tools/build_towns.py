@@ -39,6 +39,7 @@ import hashlib
 import io
 import json
 import sys
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any, Optional
 
@@ -168,8 +169,20 @@ def max_batches_a_read() -> int:
 
 
 def source_of(lat: float, lon: float) -> str:
-    """The instance that reads a node: the gateway in the box of France, the self-hosted Open-Meteo elsewhere (``towns_weather.py``)."""
+    """The instance that reads a town at this position: the gateway in the box of France, the self-hosted Open-Meteo elsewhere
+    (``towns_weather.py``). It is the town's own position that counts, not its node's: a town just outside the box can fall at a node
+    inside it (London, Lucca)."""
     return SOURCE_METEOFRANCE if in_france_box(lat, lon) else SOURCE_OPEN_METEO
+
+
+def nodes_by_source(towns: Iterable[Mapping[str, Any]]) -> dict[str, int]:
+    """How many nodes each instance reads for ``towns``, counted as ``TownsWeatherService`` sends them: a town goes to the instance
+    of its own position, and a node is read once by each instance that has a town at it."""
+    read = {(source_of(town["lat"], town["lon"]), snap_to_grid(town["lat"], town["lon"], DEFAULT_FORECAST_GRID_DEG)) for town in towns}
+    counts: dict[str, int] = {}
+    for source, _node in read:
+        counts[source] = counts.get(source, 0) + 1
+    return counts
 
 
 def base_map_towns(tiles_dir: Path, towns: list[dict[str, Any]], max_batches: int) -> tuple[list[dict[str, Any]], dict[str, Any]]:
@@ -180,10 +193,7 @@ def base_map_towns(tiles_dir: Path, towns: list[dict[str, Any]], max_batches: in
         return snap_to_grid(lat, lon, grid)
 
     held = {cell_of(town["lat"], town["lon"]) for town in towns}
-    held_by_source: dict[str, int] = {}
-    for cell in held:
-        source = source_of(*cell)
-        held_by_source[source] = held_by_source.get(source, 0) + 1
+    held_by_source = nodes_by_source(towns)
     replay = base_map.Replay(base_map.read_all(tiles_dir))
     score, stands_for, per_view = base_map.score_cells(replay, cell_of)
     countries = CountryIndex.from_file()
@@ -211,11 +221,16 @@ def base_map_towns(tiles_dir: Path, towns: list[dict[str, Any]], max_batches: in
             "population": None,
         }
         candidates.append(base_map.Candidate(cell, place, score[cell]))
-    chosen = base_map.choose(candidates, held_by_source, source_of, BATCH_SIZE, max_batches)
+
+    def source_of_row(lat: float, lon: float) -> str:
+        row = rows[(lat, lon)]  # the instance of the row that is added for this cell, at its own position (``nodes_by_source``)
+        return source_of(row["lat"], row["lon"])
+
+    chosen = base_map.choose(candidates, held_by_source, source_of_row, BATCH_SIZE, max_batches)
     after = held | {c.cell for c in chosen}
     counts = dict(held_by_source)
     for c in chosen:
-        counts[source_of(*c.cell)] = counts.get(source_of(*c.cell), 0) + 1
+        counts[source_of_row(*c.cell)] = counts.get(source_of_row(*c.cell), 0) + 1
     coverage = {}
     for family in ("france", "europe", "world"):
         cells = [c for f, view in per_view if f == family for c in view]

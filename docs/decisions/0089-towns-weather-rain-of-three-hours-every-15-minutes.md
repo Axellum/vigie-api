@@ -247,3 +247,8 @@ as with the reads every 15 minutes.
 **The follow-up of the first change** (comparing the values at the minutes 7, 22, 37 and 52) is answered in part by the audit: two hours
 of samples, three places, not 24 hours. Comparing what the reads at 7 and 47 past take over a day, once the instance looks for the runs of
 Météo-France every 10 minutes, is the follow-up now.
+
+**Later the same day.** The list grew to 36 requests a read (3,600 nodes; [ADR 0090](0090-towns-list-with-the-places-of-the-base-map.md),
+its amendment): two reads an hour are 72 requests an hour and 1,728 a day, 108 an hour with a read more, under the same ceiling. The
+same amendment found that the list before took 25 requests a read, not the 24 counted above: two reads were 50 requests an hour (18 and
+32) and 1,200 a day, four 100.

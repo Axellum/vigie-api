@@ -1,6 +1,6 @@
 # 0090. The list of the towns adds the places the base map names where it has none
 
-- Status: accepted. Amends [ADR 0052](0052-weather-of-the-towns.md) (the weather of the towns) on the list, and [ADR 0089](0089-towns-weather-rain-of-three-hours-every-15-minutes.md) on the ceiling of requests of one read.
+- Status: accepted. Amends [ADR 0052](0052-weather-of-the-towns.md) (the weather of the towns) on the list, and [ADR 0089](0089-towns-weather-rain-of-three-hours-every-15-minutes.md) on the ceiling of requests of one read. Amended on the same day by its last section: the list takes 36 requests a read instead of 24.
 - Date: 2026-12-18
 
 ## Context
@@ -106,3 +106,66 @@ none to the public API. The answer is about 305 KB of JSON (worked out from the 
   to the gateway and the instances, for 2 to 6 points of pills more.
 - `app/services/towns_weather.py` and the answer's contract are not changed: the rows are rows. The text `NOTE` of the answer still
   says the list is chosen from the communes and Natural Earth; it is left for the change that is in review on the same file.
+
+## Amendment of 2026-12-18: 36 requests a read
+
+**Why.** The same day, [ADR 0089](0089-towns-weather-rain-of-three-hours-every-15-minutes.md) (its last section) moved the reads from
+four an hour to two, at 7 and 47 past, and left the ceiling `towns_weather` at 135 an hour (121 held to 90 %). Over the two reads of an hour
+and one more, `max_batches_a_read()` gives 40 requests a read, where the list took 24. The replay of decision 2 was run again for longer
+lists, offline, with the same tool and the same tiles (`tools/build_towns.py --offline --max-batches N`; at 24 it rebuilds the bundled list
+with the same sha256 with the count of the tool before; see below). The share of pills whose cell is in the list, over the 4,764 views, and on named views of a desktop window:
+
+| Requests a read | 24 (before) | 27 | 30 | 33 | **36, this list** | 40 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Nodes read (gateway + self-hosted Open-Meteo) | 2,400 (898 + 1,502) | 2,700 | 3,000 | 3,300 | **3,600 (1,400 + 2,200)** | 4,000 |
+| Requests an hour, two reads | 48 (50 sent, see below) | 54 | 60 | 66 | **72** | 80 |
+| France, all views | 81 % | 87 % | 92 % | 92 % | **96 %** | 98 % |
+| Europe | 94 % | 99 % | 99.6 % | 99.7 % | **99.8 %** | 100 % |
+| the world | 87 % | 89 % | 91 % | 95 % | **96 %** | 99 % |
+| the Alps, zoom 7 | 86 % | 98 % | 98 % | 98 % | **100 %** | 100 % |
+| the Mediterranean, zoom 5 | 84 % | 98 % | 98 % | 100 % | **100 %** | 100 % |
+| the United Kingdom, zoom 5.5 | 94 % | 94 % | 94 % | 94 % | **100 %** | 100 % |
+| Brittany (48.2, -3.0), zoom 8 | 45 % | 51 % | 68 % | 68 % | **98 %** | 98 % |
+| Provence (43.6, 5.5), zoom 8 | 62 % | 70 % | 88 % | 88 % | **100 %** | 100 % |
+
+France at zoom 5.3, Paris and Lyon at zoom 6.5 and Germany were at 100 % with 24 requests already, Spain and Italy reach it with 27, and
+Europe at zoom 3.6 stays at 98 % at every length.
+
+**Decision.** The list takes **36 requests a read**, chosen on 2026-12-18 between 27, 36 and 40. The step that counts is from 33 to 36,
+where France seen close (zoom 8) goes to 98 to 100 %; 40 adds 2 points in France and 3 in the world for 8 requests an hour more. The list is
+3,832 rows (90 KB, 210 countries) and **3,600 cells** (1,400 for the gateway, 2,200 for the self-hosted Open-Meteo): 36 requests a read
+(14 and 22). The 2,165 rows of ADR 0052 do not move, and the 467 rows of the list before are all kept, unchanged; the 1,200 rows added are
+places of the base map like them, and the places of the base map (1,667 rows, from the 2,166th) are ordered by how often a map asks their
+cell, so the old and the new ones mix (the first row that differs from the list before is the 2,603rd).
+
+**A request more than counted.** The list of 2,632 rows took **25 requests a read, not 24**: 9 to the gateway and 16 to the
+self-hosted Open-Meteo (898 and 1,502 nodes). The tool gave a cell to the gateway when the node of the cell is inside the box of France,
+where the service sends a town to the gateway when the town itself is: three towns are just outside the box at a node inside it
+(London twice, at 51.50 N, and Lucca, at 10.50 E), so the service reads their two nodes from the self-hosted Open-Meteo, whose
+1,502 nodes take 16 requests. Four reads an hour were 100 requests, not 96, and two reads 50, not 48, all under the ceiling. The tool
+now counts the nodes as the service sends them (`nodes_by_source`: the instance of a town's own position, a node once per instance;
+the position of the row for a place added), a test checks it on London, and the tests of the bundled list count the requests of the
+service itself (`TownsWeatherService`), not the cells of the list. The lists of the table above were built with that count, and a read
+of the list of 36 by the service, against instances replaced in the test, sends 14 requests to the gateway (1,400 nodes) and 22 to the
+self-hosted Open-Meteo (2,200).
+
+**Cost.** Two reads an hour of 36 requests: **72 requests an hour (28 to the gateway, 44 to the self-hosted Open-Meteo), 1,728 a day (672
+and 1,056)**, against 50 and 1,200 with the list before (25 requests a read, counted as 24), and 100 and 2,400 in the morning of the same day
+(four reads of it, counted as 96 and 2,304). None goes to
+the public API. With a read more in the hour, 108 of the 121 held. **The ceiling is not changed.** `max_batches_a_read()` still gives 40:
+the tool's default is what the ceiling allows, the list is 36 by choice, so it is rebuilt with `python tools/build_towns.py --max-batches 36`,
+and the test `test_the_shipped_list_takes_36_requests_a_read_14_to_the_gateway_and_22_to_the_self_hosted_open_meteo` fails on a list rebuilt
+without it. The lever of the consequences above (27 requests a read at a ceiling of 150) is overtaken: with two reads an hour, 135 allows 40.
+
+**Time of a read.** With 24 requests the public server read the list in 21 s at 16:47 UTC (its first read after a restart) and in 1 s at
+17:07 UTC on 2026-12-18 (the duration of the job in its metrics), after 70 to 105 s earlier that day. With 36 it is not measured. `stale`
+(after an hour) and `AlertLoopSlow` (a read of more than 15 minutes) leave room for a read of several minutes.
+
+**Size.** The answer was 112 KB gzipped with 2,632 rows, as the public server sent it on 2026-12-18 at about 18:00 UTC
+(`Accept-Encoding: gzip`, through its proxy); with 3,832 rows it is 164 KB gzipped (498 KB of JSON), measured offline by serializing a read of the service whose instances answer
+recorded items with values drawn at random (the same measure gives 112 KB for the 2,632 rows, as the public server sent).
+The site's route `/data/towns-now.json` (vigie-web) sent 36.6 KB gzipped at the same time; in proportion to the rows that is about 53 KB (not measured).
+
+**What it does not give.** The limits above hold: the views are a sweep Vigie designed, in a desktop window; outside France beyond zoom 5
+the places of zoom 5 stand in for the live tiles; and the time of the pills on the site is not measured with this list, on the bench or in
+production.
