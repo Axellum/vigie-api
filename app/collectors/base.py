@@ -19,6 +19,7 @@ import asyncio
 import math
 import os
 from abc import ABC, abstractmethod
+from collections import OrderedDict
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -247,6 +248,10 @@ class BaseCollector(ABC, Generic[T]):
 
         # In-memory cache keyed by an arbitrary string (e.g. "global" or "48.86,2.35")
         self._cache: dict[str, CacheEntry[T]] = {}
+        # The keys the cap of the cache dropped while their lifetime was not over, with the monotonic time it ends (see
+        # ``_remember_eviction``). Kept only to tell, when one of them is read again, that the cap cost an answer: it holds at most
+        # ``cache_max_entries`` keys, in the order they were dropped, and never leaves this process (a key can be a place).
+        self._evicted_fresh: OrderedDict[str, float] = OrderedDict()
         # The upstream request being sent for each cache key (see ``_coalesced_upstream``)
         self._inflight: dict[str, asyncio.Task[T]] = {}
 
@@ -299,6 +304,43 @@ class BaseCollector(ABC, Generic[T]):
             return entry.value
         return None
 
+    def _miss_reason(self, cache_key: str, forced: bool) -> str:
+        """Why a read of ``cache_key`` that is not a hit finds nothing fresh (one of ``metrics.CACHE_MISS_REASONS``).
+
+        ``forced``: the caller asked for a refresh, whatever the cache holds. Else ``ttl_expired`` when the key is held and its
+        lifetime is over, ``evicted_before_ttl`` when the cap of the cache dropped it while it was still fresh, ``cold`` for the
+        rest (never seen, or dropped after its lifetime was over: a bigger cache would have missed it too). Constant time.
+        """
+        if forced:
+            return "forced"
+        if cache_key in self._cache:
+            return "ttl_expired"
+        until = self._evicted_fresh.get(cache_key)
+        if until is not None and clock.monotonic() <= until:
+            return "evicted_before_ttl"
+        return "cold"
+
+    def _count_miss(self, reason: str) -> None:
+        """Count a read that was neither a hit nor served stale: as a ``miss`` (the counter that was always there), and its reason."""
+        metrics.record_provider_cache_outcome(self.provider_id, "miss")
+        metrics.record_provider_cache_miss(self.provider_id, reason)
+
+    def _remember_eviction(self, cache_key: str, fresh_until: float, now: float) -> None:
+        """Note that the cap of the cache dropped ``cache_key`` (its entry ended at ``fresh_until``).
+
+        Only a key dropped while fresh is kept (a bigger cache would have answered for it), the ones whose lifetime is over are
+        let go of first, and the ring never holds more than ``cache_max_entries`` keys, the oldest dropped going first.
+        """
+        ring = self._evicted_fresh
+        while ring and next(iter(ring.values())) <= now:
+            ring.popitem(last=False)
+        if fresh_until <= now:
+            return
+        ring.pop(cache_key, None)
+        ring[cache_key] = fresh_until
+        while len(ring) > self.cache_max_entries:
+            ring.popitem(last=False)
+
     def _get_stale_cache(self, cache_key: str) -> Optional[T]:
         """Return the last known value even if its TTL has expired (degraded mode)."""
         entry = self._cache.get(cache_key)
@@ -329,9 +371,11 @@ class BaseCollector(ABC, Generic[T]):
         self._cache[cache_key] = CacheEntry(
             stored_at=now_mono, value=data, fresh_until=now_mono + lifetime, validators=validators
         )
+        self._evicted_fresh.pop(cache_key, None)  # held again: nothing is owed to the drop that was noted
         evictions = 0
         while len(self._cache) > self.cache_max_entries:
-            del self._cache[next(iter(self._cache))]
+            dropped = next(iter(self._cache))
+            self._remember_eviction(dropped, self._cache.pop(dropped).fresh_until, now_mono)
             evictions += 1
         if evictions:
             metrics.record_provider_cache_eviction(self.provider_id, evictions)
@@ -450,12 +494,15 @@ class BaseCollector(ABC, Generic[T]):
                 metrics.record_provider_cache_outcome(self.provider_id, "hit")
                 return Fetched(fresh)
 
+        # Worked out now, before the request: when it answers the entry is there, fresh, and the reason is gone
+        miss_reason = self._miss_reason(cache_key, force_refresh)
+
         if cache_only:
             stale = self._get_stale_cache(cache_key) if allow_stale else None
             if stale is not None:
                 metrics.record_provider_cache_outcome(self.provider_id, "stale")
                 return Fetched(stale, stale=True)
-            metrics.record_provider_cache_outcome(self.provider_id, "miss")
+            self._count_miss(miss_reason)
             raise CollectorUnavailableError(f"No cached entry for {self.name} ({cache_key})")
 
         if not self._can_attempt_network(cache_key):
@@ -463,19 +510,19 @@ class BaseCollector(ABC, Generic[T]):
             if stale is not None:
                 metrics.record_provider_cache_outcome(self.provider_id, "stale")
                 return Fetched(stale, stale=True)
-            metrics.record_provider_cache_outcome(self.provider_id, "miss")
+            self._count_miss(miss_reason)
             raise CollectorUnavailableError(self._circuit_open_message(cache_key))
 
         try:
             value = await self._coalesced_upstream(cache_key, ttl_seconds, kwargs)
-            metrics.record_provider_cache_outcome(self.provider_id, "miss")
+            self._count_miss(miss_reason)
             return Fetched(value)
         except BudgetExhaustedError as exc:
             stale = self._get_stale_cache(cache_key)
             if stale is not None:
                 metrics.record_provider_cache_outcome(self.provider_id, "stale")
                 return Fetched(stale, stale=True)
-            metrics.record_provider_cache_outcome(self.provider_id, "miss")
+            self._count_miss(miss_reason)
             raise CollectorUnavailableError(f"Call budget of {self.name} exhausted: {self.redact(str(exc))}") from exc
         except UseKeptAnswer as kept:
             metrics.record_provider_cache_outcome(self.provider_id, "stale")
@@ -485,7 +532,7 @@ class BaseCollector(ABC, Generic[T]):
             if stale is not None:
                 metrics.record_provider_cache_outcome(self.provider_id, "stale")
                 return Fetched(stale, stale=True)
-            metrics.record_provider_cache_outcome(self.provider_id, "miss")
+            self._count_miss(miss_reason)
             raise CollectorUnavailableError(
                 self.redact(f"Collector {self.name} failed: {type(exc).__name__}: {exc}")
             ) from exc

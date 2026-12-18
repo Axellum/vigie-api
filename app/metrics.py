@@ -169,6 +169,18 @@ PROVIDER_CACHE_REQUESTS_TOTAL = Counter(
     registry=REGISTRY,
 )
 
+# Why a read that was neither a hit nor served stale found nothing fresh (``BaseCollector._miss_reason``). Bounded: a label of a series.
+CACHE_MISS_REASONS = ("cold", "ttl_expired", "evicted_before_ttl", "forced")
+
+PROVIDER_CACHE_MISSES_TOTAL = Counter(
+    "vigie_api_provider_cache_misses_total",
+    "Total collector cache reads counted as a miss, by reason: cold (not held, and not dropped while fresh), ttl_expired (held, "
+    "lifetime over), evicted_before_ttl (dropped by the cap of the cache while fresh, then asked again), forced (the caller asked "
+    "for a refresh). The reasons of a provider add up to its misses in vigie_api_provider_cache_requests_total.",
+    labelnames=("provider", "reason"),
+    registry=REGISTRY,
+)
+
 PROVIDER_CACHE_EVICTIONS_TOTAL = Counter(
     "vigie_api_provider_cache_evictions_total",
     "Total LRU cache evictions per provider collector.",
@@ -471,6 +483,11 @@ def record_provider_cache_outcome(provider_id: str, outcome: str) -> None:
     PROVIDER_CACHE_REQUESTS_TOTAL.labels(provider=provider_id, outcome=outcome).inc()
 
 
+def record_provider_cache_miss(provider_id: str, reason: str) -> None:
+    """Record why a cache read counted as a miss (one of ``CACHE_MISS_REASONS``)."""
+    PROVIDER_CACHE_MISSES_TOTAL.labels(provider=provider_id, reason=reason).inc()
+
+
 def record_provider_cache_eviction(provider_id: str, count: int = 1) -> None:
     """Record LRU cache evictions."""
     if count > 0:
@@ -567,6 +584,8 @@ def _sync_collectors(collectors: list[Any]) -> None:
     for collector in collectors:
         provider_id = collector.provider_id
         PROVIDER_CACHE_ENTRIES.labels(provider=provider_id).set(len(collector._cache))
+        for reason in CACHE_MISS_REASONS:  # a series that does not exist yet reads as absent, not as zero
+            PROVIDER_CACHE_MISSES_TOTAL.labels(provider=provider_id, reason=reason)
         PROVIDER_CIRCUIT_STATE.labels(provider=provider_id).set(
             _CIRCUIT_STATE_VALUES.get(collector.circuit_state, 0)
         )
