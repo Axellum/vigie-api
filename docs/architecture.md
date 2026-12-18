@@ -175,7 +175,10 @@ Nothing is padded, defaulted or copied from another field. At each layer:
   used up: MET Norway is asked before the expired Open-Meteo entry is served: a zone then has `current = null`, no nowcast and no
   forecast, and the frame sends its `ZONE` weather columns empty.
 - Air quality, river discharge, marine, radar, space weather: each is optional; a failure is
-  `null` in JSON and an empty field in the frame.
+  `null` in JSON and an empty field in the frame. `GET /v1/point` waits at most 0.6 s for the river discharge
+  (`FLOOD_POINT_WAIT_S` in `app/services/aggregator.py`): a read that takes longer leaves `flood_risk` at `null`
+  for that answer (not known in time), goes on in its own task and fills the cache, so the next answer for the
+  same cell has the value.
 - Hazards: if no hazard source answers, the global status is unknown (`max_severity = null`)
   instead of an all-clear `GREEN`.
 - Simulation: simulated alerts exist for testing (the simulator is off unless `VIGIE_ENABLE_SIMULATION=1`).

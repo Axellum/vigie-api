@@ -1047,7 +1047,11 @@ class PointResponse(BaseModel):
     marine: Optional[MarineConditions] = Field(
         default=None, description="Marine conditions (present when requested and available)"
     )
-    flood_risk: Optional[FloodRiskStatus] = Field(default=None, description="River discharge (GloFAS); null when unknown")
+    flood_risk: Optional[FloodRiskStatus] = Field(
+        default=None,
+        description="River discharge (GloFAS). Null when unknown, and also when the read took longer than the moment this answer "
+        "waits for it (0.6 s): the read goes on and the next answer for the same cell has it",
+    )
     air_quality: Optional[AirQualityStatus] = Field(default=None, description="Air quality, UV and dust; null when unknown")
     space_weather: SpaceWeatherStatus
     nearby_hazards: list[HazardAlert] = Field(
