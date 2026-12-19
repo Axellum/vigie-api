@@ -227,3 +227,15 @@ def test_a_gap_between_two_hours_ends_the_ribbon_there() -> None:
     out = render(answer)
     assert out["rows"] == 10 and render(station())["rows"] == 72
     assert 'max="9"' in out["page"]  # the range ends with the ribbon
+
+
+def test_the_words_on_the_left_of_the_ribbon_start_past_its_cursor_at_the_first_hour() -> None:
+    """Where the cursor stands when the page opens (the first hour, with the line of now beside it), its line crossed the first
+    letter of the day and of the words of the ribbon (seen on 2026-12-19): they start past it."""
+    ribbon = render(station())["view"]["ribbon"]
+    lines = re.findall(r'<line x1="([\d.]+)" x2="[\d.]+" y1="[\d.]+" y2="[\d.]+" stroke="[^"]+" stroke-width="([\d.]+)"', ribbon)
+    edge = max(float(x) + float(width) / 2 for x, width in lines if float(x) < 20)
+    words = re.findall(r'<text x="([\d.]+)"[^>]*>(Iso 0[^<]*|Vent,[^<]*|Pied [^<]*)</text>', ribbon)
+    day = re.search(r'<text x="([\d.]+)" y="11"', ribbon)
+    assert len(words) == 3 and day and edge > 4
+    assert min(float(x) for x, _ in words) > edge and float(day.group(1)) > edge

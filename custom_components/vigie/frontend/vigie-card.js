@@ -4897,6 +4897,8 @@ function mountainRibbon(c, rows, index, S) {
   const dayH = 15, isoH = hasIso ? (wide ? 110 : 96) : 0, windH = hasWind || hasRain ? (wide ? 92 : 84) : 0, axisH = 14;
   const iTop = dayH, wTop = iTop + isoH, bottom = wTop + windH, H = bottom + axisH;
   const halo = 'stroke="var(--vc-carte)" stroke-width="3" paint-order="stroke"';
+  // The words on the left start past the cursor at the first hour, where it stands when the page opens (its line crossed them).
+  const lx = X(rows[0].t) + 4;
   // A word centred on x (or started or ended at the edge when it would go past it).
   const word = (t, x, y, size, weight, fill, anchor = 'middle') => `<text x="${r1(x)}" y="${r1(y)}" text-anchor="${anchor}" font-size="${size}" font-weight="${weight}" fill="${fill}" ${halo}>${t}</text>`;
   let s = '';
@@ -4905,7 +4907,7 @@ function mountainRibbon(c, rows, index, S) {
     if (i === 0 || d.getUTCHours() === 0) {
       const x = i === 0 ? 0 : X(r.t);
       if (i) s += `<line x1="${r1(x)}" x2="${r1(x)}" y1="0" y2="${bottom}" stroke="${P.filet}"/>`;
-      s += `<text x="${r1(x + 3)}" y="${dayH - 4}" font-size="${fs}" font-weight="700" fill="${c.dayKey(r.t) === c.dayKey(c.now) ? P.accent : P.t2}">${c.dayName(c.dayKey(r.t))}</text>`;
+      s += `<text x="${r1(i === 0 ? lx : x + 3)}" y="${dayH - 4}" font-size="${fs}" font-weight="700" fill="${c.dayKey(r.t) === c.dayKey(c.now) ? P.accent : P.t2}">${c.dayName(c.dayKey(r.t))}</text>`;
     }
   });
   rows.forEach((r) => { if (r.top.is_day === false) s += `<rect x="${r1(X(r.t - 1800))}" y="${iTop}" width="${r1(bw + 0.4)}" height="${bottom - iTop}" fill="${P.t3}" fill-opacity=".13"/>`; });
@@ -4913,11 +4915,11 @@ function mountainRibbon(c, rows, index, S) {
   if (hasIso) {
     const marks = [S.top_m, S.base_m].filter(num), vs = [...iso.filter(num), ...marks], lo = Math.min(...vs), hi = Math.max(...vs), top = iTop + 22, bot = wTop - 14;
     const Y = (v) => bot - ((v - lo) / Math.max(hi - lo, 300)) * (bot - top);
-    s += `<text x="3" y="${iTop + 12}" font-size="${fs - 1}" font-weight="700" fill="${P.t2}" ${halo}>${c.t('mtn_ribbon_iso')}</text>`;
+    s += `<text x="${r1(lx)}" y="${iTop + 12}" font-size="${fs - 1}" font-weight="700" fill="${P.t2}" ${halo}>${c.t('mtn_ribbon_iso')}</text>`;
     [[S.top_m, 'mtn_line_top', 'end'], [S.base_m, 'mtn_line_base', 'start']].forEach(([m, key, anchor]) => {
       if (!num(m)) return;
       s += `<line x1="0" x2="${w}" y1="${r1(Y(m))}" y2="${r1(Y(m))}" stroke="${P.t3}" stroke-dasharray="4 4"/>` +
-        word(c.t(key, { m: metres(c, m) }), anchor === 'end' ? w - 3 : 3, Y(m) - 4, fs - 1, 600, P.t2, anchor);
+        word(c.t(key, { m: metres(c, m) }), anchor === 'end' ? w - 3 : lx, Y(m) - 4, fs - 1, 600, P.t2, anchor);
     });
     // runs of hours in a row: a gap in the freezing level is a gap in the line
     const runs = [];
@@ -4934,7 +4936,7 @@ function mountainRibbon(c, rows, index, S) {
   if (windH) {
     const top = wTop + 20, bot = bottom - 4, max = Math.max(1, ...winds.filter(num), ...gusts.filter(num));
     windY = (v) => bot - (v / max) * (bot - top);
-    s += `<text x="3" y="${wTop + 12}" font-size="${fs - 1}" font-weight="700" fill="${P.t2}" ${halo}>${c.t('mtn_ribbon_wind')}</text>`;
+    s += `<text x="${r1(lx)}" y="${wTop + 12}" font-size="${fs - 1}" font-weight="700" fill="${P.t2}" ${halo}>${c.t('mtn_ribbon_wind')}</text>`;
     // the precipitation of the hour, a bar an hour wide, from the bottom (square root: a drizzle is seen, a downpour does not fill the panel)
     const cap2 = 2.5, room = Math.min(30, bot - top);
     rows.forEach((r, i) => {
