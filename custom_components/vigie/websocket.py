@@ -35,7 +35,7 @@ card's demand, and kept for 30 minutes.
   north; ``kinds``: ``beach``, ``ski_area`` or both; ``limit``, ``PLACES_PER_ASK`` at most and by default), as the API's summary of
   the towns lists them (ADR 0095 of the API), read with it (``towns.py``): their identifier in ``GET /v1/beaches`` or
   ``GET /v1/ski/areas``, their name, where they stand and their kind; their weather is the one of their cell, asked as a town's
-  (``vigie/card/towns``). ``count`` says how many the box holds (past ``limit``, the first in the API's order); ``retry_s``, when to
+  (``vigie/card/towns``). ``count`` says how many the box holds (past ``limit``, that many spread over it); ``retry_s``, when to
   ask again while the summary could not be read yet.
 - ``vigie/card/saved_places``: the places kept from the Map page for an entry (``saved_places.py``, ADR 0081), ``[]`` until one
   is kept; ``vigie/card/saved_places/set`` keeps a new list (``places``, at most ``MAX_SAVED_PLACES``), and
@@ -47,6 +47,7 @@ card's demand, and kept for 30 minutes.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 import voluptuous as vol
@@ -263,8 +264,22 @@ async def ws_basemap(hass: HomeAssistant, connection: websocket_api.ActiveConnec
     connection.send_result(msg["id"], {"style": style})
 
 
-_LAT = vol.All(vol.Coerce(float), vol.Range(min=-90, max=90))
-_LON = vol.All(vol.Coerce(float), vol.Range(min=-180, max=180))
+def _degrees(low: float, high: float) -> Callable[[Any], float]:
+    """A latitude or a longitude as the card sends it, a number: neither a boolean (an ``int`` to Python) nor a text, which
+    ``vol.Coerce(float)`` took for 1.0 and 48.9."""
+
+    def check(value: Any) -> float:
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise vol.Invalid("expected a number")
+        if not low <= value <= high:  # not a number either
+            raise vol.Invalid(f"expected a number from {low} to {high}")
+        return float(value)
+
+    return check
+
+
+_LAT = _degrees(-90, 90)
+_LON = _degrees(-180, 180)
 _POSITION = vol.All(vol.ExactSequence([_LAT, _LON]), vol.Coerce(tuple))
 
 

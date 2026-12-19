@@ -8646,8 +8646,8 @@ class VigieCard extends HTMLElement {
     try { answer = await this._hass.callWS(msg); } catch (err) {
       if (['unknown_command', 'not_found'].includes(err?.code)) this._townPlacesOff = true; // an older integration, or no weather
     } finally { this._askingTownPlaces = false; }
-    // More places in the box than the integration gives at once (a large screen over a coast of many beaches: it gives the first
-    // ones): the view alone, which holds them all.
+    // More places in the box than the integration gives at once (a large screen over a coast of many beaches: it gives that many
+    // spread over the box): the view alone, which holds more of them.
     if (view && answer && Array.isArray(answer.places) && num(answer.count) && answer.count > answer.places.length) return this._fetchTownPlaces(view, kinds);
     const ok = answer && Array.isArray(answer.places), wait = ok ? (num(answer.retry_s) ? clamp(answer.retry_s, 5, 900) : 0) : 60;
     // A box whose places could not be read keeps those held, and is asked again when the integration said (a minute without an answer).
