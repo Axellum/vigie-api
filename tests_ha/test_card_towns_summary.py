@@ -209,3 +209,44 @@ def test_a_forecast_the_integration_kept_never_draws_now_over_the_summary() -> N
     assert 60_000 in out["later"]  # asked again when the integration says (its 300 s, a minute at most while the sheet is open)
     assert out["fresh"] == f"Dax : {round(dax['current']['temp_c'])}°, pluie 1,2 mm"  # the nowcast's hour (the recorded hours are dry)
     assert out["asked"] == [True, False, False] and out["again"] == 0
+
+
+def test_a_second_card_served_by_what_the_first_one_read_wakes_up_when_it_is_old() -> None:
+    # Two cards of a dashboard share what they read: the second one asks nothing, and still asks again once that is old (it
+    # was never woken before: its pills stayed drawn from rows of two hours ago).
+    out = run(HARNESS + """
+      card._mapTowns(); await settle();
+      const n = asked.length, two = Object.create(VigieCard.prototype);
+      Object.assign(two, { _gl: map, _lang: 'fr', _page: 'map', _render() {}, _renderSoon() {}, _mapBox: card._mapBox, _config: card._config,
+        _hass: card._hass, _mapC: card._mapC });
+      two._mapTowns(); await settle();
+      const next = two._townsNextAt ?? null, served = asked.length - n;
+      __now += 15 * 60 * 1000 + 1;
+      const due = Date.now() >= (two._townsNextAt || Infinity);   // what the card's minute (_idle) looks at
+      if (due) { two._fetchTowns(true); await settle(); }
+      return { next, served, due, after: asked.length - n };
+    """, {"features": FEATURES, "weather": WEATHER, "rows": ROWS})
+    assert out["served"] == 0 and out["next"] == NOW * 1000 + 15 * 60 * 1000
+    assert out["due"] is True and out["after"] == 1
+
+
+def test_a_sheet_the_integration_cannot_read_yet_says_so_and_is_not_asked_every_minute() -> None:
+    # The hour's share of the public server used up: the sheet says the town could not be read, asks again when the integration
+    # says (a quarter of an hour at most), and not once the screen has left the Map page.
+    out = run(HARNESS + """
+      const realTimeout = setTimeout, timers = [];
+      setTimeout = (f, ms) => (ms ? (timers.push([ms, f]), 0) : realTimeout(f, ms));
+      card._mapTowns(); await settle();
+      const t = { id: 'Dax@43.676,-1.054', name: 'Dax', lat: 43.676, lon: -1.0536 };
+      card._mapSel = { kind: 'town', id: t.id, town: t };
+      card._hass.callWS = async (m) => { asked.push(m); return { towns: m.at.map(([lat, lon]) => ({ lat, lon, weather: null })), retry_s: 3000, paused: true }; };
+      const n = asked.length;
+      await card._fetchTownSheet(t);
+      const failed = card._townSheetFailed === t.id, waits = timers.map(([ms]) => ms);
+      card._page = 'home';                       // the screen went back to the Accueil
+      for (const [, f] of timers.splice(0)) f();
+      await settle();
+      return { failed, waits, asked: asked.length - n, timers: timers.length };
+    """, {"features": FEATURES, "weather": WEATHER, "rows": ROWS})
+    assert out["failed"] is True and out["waits"] == [900_000]
+    assert out["asked"] == 1 and out["timers"] == 0

@@ -7764,11 +7764,16 @@ class VigieCard extends HTMLElement {
     if (this._askingTowns) { this._townsAgain = true; return; }
     const key = this._mapKey(), now = Date.now(), cells = new Map(this._towns.map((t) => { const cell = townCell(t.lat, t.lon); return [cellKey(cell), cell]; }));
     const withNow = !(this._townMoment || 0) && !this._townsNowOff; // "now": the summary first
-    const old = [...cells.keys()].some((k) => {
+    // Until when each cell is fresh in what the cards keep (another card of the page may have read it).
+    const until = [...cells.keys()].map((k) => {
       const e = townsKept.get(`${key}|${k}`), s = withNow ? townsNowKept.get(`${key}|${k}`) : null;
-      return !(e && now - e.at <= TOWN_FRESH_MS) && !(s && now - s.at <= TOWN_FRESH_MS);
+      return Math.max(e ? e.at + TOWN_FRESH_MS : 0, s ? s.at + TOWN_FRESH_MS : 0);
     });
-    if (!old && !(due && now >= (this._townsNextAt || 0))) return;
+    const old = until.some((u) => now > u);
+    if (!old && !(due && now >= (this._townsNextAt || 0))) {
+      this._townsNextAt = Math.min(this._townsNextAt || Infinity, Math.min(...until)); // woken when the first one is old
+      return;
+    }
     const msg = { type: 'vigie/card/towns', at: [...cells.values()] };
     if (this._config.entry_id) msg.entry_id = this._config.entry_id;
     if (withNow) msg.now = true;
@@ -7802,9 +7807,13 @@ class VigieCard extends HTMLElement {
     let answer = null;
     try { answer = await this._hass.callWS(msg); } catch (err) { answer = null; }
     if (answer && Array.isArray(answer.towns)) keepTowns(key, answer.towns, Date.now());
-    if (!answer) this._townSheetFailed = t.id; // read, or not yet at the pace of the server: asked again when the integration says
-    else if (!fresh(townsKept.get(`${key}|${cellKey(cell)}`))) {
-      setTimeout(() => { if (this._mapSel?.kind === 'town' && this._mapSel.id === t.id) this._fetchTownSheet(t); }, 1000 * (num(answer.retry_s) ? clamp(answer.retry_s, 5, 60) : 30));
+    const read = townsKept.get(`${key}|${cellKey(cell)}`);
+    // A forecast kept, read again behind: asked again when the integration says, a minute at most. None, or the hour's share of the
+    // server used up: when it says (a quarter of an hour at most), and the sheet says it could not be read meanwhile.
+    const wait = answer && num(answer.retry_s) ? clamp(answer.retry_s, 5, read?.weather && !answer.paused ? 60 : 900) : 60;
+    if (!answer || (!read?.weather && (answer.paused || wait > 60))) this._townSheetFailed = t.id;
+    if (answer && !fresh(read)) {
+      setTimeout(() => { if (this._page === 'map' && this._mapSel?.kind === 'town' && this._mapSel.id === t.id) this._fetchTownSheet(t); }, 1000 * wait);
     }
     if (this._page === 'map') this._renderSoon();
   }
