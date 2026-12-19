@@ -1,12 +1,12 @@
 """Build the fixed list of the towns whose weather the API keeps ready (``app/data/towns.json.gz``, ``GET /v1/towns/weather``, ADR 0052).
 
 The maps of the site, of the Android app and of the Home Assistant card draw the weather of the towns the base map names in view;
-each town was read one cell at a time when it came into view. A fixed list lets the API read them all once an hour, in batches,
+each town was read one cell at a time when it came into view. A fixed list lets the API read them all twice an hour, in batches,
 before anyone asks. Nothing is read from the Internet by the API: this script downloads its three sources once, when it is run::
 
     python tools/build_towns.py --cache-dir DIR            # download into DIR (kept for the next run), write app/data/towns.json.gz
     python tools/build_towns.py --cache-dir DIR --offline  # build from what DIR already holds
-    python tools/build_towns.py --cache-dir DIR --no-base-map  # the list of ADR 0052 alone (the two sources below)
+    python tools/build_towns.py --cache-dir DIR --no-base-map --no-places  # the list of ADR 0052 alone (the two sources below)
 
 Sources (credits in ``app/attribution.py``, rows in ``SOURCES.md``):
 
@@ -49,6 +49,7 @@ import gzip
 import hashlib
 import io
 import json
+import re
 import sys
 import time
 from collections.abc import Callable, Iterable, Mapping
@@ -59,7 +60,7 @@ from typing import Any, Optional
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
 
-from app.collectors.budget import DEFAULT_BUDGET_FRACTION, QUOTAS  # noqa: E402
+from app.collectors.budget import DEFAULT_BUDGET_FRACTION  # noqa: E402
 from app.collectors.grid import DEFAULT_FORECAST_GRID_DEG, snap_to_grid  # noqa: E402
 from app.collectors.meteofrance_weather import in_france_box  # noqa: E402
 from app.services.beaches import BEACHES_FILE, SKI_AREAS_FILE  # noqa: E402
@@ -70,9 +71,9 @@ from app.services.towns_weather import (  # noqa: E402
     KIND_SKI_AREA,
     KIND_TOWN,
     LIST_FIELDS,
-    REFRESH_S,
     SOURCE_METEOFRANCE,
     SOURCE_OPEN_METEO,
+    requests_allowed_a_read,
 )
 from tools import base_map_places as base_map  # noqa: E402
 from tools.build_geometries import download  # noqa: E402
@@ -127,6 +128,9 @@ OVERSEAS_INSEE = {"971": "GP", "972": "MQ", "973": "GF", "974": "RE", "975": "PM
 # The requests the towns take a read, the owner's choice of 2026-12-18 (ADR 0090, amendment): the places of the base map are added up
 # to it, and the beaches and ski areas after them (ADR 0095). The whole list must then fit ``max_batches_a_read``.
 TOWNS_MAX_BATCHES = 36
+# The INSEE code of a territorial authority of the BD TOPO: a department, single authority or region, with its letter (``06D``, ``6AE``,
+# ``973R``), or an overseas collectivity (``978``).
+INSEE_AUTHORITY_CODE = re.compile(r"[0-9][0-9A-Z]{1,3}")
 
 
 def sha256(path: Path) -> str:
@@ -221,13 +225,17 @@ def ign_authorities(lat: float, lon: float, cache_dir: Path, offline: bool) -> l
     features = answer["features"]
     if answer.get("numberMatched", len(features)) != len(features):
         raise ValueError(f"{path}: {len(features)} authorities read of {answer['numberMatched']}")
-    return sorted(str(feature["properties"]["code_insee"]) for feature in features)
+    return sorted((feature["properties"]["code_insee"] for feature in features), key=str)
 
 
 def territory_of(codes: Iterable[str]) -> Optional[str]:
     """The French territory of a place the IGN's authorities (their INSEE codes) meet: the overseas one they name, else metropolitan
-    France; ``None`` when none meets it (abroad)."""
+    France; ``None`` when none meets it (abroad). A code that is not one (missing, empty, not a string) is refused: it would make the
+    place French."""
     codes = list(codes)
+    unreadable = [code for code in codes if not isinstance(code, str) or not INSEE_AUTHORITY_CODE.fullmatch(code)]
+    if unreadable:
+        raise ValueError(f"an authority of the IGN without a readable INSEE code: {unreadable[0]!r}")
     overseas = sorted({OVERSEAS_INSEE[code[:3]] for code in codes if code[:3] in OVERSEAS_INSEE})
     if overseas:
         return overseas[0]
@@ -306,12 +314,9 @@ def check_fits_the_ceiling(rows: Iterable[Mapping[str, Any]]) -> int:
 
 def max_batches_a_read() -> int:
     """How many requests one read of the list may take: the ceiling of ``towns_weather`` (``app/collectors/budget.py``, held to
-    ``DEFAULT_BUDGET_FRACTION`` of it) shared by the reads of an hour and one more, which a restart or a read made up after a stale
-    answer adds. With a read every 15 minutes and the ceiling of 120 an hour that is 21: five reads of 21 requests are 105 of the 108
-    the budget lets through."""
-    calls = next(limit.calls for limit in QUOTAS["towns_weather"].limits if limit.window_s == 3600)
-    reads_an_hour = 3600 / REFRESH_S
-    return int(calls * DEFAULT_BUDGET_FRACTION // (reads_an_hour + 1))
+    ``DEFAULT_BUDGET_FRACTION`` of it) shared by the two reads of an hour and one more, which a restart or a read made up after a stale
+    answer adds, as the service counts it (``requests_allowed_a_read``): 170 an hour held to 90 % is 153, three reads of 51."""
+    return requests_allowed_a_read(DEFAULT_BUDGET_FRACTION)
 
 
 def source_of(lat: float, lon: float) -> str:
@@ -472,9 +477,9 @@ def main() -> int:
     parser.add_argument("--cache-dir", type=Path, required=True)
     parser.add_argument("--offline", action="store_true")
     parser.add_argument("--output", type=Path, default=OUTPUT)
-    parser.add_argument("--no-base-map", action="store_true", help="the list of ADR 0052 alone, without the places of the base map")
+    parser.add_argument("--no-base-map", action="store_true", help="without the places of the base map (with --no-places: the list of ADR 0052 alone)")
     parser.add_argument("--max-batches", type=int, default=None, help=f"requests of one read for the towns (default: {TOWNS_MAX_BATCHES}); the whole list must fit {max_batches_a_read()}, from the ceiling")
-    parser.add_argument("--no-places", action="store_true", help="without the beaches and the ski areas of France (ADR 0095)")
+    parser.add_argument("--no-places", action="store_true", help="without the beaches and the ski areas of France (ADR 0095; with --no-base-map: the list of ADR 0052 alone)")
     args = parser.parse_args()
     data, report = build(
         args.cache_dir, args.offline, base_map_cells=not args.no_base_map, max_batches=args.max_batches, beaches_and_ski_areas=not args.no_places

@@ -110,5 +110,13 @@ read at 7 past to be slow and the one at 7 past the next hour quick; a wider mar
   `app/data/beaches.json.gz` or `app/data/ski-areas.json.gz` asks for it (`test_the_list_file_says_where_the_places_of_the_base_map_come_from`),
   and a place the IGN was not asked about when the list was built fails the test that rebuilds its beaches and ski areas from the recorded
   answers.
+- The tool checks the ceiling on the grid of 0.05 degree; the service counts again on the grid of the deployment
+  (`VIGIE_GRID_FORECAST_DEG`), which may be finer and give more nodes (58 requests a read at 0.025 degree, for 51). `GET /v1/health` gives
+  both figures (`requests_a_read` and `requests_allowed` of `towns_weather`), and the service logs a warning at start when the first is
+  more: it still reads the list, and the batches past the ceiling in the worst hour are refused, their places keeping their reading of
+  before (ADR 0093).
+- After the update that brings the beaches and ski areas, the answer kept on disk (`restore`) holds the towns only: the places are in the
+  answer without weather until the next read, at 7 or 47 minutes past (at most 40 minutes). Deploying a few minutes before one of those
+  shortens it; the answer is not marked stale meanwhile.
 - The credit of the list (`towns_list`) names the IGN's BD TOPO and OpenStreetMap for the beaches and ski areas, and the list stays under
   the ODbL 1.0 (`app/data/towns.NOTICE.md`).
