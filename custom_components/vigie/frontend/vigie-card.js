@@ -6059,7 +6059,7 @@ function keepTowns(key, towns, at, withNow = false) {
     if (!t || !num(t.lat) || !num(t.lon)) continue;
     const k = `${key}|${cellKey([t.lat, t.lon])}`, was = townsKept.get(k);
     if (withNow) {
-      if (t.now && typeof t.now === 'object') townsNowKept.set(k, { at, row: t.now }); else townsNowKept.delete(k);
+      if (t.now && typeof t.now === 'object') townsNowKept.set(k, { at, row: { ...t.now, lat: t.lat, lon: t.lon } }); else townsNowKept.delete(k);
       if (!t.weather && t.now && typeof t.now === 'object') continue;
     }
     if (t.weather && typeof t.weather === 'object') townsKept.set(k, { at, weather: t.weather, readAt: num(t.age_s) && t.age_s > 0 ? at - t.age_s * 1000 : at });
@@ -6092,6 +6092,8 @@ function townMomentTime(m, nowS, off) {
 const strongWind = (gust, wind) => ((gust ?? 0) >= GUST_SHOWN_KMH || (wind ?? 0) >= WIND_SHOWN_KMH ? (gust ?? wind) : null);
 const maxOf = (list) => { const v = list.filter(num); return v.length ? Math.max(...v) : null; };
 const either = (a, b) => (num(a) ? a : num(b) ? b : null);
+// Day or night: what the reading says, else the Sun at the cell at that time (vigie-web `dayAt`); by day when neither is known.
+const townIsDay = (said, lat, lon, ts) => (typeof said === 'boolean' ? said : num(lat) && num(lon) && num(ts) ? sunUp(lat, lon, ts) : true);
 // The rain the hours say, mm; null when none says it (never a zero made up).
 const rainOf = (hours) => { const said = hours.map((h) => h.precipitation_mm).filter(num); return said.length ? said.reduce((a, mm) => a + mm, 0) : null; };
 // The hours of the 3 hours from `t`, by their time: a hole in the list is not filled by a later hour (vigie-web `threeHoursFrom`).
@@ -6126,11 +6128,11 @@ function townReadAt(w, m, nowS) {
   if (m.kind === 'now') {
     const cur = w?.current || {}, temp = either(cur.temp_c, hour?.temp_c);
     if (temp === null) return null;
-    return { kind: atNight(wmoKind(either(cur.weather_code, hour?.weather_code)), hour?.is_day !== false), temp, low: null, rain: townRain(w, nowS, next3),
+    return { kind: atNight(wmoKind(either(cur.weather_code, hour?.weather_code)), townIsDay(hour?.is_day, w?.lat, w?.lon, nowS)), temp, low: null, rain: townRain(w, nowS, next3),
       wind: strongWind(either(cur.gust_kmh, hour?.wind_gust_kmh), either(cur.wind_kmh, hour?.wind_kmh)), deg: either(cur.wind_deg, hour?.wind_deg) };
   }
   if (!hour || !num(hour.temp_c)) return null;
-  return { kind: atNight(wmoKind(hour.weather_code), hour.is_day !== false), temp: hour.temp_c, low: null, rain,
+  return { kind: atNight(wmoKind(hour.weather_code), townIsDay(hour.is_day, w?.lat, w?.lon, at)), temp: hour.temp_c, low: null, rain,
     wind: strongWind(maxOf(next3.map((h) => h.wind_gust_kmh)), maxOf(next3.map((h) => h.wind_kmh))), deg: num(hour.wind_deg) ? hour.wind_deg : null };
 }
 // What a pill shows at "now" from a row of the summary (vigie-web `townNowReading`): the sky, the temperature, the model's rain of
@@ -6139,15 +6141,15 @@ function townReadAt(w, m, nowS) {
 function townReadNow(row, nowS) {
   if (!row || !num(row.temp_c) || !num(row.time_utc) || nowS - row.time_utc > TOWN_NOW_MAX_S) return null;
   const val = (v) => (num(v) ? v : null);
-  return { kind: atNight(wmoKind(val(row.weather_code)), row.is_day !== false), temp: row.temp_c, low: null, rain: val(row.rain_3h_mm),
+  return { kind: atNight(wmoKind(val(row.weather_code)), townIsDay(row.is_day, row.lat, row.lon, row.time_utc)), temp: row.temp_c, low: null, rain: val(row.rain_3h_mm),
     wind: strongWind(val(row.gust_kmh), val(row.wind_kmh)), deg: val(row.wind_deg) };
 }
-// When the first forecast drawn at "now" beside a row of the summary turns 15 minutes old (read, not received: the row draws "now"
-// from then on), ms; Infinity when none.
+// When the first forecast drawn at "now" beside a row of the summary is more than 15 minutes old (read, not received: the row draws
+// "now" from then on), ms; Infinity when none.
 function townsStaleAt(key, cellKeys, at) {
   let soonest = Infinity;
   for (const k of cellKeys) {
-    const e = townsKept.get(`${key}|${k}`), end = e?.weather && townsNowKept.has(`${key}|${k}`) ? (e.readAt ?? e.at) + TOWN_FRESH_MS : Infinity;
+    const e = townsKept.get(`${key}|${k}`), end = e?.weather && townsNowKept.has(`${key}|${k}`) ? (e.readAt ?? e.at) + TOWN_FRESH_MS + 1 : Infinity;
     if (end > at) soonest = Math.min(soonest, end);
   }
   return soonest;
