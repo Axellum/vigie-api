@@ -386,7 +386,8 @@ async def test_a_409_or_a_400_is_not_an_availability_outcome() -> None:
     assert {status: _outcome(status) for status in before} == before
 
 
-@pytest.mark.parametrize("usages", [1, "none", {"nom": "Arrosage"}, True])
+# Empty values that are not a list too: given, they are not "no usage" (that is a null, a list left out or an empty list).
+@pytest.mark.parametrize("usages", [1, "none", {"nom": "Arrosage"}, True, "", 0, False, {}])
 def test_usages_given_but_not_a_list_are_a_malformed_answer(usages: Any) -> None:
     """A ``ValueError``, which the request with the commune turns into "keep the first answer"; a ``TypeError`` was not."""
     zone = {"id": 1, "nom": "Example", "type": "SUP", "usages": usages}
