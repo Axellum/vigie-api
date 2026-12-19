@@ -263,6 +263,10 @@ def test_the_long_words_of_the_sea_page_wrap_between_words_not_inside_them() -> 
     for rule in (".sfj span{", ".bpr.free b,.bpr.free small{"):
         body = css[css.index(rule) :].split("}", 1)[0]
         assert "overflow-wrap:break-word" in body and "anywhere" not in body, rule
+    # And the names of the swell are at least their longest word wide: the value beside them took its whole width first and left
+    # "Secondary" 60 px at 300 px, where `break-word` cut it all the same. Seen in Chromium at 300 px (the fit check of the demo
+    # does not measure the Sea page that narrow yet).
+    assert ".bpr.free{grid-template-columns:10px minmax(min-content,1fr) auto}" in css
 
 
 def test_today_is_the_real_day_when_an_hour_of_tomorrow_is_chosen() -> None:
@@ -285,7 +289,7 @@ RIBBON = "Marée, houle et vent · 72 h"
 
 def ribbon(page: str) -> tuple[float, float, str]:
     """The width of the SVG of the ribbon, the right-most x its tide curve reaches, and its markup."""
-    svg = re.search(rf'<svg viewBox="0 0 ([\d.]+) [\d.]+"[^>]*aria-label="{RIBBON}">(.*?)</svg>', page, re.S)
+    svg = re.search(r'<svg viewBox="0 0 ([\d.]+) [\d.]+"[^>]*aria-label="[^"]* · 72 h">(.*?)</svg>', page, re.S)
     assert svg, "no ribbon"
     curve = re.search(r'<path d="(M[^"]+)" fill="none" stroke="[^"]+" stroke-width="2.4"', svg.group(2))
     assert curve
@@ -371,6 +375,60 @@ def test_beyond_what_the_api_serves_for_an_hour_the_pages_leave_it_empty() -> No
     assert "Pas de verdict" in text(out["farWind"]).split("Surf")[-1].split("Kite")[0]
     plage_far = text(out["far"].split('class="mc-hours"')[1])
     assert "–" in plage_far.split("Infos plage")[0]
+
+
+def test_the_ribbon_has_the_high_and_low_waters_and_the_coefficients_the_api_serves_on_the_third_day() -> None:
+    # The integration kept the high and low waters of a day and a half: Thursday had none, and the coefficients 47 and 48 had no high
+    # water to stand by. The ribbon now has those the API serves (56 hours), as the sketch chosen by the owner.
+    words = text(ribbon(long(width=720)["main"])[2]).replace("\xa0", " ")
+    assert "PM 21 h 13" in words and "BM 3 h 22" in words and "PM 9 h 33" in words
+    assert "c.47" in words.replace(" ", "") and "c.48" in words.replace(" ", "")
+
+
+def test_on_a_phone_the_english_hours_of_the_tide_keep_their_minutes() -> None:
+    # "LW 02:00" for a low water at 02:29: the hour was cut, and it is as long as "LW 02:29".
+    page = long(lang="en", width=400)["main"]
+    names = re.findall(r">((?:HW|LW) [^<]+)<", page)
+    assert "LW 02:29" in names and "HW 21:13" in names and not [n for n in names if n.endswith(":00")], names
+
+
+def test_the_words_of_the_tide_touch_neither_each_other_nor_the_key_of_the_baines() -> None:
+    # Each word's box at 0.55 em a character (Roboto bold is about that; Chromium showed the same, 2026-12-19): "HW 07:55", set at
+    # the left edge, touched "HW 20:22" at 340 and 400 px, and the third day's "HW 09:33" fell under "rip currents in orange".
+    def boxes(svg: str) -> list[tuple[str, float, float, float, float]]:
+        out = []
+        for x, y, anchor, size, words in re.findall(r'<text x="([\d.]+)" y="([\d.]+)" text-anchor="(\w+)" font-size="([\d.]+)"[^>]*>([^<]+)</text>', svg):
+            if not re.match(r"(PM|BM|HW|LW) |baïnes|rip currents", words):
+                continue
+            wide = len(words.replace("&nbsp;", " ")) * float(size) * 0.55
+            left = float(x) - (0 if anchor == "start" else wide if anchor == "end" else wide / 2)
+            out.append((words, left, left + wide, float(y) - float(size), float(y)))
+        return out
+
+    for lang, width in (("en", 300), ("en", 340), ("en", 400), ("fr", 300), ("fr", 340), ("fr", 400)):
+        for mode in ("main", "last"):
+            found = boxes(ribbon(long(lang=lang, width=width)[mode])[2])
+            assert any("orange" in b[0] for b in found), (lang, width)
+            for i, a in enumerate(found):
+                for b in found[i + 1 :]:
+                    assert not (a[2] > b[1] and a[1] < b[2] and a[4] > b[3] and a[3] < b[4]), (lang, width, mode, a[0], b[0])
+
+
+def test_the_hourly_table_has_an_odd_number_of_columns_at_every_width() -> None:
+    # Centred on the chosen hour: 4 columns (from 340 to 380 px) put it off the middle.
+    for width in (300, 360, 380, 400, 560, 640, 720):
+        picked, hours = pressed_column(long(width=width)["far"])
+        assert len(hours) % 2 == 1 and hours.index(picked) == len(hours) // 2, (width, hours)
+
+
+def test_the_wind_chart_has_the_24_hours_around_the_chosen_hour() -> None:
+    # The ribbon has the 72 hours; the chart under the rose keeps 24, the chosen hour among them (its dot is the big one).
+    out = long()
+    for mode in ("wind", "farWind"):
+        chart = re.search(r'<svg role="img" aria-label="Vent / rafales[^"]*"[^>]*>(.*?)</svg>', out[mode], re.S)
+        assert chart, mode
+        dots = chart.group(1).count("<circle")
+        assert 24 <= dots <= 48 and chart.group(1).count('r="5"') == 2, (mode, dots)
 
 
 EDITOR = r"""

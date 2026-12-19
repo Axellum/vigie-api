@@ -835,7 +835,8 @@ def beach_outlook(answer: Any, now_utc: int) -> list[dict[str, Any]] | None:
 
 def beach_activities(answer: Any, now_utc: int) -> dict[str, Any] | None:
     """What the Sea page draws of an answer of ``/v1/activities/{spot}``: each verdict and its hours of the window, the high and
-    low waters of the next day and a half with the estimated coefficients, the sun, the coastal warnings."""
+    low waters as far as the Sea page's ribbon reaches (``BEACH_OUTLOOK_HOURS``, it stopped at a day and a half and left
+    the third day without them) with the estimated coefficients, the sun, the coastal warnings."""
     if not isinstance(answer, dict) or not isinstance(answer.get("activities"), list):
         return None
     tide = answer.get("tide") if isinstance(answer.get("tide"), dict) else {}
@@ -861,7 +862,7 @@ def beach_activities(answer: Any, now_utc: int) -> dict[str, Any] | None:
                 for extreme in extremes
                 if isinstance(extreme, dict)
                 and isinstance(extreme.get("time_utc"), int | float)
-                and now_utc - 12 * 3600 <= extreme["time_utc"] <= now_utc + 36 * 3600
+                and now_utc - 12 * 3600 <= extreme["time_utc"] <= now_utc + BEACH_OUTLOOK_HOURS * 3600
             ],
             "coefficients_estimated": coefficients if isinstance(coefficients, list) else None,
         },

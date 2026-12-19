@@ -5606,14 +5606,23 @@ function marineRibbon(c, index) {
       s += `<path d="${line} L${r1(r.pts[r.pts.length - 1].x)} ${sTop} L${r1(r.pts[0].x)} ${sTop} Z" fill="${P.pluie}" fill-opacity=".14"/><path d="${line}" fill="none" stroke="${P.pluie}" stroke-width="2.4"/>`;
     });
     // the high and low waters (the hour under the word), and the coefficients, each beside the high water it belongs to
-    let lastHigh = -1e9, lastLow = -1e9;
-    const gap = wide ? 78 : 50, name = (e) => `${c.t(e.kind === 'high' ? 'high_short' : 'low_short')} ${wide ? c.hm(e.time_utc) : c.hourOnly(e.time_utc)}`;
+    let lastHigh = -1e9, lastLow = -1e9, highEnd = -1e9, lowEnd = -1e9;
+    // On a phone the French hour drops its minutes ("PM 8 h"); the English one keeps them: "HW 20:22" is as long as "HW 20:00", which
+    // was wrong by up to 59 minutes.
+    const gap = wide ? 78 : 50, name = (e) => `${c.t(e.kind === 'high' ? 'high_short' : 'low_short')} ${wide || c.lang !== 'fr' ? c.hm(e.time_utc) : c.hourOnly(e.time_utc)}`;
+    // The key of the baines is top right: a word of the tide that would fall under it is left out, its dot stays (the third day,
+    // whose high and low waters the ribbon now has, put "HW 09:33" under "rip currents in orange" at 300 and 400 px).
+    const key = onBaineCoast(B?.spot) ? c.t('pl_baines_key') : '', keyL = key ? w - 3 - key.length * (fs - 1) * 0.62 - 4 : w + 1, keyY = tTop + 11;
     ex.forEach((e) => {
-      const x = X(e.time_utc), y = Y(e.height_m), high = e.kind === 'high';
+      const x = X(e.time_utc), y = Y(e.height_m), high = e.kind === 'high', ly = high ? y - 7 : y + 15;
       s += `<circle cx="${r1(x)}" cy="${r1(y)}" r="3.5" fill="${P.texte}"/>`;
-      if (x - (high ? lastHigh : lastLow) < gap) return;
-      if (high) lastHigh = x; else lastLow = x;
-      s += word(name(e), x, high ? y - 7 : y + 15, fs, 700, P.texte, ` ${halo}`);
+      // Its box as `word` places it: a word that would touch the one before it is left out too (a word set at the left edge
+      // reaches further right than its hour, "HW 07:55" touched "HW 20:22" at 340 and 400 px).
+      const half = name(e).replace(/&nbsp;/g, ' ').length * fs * 0.31 + 2, left = x - half < 1 ? 1 : x + half > w - 1 ? w - 1 - 2 * half : x - half;
+      if (x - (high ? lastHigh : lastLow) < gap || left < (high ? highEnd : lowEnd) + 3) return;
+      if (left + 2 * half > keyL && ly > keyY - fs && ly - fs < keyY) return;
+      if (high) { lastHigh = x; highEnd = left + 2 * half; } else { lastLow = x; lowEnd = left + 2 * half; }
+      s += word(name(e), x, ly, fs, 700, P.texte, ` ${halo}`);
     });
     const highs = ex.filter((e) => e.kind === 'high');
     (Array.isArray(B?.activities?.tide?.coefficients_estimated) ? B.activities.tide.coefficients_estimated : []).forEach((k) => {
@@ -5622,7 +5631,7 @@ function marineRibbon(c, index) {
       if (!near || Math.abs(near.time_utc - k.brest_high_water_utc) > 5 * 3600) return;
       s += word(`${c.t('coef_short')}${k.value}`, X(near.time_utc), Y(near.height_m) + 16, fs, 700, P.pluie, ` ${halo}`);
     });
-    if (onBaineCoast(B?.spot)) s += `<text x="${w - 3}" y="${tTop + 11}" text-anchor="end" font-size="${fs - 1}" font-weight="700" fill="${P.orange}" ${halo}>${c.t('pl_baines_key')}</text>`;
+    if (key) s += `<text x="${w - 3}" y="${keyY}" text-anchor="end" font-size="${fs - 1}" font-weight="700" fill="${P.orange}" ${halo}>${key}</text>`;
     s += `<line x1="0" x2="${w}" y1="${sTop}" y2="${sTop}" stroke="${P.filet}"/>`;
     tideY = Y;
   }
@@ -6313,6 +6322,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .bparts{display:flex;align-items:center;gap:12px;min-width:0}
 .bprs{flex:1 1 auto;min-width:0;display:flex;flex-direction:column}
 .bpr{display:grid;grid-template-columns:10px minmax(0,1fr) auto;align-items:center;column-gap:8px;padding:5px 0;border-top:1px solid var(--vc-filet)}
+.bpr.free{grid-template-columns:10px minmax(min-content,1fr) auto}
 .bpr:first-child{border-top:0}
 .bto{cursor:pointer}
 .bto.on{border-color:var(--vc-accent)}
