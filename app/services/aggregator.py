@@ -67,7 +67,7 @@ from app.collectors.avalanches import (
     resolve_avalanche_coverage,
     summarize_point_avalanche,
 )
-from app.collectors.base import BaseCollector, CollectorUnavailableError, Fetched
+from app.collectors.base import BaseCollector, CollectorUnavailableError, Fetched, reading_ahead
 from app.collectors.budget import share_budgets
 from app.collectors.candhis import CandhisCollector, candhis_key_from_env
 from app.collectors.coops_tides import CoopsTidesCollector
@@ -1627,8 +1627,9 @@ class AggregatorService:
 
         Never from the public Open-Meteo API (``without_public_fallback``) and never from MET Norway: a late instance leaves the
         place cold, and a client who asks for it later pays what it would have paid. No rain of the next hour from PIAF here: it
-        is the gateway's own cache, and a client who asks reads it after the weather."""
-        with without_public_fallback():
+        is the gateway's own cache, and a client who asks reads it after the weather. The entries read here are held against the
+        cap of their caches (``reading_ahead``): the places visitors ask, however many, do not push them out."""
+        with without_public_fallback(), reading_ahead():
             if self.meteofrance_weather is not None and in_france_box(lat, lon):
                 return await self._france_bundle(lat, lon, include_hourly=True) is not None
             if self.meteofrance_overseas is not None and in_overseas_box(lat, lon):
@@ -1693,7 +1694,9 @@ class AggregatorService:
         probability (``with_uv_and_rain_probability``): the models have none of the three. Past its 6 hours, a part that cannot be
         read again gives nothing (``expired_fallback=False``), rather than an expired series served as fresh (ADR 0091); the answer
         held for a late instance of our own still stands in within its grace (ADR 0039). ``grid_deg`` affects the gateway read
-        only (``0.01°`` for an explicit fine node, ADR 0098); Open-Meteo's parts stay on the 0.05° grid."""
+        only (``0.01°`` for an explicit fine node, ADR 0098); Open-Meteo's parts stay on the 0.05° grid. ``forecast_grid_deg`` of
+        the bundle is the step of the node the gateway was read at: ``grid_deg``, or the cell's when a new ``0.01°`` node was not
+        let in (the hourly ceiling of ``MeteoFranceWeatherCollector``)."""
         if self.meteofrance_weather is None or not in_france_box(lat, lon):
             return None
         # Asked together: a cold point costs the slowest of them, not their sum. Open-Meteo's daily and hourly parts are the ones
@@ -1712,6 +1715,7 @@ class AggregatorService:
         if isinstance(uv, BaseException):
             uv = None
         bundle = merge_france_bundle(france, public_daily, uv, lat, lon, clock.wall())
+        bundle["forecast_grid_deg"] = france.get("grid_deg")
         hourly_part = public_hourly if isinstance(public_hourly, dict) else None
         bundle = with_france_day_winds(bundle, hourly_part)
         return with_medium_hours(
@@ -1752,6 +1756,7 @@ class AggregatorService:
         if isinstance(public_daily, BaseException):
             public_daily = None
         bundle = merge_overseas_bundle(overseas, public_daily, clock.wall())
+        bundle["forecast_grid_deg"] = self.meteofrance_overseas.grid_deg
         hourly_part = public_hourly if isinstance(public_hourly, dict) else None
         now_hour = int(clock.wall()) // 3600 * 3600
         return with_medium_hours(
@@ -2912,6 +2917,9 @@ class AggregatorService:
                 elevation_m=elevation_m,
             ),
             utc_offset_s=weather_bundle.get("utc_offset_s") if weather_bundle else None,
+            # The grid of the node the weather was read at: the 0.01° node only when the gateway gave it there (ADR 0098), else
+            # the forecast cell (the gateway's and the overseas model's say theirs; Open-Meteo and MET Norway share one grid).
+            forecast_grid_deg=(weather_bundle.get("forecast_grid_deg") or self.open_meteo.grid_deg) if weather_bundle else None,
             weather_provider=str(weather_bundle["provider_name"]) if weather_bundle else None,
             fallback_used=bool(weather_bundle) and fallback_used,
             weather_attribution=(

@@ -39,6 +39,7 @@ import httpx
 from app import clock, metrics
 from app.attribution import OPEN_METEO_WEATHER, credit_text, merge_credits
 from app.collectors.base import SELF_HOSTED_CONNECTION, BaseCollector
+from app.collectors.budget import UsageWindow
 from app.collectors.day_winds import dates_with_winds, winds_of_points
 from app.collectors.day_winds import with_day_winds as set_day_winds
 from app.collectors.grid import (
@@ -60,6 +61,12 @@ FINE_CACHE_MAX_ENTRIES_ENV = "VIGIE_FINE_FORECAST_CACHE_MAX_ENTRIES"
 # ``daily`` 1 h, ~300 KiB per node = ~150 MiB at the cap in CPython 3.13), isolated from the 0.05° cell cache so watched-point
 # reads never evict warmed town or map cells.
 DEFAULT_FINE_CACHE_MAX_ENTRIES = 1024
+# The 0.01° nodes the fine cache does not hold that are let in over any hour (ADR 0098, amended on 2026-12-19): by default as many
+# as half the nodes the fine cache holds (256 of 512), so that a flow of new nodes never pushes out the half read most lately, and
+# the gateway is asked at most 5 times an hour for each node held (four ``now``, one ``daily``) plus twice for each node let in.
+# Past it, a new node is answered with the forecast of its 0.05° cell, without an error. ``0`` lets no new node in.
+FINE_NEW_NODES_PER_HOUR_ENV = "VIGIE_FINE_FORECAST_NEW_NODES_PER_HOUR"
+FINE_NEW_NODES_WINDOW_S = 3600
 FINE_KEY_PREFIX = "mf-fine-"
 MODELS = "meteofrance_seamless"
 PROVIDER_NAME = "Météo-France (AROME, ARPEGE)"
@@ -110,6 +117,20 @@ def fine_cache_max_entries_from_env(
     return value if value >= 2 else default
 
 
+def fine_new_nodes_per_hour_from_env(fine_cache_max_entries: int, env: Optional[Mapping[str, str]] = None) -> int:
+    """How many 0.01° nodes the fine cache does not hold are let in over an hour: ``VIGIE_FINE_FORECAST_NEW_NODES_PER_HOUR`` (0 or
+    more), else half the nodes the fine cache holds (two entries a node, at least one node)."""
+    default = max(1, fine_cache_max_entries // 4)
+    raw = (env if env is not None else os.environ).get(FINE_NEW_NODES_PER_HOUR_ENV, "").strip()
+    if not raw:
+        return default
+    try:
+        value = int(raw)
+    except ValueError:
+        return default
+    return value if value >= 0 else default
+
+
 def in_france_box(lat: float, lon: float) -> bool:
     """Whether the point is inside the box where the weather is asked from the gateway (metropolitan France and Corsica)."""
     return in_piaf_box(lat, lon)
@@ -124,6 +145,7 @@ class MeteoFranceWeatherCollector(BaseCollector[dict[str, Any]]):
         grid_deg: float = DEFAULT_FORECAST_GRID_DEG,
         http_client: Optional[httpx.AsyncClient] = None,
         fine_cache_max_entries: Optional[int] = None,
+        fine_new_nodes_per_hour: Optional[int] = None,
     ) -> None:
         super().__init__(
             provider_id="meteofrance_weather",
@@ -143,6 +165,12 @@ class MeteoFranceWeatherCollector(BaseCollector[dict[str, Any]]):
             if fine_cache_max_entries is None
             else max(2, int(fine_cache_max_entries))
         )
+        self.fine_new_nodes_per_hour = (
+            fine_new_nodes_per_hour_from_env(self.fine_cache_max_entries)
+            if fine_new_nodes_per_hour is None
+            else max(0, int(fine_new_nodes_per_hour))
+        )
+        self._fine_let_in = UsageWindow(FINE_NEW_NODES_WINDOW_S)
         self._coarse_keys: OrderedDict[str, None] = OrderedDict()
         self._fine_keys: OrderedDict[str, None] = OrderedDict()
         self._fine_evicted_fresh: OrderedDict[str, float] = OrderedDict()
@@ -210,7 +238,9 @@ class MeteoFranceWeatherCollector(BaseCollector[dict[str, Any]]):
             bucket.popitem(last=False)
         evictions = 0
         while len(bucket) > limit:
-            dropped, _ = bucket.popitem(last=False)
+            # Not an entry read ahead of any visitor (the cells of the main towns, ``BaseCollector._hold``) while another can go.
+            dropped = self._oldest_droppable(bucket, now_mono)
+            del bucket[dropped]
             entry = self._cache.pop(dropped, None)
             if entry is not None:
                 if is_fine:
@@ -258,6 +288,24 @@ class MeteoFranceWeatherCollector(BaseCollector[dict[str, Any]]):
             return f"{FINE_KEY_PREFIX}now:{cell}", f"{FINE_KEY_PREFIX}daily:{cell}"
         return f"mf-now:{cell}", f"mf-daily:{cell}"
 
+    def _lets_in_fine_node(self, now_key: str, daily_key: str) -> bool:
+        """Whether the gateway may be asked for the 0.01° node of these two keys (a node at an altitude asked has its own keys).
+        A node the fine cache holds (fresh or not), or that is being read, always: it is counted in the cap of that cache. A new
+        one only while fewer than ``fine_new_nodes_per_hour`` were let in over the last hour; it is then counted. While the
+        circuit is open no request is sent, so nothing is counted: an outage of the gateway does not use the hour up."""
+        if any(key in self._cache or key in self._inflight for key in (now_key, daily_key)):
+            metrics.record_fine_forecast_node("held")
+            return True
+        if self._quiet_until(now_key) is not None:
+            return True
+        now = clock.monotonic()
+        if self._fine_let_in.calls(now) >= self.fine_new_nodes_per_hour:
+            metrics.record_fine_forecast_node("refused")
+            return False
+        self._fine_let_in.add(now, 1.0)
+        metrics.record_fine_forecast_node("let_in")
+        return True
+
     async def fetch_point(
         self,
         lat: float,
@@ -267,11 +315,15 @@ class MeteoFranceWeatherCollector(BaseCollector[dict[str, Any]]):
     ) -> dict[str, Any]:
         """The weather of a point: ``utc_offset_s``, ``current``, ``rain_next_60m`` and its start, and ``daily`` (the complete
         days only). ``grid_deg`` overrides ``self.grid_deg`` when an explicit fine node (``0.01°``, ADR 0098) is requested.
+        ``grid_deg`` in the answer is the step of the node that was read: the one asked for, or ``self.grid_deg`` when a new
+        ``0.01°`` node was not let in (``_lets_in_fine_node``) and its ``0.05°`` cell is given instead, without an error.
 
         Raises when the gateway cannot give the current conditions or the days: the caller falls back to Open-Meteo's public API."""
         step = self.grid_deg if grid_deg is None else grid_deg
         s_lat, s_lon = snap_to_grid(lat, lon, step)
         now_key, daily_key = self.cache_keys_for(lat, lon, elevation_m, grid_deg=grid_deg)
+        if now_key.startswith(FINE_KEY_PREFIX) and not self._lets_in_fine_node(now_key, daily_key):
+            return await self.fetch_point(lat, lon, elevation_m)
         now, daily = await asyncio.gather(
             self.fetch(now_key, lat=s_lat, lon=s_lon, part="now", elevation_m=elevation_m, allow_stale_on_error=False),
             self.fetch(
@@ -297,6 +349,7 @@ class MeteoFranceWeatherCollector(BaseCollector[dict[str, Any]]):
             "rain_next_60m_start_utc": now.get("rain_next_60m_start_utc"),
             "daily": daily["daily_10d"],
             "hourly_all": daily.get("hourly_all", []),
+            "grid_deg": step,
         }
 
     async def _collect(self, client: httpx.AsyncClient, **kwargs: Any) -> dict[str, Any]:

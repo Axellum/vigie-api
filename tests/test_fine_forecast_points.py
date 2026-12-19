@@ -368,7 +368,8 @@ def test_fine_cache_is_bounded_true_lru_after_15_min_and_isolated_from_coarse_ce
     _set_now(sim_clock)
     monkeypatch.setenv("VIGIE_FINE_FORECAST_CACHE_MAX_ENTRIES", "4")  # at most 2 fine nodes (now + daily each)
     gateway = _distinct_grenoble_gateway()
-    collector = MeteoFranceWeatherCollector("http://gateway.test", http_client=gateway.client())
+    # The hourly ceiling of new nodes is set out of the way here: it has its own tests (``test_fine_forecast_ceiling.py``).
+    collector = MeteoFranceWeatherCollector("http://gateway.test", http_client=gateway.client(), fine_new_nodes_per_hour=1000)
     collector.cache_max_entries = 4  # at most 2 coarse 0.05° cells
     monkeypatch.setattr(world.aggregator, "meteofrance_weather", collector)
 
