@@ -3696,7 +3696,8 @@ function chancesBlock(c, w) {
 // rain again, 2026-12-12: 31 px more, 10 to 24 px past the card), the blocks 2 px closer still (4 on a wide card), the pill of the
 // season 6 px thinner, the icons of the days 4 px smaller and the foot of their columns 9 px shorter; past that again (`deep`:
 // the rain of the hour and the pill of the season at once on a phone's card, 5 to 10 px over, seen in the demo recorded on
-// 2026-12-15), the blocks closer still, 2 px apart at least, then the curve of the days flatter, 12 px at most. A wide card has its gauges
+// 2026-12-15), the blocks closer still, 2 px apart at least (not on a wide card), then the curve of the days flatter, 12 px at
+// most (the clouds' days: the classic and the sky's are at their least height by then, only the gaps give back). A wide card has its gauges
 // in a row under the band of the sky, with the clouds and the freezing level. The hours and the days each in their style
 // (`c.styles`), only the blocks the card shows (`c.blocks`): a strip alone takes what the other gave back or left (the clouds keep
 // their height when the page leaves room, and so does the sky since 2026-12-13: only the classic grows).
@@ -3728,7 +3729,7 @@ function pageHome(c) {
   const band = on('sky_band') ? skyBand(c, W, line ? 'ligne' : c.wide ? 64 : 60) : '';
   if (c.wide) {
     const left = Math.round(W * 0.52), right = W - left - 20;
-    const side = (w) => (tile || pill ? `<div class="pile" style="gap:8px">${tile && rainTile(c, w)}${pill}</div>` : '');
+    const side = (w) => (on('rain_hour') || pill ? `<div class="pile" style="gap:8px">${on('rain_hour') ? rainTile(c, w) : ''}${pill}</div>` : '');
     const top = on('now') ? `<div class="duo" style="grid-template-columns:${left}px ${right}px">${homeNow(c, left, false)}${side(right)}</div>` : side(W);
     return `<div class="pile" style="gap:${snug ? 6 : 10}px">${top}${band}${on('now') ? gauges(c, 'rang') : ''}${hours}${days}</div>`;
   }
@@ -9549,7 +9550,7 @@ class VigieCard extends HTMLElement {
     if (stationSrc) { // its text measured by a Range against its box, inside its padding (8 px on its left)
       const r = document.createRange(), st = getComputedStyle(stationSrc); r.selectNodeContents(stationSrc);
       const box = stationSrc.getBoundingClientRect().width - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight);
-      if (r.getBoundingClientRect().width > box + 0.05) {
+      if (box > 0 && r.getBoundingClientRect().width > box + 0.05) { // a card not shown measures nothing (a box of -8 px)
         c.stationLess = true;
         try { page.innerHTML = pagePlace(c); } catch (err) { console.error('Vigie card:', err); }
       }
