@@ -63,6 +63,7 @@ process.stdout.write(vm.runInContext(`(() => {
   const grouped = marineConfig({ pages: ['home', 'sea', 'plage', 'surf', 'map'], start_page: 'surf' });
   return JSON.stringify({ grouped, main: marine('plage'), wind: marine('wind'), windKmh: marine('wind', { knots: false }),
     ride: marine('surf', { seaProfile: 1 }), later: marine('plage', { seaTime: hourFrom(c) + 3600 }),
+    lateWind: marine('wind', { seaTime: hourFrom(c) + 13 * 3600 }), lateSurf: marine('surf', { seaTime: hourFrom(c) + 13 * 3600 }),
     surf: pageSurf(c), plage: pagePlage(c), pages: availablePages(c, PAGE_IDS),
     breaks: i.floor_tests ? i.floor_tests.map(([tide, hs]) => { const f = seabedOf(c.beach); return f ? breakAt(f.Z, tide, hs) : 'nofloor'; }) : null });
 })()`, context));
@@ -211,3 +212,34 @@ def test_only_sea_is_in_the_page_bar_and_the_tabs_share_the_beach() -> None:
     assert 'data-marine-unit="1" aria-pressed="true"' in out["windKmh"]
     out = render(None, error="unknown_command")
     assert "Pas de plage à montrer ici" in text(out["surf"]) and "Pas de plage à montrer ici" in text(out["plage"])
+
+
+def test_a_slot_that_is_over_is_not_shown_and_a_chosen_hour_is_judged_by_its_own_hour() -> None:
+    data = beach()
+    chosen = (NOW // 3600) * 3600 + 13 * 3600  # the hour the runner selects: the next morning
+    for activity in data["activities"]["activities"]:
+        if activity["id"] in ("surf", "boat"):
+            # The best slot of the day is over at the chosen hour, and the verdict of that hour is not the global one.
+            activity["verdict"], activity["best_slot"] = "good", {"start_utc": chosen - 10 * 3600, "end_utc": chosen - 2 * 3600}
+            hour = next(h for h in activity["hours"] if h["time_utc"] == chosen)
+            hour["verdict"], hour["reason"], hour["daylight"] = "possible", "sea_height.moderate", True
+    words = text(render(data)["lateWind"])
+    surf = words.split("Surf")[-1].split("Kite")[0]
+    boat = words.split("Bateau")[-1].split("Règles")[0]
+    assert "Possible" in surf and "Bon au mieux" not in surf
+    assert "Possible" in boat and "Bon au mieux" not in boat
+    # The hour under way keeps its slot: with no chosen hour the slot still under way is read.
+    data = beach()
+    now = (NOW // 3600) * 3600
+    surf_now = next(a for a in data["activities"]["activities"] if a["id"] == "surf")
+    surf_now["verdict"], surf_now["best_slot"] = "good", {"start_utc": now - 3600, "end_utc": now + 3 * 3600}
+    assert "Bon au mieux jusqu’à" in text(render(data)["wind"]).split("Surf")[-1].split("Kite")[0]
+    surf_now["best_slot"] = {"start_utc": now - 5 * 3600, "end_utc": now - 3600}
+    assert "Bon au mieux" not in text(render(data)["wind"]).split("Surf")[-1].split("Kite")[0]
+
+
+def test_today_is_the_real_day_when_an_hour_of_tomorrow_is_chosen() -> None:
+    out = render(beach())
+    days = text(out["lateSurf"]).split("Jour par jour")[1]
+    assert days.strip().startswith("Sam") and "Auj." not in days
+    assert "Auj." in text(out["surf"]).split("Jour par jour")[1]

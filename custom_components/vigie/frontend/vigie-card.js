@@ -3978,13 +3978,16 @@ function beachActivities(c, B, w, rowH) {
   }).join('');
   const rows = acts.map((a) => {
     let word, col, why = '';
-    if (!a.available) { word = c.t('cannot_judge'); col = P.t3; } else if (!a.verdict) { word = c.t('no_verdict'); col = P.t3; } else {
-      word = c.t(`verdict_${a.verdict}`); col = P[VERDICT_COLOUR[a.verdict]] || P.t3;
-      const s = a.best_slot;
-      if (a.verdict === 'good' && num(s?.start_utc) && num(s?.end_utc)) why = s.start_utc <= c.now ? c.t('best_until', { b: c.hm(s.end_utc) }) : c.t('best_from', { a: c.hm(s.start_utc), b: c.hm(s.end_utc) });
-      else if (a.verdict !== 'good') why = reasonText(c, a.reason);
-    }
     const byTs = new Map((Array.isArray(a.hours) ? a.hours : []).filter((h) => h && num(h.time_utc)).map((h) => [hourOf(h.time_utc), h]));
+    // A chosen hour (the selection is in the future) is judged by its own hour; the global verdict and its best slot are for now.
+    const at = c.future ? byTs.get(hourOf(c.now)) : null, verdict = at ? at.verdict : a.verdict, reason = at ? at.reason : a.reason;
+    if (!a.available) { word = c.t('cannot_judge'); col = P.t3; } else if (!verdict) { word = c.t('no_verdict'); col = P.t3; } else {
+      word = c.t(`verdict_${verdict}`); col = P[VERDICT_COLOUR[verdict]] || P.t3;
+      const s = a.best_slot;
+      // A slot that is over is not shown.
+      if (verdict === 'good' && num(s?.start_utc) && num(s?.end_utc)) { if (s.end_utc > c.now) why = s.start_utc <= c.now ? c.t('best_until', { b: c.hm(s.end_utc) }) : c.t('best_from', { a: c.hm(s.start_utc), b: c.hm(s.end_utc) }); }
+      else if (verdict !== 'good') why = reasonText(c, reason);
+    }
     const strip = a.available ? Array.from({ length: 24 }, (_, i) => {
       const h = byTs.get(from + i * 3600), tone = h && h.daylight !== false ? VERDICT_COLOUR[h.verdict] : null;
       return `<i style="background:${tone ? P[tone] : P.filet}"></i>`;
@@ -5433,7 +5436,8 @@ function surfDays(c, hours) {
   hours.forEach((x) => { const k = c.dayKey(x.time_utc); if (!by.has(k)) by.set(k, []); by.get(k).push(x); });
   const rows = [...by.entries()].filter(([, v]) => v.some((x) => num(x.swell_m))).slice(0, 3);
   if (!rows.length) return '';
-  const P = c.P, today = c.dayKey(c.now);
+  // Today is the real day (`anchor`), not the day of the hour chosen: the chosen hour only picks the measures.
+  const P = c.P, today = c.dayKey(c.anchor ?? c.now);
   const cells = rows.map(([k, v]) => {
     const top = v.reduce((a, x) => (num(x.swell_m) && (!a || x.swell_m > a.swell_m) ? x : a), null), winds = v.map((x) => x.wind_kmh).filter(num);
     const bestH = v.filter((x) => x.daylight === true && num(x.points) && num(x.out_of) && x.out_of > 0).sort((a, b) => b.points / b.out_of - a.points / a.out_of)[0];
