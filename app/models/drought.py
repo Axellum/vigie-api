@@ -44,7 +44,11 @@ def restrictions_in_force_for(level: Optional[DroughtLevel]) -> bool:
 
 
 class DroughtAvailability(BaseModel):
-    """Per-water-type availability metadata returned verbatim by VigiEau ``/api/zones/v2`` and ``/api/departements``."""
+    """Per-water-type availability metadata returned verbatim by VigiEau ``/api/zones/v2`` and ``/api/departements``.
+
+    A ``/api/zones/v2`` answer that lists some water types and leaves others out (with no zone of theirs) has each one left out listed
+    ``unavailable`` with nothing else: not known, never "none".
+    """
 
     status: DroughtAvailabilityStatus
     as_of: Optional[str] = Field(default=None, description="Upstream ``asOf`` ISO-8601 UTC timestamp when known")
@@ -113,12 +117,30 @@ class DroughtZoneSummary(BaseModel):
     decree_valid_until: Optional[str] = None
 
 
+class DroughtCellPart(BaseModel):
+    """Where an answer was read when the asked position, the node of a grid cell (``cell``), is outside VigiEau's territories (ADR 0092).
+
+    The cell reaches into a covered territory: the answer is VigiEau's at the nearest node of its own grid (0.02°) in that part of the
+    cell that VigiEau places in a zone. It is the zone of that node, which may not be the zone of every point of the cell.
+    """
+
+    lat: float = Field(..., description="Latitude of the node of VigiEau's grid the answer was read at")
+    lon: float = Field(..., description="Longitude of the node of VigiEau's grid the answer was read at")
+    country: str = Field(..., description="The covered territory of that node (`FR`, `GP`, `MQ`, `GF`, `RE` or `YT`)")
+
+
+CELL_PART_DESCRIPTION = (
+    "Set only when `cell` was given and the position is outside VigiEau's territories while its cell reaches into one: the answer "
+    "was read at this node of the covered part of the cell, and may not be the zone of every point of the cell. Null otherwise."
+)
+
+
 class DroughtStatus(BaseModel):
     """Compact French drought restriction summary embedded in ``GET /v1/point`` (null outside French coverage)."""
 
     status: Literal["available", "confirmed_none", "unavailable"] = Field(
         ...,
-        description="Aggregate status across water types (`confirmed_none` = checked and no zone active; `unavailable` = incomplete/outage)",
+        description="Aggregate status across water types (`confirmed_none` = checked for the three water types and no zone active; `unavailable` = incomplete/outage)",
     )
     max_level: Optional[DroughtLevel] = Field(
         default=None,
@@ -132,6 +154,7 @@ class DroughtStatus(BaseModel):
     zones: list[DroughtZoneSummary] = Field(default_factory=list)
     availability: dict[str, DroughtAvailability] = Field(default_factory=dict)
     as_of: Optional[str] = None
+    cell_part: Optional[DroughtCellPart] = Field(default=None, description=CELL_PART_DESCRIPTION)
     attribution: str
 
 
@@ -150,6 +173,7 @@ class DroughtResponse(BaseModel):
     zones: list[DroughtZone] = Field(default_factory=list)
     availability: dict[str, DroughtAvailability] = Field(default_factory=dict)
     as_of: Optional[str] = None
+    cell_part: Optional[DroughtCellPart] = Field(default=None, description=CELL_PART_DESCRIPTION)
     stale: bool = False
     attribution: str
 

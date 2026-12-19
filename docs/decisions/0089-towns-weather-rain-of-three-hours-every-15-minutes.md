@@ -1,6 +1,9 @@
 # 0089. The weather of the towns serves the rain of the next three hours and is read every 15 minutes
 
-- Status: accepted. Amends [ADR 0052](0052-weather-of-the-towns.md) (the weather of the towns) on its columns, its rhythm and its `stale`. Amended on the same day by its own last two sections (the node of each town, the oldest reading, a stricter sum, a shorter grace of the caches, a count of the cells of `/v1/points`; then two reads an hour, at 7 and 47 minutes past, instead of four, and `stale` at an hour).
+- Status: accepted. Amends [ADR 0052](0052-weather-of-the-towns.md) (the weather of the towns) on its columns, its rhythm and its `stale`. Amended on the same day by its own last two sections (the node of each town, the oldest reading, a stricter sum, a shorter grace of the caches, a count of the cells of `/v1/points`; then two reads an hour, at 7 and 47 minutes past, instead of four, and `stale` at an hour). Amended by
+  [ADR 0091](0091-towns-read-at-their-minutes-and-no-expired-hourly-part.md): with the scheduler on, a visitor's request reads the list only once it is an hour old,
+  a reading never replaces a newer one, and what a restart does (the "at most 15 minutes later" of the Consequences was not so). Amended by
+  [ADR 0093](0093-towns-wanted-after-a-restart-and-a-failing-batch-bounded.md): after a restart the scheduler reads without waiting for a visitor, and a batch that misses two reads in a row has its towns served without weather.
 - Date: 2026-12-18
 
 ## Context
@@ -247,3 +250,8 @@ as with the reads every 15 minutes.
 **The follow-up of the first change** (comparing the values at the minutes 7, 22, 37 and 52) is answered in part by the audit: two hours
 of samples, three places, not 24 hours. Comparing what the reads at 7 and 47 past take over a day, once the instance looks for the runs of
 Météo-France every 10 minutes, is the follow-up now.
+
+**Later the same day.** The list grew to 36 requests a read (3,600 nodes; [ADR 0090](0090-towns-list-with-the-places-of-the-base-map.md),
+its amendment): two reads an hour are 72 requests an hour and 1,728 a day, 108 an hour with a read more, under the same ceiling. The
+same amendment found that the list before took 25 requests a read, not the 24 counted above: two reads were 50 requests an hour (18 and
+32) and 1,200 a day, four 100.

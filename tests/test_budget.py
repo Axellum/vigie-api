@@ -9,6 +9,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
+from app import clock
 from app.collectors.base import CollectorUnavailableError
 from app.collectors.budget import (
     DEFAULT_BUDGET_FRACTION,
@@ -153,7 +154,7 @@ def test_quotas_are_declared_in_one_place_with_their_source() -> None:
         "meteofrance_shortterm",  # AROME-PI through the vigie-meteo gateway: a ceiling of our own per instance (see budget.py)
         "meteofrance_overseas",  # AROME-OM through the vigie-meteo gateway: a ceiling of our own per instance (see budget.py)
         "meteofrance_ensemble",  # PE-AROME and PE-ARPEGE through the vigie-meteo gateway: a ceiling of our own per instance (see budget.py)
-        "towns_weather",  # the towns, from the gateway and the self-hosted Open-Meteo: a ceiling of our own, 120 an hour (see budget.py)
+        "towns_weather",  # the towns, from the gateway and the self-hosted Open-Meteo: a ceiling of our own, 170 an hour (see budget.py)
         "meteofrance_station_daily",  # DPClim through the vigie-meteo gateway: a ceiling of our own per instance (see budget.py)
         "meteofrance_forests",  # Météo des forêts through the vigie-meteo gateway: a ceiling of our own per instance (see budget.py)
         "georisques",  # Géorisques API: 1,000 requests a minute per address (its page on data.gouv.fr)
@@ -351,12 +352,19 @@ async def test_open_meteo_collectors_spend_from_the_same_budget(sim_clock: SimCl
 # ============================================================================
 
 
-def test_providers_endpoint_exposes_calls_weight_and_quota(world: World) -> None:
+def test_providers_endpoint_exposes_calls_weight_and_quota(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    # The collectors of the application live as long as the test process, and other tests send requests through them: their
+    # calls stayed in the window and this test read 3 instead of 0 after ``tests/test_visitor_cells.py``. The window is its own.
+    usage = UsageWindow()
+    monkeypatch.setattr(world.aggregator.open_meteo, "usage", usage)
     body = world.client.get("/v1/providers").json()
     by_id = {provider["provider_id"]: provider for provider in body}
 
     forecast = by_id["open_meteo_hd"]
     assert forecast["calls_24h"] == 0 and forecast["weight_24h"] == 0.0
+    usage.add(clock.monotonic(), 2.5)  # one request of weight 2.5, as ``BaseCollector._get`` counts it
+    after = {provider["provider_id"]: provider for provider in world.client.get("/v1/providers").json()}["open_meteo_hd"]
+    assert after["calls_24h"] == 1 and after["weight_24h"] == 2.5  # what the endpoint shows is the collector's own count
     assert forecast["quota"]["group"] == "open-meteo"
     assert forecast["quota"]["source_url"] == "https://open-meteo.com/en/terms"
     assert [limit["window_s"] for limit in forecast["quota"]["limits"]] == [86_400, 3_600, 60]

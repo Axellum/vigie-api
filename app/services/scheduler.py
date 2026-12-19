@@ -28,7 +28,7 @@ This service:
    visitor would cause, a few minutes early, and none for a map nobody asked for within the last day (ADR 0062).
 8. Reads the weather of the fixed list of towns twice an hour, at the minutes ``towns_weather.READ_MINUTES`` past the hour (7 and 47), in a
    loop of its own (``_towns_loop``, ADR 0052, ADR 0089): batches to the gateway and the self-hosted Open-Meteo only, and nothing when nobody
-   asked for ``GET /v1/towns/weather`` within the last day.
+   asked for ``GET /v1/towns/weather`` within the last day (before a restart included: who asked is read back from disk, ADR 0093).
 9. Keeps the weather of the main towns' cells warm for ``GET /v1/points``, in a loop of its own (``_points_warm_loop``, ADR 0087): the
    cells of the ``POINTS_WARM_CELLS`` most populous towns are read again just before their "now" part expires, from the self-hosted
    Open-Meteo and the gateway only (never the public API), and nothing when no client asked ``/v1/points`` within the last day.
@@ -384,9 +384,17 @@ class BackgroundAlertScheduler:
         return read
 
     async def _towns_loop(self) -> None:
-        while self.running:
-            await clock.sleep(seconds_to_towns_read(clock.wall()))  # ``asyncio.sleep``; the tests play hours of it on a simulated clock
-            await self.run_towns_cycle()
+        # While this loop runs the list is read at its minutes: a visitor's request reads it only once it is an hour old (ADR 0091).
+        towns = getattr(self.aggregator, "towns_weather", None)
+        if towns is not None:
+            towns.scheduled = True
+        try:
+            while self.running:
+                await clock.sleep(seconds_to_towns_read(clock.wall()))  # ``asyncio.sleep``; the tests play hours of it on a simulated clock
+                await self.run_towns_cycle()
+        finally:
+            if towns is not None:
+                towns.scheduled = False
 
     async def run_points_warm_cycle(self, after_restart: bool = False) -> bool:
         """Read the cells of the main towns ahead when a client asked ``/v1/points`` within the last day; True when a pass ran.

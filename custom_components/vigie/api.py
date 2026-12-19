@@ -20,6 +20,7 @@ from .const import (
     POINTS_TIMEOUT_S,
     PREALERT_TIMEOUT_S,
     STREAM_HEARTBEAT_S,
+    TOWNS_WEATHER_TIMEOUT_S,
     VIGILANCES_TIMEOUT_S,
     WEATHER_TIMEOUT_S,
 )
@@ -36,6 +37,8 @@ NORMALS_PATH = "/v1/climate/normals"
 STATION_WIND_PATH = "/v1/stations/wind"
 # The weather of the towns of the card's Map page, 40 places a request (ADR 0047 of the API).
 POINTS_PATH = "/v1/points"
+# The same weather, "now" only, for a fixed list of towns read before anyone asks, in one answer (ADR 0052 and 0089 of the API).
+TOWNS_WEATHER_PATH = "/v1/towns/weather"
 # The weather layers of the card's Map page: the forecast wind of the hour (three grids as images) and the buoys' measures.
 WIND_FIELD_PATH = "/v1/wind/field"
 SEA_BUOYS_PATH = "/v1/sea/buoys"
@@ -140,9 +143,20 @@ class VigieClient:
         return self._base_url
 
     async def _get_json(self, path: str, params: dict[str, str] | list[tuple[str, str]] | None, timeout_s: float) -> Any:
+        return (await self._get_tagged(path, params, timeout_s, None))[0]
+
+    async def _get_tagged(
+        self, path: str, params: dict[str, str] | list[tuple[str, str]] | None, timeout_s: float, etag: str | None
+    ) -> tuple[Any, str | None]:
+        """The JSON of a route and its ``ETag``. With ``etag``, it is sent back in ``If-None-Match``: a 304 (the answer held is still
+        the current one) gives ``(None, etag)``."""
         url = f"{self._base_url}{path}"
+        headers = {"If-None-Match": etag} if etag else None
         try:
-            async with self._session.get(url, params=params, timeout=aiohttp.ClientTimeout(total=timeout_s)) as response:
+            timeout = aiohttp.ClientTimeout(total=timeout_s)
+            async with self._session.get(url, params=params, headers=headers, timeout=timeout) as response:
+                if response.status == 304 and etag:
+                    return None, response.headers.get("ETag") or etag
                 if response.status == 404:
                     raise VigieNotFoundError(f"{path}: HTTP 404: nothing there, or the instance is too old for this route")
                 if response.status == 429:
@@ -150,7 +164,7 @@ class VigieClient:
                 if 400 <= response.status < 500:
                     raise VigieResponseError(f"{path}: HTTP {response.status}: this is not a Vigie API, or it is too old for this route")
                 response.raise_for_status()
-                return await response.json(content_type=None)
+                return await response.json(content_type=None), response.headers.get("ETag")
         except VigieError:
             raise
         except aiohttp.ClientResponseError as err:
@@ -213,6 +227,11 @@ class VigieClient:
         """``GET /v1/points``: the weather of 1 to 40 places at once, in the order given (its ADR 0047)."""
         params = [("at", f"{lat:.4f},{lon:.4f}") for lat, lon in places] + [("hours", str(hours)), ("days", str(days))]
         return await self._get_json(POINTS_PATH, params, POINTS_TIMEOUT_S)
+
+    async def towns_weather(self, etag: str | None = None) -> tuple[Any, str | None]:
+        """``GET /v1/towns/weather``: the weather "now" of the API's list of towns, one answer for all (ADR 0052 of the API), and its
+        ``ETag``. With the ``ETag`` of the answer held, ``(None, etag)`` while it has not changed (a 304, no body)."""
+        return await self._get_tagged(TOWNS_WEATHER_PATH, None, TOWNS_WEATHER_TIMEOUT_S, etag)
 
     async def tides(self, lat: float, lon: float) -> Any:
         """``GET /v1/tides`` at a point. Inland the instance answers 404 (``VigieNotFoundError``)."""

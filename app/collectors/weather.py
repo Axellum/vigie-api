@@ -29,19 +29,23 @@ from __future__ import annotations
 
 import asyncio
 import os
+from collections import OrderedDict
 from collections.abc import Mapping
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Optional
 
 import httpx
 
+from app import clock
 from app.attribution import MET_NORWAY_WEATHER, OPEN_METEO_WEATHER, credit_text
 from app.collectors.base import (
     OPEN_METEO_CONNECTION,
     BaseCollector,
     CacheEntry,
     Collected,
+    CollectorUnavailableError,
     Fetched,
+    UseKeptAnswer,
     optional_float,
     response_lifetime_s,
 )
@@ -60,7 +64,7 @@ from app.collectors.named_models import (
     with_named_daily,
     with_named_now,
 )
-from app.collectors.open_meteo_hosts import get_open_meteo
+from app.collectors.open_meteo_hosts import get_open_meteo, public_fallback_withheld
 from app.collectors.weights import open_meteo_weight
 from app.models.schemas import (
     CodeHourly,
@@ -571,6 +575,9 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
             if grid_deg is not None
             else grid_step_from_env("VIGIE_GRID_FORECAST_DEG", DEFAULT_FORECAST_GRID_DEG)
         )
+        # The hourly parts whose last read failed, by cache key, with the monotonic time until which they are not asked again
+        # (``_hold_hourly_failure``, ADR 0094). In the order the failures were kept, so the ones that ended go first.
+        self._hourly_failed_until: OrderedDict[str, float] = OrderedDict()
 
     def cache_keys_for(
         self, lat: float, lon: float, elevation_m: Optional[int] = None, model: Optional[str] = None
@@ -712,36 +719,58 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
         )
 
     async def fetch_hourly(
-        self, lat: float, lon: float, allow_stale_on_error: bool = True, elevation_m: Optional[int] = None
+        self,
+        lat: float,
+        lon: float,
+        allow_stale_on_error: bool = True,
+        elevation_m: Optional[int] = None,
+        expired_fallback: bool = True,
     ) -> dict[str, Any]:
         """Detailed hourly weather series (24h past + 72h forecast) for non-compact ``/v1/point``, cached 6 hours.
 
-        Where a model is asked by its name (``named_model_at``), its hours are used where it has a temperature."""
+        Where a model is asked by its name (``named_model_at``), its hours are used where it has a temperature.
+
+        ``expired_fallback=False``: never the expired entry, of whatever age, in place of a read that could not be made (a failure, an
+        open circuit, a used-up budget): ``CollectorUnavailableError`` instead. The value returned carries no stale flag, so every
+        caller that serves it asks for this (``_france_bundle``, ``_overseas_bundle``, and ``_fetch_weather_sources`` for a point
+        Open-Meteo serves whole), or a series hours or days old would be served as fresh (ADR 0091, ADR 0094). The answer held while
+        our own instance is late (``kept``, at most ``KEPT_ANSWER_GRACE_S`` past its 6 hours, ADR 0039) still stands in, as it does
+        for every part.
+
+        A read that could not be made is kept per cell for the delay of the collector's circuit (``recovery_timeout_seconds``):
+        the calls of that cell within it ask nothing and get what a failed read gives (``_hold_hourly_failure``, ADR 0094)."""
         s_lat, s_lon = snap_to_grid(lat, lon, self.grid_deg)
         model = named_model_at(s_lat, s_lon)
-        best = self.fetch(
-            self.hourly_cache_key_for(lat, lon, elevation_m),
-            lat=s_lat,
-            lon=s_lon,
-            part="hourly",
-            elevation_m=elevation_m,
-            ttl_seconds=self.HOURLY_TTL_SECONDS,
-            allow_stale_on_error=allow_stale_on_error,
-        )
-        if model is None:
-            return await best
-        hourly, named = await asyncio.gather(
-            best,
-            self.fetch_ex(
-                self.hourly_cache_key_for(lat, lon, elevation_m, model.key),
+        key = self.hourly_cache_key_for(lat, lon, elevation_m)
+
+        async def read(cache_key: str, model_key: Optional[str], allow_stale: bool) -> Fetched[dict[str, Any]]:
+            """One hourly part, not asked while a failure of its own is kept (``cache_only``: a fresh entry or, when ``allow_stale``,
+            the expired one; else ``CollectorUnavailableError``, as after a failure). The failure is kept by the read that failed
+            (``_upstream``), not by its callers."""
+            return await self.fetch_ex(
+                cache_key,
                 lat=s_lat,
                 lon=s_lon,
                 part="hourly",
                 elevation_m=elevation_m,
-                model=model.key,
+                model=model_key,
                 ttl_seconds=self.HOURLY_TTL_SECONDS,
-                allow_stale_on_error=False,
-            ),
+                allow_stale_on_error=allow_stale,
+                cache_only=self._hourly_failure_held(cache_key),
+            )
+
+        async def best_series() -> dict[str, Any]:
+            fetched = await read(key, None, allow_stale_on_error and expired_fallback)
+            if not expired_fallback and fetched.stale and not fetched.kept:
+                raise CollectorUnavailableError(f"{self.name}: the hourly series of {key} is expired and could not be read again")
+            return fetched.value
+
+        best = best_series()
+        if model is None:
+            return await best
+        hourly, named = await asyncio.gather(
+            best,
+            read(self.hourly_cache_key_for(lat, lon, elevation_m, model.key), model.key, False),
             return_exceptions=True,
         )
         if isinstance(hourly, BaseException):
@@ -750,6 +779,48 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
         if named_value is None:
             return hourly
         return {**hourly, "hourly_all": named_hours(hourly.get("hourly_all") or [], named_value.get("hourly_all") or [])}
+
+    async def _upstream(self, cache_key: str, ttl_seconds: float, kwargs: dict[str, Any]) -> dict[str, Any]:
+        """``BaseCollector._upstream``; for an hourly part, its failure kept (``_hold_hourly_failure``) or forgotten by the read itself.
+
+        The read runs in a task of its own, shared by every caller of its key and started in the context of the first one
+        (``_coalesced_upstream``). What it could ask (``public_fallback_withheld``) is its own, not that of a caller who joined it, and
+        its outcome is kept even when every caller is gone (a client that hung up)."""
+        if kwargs.get("part") != "hourly":
+            return await super()._upstream(cache_key, ttl_seconds, kwargs)
+        try:
+            value = await super()._upstream(cache_key, ttl_seconds, kwargs)
+        except UseKeptAnswer:  # our own instance is late: not a failure (ADR 0039)
+            raise
+        except Exception:
+            self._hold_hourly_failure(cache_key)
+            raise
+        self._hourly_failed_until.pop(cache_key, None)
+        return value
+
+    def _hourly_failure_held(self, cache_key: str) -> bool:
+        """Whether a failed read of the hourly part ``cache_key`` is still kept (``_hold_hourly_failure``)."""
+        until = self._hourly_failed_until.get(cache_key)
+        return until is not None and clock.monotonic() < until
+
+    def _hold_hourly_failure(self, cache_key: str) -> None:
+        """Keep a failed read of the hourly part ``cache_key`` for ``recovery_timeout_seconds``: not asked again until then (ADR 0094).
+
+        The part is asked by every full point of its cell, and the circuit of the collector does not stop that while the other parts
+        answer (each answer closes it again): without this, a failing cell was asked at each full point. The delay is the circuit's
+        own, so a part that answers again is read at most that long after: a short failure costs a minute of hours, no more.
+
+        Called by the read that failed (``_upstream``), in its own context. Not kept while the circuit is open (it already keeps every
+        part from being asked, until it ends), nor when that read was made ahead of any visitor (``without_public_fallback``): it could
+        not ask the public API, which a visitor's read may still do, so a visitor who joined it keeps nothing either."""
+        if self._quiet_until(cache_key) is not None or public_fallback_withheld():
+            return
+        now = clock.monotonic()
+        held = self._hourly_failed_until
+        held.pop(cache_key, None)
+        held[cache_key] = now + self.recovery_timeout_seconds
+        while held and next(iter(held.values())) <= now:  # the same delay for all: the oldest kept end first
+            held.popitem(last=False)
 
     @staticmethod
     def request_params(

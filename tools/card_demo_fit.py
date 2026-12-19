@@ -1,4 +1,4 @@
-"""Check that the home, Sea and Normal? pages of the dashboard card fit the card at every width it takes, on the answers of the online demo.
+"""Check that the home, Sea and Place pages of the dashboard card fit the card at every width it takes, on the answers of the online demo.
 
     python tools/build_card_demo.py _site
     python tools/card_demo_fit.py _site --out fit-captures
@@ -20,8 +20,11 @@ of its forecasts (`forecast_style`: the clouds, then the classic tiles, then the
 A place whose card has beaches (Biarritz) then shows its Sea page, each beach in its tab, from 340 to 720 px (on a phone also with
 what the sea is made of in place of the activities, `+` in the report), judged the same way,
 and a text cut by its ellipsis measured by a Range, to the fraction of a pixel (`CUT`). With two beaches, the row of their tabs
-made it scroll on a phone's card, and words of its tiles were cut (seen on 2026-11-27). The Normal? page (the thermometer of
-the month, sketch D of 2026-11-29) is judged the same way from 300 to 720 px, at the places that have a Météo-France station.
+made it scroll on a phone's card, and words of its tiles were cut (seen on 2026-11-27). The Place page ("Lieu", sketch "A, synthèse
++ onglets" of 2026-12-19: the old Alerts, Place and Normal? pages) is judged tab by tab: its Summary must fit the card without
+scrolling from 360 px (a phone's card) to 720 px (`SUMMARY_FROM`; narrower, the page scrolls: the widget of the Windows app, 300 px,
+shows the home page only), its Climate tab (the old Normal? page, the thermometer of the month, sketch D of 2026-11-29) from 300 to
+720 px, and every other tab keeps its text inside the card (the tabs Water & Soil and Risks are long: they scroll).
 
 Home Assistant draws its cards in Roboto, and so does the demo: it serves the files of Home Assistant's frontend
 (`demo/fonts/roboto/`), a Roboto installed on the machine first, as Home Assistant does. Without either, a browser draws the card
@@ -71,6 +74,9 @@ WIDTHS = (300, 320, 340, 360, 390, 420, 480, 560, 720)
 STRICT_FROM = 340
 # The Sea page is measured from a phone's card up (the widget of the Windows app, 300 px, shows the home page only).
 SEA_FROM = 340
+# The Summary of the Place page must fit the card, without scrolling, from this width (its blocks are drawn tighter, step by step, by
+# the height the card measured them over: `lieuLevel` of the card; below it the page scrolls).
+SUMMARY_FROM = 360
 # A text or a bordered box of the page past its left or right edge, measured on the text itself (a cell stretched to its
 # column, or a label box wider than its text, hides where the text ends). A text its box ends with an ellipsis is not past
 # the edge but cut, which the rule of a cut text judges.
@@ -161,14 +167,21 @@ def show_beach(page: Any, i: int) -> None:
 
 
 def judge(
-    page: Any, width: int, label: str, found: list[str], out: Path, problems: list[str], by_range: bool = False, scrolls: bool = True
+    page: Any,
+    width: int,
+    label: str,
+    found: list[str],
+    out: Path,
+    problems: list[str],
+    by_range: bool = False,
+    may_scroll: bool = False,
 ) -> str:
     """The page the card shows at this width: `found` and what scrolls, goes over its edges or is cut, kept in `problems`
-    with a capture in `out`. `by_range`: a text cut by its ellipsis is measured by a Range (`CUT`). `scrolls`: False for a page that is
-    made to scroll inside the card (the Surf and Wind tabs), whose length is not a defect."""
+    with a capture in `out`. `by_range`: a text cut by its ellipsis is measured by a Range (`CUT`). `may_scroll`: a page that is
+    long by nature (a tab of the Place page, the Surf and Wind tabs of the Sea page): only its edges and its cut texts are judged."""
     card = page.locator("vigie-card")
     over = card.locator(".page").evaluate("(p) => p.scrollHeight - p.clientHeight")
-    if over > 0 and scrolls:
+    if over > 0 and not may_scroll:
         found.append(f"scrolls by {over} px")
     edges = card.locator(".page").evaluate(PAST_EDGES)
     found += [x if x.startswith("under") else f"past the edge, {x}" for x in edges]
@@ -340,23 +353,34 @@ def main(argv: list[str] | None = None) -> int:
                                         args.out,
                                         problems,
                                         by_range=True,
-                                        scrolls=False,
+                                        may_scroll=True,
                                     )
                                     card.evaluate("(c) => { c._seaTab = 'plage'; c._render(); }")
                                 marks.append(mark)
                             row.append(f"{width}:{'/'.join(marks)}")
                         print(f"{place} {lang} sea ({beaches} beaches): {' '.join(row)}")
-                    # The Normal? page (the thermometer of the month), where Météo-France has a station, at every width (it ran 13 px over at
-                    # 300 px in French, unseen while it was measured from 340 px: 2026-11-29).
-                    if card.evaluate("(c) => (c._visible || []).includes('normal')"):
-                        card.evaluate("(c) => c._go('normal')")
-                        row = []
-                        for width in WIDTHS:
-                            set_width(page, width)
-                            found = [] if card.evaluate("(c) => c._page") == "normal" else ["not the Normal? page"]
-                            label = f"{place}_{lang}_normal_{width}"
-                            row.append(f"{width}:{judge(page, width, label, found, args.out, problems, by_range=True)}")
-                        print(f"{place} {lang} normal: {' '.join(row)}")
+                    # The Place page, where the card has one: each of its tabs at every width (the Climate tab, the old Normal? page, ran
+                    # 13 px over at 300 px in French, unseen while it was measured from 340 px: 2026-11-29).
+                    if card.evaluate("(c) => (c._visible || []).includes('place')"):
+                        card.evaluate("(c) => c._go('place')")
+                        tabs = card.evaluate("(c) => c._placeViews || []")
+                        for tab in tabs:
+                            row = []
+                            for width in WIDTHS:
+                                set_width(page, width)
+                                card.evaluate("(c, t) => { c._placeView = t; c._render(); }", tab)
+                                page.wait_for_timeout(100)
+                                shown = card.evaluate("(c) => [c._page, c._placeView]")
+                                found = [] if shown == ["place", tab] else [f"the page shown is {shown}, not the {tab} tab"]
+                                label = f"{place}_{lang}_place_{tab}_{width}"
+                                if tab == "summary" and width < SUMMARY_FROM:
+                                    row.append(f"{width}:-")
+                                    continue
+                                scrolls = tab not in ("summary", "climate")
+                                row.append(
+                                    f"{width}:{judge(page, width, label, found, args.out, problems, by_range=True, may_scroll=scrolls)}"
+                                )
+                            print(f"{place} {lang} place/{tab}: {' '.join(row)}")
                     problems += [f"{place}_{lang}: the browser logged {e}" for e in errors]
                     page.close()
             browser.close()
@@ -369,7 +393,8 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     print(
         f"\nThe home page fits the card at {len(WIDTHS)} widths, in {len(VARIANTS) + 1} settings ({len(FORECAST_STYLES)} styles), for {len(PLACES)} places, in {len(LANGS)} languages;"
-        " so do the Sea page of each beach of the demo from a phone's card up, and the Normal? page of its places in France at every width."
+        " so do the Sea page of each beach of the demo from a phone's card up, the Summary of the Place page from 360 px, and its other tabs"
+        " (the Climate tab at every width)."
     )
     return 0
 

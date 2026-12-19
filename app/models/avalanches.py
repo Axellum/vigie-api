@@ -25,6 +25,9 @@ class AvalancheQuery(BaseModel):
 
     lat: float
     lon: float
+    cell: Optional[float] = Field(
+        default=None, description="Width in degrees of the grid cell the position is the node of, when the client said so (`cell`)."
+    )
 
 
 class AvalancheElevation(BaseModel):
@@ -167,6 +170,28 @@ class AvalancheStatus(BaseModel):
     attribution: str = Field(..., description="Required provider attribution and licence.")
 
 
+class AvalancheCellRegion(BaseModel):
+    """The answer for one region a grid cell touches (`cell_regions` of `GET /v1/avalanches`, ADR 0092).
+
+    A client that sends the node of a grid cell instead of its position (the site, which keeps the visitor's position in the browser)
+    reads here the bulletin of the region its position is in, found by itself on the outlines of the regions: the API never learns it.
+    """
+
+    region_id: str = Field(..., description="The region: a Météo-France BRA massif (`FR-BRA-<code>`) or an Euregio micro-region.")
+    region_name: Optional[str] = Field(default=None, description="Its name, when the outlines or the bulletin give one.")
+    covered_by: AvalancheSourceId = Field(..., description="The provider of its bulletin (`meteofrance_bra` or `euregio_avalanche`).")
+    status: Literal["active", "confirmed_none", "unavailable"] = Field(
+        ...,
+        description="`active` (a bulletin in force), `confirmed_none` (no bulletin in force: off season, or none published for it) or "
+        "`unavailable` (its bulletin could not be read now, or this instance has no Météo-France key).",
+    )
+    max_danger_level: Optional[int] = Field(default=None, ge=1, le=5, description="Maximum active danger level (1..5) of its bulletin, or null.")
+    max_danger_label: Optional[str] = Field(default=None, description="CAAML danger label for `max_danger_level`, or null.")
+    bulletins: list[AvalancheBulletin] = Field(default_factory=list, description="Its bulletins (active by default; includes expired if requested).")
+    stale: bool = Field(default=False, description="True when served from stale cache.")
+    attribution: Optional[str] = Field(default=None, description="Required provider attribution and licence, when its source was consulted.")
+
+
 class AvalancheResponse(BaseModel):
     """Full response returned by `GET /v1/avalanches`."""
 
@@ -192,3 +217,9 @@ class AvalancheResponse(BaseModel):
     bulletins: list[AvalancheBulletin] = Field(default_factory=list, description="Matching bulletins (active by default; includes expired if requested).")
     stale: bool = Field(default=False, description="True when served from stale cache.")
     attribution: Optional[str] = Field(default=None, description="Required provider attribution and licence, when a source was consulted.")
+    cell_regions: list[AvalancheCellRegion] = Field(
+        default_factory=list,
+        description="With `cell`: the answer for every Météo-France BRA massif and every Euregio micro-region the grid cell of the position "
+        "touches (the square of side `cell` around it, widened by the matching tolerance), the region of the position itself included. "
+        "Empty without `cell`. The other fields stay the answer at the position.",
+    )

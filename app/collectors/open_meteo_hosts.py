@@ -114,6 +114,11 @@ def without_public_fallback() -> Iterator[None]:
         _NO_PUBLIC_FALLBACK.reset(token)
 
 
+def public_fallback_withheld() -> bool:
+    """Whether the read in progress is made inside ``without_public_fallback`` (ahead of any visitor): the public API is not asked."""
+    return _NO_PUBLIC_FALLBACK.get()
+
+
 def public_fallback_enabled(env: Optional[Mapping[str, str]] = None) -> bool:
     """``False`` only when ``VIGIE_OPEN_METEO_PUBLIC_FALLBACK`` says so (``0``, ``false``, ``no``, ``off``)."""
     raw = ((env if env is not None else os.environ).get(PUBLIC_FALLBACK_ENV) or "").strip().lower()

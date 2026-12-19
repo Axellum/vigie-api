@@ -37,7 +37,7 @@ from pathlib import Path
 from typing import Any, Optional, Sequence
 
 import httpx
-from shapely.geometry import Point, shape
+from shapely.geometry import Point, box, shape
 from shapely.prepared import prep
 from shapely.strtree import STRtree
 
@@ -374,6 +374,14 @@ class EuregioRegionIndex:
     def covers(self, lat: float, lon: float) -> bool:
         return bool(self.matches(lat, lon))
 
+    def touching(self, south: float, west: float, north: float, east: float) -> list[AvalancheRegion]:
+        """The micro-regions a point of the rectangle could be matched with (``matches``): those within ``_BOUNDARY_TOLERANCE_DEG`` of
+        it, smallest first. The rectangle is the grid cell of a node (ADR 0092)."""
+        area = box(west, south, east, north).buffer(_BOUNDARY_TOLERANCE_DEG)
+        hits = [self._entries[int(i)] for i in self._tree.query(area) if self._entries[int(i)].geom.intersects(area)]
+        hits.sort(key=lambda entry: (entry.area, entry.region_id))
+        return [AvalancheRegion(region_id=e.region_id, name=e.name) for e in hits]
+
     def name_for(self, region_id: str) -> Optional[str]:
         return self._by_id.get(region_id)
 
@@ -635,6 +643,31 @@ def resolve_avalanche_coverage(
     if nve_regions:
         return "nve_avalanche", nve_regions
     return None, []
+
+
+def regions_touching_cell(
+    lat: float,
+    lon: float,
+    cell: float,
+    *,
+    euregio_index: Optional[EuregioRegionIndex] = None,
+    bra_index: Optional[BRAMassifIndex] = None,
+    preferred_source: Optional[str] = None,
+) -> list[tuple[AvalancheSourceId, AvalancheRegion]]:
+    """The Euregio micro-regions and the Météo-France BRA massifs a point of the grid cell of ``(lat, lon)`` could be matched with: the
+    square of side ``cell`` around the node, which holds every position the node stands for (ADR 0092). Offline, zero requests.
+
+    The client that sends the node keeps its own position and picks, among these, the region that holds it. SLF (whose regions come with
+    its bulletins) and NVE are left out: a node there is answered as before.
+    """
+    half = cell / 2.0
+    south, west, north, east = lat - half, lon - half, lat + half, lon + half
+    found: list[tuple[AvalancheSourceId, AvalancheRegion]] = []
+    if preferred_source in (None, "euregio"):
+        found += [("euregio_avalanche", r) for r in (euregio_index or get_euregio_index()).touching(south, west, north, east)]
+    if preferred_source in (None, "meteofrance"):
+        found += [("meteofrance_bra", r) for r in (bra_index or get_bra_index()).touching(south, west, north, east)]
+    return found
 
 
 def summarize_point_avalanche(

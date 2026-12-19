@@ -16,6 +16,7 @@ from typing import Any
 
 import httpx
 import pytest
+from prometheus_client.parser import text_string_to_metric_families
 
 from app import metrics
 from app.collectors.base import BaseCollector, CollectorUnavailableError
@@ -180,15 +181,41 @@ async def test_the_ring_of_dropped_keys_stays_within_the_cap_of_the_cache(sim_cl
     assert len(collector._evicted_fresh) <= 1
 
 
+def _exposition_texts(payload: str) -> list[str]:
+    """Every piece of text of an exposition: the name and help of each family, and the name, label names and label values of
+    each sample. The values of the samples are left out: they are numbers, and a cache key is text."""
+    texts: list[str] = []
+    for family in text_string_to_metric_families(payload):
+        texts += [family.name, family.documentation]
+        for sample in family.samples:
+            texts += [sample.name, *sample.labels.keys(), *sample.labels.values()]
+    return texts
+
+
 async def test_no_cache_key_reaches_the_exposition(sim_clock: SimClock) -> None:
-    collector = _Collector("miss_reason_zero_pii", max_entries=1)
-    for key in ("48.85,2.35", "45.76,4.84"):
+    """A key can only reach the exposition as text (a name, a help line, a label), so that is all that is searched.
+
+    A search for its digits over the whole page also read the values of every other series in the registry, and failed by
+    chance on a runner whose ``process_cpu_seconds_total`` was ``32.35``.
+    """
+    provider = "miss_reason_zero_pii"
+    keys = ("48.85,2.35", "45.76,4.84")
+    collector = _Collector(provider, max_entries=1)
+    for key in keys:
         await collector.fetch(key)
-    await collector.fetch("48.85,2.35")
+    await collector.fetch(keys[0])  # dropped by the cap while fresh, then asked again: the ring of dropped keys held it
     payload = metrics.generate_latest(metrics.REGISTRY).decode("utf-8")
-    assert "vigie_api_provider_cache_misses_total" in payload
-    for place in ("48.85", "2.35", "45.76", "4.84"):
-        assert place not in payload
+    written = {
+        sample.labels["reason"]: sample.value
+        for family in text_string_to_metric_families(payload)
+        for sample in family.samples
+        if sample.name == "vigie_api_provider_cache_misses_total" and sample.labels.get("provider") == provider
+    }
+    assert (written.get("cold"), written.get("evicted_before_ttl")) == (2.0, 1.0)  # the page that is searched holds them
+    places = {part for key in keys for part in (key, *key.split(","))}
+    for text in _exposition_texts(payload):
+        for place in places:
+            assert place not in text, f"the cache key part {place!r} reached the exposition in {text!r}"
 
 
 def test_the_counter_exists_for_every_reason_of_a_collector_before_it_misses() -> None:

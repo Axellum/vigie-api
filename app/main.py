@@ -1188,6 +1188,15 @@ async def get_water_levels(
     return result
 
 
+# The largest grid cell a client may say its position is the node of (`cell`, ADR 0092): a wider square would have the API read the
+# drought or the avalanche bulletins of places far from the client's.
+CELL_MAX_DEG = 0.1
+CELL_DESCRIPTION = (
+    "Width in degrees of the grid cell `lat`, `lon` is the node of, for a client that sends the node of its cell instead of its "
+    "position (the site sends the node of the 0.05° weather grid and keeps the visitor's position in the browser). See ADR 0092."
+)
+
+
 @app.get("/v1/point", response_model=PointResponse, tags=["Embedded & GPS"])
 async def get_point_weather_and_hazards(
     lat: float = Query(..., ge=-90.0, le=90.0, description="Exact GPS latitude (WGS84)"),
@@ -1217,6 +1226,13 @@ async def get_point_weather_and_hazards(
         "(about 5 km) at the cell's own altitude, which in the mountains can be hundreds of metres from the point's. The other "
         "blocks (rain of the next hour, short term, probabilities, air, hazards) stay those of the place.",
     ),
+    cell: Optional[float] = Query(
+        default=None,
+        gt=0.0,
+        le=CELL_MAX_DEG,
+        description=CELL_DESCRIPTION + " When the node is outside VigiEau's territories and its cell reaches into one, `drought` is "
+        "VigiEau's in that part of the cell, with `drought.cell_part`.",
+    ),
 ) -> PointResponse:
     """Weather at one position (15-minute rain, marine, river discharge, air, space weather), nearby hazards and the fires detected nearby."""
     visitor_cells.note(lat, lon)
@@ -1232,6 +1248,7 @@ async def get_point_weather_and_hazards(
         compact=compact,
         fire_radius_km=fire_radius_km,
         elevation_m=None if elevation is None else snap_elevation_m(elevation),
+        cell=cell,
     )
 
 
@@ -1876,9 +1893,10 @@ async def get_wind_field(response: Response) -> WindFieldMap:
     tags=["Weather"],
     description=(
         "The conditions now (temperature, WMO weather code, day or night, mean wind and its direction, gust, rain of the hour in "
-        "progress) of a fixed list of 2,632 towns (the communes of France of at least 10,000 inhabitants, overseas departments "
+        "progress) of a fixed list of 3,832 towns (the communes of France of at least 10,000 inhabitants, overseas departments "
         "included, the main places of the world, and the places the base map names where those leave a cell of the grid without a town: "
-        "ADR 0090), in one answer, for the pills of a map. Read twice an hour (at 7 and 47 minutes past) in batches from "
+        "ADR 0090) and of the 3,875 beaches and ski areas of France (`kind` and `place_id` say which, and their identifier in "
+        "`GET /v1/beaches` or `GET /v1/ski/areas`: ADR 0095), in one answer, for the pills of a map. Read twice an hour (at 7 and 47 minutes past) in batches from "
         "instances of Vigie's own (the vigie-meteo gateway over France, a self-hosted Open-Meteo elsewhere), never from the public "
         "Open-Meteo API. One row per town, the columns named by `fields`; a value the source did not give is null. Send back the "
         "`ETag` in `If-None-Match` to get a 304 while it has not changed. A model forecast at a grid node, not a measure; "
@@ -2841,6 +2859,13 @@ async def get_drought(
         default=None,
         description="Filter usage restrictions locally by user profile (`particulier`, `entreprise`, `collectivite`, `exploitation`)",
     ),
+    cell: Optional[float] = Query(
+        default=None,
+        gt=0.0,
+        le=CELL_MAX_DEG,
+        description=CELL_DESCRIPTION + " With `lat`/`lon` only. When the node is outside VigiEau's territories and its cell reaches into "
+        "one, the answer is VigiEau's in that part of the cell, with `cell_part`.",
+    ),
 ) -> DroughtResponse:
     """French drought restriction zones, decrees, and usage rules from VigiEau."""
     has_coords = lat is not None or lon is not None
@@ -2850,6 +2875,8 @@ async def get_drought(
         raise HTTPException(status_code=422, detail="Pass either (lat, lon) or commune, not both")
     if not has_coords and commune is None:
         raise HTTPException(status_code=422, detail="Provide either (lat, lon) or commune")
+    if cell is not None and not has_coords:
+        raise HTTPException(status_code=422, detail="cell goes with lat and lon, not with a commune")
     try:
         result = await aggregator.get_drought_zones(
             lat=lat,
@@ -2857,6 +2884,7 @@ async def get_drought(
             commune=commune,
             water_type=water_type,
             profile=profile,
+            cell=cell,
         )
     except CollectorUnavailableError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from None
@@ -2897,6 +2925,13 @@ async def get_avalanches(
         default=False,
         description="Include expired or off-season bulletins in `bulletins` (never promoted into `max_danger_level`).",
     ),
+    cell: Optional[float] = Query(
+        default=None,
+        gt=0.0,
+        le=CELL_MAX_DEG,
+        description=CELL_DESCRIPTION + " The answer then also lists, in `cell_regions`, the answer of every Météo-France BRA massif and "
+        "Euregio micro-region the cell touches, for the client to keep the one of its position.",
+    ),
 ) -> AvalancheResponse:
     """Official avalanche bulletins (SLF CH/LI, Avalanche.report Euregio, Météo-France BRA, NVE Norway) for a GPS point."""
     try:
@@ -2905,6 +2940,7 @@ async def get_avalanches(
             lon=lon,
             source=source,
             include_expired=include_expired,
+            cell=cell,
         )
     except CollectorUnavailableError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from None

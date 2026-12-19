@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Iterator
+from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock
 
@@ -171,7 +172,10 @@ def test_the_geojson_is_kept_ready_with_an_etag(world: World, usgs: Usgs, monkey
     assert world.client.get("/v1/geojson/hazards", headers={"If-None-Match": first.headers["etag"]}).status_code == 304
 
 
-async def test_the_geojson_matches_its_model(world: World, usgs: Usgs) -> None:
+async def test_the_geojson_matches_its_model(world: World, usgs: Usgs, monkeypatch: pytest.MonkeyPatch) -> None:
+    # The answer and the model are built a moment apart, each with its `generated_utc`: the aggregator's clock is held, so that a
+    # second turning between the two builds (seen once in the CI, 1797664672 against 1797664673) does not make them differ.
+    monkeypatch.setattr(aggregator_module, "time", SimpleNamespace(time=lambda: 1_797_664_672.0))
     body = json.loads(world.client.get("/v1/geojson/hazards").content)
     model = await world.aggregator.build_geojson_feature_collection()
     assert body == model.model_dump(mode="json", by_alias=True)
