@@ -109,6 +109,13 @@ class CountryIndex:
             return [near[0][1]]
         return []
 
+    def distance_to_country_deg(self, country: str, lat: float, lon: float) -> Optional[float]:
+        """Planar distance in degrees from ``(lat, lon)`` to ``country``'s bundled border (``0.0`` inside); ``None`` if unknown."""
+        border = self._borders.get(country)
+        if border is None:
+            return None
+        return float(border.distance(Point(lon, lat)))
+
 
 class GeometryIndex:
     """The shapes of the codes a warning names its area with, by ``(scheme, code)``."""
