@@ -263,11 +263,15 @@ class TownsReader:
                     await self._fetch(due, now)
             now = self._clock()
             self._forget(now)
+            if summary:
+                # Read again after the wait for /v1/points: the summary read behind may have been replaced meanwhile (an answer the API
+                # says cannot be used drops its rows), and two screens must not draw two summaries.
+                rows = self._rows(cells)
             rest = [cell for cell in cells if cell not in rows]
             soonest = min((self._due_in(cell, now) for cell in rest), default=math.inf)
             retry = max(soonest, self._wait(now)) if rest else math.inf
-            if rows:
-                retry = min(retry, self._summary_due_in(now))
+            if rows or (summary and (self._summary_failed or not self._summary)):
+                retry = min(retry, self._summary_due_in(now))  # a summary that failed is asked again after its minute
             towns: list[dict[str, Any]] = []
             for lat, lon in cells:
                 read_at, weather, _ = self._cells.get((lat, lon), (0, None, 0))
@@ -317,7 +321,9 @@ class TownsReader:
             self._summary_failed = True  # what was read stays served, row by row, until its rows are too old
             return
         self._summary_failed = False
-        if body is None:  # 304: the one held is still the API's
+        if body is None:  # 304: the one held is still the API's (under the tag it gave again, if it gave one)
+            if etag and self._summary:
+                self._summary_etag = etag
             return
         rows = summary_rows(body)
         self._summary = rows or {}  # an answer the API says cannot be used is dropped at once: those cells are read as before

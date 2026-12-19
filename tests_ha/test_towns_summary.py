@@ -15,11 +15,12 @@ from typing import Any
 
 import pytest
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 from pytest_homeassistant_custom_component.typing import WebSocketGenerator
 
-from custom_components.vigie.api import VigieConnectionError, VigieRateLimitedError
+from custom_components.vigie.api import VigieClient, VigieConnectionError, VigieRateLimitedError
 from custom_components.vigie.towns import (
     FRESH_S,
     GAP_S,
@@ -50,6 +51,15 @@ class SummaryClient(FakeClient):
         self.tag = TAG
         self.summary_asked: list[str | None] = []
         self.summary_error: Exception | None = None
+        self.renamed: str | None = None  # the tag a 304 gives back, when the API renames the same answer
+        self.gate: asyncio.Event | None = None  # /v1/points held until it is set
+        self.waiting = False
+
+    async def points(self, places: list[tuple[float, float]], *, hours: int, days: int) -> Any:
+        if self.gate is not None:
+            self.waiting = True
+            await self.gate.wait()
+        return await super().points(places, hours=hours, days=days)
 
     async def towns_weather(self, etag: str | None = None) -> tuple[Any, str | None]:
         self.summary_asked.append(etag)
@@ -57,7 +67,7 @@ class SummaryClient(FakeClient):
         if self.summary_error:
             raise self.summary_error
         if etag is not None and etag == self.tag:
-            return None, etag
+            return None, self.renamed or etag
         return copy.deepcopy(self.summary), self.tag
 
 
@@ -190,6 +200,40 @@ async def test_the_summary_is_asked_again_after_its_time_with_its_tag(reader: tu
     assert client.summary_asked[-1] == '"new-gzip"'
 
 
+async def test_a_304_that_renames_the_tag_keeps_the_rows_under_the_new_tag(reader: tuple[TownsReader, SummaryClient, Clock, Wall]) -> None:
+    towns, client, clock, _ = reader
+    await towns.read(IN_SUMMARY, summary=True)
+    client.renamed = '"renamed-gzip"'  # the same answer under another tag (another encoding at the proxy, say)
+    clock.now += SUMMARY_FRESH_S
+    answer = await towns.read(IN_SUMMARY, summary=True)
+    assert all(t["now"] for t in answer["towns"])
+    client.tag, client.renamed = '"renamed-gzip"', None
+    clock.now += SUMMARY_FRESH_S
+    await towns.read(IN_SUMMARY, summary=True)
+    assert client.summary_asked == [None, TAG, '"renamed-gzip"']  # the tag the API gave last goes back
+
+
+async def test_two_screens_never_draw_two_summaries_when_it_changes_during_a_read() -> None:
+    # Screen one waits for /v1/points (a cell the summary does not hold) while the summary, read behind, turns out unusable:
+    # both screens then get the same thing, the cells read as before, asked again in a few seconds.
+    client, clock, wall = SummaryClient(), Clock(), Wall()
+    jobs: list[Any] = []
+    towns = TownsReader(client, clock, wall=wall, spawn=lambda job: jobs.append(asyncio.ensure_future(job)) or jobs[-1])  # type: ignore[arg-type]
+    await towns.read(IN_SUMMARY, summary=True)
+    clock.now += SUMMARY_FRESH_S
+    client.summary, client.tag = {**SUMMARY, "stale": True}, '"stale-gzip"'
+    client.gate = asyncio.Event()
+    one = asyncio.ensure_future(towns.read(CELLS, summary=True))  # 43.5, -1.45 is read through /v1/points
+    while not client.waiting:  # screen one holds the lock and waits for /v1/points
+        await asyncio.sleep(0)
+    await asyncio.gather(*jobs)  # the summary read behind is now dropped
+    client.gate.set()
+    first = await one
+    second = await towns.read(CELLS, summary=True)
+    assert [t["now"] for t in first["towns"]] == [t["now"] for t in second["towns"]] == [None] * len(CELLS)
+    assert first["retry_s"] == second["retry_s"] <= GAP_S
+
+
 async def test_a_row_read_more_than_two_hours_ago_is_not_drawn_and_its_cell_is_read_as_before(
     reader: tuple[TownsReader, SummaryClient, Clock, Wall],
 ) -> None:
@@ -240,6 +284,7 @@ async def test_a_first_summary_that_fails_reads_the_towns_as_before(reader: tupl
     client.summary_error = VigieConnectionError("/v1/towns/weather: TimeoutError")
     answer = await towns.read(IN_SUMMARY, summary=True)
     assert client.asked == [IN_SUMMARY] and all(t["now"] is None and t["weather"] for t in answer["towns"])
+    assert answer["retry_s"] == SUMMARY_RETRY_S  # the card asks again when the summary may be asked, not in 15 minutes
 
 
 async def test_the_summary_is_read_again_behind_the_answer_and_never_counts_in_the_share_of_points() -> None:
@@ -293,3 +338,17 @@ async def test_the_card_asks_now_through_home_assistant(
     await client.send_json_auto_id({"type": "vigie/card/towns", "at": [[43.5, -1.55]], "now": "yes"})
     reply = await client.receive_json()
     assert not reply["success"] and reply["error"]["code"] == "invalid_format"
+
+
+async def test_the_tag_goes_back_to_the_instance_and_its_304_is_read(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    client = VigieClient(async_get_clientsession(hass), URL)
+    aioclient_mock.get(f"{URL}/v1/towns/weather", json=SUMMARY, headers={"ETag": TAG})
+    assert await client.towns_weather() == (SUMMARY, TAG)
+    assert "If-None-Match" not in (aioclient_mock.mock_calls[-1][3] or {})  # nothing held yet: the whole answer
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(f"{URL}/v1/towns/weather", status=304, headers={"ETag": '"renamed-gzip"'})
+    assert await client.towns_weather(TAG) == (None, '"renamed-gzip"')  # not modified, under the tag it gives now
+    assert aioclient_mock.mock_calls[-1][3]["If-None-Match"] == TAG
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(f"{URL}/v1/towns/weather", status=304)
+    assert await client.towns_weather(TAG) == (None, TAG)  # a 304 without a tag keeps the one sent
