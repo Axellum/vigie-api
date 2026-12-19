@@ -102,15 +102,16 @@ def test_a_high_level_is_orange_and_leads_the_home_pill() -> None:
 
 
 def test_the_place_page_has_a_sargassum_view_with_every_commune() -> None:
-    out = render()
-    assert out["views"] == ["sargassum"] and "place" in out["pages"]
+    out = render(view="sargassum")
+    # The line of the season (the old Alerts page, now the Risks tab) comes first, the gases after the Climate tab's place.
+    assert out["views"] == ["risks", "sargassum"] and "place" in out["pages"]
     page = text(out["place"])
     assert "Gaz des sargasses échouées samedi 28 novembre, midi" in page
     order = [page.index(name) for name in ("Le Robert", "La Trinité", "Le François", "Le Marigot", "Le Vauclin", "Le Diamant", "Sainte-Anne")]
     assert order == sorted(order)
     assert "Pontalery Nord, Four à Chaux, Baie Cayol" in page and "Pointe Faula" in page
     assert "Le Vauclin 17 km 0,46 ppm" in page  # a narrow card: the value in the colour of the level, without its word
-    assert "Le Vauclin 17 km moyen 0,46 ppm" in text(render(width=480)["place"])
+    assert "Le Vauclin 17 km moyen 0,46 ppm" in text(render(width=480, view="sargassum")["place"])
     assert page.count("ppm") == 7  # a value per commune (seven communes in the bulletin)
     assert "Données : Madininair" in page
 
@@ -121,7 +122,9 @@ def test_without_the_bulletin_the_place_page_is_as_before() -> None:
 
 
 def test_in_english() -> None:
-    out = render(lang="en")
+    out = render(lang="en", view="sargassum")
     assert "Sargassum H2S medium" in text(out["alerts"])
     assert "Le Robert 3 sensors of 6 · medium 0.43 ppm" in text(out["alerts"])
     assert "Gases of the stranded sargassum" in text(out["place"])
+    # The same line of the season is the Risks tab (the old Alerts page).
+    assert "Le Robert 3 sensors of 6 · medium 0.43 ppm" in text(render(lang="en", view="risks")["place"])

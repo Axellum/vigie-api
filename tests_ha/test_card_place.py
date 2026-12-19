@@ -1,5 +1,6 @@
-"""The Place page of the card (sketch D "page Lieu" of 2026-11-29): two views swiped left and right, Water (the main river
-station, its 48 hours, the groundwater) then Risks (what Géorisques knows of the place). France only.
+"""The Place page of the card (sketch D "page Lieu" of 2026-11-29, then "A, synthèse + onglets" of 2026-12-19): its Water & Soil tab
+(the main river station, its 48 hours, the groundwater) and its Risks tab (the official warnings, then what Géorisques knows of the
+place). France only. The Summary, the tabs and the old pages that became tabs are in ``test_card_lieu.py``.
 
 The answers are those of Nîmes (``fixtures/README.md``), trimmed by the integration as ``vigie/card/place`` gives them; the page
 is drawn by Node outside a browser, like the other pages.
@@ -57,12 +58,13 @@ def render(lang: str = "fr", width: int = 412, view: str | None = None, place: A
     return json.loads(run.stdout)
 
 
-def test_the_water_view_comes_first_with_the_main_station_and_the_groundwater() -> None:
-    out = render()
-    assert out["views"] == ["water", "risks"] and "place" in out["pages"] and out["wanted"] is True
+def test_the_water_tab_has_the_main_station_and_the_groundwater() -> None:
+    out = render(view="water")
+    # The Summary opens the page; the water and the risks of the place are the next tabs.
+    assert out["views"] == ["summary", "water", "risks"] and "place" in out["pages"] and out["wanted"] is True
     words = text(out["page"])
-    # The chips of the two views and the hint to swipe, as on the sketch.
-    assert "Eau" in words and "Risques" in words and "glisser" in words
+    # The tabs and the hint to swipe.
+    assert "Synthèse" in words and "Eau & Sols" in words and "Risques" in words and "glisser" in words
     # The nearest station that measures a flow, its height, its flow and how it went over the 48 hours (1.16 to 1.00 m).
     assert "Le Vieux Vistre à Bernis" in words and "9,3 km" in words
     assert "1,00 m" in words and "8,95 m³/s" in words and "baisse depuis avant-hier" in words
@@ -72,10 +74,12 @@ def test_the_water_view_comes_first_with_the_main_station_and_the_groundwater() 
     # The groundwater: where its level stands among the same season since 1981, and when it was measured.
     assert "Nappe" in words and "Très haute pour la saison" in words and "6,9 m sous le sol" in words
     assert "Nîmes Courbessac, relevé du 3 nov." in words and "92 % des relevés de cette saison depuis 1981 étaient plus bas" in words
-    assert "Hub'Eau (OFB, BRGM)" in words and "Géorisques (BRGM)" in words and "relayées par Vigie" in words
+    # Each tab credits what it says: the water tab Hub'Eau, the risks tab Géorisques.
+    assert "Hub'Eau (OFB, BRGM)" in words and "Géorisques" not in words and "relayées par Vigie" in words
+    assert "Géorisques (BRGM)" in text(render(view="risks")["page"])
 
 
-def test_the_risks_view_lists_the_place_first_then_the_commune() -> None:
+def test_the_risks_tab_lists_the_place_first_then_the_commune() -> None:
     words = text(render(view="risks")["page"])
     assert "Naturels" in words and "Technologiques" in words
     # The clays: moderate at the position, strong in the commune; the seismic zone and the radon class with their words.
@@ -91,7 +95,7 @@ def test_the_risks_view_lists_the_place_first_then_the_commune() -> None:
 
 
 def test_the_page_in_english_and_on_a_wide_card() -> None:
-    water = render(lang="en", width=1000)
+    water = render(lang="en", width=1000, view="water")
     words = text(water["page"])
     assert "falling for two days" in words and "Very high for the season" in words and "6.9 m below ground" in words
     assert 'class="duo"' in water["page"]  # the river beside the groundwater
@@ -107,8 +111,9 @@ def test_the_page_is_shown_only_in_france_with_something_to_show() -> None:
     outside = {"risks": {"status": "outside_coverage", "natural": [], "technological": []}, "water": {"status": "outside_coverage", "rivers": []}}
     assert "place" not in render(place=outside)["pages"]
     # Risks alone: one view, no hint to swipe.
-    alone = render(place={"risks": PLACE["risks"], "water": {"status": "available", "rivers": [], "main": None, "groundwater": None}})
-    assert alone["views"] == ["risks"] and "glisser" not in text(alone["page"])
+    # (the Summary and the Risks tab: the Summary says the risks of the place)
+    alone = render(place={"risks": PLACE["risks"], "water": {"status": "available", "rivers": [], "main": None, "groundwater": None}}, view="risks")
+    assert alone["views"] == ["summary", "risks"] and "Eau & Sols" not in text(alone["page"])
 
 
 def test_the_page_has_its_own_icon_in_the_bar() -> None:
