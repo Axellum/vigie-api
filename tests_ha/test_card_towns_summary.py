@@ -47,7 +47,8 @@ HARNESS = r"""
       return { language: 'fr', attribution: m.now ? 'Résumé' : 'Points', retry_s: 300, paused: false,
         towns: m.at.map(([lat, lon]) => {
           const row = i.rows[key(lat, lon)] || null, weather = i.weather[key(lat, lon)] || null;
-          return m.now ? { lat, lon, weather: row ? null : weather, now: row } : { lat, lon, weather };
+          const age = weather && i.age ? { age_s: i.age[key(lat, lon)] ?? 0 } : {};  // how old the integration's reading is
+          return m.now ? { lat, lon, weather: row ? null : weather, now: row, ...(row ? {} : age) } : { lat, lon, weather, ...age };
         }) };
     } } });
   card._mapC = makeContext('fr', true, 480, { point: null }, { type: 'custom:vigie-card' });
@@ -177,3 +178,34 @@ def test_a_pill_drawn_from_the_summary_takes_the_nowcast_once_its_cell_is_read_i
     # (0.5 mm), as on the website: neither the summary's figure nor the model's 2.5 mm
     assert out["first"][1] == f"Dax : {round(row['temp_c'])}°, pluie {str(row['rain_3h_mm']).replace('.', ',')} mm"
     assert out["back"][1] == f"Dax : {round(dax['current']['temp_c'])}°, pluie 1,7 mm"
+
+
+def test_a_forecast_the_integration_kept_never_draws_now_over_the_summary() -> None:
+    # The integration serves a cell it kept (from the disk after a restart, up to 3 hours) at once and reads it again behind,
+    # saying how old it is (`age_s`): at "now" the summary's row stays drawn until a reading of less than 15 minutes comes, and
+    # the sheet asks again meanwhile.
+    dax = WEATHER["43.70,-1.05"]
+    weather = {**WEATHER, "43.70,-1.05": {**dax, "rain_nowcast": {**dax["rain_nowcast"], "rate_5m_mm_h": [1.2] * 12}}}
+    out = run(HARNESS + """
+      const realTimeout = setTimeout, timers = [];   // the sheet's next ask is noted, not waited for
+      setTimeout = (f, ms) => (ms ? (timers.push(ms), 0) : realTimeout(f, ms));
+      card._mapTowns(); await settle();
+      const t = { id: 'Dax@43.676,-1.054', name: 'Dax', lat: 43.676, lon: -1.0536 };
+      card._mapSel = { kind: 'town', id: t.id, town: t };
+      const seen = () => { card._pillKey = null; card._mapTownsLayout(); return pills()[1]; };
+      const first = seen();
+      await card._fetchTownSheet(t);                 // served what was kept, 50 minutes old
+      const kept = seen(), sheet = !!townsKept.get(`${card._mapKey()}|${cellKey(townCell(t.lat, t.lon))}`)?.weather, later = [...timers];
+      i.age['43.70,-1.05'] = 0;                      // read again behind
+      await card._fetchTownSheet(t);                 // the sheet still open asks again: now a reading of now
+      const fresh = seen(), n = asked.length;
+      await card._fetchTownSheet(t);                 // fresh: not asked again
+      return { first, kept, sheet, later, fresh, asked: asked.map((m) => !!m.now), again: asked.length - n, timers };
+    """, {"features": FEATURES, "weather": weather, "rows": ROWS, "age": {"43.70,-1.05": 3000}})
+    row = ROWS["43.70,-1.05"]
+    from_row = f"Dax : {round(row['temp_c'])}°, pluie {str(row['rain_3h_mm']).replace('.', ',')} mm"
+    assert out["first"] == from_row and out["sheet"] is True  # the sheet has the kept forecast to show
+    assert out["kept"] == from_row  # not the older reading, though it was just received
+    assert 60_000 in out["later"]  # asked again when the integration says (its 300 s, a minute at most while the sheet is open)
+    assert out["fresh"] == f"Dax : {round(dax['current']['temp_c'])}°, pluie 1,2 mm"  # the nowcast's hour (the recorded hours are dry)
+    assert out["asked"] == [True, False, False] and out["again"] == 0

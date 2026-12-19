@@ -232,7 +232,9 @@ class TownsReader:
     async def read(self, positions: list[tuple[float, float]], *, summary: bool = False) -> dict[str, Any]:
         """The weather of the cells of these positions (40 at most), in their order: what is kept, after one request for the
         missing or old ones when the pace allows it. ``retry_s``: when to ask again, the soonest a cell of these is to be read
-        again and the pace allows it; ``paused``: one is missing or old and the hour's share is used up.
+        again and the pace allows it; ``paused``: one is missing or old and the hour's share is used up. A town with a
+        ``weather`` also has ``age_s``, how long ago it was read (a cell kept, from the disk too, is served at once and read
+        again behind): the card draws "now" from a reading in full only while it is fresh, else from the summary's row.
 
         With ``summary``, for the moment "now" of the card: each town also has ``now``, the row of the summary of its cell (``None``
         when the summary does not hold it), and a cell the summary holds is not read through ``/v1/points``; its ``weather`` is
@@ -269,13 +271,14 @@ class TownsReader:
             towns: list[dict[str, Any]] = []
             for lat, lon in cells:
                 read_at, weather, _ = self._cells.get((lat, lon), (0, None, 0))
-                if not summary:
-                    towns.append({"lat": lat, "lon": lon, "weather": weather})
-                    continue
-                row = rows.get((lat, lon))
-                if row is not None and (weather is None or now - read_at >= FRESH_S):
-                    weather = None  # beside the summary's row, only a forecast still fresh: an older one would draw an older "now"
-                towns.append({"lat": lat, "lon": lon, "weather": weather, "now": row})
+                town: dict[str, Any] = {"lat": lat, "lon": lon, "weather": weather}
+                if summary:
+                    town["now"] = row = rows.get((lat, lon))
+                    if row is not None and (weather is None or now - read_at >= FRESH_S):
+                        town["weather"] = None  # beside the summary's row, only a forecast still fresh: an older one would draw an older "now"
+                if town["weather"] is not None:
+                    town["age_s"] = max(0, round(now - read_at))
+                towns.append(town)
         return {
             "towns": towns,
             "attribution": self.summary_attribution if rows and self.summary_attribution else self.attribution,

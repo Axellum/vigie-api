@@ -6040,7 +6040,7 @@ const TOWN_FRESH_MS = 15 * 60 * 1000; // a town's weather read again after this 
 const MAP_LAYER_IDS = ['towns', 'flow', 'wind', 'radar']; // the wind's two and the radar, off at first
 const MAP_LAYERS_ON = { towns: true }; // the layers shown at first
 const MAP_LAYERS_KEY = 'vigie-card-map-layers'; // the layers chosen, kept by the browser of each screen
-const townsKept = new Map(); // `entry|cell`: { at, weather } of the towns read, for every card of the page
+const townsKept = new Map(); // `entry|cell`: { at, weather, readAt } of the towns read, for every card of the page
 const townsNowKept = new Map(); // `entry|cell`: { at, row } of the summary of the towns, the moment "now" only
 const TOWN_NOW_MAX_S = 2 * 3600; // a row of the summary read longer ago draws nothing (vigie-web `TOWNS_NOW_MAX_AGE_S`)
 function townCell(lat, lon) {
@@ -6052,7 +6052,8 @@ function townCell(lat, lon) {
 const cellKey = (cell) => `${cell[0].toFixed(2)},${cell[1].toFixed(2)}`;
 // The weather of the cells an answer of `vigie/card/towns` gives; a cell it could not read yet keeps what it had. An answer asked
 // with `now` also gives the summary's row of each cell, or none (a row it no longer holds is dropped at once); a cell drawn from its
-// row alone keeps no forecast here, so that another moment or its sheet asks for it.
+// row alone keeps no forecast here, so that another moment or its sheet asks for it. `readAt` is when the instance was read for it
+// (`age_s` of the integration, which serves a cell it kept at once and reads it again behind; without it, when it came).
 function keepTowns(key, towns, at, withNow = false) {
   for (const t of towns) {
     if (!t || !num(t.lat) || !num(t.lon)) continue;
@@ -6061,8 +6062,8 @@ function keepTowns(key, towns, at, withNow = false) {
       if (t.now && typeof t.now === 'object') townsNowKept.set(k, { at, row: t.now }); else townsNowKept.delete(k);
       if (!t.weather && t.now && typeof t.now === 'object') continue;
     }
-    if (t.weather && typeof t.weather === 'object') townsKept.set(k, { at, weather: t.weather });
-    else townsKept.set(k, { at: was?.weather ? was.at : at, weather: was?.weather || null }); // kept as it was, asked again when it says
+    if (t.weather && typeof t.weather === 'object') townsKept.set(k, { at, weather: t.weather, readAt: num(t.age_s) && t.age_s > 0 ? at - t.age_s * 1000 : at });
+    else townsKept.set(k, { at: was?.weather ? was.at : at, weather: was?.weather || null, readAt: was?.weather ? was.readAt : at }); // kept as it was, asked again when it says
   }
 }
 // A town of the background (OpenMapTiles' `place` layer): its name as the map writes it, in the card's language when the tiles
@@ -6137,11 +6138,12 @@ function townReadNow(row, nowS) {
   return { kind: atNight(wmoKind(val(row.weather_code)), row.is_day !== false), temp: row.temp_c, low: null, rain: val(row.rain_3h_mm),
     wind: strongWind(val(row.gust_kmh), val(row.wind_kmh)), deg: val(row.wind_deg) };
 }
-// What a town shows at a moment (vigie-web `TownLayer`): at "now", its forecast read in full while it is fresh, else the row of
-// the summary while it is not too old, else the forecast read before; at another moment, its forecast.
+// What a town shows at a moment (vigie-web `TownLayer`): at "now", its forecast read in full while it is fresh (read from the
+// instance less than `TOWN_FRESH_MS` ago, not merely received: a cell the integration kept is older), else the row of the summary
+// while it is not too old, else the forecast read before; at another moment, its forecast.
 function townAt(full, row, m, nowS, nowMs) {
   if (m.kind === 'now') {
-    if (full?.weather && nowMs - full.at <= TOWN_FRESH_MS) return townReadAt(full.weather, m, nowS);
+    if (full?.weather && nowMs - (full.readAt ?? full.at) <= TOWN_FRESH_MS) return townReadAt(full.weather, m, nowS);
     const r = townReadNow(row?.row, nowS);
     if (r) return r;
   }
@@ -7789,10 +7791,11 @@ class VigieCard extends HTMLElement {
     if (this._page === 'map') this._render();
   }
   // The forecast of a town whose sheet is opened (its hours and its day), when its pill was drawn from the summary alone or from a
-  // forecast no longer fresh: its cell asked in full, as at another moment.
+  // forecast no longer fresh: its cell asked in full, as at another moment, and again while the sheet is open and what the
+  // integration served is a forecast it kept (read again behind), not one read for it now.
   async _fetchTownSheet(t) {
-    const key = this._mapKey(), cell = townCell(t.lat, t.lon), e = townsKept.get(`${key}|${cellKey(cell)}`);
-    if (!this._hass || !this._config || this._townsOff || (e?.weather && Date.now() - e.at <= TOWN_FRESH_MS)) return;
+    const key = this._mapKey(), cell = townCell(t.lat, t.lon), fresh = (e) => !!e?.weather && Date.now() - (e.readAt ?? e.at) <= TOWN_FRESH_MS;
+    if (!this._hass || !this._config || this._townsOff || fresh(townsKept.get(`${key}|${cellKey(cell)}`))) return;
     const msg = { type: 'vigie/card/towns', at: [cell] };
     if (this._config.entry_id) msg.entry_id = this._config.entry_id;
     this._townSheetFailed = null;
@@ -7800,7 +7803,7 @@ class VigieCard extends HTMLElement {
     try { answer = await this._hass.callWS(msg); } catch (err) { answer = null; }
     if (answer && Array.isArray(answer.towns)) keepTowns(key, answer.towns, Date.now());
     if (!answer) this._townSheetFailed = t.id; // read, or not yet at the pace of the server: asked again when the integration says
-    else if (!townsKept.get(`${key}|${cellKey(cell)}`)?.weather) {
+    else if (!fresh(townsKept.get(`${key}|${cellKey(cell)}`))) {
       setTimeout(() => { if (this._mapSel?.kind === 'town' && this._mapSel.id === t.id) this._fetchTownSheet(t); }, 1000 * (num(answer.retry_s) ? clamp(answer.retry_s, 5, 60) : 30));
     }
     if (this._page === 'map') this._renderSoon();
