@@ -182,7 +182,7 @@ const TEXT = {
     mp_moment: 'Échéance', mp_now: 'Maintenant', mp_tomorrow: 'Demain {h}', mp_town_now: 'Maintenant · {t}', mp_today: 'Aujourd\u2019hui',
     mp_kind_beach: 'Plage', mp_kind_ski: 'Domaine skiable', mp_go_beach: 'Plage', mp_go_mountain: 'Montagne', mp_go_beach_about: 'Page Mer : {n}, à {km}&nbsp;km',
     mp_beach_loading: 'Lecture de la mer de cette plage\u2026', mp_ski_loading: 'Lecture des altitudes de ce domaine\u2026', mp_part_failed: 'Pas encore lu : nouvel essai dans une minute.',
-    mp_waves: 'Vagues', mp_uv_max: 'UV max {v}', mp_ski_top: 'Sommet', mp_ski_foot: 'Pied', mp_ski_snow: 'Neige : {top} en haut, {foot} en bas', mp_ski_snow_one: 'Neige : {v}',
+    mp_uv_max: 'UV max {v}', mp_ski_top: 'Sommet', mp_ski_foot: 'Pied', mp_ski_snow: 'Neige : {top} en haut, {foot} en bas', mp_ski_snow_one: 'Neige : {v}',
     mp_ski_no_alt: 'Ce domaine n\u2019a pas d\u2019altitude connue.',
     mp_dry: 'sec', mp_humidity: 'humidité {n}&nbsp;%', mp_rain_mm: 'pluie {v} mm',
     mp_point: 'Point choisi', mp_saved_place: 'Lieu gardé', mp_point_loading: 'Lecture de la météo de ce point\u2026', mp_town_loading: 'Lecture de la météo de cette ville\u2026', mp_town_failed: 'La météo de cette ville n\u2019a pas pu être lue.',
@@ -416,7 +416,7 @@ const TEXT = {
     mp_moment: 'Time', mp_now: 'Now', mp_tomorrow: 'Tomorrow {h}', mp_town_now: 'Now · {t}', mp_today: 'Today',
     mp_kind_beach: 'Beach', mp_kind_ski: 'Ski area', mp_go_beach: 'Beach', mp_go_mountain: 'Mountain', mp_go_beach_about: 'Sea page: {n}, {km}&nbsp;km away',
     mp_beach_loading: 'Reading the sea of this beach\u2026', mp_ski_loading: 'Reading the altitudes of this ski area\u2026', mp_part_failed: 'Not read yet: trying again in a minute.',
-    mp_waves: 'Waves', mp_uv_max: 'UV max {v}', mp_ski_top: 'Top', mp_ski_foot: 'Foot', mp_ski_snow: 'Snow: {top} at the top, {foot} at the foot', mp_ski_snow_one: 'Snow: {v}',
+    mp_uv_max: 'UV max {v}', mp_ski_top: 'Top', mp_ski_foot: 'Foot', mp_ski_snow: 'Snow: {top} at the top, {foot} at the foot', mp_ski_snow_one: 'Snow: {v}',
     mp_ski_no_alt: 'This ski area has no known altitude.',
     mp_dry: 'dry', mp_humidity: 'humidity {n}&nbsp;%', mp_rain_mm: 'rain {v} mm',
     mp_point: 'Point chosen', mp_saved_place: 'Kept place', mp_point_loading: 'Reading the weather of this point\u2026', mp_town_loading: 'Reading the weather of this town\u2026', mp_town_failed: 'The weather of this town could not be read.',
@@ -4263,7 +4263,7 @@ function seaParts(c, marine) {
   if (!marine) return parts;
   if (num(marine.wave_height_m)) parts.push(`${c.t('waves')} <b>${c.fmt(marine.wave_height_m, 1)}&nbsp;m</b>`);
   if (num(marine.wave_height_m) && num(marine.wave_period_s)) parts.push(`${c.fmt(marine.wave_period_s)}&nbsp;s`);
-  if (num(marine.sea_surface_temperature_c)) parts.push(`${c.t('water')} <b>${c.fmt(marine.sea_surface_temperature_c)}°</b>`);
+  if (num(marine.sea_surface_temperature_c)) parts.push(`${c.t('water')} ${c.fmt(marine.sea_surface_temperature_c)}°`);
   if (marine.sea_state_label && TEXT[c.lang][`sea_${marine.sea_state_label}`]) parts.push(c.t(`sea_${marine.sea_state_label}`));
   return parts;
 }
@@ -6808,7 +6808,7 @@ function townPlacesOf(answer) {
   const f = Array.isArray(answer?.fields) ? answer.fields : [], list = Array.isArray(answer?.places) ? answer.places : [];
   const [i, n, la, lo, k] = ['id', 'name', 'lat', 'lon', 'kind'].map((x) => f.indexOf(x));
   if ([i, n, la, lo, k].some((x) => x < 0)) return [];
-  return list.filter((p) => Array.isArray(p) && typeof p[i] === 'string' && typeof p[n] === 'string' && p[n] && num(p[la]) && num(p[lo]) && p[k] in TOWN_PLACES)
+  return list.filter((p) => Array.isArray(p) && typeof p[i] === 'string' && typeof p[n] === 'string' && p[n] && num(p[la]) && num(p[lo]) && Object.prototype.hasOwnProperty.call(TOWN_PLACES, p[k]))
     .map((p) => ({ id: p[i], name: p[n], lat: p[la], lon: p[lo], kind: p[k] }));
 }
 const PILL_H = 44, PILL_GAP = 4, PILL_POINT = 7; // a pill and its name under it, px; its town's point is 7 px above its bottom
@@ -8627,15 +8627,18 @@ class VigieCard extends HTMLElement {
   // the one asked or a kind more is wanted (a beach, from a village's zoom), and when the integration said (`retry_s`).
   _askTownPlaces(map, kinds) {
     if (this._townPlacesOff || this._askingTownPlaces || !this._hass || !this._config || typeof map.getBounds !== 'function') return;
-    const b = map.getBounds(), view = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()], had = this._townPlaces;
+    // The view within the world's edges (a map turned past the antimeridian, or near a pole), as the box asked is: else a box
+    // could never hold the view, and every answer would ask again.
+    const b = map.getBounds(), r4 = (v) => Math.round(v * 1e4) / 1e4, had = this._townPlaces;
+    const view = [r4(Math.max(-180, b.getWest())), r4(Math.max(-85, b.getSouth())), r4(Math.min(180, b.getEast())), r4(Math.min(85, b.getNorth()))];
+    if (!(view[0] < view[2] && view[1] < view[3])) return;
     if (had && Date.now() < had.retryAt) return;
     if (had && !had.retryAt && kinds.every((k) => had.kinds.includes(k)) && had.box[0] <= view[0] && had.box[1] <= view[1] && had.box[2] >= view[2] && had.box[3] >= view[3]) return;
-    const dx = (view[2] - view[0]) / 2, dy = (view[3] - view[1]) / 2, r4 = (v) => Math.round(v * 1e4) / 1e4;
+    const dx = (view[2] - view[0]) / 2, dy = (view[3] - view[1]) / 2;
     const box = [r4(Math.max(-180, view[0] - dx)), r4(Math.max(-85, view[1] - dy)), r4(Math.min(180, view[2] + dx)), r4(Math.min(85, view[3] + dy))];
-    if (!(box[0] < box[2] && box[1] < box[3])) return;
-    this._fetchTownPlaces(box, kinds);
+    this._fetchTownPlaces(box, kinds, view);
   }
-  async _fetchTownPlaces(box, kinds) {
+  async _fetchTownPlaces(box, kinds, view = null) {
     const msg = { type: 'vigie/card/town_places', bbox: box, kinds };
     if (this._config.entry_id) msg.entry_id = this._config.entry_id;
     this._askingTownPlaces = true;
@@ -8643,6 +8646,9 @@ class VigieCard extends HTMLElement {
     try { answer = await this._hass.callWS(msg); } catch (err) {
       if (['unknown_command', 'not_found'].includes(err?.code)) this._townPlacesOff = true; // an older integration, or no weather
     } finally { this._askingTownPlaces = false; }
+    // More places in the box than the integration gives at once (a large screen over a coast of many beaches: it gives the first
+    // ones): the view alone, which holds them all.
+    if (view && answer && Array.isArray(answer.places) && num(answer.count) && answer.count > answer.places.length) return this._fetchTownPlaces(view, kinds);
     const ok = answer && Array.isArray(answer.places), wait = ok ? (num(answer.retry_s) ? clamp(answer.retry_s, 5, 900) : 0) : 60;
     // A box whose places could not be read keeps those held, and is asked again when the integration said (a minute without an answer).
     this._townPlaces = { box, kinds, list: ok ? townPlacesOf(answer) : this._townPlaces?.list || [], retryAt: wait && !this._townPlacesOff ? Date.now() + 1000 * wait : 0 };
@@ -8656,13 +8662,18 @@ class VigieCard extends HTMLElement {
   async _fetchPlaceSheet(t) {
     const key = `${this._mapKey()}|${t.id}`, had = placeSheetsKept.get(key);
     if (!this._hass || !this._config || (had?.data && Date.now() - had.at < TOWN_FRESH_MS)) return;
+    const asking = (this._placeSheetsAsking ||= new Set()), timers = (this._placeSheetTimers ||= new Map());
+    if (asking.has(key)) return; // being read (its sheet closed and opened again meanwhile)
+    asking.add(key);
     const msg = t.kind === 'beach' ? { type: 'vigie/card/data_at', lat: t.lat, lon: t.lon } : { type: 'vigie/card/mountain', lat: t.lat, lon: t.lon, ski_area: t.id };
     if (this._config.entry_id) msg.entry_id = this._config.entry_id;
     let data = null;
-    try { data = await this._hass.callWS(msg); } catch (err) { data = null; }
+    try { data = await this._hass.callWS(msg); } catch (err) { data = null; } finally { asking.delete(key); }
     placeSheetsKept.set(key, data ? { at: Date.now(), data, failed: false } : { at: had?.at || 0, data: had?.data || null, failed: !had?.data });
-    clearTimeout(this._placeSheetTimer);
-    if (!data) this._placeSheetTimer = setTimeout(() => { if (this._page === 'map' && this._mapSel?.kind === 'town' && this._mapSel.id === t.id) this._fetchPlaceSheet(t); }, 60 * 1000);
+    // Asked again a minute later while its sheet is open: a timer for each place, which another sheet read meanwhile leaves alone.
+    clearTimeout(timers.get(key));
+    timers.delete(key);
+    if (!data) timers.set(key, setTimeout(() => { timers.delete(key); if (this._page === 'map' && this._mapSel?.kind === 'town' && this._mapSel.id === t.id) this._fetchPlaceSheet(t); }, 60 * 1000));
     if (this._page === 'map') this._renderSoon();
   }
   // What the sheet of a beach or a ski area shows besides the weather of its cell: what was read for it, the surf spot of its Sea

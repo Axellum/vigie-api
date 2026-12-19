@@ -43,7 +43,8 @@ PLACES = r"""
   // A map whose pixels are degrees: x = (lon + 2) * 400, y = (44 - lat) * 400, 400 x 500 px around Biarritz, moved by `i.moves`.
   let dx = 0, dy = 0, zoom = i.zoom;
   const project = ([lon, lat]) => ({ x: (lon + 2 + dx) * 400, y: (44 + dy - lat) * 400 });
-  const bounds = () => ({ getWest: () => -2 - dx, getSouth: () => 42.75 + dy, getEast: () => -1 - dx, getNorth: () => 44 + dy });
+  const bounds = () => (i.bounds ? { getWest: () => i.bounds[0], getSouth: () => i.bounds[1], getEast: () => i.bounds[2], getNorth: () => i.bounds[3] }
+    : { getWest: () => -2 - dx, getSouth: () => 42.75 + dy, getEast: () => -1 - dx, getNorth: () => 44 + dy });
   const features = i.features.map((f) => ({ properties: f.p, geometry: { type: 'Point', coordinates: [f.lon, f.lat] } }));
   const asked = [], sources = { pins: { data: null, setData(d) { this.data = d; } } }, images = {};
   const map = { getZoom: () => zoom, project, getBounds: bounds, getSource: (id) => sources[id], hasImage: (id) => id in images, addImage: (id) => { images[id] = 1; },
@@ -60,7 +61,9 @@ PLACES = r"""
       asked.push(m);
       if (m.type === 'vigie/card/town_places') {
         if (i.old) throw { code: 'unknown_command' };
-        return { language: 'fr', fields: i.fields, places: i.places.filter((p) => m.kinds.includes(p[4])), count: 0, retry_s: null };
+        if (i.fail || asked.filter((a) => a.type === m.type).length > 20) throw { code: 'timeout' }; // and a loop stopped
+        const [w, s, e, n] = m.bbox, found = i.places.filter((p) => m.kinds.includes(p[4]) && p[2] >= s && p[2] <= n && p[3] >= w && p[3] <= e);
+        return { language: 'fr', fields: i.fields, places: found.slice(0, i.limit || 1000), count: found.length, retry_s: i.retry ?? null };
       }
       return { language: 'fr', retry_s: 900, paused: false,
         towns: m.at.map(([lat, lon]) => ({ lat, lon, weather: i.weather[`${lat.toFixed(2)},${lon.toFixed(2)}`] || i.any })) };
@@ -73,7 +76,9 @@ PLACES = r"""
   card._mapTowns(); await settle(); await settle();
   out.push(shot());
   for (const [mx, my, z] of i.moves || []) { dx = mx; dy = my; zoom = z; card._mapTowns(); await settle(); await settle(); out.push(shot()); }
-  return { out, off: !!card._townPlacesOff };
+  clearTimeout(card._townPlacesTimer);
+  const held = card._townPlaces;
+  return { out, off: !!card._townPlacesOff, held: held && { box: held.box, n: held.list.length, retryIn: held.retryAt ? Math.round((held.retryAt - Date.now()) / 1000) : 0 } };
 """
 
 
@@ -123,6 +128,35 @@ def test_an_older_integration_keeps_its_towns_and_is_not_asked_again() -> None:
     first, far = got["out"]
     assert got["off"] and first["ids"] == ["Baiona@43.520,-1.475", "Ciboure@43.380,-1.670"]
     assert len([a for a in far["asked"] if "bbox" in a]) == 1
+
+
+def test_a_view_past_the_antimeridian_is_asked_once_within_the_worlds_edges() -> None:
+    got = run(PLACES, places(zoom=10, bounds=[-170, 42.75, 185, 44], moves=[(0, 0, 10), (0, 0, 10)]))
+    # the view as the box is, within -180 and 180: held by the box asked, so the answer does not ask again (it did, forever)
+    assert [a for a in got["out"][-1]["asked"] if "bbox" in a] == [{"bbox": [-180, 42.125, 180, 44.625], "kinds": ["ski_area", "beach"]}]
+    assert got["held"]["retryIn"] == 0
+
+
+FAR_SKI = ["ski-loin-7a8b", "Loin", 43.5, -0.7, "ski_area"]  # in the box asked (twice the view), out of the view
+
+
+def test_more_places_than_given_at_once_are_asked_again_for_the_view_alone() -> None:
+    got = run(PLACES, places(zoom=10, places=[IRATY, CORSAIRES, HENDAYE, FAR_SKI], limit=3, moves=[(0.2, 0.1, 10)]))
+    first, moved = got["out"]
+    # four places in the box, three given: the view alone, which holds the three of it
+    assert [a["bbox"] for a in first["asked"] if "bbox" in a] == [[-2.5, 42.125, -0.5, 44.625], [-2, 42.75, -1, 44]]
+    assert HENDAYE[0] in first["ids"] and IRATY[0] in first["ids"]
+    # the box held is the view: a view moved out of it is asked again (four places in its box again, then its view: Iraty is east of it)
+    assert len([a for a in moved["asked"] if "bbox" in a]) == 4 and got["held"] == {"box": [-2.2, 42.85, -1.2, 44.1], "n": 2, "retryIn": 0}
+
+
+def test_places_that_could_not_be_read_are_asked_again_a_minute_later_or_when_the_integration_says() -> None:
+    got = run(PLACES, places(zoom=10, fail=True, moves=[(1.5, 0, 10)]))
+    # no answer: the towns drawn alone, nothing asked again before a minute, even for a view out of the box
+    assert [t for t in got["out"][0]["ids"] if t.startswith(("beach-", "ski-"))] == []
+    assert len([a for a in got["out"][-1]["asked"] if "bbox" in a]) == 1 and 59 <= got["held"]["retryIn"] <= 60
+    said = run(PLACES, places(zoom=10, retry=30, moves=[(1.5, 0, 10)]))
+    assert len([a for a in said["out"][-1]["asked"] if "bbox" in a]) == 1 and 29 <= said["held"]["retryIn"] <= 30
 
 
 def hm(ts: int, offset: int) -> str:
@@ -204,6 +238,7 @@ SHEET = r"""
     card._page = 'map';
     card._dropTemps();
   }
+  for (const h of (card._placeSheetTimers || new Map()).values()) clearTimeout(h);
   return { more, kept: { extra: !!kept.extra, failed: kept.extraFailed }, asked, mountain, after: { temp: card._tempStation, station: card._station } };
 """
 
@@ -215,8 +250,12 @@ def test_the_sheet_of_a_beach_finds_its_surf_spot_and_its_bathing_site_and_reads
                {"id": "b-port", "type": "port", "name": "Port", "quality": "excellent", "lat": 43.4832, "lon": -1.5586}]
     t = {"id": "beach-grande-plage-0a1b", "name": "Grande Plage", "lat": 43.4832, "lon": -1.5586, "kind": "beach"}
     got = run(SHEET, {"town": t, "pages": ["home", "sea", "map"], "spots": spots, "bathing": bathing, "answer": SEA})
-    assert got["more"]["spot"]["id"] == "near" and 1.4 < got["more"]["spot"]["km"] < 1.5  # 5.2 km for the other: too far
+    assert got["more"]["spot"]["id"] == "near" and 1.4 < got["more"]["spot"]["km"] < 1.5
+    alone = run(SHEET, {"town": t, "pages": ["sea", "map"], "spots": spots[:1], "bathing": [], "answer": SEA})
+    assert alone["more"]["spot"] is None  # the other alone, 5.2 km away: too far for the Beach button
     assert got["more"]["bathing"]["id"] == "b-near" and got["more"]["extra"] is None
+    far = [{"id": "b-far", "type": "bathing", "name": "Loin", "quality": "excellent", "lat": 43.4724, "lon": -1.5586}]  # 1.2 km
+    assert run(SHEET, {"town": t, "pages": ["map"], "spots": [], "bathing": far, "answer": SEA})["more"]["bathing"] is None
     assert got["asked"] == [{"type": "vigie/card/data_at", "lat": 43.4832, "lon": -1.5586, "entry_id": "e1"}]
     assert got["kept"] == {"extra": True, "failed": False}
     # a card without the Sea page has no spot for its beaches
@@ -240,3 +279,31 @@ def test_a_ski_area_opens_the_mountain_page_on_itself_until_another_page_is_chos
     got = run(SHEET, {"town": t, "pages": ["mountain", "map"], "stations": [st, own], "spots": [], "bathing": [], "answer": MOUNTAIN})
     assert got["mountain"] == {"page": "mountain", "station": 1, "stations": ["Chez moi", t["id"]]}
     assert run(SHEET, {"town": t, "pages": ["map"], "spots": [], "bathing": [], "answer": MOUNTAIN})["more"]["mountain"] is False
+
+
+SHEETS = r"""
+  // Two sheets opened one after the other: the first read slowly and well, the second not read.
+  const card = Object.create(VigieCard.prototype);
+  const asked = [];
+  let release = null;
+  Object.assign(card, { _lang: 'fr', _page: 'map', _config: { type: 'custom:vigie-card', entry_id: 'e1', _pages: ['map'] }, _mapData: { spots: [] },
+    _places: { list: [] }, _renderSoon() {}, _render() {},
+    _hass: { callWS: (m) => { asked.push(m.lat); return m.lat === i.a.lat ? new Promise((r) => { release = () => r(i.answer); }) : Promise.reject({ code: 'timeout' }); } } });
+  const a = card._fetchPlaceSheet({ ...i.a });
+  card._fetchPlaceSheet({ ...i.a }); // its sheet closed and opened again while it is read: not asked twice
+  card._mapSel = { kind: 'town', id: i.b.id, town: i.b };
+  await card._fetchPlaceSheet({ ...i.b });
+  release();
+  await a;
+  const armed = [...card._placeSheetTimers.keys()];
+  for (const h of card._placeSheetTimers.values()) clearTimeout(h);
+  return { asked, armed };
+"""
+
+
+def test_a_sheet_read_late_leaves_the_retry_of_another_alone_and_a_place_is_read_once_at_a_time() -> None:
+    a = {"id": "beach-a-0001", "name": "A", "lat": 43.48, "lon": -1.56, "kind": "beach"}
+    b = {"id": "beach-b-0002", "name": "B", "lat": 43.39, "lon": -1.66, "kind": "beach"}
+    got = run(SHEETS, {"a": a, "b": b, "answer": SEA})
+    assert got["asked"] == [43.48, 43.39]
+    assert [k.split("|")[-1] for k in got["armed"]] == [b["id"]]  # B's retry, still armed after A came
