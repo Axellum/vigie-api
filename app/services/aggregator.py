@@ -948,6 +948,9 @@ class AggregatorService:
             firms = FIRMSCollector(firms_settings.key, firms_settings.sources, firms_settings.refresh_s, firms_settings.window_hours)
         self.firms = firms
         self.fires = FireService(self.firms, None if self.firms is not None else firms_settings.off_reason)
+        # The collectors built outside the aggregator and given to it with ``attach`` (the fresh snow of the ski areas, the
+        # pre-alert pilot's ECMWF reader): listed by ``get_all_collectors`` like the others.
+        self._attached: list[Any] = []
         share_budgets(self.get_all_collectors())  # the four Open-Meteo APIs share one quota
 
         self.storage = storage or SQLiteWALStorage(db_path=db_path)
@@ -1258,7 +1261,18 @@ class AggregatorService:
         collectors.append(self.hubeau_piezometry)
         if self.towns_weather.collector is not None:
             collectors.append(self.towns_weather.collector)
+        collectors.extend(self._attached)
         return [c for c in collectors if c not in off]
+
+    def attach(self, collector: Optional[Any]) -> None:
+        """List a collector built outside the aggregator with the others, so that ``GET /v1/health``, ``GET /v1/providers``, the
+        metrics and the hourly history of the sources (ADR 0069) count it too. ``None`` (a source this instance does not run) is
+        ignored; a collector of a provider already attached takes its place (one entry a provider)."""
+        if collector is None:
+            return
+        provider_id = getattr(collector, "provider_id", None)
+        self._attached = [c for c in self._attached if c is not collector and getattr(c, "provider_id", None) != provider_id]
+        self._attached.append(collector)
 
     async def aclose(self) -> None:
         """Close the HTTP clients the collectors keep (when the server stops); one that fails to close does not stop the others."""

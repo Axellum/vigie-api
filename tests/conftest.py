@@ -89,6 +89,13 @@ def _no_network(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(httpx.AsyncClient, "send", _guard)
 
 
+@pytest.fixture(autouse=True)
+def _attached_collectors_restored(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A test whose application starts (``with TestClient(app)``) attaches the fresh snow of the ski areas it installed to the
+    aggregator of the application (``AggregatorService.attach``): the next test finds the list as it was before."""
+    monkeypatch.setattr(aggregator, "_attached", list(aggregator._attached))
+
+
 @pytest.fixture()
 def sim_clock(monkeypatch: pytest.MonkeyPatch) -> SimClock:
     """A simulated clock installed as the time source of the collectors (cache lifetimes, HTTP dates)."""

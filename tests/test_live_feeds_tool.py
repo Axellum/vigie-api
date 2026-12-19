@@ -406,12 +406,13 @@ def test_there_is_a_check_for_each_collector() -> None:
     from app.main import aggregator
 
     # NASA FIRMS has a check although the application of the tests has no collector for it (it is turned off there): the check says "skipped" then.
-    # ECMWF open data is the pre-alert pilot (ADR 0011), not a collector of the aggregator: it has its check too.
+    # ECMWF open data is the pre-alert pilot (ADR 0011), off in the application of the tests: it has its check too.
+    # The fresh snow of the ski areas reads only instances of our own (the gateway, a self-hosted Open-Meteo): no check from outside.
     # CANDHIS needs a key: the application of the tests has none, so no collector (the check says "skipped" without a key).
     # So do KNMI's warnings, and KNMI's stations (ADR 0065).
     # So does Météo-France's AROME lightning (ADR 0055).
     # Smartraveller is off unless VIGIE_ENABLE_SMARTRAVELLER turns it on: its check stays, to see when it answers again.
-    assert set(tool.CHECKS) == {c.provider_id for c in aggregator.get_all_collectors()} | {
+    assert set(tool.CHECKS) == {c.provider_id for c in aggregator.get_all_collectors()} - {"ski_snowfall"} | {
         "nasa_firms",
         "ecmwf_opendata",
         "candhis_tr",
