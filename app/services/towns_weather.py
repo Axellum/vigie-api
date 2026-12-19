@@ -78,6 +78,7 @@ import httpx
 from app import clock
 from app.attribution import credit_text
 from app.collectors.base import BaseCollector, Collected
+from app.collectors.budget import QUOTAS, budget_fraction_from_env
 from app.collectors.grid import coord_str, snap_to_grid
 from app.collectors.meteofrance_weather import MODELS as METEOFRANCE_MODELS
 from app.collectors.meteofrance_weather import in_france_box
@@ -212,11 +213,33 @@ def load_towns(path: Path = TOWNS_PATH) -> tuple[Town, ...]:
 
 
 def _kind_agrees(town: Town) -> bool:
-    """A town has no ``place_id``; a beach or a ski area has its catalogue's identifier, which is also its row's ``id``."""
+    """A town has no ``place_id`` and no identifier of a catalogue; a beach or a ski area has its catalogue's identifier, a prefix and
+    something after it, which is also its row's ``id``."""
+    if not isinstance(town.id, str):
+        return False
     if town.kind == KIND_TOWN:
-        return town.place_id is None
+        return town.place_id is None and not town.id.startswith(tuple(PLACE_ID_PREFIXES.values()))
     prefix = PLACE_ID_PREFIXES.get(town.kind)
-    return prefix is not None and isinstance(town.place_id, str) and town.place_id.startswith(prefix) and town.place_id == town.id
+    return (
+        prefix is not None
+        and isinstance(town.place_id, str)
+        and town.place_id.startswith(prefix)
+        and len(town.place_id) > len(prefix)
+        and town.place_id == town.id
+    )
+
+
+def requests_a_read(nodes: Mapping[str, Sequence[tuple[float, float]]]) -> int:
+    """The requests one read of these nodes takes, each instance its own batches of ``BATCH_SIZE`` (``TownsWeatherCollector``)."""
+    return sum(math.ceil(len(points) / BATCH_SIZE) for points in nodes.values())
+
+
+def requests_allowed_a_read(fraction: float) -> int:
+    """How many requests one read may take: the ceiling of ``towns_weather`` an hour (``app/collectors/budget.py``), held to
+    ``fraction`` of it, shared by the reads of an hour and one more, which a restart or a read made up after a stale answer adds
+    (ADR 0090, ADR 0095). 170 an hour held to 90 %: 153, three reads of 51."""
+    calls = next(limit.calls for limit in QUOTAS["towns_weather"].limits if limit.window_s == 3600)
+    return int(calls * fraction // (3600 / REFRESH_S + 1))
 
 
 def self_hosted_forecast_url(env: Optional[Mapping[str, str]] = None) -> Optional[str]:
@@ -453,6 +476,20 @@ class TownsWeatherService:
             self.node_of[town.id] for town in self.towns if self.source_of[town.id] is not None
         )
         self.configured = any(nodes.values())
+        # One read must fit the ceiling of ``towns_weather`` (ADR 0095). ``tools/build_towns.py`` checks it on the grid of 0.05 degree,
+        # but the grid is the deployment's (``VIGIE_GRID_FORECAST_DEG``): a finer one gives more nodes (58 requests a read at 0.025,
+        # for 51). Said at start and in ``GET /v1/health``; the list is still read, and the batches past the ceiling are refused in the
+        # worst hour, their places keeping their reading of before (ADR 0093).
+        self.requests_a_read = requests_a_read(nodes)
+        self.requests_allowed = requests_allowed_a_read(budget_fraction_from_env())
+        if self.configured and self.requests_a_read > self.requests_allowed:
+            log.warning(
+                "one read of the towns takes %d requests on the grid of %s degree, more than the %d the ceiling of towns_weather lets"
+                " it take (app/collectors/budget.py): the last batches of a third read in an hour will be refused",
+                self.requests_a_read,
+                grid_deg,
+                self.requests_allowed,
+            )
         self.collector: Optional[TownsWeatherCollector] = (
             TownsWeatherCollector(nodes, gateway_url, open_meteo_url, http_client=http_client) if self.configured else None
         )
@@ -693,6 +730,8 @@ class TownsWeatherService:
             "last_refresh_utc": self.last_refresh_utc,
             "last_refresh_s": self.last_refresh_s,
             "last_error": self.last_error,
+            "requests_a_read": self.requests_a_read,
+            "requests_allowed": self.requests_allowed,
         }
 
 

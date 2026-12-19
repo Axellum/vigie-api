@@ -436,6 +436,19 @@ def test_the_territory_of_a_place_is_read_from_the_insee_codes_of_the_authoritie
     assert tool.territory_of([]) is None  # no French authority: abroad
 
 
+@pytest.mark.parametrize("code", [None, "", "None", 6, "Z1", "06DXY"])
+def test_an_authority_of_the_ign_without_a_readable_insee_code_is_refused_not_taken_as_france(code: Any, tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="readable INSEE code"):
+        tool.territory_of([code])
+    with pytest.raises(ValueError, match="readable INSEE code"):
+        tool.territory_of(["74D", code])
+    cached = tmp_path / "ign-authorities" / "45.0000,6.0000.json"
+    cached.parent.mkdir(parents=True)
+    cached.write_text(json.dumps({"numberMatched": 1, "features": [{"properties": {"code_insee": code}}]}), encoding="utf-8")
+    with pytest.raises(ValueError, match="readable INSEE code"):  # the answer as the WFS gave it, read from the cache
+        tool.territory_of(tool.ign_authorities(45.0, 6.0, tmp_path, offline=True))
+
+
 def test_the_ign_is_asked_once_a_place_whether_a_french_authority_meets_the_square_around_it(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     sent: list[tuple[str, Optional[dict[str, str]]]] = []
 

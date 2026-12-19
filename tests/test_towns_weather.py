@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import copy
 import json
+import logging
 from pathlib import Path
 from typing import Any, Optional
 from urllib.parse import urlsplit
@@ -556,6 +557,8 @@ def test_a_list_written_before_the_kinds_is_read_as_towns(tmp_path: Path) -> Non
         ("ski-x", "beach", "ski-x"),  # the identifier of a ski area for a beach
         ("ski-x", "ski_area", ""),
         ("beach-x", "beach", "beach-y"),  # not the row's own identifier
+        ("beach-", "beach", "beach-"),  # the prefix alone, no beach after it
+        ("ski-abc", "town", None),  # a town under the identifier of a ski area
     ],
 )
 def test_a_row_whose_kind_and_place_id_disagree_is_refused(tmp_path: Path, row_id: str, kind: str, place_id: Any) -> None:
@@ -569,6 +572,30 @@ def test_a_row_whose_kind_and_place_id_disagree_is_refused(tmp_path: Path, row_i
     rows[1] = ["beach-x", "Somewhere", None, "FR", 45.0, 5.0, None, "beach", "beach-x"]  # the same row, right: read
     path.write_bytes(gzip.compress(json.dumps({"fields": list(tw.LIST_FIELDS), "towns": rows}).encode()))
     assert [t.kind for t in tw.load_towns(path)] == ["town", "beach"]
+
+
+def test_the_service_says_when_one_read_of_its_grid_takes_more_requests_than_the_ceiling_lets_it(
+    caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The list fits the ceiling on the grid of 0.05 degree (``tools/build_towns.py`` checks it), but the grid is the deployment's
+    (``VIGIE_GRID_FORECAST_DEG``): on a finer one the same list makes more nodes, which the service says at start and in its health."""
+    monkeypatch.delenv("VIGIE_BUDGET_FRACTION", raising=False)
+    towns = tw.load_towns()
+    over = "the ceiling of towns_weather"
+    with caplog.at_level(logging.WARNING):
+        shipped = tw.TownsWeatherService(towns, 0.05, "http://gateway.test", "http://open-meteo.test")
+    assert (shipped.requests_a_read, shipped.requests_allowed) == (50, 51)  # 26 + 24, of 170 an hour held to 90 % over three reads
+    assert not [record for record in caplog.records if over in record.getMessage()]
+    status = shipped.status()
+    assert (status["requests_a_read"], status["requests_allowed"]) == (50, 51)
+    with caplog.at_level(logging.WARNING):
+        finer = tw.TownsWeatherService(towns, 0.025, "http://gateway.test", "http://open-meteo.test")
+    assert finer.requests_a_read == 58 and finer.requests_allowed == 51
+    warned = [record.getMessage() for record in caplog.records if over in record.getMessage()]
+    assert len(warned) == 1 and "58 requests" in warned[0] and "the 51 " in warned[0]
+    monkeypatch.setenv("VIGIE_BUDGET_FRACTION", "0.5")
+    assert tw.TownsWeatherService(towns, 0.05, "http://gateway.test", "http://open-meteo.test").requests_allowed == 28  # 85 // 3
+    assert tw.requests_a_read({"a": [(0.0, 0.0)] * 100, "b": [(0.0, 0.0)] * 101, "c": []}) == 3
 
 
 @pytest.mark.parametrize(
