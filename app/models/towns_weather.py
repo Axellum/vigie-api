@@ -24,8 +24,8 @@ class TownsWeatherResponse(BaseModel):
     )
     oldest_time_utc: Optional[int] = Field(
         description="The oldest `time_utc` of the rows (Unix seconds), the time of the town that has gone longest without a new reading; "
-        "null when no town has a reading. A time, not an age: it only moves when a read changes a reading, so the answer and its entity "
-        "tag do not change with the clock. The age is the time now minus this"
+        "null when no town has a reading (a reading too old to be served counts as none, ADR 0093). A time, not an age: it only moves "
+        "when a read changes a reading, so the answer and its entity tag do not change with the clock. The age is the time now minus this"
     )
     count: int = Field(description="The number of towns (rows)")
     read_count: int = Field(
