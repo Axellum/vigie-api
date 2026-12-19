@@ -26,12 +26,17 @@ hourly amounts the maps add up for a pill, ``RAIN_WINDOW_HOURS``). A value the s
 three hours of which one is missing, not a number or negative: no zero stands for an hour nobody gave. A town no reading reached has only ``null`` weather.
 At the end of the row, ``grid_lat`` and ``grid_lon`` are the node of the grid the town is read at, the very two numbers asked of the
 instance (``GRID_FIELDS``): two towns of one node have the same, and a town no instance of ours reads has ``null``.
-When a batch fails, its towns keep their previous reading, with its own ``time_utc``, however old it gets (nothing bounds it while the
-batch fails); and a reading whose ``time_utc`` is earlier than the one held for its node (an instance that went back to an older
-run) does not replace it (``newer_reading``, ADR 0091): no town is ever older than in the answer before.
+When a batch fails, its towns keep their previous reading, with its own ``time_utc``, through one missed read, not two: a reading more
+than ``STALE_S`` older than the end of the read that made the answer (``generated_utc``) is served as a town no reading reached, its
+weather ``null`` (``_served``, ADR 0093). Read at 7 and 47 past, a town that missed one read is 49 minutes old at most when the next
+read lands, one that missed two is 64 or 69: the same margins as ``stale`` below. The age is taken at the read, not with the clock, so
+the answer and its tag change only with a read or ``stale``. The reading stays held (in memory and on disk) until a newer one comes.
+A reading whose ``time_utc`` is earlier than the one held for its node (an instance that went back to an older run) does not replace
+it (``newer_reading``, ADR 0091): no town is ever older than in the answer before.
 The answer says ``stale`` when its **newest** reading is older than ``STALE_S``, so one batch that keeps failing does not make it
-stale while the others are read: a client that needs the age of a town reads that row's own ``time_utc``, and ``oldest_time_utc``
-(the oldest ``time_utc`` of the rows) says how far behind the worst row is.
+stale while the others are read: its towns lose their weather at the second missed read instead. While the answer is not ``stale``,
+no row is two hours old (``STALE_S`` before a read that is itself less than ``STALE_S`` old); a client that needs the age of a town
+reads that row's own ``time_utc``, and ``oldest_time_utc`` (the oldest ``time_utc`` of the rows) says how far behind the worst row is.
 
 **What is counted.** Three numbers that look alike count three different things. ``count`` is the number of rows (every town of the
 list, always). ``read_count`` is the number of **rows** that have a reading: two towns of one node share one reading and both count.
@@ -46,8 +51,10 @@ the answer being served as it is meanwhile, when the answer is older than ``REFR
 than ``STALE_S`` (an hour) with it (``scheduled``, ADR 0091): the scheduler's reads, 20 or 40 minutes apart, never leave it that old, so
 with the scheduler on a request reads only an answer nobody asked for within a day, one read back after a restart, or one whose reads
 failed, never a third time in the hour. The last readings are written to ``<VIGIE_MAP_IMAGES_DIR>/towns-weather.json`` and read back at
-the start, those of the last day (``WANTED_S``) only, so that a restart serves them at once; the first read after a restart waits for a
-visitor's request (the scheduler does not know who asked before it), at once for an answer an hour old, else at the next of 7 and 47 past.
+the start, those of the last day (``WANTED_S``) only, so that a restart serves them at once. When a visitor last asked is written with
+them and read back too when it is less than ``WANTED_S`` ago (ADR 0093): after a restart the scheduler reads at the next of 7 and 47
+past without waiting for a visitor, and still reads nothing for a list nobody asked for within a day. It is written at each read, so a
+restart forgets at most the visitors since the last read (40 minutes): the list stops being read that much earlier, never later.
 """
 
 from __future__ import annotations
@@ -428,6 +435,7 @@ class TownsWeatherService:
         # Set by the scheduler's loop while it runs (``_towns_loop``): it reads the list at ``READ_MINUTES``, so a visitor's request
         # reads it only once the answer is ``STALE_S`` old, not ``REFRESH_S`` (``needs_refresh``).
         self.scheduled = False
+        # When a visitor last asked (``answer``); written with the readings and read back after a restart (``restore``, ADR 0093).
         self.last_asked_utc: Optional[float] = None
         self.last_refresh_utc: Optional[int] = None
         self.last_refresh_s: Optional[float] = None
@@ -485,7 +493,8 @@ class TownsWeatherService:
         return now_unix - self._generated_utc >= (STALE_S if self.scheduled else REFRESH_S)
 
     def wanted(self, now_unix: float) -> bool:
-        """Whether a visitor asked for the answer within the last day (the scheduler reads only then)."""
+        """Whether a visitor asked for the answer within the last day (the scheduler reads only then), before a restart included: who
+        asked is read back from disk (``restore``, ADR 0093)."""
         return self.last_asked_utc is not None and now_unix - self.last_asked_utc < WANTED_S
 
     def _start_refresh(self) -> None:
@@ -525,6 +534,14 @@ class TownsWeatherService:
         newest = max(reading.time_utc for reading in self._readings.values())
         return now_unix - newest > STALE_S
 
+    def _served(self, reading: Optional[Reading]) -> Optional[Reading]:
+        """``reading`` as the answer serves it: ``None`` (the town's weather ``null``, as for a town no reading reached) when it is more
+        than ``STALE_S`` older than the end of the read that made the answer, its batch having missed two reads in a row (ADR 0093).
+        Taken at the read (``generated_utc``), not with the clock: the answer changes only with a read or ``stale``."""
+        if reading is None or self._generated_utc is None or self._generated_utc - reading.time_utc <= STALE_S:
+            return reading
+        return None
+
     def _serialize(self, stale: bool) -> bytes:
         if not self.configured:
             status = "not_configured"
@@ -538,7 +555,7 @@ class TownsWeatherService:
         sources_used: set[str] = set()
         for town in self.towns:
             source = self.source_of[town.id]
-            reading = self._readings.get((source, self.node_of[town.id])) if source is not None else None
+            reading = self._served(self._readings.get((source, self.node_of[town.id]))) if source is not None else None
             row: list[Any] = [town.id, town.name, town.name_fr, town.country, town.lat, town.lon, town.population]
             if reading is None:
                 row.extend([None] * len(WEATHER_FIELDS))
@@ -590,6 +607,9 @@ class TownsWeatherService:
             return
         payload = {
             "generated_utc": self._generated_utc,
+            # Who asked, so that a restart reads the list at its minutes without waiting for a visitor (ADR 0093). Written at each read:
+            # a restart forgets at most the visitors since the last one, never makes the list wanted for longer.
+            "last_asked_utc": self.last_asked_utc,
             "readings": [[source, node[0], node[1], asdict(reading)] for (source, node), reading in self._readings.items()],
         }
         try:
@@ -598,7 +618,8 @@ class TownsWeatherService:
             log.warning("the weather of the towns could not be written to %s: %s", self.store_path, exc)
 
     async def restore(self) -> int:
-        """Read back the readings written before a restart (those older than ``WANTED_S`` are left); how many were read back."""
+        """Read back the readings written before a restart (those older than ``WANTED_S`` are left) and when a visitor last asked (when
+        it is less than ``WANTED_S`` ago, ADR 0093); how many readings were read back."""
         if self.store_path is None or not self.configured:
             return 0
         try:
@@ -608,6 +629,9 @@ class TownsWeatherService:
                 log.warning("the weather of the towns could not be read back from %s: %s", self.store_path, exc)
             return 0
         now = clock.wall()
+        asked = _asked_back(payload.get("last_asked_utc") if isinstance(payload, dict) else None, now)
+        if asked is not None:
+            self.last_asked_utc = asked if self.last_asked_utc is None else max(self.last_asked_utc, asked)
         count = 0
         try:
             for source, lat, lon, fields in payload.get("readings", []):
@@ -638,6 +662,16 @@ class TownsWeatherService:
             "last_refresh_s": self.last_refresh_s,
             "last_error": self.last_error,
         }
+
+
+def _asked_back(value: Any, now_unix: float) -> Optional[float]:
+    """When a visitor last asked, as the file kept it: ``None`` when it is missing (a file of an earlier version), not a finite number,
+    or ``WANTED_S`` ago or more (nobody asked within a day: nothing is read, as before the restart). A time to come (a clock set back)
+    is taken as now, so that it never makes the list wanted for more than a day."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        return None
+    asked = min(float(value), now_unix)
+    return asked if now_unix - asked < WANTED_S else None
 
 
 def _write_json(path: Path, payload: Any) -> None:

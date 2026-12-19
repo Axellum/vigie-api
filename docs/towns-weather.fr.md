@@ -62,10 +62,10 @@ Avec un `If-None-Match` qui désigne l'étiquette courante (ou `*`), la réponse
 | --- | --- |
 | `status` | `ok` une fois lue. `pending` avant la première lecture, après un démarrage sans rien sur le disque : les villes sont listées, leur météo est `null`, et une lecture a commencé. `not_configured` : l'instance n'a ni la passerelle (`VIGIE_METEO_GATEWAY_URL`) ni un Open-Meteo auto-hébergé (`VIGIE_OPEN_METEO_FORECAST_URL` qui n'est pas `open-meteo.com`) ; les villes sont listées avec une météo `null` |
 | `generated_utc`, `generated_at` | Quand la dernière lecture s'est terminée (secondes Unix, ISO 8601 UTC) ; `null` avant la première |
-| `stale` | `true` quand la lecture **la plus récente** de la réponse a plus de 60 minutes (les instances n'ont pas répondu : une lecture a été manquée ; entre deux lectures elle a au plus environ 49 minutes). Elle ne dit rien d'un lot qui échoue en continu pendant que les autres sont lus : ses villes gardent une vieille lecture et `stale` reste `false`. **Un client qui a besoin de l'âge d'une ville lit le `time_utc` de sa ligne** (colonne 8), pas `stale` |
-| `oldest_time_utc` | Le plus ancien `time_utc` des lignes (secondes Unix) : l'heure de la ville qui attend sa nouvelle lecture depuis le plus longtemps ; `null` quand aucune ville n'a de lecture. Une heure, pas un âge, donc la réponse et son étiquette ne changent pas avec l'horloge : l'âge est l'heure actuelle moins celle-ci. Un client qui veut « rien ici n'a plus de N minutes » la compare à l'horloge ; celui qui veut l'âge d'une ville lit le `time_utc` de sa ligne |
+| `stale` | `true` quand la lecture **la plus récente** de la réponse a plus de 60 minutes (les instances n'ont pas répondu : une lecture a été manquée ; entre deux lectures elle a au plus environ 49 minutes). Elle ne dit rien d'un lot qui échoue en continu pendant que les autres sont lus : `stale` reste `false`, et ses villes gardent leur lecture pendant une lecture manquée et sont servies sans météo dès la deuxième (plus bas, [ADR 0093](decisions/0093-towns-wanted-after-a-restart-and-a-failing-batch-bounded.md) (en anglais)). **Un client qui a besoin de l'âge d'une ville lit le `time_utc` de sa ligne** (colonne 8), pas `stale` |
+| `oldest_time_utc` | Le plus ancien `time_utc` des lignes (secondes Unix) : l'heure de la ville qui attend sa nouvelle lecture depuis le plus longtemps ; `null` quand aucune ville n'a de lecture (une lecture trop vieille pour être servie, plus bas, compte pour aucune). Une heure, pas un âge, donc la réponse et son étiquette ne changent pas avec l'horloge : l'âge est l'heure actuelle moins celle-ci. Un client qui veut « rien ici n'a plus de N minutes » la compare à l'horloge ; celui qui veut l'âge d'une ville lit le `time_utc` de sa ligne |
 | `count` | Le nombre de lignes (toutes les villes de la liste, toujours ; `towns_weather.towns` de `GET /v1/health`) |
-| `read_count` | Le nombre de **lignes** qui ont une lecture. Deux villes d'un même nœud de la grille se partagent une lecture et comptent toutes les deux (2 165 le 18/12/2026). Ce n'est pas le nombre de lectures : `towns_weather.read` de `GET /v1/health` compte les lectures gardées, une par nœud et par source (1 933 ce jour-là) |
+| `read_count` | Le nombre de **lignes** qui ont une lecture. Deux villes d'un même nœud de la grille se partagent une lecture et comptent toutes les deux (2 165 le 18/12/2026). Ce n'est pas le nombre de lectures : `towns_weather.read` de `GET /v1/health` compte les lectures gardées, une par nœud et par source (1 933 ce jour-là) ; une lecture trop vieille pour être servie (plus bas) y compte encore, pas dans `read_count` |
 | `grid_deg` | Le pas de la grille météo : une ville est lue au nœud où elle tombe, et deux villes d'un même nœud partagent une seule lecture |
 | `fields` | Les colonnes de chaque ligne de `towns`, dans cet ordre (plus bas) |
 | `units` | L'unité de chaque colonne qui en a une |
@@ -85,7 +85,7 @@ Avec un `If-None-Match` qui désigne l'étiquette courante (ou `*`), la réponse
 | 4 | `lat` | nombre | La position de la ville (la mairie pour une commune), 4 décimales au plus |
 | 5 | `lon` | nombre | |
 | 6 | `population` | entier ou null | La population que donne la source (celle de la commune ; le `POP_MAX` de Natural Earth, sa propre estimation de l'agglomération) |
-| 7 | `source` | chaîne ou null | `meteofrance` (la passerelle, modèles de Météo-France, France métropolitaine et Corse) ou `open-meteo` (l'Open-Meteo auto-hébergé, ailleurs) ; `null` quand aucune lecture n'est arrivée jusqu'à la ville |
+| 7 | `source` | chaîne ou null | `meteofrance` (la passerelle, modèles de Météo-France, France métropolitaine et Corse) ou `open-meteo` (l'Open-Meteo auto-hébergé, ailleurs) ; `null` quand aucune lecture n'est arrivée jusqu'à la ville, ou quand sa lecture est trop vieille pour être servie (plus bas) |
 | 8 | `time_utc` | entier ou null | L'heure des conditions (secondes Unix ; le `current.time` d'Open-Meteo, un quart d'heure) |
 | 9 | `temp_c` | nombre ou null | Température à 2 m, °C, 1 décimale |
 | 10 | `weather_code` | entier ou null | Code météo OMM, tel qu'Open-Meteo le donne |
@@ -99,9 +99,14 @@ Avec un `If-None-Match` qui désigne l'étiquette courante (ou `*`), la réponse
 | 18 | `grid_lon` | nombre ou null | Longitude de ce nœud, en degrés, 4 décimales au plus (`-180` à `180`) |
 
 Une valeur que la source n'a pas donnée, ou qu'elle a donnée dans une autre unité, vaut `null` : rien n'est converti, estimé ni copié d'un voisin.
-Les colonnes 7 à 16 valent toutes `null` ensemble quand aucune lecture n'est arrivée jusqu'à la ville ; les colonnes 17 et 18 (le nœud) sont connues sans lecture et ne valent `null` que pour une ville qu'aucune instance à nous ne lit. Quand un lot échoue, ses villes gardent leur lecture précédente
-avec son propre `time_utc` : les lignes d'une même réponse peuvent donc avoir des heures différentes, et rien ne borne cet âge tant
-que le lot échoue (`oldest_time_utc` donne la plus ancienne). Une lecture dont le `time_utc` est antérieur à celui de la lecture
+Les colonnes 7 à 16 valent toutes `null` ensemble quand aucune lecture n'est arrivée jusqu'à la ville, ou quand sa lecture est trop vieille pour être servie (plus bas) ; les colonnes 17 et 18 (le nœud) sont connues sans lecture et ne valent `null` que pour une ville qu'aucune instance à nous ne lit. Quand un lot échoue, ses villes gardent leur lecture précédente
+avec son propre `time_utc` : les lignes d'une même réponse peuvent donc avoir des heures différentes (`oldest_time_utc` donne la plus
+ancienne), mais pas indéfiniment : une lecture de plus d'une heure (`STALE_S`) plus ancienne que la fin de la lecture qui a fait
+la réponse (`generated_utc`) n'est pas servie, et les colonnes 7 à 16 de sa ville valent `null` jusqu'à ce qu'une lecture
+l'atteigne de nouveau ([ADR 0093](decisions/0093-towns-wanted-after-a-restart-and-a-failing-batch-bounded.md) (en anglais)). Lue à H + 7 et H + 47, une ville garde sa météo pendant une
+lecture manquée (49 minutes au plus quand la suivante arrive) et la perd à la deuxième (64 ou 69 minutes). L'âge est pris à la
+lecture, pas avec l'horloge : la réponse et son étiquette ne changent toujours qu'avec une lecture ou `stale` ; tant que `stale`
+vaut `false`, aucune ligne n'a deux heures. Une lecture dont le `time_utc` est antérieur à celui de la lecture
 gardée pour son nœud (une instance revenue à une exécution plus ancienne) ne la remplace pas : aucune ville ne recule dans le temps
 ([ADR 0091](decisions/0091-towns-read-at-their-minutes-and-no-expired-hourly-part.md) (en anglais)).
 
@@ -119,8 +124,10 @@ réponse en arrière-plan, et la reçoit telle quelle en attendant, quand elle a
 heure avec lui : ses lectures ne la laissent jamais vieillir autant, si bien qu'avec le planificateur une demande n'ajoute aucune
 lecture entre les siennes, et ne fait relire qu'une réponse que personne n'a demandée dans la journée, une réponse relue après un
 redémarrage ou une réponse dont les lectures ont échoué ([ADR 0091](decisions/0091-towns-read-at-their-minutes-and-no-expired-hourly-part.md) (en anglais)). Un redémarrage relit
-les lectures de la dernière journée et les sert aussitôt ; la première lecture qui suit attend une demande (aussitôt pour une réponse
-d'une heure, sinon à la prochaine de H + 7 et H + 47). Sans demande, rien n'est lu et rien ne borne l'âge de la réponse : `stale` le
+les lectures de la dernière journée et les sert aussitôt, ainsi que l'heure de la dernière demande ([ADR 0093](decisions/0093-towns-wanted-after-a-restart-and-a-failing-batch-bounded.md) (en anglais)) :
+le planificateur lit à la prochaine de H + 7 et H + 47 sans attendre de demande, si quelqu'un a demandé dans la journée. La
+demande est écrite à chaque lecture : un redémarrage oublie celles venues depuis la dernière lecture (40 minutes au plus). Une
+demande fait relire aussitôt une réponse relue qui a une heure. Sans demande, rien n'est lu et rien ne borne l'âge de la réponse : `stale` le
 dit au bout d'une heure, et chaque ligne donne son propre `time_utc`. Un client peut la
 demander toutes les 5 minutes (`max-age`) avec `If-None-Match` : un 304 coûte quelques centaines d'octets ; la demander plus souvent
 que deux fois par heure ne trouve que la même réponse.
