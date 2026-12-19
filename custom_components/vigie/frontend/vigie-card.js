@@ -124,6 +124,8 @@ const TEXT = {
     page_surf: 'Surf', page_plage: 'Plage', bf_none: 'Pas de plage à montrer ici',
     marine_time: 'Heure', marine_dir: 'Direction', marine_kn: 'nd', marine_diff: 'Écart des rafales', marine_profile: 'Profils du fond',
     marine_more: 'Infos plage et prévisions',
+    ribbon_k: 'Marée, houle et vent \u00b7 72 h', ribbon_swell: 'Houle (m) \u00b7 note de Vigie', ribbon_wind: 'Vent et rafales (km/h)',
+    marine_prev: 'Une heure plus tôt', marine_next: 'Une heure plus tard', coef_short: 'c.',
     marine_no_wind: 'Vent indisponible à cette heure', marine_sand: 'de sable à cette heure', marine_level: '{v} m à {t}', marine_water: 'eau actuelle',
     sf_faces: 'La plage regarde vers {d} · {deg}°', sf_key_swell: 'Houle de {d}', sf_key_wind: 'Vent de {d}', sf_score_of: 'sur {n}',
     sf_head_on: 'de face', sf_bias: 'de biais', sf_off: 'hors de l\u2019axe', sf_swell_chip: 'Houle {w} · {a}°', sf_wind_chip: 'Vent {w}',
@@ -352,6 +354,8 @@ const TEXT = {
     page_surf: 'Surf', page_plage: 'Beach', bf_none: 'No beach to show here',
     marine_time: 'Time', marine_dir: 'Direction', marine_kn: 'kn', marine_diff: 'Gust spread', marine_profile: 'Seabed profiles',
     marine_more: 'Beach details and forecast',
+    ribbon_k: 'Tide, swell and wind \u00b7 72 h', ribbon_swell: 'Swell (m) \u00b7 Vigie score', ribbon_wind: 'Wind and gusts (km/h)',
+    marine_prev: 'One hour earlier', marine_next: 'One hour later', coef_short: 'coef ',
     marine_no_wind: 'Wind unavailable at this hour', marine_sand: 'of sand at this hour', marine_level: '{v} m at {t}', marine_water: 'water now',
     sf_faces: 'The beach faces {d} · {deg}°', sf_key_swell: 'Swell from {d}', sf_key_wind: 'Wind from {d}', sf_score_of: 'out of {n}',
     sf_head_on: 'head-on', sf_bias: 'at an angle', sf_off: 'off the axis', sf_swell_chip: 'Swell {w} · {a}°', sf_wind_chip: 'Wind {w}',
@@ -5520,33 +5524,6 @@ function surfFrieze(c, hours, w, h) {
   if (bi >= 0 && best >= 0) { const bx = bi * bw + bw / 2, tt = hours[bi].time_utc; star = `<path d="M${r1(bx)} ${top - 4}l-5 -9h10Z" fill="${P.orange}"/><text x="${r1(clamp(bx, 60, w - 60))}" y="${top - 16}" text-anchor="middle" font-size="12" font-weight="700" fill="${P.orange}">${c.t('sf_best', { t: `${c.dayName(c.dayKey(tt))} ${c.hourOnly(tt)}` })}</text>`; }
   return `<svg viewBox="0 0 ${r1(w)} ${h}" width="${r1(w)}" height="${h}" role="img" aria-label="${esc(c.t('sf_out_k'))}">${ticks}${bars}<path d="${tide}" fill="none" stroke="${P.t2}" stroke-width="1.5" stroke-opacity=".8"/>${star}</svg>`;
 }
-// The tide of the next 24 hours, the night shaded, the hours of the baïnes in orange, the tide of now marked.
-function beachTideStrip(c, B, hours, w, h) {
-  const tides = hours.filter((x) => num(x.tide_m));
-  if (tides.length < 6) return '';
-  const P = c.P, t0 = Math.floor((c.anchor ?? c.now) / 3600) * 3600, t1 = t0 + 24 * 3600, top = 20, bot = h - 32;
-  const vs = tides.map((x) => x.tide_m), lo = Math.min(...vs), hi = Math.max(...vs), X = (t) => ((t - t0) / (t1 - t0)) * w, Y = (v) => bot - ((v - lo) / Math.max(hi - lo, 0.5)) * (bot - top);
-  let s = '';
-  hours.filter((x) => x.time_utc >= t0 && x.time_utc < t1 && x.daylight === false).forEach((x) => { s += `<rect x="${r1(X(x.time_utc))}" y="${top}" width="${r1(w / 24 + 0.4)}" height="${bot - top}" fill="${P.t3}" fill-opacity=".14"/>`; });
-  if (onBaineCoast(B?.spot)) {
-    extremesOf(B).filter((e) => e.kind === 'low').forEach((e) => {
-      const a = clamp(e.time_utc - 3 * 3600, t0, t1), b = clamp(e.time_utc + 3 * 3600, t0, t1);
-      if (b > a) s += `<rect x="${r1(X(a))}" y="${top}" width="${r1(X(b) - X(a))}" height="${bot - top}" fill="${P.orange}" fill-opacity=".28"/>`;
-    });
-  }
-  const line = tides.filter((x) => x.time_utc <= t1).map((x) => ({ x: X(x.time_utc), y: Y(x.tide_m) }));
-  s += `<path d="${smooth(line)}" fill="none" stroke="${P.pluie}" stroke-width="2.4"/>`;
-  [0, 6, 12, 18, 24].forEach((k) => { s += `<text x="${r1(clamp(X(t0 + k * 3600), 18, w - 18))}" y="${h - 4}" text-anchor="middle" font-size="11" font-weight="700" fill="${P.t3}">${c.hourOnly(t0 + k * 3600)}</text>`; });
-  const tn = tideAtTime(B, c.now);
-  s += `<line x1="${r1(X(c.now))}" x2="${r1(X(c.now))}" y1="${top - 2}" y2="${bot + 2}" stroke="${P.accent}" stroke-width="2"/>`;
-  if (num(tn)) s += `<circle cx="${r1(X(c.now))}" cy="${r1(Y(tn))}" r="4.5" fill="${P.accent}"/>`;
-  extremesOf(B).filter((e) => e.time_utc >= t0 && e.time_utc <= t1 && num(e.height_m)).forEach((e) => {
-    const txt = `${c.t(e.kind === 'high' ? 'high_short' : 'low_short')} ${c.hm(e.time_utc)}`, x = clamp(X(e.time_utc), 35, w - 35);
-    s += `<circle cx="${r1(X(e.time_utc))}" cy="${r1(Y(e.height_m))}" r="3.5" fill="${P.texte}"/><text x="${r1(x)}" y="${r1(e.kind === 'high' ? Y(e.height_m) - 8 : Y(e.height_m) + 16)}" text-anchor="middle" font-size="11.5" font-weight="700" fill="${P.texte}">${txt}</text>`;
-  });
-  return `<svg viewBox="0 0 ${r1(w)} ${h}" width="${r1(w)}" height="${h}" role="img" aria-label="${esc(c.t('tide_24').replace(/&nbsp;/g, ' '))}">${s}</svg>`;
-}
-
 // Old dashboards may still name the two standalone pages. Keep the requested starting view.
 function marineConfig(config) {
   const page = (p) => p === 'surf' || p === 'plage' ? 'sea' : p;
@@ -5556,14 +5533,15 @@ function marineConfig(config) {
   return result;
 }
 
-// One time axis per beach, joining forecasts by UTC, never by position in a list.
+// One time axis per beach, joining forecasts by UTC, never by position in a list: the 72 hours of the outlook, from the hour under way.
+const MARINE_HOURS = 72;
 function marineHours(c) {
   const B = c.beach, byTime = new Map(), start = hourFrom(c);
   const add = (hours, key) => {
     for (const h of Array.isArray(hours) ? hours : []) {
       if (!num(h?.time_utc)) continue;
       const t = hourOf(h.time_utc);
-      if (t < start || t >= start + 24 * 3600) continue;
+      if (t < start || t >= start + MARINE_HOURS * 3600) continue;
       if (!byTime.has(t)) byTime.set(t, { t });
       byTime.get(t)[key] = h;
     }
@@ -5572,6 +5550,137 @@ function marineHours(c) {
   add(B?.forecast?.hours, 'sea');
   add(B?.outlook, 'out');
   return [...byTime.values()].sort((a, b) => a.t - b.t);
+}
+
+// The 72 hours of the beach on one ribbon, under the one cursor of the Sea page: the tide (high and low waters, the coefficients where
+// they are estimated, the hours of the baines in orange), the swell an hour a bar in the colour of the note of Vigie, the wind and its
+// gusts, the nights as bands. Everything stands at its own time (the axis is the hours of `c.hours`, each bar one hour wide, centred on
+// it); a value the API did not give for an hour is a gap, never a line drawn across it.
+function marineRibbon(c, index) {
+  const hours = c.hours, n = hours.length, B = c.beach, P = c.P, w = c.W, wide = c.wide;
+  const a0 = hours[0].t - 1800, span = hours[n - 1].t + 1800 - a0, X = (t) => ((t - a0) / span) * w, bw = (3600 / span) * w;
+  const out = (h) => h.out || {}, tides = hours.map((h) => out(h).tide_m);
+  const hasTide = tides.filter(num).length >= 6, hasSwell = hours.some((h) => num(out(h).swell_m));
+  const winds = hours.map((h) => out(h).wind_kmh), gusts = hours.map((h) => out(h).gust_kmh), hasWind = winds.some(num) || gusts.some(num);
+  const dayH = 15, tideH = hasTide ? (wide ? 80 : 72) : 0, swellH = hasSwell ? (wide ? 38 : 36) : 0, windH = hasWind ? (wide ? 38 : 36) : 0, axisH = 14;
+  const tTop = dayH, sTop = tTop + tideH, wTop = sTop + swellH, bottom = wTop + windH, H = bottom + axisH;
+  // A word centred on x, moved to start or end at the edge when it would go past it (about 0.6 of the size a letter, halved).
+  const word = (t, x, y, size, weight, fill, extra = '') => {
+    const half = String(t).replace(/&nbsp;/g, ' ').length * size * 0.31 + 2, anchor = x - half < 1 ? 'start' : x + half > w - 1 ? 'end' : 'middle';
+    return `<text x="${r1(anchor === 'start' ? Math.max(x - half, 1) : anchor === 'end' ? Math.min(x + half, w - 1) : x)}" y="${r1(y)}" text-anchor="${anchor}" font-size="${size}" font-weight="${weight}" fill="${fill}"${extra}>${t}</text>`;
+  };
+  const halo = `stroke="var(--vc-carte)" stroke-width="3" paint-order="stroke"`, fs = wide ? 12 : 11;
+  let s = '';
+  // the days: a line at each midnight (of the beach) and its name
+  hours.forEach((h, i) => {
+    const d = c.local(h.t);
+    if (i === 0 || d.getUTCHours() === 0) {
+      const x = i === 0 ? 0 : X(h.t);
+      if (i) s += `<line x1="${r1(x)}" x2="${r1(x)}" y1="0" y2="${bottom}" stroke="${P.filet}"/>`;
+      s += `<text x="${r1(x + 3)}" y="${dayH - 4}" font-size="${fs}" font-weight="700" fill="${c.dayKey(h.t) === c.dayKey(c.now) ? P.accent : P.t2}">${c.dayName(c.dayKey(h.t))}</text>`;
+    }
+  });
+  // the nights
+  hours.forEach((h) => { if (out(h).daylight === false) s += `<rect x="${r1(X(h.t - 1800))}" y="${tTop}" width="${r1(bw + 0.4)}" height="${bottom - tTop}" fill="${P.t3}" fill-opacity=".13"/>`; });
+  // the tide
+  const ex = extremesOf(B).filter((e) => num(e.height_m) && e.time_utc >= a0 && e.time_utc <= a0 + span);
+  let tideY = null;
+  if (hasTide) {
+    const vs = [...tides.filter(num), ...ex.map((e) => e.height_m)], lo = Math.min(...vs), hi = Math.max(...vs), top = tTop + 17, bot = sTop - 19;
+    const Y = (v) => bot - ((v - lo) / Math.max(hi - lo, 0.5)) * (bot - top);
+    if (onBaineCoast(B?.spot)) {
+      ex.filter((e) => e.kind === 'low').forEach((e) => {
+        const a = clamp(e.time_utc - 3 * 3600, a0, a0 + span), b = clamp(e.time_utc + 3 * 3600, a0, a0 + span);
+        if (b > a) s += `<rect x="${r1(X(a))}" y="${tTop}" width="${r1(X(b) - X(a))}" height="${tideH}" fill="${P.orange}" fill-opacity=".28"/>`;
+      });
+    }
+    // runs of hours in a row: a gap in the tide is a gap in the line
+    const runs = [];
+    hours.forEach((h, i) => {
+      if (!num(tides[i])) return;
+      const run = runs[runs.length - 1], p = { x: X(h.t), y: Y(tides[i]) };
+      if (run && h.t - run.t === 3600) { run.pts.push(p); run.t = h.t; } else runs.push({ pts: [p], t: h.t });
+    });
+    runs.filter((r) => r.pts.length > 1).forEach((r) => {
+      const line = smooth(r.pts);
+      s += `<path d="${line} L${r1(r.pts[r.pts.length - 1].x)} ${sTop} L${r1(r.pts[0].x)} ${sTop} Z" fill="${P.pluie}" fill-opacity=".14"/><path d="${line}" fill="none" stroke="${P.pluie}" stroke-width="2.4"/>`;
+    });
+    // the high and low waters (the hour under the word), and the coefficients, each beside the high water it belongs to
+    let lastHigh = -1e9, lastLow = -1e9;
+    const gap = wide ? 78 : 50, name = (e) => `${c.t(e.kind === 'high' ? 'high_short' : 'low_short')} ${wide ? c.hm(e.time_utc) : c.hourOnly(e.time_utc)}`;
+    ex.forEach((e) => {
+      const x = X(e.time_utc), y = Y(e.height_m), high = e.kind === 'high';
+      s += `<circle cx="${r1(x)}" cy="${r1(y)}" r="3.5" fill="${P.texte}"/>`;
+      if (x - (high ? lastHigh : lastLow) < gap) return;
+      if (high) lastHigh = x; else lastLow = x;
+      s += word(name(e), x, high ? y - 7 : y + 15, fs, 700, P.texte, ` ${halo}`);
+    });
+    const highs = ex.filter((e) => e.kind === 'high');
+    (Array.isArray(B?.activities?.tide?.coefficients_estimated) ? B.activities.tide.coefficients_estimated : []).forEach((k) => {
+      if (!k || !num(k.brest_high_water_utc) || !num(k.value)) return;
+      const near = highs.reduce((a, e) => (!a || Math.abs(e.time_utc - k.brest_high_water_utc) < Math.abs(a.time_utc - k.brest_high_water_utc) ? e : a), null);
+      if (!near || Math.abs(near.time_utc - k.brest_high_water_utc) > 5 * 3600) return;
+      s += word(`${c.t('coef_short')}${k.value}`, X(near.time_utc), Y(near.height_m) + 16, fs, 700, P.pluie, ` ${halo}`);
+    });
+    if (onBaineCoast(B?.spot)) s += `<text x="${w - 3}" y="${tTop + 11}" text-anchor="end" font-size="${fs - 1}" font-weight="700" fill="${P.orange}" ${halo}>${c.t('pl_baines_key')}</text>`;
+    s += `<line x1="0" x2="${w}" y1="${sTop}" y2="${sTop}" stroke="${P.filet}"/>`;
+    tideY = Y;
+  }
+  // the swell
+  if (hasSwell) {
+    const hsMax = Math.max(2.5, ...hours.map((h) => (num(out(h).swell_m) ? out(h).swell_m : 0))) * 1.08, room = swellH - 4;
+    s += `<text x="3" y="${sTop + 12}" font-size="${fs - 1}" font-weight="700" fill="${P.t2}" ${halo}>${c.t('ribbon_swell')}</text>`;
+    hours.forEach((h) => {
+      const o = out(h);
+      if (!num(o.swell_m)) return;
+      const bh = clamp(o.swell_m / hsMax, 0.03, 1) * room;
+      s += `<rect x="${r1(X(h.t - 1800) + 0.5)}" y="${r1(wTop - 2 - bh)}" width="${r1(Math.max(bw - 1, 1))}" height="${r1(bh)}" rx="1.5" fill="${pointsTone(P, o.points, o.out_of)}" fill-opacity="${o.daylight !== false ? 0.95 : 0.38}"/>`;
+    });
+    s += `<line x1="0" x2="${w}" y1="${wTop}" y2="${wTop}" stroke="${P.filet}"/>`;
+  }
+  // the wind and its gusts
+  let windY = null;
+  if (hasWind) {
+    const top = wTop + 14, bot = bottom - 4, max = Math.max(1, ...winds.filter(num), ...gusts.filter(num));
+    windY = (v) => bot - (v / max) * (bot - top);
+    s += `<text x="3" y="${wTop + 12}" font-size="${fs - 1}" font-weight="700" fill="${P.t2}" ${halo}>${c.t('ribbon_wind')}</text>`;
+    [[gusts, P.orange, ' stroke-dasharray="3 3" stroke-width="1.6"'], [winds, P.vent, ' stroke-width="2.2"']].forEach(([values, col, extra]) => {
+      let d = '', prev = null;
+      hours.forEach((h, i) => {
+        if (!num(values[i])) { prev = null; return; }
+        d += `${prev !== null && h.t - prev === 3600 ? 'L' : 'M'}${r1(X(h.t))} ${r1(windY(values[i]))}`;
+        prev = h.t;
+      });
+      if (d) s += `<path d="${d}" fill="none" stroke="${col}"${extra} stroke-linejoin="round"/>`;
+    });
+  }
+  // the hours
+  const every = (3600 * 6 / span) * w >= 44 ? 6 : 12;
+  hours.forEach((h) => { if (c.local(h.t).getUTCHours() % every === 0) s += word(c.hourOnly(h.t), X(h.t), H - 3, fs - 1, 700, P.t3); });
+  // now (dotted) and the one cursor
+  const nowX = c.now >= a0 && c.now <= a0 + span ? X(c.now) : null, cur = hours[index], cx = X(cur.t);
+  if (nowX !== null) s += `<line x1="${r1(nowX)}" x2="${r1(nowX)}" y1="${tTop - 2}" y2="${bottom}" stroke="${P.t2}" stroke-width="1.5" stroke-dasharray="2 3"/>`;
+  s += `<line x1="${r1(cx)}" x2="${r1(cx)}" y1="0" y2="${bottom}" stroke="${P.accent}" stroke-width="2.2"/>`;
+  if (tideY && num(tides[index])) s += `<circle cx="${r1(cx)}" cy="${r1(tideY(tides[index]))}" r="5" fill="${P.accent}" stroke="${P.sur}" stroke-width="2"/>`;
+  if (windY && num(winds[index])) s += `<circle cx="${r1(cx)}" cy="${r1(windY(winds[index]))}" r="4" fill="${P.vent}" stroke="${P.sur}" stroke-width="2"/>`;
+  return { svg: `<svg viewBox="0 0 ${r1(w)} ${H}" width="${r1(w)}" height="${H}" role="img" aria-label="${esc(c.t('ribbon_k'))}">${s}</svg>`, H, bw, tTop };
+}
+// The ribbon with its pill (the chosen time and its two arrows, one hour each) and the native range laid over it: a finger or a key moves
+// the one cursor. The range has an hour of the axis per step and its thumb under the middle of the bar of that hour.
+function marineRibbonView(c, index, time) {
+  const r = marineRibbon(c, index), n = c.hours.length, pill = c.wide ? 142 : 132, cx = ((c.hours[index].t - (c.hours[0].t - 1800)) / (n * 3600)) * c.W;
+  const arrow = (step, glyph, key, off) => `<button type="button" data-marine-step="${step}" aria-label="${c.t(key)}"${off ? ' disabled' : ''}>${glyph}</button>`;
+  // The pill stops before the "Now" button, which is on the right of the same row.
+  const left = clamp(cx - pill / 2, 0, Math.max(0, c.W - pill - NOW_BUTTON));
+  return `<div class="mc-cur" style="left:${r1(left)}px;width:${pill}px">${arrow(-1, '\u25C0', 'marine_prev', index === 0)}<output>${time}</output>${arrow(1, '\u25B6', 'marine_next', index === n - 1)}</div>${r.svg}`;
+}
+const NOW_BUTTON = 92;
+function marineRibbonBox(c, index, time) {
+  const n = c.hours.length, inset = r1(50 / n);
+  return `<div class="mc-time"><button type="button" class="mc-now" data-marine-hour="0">${c.t('mp_now')}</button>` +
+    `<div class="mc-rv">${marineRibbonView(c, index, time)}</div>` +
+    `<input class="mc-rin" type="range" min="0" max="${n - 1}" step="1" value="${index}" data-marine-range aria-label="${c.t('marine_time')}" aria-valuetext="${time.replace(/&nbsp;/g, ' ')}" style="left:${inset}%;right:${inset}%;width:auto">` +
+    `</div>`;
 }
 
 function marineTable(c, hours, windOnly = false) {
@@ -5590,7 +5699,10 @@ function marineTable(c, hours, windOnly = false) {
     [c.t('tide'), 'm', h => val(h.sea?.tide?.height_m ?? h.out?.tide_m, 2)],
   ].filter(([, , read]) => hours.some(h => read(h) !== null));
   if (!rows.length) return '';
-  const n = Math.min(hours.length, Math.max(3, Math.floor((c.W - 100) / 54)));
+  // The Beach page's table is centred on the chosen hour: an odd number of columns (9 at most, 5 on a phone), stopped at the ends of the 72 hours.
+  let n = windOnly ? Math.max(3, Math.floor((c.W - 100) / 54)) : clamp(Math.floor((c.W - 100) / 50), 3, c.wide ? 9 : 5);
+  if (!windOnly && !(n % 2)) n--;
+  n = Math.min(hours.length, n);
   const start = clamp(c.seaIndex - Math.floor(n / 2), 0, Math.max(0, hours.length - n));
   const shown = hours.slice(start, start + n);
   const col = (h, i) => {
@@ -5603,7 +5715,7 @@ function marineTable(c, hours, windOnly = false) {
 
 // Original vector scenery. The sky follows the weather code and daylight of the selected hour.
 function seaPanorama(c, F, air, state, sub) {
-  const id = uid(), code = air.weather_code, night = air.is_day === false || F.H0?.daylight === false;
+  const id = uid(), code = air.weather_code, night = air.is_day === false || F.H0?.daylight === false || F.O0?.daylight === false;
   const wet = air.precipitation_mm > 0, clear = num(code) && code <= 1;
   const sky = night ? ['#122d54', '#90769a'] : clear ? ['#267fc2', '#ffdda3'] : ['#50738e', '#bed3d9'];
   const label = num(code) ? WMO[c.lang]?.[code] : null;
@@ -5630,9 +5742,11 @@ function seaPanorama(c, F, air, state, sub) {
     <div>${headline ? `<b>${headline}</b>` : ''}${[details.join(' · '), sea.join(' · '), [sub, gust].filter(Boolean).join(' · ')].filter(Boolean).map(s => `<span>${s}</span>`).join('')}</div></div>`;
 }
 
-function marineWind(c) {
-  const F = beachFrame(c);
+function marineWind(whole) {
+  const F = beachFrame(whole);
   if (F.none) return F.none;
+  // The chart is of 24 hours, the ones around the chosen hour (the ribbon above has the 72).
+  const first = clamp(whole.seaIndex - 12, 0, Math.max(0, whole.hours.length - 24)), c = { ...whole, hours: whole.hours.slice(first, first + 24), seaIndex: whole.seaIndex - first, whole };
   const { B, H0, O0 } = F, wind = H0?.wind, facing = F.spot.facing_deg;
   const bearing = wind?.from_deg ?? O0?.wind_deg, swell = H0?.swell?.from_deg ?? O0?.swell_deg;
   const mean = wind?.speed_kmh ?? O0?.wind_kmh, gust = wind?.gust_kmh ?? O0?.gust_kmh;
@@ -5673,7 +5787,7 @@ function marineWind(c) {
   const units = ['marine_kn', 'kmh'].map((k, i) => `<button data-marine-unit="${i}" aria-pressed="${c.knots === !i}">${c.t(k)}</button>`).join('');
   return `<div class="pile mc-wind"><div class="mc-row"><b>${esc(F.name)}</b><div class="mc-switch">${units}</div></div>
     ${tiles.length ? `<div class="mc-summary">${tiles.join('')}</div>` : `<div class="note">${c.t('marine_no_wind')}</div>`}
-    ${rose}${chart}${marineTable(c, c.hours, true)}${beachActivities(c, B, w, 46)}</div>${foot(c, providers(B.forecast?.attribution, B.activities?.attribution))}`;
+    ${rose}${chart}${marineTable(whole, whole.hours, true)}${beachActivities(c, B, w, 46)}</div>${foot(c, providers(B.forecast?.attribution, B.activities?.attribution))}`;
 }
 
 function marineView(c, index) {
@@ -5681,8 +5795,9 @@ function marineView(c, index) {
   const at = future ? row.t : c.now;
   const selection = { ...c, seaIndex: index, now: at, future, anchor: c.now };
   const time = future ? `${c.dayName(c.dayKey(at))} ${c.hm(at)}` : c.hm(c.now);
-  const body = c.seaTab === 'surf' ? pageSurf(selection) : c.seaTab === 'wind' ? marineWind(selection) : pagePlage(selection);
-  return { time, body };
+  if (c.seaTab === 'surf') return { time, pre: '', body: pageSurf(selection) };
+  if (c.seaTab === 'wind') return { time, pre: '', body: marineWind(selection) };
+  return { time, ...plageParts(selection) };
 }
 
 function pageMarine(c) {
@@ -5699,11 +5814,11 @@ function pageMarine(c) {
   c.hours = marineHours(c);
   if (!c.seaTab) c.seaTab = 'plage';
   const index = Math.max(0, c.hours.findIndex(h => h.t === c.seaTime));
-  const { time, body } = marineView(c, index);
+  const { time, pre, body } = marineView(c, index);
   const tabs = [['plage', 'page_plage'], ['surf', 'page_surf'], ['wind', 'wind_k']].map(([tab, k]) =>
     `<button data-marine-tab="${tab}" aria-pressed="${tab === c.seaTab}">${c.t(k)}</button>`).join('');
-  const range = c.hours.length > 1 ? `<div class="mc-time"><output>${time}</output><input type="range" min="0" max="${c.hours.length - 1}" step="1" value="${index}" data-marine-range aria-label="${c.t('marine_time')}" aria-valuetext="${time.replace(/&nbsp;/g, ' ')}"><button data-marine-hour="0">${c.t('mp_now')}</button></div>` : '';
-  return `<div class="mc"><div class="mc-head">${F.tabs}<div class="mc-switch">${tabs}</div></div>${range}<div class="mc-body">${body}</div></div>`;
+  const range = c.hours.length > 1 ? marineRibbonBox(c, index, time) : '';
+  return `<div class="mc"><div class="mc-head">${F.tabs}<div class="mc-switch">${tabs}</div></div><div class="mc-pre">${pre}</div>${range}<div class="mc-body">${body}</div></div>`;
 }
 
 function marineProfiles(c, floor) {
@@ -5794,9 +5909,11 @@ function surfDays(c, hours) {
 }
 
 // ---- the Beach page
-function pagePlage(c) {
+function pagePlage(c) { const p = plageParts(c); return p.pre + p.body; }
+// The Beach page in two parts: the scene (above the ribbon of the Sea page) and what the chosen hour says (under it).
+function plageParts(c) {
   const F = beachFrame(c);
-  if (F.none) return F.none;
+  if (F.none) return { pre: '', body: F.none };
   const P = c.P, { B, H0, O0, floor } = F, wide = c.wide, half = Math.floor((c.W - 28) / 2), W = wide ? half : c.W, X = B.weather || {}, hour = X.hourly?.find?.(h => num(h?.time_utc) && hourOf(h.time_utc) === hourFrom(c)) || {};
   const cur = c.future ? hour : { ...hour, ...X.current };
   const waves = H0?.waves?.height_m ?? O0?.waves_m ?? (c.future ? null : B.water?.wave_height_m), state = num(waves) ? seaState(waves) : null, rel = H0?.wind?.relative ?? O0?.wind_rel;
@@ -5837,17 +5954,16 @@ function pagePlage(c) {
   if (!sand && num(tn)) tiles.unshift(beachTile(c, c.t('tide'), `${tn > 0 ? '+' : ''}${c.fmt(tn, 1)}&nbsp;m`, nx ? c.t(nx.kind === 'high' ? 'high_at' : 'low_at', { t: c.hm(nx.time_utc) }) : ''));
   const tilesHtml = tiles.length ? `<div class="bts">${tiles.join('')}</div>` : '';
   // what comes: the tide of the day, the hours of the weather, the days of the weather and the sea
-  const hoursOut = outlookFrom({ now: c.anchor ?? c.now }, B), tideStrip = beachTideStrip(c, B, hoursOut, c.W, wide ? 110 : 92); // the strip is outside the two columns: the whole width
-  const tideBlk = tideStrip ? `<div class="bloc">${section(c.t('tide_24'), onBaineCoast(F.spot) ? c.t('pl_baines_key') : '')}${tideStrip}</div>` : '';
+  const hoursOut = outlookFrom({ now: c.anchor ?? c.now }, B);
   const hrs = marineTable(c, c.hours || marineHours(c)), dys = plageDays({ ...c, now: c.anchor ?? c.now }, X, hoursOut, W);
   const tideInfo = beachTideWords(c, B, H0).join(' · ');
   const credit = foot(c, providers(B.forecast?.attribution, B.activities?.attribution, X.weather_attribution, B.water?.attribution, B.bathing?.attribution, floor?.attribution), '');
   const note = `<div class="note">${c.t('pl_note')}</div>`;
-  const summary = head + panorama + hrs + (tideInfo ? `<div class="mc-tide">${tideInfo}</div>` : '');
+  const status = tideInfo ? `<div class="mc-tide">${tideInfo}</div>` : '';
   const left = sand + cut, right = tilesHtml + dys;
   const below = wide ? `<div class="duo" style="grid-template-columns:${half}px ${half}px;align-items:start;gap:28px"><div class="pile" style="gap:12px">${left}</div><div class="pile" style="gap:12px">${right}</div></div>` : left + right;
   const extra = `<details class="mc-extra"><summary>${c.t('marine_more')}</summary><div class="pile" style="gap:10px">${below}${note}${credit}</div></details>`;
-  return `<div class="pile mc-plage">${summary}${tideBlk}${extra}</div>`;
+  return { pre: `<div class="pile mc-plage">${head}${panorama}</div>`, body: `<div class="pile mc-plage">${status}${hrs}${extra}</div>` };
 }
 // The days to come: the sky, the temperatures, the rain, the wind; for the three first the sea (the swell at its highest, from the outlook).
 function plageDays(c, X, hours, w) {
@@ -6213,23 +6329,33 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .sfj{display:flex;flex-direction:column;gap:2px;border:1.5px solid var(--vc-filet);border-radius:12px;padding:6px 8px;min-width:0;font-size:12.5px}
 .sfj b{font-size:14px}.sfj span{overflow-wrap:break-word}
 .mc{container-type:inline-size}
-.mc-head,.mc-row,.mc-time{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.mc-head,.mc-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .mc-head{margin-bottom:8px}.mc-head .schs{gap:5px}
 .mc-head .sch{font-size:13px;padding:6px 9px;white-space:normal;overflow-wrap:anywhere}
 .mc-head .schx{min-width:0}
 .mc-switch{display:flex;gap:3px;padding:3px;border-radius:12px;background:var(--vc-piste);min-width:0}
-.mc-switch button,.mc-time button,.mc-profiles button{padding:7px 12px;border-radius:9px;font-size:14px;font-weight:650;color:var(--vc-t2);text-align:center;flex:1}
+.mc-switch button,.mc-profiles button{padding:7px 12px;border-radius:9px;font-size:14px;font-weight:650;color:var(--vc-t2);text-align:center;flex:1}
 .mc-switch button[aria-pressed=true],.mc-profiles button[aria-pressed=true]{background:var(--vc-texte);color:var(--vc-sur)}
-.mc-time{position:sticky;top:0;z-index:3;background:var(--vc-carte);padding:3px 0;margin:4px 0 7px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;font-size:13px}
-.mc-time input{width:100%;margin:0;height:32px;accent-color:var(--vc-accent);touch-action:pan-y;cursor:pointer}
-.mc-time output{font-weight:750;color:var(--vc-texte);min-width:79px}
-.mc-time button{padding:6px;font-size:12px;border:1px solid var(--vc-filet)}
+.mc-time{position:relative;margin:2px 0 6px;--pill:25px}
+.mc-now{position:absolute;top:0;right:0;z-index:2;height:23px;padding:0 10px;font-size:12px;font-weight:650;color:var(--vc-t2);border:1px solid var(--vc-filet);border-radius:9px}
+.mc-rv{position:relative;padding-top:var(--pill)}
+.mc-rv svg{display:block;max-width:100%}
+.mc-cur{position:absolute;top:0;z-index:2;display:grid;grid-template-columns:28px minmax(0,1fr) 28px;align-items:center;height:23px;border-radius:12px;background:var(--vc-accent);color:var(--vc-sur);font-size:13px;font-weight:750;text-align:center}
+.mc-cur output{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mc-cur button{height:23px;font-size:11px;color:inherit;padding:0}
+.mc-cur button:disabled{opacity:.35}
+.mc-rin{-webkit-appearance:none;appearance:none;position:absolute;z-index:1;top:var(--pill);bottom:0;margin:0;padding:0;background:transparent;opacity:0;cursor:pointer;touch-action:pan-y}
+.mc-rin::-webkit-slider-runnable-track{height:100%;background:transparent}
+.mc-rin::-webkit-slider-thumb{-webkit-appearance:none;width:2px;height:100%;background:transparent;border:0}
+.mc-rin::-moz-range-track{height:100%;background:transparent}
+.mc-rin::-moz-range-thumb{width:2px;height:100%;background:transparent;border:0}
+.mc-time:has(.mc-rin:focus-visible){outline:2px solid var(--vc-accent);outline-offset:2px;border-radius:8px}
 .mc-plage{gap:7px}
 .mc-tide{font-size:13px;font-weight:600;line-height:1.3;color:var(--vc-t2)}
 .mc-extra summary{padding:10px 8px;cursor:pointer;border-block:1px solid var(--vc-filet);font-size:14px;font-weight:650;color:var(--vc-t2)}
 .mc-extra[open] summary{margin-bottom:10px}
 .mc-extra .pied{margin-top:0}
-.mc-scene{position:relative;overflow:hidden;border-radius:14px;color:#fff;isolation:isolate;display:flex;align-items:center;min-height:145px;background:#1a566c}
+.mc-scene{position:relative;overflow:hidden;border-radius:14px;color:#fff;isolation:isolate;display:flex;align-items:center;min-height:130px;background:#1a566c}
 .mc-scene svg,.mc-scene:before{position:absolute;inset:0;width:100%;height:100%;z-index:-2}
 .mc-scene:before{content:"";z-index:-1;background:linear-gradient(90deg,#06203bf2,#06203b99 50%,transparent 86%)}
 .mc-scene>div{padding:16px;display:grid;gap:5px;font-size:14px;font-weight:550;max-width:76%}
@@ -6257,11 +6383,11 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
   .mc-head{margin-bottom:0}
   .mc-time{margin-block:2px}
   .mc-plage{gap:5px}
-  .mc-hours>*{grid-auto-rows:21px}
+  .mc-hours>*{grid-auto-rows:20px;padding-block:3px}
+  .mc-extra summary{padding-block:8px}
   .mc-sky svg{width:20px;height:20px}
   .mc-body .bts{grid-template-columns:repeat(2,minmax(0,1fr))}
   .mc-hours>*{font-size:12px}.mc-hours>div{padding-right:1px}
-  .mc-time{gap:4px}
 }
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .stat{border:1.5px solid var(--vc-filet);border-radius:12px;padding:6px 8px;display:flex;flex-direction:column;gap:1px;min-width:0}.stat b{font-size:22px}.stat span{font-size:11.5px;color:var(--vc-t2)}
@@ -8758,13 +8884,14 @@ class VigieCard extends HTMLElement {
     if (!row || !el) return;
     this._touched = Date.now();
     this._seaTime = row.t > hourFrom(c) ? row.t : null;
-    const { time, body } = marineView(c, index);
+    const { time, pre, body } = marineView(c, index);
     const input = el.querySelector('input');
     if (input) {
       input.value = index;
       input.setAttribute('aria-valuetext', time.replace(/&nbsp;/g, ' '));
-      el.querySelector('output').innerHTML = time;
+      el.querySelector('.mc-rv').innerHTML = marineRibbonView(c, index, time);
     }
+    el.querySelector('.mc-pre').innerHTML = pre;
     const focus = this.shadowRoot.activeElement?.closest?.('.mc-hours button');
     const expanded = el.querySelector('.mc-extra')?.open;
     el.querySelector('.mc-body').innerHTML = body;
@@ -8808,12 +8935,13 @@ class VigieCard extends HTMLElement {
         if (ev.target.matches('[data-marine-range]')) this._selectMarineHour(Number(ev.target.value));
       });
       root.addEventListener('click', (ev) => {
-        const control = ev.target.closest('[data-marine-tab],[data-marine-hour],[data-marine-unit],[data-marine-profile]');
+        const control = ev.target.closest('[data-marine-tab],[data-marine-hour],[data-marine-step],[data-marine-unit],[data-marine-profile]');
         if (!control) return;
         ev.stopPropagation();
         const d = control.dataset;
         this._touched = Date.now();
         if (d.marineHour !== undefined) { this._selectMarineHour(Number(d.marineHour)); return; }
+        if (d.marineStep !== undefined) { this._selectMarineHour(Number(root.querySelector('[data-marine-range]')?.value || 0) + Number(d.marineStep)); return; }
         if (d.marineTab) this._seaTab = d.marineTab;
         if (d.marineUnit !== undefined) this._knots = d.marineUnit === '0';
         if (d.marineProfile !== undefined) this._seaProfile = Number(d.marineProfile);
