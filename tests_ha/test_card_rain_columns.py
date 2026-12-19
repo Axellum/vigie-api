@@ -212,7 +212,7 @@ def test_a_swipe_on_a_strip_scrolls_it_and_never_changes_the_page() -> None:
     source = CARD_FILE.read_text(encoding="utf-8")
     assert "this._swipe = ev.target.closest('.carte-zone') || strip ? null" in source
     assert re.search(r"\n\.defil\{overflow-x:auto;overflow-y:hidden;scrollbar-width:none", source)
-    assert "if (start && (this._page !== start || scrolled)) { this._page = start; this._defil = {}; this._render(); }" in source
+    assert "if (start && (this._page !== start || scrolled)) { this._page = start; if (start === 'place') this._placeView = this._startTab(); this._defil = {}; this._render(); }" in source
 
 
 def test_the_home_page_has_no_strip_of_quarter_hours_and_details_keep_theirs() -> None:
