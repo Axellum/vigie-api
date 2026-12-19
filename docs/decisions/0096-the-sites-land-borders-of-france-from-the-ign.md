@@ -1,6 +1,7 @@
 # 0096. The site's land borders of France and French Guiana are the IGN's
 
-- Status: accepted. Implemented in vigie-web (`scripts/build-countries.mjs`, `src/lib/data/borders.json`); the API is not changed.
+- Status: accepted. Implemented in vigie-web ([Axellum/vigie-web#352](https://github.com/Axellum/vigie-web/pull/352): `scripts/build-countries.mjs`,
+  `src/lib/data/borders.json`); the API is not changed.
 - Date: 2026-12-19
 
 ## Context
