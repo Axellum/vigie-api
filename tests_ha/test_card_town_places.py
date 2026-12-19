@@ -1,0 +1,242 @@
+"""The beaches and the ski areas of France on the card's Map page (the owner's decision 3 of 2026-12-19, and his choices of the
+evening): pills of the same list as the towns, sorted and spaced alike, with a small icon; their sheet, the weather of their cell
+with what a beach or a ski area adds (the sea, the tide and the UV of a beach; the altitudes of a ski area, the temperature and the
+snow there), and the button of their page, hidden when the card has not that page or no surf spot is near enough a beach.
+
+The places are what ``vigie/card/town_places`` serves from the summary of the towns (``towns.summary_places``); the weather of the
+cells is what the integration makes (``towns.town_weather``) of a real answer of ``/v1/points``; the sea of a beach is the recorded
+answer of the demo (Biarritz, ``demo/data/biarritz.json``), as ``vigie/card/data_at`` serves it; the snow of a ski area is a real
+answer of ``/v1/snow/depth`` (``snow_chamonix_2026-11-29.json``). The page is drawn by Node outside a browser; the map is a fake
+whose pixels are degrees, as in ``test_card_towns.py``.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import shutil
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from custom_components.vigie.weather_data import mountain_snow
+
+from .conftest import recorded
+from .test_card_map import render
+from .test_card_season import text
+from .test_card_towns import BIARRITZ, WEATHER, run
+
+pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is not installed here (it is in CI)")
+
+DEMO = json.loads((Path(__file__).parents[1] / "demo" / "data" / "biarritz.json").read_text(encoding="utf-8"))
+SEA = DEMO["answer"]  # what `vigie/card/data_at` serves for a point, recorded at Biarritz
+SEA_NOW = DEMO["recorded_utc"]
+SNOW = mountain_snow(recorded("snow_chamonix_2026-11-29.json"))
+FIELDS = ["id", "name", "lat", "lon", "kind"]
+HENDAYE = ["beach-hendaye-1a2b", "Plage de Hendaye", 43.375, -1.775, "beach"]
+CORSAIRES = ["beach-corsaires-3c4d", "Plage des Corsaires", 43.4881, -1.5615, "beach"]
+IRATY = ["ski-iraty-5e6f", "Iraty", 43.03, -1.05, "ski_area"]
+
+PLACES = r"""
+  // A map whose pixels are degrees: x = (lon + 2) * 400, y = (44 - lat) * 400, 400 x 500 px around Biarritz, moved by `i.moves`.
+  let dx = 0, dy = 0, zoom = i.zoom;
+  const project = ([lon, lat]) => ({ x: (lon + 2 + dx) * 400, y: (44 + dy - lat) * 400 });
+  const bounds = () => ({ getWest: () => -2 - dx, getSouth: () => 42.75 + dy, getEast: () => -1 - dx, getNorth: () => 44 + dy });
+  const features = i.features.map((f) => ({ properties: f.p, geometry: { type: 'Point', coordinates: [f.lon, f.lat] } }));
+  const asked = [], sources = { pins: { data: null, setData(d) { this.data = d; } } }, images = {};
+  const map = { getZoom: () => zoom, project, getBounds: bounds, getSource: (id) => sources[id], hasImage: (id) => id in images, addImage: (id) => { images[id] = 1; },
+    getStyle: () => ({ layers: [{ id: 'label_village', type: 'symbol', source: 'openmaptiles', 'source-layer': 'place' }] }),
+    querySourceFeatures: (source, o) => (source === 'openmaptiles' && o.sourceLayer === 'place' ? features : []) };
+  let html = '';
+  const kids = [];
+  const box = { clientWidth: 400, clientHeight: 500, get children() { return kids; },
+    set innerHTML(h) { html = h; kids.length = 0; for (let n = h.split('<button').length - 1; n > 0; n--) kids.push({ style: {} }); } };
+  const card = Object.create(VigieCard.prototype);
+  Object.assign(card, { _gl: map, _lang: 'fr', _page: 'map', _mapBox: { querySelector: (s) => (s === '.carte-towns' ? box : null) },
+    _config: { type: 'custom:vigie-card', entry_id: 'e1' }, _renderSoon() {}, _render() {},
+    _hass: { callWS: async (m) => {
+      asked.push(m);
+      if (m.type === 'vigie/card/town_places') {
+        if (i.old) throw { code: 'unknown_command' };
+        return { language: 'fr', fields: i.fields, places: i.places.filter((p) => m.kinds.includes(p[4])), count: 0, retry_s: null };
+      }
+      return { language: 'fr', retry_s: 900, paused: false,
+        towns: m.at.map(([lat, lon]) => ({ lat, lon, weather: i.weather[`${lat.toFixed(2)},${lon.toFixed(2)}`] || i.any })) };
+    } } });
+  card._mapC = makeContext('fr', true, 480, { point: null }, { type: 'custom:vigie-card' });
+  const settle = () => new Promise((r) => setTimeout(r, 0));
+  const shot = () => ({ asked: asked.map((m) => (m.type === 'vigie/card/town_places' ? { bbox: m.bbox, kinds: m.kinds } : { at: m.at })),
+    ids: [...html.matchAll(/data-town="([^"]+)"/g)].map((m) => m[1]), labels: [...html.matchAll(/aria-label="([^"]+)"/g)].map((m) => m[1]), html });
+  const out = [];
+  card._mapTowns(); await settle(); await settle();
+  out.push(shot());
+  for (const [mx, my, z] of i.moves || []) { dx = mx; dy = my; zoom = z; card._mapTowns(); await settle(); await settle(); out.push(shot()); }
+  return { out, off: !!card._townPlacesOff };
+"""
+
+
+def features() -> list[dict[str, Any]]:
+    return [
+        {"p": {"class": "city", "name": "Baiona", "name:fr": "Bayonne", "rank": 4}, "lon": -1.4748, "lat": 43.52},
+        {"p": {"class": "village", "name": "Ciboure", "rank": 12}, "lon": -1.67, "lat": 43.38},  # its pill would touch Hendaye's
+    ]
+
+
+def places(**more: Any) -> dict[str, Any]:
+    return {"features": features(), "fields": FIELDS, "places": [IRATY, CORSAIRES, HENDAYE], "weather": WEATHER, "any": BIARRITZ, **more}
+
+
+def test_the_beaches_and_ski_areas_are_pills_of_the_list_of_the_towns() -> None:
+    first = run(PLACES, places(zoom=10))["out"][0]
+    # one ask for the places around the view (twice the view), then one for the weather of the pills kept, as for towns
+    assert first["asked"][0] == {"bbox": [-2.5, 42.125, -0.5, 44.625], "kinds": ["ski_area", "beach"]}
+    # the towns of the background drawn at once, then again with the places once they came
+    assert [a for a in first["asked"] if "at" in a] == [{"at": [[43.5, -1.45], [43.4, -1.65]]}, {"at": [[43.5, -1.45], [43.05, -1.05], [43.4, -1.75]]}]
+    # Bayonne first (a town), then the ski area of Iraty and the beach of Hendaye (by their names), which takes the room of the
+    # village of Ciboure; the beach of the Corsaires touches Bayonne's pill: left out, as a town would be
+    assert first["ids"] == ["Baiona@43.520,-1.475", IRATY[0], HENDAYE[0]]
+    temp = round(BIARRITZ["current"]["temp_c"])
+    assert first["labels"][1:] == [f"Iraty (domaine skiable) : {temp}°", f"Plage de Hendaye (plage) : {temp}°"]
+    names = re.findall(r'<span class="nm">(.*?)</span>', first["html"])
+    assert names[0] == "Bayonne" and names[1].startswith("<svg") and names[1].endswith("Iraty") and names[2].endswith("Plage de Hendaye")
+
+
+def test_a_beach_from_the_zoom_of_a_village_a_ski_area_from_a_towns_and_asked_again_only_out_of_the_box() -> None:
+    out = run(PLACES, places(zoom=8, moves=[(0.2, 0.1, 8), (0.2, 0.1, 10), (1.5, 0, 10)]))["out"]
+    zoom8, moved, zoom10, far = out
+    # at zoom 8 a village is not named: no beach is asked nor drawn, the ski area is
+    assert zoom8["asked"][0] == {"bbox": [-2.5, 42.125, -0.5, 44.625], "kinds": ["ski_area"]}
+    assert IRATY[0] in zoom8["ids"] and HENDAYE[0] not in zoom8["ids"]
+    # a view moved inside the box asked: nothing asked again
+    assert not [a for a in moved["asked"][len(zoom8["asked"]):] if "bbox" in a]
+    # a kind more (the beaches, from zoom 9), then a view out of the box: asked again each time
+    assert [a["kinds"] for a in zoom10["asked"][len(moved["asked"]):] if "bbox" in a] == [["ski_area", "beach"]]
+    assert HENDAYE[0] in zoom10["ids"]
+    again = [a for a in far["asked"][len(zoom10["asked"]):] if "bbox" in a]
+    assert again == [{"bbox": [-4.0, 42.125, -2.0, 44.625], "kinds": ["ski_area", "beach"]}]
+
+
+def test_an_older_integration_keeps_its_towns_and_is_not_asked_again() -> None:
+    got = run(PLACES, places(zoom=10, old=True, moves=[(1.5, 0, 10)]))
+    first, far = got["out"]
+    assert got["off"] and first["ids"] == ["Baiona@43.520,-1.475", "Ciboure@43.380,-1.670"]
+    assert len([a for a in far["asked"] if "bbox" in a]) == 1
+
+
+def hm(ts: int, offset: int) -> str:
+    t = datetime.fromtimestamp(ts + offset, tz=UTC)
+    return f"{t.hour} h {t.minute:02d}"
+
+
+def beach(**more: Any) -> dict[str, Any]:
+    return {"id": "beach-grande-plage-0a1b", "name": "Grande Plage", "lat": 43.4832, "lon": -1.5586, "kind": "beach", "weather": BIARRITZ, **more}
+
+
+def test_the_sheet_of_a_beach_has_its_weather_its_sea_its_tide_its_uv_and_its_bathing_water() -> None:
+    spot = {"id": "biarritz-grande-plage", "name": "Grande Plage de Biarritz", "lat": 43.4847, "lon": -1.5583, "km": 0.17}
+    bathing = {"id": "b1", "type": "bathing", "name": "Grande Plage", "quality": "excellent", "lat": 43.4836, "lon": -1.5587, "km": 0.05}
+    page = render(town=beach(extra=SEA, spot=spot, bathing=bathing), now_ms=SEA_NOW * 1000)["page"]
+    words = text(page)
+    point, tides = SEA["point"], SEA["tides"]
+    offset, marine = point["utc_offset_s"], point["marine"]
+    assert "Grande Plage Plage · Maintenant ·" in words  # what it is, then the weather of its cell as a town's
+    sea = f"Vagues {marine['wave_height_m']:.1f} m · {round(marine['wave_period_s'])} s · eau {round(marine['sea_surface_temperature_c'])}° · agitée".replace(".", ",")
+    today = next(d for d in point["daily"] if d["date"] == datetime.fromtimestamp(SEA_NOW + offset, tz=UTC).date().isoformat())
+    assert f"{sea} · UV max {round(today['uv_max'])}" in words
+    ahead = sorted((next(e for e in tides["extremes"] if e["kind"] == k and e["time_utc"] > SEA_NOW) for k in ("high", "low")), key=lambda e: e["time_utc"])
+    coef = min(tides["coefficients_estimated"], key=lambda k: abs(k["brest_high_water_utc"] - SEA_NOW))["value"]
+    tide = " · ".join(("PM " if e["kind"] == "high" else "BM ") + hm(e["time_utc"], offset) for e in ahead)
+    assert f"Marée : {tide} · coef. {coef} (estimé)" in words
+    assert "Qualité de l’eau : Excellente · Grande Plage" in words
+    # its button: the Sea page of the surf spot nearest to it, named with how far it is
+    assert re.search(r'<button class="go" data-open-sea="biarritz-grande-plage" title="Page Mer : Grande Plage de Biarritz, à 0,2&nbsp;km"', page)
+    assert ">Plage</span></button>" in page and "data-open-mountain" not in page
+
+
+def test_a_beach_without_a_surf_spot_near_has_no_button_and_says_while_its_sea_is_read() -> None:
+    page = render(town=beach(extra=None))["page"]
+    assert "data-open-sea" not in page and "Lecture de la mer de cette plage…" in text(page)
+    page = render(town=beach(extra=None, extraFailed=True, weather=None))["page"]
+    words = text(page)
+    assert "Pas encore lu : nouvel essai dans une minute." in words and "Lecture de la météo de ce point…" in words and "ville" not in words
+
+
+def ski(**more: Any) -> dict[str, Any]:
+    return {"id": "ski-chamonix-0c1d", "name": "Les Grands Montets", "lat": 45.96, "lon": 6.96, "kind": "ski_area", "weather": BIARRITZ, **more}
+
+
+MOUNTAIN = {"top_m": 3275, "base_m": 1235, "top": {"current": {"temp_c": -9.6}}, "base": {"current": {"temp_c": 1.2}}, "snow": SNOW,
+            "area": {"id": "ski-chamonix-0c1d", "name": "Les Grands Montets"}}
+
+
+def test_the_sheet_of_a_ski_area_has_its_altitudes_the_temperature_and_the_snow_there() -> None:
+    page = render(town=ski(extra=MOUNTAIN, mountain=True))["page"]
+    words = text(page)
+    levels = sorted(SNOW["levels"], key=lambda level: level["elevation_m"])
+    assert "Les Grands Montets Domaine skiable · Maintenant ·" in words
+    assert "Sommet 3 275 m -10° · Pied 1 235 m 1°" in words.replace("−", "-")
+    depth = lambda cm: f"{cm / 100:.2f} m".replace(".", ",") if cm >= 100 else f"{cm} cm"  # noqa: E731
+    assert f"Neige : {depth(levels[-1]['depth_cm'])} en haut, {depth(levels[0]['depth_cm'])} en bas" in words
+    assert '<button class="go" data-open-mountain="ski-chamonix-0c1d">' in page and ">Montagne</span>" in page
+    # without the Mountain page, no button; an area without an altitude says so
+    assert "data-open-mountain" not in render(town=ski(extra=MOUNTAIN, mountain=False))["page"]
+    assert "Ce domaine n’a pas d’altitude connue." in text(render(town=ski(extra={**MOUNTAIN, "top_m": None}, mountain=True))["page"])
+    assert "Lecture des altitudes de ce domaine…" in text(render(town=ski(extra=None, mountain=True))["page"])
+
+
+SHEET = r"""
+  const card = Object.create(VigieCard.prototype);
+  const asked = [];
+  Object.assign(card, { _lang: 'fr', _page: 'map', _config: { type: 'custom:vigie-card', entry_id: 'e1', _pages: i.pages, stations: i.stations || [] },
+    _mapData: { spots: i.spots }, _places: { list: i.bathing }, _renderSoon() {}, _render() {}, _fetchMountain() { asked.push(stationAsk(this._stationNow())); },
+    _hass: { callWS: async (m) => { asked.push(m); return i.answer; } } });
+  const t = i.town;
+  const more = card._placeSheetOf(t, t.id);
+  await card._fetchPlaceSheet({ ...t });
+  const kept = card._placeSheetOf(t, t.id);
+  let mountain = null;
+  if (t.kind === 'ski_area') {
+    card._mapSel = { kind: 'town', id: t.id, town: t };
+    card._mapOpenMountain(t.id);
+    mountain = { page: card._page, station: card._station, stations: stationsOf(card._config).map((s) => s.ski_area || s.name) };
+    card._page = 'map';
+    card._dropTemps();
+  }
+  return { more, kept: { extra: !!kept.extra, failed: kept.extraFailed }, asked, mountain, after: { temp: card._tempStation, station: card._station } };
+"""
+
+
+def test_the_sheet_of_a_beach_finds_its_surf_spot_and_its_bathing_site_and_reads_its_sea_once() -> None:
+    spots = [{"id": "far", "name": "Loin", "lat": 43.53, "lon": -1.5586}, {"id": "near", "name": "Près", "lat": 43.47, "lon": -1.5586}]
+    bathing = [{"id": "b-near", "type": "bathing", "name": "Près", "quality": "good", "lat": 43.48, "lon": -1.5586},
+               {"id": "b-unknown", "type": "bathing", "name": "Sans classe", "quality": None, "lat": 43.4832, "lon": -1.5586},
+               {"id": "b-port", "type": "port", "name": "Port", "quality": "excellent", "lat": 43.4832, "lon": -1.5586}]
+    t = {"id": "beach-grande-plage-0a1b", "name": "Grande Plage", "lat": 43.4832, "lon": -1.5586, "kind": "beach"}
+    got = run(SHEET, {"town": t, "pages": ["home", "sea", "map"], "spots": spots, "bathing": bathing, "answer": SEA})
+    assert got["more"]["spot"]["id"] == "near" and 1.4 < got["more"]["spot"]["km"] < 1.5  # 5.2 km for the other: too far
+    assert got["more"]["bathing"]["id"] == "b-near" and got["more"]["extra"] is None
+    assert got["asked"] == [{"type": "vigie/card/data_at", "lat": 43.4832, "lon": -1.5586, "entry_id": "e1"}]
+    assert got["kept"] == {"extra": True, "failed": False}
+    # a card without the Sea page has no spot for its beaches
+    assert run(SHEET, {"town": t, "pages": ["home", "map"], "spots": spots, "bathing": [], "answer": SEA})["more"]["spot"] is None
+    # a sea that could not be read: said, and kept for nothing
+    failed = run(SHEET, {"town": {**t, "id": "beach-other-0000"}, "pages": ["map"], "spots": [], "bathing": [], "answer": None})
+    assert failed["kept"] == {"extra": False, "failed": True}
+
+
+def test_a_ski_area_opens_the_mountain_page_on_itself_until_another_page_is_chosen() -> None:
+    t = {"id": "ski-chamonix-0c1d", "name": "Les Grands Montets", "lat": 45.96, "lon": 6.96, "kind": "ski_area"}
+    st = {"name": "Chez moi", "latitude": 45.1, "longitude": 6.1, "top_m": 2000}
+    got = run(SHEET, {"town": t, "pages": ["home", "map", "mountain"], "stations": [st], "spots": [], "bathing": [], "answer": MOUNTAIN})
+    assert got["more"] == {"id": t["id"], "extra": None, "extraFailed": False, "mountain": True}
+    assert got["asked"][0] == {"type": "vigie/card/mountain", "lat": 45.96, "lon": 6.96, "ski_area": t["id"], "entry_id": "e1"}
+    assert got["mountain"] == {"page": "mountain", "station": 1, "stations": ["Chez moi", t["id"]]}
+    assert got["asked"][1] == {"lat": 45.96, "lon": 6.96, "ski_area": t["id"], "name": "Les Grands Montets"}  # its altitudes, those of the area
+    assert got["after"] == {"temp": None, "station": 0}  # back on the Map page: the station shown before it
+    # a station of the card on that ski area is the one shown, without a station of its own
+    own = {"name": "Grands Montets", "latitude": 45.95, "longitude": 6.97, "ski_area": t["id"]}
+    got = run(SHEET, {"town": t, "pages": ["mountain", "map"], "stations": [st, own], "spots": [], "bathing": [], "answer": MOUNTAIN})
+    assert got["mountain"] == {"page": "mountain", "station": 1, "stations": ["Chez moi", t["id"]]}
+    assert run(SHEET, {"town": t, "pages": ["map"], "spots": [], "bathing": [], "answer": MOUNTAIN})["more"]["mountain"] is False

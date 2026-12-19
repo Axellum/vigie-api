@@ -77,11 +77,13 @@ def corsaires() -> dict[str, Any]:
     return next(s for s in MAP["spots"] if s["id"] == SPOT)
 
 
-def test_the_page_its_activities_its_zone_and_its_credit() -> None:
+def test_the_page_its_zone_and_its_credit() -> None:
     out = render()
     page, words = out["page"], text(out["page"])
-    assert page.count("data-mact=") == 3 and 'class="mact on" role="tab" aria-selected="true" data-mact="surf"' in page
-    assert words.startswith("Surf Kite Bateau") and "Pêche" not in words and '<div class="carte-zone"><button class="clq" data-layers' in page and "fiche" not in page
+    # No chips of activities over the map any more (the owner's decision 3, 2026-12-19): the beaches and the ski areas are pills of
+    # the map, and the sheet of a spot has all its activities.
+    assert "data-mact=" not in page and "macts" not in page and not words.startswith("Surf")
+    assert '<div class="carte-page" style="' in page and '"><div class="carte-zone"><button class="clq" data-layers' in page and "fiche" not in page
     # who the points are from: the spots, their hour and the places (the background says its own in the map's corner)
     assert "Données : Open-Meteo, Copernicus, EOT20, OpenStreetMap, GIP Littoral, Shom, Sandre, ministère de la Santé (data.gouv.fr)" in words
     assert out["places"] == len(PLACES["places"]) == CATALOGUE["count"]
