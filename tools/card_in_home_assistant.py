@@ -49,9 +49,12 @@ WIDTHS = {"phone": (390, 1100), "wall": (1280, 900)}
 PAGES = ("home", "details", "place", "sea", "map", "mountain")
 # A station of the Mountain page, at a public place (the replay answers every station with the point recorded at Chamonix).
 STATION = {"name": "Chamonix", "latitude": 45.92, "longitude": 6.87, "base_m": 1350, "top_m": 2400}
-# What the Mountain page draws of a station when the instance gave its weather at both altitudes and its bulletin (its titles
-# are in capitals on the screen, and "24 h" holds a no-break space: compared without case, every space a space).
-MOUNTAIN_WORDS = ("iso 0", "avalanches", "24 h · en haut et en bas", "bulletin d’avalanches")
+# What each tab of the Mountain page draws of a station when the instance gave its weather at both altitudes and its bulletin
+# (sketch B, 2026-12-19: Area, Avalanche, Altitude; its titles are in capitals on the screen, and "24 h" holds a no-break space:
+# compared without case, every space a space), and the credit of its sources under every tab.
+MOUNTAIN_WORDS = {"domain": ("iso 0", "frise 72 h", "avalanches"), "avalanche": ("bulletin d’avalanches",),
+                  "altitude": ("24 h · en haut et en bas",)}
+MOUNTAIN_CREDIT = "données : météo-france ("
 # What the Sea page draws of the beach of the spot recorded (its forecast, its verdicts and its bathing site).
 SEA_WORDS = ("plage des corsaires", "vagues", "rafales", "surf", "vent", "maintenant", "infos plage et prévisions")
 # What is cut or crowded in a page of the card: a text ended by an ellipsis, or the texts of two neighbouring columns less
@@ -369,8 +372,17 @@ def main(argv: list[str] | None = None) -> int:
                     text = card.locator(".page").inner_text()
                     if not text.strip() or "ne répondent pas" in text:
                         problems.append(f"{name}/{page_id}: empty or in error: {text[:120]!r}")
-                    if page_id == "mountain" and (absent := [w for w in MOUNTAIN_WORDS if w not in re.sub(r"\s", " ", text.lower())]):
-                        problems.append(f"{name}/{theme}/mountain: no {absent} in {text[:160]!r}")
+                    if page_id == "mountain":  # each tab, its own words and the credit, then the first tab again
+                        for tab, words in MOUNTAIN_WORDS.items():
+                            card.locator(f'.page [data-mtn-tab="{tab}"]').click()
+                            card.locator(f'.page [data-mtn-tab="{tab}"][aria-pressed="true"]').wait_for()
+                            seen = re.sub(r"\s", " ", card.locator(".page").inner_text().lower())
+                            if absent := [w for w in (*words, MOUNTAIN_CREDIT) if w not in seen]:
+                                problems.append(f"{name}/{theme}/mountain/{tab}: no {absent} in {seen[:160]!r}")
+                            if tab != "domain":
+                                card.screenshot(path=str(args.out / f"{name}_{theme}_mountain_{tab}.png"))
+                        card.locator('.page [data-mtn-tab="domain"]').click()
+                        card.locator('.page [data-mtn-tab="domain"][aria-pressed="true"]').wait_for()
                     if page_id == "sea":  # the beach is asked when the page is drawn: its answer replaces the page of before
                         try:
                             card.locator(".page .mc-hours").wait_for(timeout=30_000)
