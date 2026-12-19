@@ -103,13 +103,18 @@ def test_the_page_in_english_and_on_a_wide_card() -> None:
     assert "Clays (shrink-swell)" in risks and "medium here, high in the commune" in risks and "low (zone 2)" in risks
 
 
-def test_the_page_is_shown_only_in_france_with_something_to_show() -> None:
-    assert "place" not in render(normals=None)["pages"]  # outside France
+def test_the_water_and_the_risks_of_the_place_are_shown_only_in_france_with_something_to_show() -> None:
+    # The page itself is always there with its Risks tab, the old Alerts page, as that page was (the warnings are not read here):
+    # the water and the risks of Géorisques are not.
+    def bare(out: dict[str, Any]) -> bool:
+        return out["views"] == ["risks"] and "Eau & Sols" not in text(out["page"]) and "Géorisques" not in text(out["page"])
+
+    assert bare(render(normals=None, view="risks"))  # outside France
     assert render(normals=None, provider="Météo-France AROME")["wanted"] is True
-    assert "place" not in render(place=None)["pages"]  # not read yet
-    assert "place" not in render(available=False)["pages"]  # an integration older than the page
+    assert bare(render(place=None, view="risks"))  # not read yet
+    assert bare(render(available=False, view="risks"))  # an integration older than the page
     outside = {"risks": {"status": "outside_coverage", "natural": [], "technological": []}, "water": {"status": "outside_coverage", "rivers": []}}
-    assert "place" not in render(place=outside)["pages"]
+    assert bare(render(place=outside, view="risks"))
     # Risks alone: one view, no hint to swipe.
     # (the Summary and the Risks tab: the Summary says the risks of the place)
     alone = render(place={"risks": PLACE["risks"], "water": {"status": "available", "rivers": [], "main": None, "groundwater": None}}, view="risks")

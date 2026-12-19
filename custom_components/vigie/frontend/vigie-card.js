@@ -4805,17 +4805,18 @@ const placeHasWater = (w) => w?.status === 'available' && ((w.rivers || []).leng
 const lieuPlace = (c) => (c.inFrance && c.placeAvailable !== false ? c.place || null : null);
 const lieuHasWater = (c) => placeHasWater(lieuPlace(c)?.water) || !!droughtItem(c, 'vigilance') || !!soilItem(c, true);
 const OF_WATER = ['drought', 'soil']; // the lines of the season that the Water & Soil tab says in full
-const lieuHasAlerts = (c) => !!c.data?.warnings || (Array.isArray(c.data?.earthquakes?.earthquakes) && c.data.earthquakes.earthquakes.length > 0) ||
-  seasonItems(c).some((it) => !OF_WATER.includes(it.id));
-const lieuHasRisks = (c) => placeHasRisks(lieuPlace(c)?.risks) || lieuHasAlerts(c);
-// The Climate tab is the old Normal? page, there when the normals are and give it something to draw (a figure of the month or of the
-// records, the gusts, the day measured at the station, the wind it measures); the gauge of the Summary needs a figure of the month.
+// The Risks tab is there always, as the old Alerts page was: it says "Warnings unknown" when the warnings are not read (the link of
+// the home page's warnings opens it).
+const lieuHasRisks = () => true;
+// The Climate tab is the old Normal? page, there when the normals are read and give it something to draw (a figure of the month or of
+// the records, the gusts forecast or their record, the wind the station measures, the days it measured); the gauge of the Summary
+// needs a figure of the month or of the records.
 const lieuHasGauge = (c) => {
   const N = c.normals;
   return N?.status === 'available' && [N.normals?.tmax_mean_c?.value, N.normals?.tmin_mean_c?.value, N.records?.tmax_c?.value, N.records?.tmin_c?.value, N.records?.rain_day_mm?.value].some(num);
 };
-const lieuHasClimate = (c) => lieuHasGauge(c) || (c.normals?.status === 'available' &&
-  (num(c.normals.records?.gust_ms?.value) || num(c.data?.station_wind?.wind_speed_kmh) || (c.data?.climate_recent?.status === 'available' && (c.data.climate_recent.days || []).length > 0)));
+const lieuHasClimate = (c) => lieuHasGauge(c) || (c.normals?.status === 'available' && (num(c.normals.records?.gust_ms?.value) ||
+  num(c.point?.short_term?.gusts?.max_kmh) || num(c.data?.station_wind?.wind_speed_kmh) || (c.data?.climate_recent?.status === 'available' && (c.data.climate_recent.days || []).length > 0)));
 const lieuHasSummary = (c) => !!c.data?.warnings || !!avalancheOf(c) || lieuHasWater(c) || placeHasRisks(lieuPlace(c)?.risks) || lieuHasGauge(c);
 const lieuTabs = (c) => [lieuHasSummary(c) ? 'summary' : null, lieuHasWater(c) ? 'water' : null, lieuHasRisks(c) ? 'risks' : null, lieuHasClimate(c) ? 'climate' : null,
   sargassum(c) ? 'sargassum' : null, eclipse(c) ? 'eclipse' : null].filter(Boolean);
@@ -5023,12 +5024,12 @@ function vigBar(c, g, w) {
 }
 const warningWhen = (c, g) => (g.onset !== null && g.onset > c.now ? c.t('from', { t: dayWord(c, g.onset, true) }) : g.expires !== null && !g.open ? c.t('until', { t: dayWord(c, g.expires, true) }) : '');
 function lieuVigil(c, w) {
-  const W = c.data?.warnings;
-  if (!W) return '';
+  // Warnings not read: "Warnings unknown", as the home page says, and nothing about the rivers (not known either).
+  const read = !!c.data?.warnings, W = c.data?.warnings || {};
   const P = c.P, groups = warningGroups(c), compact = !c.wide, top = groups[0], col = top ? P[LEVEL_COLOUR[top.level]] : null;
   const floods = c.inFrance ? (W.vigilances || []).filter((v) => v.source === 'vigicrues' && LEVEL_RANK[v.level]).sort((a, b) => LEVEL_RANK[b.level] - LEVEL_RANK[a.level]) : [];
   const level = floods[0] ? c.t(`level_${floods[0].level}`).toLowerCase() : '';
-  const floodWords = !c.inFrance ? '' : floods[0] ? c.t(compact ? 'lieu_floods' : 'pl_vigicrues', { level }) : c.t(compact ? 'lieu_floods_none' : 'pl_vigicrues_none');
+  const floodWords = !c.inFrance || !read ? '' : floods[0] ? c.t(compact ? 'lieu_floods' : 'pl_vigicrues', { level }) : c.t(compact ? 'lieu_floods_none' : 'pl_vigicrues_none');
   const name = (g) => `${esc(PHENOMENON[c.lang][g.phenomenon] || g.phenomenon)} \u00B7 ${c.t(`level_${g.level}`)}`;
   const none = !(W.vigilances || []).length && W.note ? c.t('no_coverage') : W.max_level === 'none' ? c.t(compact ? 'no_warning' : 'nothing') : c.t('warnings_unknown');
   let s;
@@ -5246,7 +5247,7 @@ function lieuWaterTab(c, chips) {
 }
 function lieuRisksTab(c, chips) {
   const R = lieuPlace(c)?.risks, G = placeHasRisks(R), half = Math.floor((c.W - 28) / 2);
-  const A = lieuHasAlerts(c) ? alertsParts(c, OF_WATER) : null;
+  const A = alertsParts(c, OF_WATER);
   let geo = '';
   if (G) {
     const nat = riskList(c, R, 'natural'), tech = riskList(c, R, 'technological');
@@ -7364,7 +7365,8 @@ class VigieCard extends HTMLElement {
     if (this._at && idle !== 'none' && quiet >= IDLE_RETURN_MS && !this._naming) this._showAt(null);
     if (idle === 'cycle' && quiet >= CYCLE_MS && Date.now() - (this._cycled || 0) >= CYCLE_MS) {
       const pages = this._visible || [];
-      if (pages.length > 1) { this._page = pages[(pages.indexOf(this._page) + 1) % pages.length]; this._cycled = Date.now(); this._defil = {}; this._render(); }
+      // The Place page comes round on its opening tab (the Summary), as from the bar, not on the tab someone left it on.
+      if (pages.length > 1) { this._page = pages[(pages.indexOf(this._page) + 1) % pages.length]; if (this._page === 'place') this._placeView = this._config?._tab || null; this._cycled = Date.now(); this._defil = {}; this._render(); }
     } else if (idle === 'return' && quiet >= IDLE_RETURN_MS) {
       // Back to the opening page, its strips back to now.
       const start = this._startPage(), scrolled = Object.values(this._defil || {}).some(Boolean);

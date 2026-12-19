@@ -117,8 +117,9 @@ def test_the_place_page_has_a_sargassum_view_with_every_commune() -> None:
 
 
 def test_without_the_bulletin_the_place_page_is_as_before() -> None:
+    # The Risks tab alone (the old Alerts page, always there, as that page was), no view of the sargassum.
     out = render(None)
-    assert out["views"] == [] and "place" not in out["pages"]
+    assert out["views"] == ["risks"] and "Sargasses" not in text(out["place"])
 
 
 def test_in_english() -> None:

@@ -164,7 +164,8 @@ def render(eclipse: Any, now_ms: int = NOW_MS, *, lang: str = "fr", width: int =
 def test_months_before_the_place_page_has_the_view_and_the_season_says_nothing() -> None:
     out = render(card_eclipse())
     assert all(it["id"] != "eclipse" for it in out["items"])
-    assert out["views"] == ["eclipse"] and "place" in out["pages"]
+    # The Risks tab (the old Alerts page) is always there, as that page was; the warnings are not read here.
+    assert out["views"] == ["risks", "eclipse"] and "place" in out["pages"]
     page = text(out["place"])
     assert "Lundi 2 août 2027 Éclipse partielle ici · 73 % du Soleil caché Totale ailleurs sur sa bande" in page
     # The clocks of Biarritz in August (summer time), not the offset of the point in November.
@@ -201,9 +202,10 @@ def test_the_day_before_the_hourly_forecast_says_its_cover() -> None:
 @node
 def test_once_it_is_over_nothing_is_left() -> None:
     out = render(card_eclipse(), AFTER_MS)
-    assert all(it["id"] != "eclipse" for it in out["items"]) and out["views"] == [] and "place" not in out["pages"]
-    assert render(None)["views"] == []
-    assert render(card_eclipse(visible=False))["views"] == []
+    # Nothing of the eclipse: the page is the Risks tab alone (the old Alerts page, always there, as that page was).
+    assert all(it["id"] != "eclipse" for it in out["items"]) and out["views"] == ["risks"] and "Éclipse" not in text(out["place"])
+    assert render(None)["views"] == ["risks"]
+    assert render(card_eclipse(visible=False))["views"] == ["risks"]
 
 
 @node

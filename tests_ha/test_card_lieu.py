@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -109,12 +110,14 @@ def test_a_tab_with_nothing_to_show_is_not_in_the_menu() -> None:
     bare["data"]["eclipse"] = None
     bare["data"]["point"]["drought"] = None
     assert render(bare)["tabs"] == ["summary", "risks"]
-    # Nothing at all (no warnings, no answer of the place): the page is not offered.
+    # Nothing at all (no warnings, no answer of the place): the Risks tab stays, as the old Alerts page was always there, and says the
+    # warnings are unknown; the link of the home page's warnings (`data-go="alerts"`) has a page to open.
     empty = copy.deepcopy(bare)
     empty["data"]["warnings"] = None
     empty["data"]["point"]["avalanche"] = None
     gone = render(empty)
-    assert gone["tabs"] == [] and "place" not in gone["pages"]
+    assert gone["tabs"] == ["risks"] and "place" in gone["pages"]
+    assert "Vigilances inconnues" in text(gone["page"]) and "Vigilances inconnues" in text(gone["old"]["alerts"])
 
 
 def test_the_page_stays_with_the_card_choosing_a_view_that_is_not_there() -> None:
@@ -189,6 +192,14 @@ link._go('alerts'); seen.push(['alerts-again', link._page, link._placeView]);
 out.go = seen;
 // A page that is not on the card is not reached.
 const only = open({ pages: ['home', 'details'] }, ['home', 'details']); only._go('alerts'); out.not_listed = only._page;
+// A screen that goes through the pages by itself (`idle: cycle`) comes round to the Place page on its opening tab, not on the tab left.
+out.cycle = [{ pages: ['home', 'place'], idle: 'cycle' }, { pages: ['home', 'normal'], idle: 'cycle' }].map((config) => {
+  const c = open(config, ['home', 'place']);
+  c._render = () => {}; c._clockSync = () => {};
+  c._placeView = 'water'; c._page = 'home'; c._touched = 0; c._cycled = 0;
+  c._idle();
+  return [c._page, c._placeView ?? null];
+});
 // An old configuration is still valid; one that lists nothing the card knows is not.
 const valid = [['alerts'], ['normal'], ['alerts', 'normal', 'place'], ['home', 'nowhere']].map((pages) => { try { new Card().setConfig({ pages }); return true; } catch (e) { return false; } });
 out.valid = valid;
@@ -240,6 +251,11 @@ def test_the_links_to_the_old_pages_open_their_tab(card: dict[str, Any]) -> None
         ["alerts-again", "place", "risks"],
     ]
     assert card["not_listed"] == "home"  # a card without the page does not go to it
+
+
+def test_a_screen_going_through_the_pages_comes_to_the_place_page_on_its_opening_tab(card: dict[str, Any]) -> None:
+    # As from the bar: the Summary, or the tab of the old page the configuration lists (`normal`: the Climate tab).
+    assert card["cycle"] == [["place", None], ["place", "climate"]]
 
 
 def test_old_configurations_stay_valid(card: dict[str, Any]) -> None:
@@ -394,3 +410,48 @@ def test_the_keys_of_every_language_are_the_same() -> None:
     for name in ("pl_summary", "pl_climate", "pl_water", "lieu_official", "lieu_massif", "lieu_water", "lieu_risks", "lieu_climate", "lieu_icpe"):
         assert name in keys["fr"] and name in keys["en"], name
     assert not keys["others"]
+
+
+def test_warnings_not_read_are_said_unknown_on_the_summary_and_on_the_risks_tab() -> None:
+    # As the home page says it, and the old Alerts page did; nothing is said of the rivers, not known either.
+    base = copy.deepcopy(demo("chamonix"))
+    base["data"]["warnings"] = None
+    for width in (720, 400):
+        out = render(base, width=width)
+        summary, risks = text(out["by_tab"]["summary"]), text(out["by_tab"]["risks"])
+        assert "Vigilances inconnues" in summary and "Vigilances inconnues" in risks, width
+        assert "pas de vigilance" not in summary and "Crues : RAS" not in summary, width
+
+
+def test_the_climate_tab_is_there_when_the_old_normal_page_drew_the_gusts() -> None:
+    # The normals read without a figure of the month or of the records, nor the station's wind or days: the old page drew the gusts
+    # forecast, and the Climate tab does.
+    base = copy.deepcopy(demo("chamonix"))
+    base["data"]["normals"] = {**base["data"]["normals"], "normals": {}, "records": {}}
+    base["data"]["station_wind"] = None
+    base["data"]["climate_recent"] = None
+    out = render(base)
+    old = text(out["old"]["normal"])
+    assert "climate" in out["tabs"] and "Rafales" in old and old in text(out["by_tab"]["climate"])
+
+
+def test_the_water_lines_of_the_season_are_not_said_again_on_the_risks_tab() -> None:
+    # Biarritz: the soil moisture is a line of the season; the Water & Soil tab says it, the Risks tab not again.
+    out = render("biarritz")
+    water, risks = text(out["by_tab"]["water"]), text(out["by_tab"]["risks"])
+    assert "Humidité du sol sur 10 jours" in water and "Humidité du sol sur 10 jours" not in risks
+    assert "Très sec" not in risks
+
+
+def test_the_notes_under_the_river_of_the_summary_name_each_river_once() -> None:
+    # Biarritz: the Adour has two stations near it; the notes give the nearest, then the next river (the Nive).
+    words = text(render("biarritz")["by_tab"]["summary"])
+    notes = words[words.index("Débit") : words.index("Nappe")]
+    assert notes.count("Adour") == 1 and "La Nive" in notes
+
+
+def test_the_thermometer_of_the_climate_tab_goes_down_to_90_px_when_the_card_is_short() -> None:
+    # On a 300 px card the tabs' row takes a line more than the old page had: measured too tall, the thermometer is 90 px (it stopped
+    # at 110, and the tab ran 17 px over its height).
+    climate = render(width=300, view="climate", squeeze=400)["by_tab"]["climate"]
+    assert "90" in re.findall(r'<svg width="\d+" height="(\d+)"', climate)
