@@ -508,17 +508,19 @@ COMMERCIAL_USE: dict[str, CommercialUse] = {
         CommercialUse(
             "towns_list",
             "allowed",
-            "A list chosen by Vigie from three sources that allow it: the list of communes of data.gouv.fr (Licence Ouverte 2.0, as the "
-            "dataset states it), Natural Earth's populated places (public domain, as its terms page states it) and the places of "
+            "A list chosen by Vigie from sources that allow it: the list of communes of data.gouv.fr (Licence Ouverte 2.0, as the "
+            "dataset states it), Natural Earth's populated places (public domain, as its terms page states it), the places of "
             "OpenStreetMap that the tiles of the site's base map carry (ODbL 1.0: any use, with the credit, and a database made from it is "
-            "shared under the ODbL too, the list of towns is). Only the names, the positions and the populations are kept; the weather "
-            "given with them has its own lines.",
+            "shared under the ODbL too, the list of towns is), and the beaches and ski areas of France of Vigie's own catalogues (the IGN's "
+            "BD TOPO, Licence Ouverte 2.0, and OpenStreetMap, ODbL 1.0: the lines `ign_bdtopo` and `osm_beaches_ski`). Only the names, the "
+            "positions, the populations and the identifiers of the places are kept; the weather given with them has its own lines.",
             (
                 "https://www.data.gouv.fr/datasets/liste-des-communes-de-france-code-insee-codes-postaux-epci-population-superficie-62-indicateurs",
                 "https://www.naturalearthdata.com/about/terms-of-use/",
                 "https://www.openstreetmap.org/copyright",
+                "https://www.data.gouv.fr/datasets/bd-topo-r",
             ),
-            "2026-12-18",
+            "2026-12-19",
         ),
         CommercialUse(
             "meteofrance_overseas",

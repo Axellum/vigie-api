@@ -78,6 +78,7 @@ import httpx
 from app import clock
 from app.attribution import credit_text
 from app.collectors.base import BaseCollector, Collected
+from app.collectors.budget import QUOTAS, budget_fraction_from_env
 from app.collectors.grid import coord_str, snap_to_grid
 from app.collectors.meteofrance_weather import MODELS as METEOFRANCE_MODELS
 from app.collectors.meteofrance_weather import in_france_box
@@ -127,6 +128,18 @@ SOURCE_OPEN_METEO = "open-meteo"
 SOURCE_CREDITS = {SOURCE_METEOFRANCE: ("meteofrance_weather",), SOURCE_OPEN_METEO: ("open_meteo",)}
 
 TOWN_FIELDS = ("id", "name", "name_fr", "country", "lat", "lon", "population")
+# What a row is (ADR 0095): a town (``kind`` ``town``, ``place_id`` null), or a beach or a ski area of France read like a town, with the
+# identifier the catalogue of beaches or of ski areas gives it (``GET /v1/beaches``, ``GET /v1/ski/areas``), so that a map can offer the
+# weather of the place or its own page. Facts of the list, at the end of the row after the node (a column is only ever added at the end).
+PLACE_FIELDS = ("kind", "place_id")
+KIND_TOWN = "town"
+KIND_BEACH = "beach"
+KIND_SKI_AREA = "ski_area"
+KINDS = (KIND_TOWN, KIND_BEACH, KIND_SKI_AREA)
+# How the identifier of a beach and of a ski area begins in its catalogue (``app/data/beaches.json.gz``, ``app/data/ski-areas.json.gz``).
+PLACE_ID_PREFIXES = {KIND_BEACH: "beach-", KIND_SKI_AREA: "ski-"}
+# The columns of ``app/data/towns.json.gz``; a list written before ADR 0095 has the first seven only, and its rows are towns.
+LIST_FIELDS = TOWN_FIELDS + PLACE_FIELDS
 # A column is only ever added at the END (a client reads a row by the position of a name in ``fields``, and the old ones do not move).
 WEATHER_FIELDS = (
     "source", "time_utc", "temp_c", "weather_code", "is_day", "wind_kmh", "wind_dir_deg", "gust_kmh", "rain_1h_mm", "rain_3h_mm"
@@ -135,22 +148,23 @@ WEATHER_FIELDS = (
 # before the first read and null only for a town no instance of ours reads. A client takes it from here instead of snapping the
 # town's position itself: Python rounds half to even and JavaScript half up, so the two do not agree on a town on a half step.
 GRID_FIELDS = ("grid_lat", "grid_lon")
-FIELDS = TOWN_FIELDS + WEATHER_FIELDS + GRID_FIELDS
+FIELDS = TOWN_FIELDS + WEATHER_FIELDS + GRID_FIELDS + PLACE_FIELDS
 UNITS = {
     "temp_c": "°C", "wind_kmh": "km/h", "gust_kmh": "km/h", "wind_dir_deg": "degree", "rain_1h_mm": "mm", "rain_3h_mm": "mm", "time_utc": "s",
     "grid_lat": "degree", "grid_lon": "degree",
 }  # fmt: skip
 NOTE = (
-    "The weather of a fixed list of towns (chosen by Vigie from the communes of France of at least 10,000 inhabitants and the main "
-    "places of Natural Earth), read twice an hour at the node of the weather grid each falls in. A model forecast of the conditions "
-    "now, not a measure; GET /v1/points or GET /v1/point gives a place's full forecast. Not for safety."
+    "The weather of a fixed list of towns (chosen by Vigie from the communes of France of at least 10,000 inhabitants, the main "
+    "places of Natural Earth and the places of the base map of the site) and of the beaches and ski areas of France (`kind`), read "
+    "twice an hour at the node of the weather grid each falls in. A model forecast of the conditions now, not a measure; "
+    "GET /v1/points or GET /v1/point gives a place's full forecast. Not for safety."
 )
 PUBLIC_OPEN_METEO_HOSTS = ("open-meteo.com",)
 
 
 @dataclass(frozen=True)
 class Town:
-    """One town of the list, as ``tools/build_towns.py`` wrote it."""
+    """One row of the list, as ``tools/build_towns.py`` wrote it: a town, or a beach or a ski area of France (``kind``, ADR 0095)."""
 
     id: str
     name: str
@@ -159,6 +173,8 @@ class Town:
     lat: float
     lon: float
     population: Optional[int]
+    kind: str = KIND_TOWN
+    place_id: Optional[str] = None  # the identifier of the beach or the ski area in its catalogue; ``None`` for a town
 
 
 @dataclass(frozen=True)
@@ -180,12 +196,50 @@ class Reading:
 
 @functools.lru_cache(maxsize=4)
 def load_towns(path: Path = TOWNS_PATH) -> tuple[Town, ...]:
-    """The towns of the bundled list, in its order (largest population first); read once."""
+    """The rows of the bundled list, in its order (the towns, largest population first, then the beaches and the ski areas); read once."""
     data = json.loads(gzip.decompress(path.read_bytes()))
-    fields = data["fields"]
-    if tuple(fields) != TOWN_FIELDS:
-        raise ValueError(f"the list of towns has the fields {fields}, not {list(TOWN_FIELDS)}")
-    return tuple(Town(*row) for row in data["towns"])
+    fields = tuple(data["fields"])
+    if fields not in (LIST_FIELDS, TOWN_FIELDS):
+        raise ValueError(f"the list of towns has the fields {list(fields)}, not {list(LIST_FIELDS)}")
+    towns: list[Town] = []
+    for row in data["towns"]:
+        if not isinstance(row, list) or len(row) != len(fields):
+            raise ValueError(f"a row of the list of towns has {len(row) if isinstance(row, list) else 'no'} values for its {len(fields)} fields: {row!r:.80}")
+        town = Town(*row)
+        if not _kind_agrees(town):
+            raise ValueError(f"the row {town.id} of the list of towns is of kind {town.kind!r} with place_id {town.place_id!r}")
+        towns.append(town)
+    return tuple(towns)
+
+
+def _kind_agrees(town: Town) -> bool:
+    """A town has no ``place_id`` and no identifier of a catalogue; a beach or a ski area has its catalogue's identifier, a prefix and
+    something after it, which is also its row's ``id``."""
+    if not isinstance(town.id, str):
+        return False
+    if town.kind == KIND_TOWN:
+        return town.place_id is None and not town.id.startswith(tuple(PLACE_ID_PREFIXES.values()))
+    prefix = PLACE_ID_PREFIXES.get(town.kind)
+    return (
+        prefix is not None
+        and isinstance(town.place_id, str)
+        and town.place_id.startswith(prefix)
+        and len(town.place_id) > len(prefix)
+        and town.place_id == town.id
+    )
+
+
+def requests_a_read(nodes: Mapping[str, Sequence[tuple[float, float]]]) -> int:
+    """The requests one read of these nodes takes, each instance its own batches of ``BATCH_SIZE`` (``TownsWeatherCollector``)."""
+    return sum(math.ceil(len(points) / BATCH_SIZE) for points in nodes.values())
+
+
+def requests_allowed_a_read(fraction: float) -> int:
+    """How many requests one read may take: the ceiling of ``towns_weather`` an hour (``app/collectors/budget.py``), held to
+    ``fraction`` of it, shared by the reads of an hour and one more, which a restart or a read made up after a stale answer adds
+    (ADR 0090, ADR 0095). 170 an hour held to 90 %: 153, three reads of 51."""
+    calls = next(limit.calls for limit in QUOTAS["towns_weather"].limits if limit.window_s == 3600)
+    return int(calls * fraction // (3600 / REFRESH_S + 1))
 
 
 def self_hosted_forecast_url(env: Optional[Mapping[str, str]] = None) -> Optional[str]:
@@ -422,6 +476,20 @@ class TownsWeatherService:
             self.node_of[town.id] for town in self.towns if self.source_of[town.id] is not None
         )
         self.configured = any(nodes.values())
+        # One read must fit the ceiling of ``towns_weather`` (ADR 0095). ``tools/build_towns.py`` checks it on the grid of 0.05 degree,
+        # but the grid is the deployment's (``VIGIE_GRID_FORECAST_DEG``): a finer one gives more nodes (58 requests a read at 0.025,
+        # for 51). Said at start and in ``GET /v1/health``; the list is still read, and the batches past the ceiling are refused in the
+        # worst hour, their places keeping their reading of before (ADR 0093).
+        self.requests_a_read = requests_a_read(nodes)
+        self.requests_allowed = requests_allowed_a_read(budget_fraction_from_env())
+        if self.configured and self.requests_a_read > self.requests_allowed:
+            log.warning(
+                "one read of the towns takes %d requests on the grid of %s degree, more than the %d the ceiling of towns_weather lets"
+                " it take (app/collectors/budget.py): the last batches of a third read in an hour will be refused",
+                self.requests_a_read,
+                grid_deg,
+                self.requests_allowed,
+            )
         self.collector: Optional[TownsWeatherCollector] = (
             TownsWeatherCollector(nodes, gateway_url, open_meteo_url, http_client=http_client) if self.configured else None
         )
@@ -579,6 +647,7 @@ class TownsWeatherService:
                 )
             node = self.node_of[town.id]
             row.extend([None, None] if source is None else [node[0], node[1]])  # GRID_FIELDS
+            row.extend([town.kind, town.place_id])  # PLACE_FIELDS
             rows.append(row)
         generated = self._generated_utc
         credits = [*(key for source in sorted(sources_used) for key in SOURCE_CREDITS[source]), "towns_list"]
@@ -661,6 +730,8 @@ class TownsWeatherService:
             "last_refresh_utc": self.last_refresh_utc,
             "last_refresh_s": self.last_refresh_s,
             "last_error": self.last_error,
+            "requests_a_read": self.requests_a_read,
+            "requests_allowed": self.requests_allowed,
         }
 
 

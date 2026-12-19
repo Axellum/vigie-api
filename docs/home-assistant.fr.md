@@ -402,6 +402,23 @@ répond avec ce qu'elle a et le nombre de secondes après lequel redemander (`re
 épuisée). Pas le `/data/towns.json` du site lui-même : cette route appartient au site, pas à l'API, et une autre instance ne
 l'a pas. Les réponses sont réduites à ce que dessinent les pastilles et la fiche.
 
+**Au moment « maintenant », les pastilles viennent d'abord du résumé des villes de l'API** (`GET /v1/towns/weather`, ADR 0052
+et 0089 de l'API), comme sur le site : une seule réponse que l'API tient prête pour une liste fixe d'environ 3 800 villes, avec
+les conditions de chaque maille de la grille et la pluie de ses 3 prochaines heures. La carte demande avec `now` ; chaque ville
+dont le résumé a la maille arrive avec sa ligne (`now`) et n'a pas besoin de `/v1/points`, et seules les autres mailles sont
+lues comme plus haut. L'intégration demande le résumé quand une carte demande « maintenant » et que celui qu'elle garde a plus
+de 5 minutes (le `max-age` de la réponse), avec son `ETag` (un 304 tant que l'API n'a pas relu ses villes, deux fois par heure)
+; une ligne lue il y a plus de 2 heures n'est pas dessinée, et une réponse que l'API dit inutilisable (`stale`, pas `ok`) est
+écartée aussitôt : ces mailles sont lues par `/v1/points`. La pluie d'une pastille tirée d'une ligne est celle du modèle sur 3
+heures (`rain_3h_mm`). Une fois sa maille lue en entier (un autre moment de la barre puis retour, la fiche de la ville) et tant
+que cette lecture est fraîche (lue sur l'instance il y a moins de 15 minutes : l'intégration dit l'âge de chaque lecture,
+`age_s`, car elle sert aussitôt une maille gardée et la relit derrière), la pastille est tirée de celle-ci, comme sur le site :
+sa pluie est alors celle de la prévision immédiate par 5 minutes sur l'heure qui vient (PIAF, en France ; un pas inconnu
+n'ajoute rien), puis les heures du modèle après elle, prises par leur heure. Le crédit sous la carte nomme les sources des deux
+quand les deux sont dessinées. Les autres moments de la barre et la fiche d'une ville lisent la maille en entier, comme avant. Le résumé
+est une requête de plus dans la zone générale de l'API d'un serveur public (300 par minute pour une adresse), pas dans celle de
+`/v1/points`.
+
 **Le vent de la page Carte** fait deux calques de plus, éteints au départ, allumés dans le menu des calques. **Le vent
 prévu**, dessiné en traînées qui bougent avec lui comme sur la carte du site : la carte demande la liste des grilles de
 l'heure (`vigie/card/wind_field`, depuis le `/v1/wind/field` de l'instance,

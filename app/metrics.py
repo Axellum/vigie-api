@@ -195,17 +195,20 @@ PROVIDER_CACHE_MISSES_TOTAL = Counter(
 )
 
 # What a source that says whether its data is there (``reports_availability`` on its collector) answered: bounded, and about no place.
-# One outcome per collection, the answer kept in the cache, not one per HTTP request: VigiEau asks a point once more with a commune when
-# the first answer has no zone and no date, and only the answer kept is counted (two requests, one outcome); an answer refused (400 or
-# 409 for a commune) or a request that fails gives none.
+# One outcome per answer of zones kept in the cache (VigiEau ``/api/zones/v2``, for a point or a commune), not one per HTTP request:
+# VigiEau asks a point once more with a commune when the first answer has no zone and no date, and only the answer kept is counted
+# (two requests, one outcome). When that second request is refused (400, 409), fails (503, a late request) or is not JSON, the first
+# answer is the one kept and counted, and no failure is counted against the provider. A commune asked directly and refused (400, 409),
+# a first request that fails, and the list of departments give none.
 AVAILABILITY_STATUSES = ("available", "confirmed_none", "unavailable")
 
 PROVIDER_AVAILABILITY_OUTCOMES_TOTAL = Counter(
     "vigie_api_provider_availability_outcomes_total",
     "What a provider that says whether its data is there said, by status: available (it has the data and some applies), "
-    "confirmed_none (it checked and nothing applies), unavailable (it cannot say). One outcome per collection, the answer kept in the "
-    "cache, not per HTTP request (a point asked again with a commune counts once, for the answer kept) nor per request of a visitor; an "
-    "answer refused or a failed request gives none (see vigie_api_provider_errors_total). No place in any label. A provider that answers "
+    "confirmed_none (it checked and nothing applies), unavailable (it cannot say). One outcome per answer of zones kept in the cache, "
+    "not per HTTP request (a point asked again with a commune counts once, for the answer kept: the first when the second request is "
+    "refused or fails, which counts no failure) nor per request of a visitor; a commune asked directly and refused, a first request "
+    "that fails and the list of departments give none (see vigie_api_provider_errors_total). No place in any label. A provider that answers "
     "200 and unavailable for most of its reads looks healthy in vigie_api_provider_circuit_state while giving nothing.",
     labelnames=("provider", "status"),
     registry=REGISTRY,

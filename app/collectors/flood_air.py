@@ -10,13 +10,15 @@
 
 A variable a provider does not supply stays ``None``. A response that carries no usable
 value at all raises ``ValueError``, so the caller reports "unknown" instead of a default.
-The one exception is a river discharge the Flood API gives as a series of nothing but ``null`` for a cell: a well-formed
-answer that the discharge is unavailable there, not a failure (see ``NullDischargeError``). It does not say whether a river
-flows there: a coast, an island and a hole of the model run all answer the same.
+The one exception is a river discharge the Flood API gives as ``null`` for a cell (the whole series, or the day's value, or
+the ensemble maximum of a day): a well-formed answer that the discharge is unavailable there, not a failure (see
+``NullDischargeError``). It does not say whether a river flows there: a coast, an island and a hole of the model run all answer
+the same.
 """
 
 from __future__ import annotations
 
+import math
 import os
 from collections.abc import Mapping
 from datetime import datetime, timezone
@@ -62,20 +64,38 @@ def open_meteo_air_quality_url(env: Optional[Mapping[str, str]] = None) -> str:
     return raw or DEFAULT_OPEN_METEO_AIR_QUALITY_URL
 
 
-def _numbers(values: Any) -> list[float]:
-    """Keep the finite numbers of a provider list."""
-    return [x for x in (optional_float(v) for v in (values or [])) if x is not None]
+def _flood_series(daily: Mapping[str, Any], name: str) -> Optional[list[Optional[float]]]:
+    """The series ``name`` of a Flood answer, day by day, a ``null`` kept where it is (so that the first value stays the day's):
+    ``None`` when the answer does not have it. Raises ``ValueError`` when it is not a list of numbers and nulls (a string or a number
+    is not a series, and a value that is neither a number nor a null is not one of its days): a malformed answer."""
+    values = daily.get(name)
+    if values is None:
+        return None
+    if not isinstance(values, list):
+        raise ValueError(f"Open-Meteo Flood response: {name} is not a series")
+    series: list[Optional[float]] = []
+    for value in values:
+        if value is None:
+            series.append(None)
+        elif isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value):
+            series.append(float(value))
+        else:
+            raise ValueError(f"Open-Meteo Flood response: {name} holds a value that is not a number")
+    return series
 
 
 class NullDischargeError(ValueError):
-    """The Flood answer is well formed and its discharge is unavailable for the cell: every value of ``river_discharge`` is ``null``.
+    """The Flood answer is well formed and its discharge is unavailable for the cell: every value of ``river_discharge`` is
+    ``null``, or the day's (the first), or the ensemble maximum of a day.
 
-    It says nothing about a river being there or not (a coast, an island and a hole of the model run all answer the same)."""
+    The value of another day or of another series is never given in its place: the day's discharge is not the next day's, and the
+    maximum of the forecast is not the highest of the days that have one. It says nothing about a river being there or not (a
+    coast, an island and a hole of the model run all answer the same)."""
 
 
 class NullDischarge:
-    """What the cache keeps for a cell whose discharge the Flood API gives as nothing but ``null``; ``fetch_flood_risk`` turns it
-    into ``None`` (the discharge is unavailable, never a zero)."""
+    """What the cache keeps for a cell whose discharge the Flood API gives as ``null`` (see ``NullDischargeError``);
+    ``fetch_flood_risk`` turns it into ``None`` (the discharge is unavailable, never a zero)."""
 
 
 NULL_DISCHARGE = NullDischarge()
@@ -153,22 +173,31 @@ class OpenMeteoFloodCollector(BaseCollector[Union[FloodRiskStatus, NullDischarge
         (32.65 m3/s) was below the mean forecast (55.63 m3/s): the members only disagreed (maximum 146.57).
         The API gives no flood threshold or return period, so ``flood_alert_level`` stays null (unknown);
         official flood warnings come from ``/v1/vigilances`` (Vigicrues, MeteoAlarm, NWS...).
-        Raises ``NullDischargeError`` (a ``ValueError``) when the series of the discharge is there and holds nothing but ``null``
-        (the discharge is unavailable for the cell, whether or not a river flows there), and a plain ``ValueError`` when the answer is
-        not such a series (malformed: a failure).
+        Raises ``NullDischargeError`` (a ``ValueError``) when the series of the discharge is there and holds nothing but ``null``,
+        or a ``null`` for the day (its first value), or when the ensemble maximum is ``null`` for a day: the discharge is unavailable
+        for the cell (whether or not a river flows there), and no value of another day or series is given in its place. Raises a
+        plain ``ValueError`` when the answer is malformed (a failure): no series of the discharge or of the maximum (both are asked),
+        or a series that is not a list of numbers and nulls.
         """
         daily = payload.get("daily") or {}
-        series = daily.get("river_discharge")
-        discharges = _numbers(series)
-        if not discharges:
-            if isinstance(series, list) and series and all(value is None for value in series):
-                raise NullDischargeError("Open-Meteo Flood response has no river discharge value here (every value is null)")
+        if not isinstance(daily, Mapping):
+            raise ValueError("Open-Meteo Flood response: daily is not an object")
+        series = _flood_series(daily, "river_discharge")
+        if not series:
             raise ValueError("Open-Meteo Flood response has no river discharge")
-        means = _numbers(daily.get("river_discharge_mean"))
-        maxes = _numbers(daily.get("river_discharge_max")) or discharges
+        if all(value is None for value in series):
+            raise NullDischargeError("Open-Meteo Flood response has no river discharge value here (every value is null)")
+        if series[0] is None:
+            raise NullDischargeError("Open-Meteo Flood response has no river discharge for the day here (its first value is null)")
+        maxes = _flood_series(daily, "river_discharge_max")
+        if not maxes:
+            raise ValueError("Open-Meteo Flood response has no ensemble maximum of the discharge")
+        if any(value is None for value in maxes):
+            raise NullDischargeError("Open-Meteo Flood response has no ensemble maximum of the discharge for a day here")
+        means = [value for value in (_flood_series(daily, "river_discharge_mean") or []) if value is not None]
 
-        curr_q = round(discharges[0], 2)
-        max_q = round(max(maxes), 2)
+        curr_q = round(series[0], 2)
+        max_q = round(max(value for value in maxes if value is not None), 2)
         mean_q = round(sum(means) / len(means), 2) if means else None
 
         ratio = None if mean_q is None else round(max_q / max(mean_q, 1.0), 2)

@@ -214,9 +214,11 @@ def test_the_cells_are_taken_best_first_and_a_cell_that_needs_one_batch_more_is_
 
 
 def test_a_read_may_take_what_the_ceiling_leaves_the_reads_of_an_hour_and_one_more(monkeypatch: pytest.MonkeyPatch) -> None:
-    # 135 an hour held to 90 %: 121, over the two reads of an hour and one more (ADR 0089, third change). It was 24 with four reads an
-    # hour; the shipped list takes 24 a read, and growing it to what the tool now allows is a change of the list, not of the rhythm.
-    assert tool.max_batches_a_read() == 40
+    # 170 an hour held to 90 %: 153, over the two reads of an hour and one more (ADR 0089, third change; the ceiling of ADR 0095). It was
+    # 40 at 135 an hour, and 24 with four reads an hour at the same ceiling.
+    assert tool.max_batches_a_read() == 51
+    monkeypatch.setitem(QUOTAS, "towns_weather", Quota("vigie-towns-weather", (Limit(3600, 135),), "https://example.test"))
+    assert tool.max_batches_a_read() == 40  # the ceiling before ADR 0095: the beaches and ski areas did not fit it
     monkeypatch.setitem(QUOTAS, "towns_weather", Quota("vigie-towns-weather", (Limit(3600, 120),), "https://example.test"))
     assert tool.max_batches_a_read() == 36  # the ceiling of 120 an hour: 108 over three reads
     assert tw.REFRESH_S == 1800  # the two reads of an hour are what the division counts
@@ -252,7 +254,9 @@ def test_a_place_the_list_lacks_is_added_with_its_country_and_one_the_list_has_i
 
 
 def test_the_shipped_list_keeps_the_towns_of_adr_0052_and_adds_the_places_of_the_base_map_after_them() -> None:
-    towns = tw.load_towns()
+    rows = tw.load_towns()
+    towns = tuple(t for t in rows if t.kind == tw.KIND_TOWN)
+    assert rows[: len(towns)] == towns  # the beaches and the ski areas come after every town (ADR 0095)
     first_map = next(i for i, t in enumerate(towns) if t.id.startswith("bm-"))
     assert all(t.id.startswith("bm-") for t in towns[first_map:]) and first_map == 2165  # nothing of the list of ADR 0052 moved
     assert len({t.id for t in towns}) == len(towns)
@@ -263,9 +267,11 @@ def test_the_shipped_list_keeps_the_towns_of_adr_0052_and_adds_the_places_of_the
     assert len(set(cells_added)) == len(cells_added) and not set(cells_added) & cells_before  # a place is added only for a cell the list lacks
 
 
-def _requests_of_a_read_of_the_shipped_list() -> dict[str, int]:
-    """The requests of one read of the bundled list, per instance, as the service itself sends them (both instances configured)."""
-    service = tw.TownsWeatherService(tw.load_towns(), tool.DEFAULT_FORECAST_GRID_DEG, "http://gateway.test", "http://open-meteo.test")
+def _requests_of_a_read_of_the_shipped_list(kinds: tuple[str, ...] = tw.KINDS) -> dict[str, int]:
+    """The requests of one read of the bundled list (its rows of these ``kinds``), per instance, as the service itself sends them (both
+    instances configured)."""
+    rows = [town for town in tw.load_towns() if town.kind in kinds]
+    service = tw.TownsWeatherService(rows, tool.DEFAULT_FORECAST_GRID_DEG, "http://gateway.test", "http://open-meteo.test")
     nodes: dict[str, set[tuple[float, float]]] = {}
     for town in service.towns:
         source = service.source_of[town.id]
@@ -275,16 +281,28 @@ def _requests_of_a_read_of_the_shipped_list() -> dict[str, int]:
 
 
 def test_one_read_of_the_shipped_list_fits_the_ceiling_with_a_read_more() -> None:
+    # The hour of the ceiling slides: a slow read at 7 past, a quick one at 7 past the next hour and the read of 47 past between them can
+    # fall in one hour, so three reads have to fit, held to 90 %. With the beaches and ski areas of France a read takes 50 requests (ADR
+    # 0095): 150, which the ceiling of 170 an hour (153) holds, and which 135 (121) did not.
     requests = sum(_requests_of_a_read_of_the_shipped_list().values())
     assert requests <= tool.max_batches_a_read()
     ceiling = next(limit.calls for limit in QUOTAS["towns_weather"].limits) * 0.9
     assert (3600 / tw.REFRESH_S + 1) * requests <= ceiling  # the reads of an hour and one more inside one hour
 
 
-def test_the_shipped_list_takes_36_requests_a_read_14_to_the_gateway_and_22_to_the_self_hosted_open_meteo() -> None:
-    # The length chosen on 2026-12-18 (ADR 0090, amendment), under the 40 the ceiling lets the tool take: rebuilt with --max-batches 36.
-    # Counted as the service sends the requests, not from the cells of the list: see the next test.
+def test_the_shipped_list_takes_50_requests_a_read_with_the_beaches_and_ski_areas_26_to_the_gateway_and_24_to_the_self_hosted() -> None:
+    # Chosen on 2026-12-19 (ADR 0095): France alone, the ceiling raised to 170 an hour, 100 places a request at both instances. The places
+    # of metropolitan France go to the gateway (+12), the overseas beaches to the self-hosted Open-Meteo (+2).
     per_source = _requests_of_a_read_of_the_shipped_list()
+    assert per_source == {tw.SOURCE_METEOFRANCE: 26, tw.SOURCE_OPEN_METEO: 24}
+    assert sum(per_source.values()) * len(tw.READ_MINUTES) == 100  # requests an hour; 150 with a read more, under the 153 held
+
+
+def test_the_towns_of_the_shipped_list_take_36_requests_a_read_14_to_the_gateway_and_22_to_the_self_hosted_open_meteo() -> None:
+    # The length chosen on 2026-12-18 (ADR 0090, amendment), under the 40 the ceiling lets the tool take: rebuilt with --max-batches 36.
+    # Counted as the service sends the requests, not from the cells of the list: see the next test. The towns alone, without the beaches
+    # and the ski areas that come after them (ADR 0095): the tool chooses the places of the base map on the towns only.
+    per_source = _requests_of_a_read_of_the_shipped_list(kinds=(tw.KIND_TOWN,))
     assert per_source == {tw.SOURCE_METEOFRANCE: 14, tw.SOURCE_OPEN_METEO: 22}
     assert sum(per_source.values()) * len(tw.READ_MINUTES) == 72  # requests an hour, against 96 every 15 minutes in the morning
 
@@ -303,5 +321,181 @@ def test_the_tool_counts_the_nodes_of_each_instance_as_the_service_reads_them() 
 def test_the_list_file_says_where_the_places_of_the_base_map_come_from() -> None:
     data = json.loads(gzip.decompress((Path(tw.TOWNS_PATH)).read_bytes()))
     names = [s["name"] for s in data["sources"]]
-    assert len(names) == 3 and "OpenFreeMap" in names[2] and data["sources"][2]["licence"] == "ODbL 1.0"
+    assert len(names) == 5 and "OpenFreeMap" in names[2] and data["sources"][2]["licence"] == "ODbL 1.0"
     assert data["sources"][2]["sha256"] == tool.BASEMAP_TILES_SHA256
+    # the catalogues of France the beaches and the ski areas come from, as the repository holds them (ADR 0095)
+    assert [s["file"] for s in data["sources"][3:]] == ["app/data/ski-areas.json.gz", "app/data/beaches.json.gz"]
+    for source, path in zip(data["sources"][3:], (tool.SKI_AREAS_FILE, tool.BEACHES_FILE), strict=True):
+        assert source["sha256"] == tool.sha256(path), "rebuild the list: its catalogue changed (python tools/build_towns.py)"
+
+
+# ===================================================================== the beaches and the ski areas of France (ADR 0095)
+
+# What the IGN answered when the shipped list was built, for the places Natural Earth's borders do not put in France alone.
+IGN_ANSWERS: dict[str, list[str]] = json.loads(
+    (Path(__file__).parent / "fixtures" / "towns_weather" / "ign_authorities.json").read_text(encoding="utf-8")
+)["answers"]
+
+
+def _recorded_ign(lat: float, lon: float) -> list[str]:
+    return IGN_ANSWERS[f"{lat:.4f},{lon:.4f}"]  # a KeyError: a place the IGN was not asked about when the list was built
+
+
+def _catalogue(path: Path, key: str) -> list[dict[str, Any]]:
+    return json.loads(gzip.decompress(path.read_bytes()))[key]
+
+
+def test_the_beaches_and_ski_areas_of_the_shipped_list_are_what_the_tool_makes_of_the_catalogues_in_their_order() -> None:
+    rows = tw.load_towns()
+    towns = [t for t in rows if t.kind == tw.KIND_TOWN]
+    assert rows[: len(towns)] == tuple(towns)  # every town first (the next test of the file checks they did not move)
+    made, report = tool.french_places(_recorded_ign)
+    # row for row, in order: the ski areas, then the beaches, each in the order of its catalogue, every column the tool writes
+    assert [tuple(getattr(t, name) for name in tw.LIST_FIELDS) for t in rows[len(towns) :]] == [
+        tuple(row[name] for name in tw.LIST_FIELDS) for row in made
+    ]
+    assert report["asked_of_the_ign"] == len(IGN_ANSWERS) == 60  # every recorded answer is used, none is missing
+    by_kind = {kind: sum(1 for t in rows if t.kind == kind) for kind in tw.KINDS}
+    assert by_kind == {tw.KIND_TOWN: 3_832, tw.KIND_SKI_AREA: 251, tw.KIND_BEACH: 3_624}
+    assert (report["ski_areas"], report["beaches"]) == (len(_catalogue(tool.SKI_AREAS_FILE, "areas")), len(_catalogue(tool.BEACHES_FILE, "beaches")))
+    assert report["left_out_abroad"] == {
+        tw.KIND_SKI_AREA: [
+            "Champéry – Les Crosets – Champoussin – Morgins (CH)", "Claviere (IT)", "Courmayeur (IT)", "Dôle-Tuffes (CH)",
+            "Espace Liberté (CH)", "Estación de esquí de Candanchú (ES/FR)", "Grandvalira (AD)", "La Thuile (IT)",
+            "Riserva Bianca – Limone Piemonte (IT)",
+        ],
+        tw.KIND_BEACH: ["Plage du Larvotto (FR/MC)"],
+    }  # fmt: skip
+    assert {t.country for t in rows if t.kind == tw.KIND_BEACH} >= {"FR", "GP", "MQ", "RE", "YT", "GF", "MF"}  # overseas included
+
+
+def test_france_ends_where_the_ign_says_not_where_the_coarse_borders_do() -> None:
+    # Natural Earth's borders put Candanchú (in Spain) in France as well, the Larvotto (in Monaco) in France as well, the snowpark of
+    # Super-Châtel (in Châtel) in Switzerland only, the beaches of Cap-d'Ail and of Menton in Monaco or in Italy only (2026-12-19).
+    places = {t.place_id: t for t in tw.load_towns() if t.kind != tw.KIND_TOWN}
+    assert "ski-estacion-de-esqui-de-candanchu-896f" not in places and "beach-plage-du-larvotto-a7cb" not in places
+    assert places["ski-snowpark-de-chatel-secteur-super-chatel-2fe0"].country == "FR"
+    for beach in ("beach-plage-hawai-3ff5", "beach-plage-mala-4da0", "beach-plage-marquet-4a2d",
+                  "beach-plage-pointe-des-douaniers-est-3ac5", "beach-plage-pointe-des-douaniers-ouest-6ddb"):  # fmt: skip
+        assert places[beach].country == "FR", beach
+    assert places["beach-baie-nettle-929c"].country == "MF"  # the French side of Saint-Martin
+
+
+def test_a_place_the_coarse_borders_do_not_put_in_one_french_territory_alone_is_asked_of_the_ign(tmp_path: Path) -> None:
+    def write(name: str, key: str, places: list[dict[str, Any]]) -> Path:
+        path = tmp_path / name
+        path.write_bytes(gzip.compress(json.dumps({key: places}).encode()))
+        return path
+
+    coarse = {45.0: ["IT"], 46.0: ["CH", "FR"], 42.78: ["ES", "FR"], 46.26: ["CH"], 43.74: ["FR", "MC"], 43.72: ["MC"], 16.0: ["GP"],
+              18.06: ["MF", "SX"], 10.0: []}  # fmt: skip
+    ign = {45.0: [], 46.0: ["74D"], 42.78: [], 46.26: ["74D"], 43.74: [], 43.72: ["06D"], 18.06: ["978"], 10.0: []}
+    asked: list[float] = []
+
+    class Countries:
+        def countries_for_point(self, lat: float, lon: float) -> list[str]:
+            return coarse[lat]
+
+    def authorities(lat: float, lon: float) -> list[str]:
+        asked.append(lat)
+        return ign[lat]
+
+    areas = write("ski.json.gz", "areas", [
+        {"id": "ski-courmayeur", "name": "Courmayeur", "lat": 45.0, "lon": 6.95},
+        {"id": "ski-avoriaz", "name": "Avoriaz", "lat": 46.0, "lon": 6.78},
+        {"id": "ski-candanchu", "name": "Candanchú", "lat": 42.78, "lon": -0.54},
+        {"id": "ski-super-chatel", "name": "Super-Châtel", "lat": 46.26, "lon": 6.86},
+    ])  # fmt: skip
+    beaches = write("beaches.json.gz", "beaches", [
+        {"id": "beach-larvotto", "name": "Larvotto", "lat": 43.74, "lon": 7.43},
+        {"id": "beach-mala", "name": "Mala", "lat": 43.72, "lon": 7.39},
+        {"id": "beach-gp", "name": "Grande Anse", "lat": 16.0, "lon": -61.7},
+        {"id": "beach-nettle", "name": "Baie Nettlé", "lat": 18.06, "lon": -63.11},
+        {"id": "beach-sea", "name": "Nowhere", "lat": 10.0, "lon": -40.0},
+    ])  # fmt: skip
+    rows, report = tool.french_places(authorities, beaches, areas, countries=Countries())  # type: ignore[arg-type]
+    assert [(r["id"], r["kind"], r["country"], r["place_id"]) for r in rows] == [
+        ("ski-avoriaz", tw.KIND_SKI_AREA, "FR", "ski-avoriaz"),
+        ("ski-super-chatel", tw.KIND_SKI_AREA, "FR", "ski-super-chatel"),
+        ("beach-mala", tw.KIND_BEACH, "FR", "beach-mala"),
+        ("beach-gp", tw.KIND_BEACH, "GP", "beach-gp"),
+        ("beach-nettle", tw.KIND_BEACH, "MF", "beach-nettle"),
+    ]
+    assert asked == [45.0, 46.0, 42.78, 46.26, 43.74, 43.72, 18.06, 10.0]  # all but Grande Anse, in Guadeloupe alone by Natural Earth
+    assert report["asked_of_the_ign"] == 8
+    assert report["left_out_abroad"] == {
+        tw.KIND_SKI_AREA: ["Courmayeur (IT)", "Candanchú (ES/FR)"], tw.KIND_BEACH: ["Larvotto (FR/MC)", "Nowhere (no country)"]
+    }  # fmt: skip
+    assert all(r["population"] is None and r["name_fr"] is None for r in rows)
+
+
+def test_the_territory_of_a_place_is_read_from_the_insee_codes_of_the_authorities_that_meet_it() -> None:
+    assert tool.territory_of(["74D"]) == "FR" and tool.territory_of(["39D", "01D"]) == "FR" and tool.territory_of(["6AE"]) == "FR"
+    assert tool.territory_of(["978"]) == "MF" and tool.territory_of(["973R"]) == "GF" and tool.territory_of(["976R"]) == "YT"
+    assert tool.territory_of(["975"]) == "PM" and tool.territory_of(["971"]) == "GP"
+    assert tool.territory_of([]) is None  # no French authority: abroad
+
+
+@pytest.mark.parametrize("code", [None, "", "None", 6, "Z1", "06DXY"])
+def test_an_authority_of_the_ign_without_a_readable_insee_code_is_refused_not_taken_as_france(code: Any, tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="readable INSEE code"):
+        tool.territory_of([code])
+    with pytest.raises(ValueError, match="readable INSEE code"):
+        tool.territory_of(["74D", code])
+    cached = tmp_path / "ign-authorities" / "45.0000,6.0000.json"
+    cached.parent.mkdir(parents=True)
+    cached.write_text(json.dumps({"numberMatched": 1, "features": [{"properties": {"code_insee": code}}]}), encoding="utf-8")
+    with pytest.raises(ValueError, match="readable INSEE code"):  # the answer as the WFS gave it, read from the cache
+        tool.territory_of(tool.ign_authorities(45.0, 6.0, tmp_path, offline=True))
+
+
+def test_the_ign_is_asked_once_a_place_whether_a_french_authority_meets_the_square_around_it(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    sent: list[tuple[str, Optional[dict[str, str]]]] = []
+
+    def download(url: str, destination: Path, params: Optional[dict[str, str]] = None) -> Path:
+        sent.append((url, params))
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_text(json.dumps({"numberMatched": 1, "features": [{"properties": {"code_insee": "06D"}}]}), encoding="utf-8")
+        return destination
+
+    monkeypatch.setattr(tool, "download", download)
+    monkeypatch.setattr(tool, "IGN_PAUSE_S", 0.0)
+    assert tool.ign_authorities(43.7229, 7.3899, tmp_path, offline=False) == ["06D"]
+    assert tool.ign_authorities(43.7229, 7.3899, tmp_path, offline=True) == ["06D"]  # from the cache, nothing asked
+    assert len(sent) == 1
+    url, params = sent[0]
+    assert url == "https://data.geopf.fr/wfs/ows" and params is not None and params["TYPENAMES"] == "BDTOPO_V3:collectivite_territoriale"
+    # the outline itself (INTERSECTS), not its box (BBOX there put Courmayeur in France), latitude first
+    assert params["CQL_FILTER"] == "INTERSECTS(geometrie,POLYGON((43.7219 7.3889,43.7219 7.3909,43.7239 7.3909,43.7239 7.3889,43.7219 7.3889)))"
+    with pytest.raises(FileNotFoundError):
+        tool.ign_authorities(42.779, -0.5368, tmp_path, offline=True)  # never asked: the offline build stops, it does not guess
+
+
+def test_the_tool_writes_the_towns_first_with_36_requests_by_default_and_refuses_a_list_over_the_ceiling(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    paris = {"id": "fr-75056", "name": "Paris", "name_fr": None, "country": "FR", "lat": 48.8566, "lon": 2.3522, "population": 2_100_000}
+    tokyo = {"id": "ne-Q1490", "name": "Tokyo", "name_fr": None, "country": "JP", "lat": 35.687, "lon": 139.7495, "population": 35_676_000}
+    places = [
+        {"id": "ski-tignes", "name": "Tignes", "name_fr": None, "country": "FR", "lat": 45.4683, "lon": 6.9064, "population": None,
+         "kind": tw.KIND_SKI_AREA, "place_id": "ski-tignes"},
+        {"id": "beach-x", "name": "Plage", "name_fr": None, "country": "FR", "lat": 48.85, "lon": 2.35, "population": None,
+         "kind": tw.KIND_BEACH, "place_id": "beach-x"},
+    ]  # fmt: skip
+    asked_batches: list[int] = []
+    monkeypatch.setattr(tool, "check_pin", lambda *args: None)
+    monkeypatch.setattr(tool, "french_towns", lambda path: [dict(paris)])
+    monkeypatch.setattr(tool, "world_towns", lambda path: [dict(tokyo)])
+    monkeypatch.setattr(tool, "french_places", lambda authorities: ([dict(p) for p in places], {}))
+    monkeypatch.setattr(bm, "tiles_digest", lambda tiles: tool.BASEMAP_TILES_SHA256)
+    monkeypatch.setattr(tool, "base_map_towns", lambda tiles, towns, max_batches: (asked_batches.append(max_batches), ([], {}))[1])
+    data, _report = tool.build(tmp_path, offline=True)
+    assert asked_batches == [36]  # the towns' share, the owner's choice: not what the ceiling would let the base map fill
+    assert data["fields"] == list(tw.LIST_FIELDS)
+    assert [row[0] for row in data["towns"]] == ["ne-Q1490", "fr-75056", "ski-tignes", "beach-x"]  # towns by population, then the places
+    assert [row[7:] for row in data["towns"]] == [["town", None], ["town", None], ["ski_area", "ski-tignes"], ["beach", "beach-x"]]
+    monkeypatch.setattr(tool, "max_batches_a_read", lambda: 1)  # Paris and Tokyo are two requests, one at each instance
+    with pytest.raises(ValueError, match="takes 2 requests, more than the 1"):
+        tool.build(tmp_path, offline=True)
+    with pytest.raises(ValueError, match="written twice"):
+        tool.with_places([dict(paris)], [dict(paris, kind=tw.KIND_TOWN)])

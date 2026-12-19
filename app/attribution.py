@@ -608,10 +608,12 @@ CREDITS: dict[str, Credit] = {
         ),
         Credit(
             "towns_list",
-            "Vigie's list of towns (communes of France, Natural Earth, OpenStreetMap)",
+            "Vigie's list of towns, beaches and ski areas (communes of France, Natural Earth, OpenStreetMap, IGN)",
             "Towns: chosen by Vigie from the Liste des communes de France (Ville de rêve, data.gouv.fr, Licence Ouverte 2.0), "
             "the populated places of Natural Earth (public domain) and the places of the base map of the site, © OpenStreetMap "
-            "contributors (ODbL 1.0, https://www.openstreetmap.org/copyright), through the tiles of OpenFreeMap (https://openfreemap.org)",
+            "contributors (ODbL 1.0, https://www.openstreetmap.org/copyright), through the tiles of OpenFreeMap (https://openfreemap.org); "
+            "with the beaches and ski areas of France of Vigie's catalogues: IGN, BD TOPO (Licence Ouverte 2.0) and © OpenStreetMap "
+            "contributors (ODbL 1.0)",
             "ours",
         ),
         Credit(
