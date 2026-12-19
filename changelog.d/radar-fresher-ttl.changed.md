@@ -1,1 +1,1 @@
-- Shorten the vigie-meteo gateway frames cache TTL from 120 s to 45 s so fresh PIAF runs and early merged Europe frames surface sooner, and skip pinning provisional tiles marked `X-Radar-Complete: 0` in the in-memory tile cache.
+- Shorten the vigie-meteo gateway frames cache TTL from 120 s to 45 s, expose per-frame completeness and versioned tile stamps (`{epoch}-0` while waiting for OPERA, `{epoch}` once complete) on `GET /v1/radar/{area}`, and keep bare provisional tile URLs uncached and non-immutable (`max-age=60`, `X-Radar-Complete: 0`).

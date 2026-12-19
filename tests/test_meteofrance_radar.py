@@ -832,3 +832,103 @@ async def test_gateway_frames_ttl_is_45s_and_incomplete_tiles_are_not_cached() -
         assert len(calls) == 4
     finally:
         await c.aclose()
+
+
+def test_provisional_europe_tile_route_never_sets_bare_immutable_and_versions_stamp(
+    world: World, sim_clock: SimClock
+) -> None:
+    """Codex test_review352 + stamp versioning:
+    - frames expiry follows the 45 s TTL (cached at +44 s, refreshed at +46 s);
+    - bare `/v1/radar/europe/tiles/{epoch}/...` for an incomplete tile is never cached in memory, forwards
+      `X-Radar-Complete: 0` and never carries `immutable`;
+    - versioned `/v1/radar/europe/tiles/{epoch}-0/...` (provisional) and `/{epoch}-1/...` or `/{epoch}/...` once complete
+      keep distinct immutable addresses, while asking `-1` / `?complete=1` before OPERA arrives answers 404."""
+    state = {"complete": False}
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/frames"):
+            payload = dict(frames_payload(), source_model="eumetnet-opera-dbzh")
+            payload["frames"] = [
+                {"time": "2026-11-18T08:35:00Z", "epoch": FIRST, "complete": True, "stamp": str(FIRST)},
+                {
+                    "time": "2026-11-18T08:40:00Z",
+                    "epoch": LAST,
+                    "complete": state["complete"],
+                    "stamp": str(LAST) if state["complete"] else f"{LAST}-0",
+                },
+            ]
+            return httpx.Response(200, json=payload)
+        want = request.url.params.get("complete")
+        if request.url.path.startswith(f"/v1/radar/europe/tiles/{LAST}-1/") or want == "1":
+            if not state["complete"]:
+                return httpx.Response(404, json={"detail": "not complete yet"})
+            return httpx.Response(
+                200,
+                content=FAKE_PNG,
+                headers={"X-Radar-Complete": "1", "Cache-Control": "public, max-age=86400, immutable"},
+            )
+        if request.url.path.startswith(f"/v1/radar/europe/tiles/{LAST}-0/") or want == "0":
+            return httpx.Response(
+                200,
+                content=TRANSPARENT_PNG,
+                headers={"X-Radar-Complete": "0", "Cache-Control": "public, max-age=300, immutable"},
+            )
+        if not state["complete"]:
+            return httpx.Response(
+                200,
+                content=TRANSPARENT_PNG,
+                headers={"X-Radar-Complete": "0", "Cache-Control": "public, max-age=60"},
+            )
+        return httpx.Response(
+            200,
+            content=FAKE_PNG,
+            headers={"X-Radar-Complete": "1", "Cache-Control": "public, max-age=86400, immutable"},
+        )
+
+    provider = Provider(answer=answer)
+    radar = collector(provider)
+    world.aggregator.meteofrance_radar = radar
+
+    # Bare URL while incomplete (Codex test_response): 2 upstream tile reads, 0 memory entry, no immutable!
+    for _ in range(2):
+        r = world.client.get(f"/v1/radar/europe/tiles/{LAST}/8/129/88.png")
+        assert r.status_code == 200 and not radar._tiles
+        assert "immutable" not in r.headers["cache-control"]
+        assert r.headers.get("x-radar-complete") == "0"
+    assert provider.count == 3
+
+    # List exposes completeness and versioned stamp per frame, and expires after 45 s.
+    list_r1 = world.client.get("/v1/radar/europe")
+    assert list_r1.status_code == 200
+    frames_json = list_r1.json()["frames"]
+    assert [(f["epoch"], f["complete"], f["stamp"]) for f in frames_json] == [
+        (FIRST, True, str(FIRST)),
+        (LAST, False, f"{LAST}-0"),
+    ]
+    assert provider.count == 3
+    sim_clock.advance(44)
+    world.client.get("/v1/radar/europe")
+    assert provider.count == 3  # still cached at 44 s
+
+    # Asking the complete-pinned URL while still provisional answers 404.
+    assert world.client.get(f"/v1/radar/europe/tiles/{LAST}-1/8/129/88.png").status_code == 404
+    assert world.client.get(f"/v1/radar/europe/tiles/{LAST}/8/129/88.png?complete=1").status_code == 404
+
+    # Asking the provisional-pinned URL (`{epoch}-0`) is safely immutable under its own provisional address.
+    r_prov = world.client.get(f"/v1/radar/europe/tiles/{LAST}-0/8/129/88.png")
+    assert r_prov.status_code == 200 and r_prov.content == TRANSPARENT_PNG
+    assert r_prov.headers.get("x-radar-complete") == "0"
+    assert "immutable" in r_prov.headers["cache-control"]
+
+    # At +46 s (> 45 s TTL), OPERA has arrived: list refreshes and complete URL serves FAKE_PNG immutable.
+    state["complete"] = True
+    sim_clock.advance(2)
+    list_r2 = world.client.get("/v1/radar/europe")
+    assert [(f["epoch"], f["complete"], f["stamp"]) for f in list_r2.json()["frames"]] == [
+        (FIRST, True, str(FIRST)),
+        (LAST, True, str(LAST)),
+    ]
+    r_done = world.client.get(f"/v1/radar/europe/tiles/{LAST}/8/129/88.png")
+    assert r_done.status_code == 200 and r_done.content == FAKE_PNG
+    assert r_done.headers.get("x-radar-complete") == "1"
+    assert "immutable" in r_done.headers["cache-control"]

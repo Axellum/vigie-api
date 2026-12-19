@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Literal, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 
 class RadarFrame(BaseModel):
@@ -12,6 +12,20 @@ class RadarFrame(BaseModel):
 
     epoch: int = Field(description="end of the 5 minutes of rain the image shows, UTC seconds: it addresses the tiles")
     time: str = Field(description="`epoch` as an ISO 8601 date-time (UTC)")
+    complete: bool = Field(
+        True,
+        description="`true` when every radar of the mosaic is assembled; `false` when `europe` holds Météo-France's metropolitan radar alone while waiting ~2 minutes for OPERA",
+    )
+    stamp: str = Field(
+        "",
+        description="immutable tile address token (`{epoch}` when complete, `{epoch}-0` when provisional): changes as soon as OPERA completes the mosaic",
+    )
+
+    @model_validator(mode="after")
+    def _fill_stamp(self) -> "RadarFrame":
+        if not self.stamp:
+            self.stamp = str(self.epoch) if self.complete else f"{self.epoch}-0"
+        return self
 
 
 class RadarLegendClass(BaseModel):

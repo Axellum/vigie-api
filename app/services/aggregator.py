@@ -2696,7 +2696,7 @@ class AggregatorService:
         # relayed by this API (``GET /v1/radar/{area}``); elsewhere, or when the gateway has no image, RainViewer's when it is on.
         if france_radar_frames is not None and radar_area is not None:
             radar_meta = {
-                "radar_tile_url_template": radar_tile_path(radar_area).replace("{epoch}", str(france_radar_frames.epochs[-1])),
+                "radar_tile_url_template": radar_tile_path(radar_area).replace("{epoch}", france_radar_frames.latest_stamp),
                 "radar_timestamp_utc": france_radar_frames.epochs[-1],
                 "credit": credits_of(radar_area),
             }

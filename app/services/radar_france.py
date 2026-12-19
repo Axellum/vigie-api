@@ -60,7 +60,10 @@ async def radar_france(collector: Optional[MeteoFranceRadarCollector], area: str
         return RadarFrance(status="unavailable", frames=[], **base)
     return RadarFrance(
         status="ok",
-        frames=[RadarFrame(epoch=e, time=_iso_utc(e)) for e in frames.epochs],
+        frames=[
+            RadarFrame(epoch=e, time=_iso_utc(e), complete=frames.is_complete(e), stamp=frames.stamp_of(e))
+            for e in frames.epochs
+        ],
         latest_utc=frames.epochs[-1],
         interval_minutes=frames.interval_minutes,
         tile_url_template=tile_path(area),
