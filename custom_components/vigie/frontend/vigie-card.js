@@ -233,6 +233,7 @@ const TEXT = {
     mtn_no_area: 'Aucun domaine skiable du même nom ni à cette position : choisissez-le, ou saisissez l\u2019altitude du haut, dans l\u2019éditeur de la carte.',
     mtn_area_gone: 'Le domaine skiable choisi n\u2019est plus à moins de 30&nbsp;km de cette position : choisissez-en un autre dans l\u2019éditeur de la carte.',
     mtn_heights_of: 'Altitudes des remontées du domaine {n}',
+    mtn_credit_snow: 'nivologie',
     mtn_tab_domain: 'Domaine', mtn_tab_aval: 'Avalanche', mtn_tab_alt: 'Altitude',
     mtn_ribbon_t: 'Frise 72&nbsp;h · iso 0&nbsp;°C et vent au sommet', mtn_ribbon_legend: 'iso 0&nbsp;°C · vent · rafales · précipitations',
     mtn_ribbon_k: 'Iso 0 °C, vent et précipitations au sommet · 72 h', mtn_ribbon_iso: 'Iso 0 °C (m)', mtn_ribbon_wind: 'Vent, rafales (km/h) · précipitations',
@@ -472,6 +473,7 @@ const TEXT = {
     mtn_no_area: 'No ski area of this name nor at this position: choose it, or type the altitude of the top, in the card\u2019s editor.',
     mtn_area_gone: 'The ski area chosen is no longer within 30&nbsp;km of this position: choose another in the card\u2019s editor.',
     mtn_heights_of: 'Altitudes of the lifts of the {n} area',
+    mtn_credit_snow: 'snowpack',
     mtn_tab_domain: 'Area', mtn_tab_aval: 'Avalanche', mtn_tab_alt: 'Altitude',
     mtn_ribbon_t: '72&nbsp;h ribbon · freezing level and wind at the top', mtn_ribbon_legend: 'freezing level · wind · gusts · precipitation',
     mtn_ribbon_k: 'Freezing level, wind and precipitation at the top · 72 h', mtn_ribbon_iso: 'Freezing level (m)', mtn_ribbon_wind: 'Wind, gusts (km/h) · precipitation',
@@ -4805,6 +4807,23 @@ function snowBlock(c, N, w) {
 // Who gives the altitudes of a ski area: its lifts and their ground, the IGN's in France; elsewhere OpenStreetMap's lifts and the
 // ground of Copernicus; its outline is OpenStreetMap's everywhere.
 const areaCredit = (area) => (area ? (area.country === 'FR' ? ['IGN', 'OpenStreetMap'] : ['OpenStreetMap', 'Copernicus']) : []);
+// The line under every tab of the page (the licences of its sources ask for it: the Licence Ouverte of Meteo-France's models, of
+// its bulletins and of its snow) names the sources of what the page draws, as the Sea and Place pages do: the weather of the top
+// and of the base without the air quality their credit also carries (CAMS of Copernicus, read with the weather of a point: not
+// drawn here), the bulletin, the snow, then the ground of the area. What of Meteo-France the page draws is said beside its name,
+// as on the sketch of 2026-12-19: its models, its bulletin and its snow (the model and the measures of its network).
+const AIR_CREDIT = 'Air quality:'; // how the API starts the credit of the air (app/attribution.py, "cams")
+const weatherCredit = (text) => (typeof text === 'string' ? text.split(' | ').filter((part) => !part.startsWith(AIR_CREDIT)).join(' | ') : null);
+function mountainCredit(c, M, S) {
+  const weather = [weatherCredit(M.top?.weather_attribution), weatherCredit(M.base?.weather_attribution)].filter(Boolean).join(' | ');
+  const bulletin = typeof M.avalanches?.attribution === 'string' ? M.avalanches.attribution : '';
+  const snow = typeof M.snow?.attribution === 'string' ? M.snow.attribution : '';
+  const names = providers(weather, bulletin, snow);
+  const what = [/\bAROME\b/.test(weather) && 'AROME', /\bARPEGE\b/.test(weather) && 'ARPEGE', /Météo-France[^|]*\(BRA\b/.test(bulletin) && 'BRA',
+    /Météo-France[^|]*nivolog/.test(snow) && c.t('mtn_credit_snow')].filter(Boolean);
+  const named = names.map((n) => (n === 'Météo-France' && what.length ? `${n} (${what.join(', ')})` : n));
+  return [...named, ...areaCredit(S.area).filter((n) => !names.includes(n))];
+}
 
 // ---- the Area tab: the summary of the bulletin and of the snow, the ribbon of 72 hours under one cursor, and the table of the hours.
 // The same grammar as the Sea page (`marineRibbon`): a range laid over the ribbon moves the one cursor, whose hour is in a pill with
@@ -4980,8 +4999,7 @@ function pageMountain(c) {
   // The station's own clock and place (its answer), for the hours, the days and the night.
   const mc = makeContext(c.lang, c.dark, c.width, { ...c.data, point: M.top || M.base }, c.config);
   const top = M.top || null, base = M.base || null;
-  const names = providers(top?.weather_attribution, base?.weather_attribution, M.avalanches?.attribution, M.snow?.attribution);
-  const credit = foot(c, [...names, ...areaCredit(S.area).filter((n) => !names.includes(n))]);
+  const credit = foot(c, mountainCredit(c, M, S));
   const tab = MOUNTAIN_TABS.some(([id]) => id === c.mtnTab) ? c.mtnTab : 'domain';
   const switcher = `<div class="mc-switch mtn-tabs">${MOUNTAIN_TABS.map(([id, key]) => `<button type="button" data-mtn-tab="${id}" aria-pressed="${id === tab}">${c.t(key)}</button>`).join('')}</div>`;
   const headRow = `<div class="mc-head">${chips}${switcher}</div>`;

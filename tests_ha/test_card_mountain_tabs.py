@@ -15,7 +15,8 @@ import pytest
 
 from custom_components.vigie.card import CARD_FILE
 
-from .test_card_mountain import EVENING, render, station
+from .conftest import recorded
+from .test_card_mountain import AREA, EVENING, render, station
 from .test_card_season import text
 
 pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is not installed here (it is in CI)")
@@ -175,3 +176,29 @@ def test_the_hour_redraws_the_ribbon_and_the_table_and_a_ski_area_opens_on_the_a
     assert a == [300, "R2", "T2", 2, "H2"]  # the hour chosen is kept; the range, the pill and the table follow
     assert b == [300, "R2"] and c == [None, "R0"]  # past the ends it stops there; the first hour is "now" (no hour kept)
     assert opened == ["mountain", None, None, "ski-x", 1]
+
+
+CREDIT = re.compile(r'<div class="pied">([^<]*)</div>\s*$')  # the last line of a page
+
+
+def test_every_tab_ends_with_the_credit_of_the_sources_it_draws_and_of_them_only() -> None:
+    """The Licence Ouverte of Météo-France (its models, its bulletins, its snow) and the licences of the other sources drawn ask for
+    their credit: a line under every tab names the sources of what the page draws, what of Météo-France beside its name, as on the
+    sketch ("Données : Météo-France (BRA, nivologie), Open-Meteo · relayées par Vigie"), and not the air quality the credit of the
+    weather of a point also carries (CAMS, of Copernicus: nothing of the air is drawn here)."""
+    snow = recorded("snow_chamonix_2026-11-29.json")
+    for lang, line in (("fr", "Données : Météo-France (AROME, ARPEGE, BRA, nivologie), Open-Meteo · relayées par Vigie"),
+                       ("en", "Data: Météo-France (AROME, ARPEGE, BRA, snowpack), Open-Meteo · relayed by Vigie")):
+        for tab in ("domain", "avalanche", "altitude"):
+            found = CREDIT.search(render({**station(), "snow": snow}, tab=tab, lang=lang)["page"])
+            assert found and text(found.group(1)) == line, (lang, tab)
+    assert "Air quality: CAMS" in station()["top"]["weather_attribution"]  # the recorded answer carries it...
+    attribution = (CARD_FILE.parents[3] / "app" / "attribution.py").read_text(encoding="utf-8")
+    assert '"Air quality: CAMS' in attribution  # ...as the API writes it, which the card leaves out by its first words
+    # Only what is drawn: no bulletin, no snow, then the ground of an area (IGN in France, Copernicus abroad).
+    for answer, line in ((station(None), "Météo-France (AROME, ARPEGE), Open-Meteo"),
+                         ({**station(), "area": AREA, "top_m": 2400, "base_m": 1350}, "Météo-France (AROME, ARPEGE, BRA), Open-Meteo, IGN, OpenStreetMap"),
+                         ({**station(), "area": {**AREA, "country": "CH"}, "top_m": 2400, "base_m": 1350},
+                          "Météo-France (AROME, ARPEGE, BRA), Open-Meteo, OpenStreetMap, Copernicus")):
+        found = CREDIT.search(render(answer, stations=[{"latitude": 45.92, "longitude": 6.87}] if "area" in answer else None)["page"])
+        assert found and text(found.group(1)) == f"Données : {line} · relayées par Vigie"

@@ -281,7 +281,7 @@ def test_a_station_without_altitudes_draws_those_of_its_ski_area_and_says_so() -
     words = text(out["page"])
     assert "Brévent/Flégère (Chamonix) 1 350 m – 2 400 m" in words
     assert "Altitudes des remontées du domaine Brévent/Flégère (Chamonix)" in words
-    assert "IGN, OpenStreetMap · relayées par Vigie" in words  # after the weather's (Copernicus is the model's, not the area's)
+    assert "Données : Météo-France (AROME, ARPEGE, BRA), Open-Meteo, IGN, OpenStreetMap · relayées par Vigie" in words  # after the weather's
     assert "Neige en ce moment jusqu’au pied" in words  # the page as with the altitudes typed
     assert "en haut -6°" in text(render({**station(), "area": AREA, "top_m": 2400, "base_m": 1350}, stations=[{"latitude": 45.92, "longitude": 6.87}], tab="altitude")["page"])
     # Its own name kept; abroad the ground of the lifts is Copernicus'.
@@ -289,7 +289,8 @@ def test_a_station_without_altitudes_draws_those_of_its_ski_area_and_says_so() -
                  stations=[{"name": "Home slope", "latitude": 45.92, "longitude": 6.87}])
     words = text(out["page"])
     assert "Home slope 1,350 m – 2,400 m" in words and "Altitudes of the lifts of the Brévent/Flégère (Chamonix) area" in words
-    assert "OpenStreetMap · relayed by Vigie" in words and "IGN" not in words
+    # (Copernicus named for the ground of the lifts only: the air quality the credit of the weather carries is not drawn here)
+    assert "Data: Météo-France (AROME, ARPEGE, BRA), Open-Meteo, OpenStreetMap, Copernicus · relayed by Vigie" in words and "IGN" not in words
 
 
 def test_altitudes_typed_are_drawn_without_the_area() -> None:
