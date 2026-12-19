@@ -31,6 +31,10 @@ card's demand, and kept for 30 minutes.
   weather grid of each, in their order (``towns.py``: kept 15 minutes, asked at the pace the public server allows; ``retry_s``
   says when to ask again for the cells still missing). With ``now`` (the moment "now" of the card), each town also has ``now``:
   the row of its cell in the API's summary of the towns (``GET /v1/towns/weather``), and a cell it holds is not read for "now".
+- ``vigie/card/town_places``: the beaches and the ski areas of France in a box of the Map page (``bbox``: west, south, east,
+  north; ``kinds``: ``beach``, ``ski_area`` or both; ``limit``), as the API's summary of the towns lists them (ADR 0095 of the API),
+  read with it (``towns.py``): their identifier in ``GET /v1/beaches`` or ``GET /v1/ski/areas``, their name, where they stand, their
+  kind and the node of the weather grid to ask their weather at (``vigie/card/towns``).
 - ``vigie/card/saved_places``: the places kept from the Map page for an entry (``saved_places.py``, ADR 0081), ``[]`` until one
   is kept; ``vigie/card/saved_places/set`` keeps a new list (``places``, at most ``MAX_SAVED_PLACES``), and
   ``vigie/card/saved_places/subscribe`` sends the list at once, then each time it changes, so every open card follows.
@@ -69,7 +73,7 @@ from .map_radar import RADAR_AREAS, TILE_URL, map_radar
 from .map_weather import IMAGE_URL, map_weather
 from .models import VigieData, parse_response
 from .saved_places import saved_places_of
-from .towns import PER_REQUEST, towns_reader
+from .towns import PER_REQUEST, PLACE_KINDS, PLACES_PER_ASK, towns_reader
 
 # "auto": the nearest spot, only when it is this close to the place (a spot farther away is not "the sea of the place").
 AUTO_SPOT_KM = 20.0
@@ -89,6 +93,7 @@ def async_register_commands(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_places)
     websocket_api.async_register_command(hass, ws_basemap)
     websocket_api.async_register_command(hass, ws_towns)
+    websocket_api.async_register_command(hass, ws_town_places)
     websocket_api.async_register_command(hass, ws_wind_field)
     websocket_api.async_register_command(hass, ws_wind)
     websocket_api.async_register_command(hass, ws_radar)
@@ -314,6 +319,27 @@ async def ws_wind(hass: HomeAssistant, connection: websocket_api.ActiveConnectio
         connection.send_error(msg["id"], "not_found", NO_WEATHER)
         return
     answer = await map_weather(hass, entry.runtime_data.client).wind(msg["bbox"])
+    connection.send_result(msg["id"], {"language": hass.config.language, **answer})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "vigie/card/town_places",
+        vol.Optional("entry_id"): str,
+        vol.Required("bbox"): _box,
+        vol.Optional("kinds", default=list(PLACE_KINDS)): vol.All([vol.In(PLACE_KINDS)], vol.Length(min=1)),
+        vol.Optional("limit", default=PLACES_PER_ASK): vol.All(int, vol.Range(min=1, max=PLACES_PER_ASK)),
+    }
+)
+@websocket_api.async_response
+async def ws_town_places(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """The beaches and the ski areas of France in a box of the Map page, from the summary of the towns the entry's instance gives
+    (one reader per instance, ``towns.py``)."""
+    entry = _entry(hass, msg.get("entry_id"))
+    if entry is None or not _with_weather(entry):
+        connection.send_error(msg["id"], "not_found", NO_WEATHER)
+        return
+    answer = await towns_reader(hass, entry.runtime_data.client).places(msg["bbox"], tuple(msg["kinds"]), msg["limit"])
     connection.send_result(msg["id"], {"language": hass.config.language, **answer})
 
 
