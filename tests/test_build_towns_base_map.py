@@ -214,9 +214,11 @@ def test_the_cells_are_taken_best_first_and_a_cell_that_needs_one_batch_more_is_
 
 
 def test_a_read_may_take_what_the_ceiling_leaves_the_reads_of_an_hour_and_one_more(monkeypatch: pytest.MonkeyPatch) -> None:
-    # 135 an hour held to 90 %: 121, over the two reads of an hour and one more (ADR 0089, third change). It was 24 with four reads an
-    # hour; the shipped list takes 24 a read, and growing it to what the tool now allows is a change of the list, not of the rhythm.
-    assert tool.max_batches_a_read() == 40
+    # 170 an hour held to 90 %: 153, over the two reads of an hour and one more (ADR 0089, third change; the ceiling of ADR 0095). It was
+    # 40 at 135 an hour, and 24 with four reads an hour at the same ceiling.
+    assert tool.max_batches_a_read() == 51
+    monkeypatch.setitem(QUOTAS, "towns_weather", Quota("vigie-towns-weather", (Limit(3600, 135),), "https://example.test"))
+    assert tool.max_batches_a_read() == 40  # the ceiling before ADR 0095: the beaches and ski areas did not fit it
     monkeypatch.setitem(QUOTAS, "towns_weather", Quota("vigie-towns-weather", (Limit(3600, 120),), "https://example.test"))
     assert tool.max_batches_a_read() == 36  # the ceiling of 120 an hour: 108 over three reads
     assert tw.REFRESH_S == 1800  # the two reads of an hour are what the division counts
@@ -279,10 +281,21 @@ def _requests_of_a_read_of_the_shipped_list(kinds: tuple[str, ...] = tw.KINDS) -
 
 
 def test_one_read_of_the_shipped_list_fits_the_ceiling_with_a_read_more() -> None:
+    # The hour of the ceiling slides: a slow read at 7 past, a quick one at 7 past the next hour and the read of 47 past between them can
+    # fall in one hour, so three reads have to fit, held to 90 %. With the beaches and ski areas of France a read takes 50 requests (ADR
+    # 0095): 150, which the ceiling of 170 an hour (153) holds, and which 135 (121) did not.
     requests = sum(_requests_of_a_read_of_the_shipped_list().values())
     assert requests <= tool.max_batches_a_read()
     ceiling = next(limit.calls for limit in QUOTAS["towns_weather"].limits) * 0.9
     assert (3600 / tw.REFRESH_S + 1) * requests <= ceiling  # the reads of an hour and one more inside one hour
+
+
+def test_the_shipped_list_takes_50_requests_a_read_with_the_beaches_and_ski_areas_26_to_the_gateway_and_24_to_the_self_hosted() -> None:
+    # Chosen on 2026-12-19 (ADR 0095): France alone, the ceiling raised to 170 an hour, 100 places a request at both instances. The places
+    # of metropolitan France go to the gateway (+12), the overseas beaches to the self-hosted Open-Meteo (+2).
+    per_source = _requests_of_a_read_of_the_shipped_list()
+    assert per_source == {tw.SOURCE_METEOFRANCE: 26, tw.SOURCE_OPEN_METEO: 24}
+    assert sum(per_source.values()) * len(tw.READ_MINUTES) == 100  # requests an hour; 150 with a read more, under the 153 held
 
 
 def test_the_towns_of_the_shipped_list_take_36_requests_a_read_14_to_the_gateway_and_22_to_the_self_hosted_open_meteo() -> None:

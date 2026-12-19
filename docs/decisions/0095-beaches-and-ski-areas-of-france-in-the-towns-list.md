@@ -1,6 +1,6 @@
 # 0095. The beaches and the ski areas of France are rows of the list of the towns
 
-- Status: accepted. Amends [ADR 0052](0052-weather-of-the-towns.md) (the weather of the towns) and [ADR 0090](0090-towns-list-with-the-places-of-the-base-map.md) (its list) on what a row is.
+- Status: accepted. Amends [ADR 0052](0052-weather-of-the-towns.md) (the weather of the towns) on what a row is, and [ADR 0090](0090-towns-list-with-the-places-of-the-base-map.md) (its list) on the rows and on the ceiling of requests `towns_weather`, raised from 135 to 170 an hour (its section of 2026-12-19).
 - Date: 2026-12-19
 
 ## Context
@@ -58,7 +58,17 @@ Counted as the service sends the requests (a node once per instance, 100 places 
 the ski areas bring. The 499 overseas beaches (125 nodes) go to the self-hosted Open-Meteo, the rest to the gateway; 538 beaches fall at a
 node a town already had.
 
-*The ceiling: see the section below, written once its choice is made.*
+**The ceiling.** The ceiling of our own `towns_weather` (`app/collectors/budget.py`) was 135 requests an hour, held to 90 %: 121. Its
+hour slides: when the read at 7 past is slow (393 s, the first read after a restart on the public server on 2026-12-18) and the read at 7 past the next
+hour quick, the two and the read at 47 past between them fall in one hour. So three reads have to fit, and `max_batches_a_read()` gave
+40 requests a read at 135. At 50, the worst hour would hold 150 and the budget would refuse batches of the third read (their towns
+keeping their reading of before, ADR 0093). Three ways were put to the owner on 2026-12-19: a ceiling of 170 an hour; batches of 200
+places to the gateway only (37 requests a read, the ceiling unchanged); or the ski areas and only the 538 beaches at a node already
+read (39). **The owner chose a ceiling of 170 an hour, with the batches left at 100 places** ("Plafond à 170", around 08:19 UTC). Held
+to 90 % it is 153: the two reads and one more, 150, fit in it, and `max_batches_a_read()` gives 51. In a usual hour the list takes
+**100 requests (52 to the gateway, 48 to the self-hosted Open-Meteo), 2,400 a day (1,248 and 1,152)**, against 72 and 1,728 before;
+none goes to the public Open-Meteo API. The self-hosted Open-Meteo, whose disk was already the slow part of a read at 36 requests,
+takes 24 requests a read instead of 22.
 
 ## What it gives and what it does not
 

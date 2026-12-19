@@ -1,6 +1,6 @@
 # 0090. The list of the towns adds the places the base map names where it has none
 
-- Status: accepted. Amends [ADR 0052](0052-weather-of-the-towns.md) (the weather of the towns) on the list, and [ADR 0089](0089-towns-weather-rain-of-three-hours-every-15-minutes.md) on the ceiling of requests of one read. Amended on the same day by its last section: the list takes 36 requests a read instead of 24.
+- Status: accepted. Amends [ADR 0052](0052-weather-of-the-towns.md) (the weather of the towns) on the list, and [ADR 0089](0089-towns-weather-rain-of-three-hours-every-15-minutes.md) on the ceiling of requests of one read. Amended on the same day by its section of 2026-12-18: the list takes 36 requests a read instead of 24; and on 2026-12-19 by its last section: the ceiling is 170 an hour ([ADR 0095](0095-beaches-and-ski-areas-of-france-in-the-towns-list.md)).
 - Date: 2026-12-18
 
 ## Context
@@ -169,3 +169,13 @@ The site's route `/data/towns-now.json` (vigie-web) sent 36.6 KB gzipped at the 
 **What it does not give.** The limits above hold: the views are a sweep Vigie designed, in a desktop window; outside France beyond zoom 5
 the places of zoom 5 stand in for the live tiles; and the time of the pills on the site is not measured with this list, on the bench or in
 production.
+
+## Amendment of 2026-12-19: a ceiling of 170 an hour
+
+[ADR 0095](0095-beaches-and-ski-areas-of-france-in-the-towns-list.md) adds the 251 ski areas and the 3,620 beaches of France after the
+towns of this list, which do not move: a read takes **50 requests** (26 to the gateway, 24 to the self-hosted Open-Meteo) instead of 36.
+The two reads of an hour and one more, which a sliding hour can hold, are 150, over the 121 that the ceiling of 135 held to 90 % lets
+through. The owner chose on 2026-12-19 (around 08:19 UTC) to raise the ceiling `towns_weather` to **170 requests an hour** (153 held),
+the batches left at 100 places ("Plafond à 170"), against batches of 200 places to the gateway or fewer beaches. `max_batches_a_read()`
+now gives 51; the towns are still rebuilt with `--max-batches 36` and keep their 36 requests (14 and 22), and the places of the base map
+are still chosen on the towns alone. The usual hour takes 100 requests instead of 72; none goes to the public API.
