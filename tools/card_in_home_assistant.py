@@ -53,7 +53,7 @@ STATION = {"name": "Chamonix", "latitude": 45.92, "longitude": 6.87, "base_m": 1
 # are in capitals on the screen, and "24 h" holds a no-break space: compared without case, every space a space).
 MOUNTAIN_WORDS = ("iso 0", "avalanches", "24 h · en haut et en bas", "bulletin d’avalanches")
 # What the Sea page draws of the beach of the spot recorded (its forecast, its verdicts and its bathing site).
-SEA_WORDS = ("plage des corsaires", "vagues", "rafales", "surf", "vent", "marée · 24 h", "infos plage et prévisions")
+SEA_WORDS = ("plage des corsaires", "vagues", "rafales", "surf", "vent", "maintenant", "infos plage et prévisions")
 # What is cut or crowded in a page of the card: a text ended by an ellipsis, or the texts of two neighbouring columns less
 # than 3 px apart (measured on the text itself: a cell stretched to its column hides where its text ends).
 CROWDED = r"""(p) => {
