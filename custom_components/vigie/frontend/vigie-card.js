@@ -4036,8 +4036,9 @@ function beachActivities(c, B, w, rowH) {
   const rows = acts.map((a) => {
     let word, col, why = '';
     const byTs = new Map((Array.isArray(a.hours) ? a.hours : []).filter((h) => h && num(h.time_utc)).map((h) => [hourOf(h.time_utc), h]));
-    // A chosen hour (the selection is in the future) is judged by its own hour; the global verdict and its best slot are for now.
-    const at = c.future ? byTs.get(hourOf(c.now)) : null, verdict = at ? at.verdict : a.verdict, reason = at ? at.reason : a.reason;
+    // A chosen hour (the selection is in the future) is judged by its own hour, and by nothing when the activity does not judge it
+    // (an hour past its hours): the global verdict and its best slot are for now.
+    const at = c.future ? byTs.get(hourOf(c.now)) : null, verdict = c.future ? at?.verdict ?? null : a.verdict, reason = c.future ? at?.reason ?? null : a.reason;
     if (!a.available) { word = c.t('cannot_judge'); col = P.t3; } else if (!verdict) { word = c.t('no_verdict'); col = P.t3; } else {
       word = c.t(`verdict_${verdict}`); col = P[VERDICT_COLOUR[verdict]] || P.t3;
       const s = a.best_slot;
@@ -6210,7 +6211,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .sfd{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 12px;margin:0;font-size:14px}.sfd dt{color:var(--vc-t2)}.sfd dd{margin:0;font-weight:700;text-align:right}
 .sfjs,.plhs,.plds{display:grid;gap:6px}
 .sfj{display:flex;flex-direction:column;gap:2px;border:1.5px solid var(--vc-filet);border-radius:12px;padding:6px 8px;min-width:0;font-size:12.5px}
-.sfj b{font-size:14px}.sfj span{overflow-wrap:anywhere}
+.sfj b{font-size:14px}.sfj span{overflow-wrap:break-word}
 .mc{container-type:inline-size}
 .mc-head,.mc-row,.mc-time{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .mc-head{margin-bottom:8px}.mc-head .schs{gap:5px}
@@ -6274,7 +6275,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .bpn b{font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bpv b{font-size:14px;font-weight:700;white-space:nowrap}
 .bpn small,.bpv small{font-size:11px;color:var(--vc-t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.bpr.free b,.bpr.free small{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+.bpr.free b,.bpr.free small{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:break-word}
 .btab{display:grid;gap:3px;align-items:center}
 .btab .h{font-size:10px;font-weight:700;color:var(--vc-t3);text-align:center;white-space:nowrap}
 .btab .l{font-size:11px;font-weight:700;color:var(--vc-t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

@@ -239,6 +239,30 @@ def test_a_slot_that_is_over_is_not_shown_and_a_chosen_hour_is_judged_by_its_own
     assert "Bon au mieux" not in text(render(data)["wind"]).split("Surf")[-1].split("Kite")[0]
 
 
+def test_a_chosen_hour_that_an_activity_does_not_judge_has_no_verdict() -> None:
+    # The hour chosen is past the hours the activities judge: no verdict for it, never the global one (which is for now).
+    data = beach()
+    chosen = (NOW // 3600) * 3600 + 13 * 3600
+    for activity in data["activities"]["activities"]:
+        if activity["id"] in ("surf", "boat"):
+            activity["verdict"] = "good"
+            activity["hours"] = [h for h in activity["hours"] if h["time_utc"] != chosen]
+    words = text(render(data)["lateWind"])
+    surf = words.split("Surf")[-1].split("Kite")[0]
+    boat = words.split("Bateau")[-1].split("Règles")[0]
+    assert "Pas de verdict" in surf and "Bon" not in surf
+    assert "Pas de verdict" in boat and "Bon" not in boat
+
+
+def test_the_long_words_of_the_sea_page_wrap_between_words_not_inside_them() -> None:
+    # `overflow-wrap: anywhere` let a narrow card cut a word that fits on a line of its own ("Seconda|ry swell" at 300 px in
+    # English); `break-word` breaks a word only when it is wider than its line.
+    css = CARD_FILE.read_text(encoding="utf-8")
+    for rule in (".sfj span{", ".bpr.free b,.bpr.free small{"):
+        body = css[css.index(rule) :].split("}", 1)[0]
+        assert "overflow-wrap:break-word" in body and "anywhere" not in body, rule
+
+
 def test_today_is_the_real_day_when_an_hour_of_tomorrow_is_chosen() -> None:
     out = render(beach())
     days = text(out["lateSurf"]).split("Jour par jour")[1]
