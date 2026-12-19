@@ -1756,7 +1756,6 @@ class AggregatorService:
         if isinstance(public_daily, BaseException):
             public_daily = None
         bundle = merge_overseas_bundle(overseas, public_daily, clock.wall())
-        bundle["forecast_grid_deg"] = self.meteofrance_overseas.grid_deg
         hourly_part = public_hourly if isinstance(public_hourly, dict) else None
         now_hour = int(clock.wall()) // 3600 * 3600
         return with_medium_hours(
@@ -2918,7 +2917,7 @@ class AggregatorService:
             ),
             utc_offset_s=weather_bundle.get("utc_offset_s") if weather_bundle else None,
             # The grid of the node the weather was read at: the 0.01° node only when the gateway gave it there (ADR 0098), else
-            # the forecast cell (the gateway's and the overseas model's say theirs; Open-Meteo and MET Norway share one grid).
+            # the forecast cell: the grid of the instance, the one every weather collector is built on (``VIGIE_GRID_FORECAST_DEG``).
             forecast_grid_deg=(weather_bundle.get("forecast_grid_deg") or self.open_meteo.grid_deg) if weather_bundle else None,
             weather_provider=str(weather_bundle["provider_name"]) if weather_bundle else None,
             fallback_used=bool(weather_bundle) and fallback_used,

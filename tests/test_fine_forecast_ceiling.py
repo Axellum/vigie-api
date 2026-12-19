@@ -268,8 +268,8 @@ async def test_ten_thousand_new_fine_nodes_leave_the_cells_of_the_main_towns_in_
     assert gateway.count - asked_before <= 2 * 256 + 2 * 2_500
 
     # Not one entry of the towns was dropped, in either cache, and a client who asks for a town now costs no request.
-    for collector, entries in town_entries.items():
-        assert entries <= set(collector._cache), f"{collector.provider_id}: {len(entries - set(collector._cache))} of {len(entries)} town entries dropped"
+    dropped = {collector.provider_id: f"{len(entries - set(collector._cache))} of {len(entries)}" for collector, entries in town_entries.items()}
+    assert dropped == {weather.provider_id: f"0 of {len(town_entries[weather])}", open_meteo.provider_id: f"0 of {len(town_entries[open_meteo])}"}
     asked = (gateway.count, public.count)
     for lat, lon in towns:
         bundle, _fallback = await service.fetch_weather_with_fallback(lat, lon, include_hourly=True)

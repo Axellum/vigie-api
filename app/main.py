@@ -1216,13 +1216,17 @@ CELL_DESCRIPTION = (
 )
 FORECAST_GRID_DESCRIPTION = (
     "Explicit forecast grid step in degrees (`0.01` or `0.05`) for a client that sends a grid node instead of a raw position "
-    "(ADR 0092, ADR 0098). `0.01` (about 1 km, for watched places) is accepted in metropolitan France and Corsica only, where "
-    "the vigie-meteo gateway serves Météo-France's AROME France HD (~1.5 km) without Météo-France portal quota; `0.05` (about "
-    "5 km) is accepted everywhere. `lat` and `lon` must already lie on a node of that grid (422 otherwise). Without this "
-    "parameter, nothing changes (`0.05°` forecast grid everywhere). Three limits: the border this API holds is a simplified "
-    "one, so a `0.01°` node up to 0.05° past it is accepted too (a client checks the country itself); AROME France HD reaches "
-    "about two days, the days after it are ARPEGE's (about 11 km); and when the gateway gives no answer the weather is "
-    "Open-Meteo's for the `0.05°` cell, which `weather_provider` tells."
+    "(ADR 0092, ADR 0098). `0.01` (about 1 km, for watched places) is accepted in metropolitan France and Corsica, and up to "
+    "about 5 km beyond their borders (the border this API holds is a simplified one: a client that wants the country alone "
+    "checks it itself); the vigie-meteo gateway is then asked at the node, for Météo-France's AROME France HD (~1.5 km) where "
+    "it reaches, without Météo-France portal quota. `0.05` (about 5 km) is accepted everywhere. `lat` and `lon` must already "
+    "lie on a node of that grid (422 otherwise). Without this parameter, nothing changes (`0.05°` forecast grid everywhere). "
+    "What a `0.01°` node gets of its own: the temperature, the wind, the gusts and the rain, as far as AROME France HD "
+    "reaches, about two days; the days after it are ARPEGE's (about 11 km), and the pressure, the cloud cover and the weather "
+    "code come from a coarser model at any time (AROME 2.5 km or ARPEGE). The weather is not always the node's: past an "
+    "hourly ceiling of new `0.01°` nodes it is the forecast of the `0.05°` cell, and when the gateway gives no answer it is "
+    "Open-Meteo's for that cell (`weather_provider` tells), in both cases without an error. `forecast_grid_deg` of the "
+    "answer tells the grid that was served."
 )
 
 

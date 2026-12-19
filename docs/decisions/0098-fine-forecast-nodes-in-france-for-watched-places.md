@@ -39,18 +39,21 @@ Opening `0.01` degree everywhere or by default is not wanted:
    - **Node check ([ADR 0092](0092-the-place-of-a-grid-cell-picks-its-own-region.md))**: `(lat, lon)` must already lie on a node of
      `forecast_grid` (within `1e-9` degree; `is_grid_node`). A raw position (for example 3-decimal `45.924, 6.869` or 4-decimal GPS
      coordinates) is rejected with HTTP 422 before `visitor_cells` or any collector runs.
-   - **Metropolitan France and Corsica only for `0.01`**: `forecast_grid=0.01` is accepted only inside `in_france_box` where
-     `"FR"` matches in `CountryIndex.countries_for_point` (mainland, Corsica and coastal waters/islands) or lies within `0.05`
-     degree of the bundled `"FR"` polygon (`is_in_fine_forecast_france`). That `0.05` degree margin covers the full land-border
-     offset (up to `0.0404` degree / 4.3 km at Villerupt, plus `0.005` degree to the nearest `0.01` degree node) between the API's
-     Natural Earth border and the site's IGN border ([ADR 0096](0096-the-sites-land-borders-of-france-from-the-ign.md)), verified
-     across all 4,651 French rows of `app/data/towns.json.gz` and all vertices of the site's `FR` border. Because the API keeps
-     Natural Earth's simplified border rather than the site's 100 m IGN border (ADR 0096), a foreign locality within ~5 km of the
-     French land border (such as Monaco, Geneva or Basel) also lies inside that `0.05` degree margin; the site checks its own IGN
-     border before asking `forecast_grid=0.01`. Everywhere else (foreign cities inside `in_france_box` beyond ~5 km such as
-     Saarbrücken, London, Dover, Jersey, Brussels, Barcelona, Turin, Lausanne or Luxembourg, the rest of the world, and overseas
-     territories where AROME-OM is `0.025` degree rather than AROME France HD), `forecast_grid=0.01` returns HTTP 422, and clients
-     send a `0.05` degree node as today.
+   - **Metropolitan France and Corsica, and up to about 5 km beyond their borders, for `0.01`**: `forecast_grid=0.01` is
+     accepted inside `in_france_box` where `"FR"` matches in `CountryIndex.countries_for_point` (mainland, Corsica and coastal
+     waters/islands) or lies within `0.05` degree of the bundled `"FR"` polygon (`is_in_fine_forecast_france`). That `0.05`
+     degree margin covers the full land-border offset (up to `0.0404` degree / 4.3 km at Villerupt, plus `0.005` degree to the
+     nearest `0.01` degree node) between the API's Natural Earth border and the site's IGN border
+     ([ADR 0096](0096-the-sites-land-borders-of-france-from-the-ign.md)), verified across all 4,651 French rows of
+     `app/data/towns.json.gz` and all vertices of the site's `FR` border. Because the API keeps Natural Earth's simplified
+     border rather than the site's 100 m IGN border (ADR 0096), a foreign locality within ~5 km of the French land border (such
+     as Monaco, Geneva or Basel) also lies inside that `0.05` degree margin. That is the contract, and it is kept (decided on
+     2026-12-19): such a place is read from the gateway at its node as a French one is, the gateway being asked in the whole of
+     `in_france_box` as it already is for the `0.05` degree cells; the site checks its own IGN border before asking
+     `forecast_grid=0.01`. Everywhere else (foreign cities inside `in_france_box` beyond ~5 km such as Saarbrücken, London,
+     Dover, Jersey, Brussels, Barcelona, Turin, Lausanne or Luxembourg, the rest of the world, and overseas territories where
+     AROME-OM is `0.025` degree rather than AROME France HD), `forecast_grid=0.01` returns HTTP 422, and clients send a `0.05`
+     degree node as today.
 2. **Gateway read at `0.01` degree, global completion left at `0.05` degree**:
    - With `forecast_grid=0.01`, `MeteoFranceWeatherCollector.fetch_point` snaps to `0.01` degree and asks the `vigie-meteo` gateway
      (`GET /v1/forecast?models=meteofrance_seamless`) at that `0.01` degree node (`now` kept 15 minutes, `daily` + 72-hour
@@ -126,3 +129,52 @@ Reading time of one full fine point (`compact=false`, `device_type=web`, `foreca
   would let a client send exact GPS positions instead of grid nodes, breaking ADR 0092.
 - **Sharing one `4,096`-entry cache between `0.05` and `0.01` degree keys**: rejected. Heavy `0.01` degree traffic could evict the
   600 warmed town cells of ADR 0087.
+
+## Amendment (2026-12-19): an hourly ceiling of new nodes, the cells read ahead held, and the grid that was served
+
+Read again before the parameter went into service, the decision above left three things open:
+
+- nothing bounded how many **new** `0.01` degree nodes are read from the gateway: 10,000 distinct nodes are 20,000 requests
+  (measured), up to 25 times what the `0.05` degree cells they fall in cost;
+- Open-Meteo's daily and hourly parts stay on the `0.05` degree grid, in `OpenMeteoCollector`'s cache of 4,096 entries, the one
+  that holds the cells of the main towns read ahead ([ADR 0087](0087-points-of-the-main-towns-read-ahead.md)): a flow of places
+  spread over 2,500 cells or more fills it and pushes those cells out, as it does in the `0.05` degree bucket of
+  `MeteoFranceWeatherCollector`. This is older than `forecast_grid` (a flow of plain `0.05` degree cells does the same), but the
+  parameter gives one more reason to ask for many places. Measured with the test below, before the change: the 1,794 entries of
+  the 600 cells in Open-Meteo's cache and the 24 of the gateway's are all dropped;
+- an answer said nothing of the grid it was read at, so a client could not tell a watched place given at its node from one given
+  the forecast of its cell (the gateway silent: Open-Meteo's public API, on the `0.05` degree grid).
+
+Decided:
+
+1. **An hourly ceiling of new `0.01` degree nodes.** A node is new when the fine cache holds neither of its two entries and it
+   is not being read (a node at an altitude asked has its own entries). `MeteoFranceWeatherCollector` lets in at most
+   `VIGIE_FINE_FORECAST_NEW_NODES_PER_HOUR` of them over any hour: by default half the nodes the fine cache holds (256 of 512),
+   so that within an hour a flow of new nodes never pushes out the half read most lately. Past it, a new node is answered with
+   the forecast of its `0.05` degree cell, read as without the parameter (the same cache entries), **without an error**. A node
+   the fine cache holds is not counted: it is refreshed at its node as before. A gateway that answers is thus asked, for the
+   fine nodes, at most 5 times an hour for each node held (four `now`, one `daily`) and twice for each node let in: 3,072
+   requests an hour at the defaults, whatever is asked. While the circuit of the gateway is open no request is sent and nothing
+   is counted, so an outage does not use the hour up. `vigie_api_fine_forecast_nodes_total{outcome}` counts the reads: `held`,
+   `let_in`, `refused`.
+2. **The entries read ahead are held against the cap of the caches.** A read made inside `reading_ahead()`
+   (`app/collectors/base.py`; `AggregatorService.warm_point`, the pass of `points_warm`) holds the cache entries it reads for
+   `READ_AHEAD_HOLD_S` (one hour, a little over four passes): the cap of the cache (`BaseCollector._record_success`, and the
+   `0.05` degree bucket of `MeteoFranceWeatherCollector`) drops the oldest entry that is not held. At most half a cache is held
+   (2,048 entries of 4,096; the 600 cells are about 1,800 in Open-Meteo's today), the other half is always the visitors'; a read
+   ahead that stopped gives its room back within the hour. This holds for any flow of places, with or without `forecast_grid`.
+   Finding the entry to drop costs 56 microseconds at worst (1,794 held entries at the head of a full cache, measured on a desktop
+   computer on 2026-12-19), against 0.1 before.
+3. **The answer tells the grid that was served.** `forecast_grid_deg` of `GET /v1/point` is the step of the grid node the weather
+   was read at: `0.01` when the gateway gave the forecast of the `0.01` degree node asked; the forecast cell of the instance
+   (`0.05` by default, `VIGIE_GRID_FORECAST_DEG`) in every other case, also when `forecast_grid=0.01` was asked and the cell was
+   given instead (the ceiling above, or the gateway silent); `null` when no weather provider answered. It is the grid of the
+   reading, not the resolution of a model: the limits written under Consequences still apply to a node read at `0.01`.
+
+`tests/test_fine_forecast_ceiling.py` pins the three: among them 10,000 new `0.01` degree nodes spread over 2,500 cells after a
+pass over the 600 cells of the main towns, which must leave every entry of those cells in both caches and cost a client who
+asks for one of them no request.
+
+What this costs: under a flow of new places, a watched place whose node is not in the fine cache is given the forecast of its
+cell until the hour has room again, and says so (`forecast_grid_deg` `0.05`). And a cache whose read-ahead half is full keeps
+2,048 entries for everything else where it kept 4,096 minus the cells read ahead.
