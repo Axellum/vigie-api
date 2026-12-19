@@ -3,7 +3,8 @@
 - Status: accepted. Completes [ADR 0091](0091-towns-read-at-their-minutes-and-no-expired-hourly-part.md) (its points 4 and 5, and two of
   the questions it left for a decision of their own) and the amendment of 2026-12-18 of
   [ADR 0040](0040-point-hourly-weather-and-air-series.md) (the hourly part of Open-Meteo that completes a point in France and overseas).
-- Date: 2026-12-19
+- Date: 2026-12-19. Amended the same day after a review of #339: the failure is kept by the read that failed, not by a caller who
+  joined it (point 1, "Kept by the read that failed").
 
 ## Context
 
@@ -49,9 +50,15 @@ request at each point, nor deprive the points longer than it lasts.
    - **Where**: in `fetch_hourly` only, per cache key (the cell, its altitude, and the model asked by its name in the Netherlands), not in
      `BaseCollector`. The hourly part is the only part read for each point whose failure leaves the point served; the other parts and
      the other sources fall back to another provider or to their own expired entry, and their circuit already does what this does.
+   - **Kept by the read that failed**, not by its callers (`OpenMeteoCollector._upstream`). The read runs in a task of its own, shared
+     by every caller of the cell (`BaseCollector` joins the requests in flight) and started in the context of the first one; it goes
+     on when every caller is gone (a client that hung up), and its failure is kept all the same. As first merged (#339) a caller kept
+     the failure in its own name: a visitor who had joined a read ahead of visitors kept it a minute although that read could not ask
+     the public API, and a read whose callers were all cancelled kept nothing (both found by a review, pinned by two tests).
    - **Not kept** while the circuit is open (it already keeps every part from being asked until it ends, and a hold would outlast it),
-     nor for a read made ahead of any visitor (`without_public_fallback`, the main towns): such a read asks our own instance only, so its
-     failure says nothing of the public API, which a visitor's read may still ask.
+     nor when the read that failed was made ahead of any visitor (`without_public_fallback`, the main towns): it asked our own instance
+     only, so its failure says nothing of the public API, which a visitor's read may still ask. A visitor who joined that read goes
+     without the hours, as before this decision, and keeps nothing either: the next one, a second later, may ask the public API.
    - **Why the delay of the circuit**: it is the existing answer of the collector to "how long is a failing source left alone", and it
      bounds both costs. A failing cell costs at most one read a minute instead of one per full point; a part that answers again is
      missing at most a minute longer than before (before, the next point read it). A cell asked once a minute or less gains nothing, as
