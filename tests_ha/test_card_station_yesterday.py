@@ -27,14 +27,14 @@ BIARRITZ = recorded("climaterecent_biarritz_2026-11-29.json")
 CHAMONIX = recorded("climaterecent_chamonix_2026-11-29.json")
 
 
-def render(recent: Any, now: int = AFTERNOON, lang: str = "fr", width: int = 374) -> str:
+def render(recent: Any, now: int = AFTERNOON, lang: str = "fr", width: int = 374, ctx: dict[str, Any] | None = None) -> str:
     data = {
         "point": recorded("point_biarritz_2026-11-22.json"), "normals": recorded("normals_biarritz_2026-11-22.json"),
         "climate_recent": recent, "forest_fire": None, "warnings": None, "earthquakes": None, "tides": None,
     }  # fmt: skip
     result = subprocess.run(
         ["node", str(HARNESS), str(CARD_FILE)],
-        input=json.dumps({"lang": lang, "width": width, "now_ms": now * 1000, "data": data}),
+        input=json.dumps({"lang": lang, "width": width, "now_ms": now * 1000, "data": data, "ctx": ctx}),
         capture_output=True, text=True, encoding="utf-8", check=False,
     )  # fmt: skip
     assert result.returncode == 0, result.stderr
@@ -53,6 +53,16 @@ def test_a_station_without_wind_and_a_name_with_its_article() -> None:
     page = render(CHAMONIX)
     assert "Hier à Les Houches" in page and "station à 6,4 km" in page and "-4° / 0°" in page  # -4.4 and -0.5 °C
     assert "vent moyen" not in page and "sec" in page
+
+
+def test_the_distance_of_the_station_measured_cut_beside_a_longer_title_is_left_out() -> None:
+    """In English the title takes two lines at 390 px and "station 6.4 km away" was cut by 7.9 px (the fit of the demo,
+    2026-12-19): the card measures it so (`stationLess`, see _render) and draws it without; the name says where it is."""
+    page = render(CHAMONIX, lang="en", width=390)
+    assert "Yesterday at Les Houches" in page and "station 6.4 km away" in page
+    cut = render(CHAMONIX, lang="en", width=390, ctx={"stationLess": True})
+    assert "Yesterday at Les Houches" in cut and "6.4 km" not in cut and "-4° / 0°" in cut
+    assert "station 2.4 km away" in cut  # the station of the records and normals keeps its own
 
 
 def test_rain_is_said_in_millimetres() -> None:

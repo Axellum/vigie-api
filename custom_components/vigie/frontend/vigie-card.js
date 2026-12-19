@@ -3694,7 +3694,9 @@ function chancesBlock(c, w) {
 // days on top, 16 px), the days leave out that line: the gusts stay on the Details page; past that again, the band of the sky
 // goes on one line (36 px less) and the blocks 2 px closer; past that again (`snug`, since the days say their sunshine and their
 // rain again, 2026-12-12: 31 px more, 10 to 24 px past the card), the blocks 2 px closer still (4 on a wide card), the pill of the
-// season 6 px thinner, the icons of the days 4 px smaller and the foot of their columns 9 px shorter. A wide card has its gauges
+// season 6 px thinner, the icons of the days 4 px smaller and the foot of their columns 9 px shorter; past that again (`deep`:
+// the rain of the hour and the pill of the season at once on a phone's card, 5 to 10 px over, seen in the demo recorded on
+// 2026-12-15), the blocks closer still, 2 px apart at least, then the curve of the days flatter, 12 px at most. A wide card has its gauges
 // in a row under the band of the sky, with the clouds and the freezing level. The hours and the days each in their style
 // (`c.styles`), only the blocks the card shows (`c.blocks`): a strip alone takes what the other gave back or left (the clouds keep
 // their height when the page leaves room, and so does the sky since 2026-12-13: only the classic grows).
@@ -3712,17 +3714,25 @@ function pageHome(c) {
   const over = Math.max(0, less - cutH - cutD), give = sH === 'sky' && hoursOn ? Math.min(SKY_SUN.hours - SKY_SUN.hoursLeast, over) : 0;
   const rest = over - give, line = rest > 16; // past the line of the gusts of the days, the band of the sky on one line
   const snug = rest > 52; // past the band of the sky on one line (it gives back 36 to 46 px), tighter still
+  // What the card measures still missing once the page is `snug` (`c.snugFrom`: the squeeze it was first drawn so with, in this
+  // drawing of the card): the gaps between the blocks first, then the curve of the days. The words of the blocks stay as they are.
+  if (snug && c.snugFrom === undefined) c.snugFrom = rest;
+  const deep = snug ? Math.max(0, rest - c.snugFrom) : 0;
   const pill = snug && season ? seasonPill(c, 13, 18, true, '4px 12px') : season;
+  const tile = on('rain_hour') ? rainTile(c, W) : '';
+  const gaps = [on('now'), on('sky_band'), !!tile, !!pill, hoursOn, daysOn].filter(Boolean).length - 1;
+  const closer = c.wide || !deep ? 0 : Math.min(2, Math.ceil(deep / Math.max(1, gaps)));
+  const flat = Math.min(12, Math.max(0, deep - closer * gaps));
   const H = { clouds: hoursBlock, classic: hoursClassic, sky: hoursSky }[sH] || hoursBlock, D = { clouds: daysBlock, classic: daysClassic, sky: daysSky }[sD] || daysBlock;
-  const hours = hoursOn ? H(c, W, cutH, give) : '', days = daysOn ? D(c, W, dayCols(W), cutD, rest) : '';
+  const hours = hoursOn ? H(c, W, cutH, give) : '', days = daysOn ? D(c, W, dayCols(W), cutD + flat, rest) : '';
   const band = on('sky_band') ? skyBand(c, W, line ? 'ligne' : c.wide ? 64 : 60) : '';
   if (c.wide) {
     const left = Math.round(W * 0.52), right = W - left - 20;
-    const side = (w) => (on('rain_hour') || pill ? `<div class="pile" style="gap:8px">${on('rain_hour') ? rainTile(c, w) : ''}${pill}</div>` : '');
+    const side = (w) => (tile || pill ? `<div class="pile" style="gap:8px">${tile && rainTile(c, w)}${pill}</div>` : '');
     const top = on('now') ? `<div class="duo" style="grid-template-columns:${left}px ${right}px">${homeNow(c, left, false)}${side(right)}</div>` : side(W);
     return `<div class="pile" style="gap:${snug ? 6 : 10}px">${top}${band}${on('now') ? gauges(c, 'rang') : ''}${hours}${days}</div>`;
   }
-  return `<div class="pile" style="gap:${snug ? 4 : line ? 6 : 8}px">${on('now') ? homeNow(c, W) : ''}${band}${on('rain_hour') ? rainTile(c, W) : ''}${pill}${hours}${days}</div>`;
+  return `<div class="pile" style="gap:${snug ? 4 - closer : line ? 6 : 8}px">${on('now') ? homeNow(c, W) : ''}${band}${tile}${pill}${hours}${days}</div>`;
 }
 
 // Outside France: the weather of the home's own entity when one is chosen; else the warnings, the earthquakes and the tide.
@@ -4452,8 +4462,9 @@ function yesterdayBlock(c, w) {
   const N = R.normals_month, normal = num(N?.tmin_mean_c) && num(N?.tmax_mean_c) && num(N?.month)
     ? c.t('st_normal', { month: c.monthName(N.month), a: c.fmt(N.tmin_mean_c), b: c.fmt(N.tmax_mean_c) }) : '';
   const notes = [normal, Array.isArray(d.doubtful) && d.doubtful.length ? c.t('st_doubtful') : ''].filter(Boolean).join(' ');
-  // In a narrow column the distance of the station is left out, so that its name keeps to one line.
-  return title(c, 'thermo', name ? c.t('st_day_at', { d: word, n: esc(name) }) : word, num(R.station?.distance_km) && w >= 330 ? c.t('station_at', { km: c.fmt(R.station.distance_km, 1) }) : '') +
+  // In a narrow column the distance of the station is left out, so that its name keeps to one line; and where the card measures
+  // it cut beside a longer title (`c.stationLess`, see `_render`: "station 6.4 km away" in English at 390 px, 2026-12-19).
+  return title(c, 'thermo', name ? c.t('st_day_at', { d: word, n: esc(name) }) : word, num(R.station?.distance_km) && w >= 330 && !c.stationLess ? c.t('station_at', { km: c.fmt(R.station.distance_km, 1) }) : '') +
     `<div class="hier"><b>${temp(d.tmin_c)} / ${temp(d.tmax_c)}</b>${said ? `<span>${said}</span>` : ''}</div>` +
     (notes ? `<div class="t3" style="font-size:13px;margin-top:4px">${notes}</div>` : '');
 }
@@ -9479,8 +9490,9 @@ class VigieCard extends HTMLElement {
       seaTiles.outerHTML = c.beachTilesAt(c.tilesLevel);
     }
     // The home page fits the card without scrolling: drawn a few px too tall (fonts, a long header, a pill of the season), it is
-    // drawn again with flatter curves, by what it is over as measured here, at most three times (the blocks round their
-    // heights; nothing to measure while the card is hidden).
+    // drawn again with flatter curves, by what it is over as measured here, at most four times (the blocks round their
+    // heights; the last steps of `pageHome` give back what is measured over once the page is at its tightest, `deep`; nothing to
+    // measure while the card is hidden).
     // The lines of "now" and its gauges are measured the same way: one cut (a longer word than in French, a wider font) draws
     // the gauges under now, in a row (under 340 px, the gauges may end a word with an ellipsis rather than take that height).
     const page = root.querySelector('.page'), cut = () => [...page.querySelectorAll(c.W >= 308 ? '.now-t>*,.jauge b,.jauge>span>small' : '.now-t>*')].some((e) => e.scrollWidth > e.clientWidth + 0.5) ||
@@ -9513,7 +9525,7 @@ class VigieCard extends HTMLElement {
         try { full = pageHome(c); page.innerHTML = bare(full); refit = true; } catch (err) { console.error('Vigie card:', err); }
       }
     }
-    for (let i = 0; i < 3 && this._page === 'home' && c.inFrance; i++) {
+    for (let i = 0; i < 4 && this._page === 'home' && c.inFrance; i++) {
       const over = page.scrollHeight - page.clientHeight;
       if (over <= 0) break;
       c.squeeze = (c.squeeze || 0) + over;
@@ -9531,6 +9543,17 @@ class VigieCard extends HTMLElement {
     }
     // The Summary of the Place page (all widths) and its Climate tab (the old Normal? page, on a phone's card) are drawn again tighter by what the page is over: the thermometer gives back (13 px at 300 px in French, without the
     // line of yesterday, seen on 2026-11-29).
+    // The distance of the station of the day before cut beside its title (a longer title in English): drawn again without it, the
+    // name of the station in the title says where it is.
+    const stationSrc = this._page === 'place' && this._placeView === 'climate' ? page.querySelector('.hier')?.previousElementSibling?.querySelector('.src') : null;
+    if (stationSrc) { // its text measured by a Range against its box, inside its padding (8 px on its left)
+      const r = document.createRange(), st = getComputedStyle(stationSrc); r.selectNodeContents(stationSrc);
+      const box = stationSrc.getBoundingClientRect().width - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight);
+      if (r.getBoundingClientRect().width > box + 0.05) {
+        c.stationLess = true;
+        try { page.innerHTML = pagePlace(c); } catch (err) { console.error('Vigie card:', err); }
+      }
+    }
     for (let i = 0; i < 4 && this._page === 'place' && (this._placeView === 'summary' || (this._placeView === 'climate' && !c.wide)); i++) {
       const over = page.scrollHeight - page.clientHeight;
       if (over <= 0) break;

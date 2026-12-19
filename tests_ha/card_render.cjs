@@ -17,6 +17,7 @@ const out = vm.runInContext(`(() => {
   const i = __input;
   const c = makeContext(i.lang, true, i.width, i.data, { type: 'custom:vigie-card', _pages: ['home', 'details', 'alerts', 'sea', 'normal'], ...(i.config || {}) });
   if (i.squeeze) c.squeeze = i.squeeze; // what the card measured over its height (in _render), to draw the home page tighter
+  if (i.ctx) Object.assign(c, i.ctx); // other things the card measured in _render (stationLess, say)
   return JSON.stringify({
     grid: cardGrid(c.config), // the size the card asks of a sections view
     items: seasonItems(c).map((it) => ({ id: it.id, tone: it.tone })),
