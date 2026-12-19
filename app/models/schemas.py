@@ -25,7 +25,7 @@ import os
 from enum import Enum
 from typing import Any, Literal, Optional
 
-from pydantic import BaseModel, Field, PrivateAttr, computed_field
+from pydantic import BaseModel, Field, PrivateAttr, SerializerFunctionWrapHandler, computed_field, model_serializer
 
 from app.attribution import hazard_credit, merge_credits, place_credit
 from app.models.avalanches import AvalancheStatus
@@ -609,8 +609,27 @@ class MarineConditions(BaseModel):
     )
 
 
+def _without_keys_when(data: dict[str, Any], absent: bool, *keys: str) -> dict[str, Any]:
+    """Drop ``keys`` from a serialized model when ``absent``: fields added for a stale answer, so that a fresh one reads as it always did."""
+    if absent:
+        for key in keys:
+            data.pop(key, None)
+    return data
+
+
+class StaleSource(BaseModel):
+    """A source whose last answer is served after it failed: not counted among the sources that answered."""
+
+    provider: str = Field(..., description="The provider, as `/v1/health` names it (`usgs_volcano_gvp`)")
+    fetched_age_s: int = Field(..., ge=0, description="Age of the answer the API holds (seconds)")
+
+
 class SpaceWeatherStatus(BaseModel):
-    """Space weather (NOAA SWPC). Every field is ``None`` when SWPC could not be read."""
+    """Space weather (NOAA SWPC). Every field is ``None`` when SWPC could not be read.
+
+    When SWPC fails after a good read, its last answer is served for up to 3 hours (one Kp interval), with ``stale`` and
+    ``fetched_age_s``; past that, every value is unknown. A fresh answer carries neither field.
+    """
 
     solar_kp: Optional[float] = Field(default=None, ge=0.0, le=9.0, description="Planetary Kp index")
     solar_storm_level: Optional[Literal["G0", "G1", "G2", "G3", "G4", "G5"]] = Field(
@@ -623,6 +642,18 @@ class SpaceWeatherStatus(BaseModel):
     attribution: Optional[str] = Field(
         default=None, description="Credit the source asks for, to show with this data; null when there is no data"
     )
+    stale: bool = Field(
+        default=False,
+        description="True when SWPC did not answer and its last answer is served (at most 3 hours old); absent when fresh",
+    )
+    fetched_age_s: Optional[int] = Field(
+        default=None, ge=0, description="Age of the answer served when `stale` (seconds); absent when fresh"
+    )
+
+    @model_serializer(mode="wrap")
+    def _fresh_reads_as_before(self, handler: SerializerFunctionWrapHandler):  # no return type: the JSON schema stays the model's
+        """``stale`` and ``fetched_age_s`` are there for a stale answer only: a fresh one reads as it always did."""
+        return _without_keys_when(handler(self), not self.stale, "stale", "fetched_age_s")
 
 
 class HazardAlert(BaseModel):
@@ -778,6 +809,23 @@ class GlobalStatus(BaseModel):
     zones_without_weather: int = Field(
         default=0, ge=0, description="Watched zones for which no weather provider answered"
     )
+    hazard_sources_stale: Optional[list[StaleSource]] = Field(
+        default=None,
+        description="Hazard sources that did not answer whose last answer is served, not counted in `hazard_sources_ok`; "
+        "absent when there is none",
+    )
+    space_weather_stale: Optional[bool] = Field(
+        default=None, description="True when the Kp is the last answer of SWPC, served stale; absent when fresh"
+    )
+    space_weather_fetched_age_s: Optional[int] = Field(
+        default=None, ge=0, description="Age of that stale Kp (seconds); absent when fresh"
+    )
+
+    @model_serializer(mode="wrap")
+    def _fresh_reads_as_before(self, handler: SerializerFunctionWrapHandler):  # no return type: the JSON schema stays the model's
+        """The fields of a stale answer are there only when there is one: a fresh status reads as it always did."""
+        data = _without_keys_when(handler(self), self.hazard_sources_stale is None, "hazard_sources_stale")
+        return _without_keys_when(data, not self.space_weather_stale, "space_weather_stale", "space_weather_fetched_age_s")
 
 
 class DeviceType(str, Enum):
@@ -998,6 +1046,12 @@ class PointResponse(BaseModel):
         ge=0,
         description="Hazard sources polled",
     )
+    hazards_sources_stale: Optional[list[StaleSource]] = Field(
+        default=None,
+        description="Hazard sources that did not answer whose last answer is served (their hazards are in `nearby_hazards`), "
+        "not counted in `hazards_sources_ok`: `hazards_coverage` is then `partial` (or `unavailable` when none answered). "
+        "Absent when there is none",
+    )
     current: Optional[CurrentWeather] = Field(default=None, description="Current weather; null when unknown")
     daily: list[DailyForecast] = Field(default_factory=list, description="Daily forecasts at the position")
     hourly: Optional[list[HourlyWeatherPoint]] = Field(
@@ -1111,6 +1165,11 @@ class PointResponse(BaseModel):
         "read, or when the source is off (`GET /v1/health`, `disabled_sources`). The compact profile keeps `next_24h` without the hours. A model "
         "forecast: informative only, never part of `local_alert_level`, never an official warning",
     )
+
+    @model_serializer(mode="wrap")
+    def _fresh_reads_as_before(self, handler: SerializerFunctionWrapHandler):  # no return type: the JSON schema stays the model's
+        """``hazards_sources_stale`` is there only when a hazard source is served stale: otherwise the answer reads as it always did."""
+        return _without_keys_when(handler(self), self.hazards_sources_stale is None, "hazards_sources_stale")
 
 
 # ============================================================================
