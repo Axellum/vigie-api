@@ -220,7 +220,7 @@ def test_the_badges_of_the_wind_measured() -> None:
 def test_the_sheet_of_a_station_and_of_a_buoy() -> None:
     on = {"towns": True, "flow": False, "wind": True}
     sheet = text(render(point=PARIS, extra={"mapLayers": on, "mapSelected": {"wind": CAPBRETON}})["page"])
-    assert sheet.startswith("Surf Kite Bateau Pêche Capbreton Station à 11 m · mesure de ")
+    assert sheet.startswith("Surf Kite Bateau Capbreton Station à 11 m · mesure de ")
     assert "Vent 52 km/h d’ouest Rafales 72 km/h Mesuré, pas une prévision : la moyenne sur 10 minutes ; le bec montre où va le vent." in sheet
     buoy = render(point=PARIS, extra={"mapLayers": on, "mapSelected": {"wind": GASCOGNE}})["page"]
     assert "Bouée Gascogne Bouée au large · mesure de " in text(buoy) and "<rect " in buoy  # a buoy is a rounded square

@@ -178,7 +178,7 @@ def judge(
 ) -> str:
     """The page the card shows at this width: `found` and what scrolls, goes over its edges or is cut, kept in `problems`
     with a capture in `out`. `by_range`: a text cut by its ellipsis is measured by a Range (`CUT`). `may_scroll`: a page that is
-    long by nature (a tab of the Place page): only its edges and its cut texts are judged."""
+    long by nature (a tab of the Place page, the Surf and Wind tabs of the Sea page): only its edges and its cut texts are judged."""
     card = page.locator("vigie-card")
     over = card.locator(".page").evaluate("(p) => p.scrollHeight - p.clientHeight")
     if over > 0 and not may_scroll:
@@ -332,6 +332,30 @@ def main(argv: list[str] | None = None) -> int:
                                         by_range=True,
                                     )
                                     card.evaluate("(c) => { c._seaParts = false; c._render(); }")
+                                # The page of a beach has three tabs (Beach, Surf, Wind) on the same hour: the two others are
+                                # judged the same way, then Beach back. This is what the parts of the sea were on the page
+                                # before it (its 24 checks stopped when it left that page).
+                                for tab in ("surf", "wind"):
+                                    card.evaluate("(c, t) => { c._seaTab = t; c._render(); }", tab)
+                                    found = (
+                                        []
+                                        if card.evaluate(
+                                            "(c, t) => !!c.shadowRoot.querySelector(`.page [data-marine-tab=${t}][aria-pressed=true]`)",
+                                            tab,
+                                        )
+                                        else [f"no {tab} tab"]
+                                    )
+                                    mark += "+" + judge(
+                                        page,
+                                        width,
+                                        f"{place}_{lang}_sea{i + 1}_{tab}_{width}",
+                                        found,
+                                        args.out,
+                                        problems,
+                                        by_range=True,
+                                        may_scroll=True,
+                                    )
+                                    card.evaluate("(c) => { c._seaTab = 'plage'; c._render(); }")
                                 marks.append(mark)
                             row.append(f"{width}:{'/'.join(marks)}")
                         print(f"{place} {lang} sea ({beaches} beaches): {' '.join(row)}")

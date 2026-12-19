@@ -12,6 +12,7 @@ from __future__ import annotations
 import copy
 import datetime as dt
 import json
+import re
 import shutil
 import subprocess
 from typing import Any
@@ -59,7 +60,14 @@ process.stdout.write(vm.runInContext(`(() => {
   const data = { point: i.home, warnings: null, tides: null, normals: null, spot: null, activities: null };
   const c = makeContext(i.lang, true, i.width, data, config);
   c.beach = i.beach; c.beachError = i.error || null; c.spots = [i.near]; c.keptReady = false;
-  return JSON.stringify({ surf: pageSurf(c), plage: pagePlage(c), pages: availablePages(c, PAGE_IDS),
+  const marine = (seaTab, extra = {}) => pageMarine({ ...c, seaTab, knots: true, ...extra });
+  const grouped = marineConfig({ pages: ['home', 'sea', 'plage', 'surf', 'map'], start_page: 'surf' });
+  return JSON.stringify({ grouped, main: marine('plage'), wind: marine('wind'), windKmh: marine('wind', { knots: false }),
+    ride: marine('surf', { seaProfile: 1 }), later: marine('plage', { seaTime: hourFrom(c) + 3600 }),
+    far: marine('plage', { seaTime: hourFrom(c) + 50 * 3600 }), last: marine('plage', { seaTime: hourFrom(c) + 71 * 3600 }),
+    farWind: marine('wind', { seaTime: hourFrom(c) + 60 * 3600 }), farSurf: marine('surf', { seaTime: hourFrom(c) + 60 * 3600 }),
+    lateWind: marine('wind', { seaTime: hourFrom(c) + 13 * 3600 }), lateSurf: marine('surf', { seaTime: hourFrom(c) + 13 * 3600 }),
+    surf: pageSurf(c), plage: pagePlage(c), pages: availablePages(c, PAGE_IDS),
     breaks: i.floor_tests ? i.floor_tests.map(([tide, hs]) => { const f = seabedOf(c.beach); return f ? breakAt(f.Z, tide, hs) : 'nofloor'; }) : null });
 })()`, context));
 """
@@ -93,10 +101,10 @@ def beach(*, seabed: Any = SEABED, air: bool = True) -> dict[str, Any]:
     }
 
 
-def render(answer: Any, *, lang: str = "fr", width: int = 480, error: str | None = None, floor_tests: Any = None) -> dict[str, Any]:
+def render(answer: Any, *, lang: str = "fr", width: int = 480, error: str | None = None, floor_tests: Any = None, now: int = NOW) -> dict[str, Any]:
     result = subprocess.run(
         ["node", "-e", RUNNER, str(CARD_FILE)],
-        input=json.dumps({"lang": lang, "width": width, "now_ms": NOW * 1000, "home": POINT, "beach": answer, "error": error,
+        input=json.dumps({"lang": lang, "width": width, "now_ms": now * 1000, "home": POINT, "beach": answer, "error": error,
                           "spot_id": SPOT, "near": NEAR, "floor_tests": floor_tests}),
         capture_output=True, text=True, encoding="utf-8", check=False,
     )
@@ -131,18 +139,19 @@ def test_the_beach_page_gives_the_sea_the_air_the_sand_and_what_comes() -> None:
     out = render(beach())
     page, words = out["plage"], text(out["plage"])
     assert "Plage des Corsaires Vendredi 27 novembre · 18 h 12 eau 16°" in words
-    assert "Mer agitée vent de terre de 3 km/h" in words and "11° Couvert ressenti 9°" in words
+    assert "Mer agitée · 1,24 m" in words and "vent de terre de 3 km/h" in words and "Couvert · 11,2° ressenti 9°" in words
     # The sand left by the tide, now and at the next high and low waters, from the survey.
     assert "31 m de sable maintenant" in words and "31 m à pleine mer 18 h 25" in words and "82 m à basse mer 0 h 27" in words
     assert "≈ 31 m de sable" in words and "pleine mer 1,7 m" in words and "basse mer -1,6 m" in words
     assert "l’écart n’est pas calculé" in words and "levé en 2020-2022" in words
-    # The tiles: the baïnes, the lifeguards, the water, the sun, the UV, the rain, the fishing slot.
+    # The tiles: the baïnes, the lifeguards, the water, the sun, the UV, the rain.
     for tile in ("Baïnes dès 21 h 27 jusqu’à 3 h 27", "Plage surveillée En saison pas tous les jours", "Qualité de l’eau Excellente classe sur 4 ans",
-                 "Lever du soleil 8 h 15 coucher 17 h 32", "UV 0 faible", "Pluie Sec cette heure", "Pêche à pied 11 h–13 h marée basse"):
+                 "Lever du soleil 8 h 15 coucher 17 h 32", "UV 0 faible", "Pluie Sec cette heure"):
         assert tile in words, tile
-    # The tide of the day, the hours of the weather by 3 hours, the days with the sea of the three first.
-    assert "Marée · 24 h baïnes en orange" in words and "PM 18 h 25" in words and "BM 0 h 27" in words
-    assert "Les heures qui viennent ciel, pluie, vent km/h" in words and "Les jours qui viennent ciel, pluie, vent, mer" in words
+    assert "Pêche à pied" not in words
+    # The tide of the day, the hourly table and the days with the sea.
+    assert "Marée · 24 h" not in words and "Marée · 24 h" not in text(out["main"])
+    assert "class=\"mc-hours\"" in page and "Les jours qui viennent ciel, pluie, vent, mer" in words
     assert "Auj." in words and "1,6 m" in words and "2,4 m" in words and "2,1 m" in words
     assert "Météo-France" in words.split("Données :")[1] and "ne remplace ni les consignes des sauveteurs" in words
     assert page.count("<svg") >= 4
@@ -154,8 +163,8 @@ def test_in_english_and_wide() -> None:
     assert 'class="duo"' in out["surf"] and 'class="duo"' in out["plage"]
     assert "The beach faces NW · 296°" in surf and "Breaks at ≈ 85 m" in surf and "Slope of the upper beach 2.2 %" in surf
     assert "Day by day" in surf and "best 09:00 · 8/8" in surf
-    assert "moderate sea offshore wind of 3 km/h" in plage and "11° Overcast feels like 9°" in plage
-    assert "31 m of sand now" in plage and "The days to come" in plage and "rip currents in orange" in plage
+    assert "moderate sea · 1.24 m" in plage and "offshore wind of 3 km/h" in plage and "Overcast · 11.2° feels like 9°" in plage
+    assert "31 m of sand now" in plage and "The days to come" in plage and "rip currents in orange" in text(out["main"])
 
 
 def test_without_a_survey_or_an_air_the_pages_give_what_they_have_and_no_more() -> None:
@@ -182,8 +191,276 @@ def test_a_survey_with_nothing_in_it_is_not_drawn_and_a_gap_stops_the_breaking_p
     assert near == 85 and big > near and (flat is None or flat <= near)
 
 
-def test_the_pages_are_listed_with_the_sea_and_fail_with_it() -> None:
+def test_the_tide_can_turn_during_the_selected_hour() -> None:
+    data = beach()
+    high = next(e for e in data["activities"]["tide"]["extremes"] if e["kind"] == "high" and e["time_utc"] > NOW)
+    high["time_utc"] = NOW - 60
+    out = render(data)
+    assert "La mer descend · basse mer" in text(out["main"])
+    assert "descendante · basse mer" in text(out["ride"])
+
+
+def test_only_sea_is_in_the_page_bar_and_the_tabs_share_the_beach() -> None:
     out = render(beach())
-    assert {"sea", "surf", "plage"} <= set(out["pages"])
+    assert "sea" in out["pages"] and not {"surf", "plage"}.intersection(out["pages"])
+    assert out["grouped"] == {"pages": ["home", "sea", "map"], "start_page": "sea"}
+    for mode in ("main", "wind", "ride"):
+        page = out[mode]
+        assert page.count("data-marine-tab=") == 3 and page.count("data-marine-range") == 1
+        assert "Pêche à pied" not in page and "NaN" not in page and "undefined" not in page
+    assert out["main"].index('class="mc-scene"') < out["main"].index('class="mc-hours"')
+    assert 'data-marine-hour="1" aria-pressed="true"' in out["later"]
+    assert 'data-marine-profile="1" aria-pressed="true"' in out["ride"]
+    assert "nd" in text(out["wind"]) and "km/h" in text(out["windKmh"])
+    assert 'data-marine-unit="1" aria-pressed="true"' in out["windKmh"]
     out = render(None, error="unknown_command")
     assert "Pas de plage à montrer ici" in text(out["surf"]) and "Pas de plage à montrer ici" in text(out["plage"])
+
+
+def test_a_slot_that_is_over_is_not_shown_and_a_chosen_hour_is_judged_by_its_own_hour() -> None:
+    data = beach()
+    chosen = (NOW // 3600) * 3600 + 13 * 3600  # the hour the runner selects: the next morning
+    for activity in data["activities"]["activities"]:
+        if activity["id"] in ("surf", "boat"):
+            # The best slot of the day is over at the chosen hour, and the verdict of that hour is not the global one.
+            activity["verdict"], activity["best_slot"] = "good", {"start_utc": chosen - 10 * 3600, "end_utc": chosen - 2 * 3600}
+            hour = next(h for h in activity["hours"] if h["time_utc"] == chosen)
+            hour["verdict"], hour["reason"], hour["daylight"] = "possible", "sea_height.moderate", True
+    words = text(render(data)["lateWind"])
+    surf = words.split("Surf")[-1].split("Kite")[0]
+    boat = words.split("Bateau")[-1].split("Règles")[0]
+    assert "Possible" in surf and "Bon au mieux" not in surf
+    assert "Possible" in boat and "Bon au mieux" not in boat
+    # The hour under way keeps its slot: with no chosen hour the slot still under way is read.
+    data = beach()
+    now = (NOW // 3600) * 3600
+    surf_now = next(a for a in data["activities"]["activities"] if a["id"] == "surf")
+    surf_now["verdict"], surf_now["best_slot"] = "good", {"start_utc": now - 3600, "end_utc": now + 3 * 3600}
+    assert "Bon au mieux jusqu’à" in text(render(data)["wind"]).split("Surf")[-1].split("Kite")[0]
+    surf_now["best_slot"] = {"start_utc": now - 5 * 3600, "end_utc": now - 3600}
+    assert "Bon au mieux" not in text(render(data)["wind"]).split("Surf")[-1].split("Kite")[0]
+
+
+def test_a_chosen_hour_that_an_activity_does_not_judge_has_no_verdict() -> None:
+    # The hour chosen is past the hours the activities judge: no verdict for it, never the global one (which is for now).
+    data = beach()
+    chosen = (NOW // 3600) * 3600 + 13 * 3600
+    for activity in data["activities"]["activities"]:
+        if activity["id"] in ("surf", "boat"):
+            activity["verdict"] = "good"
+            activity["hours"] = [h for h in activity["hours"] if h["time_utc"] != chosen]
+    words = text(render(data)["lateWind"])
+    surf = words.split("Surf")[-1].split("Kite")[0]
+    boat = words.split("Bateau")[-1].split("Règles")[0]
+    assert "Pas de verdict" in surf and "Bon" not in surf
+    assert "Pas de verdict" in boat and "Bon" not in boat
+
+
+def test_the_long_words_of_the_sea_page_wrap_between_words_not_inside_them() -> None:
+    # `overflow-wrap: anywhere` let a narrow card cut a word that fits on a line of its own ("Seconda|ry swell" at 300 px in
+    # English); `break-word` breaks a word only when it is wider than its line.
+    css = CARD_FILE.read_text(encoding="utf-8")
+    for rule in (".sfj span{", ".bpr.free b,.bpr.free small{"):
+        body = css[css.index(rule) :].split("}", 1)[0]
+        assert "overflow-wrap:break-word" in body and "anywhere" not in body, rule
+    # And the names of the swell are at least their longest word wide: the value beside them took its whole width first and left
+    # "Secondary" 60 px at 300 px, where `break-word` cut it all the same. Seen in Chromium at 300 px (the fit check of the demo
+    # does not measure the Sea page that narrow yet).
+    assert ".bpr.free{grid-template-columns:10px minmax(min-content,1fr) auto}" in css
+
+
+def test_today_is_the_real_day_when_an_hour_of_tomorrow_is_chosen() -> None:
+    out = render(beach())
+    days = text(out["lateSurf"]).split("Jour par jour")[1]
+    assert days.strip().startswith("Sam") and "Auj." not in days
+    assert "Auj." in text(out["surf"]).split("Jour par jour")[1]
+
+
+DEMO = json.loads((CARD_FILE.parents[3] / "demo" / "data" / "biarritz.json").read_text(encoding="utf-8"))
+
+
+def long(**kw: Any) -> dict[str, Any]:
+    """The beach of the online demo, whose outlook has the 72 hours (the recording above has 48), at the minute it was recorded."""
+    return render(DEMO["beaches"][0], now=DEMO["recorded_utc"] + 17, **kw)
+
+
+RIBBON = "Marée, houle et vent · 72 h"
+
+
+def ribbon(page: str) -> tuple[float, float, str]:
+    """The width of the SVG of the ribbon, the right-most x its tide curve reaches, and its markup."""
+    svg = re.search(r'<svg viewBox="0 0 ([\d.]+) [\d.]+"[^>]*aria-label="[^"]* · 72 h">(.*?)</svg>', page, re.S)
+    assert svg, "no ribbon"
+    curve = re.search(r'<path d="(M[^"]+)" fill="none" stroke="[^"]+" stroke-width="2.4"', svg.group(2))
+    assert curve
+    numbers = [float(n) for n in re.findall(r"-?\d+(?:\.\d+)?", curve.group(1))]
+    return float(svg.group(1)), max(numbers[0::2]), svg.group(2)
+
+
+def cursor_x(markup: str) -> float:
+    line = re.search(r'<line x1="([\d.]+)" x2="[\d.]+" y1="0" y2="[\d.]+" stroke="[^"]+" stroke-width="2.2"', markup)
+    assert line, "no cursor"
+    return float(line.group(1))
+
+
+def pressed_column(page: str) -> tuple[int, list[int]]:
+    hours = [int(h) for h in re.findall(r'data-marine-hour="(\d+)" aria-pressed', page)]
+    picked = int(re.search(r'data-marine-hour="(\d+)" aria-pressed="true"', page).group(1))
+    return picked, hours
+
+
+def test_the_ribbon_of_72_hours_is_the_whole_width_and_the_one_cursor_of_the_three_tabs() -> None:
+    for width in (300, 480, 720, 1144):
+        svg_w, reach, _ = ribbon(long(width=width)["main"])
+        assert reach <= svg_w + 0.05, (width, svg_w, reach)
+        # The card keeps 2 px and its margins (28 px at most): the ribbon is not a half column.
+        assert svg_w >= width - 60, (width, svg_w)
+    out = long()
+    for mode in ("main", "wind", "ride"):
+        page = out[mode]
+        # One native range over the ribbon, an hour a step, 72 hours (the Sea page used 24): the same hour for the three tabs.
+        assert page.count('class="mc-rin"') == 1 and 'max="71"' in page and 'max="23"' not in page, mode
+        assert page.count('data-marine-step=') == 2
+        assert 'data-marine-hour="0">Maintenant<' in page
+    assert "Marée · 24 h" not in text(out["main"]) and 'class="mc-time"' in out["main"]
+
+
+def test_the_ribbon_draws_the_tide_the_swell_by_the_note_and_the_wind_at_their_own_hours() -> None:
+    _, _, svg = ribbon(long(width=720)["main"])
+    words = text(svg)
+    # The tide: high and low waters with their hour, the coefficients, the hours of the baïnes in orange.
+    assert words.count("PM ") >= 3 and words.count("BM ") >= 3 and "c.58" in words.replace(" ", "")
+    assert svg.count('fill-opacity=".28"') >= 3 and "baïnes en orange" in words
+    # The nights are bands; the days are named; the swell is a bar an hour in the colour of the note; the wind has its gusts dashed.
+    assert svg.count('fill-opacity=".13"') >= 2 and "Ven" in words
+    bars = re.findall(r'<rect x="[\d.]+" y="[\d.]+" width="[\d.]+" height="[\d.]+" rx="1.5" fill="(#[0-9a-fA-F]+)"', svg)
+    assert len(bars) >= 60 and len(set(bars)) >= 2
+    assert 'stroke-dasharray="3 3"' in svg and "Vent et rafales" in words and "Houle (m)" in words
+
+
+def test_the_cursor_goes_to_the_chosen_hour_over_the_72_hours_and_the_tide_follows_it() -> None:
+    out = long()
+    now_x, far_x, last_x = (cursor_x(ribbon(out[k])[2]) for k in ("main", "far", "last"))
+    width = ribbon(out["main"])[0]
+    assert now_x < width * 0.05 and abs(far_x - width * 50.5 / 72) < 1.5 and last_x > width * 0.98
+    far = out["far"]
+    assert 'value="50"' in far and 'value="71"' in out["last"]
+    # The dot of the tide at the cursor moves with it, and the word of the pill is the day and the hour.
+    dots = [float(re.search(r'<circle cx="([\d.]+)" cy="[\d.]+" r="5" fill', ribbon(out[k])[2]).group(1)) for k in ("main", "far")]
+    assert dots[0] < dots[1] and abs(dots[1] - far_x) < 0.1
+    assert re.search(r"<output>\w{3}\.? \d+&nbsp;h", far) and "Marée · 24 h" not in text(far)
+
+
+def test_the_hourly_table_is_centred_on_the_chosen_hour_and_stops_at_the_ends_of_the_72_hours() -> None:
+    out = long()
+    picked, hours = pressed_column(out["far"])
+    assert picked == 50 and len(hours) == 5 and hours.index(picked) == 2 and hours == list(range(48, 53))
+    picked, hours = pressed_column(out["last"])
+    assert picked == 71 and hours == list(range(67, 72))
+    picked, hours = pressed_column(out["main"])
+    assert picked == 0 and hours == list(range(0, 5))
+    wide = long(width=720)
+    assert len(pressed_column(wide["far"])[1]) == 9 and pressed_column(wide["far"])[1].index(50) == 4
+    # The tide is a row of the table, as before; the scene is above the ribbon, the ribbon above the table.
+    far = out["far"]
+    assert "Marée" in text(far.split('class="mc-hours"')[1])
+    assert far.index('class="mc-scene"') < far.index('class="mc-time"') < far.index('class="mc-hours"')
+
+
+def test_beyond_what_the_api_serves_for_an_hour_the_pages_leave_it_empty() -> None:
+    # 60 hours on is past the 49 hours of the air and the 28 of the detailed forecast: nothing is made up for it.
+    out = long()
+    for mode in ("far", "farWind", "farSurf"):
+        assert "NaN" not in out[mode] and "undefined" not in out[mode], mode
+    assert "Pas de verdict" in text(out["farWind"]).split("Surf")[-1].split("Kite")[0]
+    plage_far = text(out["far"].split('class="mc-hours"')[1])
+    assert "–" in plage_far.split("Infos plage")[0]
+
+
+def test_the_ribbon_has_the_high_and_low_waters_and_the_coefficients_the_api_serves_on_the_third_day() -> None:
+    # The integration kept the high and low waters of a day and a half: Thursday had none, and the coefficients 47 and 48 had no high
+    # water to stand by. The ribbon now has those the API serves (56 hours), as the sketch chosen by the owner.
+    words = text(ribbon(long(width=720)["main"])[2]).replace("\xa0", " ")
+    assert "PM 21 h 13" in words and "BM 3 h 22" in words and "PM 9 h 33" in words
+    assert "c.47" in words.replace(" ", "") and "c.48" in words.replace(" ", "")
+
+
+def test_on_a_phone_the_english_hours_of_the_tide_keep_their_minutes() -> None:
+    # "LW 02:00" for a low water at 02:29: the hour was cut, and it is as long as "LW 02:29".
+    page = long(lang="en", width=400)["main"]
+    names = re.findall(r">((?:HW|LW) [^<]+)<", page)
+    assert "LW 02:29" in names and "HW 21:13" in names and not [n for n in names if n.endswith(":00")], names
+
+
+def test_the_words_of_the_tide_touch_neither_each_other_nor_the_key_of_the_baines() -> None:
+    # Each word's box at 0.55 em a character (Roboto bold is about that; Chromium showed the same, 2026-12-19): "HW 07:55", set at
+    # the left edge, touched "HW 20:22" at 340 and 400 px, and the third day's "HW 09:33" fell under "rip currents in orange".
+    def boxes(svg: str) -> list[tuple[str, float, float, float, float]]:
+        out = []
+        for x, y, anchor, size, words in re.findall(r'<text x="([\d.]+)" y="([\d.]+)" text-anchor="(\w+)" font-size="([\d.]+)"[^>]*>([^<]+)</text>', svg):
+            if not re.match(r"(PM|BM|HW|LW) |baïnes|rip currents", words):
+                continue
+            wide = len(words.replace("&nbsp;", " ")) * float(size) * 0.55
+            left = float(x) - (0 if anchor == "start" else wide if anchor == "end" else wide / 2)
+            out.append((words, left, left + wide, float(y) - float(size), float(y)))
+        return out
+
+    for lang, width in (("en", 300), ("en", 340), ("en", 400), ("fr", 300), ("fr", 340), ("fr", 400)):
+        for mode in ("main", "last"):
+            found = boxes(ribbon(long(lang=lang, width=width)[mode])[2])
+            assert any("orange" in b[0] for b in found), (lang, width)
+            for i, a in enumerate(found):
+                for b in found[i + 1 :]:
+                    assert not (a[2] > b[1] and a[1] < b[2] and a[4] > b[3] and a[3] < b[4]), (lang, width, mode, a[0], b[0])
+
+
+def test_the_hourly_table_has_an_odd_number_of_columns_at_every_width() -> None:
+    # Centred on the chosen hour: 4 columns (from 340 to 380 px) put it off the middle.
+    for width in (300, 360, 380, 400, 560, 640, 720):
+        picked, hours = pressed_column(long(width=width)["far"])
+        assert len(hours) % 2 == 1 and hours.index(picked) == len(hours) // 2, (width, hours)
+
+
+def test_the_wind_chart_has_the_24_hours_around_the_chosen_hour() -> None:
+    # The ribbon has the 72 hours; the chart under the rose keeps 24, the chosen hour among them (its dot is the big one).
+    out = long()
+    for mode in ("wind", "farWind"):
+        chart = re.search(r'<svg role="img" aria-label="Vent / rafales[^"]*"[^>]*>(.*?)</svg>', out[mode], re.S)
+        assert chart, mode
+        dots = chart.group(1).count("<circle")
+        assert 24 <= dots <= 48 and chart.group(1).count('r="5"') == 2, (mode, dots)
+
+
+EDITOR = r"""
+const fs = require('fs'), vm = require('vm');
+const context = { console, HTMLElement: class {}, customElements: { get: () => undefined, define: () => {} },
+  CustomEvent: class { constructor(type, init) { this.type = type; this.detail = init.detail; } } };
+context.window = context;
+vm.createContext(context);
+vm.runInContext(fs.readFileSync(process.argv[1], 'utf8'), context, { filename: 'vigie-card.js' });
+process.stdout.write(vm.runInContext(`(() => {
+  const emitted = [];
+  const editor = new VigieCardEditor();
+  editor.dispatchEvent = (e) => emitted.push(e.detail.config);
+  const shown = [];
+  for (const start of ['surf', 'plage', 'sea', 'home']) {
+    editor.setConfig({ name: 'Old', start_page: start, pages: ['home', 'sea', 'map'] });
+    shown.push(editor._config.start_page);
+    editor._fromForm({ name: 'New' });
+  }
+  editor.setConfig({ name: 'Old', start_page: 'surf' });
+  editor._fromForm({ start_page: 'home' });
+  const changed = emitted[emitted.length - 1].start_page;
+  editor._fromForm({ name: 'Again' });
+  return JSON.stringify({ starts: emitted.slice(0, 4).map((c) => c.start_page), shown, changed, after: emitted[emitted.length - 1].start_page });
+})()`, context));
+"""
+
+
+def test_renaming_the_card_in_the_editor_keeps_the_opening_tab_it_was_saved_with() -> None:
+    result = subprocess.run(["node", "-e", EDITOR, str(CARD_FILE)], capture_output=True, text=True, encoding="utf-8", check=False)
+    assert result.returncode == 0, result.stderr
+    out = json.loads(result.stdout)
+    assert out["starts"] == ["surf", "plage", "sea", "home"]
+    assert out["shown"] == ["sea", "sea", "sea", "home"]  # the form still offers the grouped page
+    assert out["changed"] == "home" and out["after"] == "home"  # a page chosen in the form is not undone

@@ -270,5 +270,9 @@ def test_the_trimmed_answers_keep_only_the_window() -> None:
     hours = beach_forecast(FORECAST, READ_UTC)["hours"]
     assert len(hours) == BEACH_HOURS + 1 and beach_forecast({"spot": {}}, READ_UTC) is None
     acts = beach_activities(ACTIVITIES, READ_UTC)
-    assert all(READ_UTC - 12 * 3600 <= e["time_utc"] <= READ_UTC + 36 * 3600 for e in acts["tide"]["extremes"])
+    tide = acts["tide"]["extremes"]
+    assert all(READ_UTC - 12 * 3600 <= e["time_utc"] <= READ_UTC + BEACH_OUTLOOK_HOURS * 3600 for e in tide)
+    # The ribbon of the Sea page has 72 hours: the high and low waters the API serves past a day and a half are kept (it served
+    # 56 hours); a day and a half left the third day of the ribbon without them.
+    assert max(e["time_utc"] for e in tide) > READ_UTC + 50 * 3600
     assert set(acts["activities"][0]) == {"id", "available", "verdict", "reason", "best_slot", "hours"}
