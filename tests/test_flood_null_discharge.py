@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, Optional
 
 import httpx
 import pytest
@@ -106,6 +106,62 @@ def test_an_answer_that_is_not_a_series_of_nulls_is_still_a_malformed_answer(pay
     with pytest.raises(ValueError) as raised:
         OpenMeteoFloodCollector.parse_response(payload)
     assert not isinstance(raised.value, NullDischargeError)
+
+
+# The series of the day's discharge and of the ensemble maximum, read as they are: a value of another day or of another series is
+# never given as the one asked. On 2026-12-19 every series of 45 cells read (rivers, coasts, islands, deserts) was either whole or
+# nothing but null, so these are answers the API could give, not ones it was seen giving.
+WHOLE = {"river_discharge": [42.0, 41.0, 40.0], "river_discharge_mean": [40.0, 40.0, 40.0], "river_discharge_max": [46.0, 47.0, 45.0]}
+
+
+def test_a_null_discharge_of_the_day_is_unavailable_not_the_discharge_of_the_next_day() -> None:
+    with pytest.raises(NullDischargeError):
+        OpenMeteoFloodCollector.parse_response({"daily": {**WHOLE, "river_discharge": [None, 42.0, 40.0]}})
+
+
+@pytest.mark.parametrize(
+    "maximum",
+    [
+        [None, None, None],  # the ensemble gives no maximum
+        [46.0, None, 45.0],  # the maximum of a day is missing: the highest of the others may be lower than the real one
+    ],
+)
+def test_a_missing_ensemble_maximum_is_unavailable_not_taken_from_another_series(maximum: list[Optional[float]]) -> None:
+    with pytest.raises(NullDischargeError):
+        OpenMeteoFloodCollector.parse_response({"daily": {**WHOLE, "river_discharge_max": maximum}})
+
+
+@pytest.mark.parametrize(
+    "daily",
+    [
+        {"river_discharge": [5.0, 7.0]},  # no maximum at all: it was asked, so the answer is malformed (it used to say 7, a discharge)
+        {**WHOLE, "river_discharge": "12.5"},  # a string is not a series (it used to be read digit by digit: 1, then a maximum of 5)
+        {**WHOLE, "river_discharge": 12.5},  # nor is a number (it used to raise a TypeError)
+        {**WHOLE, "river_discharge_max": "46"},
+        {**WHOLE, "river_discharge_mean": "40"},
+        {**WHOLE, "river_discharge": [12.0, "13"]},  # a value that is not a number and not a null
+        {**WHOLE, "river_discharge": [True, 3.0]},  # a boolean is not a number (it used to be dropped: 3 given as the day's)
+    ],
+)
+def test_a_series_that_is_not_a_list_of_numbers_and_nulls_is_a_malformed_answer(daily: dict[str, Any]) -> None:
+    with pytest.raises(ValueError) as raised:
+        OpenMeteoFloodCollector.parse_response({"daily": daily})
+    assert not isinstance(raised.value, NullDischargeError)
+
+
+def test_a_whole_answer_is_read_as_before() -> None:
+    status = OpenMeteoFloodCollector.parse_response({"daily": WHOLE})
+    assert (status.river_discharge_m3s, status.river_discharge_max_m3s, status.river_discharge_mean_m3s) == (42.0, 47.0, 40.0)
+
+
+async def test_a_cell_whose_discharge_of_the_day_is_null_is_unavailable_kept_and_not_a_failure() -> None:
+    hole = {"daily": {**AKUREYRI["daily"], "river_discharge": [None, *AKUREYRI["daily"]["river_discharge"][1:]]}}
+    collector, provider = collector_answering(lambda request: httpx.Response(200, json=hole))
+    errors_before = parse_errors()
+    assert await collector.fetch_flood_risk(65.68, -18.09) is None
+    assert await collector.fetch_flood_risk(65.68, -18.09) is None
+    assert len(provider.requests) == 1
+    assert collector.failures_total == 0 and parse_errors() == errors_before
 
 
 async def test_each_cell_is_asked_at_its_own_node_and_read_from_its_own_answer() -> None:

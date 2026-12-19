@@ -213,13 +213,17 @@ async def test_a_second_request_that_fails_keeps_the_first_answer_and_does_not_t
     """The first answer is a valid HTTP 200: a hiccup of the second request must not drop the block, nor count against the provider."""
     provider = Provider(answer=_failing_second_answer(kind))
     collector = VigiEauCollector(http_client=provider.client())
+    before = {status: _outcome(status) for status in ("available", "confirmed_none", "unavailable")}
 
     fetched = await collector.fetch_point(*LYON)
 
     assert provider.count == 2
     assert fetched.value.status == "unavailable"
-    assert collector.consecutive_failures == 0
+    assert collector.consecutive_failures == 0 and collector.failures_total == 0
     assert collector.circuit_state == CircuitState.CLOSED
+    # The answer kept, the first, is the one counted: one outcome for the two requests, whatever became of the second.
+    after = {status: _outcome(status) for status in before}
+    assert {status: after[status] - before[status] for status in before} == {"available": 0, "confirmed_none": 0, "unavailable": 1}
 
 
 @pytest.mark.asyncio
@@ -359,6 +363,14 @@ async def test_the_series_has_only_a_provider_and_a_status_and_exists_before_the
     assert {sample.labels["status"] for sample in series if sample.labels["provider"] == "vigieau"} == {"available", "confirmed_none", "unavailable"}
     assert all(set(sample.labels) == {"provider", "status"} for sample in series)
     assert {sample.labels["status"] for sample in series} <= {"available", "confirmed_none", "unavailable"}
+
+
+@pytest.mark.asyncio
+async def test_the_list_of_departments_is_not_an_availability_outcome() -> None:
+    before = {status: _outcome(status) for status in ("available", "confirmed_none", "unavailable")}
+    collector = VigiEauCollector(http_client=Provider(payload=_fixture("departements.json")).client())
+    await collector.fetch_departments()
+    assert {status: _outcome(status) for status in before} == before
 
 
 @pytest.mark.asyncio
