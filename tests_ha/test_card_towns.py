@@ -38,7 +38,7 @@ def run(script: str, data: dict[str, Any]) -> Any:
     runner = r"""
 const fs = require('fs'), vm = require('vm');
 const input = JSON.parse(fs.readFileSync(0, 'utf8'));
-const context = { console, setTimeout, HTMLElement: class {}, customElements: { get: () => undefined, define: () => {} } };
+const context = { console, setTimeout, clearTimeout, HTMLElement: class {}, customElements: { get: () => undefined, define: () => {} } };
 context.window = context;
 vm.createContext(context);
 vm.runInContext(`var __now = ${Number(input.now_ms)}; Date.now = () => __now;`, context);
@@ -76,9 +76,14 @@ def test_the_layers_button_its_menu_and_the_bar_of_the_moments() -> None:
 
 def test_what_a_town_shows_at_each_moment() -> None:
     w, hours = BIARRITZ, BIARRITZ["hourly"]
+
+    def wet_hours(n: int) -> dict[str, float]:
+        return {"precipitation_mm": [0.6, 1.4, 0.4][n]} if n < 3 else {}
+
     out = run("""
       const m = townMoments(Math.floor(Date.now() / 1000));
       return { moments: m, read: m.map((x) => townReadAt(i.w, x, Math.floor(Date.now() / 1000))), wet: townReadAt(i.wet, m[0], Math.floor(Date.now() / 1000)),
+        wetRadar: townReadAt(i.wet_radar, m[0], Math.floor(Date.now() / 1000)),
         windy: townReadAt(i.windy, m[0], Math.floor(Date.now() / 1000)), mean: townReadAt(i.mean, m[0], Math.floor(Date.now() / 1000)),
         calm: townReadAt(i.calm, m[0], Math.floor(Date.now() / 1000)), far: townReadAt(i.w, { kind: 'day', days: 9 }, Math.floor(Date.now() / 1000)),
         cell: townCell(43.4832, -1.5586), cell2: townCell(-21.1151, 55.5364), key: cellKey(townCell(43.4832, -1.5586)),
@@ -86,12 +91,14 @@ def test_what_a_town_shows_at_each_moment() -> None:
           townOf({ class: 'town', name: 'Donostia', 'name:latin': 'Donostia' }, [-1.98, 43.32], 'fr'),
           townOf({ class: 'village', name: 'Biarritz', name_en: 'Biarritz' }, [-1.56, 43.48], 'en'),
           townOf({ class: 'hamlet', name: 'Ilbarritz' }, [-1.57, 43.46], 'fr'), townOf({ class: 'suburb', name: 'Saint-Esprit' }, [-1.47, 43.5], 'fr')] };
-    """, {"w": w, **{k: {**w, "current": {**w["current"], **cur}, "hourly": [{**h, **(more(n) if callable(more) else {})} for n, h in enumerate(hours)]}
-                     for k, cur, more in (
-                         ("wet", {}, lambda n: {"precipitation_mm": [0.6, 1.4, 0.4][n]} if n < 3 else {}),
-                         ("windy", {"gust_kmh": 52, "wind_deg": 250}, None),
-                         ("mean", {"gust_kmh": None, "wind_kmh": 31}, lambda n: {"wind_gust_kmh": None}),  # no gust known: the mean wind
-                         ("calm", {"gust_kmh": 44, "wind_kmh": 29}, None))}})
+    """, {"w": w, **{k: {**w, "current": {**w["current"], **cur}, "hourly": [{**h, **(more(n) if callable(more) else {})} for n, h in enumerate(hours)],
+                         **extra}
+                     for k, cur, more, extra in (
+                         ("wet", {}, wet_hours, {"rain_nowcast": None}),  # no nowcast: the model's 3 hours
+                         ("wet_radar", {}, wet_hours, {}),  # the recorded nowcast (PIAF), dry over its hour
+                         ("windy", {"gust_kmh": 52, "wind_deg": 250}, None, {}),
+                         ("mean", {"gust_kmh": None, "wind_kmh": 31}, lambda n: {"wind_gust_kmh": None}, {}),  # no gust known: the mean wind
+                         ("calm", {"gust_kmh": 44, "wind_kmh": 29}, None, {}))}})
     nxt = NOW - NOW % 3600 + 3600
     assert [m["kind"] for m in out["moments"]] == ["now", "hour", "hour", "hour", "local", "local", "day", "day"]
     assert [m.get("t") for m in out["moments"][1:4]] == [nxt + 2 * 3600, nxt + 5 * 3600, nxt + 8 * 3600]  # 18 h, 21 h and 0 h UTC
@@ -109,6 +116,10 @@ def test_what_a_town_shows_at_each_moment() -> None:
     assert out["far"] is None  # past the days of the forecast
     # the rain of 3 hours from the moment, the gust from 45 km/h, else the mean wind from 30
     assert out["wet"]["rain"] == pytest.approx(2.4) and out["windy"]["wind"] == 52 and out["windy"]["deg"] == 250
+    # with the nowcast, as on the website (vigie-web `nowcastRainMm`): its dry hour (12 steps of 5 minutes from 15:45 UTC, to
+    # 16:45), then the model's hours that start after it, 17 h only (0.4 mm); not the 15 and 16 h of the model
+    assert w["rain_nowcast"]["start_utc"] == NOW - NOW % 300 and len(w["rain_nowcast"]["rate_5m_mm_h"]) == 12
+    assert out["wetRadar"]["rain"] == pytest.approx(0.4)
     assert out["mean"]["wind"] == 31 and out["calm"]["wind"] is None
     assert out["cell"] == list(cell_of(43.4832, -1.5586)) and out["cell2"] == list(cell_of(-21.1151, 55.5364)) and out["key"] == "43.50,-1.55"
     assert out["names"] == [{"name": "Bayonne", "lat": 43.49, "lon": -1.47}, {"name": "Donostia", "lat": 43.32, "lon": -1.98},

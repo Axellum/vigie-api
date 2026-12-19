@@ -287,7 +287,10 @@ async def test_what_was_read_is_kept_and_answers_after_a_restart_without_a_reque
     restarted = TownsReader(again, later, kept=FakeKept(kept.stored), wall=wall)  # type: ignore[arg-type]
     answer = await restarted.read(CELLS)
     assert again.asked == []  # no request: within their 15 minutes
-    assert answer["towns"] == first["towns"] and answer["attribution"] == first["attribution"]
+    assert [{**t, "age_s": None} for t in answer["towns"]] == [{**t, "age_s": None} for t in first["towns"]]
+    assert answer["attribution"] == first["attribution"]
+    # each reading says how long ago it was read, across the restart (the card draws "now" from it only while it is fresh)
+    assert [t["age_s"] for t in first["towns"]] == [0] * len(CELLS) and [t["age_s"] for t in answer["towns"]] == [300] * len(CELLS)
     assert answer["retry_s"] == FRESH_S - 300
 
 
@@ -300,10 +303,12 @@ async def test_an_old_reading_is_served_at_once_and_read_again_behind() -> None:
     restarted = TownsReader(again, Clock(), kept=FakeKept(kept.stored), spawn=lambda job: jobs.append(asyncio.ensure_future(job)) or jobs[-1], wall=wall)  # type: ignore[arg-type]
     answer = await restarted.read(CELLS[:2])
     assert all(t["weather"] for t in answer["towns"])  # what was kept, at once
+    assert [t["age_s"] for t in answer["towns"]] == [FRESH_S + 600] * 2  # and how old it is: not a reading of now
     assert answer["retry_s"] == 1  # the card asks again in a few seconds (it waits 5 at least)
     await asyncio.gather(*jobs)
     assert again.asked == [CELLS[:2]]  # read again, behind the answer
-    assert (await restarted.read(CELLS[:2]))["retry_s"] == FRESH_S
+    fresh = await restarted.read(CELLS[:2])
+    assert fresh["retry_s"] == FRESH_S and [t["age_s"] for t in fresh["towns"]] == [0, 0]
 
 
 async def test_a_reading_older_than_three_hours_or_unreadable_is_not_used() -> None:

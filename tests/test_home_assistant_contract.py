@@ -46,6 +46,7 @@ from app.models.soil_moisture import SoilMoistureResponse
 from app.models.stations import StationWindMap
 from app.models.surf import SurfForecast, SurfOverview, SurfSpots
 from app.models.tides import TidesResponse
+from app.models.towns_weather import TownsWeatherResponse
 from app.models.vigilance import VigilanceCoverage, VigilancePhenomenon, VigilancesResponse
 from app.models.water_levels import WaterLevelsResponse
 from app.models.wind_field import WindFieldMap
@@ -85,6 +86,7 @@ WEATHER_MODELS: dict[str, type[BaseModel]] = {
     "eclipses_": EclipseList,
     "eclipse_": EclipseDetail,
     "skiareas_": SkiAreaList,
+    "townsweather_": TownsWeatherResponse,
 }
 WEATHER_FIXTURES = sorted(path for prefix in WEATHER_MODELS for path in (ROOT / "tests_ha" / "fixtures").glob(f"{prefix}*.json"))
 
