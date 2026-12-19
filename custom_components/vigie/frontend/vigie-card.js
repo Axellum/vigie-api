@@ -4329,7 +4329,7 @@ function pageNormal(c) {
   // is still said by the answer). The thermometer is shorter when the answer takes more lines.
   // What the station measured yesterday goes under the rain, the thermometer shorter by its height. Measured too tall by the card
   // (`c.squeeze`, see `_render`: a narrower card wraps the answer and the credit on more lines), it is shorter again.
-  const h = Math.max(110, (lines.length + (mostly ? 1 : 0) > 2 ? 270 : 310) - (past ? (c.W < 320 ? 140 : c.W < 360 ? 130 : 90) : 0) - (c.squeeze || 0));
+  const h = Math.max(90, (lines.length + (mostly ? 1 : 0) > 2 ? 270 : 310) - (past ? (c.W < 320 ? 140 : c.W < 360 ? 130 : 90) : 0) - (c.squeeze || 0));
   return parts(answer, thermoBlock(c.W, h), rainBlock(c.W), past) + credit;
 }
 // "1er nov. 2020" (French), "Nov 1, 2020" (English) of a date of the sheet; its year only when `short`. A year alone (a record of
@@ -5262,7 +5262,7 @@ function pagePlace(c) {
   if (view === 'summary') return lieuSummary(c);
   if (view === 'water') return lieuWaterTab(c, chips);
   if (view === 'risks') return lieuRisksTab(c, chips);
-  if (view === 'climate') return `<div class="pile" style="gap:12px">${chips}${pageNormal(c)}</div>`;
+  if (view === 'climate') return `<div class="pile" style="gap:${c.wide ? 12 : 8}px">${chips}${pageNormal(c)}</div>`;
   if (view === 'sargassum') return sargassumView(c, chips); // its answer comes with the weather, not with the page
   return eclipseView(c, chips);
 }
