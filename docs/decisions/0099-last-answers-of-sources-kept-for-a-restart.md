@@ -34,8 +34,10 @@ is down during a deployment, its answer is gone until it comes back: the warning
    the collector holds, the `T` of `BaseCollector[T]`) compressed with zlib. A storage with no file keeps nothing. Bounds: 2 MB
    compressed a row and 64 MB for the table. A row past either bound is not written, and a warning is logged.
 3. **When it is written**: after each **fresh** answer of the provider, in a thread (`clock.run_blocking`). An answer whose
-   content did not change (same SHA-256 as the last one written) is not written again. A stale answer is never written. The first
-   write of each source logs its compressed size, so the sizes of a real instance can be read in its log.
+   content did not change (same SHA-256 as the last one written) is not written again. A stale answer is never written. The sizes
+   of a real instance are read in the table itself: `SELECT provider_id, cache_key, length(value) FROM collector_kept` on its
+   `vigie.db`. The first write of each key is also logged at the `INFO` level, which the default logging of the instance does not
+   show: uvicorn configures only its own loggers, and the application's show from `WARNING` up (checked on 2026-12-19).
 4. **When it is read**: **nothing at the start**. The copy is read only when the provider fails (error, open circuit, budget used
    up) **and** memory has nothing for the key, which happens only after a restart. A read of the copy is one SQLite query of a few
    milliseconds. The copy is then held in memory apart from `_cache` (`_kept_read`), so `get_health` counts nothing more than
@@ -111,7 +113,7 @@ private attributes and state included.
 
 The largest answer of each source, measured on one PC. The table would hold about 330 KB for these answers. A real instance has
 more keys (about 38 MeteoAlarm countries, 36 massifs of the BRA) and can have larger answers (every alert of the United States on
-a stormy day): the proposal estimated a few MB, and the log of the first write of each source gives the real figures. The bounds
+a stormy day): the proposal estimated a few MB, and the table of a real instance gives the real figures (point 3). The bounds
 (2 MB a row, 64 MB in all) are far above both.
 
 ## Consequences
