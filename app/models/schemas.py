@@ -1015,6 +1015,14 @@ class PointResponse(BaseModel):
     coordinates: GPSCoordinates
     utc_offset_s: Optional[int] = Field(default=None, description="UTC offset at the position (seconds), if known")
     weather_provider: Optional[str] = Field(default=None, description="Weather provider used; null when none answered")
+    forecast_grid_deg: Optional[float] = Field(
+        default=None,
+        description="Step, in degrees, of the grid node the weather (`current`, `daily`, the hours) was read at: `0.01` (about "
+        "1 km) when `forecast_grid=0.01` was asked and the forecast is the node's own; the forecast cell of the instance (`0.05`, "
+        "about 5 km, by default) in every other case, also when `forecast_grid=0.01` was asked and the cell was given instead "
+        "(the hourly ceiling of new `0.01°` nodes was reached, or the gateway gave no answer). The grid of the reading, not the "
+        "resolution of the model. Null when no weather provider answered.",
+    )
     fallback_used: bool = Field(default=False, description="True when the weather came from a fallback source")
     weather_attribution: Optional[str] = Field(
         default=None,

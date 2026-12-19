@@ -16,11 +16,13 @@ connections; how it connects is its ``ConnectionPolicy``.
 from __future__ import annotations
 
 import asyncio
+import contextlib
+import contextvars
 import math
 import os
 from abc import ABC, abstractmethod
 from collections import OrderedDict
-from collections.abc import Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
@@ -153,6 +155,24 @@ METEO_FRANCE_PORTAL_CONNECTION = ConnectionPolicy(connect_timeout_s=3.0, connect
 # the places asked; the oldest refreshed go first. One place of the forecast is about 165 kB (the "now", "daily" and "hourly"
 # parts, measured on 2026-11-24), so the forecast cache stays under about 230 MB.
 CACHE_MAX_ENTRIES = 4096
+# How long an entry read ahead of any visitor (``reading_ahead``) is held against the cap of the cache after the last such read: a
+# little over four passes of the read ahead of the main towns (``points_warm``, one every 14 minutes). After it, the entry goes as any
+# other, so a read ahead that stopped (no client asked ``/v1/points`` for a day) gives its room back to what visitors ask.
+READ_AHEAD_HOLD_S = 3600.0
+
+_READING_AHEAD: contextvars.ContextVar[bool] = contextvars.ContextVar("vigie_reading_ahead", default=False)
+
+
+@contextlib.contextmanager
+def reading_ahead() -> Iterator[None]:
+    """For the reads made inside (and in the tasks they start): the cache entries they read are held, for ``READ_AHEAD_HOLD_S``, against
+    the cap of their collector's cache (``BaseCollector._hold``). What a flow of visitors asks, however many places, then pushes out
+    what other visitors asked, never what was read ahead for everyone."""
+    token = _READING_AHEAD.set(True)
+    try:
+        yield
+    finally:
+        _READING_AHEAD.reset(token)
 
 
 @dataclass
@@ -252,6 +272,9 @@ class BaseCollector(ABC, Generic[T]):
         # ``_remember_eviction``). Kept only to tell, when one of them is read again, that the cap cost an answer: it holds at most
         # ``cache_max_entries`` keys, in the order they were dropped, and never leaves this process (a key can be a place).
         self._evicted_fresh: OrderedDict[str, float] = OrderedDict()
+        # The keys read ahead of any visitor (``reading_ahead``) and the monotonic time until which the cap of the cache does not drop
+        # them (``_hold``, ``_oldest_droppable``). At most half of ``cache_max_entries``: the other half is always the visitors'.
+        self._held_until: dict[str, float] = {}
         # The upstream request being sent for each cache key (see ``_coalesced_upstream``)
         self._inflight: dict[str, asyncio.Task[T]] = {}
 
@@ -325,6 +348,31 @@ class BaseCollector(ABC, Generic[T]):
         metrics.record_provider_cache_outcome(self.provider_id, "miss")
         metrics.record_provider_cache_miss(self.provider_id, reason)
 
+    def _hold(self, cache_key: str) -> None:
+        """Hold ``cache_key`` against the cap of the cache for ``READ_AHEAD_HOLD_S`` (a read made inside ``reading_ahead``). At most
+        half the cache is held: past that a key is held only in the place of one whose hold is over."""
+        now = clock.monotonic()
+        held = self._held_until
+        room = self.cache_max_entries // 2
+        if cache_key not in held and len(held) >= room:
+            for key in [key for key, until in held.items() if until <= now]:
+                del held[key]
+            if len(held) >= room:
+                return
+        held[cache_key] = now + READ_AHEAD_HOLD_S
+
+    def _oldest_droppable(self, keys: Iterable[str], now: float) -> str:
+        """The first of ``keys`` (the oldest refreshed first) the cap of the cache may drop: one that is not held (``_hold``), or
+        the first of all when every one is held."""
+        first: Optional[str] = None
+        for key in keys:
+            if self._held_until.get(key, 0.0) <= now:
+                return key
+            if first is None:
+                first = key
+        assert first is not None, "nothing to drop"
+        return first
+
     def _remember_eviction(self, cache_key: str, fresh_until: float, now: float) -> None:
         """Note that the cap of the cache dropped ``cache_key`` (its entry ended at ``fresh_until``).
 
@@ -379,7 +427,7 @@ class BaseCollector(ABC, Generic[T]):
         self._evicted_fresh.pop(cache_key, None)  # held again: nothing is owed to the drop that was noted
         evictions = 0
         while len(self._cache) > self.cache_max_entries:
-            dropped = next(iter(self._cache))
+            dropped = self._oldest_droppable(self._cache, now_mono)
             self._remember_eviction(dropped, self._cache.pop(dropped).fresh_until, now_mono)
             evictions += 1
         if evictions:
@@ -492,6 +540,8 @@ class BaseCollector(ABC, Generic[T]):
         cache_only: bool = bool(kwargs.pop("cache_only", False))
         ttl = kwargs.pop("ttl_seconds", None)
         ttl_seconds: float = self.ttl_seconds if ttl is None else float(ttl)
+        if _READING_AHEAD.get():
+            self._hold(cache_key)
 
         if not force_refresh:
             fresh = self._get_cached_if_fresh(cache_key)
