@@ -5088,7 +5088,14 @@ function lieuWater(c, w) {
     if (series.length >= 2) s += riverCurve(c, series, w, Math.max(c.wide ? 36 : 28, (c.wide ? 60 : 50) - (lieuLevel(c) ? c.squeeze || 0 : 0)));
     const flow = riverFlowNote(c, R, main);
     if (flow) notes.push(flow);
-    for (const r of (W.rivers || []).filter((x) => x !== R && num(x.height_m)).slice(0, 2)) notes.push(`${esc(r.river || riverName(r.name))} ${fixed(c, r.height_m, 2)}&nbsp;m`);
+    // The other rivers near it, one station each (the main river's other stations are on the Water & Soil tab).
+    const seen = new Set([R.river || riverName(R.name)]);
+    for (const r of (W.rivers || []).filter((x) => x !== R && num(x.height_m))) {
+      const name = r.river || riverName(r.name);
+      if (seen.has(name) || seen.size > 2) continue;
+      seen.add(name);
+      notes.push(`${esc(name)} ${fixed(c, r.height_m, 2)}&nbsp;m`);
+    }
   }
   if (G) {
     const depth = num(G.depth_m) ? `\u2212${c.fmt(G.depth_m, 1)}&nbsp;m` : num(G.level_m) ? c.t('pl_level', { l: c.fmt(G.level_m, 1) }) : '';
@@ -5250,7 +5257,7 @@ function lieuRisksTab(c, chips) {
       : `${nat}${nat && tech ? sep('2px 0') : ''}${tech}${link}`;
   }
   const credit = foot(c, [...(A ? A.names : []), ...(G ? ['Géorisques (BRGM)'] : [])], A ? A.extra : '');
-  return `<div class="pile" style="gap:12px">${chips}${A ? A.html : ''}${A && geo ? sep('6px 0') : ''}${geo}</div>${credit}`;
+  return `<div class="pile" style="gap:${c.wide ? 10 : 12}px">${chips}${A ? A.html : ''}${A && geo ? sep('4px 0') : ''}${geo}</div>${credit}`;
 }
 
 function pagePlace(c) {
