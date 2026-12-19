@@ -1570,7 +1570,7 @@ class AggregatorService:
                 return await self._overseas_bundle(lat, lon, include_hourly=True) is not None
             point, _hourly = await asyncio.gather(
                 self.open_meteo.fetch_point(lat, lon, allow_stale_on_error=False),
-                _or_none(self.open_meteo.fetch_hourly(lat, lon)),
+                _or_none(self.open_meteo.fetch_hourly(lat, lon, expired_fallback=False)),
                 return_exceptions=True,
             )
             return not isinstance(point, BaseException)
@@ -1707,7 +1707,10 @@ class AggregatorService:
 
         When ``include_hourly`` is True (non-compact ``/v1/point``) and Open-Meteo is used, its
         dedicated 6-hour ``hourly`` series (72h forecast + 24h past pressure) is fetched alongside
-        ``fetch_point``; a failure of that optional part never drops the weather bundle.
+        ``fetch_point``; a failure of that optional part never drops the weather bundle. Past its 6 hours, a series that cannot be
+        read again gives no hours (``expired_fallback=False``), rather than an expired series served as fresh: the bundle says
+        nothing of its hours' age (ADR 0094, the rule of ADR 0091 for a point Open-Meteo serves whole); the answer held for a late
+        instance of our own still stands in within its grace (ADR 0039).
 
         When the Open-Meteo call budget is used up, Open-Meteo hands back its expired entry: MET Norway
         is asked first, and that expired entry (marked stale) is served only when MET Norway has no
@@ -1729,7 +1732,7 @@ class AggregatorService:
         if include_hourly:
             point_res, hourly_res = await asyncio.gather(
                 self.open_meteo.fetch_point(lat, lon, allow_stale_on_error=False, elevation_m=elevation_m),
-                _or_none(self.open_meteo.fetch_hourly(lat, lon, elevation_m=elevation_m)),
+                _or_none(self.open_meteo.fetch_hourly(lat, lon, elevation_m=elevation_m, expired_fallback=False)),
                 return_exceptions=True,
             )
         else:
