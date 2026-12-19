@@ -6027,8 +6027,9 @@ function mapCredit(c) {
 // instance's `/v1/points` for every screen of the house at the pace the public server allows (`towns.py`).
 // At the moment "now" the pills come first from the API's summary of the towns (`GET /v1/towns/weather`, as on the website,
 // vigie-web `townLayer.svelte.ts`): the card asks with `now`, and each town whose cell the summary holds comes with its row (`now`)
-// and needs no `/v1/points`. Its rain is the model's 3 hours, the very figure a forecast read in full gives (`townReadAt`), so a pill
-// keeps its drop when its cell is read in full. The other moments and the sheet of a town read the cell in full, as before.
+// and needs no `/v1/points`. Its rain is the model's 3 hours (`rain_3h_mm`); once its cell is read in full (another moment and back,
+// its sheet) and while that reading is fresh, the pill is drawn from it, with the rain of the nowcast by 5 minutes (PIAF, in France)
+// as on the website (`townRain`; the owner, 2026-12-19: "Comme le site"). The other moments and the sheet read the cell in full.
 const TOWN_GRID = 0.05; // the API's weather grid: two towns of a cell share one reading
 const TOWNS_PER_ASK = 40;
 const TOWN_FROM_ZOOM = { city: 3, town: 6, village: 9 }; // the zoom from which the background names each kind of place
@@ -6090,9 +6091,22 @@ function townMomentTime(m, nowS, off) {
 const strongWind = (gust, wind) => ((gust ?? 0) >= GUST_SHOWN_KMH || (wind ?? 0) >= WIND_SHOWN_KMH ? (gust ?? wind) : null);
 const maxOf = (list) => { const v = list.filter(num); return v.length ? Math.max(...v) : null; };
 const either = (a, b) => (num(a) ? a : num(b) ? b : null);
+const rainOf = (hours) => hours.reduce((a, h) => a + (num(h.precipitation_mm) ? h.precipitation_mm : 0), 0);
+// The rain of the 3 hours from `from`, mm (vigie-web `nowcastRainMm`, #332): the nowcast's 5-minute rates (`rate_5m_mm_h`, PIAF
+// in France, in mm/h) of the steps that end within the hour after `from`, then the model's hours that start after the nowcast;
+// the model's 3 hours alone without such rates (a rate that is not a number voids them all), or once the nowcast is over.
+function townRain(w, from, next3) {
+  const rn = w?.rain_nowcast, rate = rn?.rate_5m_mm_h, start = rn?.start_utc;
+  if (!Array.isArray(rate) || !rate.length || !rate.every(num) || !num(start)) return rainOf(next3);
+  const end = start + rate.length * 300;
+  if (end <= from) return rainOf(next3);
+  let mm = 0;
+  rate.forEach((r, k) => { const stepEnd = start + (k + 1) * 300; if (stepEnd > from && stepEnd <= from + 3600) mm += (r * 5) / 60; });
+  return mm + rainOf(next3.filter((h) => h.time_utc >= end - 300));
+}
 // What a town shows at a moment (vigie-web `readAt`): the sky, the temperature (the highest of the day for a day, with the
-// lowest), the rain of the 3 hours from then (of the day for a day), the wind when it blows hard; null when its forecast does not
-// reach the moment.
+// lowest), the rain of the 3 hours from then (of the day for a day; at "now" with the nowcast, `townRain`), the wind when it blows
+// hard; null when its forecast does not reach the moment.
 function townReadAt(w, m, nowS) {
   const off = num(w?.utc_offset_s) ? w.utc_offset_s : 0, hours = Array.isArray(w?.hourly) ? w.hourly.filter((h) => h && num(h.time_utc)) : [];
   if (m.kind === 'day') {
@@ -6103,11 +6117,11 @@ function townReadAt(w, m, nowS) {
   }
   const at = townMomentTime(m, nowS, off), i = hours.findIndex((h) => h.time_utc <= at && at < h.time_utc + 3600);
   const hour = i >= 0 ? hours[i] : null, next3 = i >= 0 ? hours.slice(i, i + 3) : [];
-  const rain = next3.reduce((a, h) => a + (num(h.precipitation_mm) ? h.precipitation_mm : 0), 0);
+  const rain = rainOf(next3);
   if (m.kind === 'now') {
     const cur = w?.current || {}, temp = either(cur.temp_c, hour?.temp_c);
     if (temp === null) return null;
-    return { kind: atNight(wmoKind(either(cur.weather_code, hour?.weather_code)), hour?.is_day !== false), temp, low: null, rain,
+    return { kind: atNight(wmoKind(either(cur.weather_code, hour?.weather_code)), hour?.is_day !== false), temp, low: null, rain: townRain(w, nowS, next3),
       wind: strongWind(either(cur.gust_kmh, hour?.wind_gust_kmh), either(cur.wind_kmh, hour?.wind_kmh)), deg: either(cur.wind_deg, hour?.wind_deg) };
   }
   if (!hour || !num(hour.temp_c)) return null;

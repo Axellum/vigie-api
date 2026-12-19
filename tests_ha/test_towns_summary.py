@@ -90,6 +90,24 @@ def test_a_row_of_the_summary_is_what_a_pill_draws_by_the_name_of_its_fields() -
     assert summary_rows(moved) == rows
 
 
+def test_the_beaches_and_ski_areas_after_the_towns_add_their_cells_and_take_none_from_a_town() -> None:
+    # The list as vigie-api#341 makes it: two columns more at the end (`kind`, `place_id`), the towns first, then the ski areas
+    # and the beaches. The card draws the towns of its background, so a row is the weather of its cell whatever its kind: a beach
+    # alone in its cell gives that cell, one in the cell of a town leaves the town's row.
+    f = {name: i for i, name in enumerate(SUMMARY["fields"])}
+    towns = [[*row, "town", None] for row in SUMMARY["towns"]]
+    biarritz = next(row for row in towns if row[f["name"]] == "Biarritz")
+    beach = [*biarritz]
+    beach[f["id"]] = beach[-1] = "beach-test"
+    beach[f["temp_c"]], beach[f["population"]], beach[-2] = 99.0, None, "beach"
+    alone = [*beach]
+    alone[f["id"]] = alone[-1] = "beach-alone"
+    alone[f["grid_lat"]], alone[f["grid_lon"]] = 46.15, -1.35
+    rows = summary_rows({**SUMMARY, "fields": [*SUMMARY["fields"], "kind", "place_id"], "towns": [*towns, beach, alone]})
+    assert rows is not None and rows[BIARRITZ]["temp_c"] == 15.5  # the town's row, not the beach's
+    assert rows[(46.15, -1.35)]["temp_c"] == 99.0 and len(rows) == 8
+
+
 @pytest.mark.parametrize(
     "change",
     [

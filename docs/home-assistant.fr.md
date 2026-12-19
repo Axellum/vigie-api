@@ -410,9 +410,10 @@ lues comme plus haut. L'intégration demande le résumé quand une carte demande
 de 5 minutes (le `max-age` de la réponse), avec son `ETag` (un 304 tant que l'API n'a pas relu ses villes, deux fois par
 heure) ; une ligne lue il y a plus de 2 heures n'est pas dessinée, et une réponse que l'API dit inutilisable (`stale`, pas
 `ok`) est écartée aussitôt : ces mailles sont lues par `/v1/points`. La pluie d'une pastille tirée d'une ligne est celle du
-modèle sur 3 heures (`rain_3h_mm`), la somme même que la carte fait d'une prévision lue en entier : une pastille garde son
-chiffre quand sa maille est lue en entier. Les autres moments de la barre et la fiche d'une ville lisent la maille en entier,
-comme avant. Le résumé est une requête de plus dans la zone générale de l'API d'un serveur public (300 par minute pour une
+modèle sur 3 heures (`rain_3h_mm`). Une fois sa maille lue en entier (un autre moment de la barre puis retour, la fiche de la
+ville) et tant que cette lecture est fraîche (15 minutes), la pastille est tirée de celle-ci, comme sur le site : sa pluie est
+alors celle de la prévision immédiate par 5 minutes sur l'heure qui vient (PIAF, en France), puis les heures du modèle après
+elle. Les autres moments de la barre et la fiche d'une ville lisent la maille en entier, comme avant. Le résumé est une requête de plus dans la zone générale de l'API d'un serveur public (300 par minute pour une
 adresse), pas dans celle de `/v1/points`.
 
 **Le vent de la page Carte** fait deux calques de plus, éteints au départ, allumés dans le menu des calques. **Le vent

@@ -128,3 +128,52 @@ def test_the_sheet_of_a_town_drawn_from_the_summary_reads_its_forecast() -> None
     assert "Dax Lecture de la météo de cette ville…" in text(loading) and "data-sheet-close" in loading
     failed = render(town={"name": "Dax", "lat": 43.676, "lon": -1.0536, "weather": None, "failed": True}, lang="en")["page"]
     assert "Dax The weather of this town could not be read." in text(failed)
+
+
+def test_the_rain_of_now_read_in_full_is_the_nowcast_then_the_model_as_on_the_website() -> None:
+    # vigie-web `nowcastRainMm` (#332): the 5-minute rates of the steps that end within the hour after now, then the model's hours
+    # that start after the nowcast; the model's 3 hours alone without rates, with a rate unknown, or once the nowcast is over.
+    out = run("""
+      const nowS = Math.floor(Date.now() / 1000), h0 = nowS - (nowS % 3600), s0 = nowS - (nowS % 300);
+      const hours = [1.0, 1.0, 0.5].map((mm, k) => ({ time_utc: h0 + k * 3600, precipitation_mm: mm }));
+      const w = (rn) => ({ rain_nowcast: rn }), r = (n, f) => Array.from({ length: n }, (_, k) => f(k));
+      return {
+        hour: townRain(w({ start_utc: s0, rate_5m_mm_h: r(12, () => 1.2) }), nowS, hours),
+        half: townRain(w({ start_utc: nowS - 1800, rate_5m_mm_h: r(12, (k) => k) }), nowS, hours),
+        two: townRain(w({ start_utc: s0, rate_5m_mm_h: r(24, (k) => k) }), nowS, hours),
+        none: townRain(w(null), nowS, hours), empty: townRain(w({ start_utc: s0, rate_5m_mm_h: [] }), nowS, hours),
+        hole: townRain(w({ start_utc: s0, rate_5m_mm_h: [1, null, ...r(10, () => 1)] }), nowS, hours),
+        over: townRain(w({ start_utc: nowS - 3600 - 300, rate_5m_mm_h: r(12, () => 9) }), nowS, hours),
+        nostart: townRain(w({ rate_5m_mm_h: r(12, () => 9) }), nowS, hours) };
+    """, {})
+    # 12 steps from the 5 minutes now is in (the clock is 4 min 56 s into it): all end within the hour, 1.2 mm/h for 5 minutes
+    # each (0.1 mm); the nowcast ends at 16:45 UTC, so the model's 17 h (0.5 mm) follows, not its 15 and 16 h
+    assert out["hour"] == pytest.approx(1.2 + 0.5)
+    # started 30 minutes ago: the steps 6 to 11 end after now (6+7+...+11 = 51 mm/h of 5 minutes); then 17 h only
+    assert out["half"] == pytest.approx(51 * 5 / 60 + 0.5)
+    # two hours of nowcast: only the first twelve steps end within the hour (0+...+11 = 66); it outlasts the model's 3 hours
+    assert out["two"] == pytest.approx(66 * 5 / 60)
+    for key in ("none", "empty", "hole", "over", "nostart"):
+        assert out[key] == pytest.approx(2.5), key  # the model's 3 hours
+
+
+def test_a_pill_drawn_from_the_summary_takes_the_nowcast_once_its_cell_is_read_in_full() -> None:
+    dax = WEATHER["43.70,-1.05"]
+    h0 = NOW - NOW % 3600  # 15 h UTC: the hour of now, then 16 and 17 h
+    rain = {h0: 1.0, h0 + 3600: 1.0, h0 + 7200: 0.5}
+    hours = [{**h, "precipitation_mm": rain.get(h["time_utc"], 0.0)} for h in dax["hourly"]]
+    assert sum(h["precipitation_mm"] for h in hours) == 2.5 and dax["rain_nowcast"]["start_utc"] == NOW - NOW % 300
+    weather = {**WEATHER, "43.70,-1.05": {**dax, "hourly": hours,
+                                          "rain_nowcast": {**dax["rain_nowcast"], "rate_5m_mm_h": [1.2] * 12}}}  # 0.1 mm a step
+    out = run(HARNESS + """
+      card._mapTowns(); await settle();
+      const first = pills();
+      card._townMoment = 1; card._fetchTowns(); await settle();  // another moment reads the cells in full
+      card._townMoment = 0; card._pillKey = null; card._mapTownsLayout();
+      return { first, back: pills() };
+    """, {"features": FEATURES, "weather": weather, "rows": ROWS})
+    row = ROWS["43.70,-1.05"]
+    # first the model's 3 hours of the summary; then, read in full and fresh, the nowcast's hour (1.2 mm) and the model's 17 h
+    # (0.5 mm), as on the website: neither the summary's figure nor the model's 2.5 mm
+    assert out["first"][1] == f"Dax : {round(row['temp_c'])}°, pluie {str(row['rain_3h_mm']).replace('.', ',')} mm"
+    assert out["back"][1] == f"Dax : {round(dax['current']['temp_c'])}°, pluie 1,7 mm"

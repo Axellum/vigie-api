@@ -388,9 +388,10 @@ summary holds comes with its row (`now`) and needs no `/v1/points`, and only the
 integration asks the summary when a card asks for "now" and the one it holds is older than 5 minutes (the answer's
 `max-age`), with its `ETag` (a 304 while the API has not read its towns again, twice an hour); a row read more than 2 hours
 ago is not drawn, and an answer the API says cannot be used (`stale`, not `ok`) is dropped at once: those cells are read
-through `/v1/points`. The rain of a pill drawn from a row is the model's 3 hours (`rain_3h_mm`), the very sum the card makes
-of a forecast read in full, so a pill keeps its figure when its cell is read in full. The other moments of the bar and the
-sheet of a town read the cell in full, as before. The summary is one more request of the API's general zone on a public
+through `/v1/points`. The rain of a pill drawn from a row is the model's 3 hours (`rain_3h_mm`). Once its cell is read in
+full (another moment of the bar and back, the sheet of the town) and while that reading is fresh (15 minutes), the pill is
+drawn from it, as on the website: its rain is then the nowcast's by 5 minutes over the next hour (PIAF, in France), then the
+model's hours after the nowcast. The other moments of the bar and the sheet of a town read the cell in full, as before. The summary is one more request of the API's general zone on a public
 server (300 a minute for an address), not of `/v1/points`'s.
 
 **The wind of the Map page** is two more layers, off at first, turned on in the layers' menu. **The forecast wind**, drawn as
