@@ -1,0 +1,1 @@
+- The card's Alerts, Place and Normal? pages are one Place page with a short menu: Summary, Water & Soil, Risks and Climate. A dashboard that lists the old pages opens it on their tab.
