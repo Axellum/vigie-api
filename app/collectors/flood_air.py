@@ -66,11 +66,12 @@ def open_meteo_air_quality_url(env: Optional[Mapping[str, str]] = None) -> str:
 
 def _flood_series(daily: Mapping[str, Any], name: str) -> Optional[list[Optional[float]]]:
     """The series ``name`` of a Flood answer, day by day, a ``null`` kept where it is (so that the first value stays the day's):
-    ``None`` when the answer does not have it. Raises ``ValueError`` when it is not a list of numbers and nulls (a string or a number
-    is not a series, and a value that is neither a number nor a null is not one of its days): a malformed answer."""
-    values = daily.get(name)
-    if values is None:
+    ``None`` when the answer leaves it out. Raises ``ValueError`` when it is there and is not a list of numbers and nulls: a string, a
+    number or a ``null`` given in place of the list is not a series, and a value that is neither a number nor a null is not one of its
+    days. A malformed answer."""
+    if name not in daily:
         return None
+    values = daily[name]
     if not isinstance(values, list):
         raise ValueError(f"Open-Meteo Flood response: {name} is not a series")
     series: list[Optional[float]] = []
@@ -82,6 +83,17 @@ def _flood_series(daily: Mapping[str, Any], name: str) -> Optional[list[Optional
         else:
             raise ValueError(f"Open-Meteo Flood response: {name} holds a value that is not a number")
     return series
+
+
+def _flood_dates(daily: Mapping[str, Any]) -> Optional[list[str]]:
+    """The dates of a Flood answer (``daily.time``), ``None`` when the answer leaves them out; ``ValueError`` when they are there and
+    are not a list of texts."""
+    if "time" not in daily:
+        return None
+    dates = daily["time"]
+    if not isinstance(dates, list) or not all(isinstance(date, str) for date in dates):
+        raise ValueError("Open-Meteo Flood response: daily.time is not a list of dates")
+    return dates
 
 
 class NullDischargeError(ValueError):
@@ -105,6 +117,10 @@ NULL_DISCHARGE = NullDischarge()
 # series is for good (a hole of the model run looks the same), and the block is only a missing river card for that time, not a wrong
 # value.
 NULL_DISCHARGE_TTL_S = 21600
+
+# The days of forecast the collector asks for, and the number of dates its answer must have when it gives them: an answer for another
+# horizon is not the week (the answer for one day, read as the week, said 0.45 m3/s for Paris instead of 2.46).
+FLOOD_FORECAST_DAYS = 7
 
 
 class OpenMeteoFloodCollector(BaseCollector[Union[FloodRiskStatus, NullDischarge]]):
@@ -153,17 +169,17 @@ class OpenMeteoFloodCollector(BaseCollector[Union[FloodRiskStatus, NullDischarge
             "latitude": coord_str(lat),
             "longitude": coord_str(lon),
             "daily": "river_discharge,river_discharge_mean,river_discharge_max",
-            "forecast_days": "7",
+            "forecast_days": str(FLOOD_FORECAST_DAYS),
         }
         resp = await self._get(client, self.BASE_URL, params=params)
         resp.raise_for_status()
         try:
-            return self.parse_response(resp.json())
+            return self.parse_response(resp.json(), days=FLOOD_FORECAST_DAYS)
         except NullDischargeError:
             return Collected(NULL_DISCHARGE, fresh_for_s=NULL_DISCHARGE_TTL_S)  # discharge unavailable here: an answer, not a failure
 
     @staticmethod
-    def parse_response(payload: dict[str, Any]) -> FloodRiskStatus:
+    def parse_response(payload: dict[str, Any], days: Optional[int] = None) -> FloodRiskStatus:
         """Read the river discharge; no flood level is drawn from it.
 
         ``river_discharge_max`` is the highest of the ensemble members and ``river_discharge_mean`` their
@@ -173,32 +189,53 @@ class OpenMeteoFloodCollector(BaseCollector[Union[FloodRiskStatus, NullDischarge
         (32.65 m3/s) was below the mean forecast (55.63 m3/s): the members only disagreed (maximum 146.57).
         The API gives no flood threshold or return period, so ``flood_alert_level`` stays null (unknown);
         official flood warnings come from ``/v1/vigilances`` (Vigicrues, MeteoAlarm, NWS...).
-        Raises ``NullDischargeError`` (a ``ValueError``) when the series of the discharge is there and holds nothing but ``null``,
-        or a ``null`` for the day (its first value), or when the ensemble maximum is ``null`` for a day: the discharge is unavailable
-        for the cell (whether or not a river flows there), and no value of another day or series is given in its place. Raises a
-        plain ``ValueError`` when the answer is malformed (a failure): no series of the discharge or of the maximum (both are asked),
-        or a series that is not a list of numbers and nulls.
+
+        The whole answer is checked before anything is drawn from it. It is malformed (a plain ``ValueError``, a failure) when:
+        the series of the discharge or of the maximum is left out or empty (both are asked); a series given (the mean too) is not a
+        list of numbers and nulls; the dates (``daily.time``) are given and are not a list of texts; a series given does not have one
+        value per date, or, without dates, as many values as the discharge; or ``days`` is given, the dates are too, and they are not
+        ``days`` of them (an answer for another horizon). Without dates the series are read as they are, so that the parser alone
+        still reads a short answer whose series agree.
+
+        Then it raises ``NullDischargeError`` (a ``ValueError``) when the series of the discharge holds nothing but ``null``, or a
+        ``null`` for the day (its first value), or when the ensemble maximum is ``null`` for a day of the answer: the discharge is
+        unavailable for the cell (whether or not a river flows there), and no value of another day or series is given in its place.
+        The mean is the mean of every day of the answer: when it is left out, or ``null`` for a day, the mean and the ratio are
+        unknown (``None``), and the discharge and the maximum are still given.
         """
         daily = payload.get("daily") or {}
         if not isinstance(daily, Mapping):
             raise ValueError("Open-Meteo Flood response: daily is not an object")
+        dates = _flood_dates(daily)
         series = _flood_series(daily, "river_discharge")
+        means = _flood_series(daily, "river_discharge_mean")
+        maxes = _flood_series(daily, "river_discharge_max")
         if not series:
             raise ValueError("Open-Meteo Flood response has no river discharge")
+        if not maxes:
+            raise ValueError("Open-Meteo Flood response has no ensemble maximum of the discharge")
+        length = len(dates) if dates is not None else len(series)
+        for name, values in (("river_discharge", series), ("river_discharge_mean", means), ("river_discharge_max", maxes)):
+            if values is not None and len(values) != length:
+                raise ValueError(
+                    f"Open-Meteo Flood response: {name} has {len(values)} values for {length} "
+                    + ("dates" if dates is not None else "values of the discharge")
+                )
+        if days is not None and dates is not None and len(dates) != days:
+            raise ValueError(f"Open-Meteo Flood response has {len(dates)} days, not the {days} asked")
+
         if all(value is None for value in series):
             raise NullDischargeError("Open-Meteo Flood response has no river discharge value here (every value is null)")
         if series[0] is None:
             raise NullDischargeError("Open-Meteo Flood response has no river discharge for the day here (its first value is null)")
-        maxes = _flood_series(daily, "river_discharge_max")
-        if not maxes:
-            raise ValueError("Open-Meteo Flood response has no ensemble maximum of the discharge")
         if any(value is None for value in maxes):
             raise NullDischargeError("Open-Meteo Flood response has no ensemble maximum of the discharge for a day here")
-        means = [value for value in (_flood_series(daily, "river_discharge_mean") or []) if value is not None]
 
         curr_q = round(series[0], 2)
         max_q = round(max(value for value in maxes if value is not None), 2)
-        mean_q = round(sum(means) / len(means), 2) if means else None
+        whole_means = [value for value in means if value is not None] if means is not None else []
+        # The mean of the period, or unknown: the mean of fewer days than the maximum is drawn from could leave out the day of the peak.
+        mean_q = round(sum(whole_means) / len(whole_means), 2) if means is not None and len(whole_means) == len(means) else None
 
         ratio = None if mean_q is None else round(max_q / max(mean_q, 1.0), 2)
 
