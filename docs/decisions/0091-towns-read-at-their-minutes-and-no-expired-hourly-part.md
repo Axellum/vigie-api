@@ -3,6 +3,8 @@
 - Status: accepted. Amends [ADR 0089](0089-towns-weather-rain-of-three-hours-every-15-minutes.md) (the weather of the towns, its third
   change) and the amendment of 2026-12-18 of [ADR 0040](0040-point-hourly-weather-and-air-series.md) (the UV index and the rain
   probability of the hours, from Open-Meteo, in France and overseas).
+  Its point 2 is amended by [ADR 0093](0093-towns-wanted-after-a-restart-and-a-failing-batch-bounded.md): who asked for the towns is kept across a
+  restart, and the age of a town whose batch keeps failing is bounded.
 - Date: 2026-12-18
 
 ## Context
