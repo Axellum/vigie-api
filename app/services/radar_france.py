@@ -58,6 +58,10 @@ async def radar_france(collector: Optional[MeteoFranceRadarCollector], area: str
     frames = await collector.frames(area)
     if frames is None or clock.wall() - frames.epochs[-1] > MAX_AGE_SECONDS:
         return RadarFrance(status="unavailable", frames=[], **base)
+    live_base = {
+        **base,
+        "attribution": credit_text(*credits_of(area, complete=frames.latest_complete_epoch is not None)),
+    }
     return RadarFrance(
         status="ok",
         frames=[
@@ -71,7 +75,7 @@ async def radar_france(collector: Optional[MeteoFranceRadarCollector], area: str
         min_zoom=frames.min_zoom,
         max_zoom=frames.max_zoom,
         legend=[RadarLegendClass(min_mm_h=c.min_mm_h, color=c.color, alpha=c.alpha) for c in frames.legend],
-        **base,
+        **live_base,
     )
 
 

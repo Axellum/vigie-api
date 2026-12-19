@@ -123,10 +123,12 @@ def credit_of(area: str) -> str:
     return PROVIDER_ID if world is None else world.credit
 
 
-def credits_of(area: str) -> tuple[str, ...]:
+def credits_of(area: str, *, complete: bool = True) -> tuple[str, ...]:
     """The keys of every credit the images of an area owe. The ``europe`` mosaic the gateway serves is Météo-France's rain rate where it
-    measures well and OPERA's elsewhere (ADR 0088): both are credited."""
-    return (credit_of(area), PROVIDER_ID) if area == "europe" else (credit_of(area),)
+    measures well and OPERA's elsewhere (ADR 0088): both are credited when OPERA is present, Météo-France alone on France-only fallback frames."""
+    if area == "europe":
+        return (credit_of(area), PROVIDER_ID) if complete else (PROVIDER_ID,)
+    return (credit_of(area),)
 
 
 
@@ -177,6 +179,14 @@ class RadarFrames:
     @property
     def latest_stamp(self) -> str:
         return self.stamp_of(self.epochs[-1])
+
+    @property
+    def latest_complete_epoch(self) -> Optional[int]:
+        """The newest epoch whose mosaic is complete (includes OPERA on ``europe``), else ``None``."""
+        for epoch in reversed(self.epochs):
+            if self.is_complete(epoch):
+                return epoch
+        return None
 
 
 @dataclass(frozen=True)

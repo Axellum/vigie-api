@@ -887,48 +887,117 @@ def test_provisional_europe_tile_route_never_sets_bare_immutable_and_versions_st
 
     provider = Provider(answer=answer)
     radar = collector(provider)
+    previous_radar = world.aggregator.meteofrance_radar
     world.aggregator.meteofrance_radar = radar
+    try:
+        # Bare URL while incomplete (Codex test_response): 2 upstream tile reads, 0 memory entry, no immutable!
+        for _ in range(2):
+            r = world.client.get(f"/v1/radar/europe/tiles/{LAST}/8/129/88.png")
+            assert r.status_code == 200 and not radar._tiles
+            assert "immutable" not in r.headers["cache-control"]
+            assert r.headers.get("x-radar-complete") == "0"
+        assert provider.count == 3
 
-    # Bare URL while incomplete (Codex test_response): 2 upstream tile reads, 0 memory entry, no immutable!
-    for _ in range(2):
-        r = world.client.get(f"/v1/radar/europe/tiles/{LAST}/8/129/88.png")
-        assert r.status_code == 200 and not radar._tiles
-        assert "immutable" not in r.headers["cache-control"]
-        assert r.headers.get("x-radar-complete") == "0"
-    assert provider.count == 3
+        # List exposes completeness and versioned stamp per frame, and expires after 45 s.
+        list_r1 = world.client.get("/v1/radar/europe")
+        assert list_r1.status_code == 200
+        frames_json = list_r1.json()["frames"]
+        assert [(f["epoch"], f["complete"], f["stamp"]) for f in frames_json] == [
+            (FIRST, True, str(FIRST)),
+            (LAST, False, f"{LAST}-0"),
+        ]
+        assert provider.count == 3
+        sim_clock.advance(44)
+        world.client.get("/v1/radar/europe")
+        assert provider.count == 3  # still cached at 44 s
 
-    # List exposes completeness and versioned stamp per frame, and expires after 45 s.
-    list_r1 = world.client.get("/v1/radar/europe")
-    assert list_r1.status_code == 200
-    frames_json = list_r1.json()["frames"]
-    assert [(f["epoch"], f["complete"], f["stamp"]) for f in frames_json] == [
-        (FIRST, True, str(FIRST)),
-        (LAST, False, f"{LAST}-0"),
+        # Asking the complete-pinned URL while still provisional answers 404.
+        assert world.client.get(f"/v1/radar/europe/tiles/{LAST}-1/8/129/88.png").status_code == 404
+        assert world.client.get(f"/v1/radar/europe/tiles/{LAST}/8/129/88.png?complete=1").status_code == 404
+
+        # Asking the provisional-pinned URL (`{epoch}-0`) is safely immutable under its own provisional address.
+        r_prov = world.client.get(f"/v1/radar/europe/tiles/{LAST}-0/8/129/88.png")
+        assert r_prov.status_code == 200 and r_prov.content == TRANSPARENT_PNG
+        assert r_prov.headers.get("x-radar-complete") == "0"
+        assert "immutable" in r_prov.headers["cache-control"]
+
+        # At +46 s (> 45 s TTL), OPERA has arrived: list refreshes and complete URL serves FAKE_PNG immutable.
+        state["complete"] = True
+        sim_clock.advance(2)
+        list_r2 = world.client.get("/v1/radar/europe")
+        assert [(f["epoch"], f["complete"], f["stamp"]) for f in list_r2.json()["frames"]] == [
+            (FIRST, True, str(FIRST)),
+            (LAST, True, str(LAST)),
+        ]
+        r_done = world.client.get(f"/v1/radar/europe/tiles/{LAST}/8/129/88.png")
+        assert r_done.status_code == 200 and r_done.content == FAKE_PNG
+        assert r_done.headers.get("x-radar-complete") == "1"
+        assert "immutable" in r_done.headers["cache-control"]
+    finally:
+        world.aggregator.meteofrance_radar = previous_radar
+
+
+async def test_point_outside_france_keeps_latest_complete_europe_frame_and_never_credits_opera_without_one(
+    sim_clock: SimClock, tmp_path: Path
+) -> None:
+    """Outside France (e.g. London), `/v1/point` must never point to a France-only provisional `{epoch}-0` Europe tile
+    while crediting OPERA: it keeps the newest complete Europe frame when one exists, and when none is complete it
+    neither points to an empty provisional tile nor credits EUMETNET OPERA."""
+    london = (51.5074, -0.1278)
+    frames_state: list[dict[str, Any]] = [
+        {"time": "2026-11-18T08:35:00Z", "epoch": FIRST, "complete": True, "stamp": str(FIRST)},
+        {"time": "2026-11-18T08:40:00Z", "epoch": LAST, "complete": False, "stamp": f"{LAST}-0"},
     ]
-    assert provider.count == 3
-    sim_clock.advance(44)
-    world.client.get("/v1/radar/europe")
-    assert provider.count == 3  # still cached at 44 s
 
-    # Asking the complete-pinned URL while still provisional answers 404.
-    assert world.client.get(f"/v1/radar/europe/tiles/{LAST}-1/8/129/88.png").status_code == 404
-    assert world.client.get(f"/v1/radar/europe/tiles/{LAST}/8/129/88.png?complete=1").status_code == 404
+    def answer(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/v1/radar/europe/frames"
+        payload = dict(frames_payload(), source_model="eumetnet-opera-dbzh")
+        payload["bounds"] = [-39.54, 31.74, 57.82, 73.92]
+        payload["frames"] = list(frames_state)
+        return httpx.Response(200, json=payload)
 
-    # Asking the provisional-pinned URL (`{epoch}-0`) is safely immutable under its own provisional address.
-    r_prov = world.client.get(f"/v1/radar/europe/tiles/{LAST}-0/8/129/88.png")
-    assert r_prov.status_code == 200 and r_prov.content == TRANSPARENT_PNG
-    assert r_prov.headers.get("x-radar-complete") == "0"
-    assert "immutable" in r_prov.headers["cache-control"]
+    # 1. Mixed complete + provisional: London points to FIRST (the newest complete OPERA+France mosaic), not LAST-0.
+    service = _service(tmp_path / "mixed", collector(Provider(answer=answer)))
+    rain = (await service.build_point_response(*london)).rain_nowcast
+    assert rain.radar_timestamp_utc == FIRST
+    assert rain.radar_tile_url_template == f"/v1/radar/europe/tiles/{FIRST}/{{z}}/{{x}}/{{y}}.png"
+    assert rain.attribution is not None
+    assert credit_text("eumetnet_opera_radar") in rain.attribution
+    assert credit_text("meteofrance_radar") in rain.attribution
 
-    # At +46 s (> 45 s TTL), OPERA has arrived: list refreshes and complete URL serves FAKE_PNG immutable.
-    state["complete"] = True
-    sim_clock.advance(2)
-    list_r2 = world.client.get("/v1/radar/europe")
-    assert [(f["epoch"], f["complete"], f["stamp"]) for f in list_r2.json()["frames"]] == [
-        (FIRST, True, str(FIRST)),
-        (LAST, True, str(LAST)),
+    # 2. OPERA outage (only France-only provisional frames): London gets no empty `{epoch}-0` tile and OPERA is not credited.
+    frames_state[:] = [
+        {"time": "2026-11-18T08:35:00Z", "epoch": FIRST, "complete": False, "stamp": f"{FIRST}-0"},
+        {"time": "2026-11-18T08:40:00Z", "epoch": LAST, "complete": False, "stamp": f"{LAST}-0"},
     ]
-    r_done = world.client.get(f"/v1/radar/europe/tiles/{LAST}/8/129/88.png")
-    assert r_done.status_code == 200 and r_done.content == FAKE_PNG
-    assert r_done.headers.get("x-radar-complete") == "1"
-    assert "immutable" in r_done.headers["cache-control"]
+    assert meteofrance_radar.credits_of("europe", complete=False) == ("meteofrance_radar",)
+    no_opera_collector = collector(Provider(answer=answer))
+    service_no_opera = _service(tmp_path / "no_opera", no_opera_collector)
+    rain_no_opera = (await service_no_opera.build_point_response(*london)).rain_nowcast
+    assert rain_no_opera.radar_tile_url_template is None
+    assert rain_no_opera.radar_timestamp_utc is None
+    assert credit_text("eumetnet_opera_radar") not in (rain_no_opera.attribution or "")
+    assert "OPERA" not in (rain_no_opera.attribution or "")
+    from app.services.radar_france import radar_france
+    europe_list = await radar_france(no_opera_collector, "europe")
+    assert europe_list.status == "ok"
+    assert credit_text("eumetnet_opera_radar") not in europe_list.attribution
+    assert credit_text("meteofrance_radar") in europe_list.attribution
+
+    # 3. Same OPERA outage with RainViewer enabled: falls back to RainViewer without crediting OPERA.
+    rainviewer = Provider(
+        {
+            "host": "https://tilecache.rainviewer.com",
+            "radar": {"past": [{"time": 1792334400, "path": "/v2/radar/1792334400"}]},
+        }
+    )
+    service_rv = _service(
+        tmp_path / "rv",
+        collector(Provider(answer=answer)),
+        RainViewerCollector(http_client=rainviewer.client()),
+    )
+    rain_rv = (await service_rv.build_point_response(*london)).rain_nowcast
+    assert rain_rv.radar_timestamp_utc == 1792334400
+    assert "rainviewer" in (rain_rv.radar_tile_url_template or "")
+    assert "RainViewer" in (rain_rv.attribution or "")
+    assert "OPERA" not in (rain_rv.attribution or "")
