@@ -5,6 +5,8 @@
   probability of the hours, from Open-Meteo, in France and overseas).
   Its point 2 is amended by [ADR 0093](0093-towns-wanted-after-a-restart-and-a-failing-batch-bounded.md): who asked for the towns is kept across a
   restart, and the age of a town whose batch keeps failing is bounded.
+  Its points 4 and 5 are completed by [ADR 0094](0094-a-failing-hourly-part-is-kept-a-minute-and-no-point-gets-expired-hours.md): a failing hourly part is kept a
+  minute per cell, and a point Open-Meteo serves whole gets no expired hours either.
 - Date: 2026-12-18
 
 ## Context
@@ -79,4 +81,6 @@ points that still held, what was changed, and what the documents said that was n
 - No field, type or route changes; no quota, ceiling or time to live.
 - Left as they were, for a decision of their own: the same rule for the hourly series of a point Open-Meteo serves whole; a bound on the
   age of a town whose batch keeps failing; keeping who asked for the towns across a restart; keeping a failure of the hourly part for a
-  while, so that a failing cell is not asked at each point.
+  while, so that a failing cell is not asked at each point. The first and the last are decided by
+  [ADR 0094](0094-a-failing-hourly-part-is-kept-a-minute-and-no-point-gets-expired-hours.md), the two others by
+  [ADR 0093](0093-towns-wanted-after-a-restart-and-a-failing-batch-bounded.md).
