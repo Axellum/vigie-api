@@ -38,7 +38,7 @@ def run(script: str, data: dict[str, Any]) -> Any:
     runner = r"""
 const fs = require('fs'), vm = require('vm');
 const input = JSON.parse(fs.readFileSync(0, 'utf8'));
-const context = { console, setTimeout, HTMLElement: class {}, customElements: { get: () => undefined, define: () => {} } };
+const context = { console, setTimeout, clearTimeout, HTMLElement: class {}, customElements: { get: () => undefined, define: () => {} } };
 context.window = context;
 vm.createContext(context);
 vm.runInContext(`var __now = ${Number(input.now_ms)}; Date.now = () => __now;`, context);

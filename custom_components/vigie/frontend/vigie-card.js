@@ -6092,18 +6092,22 @@ function townMomentTime(m, nowS, off) {
 const strongWind = (gust, wind) => ((gust ?? 0) >= GUST_SHOWN_KMH || (wind ?? 0) >= WIND_SHOWN_KMH ? (gust ?? wind) : null);
 const maxOf = (list) => { const v = list.filter(num); return v.length ? Math.max(...v) : null; };
 const either = (a, b) => (num(a) ? a : num(b) ? b : null);
-const rainOf = (hours) => hours.reduce((a, h) => a + (num(h.precipitation_mm) ? h.precipitation_mm : 0), 0);
-// The rain of the 3 hours from `from`, mm (vigie-web `nowcastRainMm`, #332): the nowcast's 5-minute rates (`rate_5m_mm_h`, PIAF
-// in France, in mm/h) of the steps that end within the hour after `from`, then the model's hours that start after the nowcast;
-// the model's 3 hours alone without such rates (a rate that is not a number voids them all), or once the nowcast is over.
+// The rain the hours say, mm; null when none says it (never a zero made up).
+const rainOf = (hours) => { const said = hours.map((h) => h.precipitation_mm).filter(num); return said.length ? said.reduce((a, mm) => a + mm, 0) : null; };
+// The hours of the 3 hours from `t`, by their time: a hole in the list is not filled by a later hour (vigie-web `threeHoursFrom`).
+const threeHoursFrom = (hours, t) => hours.filter((h) => h.time_utc >= t && h.time_utc < t + 10800);
+// The rain of the 3 hours from `from`, mm (vigie-web `nowcastRainMm`, #332 and #348): the nowcast's 5-minute rates (`rate_5m_mm_h`,
+// PIAF in France, in mm/h) of the steps that end within the hour after `from` (a step not known adds nothing), then what the model's
+// hours that start after the nowcast say; without a step in that hour (no nowcast, one over before it or starting after it), the
+// model's 3 hours alone.
 function townRain(w, from, next3) {
   const rn = w?.rain_nowcast, rate = rn?.rate_5m_mm_h, start = rn?.start_utc;
-  if (!Array.isArray(rate) || !rate.length || !rate.every(num) || !num(start)) return rainOf(next3);
+  if (!Array.isArray(rate) || !rate.length || !num(start)) return rainOf(next3);
   const end = start + rate.length * 300;
-  if (end <= from) return rainOf(next3);
-  let mm = 0;
-  rate.forEach((r, k) => { const stepEnd = start + (k + 1) * 300; if (stepEnd > from && stepEnd <= from + 3600) mm += (r * 5) / 60; });
-  return mm + rainOf(next3.filter((h) => h.time_utc >= end - 300));
+  let mm = 0, steps = 0;
+  rate.forEach((r, k) => { const stepEnd = start + (k + 1) * 300; if (stepEnd > from && stepEnd <= from + 3600 && num(r)) { mm += (r * 5) / 60; steps++; } });
+  if (!steps) return rainOf(next3);
+  return mm + (rainOf(next3.filter((h) => h.time_utc >= end - 300)) ?? 0);
 }
 // What a town shows at a moment (vigie-web `readAt`): the sky, the temperature (the highest of the day for a day, with the
 // lowest), the rain of the 3 hours from then (of the day for a day; at "now" with the nowcast, `townRain`), the wind when it blows
@@ -6113,11 +6117,11 @@ function townReadAt(w, m, nowS) {
   if (m.kind === 'day') {
     const date = townDay(nowS + m.days * 86400, off), d = (Array.isArray(w?.daily) ? w.daily : []).find((x) => x && x.date === date);
     if (!d || !num(d.tmax)) return null;
-    return { kind: wmoKind(d.code), temp: d.tmax, low: num(d.tmin) ? d.tmin : null, rain: num(d.rain_mm) ? d.rain_mm : 0,
+    return { kind: wmoKind(d.code), temp: d.tmax, low: num(d.tmin) ? d.tmin : null, rain: num(d.rain_mm) ? d.rain_mm : null,
       wind: num(d.wind_max) && d.wind_max >= WIND_SHOWN_KMH ? d.wind_max : null, deg: null };
   }
   const at = townMomentTime(m, nowS, off), i = hours.findIndex((h) => h.time_utc <= at && at < h.time_utc + 3600);
-  const hour = i >= 0 ? hours[i] : null, next3 = i >= 0 ? hours.slice(i, i + 3) : [];
+  const hour = i >= 0 ? hours[i] : null, next3 = threeHoursFrom(hours, hour ? hour.time_utc : at);
   const rain = rainOf(next3);
   if (m.kind === 'now') {
     const cur = w?.current || {}, temp = either(cur.temp_c, hour?.temp_c);
@@ -6137,6 +6141,16 @@ function townReadNow(row, nowS) {
   const val = (v) => (num(v) ? v : null);
   return { kind: atNight(wmoKind(val(row.weather_code)), row.is_day !== false), temp: row.temp_c, low: null, rain: val(row.rain_3h_mm),
     wind: strongWind(val(row.gust_kmh), val(row.wind_kmh)), deg: val(row.wind_deg) };
+}
+// When the first forecast drawn at "now" beside a row of the summary turns 15 minutes old (read, not received: the row draws "now"
+// from then on), ms; Infinity when none.
+function townsStaleAt(key, cellKeys, at) {
+  let soonest = Infinity;
+  for (const k of cellKeys) {
+    const e = townsKept.get(`${key}|${k}`), end = e?.weather && townsNowKept.has(`${key}|${k}`) ? (e.readAt ?? e.at) + TOWN_FRESH_MS : Infinity;
+    if (end > at) soonest = Math.min(soonest, end);
+  }
+  return soonest;
 }
 // What a town shows at a moment (vigie-web `TownLayer`): at "now", its forecast read in full while it is fresh (read from the
 // instance less than `TOWN_FRESH_MS` ago, not merely received: a cell the integration kept is older), else the row of the summary
@@ -7789,6 +7803,7 @@ class VigieCard extends HTMLElement {
       if (typeof answer.attribution === 'string') this._townsAttr = answer.attribution;
       this._townsPaused = !!answer.paused;
       this._townsNextAt = at + 1000 * (num(answer.retry_s) ? clamp(answer.retry_s, 5, 900) : 900);
+      if (withNow) this._townsNextAt = Math.min(this._townsNextAt, townsStaleAt(key, cells.keys(), at)); // drawn again then
     } else this._townsNextAt = at + 60 * 1000;
     if (this._townsAgain) { this._townsAgain = false; this._fetchTowns(); }
     this._pillKey = null;
@@ -7807,13 +7822,15 @@ class VigieCard extends HTMLElement {
     let answer = null;
     try { answer = await this._hass.callWS(msg); } catch (err) { answer = null; }
     if (answer && Array.isArray(answer.towns)) keepTowns(key, answer.towns, Date.now());
+    this._townsNextAt = Math.min(this._townsNextAt || Infinity, townsStaleAt(key, [cellKey(cell)], Date.now()));
     const read = townsKept.get(`${key}|${cellKey(cell)}`);
     // A forecast kept, read again behind: asked again when the integration says, a minute at most. None, or the hour's share of the
     // server used up: when it says (a quarter of an hour at most), and the sheet says it could not be read meanwhile.
     const wait = answer && num(answer.retry_s) ? clamp(answer.retry_s, 5, read?.weather && !answer.paused ? 60 : 900) : 60;
     if (!answer || (!read?.weather && (answer.paused || wait > 60))) this._townSheetFailed = t.id;
+    clearTimeout(this._townSheetTimer); // one chain of asks for the sheet, however many times it was opened
     if (answer && !fresh(read)) {
-      setTimeout(() => { if (this._page === 'map' && this._mapSel?.kind === 'town' && this._mapSel.id === t.id) this._fetchTownSheet(t); }, 1000 * wait);
+      this._townSheetTimer = setTimeout(() => { if (this._page === 'map' && this._mapSel?.kind === 'town' && this._mapSel.id === t.id) this._fetchTownSheet(t); }, 1000 * wait);
     }
     if (this._page === 'map') this._renderSoon();
   }

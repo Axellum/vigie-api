@@ -413,8 +413,9 @@ de 5 minutes (le `max-age` de la réponse), avec son `ETag` (un 304 tant que l'A
 heures (`rain_3h_mm`). Une fois sa maille lue en entier (un autre moment de la barre puis retour, la fiche de la ville) et tant
 que cette lecture est fraîche (lue sur l'instance il y a moins de 15 minutes : l'intégration dit l'âge de chaque lecture,
 `age_s`, car elle sert aussitôt une maille gardée et la relit derrière), la pastille est tirée de celle-ci, comme sur le site :
-sa pluie est alors celle de la prévision immédiate par 5 minutes sur l'heure qui vient (PIAF, en France), puis les heures du
-modèle après elle. Les autres moments de la barre et la fiche d'une ville lisent la maille en entier, comme avant. Le résumé
+sa pluie est alors celle de la prévision immédiate par 5 minutes sur l'heure qui vient (PIAF, en France ; un pas inconnu
+n'ajoute rien), puis les heures du modèle après elle, prises par leur heure. Le crédit sous la carte nomme les sources des deux
+quand les deux sont dessinées. Les autres moments de la barre et la fiche d'une ville lisent la maille en entier, comme avant. Le résumé
 est une requête de plus dans la zone générale de l'API d'un serveur public (300 par minute pour une adresse), pas dans celle de
 `/v1/points`.
 

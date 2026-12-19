@@ -392,7 +392,8 @@ are read through `/v1/points`. The rain of a pill drawn from a row is the model'
 is read in full (another moment of the bar and back, the sheet of the town) and while that reading is fresh (read from
 the instance less than 15 minutes ago: the integration says how old each reading is, `age_s`, as it serves a cell it
 kept at once and reads it again behind), the pill is drawn from it, as on the website: its rain is then the nowcast's by
-5 minutes over the next hour (PIAF, in France), then the model's hours after the nowcast. The other moments of the bar
+5 minutes over the next hour (PIAF, in France; a step not known adds nothing), then the model's hours after the nowcast,
+taken by their time. The credit under the map names the sources of both when both are drawn. The other moments of the bar
 and the sheet of a town read the cell in full, as before. The summary is one more request of the API's general zone on a
 public server (300 a minute for an address), not of `/v1/points`'s.
 

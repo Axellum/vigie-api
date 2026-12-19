@@ -44,12 +44,14 @@ HARNESS = r"""
     _hass: { callWS: async (m) => {
       asked.push(m);
       if (m.now && i.old) { const err = new Error('extra keys not allowed'); err.code = 'invalid_format'; throw err; }
-      return { language: 'fr', attribution: m.now ? 'Résumé' : 'Points', retry_s: 300, paused: false,
-        towns: m.at.map(([lat, lon]) => {
-          const row = i.rows[key(lat, lon)] || null, weather = i.weather[key(lat, lon)] || null;
-          const age = weather && i.age ? { age_s: i.age[key(lat, lon)] ?? 0 } : {};  // how old the integration's reading is
-          return m.now ? { lat, lon, weather: row ? null : weather, now: row, ...(row ? {} : age) } : { lat, lon, weather, ...age };
-        }) };
+      const towns = m.at.map(([lat, lon]) => {
+        const row = i.rows[key(lat, lon)] || null, weather = i.weather[key(lat, lon)] || null, beside = row && (i.both || []).includes(key(lat, lon));
+        const age = weather && i.age ? { age_s: i.age[key(lat, lon)] ?? 0 } : {};  // how old the integration's reading is
+        return m.now ? { lat, lon, weather: row && !beside ? null : weather, now: row, ...(row && !beside ? {} : age) } : { lat, lon, weather, ...age };
+      });
+      // the integration's credit: the summary's for its rows, joined to the one of /v1/points when a forecast read in full is drawn
+      const attribution = !m.now ? 'Points' : towns.some((t) => t.weather) ? 'Résumé | Points' : 'Résumé';
+      return { language: 'fr', attribution, retry_s: 300, paused: false, towns };
     } } });
   card._mapC = makeContext('fr', true, 480, { point: null }, { type: 'custom:vigie-card' });
   const settle = () => new Promise((r) => setTimeout(r, 0));
@@ -84,7 +86,7 @@ def test_now_comes_from_the_summary_and_another_moment_from_the_forecast() -> No
         f"Dax : {round(dax['temp_c'])}°, pluie {str(dax['rain_3h_mm']).replace('.', ',')} mm",
         f"Ciboure : {round(ciboure['temp_c'])}°, pluie {str(ciboure['rain_3h_mm']).replace('.', ',')} mm, rafales {round(ciboure['gust_kmh'])} km/h",
     ]
-    assert out["now"]["attribution"] == "Résumé"
+    assert out["now"]["attribution"] == "Résumé | Points"  # Bayonne is drawn from its forecast: both credits
     # another moment asks every cell in full, without `now`
     assert out["later"]["asked"] == [{"now": False, "at": [[43.5, -1.45], [43.7, -1.05], [43.4, -1.65]]}]
     assert [re.sub(r" :.*", "", p) for p in out["later"]["pills"]] == ["Bayonne", "Dax", "Ciboure"]
@@ -132,8 +134,8 @@ def test_the_sheet_of_a_town_drawn_from_the_summary_reads_its_forecast() -> None
 
 
 def test_the_rain_of_now_read_in_full_is_the_nowcast_then_the_model_as_on_the_website() -> None:
-    # vigie-web `nowcastRainMm` (#332): the 5-minute rates of the steps that end within the hour after now, then the model's hours
-    # that start after the nowcast; the model's 3 hours alone without rates, with a rate unknown, or once the nowcast is over.
+    # vigie-web `nowcastRainMm` (#332, #348): the 5-minute rates of the steps that end within the hour after now (a step not known
+    # adds nothing), then the model's hours that start after the nowcast; without a step in that hour, the model's 3 hours alone.
     out = run("""
       const nowS = Math.floor(Date.now() / 1000), h0 = nowS - (nowS % 3600), s0 = nowS - (nowS % 300);
       const hours = [1.0, 1.0, 0.5].map((mm, k) => ({ time_utc: h0 + k * 3600, precipitation_mm: mm }));
@@ -145,7 +147,12 @@ def test_the_rain_of_now_read_in_full_is_the_nowcast_then_the_model_as_on_the_we
         none: townRain(w(null), nowS, hours), empty: townRain(w({ start_utc: s0, rate_5m_mm_h: [] }), nowS, hours),
         hole: townRain(w({ start_utc: s0, rate_5m_mm_h: [1, null, ...r(10, () => 1)] }), nowS, hours),
         over: townRain(w({ start_utc: nowS - 3600 - 300, rate_5m_mm_h: r(12, () => 9) }), nowS, hours),
-        nostart: townRain(w({ rate_5m_mm_h: r(12, () => 9) }), nowS, hours) };
+        late: townRain(w({ start_utc: s0 + 3900, rate_5m_mm_h: r(12, () => 9) }), nowS, hours),
+        nostart: townRain(w({ rate_5m_mm_h: r(12, () => 9) }), nowS, hours),
+        silent: townRain(w(null), nowS, hours.map((h) => ({ ...h, precipitation_mm: null }))),
+        // the 3 hours by their time: 16 h missing is not replaced by 18 h; the hour of now missing, the hours after it
+        gap: townReadAt({ current: { temp_c: 9 }, hourly: [hours[0], hours[2], { time_utc: h0 + 3 * 3600, precipitation_mm: 4 }] }, { kind: 'now' }, nowS).rain,
+        nohour: townReadAt({ current: { temp_c: 9 }, hourly: hours.slice(1) }, { kind: 'now' }, nowS).rain };
     """, {})
     # 12 steps from the 5 minutes now is in (the clock is 4 min 56 s into it): all end within the hour, 1.2 mm/h for 5 minutes
     # each (0.1 mm); the nowcast ends at 16:45 UTC, so the model's 17 h (0.5 mm) follows, not its 15 and 16 h
@@ -154,8 +161,12 @@ def test_the_rain_of_now_read_in_full_is_the_nowcast_then_the_model_as_on_the_we
     assert out["half"] == pytest.approx(51 * 5 / 60 + 0.5)
     # two hours of nowcast: only the first twelve steps end within the hour (0+...+11 = 66); it outlasts the model's 3 hours
     assert out["two"] == pytest.approx(66 * 5 / 60)
-    for key in ("none", "empty", "hole", "over", "nostart"):
+    # a step not known adds nothing: 11 steps of 1 mm/h for 5 minutes, then 17 h
+    assert out["hole"] == pytest.approx(11 * 5 / 60 + 0.5)
+    for key in ("none", "empty", "over", "late", "nostart"):
         assert out[key] == pytest.approx(2.5), key  # the model's 3 hours
+    assert out["silent"] is None  # no hour says the rain: none made up
+    assert out["gap"] == pytest.approx(1.5) and out["nohour"] == pytest.approx(1.5)
 
 
 def test_a_pill_drawn_from_the_summary_takes_the_nowcast_once_its_cell_is_read_in_full() -> None:
@@ -250,3 +261,39 @@ def test_a_sheet_the_integration_cannot_read_yet_says_so_and_is_not_asked_every_
     """, {"features": FEATURES, "weather": WEATHER, "rows": ROWS})
     assert out["failed"] is True and out["waits"] == [900_000]
     assert out["asked"] == 1 and out["timers"] == 0
+
+
+def test_a_forecast_drawn_at_now_beside_a_row_is_drawn_again_once_it_is_fifteen_minutes_old() -> None:
+    # The integration serves Dax's forecast beside its row while it is fresh, read 14 minutes ago: the pills are drawn again
+    # when it turns 15 minutes old (the row draws "now" then), not at the next ask of the integration (its 300 s).
+    dax = WEATHER["43.70,-1.05"]
+    weather = {**WEATHER, "43.70,-1.05": {**dax, "rain_nowcast": {**dax["rain_nowcast"], "rate_5m_mm_h": [1.2] * 12}}}
+    out = run(HARNESS + """
+      card._mapTowns(); await settle();
+      const seen = () => { card._pillKey = null; card._mapTownsLayout(); return pills()[1]; };
+      const first = seen(), next = card._townsNextAt;
+      __now = next + 1;
+      i.both = [];  // the integration serves the forecast beside the row only while it is fresh
+      const due = Date.now() >= (card._townsNextAt || Infinity);  // what the card's minute (_idle) looks at
+      if (due) { card._fetchTowns(true); await settle(); }
+      return { first, next, due, later: seen() };
+    """, {"features": FEATURES, "weather": weather, "rows": ROWS, "both": ["43.70,-1.05"], "age": {"43.70,-1.05": 840}})
+    row = ROWS["43.70,-1.05"]
+    assert out["first"] == f"Dax : {round(dax['current']['temp_c'])}°, pluie 1,2 mm"  # the fresh forecast and its nowcast
+    assert out["next"] == (NOW + 60) * 1000 and out["due"] is True
+    assert out["later"] == f"Dax : {round(row['temp_c'])}°, pluie {str(row['rain_3h_mm']).replace('.', ',')} mm"
+
+
+def test_a_sheet_opened_again_keeps_one_chain_of_asks() -> None:
+    out = run(HARNESS + """
+      const realTimeout = setTimeout, live = new Map(); let id = 0;   // the sheet's asks are noted, not waited for
+      setTimeout = (f, ms) => { if (!ms) return realTimeout(f, ms); id += 1; live.set(id, ms); return id; };
+      clearTimeout = (k) => { live.delete(k); };
+      card._mapTowns(); await settle();
+      const t = { id: 'Dax@43.676,-1.054', name: 'Dax', lat: 43.676, lon: -1.0536 };
+      card._mapSel = { kind: 'town', id: t.id, town: t };
+      card._hass.callWS = async (m) => ({ towns: m.at.map(([lat, lon]) => ({ lat, lon, weather: null })), retry_s: 3000, paused: true });
+      for (let k = 0; k < 3; k++) await card._fetchTownSheet(t);  // opened three times
+      return { waiting: [...live.values()] };
+    """, {"features": FEATURES, "weather": WEATHER, "rows": ROWS})
+    assert out["waiting"] == [900_000]
