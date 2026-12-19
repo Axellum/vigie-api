@@ -46,18 +46,22 @@ process.stdout.write(vm.runInContext(`(() => {
   if (i.squeeze) c.squeeze = i.squeeze;  // what the card measured the home page over by (see _render)
   if (i.now_less) c.nowLess = i.now_less;  // a line of "now" measured cut (see _render)
   const card = new VigieCard();
-  return JSON.stringify({ home: pageHome(c), details: pageDetails(c), pages: availablePages(c, all), header: header(c).right,
+  const home = pageHome(c);
+  // Drawn again in the same drawing of the card, each time by what it measured over in all (see _render).
+  const again = (i.again || []).map((s) => { c.squeeze = s; return pageHome(c); });
+  return JSON.stringify({ home, again, details: pageDetails(c), pages: availablePages(c, all), header: header(c).right,
     grid: card.getGridOptions(), size: card.getCardSize() });
 })()`, context));
 """
 
 
 def render(point: dict[str, Any], *, lang: str = "fr", width: int = 374, now: int = EVENING, warnings: dict[str, Any] | None = None,
-           squeeze: int = 0, now_less: int = 0) -> dict[str, Any]:
+           squeeze: int = 0, now_less: int = 0, again: tuple[int, ...] = ()) -> dict[str, Any]:
     data = {"point": point, "forest_fire": None, "warnings": warnings, "earthquakes": None, "tides": None, "normals": None}
     result = subprocess.run(
         ["node", "-e", RUNNER, str(CARD_FILE)],
-        input=json.dumps({"lang": lang, "width": width, "now_ms": now * 1000, "data": data, "squeeze": squeeze, "now_less": now_less}),
+        input=json.dumps({"lang": lang, "width": width, "now_ms": now * 1000, "data": data, "squeeze": squeeze, "now_less": now_less,
+                          "again": list(again)}),
         capture_output=True, text=True, encoding="utf-8", check=False,
     )
     assert result.returncode == 0, result.stderr
@@ -108,6 +112,23 @@ def test_a_home_page_still_too_tall_with_the_sky_on_one_line_is_drawn_tighter() 
     assert '<svg width="34" height="34"' in days(line) and '<svg width="30" height="30"' in days(tight)
     assert heights(tight)[1] == heights(line)[1] - 13 and heights(tight)[0] == heights(line)[0]
     assert sun_lines(days(tight))[:3] == ["6 h"] * 3 and "sec" in text(days(tight))
+
+
+def test_a_home_page_still_over_at_its_tightest_brings_its_blocks_closer_then_flattens_the_days() -> None:
+    """The rain of the hour and the pill of the season at once (the demo recorded on 2026-12-15): at its tightest a phone's card
+    was still 5 px over at Biarritz, 10 at Chamonix at 300 px (the pill on two lines), and scrolled. What the card measures over
+    once the page is tight goes to the gaps between its blocks (4 px, 2 at least), then to the curve of the days (12 px at
+    most); a page tight at once is drawn as before, and the words of the blocks stay as they are."""
+    point = with_sunshine(ANGOULEME, [6.0] * 10)
+    out = render(point, squeeze=100, again=(100, 103, 120, 1000))  # tight (rest 60), then 0, 3, 20 and 900 px over in all
+    tight, same, closer, flatter, flattest = out["home"], *out["again"]
+    gap = lambda page: int(re.search(r'<div class="pile" style="gap:(\d+)px">', page).group(1))  # noqa: E731
+    assert [gap(p) for p in (tight, same, closer, flatter, flattest)] == [4, 4, 3, 2, 2]  # five gaps: 1 px closer each gives 5
+    days = [heights(p)[1] for p in (tight, same, closer, flatter, flattest)]
+    assert days == [days[0]] * 3 + [days[0] - 10, days[0] - 12]  # 20 px: 10 from the gaps, 10 from the days; never more than 12
+    assert len({heights(p)[0] for p in (tight, flattest)}) == 1  # the hours as they were
+    assert text(tight) == text(flattest)
+    assert heights(render(point, squeeze=1000)["home"]) == heights(tight)  # tight at once: nothing measured over after it
 
 
 def test_the_gusts_of_the_days_have_their_own_line_in_the_columns_and_go_once_the_curves_are_at_their_flattest() -> None:

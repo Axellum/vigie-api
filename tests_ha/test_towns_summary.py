@@ -24,6 +24,7 @@ from custom_components.vigie.api import VigieClient, VigieConnectionError, Vigie
 from custom_components.vigie.towns import (
     FRESH_S,
     GAP_S,
+    PLACES_PER_ASK,
     SUMMARY_FRESH_S,
     SUMMARY_MAX_AGE_S,
     SUMMARY_RETRY_S,
@@ -56,6 +57,7 @@ class SummaryClient(FakeClient):
         self.renamed: str | None = None  # the tag a 304 gives back, when the API renames the same answer
         self.gate: asyncio.Event | None = None  # /v1/points held until it is set
         self.waiting = False
+        self.summary_gate: asyncio.Event | None = None  # /v1/towns/weather held until it is set
 
     async def points(self, places: list[tuple[float, float]], *, hours: int, days: int) -> Any:
         if self.gate is not None:
@@ -66,6 +68,8 @@ class SummaryClient(FakeClient):
     async def towns_weather(self, etag: str | None = None) -> tuple[Any, str | None]:
         self.summary_asked.append(etag)
         await asyncio.sleep(0)
+        if self.summary_gate is not None:
+            await self.summary_gate.wait()
         if self.summary_error:
             raise self.summary_error
         if etag is not None and etag == self.tag:
@@ -164,6 +168,23 @@ def test_the_beaches_and_ski_areas_of_the_summary_are_its_places_with_their_iden
     assert summary_places(SUMMARY) is None and summary_places({"towns": []}) is None  # an API before them, an unreadable answer
 
 
+def test_the_places_are_read_by_the_name_of_their_fields_and_one_out_of_the_world_or_without_a_name_is_left_out() -> None:
+    body = with_places()
+    fields = body["fields"]
+    order = list(reversed(range(len(fields))))
+    moved = {**body, "fields": [fields[i] for i in order] + ["new"], "towns": [[row[i] for i in order] + [1] for row in body["towns"]]}
+    assert summary_places(moved) == PLACES  # the columns in another order, one more at the end
+    f = {name: i for i, name in enumerate(fields)}
+    wrong = []
+    for n, change in enumerate(({"lat": 91.0}, {"lon": -181.0}, {"lat": "48.6"}, {"lon": True}, {"name": ""}, {"name": None})):
+        row = [*body["towns"][-2]]  # Aber ar Biliou
+        row[f["place_id"]] = row[f["id"]] = f"beach-wrong-{n}"
+        for name, value in change.items():
+            row[f[name]] = value
+        wrong.append(row)
+    assert summary_places({**body, "towns": [*body["towns"], *wrong]}) == PLACES
+
+
 async def test_the_places_of_a_box_come_with_the_summary_without_a_request_of_their_own(
     reader: tuple[TownsReader, SummaryClient, Clock, Wall],
 ) -> None:
@@ -212,6 +233,106 @@ async def test_a_summary_that_fails_says_when_to_ask_the_places_again_and_keeps_
     clock.now += SUMMARY_FRESH_S
     got = await towns.places(BRITTANY)
     assert got["places"] == [PLACES[2]] and got["retry_s"] is None and len(client.summary_asked) == 3
+
+
+async def test_after_a_summary_that_could_not_be_read_the_next_ask_waits_for_it_while_none_is_held() -> None:
+    # In Home Assistant a summary past its time is read behind (`spawn`), what is held served meanwhile; with none held (the API
+    # down at the start), a card asking a minute later would get no place a second time though the API answers again.
+    client, clock, wall = SummaryClient(), Clock(), Wall()
+    jobs: list[Any] = []
+    towns = TownsReader(client, clock, wall=wall, spawn=lambda job: jobs.append(asyncio.ensure_future(job)) or jobs[-1])  # type: ignore[arg-type]
+    client.summary, client.summary_error = with_places(), VigieConnectionError("down")
+    assert (await towns.places(BRITTANY))["retry_s"] == SUMMARY_RETRY_S
+    client.summary_error = None
+    clock.now += SUMMARY_RETRY_S
+    got = await towns.places(BRITTANY)
+    assert got["places"] == [PLACES[2]] and got["retry_s"] is None and jobs == []
+    # Held, the next one past its time is read behind: the places held are given at once.
+    client.summary_error = VigieConnectionError("down again")
+    clock.now += SUMMARY_FRESH_S
+    assert (await towns.places(BRITTANY))["places"] == [PLACES[2]] and len(jobs) == 1
+    await asyncio.gather(*jobs)
+    assert (await towns.places(BRITTANY))["places"] == [PLACES[2]]  # what was read stays served after a failure behind
+
+
+async def test_after_a_summary_that_failed_the_towns_of_a_screen_never_wait_for_the_next_one() -> None:
+    # The towns are read through /v1/points without it, under the lock every screen waits on: only the first summary is waited
+    # for (nothing to draw "now" without it); the next ones are read behind, and a screen never waits behind one the places
+    # wait for (30 s at most for an API that does not answer, every minute).
+    client, clock, wall = SummaryClient(), Clock(), Wall()
+    jobs: list[Any] = []
+    towns = TownsReader(client, clock, wall=wall, spawn=lambda job: jobs.append(asyncio.ensure_future(job)) or jobs[-1])  # type: ignore[arg-type]
+    client.summary, client.summary_error = with_places(), VigieConnectionError("down")
+    await towns.read([BIARRITZ], summary=True)
+    assert len(client.summary_asked) == 1 and jobs == []
+    clock.now += SUMMARY_RETRY_S
+    await towns.read([BIARRITZ], summary=True)
+    assert len(jobs) == 1  # asked again behind the answer
+    await asyncio.gather(*jobs)
+    clock.now += SUMMARY_RETRY_S
+    client.summary_error, client.summary_gate = None, asyncio.Event()
+    places = asyncio.ensure_future(towns.places(BRITTANY))  # waits for the summary, none held
+    while len(client.summary_asked) < 3:
+        await asyncio.sleep(0)
+    screen = await asyncio.wait_for(towns.read([BIARRITZ], summary=True), 1)
+    assert screen["towns"][0]["now"] is None and screen["towns"][0]["weather"] is not None  # read through /v1/points meanwhile
+    client.summary_gate.set()
+    assert (await places)["places"] == [PLACES[2]]
+
+
+async def test_places_held_from_an_answer_too_old_to_draw_do_not_make_the_next_ask_wait() -> None:
+    # An answer the API says cannot be used gives no row, but where its places stand holds: the next one is read behind.
+    client, clock, wall = SummaryClient(), Clock(), Wall()
+    jobs: list[Any] = []
+    towns = TownsReader(client, clock, wall=wall, spawn=lambda job: jobs.append(asyncio.ensure_future(job)) or jobs[-1])  # type: ignore[arg-type]
+    client.summary = {**with_places(), "stale": True}
+    assert (await towns.places(BRITTANY))["places"] == [PLACES[2]] and towns._summary == {}
+    clock.now += SUMMARY_FRESH_S
+    assert (await towns.places(BRITTANY))["places"] == [PLACES[2]] and len(jobs) == 1
+    await asyncio.gather(*jobs)
+
+
+async def test_a_box_of_more_places_than_one_answer_gives_has_them_spread_over_it(
+    reader: tuple[TownsReader, SummaryClient, Clock, Wall],
+) -> None:
+    # Brittany alone holds 1,157 beaches; the API lists them by identifier, so its first ones left a whole side out.
+    towns, client, _, _ = reader
+    body = with_places()
+    f = {name: i for i, name in enumerate(body["fields"])}
+    coast = []
+    for i in range(40):  # from the west to the east, in the order of their identifiers
+        row = [*body["towns"][-2]]
+        row[f["place_id"]] = row[f["id"]] = f"beach-coast-{i:02d}"
+        row[f["lat"]], row[f["lon"]] = 48.0, -5.0 + 0.1 * i
+        coast.append(row)
+    client.summary = {**body, "towns": [*body["towns"], *coast]}
+    got = await towns.places(BRITTANY, ("beach",), limit=10)
+    lons = [place[3] for place in got["places"]]
+    assert got["count"] == 41 and len(got["places"]) == 10
+    assert min(lons) < -4.8 and max(lons) > -2.0  # both ends of the coast (its last fifth), not its first ten in the west
+    assert sum(lon < -3.1 for lon in lons) in (4, 5, 6)  # as many on each half, give or take one
+    ids = [place[0] for place in got["places"]]
+    assert ids[0] == "beach-aber-ar-biliou-73d0" and ids[1:] == sorted(ids[1:])  # in the order of the answer
+    assert (await towns.places(BRITTANY, ("beach",), limit=41))["places"] == [PLACES[2], *[[r[f["place_id"]], r[f["name"]], r[f["lat"]], r[f["lon"]], "beach"] for r in coast]]
+
+
+async def test_a_box_across_the_antimeridian_spreads_its_places_over_both_its_sides(
+    reader: tuple[TownsReader, SummaryClient, Clock, Wall],
+) -> None:
+    # Thirty places in a corner east of it, three alone west of it: each side has its squares, so the three are not drowned.
+    towns, client, _, _ = reader
+    body = with_places()
+    f = {name: i for i, name in enumerate(body["fields"])}
+    far = []
+    for n, (lat, lon) in enumerate([(-17.0 + 0.01 * i, 178.0 + 0.01 * i) for i in range(30)] + [(-17.5, -177.5), (-18.5, -176.8), (-16.5, -176.3)]):
+        row = [*body["towns"][-2]]
+        row[f["place_id"]] = row[f["id"]] = f"beach-far-{n:02d}"
+        row[f["lat"]], row[f["lon"]] = lat, lon
+        far.append(row)
+    client.summary = {**body, "towns": [*body["towns"], *far]}
+    got = await towns.places((177.0, -20.0, -176.0, -16.0), limit=6)
+    assert got["count"] == 33 and len(got["places"]) == 6
+    assert sum(place[3] < 0 for place in got["places"]) == 3  # the three west of the antimeridian
 
 
 async def test_a_box_across_the_antimeridian_holds_both_its_sides(reader: tuple[TownsReader, SummaryClient, Clock, Wall]) -> None:
@@ -448,9 +569,10 @@ async def test_the_card_asks_now_through_home_assistant(
     assert [url.path for url in asked].count("/v1/towns/weather") == 1
     points = [url for url in asked if url.path == "/v1/points"]
     assert len(points) == 1 and points[0].query.getall("at") == ["43.5000,-1.4500"]
-    await client.send_json_auto_id({"type": "vigie/card/towns", "at": [[43.5, -1.55]], "now": "yes"})
-    reply = await client.receive_json()
-    assert not reply["success"] and reply["error"]["code"] == "invalid_format"
+    for wrong in ({"at": [[43.5, -1.55]], "now": "yes"}, {"at": [["43.5", -1.55]]}, {"at": [[True, -1.55]]}):
+        await client.send_json_auto_id({"type": "vigie/card/towns", **wrong})
+        reply = await client.receive_json()
+        assert not reply["success"] and reply["error"]["code"] == "invalid_format", wrong
 
 
 async def test_the_card_asks_the_places_of_a_box_through_home_assistant(
@@ -472,6 +594,9 @@ async def test_the_card_asks_the_places_of_a_box_through_home_assistant(
         {"bbox": list(BRITTANY), "kinds": []},
         {"bbox": list(BRITTANY), "limit": 0},
         {"bbox": list(BRITTANY), "limit": True},  # an int to Python, not a number of places
+        {"bbox": list(BRITTANY), "limit": PLACES_PER_ASK + 1},
+        {"bbox": [False, 47.2, True, 48.9]},  # booleans, which were taken for 0 and 1
+        {"bbox": [-5.2, 47.2, -1.0, "48.9"]},  # a text
     )
     for wrong in wrongs:
         await client.send_json_auto_id({"type": "vigie/card/town_places", **wrong})
