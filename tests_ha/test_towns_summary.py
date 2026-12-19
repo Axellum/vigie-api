@@ -186,7 +186,6 @@ async def test_the_places_of_a_box_come_with_the_summary_without_a_request_of_th
     assert (await towns.places(BRITTANY))["places"] == [PLACES[2]] and len(client.summary_asked) == 3
 
 
-
 async def test_the_places_never_wait_for_the_points_of_a_screen(reader: tuple[TownsReader, SummaryClient, Clock, Wall]) -> None:
     # A screen reads a cell the summary does not hold (/v1/points, held here); the places of a box moved meanwhile come at once.
     towns, client, _, _ = reader
