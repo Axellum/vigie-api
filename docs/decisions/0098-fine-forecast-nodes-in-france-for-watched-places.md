@@ -96,9 +96,22 @@ Reading time of one full fine point (`compact=false`, `device_type=web`, `foreca
 
 ## Consequences
 
-- A watched place in metropolitan France or Corsica asked with its `0.01` degree node and `forecast_grid=0.01` gets temperature,
-  apparent temperature, humidity, wind, gusts, hourly series (up to AROME HD's horizon) and its first four days at ~1.5 km
-  resolution instead of ~5 km, aligned with its `0.01` degree PIAF 5-minute rain.
+- A watched place in metropolitan France or Corsica asked with its `0.01` degree node and `forecast_grid=0.01` gets the
+  temperature, apparent temperature, humidity, wind, gusts and rain of its own node of AROME France HD's `0.01` degree grid
+  instead of those of the `0.05` degree node, aligned with its `0.01` degree PIAF 5-minute rain, **as far as AROME France HD
+  reaches: about two days, not four**. Read on the gateway's Open-Meteo on 2026-12-19 at 20:15 UTC, over the 25 nodes of
+  `0.01` degree of the cell `(45.20, 5.75)`:
+  - now: 14 distinct temperatures (4.4 to 9.5 °C), 20 distinct wind speeds (10 to 22 km/h), gusts from 14 to 38 km/h; asked at
+    one same altitude (500 m), still 10 temperatures and 14 wind speeds, so the nodes differ by the model and not only by the
+    altitude correction;
+  - from 47 hours ahead (the end of the third day, and the fourth day), the wind, the gusts and the rain have 2 or 3 values
+    over the 25 nodes: they are ARPEGE Europe's (`0.1` degree, about 11 km), and only the altitude correction of the temperature
+    still tells two nodes apart;
+  - the pressure, the cloud cover and the weather code come from a coarser model at any time (AROME 2.5 km or ARPEGE Europe:
+    AROME France HD has none of them): 6 distinct pressures over the 25 nodes.
+- The days after the fourth, the rain probability, the UV index of the hours and the freezing level stay those of the `0.05`
+  degree node (Open-Meteo's parts), at that node's altitude: in the mountains the temperature of the fifth day can step away
+  from the fourth's (the 25 nodes above lie between 214 and 832 m).
 - Without `forecast_grid`, every route and every client behaves identically to before.
 - Memory growth from `0.01` degree forecasts is bounded to ~150 MiB at the default `1,024`-entry cap (`512` simultaneous fine
   nodes), adjustable via `VIGIE_FINE_FORECAST_CACHE_MAX_ENTRIES`, with zero eviction of `0.05` degree cells.

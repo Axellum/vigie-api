@@ -1200,7 +1200,10 @@ FORECAST_GRID_DESCRIPTION = (
     "(ADR 0092, ADR 0098). `0.01` (about 1 km, for watched places) is accepted in metropolitan France and Corsica only, where "
     "the vigie-meteo gateway serves Météo-France's AROME France HD (~1.5 km) without Météo-France portal quota; `0.05` (about "
     "5 km) is accepted everywhere. `lat` and `lon` must already lie on a node of that grid (422 otherwise). Without this "
-    "parameter, nothing changes (`0.05°` forecast grid everywhere)."
+    "parameter, nothing changes (`0.05°` forecast grid everywhere). Three limits: the border this API holds is a simplified "
+    "one, so a `0.01°` node up to 0.05° past it is accepted too (a client checks the country itself); AROME France HD reaches "
+    "about two days, the days after it are ARPEGE's (about 11 km); and when the gateway gives no answer the weather is "
+    "Open-Meteo's for the `0.05°` cell, which `weather_provider` tells."
 )
 
 
