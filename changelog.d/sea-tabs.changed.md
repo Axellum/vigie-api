@@ -1,0 +1,1 @@
+- Home Assistant card: Sea opens on a beach panorama and hourly table. Beach, Surf and Wind share the beach and selected hour. Switch between available survey profiles and compare mean wind with gusts in knots or km/h. Shore fishing is hidden in the card and on its map.

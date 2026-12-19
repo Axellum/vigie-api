@@ -112,8 +112,8 @@ def test_the_page_of_a_beach_as_the_sketch_draws_it() -> None:
     # The verdicts: the best slot of the good one, why the others are not, 24 hours each (the night dark), then the rules.
     assert "Activités dans les 24 h 18 h 0 h 6 h 12 h" in words
     assert "Surf Bon au mieux 9 h–18 h" in words and "Kite / wing Déconseillé Vent : trop faible" in words
-    assert "Bateau Possible Vagues : modérées" in words and "Pêche à pied Possible Vagues : modérées" in words
-    assert page.count("<i style=\"background:") == 4 * 24
+    assert "Bateau Possible Vagues : modérées" in words and "Pêche à pied" not in words
+    assert page.count("<i style=\"background:") == 3 * 24
     assert "Règles de Vigie, pas pour la sécurité ni la navigation" in words
     # The tide of 24 hours with its high and low waters, the next hours by 3 hours, the credits.
     assert "Marée · 24 h pas pour la navigation" in words and "PM 18 h 25" in words and "BM 0 h 27" in words
@@ -191,7 +191,7 @@ def test_the_short_names_of_the_chips() -> None:
 
 
 def test_a_phone_gives_back_what_the_page_is_over() -> None:
-    """The card measures the page once drawn: 20 px over, the tide gives them back; 60 px over, the tide 24 px, the four rows of
+    """The card measures the page once drawn: 20 px over, the tide gives them back; 60 px over, the tide 24 px, the three rows of
     the activities 4 px each (two lines need 30 px), the cells of the table 4 px each and the gaps between the blocks the rest."""
     page = render(beach())["page"]
     assert ';height:34px"' in page and 'height="84"' in page and "height:20px;" in page and 'class="pile" style="gap:8px"' in page
@@ -200,7 +200,7 @@ def test_a_phone_gives_back_what_the_page_is_over() -> None:
     page = render(beach(), squeeze=60)["page"]
     assert ';height:30px"' in page and 'height="60"' in page and "height:16px;" in page and 'class="pile" style="gap:6px"' in page
     assert ';height:44px"' in render(beach(), width=1144, squeeze=60)["page"]  # a wide card does not need it
-    assert "padding-block" not in page
+    assert page.count('style="padding-block:4px"') == 2  # the two tabs give back the last two pixels
 
 
 def test_with_two_beaches_their_tabs_and_the_tiles_give_back_the_rest() -> None:
@@ -283,9 +283,9 @@ def test_what_the_sea_is_made_of_stands_in_for_the_activities_on_a_phone() -> No
     assert "Mer du vent : sens du vent · vague max probable 2,3 m" in words
     rose = re.search(r'<div class="bloc bmer">.*?</svg>', page)
     assert rose and rose.group(0).count("<line ") == 2  # the two swells; the wind sea is next to nothing
-    # The rows of the four activities (34 px each) are the height it fills; squeezed, it follows them.
-    assert 'class="bparts" style="height:136px"' in page
-    assert 'class="bparts" style="height:120px"' in render(beach(), squeeze=60, extra={"seaParts": True})["page"]
+    # The rows of the three activities (34 px each) are the height it fills; squeezed, it follows them.
+    assert 'class="bparts" style="height:102px"' in page
+    assert 'class="bparts" style="height:90px"' in render(beach(), squeeze=60, extra={"seaParts": True})["page"]
 
 
 def test_what_the_sea_is_made_of_on_a_wide_card() -> None:

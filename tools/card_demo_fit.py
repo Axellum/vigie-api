@@ -161,13 +161,14 @@ def show_beach(page: Any, i: int) -> None:
 
 
 def judge(
-    page: Any, width: int, label: str, found: list[str], out: Path, problems: list[str], by_range: bool = False
+    page: Any, width: int, label: str, found: list[str], out: Path, problems: list[str], by_range: bool = False, scrolls: bool = True
 ) -> str:
     """The page the card shows at this width: `found` and what scrolls, goes over its edges or is cut, kept in `problems`
-    with a capture in `out`. `by_range`: a text cut by its ellipsis is measured by a Range (`CUT`)."""
+    with a capture in `out`. `by_range`: a text cut by its ellipsis is measured by a Range (`CUT`). `scrolls`: False for a page that is
+    made to scroll inside the card (the Surf and Wind tabs), whose length is not a defect."""
     card = page.locator("vigie-card")
     over = card.locator(".page").evaluate("(p) => p.scrollHeight - p.clientHeight")
-    if over > 0:
+    if over > 0 and scrolls:
         found.append(f"scrolls by {over} px")
     edges = card.locator(".page").evaluate(PAST_EDGES)
     found += [x if x.startswith("under") else f"past the edge, {x}" for x in edges]
@@ -318,6 +319,30 @@ def main(argv: list[str] | None = None) -> int:
                                         by_range=True,
                                     )
                                     card.evaluate("(c) => { c._seaParts = false; c._render(); }")
+                                # The page of a beach has three tabs (Beach, Surf, Wind) on the same hour: the two others are
+                                # judged the same way, then Beach back. This is what the parts of the sea were on the page
+                                # before it (its 24 checks stopped when it left that page).
+                                for tab in ("surf", "wind"):
+                                    card.evaluate("(c, t) => { c._seaTab = t; c._render(); }", tab)
+                                    found = (
+                                        []
+                                        if card.evaluate(
+                                            "(c, t) => !!c.shadowRoot.querySelector(`.page [data-marine-tab=${t}][aria-pressed=true]`)",
+                                            tab,
+                                        )
+                                        else [f"no {tab} tab"]
+                                    )
+                                    mark += "+" + judge(
+                                        page,
+                                        width,
+                                        f"{place}_{lang}_sea{i + 1}_{tab}_{width}",
+                                        found,
+                                        args.out,
+                                        problems,
+                                        by_range=True,
+                                        scrolls=False,
+                                    )
+                                    card.evaluate("(c) => { c._seaTab = 'plage'; c._render(); }")
                                 marks.append(mark)
                             row.append(f"{width}:{'/'.join(marks)}")
                         print(f"{place} {lang} sea ({beaches} beaches): {' '.join(row)}")

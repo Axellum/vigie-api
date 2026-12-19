@@ -12,6 +12,7 @@ from __future__ import annotations
 import copy
 import datetime as dt
 import json
+import re
 import shutil
 import subprocess
 from typing import Any
@@ -59,7 +60,12 @@ process.stdout.write(vm.runInContext(`(() => {
   const data = { point: i.home, warnings: null, tides: null, normals: null, spot: null, activities: null };
   const c = makeContext(i.lang, true, i.width, data, config);
   c.beach = i.beach; c.beachError = i.error || null; c.spots = [i.near]; c.keptReady = false;
-  return JSON.stringify({ surf: pageSurf(c), plage: pagePlage(c), pages: availablePages(c, PAGE_IDS),
+  const marine = (seaTab, extra = {}) => pageMarine({ ...c, seaTab, knots: true, ...extra });
+  const grouped = marineConfig({ pages: ['home', 'sea', 'plage', 'surf', 'map'], start_page: 'surf' });
+  return JSON.stringify({ grouped, main: marine('plage'), wind: marine('wind'), windKmh: marine('wind', { knots: false }),
+    ride: marine('surf', { seaProfile: 1 }), later: marine('plage', { seaTime: hourFrom(c) + 3600 }),
+    lateWind: marine('wind', { seaTime: hourFrom(c) + 13 * 3600 }), lateSurf: marine('surf', { seaTime: hourFrom(c) + 13 * 3600 }),
+    surf: pageSurf(c), plage: pagePlage(c), pages: availablePages(c, PAGE_IDS),
     breaks: i.floor_tests ? i.floor_tests.map(([tide, hs]) => { const f = seabedOf(c.beach); return f ? breakAt(f.Z, tide, hs) : 'nofloor'; }) : null });
 })()`, context));
 """
@@ -131,18 +137,19 @@ def test_the_beach_page_gives_the_sea_the_air_the_sand_and_what_comes() -> None:
     out = render(beach())
     page, words = out["plage"], text(out["plage"])
     assert "Plage des Corsaires Vendredi 27 novembre · 18 h 12 eau 16°" in words
-    assert "Mer agitée vent de terre de 3 km/h" in words and "11° Couvert ressenti 9°" in words
+    assert "Mer agitée · 1,24 m" in words and "vent de terre de 3 km/h" in words and "Couvert · 11,2° ressenti 9°" in words
     # The sand left by the tide, now and at the next high and low waters, from the survey.
     assert "31 m de sable maintenant" in words and "31 m à pleine mer 18 h 25" in words and "82 m à basse mer 0 h 27" in words
     assert "≈ 31 m de sable" in words and "pleine mer 1,7 m" in words and "basse mer -1,6 m" in words
     assert "l’écart n’est pas calculé" in words and "levé en 2020-2022" in words
-    # The tiles: the baïnes, the lifeguards, the water, the sun, the UV, the rain, the fishing slot.
+    # The tiles: the baïnes, the lifeguards, the water, the sun, the UV, the rain.
     for tile in ("Baïnes dès 21 h 27 jusqu’à 3 h 27", "Plage surveillée En saison pas tous les jours", "Qualité de l’eau Excellente classe sur 4 ans",
-                 "Lever du soleil 8 h 15 coucher 17 h 32", "UV 0 faible", "Pluie Sec cette heure", "Pêche à pied 11 h–13 h marée basse"):
+                 "Lever du soleil 8 h 15 coucher 17 h 32", "UV 0 faible", "Pluie Sec cette heure"):
         assert tile in words, tile
-    # The tide of the day, the hours of the weather by 3 hours, the days with the sea of the three first.
+    assert "Pêche à pied" not in words
+    # The tide of the day, the hourly table and the days with the sea.
     assert "Marée · 24 h baïnes en orange" in words and "PM 18 h 25" in words and "BM 0 h 27" in words
-    assert "Les heures qui viennent ciel, pluie, vent km/h" in words and "Les jours qui viennent ciel, pluie, vent, mer" in words
+    assert "class=\"mc-hours\"" in page and "Les jours qui viennent ciel, pluie, vent, mer" in words
     assert "Auj." in words and "1,6 m" in words and "2,4 m" in words and "2,1 m" in words
     assert "Météo-France" in words.split("Données :")[1] and "ne remplace ni les consignes des sauveteurs" in words
     assert page.count("<svg") >= 4
@@ -154,7 +161,7 @@ def test_in_english_and_wide() -> None:
     assert 'class="duo"' in out["surf"] and 'class="duo"' in out["plage"]
     assert "The beach faces NW · 296°" in surf and "Breaks at ≈ 85 m" in surf and "Slope of the upper beach 2.2 %" in surf
     assert "Day by day" in surf and "best 09:00 · 8/8" in surf
-    assert "moderate sea offshore wind of 3 km/h" in plage and "11° Overcast feels like 9°" in plage
+    assert "moderate sea · 1.24 m" in plage and "offshore wind of 3 km/h" in plage and "Overcast · 11.2° feels like 9°" in plage
     assert "31 m of sand now" in plage and "The days to come" in plage and "rip currents in orange" in plage
 
 
@@ -182,8 +189,111 @@ def test_a_survey_with_nothing_in_it_is_not_drawn_and_a_gap_stops_the_breaking_p
     assert near == 85 and big > near and (flat is None or flat <= near)
 
 
-def test_the_pages_are_listed_with_the_sea_and_fail_with_it() -> None:
+def test_the_tide_can_turn_during_the_selected_hour() -> None:
+    data = beach()
+    high = next(e for e in data["activities"]["tide"]["extremes"] if e["kind"] == "high" and e["time_utc"] > NOW)
+    high["time_utc"] = NOW - 60
+    out = render(data)
+    assert "La mer descend · basse mer" in text(out["main"])
+    assert "descendante · basse mer" in text(out["ride"])
+
+
+def test_only_sea_is_in_the_page_bar_and_the_tabs_share_the_beach() -> None:
     out = render(beach())
-    assert {"sea", "surf", "plage"} <= set(out["pages"])
+    assert "sea" in out["pages"] and not {"surf", "plage"}.intersection(out["pages"])
+    assert out["grouped"] == {"pages": ["home", "sea", "map"], "start_page": "sea"}
+    for mode in ("main", "wind", "ride"):
+        page = out[mode]
+        assert page.count("data-marine-tab=") == 3 and page.count("data-marine-range") == 1
+        assert "Pêche à pied" not in page and "NaN" not in page and "undefined" not in page
+    assert out["main"].index('class="mc-scene"') < out["main"].index('class="mc-hours"')
+    assert 'data-marine-hour="1" aria-pressed="true"' in out["later"]
+    assert 'data-marine-profile="1" aria-pressed="true"' in out["ride"]
+    assert "nd" in text(out["wind"]) and "km/h" in text(out["windKmh"])
+    assert 'data-marine-unit="1" aria-pressed="true"' in out["windKmh"]
     out = render(None, error="unknown_command")
     assert "Pas de plage à montrer ici" in text(out["surf"]) and "Pas de plage à montrer ici" in text(out["plage"])
+
+
+def test_a_slot_that_is_over_is_not_shown_and_a_chosen_hour_is_judged_by_its_own_hour() -> None:
+    data = beach()
+    chosen = (NOW // 3600) * 3600 + 13 * 3600  # the hour the runner selects: the next morning
+    for activity in data["activities"]["activities"]:
+        if activity["id"] in ("surf", "boat"):
+            # The best slot of the day is over at the chosen hour, and the verdict of that hour is not the global one.
+            activity["verdict"], activity["best_slot"] = "good", {"start_utc": chosen - 10 * 3600, "end_utc": chosen - 2 * 3600}
+            hour = next(h for h in activity["hours"] if h["time_utc"] == chosen)
+            hour["verdict"], hour["reason"], hour["daylight"] = "possible", "sea_height.moderate", True
+    words = text(render(data)["lateWind"])
+    surf = words.split("Surf")[-1].split("Kite")[0]
+    boat = words.split("Bateau")[-1].split("Règles")[0]
+    assert "Possible" in surf and "Bon au mieux" not in surf
+    assert "Possible" in boat and "Bon au mieux" not in boat
+    # The hour under way keeps its slot: with no chosen hour the slot still under way is read.
+    data = beach()
+    now = (NOW // 3600) * 3600
+    surf_now = next(a for a in data["activities"]["activities"] if a["id"] == "surf")
+    surf_now["verdict"], surf_now["best_slot"] = "good", {"start_utc": now - 3600, "end_utc": now + 3 * 3600}
+    assert "Bon au mieux jusqu’à" in text(render(data)["wind"]).split("Surf")[-1].split("Kite")[0]
+    surf_now["best_slot"] = {"start_utc": now - 5 * 3600, "end_utc": now - 3600}
+    assert "Bon au mieux" not in text(render(data)["wind"]).split("Surf")[-1].split("Kite")[0]
+
+
+def test_today_is_the_real_day_when_an_hour_of_tomorrow_is_chosen() -> None:
+    out = render(beach())
+    days = text(out["lateSurf"]).split("Jour par jour")[1]
+    assert days.strip().startswith("Sam") and "Auj." not in days
+    assert "Auj." in text(out["surf"]).split("Jour par jour")[1]
+
+
+def tide_strip(page: str) -> tuple[float, float]:
+    """The width of the SVG of the tide of the day and the right-most x its curve reaches."""
+    svg = re.search(r'<svg viewBox="0 0 ([\d.]+) [\d.]+"[^>]*aria-label="Marée[^"]*">(.*?)</svg>', page, re.S)
+    assert svg, "no tide strip"
+    curve = re.search(r'<path d="([^"]+)" fill="none" stroke="[^"]+" stroke-width="2.4"', svg.group(2))
+    assert curve
+    numbers = [float(n) for n in re.findall(r"-?\d+(?:\.\d+)?", curve.group(1))]
+    return float(svg.group(1)), max(numbers[0::2])
+
+
+def test_the_tide_of_the_day_takes_the_whole_width_and_stays_inside_it() -> None:
+    for width in (300, 480, 720, 1144):
+        svg_w, reach = tide_strip(render(beach(), width=width)["main"])
+        assert reach <= svg_w + 0.05, (width, svg_w, reach)
+        # The card keeps 2 px and its margins (28 px at most): the strip is not a half column.
+        assert svg_w >= width - 60, (width, svg_w)
+
+
+EDITOR = r"""
+const fs = require('fs'), vm = require('vm');
+const context = { console, HTMLElement: class {}, customElements: { get: () => undefined, define: () => {} },
+  CustomEvent: class { constructor(type, init) { this.type = type; this.detail = init.detail; } } };
+context.window = context;
+vm.createContext(context);
+vm.runInContext(fs.readFileSync(process.argv[1], 'utf8'), context, { filename: 'vigie-card.js' });
+process.stdout.write(vm.runInContext(`(() => {
+  const emitted = [];
+  const editor = new VigieCardEditor();
+  editor.dispatchEvent = (e) => emitted.push(e.detail.config);
+  const shown = [];
+  for (const start of ['surf', 'plage', 'sea', 'home']) {
+    editor.setConfig({ name: 'Old', start_page: start, pages: ['home', 'sea', 'map'] });
+    shown.push(editor._config.start_page);
+    editor._fromForm({ name: 'New' });
+  }
+  editor.setConfig({ name: 'Old', start_page: 'surf' });
+  editor._fromForm({ start_page: 'home' });
+  const changed = emitted[emitted.length - 1].start_page;
+  editor._fromForm({ name: 'Again' });
+  return JSON.stringify({ starts: emitted.slice(0, 4).map((c) => c.start_page), shown, changed, after: emitted[emitted.length - 1].start_page });
+})()`, context));
+"""
+
+
+def test_renaming_the_card_in_the_editor_keeps_the_opening_tab_it_was_saved_with() -> None:
+    result = subprocess.run(["node", "-e", EDITOR, str(CARD_FILE)], capture_output=True, text=True, encoding="utf-8", check=False)
+    assert result.returncode == 0, result.stderr
+    out = json.loads(result.stdout)
+    assert out["starts"] == ["surf", "plage", "sea", "home"]
+    assert out["shown"] == ["sea", "sea", "sea", "home"]  # the form still offers the grouped page
+    assert out["changed"] == "home" and out["after"] == "home"  # a page chosen in the form is not undone
