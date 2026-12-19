@@ -223,7 +223,7 @@ def test_the_sheet_of_a_ski_area_has_its_altitudes_the_temperature_and_the_snow_
 SHEET = r"""
   const card = Object.create(VigieCard.prototype);
   const asked = [];
-  Object.assign(card, { _lang: 'fr', _page: 'map', _config: { type: 'custom:vigie-card', entry_id: 'e1', _pages: i.pages, stations: i.stations || [] },
+  Object.assign(card, { _lang: 'fr', _page: 'map', _at: i.at || null, _config: { type: 'custom:vigie-card', entry_id: 'e1', _pages: i.pages, stations: i.stations || [] },
     _mapData: { spots: i.spots }, _places: { list: i.bathing }, _renderSoon() {}, _render() {}, _fetchMountain() { asked.push(stationAsk(this._stationNow())); },
     _hass: { callWS: async (m) => { asked.push(m); return i.answer; } } });
   const t = i.town;
@@ -258,8 +258,10 @@ def test_the_sheet_of_a_beach_finds_its_surf_spot_and_its_bathing_site_and_reads
     assert run(SHEET, {"town": t, "pages": ["map"], "spots": [], "bathing": far, "answer": SEA})["more"]["bathing"] is None
     assert got["asked"] == [{"type": "vigie/card/data_at", "lat": 43.4832, "lon": -1.5586, "entry_id": "e1"}]
     assert got["kept"] == {"extra": True, "failed": False}
-    # a card without the Sea page has no spot for its beaches
+    # a card without the Sea page has no spot for its beaches, nor one that shows a place chosen (it has no Sea page then)
     assert run(SHEET, {"town": t, "pages": ["home", "map"], "spots": spots, "bathing": [], "answer": SEA})["more"]["spot"] is None
+    chosen = run(SHEET, {"town": t, "pages": ["home", "sea", "map"], "at": {"id": "p1", "name": "Ailleurs"}, "spots": spots, "bathing": [], "answer": SEA})
+    assert chosen["more"]["spot"] is None
     # a sea that could not be read: said, and kept for nothing
     failed = run(SHEET, {"town": {**t, "id": "beach-other-0000"}, "pages": ["map"], "spots": [], "bathing": [], "answer": None})
     assert failed["kept"] == {"extra": False, "failed": True}
@@ -278,6 +280,7 @@ def test_a_ski_area_opens_the_mountain_page_on_itself_until_another_page_is_chos
     own = {"name": "Grands Montets", "latitude": 45.95, "longitude": 6.97, "ski_area": t["id"]}
     got = run(SHEET, {"town": t, "pages": ["mountain", "map"], "stations": [st, own], "spots": [], "bathing": [], "answer": MOUNTAIN})
     assert got["mountain"] == {"page": "mountain", "station": 1, "stations": ["Chez moi", t["id"]]}
+    assert got["after"] == {"temp": None, "station": 0}  # and back, the station shown before it
     assert run(SHEET, {"town": t, "pages": ["map"], "spots": [], "bathing": [], "answer": MOUNTAIN})["more"]["mountain"] is False
 
 
@@ -307,3 +310,24 @@ def test_a_sheet_read_late_leaves_the_retry_of_another_alone_and_a_place_is_read
     got = run(SHEETS, {"a": a, "b": b, "answer": SEA})
     assert got["asked"] == [43.48, 43.39]
     assert [k.split("|")[-1] for k in got["armed"]] == [b["id"]]  # B's retry, still armed after A came
+
+
+DISCONNECTED = r"""
+  // A sheet that could not be read, on a card taken off the screen: not read again.
+  const card = Object.create(VigieCard.prototype);
+  let asks = 0;
+  Object.assign(card, { _lang: 'fr', _page: 'map', _config: { type: 'custom:vigie-card', entry_id: 'e1', _pages: ['map'] }, _renderSoon() {}, _render() {},
+    _unsubscribeForecast() {}, _unsubscribeKept() {}, _unsubscribeSaved() {}, _radarStop() {},
+    _hass: { callWS: async () => { asks += 1; throw { code: 'timeout' }; } } });
+  card._mapSel = { kind: 'town', id: i.t.id, town: i.t };
+  await card._fetchPlaceSheet({ ...i.t });
+  const armed = card._placeSheetTimers.size;
+  globalThis.clearInterval = globalThis.clearInterval || (() => {}); // the page's timers, none here (Node's context has none)
+  card.disconnectedCallback();
+  return { asks, armed, left: card._placeSheetTimers.size };
+"""
+
+
+def test_a_card_off_the_screen_reads_no_sheet_again() -> None:
+    t = {"id": "beach-a-0001", "name": "A", "lat": 43.48, "lon": -1.56, "kind": "beach"}
+    assert run(DISCONNECTED, {"t": t}) == {"asks": 1, "armed": 1, "left": 0}  # and the script ends: no timer left behind

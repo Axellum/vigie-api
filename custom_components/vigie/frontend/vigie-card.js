@@ -7751,6 +7751,8 @@ class VigieCard extends HTMLElement {
     if (this._gl) this._glDropTimer = setTimeout(() => this._mapDrop(), 60 * 1000);
     if (this._onVisible) document.removeEventListener('visibilitychange', this._onVisible);
     this._flowEngine?.run(false); this._radarStop(); // nothing drawn nor played for a card that is not on the screen
+    for (const h of this._placeSheetTimers?.values() || []) clearTimeout(h); // nor a sheet read again
+    this._placeSheetTimers?.clear();
   }
 
   // The Place page (France only): the known risks of the place and the rivers and groundwater near it, asked like the card's data.
@@ -8682,7 +8684,7 @@ class VigieCard extends HTMLElement {
     const kept = placeSheetsKept.get(`${this._mapKey()}|${id}`), pages = this._config._pages || [];
     const more = { id, extra: kept?.data || null, extraFailed: !!kept?.failed };
     if (t.kind === 'beach') {
-      more.spot = pages.includes('sea') ? nearestWithin(this._mapData?.spots, t, PLACE_SPOT_KM) : null;
+      more.spot = this._seaShown() ? nearestWithin(this._mapData?.spots, t, PLACE_SPOT_KM) : null;
       more.bathing = nearestWithin((this._places?.list || []).filter((p) => p.type === 'bathing' && QUALITY_TONE[p.quality]), t, PLACE_BATHING_KM);
     } else more.mountain = pages.includes('mountain');
     return more;
@@ -8693,15 +8695,22 @@ class VigieCard extends HTMLElement {
   // station of the Mountain page only while that page is shown (the station shown before it, again).
   _dropTemps() {
     if (this._temp && !BEACH_PAGES.includes(this._page)) { this._temp = null; this._config = { ...this._config, _temp: null }; }
-    if (this._tempStation && this._page !== 'mountain') {
-      this._tempStation = null; this._config = { ...this._config, _tempStation: null }; this._station = this._stationBefore || 0;
+    if (this._stationAway && this._page !== 'mountain') {
+      this._stationAway = false; this._station = this._stationBefore || 0;
+      if (this._tempStation) { this._tempStation = null; this._config = { ...this._config, _tempStation: null }; }
     }
+  }
+  // Whether a button may open the Sea page: the card has it, and shows the place of Home Assistant (a place chosen has none,
+  // `AT_PAGES_OFF`).
+  _seaShown() {
+    return (this._config?._pages || []).includes('sea') && !this._at;
   }
   _mapOpenMountain(id) {
     const t = this._mapSel?.kind === 'town' && this._mapSel.id === id ? this._mapSel.town : null;
     if (!t) return;
     this._touched = Date.now();
-    if (!this._tempStation) this._stationBefore = this._station || 0;
+    if (!this._stationAway) this._stationBefore = this._station || 0;
+    this._stationAway = true;
     const own = stationsOf({ ...this._config, _tempStation: null }).findIndex((s) => s.ski_area === id);
     this._tempStation = own >= 0 ? null : { name: t.name, latitude: t.lat, longitude: t.lon, ski_area: id };
     this._config = { ...this._config, _tempStation: this._tempStation };
@@ -9346,7 +9355,7 @@ class VigieCard extends HTMLElement {
       this._fetchPlaces();
       c.map = this._mapData || null;
       c.places = this._places?.about || null;
-      c.seaWanted = (this._config._pages || []).includes('sea');
+      c.seaWanted = this._seaShown();
       c.mapState = !hasWebgl2() ? 'nogl' : this._glError || (this._glStyleError && !this._glReady) || (this._mapError && !this._mapData) ? 'error' : this._glReady && this._mapData ? null : 'loading';
       const sel = this._mapSel, spot = sel?.kind === 'spot' ? this._mapSpot(sel.id) : null;
       const place = sel?.kind === 'place' ? (this._places?.list || []).find((p) => p.id === sel.id) : null;
