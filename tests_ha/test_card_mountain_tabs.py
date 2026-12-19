@@ -202,3 +202,28 @@ def test_every_tab_ends_with_the_credit_of_the_sources_it_draws_and_of_them_only
                           "Météo-France (AROME, ARPEGE, BRA), Open-Meteo, OpenStreetMap, Copernicus")):
         found = CREDIT.search(render(answer, stations=[{"latitude": 45.92, "longitude": 6.87}] if "area" in answer else None)["page"])
         assert found and text(found.group(1)) == f"Données : {line} · relayées par Vigie"
+
+
+def test_every_range_of_the_card_moves_its_hour_and_never_the_page() -> None:
+    """A drag on a range (the ribbon of the Sea, of the Mountain) and the arrows of the keyboard on it move its hour: the card's
+    swipe and its keys that change the page leave them alone (the Mountain's range was left out of both: a drag to the right and
+    the left arrow went to the Map page, the right arrow did nothing; review of 2026-12-19). Its gestures in a browser are in
+    ``tools/card_in_home_assistant.py``."""
+    card = CARD_FILE.read_text(encoding="utf-8")
+    ranges = set(re.findall(r'type="range"[^>]*?\b(data-[a-z]+-range)\b', card))
+    assert ranges == {"data-marine-range", "data-mtn-range"}
+    swipe = re.search(r"this\._swipe = ev\.target\.closest\('([^']+)'\)", card)
+    keys = re.search(r"if \(ev\.target\.closest\?\.\('([^']+)'\)\) \{ ev\.stopPropagation\(\); return; \}", card)
+    assert swipe and keys
+    for attribute in ranges:
+        assert f"[{attribute}]" in swipe.group(1).split(",") and f"[{attribute}]" in keys.group(1).split(","), attribute
+
+
+def test_a_gap_between_two_hours_ends_the_ribbon_there() -> None:
+    """The ribbon places its hours by their time, the range and the table by their rank: the hours after a gap are left out."""
+    answer = station()
+    gone = HOUR + 10 * 3600
+    answer["top"] = {**answer["top"], "hourly": [h for h in answer["top"]["hourly"] if h["time_utc"] != gone]}
+    out = render(answer)
+    assert out["rows"] == 10 and render(station())["rows"] == 72
+    assert 'max="9"' in out["page"]  # the range ends with the ribbon

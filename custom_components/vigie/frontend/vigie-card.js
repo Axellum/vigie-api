@@ -475,7 +475,7 @@ const TEXT = {
     mtn_heights_of: 'Altitudes of the lifts of the {n} area',
     mtn_credit_snow: 'snowpack',
     mtn_tab_domain: 'Area', mtn_tab_aval: 'Avalanche', mtn_tab_alt: 'Altitude',
-    mtn_ribbon_t: '72&nbsp;h ribbon · freezing level and wind at the top', mtn_ribbon_legend: 'freezing level · wind · gusts · precipitation',
+    mtn_ribbon_t: '72&nbsp;h · freezing level and top wind', mtn_ribbon_legend: 'freezing level · wind · gusts · precipitation',
     mtn_ribbon_k: 'Freezing level, wind and precipitation at the top · 72 h', mtn_ribbon_iso: 'Freezing level (m)', mtn_ribbon_wind: 'Wind, gusts (km/h) · precipitation',
     mtn_line_top: 'Top {m}', mtn_line_base: 'Base {m}', mtn_row_sky: 'Sky {a}', mtn_row_wind: 'Wind/gust',
     mtn_sum_snow: 'Snow on the ground: {p}', mtn_sum_snow_k: 'Snow on the ground',
@@ -4847,7 +4847,11 @@ const MOUNTAIN_TABS = [['domain', 'mtn_tab_domain'], ['avalanche', 'mtn_tab_aval
 // The hours of the top, from the hour under way, each with the hour of the base at the same time (joined by UTC, never by position).
 function mountainRows(c, M) {
   const byTs = new Map(hoursFrom(c, M.base).map((h) => [h.time_utc, h]));
-  return hoursFrom(c, M.top).slice(0, MOUNTAIN_HOURS).map((h) => ({ t: h.time_utc, top: h, base: byTs.get(h.time_utc) || null }));
+  const top = hoursFrom(c, M.top).slice(0, MOUNTAIN_HOURS);
+  // The ribbon places its hours by their time, the range and the table by their rank: they agree while the hours follow each
+  // other, so a gap between two (none served today: 72 hours one after the other, read on 2026-12-19) ends the ribbon there.
+  const gap = top.findIndex((h, k) => k > 0 && h.time_utc - top[k - 1].time_utc !== 3600);
+  return (gap > 0 ? top.slice(0, gap) : top).map((h) => ({ t: h.time_utc, top: h, base: byTs.get(h.time_utc) || null }));
 }
 const mountainTime = (c, row) => `${c.dayName(c.dayKey(row.t))} ${c.hourOnly(row.t)}`;
 
@@ -6622,6 +6626,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .mc-hours button[aria-pressed=true]{color:var(--vc-sur);background:var(--vc-texte);font-weight:700}
 .mc-hours .mc-sky{display:grid;place-items:center}
 .mtn{container-type:inline-size}.mtn-tabs{margin-left:auto}
+.mtn .st b{min-width:0;overflow:hidden;text-overflow:ellipsis} /* a title cut rather than wider than a card narrower than 300 px */
 .mtsum{gap:12px}.mtsum .mtt{flex:1 1 auto;gap:2px}.mtsum .v{white-space:normal;overflow:visible;line-height:1.2}
 .mtsum .d{-webkit-line-clamp:3}.mtsum .sq{align-self:flex-start}
 .mtn-hours i{font-style:normal;font-weight:700}
@@ -9363,7 +9368,9 @@ class VigieCard extends HTMLElement {
     this._mtnTime = index ? v.rows[index].t : null;
     const { ribbon, table, time } = v.view(index), input = el.querySelector('[data-mtn-range]');
     if (input) { input.value = index; input.setAttribute('aria-valuetext', time); }
+    const step = this.shadowRoot.activeElement?.closest?.('[data-mtn-step]')?.dataset.mtnStep; // the pill is drawn again: its arrow
     el.querySelector('.mc-rv').innerHTML = ribbon;
+    if (step !== undefined) { const arrow = el.querySelector(`[data-mtn-step="${step}"]`); (arrow && !arrow.disabled ? arrow : input)?.focus({ preventScroll: true }); }
     const focus = this.shadowRoot.activeElement?.closest?.('.mtn-hours button');
     el.querySelector('.mtn-body').innerHTML = table;
     if (focus) el.querySelector('.mtn-hours [aria-pressed=true]')?.focus({ preventScroll: true });
@@ -9524,7 +9531,7 @@ class VigieCard extends HTMLElement {
       root.addEventListener('pointerdown', (ev) => {
         this._touched = Date.now();
         const strip = ev.target.closest('.defil');
-        this._swipe = ev.target.closest('.carte-zone,[data-marine-range]') || strip ? null : { x: ev.clientX, y: ev.clientY };
+        this._swipe = ev.target.closest('.carte-zone,[data-marine-range],[data-mtn-range]') || strip ? null : { x: ev.clientX, y: ev.clientY };
         if (strip && ev.pointerType === 'mouse' && ev.button === 0) {
           this._drag = { key: strip.dataset.defil, x: ev.clientX, left: strip.scrollLeft, id: ev.pointerId };
           strip.setPointerCapture?.(ev.pointerId);
@@ -9567,7 +9574,7 @@ class VigieCard extends HTMLElement {
         if (next && next !== this._page) this._go(next);
       });
       root.addEventListener('keydown', (ev) => {
-        if (ev.target.closest?.('[data-marine-range]')) { ev.stopPropagation(); return; }
+        if (ev.target.closest?.('[data-marine-range],[data-mtn-range]')) { ev.stopPropagation(); return; }
         // A key typed in the name is the name's: not a change of page, nor a shortcut of Home Assistant.
         if (ev.target.closest?.('[data-name-input]')) {
           ev.stopPropagation();
