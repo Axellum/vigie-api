@@ -60,7 +60,9 @@ SUMMARY_FRESH_S = 300  # the summary's own max-age (the API's docs/towns-weather
 SUMMARY_RETRY_S = 60  # a summary that could not be read, asked again after a minute (what was read stays served meanwhile)
 SUMMARY_MAX_AGE_S = 7200  # a row read longer ago is not drawn (vigie-web `TOWNS_NOW_MAX_AGE_S`): its cell is read as before
 PLACE_KINDS = ("beach", "ski_area")  # the places of the summary that are not towns (its `kind`, ADR 0095 of the API)
-PLACES_PER_ASK = 1000  # a box of a Map page in a region of beaches (about 300 in view at zoom 9 in Brittany) fits, the 3,875 do not
+# A box of a Map page in a region of beaches mostly fits (about 300 in view at zoom 9 in Brittany), the 3,875 do not, nor the 1,157
+# of Brittany alone (a large screen at zoom 9): past it, that many spread over the box (``spread_places``).
+PLACES_PER_ASK = 1000
 # What the card gets of each place: its identifier in its catalogue, its name, where it stands and its kind. Its weather is the one
 # of its cell, asked as a town's (``vigie/card/towns``).
 PLACE_FIELDS = ("id", "name", "lat", "lon", "kind")
@@ -227,6 +229,31 @@ def summary_places(body: Any) -> list[list[Any]] | None:
     return places
 
 
+def spread_places(found: list[list[Any]], box: tuple[float, float, float, float], limit: int) -> list[list[Any]]:
+    """``limit`` of these places of a box (``PLACE_FIELDS``) spread over it, in their order: the box cut in about ``limit``
+    squares, the first place of each square, then the second, and so on. The API lists them by kind then by identifier, so its
+    first ``limit`` left a whole side of a region out (the end of the alphabet: half of Brittany)."""
+    if len(found) <= limit:
+        return found
+    west, south, east, north = box
+    width = east - west if west <= east else east - west + 360  # a box across the antimeridian has its west east of its east
+    side = math.sqrt(max(width * (north - south), 1e-12) / limit)
+    squares: dict[tuple[int, int], list[int]] = {}
+    for i, place in enumerate(found):
+        squares.setdefault((int((place[2] - south) // side), int(((place[3] - west) % 360) // side)), []).append(i)
+    rows = [squares[key] for key in sorted(squares)]
+    chosen: list[int] = []
+    depth = 0
+    while len(chosen) < limit:
+        layer = [row[depth] for row in rows if depth < len(row)]
+        need = limit - len(chosen)
+        if len(layer) > need:  # the last one, taken evenly over the squares rather than from the first ones (the south-west)
+            layer = [layer[(2 * j + 1) * len(layer) // (2 * need)] for j in range(need)]
+        chosen.extend(layer)
+        depth += 1
+    return [found[i] for i in sorted(chosen)]
+
+
 def _in_box(lat: float, lon: float, box: tuple[float, float, float, float]) -> bool:
     """Whether a position is in a box ``west, south, east, north`` (one across the antimeridian has its west east of its east)."""
     west, south, east, north = box
@@ -362,15 +389,15 @@ class TownsReader:
     async def places(self, box: tuple[float, float, float, float], kinds: tuple[str, ...] = PLACE_KINDS, limit: int = PLACES_PER_ASK) -> dict[str, Any]:
         """The beaches and the ski areas of the summary in a box ``west, south, east, north`` of the Map page, of these kinds, in the
         order of the answer (the API lists the ski areas, then the beaches), ``limit`` at most (``count``: how many the box holds;
-        more than ``limit``, the first of that order). They come with the summary, asked as for the moment "now" (waited for the
+        more than ``limit``, that many spread over the box, ``spread_places``). They come with the summary, asked as for the moment "now" (waited for the
         first time, read again behind after its time): no request of their own, and never behind the /v1/points of a screen.
         ``retry_s``: when none is held because the summary could not be read yet, when to ask again; ``None`` otherwise."""
-        await self._ask_summary()
+        await self._ask_summary(until_held=True)
         found = [place for place in self._places if place[4] in kinds and _in_box(place[2], place[3], box)]
         retry = None
         if not self._places and self._summary_failed:
             retry = max(1, round(self._summary_due_in(self._clock())))
-        return {"fields": list(PLACE_FIELDS), "places": found[:limit], "count": len(found), "retry_s": retry}
+        return {"fields": list(PLACE_FIELDS), "places": spread_places(found, box, limit), "count": len(found), "retry_s": retry}
 
     def _summary_due_in(self, now: float) -> float:
         """Seconds before the summary is to be asked again (0 or less: now)."""
@@ -379,16 +406,21 @@ class TownsReader:
         gap = SUMMARY_RETRY_S if self._summary_failed else SUMMARY_FRESH_S
         return max(self._summary_asked + gap, self._summary_not_before) - now
 
-    async def _ask_summary(self) -> None:
-        """The summary, asked when the one held is older than its time: waited for the first time (nothing to draw "now" without
-        it), read again behind afterwards, what is held being served meanwhile."""
+    async def _ask_summary(self, *, until_held: bool = False) -> None:
+        """The summary, asked when the one held is older than its time: waited for the first time (nothing to draw "now"
+        without it), read again behind afterwards, what is held being served meanwhile. ``until_held`` (the places of a box):
+        waited for while no place is held, after a first one that could not be read too (else the card would get none a second
+        time though the API answers again). The towns of a screen, which are read through /v1/points without it, never wait
+        behind such a read once one has failed: they hold ``_lock``, the other screens behind them."""
+        if not until_held and self._summary_failed and self._summary_lock.locked():
+            return
         async with self._summary_lock:
             now = self._clock()
             if self._summary_due_in(now) > 0:
                 return
-            first = self._summary_asked is None
+            wait = self._summary_asked is None or (until_held and not self._places)
             self._summary_asked = now
-            if first or self._spawn is None:
+            if wait or self._spawn is None:
                 await self._read_summary(now)
             elif self._summary_again is None or self._summary_again.done():
                 self._summary_again = self._spawn(self._read_summary(now))
