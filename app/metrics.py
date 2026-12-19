@@ -195,14 +195,18 @@ PROVIDER_CACHE_MISSES_TOTAL = Counter(
 )
 
 # What a source that says whether its data is there (``reports_availability`` on its collector) answered: bounded, and about no place.
+# One outcome per collection, the answer kept in the cache, not one per HTTP request: VigiEau asks a point once more with a commune when
+# the first answer has no zone and no date, and only the answer kept is counted (two requests, one outcome); an answer refused (400 or
+# 409 for a commune) or a request that fails gives none.
 AVAILABILITY_STATUSES = ("available", "confirmed_none", "unavailable")
 
 PROVIDER_AVAILABILITY_OUTCOMES_TOTAL = Counter(
     "vigie_api_provider_availability_outcomes_total",
-    "Answers read from a provider that says whether its data is there, by what it said: available (it has the data and some applies), "
-    "confirmed_none (it checked and nothing applies), unavailable (it cannot say). Counted once per answer read from the provider, not per "
-    "request of a visitor; no place in any label. A provider that answers 200 and unavailable for most of its reads looks healthy in "
-    "vigie_api_provider_circuit_state while giving nothing.",
+    "What a provider that says whether its data is there said, by status: available (it has the data and some applies), "
+    "confirmed_none (it checked and nothing applies), unavailable (it cannot say). One outcome per collection, the answer kept in the "
+    "cache, not per HTTP request (a point asked again with a commune counts once, for the answer kept) nor per request of a visitor; an "
+    "answer refused or a failed request gives none (see vigie_api_provider_errors_total). No place in any label. A provider that answers "
+    "200 and unavailable for most of its reads looks healthy in vigie_api_provider_circuit_state while giving nothing.",
     labelnames=("provider", "status"),
     registry=REGISTRY,
 )
@@ -561,7 +565,7 @@ def record_provider_cache_miss(provider_id: str, reason: str) -> None:
 
 
 def record_provider_availability_outcome(provider_id: str, status: str) -> None:
-    """Record what a provider said about its data in one answer (one of ``AVAILABILITY_STATUSES``)."""
+    """Record what a provider said about its data in the answer one collection keeps (one of ``AVAILABILITY_STATUSES``)."""
     if status in AVAILABILITY_STATUSES:
         PROVIDER_AVAILABILITY_OUTCOMES_TOTAL.labels(provider=provider_id, status=status).inc()
 
