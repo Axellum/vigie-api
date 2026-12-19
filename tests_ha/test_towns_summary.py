@@ -147,14 +147,14 @@ def with_places() -> dict[str, Any]:
 
 
 PLACES = [
-    ["ski-abries-ebfb", "Abriès", 44.8013, 6.9511, "ski_area", 44.8, 6.95],
-    ["beach-corsaires", "Plage des Corsaires", 43.4881, -1.5615, "beach", *BIARRITZ],
-    ["beach-aber-ar-biliou-73d0", "Aber ar Biliou", 48.6835, -3.9247, "beach", 48.7, -3.9],
+    ["ski-abries-ebfb", "Abriès", 44.8013, 6.9511, "ski_area"],
+    ["beach-corsaires", "Plage des Corsaires", 43.4881, -1.5615, "beach"],
+    ["beach-aber-ar-biliou-73d0", "Aber ar Biliou", 48.6835, -3.9247, "beach"],
 ]
 BRITTANY, FRANCE = (-5.2, 47.2, -1.0, 48.9), (-5.5, 41.0, 10.0, 51.5)
 
 
-def test_the_beaches_and_ski_areas_of_the_summary_are_its_places_with_their_identifier_and_their_node() -> None:
+def test_the_beaches_and_ski_areas_of_the_summary_are_its_places_with_their_identifier() -> None:
     # Drawn as towns on the Map page (the owner, 2026-12-19): the summary has them, the card gets them from it.
     body = with_places()
     assert summary_places(body) == PLACES
@@ -169,7 +169,7 @@ async def test_the_places_of_a_box_come_with_the_summary_without_a_request_of_th
     towns, client, clock, _ = reader
     client.summary = with_places()
     got = await towns.places(BRITTANY)
-    assert got == {"fields": ["id", "name", "lat", "lon", "kind", "cell_lat", "cell_lon"], "places": [PLACES[2]], "count": 1}
+    assert got == {"fields": ["id", "name", "lat", "lon", "kind"], "places": [PLACES[2]], "count": 1}
     assert (await towns.places(FRANCE, ("ski_area",)))["places"] == [PLACES[0]]
     some = await towns.places(FRANCE, limit=2)
     assert some["places"] == PLACES[:2] and some["count"] == 3

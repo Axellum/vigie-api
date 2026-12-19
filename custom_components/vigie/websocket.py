@@ -33,8 +33,8 @@ card's demand, and kept for 30 minutes.
   the row of its cell in the API's summary of the towns (``GET /v1/towns/weather``), and a cell it holds is not read for "now".
 - ``vigie/card/town_places``: the beaches and the ski areas of France in a box of the Map page (``bbox``: west, south, east,
   north; ``kinds``: ``beach``, ``ski_area`` or both; ``limit``), as the API's summary of the towns lists them (ADR 0095 of the API),
-  read with it (``towns.py``): their identifier in ``GET /v1/beaches`` or ``GET /v1/ski/areas``, their name, where they stand, their
-  kind and the node of the weather grid to ask their weather at (``vigie/card/towns``).
+  read with it (``towns.py``): their identifier in ``GET /v1/beaches`` or ``GET /v1/ski/areas``, their name, where they stand and
+  their kind; their weather is the one of their cell, asked as a town's (``vigie/card/towns``).
 - ``vigie/card/saved_places``: the places kept from the Map page for an entry (``saved_places.py``, ADR 0081), ``[]`` until one
   is kept; ``vigie/card/saved_places/set`` keeps a new list (``places``, at most ``MAX_SAVED_PLACES``), and
   ``vigie/card/saved_places/subscribe`` sends the list at once, then each time it changes, so every open card follows.

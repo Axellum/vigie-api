@@ -61,9 +61,9 @@ SUMMARY_RETRY_S = 60  # a summary that could not be read, asked again after a mi
 SUMMARY_MAX_AGE_S = 7200  # a row read longer ago is not drawn (vigie-web `TOWNS_NOW_MAX_AGE_S`): its cell is read as before
 PLACE_KINDS = ("beach", "ski_area")  # the places of the summary that are not towns (its `kind`, ADR 0095 of the API)
 PLACES_PER_ASK = 1000  # a box of a Map page in a region of beaches (about 300 in view at zoom 9 in Brittany) fits, the 3,875 do not
-# What the card gets of each place: its identifier in its catalogue, its name, where it stands, its kind, and the node of the weather
-# grid it is read at, the one to ask its weather at (``vigie/card/towns``).
-PLACE_FIELDS = ("id", "name", "lat", "lon", "kind", "cell_lat", "cell_lon")
+# What the card gets of each place: its identifier in its catalogue, its name, where it stands and its kind. Its weather is the one
+# of its cell, asked as a town's (``vigie/card/towns``).
+PLACE_FIELDS = ("id", "name", "lat", "lon", "kind")
 
 CURRENT_FIELDS = ("temp_c", "feels_like_c", "humidity_pct", "wind_kmh", "gust_kmh", "wind_deg", "weather_code")
 HOUR_FIELDS = (
@@ -197,8 +197,7 @@ def summary_places(body: Any) -> list[list[Any]] | None:
     """The beaches and the ski areas of an answer of ``GET /v1/towns/weather`` (``kind`` and ``place_id``, ADR 0095 of the API), in
     the order of the answer, each as ``PLACE_FIELDS`` names it. Read by the NAME of their fields, as the rows; where a place stands
     does not change with the weather, so an answer whose weather cannot be drawn (``stale``, say) still gives them. ``None`` for an
-    answer without these columns (an API before them) or unreadable; a row without its identifier, its name or a position is left out.
-    Its node is the one the API published (``grid_lat``, ``grid_lon``), else the one ``cell_of`` works out."""
+    answer without these columns (an API before them) or unreadable; a row without its identifier, its name or a position is left out."""
     if not isinstance(body, dict) or not isinstance(body.get("fields"), list) or not isinstance(body.get("towns"), list):
         return None
     index: dict[str, int] = {}
@@ -221,9 +220,7 @@ def summary_places(body: Any) -> list[list[Any]] | None:
             continue
         if not (_number(lat) and _number(lon) and -90 <= lat <= 90 and -180 <= lon <= 180):
             continue
-        glat, glon = at("grid_lat"), at("grid_lon")
-        cell = (round(glat, 4) + 0.0, round(glon, 4) + 0.0) if _number(glat) and _number(glon) else cell_of(lat, lon)
-        places.append([ident, name, lat, lon, kind, *cell])
+        places.append([ident, name, lat, lon, kind])
     return places
 
 
