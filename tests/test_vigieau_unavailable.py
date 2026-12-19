@@ -202,13 +202,16 @@ def _failing_second_answer(kind: str) -> Callable[[httpx.Request], httpx.Respons
             return httpx.Response(200, content=b"<html>maintenance</html>")
         if kind == "timeout":
             raise httpx.ReadTimeout("the second request is late", request=request)
+        if kind == "usages-not-a-list":
+            # JSON that reads, with a zone whose usages are not a list: it used to raise a TypeError, which dropped the first answer.
+            return httpx.Response(200, json={"zones": [{"id": 1, "nom": "Example", "type": "SUP", "usages": 1}]})
         raise AssertionError(kind)
 
     return answer
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("kind", ["409", "400", "503", "not-json", "timeout"])
+@pytest.mark.parametrize("kind", ["409", "400", "503", "not-json", "timeout", "usages-not-a-list"])
 async def test_a_second_request_that_fails_keeps_the_first_answer_and_does_not_trip_the_breaker(kind: str) -> None:
     """The first answer is a valid HTTP 200: a hiccup of the second request must not drop the block, nor count against the provider."""
     provider = Provider(answer=_failing_second_answer(kind))
@@ -381,3 +384,21 @@ async def test_a_409_or_a_400_is_not_an_availability_outcome() -> None:
     invalid = VigiEauCollector(http_client=Provider(answer=lambda r: httpx.Response(400, json={"message": "Unknown commune"})).client())
     await invalid.fetch_commune("00000")
     assert {status: _outcome(status) for status in before} == before
+
+
+@pytest.mark.parametrize("usages", [1, "none", {"nom": "Arrosage"}, True])
+def test_usages_given_but_not_a_list_are_a_malformed_answer(usages: Any) -> None:
+    """A ``ValueError``, which the request with the commune turns into "keep the first answer"; a ``TypeError`` was not."""
+    zone = {"id": 1, "nom": "Example", "type": "SUP", "usages": usages}
+    with pytest.raises(ValueError):
+        parse_zones_v2_payload({"zones": [zone]})
+
+
+@pytest.mark.parametrize("usages", [None, []])
+def test_usages_left_out_null_or_empty_are_no_usage(usages: Any) -> None:
+    zone: dict[str, Any] = {"id": 1, "nom": "Example", "type": "SUP"}
+    if usages is not None:
+        zone["usages"] = usages
+    for raw in (zone, {**zone, "usages": None}):
+        parsed = parse_zones_v2_payload({"zones": [raw]})
+        assert len(parsed.zones) == 1 and parsed.zones[0].usages == []
