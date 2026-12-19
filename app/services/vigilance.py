@@ -187,6 +187,7 @@ class SourceData:
     source_id: Optional[str] = None  # for a service of the WMO registry (``swic``): its id there
     credit: Optional[str] = None  # the credit of this very source, when it is not the one of its kind (a registry service has its own)
     seen: Optional[list[Vigilance]] = None  # everything the source listed, in force or not (the archive keeps it all)
+    restored: bool = False  # the answer is the copy kept before a restart, read back because the source failed (ADR 0099)
 
     @property
     def key(self) -> str:
@@ -605,6 +606,7 @@ class VigilanceService:
             ),
             note=note,
             seen=list(vigilances),
+            restored=bool(getattr(fetched, "restored", False)),
         )
 
     async def _dwd(self) -> SourceData:
@@ -782,6 +784,10 @@ class VigilanceService:
 
     @staticmethod
     def _age(collector: Any, key: str) -> Optional[int]:
+        """The age of the answer held for ``key``, or of the copy read back after a restart (ADR 0099)."""
+        cached_age_s = getattr(collector, "cached_age_s", None)
+        if cached_age_s is not None:
+            return cached_age_s(key)
         entry = collector._cache.get(key)
         return None if entry is None else max(0, int(clock.monotonic() - entry.stored_at))
 
@@ -814,27 +820,11 @@ class VigilanceService:
         national = self._national(country)
         if national is not None:
             data = await getattr(self, f"_{national}")()
-            sources = [data]
-            if data.coverage.status == "unavailable" and country in COUNTRY_FEEDS:
-                fallback = await self._meteoalarm(country)
-                fallback.fallback = True
-                fallback.note = (
-                    "Used because the national service gave no answer; its copies of the warnings may not be matched to a point."
-                )
-                sources.append(fallback)
-            return sources
+            return await self._with_meteoalarm_fallback(data, country) if country in COUNTRY_FEEDS else [data]
         if self._overseas(country):
             return [await self._meteofrance_overseas(country)]
         if country == FRANCE and self.meteofrance is not None:
-            data = await self._meteofrance()
-            sources = [data]
-            if data.coverage.status == "unavailable":
-                fallback = await self._meteoalarm(country)
-                fallback.fallback = True
-                fallback.note = (
-                    "Used because the national service gave no answer; its copies of the warnings may not be matched to a point."
-                )
-                sources.append(fallback)
+            sources = await self._with_meteoalarm_fallback(await self._meteofrance(), country)
             if self.vigicrues is not None:
                 sources.append(await self._vigicrues())
             return sources
@@ -846,6 +836,29 @@ class VigilanceService:
         if services:
             sources.extend(await asyncio.gather(*(self._swic(service) for service in services)))
         return sources
+
+    async def _with_meteoalarm_fallback(self, data: SourceData, country: str) -> list[SourceData]:
+        """The national source of ``country``, and MeteoAlarm when the national source gave no answer.
+
+        A copy of the national source kept before a restart and read back (ADR 0099) gives way to MeteoAlarm when MeteoAlarm answers,
+        as the national source did without a copy; it stays when MeteoAlarm cannot answer either.
+        """
+        if data.coverage.status != "unavailable" and not data.restored:
+            return [data]
+        fallback = await self._meteoalarm(country)
+        fallback.fallback = True
+        fallback.note = "Used because the national service gave no answer; its copies of the warnings may not be matched to a point."
+        if not data.restored:
+            return [data, fallback]
+        if fallback.coverage.status == "ok":
+            gave_way = VigilanceCoverage(
+                source=data.source,
+                country=data.country,
+                status="unavailable",
+                note="The provider gave no answer; its last answer, kept from before a restart, gives way to MeteoAlarm, which answered.",
+            )
+            return [SourceData(data.source, data.country, [], gave_way), fallback]
+        return [data]
 
     async def _sources(self, countries: list[str], archive: bool = True) -> list[SourceData]:
         """The sources of these countries; ``archive=False`` when the caller archives them itself, once their words are read."""

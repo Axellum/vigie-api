@@ -40,6 +40,9 @@ for _name in (
     os.environ.pop(_name, None)
 # The application of the tests does not read NASA FIRMS (it is on by default, 20 MB an hour): the tests of the fires build their own collector.
 os.environ["VIGIE_ENABLE_FIRMS"] = "0"
+# The tests share one database: an answer kept for a restart by one test would be served to another (ADR 0099). The tests of the
+# kept answers turn it on for their own service.
+os.environ["VIGIE_KEPT_ANSWERS"] = "0"
 
 from app import clock as app_clock  # noqa: E402
 from app.attribution import AIR_QUALITY, FLOOD, SPACE_WEATHER, credit_text  # noqa: E402
@@ -87,6 +90,30 @@ def _no_network(monkeypatch: pytest.MonkeyPatch) -> None:
         raise httpx.ConnectError("network access is disabled in tests", request=request)
 
     monkeypatch.setattr(httpx.AsyncClient, "send", _guard)
+
+
+@pytest.fixture(autouse=True)
+def _answers_kept_whole(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """Every answer a source of ``KEPT_MAX_AGE_S`` reads in a test is also written and read back as it would be for a restart
+    (ADR 0099): the copy must be the same answer, its private attributes and what the collector holds apart included. So each test
+    of one of these sources checks that its answers can be kept, with the answers it records."""
+    from app.collectors.base import BaseCollector
+    from app.collectors.kept import KEPT_MAX_AGE_S
+    from tests.helpers import kept_round_trip_problem
+
+    problems: list[str] = []
+    record_success = BaseCollector._record_success
+
+    def checked(self: Any, elapsed_ms: float, cache_key: str, data: Any, ttl_seconds: Any = None, validators: Any = None) -> None:
+        record_success(self, elapsed_ms, cache_key, data, ttl_seconds, validators)
+        if self.provider_id in KEPT_MAX_AGE_S:
+            problem = kept_round_trip_problem(self, data)
+            if problem is not None:
+                problems.append(f"{self.provider_id} ({cache_key}): {problem}")
+
+    monkeypatch.setattr(BaseCollector, "_record_success", checked)
+    yield
+    assert not problems, "an answer cannot be kept for a restart: " + "; ".join(problems[:3])
 
 
 @pytest.fixture(autouse=True)

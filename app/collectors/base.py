@@ -18,6 +18,8 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import contextvars
+import hashlib
+import logging
 import math
 import os
 from abc import ABC, abstractmethod
@@ -26,7 +28,7 @@ from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
-from typing import Any, Generic, Optional, TypeVar
+from typing import Any, ClassVar, Generic, Optional, TypeVar, get_args, get_origin
 
 import httpx
 
@@ -38,9 +40,11 @@ from app.collectors.budget import (
     UsageWindow,
     budget_fraction_from_env,
 )
+from app.collectors.kept import TOUCH_EVERY_S, KeptAnswers, KeptCodec, KeptCopy, names_a_position
 from app.models.schemas import SELF_HOSTED_FALLBACK_REASONS, CircuitState, ProviderHealth, SelfHostedUse
 
 T = TypeVar("T")
+log = logging.getLogger(__name__)
 
 
 def build_user_agent() -> str:
@@ -205,11 +209,15 @@ class Fetched(Generic[T]):
     failed or its call budget is used up. The callers whose response can say so mark it.
 
     ``kept``: the stale value stands in for a self-hosted Open-Meteo instance that did not answer in time (or is left aside),
-    instead of a request to the public API (``UseKeptAnswer``, ADR 0039 amended on 2026-11-30). Always ``stale`` too."""
+    instead of a request to the public API (``UseKeptAnswer``, ADR 0039 amended on 2026-11-30). Always ``stale`` too.
+
+    ``restored``: the stale value is the copy kept in the database before a restart (ADR 0099), read back because the provider failed
+    with nothing in memory. Always ``stale`` too."""
 
     value: T
     stale: bool = False
     kept: bool = False
+    restored: bool = False
 
 
 class UseKeptAnswer(Exception):
@@ -227,8 +235,27 @@ class UseKeptAnswer(Exception):
         self.entry = entry
 
 
+def kept_value_type(cls: type) -> Any:
+    """The type of the values a collector class holds (the ``T`` of ``BaseCollector[T]`` it or a parent names), or ``None``."""
+    for klass in cls.__mro__:
+        for base in getattr(klass, "__orig_bases__", ()):
+            origin = get_origin(base)
+            if isinstance(origin, type) and issubclass(origin, BaseCollector):
+                args = get_args(base)
+                if args and not isinstance(args[0], TypeVar):
+                    return args[0]
+    return None
+
+
 class BaseCollector(ABC, Generic[T]):
     """Resilient base for all asynchronous HTTP collectors."""
+
+    # For a restart (ADR 0099), a collector whose values pydantic cannot write as they are (an index built on them) names the type
+    # it writes instead (``kept_type``) and converts both ways (``_to_kept``, ``_from_kept``); ``None``: the values as they are.
+    kept_type: ClassVar[Any] = None
+    # What the collector holds outside its cache and must keep with its answer for a restart: the type of ``_kept_state()``, given
+    # back by ``_restore_kept_state`` with a copy read back. ``None``: the answer is all there is.
+    kept_state_type: ClassVar[Any] = None
 
     def __init__(
         self,
@@ -277,6 +304,14 @@ class BaseCollector(ABC, Generic[T]):
         self._held_until: dict[str, float] = {}
         # The upstream request being sent for each cache key (see ``_coalesced_upstream``)
         self._inflight: dict[str, asyncio.Task[T]] = {}
+        # The last answers written to the database for a restart, and read back (ADR 0099, ``keep_answers``): off unless the
+        # aggregator turns it on for the source. A copy read back is held here, never in ``_cache``: ``get_health`` does not see it.
+        self.kept: Optional[KeptAnswers] = None
+        self.kept_max_age_s: int = 0
+        self._kept_codec: Optional[KeptCodec] = None
+        self._kept_read: dict[str, KeptCopy] = {}
+        self._kept_absent: set[str] = set()  # keys with no copy that can be served (none, unreadable): not read again
+        self._kept_written: dict[str, tuple[bytes, int]] = {}  # per key: the digest of the copy written, and its ``read_utc``
 
         # Secrets that must never appear in a message, a log line or ``last_error`` (a provider that wants its key in
         # the URL puts it here: the exceptions of ``httpx`` carry the URL). See ``redact``.
@@ -395,9 +430,122 @@ class BaseCollector(ABC, Generic[T]):
         return entry.value if entry is not None else None
 
     def cached_age_s(self, cache_key: str = "global") -> Optional[int]:
-        """Seconds since the provider gave the value held for ``cache_key`` (its last refresh); ``None`` when none is held."""
+        """Seconds since the provider gave the value held for ``cache_key`` (its last refresh), or that of the copy read back after a
+        restart (from the wall-clock time of its read); ``None`` when none is held."""
         entry = self._cache.get(cache_key)
-        return None if entry is None else max(0, int(clock.monotonic() - entry.stored_at))
+        if entry is not None:
+            return max(0, int(clock.monotonic() - entry.stored_at))
+        copy = self._kept_read.get(cache_key)
+        return None if copy is None else max(0, int(clock.wall() - copy.read_utc))
+
+    # ------------------------------------------------------------------------------------------- answers kept for a restart
+
+    def keep_answers(self, store: KeptAnswers, max_age_s: int) -> None:
+        """Write the last answer of each key to ``store`` after a fresh read, and serve it stale, up to ``max_age_s`` old, when the
+        provider fails with nothing in memory for the key (after a restart). See ``app/collectors/kept.py`` (ADR 0099)."""
+        value_type = self.kept_type if self.kept_type is not None else kept_value_type(type(self))
+        if value_type is None:
+            raise TypeError(f"{type(self).__name__} names no value type: its answers cannot be kept")
+        self._kept_codec = KeptCodec.of(value_type, self.kept_state_type)
+        self.kept = store
+        self.kept_max_age_s = max_age_s
+
+    def _to_kept(self, value: T) -> Any:
+        """The value as it is written for a restart (of type ``kept_type`` when the collector names one)."""
+        return value
+
+    def _from_kept(self, kept: Any) -> T:
+        """The value ``_to_kept`` wrote, as the collector holds it."""
+        return kept  # type: ignore[no-any-return]
+
+    def _kept_state(self) -> Any:
+        """What the collector holds outside its cache, written with its answer (``kept_state_type``)."""
+        return None
+
+    def _restore_kept_state(self, state: Any) -> None:
+        """Take back what ``_kept_state`` gave, with a copy read back (nothing was read since the start for this key)."""
+
+    async def _keep(self, cache_key: str, value: T) -> None:
+        """Write the answer just read for a restart (in a thread). It never fails the read: a failure is logged."""
+        if self.kept is None or names_a_position(cache_key):
+            return
+        try:
+            await clock.run_blocking(self._write_kept, cache_key, value, self._kept_state(), int(clock.wall()))
+        except Exception:
+            log.warning("the answer of %s (%s) could not be kept for a restart", self.provider_id, cache_key, exc_info=True)
+
+    def _write_kept(self, cache_key: str, value: T, state: Any, read_utc: int) -> None:
+        assert self.kept is not None and self._kept_codec is not None
+        blob = self._kept_codec.encode(self._to_kept(value), state)
+        digest = hashlib.sha256(blob).digest()
+        before = self._kept_written.get(cache_key)
+        if before is not None and before[0] == digest:
+            if read_utc - before[1] >= TOUCH_EVERY_S:
+                self.kept.touch(self.provider_id, cache_key, read_utc)
+                self._kept_written[cache_key] = (digest, read_utc)
+            return
+        outcome = self.kept.write(self.provider_id, cache_key, read_utc, self._kept_codec.schema, blob)
+        if outcome != "written":
+            log.warning("the answer of %s (%s) is not kept for a restart: %s (%d bytes compressed)", self.provider_id, cache_key, outcome, len(blob))
+            return
+        if before is None:
+            log.info("the answer of %s (%s) is kept for a restart: %d bytes compressed", self.provider_id, cache_key, len(blob))
+        self._kept_written[cache_key] = (digest, read_utc)
+
+    async def _kept_copy(self, cache_key: str) -> Optional[KeptCopy]:
+        """The copy kept before the restart, if there is one this collector can read and it is not past ``kept_max_age_s``."""
+        if self.kept is None or names_a_position(cache_key):
+            return None
+        copy = self._kept_read.get(cache_key)
+        if copy is None:
+            if cache_key in self._kept_absent:
+                return None
+            try:
+                copy = await clock.run_blocking(self._read_kept, cache_key)
+            except Exception:
+                log.warning("the copy of %s (%s) kept for a restart could not be read", self.provider_id, cache_key, exc_info=True)
+                copy = None
+            if copy is None or clock.wall() - copy.read_utc > self.kept_max_age_s:
+                self._kept_absent.add(cache_key)  # only this process writes the row again, and then it is in memory
+                return None
+            self._kept_read[cache_key] = copy
+            self._restore_kept_state(copy.state)
+            log.info(
+                "%s (%s) failed with nothing in memory: its copy kept before the restart is served stale, read %d s ago",
+                self.provider_id,
+                cache_key,
+                int(clock.wall()) - copy.read_utc,
+            )
+        elif clock.wall() - copy.read_utc > self.kept_max_age_s:
+            # Past its maximum age: no longer served. What it gave back beside the answer (``_restore_kept_state``) stays, as
+            # what a collector holds apart stays after its own answer expires.
+            del self._kept_read[cache_key]
+            self._kept_absent.add(cache_key)
+            return None
+        return copy
+
+    def _read_kept(self, cache_key: str) -> Optional[KeptCopy]:
+        assert self.kept is not None and self._kept_codec is not None
+        row = self.kept.read(self.provider_id, cache_key)
+        if row is None:
+            return None
+        if row.schema != self._kept_codec.schema:
+            log.info("the copy of %s (%s) was written for %s, not %s: left aside", self.provider_id, cache_key, row.schema, self._kept_codec.schema)
+            return None
+        try:
+            value, state = self._kept_codec.decode(row.blob)
+        except Exception as exc:
+            log.warning("the copy of %s (%s) cannot be read whole: left aside (%s)", self.provider_id, cache_key, type(exc).__name__)
+            return None
+        return KeptCopy(self._from_kept(value), state, row.read_utc)
+
+    async def _stale_fetched(self, cache_key: str) -> Optional[Fetched[T]]:
+        """What to serve stale when the provider cannot answer: the expired entry, else the copy kept before the restart."""
+        stale = self._get_stale_cache(cache_key)
+        if stale is not None:
+            return Fetched(stale, stale=True)
+        copy = await self._kept_copy(cache_key)
+        return None if copy is None else Fetched(copy.value, stale=True, restored=True)
 
     def _record_success(
         self,
@@ -425,6 +573,8 @@ class BaseCollector(ABC, Generic[T]):
             stored_at=now_mono, value=data, fresh_until=now_mono + lifetime, validators=validators
         )
         self._evicted_fresh.pop(cache_key, None)  # held again: nothing is owed to the drop that was noted
+        self._kept_read.pop(cache_key, None)  # the provider answered: a copy read back after a restart is no longer served
+        self._kept_absent.discard(cache_key)
         evictions = 0
         while len(self._cache) > self.cache_max_entries:
             dropped = self._oldest_droppable(self._cache, now_mono)
@@ -561,10 +711,10 @@ class BaseCollector(ABC, Generic[T]):
             raise CollectorUnavailableError(f"No cached entry for {self.name} ({cache_key})")
 
         if not self._can_attempt_network(cache_key):
-            stale = self._get_stale_cache(cache_key) if allow_stale else None
-            if stale is not None:
+            served = await self._stale_fetched(cache_key) if allow_stale else None
+            if served is not None:
                 metrics.record_provider_cache_outcome(self.provider_id, "stale")
-                return Fetched(stale, stale=True)
+                return served
             self._count_miss(miss_reason)
             raise CollectorUnavailableError(self._circuit_open_message(cache_key))
 
@@ -573,20 +723,20 @@ class BaseCollector(ABC, Generic[T]):
             self._count_miss(miss_reason)
             return Fetched(value)
         except BudgetExhaustedError as exc:
-            stale = self._get_stale_cache(cache_key)
-            if stale is not None:
+            served = await self._stale_fetched(cache_key)
+            if served is not None:
                 metrics.record_provider_cache_outcome(self.provider_id, "stale")
-                return Fetched(stale, stale=True)
+                return served
             self._count_miss(miss_reason)
             raise CollectorUnavailableError(f"Call budget of {self.name} exhausted: {self.redact(str(exc))}") from exc
         except UseKeptAnswer as kept:
             metrics.record_provider_cache_outcome(self.provider_id, "stale")
             return Fetched(kept.entry.value, stale=True, kept=True)
         except Exception as exc:
-            stale = self._get_stale_cache(cache_key) if allow_stale else None
-            if stale is not None:
+            served = await self._stale_fetched(cache_key) if allow_stale else None
+            if served is not None:
                 metrics.record_provider_cache_outcome(self.provider_id, "stale")
-                return Fetched(stale, stale=True)
+                return served
             self._count_miss(miss_reason)
             raise CollectorUnavailableError(
                 self.redact(f"Collector {self.name} failed: {type(exc).__name__}: {exc}")
@@ -648,9 +798,13 @@ class BaseCollector(ABC, Generic[T]):
         if isinstance(result, Collected):
             lifetime = ttl_seconds if result.fresh_for_s is None else result.fresh_for_s
             self._record_success(elapsed_ms, cache_key, result.value, lifetime, result.validators)
-            return result.value
-        self._record_success(elapsed_ms, cache_key, result, ttl_seconds)
-        return result
+            value = result.value
+        else:
+            self._record_success(elapsed_ms, cache_key, result, ttl_seconds)
+            value = result
+        if self.kept is not None:
+            await self._keep(cache_key, value)
+        return value
 
     def _http_client(self) -> httpx.AsyncClient:
         """The client of this collector: the one it was given, else one it keeps (``self.connection`` says how it connects).

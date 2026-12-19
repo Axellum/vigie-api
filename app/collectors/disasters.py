@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import re
 from datetime import datetime, timezone
-from typing import Any, Optional
+from typing import Any, ClassVar, Optional
 
 import httpx
 
@@ -297,6 +297,15 @@ class NOAANWSCollector(BaseCollector[list[HazardAlert]]):
         )
         # The alerts of the last answer read, as vigilances (see ``fetch_vigilances``).
         self.last_vigilances: list[Vigilance] = []
+
+    # The vigilances are read with the hazards and held apart (``last_vigilances``): they are kept with them for a restart.
+    kept_state_type: ClassVar[Any] = list[Vigilance]
+
+    def _kept_state(self) -> list[Vigilance]:
+        return self.last_vigilances
+
+    def _restore_kept_state(self, state: list[Vigilance]) -> None:
+        self.last_vigilances = list(state)
 
     async def _collect(self, client: httpx.AsyncClient, **kwargs: Any) -> list[HazardAlert]:
         resp = await self._get(client, self.FEED_URL)

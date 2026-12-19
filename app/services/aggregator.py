@@ -100,6 +100,7 @@ from app.collectors.health_cdc import CDCNoticesCollector
 from app.collectors.hubeau import HubEauHydrometryCollector, HubEauPiezometryCollector
 from app.collectors.jtwc import JTWCCollector
 from app.collectors.kartverket_tides import KartverketTidesCollector
+from app.collectors.kept import attach_kept_answers
 from app.collectors.knmi import KNMICollector, knmi_key_from_env
 from app.collectors.madininair_sargassum import MadininairSargassumCollector
 from app.collectors.map_image_store import MapImageStore, map_images_dir_from_env
@@ -990,6 +991,10 @@ class AggregatorService:
         travel_store = TravelStore(db_file) if db_file is not None else None
         if self.travel_gb.store is None:
             self.travel_gb.store = travel_store
+        # The last answer of the warnings, avalanches, cyclones and other sources of ``KEPT_MAX_AGE_S`` survives a restart, in the
+        # database of the moment, to be served stale when their provider is down at the start (ADR 0099; off with
+        # ``VIGIE_KEPT_ANSWERS=0``).
+        self.kept_answers = attach_kept_answers(self.get_all_collectors(), lambda: getattr(self.storage, "db_path", None))
         self.monitored_zones: list[dict[str, Any]] = [
             z.model_dump() for z in self.storage.list_zones()
         ]
