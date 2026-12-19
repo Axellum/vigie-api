@@ -223,7 +223,7 @@ def test_the_sheet_of_a_ski_area_has_its_altitudes_the_temperature_and_the_snow_
 SHEET = r"""
   const card = Object.create(VigieCard.prototype);
   const asked = [];
-  Object.assign(card, { _lang: 'fr', _page: 'map', _at: i.at || null, _config: { type: 'custom:vigie-card', entry_id: 'e1', _pages: i.pages, stations: i.stations || [] },
+  Object.assign(card, { _lang: 'fr', _page: 'map', _at: i.at || null, _station: i.station || 0, _config: { type: 'custom:vigie-card', entry_id: 'e1', _pages: i.pages, stations: i.stations || [] },
     _mapData: { spots: i.spots }, _places: { list: i.bathing }, _renderSoon() {}, _render() {}, _fetchMountain() { asked.push(stationAsk(this._stationNow())); },
     _hass: { callWS: async (m) => { asked.push(m); return i.answer; } } });
   const t = i.town;
@@ -235,6 +235,7 @@ SHEET = r"""
     card._mapSel = { kind: 'town', id: t.id, town: t };
     card._mapOpenMountain(t.id);
     mountain = { page: card._page, station: card._station, stations: stationsOf(card._config).map((s) => s.ski_area || s.name) };
+    if (i.switchTo !== undefined) card._station = i.switchTo; // another station chosen on the page (its tab)
     card._page = 'map';
     card._dropTemps();
   }
@@ -276,6 +277,12 @@ def test_a_ski_area_opens_the_mountain_page_on_itself_until_another_page_is_chos
     assert got["mountain"] == {"page": "mountain", "station": 1, "stations": ["Chez moi", t["id"]]}
     assert got["asked"][1] == {"lat": 45.96, "lon": 6.96, "ski_area": t["id"], "name": "Les Grands Montets"}  # its altitudes, those of the area
     assert got["after"] == {"temp": None, "station": 0}  # back on the Map page: the station shown before it
+    second = {"name": "Ailleurs", "latitude": 44.9, "longitude": 6.6, "top_m": 2400}
+    got = run(SHEET, {"town": t, "pages": ["map", "mountain"], "stations": [st, second], "station": 1, "spots": [], "bathing": [], "answer": MOUNTAIN})
+    assert got["mountain"]["station"] == 2 and got["after"] == {"temp": None, "station": 1}  # the second one, shown before
+    # another station chosen on the page while the area's was shown: it stays
+    got = run(SHEET, {"town": t, "pages": ["map", "mountain"], "stations": [st, second], "station": 1, "switchTo": 0, "spots": [], "bathing": [], "answer": MOUNTAIN})
+    assert got["after"] == {"temp": None, "station": 0}
     # a station of the card on that ski area is the one shown, without a station of its own
     own = {"name": "Grands Montets", "latitude": 45.95, "longitude": 6.97, "ski_area": t["id"]}
     got = run(SHEET, {"town": t, "pages": ["mountain", "map"], "stations": [st, own], "spots": [], "bathing": [], "answer": MOUNTAIN})
@@ -331,3 +338,33 @@ DISCONNECTED = r"""
 def test_a_card_off_the_screen_reads_no_sheet_again() -> None:
     t = {"id": "beach-a-0001", "name": "A", "lat": 43.48, "lon": -1.56, "kind": "beach"}
     assert run(DISCONNECTED, {"t": t}) == {"asks": 1, "armed": 1, "left": 0}  # and the script ends: no timer left behind
+
+
+IN_FLIGHT = r"""
+  // A sheet being read when the card leaves the screen, its read failing then; back on the screen, the sheet is read again.
+  const card = Object.create(VigieCard.prototype);
+  const asks = [];
+  let fail = null;
+  Object.assign(card, { _lang: 'fr', _page: 'map', _config: { type: 'custom:vigie-card', entry_id: 'e1', _pages: ['map'] }, _renderSoon() {}, _render() {},
+    _unsubscribeForecast() {}, _unsubscribeKept() {}, _unsubscribeSaved() {}, _radarStop() {},
+    _hass: { callWS: (m) => { asks.push(m.type); return new Promise((_, no) => { fail = () => no({ code: 'timeout' }); }); } } });
+  globalThis.clearInterval = globalThis.clearInterval || (() => {}); // the page's timers, none here (Node's context has none)
+  card._mapSel = { kind: 'town', id: i.t.id, town: { name: i.t.name, lat: i.t.lat, lon: i.t.lon, kind: i.t.kind } };
+  const reading = card._fetchPlaceSheet({ ...i.t });
+  card.disconnectedCallback();
+  fail();
+  await reading;
+  const off = card._placeSheetTimers.size;
+  card._offScreen = false; // what connectedCallback does last, then:
+  const again = card._fetchPlaceSheet === undefined ? null : card._placeSheetAgain();
+  fail();
+  await again;
+  const on = card._placeSheetTimers.size;
+  for (const h of card._placeSheetTimers.values()) clearTimeout(h);
+  return { asks, off, on };
+"""
+
+
+def test_a_sheet_read_while_the_card_leaves_the_screen_arms_no_retry_and_is_read_again_when_it_is_back() -> None:
+    t = {"id": "ski-a-0001", "name": "A", "lat": 45.9, "lon": 6.9, "kind": "ski_area"}
+    assert run(IN_FLIGHT, {"t": t}) == {"asks": ["vigie/card/mountain", "vigie/card/mountain"], "off": 0, "on": 1}

@@ -7740,6 +7740,8 @@ class VigieCard extends HTMLElement {
     clearTimeout(this._glDropTimer);
     this._onVisible ??= () => { this._flowSync(); this._windSync(); this._radarSync(); };
     document.addEventListener('visibilitychange', this._onVisible);
+    this._offScreen = false;
+    this._placeSheetAgain();
   }
 
   disconnectedCallback() {
@@ -7751,7 +7753,8 @@ class VigieCard extends HTMLElement {
     if (this._gl) this._glDropTimer = setTimeout(() => this._mapDrop(), 60 * 1000);
     if (this._onVisible) document.removeEventListener('visibilitychange', this._onVisible);
     this._flowEngine?.run(false); this._radarStop(); // nothing drawn nor played for a card that is not on the screen
-    for (const h of this._placeSheetTimers?.values() || []) clearTimeout(h); // nor a sheet read again
+    this._offScreen = true; // nor a sheet read again, even one being read now
+    for (const h of this._placeSheetTimers?.values() || []) clearTimeout(h);
     this._placeSheetTimers?.clear();
   }
 
@@ -8675,7 +8678,7 @@ class VigieCard extends HTMLElement {
     // Asked again a minute later while its sheet is open: a timer for each place, which another sheet read meanwhile leaves alone.
     clearTimeout(timers.get(key));
     timers.delete(key);
-    if (!data) timers.set(key, setTimeout(() => { timers.delete(key); if (this._page === 'map' && this._mapSel?.kind === 'town' && this._mapSel.id === t.id) this._fetchPlaceSheet(t); }, 60 * 1000));
+    if (!data && !this._offScreen) timers.set(key, setTimeout(() => { timers.delete(key); if (this._page === 'map' && this._mapSel?.kind === 'town' && this._mapSel.id === t.id) this._fetchPlaceSheet(t); }, 60 * 1000));
     if (this._page === 'map') this._renderSoon();
   }
   // What the sheet of a beach or a ski area shows besides the weather of its cell: what was read for it, the surf spot of its Sea
@@ -8696,9 +8699,17 @@ class VigieCard extends HTMLElement {
   _dropTemps() {
     if (this._temp && !BEACH_PAGES.includes(this._page)) { this._temp = null; this._config = { ...this._config, _temp: null }; }
     if (this._stationAway && this._page !== 'mountain') {
-      this._stationAway = false; this._station = this._stationBefore || 0;
+      // The station shown before, when the one the map opened is still shown (another one chosen on the page stays).
+      this._stationAway = false;
+      if (this._station === this._stationOpened) this._station = this._stationBefore || 0;
       if (this._tempStation) { this._tempStation = null; this._config = { ...this._config, _tempStation: null }; }
     }
+  }
+  // The sheet of a beach or a ski area open on the Map page, read again when it was not (a card back on the screen: its retry
+  // stopped when it left); a sheet read and fresh is not asked again (`_fetchPlaceSheet`).
+  _placeSheetAgain() {
+    const sel = this._mapSel;
+    if (this._page === 'map' && sel?.kind === 'town' && sel.town?.kind) this._fetchPlaceSheet({ ...sel.town, id: sel.id });
   }
   // Whether a button may open the Sea page: the card has it, and shows the place of Home Assistant (a place chosen has none,
   // `AT_PAGES_OFF`).
@@ -8714,7 +8725,7 @@ class VigieCard extends HTMLElement {
     const own = stationsOf({ ...this._config, _tempStation: null }).findIndex((s) => s.ski_area === id);
     this._tempStation = own >= 0 ? null : { name: t.name, latitude: t.lat, longitude: t.lon, ski_area: id };
     this._config = { ...this._config, _tempStation: this._tempStation };
-    this._station = own >= 0 ? own : stationsOf(this._config).length - 1;
+    this._station = this._stationOpened = own >= 0 ? own : stationsOf(this._config).length - 1;
     this._page = 'mountain';
     this._fetchMountain();
     this._render();
