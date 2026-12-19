@@ -57,6 +57,7 @@ class SummaryClient(FakeClient):
         self.renamed: str | None = None  # the tag a 304 gives back, when the API renames the same answer
         self.gate: asyncio.Event | None = None  # /v1/points held until it is set
         self.waiting = False
+        self.summary_gate: asyncio.Event | None = None  # /v1/towns/weather held until it is set
 
     async def points(self, places: list[tuple[float, float]], *, hours: int, days: int) -> Any:
         if self.gate is not None:
@@ -67,6 +68,8 @@ class SummaryClient(FakeClient):
     async def towns_weather(self, etag: str | None = None) -> tuple[Any, str | None]:
         self.summary_asked.append(etag)
         await asyncio.sleep(0)
+        if self.summary_gate is not None:
+            await self.summary_gate.wait()
         if self.summary_error:
             raise self.summary_error
         if etag is not None and etag == self.tag:
@@ -252,6 +255,43 @@ async def test_after_a_summary_that_could_not_be_read_the_next_ask_waits_for_it_
     assert (await towns.places(BRITTANY))["places"] == [PLACES[2]]  # what was read stays served after a failure behind
 
 
+async def test_after_a_summary_that_failed_the_towns_of_a_screen_never_wait_for_the_next_one() -> None:
+    # The towns are read through /v1/points without it, under the lock every screen waits on: only the first summary is waited
+    # for (nothing to draw "now" without it); the next ones are read behind, and a screen never waits behind one the places
+    # wait for (30 s at most for an API that does not answer, every minute).
+    client, clock, wall = SummaryClient(), Clock(), Wall()
+    jobs: list[Any] = []
+    towns = TownsReader(client, clock, wall=wall, spawn=lambda job: jobs.append(asyncio.ensure_future(job)) or jobs[-1])  # type: ignore[arg-type]
+    client.summary, client.summary_error = with_places(), VigieConnectionError("down")
+    await towns.read([BIARRITZ], summary=True)
+    assert len(client.summary_asked) == 1 and jobs == []
+    clock.now += SUMMARY_RETRY_S
+    await towns.read([BIARRITZ], summary=True)
+    assert len(jobs) == 1  # asked again behind the answer
+    await asyncio.gather(*jobs)
+    clock.now += SUMMARY_RETRY_S
+    client.summary_error, client.summary_gate = None, asyncio.Event()
+    places = asyncio.ensure_future(towns.places(BRITTANY))  # waits for the summary, none held
+    while len(client.summary_asked) < 3:
+        await asyncio.sleep(0)
+    screen = await asyncio.wait_for(towns.read([BIARRITZ], summary=True), 1)
+    assert screen["towns"][0]["now"] is None and screen["towns"][0]["weather"] is not None  # read through /v1/points meanwhile
+    client.summary_gate.set()
+    assert (await places)["places"] == [PLACES[2]]
+
+
+async def test_places_held_from_an_answer_too_old_to_draw_do_not_make_the_next_ask_wait() -> None:
+    # An answer the API says cannot be used gives no row, but where its places stand holds: the next one is read behind.
+    client, clock, wall = SummaryClient(), Clock(), Wall()
+    jobs: list[Any] = []
+    towns = TownsReader(client, clock, wall=wall, spawn=lambda job: jobs.append(asyncio.ensure_future(job)) or jobs[-1])  # type: ignore[arg-type]
+    client.summary = {**with_places(), "stale": True}
+    assert (await towns.places(BRITTANY))["places"] == [PLACES[2]] and towns._summary == {}
+    clock.now += SUMMARY_FRESH_S
+    assert (await towns.places(BRITTANY))["places"] == [PLACES[2]] and len(jobs) == 1
+    await asyncio.gather(*jobs)
+
+
 async def test_a_box_of_more_places_than_one_answer_gives_has_them_spread_over_it(
     reader: tuple[TownsReader, SummaryClient, Clock, Wall],
 ) -> None:
@@ -274,6 +314,25 @@ async def test_a_box_of_more_places_than_one_answer_gives_has_them_spread_over_i
     ids = [place[0] for place in got["places"]]
     assert ids[0] == "beach-aber-ar-biliou-73d0" and ids[1:] == sorted(ids[1:])  # in the order of the answer
     assert (await towns.places(BRITTANY, ("beach",), limit=41))["places"] == [PLACES[2], *[[r[f["place_id"]], r[f["name"]], r[f["lat"]], r[f["lon"]], "beach"] for r in coast]]
+
+
+async def test_a_box_across_the_antimeridian_spreads_its_places_over_both_its_sides(
+    reader: tuple[TownsReader, SummaryClient, Clock, Wall],
+) -> None:
+    # Thirty places in a corner east of it, three alone west of it: each side has its squares, so the three are not drowned.
+    towns, client, _, _ = reader
+    body = with_places()
+    f = {name: i for i, name in enumerate(body["fields"])}
+    far = []
+    for n, (lat, lon) in enumerate([(-17.0 + 0.01 * i, 178.0 + 0.01 * i) for i in range(30)] + [(-17.5, -177.5), (-18.5, -176.8), (-16.5, -176.3)]):
+        row = [*body["towns"][-2]]
+        row[f["place_id"]] = row[f["id"]] = f"beach-far-{n:02d}"
+        row[f["lat"]], row[f["lon"]] = lat, lon
+        far.append(row)
+    client.summary = {**body, "towns": [*body["towns"], *far]}
+    got = await towns.places((177.0, -20.0, -176.0, -16.0), limit=6)
+    assert got["count"] == 33 and len(got["places"]) == 6
+    assert sum(place[3] < 0 for place in got["places"]) == 3  # the three west of the antimeridian
 
 
 async def test_a_box_across_the_antimeridian_holds_both_its_sides(reader: tuple[TownsReader, SummaryClient, Clock, Wall]) -> None:

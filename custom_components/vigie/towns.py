@@ -392,7 +392,7 @@ class TownsReader:
         more than ``limit``, that many spread over the box, ``spread_places``). They come with the summary, asked as for the moment "now" (waited for the
         first time, read again behind after its time): no request of their own, and never behind the /v1/points of a screen.
         ``retry_s``: when none is held because the summary could not be read yet, when to ask again; ``None`` otherwise."""
-        await self._ask_summary()
+        await self._ask_summary(until_held=True)
         found = [place for place in self._places if place[4] in kinds and _in_box(place[2], place[3], box)]
         retry = None
         if not self._places and self._summary_failed:
@@ -406,17 +406,21 @@ class TownsReader:
         gap = SUMMARY_RETRY_S if self._summary_failed else SUMMARY_FRESH_S
         return max(self._summary_asked + gap, self._summary_not_before) - now
 
-    async def _ask_summary(self) -> None:
-        """The summary, asked when the one held is older than its time: waited for while none is held (nothing to draw "now"
-        without it, no place: the first time, and after one that could not be read), read again behind afterwards, what is held
-        being served meanwhile."""
+    async def _ask_summary(self, *, until_held: bool = False) -> None:
+        """The summary, asked when the one held is older than its time: waited for the first time (nothing to draw "now"
+        without it), read again behind afterwards, what is held being served meanwhile. ``until_held`` (the places of a box):
+        waited for while no place is held, after a first one that could not be read too (else the card would get none a second
+        time though the API answers again). The towns of a screen, which are read through /v1/points without it, never wait
+        behind such a read once one has failed: they hold ``_lock``, the other screens behind them."""
+        if not until_held and self._summary_failed and self._summary_lock.locked():
+            return
         async with self._summary_lock:
             now = self._clock()
             if self._summary_due_in(now) > 0:
                 return
-            held = bool(self._summary or self._places)
+            wait = self._summary_asked is None or (until_held and not self._places)
             self._summary_asked = now
-            if not held or self._spawn is None:
+            if wait or self._spawn is None:
                 await self._read_summary(now)
             elif self._summary_again is None or self._summary_again.done():
                 self._summary_again = self._spawn(self._read_summary(now))
