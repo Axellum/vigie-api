@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import copy
+import time
 from collections.abc import Callable
 from typing import Any
 
@@ -271,7 +272,13 @@ async def biarritz(hass: HomeAssistant, mock_instance: Callable[..., None], biar
 async def test_the_card_asks_now_through_home_assistant(
     hass: HomeAssistant, hass_ws_client: WebSocketGenerator, aioclient_mock: AiohttpClientMocker, biarritz: MockConfigEntry
 ) -> None:
-    aioclient_mock.get(f"{URL}/v1/towns/weather", json=SUMMARY, headers={"ETag": TAG})
+    # The reader made by Home Assistant reads the wall clock: the recorded rows are moved to 10 minutes ago, so that they are never
+    # too old to be drawn (`SUMMARY_MAX_AGE_S`), whatever the day the test runs.
+    f = {name: i for i, name in enumerate(SUMMARY["fields"])}
+    summary = copy.deepcopy(SUMMARY)
+    for row in summary["towns"]:
+        row[f["time_utc"]] = int(time.time()) - 600
+    aioclient_mock.get(f"{URL}/v1/towns/weather", json=summary, headers={"ETag": TAG})
     aioclient_mock.get(f"{URL}/v1/points", json={**POINTS, "places": [POINTS["places"][1]]})
     client = await hass_ws_client(hass)
     await client.send_json_auto_id({"type": "vigie/card/towns", "at": [list(cell) for cell in CELLS], "now": True})
