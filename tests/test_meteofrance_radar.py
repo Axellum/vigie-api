@@ -792,3 +792,43 @@ def test_the_europe_mosaic_credits_both_of_its_sources() -> None:
     assert meteofrance_radar.credits_of("north-america") == ("eccc_radar",)
     assert meteofrance_radar.credits_of("france") == ("meteofrance_radar",)
     assert meteofrance_radar.credits_of("antilles") == ("meteofrance_radar",)
+
+
+async def test_gateway_frames_ttl_is_45s_and_incomplete_tiles_are_not_cached() -> None:
+    assert meteofrance_radar.TTL_SECONDS == 45
+    calls: list[str] = []
+    complete_flag = {"value": "0"}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request.url.path)
+        headers: dict[str, str] = {}
+        if complete_flag["value"] is not None:
+            headers["X-Radar-Complete"] = complete_flag["value"]
+        return httpx.Response(200, content=TRANSPARENT_PNG, headers=headers)
+
+    c = meteofrance_radar.MeteoFranceRadarCollector(
+        "http://gateway.test",
+        http_client=httpx.AsyncClient(transport=httpx.MockTransport(handler)),
+    )
+    try:
+        # Provisional tile (X-Radar-Complete: 0) is relayed but never stored in memory.
+        assert await c.tile(1_795_000_000, 8, 128, 90, "europe") == TRANSPARENT_PNG
+        assert len(calls) == 1
+        assert await c.tile(1_795_000_000, 8, 128, 90, "europe") == TRANSPARENT_PNG
+        assert len(calls) == 2
+
+        # Completed tile (X-Radar-Complete: 1) is cached in memory.
+        complete_flag["value"] = "1"
+        assert await c.tile(1_795_000_000, 8, 128, 90, "europe") == TRANSPARENT_PNG
+        assert len(calls) == 3
+        assert await c.tile(1_795_000_000, 8, 128, 90, "europe") == TRANSPARENT_PNG
+        assert len(calls) == 3
+
+        # Tile without the header (older gateway or non-merged area) is cached as before.
+        complete_flag["value"] = None
+        assert await c.tile(1_795_000_300, 8, 128, 90, "france") == TRANSPARENT_PNG
+        assert len(calls) == 4
+        assert await c.tile(1_795_000_300, 8, 128, 90, "france") == TRANSPARENT_PNG
+        assert len(calls) == 4
+    finally:
+        await c.aclose()

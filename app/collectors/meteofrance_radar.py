@@ -43,7 +43,7 @@ from app.collectors.base import SELF_HOSTED_CONNECTION, BaseCollector, build_use
 PROVIDER_ID = "meteofrance_radar"
 SOURCE_MODEL = "meteofrance-lame-d-eau"
 NOWCAST_SOURCE_MODEL = "meteofrance-piaf"
-TTL_SECONDS = 120  # an image every 5 minutes, published about 2 minutes late
+TTL_SECONDS = 45  # local self-hosted gateway (no Météo-France quota): follows faster PIAF and early Europe publication
 TILE_TIMEOUT_S = 8.0
 # A new connection to the gateway answers in about 0.1 s; one left without an answer (2 in 128 from the container of this API,
 # 0 from its host, measured on 2026-11-24) is given up after 2 s and tried once more, rather than waiting the 8 s of a tile.
@@ -434,7 +434,9 @@ class MeteoFranceRadarCollector(BaseCollector[RadarFrames]):
             raise ValueError("radar tile: the gateway did not answer a PNG of a reasonable size")
         # The gateway names the run that drew a PIAF tile (`X-Piaf-Run`); an older gateway names none: not that run's for sure.
         exact = run is None or response.headers.get("x-piaf-run") == run
-        if exact:
+        # Provisional merged Europe tiles (France arrived before OPERA) carry `X-Radar-Complete: 0`: do not pin them in memory.
+        complete = response.headers.get("x-radar-complete") != "0"
+        if exact and complete:
             self._tiles[key] = body
             while len(self._tiles) > TILE_CACHE_ENTRIES:
                 self._tiles.popitem(last=False)
