@@ -127,6 +127,16 @@ SOURCE_OPEN_METEO = "open-meteo"
 SOURCE_CREDITS = {SOURCE_METEOFRANCE: ("meteofrance_weather",), SOURCE_OPEN_METEO: ("open_meteo",)}
 
 TOWN_FIELDS = ("id", "name", "name_fr", "country", "lat", "lon", "population")
+# What a row is (ADR 0095): a town (``kind`` ``town``, ``place_id`` null), or a beach or a ski area of France read like a town, with the
+# identifier the catalogue of beaches or of ski areas gives it (``GET /v1/beaches``, ``GET /v1/ski/areas``), so that a map can offer the
+# weather of the place or its own page. Facts of the list, at the end of the row after the node (a column is only ever added at the end).
+PLACE_FIELDS = ("kind", "place_id")
+KIND_TOWN = "town"
+KIND_BEACH = "beach"
+KIND_SKI_AREA = "ski_area"
+KINDS = (KIND_TOWN, KIND_BEACH, KIND_SKI_AREA)
+# The columns of ``app/data/towns.json.gz``; a list written before ADR 0095 has the first seven only, and its rows are towns.
+LIST_FIELDS = TOWN_FIELDS + PLACE_FIELDS
 # A column is only ever added at the END (a client reads a row by the position of a name in ``fields``, and the old ones do not move).
 WEATHER_FIELDS = (
     "source", "time_utc", "temp_c", "weather_code", "is_day", "wind_kmh", "wind_dir_deg", "gust_kmh", "rain_1h_mm", "rain_3h_mm"
@@ -135,22 +145,23 @@ WEATHER_FIELDS = (
 # before the first read and null only for a town no instance of ours reads. A client takes it from here instead of snapping the
 # town's position itself: Python rounds half to even and JavaScript half up, so the two do not agree on a town on a half step.
 GRID_FIELDS = ("grid_lat", "grid_lon")
-FIELDS = TOWN_FIELDS + WEATHER_FIELDS + GRID_FIELDS
+FIELDS = TOWN_FIELDS + WEATHER_FIELDS + GRID_FIELDS + PLACE_FIELDS
 UNITS = {
     "temp_c": "°C", "wind_kmh": "km/h", "gust_kmh": "km/h", "wind_dir_deg": "degree", "rain_1h_mm": "mm", "rain_3h_mm": "mm", "time_utc": "s",
     "grid_lat": "degree", "grid_lon": "degree",
 }  # fmt: skip
 NOTE = (
-    "The weather of a fixed list of towns (chosen by Vigie from the communes of France of at least 10,000 inhabitants and the main "
-    "places of Natural Earth), read twice an hour at the node of the weather grid each falls in. A model forecast of the conditions "
-    "now, not a measure; GET /v1/points or GET /v1/point gives a place's full forecast. Not for safety."
+    "The weather of a fixed list of towns (chosen by Vigie from the communes of France of at least 10,000 inhabitants, the main "
+    "places of Natural Earth and the places of the base map of the site) and of the beaches and ski areas of France (`kind`), read "
+    "twice an hour at the node of the weather grid each falls in. A model forecast of the conditions now, not a measure; "
+    "GET /v1/points or GET /v1/point gives a place's full forecast. Not for safety."
 )
 PUBLIC_OPEN_METEO_HOSTS = ("open-meteo.com",)
 
 
 @dataclass(frozen=True)
 class Town:
-    """One town of the list, as ``tools/build_towns.py`` wrote it."""
+    """One row of the list, as ``tools/build_towns.py`` wrote it: a town, or a beach or a ski area of France (``kind``, ADR 0095)."""
 
     id: str
     name: str
@@ -159,6 +170,8 @@ class Town:
     lat: float
     lon: float
     population: Optional[int]
+    kind: str = KIND_TOWN
+    place_id: Optional[str] = None  # the identifier of the beach or the ski area in its catalogue; ``None`` for a town
 
 
 @dataclass(frozen=True)
@@ -180,12 +193,16 @@ class Reading:
 
 @functools.lru_cache(maxsize=4)
 def load_towns(path: Path = TOWNS_PATH) -> tuple[Town, ...]:
-    """The towns of the bundled list, in its order (largest population first); read once."""
+    """The rows of the bundled list, in its order (the towns, largest population first, then the beaches and the ski areas); read once."""
     data = json.loads(gzip.decompress(path.read_bytes()))
-    fields = data["fields"]
-    if tuple(fields) != TOWN_FIELDS:
-        raise ValueError(f"the list of towns has the fields {fields}, not {list(TOWN_FIELDS)}")
-    return tuple(Town(*row) for row in data["towns"])
+    fields = tuple(data["fields"])
+    if fields not in (LIST_FIELDS, TOWN_FIELDS):
+        raise ValueError(f"the list of towns has the fields {list(fields)}, not {list(LIST_FIELDS)}")
+    towns = tuple(Town(*row) for row in data["towns"])
+    for town in towns:
+        if town.kind not in KINDS or (town.place_id is None) != (town.kind == KIND_TOWN):
+            raise ValueError(f"the row {town.id} of the list of towns is of kind {town.kind!r} with place_id {town.place_id!r}")
+    return towns
 
 
 def self_hosted_forecast_url(env: Optional[Mapping[str, str]] = None) -> Optional[str]:
@@ -579,6 +596,7 @@ class TownsWeatherService:
                 )
             node = self.node_of[town.id]
             row.extend([None, None] if source is None else [node[0], node[1]])  # GRID_FIELDS
+            row.extend([town.kind, town.place_id])  # PLACE_FIELDS
             rows.append(row)
         generated = self._generated_utc
         credits = [*(key for source in sorted(sources_used) for key in SOURCE_CREDITS[source]), "towns_list"]

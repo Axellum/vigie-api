@@ -252,7 +252,9 @@ def test_a_place_the_list_lacks_is_added_with_its_country_and_one_the_list_has_i
 
 
 def test_the_shipped_list_keeps_the_towns_of_adr_0052_and_adds_the_places_of_the_base_map_after_them() -> None:
-    towns = tw.load_towns()
+    rows = tw.load_towns()
+    towns = tuple(t for t in rows if t.kind == tw.KIND_TOWN)
+    assert rows[: len(towns)] == towns  # the beaches and the ski areas come after every town (ADR 0095)
     first_map = next(i for i, t in enumerate(towns) if t.id.startswith("bm-"))
     assert all(t.id.startswith("bm-") for t in towns[first_map:]) and first_map == 2165  # nothing of the list of ADR 0052 moved
     assert len({t.id for t in towns}) == len(towns)
@@ -263,9 +265,11 @@ def test_the_shipped_list_keeps_the_towns_of_adr_0052_and_adds_the_places_of_the
     assert len(set(cells_added)) == len(cells_added) and not set(cells_added) & cells_before  # a place is added only for a cell the list lacks
 
 
-def _requests_of_a_read_of_the_shipped_list() -> dict[str, int]:
-    """The requests of one read of the bundled list, per instance, as the service itself sends them (both instances configured)."""
-    service = tw.TownsWeatherService(tw.load_towns(), tool.DEFAULT_FORECAST_GRID_DEG, "http://gateway.test", "http://open-meteo.test")
+def _requests_of_a_read_of_the_shipped_list(kinds: tuple[str, ...] = tw.KINDS) -> dict[str, int]:
+    """The requests of one read of the bundled list (its rows of these ``kinds``), per instance, as the service itself sends them (both
+    instances configured)."""
+    rows = [town for town in tw.load_towns() if town.kind in kinds]
+    service = tw.TownsWeatherService(rows, tool.DEFAULT_FORECAST_GRID_DEG, "http://gateway.test", "http://open-meteo.test")
     nodes: dict[str, set[tuple[float, float]]] = {}
     for town in service.towns:
         source = service.source_of[town.id]
@@ -281,10 +285,11 @@ def test_one_read_of_the_shipped_list_fits_the_ceiling_with_a_read_more() -> Non
     assert (3600 / tw.REFRESH_S + 1) * requests <= ceiling  # the reads of an hour and one more inside one hour
 
 
-def test_the_shipped_list_takes_36_requests_a_read_14_to_the_gateway_and_22_to_the_self_hosted_open_meteo() -> None:
+def test_the_towns_of_the_shipped_list_take_36_requests_a_read_14_to_the_gateway_and_22_to_the_self_hosted_open_meteo() -> None:
     # The length chosen on 2026-12-18 (ADR 0090, amendment), under the 40 the ceiling lets the tool take: rebuilt with --max-batches 36.
-    # Counted as the service sends the requests, not from the cells of the list: see the next test.
-    per_source = _requests_of_a_read_of_the_shipped_list()
+    # Counted as the service sends the requests, not from the cells of the list: see the next test. The towns alone, without the beaches
+    # and the ski areas that come after them (ADR 0095): the tool chooses the places of the base map on the towns only.
+    per_source = _requests_of_a_read_of_the_shipped_list(kinds=(tw.KIND_TOWN,))
     assert per_source == {tw.SOURCE_METEOFRANCE: 14, tw.SOURCE_OPEN_METEO: 22}
     assert sum(per_source.values()) * len(tw.READ_MINUTES) == 72  # requests an hour, against 96 every 15 minutes in the morning
 
@@ -303,5 +308,71 @@ def test_the_tool_counts_the_nodes_of_each_instance_as_the_service_reads_them() 
 def test_the_list_file_says_where_the_places_of_the_base_map_come_from() -> None:
     data = json.loads(gzip.decompress((Path(tw.TOWNS_PATH)).read_bytes()))
     names = [s["name"] for s in data["sources"]]
-    assert len(names) == 3 and "OpenFreeMap" in names[2] and data["sources"][2]["licence"] == "ODbL 1.0"
+    assert len(names) == 5 and "OpenFreeMap" in names[2] and data["sources"][2]["licence"] == "ODbL 1.0"
     assert data["sources"][2]["sha256"] == tool.BASEMAP_TILES_SHA256
+    # the catalogues of France the beaches and the ski areas come from, as the repository holds them (ADR 0095)
+    assert [s["file"] for s in data["sources"][3:]] == ["app/data/ski-areas.json.gz", "app/data/beaches.json.gz"]
+    for source, path in zip(data["sources"][3:], (tool.SKI_AREAS_FILE, tool.BEACHES_FILE), strict=True):
+        assert source["sha256"] == tool.sha256(path), "rebuild the list: its catalogue changed (python tools/build_towns.py)"
+
+
+# ===================================================================== the beaches and the ski areas of France (ADR 0095)
+
+
+def _catalogue(path: Path, key: str) -> list[dict[str, Any]]:
+    return json.loads(gzip.decompress(path.read_bytes()))[key]
+
+
+def test_every_beach_and_ski_area_of_the_catalogues_of_france_is_a_row_but_those_whose_point_is_abroad() -> None:
+    rows = tw.load_towns()
+    places = {t.place_id: t for t in rows if t.kind != tw.KIND_TOWN}
+    areas = _catalogue(tool.SKI_AREAS_FILE, "areas")
+    beaches = _catalogue(tool.BEACHES_FILE, "beaches")
+    countries = tool.CountryIndex.from_file()
+    for kind, catalogue in ((tw.KIND_SKI_AREA, areas), (tw.KIND_BEACH, beaches)):
+        for place in catalogue:
+            found = countries.countries_for_point(place["lat"], place["lon"])
+            french = [code for code in found if code in tool.FRENCH_TERRITORIES]
+            row = places.get(place["id"])
+            if not french:
+                assert row is None, place["name"]  # abroad: Courmayeur, Grandvalira, the beaches of Monaco
+                continue
+            assert row is not None, place["name"]
+            assert (row.id, row.kind, row.name, row.country, row.population) == (place["id"], kind, place["name"], french[0], None)
+            assert (row.lat, row.lon) == (round(place["lat"], 4), round(place["lon"], 4))
+    assert len(places) == sum(1 for t in rows if t.kind != tw.KIND_TOWN)  # one row per place, its identifier its catalogue's
+    by_kind = {kind: sum(1 for t in rows if t.kind == kind) for kind in tw.KINDS}
+    assert by_kind == {tw.KIND_TOWN: 3_832, tw.KIND_SKI_AREA: 251, tw.KIND_BEACH: 3_620}
+    assert {t.country for t in rows if t.kind != tw.KIND_TOWN} <= set(tool.FRENCH_TERRITORIES)
+    assert {"Courmayeur", "Grandvalira", "La Thuile"}.isdisjoint({t.name for t in rows if t.kind == tw.KIND_SKI_AREA})
+    assert {t.country for t in rows if t.kind == tw.KIND_BEACH} >= {"FR", "GP", "MQ", "RE", "YT", "GF"}  # overseas included
+
+
+def test_a_place_abroad_is_left_out_and_one_on_a_coarse_border_takes_its_french_country(tmp_path: Path) -> None:
+    def write(name: str, key: str, places: list[dict[str, Any]]) -> Path:
+        path = tmp_path / name
+        path.write_bytes(gzip.compress(json.dumps({key: places}).encode()))
+        return path
+
+    class Countries:
+        def countries_for_point(self, lat: float, lon: float) -> list[str]:
+            return {45.0: ["IT"], 46.0: ["CH", "FR"], 16.0: ["GP"], 43.7: ["MC"]}.get(lat, [])
+
+    areas = write("ski.json.gz", "areas", [
+        {"id": "ski-courmayeur", "name": "Courmayeur", "lat": 45.0, "lon": 6.95},
+        {"id": "ski-avoriaz", "name": "Avoriaz", "lat": 46.0, "lon": 6.78},
+    ])  # fmt: skip
+    beaches = write("beaches.json.gz", "beaches", [
+        {"id": "beach-monaco", "name": "Larvotto", "lat": 43.7, "lon": 7.43},
+        {"id": "beach-gp", "name": "Grande Anse", "lat": 16.0, "lon": -61.7},
+        {"id": "beach-sea", "name": "Nowhere", "lat": 10.0, "lon": -40.0},
+    ])  # fmt: skip
+    rows, report = tool.french_places(beaches, areas, countries=Countries())  # type: ignore[arg-type]
+    assert [(r["id"], r["kind"], r["country"], r["place_id"]) for r in rows] == [
+        ("ski-avoriaz", tw.KIND_SKI_AREA, "FR", "ski-avoriaz"),
+        ("beach-gp", tw.KIND_BEACH, "GP", "beach-gp"),
+    ]
+    assert report["left_out_abroad"] == {
+        tw.KIND_SKI_AREA: ["Courmayeur (IT)"], tw.KIND_BEACH: ["Larvotto (MC)", "Nowhere (no country)"]
+    }  # fmt: skip
+    assert all(r["population"] is None and r["name_fr"] is None for r in rows)

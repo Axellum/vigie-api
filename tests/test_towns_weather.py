@@ -103,7 +103,8 @@ def rows_by_id(body: bytes) -> dict[str, dict[str, Any]]:
 
 def test_the_bundled_list_of_towns() -> None:
     towns = tw.load_towns()
-    assert 1_500 <= len(towns) <= 4_000  # 3,832 since the list takes 36 requests a read (ADR 0090, amendment)
+    # 3,832 towns since the list takes 36 requests a read (ADR 0090, amendment), then 251 ski areas and 3,620 beaches (ADR 0095)
+    assert 1_500 <= sum(1 for town in towns if town.kind == tw.KIND_TOWN) <= 4_000 and len(towns) <= 8_000
     assert len({town.id for town in towns}) == len(towns)
     populations = [town.population or 0 for town in towns]
     assert populations == sorted(populations, reverse=True)
@@ -289,7 +290,9 @@ async def test_without_the_gateway_france_is_read_from_the_instance_and_without_
     nothing = service(Instances(), gateway=None, open_meteo=None)
     answer = json.loads(nothing.answer()[0])
     assert answer["status"] == "not_configured" and answer["read_count"] == 0 and answer["count"] == 5
-    assert all(row[7:] == [None] * (len(tw.WEATHER_FIELDS) + len(tw.GRID_FIELDS)) for row in answer["towns"])  # nothing reads them: no node
+    end_of_grid = 7 + len(tw.WEATHER_FIELDS) + len(tw.GRID_FIELDS)
+    assert all(row[7:end_of_grid] == [None] * (end_of_grid - 7) for row in answer["towns"])  # nothing reads them: no node
+    assert all(row[end_of_grid:] == [tw.KIND_TOWN, None] for row in answer["towns"])  # what a row is does not need a reading
     assert nothing.collector is None and await nothing.refresh() is False
 
 
@@ -474,7 +477,8 @@ async def test_the_node_of_a_town_is_the_one_really_asked_of_the_instance(sim_cl
     s = service(server, towns=(*FOUR_HOURS_TOWNS, half_step))
     assert await s.refresh()
     answer = json.loads(s.answer()[0])
-    assert answer["fields"][-2:] == ["grid_lat", "grid_lon"] and answer["units"]["grid_lat"] == answer["units"]["grid_lon"] == "degree"
+    grid = len(tw.TOWN_FIELDS) + len(tw.WEATHER_FIELDS)
+    assert answer["fields"][grid : grid + 2] == ["grid_lat", "grid_lon"] and answer["units"]["grid_lat"] == answer["units"]["grid_lon"] == "degree"
     asked = asked_nodes(server)
     host_of = {tw.SOURCE_METEOFRANCE: "gateway.test", tw.SOURCE_OPEN_METEO: "open-meteo.test"}
     named: dict[str, set[tuple[float, float]]] = {}
@@ -501,6 +505,58 @@ async def test_two_towns_of_one_node_have_the_same_node_and_a_town_no_instance_r
     assert asked_nodes(server) == {"gateway.test": {(48.85, 2.35)}}  # one node asked for the two towns
     tokyo = rows["ne-Q1490"]
     assert tokyo["source"] is None and tokyo["temp_c"] is None and tokyo["grid_lat"] is None and tokyo["grid_lon"] is None
+
+
+# ============================================================================
+# The beaches and the ski areas (ADR 0095)
+# ============================================================================
+
+BEACH = tw.Town("beach-paris-plages-test", "Paris Plages", None, "FR", 48.8590, 2.3410, None, tw.KIND_BEACH, "beach-paris-plages-test")
+SKI_AREA = tw.Town("ski-tignes-test", "Tignes", None, "FR", 45.4690, 6.9070, None, tw.KIND_SKI_AREA, "ski-tignes-test")
+
+
+async def test_a_beach_and_a_ski_area_are_rows_that_say_what_they_are_at_the_end_of_the_row(sim_clock: SimClock) -> None:
+    set_time(sim_clock, RECORDED_AT)
+    server = Instances()
+    s = service(server, towns=(TOWNS[0], TOWNS[2], BEACH, SKI_AREA))
+    assert await s.refresh()
+    answer = json.loads(s.answer()[0])
+    assert answer["fields"][-2:] == ["kind", "place_id"] and answer["fields"][: len(tw.FIELDS) - 2] == list(tw.FIELDS[:-2])
+    assert "kind" not in answer["units"] and "place_id" not in answer["units"]
+    rows = rows_by_id(json.dumps(answer).encode())
+    assert (rows["fr-75056"]["kind"], rows["fr-75056"]["place_id"]) == ("town", None)
+    assert (rows["ne-Q1490"]["kind"], rows["ne-Q1490"]["place_id"]) == ("town", None)
+    assert (rows[BEACH.id]["kind"], rows[BEACH.id]["place_id"]) == ("beach", "beach-paris-plages-test")
+    assert (rows[SKI_AREA.id]["kind"], rows[SKI_AREA.id]["place_id"]) == ("ski_area", "ski-tignes-test")
+    # read like a town: at the node of its own position, from the instance of its own position, the node shared with a town of it
+    assert rows[BEACH.id]["source"] == "meteofrance" and rows[BEACH.id]["temp_c"] is not None
+    assert (rows[BEACH.id]["grid_lat"], rows[BEACH.id]["grid_lon"]) == (rows["fr-75056"]["grid_lat"], rows["fr-75056"]["grid_lon"])
+    assert asked_nodes(server)["gateway.test"] == {(48.85, 2.35), (45.45, 6.9)}  # Paris and its beach are one node: one place asked
+    assert answer["count"] == 4 and answer["read_count"] == 4
+
+
+def test_a_list_written_before_the_kinds_is_read_as_towns(tmp_path: Path) -> None:
+    import gzip
+
+    path = tmp_path / "towns.json.gz"
+    rows = [["fr-75056", "Paris", None, "FR", 48.8566, 2.3522, 2_100_000]]
+    path.write_bytes(gzip.compress(json.dumps({"fields": list(tw.TOWN_FIELDS), "towns": rows}).encode()))
+    (paris,) = tw.load_towns(path)
+    assert paris.kind == tw.KIND_TOWN and paris.place_id is None
+
+
+@pytest.mark.parametrize(
+    "kind, place_id",
+    [("town", "beach-x"), ("beach", None), ("ski_area", None), ("harbour", "harbour-x")],
+)
+def test_a_row_whose_kind_and_place_id_disagree_is_refused(tmp_path: Path, kind: str, place_id: Optional[str]) -> None:
+    import gzip
+
+    path = tmp_path / f"towns-{kind}-{place_id}.json.gz"
+    rows = [["x-1", "Somewhere", None, "FR", 45.0, 5.0, None, kind, place_id]]
+    path.write_bytes(gzip.compress(json.dumps({"fields": list(tw.LIST_FIELDS), "towns": rows}).encode()))
+    with pytest.raises(ValueError):
+        tw.load_towns(path)
 
 
 def test_the_bundled_list_has_a_node_per_town_in_the_range_of_the_grid() -> None:
@@ -576,7 +632,8 @@ async def test_the_first_answer_is_pending_and_starts_a_read_in_the_background(s
     # on 2026-12-18 at 09:01 UTC (nobody had asked for the answer for a day, so nothing had been read), not a gap in the reading.
     assert all(row[7 : 7 + len(tw.WEATHER_FIELDS)] == [None] * len(tw.WEATHER_FIELDS) for row in json.loads(body)["towns"])
     # The node a town is read at is not a reading: it is there already, the very one the first read will ask.
-    assert all(row[-2:] == list(s.node_of[row[0]]) for row in json.loads(body)["towns"])
+    grid = tw.FIELDS.index("grid_lat")
+    assert all(row[grid : grid + 2] == list(s.node_of[row[0]]) for row in json.loads(body)["towns"])
     assert s._refresh_task is not None
     await s._refresh_task
     assert json.loads(s.answer()[0])["status"] == "ok"

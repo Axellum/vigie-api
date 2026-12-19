@@ -22,12 +22,20 @@ Sources (credits in ``app/attribution.py``, rows in ``SOURCES.md``):
   tiles, data © OpenStreetMap contributors, ODbL), added where the two sources above leave a cell of the weather grid that a map
   asks for without a town: ``tools/base_map_places.py`` replays the views of the site and keeps the cells that hold a pill most
   often, as many as one read of the list can take within the ceiling of ``towns_weather`` (``max_batches_a_read``).
+- **The beaches and the ski areas of France** (ADR 0095): every place of the repository's own catalogues of France,
+  ``app/data/beaches.json.gz`` and ``app/data/ski-areas.json.gz`` (``tools/build_beaches_ski_areas.py``: the IGN's BD TOPO and
+  OpenStreetMap), whose point is in France or in one of its overseas territories by Natural Earth's borders (``CountryIndex``): the
+  catalogue of France holds a few areas across the border whose point is abroad (Courmayeur, Grandvalira), and those stay out, as do
+  the catalogues of the other countries. Nothing is downloaded for them; their rows come after every row above, which do not move.
 
-What a town is in the file: an identifier (``fr-<INSEE code>``, ``ne-<Wikidata id>`` or ``ne-<name>-<country>``, ``bm-<id of the
-feature of the base map>``), its name as the source writes it, the French name when the source gives another one, its country (ISO 3166-1
-alpha-2), its position (4 decimals) and the population the source gives (Natural Earth's ``POP_MAX`` is its own estimate, said so in
-the credit; the base map gives none). Ordered by population, largest first, so that a map can take the first ones; the places of the
-base map come after all of them, the most often drawn first. No weather is in the file: the API reads it (ADR 0052).
+What a row is in the file: an identifier (``fr-<INSEE code>``, ``ne-<Wikidata id>`` or ``ne-<name>-<country>``, ``bm-<id of the
+feature of the base map>``, and for a beach or a ski area the identifier its catalogue gives it, ``beach-…`` or ``ski-…``), its name as
+the source writes it, the French name when the source gives another one, its country (ISO 3166-1 alpha-2), its position (4 decimals),
+the population the source gives (Natural Earth's ``POP_MAX`` is its own estimate, said so in the credit; the base map, the beaches and
+the ski areas give none), its ``kind`` (``town``, ``beach`` or ``ski_area``) and, for a beach or a ski area, ``place_id``, the identifier
+of ``GET /v1/beaches`` or ``GET /v1/ski/areas``. The towns are ordered by population, largest first, so that a map can take the first
+ones; the places of the base map come after all of them, the most often drawn first, then the ski areas and the beaches, in the order
+of their catalogues. No weather is in the file: the API reads it (ADR 0052).
 """
 
 from __future__ import annotations
@@ -49,8 +57,18 @@ sys.path.insert(0, str(REPO_ROOT))
 from app.collectors.budget import DEFAULT_BUDGET_FRACTION, QUOTAS  # noqa: E402
 from app.collectors.grid import DEFAULT_FORECAST_GRID_DEG, snap_to_grid  # noqa: E402
 from app.collectors.meteofrance_weather import in_france_box  # noqa: E402
+from app.services.beaches import BEACHES_FILE, SKI_AREAS_FILE  # noqa: E402
 from app.services.geoindex import CountryIndex  # noqa: E402
-from app.services.towns_weather import BATCH_SIZE, REFRESH_S, SOURCE_METEOFRANCE, SOURCE_OPEN_METEO  # noqa: E402
+from app.services.towns_weather import (  # noqa: E402
+    BATCH_SIZE,
+    KIND_BEACH,
+    KIND_SKI_AREA,
+    KIND_TOWN,
+    LIST_FIELDS,
+    REFRESH_S,
+    SOURCE_METEOFRANCE,
+    SOURCE_OPEN_METEO,
+)
 from tools import base_map_places as base_map  # noqa: E402
 from tools.build_geometries import download  # noqa: E402
 
@@ -83,6 +101,9 @@ COVERED_BY_COMMUNES = {"FR", "GP", "MQ", "GF", "RE", "YT"}
 # The overseas departments by their code in the list of communes.
 DEPARTMENT_COUNTRY = {"971": "GP", "972": "MQ", "973": "GF", "974": "RE", "976": "YT"}
 DECIMALS = 4
+# France and the overseas territories that have their own code in Natural Earth's borders (``CountryIndex``): a beach or a ski area of
+# the catalogues of France is kept when its point is in one of them (ADR 0095).
+FRENCH_TERRITORIES = ("FR", "GP", "MQ", "GF", "RE", "YT", "PM", "BL", "MF", "NC", "PF", "WF", "TF")
 
 
 def sha256(path: Path) -> str:
@@ -156,6 +177,42 @@ def world_towns(path: Path) -> list[dict[str, Any]]:
             }
         )
     return towns
+
+
+def french_places(
+    beaches_path: Path = BEACHES_FILE, ski_areas_path: Path = SKI_AREAS_FILE, countries: Optional[CountryIndex] = None
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """The ski areas and the beaches of the catalogues of France whose point is in France or one of its overseas territories, as rows
+    of the list (ADR 0095), and what was left out (printed by ``main``). A place whose point Natural Earth's borders put abroad only (an
+    area across the border, Courmayeur; a beach of Monaco) is left out: it is not given France by guess. Where the borders put the point
+    in two countries, one of them French (they are coarse, Avoriaz), the French one is its country."""
+    countries = countries or CountryIndex.from_file()
+    with gzip.open(ski_areas_path, "rt", encoding="utf-8") as handle:
+        areas = json.load(handle)["areas"]
+    with gzip.open(beaches_path, "rt", encoding="utf-8") as handle:
+        beaches = json.load(handle)["beaches"]
+    rows: list[dict[str, Any]] = []
+    left_out: dict[str, list[str]] = {KIND_SKI_AREA: [], KIND_BEACH: []}
+    for kind, places in ((KIND_SKI_AREA, areas), (KIND_BEACH, beaches)):
+        for place in places:
+            lat, lon = round(float(place["lat"]), DECIMALS), round(float(place["lon"]), DECIMALS)
+            found = countries.countries_for_point(lat, lon)
+            country = next((code for code in found if code in FRENCH_TERRITORIES), None)
+            if country is None:
+                left_out[kind].append(f"{place['name']} ({'/'.join(found) or 'no country'})")
+                continue
+            rows.append(
+                {"id": place["id"], "name": place["name"], "name_fr": None, "country": country, "lat": lat, "lon": lon,
+                 "population": None, "kind": kind, "place_id": place["id"]}
+            )  # fmt: skip
+    report = {
+        "ski_areas": len(areas),
+        "ski_areas_kept": sum(1 for row in rows if row["kind"] == KIND_SKI_AREA),
+        "beaches": len(beaches),
+        "beaches_kept": sum(1 for row in rows if row["kind"] == KIND_BEACH),
+        "left_out_abroad": left_out,
+    }
+    return rows, report
 
 
 def max_batches_a_read() -> int:
@@ -262,7 +319,7 @@ def base_map_towns(tiles_dir: Path, towns: list[dict[str, Any]], max_batches: in
 
 
 def build(
-    cache_dir: Path, offline: bool, base_map_cells: bool = True, max_batches: Optional[int] = None
+    cache_dir: Path, offline: bool, base_map_cells: bool = True, max_batches: Optional[int] = None, beaches_and_ski_areas: bool = True
 ) -> tuple[dict[str, Any], Optional[dict[str, Any]]]:
     communes = cache_dir / "communes-france-2026.csv.gz"
     places = cache_dir / f"ne_10m_populated_places-{NE_COMMIT[:7]}.geojson"
@@ -297,7 +354,28 @@ def build(
              "file": f"{BASEMAP_URL}/manifest.json", "sha256": BASEMAP_TILES_SHA256, "licence": "ODbL 1.0",
              "kept": "the cities, towns and villages of the tiles, where the cell of the weather grid holds none of the towns above"}
         )  # fmt: skip
-    fields = ["id", "name", "name_fr", "country", "lat", "lon", "population"]
+    for town in towns:
+        town.setdefault("kind", KIND_TOWN)
+        town.setdefault("place_id", None)
+    if beaches_and_ski_areas:
+        # After every town, which do not move (ADR 0095): the nodes they add are counted by the tests of the list and in the report.
+        rows, places_report = french_places()
+        held = nodes_by_source(towns)
+        towns = towns + rows
+        after = nodes_by_source(towns)
+        places_report["nodes_before"] = held
+        places_report["nodes_after"] = after
+        places_report["batches_a_read_before"] = base_map.batches_needed(held, BATCH_SIZE)
+        places_report["batches_a_read_after"] = base_map.batches_needed(after, BATCH_SIZE)
+        report = {**(report or {}), "beaches_and_ski_areas": places_report}
+        for path, kept in ((SKI_AREAS_FILE, "the ski areas whose point is in France or one of its overseas territories"),
+                           (BEACHES_FILE, "the beaches whose point is in France or one of its overseas territories")):
+            sources.append(
+                {"name": f"Vigie's catalogue of France, {path.name} (IGN BD TOPO and OpenStreetMap)",
+                 "url": "https://github.com/Axellum/vigie-api/blob/main/app/data/README.md", "file": f"app/data/{path.name}",
+                 "sha256": sha256(path), "licence": "ODbL 1.0 (OpenStreetMap), Licence Ouverte 2.0 (IGN)", "kept": kept}
+            )  # fmt: skip
+    fields = list(LIST_FIELDS)
     return {"sources": sources, "fields": fields, "towns": [[town[name] for name in fields] for town in towns]}, report
 
 
@@ -308,14 +386,20 @@ def main() -> int:
     parser.add_argument("--output", type=Path, default=OUTPUT)
     parser.add_argument("--no-base-map", action="store_true", help="the list of ADR 0052 alone, without the places of the base map")
     parser.add_argument("--max-batches", type=int, default=None, help=f"requests of one read (default: {max_batches_a_read()}, from the ceiling)")
+    parser.add_argument("--no-places", action="store_true", help="without the beaches and the ski areas of France (ADR 0095)")
     args = parser.parse_args()
-    data, report = build(args.cache_dir, args.offline, base_map_cells=not args.no_base_map, max_batches=args.max_batches)
+    data, report = build(
+        args.cache_dir, args.offline, base_map_cells=not args.no_base_map, max_batches=args.max_batches, beaches_and_ski_areas=not args.no_places
+    )
     if report:
         print(json.dumps(report, indent=2, ensure_ascii=False), file=sys.stderr)
     payload = json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     args.output.write_bytes(gzip.compress(payload, compresslevel=9, mtime=0))
     countries = {row[3] for row in data["towns"]}
-    print(f"{len(data['towns'])} towns in {len(countries)} countries, {args.output.stat().st_size} bytes: {args.output}", file=sys.stderr)
+    kinds: dict[str, int] = {}
+    for row in data["towns"]:
+        kinds[row[7]] = kinds.get(row[7], 0) + 1
+    print(f"{len(data['towns'])} rows ({kinds}) in {len(countries)} countries, {args.output.stat().st_size} bytes: {args.output}", file=sys.stderr)
     return 0
 
 
