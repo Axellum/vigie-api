@@ -37,7 +37,7 @@ import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
-from typing import Any, Optional
+from typing import Any, ClassVar, Optional
 from urllib.parse import urlsplit
 
 import httpx
@@ -458,6 +458,15 @@ class JTWCCollector(BaseCollector[list[HazardAlert]]):
         self._feed: Optional[Feed] = None
         self._texts: dict[tuple[str, int], JTWCStorm] = {}  # (text address, warning number of the feed) -> the storm read
         self._failed: dict[tuple[str, int], float] = {}  # a text that could not be read -> when to ask for it again
+
+    # The storms and their warnings are held apart (``last_state``): they are kept with the hazards for a restart.
+    kept_state_type: ClassVar[Any] = JTWCState
+
+    def _kept_state(self) -> JTWCState:
+        return self.last_state
+
+    def _restore_kept_state(self, state: JTWCState) -> None:
+        self.last_state = state
 
     async def _collect(self, client: httpx.AsyncClient, **kwargs: Any) -> Collected[list[HazardAlert]]:
         previous: Optional[CacheEntry[list[HazardAlert]]] = kwargs.get("previous")

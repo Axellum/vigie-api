@@ -19,7 +19,7 @@ from app.collectors.aurora import (
     SWPCSolarWindCollector,
 )
 from app.collectors.avalanches import EuregioAvalancheCollector, SLFAvalancheCollector
-from app.collectors.base import CacheEntry
+from app.collectors.base import BaseCollector, CacheEntry, kept_value_type
 from app.collectors.disasters import GDACSCollector, NOAANWSCollector
 from app.collectors.dwd import DWDCollector
 from app.collectors.eccc import ECCCCollector
@@ -139,6 +139,30 @@ def forecast_provider(payload: Optional[dict[str, Any]] = None) -> Provider:
         return httpx.Response(200, json=body)
 
     return Provider(answer=answer)
+
+
+def kept_round_trip_problem(collector: BaseCollector[Any], value: Any) -> Optional[str]:
+    """What is lost when ``value``, an answer of ``collector``, is written and read back as for a restart (ADR 0099), or ``None``.
+
+    The copy read back must be the same answer, its private attributes included (the shape of a warning's area), and so must what
+    the collector holds outside its cache (``kept_state_type``). A value a collector converts to keep (``kept_type``) is compared in
+    that form, by what pydantic writes of it and by its private attributes.
+    """
+    from app.collectors.kept import KeptCodec, privates
+
+    kind = collector.kept_type if collector.kept_type is not None else kept_value_type(type(collector))
+    codec = KeptCodec.of(kind, collector.kept_state_type)
+    kept, state = collector._to_kept(value), collector._kept_state()
+    try:
+        value_back, state_back = codec.decode(codec.encode(kept, state))
+    except Exception as exc:  # noqa: BLE001 - what cannot be written or read is the finding
+        return f"{type(exc).__name__}: {exc}"
+    written = codec.value.dump_python(kept, mode="json")
+    if not (value_back == kept or (codec.value.dump_python(value_back, mode="json") == written and privates(value_back) == privates(kept))):
+        return "the answer read back is not the answer written"
+    if codec.state is not None and state_back != state:
+        return "what the collector holds outside its cache is not read back as it was"
+    return None
 
 
 def unavailable_client() -> httpx.AsyncClient:

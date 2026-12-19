@@ -28,7 +28,7 @@ import re
 import zipfile
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
-from typing import Any, Optional
+from typing import Any, ClassVar, Optional
 from urllib.parse import urlsplit
 
 import httpx
@@ -431,6 +431,15 @@ class NHCCollector(BaseCollector[list[HazardAlert]]):
         self.last_state: NHCState = NHCState()
         self._bundles: dict[str, StormForecast] = {}
         self._failed: dict[str, float] = {}  # a bundle that could not be read -> when to ask for it again
+
+    # The storms and their forecasts are held apart (``last_state``): they are kept with the hazards for a restart.
+    kept_state_type: ClassVar[Any] = NHCState
+
+    def _kept_state(self) -> NHCState:
+        return self.last_state
+
+    def _restore_kept_state(self, state: NHCState) -> None:
+        self.last_state = state
 
     async def _collect(self, client: httpx.AsyncClient, **kwargs: Any) -> Collected[list[HazardAlert]]:
         previous: Optional[CacheEntry[list[HazardAlert]]] = kwargs.get("previous")

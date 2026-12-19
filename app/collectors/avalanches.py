@@ -34,10 +34,10 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, Optional, Sequence
+from typing import Any, ClassVar, Optional, Sequence
 
 import httpx
-from shapely.geometry import Point, box, shape
+from shapely.geometry import Point, box, mapping, shape
 from shapely.prepared import prep
 from shapely.strtree import STRtree
 
@@ -473,8 +473,37 @@ def parse_slf_geojson(payload: dict[str, Any], now_utc: datetime) -> SLFFeed:
             continue
         features.append(_SLFFeature(bulletin=bulletin, geom=geom, prep=prep(geom)))
 
+    return _slf_feed(features, now_utc)
+
+
+def _slf_feed(features: list[_SLFFeature], fetched_utc: datetime) -> SLFFeed:
     tree = STRtree([f.geom for f in features]) if features else None
-    return SLFFeed(features=tuple(features), tree=tree, fetched_utc=now_utc)
+    return SLFFeed(features=tuple(features), tree=tree, fetched_utc=fetched_utc)
+
+
+@dataclass(frozen=True)
+class SLFKeptFeed:
+    """An SLF feed as it is kept for a restart (ADR 0099): the bulletins and their areas (GeoJSON); the index is built again."""
+
+    bulletins: tuple[AvalancheBulletin, ...]
+    areas: tuple[dict[str, Any], ...]
+    fetched_utc: datetime
+
+
+def slf_kept_feed(feed: SLFFeed) -> SLFKeptFeed:
+    return SLFKeptFeed(
+        bulletins=tuple(f.bulletin for f in feed.features),
+        areas=tuple(mapping(f.geom) for f in feed.features),
+        fetched_utc=feed.fetched_utc,
+    )
+
+
+def slf_feed_of(kept: SLFKeptFeed) -> SLFFeed:
+    features = []
+    for bulletin, area in zip(kept.bulletins, kept.areas, strict=True):
+        geom = shape(area)
+        features.append(_SLFFeature(bulletin=bulletin, geom=geom, prep=prep(geom)))
+    return _slf_feed(features, kept.fetched_utc)
 
 
 def parse_euregio_json(
@@ -524,6 +553,15 @@ class SLFAvalancheCollector(BaseCollector[SLFFeed]):
             ttl_seconds=AVALANCHE_TTL_SECONDS,
             http_client=http_client,
         )
+
+    # The feed holds a spatial index that pydantic cannot write: it is kept for a restart as its bulletins and areas (ADR 0099).
+    kept_type: ClassVar[Any] = SLFKeptFeed
+
+    def _to_kept(self, value: SLFFeed) -> SLFKeptFeed:
+        return slf_kept_feed(value)
+
+    def _from_kept(self, kept: SLFKeptFeed) -> SLFFeed:
+        return slf_feed_of(kept)
 
     async def fetch_feed(self, allow_stale_on_error: bool = True) -> Fetched[SLFFeed]:
         return await self.fetch_ex(cache_key="feed", allow_stale_on_error=allow_stale_on_error)

@@ -30,7 +30,7 @@ import re
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
-from typing import Any, Optional
+from typing import Any, ClassVar, Optional
 
 import httpx
 
@@ -713,6 +713,16 @@ class TsunamiCollector(BaseCollector[list[HazardAlert]]):
         self._listing: Optional[Listing] = None
         self._messages: dict[str, Message] = {}
         self._failed: dict[str, float] = {}  # a document that could not be read -> when to ask for it again
+
+    # The events and their messages are held apart (``last_state``, read for the vigilances too): they are kept with the hazards
+    # for a restart.
+    kept_state_type: ClassVar[Any] = TsunamiState
+
+    def _kept_state(self) -> TsunamiState:
+        return self.last_state
+
+    def _restore_kept_state(self, state: TsunamiState) -> None:
+        self.last_state = state
 
     async def _collect(self, client: httpx.AsyncClient, **kwargs: Any) -> Collected[list[HazardAlert]]:
         previous: Optional[CacheEntry[list[HazardAlert]]] = kwargs.get("previous")
