@@ -346,6 +346,11 @@ class BaseCollector(ABC, Generic[T]):
         entry = self._cache.get(cache_key)
         return entry.value if entry is not None else None
 
+    def cached_age_s(self, cache_key: str = "global") -> Optional[int]:
+        """Seconds since the provider gave the value held for ``cache_key`` (its last refresh); ``None`` when none is held."""
+        entry = self._cache.get(cache_key)
+        return None if entry is None else max(0, int(clock.monotonic() - entry.stored_at))
+
     def _record_success(
         self,
         elapsed_ms: float,

@@ -6,8 +6,8 @@ For each, after one good read the service fails (HTTP 503) once the answer is pa
 - the collector serves its last answer marked stale; three failures in a row open its circuit, nothing is asked while it is open
   (60 s), and the first read once the service is back is fresh and closes it;
 - and what the API makes of it: the river discharge of ``GET /v1/point`` is served with ``stale`` set; the volcanoes are still
-  listed among the hazards and the source still counts as answering, and the Kp of ``GET /v1/point`` is still given, and no field
-  of either answer says that they are old (what the tests show, not a choice they make);
+  listed among the hazards, but the source no longer counts as answering: it is listed as stale, with the age of its answer; and the
+  Kp is still given, marked ``stale`` with the age of the answer (until then, both read as fresh: fixed with these tests);
 - a source that never answered gives nothing: no river discharge, the volcanoes left out and the source not counted, every value of
   the space weather unknown.
 
@@ -118,7 +118,7 @@ def volcanoes_of(api: AggregatorService) -> tuple[list[str], int, int]:
     return [h.title for h in hazards if "Great Sitkin" in h.title], sources_ok, sources_total
 
 
-def test_the_volcanoes_stay_listed_when_the_usgs_fails_and_nothing_says_they_are_old(tmp_path: Path, sim_clock: SimClock) -> None:
+def test_the_volcanoes_stay_listed_when_the_usgs_fails_and_the_source_is_said_stale_not_answering(tmp_path: Path, sim_clock: SimClock) -> None:
     usgs = Service(VOLCANOES)
     volcano = USGSVolcanoCollector(http_client=usgs.client())
     api = make_service(tmp_path / "volcano.db", volcano=volcano)
@@ -130,8 +130,10 @@ def test_the_volcanoes_stay_listed_when_the_usgs_fails_and_nothing_says_they_are
     sim_clock.advance(volcano.ttl_seconds + 1)
     assert asyncio.run(volcano.fetch_ex()).stale is True  # the collector knows its answer is old
     again, sources_ok_later, _ = volcanoes_of(api)
-    assert again == listed and sources_ok_later == 1  # the hazards do not: the source counts as answering, the volcano is listed
-    assert volcano.consecutive_failures == 2  # the two reads past the 10 minutes asked the USGS
+    assert again == listed and sources_ok_later == 0  # the volcano is still listed, but the source no longer counts as answering
+    reading = asyncio.run(api.collect_hazards_reading())
+    assert [(s.provider, s.fetched_age_s) for s in reading.stale] == [("usgs_volcano_gvp", volcano.ttl_seconds + 1)]
+    assert volcano.consecutive_failures == 3  # the three reads past the 10 minutes asked the USGS
 
 
 def test_three_failures_of_the_usgs_open_its_circuit_and_the_next_read_closes_it(sim_clock: SimClock) -> None:
@@ -159,20 +161,21 @@ def test_a_usgs_that_never_answered_leaves_the_volcanoes_out_and_is_not_counted(
 # ------------------------------------------------------------------------------------------------------------ NOAA SWPC Kp
 
 
-def test_the_kp_of_a_point_is_still_given_when_swpc_fails_and_nothing_says_it_is_old(tmp_path: Path, sim_clock: SimClock) -> None:
+def test_the_kp_of_a_point_is_still_given_when_swpc_fails_and_said_stale_with_its_age(tmp_path: Path, sim_clock: SimClock) -> None:
     swpc = Service(KP)
     collector = NOAASWPCCollector(http_client=swpc.client())
     api = make_service(tmp_path / "swpc.db", swpc=collector)
 
     first = asyncio.run(api.get_space_weather_safe())
     assert first.solar_kp == 6.3 and first.solar_storm_level == "G2"
+    assert "stale" not in first.model_dump()  # a fresh answer reads as it always did
 
     swpc.up = False
     sim_clock.advance(collector.ttl_seconds + 1)
     assert asyncio.run(collector.fetch_ex()).stale is True  # the collector knows its answer is old
     later = asyncio.run(api.get_space_weather_safe())
-    assert later == first  # the answer of the point does not
-    assert set(SpaceWeatherStatus.model_fields) == {"solar_kp", "solar_storm_level", "gps_degraded", "hf_radio_blackout_risk", "attribution"}
+    assert (later.solar_kp, later.solar_storm_level, later.attribution) == (first.solar_kp, first.solar_storm_level, first.attribution)
+    assert later.model_dump()["stale"] is True and later.model_dump()["fetched_age_s"] == collector.ttl_seconds + 1  # and so does the answer
 
 
 def test_three_failures_of_swpc_open_its_circuit_and_the_next_read_closes_it(sim_clock: SimClock) -> None:

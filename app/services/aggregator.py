@@ -276,6 +276,7 @@ from app.models.schemas import (
     SimulationScenario,
     SnapshotResponse,
     SpaceWeatherStatus,
+    StaleSource,
     ZoneWeather,
 )
 from app.models.shortterm import ShortTerm
@@ -327,6 +328,19 @@ HAZARD_RECORD_REFRESH_S = 60.0
 # a minute (the probe) is let through. The read goes on in its own task after the wait (see ``get_flood_risk_safe``).
 FLOOD_POINT_WAIT_S = 0.6
 
+# How old the last answer of a source may be to be served, stale, once the source fails. A stale answer never reads as a fresh one
+# (as ADR 0094 for the hourly part): it is marked with its age, and a hazard source that serves one is not counted among those that
+# answered. Past the ceiling the source gives nothing, as when it never answered. A hazard source is read every 1 to 10 minutes;
+# the ceilings are about what its answer still says:
+# - volcanoes (USGS elevated alerts): 24 h. An alert level changes over days or weeks, and a volcano that leaves the list is no
+#   longer in alert: a day-old list still says what is in alert, and the coverage says it is old;
+# - earthquakes, GDACS, the NWS alerts, the cyclones and the tsunami messages: 6 h. A cyclone advisory comes every 6 h and the other
+#   feeds change by the minute: past two advisories, an old list says nothing useful any more;
+# - the Kp of NOAA SWPC: 3 h, one Kp interval. Past it a newer interval has closed: the value served would be the one before.
+HAZARD_STALE_MAX_AGE_S: dict[str, int] = {"usgs_volcano_gvp": 24 * 3600}
+HAZARD_STALE_MAX_AGE_DEFAULT_S = 6 * 3600
+SPACE_WEATHER_STALE_MAX_AGE_S = 3 * 3600
+
 
 def _hazard_inputs(
     source_lists: list[Optional[list[Any]]],
@@ -362,6 +376,23 @@ class _HazardMemo:
         return len(inputs) == len(self.inputs) and all(
             a is b or (isinstance(a, int) and a == b) for a, b in zip(inputs, self.inputs, strict=True)
         )
+
+
+def _served_stale(collector: Any) -> bool:
+    """Whether the value ``collector.fetch()`` just handed back is its last answer served after a failure (the same test as the
+    readings of ``_note_source_reads``): the last request failed, or the circuit keeps the provider from being asked."""
+    return collector.consecutive_failures > 0 or collector.circuit_state != CircuitState.CLOSED
+
+
+@dataclass(frozen=True)
+class HazardReading:
+    """One reading of the hazard sources: the hazards, the sources that answered, the sources polled, and the sources whose last
+    answer is served stale (their hazards are in the list, they are not counted among those that answered)."""
+
+    hazards: list[HazardAlert]
+    sources_ok: int
+    sources_total: int
+    stale: tuple[StaleSource, ...] = ()
 
 EVENTS_NOTE = (
     "The events are Vigie's own grouping (ADR 0012): `title`, `level`, `areas_count`, the period and `bbox` are worked out (listed in "
@@ -1864,22 +1895,37 @@ class AggregatorService:
         return None, False
 
     async def collect_hazards_with_status(self) -> tuple[list[HazardAlert], int, int]:
+        """``collect_hazards_reading`` as ``(hazards, sources_ok, sources_total)``."""
+        reading = await self.collect_hazards_reading()
+        return reading.hazards, reading.sources_ok, reading.sources_total
+
+    async def collect_hazards_reading(self) -> HazardReading:
         """Collect, de-duplicate and record the hazards.
 
-        Returns ``(hazards, sources_ok, sources_total)``. A source that raised (and has no
-        cached value) counts as not answering, so an empty list from a working source can be
-        told apart from "no source answered".
+        A source that raised (and has no cached value) counts as not answering, so an empty list from a working source can be
+        told apart from "no source answered". A source that failed and serves its last answer (stale) is not counted either: its
+        hazards are kept, and it is listed in ``stale`` with the age of that answer, up to ``HAZARD_STALE_MAX_AGE_S``; past it the
+        source gives nothing.
         """
         collectors = self.hazard_collectors()
         results = await asyncio.gather(*(c.fetch() for c in collectors), return_exceptions=True)
 
-        raw_hazards: list[HazardAlert] = []
+        values: list[Any] = []
+        stale: list[StaleSource] = []
         sources_ok = 0
-        for res in results:
-            if isinstance(res, list):
+        for collector, res in zip(collectors, results, strict=True):
+            if not isinstance(res, list):
+                values.append(res)
+            elif not _served_stale(collector):
                 sources_ok += 1
-                raw_hazards.extend(res)
-        await self._note_source_reads_async(collectors, list(results))
+                values.append(res)
+            elif (age := self._stale_age_within(collector, HAZARD_STALE_MAX_AGE_S.get(collector.provider_id, HAZARD_STALE_MAX_AGE_DEFAULT_S))) is not None:
+                stale.append(StaleSource(provider=collector.provider_id, fetched_age_s=age))
+                values.append(res)
+            else:
+                values.append(None)  # too old to be served: the source gives nothing, as when it never answered
+        raw_hazards: list[HazardAlert] = [h for value in values if isinstance(value, list) for h in value]
+        await self._note_source_reads_async(collectors, values)
 
         if self.simulation_active and self.simulated_hazards:
             raw_hazards.extend(self.simulated_hazards)
@@ -1893,7 +1939,7 @@ class AggregatorService:
         # 2026-11-17), yet its inputs change only when a source is read again: the collectors hand back the very same cached lists
         # until then. While every input is the same object as last time, the last result is served again.
         inputs = _hazard_inputs(
-            [res if isinstance(res, list) else None for res in results],
+            [value if isinstance(value, list) else None for value in values],
             self.simulated_hazards if self.simulation_active else None,
             self.monitored_zones,
             recent_fires,
@@ -1907,7 +1953,7 @@ class AggregatorService:
                 # The history keeps "last seen active" (``updated_utc``) for the lasting hazards: refresh it now and then.
                 memo.recorded_at = now
                 await clock.run_blocking(self._record_hazards, memo.hazards)
-            return list(memo.hazards), sources_ok, len(results)
+            return HazardReading(list(memo.hazards), sources_ok, len(results), tuple(stale))
 
         def _fuse_annotate_and_record() -> list[HazardAlert]:
             fused = deduplicate_hazards(raw_hazards)
@@ -1921,7 +1967,13 @@ class AggregatorService:
 
         enriched = await clock.run_blocking(_fuse_annotate_and_record)
         self._hazard_memo = _HazardMemo(inputs=inputs, hazards=tuple(enriched), recorded_at=now)
-        return enriched, sources_ok, len(results)
+        return HazardReading(enriched, sources_ok, len(results), tuple(stale))
+
+    @staticmethod
+    def _stale_age_within(collector: Any, max_age_s: int) -> Optional[int]:
+        """The age of the answer ``collector`` holds, when it is at most ``max_age_s``; ``None`` past it or when none is held."""
+        age = collector.cached_age_s()
+        return age if age is not None and age <= max_age_s else None
 
     def _record_hazards(self, hazards: Any) -> None:
         """Write the hazards to the history; a failure of the storage never stops the hazards."""
@@ -1979,10 +2031,16 @@ class AggregatorService:
         return list(bundle.get("hourly_cloud_cover", [])), None, credit_text(*MET_NORWAY_WEATHER)
 
     async def get_space_weather_safe(self) -> SpaceWeatherStatus:
-        """Read the NOAA SWPC space weather. If SWPC cannot be read every value is unknown (``None``)."""
+        """Read the NOAA SWPC space weather. If SWPC cannot be read every value is unknown (``None``).
+
+        When SWPC fails after a good read its last answer is served, marked ``stale`` with its age, up to
+        ``SPACE_WEATHER_STALE_MAX_AGE_S`` (one Kp interval); past it every value is unknown."""
         status = await _or_none(self.swpc.fetch())
         if status is None:
             status = SpaceWeatherStatus()
+        elif _served_stale(self.swpc):
+            age = self._stale_age_within(self.swpc, SPACE_WEATHER_STALE_MAX_AGE_S)
+            status = SpaceWeatherStatus() if age is None else status.model_copy(update={"stale": True, "fetched_age_s": age})
         if self.simulation_active and self.active_scenario == SimulationScenario.MEGA_TSUNAMI_JAPAN:
             return SpaceWeatherStatus(
                 solar_kp=max(status.solar_kp or 0.0, 6.3),
@@ -2740,7 +2798,7 @@ class AggregatorService:
 
         (
             (weather_bundle, fallback_used),
-            (all_hazards, hazards_sources_ok, hazards_sources_total),
+            hazard_reading,
             space_status,
             flood_status,
             aqi_status,
@@ -2762,7 +2820,7 @@ class AggregatorService:
                 elevation_m=elevation_m,
                 forecast_grid_deg=fine_grid_deg,
             ),
-            self.collect_hazards_with_status(),
+            self.collect_hazards_reading(),
             self.get_space_weather_safe(),
             self.get_flood_risk_safe(lat, lon),
             self.get_air_quality_safe(lat, lon),
@@ -2811,6 +2869,8 @@ class AggregatorService:
                 attribution=SIMULATION_CREDIT,
             )
 
+        all_hazards = hazard_reading.hazards
+        hazards_sources_ok, hazards_sources_total = hazard_reading.sources_ok, hazard_reading.sources_total
         if hazards_sources_total == 0 or hazards_sources_ok == 0:
             hazards_coverage: Literal["complete", "partial", "unavailable"] = "unavailable"
         elif hazards_sources_ok < hazards_sources_total:
@@ -2923,6 +2983,7 @@ class AggregatorService:
             hazards_coverage=hazards_coverage,
             hazards_sources_ok=hazards_sources_ok,
             hazards_sources_total=hazards_sources_total,
+            hazards_sources_stale=list(hazard_reading.stale) or None,
             current=current_weather,
             daily=list(weather_bundle.get("daily_10d") or [])[:days_count] if weather_bundle else [],
             hourly=hourly_points,
@@ -3058,12 +3119,13 @@ class AggregatorService:
         ]
         aqi_tasks = [self.get_air_quality_safe(float(z["lat"]), float(z["lon"])) for z in zones_cfg]
 
-        (all_hazards, sources_ok, sources_total), space_status, *rest = await asyncio.gather(
-            self.collect_hazards_with_status(),
+        hazard_reading, space_status, *rest = await asyncio.gather(
+            self.collect_hazards_reading(),
             self.get_space_weather_safe(),
             *weather_tasks,
             *aqi_tasks,
         )
+        all_hazards, sources_ok, sources_total = hazard_reading.hazards, hazard_reading.sources_ok, hazard_reading.sources_total
         zone_results = rest[: len(zones_cfg)]
         aqi_results = rest[len(zones_cfg) :]
 
@@ -3148,6 +3210,9 @@ class AggregatorService:
             active_yellow_count=yellow_count if hazards_known else None,
             hazard_sources_ok=sources_ok,
             hazard_sources_total=sources_total,
+            hazard_sources_stale=list(hazard_reading.stale) or None,
+            space_weather_stale=True if space_status.stale else None,
+            space_weather_fetched_age_s=space_status.fetched_age_s if space_status.stale else None,
             solar_kp=space_status.solar_kp,
             solar_storm_level=space_status.solar_storm_level,
             gps_degraded=space_status.gps_degraded,
