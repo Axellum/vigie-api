@@ -446,8 +446,11 @@ def test_flood_parser_draws_no_level_from_the_ensemble_spread() -> None:
 
 
 def test_flood_parser_without_mean_has_no_level() -> None:
-    status = OpenMeteoFloodCollector.parse_response({"daily": {"river_discharge": [12.0, 14.0]}})
+    # The ensemble maximum is given: without it the answer is malformed (tests/test_flood_null_discharge.py), never read from the
+    # discharge.
+    status = OpenMeteoFloodCollector.parse_response({"daily": {"river_discharge": [12.0, 14.0], "river_discharge_max": [13.0, 15.0]}})
     assert status.river_discharge_m3s == 12.0
+    assert status.river_discharge_max_m3s == 15.0
     assert status.river_discharge_mean_m3s is None
     assert status.anomaly_ratio is None
     assert status.flood_alert_level is None
