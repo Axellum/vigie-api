@@ -13,6 +13,7 @@ The answers are those recorded on 2026-12-18 at Paris (``tests/fixtures/point_ho
 
 from __future__ import annotations
 
+import asyncio
 import json
 from datetime import datetime, timezone
 from pathlib import Path
@@ -22,6 +23,7 @@ import httpx
 import pytest
 
 from app import clock as app_clock
+from app.collectors.base import CollectorUnavailableError
 from app.collectors.meteofrance_weather import MeteoFranceWeatherCollector
 from app.collectors.weather import OpenMeteoCollector
 from app.models.schemas import CircuitState, DeviceType
@@ -220,6 +222,77 @@ async def test_a_failure_of_a_read_ahead_of_any_visitor_keeps_no_visitor_from_th
     point = await _full_point(service, *MADRID)
     assert point.hourly
     assert [r.url.host for r in provider.with_param("past_hours")] == ["open-meteo.internal", "open-meteo.internal", "api.open-meteo.com"]
+
+
+@pytest.mark.asyncio
+async def test_a_visitor_who_shares_a_failed_read_ahead_keeps_no_failure_for_the_visitors_after_him(
+    recorded_clock: SimClock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A visitor's full point that comes while the read ahead of the same cell is on its way shares that read (``BaseCollector`` joins
+    the requests in flight), which cannot ask the public API. When our own instance fails it, that visitor goes without the hours, as
+    before ADR 0094; but the failure is not kept for the visitors after him, since the public API was never asked: the next one, a
+    second later, reads the part from it. Found by a review of #339, where the visitor kept the failure a minute in his own name."""
+    monkeypatch.setenv("VIGIE_OPEN_METEO_FORECAST_URL", "http://open-meteo.internal:8081/v1/forecast")
+    recorded = OpenMeteo()
+    started, release = asyncio.Event(), asyncio.Event()
+
+    class HeldInstance(Provider):
+        """Our own instance holds the read ahead of the hourly part until the test lets it answer 503."""
+
+        async def __call__(self, request: httpx.Request) -> httpx.Response:
+            self.requests.append(request)
+            if request.url.host == "open-meteo.internal" and "past_hours" in request.url.params:
+                started.set()
+                await release.wait()
+                return httpx.Response(503)
+            return recorded.respond(request)
+
+    provider = HeldInstance()
+    service = _whole_service(tmp_path, provider)
+    warm = asyncio.create_task(service.warm_point(*MADRID))
+    await asyncio.wait_for(started.wait(), 5)
+    visitor = asyncio.create_task(_full_point(service, *MADRID))
+    for _ in range(50):
+        await asyncio.sleep(0)
+    assert not visitor.done()  # waiting for the read ahead it joined
+    release.set()
+    assert await warm
+    assert (await visitor).hourly is None  # it shared a read that could not ask the public API
+    assert [r.url.host for r in provider.with_param("past_hours")] == ["open-meteo.internal"]
+
+    recorded_clock.advance(1)
+    point = await _full_point(service, *MADRID)
+    assert point.hourly
+    assert [r.url.host for r in provider.with_param("past_hours")] == ["open-meteo.internal", "open-meteo.internal", "api.open-meteo.com"]
+
+
+@pytest.mark.asyncio
+async def test_a_failure_is_kept_even_when_every_caller_of_the_read_was_cancelled(recorded_clock: SimClock, tmp_path: Path) -> None:
+    """A read, once sent, goes on when its callers are gone (a client that hangs up: ``BaseCollector`` shares it in a task of its own).
+    Its failure is kept by the read itself, not by a caller: the next call within the delay asks nothing. Found by a review of #339,
+    where a read whose only caller was cancelled kept nothing, and the cell was asked again at once."""
+    public = OpenMeteo()
+    public.fail_hourly = True
+    collector = OpenMeteoCollector(http_client=public.client())
+
+    caller = asyncio.create_task(collector.fetch_hourly(*MADRID, expired_fallback=False))
+    while not public.with_param("past_hours"):
+        await asyncio.sleep(0)
+    caller.cancel()
+    await asyncio.gather(caller, return_exceptions=True)
+    for _ in range(20):  # the read itself goes on, and fails
+        await asyncio.sleep(0)
+    assert collector.failures_total == 1
+
+    recorded_clock.advance(collector.recovery_timeout_seconds - 1)
+    with pytest.raises(CollectorUnavailableError):
+        await collector.fetch_hourly(*MADRID, expired_fallback=False)
+    assert public.hourly_asked(*MADRID) == 1  # within the delay: not asked again
+
+    recorded_clock.advance(1)
+    public.fail_hourly = False
+    assert (await collector.fetch_hourly(*MADRID, expired_fallback=False))["hourly_all"]
+    assert public.hourly_asked(*MADRID) == 2
 
 
 @pytest.mark.asyncio
