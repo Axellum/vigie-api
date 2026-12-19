@@ -381,6 +381,18 @@ after which to ask again (`retry_s`; `paused` when the hour's share is used up).
 that route belongs to the site, not to the API, and another instance does not have it. The answers are trimmed to what the
 pills and the sheet draw.
 
+**At the moment "now", the pills come first from the API's summary of the towns** (`GET /v1/towns/weather`, ADR 0052 and
+0089 of the API), as on the website: one answer the API keeps ready for a fixed list of about 3,800 towns, with the
+conditions of each cell of the grid and the rain of its next 3 hours. The card asks with `now`; each town whose cell the
+summary holds comes with its row (`now`) and needs no `/v1/points`, and only the other cells are read as above. The
+integration asks the summary when a card asks for "now" and the one it holds is older than 5 minutes (the answer's
+`max-age`), with its `ETag` (a 304 while the API has not read its towns again, twice an hour); a row read more than 2 hours
+ago is not drawn, and an answer the API says cannot be used (`stale`, not `ok`) is dropped at once: those cells are read
+through `/v1/points`. The rain of a pill drawn from a row is the model's 3 hours (`rain_3h_mm`), the very sum the card makes
+of a forecast read in full, so a pill keeps its figure when its cell is read in full. The other moments of the bar and the
+sheet of a town read the cell in full, as before. The summary is one more request of the API's general zone on a public
+server (300 a minute for an address), not of `/v1/points`'s.
+
 **The wind of the Map page** is two more layers, off at first, turned on in the layers' menu. **The forecast wind**, drawn as
 trails that move with it as on the website's map: the card asks the list of the grids of the hour (`vigie/card/wind_field`,
 from the instance's `/v1/wind/field`, [ADR 0038](decisions/0038-forecast-wind-of-the-map-as-images.md)), then the images of

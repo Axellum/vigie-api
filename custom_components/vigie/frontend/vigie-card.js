@@ -151,7 +151,7 @@ const TEXT = {
     mp_layers: 'Calques', mp_l_towns: 'Météo des villes', mp_towns_paused: 'En pause : le serveur public limite les lectures de l\u2019heure.',
     mp_moment: 'Échéance', mp_now: 'Maintenant', mp_tomorrow: 'Demain {h}', mp_town_now: 'Maintenant · {t}', mp_today: 'Aujourd\u2019hui',
     mp_dry: 'sec', mp_humidity: 'humidité {n}&nbsp;%', mp_rain_mm: 'pluie {v} mm',
-    mp_point: 'Point choisi', mp_saved_place: 'Lieu gardé', mp_point_loading: 'Lecture de la météo de ce point\u2026',
+    mp_point: 'Point choisi', mp_saved_place: 'Lieu gardé', mp_point_loading: 'Lecture de la météo de ce point\u2026', mp_town_loading: 'Lecture de la météo de cette ville\u2026', mp_town_failed: 'La météo de cette ville n\u2019a pas pu être lue.',
     mp_point_failed: 'La météo de ce point n\u2019a pas pu être lue.', mp_keep_place: 'Garder ce lieu', mp_all_weather: 'Toute sa météo',
     mp_rename: 'Renommer', mp_remove: 'Retirer', mp_remove_ask: 'Retirer «&nbsp;{n}&nbsp;» de vos lieux&nbsp;?', mp_cancel: 'Annuler', mp_keep_ok: 'Garder',
     mp_name_label: 'Nom du lieu', mp_name_placeholder: 'Ex.&nbsp;: Maison de campagne', mp_icon: 'Icône',
@@ -368,7 +368,7 @@ const TEXT = {
     mp_layers: 'Layers', mp_l_towns: 'Weather in towns', mp_towns_paused: 'Paused: the public server limits the reads of the hour.',
     mp_moment: 'Time', mp_now: 'Now', mp_tomorrow: 'Tomorrow {h}', mp_town_now: 'Now · {t}', mp_today: 'Today',
     mp_dry: 'dry', mp_humidity: 'humidity {n}&nbsp;%', mp_rain_mm: 'rain {v} mm',
-    mp_point: 'Point chosen', mp_saved_place: 'Kept place', mp_point_loading: 'Reading the weather of this point\u2026',
+    mp_point: 'Point chosen', mp_saved_place: 'Kept place', mp_point_loading: 'Reading the weather of this point\u2026', mp_town_loading: 'Reading the weather of this town\u2026', mp_town_failed: 'The weather of this town could not be read.',
     mp_point_failed: 'The weather of this point could not be read.', mp_keep_place: 'Keep this place', mp_all_weather: 'All its weather',
     mp_rename: 'Rename', mp_remove: 'Remove', mp_remove_ask: 'Remove \u201C{n}\u201D from your places?', mp_cancel: 'Cancel', mp_keep_ok: 'Keep',
     mp_name_label: 'Name of the place', mp_name_placeholder: 'E.g. Country house', mp_icon: 'Icon',
@@ -6025,6 +6025,10 @@ function mapCredit(c) {
 // its colour; a drop and the millimetres when rain is due within 3 hours; the gust when the wind blows hard. A bar picks the
 // moment shown; a touch opens the town's sheet. The weather comes through the integration (`vigie/card/towns`), which asks the
 // instance's `/v1/points` for every screen of the house at the pace the public server allows (`towns.py`).
+// At the moment "now" the pills come first from the API's summary of the towns (`GET /v1/towns/weather`, as on the website,
+// vigie-web `townLayer.svelte.ts`): the card asks with `now`, and each town whose cell the summary holds comes with its row (`now`)
+// and needs no `/v1/points`. Its rain is the model's 3 hours, the very figure a forecast read in full gives (`townReadAt`), so a pill
+// keeps its drop when its cell is read in full. The other moments and the sheet of a town read the cell in full, as before.
 const TOWN_GRID = 0.05; // the API's weather grid: two towns of a cell share one reading
 const TOWNS_PER_ASK = 40;
 const TOWN_FROM_ZOOM = { city: 3, town: 6, village: 9 }; // the zoom from which the background names each kind of place
@@ -6036,6 +6040,8 @@ const MAP_LAYER_IDS = ['towns', 'flow', 'wind', 'radar']; // the wind's two and 
 const MAP_LAYERS_ON = { towns: true }; // the layers shown at first
 const MAP_LAYERS_KEY = 'vigie-card-map-layers'; // the layers chosen, kept by the browser of each screen
 const townsKept = new Map(); // `entry|cell`: { at, weather } of the towns read, for every card of the page
+const townsNowKept = new Map(); // `entry|cell`: { at, row } of the summary of the towns, the moment "now" only
+const TOWN_NOW_MAX_S = 2 * 3600; // a row of the summary read longer ago draws nothing (vigie-web `TOWNS_NOW_MAX_AGE_S`)
 function townCell(lat, lon) {
   const snap = (v) => Math.round(Math.round(v / TOWN_GRID) * TOWN_GRID * 1e4) / 1e4 + 0;
   let lo = snap(lon);
@@ -6043,11 +6049,17 @@ function townCell(lat, lon) {
   return [clamp(snap(lat), -90, 90), lo];
 }
 const cellKey = (cell) => `${cell[0].toFixed(2)},${cell[1].toFixed(2)}`;
-// The weather of the cells an answer of `vigie/card/towns` gives; a cell it could not read yet keeps what it had.
-function keepTowns(key, towns, at) {
+// The weather of the cells an answer of `vigie/card/towns` gives; a cell it could not read yet keeps what it had. An answer asked
+// with `now` also gives the summary's row of each cell, or none (a row it no longer holds is dropped at once); a cell drawn from its
+// row alone keeps no forecast here, so that another moment or its sheet asks for it.
+function keepTowns(key, towns, at, withNow = false) {
   for (const t of towns) {
     if (!t || !num(t.lat) || !num(t.lon)) continue;
     const k = `${key}|${cellKey([t.lat, t.lon])}`, was = townsKept.get(k);
+    if (withNow) {
+      if (t.now && typeof t.now === 'object') townsNowKept.set(k, { at, row: t.now }); else townsNowKept.delete(k);
+      if (!t.weather && t.now && typeof t.now === 'object') continue;
+    }
     if (t.weather && typeof t.weather === 'object') townsKept.set(k, { at, weather: t.weather });
     else townsKept.set(k, { at: was?.weather ? was.at : at, weather: was?.weather || null }); // kept as it was, asked again when it says
   }
@@ -6102,6 +6114,25 @@ function townReadAt(w, m, nowS) {
   return { kind: atNight(wmoKind(hour.weather_code), hour.is_day !== false), temp: hour.temp_c, low: null, rain,
     wind: strongWind(maxOf(next3.map((h) => h.wind_gust_kmh)), maxOf(next3.map((h) => h.wind_kmh))), deg: num(hour.wind_deg) ? hour.wind_deg : null };
 }
+// What a pill shows at "now" from a row of the summary (vigie-web `townNowReading`): the sky, the temperature, the model's rain of
+// the 3 hours from the hour of the reading (`rain_3h_mm`; none given, no drop), the wind when it blows hard; null without a
+// temperature, or when the row was read more than `TOWN_NOW_MAX_S` ago.
+function townReadNow(row, nowS) {
+  if (!row || !num(row.temp_c) || !num(row.time_utc) || nowS - row.time_utc > TOWN_NOW_MAX_S) return null;
+  const val = (v) => (num(v) ? v : null);
+  return { kind: atNight(wmoKind(val(row.weather_code)), row.is_day !== false), temp: row.temp_c, low: null, rain: val(row.rain_3h_mm),
+    wind: strongWind(val(row.gust_kmh), val(row.wind_kmh)), deg: val(row.wind_deg) };
+}
+// What a town shows at a moment (vigie-web `TownLayer`): at "now", its forecast read in full while it is fresh, else the row of
+// the summary while it is not too old, else the forecast read before; at another moment, its forecast.
+function townAt(full, row, m, nowS, nowMs) {
+  if (m.kind === 'now') {
+    if (full?.weather && nowMs - full.at <= TOWN_FRESH_MS) return townReadAt(full.weather, m, nowS);
+    const r = townReadNow(row?.row, nowS);
+    if (r) return r;
+  }
+  return full?.weather ? townReadAt(full.weather, m, nowS) : null;
+}
 // The width of a pill with what it shows, px (the website's measures, a little generous), and the box kept free around it.
 function pillWidth(r, name) {
   let w = 62; // the icon, the temperature and the padding
@@ -6144,7 +6175,13 @@ function momentsBar(c) {
 }
 // The sheet of a town (the website's short card of a pill, `TownTip`): now, the rain of the hour, the next six hours, the day.
 function mapTownSheet(c, t) {
-  const P = c.P, { html, tc } = pointWeather(c, t.lat, t.lon, t.weather);
+  const P = c.P;
+  if (!t.weather) { // drawn from the summary alone: its forecast is being read
+    return `<div class="fiche" role="dialog" aria-label="${esc(t.name)}"><div class="fh"><div class="fn"><b>${esc(t.name)}</b></div>` +
+      `<button class="x" data-sheet-close aria-label="${c.t('mp_close')}">${glyph('croix', 14, P.t2, 2.4)}</button></div>` +
+      `<div class="fnow">${c.t(t.failed ? 'mp_town_failed' : 'mp_town_loading')}</div></div>`;
+  }
+  const { html, tc } = pointWeather(c, t.lat, t.lon, t.weather);
   return `<div class="fiche" role="dialog" aria-label="${esc(t.name)}"><div class="fh"><div class="fn"><b>${esc(t.name)}</b><small>${c.t('mp_town_now', { t: tc.hm(tc.now) })}</small></div>` +
     `<button class="x" data-sheet-close aria-label="${c.t('mp_close')}">${glyph('croix', 14, P.t2, 2.4)}</button></div>${html}</div>`;
 }
@@ -7301,7 +7338,7 @@ class VigieCard extends HTMLElement {
         const mine = ev.target.closest('[data-mine]');
         if (mine) { ev.stopPropagation(); this._naming = null; this._removing = null; this._mapSelect('mine', mine.dataset.mine); this._fetchMine(); return; }
         const pill = ev.target.closest('[data-town]'), t = pill ? (this._pills || []).find((x) => x.id === pill.dataset.town) : null;
-        if (t) { ev.stopPropagation(); this._mapSelect('town', t.id, { town: { name: t.name, lat: t.lat, lon: t.lon } }); }
+        if (t) { ev.stopPropagation(); this._mapSelect('town', t.id, { town: { name: t.name, lat: t.lat, lon: t.lon } }); this._fetchTownSheet(t); }
       });
     }
     zone.prepend(this._mapBox); // under the sheet and the words
@@ -7710,18 +7747,24 @@ class VigieCard extends HTMLElement {
     if (!this._hass || !this._config || this._townsOff || !this._towns?.length) return;
     if (this._askingTowns) { this._townsAgain = true; return; }
     const key = this._mapKey(), now = Date.now(), cells = new Map(this._towns.map((t) => { const cell = townCell(t.lat, t.lon); return [cellKey(cell), cell]; }));
-    const old = [...cells.keys()].some((k) => { const e = townsKept.get(`${key}|${k}`); return !e || now - e.at > TOWN_FRESH_MS; });
+    const withNow = !(this._townMoment || 0) && !this._townsNowOff; // "now": the summary first
+    const old = [...cells.keys()].some((k) => {
+      const e = townsKept.get(`${key}|${k}`), s = withNow ? townsNowKept.get(`${key}|${k}`) : null;
+      return !(e && now - e.at <= TOWN_FRESH_MS) && !(s && now - s.at <= TOWN_FRESH_MS);
+    });
     if (!old && !(due && now >= (this._townsNextAt || 0))) return;
     const msg = { type: 'vigie/card/towns', at: [...cells.values()] };
     if (this._config.entry_id) msg.entry_id = this._config.entry_id;
+    if (withNow) msg.now = true;
     this._askingTowns = true;
     let answer = null;
     try { answer = await this._hass.callWS(msg); } catch (err) {
       if (['unknown_command', 'not_found'].includes(err?.code)) this._townsOff = true; // an older integration, or no weather
+      else if (withNow && err?.code === 'invalid_format') { this._townsNowOff = true; this._townsAgain = true; } // one without the summary
     } finally { this._askingTowns = false; }
     const at = Date.now();
     if (answer && Array.isArray(answer.towns)) {
-      keepTowns(key, answer.towns, at);
+      keepTowns(key, answer.towns, at, withNow);
       if (typeof answer.attribution === 'string') this._townsAttr = answer.attribution;
       this._townsPaused = !!answer.paused;
       this._townsNextAt = at + 1000 * (num(answer.retry_s) ? clamp(answer.retry_s, 5, 900) : 900);
@@ -7730,6 +7773,23 @@ class VigieCard extends HTMLElement {
     this._pillKey = null;
     this._mapTownsLayout();
     if (this._page === 'map') this._render();
+  }
+  // The forecast of a town whose sheet is opened (its hours and its day), when its pill was drawn from the summary alone or from a
+  // forecast no longer fresh: its cell asked in full, as at another moment.
+  async _fetchTownSheet(t) {
+    const key = this._mapKey(), cell = townCell(t.lat, t.lon), e = townsKept.get(`${key}|${cellKey(cell)}`);
+    if (!this._hass || !this._config || this._townsOff || (e?.weather && Date.now() - e.at <= TOWN_FRESH_MS)) return;
+    const msg = { type: 'vigie/card/towns', at: [cell] };
+    if (this._config.entry_id) msg.entry_id = this._config.entry_id;
+    this._townSheetFailed = null;
+    let answer = null;
+    try { answer = await this._hass.callWS(msg); } catch (err) { answer = null; }
+    if (answer && Array.isArray(answer.towns)) keepTowns(key, answer.towns, Date.now());
+    if (!answer) this._townSheetFailed = t.id; // read, or not yet at the pace of the server: asked again when the integration says
+    else if (!townsKept.get(`${key}|${cellKey(cell)}`)?.weather) {
+      setTimeout(() => { if (this._mapSel?.kind === 'town' && this._mapSel.id === t.id) this._fetchTownSheet(t); }, 1000 * (num(answer.retry_s) ? clamp(answer.retry_s, 5, 60) : 30));
+    }
+    if (this._page === 'map') this._renderSoon();
   }
   // The pills drawn: the towns whose weather reaches the moment chosen, none over another, a pin, a star or a spot's point, nor
   // past the edge; their room given to MapLibre with the pins', so that no name of the background is written under them (a pill
@@ -7745,7 +7805,7 @@ class VigieCard extends HTMLElement {
     const shown = [], room = [];
     if (this._mapLayersOn().towns && !this._townsOff) {
       for (const t of this._towns || []) {
-        const e = townsKept.get(`${key}|${cellKey(townCell(t.lat, t.lon))}`), r = e?.weather ? townReadAt(e.weather, m, nowS) : null;
+        const k = `${key}|${cellKey(townCell(t.lat, t.lon))}`, r = townAt(townsKept.get(k), townsNowKept.get(k), m, nowS, Date.now());
         if (!r) continue;
         const p = map.project([t.lon, t.lat]), w = pillWidth(r, t.name);
         // A town near a side keeps its pill whole: moved in, its point still under it (a narrow card cut Bayonne at 412 px).
@@ -8130,7 +8190,7 @@ class VigieCard extends HTMLElement {
         const ly = ev.target.closest('[data-layer]');
         if (ly) { ev.stopPropagation(); this._mapToggle(ly.dataset.layer); return; }
         const mo = ev.target.closest('[data-moment]');
-        if (mo) { ev.stopPropagation(); this._townMoment = Number(mo.dataset.moment) || 0; this._touched = Date.now(); this._pillKey = null; this._render(); return; }
+        if (mo) { ev.stopPropagation(); this._townMoment = Number(mo.dataset.moment) || 0; this._touched = Date.now(); this._pillKey = null; this._render(); this._fetchTowns(); return; }
         const kp = ev.target.closest('[data-keep]');
         if (kp) { ev.stopPropagation(); this._keep(kp.dataset.keep); return; }
         const os = ev.target.closest('[data-open-sea]');
@@ -8259,7 +8319,8 @@ class VigieCard extends HTMLElement {
       const sel = this._mapSel, spot = sel?.kind === 'spot' ? this._mapSpot(sel.id) : null;
       const place = sel?.kind === 'place' ? (this._places?.list || []).find((p) => p.id === sel.id) : null;
       const read = sel?.kind === 'town' ? townsKept.get(`${this._mapKey()}|${cellKey(townCell(sel.town.lat, sel.town.lon))}`) : null;
-      c.mapSelected = spot ? { spot } : place ? { place } : read?.weather ? { town: { ...sel.town, weather: read.weather } } : null;
+      c.mapSelected = spot ? { spot } : place ? { place } : read?.weather ? { town: { ...sel.town, weather: read.weather } }
+        : sel?.kind === 'town' ? { town: { ...sel.town, weather: null, failed: this._townSheetFailed === sel.id } } : null;
       c.mapLayers = this._mapLayersOn();
       c.mapMenu = !!this._mapMenu;
       c.townMoment = this._townMoment || 0;

@@ -12,11 +12,23 @@ What was read is kept on disk too (``kept.py``, ``.storage/vigie.towns.<digest o
 read back at the first request after a restart: a cell within its 15 minutes answers without a request; one past them but read
 less than ``KEPT_S`` ago is served at once and read again in the background, and the card, told to ask again in a few seconds,
 then gets the new one. A cell the reader never read waits for the request, as before.
+
+**The moment "now" (``read(..., now=True)``) comes first from the summary of the towns** (``GET /v1/towns/weather``, ADR 0052 and
+0089 of the API), as on the website (vigie-web ``townsNow.ts``): ONE answer the API keeps ready for a fixed list of about 3,800
+towns, with the conditions of each cell of the grid and the rain of its next 3 hours (``rain_3h_mm``, the sum of the hours of the
+model, the very figure the card adds up from ``/v1/points``). A cell it holds needs no ``/v1/points`` for "now"; the cells it does not
+hold, and every other moment of the card (its hours and days, the sheet of a town), are read as before. The summary is asked when a
+card asks for "now" and the one held is older than its ``max-age`` (``SUMMARY_FRESH_S``), with its ``ETag`` (a 304 while the API has
+not read its towns again, twice an hour); a row read more than ``SUMMARY_MAX_AGE_S`` ago is not served, and an answer the API says
+cannot be used (not ``ok``, ``stale``, without ``rain_3h_mm``, on another grid) is dropped at once: those cells are read as before. The
+summary is the API's other zone of the public server (300 a minute for an address), not ``/v1/points``'s: it does not count in
+``GAP_S`` nor ``PER_HOUR``.
 """
 
 from __future__ import annotations
 
 import asyncio
+import math
 import time
 from collections import deque
 from collections.abc import Callable, Coroutine
@@ -39,6 +51,9 @@ GAP_S = 4  # 15 a minute: three quarters of the 20 a minute of the public server
 PER_HOUR = 75  # three quarters of the 100 an hour of the public server
 KEPT_S = 3 * 3600  # a cell nobody asked for so long is forgotten
 MAX_CELLS = 3000
+SUMMARY_FRESH_S = 300  # the summary's own max-age (the API's docs/towns-weather.md): asked again no sooner
+SUMMARY_RETRY_S = 60  # a summary that could not be read, asked again after a minute (what was read stays served meanwhile)
+SUMMARY_MAX_AGE_S = 7200  # a row read longer ago is not drawn (vigie-web `TOWNS_NOW_MAX_AGE_S`): its cell is read as before
 
 CURRENT_FIELDS = ("temp_c", "feels_like_c", "humidity_pct", "wind_kmh", "gust_kmh", "wind_deg", "weather_code")
 HOUR_FIELDS = (
@@ -55,6 +70,17 @@ HOUR_FIELDS = (
 )
 DAY_FIELDS = ("date", "code", "tmin", "tmax", "rain_mm", "rain_probability_pct", "wind_max")
 NOWCAST_FIELDS = ("interval_minutes", "start_utc", "horizon_minutes", "mm_per_step", "rate_5m_mm_h")
+# What the card draws of a row of the summary, under the names of ``current`` (``wind_dir_deg`` of the API is the card's ``wind_deg``).
+SUMMARY_FIELDS = (
+    ("time_utc", "time_utc"),
+    ("temp_c", "temp_c"),
+    ("weather_code", "weather_code"),
+    ("is_day", "is_day"),
+    ("wind_kmh", "wind_kmh"),
+    ("wind_dir_deg", "wind_deg"),
+    ("gust_kmh", "gust_kmh"),
+    ("rain_3h_mm", "rain_3h_mm"),
+)
 
 
 def cell_of(lat: float, lon: float) -> tuple[float, float]:
@@ -90,6 +116,62 @@ def town_weather(place: Any) -> dict[str, Any] | None:
     }
 
 
+def _number(value: Any) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
+def summary_rows(body: Any) -> dict[tuple[float, float], dict[str, Any]] | None:
+    """The rows of an answer of ``GET /v1/towns/weather`` by cell of the weather grid, as the card draws them at the moment "now"
+    (vigie-web ``townsNowFromApi``); ``None`` for an answer that cannot be used: not ``ok``, ``stale``, without ``rain_3h_mm`` (an API
+    older than the summary's rain), on another grid, unreadable, or without a row to draw. Every value is read by the NAME of its field,
+    never by its position (the API adds fields at the end); a value the API did not give stays ``None``, never a zero. Left out: a row
+    without a temperature or the time of its reading, and the towns of a cell already given (two towns of one cell share their
+    reading; the first, the most populated, stands). A town's cell is the node the API published for it (``grid_lat``, ``grid_lon``),
+    else the one ``cell_of`` works out."""
+    if not isinstance(body, dict) or not isinstance(body.get("fields"), list) or not isinstance(body.get("towns"), list):
+        return None
+    if body.get("status") != "ok" or body.get("stale") is not False:
+        return None
+    index: dict[str, int] = {}
+    for i, name in enumerate(body["fields"]):
+        if isinstance(name, str):
+            index.setdefault(name, i)
+    if not {"rain_3h_mm", "temp_c", "time_utc", "lat", "lon"} <= set(index):
+        return None
+    grid = body.get("grid_deg")
+    if _number(grid) and abs(grid - GRID_DEG) > 1e-9:
+        return None
+    rows: dict[tuple[float, float], dict[str, Any]] = {}
+    for raw in body["towns"]:
+        if not isinstance(raw, list):
+            continue
+
+        def at(name: str, raw: list[Any] = raw) -> Any:
+            i = index.get(name)
+            return raw[i] if i is not None and i < len(raw) else None
+
+        if not _number(at("temp_c")) or not _number(at("time_utc")):
+            continue
+        glat, glon, lat, lon = at("grid_lat"), at("grid_lon"), at("lat"), at("lon")
+        if _number(glat) and _number(glon):
+            cell = (round(glat, 4) + 0.0, round(glon, 4) + 0.0)
+        elif _number(lat) and _number(lon):
+            cell = cell_of(lat, lon)
+        else:
+            continue
+        if cell in rows:
+            continue
+        row: dict[str, Any] = {}
+        for field, name in SUMMARY_FIELDS:
+            value = at(field)
+            row[name] = (value if isinstance(value, bool) else None) if field == "is_day" else value if _number(value) else None
+        code = row["weather_code"]
+        if code is not None:
+            row["weather_code"] = round(code)
+        rows[cell] = row
+    return rows or None
+
+
 class TownsReader:
     """The towns' weather of one instance, for every screen of Home Assistant."""
 
@@ -114,6 +196,14 @@ class TownsReader:
         self._not_before = 0.0
         self._lock = asyncio.Lock()  # two screens asking at once: one request, the second reads what it brought
         self.attribution: str | None = None
+        # The summary of the towns (the moment "now"): its rows by cell, its tag, when it was last asked (monotonic) and whether that failed.
+        self._summary: dict[tuple[float, float], dict[str, Any]] = {}
+        self._summary_etag: str | None = None
+        self._summary_asked: float | None = None
+        self._summary_failed = False
+        self._summary_not_before = 0.0
+        self._summary_again: Any = None
+        self.summary_attribution: str | None = None
 
     def _due_in(self, cell: tuple[float, float], now: float) -> float:
         """Seconds before a cell is to be read again (0 or less: now)."""
@@ -139,19 +229,29 @@ class TownsReader:
             for cell, _ in sorted(self._cells.items(), key=lambda kv: kv[1][2])[: len(self._cells) - MAX_CELLS]:
                 del self._cells[cell]
 
-    async def read(self, positions: list[tuple[float, float]]) -> dict[str, Any]:
+    async def read(self, positions: list[tuple[float, float]], *, summary: bool = False) -> dict[str, Any]:
         """The weather of the cells of these positions (40 at most), in their order: what is kept, after one request for the
         missing or old ones when the pace allows it. ``retry_s``: when to ask again, the soonest a cell of these is to be read
-        again and the pace allows it; ``paused``: one is missing or old and the hour's share is used up."""
+        again and the pace allows it; ``paused``: one is missing or old and the hour's share is used up.
+
+        With ``summary``, for the moment "now" of the card: each town also has ``now``, the row of the summary of its cell (``None``
+        when the summary does not hold it), and a cell the summary holds is not read through ``/v1/points``; its ``weather`` is
+        then given only while it is fresh (read less than ``FRESH_S`` ago), else ``None``. ``retry_s`` counts the summary's own
+        time for those cells."""
         cells = list(dict.fromkeys(cell_of(lat, lon) for lat, lon in positions))[:PER_REQUEST]
         async with self._lock:
             if not self._loaded:
                 await self._load()
+            if summary:
+                await self._ask_summary()
+            rows = self._rows(cells) if summary else {}
             now = self._clock()
             for cell in cells:
+                if cell in rows and cell not in self._cells:
+                    continue  # drawn from the summary, never read here: nothing to keep
                 read_at, weather, _ = self._cells.get(cell, (-1e9, None, now))
                 self._cells[cell] = (read_at, weather, now)
-            due = [cell for cell in cells if self._due_in(cell, now) <= 0]
+            due = [cell for cell in cells if cell not in rows and self._due_in(cell, now) <= 0]
             if due and self._wait(now) == 0:
                 if self._spawn is not None and all(self._cells[cell][1] is not None for cell in due):
                     # Every one of them has a reading, only older than its time: served now, read again behind.
@@ -161,13 +261,74 @@ class TownsReader:
                     await self._fetch(due, now)
             now = self._clock()
             self._forget(now)
-            soonest = min(self._due_in(cell, now) for cell in cells)
-            wait = self._wait(now)
+            rest = [cell for cell in cells if cell not in rows]
+            soonest = min((self._due_in(cell, now) for cell in rest), default=math.inf)
+            retry = max(soonest, self._wait(now)) if rest else math.inf
+            if rows:
+                retry = min(retry, self._summary_due_in(now))
+            towns: list[dict[str, Any]] = []
+            for lat, lon in cells:
+                read_at, weather, _ = self._cells.get((lat, lon), (0, None, 0))
+                if not summary:
+                    towns.append({"lat": lat, "lon": lon, "weather": weather})
+                    continue
+                row = rows.get((lat, lon))
+                if row is not None and (weather is None or now - read_at >= FRESH_S):
+                    weather = None  # beside the summary's row, only a forecast still fresh: an older one would draw an older "now"
+                towns.append({"lat": lat, "lon": lon, "weather": weather, "now": row})
         return {
-            "towns": [{"lat": lat, "lon": lon, "weather": self._cells.get((lat, lon), (0, None, 0))[1]} for lat, lon in cells],
-            "attribution": self.attribution,
-            "retry_s": max(1, round(max(soonest, wait))),
+            "towns": towns,
+            "attribution": self.summary_attribution if rows and self.summary_attribution else self.attribution,
+            "retry_s": max(1, round(retry)),
             "paused": soonest <= 0 and len(self._sent) >= PER_HOUR,
+        }
+
+    def _summary_due_in(self, now: float) -> float:
+        """Seconds before the summary is to be asked again (0 or less: now)."""
+        if self._summary_asked is None:
+            return 0.0
+        gap = SUMMARY_RETRY_S if self._summary_failed else SUMMARY_FRESH_S
+        return max(self._summary_asked + gap, self._summary_not_before) - now
+
+    async def _ask_summary(self) -> None:
+        """The summary, asked when the one held is older than its time: waited for the first time (nothing to draw "now" without
+        it), read again behind afterwards, what is held being served meanwhile."""
+        now = self._clock()
+        if self._summary_due_in(now) > 0:
+            return
+        first = self._summary_asked is None
+        self._summary_asked = now
+        if first or self._spawn is None:
+            await self._read_summary(now)
+        elif self._summary_again is None or self._summary_again.done():
+            self._summary_again = self._spawn(self._read_summary(now))
+
+    async def _read_summary(self, now: float) -> None:
+        try:
+            body, etag = await self._client.towns_weather(self._summary_etag)
+        except VigieRateLimitedError as err:
+            self._summary_failed = True
+            self._summary_not_before = now + max(SUMMARY_RETRY_S, err.retry_after_s or 60)
+            return
+        except VigieError:
+            self._summary_failed = True  # what was read stays served, row by row, until its rows are too old
+            return
+        self._summary_failed = False
+        if body is None:  # 304: the one held is still the API's
+            return
+        rows = summary_rows(body)
+        self._summary = rows or {}  # an answer the API says cannot be used is dropped at once: those cells are read as before
+        self._summary_etag = etag if rows else None
+        credit = body.get("attribution") if isinstance(body, dict) else None
+        self.summary_attribution = credit if isinstance(credit, str) and rows else None
+
+    def _rows(self, cells: list[tuple[float, float]]) -> dict[tuple[float, float], dict[str, Any]]:
+        """The rows of the summary for these cells, those read less than ``SUMMARY_MAX_AGE_S`` ago."""
+        wall = self._wall()
+        return {
+            cell: row
+            for cell in cells
+            if (row := self._summary.get(cell)) is not None and wall - row["time_utc"] <= SUMMARY_MAX_AGE_S
         }
 
     async def _read_again(self, cells: list[tuple[float, float]]) -> None:

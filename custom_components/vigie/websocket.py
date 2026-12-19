@@ -29,7 +29,8 @@ card's demand, and kept for 30 minutes.
   ``vigie/card/favorites/subscribe`` sends the list at once, then each time it changes, so every open card follows a star.
 - ``vigie/card/towns``: the weather of the towns the Map page shows (``at``: 1 to 40 positions ``[lat, lon]``), for the cell of the
   weather grid of each, in their order (``towns.py``: kept 15 minutes, asked at the pace the public server allows; ``retry_s``
-  says when to ask again for the cells still missing).
+  says when to ask again for the cells still missing). With ``now`` (the moment "now" of the card), each town also has ``now``:
+  the row of its cell in the API's summary of the towns (``GET /v1/towns/weather``), and a cell it holds is not read for "now".
 - ``vigie/card/saved_places``: the places kept from the Map page for an entry (``saved_places.py``, ADR 0081), ``[]`` until one
   is kept; ``vigie/card/saved_places/set`` keeps a new list (``places``, at most ``MAX_SAVED_PLACES``), and
   ``vigie/card/saved_places/subscribe`` sends the list at once, then each time it changes, so every open card follows.
@@ -265,6 +266,7 @@ _POSITION = vol.All(vol.ExactSequence([_LAT, _LON]), vol.Coerce(tuple))
         vol.Required("type"): "vigie/card/towns",
         vol.Optional("entry_id"): str,
         vol.Required("at"): vol.All([_POSITION], vol.Length(min=1, max=PER_REQUEST)),
+        vol.Optional("now", default=False): bool,
     }
 )
 @websocket_api.async_response
@@ -274,7 +276,7 @@ async def ws_towns(hass: HomeAssistant, connection: websocket_api.ActiveConnecti
     if entry is None or not _with_weather(entry):
         connection.send_error(msg["id"], "not_found", NO_WEATHER)
         return
-    answer = await towns_reader(hass, entry.runtime_data.client).read(msg["at"])
+    answer = await towns_reader(hass, entry.runtime_data.client).read(msg["at"], summary=msg["now"])
     connection.send_result(msg["id"], {"language": hass.config.language, **answer})
 
 

@@ -1,0 +1,270 @@
+"""The moment "now" of the card's Map page from the API's summary of the towns (``GET /v1/towns/weather``, ADR 0052 and 0089 of the
+API), as the website draws it (vigie-web ``townsNow.ts``): one answer for the cells it holds, ``/v1/points`` only for the others.
+
+``townsweather_2026-12-19.json`` is a real answer of the public instance (2026-12-19 at 08:10 UTC), cut down to nine of its 3,832
+rows: the five cells of ``points_basque_2026-11-28.json`` but one (43.5, -1.45 has no town of the list), two of them with two
+towns, and Paris, Lyon and Tokyo."""
+
+from __future__ import annotations
+
+import asyncio
+import copy
+from collections.abc import Callable
+from typing import Any
+
+import pytest
+from homeassistant.core import HomeAssistant
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
+from pytest_homeassistant_custom_component.typing import WebSocketGenerator
+
+from custom_components.vigie.api import VigieConnectionError, VigieRateLimitedError
+from custom_components.vigie.towns import (
+    FRESH_S,
+    GAP_S,
+    SUMMARY_FRESH_S,
+    SUMMARY_MAX_AGE_S,
+    SUMMARY_RETRY_S,
+    TownsReader,
+    summary_rows,
+)
+
+from .conftest import recorded, setup_entry
+from .payloads import URL
+from .test_towns import CELLS, POINTS, Clock, FakeClient
+
+SUMMARY = recorded("townsweather_2026-12-19.json")
+READ_UTC = SUMMARY["generated_utc"]  # 2026-12-19 at 08:10:27 UTC; its rows were read at 08:00 UTC
+IN_SUMMARY = [cell for cell in CELLS if cell != (43.5, -1.45)]
+BIARRITZ, BAYONNE = (43.5, -1.55), (43.5, -1.5)
+TAG = '"bf0b97ead1133d5fa19d4dd9de8e8f09-gzip"'
+
+
+class SummaryClient(FakeClient):
+    """``/v1/points`` as ``FakeClient``, and ``/v1/towns/weather`` with its tag: a 304 for the tag of the answer served."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.summary: Any = copy.deepcopy(SUMMARY)
+        self.tag = TAG
+        self.summary_asked: list[str | None] = []
+        self.summary_error: Exception | None = None
+
+    async def towns_weather(self, etag: str | None = None) -> tuple[Any, str | None]:
+        self.summary_asked.append(etag)
+        await asyncio.sleep(0)
+        if self.summary_error:
+            raise self.summary_error
+        if etag is not None and etag == self.tag:
+            return None, etag
+        return copy.deepcopy(self.summary), self.tag
+
+
+class Wall:
+    def __init__(self) -> None:
+        self.now = READ_UTC + 60.0
+
+    def __call__(self) -> float:
+        return self.now
+
+
+@pytest.fixture
+def reader() -> tuple[TownsReader, SummaryClient, Clock, Wall]:
+    client, clock, wall = SummaryClient(), Clock(), Wall()
+    return TownsReader(client, clock, wall=wall), client, clock, wall  # type: ignore[arg-type]
+
+
+def test_a_row_of_the_summary_is_what_a_pill_draws_by_the_name_of_its_fields() -> None:
+    rows = summary_rows(SUMMARY)
+    assert rows is not None
+    assert set(rows) == {*IN_SUMMARY, (48.85, 2.35), (45.75, 4.85), (35.7, 139.75)}  # 9 towns, 7 cells
+    assert rows[BIARRITZ] == {
+        "time_utc": 1797667200, "temp_c": 15.5, "weather_code": 3, "is_day": True, "wind_kmh": 30.8, "wind_deg": 203,
+        "gust_kmh": 60.5, "rain_3h_mm": 11.2,
+    }
+    assert rows[BAYONNE]["temp_c"] == 15.3 and rows[BAYONNE]["rain_3h_mm"] == 10.9  # Bayonne before Anglet, the most populated first
+    # read by the name of a field, never by its place: the same rows with the columns in another order and one more at the end
+    fields = SUMMARY["fields"]
+    order = list(reversed(range(len(fields))))
+    moved = {**SUMMARY, "fields": [fields[i] for i in order] + ["new"], "towns": [[row[i] for i in order] + [1] for row in SUMMARY["towns"]]}
+    assert summary_rows(moved) == rows
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"status": "pending"},
+        {"stale": True},
+        {"grid_deg": 0.1},
+        {"fields": [f if f != "rain_3h_mm" else "rain_3h" for f in SUMMARY["fields"]]},  # an API older than the summary's rain
+        {"towns": "nothing"},
+        {"towns": []},
+    ],
+)
+def test_an_answer_the_api_says_cannot_be_used_gives_no_row(change: dict[str, Any]) -> None:
+    assert summary_rows({**SUMMARY, **change}) is None
+
+
+def test_a_row_without_a_temperature_or_a_time_is_left_out_and_a_missing_value_stays_unknown() -> None:
+    f = {name: i for i, name in enumerate(SUMMARY["fields"])}
+    towns = copy.deepcopy(SUMMARY["towns"])
+    towns[0][f["temp_c"]] = None  # Tokyo
+    towns[1][f["time_utc"]] = None  # Paris
+    towns[2][f["rain_3h_mm"]] = None  # Lyon: a sum of three hours of which one is missing
+    towns[2][f["is_day"]] = None
+    towns[2][f["gust_kmh"]] = "60"
+    rows = summary_rows({**SUMMARY, "towns": towns})
+    assert rows is not None and (35.7, 139.75) not in rows and (48.85, 2.35) not in rows
+    assert rows[(45.75, 4.85)]["rain_3h_mm"] is None and rows[(45.75, 4.85)]["is_day"] is None and rows[(45.75, 4.85)]["gust_kmh"] is None
+
+
+async def test_now_draws_the_cells_of_the_summary_and_reads_only_the_others(reader: tuple[TownsReader, SummaryClient, Clock, Wall]) -> None:
+    towns, client, clock, _ = reader
+    answer = await towns.read(CELLS, summary=True)
+    assert client.summary_asked == [None]  # one request for the five cells
+    assert client.asked == [[(43.5, -1.45)]]  # and /v1/points only for the cell it does not hold
+    by_cell = {(t["lat"], t["lon"]): t for t in answer["towns"]}
+    assert [(t["lat"], t["lon"]) for t in answer["towns"]] == CELLS
+    assert by_cell[BIARRITZ]["now"]["temp_c"] == 15.5 and by_cell[BIARRITZ]["weather"] is None
+    assert by_cell[(43.5, -1.45)]["now"] is None and by_cell[(43.5, -1.45)]["weather"]["current"]["temp_c"]
+    assert answer["attribution"] == SUMMARY["attribution"]
+    assert answer["retry_s"] == SUMMARY_FRESH_S  # the summary's own time, sooner than the 15 minutes of the cell read
+    # without `now` (another moment), as before: the cells read through /v1/points at its pace, the summary not asked
+    clock.now += GAP_S
+    again = await towns.read(CELLS)
+    assert client.summary_asked == [None] and len(client.asked) == 2 and client.asked[-1] == IN_SUMMARY
+    assert all("now" not in t and t["weather"] for t in again["towns"])
+
+
+async def test_a_forecast_still_fresh_is_given_beside_the_row_and_an_older_one_is_not(reader: tuple[TownsReader, SummaryClient, Clock, Wall]) -> None:
+    towns, client, clock, _ = reader
+    await towns.read([BIARRITZ])  # read in full first (another moment of the card, or its sheet)
+    answer = await towns.read([BIARRITZ], summary=True)
+    assert answer["towns"][0]["weather"] is not None and answer["towns"][0]["now"] is not None
+    clock.now += FRESH_S
+    answer = await towns.read([BIARRITZ], summary=True)
+    assert answer["towns"][0]["weather"] is None and answer["towns"][0]["now"] is not None  # the row draws "now"
+    assert len(client.asked) == 1  # and the old forecast is not read again for "now"
+
+
+async def test_the_summary_is_asked_again_after_its_time_with_its_tag(reader: tuple[TownsReader, SummaryClient, Clock, Wall]) -> None:
+    towns, client, clock, wall = reader
+    await towns.read(IN_SUMMARY, summary=True)
+    clock.now += SUMMARY_FRESH_S - 1
+    wall.now += SUMMARY_FRESH_S - 1
+    await towns.read(IN_SUMMARY, summary=True)
+    assert client.summary_asked == [None]  # within its max-age
+    clock.now += 1
+    wall.now += 1
+    answer = await towns.read(IN_SUMMARY, summary=True)
+    assert client.summary_asked == [None, TAG]  # a 304: the rows held stay served
+    assert all(t["now"] for t in answer["towns"]) and client.asked == []
+    # the API reads its towns again: a new tag, new rows
+    f = SUMMARY["fields"].index("temp_c")
+    client.summary["towns"] = [[*row[:f], 20.0, *row[f + 1 :]] for row in SUMMARY["towns"]]
+    client.tag = '"new-gzip"'
+    clock.now += SUMMARY_FRESH_S
+    answer = await towns.read(IN_SUMMARY, summary=True)
+    assert client.summary_asked[-1] == TAG and all(t["now"]["temp_c"] == 20.0 for t in answer["towns"])
+    clock.now += SUMMARY_FRESH_S
+    await towns.read(IN_SUMMARY, summary=True)
+    assert client.summary_asked[-1] == '"new-gzip"'
+
+
+async def test_a_row_read_more_than_two_hours_ago_is_not_drawn_and_its_cell_is_read_as_before(
+    reader: tuple[TownsReader, SummaryClient, Clock, Wall],
+) -> None:
+    towns, client, _, wall = reader
+    wall.now = SUMMARY["oldest_time_utc"] + SUMMARY_MAX_AGE_S + 1
+    answer = await towns.read(IN_SUMMARY, summary=True)
+    assert client.asked == [IN_SUMMARY] and all(t["now"] is None and t["weather"] for t in answer["towns"])
+
+
+async def test_a_summary_the_api_says_cannot_be_used_is_dropped_at_once(reader: tuple[TownsReader, SummaryClient, Clock, Wall]) -> None:
+    towns, client, clock, _ = reader
+    await towns.read([BIARRITZ], summary=True)
+    client.summary = {**SUMMARY, "stale": True}
+    client.tag = '"stale-gzip"'
+    clock.now += SUMMARY_FRESH_S
+    answer = await towns.read([BIARRITZ], summary=True)
+    assert answer["towns"][0]["now"] is None and answer["towns"][0]["weather"] is not None and client.asked == [[BIARRITZ]]
+    clock.now += SUMMARY_FRESH_S
+    await towns.read([BIARRITZ], summary=True)
+    assert client.summary_asked[-1] is None  # its tag is not kept: the next one is asked whole
+
+
+@pytest.mark.parametrize(
+    ("error", "waits"),
+    [(VigieConnectionError("/v1/towns/weather: TimeoutError"), SUMMARY_RETRY_S), (VigieRateLimitedError("/v1/towns/weather: HTTP 429", 240), 240)],
+)
+async def test_a_summary_that_fails_keeps_what_was_read_and_is_asked_again_later(
+    reader: tuple[TownsReader, SummaryClient, Clock, Wall], error: Exception, waits: int
+) -> None:
+    towns, client, clock, _ = reader
+    await towns.read([BIARRITZ], summary=True)
+    clock.now += SUMMARY_FRESH_S
+    client.summary_error = error
+    answer = await towns.read([BIARRITZ], summary=True)
+    assert answer["towns"][0]["now"] is not None and client.asked == []  # the rows held, row by row
+    assert answer["retry_s"] == waits
+    client.summary_error = None
+    clock.now += waits - 1
+    await towns.read([BIARRITZ], summary=True)
+    assert len(client.summary_asked) == 2
+    clock.now += 1
+    await towns.read([BIARRITZ], summary=True)
+    assert len(client.summary_asked) == 3
+
+
+async def test_a_first_summary_that_fails_reads_the_towns_as_before(reader: tuple[TownsReader, SummaryClient, Clock, Wall]) -> None:
+    towns, client, _, _ = reader
+    client.summary_error = VigieConnectionError("/v1/towns/weather: TimeoutError")
+    answer = await towns.read(IN_SUMMARY, summary=True)
+    assert client.asked == [IN_SUMMARY] and all(t["now"] is None and t["weather"] for t in answer["towns"])
+
+
+async def test_the_summary_is_read_again_behind_the_answer_and_never_counts_in_the_share_of_points() -> None:
+    client, clock, wall = SummaryClient(), Clock(), Wall()
+    jobs: list[Any] = []
+    towns = TownsReader(client, clock, wall=wall, spawn=lambda job: jobs.append(asyncio.ensure_future(job)) or jobs[-1])  # type: ignore[arg-type]
+    await towns.read([BIARRITZ], summary=True)  # the first one is waited for: nothing to draw "now" without it
+    assert client.summary_asked == [None] and jobs == []
+    clock.now += SUMMARY_FRESH_S
+    answer = await towns.read([BIARRITZ], summary=True)
+    assert answer["towns"][0]["now"] is not None and answer["retry_s"] == SUMMARY_FRESH_S  # served at once, asked behind
+    await asyncio.gather(*jobs)
+    assert client.summary_asked == [None, TAG]
+    assert towns._wait(clock.now) == 0 and client.asked == []  # no request of /v1/points went, none is held back
+
+
+async def test_two_screens_at_once_ask_the_summary_once(reader: tuple[TownsReader, SummaryClient, Clock, Wall]) -> None:
+    towns, client, _, _ = reader
+    one, two = await asyncio.gather(towns.read(IN_SUMMARY, summary=True), towns.read(IN_SUMMARY, summary=True))
+    assert client.summary_asked == [None] and one["towns"] == two["towns"]
+
+
+@pytest.fixture
+async def biarritz(hass: HomeAssistant, mock_instance: Callable[..., None], biarritz_entry: MockConfigEntry, no_stream: None) -> MockConfigEntry:
+    mock_instance()
+    await setup_entry(hass, biarritz_entry)
+    return biarritz_entry
+
+
+async def test_the_card_asks_now_through_home_assistant(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator, aioclient_mock: AiohttpClientMocker, biarritz: MockConfigEntry
+) -> None:
+    aioclient_mock.get(f"{URL}/v1/towns/weather", json=SUMMARY, headers={"ETag": TAG})
+    aioclient_mock.get(f"{URL}/v1/points", json={**POINTS, "places": [POINTS["places"][1]]})
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": "vigie/card/towns", "at": [list(cell) for cell in CELLS], "now": True})
+    reply = await client.receive_json()
+    assert reply["success"], reply
+    towns = reply["result"]["towns"]
+    assert [t["now"] is not None for t in towns] == [cell in IN_SUMMARY for cell in CELLS]
+    asked = [call[1] for call in aioclient_mock.mock_calls]
+    assert [url.path for url in asked].count("/v1/towns/weather") == 1
+    points = [url for url in asked if url.path == "/v1/points"]
+    assert len(points) == 1 and points[0].query.getall("at") == ["43.5000,-1.4500"]
+    await client.send_json_auto_id({"type": "vigie/card/towns", "at": [[43.5, -1.55]], "now": "yes"})
+    reply = await client.receive_json()
+    assert not reply["success"] and reply["error"]["code"] == "invalid_format"
