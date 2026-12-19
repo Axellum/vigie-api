@@ -12,7 +12,7 @@ A map that names towns (the site, the Android app, the Home Assistant card) draw
 a strong wind. Until now each town was read one cell at a time when it came into view (`GET /v1/points`). This answer gives the
 same fields for a **fixed list of 3,832 towns** in one request, read before anyone asks. A client draws the towns of the list that are
 in view and keeps `GET /v1/points` for a place the list does not hold. The list also holds the **beaches and the ski areas of France**
-(3,871 rows, [ADR 0095](decisions/0095-beaches-and-ski-areas-of-france-in-the-towns-list.md)), read like the towns, so that a map can
+(3,875 rows, [ADR 0095](decisions/0095-beaches-and-ski-areas-of-france-in-the-towns-list.md)), read like the towns, so that a map can
 draw them as it draws a town and offer, on a touch, their weather or their own page (`kind`, `place_id`, below).
 
 ## Request
@@ -41,8 +41,8 @@ With an `If-None-Match` that names the current tag (or `*`), the answer is `304 
   "generated_at": "2026-11-29T07:15:00Z",
   "stale": false,
   "oldest_time_utc": 1795935600,
-  "count": 7703,
-  "read_count": 7703,
+  "count": 7707,
+  "read_count": 7707,
   "grid_deg": 0.05,
   "fields": ["id", "name", "name_fr", "country", "lat", "lon", "population",
              "source", "time_utc", "temp_c", "weather_code", "is_day", "wind_kmh", "wind_dir_deg", "gust_kmh", "rain_1h_mm", "rain_3h_mm", "grid_lat", "grid_lon",
@@ -143,8 +143,8 @@ an hour, and each row says its own `time_utc`. A client can ask every 5 minutes 
 When the list had 2,165 rows, every one read, 19 columns: 276 KB of JSON, 86 KB gzipped (`gzip -6`), measured on 2026-12-18 by serializing the readings of the answer of the public server (it does not serve `rain_3h_mm` yet: that column was filled with `rain_1h_mm` for the measure). The two columns of the node are 24 KB of it and 10 KB gzipped (+9.5 % of the bytes, +13.1 % of the gzipped answer). The figure that stood here, 54 KB gzipped on 2026-11-29, is not one a measure of 2026-12-18 reproduces (75 KB for the 16 columns the public server serves, `gzip -6`). With the 467 rows of [ADR 0090](decisions/0090-towns-list-with-the-places-of-the-base-map.md), 2,632 rows, the public server sent it in 112 KB gzipped on 2026-12-18 at about 18:00 UTC
 (`Accept-Encoding: gzip`, through its proxy; the 105 KB that stood here were worked out). With the 1,200 rows more of its amendment of the same day, 3,832 rows: 498 KB of JSON and 164 KB gzipped (`gzip -6`), measured
 offline on 2026-12-18 by serializing a read of the service whose instances answer recorded items with values drawn at random; the same
-measure gives 340 KB and 112 KB for the 2,632 rows, as the public server sent them. With the 3,871 beaches and ski areas of
-[ADR 0095](decisions/0095-beaches-and-ski-areas-of-france-in-the-towns-list.md), 7,703 rows of 21 columns: **1,257 KB of JSON and 320 KB
+measure gives 340 KB and 112 KB for the 2,632 rows, as the public server sent them. With the 3,875 beaches and ski areas of
+[ADR 0095](decisions/0095-beaches-and-ski-areas-of-france-in-the-towns-list.md), 7,707 rows of 21 columns: **1,258 KB of JSON and 320 KB
 gzipped** (`gzip -6`), against 527 KB and 161 KB for the 3,832 towns with the same 21 columns, measured offline on 2026-12-19 the same way
 (the readings drawn at random; not measured on the public server). The list itself is `app/data/towns.json.gz` (196 KB), rebuilt by
 `tools/build_towns.py` from two pinned files, the tiles of the base map and the catalogues of France of the beaches and the ski areas
@@ -162,10 +162,13 @@ A place read at the cell of two zooms of the map has two rows (`bm-<id>`, `bm-<i
 
 ## The beaches and the ski areas of France
 
-After every town come the **251 ski areas and the 3,620 beaches of France** (`kind` `ski_area` and `beach`, [ADR 0095](decisions/0095-beaches-and-ski-areas-of-france-in-the-towns-list.md)):
+After every town come the **251 ski areas and the 3,624 beaches of France** (`kind` `ski_area` and `beach`, [ADR 0095](decisions/0095-beaches-and-ski-areas-of-france-in-the-towns-list.md)):
 every place of the catalogues of `GET /v1/ski/areas` and `GET /v1/beaches` for France, overseas included, whose point is in France or one
-of its overseas territories by Natural Earth's borders. The catalogue of France holds a few areas across the border whose point is abroad
-(Courmayeur, La Thuile, Grandvalira, Champéry) and four beaches of Monaco: they are not rows, and no beach or ski area of another country is.
+of its overseas territories: by Natural Earth's borders where they put it in one French territory alone, else by the IGN's (the French
+territorial authorities of the BD TOPO, which `tools/build_towns.py` asks about the 60 places near a border or at sea). The catalogue of
+France holds a few areas across the border whose point is abroad (Courmayeur, La Thuile, Grandvalira, Champéry, Candanchú) and a beach of
+Monaco (the Larvotto): they are not rows, and no beach or ski area of another country is. The beaches of Cap-d'Ail and of Menton, which
+Natural Earth's borders put in Monaco or in Italy, are rows.
 A row of them is read like a town, at the node of its own position and from the instance of its own position (the gateway in
 metropolitan France and Corsica, the self-hosted Open-Meteo overseas); it is where its catalogue puts it (a point of the beach, a point inside
 the area), so the weather of a ski area is the model's at the node, not at the top of its lifts (`GET /v1/point?elevation=` gives that).
@@ -179,8 +182,8 @@ what zoom a pill appears; the beaches and the ski areas have neither. Vigie sugg
 each client free to do otherwise:
 
 - a **ski area from zoom 7**, a **beach from zoom 9**. Counted on the list in a window of 1440 x 900 (MapLibre's tiles of 512 px): the Alps
-  at zoom 7 (45.9 N, 7.0 E) hold 179 areas on 160 nodes beside 276 towns, and 115 areas at zoom 8; Brittany (48.2 N, 3.0 W) holds 1,038
-  beaches on 247 nodes at zoom 8 beside 70 towns, and 109 beaches on 25 nodes at zoom 9; Provence (43.6 N, 5.5 E) 611 beaches at zoom 8, 143
+  at zoom 7 (45.9 N, 7.0 E) hold 180 areas on 161 nodes beside 276 towns, and 116 areas at zoom 8; Brittany (48.2 N, 3.0 W) holds 1,038
+  beaches on 247 nodes at zoom 8 beside 70 towns, and 109 beaches on 25 nodes at zoom 9; Provence (43.6 N, 5.5 E) 614 beaches at zoom 8, 143
   at zoom 9. A beach before zoom 9 would hide the towns of a coast;
 - placed **after the towns** of the view, in the order of the list, by the same placement of boxes: where a pill of a place would touch a
   pill of a town, the town keeps its own;

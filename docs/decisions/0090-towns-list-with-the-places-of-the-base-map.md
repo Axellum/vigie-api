@@ -172,10 +172,10 @@ production.
 
 ## Amendment of 2026-12-19: a ceiling of 170 an hour
 
-[ADR 0095](0095-beaches-and-ski-areas-of-france-in-the-towns-list.md) adds the 251 ski areas and the 3,620 beaches of France after the
+[ADR 0095](0095-beaches-and-ski-areas-of-france-in-the-towns-list.md) adds the 251 ski areas and the 3,624 beaches of France after the
 towns of this list, which do not move: a read takes **50 requests** (26 to the gateway, 24 to the self-hosted Open-Meteo) instead of 36.
 The two reads of an hour and one more, which a sliding hour can hold, are 150, over the 121 that the ceiling of 135 held to 90 % lets
 through. The owner chose on 2026-12-19 (around 08:19 UTC) to raise the ceiling `towns_weather` to **170 requests an hour** (153 held),
 the batches left at 100 places ("Plafond à 170"), against batches of 200 places to the gateway or fewer beaches. `max_batches_a_read()`
-now gives 51; the towns are still rebuilt with `--max-batches 36` and keep their 36 requests (14 and 22), and the places of the base map
+now gives 51; the towns keep their 36 requests (14 and 22), the tool's default since ADR 0095 (`TOWNS_MAX_BATCHES`), and the places of the base map
 are still chosen on the towns alone. The usual hour takes 100 requests instead of 72; none goes to the public API.

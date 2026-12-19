@@ -12,7 +12,7 @@ Une carte qui nomme des villes (le site, l'appli Android, la carte de Home Assis
 un vent fort. Jusqu'ici, chaque ville était lue une maille à la fois quand elle entrait dans la vue (`GET /v1/points`). Cette réponse donne les
 mêmes champs pour une **liste fixe de 3 832 villes** en une seule requête, lue avant que quiconque la demande. Un client dessine les villes de la liste qui sont
 dans la vue, et garde `GET /v1/points` pour un lieu que la liste ne contient pas. La liste contient aussi les **plages et les domaines skiables
-de France** (3 871 lignes, [ADR 0095](decisions/0095-beaches-and-ski-areas-of-france-in-the-towns-list.md), en anglais), lus comme les villes : une carte peut les dessiner comme elle dessine une ville et proposer,
+de France** (3 875 lignes, [ADR 0095](decisions/0095-beaches-and-ski-areas-of-france-in-the-towns-list.md), en anglais), lus comme les villes : une carte peut les dessiner comme elle dessine une ville et proposer,
 au toucher, leur météo ou leur propre page (`kind`, `place_id`, plus bas).
 
 ## Requête
@@ -41,8 +41,8 @@ Avec un `If-None-Match` qui désigne l'étiquette courante (ou `*`), la réponse
   "generated_at": "2026-11-29T07:15:00Z",
   "stale": false,
   "oldest_time_utc": 1795935600,
-  "count": 7703,
-  "read_count": 7703,
+  "count": 7707,
+  "read_count": 7707,
   "grid_deg": 0.05,
   "fields": ["id", "name", "name_fr", "country", "lat", "lon", "population",
              "source", "time_utc", "temp_c", "weather_code", "is_day", "wind_kmh", "wind_dir_deg", "gust_kmh", "rain_1h_mm", "rain_3h_mm", "grid_lat", "grid_lon",
@@ -147,8 +147,8 @@ que deux fois par heure ne trouve que la même réponse.
 Quand la liste avait 2 165 lignes, toutes lues, 19 colonnes : 276 Ko de JSON, 86 Ko compressés en gzip (`gzip -6`), mesurés le 18/12/2026 en sérialisant les lectures de la réponse du serveur public (il ne sert pas encore `rain_3h_mm` : cette colonne a été remplie avec `rain_1h_mm` pour la mesure). Les deux colonnes du nœud en font 24 Ko et 10 Ko compressés (+9,5 % des octets, +13,1 % de la réponse compressée). Le chiffre qui était ici, 54 Ko compressés le 29/11/2026, n'est pas reproduit par une mesure du 18/12/2026 (75 Ko pour les 16 colonnes que sert le serveur public, `gzip -6`). Avec les 467 lignes de l'[ADR 0090](decisions/0090-towns-list-with-the-places-of-the-base-map.md) (en anglais), soit 2 632 lignes, le serveur public l'a envoyée en 112 Ko compressés en gzip
 le 18/12/2026 vers 18 h UTC (`Accept-Encoding: gzip`, à travers son proxy ; les 105 Ko qui étaient ici étaient un calcul). Avec les 1 200 lignes de plus de son avenant du même jour, soit 3 832 lignes : 498 Ko de JSON et 164 Ko compressés (`gzip -6`),
 mesurés hors ligne le 18/12/2026 en sérialisant une lecture du service dont les instances répondent des réponses enregistrées aux valeurs
-tirées au hasard ; la même mesure donne 340 Ko et 112 Ko pour les 2 632 lignes, comme le serveur public les a envoyées. Avec les 3 871 plages et
-domaines de l'[ADR 0095](decisions/0095-beaches-and-ski-areas-of-france-in-the-towns-list.md) (en anglais), 7 703 lignes de 21 colonnes : **1 257 Ko de JSON et 320 Ko compressés** (`gzip -6`), contre 527 Ko et 161 Ko
+tirées au hasard ; la même mesure donne 340 Ko et 112 Ko pour les 2 632 lignes, comme le serveur public les a envoyées. Avec les 3 875 plages et
+domaines de l'[ADR 0095](decisions/0095-beaches-and-ski-areas-of-france-in-the-towns-list.md) (en anglais), 7 707 lignes de 21 colonnes : **1 258 Ko de JSON et 320 Ko compressés** (`gzip -6`), contre 527 Ko et 161 Ko
 pour les 3 832 villes avec les mêmes 21 colonnes, mesurés hors ligne le 19/12/2026 de la même façon (lectures tirées au hasard ; non mesuré sur le
 serveur public). La liste elle-même est `app/data/towns.json.gz` (196 Ko), refaite par `tools/build_towns.py` à partir de deux fichiers épinglés,
 des tuiles du fond de carte et des catalogues de France des plages et des domaines (voir `SOURCES.md`, `towns_list`).
@@ -165,11 +165,14 @@ deux zooms de la carte a deux lignes (`bm-<id>`, `bm-<id>-2`).
 
 ## Les plages et les domaines skiables de France
 
-Après toutes les villes viennent les **251 domaines skiables et les 3 620 plages de France** (`kind` `ski_area` et `beach`, [ADR 0095](decisions/0095-beaches-and-ski-areas-of-france-in-the-towns-list.md), en anglais) :
+Après toutes les villes viennent les **251 domaines skiables et les 3 624 plages de France** (`kind` `ski_area` et `beach`, [ADR 0095](decisions/0095-beaches-and-ski-areas-of-france-in-the-towns-list.md), en anglais) :
 chaque lieu des catalogues de `GET /v1/ski/areas` et de `GET /v1/beaches` pour la France, outre-mer compris, dont le point est en France ou dans
-un de ses territoires d'outre-mer selon les frontières de Natural Earth. Le catalogue de France contient quelques domaines à cheval sur la frontière
-dont le point est à l'étranger (Courmayeur, La Thuile, Grandvalira, Champéry) et quatre plages de Monaco : ils ne sont pas des lignes, et aucune
-plage ni aucun domaine d'un autre pays ne l'est. Une telle ligne est lue comme une ville, au nœud de sa propre position et par l'instance de sa
+un de ses territoires d'outre-mer : selon les frontières de Natural Earth quand elles le mettent dans un seul territoire français, sinon selon
+celles de l'IGN (les collectivités territoriales françaises de la BD TOPO, que `tools/build_towns.py` interroge pour les 60 lieux proches d'une
+frontière ou en mer). Le catalogue de France contient quelques domaines à cheval sur la frontière dont le point est à l'étranger (Courmayeur,
+La Thuile, Grandvalira, Champéry, Candanchú) et une plage de Monaco (le Larvotto) : ils ne sont pas des lignes, et aucune plage ni aucun
+domaine d'un autre pays ne l'est. Les plages de Cap-d'Ail et de Menton, que les frontières de Natural Earth mettent à Monaco ou en Italie, en
+sont. Une telle ligne est lue comme une ville, au nœud de sa propre position et par l'instance de sa
 propre position (la passerelle en France métropolitaine et en Corse, l'Open-Meteo à nous outre-mer) ; elle est là où son catalogue la met (un point
 de la plage, un point dans le domaine) : la météo d'un domaine est celle du modèle au nœud, pas en haut de ses remontées
 (`GET /v1/point?elevation=` la donne). Deux lieux d'un même nœud, ou un lieu et une ville d'un même nœud, partagent une lecture.
@@ -182,9 +185,9 @@ partir de quel zoom une pastille apparaît ; les plages et les domaines n'ont n
 d'une fenêtre de bureau, et laisse chaque client libre de faire autrement :
 
 - un **domaine à partir du zoom 7**, une **plage à partir du zoom 9**. Comptés sur la liste dans une fenêtre de 1440 x 900 (tuiles de 512 px de
-  MapLibre) : les Alpes au zoom 7 (45,9 N, 7,0 E) en montrent 179 domaines sur 160 nœuds à côté de 276 villes, et 115 domaines au zoom 8 ; la
+  MapLibre) : les Alpes au zoom 7 (45,9 N, 7,0 E) en montrent 180 domaines sur 161 nœuds à côté de 276 villes, et 116 domaines au zoom 8 ; la
   Bretagne (48,2 N, 3,0 O) 1 038 plages sur 247 nœuds au zoom 8 à côté de 70 villes, et 109 plages sur 25 nœuds au zoom 9 ; la Provence
-  (43,6 N, 5,5 E) 611 plages au zoom 8, 143 au zoom 9. Une plage avant le zoom 9 cacherait les villes d'une côte ;
+  (43,6 N, 5,5 E) 614 plages au zoom 8, 143 au zoom 9. Une plage avant le zoom 9 cacherait les villes d'une côte ;
 - placés **après les villes** de la vue, dans l'ordre de la liste, par le même placement de boîtes : là où la pastille d'un lieu toucherait celle
   d'une ville, la ville garde la sienne ;
 - **une pastille par nœud** pour les lieux (la première ligne d'un nœud vaut pour les autres) : ils partagent une lecture ;
