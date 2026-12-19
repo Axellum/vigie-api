@@ -23,6 +23,11 @@ not read its towns again, twice an hour); a row read more than ``SUMMARY_MAX_AGE
 cannot be used (not ``ok``, ``stale``, without ``rain_3h_mm``, on another grid) is dropped at once: those cells are read as before. The
 summary is the API's other zone of the public server (300 a minute for an address), not ``/v1/points``'s: it does not count in
 ``GAP_S`` nor ``PER_HOUR``.
+
+**The beaches and the ski areas of France come with it** (``places``, ADR 0095 of the API): the same answer has them after the towns,
+each with its ``kind`` and its identifier in ``GET /v1/beaches`` or ``GET /v1/ski/areas`` (``place_id``). The reader keeps them with
+the summary, without a request of their own, so that the Map page can draw them as it draws a town: their weather is that of their
+cell, as a town's.
 """
 
 from __future__ import annotations
@@ -54,6 +59,11 @@ MAX_CELLS = 3000
 SUMMARY_FRESH_S = 300  # the summary's own max-age (the API's docs/towns-weather.md): asked again no sooner
 SUMMARY_RETRY_S = 60  # a summary that could not be read, asked again after a minute (what was read stays served meanwhile)
 SUMMARY_MAX_AGE_S = 7200  # a row read longer ago is not drawn (vigie-web `TOWNS_NOW_MAX_AGE_S`): its cell is read as before
+PLACE_KINDS = ("beach", "ski_area")  # the places of the summary that are not towns (its `kind`, ADR 0095 of the API)
+PLACES_PER_ASK = 1000  # a box of a Map page in a region of beaches (about 300 in view at zoom 9 in Brittany) fits, the 3,875 do not
+# What the card gets of each place: its identifier in its catalogue, its name, where it stands and its kind. Its weather is the one
+# of its cell, asked as a town's (``vigie/card/towns``).
+PLACE_FIELDS = ("id", "name", "lat", "lon", "kind")
 
 CURRENT_FIELDS = ("temp_c", "feels_like_c", "humidity_pct", "wind_kmh", "gust_kmh", "wind_deg", "weather_code")
 HOUR_FIELDS = (
@@ -183,6 +193,46 @@ def summary_rows(body: Any) -> dict[tuple[float, float], dict[str, Any]] | None:
     return rows or None
 
 
+def summary_places(body: Any) -> list[list[Any]] | None:
+    """The beaches and the ski areas of an answer of ``GET /v1/towns/weather`` (``kind`` and ``place_id``, ADR 0095 of the API), in
+    the order of the answer, each as ``PLACE_FIELDS`` names it. Read by the NAME of their fields, as the rows; where a place stands
+    does not change with the weather, so an answer whose weather cannot be drawn (``stale``, say) still gives them. ``None`` for an
+    answer without these columns (an API before them) or unreadable; a row without its identifier, its name or a position is left out,
+    and a place given twice is kept once."""
+    if not isinstance(body, dict) or not isinstance(body.get("fields"), list) or not isinstance(body.get("towns"), list):
+        return None
+    index: dict[str, int] = {}
+    for i, name in enumerate(body["fields"]):
+        if isinstance(name, str):
+            index.setdefault(name, i)
+    if not {"kind", "place_id", "name", "lat", "lon"} <= set(index):
+        return None
+    places: list[list[Any]] = []
+    seen: set[str] = set()
+    for raw in body["towns"]:
+        if not isinstance(raw, list):
+            continue
+
+        def at(name: str, raw: list[Any] = raw) -> Any:
+            i = index.get(name)
+            return raw[i] if i is not None and i < len(raw) else None
+
+        kind, ident, name, lat, lon = at("kind"), at("place_id"), at("name"), at("lat"), at("lon")
+        if kind not in PLACE_KINDS or not isinstance(ident, str) or not ident or ident in seen or not isinstance(name, str) or not name:
+            continue
+        if not (_number(lat) and _number(lon) and -90 <= lat <= 90 and -180 <= lon <= 180):
+            continue
+        seen.add(ident)
+        places.append([ident, name, lat, lon, kind])
+    return places
+
+
+def _in_box(lat: float, lon: float, box: tuple[float, float, float, float]) -> bool:
+    """Whether a position is in a box ``west, south, east, north`` (one across the antimeridian has its west east of its east)."""
+    west, south, east, north = box
+    return south <= lat <= north and (west <= lon <= east if west <= east else lon >= west or lon <= east)
+
+
 class TownsReader:
     """The towns' weather of one instance, for every screen of Home Assistant."""
 
@@ -213,8 +263,12 @@ class TownsReader:
         self._summary_asked: float | None = None
         self._summary_failed = False
         self._summary_not_before = 0.0
+        # The summary asked once for every caller: the towns of a screen, under ``_lock`` (their /v1/points), and the places of a
+        # box, which do not wait for /v1/points.
+        self._summary_lock = asyncio.Lock()
         self._summary_again: Any = None
         self.summary_attribution: str | None = None
+        self._places: list[list[Any]] = []  # the beaches and the ski areas of the last answer that had them (``summary_places``)
 
     def _due_in(self, cell: tuple[float, float], now: float) -> float:
         """Seconds before a cell is to be read again (0 or less: now)."""
@@ -305,6 +359,19 @@ class TownsReader:
             "paused": soonest <= 0 and len(self._sent) >= PER_HOUR,
         }
 
+    async def places(self, box: tuple[float, float, float, float], kinds: tuple[str, ...] = PLACE_KINDS, limit: int = PLACES_PER_ASK) -> dict[str, Any]:
+        """The beaches and the ski areas of the summary in a box ``west, south, east, north`` of the Map page, of these kinds, in the
+        order of the answer (the API lists the ski areas, then the beaches), ``limit`` at most (``count``: how many the box holds;
+        more than ``limit``, the first of that order). They come with the summary, asked as for the moment "now" (waited for the
+        first time, read again behind after its time): no request of their own, and never behind the /v1/points of a screen.
+        ``retry_s``: when none is held because the summary could not be read yet, when to ask again; ``None`` otherwise."""
+        await self._ask_summary()
+        found = [place for place in self._places if place[4] in kinds and _in_box(place[2], place[3], box)]
+        retry = None
+        if not self._places and self._summary_failed:
+            retry = max(1, round(self._summary_due_in(self._clock())))
+        return {"fields": list(PLACE_FIELDS), "places": found[:limit], "count": len(found), "retry_s": retry}
+
     def _summary_due_in(self, now: float) -> float:
         """Seconds before the summary is to be asked again (0 or less: now)."""
         if self._summary_asked is None:
@@ -315,15 +382,16 @@ class TownsReader:
     async def _ask_summary(self) -> None:
         """The summary, asked when the one held is older than its time: waited for the first time (nothing to draw "now" without
         it), read again behind afterwards, what is held being served meanwhile."""
-        now = self._clock()
-        if self._summary_due_in(now) > 0:
-            return
-        first = self._summary_asked is None
-        self._summary_asked = now
-        if first or self._spawn is None:
-            await self._read_summary(now)
-        elif self._summary_again is None or self._summary_again.done():
-            self._summary_again = self._spawn(self._read_summary(now))
+        async with self._summary_lock:
+            now = self._clock()
+            if self._summary_due_in(now) > 0:
+                return
+            first = self._summary_asked is None
+            self._summary_asked = now
+            if first or self._spawn is None:
+                await self._read_summary(now)
+            elif self._summary_again is None or self._summary_again.done():
+                self._summary_again = self._spawn(self._read_summary(now))
 
     async def _read_summary(self, now: float) -> None:
         try:
@@ -340,6 +408,9 @@ class TownsReader:
             if etag and self._summary:
                 self._summary_etag = etag
             return
+        places = summary_places(body)
+        if places is not None:
+            self._places = places  # an answer without the columns (an API before them) leaves the ones held
         rows = summary_rows(body)
         self._summary = rows or {}  # an answer the API says cannot be used is dropped at once: those cells are read as before
         self._summary_etag = etag if rows else None

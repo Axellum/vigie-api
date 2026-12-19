@@ -325,7 +325,7 @@ et `vigie/card/spots` (pour l'éditeur de la carte), `vigie/card/data` (ce que l
 verdicts de `spot`, un identifiant ou `auto` pour le spot le plus proche à moins de 20 km), `vigie/card/beach` (une plage de
 la page Mer : `spot`, n'importe quel spot de l'instance), `vigie/card/mountain` (une station de la page Montagne : `lat`,
 `lon`, et `top_m`, `base_m`, `ski_area` et `name`, tous facultatifs), `vigie/card/ski_areas` (les domaines skiables près d'une
-station, pour l'éditeur), `vigie/card/place` (la page Lieu), `vigie/card/map`, `vigie/card/places`, `vigie/card/towns`, `vigie/card/wind_field`,
+station, pour l'éditeur), `vigie/card/place` (la page Lieu), `vigie/card/map`, `vigie/card/places`, `vigie/card/towns`, `vigie/card/town_places` (les plages et domaines skiables de France d'un cadre, tirés du résumé des villes), `vigie/card/wind_field`,
 `vigie/card/wind`, `vigie/card/radar` et `vigie/card/basemap` (la page Carte), et `vigie/card/favorites`, `vigie/card/favorites/set` et
 `vigie/card/favorites/subscribe` (les plages gardées pour la page Mer), `vigie/card/saved_places`, `vigie/card/saved_places/set` et
 `vigie/card/saved_places/subscribe` (les lieux gardés depuis la page Carte) et `vigie/card/data_at` (la carte montrée pour l'un

@@ -309,7 +309,7 @@ card, not to entities: they are too large for the attributes of a state.
 `vigie/card/spots` (for the card's editor), `vigie/card/data` (what the card shows for one entry, with the verdicts of
 `spot`, an identifier or `auto` for the nearest spot within 20 km), `vigie/card/beach` (a beach of the Sea page: `spot`, any
 spot of the instance), `vigie/card/mountain` (a station of the Mountain page: `lat`, `lon`, and `top_m`, `base_m`, `ski_area` and `name`,
-all optional), `vigie/card/ski_areas` (the ski areas near a station, for the editor), `vigie/card/place` (the Place page), `vigie/card/map`, `vigie/card/places`, `vigie/card/towns`, `vigie/card/wind_field`, `vigie/card/wind`, `vigie/card/radar` and `vigie/card/basemap` (the Map page), and `vigie/card/favorites`, `vigie/card/favorites/set`
+all optional), `vigie/card/ski_areas` (the ski areas near a station, for the editor), `vigie/card/place` (the Place page), `vigie/card/map`, `vigie/card/places`, `vigie/card/towns`, `vigie/card/town_places` (the beaches and ski areas of France in a box, from the summary of the towns), `vigie/card/wind_field`, `vigie/card/wind`, `vigie/card/radar` and `vigie/card/basemap` (the Map page), and `vigie/card/favorites`, `vigie/card/favorites/set`
 and `vigie/card/favorites/subscribe` (the beaches kept for the Sea page), `vigie/card/saved_places`, `vigie/card/saved_places/set` and
 `vigie/card/saved_places/subscribe` (the places kept from the Map page) and `vigie/card/data_at` (the card shown for one of them:
 `lat`, `lon`). The card never calls the instance itself.
