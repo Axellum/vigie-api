@@ -21,12 +21,15 @@ Sources (credits in ``app/attribution.py``, rows in ``SOURCES.md``):
 - **The places the base map names** (ADR 0090): the cities, towns and villages of the tiles of the site's own base map (OpenFreeMap's
   tiles, data © OpenStreetMap contributors, ODbL), added where the two sources above leave a cell of the weather grid that a map
   asks for without a town: ``tools/base_map_places.py`` replays the views of the site and keeps the cells that hold a pill most
-  often, as many as one read of the list can take within the ceiling of ``towns_weather`` (``max_batches_a_read``).
+  often, until the towns take ``TOWNS_MAX_BATCHES`` requests a read (36, the owner's choice; ``--max-batches`` gives another).
 - **The beaches and the ski areas of France** (ADR 0095): every place of the repository's own catalogues of France,
   ``app/data/beaches.json.gz`` and ``app/data/ski-areas.json.gz`` (``tools/build_beaches_ski_areas.py``: the IGN's BD TOPO and
-  OpenStreetMap), whose point is in France or in one of its overseas territories by Natural Earth's borders (``CountryIndex``): the
-  catalogue of France holds a few areas across the border whose point is abroad (Courmayeur, Grandvalira), and those stay out, as do
-  the catalogues of the other countries. Nothing is downloaded for them; their rows come after every row above, which do not move.
+  OpenStreetMap), whose point is in France or in one of its overseas territories: by Natural Earth's borders (``CountryIndex``)
+  where they put it in one French territory alone, else by the IGN's (``ign_authorities``: the territorial authorities of the BD
+  TOPO, asked through the WFS of the Géoplateforme for those places only, about sixty, each answer kept in the cache). The catalogue
+  of France holds a few areas across the border whose point is abroad (Courmayeur, Candanchú) and a beach of Monaco: those stay out,
+  as do the catalogues of the other countries. Their rows come after every row above, which do not move. The whole list must fit
+  one read within the ceiling of ``towns_weather`` (``max_batches_a_read``): the tool refuses to write one that does not.
 
 What a row is in the file: an identifier (``fr-<INSEE code>``, ``ne-<Wikidata id>`` or ``ne-<name>-<country>``, ``bm-<id of the
 feature of the base map>``, and for a beach or a ski area the identifier its catalogue gives it, ``beach-…`` or ``ski-…``), its name as
@@ -47,7 +50,9 @@ import hashlib
 import io
 import json
 import sys
-from collections.abc import Iterable, Mapping
+import time
+from collections.abc import Callable, Iterable, Mapping
+from functools import partial
 from pathlib import Path
 from typing import Any, Optional
 
@@ -104,6 +109,24 @@ DECIMALS = 4
 # France and the overseas territories that have their own code in Natural Earth's borders (``CountryIndex``): a beach or a ski area of
 # the catalogues of France is kept when its point is in one of them (ADR 0095).
 FRENCH_TERRITORIES = ("FR", "GP", "MQ", "GF", "RE", "YT", "PM", "BL", "MF", "NC", "PF", "WF", "TF")
+# Natural Earth's borders are coarse: they put a point within 2 km of a border in both countries (Avoriaz), and some on the wrong side
+# (Candanchú, in Spain, put in France as well; the beaches of Cap-d'Ail in Monaco alone). Where they do not put a place in one French
+# territory alone, the IGN's own borders tell (ADR 0095): the French territorial authorities of the BD TOPO (``collectivite_territoriale``:
+# the departments, the single authorities and those overseas, drawn to the metre), asked through the WFS of the Géoplateforme whether
+# their outline meets a square of ``NEAR_DEG`` around the point, one question a place, every answer kept in the cache. The square takes
+# a beach whose point lies on the sand or in the water just off its commune (47 m at most, Bray-Dunes, measured on 2026-12-19) and
+# leaves out the nearest place abroad (the Larvotto, in Monaco, 235 m from Beausoleil; a ski area abroad, 406 m at least). The filter
+# is ``INTERSECTS`` on the outline: there ``BBOX`` compares only the boxes around the outlines, and put Courmayeur in France.
+IGN_WFS_URL = "https://data.geopf.fr/wfs/ows"
+IGN_AUTHORITIES = "BDTOPO_V3:collectivite_territoriale"
+NEAR_DEG = 0.001
+IGN_PAUSE_S = 0.5  # between two questions actually sent (an answer in the cache is not asked again)
+# The overseas territories by the first three characters of the INSEE code of their authority (the layer has none for
+# Saint-Barthélemy, whose island no other country shares: Natural Earth's borders tell it alone).
+OVERSEAS_INSEE = {"971": "GP", "972": "MQ", "973": "GF", "974": "RE", "975": "PM", "976": "YT", "977": "BL", "978": "MF"}
+# The requests the towns take a read, the owner's choice of 2026-12-18 (ADR 0090, amendment): the places of the base map are added up
+# to it, and the beaches and ski areas after them (ADR 0095). The whole list must then fit ``max_batches_a_read``.
+TOWNS_MAX_BATCHES = 36
 
 
 def sha256(path: Path) -> str:
@@ -179,13 +202,50 @@ def world_towns(path: Path) -> list[dict[str, Any]]:
     return towns
 
 
+def ign_authorities(lat: float, lon: float, cache_dir: Path, offline: bool) -> list[str]:
+    """The INSEE codes of the French territorial authorities of the IGN's BD TOPO whose outline meets the square of ``NEAR_DEG`` around
+    the point (none: the point is abroad), from the cache when it holds the answer (``IGN_AUTHORITIES``)."""
+    path = cache_dir / "ign-authorities" / f"{lat:.4f},{lon:.4f}.json"
+    if not path.exists():
+        if offline:
+            raise FileNotFoundError(f"{path}: the IGN was not asked about this place yet (run once without --offline)")
+        south, west, north, east = (f"{value:.4f}" for value in (lat - NEAR_DEG, lon - NEAR_DEG, lat + NEAR_DEG, lon + NEAR_DEG))
+        square = f"POLYGON(({south} {west},{south} {east},{north} {east},{north} {west},{south} {west}))"  # latitude first, as the WFS reads it
+        params = {
+            "SERVICE": "WFS", "VERSION": "2.0.0", "REQUEST": "GetFeature", "OUTPUTFORMAT": "application/json",
+            "TYPENAMES": IGN_AUTHORITIES, "CQL_FILTER": f"INTERSECTS(geometrie,{square})", "PROPERTYNAME": "code_insee",
+        }  # fmt: skip
+        download(IGN_WFS_URL, path, params)
+        time.sleep(IGN_PAUSE_S)
+    answer = json.loads(path.read_text(encoding="utf-8"))
+    features = answer["features"]
+    if answer.get("numberMatched", len(features)) != len(features):
+        raise ValueError(f"{path}: {len(features)} authorities read of {answer['numberMatched']}")
+    return sorted(str(feature["properties"]["code_insee"]) for feature in features)
+
+
+def territory_of(codes: Iterable[str]) -> Optional[str]:
+    """The French territory of a place the IGN's authorities (their INSEE codes) meet: the overseas one they name, else metropolitan
+    France; ``None`` when none meets it (abroad)."""
+    codes = list(codes)
+    overseas = sorted({OVERSEAS_INSEE[code[:3]] for code in codes if code[:3] in OVERSEAS_INSEE})
+    if overseas:
+        return overseas[0]
+    return "FR" if codes else None
+
+
 def french_places(
-    beaches_path: Path = BEACHES_FILE, ski_areas_path: Path = SKI_AREAS_FILE, countries: Optional[CountryIndex] = None
+    authorities: Callable[[float, float], list[str]],
+    beaches_path: Path = BEACHES_FILE,
+    ski_areas_path: Path = SKI_AREAS_FILE,
+    countries: Optional[CountryIndex] = None,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """The ski areas and the beaches of the catalogues of France whose point is in France or one of its overseas territories, as rows
-    of the list (ADR 0095), and what was left out (printed by ``main``). A place whose point Natural Earth's borders put abroad only (an
-    area across the border, Courmayeur; a beach of Monaco) is left out: it is not given France by guess. Where the borders put the point
-    in two countries, one of them French (they are coarse, Avoriaz), the French one is its country."""
+    of the list (ADR 0095), in the order of their catalogues, ski areas first, and what was left out (printed by ``main``). A place
+    Natural Earth's borders put in one French territory alone is in it; any other (near a border, or at sea far from any) is asked of
+    ``authorities`` (``ign_authorities``: the IGN's borders) and is French only if a French authority meets it: an area across the
+    border whose point is abroad (Courmayeur, Candanchú) and a beach of Monaco (the Larvotto) stay out, the beaches of Cap-d'Ail and
+    Menton and the snowpark of Super-Châtel are in."""
     countries = countries or CountryIndex.from_file()
     with gzip.open(ski_areas_path, "rt", encoding="utf-8") as handle:
         areas = json.load(handle)["areas"]
@@ -193,11 +253,16 @@ def french_places(
         beaches = json.load(handle)["beaches"]
     rows: list[dict[str, Any]] = []
     left_out: dict[str, list[str]] = {KIND_SKI_AREA: [], KIND_BEACH: []}
+    asked = 0
     for kind, places in ((KIND_SKI_AREA, areas), (KIND_BEACH, beaches)):
         for place in places:
             lat, lon = round(float(place["lat"]), DECIMALS), round(float(place["lon"]), DECIMALS)
             found = countries.countries_for_point(lat, lon)
-            country = next((code for code in found if code in FRENCH_TERRITORIES), None)
+            if len(found) == 1 and found[0] in FRENCH_TERRITORIES:
+                country: Optional[str] = found[0]
+            else:
+                asked += 1
+                country = territory_of(authorities(lat, lon))
             if country is None:
                 left_out[kind].append(f"{place['name']} ({'/'.join(found) or 'no country'})")
                 continue
@@ -210,9 +275,33 @@ def french_places(
         "ski_areas_kept": sum(1 for row in rows if row["kind"] == KIND_SKI_AREA),
         "beaches": len(beaches),
         "beaches_kept": sum(1 for row in rows if row["kind"] == KIND_BEACH),
+        "asked_of_the_ign": asked,
         "left_out_abroad": left_out,
     }
     return rows, report
+
+
+def with_places(towns: list[dict[str, Any]], places: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The rows of the list: every town first, in its order, which does not move, then the beaches and the ski areas (ADR 0095). Every
+    town is given its kind; an identifier written twice is refused."""
+    rows = [{**town, "kind": town.get("kind", KIND_TOWN), "place_id": town.get("place_id")} for town in towns] + list(places)
+    ids = [row["id"] for row in rows]
+    if len(set(ids)) != len(ids):
+        raise ValueError("an identifier is written twice in the list")
+    return rows
+
+
+def check_fits_the_ceiling(rows: Iterable[Mapping[str, Any]]) -> int:
+    """The requests of one read of ``rows``, refused when it is more than the ceiling of ``towns_weather`` lets a read take
+    (``max_batches_a_read``): a list the service could not read whole within it is not written."""
+    requests = base_map.batches_needed(nodes_by_source(rows), BATCH_SIZE)
+    allowed = max_batches_a_read()
+    if requests > allowed:
+        raise ValueError(
+            f"one read of the list takes {requests} requests, more than the {allowed} the ceiling of towns_weather lets it take"
+            " (app/collectors/budget.py): give --max-batches fewer for the towns, or raise the ceiling with the owner's agreement"
+        )
+    return requests
 
 
 def max_batches_a_read() -> int:
@@ -347,36 +436,35 @@ def build(
         digest = base_map.tiles_digest(tiles)
         if digest != BASEMAP_TILES_SHA256:
             print(f"warning: the tiles of the base map changed (digest {digest}, pinned {BASEMAP_TILES_SHA256}): rewrite the credit date", file=sys.stderr)
-        added, report = base_map_towns(tiles, towns, max_batches_a_read() if max_batches is None else max_batches)
+        added, report = base_map_towns(tiles, towns, TOWNS_MAX_BATCHES if max_batches is None else max_batches)
         towns = towns + added  # after every town of the other sources, the most often drawn first: the rows before are untouched
         sources.append(
             {"name": "Places of the base map of the site (tiles of OpenFreeMap, data © OpenStreetMap contributors)", "url": BASEMAP_PAGE,
              "file": f"{BASEMAP_URL}/manifest.json", "sha256": BASEMAP_TILES_SHA256, "licence": "ODbL 1.0",
              "kept": "the cities, towns and villages of the tiles, where the cell of the weather grid holds none of the towns above"}
         )  # fmt: skip
-    for town in towns:
-        town.setdefault("kind", KIND_TOWN)
-        town.setdefault("place_id", None)
+    french: list[dict[str, Any]] = []  # the beaches and ski areas of France
     if beaches_and_ski_areas:
         # After every town, which do not move (ADR 0095): the nodes they add are counted by the tests of the list and in the report.
-        rows, places_report = french_places()
+        french, places_report = french_places(partial(ign_authorities, cache_dir=cache_dir, offline=offline))
         held = nodes_by_source(towns)
-        towns = towns + rows
-        after = nodes_by_source(towns)
+        after = nodes_by_source(towns + french)
         places_report["nodes_before"] = held
         places_report["nodes_after"] = after
         places_report["batches_a_read_before"] = base_map.batches_needed(held, BATCH_SIZE)
         places_report["batches_a_read_after"] = base_map.batches_needed(after, BATCH_SIZE)
         report = {**(report or {}), "beaches_and_ski_areas": places_report}
-        for path, kept in ((SKI_AREAS_FILE, "the ski areas whose point is in France or one of its overseas territories"),
-                           (BEACHES_FILE, "the beaches whose point is in France or one of its overseas territories")):
+        where = "whose point is in France or one of its overseas territories (Natural Earth's borders, and the IGN's BD TOPO where those are not enough)"
+        for path, kept in ((SKI_AREAS_FILE, f"the ski areas {where}"), (BEACHES_FILE, f"the beaches {where}")):
             sources.append(
                 {"name": f"Vigie's catalogue of France, {path.name} (IGN BD TOPO and OpenStreetMap)",
                  "url": "https://github.com/Axellum/vigie-api/blob/main/app/data/README.md", "file": f"app/data/{path.name}",
                  "sha256": sha256(path), "licence": "ODbL 1.0 (OpenStreetMap), Licence Ouverte 2.0 (IGN)", "kept": kept}
             )  # fmt: skip
+    rows = with_places(towns, french)
+    check_fits_the_ceiling(rows)
     fields = list(LIST_FIELDS)
-    return {"sources": sources, "fields": fields, "towns": [[town[name] for name in fields] for town in towns]}, report
+    return {"sources": sources, "fields": fields, "towns": [[row[name] for name in fields] for row in rows]}, report
 
 
 def main() -> int:
@@ -385,7 +473,7 @@ def main() -> int:
     parser.add_argument("--offline", action="store_true")
     parser.add_argument("--output", type=Path, default=OUTPUT)
     parser.add_argument("--no-base-map", action="store_true", help="the list of ADR 0052 alone, without the places of the base map")
-    parser.add_argument("--max-batches", type=int, default=None, help=f"requests of one read (default: {max_batches_a_read()}, from the ceiling)")
+    parser.add_argument("--max-batches", type=int, default=None, help=f"requests of one read for the towns (default: {TOWNS_MAX_BATCHES}); the whole list must fit {max_batches_a_read()}, from the ceiling")
     parser.add_argument("--no-places", action="store_true", help="without the beaches and the ski areas of France (ADR 0095)")
     args = parser.parse_args()
     data, report = build(
