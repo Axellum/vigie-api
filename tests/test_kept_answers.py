@@ -151,7 +151,7 @@ async def test_a_copy_served_stops_being_served_once_past_the_maximum_age(
 
 @pytest.mark.asyncio
 async def test_a_copy_gives_way_to_meteoalarm_when_meteoalarm_answers(
-    germany_read: tuple[Path, Any], upstream: Upstream, sim_clock: SimClock
+    germany_read: tuple[Path, Any], upstream: Upstream, sim_clock: SimClock, tmp_path: Path
 ) -> None:
     """MeteoAlarm stands in for a national service that gives no answer: the copy changes nothing to that, it is the last resort."""
     db, _ = germany_read
@@ -160,7 +160,11 @@ async def test_a_copy_gives_way_to_meteoalarm_when_meteoalarm_answers(
     after = await started(upstream, db).for_country("DE")
     assert statuses(after) == [("dwd", "unavailable"), ("meteoalarm", "ok")]
     assert "kept from before a restart" in (after.coverage[0].note or "")
-    assert {v.source for v in after.vigilances} <= {"meteoalarm"}
+
+    # The same answer as an instance that kept nothing, but for the note of the DWD.
+    without = await started(upstream, tmp_path / "nothing-kept.db").for_country("DE")
+    assert [v.model_dump() for v in after.vigilances] == [v.model_dump() for v in without.vigilances]
+    assert after.coverage[1] == without.coverage[1]
 
 
 @pytest.mark.asyncio
@@ -277,11 +281,18 @@ def test_every_source_of_the_list_is_kept_with_its_own_maximum_age() -> None:
 
 
 def test_the_aggregator_keeps_the_answers_of_its_sources_in_its_own_database(tmp_path: Path) -> None:
+    """All 22, those that need a key included (made by the aggregator when the instance has the key, given here)."""
     db = tmp_path / "vigie.db"
-    api = make_service(db)
+    api = make_service(
+        db,
+        knmi=KNMICollector("a key", http_client=unavailable_client()),
+        meteofrance=MeteoFranceVigilanceCollector("a key", http_client=unavailable_client()),
+        meteofrance_overseas_vigilance=MeteoFranceOverseasVigilanceCollector("a key", http_client=unavailable_client()),
+        meteofrance_bra=MeteoFranceBRACollector("a key", http_client=unavailable_client()),
+    )
     assert api.kept_answers is not None
     wired = {c.provider_id: c for c in api.get_all_collectors() if c.kept is not None}
-    assert set(wired) <= set(KEPT_MAX_AGE_S) and {"dwd_cap", "noaa_nws", "nhc_storms", "meteoalarm_atom", "vigicrues_flow"} <= set(wired)
+    assert set(wired) == set(KEPT_MAX_AGE_S)
     assert all(c.kept is api.kept_answers and c.kept_max_age_s == KEPT_MAX_AGE_S[p] for p, c in wired.items())
     assert api.kept_answers.sizes() == {}  # the table exists once something is written; nothing is read at the start
 
