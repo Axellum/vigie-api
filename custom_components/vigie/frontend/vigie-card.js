@@ -4876,7 +4876,7 @@ function mountainRibbon(c, rows, index, S) {
   rows.forEach((r) => { if (r.top.is_day === false) s += `<rect x="${r1(X(r.t - 1800))}" y="${iTop}" width="${r1(bw + 0.4)}" height="${bottom - iTop}" fill="${P.t3}" fill-opacity=".13"/>`; });
   let isoY = null;
   if (hasIso) {
-    const marks = [S.top_m, S.base_m].filter(num), vs = [...iso.filter(num), ...marks], lo = Math.min(...vs), hi = Math.max(...vs), top = iTop + 22, bot = wTop - 6;
+    const marks = [S.top_m, S.base_m].filter(num), vs = [...iso.filter(num), ...marks], lo = Math.min(...vs), hi = Math.max(...vs), top = iTop + 22, bot = wTop - 14;
     const Y = (v) => bot - ((v - lo) / Math.max(hi - lo, 300)) * (bot - top);
     s += `<text x="3" y="${iTop + 12}" font-size="${fs - 1}" font-weight="700" fill="${P.t2}" ${halo}>${c.t('mtn_ribbon_iso')}</text>`;
     [[S.top_m, 'mtn_line_top', 'end'], [S.base_m, 'mtn_line_base', 'start']].forEach(([m, key, anchor]) => {
@@ -4956,7 +4956,7 @@ function mountainTable(c, rows, index, S) {
   if (!lines.length) return '';
   const n = Math.min(rows.length, clamp(Math.floor((c.W - 100) / 52), 3, 8)), start = clamp(index - Math.floor(n / 2), 0, Math.max(0, rows.length - n));
   const col = (r, i) => `<button type="button" data-mtn-hour="${i + start}" aria-pressed="${i + start === index}" aria-label="${mountainTime(c, r)}"><b>${c.hourOnly(r.t)}</b>${lines.map(([, , read, cls]) => `<span${cls ? ` class="${cls}"` : ''}>${read(r) ?? '\u2013'}</span>`).join('')}</button>`;
-  return `<div class="mc-hours mtn-hours" style="grid-template-columns:max-content repeat(${n},minmax(0,1fr))"><div><b>${c.t('marine_time')}</b>${lines.map(([k, u, , cls]) => `<span${cls ? ` class="${cls}"` : ''}>${k}${u ? ` <small>${u}</small>` : ''}</span>`).join('')}</div>${rows.slice(start, start + n).map(col).join('')}</div>`;
+  return `<div class="mc-hours mtn-hours" style="grid-template-columns:max-content repeat(${n},minmax(0,1fr))"><div><b>${c.t('marine_time')}</b>${lines.map(([k, u]) => `<span>${k}${u ? ` <small>${u}</small>` : ''}</span>`).join('')}</div>${rows.slice(start, start + n).map(col).join('')}</div>`;
 }
 
 // The Mountain page: the stations as chips and three tabs (Area, Avalanche, Altitude), as the Sea page has its own (sketch B of
@@ -5005,7 +5005,7 @@ function pageMountain(c) {
       const index = Math.max(0, rows.findIndex((r) => r.t === c.mtnTime));
       // What the events redraw without drawing the page again (a finger moving the range must keep the range in the page).
       c.mountainView = { rows, view: (k) => ({ ribbon: mountainRibbonView(mc, rows, k, S), table: mountainTable(mc, rows, k, S), time: mountainTime(mc, rows[k]) }) };
-      ribbon = `<div class="bloc">${section(c.t('mtn_ribbon_t'), c.t('mtn_ribbon_legend'))}${mountainRibbonBox(mc, rows, index, S)}</div>` +
+      ribbon = `<div class="bloc">${section(c.t('mtn_ribbon_t'), c.wide ? c.t('mtn_ribbon_legend') : '')}${mountainRibbonBox(mc, rows, index, S)}</div>` +
         `<div class="mtn-body">${mountainTable(mc, rows, index, S)}</div>${rows.some((r) => num(r.top.precipitation_mm) && r.top.precipitation_mm >= 0.1) ? `<div class="note" style="margin-top:2px">${c.t('mtn_phase_note')}</div>` : ''}`;
     }
     body = `<div class="pile" style="gap:12px">${summary}${ribbon}${!summary && !ribbon ? `<div class="vide">${c.t('error')}</div>` : ''}</div>`;
@@ -6591,7 +6591,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .mc-hours button:hover{box-shadow:inset 0 0 0 1px var(--vc-accent)}
 .mc-hours button[aria-pressed=true]{color:var(--vc-sur);background:var(--vc-texte);font-weight:700}
 .mc-hours .mc-sky{display:grid;place-items:center}
-.mtn-tabs{margin-left:auto}
+.mtn{container-type:inline-size}.mtn-tabs{margin-left:auto}
 .mtsum{gap:12px}.mtsum .mtt{flex:1 1 auto;gap:2px}.mtsum .v{white-space:normal;overflow:visible;line-height:1.2}
 .mtsum .d{-webkit-line-clamp:3}.mtsum .sq{align-self:flex-start}
 .mtn-hours i{font-style:normal;font-weight:700}
