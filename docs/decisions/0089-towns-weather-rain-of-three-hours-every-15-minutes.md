@@ -2,7 +2,8 @@
 
 - Status: accepted. Amends [ADR 0052](0052-weather-of-the-towns.md) (the weather of the towns) on its columns, its rhythm and its `stale`. Amended on the same day by its own last two sections (the node of each town, the oldest reading, a stricter sum, a shorter grace of the caches, a count of the cells of `/v1/points`; then two reads an hour, at 7 and 47 minutes past, instead of four, and `stale` at an hour). Amended by
   [ADR 0091](0091-towns-read-at-their-minutes-and-no-expired-hourly-part.md): with the scheduler on, a visitor's request reads the list only once it is an hour old,
-  a reading never replaces a newer one, and what a restart does (the "at most 15 minutes later" of the Consequences was not so).
+  a reading never replaces a newer one, and what a restart does (the "at most 15 minutes later" of the Consequences was not so). Amended by
+  [ADR 0093](0093-towns-wanted-after-a-restart-and-a-failing-batch-bounded.md): after a restart the scheduler reads without waiting for a visitor, and a batch that misses two reads in a row has its towns served without weather.
 - Date: 2026-12-18
 
 ## Context

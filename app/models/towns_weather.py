@@ -17,9 +17,10 @@ class TownsWeatherResponse(BaseModel):
     generated_utc: Optional[int] = Field(description="When the last read ended (Unix seconds); null before the first")
     generated_at: Optional[str] = Field(description="The same time, ISO 8601 UTC")
     stale: bool = Field(
-        description="True when the NEWEST reading is more than 30 minutes old (a read of the towns was missed). A batch that keeps failing "
-        "leaves its towns with an old reading and does not make this true while the other batches are read: read the `time_utc` of each "
-        "town for its own age, and `oldest_time_utc` for the oldest"
+        description="True when the NEWEST reading is more than an hour old (a read of the towns was missed). A batch that keeps failing "
+        "does not make this true while the other batches are read: its towns keep their reading through one missed read and their "
+        "weather is null from the second (a reading more than an hour older than the read that made the answer, ADR 0093). Read "
+        "the `time_utc` of each town for its own age, and `oldest_time_utc` for the oldest"
     )
     oldest_time_utc: Optional[int] = Field(
         description="The oldest `time_utc` of the rows (Unix seconds), the time of the town that has gone longest without a new reading; "

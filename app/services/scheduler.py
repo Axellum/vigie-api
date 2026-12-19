@@ -28,7 +28,7 @@ This service:
    visitor would cause, a few minutes early, and none for a map nobody asked for within the last day (ADR 0062).
 8. Reads the weather of the fixed list of towns twice an hour, at the minutes ``towns_weather.READ_MINUTES`` past the hour (7 and 47), in a
    loop of its own (``_towns_loop``, ADR 0052, ADR 0089): batches to the gateway and the self-hosted Open-Meteo only, and nothing when nobody
-   asked for ``GET /v1/towns/weather`` within the last day.
+   asked for ``GET /v1/towns/weather`` within the last day (before a restart included: who asked is read back from disk, ADR 0093).
 9. Keeps the weather of the main towns' cells warm for ``GET /v1/points``, in a loop of its own (``_points_warm_loop``, ADR 0087): the
    cells of the ``POINTS_WARM_CELLS`` most populous towns are read again just before their "now" part expires, from the self-hosted
    Open-Meteo and the gateway only (never the public API), and nothing when no client asked ``/v1/points`` within the last day.

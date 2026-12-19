@@ -3,8 +3,9 @@
 The instances are simulated from real answers recorded on 2026-11-29 (``tests/fixtures/towns_weather``); nothing here touches the
 network. What is pinned: the bundled list; a reading keeps the source's values and units (null for what it did not give); France asks
 the gateway and the rest of the world the self-hosted Open-Meteo, in batches, one request per node; the public Open-Meteo API is never
-asked; a batch that fails keeps its towns' previous readings; the answer is ready bytes with an entity tag and a 304; it is read back
-from disk after a restart; and the scheduler reads it only for an answer a visitor asked for within the last day.
+asked; a batch that fails keeps its towns' previous readings through one missed read, not two (ADR 0093); the answer is ready bytes
+with an entity tag and a 304; it is read back from disk after a restart, with who asked for it (ADR 0093); and the scheduler reads it
+only for an answer a visitor asked for within the last day, before the restart included.
 """
 
 from __future__ import annotations
@@ -220,20 +221,21 @@ async def test_the_answer_says_how_old_its_oldest_reading_is_while_stale_follows
     first = json.loads(s.answer()[0])
     recorded = int(at("2026-11-29T07:15:00"))
     assert first["oldest_time_utc"] == recorded and first["stale"] is False
-    # One hour later the gateway answers with newer conditions, the self-hosted Open-Meteo no longer does: its towns keep a reading
-    # that is now an hour old, and ``stale`` (the newest reading) stays false, which is why the answer carries the oldest one.
-    sim_clock.advance(3600)
+    # Forty minutes later (the longest time between two reads of the scheduler) the gateway answers with newer conditions, the
+    # self-hosted Open-Meteo no longer does: its towns keep a reading 45 minutes older than the gateway's, and ``stale`` (the newest
+    # reading) stays false, which is why the answer carries the oldest one. (A second missed read takes their weather away, ADR 0093.)
+    sim_clock.advance(2400)
     server.failing = {"open-meteo.test"}
 
     def newer(item: dict[str, Any]) -> None:
-        item["current"]["time"] = "2026-11-29T08:15"
+        item["current"]["time"] = "2026-11-29T08:00"
 
     server.transform = newer
     assert await s.refresh()
     answer = json.loads(s.answer()[0])
     rows = rows_by_id(s.answer()[0])
     assert answer["stale"] is False and answer["oldest_time_utc"] == recorded
-    assert rows["fr-75056"]["time_utc"] == int(at("2026-11-29T08:15:00")) and rows["ne-Q1490"]["time_utc"] == recorded
+    assert rows["fr-75056"]["time_utc"] == int(at("2026-11-29T08:00:00")) and rows["ne-Q1490"]["time_utc"] == recorded
     assert answer["oldest_time_utc"] == min(row["time_utc"] for row in rows.values())
     assert json.loads(s.answer()[0])["oldest_time_utc"] == answer["oldest_time_utc"]
     # A time, not an age: the clock moving does not change it, nor the entity tag while ``stale`` does not change.
@@ -249,17 +251,17 @@ async def test_a_batch_that_fails_keeps_its_towns_previous_reading(sim_clock: Si
     s = service(server)
     assert await s.refresh()
     first = rows_by_id(s.answer()[0])
-    sim_clock.advance(3600)
+    sim_clock.advance(2400)  # the next read, 40 minutes later at most with the scheduler (two missed reads: ADR 0093, tests below)
     server.failing = {"open-meteo.test"}
 
     def warmer(item: dict[str, Any]) -> None:
         item["current"]["temperature_2m"] += 1
-        item["current"]["time"] = "2026-11-29T08:15"
+        item["current"]["time"] = "2026-11-29T08:00"
 
     server.transform = warmer
     assert await s.refresh()
     rows = rows_by_id(s.answer()[0])
-    assert rows["fr-75056"]["temp_c"] == first["fr-75056"]["temp_c"] + 1 and rows["fr-75056"]["time_utc"] == int(at("2026-11-29T08:15:00"))
+    assert rows["fr-75056"]["temp_c"] == first["fr-75056"]["temp_c"] + 1 and rows["fr-75056"]["time_utc"] == int(at("2026-11-29T08:00:00"))
     assert rows["ne-Q1490"] == first["ne-Q1490"]  # its own, earlier time said
     assert s.last_error is not None and "open-meteo" in s.last_error
 
@@ -628,6 +630,200 @@ async def test_the_scheduler_reads_the_towns_only_for_an_answer_asked_within_a_d
     s.last_asked_utc = at(RECORDED_AT) - 3600
     assert await scheduler.run_towns_cycle() is True and server.asked
     assert scheduler.get_status()["last_towns_run_utc"] is not None
+
+
+async def test_who_asked_is_kept_across_a_restart_and_the_scheduler_reads_at_its_minutes_without_a_visitor(
+    sim_clock: SimClock, tmp_path: Path
+) -> None:
+    """Seen on the public server on 2026-12-19: restarted at 06:05 UTC, it had read nothing at 06:07 and still nothing at 06:19, because
+    who asked for the list was only kept in memory and the scheduler reads only a list asked for within a day: the first read waited for
+    a visitor. Who asked is now written with the readings and read back (ADR 0093): the first read is the scheduler's, at 06:07."""
+    import asyncio
+    from datetime import datetime, timezone
+    from types import SimpleNamespace
+
+    from app import clock
+    from app.services.scheduler import BackgroundAlertScheduler
+
+    set_time(sim_clock, "2026-11-29T05:30:00")
+    store = tmp_path / "towns-weather.json"
+    before = service(Instances(), store=store)
+    before.answer()  # a visitor asks: the answer is pending and a read starts, which writes the readings and who asked
+    await before._refresh_task  # type: ignore[misc]
+    assert json.loads(store.read_text(encoding="utf-8"))["last_asked_utc"] == at("2026-11-29T05:30:00")
+
+    set_time(sim_clock, "2026-11-29T06:05:00")  # the restart
+    server = Instances()
+    after = service(server, store=store)
+    assert await after.restore() == 5
+    assert after.last_asked_utc == at("2026-11-29T05:30:00") and after.wanted(clock.wall())
+
+    def no_visitor() -> tuple[bytes, str]:
+        raise AssertionError("no visitor asks after the restart")
+
+    after.answer = no_visitor  # type: ignore[method-assign]
+    scheduler = BackgroundAlertScheduler(SimpleNamespace(towns_weather=after), ws_hub=SimpleNamespace())  # type: ignore[arg-type]
+    cycles: list[tuple[str, bool]] = []
+    run_cycle = scheduler.run_towns_cycle
+
+    async def first_cycle() -> bool:
+        started = datetime.fromtimestamp(clock.wall(), timezone.utc).strftime("%H:%M:%S")
+        read = await run_cycle()
+        cycles.append((started, read))
+        scheduler.running = False
+        return read
+
+    scheduler.run_towns_cycle = first_cycle  # type: ignore[method-assign]
+    scheduler.running = True
+    await asyncio.wait_for(scheduler._towns_loop(), timeout=10)  # on the simulated clock
+    assert cycles == [("06:07:00", True)] and {host for host, _, _ in server.asked} == {"gateway.test", "open-meteo.test"}
+
+
+async def test_after_a_restart_a_list_nobody_asked_for_within_a_day_is_not_read(sim_clock: SimClock, tmp_path: Path) -> None:
+    """Who asked is read back only when it was within ``WANTED_S`` (a day): past it, the scheduler reads nothing, as before a restart."""
+    from types import SimpleNamespace
+
+    from app import clock
+    from app.services.scheduler import BackgroundAlertScheduler
+
+    set_time(sim_clock, RECORDED_AT)
+    store = tmp_path / "towns-weather.json"
+    before = service(Instances(), store=store)
+    before.answer()
+    await before._refresh_task  # type: ignore[misc]
+    for since, wanted in ((tw.WANTED_S - 60, True), (tw.WANTED_S, False), (3 * tw.WANTED_S, False)):
+        set_time(sim_clock, RECORDED_AT)
+        sim_clock.advance(since)
+        server = Instances()
+        after = service(server, store=store)
+        await after.restore()
+        scheduler = BackgroundAlertScheduler(SimpleNamespace(towns_weather=after), ws_hub=SimpleNamespace())  # type: ignore[arg-type]
+        assert after.wanted(clock.wall()) is wanted, since
+        assert await scheduler.run_towns_cycle() is wanted and bool(server.asked) is wanted, since
+        # A read after the restart writes who asked again, unchanged: a restart does not make the list wanted for longer.
+        assert json.loads(store.read_text(encoding="utf-8"))["last_asked_utc"] == at(RECORDED_AT)
+
+
+async def test_a_file_without_who_asked_or_with_a_value_that_is_not_a_time_is_read_back(sim_clock: SimClock, tmp_path: Path) -> None:
+    """A file written before who asked was kept (no such field), or with a value that is not a time, reads back its readings and leaves
+    who asked unknown (the first read then waits for a visitor, as before). A time to come (a clock set back) is taken as now, so it never
+    makes the list wanted for more than a day."""
+    set_time(sim_clock, RECORDED_AT)
+    now = at(RECORDED_AT)
+    store = tmp_path / "towns-weather.json"
+    first = service(Instances(), store=store)
+    first.last_asked_utc = now - 600
+    assert await first.refresh()
+    written = json.loads(store.read_text(encoding="utf-8"))
+    missing = object()
+    for value, restored in (
+        (missing, None),  # an earlier version
+        (None, None),
+        ("2026-11-29T07:10:00", None),
+        (True, None),
+        (float("nan"), None),
+        (now - 600, now - 600),
+        (now + 3 * 86400, now),
+    ):
+        payload = dict(written)
+        payload.pop("last_asked_utc", None)
+        if value is not missing:
+            payload["last_asked_utc"] = value
+        store.write_text(json.dumps(payload), encoding="utf-8")
+        second = service(Instances(), store=store)
+        assert await second.restore() == 5, value
+        assert second.last_asked_utc == restored, value
+        assert rows_by_id(second.answer()[0])["fr-75056"]["temp_c"] == 4.0, value
+
+
+def conditions_of_the_quarter(item: dict[str, Any]) -> None:
+    """An instance that answers the conditions of the quarter hour in progress, as Open-Meteo's ``current`` does (``interval: 900``)."""
+    from datetime import datetime, timezone
+
+    from app import clock
+
+    quarter = int(clock.wall()) // 900 * 900
+    item["current"]["time"] = datetime.fromtimestamp(quarter, timezone.utc).strftime("%Y-%m-%dT%H:%M")
+
+
+WORLD = ("ne-Q1490", "ne-Q60", "ne-Q174")  # the towns of the self-hosted Open-Meteo in ``TOWNS``
+
+
+async def test_a_town_whose_batch_misses_two_reads_in_a_row_is_served_without_weather(sim_clock: SimClock, tmp_path: Path) -> None:
+    """A batch that fails keeps its towns' reading through one missed read, not two (ADR 0093): a reading more than ``STALE_S`` older
+    than the read that made the answer is served as a town no reading reached, its weather ``null``. It was served at any age before,
+    while ``stale`` followed the newest reading. The age is taken at the read, not with the clock: between two reads the answer and its
+    tag do not change, and a restart serves the same."""
+    set_time(sim_clock, "2026-11-29T07:07:00")
+    store = tmp_path / "towns-weather.json"
+    server = Instances()
+    server.transform = conditions_of_the_quarter
+    s = service(server, store=store)
+    s.scheduled = True  # the scheduler reads at 7 and 47 past: a request does not add a read
+    assert await s.refresh()  # every town read, at 07:00
+    server.failing = {"open-meteo.test"}  # the instance of the world stops answering
+
+    set_time(sim_clock, "2026-11-29T07:47:00")  # one missed read: 47 minutes old, still served
+    assert await s.refresh()
+    rows = rows_by_id(s.answer()[0])
+    assert all(rows[town]["time_utc"] == at("2026-11-29T07:00:00") and rows[town]["temp_c"] is not None for town in WORLD)
+
+    set_time(sim_clock, "2026-11-29T08:07:00")  # two missed reads: 67 minutes old, served without weather
+    assert await s.refresh()
+    body, etag = s.answer()
+    answer, rows = json.loads(body), rows_by_id(body)
+    for town in WORLD:
+        assert [rows[town][name] for name in tw.WEATHER_FIELDS] == [None] * len(tw.WEATHER_FIELDS), town
+        assert (rows[town]["grid_lat"], rows[town]["grid_lon"]) == s.node_of[town]  # the node is a fact of the town, still there
+    assert rows["fr-75056"]["time_utc"] == at("2026-11-29T08:00:00") and rows["fr-75056"]["temp_c"] == 4.0
+    assert answer["status"] == "ok" and answer["stale"] is False and answer["count"] == 5 and answer["read_count"] == 2
+    assert answer["oldest_time_utc"] == at("2026-11-29T08:00:00")  # the oldest of the rows served
+    assert set(answer["sources"]) == {"meteofrance"}  # no credit for a source of which nothing is served
+    assert s.status()["read"] == 5  # the readings held: the world's are kept, in case its instance answers an older time
+
+    restarted = service(Instances(), store=store)
+    assert await restarted.restore() == 5
+    assert rows_by_id(restarted.answer()[0]) == rows  # a restart serves the same
+    sim_clock.advance(30 * 60)
+    assert s.answer() == (body, etag)  # 97 minutes old now, and the answer is the same: the age is taken at the read
+
+    server.failing = set()  # the instance answers again
+    set_time(sim_clock, "2026-11-29T08:47:00")
+    assert await s.refresh()
+    rows = rows_by_id(s.answer()[0])
+    assert all(rows[town]["time_utc"] == at("2026-11-29T08:45:00") for town in WORLD)
+
+
+async def test_a_town_is_served_through_one_missed_read_and_never_two_hours_old_while_the_answer_is_not_stale(sim_clock: SimClock) -> None:
+    """Six hours of reads at 7 and 47 past, the instance of the world failing on some of them: after each read its towns are served when
+    they missed fewer than two reads in a row; and at every minute, a row of an answer that is not ``stale`` is less than two hours old
+    (``stale`` bounds the newest reading to an hour, the bound of a row is an hour before the read that made the answer)."""
+    from app import clock
+
+    set_time(sim_clock, "2026-11-29T07:00:00")
+    server = Instances()
+    server.transform = conditions_of_the_quarter
+    s = service(server)
+    s.scheduled = True
+    failing = iter((False, True, False, True, True, False, True, True, True, False, False, True))  # the twelve reads of the six hours
+    missed = 0
+    for step in range(6 * 60):
+        moment = int(clock.wall())
+        if moment // 60 % 60 in tw.READ_MINUTES:
+            fails = next(failing)
+            server.failing = {"open-meteo.test"} if fails else set()
+            assert await s.refresh()
+            missed = missed + 1 if fails else 0
+            rows = rows_by_id(s.answer()[0])
+            assert all((rows[town]["temp_c"] is not None) is (missed < 2) for town in WORLD), (step, missed)
+        if s.status()["generated_utc"] is None:  # before the first read (a request would start one off the minutes)
+            sim_clock.advance(60)
+            continue
+        answer = json.loads(s.answer()[0])
+        if not answer["stale"]:
+            ages = [moment - row[8] for row in answer["towns"] if row[8] is not None]
+            assert ages and max(ages) < 2 * tw.STALE_S, step
+        sim_clock.advance(60)
 
 
 # A read of the whole list lands about two minutes after it starts (105 s on the public server on 2026-12-18 at 15:23 UTC, 24 requests).
