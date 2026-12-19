@@ -46,7 +46,7 @@ from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
 PLACE = {"latitude": 43.48, "longitude": -1.56}  # Biarritz, a public place: the place of the recorded answers
 WIDTHS = {"phone": (390, 1100), "wall": (1280, 900)}
-PAGES = ("home", "details", "alerts", "sea", "map", "mountain", "normal")
+PAGES = ("home", "details", "place", "sea", "map", "mountain")
 # A station of the Mountain page, at a public place (the replay answers every station with the point recorded at Chamonix).
 STATION = {"name": "Chamonix", "latitude": 45.92, "longitude": 6.87, "base_m": 1350, "top_m": 2400}
 # What the Mountain page draws of a station when the instance gave its weather at both altitudes and its bulletin (its titles

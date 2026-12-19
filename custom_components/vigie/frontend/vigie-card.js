@@ -18,7 +18,24 @@
 
 const TAG = 'vigie-card';
 const EDITOR_TAG = 'vigie-card-editor';
-const PAGE_IDS = ['home', 'details', 'alerts', 'place', 'sea', 'surf', 'plage', 'map', 'mountain', 'normal'];
+const PAGE_IDS = ['home', 'details', 'place', 'sea', 'surf', 'plage', 'map', 'mountain'];
+// The Place page ("Lieu", 2026-12-19) is Alerts, Place and Normal? in one page with a short menu (Summary, Water & Soil, Risks,
+// Climate). A dashboard that still lists `alerts`, `place` or `normal` (in `pages` or `start_page`) opens it on the tab of that old
+// page: the map of an old page to its tab.
+const PAGE_ALIAS = { alerts: 'risks', place: 'summary', normal: 'climate' };
+const placeId = (p) => (PAGE_ALIAS[p] ? 'place' : p);
+// The pages of a configuration, the old ones read as the Place page, once, in the order of their first mention.
+const pagesOf = (list) => [...new Set((Array.isArray(list) ? list : []).map(placeId))].filter((p) => PAGE_IDS.includes(p));
+// Whether the card has the Place page (the warnings of the home page open its Risks tab: `data-go="alerts"`, the old name of the link).
+const lieuOn = (c) => (c.config?._pages || []).some((p) => p === 'place' || p === 'alerts');
+// The tab a card opens the Place page on when it is reached from the bar: the Summary, or, when the configuration lists the old
+// pages and not the Place page, the tab of the first of them (a card of "alerts" opens on the alerts).
+function lieuEntryTab(config) {
+  const list = Array.isArray(config?.pages) ? config.pages : null;
+  if (!list || list.includes('place')) return null;
+  const old = list.find((p) => PAGE_ALIAS[p]);
+  return old ? PAGE_ALIAS[old] : null;
+}
 // The styles of the strips of the hours and of the days of the home page (`forecast_style`): `clouds`, the drawing of the Meridien
 // screen (columns tinted by the sun, the clouds by level, the light, one temperature curve), the default and the only style before
 // 2026-12-12; `classic`, a tile of an icon and figures for each hour and each day. A style the card does not know draws `clouds`.
@@ -123,7 +140,15 @@ const TEXT = {
     pl_rain_k: 'Pluie', pl_dry: 'Sec', pl_this_hour: 'cette heure', pl_dry_day: 'sec', pl_fish_d: 'marée basse', pl_baines_key: 'baïnes en orange',
     pl_hours_k: 'Les heures qui viennent', pl_hours_d: 'ciel, pluie, vent km/h', pl_days_k: 'Les jours qui viennent', pl_days_d: 'ciel, pluie, vent, mer',
     pl_note: 'Marée calculée par Vigie, pas pour la navigation. Les courants de baïne suivent la règle du site (de 3 h avant à 3 h après la basse mer) : ils ne sont pas observés. Vigie ne remplace ni les consignes des sauveteurs ni la vigilance officielle.',
-    page_place: 'Lieu', pl_water: 'Eau', pl_risks: 'Risques', pl_sargassum: 'Sargasses', pl_eclipse: 'Éclipse', pl_swipe: 'glisser', pl_groundwater: 'Nappe', pl_natural: 'Naturels', pl_technological: 'Technologiques',
+    page_place: 'Lieu', pl_water: 'Eau &amp; Sols', pl_risks: 'Risques', pl_sargassum: 'Sargasses', pl_eclipse: 'Éclipse', pl_swipe: 'glisser', pl_groundwater: 'Nappe', pl_natural: 'Naturels', pl_technological: 'Technologiques',
+    pl_summary: 'Synthèse', pl_climate: 'Climat', pl_rising_48: 'hausse 48&nbsp;h', pl_falling_48: 'baisse 48&nbsp;h', pl_steady_48: 'stable 48&nbsp;h',
+    lieu_official: 'Vigilances officielles', lieu_official_short: 'Vigilances', lieu_floods: 'Crues&nbsp;: {level}', lieu_floods_none: 'Crues&nbsp;: RAS',
+    lieu_massif: 'Massif', lieu_water: 'Rivières, nappe &amp; sécheresse', lieu_no_restr: '0 restr.', lieu_soils: 'Sols',
+    lieu_soil_short: { extremely_dry: 'Extrêmement sec', very_dry: 'Très sec', moderately_dry: 'Modérément sec', normal: 'Normal',
+      moderately_wet: 'Modérément humide', very_wet: 'Très humide', extremely_wet: 'Extrêmement humide' },
+    lieu_risks: 'Risques à l\u2019adresse &amp; commune', lieu_in_commune: 'Dans la commune', lieu_icpe: '{n} ICPE (&lt;&nbsp;{r}&nbsp;km, {s} Seveso)',
+    lieu_climate: 'Normales &amp; records {month}', lieu_normal_of: 'Normale {month}', lieu_yday: 'hier', lieu_yday2: 'avant-hier',
+    lieu_rain_short: 'Pluie j.', lieu_record: 'record {v} ({y})', lieu_other_rivers: 'Autres rivières proches', lieu_clay: 'Argiles',
     pl_falling: 'baisse depuis avant-hier', pl_rising: 'hausse depuis avant-hier', pl_steady: 'stable depuis avant-hier',
     pl_falling_now: 'en baisse', pl_rising_now: 'en hausse', pl_steady_now: 'stable', pl_ago2: 'avant-hier', pl_yesterday: 'hier', pl_now: 'maintenant',
     pl_flow_below: 'Débit sous la normale de {m} ({q}&nbsp;m³/s)', pl_flow_above: 'Débit au-dessus de la normale de {m} ({q}&nbsp;m³/s)',
@@ -340,7 +365,15 @@ const TEXT = {
     pl_rain_k: 'Rain', pl_dry: 'Dry', pl_this_hour: 'this hour', pl_dry_day: 'dry', pl_fish_d: 'low tide', pl_baines_key: 'rip currents in orange',
     pl_hours_k: 'The hours to come', pl_hours_d: 'sky, rain, wind km/h', pl_days_k: 'The days to come', pl_days_d: 'sky, rain, wind, sea',
     pl_note: 'Tide worked out by Vigie, not for navigation. The baine currents follow the site\u2019s rule (3 hours before to 3 hours after low water): they are not observed. Vigie replaces neither the lifeguards\u2019 advice nor the official warnings.',
-    page_place: 'Place', pl_water: 'Water', pl_risks: 'Risks', pl_sargassum: 'Sargassum', pl_eclipse: 'Eclipse', pl_swipe: 'swipe', pl_groundwater: 'Groundwater', pl_natural: 'Natural', pl_technological: 'Technological',
+    page_place: 'Place', pl_water: 'Water &amp; Soil', pl_risks: 'Risks', pl_sargassum: 'Sargassum', pl_eclipse: 'Eclipse', pl_swipe: 'swipe', pl_groundwater: 'Groundwater', pl_natural: 'Natural', pl_technological: 'Technological',
+    pl_summary: 'Summary', pl_climate: 'Climate', pl_rising_48: 'rising 48&nbsp;h', pl_falling_48: 'falling 48&nbsp;h', pl_steady_48: 'steady 48&nbsp;h',
+    lieu_official: 'Official warnings', lieu_official_short: 'Warnings', lieu_floods: 'Floods: {level}', lieu_floods_none: 'Floods: none',
+    lieu_massif: 'Massif', lieu_water: 'Rivers, groundwater &amp; drought', lieu_no_restr: '0 restr.', lieu_soils: 'Soil',
+    lieu_soil_short: { extremely_dry: 'Extremely dry', very_dry: 'Very dry', moderately_dry: 'Moderately dry', normal: 'Normal',
+      moderately_wet: 'Moderately wet', very_wet: 'Very wet', extremely_wet: 'Extremely wet' },
+    lieu_risks: 'Risks at the address &amp; commune', lieu_in_commune: 'In the commune', lieu_icpe: '{n} ICPE (&lt;&nbsp;{r}&nbsp;km, {s} Seveso)',
+    lieu_climate: 'Normals &amp; records {month}', lieu_normal_of: '{month} normal', lieu_yday: 'yesterday', lieu_yday2: '2 days ago',
+    lieu_rain_short: 'Rain d.', lieu_record: 'record {v} ({y})', lieu_other_rivers: 'Other rivers nearby', lieu_clay: 'Clay',
     pl_falling: 'falling for two days', pl_rising: 'rising for two days', pl_steady: 'steady for two days',
     pl_falling_now: 'falling', pl_rising_now: 'rising', pl_steady_now: 'steady', pl_ago2: '2 days ago', pl_yesterday: 'yesterday', pl_now: 'now',
     pl_flow_below: 'Flow below the {m} normal ({q}&nbsp;m³/s)', pl_flow_above: 'Flow above the {m} normal ({q}&nbsp;m³/s)',
@@ -902,7 +935,7 @@ const glyph = (name, s, c, sw = 2) => `<svg width="${s}" height="${s}" viewBox="
 // Wind arrow: it points where the wind GOES.
 const arrow = (s, fromDeg, c) => `<svg width="${s}" height="${s}" viewBox="-1.1 -1.1 2.2 2.2" style="flex:none" aria-hidden="true"><g transform="rotate(${(fromDeg + 180) % 360})"><path d="M0 -1 L0.62 0.85 L0 0.42 L-0.62 0.85 Z" fill="${c}"/></g></svg>`;
 const ACTIVITY_GLYPH = { surf: 'planche', kite: 'cerfVolant', boat: 'voilier', shore_fishing: 'seau' };
-const PAGE_GLYPH = { home: 'accueil', details: 'horloge', alerts: 'danger', place: 'lieu', sea: 'vagues', surf: 'planche', plage: 'parapluie', map: 'carte', mountain: 'montagne', normal: 'jauge' };
+const PAGE_GLYPH = { home: 'accueil', details: 'horloge', place: 'lieu', sea: 'vagues', surf: 'planche', plage: 'parapluie', map: 'carte', mountain: 'montagne' };
 
 // The providers named in the credits the data give, in the order of the list: the pages say who the values are from.
 const PROVIDERS = ['Météo-France', 'Vigicrues', 'VigiEau', 'Atmo France', 'MeteoAlarm', 'Open-Meteo', 'Copernicus', 'SLF', 'Avalanche.report', 'EOT20', 'OpenStreetMap', 'USGS', 'EMSC', 'NOAA', 'ECMWF', 'DWD', "Hub'Eau", 'Géorisques', 'Madininair', 'NASA'];
@@ -1089,7 +1122,7 @@ function nowcastFirst(c) {
 function warningPill(c, fs, g, inline) {
   const w = c.data?.warnings;
   const groups = warningGroups(c);
-  const go = c.config._pages.includes('alerts') ? ' data-go="alerts"' : '';
+  const go = lieuOn(c) ? ' data-go="alerts"' : '';
   if (!groups.length) {
     const unknown = !w || !w.max_level || w.max_level === 'unknown';
     const words = unknown ? (w?.note ? c.t('no_coverage') : c.t('warnings_unknown')) : c.t('no_warning');
@@ -1357,13 +1390,49 @@ function eclipseView(c, chips) {
     foot(c, providers(x.e.attribution));
 }
 
+// The avalanche bulletin in force for the place (the massif of the position), or null: its level, words, end, issuer and problems.
+function avalancheOf(c) {
+  const av = c.point?.avalanche, until = isoTs(av?.valid_until);
+  if (!(av && av.status === 'active' && num(av.max_danger_level) && av.max_danger_level >= 1 && av.max_danger_level <= 5 && (until === null || until > c.now))) return null;
+  const l = av.max_danger_level;
+  return { av, l, word: c.t('aval_word')[l], until, issuer: AVALANCHE_ISSUER[av.covered_by],
+    problems: (Array.isArray(av.problem_types) ? av.problem_types : []).map((p) => TEXT[c.lang][`problem_${p}`]).filter(Boolean) };
+}
+// The line of the drought of VigiEau from the level `from` up (the season line: from "alert"; the Water & Soil tab: from "watch"), with
+// the zones of that level or above, one per kind of water and level.
+function droughtItem(c, from) {
+  const dr = c.point?.drought;
+  if (!(dr && dr.status === 'available' && DROUGHT_RANK[dr.max_level] >= DROUGHT_RANK[from])) return null;
+  const seen = new Set();
+  const zones = (Array.isArray(dr.zones) ? dr.zones : []).filter((z) => z && DROUGHT_RANK[z.level] >= DROUGHT_RANK[from] && TEXT.en[`water_${z.water_type}`])
+    .filter((z) => { const k = `${z.water_type}|${z.level}`; if (seen.has(k)) return false; seen.add(k); return true; });
+  const mixed = new Set(zones.map((z) => z.level)).size > 1;
+  return {
+    id: 'drought', tone: DROUGHT_TONE[dr.max_level], glyph: 'secheresse', name: c.t('drought'), word: c.t(`drought_${dr.max_level}`),
+    pill: `${c.t('drought')} · ${c.t(`drought_${dr.max_level}`)}`, det: dr.restrictions_in_force === true ? c.t('restrictions') : '', attribution: dr.attribution,
+    lines: [dr.restrictions_in_force === true ? c.t('restrictions_long') : ''], zones, level: dr.max_level, restrictions: dr.restrictions_in_force,
+    rows: zones.slice(0, 3).map((z) => ({ tone: DROUGHT_TONE[z.level], a: c.t(`water_${z.water_type}`), b: mixed ? c.t(`drought_${z.level}`) : '',
+      c: z.decree_valid_until ? c.t('until_date', { d: dateWord(c, z.decree_valid_until) }) : '' })),
+    link: ['https://vigieau.gouv.fr', c.t('drought_link')],
+  };
+}
+// The line of the soil moisture (SIM2): out of the season line while it is around the normal, unless `all` (the Water & Soil tab).
+function soilItem(c, all) {
+  const sm = c.data?.soil_moisture, k = SOIL.find((x) => x[0] === sm?.sswi_class);
+  if (!(sm && sm.status === 'available' && k && (all || k[0] !== 'normal'))) return null;
+  return {
+    id: 'soil', tone: ['rouge', 'orange', 'jaune'].includes(k[1]) ? k[1] : 'neutre', glyph: 'secheresse', name: c.t('soil'),
+    word: c.t('soil_class')[k[0]], pill: `${c.t('soil')} · ${c.t('soil_class')[k[0]].toLowerCase()}`, det: '', soil: k,
+    note: c.t('soil_note'), attribution: sm.attribution,
+  };
+}
+
 // The lines worth saying, the strongest first. Nothing is shown from an answer that is not there or not in season.
 function seasonItems(c) {
   const pt = c.point || {}, out = [];
-  const av = pt.avalanche, until = isoTs(av?.valid_until);
-  if (av && av.status === 'active' && num(av.max_danger_level) && av.max_danger_level >= 1 && av.max_danger_level <= 5 && (until === null || until > c.now)) {
-    const l = av.max_danger_level, word = c.t('aval_word')[l], issuer = AVALANCHE_ISSUER[av.covered_by];
-    const problems = (Array.isArray(av.problem_types) ? av.problem_types : []).map((p) => TEXT[c.lang][`problem_${p}`]).filter(Boolean);
+  const A = avalancheOf(c);
+  if (A) {
+    const { av, l, word, until, issuer, problems } = A;
     out.push({
       id: 'avalanche', tone: avalancheTone(l), glyph: 'montagne', name: c.t('aval'), word: `${l} · ${word}`,
       pill: c.t('aval_pill', { l, w: word }), det: av.region_name ? esc(av.region_name) : '', scale: l, attribution: av.attribution,
@@ -1373,21 +1442,8 @@ function seasonItems(c) {
       link: httpUrl(av.bulletin_url) ? [av.bulletin_url, issuer ? c.t('aval_link', { issuer }) : c.t('bulletin_plain')] : null,
     });
   }
-  const dr = pt.drought;
-  if (dr && dr.status === 'available' && DROUGHT_RANK[dr.max_level] >= DROUGHT_RANK[SEASON.droughtFrom]) {
-    const seen = new Set();
-    const zones = (Array.isArray(dr.zones) ? dr.zones : []).filter((z) => z && DROUGHT_RANK[z.level] >= DROUGHT_RANK[SEASON.droughtFrom] && TEXT.en[`water_${z.water_type}`])
-      .filter((z) => { const k = `${z.water_type}|${z.level}`; if (seen.has(k)) return false; seen.add(k); return true; });
-    const mixed = new Set(zones.map((z) => z.level)).size > 1;
-    out.push({
-      id: 'drought', tone: DROUGHT_TONE[dr.max_level], glyph: 'secheresse', name: c.t('drought'), word: c.t(`drought_${dr.max_level}`),
-      pill: `${c.t('drought')} · ${c.t(`drought_${dr.max_level}`)}`, det: dr.restrictions_in_force === true ? c.t('restrictions') : '', attribution: dr.attribution,
-      lines: [dr.restrictions_in_force === true ? c.t('restrictions_long') : ''],
-      rows: zones.slice(0, 3).map((z) => ({ tone: DROUGHT_TONE[z.level], a: c.t(`water_${z.water_type}`), b: mixed ? c.t(`drought_${z.level}`) : '',
-        c: z.decree_valid_until ? c.t('until_date', { d: dateWord(c, z.decree_valid_until) }) : '' })),
-      link: ['https://vigieau.gouv.fr', c.t('drought_link')],
-    });
-  }
+  const drought = droughtItem(c, SEASON.droughtFrom);
+  if (drought) out.push(drought);
   const atmo = pollenOfficial(c);
   if (atmo && atmo.top.level >= 2) {
     const w = c.t('pollen_word')[atmo.top.level], lead = atmo.taxa[0] ? c.t(`species_${atmo.taxa[0][0]}`) : '';
@@ -1406,14 +1462,8 @@ function seasonItems(c) {
       attribution: pollens.attribution,
     });
   }
-  const sm = c.data?.soil_moisture, k = SOIL.find((x) => x[0] === sm?.sswi_class);
-  if (sm && sm.status === 'available' && k && k[0] !== 'normal') {
-    out.push({
-      id: 'soil', tone: ['rouge', 'orange', 'jaune'].includes(k[1]) ? k[1] : 'neutre', glyph: 'secheresse', name: c.t('soil'),
-      word: c.t('soil_class')[k[0]], pill: `${c.t('soil')} · ${c.t('soil_class')[k[0]].toLowerCase()}`, det: '', soil: k,
-      note: c.t('soil_note'), attribution: sm.attribution,
-    });
-  }
+  const soil = soilItem(c, false);
+  if (soil) out.push(soil);
   const ff = c.data?.forest_fire;
   if (ff && ff.status === 'available') {
     // day1 and day2 are the two days after the publication; a day already past is left out.
@@ -1444,7 +1494,7 @@ function seasonPill(c, fs, g, inline, pad = '') {
   const it = items[0], col = toneColour(c, it.tone), neutral = it.tone === 'neutre', more = items.length - 1;
   const plus = more ? ` <span class="plus" style="background:${alpha(neutral ? c.P.t3 : col, 0.25)};color:${col}">+${more}</span>` : '';
   const det = it.det && !(more && inline) ? (inline ? ` <span class="det" style="font-size:${fs - 1}px">· ${it.det}</span>` : `<small>${it.det}</small>`) : '';
-  const go = c.config._pages.includes('alerts') ? ' data-go="alerts"' : '';
+  const go = lieuOn(c) ? ' data-go="alerts"' : '';
   const bg = neutral ? 'transparent' : alpha(col, 0.2), bd = neutral ? c.P.filet : alpha(col, 0.65);
   return `<button class="puce"${go} style="font-size:${fs}px;${pad ? `padding:${pad};` : ''}background:${bg};border-color:${bd}">${glyph(it.glyph, g, col, 2.2)}<span class="tx">${it.pill}${plus}${det}</span></button>`;
 }
@@ -3741,7 +3791,10 @@ function sunDaysBlock(c, w) {
   }).join('') + '</div></div>';
 }
 
-function pageAlerts(c) {
+// What the old Alerts page showed, now the first half of the Risks tab of the Place page (`pageAlerts` is kept for it): the official
+// warnings and their friezes, the rivers of Vigicrues, the lines of the season, the earthquakes. `skip`: lines of the season the
+// Water & Soil tab says instead (the drought, the soil moisture). Gives the markup, the sources to credit and the words after them.
+function alertsParts(c, skip = []) {
   const w = c.data?.warnings, groups = warningGroups(c), P = c.P;
   const quakes = c.data?.earthquakes, qs = Array.isArray(quakes?.earthquakes) ? quakes.earthquakes : [];
   let main = '';
@@ -3766,16 +3819,20 @@ function pageAlerts(c) {
       : `<div class="t2" style="font-size:14px">${c.t('no_river')}</div>`);
   }
   // The lines of the season: under the warnings on a wall screen (the side keeps the rivers), after the rivers on a phone.
-  const items = seasonItems(c);
+  const items = seasonItems(c).filter((it) => !skip.includes(it.id));
   if (items.length && c.wide) main += sep('18px 0 14px') + seasonBlock(c, items, Math.floor(((c.W - 26) * 1.2) / 2.2));
   else if (items.length) side += (side ? sep() : '') + seasonBlock(c, items, c.W);
   if (qs.length) {
     side += (side ? sep() : '') + title(c, 'onde', c.t('quakes'), providers(quakes?.attribution).join(', ')) +
       qs.slice(0, 3).map((q) => `<div class="lig"><span>${quakeText(c, q)}</span><span class="t3" style="margin-left:auto;font-size:13px">${quakeWhen(c, q)}</span></div>`).join('');
   }
-  const credit = foot(c, providers(w?.attribution, ...(w?.vigilances || []).map((v) => v.source === 'vigicrues' ? 'Vigicrues' : ''), ...items.map((it) => it.attribution)), groups.length ? ` · ${c.t('official_text')}` : '');
-  if (c.wide && side) return `<div class="grille" style="grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-items:start"><div>${main}</div><div>${side}</div></div>${credit}`;
-  return main + (side ? sep() + side : '') + credit;
+  const names = providers(w?.attribution, ...(w?.vigilances || []).map((v) => v.source === 'vigicrues' ? 'Vigicrues' : ''), ...items.map((it) => it.attribution)), extra = groups.length ? ` · ${c.t('official_text')}` : '';
+  if (c.wide && side) return { html: `<div class="grille" style="grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-items:start"><div>${main}</div><div>${side}</div></div>`, names, extra };
+  return { html: main + (side ? sep() + side : ''), names, extra };
+}
+function pageAlerts(c) {
+  const a = alertsParts(c);
+  return a.html + foot(c, a.names, a.extra);
 }
 // One row per phenomenon, from its start (or now) to its end; the accent line is now.
 function frieze(c, groups, w) {
@@ -4272,7 +4329,7 @@ function pageNormal(c) {
   // is still said by the answer). The thermometer is shorter when the answer takes more lines.
   // What the station measured yesterday goes under the rain, the thermometer shorter by its height. Measured too tall by the card
   // (`c.squeeze`, see `_render`: a narrower card wraps the answer and the credit on more lines), it is shorter again.
-  const h = Math.max(150, (lines.length + (mostly ? 1 : 0) > 2 ? 270 : 310) - (past ? (c.W < 320 ? 140 : c.W < 360 ? 130 : 90) : 0) - (c.squeeze || 0));
+  const h = Math.max(90, (lines.length + (mostly ? 1 : 0) > 2 ? 270 : 310) - (past ? (c.W < 320 ? 140 : c.W < 360 ? 130 : 90) : 0) - (c.squeeze || 0));
   return parts(answer, thermoBlock(c.W, h), rainBlock(c.W), past) + credit;
 }
 // "1er nov. 2020" (French), "Nov 1, 2020" (English) of a date of the sheet; its year only when `short`. A year alone (a record of
@@ -4742,15 +4799,32 @@ const placeWanted = (config, data) => (config?._pages || []).includes('place') &
 const placeKey = (config) => `p|${config?.entry_id || ''}`;
 const placeHasRisks = (r) => r?.status === 'available' && ((r.natural || []).length + (r.technological || []).length) > 0;
 const placeHasWater = (w) => w?.status === 'available' && ((w.rivers || []).length > 0 || !!w.groundwater);
-// The views of the Place page that have something to show, in their order.
-// The gases of the sargassum (Martinique) and the next eclipse come with the weather, not with the page: views of their own, last.
-const placeViews = (p, c) => [placeHasWater(p?.water) ? 'water' : null, placeHasRisks(p?.risks) ? 'risks' : null,
-  c && sargassum(c) ? 'sargassum' : null, c && eclipse(c) ? 'eclipse' : null].filter(Boolean);
+// The tabs of the Place page that have something to show, in their order: the Summary, Water & Soil, Risks, Climate, then the
+// gases of the sargassum (Martinique) and the next eclipse, which come with the weather. The place of Home Assistant (rivers,
+// Géorisques) is France only and not the one of a place chosen in the head of the card (`c.place` is then null).
+const lieuPlace = (c) => (c.inFrance && c.placeAvailable !== false ? c.place || null : null);
+const lieuHasWater = (c) => placeHasWater(lieuPlace(c)?.water) || !!droughtItem(c, 'vigilance') || !!soilItem(c, true);
+const OF_WATER = ['drought', 'soil']; // the lines of the season that the Water & Soil tab says in full
+// The Risks tab is there always, as the old Alerts page was: it says "Warnings unknown" when the warnings are not read (the link of
+// the home page's warnings opens it).
+const lieuHasRisks = () => true;
+// The Climate tab is the old Normal? page, there when the normals are read and give it something to draw (a figure of the month or of
+// the records, the gusts forecast or their record, the wind the station measures, the days it measured); the gauge of the Summary
+// needs a figure of the month or of the records.
+const lieuHasGauge = (c) => {
+  const N = c.normals;
+  return N?.status === 'available' && [N.normals?.tmax_mean_c?.value, N.normals?.tmin_mean_c?.value, N.records?.tmax_c?.value, N.records?.tmin_c?.value, N.records?.rain_day_mm?.value].some(num);
+};
+const lieuHasClimate = (c) => lieuHasGauge(c) || (c.normals?.status === 'available' && (num(c.normals.records?.gust_ms?.value) ||
+  num(c.point?.short_term?.gusts?.max_kmh) || num(c.data?.station_wind?.wind_speed_kmh) || (c.data?.climate_recent?.status === 'available' && (c.data.climate_recent.days || []).length > 0)));
+const lieuHasSummary = (c) => !!c.data?.warnings || !!avalancheOf(c) || lieuHasWater(c) || placeHasRisks(lieuPlace(c)?.risks) || lieuHasGauge(c);
+const lieuTabs = (c) => [lieuHasSummary(c) ? 'summary' : null, lieuHasWater(c) ? 'water' : null, lieuHasRisks(c) ? 'risks' : null, lieuHasClimate(c) ? 'climate' : null,
+  sargassum(c) ? 'sargassum' : null, eclipse(c) ? 'eclipse' : null].filter(Boolean);
 
-function placeChips(c, views, view) {
+function placeChips(c, views, view, right = '') {
   const chips = views.map((v) => `<button role="tab" aria-selected="${v === view}" class="sch${v === view ? ' on' : ''}" data-pview="${v}">${c.t(`pl_${v}`)}</button>`).join('');
-  const hint = views.length > 1 ? `<span class="glisse">\u2039 ${c.t('pl_swipe')} \u203A</span>` : '';
-  return `<div class="vues"><div class="schs" role="tablist">${chips}</div>${hint}</div>`;
+  const hint = views.length > 1 && (c.wide || views.length <= 3) ? `<span class="glisse">\u2039 ${c.t('pl_swipe')} \u203A</span>` : '';
+  return `<div class="vues"><div class="schs lieu${c.wide ? '' : c.W < 340 ? ' s xs' : ' s'}" role="tablist">${chips}</div>${right || hint}</div>`;
 }
 
 // The 48 hours of the main station: its height, a point an hour, the last one marked.
@@ -4779,20 +4853,40 @@ const fixed = (c, v, d) => (c.lang === 'fr' ? v.toFixed(d).replace('.', ',') : v
 const riverName = (s) => String(s || '').replace(/\s*\[[^\]]*\]/g, '').replace(/\s+-\s+.*$/, '').trim();
 const kmText = (c, km) => (km < 10 ? c.fmt(km, 1) : c.fmt(km));
 
-function riverBlock(c, W, w) {
-  const P = c.P, main = W.main, rivers = W.rivers || [];
+// The station of the main river (`main`, else the first), its 48 hours, and the arrow of its trend: over the 48 hours when there
+// are enough of them, else the API's own trend of the station; `short`: "rise 48 h" for the Summary of the Place page.
+function riverOf(W) {
+  const main = W?.main, rivers = W?.rivers || [];
   const R = (main && rivers.find((r) => r.code === main.code)) || rivers[0];
-  if (!R) return '';
-  const series = Array.isArray(main?.series) && main.code === R.code ? main.series.filter((p) => num(p.height_m)) : [];
-  let trend = '';
+  if (!R) return null;
+  return { R, main, series: Array.isArray(main?.series) && main.code === R.code ? main.series.filter((p) => num(p.height_m)) : [] };
+}
+function riverTrend(c, R, series, short = false) {
+  const P = c.P;
   if (series.length >= 2) {
     const d = series[series.length - 1].height_m - series[0].height_m;
     const [key, col, sign] = d <= -TREND_M ? ['pl_falling', P.vert, '\u2198'] : d >= TREND_M ? ['pl_rising', P.orange, '\u2197'] : ['pl_steady', P.t2, '\u2192'];
-    trend = `<span class="tend" style="color:${col}">${sign} ${c.t(key)}</span>`;
-  } else if (R.trend) {
-    const [key, col, sign] = R.trend === 'falling' ? ['pl_falling_now', P.vert, '\u2198'] : R.trend === 'rising' ? ['pl_rising_now', P.orange, '\u2197'] : ['pl_steady_now', P.t2, '\u2192'];
-    trend = `<span class="tend" style="color:${col}">${sign} ${c.t(key)}</span>`;
+    return `<span class="tend" style="color:${col}">${sign} ${c.t(short ? `${key}_48` : key)}</span>`;
   }
+  if (R.trend) {
+    const [key, col, sign] = R.trend === 'falling' ? ['pl_falling_now', P.vert, '\u2198'] : R.trend === 'rising' ? ['pl_rising_now', P.orange, '\u2197'] : ['pl_steady_now', P.t2, '\u2192'];
+    return `<span class="tend" style="color:${col}">${sign} ${c.t(key)}</span>`;
+  }
+  return '';
+}
+
+// The flow of the station against the mean of its month: a rule of the card, not of Hub'Eau (a fifth under or a quarter over).
+function riverFlowNote(c, R, main) {
+  const q = R.flow_m3s, m = main?.code === R.code ? main.month_mean_flow_m3s : null;
+  if (!(num(q) && num(m) && m > 0 && num(main.month))) return '';
+  const key = q < m * FLOW_BELOW ? 'pl_flow_below' : q > m * FLOW_ABOVE ? 'pl_flow_above' : 'pl_flow_near';
+  return c.t(key, { m: c.monthName(main.month), q: c.fmt(m, m < 10 ? 1 : 0) });
+}
+
+function riverBlock(c, W, w) {
+  const P = c.P, found = riverOf(W);
+  if (!found) return '';
+  const { R, main, series } = found, trend = riverTrend(c, R, series);
   const height = num(R.height_m) ? `<b class="haut">${fixed(c, R.height_m, 2)}&nbsp;m</b>` : '';
   const flow = num(R.flow_m3s) ? `<span class="debit">${c.fmt(R.flow_m3s, R.flow_m3s < 10 ? 2 : 1)}&nbsp;m³/s</span>` : '';
   const km = num(R.distance_km) ? `<span class="src" style="flex:none">${kmText(c, R.distance_km)}&nbsp;km</span>` : '';
@@ -4800,11 +4894,8 @@ function riverBlock(c, W, w) {
     `<div class="riv">${height}${flow}${trend}</div>`;
   s += series.length >= 2 ? riverCurve(c, series, w, c.wide ? 96 : 64) : '';
   const notes = [];
-  const q = R.flow_m3s, m = main?.code === R.code ? main.month_mean_flow_m3s : null;
-  if (num(q) && num(m) && m > 0 && num(main.month)) {
-    const key = q < m * FLOW_BELOW ? 'pl_flow_below' : q > m * FLOW_ABOVE ? 'pl_flow_above' : 'pl_flow_near';
-    notes.push(c.t(key, { m: c.monthName(main.month), q: c.fmt(m, m < 10 ? 1 : 0) }));
-  }
+  const flowNote = riverFlowNote(c, R, main);
+  if (flowNote) notes.push(flowNote);
   const floods = (c.data?.warnings?.vigilances || []).filter((v) => v.source === 'vigicrues' && LEVEL_RANK[v.level]);
   if (c.data?.warnings) {
     const top = floods.sort((a, b) => LEVEL_RANK[b.level] - LEVEL_RANK[a.level])[0];
@@ -4869,7 +4960,7 @@ function riskRow(c, r, R) {
     if (S.seveso_high) tone = 'orange';
   }
   const g = RISK_GLYPH[r.id] || 'danger';
-  return { here, html: `<div class="risque">${glyph(g, 16, P.t3, 2.1)}<b>${c.t(`rk_${r.id}`)}</b><span style="color:${tone ? P[tone] : P.t3}">${text}</span></div>` };
+  return { here, label: c.t(`rk_${r.id}`), text, tone, html: `<div class="risque">${glyph(g, 16, P.t3, 2.1)}<b>${c.t(`rk_${r.id}`)}</b><span style="color:${tone ? P[tone] : P.t3}">${text}</span></div>` };
 }
 
 function riskList(c, R, kind) {
@@ -4906,33 +4997,282 @@ function sargassumView(c, chips) {
   return `<div class="pile" style="gap:12px">${chips}<div>${s}</div></div>${foot(c, providers(d.g.attribution))}`;
 }
 
+// ------------------------------------------------------------------------------------------------- the Place page ("Lieu")
+// One page for what Alerts, Place and Normal? said (sketch "A, synthèse + onglets" chosen by the owner on 2026-12-19): a short menu,
+// the Summary first on one screen without scrolling, then the tabs Water & Soil, Risks (the old Alerts page, then Géorisques)
+// and Climate (the old Normal? page); the gases of the sargassum and the eclipse stay after them. The Map is a page of its own.
+// A tab with nothing to show is not in the menu. Nothing here reads a source the API does not already serve.
+// A title whose sources stay on its line only when both fit it (`w` px): a source cut by an ellipsis is not said; the foot credits them all.
+const lieuTitle = (c, g, text, src, w) => title(c, g, text, src && String(text).replace(/&[a-z]+;/g, 'x').length * 7.4 + String(src).replace(/&[a-z]+;/g, 'x').length * 6.2 + 52 <= w ? src : '');
+// How tight the Summary is drawn: one step more each time `_render` measured the page over its height (`c.tight`), the px it was over
+// going to the curve of the river (`c.squeeze`). 1: the curve is lower; 2: three risks of the commune; 3: none (the Risks tab says
+// them all); 4: the notes of the water block too.
+const lieuLevel = (c) => Math.min(4, c.tight || 0);
+const cart = (inner, col, extra = '') => `<div class="cart${extra}"${col ? ` style="border-color:${alpha(col, 0.55)}"` : ''}>${inner}</div>`;
+// "+2,5°" and "\u22124,6°": the sign always said, one decimal.
+const signedT = (c, v, plus = true) => `${v < 0 ? '\u2212' : plus && v > 0 ? '+' : ''}${fixed(c, Math.abs(v), 1)}°`;
+const monthShort = (c, m) => new Intl.DateTimeFormat(c.lang, { month: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(2001, m - 1, 15)));
+
+// The row of the official warnings: the strongest phenomena with their end and a bar of the first one, and the rivers of Vigicrues.
+function vigBar(c, g, w) {
+  const P = c.P, col = P[LEVEL_COLOUR[g.level]], hb = 10;
+  const on = g.onset ?? c.now, off = g.open || g.expires === null ? c.now + 12 * 3600 : g.expires;
+  const t0 = Math.min(c.now, on), t1 = Math.max(c.now + 3600, off), X = (t) => 4 + ((t - t0) / (t1 - t0)) * (w - 8);
+  return `<svg width="${w}" height="${hb + 8}" viewBox="0 0 ${w} ${hb + 8}" style="margin:8px 0 6px" aria-hidden="true"><rect x="4" y="4" width="${w - 8}" height="${hb}" rx="${hb / 2}" fill="${P.filet}"/>` +
+    `<rect x="${r1(X(on))}" y="4" width="${r1(Math.max(hb, Math.min(X(off), w - 4) - X(on)))}" height="${hb}" rx="${hb / 2}" fill="${col}"${g.open ? ' opacity=".75"' : ''}/>` +
+    `<line x1="${r1(X(c.now))}" y1="0" x2="${r1(X(c.now))}" y2="${hb + 8}" stroke="${P.accent}" stroke-width="2.5"/></svg>`;
+}
+const warningWhen = (c, g) => (g.onset !== null && g.onset > c.now ? c.t('from', { t: dayWord(c, g.onset, true) }) : g.expires !== null && !g.open ? c.t('until', { t: dayWord(c, g.expires, true) }) : '');
+function lieuVigil(c, w) {
+  // Warnings not read: "Warnings unknown", as the home page says, and nothing about the rivers (not known either).
+  const read = !!c.data?.warnings, W = c.data?.warnings || {};
+  const P = c.P, groups = warningGroups(c), compact = !c.wide, top = groups[0], col = top ? P[LEVEL_COLOUR[top.level]] : null;
+  const floods = c.inFrance ? (W.vigilances || []).filter((v) => v.source === 'vigicrues' && LEVEL_RANK[v.level]).sort((a, b) => LEVEL_RANK[b.level] - LEVEL_RANK[a.level]) : [];
+  const level = floods[0] ? c.t(`level_${floods[0].level}`).toLowerCase() : '';
+  const floodWords = !c.inFrance || !read ? '' : floods[0] ? c.t(compact ? 'lieu_floods' : 'pl_vigicrues', { level }) : c.t(compact ? 'lieu_floods_none' : 'pl_vigicrues_none');
+  const name = (g) => `${esc(PHENOMENON[c.lang][g.phenomenon] || g.phenomenon)} \u00B7 ${c.t(`level_${g.level}`)}`;
+  const none = !(W.vigilances || []).length && W.note ? c.t('no_coverage') : W.max_level === 'none' ? c.t(compact ? 'no_warning' : 'nothing') : c.t('warnings_unknown');
+  let s;
+  if (compact) {
+    s = lieuTitle(c, '', c.t('lieu_official_short'), '', w) + (top
+      ? `<b style="color:${col};font-size:16px">${name(top)}</b>${groups.length > 1 ? ` <span class="plus" style="background:${alpha(col, 0.25)};color:${col}">+${groups.length - 1}</span>` : ''}`
+      : `<b style="font-size:15px">${none}</b>`) +
+      `<div class="t2" style="font-size:13px;margin-top:3px">${[top ? warningWhen(c, top) : '', floodWords].filter(Boolean).join(' \u00B7 ')}</div>`;
+  } else {
+    s = lieuTitle(c, 'danger', c.t('lieu_official'), providers(W.attribution).join(' \u00B7 '), w);
+    if (groups.length) {
+      s += groups.slice(0, 3).map((g) => {
+        const gc = P[LEVEL_COLOUR[g.level]], when = warningWhen(c, g), area = g.items[0]?.area;
+        return `<div class="lv">${glyph(PHENOMENON_GLYPH[g.phenomenon] || 'danger', 22, gc, 2.2)}<b style="color:${gc}">${name(g)}</b>${area ? `<span class="t2" style="font-size:14px;font-weight:500">(${esc(area)})</span>` : ''}${when ? `<span class="t2 fin">${when}</span>` : ''}</div>`;
+      }).join('') + (groups.length > 3 ? `<div class="t3" style="font-size:13px">+${groups.length - 3}</div>` : '') + vigBar(c, top, w);
+    } else {
+      s += `<div class="lv">${glyph(W.max_level === 'none' ? 'ok' : 'info', 22, W.max_level === 'none' ? P.vert : P.t3, 2.3)}<span style="font-size:16px">${none}</span></div>`;
+    }
+    if (floodWords) s += `<div class="lv" style="font-size:15px;font-weight:500;margin-top:4px">${glyph(floods[0] ? 'goutte' : 'ok', 18, floods[0] ? P[LEVEL_COLOUR[floods[0].level]] : P.vert, 2.2)}<span>${floodWords}</span></div>`;
+  }
+  // The other lines of the season (pollen, forest fires, the sargassum...): one chip each, which opens the Risks tab.
+  const more = seasonItems(c).filter((it) => it.id !== 'avalanche' && !OF_WATER.includes(it.id)).slice(0, 4);
+  if (more.length) {
+    s += `<div class="chips" style="margin-top:8px">${more.map((it) => { const k = toneColour(c, it.tone); return `<span class="chip" data-go="alerts" style="font-size:12.5px;border-color:${alpha(k, 0.65)};background:${alpha(k, 0.16)}">${it.pill}</span>`; }).join('')}</div>`;
+  }
+  return cart(s, col);
+}
+
+// The avalanche bulletin of the massif of the position, when there is one.
+function lieuMassif(c, w) {
+  const A = avalancheOf(c);
+  if (!A) return '';
+  const P = c.P, col = P[avalancheTone(A.l)], region = A.av.region_name ? esc(A.av.region_name) : '';
+  const problems = A.problems.length ? cap((c.wide ? A.problems : A.problems.slice(0, 1)).join(' \u00B7 ')) : '';
+  if (!c.wide) {
+    return cart(lieuTitle(c, '', `${c.t('lieu_massif')}${region ? ` \u00B7 ${region}` : ''}`, '', w) + `<b style="color:${col};font-size:16px">${A.l}/5 \u00B7 ${cap(A.word)}</b>` +
+      (problems ? `<div class="t2" style="font-size:13px;margin-top:3px">${problems}</div>` : ''), col);
+  }
+  const src = [A.issuer ? (A.av.covered_by === 'meteofrance_bra' ? `BRA ${A.issuer}` : A.issuer) : '', A.until !== null ? dayWord(c, A.until, true) : ''].filter(Boolean).join(' \u00B7 ');
+  return cart(lieuTitle(c, 'montagne', c.t('lieu_massif'), src, w) + `<div class="mas"><span class="mbadge" style="background:${col};color:${P.sur}">${A.l}</span><div style="min-width:0"><b style="color:${col}">${region ? `${region} \u00B7 ` : ''}${cap(A.word)} (${A.l} / 5)</b>` +
+    `${problems ? `<div class="t2" style="font-size:14px;font-weight:500">${problems}</div>` : ''}</div></div>${dangerScale(c, A.l, w)}`, col);
+}
+
+// The river nearest the place, its 48 hours, the groundwater and the drought and soils lines.
+function lieuWater(c, w) {
+  const P = c.P, W = lieuPlace(c)?.water, has = placeHasWater(W), found = has ? riverOf(W) : null;
+  const dr = droughtItem(c, 'vigilance'), so = soilItem(c, true), G = has ? W.groundwater : null;
+  if (!found && !G && !dr && !so) return '';
+  let s = lieuTitle(c, 'goutte', c.t('lieu_water'), [has ? "Hub'Eau" : '', dr ? 'VigiEau' : '', so ? 'SIM2' : ''].filter(Boolean).join(' \u00B7 '), w);
+  const notes = [];
+  if (found) {
+    const { R, main, series } = found;
+    const km = c.wide && num(R.distance_km) ? ` (${kmText(c, R.distance_km)}&nbsp;km)` : '';
+    s += `<div class="riv">${num(R.height_m) ? `<b class="haut">${fixed(c, R.height_m, 2)}&nbsp;m</b>` : ''}` +
+      `${num(R.flow_m3s) ? `<span class="debit" style="color:${P.pluie}">${c.fmt(R.flow_m3s, R.flow_m3s < 10 ? 2 : 1)}&nbsp;m³/s</span>` : ''}` +
+      `<span class="t2" style="font-size:14px">${esc(R.river || riverName(R.name))}${km}</span>${riverTrend(c, R, series, true)}</div>`;
+    if (series.length >= 2) s += riverCurve(c, series, w, Math.max(c.wide ? 36 : 28, (c.wide ? 60 : 50) - (lieuLevel(c) ? c.squeeze || 0 : 0)));
+    const flow = riverFlowNote(c, R, main);
+    if (flow) notes.push(flow);
+    // The other rivers near it, one station each (the main river's other stations are on the Water & Soil tab).
+    const seen = new Set([R.river || riverName(R.name)]);
+    for (const r of (W.rivers || []).filter((x) => x !== R && num(x.height_m))) {
+      const name = r.river || riverName(r.name);
+      if (seen.has(name) || seen.size > 2) continue;
+      seen.add(name);
+      notes.push(`${esc(name)} ${fixed(c, r.height_m, 2)}&nbsp;m`);
+    }
+  }
+  if (G) {
+    const depth = num(G.depth_m) ? `\u2212${c.fmt(G.depth_m, 1)}&nbsp;m` : num(G.level_m) ? c.t('pl_level', { l: c.fmt(G.level_m, 1) }) : '';
+    notes.push(`${c.t('pl_groundwater')} ${esc(G.commune || titleCase(String(G.name || '')))}${depth ? ` ${depth}` : ''}`);
+  }
+  if (notes.length && lieuLevel(c) < 4) s += `<div class="t2" style="font-size:${c.wide ? 13 : 12.5}px;margin-top:5px;line-height:1.3">${notes.join(' \u00B7 ')}</div>`;
+  if (dr || so) {
+    const left = dr ? (() => {
+      const names = [...new Set((dr.zones || []).map((z) => z.name).filter((n) => typeof n === 'string' && n))].slice(0, 2).map(esc).join(', ');
+      const tail = [lieuLevel(c) === 0 || c.wide ? names : '', dr.restrictions === true ? c.t('restrictions') : c.t('lieu_no_restr')].filter(Boolean).join(', ');
+      return `<span class="wtr">${glyph('secheresse', 18, toneColour(c, dr.tone), 2.2)}<span>VigiEau${colonOf(c)}<b style="color:${toneColour(c, dr.tone)}">${cap(c.t(`drought_${dr.level}`))}</b> <span class="t2">(${tail})</span></span></span>`;
+    })() : '';
+    const right = so ? `<span>${c.t('lieu_soils')}${colonOf(c)}<b style="color:${so.soil[0] === 'normal' ? P.vert : P[so.soil[1]] || P.t2}">${c.t('lieu_soil_short')[so.soil[0]]}</b></span>` : '';
+    s += sep('10px 0 8px') + `<div class="wrow">${left}${right}</div>`;
+  }
+  return cart(s);
+}
+
+// What Géorisques says at the address (the four that say the most), then the other risks of the commune in one line.
+const RISK_ORDER = ['radon', 'earthquake', 'soil_pollution', 'clay_shrink_swell'];
+function lieuRisks(c, w) {
+  const R = lieuPlace(c)?.risks, lv = lieuLevel(c);
+  if (!placeHasRisks(R)) return '';
+  const P = c.P, all = [...(R.natural || []), ...(R.technological || [])];
+  const rows = all.map((r) => ({ r, ...riskRow(c, r, R) })).filter((x) => x.here)
+    .sort((a, b) => (RISK_ORDER.indexOf(a.r.id) + 1 || 99) - (RISK_ORDER.indexOf(b.r.id) + 1 || 99)).slice(0, 4);
+  const shown = new Set(rows.map((x) => x.r.id)), S = R.industrial_sites;
+  const inCommune = all.filter((r) => !shown.has(r.id) && ['existing', 'concerned'].includes(r.in_commune?.status)).map((r) => {
+    if (r.id === 'industrial_sites' && S && num(S.total)) return c.t('lieu_icpe', { n: S.total, r: c.fmt(S.radius_km), s: (S.seveso_high || 0) + (S.seveso_low || 0) });
+    return c.t(`rk_${r.id}`);
+  });
+  // A phone's card that is over its height (`c.squeeze`, see `_render`) says fewer of the risks of the commune, then none: the Risks tab says them all.
+  const said = lv >= 3 ? [] : lv === 2 ? inCommune.slice(0, 3).concat(inCommune.length > 3 ? ['\u2026'] : []) : inCommune;
+  return cart(lieuTitle(c, 'montagne', c.t('lieu_risks'), 'Géorisques', w) + rows.map((x) => `<div class="lr"><b>${x.r.id === 'clay_shrink_swell' ? c.t('lieu_clay') : x.label}</b><span style="color:${x.tone ? c.P[x.tone] : c.P.t3}">${x.text}</span></div>`).join('') +
+    (said.length ? `${rows.length ? sep('6px 0') : ''}<div class="t2" style="font-size:13px;line-height:1.35"><span class="t3">${c.t('lieu_in_commune')}${colonOf(c)}</span>${said.join(' \u00B7 ')}</div>` : ''));
+}
+
+// The month at the nearest station: a bar from the cold record to the heat record, the normals as a grey band and the forecast of the
+// day as a pill, each mark named above (on two rows when two names touch) and the normals under.
+function monthGauge(c, w, m, month) {
+  const P = c.P, fs = 12.5, all = [m.dMin, m.dMax, m.nMin, m.nMax, m.hot?.value, m.cold?.value].filter(num);
+  if (!all.length) return '';
+  const lo = Math.min(...all) - 3, hi = Math.max(...all) + 3, x0 = 8, x1 = w - 8, X = (v) => x0 + ((v - lo) / (hi - lo)) * (x1 - x0);
+  const est = (t) => t.replace(/&nbsp;/g, ' ').length * fs * 0.6, year = (r) => (typeof r?.date === 'string' && /^\d{4}/.test(r.date) ? ` (${r.date.slice(0, 4)})` : '');
+  const labels = [];
+  if (m.cold) labels.push({ at: X(m.cold.value), anchor: 'start', col: tempColour(P, m.cold.value), txt: `${signedT(c, m.cold.value, false)}${year(m.cold)}` });
+  if (m.hot) labels.push({ at: X(m.hot.value), anchor: 'end', col: tempColour(P, m.hot.value), txt: `${signedT(c, m.hot.value)}${year(m.hot)}` });
+  if (num(m.dMin) && num(m.dMax)) {
+    const diffs = [num(m.nMin) ? m.dMin - m.nMin : null, num(m.nMax) ? m.dMax - m.nMax : null].filter(num);
+    const delta = diffs.length ? diffs.reduce((a, b) => a + b, 0) / diffs.length : null, d = num(delta) ? ` (${delta < 0 ? '\u2212' : '+'}${Math.round(Math.abs(delta))}°)` : '';
+    const range = `${signedT(c, m.dMin)} / ${signedT(c, m.dMax)}`, tight = `${signedT(c, m.dMin)}/${signedT(c, m.dMax)}`;
+    labels.push({ at: (X(m.dMin) + X(m.dMax)) / 2, anchor: 'middle', col: P.vert, txt: `${c.t('today_short')} ${range}${d}`, alt: `${c.t('today_short')} ${tight}` });
+  }
+  // The extent of each name; one that does not fit beside the others on the first row goes to the second (the short form of today first).
+  const rows = [[], []], place = (l) => {
+    const ext = (t) => { const e = est(t), a = l.anchor === 'start' ? l.at : l.anchor === 'end' ? l.at - e : l.at - e / 2, b = clamp(a, 2, Math.max(2, w - e - 2)); return [b, b + e]; };
+    for (const t of [l.txt, l.alt].filter(Boolean)) {
+      const [a, b] = ext(t);
+      for (let i = 0; i < 2; i++) if (!rows[i].some(([p, q]) => a < q + 10 && p < b + 10)) { rows[i].push([a, b]); return { ...l, txt: t, row: i, x0: a }; }
+    }
+    const [a, b] = ext(l.alt || l.txt);
+    rows[1].push([a, b]);
+    return { ...l, txt: l.alt || l.txt, row: 1, x0: a };
+  };
+  const placed = labels.sort((a, b) => (a.anchor === 'middle') - (b.anchor === 'middle')).map(place);
+  const nRows = placed.some((l) => l.row === 1) ? 2 : 1, rowH = 16, top = nRows * rowH + 3, by = top + 16, bh = 22, h = by + bh + 22;
+  const id = `g${Math.random().toString(36).slice(2, 8)}`;
+  let s = `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><defs>` +
+    `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${x0}" x2="${x1}" y1="0" y2="0"><stop offset="0" stop-color="${tempColour(P, lo)}"/><stop offset=".5" stop-color="${tempColour(P, (lo + hi) / 2)}"/><stop offset="1" stop-color="${tempColour(P, hi)}"/></linearGradient>` +
+    (num(m.dMin) && num(m.dMax) ? `<linearGradient id="${id}d" gradientUnits="userSpaceOnUse" x1="${r1(X(m.dMin))}" x2="${r1(Math.max(X(m.dMax), X(m.dMin) + 1))}" y1="0" y2="0"><stop offset="0" stop-color="${tempColour(P, m.dMin)}"/><stop offset="1" stop-color="${tempColour(P, m.dMax)}"/></linearGradient>` : '') + '</defs>';
+  s += `<rect x="${x0}" y="${by + 3}" width="${x1 - x0}" height="${bh - 6}" rx="${(bh - 6) / 2}" fill="url(#${id})" opacity=".4"/>`;
+  if (num(m.nMin) && num(m.nMax)) s += `<rect x="${r1(X(m.nMin))}" y="${by}" width="${r1(Math.max(4, X(m.nMax) - X(m.nMin)))}" height="${bh}" rx="5" fill="${P.t3}" opacity=".6"/>`;
+  if (num(m.dMin) && num(m.dMax)) s += `<rect x="${r1(X(m.dMin))}" y="${by + 1}" width="${r1(Math.max(14, X(m.dMax) - X(m.dMin)))}" height="${bh - 2}" rx="${(bh - 2) / 2}" fill="url(#${id}d)"/>`;
+  for (const r of [m.cold, m.hot].filter(Boolean)) s += `<line x1="${r1(X(r.value))}" y1="${by - 5}" x2="${r1(X(r.value))}" y2="${by + bh + 5}" stroke="${tempColour(P, r.value)}" stroke-width="3" stroke-linecap="round"/>`;
+  for (const l of placed) s += `<text x="${r1(l.x0)}" y="${r1(l.row * rowH + 13)}" font-size="${fs}" font-weight="700" fill="${l.col}">${l.txt}</text>`;
+  if (num(m.nMin) && num(m.nMax)) {
+    const txt = c.t('lieu_normal_of', { month }) + ` ${signedT(c, m.nMin)} / ${signedT(c, m.nMax)}`, e = est(txt), mid = (X(m.nMin) + X(m.nMax)) / 2;
+    s += `<text x="${r1(clamp(mid - e / 2, 2, Math.max(2, w - e - 2)))}" y="${by + bh + 18}" font-size="${fs}" fill="${P.t2}">${txt}</text>`;
+  }
+  return s + '</svg>';
+}
+// The day before the last measured one that the station gives (`climate_recent`), as the Climate tab says it.
+function lieuYesterday(c) {
+  const R = c.data?.climate_recent, days = Array.isArray(R?.days) ? R.days : [];
+  if (R?.status !== 'available' || !days.length) return null;
+  const d = days[days.length - 1], ago = d?.date === c.dayKey(c.now - 86400) ? 1 : d?.date === c.dayKey(c.now - 2 * 86400) ? 2 : 0;
+  if (!ago || !(num(d.tmin_c) || num(d.tmax_c))) return null;
+  const temps = [d.tmin_c, d.tmax_c].map((v) => (num(v) ? signedT(c, v) : '\u2013')).join(' / ');
+  return `${c.t(ago === 1 ? 'lieu_yday' : 'lieu_yday2')}${colonOf(c)}${temps}${num(d.rain_mm) ? ` \u00B7 ${mmText(c, d.rain_mm)}` : ''}`;
+}
+function lieuClimate(c, w) {
+  if (!lieuHasGauge(c)) return '';
+  const P = c.P, N = c.normals, day = Array.isArray(c.point?.daily) ? c.point.daily[0] : null, rec = N.records || {};
+  const m = { dMin: day?.tmin, dMax: day?.tmax, nMin: N.normals?.tmin_mean_c?.value, nMax: N.normals?.tmax_mean_c?.value,
+    hot: num(rec.tmax_c?.value) ? rec.tmax_c : null, cold: num(rec.tmin_c?.value) ? rec.tmin_c : null };
+  const month = num(N.month) ? monthShort(c, N.month) : '', station = stationPlace(N.station?.name);
+  const yday = lieuYesterday(c), rainToday = num(day?.rain_mm) ? day.rain_mm : null, rr = num(rec.rain_day_mm?.value) ? rec.rain_day_mm : null, nRain = N.normals?.rain_mm?.value;
+  const left = [rainToday !== null ? `${c.t('lieu_rain_short')}${colonOf(c)}<b style="color:${P.pluie}">${mmText(c, rainToday)}</b>` : '',
+    rr ? `${rainToday !== null ? ' / ' : ''}${c.t('lieu_record', { v: mmText(c, rr.value), y: typeof rr.date === 'string' && /^\d{4}/.test(rr.date) ? rr.date.slice(0, 4) : '' }).replace(' ()', '')}` : ''].join('');
+  const right = c.wide ? (num(nRain) ? c.t('rain_month_normal', { v: c.fmt(nRain) }) : '') : '';
+  return cart(lieuTitle(c, 'jauge', `${c.t('lieu_climate', { month })}${station ? ` \u00B7 ${esc(station)}` : ''}`, c.wide && yday ? yday : '', w) + monthGauge(c, w, m, month) +
+    (left || right ? `<div class="cb"><span>${left}</span>${right ? `<span>${right}</span>` : ''}</div>` : '') + (!c.wide && yday ? `<div class="cb"><span>${yday}</span></div>` : ''));
+}
+
+function lieuSummary(c) {
+  const P = c.P, wide = c.wide, gap = wide ? 18 : 10, half = Math.floor((c.W - gap) / 2), inner = (px) => Math.max(120, px - 31);
+  const row2A = Math.floor((c.W - gap) * 1.1 / 2.1), row2B = c.W - gap - row2A;
+  const mas = lieuMassif(c, inner(half)), vig = lieuVigil(c, mas ? inner(half) : inner(c.W));
+  const rsk = lieuRisks(c, wide ? inner(row2B) : inner(c.W)), wat = lieuWater(c, rsk && wide ? inner(row2A) : inner(c.W));
+  const cols = (a, b, tpl) => (a && b ? `<div class="duo" style="grid-template-columns:${tpl};align-items:stretch;gap:${gap}px">${a}${b}</div>` : a || b);
+  const w = c.W - 3;
+  const names = [...providers(c.data?.warnings?.attribution, avalancheOf(c)?.av.attribution, droughtItem(c, 'vigilance')?.attribution, soilItem(c, true)?.attribution, c.normals?.attribution)
+    .filter((n) => !["Hub'Eau", 'Géorisques'].includes(n)), ...(placeHasWater(lieuPlace(c)?.water) ? ["Hub'Eau (OFB, BRGM)"] : []), ...(placeHasRisks(lieuPlace(c)?.risks) ? ['Géorisques (BRGM)'] : [])];
+  const R = lieuPlace(c)?.risks, commune = R?.commune?.name ? `${esc(R.commune.name)}${R.commune.insee ? ` (${esc(R.commune.insee)})` : ''}` : '';
+  const head = placeChips(c, c.placeViews, 'summary', wide && commune ? `<span class="glisse" style="font-size:14px;color:${P.t2}">${commune}</span>` : '');
+  const middle = wide ? cols(wat, rsk, `minmax(0,${row2A}px) minmax(0,${row2B}px)`) : `${wat}${rsk}`;
+  return `<div class="pile" style="gap:${wide ? 14 : 8}px">${head}${cols(vig, mas, 'minmax(0,1fr) minmax(0,1fr)')}${middle}${lieuClimate(c, inner(c.W))}</div>${foot(c, names)}`;
+}
+
+// ---- the other tabs
+// The other stations near the main river: name, height, flow, trend.
+function otherRivers(c, W) {
+  const R = riverOf(W)?.R, rest = (W.rivers || []).filter((r) => r !== R && (num(r.height_m) || num(r.flow_m3s))).slice(0, 3);
+  if (!rest.length) return '';
+  return `<div style="margin-top:12px">${title(c, 'goutte', c.t('lieu_other_rivers'))}` + rest.map((r) => {
+    const [sign, col] = r.trend === 'falling' ? ['\u2198', c.P.vert] : r.trend === 'rising' ? ['\u2197', c.P.orange] : ['\u2192', c.P.t2];
+    return `<div class="lig"><b>${esc(r.river || riverName(r.name))}</b><span class="t3">${num(r.distance_km) ? `${kmText(c, r.distance_km)}&nbsp;km` : ''}</span><span style="margin-left:auto">${num(r.height_m) ? `${fixed(c, r.height_m, 2)}&nbsp;m` : ''}` +
+      `${num(r.flow_m3s) ? ` \u00B7 ${c.fmt(r.flow_m3s, r.flow_m3s < 10 ? 2 : 1)}&nbsp;m³/s` : ''} <b style="color:${col}">${r.trend ? sign : ''}</b></span></div>`;
+  }).join('') + '</div>';
+}
+function lieuWaterTab(c, chips) {
+  const W = lieuPlace(c)?.water, has = placeHasWater(W), half = Math.floor((c.W - 28) / 2);
+  const dr = droughtItem(c, 'vigilance'), so = soilItem(c, true);
+  const river = (w) => (has && riverOf(W) ? riverBlock(c, W, w) + otherRivers(c, W) : ''), well = (w) => (has ? wellBlock(c, W, w) : '');
+  const names = [...(has && c.data?.warnings ? ['Vigicrues'] : []), ...(has ? ["Hub'Eau (OFB, BRGM)"] : []), ...providers(dr?.attribution, so?.attribution)];
+  const credit = foot(c, [...new Set(names)]);
+  const entry = (it, w) => (it ? seasonEntry(c, it, w) : '');
+  let body;
+  if (c.wide) {
+    const top = river(half) || well(half) ? `<div class="duo" style="grid-template-columns:${half}px ${half}px;align-items:start;gap:28px"><div>${river(half)}</div><div>${well(half)}</div></div>` : '';
+    const low = dr || so ? `<div class="duo" style="grid-template-columns:${half}px ${half}px;align-items:start;gap:28px"><div>${entry(dr, half)}</div><div>${entry(so, half)}</div></div>` : '';
+    body = top + (top && low ? sep('4px 0') : '') + low;
+  } else {
+    const parts = [river(c.W), well(c.W), entry(dr, c.W), entry(so, c.W)].filter(Boolean);
+    body = parts.join(sep('4px 0'));
+  }
+  return `<div class="pile" style="gap:12px">${chips}${body}</div>${credit}`;
+}
+function lieuRisksTab(c, chips) {
+  const R = lieuPlace(c)?.risks, G = placeHasRisks(R), half = Math.floor((c.W - 28) / 2);
+  const A = alertsParts(c, OF_WATER);
+  let geo = '';
+  if (G) {
+    const nat = riskList(c, R, 'natural'), tech = riskList(c, R, 'technological');
+    const link = typeof R.report_url === 'string' && R.report_url.startsWith('https://www.georisques.gouv.fr/')
+      ? `<a class="lien" href="${esc(R.report_url)}" target="_blank" rel="noopener noreferrer">${glyph('lien', 15, c.P.t2, 2.2)}${c.t('pl_report')}</a>` : '';
+    geo = c.wide
+      ? `<div class="duo" style="grid-template-columns:${half}px ${half}px;align-items:start;gap:28px"><div>${nat}</div><div>${tech}${link ? `<div style="height:14px"></div>${link}` : ''}</div></div>`
+      : `${nat}${nat && tech ? sep('2px 0') : ''}${tech}${link}`;
+  }
+  const credit = foot(c, [...(A ? A.names : []), ...(G ? ['Géorisques (BRGM)'] : [])], A ? A.extra : '');
+  return `<div class="pile" style="gap:${c.wide ? 10 : 12}px">${chips}${A ? A.html : ''}${A && geo ? sep('4px 0') : ''}${geo}</div>${credit}`;
+}
+
 function pagePlace(c) {
-  const p = c.place, views = placeViews(p, c);
+  const views = lieuTabs(c);
   c.placeViews = views;
   if (!views.length) return `<div class="vide">${c.placeError ? c.t('error') : c.t('loading')}</div>`;
   const view = views.includes(c.placeView) ? c.placeView : views[0];
-  const chips = placeChips(c, views, view);
+  const chips = view === 'summary' ? '' : placeChips(c, views, view);
+  if (view === 'summary') return lieuSummary(c);
+  if (view === 'water') return lieuWaterTab(c, chips);
+  if (view === 'risks') return lieuRisksTab(c, chips);
+  if (view === 'climate') return `<div class="pile" style="gap:${c.wide ? 12 : 8}px">${chips}${pageNormal(c)}</div>`;
   if (view === 'sargassum') return sargassumView(c, chips); // its answer comes with the weather, not with the page
-  if (view === 'eclipse') return eclipseView(c, chips);
-  const names = [];
-  if (c.data?.warnings && placeHasWater(p.water)) names.push('Vigicrues');
-  if (placeHasWater(p.water)) names.push("Hub'Eau (OFB, BRGM)");
-  if (placeHasRisks(p.risks)) names.push('Géorisques (BRGM)');
-  const credit = foot(c, names);
-  const half = Math.floor((c.W - 28) / 2);
-  if (view === 'water') {
-    const W = p.water;
-    const river = (w) => riverBlock(c, W, w), well = (w) => wellBlock(c, W, w);
-    if (c.wide) return `<div class="pile" style="gap:12px">${chips}<div class="duo" style="grid-template-columns:${half}px ${half}px;align-items:start;gap:28px"><div>${river(half)}</div><div>${well(half)}</div></div></div>${credit}`;
-    const a = river(c.W), b = well(c.W);
-    return `<div class="pile" style="gap:12px">${chips}${a}${a && b ? sep('4px 0') : ''}${b}</div>${credit}`;
-  }
-  const R = p.risks;
-  const nat = riskList(c, R, 'natural'), tech = riskList(c, R, 'technological');
-  const link = typeof R.report_url === 'string' && R.report_url.startsWith('https://www.georisques.gouv.fr/')
-    ? `<a class="lien" href="${esc(R.report_url)}" target="_blank" rel="noopener noreferrer">${glyph('lien', 15, c.P.t2, 2.2)}${c.t('pl_report')}</a>` : '';
-  if (c.wide) return `<div class="pile" style="gap:12px">${chips}<div class="duo" style="grid-template-columns:${half}px ${half}px;align-items:start;gap:28px"><div>${nat}</div><div>${tech}${link ? `<div style="height:14px"></div>${link}` : ''}</div></div></div>${credit}`;
-  return `<div class="pile" style="gap:12px">${chips}${nat}${nat && tech ? sep('2px 0') : ''}${tech}${link}</div>${credit}`;
+  return eclipseView(c, chips);
 }
 
 // Which pages have something to show for this place (a page without data is not shown, even ticked).
@@ -4942,13 +5282,11 @@ function availablePages(c, wanted) {
     home: true,
     details: !!(pt?.short_term?.steps?.length || pt?.probabilities?.short_range?.windows?.length ||
       (c.inFrance && (nowcastFirst(c) !== null || currentHours(c).length >= 12))),
-    alerts: true,
-    place: c.inFrance && c.placeAvailable !== false && placeViews(c.place, c).length > 0,
+    place: lieuTabs(c).length > 0,
     sea: !!(d?.tides || (d?.spot && d?.activities)) || beachesOf(c.config).length > 0,
     surf: !!(d?.spot && d?.activities) || beachesOf(c.config).length > 0,
     plage: !!(d?.spot && d?.activities) || beachesOf(c.config).length > 0,
     mountain: stationsOf(c.config).length > 0,
-    normal: c.normals?.status === 'available',
     map: c.mapAvailable !== false, // not with an integration that does not answer `vigie/card/map`
   };
   return wanted.filter((p) => has[p]);
@@ -5341,7 +5679,7 @@ function plageDays(c, X, hours, w) {
   };
   return `<div class="bloc">${section(c.t('pl_days_k'), c.t('pl_days_d'))}<div class="plds" style="grid-template-columns:repeat(${days.length},minmax(0,1fr))">${days.map(col).join('')}</div></div>`;
 }
-const PAGE_RENDER = { home: pageHome, details: pageDetails, alerts: pageAlerts, place: pagePlace, sea: pageSea, surf: pageSurf, plage: pagePlage, map: pageMap, mountain: pageMountain, normal: pageNormal };
+const PAGE_RENDER = { home: pageHome, details: pageDetails, place: pagePlace, sea: pageSea, surf: pageSurf, plage: pagePlage, map: pageMap, mountain: pageMountain };
 
 // ------------------------------------------------------------------------------------------------------------------- style
 // The home and Details pages (`.pile`) set their own line height: Home Assistant gives its text 1.6, which made their blocks
@@ -5581,6 +5919,28 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .pe .r{font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pe .v{height:24px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700}
 .schs{display:flex;flex-wrap:wrap;gap:8px}
+/* the Place page ("Lieu"): a card of the Summary, the rows of its blocks */
+.cart{border:1.5px solid var(--vc-filet);border-radius:16px;padding:9px 13px 10px;min-width:0;display:flex;flex-direction:column}
+.cart .titre{margin-bottom:4px}
+.cart .riv{margin-bottom:4px}
+.cart .riv .haut{font-size:22px}
+.lv{display:flex;align-items:center;gap:8px;font-size:17px;font-weight:700;min-width:0}
+.lv{flex-wrap:wrap;row-gap:0}
+.lv .fin{margin-left:auto;font-size:14px;font-weight:500;white-space:nowrap}
+.lr{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:1px 0;font-size:14.5px;line-height:1.25}
+.lr b{flex:none;max-width:48%}
+.lr span{text-align:right;font-size:13.5px;font-weight:700}
+.mas{display:flex;align-items:center;gap:12px;min-width:0}
+.mbadge{flex:none;width:36px;height:36px;border-radius:10px;display:grid;place-items:center;font-size:22px;font-weight:800}
+.wrow{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;font-size:14px;font-weight:600;flex-wrap:wrap}
+.wtr{display:flex;align-items:flex-end;gap:6px;min-width:0}
+.cb{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:14px;font-weight:600;color:var(--vc-t2)}
+.schs.lieu{min-width:0}
+.schs.lieu.s{gap:5px}
+.schs.lieu.s .sch{padding:4px 8px;font-size:12.5px}
+.schs.lieu.xs{gap:4px}
+.schs.lieu.xs .sch{padding:3px 6px;font-size:12px}
+.chips .chip{cursor:pointer}
 .sch{border:1.5px solid var(--vc-filet);border-radius:999px;padding:5px 13px;font-size:14px;font-weight:700;color:var(--vc-t2);white-space:nowrap}
 .sch.on{border-color:var(--vc-accent);color:var(--vc-accent);background:color-mix(in srgb,var(--vc-accent) 14%,transparent)}
 .sch:focus-visible{outline:2px solid var(--vc-accent);outline-offset:2px}
@@ -6250,7 +6610,7 @@ function pointWeather(c, lat, lon, weather) {
 // is chosen again or the card is left alone (`idle`). The place of Home Assistant stays the one of the entry.
 const MAX_SAVED_PLACES = 20, SAVED_NAME_MAX = 40;
 const SAVED_ICONS = { pin: 'repere', home: 'accueil', fish: 'poisson', mountain: 'montagne', waves: 'vagues', star: 'etoile' };
-const AT_PAGES_OFF = ['sea', 'surf', 'plage', 'place']; // pages of the place of Home Assistant only: its beaches, its risks and its rivers
+const AT_PAGES_OFF = ['sea', 'surf', 'plage']; // pages of the place of Home Assistant only: its beaches (the Place page stays, without its rivers and its risks)
 const PICK_PRESS_MS = 550, PICK_MOVE_PX = 10, PICK_QUIET_MS = 700; // a long press; a click just after a pick is not a "close"
 const PICK_HINT_KEY = 'vigie-card-pick-hint'; // the hint of the gesture, shown until a point is picked on this screen
 const HOME_ID = '@home';
@@ -6761,12 +7121,13 @@ class VigieCard extends HTMLElement {
 
   setConfig(config) {
     if (!config || typeof config !== 'object') throw new Error('Invalid configuration');
-    const pages = Array.isArray(config.pages) ? config.pages.filter((p) => PAGE_IDS.includes(p)) : PAGE_IDS;
-    if (!pages.length) throw new Error(`pages: at least one of ${PAGE_IDS.join(', ')}`);
+    // The old pages `alerts`, `place` and `normal` are the tabs of the Place page (`PAGE_ALIAS`), here once.
+    const pages = Array.isArray(config.pages) ? pagesOf(config.pages) : PAGE_IDS;
+    if (!pages.length) throw new Error(`pages: at least one of ${PAGE_IDS.join(', ')}, or alerts and normal, now tabs of place`);
     if (config.stations !== undefined && !Array.isArray(config.stations)) throw new Error('stations: a list of {name, latitude, longitude, ski_area, base_m, top_m}');
     if (config.beaches !== undefined && !Array.isArray(config.beaches)) throw new Error('beaches: a list of spot ids (the spots near the place)');
-    this._config = { ...config, _pages: pages, _kept: this._kept ?? null, _temp: this._temp ?? null };
-    if (!this._page || !pages.includes(this._page)) this._page = pages.includes(config.start_page) ? config.start_page : pages[0];
+    this._config = { ...config, _pages: pages, _tab: lieuEntryTab(config), _kept: this._kept ?? null, _temp: this._temp ?? null };
+    if (!this._page || !pages.includes(this._page)) { this._page = pages.includes(placeId(config.start_page)) ? placeId(config.start_page) : pages[0]; if (this._page === 'place') this._placeView = this._startTab(); }
     const key = lastKey(this._config);
     if (key !== this._dataKey) { this._dataKey = key; this._data = lastAnswer(key); this._error = null; }
     if (this._hass) this._fetch();
@@ -7004,11 +7365,12 @@ class VigieCard extends HTMLElement {
     if (this._at && idle !== 'none' && quiet >= IDLE_RETURN_MS && !this._naming) this._showAt(null);
     if (idle === 'cycle' && quiet >= CYCLE_MS && Date.now() - (this._cycled || 0) >= CYCLE_MS) {
       const pages = this._visible || [];
-      if (pages.length > 1) { this._page = pages[(pages.indexOf(this._page) + 1) % pages.length]; this._cycled = Date.now(); this._defil = {}; this._render(); }
+      // The Place page comes round on its opening tab (the Summary), as from the bar, not on the tab someone left it on.
+      if (pages.length > 1) { this._page = pages[(pages.indexOf(this._page) + 1) % pages.length]; if (this._page === 'place') this._placeView = this._config?._tab || null; this._cycled = Date.now(); this._defil = {}; this._render(); }
     } else if (idle === 'return' && quiet >= IDLE_RETURN_MS) {
       // Back to the opening page, its strips back to now.
       const start = this._startPage(), scrolled = Object.values(this._defil || {}).some(Boolean);
-      if (start && (this._page !== start || scrolled)) { this._page = start; this._defil = {}; this._render(); }
+      if (start && (this._page !== start || scrolled)) { this._page = start; if (start === 'place') this._placeView = this._startTab(); this._defil = {}; this._render(); }
     }
   }
   // The clock of the home page, the time of the place: its minute as it changes, the whole card at midnight (the date, the band of
@@ -7022,9 +7384,11 @@ class VigieCard extends HTMLElement {
     if (el.textContent !== t) el.textContent = t;
   }
   _startPage() {
-    const pages = this._visible || [];
-    return pages.includes(this._config?.start_page) ? this._config.start_page : pages[0];
+    const pages = this._visible || [], start = placeId(this._config?.start_page);
+    return pages.includes(start) ? start : pages[0];
   }
+  // The tab of the Place page the opening page is on: the one of the old page `start_page` names (`alerts`, `normal`), else the entry's.
+  _startTab() { return PAGE_ALIAS[this._config?.start_page] || this._config?._tab || null; }
 
   // ---- the beaches kept (`vigie/card/favorites`): the list of the entry, followed by every open card
   _subscribeKept() {
@@ -7214,7 +7578,7 @@ class VigieCard extends HTMLElement {
     this._atKey = at ? atKey(this._config, at) : null;
     this._atData = at ? lastAnswer(this._atKey) : null;
     this._atError = null;
-    if (home) this._page = this._startPage() === 'map' ? 'home' : this._startPage() || 'home';
+    if (home) { this._page = this._startPage() === 'map' ? 'home' : this._startPage() || 'home'; if (this._page === 'place') this._placeView = this._startTab(); }
     this._render();
     if (at) this._fetchAt();
   }
@@ -8147,8 +8511,13 @@ class VigieCard extends HTMLElement {
   _word(key) { return TEXT[this._lang || 'en']?.[key] ?? TEXT.en[key] ?? key; }
 
   _go(page) {
-    if (!this._visible?.includes(page)) return;
-    if (page === 'map') this._glRetry = true; // a map that could not load is tried again
+    const to = placeId(page);
+    if (!this._visible?.includes(to)) return;
+    if (to === 'map') this._glRetry = true; // a map that could not load is tried again
+    // The Place page opens on its Summary (on the tab of the old page a link names: `alerts`, `normal`).
+    const old = page !== 'place' && PAGE_ALIAS[page];
+    if (to === 'place' && (this._page !== 'place' || old)) this._placeView = old || this._config?._tab || null;
+    page = to;
     this._page = page; this._touched = Date.now(); this._defil = {}; this._render(); // a page shows its strips from now
   }
 
@@ -8344,9 +8713,9 @@ class VigieCard extends HTMLElement {
     c.beach = Bn ? this._beach : null;
     c.beachError = Bn ? this._bError : null;
     if (this._pKey !== placeKey(this._config)) { this._pKey = placeKey(this._config); this._place = lastAnswer(this._pKey); this._pError = null; }
-    c.place = this._place || null;
+    c.place = at ? null : this._place || null; // the rivers and the risks are those of the place of Home Assistant
     c.placeError = this._pError || null;
-    c.placeView = this._placeView || null;
+    c.placeView = this._placeView || this._config._tab || null;
     c.placeAvailable = !this._placeOff;
     c.spots = this._mapData?.spots ? [...(this._spotNames || []), ...this._mapData.spots] : this._spotNames || null;
     c.keptReady = !!this._keptReady;
@@ -8540,13 +8909,14 @@ class VigieCard extends HTMLElement {
       c.squeeze = (c.squeeze || 0) + over;
       try { page.innerHTML = pageSea(c); } catch (err) { console.error('Vigie card:', err); break; }
     }
-    // The Normal? page on a phone's card: its thermometer gives back what the page is over (13 px at 300 px in French, without the
+    // The Summary of the Place page (all widths) and its Climate tab (the old Normal? page, on a phone's card) are drawn again tighter by what the page is over: the thermometer gives back (13 px at 300 px in French, without the
     // line of yesterday, seen on 2026-11-29).
-    for (let i = 0; i < 3 && this._page === 'normal' && !c.wide; i++) {
+    for (let i = 0; i < 4 && this._page === 'place' && (this._placeView === 'summary' || (this._placeView === 'climate' && !c.wide)); i++) {
       const over = page.scrollHeight - page.clientHeight;
       if (over <= 0) break;
       c.squeeze = (c.squeeze || 0) + over;
-      try { page.innerHTML = pageNormal(c); } catch (err) { console.error('Vigie card:', err); break; }
+      if (this._placeView === 'summary') c.tight = (c.tight || 0) + 1;
+      try { page.innerHTML = pagePlace(c); } catch (err) { console.error('Vigie card:', err); break; }
     }
     // The strips where they were scrolled to before this drawing, and the fade of the side they go on past.
     for (const strip of root.querySelectorAll('.defil')) {
@@ -8606,6 +8976,7 @@ class VigieCardEditor extends HTMLElement {
   // configuration would keep them for one card only): the configuration then loses its own `beaches`.
   _fromForm(value) {
     const config = { ...this._config, ...value };
+    if (PAGE_ALIAS[this._config.start_page] && value.start_page === placeId(this._config.start_page)) config.start_page = this._config.start_page; // `alerts` stays the opening tab until another page is chosen
     if (FORECAST_STYLES.includes(config.hours_style) && FORECAST_STYLES.includes(config.days_style)) delete config.forecast_style; // the two styles say it all
     if (Array.isArray(config.home_blocks) && HOME_BLOCKS.every((b) => config.home_blocks.includes(b))) delete config.home_blocks; // all of them: the default
     if (config.sky_rain === SKY_RAINS[0]) delete config.sky_rain; // the defaults of the sky are not written
@@ -8691,7 +9062,7 @@ class VigieCardEditor extends HTMLElement {
       { name: 'home_blocks', selector: { select: { multiple: true, mode: 'list', options: HOME_BLOCKS.map((v) => ({ value: v, label: this._t(`block_${v}`) })) } } },
       { name: 'icon_style', selector: { select: { mode: 'dropdown', options: ICON_STYLES.map((v) => ({ value: v, label: this._t(`icons_${v}`) })) } } },
     ];
-    this._form.data = { idle: 'return', spot: 'auto', beaches: [], start_page: 'home', icon_style: 'meridien', sky_rain: SKY_RAINS[0], sky_wind: SKY_WINDS[0], ...this._config,
+    this._form.data = { idle: 'return', spot: 'auto', beaches: [], start_page: 'home', icon_style: 'meridien', sky_rain: SKY_RAINS[0], sky_wind: SKY_WINDS[0], ...this._config, start_page: placeId(this._config.start_page || 'home'),
       hours_style: styles[0], days_style: styles[1], home_blocks: blocks, ...(this._keptOk && this._kept ? { beaches: this._kept } : {}) };
     this._form.computeLabel = (s) => this._t(s.name);
     this._form.computeHelper = (s) => (s.name === 'beaches' && this._keptOk ? this._t('beaches_kept_help') : s.name === 'hours_style' ? this._t('forecast_style_help')
@@ -8795,11 +9166,11 @@ class VigieCardEditor extends HTMLElement {
   }
   _tf(key, vars) { return Object.entries(vars).reduce((t, [k, v]) => t.split(`{${k}}`).join(v), this._t(key)); }
   _order() {
-    const chosen = Array.isArray(this._config.pages) ? this._config.pages.filter((p) => PAGE_IDS.includes(p)) : [];
+    const chosen = Array.isArray(this._config.pages) ? pagesOf(this._config.pages) : []; // `alerts` and `normal` of an old card are the Place page
     const order = Array.isArray(this._config._order) ? this._config._order : null;
     return order || [...chosen, ...PAGE_IDS.filter((p) => !chosen.includes(p))];
   }
-  _shown() { return Array.isArray(this._config.pages) ? this._config.pages.filter((p) => PAGE_IDS.includes(p)) : PAGE_IDS; }
+  _shown() { return Array.isArray(this._config.pages) ? pagesOf(this._config.pages) : PAGE_IDS; }
   _setPages(order, shown) {
     const pages = order.filter((p) => shown.includes(p));
     if (!pages.length) return;
