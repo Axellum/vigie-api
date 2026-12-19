@@ -272,7 +272,7 @@ def test_a_forecast_drawn_at_now_beside_a_row_is_drawn_again_once_it_is_fifteen_
       card._mapTowns(); await settle();
       const seen = () => { card._pillKey = null; card._mapTownsLayout(); return pills()[1]; };
       const first = seen(), next = card._townsNextAt;
-      __now = next + 1;
+      __now = next;  // the card's minute (_idle) may fall right on it
       i.both = [];  // the integration serves the forecast beside the row only while it is fresh
       const due = Date.now() >= (card._townsNextAt || Infinity);  // what the card's minute (_idle) looks at
       if (due) { card._fetchTowns(true); await settle(); }
@@ -280,7 +280,7 @@ def test_a_forecast_drawn_at_now_beside_a_row_is_drawn_again_once_it_is_fifteen_
     """, {"features": FEATURES, "weather": weather, "rows": ROWS, "both": ["43.70,-1.05"], "age": {"43.70,-1.05": 840}})
     row = ROWS["43.70,-1.05"]
     assert out["first"] == f"Dax : {round(dax['current']['temp_c'])}°, pluie 1,2 mm"  # the fresh forecast and its nowcast
-    assert out["next"] == (NOW + 60) * 1000 and out["due"] is True
+    assert out["next"] == (NOW + 60) * 1000 + 1 and out["due"] is True  # just past its 15 minutes
     assert out["later"] == f"Dax : {round(row['temp_c'])}°, pluie {str(row['rain_3h_mm']).replace('.', ',')} mm"
 
 
@@ -297,3 +297,22 @@ def test_a_sheet_opened_again_keeps_one_chain_of_asks() -> None:
       return { waiting: [...live.values()] };
     """, {"features": FEATURES, "weather": WEATHER, "rows": ROWS})
     assert out["waiting"] == [900_000]
+
+
+def test_a_reading_that_does_not_say_day_or_night_takes_the_sun_of_its_cell() -> None:
+    # vigie-web `dayAt`: `is_day` when the reading says it, else the Sun at the cell at that time. Biarritz on 2026-11-28:
+    # day at 15:50 UTC, night at 19:50 UTC.
+    out = run("""
+      const nowS = Math.floor(Date.now() / 1000), night = nowS + 4 * 3600, cell = { lat: 43.5, lon: -1.55 };
+      const row = (t, said) => ({ temp_c: 9, weather_code: 0, time_utc: t - 600, ...cell, ...(said === undefined ? {} : { is_day: said }) });
+      const kind = (t, said) => townReadNow(row(t, said), t).kind;
+      const hour = (t, said) => ({ time_utc: t - (t % 3600), temp_c: 9, weather_code: 0, ...(said === undefined ? {} : { is_day: said }) });
+      const full = (t, said) => townReadAt({ ...cell, current: { temp_c: 9, weather_code: 0 }, hourly: [hour(t, said)] }, { kind: 'now' }, t).kind;
+      keepTowns('k', [{ lat: 43.5, lon: -1.55, weather: null, now: { temp_c: 9 } }], Date.now(), true);
+      return { night: [kind(night), kind(night, false), kind(night, true)], day: [kind(nowS), kind(nowS, true)],
+        fullNight: [full(night), full(night, false)], kept: townsNowKept.get('k|43.50,-1.55')?.row };
+    """, {})
+    assert out["night"][0] == out["night"][1] != out["night"][2]  # unsaid at night: the night's sky
+    assert out["day"][0] == out["day"][1]
+    assert out["fullNight"][0] == out["fullNight"][1]
+    assert out["kept"]["lat"] == 43.5 and out["kept"]["lon"] == -1.55  # the row keeps its cell, for the Sun

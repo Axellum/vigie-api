@@ -1,0 +1,1 @@
+- Home Assistant card, the pills of the towns: a reading that does not say day or night takes the Sun of its cell, as on the website, and a forecast drawn at "now" gives way to the summary's row as soon as it is more than 15 minutes old.
