@@ -135,6 +135,8 @@ KIND_TOWN = "town"
 KIND_BEACH = "beach"
 KIND_SKI_AREA = "ski_area"
 KINDS = (KIND_TOWN, KIND_BEACH, KIND_SKI_AREA)
+# How the identifier of a beach and of a ski area begins in its catalogue (``app/data/beaches.json.gz``, ``app/data/ski-areas.json.gz``).
+PLACE_ID_PREFIXES = {KIND_BEACH: "beach-", KIND_SKI_AREA: "ski-"}
 # The columns of ``app/data/towns.json.gz``; a list written before ADR 0095 has the first seven only, and its rows are towns.
 LIST_FIELDS = TOWN_FIELDS + PLACE_FIELDS
 # A column is only ever added at the END (a client reads a row by the position of a name in ``fields``, and the old ones do not move).
@@ -198,11 +200,23 @@ def load_towns(path: Path = TOWNS_PATH) -> tuple[Town, ...]:
     fields = tuple(data["fields"])
     if fields not in (LIST_FIELDS, TOWN_FIELDS):
         raise ValueError(f"the list of towns has the fields {list(fields)}, not {list(LIST_FIELDS)}")
-    towns = tuple(Town(*row) for row in data["towns"])
-    for town in towns:
-        if town.kind not in KINDS or (town.place_id is None) != (town.kind == KIND_TOWN):
+    towns: list[Town] = []
+    for row in data["towns"]:
+        if not isinstance(row, list) or len(row) != len(fields):
+            raise ValueError(f"a row of the list of towns has {len(row) if isinstance(row, list) else 'no'} values for its {len(fields)} fields: {row!r:.80}")
+        town = Town(*row)
+        if not _kind_agrees(town):
             raise ValueError(f"the row {town.id} of the list of towns is of kind {town.kind!r} with place_id {town.place_id!r}")
-    return towns
+        towns.append(town)
+    return tuple(towns)
+
+
+def _kind_agrees(town: Town) -> bool:
+    """A town has no ``place_id``; a beach or a ski area has its catalogue's identifier, which is also its row's ``id``."""
+    if town.kind == KIND_TOWN:
+        return town.place_id is None
+    prefix = PLACE_ID_PREFIXES.get(town.kind)
+    return prefix is not None and isinstance(town.place_id, str) and town.place_id.startswith(prefix) and town.place_id == town.id
 
 
 def self_hosted_forecast_url(env: Optional[Mapping[str, str]] = None) -> Optional[str]:

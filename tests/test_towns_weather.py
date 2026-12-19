@@ -546,16 +546,45 @@ def test_a_list_written_before_the_kinds_is_read_as_towns(tmp_path: Path) -> Non
 
 
 @pytest.mark.parametrize(
-    "kind, place_id",
-    [("town", "beach-x"), ("beach", None), ("ski_area", None), ("harbour", "harbour-x")],
+    "row_id, kind, place_id",
+    [
+        ("x-1", "town", "beach-x"),
+        ("beach-x", "beach", None),
+        ("ski-x", "ski_area", None),
+        ("harbour-x", "harbour", "harbour-x"),
+        ("beach-x", "beach", 0),  # not an identifier
+        ("ski-x", "beach", "ski-x"),  # the identifier of a ski area for a beach
+        ("ski-x", "ski_area", ""),
+        ("beach-x", "beach", "beach-y"),  # not the row's own identifier
+    ],
 )
-def test_a_row_whose_kind_and_place_id_disagree_is_refused(tmp_path: Path, kind: str, place_id: Optional[str]) -> None:
+def test_a_row_whose_kind_and_place_id_disagree_is_refused(tmp_path: Path, row_id: str, kind: str, place_id: Any) -> None:
     import gzip
 
-    path = tmp_path / f"towns-{kind}-{place_id}.json.gz"
-    rows = [["x-1", "Somewhere", None, "FR", 45.0, 5.0, None, kind, place_id]]
+    path = tmp_path / "towns.json.gz"
+    rows = [["fr-75056", "Paris", None, "FR", 48.8566, 2.3522, 2_100_000, "town", None], [row_id, "Somewhere", None, "FR", 45.0, 5.0, None, kind, place_id]]
     path.write_bytes(gzip.compress(json.dumps({"fields": list(tw.LIST_FIELDS), "towns": rows}).encode()))
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="of kind"):
+        tw.load_towns(path)
+    rows[1] = ["beach-x", "Somewhere", None, "FR", 45.0, 5.0, None, "beach", "beach-x"]  # the same row, right: read
+    path.write_bytes(gzip.compress(json.dumps({"fields": list(tw.LIST_FIELDS), "towns": rows}).encode()))
+    assert [t.kind for t in tw.load_towns(path)] == ["town", "beach"]
+
+
+@pytest.mark.parametrize(
+    "fields, row",
+    [
+        (tw.LIST_FIELDS, ["fr-75056", "Paris", None, "FR", 48.8566, 2.3522, 2_100_000]),  # seven values under the nine columns
+        (tw.TOWN_FIELDS, ["beach-x", "Somewhere", None, "FR", 45.0, 5.0, None, "beach", "beach-x"]),  # nine under the seven
+    ],
+)
+def test_a_row_of_another_width_than_the_fields_of_the_list_is_refused(tmp_path: Path, fields: tuple[str, ...], row: list[Any]) -> None:
+    # A row is read by its position: one of another width would read a column under the wrong name, or be taken for a town.
+    import gzip
+
+    path = tmp_path / "towns.json.gz"
+    path.write_bytes(gzip.compress(json.dumps({"fields": list(fields), "towns": [row]}).encode()))
+    with pytest.raises(ValueError, match="values for its"):
         tw.load_towns(path)
 
 
