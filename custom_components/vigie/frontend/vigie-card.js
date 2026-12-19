@@ -5190,7 +5190,7 @@ function beachTideStrip(c, B, hours, w, h) {
       if (b > a) s += `<rect x="${r1(X(a))}" y="${top}" width="${r1(X(b) - X(a))}" height="${bot - top}" fill="${P.orange}" fill-opacity=".28"/>`;
     });
   }
-  const line = tides.filter((x) => x.time_utc <= t1 + 3600).map((x) => ({ x: X(x.time_utc), y: Y(x.tide_m) }));
+  const line = tides.filter((x) => x.time_utc <= t1).map((x) => ({ x: X(x.time_utc), y: Y(x.tide_m) }));
   s += `<path d="${smooth(line)}" fill="none" stroke="${P.pluie}" stroke-width="2.4"/>`;
   [0, 6, 12, 18, 24].forEach((k) => { s += `<text x="${r1(clamp(X(t0 + k * 3600), 18, w - 18))}" y="${h - 4}" text-anchor="middle" font-size="11" font-weight="700" fill="${P.t3}">${c.hourOnly(t0 + k * 3600)}</text>`; });
   const tn = tideAtTime(B, c.now);
@@ -5493,7 +5493,7 @@ function pagePlage(c) {
   if (!sand && num(tn)) tiles.unshift(beachTile(c, c.t('tide'), `${tn > 0 ? '+' : ''}${c.fmt(tn, 1)}&nbsp;m`, nx ? c.t(nx.kind === 'high' ? 'high_at' : 'low_at', { t: c.hm(nx.time_utc) }) : ''));
   const tilesHtml = tiles.length ? `<div class="bts">${tiles.join('')}</div>` : '';
   // what comes: the tide of the day, the hours of the weather, the days of the weather and the sea
-  const hoursOut = outlookFrom({ now: c.anchor ?? c.now }, B), tideStrip = beachTideStrip(c, B, hoursOut, W, wide ? 110 : 92);
+  const hoursOut = outlookFrom({ now: c.anchor ?? c.now }, B), tideStrip = beachTideStrip(c, B, hoursOut, c.W, wide ? 110 : 92); // the strip is outside the two columns: the whole width
   const tideBlk = tideStrip ? `<div class="bloc">${section(c.t('tide_24'), onBaineCoast(F.spot) ? c.t('pl_baines_key') : '')}${tideStrip}</div>` : '';
   const hrs = marineTable(c, c.hours || marineHours(c)), dys = plageDays({ ...c, now: c.anchor ?? c.now }, X, hoursOut, W);
   const tideInfo = beachTideWords(c, B, H0).join(' · ');

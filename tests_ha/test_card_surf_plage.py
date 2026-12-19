@@ -12,6 +12,7 @@ from __future__ import annotations
 import copy
 import datetime as dt
 import json
+import re
 import shutil
 import subprocess
 from typing import Any
@@ -243,3 +244,21 @@ def test_today_is_the_real_day_when_an_hour_of_tomorrow_is_chosen() -> None:
     days = text(out["lateSurf"]).split("Jour par jour")[1]
     assert days.strip().startswith("Sam") and "Auj." not in days
     assert "Auj." in text(out["surf"]).split("Jour par jour")[1]
+
+
+def tide_strip(page: str) -> tuple[float, float]:
+    """The width of the SVG of the tide of the day and the right-most x its curve reaches."""
+    svg = re.search(r'<svg viewBox="0 0 ([\d.]+) [\d.]+"[^>]*aria-label="Marée[^"]*">(.*?)</svg>', page, re.S)
+    assert svg, "no tide strip"
+    curve = re.search(r'<path d="([^"]+)" fill="none" stroke="[^"]+" stroke-width="2.4"', svg.group(2))
+    assert curve
+    numbers = [float(n) for n in re.findall(r"-?\d+(?:\.\d+)?", curve.group(1))]
+    return float(svg.group(1)), max(numbers[0::2])
+
+
+def test_the_tide_of_the_day_takes_the_whole_width_and_stays_inside_it() -> None:
+    for width in (300, 480, 720, 1144):
+        svg_w, reach = tide_strip(render(beach(), width=width)["main"])
+        assert reach <= svg_w + 0.05, (width, svg_w, reach)
+        # The card keeps 2 px and its margins (28 px at most): the strip is not a half column.
+        assert svg_w >= width - 60, (width, svg_w)
