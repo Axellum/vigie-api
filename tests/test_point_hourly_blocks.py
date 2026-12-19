@@ -284,9 +284,9 @@ async def test_the_overseas_hourly_part_is_asked_once_and_only_for_the_full_poin
 async def test_an_expired_overseas_hourly_part_that_cannot_be_read_again_is_left_out(recorded_clock: SimClock, tmp_path: Path) -> None:
     """The hourly part is kept 6 hours per cell. Asked again past that and failing, it used to be served from its expired entry without
     a word: the UV index, the rain probability, the past pressure and the 3-hourly hours of a series hours old, as if fresh (failure
-    injected at +21,601 s). They are now left out, as when it fails cold, the point served by the model as before; the part is asked again
-    at the next full point (a failure is not kept, so a cell costs a request a point while it fails, not one per 6 hours), and its values
-    come back once it answers."""
+    injected at +21,601 s). They are now left out, as when it fails cold, the point served by the model as before. The failure is kept
+    for the delay of the collector's circuit (ADR 0094: before, it was asked again at each full point), and the values come back at the
+    first full point after that delay once the part answers."""
     gateway, public = _gateway_overseas(), _open_meteo("fort_de_france")
     service = _overseas_service(tmp_path, gateway, public)
     point = await service.build_point_response(*FORT_DE_FRANCE, device_type=DeviceType.WEB, compact=False)
@@ -304,11 +304,13 @@ async def test_an_expired_overseas_hourly_part_that_cannot_be_read_again_is_left
         assert point.pressure_history is None and point.medium_hourly is None
         asked.append(len(public.with_param("past_hours")))
         gateway_asked.append(gateway.count)
-    assert asked[0] < asked[1] < asked[2]  # asked again at each full point
+    assert asked[0] < asked[1] == asked[2]  # asked once: the second full point, within the delay, does not ask it again (ADR 0094)
     assert gateway_asked[0] == gateway_asked[1]  # while the model's answer of the cell is read once (kept 15 minutes)
 
     public.fail_hourly = False
+    recorded_clock.advance(service.open_meteo.recovery_timeout_seconds)
     point = await service.build_point_response(*FORT_DE_FRANCE, device_type=DeviceType.WEB, compact=False)
+    assert len(public.with_param("past_hours")) == asked[2] + 1
     assert point.hourly is not None and _count(point.hourly, "uv_index") == f"{OVERSEAS_STEPS}/{OVERSEAS_STEPS}"
     assert point.pressure_history is not None and point.medium_hourly is not None
 
