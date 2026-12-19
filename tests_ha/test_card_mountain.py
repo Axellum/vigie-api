@@ -1,6 +1,7 @@
 """The Mountain page of the card (sketch "Montagne · sous-menu des stations" of 2026-11-27, without the tiles of SkiRadar nor the
 "open" pill): the stations of its configuration, a sentence, the tiles of the avalanches, the freezing level and the fresh snow,
-the bulletin with its aspects, 24 hours at the top and at the base, the days at the top.
+the bulletin with its aspects, 24 hours at the top and at the base, the days at the top. Since sketch B of 2026-12-19 these are in three
+tabs (Area, Avalanche, Altitude); the ribbon of 72 hours of the Area tab has its own file (``test_card_mountain_tabs.py``).
 
 The weather of a station is the recorded answer of Chamonix moved to the altitudes asked (``payloads.station_point``: the API's
 ``elevation`` was not recorded yet); the bulletins are real ones, recorded on 2026-11-27. The page is drawn by Node outside a
@@ -47,10 +48,13 @@ process.stdout.write(vm.runInContext(`(() => {
   const c = makeContext(i.lang, true, i.width, { point: i.home, warnings: null, tides: null, normals: null }, config);
   c.mountain = i.mountain;
   c.mountainError = i.error || null;
+  c.mtnTab = i.tab || null;
+  c.mtnTime = i.time ?? null;
   const page = pageMountain(c);
   return JSON.stringify({ page, pages: availablePages(c, PAGE_IDS), stations: stationsOf(config), asks: stationsOf(config).map(stationAsk),
     icons: nav(c, ['home', 'mountain'], 'mountain', true), names: nav(c, ['home', 'mountain'], 'mountain', 'names'),
-    narrow: c.mountainTilesNarrow ? c.mountainTilesNarrow() : null });
+    narrow: c.mountainTilesNarrow ? c.mountainTilesNarrow() : null,
+    view: c.mountainView ? c.mountainView.view(i.view ?? 0) : null, rows: c.mountainView ? c.mountainView.rows.length : 0 });
 })()`, context));
 """
 
@@ -66,12 +70,13 @@ def station(avalanches: str | None = "avalanches_chamonix_2026-11-27.json", **kw
     }
 
 
-def render(mountain: Any, *, lang: str = "fr", width: int = 480, stations: Any = None, index: int = 0, error: str | None = None) -> dict[str, Any]:
+def render(mountain: Any, *, lang: str = "fr", width: int = 480, stations: Any = None, index: int = 0, error: str | None = None,
+           tab: str | None = None, time: int | None = None, view: int | None = None) -> dict[str, Any]:
     config = {"stations": STATIONS if stations is None else stations}
     result = subprocess.run(
         ["node", "-e", RUNNER, str(CARD_FILE)],
         input=json.dumps({"lang": lang, "width": width, "now_ms": EVENING * 1000, "home": CHAMONIX, "mountain": mountain, "config": config,
-                          "station": index, "error": error}),
+                          "station": index, "error": error, "tab": tab, "time": time, "view": view}),
         capture_output=True, text=True, encoding="utf-8", check=False,
     )
     assert result.returncode == 0, result.stderr
@@ -98,42 +103,51 @@ def test_the_page_is_there_only_with_a_station_that_can_be_read() -> None:
 
 
 def test_the_page_of_a_station_as_the_sketch_draws_it() -> None:
+    """The head (the chips, the name, the altitudes, the sentence) and the three tabs, each with what the old single page had."""
     out = render(station())
     page, words = out["page"], text(out["page"])
-    # The stations as chips, the one shown first; its name, its altitudes and the sentence.
+    # The stations as chips, the one shown first; the three tabs, the Area one open; its name, its altitudes and the sentence.
     assert page.count('data-station="') == 2 and 'class="sch on" data-station="0"' in page
+    assert page.count("data-mtn-tab=") == 3 and 'data-mtn-tab="domain" aria-pressed="true"' in page
+    assert words.startswith("Chamonix Gourette Domaine Avalanche Altitude")
     assert "Chamonix 1 350 m – 2 400 m" in words
     assert "Neige en ce moment jusqu’au pied" in words  # it snows at 20:00 at the top (-5.6 °C) and at the base (0.9 °C)
-    # The tiles: the danger of the bulletin, the freezing level now and where it goes, the next fresh snow.
+    assert "Données : Météo-France" in words and "relayées par Vigie" in words
+    # Altitude: the tiles (the danger of the bulletin, the freezing level now and where it goes, the next fresh snow), 24 hours at the
+    # top and at the base, then the days at the top.
+    alt = render(station(), tab="altitude")["page"]
+    words = text(alt)
+    assert 'data-mtn-tab="altitude" aria-pressed="true"' in alt and "data-mtn-range" not in alt
     assert "3 Avalanches marqué" in words
     assert "Iso 0 1 500 m jusqu’à 2 210 m mercredi" in words  # 1 500 m now, 10 m higher each hour over the 72 hours
     assert "Neige fraîche 15 cm Aujourd’hui · chance 100 %" in words
-    # The bulletin: its two altitudes, the aspects of its problems (all eight), the problems, what comes next, the link.
-    assert "Bulletin d’avalanches Météo-France · Mont-Blanc" in words
-    assert "3 au-dessus de 2 700 m 2 en dessous de 2 700 m" in words
-    assert page.count('stroke="var(--vc-carte)" stroke-width="1.5"') == 8 and page.count('fill="#FFA24D" stroke="var(--vc-carte)"') == 8
-    assert "Neige soufflée toutes les pentes" in words and "Avalanches de glissement toutes les pentes" in words
-    assert "Ensuite : Indice de risque marqué" in words and "Le bulletin d’avalanche de Météo-France" in words
-    # 24 hours at the top and at the base, then the days at the top, and the credits.
     assert "24 h · en haut et en bas" in words and "en haut -6°" in words and "en bas 1°" in words
     assert "Neige ou pluie estimée d’après la température de l’heure." in words
     assert "7 jours · en haut" in words and words.count(" cm ") >= 4
-    assert "Données : Météo-France" in words and "relayées par Vigie" in words
+    # Avalanche: the bulletin, its two altitudes, the aspects of its problems (all eight) on the rose, the problems, what comes next, the link.
+    ava = render(station(), tab="avalanche")["page"]
+    words = text(ava)
+    assert "Bulletin d’avalanches Météo-France · Mont-Blanc" in words
+    assert "3 au-dessus de 2 700 m 2 en dessous de 2 700 m" in words
+    assert ava.count('stroke="var(--vc-carte)" stroke-width="1.5"') == 8 and ava.count('fill="#FFA24D" stroke="var(--vc-carte)"') == 8
+    assert "Neige soufflée toutes les pentes" in words and "Avalanches de glissement toutes les pentes" in words
+    assert "Ensuite : Indice de risque marqué" in words and "Le bulletin d’avalanche de Météo-France" in words
+    assert "24 h · en haut" not in words and "7 jours" not in words and "data-mtn-range" not in ava
 
 
 def test_a_bulletin_of_avalanche_report_in_english_with_its_aspects_and_trend() -> None:
-    out = render(station("avalanches_stubai_2026-11-27.json"), lang="en")
+    out = render(station("avalanches_stubai_2026-11-27.json"), lang="en", tab="avalanche")
     page, words = out["page"], text(out["page"])
     assert "Avalanche bulletin Avalanche.report" in words and "AT-07-14-03" not in words  # its area has a code, not a name
     assert "2 above 2,400 m 1 below 2,400 m" in words
     assert "Persistent weak layers aspects N, NE, E, W, NW, from 2,400 m to 2,900 m" in words
     assert "Wind slab aspects N, NE, E, W, NW, above 2,200 m" in words and "Trend: steady" in words
     assert page.count('fill="#FFD25C" stroke="var(--vc-carte)"') == 5  # N, NE, E, W, NW in the colour of level 2
-    assert "Freezing level 1,500 m up to 2,210 m Wednesday" in words
+    assert "Freezing level 1,500 m up to 2,210 m Wednesday" in text(render(station("avalanches_stubai_2026-11-27.json"), lang="en", tab="altitude")["page"])
 
 
 def test_one_level_at_every_altitude() -> None:
-    out = render(station("avalanches_gourette_2026-11-27.json"))
+    out = render(station("avalanches_gourette_2026-11-27.json"), tab="avalanche")
     words = text(out["page"])
     assert "Bulletin d’avalanches Météo-France · Aspe Ossau" in words and "2 à toutes les altitudes" in words
     # The problems in the card's words, their six aspects in French (SO, not SW) and on the rose.
@@ -162,9 +176,12 @@ def test_what_is_not_given_is_not_drawn() -> None:
     for part in ("top", "base"):
         for day in answer[part]["daily"]:
             day.pop("snowfall_cm")
-    words = text(render(answer)["page"])
+    words = text(render(answer, tab="altitude")["page"])
     assert "Iso 0" not in words and "Neige fraîche" not in words and "Avalanches" not in words and "Bulletin" not in words
     assert "24 h · en haut et en bas" in words and "max / min · vent" in words
+    # The Area tab: no summary without a bulletin nor snow, no freezing-level line, and the wind and the table of the hours.
+    area = render(answer)["page"]
+    assert "Iso 0" not in text(area) and 'class="mt mtav mtsum"' not in area and "data-mtn-range" in area and "Vent/raf." in text(area)
 
 
 def test_an_instance_older_than_the_altitude_is_said() -> None:
@@ -184,9 +201,9 @@ def test_the_bar_of_icons_when_the_names_do_not_fit() -> None:
 
 
 def test_a_narrow_card_puts_the_avalanches_on_the_whole_width() -> None:
-    page = render(station(), width=339)["page"]
+    page = render(station(), width=339, tab="altitude")["page"]
     assert 'class="mt mtav" style="grid-column:1 / -1"' in page and "grid-template-columns:repeat(2,minmax(0,1fr))" in page
-    assert 'grid-column' not in render(station(), width=480)["page"]
+    assert 'grid-column' not in render(station(), width=480, tab="altitude")["page"]
 
 
 def test_the_fresh_snow_is_the_one_of_the_seven_days_shown() -> None:
@@ -195,17 +212,17 @@ def test_the_fresh_snow_is_the_one_of_the_seven_days_shown() -> None:
     answer = station()
     for index, day in enumerate(answer["top"]["daily"]):
         day["snowfall_cm"] = 21.0 if index == 10 else 0.0
-    words = text(render(answer)["page"])
-    assert "Neige fraîche 0 cm Rien sur 7 jours" in words and "21" not in words.split("Neige fraîche")[1].split("Bulletin")[0]
+    words = text(render(answer, tab="altitude")["page"])
+    assert "Neige fraîche 0 cm Rien sur 7 jours" in words and "21" not in words.split("Neige fraîche")[1].split("24 h")[0]
     answer["top"]["daily"][3]["snowfall_cm"] = 0.5  # shown "1 cm" in its day's pill: the tile says the same day
-    words = text(render(answer)["page"])
-    assert "Neige fraîche 1 cm" in words and "chance" in words.split("Neige fraîche")[1].split("Bulletin")[0]
+    words = text(render(answer, tab="altitude")["page"])
+    assert "Neige fraîche 1 cm" in words and "chance" in words.split("Neige fraîche")[1].split("24 h")[0]
 
 
 def test_the_tiles_drawn_again_on_two_rows_when_a_word_is_cut() -> None:
     """The card measures the tiles once drawn ("considerable" cut in English at 480 px): it draws them again, the avalanches on
     the whole width and the two others under them."""
-    out = render(station(), lang="en", width=480)
+    out = render(station(), lang="en", width=480, tab="altitude")
     assert "data-narrow" not in out["page"]
     assert 'data-narrow="1"' in out["narrow"] and 'class="mt mtav" style="grid-column:1 / -1"' in out["narrow"]
     assert "grid-template-columns:repeat(2,minmax(0,1fr))" in out["narrow"] and "considerable" in out["narrow"]
@@ -218,27 +235,28 @@ def test_a_wide_bar_drops_its_icons_before_its_names() -> None:
 
 def test_the_snow_on_the_ground_from_the_top_down_with_the_station_on_its_row() -> None:
     """Sketch B of 2026-11-29: one bar per level of the model, the measured depth in blue at its altitude, the sources under it."""
-    page = text(render({**station(), "snow": recorded("snow_chamonix_2026-11-29.json")})["page"])
+    page = text(render({**station(), "snow": recorded("snow_chamonix_2026-11-29.json")}, tab="altitude")["page"])
     assert "Neige au sol · du pied au sommet" in page
     words = page[page.index("Neige au sol") :]  # the station's altitudes are also in its title
     assert words.index("2 400 m") < words.index("1 850 m") < words.index("1 800 m") < words.index("1 350 m")
     assert "1,25 m" in words and "mesuré : 1,45 m" in words and "25 cm" in words
     assert "massif Mont-Blanc" in words and "la hauteur est interpolée" in words and "LA FLEGERE" in words
-    assert page.index("Neige au sol") < page.index("Bulletin d’avalanches")
+    assert page.index("Neige au sol") < page.index("24 h · en haut et en bas") and "Bulletin d’avalanches" not in page
 
 
 def test_no_snow_block_without_an_answer_or_outside_the_massifs() -> None:
-    assert "Neige au sol" not in text(render(station())["page"])
-    outside = {"status": "outside_coverage", "levels": [], "station": None, "attribution": "x"}
-    assert "Neige au sol" not in text(render({**station(), "snow": outside})["page"])
+    for tab in ("domain", "altitude"):
+        assert "Neige au sol" not in text(render(station(), tab=tab)["page"])
+        outside = {"status": "outside_coverage", "levels": [], "station": None, "attribution": "x"}
+        assert "Neige au sol" not in text(render({**station(), "snow": outside}, tab=tab)["page"])
 
 
 def _snow_bars(depths: list[int]) -> tuple[list[float], str]:
     """The widths of the bars of the snow block for these depths (one level each, from the top down), and its words."""
     snow = recorded("snow_chamonix_2026-11-29.json")
     levels = [{"elevation_m": 2400 - 300 * i, "depth_cm": depth, "interpolated": False} for i, depth in enumerate(depths)]
-    html = render({**station(), "snow": {**snow, "levels": levels, "station": None}})["page"]
-    block = html[html.index("Neige au sol") : html.index("Bulletin d’avalanches")]
+    html = render({**station(), "snow": {**snow, "levels": levels, "station": None}}, tab="altitude")["page"]
+    block = html[html.index("Neige au sol") : html.index("Une barre pleine") + 200]
     return [float(width) for width in re.findall(r'<rect x="[\d.]+" y="[\d.-]+" width="([\d.]+)"', block)], text(block)
 
 
@@ -263,14 +281,16 @@ def test_a_station_without_altitudes_draws_those_of_its_ski_area_and_says_so() -
     words = text(out["page"])
     assert "Brévent/Flégère (Chamonix) 1 350 m – 2 400 m" in words
     assert "Altitudes des remontées du domaine Brévent/Flégère (Chamonix)" in words
-    assert "IGN, OpenStreetMap · relayées par Vigie" in words  # after the weather's (Copernicus is the model's, not the area's)
-    assert "Neige en ce moment jusqu’au pied" in words and "en haut -6°" in words  # the page as with the altitudes typed
+    assert "Données : Météo-France (AROME, ARPEGE, BRA), Open-Meteo, IGN, OpenStreetMap · relayées par Vigie" in words  # after the weather's
+    assert "Neige en ce moment jusqu’au pied" in words  # the page as with the altitudes typed
+    assert "en haut -6°" in text(render({**station(), "area": AREA, "top_m": 2400, "base_m": 1350}, stations=[{"latitude": 45.92, "longitude": 6.87}], tab="altitude")["page"])
     # Its own name kept; abroad the ground of the lifts is Copernicus'.
     out = render({**station(), "area": {**AREA, "country": "CH"}, "top_m": 2400, "base_m": 1350}, lang="en",
                  stations=[{"name": "Home slope", "latitude": 45.92, "longitude": 6.87}])
     words = text(out["page"])
     assert "Home slope 1,350 m – 2,400 m" in words and "Altitudes of the lifts of the Brévent/Flégère (Chamonix) area" in words
-    assert "OpenStreetMap · relayed by Vigie" in words and "IGN" not in words
+    # (Copernicus named for the ground of the lifts only: the air quality the credit of the weather carries is not drawn here)
+    assert "Data: Météo-France (AROME, ARPEGE, BRA), Open-Meteo, OpenStreetMap, Copernicus · relayed by Vigie" in words and "IGN" not in words
 
 
 def test_altitudes_typed_are_drawn_without_the_area() -> None:

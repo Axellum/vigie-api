@@ -233,6 +233,12 @@ const TEXT = {
     mtn_no_area: 'Aucun domaine skiable du même nom ni à cette position : choisissez-le, ou saisissez l\u2019altitude du haut, dans l\u2019éditeur de la carte.',
     mtn_area_gone: 'Le domaine skiable choisi n\u2019est plus à moins de 30&nbsp;km de cette position : choisissez-en un autre dans l\u2019éditeur de la carte.',
     mtn_heights_of: 'Altitudes des remontées du domaine {n}',
+    mtn_credit_snow: 'nivologie',
+    mtn_tab_domain: 'Domaine', mtn_tab_aval: 'Avalanche', mtn_tab_alt: 'Altitude',
+    mtn_ribbon_t: 'Frise 72&nbsp;h · iso 0&nbsp;°C et vent au sommet', mtn_ribbon_legend: 'iso 0&nbsp;°C · vent · rafales · précipitations',
+    mtn_ribbon_k: 'Iso 0 °C, vent et précipitations au sommet · 72 h', mtn_ribbon_iso: 'Iso 0 °C (m)', mtn_ribbon_wind: 'Vent, rafales (km/h) · précipitations',
+    mtn_line_top: 'Sommet {m}', mtn_line_base: 'Pied {m}', mtn_row_sky: 'Ciel {a}', mtn_row_wind: 'Vent/raf.',
+    mtn_sum_snow: 'Neige au sol&nbsp;: {p}', mtn_sum_snow_k: 'Neige au sol',
     loading: 'Chargement\u2026', not_found: 'Aucune entrée Vigie chargée dans Home Assistant.',
     weather_off: 'L\u2019option « Météo du lieu et carte du tableau de bord » de cette entrée est décochée.',
     error: 'Les données de Vigie ne répondent pas pour le moment.',
@@ -467,6 +473,12 @@ const TEXT = {
     mtn_no_area: 'No ski area of this name nor at this position: choose it, or type the altitude of the top, in the card\u2019s editor.',
     mtn_area_gone: 'The ski area chosen is no longer within 30&nbsp;km of this position: choose another in the card\u2019s editor.',
     mtn_heights_of: 'Altitudes of the lifts of the {n} area',
+    mtn_credit_snow: 'snowpack',
+    mtn_tab_domain: 'Area', mtn_tab_aval: 'Avalanche', mtn_tab_alt: 'Altitude',
+    mtn_ribbon_t: '72&nbsp;h · freezing level and top wind', mtn_ribbon_legend: 'freezing level · wind · gusts · precipitation',
+    mtn_ribbon_k: 'Freezing level, wind and precipitation at the top · 72 h', mtn_ribbon_iso: 'Freezing level (m)', mtn_ribbon_wind: 'Wind, gusts (km/h) · precipitation',
+    mtn_line_top: 'Top {m}', mtn_line_base: 'Base {m}', mtn_row_sky: 'Sky {a}', mtn_row_wind: 'Wind/gust',
+    mtn_sum_snow: 'Snow on the ground: {p}', mtn_sum_snow_k: 'Snow on the ground',
     loading: 'Loading\u2026', not_found: 'No Vigie entry is loaded in Home Assistant.',
     weather_off: 'The option \u201CWeather of the place and dashboard card\u201D of this entry is unticked.',
     error: 'The data of Vigie do not answer for now.',
@@ -4644,17 +4656,10 @@ function aspectsText(c, list) {
   return c.t('aspects', { l: set.map((a) => c.t('aspect_names')[ASPECTS.indexOf(a)]).join(', ') });
 }
 
-// The bulletin in force: its levels by altitude, the aspects of its problems on a rose, the problems and what comes next.
-function bulletinBlock(c, A, w) {
-  if (!A) return '';
-  const b = (Array.isArray(A.bulletins) ? A.bulletins : [])[0], issuer = AVALANCHE_ISSUER[b?.source || A.covered_by];
-  // The name of the area, never its code (Euregio gives its code as its name: "AT-07-14-03").
-  const area = typeof A.region_name === 'string' && A.region_name !== A.region_id && !/^[A-Z]{2}(-[0-9A-Z]+)+$/.test(A.region_name) ? A.region_name : null;
-  const head = section(c.t('aval_bulletin'), [issuer, area].filter(Boolean).map(esc).join(' · '));
-  if (A.status !== 'active' || !b) {
-    const words = A.status === 'outside_coverage' ? c.t('aval_outside') : A.status === 'confirmed_none' ? c.t('aval_none') : c.t('aval_unavailable');
-    return `<div class="bloc">${head}<div class="t2" style="font-size:13px">${words}</div></div>`;
-  }
+// The name of the area of a bulletin, never its code (Euregio gives its code as its name: "AT-07-14-03").
+const avalArea = (A) => (typeof A.region_name === 'string' && A.region_name !== A.region_id && !/^[A-Z]{2}(-[0-9A-Z]+)+$/.test(A.region_name) ? A.region_name : null);
+// What a bulletin says: its levels by altitude (three at most, the upper bands first), its problems (two at most) and the aspects they share.
+function avalParts(c, b) {
   const seen = new Set();
   const bands = (Array.isArray(b.danger_ratings) ? b.danger_ratings : []).filter((r) => r && num(r.level) && r.level >= 1 && r.level <= 5)
     .map((r) => ({ level: r.level, text: bandText(c, r.elevation, r.valid_time_period), up: r.elevation && r.elevation.lower_bound != null ? 0 : r.elevation && r.elevation.upper_bound != null ? 1 : 2 }))
@@ -4662,12 +4667,27 @@ function bulletinBlock(c, A, w) {
     .sort((a, b2) => a.up - b2.up || b2.level - a.level).slice(0, 3);
   const problems = (Array.isArray(b.avalanche_problems) ? b.avalanche_problems : []).filter((p) => p && typeof p.problem_type === 'string').slice(0, 2);
   const on = new Set(problems.flatMap((p) => (Array.isArray(p.aspects) ? p.aspects : []).map((a) => String(a).toUpperCase())));
+  return { bands, problems, on };
+}
+const problemName = (c, p) => TEXT[c.lang][`problem_${p.problem_type}`] || p.problem_type.replace(/_/g, ' ');
+
+// The bulletin in force: its levels by altitude, the aspects of its problems on a rose, the problems and what comes next.
+function bulletinBlock(c, A, w) {
+  if (!A) return '';
+  const b = (Array.isArray(A.bulletins) ? A.bulletins : [])[0], issuer = AVALANCHE_ISSUER[b?.source || A.covered_by];
+  const area = avalArea(A);
+  const head = section(c.t('aval_bulletin'), [issuer, area].filter(Boolean).map(esc).join(' · '));
+  if (A.status !== 'active' || !b) {
+    const words = A.status === 'outside_coverage' ? c.t('aval_outside') : A.status === 'confirmed_none' ? c.t('aval_none') : c.t('aval_unavailable');
+    return `<div class="bloc">${head}<div class="t2" style="font-size:13px">${words}</div></div>`;
+  }
+  const { bands, problems, on } = avalParts(c, b);
   const level = num(b.max_danger_level) ? b.max_danger_level : num(A.max_danger_level) ? A.max_danger_level : bands[0]?.level, col = level ? c.P[avalancheTone(level)] : c.P.t3;
   const rows = bands.map((x) => { const k = c.P[avalancheTone(x.level)]; return `<div class="bd" style="background:${alpha(k, 0.16)};border-color:${alpha(k, 0.5)}"><b style="color:${k}">${x.level}</b><span>${x.text}</span></div>`; }).join('');
   const size = w >= 360 ? 78 : 66, three = w >= 520;
   const texts = [];
   for (const p of problems) {
-    const name = TEXT[c.lang][`problem_${p.problem_type}`] || p.problem_type.replace(/_/g, ' ');
+    const name = problemName(c, p);
     const where = [Array.isArray(p.aspects) && p.aspects.length ? aspectsText(c, p.aspects.map((a) => String(a).toUpperCase())) : '', p.elevation && (p.elevation.lower_bound != null || p.elevation.upper_bound != null) ? bandText(c, p.elevation) : ''].filter(Boolean).join(', ');
     texts.push(`<div class="pb"><b>${esc(cap(name))}</b>${where ? `<span>${three ? cap(where) : where}</span>` : ''}</div>`);
   }
@@ -4799,7 +4819,185 @@ function snowBlock(c, N, w) {
 // Who gives the altitudes of a ski area: its lifts and their ground, the IGN's in France; elsewhere OpenStreetMap's lifts and the
 // ground of Copernicus; its outline is OpenStreetMap's everywhere.
 const areaCredit = (area) => (area ? (area.country === 'FR' ? ['IGN', 'OpenStreetMap'] : ['OpenStreetMap', 'Copernicus']) : []);
+// The line under every tab of the page (the licences of its sources ask for it: the Licence Ouverte of Meteo-France's models, of
+// its bulletins and of its snow) names the sources of what the page draws, as the Sea and Place pages do: the weather of the top
+// and of the base without the air quality their credit also carries (CAMS of Copernicus, read with the weather of a point: not
+// drawn here), the bulletin, the snow, then the ground of the area. What of Meteo-France the page draws is said beside its name,
+// as on the sketch of 2026-12-19: its models, its bulletin and its snow (the model and the measures of its network).
+const AIR_CREDIT = 'Air quality:'; // how the API starts the credit of the air (app/attribution.py, "cams")
+const weatherCredit = (text) => (typeof text === 'string' ? text.split(' | ').filter((part) => !part.startsWith(AIR_CREDIT)).join(' | ') : null);
+function mountainCredit(c, M, S) {
+  const weather = [weatherCredit(M.top?.weather_attribution), weatherCredit(M.base?.weather_attribution)].filter(Boolean).join(' | ');
+  const bulletin = typeof M.avalanches?.attribution === 'string' ? M.avalanches.attribution : '';
+  const snow = typeof M.snow?.attribution === 'string' ? M.snow.attribution : '';
+  const names = providers(weather, bulletin, snow);
+  const what = [/\bAROME\b/.test(weather) && 'AROME', /\bARPEGE\b/.test(weather) && 'ARPEGE', /Météo-France[^|]*\(BRA\b/.test(bulletin) && 'BRA',
+    /Météo-France[^|]*nivolog/.test(snow) && c.t('mtn_credit_snow')].filter(Boolean);
+  const named = names.map((n) => (n === 'Météo-France' && what.length ? `${n} (${what.join(', ')})` : n));
+  return [...named, ...areaCredit(S.area).filter((n) => !names.includes(n))];
+}
 
+// ---- the Area tab: the summary of the bulletin and of the snow, the ribbon of 72 hours under one cursor, and the table of the hours.
+// The same grammar as the Sea page (`marineRibbon`): a range laid over the ribbon moves the one cursor, whose hour is in a pill with
+// its two arrows, and the table is centred on that hour. Only what the answer gives is drawn: no webcam, no limit between rain and
+// snow, no slope angle (nothing serves them), and the precipitation of the hour is not the snow of the hour (no source gives it).
+const MOUNTAIN_HOURS = 72;
+const MOUNTAIN_TABS = [['domain', 'mtn_tab_domain'], ['avalanche', 'mtn_tab_aval'], ['altitude', 'mtn_tab_alt']];
+
+// The hours of the top, from the hour under way, each with the hour of the base at the same time (joined by UTC, never by position).
+function mountainRows(c, M) {
+  const byTs = new Map(hoursFrom(c, M.base).map((h) => [h.time_utc, h]));
+  const top = hoursFrom(c, M.top).slice(0, MOUNTAIN_HOURS);
+  // The ribbon places its hours by their time, the range and the table by their rank: they agree while the hours follow each
+  // other, so a gap between two (none served today: 72 hours one after the other, read on 2026-12-19) ends the ribbon there.
+  const gap = top.findIndex((h, k) => k > 0 && h.time_utc - top[k - 1].time_utc !== 3600);
+  return (gap > 0 ? top.slice(0, gap) : top).map((h) => ({ t: h.time_utc, top: h, base: byTs.get(h.time_utc) || null }));
+}
+const mountainTime = (c, row) => `${c.dayName(c.dayKey(row.t))} ${c.hourOnly(row.t)}`;
+
+// The level of the bulletin and its bands, its problems and its aspects on a rose, then the snow on the ground at the base, at the
+// nearest station that measures it and at the top.
+function mountainSummary(c, M, S) {
+  const P = c.P, A = M.avalanches, b = A?.status === 'active' ? (Array.isArray(A.bulletins) ? A.bulletins : [])[0] : null, snow = M.snow;
+  let sq = '', title = '', lines = [], rose = '', col = P.t3;
+  if (A && b) {
+    const { bands, problems, on } = avalParts(c, b), area = avalArea(A);
+    const level = num(b.max_danger_level) ? b.max_danger_level : num(A.max_danger_level) ? A.max_danger_level : bands[0]?.level;
+    col = level ? P[avalancheTone(level)] : P.t3;
+    const high = bands.reduce((a, x) => (!a || x.level > a.level ? x : a), null);
+    const word = level ? cap(c.t('aval_word')[level]) : '';
+    title = [area ? esc(area) : '', `${word}${high && high.level === level ? ` ${high.text}` : ''}`.trim()].filter(Boolean).join(' \u00b7 ');
+    sq = `<span class="sq" style="background:${col};color:${P.sur};border-color:${col}">${level ?? '\u2013'}</span>`;
+    const others = bands.filter((x) => x !== high).map((x) => `${x.level} ${x.text}`);
+    const names = problems.map((p) => problemName(c, p));
+    const sub = [others.join(', '), names.length ? cap(names.join(', ')) : ''].filter(Boolean).join(' \u00b7 ');
+    if (sub) lines.push(sub);
+    if (on.size) rose = aspectRose(c, on, col, c.W >= 360 ? 78 : 66);
+  } else if (A) {
+    sq = `<span class="sq" style="color:${P.sur};border-color:${P.filet}">\u2013</span>`;
+    title = c.t(A.status === 'outside_coverage' ? 'aval_outside' : A.status === 'confirmed_none' ? 'aval_none' : 'aval_unavailable');
+  }
+  const L = Array.isArray(snow?.levels) ? snow.levels.filter((l) => l && num(l.elevation_m) && num(l.depth_cm)).sort((x, y) => x.elevation_m - y.elevation_m) : [];
+  if (snow?.status === 'available' && L.length >= 2) {
+    const st = snow.station && num(snow.station.depth_cm) ? snow.station : null;
+    const parts = [`${snowDepth(c, L[0].depth_cm)} ${c.t('mtn_base')}`, st ? `<b style="color:${P.pluie}">${snowDepth(c, st.depth_cm)}</b> ${esc(st.name)}` : '', `${snowDepth(c, L[L.length - 1].depth_cm)} ${c.t('mtn_top')}`].filter(Boolean);
+    lines.push(c.t('mtn_sum_snow', { p: parts.join(' \u00b7 ') }));
+  }
+  if (!sq && !lines.length) return '';
+  return `<div class="mt mtav mtsum">${sq}<div class="mtt">${title ? `<b class="v" style="color:${col}">${title}</b>` : ''}${lines.map((l) => `<span class="d">${l}</span>`).join('')}</div>${rose}</div>`;
+}
+
+// The ribbon: at the top the freezing level of every hour (a line, with the top and the base of the area as dashed lines), under it the
+// wind and its gusts at the top with the precipitation of the hour in bars, the nights as bands, the cursor over all.
+function mountainRibbon(c, rows, index, S) {
+  const n = rows.length, P = c.P, w = c.W, wide = c.wide, fs = wide ? 12 : 11;
+  const a0 = rows[0].t - 1800, span = n * 3600, X = (t) => ((t - a0) / span) * w, bw = (3600 / span) * w;
+  const iso = rows.map((r) => r.top.freezing_level_m), winds = rows.map((r) => r.top.wind_kmh), gusts = rows.map((r) => r.top.wind_gust_kmh), mm = rows.map((r) => r.top.precipitation_mm);
+  const hasIso = iso.filter(num).length >= 6, hasWind = winds.some(num) || gusts.some(num), hasRain = mm.some((v) => num(v) && v >= 0.1);
+  const dayH = 15, isoH = hasIso ? (wide ? 110 : 96) : 0, windH = hasWind || hasRain ? (wide ? 92 : 84) : 0, axisH = 14;
+  const iTop = dayH, wTop = iTop + isoH, bottom = wTop + windH, H = bottom + axisH;
+  const halo = 'stroke="var(--vc-carte)" stroke-width="3" paint-order="stroke"';
+  // The words on the left start past the cursor at the first hour, where it stands when the page opens (its line crossed them).
+  const lx = X(rows[0].t) + 4;
+  // A word centred on x (or started or ended at the edge when it would go past it).
+  const word = (t, x, y, size, weight, fill, anchor = 'middle') => `<text x="${r1(x)}" y="${r1(y)}" text-anchor="${anchor}" font-size="${size}" font-weight="${weight}" fill="${fill}" ${halo}>${t}</text>`;
+  let s = '';
+  rows.forEach((r, i) => {
+    const d = c.local(r.t);
+    if (i === 0 || d.getUTCHours() === 0) {
+      const x = i === 0 ? 0 : X(r.t);
+      if (i) s += `<line x1="${r1(x)}" x2="${r1(x)}" y1="0" y2="${bottom}" stroke="${P.filet}"/>`;
+      s += `<text x="${r1(i === 0 ? lx : x + 3)}" y="${dayH - 4}" font-size="${fs}" font-weight="700" fill="${c.dayKey(r.t) === c.dayKey(c.now) ? P.accent : P.t2}">${c.dayName(c.dayKey(r.t))}</text>`;
+    }
+  });
+  rows.forEach((r) => { if (r.top.is_day === false) s += `<rect x="${r1(X(r.t - 1800))}" y="${iTop}" width="${r1(bw + 0.4)}" height="${bottom - iTop}" fill="${P.t3}" fill-opacity=".13"/>`; });
+  let isoY = null;
+  if (hasIso) {
+    const marks = [S.top_m, S.base_m].filter(num), vs = [...iso.filter(num), ...marks], lo = Math.min(...vs), hi = Math.max(...vs), top = iTop + 22, bot = wTop - 14;
+    const Y = (v) => bot - ((v - lo) / Math.max(hi - lo, 300)) * (bot - top);
+    s += `<text x="${r1(lx)}" y="${iTop + 12}" font-size="${fs - 1}" font-weight="700" fill="${P.t2}" ${halo}>${c.t('mtn_ribbon_iso')}</text>`;
+    [[S.top_m, 'mtn_line_top', 'end'], [S.base_m, 'mtn_line_base', 'start']].forEach(([m, key, anchor]) => {
+      if (!num(m)) return;
+      s += `<line x1="0" x2="${w}" y1="${r1(Y(m))}" y2="${r1(Y(m))}" stroke="${P.t3}" stroke-dasharray="4 4"/>` +
+        word(c.t(key, { m: metres(c, m) }), anchor === 'end' ? w - 3 : lx, Y(m) - 4, fs - 1, 600, P.t2, anchor);
+    });
+    // runs of hours in a row: a gap in the freezing level is a gap in the line
+    const runs = [];
+    rows.forEach((r, i) => {
+      if (!num(iso[i])) return;
+      const run = runs[runs.length - 1], p = { x: X(r.t), y: Y(iso[i]) };
+      if (run && r.t - run.t === 3600) { run.pts.push(p); run.t = r.t; } else runs.push({ pts: [p], t: r.t });
+    });
+    runs.filter((r) => r.pts.length > 1).forEach((r) => { s += `<path d="${smooth(r.pts)}" fill="none" stroke="${P.pluie}" stroke-width="2.6" stroke-linecap="round"/>`; });
+    s += `<line x1="0" x2="${w}" y1="${wTop}" y2="${wTop}" stroke="${P.filet}"/>`;
+    isoY = Y;
+  }
+  let windY = null;
+  if (windH) {
+    const top = wTop + 20, bot = bottom - 4, max = Math.max(1, ...winds.filter(num), ...gusts.filter(num));
+    windY = (v) => bot - (v / max) * (bot - top);
+    s += `<text x="${r1(lx)}" y="${wTop + 12}" font-size="${fs - 1}" font-weight="700" fill="${P.t2}" ${halo}>${c.t('mtn_ribbon_wind')}</text>`;
+    // the precipitation of the hour, a bar an hour wide, from the bottom (square root: a drizzle is seen, a downpour does not fill the panel)
+    const cap2 = 2.5, room = Math.min(30, bot - top);
+    rows.forEach((r, i) => {
+      if (!num(mm[i]) || mm[i] < 0.1) return;
+      const bh = Math.max(3, Math.sqrt(Math.min(mm[i], cap2) / cap2) * room);
+      s += `<rect x="${r1(X(r.t - 1800) + 0.5)}" y="${r1(bottom - 2 - bh)}" width="${r1(Math.max(bw - 1, 1))}" height="${r1(bh)}" rx="1.5" fill="${snowAt(r.top) ? P.icon.neige : P.pluie}" fill-opacity=".85"/>`;
+    });
+    [[gusts, P.orange, ' stroke-dasharray="3 3" stroke-width="1.6"'], [winds, P.vent, ' stroke-width="2.2"']].forEach(([values, colour, extra]) => {
+      let d = '', prev = null;
+      rows.forEach((r, i) => {
+        if (!num(values[i])) { prev = null; return; }
+        d += `${prev !== null && r.t - prev === 3600 ? 'L' : 'M'}${r1(X(r.t))} ${r1(windY(values[i]))}`;
+        prev = r.t;
+      });
+      if (d) s += `<path d="${d}" fill="none" stroke="${colour}"${extra} stroke-linejoin="round"/>`;
+    });
+  }
+  const every = (3600 * 6 / span) * w >= 44 ? 6 : 12;
+  rows.forEach((r) => { if (c.local(r.t).getUTCHours() % every === 0) s += word(c.hourOnly(r.t), clamp(X(r.t), 14, w - 14), H - 3, fs - 1, 700, P.t3); });
+  const nowX = c.now >= a0 && c.now <= a0 + span ? X(c.now) : null, cx = X(rows[index].t);
+  if (nowX !== null) s += `<line x1="${r1(nowX)}" x2="${r1(nowX)}" y1="${iTop - 2}" y2="${bottom}" stroke="${P.t2}" stroke-width="1.5" stroke-dasharray="2 3"/>`;
+  s += `<line x1="${r1(cx)}" x2="${r1(cx)}" y1="0" y2="${bottom}" stroke="${P.accent}" stroke-width="2.2"/>`;
+  if (isoY && num(iso[index])) s += `<circle cx="${r1(cx)}" cy="${r1(isoY(iso[index]))}" r="5" fill="${P.accent}" stroke="${P.sur}" stroke-width="2"/>`;
+  if (windY && num(winds[index])) s += `<circle cx="${r1(cx)}" cy="${r1(windY(winds[index]))}" r="4" fill="${P.vent}" stroke="${P.sur}" stroke-width="2"/>`;
+  return `<svg viewBox="0 0 ${r1(w)} ${H}" width="${r1(w)}" height="${H}" role="img" aria-label="${esc(c.t('mtn_ribbon_k'))}">${s}</svg>`;
+}
+// The ribbon with its pill (the chosen hour and its two arrows, one hour each) and the native range laid over it, as the Sea page's.
+function mountainRibbonView(c, rows, index, S) {
+  const n = rows.length, time = mountainTime(c, rows[index]), pill = c.wide ? 142 : 132, cx = ((rows[index].t - (rows[0].t - 1800)) / (n * 3600)) * c.W;
+  const arrow = (step, glyph, key, off) => `<button type="button" data-mtn-step="${step}" aria-label="${c.t(key)}"${off ? ' disabled' : ''}>${glyph}</button>`;
+  const left = clamp(cx - pill / 2, 0, Math.max(0, c.W - pill - NOW_BUTTON));
+  return `<div class="mc-cur" style="left:${r1(left)}px;width:${pill}px">${arrow(-1, '\u25C0', 'marine_prev', index === 0)}<output>${time}</output>${arrow(1, '\u25B6', 'marine_next', index === n - 1)}</div>${mountainRibbon(c, rows, index, S)}`;
+}
+function mountainRibbonBox(c, rows, index, S) {
+  const n = rows.length, inset = r1(50 / n), time = mountainTime(c, rows[index]);
+  return `<div class="mc-time"><button type="button" class="mc-now" data-mtn-hour="0">${c.t('mp_now')}</button>` +
+    `<div class="mc-rv">${mountainRibbonView(c, rows, index, S)}</div>` +
+    `<input class="mc-rin" type="range" min="0" max="${n - 1}" step="1" value="${index}" data-mtn-range aria-label="${c.t('marine_time')}" aria-valuetext="${time}" style="left:${inset}%;right:${inset}%;width:auto">` +
+    `</div>`;
+}
+
+// The table of the hours, centred on the chosen one: the sky at the top, the temperature at the top and at the base, the wind and its
+// gusts, the freezing level. 8 columns on a wide card, 5 on a phone, stopped at the ends of the 72 hours.
+function mountainTable(c, rows, index, S) {
+  const P = c.P, top = num(S.top_m) ? metres(c, S.top_m) : c.t('mtn_top'), base = num(S.base_m) ? metres(c, S.base_m) : c.t('mtn_base');
+  const val = (v) => (num(v) ? c.fmt(v) : null), temp = (v) => (num(v) ? `<b style="color:${tempColour(P, v)}">${c.fmt(v)}\u00b0</b>` : null);
+  const lines = [
+    [c.t('mtn_row_sky', { a: top }), '', (r) => (num(r.top.weather_code) ? icon(P, atNight(wmoKind(r.top.weather_code), r.top.is_day), 24) : null), 'mc-sky'],
+    [top, '\u00b0C', (r) => temp(r.top.temp_c), ''],
+    [base, '\u00b0C', (r) => (r.base ? temp(r.base.temp_c) : null), ''],
+    [c.t('mtn_row_wind'), c.t('kmh'), (r) => (num(r.top.wind_kmh) ? `<b style="color:${P.vent}">${val(r.top.wind_kmh)}</b>${num(r.top.wind_gust_kmh) ? `<i style="color:${P.orange}">/${val(r.top.wind_gust_kmh)}</i>` : ''}` : null), ''],
+    [c.t('iso0'), 'm', (r) => (num(r.top.freezing_level_m) ? String(Math.round(r.top.freezing_level_m)) : null), ''],
+  ].filter(([, , read]) => rows.some((r) => read(r) !== null));
+  if (!lines.length) return '';
+  const n = Math.min(rows.length, clamp(Math.floor((c.W - 100) / 52), 3, 8)), start = clamp(index - Math.floor(n / 2), 0, Math.max(0, rows.length - n));
+  const col = (r, i) => `<button type="button" data-mtn-hour="${i + start}" aria-pressed="${i + start === index}" aria-label="${mountainTime(c, r)}"><b>${c.hourOnly(r.t)}</b>${lines.map(([, , read, cls]) => `<span${cls ? ` class="${cls}"` : ''}>${read(r) ?? '\u2013'}</span>`).join('')}</button>`;
+  return `<div class="mc-hours mtn-hours" style="grid-template-columns:max-content repeat(${n},minmax(0,1fr))"><div><b>${c.t('marine_time')}</b>${lines.map(([k, u]) => `<span>${k}${u ? ` <small>${u}</small>` : ''}</span>`).join('')}</div>${rows.slice(start, start + n).map(col).join('')}</div>`;
+}
+
+// The Mountain page: the stations as chips and three tabs (Area, Avalanche, Altitude), as the Sea page has its own (sketch B of
+// 2026-12-19). The tab and the hour of the ribbon are kept while the page stays (`_mtnTab`, `_mtnTime`).
 function pageMountain(c) {
   const st = stationsOf(c.config);
   if (!st.length) return '';
@@ -4819,17 +5017,36 @@ function pageMountain(c) {
   // The station's own clock and place (its answer), for the hours, the days and the night.
   const mc = makeContext(c.lang, c.dark, c.width, { ...c.data, point: M.top || M.base }, c.config);
   const top = M.top || null, base = M.base || null;
-  const names = providers(top?.weather_attribution, base?.weather_attribution, M.avalanches?.attribution, M.snow?.attribution);
-  const credit = foot(c, [...names, ...areaCredit(S.area).filter((n) => !names.includes(n))]);
-  const left = (w) => [head(top ? mountainSentence(mc, top, base) : ''), mountainTiles(mc, M, S), snowBlock(mc, M.snow, w), bulletinBlock(mc, M.avalanches, w)].join('');
-  c.mountainTilesNarrow = () => mountainTiles(mc, M, S, true);  // drawn again by the card when a word of the tiles is cut
-  const right = (w) => (top ? mountainHours(mc, top, base, w) + mountainDays(mc, top, w) : '');
-  if (c.wide) {
-    const half = Math.floor((c.W - 28) / 2);
-    return `<div class="pile" style="gap:12px">${chips}<div class="duo" style="grid-template-columns:${half}px ${half}px;align-items:start;gap:28px">` +
-      `<div class="pile" style="gap:12px">${left(half)}</div><div class="pile" style="gap:12px">${right(half)}</div></div></div>${credit}`;
+  const credit = foot(c, mountainCredit(c, M, S));
+  const tab = MOUNTAIN_TABS.some(([id]) => id === c.mtnTab) ? c.mtnTab : 'domain';
+  const switcher = `<div class="mc-switch mtn-tabs">${MOUNTAIN_TABS.map(([id, key]) => `<button type="button" data-mtn-tab="${id}" aria-pressed="${id === tab}">${c.t(key)}</button>`).join('')}</div>`;
+  const headRow = `<div class="mc-head">${chips}${switcher}</div>`;
+  const sentence = head(top ? mountainSentence(mc, top, base) : '');
+  let body = '';
+  if (tab === 'avalanche') {
+    body = bulletinBlock(mc, M.avalanches, c.W) || `<div class="vide">${c.t('aval_unavailable')}</div>`;
+  } else if (tab === 'altitude') {
+    const left = (w) => [mountainTiles(mc, M, S), snowBlock(mc, M.snow, w)].join('');
+    c.mountainTilesNarrow = () => mountainTiles(mc, M, S, true);  // drawn again by the card when a word of the tiles is cut
+    const right = (w) => (top ? mountainHours(mc, top, base, w) + mountainDays(mc, top, w) : '');
+    if (c.wide) {
+      const half = Math.floor((c.W - 28) / 2);
+      body = `<div class="duo" style="grid-template-columns:${half}px ${half}px;align-items:start;gap:28px"><div class="pile" style="gap:12px">${left(half)}</div><div class="pile" style="gap:12px">${right(half)}</div></div>`;
+    } else body = `<div class="pile" style="gap:12px">${left(c.W)}${right(c.W)}</div>`;
+  } else {
+    const rows = top ? mountainRows(mc, M) : [];
+    const summary = mountainSummary(mc, M, S);
+    let ribbon = '';
+    if (rows.length >= 6) {
+      const index = Math.max(0, rows.findIndex((r) => r.t === c.mtnTime));
+      // What the events redraw without drawing the page again (a finger moving the range must keep the range in the page).
+      c.mountainView = { rows, view: (k) => ({ ribbon: mountainRibbonView(mc, rows, k, S), table: mountainTable(mc, rows, k, S), time: mountainTime(mc, rows[k]) }) };
+      ribbon = `<div class="bloc">${section(c.t('mtn_ribbon_t'), c.wide ? c.t('mtn_ribbon_legend') : '')}${mountainRibbonBox(mc, rows, index, S)}</div>` +
+        `<div class="mtn-body">${mountainTable(mc, rows, index, S)}</div>${rows.some((r) => num(r.top.precipitation_mm) && r.top.precipitation_mm >= 0.1) ? `<div class="note" style="margin-top:2px">${c.t('mtn_phase_note')}</div>` : ''}`;
+    }
+    body = `<div class="pile" style="gap:12px">${summary}${ribbon}${!summary && !ribbon ? `<div class="vide">${c.t('error')}</div>` : ''}</div>`;
   }
-  return `<div class="pile" style="gap:12px">${chips}${left(c.W)}${right(c.W)}</div>${credit}`;
+  return `<div class="pile mtn" style="gap:12px">${headRow}${sentence}${body}</div>${credit}`;
 }
 
 // ------------------------------------------------------------------------------------------------------------- Place page
@@ -6410,6 +6627,13 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .mc-hours button:hover{box-shadow:inset 0 0 0 1px var(--vc-accent)}
 .mc-hours button[aria-pressed=true]{color:var(--vc-sur);background:var(--vc-texte);font-weight:700}
 .mc-hours .mc-sky{display:grid;place-items:center}
+.mtn{container-type:inline-size}.mtn-tabs{margin-left:auto}
+.mtn .st b{min-width:0;overflow:hidden;text-overflow:ellipsis} /* a title cut rather than wider than a card narrower than 300 px */
+.mtsum{gap:12px}.mtsum .mtt{flex:1 1 auto;gap:2px}.mtsum .v{white-space:normal;overflow:visible;line-height:1.2}
+.mtsum .d{-webkit-line-clamp:3}.mtsum .sq{align-self:flex-start}
+.mtn-hours i{font-style:normal;font-weight:700}
+.mc-hours.mtn-hours button[aria-pressed=true]{color:var(--vc-texte);background:color-mix(in srgb,var(--vc-accent) 20%,transparent);box-shadow:inset 0 0 0 1.5px var(--vc-accent)}
+.mtn-hours b{font-weight:700}
 .mc-wind{gap:12px}.mc-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:7px}
 .mc-summary .bt .v{font-size:21px}
 .mc-profiles{display:flex;justify-content:center;gap:4px}
@@ -8738,7 +8962,7 @@ class VigieCard extends HTMLElement {
     this._tempStation = own >= 0 ? null : { name: t.name, latitude: t.lat, longitude: t.lon, ski_area: id };
     this._config = { ...this._config, _tempStation: this._tempStation };
     this._station = this._stationOpened = own >= 0 ? own : stationsOf(this._config).length - 1;
-    this._page = 'mountain';
+    this._page = 'mountain'; this._mtnTab = null; this._mtnTime = null;
     this._fetchMountain();
     this._render();
   }
@@ -9137,6 +9361,23 @@ class VigieCard extends HTMLElement {
     if (focus) el.querySelector('.mc-hours [aria-pressed=true]')?.focus({ preventScroll: true });
   }
 
+  // The hour of the ribbon of the Mountain page: the pill, the ribbon and the table are drawn again, the range stays in the page.
+  _selectMountainHour(index) {
+    const v = this._mtn, el = this.shadowRoot.querySelector('.mtn');
+    if (!v || !el) return;
+    index = clamp(Math.round(index), 0, v.rows.length - 1);
+    this._touched = Date.now();
+    this._mtnTime = index ? v.rows[index].t : null;
+    const { ribbon, table, time } = v.view(index), input = el.querySelector('[data-mtn-range]');
+    if (input) { input.value = index; input.setAttribute('aria-valuetext', time); }
+    const step = this.shadowRoot.activeElement?.closest?.('[data-mtn-step]')?.dataset.mtnStep; // the pill is drawn again: its arrow
+    el.querySelector('.mc-rv').innerHTML = ribbon;
+    if (step !== undefined) { const arrow = el.querySelector(`[data-mtn-step="${step}"]`); (arrow && !arrow.disabled ? arrow : input)?.focus({ preventScroll: true }); }
+    const focus = this.shadowRoot.activeElement?.closest?.('.mtn-hours button');
+    el.querySelector('.mtn-body').innerHTML = table;
+    if (focus) el.querySelector('.mtn-hours [aria-pressed=true]')?.focus({ preventScroll: true });
+  }
+
   _go(page) {
     const to = placeId(page);
     if (!this._visible?.includes(to)) return;
@@ -9170,6 +9411,7 @@ class VigieCard extends HTMLElement {
       const root = this.shadowRoot.querySelector('.root');
       root.addEventListener('input', (ev) => {
         if (ev.target.matches('[data-marine-range]')) this._selectMarineHour(Number(ev.target.value));
+        else if (ev.target.matches('[data-mtn-range]')) this._selectMountainHour(Number(ev.target.value));
       });
       root.addEventListener('click', (ev) => {
         const control = ev.target.closest('[data-marine-tab],[data-marine-hour],[data-marine-step],[data-marine-unit],[data-marine-profile]');
@@ -9186,6 +9428,20 @@ class VigieCard extends HTMLElement {
         this._render();
         root.querySelector('.page').scrollTop = scroll;
         this.shadowRoot.querySelector('.mc button[aria-pressed=true][data-marine-' + (d.marineTab ? 'tab' : d.marineUnit !== undefined ? 'unit' : 'profile') + ']')?.focus({ preventScroll: true });
+      });
+      root.addEventListener('click', (ev) => {
+        // The Mountain page: its tabs, and the hour of its ribbon (the arrows, the table, "now").
+        const mtn = ev.target.closest('[data-mtn-tab],[data-mtn-hour],[data-mtn-step]');
+        if (!mtn) return;
+        ev.stopPropagation();
+        const d = mtn.dataset;
+        this._touched = Date.now();
+        if (d.mtnHour !== undefined) { this._selectMountainHour(Number(d.mtnHour)); return; }
+        if (d.mtnStep !== undefined) { this._selectMountainHour(Number(root.querySelector('[data-mtn-range]')?.value || 0) + Number(d.mtnStep)); return; }
+        this._mtnTab = d.mtnTab;
+        this._render();
+        root.querySelector('.page').scrollTop = 0;
+        this.shadowRoot.querySelector('.mtn-tabs button[aria-pressed=true]')?.focus({ preventScroll: true });
       });
       root.addEventListener('click', (ev) => {
         // The menu of the places of the head closes at a touch anywhere else (which does what it does as well).
@@ -9277,7 +9533,7 @@ class VigieCard extends HTMLElement {
       root.addEventListener('pointerdown', (ev) => {
         this._touched = Date.now();
         const strip = ev.target.closest('.defil');
-        this._swipe = ev.target.closest('.carte-zone,[data-marine-range]') || strip ? null : { x: ev.clientX, y: ev.clientY };
+        this._swipe = ev.target.closest('.carte-zone,[data-marine-range],[data-mtn-range]') || strip ? null : { x: ev.clientX, y: ev.clientY };
         if (strip && ev.pointerType === 'mouse' && ev.button === 0) {
           this._drag = { key: strip.dataset.defil, x: ev.clientX, left: strip.scrollLeft, id: ev.pointerId };
           strip.setPointerCapture?.(ev.pointerId);
@@ -9320,7 +9576,7 @@ class VigieCard extends HTMLElement {
         if (next && next !== this._page) this._go(next);
       });
       root.addEventListener('keydown', (ev) => {
-        if (ev.target.closest?.('[data-marine-range]')) { ev.stopPropagation(); return; }
+        if (ev.target.closest?.('[data-marine-range],[data-mtn-range]')) { ev.stopPropagation(); return; }
         // A key typed in the name is the name's: not a change of page, nor a shortcut of Home Assistant.
         if (ev.target.closest?.('[data-name-input]')) {
           ev.stopPropagation();
@@ -9337,6 +9593,7 @@ class VigieCard extends HTMLElement {
     const lang = this._lang || 'en';
     this._dropTemps();
     if (this._page !== 'sea') { this._seaTime = null; this._seaProfile = null; this._seaTab = this._seaDefault; }
+    if (this._page !== 'mountain') { this._mtnTab = null; this._mtnTime = null; }  // the tab and the hour of the Mountain page last while it stays
     const S = this._stationNow();
     if (S && stationKey(this._config, S) !== this._mKey) { this._mKey = stationKey(this._config, S); this._mountain = lastAnswer(this._mKey); this._mError = null; }
     const Bn = this._beachNow();
@@ -9370,6 +9627,8 @@ class VigieCard extends HTMLElement {
     c.seaTab = this._seaTab || 'plage';
     c.seaTime = this._seaTime;
     c.seaProfile = this._seaProfile;
+    c.mtnTab = this._mtnTab || 'domain';
+    c.mtnTime = this._mtnTime ?? null;
     c.knots = this._knots !== false;
     c.keepError = this._keepError || null;
     c.mapAvailable = !['unknown_command', 'not_found'].includes(this._mapError);
@@ -9433,6 +9692,7 @@ class VigieCard extends HTMLElement {
     let body = '';
     try {
       body = PAGE_RENDER[this._page](c) || '';
+      this._mtn = this._page === 'mountain' ? c.mountainView || null : null;  // what the hour of the Mountain page redraws
       if (this._page === 'place') { this._placeViews = c.placeViews || []; if (!this._placeViews.includes(this._placeView)) this._placeView = this._placeViews[0] || null; }
     } catch (err) {
       console.error('Vigie card:', err);

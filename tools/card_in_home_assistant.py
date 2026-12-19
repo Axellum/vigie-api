@@ -49,9 +49,12 @@ WIDTHS = {"phone": (390, 1100), "wall": (1280, 900)}
 PAGES = ("home", "details", "place", "sea", "map", "mountain")
 # A station of the Mountain page, at a public place (the replay answers every station with the point recorded at Chamonix).
 STATION = {"name": "Chamonix", "latitude": 45.92, "longitude": 6.87, "base_m": 1350, "top_m": 2400}
-# What the Mountain page draws of a station when the instance gave its weather at both altitudes and its bulletin (its titles
-# are in capitals on the screen, and "24 h" holds a no-break space: compared without case, every space a space).
-MOUNTAIN_WORDS = ("iso 0", "avalanches", "24 h · en haut et en bas", "bulletin d’avalanches")
+# What each tab of the Mountain page draws of a station when the instance gave its weather at both altitudes and its bulletin
+# (sketch B, 2026-12-19: Area, Avalanche, Altitude; its titles are in capitals on the screen, and "24 h" holds a no-break space:
+# compared without case, every space a space), and the credit of its sources under every tab.
+MOUNTAIN_WORDS = {"domain": ("iso 0", "frise 72 h", "avalanches"), "avalanche": ("bulletin d’avalanches",),
+                  "altitude": ("24 h · en haut et en bas",)}
+MOUNTAIN_CREDIT = "données : météo-france ("
 # What the Sea page draws of the beach of the spot recorded (its forecast, its verdicts and its bathing site).
 SEA_WORDS = ("plage des corsaires", "vagues", "rafales", "surf", "vent", "maintenant", "infos plage et prévisions")
 # What is cut or crowded in a page of the card: a text ended by an ellipsis, or the texts of two neighbouring columns less
@@ -229,6 +232,49 @@ def edit_stations(page: Page, out: Path) -> list[str]:
     return []
 
 
+def mountain_gestures(page: Page, card: Any) -> list[str]:
+    """The range of the ribbon of the Mountain page, dragged to the right with the mouse, then moved by the arrows of the keyboard,
+    and the arrow of its pill pressed by Enter: its hour moves, the card stays on its Mountain page and the focus where it was (a
+    drag and the arrows left the page for the Map page, an arrow of the pill lost the focus: review of 2026-12-19)."""
+    problems: list[str] = []
+
+    def shown() -> str | None:
+        return card.locator('.nav button[aria-selected="true"]').get_attribute("data-go")
+
+    def focus() -> str | None:
+        return card.evaluate(
+            "(c) => { const e = c.shadowRoot.activeElement; return !e ? null : e.dataset.mtnStep ?? (e.matches('[data-mtn-range]') ? 'range' : e.tagName); }")
+
+    rng = card.locator(".page [data-mtn-range]")
+    rng.scroll_into_view_if_needed()
+    box = rng.bounding_box()
+    if not box:
+        return ["the range of the ribbon is not drawn"]
+    y = box["y"] + box["height"] / 2
+    page.mouse.move(box["x"] + 5, y)
+    page.mouse.down()
+    page.mouse.move(box["x"] + min(170, box["width"] - 5), y, steps=12)
+    page.mouse.up()
+    page.wait_for_timeout(300)
+    if shown() != "mountain" or not int(rng.input_value() or 0):
+        return [f"dragged to the right, the range of the ribbon left the page for {shown()!r} or stayed at its first hour"]
+    before = int(rng.input_value())
+    rng.focus()
+    page.keyboard.press("ArrowRight")
+    page.keyboard.press("ArrowRight")
+    page.keyboard.press("ArrowLeft")
+    page.wait_for_timeout(300)
+    if shown() != "mountain" or int(rng.input_value() or 0) != before + 1 or focus() != "range":
+        problems.append(f"moved by the arrows of the keyboard, the range is at {rng.input_value()} (not {before + 1}) on {shown()!r}, the focus on {focus()!r}")
+    card.locator('.page [data-mtn-step="1"]').focus()
+    page.keyboard.press("Enter")
+    page.keyboard.press("Enter")
+    page.wait_for_timeout(300)
+    if shown() != "mountain" or int(rng.input_value() or 0) != before + 3 or focus() != "1":
+        problems.append(f"the arrow of the pill pressed twice: the range at {rng.input_value()} (not {before + 3}), the focus on {focus()!r}")
+    return problems
+
+
 def drag_strips(page: Page, card: Any) -> list[str]:
     """Drag each strip of the home page (the hours, the days) from right to left with the mouse, as on a desktop: a strip that
     holds more than it shows scrolls, and the card stays on its home page (a swipe changes the page everywhere else on it). The
@@ -369,8 +415,19 @@ def main(argv: list[str] | None = None) -> int:
                     text = card.locator(".page").inner_text()
                     if not text.strip() or "ne répondent pas" in text:
                         problems.append(f"{name}/{page_id}: empty or in error: {text[:120]!r}")
-                    if page_id == "mountain" and (absent := [w for w in MOUNTAIN_WORDS if w not in re.sub(r"\s", " ", text.lower())]):
-                        problems.append(f"{name}/{theme}/mountain: no {absent} in {text[:160]!r}")
+                    if page_id == "mountain":  # each tab, its own words and the credit, then the first tab again
+                        for tab, words in MOUNTAIN_WORDS.items():
+                            card.locator(f'.page [data-mtn-tab="{tab}"]').click()
+                            card.locator(f'.page [data-mtn-tab="{tab}"][aria-pressed="true"]').wait_for()
+                            seen = re.sub(r"\s", " ", card.locator(".page").inner_text().lower())
+                            if absent := [w for w in (*words, MOUNTAIN_CREDIT) if w not in seen]:
+                                problems.append(f"{name}/{theme}/mountain/{tab}: no {absent} in {seen[:160]!r}")
+                            if tab != "domain":
+                                card.screenshot(path=str(args.out / f"{name}_{theme}_mountain_{tab}.png"))
+                            else:
+                                problems += [f"{name}/{theme}/mountain: {p}" for p in mountain_gestures(page, card)]
+                        card.locator('.page [data-mtn-tab="domain"]').click()
+                        card.locator('.page [data-mtn-tab="domain"][aria-pressed="true"]').wait_for()
                     if page_id == "sea":  # the beach is asked when the page is drawn: its answer replaces the page of before
                         try:
                             card.locator(".page .mc-hours").wait_for(timeout=30_000)

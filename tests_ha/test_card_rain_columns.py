@@ -210,7 +210,7 @@ def test_a_swipe_on_a_strip_scrolls_it_and_never_changes_the_page() -> None:
     """The page changes with a swipe of 50 px across the card; one that starts on a strip is the strip's (a finger scrolls it
     by itself, the mouse drags it). Checked in a browser by the `card` job (tools/card_in_home_assistant.py)."""
     source = CARD_FILE.read_text(encoding="utf-8")
-    assert "this._swipe = ev.target.closest('.carte-zone,[data-marine-range]') || strip ? null" in source
+    assert "this._swipe = ev.target.closest('.carte-zone,[data-marine-range],[data-mtn-range]') || strip ? null" in source
     assert re.search(r"\n\.defil\{overflow-x:auto;overflow-y:hidden;scrollbar-width:none", source)
     assert "if (start && (this._page !== start || scrolled)) { this._page = start; if (start === 'place') this._placeView = this._startTab(); this._defil = {}; this._render(); }" in source
 
