@@ -120,6 +120,17 @@ def _number(value: Any) -> bool:
     return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
 
 
+def join_credits(*credits: str | None) -> str | None:
+    """Several credits as one, each of their parts (" | " between two) once, in the order first given; None without any
+    (vigie-web ``joinCredits``)."""
+    parts: dict[str, None] = {}
+    for credit in credits:
+        for part in (credit or "").split(" | "):
+            if part.strip():
+                parts[part.strip()] = None
+    return " | ".join(parts) or None
+
+
 def summary_rows(body: Any) -> dict[tuple[float, float], dict[str, Any]] | None:
     """The rows of an answer of ``GET /v1/towns/weather`` by cell of the weather grid, as the card draws them at the moment "now"
     (vigie-web ``townsNowFromApi``); ``None`` for an answer that cannot be used: not ``ok``, ``stale``, without ``rain_3h_mm`` (an API
@@ -283,9 +294,13 @@ class TownsReader:
                 if town["weather"] is not None:
                     town["age_s"] = max(0, round(now - read_at))
                 towns.append(town)
+        # The credit of what is drawn: the summary's for its rows, the one of /v1/points (PIAF's nowcast, say) for a forecast read in full.
+        credits = [self.summary_attribution] if rows else []
+        if not rows or not self.summary_attribution or any(t["weather"] is not None for t in towns):
+            credits.append(self.attribution)
         return {
             "towns": towns,
-            "attribution": self.summary_attribution if rows and self.summary_attribution else self.attribution,
+            "attribution": join_credits(*credits),
             "retry_s": max(1, round(retry)),
             "paused": soonest <= 0 and len(self._sent) >= PER_HOUR,
         }

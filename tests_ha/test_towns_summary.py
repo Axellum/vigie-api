@@ -28,6 +28,7 @@ from custom_components.vigie.towns import (
     SUMMARY_MAX_AGE_S,
     SUMMARY_RETRY_S,
     TownsReader,
+    join_credits,
     summary_rows,
 )
 
@@ -156,8 +157,12 @@ async def test_now_draws_the_cells_of_the_summary_and_reads_only_the_others(read
     assert [(t["lat"], t["lon"]) for t in answer["towns"]] == CELLS
     assert by_cell[BIARRITZ]["now"]["temp_c"] == 15.5 and by_cell[BIARRITZ]["weather"] is None
     assert by_cell[(43.5, -1.45)]["now"] is None and by_cell[(43.5, -1.45)]["weather"]["current"]["temp_c"]
-    assert answer["attribution"] == SUMMARY["attribution"]
+    # the credit of both: the rows are the summary's, Bayonne's forecast (its nowcast, PIAF's) comes from /v1/points
+    assert answer["attribution"] == join_credits(SUMMARY["attribution"], POINTS["attribution"])
+    assert "PIAF" in POINTS["attribution"] and "PIAF" in answer["attribution"]
     assert answer["retry_s"] == SUMMARY_FRESH_S  # the summary's own time, sooner than the 15 minutes of the cell read
+    only_rows = await towns.read(IN_SUMMARY, summary=True)
+    assert only_rows["attribution"] == SUMMARY["attribution"]  # nothing read in full drawn: the summary's alone
     # without `now` (another moment), as before: the cells read through /v1/points at its pace, the summary not asked
     clock.now += GAP_S
     again = await towns.read(CELLS)
@@ -352,3 +357,8 @@ async def test_the_tag_goes_back_to_the_instance_and_its_304_is_read(hass: HomeA
     aioclient_mock.clear_requests()
     aioclient_mock.get(f"{URL}/v1/towns/weather", status=304)
     assert await client.towns_weather(TAG) == (None, TAG)  # a 304 without a tag keeps the one sent
+
+
+def test_credits_are_joined_part_by_part_each_once() -> None:
+    assert join_credits("A | B", None, "B | C", "") == "A | B | C"
+    assert join_credits(None, "") is None
