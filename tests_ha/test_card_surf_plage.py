@@ -262,3 +262,38 @@ def test_the_tide_of_the_day_takes_the_whole_width_and_stays_inside_it() -> None
         assert reach <= svg_w + 0.05, (width, svg_w, reach)
         # The card keeps 2 px and its margins (28 px at most): the strip is not a half column.
         assert svg_w >= width - 60, (width, svg_w)
+
+
+EDITOR = r"""
+const fs = require('fs'), vm = require('vm');
+const context = { console, HTMLElement: class {}, customElements: { get: () => undefined, define: () => {} },
+  CustomEvent: class { constructor(type, init) { this.type = type; this.detail = init.detail; } } };
+context.window = context;
+vm.createContext(context);
+vm.runInContext(fs.readFileSync(process.argv[1], 'utf8'), context, { filename: 'vigie-card.js' });
+process.stdout.write(vm.runInContext(`(() => {
+  const emitted = [];
+  const editor = new VigieCardEditor();
+  editor.dispatchEvent = (e) => emitted.push(e.detail.config);
+  const shown = [];
+  for (const start of ['surf', 'plage', 'sea', 'home']) {
+    editor.setConfig({ name: 'Old', start_page: start, pages: ['home', 'sea', 'map'] });
+    shown.push(editor._config.start_page);
+    editor._fromForm({ name: 'New' });
+  }
+  editor.setConfig({ name: 'Old', start_page: 'surf' });
+  editor._fromForm({ start_page: 'home' });
+  const changed = emitted[emitted.length - 1].start_page;
+  editor._fromForm({ name: 'Again' });
+  return JSON.stringify({ starts: emitted.slice(0, 4).map((c) => c.start_page), shown, changed, after: emitted[emitted.length - 1].start_page });
+})()`, context));
+"""
+
+
+def test_renaming_the_card_in_the_editor_keeps_the_opening_tab_it_was_saved_with() -> None:
+    result = subprocess.run(["node", "-e", EDITOR, str(CARD_FILE)], capture_output=True, text=True, encoding="utf-8", check=False)
+    assert result.returncode == 0, result.stderr
+    out = json.loads(result.stdout)
+    assert out["starts"] == ["surf", "plage", "sea", "home"]
+    assert out["shown"] == ["sea", "sea", "sea", "home"]  # the form still offers the grouped page
+    assert out["changed"] == "home" and out["after"] == "home"  # a page chosen in the form is not undone

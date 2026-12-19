@@ -8744,7 +8744,8 @@ async function loadHaForm() {
 }
 
 class VigieCardEditor extends HTMLElement {
-  setConfig(config) { this._config = marineConfig(config); this._render(); }
+  // The form shows the grouped page (`sea`), but the opening tab the card was saved with (`surf`, `plage`) is kept as it was.
+  setConfig(config) { this._savedStart = config?.start_page; this._config = marineConfig(config); this._render(); }
   set hass(hass) {
     this._hass = hass;
     this._lang = String(hass?.locale?.language || hass?.language || 'en').toLowerCase().startsWith('fr') ? 'fr' : 'en';
@@ -8803,9 +8804,11 @@ class VigieCardEditor extends HTMLElement {
   _t(key) { return EDITOR_TEXT[this._lang || 'en'][key] ?? key; }
   _changed(config) {
     const clean = Object.fromEntries(Object.entries(config).filter(([k, v]) => !k.startsWith('_') && v !== undefined && v !== '' && v !== null && !(Array.isArray(v) && !v.length)));
-    const before = this._config?.entry_id;
+    const before = this._config?.entry_id, kept = this._savedStart;
+    const out = kept && marineConfig({ start_page: kept }).start_page === clean.start_page && clean.start_page === this._config?.start_page ? { ...clean, start_page: kept } : clean;
+    if (out === clean) this._savedStart = clean.start_page; // the opening page was changed in the form
     this._config = clean;
-    this.dispatchEvent(new CustomEvent('config-changed', { detail: { config: clean }, bubbles: true, composed: true }));
+    this.dispatchEvent(new CustomEvent('config-changed', { detail: { config: out }, bubbles: true, composed: true }));
     if (clean.entry_id !== before) this._loadSpots().then(() => this._render()); else this._render();
   }
   _render() {
