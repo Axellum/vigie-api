@@ -4061,7 +4061,7 @@ function beachParts(c, B, H0, w, bodyH = 0) {
   const rows = parts.map((p) => {
     const none = p.m < PART_MIN_M;
     const right = none ? '' : [num(p.s) && `${c.fmt(p.s)}&nbsp;s`, p.wind ? num(p.deg) && c.t('wind_from', { d: from(p.deg) }) : from(p.deg)].filter(Boolean).join(' · ');
-    return `<div class="bpr"${bodyH ? ` style="height:${r1(bodyH / 3)}px;padding:0"` : ''}><i class="bpd" style="background:${none ? P.filet : p.col}"></i><span class="bpn"><b>${c.t(p.k)}</b><small>${none ? c.t('part_none') : p.d}</small></span>` +
+    return `<div class="bpr${bodyH ? '' : ' free'}"${bodyH ? ` style="height:${r1(bodyH / 3)}px;padding:0"` : ''}><i class="bpd" style="background:${none ? P.filet : p.col}"></i><span class="bpn"><b>${c.t(p.k)}</b><small>${none ? c.t('part_none') : p.d}</small></span>` +
       `<span class="bpv"><b${none ? ` style="color:${P.t3}"` : ''}>${none ? '\u2013' : `${c.fmt(p.m, 1)}&nbsp;m`}</b>${right ? `<small>${right}</small>` : ''}</span></div>`;
   }).join('');
   const hs = H0?.waves?.height_m, hmax = num(hs) && hs >= PART_MIN_M ? `${c.fmt(hs * HMAX_FACTOR, 1)}&nbsp;m` : null;
@@ -5141,7 +5141,12 @@ function beachCut(c, w, h, o) {
       const bx = X(xb), end = bx > w * 0.62, tx = end ? bx - 8 : bx + 8, zb = Z(xb);
       s += `<line x1="${r1(bx)}" x2="${r1(bx)}" y1="${r1(h * 0.1)}" y2="${zb === null ? h : yy(zb)}" stroke="${P.orange}" stroke-width="2" stroke-dasharray="5 5"/>`;
       s += `<text x="${r1(tx)}" y="${r1(h * 0.1 + fs + 2)}" text-anchor="${end ? 'end' : 'start'}" font-size="${fs + 1}" font-weight="700" fill="${P.texte}">${c.t('sf_breaks_at', { m: xb })}</text>`;
-    } else s += `<text x="${r1(w / 2)}" y="${r1(h * 0.14)}" text-anchor="middle" font-size="${fs}" font-weight="700" fill="${P.texte}">${c.t('sf_breaks_none')}</text>`;
+    } else {
+      // A sentence longer than the section is written on two lines, cut at a space.
+      const words = c.t('sf_breaks_none').split(' '), room = Math.max(10, Math.floor((w - 16) / (fs * 0.56))), lines = [''];
+      words.forEach((x) => { const last = lines.length - 1; if (lines[last] && (lines[last] + ' ' + x).length > room) lines.push(x); else lines[last] = lines[last] ? lines[last] + ' ' + x : x; });
+      lines.forEach((l, i) => { s += `<text x="${r1(w / 2)}" y="${r1(h * 0.14 + i * (fs + 3))}" text-anchor="middle" font-size="${fs}" font-weight="700" fill="${P.texte}">${l}</text>`; });
+    }
   } else {
     const lv = (m, t, above) => `<line x1="0" x2="${w}" y1="${yy(m)}" y2="${yy(m)}" stroke="${P.t3}" stroke-opacity=".6" stroke-dasharray="6 6"/><text x="${w - 10}" y="${r1(Y(m) + (above ? -6 : fs + 3))}" text-anchor="end" font-size="${fs}" fill="${P.texte}" font-weight="600" stroke="var(--vc-carte)" stroke-width="3" paint-order="stroke">${t}</text>`;
     if (num(o.high)) s += lv(o.high, c.t('pl_high_level', { v: c.fmt(o.high, 1) }), true);
@@ -5845,7 +5850,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .sfd{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 12px;margin:0;font-size:14px}.sfd dt{color:var(--vc-t2)}.sfd dd{margin:0;font-weight:700;text-align:right}
 .sfjs,.plhs,.plds{display:grid;gap:6px}
 .sfj{display:flex;flex-direction:column;gap:2px;border:1.5px solid var(--vc-filet);border-radius:12px;padding:6px 8px;min-width:0;font-size:12.5px}
-.sfj b{font-size:14px}.sfj span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sfj b{font-size:14px}.sfj span{overflow-wrap:anywhere}
 .mc{container-type:inline-size}
 .mc-head,.mc-row,.mc-time{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .mc-head{margin-bottom:8px}.mc-head .schs{gap:5px}
@@ -5909,6 +5914,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .bpn b{font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bpv b{font-size:14px;font-weight:700;white-space:nowrap}
 .bpn small,.bpv small{font-size:11px;color:var(--vc-t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bpr.free b,.bpr.free small{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
 .btab{display:grid;gap:3px;align-items:center}
 .btab .h{font-size:10px;font-weight:700;color:var(--vc-t3);text-align:center;white-space:nowrap}
 .btab .l{font-size:11px;font-weight:700;color:var(--vc-t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
