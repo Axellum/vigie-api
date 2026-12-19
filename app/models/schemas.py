@@ -815,7 +815,9 @@ class FloodRiskStatus(BaseModel):
 
     river_discharge_m3s: float = Field(..., ge=0.0, description="Current river discharge (m3/s)")
     river_discharge_mean_m3s: Optional[float] = Field(
-        default=None, ge=0.0, description="Mean of the forecast ensemble discharge over the period (m3/s)"
+        default=None,
+        ge=0.0,
+        description="Mean of the forecast ensemble discharge over the period (m3/s); null when a day of the period has no mean",
     )
     river_discharge_max_m3s: float = Field(
         ..., ge=0.0, description="Highest forecast discharge of the ensemble members over the period (m3/s)"
@@ -825,7 +827,7 @@ class FloodRiskStatus(BaseModel):
         ge=0.0,
         description=(
             "Highest member discharge over the mean of the ensemble mean: how far the forecast scenarios spread, "
-            "not a flood measure"
+            "not a flood measure; null when the mean is"
         ),
     )
     flood_alert_level: Optional[SeverityLevel] = Field(

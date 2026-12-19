@@ -239,8 +239,15 @@ def _parse_zone(raw: Any) -> Optional[DroughtZone]:
     water_type = raw.get("type")
     if zone_id is None or not name or not isinstance(water_type, str) or water_type not in _VALID_WATER_TYPES:
         return None
+    raw_usages = raw.get("usages")
+    if raw_usages is None:
+        raw_usages = []
+    if not isinstance(raw_usages, list):
+        # A malformed answer, not a zone with no usage: a ValueError, which the request with the commune turns into "keep the first
+        # answer" (a TypeError from iterating it was not caught, and dropped that answer).
+        raise ValueError("VigiEau /api/zones/v2 'usages' of a zone is not a list")
     usages: list[DroughtUsageRestriction] = []
-    for item in raw.get("usages") or []:
+    for item in raw_usages:
         parsed = _parse_usage(item)
         if parsed is not None:
             usages.append(parsed)
