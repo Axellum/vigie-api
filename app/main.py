@@ -1195,6 +1195,13 @@ CELL_DESCRIPTION = (
     "Width in degrees of the grid cell `lat`, `lon` is the node of, for a client that sends the node of its cell instead of its "
     "position (the site sends the node of the 0.05° weather grid and keeps the visitor's position in the browser). See ADR 0092."
 )
+FORECAST_GRID_DESCRIPTION = (
+    "Explicit forecast grid step in degrees (`0.01` or `0.05`) for a client that sends a grid node instead of a raw position "
+    "(ADR 0092, ADR 0098). `0.01` (about 1 km, for watched places) is accepted in metropolitan France and Corsica only, where "
+    "the vigie-meteo gateway serves Météo-France's AROME France HD (~1.5 km) without Météo-France portal quota; `0.05` (about "
+    "5 km) is accepted everywhere. `lat` and `lon` must already lie on a node of that grid (422 otherwise). Without this "
+    "parameter, nothing changes (`0.05°` forecast grid everywhere)."
+)
 
 
 @app.get("/v1/point", response_model=PointResponse, tags=["Embedded & GPS"])
@@ -1233,8 +1240,17 @@ async def get_point_weather_and_hazards(
         description=CELL_DESCRIPTION + " When the node is outside VigiEau's territories and its cell reaches into one, `drought` is "
         "VigiEau's in that part of the cell, with `drought.cell_part`.",
     ),
+    forecast_grid: Optional[float] = Query(
+        default=None,
+        allow_inf_nan=False,
+        description=FORECAST_GRID_DESCRIPTION,
+    ),
 ) -> PointResponse:
     """Weather at one position (15-minute rain, marine, river discharge, air, space weather), nearby hazards and the fires detected nearby."""
+    try:
+        aggregator.validate_forecast_grid(lat, lon, forecast_grid)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
     visitor_cells.note(lat, lon)
     return await aggregator.build_point_response(
         lat=lat,
@@ -1249,6 +1265,8 @@ async def get_point_weather_and_hazards(
         fire_radius_km=fire_radius_km,
         elevation_m=None if elevation is None else snap_elevation_m(elevation),
         cell=cell,
+        forecast_grid=forecast_grid,
+        _forecast_grid_checked=True,
     )
 
 

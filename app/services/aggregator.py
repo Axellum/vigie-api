@@ -86,7 +86,15 @@ from app.collectors.flood_air import (
 )
 from app.collectors.georisques import GeorisquesCollector
 from app.collectors.geosphere import GeoSphereCollector
-from app.collectors.grid import DEFAULT_RAIN_NOWCAST_GRID_DEG, grid_step_from_env, snap_to_grid
+from app.collectors.grid import (
+    ALLOWED_FORECAST_GRIDS_DEG,
+    DEFAULT_FORECAST_GRID_DEG,
+    DEFAULT_RAIN_NOWCAST_GRID_DEG,
+    FINE_FORECAST_GRID_DEG,
+    grid_step_from_env,
+    is_grid_node,
+    snap_to_grid,
+)
 from app.collectors.health import ECDCHealthCollector
 from app.collectors.health_cdc import CDCNoticesCollector
 from app.collectors.hubeau import HubEauHydrometryCollector, HubEauPiezometryCollector
@@ -1532,6 +1540,43 @@ class AggregatorService:
         """Return the detailed health of each collector."""
         return [collector.get_health() for collector in self.get_all_collectors()]
 
+    def is_in_fine_forecast_france(self, lat: float, lon: float) -> bool:
+        """Whether ``(lat, lon)`` lies in metropolitan France or Corsica, where the gateway serves AROME France HD (~1.5 km).
+
+        ``CountryIndex.countries_for_point`` matches mainland France, Corsica and French coastal waters/islands. On land borders,
+        Natural Earth's simplified French polygon in ``countries.geojson.gz`` can lie up to 0.0404° (4.3 km, ADR 0096) inside the
+        IGN border the site uses, plus up to 0.005° for the nearest 0.01° node: a 0.05° margin covers every French border place
+        (foreign localities within ~5 km of the French border also lie inside that margin; the site checks its own IGN border).
+        """
+        if not in_france_box(lat, lon):
+            return False
+        countries = self.vigilances.countries
+        if "FR" in countries.countries_for_point(lat, lon):
+            return True
+        dist = countries.distance_to_country_deg("FR", lat, lon)
+        return dist is not None and dist <= DEFAULT_FORECAST_GRID_DEG
+
+    def validate_forecast_grid(self, lat: float, lon: float, forecast_grid: Optional[float]) -> Optional[float]:
+        """Check an explicit ``forecast_grid`` parameter (ADR 0098) and return the grid step for the gateway, or ``None``.
+
+        Raises ``ValueError`` when ``forecast_grid`` is not an allowed grid step, when ``(lat, lon)`` is a raw position rather
+        than a node of that grid (ADR 0092), or when ``0.01°`` is asked outside metropolitan France and Corsica.
+        """
+        if forecast_grid is None:
+            return None
+        if isinstance(forecast_grid, bool) or forecast_grid not in ALLOWED_FORECAST_GRIDS_DEG:
+            allowed = ", ".join(f"{step:g}" for step in ALLOWED_FORECAST_GRIDS_DEG)
+            raise ValueError(f"forecast_grid must be one of {allowed}")
+        if not is_grid_node(lat, lon, forecast_grid):
+            raise ValueError(
+                f"With forecast_grid={forecast_grid:g}, lat and lon must be a node of the {forecast_grid:g}° grid, never a raw position (ADR 0092)"
+            )
+        if forecast_grid == FINE_FORECAST_GRID_DEG and not self.is_in_fine_forecast_france(lat, lon):
+            raise ValueError(
+                "forecast_grid=0.01 is accepted in metropolitan France and Corsica only; send a 0.05° node elsewhere"
+            )
+        return FINE_FORECAST_GRID_DEG if forecast_grid == FINE_FORECAST_GRID_DEG else None
+
     async def fetch_weather_with_fallback(
         self,
         lat: float,
@@ -1540,13 +1585,19 @@ class AggregatorService:
         include_hourly: bool = False,
         elevation_m: Optional[int] = None,
         half_hour: bool = True,
+        forecast_grid_deg: Optional[float] = None,
     ) -> tuple[Optional[dict[str, Any]], bool]:
         """The weather of a GPS point (``_fetch_weather_sources``), with the rain of the next hour from Météo-France PIAF when
         the gateway is configured and answers for the point (``_with_piaf_rain``), and in Martinique and Guadeloupe the rain of
         the next half hour from Météo-France's radar extended by the gateway (``_with_radar_half_hour``) unless ``half_hour`` is
         false (the zones of ``/v1/dashboard``, whose screens read four quarter-hours of the weather provider)."""
         bundle, fallback_used = await self._fetch_weather_sources(
-            lat, lon, utc_offset_s, include_hourly=include_hourly, elevation_m=elevation_m
+            lat,
+            lon,
+            utc_offset_s,
+            include_hourly=include_hourly,
+            elevation_m=elevation_m,
+            forecast_grid_deg=forecast_grid_deg,
         )
         bundle = await self._with_piaf_rain(bundle, lat, lon)
         return (await self._with_radar_half_hour(bundle, lat, lon) if half_hour else bundle), fallback_used
@@ -1612,7 +1663,12 @@ class AggregatorService:
         return out
 
     async def _france_bundle(
-        self, lat: float, lon: float, elevation_m: Optional[int] = None, include_hourly: bool = False
+        self,
+        lat: float,
+        lon: float,
+        elevation_m: Optional[int] = None,
+        include_hourly: bool = False,
+        grid_deg: Optional[float] = None,
     ) -> Optional[dict[str, Any]]:
         """The weather of a point in France from the Météo-France models (``merge_france_bundle``); ``None`` when this is not
         configured, the point is outside the box, or the gateway cannot give it: Open-Meteo's public API then gives the weather.
@@ -1622,13 +1678,14 @@ class AggregatorService:
         Open-Meteo's hourly part gives the freezing level of the hours (``with_freezing_level``), their UV index and their rain
         probability (``with_uv_and_rain_probability``): the models have none of the three. Past its 6 hours, a part that cannot be
         read again gives nothing (``expired_fallback=False``), rather than an expired series served as fresh (ADR 0091); the answer
-        held for a late instance of our own still stands in within its grace (ADR 0039)."""
+        held for a late instance of our own still stands in within its grace (ADR 0039). ``grid_deg`` affects the gateway read
+        only (``0.01°`` for an explicit fine node, ADR 0098); Open-Meteo's parts stay on the 0.05° grid."""
         if self.meteofrance_weather is None or not in_france_box(lat, lon):
             return None
         # Asked together: a cold point costs the slowest of them, not their sum. Open-Meteo's daily and hourly parts are the ones
         # the public fallback below would ask for anyway (same cache entries), so nothing is wasted when the gateway fails.
         france, public_daily, uv, public_hourly = await asyncio.gather(
-            self.meteofrance_weather.fetch_point(lat, lon, elevation_m=elevation_m),
+            self.meteofrance_weather.fetch_point(lat, lon, elevation_m=elevation_m, grid_deg=grid_deg),
             _or_none(self.open_meteo.fetch_daily(lat, lon, elevation_m=elevation_m)),
             self._uv_grids(),
             _or_none(self.open_meteo.fetch_hourly(lat, lon, elevation_m=elevation_m, expired_fallback=False)) if include_hourly else _none_coro(),
@@ -1697,6 +1754,7 @@ class AggregatorService:
         utc_offset_s: Optional[int] = None,
         include_hourly: bool = False,
         elevation_m: Optional[int] = None,
+        forecast_grid_deg: Optional[float] = None,
     ) -> tuple[Optional[dict[str, Any]], bool]:
         """Fetch the weather of a GPS point: Open-Meteo, then MET Norway, then the stale cache.
 
@@ -1720,7 +1778,9 @@ class AggregatorService:
         ``elevation_m``: the altitude the weather is computed for (every provider is asked for it); ``None``, the altitude of the
         forecast cell. AROME-OM is then left aside: its gateway route takes no altitude, Open-Meteo gives the weather instead.
         """
-        france = await self._france_bundle(lat, lon, elevation_m=elevation_m, include_hourly=include_hourly)
+        france = await self._france_bundle(
+            lat, lon, elevation_m=elevation_m, include_hourly=include_hourly, grid_deg=forecast_grid_deg
+        )
         if france is None and elevation_m is None:
             france = await self._overseas_bundle(lat, lon, include_hourly=include_hourly)
         if france is not None:
@@ -2642,10 +2702,17 @@ class AggregatorService:
         fire_radius_km: float = NEARBY_RADIUS_DEFAULT_KM,
         elevation_m: Optional[int] = None,
         cell: Optional[float] = None,
+        forecast_grid: Optional[float] = None,
+        _forecast_grid_checked: bool = False,
     ) -> PointResponse:
         """Build the ``/v1/point`` response for a GPS device (boat, M5Stack Tab5, vehicle). ``elevation_m``: the altitude of the
         weather (current, days, hours); the other blocks stay those of the place. ``cell``: the position is the node of a grid cell of
-        this width, for the drought (``get_drought_safe``, ADR 0092)."""
+        this width, for the drought (``get_drought_safe``, ADR 0092). ``forecast_grid``: explicit forecast grid node step (``0.01`` in
+        metropolitan France and Corsica for watched places, ``0.05`` elsewhere; ADR 0098)."""
+        if _forecast_grid_checked:
+            fine_grid_deg = FINE_FORECAST_GRID_DEG if forecast_grid == FINE_FORECAST_GRID_DEG else None
+        else:
+            fine_grid_deg = self.validate_forecast_grid(lat, lon, forecast_grid)
         include_marine = bool(marine or device_type == DeviceType.MARINE)
         # The radar of the area the point lies in: metropolitan France, an overseas mosaic (ADR 0037), else Europe's (OPERA) or
         # North America's (ECCC, ADR 0068); none elsewhere.
@@ -2674,7 +2741,13 @@ class AggregatorService:
             storms,
             rain_now,
         ) = await asyncio.gather(
-            self.fetch_weather_with_fallback(lat, lon, include_hourly=not compact, elevation_m=elevation_m),
+            self.fetch_weather_with_fallback(
+                lat,
+                lon,
+                include_hourly=not compact,
+                elevation_m=elevation_m,
+                forecast_grid_deg=fine_grid_deg,
+            ),
             self.collect_hazards_with_status(),
             self.get_space_weather_safe(),
             self.get_flood_risk_safe(lat, lon),

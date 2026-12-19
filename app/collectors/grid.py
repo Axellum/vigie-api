@@ -20,10 +20,10 @@ Variable                           Default  Used for
 ``VIGIE_GRID_ELEVATION_M``         50       Elevation quantization step in metres (``GET /v1/point?elevation=``)
 =================================  =======  =========================================
 
-PIAF is the exception: its grid is about 1 km (0.01 degree) and a shower is often smaller than the 5 km cell of the forecast
-grid, so the rain of the next hour is read at the client's own kilometre. A point costs a gateway call, never a Météo-France
-request (the gateway reads one map of France per run), within the PIAF budget of the instance (``app/collectors/budget.py``:
-3,000 points every 5 minutes).
+PIAF is the exception by default: its grid is about 1 km (0.01 degree) and a shower is often smaller than the 5 km cell of the
+forecast grid, so the rain of the next hour is read at the client's own kilometre. On ``GET /v1/point``, a client may also ask
+explicitly for ``forecast_grid=0.01`` on a ``0.01°`` node in metropolitan France and Corsica (for watched places, ADR 0098),
+where the vigie-meteo gateway serves Météo-France's AROME France HD (~1.5 km) locally without Météo-France portal quota.
 
 A value that is not a number between 0.0001 and 10 is ignored (the default is used).
 """
@@ -35,6 +35,8 @@ import os
 from typing import Optional
 
 DEFAULT_FORECAST_GRID_DEG = 0.05
+FINE_FORECAST_GRID_DEG = 0.01
+ALLOWED_FORECAST_GRIDS_DEG: tuple[float, float] = (FINE_FORECAST_GRID_DEG, DEFAULT_FORECAST_GRID_DEG)
 DEFAULT_AIR_QUALITY_GRID_DEG = 0.1
 DEFAULT_FLOOD_GRID_DEG = 0.1
 DEFAULT_MARINE_GRID_DEG = 0.1
@@ -74,6 +76,27 @@ def snap_to_grid(lat: float, lon: float, step_deg: float) -> tuple[float, float]
         snapped_lon += 360.0
     # ``+ 0.0`` turns a negative zero into 0.0 so that the cache key never reads "-0.0000".
     return round(snapped_lat, 4) + 0.0, round(snapped_lon, 4) + 0.0
+
+
+def is_grid_node(lat: float, lon: float, step_deg: float) -> bool:
+    """Whether ``(lat, lon)`` is already a node of the ``step_deg`` grid (within 1e-9 degree; never a raw position, ADR 0092)."""
+    if (
+        isinstance(lat, bool)
+        or isinstance(lon, bool)
+        or isinstance(step_deg, bool)
+        or not (
+            math.isfinite(lat)
+            and math.isfinite(lon)
+            and math.isfinite(step_deg)
+            and step_deg > 0.0
+            and -90.0 <= lat <= 90.0
+            and -180.0 <= lon <= 180.0
+        )
+    ):
+        return False
+    raw_lat = round(float(lat) / step_deg) * step_deg
+    raw_lon = round(float(lon) / step_deg) * step_deg
+    return abs(float(lat) - raw_lat) <= 1e-9 and abs(float(lon) - raw_lon) <= 1e-9
 
 
 # The altitudes a point's weather can be asked for (m above sea level): the shores of the Dead Sea, a little above Everest.

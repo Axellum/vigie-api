@@ -29,23 +29,38 @@ from __future__ import annotations
 
 import asyncio
 import os
+from collections import OrderedDict
 from collections.abc import Mapping
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 
 import httpx
 
+from app import clock, metrics
 from app.attribution import OPEN_METEO_WEATHER, credit_text, merge_credits
 from app.collectors.base import SELF_HOSTED_CONNECTION, BaseCollector
 from app.collectors.day_winds import dates_with_winds, winds_of_points
 from app.collectors.day_winds import with_day_winds as set_day_winds
-from app.collectors.grid import DEFAULT_FORECAST_GRID_DEG, coord_str, elevation_key, snap_to_grid
+from app.collectors.grid import (
+    DEFAULT_FORECAST_GRID_DEG,
+    FINE_FORECAST_GRID_DEG,
+    coord_str,
+    elevation_key,
+    is_grid_node,
+    snap_to_grid,
+)
 from app.collectors.meteo_gateway import in_piaf_box
 from app.collectors.meteofrance_uv import UvGrids, uv_now
 from app.collectors.weather import MAX_FORECAST_DAYS, OpenMeteoCollector
 from app.models.schemas import CurrentWeather, DailyForecast, HourlyWeatherPoint
 
 TOGGLE_ENV = "VIGIE_METEO_GATEWAY_WEATHER"
+FINE_CACHE_MAX_ENTRIES_ENV = "VIGIE_FINE_FORECAST_CACHE_MAX_ENTRIES"
+# Bounded cache for explicit 0.01° fine-grid reads (ADR 0098): 1,024 entries hold up to 512 fine nodes at once (``now`` 15 min +
+# ``daily`` 1 h, ~300 KiB per node = ~150 MiB at the cap in CPython 3.13), isolated from the 0.05° cell cache so watched-point
+# reads never evict warmed town or map cells.
+DEFAULT_FINE_CACHE_MAX_ENTRIES = 1024
+FINE_KEY_PREFIX = "mf-fine-"
 MODELS = "meteofrance_seamless"
 PROVIDER_NAME = "Météo-France (AROME, ARPEGE)"
 NOW_TTL_SECONDS = 900  # the resolution of the ``current`` and ``minutely_15`` data
@@ -80,6 +95,21 @@ def meteo_weather_enabled_from_env(env: Optional[Mapping[str, str]] = None) -> b
     return raw.strip().lower() not in {"0", "false", "no", "off"}
 
 
+def fine_cache_max_entries_from_env(
+    env: Optional[Mapping[str, str]] = None,
+    default: int = DEFAULT_FINE_CACHE_MAX_ENTRIES,
+) -> int:
+    """Maximum number of cached entries for explicit 0.01° fine-grid reads (at least 2: one ``now`` and one ``daily`` entry)."""
+    raw = (env if env is not None else os.environ).get(FINE_CACHE_MAX_ENTRIES_ENV, "").strip()
+    if not raw:
+        return default
+    try:
+        value = int(raw)
+    except ValueError:
+        return default
+    return value if value >= 2 else default
+
+
 def in_france_box(lat: float, lon: float) -> bool:
     """Whether the point is inside the box where the weather is asked from the gateway (metropolitan France and Corsica)."""
     return in_piaf_box(lat, lon)
@@ -93,6 +123,7 @@ class MeteoFranceWeatherCollector(BaseCollector[dict[str, Any]]):
         base_url: str,
         grid_deg: float = DEFAULT_FORECAST_GRID_DEG,
         http_client: Optional[httpx.AsyncClient] = None,
+        fine_cache_max_entries: Optional[int] = None,
     ) -> None:
         super().__init__(
             provider_id="meteofrance_weather",
@@ -107,6 +138,88 @@ class MeteoFranceWeatherCollector(BaseCollector[dict[str, Any]]):
         )
         self.base_url = base_url.rstrip("/")
         self.grid_deg = grid_deg
+        self.fine_cache_max_entries = (
+            fine_cache_max_entries_from_env()
+            if fine_cache_max_entries is None
+            else max(2, int(fine_cache_max_entries))
+        )
+        self._coarse_keys: OrderedDict[str, None] = OrderedDict()
+        self._fine_keys: OrderedDict[str, None] = OrderedDict()
+        self._fine_evicted_fresh: OrderedDict[str, float] = OrderedDict()
+
+    @property
+    def fine_cache_entries(self) -> int:
+        """Current number of cached 0.01° fine-grid entries (``now`` and ``daily``) outside the 0.05° nodes."""
+        return sum(1 for key in self._fine_keys if key in self._cache)
+
+    def _get_cached_if_fresh(self, cache_key: str) -> Optional[dict[str, Any]]:
+        value = super()._get_cached_if_fresh(cache_key)
+        if value is not None and cache_key.startswith(FINE_KEY_PREFIX) and cache_key in self._fine_keys:
+            # Promote fine entries on cache hits (true LRU) so an active watched place's 1-hour ``daily`` entry stays paired
+            # with its 15-minute ``now`` entry instead of ageing to the eviction head after +15 minutes.
+            self._fine_keys.move_to_end(cache_key)
+        return value
+
+    def _miss_reason(self, cache_key: str, forced: bool) -> str:
+        if not cache_key.startswith(FINE_KEY_PREFIX) or forced or cache_key in self._cache:
+            return super()._miss_reason(cache_key, forced)
+        until = self._fine_evicted_fresh.get(cache_key)
+        if until is not None and clock.monotonic() <= until:
+            return "evicted_before_ttl"
+        return "cold"
+
+    def _remember_fine_eviction(self, cache_key: str, fresh_until: float, now: float) -> None:
+        ring = self._fine_evicted_fresh
+        while ring and next(iter(ring.values())) <= now:
+            ring.popitem(last=False)
+        if fresh_until <= now:
+            return
+        ring.pop(cache_key, None)
+        ring[cache_key] = fresh_until
+        cap = max(1, self.fine_cache_max_entries)
+        while len(ring) > cap:
+            ring.popitem(last=False)
+
+    def _record_success(
+        self,
+        elapsed_ms: float,
+        cache_key: str,
+        data: dict[str, Any],
+        ttl_seconds: Optional[float] = None,
+        validators: Optional[dict[str, str]] = None,
+    ) -> None:
+        """Delegate state updates to ``BaseCollector._record_success`` while enforcing isolated coarse and fine LRU caps."""
+        if not self._cache:
+            self._coarse_keys.clear()
+            self._fine_keys.clear()
+        coarse_limit = self.cache_max_entries
+        try:
+            self.cache_max_entries = len(self._cache) + 2
+            super()._record_success(elapsed_ms, cache_key, data, ttl_seconds, validators)
+        finally:
+            self.cache_max_entries = coarse_limit
+        now_mono = clock.monotonic()
+        is_fine = cache_key.startswith(FINE_KEY_PREFIX)
+        if is_fine:
+            self._fine_evicted_fresh.pop(cache_key, None)
+        bucket = self._fine_keys if is_fine else self._coarse_keys
+        limit = max(0, self.fine_cache_max_entries if is_fine else coarse_limit)
+        bucket.pop(cache_key, None)
+        bucket[cache_key] = None
+        while bucket and next(iter(bucket)) not in self._cache:
+            bucket.popitem(last=False)
+        evictions = 0
+        while len(bucket) > limit:
+            dropped, _ = bucket.popitem(last=False)
+            entry = self._cache.pop(dropped, None)
+            if entry is not None:
+                if is_fine:
+                    self._remember_fine_eviction(dropped, entry.fresh_until, now_mono)
+                else:
+                    self._remember_eviction(dropped, entry.fresh_until, now_mono)
+                evictions += 1
+        if evictions:
+            metrics.record_provider_cache_eviction(self.provider_id, evictions)
 
     @staticmethod
     def request_params(part: str, lat: float, lon: float, elevation_m: Optional[int] = None) -> dict[str, str]:
@@ -126,18 +239,39 @@ class MeteoFranceWeatherCollector(BaseCollector[dict[str, Any]]):
             params["forecast_minutely_15"] = "4"
         return params
 
-    def cache_keys_for(self, lat: float, lon: float, elevation_m: Optional[int] = None) -> tuple[str, str]:
-        s_lat, s_lon = snap_to_grid(lat, lon, self.grid_deg)
+    def cache_keys_for(
+        self,
+        lat: float,
+        lon: float,
+        elevation_m: Optional[int] = None,
+        grid_deg: Optional[float] = None,
+    ) -> tuple[str, str]:
+        step = self.grid_deg if grid_deg is None else grid_deg
+        s_lat, s_lon = snap_to_grid(lat, lon, step)
         cell = f"{coord_str(s_lat)},{coord_str(s_lon)}{elevation_key(elevation_m)}"
+        if (
+            grid_deg is not None
+            and abs(step - FINE_FORECAST_GRID_DEG) <= 1e-9
+            and self.grid_deg > FINE_FORECAST_GRID_DEG + 1e-9
+            and not is_grid_node(s_lat, s_lon, self.grid_deg)
+        ):
+            return f"{FINE_KEY_PREFIX}now:{cell}", f"{FINE_KEY_PREFIX}daily:{cell}"
         return f"mf-now:{cell}", f"mf-daily:{cell}"
 
-    async def fetch_point(self, lat: float, lon: float, elevation_m: Optional[int] = None) -> dict[str, Any]:
+    async def fetch_point(
+        self,
+        lat: float,
+        lon: float,
+        elevation_m: Optional[int] = None,
+        grid_deg: Optional[float] = None,
+    ) -> dict[str, Any]:
         """The weather of a point: ``utc_offset_s``, ``current``, ``rain_next_60m`` and its start, and ``daily`` (the complete
-        days only).
+        days only). ``grid_deg`` overrides ``self.grid_deg`` when an explicit fine node (``0.01°``, ADR 0098) is requested.
 
         Raises when the gateway cannot give the current conditions or the days: the caller falls back to Open-Meteo's public API."""
-        s_lat, s_lon = snap_to_grid(lat, lon, self.grid_deg)
-        now_key, daily_key = self.cache_keys_for(lat, lon, elevation_m)
+        step = self.grid_deg if grid_deg is None else grid_deg
+        s_lat, s_lon = snap_to_grid(lat, lon, step)
+        now_key, daily_key = self.cache_keys_for(lat, lon, elevation_m, grid_deg=grid_deg)
         now, daily = await asyncio.gather(
             self.fetch(now_key, lat=s_lat, lon=s_lon, part="now", elevation_m=elevation_m, allow_stale_on_error=False),
             self.fetch(
