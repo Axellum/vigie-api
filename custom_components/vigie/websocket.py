@@ -32,9 +32,11 @@ card's demand, and kept for 30 minutes.
   says when to ask again for the cells still missing). With ``now`` (the moment "now" of the card), each town also has ``now``:
   the row of its cell in the API's summary of the towns (``GET /v1/towns/weather``), and a cell it holds is not read for "now".
 - ``vigie/card/town_places``: the beaches and the ski areas of France in a box of the Map page (``bbox``: west, south, east,
-  north; ``kinds``: ``beach``, ``ski_area`` or both; ``limit``), as the API's summary of the towns lists them (ADR 0095 of the API),
-  read with it (``towns.py``): their identifier in ``GET /v1/beaches`` or ``GET /v1/ski/areas``, their name, where they stand and
-  their kind; their weather is the one of their cell, asked as a town's (``vigie/card/towns``).
+  north; ``kinds``: ``beach``, ``ski_area`` or both; ``limit``, ``PLACES_PER_ASK`` at most and by default), as the API's summary of
+  the towns lists them (ADR 0095 of the API), read with it (``towns.py``): their identifier in ``GET /v1/beaches`` or
+  ``GET /v1/ski/areas``, their name, where they stand and their kind; their weather is the one of their cell, asked as a town's
+  (``vigie/card/towns``). ``count`` says how many the box holds (past ``limit``, the first in the API's order); ``retry_s``, when to
+  ask again while the summary could not be read yet.
 - ``vigie/card/saved_places``: the places kept from the Map page for an entry (``saved_places.py``, ADR 0081), ``[]`` until one
   is kept; ``vigie/card/saved_places/set`` keeps a new list (``places``, at most ``MAX_SAVED_PLACES``), and
   ``vigie/card/saved_places/subscribe`` sends the list at once, then each time it changes, so every open card follows.
@@ -302,6 +304,13 @@ async def ws_wind_field(hass: HomeAssistant, connection: websocket_api.ActiveCon
     connection.send_result(msg["id"], {"language": hass.config.language, **answer, "levels": levels})
 
 
+def _whole(value: Any) -> int:
+    """A whole number, not a boolean (``True`` is an ``int`` to Python)."""
+    if not isinstance(value, int) or isinstance(value, bool):
+        raise vol.Invalid("expected a whole number")
+    return value
+
+
 def _box(value: Any) -> tuple[float, float, float, float]:
     west, south, east, north = vol.ExactSequence([_LON, _LAT, _LON, _LAT])(value)
     if south >= north:
@@ -328,7 +337,7 @@ async def ws_wind(hass: HomeAssistant, connection: websocket_api.ActiveConnectio
         vol.Optional("entry_id"): str,
         vol.Required("bbox"): _box,
         vol.Optional("kinds", default=list(PLACE_KINDS)): vol.All([vol.In(PLACE_KINDS)], vol.Length(min=1)),
-        vol.Optional("limit", default=PLACES_PER_ASK): vol.All(int, vol.Range(min=1, max=PLACES_PER_ASK)),
+        vol.Optional("limit", default=PLACES_PER_ASK): vol.All(_whole, vol.Range(min=1, max=PLACES_PER_ASK)),
     }
 )
 @websocket_api.async_response

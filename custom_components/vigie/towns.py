@@ -197,7 +197,8 @@ def summary_places(body: Any) -> list[list[Any]] | None:
     """The beaches and the ski areas of an answer of ``GET /v1/towns/weather`` (``kind`` and ``place_id``, ADR 0095 of the API), in
     the order of the answer, each as ``PLACE_FIELDS`` names it. Read by the NAME of their fields, as the rows; where a place stands
     does not change with the weather, so an answer whose weather cannot be drawn (``stale``, say) still gives them. ``None`` for an
-    answer without these columns (an API before them) or unreadable; a row without its identifier, its name or a position is left out."""
+    answer without these columns (an API before them) or unreadable; a row without its identifier, its name or a position is left out,
+    and a place given twice is kept once."""
     if not isinstance(body, dict) or not isinstance(body.get("fields"), list) or not isinstance(body.get("towns"), list):
         return None
     index: dict[str, int] = {}
@@ -207,6 +208,7 @@ def summary_places(body: Any) -> list[list[Any]] | None:
     if not {"kind", "place_id", "name", "lat", "lon"} <= set(index):
         return None
     places: list[list[Any]] = []
+    seen: set[str] = set()
     for raw in body["towns"]:
         if not isinstance(raw, list):
             continue
@@ -216,10 +218,11 @@ def summary_places(body: Any) -> list[list[Any]] | None:
             return raw[i] if i is not None and i < len(raw) else None
 
         kind, ident, name, lat, lon = at("kind"), at("place_id"), at("name"), at("lat"), at("lon")
-        if kind not in PLACE_KINDS or not isinstance(ident, str) or not ident or not isinstance(name, str) or not name:
+        if kind not in PLACE_KINDS or not isinstance(ident, str) or not ident or ident in seen or not isinstance(name, str) or not name:
             continue
         if not (_number(lat) and _number(lon) and -90 <= lat <= 90 and -180 <= lon <= 180):
             continue
+        seen.add(ident)
         places.append([ident, name, lat, lon, kind])
     return places
 
@@ -260,6 +263,9 @@ class TownsReader:
         self._summary_asked: float | None = None
         self._summary_failed = False
         self._summary_not_before = 0.0
+        # The summary asked once for every caller: the towns of a screen, under ``_lock`` (their /v1/points), and the places of a
+        # box, which do not wait for /v1/points.
+        self._summary_lock = asyncio.Lock()
         self._summary_again: Any = None
         self.summary_attribution: str | None = None
         self._places: list[list[Any]] = []  # the beaches and the ski areas of the last answer that had them (``summary_places``)
@@ -355,12 +361,16 @@ class TownsReader:
 
     async def places(self, box: tuple[float, float, float, float], kinds: tuple[str, ...] = PLACE_KINDS, limit: int = PLACES_PER_ASK) -> dict[str, Any]:
         """The beaches and the ski areas of the summary in a box ``west, south, east, north`` of the Map page, of these kinds, in the
-        order of the answer, ``limit`` at most (``count``: how many the box holds). They come with the summary, asked as for the
-        moment "now" (waited for the first time, read again behind after its time): no request of their own."""
-        async with self._lock:
-            await self._ask_summary()
-            found = [place for place in self._places if place[4] in kinds and _in_box(place[2], place[3], box)]
-        return {"fields": list(PLACE_FIELDS), "places": found[:limit], "count": len(found)}
+        order of the answer (the API lists the ski areas, then the beaches), ``limit`` at most (``count``: how many the box holds;
+        more than ``limit``, the first of that order). They come with the summary, asked as for the moment "now" (waited for the
+        first time, read again behind after its time): no request of their own, and never behind the /v1/points of a screen.
+        ``retry_s``: when none is held because the summary could not be read yet, when to ask again; ``None`` otherwise."""
+        await self._ask_summary()
+        found = [place for place in self._places if place[4] in kinds and _in_box(place[2], place[3], box)]
+        retry = None
+        if not self._places and self._summary_failed:
+            retry = max(1, round(self._summary_due_in(self._clock())))
+        return {"fields": list(PLACE_FIELDS), "places": found[:limit], "count": len(found), "retry_s": retry}
 
     def _summary_due_in(self, now: float) -> float:
         """Seconds before the summary is to be asked again (0 or less: now)."""
@@ -372,15 +382,16 @@ class TownsReader:
     async def _ask_summary(self) -> None:
         """The summary, asked when the one held is older than its time: waited for the first time (nothing to draw "now" without
         it), read again behind afterwards, what is held being served meanwhile."""
-        now = self._clock()
-        if self._summary_due_in(now) > 0:
-            return
-        first = self._summary_asked is None
-        self._summary_asked = now
-        if first or self._spawn is None:
-            await self._read_summary(now)
-        elif self._summary_again is None or self._summary_again.done():
-            self._summary_again = self._spawn(self._read_summary(now))
+        async with self._summary_lock:
+            now = self._clock()
+            if self._summary_due_in(now) > 0:
+                return
+            first = self._summary_asked is None
+            self._summary_asked = now
+            if first or self._spawn is None:
+                await self._read_summary(now)
+            elif self._summary_again is None or self._summary_again.done():
+                self._summary_again = self._spawn(self._read_summary(now))
 
     async def _read_summary(self, now: float) -> None:
         try:

@@ -160,6 +160,7 @@ def test_the_beaches_and_ski_areas_of_the_summary_are_its_places_with_their_iden
     assert summary_places(body) == PLACES
     assert summary_rows(body)[BIARRITZ]["temp_c"] == 15.5  # the weather of a beach in a town's cell is the town's row, as before
     assert summary_places({**body, "stale": True}) == PLACES  # where they stand does not change with the weather
+    assert summary_places({**body, "towns": [*body["towns"], body["towns"][-2]]}) == PLACES  # a place given twice, kept once
     assert summary_places(SUMMARY) is None and summary_places({"towns": []}) is None  # an API before them, an unreadable answer
 
 
@@ -169,7 +170,7 @@ async def test_the_places_of_a_box_come_with_the_summary_without_a_request_of_th
     towns, client, clock, _ = reader
     client.summary = with_places()
     got = await towns.places(BRITTANY)
-    assert got == {"fields": ["id", "name", "lat", "lon", "kind"], "places": [PLACES[2]], "count": 1}
+    assert got == {"fields": ["id", "name", "lat", "lon", "kind"], "places": [PLACES[2]], "count": 1, "retry_s": None}
     assert (await towns.places(FRANCE, ("ski_area",)))["places"] == [PLACES[0]]
     some = await towns.places(FRANCE, limit=2)
     assert some["places"] == PLACES[:2] and some["count"] == 3
@@ -183,6 +184,49 @@ async def test_the_places_of_a_box_come_with_the_summary_without_a_request_of_th
     client.summary, client.tag = copy.deepcopy(SUMMARY), '"other"'
     clock.now += SUMMARY_FRESH_S
     assert (await towns.places(BRITTANY))["places"] == [PLACES[2]] and len(client.summary_asked) == 3
+
+
+
+async def test_the_places_never_wait_for_the_points_of_a_screen(reader: tuple[TownsReader, SummaryClient, Clock, Wall]) -> None:
+    # A screen reads a cell the summary does not hold (/v1/points, held here); the places of a box moved meanwhile come at once.
+    towns, client, _, _ = reader
+    client.summary, client.gate = with_places(), asyncio.Event()
+    screen = asyncio.ensure_future(towns.read([(43.5, -1.45)], summary=True))
+    while not client.waiting:
+        await asyncio.sleep(0)
+    got = await asyncio.wait_for(towns.places(BRITTANY), 1)
+    assert got["places"] == [PLACES[2]] and client.summary_asked == [None] and not screen.done()
+    client.gate.set()
+    assert (await screen)["towns"][0]["weather"] is not None
+
+
+async def test_a_summary_that_fails_says_when_to_ask_the_places_again_and_keeps_those_read(
+    reader: tuple[TownsReader, SummaryClient, Clock, Wall],
+) -> None:
+    towns, client, clock, _ = reader
+    client.summary, client.summary_error = with_places(), VigieConnectionError("down")
+    assert await towns.places(BRITTANY) == {"fields": ["id", "name", "lat", "lon", "kind"], "places": [], "count": 0, "retry_s": SUMMARY_RETRY_S}
+    client.summary_error = None
+    clock.now += SUMMARY_RETRY_S
+    assert (await towns.places(BRITTANY))["places"] == [PLACES[2]]
+    client.summary_error = VigieConnectionError("down again")
+    clock.now += SUMMARY_FRESH_S
+    got = await towns.places(BRITTANY)
+    assert got["places"] == [PLACES[2]] and got["retry_s"] is None and len(client.summary_asked) == 3
+
+
+async def test_a_box_across_the_antimeridian_holds_both_its_sides(reader: tuple[TownsReader, SummaryClient, Clock, Wall]) -> None:
+    towns, client, _, _ = reader
+    body = with_places()
+    f = {name: i for i, name in enumerate(body["fields"])}
+    far = []
+    for ident, lon in (("beach-east", 175.0), ("beach-west", -175.0), ("beach-greenwich", 0.0)):
+        row = [*body["towns"][-2]]
+        row[f["place_id"]], row[f["id"]], row[f["lat"]], row[f["lon"]] = ident, ident, -17.5, lon
+        far.append(row)
+    client.summary = {**body, "towns": [*body["towns"], *far]}
+    got = await towns.places((170.0, -20.0, -170.0, 20.0))
+    assert [place[0] for place in got["places"]] == ["beach-east", "beach-west"]
 
 
 @pytest.mark.parametrize(
@@ -423,7 +467,14 @@ async def test_the_card_asks_the_places_of_a_box_through_home_assistant(
     reply = await client.receive_json()
     assert reply["success"] and reply["result"]["places"] == [PLACES[0]]
     assert [call[1].path for call in aioclient_mock.mock_calls].count("/v1/towns/weather") == 1
-    for wrong in ({"bbox": [-1.0, 48.9, -5.2, 47.2]}, {"bbox": list(BRITTANY), "kinds": ["town"]}, {"bbox": list(BRITTANY), "limit": 0}):
+    wrongs = (
+        {"bbox": [-1.0, 48.9, -5.2, 47.2]},  # its south above its north
+        {"bbox": list(BRITTANY), "kinds": ["town"]},
+        {"bbox": list(BRITTANY), "kinds": []},
+        {"bbox": list(BRITTANY), "limit": 0},
+        {"bbox": list(BRITTANY), "limit": True},  # an int to Python, not a number of places
+    )
+    for wrong in wrongs:
         await client.send_json_auto_id({"type": "vigie/card/town_places", **wrong})
         reply = await client.receive_json()
         assert not reply["success"] and reply["error"]["code"] == "invalid_format", wrong
