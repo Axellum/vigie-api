@@ -43,7 +43,7 @@ from app.collectors.base import SELF_HOSTED_CONNECTION, BaseCollector, build_use
 PROVIDER_ID = "meteofrance_radar"
 SOURCE_MODEL = "meteofrance-lame-d-eau"
 NOWCAST_SOURCE_MODEL = "meteofrance-piaf"
-TTL_SECONDS = 120  # an image every 5 minutes, published about 2 minutes late
+TTL_SECONDS = 45  # local self-hosted gateway (no Météo-France quota): follows faster PIAF and early Europe publication
 TILE_TIMEOUT_S = 8.0
 # A new connection to the gateway answers in about 0.1 s; one left without an answer (2 in 128 from the container of this API,
 # 0 from its host, measured on 2026-11-24) is given up after 2 s and tried once more, rather than waiting the 8 s of a tile.
@@ -123,10 +123,12 @@ def credit_of(area: str) -> str:
     return PROVIDER_ID if world is None else world.credit
 
 
-def credits_of(area: str) -> tuple[str, ...]:
+def credits_of(area: str, *, complete: bool = True) -> tuple[str, ...]:
     """The keys of every credit the images of an area owe. The ``europe`` mosaic the gateway serves is Météo-France's rain rate where it
-    measures well and OPERA's elsewhere (ADR 0088): both are credited."""
-    return (credit_of(area), PROVIDER_ID) if area == "europe" else (credit_of(area),)
+    measures well and OPERA's elsewhere (ADR 0088): both are credited when OPERA is present, Météo-France alone on France-only fallback frames."""
+    if area == "europe":
+        return (credit_of(area), PROVIDER_ID) if complete else (PROVIDER_ID,)
+    return (credit_of(area),)
 
 
 
@@ -166,6 +168,25 @@ class RadarFrames:
     max_zoom: int
     legend: tuple[LegendClass, ...]
     interval_minutes: int = 5  # 6 for ECCC's mosaic
+    incomplete_epochs: frozenset[int] = frozenset()
+
+    def is_complete(self, epoch: int) -> bool:
+        return epoch not in self.incomplete_epochs
+
+    def stamp_of(self, epoch: int) -> str:
+        return str(epoch) if self.is_complete(epoch) else f"{epoch}-0"
+
+    @property
+    def latest_stamp(self) -> str:
+        return self.stamp_of(self.epochs[-1])
+
+    @property
+    def latest_complete_epoch(self) -> Optional[int]:
+        """The newest epoch whose mosaic is complete (includes OPERA on ``europe``), else ``None``."""
+        for epoch in reversed(self.epochs):
+            if self.is_complete(epoch):
+                return epoch
+        return None
 
 
 @dataclass(frozen=True)
@@ -238,13 +259,19 @@ def parse_frames(payload: Any, source_model: str = SOURCE_MODEL) -> RadarFrames:
     if not isinstance(raw_frames, list) or not raw_frames:
         raise ValueError("radar frames: no frame")
     epochs: list[int] = []
+    incomplete: set[int] = set()
     for item in raw_frames:
         if not isinstance(item, dict):
             raise ValueError("radar frames: a frame is not an object")
         epoch = item.get("epoch")
         if isinstance(epoch, bool) or not isinstance(epoch, int) or epoch <= 0:
             raise ValueError("radar frames: a frame without a valid epoch")
+        complete = item.get("complete", True)
+        if not isinstance(complete, bool):
+            raise ValueError("radar frames: complete is not a boolean")
         epochs.append(epoch)
+        if not complete:
+            incomplete.add(epoch)
     bounds, min_zoom, max_zoom, legend = _parse_bounds_and_zoom(payload, "radar frames")
     interval = payload.get("interval_minutes", 5)
     if isinstance(interval, bool) or not isinstance(interval, int) or not 1 <= interval <= 60:
@@ -256,6 +283,7 @@ def parse_frames(payload: Any, source_model: str = SOURCE_MODEL) -> RadarFrames:
         max_zoom=max_zoom,
         legend=legend,
         interval_minutes=interval,
+        incomplete_epochs=frozenset(incomplete),
     )
 
 
@@ -333,7 +361,7 @@ class MeteoFranceRadarCollector(BaseCollector[RadarFrames]):
         )
         self.base_url = base_url.rstrip("/")
         self._tiles: OrderedDict[tuple[str, int, int, int, int], bytes] = OrderedDict()
-        self._tiles_inflight: dict[tuple[str, int, int, int, int], asyncio.Task[tuple[Optional[bytes], bool]]] = {}
+        self._tiles_inflight: dict[tuple[str, int, int, int, int], asyncio.Task[tuple[Optional[bytes], bool, Optional[bool]]]] = {}
         self._tile_client: Optional[httpx.AsyncClient] = None
         self._nowcast_cache: Optional[tuple[float, NowcastFrames]] = None
         self._nowcast_inflight: Optional[asyncio.Task[Optional[NowcastFrames]]] = None
@@ -385,8 +413,23 @@ class MeteoFranceRadarCollector(BaseCollector[RadarFrames]):
 
     async def tile(self, epoch: int, z: int, x: int, y: int, area: str = FRANCE) -> Optional[bytes]:
         """The PNG of a tile of the image of an area ending at ``epoch``: ``None`` when the gateway has no such image; raises when it fails."""
-        body, _ = await self._tile((area, epoch, z, x, y))
+        body, _ = await self.tile_with_status(epoch, z, x, y, area)
         return body
+
+    async def tile_with_status(
+        self,
+        epoch: int,
+        z: int,
+        x: int,
+        y: int,
+        area: str = FRANCE,
+        *,
+        complete: Optional[int] = None,
+    ) -> tuple[Optional[bytes], Optional[bool]]:
+        """The PNG of a radar tile and its upstream completeness (`True`, `False`, or `None` when the gateway omits the header)."""
+        key_area = f"radar-prov:{area}" if complete == 0 else (f"radar-comp:{area}" if complete == 1 else area)
+        body, _, upstream_complete = await self._tile((key_area, epoch, z, x, y))
+        return body, upstream_complete
 
     async def nowcast_tile(self, epoch: int, z: int, x: int, y: int, run: int) -> tuple[Optional[bytes], bool]:
         """A PIAF forecast tile ending at ``epoch``, asked of the gateway for the run ``run`` (the run of the frames this API lists),
@@ -396,13 +439,16 @@ class MeteoFranceRadarCollector(BaseCollector[RadarFrames]):
         that run; a tile of another run (the gateway has the next one already, or its other process is a run behind) is relayed and not
         kept. ``None`` when the gateway has no such frame; raises on error.
         """
-        return await self._tile((f"{NOWCAST_KEY}:{run}", epoch, z, x, y))
+        body, exact, _ = await self._tile((f"{NOWCAST_KEY}:{run}", epoch, z, x, y))
+        return body, exact
 
-    async def _tile(self, key: tuple[str, int, int, int, int]) -> tuple[Optional[bytes], bool]:
-        cached = self._tiles.get(key)
+    async def _tile(self, key: tuple[str, int, int, int, int]) -> tuple[Optional[bytes], bool, Optional[bool]]:
+        lookup_key = (key[0].removeprefix("radar-comp:"), *key[1:]) if key[0].startswith("radar-comp:") else key
+        cached = self._tiles.get(lookup_key)
         if cached is not None:
-            self._tiles.move_to_end(key)
-            return cached, True
+            self._tiles.move_to_end(lookup_key)
+            cached_complete: Optional[bool] = False if lookup_key[0].startswith("radar-prov:") else (True if key[0].startswith("radar-comp:") else None)
+            return cached, True, cached_complete
         task = self._tiles_inflight.get(key)
         if task is None:
             task = asyncio.ensure_future(self._fetch_tile(key))
@@ -410,35 +456,52 @@ class MeteoFranceRadarCollector(BaseCollector[RadarFrames]):
             task.add_done_callback(lambda _t, k=key: self._tiles_inflight.pop(k, None))
         return await asyncio.shield(task)
 
-    async def _fetch_tile(self, key: tuple[str, int, int, int, int]) -> tuple[Optional[bytes], bool]:
-        """The tile of ``key`` from the gateway, and whether it is the one asked for (always, except a PIAF tile of another run)."""
-        area, epoch, z, x, y = key
+    async def _fetch_tile(self, key: tuple[str, int, int, int, int]) -> tuple[Optional[bytes], bool, Optional[bool]]:
+        """The tile of ``key`` from the gateway, whether it matches the requested PIAF run, and its upstream completeness."""
+        area_key, epoch, z, x, y = key
         client = self._tile_http_client()
         run: Optional[str] = None
-        if area.startswith(NOWCAST_KEY + ":"):
-            run = area.split(":", 1)[1]
+        want_complete: Optional[int] = None
+        area = area_key
+        if area_key.startswith("radar-prov:"):
+            area = area_key.split(":", 1)[1]
+            want_complete = 0
+        elif area_key.startswith("radar-comp:"):
+            area = area_key.split(":", 1)[1]
+            want_complete = 1
+
+        stamp = f"{epoch}-{want_complete}" if want_complete is not None else str(epoch)
+        if area_key.startswith(NOWCAST_KEY + ":"):
+            run = area_key.split(":", 1)[1]
             path = f"/v1/rain-nowcast/tiles/{epoch}/{z}/{x}/{y}.png"
         elif area == FRANCE:
-            path = f"/v1/radar/tiles/{epoch}/{z}/{x}/{y}.png"
+            path = f"/v1/radar/tiles/{stamp}/{z}/{x}/{y}.png"
         else:
-            path = f"/v1/radar/{area}/tiles/{epoch}/{z}/{x}/{y}.png"
+            path = f"/v1/radar/{area}/tiles/{stamp}/{z}/{x}/{y}.png"
         url = f"{self.base_url}{path}"
         params = None if run is None else {"run": run}
         # A kept connection the gateway closed just as the request left is asked once more by ``_get``.
         response = await self._get(client, url, params=params)
         if response.status_code == 404:
-            return None, False
+            return None, False, None
         response.raise_for_status()
         body = response.content
         if not body.startswith(PNG_SIGNATURE) or len(body) > MAX_TILE_BYTES:
             raise ValueError("radar tile: the gateway did not answer a PNG of a reasonable size")
         # The gateway names the run that drew a PIAF tile (`X-Piaf-Run`); an older gateway names none: not that run's for sure.
         exact = run is None or response.headers.get("x-piaf-run") == run
-        if exact:
-            self._tiles[key] = body
+        raw_complete = response.headers.get("x-radar-complete")
+        upstream_complete: Optional[bool] = None if raw_complete is None else (raw_complete != "0")
+        if want_complete == 1 and upstream_complete is False:
+            return None, False, False
+        # Bare URLs never cache provisional merged Europe tiles (`X-Radar-Complete: 0`); provisional-pinned (`-0`) keys are isolated.
+        cacheable = exact and (upstream_complete is not False or want_complete == 0)
+        if cacheable:
+            store_key = (area, epoch, z, x, y) if want_complete == 1 else key
+            self._tiles[store_key] = body
             while len(self._tiles) > TILE_CACHE_ENTRIES:
                 self._tiles.popitem(last=False)
-        return body, exact
+        return body, exact, upstream_complete
 
     def _tile_http_client(self) -> httpx.AsyncClient:
         """The client of the tiles (one for the life of the collector, so its connections to the gateway are kept and reused)."""

@@ -2368,7 +2368,9 @@ async def get_sea_buoys(
 
 
 RADAR_FRANCE_CACHE = "public, max-age=60"
-RADAR_TILE_CACHE = "public, max-age=86400, immutable"  # the address holds the date of the image: the tile never changes
+RADAR_TILE_CACHE = "public, max-age=86400, immutable"  # the address holds the date (and completeness) of the image: the tile never changes
+RADAR_PROVISIONAL_PINNED_CACHE = "public, max-age=300, immutable"  # `{epoch}-0` / `?complete=0` addresses the provisional tile only
+RADAR_PROVISIONAL_SHORT_CACHE = "public, max-age=60"  # bare `{epoch}` while OPERA has not arrived yet: never immutable
 # A PIAF run every 5 minutes draws the same times again: a forecast tile is immutable only under an address that holds its run
 # (`?run=`, given by `tile_url_template`); asked without it, or with another run, it is kept a minute.
 RADAR_NOWCAST_TILE_CACHE = "public, max-age=3600, immutable"
@@ -2470,6 +2472,65 @@ async def get_radar_area(response: Response, area: RadarAreaName = Path(descript
     return answer
 
 
+async def _answer_radar_area_tile(
+    area: RadarAreaName,
+    epoch: int,
+    z: int,
+    x: int,
+    y: int,
+    want_complete: Optional[int],
+) -> Response:
+    collector = aggregator.meteofrance_radar
+    if collector is None:
+        raise HTTPException(status_code=404, detail="the radar gateway is not configured on this instance")
+    frames = await collector.frames(area.value)
+    if frames is None:
+        raise HTTPException(status_code=503, detail="the radar gateway does not answer")
+    if epoch not in frames.epochs or not frames.min_zoom <= z <= frames.max_zoom or x >= 2**z or y >= 2**z:
+        raise HTTPException(status_code=404, detail="no such radar tile")
+    if want_complete == 0 and area.value != "europe":
+        raise HTTPException(status_code=404, detail="no provisional radar tile for this area")
+    if not tile_touches(frames, z, x, y):
+        if want_complete == 1 and not frames.is_complete(epoch):
+            raise HTTPException(status_code=404, detail="no completed radar image yet")
+        cache_hdr = RADAR_PROVISIONAL_PINNED_CACHE if want_complete == 0 else RADAR_TILE_CACHE
+        return Response(content=TRANSPARENT_PNG, media_type="image/png", headers={"Cache-Control": cache_hdr})
+    try:
+        png, upstream_complete = await collector.tile_with_status(epoch, z, x, y, area.value, complete=want_complete)
+    except Exception:
+        raise HTTPException(status_code=503, detail="the radar gateway does not answer") from None
+    if png is None:
+        raise HTTPException(status_code=404, detail="no such radar image")
+    if upstream_complete is False:
+        headers = {
+            "Cache-Control": RADAR_PROVISIONAL_PINNED_CACHE if want_complete == 0 else RADAR_PROVISIONAL_SHORT_CACHE,
+            "X-Radar-Complete": "0",
+        }
+        return Response(content=png, media_type="image/png", headers=headers)
+    headers = {"Cache-Control": RADAR_TILE_CACHE}
+    if upstream_complete is True:
+        headers["X-Radar-Complete"] = "1"
+    return Response(content=png, media_type="image/png", headers=headers)
+
+
+@app.get(
+    "/v1/radar/{area}/tiles/{epoch}-{complete_bit}/{z}/{x}/{y}.png",
+    tags=["Weather"],
+    response_class=Response,
+    include_in_schema=False,
+)
+async def get_radar_area_versioned_tile(
+    area: RadarAreaName = Path(description="The radar mosaic: " + RADAR_AREA_DOC),
+    epoch: int = Path(ge=1, le=4_102_444_800),
+    complete_bit: int = Path(ge=0, le=1),
+    z: int = Path(ge=0, le=22),
+    x: int = Path(ge=0),
+    y: int = Path(ge=0),
+) -> Response:
+    """A tile of a radar mosaic addressed by its completeness-pinned stamp (`{epoch}-0` or `{epoch}-1`)."""
+    return await _answer_radar_area_tile(area, epoch, z, x, y, complete_bit)
+
+
 @app.get(
     "/v1/radar/{area}/tiles/{epoch}/{z}/{x}/{y}.png",
     tags=["Weather"],
@@ -2479,7 +2540,7 @@ async def get_radar_area(response: Response, area: RadarAreaName = Path(descript
         404: {"description": "No such image (not in `GET /v1/radar/{area}`), no radar here, or a tile outside the map."},
         503: {"description": "The gateway that draws the tiles does not answer."},
     },
-    description="One tile of an image of a radar mosaic (see `GET /v1/radar/{area}`). Immutable: cached for a day.",
+    description="One tile of an image of a radar mosaic (see `GET /v1/radar/{area}`). Immutable when complete or pinned by stamp.",
 )
 async def get_radar_area_tile(
     area: RadarAreaName = Path(description="The radar mosaic: " + RADAR_AREA_DOC),
@@ -2487,25 +2548,15 @@ async def get_radar_area_tile(
     z: int = Path(ge=0, le=22),
     x: int = Path(ge=0),
     y: int = Path(ge=0),
+    complete: Optional[int] = Query(
+        default=None,
+        ge=0,
+        le=1,
+        description="Optional completeness pin (`1` = full mosaic only, `0` = provisional metropolitan-only tile on `europe`).",
+    ),
 ) -> Response:
     """A tile of a radar mosaic, relayed from the gateway."""
-    collector = aggregator.meteofrance_radar
-    if collector is None:
-        raise HTTPException(status_code=404, detail="the radar gateway is not configured on this instance")
-    frames = await collector.frames(area.value)
-    if frames is None:
-        raise HTTPException(status_code=503, detail="the radar gateway does not answer")
-    if epoch not in frames.epochs or not frames.min_zoom <= z <= frames.max_zoom or x >= 2**z or y >= 2**z:
-        raise HTTPException(status_code=404, detail="no such radar tile")
-    if not tile_touches(frames, z, x, y):
-        return Response(content=TRANSPARENT_PNG, media_type="image/png", headers={"Cache-Control": RADAR_TILE_CACHE})
-    try:
-        png = await collector.tile(epoch, z, x, y, area.value)
-    except Exception:
-        raise HTTPException(status_code=503, detail="the radar gateway does not answer") from None
-    if png is None:
-        raise HTTPException(status_code=404, detail="no such radar image")
-    return Response(content=png, media_type="image/png", headers={"Cache-Control": RADAR_TILE_CACHE})
+    return await _answer_radar_area_tile(area, epoch, z, x, y, complete)
 
 
 ACTIVITIES_ERRORS: dict[int | str, dict[str, Any]] = {

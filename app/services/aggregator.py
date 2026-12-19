@@ -2780,13 +2780,21 @@ class AggregatorService:
         )
         radar_meta = radar_meta or {}
         # In France and in the overseas areas of its radars the radar is Météo-France's, in Europe OPERA's and in North America ECCC's,
-        # relayed by this API (``GET /v1/radar/{area}``); elsewhere, or when the gateway has no image, RainViewer's when it is on.
+        # relayed by this API (``GET /v1/radar/{area}``); elsewhere, or when the gateway has no complete image for the point, RainViewer's when it is on.
         if france_radar_frames is not None and radar_area is not None:
-            radar_meta = {
-                "radar_tile_url_template": radar_tile_path(radar_area).replace("{epoch}", str(france_radar_frames.epochs[-1])),
-                "radar_timestamp_utc": france_radar_frames.epochs[-1],
-                "credit": credits_of(radar_area),
-            }
+            selected_epoch = (
+                france_radar_frames.latest_complete_epoch
+                if radar_area == "europe"
+                else france_radar_frames.epochs[-1]
+            )
+            if selected_epoch is not None:
+                radar_meta = {
+                    "radar_tile_url_template": radar_tile_path(radar_area).replace(
+                        "{epoch}", france_radar_frames.stamp_of(selected_epoch)
+                    ),
+                    "radar_timestamp_utc": selected_epoch,
+                    "credit": credits_of(radar_area, complete=france_radar_frames.is_complete(selected_epoch)),
+                }
 
         if include_marine and self.simulation_active and self.active_scenario == SimulationScenario.SEVERE_SQUALL_MARINE:
             marine_conditions = MarineConditions(
