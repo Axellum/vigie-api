@@ -9,12 +9,15 @@ from __future__ import annotations
 import gzip
 import json
 import re
+from functools import lru_cache
 from pathlib import Path
 
 import pytest
-from shapely.geometry import shape
+import shapely
+from shapely.geometry import box, shape
 
 from app.collectors.meteoalarm import COUNTRY_FEEDS
+from app.collectors.meteofrance import DEPARTMENTS
 from app.services.geoindex import (
     DATA_DIR,
     CountryIndex,
@@ -134,6 +137,7 @@ def test_the_shapes_are_small_enough_to_live_in_the_repository() -> None:
     sizes = {path.name: path.stat().st_size for path in DATA_DIR.glob("*.geojson.gz")}
     assert set(sizes) == {
         "countries.geojson.gz",
+        "departments-fr.geojson.gz",
         "eaws-euregio-regions.geojson.gz",
         "geocodes-meteofrance-om.geojson.gz",
         "geocodes-nuts.geojson.gz",
@@ -151,6 +155,8 @@ def test_the_shapes_are_small_enough_to_live_in_the_repository() -> None:
     assert sizes["provinces-tr.geojson.gz"] < 64 * 1024, sizes
     # The 46 avalanche forecast regions of NVE (Norway and Svalbard): about 16 KiB.
     assert sizes["nve-avalanche-regions.geojson.gz"] < 32 * 1024, sizes
+    # The 96 departments of metropolitan France of the IGN that place a point (not drawn): about 460 KiB.
+    assert sizes["departments-fr.geojson.gz"] < 512 * 1024, sizes
 
 
 def test_a_point_belongs_to_the_one_region_it_lies_in() -> None:
@@ -162,6 +168,88 @@ def test_a_point_belongs_to_the_one_region_it_lies_in() -> None:
 def test_a_point_on_the_coast_belongs_to_the_nearest_region_within_the_margin() -> None:
     inside = default_geometries().codes_at(43.38, 3.70)  # a few hundred metres off Sète, in the simplification gap
     assert ("NUTS3", "FR813") in inside
+
+
+def _french_places(kind: str) -> list[list[object]]:
+    """The towns (``town``) or the beaches (``beach``) of metropolitan France of the bundled towns list."""
+    with gzip.open(DATA_DIR / "towns.json.gz", "rt", encoding="utf-8") as handle:
+        towns = json.load(handle)["towns"]
+    return [row for row in towns if row[3] == "FR" and row[7] == kind and 41.0 < row[4] < 51.5 and -5.5 < row[5] < 10.0]
+
+
+@lru_cache(maxsize=1)
+def _nuts_names() -> dict[str, str]:
+    with gzip.open(DATA_DIR / "geocodes-nuts.geojson.gz", "rt", encoding="utf-8") as handle:
+        return {f["properties"]["code"]: f["properties"]["name"] for f in json.load(handle)["features"]}
+
+
+def _department_names(lat: float, lon: float) -> set[str]:
+    """The names of the departments a point belongs to (a department has an old NUTS3 code and a new one, with one name)."""
+    names = _nuts_names()
+    return {names[code] for scheme, code in default_geometries().codes_at(lat, lon) if scheme == "NUTS3"}
+
+
+def test_every_commune_of_the_towns_list_is_placed_in_its_own_department() -> None:
+    """The 987 communes of metropolitan France of the list, at their town hall, against the department of their INSEE code.
+
+    With the Natural Earth shapes alone (1:10 million, simplified to 500 m), 27 fell in a neighbour: Boulogne-Billancourt,
+    Montreuil, Neuilly-sur-Seine, Vincennes and Saint-Mandé in Paris, Sartrouville in the Val-d'Oise, Dinard in the
+    Côtes-d'Armor, Gisors in the Oise...
+    """
+    names = _nuts_names()
+    communes = [row for row in _french_places("town") if str(row[0]).startswith("fr-")]
+    assert len(communes) > 900
+    wrong = []
+    for row in communes:
+        expected = names[DEPARTMENTS[str(row[0])[3:5]][0]]
+        found = _department_names(float(row[4]), float(row[5]))  # type: ignore[arg-type]
+        if found != {expected}:
+            wrong.append(f"{row[1]} ({row[0]}): {sorted(found)}")
+    assert wrong == []
+
+
+def test_every_beach_of_metropolitan_france_is_placed_in_one_department() -> None:
+    """The 3,125 beaches of metropolitan France of the list: each in one department.
+
+    A beach lies on the sand, often below the line the coast is drawn with: with the Natural Earth shapes, 141 were in no
+    department and 23 in two. Outside every department of the IGN (which leave no gap between neighbours), a point takes the
+    nearest one.
+    """
+    beaches = _french_places("beach")
+    assert len(beaches) > 3000
+    wrong = [f"{row[1]} ({row[4]}, {row[5]}): {sorted(found)}" for row in beaches if len(found := _department_names(float(row[4]), float(row[5]))) != 1]  # type: ignore[arg-type]
+    assert wrong == []
+
+
+def test_a_department_places_a_point_with_the_ign_outline_but_is_drawn_with_the_light_one() -> None:
+    index = default_geometries()
+    code = DEPARTMENTS["92"][0]  # the Hauts-de-Seine
+    with gzip.open(DATA_DIR / "geocodes-nuts.geojson.gz", "rt", encoding="utf-8") as handle:
+        light = next(shape(f["geometry"]) for f in json.load(handle)["features"] if f["properties"]["code"] == code)
+    assert index.get("NUTS3", code).equals(light)  # what a warning of the department is drawn with
+    assert ("NUTS3", code) in index.codes_at(48.836, 2.241)  # the town hall of Boulogne-Billancourt, in Paris for Natural Earth
+    assert _department_names(48.632, -2.055) == {"Ille-et-Vilaine"}  # the town hall of Dinard
+
+
+def test_outside_every_shape_of_a_system_with_no_gap_a_point_takes_the_nearest_one() -> None:
+    left, right = box(0.0, 0.0, 1.0, 1.0), box(1.0, 0.0, 2.0, 1.0)
+    drawn = {("FINE", "L"): left, ("FINE", "R"): right, ("COARSE", "L"): left, ("COARSE", "R"): right}
+    index = GeometryIndex(drawn, placing={("FINE", "L"): left, ("FINE", "R"): right})
+    # 0.005 degree below the left square, 0.011 from the corner of the right one.
+    assert index.codes_at(-0.005, 0.99) == {("FINE", "L"), ("COARSE", "L"), ("COARSE", "R")}
+    # Almost as near to both (0.005 and 0.00502 degree): both.
+    assert index.codes_at(-0.005, 0.9995) == {("FINE", "L"), ("FINE", "R"), ("COARSE", "L"), ("COARSE", "R")}
+    assert index.codes_at(0.5, 0.5) == {("FINE", "L"), ("COARSE", "L")}  # inside: the exact answer
+    assert index.codes_at(-0.5, 0.5) == set()  # beyond the margin
+
+
+def test_a_finer_shape_takes_the_place_of_a_drawn_one_only_for_its_own_code() -> None:
+    drawn = {("NUTS3", "A"): box(0.0, 0.0, 1.0, 1.0)}
+    fine = box(0.0, 0.0, 1.2, 1.0)
+    index = GeometryIndex(drawn, placing={("NUTS3", "A"): fine, ("NUTS3", "UNKNOWN"): box(5.0, 5.0, 6.0, 6.0)})
+    assert index.codes_at(0.5, 1.1) == {("NUTS3", "A")}  # in the finer shape only
+    assert index.codes_at(5.5, 5.5) == set() and not index.has("NUTS3", "UNKNOWN")  # a code no warning shape has: ignored
+    assert shapely.equals(index.get("NUTS3", "A"), box(0.0, 0.0, 1.0, 1.0))
 
 
 def test_a_point_far_from_any_region_belongs_to_none() -> None:

@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from shapely.geometry import shape
 
 from app.services.geoindex import DATA_DIR, CountryIndex, GeometryIndex
 from tools import build_geometries as tool
@@ -291,3 +292,100 @@ def test_a_download_is_kept_and_not_asked_again(tmp_path: Path, monkeypatch: pyt
     assert tool.download("https://example.test/a", target).read_bytes() == b"data"
     assert tool.download("https://example.test/a", target).read_bytes() == b"data"
     assert calls == ["https://example.test/a"]
+
+
+# ---------------------------------------------------------------- the departments of the IGN that place a point
+
+
+def ign_departments(skip: str = "", matched: int | None = None) -> dict[str, Any]:
+    """What the WFS of the Géoplateforme answers, in miniature: each department of ``DEPARTMENTS`` a square of a grid, the Ain
+    and the Aisne sharing a border that zigzags by 0.0002 degree (less than the tolerance), and Guadeloupe (left out)."""
+    from app.collectors.meteofrance import DEPARTMENTS
+
+    def cell(n: int) -> tuple[float, float]:
+        return -4.0 + (n % 12) * 0.5, 42.0 + (n // 12) * 0.5
+
+    zigzag = [(-3.5 + (0.0002 if k % 2 else 0.0), 42.0 + k * 0.01) for k in range(51)]  # from the bottom to the top
+    features = []
+    for n, insee in enumerate(sorted(DEPARTMENTS)):
+        if insee == skip:
+            continue
+        lon, lat = cell(n)
+        if n == 0:  # the Ain: its right side is the zigzag
+            ring = [(lon, lat), *zigzag, (lon, lat + 0.5), (lon, lat)]
+        elif n == 1:  # the Aisne: its left side is the same zigzag, the other way
+            ring = [(lon, lat), (lon + 0.5, lat), (lon + 0.5, lat + 0.5), *reversed(zigzag)]
+        else:
+            ring = [(lon, lat), (lon + 0.5, lat), (lon + 0.5, lat + 0.5), (lon, lat + 0.5), (lon, lat)]
+        geometry = {"type": "Polygon", "coordinates": [[list(point) for point in ring]]}
+        features.append({"type": "Feature", "properties": {"code_insee": insee, "nom_officiel": f"Dep {insee}"}, "geometry": geometry})
+    features.append({"type": "Feature", "properties": {"code_insee": "971", "nom_officiel": "Guadeloupe"}, "geometry": square(-61.7, 16.1, 0.3)})
+    total = len(features) if matched is None else matched
+    return {"type": "FeatureCollection", "numberMatched": total, "numberReturned": len(features), "features": features}
+
+
+def write_nuts(path: Path) -> None:
+    """The NUTS3 shapes the departments are keyed by: one far square each, the Drôme with its old code and its new one."""
+    from app.collectors.meteofrance import DEPARTMENTS
+
+    features = [tool.feature(shape(square(20.0, 60.0, 0.1)), {"scheme": "NUTS3", "code": nuts, "name": name, "country": "FR"}) for nuts, name in DEPARTMENTS.values()]
+    features.append(tool.feature(shape(square(20.0, 60.0, 0.1)), {"scheme": "NUTS3", "code": "FRK26", "name": "Drôme", "country": "FR"}))
+    tool.write_collection(path, features, "NUTS regions")
+
+
+def test_the_departments_are_the_96_of_the_metropole_keyed_by_their_nuts3_codes(tmp_path: Path) -> None:
+    source, nuts = tmp_path / "wfs.json", tmp_path / "geocodes-nuts.geojson.gz"
+    source.write_text(json.dumps(ign_departments()), encoding="utf-8")
+    write_nuts(nuts)
+    features = tool.build_departments_fr(source, nuts)
+    assert len(features) == 96 and [f["properties"]["insee"] for f in features] == sorted(f["properties"]["insee"] for f in features)
+    assert "971" not in {f["properties"]["insee"] for f in features}  # an overseas department: its warnings carry their own shapes
+    drome = next(f["properties"] for f in features if f["properties"]["insee"] == "26")
+    assert drome == {"scheme": "NUTS3", "code": "FR713", "codes": ["FR713", "FRK26"], "insee": "26", "name": "Dep 26"}
+    decimals = {len(str(x).split(".")[1]) for f in features for ring in f["geometry"]["coordinates"] for point in ring for x in point if "." in str(x)}
+    assert max(decimals) <= 4
+
+
+def test_two_neighbours_keep_one_border_with_no_gap_and_no_overlap(tmp_path: Path) -> None:
+    """The departments are simplified together: the border they share is one line, simplified once."""
+    source, nuts = tmp_path / "wfs.json", tmp_path / "geocodes-nuts.geojson.gz"
+    source.write_text(json.dumps(ign_departments()), encoding="utf-8")
+    write_nuts(nuts)
+    by_insee = {f["properties"]["insee"]: shape(f["geometry"]) for f in tool.build_departments_fr(source, nuts)}
+    ain, aisne = by_insee["01"], by_insee["02"]
+    assert ain.intersection(aisne).area == 0 and ain.touches(aisne)
+    assert abs(ain.union(aisne).area - 0.5) < 1e-9  # the two squares of 0.5 degree, no gap between them
+    assert len(ain.exterior.coords) < 20  # the zigzag of 51 points is simplified away (a few points stay on the line)
+
+
+@pytest.mark.parametrize(("skip", "matched", "message"), [("13", None, "no shape for the departments"), ("", 200, "ask again")])
+def test_a_department_missing_from_the_answer_stops_the_build(tmp_path: Path, skip: str, matched: int | None, message: str) -> None:
+    source, nuts = tmp_path / "wfs.json", tmp_path / "geocodes-nuts.geojson.gz"
+    source.write_text(json.dumps(ign_departments(skip, matched)), encoding="utf-8")
+    write_nuts(nuts)
+    with pytest.raises(ValueError, match=message):
+        tool.build_departments_fr(source, nuts)
+
+
+def test_run_builds_the_departments_and_the_api_places_a_point_with_them(tmp_path: Path) -> None:
+    asked: list[tuple[str, dict[str, str] | None]] = []
+
+    def fetch(url: str, destination: Path, params: dict[str, str] | None = None) -> Path:
+        asked.append((url, params))
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_text(json.dumps(ign_departments()), encoding="utf-8")
+        return destination
+
+    out = tmp_path / "out"
+    write_nuts(out / "geocodes-nuts.geojson.gz")
+    assert tool.run(["--departments-fr", "--cache-dir", str(tmp_path / "cache"), "--out-dir", str(out)], fetch=fetch) == 0
+    assert asked == [(tool.IGN_WFS_URL, tool.IGN_DEPARTMENTS_PARAMS)]
+    assert sorted(path.name for path in out.iterdir()) == ["departments-fr.geojson.gz", "geocodes-nuts.geojson.gz"]
+    collection = json.loads(gzip.decompress((out / "departments-fr.geojson.gz").read_bytes()))
+    assert "Licence Ouverte 2.0" in collection["licence"]
+    index = GeometryIndex.from_disk(out)
+    # The point is far from the NUTS3 square of the Drôme, in the square the IGN gives it: placed there, by both of its codes.
+    drome = next(f for f in collection["features"] if f["properties"]["insee"] == "26")
+    lon, lat = shape(drome["geometry"]).representative_point().coords[0]
+    assert index.codes_at(lat, lon) == {("NUTS3", "FR713"), ("NUTS3", "FRK26")}
+    assert index.get("NUTS3", "FR713").bounds == (20.0, 60.0, 20.1, 60.1)  # still drawn with the NUTS3 square
