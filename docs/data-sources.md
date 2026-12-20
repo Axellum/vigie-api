@@ -79,7 +79,9 @@ centres): for a storm near you, the national service is the official source. A s
 
 **An information statement is not an alert**, nor is a cancellation, a test or an exercise (only `Actual` messages count), a threat
 class that is in no table, or the "final" PTWC message (a CAP with no `info`), which ends the event. A threat message has no end of
-its own and counts for three hours (ours). The 36 information statements of the 40 bulletins of 2026-10-20 are counted and never
+its own (no CAP `expires`; its text says the next message will be issued in one hour, or sooner) and counts for three hours after
+it was sent (ours), as a hazard and in `GET /v1/vigilances`, where its `expires_utc` stays null, also when the last answer of the
+centres is served stale. The 36 information statements of the 40 bulletins of 2026-10-20 are counted and never
 downloaded. The list is read, not the per-centre "latest" file: it holds only the newest bulletin of any product, so an
 information statement could hide a threat.
 
