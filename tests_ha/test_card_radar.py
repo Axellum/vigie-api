@@ -84,7 +84,8 @@ LOOP = r"""
     addSource: (id, s) => { sources.set(id, s); }, removeSource: (id) => { sources.delete(id); },
     addLayer: (l, before) => { layers.splice(before ? layers.findIndex((x) => x.id === before) : layers.length, 0, { id: l.id, type: l.type, fade: l.paint['raster-fade-duration'] }); opacity.set(l.id, l.paint['raster-opacity']); },
     removeLayer: (id) => { layers.splice(layers.findIndex((l) => l.id === id), 1); opacity.delete(id); },
-    setPaintProperty: (id, key, v) => { if (key === 'raster-opacity') opacity.set(id, v); } };
+    setPaintProperty: (id, key, v) => { if (key === 'raster-opacity') opacity.set(id, v); },
+    isSourceLoaded: () => true };  // every image has its tiles here: the wait for them is `test_each_image_waits_for_its_tiles`
   const realTimeout = setTimeout, timers = [];
   setTimeout = (fn, ms) => { timers.push({ fn, ms }); return timers.length; };
   clearTimeout = () => {};
@@ -150,3 +151,57 @@ def test_a_tile_is_read_with_the_login_of_the_screen() -> None:
     """, {})
     assert out["asked"] == [["/api/vigie/e1/radar/france/1795884600/6/31/21.png", True], ["/api/vigie/e1/radar/france/1795884600/6/31/22.png", True]]
     assert out["bytes"] == 5 and out["failed"] == "Vigie card radar: HTTP 503"
+
+
+WAIT = r"""
+  // A fake of MapLibre whose sources have their tiles when the test says so (`tiles`), and which draws a frame when told.
+  const layers = [{ id: 'place-label', type: 'symbol' }], sources = new Map(), ready = new Set(), frames = [];
+  const map = { getZoom: () => 6, getCenter: () => ({ lng: 2, lat: 46.5 }),
+    getBounds: () => ({ getWest: () => -3, getSouth: () => 43, getEast: () => 7, getNorth: () => 50 }),
+    getStyle: () => ({ layers }), getLayer: (id) => layers.find((l) => l.id === id), getSource: (id) => sources.get(id),
+    addSource: (id, s) => { sources.set(id, s); }, removeSource: (id) => { sources.delete(id); },
+    addLayer: (l) => { layers.push({ id: l.id, type: l.type }); }, removeLayer: (id) => { layers.splice(layers.findIndex((l) => l.id === id), 1); },
+    setPaintProperty: () => {}, isSourceLoaded: (id) => ready.has(id), once: (name, fn) => { if (name === 'render') frames.push(fn); } };
+  const realTimeout = setTimeout, timers = [];
+  setTimeout = (fn, ms) => { const t = { fn, ms, live: true }; timers.push(t); return t; };
+  clearTimeout = (t) => { if (t) t.live = false; };
+  const live = () => timers.filter((t) => t.live).map((t) => t.ms);
+  const fire = (ms) => { const t = timers.find((x) => x.live && x.ms === ms); if (t) { t.live = false; t.fn(); } return !!t; };
+  const card = Object.create(VigieCard.prototype);
+  Object.assign(card, { _gl: map, _glReady: true, _page: 'map', isConnected: true, _mapOn: { towns: false, flow: false, wind: false, radar: true },
+    _config: { type: 'custom:vigie-card', entry_id: 'e1' }, _render() {}, _hass: { callWS: async () => i.answer } });
+  const id = (k) => 'vigie-radar-' + i.answer.frames[k];
+  const tiles = (k) => { ready.add(id(k)); card._radarWaiting?.(); };  // MapLibre's 'sourcedata' once the tiles of image k are in
+  const at = () => card._radarState.index;
+  card._radarSync(); for (let k = 0; k < 6; k++) await new Promise((r) => realTimeout(r, 0));
+  tiles(7);
+  card._radarPlay(true);
+  const start = { index: at(), playing: card._radarState.playing, waits: live() };
+  tiles(0); const first = { index: at(), waits: live() };
+  fire(600); const early = at();
+  tiles(1); const second = at();
+  fire(600); fire(1800); const given = at();
+  // The end of a move: the source of image 3 says it is loaded, with the tiles of the view left, until MapLibre draws a frame.
+  card._radarMoveEnd?.(); ready.add(id(3)); fire(600); const moved = at();
+  frames.splice(0).forEach((f) => f()); const drawn = at();
+  for (const k of [4, 5, 6]) { tiles(k); fire(600); }
+  const loaded = { index: at(), waits: live() };
+  fire(600); const last = { index: at(), waits: live() };
+  card._radarPlay(false); tiles(0);
+  const stopped = { index: at(), playing: card._radarState.playing, waits: live() };
+  return { start, first, early, second, given, moved, drawn, loaded, last, stopped };
+"""
+
+
+def test_each_image_waits_for_its_tiles() -> None:
+    out = run(WAIT, {"answer": ANSWER})
+    # Play on the newest image: it stays shown while the oldest has no tiles (every image is asked now), at most 1.8 s.
+    assert out["start"] == {"index": 7, "playing": True, "waits": [1800]}
+    assert out["first"] == {"index": 0, "waits": [600, 1800]}
+    # A step waits past its 600 ms for the tiles of the next image, and goes on without them after 1.8 s.
+    assert (out["early"], out["second"], out["given"]) == (0, 1, 2)
+    # After a move, a source is believed loaded only once MapLibre has drawn the frame that asks for the tiles of the new view.
+    assert (out["moved"], out["drawn"]) == (2, 3)
+    # An image whose tiles are in is shown after its time alone (the newest 1.5 s), with no guard.
+    assert out["loaded"] == {"index": 6, "waits": [600]} and out["last"] == {"index": 7, "waits": [1500]}
+    assert out["stopped"] == {"index": 7, "playing": False, "waits": []}

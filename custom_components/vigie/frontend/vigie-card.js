@@ -7777,6 +7777,8 @@ const RADAR_AREAS = { // France when the view overlaps the mainland, an area ove
   france: [-5.5, 41.2, 9.8, 51.3], antilles: [-66, 10.59, -57, 21], reunion: [51, -25.02, 62.02, -16], 'new-caledonia': [159.7, -27.27, 171.58, -16.2],
 };
 const RADAR_MIN_ZOOM = 3, RADAR_STEP_MS = 600, RADAR_LAST_MS = 1500, RADAR_OPACITY = 0.85, RADAR_FRESH_MS = 5 * 60 * 1000;
+// The longest a step of the loop waits for the tiles of its image (a tile refused, a slow relay): the website's `LOAD_GUARD_MS`.
+const RADAR_GUARD_MS = 1800;
 const RADAR_PROTOCOL = 'vigie-ha'; // `vigie-ha:///api/vigie/\u2026`: a tile of the integration, read by `radarTileFetch`
 const RADAR_LAYER = 'vigie-radar-';
 let radarHass = null; // the Home Assistant of the last card drawn: its login reads the tiles of every card of the page
@@ -8557,7 +8559,10 @@ class VigieCard extends HTMLElement {
         this._render();
       });
       map.on('move', () => { this._mapPinsLayout(); this._mapMineLayout(); this._mapTownsMove(); this._mapWindMove(); });
-      map.on('moveend', () => { this._mapThin(); this._mapPinsLayout(); this._mapMineLayout(); this._mapWindLayout(); this._mapTownsLayout(); this._flowSync(); this._windSync(); this._radarSync(); });
+      map.on('moveend', () => { this._radarMoveEnd(); this._mapThin(); this._mapPinsLayout(); this._mapMineLayout(); this._mapWindLayout(); this._mapTownsLayout(); this._flowSync(); this._windSync(); this._radarSync(); });
+      // A step of the radar that waits for the tiles of its image looks again when a radar source changes, and when the map rests.
+      map.on('sourcedata', (e) => { if (e?.sourceId?.startsWith(RADAR_LAYER)) this._radarWaiting?.(); });
+      map.on('idle', () => { this._radarMoved = false; this._radarWaiting?.(); });
       // The towns once the map rests with its tiles (a gesture's end, a tile come late): read from the tiles, not from the names.
       map.on('idle', () => this._mapTowns());
       map.on('click', (e) => this._mapClick(e));
@@ -9312,27 +9317,63 @@ class VigieCard extends HTMLElement {
       ids.set(id, list.tiles);
     }
   }
+  // Played from the oldest image, as the website. Every image is asked at once; the newest stays shown until the oldest has its
+  // tiles, and each step waits for those of the next image (at most RADAR_GUARD_MS): the first loop shows no empty image.
   _radarPlay(on) {
     const r = this._radarState;
     if (!on) { this._radarStop(); return; }
     if (!r || r.status !== 'ok' || r.list.frames.length < 2) return;
-    if (r.index >= r.list.frames.length - 1) r.index = 0; // from the oldest, as the website
     r.playing = true; r.preload = true;
-    this._radarLayers(r); this._radarShow(); this._radarTick();
+    this._radarLayers(r); this._radarShow();
+    if (r.index < r.list.frames.length - 1) { this._radarTick(); return; }
+    this._radarWait(r.list.frames[0], 0, () => { r.index = 0; this._radarLayers(r); this._radarShow(); this._radarTick(); });
   }
   _radarTick() {
-    clearTimeout(this._radarTimer);
+    this._radarUnwait();
     const r = this._radarState;
     if (!r?.playing || !r.list) return;
-    this._radarTimer = setTimeout(() => {
-      const s = this._radarState;
-      if (!s?.playing || !s.list) return;
-      s.index = (s.index + 1) % s.list.frames.length;
-      this._radarLayers(s); this._radarShow(); this._radarTick();
-    }, radarDelay(r.index, r.list.frames.length));
+    const n = r.list.frames.length;
+    this._radarWait(r.list.frames[(r.index + 1) % n], radarDelay(r.index, n), () => {
+      r.index = (r.index + 1) % r.list.frames.length;
+      this._radarLayers(r); this._radarShow(); this._radarTick();
+    });
+  }
+  // `go` once `ms` have passed and the image `epoch` has its tiles of the view, or RADAR_GUARD_MS after the wait began; only
+  // while the same radar plays, and only for the last wait asked.
+  _radarWait(epoch, ms, go) {
+    this._radarUnwait();
+    const r = this._radarState;
+    let slept = !(ms > 0), given = false;
+    const look = () => {
+      if (this._radarWaiting !== look) return;
+      if (this._radarState !== r || !r?.playing || !r.list) { this._radarUnwait(); return; }
+      if (!slept || !(given || this._radarLoaded(epoch))) return;
+      this._radarUnwait(); go();
+    };
+    this._radarWaiting = look;
+    if (!slept) this._radarTimer = setTimeout(() => { slept = true; look(); }, ms);
+    if (!this._radarLoaded(epoch)) this._radarGuard = setTimeout(() => { given = true; look(); }, RADAR_GUARD_MS);
+    look();
+  }
+  _radarUnwait() {
+    clearTimeout(this._radarTimer); clearTimeout(this._radarGuard);
+    this._radarTimer = this._radarGuard = this._radarWaiting = null;
+  }
+  // The tiles of an image in the view are all in (or refused). Not from the end of a move to the next frame MapLibre draws: that
+  // frame asks for the tiles of the new view, and until then a source says it is loaded with those of the view left (the
+  // website's `radarViewPending`, vigie-web#357).
+  _radarLoaded(epoch) {
+    const map = this._gl, id = `${RADAR_LAYER}${epoch}`;
+    if (!map || this._radarMoved) return false;
+    try { return !!map.getSource(id) && map.isSourceLoaded(id); } catch (err) { return false; }
+  }
+  _radarMoveEnd() {
+    const map = this._gl, move = (this._radarMoves = (this._radarMoves || 0) + 1);
+    this._radarMoved = true;
+    map?.once?.('render', () => { if (move !== this._radarMoves) return; this._radarMoved = false; this._radarWaiting?.(); });
   }
   _radarStop() {
-    clearTimeout(this._radarTimer); this._radarTimer = null;
+    this._radarUnwait();
     const r = this._radarState;
     if (r?.playing) { r.playing = false; this._radarShow(); }
   }
