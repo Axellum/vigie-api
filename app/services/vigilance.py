@@ -257,6 +257,19 @@ def keep_the_strongest(vigilances: list[Vigilance]) -> dict[str, Vigilance]:
     return kept
 
 
+def _more_recent(fallback: VigilanceCoverage, copy: VigilanceCoverage) -> bool:
+    """Whether the answer of ``fallback`` is more recent than ``copy``, a copy read back after a restart: a fresh answer always is,
+    a stale one when it is younger (``fetched_age_s``)."""
+    if fallback.status == "ok":
+        return True
+    return (
+        fallback.status == "stale"
+        and fallback.fetched_age_s is not None
+        and copy.fetched_age_s is not None
+        and fallback.fetched_age_s < copy.fetched_age_s
+    )
+
+
 class VigilanceService:
     """The warnings for a point or a country, and the changes to push."""
 
@@ -841,7 +854,8 @@ class VigilanceService:
         """The national source of ``country``, and MeteoAlarm when the national source gave no answer.
 
         A copy of the national source kept before a restart and read back (ADR 0099) gives way to MeteoAlarm when MeteoAlarm answers,
-        as the national source did without a copy; it stays when MeteoAlarm cannot answer either.
+        as the national source did without a copy, or serves its own last answer and that answer is more recent than the copy (the newest
+        answer wins); it stays when MeteoAlarm has nothing more recent.
         """
         if data.coverage.status != "unavailable" and not data.restored:
             return [data]
@@ -850,12 +864,13 @@ class VigilanceService:
         fallback.note = "Used because the national service gave no answer; its copies of the warnings may not be matched to a point."
         if not data.restored:
             return [data, fallback]
-        if fallback.coverage.status == "ok":
+        if _more_recent(fallback.coverage, data.coverage):
             gave_way = VigilanceCoverage(
                 source=data.source,
                 country=data.country,
                 status="unavailable",
-                note="The provider gave no answer; its last answer, kept from before a restart, gives way to MeteoAlarm, which answered.",
+                note="The provider gave no answer; its last answer, kept from before a restart, gives way to MeteoAlarm, whose answer is "
+                "more recent.",
             )
             return [SourceData(data.source, data.country, [], gave_way), fallback]
         return [data]
