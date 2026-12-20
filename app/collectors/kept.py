@@ -257,17 +257,30 @@ class KeptAnswers:
         conn = self._connect()
         if conn is None:
             return "no_database"
-        with closing(conn), conn:
-            row = conn.execute(
-                "SELECT length(value) FROM collector_kept WHERE provider_id = ? AND cache_key = ?", (provider_id, cache_key)
-            ).fetchone()
-            (total,) = conn.execute("SELECT coalesce(sum(length(value)), 0) FROM collector_kept").fetchone()
-            if total - (row[0] if row else 0) + len(blob) > TABLE_MAX_BYTES:
-                return "table_full"
-            conn.execute(
-                "INSERT OR REPLACE INTO collector_kept (provider_id, cache_key, read_utc, schema, value) VALUES (?, ?, ?, ?, ?)",
-                (provider_id, cache_key, read_utc, schema, sqlite3.Binary(blob)),
-            )
+        with closing(conn):
+            # The size of the table is read under the write lock (``BEGIN IMMEDIATE``): two writers at once (the threads of one
+            # process, or two processes on one database) cannot both find room for the last row and pass ``TABLE_MAX_BYTES``. The
+            # database is the storage's, which puts it in WAL when it starts (``storage_wal.py``; the mode stays in the file): the
+            # readers of the other tables are not held by this lock, only another writer, for the time of one row (``busy_timeout``).
+            conn.isolation_level = None
+            conn.execute("BEGIN IMMEDIATE")
+            try:
+                row = conn.execute(
+                    "SELECT length(value) FROM collector_kept WHERE provider_id = ? AND cache_key = ?", (provider_id, cache_key)
+                ).fetchone()
+                (total,) = conn.execute("SELECT coalesce(sum(length(value)), 0) FROM collector_kept").fetchone()
+                if total - (row[0] if row else 0) + len(blob) > TABLE_MAX_BYTES:
+                    conn.execute("ROLLBACK")
+                    return "table_full"
+                conn.execute(
+                    "INSERT OR REPLACE INTO collector_kept (provider_id, cache_key, read_utc, schema, value) VALUES (?, ?, ?, ?, ?)",
+                    (provider_id, cache_key, read_utc, schema, sqlite3.Binary(blob)),
+                )
+                conn.execute("COMMIT")
+            except BaseException:
+                if conn.in_transaction:
+                    conn.execute("ROLLBACK")
+                raise
         return "written"
 
     def touch(self, provider_id: str, cache_key: str, read_utc: int) -> None:
