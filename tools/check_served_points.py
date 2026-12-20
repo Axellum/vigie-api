@@ -110,7 +110,6 @@ KNOWN: dict[tuple[str, str], str] = {
     ("hourly.hours", "fort-de-france"): "audit 2026-12-18 §2.1: AROME-OM stops at about +38 h",
     ("hourly.fields", "fort-de-france"): "audit 2026-12-18 §2.1: AROME-OM lacks feels-like, dew point, cloud layers",
     ("current.feels_like", "fort-de-france"): "audit 2026-12-18 §2.1: AROME-OM has no feels-like",
-    ("daily.wind", "fort-de-france"): "2026-12-20: the days past AROME-OM took no wind from Open-Meteo's hours, fixed by #392, gone once deployed",
     ("daily.rain_probability_late", "*"): "audit 2026-12-18 §2.3: days past the horizon of ECMWF",
     ("flood_risk", "reykjavik"): "audit 2026-12-18 §2.4: GloFAS has no discharge on this coastal cell",
     ("drought", "fort-de-france"): "state of 2026-12-18: VigiEau, groundwater of Martinique",
