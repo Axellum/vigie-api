@@ -100,7 +100,7 @@ def test_a_fresh_cap_message_reads_as_before(world: World, monkeypatch: pytest.M
     body = world.client.get("/v1/cap/alerts").json()
     (alert,) = body["alerts"]
     assert list(alert) == ["xmlns", "identifier", "sender", "sent", "status", "msgType", "scope", "info"]
-    assert alert["sent"] == body["generated_at"]
+    assert alert["sent"] == body["generated_at"].replace("+00:00", "-00:00")  # the same instant; CAP writes UTC as -00:00
     assert list(alert["info"][0]["parameters"]) == [
         "value_primary", "value_unit", "tsunami_warning", "tsunami_eta_minutes", "sources", "bearing_deg", "bearing_cardinal", "attribution",
     ]  # fmt: skip

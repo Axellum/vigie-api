@@ -419,6 +419,12 @@ def _stale_properties(source: Optional[StaleSource]) -> dict[str, Any]:
     return {} if source is None else {"stale": True, "fetched_age_s": source.fetched_age_s}
 
 
+def _cap_time(epoch_s: int) -> str:
+    """A time of a CAP 1.2 message (``sent``, ``effective``): whole seconds, UTC written ``-00:00`` (§3.3.2: "The timezone for UTC MUST
+    be represented as "-00:00"", never ``Z``; ``+00:00`` is the same instant, which the text of the standard does not allow)."""
+    return datetime.fromtimestamp(epoch_s, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%S") + "-00:00"
+
+
 def _served_stale(collector: Any) -> bool:
     """Whether the value ``collector.fetch()`` just handed back is its last answer, served stale (the same test as the readings of
     ``_note_source_reads``): the read said so (``served_stale``: after a failure, with the call budget used up, or the copy kept
@@ -3729,7 +3735,8 @@ class AggregatorService:
         """Build the alert feed in the OASIS CAP 1.2 standard (the earthquakes below the world feeds, ADR 0076, are not in it)."""
         reading = await self.collect_hazards_reading()
         hazards = [h for h in reading.hazards if not is_felt_only(h)]
-        now_iso = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+        now = datetime.now(timezone.utc).replace(microsecond=0)
+        now_iso = now.isoformat()  # ``generated_at``: the JSON envelope of this API, not a CAP element, written as it always was
 
         cap_category_map: dict[HazardCategory, str] = {
             HazardCategory.EARTHQUAKE: "Geo",
@@ -3755,7 +3762,7 @@ class AggregatorService:
             cap_cat = cap_category_map.get(h.category, "Other")
             cap_sev, cap_urg, instruction = cap_severity_map[h.severity]
             certainty = "Observed" if len(h.sources) >= 1 else "Likely"
-            event_iso = datetime.fromtimestamp(h.timestamp_utc, tz=timezone.utc).isoformat()
+            event_iso = _cap_time(h.timestamp_utc)
 
             desc_parts = [f"{h.title}."]
             if h.value_primary is not None:
@@ -3776,7 +3783,7 @@ class AggregatorService:
             # information (``Actual`` is the status of a real event), so ``sent`` is the time of that answer (the origination of the
             # message), ``note`` says that it is repeated, and the ``stale`` and ``fetched_age_s`` parameters give its age.
             stale = reading.stale_hazards.get(h.id)
-            sent = now_iso if stale is None else datetime.fromtimestamp(int(clock.wall()) - stale.fetched_age_s, tz=timezone.utc).isoformat()
+            sent = _cap_time(int(now.timestamp()) if stale is None else int(clock.wall()) - stale.fetched_age_s)
             cap_alerts.append(
                 CAPAlert(
                     identifier=h.id,
