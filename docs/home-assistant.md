@@ -597,12 +597,15 @@ coloured as the air. Each figure reads at 4.5:1 at least where it is written: on
 clouds style (through their tint at the height of the figure, under the whole figure: across the edge of a night or of two days,
 on both), and on the scene of the beach, dark in both themes.
 
-**The figures of the strips in the colours of their steps, and no dash.** In the three styles a figure takes the colour of its
-step, the same as in the tables of the Sea and the Mountain, and keeps the colour of the text under the first: the wind and the
-gusts from 20, 30, 40 and 60 km/h; the rain of an hour in the classes of the radar, and the rain of a day in the class of its
-wettest hour; the chance of rain from 30 and 60 % in the first two classes of the radar; the sunshine of a day from 1, 3 and 6
-hours in golds; the fresh snow from 1, 5 and 20 cm in lavenders. Each reads at 4.5:1 at least on the card, on a day's tile, a
-night's and a sunny column of the clouds style, in both themes. The temperatures keep the colours of their scale: on the classic
+**The figures of the strips in the colours of their steps, and no dash.** A figure takes the colour of its step, the same as
+in the tables of the Sea and the Mountain, and keeps the colour of the text under the first. In the classic and clouds styles:
+the wind and the gusts from 20, 30, 40 and 60 km/h (the hours of the clouds style write a gust from 60 km/h only); the rain of
+an hour in the classes of the radar, and the rain of a day in the class of its wettest hour; the chance of rain from 30 and 60 %
+in the first two classes of the radar; the sunshine of a day from 1, 3 and 6 hours in golds; in the classic style, the fresh
+snow from 1, 5 and 20 cm in lavenders. In the drawn sky, the rain of the hours and of the days takes the same classes; the wind
+stays white on its band, and the gusts keep their own colours from 60 and 80 km/h in the pills and the line. Each reads at 4.5:1
+at least on the card and on a day's tile and a night's, in both themes; in the clouds style each reads on its column where it
+is written (the line of the sunshine of a day on the gold of a sunny column). The temperatures keep the colours of their scale: on the classic
 tiles they read as they are, and the clouds style makes each read on its column where it is written. No dash: a value the
 answer does not give is left out; the days of the classic style have no bar from their low to their high, and the rain of the
 clouds style no line under it.

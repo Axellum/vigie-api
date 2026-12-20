@@ -626,12 +626,15 @@ il est écrit : sur la carte et les tuiles, sur les colonnes du style Nuages (à
 tout le chiffre : à cheval sur le bord d'une nuit ou de deux jours, sur les deux) et sur la scène de la plage, sombre dans les
 deux thèmes.
 
-**Les chiffres des bandes aux couleurs de leurs crans, et aucun tiret.** Dans les trois styles, un chiffre prend la couleur de
-son cran, la même que dans les tableaux de la Mer et de la Montagne, et garde la couleur du texte sous le premier : le vent et
-les rafales dès 20, 30, 40 et 60 km/h ; la pluie d'une heure aux classes du radar, et la pluie d'un jour à la classe de son heure
-la plus pluvieuse ; la probabilité de pluie dès 30 et 60 % aux deux premières classes du radar ; le soleil d'un jour dès 1, 3 et
-6 heures en dorés ; la neige fraîche dès 1, 5 et 20 cm en lavandes. Chacun se lit à 4,5:1 au moins sur la carte, sur une tuile
-de jour, de nuit et sur une colonne ensoleillée du style Nuages, dans les deux thèmes. Les températures gardent les couleurs de
+**Les chiffres des bandes aux couleurs de leurs crans, et aucun tiret.** Un chiffre prend la couleur de son cran, la même que
+dans les tableaux de la Mer et de la Montagne, et garde la couleur du texte sous le premier. Dans les styles Classique et
+Nuages : le vent et les rafales dès 20, 30, 40 et 60 km/h (les heures du style Nuages n'écrivent une rafale que dès 60 km/h) ;
+la pluie d'une heure aux classes du radar, et la pluie d'un jour à la classe de son heure la plus pluvieuse ; la probabilité de
+pluie dès 30 et 60 % aux deux premières classes du radar ; le soleil d'un jour dès 1, 3 et 6 heures en dorés ; dans le style
+Classique, la neige fraîche dès 1, 5 et 20 cm en lavandes. Dans le ciel dessiné, la pluie des heures et des jours prend les
+mêmes classes ; le vent reste blanc sur sa bande, et les rafales gardent leurs propres couleurs dès 60 et 80 km/h en pastilles
+et en ligne. Chacun se lit à 4,5:1 au moins sur la carte et sur une tuile de jour ou de nuit, dans les deux thèmes ; dans le
+style Nuages, chacun se lit sur sa colonne, là où il est écrit (la ligne du soleil d'un jour sur l'or d'une colonne ensoleillée). Les températures gardent les couleurs de
 leur échelle : sur les tuiles du style Classique, elles se lisent telles quelles, et le style Nuages rend chacune lisible sur sa
 colonne, là où elle est écrite.
 Aucun tiret : une valeur que la réponse ne donne pas est masquée ; les jours du style Classique n'ont plus de barre du minimum
