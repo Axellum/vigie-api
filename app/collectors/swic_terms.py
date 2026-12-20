@@ -30,10 +30,12 @@ owner uses). The services in ``EXCLUDED`` are never read, whatever the setting.
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from typing import Literal, Optional
+from typing import TYPE_CHECKING, Literal, Optional
 
-from app.attribution import credit_text, merge_credits
-from app.collectors.swic_registry import SwicSource
+from app.attribution import Wording, credit_text, merge_credits
+
+if TYPE_CHECKING:  # the table reads with the standard library alone, as app/attribution.py (vigie-web records both)
+    from app.collectors.swic_registry import SwicSource
 
 Status = Literal["verified", "unverified"]
 EvidenceKind = Literal["terms page", "own feed", "none found"]
@@ -58,6 +60,9 @@ class SwicTerms:
     note: str = ""  # what is not verified, or why it is not
     feed_marker: str = ""  # a verified licence read in a feed: the words (lower case) the weekly check looks for in it
     restriction: Restriction = ""  # for an unverified service: what the terms read say (see ``Restriction``)
+    # Whose words ``credit`` is in, as ``Credit.wording`` of app/attribution.py: ours unless the record says otherwise. A sentence the
+    # issuer prescribes inside one of ours stays the issuer's (AEMET's "Información elaborada por..."): a translation quotes it.
+    wording: Wording = "ours"
 
 
 _CC_BY_URL = "https://creativecommons.org/licenses/by/4.0/"
@@ -455,6 +460,10 @@ def is_eligible(source: SwicSource, mode: str) -> bool:
     return mode == "all" or status_of(source.source_id) == "verified"
 
 
+# The credit of a service no record knows: its name (and country) as the registry gives them, in words of ours.
+UNVERIFIED_CREDIT = "Source: {issuer}. Reuse terms not verified"
+
+
 def credit_of(source: SwicSource) -> str:
     """The credit of a service's warnings: the record's text, else one built from the registry; then the WMO's, unless the service is
     read from its own feed (``OWN_FEEDS``: the registry did not give it)."""
@@ -463,7 +472,7 @@ def credit_of(source: SwicSource) -> str:
         own = terms.credit
     else:
         where = f" ({source.country_name})" if source.country_name and source.country_name not in source.name else ""
-        own = f"Source: {source.name}{where}. Reuse terms not verified"
+        own = UNVERIFIED_CREDIT.format(issuer=f"{source.name}{where}")
     if source.source_id in OWN_FEEDS:
         return own
     return merge_credits(own, credit_text("wmo_swic")) or own
