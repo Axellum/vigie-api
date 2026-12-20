@@ -222,9 +222,9 @@ source answered has no `STALE` line, so it reads byte for byte as before; a deco
 | 2 | `fetched_age_s` | age of the answer served, seconds, integer: for the Kp, counted from the start of its 3-hour interval | never |
 
 The `noaa_swpc` line comes first, then the hazard sources in the order of `global_status.hazard_sources_stale` of
-`GET /v1/snapshot`. A stale source is not counted among the sources that answered: when every hazard source is stale,
-`HEAD` fields 6 to 9 are empty, as when none answered. Past its maximum age (3 hours for the Kp, 6 hours for the hazard
-sources, 24 hours for the volcanoes) a source is no longer served: no `STALE` line, and its values are unknown.
+`GET /v1/snapshot`. A stale source is not counted among the sources that answered (`global_status.hazard_sources_ok`).
+Past its maximum age (3 hours for the Kp, 6 hours for the hazard sources, 24 hours for the volcanoes) a source is no
+longer served: no `STALE` line, and its values are unknown.
 
 ## Activities of a surf spot: `SEA`, `ACT`, `CRIT`
 
