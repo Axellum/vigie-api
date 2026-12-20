@@ -7,7 +7,9 @@ The demo (`demo/`, put together by `tools/build_card_demo.py`) draws the card of
 Assistant's font and line height, on answers recorded at three public places: Biarritz (a beach), Chamonix (the mountains, with
 a pill of the season: the avalanches) and Tokyo (abroad, the home page of the world). This script serves the built folder on
 this machine, opens it in Chromium (Playwright) for each place, in French and in English, and sets the card from 300 to 720 px
-wide (the widget of the Windows app is 300 px, a phone 340 to 400, a column of a desktop 339 to 560). The home page, in each style
+wide (the widget of the Windows app is 300 px, a phone 340 to 400, a column of a desktop 339 to 560), then the home page from 640 to 960 px
+(a section of a desktop's dashboard), its head judged too: no two of its parts on each other, no tab too narrow for its name or
+its icon (`HEAD_CLASH`), with the card's pill and with the longest pill of a warning (`LONG_PILL`). The home page, in each style
 of its forecasts (`forecast_style`: the clouds, then the classic tiles, then the drawn sky) and in some of its other settings
 (`VARIANTS`: the hours and the days in two styles, the tallest rain and wind of the drawn sky, the days alone), fails when:
 
@@ -19,7 +21,8 @@ of its forecasts (`forecast_style`: the clouds, then the classic tiles, then the
 
 A place whose card has beaches (Biarritz) then shows its Sea page, each beach in its tab, from 340 to 720 px (on a phone also with
 what the sea is made of in place of the activities, `+` in the report), judged the same way,
-and a text cut by its ellipsis measured by a Range, to the fraction of a pixel (`CUT`). With two beaches, the row of their tabs
+and a text cut by its ellipsis measured by a Range, to the fraction of a pixel (`CUT`), and no word of its ribbon on a bar of
+the swell (`RIBBON_ON_BARS`). With two beaches, the row of their tabs
 made it scroll on a phone's card, and words of its tiles were cut (seen on 2026-11-27). The Place page ("Lieu", sketch "A, synthèse
 + onglets" of 2026-12-19: the old Alerts, Place and Normal? pages) is judged tab by tab: its Summary must fit the card without
 scrolling from 360 px (a phone's card) to 720 px (`SUMMARY_FROM`; narrower, the page scrolls: the widget of the Windows app, 300 px,
@@ -73,6 +76,15 @@ VARIANTS = (
     ("days-short", {"forecast_style": "sky", "home_blocks": ["days"], "pages": ["home"]}),
 )
 WIDTHS = (300, 320, 340, 360, 390, 420, 480, 560, 720)
+# The home page of a wide card, its head judged too (`HEAD_CLASH`): a section of Home Assistant in a window of 1,100 to 1,280 px
+# is 780 to 960 px wide; the head of a wide card starts at 650 px.
+WIDE_WIDTHS = (640, 660, 700, 780, 830, 880, 960)
+# The longest pill of a warning, in both languages ("Vagues-submersion orange", "Orange waves and flooding": 250 px), put on the
+# home page of a wide card at each of these widths: it went past its column and squeezed the tabs to 24 px for icons of 20, at
+# 660 px (2026-12-20).
+LONG_PILL = r"""(c) => { const w = c._data.warnings || {}; c._dataKept = c._data;
+  c._data = { ...c._data, warnings: { ...w, max_level: 'orange', vigilances: [{ id: 'fit', level: 'orange', phenomenon: 'coastal' }] } };
+  c._render(); }"""
 # Narrower, the card may end a long word with an ellipsis (it still fits, and puts nothing past its edges).
 STRICT_FROM = 340
 # The Sea page is measured from a phone's card up (the widget of the Windows app, 300 px, shows the home page only).
@@ -136,6 +148,47 @@ CUT = r"""(p) => {
     if (w > box + 0.05) out.push(`cut by ${(w - box).toFixed(1)} px: ` + e.textContent.trim().slice(0, 30));
   }
   return out;
+}"""
+
+
+# The head of the card (the clock or the place, the pill of a warning or of the season, the tabs): no two of its parts on each
+# other, and none wider than its own box. The pill went over the tabs on a card of 780 to 880 px: its column shrank under it
+# (Chamonix in the demo, a warning of wind in a real Home Assistant; seen on 2026-12-20).
+HEAD_CLASH = r"""(c) => {
+  const h = c.shadowRoot.querySelector('.entete');
+  if (!h) return [];
+  const parts = [...h.querySelectorAll('.horloge,.cote>*,.lieu,.pastille,.nav')].filter((e, i, all) => !all.some((o) => o !== e && o.contains(e)));
+  const name = (e) => String(e.className.baseVal ?? e.className).split(' ')[0], out = [];
+  parts.forEach((a, i) => parts.slice(i + 1).forEach((b) => {
+    const A = a.getBoundingClientRect(), B = b.getBoundingClientRect();
+    const dx = Math.min(A.right, B.right) - Math.max(A.left, B.left), dy = Math.min(A.bottom, B.bottom) - Math.max(A.top, B.top);
+    if (dx > 0.5 && dy > 0.5) out.push(`head: ${name(a)} on ${name(b)} by ${dx.toFixed(1)} px`);
+  }));
+  for (const e of h.querySelectorAll('.cote,.lieu,.pastille')) {
+    if (e.scrollWidth > e.clientWidth + 0.5) out.push(`head: ${name(e)} wider than its box by ${e.scrollWidth - e.clientWidth} px`);
+  }
+  // A tab of the bar beside them with less than 4 px on each side of its name or its icon (the card's own measure, `cramped`).
+  for (const b of h.querySelectorAll('.nav button')) {
+    const r = document.createRange();
+    r.selectNodeContents(b);
+    const w = r.getBoundingClientRect().width;
+    if (w > b.clientWidth - 8 + 0.5) out.push(`head: a tab holds ${w.toFixed(1)} px in ${b.clientWidth} px`);
+  }
+  return out;
+}"""
+
+
+# A word of the ribbon of the Sea page (the 72 hours) on a bar of the swell: "Swell (m)" was written over the bars of a swell of
+# 8 m (seen on 2026-12-20), and over those of the demo at most widths.
+RIBBON_ON_BARS = r"""(c) => {
+  const svg = [...c.shadowRoot.querySelectorAll('.page svg')].find((s) => (s.getAttribute('aria-label') || '').endsWith('72 h'));
+  if (!svg) return [];
+  const bars = [...svg.querySelectorAll('rect[rx="1.5"]')].map((q) => q.getBoundingClientRect());
+  return [...svg.querySelectorAll('text')].flatMap((t) => {
+    const a = t.getBoundingClientRect();
+    const n = bars.filter((b) => b.left < a.right - 0.5 && b.right > a.left + 0.5 && b.top < a.bottom - 0.5 && b.bottom > a.top + 0.5).length;
+    return n ? [`ribbon: "${t.textContent.slice(0, 30)}" on ${n} bar(s) of the swell`] : [];
+  });
 }"""
 
 
@@ -284,6 +337,30 @@ def main(argv: list[str] | None = None) -> int:
                             f"{width}:{judge(page, width, f'{place}_{lang}_{width}', found, args.out, problems)}"
                         )
                     print(f"{place} {lang}: {' '.join(row)}")
+                    # Wider, as in a section of a desktop's dashboard, with its head (`HEAD_CLASH`).
+                    row = []
+                    for width in WIDE_WIDTHS:
+                        set_width(page, width)
+                        shown = card.evaluate("(c) => c._page")
+                        found = [] if shown == "home" else [f"the page shown is {shown}, not home"]
+                        found += card.evaluate(HEAD_CLASH)
+                        row.append(
+                            f"{width}:{judge(page, width, f'{place}_{lang}_wide_{width}', found, args.out, problems)}"
+                        )
+                    print(f"{place} {lang} wide: {' '.join(row)}")
+                    # The same with the longest pill (`LONG_PILL`), then the card's own warnings back.
+                    card.evaluate(LONG_PILL)
+                    row = []
+                    for width in WIDE_WIDTHS:
+                        set_width(page, width)
+                        card.evaluate("(c) => c._render()")
+                        found = [] if card.evaluate("(c) => !!c.shadowRoot.querySelector('.entete .pastille')") else ["no pill"]
+                        found += card.evaluate(HEAD_CLASH)
+                        row.append(
+                            f"{width}:{judge(page, width, f'{place}_{lang}_wide_pill_{width}', found, args.out, problems)}"
+                        )
+                    card.evaluate("(c) => { c._data = c._dataKept; c._render(); }")
+                    print(f"{place} {lang} wide, long pill: {' '.join(row)}")
                     # The home page again in its other settings (`VARIANTS`), judged the same way; then the card's own again.
                     own = card.evaluate("(c) => c._config")
                     for style, settings in VARIANTS:
@@ -309,6 +386,7 @@ def main(argv: list[str] | None = None) -> int:
                             for i in range(beaches):
                                 show_beach(page, i)
                                 found = [] if card.evaluate("(c) => c._page") == "sea" else ["not the Sea page"]
+                                found += card.evaluate(RIBBON_ON_BARS)
                                 mark = judge(
                                     page,
                                     width,
@@ -416,7 +494,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  {line}", file=sys.stderr)
         return 1
     print(
-        f"\nThe home page fits the card at {len(WIDTHS)} widths, in {len(VARIANTS) + 1} settings ({len(FORECAST_STYLES)} styles), for {len(PLACES)} places, in {len(LANGS)} languages;"
+        f"\nThe home page fits the card at {len(WIDTHS)} widths, and at {len(WIDE_WIDTHS)} wider with its head, in {len(VARIANTS) + 1} settings ({len(FORECAST_STYLES)} styles), for {len(PLACES)} places, in {len(LANGS)} languages;"
         " so do the Sea page of each beach of the demo from a phone's card up, the Summary of the Place page from 360 px, and its other tabs"
         " (the Climate tab at every width), and the three tabs of the Mountain page at every width."
     )
