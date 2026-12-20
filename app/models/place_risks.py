@@ -62,12 +62,21 @@ class IndustrialSites(BaseModel):
     nearest_seveso: Optional[NearbySite] = None
 
 
+# What Géorisques was given (ADR 0102): ``km`` the position rounded to 0.01° (about 1 km), the default; ``address`` to 0.0001°
+# (about 10 m), only when the client asks for it, for the status of the report « à l'adresse ».
+PlaceRisksPrecision = Literal["km", "address"]
+
+
 class PlaceRisksResponse(BaseModel):
     """What the State knows of the risks of a place: not warnings, the references of the place (Géorisques, BRGM for the State)."""
 
     status: PlaceRisksStatus
     lat: float
     lon: float
+    precision: PlaceRisksPrecision = Field(
+        default="km",
+        description="The position Géorisques was given: `km` rounded to 0.01° (about 1 km), `address` to 0.0001° (about 10 m), as asked",
+    )
     commune: Optional[RiskCommune] = None
     natural: list[PlaceRisk] = Field(default_factory=list)
     technological: list[PlaceRisk] = Field(default_factory=list)

@@ -12,6 +12,7 @@ from typing import Optional
 from app.attribution import credit_text
 from app.collectors.base import CollectorUnavailableError
 from app.collectors.georisques import (
+    POSITION_DECIMALS,
     SITES_RADIUS_M,
     GeorisquesCollector,
     PlaceRisks,
@@ -19,11 +20,13 @@ from app.collectors.georisques import (
     Status,
     site_distance_km,
 )
+from app.kept_position import kept_degree
 from app.models.place_risks import (
     ClayExposure,
     IndustrialSites,
     NearbySite,
     PlaceRisk,
+    PlaceRisksPrecision,
     PlaceRisksResponse,
     RiskCommune,
     RiskStatement,
@@ -68,12 +71,13 @@ def _sites(place: PlaceRisks, lat: float, lon: float) -> Optional[IndustrialSite
     )
 
 
-def build_response(place: PlaceRisks, lat: float, lon: float, stale: bool = False) -> PlaceRisksResponse:
+def build_response(place: PlaceRisks, lat: float, lon: float, stale: bool = False, precision: PlaceRisksPrecision = "km") -> PlaceRisksResponse:
     if place.outside:
         return PlaceRisksResponse(
             status="outside_coverage",
             lat=lat,
             lon=lon,
+            precision=precision,
             note="Géorisques has no report for this position (outside France, or at sea).",
             attribution=credit_text(*CREDIT),
         )
@@ -82,6 +86,7 @@ def build_response(place: PlaceRisks, lat: float, lon: float, stale: bool = Fals
         status="available",
         lat=lat,
         lon=lon,
+        precision=precision,
         commune=RiskCommune(name=place.commune_name, insee=place.commune_insee),
         natural=[_risk(r) for r in place.natural],
         technological=[_risk(r) for r in place.technological],
@@ -97,20 +102,37 @@ def build_response(place: PlaceRisks, lat: float, lon: float, stale: bool = Fals
     )
 
 
-async def query_place_risks(collector: GeorisquesCollector, *, lat: float, lon: float) -> PlaceRisksResponse:
+def asked_position(lat: float, lon: float, precision: PlaceRisksPrecision) -> tuple[float, float]:
+    """The position Géorisques is given (ADR 0102): to 0.01° (about 1 km) by default, to 0.0001° only when the client asks for the
+    status « à l'adresse » (``precision=address``). The rest of the answer (the distance to a Seveso site) is worked out at the
+    position asked, in memory."""
+    if precision == "address":
+        return round(lat, POSITION_DECIMALS), round(lon, POSITION_DECIMALS)
+    return kept_degree(lat), kept_degree(lon)
+
+
+async def query_place_risks(
+    collector: GeorisquesCollector, *, lat: float, lon: float, precision: PlaceRisksPrecision = "km"
+) -> PlaceRisksResponse:
     if not covered(lat, lon):
         return PlaceRisksResponse(
             status="outside_coverage",
             lat=lat,
             lon=lon,
+            precision=precision,
             note="Géorisques covers metropolitan France and the overseas departments (Guadeloupe, Martinique, Guyane, La Réunion, Mayotte).",
             attribution=credit_text(*CREDIT),
         )
-    key_lat, key_lon = round(lat, 4), round(lon, 4)
+    key_lat, key_lon = asked_position(lat, lon, precision)
     try:
         fetched = await collector.fetch_ex(f"{key_lat:.4f},{key_lon:.4f}", lat=key_lat, lon=key_lon)
     except CollectorUnavailableError:
         return PlaceRisksResponse(
-            status="unavailable", lat=lat, lon=lon, note="Géorisques could not be read; try again later.", attribution=credit_text(*CREDIT)
+            status="unavailable",
+            lat=lat,
+            lon=lon,
+            precision=precision,
+            note="Géorisques could not be read; try again later.",
+            attribution=credit_text(*CREDIT),
         )
-    return build_response(fetched.value, lat, lon, stale=fetched.stale)
+    return build_response(fetched.value, lat, lon, stale=fetched.stale, precision=precision)

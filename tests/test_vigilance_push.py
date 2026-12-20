@@ -226,7 +226,7 @@ async def test_the_scheduler_pushes_a_change_to_the_clients_that_follow_the_poin
 
     [message] = follower.sent
     assert message["event"] == "vigilance_push" and message["change"] == "appeared"
-    assert message["point"] == {"lat": VALENCE.lat, "lon": VALENCE.lon}
+    assert message["point"] == {"lat": 44.93, "lon": 4.89}  # the position the connection keeps, to 0.01° (ADR 0102)
     assert message["vigilance"]["area"]["description"] == "Drôme" and message["vigilance"]["level"] == "YELLOW"
     assert message["disclaimer"] == METEOALARM_DISCLAIMER
     assert bystander.sent == []  # the watch is for the clients that asked for this point
@@ -274,7 +274,7 @@ async def test_the_followed_points_are_the_zones_then_the_clients(upstream: Upst
     points = scheduler_for(upstream, tmp_path, hub).followed_points()
     assert [p.audience for p in points] == ["all"] * 5 + ["followers"]
     assert points[0].key == "zone:z0" and points[0].label == {"zone_id": "z0", "zone_name": "Paris, FR"}
-    assert (points[-1].lat, points[-1].lon) == (44.9334, 4.8924)
+    assert (points[-1].lat, points[-1].lon) == (44.93, 4.89)  # kept to 0.01°, about 1 km (ADR 0102)
 
 
 async def test_a_vigilance_cycle_runs_with_every_cycle_of_the_scheduler(

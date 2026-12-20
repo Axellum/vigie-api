@@ -65,6 +65,7 @@ from app.collectors.swic_terms import COUNTRY_OVERRIDES, credit_of, is_eligible,
 from app.collectors.tsunami import TsunamiCollector, vtec_event_key
 from app.collectors.vigicrues import VigicruesCollector
 from app.geo import shape_to_geojson
+from app.kept_position import KEPT_DECIMALS
 from app.models.schemas import SEVERITY_RANK, SeverityLevel
 from app.models.vigilance import (
     UncoveredCountry,
@@ -95,7 +96,7 @@ RECENT_COUNTRIES_MAX = 8
 RECENT_COUNTRIES_TTL_S = 3600
 CAP_DOCUMENTS_PER_REQUEST = 40
 CAP_CONCURRENCY = 4
-FOLLOW_DECIMALS = 4  # a followed position is rounded to about 11 m
+FOLLOW_DECIMALS = KEPT_DECIMALS  # a position followed by /v1/stream is kept to 0.01°, about 1 km (ADR 0102)
 
 NWS_COUNTRY = "US"
 FRANCE = "FR"

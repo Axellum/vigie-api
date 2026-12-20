@@ -44,7 +44,7 @@ def test_a_new_instance_watches_nothing(world: World) -> None:
 
 def test_a_point_is_added_listed_updated_and_deleted(world: World) -> None:
     created = add(world)
-    assert created == {"id": "p1", "name": "Etna", "kind": "volcano", "lat": 37.751, "lon": 14.994, "radius_km": 30.0}
+    assert created == {"id": "p1", "name": "Etna", "kind": "volcano", "lat": 37.75, "lon": 14.99, "radius_km": 30.0}  # 0.01°, ADR 0102
     second = add(world, name="Stromboli", lat=38.789, lon=15.213, radius_km=20.0)
     assert second["id"] == "p2"
     assert [p["name"] for p in world.client.get("/v1/watched-points").json()] == ["Etna", "Stromboli"]
@@ -111,11 +111,11 @@ def test_a_refusal_for_a_number_json_cannot_carry_is_a_422_not_a_500(world: Worl
     assert response.json()["detail"][0]["loc"] == ["body", "lat"] and "input" not in response.json()["detail"][0]
 
 
-def test_a_name_is_trimmed_and_the_position_rounded(world: World) -> None:
+def test_a_name_is_trimmed_and_the_position_kept_to_a_kilometre(world: World) -> None:
     created = world.client.post(
         "/v1/watched-points", json={"name": "  Etna  ", "lat": 37.7510049, "lon": 14.9940049, "radius_km": 30.04}
     ).json()
-    assert (created["name"], created["lat"], created["lon"], created["radius_km"]) == ("Etna", 37.751, 14.994, 30.0)
+    assert (created["name"], created["lat"], created["lon"], created["radius_km"]) == ("Etna", 37.75, 14.99, 30.0)  # ADR 0102
 
 
 def test_an_instance_keeps_a_limited_number_of_points(world: World, monkeypatch: pytest.MonkeyPatch) -> None:

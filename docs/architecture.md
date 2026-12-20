@@ -162,7 +162,7 @@ every client (`point.zone_id`, `point.zone_name`). The first look at a position 
 is pushed for what was already there; a source that does not answer never ends a warning, and does not silence the
 other sources of the position (what it had said stands; if it answers for the first time after the baseline, that
 first answer is its own baseline). A position is
-rounded to 4 decimals (about 11 m), a connection follows 10 at most, and the positions live in memory with the
+rounded to 2 decimals (about 1 km, ADR 0102), a connection follows 10 at most, and the positions live in memory with the
 connection.
 
 ## Unknown values
