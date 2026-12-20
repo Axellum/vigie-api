@@ -7065,10 +7065,15 @@ const TOWNS_PER_ASK = 40;
 const TOWN_FROM_ZOOM = { city: 3, town: 6, village: 9 }; // the zoom from which the background names each kind of place
 const TOWN_ORDER = { city: 0, town: 1, village: 2 };
 // The beaches and the ski areas of France the summary of the towns lists (`vigie/card/town_places`, ADR 0095 of the API), drawn
-// as towns in the same list, sorted and spaced alike: a ski area from the zoom a town is named at, a beach from a village's, each
-// after the towns and before the villages. Asked for a box twice the view, and again when the view leaves it.
+// as towns in the same list and spaced alike: a ski area from the zoom a town is named at, a beach from a village's. They come after
+// every town the background names, the villages too, so that a place never takes a town's room; the ski areas before the beaches,
+// the biggest first (`townsFirst`), as on the website (vigie-web#378). Asked for a box twice the view, and again when the view
+// leaves it.
 const TOWN_PLACES = { ski_area: { from: TOWN_FROM_ZOOM.town, glyph: 'montagne', word: 'mp_kind_ski' }, beach: { from: TOWN_FROM_ZOOM.village, glyph: 'vagues', word: 'mp_kind_beach' } };
-const TOWN_PLACE_ORDER = 1e6 + TOWN_ORDER.town * 1e4 + 995; // after every town (their rank, 99 at most, times 10), before the villages
+const TOWN_PLACE_ORDER = { ski_area: 2e6, beach: 2e6 + 1 }; // after every town (1,020,990 at most: a village of rank 99)
+// The order the pills are laid out in, the most important first: by order (the capital, the cities, the towns, the villages, the
+// ski areas, the beaches), then the ski areas with the most lifts, then the biggest drop, then by name (vigie-web `byImportance`).
+const townsFirst = (a, b) => a.order - b.order || (b.lifts ?? -1) - (a.lifts ?? -1) || (b.drop ?? -1) - (a.drop ?? -1) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
 const PLACE_SPOT_KM = 5, PLACE_BATHING_KM = 1; // the surf spot of a beach's Sea page; its bathing site (the integration's rule)
 const placeSheetsKept = new Map(); // `entry|place`: { at, data, failed } of the sheet of a beach or a ski area, for every card of the page
 // How far apart two points are, km (a plane is near enough at a few kilometres).
@@ -7086,10 +7091,11 @@ function nearestWithin(list, at, km) {
 // The places of an answer of `vigie/card/town_places`, read by the names of its fields.
 function townPlacesOf(answer) {
   const f = Array.isArray(answer?.fields) ? answer.fields : [], list = Array.isArray(answer?.places) ? answer.places : [];
-  const [i, n, la, lo, k] = ['id', 'name', 'lat', 'lon', 'kind'].map((x) => f.indexOf(x));
+  const [i, n, la, lo, k, li, dr] = ['id', 'name', 'lat', 'lon', 'kind', 'lifts', 'drop_m'].map((x) => f.indexOf(x));
   if ([i, n, la, lo, k].some((x) => x < 0)) return [];
+  const size = (p, at) => (at >= 0 && num(p[at]) && p[at] >= 0 ? p[at] : null); // a ski area's size: none from an integration before it
   return list.filter((p) => Array.isArray(p) && typeof p[i] === 'string' && typeof p[n] === 'string' && p[n] && num(p[la]) && num(p[lo]) && Object.prototype.hasOwnProperty.call(TOWN_PLACES, p[k]))
-    .map((p) => ({ id: p[i], name: p[n], lat: p[la], lon: p[lo], kind: p[k] }));
+    .map((p) => ({ id: p[i], name: p[n], lat: p[la], lon: p[lo], kind: p[k], lifts: size(p, li), drop: size(p, dr) }));
 }
 const PILL_H = 44, PILL_GAP = 4, PILL_POINT = 7; // a pill and its name under it, px; its town's point is 7 px above its bottom
 const RAIN_SHOWN_MM = 0.2, GUST_SHOWN_KMH = 45, WIND_SHOWN_KMH = 30;
@@ -8891,11 +8897,11 @@ class VigieCard extends HTMLElement {
         if (!kinds.includes(p.kind) || seen.has(p.id)) continue;
         const xy = map.project([p.lon, p.lat]);
         if (xy.x < 0 || xy.y < PILL_H || xy.x > W || xy.y > H) continue;
-        seen.set(p.id, { ...p, x: xy.x, y: xy.y, order: TOWN_PLACE_ORDER });
+        seen.set(p.id, { ...p, x: xy.x, y: xy.y, order: TOWN_PLACE_ORDER[p.kind] });
       }
     }
     const kept = [];
-    for (const t of [...seen.values()].sort((a, b) => a.order - b.order || (a.name < b.name ? -1 : 1))) {
+    for (const t of [...seen.values()].sort(townsFirst)) {
       const b = pillBox(t.x, t.y, pillWidth(null, t.name, t.kind));
       if (kept.some((k) => boxesTouch(k.b, b))) continue;
       kept.push({ t, b });

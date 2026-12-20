@@ -173,6 +173,7 @@ WEATHER_TIMEOUT_S: Final = 30
 PLACE_TIMEOUT_S: Final = 45
 POINTS_TIMEOUT_S: Final = 45  # the API waits up to 25 s for a place, 8 at a time
 TOWNS_WEATHER_TIMEOUT_S: Final = 30  # the summary of the towns: one answer kept ready, about 165 kB compressed
+SKI_SNOW_SUMMARY_TIMEOUT_S: Final = 30  # every ski area in short: one answer kept ready, about 130 kB compressed
 IMAGE_TIMEOUT_S: Final = 30  # an image of the forecast wind: 100 to 300 kB
 IMAGE_MAX_BYTES: Final = 4_000_000  # anything larger is not one of those images
 IMAGE_PIECE_BYTES: Final = 65_536  # an image is read piece by piece, to its end

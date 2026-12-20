@@ -34,9 +34,10 @@ card's demand, and kept for 30 minutes.
 - ``vigie/card/town_places``: the beaches and the ski areas of France in a box of the Map page (``bbox``: west, south, east,
   north; ``kinds``: ``beach``, ``ski_area`` or both; ``limit``, ``PLACES_PER_ASK`` at most and by default), as the API's summary of
   the towns lists them (ADR 0095 of the API), read with it (``towns.py``): their identifier in ``GET /v1/beaches`` or
-  ``GET /v1/ski/areas``, their name, where they stand and their kind; their weather is the one of their cell, asked as a town's
-  (``vigie/card/towns``). ``count`` says how many the box holds (past ``limit``, that many spread over it); ``retry_s``, when to
-  ask again while the summary could not be read yet.
+  ``GET /v1/ski/areas``, their name, where they stand, their kind and, for a ski area, its size (its lifts and its drop, from
+  ``GET /v1/ski/snow-summary``, read once a day: the card ranks the ski areas by it, as the website does); their weather is the
+  one of their cell, asked as a town's (``vigie/card/towns``). ``count`` says how many the box holds (past ``limit``, that many
+  spread over it); ``retry_s``, when to ask again while the summary, or the size of the ski areas, could not be read yet.
 - ``vigie/card/saved_places``: the places kept from the Map page for an entry (``saved_places.py``, ADR 0081), ``[]`` until one
   is kept; ``vigie/card/saved_places/set`` keeps a new list (``places``, at most ``MAX_SAVED_PLACES``), and
   ``vigie/card/saved_places/subscribe`` sends the list at once, then each time it changes, so every open card follows.

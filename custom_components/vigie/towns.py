@@ -63,9 +63,15 @@ PLACE_KINDS = ("beach", "ski_area")  # the places of the summary that are not to
 # A box of a Map page in a region of beaches mostly fits (about 300 in view at zoom 9 in Brittany), the 3,875 do not, nor the 1,157
 # of Brittany alone (a large screen at zoom 9): past it, that many spread over the box (``spread_places``).
 PLACES_PER_ASK = 1000
-# What the card gets of each place: its identifier in its catalogue, its name, where it stands and its kind. Its weather is the one
-# of its cell, asked as a town's (``vigie/card/towns``).
-PLACE_FIELDS = ("id", "name", "lat", "lon", "kind")
+# What the card gets of each place: its identifier in its catalogue, its name, where it stands, its kind and, for a ski area, its size
+# (``lifts``, ``drop_m``, ``ski_area_sizes``; ``None`` for a beach, or unknown). Its weather is the one of its cell, asked as a
+# town's (``vigie/card/towns``).
+PLACE_FIELDS = ("id", "name", "lat", "lon", "kind", "lifts", "drop_m")
+# The size of the ski areas (``GET /v1/ski/snow-summary``) changes with the API's catalogue, a version: asked again a day after. Not
+# read, the ski areas are given without it (the card then ranks them by name) and it is asked again 5 minutes later, as the
+# website does (vigie-web ``getTownPlaces``).
+SIZES_FRESH_S = 24 * 3600
+SIZES_RETRY_S = 300
 
 CURRENT_FIELDS = ("temp_c", "feels_like_c", "humidity_pct", "wind_kmh", "gust_kmh", "wind_deg", "weather_code")
 HOUR_FIELDS = (
@@ -229,6 +235,26 @@ def summary_places(body: Any) -> list[list[Any]] | None:
     return places
 
 
+def ski_area_sizes(body: Any) -> dict[str, tuple[int | None, int | None]] | None:
+    """The size of each ski area of ``GET /v1/ski/snow-summary``, by its identifier: its lifts and its drop (the highest end of its
+    lifts less the lowest, m), ``None`` when unknown, as the website ranks the ski areas of its map (vigie-web ``skiAreaSizes``).
+    ``None`` for an answer without its list."""
+    areas = body.get("areas") if isinstance(body, dict) else None
+    if not isinstance(areas, list):
+        return None
+    sizes: dict[str, tuple[int | None, int | None]] = {}
+    for area in areas:
+        ident = area.get("id") if isinstance(area, dict) else None
+        if not isinstance(ident, str) or not ident:
+            continue
+        lifts, foot, top = area.get("lifts"), area.get("foot_m"), area.get("top_m")
+        sizes[ident] = (
+            round(lifts) if _number(lifts) and lifts >= 0 else None,
+            round(top - foot) if _number(top) and _number(foot) and top >= foot else None,
+        )
+    return sizes
+
+
 def spread_places(found: list[list[Any]], box: tuple[float, float, float, float], limit: int) -> list[list[Any]]:
     """``limit`` of these places of a box (``PLACE_FIELDS``) spread over it, in their order: the box cut in about ``limit``
     squares, the first place of each square, then the second, and so on. The API lists them by kind then by identifier, so its
@@ -296,6 +322,12 @@ class TownsReader:
         self._summary_again: Any = None
         self.summary_attribution: str | None = None
         self._places: list[list[Any]] = []  # the beaches and the ski areas of the last answer that had them (``summary_places``)
+        # The size of the ski areas (``ski_area_sizes``), when it was last asked (monotonic) and whether that failed.
+        self._sizes: dict[str, tuple[int | None, int | None]] = {}
+        self._sizes_asked: float | None = None
+        self._sizes_failed = False
+        self._sizes_lock = asyncio.Lock()
+        self._sizes_again: Any = None
 
     def _due_in(self, cell: tuple[float, float], now: float) -> float:
         """Seconds before a cell is to be read again (0 or less: now)."""
@@ -391,13 +423,43 @@ class TownsReader:
         order of the answer (the API lists the ski areas, then the beaches), ``limit`` at most (``count``: how many the box holds;
         more than ``limit``, that many spread over the box, ``spread_places``). They come with the summary, asked as for the moment "now" (waited for the
         first time, read again behind after its time): no request of their own, and never behind the /v1/points of a screen.
-        ``retry_s``: when none is held because the summary could not be read yet, when to ask again; ``None`` otherwise."""
+        A ski area comes with its size (``_ask_sizes``: one request a day for all of them).
+        ``retry_s``: when none is held because the summary could not be read yet, or the ski areas come without their size because
+        it could not be read yet, when to ask again; ``None`` otherwise."""
         await self._ask_summary(until_held=True)
+        skis = "ski_area" in kinds
+        if skis:
+            await self._ask_sizes()
         found = [place for place in self._places if place[4] in kinds and _in_box(place[2], place[3], box)]
         retry = None
         if not self._places and self._summary_failed:
             retry = max(1, round(self._summary_due_in(self._clock())))
-        return {"fields": list(PLACE_FIELDS), "places": spread_places(found, box, limit), "count": len(found), "retry_s": retry}
+        elif skis and self._sizes_failed and not self._sizes and any(place[4] == "ski_area" for place in found):
+            retry = max(1, round((self._sizes_asked or 0.0) + SIZES_RETRY_S - self._clock()))
+        given = [[*place, *self._sizes.get(place[0], (None, None))] if place[4] == "ski_area" else [*place, None, None] for place in spread_places(found, box, limit)]
+        return {"fields": list(PLACE_FIELDS), "places": given, "count": len(found), "retry_s": retry}
+
+    async def _ask_sizes(self) -> None:
+        """The size of the ski areas, asked when the one held is older than a day: waited for while none is held (the first time,
+        and every 5 minutes while it cannot be read), read again behind afterwards, the one held given meanwhile."""
+        async with self._sizes_lock:
+            now = self._clock()
+            if self._sizes_asked is not None and now < self._sizes_asked + (SIZES_RETRY_S if self._sizes_failed else SIZES_FRESH_S):
+                return
+            self._sizes_asked = now
+            if not self._sizes or self._spawn is None:
+                await self._read_sizes()
+            elif self._sizes_again is None or self._sizes_again.done():
+                self._sizes_again = self._spawn(self._read_sizes())
+
+    async def _read_sizes(self) -> None:
+        try:
+            sizes = ski_area_sizes(await self._client.ski_snow_summary())
+        except VigieError:  # an instance before the route (404) or that does not answer: the ski areas go without their size
+            sizes = None
+        self._sizes_failed = sizes is None
+        if sizes is not None:
+            self._sizes = sizes  # one that could not be read leaves the one held
 
     def _summary_due_in(self, now: float) -> float:
         """Seconds before the summary is to be asked again (0 or less: now)."""

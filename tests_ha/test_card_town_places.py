@@ -93,23 +93,32 @@ def places(**more: Any) -> dict[str, Any]:
     return {"features": features(), "fields": FIELDS, "places": [IRATY, CORSAIRES, HENDAYE], "weather": WEATHER, "any": BIARRITZ, **more}
 
 
+def bayonne_alone() -> list[dict[str, Any]]:
+    """The background without the village of Ciboure, whose pill would keep Hendaye's out: for the tests of what is asked."""
+    return features()[:1]
+
+
 def test_the_beaches_and_ski_areas_are_pills_of_the_list_of_the_towns() -> None:
     first = run(PLACES, places(zoom=10))["out"][0]
     # one ask for the places around the view (twice the view), then one for the weather of the pills kept, as for towns
     assert first["asked"][0] == {"bbox": [-2.5, 42.125, -0.5, 44.625], "kinds": ["ski_area", "beach"]}
     # the towns of the background drawn at once, then again with the places once they came
-    assert [a for a in first["asked"] if "at" in a] == [{"at": [[43.5, -1.45], [43.4, -1.65]]}, {"at": [[43.5, -1.45], [43.05, -1.05], [43.4, -1.75]]}]
-    # Bayonne first (a town), then the ski area of Iraty and the beach of Hendaye (by their names), which takes the room of the
-    # village of Ciboure; the beach of the Corsaires touches Bayonne's pill: left out, as a town would be
-    assert first["ids"] == ["Baiona@43.520,-1.475", IRATY[0], HENDAYE[0]]
+    assert [a for a in first["asked"] if "at" in a] == [{"at": [[43.5, -1.45], [43.4, -1.65]]}, {"at": [[43.5, -1.45], [43.4, -1.65], [43.05, -1.05]]}]
+    # Bayonne first (a town), the village of Ciboure, then the ski area of Iraty; a place never takes a town's room, so the beach
+    # of Hendaye, whose pill would touch Ciboure's, is left out, as the beach of the Corsaires, which touches Bayonne's
+    assert first["ids"] == ["Baiona@43.520,-1.475", "Ciboure@43.380,-1.670", IRATY[0]]
     temp = round(BIARRITZ["current"]["temp_c"])
-    assert first["labels"][1:] == [f"Iraty (domaine skiable) : {temp}°", f"Plage de Hendaye (plage) : {temp}°"]
+    assert first["labels"][2:] == [f"Iraty (domaine skiable) : {temp}°"]
     names = re.findall(r'<span class="nm">(.*?)</span>', first["html"])
-    assert names[0] == "Bayonne" and names[1].startswith("<svg") and names[1].endswith("Iraty") and names[2].endswith("Plage de Hendaye")
+    assert names[:2] == ["Bayonne", "Ciboure"] and names[2].startswith("<svg") and names[2].endswith("Iraty")
+    # without the village, the beach has its room
+    alone = run(PLACES, places(zoom=10, features=bayonne_alone()))["out"][0]
+    assert alone["ids"] == ["Baiona@43.520,-1.475", IRATY[0], HENDAYE[0]]
+    assert alone["labels"][1:] == [f"Iraty (domaine skiable) : {temp}°", f"Plage de Hendaye (plage) : {temp}°"]
 
 
 def test_a_beach_from_the_zoom_of_a_village_a_ski_area_from_a_towns_and_asked_again_only_out_of_the_box() -> None:
-    out = run(PLACES, places(zoom=8, moves=[(0.2, 0.1, 8), (0.2, 0.1, 10), (1.5, 0, 10)]))["out"]
+    out = run(PLACES, places(zoom=8, features=bayonne_alone(), moves=[(0.2, 0.1, 8), (0.2, 0.1, 10), (1.5, 0, 10)]))["out"]
     zoom8, moved, zoom10, far = out
     # at zoom 8 a village is not named: no beach is asked nor drawn, the ski area is
     assert zoom8["asked"][0] == {"bbox": [-2.5, 42.125, -0.5, 44.625], "kinds": ["ski_area"]}
@@ -121,6 +130,32 @@ def test_a_beach_from_the_zoom_of_a_village_a_ski_area_from_a_towns_and_asked_ag
     assert HENDAYE[0] in zoom10["ids"]
     again = [a for a in far["asked"][len(zoom10["asked"]):] if "bbox" in a]
     assert again == [{"bbox": [-4.0, 42.125, -2.0, 44.625], "kinds": ["ski_area", "beach"]}]
+
+
+# Places whose pills touch, in four groups apart from each other (pixels are degrees, 400 to the degree), with their size as the
+# integration gives it (its lifts and its drop, from `/v1/ski/snow-summary`): the ski areas of Chamonix of 2026-12-19, and others.
+SIZED = [*FIELDS, "lifts", "drop_m"]
+CHOSALETS = ["ski-les-chosalets-chamonix-b35b", "Les Chosalets (Chamonix)", 43.85, -1.5, "ski_area", 1, 57]
+MONTETS = ["ski-les-grands-montets-2b69", "Les Grands Montets", 43.85, -1.49, "ski_area", 7, 1523]
+MIDI = ["ski-aiguille-du-midi-chamonix-5b6c", "Aiguille du Midi (Chamonix)", 43.85, -1.51, "ski_area", 4, 2741]
+ABRIES = ["ski-abries-ebfb", "Abriès", 43.6, -1.5, "ski_area", 6, 849]
+ZED = ["ski-zed-0001", "Zed", 43.6, -1.49, "ski_area", 6, 1200]  # as many lifts as Abriès, a bigger drop
+ZZ = ["ski-zz-0002", "Zz", 43.0, -1.5, "ski_area", 2, None]  # its drop unknown
+AAA = ["beach-aaa-0003", "Aaa", 43.0, -1.49, "beach", None, None]
+
+
+def test_a_place_never_takes_a_towns_room_and_the_biggest_ski_area_comes_first() -> None:
+    # The website's order (vigie-web#378): the places after every town, the villages too; then the ski areas with the most lifts,
+    # then the biggest drop, then by name; then the beaches. Before, a place came before the villages and they were taken by name:
+    # Les Chosalets (1 lift) before Les Grands Montets (7), a beach before a ski area, the beach of Hendaye before Ciboure.
+    sized = [*(p[:5] + [None, None] for p in (IRATY, CORSAIRES, HENDAYE)), CHOSALETS, MONTETS, MIDI, ABRIES, ZED, ZZ, AAA]
+    first = run(PLACES, places(zoom=10, features=features()[1:], fields=SIZED, places=sized))["out"][0]
+    ids = first["ids"]
+    assert ids[0] == "Ciboure@43.380,-1.670" and HENDAYE[0] not in ids  # the village keeps its room
+    assert [i for i in ids if i in {p[0] for p in sized}] == [MONTETS[0], ZED[0], ZZ[0], IRATY[0]]
+    # An integration before the sizes: the ski areas by name, still after the villages.
+    old = run(PLACES, places(zoom=10, features=features()[1:], places=[p[:5] for p in sized]))["out"][0]["ids"]
+    assert old[0] == "Ciboure@43.380,-1.670" and [i for i in old if i.startswith("ski-")] == [ABRIES[0], MIDI[0], IRATY[0], ZZ[0]]
 
 
 def test_an_older_integration_keeps_its_towns_and_is_not_asked_again() -> None:
@@ -141,7 +176,7 @@ FAR_SKI = ["ski-loin-7a8b", "Loin", 43.5, -0.7, "ski_area"]  # in the box asked 
 
 
 def test_more_places_than_given_at_once_are_asked_again_for_the_view_alone() -> None:
-    got = run(PLACES, places(zoom=10, places=[IRATY, CORSAIRES, HENDAYE, FAR_SKI], limit=3, moves=[(0.2, 0.1, 10)]))
+    got = run(PLACES, places(zoom=10, features=bayonne_alone(), places=[IRATY, CORSAIRES, HENDAYE, FAR_SKI], limit=3, moves=[(0.2, 0.1, 10)]))
     first, moved = got["out"]
     # four places in the box, three given: the view alone, which holds the three of it
     assert [a["bbox"] for a in first["asked"] if "bbox" in a] == [[-2.5, 42.125, -0.5, 44.625], [-2, 42.75, -1, 44]]
