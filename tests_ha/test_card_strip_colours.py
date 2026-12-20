@@ -29,16 +29,20 @@ from .test_card_forecast_style import strip
 from .test_card_season import text
 from .test_card_sky_style import LORIENT, home
 from .test_card_temperature_colours import (
+    BAND,
     CARDS,
     COLUMN,
     alpha_at,
     colder,
     contrast,
+    nights_under,
     over,
     paint_of,
     rgb,
     worst_on_columns,
 )
+
+CARD_TEXT = CARD_FILE.read_text(encoding="utf-8")
 
 pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is not installed here (it is in CI)")
 
@@ -92,6 +96,24 @@ def test_each_figure_of_the_strips_reads_at_4_5_to_1_on_their_grounds(theme: str
     inks = [(kind, v, c) for kind, cs in out["tones"].items() for v, c in zip(STEPS[kind], cs, strict=True)]
     worst = min((contrast(rgb(c), g), kind, v, c) for kind, v, c in inks for g in grounds)
     assert worst[0] >= 4.5, worst
+
+
+@pytest.mark.parametrize("dark", [True, False], ids=["dark", "light"])
+def test_a_day_without_sun_of_the_classic_style_reads_on_its_tile(dark: bool) -> None:
+    """Its "0 h" in the muted grey of the theme, made to read at 4.5:1 on the card and the tiles (measured at 3.9:1 in the dark
+    theme on 2026-12-20, in Chromium)."""
+    theme = "dark" if dark else "light"
+    out = colours()[theme]
+    gold, share = GOLD[theme]
+    grounds = [g for card in CARDS[theme] for g in (rgb(card), over(card, out["texte"], 15 / 255), over(card, out["night"], 36 / 255),
+                                                    over(card, gold, share))]
+    point = copy.deepcopy(LORIENT)
+    point["daily"][2]["sunshine_h"] = 0.0
+    days = strip(home(point, {"forecast_style": "classic"}, dark=dark), "d")
+    inks = re.findall(r'<span class="ks" style="color:(#[0-9A-Fa-f]{6})">(?:(?!</span>).)*?0 h</span>', days)
+    assert inks, "no day without sun"
+    worst = min(contrast(rgb(ink), g) for ink in inks for g in grounds)
+    assert worst >= 4.5, (inks, round(worst, 2))
 
 
 def lab(hex_colour: str) -> tuple[float, float, float]:
@@ -162,28 +184,43 @@ def sunny() -> dict[str, Any]:
     return point
 
 
+@pytest.mark.parametrize("squeeze", [0, 200], ids=["roomy", "snug"])
 @pytest.mark.parametrize("point", [LORIENT, sunny()], ids=["real", "sunny"])
 @pytest.mark.parametrize("theme", ["dark", "light"])
-def test_the_line_of_sunshine_of_the_days_of_the_clouds_style_reads_on_its_column(theme: str, point: dict[str, Any]) -> None:
-    """The line of sunshine of each day of the clouds style is written 34 to 48 px down its column (measured in Chromium at 412 px,
-    under the icon of the day; the name of the day is in the header over the column), where the gold of a sunny column is stronger
-    than on the grounds the steps are made for: in the colours of their steps, 7 to 9 h read at 2.9:1 to 3.5:1 there in the dark
-    theme (the review of 2026-12-20), and "0 h" at 3.3:1; under the headers, on the top of the tile (0.62 of gold), even white read
-    at 4.3:1 on the made-up day of 8.2 h of sunshine. Each reads at 4.5:1 at least, on every card of the theme, at the top and the
-    foot of the line, on the paint of its column as it is drawn (its stops read between them)."""
-    part = strip(home(point, {"forecast_style": "clouds"}, dark=theme == "dark"), "d")
+def test_the_line_of_sunshine_of_the_days_of_the_clouds_style_reads_on_its_column(theme: str, point: dict[str, Any], squeeze: int) -> None:
+    """The line of sunshine of each day of the clouds style is written under the icon of the day (the name of the day is in the
+    header over the column): the icon 3 px down the body, then 1 px, then the line, 14 px tall (`.aere .dh .ds`): 38 to 52 px down
+    with the icons at full size (34 px), 34 to 48 px with the icons 4 px smaller (`snug`, measured in Chromium at 412 px). It was
+    read 4 px above that, in both (the review of 2026-12-20). There, the gold of a sunny column is stronger than on the grounds the
+    steps are made for: in the colours of their steps, 7 to 9 h read at 2.9:1 to 3.5:1 there in the dark theme (the review of
+    2026-12-20), and "0 h" at 3.3:1; under the headers, on the top of the tile (0.62 of gold), even white read at 4.3:1 on the
+    made-up day of 8.2 h of sunshine. Each reads at 4.5:1 at least, on every card of the theme, 2 px above and below the line, on
+    the paint of its column as it is drawn (its stops read between them) and on the top of a night where it reaches it."""
+    assert ".aere .dh .ds{display:flex;align-items:center;gap:3px;height:14px;" in CARD_TEXT and ".dh{display:flex;flex-direction:column;align-items:center;gap:1px}" in CARD_TEXT
+    part = strip(home(point, {"forecast_style": "clouds"}, dark=theme == "dark", squeeze=squeeze), "d")
+    icons = {int(s) for s in re.findall(r'<div class="gr" style="top:3px;[^"]*"><div class="dh"><svg width="(\d+)"', part)}
+    assert icons == ({30} if squeeze else {34}), icons
+    top = 3 + icons.pop() + 1  # the line, 14 px tall from there
     columns, lines = COLUMN.findall(part), SUN_LINE.findall(part)
-    assert len(lines) == len(columns) >= 5, (len(lines), len(columns))
+    bands = [(float(x), float(y), float(w), float(h), c, float(a)) for x, y, w, h, c, a in BAND.findall(part)]
+    assert len(lines) == len(columns) >= 5 and bands, (len(lines), len(columns), len(bands))
     worst: tuple[float, str, str] = (99.0, "", "")
     seen = 0
-    for (_, _, _, height, gradient), (colour, words) in zip(columns, lines, strict=True):
+    for (left, _, width, height, gradient), (colour, words) in zip(columns, lines, strict=True):
         if not colour:
             continue
         paint, stops = paint_of(gradient)
-        for y in (34, 48):
+        # Behind the line, 2 px above and below it, the paint of its foot (`SUN_LINE`): the place the card reads the line at.
+        assert [round(o * float(height) / 100) for o, _ in stops[1:3]] == [top - 2, top + 16], (stops, height, top)
+        x = float(left) + float(width) / 2
+        for y in (top - 2, top + 14 + 2):
             a = alpha_at(stops, y / float(height))
             for card in CARDS[theme]:
-                worst = min(worst, (round(contrast(rgb(colour), over(card, paint, a)), 2), words, colour))
+                for band in nights_under(bands, x - 24, x + 24, y):
+                    ground = over(card, paint, a)
+                    if band:
+                        ground = tuple(g + (b - g) * band[5] for g, b in zip(ground, rgb(band[4]), strict=True))
+                    worst = min(worst, (round(contrast(rgb(colour), ground), 2), words, colour))
         seen += 1
     assert seen >= 5 and worst[0] >= 4.5, (seen, worst)
 

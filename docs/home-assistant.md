@@ -542,9 +542,9 @@ forecast_style: clouds       # the hours and the days of the home page: clouds (
 hours_style: sky             # optional: the style of the hours alone (else forecast_style)
 days_style: classic          # optional: the style of the days alone (else forecast_style)
 home_blocks: [now, sky_band, rain_hour, season, hours, days]   # optional: the blocks of the home page in France (all of them when left out)
-sky_rain: veil               # the rain of the drawn sky: veil (the default), ribbon or columns
-sky_wind: band               # the wind of the drawn sky: band (the default), pills or line
-sky_animation: false         # true: in the drawn sky, the drops fall slowly to the ground and the lightning lights the cloud
+rain_style: auto             # the rain of the hours and the days in the three styles: auto (each style's own, the default), veil, ribbon, columns or figures
+wind_style: auto             # the wind of the hours and the days in the three styles: auto (each style's own, the default), band, pills, line or figures
+sky_animation: false         # true: the drops fall and the lightning flashes (to the ground in the drawn sky, in the icons of the other styles)
 icon_style: meridien         # the weather icons: meridien (the screen's, the default), line, duo or badge
 stations:                    # optional: the stations of the Mountain page, at most 6
   - name: Gourette           # the name shown
@@ -564,7 +564,9 @@ weather of the top and of the base each at its own altitude.
 
 **The hours and the days of the home page** come in three styles. *Clouds*, the default, draws them as the Meridien screen
 does: the clouds by level (high, middle, low), the light of the sun, a curve of the temperatures, the rain in a veil at the
-finest step of the answer, as the drawn sky, with its amount under each hour and each day, then the wind and its gust. *Classic*
+finest step of the answer, as the drawn sky, with its amount under each hour and each day, then the wind and its gust; its days
+shade each night from the top of the clouds to just above the amounts, under the icons, the clouds and the veil, darker in the
+light theme so that it shows there as in the dark one. *Classic*
 gives a tile to each hour and each day, closer to the first versions of the card: the icon, the temperatures, the rain (its
 amount, or its chance), the UV from 3, the snow, the sunshine, the wind and its gust. Both head each hour and each day with a
 small header, tinted from plain to gold by its sunshine, as the drawn sky. *Drawn sky* (`sky`) gives each hour and each day a case with a small header (the hour; the
@@ -616,9 +618,14 @@ answer does not give is left out; the days of the classic style have no bar from
 clouds style no line under it.
 
 **Each strip its style, and only the blocks wanted.** The hours and the days can each take their own style (`hours_style`,
-`days_style`; `forecast_style` sets both, as in the cards set up before them). The drawn sky can show its rain in a ribbon
-under the sky (`sky_rain: ribbon`) or in thin blue columns under the arc (`columns`, the days by 3 hours) instead of the veil,
-and its wind in pills (`sky_wind: pills`) or in a curve over the band of its gusts (`line`) instead of the band of its force.
+`days_style`; `forecast_style` sets both, as in the cards set up before them). The rain and the wind take the same drawings in
+the three styles (`rain_style`, `wind_style`); `auto`, the default, keeps each style's own: the veil and the band of the wind's
+force in the drawn sky, the veil and the figures in the clouds, the figures in the classic. The rain can be a veil (`veil`), a
+ribbon (`ribbon`), thin blue columns (`columns`, the days by 3 hours) or its figures alone (`figures`); the wind a band tinted
+by its force (`band`), pills (`pills`), a curve over the band of its gusts (`line`) or its figures alone (`figures`). A drawn
+wind carries its gusts, and the days of the classic and clouds styles write it without its unit; on their tiles its curve,
+its figures, its arrows and its gusts read at 4.5:1 in both themes. The cards set up before keep `sky_rain` and `sky_wind`,
+read for the drawn sky alone; the visual editor writes the shared settings in their place, and never the defaults.
 `home_blocks` keeps only some blocks of the home page in France, always in the order of the page: now and its gauges (`now`),
 the course of the sun and the moon (`sky_band`), the rain of the next hour (`rain_hour`), the line of the season (`season`),
 the hours (`hours`) and the days (`days`); the strips that stay take the room left. With the home page alone (`pages: [home]`)
@@ -637,7 +644,8 @@ One rule says where it rains, the rain tile's: a quarter hour of AROME-PI rains 
 show those slices, and none of them shows the others. The bars of the rain tile and the quarter hours of the Details page
 follow the same rule; in the tile, a quarter hour that ends within the hour of the nowcast stays dark, as the radar sees it. With `sky_animation: true` each drop leaves its row under the clouds and falls to the ground, slowly (3 to 5.4 s,
 slower when it rains less), under the arcs of the sun and the moon and clear of the temperature curve, its figures and the times written
-on the sky; the lightning of a storm lights its cloud in a soft glow every 10 seconds or so; nothing moves when the system asks for less motion.
+on the sky; the lightning of a storm lights its cloud in a soft glow every 10 seconds or so; in the classic and clouds styles, the
+drops of the icons fall and their lightning flashes; nothing moves when the system asks for less motion.
 
 **The weather icons** are the icon set of the Vigie family ([ADR 0045](decisions/0045-home-assistant-card-weather-icons.md)), the drawings of the Meridien screen, in
 four styles: *Meridien*, the screen's own shapes; *Line*, an outline; *Duo*, the outline filled with its colour at a third;

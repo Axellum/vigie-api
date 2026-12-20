@@ -112,16 +112,17 @@ def test_the_drawn_sky_draws_its_wind_the_way_asked() -> None:
     assert 'stroke="#E8EEF6"' in strip(line, "h") and 'stroke="#E8EEF6"' in strip(line, "d")
 
 
-def test_the_editor_offers_the_blocks_and_the_ways_of_the_sky_in_both_languages() -> None:
-    """The blocks are a list to tick (all of them, unless the card says which); the rain and the wind of the sky only when the
-    hours or the days are in the drawn sky; the defaults are not written in the card."""
+def test_the_editor_offers_the_blocks_and_the_ways_of_the_rain_and_the_wind_in_both_languages() -> None:
+    """The blocks are a list to tick (all of them, unless the card says which); the rain and the wind in every style since
+    2026-12-20 (`rain_style`, `wind_style`: tests_ha/test_card_strip_ways.py), the ways of the sky of the cards set up before
+    still read; the defaults are not written in the card."""
     assert "const HOME_BLOCKS = ['now', 'sky_band', 'rain_hour', 'season', 'hours', 'days'];" in SOURCE
     assert "const SKY_RAINS = ['veil', 'ribbon', 'columns'];" in SOURCE and "const SKY_WINDS = ['band', 'pills', 'line'];" in SOURCE
     assert "{ name: 'home_blocks', selector: { select: { multiple: true, mode: 'list', options: HOME_BLOCKS.map(" in SOURCE
-    assert "...(styles.includes('sky') ? [" in SOURCE
+    assert "{ name: 'rain_style', selector:" in SOURCE and "{ name: 'wind_style', selector:" in SOURCE
     for line in ("delete config.home_blocks;", "if (config.sky_rain === SKY_RAINS[0]) delete config.sky_rain;", "if (config.sky_wind === SKY_WINDS[0]) delete config.sky_wind;"):
         assert line in SOURCE
-    keys = ["home_blocks", "home_blocks_help", "sky_rain", "sky_wind", "sky_help"]
+    keys = ["home_blocks", "home_blocks_help", "rain_style", "wind_style"]
     keys += [f"block_{b}" for b in ("now", "sky_band", "rain_hour", "season", "hours", "days")]
     keys += [f"rain_{v}" for v in ("veil", "ribbon", "columns")] + [f"wind_{v}" for v in ("band", "pills", "line")]
     for key in keys:

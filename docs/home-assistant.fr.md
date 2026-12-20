@@ -570,9 +570,9 @@ forecast_style: clouds       # les heures et les jours de l'accueil : clouds (le
 hours_style: sky             # facultatif : le style des heures seules (sinon forecast_style)
 days_style: classic          # facultatif : le style des jours seuls (sinon forecast_style)
 home_blocks: [now, sky_band, rain_hour, season, hours, days]   # facultatif : les blocs de l'accueil en France (tous si absent)
-sky_rain: veil               # la pluie du ciel dessiné : veil (le voile, par défaut), ribbon (ruban) ou columns (colonnes)
-sky_wind: band               # le vent du ciel dessiné : band (la bande, par défaut), pills (pastilles) ou line (courbe)
-sky_animation: false         # true : dans le ciel dessiné, les gouttes tombent lentement jusqu'au sol et l'éclair illumine le nuage
+rain_style: auto             # la pluie des heures et des jours dans les trois styles : auto (le dessin du style, par défaut), veil, ribbon, columns ou figures
+wind_style: auto             # le vent des heures et des jours dans les trois styles : auto (le dessin du style, par défaut), band, pills, line ou figures
+sky_animation: false         # true : les gouttes tombent et l'éclair s'allume (jusqu'au sol dans le ciel dessiné, dans les icônes ailleurs)
 icon_style: meridien         # les icônes météo : meridien (celles de l'écran, par défaut), line, duo ou badge
 stations:                    # facultatif : les stations de la page Montagne, 6 au plus
   - name: Gourette           # le nom affiché
@@ -592,7 +592,9 @@ plus froide de 2,6 °C). La page Montagne demande la météo du sommet et de la 
 
 **Les heures et les jours de l'accueil** existent en trois styles. *Nuages*, par défaut, les dessine comme l'écran Meridien :
 les nuages par étage (hauts, moyens, bas), la lumière du soleil, une courbe des températures, la pluie en voile au pas le
-plus fin de la réponse, comme le ciel dessiné, avec sa quantité sous chaque heure et chaque jour, puis le vent et sa rafale.
+plus fin de la réponse, comme le ciel dessiné, avec sa quantité sous chaque heure et chaque jour, puis le vent et sa rafale ;
+ses jours ombrent chaque nuit du haut des nuages jusqu'au-dessus des quantités, sous les icônes, les nuages et le voile, plus
+sombre dans le thème clair pour qu'elle s'y voie comme en sombre.
 *Classique* donne une tuile à chaque heure et à chaque jour, plus proche des premières versions de la carte : l'icône, les
 températures, la pluie (sa quantité, ou sa probabilité), l'UV dès 3, la neige, le soleil, le vent et sa rafale. Les deux
 coiffent chaque heure et chaque jour d'un petit en-tête, teinté du neutre au doré selon l'ensoleillement, comme le ciel
@@ -646,10 +648,15 @@ Aucun tiret : une valeur que la réponse ne donne pas est masquée ; les jours d
 au maximum, ni la pluie du style Nuages de trait sous elle.
 
 **Chaque bande son style, et seulement les blocs voulus.** Les heures et les jours peuvent prendre chacun leur style
-(`hours_style`, `days_style` ; `forecast_style` règle les deux, comme dans les cartes réglées avant eux). Le ciel dessiné peut
-montrer sa pluie en ruban sous le ciel (`sky_rain: ribbon`) ou en fines colonnes bleues sous l'arc (`columns`, les jours par
-3 heures) au lieu du voile, et son vent en pastilles (`sky_wind: pills`) ou en courbe au-dessus de la bande de ses rafales
-(`line`) au lieu de la bande de sa force. `home_blocks` ne garde que certains blocs de l'accueil en France, toujours dans
+(`hours_style`, `days_style` ; `forecast_style` règle les deux, comme dans les cartes réglées avant eux). La pluie et le vent
+prennent les mêmes dessins dans les trois styles (`rain_style`, `wind_style`) ; `auto`, par défaut, garde celui de chaque
+style : le voile et la bande de la force du vent dans le ciel dessiné, le voile et les chiffres dans les nuages, les chiffres
+dans le classique. La pluie peut être un voile (`veil`), un ruban (`ribbon`), de fines colonnes bleues (`columns`, les jours
+par 3 heures) ou ses seuls chiffres (`figures`) ; le vent une bande teintée par sa force (`band`), des pastilles (`pills`),
+une courbe au-dessus de la bande de ses rafales (`line`) ou ses seuls chiffres (`figures`). Un vent dessiné porte ses rafales,
+et les jours des styles Classique et Nuages l'écrivent sans son unité ; sur leurs tuiles, sa courbe, ses chiffres, ses flèches
+et ses rafales se lisent à 4,5:1 dans les deux thèmes. Les cartes réglées avant gardent `sky_rain` et `sky_wind`, lus pour le
+seul ciel dessiné ; l'éditeur visuel écrit les réglages communs à leur place, et jamais les valeurs par défaut. `home_blocks` ne garde que certains blocs de l'accueil en France, toujours dans
 l'ordre de la page : le moment et ses jauges (`now`), la course du soleil et la lune (`sky_band`), la pluie de l'heure
 (`rain_hour`), la ligne de la saison (`season`), les heures (`hours`) et les jours (`days`) ; les bandes qui restent prennent
 la place libérée. Avec l'accueil seul (`pages: [home]`) et une partie seulement des blocs, la carte est aussi haute que ce
@@ -670,7 +677,8 @@ pluie et les quarts d'heure de la page Détails suivent la même règle ; dans l
 de la prévision immédiate reste éteint, comme le radar la voit. Avec `sky_animation: true`, chaque goutte quitte sa
 rangée sous les nuages et tombe jusqu'au sol, lentement (3 à 5,4 s, d'autant plus lentement qu'il pleut peu), sous les arcs du soleil et de
 la lune et en s'écartant de la courbe des températures, de ses chiffres et des heures écrites sur le ciel ; l'éclair d'un orage
-illumine son nuage d'une lueur douce toutes les 10 secondes environ ; rien ne bouge quand le système demande moins d'animations.
+illumine son nuage d'une lueur douce toutes les 10 secondes environ ; dans les styles Classique et Nuages, les gouttes des
+icônes tombent et leur éclair s'allume ; rien ne bouge quand le système demande moins d'animations.
 
 **Les icônes météo** sont le jeu d'icônes de la famille Vigie ([ADR 0045](decisions/0045-home-assistant-card-weather-icons.md), en anglais), les dessins de l'écran Meridien, en
 quatre styles : *Meridien*, les formes propres à l'écran ; *Trait*, un contour ; *Duo*, le contour rempli de sa couleur au
