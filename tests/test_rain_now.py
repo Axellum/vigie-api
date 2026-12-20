@@ -615,3 +615,107 @@ async def test_the_point_says_rain_now_with_a_shower_close_by_and_keeps_the_mode
     assert (rain.radar_mm_h, rain.radar_near_mm_h, rain.radar_far_mm_h) == (0.0, 0.0, 2.0)
     assert point.current is not None
     assert point.current.weather_code == 61 and point.current.model_weather_code is None  # the model's rain, not overcast
+
+
+# ------------------------------------------------------------------------------------------------ the intensity of the rain (ADR 0101)
+
+# The classes of the radar (the lowest rate of each, mm/h) and the intensity each one gives the model's rain: 0 slight, 1 moderate,
+# 2 heavy (``rain_now.MODERATE_FROM_MM_H`` and ``rain_now.HEAVY_FROM_MM_H``).
+LEVEL_OF_CLASS = [(0.1, 0), (0.5, 0), (1.0, 0), (2.0, 0), (4.0, 1), (8.0, 2), (16.0, 2), (32.0, 2), (64.0, 2)]
+
+
+def test_the_heavy_shower_of_2026_12_20_is_heavy_rain_not_the_models_slight_rain() -> None:
+    """2026-12-20, 16:45 (Paris time): the radar measured the class of 16 to 32 mm/h on a place, the forecast's step of now gave 0 to
+    2 mm/h, and the model said slight rain (61). The Home Assistant card wrote "light rain" under a heavy thundery shower."""
+    storm = RainNow(image_utc=0, at_mm_h=16.0, near_mm_h=16.0, far_mm_h=16.0)
+    for step in (None, 0.0, 2.0):
+        assert weather_code_now(61, storm, 9.0, step) == 65
+
+
+def test_the_bounds_of_the_intensity() -> None:
+    assert (rain_now_module.MODERATE_FROM_MM_H, rain_now_module.HEAVY_FROM_MM_H) == (2.5, 7.6)
+
+
+@pytest.mark.parametrize(("rate", "level"), LEVEL_OF_CLASS)
+def test_the_radar_sets_the_intensity_of_the_models_rain_and_keeps_its_family(rate: float, level: int) -> None:
+    on_the_place = RainNow(image_utc=0, at_mm_h=rate, near_mm_h=rate, far_mm_h=rate)
+    for family in ((61, 63, 65), (80, 81, 82)):
+        for model in family:
+            assert weather_code_now(model, on_the_place, 13.6) == family[level], (model, rate)
+            assert weather_code_now(model, on_the_place, -2.0) == family[level]  # the model knows rain from snow: its family is kept
+    if rate >= NEAR_MM_H:  # measured within 1 km, not in the pixel of the place: the strongest class of the disc
+        within_1_km = RainNow(image_utc=0, at_mm_h=0.0, near_mm_h=rate, far_mm_h=rate)
+        assert weather_code_now(65, within_1_km, 13.6) == (61, 63, 65)[level]
+        assert weather_code_now(80, within_1_km, 13.6) == (80, 81, 82)[level]
+
+
+def test_the_rate_is_the_one_of_the_place_when_it_rains_there() -> None:
+    """As for a code without precipitation (ADR 0082): the class of the pixel of the place, the disc of 1 km only when nothing is
+    measured in that pixel."""
+    light_here_heavy_close_by = RainNow(image_utc=0, at_mm_h=0.5, near_mm_h=16.0, far_mm_h=16.0)
+    assert weather_code_now(65, light_here_heavy_close_by, 13.6) == 61
+    assert weather_code_now(82, light_here_heavy_close_by, 13.6) == 80
+
+
+@pytest.mark.parametrize("model", [61, 63, 65, 80, 81, 82])
+def test_rain_now_from_the_forecast_and_a_shower_close_by_alone_keeps_the_models_intensity(model: int) -> None:
+    """Nothing measured on the place nor within 1 km: the rain of now is the forecast's step (ADR 0100), the radar's classes 5 km
+    away are not the place's. The model's code is kept as it is."""
+    close_by = RainNow(image_utc=0, at_mm_h=0.0, near_mm_h=0.0, far_mm_h=16.0)
+    assert close_by.wet_with(2.0) and not close_by.wet
+    assert weather_code_now(model, close_by, 13.6, 2.0) == model
+    assert weather_code_now(model, close_by, 13.6, 0.36) == model
+    edge = RainNow(image_utc=0, at_mm_h=0.0, near_mm_h=0.1, far_mm_h=16.0)  # the lightest class within 1 km: not rain on the place
+    assert weather_code_now(model, edge, 13.6, 2.0) == model
+    assert weather_code_now(model, edge, 13.6, 0.0) == model
+
+
+@pytest.mark.parametrize("model", [56, 57, 66, 67, 71, 73, 75, 77, 85, 86, 95, 96, 99])
+def test_thunderstorms_snow_and_freezing_rain_stay_the_models(model: int) -> None:
+    for rate, _ in LEVEL_OF_CLASS:
+        assert weather_code_now(model, RainNow(image_utc=0, at_mm_h=rate, near_mm_h=rate, far_mm_h=rate), 13.6) == model
+        assert weather_code_now(model, RainNow(image_utc=0, at_mm_h=rate, near_mm_h=rate, far_mm_h=rate), -2.0) == model
+
+
+@pytest.mark.parametrize(("rate", "level"), LEVEL_OF_CLASS)
+def test_drizzle_under_a_moderate_or_heavy_rain_measured_is_rain(rate: float, level: int) -> None:
+    """The radar cannot tell drizzle from a slight rain: under a slight rate the model's drizzle is kept. A moderate or heavy rate is
+    not drizzle: it is rain at that intensity."""
+    on_the_place = RainNow(image_utc=0, at_mm_h=rate, near_mm_h=rate, far_mm_h=rate)
+    for model in (51, 53, 55):
+        assert weather_code_now(model, on_the_place, 13.6) == (model if level == 0 else (61, 63, 65)[level])
+
+
+def test_the_rest_of_the_rule_of_now_is_unchanged() -> None:
+    dry = RainNow(image_utc=0, at_mm_h=0.0, near_mm_h=0.0, far_mm_h=0.0)
+    heavy = RainNow(image_utc=0, at_mm_h=16.0, near_mm_h=16.0, far_mm_h=16.0)
+    assert weather_code_now(65, dry, 13.6) == 3 and weather_code_now(82, dry, 13.6) == 3  # nothing measured around: overcast
+    assert weather_code_now(65, None, 13.6) == 65  # no radar: the model's
+    assert weather_code_now(None, heavy, 13.6) is None  # an unknown code stays unknown
+    assert weather_code_now(3, heavy, 13.6) == 65 and weather_code_now(3, heavy, 0.0) == 75  # no precipitation: as before
+
+
+def test_the_current_weather_takes_the_intensity_and_keeps_the_models_code() -> None:
+    current = CurrentWeather(temp_c=9.0, weather_code=61, rain_1h_mm=0.4)
+    changed = _with_measured_rain(current, RainNow(image_utc=1797171300, at_mm_h=16.0, near_mm_h=16.0, far_mm_h=16.0), 0.0)
+    assert changed.weather_code == 65 and changed.model_weather_code == 61
+    assert changed.temp_c == 9.0 and changed.rain_1h_mm == 0.4  # the rest is the provider's
+    same = _with_measured_rain(current, RainNow(image_utc=1797171300, at_mm_h=0.5, near_mm_h=1.0, far_mm_h=1.0), 0.0)
+    assert same is current and same.model_weather_code is None  # a slight rain measured: the model's slight rain
+
+
+async def test_the_point_says_heavy_rain_under_a_heavy_shower_the_model_has_as_slight(sim_clock: SimClock, tmp_path: Path) -> None:
+    image = 1797171300
+    at(sim_clock, image + 210)
+    tile, cells = shower_at(*CLERMONT_FERRAND, east_m=0, rate=16.0)
+    service = make_service(
+        tmp_path / "heavy.db",
+        open_meteo=OpenMeteoCollector(http_client=forecast_provider().client()),
+        meteo_gateway=_piaf([2.0] + [0.0] * 11, image),
+        meteofrance_radar=radar(drawn_gateway(image, {tile: drawn_tile(cells)})),
+    )
+    point = await service.build_point_response(*CLERMONT_FERRAND)
+    rain = point.rain_nowcast
+    assert rain.wet_now is True and rain.wet_now_source == "radar" and rain.radar_mm_h == 16.0
+    assert point.current is not None
+    assert point.current.weather_code == 65 and point.current.model_weather_code == 61

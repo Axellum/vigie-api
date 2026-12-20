@@ -185,7 +185,8 @@ def test_an_answer_not_later_not_read_or_not_of_the_route_is_not_taken() -> None
         ({"weather_code": 2, "temp_c": 15.1}, place(at_mm_h=0.0, near_mm_h=1.0), (61, 2)),  # measured within 1 km only: its rate
         ({"weather_code": 3, "temp_c": 15.1}, place(at_mm_h=8.0), (65, 3)),
         ({"weather_code": 3, "temp_c": 0.2}, place(), (73, 3)),  # snow below 0.5 deg C
-        ({"weather_code": 80, "temp_c": 15.1}, place(), (80, None)),  # the model's precipitation is kept
+        ({"weather_code": 80, "temp_c": 15.1}, place(), (81, 80)),  # the model's showers, at the intensity measured (ADR 0101)
+        ({"weather_code": 95, "temp_c": 15.1}, place(), (95, None)),  # the model's thunderstorm is kept
         ({"weather_code": 61, "temp_c": 15.1}, place(wet=False, at_mm_h=0.0, near_mm_h=0.0), (3, 61)),  # nothing within 1 km
         ({"weather_code": 61, "temp_c": 15.1}, place(wet=False, at_mm_h=0.0, near_mm_h=0.2), (61, None)),  # a trace near: kept
         ({"weather_code": 63, "model_weather_code": 1, "temp_c": 15.1}, place(wet=False, at_mm_h=0.0, near_mm_h=0.0), (1, None)),  # the model's again
@@ -232,6 +233,51 @@ def test_a_shower_close_by_read_between_two_reads_of_the_weather_takes_the_forec
     newer = with_rain_of_now(recorded(POINT), answer(**CLOSE_BY, rates=[3.0] + [0.0] * 11))
     assert newer is not None
     assert newer["current"]["weather_code"] == 63 and newer["current"]["model_weather_code"] == 1  # the step of the answer's time
+
+
+# A heavy shower measured on the place (the class of 16 to 32 mm/h), as on 2026-12-20 at 16:45 (Paris time), where the model said a
+# slight rain: the intensity is the radar's (ADR 0101 of the API).
+HEAVY = {"wet": True, "at_mm_h": 16.0, "near_mm_h": 16.0, "far_mm_h": 16.0}
+
+
+@pytest.mark.parametrize(
+    ("current", "now", "expected"),
+    [
+        ({"weather_code": 61, "temp_c": 9.0}, place(**HEAVY, rates=[2.0] + [0.0] * 11), (65, 61)),
+        ({"weather_code": 80, "temp_c": 9.0}, place(**HEAVY), (82, 80)),  # showers stay showers
+        ({"weather_code": 65, "temp_c": 9.0}, place(at_mm_h=0.5, near_mm_h=1.0), (61, 65)),  # a slight rain measured
+        ({"weather_code": 61, "temp_c": 9.0}, place(), (63, 61)),  # 4 mm/h: moderate
+        ({"weather_code": 53, "temp_c": 9.0}, place(**HEAVY), (65, 53)),  # a heavy rate is not drizzle
+        ({"weather_code": 53, "temp_c": 9.0}, place(at_mm_h=0.5, near_mm_h=1.0), (53, None)),  # a slight one may be: kept
+        ({"weather_code": 95, "temp_c": 9.0}, place(**HEAVY), (95, None)),  # a thunderstorm stays the model's
+        ({"weather_code": 75, "temp_c": -2.0}, place(**HEAVY), (75, None)),  # and snow
+        ({"weather_code": 66, "temp_c": 0.2}, place(**HEAVY), (66, None)),  # and freezing rain
+        ({"weather_code": 61, "temp_c": 9.0}, place(**CLOSE_BY, rates=[2.0] + [0.0] * 11), (61, None)),  # nothing within 1 km
+        ({"weather_code": 65, "temp_c": 9.0}, place(**CLOSE_BY, rates=[0.36] + [0.0] * 11), (65, None)),
+    ],
+)
+def test_the_intensity_of_the_models_rain_is_the_radars_where_it_measures_rain(
+    current: dict[str, Any], now: dict[str, Any], expected: tuple[int | None, int | None]
+) -> None:
+    assert weather_code_of_now(current, now, RAIN_READ_UTC) == expected
+
+
+async def test_the_weather_says_pouring_under_a_heavy_shower_the_model_has_as_slight(
+    hass: HomeAssistant,
+    mock_instance: Callable[..., None],
+    mock_entry: MockConfigEntry,
+    aioclient_mock: AiohttpClientMocker,
+    freezer: FrozenDateTimeFactory,
+    no_stream: None,
+) -> None:
+    point = recorded(POINT)
+    point["current"] = {**point["current"], "weather_code": 61}
+    mock_instance(point=point, rain_soon=answer(**HEAVY, rates=[2.0] + [0.0] * 11))
+    await setup_entry(hass, mock_entry)
+    assert hass.states.get(WEATHER).state == "rainy"  # the model's slight rain
+    await at(hass, freezer, RAIN_READ)
+    assert hass.states.get(RAIN).attributes["radar_mm_h"] == 16.0
+    assert hass.states.get(WEATHER).state == "pouring"  # 65, heavy rain
 
 
 def test_the_rain_is_read_again_only_where_it_is_given_by_5_minutes() -> None:

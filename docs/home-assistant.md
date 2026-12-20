@@ -258,8 +258,8 @@ at the median and up to 19). It changes the rain sensors and the condition of th
   the instance gives them (`hourly`, ADR 0040); an instance without them offers the days only. The condition comes from the WMO
   code of the answer; "clear night" is decided by the sun at the place, not at the home of Home Assistant. Where the API reads
   the radar of Météo-France for the rain of now (metropolitan France, Corsica, Martinique and Guadeloupe, ADR 0082), that code
-  follows the radar: rain measured on the place makes the condition rainy, no rain measured around it makes a rainy code
-  cloudy.
+  follows the radar: rain measured on the place makes the condition rainy, and pouring when the rain measured is heavy (ADR
+  0101), no rain measured around it makes a rainy code cloudy.
 - **Rain in the next hour** (mm): the sum of the four 15-minute steps of the answer's nowcast (`rain_nowcast`), with the steps,
   the start of the first (`start_utc`, UTC epoch seconds), `rain_expected_60m` and `max_mm_h` in the attributes. **Unknown when
   one step is unknown**, never 0. The steps are the hour from the 5-minute boundary at which the API read the rain with
@@ -278,7 +278,8 @@ at the median and up to 19). It changes the rain sensors and the condition of th
   rains; the card says "it is raining" from the radar too. These, the 5-minute rates and `start_utc` are those of the latest
   read of `/v1/rain/soon` (every 5 minutes, see above), the quarter hours those of `/v1/point`. The condition of the weather
   entity follows the radar as the API sets it (rain now turns a sky without precipitation into rain, at the rate measured on the
-  place or else the forecast's; no rain now and none within 1 km turns rain into an overcast sky; the rule is
+  place or else the forecast's; rain measured on the place sets the intensity of the model's rain or showers, ADR 0101; no rain
+  now and none within 1 km turns rain into an overcast sky; the rule is
   `custom_components/vigie/rain_now.py`, checked against the API's).
   In Martinique and Guadeloupe the API gives only the **next half hour** (Météo-France's radar extended by Vigie,
   `horizon_minutes` 30 in the attributes, ADR 0050): the sensor and the Météo-France-style "next rain" sensor stay **unknown**

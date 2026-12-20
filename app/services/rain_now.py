@@ -25,6 +25,11 @@ latest image measured at least ``FAR_MM_H`` within ``FAR_RADIUS_M``: a shower th
 on it now (``RainNow.wet_with``). In the Antilles the steps are the radar itself, extended by Vigie: the disc is not read there. Rain measured on
 the place still says rain whatever the forecast says, and a forecast of rain with no shower within ``FAR_RADIUS_M`` is still not rain
 now.
+
+**The intensity of the rain of now** (ADR 0101, amending ADR 0082). Where the radar measures rain on the place, the model's rain and
+showers take the intensity of the rate measured (``code_of_measured_intensity``): on 2026-12-20 the model said a slight rain under a
+shower of 16 to 32 mm/h. The model keeps the kind (rain or showers, thunderstorm, snow, freezing rain); a rain now said by the
+forecast's step and a shower close by alone leaves the model's code as it is.
 """
 
 from __future__ import annotations
@@ -326,35 +331,68 @@ async def measured_rain_now(
 # The WMO codes of rain the radar replaces when it measures nothing at all around the place (drizzle, too fine for the radar, freezing
 # rain, snow and thunderstorms are left to the model).
 RAIN_CODES = frozenset({61, 63, 65, 80, 81, 82})
-# The WMO codes of precipitation: one of them is kept when the radar measures rain (the model knows rain from snow or a thunderstorm).
+# The WMO codes of precipitation: one of them is kept when the radar measures rain (the model knows rain from snow or a thunderstorm),
+# but for the intensity of its rain (``RAIN_FAMILIES``, ADR 0101).
 PRECIPITATION_CODES = frozenset({*range(51, 68), *range(71, 78), *range(80, 87), 95, 96, 99})
+# The families of rain of the model, slight, moderate and heavy: rain and showers. Where the radar measures rain on the place, the
+# family is the model's and the intensity the radar's (ADR 0101).
+RAIN_FAMILIES = ((61, 63, 65), (80, 81, 82))
+# Drizzle: kept under a slight rate (the radar cannot tell it from a slight rain), rain from a moderate one (ADR 0101).
+DRIZZLE_CODES = frozenset({51, 53, 55})
 CLOUDY_CODE = 3  # overcast: what is left of a sky the model said rainy when the radar measures no rain
 SNOW_BELOW_C = 0.5
+# The bounds of the intensity of the rain of now (mm/h): slight below ``MODERATE_FROM_MM_H``, moderate below ``HEAVY_FROM_MM_H``, heavy
+# from it (WMO). The radar's rate is the lowest of its class (ADR 0082): 2 mm/h is the class of 2 to 4 mm/h.
+MODERATE_FROM_MM_H = 2.5
+HEAVY_FROM_MM_H = 7.6
+
+
+def intensity_of(rate_mm_h: float) -> int:
+    """0 for a slight rain, 1 for a moderate one, 2 for a heavy one (``MODERATE_FROM_MM_H``, ``HEAVY_FROM_MM_H``)."""
+    return 0 if rate_mm_h < MODERATE_FROM_MM_H else 1 if rate_mm_h < HEAVY_FROM_MM_H else 2
+
+
+def measured_rate(rain_now: RainNow) -> float:
+    """The rate the radar measured on the place (``RainNow.wet``): the class of its pixel, else the strongest class within
+    ``NEAR_RADIUS_M``."""
+    return rain_now.at_mm_h if rain_now.at_mm_h > 0 else rain_now.near_mm_h
 
 
 def code_of_measured_rain(rain_now: RainNow, temp_c: Optional[float], forecast_now_mm_h: Optional[float] = None) -> int:
-    """The WMO code of the rain of now: slight, moderate or heavy (below 2.5, below 7.6, from 7.6 mm/h, WMO), as snow under
-    ``SNOW_BELOW_C``. Its rate is the radar's on the place (``RainNow.wet``), else the forecast's step of now (``RainNow.forecast_wet``)."""
-    if rain_now.wet:
-        rate = rain_now.at_mm_h if rain_now.at_mm_h > 0 else rain_now.near_mm_h
-    else:
-        rate = forecast_now_mm_h or 0.0
-    level = 0 if rate < 2.5 else 1 if rate < 7.6 else 2
+    """The WMO code of the rain of now: slight, moderate or heavy (``intensity_of``), as snow under ``SNOW_BELOW_C``. Its rate is the
+    radar's on the place (``RainNow.wet``), else the forecast's step of now (``RainNow.forecast_wet``)."""
+    rate = measured_rate(rain_now) if rain_now.wet else forecast_now_mm_h or 0.0
+    level = intensity_of(rate)
     snow = temp_c is not None and temp_c < SNOW_BELOW_C
     return (71, 73, 75)[level] if snow else (61, 63, 65)[level]
+
+
+def code_of_measured_intensity(model_code: int, rain_now: RainNow) -> int:
+    """The model's code with the intensity of the rain the radar measured on the place (``RainNow.wet``, ADR 0101): rain and showers
+    keep their family; drizzle becomes rain at a moderate or heavy rate; any other code (thunderstorms, snow, freezing rain) is kept."""
+    level = intensity_of(measured_rate(rain_now))
+    for family in RAIN_FAMILIES:
+        if model_code in family:
+            return family[level]
+    if model_code in DRIZZLE_CODES and level > 0:
+        return RAIN_FAMILIES[0][level]
+    return model_code
 
 
 def weather_code_now(
     model_code: Optional[int], rain_now: Optional[RainNow], temp_c: Optional[float], forecast_now_mm_h: Optional[float] = None
 ) -> Optional[int]:
     """The weather code of now: the model's, unless the radar says otherwise. Rain now (``RainNow.wet_with`` the forecast's step of
-    now, ``forecast_now_mm_h``) turns a code without precipitation into rain; no rain now and nothing measured around the place turn a
-    code of rain into an overcast sky. An unknown code stays unknown."""
+    now, ``forecast_now_mm_h``) turns a code without precipitation into rain; rain measured on the place sets the intensity of the
+    model's rain (``code_of_measured_intensity``; not a rain now of the forecast's step alone, ADR 0101); no rain now and nothing
+    measured around the place turn a code of rain into an overcast sky. An unknown code stays unknown."""
     if model_code is None or rain_now is None:
         return model_code
     wet = rain_now.wet_with(forecast_now_mm_h)
     if wet and model_code not in PRECIPITATION_CODES:
         return code_of_measured_rain(rain_now, temp_c, forecast_now_mm_h)
+    if rain_now.wet:
+        return code_of_measured_intensity(model_code, rain_now)
     if not wet and rain_now.dry_around and model_code in RAIN_CODES:
         return CLOUDY_CODE
     return model_code
