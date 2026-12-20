@@ -777,8 +777,10 @@ const luminance = (hex) => { const [r, g, b] = hexRgb(hex).map((v) => { v /= 255
 const contrast = (a, b) => { const x = luminance(a), y = luminance(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
 // The backgrounds a coloured digit is read on: the table of each theme (its cells over the card, a little lighter than Home
 // Assistant's own cards in the dark theme, to keep a margin), the chosen hour of the Mountain table (the accent at 20 % over it),
-// and the chosen hour of the Sea table, drawn in the colour of the text (so in the other theme's colours).
-const TONE_GROUNDS = { dark: ['#262f39', '#2f4b43'], light: ['#f2f4f6', '#c8dcd4'] };
+// worked out over the card's own background and Home Assistant's (tests_ha/test_card_table_colours.py works them out again from
+// the track of the table and the mix of the accent), and the chosen hour of the Sea table, drawn in the colour of the text (so
+// in the other theme's colours).
+const TONE_GROUNDS = { dark: ['#262f39', '#2f4b43', '#284f4a', '#2a4a3c'], light: ['#f2f4f6', '#c8dcd4', '#f7f7f7', '#c9e3d9'] };
 const tonesKept = new Map();
 // `hex` lightened toward white (on a dark ground) or darkened toward black (on a light one) until it reads at 4.5:1 on each ground.
 function readableOn(hex, grounds) {
@@ -6055,7 +6057,7 @@ function marineTable(c, hours, windOnly = false) {
   const rows = [
     ...(!windOnly ? [
       [cap(c.t('air_k')), '°C', h => val(h.air?.temp_c, 1), h => ['temp', h.air?.temp_c]],
-      [c.t('pl_rain_k'), 'mm', h => val(h.air?.precipitation_mm, 1), h => ['rain', h.air?.precipitation_mm]],
+      [c.t('pl_rain_k'), 'mm', h => val(h.air?.precipitation_mm, 1), h => ['rain', num(h.air?.precipitation_mm) ? Math.round(h.air.precipitation_mm * 10) / 10 : null]], // the step of the figure as written
     ] : [[c.t('marine_dir'), '°', h => val(h.sea?.wind?.from_deg ?? h.out?.wind_deg, 0)]]),
     [c.t('wind_k'), unit, h => speed(h.sea?.wind?.speed_kmh ?? h.out?.wind_kmh), h => ['wind', h.sea?.wind?.speed_kmh ?? h.out?.wind_kmh]],
     [cap(c.t('gusts')), unit, h => speed(h.sea?.wind?.gust_kmh ?? h.out?.gust_kmh), h => ['gust', h.sea?.wind?.gust_kmh ?? h.out?.gust_kmh]],
