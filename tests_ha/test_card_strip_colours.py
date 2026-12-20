@@ -26,7 +26,7 @@ from custom_components.vigie.card import CARD_FILE
 from .test_card_forecast_style import strip
 from .test_card_season import text
 from .test_card_sky_style import LORIENT, home
-from .test_card_temperature_colours import CARDS, contrast, over, rgb
+from .test_card_temperature_colours import CARDS, colder, contrast, over, rgb, worst_on_columns
 
 pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is not installed here (it is in CI)")
 
@@ -91,6 +91,26 @@ def test_a_figure_under_the_first_step_keeps_its_text_colour_and_each_step_has_i
     assert all(240 <= hue(c) <= 275 for c in out["tones"]["snow"])  # lavender, apart from the blues of the rain
     assert all(30 <= hue(c) <= 50 for c in out["tones"]["sun"])  # golds
     assert out["tones"]["chance"] == out["tones"]["rain"][:2]  # the first two classes of the radar
+
+
+
+@pytest.mark.parametrize("by", [0, 20], ids=["mild", "frost"])
+@pytest.mark.parametrize("style", ["classic", "clouds"])
+def test_every_temperature_written_in_the_strips_reads_where_it_is(style: str, by: int) -> None:
+    """The hours and the days, the peaks and dips of the one curve of the days alike (Lorient, and colder by 20: its frost). In the
+    classic style each takes its strip colour (lightened for the gold in the dark theme); in the clouds style each is made to read
+    on its column where it is written (`tempOnGlow`)."""
+    temps = dict(zip(DEGREES, colours()["dark"]["temps"], strict=True))
+    page = home(colder(LORIENT, by), {"forecast_style": style})
+    for key in ("h", "d"):
+        found = re.findall(r'color:(#[0-9a-fA-F]{6})">([-\u2212]?\d+)\u00b0<', strip(page, key))
+        assert len(found) > 5, (key, found)
+        if style == "classic":
+            wrong = [(deg, col) for col, deg in found if col != temps[int(deg.replace("\u2212", "-"))]]
+            assert not wrong, (key, wrong)
+        else:
+            worst, n = worst_on_columns(page, "dark", key)
+            assert n > 5 and worst >= 4.5, (key, n, worst)
 
 
 def rainy_days() -> dict[str, Any]:
