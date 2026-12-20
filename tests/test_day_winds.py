@@ -205,7 +205,7 @@ def test_the_fields_are_optional_and_bounded() -> None:
 # ------------------------------------------------------------------------------------------------ the point, Open-Meteo
 
 
-def point_router(hourly: dict[str, Any], dates: list[str]) -> Provider:
+def point_router(hourly: dict[str, Any], dates: list[str], offset_s: int = OFFSET_S) -> Provider:
     base = samples.open_meteo_payload()
     daily = {**base["daily"], "time": dates}
     for key, values in list(daily.items()):
@@ -217,8 +217,8 @@ def point_router(hourly: dict[str, Any], dates: list[str]) -> Provider:
         if "past_hours" in params:
             return httpx.Response(200, json=hourly)
         if "daily" in params:
-            return httpx.Response(200, json={"utc_offset_seconds": OFFSET_S, "daily": daily})
-        return httpx.Response(200, json={"utc_offset_seconds": OFFSET_S, "current": base["current"], "minutely_15": base["minutely_15"]})
+            return httpx.Response(200, json={"utc_offset_seconds": offset_s, "daily": daily})
+        return httpx.Response(200, json={"utc_offset_seconds": offset_s, "current": base["current"], "minutely_15": base["minutely_15"]})
 
     return Provider(answer=answer)
 
@@ -302,6 +302,39 @@ def test_overseas_days_have_the_direction_and_the_gust_of_their_hours() -> None:
     (sparse,) = daily_forecasts(parse_gateway_overseas(overseas_payload(steps)))
     assert (sparse.wind_deg, sparse.gust_max) == (None, 53.0)
     assert OM_OFFSET == -4 * 3600
+
+
+@pytest.mark.asyncio
+async def test_overseas_days_past_the_model_take_the_wind_of_open_meteos_hours(sim_clock: SimClock, tmp_path: Path) -> None:
+    """AROME-OM covers about a day and a half: the days after it come from Open-Meteo's daily part, which has no direction and no gust.
+    They take them from Open-Meteo's hourly part, as a point of metropolitan France does (seen at Fort-de-France on 2026-12-20: none on
+    the 14 days)."""
+    from app.collectors.meteofrance_overseas import MeteoFranceOverseasCollector
+    from tests.test_meteofrance_overseas import FORT_DE_FRANCE, gateway
+
+    payload = _open_meteo_hourly_payload(past_hours=24, forecast_hours=336, offset_s=OM_OFFSET)
+    total = len(payload["hourly"]["time"])
+    payload["hourly"]["wind_speed_10m"] = [10.0] * total
+    payload["hourly"]["wind_gusts_10m"] = [40.0] * total
+    payload["hourly"]["wind_direction_10m"] = [270.0] * total
+    payload["utc_offset_seconds"] = OM_OFFSET
+    days = full_days(payload)
+    service = make_service(
+        tmp_path / "om-winds.db",
+        open_meteo=OpenMeteoCollector(http_client=point_router(payload, days, offset_s=OM_OFFSET).client()),
+        meteofrance_overseas=MeteoFranceOverseasCollector("http://gateway.test", http_client=gateway().client()),
+    )
+    point = await service.build_point_response(*FORT_DE_FRANCE, device_type=DeviceType.WEB, compact=False)
+    assert point.weather_provider == "Météo-France (AROME Outre-mer)"
+    by_date = {d.date: (d.wind_deg, d.gust_max) for d in point.daily}
+    late = [date for date in days if date in by_date][-5:]
+    assert len(late) == 5
+    # The model's steps blow from 80 degrees with gusts of 30 (tests/test_meteofrance_overseas.py) and stop about 40 hours ahead: the
+    # last days are Open-Meteo's, from 270 degrees with gusts of 40.
+    assert [by_date[date] for date in late] == [(270, 40.0)] * 5
+    assert all(deg is not None and gust is not None for deg, gust in by_date.values())
+    assert (80, 30.0) in by_date.values()  # a day the model covers keeps its own wind
+    assert point.weather_attribution is not None and "Open-Meteo" in point.weather_attribution
 
 
 def test_the_compact_snapshot_zones_do_not_carry_the_two_fields() -> None:

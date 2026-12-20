@@ -1845,6 +1845,8 @@ class AggregatorService:
         the point is outside the boxes or the windows of the gateway, or the gateway cannot give it: Open-Meteo's public API then gives the weather.
 
         Open-Meteo's daily part (rain probability, UV, the days the model does not cover) completes it; when it fails the bundle is still returned.
+        The wind direction and the strongest gust of a day (``with_day_winds`` of ``meteofrance_weather``) come from the model's hours, else
+        from Open-Meteo's hourly part when it is asked (``include_hourly``); a day neither covers keeps them unknown.
         With ``include_hourly``, Open-Meteo's hourly part (the one a full point asks for in France, kept 6 hours per cell) gives the UV index and
         the rain probability of the hours (``with_uv_and_rain_probability``), the pressure of the 24 hours before the current one, which
         the model has not (``with_past_pressure``), and the 3-hourly hours up to the 7th day (``with_medium_hours``); when it fails the
@@ -1866,8 +1868,13 @@ class AggregatorService:
         bundle = merge_overseas_bundle(overseas, public_daily, clock.wall())
         hourly_part = public_hourly if isinstance(public_hourly, dict) else None
         now_hour = int(clock.wall()) // 3600 * 3600
-        return with_medium_hours(
-            with_past_pressure(with_uv_and_rain_probability(bundle, hourly_part), hourly_part, now_hour), hourly_part
+        # The days after the model's horizon (about 38 hours) are Open-Meteo's daily ones, which carry no direction and no gust: they
+        # take them from the model's hours where at least 18 of a day are there, else from Open-Meteo's hourly part, as in France.
+        return with_france_day_winds(
+            with_medium_hours(
+                with_past_pressure(with_uv_and_rain_probability(bundle, hourly_part), hourly_part, now_hour), hourly_part
+            ),
+            hourly_part,
         )
 
     async def _uv_grids(self) -> Any:
