@@ -102,3 +102,65 @@ def test_the_422_of_a_parameter_says_which_one_not_its_value(world: World) -> No
     assert "186.86942" not in response.text and RAW[0] not in response.text
     assert [error["loc"] for error in response.json()["detail"]] == [["query", "lon"]]
     assert all("input" not in error for error in response.json()["detail"])
+
+
+# The guards a review of the change measured as missing (mutants that survived): the node checked on each axis alone, the tolerance
+# of a node, the value of a refused cell, and a cell worked out by a client.
+REFUSED_CELL = "cell must be 0.01 or 0.05, the grids the API serves (ADR 0092)"
+
+
+@pytest.mark.parametrize("route", ROUTES)
+@pytest.mark.parametrize("cell", ["0.0123457", "0.0987654", "0.0500001"])
+def test_a_refused_cell_is_not_repeated(world: World, route: str, cell: str) -> None:
+    response = world.client.get(f"{route}?lat={NODE_005[0]}&lon={NODE_005[1]}&cell={cell}")
+    assert response.status_code == 422
+    assert response.json()["detail"] == REFUSED_CELL
+    assert cell not in response.text and cell[3:] not in response.text
+
+
+@pytest.mark.parametrize("route", ROUTES)
+@pytest.mark.parametrize(
+    ("cell", "node", "raw"),
+    [("0.05", NODE_005, RAW), ("0.01", NODE_001, ("47.75431", "-3.37218"))],
+)
+def test_a_node_on_one_axis_alone_is_not_a_node(
+    world: World, route: str, cell: str, node: tuple[str, str], raw: tuple[str, str]
+) -> None:
+    """The latitude of a node with a raw longitude, and the other way round: each axis is checked."""
+    for lat, lon in ((node[0], raw[1]), (raw[0], node[1])):
+        response = world.client.get(f"{route}?lat={lat}&lon={lon}&cell={cell}")
+        assert response.status_code == 422, (lat, lon)
+        assert "never a raw position" in response.text
+        assert raw[0] not in response.text and raw[1] not in response.text
+
+
+@pytest.mark.parametrize("cell", ["0.05", "0.01"])
+@pytest.mark.parametrize("offset", ["0004", "000005", "0000001"])
+def test_a_position_a_little_off_a_node_is_not_a_node(world: World, cell: str, offset: str) -> None:
+    """44.9004 is 44 m from a node: four decimals near a node are still a position (the tolerance is a float's, 1e-9 degree)."""
+    for lat, lon in ((f"44.9{offset}", "6.65"), ("44.9", f"6.65{offset}")):
+        response = world.client.get(f"/v1/avalanches?lat={lat}&lon={lon}&cell={cell}")
+        assert response.status_code == 422, (lat, lon, cell)
+
+
+@pytest.mark.parametrize(("lat", "lon"), [("44.650000000000006", "6.65"), ("44.9", "6.6500000000001"), ("44.900000000001", "-0.0")])
+def test_a_node_written_with_a_float_s_noise_is_a_node(world: World, lat: str, lon: str) -> None:
+    assert world.client.get(f"/v1/avalanches?lat={lat}&lon={lon}&cell=0.05").status_code == 200
+
+
+@pytest.mark.parametrize(("cell", "served"), [("0.05000000000000001", 0.05), ("0.010000000000000002", 0.01), ("0.049999999999999996", 0.05)])
+def test_a_cell_worked_out_by_a_client_is_the_cell_it_means(world: World, cell: str, served: float) -> None:
+    """``0.1 / 2`` and the like: a rounding error is not refused, and the answer and the caches see the API's own width."""
+    node = NODE_005 if served == 0.05 else NODE_001
+    response = world.client.get(f"/v1/avalanches?lat={node[0]}&lon={node[1]}&cell={cell}")
+    assert response.status_code == 200
+    assert response.json()["query"]["cell"] == served
+    assert world.client.get(f"/v1/point?lat={node[0]}&lon={node[1]}&cell={cell}&compact=false").status_code == 200
+    assert world.client.get(f"/v1/drought?lat={node[0]}&lon={node[1]}&cell={cell}").status_code != 422
+
+
+@pytest.mark.parametrize("cell", ["0.0500000001", "0.0500001", "0.04999", "0.0100001", "0.0099999", "0.050001"])
+def test_a_cell_off_by_more_than_a_rounding_error_is_refused(world: World, cell: str) -> None:
+    response = world.client.get(f"/v1/avalanches?lat={NODE_005[0]}&lon={NODE_005[1]}&cell={cell}")
+    assert response.status_code == 422
+    assert response.json()["detail"] == REFUSED_CELL
