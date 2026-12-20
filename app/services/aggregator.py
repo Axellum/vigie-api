@@ -3319,7 +3319,10 @@ class AggregatorService:
         if compact:  # the 16 KiB profile carries no `near_places` (docs/decisions/0008-sensitive-points.md): ask `compact=false`
             selected_hazards = [h.model_copy(update={"near_places": None}) for h in selected_hazards]
 
-        hazards_known = sources_ok > 0 or (self.simulation_active and bool(self.simulated_hazards))
+        # The counts describe the hazards listed. With no source answering fresh, those listed from the last answers of stale sources are
+        # counted all the same (``hazard_sources_stale`` says those answers are old), as they raise the level of a point; with nothing
+        # fresh and nothing listed the counts are unknown: no all-clear is drawn from old lists.
+        hazards_known = sources_ok > 0 or bool(all_hazards) or (self.simulation_active and bool(self.simulated_hazards))
         red_count = sum(1 for h in all_hazards if h.severity == SeverityLevel.RED)
         orange_count = sum(1 for h in all_hazards if h.severity == SeverityLevel.ORANGE)
         yellow_count = sum(1 for h in all_hazards if h.severity == SeverityLevel.YELLOW)
