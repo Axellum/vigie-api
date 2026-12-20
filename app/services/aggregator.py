@@ -2300,6 +2300,7 @@ class AggregatorService:
                 source="slf_avalanche",
                 active_bulletins=active,
                 stale=fetched.stale,
+                fetched_age_s=fetched.age_s,
                 region_id=reg_id,
                 region_name=reg_name,
             )
@@ -2316,6 +2317,7 @@ class AggregatorService:
                 source="meteofrance_bra",
                 active_bulletins=[b for b in found if is_bulletin_active(b, now_utc)],
                 stale=bra.stale,
+                fetched_age_s=bra.age_s,
                 region_id=primary.region_id,
                 region_name=primary.name,
             )
@@ -2329,6 +2331,7 @@ class AggregatorService:
                 source="nve_avalanche",
                 active_bulletins=[b for b in nve.value.match_region(primary.region_id) if is_bulletin_active(b, now_utc)],
                 stale=nve.stale,
+                fetched_age_s=nve.age_s,
                 region_id=primary.region_id,
                 region_name=primary.name,
             )
@@ -2341,6 +2344,7 @@ class AggregatorService:
             source="euregio_avalanche",
             active_bulletins=active,
             stale=fetched.stale,
+            fetched_age_s=fetched.age_s,
             region_id=primary.region_id if primary else None,
             region_name=primary.name if primary else None,
         )
@@ -2401,6 +2405,7 @@ class AggregatorService:
                 max_danger_label=read.max_danger_label,
                 bulletins=read.bulletins,
                 stale=read.stale,
+                fetched_age_s=read.fetched_age_s,
                 attribution=read.attribution,
             )
 
@@ -2463,6 +2468,7 @@ class AggregatorService:
                 source="slf_avalanche",
                 active_bulletins=active,
                 stale=fetched.stale,
+                fetched_age_s=fetched.age_s,
                 region_id=reg_id,
                 region_name=reg_name,
             )
@@ -2492,6 +2498,7 @@ class AggregatorService:
                 max_danger_label=summary.max_danger_label,
                 bulletins=returned,
                 stale=fetched.stale,
+                fetched_age_s=fetched.age_s,
                 attribution=SOURCE_LINKS["slf_avalanche"][1],
             )
 
@@ -2526,6 +2533,7 @@ class AggregatorService:
             source="euregio_avalanche",
             active_bulletins=active,
             stale=fetched.stale,
+            fetched_age_s=fetched.age_s,
             region_id=reg_id,
             region_name=reg_name,
         )
@@ -2552,6 +2560,7 @@ class AggregatorService:
             max_danger_label=summary.max_danger_label,
             bulletins=returned,
             stale=fetched.stale,
+            fetched_age_s=fetched.age_s,
             attribution=SOURCE_LINKS["euregio_avalanche"][1],
         )
 
@@ -2587,6 +2596,7 @@ class AggregatorService:
                 region_name=primary.name,
                 bulletins=[],
                 stale=fetched.stale,
+                fetched_age_s=fetched.age_s,
                 attribution=None,
             )
         matched = refresh_expiry_flags(feed.match_region(primary.region_id), now_utc)
@@ -2598,6 +2608,7 @@ class AggregatorService:
             source="nve_avalanche",
             active_bulletins=active,
             stale=fetched.stale,
+            fetched_age_s=fetched.age_s,
             region_id=primary.region_id,
             region_name=primary.name,
         )
@@ -2629,6 +2640,7 @@ class AggregatorService:
             max_danger_label=summary.max_danger_label,
             bulletins=returned,
             stale=fetched.stale,
+            fetched_age_s=fetched.age_s,
             attribution=SOURCE_LINKS["nve_avalanche"][1],
         )
 
@@ -2674,6 +2686,7 @@ class AggregatorService:
             source="meteofrance_bra",
             active_bulletins=active,
             stale=fetched.stale,
+            fetched_age_s=fetched.age_s,
             region_id=primary.region_id,
             region_name=primary.name,
         )
@@ -2700,6 +2713,7 @@ class AggregatorService:
             max_danger_label=summary.max_danger_label,
             bulletins=returned,
             stale=fetched.stale,
+            fetched_age_s=fetched.age_s,
             attribution=SOURCE_LINKS["meteofrance_bra"][1],
         )
 

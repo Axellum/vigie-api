@@ -101,9 +101,11 @@ BEACH_REFRESH: Final = ACTIVITIES_REFRESH
 BATHING_REFRESH: Final = timedelta(hours=24)
 # The sea floor under a beach (`/v1/surf/spots/{id}/seabed`, a survey of 2020-2022 bundled with the API): it does not change, a day is plenty.
 SEABED_REFRESH: Final = timedelta(hours=24)
-# The Surf page's outlook and the Beach page's weather reach this far (hours), from the same answers as the Sea page's.
+# The Surf page's outlook and the Beach page's weather reach this far (hours), from the same answers as the Sea page's. The air
+# goes as far as the table it fills (the full `/v1/point` gives about 72 hours): at 48, the table of the Beach tab showed no air
+# nor rain past 48 hours though the instance gave them (2026-12-20).
 BEACH_OUTLOOK_HOURS: Final = 72
-BEACH_WEATHER_HOURS: Final = 48
+BEACH_WEATHER_HOURS: Final = BEACH_OUTLOOK_HOURS
 BEACH_WEATHER_DAYS: Final = 7
 MAX_BEACHES: Final = 6
 BEACH_HOURS: Final = 27

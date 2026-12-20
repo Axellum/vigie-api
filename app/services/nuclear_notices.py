@@ -53,6 +53,7 @@ def build_response(
     radius_km: Optional[float] = None,
     days: Optional[int] = None,
     stale: bool = False,
+    fetched_age_s: Optional[int] = None,
 ) -> NuclearNotices:
     """The notices of the feed newest first, those of the last ``days`` days, and with a position those whose site is within ``radius_km``."""
     placed = lat is not None and lon is not None
@@ -82,6 +83,7 @@ def build_response(
         unplaced=unplaced if placed else None,
         notices=notices,
         stale=stale,
+        fetched_age_s=fetched_age_s,
         note=NOTE,
         attribution=credit_text(*CREDIT),
     )
@@ -107,4 +109,4 @@ async def query_notices(
             note="The ASNR's feed could not be read; try again later.",
             attribution=credit_text(*CREDIT),
         )
-    return build_response(fetched.value, lat=lat, lon=lon, radius_km=radius_km, days=days, stale=fetched.stale)
+    return build_response(fetched.value, lat=lat, lon=lon, radius_km=radius_km, days=days, stale=fetched.stale, fetched_age_s=fetched.age_s)
