@@ -78,7 +78,9 @@ position et n'est pas affichée.
 
 **Un message d'information n'est pas une alerte**, pas plus qu'une annulation, un test ou un exercice (seuls les messages `Actual` comptent), une classe
 de menace qui ne figure dans aucun tableau, ou le message « final » du PTWC (un CAP sans `info`), qui clôt l'événement. Un message de menace n'a pas de fin
-propre et compte pendant trois heures (notre choix). Les 36 messages d'information des 40 bulletins du 20/10/2026 sont comptés et jamais
+propre (pas d'`expires` dans son CAP ; son texte annonce le message suivant dans une heure, ou plus tôt) et compte pendant trois heures
+après son envoi (notre choix), comme aléa et dans `GET /v1/vigilances`, où son `expires_utc` reste nul, y compris quand la dernière réponse
+des centres est servie périmée. Les 36 messages d'information des 40 bulletins du 20/10/2026 sont comptés et jamais
 téléchargés. La liste est lue, et non le fichier « dernier » de chaque centre : il ne garde que le bulletin le plus récent de tous les produits, si bien qu'un
 message d'information pourrait cacher une menace.
 

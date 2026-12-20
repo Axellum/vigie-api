@@ -338,7 +338,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       document.getElementById('zones-body').innerHTML = snap.zones.map(z => `
         <tr>
           <td><strong>${esc(z.name)}</strong></td>
-          <td><span class="badge sev-${esc(z.local_alert_level)}">${esc(z.local_alert_level)}</span></td>
+          <td>${z.local_alert_level === null ? 'unknown' : `<span class="badge sev-${esc(z.local_alert_level)}">${esc(z.local_alert_level)}</span>`}</td>
           <td>${z.current ? fmt(z.current.temp_c, 'C') : 'n/a'}</td>
           <td>${z.current ? fmt(z.current.wind_kmh) + ' / ' + fmt(z.current.gust_kmh) + ' km/h' : 'n/a'}</td>
           <td>${z.rain_next_60m ? '[' + z.rain_next_60m.map(esc).join(', ') + '] mm' : 'n/a'}</td>

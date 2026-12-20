@@ -627,10 +627,15 @@ def country_of_codes(codes: tuple[tuple[str, str], ...]) -> Optional[str]:
     return "CA" if all(value.startswith("BC") for value in ugc) else "US"
 
 
-def vigilances_of(event: TsunamiEvent) -> list[Vigilance]:
-    """The alerts of an event as vigilances: one per info and country, the words of the centre untouched."""
+def vigilances_of(event: TsunamiEvent, now_utc: Optional[float] = None) -> list[Vigilance]:
+    """The alerts of an event as vigilances: one per info and country, the words of the centre untouched.
+
+    With ``now_utc``, only the alerts still in force then (``until_utc``: the CAP ``expires``, or ``ACTIVE_FOR_S`` after the message was
+    sent when it has none), the end of the event's hazard."""
     vigilances: list[Vigilance] = []
     for alert in event.alerts:
+        if now_utc is not None and alert.until_utc < now_utc:
+            continue
         by_country: dict[Optional[str], list[CapArea]] = {}
         for area in alert.info.areas:
             by_country.setdefault(country_of_codes(area.geocodes), []).append(area)
@@ -806,8 +811,12 @@ class TsunamiCollector(BaseCollector[list[HazardAlert]]):
         return next((event for event in self.last_state.events if event.hazard_id == hazard_id), None)
 
     def vigilances(self) -> list[Vigilance]:
-        """Every alert of the last answer read, as vigilances."""
-        return [vigilance for event in self.last_state.events for vigilance in vigilances_of(event)]
+        """Every alert of the last answer read that is still in force now, as vigilances.
+
+        The alerts were in force when the answer was read; served stale, an answer could keep one past its end. A PTWC threat message
+        has no ``expires`` (its ``expires_utc`` stays null, the centre's word): it ends ``ACTIVE_FOR_S`` after it was sent, as its hazard."""
+        now = clock.wall()
+        return [vigilance for event in self.last_state.events for vigilance in vigilances_of(event, now)]
 
     async def fetch_vigilances(self) -> Fetched[list[Vigilance]]:
         """The alerts of the cached answer as vigilances: no request of their own, they come with the hazards'."""

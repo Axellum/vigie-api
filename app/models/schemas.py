@@ -800,8 +800,10 @@ class ZoneWeather(BaseModel):
     lon: float = Field(..., ge=-180.0, le=180.0)
     utc_offset_s: Optional[int] = Field(default=None, description="UTC offset of the zone (seconds)")
     alert_radius_km: float = Field(default=500.0, description="Watch radius (km)")
-    local_alert_level: SeverityLevel = Field(
-        default=SeverityLevel.GREEN, description="Highest severity of the hazards inside the watch radius"
+    local_alert_level: Optional[SeverityLevel] = Field(
+        default=SeverityLevel.GREEN,
+        description="Highest severity of the hazards inside the watch radius (`GREEN` when there is none); null when no hazard source "
+        "answered and no hazard listed from the last answer of a stale source (`hazard_sources_stale`) is inside it",
     )
     weather_source: Optional[str] = Field(default=None, description="Provider of the zone weather; null when none")
     current: Optional[CurrentWeather] = Field(
@@ -1359,7 +1361,7 @@ class CAPInfo(BaseModel):
     urgency: Literal["Immediate", "Expected", "Future", "Past", "Unknown"]
     severity: Literal["Extreme", "Severe", "Moderate", "Minor", "Unknown"]
     certainty: Literal["Observed", "Likely", "Possible", "Unlikely", "Unknown"]
-    effective: str = Field(..., description="ISO 8601 effective date and time")
+    effective: str = Field(..., description="Time of the event, a CAP 1.2 dateTime: whole seconds, UTC written -00:00")
     headline: str = Field(..., description="Short alert title")
     description: str = Field(..., description="Detailed description with physical values and sources")
     instruction: str = Field(..., description="Recommended safety instructions")
@@ -1374,7 +1376,7 @@ class CAPAlert(BaseModel):
     xmlns: str = Field(default="urn:oasis:names:tc:emergency:cap:1.2")
     identifier: str
     sender: str = Field(default_factory=cap_sender, description="Sender id: VIGIE_CAP_SENDER or 'vigie-api'")
-    sent: str = Field(..., description="ISO 8601 timestamp with time zone (+00:00)")
+    sent: str = Field(..., description="Time of the message, a CAP 1.2 dateTime: whole seconds, UTC written -00:00 (2026-12-20T06:10:00-00:00)")
     status: Literal["Actual", "Exercise", "System", "Test", "Draft"] = "Actual"
     msgType: Literal["Alert", "Update", "Cancel", "Ack", "Error"] = "Alert"
     scope: Literal["Public", "Restricted", "Private"] = "Public"
