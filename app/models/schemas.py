@@ -727,6 +727,20 @@ class HazardAlert(BaseModel):
         self._event_key = key
         return self
 
+    # Whether the report comes from a source served stale (its last answer after it failed, or the copy kept before a restart):
+    # a de-duplication never lets it win over a fresh report of the same event. Private: the source is listed stale instead.
+    _stale_report: bool = PrivateAttr(default=False)
+
+    @property
+    def stale_report(self) -> bool:
+        """True when the report comes from a source served stale."""
+        return self._stale_report
+
+    def marked_stale(self, stale: bool = True) -> "HazardAlert":
+        """Mark the report as coming from a source served stale (or not) and return the alert."""
+        self._stale_report = stale
+        return self
+
     # The name of the place the event is at, when the source gives it (a volcano's name): what an earthquake near it is told.
     # Private for the same reason: it is not in any response, only read by ``app/services/places.py``.
     _place_name: Optional[str] = PrivateAttr(default=None)

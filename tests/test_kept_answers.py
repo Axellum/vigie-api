@@ -10,6 +10,7 @@ from __future__ import annotations
 import sqlite3
 from pathlib import Path
 from typing import Any
+from unittest.mock import AsyncMock
 
 import httpx
 import pytest
@@ -51,6 +52,7 @@ from tests import vigilance_samples as samples
 from tests.helpers import SimClock, make_service, unavailable_client
 from tests.test_nhc import Server as NHCServer
 from tests.test_nhc import collector_for as nhc_for
+from tests.test_storm_dedup import gdacs_storm
 from tests.vigilance_upstream import Upstream
 from tests.vigilance_upstream import make_service as vigilance_service
 
@@ -475,3 +477,27 @@ async def test_a_copy_gives_way_to_meteoalarm_served_stale_when_its_answer_is_mo
     after = await service.for_country("DE")
     assert [(c.source, c.status, c.fetched_age_s) for c in after.coverage] == [("dwd", "unavailable", None), ("meteoalarm", "stale", 360)]
     assert [v.id for v in after.vigilances] == [v.id for v in first.vigilances]
+
+
+@pytest.mark.asyncio
+async def test_a_storm_read_back_never_wins_over_gdacs_read_now_and_its_forecast_goes_with_the_copy(
+    sim_clock: SimClock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """R12: the NHC's storm read back after a restart, 5 hours old, against GDACS's report of now; past the 6 hours of the copy the
+    storm and its forecast held apart go too (``hazards_with_forecast``)."""
+    db = tmp_path / "vigie.db"
+    await make_service(db, nhc=nhc_for(NHCServer())).nhc.fetch()
+    sim_clock.advance(5 * HOUR)
+    restarted = make_service(db, nhc=NHCCollector(http_client=unavailable_client()))
+    monkeypatch.setattr(restarted.gdacs, "fetch", AsyncMock(return_value=[gdacs_storm("ISAIAS-26")]))
+    reading = await restarted.collect_hazards_reading()
+    storm = next(h for h in reading.hazards if h.id == "nhc_al092026")
+    assert sorted(storm.sources) == ["GDACS", "NHC"]
+    assert (storm.lat, storm.lon, storm.value_primary) == (37.5, -84.0, 194.4)  # GDACS's of now, not the NHC's of 5 hours ago
+    assert [s.provider for s in reading.stale] == ["nhc_storms"] and restarted.hazards_with_forecast() == {"nhc_al092026"}
+
+    sim_clock.advance(HOUR + 10)  # past the maximum age of the copy (6 hours)
+    later = await restarted.collect_hazards_reading()
+    assert [(h.id, h.sources) for h in later.hazards] == [("gdacs_tc_1001334", ["GDACS"])]
+    assert restarted.nhc.last_state == NHCCollector(http_client=unavailable_client()).last_state
+    assert restarted.hazards_with_forecast() == set()

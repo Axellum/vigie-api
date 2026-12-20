@@ -1010,6 +1010,8 @@ class AggregatorService:
         self._hazard_memo: Optional[_HazardMemo] = None
         # Per hazard source whose alerts end with their notice: the answer, the alerts of it that ended, and the list without them.
         self._in_force_memo: dict[str, tuple[list[HazardAlert], tuple[int, ...], list[HazardAlert]]] = {}
+        # Per hazard source served stale: the list it handed back, and its copies marked stale (``_stale_reports``).
+        self._stale_reports_of: dict[str, tuple[list[Any], list[Any]]] = {}
         # The watched points and the runs of readings are read from the database once per storage (see the properties below).
         self._watched: list[WatchedPoint] = []
         self._watched_storage: Optional[SQLiteWALStorage] = None
@@ -1960,7 +1962,7 @@ class AggregatorService:
                 values.append(res)
             elif (age := self._stale_age_within(collector, HAZARD_STALE_MAX_AGE_S.get(collector.provider_id, HAZARD_STALE_MAX_AGE_DEFAULT_S))) is not None:
                 stale.append(StaleSource(provider=collector.provider_id, fetched_age_s=age))
-                values.append(res)
+                values.append(self._stale_reports(collector, res))
             else:
                 values.append(None)  # too old to be served: the source gives nothing, as when it never answered
         raw_hazards: list[HazardAlert] = [h for value in values if isinstance(value, list) for h in value]
@@ -2024,6 +2026,17 @@ class AggregatorService:
         kept = [h for i, h in enumerate(hazards) if i not in gone]
         self._in_force_memo[provider_id] = (hazards, ended, kept)
         return kept
+
+    def _stale_reports(self, collector: Any, hazards: list[HazardAlert]) -> list[HazardAlert]:
+        """Copies of the hazards of a source served stale, each marked so: the de-duplication never lets one win over a fresh report
+        of the same event (a storm of the NHC read back after a restart against GDACS read now). The same list served again gives
+        the same copies, so the fused hazards of the last reading are served again while nothing changed."""
+        held = self._stale_reports_of.get(collector.provider_id)
+        if held is not None and held[0] is hazards:
+            return held[1]
+        copies = [hazard.model_copy().marked_stale() for hazard in hazards]
+        self._stale_reports_of[collector.provider_id] = (hazards, copies)
+        return copies
 
     @staticmethod
     def _stale_age_within(collector: Any, max_age_s: int) -> Optional[int]:

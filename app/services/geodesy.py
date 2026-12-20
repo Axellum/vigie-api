@@ -189,10 +189,20 @@ def _merge_two_hazards(primary: HazardAlert, secondary: HazardAlert) -> HazardAl
     # (its alert level and its wind are those of the whole event). The hazard is the storm of now: the first-hand level and wind,
     # not the highest of the two. An earthquake keeps the highest (the sources estimate the same instant).
     same_event = preferred.event_key is not None and preferred.event_key == other.event_key
-    if same_event and any(source in FIRST_HAND_SOURCES for source in (preferred.sources or [preferred.source])):
+    identity = preferred  # its id stays the event's (the forecast route answers to the NHC's), whichever report is fresh
+    if preferred.stale_report != other.stale_report:
+        # One report comes from a source served stale (its last answer after it failed, or the copy kept before a restart): the
+        # fresh one says what the event is now, its level, value, place and title, whatever the first-hand order.
+        if preferred.stale_report:
+            preferred, other = other, preferred
+        best_severity, best_value, value_unit = preferred.severity, preferred.value_primary, preferred.value_unit
+        best_depth = preferred.depth_km if preferred.depth_km is not None else other.depth_km
+        tsunami_flag = bool(preferred.tsunami_warning)
+    elif same_event and any(source in FIRST_HAND_SOURCES for source in (preferred.sources or [preferred.source])):
         best_severity, best_value, value_unit = preferred.severity, preferred.value_primary, preferred.value_unit
     return preferred.model_copy(
         update={
+            "id": identity.id,
             "severity": best_severity,
             "source": "+".join(merged_sources),
             "sources": merged_sources,
@@ -201,7 +211,9 @@ def _merge_two_hazards(primary: HazardAlert, secondary: HazardAlert) -> HazardAl
             "depth_km": best_depth,
             "tsunami_warning": tsunami_flag,
         }
-    ).with_event_key(preferred.event_key or other.event_key).with_place_name(preferred.place_name or other.place_name)
+    ).with_event_key(preferred.event_key or other.event_key).with_place_name(preferred.place_name or other.place_name).marked_stale(
+        preferred.stale_report and other.stale_report
+    )
 
 
 def deduplicate_hazards(

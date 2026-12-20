@@ -212,3 +212,27 @@ def _panama_1() -> T.Message:
     from tests.test_tsunami import panama
 
     return panama(1)
+
+
+# ------------------------------------------------------------------------------------------------ a report served stale
+
+
+def test_a_storm_of_the_nhc_served_stale_never_wins_over_gdacs_read_now() -> None:
+    """The NHC's report read back after a restart (or its last answer after it failed) against GDACS's report of now: GDACS's level,
+    wind and place, whatever the first-hand order; the id stays the NHC's, the one the forecast route answers to (R12)."""
+    gdacs, nhc = gdacs_storm("ISAIAS-26"), nhc_storm("Isaias").marked_stale()
+    for order in ([gdacs, nhc], [nhc, gdacs]):
+        merged = deduplicate_hazards(order)
+        assert len(merged) == 1
+        storm = merged[0]
+        assert (storm.lat, storm.lon, storm.value_primary, storm.severity) == (37.5, -84.0, 194.4, SeverityLevel.ORANGE)
+        assert storm.id == "nhc_al092026" and sorted(storm.sources) == ["GDACS", "NHC"] and not storm.stale_report
+
+
+def test_gdacs_served_stale_never_wins_over_the_nhc_read_now_and_two_stale_reports_keep_the_old_rule() -> None:
+    nhc = nhc_storm("Isaias")
+    fresh_nhc = deduplicate_hazards([gdacs_storm("ISAIAS-26").marked_stale(), nhc])[0]
+    assert (fresh_nhc.lat, fresh_nhc.lon, fresh_nhc.value_primary) == (30.1, -86.6, pytest.approx(175.9)) and not fresh_nhc.stale_report
+    both = deduplicate_hazards([gdacs_storm("ISAIAS-26").marked_stale(), nhc_storm("Isaias").marked_stale()])[0]
+    assert (both.lat, both.lon, both.value_primary, both.id) == (30.1, -86.6, pytest.approx(175.9), "nhc_al092026")
+    assert both.stale_report  # nothing fresh in it
