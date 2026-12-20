@@ -1896,7 +1896,6 @@ const defilEdges = (strip) => {
   strip.classList.toggle('fg', strip.scrollLeft > 1);
   strip.classList.toggle('fd', strip.scrollLeft + strip.clientWidth < strip.scrollWidth - 1);
 };
-const rainColumn = (x, w, h, zone, r) => `<rect class="rc" x="${r1(x)}" y="${r1(zone - h + 1.2)}" width="${r1(w)}" height="${r1(h)}" rx="${w > 4 ? 1.5 : 0.5}" fill="${radarColour(r)}"/>`;
 
 // The clouds by level and the light of the hours and of the days (sketch C, "Traits", chosen on 2026-12-01 with a card one row
 // higher, 824 px): under the icons, three rows of small strokes, the high clouds on top, the middle ones, the low ones, one per
@@ -1970,26 +1969,27 @@ const LIGHT_ROWS = 17;
 function hoursBlock(c, w, cut = 0) {
   const S = hourSlots(c, w);
   if (!S) return '';
-  const P = c.P, list = S.slots, n = list.length, cw = w / S.shown, wa = cw * n, hasP = list.some((x) => num(x.p));
-  const L = S.step * 3600, t0 = list[0].ts, sky = skyHours(c);
+  const P = c.P, list = S.slots, n = list.length, cw = w / S.shown, wa = cw * n, hh = 22;
+  const L = S.step * 3600, t0 = list[0].ts, t1 = t0 + n * L, sky = skyHours(c);
   // The light of each hour of the strip at the middle of that hour, its scale the clear sky of the brightest of them.
   const lit = [];
-  for (let t = t0; t < t0 + n * L; t += 3600) if (num(sky.get(t)?.sw)) lit.push({ t, x: ((t + 1800 - t0) / L) * cw, v: sky.get(t).sw });
+  for (let t = t0; t < t1; t += 3600) if (num(sky.get(t)?.sw)) lit.push({ t, x: ((t + 1800 - t0) / L) * cw, v: sky.get(t).sw });
   const hasC = list.some((x) => { for (let j = 0; j < S.step; j++) { const k = sky.get(x.ts + j * 3600); if (k && (k.high !== null || k.mid !== null || k.low !== null)) return true; } return false; });
   const dC = hasC ? CLOUD_ROWS : 0, dL = lit.length > 2 ? LIGHT_ROWS : 0, D = dC + (dL ? dL - 4 : 0);
-  const H = (hasP ? 206 : 192) - cut + D, yWind = (hasP ? 156 : 142) - cut + D;
+  // Under the header (`hh`) the body of the strip: the rain (`zone`), its amount or its chance (`yA`), the wind (`yWind`).
+  const zone = 30, yR = 108 - cut + D, yA = yR + zone + 3, yWind = yA + 16, Hb = yWind + 32, H = hh + Hb;
   const temps = list.map((x) => x.t), mn = Math.min(...temps), mx = Math.max(...temps);
   const amp = Math.max(4, mx - mn), low = (mn + mx) / 2 - amp / 2; // at least 4 °C from top to bottom: 2° must not look like a fall
   const pts = temps.map((t, i) => ({ x: cw * (i + 0.5), y: 66 - cut - ((t - low) / amp) * (44 - cut) }));
-  const id = uid(), newDay = list.map((x, i) => i > 0 && c.dayKey(x.ts) !== c.dayKey(list[i - 1].ts));
+  const id = uid();
   let s = section(c.t(S.step === 1 ? 'hours_each' : 'hours_by', { n: S.step, h: n * S.step }), glowLegend(c)) +
     `<div class="defil" data-defil="h"><div class="cols" style="width:${r1(wa)}px;height:${H}px">` +
-    list.map((x, i) => column(c, cw * i, cw, H, glow(P, x.sun, x.day), i === 0, 9, 2)).join('') +
-    newDay.map((d, i) => (d ? `<div class="ml" style="left:${r1(cw * i - 0.5)}px;height:${H}px"></div>` : '')).join('');
-  s += cells(n, 2, list.map((x) => icon(P, x.kind, 28)));
+    list.map((x, i) => stripTile(cw * i, cw, hh, Hb, glow(P, x.sun, x.day), 9)).join('') + stripRing(c, cw, H, 10);
+  s += stripHeads(c, n, cw, hh, hourSuns(c, list), hourHeads(c, list), hourHeadInks(c, list));
+  let b = cells(n, 2, list.map((x) => icon(P, x.kind, 28)));
   list.forEach((x, i) => {
     const r = stormLevel(c, x.ts, x.ts + L);
-    if (r) s += `<div class="bo" style="left:${r1(cw * (i + 1) - 15)}px;top:3px">${bolt(13, stormColour(P, r))}</div>`;
+    if (r) b += `<div class="bo" style="left:${r1(cw * (i + 1) - 15)}px;top:3px">${bolt(13, stormColour(P, r))}</div>`;
   });
   // The clouds: an hour at its place in its slot, 4 px off the sides of the column, as the rain.
   if (dC) {
@@ -1998,42 +1998,42 @@ function hoursBlock(c, w, cut = 0) {
       const lo = cw * i + 4, hw = (cw - 8) / S.step;
       for (let j = 0; j < S.step; j++) { const k = sky.get(x.ts + j * 3600); if (k) cl += cloudStrokes(P, lo + (j + 0.5) * hw, hw, k); }
     });
-    s += `${cl}</svg>`;
+    b += `${cl}</svg>`;
   }
-  s += `<svg class="ov" style="top:${30 + dC}px" width="${r1(wa)}" height="${74 - cut}" viewBox="0 0 ${r1(wa)} ${74 - cut}" aria-hidden="true"><defs>${tempStops(P, id, temps, wa)}</defs>${freezeLine(P, temps, 66 - cut + (low / amp) * (44 - cut), wa, list.map((x, i) => figureBox(`${c.fmt(x.t)}\u00b0`, 15, pts[i].x, pts[i].y - 21)))}` +
+  b += `<svg class="ov" style="top:${30 + dC}px" width="${r1(wa)}" height="${74 - cut}" viewBox="0 0 ${r1(wa)} ${74 - cut}" aria-hidden="true"><defs>${tempStops(P, id, temps, wa)}</defs>${freezeLine(P, temps, 66 - cut + (low / amp) * (44 - cut), wa, list.map((x, i) => figureBox(`${c.fmt(x.t)}\u00b0`, 15, pts[i].x, pts[i].y - 21)))}` +
     `<path d="${smooth(pts)}" fill="none" stroke="url(#${id})" stroke-width="4" stroke-linecap="round"/></svg>`;
-  s += list.map((x, i) => `<span class="lb" style="left:${r1(pts[i].x - 22)}px;top:${r1(pts[i].y + 9 + dC)}px;width:44px;font-size:15px;color:${tempOnGlow(P, x.t, glowPaint(P, x.sun, x.day), pts[i].y + 18 + dC, H)}">${c.fmt(x.t)}°</span>`).join('');
-  // The light: its band reaches 4 px into the top of the zone of the rain (a column of rain that high is a dark sky anyway).
+  // Each temperature read on its tile where it is written (the tile starts under the header, as the body: `Hb` high).
+  b += list.map((x, i) => `<span class="lb" style="left:${r1(pts[i].x - 22)}px;top:${r1(pts[i].y + 9 + dC)}px;width:44px;font-size:15px;color:${tempOnGlow(P, x.t, glowPaint(P, x.sun, x.day), pts[i].y + 18 + dC, Hb)}">${c.fmt(x.t)}°</span>`).join('');
+  // The light: its band reaches 4 px into the top of the zone of the rain.
   if (dL) {
     const yL = 98 - cut + dC, hb = dL + 6, top = Math.max(60, ...lit.map((p) => clearSky(c, p.t, p.t + 3600)));
     const best = new Map(), day = (p) => c.dayKey(p.t);
     lit.forEach((p, i) => { if (!best.has(day(p)) || p.v > lit[best.get(day(p))].v) best.set(day(p), i); });
     const peaks = [...best.values()].filter((i) => lit[i].v >= 25 && i > 0 && !(day(lit[0]) === day(lit[i]) && lit[0].v >= 10));
-    s += `<svg class="ov lumiere" style="top:${yL}px" width="${r1(wa)}" height="${hb + 4}" viewBox="0 0 ${r1(wa)} ${hb + 4}" aria-hidden="true">${lightLine(P, lit, top, 2, hb, wa, `${id}l`, peaks)}</svg>`;
-    s += peaks.map((i) => {
+    b += `<svg class="ov lumiere" style="top:${yL}px" width="${r1(wa)}" height="${hb + 4}" viewBox="0 0 ${r1(wa)} ${hb + 4}" aria-hidden="true">${lightLine(P, lit, top, 2, hb, wa, `${id}l`, peaks)}</svg>`;
+    b += peaks.map((i) => {
       const p = lit[i], y = yL + 2 + hb - clamp(p.v / top, 0, 1.08) * hb;
       return `<span class="lb2 wm" style="left:${r1(clamp(p.x - 28, 0, wa - 56))}px;top:${r1(y - 13)}px;color:${P.lueurSoleil}">${c.fmt(p.v)}&nbsp;W/m²</span>`;
     }).join('');
   }
-  // The rain: each step in the slot it falls in, 4 px off the sides of its column; the quarter hour under way from its start.
-  const zone = 30;
-  let g = `<svg class="ov" style="top:${108 - cut + D}px" width="${r1(wa)}" height="${zone + 2}" viewBox="0 0 ${r1(wa)} ${zone + 2}" aria-hidden="true">`;
-  for (const b of rainSteps(c)) {
-    if (b.to <= t0 || b.from >= t0 + n * L || !(b.r >= 0.1)) continue;
-    const i = Math.floor((Math.max(b.from, t0) - t0) / L), lo = cw * i + 4, hi = cw * (i + 1) - 4, s0 = t0 + i * L;
-    const at = (t) => lo + clamp((t - s0) / L, 0, 1) * (hi - lo), x0 = at(Math.max(b.start, s0)), x1 = at(b.to), bw = x1 - x0 - (x1 - x0 > 3 ? 1 : 0.4);
-    if (bw > 0.3) g += rainColumn(x0 + 0.5, bw, rainHeight(b.r, zone), zone, b.r);
-  }
-  s += `${g}</svg>`;
-  if (hasP) s += cells(n, 140 - cut + D, list.map((x) => { const pc = num(x.p) ? stripTone(P, 'chance', x.p) : null; return `<span class="pc"${pc ? ` style="color:${pc}"` : ''}>${num(x.p) ? `${x.p}&nbsp;%` : ''}</span>`; }));
-  // The wind and, from 60 km/h, the gust, in the colours of their steps; an unknown wind left out.
-  s += cells(n, yWind, list.map((x) => {
-    const wc = num(x.wind) ? stripTone(P, 'wind', x.wind) : null, gc = num(x.gust) && x.gust >= 60 ? stripTone(P, 'gust', x.gust) : null;
-    return `<div class="vt"><span${wc ? ` style="color:${wc}"` : ''}>${num(x.wind) ? `${num(x.deg) ? arrow(11, x.deg, wc || P.t3) : ''}${c.fmt(x.wind)}` : ''}</span>${gc ? `<small style="color:${gc};font-weight:700">${c.fmt(x.gust)}</small>` : ''}</div>`;
+  // The rain: a veil slice by slice at the finest step of the answer, as the drawn sky (the owner, 2026-12-20: "the veil"), its
+  // amount under each hour in the class of the radar of its wettest slice, else its chance from 10 %.
+  const sl = rainSlices(c).filter((q) => q.to > t0 && q.from < t1).map((q) => ({ from: Math.max(q.from, t0), to: Math.min(q.to, t1), r: q.wet ? Math.max(q.r, 0.1) : 0 }));
+  const xOf = (t) => ((t - t0) / L) * cw, clip = list.map((x, i) => `<rect x="${r1(cw * i + 4)}" y="0" width="${r1(cw - 8)}" height="${zone + 2}"/>`).join('');
+  b += `<svg class="ov" style="top:${yR}px" width="${r1(wa)}" height="${zone + 2}" viewBox="0 0 ${r1(wa)} ${zone + 2}" aria-hidden="true">${stripVeil(sl, xOf, zone, `${id}r`, clip)}</svg>`;
+  b += cells(n, yA, list.map((x) => {
+    const mine = sl.filter((q) => q.r > 0 && q.to > x.ts && q.from < x.ts + L);
+    const mm = sum(mine.map((q) => (q.r * (Math.min(q.to, x.ts + L) - Math.max(q.from, x.ts))) / 3600));
+    if (mm >= 0.05) return `<span class="pc" style="color:${stripTone(P, 'rain', Math.max(0.1, ...mine.map((q) => q.r)))};font-weight:700">${mmText(c, mm)}</span>`;
+    return num(x.p) && x.p >= 10 ? `<span class="pc" style="color:${stripTone(P, 'chance', x.p) || P.t3}">${x.p}&nbsp;%</span>` : '<span class="pc"></span>';
   }));
-  // Under 36 px a column has no room for "21:00" (English): the hour alone, the title says what the row is.
-  s += cells(n, H - 19, list.map((x, i) => (newDay[i] ? `<span class="hr jr" style="color:${P.texte}">${c.dayName(c.dayKey(x.ts))}</span>`
-    : `<span class="hr" style="color:${i === 0 ? P.accent : P.t2}">${cw < 36 ? c.hourOnly(x.ts).replace(/:00$/, '') : c.hourOnly(x.ts)}</span>`)));
+  // The wind and its gust 5 km/h or more above it, in the colours of their steps; an unknown wind left out.
+  b += cells(n, yWind, list.map((x) => {
+    const wc = num(x.wind) ? stripTone(P, 'wind', x.wind) : null, gc = num(x.gust) ? stripTone(P, 'gust', x.gust) : null;
+    const gust = num(x.gust) && num(x.wind) && x.gust >= x.wind + 5 ? `<small style="color:${gc || P.t3};font-weight:700">${c.t('gusts_abbr')}&nbsp;${c.fmt(x.gust)}</small>` : '';
+    return `<div class="vt"><span${wc ? ` style="color:${wc}"` : ''}>${num(x.wind) ? `${num(x.deg) ? arrow(11, x.deg, wc || P.t3) : ''}${c.fmt(x.wind)}` : ''}</span>${gust}</div>`;
+  }));
+  s += `<div class="pv-b" style="top:${hh}px;width:${r1(wa)}px;height:${Hb}px">${b}</div>`;
   return `<div class="bloc aere">${s}</div></div></div>`;
 }
 
@@ -2062,23 +2062,6 @@ function rainAhead(c) {
     return rh.mm_per_step.map((mm, i) => ({ at: rh.start_utc + i * s, s, mm })).filter((x) => num(x.mm) && x.at + x.s > from);
   }
   return currentHours(c).filter((h) => num(h.precipitation_mm)).map((h) => ({ at: h.time_utc, s: 3600, mm: h.precipitation_mm }));
-}
-// The rain of a local day by 3 hours, from the steps of `rainAhead`: the hours of the day they cover ({from, to}, 0 to 24) and a
-// bin per 3 hours with its mean rate over its known hours ({a, b, r}, hours of the day, r in mm per hour); null when no step of
-// the day is known.
-function dayRainBins(c, date, steps) {
-  const start = Date.parse(`${date}T00:00:00Z`) / 1000 - c.offset;
-  const bins = new Map();
-  for (const x of steps) {
-    if (x.at < start || x.at >= start + 86400) continue;
-    const a = (x.at - start) / 3600, b = Math.min(24, a + x.s / 3600), k = clamp(Math.floor(a / 3), 0, 7);
-    const bin = bins.get(k) || { a: 24, b: 0, mm: 0, h: 0 };
-    bin.a = Math.min(bin.a, a); bin.b = Math.max(bin.b, b); bin.mm += x.mm; bin.h += b - a;
-    bins.set(k, bin);
-  }
-  if (!bins.size) return null;
-  const list = [...bins.values()].map((x) => ({ a: x.a, b: x.b, r: x.h > 0 ? x.mm / x.h : 0 }));
-  return { from: Math.min(...list.map((x) => x.a)), to: Math.max(...list.map((x) => x.b)), bins: list };
 }
 
 // The one temperature curve of the days (the Meridien screen's, chosen by the owner on 2026-12-10 and asked for here on
@@ -2278,7 +2261,7 @@ function daysBlock(c, w, nMax, cut = 0, rest = 0) {
   const cw = w / Math.min(n, nMax), wa = cw * n, tight = cw < 50;
   const roomy = (v) => cw >= (v >= 100 ? 66 : 58);
   const info = dayFacts(c, list);
-  const steps = rainAhead(c), rain = list.map((d) => dayRainBins(c, d.date, steps));
+  const steps = rainAhead(c);
   // The sky of each day by 3 hours from the current hour: the mean of the clouds of its hours, the mean of their light.
   const sky = skyHours(c), from = c.now - (c.now % 3600), xIn = (i, hour) => cw * i + 6 + (hour / 24) * (cw - 12);
   const mean3 = (l, key) => { const v = vals(l, key); return v.length ? sum(v) / v.length : null; };
@@ -2301,12 +2284,14 @@ function daysBlock(c, w, nMax, cut = 0, rest = 0) {
   // under them goes up), the wind right under the amount and the foot of the columns 6 px shorter (9 px less in all).
   const sh = list.some((d) => num(d.sunshine_h)) ? 15 : 0, am = list.some((d) => num(d.rain_mm)) ? 16 : 0;
   const snug = rest > 52, k = snug ? 4 : 0;
-  const hasG = rest <= 0 && info.some((x) => num(x.gust)), H = 241 + sh + am + (hasG ? 16 : 0) - cut + D - k - (snug ? 9 : 0);
+  // Under the header of the day (`hh`), the body of the strip, 20 px higher than when the name of the day was in it (`top0`).
+  const hh = 26, top0 = -20, zone = 24;
+  const hasG = rest <= 0 && info.some((x) => num(x.gust)), Hb = 241 + top0 + sh + am + (hasG ? 16 : 0) - cut + D - k - (snug ? 9 : 0), H = hh + Hb;
   // The one curve through the hours of the days it goes through whole, their scale the low and high of those hours.
   const C = dayCurve(c, list), on = (i) => !!C && i < C.k && !!C.ext[i];
   const lows = list.map((d, i) => (on(i) ? C.ext[i].lo : d.tmin)), highs = list.map((d, i) => (on(i) ? C.ext[i].hi : d.tmax));
   const lo = Math.floor(Math.min(...lows)) - 1, hi = Math.ceil(Math.max(...highs)) + 1;
-  const yOf = (t) => 156 - cut - ((t - lo) / (hi - lo)) * (76 - cut) + dC + sh - k;
+  const yOf = (t) => 156 - cut - ((t - lo) / (hi - lo)) * (76 - cut) + dC + sh - k + top0;
   const mx = list.map((d, i) => ({ x: cw * (i + 0.5), y: yOf(d.tmax) })), mn = list.map((d, i) => ({ x: cw * (i + 0.5), y: yOf(d.tmin) }));
   const maxD = smooth(mx), minD = smooth(mn), band = `${maxD}${smooth(mn.slice().reverse()).replace(/^M/, ' L')} Z`, id = uid();
   const mean = (key) => sum(list.map((d) => d[key])) / n;
@@ -2315,59 +2300,57 @@ function daysBlock(c, w, nMax, cut = 0, rest = 0) {
   // never "max and min" over the one curve.
   const level = Math.max(c.daysTitle || 0, w < 352 || C ? 1 : 0);
   let s = section(c.t(level ? 'days_title_short' : 'days_title', { n }), rainScale(c, level >= 2)) + `<div class="defil" data-defil="d"><div class="cols" style="width:${r1(wa)}px;height:${H}px">` +
-    list.map((d, i) => column(c, cw * i, cw, H, glow(P, info[i].sun, true), i === 0, 10, 2)).join('');
+    list.map((d, i) => stripTile(cw * i, cw, hh, Hb, glow(P, info[i].sun, true), 10)).join('') + stripRing(c, cw, H, 11);
+  s += stripHeads(c, n, cw, hh, list.map((d) => dayShare(c, d)), list.map((d, i) => `${i === 0 ? c.t('today_short') : tight ? c.dayName(d.date) : `${c.dayName(d.date)} ${Number(d.date.slice(8))}`}${stormOfDay(c, d.date) ? boltInline(13, stormColour(P, stormOfDay(c, d.date))) : ''}`),
+    list.map((d, i) => (i === 0 ? P.accent : stripHeadInk(c))));
   // The line of sunshine of a day, in the colour of its step (the text's under the first, the faintest for none) made to read on
-  // the paint of its column there: 53 to 67 px down it, under the name of the day and its icon (measured in Chromium; 2 px either
-  // side for a name at 13 px). "0 h" in the faintest read at 3.3:1 on the top of its column.
+  // the paint of its column there: 34 to 48 px down it, under the icon of the day (measured in Chromium, 2 px either side).
+  // "0 h" in the faintest read at 3.3:1 on the top of its column.
   const sunLine = (d, i) => {
     if (!num(d.sunshine_h)) return '<span class="ds"></span>';
     const tone = d.sunshine_h >= 0.05 ? stripTone(P, 'sun', d.sunshine_h) || P.t3 : P.t4;
-    const col = inkOnGlow(P, tone, glowPaint(P, info[i].sun, true), [49 - k, 69 - k], H);
+    const col = inkOnGlow(P, tone, glowPaint(P, info[i].sun, true), [32 - k, 50 - k], Hb);
     return `<span class="ds" style="color:${col}"><i style="background:${col}"></i>${sunHoursText(c, d.sunshine_h, tight)}</span>`;
   };
-  s += cells(n, 3, list.map((d, i) => `<div class="dh"><b style="color:${i === 0 ? P.accent : P.texte}">${i === 0 ? c.t('today_short') : tight ? c.dayName(d.date) : `${c.dayName(d.date)} ${Number(d.date.slice(8))}`}${stormOfDay(c, d.date) ? boltInline(13, stormColour(P, stormOfDay(c, d.date))) : ''}</b>${icon(P, wmoKind(d.code), 34 - k)}${sh ? sunLine(d, i) : ''}</div>`));
+  let b = cells(n, 3, list.map((d, i) => `<div class="dh">${icon(P, wmoKind(d.code), 34 - k)}${sh ? sunLine(d, i) : ''}</div>`));
   // The clouds: a bin of 3 hours at its place in the day, 6 px off the sides of the column, as the rain.
-  if (dC) s += `<svg class="ov nuages" style="top:${56 + sh - k}px" width="${r1(wa)}" height="${dC}" viewBox="0 0 ${r1(wa)} ${dC}" aria-hidden="true">${bins.map((B) => B.map((b) => cloudStrokes(P, b.x, (cw - 12) / 8, b)).join('')).join('')}</svg>`;
+  if (dC) b += `<svg class="ov nuages" style="top:${56 + sh - k + top0}px" width="${r1(wa)}" height="${dC}" viewBox="0 0 ${r1(wa)} ${dC}" aria-hidden="true">${bins.map((B) => B.map((b) => cloudStrokes(P, b.x, (cw - 12) / 8, b)).join('')).join('')}</svg>`;
   const dot = (p, col) => `<circle cx="${r1(p.x)}" cy="${r1(p.y)}" r="3.75" fill="var(--vc-carte)" stroke="${col}" stroke-width="2.5"/>`;
   // The curve's nights start under the clouds, under the line of sunshine: for it, that line is a part of the clouds' height.
   // A figure written across the edge of a day (the curve goes on from one day to the next) reads on the columns of both.
-  const dayInk = (v, x, y, sets) => tempOnGlow(P, v, [...new Set([x - 13, x + 13].map((e) => clamp(Math.floor(e / cw), 0, n - 1)))].map((i) => glowPaint(P, info[i].sun, true)), y, H, sets);
-  if (C) s += oneCurve(c, C, list, { cw, wa, n, cut, dC: dC + sh - k, yOf, mx, mn, id, dot, on, lo, hi, ink: dayInk });
-  else s += `<svg class="ov" style="top:0" width="${r1(wa)}" height="${176 - cut + dC + sh - k}" viewBox="0 0 ${r1(wa)} ${176 - cut + dC + sh - k}" aria-hidden="true"><defs>` +
+  const dayInk = (v, x, y, sets) => tempOnGlow(P, v, [...new Set([x - 13, x + 13].map((e) => clamp(Math.floor(e / cw), 0, n - 1)))].map((i) => glowPaint(P, info[i].sun, true)), y, Hb, sets);
+  if (C) b += oneCurve(c, C, list, { cw, wa, n, cut, dC: dC + sh - k + top0, yOf, mx, mn, id, dot, on, lo, hi, ink: dayInk });
+  else b += `<svg class="ov" style="top:0" width="${r1(wa)}" height="${176 - cut + dC + sh - k + top0}" viewBox="0 0 ${r1(wa)} ${176 - cut + dC + sh - k + top0}" aria-hidden="true"><defs>` +
     `<linearGradient id="${id}b" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${tempColour(P, mean('tmax'))}" stop-opacity=".2"/><stop offset="1" stop-color="${tempColour(P, mean('tmin'))}" stop-opacity=".16"/></linearGradient>` +
     tempStops(P, `${id}x`, list.map((d) => d.tmax), wa) + tempStops(P, `${id}n`, list.map((d) => d.tmin), wa) + '</defs>' +
     freezeLine(P, list.flatMap((d) => [d.tmax, d.tmin]), yOf(0), wa, list.flatMap((d, i) => [figureBox(`${c.fmt(d.tmax)}\u00b0`, 16, mx[i].x, mx[i].y - 27), figureBox(`${c.fmt(d.tmin)}\u00b0`, 14, mn[i].x, mn[i].y + 7)])) +
     `<path d="${band}" fill="url(#${id}b)"/><path d="${maxD}" fill="none" stroke="url(#${id}x)" stroke-width="4" stroke-linecap="round"/>` +
     `<path d="${minD}" fill="none" stroke="url(#${id}n)" stroke-width="3" stroke-linecap="round"/>` +
     list.map((d, i) => dot(mx[i], tempColour(P, d.tmax)) + dot(mn[i], tempColour(P, d.tmin))).join('') + '</svg>';
-  if (!C) s += list.map((d, i) => `<span class="lb" style="left:${r1(mx[i].x - 22)}px;top:${r1(mx[i].y - 27)}px;width:44px;font-size:16px;color:${dayInk(d.tmax, mx[i].x, mx[i].y - 17.4)}">${c.fmt(d.tmax)}°</span>` +
+  if (!C) b += list.map((d, i) => `<span class="lb" style="left:${r1(mx[i].x - 22)}px;top:${r1(mx[i].y - 27)}px;width:44px;font-size:16px;color:${dayInk(d.tmax, mx[i].x, mx[i].y - 17.4)}">${c.fmt(d.tmax)}°</span>` +
     `<span class="lb" style="left:${r1(mn[i].x - 22)}px;top:${r1(mn[i].y + 7)}px;width:44px;font-size:14px;font-weight:500;color:${dayInk(d.tmin, mn[i].x, mn[i].y + 15.4)}">${c.fmt(d.tmin)}°</span>`).join('');
   // The light: its band reaches 2 px into the top of the zone of the rain.
   if (dL) {
-    const yL = 179 - cut + dC + sh - k, hb = dL - 1, top = Math.max(60, ...lit.map((p) => clearSky(c, p.a, p.a + 10800)));
-    s += `<svg class="ov lumiere" style="top:${yL}px" width="${r1(wa)}" height="${hb + 4}" viewBox="0 0 ${r1(wa)} ${hb + 4}" aria-hidden="true">${lightLine(P, lit, top, 2, hb, wa, `${id}l`)}</svg>`;
+    const yL = 179 - cut + dC + sh - k + top0, hb = dL - 1, top = Math.max(60, ...lit.map((p) => clearSky(c, p.a, p.a + 10800)));
+    b += `<svg class="ov lumiere" style="top:${yL}px" width="${r1(wa)}" height="${hb + 4}" viewBox="0 0 ${r1(wa)} ${hb + 4}" aria-hidden="true">${lightLine(P, lit, top, 2, hb, wa, `${id}l`)}</svg>`;
   }
-  // The rain: a bin of 3 hours at its place in the day, 6 px off the sides of the column, over the hours it knows.
-  const zone = 24, yR = 182 - cut + D + sh - k;
-  let g = `<svg class="ov" style="top:${yR}px" width="${r1(wa)}" height="${zone + 2}" viewBox="0 0 ${r1(wa)} ${zone + 2}" aria-hidden="true">`;
-  list.forEach((d, i) => {
-    const R = rain[i];
-    if (!R) return;
-    const x = (hour) => cw * i + 6 + (hour / 24) * (cw - 12);
-    for (const b of R.bins) {
-      const h = rainHeight(b.r, zone), x0 = x(b.a), bw = x(b.b) - x0 - (x(b.b) - x0 > 4 ? 1 : 0.35);
-      if (h && bw > 0.3) g += rainColumn(x0, bw, h, zone, b.r);
-    }
-  });
-  s += `${g}</svg>`;
-  s += cells(n, yR, list.map((d, i) => {
+  // The rain: a veil hour by hour, as the drawn sky (the owner, 2026-12-20: "the veil"), inside each day's column; its amount
+  // under it in the class of the radar of its wettest hour, then the wind and the gusts.
+  const yR = 182 - cut + D + sh - k + top0;
+  const start0 = Date.parse(`${list[0].date}T00:00:00Z`) / 1000 - c.offset;
+  const xDay = (t) => { const i = Math.floor((t - start0) / 86400), h = ((t - start0) % 86400) / 3600; return xIn(i, h); };
+  const hourly = steps.map((x) => ({ from: Math.max(x.at, c.now), to: x.at + x.s, r: x.mm / (x.s / 3600) })).filter((q) => q.to > q.from && q.from < start0 + n * 86400);
+  const clip = list.map((d, i) => `<rect x="${r1(cw * i + 6)}" y="0" width="${r1(cw - 12)}" height="${zone + 2}"/>`).join('');
+  b += `<svg class="ov" style="top:${yR}px" width="${r1(wa)}" height="${zone + 2}" viewBox="0 0 ${r1(wa)} ${zone + 2}" aria-hidden="true">${stripVeil(hourly, xDay, zone, `${id}r`, clip)}</svg>`;
+  b += cells(n, yR + zone + 3, list.map((d, i) => {
     const mm = num(d.rain_mm) ? d.rain_mm : null, wet = mm !== null && mm >= 0.5;
     const txt = mm === null ? '' : wet ? `${mm < 1 ? c.fmt(mm, 1) : c.fmt(mm)}&nbsp;mm` : c.t('dry');
     const gc = num(info[i].gust) ? stripTone(P, 'gust', info[i].gust) : null, wc = num(d.wind_max) ? stripTone(P, 'wind', d.wind_max) : null;
-    return `<div class="db"><span class="rz"></span>${am ? `<b class="dm" style="color:${wet ? dayRainTone(c, d) : P.t3}">${txt}</b>` : ''}` +
+    return `<div class="db">${am ? `<b class="dm" style="color:${wet ? dayRainTone(c, d) : P.t3}">${txt}</b>` : ''}` +
       `<span class="vt2"${wc ? ` style="color:${wc}"` : ''}>${num(info[i].deg) && num(d.wind_max) && roomy(d.wind_max) ? arrow(9, info[i].deg, wc || P.t3) : ''}${num(d.wind_max) ? `${c.fmt(d.wind_max)}<small>${c.t('kmh')}</small>` : ''}</span>` +
-      (hasG && num(info[i].gust) ? `<span class="pc rf"${gc ? ` style="color:${gc};font-weight:700"` : ''}>${c.t('gusts_abbr')} ${c.fmt(info[i].gust)}</span>` : '') + '</div>';
+      (hasG && num(info[i].gust) ? `<span class="pc rf" style="color:${gc || P.t3};font-weight:700">${c.t('gusts_abbr')} ${c.fmt(info[i].gust)}</span>` : '') + '</div>';
   }));
+  s += `<div class="pv-b" style="top:${hh}px;width:${r1(wa)}px;height:${Hb}px">${b}</div>`;
   return `<div class="bloc aere${tight ? ' serre' : ''}${snug ? ' tasse' : ''}">${s}</div></div></div>`;
 }
 
@@ -2383,6 +2366,43 @@ const sunDot = (s, col) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" 
 // A tile's background: a little lighter than the card, a little blue at night.
 const tileBg = (P, day) => (day === false ? alpha(P.lueurNuit, 0.14) : alpha(P.texte, 0.06));
 
+// The headers of the strips of the classic and clouds styles (the owner, 2026-12-20: tinted headers "yes, in both"), as in the
+// drawn sky: a tile over each column, its glass in the dark theme (`headGlass`), grey to gold in the light one, by the sun of its
+// hour or its day; the hour or the day in it.
+const stripHead = (c, k) => (c.dark ? headGlass(k) : num(k) && k > 0 ? mix('#E2E8EF', '#F2C75A', clamp(k, 0, 1)) : '#E2E8EF');
+const stripHeadInk = (c) => (c.dark ? SKY.text : c.P.texte);
+function stripHeads(c, n, cw, hh, suns, labels, colours) {
+  let svg = `<svg class="ov" style="top:0" width="${r1(cw * n)}" height="${hh}" viewBox="0 0 ${r1(cw * n)} ${hh}" aria-hidden="true">`;
+  for (let i = 0; i < n; i++) svg += `<rect x="${r1(cw * i + 2)}" y="0" width="${r1(cw - 4)}" height="${hh - 3}" rx="7" fill="${stripHead(c, suns[i])}"/>`;
+  return `${svg}</svg>` + cells(n, 0, labels.map((x, i) => `<span class="ph${hh > 24 ? ' phd' : ''}" style="color:${colours[i]}">${x}</span>`));
+}
+// A tile of a strip under its header, 2 px off each side; the ring of the first (now, today) round its header and its tile.
+const stripTile = (left, width, top, height, bg, radius) => `<div class="cl" style="left:${r1(left + 2)}px;top:${top}px;width:${r1(Math.max(1, width - 4))}px;height:${height}px;border-radius:${radius}px;background:${bg}"></div>`;
+const stripRing = (c, width, height, radius) => `<div class="cl" style="left:1px;top:0;width:${r1(width - 2)}px;height:${height}px;border-radius:${radius}px;box-shadow:inset 0 0 0 1.5px ${alpha(c.P.accent, 0.8)}"></div>`;
+// The sun of each hour of a strip, as the headers of the drawn sky (`hourSun` on its model), else the share of its slot; of a day,
+// its hours of sunshine over its daylight.
+function hourSuns(c, list) {
+  const M = skyModel(c, list[0].ts, list[list.length - 1].ts + 3600);
+  return list.map((x) => (M ? hourSun(M, x.ts) : x.day ? x.sun : 0));
+}
+const dayShare = (c, d) => { const light = num(d.sunshine_h) ? daylightHours(c, d.date) : null; return light > 0 ? clamp(d.sunshine_h / light, 0, 1) : null; };
+// The labels of the headers of the hours: the time of now, the name of a new day, else the hour.
+const hourHeads = (c, list) => list.map((x, i) => (i === 0 ? c.hm(Math.max(c.now, x.ts)) : i > 0 && c.dayKey(x.ts) !== c.dayKey(list[i - 1].ts) ? c.dayName(c.dayKey(x.ts)) : c.hourOnly(x.ts)));
+const hourHeadInks = (c, list) => list.map((x, i) => (i === 0 || c.dayKey(x.ts) !== c.dayKey(list[i - 1].ts) ? c.P.accent : stripHeadInk(c)));
+// The UV of the hours of the answer, by their start; its chip from 3 in the WHO's colours (`UV_TONE`), readable on the strips.
+function uvHours(c) {
+  const m = new Map();
+  for (const h of Array.isArray(c.point?.hourly) ? c.point.hourly : []) if (h && num(h.time_utc) && num(h.uv_index)) m.set(h.time_utc, h.uv_index);
+  return m;
+}
+const uvChip = (c, u) => {
+  if (!(num(u) && u >= 3)) return '';
+  const col = readableOn(c.P[UV_TONE[notch(UV_FROM, u)]], stripGrounds(lightPalette(c.P) ? 'light' : 'dark'));
+  return `<span class="kuv" style="color:${col};border-color:${alpha(col, 0.55)}">UV&nbsp;${c.fmt(u)}</span>`;
+};
+// The veil of the rain of a strip of the clouds style (the owner, 2026-12-20: "the veil"), as the drawn sky's, inside its columns.
+const stripVeil = (slices, xOf, zone, id, clip) => `<defs><clipPath id="${id}k">${clip}</clipPath></defs><g clip-path="url(#${id}k)">${rainCurtain(slices, xOf, zone + 1, zone, `${id}v`)}</g>`;
+
 // The hours (72 hours, as many in view as in the clouds): the hour (the day's name at its first hour), the icon, the
 // temperature in the colour of its scale (`tempColour`, which reads on the card and on both tiles: the owner, 2026-12-20, "the
 // proposal"), the rain of the hour (its amount from 0.1 mm, else its chance from 10 % when the forecast gives one, nothing when
@@ -2392,31 +2412,30 @@ const tileBg = (P, day) => (day === false ? alpha(P.lueurNuit, 0.14) : alpha(P.t
 function hoursClassic(c, w, cut = 0) {
   const S = hourSlots(c, w);
   if (!S) return '';
-  const P = c.P, list = S.slots, n = list.length, cw = w / S.shown, wa = cw * n, L = S.step * 3600;
-  const hasG = cut <= 14 && list.some((x) => num(x.gust) && x.gust >= 40);
-  const H = Math.max(hasG ? 128 : 114, (hasG ? 152 : 138) - cut);
-  const newDay = list.map((x, i) => i > 0 && c.dayKey(x.ts) !== c.dayKey(list[i - 1].ts));
-  let s = section(c.t('hours_each', { n: 1, h: n * S.step }), `<span class="klg">${drop(10, P.pluieFaible)}mm · km/h</span>`) +
-    `<div class="defil" data-defil="h"><div class="cols" style="width:${r1(wa)}px;height:${H}px">` +
-    list.map((x, i) => column(c, cw * i, cw, H, tileBg(P, x.day), i === 0, 10, 2)).join('') +
-    newDay.map((d, i) => (d ? `<div class="ml" style="left:${r1(cw * i - 0.5)}px;height:${H}px"></div>` : '')).join('');
+  const P = c.P, list = S.slots, n = list.length, cw = w / S.shown, wa = cw * n, L = S.step * 3600, hh = 22;
+  const uv = uvHours(c), hasUv = list.some((x) => x.day && uv.get(x.ts) >= 3);
+  const gusty = (x) => num(x.gust) && num(x.wind) && x.gust >= x.wind + 5, hasG = cut <= 14 && list.some(gusty);
+  const base = (hasG ? 156 : 142) + (hasUv ? 14 : 0), H = Math.max(base - 26, base - cut);
+  const legend = `<span class="klg">${drop(10, stripTone(P, 'rain', 1))}mm<i class="sw" style="background:linear-gradient(to right,${SCALES.wind.from.map((v) => stripTone(P, 'wind', v)).join(',')})"></i>km/h</span>`;
+  let s = section(c.t('hours_each', { n: 1, h: n * S.step }), legend) + `<div class="defil" data-defil="h"><div class="cols" style="width:${r1(wa)}px;height:${H}px">` +
+    list.map((x, i) => stripTile(cw * i, cw, hh, H - hh, tileBg(P, x.day), 10)).join('') + stripRing(c, cw, H, 11);
+  s += stripHeads(c, n, cw, hh, hourSuns(c, list), hourHeads(c, list), hourHeadInks(c, list));
   list.forEach((x, i) => {
     const r = stormLevel(c, x.ts, x.ts + L);
-    if (r) s += `<div class="bo" style="left:${r1(cw * (i + 1) - 17)}px;top:24px">${bolt(12, stormColour(P, r))}</div>`;
+    if (r) s += `<div class="bo" style="left:${r1(cw * (i + 1) - 17)}px;top:${hh + 4}px">${bolt(12, stormColour(P, r))}</div>`;
   });
-  s += `<div class="gr kl" style="top:0;height:${H}px;grid-template-columns:repeat(${n},minmax(0,1fr))">` + list.map((x, i) => {
-    const when = newDay[i] ? `<b class="kh" style="color:${P.texte}">${c.dayName(c.dayKey(x.ts))}</b>`
-      : `<b class="kh" style="color:${i === 0 ? P.accent : P.t2}">${c.hourOnly(x.ts)}</b>`;
+  s += `<div class="gr kl" style="top:${hh}px;height:${H - hh}px;grid-template-columns:repeat(${n},minmax(0,1fr))">` + list.map((x) => {
     const wet = num(x.mm) && x.mm >= 0.1, col = wet ? stripTone(P, 'rain', x.mm) : null;
     const rain = wet ? `<span class="kp" style="color:${col}">${drop(10, col)}${c.fmt(x.mm, x.mm < 9.95 ? 1 : 0)}</span>`
-      : num(x.p) && x.p >= 10 ? `<span class="kp" style="color:${stripTone(P, 'chance', x.p) || P.t3}">${x.p}&nbsp;%</span>` : '<span class="kp"></span>';
+      : num(x.p) && x.p >= 10 ? `<span class="kp" style="color:${stripTone(P, 'chance', x.p) || P.t3};font-weight:500">${x.p}&nbsp;%</span>` : '<span class="kp"></span>';
+    const u = x.day ? uv.get(x.ts) : null, uvs = hasUv ? `<span class="kuvl">${uvChip(c, u)}</span>` : '';
     const gc = num(x.gust) ? stripTone(P, 'gust', x.gust) : null, wc = num(x.wind) ? stripTone(P, 'wind', x.wind) : null;
-    const gust = hasG ? `<small class="kg"${gc ? ` style="color:${gc};font-weight:700"` : ''}>${num(x.gust) && x.gust >= 40 ? `${c.t('gusts_abbr')} ${c.fmt(x.gust)}` : ''}</small>` : '';
+    const gust = hasG ? `<small class="kg"${gc ? ` style="color:${gc};font-weight:700"` : ''}>${gusty(x) ? `${c.t('gusts_abbr')} ${c.fmt(x.gust)}` : ''}</small>` : '';
     // An unknown value is left out, never a dash (the owner, 2026-12-20: "take the dash away").
-    return `<div class="kc">${when}${icon(P, x.kind, 30)}<span class="kt" style="color:${tempColour(P, x.t)}">${num(x.t) ? `${c.fmt(x.t)}°` : ''}</span>${rain}` +
+    return `<div class="kc kce">${icon(P, x.kind, 30)}<span class="kt" style="color:${tempColour(P, x.t)}">${num(x.t) ? `${c.fmt(x.t)}°` : ''}</span>${rain}${uvs}` +
       `<span class="kv"${wc ? ` style="color:${wc}"` : ''}>${num(x.wind) ? `${num(x.deg) ? arrow(11, x.deg, wc || P.t3) : ''}${c.fmt(x.wind)}` : ''}</span>${gust}</div>`;
   }).join('') + '</div>';
-  return `<div class="bloc">${s}</div></div></div>`;
+  return `<div class="bloc aere">${s}</div></div></div>`;
 }
 
 // The days (14 days, as many in view as in the clouds): the day and its date ("Today"), the icon, the high and the low in their
@@ -2429,14 +2448,16 @@ function hoursClassic(c, w, cut = 0) {
 function daysClassic(c, w, nMax, cut = 0, rest = 0) {
   const P = c.P, list = forecastDays(c), n = list.length;
   if (n < 2) return '';
-  const cw = w / Math.min(n, nMax), wa = cw * n, info = dayFacts(c, list), roomy = cw >= 96;
-  const over = cut + rest, hasG = over <= 30 && info.some((x) => num(x.gust));
-  const H = Math.max(148 + (hasG ? 14 : 0), 218 - over);
+  const cw = w / Math.min(n, nMax), wa = cw * n, info = dayFacts(c, list), roomy = cw >= 96, hh = 26;
+  const over = cut + rest, hasG = over <= 30 && info.some((x) => num(x.gust)), hasUv = list.some((d) => num(d.uv_max) && d.uv_max >= 3);
+  const base = (hasG ? 214 : 200) + (hasUv ? 16 : 0), H = Math.max(base - 52, base - over);
   let s = section(c.t(w < 352 ? 'days_title_short' : 'days_title', { n })) + `<div class="defil" data-defil="d"><div class="cols" style="width:${r1(wa)}px;height:${H}px">` +
-    list.map((d, i) => column(c, cw * i, cw, H, tileBg(P, true), i === 0, 12, 2)).join('');
-  s += `<div class="gr kl" style="top:0;height:${H}px;grid-template-columns:repeat(${n},minmax(0,1fr))">` + list.map((d, i) => {
-    const lv = stormOfDay(c, d.date), zap = lv ? boltInline(13, stormColour(P, lv)) : '';
-    const name = i === 0 ? `<b class="kd" style="color:${P.accent}">${c.t('today_short')}${zap}</b>` : `<b class="kd">${c.dayName(d.date)} ${Number(d.date.slice(8))}${zap}</b>`;
+    list.map((d, i) => stripTile(cw * i, cw, hh, H - hh, tileBg(P, true), 12)).join('') + stripRing(c, cw, H, 13);
+  s += stripHeads(c, n, cw, hh, list.map((d) => dayShare(c, d)), list.map((d, i) => {
+    const lv = stormOfDay(c, d.date);
+    return `${i === 0 ? c.t('today_short') : `${c.dayName(d.date)} ${Number(d.date.slice(8))}`}${lv ? boltInline(13, stormColour(P, lv)) : ''}`;
+  }), list.map((d, i) => (i === 0 ? P.accent : stripHeadInk(c))));
+  s += `<div class="gr kl" style="top:${hh}px;height:${H - hh}px;grid-template-columns:repeat(${n},minmax(0,1fr))">` + list.map((d, i) => {
     const deg = (v, b) => (num(v) ? (b ? `<b style="color:${tempColour(P, v)}">${c.fmt(v)}°</b>` : `<span style="color:${tempColour(P, v)}">${c.fmt(v)}°</span>`) : '');
     const temps = `<span class="kx">${deg(d.tmax, true)}${deg(d.tmin, false)}</span>`;
     let rain = '<span class="kr"></span>';
@@ -2447,17 +2468,18 @@ function daysClassic(c, w, nMax, cut = 0, rest = 0) {
       const wet = d.rain_mm >= 0.5, col = wet ? dayRainTone(c, d) : null;
       const chance = wet && roomy && num(d.rain_probability_pct) ? `<small style="color:${stripTone(P, 'chance', d.rain_probability_pct) || P.t3}">${d.rain_probability_pct}&nbsp;%</small>` : '';
       rain = wet ? `<span class="kr" style="color:${col}">${drop(10, col)}${d.rain_mm < 1 ? c.fmt(d.rain_mm, 1) : c.fmt(d.rain_mm)}&nbsp;mm${chance}</span>`
-        : `<span class="kr" style="color:${P.t3}">${c.t('dry')}</span>`;
+        : `<span class="kr" style="color:${P.t3};font-weight:500">${c.t('dry')}</span>`;
     }
     const sc = num(d.sunshine_h) ? (d.sunshine_h >= 0.05 ? stripTone(P, 'sun', d.sunshine_h) || P.t3 : P.t4) : null;
     const sun = sc ? `<span class="ks" style="color:${sc}">${sunDot(12, sc)}${sunHoursText(c, d.sunshine_h, cw < 64)}</span>` : '<span class="ks"></span>';
+    const uvs = hasUv ? `<span class="kuvl">${uvChip(c, d.uv_max)}</span>` : '';
     const wc = num(d.wind_max) ? stripTone(P, 'wind', d.wind_max) : null;
     const wind = `<span class="vt2"${wc ? ` style="color:${wc}"` : ''}>${num(d.wind_max) ? `${num(info[i].deg) ? arrow(9, info[i].deg, wc || P.t3) : ''}${c.fmt(d.wind_max)}<small>${c.t('kmh')}</small>` : ''}</span>`;
     const gc = num(info[i].gust) ? stripTone(P, 'gust', info[i].gust) : null;
     const gust = hasG ? `<small class="kg"${gc ? ` style="color:${gc};font-weight:700"` : ''}>${num(info[i].gust) ? `${c.t('gusts_abbr')} ${c.fmt(info[i].gust)}` : ''}</small>` : '';
-    return `<div class="kc">${name}${icon(P, wmoKind(d.code), 38)}${temps}${rain}${sun}${wind}${gust}</div>`;
+    return `<div class="kc kce">${icon(P, wmoKind(d.code), 38)}${temps}${rain}${sun}${uvs}${wind}${gust}</div>`;
   }).join('') + '</div>';
-  return `<div class="bloc">${s}</div></div></div>`;
+  return `<div class="bloc aere">${s}</div></div></div>`;
 }
 
 // ------------------------------------------------------------------------------------------------------------- sky style
@@ -3641,20 +3663,6 @@ function rainSlices(c) {
 }
 // Whether a quarter hour of AROME-PI rains: its kind, or an amount of 0.05 mm at least (as the rain tile says it, `nextShower`).
 const rainsAt = (s) => (typeof s.precipitation === 'string' && s.precipitation !== 'none') || (num(s.rain_mm) && s.rain_mm >= 0.05);
-// The same rain at the finest step the answer gives, for the columns of the hours: the nowcast (5 minutes) by quarter hour, then
-// AROME-PI's quarter hours, then the hours. A step: {start, from, to, r}, r in mm per hour (0 dry; wet without an amount, an
-// API from before the amounts, at the bottom of the scale), `start` where its column starts (a quarter hour under way: its start).
-function rainSteps(c) {
-  const out = [];
-  for (const s of rainSlots(c)) {
-    const r = num(s.r) ? s.r : s.wet ? 0.1 : 0;
-    if (s.to - s.from >= 900) { out.push({ start: s.from, from: s.from, to: s.to, r }); continue; }
-    const q = s.from - (s.from % 900), last = out[out.length - 1];
-    if (last && last.acc !== undefined && last.start === q) { last.acc += r * (s.to - s.from); last.to = s.to; last.r = last.acc / (last.to - last.from); }
-    else out.push({ start: q, from: s.from, to: s.to, acc: r * (s.to - s.from), r });
-  }
-  return out;
-}
 const intensity = (r) => (r >= 3 ? 'int_heavy' : r >= 1 ? 'int_moderate' : 'int_light');
 const dayAndHour = (c, ts) => { const d = dayWord(c, ts, false); return { d: d ? `${d} ` : '', t: c.hm(ts) }; };
 // After a dry hour: when the next rain comes, or until when it stays dry.
@@ -6799,7 +6807,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .sk-t,.sk-i .lb,.sk-i .hr,.sk-i .vt span,.sk-i .vt small,.sk-i .dh b,.sk-i .ds,.sk-i .db b,.sk-i .vt2{text-shadow:0 0 3px #13203A,0 0 2px #13203A,0 0 1px #13203A}
 .lb2.sk-t{font-size:11px;font-weight:700}
 @keyframes vcfall{0%{transform:translateY(0);opacity:0}8%{opacity:1}88%{opacity:1}100%{transform:translateY(var(--d));opacity:0}}@keyframes vcflash{0%,84%,100%{opacity:0}86%{opacity:.8}89%{opacity:.25}92%{opacity:.7}}@media (prefers-reduced-motion:reduce){[style*="animation:vc"]{animation:none!important;opacity:1}circle[style*="vcflash"]{opacity:0!important}}
-.wp,.wl{display:flex;align-items:center;justify-content:center;gap:2px;white-space:nowrap;font-weight:700;color:var(--vc-t2)}.wp{height:24px;font-size:13px}.wl{height:16px;font-size:12px}.wp small,.wl small{font-size:10px;color:var(--vc-t3)}.wp .wg,.wl .wg{font-weight:700}.gch{display:inline-block;margin-left:3px;padding:0 3px;border-radius:5px;background:rgba(0,0,0,.32);line-height:14px}
+.wp,.wl{display:flex;align-items:center;justify-content:center;gap:2px;white-space:nowrap;font-weight:700;color:var(--vc-t2)}.wp{height:24px;font-size:13px}.wl{height:16px;font-size:12px}.wp small,.wl small{font-size:10px;color:var(--vc-t3)}.wp .wg,.wl .wg{font-weight:700}.pv-b{position:absolute;left:0}.ph{display:block;font-size:13px;font-weight:700;line-height:19px;white-space:nowrap}.ph.phd{font-size:15px;line-height:23px}.kce{padding:4px 2px}.kc .kuvl{display:flex;min-height:14px;align-items:center}.kuv{font-size:10px;font-weight:700;border:1px solid;border-radius:6px;padding:0 4px;line-height:13px}.klg .sw{display:inline-block;width:22px;height:7px;border-radius:3px;margin:0 3px 0 8px}.gch{display:inline-block;margin-left:3px;padding:0 3px;border-radius:5px;background:rgba(0,0,0,.32);line-height:14px}
 .wf{display:flex;align-items:center;justify-content:center;gap:2px;height:22px;font-size:13px;font-weight:700;color:#fff;white-space:nowrap;text-shadow:0 0 2px #13203A}.wf small{font-size:10px;opacity:.85}.wf .wg{font-weight:700;opacity:.9}
 .kl{left:0;right:0;justify-items:stretch}.kc{display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;height:100%;min-width:0;padding:5px 2px;box-sizing:border-box;line-height:1.15;white-space:nowrap}
 .kc .kh{font-size:13px}.kc .kt{font-size:17px;font-weight:700}.kc .kp{display:flex;align-items:center;gap:2px;min-height:14px;font-size:12px;font-weight:700}
