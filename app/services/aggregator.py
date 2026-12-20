@@ -1304,13 +1304,15 @@ class AggregatorService:
     def attach(self, collector: Optional[Any]) -> None:
         """List a collector built outside the aggregator with the others, so that ``GET /v1/health``, ``GET /v1/providers``, the
         metrics and the hourly history of the sources (ADR 0069) count it too. ``None`` (a source this instance does not run) is
-        ignored; a collector of a provider already attached takes its place (one entry a provider)."""
+        ignored; a collector of a provider already attached takes its place (one entry a provider). A collector whose quota is
+        shared with others spends from their budget, as if it had been built with them."""
         if collector is None:
             return
         provider_id = getattr(collector, "provider_id", None)
         self._attached = [c for c in self._attached if c is not collector and getattr(c, "provider_id", None) != provider_id]
         self._attached.append(collector)
         self._attached_off = [off for off in self._attached_off if off["provider_id"] != provider_id]
+        share_budgets(self.get_all_collectors())  # the collectors built first keep theirs: the one attached joins it
 
     def attach_off(self, off: dict[str, str]) -> None:
         """List in ``disabled_sources`` a source built outside the aggregator that is off on this instance (``provider_id``, ``name``,

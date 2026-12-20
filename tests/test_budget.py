@@ -328,6 +328,22 @@ def test_the_collectors_of_one_quota_share_one_budget(tmp_path: Path) -> None:
     assert service.marine.budget is shared
 
 
+def test_a_collector_attached_later_spends_from_the_budget_of_its_quota(tmp_path: Path) -> None:
+    # Review of #359, point 3: share_budgets ran only when the aggregator was built, so a collector attached later (built outside
+    # it, like the fresh snow or the pilot's reader) kept a budget of its own even when its quota is shared, and the quota could be
+    # spent twice. None of the collectors attached today has a shared quota; a reader of the public Open-Meteo API would.
+    service = make_service(tmp_path / "attach.db")
+    late = OpenMeteoAirQualityCollector()
+    late.provider_id = "open_meteo_aqi_late"  # its own entry, with the quota of Open-Meteo
+    assert late.budget.quota is not None and late.budget.quota.group == "open-meteo"
+    assert late.budget is not service.open_meteo.budget
+
+    service.attach(late)
+
+    assert late.budget is service.open_meteo.budget
+    assert service.air_quality.budget is service.open_meteo.budget  # the collectors built first keep theirs
+
+
 @pytest.mark.asyncio
 async def test_open_meteo_collectors_spend_from_the_same_budget(sim_clock: SimClock) -> None:
     forecast, air = forecast_provider(), Provider(AQI_PAYLOAD)
