@@ -212,25 +212,35 @@ def _level(raw: Any) -> Optional[int]:
     return int(raw) if isinstance(raw, str) and raw.strip() in {"1", "2", "3", "4", "5"} else None
 
 
-def _rating(level: int, elevation: Optional[AvalancheElevation]) -> AvalancheDangerRating:
-    return AvalancheDangerRating(
-        main_value=EAWS_DANGER_LABELS[level], level=level, valid_time_period="all_day", elevation=elevation
-    )
+def _rating(level: int, elevation: Optional[AvalancheElevation], period: str = "all_day") -> AvalancheDangerRating:
+    return AvalancheDangerRating(main_value=EAWS_DANGER_LABELS[level], level=level, valid_time_period=period, elevation=elevation)
+
+
+def _band(level: Optional[int], rising: Optional[int], elevation: Optional[AvalancheElevation]) -> list[AvalancheDangerRating]:
+    """One band of the massif: its level, or, when the bulletin says it changes during its day (``EVOLURISQUE1``/``2``: "indice de
+    risque limité évoluant en marqué"), its level first and the one it turns to, as the CAAML sources write a change in the day
+    (``earlier``, then ``later``). Météo-France gives no hour for the change, so none is said; dropping the second level would say
+    "limité" where the bulletin says "marqué" (it is ``RISQUEMAXI``)."""
+    if level is None:
+        return []
+    if rising is None or rising == level:
+        return [_rating(level, elevation)]
+    return [_rating(level, elevation, "earlier"), _rating(rising, elevation, "later")]
 
 
 def _ratings(risque: ET.Element) -> list[AvalancheDangerRating]:
     low, high = _level(risque.get("RISQUE1")), _level(risque.get("RISQUE2"))
+    low_rising, high_rising = _level(risque.get("EVOLURISQUE1")), _level(risque.get("EVOLURISQUE2"))
     altitude_raw = (risque.get("ALTITUDE") or "").strip()
     altitude = int(altitude_raw) if altitude_raw.isdigit() else None
-    ratings: list[AvalancheDangerRating] = []
     if altitude is not None:
-        if low is not None:
-            ratings.append(_rating(low, AvalancheElevation(upper_bound=altitude)))
-        if high is not None:
-            ratings.append(_rating(high, AvalancheElevation(lower_bound=altitude)))
-        return ratings
-    # No elevation band: the single level of the massif (RISQUE1, or RISQUEMAXI when RISQUE1 is empty).
-    single = low if low is not None else _level(risque.get("RISQUEMAXI"))
+        return _band(low, low_rising, AvalancheElevation(upper_bound=altitude)) + _band(
+            high, high_rising, AvalancheElevation(lower_bound=altitude)
+        )
+    # No elevation band: the single level of the massif (RISQUE1 and how it changes, or RISQUEMAXI when RISQUE1 is empty).
+    if low is not None:
+        return _band(low, low_rising, None)
+    single = _level(risque.get("RISQUEMAXI"))
     return [_rating(single, None)] if single is not None else []
 
 

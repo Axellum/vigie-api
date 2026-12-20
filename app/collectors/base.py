@@ -69,6 +69,9 @@ def optional_float(value: Any) -> Optional[float]:
 
 
 TITLE_MAX = 96  # the longest title a hazard keeps; the embedded frame cuts its own, shorter (docs/embedded-frame.md)
+# Keys whose last read a collector remembers as stale or not (``served_stale``): the hazards read one key each; a collector with one
+# key per place forgets the oldest.
+SERVED_KEYS_MAX = 256
 
 
 def short_title(text: str, limit: int = TITLE_MAX) -> str:
@@ -256,6 +259,10 @@ class BaseCollector(ABC, Generic[T]):
     # What the collector holds outside its cache and must keep with its answer for a restart: the type of ``_kept_state()``, given
     # back by ``_restore_kept_state`` with a copy read back. ``None``: the answer is all there is.
     kept_state_type: ClassVar[Any] = None
+    # ``False``: a collector counted in the metrics only (``/internal/metrics``, which the public server refuses, and the alerts),
+    # never in the public lists: ``GET /v1/providers``, ``GET /v1/health`` and the hourly history. The reader of the pre-alert
+    # pilot, which is for testers who are told what it is, not for the public (ADR 0011, amendment 5).
+    listed: ClassVar[bool] = True
 
     def __init__(
         self,
@@ -312,6 +319,8 @@ class BaseCollector(ABC, Generic[T]):
         self._kept_read: dict[str, KeptCopy] = {}
         self._kept_absent: set[str] = set()  # keys with no copy that can be served (none, unreadable): not read again
         self._kept_written: dict[str, tuple[bytes, int]] = {}  # per key: the digest of the copy written, and its ``read_utc``
+        # Per key, whether the last value handed out was stale (``served_stale``); the oldest keys are forgotten past the bound.
+        self._served_stale: OrderedDict[str, bool] = OrderedDict()
 
         # Secrets that must never appear in a message, a log line or ``last_error`` (a provider that wants its key in
         # the URL puts it here: the exceptions of ``httpx`` carry the URL). See ``redact``.
@@ -622,21 +631,37 @@ class BaseCollector(ABC, Generic[T]):
         return (await self.fetch_ex(cache_key, force_refresh, **kwargs)).value
 
     async def fetch_ex(self, cache_key: str = "global", force_refresh: bool = False, **kwargs: Any) -> Fetched[T]:
-        """``_fetch_ex``, noting what it served in the ``freshness.watching()`` block it runs in, if any (see ``app/freshness.py``)."""
+        """``_fetch_ex``, noting what it served in the ``freshness.watching()`` block it runs in, if any (see ``app/freshness.py``),
+        and whether it was stale (``served_stale``)."""
         witness = freshness.current()
         if witness is None:
-            return await self._fetch_ex(cache_key, force_refresh, **kwargs)
+            fetched = await self._fetch_ex(cache_key, force_refresh, **kwargs)
+            self._note_served(cache_key, fetched.stale)
+            return fetched
         try:
             fetched = await self._fetch_ex(cache_key, force_refresh, **kwargs)
         except BaseException:
             self._note_unrepeatable(witness, cache_key)
             raise
+        self._note_served(cache_key, fetched.stale)
         entry = self._cache.get(cache_key)
         if fetched.stale or entry is None or entry.value is not fetched.value:
             self._note_unrepeatable(witness, cache_key)
         else:
             witness.note(self, cache_key, entry, entry.fresh_until)
         return fetched
+
+    def served_stale(self, cache_key: str = "global") -> bool:
+        """Whether the value ``fetch`` (or ``fetch_ex``) last handed out for ``cache_key`` was stale: served after a failure, while the
+        circuit is open, because the call budget is used up, or the copy kept before a restart (``Fetched.stale``). For a caller that
+        reads with ``fetch``, which hands out the value alone."""
+        return self._served_stale.get(cache_key, False)
+
+    def _note_served(self, cache_key: str, stale: bool) -> None:
+        self._served_stale[cache_key] = stale
+        self._served_stale.move_to_end(cache_key)
+        while len(self._served_stale) > SERVED_KEYS_MAX:
+            self._served_stale.popitem(last=False)
 
     def _note_unrepeatable(self, witness: freshness.Witness, cache_key: str) -> None:
         """A read that failed or served a stale copy repeats only while the circuit stays open (no request is sent then); else it is tried again."""

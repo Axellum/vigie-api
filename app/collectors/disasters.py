@@ -300,6 +300,8 @@ class NOAANWSCollector(BaseCollector[list[HazardAlert]]):
 
     # The vigilances are read with the hazards and held apart (``last_vigilances``): they are kept with them for a restart.
     kept_state_type: ClassVar[Any] = list[Vigilance]
+    # Each alert carries the end of its notice (``HazardAlert.ends_utc``): the aggregator leaves it out past it, fresh or stale.
+    hazards_have_an_end: ClassVar[bool] = True
 
     def _kept_state(self) -> list[Vigilance]:
         return self.last_vigilances
@@ -495,7 +497,9 @@ class NOAANWSCollector(BaseCollector[list[HazardAlert]]):
                 # A tsunami warning of the NWS carries the VTEC code of the message of the warning centre it relays: the key of the same event.
                 vtec = (props.get("parameters") or {}).get("VTEC") if isinstance(props.get("parameters"), dict) else None
                 key = next((k for k in (vtec_event_key(v) for v in (vtec if isinstance(vtec, list) else [])) if k), None)
-                alerts.append(hazard.with_event_key(key if category == HazardCategory.TSUNAMI else None))
+                # The alert ends with its notice, at the later of ``expires`` and ``ends`` (the rule of the vigilances, ``is_active``).
+                ends = max((t for t in (_parse_iso_utc(props.get("expires")), _parse_iso_utc(props.get("ends"))) if t is not None), default=None)
+                alerts.append(hazard.with_event_key(key if category == HazardCategory.TSUNAMI else None).with_ends_utc(ends))
             except (ValueError, TypeError, KeyError):
                 continue
 

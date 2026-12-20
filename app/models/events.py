@@ -10,9 +10,9 @@ from __future__ import annotations
 
 from typing import Literal, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, SerializerFunctionWrapHandler, model_serializer
 
-from app.models.schemas import HazardAlert, HazardCategory, SeverityLevel
+from app.models.schemas import HazardAlert, HazardCategory, SeverityLevel, StaleSource, _without_keys_when
 from app.models.vigilance import Vigilance, VigilanceCoverage, VigilancePhenomenon
 
 FamilyId = Literal[
@@ -133,3 +133,13 @@ class EventsResponse(BaseModel):
     attribution: Optional[str] = Field(default=None, description="The credits of every source of the events of this answer")
     disclaimer: Optional[str] = Field(default=None, description="Notice the sources ask to publish with their warnings")
     note: Optional[str] = None
+    hazard_sources_stale: Optional[list[StaleSource]] = Field(
+        default=None,
+        description="Hazard sources that did not answer whose last answer is served, with its age, not counted in "
+        "`hazard_sources_answered` (as `global_status` of `GET /v1/snapshot`); absent when there is none",
+    )
+
+    @model_serializer(mode="wrap")
+    def _fresh_reads_as_before(self, handler: SerializerFunctionWrapHandler):  # no return type: the JSON schema stays the model's
+        """``hazard_sources_stale`` is there only when a source is served stale: any other answer reads as it always did."""
+        return _without_keys_when(handler(self), self.hazard_sources_stale is None, "hazard_sources_stale")

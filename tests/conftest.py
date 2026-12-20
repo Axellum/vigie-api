@@ -116,6 +116,41 @@ def _answers_kept_whole(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     assert not problems, "an answer cannot be kept for a restart: " + "; ".join(problems[:3])
 
 
+# The code that reads a source whose answers are kept with ``fetch()`` and asks right after whether the value was stale
+# (``served_stale``, through ``aggregator._served_stale``): the hazards, which list a stale source with its age.
+READERS_THAT_ASK_IF_STALE = frozenset({"collect_hazards_reading"})
+
+
+@pytest.fixture(autouse=True)
+def _kept_answers_read_with_their_stale_flag(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """A source whose answers are kept for a restart (``KEPT_MAX_AGE_S``, ADR 0099) is read by the code with ``fetch_ex()``, whose
+    ``stale`` the answer carries, never with ``fetch()``, which hands out the value alone: a copy read back after a restart would be
+    shown as a fresh answer (the pollen index and the sargassum bulletin were, R12). The readers of ``READERS_THAT_ASK_IF_STALE``
+    ask the read afterwards. Any other ``fetch()`` of such a source by ``app/`` fails the test that runs it, stale or not."""
+    import sys
+
+    from app.collectors.base import BaseCollector
+    from app.collectors.kept import KEPT_MAX_AGE_S
+
+    problems: list[str] = []
+    fetch = BaseCollector.fetch
+    app_dir = str(Path(__file__).resolve().parent.parent / "app")
+
+    def checked(self: Any, *args: Any, **kwargs: Any) -> Any:
+        if self.provider_id in KEPT_MAX_AGE_S:
+            frame = sys._getframe(1)
+            while frame is not None and frame.f_code.co_name.startswith("<"):  # a generator expression or a lambda: its function
+                frame = frame.f_back
+            if frame is not None and frame.f_code.co_filename.startswith(app_dir):
+                if frame.f_code.co_name not in READERS_THAT_ASK_IF_STALE:
+                    problems.append(f"{self.provider_id} read with fetch() by {frame.f_code.co_name} ({Path(frame.f_code.co_filename).name})")
+        return fetch(self, *args, **kwargs)
+
+    monkeypatch.setattr(BaseCollector, "fetch", checked)
+    yield
+    assert not problems, "a source whose answers are kept loses its stale flag: " + "; ".join(sorted(set(problems))[:3])
+
+
 @pytest.fixture(autouse=True)
 def _attached_collectors_restored(monkeypatch: pytest.MonkeyPatch) -> None:
     """A test whose application starts (``with TestClient(app)``) attaches the fresh snow of the ski areas it installed to the

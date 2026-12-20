@@ -139,6 +139,8 @@ def compute_rows(run: datetime, by_lead: dict[int, list[Any]]) -> tuple[LevelRow
 class EcmwfOpenDataCollector(BaseCollector[ShadowRun]):
     """The newest complete ECMWF run of 00 or 12 UTC, cut to Turkey, turned into province levels and stored."""
 
+    listed = False  # counted in the metrics, never in the public lists of the sources (ADR 0011, amendment 5)
+
     def __init__(self, store: "ShadowStore", http_client: Optional[httpx.AsyncClient] = None) -> None:
         super().__init__(
             provider_id="ecmwf_opendata",

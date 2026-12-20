@@ -22,6 +22,7 @@ from app.collectors.disasters import GDACSCollector, NOAANWSCollector
 from app.collectors.dwd import DWDCollector
 from app.collectors.eccc import ECCCCollector
 from app.collectors.geosphere import GeoSphereCollector
+from app.collectors.grid import coord_str
 from app.collectors.jtwc import JTWCCollector
 from app.collectors.kept import (
     KEPT_MAX_AGE_S,
@@ -30,11 +31,14 @@ from app.collectors.kept import (
     KeptAnswers,
     KeptCodec,
     attach_kept_answers,
+    names_a_position,
 )
 from app.collectors.knmi import KNMICollector
+from app.collectors.meteoalarm import COUNTRY_FEEDS as METEOALARM_FEEDS
 from app.collectors.meteoalarm import MeteoAlarmCollector
 from app.collectors.meteofrance import MeteoFranceVigilanceCollector
 from app.collectors.meteofrance_bra import MeteoFranceBRACollector
+from app.collectors.meteofrance_overseas_vigilance import TERRITORIES as OVERSEAS_TERRITORIES
 from app.collectors.meteofrance_overseas_vigilance import MeteoFranceOverseasVigilanceCollector
 from app.collectors.metservice import MetServiceCollector
 from app.collectors.nhc import NHCCollector
@@ -325,9 +329,60 @@ class Feed(BaseCollector[list[int]]):
 @pytest.mark.asyncio
 async def test_a_key_that_names_a_position_is_never_written(sim_clock: SimClock, tmp_path: Path) -> None:
     feed = Feed(tmp_path / "vigie.db")
-    for key in ("48.85,2.35", "stations:-21.11, 55.53", "global"):
+    for key in ("48.85,2.35", "stations:-21.11, 55.53", "48,2", "aqi:-5,43.25", "point:48.0,2.0", "pt:0,0", "q?lat=48&lon=2", "global"):
         await feed.fetch_ex(cache_key=key)
     assert set(feed.store.sizes()) == {("gdacs_global", "global")}
+
+
+def _france_nodes(step: float = 0.05) -> list[tuple[float, float]]:
+    """The nodes of a grid of ``step`` degrees over metropolitan France and Corsica, as the API snaps a point to them."""
+    lats = [round(41.30 + step * i, 4) for i in range(round((51.15 - 41.30) / step) + 1)]
+    lons = [round(-5.20 + step * j, 4) for j in range(round((9.65 + 5.20) / step) + 1)]
+    return [(lat, lon) for lat in lats for lon in lons]
+
+
+def test_every_node_of_a_grid_written_by_coord_str_names_a_position_whole_degrees_too() -> None:
+    nodes = _france_nodes()
+    whole = [(lat, lon) for lat, lon in nodes if float(coord_str(lat)).is_integer() or float(coord_str(lon)).is_integer()]
+    assert len(nodes) == 59004 and len(whole) == 5800  # one node in ten has a whole degree: ``coord_str(48.0)`` is ``48``
+    missed = [(lat, lon) for lat, lon in nodes if not names_a_position(f"{coord_str(lat)},{coord_str(lon)}")]
+    assert missed == []
+
+
+@pytest.mark.parametrize("lat, lon", [(48.0, 2.0), (48.0, 2.35), (-21.0, 55.5), (0.0, 0.0), (-0.0, -5.0), (43.2964, 5.3698), (1e-05, -2.0)])
+def test_every_way_the_code_writes_a_position_in_a_key_names_one(lat: float, lon: float) -> None:
+    ways = {
+        "coord_str": (coord_str(lat), coord_str(lon)),
+        "2 decimals": (f"{lat:.2f}", f"{lon:.2f}"),
+        "4 decimals": (f"{lat:.4f}", f"{lon:.4f}"),
+        "repr": (f"{lat}", f"{lon}"),
+        "whole": (str(int(lat)), str(int(lon))),
+    }
+    for way, (a, b) in ways.items():
+        # the shapes of the keys the collectors build (``grep -rn 'coord_str(' app/``), and a position named in a query
+        keys = [
+            f"{a},{b}",
+            f"{a}, {b}",
+            f"aqi:{a},{b}",
+            f"climate:{a},{b}:12-20:06:2025",
+            f"metno:{a},{b}@1200m:3600",
+            f"om-hourly-arome:{a},{b}@850m",
+            f"stations:{a},{b}",
+            f"point:{a},{b}",
+            f"lat={a}&lon={b}",
+            f"latitude={a}",
+            f"lng={b}",
+        ]
+        assert [key for key in keys if not names_a_position(key)] == [], way
+
+
+def test_no_key_of_a_source_whose_answers_are_kept_is_taken_for_a_position() -> None:
+    """The keys the kept sources read under (``fetch``/``fetch_ex`` of each): all of them are written."""
+    keys = ["global", "status", "flow", "feed", "warnings", "alerts", "france", "martinique"]
+    keys += [f"massif:{code}" for code in range(1, 100)]
+    keys += [f"atom:{country}" for country in METEOALARM_FEEDS]
+    keys += sorted({territory.feed for territory in OVERSEAS_TERRITORIES})
+    assert [key for key in keys if names_a_position(key)] == []
 
 
 @pytest.mark.asyncio
@@ -400,3 +455,23 @@ async def test_a_row_that_cannot_be_read_whole_is_left_aside(damage: str, sim_cl
     restarted.up = False
     with pytest.raises(CollectorUnavailableError):
         await restarted.fetch_ex()
+
+
+@pytest.mark.asyncio
+async def test_a_copy_gives_way_to_meteoalarm_served_stale_when_its_answer_is_more_recent(
+    germany_read: tuple[Path, Any], upstream: Upstream, sim_clock: SimClock
+) -> None:
+    """R12: MeteoAlarm answered after the restart, then failed once: its own answer, 6 minutes old, is more recent than the copy of
+    the DWD kept before the restart, 5 hours old. The newest answer is served, not the copy."""
+    db, _ = germany_read
+    sim_clock.advance(5 * HOUR)
+    service = started(upstream, db)
+    del upstream.feeds["germany"]  # MeteoAlarm answers
+    first = await service.for_country("DE")
+    assert statuses(first) == [("dwd", "unavailable"), ("meteoalarm", "ok")]
+
+    upstream.feeds["germany"] = 503  # and fails once its answer (3 minutes) has expired: it serves that answer stale
+    sim_clock.advance(360)
+    after = await service.for_country("DE")
+    assert [(c.source, c.status, c.fetched_age_s) for c in after.coverage] == [("dwd", "unavailable", None), ("meteoalarm", "stale", 360)]
+    assert [v.id for v in after.vigilances] == [v.id for v in first.vigilances]

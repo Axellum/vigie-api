@@ -25,7 +25,7 @@ import math
 import threading
 import time
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Awaitable, Literal, Optional, TypeVar
@@ -337,7 +337,10 @@ FLOOD_POINT_WAIT_S = 0.6
 #   longer in alert: a day-old list still says what is in alert, and the coverage says it is old;
 # - earthquakes, GDACS, the NWS alerts, the cyclones and the tsunami messages: 6 h. A cyclone advisory comes every 6 h and the other
 #   feeds change by the minute: past two advisories, an old list says nothing useful any more;
-# - the Kp of NOAA SWPC: 3 h, one Kp interval. Past it a newer interval has closed: the value served would be the one before.
+# - the Kp of NOAA SWPC: 3 h, one Kp interval. Past it a newer interval has closed: the value served would be the one before. The
+#   age of the Kp is counted from the start of its interval (``time_tag``), not from the read of the file (``_kp_age_within``).
+# Within its ceiling, an alert whose notice has ended (an NWS alert past its ``expires`` and ``ends``, a tsunami event past the end of
+# its latest message) is left out all the same (``_in_force``).
 HAZARD_STALE_MAX_AGE_S: dict[str, int] = {"usgs_volcano_gvp": 24 * 3600}
 HAZARD_STALE_MAX_AGE_DEFAULT_S = 6 * 3600
 SPACE_WEATHER_STALE_MAX_AGE_S = 3 * 3600
@@ -379,9 +382,50 @@ class _HazardMemo:
         )
 
 
+def _stale_records(collectors: Sequence[Any], values: Sequence[Any], stale: Sequence[StaleSource]) -> dict[str, StaleSource]:
+    """The ids of the hazards listed by a source served stale and by no source that answered, with that source and the age of its
+    answer (the youngest when several stale sources list the same id). Empty when no source is stale."""
+    if not stale:
+        return {}
+    stale_of = {s.provider: s for s in stale}
+    fresh_ids: set[str] = set()
+    found: dict[str, StaleSource] = {}
+    for collector, value in zip(collectors, values, strict=True):
+        if not isinstance(value, list):
+            continue
+        source = stale_of.get(collector.provider_id)
+        if source is None:
+            fresh_ids.update(h.id for h in value)
+            continue
+        for h in value:
+            held = found.get(h.id)
+            if held is None or source.fetched_age_s < held.fetched_age_s:
+                found[h.id] = source
+    return {hazard_id: source for hazard_id, source in found.items() if hazard_id not in fresh_ids}
+
+
+def _stale_of(hazards: Sequence[HazardAlert], stale_by_id: Mapping[str, StaleSource]) -> dict[str, StaleSource]:
+    """The fused hazards whose record comes from a source served stale (a fused hazard keeps the id of the record it shows)."""
+    return {h.id: stale_by_id[h.id] for h in hazards if h.id in stale_by_id} if stale_by_id else {}
+
+
+def _seen_now(hazards: Sequence[HazardAlert], stale_by_id: Mapping[str, StaleSource]) -> Sequence[HazardAlert]:
+    """The hazards a source that answered lists now: those to write to the history as seen now."""
+    return [h for h in hazards if h.id not in stale_by_id] if stale_by_id else hazards
+
+
+def _stale_properties(source: Optional[StaleSource]) -> dict[str, Any]:
+    """``stale`` and ``fetched_age_s`` of a hazard whose record comes from a source served stale; nothing for any other."""
+    return {} if source is None else {"stale": True, "fetched_age_s": source.fetched_age_s}
+
+
 def _served_stale(collector: Any) -> bool:
-    """Whether the value ``collector.fetch()`` just handed back is its last answer served after a failure (the same test as the
-    readings of ``_note_source_reads``): the last request failed, or the circuit keeps the provider from being asked."""
+    """Whether the value ``collector.fetch()`` just handed back is its last answer, served stale (the same test as the readings of
+    ``_note_source_reads``): the read said so (``served_stale``: after a failure, with the call budget used up, or the copy kept
+    before a restart), or the last request failed, or the circuit keeps the provider from being asked."""
+    served = getattr(collector, "served_stale", None)
+    if callable(served) and served() is True:
+        return True
     return collector.consecutive_failures > 0 or collector.circuit_state != CircuitState.CLOSED
 
 
@@ -394,6 +438,9 @@ class HazardReading:
     sources_ok: int
     sources_total: int
     stale: tuple[StaleSource, ...] = ()
+    # The hazards whose record (id, title, position, time) comes from a source served stale and from no source that answered: their id,
+    # the source and the age of its answer (the youngest, when several stale sources list it). Empty while every source answers.
+    stale_hazards: Mapping[str, StaleSource] = field(default_factory=dict)
 
 EVENTS_NOTE = (
     "The events are Vigie's own grouping (ADR 0012): `title`, `level`, `areas_count`, the period and `bbox` are worked out (listed in "
@@ -1001,6 +1048,8 @@ class AggregatorService:
         ]
         # The fused hazards of the last reading and what they were made from (see ``collect_hazards_with_status``).
         self._hazard_memo: Optional[_HazardMemo] = None
+        # Per hazard source whose alerts end with their notice: the answer, the alerts of it that ended, and the list without them.
+        self._in_force_memo: dict[str, tuple[list[HazardAlert], tuple[int, ...], list[HazardAlert]]] = {}
         # The watched points and the runs of readings are read from the database once per storage (see the properties below).
         self._watched: list[WatchedPoint] = []
         self._watched_storage: Optional[SQLiteWALStorage] = None
@@ -1014,7 +1063,7 @@ class AggregatorService:
         # Every official warning a source lists is archived (``GET /v1/vigilances/archive``), in the database of the moment.
         self.vigilance_archive = VigilanceArchive(lambda: self.storage)
         # What each source did, hour by hour, written every 5 minutes (``GET /v1/providers/month``, ADR 0069).
-        self.provider_history = ProviderHistory(lambda: self.storage, self.get_all_collectors)
+        self.provider_history = ProviderHistory(lambda: self.storage, self.get_listed_collectors)
         # The surf forecasts the API reads are kept, with their issue time, to measure their error (no request of its own).
         self.surf_archive = SurfForecastArchive(lambda: self.storage)
         self.events_answers = EventsAnswers()  # GET /v1/events, serialized, kept while nothing it was made from changed
@@ -1132,7 +1181,7 @@ class AggregatorService:
     def _note_source_reads(self, collectors: list[Any], results: list[Any]) -> None:
         """Note which hazard sources answered this time. An answer counts only if it is not a stale one served after a failure."""
         answered = {
-            c.provider_id: isinstance(res, list) and c.consecutive_failures == 0 and c.circuit_state == CircuitState.CLOSED
+            c.provider_id: isinstance(res, list) and not _served_stale(c)
             for c, res in zip(collectors, results, strict=True)
         }
         reads = self.source_reads()
@@ -1148,7 +1197,7 @@ class AggregatorService:
     async def _note_source_reads_async(self, collectors: list[Any], results: list[Any]) -> None:
         """Async variant of ``_note_source_reads`` that offloads SQLite reads and writes off the event loop."""
         answered = {
-            c.provider_id: isinstance(res, list) and c.consecutive_failures == 0 and c.circuit_state == CircuitState.CLOSED
+            c.provider_id: isinstance(res, list) and not _served_stale(c)
             for c, res in zip(collectors, results, strict=True)
         }
         if self._reads is not None and self._reads_storage is self.storage:
@@ -1304,13 +1353,15 @@ class AggregatorService:
     def attach(self, collector: Optional[Any]) -> None:
         """List a collector built outside the aggregator with the others, so that ``GET /v1/health``, ``GET /v1/providers``, the
         metrics and the hourly history of the sources (ADR 0069) count it too. ``None`` (a source this instance does not run) is
-        ignored; a collector of a provider already attached takes its place (one entry a provider)."""
+        ignored; a collector of a provider already attached takes its place (one entry a provider). A collector whose quota is
+        shared with others spends from their budget, as if it had been built with them."""
         if collector is None:
             return
         provider_id = getattr(collector, "provider_id", None)
         self._attached = [c for c in self._attached if c is not collector and getattr(c, "provider_id", None) != provider_id]
         self._attached.append(collector)
         self._attached_off = [off for off in self._attached_off if off["provider_id"] != provider_id]
+        share_budgets(self.get_all_collectors())  # the collectors built first keep theirs: the one attached joins it
 
     def attach_off(self, off: dict[str, str]) -> None:
         """List in ``disabled_sources`` a source built outside the aggregator that is off on this instance (``provider_id``, ``name``,
@@ -1597,9 +1648,14 @@ class AggregatorService:
         off.extend(dict(entry) for entry in self._attached_off)  # the fresh snow of the ski areas, built outside (``attach_off``)
         return off
 
+    def get_listed_collectors(self) -> list[Any]:
+        """The collectors of the public lists of the sources (``GET /v1/providers``, ``GET /v1/health``, the hourly history): every
+        one but those counted in the metrics only (``BaseCollector.listed``, the reader of the pre-alert pilot)."""
+        return [collector for collector in self.get_all_collectors() if getattr(collector, "listed", True)]
+
     def get_providers_health(self) -> list[ProviderHealth]:
-        """Return the detailed health of each collector."""
-        return [collector.get_health() for collector in self.get_all_collectors()]
+        """Return the detailed health of each collector of the public lists (``get_listed_collectors``)."""
+        return [collector.get_health() for collector in self.get_listed_collectors()]
 
     def is_in_fine_forecast_france(self, lat: float, lon: float) -> bool:
         """Whether ``(lat, lon)`` lies in metropolitan France or Corsica, where the gateway serves AROME France HD (~1.5 km).
@@ -1933,7 +1989,10 @@ class AggregatorService:
         values: list[Any] = []
         stale: list[StaleSource] = []
         sources_ok = 0
+        read_at = clock.wall()
         for collector, res in zip(collectors, results, strict=True):
+            if isinstance(res, list) and getattr(collector, "hazards_have_an_end", False):
+                res = self._in_force(collector.provider_id, res, read_at)  # an alert whose notice ended is left out, fresh or stale
             if not isinstance(res, list):
                 values.append(res)
             elif not _served_stale(collector):
@@ -1945,6 +2004,7 @@ class AggregatorService:
             else:
                 values.append(None)  # too old to be served: the source gives nothing, as when it never answered
         raw_hazards: list[HazardAlert] = [h for value in values if isinstance(value, list) for h in value]
+        stale_by_id = _stale_records(collectors, values, stale)
         await self._note_source_reads_async(collectors, values)
 
         if self.simulation_active and self.simulated_hazards:
@@ -1970,10 +2030,11 @@ class AggregatorService:
         now = clock.wall()
         if memo is not None and memo.matches(inputs):
             if now - memo.recorded_at >= HAZARD_RECORD_REFRESH_S:
-                # The history keeps "last seen active" (``updated_utc``) for the lasting hazards: refresh it now and then.
+                # The history keeps "last seen active" (``updated_utc``) for the lasting hazards: refresh it now and then. A hazard
+                # served stale was not seen again: its time stays that of the last answer that listed it.
                 memo.recorded_at = now
-                await clock.run_blocking(self._record_hazards, memo.hazards)
-            return HazardReading(list(memo.hazards), sources_ok, len(results), tuple(stale))
+                await clock.run_blocking(self._record_hazards, _seen_now(memo.hazards, stale_by_id))
+            return HazardReading(list(memo.hazards), sources_ok, len(results), tuple(stale), _stale_of(memo.hazards, stale_by_id))
 
         def _fuse_annotate_and_record() -> list[HazardAlert]:
             fused = deduplicate_hazards(raw_hazards)
@@ -1982,18 +2043,46 @@ class AggregatorService:
                 enriched_items = self.places.annotate(enriched_items, fires=recent_fires)
             except Exception:
                 log.warning("near_places could not be worked out", exc_info=True)
-            self._record_hazards(enriched_items)
+            self._record_hazards(_seen_now(enriched_items, stale_by_id))
             return enriched_items
 
         enriched = await clock.run_blocking(_fuse_annotate_and_record)
         self._hazard_memo = _HazardMemo(inputs=inputs, hazards=tuple(enriched), recorded_at=now)
-        return HazardReading(enriched, sources_ok, len(results), tuple(stale))
+        return HazardReading(enriched, sources_ok, len(results), tuple(stale), _stale_of(enriched, stale_by_id))
+
+    def _in_force(self, provider_id: str, hazards: list[HazardAlert], now: float) -> list[HazardAlert]:
+        """``hazards`` without the alerts whose notice ended before ``now`` (``HazardAlert.ends_utc``).
+
+        The very same list when none ended (a fresh answer reads as it always did), and the same filtered list as last time while
+        the same alerts of the same answer are over: the fused hazards are made again only when one of their inputs is a new object
+        (``_HazardMemo``)."""
+        ended = tuple(i for i, h in enumerate(hazards) if h.ends_utc is not None and h.ends_utc < now)
+        if not ended:
+            return hazards
+        held = self._in_force_memo.get(provider_id)
+        if held is not None and held[0] is hazards and held[1] == ended:
+            return held[2]
+        gone = set(ended)
+        kept = [h for i, h in enumerate(hazards) if i not in gone]
+        self._in_force_memo[provider_id] = (hazards, ended, kept)
+        return kept
 
     @staticmethod
     def _stale_age_within(collector: Any, max_age_s: int) -> Optional[int]:
         """The age of the answer ``collector`` holds, when it is at most ``max_age_s``; ``None`` past it or when none is held."""
         age = collector.cached_age_s()
         return age if age is not None and age <= max_age_s else None
+
+    def _kp_age_within(self, status: SpaceWeatherStatus) -> Optional[int]:
+        """The age of a stale Kp, when it is at most ``SPACE_WEATHER_STALE_MAX_AGE_S``; ``None`` past it.
+
+        Counted from the start of its interval (``time_tag``), never less than the age of the read: a Kp read near the end of its
+        interval is not three hours younger than it is. With no readable time, the age of the read."""
+        read_age = self.swpc.cached_age_s()
+        if read_age is None:
+            return None
+        age = read_age if status.measured_utc is None else max(read_age, int(clock.wall() - status.measured_utc))
+        return age if age <= SPACE_WEATHER_STALE_MAX_AGE_S else None
 
     def _record_hazards(self, hazards: Any) -> None:
         """Write the hazards to the history; a failure of the storage never stops the hazards."""
@@ -2059,7 +2148,7 @@ class AggregatorService:
         if status is None:
             status = SpaceWeatherStatus()
         elif _served_stale(self.swpc):
-            age = self._stale_age_within(self.swpc, SPACE_WEATHER_STALE_MAX_AGE_S)
+            age = self._kp_age_within(status)
             status = SpaceWeatherStatus() if age is None else status.model_copy(update={"stale": True, "fetched_age_s": age})
         if self.simulation_active and self.active_scenario == SimulationScenario.MEGA_TSUNAMI_JAPAN:
             return SpaceWeatherStatus(
@@ -3348,8 +3437,13 @@ class AggregatorService:
         return serialize_embedded_frame(snapshot=snapshot, point=point_resp, activities=sea)
 
     async def build_geojson_feature_collection(self) -> GeoJSONFeatureCollection:
-        """Build an IETF RFC 7946 ``FeatureCollection`` for GIS tools (MapLibre, Leaflet, QGIS)."""
-        hazards = await self.collect_and_fuse_hazards()
+        """Build an IETF RFC 7946 ``FeatureCollection`` for GIS tools (MapLibre, Leaflet, QGIS).
+
+        A hazard whose record comes from a source served stale (``HazardReading.stale_hazards``) has ``stale`` and ``fetched_age_s`` in
+        its properties, and the metadata lists the stale sources (``hazard_sources_stale``); while every source answers neither is
+        there, and the answer reads as it always did."""
+        reading = await self.collect_hazards_reading()
+        hazards = reading.hazards
         with_forecast = self.hazards_with_forecast()
         features: list[GeoJSONFeature] = []
 
@@ -3389,6 +3483,7 @@ class AggregatorService:
                         "near_places": None if h.near_places is None else [p.model_dump() for p in h.near_places],
                         "derived": h.derived,
                         "attribution": h.attribution,
+                        **_stale_properties(reading.stale_hazards.get(h.id)),
                     },
                 )
             )
@@ -3403,6 +3498,7 @@ class AggregatorService:
                 "simulation_active": self.simulation_active,
                 "attribution": merge_credits(*(h.attribution for h in hazards)),
                 "disclaimer": fires_disclaimer_for(hazards),
+                **({"hazard_sources_stale": [source.model_dump() for source in reading.stale]} if reading.stale else {}),
             },
             features=features,
         )
@@ -3471,7 +3567,8 @@ class AggregatorService:
             ends = [max(t for t in (v.ends_utc, v.expires_utc) if t is not None) for v in warnings.vigilances if v.ends_utc is not None or v.expires_utc is not None]
             if ends:
                 witness.until_wall(min(ends))
-        hazards, answered, asked = await self.collect_hazards_with_status()
+        reading = await self.collect_hazards_reading()
+        hazards, answered, asked = reading.hazards, reading.sources_ok, reading.sources_total
         index = self.vigilances.countries
 
         def _build_events_response() -> EventsResponse:
@@ -3508,6 +3605,7 @@ class AggregatorService:
                 attribution=merge_credits(*(event.attribution for event in found)),
                 disclaimer=merge_disclaimers(warnings.disclaimer, fires_disclaimer_for(kept_hazards)),
                 note=EVENTS_NOTE,
+                hazard_sources_stale=list(reading.stale) or None,
             )
 
         return await clock.run_blocking(_build_events_response)
@@ -3578,25 +3676,37 @@ class AggregatorService:
         return ids
 
     async def build_hazard_forecast(self, hazard_id: str) -> Optional[HazardForecast]:
-        """The forecast of a hazard as GeoJSON; ``None`` when no hazard has this id, an empty forecast with a reason when it has none."""
-        hazards = await self.collect_and_fuse_hazards()
-        hazard = next((h for h in hazards if h.id == hazard_id), None)
+        """The forecast of a hazard as GeoJSON; ``None`` when no hazard has this id, an empty forecast with a reason when it has none.
+
+        A forecast drawn from the last answer of its issuer, served after it failed (a copy kept before a restart included), says
+        ``stale`` with the age of that answer, as the issuer is listed among the stale sources of the hazards."""
+        reading = await self.collect_hazards_reading()
+        hazard = next((h for h in reading.hazards if h.id == hazard_id), None)
         if hazard is None:
             return None
+        stale_ages = {source.provider: source.fetched_age_s for source in reading.stale}
+
+        def said(forecast: HazardForecast, issuer: Any) -> HazardForecast:
+            age = stale_ages.get(issuer.provider_id)
+            return forecast if age is None else forecast.model_copy(update={"stale": True, "fetched_age_s": age})
+
         storm = self.nhc.storm_for(hazard.id)
         if storm is not None:
-            return storm_forecast(hazard, storm)
+            return said(storm_forecast(hazard, storm), self.nhc)
         typhoon = self.jtwc.storm_for(hazard.id)
         if typhoon is not None:
-            return storm_forecast(hazard, typhoon, source="JTWC", credit="jtwc", centre="the Joint Typhoon Warning Center")
+            return said(
+                storm_forecast(hazard, typhoon, source="JTWC", credit="jtwc", centre="the Joint Typhoon Warning Center"), self.jtwc
+            )
         event = self.tsunami.event_for(hazard.id)
         if event is not None:
-            return tsunami_forecast(hazard, event)
+            return said(tsunami_forecast(hazard, event), self.tsunami)
         return empty_forecast(hazard)
 
     async def build_cap_feed(self) -> CAPFeedResponse:
         """Build the alert feed in the OASIS CAP 1.2 standard (the earthquakes below the world feeds, ADR 0076, are not in it)."""
-        hazards = [h for h in await self.collect_and_fuse_hazards() if not is_felt_only(h)]
+        reading = await self.collect_hazards_reading()
+        hazards = [h for h in reading.hazards if not is_felt_only(h)]
         now_iso = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
 
         cap_category_map: dict[HazardCategory, str] = {
@@ -3640,13 +3750,22 @@ class AggregatorService:
             if h.attribution:
                 desc_parts.append(f"Attribution: {h.attribution}")  # last, no full stop that could read as part of a URL
 
+            # A hazard of a source served stale: the message is the one made from its last answer. CAP 1.2 has no status for old
+            # information (``Actual`` is the status of a real event), so ``sent`` is the time of that answer (the origination of the
+            # message), ``note`` says that it is repeated, and the ``stale`` and ``fetched_age_s`` parameters give its age.
+            stale = reading.stale_hazards.get(h.id)
+            sent = now_iso if stale is None else datetime.fromtimestamp(int(clock.wall()) - stale.fetched_age_s, tz=timezone.utc).isoformat()
             cap_alerts.append(
                 CAPAlert(
                     identifier=h.id,
-                    sent=now_iso,
+                    sent=sent,
                     status="Exercise" if self.simulation_active else "Actual",
                     msgType="Alert",
                     scope="Public",
+                    note=None if stale is None else (
+                        f"Repeats the last answer of {stale.provider}, read at {sent}: the source has not answered since, and nothing "
+                        "has confirmed this alert since then."
+                    ),
                     info=[
                         CAPInfo(
                             category=cap_cat,  # type: ignore[arg-type]
@@ -3667,6 +3786,7 @@ class AggregatorService:
                                 "bearing_deg": h.bearing_deg,
                                 "bearing_cardinal": h.bearing_cardinal,
                                 "attribution": h.attribution,
+                                **_stale_properties(stale),
                             },
                             # The affected radius is not known: the area is the event position (radius 0).
                             area=[

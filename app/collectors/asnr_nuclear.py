@@ -24,7 +24,7 @@ from typing import Any, Optional
 import httpx
 
 from app import clock
-from app.collectors.base import BaseCollector, CacheEntry, Collected, http_date_to_epoch
+from app.collectors.base import BaseCollector, CacheEntry, Collected, Fetched, http_date_to_epoch
 
 PROVIDER_ID = "asnr_nuclear_notices"
 FEED_URL = "https://reglementation-controle.asnr.fr/rss/avis-incidents-INB"
@@ -115,8 +115,9 @@ class AsnrNuclearNoticesCollector(BaseCollector[NoticeFeed]):
             http_client=http_client,
         )
 
-    async def fetch_feed(self) -> NoticeFeed:
-        return await self.fetch("feed")
+    async def fetch_feed(self) -> Fetched[NoticeFeed]:
+        """The feed, and whether it is the last answer served after a failure (``stale``)."""
+        return await self.fetch_ex("feed")
 
     async def _collect(self, client: httpx.AsyncClient, **kwargs: Any) -> Collected[NoticeFeed]:
         previous: Optional[CacheEntry[NoticeFeed]] = kwargs.get("previous")

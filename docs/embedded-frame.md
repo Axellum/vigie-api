@@ -50,6 +50,7 @@ HEAD
 ZONE, RAIN5M, DAY x n      <- the GPS zone, only when lat and lon are given
 ZONE, RAIN5M, DAY x n      <- one block per watched zone, in zone id order
 HAZ x m
+STALE x s                  <- only when a source is served stale: the Kp first, then the hazard sources
 SEA                        <- only with `spot`, and only when the swell could be read
 ACT, CRIT x k              <- four times: surf, kite, boat, shore_fishing, in that order
 END
@@ -210,6 +211,23 @@ sorted by severity then by value; with a GPS position they are the hazards near 
 | 9 | `timestamp_utc` | event time, UTC epoch seconds | never (an event with no time is dropped, not dated "now") |
 | 10 | `sources` | agencies joined by `+` (for example `USGS+EMSC`), at most 24 characters | never |
 | 11 | `title` | at most 64 characters | never |
+
+## `STALE`
+
+`STALE` has 3 fields: one source that did not answer and whose last answer is served, with its age. A frame where every
+source answered has no `STALE` line, so it reads byte for byte as before; a decoder that does not know the tag skips it
+(general rule 7).
+
+| Index | Name | Format / unit | Unknown |
+| --- | --- | --- | --- |
+| 0 | tag | `STALE` | |
+| 1 | `provider` | the source, as `GET /v1/health` names it: `noaa_swpc` for the Kp of `HEAD` field 2 (and fields 10 and 11, worked out from it), or a hazard source (`usgs_volcano_gvp`, `noaa_nws`...) whose hazards may be among the `HAZ` lines | never |
+| 2 | `fetched_age_s` | age of the answer served, seconds, integer: for the Kp, counted from the start of its 3-hour interval | never |
+
+The `noaa_swpc` line comes first, then the hazard sources in the order of `global_status.hazard_sources_stale` of
+`GET /v1/snapshot`. A stale source is not counted among the sources that answered (`global_status.hazard_sources_ok`).
+Past its maximum age (3 hours for the Kp, 6 hours for the hazard sources, 24 hours for the volcanoes) a source is no
+longer served: no `STALE` line, and its values are unknown.
 
 ## Activities of a surf spot: `SEA`, `ACT`, `CRIT`
 
@@ -420,6 +438,11 @@ Column order and counts are unchanged. Relative to the previous frames:
   invented 20 % decay on the last step).
 - The `GPS` zone has its own forecast and local UTC offset (it used to repeat the first
   watched zone's forecast and a longitude-based offset), and is named `GPS position`.
+
+### Added later: the sources served stale
+
+`STALE` lines, after the `HAZ` lines. Nothing else changes: while every source answers the frame is byte for byte what
+it was, and a decoder that skips unknown tags reads it as before.
 
 ### Added later: the activities of a surf spot
 
