@@ -85,9 +85,12 @@ async def query_sargassum_gases(collector: Optional[MadininairSargassumCollector
     try:
         if collector is None:
             raise RuntimeError("no sargassum collector")
-        bulletin = await collector.fetch_bulletin()
+        fetched = await collector.fetch_bulletin()
     except Exception:
         return SargassumGasesResponse(status="unavailable", note="Madininair's sargassum bulletin cannot be read right now; try again later.", **base)
+    if fetched.stale:  # Madininair could not be read: its last answer, up to 48 hours old (ADR 0099), says so
+        base.update(stale=True, fetched_age_s=collector.cached_age_s("martinique"))
+    bulletin = fetched.value
     if bulletin is None:
         return SargassumGasesResponse(status="unavailable", note="Madininair published no sargassum bulletin today or yesterday.", **base)
     sites = sorted(

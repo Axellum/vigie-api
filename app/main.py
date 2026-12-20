@@ -1061,7 +1061,8 @@ async def get_pollen_index(
 ) -> PollenIndexResponse:
     """The pollen index of the commune of a position (Atmo France / AASQA)."""
     result = await query_pollen_index(aggregator.atmo_pollen, lat=lat, lon=lon)
-    response.headers["Cache-Control"] = "public, max-age=1800" if result.status == "available" else "public, max-age=300"
+    fresh = result.status == "available" and not result.stale  # a stale answer is asked again sooner
+    response.headers["Cache-Control"] = "public, max-age=1800" if fresh else "public, max-age=300"
     return result
 
 
@@ -1114,7 +1115,8 @@ async def get_sargassum_gases(
 ) -> SargassumGasesResponse:
     """The daily bulletin of the sargassum gases of Martinique (Madininair)."""
     result = await query_sargassum_gases(aggregator.madininair_sargassum, lat=lat, lon=lon)
-    response.headers["Cache-Control"] = "public, max-age=1800" if result.status == "available" else "public, max-age=300"
+    fresh = result.status == "available" and not result.stale  # a stale answer is asked again sooner
+    response.headers["Cache-Control"] = "public, max-age=1800" if fresh else "public, max-age=300"
     return result
 
 

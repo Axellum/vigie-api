@@ -23,7 +23,7 @@ from typing import Any, Optional
 import httpx
 
 from app import clock
-from app.collectors.base import BaseCollector, Collected
+from app.collectors.base import BaseCollector, Collected, Fetched
 
 PROVIDER_ID = "madininair_sargassum"
 BULLETIN_URL = "https://api-madininair.fr/api/mesures_sargasses/bulletin/public"
@@ -182,5 +182,6 @@ class MadininairSargassumCollector(BaseCollector[Optional[SargassumBulletin]]):
             bulletin = await self._read_day(client, martinique_day(now - 86400))
         return Collected(bulletin)
 
-    async def fetch_bulletin(self) -> Optional[SargassumBulletin]:
-        return await self.fetch("martinique")
+    async def fetch_bulletin(self) -> Fetched[Optional[SargassumBulletin]]:
+        """The newest bulletin, and whether it is the last answer served after a failure (``stale``)."""
+        return await self.fetch_ex("martinique")

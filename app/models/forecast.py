@@ -20,6 +20,8 @@ from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, Field
 
+from app.models.stale_answer import StaleAnswer
+
 
 class ForecastFeature(BaseModel):
     """A feature of a forecast. ``properties.kind`` tells what it is; the geometry is ``null`` for a place without coordinates."""
@@ -30,8 +32,10 @@ class ForecastFeature(BaseModel):
     properties: dict[str, Any]
 
 
-class HazardForecast(BaseModel):
-    """The forecast of one hazard (RFC 7946 FeatureCollection, with foreign members for who issued it)."""
+class HazardForecast(StaleAnswer):
+    """The forecast of one hazard (RFC 7946 FeatureCollection, with foreign members for who issued it).
+
+    When its issuer cannot be read, the forecast of its last answer is drawn, up to 6 hours old, with ``stale`` and ``fetched_age_s``."""
 
     type: Literal["FeatureCollection"] = "FeatureCollection"
     hazard_id: str = Field(..., description="The `id` of the hazard in /v1/geojson/hazards")
