@@ -41,6 +41,20 @@ ALLOWED_FORECAST_GRIDS_DEG: tuple[float, float] = (FINE_FORECAST_GRID_DEG, DEFAU
 # amended on 2026-12-20): the grids the API serves, and nothing else. Any width was taken up to 0.1°: with a tiny one (0.0001°) any
 # position was the "node" of its cell.
 NODE_CELLS_DEG: tuple[float, float] = ALLOWED_FORECAST_GRIDS_DEG
+# How close a ``cell`` must be to a served width to be that width: a client that works out its cell (``0.1 / 2``,
+# ``0.05000000000000001``) is not refused for the last bit of a float, and nothing wider than a rounding error passes.
+NODE_CELL_REL_TOL = 1e-9
+
+
+def served_node_cell(cell: float) -> Optional[float]:
+    """The served grid (``NODE_CELLS_DEG``) that ``cell`` is, within ``NODE_CELL_REL_TOL``, or None. The width returned is the
+    API's own (``0.05``, never ``0.05000000000000001``), for the cache keys and the answer."""
+    if isinstance(cell, bool) or not math.isfinite(cell):
+        return None
+    for step in NODE_CELLS_DEG:
+        if math.isclose(float(cell), step, rel_tol=NODE_CELL_REL_TOL, abs_tol=0.0):
+            return step
+    return None
 DEFAULT_AIR_QUALITY_GRID_DEG = 0.1
 DEFAULT_FLOOD_GRID_DEG = 0.1
 DEFAULT_MARINE_GRID_DEG = 0.1

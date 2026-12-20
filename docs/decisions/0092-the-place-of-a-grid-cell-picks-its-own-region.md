@@ -76,7 +76,8 @@ The amendment above checks that `lat`, `lon` is a node of the grid of `cell`, bu
 `cell=0.0001` any position with four decimals is a node of its grid: `GET /v1/avalanches?lat=45.9243&lon=6.8694&cell=0.0001` answered
 200 on the public API (review of 2026-12-20), so a client with a defect was not stopped. `cell` is now `0.01` or `0.05`, the
 grids the API serves (`NODE_CELLS_DEG` of `app/collectors/grid.py`, the same as `forecast_grid`), on the three routes; any other width
-is refused with 422 before anything reads the position.
+is refused with 422 before anything reads the position. A width within a rounding error of a served one (relative `1e-9`:
+`0.05000000000000001`, worked out as `0.1 / 2`) is that width, and the route passes on the API's own (`served_node_cell`).
 
 The clients are those of the amendment above, read again that evening: the site sends `cell=0.05` with the node of the weather grid
 and `cell=0.01` with the node of a kept place for its rain; the app sends `cell=0.01`; the Home Assistant integration and Méridien send
