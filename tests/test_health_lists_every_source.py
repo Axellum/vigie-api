@@ -2,7 +2,8 @@
 
 Two were left out of ``AggregatorService.get_all_collectors``: the fresh snow of the ski areas (``ski_snowfall``, ADR 0074, built
 outside the aggregator) and the pre-alert pilot's ECMWF reader (``ecmwf_opendata``, ADR 0011, when ``VIGIE_PREALERT_TR`` is on).
-Their failures, circuit breaker and quota were seen nowhere. ``AggregatorService.attach`` lists them with the others.
+Their failures, circuit breaker and quota were seen nowhere. ``AggregatorService.attach`` lists them with the others. The reader of
+the pilot is counted in the metrics only, out of the public lists (ADR 0011, amendment 5: for testers, not for the public).
 """
 
 from __future__ import annotations
@@ -71,14 +72,23 @@ def test_an_instance_with_the_gateway_only_reads_france_and_says_why_not_the_res
     assert [entry["provider_id"] for entry in health["disabled_sources"] if "ski_snowfall" in entry["provider_id"]] == ["ski_snowfall"]
 
 
-def test_the_pre_alert_pilots_reader_is_a_source_when_the_pilot_runs(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_pre_alert_pilots_reader_is_counted_in_the_metrics_only(monkeypatch: pytest.MonkeyPatch) -> None:
+    # The pilot is for testers who are told what it is, not for the public (ADR 0011, amendment 5): the site lists the providers
+    # of /v1/providers on its public page of sources (review of #359). Its failures, breaker and quota are in the metrics, which the
+    # public server refuses and the alerts read.
     monkeypatch.setenv("VIGIE_PREALERT_TR", "1")
     pilot = main._make_prealert_pilot()  # built, not started: nothing is downloaded
     assert pilot is not None
+    client = TestClient(app)
 
-    providers = TestClient(app).get("/v1/providers").json()
+    providers = client.get("/v1/providers").json()
+    health = client.get("/v1/health").json()
+    metrics = client.get("/internal/metrics").text
 
-    assert _ids(providers).count("ecmwf_opendata") == 1
+    assert "ecmwf_opendata" not in _ids(providers) and "ecmwf_opendata" not in _ids(health["providers"])
+    assert "ecmwf_opendata" not in {entry["provider_id"] for entry in health["disabled_sources"]}
+    assert client.get("/v1/providers/ecmwf_opendata/history").status_code == 404
+    assert 'vigie_api_provider_circuit_state{provider="ecmwf_opendata"}' in metrics
     assert pilot.collector in aggregator.get_all_collectors()
 
 

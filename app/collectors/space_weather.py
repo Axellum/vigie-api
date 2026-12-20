@@ -14,7 +14,7 @@ from typing import Any, Literal, Optional
 import httpx
 
 from app.attribution import SPACE_WEATHER, credit_text
-from app.collectors.base import BaseCollector, optional_float
+from app.collectors.base import BaseCollector, optional_float, parse_iso_utc
 from app.models.schemas import SpaceWeatherStatus
 
 StormScale = Literal["G0", "G1", "G2", "G3", "G4", "G5"]
@@ -81,15 +81,19 @@ class NOAASWPCCollector(BaseCollector[SpaceWeatherStatus]):
             raise ValueError("NOAA SWPC Kp payload is empty")
 
         kp_column: Optional[int] = None
+        time_column: Optional[int] = None
         header = payload[0]
         if isinstance(header, list):
             names = [str(name).strip().lower() for name in header]
             kp_column = names.index("kp") if "kp" in names else None
+            time_column = names.index("time_tag") if "time_tag" in names else None
 
         kp_val: Optional[float] = None
+        kp_row: Any = None
         for row in reversed(payload):
             kp_val = NOAASWPCCollector._kp_of_row(row, kp_column)
             if kp_val is not None:
+                kp_row = row
                 break
         if kp_val is None:
             raise ValueError("NOAA SWPC Kp payload has no readable Kp value")
@@ -101,4 +105,16 @@ class NOAASWPCCollector(BaseCollector[SpaceWeatherStatus]):
             gps_degraded=bool(kp_val >= 6.0),
             hf_radio_blackout_risk=bool(kp_val >= 5.0),
             attribution=credit_text(*SPACE_WEATHER),
-        )
+        ).with_measured_utc(NOAASWPCCollector._time_of_row(kp_row, time_column))
+
+    @staticmethod
+    def _time_of_row(row: Any, time_column: Optional[int]) -> Optional[int]:
+        """The start of the 3-hour interval of a row (``time_tag``: ``2026-10-20T03:00:00`` or ``2026-10-20 03:00:00.000``, UTC), or
+        ``None`` when the row gives none that reads."""
+        if isinstance(row, dict):
+            value = row.get("time_tag")
+        elif isinstance(row, list) and time_column is not None and len(row) > time_column:
+            value = row[time_column]
+        else:
+            return None
+        return parse_iso_utc(value.strip().replace(" ", "T")) if isinstance(value, str) else None
