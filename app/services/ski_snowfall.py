@@ -15,7 +15,12 @@ towns does (``towns_weather.py``, ADR 0052).
 - elsewhere (the areas of the other countries outside that box), the self-hosted Open-Meteo (``VIGIE_OPEN_METEO_FORECAST_URL``,
   ADR 0039).
 
-Both take a list of coordinates and of heights in one request: ``BATCH_SIZE`` areas a request, ``CONCURRENCY`` at a time. Measured on
+Each has a collector and a circuit breaker of its own: ``meteofrance_ski_snowfall`` for the gateway, a French source
+(``french_source``, the Météo-France family of the alerts), and ``ski_snowfall`` for the self-hosted Open-Meteo. When every batch of
+the gateway fails, its breaker counts it even if Open-Meteo answers: one collector for both counted a failure only when every batch of
+both failed, so the gateway down looked healthy.
+
+Both take a list of coordinates and of heights in one request: ``BATCH_SIZE`` areas a request, ``CONCURRENCY`` at a time for each. Measured on
 2026-11-30 on the gateway of the public server: 100 areas in 0.5 s. An area is asked at the node of the weather grid it falls in
 (``grid_deg``, as ``/v1/point``) and **at its top** (``top_m``, the highest lift station), so that its snow is the one the site and the
 app show for "7 days at the top" (``/v1/point?elevation=top_m``); Open-Meteo picks the cell whose height is nearest, which changes the
@@ -41,7 +46,7 @@ import asyncio
 import json
 import logging
 import threading
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Optional
@@ -74,6 +79,16 @@ EXPECTED_UNIT = "cm"
 SOURCE_METEOFRANCE = "meteofrance"
 SOURCE_OPEN_METEO = "open-meteo"
 SOURCE_CREDITS = {SOURCE_METEOFRANCE: ("meteofrance_weather",), SOURCE_OPEN_METEO: ("open_meteo",)}
+# One provider a source, each with its circuit breaker (see the module).
+PROVIDER_IDS = {SOURCE_METEOFRANCE: "meteofrance_ski_snowfall", SOURCE_OPEN_METEO: "ski_snowfall"}
+PROVIDER_NAMES = {
+    SOURCE_METEOFRANCE: "Fresh snow of the ski areas in the box of France (Météo-France models through the vigie-meteo gateway, in batches)",
+    SOURCE_OPEN_METEO: "Fresh snow of the ski areas outside the box of France (self-hosted Open-Meteo, in batches)",
+}
+OFF_REASONS = {
+    SOURCE_METEOFRANCE: "no vigie-meteo gateway with its weather on (VIGIE_METEO_GATEWAY_URL): the ski areas in the box of France are not read",
+    SOURCE_OPEN_METEO: "no self-hosted Open-Meteo (VIGIE_OPEN_METEO_FORECAST_URL): the ski areas outside the box of France are not read",
+}
 # the list: the IGN and OpenStreetMap in France, OpenStreetMap and the Copernicus DEM (the heights asked) elsewhere (ADR 0067)
 LIST_CREDITS = ("ign_bdtopo", "ign_rge_alti", "osm_beaches_ski", "copernicus_dem")
 NOTE = (
@@ -182,18 +197,19 @@ class Readings:
 
 
 class SkiSnowfallCollector(BaseCollector[Readings]):
-    """The snow of the next 48 hours of the nodes of the ski areas, from the gateway (France) and the self-hosted Open-Meteo, in batches."""
+    """The snow of the next 48 hours of the nodes of the ski areas of one source (the gateway in the box of France, the self-hosted
+    Open-Meteo elsewhere), in batches. Its circuit breaker counts a failure when every batch of its source fails."""
 
     def __init__(
         self,
-        nodes: Mapping[str, Sequence[Node]],
-        gateway_url: Optional[str],
-        open_meteo_url: Optional[str],
+        source: str,
+        nodes: Sequence[Node],
+        url: str,
         http_client: Optional[httpx.AsyncClient] = None,
     ) -> None:
         super().__init__(
-            provider_id="ski_snowfall",
-            name="Fresh snow of the ski areas (vigie-meteo gateway and self-hosted Open-Meteo, in batches)",
+            provider_id=PROVIDER_IDS[source],
+            name=PROVIDER_NAMES[source],
             domain="weather",
             ttl_seconds=int(REFRESH_S),
             failure_threshold=3,
@@ -202,38 +218,34 @@ class SkiSnowfallCollector(BaseCollector[Readings]):
             http_client=http_client,
             connection=SELF_HOSTED_CONNECTION,
         )
-        self._nodes = {source: list(points) for source, points in nodes.items() if points}
-        self._urls = {SOURCE_METEOFRANCE: f"{gateway_url}/v1/forecast" if gateway_url else None, SOURCE_OPEN_METEO: open_meteo_url}
+        self.source = source
+        self._nodes = list(nodes)
+        self._url = f"{url}/v1/forecast" if source == SOURCE_METEOFRANCE else url
 
     async def _collect(self, client: httpx.AsyncClient, **kwargs: Any) -> Collected[Readings]:
         previous_entry = kwargs.pop("previous", None)
         by_node: dict[tuple[str, Node], Reading] = dict(previous_entry.value.by_node) if previous_entry is not None else {}
-        batches: list[tuple[str, list[Node]]] = []
-        for source, points in self._nodes.items():
-            # A request carries heights for all its locations or for none: the areas with no height go in batches of their own.
-            for with_height in (True, False):
-                group = [node for node in points if (node[2] is not None) == with_height]
-                batches.extend((source, group[start : start + BATCH_SIZE]) for start in range(0, len(group), BATCH_SIZE))
+        batches: list[list[Node]] = []
+        # A request carries heights for all its locations or for none: the areas with no height go in batches of their own.
+        for with_height in (True, False):
+            group = [node for node in self._nodes if (node[2] is not None) == with_height]
+            batches.extend(group[start : start + BATCH_SIZE] for start in range(0, len(group), BATCH_SIZE))
         semaphore = asyncio.Semaphore(CONCURRENCY)
-        results = await asyncio.gather(*(self._batch(client, semaphore, source, nodes) for source, nodes in batches), return_exceptions=True)
+        results = await asyncio.gather(*(self._batch(client, semaphore, nodes) for nodes in batches), return_exceptions=True)
         failed = 0
         problems: list[str] = []
-        for (source, _nodes), result in zip(batches, results, strict=True):
+        for result in results:
             if isinstance(result, BaseException):
                 failed += 1
-                problems.append(f"{source}: {self.redact(f'{type(result).__name__}: {result}')}")
+                problems.append(f"{self.source}: {self.redact(f'{type(result).__name__}: {result}')}")
                 continue  # its areas keep their previous reading, with its own time
             by_node.update(result)
         if batches and failed == len(batches):
-            raise ValueError("no batch of the ski areas could be read: " + "; ".join(problems[:3]))
+            raise ValueError(f"no batch of the ski areas could be read from {self.source}: " + "; ".join(problems[:3]))
         return Collected(Readings(by_node, failed, len(batches), tuple(problems[:3])), fresh_for_s=REFRESH_S)
 
-    async def _batch(
-        self, client: httpx.AsyncClient, semaphore: asyncio.Semaphore, source: str, nodes: list[Node]
-    ) -> dict[tuple[str, Node], Reading]:
-        url = self._urls[source]
-        if url is None:
-            raise ValueError(f"no instance for {source}")
+    async def _batch(self, client: httpx.AsyncClient, semaphore: asyncio.Semaphore, nodes: list[Node]) -> dict[tuple[str, Node], Reading]:
+        source = self.source
         params = {
             "latitude": ",".join(coord_str(lat) for lat, _, _ in nodes),
             "longitude": ",".join(coord_str(lon) for _, lon, _ in nodes),
@@ -246,7 +258,7 @@ class SkiSnowfallCollector(BaseCollector[Readings]):
         if source == SOURCE_METEOFRANCE:
             params["models"] = METEOFRANCE_MODELS
         async with semaphore:
-            response = await self._get(client, url, params=params)
+            response = await self._get(client, self._url, params=params)
         response.raise_for_status()
         read_utc = int(clock.wall())
         payload = response.json()
@@ -291,10 +303,15 @@ class SkiSnowfallService:
             if source is not None and (source, node) not in seen:
                 seen.add((source, node))
                 nodes[source].append(node)
-        self.configured = any(nodes.values())
-        self.collector: Optional[SkiSnowfallCollector] = (
-            SkiSnowfallCollector(nodes, gateway_url, open_meteo_url, http_client=http_client) if self.configured else None
+        urls = {SOURCE_METEOFRANCE: gateway_url, SOURCE_OPEN_METEO: open_meteo_url}
+        # One collector a source that has areas to read; a source with no instance of ours is off (``off_sources``).
+        self.collectors: tuple[SkiSnowfallCollector, ...] = tuple(
+            SkiSnowfallCollector(source, nodes[source], url, http_client=http_client)
+            for source, url in urls.items()
+            if url and nodes[source]
         )
+        self._off = tuple(source for source, url in urls.items() if not url)
+        self.configured = bool(self.collectors)
         self._readings: dict[tuple[str, Node], Reading] = {}
         self._generated_utc: Optional[int] = None
         self._body: Optional[bytes] = None
@@ -305,23 +322,42 @@ class SkiSnowfallService:
         self.last_refresh_s: Optional[float] = None
         self.last_error: Optional[str] = None
 
+    def off_sources(self) -> list[dict[str, str]]:
+        """The sources of the fresh snow this instance has no instance of its own for, and why (``disabled_sources``)."""
+        return [
+            {"provider_id": PROVIDER_IDS[source], "name": PROVIDER_NAMES[source], "domain": "weather", "reason": OFF_REASONS[source]}
+            for source in self._off
+        ]
+
     async def refresh(self) -> bool:
-        """Read every batch again (the batches that fail keep their areas' previous readings); True when something was read."""
-        if self.collector is None:
+        """Read every batch of every source again (the batches that fail keep their areas' previous readings; a source whose
+        batches all fail counts a failure in its own circuit breaker, the other is read all the same); True when something was read."""
+        if not self.collectors:
             return False
         if self._reading.locked():  # a read is under way: its result is this one's, not a second read
             async with self._reading:
                 return self._generated_utc is not None
         async with self._reading:
             started = clock.monotonic()
-            try:
-                fetched = await self.collector.fetch_ex(cache_key="all", force_refresh=True, allow_stale_on_error=False)
-            except Exception as exc:
-                self.last_error = f"{type(exc).__name__}: {self.collector.redact(str(exc))}"
+            results = await asyncio.gather(
+                *(c.fetch_ex(cache_key="all", force_refresh=True, allow_stale_on_error=False) for c in self.collectors),
+                return_exceptions=True,
+            )
+            problems: list[str] = []
+            read = False
+            for collector, result in zip(self.collectors, results, strict=True):
+                if isinstance(result, BaseException):
+                    if not isinstance(result, Exception):
+                        raise result
+                    problems.append(f"{collector.source}: {type(result).__name__}: {collector.redact(str(result))}")
+                    continue
+                problems.extend(result.value.problems)
+                self._readings.update(result.value.by_node)
+                read = True
+            self.last_error = "; ".join(problems) or None
+            if not read:
                 return False
             self.last_refresh_s = round(clock.monotonic() - started, 2)
-            self.last_error = "; ".join(fetched.value.problems) or None
-            self._readings.update(fetched.value.by_node)
             self._generated_utc = int(clock.wall())
             self._body = None
             return True
@@ -330,7 +366,7 @@ class SkiSnowfallService:
         return self._generated_utc is None or now_unix - self._generated_utc >= REFRESH_S
 
     def _start_refresh(self) -> None:
-        if self.collector is None or (self._refresh_task is not None and not self._refresh_task.done()):
+        if not self.collectors or (self._refresh_task is not None and not self._refresh_task.done()):
             return
         try:
             loop = asyncio.get_running_loop()
