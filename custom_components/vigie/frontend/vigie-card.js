@@ -8010,20 +8010,30 @@ class VigieCard extends HTMLElement {
   // the rows follow the card (`rows: 'auto'`), as high as a page longer than that (`grand`). A short card (`shortCard`) is as
   // high as what it shows.
   getCardSize() {
-    const h = this.shadowRoot?.querySelector('ha-card')?.offsetHeight;
-    if (!shortCard(this._config)) return h ? Math.max(16, Math.ceil(h / 50)) : 16;
+    const card = this.shadowRoot?.querySelector('ha-card'), h = card?.offsetHeight;
+    if (!shortCard(this._config)) return h && card.classList?.contains?.('grand') ? Math.max(16, Math.ceil(h / 50)) : 16;
     return h ? Math.max(2, Math.ceil(h / 50)) : 8;
   }
   getGridOptions() { return cardGrid(this._config); }
 
   // A page still longer than the card once fitted (the Surf and Wind tabs, the Risks of the place, the table of the Area of a
   // station, cut at its last row: 2026-12-20) makes the card as high as it, rather than scrolling inside it; measured again when
-  // a part of the page opens or closes (the information of the beach).
+  // a part of the page opens or closes (the information of the beach) or an hour of the Sea or Mountain page is chosen. Never the
+  // Map page, whose map fills the card. The host keeps its height while the page is measured at 824 px (`_hold`), so a
+  // dashboard scrolled down to a grown card does not jump up at each drawing.
   _grow() {
     const card = this.shadowRoot?.querySelector('ha-card'), page = card?.querySelector('.page');
-    if (!card || !page) return;
-    card.classList?.remove?.('grand');
-    card.classList?.toggle?.('grand', !card.classList?.contains?.('court') && page.scrollHeight > page.clientHeight + 1);
+    if (card && page) {
+      this._hold();
+      card.classList?.toggle?.('grand', !card.classList?.contains?.('court') && this._page !== 'map' && page.scrollHeight > page.clientHeight + 1);
+    }
+    if (this.style) this.style.minHeight = '';
+  }
+
+  _hold() {
+    const card = this.shadowRoot?.querySelector('ha-card');
+    if (this.style && card?.classList?.contains?.('grand') && card.offsetHeight) this.style.minHeight = `${card.offsetHeight}px`;
+    card?.classList?.remove?.('grand');
   }
 
   connectedCallback() {
@@ -9473,6 +9483,7 @@ class VigieCard extends HTMLElement {
     const extra = el.querySelector('.mc-extra');
     if (expanded && extra) extra.open = true;
     if (focus) el.querySelector('.mc-hours [aria-pressed=true]')?.focus({ preventScroll: true });
+    this._grow();
   }
 
   // The hour of the ribbon of the Mountain page: the pill, the ribbon and the table are drawn again, the range stays in the page.
@@ -9490,6 +9501,7 @@ class VigieCard extends HTMLElement {
     const focus = this.shadowRoot.activeElement?.closest?.('.mtn-hours button');
     el.querySelector('.mtn-body').innerHTML = table;
     if (focus) el.querySelector('.mtn-hours [aria-pressed=true]')?.focus({ preventScroll: true });
+    this._grow();
   }
 
   _go(page) {
@@ -9727,7 +9739,7 @@ class VigieCard extends HTMLElement {
     c.atMenuOn = !!at || c.saved.length > 0;
     c.atMenuOpen = !!this._atMenuOpen && c.atMenuOn;
     this.shadowRoot.querySelector('ha-card')?.classList?.toggle('court', c.short); // as high as what it shows (`shortCard`)
-    this.shadowRoot.querySelector('ha-card')?.classList?.remove('grand'); // fitted to the 824 px first, then grown (`_grow`)
+    this._hold(); // fitted to the 824 px first, then grown (`_grow`)
     c.mountain = S ? this._mountain : null;
     c.mountainError = S ? this._mError : null;
     c.beach = Bn ? this._beach : null;
@@ -9794,6 +9806,7 @@ class VigieCard extends HTMLElement {
       // A place chosen that does not answer (yet): its name, its menu, and the way back.
       root.innerHTML = at ? `<div class="entete">${header(c).name}</div>${c.atMenuOpen ? atMenu(c) : ''}<div class="vide">${words}` +
         `<button class="retour" data-at="${HOME_ID}">${c.t('at_back', { n: esc(c.homeName) })}</button></div>` : `<div class="vide">${words}</div>`;
+      this._grow(); // no page: the host lets go of the height it kept
       return;
     }
     const visible = availablePages(c, at ? this._config._pages.filter((p) => !AT_PAGES_OFF.includes(p)) : this._config._pages);

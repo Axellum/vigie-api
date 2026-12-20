@@ -82,6 +82,58 @@ def test_the_card_has_the_size_of_the_sketches_at_least_and_grows_with_a_longer_
     assert "ha-card.grand .page{flex:none;overflow-y:visible}" in css
 
 
+# A card drawn by hand: its ha-card, a page whose height is set, and the host; what the host and the card are while the page
+# is measured (at 824 px, without `grand`) is written down.
+GROW = r"""
+const card = Object.create(VigieCard.prototype), seen = [], out = {};
+const classes = new Set(), ha = { classList: { contains: (k) => classes.has(k), remove: (k) => classes.delete(k),
+  toggle: (k, on) => (on ? classes.add(k) : classes.delete(k)) }, offsetHeight: 824, querySelector: () => page };
+let tall = 1180;
+const page = { get scrollHeight() { seen.push([card.style.minHeight, classes.has('grand')]); return tall; }, clientHeight: 820 };
+Object.assign(card, { style: { minHeight: '' }, _page: 'mountain', shadowRoot: { querySelector: (s) => (s === 'ha-card' ? ha : null) } });
+card._grow(); out.grown = [classes.has('grand'), card.style.minHeight, card.getCardSize()];
+ha.offsetHeight = 1182;
+card._grow(); out.again = [classes.has('grand'), card.style.minHeight, seen.slice(-1)[0], card.getCardSize()];
+tall = 600; card._grow(); out.shorter = [classes.has('grand'), card.style.minHeight];
+ha.offsetHeight = 824; out.size = card.getCardSize();
+tall = 1180; card._page = 'map'; card._grow(); out.map = classes.has('grand');
+card._page = 'sea'; classes.add('court'); card._grow(); out.short = classes.has('grand'); classes.delete('court');
+// An hour chosen on the Sea or the Mountain page draws its table again: the card is measured again.
+let grows = 0; card._grow = () => { grows += 1; };
+const part = () => ({ innerHTML: '', value: '0', setAttribute() {}, querySelector: () => null });
+const parts = { '.mc-rv': part(), '.mc-pre': part(), '.mc-body': part(), '.mtn-body': part(), '[data-mtn-range]': part(), input: part() };
+const el = { querySelector: (q) => parts[q] || null };
+card.shadowRoot = { activeElement: null, querySelector: (s) => (s === '.mc' || s === '.mtn' ? el : null) };
+marineView = () => ({ time: 'H', pre: 'P', body: 'B' }); marineRibbonView = () => 'R';
+card._marine = { hours: [{ t: 1 }, { t: 2 }] }; card._selectMarineHour(1);
+card._mtn = { rows: [{ t: 1 }, { t: 2 }], view: () => ({ ribbon: 'R', table: 'T', time: 'H' }) }; card._selectMountainHour(1);
+out.grows = grows;
+return out;
+"""
+
+
+def test_the_card_grows_without_moving_the_dashboard_never_on_the_map_and_again_when_an_hour_is_chosen() -> None:
+    """Review of 2026-12-20: the host keeps the height of a grown card while its page is measured at 824 px, or a dashboard
+    scrolled down to it would jump up at each drawing; the Map page stays at 824 px (its map fills the card); an hour chosen on
+    the Sea or Mountain page, which draws its table again, measures the card again; 16 units of 50 px until the card grows."""
+    script = (
+        "const fs = require('fs'), vm = require('vm');\n"
+        "const context = { console, HTMLElement: class {}, customElements: { get: () => undefined, define: () => {} } };\n"
+        "context.window = context; vm.createContext(context);\n"
+        "vm.runInContext(fs.readFileSync(process.argv[1], 'utf8'), context, { filename: 'vigie-card.js' });\n"
+        "process.stdout.write(JSON.stringify(vm.runInContext('(() => {' + fs.readFileSync(0, 'utf8') + '})()', context)));\n"
+    )
+    result = subprocess.run(["node", "-e", script, str(CARD_FILE)], input=GROW, capture_output=True, text=True, encoding="utf-8", check=False)
+    assert result.returncode == 0, result.stderr
+    out = json.loads(result.stdout)
+    assert out["grown"] == [True, "", 17]  # 824 px measured before the card grows
+    assert out["again"] == [True, "", ["1182px", False], 24]  # measured at 824 px, the host still 1,182 px high
+    assert out["shorter"] == [False, ""]
+    assert out["size"] == 16
+    assert out["map"] is False and out["short"] is False
+    assert out["grows"] == 2
+
+
 def heights(html: str) -> list[int]:
     """The heights of the blocks of columns, hours then days."""
     return [int(h) for h in re.findall(r'class="cols" style="width:[^;"]*;height:(\d+)px"', html)]
