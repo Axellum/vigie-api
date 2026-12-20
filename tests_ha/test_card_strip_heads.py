@@ -140,6 +140,18 @@ def test_each_header_reads_on_its_tint(style: str, dark: bool) -> None:
     assert gold >= 4, gold  # some of them on the gold
 
 
+@pytest.mark.parametrize("style", ["classic", "clouds", "sky"])
+def test_the_dark_theme_writes_every_header_in_white(style: str) -> None:
+    """In the dark theme every header is written in white, the time of now, today and the name of a new day too (the owner's choice
+    C, 2026-12-20): one ink, the ring of their column saying now and today. The accent would read on the glass of now, and made to
+    read it would pass on the gold of today: the contrast alone does not say it."""
+    page = home(sunny(), {"forecast_style": style}, dark=True)
+    for k in ("h", "d"):
+        found = heads(page, style, k)
+        assert {ink.upper() for ink, _, _ in found} == {"#F6F8FB"}, (k, found[:3])
+        assert found[0][0].upper() == "#F6F8FB", (k, found[0])  # now, today (the drawn sky's days start with their date)
+
+
 def test_a_colour_made_to_read_goes_toward_the_end_that_reads_better_on_its_worst_ground() -> None:
     """`readableOn` takes a colour toward white or black until it reads on all its grounds. It chose the direction by the first
     ground alone: toward black on a light first ground, whatever the others. On a light gold and the dark card, black cannot read on
