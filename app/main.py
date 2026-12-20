@@ -1129,8 +1129,10 @@ PLACE_RISKS_DESCRIPTION = (
     "the ground to the clays, and the classified installations within 5 km with their Seveso sites. References of the place, not warnings. "
     "No street address is given. Read once a week per place. Licence Ouverte 2.0. ADR 0057. "
     "Géorisques is given the position rounded to 0.01° (about 1 km), never the position of a person, unless `precision=address` asks "
-    "for 0.0001° (about 10 m); `precision` in the answer says which (ADR 0102). The distance to the nearest Seveso site is worked out "
-    "at the position asked."
+    "for 0.0001° (about 10 m); `precision` in the answer says which (ADR 0102). Where the node of 0.01° is at sea (a town of the coast), "
+    "the eight nodes around it are asked in a fixed order, up to the first that has a report; `queried` names the point Géorisques was "
+    "asked. The classified installations are those within 5 km of that point; the distance to the nearest Seveso site is worked out at "
+    "the position asked."
 )
 
 

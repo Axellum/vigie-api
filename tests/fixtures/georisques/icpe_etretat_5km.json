@@ -1,0 +1,101 @@
+{
+ "results": 10,
+ "page": 1,
+ "total_pages": 1,
+ "data": [
+  {
+   "raisonSociale": "",
+   "commune": "Bordeaux-Saint-Clair",
+   "longitude": 0.243953,
+   "latitude": 49.691612,
+   "statutSeveso": null,
+   "etatActivite": null,
+   "regime": "Autres régimes"
+  },
+  {
+   "raisonSociale": "SA DEMOLITION DU TILLEUL",
+   "commune": "Le Tilleul",
+   "longitude": 0.202943,
+   "latitude": 49.684005,
+   "statutSeveso": "Non Seveso",
+   "etatActivite": "En exploitation avec titre",
+   "regime": "Autorisation"
+  },
+  {
+   "raisonSociale": "",
+   "commune": "ETRETAT",
+   "longitude": 0.224046,
+   "latitude": 49.712666,
+   "statutSeveso": null,
+   "etatActivite": null,
+   "regime": "Non ICPE"
+  },
+  {
+   "raisonSociale": "",
+   "commune": "Le Tilleul",
+   "longitude": 0.203732,
+   "latitude": 49.685533,
+   "statutSeveso": null,
+   "etatActivite": null,
+   "regime": "Non ICPE"
+  },
+  {
+   "raisonSociale": "",
+   "commune": "Le Tilleul",
+   "longitude": 0.203732,
+   "latitude": 49.685533,
+   "statutSeveso": null,
+   "etatActivite": null,
+   "regime": "Non ICPE"
+  },
+  {
+   "raisonSociale": "",
+   "commune": "La Poterie-Cap-d'Antifer",
+   "longitude": 0.182784,
+   "latitude": 49.676365,
+   "statutSeveso": null,
+   "etatActivite": null,
+   "regime": "Autres régimes"
+  },
+  {
+   "raisonSociale": "",
+   "commune": "Bénouville",
+   "longitude": 0.249494,
+   "latitude": 49.717208,
+   "statutSeveso": null,
+   "etatActivite": null,
+   "regime": "Autres régimes"
+  },
+  {
+   "raisonSociale": "",
+   "commune": "Bordeaux-Saint-Clair",
+   "longitude": 0.2388,
+   "latitude": 49.686415,
+   "statutSeveso": null,
+   "etatActivite": null,
+   "regime": "Autres régimes"
+  },
+  {
+   "raisonSociale": "",
+   "commune": "Bordeaux-Saint-Clair",
+   "longitude": 0.264633,
+   "latitude": 49.698318,
+   "statutSeveso": null,
+   "etatActivite": null,
+   "regime": "Non ICPE"
+  },
+  {
+   "raisonSociale": "",
+   "commune": "Bordeaux-Saint-Clair",
+   "longitude": 0.24208,
+   "latitude": 49.701172,
+   "statutSeveso": null,
+   "etatActivite": null,
+   "regime": "Non ICPE"
+  }
+ ],
+ "response_code": 200,
+ "message": null,
+ "next": null,
+ "previous": null
+}

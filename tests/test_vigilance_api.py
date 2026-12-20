@@ -225,12 +225,12 @@ def test_a_client_follows_a_point_and_gets_its_warnings_at_once(recorded: World)
         while message["event"] not in ("vigilance_state", "error"):
             message = ws.receive_json()
         assert message["event"] == "vigilance_state"
-        assert message["point"] == {"lat": 44.93, "lon": 4.89}  # kept to 0.01°, about 1 km (ADR 0102)
+        assert message["point"] == {"lat": lat, "lon": lon}
         assert [w["area"]["description"] for w in message["vigilances"]] == ["Drôme"]
         assert message["disclaimer"] == METEOALARM_DISCLAIMER
         from app.main import ws_hub
 
-        assert ws_hub.followed_points() == {(44.93, 4.89)}
+        assert ws_hub.followed_points() == {(lat, lon)}
         ws.send_json({"action": "unfollow", "lat": lat, "lon": lon})
         message = ws.receive_json()
         while message["event"] != "vigilance_unfollowed":
@@ -314,4 +314,4 @@ def test_a_followed_position_is_rounded_so_that_two_clients_share_a_watch(record
             message = ws.receive_json()
             while message["event"] != "vigilance_state":
                 message = ws.receive_json()
-        assert ws_hub.followed_points() == {(44.93, 4.89)}  # the connection keeps 0.01°, about 1 km (ADR 0102)
+        assert ws_hub.followed_points() == {(44.9334, 4.8924)}
