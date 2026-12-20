@@ -438,6 +438,41 @@ def test_an_answer_too_big_or_past_the_size_of_the_table_is_not_written(tmp_path
     assert KeptAnswers(lambda: None).write("dwd_cap", "status", 1, "s", b"x") == "no_database"
 
 
+def _rows_of_an_older_version(db: Path) -> None:
+    """The table as a version that kept more sources left it: two rows of a source no longer kept (80 bytes), one of a source of
+    the list whose collector this instance does not have (no key), one of a source it has."""
+    store = KeptAnswers(lambda: db)
+    assert store.write("dwd_cap", "status", 1, "s", b"d" * 10) == "written"
+    assert store.write("knmi_warnings", "warnings", 1, "s", b"k" * 10) == "written"
+    with sqlite3.connect(db) as conn:
+        conn.executemany(
+            "INSERT INTO collector_kept (provider_id, cache_key, read_utc, schema, value) VALUES (?, ?, ?, ?, ?)",
+            [("a_retired_source", "status", 1, "s", b"r" * 40), ("a_retired_source", "zone:7", 1, "s", b"r" * 40)],
+        )
+    conn.close()
+
+
+def test_the_rows_of_a_source_no_longer_kept_are_dropped_when_a_process_opens_the_database(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Nothing reads them again, and they took the room of the others: a source of the list keeps its row, even one this instance
+    has no collector for."""
+    db = tmp_path / "vigie.db"
+    _rows_of_an_older_version(db)
+    monkeypatch.setattr(kept_module, "TABLE_MAX_BYTES", 120)  # full with the rows of the source no longer kept
+    restarted = KeptAnswers(lambda: db)
+    assert restarted.write("gdacs_global", "global", 2, "s", b"g" * 60) == "written"
+    assert restarted.sizes() == {("dwd_cap", "status"): 10, ("knmi_warnings", "warnings"): 10, ("gdacs_global", "global"): 60}
+
+
+def test_the_aggregator_drops_the_rows_of_the_sources_no_longer_kept(tmp_path: Path) -> None:
+    db = tmp_path / "vigie.db"
+    _rows_of_an_older_version(db)
+    api = make_service(db)
+    assert api.kept_answers is not None
+    assert set(api.kept_answers.sizes()) == {("dwd_cap", "status"), ("knmi_warnings", "warnings")}
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize("damage", ["another type", "a field missing", "not zlib"])
 async def test_a_row_that_cannot_be_read_whole_is_left_aside(damage: str, sim_clock: SimClock, tmp_path: Path) -> None:
