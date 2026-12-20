@@ -439,7 +439,8 @@ async def test_a_flow_address_sent_to_the_home_page_says_so_instead_of_a_json_er
     with pytest.raises(CollectorUnavailableError) as caught:
         await collector.fetch_flow()
     message = str(caught.value)
-    assert f"redirected to {HOME} (text/html)" in message and "maintenance" in message
+    # The address is published without its path (``app/public_errors.py``): the host of the home page.
+    assert f"redirected to {HOME.rstrip('/')} (text/html)" in message and "maintenance" in message
     assert "Expecting value" not in message and "JSONDecode" not in message
     assert classify_provider_error(caught.value.__cause__) == "parse"  # still counted as an unreadable answer
     assert "redirected to" in (collector.get_health().last_error or "")

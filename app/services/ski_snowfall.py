@@ -61,6 +61,7 @@ from app.collectors.meteo_gateway import meteo_gateway_url_from_env
 from app.collectors.meteofrance_weather import MODELS as METEOFRANCE_MODELS
 from app.collectors.meteofrance_weather import in_france_box, meteo_weather_enabled_from_env
 from app.etag import etag_of
+from app.public_errors import public_error
 from app.services import beaches
 from app.services.towns_weather import self_hosted_forecast_url
 
@@ -354,7 +355,7 @@ class SkiSnowfallService:
                 problems.extend(result.value.problems)
                 self._readings.update(result.value.by_node)
                 read = True
-            self.last_error = "; ".join(problems) or None
+            self.last_error = public_error("; ".join(problems)) or None
             if not read:
                 return False
             self.last_refresh_s = round(clock.monotonic() - started, 2)
@@ -380,7 +381,7 @@ class SkiSnowfallService:
         try:
             await self.refresh()
         except Exception as exc:  # never let a background read fail loudly: the answer held is served
-            self.last_error = f"{type(exc).__name__}: {exc}"
+            self.last_error = public_error(f"{type(exc).__name__}: {exc}")
 
     def answer(self) -> tuple[bytes, str]:
         """The answer and its entity tag. Starts a read in the background when the answer is missing or older than ``REFRESH_S``."""

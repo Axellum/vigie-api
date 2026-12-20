@@ -42,6 +42,7 @@ from app.models.vigilance import (
     VigilanceArchiveResponse,
     VigilanceArchiveStats,
 )
+from app.public_errors import public_error
 from app.services.storage_wal import SQLiteWALStorage
 
 log = logging.getLogger(__name__)
@@ -215,7 +216,7 @@ class VigilanceArchive:
                 self._seen = {key: value for key, value in self._seen.items() if now - value[1] < FORGET_S}
             await self._prune_if_due(storage, now)
         except Exception as exc:  # noqa: BLE001 - the archive is a side effect: it never fails an answer
-            self.last_error = f"{type(exc).__name__}: {exc}"
+            self.last_error = public_error(f"{type(exc).__name__}: {exc}")
             log.warning("vigilance archive: %s", self.last_error)
 
     async def _prune_if_due(self, storage: SQLiteWALStorage, now: float) -> None:

@@ -22,6 +22,7 @@ from collections.abc import Callable
 from typing import Any, Optional
 
 from app import clock
+from app.public_errors import public_error
 from app.services.storage_wal import SQLiteWALStorage
 
 log = logging.getLogger(__name__)
@@ -101,7 +102,7 @@ class SurfForecastArchive:
                 self._tasks.add(task)
                 task.add_done_callback(self._tasks.discard)
         except Exception as exc:  # noqa: BLE001
-            self.last_error = f"{type(exc).__name__}: {exc}"
+            self.last_error = public_error(f"{type(exc).__name__}: {exc}")
             log.warning("surf forecast archive: %s", self.last_error)
 
     async def _write(self, kind: str, rows: list[tuple[Any, ...]], now: int) -> None:
@@ -114,7 +115,7 @@ class SurfForecastArchive:
                 self._pruned_at = now
                 await clock.run_blocking(storage.prune_surf_forecast, now - self.keep_days * 86_400)
         except Exception as exc:  # noqa: BLE001
-            self.last_error = f"{type(exc).__name__}: {exc}"
+            self.last_error = public_error(f"{type(exc).__name__}: {exc}")
             log.warning("surf forecast archive: %s", self.last_error)
 
     async def settle(self) -> None:

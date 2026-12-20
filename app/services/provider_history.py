@@ -29,6 +29,7 @@ from app.models.provider_history import (
     ProviderMonthResponse,
     ProviderMonthTotals,
 )
+from app.public_errors import public_error
 from app.services.storage_wal import PROVIDER_HOUR_COLUMNS, SQLiteWALStorage
 
 log = logging.getLogger(__name__)
@@ -159,7 +160,7 @@ class ProviderHistory:
                 try:
                     await clock.run_blocking(self._storage().add_provider_hours, rows)
                 except Exception as exc:  # noqa: BLE001 - the history never makes the API fail
-                    self.last_error = f"{type(exc).__name__}: {exc}"[:240]
+                    self.last_error = (public_error(f"{type(exc).__name__}: {exc}") or "")[:240]
                     log.warning("provider history: write failed (%s)", self.last_error)
                     return 0
                 self.last_write_utc = int(clock.wall())
@@ -187,7 +188,7 @@ class ProviderHistory:
         try:
             await clock.run_blocking(self._storage().prune_provider_hours, before)
         except Exception as exc:  # noqa: BLE001
-            self.last_error = f"{type(exc).__name__}: {exc}"[:240]
+            self.last_error = (public_error(f"{type(exc).__name__}: {exc}") or "")[:240]
 
     def start(self) -> None:
         """Write every ``FLUSH_S`` seconds and before the end of each hour, in the background (when the application starts)."""
@@ -209,7 +210,7 @@ class ProviderHistory:
             try:
                 await self.flush()
             except Exception as exc:  # noqa: BLE001 - the loop goes on
-                self.last_error = f"{type(exc).__name__}: {exc}"[:240]
+                self.last_error = (public_error(f"{type(exc).__name__}: {exc}") or "")[:240]
 
     # ------------------------------------------------------------------ reading
 

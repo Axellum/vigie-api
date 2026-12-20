@@ -64,6 +64,7 @@ from app.collectors.swic_cap import (
 from app.collectors.swic_registry import SwicSource
 from app.collectors.swic_terms import OWN_FEEDS, credit_of
 from app.models.vigilance import Vigilance
+from app.public_errors import public_error
 
 SOURCE_TTL_S = 300  # 5 minutes: see docs/data-sources.md
 HEAVY_FEED_STEP_BYTES = 64 * 1024  # a feed that cannot be asked conditionally waits one more TTL per this many bytes
@@ -373,8 +374,8 @@ class SwicCollector(BaseCollector[SwicFeed]):
     def _record_failure(self, error_msg: str, cache_key: str = "global") -> None:
         count = self._service_failures.get(cache_key, (0, 0.0))[0] + 1
         self._service_failures[cache_key] = (count, clock.monotonic())
-        self._service_errors[cache_key] = error_msg.removeprefix("ValueError: ")[:300]
-        self.last_error = error_msg[:240]
+        self._service_errors[cache_key] = (public_error(self.redact(error_msg)) or "").removeprefix("ValueError: ")[:300]
+        self.last_error = self.public_error(error_msg)
         self.consecutive_failures = sum(1 for failures, _ in self._service_failures.values() if failures >= SERVICE_FAILURES_BEFORE_BACKOFF)
 
     def _record_success(self, elapsed_ms: float, cache_key: str, data: Any, ttl_seconds: Optional[float] = None, validators: Optional[dict[str, str]] = None) -> None:
