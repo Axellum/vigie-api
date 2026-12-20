@@ -265,8 +265,8 @@ est gardé comme « rien là » pendant le même temps).
   que lorsque l'instance les donne (`hourly`, ADR 0040) ; une instance qui ne les donne pas ne propose que les jours. L'état
   vient du code WMO de la réponse ; « nuit claire » est décidé par le soleil au lieu, pas à l'endroit où se trouve Home
   Assistant. Là où l'API lit le radar de Météo-France pour la pluie du moment (France métropolitaine, Corse, Martinique et
-  Guadeloupe, ADR 0082), ce code suit le radar : une pluie mesurée sur le lieu rend l'état pluvieux, aucune pluie mesurée
-  autour rend nuageux un code de pluie.
+  Guadeloupe, ADR 0082), ce code suit le radar : la pluie du moment rend l'état pluvieux, et sans pluie du moment, aucune pluie
+  mesurée autour rend nuageux un code de pluie.
 - **Pluie dans l'heure** (mm) : la somme des quatre pas de 15 minutes de la prévision immédiate de la réponse
   (`rain_nowcast`), avec les pas, le début du premier (`start_utc`, secondes d'époque UTC), `rain_expected_60m` et `max_mm_h`
   dans les attributs. **Inconnue quand un pas est inconnu**, jamais 0. Les pas sont l'heure à partir de la limite de 5 minutes
@@ -278,9 +278,11 @@ est gardé comme « rien là » pendant le même temps).
   créneaux de l'ancienne « pluie dans l'heure » de Météo-France (5 minutes pendant la première demi-heure, puis 10 ; chacun
   avec `start`, `minutes`, `mm_h`, les créneaux de 10 minutes gardant la plus forte de leurs deux intensités) ; ailleurs, les
   deux valent null. **S'il pleut maintenant** (`wet_now`) est mesuré sur la dernière image du radar de Météo-France là où
-  l'API la lit (`wet_now_source` à `radar`, avec `radar_utc`, `radar_mm_h` et `radar_near_mm_h`, ADR 0082), sinon sur le pas
-  de la prévision qui contient maintenant (`forecast`) : le PIAF paraît un quart d'heure après son heure, son pas du moment
-  est donc une prévision faite avant. Le premier créneau (les 5 minutes du moment) est alors celui du radar, de même que le
+  l'API la lit (`wet_now_source` à `radar`, avec `radar_utc`, `radar_mm_h`, `radar_near_mm_h` et `radar_far_mm_h`,
+  ADR 0082 ; en France métropolitaine, il pleut aussi quand le pas du moment de la prévision est pluvieux et que le radar
+  mesure une averse à 5 km ou moins, ADR 0100), sinon sur le pas de la prévision qui contient maintenant (`forecast`) : le
+  PIAF paraît un quart d'heure après son heure, son pas du moment est donc une prévision faite avant. Le premier créneau (les
+  5 minutes du moment) est alors celui du radar quand il a mesuré de la pluie sur le lieu (sinon le pas de la prévision), de même que le
   début du capteur « prochaine pluie » au format Météo-France tant qu'il pleut ; la carte dit « Il pleut » d'après le radar
   aussi. En Martinique et en Guadeloupe, l'API ne donne que la **demi-heure suivante** (le radar de Météo-France
   prolongé par Vigie, `horizon_minutes` à 30 dans les attributs, ADR 0050) : le capteur et le capteur « prochaine pluie » au

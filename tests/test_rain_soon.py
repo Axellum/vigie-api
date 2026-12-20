@@ -134,6 +134,7 @@ async def test_each_place_reads_its_source_in_the_order_asked(sim_clock: SimCloc
         "max_mm_h",
         "radar_mm_h",
         "radar_near_mm_h",
+        "radar_far_mm_h",
     }
     # Without the radar mosaics, whether it rains now is the forecast's step of now.
     assert paris.wet_now_source == "forecast" and paris.radar_utc is None and paris.radar_mm_h is None

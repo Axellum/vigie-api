@@ -294,15 +294,34 @@ RAIN_SOON_STEPS = (
     "radar_utc",
     "radar_mm_h",
     "radar_near_mm_h",
+    "radar_far_mm_h",
 )
-RAIN_SOON_DERIVED = ["wet_now", "wet_now_source", "rain_starts_utc", "rain_ends_utc", "max_mm_h", "radar_mm_h", "radar_near_mm_h"]
+RAIN_SOON_DERIVED = [
+    "wet_now",
+    "wet_now_source",
+    "rain_starts_utc",
+    "rain_ends_utc",
+    "max_mm_h",
+    "radar_mm_h",
+    "radar_near_mm_h",
+    "radar_far_mm_h",
+]
 
 
 def rain_soon_place(
-    at: int, *, wet: bool = True, at_mm_h: float = 4.0, near_mm_h: float = 4.0, source: str = "radar", status: str = "ok"
+    at: int,
+    *,
+    wet: bool = True,
+    at_mm_h: float = 4.0,
+    near_mm_h: float = 4.0,
+    far_mm_h: float | None = 4.0,
+    rates: list[float] | None = None,
+    source: str = "radar",
+    status: str = "ok",
 ) -> dict[str, Any]:
     """A place of ``/v1/rain/soon`` read at ``at`` (UTC epoch seconds): by default the radar measures 4 mm/h on it in its image of
-    the 5 minutes just over, which PIAF did not forecast (its twelve steps are dry). ``source`` `forecast`: no radar image read."""
+    the 5 minutes just over, which PIAF did not forecast (its twelve steps are dry; ``rates``: other steps). ``source`` `forecast`:
+    no radar image read."""
     if status != "ok":  # `outside`, or `unknown`: a place the sources cannot give now
         return {"lat": 45.0, "lon": 5.0, "status": status, **dict.fromkeys(RAIN_SOON_STEPS), "rate_5m_mm_h": []}
     boundary = at // 300 * 300
@@ -315,8 +334,8 @@ def rain_soon_place(
         "start_utc": boundary,
         "interval_minutes": 5,
         "horizon_minutes": 60,
-        "rate_5m_mm_h": [0.0] * 12,
-        "max_mm_h": 0.0,
+        "rate_5m_mm_h": [0.0] * 12 if rates is None else rates,
+        "max_mm_h": 0.0 if rates is None else max(rates),
         "wet_now": wet,
         "wet_now_source": source,
         "rain_starts_utc": boundary if wet else None,
@@ -324,6 +343,7 @@ def rain_soon_place(
         "radar_utc": boundary if radar else None,
         "radar_mm_h": at_mm_h if radar else None,
         "radar_near_mm_h": near_mm_h if radar else None,
+        "radar_far_mm_h": far_mm_h if radar else None,
     }
 
 
@@ -336,6 +356,9 @@ def rain_soon(at: int, **place: Any) -> dict[str, Any]:
         "radar_wet_at_mm_h": 0.1,
         "radar_wet_near_mm_h": 0.5,
         "radar_near_m": 1000,
+        "radar_wet_far_mm_h": 0.5,
+        "radar_far_m": 5000,
+        "forecast_wet_now_mm_h": 0.1,
         "places": [rain_soon_place(at, **place)],
         "derived": RAIN_SOON_DERIVED,
         "note": "The rain of the next minutes at each place, every 5 minutes.",

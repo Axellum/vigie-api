@@ -199,6 +199,41 @@ def test_the_weather_code_of_now_is_set_as_the_api_sets_it(
     assert weather_code_of_now(current, now) == expected
 
 
+# A shower measured within 5 km, not on the place, with the forecast's step of now wet: the API says it rains (ADR 0100 of the API).
+CLOSE_BY = {"wet": True, "at_mm_h": 0.0, "near_mm_h": 0.0, "far_mm_h": 4.0}
+
+
+@pytest.mark.parametrize(
+    ("current", "now", "expected"),
+    [
+        ({"weather_code": 3, "temp_c": 15.1}, place(**CLOSE_BY, rates=[0.36] + [0.0] * 11), (61, 3)),  # the forecast's rate
+        ({"weather_code": 3, "temp_c": 15.1}, place(**CLOSE_BY, rates=[3.0] + [0.0] * 11), (63, 3)),
+        ({"weather_code": 61, "temp_c": 15.1}, place(**CLOSE_BY, rates=[0.36] + [0.0] * 11), (61, None)),  # rain now: not overcast
+        ({"weather_code": 61, "temp_c": 15.1}, place(wet=False, at_mm_h=0.0, near_mm_h=0.0, far_mm_h=4.0), (3, 61)),  # forecast dry
+    ],
+)
+def test_the_weather_code_of_a_shower_close_by_is_the_forecasts_rain(
+    current: dict[str, Any], now: dict[str, Any], expected: tuple[int | None, int | None]
+) -> None:
+    assert weather_code_of_now(current, now, RAIN_READ_UTC) == expected
+    newer = with_rain_of_now(recorded(POINT), {**answer(), "places": [now]})
+    assert newer is not None and newer["rain_nowcast"]["radar_far_mm_h"] == now["radar_far_mm_h"]
+
+
+def test_the_forecasts_step_of_now_is_the_one_that_holds_the_time_of_the_answer() -> None:
+    """The steps start at the boundary the API read them at: an answer made 10 minutes later has its now in the third step."""
+    later = {**place(**CLOSE_BY, rates=[0.0, 0.0, 3.0] + [0.0] * 9), "start_utc": RAIN_READ_UTC // 300 * 300 - 600}
+    assert weather_code_of_now({"weather_code": 3, "temp_c": 15.1}, later, RAIN_READ_UTC) == (63, 3)
+    assert weather_code_of_now({"weather_code": 3, "temp_c": 15.1}, later, RAIN_READ_UTC + 300) == (61, 3)  # past the steps' wet one
+    assert weather_code_of_now({"weather_code": 3, "temp_c": 15.1}, later) == (61, 3)  # without the time: the lightest rain
+
+
+def test_a_shower_close_by_read_between_two_reads_of_the_weather_takes_the_forecasts_rain() -> None:
+    newer = with_rain_of_now(recorded(POINT), answer(**CLOSE_BY, rates=[3.0] + [0.0] * 11))
+    assert newer is not None
+    assert newer["current"]["weather_code"] == 63 and newer["current"]["model_weather_code"] == 1  # the step of the answer's time
+
+
 def test_the_rain_is_read_again_only_where_it_is_given_by_5_minutes() -> None:
     point = recorded(POINT)
     assert reads_rain_every_5_minutes(point)

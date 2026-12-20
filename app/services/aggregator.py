@@ -306,7 +306,7 @@ from app.services.health import HealthService
 from app.services.moon import moon_sky
 from app.services.places import FaultIndex, NearPlacesService, PlaceSettings
 from app.services.provider_history import ProviderHistory
-from app.services.rain_now import RainNow, measured_rain_now, weather_code_now
+from app.services.rain_now import RainNow, forecast_step_now, measured_rain_now, weather_code_now
 from app.services.rain_soon import read_steps
 from app.services.storage_wal import DEFAULT_WATCHLIST_SEED, SQLiteWALStorage
 from app.services.towns_weather import TownsWeatherService, load_towns, self_hosted_forecast_url
@@ -526,17 +526,20 @@ def rain_nowcast_of(
 
 
 def _with_rain_now(block: RainNowcast, rain_now: Optional[RainNow], now_s: Optional[float]) -> RainNowcast:
-    """``wet_now`` of a ``rain_nowcast`` block: measured by the radar when it was read, else the forecast's step of now."""
+    """``wet_now`` of a ``rain_nowcast`` block: from the radar when it was read (rain measured on the place, or the forecast's step of
+    now wet with a shower measured close by: ``RainNow.wet_with``, ADR 0100), else the forecast's step of now."""
     if rain_now is not None:
+        wet = rain_now.wet_with(forecast_step_now(block.start_utc, block.rate_5m_mm_h, now_s))
         return block.model_copy(
             update={
-                "wet_now": rain_now.wet,
+                "wet_now": wet,
                 "wet_now_source": "radar",
                 "radar_utc": rain_now.image_utc,
                 "radar_mm_h": rain_now.at_mm_h,
                 "radar_near_mm_h": rain_now.near_mm_h,
+                "radar_far_mm_h": rain_now.far_mm_h,
                 # rain now is rain within the hour, whatever the forecast's steps say
-                "rain_expected_60m": True if rain_now.wet else block.rain_expected_60m,
+                "rain_expected_60m": True if wet else block.rain_expected_60m,
                 "attribution": merge_credits(block.attribution, credit_text(RADAR_NOW_CREDIT)),
             }
         )
@@ -548,9 +551,12 @@ def _with_rain_now(block: RainNowcast, rain_now: Optional[RainNow], now_s: Optio
     return block.model_copy(update={"wet_now": forecast, "wet_now_source": "forecast"})
 
 
-def _with_measured_rain(current: CurrentWeather, rain_now: Optional[RainNow]) -> CurrentWeather:
-    """The current weather with its weather code set by the radar where it was read (``weather_code_now``, ADR 0082)."""
-    code = weather_code_now(current.weather_code, rain_now, current.temp_c)
+def _with_measured_rain(
+    current: CurrentWeather, rain_now: Optional[RainNow], forecast_now_mm_h: Optional[float] = None
+) -> CurrentWeather:
+    """The current weather with its weather code set by the radar where it was read, the forecast's step of now
+    (``forecast_now_mm_h``) taken in (``weather_code_now``, ADR 0082 and 0100)."""
+    code = weather_code_now(current.weather_code, rain_now, current.temp_c, forecast_now_mm_h)
     if code == current.weather_code:
         return current
     return current.model_copy(update={"weather_code": code, "model_weather_code": current.weather_code})
@@ -3074,7 +3080,11 @@ class AggregatorService:
                 local_level = SeverityLevel.ORANGE
 
         current_weather: Optional[CurrentWeather] = (
-            _with_measured_rain(self._with_air_quality(weather_bundle["current"], aqi_status), rain_now)
+            _with_measured_rain(
+                self._with_air_quality(weather_bundle["current"], aqi_status),
+                rain_now,
+                forecast_step_now(rain_nowcast.start_utc, rain_nowcast.rate_5m_mm_h, now_s),
+            )
             if weather_bundle
             else None
         )
