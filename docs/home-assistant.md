@@ -561,7 +561,7 @@ weather of the top and of the base each at its own altitude.
 **The hours and the days of the home page** come in three styles. *Clouds*, the default, draws them as the Meridien screen
 does: the clouds by level (high, middle, low), the light of the sun, a curve of the temperatures and the rain in columns, an
 hour to a column. *Classic* gives a tile to each hour and each day, closer to the first versions of the card: the icon, the
-temperatures (with a bar of the day on the scale of all of them), the rain (its amount, or its chance), the snow, the sunshine,
+temperatures, the rain (its amount, or its chance), the snow, the sunshine,
 the wind and the strong gusts. *Drawn sky* (`sky`) gives each hour and each day a case with a small header (the hour; the
 day), coloured from plain to gold by the sunshine (the light of the hour; the hours of sunshine of the day over its daylight), and the sky of the Meridien screen painted under it: night to day with the sunrise and the sunset, grey under the clouds and blue in the sun, the stars at night and
 the glow of the dawn and the dusk; the three layers of clouds packed at the top, as thick as they cover, the bolt of a storm in them; under them what
@@ -578,7 +578,7 @@ part, less the middle and low clouds, at night only), the disc at the top in its
 from the passes the instance computes (`moon` of the answer: an instance that does not give them draws no moon); the times of the
 sun and the moon are not written over the hours, a point at the foot of the arc of the sun marks its rise and its set. Under the sky, the wind is a
 band tinted by its force (slate up to 30 km/h, then ochre, orange, red from 60 km/h; a strong gust counts for 60 % of its
-speed), with where it comes from, its speed and, 5 km/h or more above it, its gust ("11–21"). The days start tomorrow (the hours have today), with
+speed), with where it comes from, its speed and, 5 km/h or more above it, its gust in a small chip after it. The days start tomorrow (the hours have today), with
 one day less in view than in the other styles, for larger cases; their curve writes the high and the low of each day, at their
 hour and inside its column (the other styles write its peaks and dips). The current hour has a case twice as wide with its details at the finest
 step of the answer: the temperature of now to a tenth, the light in W/m², its rain by 5 minutes (the drops over the minutes of
@@ -596,6 +596,15 @@ line when they go through it, which gives way to the figures written across it. 
 coloured as the air. Each figure reads at 4.5:1 at least where it is written: on the card and the tiles, on the columns of the
 clouds style (through their tint at the height of the figure, under the whole figure: across the edge of a night or of two days,
 on both), and on the scene of the beach, dark in both themes.
+
+**The figures of the strips in the colours of their steps, and no dash.** In the three styles a figure takes the colour of its
+step, the same as in the tables of the Sea and the Mountain, and keeps the colour of the text under the first: the wind and the
+gusts from 20, 30, 40 and 60 km/h; the rain of an hour in the classes of the radar, and the rain of a day in the class of its
+wettest hour; the chance of rain from 30 and 60 % in the first two classes of the radar; the sunshine of a day from 1, 3 and 6
+hours in golds; the fresh snow from 1, 5 and 20 cm in lavenders; the temperatures in their own colours. Each reads at 4.5:1 at
+least on the card, on a day's tile, a night's and a sunny column of the clouds style, in both themes. No dash: a value the
+answer does not give is left out; the days of the classic style have no bar from their low to their high, and the rain of the
+clouds style no line under it.
 
 **Each strip its style, and only the blocks wanted.** The hours and the days can each take their own style (`hours_style`,
 `days_style`; `forecast_style` sets both, as in the cards set up before them). The drawn sky can show its rain in a ribbon

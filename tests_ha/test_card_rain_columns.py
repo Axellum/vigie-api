@@ -127,8 +127,8 @@ def test_the_hours_draw_a_column_per_quarter_hour_then_per_hour_in_the_colours_o
     assert cols[0]["w"] < cw / 4 + 0.5 and cols[1]["w"] < cw / 4 + 0.5  # a quarter hour of an hour's column
     assert abs(cols[2]["w"] - (cw - 8 - 1)) < 0.1  # an hour: the whole column, 4 px off its sides, 1 px apart
     assert cols[3]["x"] > 380  # scrolled to
-    # A thin line under every hour, the 72 hours.
-    assert hours_block(home).count('class="rb"') == 72
+    # No line under the hours since 2026-12-20 (the owner: "take the dash away"): a dry hour has nothing under it.
+    assert 'class="rb"' not in hours_block(home)
 
 
 def test_the_height_of_a_column_is_logarithmic_each_class_one_notch_higher() -> None:
@@ -162,7 +162,7 @@ def test_the_days_take_the_rain_hours_of_the_answer_by_three_hours() -> None:
     point["rain_hourly"] = {"start_utc": HOUR, "interval_minutes": 60, "mm_per_step": values}
     home = render(point)["home"]
     days = days_block(home)
-    assert days.count('class="rb"') == 9  # every day but the unknown one
+    assert 'class="rb"' not in days  # no line under the rain of the days (2026-12-20)
     cols = columns(days)
     assert [c["fill"] for c in cols] == ["#22c55e"]  # 3 mm/h, the bin 09:00 to 12:00
     cw = 380 / 5  # 5 days in view on a phone (7 before 2026-12-12)
@@ -176,12 +176,7 @@ def test_without_rain_hourly_the_days_take_the_hours_and_a_day_without_any_says_
     the others: their total under their columns, as every day."""
     days = days_block(render(ANGOULEME)["home"])
     assert amounts(days) == ["21 mm", "0,5 mm", "4 mm", "8 mm", "sec", "sec", "sec", "0,8 mm", "sec", "sec"]
-    bases = re.findall(r'<rect class="rb" x="([\d.]+)" y="24" width="([\d.]+)"', days)
-    assert len(bases) == 4
-    cw = 380 / 5
-    assert abs(float(bases[1][1]) - (cw - 12)) < 0.2  # a whole day
-    # Today from 21:00 (local), the fourth day to 21:00, the end of the 72 hours.
-    assert abs(float(bases[0][1]) - 3 / 24 * (cw - 12)) < 0.2 and abs(float(bases[3][1]) - 21 / 24 * (cw - 12)) < 0.2
+    assert 'class="rb"' not in days  # no line under the rain of the days (2026-12-20: "take the dash away")
 
 
 def test_the_strips_go_on_over_every_hour_and_every_day_scrolled_to() -> None:

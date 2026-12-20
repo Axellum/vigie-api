@@ -590,7 +590,7 @@ plus froide de 2,6 °C). La page Montagne demande la météo du sommet et de la 
 **Les heures et les jours de l'accueil** existent en trois styles. *Nuages*, par défaut, les dessine comme l'écran Meridien :
 les nuages par étage (hauts, moyens, bas), la lumière du soleil, une courbe des températures et la pluie en colonnes, une
 heure par colonne. *Classique* donne une tuile à chaque heure et à chaque jour, plus proche des premières versions de la
-carte : l'icône, les températures (avec une barre du jour sur l'échelle de tous les jours), la pluie (sa quantité, ou sa
+carte : l'icône, les températures, la pluie (sa quantité, ou sa
 probabilité), la neige, le soleil, le vent et les fortes rafales. *Ciel dessiné* (`sky`) donne à chaque heure et à chaque
 jour une case avec un petit en-tête (l'heure ; le jour), teinté du neutre au doré selon l'ensoleillement (la lumière de
 l'heure ; les heures de soleil du jour sur sa durée), et dessous le ciel de l'écran Meridien : de la nuit au jour avec le lever et le coucher du soleil, gris sous
@@ -605,7 +605,7 @@ moyens et bas, la nuit seulement), le disque au sommet dans sa phase et éclair�
 calcule l'instance (`moon` de la réponse : une instance qui ne les donne pas ne dessine pas de lune) ; les heures du soleil et
 de la lune ne sont pas écrites sur les heures, un point au pied de l'arc du soleil marque son lever et son coucher. Sous le ciel, le vent est une bande teintée par sa force (ardoise jusqu'à 30 km/h,
 puis ocre, orange, rouge dès 60 km/h ; une forte rafale compte pour 60 % de sa vitesse), avec sa provenance, sa vitesse et,
-5 km/h ou plus au-dessus, sa rafale (« 11–21 »).
+5 km/h ou plus au-dessus, sa rafale dans une petite pastille après elle.
 Les jours commencent demain (les heures ont aujourd'hui), avec un jour de moins en vue que dans les autres styles, pour des
 cases plus grandes ; leur courbe écrit le maximum et le minimum de chaque jour, à leur heure et dans sa colonne (les autres
 styles écrivent ses sommets et ses creux).
@@ -625,6 +625,15 @@ les chiffres écrits en travers. Le ressenti et l'eau de mer sont colorés comme
 il est écrit : sur la carte et les tuiles, sur les colonnes du style Nuages (à travers leur teinte à la hauteur du chiffre, sous
 tout le chiffre : à cheval sur le bord d'une nuit ou de deux jours, sur les deux) et sur la scène de la plage, sombre dans les
 deux thèmes.
+
+**Les chiffres des bandes aux couleurs de leurs crans, et aucun tiret.** Dans les trois styles, un chiffre prend la couleur de
+son cran, la même que dans les tableaux de la Mer et de la Montagne, et garde la couleur du texte sous le premier : le vent et
+les rafales dès 20, 30, 40 et 60 km/h ; la pluie d'une heure aux classes du radar, et la pluie d'un jour à la classe de son heure
+la plus pluvieuse ; la probabilité de pluie dès 30 et 60 % aux deux premières classes du radar ; le soleil d'un jour dès 1, 3 et
+6 heures en dorés ; la neige fraîche dès 1, 5 et 20 cm en lavandes ; les températures dans leurs couleurs. Chacun se lit à 4,5:1
+au moins sur la carte, sur une tuile de jour, de nuit et sur une colonne ensoleillée du style Nuages, dans les deux thèmes.
+Aucun tiret : une valeur que la réponse ne donne pas est masquée ; les jours du style Classique n'ont plus de barre du minimum
+au maximum, ni la pluie du style Nuages de trait sous elle.
 
 **Chaque bande son style, et seulement les blocs voulus.** Les heures et les jours peuvent prendre chacun leur style
 (`hours_style`, `days_style` ; `forecast_style` règle les deux, comme dans les cartes réglées avant eux). Le ciel dessiné peut
