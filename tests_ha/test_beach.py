@@ -266,6 +266,19 @@ def test_the_outlook_the_air_and_the_floor_are_trimmed_and_never_invented() -> N
     assert beach_seabed({**SEABED, "profiles": None}) is None
 
 
+def test_the_air_of_the_beach_tab_reaches_as_far_as_its_table() -> None:
+    # A real full answer of /v1/point (Lorient, 2026-12-11) gives 72 hours of air, none without its temperature or its rain: the
+    # Beach tab keeps them all, as far as its table of BEACH_OUTLOOK_HOURS. It kept 48: past them the table showed "–" for the
+    # air and the rain while the wind, the waves and the tide went on (seen on 2026-12-20).
+    lorient = recorded("point_lorient_2026-12-11.json")
+    air = beach_weather(lorient, lorient["server_utc"])
+    assert air is not None and len(lorient["hourly"]) == 72
+    assert [h["time_utc"] for h in air["hourly"]] == [h["time_utc"] for h in lorient["hourly"]]
+    assert air["hourly"][-1]["time_utc"] - lorient["server_utc"] > 70 * 3600
+    assert all(h["temp_c"] is not None and h["precipitation_mm"] is not None for h in air["hourly"])
+    assert BEACH_WEATHER_HOURS == BEACH_OUTLOOK_HOURS
+
+
 def test_the_trimmed_answers_keep_only_the_window() -> None:
     hours = beach_forecast(FORECAST, READ_UTC)["hours"]
     assert len(hours) == BEACH_HOURS + 1 and beach_forecast({"spot": {}}, READ_UTC) is None
