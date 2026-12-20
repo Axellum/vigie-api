@@ -13,6 +13,12 @@ says where each comes from and under which licence). Nothing is fetched at run t
   ``GEOCODE_MARGIN_DEG`` (0.02 degree, about 2 km). The MeteoAlarm ``EMMA_ID`` shapes are NOT bundled (no licence, see ``SOURCES.md``);
   an operator can build them for his own instance (``tools/build_geometries.py --emma``), and the file is read
   when it is there: ``VIGIE_EMMA_GEOMETRIES``, else ``app/data/local/emma_id.geojson.gz``.
+- ``departments-fr.geojson.gz``: the departments of metropolitan France as the IGN draws them (ADMIN EXPRESS, borders within 90 m),
+  used only to tell **which department a point is in** (they take the place of the NUTS3 shapes in ``codes_at``). The NUTS3 shapes
+  above come from Natural Earth at 1:10 million: they put Boulogne-Billancourt in Paris and 141 beaches in no department. A
+  warning is still drawn with the light shapes (``get``). These departments were simplified together and leave no gap between
+  neighbours, so a point in none of them is at sea or abroad: it belongs to the **nearest** one within the margin (a beach on the
+  sand, below the line the IGN draws the coast with), not to every one within 2 km.
 
 A code without a shape here cannot be matched to a point: the answer says so (``coverage``), it never guesses.
 
@@ -30,9 +36,9 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any, Literal, Optional
 
-from shapely import STRtree
+from shapely import STRtree, from_geojson
 from shapely.affinity import scale
-from shapely.geometry import Point, shape
+from shapely.geometry import Point, box, shape
 from shapely.geometry.base import BaseGeometry
 from shapely.ops import nearest_points
 
@@ -45,6 +51,7 @@ DATA_DIR = Path(__file__).resolve().parents[1] / "data"
 BORDER_MARGIN_DEG = 0.02  # a point this close to a border counts as inside the country (simplified borders)
 COAST_MARGIN_DEG = 0.25  # a point at sea belongs to the nearest country this close
 GEOCODE_MARGIN_DEG = 0.02  # a point in no shape of a code system belongs to the shapes this close
+NEAREST_TIE_DEG = 0.001  # in a code system with no gap, the shapes this much farther than the nearest one count as near too
 
 # How far from a point a river section (a line) still counts. 5 km: the lines of Vigicrues are simplified, the flood plain
 # of a large river is several kilometres wide, and a flood vigilance is a heads-up; the distance is returned with the
@@ -120,10 +127,16 @@ class CountryIndex:
 class GeometryIndex:
     """The shapes of the codes a warning names its area with, by ``(scheme, code)``."""
 
-    def __init__(self, shapes: dict[tuple[str, str], BaseGeometry]) -> None:
+    def __init__(self, shapes: dict[tuple[str, str], BaseGeometry], placing: Optional[dict[tuple[str, str], BaseGeometry]] = None) -> None:
+        """``shapes``: what a code is drawn with (``get``). ``placing``: finer shapes of some of these codes, that tell which code a
+        point is in (``codes_at``) in their place."""
         self._shapes = shapes
-        self._keys = list(shapes)
-        self._tree = STRtree([shapes[key] for key in self._keys]) if shapes else None
+        fine = {key: area for key, area in (placing or {}).items() if key in shapes}
+        placed = {**shapes, **fine}
+        self._keys = list(placed)
+        self._tree = STRtree([placed[key] for key in self._keys]) if placed else None
+        # The code systems whose every shape is a finer one: they leave no gap, a point outside them all takes the nearest.
+        self._gapless = {scheme for scheme, _ in fine} - {scheme for scheme, code in shapes if (scheme, code) not in fine}
 
     @classmethod
     def from_features(cls, features: list[dict[str, Any]]) -> "GeometryIndex":
@@ -137,7 +150,7 @@ class GeometryIndex:
 
     @classmethod
     def from_disk(cls, data_dir: Path = DATA_DIR) -> "GeometryIndex":
-        """The bundled shapes, plus the operator's own EMMA_ID file when there is one."""
+        """The bundled shapes, plus the operator's own EMMA_ID file when there is one, and the departments that place a point."""
         paths = sorted(data_dir.glob("geocodes-*.geojson.gz"))
         local = os.environ.get("VIGIE_EMMA_GEOMETRIES", "").strip()
         emma = Path(local) if local else data_dir / "local" / "emma_id.geojson.gz"
@@ -146,7 +159,8 @@ class GeometryIndex:
         features: list[dict[str, Any]] = []
         for path in paths:
             features.extend(_load_features(path))
-        return cls.from_features(features)
+        drawn = cls.from_features(features)._shapes
+        return cls(drawn, placing_shapes(data_dir / "departments-fr.geojson.gz"))
 
     def has(self, scheme: str, code: str) -> bool:
         return (scheme, code) in self._shapes
@@ -155,17 +169,30 @@ class GeometryIndex:
         return self._shapes.get((scheme, code))
 
     def codes_at(self, lat: float, lon: float) -> set[tuple[str, str]]:
-        """The ``(scheme, code)`` a position belongs to: for each code system the shapes it lies in, else the ones within the margin."""
+        """The ``(scheme, code)`` a position belongs to: for each code system the shapes it lies in, else the ones within the margin
+        (in a code system with no gap, the nearest of them)."""
         if self._tree is None:
             return set()
         point = Point(lon, lat)
         exact = {self._keys[i] for i in self._tree.query(point, predicate="covered_by")}
         found = set(exact)
         in_scheme = {scheme for scheme, _ in exact}
-        for i in self._tree.query(point.buffer(GEOCODE_MARGIN_DEG), predicate="intersects"):
-            scheme, _ = self._keys[i]
-            if scheme not in in_scheme:
-                found.add(self._keys[i])
+        near: dict[str, list[tuple[float, tuple[str, str]]]] = {}
+        margin = GEOCODE_MARGIN_DEG
+        # The shapes whose box is near, then the distance to the ones of a code system the point lies in no shape of (the coast).
+        for i in self._tree.query(box(lon - margin, lat - margin, lon + margin, lat + margin)):
+            key = self._keys[i]
+            if key[0] in in_scheme:
+                continue
+            distance = float(self._tree.geometries[i].distance(point))
+            if distance <= margin:
+                near.setdefault(key[0], []).append((distance, key))
+        for scheme, items in near.items():
+            if scheme in self._gapless:
+                nearest = min(distance for distance, _ in items)
+                found.update(key for distance, key in items if distance <= nearest + NEAREST_TIE_DEG)
+            else:
+                found.update(key for _, key in items)
         return found
 
     def schemes(self) -> dict[str, int]:
@@ -174,6 +201,27 @@ class GeometryIndex:
         for scheme, _ in self._shapes:
             counts[scheme] = counts.get(scheme, 0) + 1
         return counts
+
+
+def placing_shapes(path: Path) -> dict[tuple[str, str], BaseGeometry]:
+    """The finer shapes of ``path`` that place a point, under every code they hold (``codes``: the old NUTS3 code and the new one).
+
+    The geometries are read by GEOS in one pass (``shapely.from_geojson``: 0.2 s, against 0.7 s feature by feature), and the
+    coordinates are dropped as soon as Python has read them (the properties are all it needs from them).
+    """
+    if not path.is_file():
+        return {}
+    text = gzip.decompress(path.read_bytes()).decode("utf-8")
+    features = json.loads(text, object_pairs_hook=lambda pairs: {key: value for key, value in pairs if key != "coordinates"}).get("features")
+    areas = list(getattr(from_geojson(text), "geoms", []))
+    if not isinstance(features, list) or len(areas) != len(features):
+        raise ValueError(f"{path.name} is not a FeatureCollection with a geometry in every feature")
+    shapes: dict[tuple[str, str], BaseGeometry] = {}
+    for item, area in zip(features, areas, strict=True):
+        props = item.get("properties") or {}
+        for code in props.get("codes") or [props["code"]]:
+            shapes[(str(props["scheme"]), str(code))] = area
+    return shapes
 
 
 @lru_cache(maxsize=1)

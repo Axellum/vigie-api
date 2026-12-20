@@ -138,8 +138,8 @@ A river section is a **line**, not an area: a position is matched when it lies w
 
 ### Shapes, to tell whether a point is in the area of a warning
 
-A warning names its area with a polygon or with codes. The API needs the shape of a code to test a point. Two
-small files are bundled (`app/data/`, rebuilt by [`tools/build_geometries.py`](tools/build_geometries.py), checked
+A warning names its area with a polygon or with codes. The API needs the shape of a code to test a point. Small
+files are bundled (`app/data/`, rebuilt by [`tools/build_geometries.py`](tools/build_geometries.py), checked
 on 2026-10-20); nothing is read from these sources while the API runs.
 
 | Data | Used for | Licence | Size, simplification | What it does not do |

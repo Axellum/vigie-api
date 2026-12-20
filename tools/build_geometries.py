@@ -28,6 +28,18 @@ What the default build writes, and the licence of every input (checked on 2026-1
   P300; Wikidata is **CC0**, https://www.wikidata.org/wiki/Wikidata:Licensing). Simplified with a tolerance
   of 0.005 degree (about 500 m), coordinates rounded to 3 decimals.
 
+- ``app/data/departments-fr.geojson.gz`` (``--departments-fr``): the departments of metropolitan France as the IGN draws them, to
+  tell **which department a point is in** (``GeometryIndex.codes_at``). The shapes of ``geocodes-nuts.geojson.gz`` come from Natural
+  Earth at 1:10 million: Boulogne-Billancourt or Vincennes fell in Paris, Dinard in the Côtes-d'Armor, and many beaches and
+  islands in no department at all. These stay what a warning is drawn with (light); these finer ones only place a point.
+  Input: the ``departement`` layer of IGN **ADMIN EXPRESS COG CARTO**, read once from the WFS of the Géoplateforme
+  (``data.geopf.fr``), **Licence Ouverte 2.0** (https://www.data.gouv.fr/datasets/admin-express-admin-express-cog-admin-express-cog-carto-admin-express-cog-carto-pe-admin-express-cog-carto-plus-pe,
+  ``lov2``, last updated 2026-11-23, read on 2026-12-20). The 96 departments are simplified together as one coverage
+  (``shapely.coverage_simplify``, tolerance 0.002 degree): two neighbours keep the same border, so no point falls in a gap
+  between them or in both. Coordinates on a grid of 0.0001 degree. Measured against the IGN's own shapes on 177,907 random
+  points: 0.11 % change department, all within 90 m of the border (less than the 0.01-degree node the site rounds a position
+  to). Each department carries the NUTS3 codes of ``geocodes-nuts.geojson.gz`` with its name (the old code and the new one).
+
 - ``app/data/provinces-tr.geojson.gz`` (``--provinces-tr``): the 81 provinces of Turkey for the unofficial pre-alert pilot
   (ADR 0011), keyed by ISO 3166-2 code (``TR-01`` to ``TR-81``), named in Turkish by Wikidata (**CC0**; "province of Turkey",
   Q48336), shapes from ``ne_10m_admin_1_states_provinces`` (**public domain**). Simplified with a tolerance of 0.005 degree.
@@ -72,11 +84,23 @@ NE_COUNTRIES_URL = f"{NE_BASE}/ne_10m_admin_0_countries.geojson"
 NE_ADMIN1_URL = f"{NE_BASE}/ne_10m_admin_1_states_provinces.geojson"
 WIKIDATA_SPARQL_URL = "https://query.wikidata.org/sparql"
 EMMA_URL = "https://gitlab.com/meteoalarm-pm-group/documents/-/raw/master/MeteoAlarm_Geocodes_2026_07_31.json"
+IGN_WFS_URL = "https://data.geopf.fr/wfs/ows"
+IGN_DEPARTMENTS_PARAMS = {
+    "SERVICE": "WFS",
+    "VERSION": "2.0.0",
+    "REQUEST": "GetFeature",
+    "TYPENAMES": "ADMINEXPRESS-COG-CARTO.LATEST:departement",
+    "OUTPUTFORMAT": "application/json",
+    "SRSNAME": "EPSG:4326",
+    "SORTBY": "code_insee",
+}
 
 COUNTRY_TOLERANCE_DEG = 0.01
 NUTS_TOLERANCE_DEG = 0.005
 EMMA_TOLERANCE_DEG = 0.005
 PROVINCE_TOLERANCE_DEG = 0.005
+DEPARTMENT_TOLERANCE_DEG = 0.002  # the departments that place a point, simplified as one coverage (borders move by 90 m at most)
+DEPARTMENT_GRID_DEG = 0.0001  # their coordinates (about 10 m), snapped so that the shapes stay valid
 DECIMALS = 3
 
 # Natural Earth draws a few places with no ISO code (``-99``). Three of them lie inside a country that has one, and are joined to it
@@ -153,13 +177,13 @@ def simplify(geometry: BaseGeometry, tolerance_deg: float) -> BaseGeometry:
     return simplified
 
 
-def feature(geometry: BaseGeometry, properties: dict[str, Any]) -> dict[str, Any]:
+def feature(geometry: BaseGeometry, properties: dict[str, Any], decimals: int = DECIMALS) -> dict[str, Any]:
     """A GeoJSON feature with rounded coordinates."""
     geo = mapping(geometry)
     return {
         "type": "Feature",
         "properties": properties,
-        "geometry": {"type": geo["type"], "coordinates": round_coordinates(geo["coordinates"])},
+        "geometry": {"type": geo["type"], "coordinates": round_coordinates(geo["coordinates"], decimals)},
     }
 
 
@@ -327,6 +351,45 @@ def build_turkey_provinces(admin1: Path, names: dict[str, str]) -> list[dict[str
     return sorted(features, key=lambda item: item["properties"]["code"])
 
 
+def build_departments_fr(source: Path, nuts: Path) -> list[dict[str, Any]]:
+    """The departments of metropolitan France of IGN ADMIN EXPRESS (``source``, the answer of the WFS), keyed by the NUTS3 codes that
+    ``nuts`` (``geocodes-nuts.geojson.gz``) gives to the same department: each department of ``DEPARTMENTS``, nothing else.
+
+    They are simplified together (a coverage): a border shared by two departments stays one line, with no gap and no overlap.
+    """
+    from shapely import coverage_simplify, set_precision
+
+    from app.collectors.meteofrance import DEPARTMENTS
+
+    answer = json.loads(source.read_text(encoding="utf-8"))
+    if answer.get("numberMatched") not in (None, answer.get("numberReturned"), len(answer["features"])):
+        raise ValueError(f"the WFS gave {len(answer['features'])} of {answer.get('numberMatched')} departments: ask again for all of them")
+    names: dict[str, list[str]] = {}
+    for item in json.loads(gzip.decompress(nuts.read_bytes()))["features"]:
+        props = item["properties"]
+        if props.get("scheme") == "NUTS3":
+            names.setdefault(props["name"], []).append(props["code"])
+    nuts_name = {code: name for name, codes in names.items() for code in codes}
+    kept: dict[str, tuple[BaseGeometry, str]] = {}
+    for item in answer["features"]:
+        props = item.get("properties") or {}
+        insee = str(props.get("code_insee") or "")
+        if insee in DEPARTMENTS and item.get("geometry"):  # not the overseas departments: their warnings come with their own shapes
+            kept[insee] = (shape(item["geometry"]), str(props.get("nom_officiel") or ""))
+    missing = sorted(set(DEPARTMENTS) - set(kept))
+    if missing:
+        raise ValueError(f"no shape for the departments {missing}")
+    order = sorted(kept)
+    simplified = coverage_simplify([kept[insee][0] for insee in order], DEPARTMENT_TOLERANCE_DEG)
+    features: list[dict[str, Any]] = []
+    for insee, geometry in zip(order, simplified, strict=True):
+        main_code, _ = DEPARTMENTS[insee]
+        codes = sorted(names[nuts_name[main_code]], key=lambda code: (code != main_code, code))
+        properties = {"scheme": "NUTS3", "code": main_code, "codes": codes, "insee": insee, "name": kept[insee][1]}
+        features.append(feature(set_precision(geometry, DEPARTMENT_GRID_DEG), properties, decimals=4))
+    return features
+
+
 def build_emma(source: Path) -> list[dict[str, Any]]:
     """The EMMA_ID shapes of the official MeteoAlarm geocodes file, simplified."""
     data = json.loads(source.read_text(encoding="utf-8"))
@@ -351,6 +414,7 @@ def run(argv: Optional[list[str]] = None, fetch: Callable[..., Path] = download)
     parser.add_argument("--emma", action="store_true", help="build the OPTIONAL local EMMA_ID file instead (not bundled)")
     parser.add_argument("--countries-only", action="store_true", help="rebuild only the borders (countries.geojson.gz)")
     parser.add_argument("--provinces-tr", action="store_true", help="rebuild only the provinces of Turkey (provinces-tr.geojson.gz)")
+    parser.add_argument("--departments-fr", action="store_true", help="rebuild only the IGN departments that place a point (departments-fr.geojson.gz)")
     args = parser.parse_args(argv)
     cache: Path = args.cache_dir
 
@@ -361,6 +425,19 @@ def run(argv: Optional[list[str]] = None, fetch: Callable[..., Path] = download)
             out / "emma_id.geojson.gz",
             build_emma(source),
             "MeteoAlarm EMMA_ID shapes, built locally from the official geocodes file; not redistributable here",
+        )
+        return 0
+
+    if args.departments_fr:
+        source = fetch(IGN_WFS_URL, cache / "ign_admin_express_cog_carto_departement.json", params=IGN_DEPARTMENTS_PARAMS)
+        write_collection(
+            args.out_dir / "departments-fr.geojson.gz",
+            build_departments_fr(source, args.out_dir / "geocodes-nuts.geojson.gz"),
+            "The departments of metropolitan France, to tell which one a point is in: IGN ADMIN EXPRESS COG CARTO, simplified",
+            {
+                "licence": "Licence Ouverte 2.0 (Etalab)",
+                "source": "IGN, ADMIN EXPRESS COG CARTO, layer departement (last updated 2026-11-23), read from the WFS of the Géoplateforme on 2026-12-20",
+            },
         )
         return 0
 

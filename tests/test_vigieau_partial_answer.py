@@ -7,8 +7,10 @@ Two ways the API could say ``confirmed_none`` (``restrictions_in_force: false``)
    ``available`` for a type only when it has a zone of that type at the point (``buildZoneTypeAvailability`` of
    ``apps/backend/src/zones/zone-publication-reader.ts`` in ``MTES-MCT/vigieau``, read on 2026-12-18): ``available`` with no zone is
    an answer read in part too. "No restriction" needs ``confirmed_none`` for the three types.
-2. **A commune of the department of the grid node, not of the point.** The point is snapped to a 0.02° grid. Ivry-sur-Seine
-   (48.812, 2.388) is in the Val-de-Marne (94), and its grid node (48.82, 2.38) is in Paris (75): the commune found for the node is
+2. **A commune of the department of the grid node, not of the point.** The point is snapped to a 0.02° grid. The town hall of
+   Le Kremlin-Bicêtre (48.812, 2.357) is in the Val-de-Marne (94), and its grid node (48.82, 2.36) is in Paris (75), 290 m from the
+   border by the IGN's departments (the node of Ivry-sur-Seine, used here until they were bundled, is in the 94 too, as VigiEau's
+   recorded answer for it says): the commune found for the node is
    ``75056``, and VigiEau takes the department from the commune code. A point is asked again only with a commune of its own department,
    and an answer confirmed for one department is never served to a point of another one from the same cell.
 
@@ -36,7 +38,9 @@ FIXTURES = Path(__file__).resolve().parent / "fixtures" / "vigieau"
 LYON = (45.76, 4.84)
 TOULOUSE = (43.60, 1.44)
 IVRY = (48.812, 2.388)  # Ivry-sur-Seine, Val-de-Marne (94)
-IVRY_NODE = (48.82, 2.38)  # the grid node of its cell, in Paris (75)
+IVRY_NODE = (48.82, 2.38)  # the grid node of its cell, in the 94 too (100 m from Paris)
+KREMLIN = (48.812, 2.357)  # the town hall of Le Kremlin-Bicêtre, Val-de-Marne (94)
+KREMLIN_NODE = (48.82, 2.36)  # the grid node of its cell, in Paris (75)
 
 
 def _fixture(name: str) -> Any:
@@ -154,12 +158,12 @@ def test_an_answer_with_no_availability_at_all_lists_none() -> None:
 # --- 2. a commune of another department ---------------------------------------------------------------------------------------------
 
 
-def test_the_grid_node_of_ivry_is_in_another_department() -> None:
+def test_the_grid_node_of_le_kremlin_bicetre_is_in_another_department() -> None:
     """What the tests below rest on, read from the bundled shapes and the commune table."""
-    assert department_of(*IVRY) == "94"
-    assert snap_to_grid(*IVRY, 0.02) == IVRY_NODE
-    assert department_of(*IVRY_NODE) == "75"
-    assert commune_of_point(*IVRY_NODE) == "75056"
+    assert department_of(*KREMLIN) == "94"
+    assert snap_to_grid(*KREMLIN, 0.02) == KREMLIN_NODE
+    assert department_of(*KREMLIN_NODE) == "75"
+    assert commune_of_point(*KREMLIN_NODE) == "75056"
 
 
 def _no_zone_then_confirmed_with_commune() -> Provider:
@@ -170,42 +174,42 @@ def _no_zone_then_confirmed_with_commune() -> Provider:
 @pytest.mark.asyncio
 async def test_a_point_is_not_asked_again_with_a_commune_of_another_department(tmp_path: Path) -> None:
     provider = _no_zone_then_confirmed_with_commune()
-    service = make_service(tmp_path / "ivry.db", vigieau=VigiEauCollector(http_client=provider.client()))
+    service = make_service(tmp_path / "kremlin.db", vigieau=VigiEauCollector(http_client=provider.client()))
 
-    point = await service.build_point_response(lat=IVRY[0], lon=IVRY[1])
+    point = await service.build_point_response(lat=KREMLIN[0], lon=KREMLIN[1])
 
     assert point.drought is not None
     assert point.drought.status == "unavailable"
     assert point.drought.restrictions_in_force is None
     assert provider.count == 1, "no second request with 75056 for a point of the 94"
-    assert provider.query(0) == {"lat": "48.82", "lon": "2.38"}
+    assert provider.query(0) == {"lat": "48.82", "lon": "2.36"}
     assert provider.with_param("commune") == []
 
 
 @pytest.mark.asyncio
 async def test_a_confirmation_for_the_node_department_is_not_served_to_a_point_of_another_one(tmp_path: Path) -> None:
     provider = _no_zone_then_confirmed_with_commune()
-    service = make_service(tmp_path / "paris-then-ivry.db", vigieau=VigiEauCollector(http_client=provider.client()))
+    service = make_service(tmp_path / "paris-then-kremlin.db", vigieau=VigiEauCollector(http_client=provider.client()))
 
-    paris = await service.build_point_response(lat=IVRY_NODE[0], lon=IVRY_NODE[1])
-    ivry = await service.build_point_response(lat=IVRY[0], lon=IVRY[1])
+    paris = await service.build_point_response(lat=KREMLIN_NODE[0], lon=KREMLIN_NODE[1])
+    kremlin = await service.build_point_response(lat=KREMLIN[0], lon=KREMLIN[1])
 
     assert paris.drought is not None and paris.drought.status == "confirmed_none"
-    assert provider.query(1) == {"lat": "48.82", "lon": "2.38", "commune": "75056"}
-    assert ivry.drought is not None
-    assert ivry.drought.status == "unavailable"
-    assert ivry.drought.restrictions_in_force is None
+    assert provider.query(1) == {"lat": "48.82", "lon": "2.36", "commune": "75056"}
+    assert kremlin.drought is not None
+    assert kremlin.drought.status == "unavailable"
+    assert kremlin.drought.restrictions_in_force is None
 
 
 @pytest.mark.asyncio
 async def test_an_unknown_for_a_point_of_another_department_does_not_hold_back_the_node_department(tmp_path: Path) -> None:
     provider = _no_zone_then_confirmed_with_commune()
-    service = make_service(tmp_path / "ivry-then-paris.db", vigieau=VigiEauCollector(http_client=provider.client()))
+    service = make_service(tmp_path / "kremlin-then-paris.db", vigieau=VigiEauCollector(http_client=provider.client()))
 
-    ivry = await service.build_point_response(lat=IVRY[0], lon=IVRY[1])
-    paris = await service.build_point_response(lat=IVRY_NODE[0], lon=IVRY_NODE[1])
+    kremlin = await service.build_point_response(lat=KREMLIN[0], lon=KREMLIN[1])
+    paris = await service.build_point_response(lat=KREMLIN_NODE[0], lon=KREMLIN_NODE[1])
 
-    assert ivry.drought is not None and ivry.drought.status == "unavailable"
+    assert kremlin.drought is not None and kremlin.drought.status == "unavailable"
     assert paris.drought is not None and paris.drought.status == "confirmed_none"
     assert [request.url.params.get("commune") for request in provider.requests] == [None, None, "75056"]
 
