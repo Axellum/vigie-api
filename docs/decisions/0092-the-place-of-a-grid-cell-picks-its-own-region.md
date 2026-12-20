@@ -55,3 +55,17 @@ than the node. This decision keeps the node as the only thing sent.
 - Left as before: SLF and NVE; a cell whose node is in a covered territory while the place is across a border (the node's answer, as
   today); and the towns whose node is in another department than the town (36 of the 3,832, counted with outlines simplified to about
   2 km): VigiEau answers for the node, so the zone is the cell's.
+
+## Amendment (2026-12-20): with `cell`, a node only
+
+Point 1 says that a client with `cell` sends the node of its cell. Nothing checked it: a raw position sent with `cell` was read as it
+was, and `GET /v1/point?lat=45.9243&lon=6.8694&cell=0.01` answered 200 with those coordinates (adversarial review of vigie-api#367,
+2026-12-20; so since `cell` came, vigie-api#337 of 2026-12-18). On the three routes, `lat` and `lon` must now be a node of the grid
+of `cell`, a multiple of it within 1e-9 degree (`is_grid_node`), as with `forecast_grid`
+([ADR 0098](0098-fine-forecast-nodes-in-france-for-watched-places.md)): otherwise 422, before anything reads the position, with an
+error that does not repeat it. Refused rather than snapped: a client that sends a raw position with `cell` has a defect, and a 422
+shows it at once; snapping would not keep the position from the server either, since it is in the request.
+
+The clients, read in their code that day, send nodes: the site (`snapToGrid`: four decimals, a half to even, as the API) and the app
+of vigie-web#374 (`%.2f` of its `0.01` degree node, `-0.00` included; tested here). The others send no `cell` (the app before it,
+the Home Assistant integration and card, Méridien, the Windows app). Without `cell` nothing changes: a position is taken as before.

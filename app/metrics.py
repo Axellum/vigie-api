@@ -236,14 +236,15 @@ VISITOR_DISTINCT_CELLS_CURRENT_HOUR = Gauge(
     registry=REGISTRY,
 )
 
-FINE_FORECAST_NODE_OUTCOMES = ("held", "let_in", "refused")
+FINE_FORECAST_NODE_OUTCOMES = ("held", "let_in", "refused", "given_back")
 
 FINE_FORECAST_NODES_TOTAL = Counter(
     "vigie_api_fine_forecast_nodes_total",
     "Reads of the forecast at a 0.01-degree node that is not a 0.05-degree one (GET /v1/point with forecast_grid=0.01, ADR 0098), by "
     "what the hourly ceiling of new nodes said: held (the fine cache holds the node, read at the node), let_in (a new node, read at "
     "the node and counted in the hour) or refused (the ceiling of the hour was reached: answered with the forecast of the 0.05-degree "
-    "cell, forecast_grid_deg 0.05, without an error). A count only, no place and no visitor is kept.",
+    "cell, forecast_grid_deg 0.05, without an error); given_back counts the nodes let in whose two parts the gateway did not give "
+    "(a failure): they take no place in the hour. A count only, no place and no visitor is kept.",
     labelnames=("outcome",),
     registry=REGISTRY,
 )
@@ -594,7 +595,8 @@ def record_provider_cache_eviction(provider_id: str, count: int = 1) -> None:
 
 
 def record_fine_forecast_node(outcome: str) -> None:
-    """Record one read of the forecast at a 0.01° node (``forecast_grid=0.01``): ``held``, ``let_in`` or ``refused``."""
+    """Record one read of the forecast at a 0.01° node (``forecast_grid=0.01``): ``held``, ``let_in`` or ``refused``; or a node let in
+    whose place in the hour is ``given_back`` (the gateway gave neither of its parts)."""
     FINE_FORECAST_NODES_TOTAL.labels(outcome=outcome).inc()
 
 

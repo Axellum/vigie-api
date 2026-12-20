@@ -12,7 +12,6 @@ from typing import Any
 import httpx
 import pytest
 
-from app import clock
 from app.collectors.open_meteo_hosts import get_open_meteo, without_public_fallback
 from app.collectors.weather import DEFAULT_OPEN_METEO_FORECAST_URL, OpenMeteoCollector
 from app.services import points_warm
@@ -69,14 +68,6 @@ async def test_a_cell_read_ahead_costs_a_client_no_request(sim_clock: SimClock, 
     assert len(provider.requests) == read  # all from the cache the pass filled
 
 
-async def test_points_are_wanted_for_a_day_after_a_client_asked(sim_clock: SimClock, tmp_path: Path) -> None:
-    service = make_service(tmp_path / "wanted.db", open_meteo=OpenMeteoCollector(http_client=open_meteo_router().client()))
-    assert not service.points_wanted(clock.wall())
-    await service.build_points_response([CHAMONIX])
-    assert service.points_wanted(clock.wall())
-    assert not service.points_wanted(clock.wall() + points_warm.WANTED_S + 1, points_warm.WANTED_S)
-
-
 async def test_a_pass_reads_every_cell_and_gives_up_when_the_instance_is_late(
     sim_clock: SimClock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -101,7 +92,7 @@ async def test_a_pass_reads_every_cell_and_gives_up_when_the_instance_is_late(
     assert points_warm.MAX_FAILURES_IN_A_ROW <= done.failed < 100  # it stopped, it did not ask all 100
 
 
-async def test_the_scheduler_warms_only_for_an_instance_with_its_own_open_meteo_that_a_client_asked(
+async def test_the_scheduler_warms_only_for_an_instance_with_its_own_open_meteo_whoever_asked(
     sim_clock: SimClock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     service = make_service(tmp_path / "sched.db", open_meteo=OpenMeteoCollector(http_client=open_meteo_router().client()))
@@ -117,21 +108,12 @@ async def test_the_scheduler_warms_only_for_an_instance_with_its_own_open_meteo_
     monkeypatch.setattr(points_warm, "configured", lambda: False)
     await service.build_points_response([CHAMONIX])
     assert await scheduler.run_points_warm_cycle() is False  # no self-hosted instance: the public API would be asked
+    assert passes == []
 
+    # With one, every pass runs, whether a client asked /v1/points or not (ADR 0087, amended on 2026-12-20).
     monkeypatch.setattr(points_warm, "configured", lambda: True)
-    service.points_asked_utc = None
-    assert await scheduler.run_points_warm_cycle() is False  # nobody asked /v1/points
-
-    await service.build_points_response([CHAMONIX])
     assert await scheduler.run_points_warm_cycle() is True
     assert passes == [1]
-    # The first pass of a process needs no client: its memory of them is empty, and so is its cache.
-    service.points_asked_utc = None
-    assert await scheduler.run_points_warm_cycle(after_restart=True) is True
-    assert passes == [1, 1]
-    monkeypatch.setattr(points_warm, "configured", lambda: False)
-    assert await scheduler.run_points_warm_cycle(after_restart=True) is False  # still never the public API
-    monkeypatch.setattr(points_warm, "configured", lambda: True)
     status = scheduler.get_status()
     assert (status["last_points_warm_read"], status["last_points_warm_failed"], status["last_points_warm_error"]) == (600, 0, None)
     assert status["last_points_warm_utc"] is not None
@@ -150,8 +132,8 @@ async def test_the_loop_reads_the_towns_soon_after_the_start_not_after_a_whole_i
         if len(sleeps) >= 3:
             scheduler.running = False
 
-    async def cycle(after_restart: bool = False) -> bool:
-        calls.append(after_restart)
+    async def cycle() -> bool:
+        calls.append(True)
         return True
 
     monkeypatch.setattr(asyncio, "sleep", fake_sleep)
@@ -161,4 +143,4 @@ async def test_the_loop_reads_the_towns_soon_after_the_start_not_after_a_whole_i
     assert points_warm.POINTS_WARM_FIRST_PASS_S < 60.0 < points_warm.POINTS_WARM_INTERVAL_S
     assert sleeps[0] == points_warm.POINTS_WARM_FIRST_PASS_S  # the first pass is waited for a few seconds only
     assert sleeps[1] == points_warm.POINTS_WARM_INTERVAL_S
-    assert calls[:2] == [True, False]  # the first is the one of the restart, the next ones need a client
+    assert len(calls) >= 2  # the first pass, then one every interval, whoever asked (ADR 0087, amended on 2026-12-20)

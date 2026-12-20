@@ -38,3 +38,11 @@ The first pass now runs 30 seconds after the start, whatever the clients: a rest
 ## Amendment (2026-12-19): the entries read ahead are held in the caches
 
 The cells read ahead shared the 4,096 entries of the forecast collector with every place a visitor asks, and the cap of the cache drops the oldest refreshed entry: a flow of many different places (2,500 cells or more) pushed every one of them out, and the next map paid for them again. The entries a pass reads are now held against that cap for an hour after the last pass that read them, for half the cache at most ([ADR 0098](0098-fine-forecast-nodes-in-france-for-watched-places.md), amendment of 2026-12-19, where the measurement and the test are).
+
+## Amendment (2026-12-20): every pass runs, whoever asked
+
+The first condition of point 3 (a client asked `/v1/points` within the last day) is dropped; the second stays: an instance with its own Open-Meteo, never the public API. That memory of the clients is in the process, so after a restart only the first pass ran until a client asked, and an hour later the hold of the entries it had read (amendment of 2026-12-19) was over: a flow of places pushed them out. Measured with `tests/test_fine_forecast_hardening.py` before the change (adversarial review of vigie-api#367, 2026-12-20): a restart, nobody asking `/v1/points` for an hour, then 2,500 cells asked: 0 of the 602 hourly entries of the towns (6 hours each) and 0 of their 1,806 entries were left. After it, all of them, and a client who asks for a town afterwards reads its hours from the cache.
+
+Who asks `/v1/points`, read in the clients' code on 2026-12-20: only the server of the site (vigie-web), for the pills of the towns at another hour than now or missing from its summary, for the weather along a route, and for the alerts of a route as a fallback. The app (it reads the site's `/data/towns.json`), the Home Assistant card, Méridien and the Windows app never ask it. The holding of the towns must not wait for such a request.
+
+Cost: the passes of the hours nobody asked, about 3,300 requests an hour to our own instance (point 3 of the consequences), none in the public quota, and the processor of the parts read again. Not measured: how many hours a day no client asked `/v1/points` on the public server.

@@ -178,3 +178,26 @@ asks for one of them no request.
 What this costs: under a flow of new places, a watched place whose node is not in the fine cache is given the forecast of its
 cell until the hour has room again, and says so (`forecast_grid_deg` `0.05`). And a cache whose read-ahead half is full keeps
 2,048 entries for everything else where it kept 4,096 minus the cells read ahead.
+
+## Amendment (2026-12-20): a node the gateway did not give takes no place in the hour, and the grid said is the provider's
+
+The adversarial review of vigie-api#367 found two defects in the amendment above, reproduced in `tests/test_fine_forecast_hardening.py`
+before they were mended:
+
+1. **A new node was counted before the gateway was asked, and stayed counted when it failed.** 260 new nodes asked together while
+   the gateway answered 503 for a few milliseconds (its circuit opens after three failures, the requests already sent fail too) used
+   256 of the 256 places of the hour, with no node in the fine cache; once the gateway was back every new node got its `0.05` degree
+   cell for the rest of the hour (`forecast_grid_deg` `0.05`, measured). Now a node of which neither part entered the fine cache gives
+   its place back (`vigie_api_fine_forecast_nodes_total{outcome="given_back"}`). The check and the count stay one step, with no
+   `await` between them, so concurrent reads never let in more than the hour has room for: two waves of 300 new nodes, the first
+   during an outage, then both together once it is over, give 256 nodes read at their node and 344 at their cell. A node one of whose
+   two parts was read keeps its place (it is in the fine cache, and its next read is a held one, not counted), and so does a read cut
+   short (its request may still be answered and fill the cache).
+2. **`forecast_grid_deg` said the grid of Open-Meteo whoever answered.** It is now the grid of the provider that gave the weather:
+   MET Norway's when Open-Meteo failed, AROME-OM's overseas. At every configuration of today they are one grid
+   (`VIGIE_GRID_FORECAST_DEG`, which the three collectors read), so no answer changes; the answer said a grid that was not read only
+   when a collector is built on another (a test).
+
+Also on 2026-12-20: the cells read ahead are read every 14 minutes whoever asked `/v1/points`, which keeps them held after a restart
+([ADR 0087](0087-points-of-the-main-towns-read-ahead.md), amendment of 2026-12-20), and `cell` takes a node only
+([ADR 0092](0092-the-place-of-a-grid-cell-picks-its-own-region.md), amendment of 2026-12-20).
