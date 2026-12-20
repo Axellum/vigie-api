@@ -1,6 +1,6 @@
 """The Home Assistant integration (``custom_components/vigie``) reads ``GET /v1/vigilances``, ``GET /v1/earthquakes``, when its
 experimental option is ticked ``GET /v1/experimental/prealert``, and when its option "Weather and card" is ticked (ADR 0042)
-``GET /v1/point``, ``/v1/tides``, ``/v1/climate/normals``, ``/v1/stations/wind``, ``/v1/surf/spots`` and
+``GET /v1/point`` (and every 5 minutes ``GET /v1/rain/soon`` for the rain of now), ``/v1/tides``, ``/v1/climate/normals``, ``/v1/stations/wind``, ``/v1/surf/spots`` and
 ``/v1/activities/{spot_id}``, ``/v1/forest-fire``, ``/v1/pollen-index``, ``/v1/soil-moisture``, ``/v1/sargassum/gases`` and ``/v1/sky/eclipses`` (the list, then the next eclipse seen), and for the card's Sea page ``/v1/surf/spots/{spot_id}`` and
 ``/v1/sea/places``: keep what it reads true.
 
@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import ast
 import datetime
+import importlib.util
 import json
 import threading
 import typing
@@ -35,6 +36,7 @@ from app.models.place_risks import PlaceRisksResponse
 from app.models.pollen_index import PollenIndexResponse
 from app.models.prealert import PrealertResponse
 from app.models.radar import RadarFrance
+from app.models.rain_soon import RainSoonResponse
 from app.models.sargassum import SargassumGasesResponse
 from app.models.schemas import PointResponse, PointsResponse, SeverityLevel
 from app.models.sea_buoys import SeaBuoys
@@ -181,6 +183,47 @@ def test_the_builders_of_the_integration_tests_make_answers_of_the_api() -> None
         payloads.response([], [payloads.coverage(status="unavailable", not_matchable=None)]),
     ):
         VigilancesResponse.model_validate(answer)
+
+
+def test_the_rain_soon_builders_of_the_integration_tests_make_answers_of_the_api() -> None:
+    at = 1_795_353_210
+    for answer in (
+        payloads.rain_soon(at),
+        payloads.rain_soon(at, wet=False, at_mm_h=0.0, near_mm_h=0.0),
+        payloads.rain_soon(at, source="forecast"),
+        payloads.rain_soon(at, status="unknown"),
+    ):
+        response = RainSoonResponse.model_validate(answer)
+        assert answer == json.loads(response.model_dump_json())
+
+
+def test_the_weather_code_of_now_of_the_integration_is_the_one_of_the_api() -> None:
+    """``custom_components/vigie/rain_now.py`` sets the weather code from the rain of now of ``/v1/rain/soon`` (which carries no
+    code) as the API sets it in ``/v1/point`` (``weather_code_now``, ADR 0082): same code for every model code, class measured on
+    the place and around it, and temperature."""
+    from app.services.rain_now import RainNow, weather_code_now
+
+    spec = importlib.util.spec_from_file_location("vigie_rain_now", ROOT / "custom_components" / "vigie" / "rain_now.py")
+    assert spec is not None and spec.loader is not None
+    rule = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(rule)
+    classes = (0.0, 0.1, 0.4, 0.5, 1.0, 2.5, 7.6, 16.0)
+    models = (None, 0, 1, 2, 3, 45, 48, 51, 55, 61, 63, 65, 66, 71, 75, 77, 80, 82, 85, 95, 99)
+    checked = 0
+    for model in models:
+        for temp in (None, -3.0, 0.4, 0.5, 15.0):
+            current = {"weather_code": model, "temp_c": temp}
+            assert rule.weather_code_of_now(current, {"wet_now": True, "wet_now_source": "forecast"}) == (weather_code_now(model, None, temp), None)
+            for at_mm_h in classes:
+                for near_mm_h in (near for near in classes if near >= at_mm_h):
+                    now = RainNow(image_utc=1_795_353_000, at_mm_h=at_mm_h, near_mm_h=near_mm_h)
+                    place = {"wet_now": now.wet, "wet_now_source": "radar", "radar_mm_h": at_mm_h, "radar_near_mm_h": near_mm_h}
+                    code = weather_code_now(model, now, temp)
+                    assert rule.weather_code_of_now(current, place) == (code, model if code != model else None), (model, temp, at_mm_h, near_mm_h)
+                    if code != model:  # read again later: the model's code is the one kept by the read of /v1/point
+                        assert rule.weather_code_of_now({**current, "weather_code": code, "model_weather_code": model}, place) == (code, model)
+                    checked += 1
+    assert checked > 3000
 
 
 def integration_constant(name: str) -> object:

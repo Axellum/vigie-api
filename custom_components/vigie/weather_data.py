@@ -1,6 +1,7 @@
 """The weather of the place and what the dashboard card shows (option "Weather and card", ADR 0042 of the API).
 
-One coordinator reads ``/v1/point`` (the full answer, with the sea) every 10 minutes. At the same reads, and far less often, it
+One coordinator reads ``/v1/point`` (the full answer, with the sea) every 10 minutes, and the rain of now every 5 minutes
+(``/v1/rain/soon``, just after each radar image: ``with_rain_of_now``). At the same reads, and far less often, it
 reads the tide (``/v1/tides``; 404 inland, then nothing is asked again for hours), the normals of the month
 (``/v1/climate/normals``; France and its overseas territories only) and, where the normals exist, the wind measured by the
 nearest Météo-France station (``/v1/stations/wind``) and the forest fire danger of the department (``/v1/forest-fire``, every
@@ -28,7 +29,7 @@ import time
 import unicodedata
 from collections import OrderedDict
 from collections.abc import Awaitable, Callable, Coroutine
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import UTC, datetime, timedelta, tzinfo
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -37,7 +38,8 @@ from astral import Observer
 from astral.sun import elevation
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_LATITUDE, CONF_LONGITUDE
-from homeassistant.core import HomeAssistant
+from homeassistant.core import CALLBACK_TYPE, HomeAssistant
+from homeassistant.helpers.event import async_track_utc_time_change
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .api import VigieClient, VigieError, VigieNotFoundError
@@ -79,6 +81,8 @@ from .const import (
     PLACES_REFRESH,
     POLLEN_INDEX_KEEP,
     POLLEN_INDEX_REFRESH,
+    RAIN_NOW_MINUTES,
+    RAIN_NOW_SECOND,
     RISKS_KEEP,
     RISKS_REFRESH,
     SARGASSUM_GASES_KEEP,
@@ -101,6 +105,7 @@ from .const import (
     WEATHER_KEEP,
 )
 from .kept import CARD_PARTS, Kept, cache_key, part_key, places_key
+from .rain_now import weather_code_of_now
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -241,6 +246,49 @@ def rain_slots(point: dict[str, Any] | None) -> list[dict[str, Any]] | None:
     if measured is not None and (server_utc is None or first <= server_utc < first + RAIN_SLOTS[0][1] * 60):
         slots[0]["mm_h"] = measured
     return slots
+
+
+def reads_rain_every_5_minutes(point: dict[str, Any] | None) -> bool:
+    """Whether the instance gives the rain of the place by 5 minutes (`rain_nowcast.rate_5m_mm_h`: Météo-France PIAF in
+    metropolitan France, the radar extended by Vigie in Martinique and Guadeloupe), so that reading it again between two reads of
+    the weather can say something new; elsewhere the rain is given by the quarter hour, or not at all."""
+    nowcast = point.get("rain_nowcast") if isinstance(point, dict) else None
+    return isinstance(nowcast, dict) and isinstance(nowcast.get("rate_5m_mm_h"), list)
+
+
+# The fields of a place of ``/v1/rain/soon`` that are those of `rain_nowcast` of ``/v1/point``, with the same meaning: the 5-minute
+# steps and whether it rains now. The quarter hours (`mm_per_step`, `rain_expected_60m`, `max_mm_h`) stay the weather's read.
+RAIN_SOON_FIELDS = (
+    "start_utc",
+    "interval_minutes",
+    "horizon_minutes",
+    "rate_5m_mm_h",
+    "wet_now",
+    "wet_now_source",
+    "radar_utc",
+    "radar_mm_h",
+    "radar_near_mm_h",
+)
+def with_rain_of_now(point: dict[str, Any], answer: Any) -> dict[str, Any] | None:
+    """``point`` with the rain of now of a later answer of ``/v1/rain/soon`` at the place (``RAIN_SOON_FIELDS``: the 5-minute steps
+    and what the radar measured, ADR 0082 of the API), the weather code of `current` set from it (``weather_code_of_now``) and
+    `server_utc` moved to the time of that answer (``generated_utc``: the time the steps were read, which ``rain_slots`` compares
+    with them). Nothing else is taken: the rest of the weather is the read of ``/v1/point``'s. ``None`` when the answer cannot be
+    used: not an answer of ``/v1/rain/soon``, a place not read now (`status` other than `ok`), or not later than ``point``."""
+    nowcast = point.get("rain_nowcast")
+    places = answer.get("places") if isinstance(answer, dict) else None
+    place = places[0] if isinstance(places, list) and places and isinstance(places[0], dict) else None
+    if not isinstance(nowcast, dict) or place is None or place.get("status") != "ok":
+        return None
+    made, held = _number(answer.get("generated_utc")), _number(point.get("server_utc"))
+    if made is None or (held is not None and made <= held) or not isinstance(place.get("rate_5m_mm_h"), list):
+        return None
+    newer = {**point, "rain_nowcast": {**nowcast, **{key: place.get(key) for key in RAIN_SOON_FIELDS}}, "server_utc": int(made)}
+    current = point.get("current")
+    if isinstance(current, dict):
+        code, model = weather_code_of_now(current, place)
+        newer["current"] = {**current, "weather_code": code, "model_weather_code": model}
+    return newer
 
 
 @dataclass(frozen=True, slots=True)
@@ -1059,7 +1107,8 @@ def weather_from_disk(kept: Any) -> WeatherData | None:
 
 
 class VigieWeatherCoordinator(DataUpdateCoordinator[WeatherData]):
-    """Reads the weather of the place of the entry, and what the card shows, every 10 minutes; keeps it on disk (``kept.py``)."""
+    """Reads the weather of the place of the entry, and what the card shows, every 10 minutes, its rain of now every 5 minutes;
+    keeps it on disk (``kept.py``)."""
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry, client: VigieClient) -> None:
         super().__init__(hass, _LOGGER, config_entry=entry, name=f"{DOMAIN} {entry.title} weather", update_interval=WEATHER_INTERVAL)
@@ -1236,6 +1285,34 @@ class VigieWeatherCoordinator(DataUpdateCoordinator[WeatherData]):
             sargassum_gases=sargassum_gases if isinstance(sargassum_gases, dict) else None,
             eclipse=eclipse if isinstance(eclipse, dict) else None,
         )
+
+    def async_track_rain_now(self) -> CALLBACK_TYPE:
+        """Read the rain of now again at 3 min 30 s past each 5-minute boundary (UTC, ``RAIN_NOW_MINUTES``), just after the radar
+        image of those 5 minutes is out; the callback returned stops it (the entry calls it when it is unloaded)."""
+        return async_track_utc_time_change(self.hass, self._rain_now_due, minute=RAIN_NOW_MINUTES, second=RAIN_NOW_SECOND)
+
+    async def _rain_now_due(self, _now: datetime) -> None:
+        await self.async_read_rain_now()
+
+    async def async_read_rain_now(self) -> bool:
+        """The rain of now read again between two reads of the weather (``with_rain_of_now``); ``True`` when it changed the data.
+        Only where the rain is given by 5 minutes (``reads_rain_every_5_minutes``). A failure changes nothing: the next read says
+        it again. The weather's own reads keep their schedule (``async_set_updated_data`` would put the next one 10 minutes off,
+        and a read every 5 minutes of the rain would then hold it back for ever)."""
+        if self.data is None or not reads_rain_every_5_minutes(self.data.point):
+            return False
+        try:
+            answer = await self.client.rain_soon(self.latitude, self.longitude)
+        except Exception as err:  # noqa: BLE001 - a read on a timer: nothing would catch it, and the next read says it again
+            _LOGGER.debug("No rain of now this time: %s", err)
+            return False
+        data = self.data  # a read of the weather may have ended meanwhile: the rain is kept only when it is later
+        point = with_rain_of_now(data.point, answer) if data is not None else None
+        if data is None or point is None:
+            return False
+        self.data = replace(data, point=point)
+        self.async_update_listeners()
+        return True
 
     def _zone(self) -> tzinfo | None:
         """Home Assistant's time zone; ``None`` when it does not name one this computer knows."""

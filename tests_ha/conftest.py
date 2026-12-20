@@ -16,7 +16,7 @@ from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClien
 
 from custom_components.vigie.const import DOMAIN
 
-from .payloads import HEALTH_NO_PUSH, URL, earthquakes_response, prealert_response, response
+from .payloads import HEALTH_NO_PUSH, URL, earthquakes_response, prealert_response, rain_soon, response
 
 FIXTURES = Path(__file__).parent / "fixtures"
 HOME = {CONF_LATITUDE: 45.0, CONF_LONGITUDE: 5.0}
@@ -39,6 +39,10 @@ SARGASSUM_GASES = "sargassumgases_le-robert_2026-11-28.json"
 # The eclipses seen from Biarritz, read on 2026-11-29, and the next one it sees (partial, 2 August 2027): for any place too.
 ECLIPSES = "eclipses_biarritz_2026-11-29.json"
 ECLIPSE = "eclipse_2027-08-02_biarritz_2026-11-29.json"
+
+
+# An answer of `/v1/rain/soon` whose place is not read now: the rain of the last read of `/v1/point` is kept.
+RAIN_SOON_NOT_READ = rain_soon(1_795_353_069, status="unknown")
 
 
 def recorded(name: str) -> Any:
@@ -95,6 +99,8 @@ def mock_instance(aioclient_mock: AiohttpClientMocker) -> Callable[..., None]:
         prealert_status: int = 200,
         point: Any = None,
         point_status: int = 200,
+        rain_soon: Any = None,
+        rain_soon_status: int = 200,
         tides: Any = None,
         tides_status: int = 200,
         normals: Any = None,
@@ -122,6 +128,8 @@ def mock_instance(aioclient_mock: AiohttpClientMocker) -> Callable[..., None]:
         aioclient_mock.get(f"{URL}/v1/experimental/prealert", json=prealert_response() if prealert is None else prealert, status=prealert_status)
         # The weather of the place and the card's data (option "Weather and card", on by default): real answers for Biarritz.
         aioclient_mock.get(f"{URL}/v1/point", json=recorded(POINT) if point is None else point, status=point_status)
+        # The rain of now, read again between two reads of the weather: a place not read now (nothing changes) unless given.
+        aioclient_mock.get(f"{URL}/v1/rain/soon", json=RAIN_SOON_NOT_READ if rain_soon is None else rain_soon, status=rain_soon_status)
         aioclient_mock.get(f"{URL}/v1/tides", json=recorded(TIDES) if tides is None else tides, status=tides_status)
         aioclient_mock.get(f"{URL}/v1/climate/normals", json=recorded(NORMALS) if normals is None else normals)
         aioclient_mock.get(f"{URL}/v1/stations/wind", json=recorded(STATION_WIND) if station_wind is None else station_wind)

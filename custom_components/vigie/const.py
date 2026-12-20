@@ -57,6 +57,13 @@ PREALERT_INTERVAL: Final = timedelta(minutes=30)
 # enough; the tide, the normals of the month and the list of spots change far more slowly and are read again far less often.
 DEFAULT_WEATHER_AND_CARD: Final = True
 WEATHER_INTERVAL: Final = timedelta(minutes=10)
+# The rain of now is the exception: the API reads it on the latest radar image (its ADR 0082), a new one every 5 minutes, published
+# about two minutes after its end. Read every 10 minutes at any minute, a shower of 5 to 10 minutes was shown after it had passed
+# (2026-12-20: 10.8 minutes late on average, one shower in five never shown). So `/v1/rain/soon` is read at 3 min 30 s past each
+# 5-minute boundary (UTC), where the rain is given every 5 minutes (metropolitan France, Martinique, Guadeloupe); nothing more
+# elsewhere. `/v1/point` keeps its reads every 10 minutes.
+RAIN_NOW_MINUTES: Final = tuple(range(3, 60, 5))
+RAIN_NOW_SECOND: Final = 30
 TIDES_REFRESH: Final = timedelta(hours=6)
 NORMALS_REFRESH: Final = timedelta(hours=12)
 SPOTS_REFRESH: Final = timedelta(hours=24)

@@ -95,6 +95,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: VigieConfigEntry) -> boo
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     # Cancelled with the entry when it is unloaded.
     entry.async_create_background_task(hass, stream.run(), f"vigie push stream {entry.entry_id}")
+    if weather is not None:
+        entry.async_on_unload(weather.async_track_rain_now())  # the rain of now, just after each radar image
     await async_card_back(hass)
     return True
 
