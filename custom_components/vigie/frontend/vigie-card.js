@@ -82,8 +82,14 @@ const WIDE_PX = 640;
 // The last answer of each request (an entry and a spot), kept so the card draws at once, with the other cards, while it asks
 // again: in memory for the open page, in the browser's storage for the next visit. Never older than LAST_MAX_MS, and a request
 // that fails shows its error as before, not the answer kept.
+// The browser's storage is shared with Home Assistant and every card of its address: the card keeps there LAST_KEEP answers and
+// LAST_MAX_CHARS characters at most, the latest ones, removes those too old to be drawn when it loads and whenever it keeps
+// one, and touches no key but its own (audit of 2026-12-20: each point picked added some 62,000 characters for good, and the
+// storage was full at the 80th, for the other cards too). The answers in memory are bounded the same way.
 const LAST_MAX_MS = 30 * 60 * 1000;
 const LAST_PREFIX = 'vigie-card:last:';
+const LAST_KEEP = 12;
+const LAST_MAX_CHARS = 1000000;
 const lastAnswers = new Map();
 
 function lastKey(config) {
@@ -100,9 +106,51 @@ function lastAnswer(key) {
 
 function keepAnswer(key, data) {
   const kept = { at: Date.now(), data };
+  lastAnswers.delete(key);
   lastAnswers.set(key, kept);
-  try { window.localStorage.setItem(LAST_PREFIX + key, JSON.stringify(kept)); } catch (err) { /* full or refused: the page keeps it */ }
+  // The oldest first (an answer kept again goes last): those beyond LAST_KEEP, or too old to be drawn.
+  for (const [k, v] of lastAnswers) {
+    if (lastAnswers.size > LAST_KEEP || kept.at - v.at >= LAST_MAX_MS) lastAnswers.delete(k);
+    else break;
+  }
+  const name = LAST_PREFIX + key;
+  try {
+    const text = JSON.stringify(kept);
+    if (name.length + text.length > LAST_MAX_CHARS) { window.localStorage.removeItem(name); return; } // never kept whole: not at all
+    pruneAnswers(name.length + text.length, name);
+    window.localStorage.setItem(name, text);
+  } catch (err) { /* full or refused: the page keeps it */ }
 }
+
+// When an answer was kept, read from the head of its text (`{"at":`, as keepAnswer writes it) rather than the whole of it; 0 for
+// a text the card did not write so, which goes first.
+function keptAt(text) {
+  const m = /^\{"at":(\d{1,15})[,}]/.exec(text || '');
+  return m ? Number(m[1]) : 0;
+}
+
+// Makes room for `room` characters under the key `name` (an answer about to be kept; none when the card loads): removes the
+// answers kept in the browser's storage that are too old to be drawn, then the oldest beyond LAST_KEEP answers or LAST_MAX_CHARS
+// characters, keys included. Only the keys of LAST_PREFIX.
+function pruneAnswers(room = 0, name = null) {
+  try {
+    const store = window.localStorage, now = Date.now(), kept = [];
+    for (let i = 0; i < store.length; i += 1) {
+      const key = store.key(i);
+      if (typeof key !== 'string' || !key.startsWith(LAST_PREFIX) || key === name) continue;
+      const text = store.getItem(key) || '';
+      kept.push({ key, at: keptAt(text), size: key.length + text.length });
+    }
+    let count = room ? 1 : 0, size = room;
+    const gone = kept.sort((a, b) => b.at - a.at).filter((e) => {
+      const stay = Math.abs(now - e.at) < LAST_MAX_MS && count < LAST_KEEP && size + e.size <= LAST_MAX_CHARS;
+      if (stay) { count += 1; size += e.size; }
+      return !stay;
+    });
+    for (const e of gone) store.removeItem(e.key);
+  } catch (err) { /* a browser without storage, or one that refuses it: nothing kept there, nothing to remove */ }
+}
+pruneAnswers();
 
 // ------------------------------------------------------------------------------------------------------------------ colours
 const PALETTES = {
