@@ -263,7 +263,24 @@ def test_no_line_of_0_where_the_curves_stay_above_it() -> None:
 # A column of the clouds style: its tile under the header of the strip (`top`), and the body of the strip as far down (`pv-b`), where
 # the figures are written.
 COLUMN = re.compile(r'<div class="cl" style="left:([\d.]+)px;(?:top:([\d.]+)px;)?width:([\d.]+)px;height:([\d.]+)px;[^"]*?background:linear-gradient\(to bottom,'
-                    r'#(\w{6})(\w{2}) 0%,#\w{6}(\w{2}) 38%,#\w{6}(\w{2}) 100%\)')
+                    r'([^)]*)\)')
+STOP = re.compile(r"#(\w{6})(\w{2}) ([\d.]+)%")
+
+
+def paint_of(gradient: str) -> tuple[str, list[tuple[float, float]]]:
+    """The colour of the paint of a column and its stops as drawn: (offset in per cent, opacity)."""
+    stops = STOP.findall(gradient)
+    assert stops and len({c for c, _, _ in stops}) == 1, gradient
+    return "#" + stops[0][0], [(float(o), int(a, 16) / 255) for _, a, o in stops]
+
+
+def alpha_at(stops: list[tuple[float, float]], f: float) -> float:
+    """The opacity of a paint `f` (0 to 1) down its column, read between its stops."""
+    at = min(max(f, 0), 1) * 100
+    for (o0, a0), (o1, a1) in zip(stops, stops[1:], strict=False):
+        if at <= o1:
+            return a0 + (a1 - a0) * (at - o0) / (o1 - o0) if o1 > o0 else a1
+    return stops[-1][1]
 FIGURE = re.compile(r'<span class="lb" style="left:(-?[\d.]+)px;top:(-?[\d.]+)px;width:44px;font-size:(\d+)px;(?:font-weight:500;)?'
                     r'color:(#[0-9a-fA-F]{6})">[^<]*\u00b0</span>')
 # The nights behind the curve of the days (`nuitJours` of each theme).
@@ -291,18 +308,16 @@ def worst_on_columns(page: str, theme: str, key: str) -> tuple[float, int]:
     part = strip(page, key)
     body = re.search(r'<div class="pv-b" style="top:([\d.]+)px', part)
     shift = float(body.group(1)) if body else 0.0  # the figures and the nights are written in the body, that far down
-    columns = [(float(x), float(top or 0) - shift, float(w), float(h), "#" + c, [int(a, 16) / 255 for a in stops])
-               for x, top, w, h, c, *stops in COLUMN.findall(part)]
+    columns = [(float(x), float(top or 0) - shift, float(w), float(h), *paint_of(gradient)) for x, top, w, h, gradient in COLUMN.findall(part)]
     bands = [(float(x), float(y), float(w), float(h), c, float(a)) for x, y, w, h, c, a in BAND.findall(part)]
     worst, n = 99.0, 0
     for left, top, size, colour in FIGURE.findall(part):
         x, middle = float(left) + 22, float(top) + 0.6 * int(size)
         under = [col for col in columns if col[0] < x + 13 and x - 13 < col[0] + col[2]]
         assert under, (key, x)  # every figure is written on a column
-        for _, ct, _, ch, paint, (a0, a1, a2) in under:
+        for _, ct, _, ch, paint, stops in under:
             for y in (middle - 0.4 * int(size), middle + 0.4 * int(size)):  # the top and the foot of its figures
-                f = min(max((y - ct) / ch, 0), 1)
-                a = a0 + (a1 - a0) * f / 0.38 if f <= 0.38 else a1 + (a2 - a1) * (f - 0.38) / 0.62
+                a = alpha_at(stops, (y - ct) / ch)
                 for card in CARDS[theme]:
                     for band in nights_under(bands, x - 13, x + 13, y):
                         ground = over(card, paint, a)
