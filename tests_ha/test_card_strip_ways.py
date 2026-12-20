@@ -251,6 +251,10 @@ process.stdout.write(vm.runInContext(`(() => {
   const sky = { hours_style: 'sky', days_style: 'sky', sky_rain: 'ribbon', sky_wind: 'pills' };
   out.sky_shown = formWays(sky, ['sky', 'sky']);
   out.sky_saved = change(sky, { ...out.sky_shown, name: 'Ciel' });
+  // "Automatic" chosen there: the drawing of the drawn sky comes back, the ways of before go; a way kept stays.
+  out.sky_auto = change(sky, { ...out.sky_shown, rain_style: 'auto', wind_style: 'auto', name: 'Ciel' });
+  out.sky_auto_shown = formWays(out.sky_auto, ['sky', 'sky']);
+  out.sky_rain_auto = change(sky, { ...out.sky_shown, rain_style: 'auto', name: 'Ciel' });
   // Another style beside: automatic shown, the ways of the sky kept for the drawn sky.
   const mixed = { hours_style: 'sky', days_style: 'clouds', sky_rain: 'ribbon' };
   out.mixed_shown = formWays(mixed, ['sky', 'clouds']);
@@ -269,6 +273,11 @@ def test_the_editor_shows_the_shared_ways_and_moves_the_ways_of_the_sky_to_them(
     out = json.loads(result.stdout)
     assert out["sky_shown"] == {"rain_style": "ribbon", "wind_style": "pills"}
     assert out["sky_saved"] == {"hours_style": "sky", "days_style": "sky", "rain_style": "ribbon", "wind_style": "pills", "name": "Ciel"}
+    # "Automatic" chosen on that card: the veil and the band of the drawn sky come back (the review of #412: the list came back on
+    # "Ribbon", the card kept `sky_rain: ribbon`).
+    assert out["sky_auto"] == {"hours_style": "sky", "days_style": "sky", "name": "Ciel"}
+    assert out["sky_auto_shown"] == {"rain_style": "auto", "wind_style": "auto"}
+    assert out["sky_rain_auto"] == {"hours_style": "sky", "days_style": "sky", "wind_style": "pills", "name": "Ciel"}
     assert out["mixed_shown"] == {"rain_style": "auto", "wind_style": "auto"}
     assert out["mixed_saved"] == {"hours_style": "sky", "days_style": "clouds", "sky_rain": "ribbon", "name": "Mixte"}
     assert out["plain_saved"] == {"name": "Rien"}

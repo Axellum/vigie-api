@@ -67,6 +67,12 @@ const OWN_WAYS = { sky: ['veil', 'band'], clouds: ['veil', 'figures'], classic: 
 // The rain and the wind the editor shows (`styles`: those of the hours and of the days): the card's ways, else for a card all in
 // the drawn sky the ways of the sky it was set up with (`sky_rain`, `sky_wind`: the same drawing), else automatic. A card with
 // another style keeps the sky's, read for the drawn sky alone, under "automatic".
+// The styles of the hours and of the days in the editor: their own, else the one of both (`forecast_style`, the cards set up
+// before them).
+function formStyles(cf) {
+  const both = FORECAST_STYLES.includes(cf.forecast_style) ? cf.forecast_style : FORECAST_STYLES[0];
+  return ['hours_style', 'days_style'].map((k) => (FORECAST_STYLES.includes(cf[k]) ? cf[k] : both));
+}
 function formWays(cf, styles) {
   const sky = styles.every((s) => s === 'sky'), way = (key, old, list, olds) => (list.includes(cf[key]) ? cf[key] : sky && olds.includes(cf[old]) && cf[old] !== olds[0] ? cf[old] : 'auto');
   return { rain_style: way('rain_style', 'sky_rain', RAIN_STYLES, SKY_RAINS), wind_style: way('wind_style', 'sky_wind', WIND_STYLES, SKY_WINDS) };
@@ -10610,6 +10616,11 @@ class VigieCardEditor extends HTMLElement {
     if (FORECAST_STYLES.includes(config.hours_style) && FORECAST_STYLES.includes(config.days_style)) delete config.forecast_style; // the two styles say it all
     if (Array.isArray(config.home_blocks) && HOME_BLOCKS.every((b) => config.home_blocks.includes(b))) delete config.home_blocks; // all of them: the default
     // The rain and the wind: automatic is not written; a way chosen for every style takes the place of the drawn sky's of before.
+    // "Automatic" chosen where the form showed the drawn sky's way of before (a card all in the drawn sky, `sky_rain`, `sky_wind`)
+    // takes it away too, so the drawing of the style comes back (the review of #412: the list came back on "Ribbon").
+    const shown = formWays(this._config, formStyles(this._config));
+    if (value.rain_style === 'auto' && shown.rain_style !== 'auto') delete config.sky_rain;
+    if (value.wind_style === 'auto' && shown.wind_style !== 'auto') delete config.sky_wind;
     if (!RAIN_STYLES.includes(config.rain_style) || config.rain_style === 'auto') delete config.rain_style; else delete config.sky_rain;
     if (!WIND_STYLES.includes(config.wind_style) || config.wind_style === 'auto') delete config.wind_style; else delete config.sky_wind;
     if (config.sky_rain === SKY_RAINS[0]) delete config.sky_rain; // the defaults of the sky are not written
@@ -10674,9 +10685,7 @@ class VigieCardEditor extends HTMLElement {
     const order = this._order();
     const spotLabel = (s) => `${s.name || s.id}${s.place ? `, ${s.place}` : ''}${num(s.distance_km) ? ` (${String(s.distance_km).replace('.', lang === 'fr' ? ',' : '.')} km)` : ''}`;
     const beaches = [...spots, ...(this._far || []).filter((f) => !spots.some((s) => s.id === f.id))];
-    // The styles of the hours and of the days: their own, else the one of both (`forecast_style`, the cards set up before them).
-    const cf = this._config, both = FORECAST_STYLES.includes(cf.forecast_style) ? cf.forecast_style : FORECAST_STYLES[0];
-    const styles = ['hours_style', 'days_style'].map((k) => (FORECAST_STYLES.includes(cf[k]) ? cf[k] : both));
+    const cf = this._config, styles = formStyles(cf);
     const blocks = Array.isArray(cf.home_blocks) && cf.home_blocks.some((b) => HOME_BLOCKS.includes(b)) ? HOME_BLOCKS.filter((b) => cf.home_blocks.includes(b)) : HOME_BLOCKS;
     this._form.hass = this._hass;
     this._form.schema = [
