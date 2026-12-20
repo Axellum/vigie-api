@@ -588,10 +588,12 @@ très loin de celle d'une station (mesuré le 27/11/2026 : la maille de Gourett
 plus froide de 2,6 °C). La page Montagne demande la météo du sommet et de la base chacune à sa propre altitude.
 
 **Les heures et les jours de l'accueil** existent en trois styles. *Nuages*, par défaut, les dessine comme l'écran Meridien :
-les nuages par étage (hauts, moyens, bas), la lumière du soleil, une courbe des températures et la pluie en colonnes, une
-heure par colonne. *Classique* donne une tuile à chaque heure et à chaque jour, plus proche des premières versions de la
-carte : l'icône, les températures, la pluie (sa quantité, ou sa
-probabilité), la neige, le soleil, le vent et les fortes rafales. *Ciel dessiné* (`sky`) donne à chaque heure et à chaque
+les nuages par étage (hauts, moyens, bas), la lumière du soleil, une courbe des températures, la pluie en voile au pas le
+plus fin de la réponse, comme le ciel dessiné, avec sa quantité sous chaque heure et chaque jour, puis le vent et sa rafale.
+*Classique* donne une tuile à chaque heure et à chaque jour, plus proche des premières versions de la carte : l'icône, les
+températures, la pluie (sa quantité, ou sa probabilité), l'UV dès 3, la neige, le soleil, le vent et sa rafale. Les deux
+coiffent chaque heure et chaque jour d'un petit en-tête, teinté du neutre au doré selon l'ensoleillement, comme le ciel
+dessiné. *Ciel dessiné* (`sky`) donne à chaque heure et à chaque
 jour une case avec un petit en-tête (l'heure ; le jour), teinté du neutre au doré selon l'ensoleillement (la lumière de
 l'heure ; les heures de soleil du jour sur sa durée), et dessous le ciel de l'écran Meridien : de la nuit au jour avec le lever et le coucher du soleil, gris sous
 les nuages et bleu au soleil, les étoiles la nuit et la lueur de l'aube et du soir ; les trois couches de nuages tassées en

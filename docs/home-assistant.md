@@ -559,10 +559,11 @@ The id of a ski area is the one of `GET /v1/ski/areas` (`ski-gourette-1a2b` abov
 weather of the top and of the base each at its own altitude.
 
 **The hours and the days of the home page** come in three styles. *Clouds*, the default, draws them as the Meridien screen
-does: the clouds by level (high, middle, low), the light of the sun, a curve of the temperatures and the rain in columns, an
-hour to a column. *Classic* gives a tile to each hour and each day, closer to the first versions of the card: the icon, the
-temperatures, the rain (its amount, or its chance), the snow, the sunshine,
-the wind and the strong gusts. *Drawn sky* (`sky`) gives each hour and each day a case with a small header (the hour; the
+does: the clouds by level (high, middle, low), the light of the sun, a curve of the temperatures, the rain in a veil at the
+finest step of the answer, as the drawn sky, with its amount under each hour and each day, then the wind and its gust. *Classic*
+gives a tile to each hour and each day, closer to the first versions of the card: the icon, the temperatures, the rain (its
+amount, or its chance), the UV from 3, the snow, the sunshine, the wind and its gust. Both head each hour and each day with a
+small header, tinted from plain to gold by its sunshine, as the drawn sky. *Drawn sky* (`sky`) gives each hour and each day a case with a small header (the hour; the
 day), coloured from plain to gold by the sunshine (the light of the hour; the hours of sunshine of the day over its daylight), and the sky of the Meridien screen painted under it: night to day with the sunrise and the sunset, grey under the clouds and blue in the sun, the stars at night and
 the glow of the dawn and the dusk; the three layers of clouds packed at the top, as thick as they cover, the bolt of a storm in them; under them what
 falls (drops, drizzle, snow, hail, fog), the rain slice by slice and the rest from the weather code of each hour, over a
