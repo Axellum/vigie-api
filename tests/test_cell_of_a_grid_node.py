@@ -177,7 +177,7 @@ def test_briancon_over_http(world: World, sim_clock: SimClock, monkeypatch: pyte
     assert regions["FR-BRA-17"]["bulletins"][0]["danger_ratings"][1]["elevation"] == {"lower_bound": 2700, "upper_bound": None}
     assert regions["FR-BRA-13"]["max_danger_level"] == 1
 
-    # A cell is at most 0.1° wide: a larger square would ask a provider for regions far from the place.
+    # A cell is one of the grids the API serves (0.01 or 0.05): a larger square would ask a provider for regions far from the place.
     assert world.client.get(f"/v1/avalanches?lat={BRIANCON_NODE[0]}&lon={BRIANCON_NODE[1]}&cell=0.5").status_code == 422
     assert world.client.get(f"/v1/avalanches?lat={BRIANCON_NODE[0]}&lon={BRIANCON_NODE[1]}&cell=0").status_code == 422
 

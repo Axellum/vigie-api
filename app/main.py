@@ -152,7 +152,7 @@ from app import __version__, clock, visitor_cells
 from app.client_usage import ClientCounter, ClientCountMiddleware, ClientCountPilot
 from app.client_usage import enabled as client_count_enabled
 from app.collectors.base import CollectorUnavailableError
-from app.collectors.grid import MAX_ELEVATION_M, MIN_ELEVATION_M, is_grid_node, snap_elevation_m
+from app.collectors.grid import MAX_ELEVATION_M, MIN_ELEVATION_M, NODE_CELLS_DEG, is_grid_node, snap_elevation_m
 from app.collectors.meteofrance_cloud_field import LEVEL_IDS as CLOUD_FIELD_LEVELS
 from app.collectors.meteofrance_radar import AREAS as RADAR_AREAS
 from app.collectors.meteofrance_radar import TRANSPARENT_PNG, tile_touches
@@ -550,9 +550,11 @@ app.openapi = openapi_with_admin_token  # type: ignore[method-assign]
 
 @app.exception_handler(RequestValidationError)
 async def refuse_invalid_request(_: Request, exc: RequestValidationError) -> JSONResponse:
-    """The 422 FastAPI answers, with one change: a number JSON cannot carry (``NaN``, ``Infinity``, which Python's parser accepts)
-    is written as text in the error. Without it the error itself could not be encoded and the client got a 500."""
-    errors = jsonable_encoder(exc.errors(), custom_encoder={float: lambda value: value if math.isfinite(value) else str(value)})
+    """The 422 FastAPI answers, with two changes. The value refused (``input``) is not repeated: it may be a position, and a client
+    knows what it sent (ADR 0092, amended on 2026-12-20). A number JSON cannot carry (``NaN``, ``Infinity``, which Python's parser
+    accepts) is written as text in the rest of the error: without it the error itself could not be encoded and the client got a 500."""
+    refused = [{key: value for key, value in error.items() if key != "input"} for error in exc.errors()]
+    errors = jsonable_encoder(refused, custom_encoder={float: lambda value: value if math.isfinite(value) else str(value)})
     return JSONResponse(status_code=422, content={"detail": errors})
 
 
@@ -1214,20 +1216,24 @@ async def get_water_levels(
     return result
 
 
-# The largest grid cell a client may say its position is the node of (`cell`, ADR 0092): a wider square would have the API read the
-# drought or the avalanche bulletins of places far from the client's.
-CELL_MAX_DEG = 0.1
 CELL_DESCRIPTION = (
     "Width in degrees of the grid cell `lat`, `lon` is the node of, for a client that sends the node of its cell instead of its "
     "position (the site sends the node of the 0.05° weather grid and keeps the visitor's position in the browser). `lat` and `lon` "
-    "must then be a node of that grid, a multiple of `cell` (422 otherwise: never a raw position). See ADR 0092."
+    "must then be a node of that grid, a multiple of `cell` (422 otherwise: never a raw position). `cell` is `0.01` or `0.05`, the grids the "
+    "API serves (422 for any other width). See ADR 0092."
 )
 
 
 def check_cell_node(lat: Optional[float], lon: Optional[float], cell: Optional[float]) -> None:
     """With ``cell`` a client says that ``lat``, ``lon`` is the node of its grid cell (ADR 0092): a raw position sent with it is
-    refused with 422 before anything reads it, as ``forecast_grid`` does (ADR 0098), and the error does not repeat it."""
-    if cell is None or lat is None or lon is None:
+    refused with 422 before anything reads it, as ``forecast_grid`` does (ADR 0098), and the error does not repeat it. ``cell`` is one of
+    the grids the API serves (``NODE_CELLS_DEG``): with a tiny one any position would be a node (amendment of 2026-12-20)."""
+    if cell is None:
+        return
+    if cell not in NODE_CELLS_DEG:
+        served = " or ".join(f"{step:g}" for step in NODE_CELLS_DEG)
+        raise HTTPException(status_code=422, detail=f"cell must be {served}, the grids the API serves (ADR 0092)")
+    if lat is None or lon is None:
         return
     if not is_grid_node(lat, lon, cell):
         raise HTTPException(
@@ -1281,8 +1287,6 @@ async def get_point_weather_and_hazards(
     ),
     cell: Optional[float] = Query(
         default=None,
-        gt=0.0,
-        le=CELL_MAX_DEG,
         description=CELL_DESCRIPTION + " When the node is outside VigiEau's territories and its cell reaches into one, `drought` is "
         "VigiEau's in that part of the cell, with `drought.cell_part`.",
     ),
@@ -1322,14 +1326,15 @@ def _parse_places(values: list[str], maximum: int = POINTS_MAX) -> list[tuple[fl
     if not 1 <= len(values) <= maximum:
         raise HTTPException(status_code=422, detail=f"Pass between 1 and {maximum} places (at=lat,lon), not {len(values)}")
     places: list[tuple[float, float]] = []
-    for value in values:
+    for index, value in enumerate(values, start=1):
         parts = value.split(",")
         try:
             lat, lon = (float(part) for part in parts) if len(parts) == 2 else (math.nan, math.nan)
         except ValueError:
             lat, lon = math.nan, math.nan
         if not (-90.0 <= lat <= 90.0 and -180.0 <= lon <= 180.0):
-            raise HTTPException(status_code=422, detail=f"'{value[:40]}' is not a WGS84 position lat,lon")
+            # The value is not repeated: it may be a position (ADR 0092, amended on 2026-12-20).
+            raise HTTPException(status_code=422, detail=f"Place {index} (at=) is not a WGS84 position lat,lon")
         places.append((lat, lon))
     return places
 
@@ -2977,8 +2982,6 @@ async def get_drought(
     ),
     cell: Optional[float] = Query(
         default=None,
-        gt=0.0,
-        le=CELL_MAX_DEG,
         description=CELL_DESCRIPTION + " With `lat`/`lon` only. When the node is outside VigiEau's territories and its cell reaches into "
         "one, the answer is VigiEau's in that part of the cell, with `cell_part`.",
     ),
@@ -3044,8 +3047,6 @@ async def get_avalanches(
     ),
     cell: Optional[float] = Query(
         default=None,
-        gt=0.0,
-        le=CELL_MAX_DEG,
         description=CELL_DESCRIPTION + " The answer then also lists, in `cell_regions`, the answer of every Météo-France BRA massif and "
         "Euregio micro-region the cell touches, for the client to keep the one of its position.",
     ),
