@@ -110,13 +110,16 @@ def test_without_clouds_nor_light_nothing_is_drawn_and_no_room_is_taken() -> Non
     home = render(bare)["home"]
     assert 'class="ov nuages"' not in home and 'class="ov lumiere"' not in home and "W/m²" not in home
     # The pill of the season flattens the curves by 13 and 25 px; the days have their line of gusts and, since 2026-12-12, the
-    # line of their amounts of rain (`am`, 16 px).
+    # line of their amounts of rain (`am`, 16 px). Since 2026-12-20 each strip has a header over its body (22 and 26 px): the body
+    # of the hours is 189 px high (the rain in a veil 30 px high, its amount under it, the wind), that of the days 20 px less high
+    # than when the name of the day was in it.
     am = 16
-    assert heights(home) == [192 - 13, 241 + 16 - 25 + am]
+    assert heights(home) == [22 + 189 - 13, 26 + 241 - 20 + 16 - 25 + am]
     clouds = copy.deepcopy(ANGOULEME)
     for h in clouds["hourly"]:
         h.pop("shortwave_wm2", None)
     home = render(clouds)["home"]
     assert 'class="ov nuages"' in home and 'class="ov lumiere"' not in home
-    assert heights(home) == [192 - 13 + 16, 241 + 16 - 25 + am + 16]
-    assert heights(render(ANGOULEME)["home"]) == [192 - 13 + 16 + 17 - 4, 241 + 16 - 25 + am + 16 + 17 - 2]
+    hours, days = 22 + 189 - 13, 26 + 241 - 20 + 16 - 25 + am
+    assert heights(home) == [hours + 16, days + 16]
+    assert heights(render(ANGOULEME)["home"]) == [hours + 16 + 17 - 4, days + 16 + 17 - 2]

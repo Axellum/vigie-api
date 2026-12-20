@@ -28,7 +28,7 @@ from .test_card_sky_style import LORIENT, NOW, VEIL, home
 pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is not installed here (it is in CI)")
 
 SOURCE = CARD_FILE.read_text(encoding="utf-8")
-SKY, TILE = 'class="cols sk-i"', 'class="kc"'  # a strip of the drawn sky; a tile of the classic style
+SKY, TILE = 'class="cols sk-i"', '<div class="kc'  # a strip of the drawn sky; a tile of the classic style
 
 
 def plain(config: dict[str, Any], **kw: Any) -> str:

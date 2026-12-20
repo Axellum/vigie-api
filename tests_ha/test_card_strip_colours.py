@@ -299,4 +299,5 @@ def test_the_wind_and_the_gust_of_an_hour_take_the_colours_of_their_steps() -> N
     assert f'<span class="kv" style="color:{tones["wind"][2]}">' in classic  # 40 km/h step
     assert f'<small class="kg" style="color:{tones["gust"][3]};font-weight:700">raf. 65</small>' in classic  # 60 km/h step
     clouds = strip(home(point, {"forecast_style": "clouds"}), "h")
-    assert f'<span style="color:{tones["wind"][2]}">' in clouds and f'<small style="color:{tones["gust"][3]};font-weight:700">65</small>' in clouds
+    # The gust of the clouds style written as in the classic one (since 2026-12-20, 5 km/h or more above the wind).
+    assert f'<span style="color:{tones["wind"][2]}">' in clouds and f'<small style="color:{tones["gust"][3]};font-weight:700">raf.&nbsp;65</small>' in clouds

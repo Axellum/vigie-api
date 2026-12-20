@@ -57,7 +57,7 @@ def test_the_sky_style_draws_a_case_for_each_hour_and_each_day_without_tiles_or_
     """The same hours and days as the clouds, in cases of the drawn sky: no tile of the classic style, no clouds in strokes nor
     dotted light of the clouds style; the first case twice as wide as the others."""
     sky, clouds = home(), home(config={"forecast_style": "clouds"})
-    assert len(hour_labels(sky)) == len(re.findall(r'<span class="hr[ "]', strip(clouds, "h"))) == 72
+    assert len(hour_labels(sky)) == len(re.findall(r'<span class="ph[ "]', strip(clouds, "h"))) == 72  # the headers of the clouds
     today = LORIENT["daily"][0]["date"]
     assert today == "2026-12-11"  # the recorded answer starts with today
     assert strip(sky, "d").count('<div class="dh">') == len([d for d in LORIENT["daily"] if d["date"] > today])  # the hours have today
