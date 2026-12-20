@@ -191,7 +191,17 @@ def test_every_tab_ends_with_the_credit_of_the_sources_it_draws_and_of_them_only
                        ("en", "Data: Météo-France (AROME, ARPEGE, BRA, snowpack), Open-Meteo · relayed by Vigie")):
         for tab in ("domain", "avalanche", "altitude"):
             found = CREDIT.search(render({**station(), "snow": snow}, tab=tab, lang=lang)["page"])
-            assert found and text(found.group(1)) == line, (lang, tab)
+            # The Avalanche tab draws the bulletin, not the snow on the ground: its snow is not named there (review of 2026-12-19).
+            said = line if tab != "avalanche" else line.replace(", nivologie", "").replace(", snowpack", "")
+            assert found and text(found.group(1)) == said, (lang, tab)
+    # The snow is named where it is drawn: the summary of the Area tab draws its levels without the day of the model, the block of
+    # the Altitude tab does not; a snow the model did not give is drawn nowhere.
+    for answer, named in (({**snow, "model_date": None}, {"domain"}), ({**snow, "status": "unavailable"}, set())):
+        for tab in ("domain", "avalanche", "altitude"):
+            page = render({**station(), "snow": answer}, tab=tab)["page"]
+            found = CREDIT.search(page)
+            assert found and ("nivologie" in found.group(1)) == (tab in named), (answer.get("status"), tab)
+            assert ("Neige au sol" in text(page)) == (tab == "altitude" and "altitude" in named or tab == "domain" and "domain" in named), tab
     assert "Air quality: CAMS" in station()["top"]["weather_attribution"]  # the recorded answer carries it...
     attribution = (CARD_FILE.parents[3] / "app" / "attribution.py").read_text(encoding="utf-8")
     assert '"Air quality: CAMS' in attribution  # ...as the API writes it, which the card leaves out by its first words
@@ -239,3 +249,110 @@ def test_the_words_on_the_left_of_the_ribbon_start_past_its_cursor_at_the_first_
     day = re.search(r'<text x="([\d.]+)" y="11"', ribbon)
     assert len(words) == 3 and day and edge > 4
     assert min(float(x) for x, _ in words) > edge and float(day.group(1)) > edge
+
+
+def test_the_word_beside_a_title_of_the_page_stays_whole() -> None:
+    """At 300 px in English, the title of the snow and its day ("yesterday") were both cut, the day 0.9 px past the card (review of
+    2026-12-19): the word beside a title keeps its width, the title is cut first. Seen at every width by ``tools/card_demo_fit.py``."""
+    card = CARD_FILE.read_text(encoding="utf-8")
+    assert ".mtn .st b{min-width:0;overflow:hidden;text-overflow:ellipsis}" in card and ".mtn .st>span{flex:none}" in card
+    assert "Neige au sol" in text(render({**station(), "snow": recorded("snow_chamonix_2026-11-29.json")}, tab="altitude", width=300)["page"])
+
+
+def ribbon_of(out: dict[str, Any]) -> tuple[str, float]:
+    """The drawing of the ribbon of a page and its width."""
+    page = out["page"]
+    start = page.index('<div class="mc-rv">')
+    svg = page[page.index("<svg viewBox", start) : page.index("</svg>", start)]
+    return svg, float(re.match(r'<svg viewBox="0 0 ([\d.]+)', svg).group(1))
+
+
+def test_the_words_of_the_ribbon_are_drawn_over_its_lines() -> None:
+    """The line of the cursor was drawn over the words of the ribbon, across their halo, at the first 18 hours (review of
+    2026-12-19): every word is drawn after the lines of the cursor and of now, with its halo; only the dots of the cursor follow."""
+    for k in (0, 5, 12):
+        svg, _ = ribbon_of(render(station(), time=hours(station())[k]["time_utc"]))
+        texts = [m.start() for m in re.finditer(r"<text ", svg)]
+        cursor = svg.index('stroke="#3DDC97" stroke-width="2.2"/>')
+        now = svg.index('stroke-dasharray="2 3"/>')
+        assert len(texts) >= 8 and min(texts) > max(cursor, now), k
+        assert svg.count('paint-order="stroke"') == len(texts)
+        assert max(texts) < svg.index("<circle")
+
+
+def test_the_hours_under_the_ribbon_stay_inside_it() -> None:
+    """At 720 px in English, "06:00", the last hour under the ribbon, went 0.9 px past its right edge (half of it is 14.9 px in
+    Roboto at 11 px, bold; "18 h" is 11 px): the hours are held inside, the last one ending the ribbon here (its answer stops at 18:00)."""
+    answer = station()
+    end = HOUR + 69 * 3600  # 18:00 in Chamonix, three days on
+    for part in ("top", "base"):
+        answer[part] = {**answer[part], "hourly": [h for h in answer[part]["hourly"] if h["time_utc"] <= end]}
+    for lang, last, half in (("en", "18:00", 15), ("fr", "18 h", 11)):
+        svg, width = ribbon_of(render(answer, lang=lang, width=720))
+        words = re.findall(r'<text x="([\d.]+)" y="[\d.]+" text-anchor="middle"[^>]*>(\d+(?::00| h))</text>', svg)
+        assert words and words[-1][1] == last, words
+        for x, word in words:
+            assert half <= float(x) <= width - half, (lang, word, x, width)
+
+
+def test_a_day_is_named_on_the_ribbon_only_where_its_hours_leave_room() -> None:
+    """At 23:00, the day under way has one hour on the ribbon: its name crossed the next day's; and a day whose first hour or two end
+    the ribbon put its name past it. A name is drawn where its hours leave it room."""
+    answer = station()
+    late = render(answer, now=EVENING + 2 * 3600)  # 23:20 in Chamonix: Sunday has an hour left
+    svg, width = ribbon_of(late)
+    names = [(float(x), name) for x, name in re.findall(r'<text x="([\d.]+)" y="11"[^>]*>([^<]+)</text>', svg)]
+    assert [name for _, name in names] == ["Lun", "Mar", "Mer"], names
+    assert all(b - a >= 60 for (a, _), (b, _) in zip(names, names[1:], strict=False))
+    end = HOUR + 52 * 3600  # 01:00 in Chamonix, the night of Tuesday to Wednesday: Wednesday has two hours at the end
+    for part in ("top", "base"):
+        answer[part] = {**answer[part], "hourly": [h for h in answer[part]["hourly"] if h["time_utc"] <= end]}
+    svg, width = ribbon_of(render(answer, width=720))
+    names = [(float(x), name) for x, name in re.findall(r'<text x="([\d.]+)" y="11"[^>]*>([^<]+)</text>', svg)]
+    assert [name for _, name in names] == ["Dim", "Lun", "Mar"] and names[-1][0] + 30 <= width, names
+
+
+def test_the_words_of_the_base_never_touch_the_others() -> None:
+    """An area of 200 m (1 800 to 2 000 m) under a freezing level far below (200 m): "Pied 1 800 m" stuck under "Iso 0 °C (m)",
+    crossed by the line of the top (review of 2026-12-19). Its words go under its line when there is no room above it: near the
+    words of the freezing level (1 800 to 2 000 m), or under the line of the top (1 000 to 1 150 m, its line lower)."""
+    answer = station()
+    for h in answer["top"]["hourly"]:
+        h["freezing_level_m"] = 200
+    for base_m, top_m in ((1800, 2000), (1000, 1150)):
+        svg, _ = ribbon_of(render(answer, stations=[{"name": "Petit", "latitude": 45.92, "longitude": 6.87, "base_m": base_m, "top_m": top_m}]))
+        iso = float(re.search(r'<text x="[\d.]+" y="([\d.]+)"[^>]*>Iso 0 °C \(m\)</text>', svg).group(1))
+        word = re.search(r'<text x="[\d.]+" y="([\d.]+)"[^>]*>Pied (\d)(?:&nbsp;|\s)(\d+)(?:&nbsp;|\s)m</text>', svg)
+        assert word and int(word.group(2) + word.group(3)) == base_m
+        base = float(word.group(1))
+        lines = [float(y) for y in re.findall(r'<line x1="0" x2="[\d.]+" y1="([\d.]+)" y2="\1" stroke="[^"]+" stroke-dasharray="4 4"/>', svg)]
+        assert len(lines) == 2
+        # its letters (10 px, about 7.5 px above the line they stand on) clear of the words of the freezing level and of both lines
+        assert base - 8 >= iso + 4, base_m
+        assert all(not (base - 9 <= y <= base + 1) for y in lines), (base_m, base, lines)
+
+
+def test_the_table_gives_the_precipitation_of_the_hour_at_the_top() -> None:
+    """The bars of the ribbon in figures (review of 2026-12-19): the precipitation of each hour at the top, in mm, rain in the blue of
+    its bar, snow in the colour of the text (white as its bar in the dark theme), 0 where the ribbon draws no bar."""
+    answer = station()
+    top = hours(answer)
+    wet = [k for k, h in enumerate(top) if h["precipitation_mm"] is not None and h["precipitation_mm"] >= 0.1]
+    dry = [k for k in range(len(top)) if k not in wet]
+    assert len(wet) >= 3 and dry
+    top[wet[len(wet) // 2]].update(temp_c=6.0, weather_code=61)  # every wet hour of the top is snow: one of rain
+    bars = re.findall(r'<rect [^>]*rx="1.5" fill="([^"]+)"', ribbon_of(render(answer))[0])
+    assert len(bars) == len(wet) and set(bars) == {"#FFFFFF", "#58B4FF"}
+    for k in (wet[0], wet[len(wet) // 2], wet[-1], dry[0]):
+        page = render(answer, width=720, time=top[k]["time_utc"])["page"]
+        table = page[page.index('<div class="mc-hours mtn-hours"') :]
+        assert "<span>Précip. <small>mm</small></span>" in table
+        picked = re.search(rf'<button type="button" data-mtn-hour="{k}" aria-pressed="true"[^>]*>(.*?)</button>', table).group(1)
+        if k in wet:
+            mm = round(top[k]["precipitation_mm"], 1)
+            figure = (str(int(mm)) if mm == int(mm) else str(mm)).replace(".", ",")
+            colour = {"#58B4FF": "#58B4FF", "#FFFFFF": "#F4F7FA"}[bars[wet.index(k)]]  # rain or snow, as its bar
+            assert f'<b style="color:{colour}">{figure}</b>' in picked, (k, figure, picked)
+        else:
+            assert "<span>0</span>" in picked, (k, picked)
+    assert "<span>Precip. <small>mm</small></span>" in render(answer, lang="en", width=720)["page"]
