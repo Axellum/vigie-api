@@ -30,6 +30,7 @@ from tests.helpers import SimClock, make_service
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "avalanches"
 MONT_BLANC_XML = (FIXTURES / "meteofrance_bra_mont_blanc.xml").read_bytes()
 HAUTE_BIGORRE_XML = (FIXTURES / "meteofrance_bra_haute_bigorre.xml").read_bytes()
+HAUTE_BIGORRE_RISING_XML = (FIXTURES / "meteofrance_bra_haute_bigorre_rising.xml").read_bytes()
 SAMPLE_KEY = "mf_bra_secret_token_1234567890abcdef=="
 
 # 2026-11-16 18:00 UTC: the day of both recordings, after the bulletins were written (16:00 Paris) and before they end (17 Nov 18:00 Paris).
@@ -97,6 +98,35 @@ def test_haute_bigorre_has_one_band_no_aspects_and_ignores_sat_6() -> None:
     assert b.avalanche_problems == []  # SAT1="6" is "pas de situation prédominante": no problem is invented
     assert b.regions[0].name == "Haute-Bigorre"
     assert b.valid_until == datetime(2026, 11, 17, 17, 0, tzinfo=timezone.utc)
+
+
+def test_a_level_that_rises_during_the_day_is_kept_after_the_one_it_starts_at() -> None:
+    # Haute-Bigorre for 2026-12-20: RISQUE1="2" EVOLURISQUE1="3" RISQUEMAXI="3", "Indice de risque limité évoluant en marqué." Only
+    # the 2 was kept: the page wrote "2 at every elevation" under a maximum of 3.
+    b = parse_bra_xml(HAUTE_BIGORRE_RISING_XML, datetime(2026, 12, 19, 16, 0, tzinfo=timezone.utc))
+    assert b is not None and b.max_danger_level == 3 and b.max_danger_label == "considerable"
+    assert [(r.level, r.main_value, r.valid_time_period, r.elevation) for r in b.danger_ratings] == [
+        (2, "moderate", "earlier", None),
+        (3, "considerable", "later", None),
+    ]
+    assert max(r.level for r in b.danger_ratings) == b.max_danger_level
+    assert b.avalanche_activity_highlights == "Indice de risque limité évoluant en marqué."
+
+
+def test_each_elevation_band_keeps_how_it_changes_during_the_day() -> None:
+    rising = (
+        MONT_BLANC_XML.replace(b'EVOLURISQUE1=""', b'EVOLURISQUE1="3"')
+        .replace(b'EVOLURISQUE2=""', b'EVOLURISQUE2="4"')
+        .replace(b'RISQUEMAXI="3"', b'RISQUEMAXI="4"')
+    )
+    b = parse_bra_xml(rising, NOW)
+    assert b is not None and b.max_danger_level == 4
+    got = [(r.level, r.valid_time_period, r.elevation.lower_bound, r.elevation.upper_bound) for r in b.danger_ratings]
+    assert got == [(2, "earlier", None, 2700), (3, "later", None, 2700), (3, "earlier", 2700, None), (4, "later", 2700, None)]
+    # A change to the same level is no change: one level for the whole day, as without one.
+    same = parse_bra_xml(MONT_BLANC_XML.replace(b'EVOLURISQUE1=""', b'EVOLURISQUE1="2"'), NOW)
+    assert same is not None
+    assert [(r.level, r.valid_time_period) for r in same.danger_ratings] == [(2, "all_day"), (3, "all_day")]
 
 
 def test_an_expired_bulletin_is_flagged() -> None:
