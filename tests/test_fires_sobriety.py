@@ -128,7 +128,7 @@ async def test_files_of_24_hours_cost_less_than_files_of_48(sim_clock: SimClock)
     await wide.run()
     _, _, wide_mb = check_a_day(wide, DEFAULT_REFRESH_S, 48)
     print(f"\nNASA FIRMS, a day: files of 24 hours {narrow_mb:.1f} MB ({calls} requests), files of 48 hours {wide_mb:.1f} MB")
-    assert wide_mb < narrow_mb  # BROKEN ON PURPOSE, reverted next. What is added is the same; the first reading and the one after midnight are longer
+    assert narrow_mb < wide_mb < 2 * narrow_mb  # what is added is the same; the first reading and the one after midnight are longer
 
 
 @pytest.mark.asyncio
