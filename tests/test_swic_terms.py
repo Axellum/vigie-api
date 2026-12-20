@@ -6,14 +6,21 @@ The records are data written by hand from pages read on 2026-10-20 (``SOURCES.md
 
 from __future__ import annotations
 
+import subprocess
+import sys
+from pathlib import Path
+from typing import get_args
+
 import pytest
 
+from app.attribution import CREDITS, Wording
 from app.collectors.swic_registry import SwicSource, bundled_registry
 from app.collectors.swic_terms import (
     COUNTRY_OVERRIDES,
     EXCLUDED,
     OWN_FEEDS,
     TERMS,
+    UNVERIFIED_CREDIT,
     credit_of,
     is_eligible,
     status_of,
@@ -89,6 +96,28 @@ def test_a_service_nobody_looked_at_is_unverified_and_gets_a_credit_that_says_so
     assert is_eligible(stranger, "verified") is False and is_eligible(stranger, "all") is True
     credit = credit_of(stranger)
     assert credit.startswith("Source: Zed Weather (Zedland). Reuse terms not verified") and "WMO Severe Weather Information Centre" in credit
+    assert credit.startswith(UNVERIFIED_CREDIT.format(issuer="Zed Weather (Zedland)"))
+
+
+def test_each_credit_says_whose_words_it_is_in_as_the_table_of_credits_does() -> None:
+    # vigie-web records these credits with those of CREDITS (scripts/record-api-credits.mjs) and says in French the ones in words of
+    # ours; the words an issuer prescribes stay as they are. A record that takes a text of CREDITS takes its wording too.
+    wording_of = {credit.text: credit.wording for credit in CREDITS.values()}
+    for terms in TERMS:
+        assert terms.wording in get_args(Wording), terms.source_id
+        if terms.credit in wording_of:
+            assert terms.wording == wording_of[terms.credit], terms.source_id
+    assert sum(terms.credit in wording_of for terms in TERMS) == 5  # the services read before MeteoAlarm, credited in CREDITS
+
+
+def test_the_table_reads_with_the_standard_library_alone() -> None:
+    # As app/attribution.py: vigie-web reads both from a checkout with a bare Python (-I), without the API's packages.
+    code = (
+        "import sys; sys.path.insert(0, sys.argv[1]); import app.collectors.swic_terms as t; "
+        "assert t.TERMS and 'app.collectors.swic_registry' not in sys.modules and 'httpx' not in sys.modules"
+    )
+    root = Path(__file__).resolve().parent.parent
+    subprocess.run([sys.executable, "-I", "-c", code, str(root)], check=True)
 
 
 def test_a_service_without_a_feed_or_a_country_is_never_read() -> None:

@@ -28,6 +28,10 @@ SIMULATED_ID_PREFIX = "sim_"
 SIMULATION_CREDIT = "Simulated test data: not issued by any provider"
 
 
+# Whose words a credit is in (``Credit.wording``, and the records of the WMO registry's services in ``app/collectors/swic_terms.py``).
+Wording = Literal["provider", "suggested", "ours"]
+
+
 @dataclass(frozen=True)
 class Credit:
     """The credit line of one source.
@@ -41,7 +45,7 @@ class Credit:
     key: str
     provider: str
     text: str
-    wording: Literal["provider", "suggested", "ours"]
+    wording: Wording
 
 
 CREDITS: dict[str, Credit] = {
