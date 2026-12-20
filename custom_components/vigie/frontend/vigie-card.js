@@ -100,7 +100,9 @@ const PALETTES = {
     vent: '#7FD1FF', pluie: '#58B4FF', pluieFaible: '#7FD1FF', pluieForte: '#3A8CF0',
     ramp: ['#7FB2FF', '#5CD6FF', '#7BE495', '#FFC94A', '#FF6B4A'],
     lueurNuit: '#6F8FE0', lueurCouvert: '#A9B6C4', lueurSoleil: '#FFC94A', lueurA: 1, creux: '#3A4654',
-    nuitJours: '#0A1120', nuitJoursA: 0.3,  // the nights behind the curve of the days (Meridien's)
+    // The nights of the days of the clouds style (Meridien's). In the light theme the same blue, stronger: at 7 % of the text it
+    // could hardly be seen on the tiles (the owner, 2026-12-20: "darken it").
+    nuitJours: '#0A1120', nuitJoursA: 0.3,
     icon: { soleil: '#FFC83D', lune: '#EFE9CF', nuage: '#E3EAF2', nuageSombre: '#8F9DB2', eau: '#58B4FF', neige: '#FFFFFF', eclair: '#FFD93D', brume: '#AAB6C4' },
   },
   light: {
@@ -110,7 +112,7 @@ const PALETTES = {
     vent: '#0F78B0', pluie: '#1E78D6', pluieFaible: '#4A9BE8', pluieForte: '#155DB0',
     ramp: ['#2F6FDB', '#0A88B8', '#2E9E55', '#C77A00', '#D0391E'],
     lueurNuit: '#4A68C4', lueurCouvert: '#8C9AAA', lueurSoleil: '#F0B400', lueurA: 0.8, creux: '#C9D1DA',
-    nuitJours: '#12171C', nuitJoursA: 0.07,
+    nuitJours: '#0A1120', nuitJoursA: 0.14,
     icon: { soleil: '#F2A900', lune: '#B9A642', nuage: '#B8C3CF', nuageSombre: '#7D8B9B', eau: '#1E78D6', neige: '#7FA6CC', eclair: '#E0A800', brume: '#8C99A8' },
   },
 };
@@ -2154,13 +2156,14 @@ function oneCurve(c, C, list, g) {
   // under the curve, for a figure under it), else its colour in the table. The band is read over the whole figure, 13 px each side
   // ("-18\u00b0") and 7 px up and down (two nights meet at midnight: they cover it together); a figure astride its edge reads on both
   // grounds, with and without it (the review of 2026-12-20: "-18\u00b0" read at 3.6:1 on the night half of it).
+  const nTop = g.nights ? g.nights[0] : 56 + dC, nBot = g.nights ? g.nights[1] : H;
   const nightsAt = (x, y) => {
-    const hit = y + 7 < 56 + dC ? [] : C.nights.map(([a, b]) => [xOf(a), xOf(b)]).filter(([a, b]) => a <= x + 13 && x - 13 <= b).sort((p, q) => p[0] - q[0]);
+    const hit = y + 7 < nTop || y - 7 > nBot ? [] : C.nights.map(([a, b]) => [xOf(a), xOf(b)]).filter(([a, b]) => a <= x + 13 && x - 13 <= b).sort((p, q) => p[0] - q[0]);
     if (!hit.length) return [null];
     let reach = x - 13;
     for (const [a, b] of hit) if (a <= reach) reach = Math.max(reach, b);
     const band = [P.nuitJours, P.nuitJoursA];
-    return reach >= x + 13 && y - 7 >= 56 + dC ? [band] : [band, null];
+    return reach >= x + 13 && y - 7 >= nTop && y + 7 <= nBot ? [band] : [band, null];
   };
   const veilAt = (y) => (g.veil === false ? null : [tempColour(P, meanT), 0.26 * (1 - clamp((y - top) / (base - top), 0, 1))]);
   // The veil is read at the top and at the foot of the figure, as the paint of the column.
@@ -2169,7 +2172,7 @@ function oneCurve(c, C, list, g) {
   let defs = `<linearGradient id="${id}v" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${r1(top)}" y2="${r1(base)}"><stop offset="0" stop-color="${tempColour(P, meanT)}" stop-opacity=".26"/><stop offset="1" stop-color="${tempColour(P, meanT)}" stop-opacity="0"/></linearGradient>` +
     `<linearGradient id="${id}c" gradientUnits="userSpaceOnUse" x1="0" x2="${r1(wa)}" y1="0" y2="0">` +
     C.pts.filter((p, i) => i % every === 0 || i === C.pts.length - 1).map((p) => `<stop offset="${r1(clamp(xOf(p.t) / wa, 0, 1) * 100)}%" stop-color="${tempColour(P, p.v)}"/>`).join('') + '</linearGradient>';
-  const nights = C.nights.map(([a, b]) => `<rect x="${r1(xOf(a))}" y="${56 + dC}" width="${r1(xOf(b) - xOf(a))}" height="${H - 56 - dC}" fill="${P.nuitJours}" fill-opacity="${P.nuitJoursA}"/>`).join('');
+  const nights = g.nights ? '' : C.nights.map(([a, b]) => `<rect x="${r1(xOf(a))}" y="${56 + dC}" width="${r1(xOf(b) - xOf(a))}" height="${H - 56 - dC}" fill="${P.nuitJours}" fill-opacity="${P.nuitJoursA}"/>`).join('');
   const holes = []; // the boxes of the figures, for the line of 0 to give way to them
   let s = '';
   const line = smooth(xy);
@@ -2253,6 +2256,10 @@ function dayFacts(c, list) {
     return { sun: share ?? sunOfHours(hrs.filter((h) => h.is_day === true)) ?? sunOfCode(d.code), gust: num(gust) && !(num(d.wind_max) && gust <= d.wind_max) ? gust : null, deg: whole ? windFrom(hrs) : (num(d.wind_deg) ? d.wind_deg : null) };
   });
 }
+// Where the line of sunshine of a day of the clouds style is written down the body of its column, the icons at full size: under
+// the icon (3 px down, 34 px tall, then 1 px), 14 px tall, so 38 to 52 px, and 2 px either side; the icons 4 px smaller (`k`)
+// lift it as much (34 to 48 px, measured in Chromium at 412 px). It was read 32 to 50 px less `k`: 4 px above it (2026-12-20).
+const SUN_LINE = [36, 54];
 function daysBlock(c, w, nMax, cut = 0, rest = 0) {
   const P = c.P, list = forecastDays(c);
   const n = list.length;
@@ -2291,6 +2298,23 @@ function daysBlock(c, w, nMax, cut = 0, rest = 0) {
   const hasG = rest <= 0 && info.some((x) => num(x.gust)), Hb = 241 + top0 + sh + am + (hasG ? 16 : 0) - cut + D - k - (snug ? 9 : 0), H = hh + Hb;
   // The one curve through the hours of the days it goes through whole, their scale the low and high of those hours.
   const C = dayCurve(c, list), on = (i) => !!C && i < C.k && !!C.ext[i];
+  // The top of the zone of the rain; its amounts are written under it.
+  const yR = 182 - cut + D + sh - k + top0;
+  // The nights of the curve's days (the owner, 2026-12-20: "A"): from the top of the clouds down to just above the amounts of
+  // the rain, behind the clouds, the curve, the light and the veil, inside the tiles. The icon and the line of sunshine above
+  // them and the amounts, the wind and the gusts under them stay on the tile alone.
+  const nTop = 56 + sh - k + top0, nBot = yR + zone + 2, nX = (t) => (cw * (t - (C ? C.start : 0))) / 86400;
+  // The nights under a line written from y0 to y1 across the column i, `hw` px each side of its middle: none, the one it is in, or
+  // for a line astride the edge of one, both grounds (as the figures of the curve, `oneCurve`).
+  const nightSets = (i, y0, y1, hw) => {
+    if (!C || y1 < nTop || y0 > nBot) return [[]];
+    const x = cw * (i + 0.5), hit = C.nights.map(([a, z]) => [nX(a), nX(z)]).filter(([a, z]) => a <= x + hw && x - hw <= z).sort((p, q) => p[0] - q[0]);
+    if (!hit.length) return [[]];
+    let reach = x - hw;
+    for (const [a, z] of hit) if (a <= reach) reach = Math.max(reach, z);
+    const band = [P.nuitJours, P.nuitJoursA];
+    return reach >= x + hw && y0 >= nTop && y1 <= nBot ? [[band]] : [[band], []];
+  };
   const lows = list.map((d, i) => (on(i) ? C.ext[i].lo : d.tmin)), highs = list.map((d, i) => (on(i) ? C.ext[i].hi : d.tmax));
   const lo = Math.floor(Math.min(...lows)) - 1, hi = Math.ceil(Math.max(...highs)) + 1;
   const yOf = (t) => 156 - cut - ((t - lo) / (hi - lo)) * (76 - cut) + dC + sh - k + top0;
@@ -2303,9 +2327,9 @@ function daysBlock(c, w, nMax, cut = 0, rest = 0) {
   const level = Math.max(c.daysTitle || 0, w < 352 || C ? 1 : 0);
   // The paint of each day's tile (`glowPaint`). With a line of sunshine: at the top of the tile, the gold the column had there
   // before the headers took the name of the day out of it (it started `hh` higher: 0.54 at the top of a sunny day instead of 0.62),
-  // down to the line, and behind the line (32 to 50 px) the paint of its foot; under the line the tile is drawn as before. On the
+  // down to the line, and behind the line (`SUN_LINE`) the paint of its foot; under the line the tile is drawn as before. On the
   // top of the tile, the line of a sunny day read at 4.3:1 at most in the dark theme, even white (2026-12-20).
-  const lineTop = r1(((32 - k) / Hb) * 100), foot = r1(((50 - k) / Hb) * 100);
+  const [lineY0, lineY1] = SUN_LINE.map((y) => y - k), lineTop = r1((lineY0 / Hb) * 100), foot = r1((lineY1 / Hb) * 100);
   const paints = info.map((x) => {
     const g = glowPaint(P, x.sun, true), [[, a0], [o1, a1]] = g.stops, at = (f) => a0 + ((a1 - a0) * f) / o1;
     return sh && foot < o1 ? { col: g.col, stops: [[0, at((hh / H) * 100)], [lineTop, at(foot)], [foot, at(foot)], ...g.stops.slice(1)] } : g;
@@ -2315,22 +2339,24 @@ function daysBlock(c, w, nMax, cut = 0, rest = 0) {
   s += stripHeads(c, n, cw, hh, list.map((d) => dayShare(c, d)), list.map((d, i) => `${i === 0 ? c.t('today_short') : tight ? c.dayName(d.date) : `${c.dayName(d.date)} ${Number(d.date.slice(8))}`}${stormOfDay(c, d.date) ? boltInline(13, stormColour(P, stormOfDay(c, d.date))) : ''}`),
     list.map((d, i) => (i === 0 && !c.dark ? P.accent : stripHeadInk(c))));
   // The line of sunshine of a day, in the colour of its step (the text's under the first, the faintest for none) made to read on
-  // the paint of its column there: 34 to 48 px down it, under the icon of the day (measured in Chromium, 2 px either side).
-  // "0 h" in the faintest read at 3.3:1 on the top of its column.
+  // the paint of its column there (`SUN_LINE`) and on the top of a night where it reaches it. "0 h" in the faintest read at 3.3:1
+  // on the top of its column.
   const sunLine = (d, i) => {
     if (!num(d.sunshine_h)) return '<span class="ds"></span>';
     const tone = d.sunshine_h >= 0.05 ? stripTone(P, 'sun', d.sunshine_h) || P.t3 : P.t4;
-    const col = inkOnGlow(P, tone, paints[i], [32 - k, 50 - k], Hb);
+    const col = inkOnGlow(P, tone, paints[i], [lineY0, lineY1], Hb, nightSets(i, lineY0, lineY1, 24));
     return `<span class="ds" style="color:${col}"><i style="background:${col}"></i>${sunHoursText(c, d.sunshine_h, tight)}</span>`;
   };
-  let b = cells(n, 3, list.map((d, i) => `<div class="dh">${icon(P, wmoKind(d.code), 34 - k)}${sh ? sunLine(d, i) : ''}</div>`));
+  let b = C ? `<svg class="ov" style="top:0" width="${r1(wa)}" height="${Hb}" viewBox="0 0 ${r1(wa)} ${Hb}" aria-hidden="true"><defs><clipPath id="${id}k">${colClip(n, cw, 2, Hb)}</clipPath></defs>` +
+    `<g clip-path="url(#${id}k)">${C.nights.map(([a, z]) => `<rect x="${r1(nX(a))}" y="${r1(nTop)}" width="${r1(nX(z) - nX(a))}" height="${r1(nBot - nTop)}" fill="${P.nuitJours}" fill-opacity="${P.nuitJoursA}"/>`).join('')}</g></svg>` : '';
+  b += cells(n, 3, list.map((d, i) => `<div class="dh">${icon(P, wmoKind(d.code), 34 - k)}${sh ? sunLine(d, i) : ''}</div>`));
   // The clouds: a bin of 3 hours at its place in the day, 6 px off the sides of the column, as the rain.
   if (dC) b += `<svg class="ov nuages" style="top:${56 + sh - k + top0}px" width="${r1(wa)}" height="${dC}" viewBox="0 0 ${r1(wa)} ${dC}" aria-hidden="true">${bins.map((B) => B.map((b) => cloudStrokes(P, b.x, (cw - 12) / 8, b)).join('')).join('')}</svg>`;
   const dot = (p, col) => `<circle cx="${r1(p.x)}" cy="${r1(p.y)}" r="3.75" fill="var(--vc-carte)" stroke="${col}" stroke-width="2.5"/>`;
   // The curve's nights start under the clouds, under the line of sunshine: for it, that line is a part of the clouds' height.
   // A figure written across the edge of a day (the curve goes on from one day to the next) reads on the columns of both.
   const dayInk = (v, x, y, sets) => tempOnGlow(P, v, [...new Set([x - 13, x + 13].map((e) => clamp(Math.floor(e / cw), 0, n - 1)))].map((i) => paints[i]), y, Hb, sets);
-  if (C) b += oneCurve(c, C, list, { cw, wa, n, cut, dC: dC + sh - k + top0, yOf, mx, mn, id, dot, on, lo, hi, ink: dayInk });
+  if (C) b += oneCurve(c, C, list, { cw, wa, n, cut, dC: dC + sh - k + top0, yOf, mx, mn, id, dot, on, lo, hi, ink: dayInk, nights: [nTop, nBot] });
   else b += `<svg class="ov" style="top:0" width="${r1(wa)}" height="${176 - cut + dC + sh - k + top0}" viewBox="0 0 ${r1(wa)} ${176 - cut + dC + sh - k + top0}" aria-hidden="true"><defs>` +
     `<linearGradient id="${id}b" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${tempColour(P, mean('tmax'))}" stop-opacity=".2"/><stop offset="1" stop-color="${tempColour(P, mean('tmin'))}" stop-opacity=".16"/></linearGradient>` +
     tempStops(P, `${id}x`, list.map((d) => d.tmax), wa) + tempStops(P, `${id}n`, list.map((d) => d.tmin), wa) + '</defs>' +
@@ -2347,7 +2373,6 @@ function daysBlock(c, w, nMax, cut = 0, rest = 0) {
   }
   // The rain: a veil hour by hour, as the drawn sky (the owner, 2026-12-20: "the veil"), inside each day's column; its amount
   // under it in the class of the radar of its wettest hour, then the wind and the gusts.
-  const yR = 182 - cut + D + sh - k + top0;
   const start0 = Date.parse(`${list[0].date}T00:00:00Z`) / 1000 - c.offset;
   const xDay = (t) => { const i = Math.floor((t - start0) / 86400), h = ((t - start0) % 86400) / 3600; return xIn(i, h); };
   const hourly = steps.map((x) => ({ from: Math.max(x.at, c.now), to: x.at + x.s, r: x.mm / (x.s / 3600) })).filter((q) => q.to > q.from && q.from < start0 + n * 86400);
