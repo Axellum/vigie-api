@@ -555,7 +555,7 @@ def _with_measured_rain(
     current: CurrentWeather, rain_now: Optional[RainNow], forecast_now_mm_h: Optional[float] = None
 ) -> CurrentWeather:
     """The current weather with its weather code set by the radar where it was read, the forecast's step of now
-    (``forecast_now_mm_h``) taken in (``weather_code_now``, ADR 0082 and 0100)."""
+    (``forecast_now_mm_h``) taken in (``weather_code_now``, ADR 0082, 0100 and 0101)."""
     code = weather_code_now(current.weather_code, rain_now, current.temp_c, forecast_now_mm_h)
     if code == current.weather_code:
         return current
