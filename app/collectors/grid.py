@@ -37,6 +37,10 @@ from typing import Optional
 DEFAULT_FORECAST_GRID_DEG = 0.05
 FINE_FORECAST_GRID_DEG = 0.01
 ALLOWED_FORECAST_GRIDS_DEG: tuple[float, float] = (FINE_FORECAST_GRID_DEG, DEFAULT_FORECAST_GRID_DEG)
+# The cells a client may say its position is the node of (`cell` of `/v1/point`, `/v1/avalanches` and `/v1/drought`, ADR 0092,
+# amended on 2026-12-20): the grids the API serves, and nothing else. Any width was taken up to 0.1°: with a tiny one (0.0001°) any
+# position was the "node" of its cell.
+NODE_CELLS_DEG: tuple[float, float] = ALLOWED_FORECAST_GRIDS_DEG
 DEFAULT_AIR_QUALITY_GRID_DEG = 0.1
 DEFAULT_FLOOD_GRID_DEG = 0.1
 DEFAULT_MARINE_GRID_DEG = 0.1

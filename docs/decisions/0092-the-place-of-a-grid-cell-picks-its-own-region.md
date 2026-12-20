@@ -69,3 +69,19 @@ shows it at once; snapping would not keep the position from the server either, s
 The clients, read in their code that day, send nodes: the site (`snapToGrid`: four decimals, a half to even, as the API) and the app
 of vigie-web#374 (`%.2f` of its `0.01` degree node, `-0.00` included; tested here). The others send no `cell` (the app before it,
 the Home Assistant integration and card, Méridien, the Windows app). Without `cell` nothing changes: a position is taken as before.
+
+## Amendment (2026-12-20, evening): `cell` is a grid the API serves, and a 422 repeats nothing
+
+The amendment above checks that `lat`, `lon` is a node of the grid of `cell`, but `cell` itself could be any width in `(0, 0.1]`. With
+`cell=0.0001` any position with four decimals is a node of its grid: `GET /v1/avalanches?lat=45.9243&lon=6.8694&cell=0.0001` answered
+200 on the public API (review of 2026-12-20), so a client with a defect was not stopped. `cell` is now `0.01` or `0.05`, the
+grids the API serves (`NODE_CELLS_DEG` of `app/collectors/grid.py`, the same as `forecast_grid`), on the three routes; any other width
+is refused with 422 before anything reads the position.
+
+The clients are those of the amendment above, read again that evening: the site sends `cell=0.05` with the node of the weather grid
+and `cell=0.01` with the node of a kept place for its rain; the app sends `cell=0.01`; the Home Assistant integration and Méridien send
+no `cell`, and a position without `cell` is still taken as before (their positions are a change of their own).
+`tests/test_cell_served_only.py` plays their requests.
+
+A 422 no longer repeats the value it refuses, which may be a position: the place of `at=` that is not a position is named by its rank
+(`Place 2 (at=)`), and the 422 of FastAPI keeps the parameter (`loc`), the type and the message, without `input`.

@@ -102,11 +102,13 @@ def test_not_a_number_is_refused(world: World, raw: str) -> None:
 
 
 def test_a_refusal_for_a_number_json_cannot_carry_is_a_422_not_a_500(world: World) -> None:
-    """Python's JSON parser accepts NaN; the error that quotes it had to be encoded, and could not (every route with a number)."""
+    """Python's JSON parser accepts NaN; the error had to be encoded, and could not (every route with a number). It no longer
+    repeats the value it refuses (ADR 0092, amended on 2026-12-20): it says which field."""
     response = world.client.post(
         "/v1/zones", content='{"name": "Z", "lat": NaN, "lon": 2, "utc_offset_s": 0}', headers={"Content-Type": "application/json"}
     )
-    assert response.status_code == 422 and response.json()["detail"][0]["input"] == "nan"
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["loc"] == ["body", "lat"] and "input" not in response.json()["detail"][0]
 
 
 def test_a_name_is_trimmed_and_the_position_rounded(world: World) -> None:
