@@ -58,8 +58,9 @@ def test_live_feeds_run_on_a_schedule_or_by_hand_never_in_a_pull_request() -> No
     workflow = load("live-feeds.yml")
     on = triggers(workflow)
     assert set(on) == {"schedule", "workflow_dispatch"}
-    weekly, daily = on["schedule"]  # Mondays: every provider; the other days: the sources of official warnings
-    for entry in (weekly, daily):
+    # Mondays: every provider; the other days: the sources of official warnings; every day: what our own instance serves
+    weekly, daily, served = on["schedule"]
+    for entry in (weekly, daily, served):
         minute, hour, day_of_month, month, day_of_week = entry["cron"].split()
         assert day_of_month == "*" and month == "*" and day_of_week != "*"  # on named days, never every day of the month
     assert weekly["cron"].split()[4] == "1"
@@ -69,6 +70,14 @@ def test_live_feeds_run_on_a_schedule_or_by_hand_never_in_a_pull_request() -> No
     # Each job runs on its own schedule only (a manual run asks everything unless `warnings_only` is ticked)
     assert weekly["cron"] in workflow["jobs"]["live-feeds"]["if"] and daily["cron"] not in workflow["jobs"]["live-feeds"]["if"]
     assert daily["cron"] in workflow["jobs"]["warnings-feeds"]["if"] and weekly["cron"] not in workflow["jobs"]["warnings-feeds"]["if"]
+    # The check of the served points: every day, after the two others, asking the instance only (no provider, no key)
+    assert served["cron"].split()[4] == "0-6"
+    assert "check_served_points.py" in steps_text(workflow, "served-points")
+    served_if = workflow["jobs"]["served-points"]["if"]
+    assert served["cron"] in served_if and weekly["cron"] not in served_if and daily["cron"] not in served_if
+    for job in ("live-feeds", "warnings-feeds"):
+        assert served["cron"] not in workflow["jobs"][job]["if"]
+    assert "secrets." not in str(workflow["jobs"]["served-points"])
 
 
 def test_the_daily_live_feeds_run_asks_only_sources_that_exist_and_that_the_warnings_route_reads() -> None:
