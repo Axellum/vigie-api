@@ -99,6 +99,21 @@ def test_the_wind_of_the_classic_and_clouds_strips_the_way_asked(style: str, way
         assert same_ids(page) == same_ids(home(point, {"forecast_style": style})) == same_ids(home(point, {"forecast_style": style, "wind_style": "auto"}))
 
 
+def test_the_days_of_the_clouds_style_give_back_their_room_in_every_way_when_the_page_is_tight() -> None:
+    """A way of the wind has no line of gusts to leave out nor a foot to shorten (`snug`): its veil goes 8 px lower and its gaps
+    closer, so that the days are at most 2 px taller than with the figures (the curve of the wind went 11 px past the card in the
+    demo, 2026-12-20; `tools/card_demo_fit.py`, `clouds-tall`)."""
+    point = wet()
+
+    def height(config: dict[str, Any]) -> int:
+        page = home(point, {"forecast_style": "clouds", **config}, squeeze=200)
+        return int(re.search(r'data-defil="d"><div class="cols" style="width:[^;"]*;height:(\d+)px', page).group(1))
+
+    figures = height({})
+    for way in ("band", "pills", "line"):
+        assert height({"wind_style": way}) <= figures + 2, way
+
+
 def test_the_drawn_sky_writes_its_rain_and_its_wind_in_figures_alone() -> None:
     """No veil, ribbon nor columns under the arc of the sun; the wind of each case in figures, no band, pill nor curve; the
     amounts of the rain as before."""

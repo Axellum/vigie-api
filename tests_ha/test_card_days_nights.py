@@ -17,7 +17,20 @@ import pytest
 
 from .test_card_forecast_style import strip
 from .test_card_sky_style import LORIENT, home
-from .test_card_temperature_colours import BAND, CARDS, COLUMN, colder, colours, contrast, over, rgb, worst_on_columns
+from .test_card_temperature_colours import (
+    BAND,
+    CARDS,
+    COLUMN,
+    alpha_at,
+    colder,
+    colours,
+    contrast,
+    nights_under,
+    over,
+    paint_of,
+    rgb,
+    worst_on_columns,
+)
 
 pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is not installed here (it is in CI)")
 
@@ -26,6 +39,8 @@ SNUG = 200  # px missing on the card: the page is drawn `snug`, its icons of the
 NIGHTS = re.compile(r'<div class="pv-b" style="[^"]*"><svg class="ov" style="top:0" [^>]*><defs><clipPath id="([^"]+)">(.*?)</clipPath>'
                     r'</defs><g clip-path="url\(#\1\)">(.*?)</g></svg>')
 CLIP = re.compile(r"M([\d.]+) 0h([\d.]+)v([\d.]+)h-[\d.]+Z")
+# The "0°" at the left end of the freezing line of the curve, 10 px tall, written from x 3 (about 10 px wide).
+ZERO = re.compile(r'<text x="3" y="([\d.]+)" font-size="10" font-weight="700" fill="(#[0-9A-Fa-f]{6})">0\u00b0</text>')
 
 
 def days(dark: bool, squeeze: int, by: int = 0) -> str:
@@ -90,3 +105,33 @@ def test_every_temperature_of_the_days_reads_on_its_column_and_its_night_with_sm
     assert icon_size(strip(page, "d")) == 30
     worst, n = worst_on_columns(page, "dark" if dark else "light", "d")
     assert n >= 10 and worst >= 4.5, (n, round(worst, 2))
+
+
+@pytest.mark.parametrize("squeeze", [0, SNUG], ids=["roomy", "snug"])
+@pytest.mark.parametrize("dark", [True, False], ids=["dark", "light"])
+def test_the_0_of_the_freezing_line_of_the_days_reads_on_its_column_and_its_night(dark: bool, squeeze: int) -> None:
+    """The "0°" of the dashed line at 0 °C (Lorient 10 °C colder: the curve goes through it) reads at 4.5:1 on each card, the paint
+    of its column and the night over it, at its top and its foot: in the violet of 0 °C it read at 3.7:1 on the night of the light
+    theme (measured in Chromium at Chamonix, 2026-12-20)."""
+    theme = "dark" if dark else "light"
+    part = strip(home(colder(LORIENT, 10), {"forecast_style": "clouds"}, dark=dark, squeeze=squeeze), "d")
+    found = ZERO.findall(part)
+    assert len(found) == 1, found
+    base, ink = float(found[0][0]), found[0][1]
+    body = re.search(r'<div class="pv-b" style="top:([\d.]+)px', part)
+    shift = float(body.group(1)) if body else 0.0
+    columns = [(float(x), float(top or 0) - shift, float(w), float(h), *paint_of(g)) for x, top, w, h, g in COLUMN.findall(part)]
+    bands = [(float(x), float(y), float(w), float(h), c, float(a)) for x, y, w, h, c, a in BAND.findall(part)]
+    under = [col for col in columns if col[0] < 13 and 3 < col[0] + col[2]]
+    assert under
+    worst = 99.0
+    for _, top, _, height, paint, stops in under:
+        for y in (base - 7.5, base):
+            a = alpha_at(stops, (y - top) / height)
+            for card in CARDS[theme]:
+                for band in nights_under(bands, 3, 13, y):
+                    ground = over(card, paint, a)
+                    if band:
+                        ground = tuple(g + (b - g) * band[5] for g, b in zip(ground, rgb(band[4]), strict=True))
+                    worst = min(worst, contrast(rgb(ink), ground))
+    assert worst >= 4.5, (ink, round(worst, 2))

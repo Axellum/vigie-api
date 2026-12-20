@@ -795,16 +795,17 @@ const tempSpan = (c, t, digits = 0) => `<span style="color:${tempColour(c.P, t, 
 // The freezing point on the curves of temperatures of a strip: a dashed line at 0 °C across it, in the colour of 0 °C, "0°" at its
 // left end, where the curves go through 0 °C (`vals`, their temperatures: one below 0 and one above), not only their scale. It
 // gives way, 2 px each side, to the figures written across it (`holes`, their boxes `figureBox`): in the colour of 0 °C, its dashes
-// went through "-4\u00b0" at 1.6:1 (2026-12-20).
+// went through "-4\u00b0" at 1.6:1 (2026-12-20). Its "0\u00b0" in `label` where the strip makes its figures read on what is under
+// them (the days of the clouds style: on the night of the light theme, its violet read at 3.7:1, 2026-12-20).
 const crosses0 = (vals) => { const v = vals.filter(num); return v.some((x) => x < 0) && v.some((x) => x > 0); };
-const freezeLine = (P, vals, y, x1, holes = []) => {
+const freezeLine = (P, vals, y, x1, holes = [], label = null) => {
   if (!crosses0(vals)) return '';
   const col = tempColour(P, 0), gaps = holes.filter((b) => b.y <= y + 1 && y - 1 <= b.y + b.h).map((b) => [b.x - 2, b.x + b.w + 2]).sort((a, b) => a[0] - b[0]);
   let x = 0, d = '';
   for (const [a, b] of gaps) { if (a > x) d += `M${r1(x)} ${r1(y)}H${r1(a)}`; x = Math.max(x, b); }
   if (x < x1) d += `M${r1(x)} ${r1(y)}H${r1(x1)}`;
   return (gaps.length ? `<path d="${d}" fill="none"` : `<line x1="0" y1="${r1(y)}" x2="${r1(x1)}" y2="${r1(y)}"`) + ` stroke="${col}" stroke-width="1.3" stroke-dasharray="5 4"/>` +
-    `<text x="3" y="${r1(y - 3)}" font-size="10" font-weight="700" fill="${col}">0\u00b0</text>`;
+    `<text x="3" y="${r1(y - 3)}" font-size="10" font-weight="700" fill="${label || col}">0\u00b0</text>`;
 };
 // The box of a temperature `txt` written `fs` px tall, its middle at `x`, the top of its label at `top` (Roboto: a digit 0.56 of the
 // size, the minus 0.55, the degree 0.38, and 2 px; the line 1.2 of the size).
@@ -2242,7 +2243,9 @@ function oneCurve(c, C, list, g) {
     labels += `<span class="lb" style="left:${r1(mx[i].x - 22)}px;top:${r1(mx[i].y - 27)}px;width:44px;font-size:16px;color:${ink(d.tmax, mx[i].x, mx[i].y - 17.4, false)}">${c.fmt(d.tmax)}°</span>` +
       `<span class="lb" style="left:${r1(mn[i].x - 22)}px;top:${r1(mn[i].y + 7)}px;width:44px;font-size:14px;font-weight:500;color:${ink(d.tmin, mn[i].x, mn[i].y + 15.4, false)}">${c.fmt(d.tmin)}°</span>`;
   }
-  const zero = freezeLine(P, [...C.pts.map((p) => p.v), ...list.flatMap((d, i) => (on(i) ? [] : [d.tmax, d.tmin]))], yOf(0), wa, holes);
+  // The "0\u00b0" of the freezing line, its middle 8 px from the left and 7 px above the line, read on the night and the veil there.
+  const z = yOf(0) - 7, zeroInk = g.ink ? g.ink(0, 8, z, nightsAt(8, z).flatMap((night) => [null, veilAt(z - 7), veilAt(z + 7)].map((veil) => [night, veil]))) : null;
+  const zero = freezeLine(P, [...C.pts.map((p) => p.v), ...list.flatMap((d, i) => (on(i) ? [] : [d.tmax, d.tmin]))], yOf(0), wa, holes, zeroInk);
   return `<svg class="ov" style="top:0" width="${r1(wa)}" height="${H}" viewBox="0 0 ${r1(wa)} ${H}" aria-hidden="true"><defs>${defs}</defs>${nights}${zero}${s}</svg>${labels}`;
 }
 
@@ -2321,9 +2324,12 @@ function daysBlock(c, w, nMax, cut = 0, rest = 0) {
   // The rain and the wind in the ways of the card (`rain_style`, `wind_style`): the veil and the figures unless it says others; a
   // way of the wind has the gusts in it, under the amounts.
   const RW = c.rainOf('clouds'), WW = c.windOf('clouds');
-  const hh = 26, top0 = -20, zone = CLOUD_ZONE[RW] === 1 ? 24 : CLOUD_ZONE[RW], yR = 182 - cut + D + sh - k + top0, yW = yR + zone + 3 + am + 2;
+  // A way of the wind has no line of gusts to leave out nor a foot to shorten when the page is tight (`snug`): its veil is 8 px
+  // lower and its gaps closer instead (the clouds with the curve of the wind went 11 px past the card, 2026-12-20).
+  const tightWay = WW !== 'figures' && snug, hh = 26, top0 = -20, zone = CLOUD_ZONE[RW] === 1 ? (tightWay ? 16 : 24) : CLOUD_ZONE[RW];
+  const yR = 182 - cut + D + sh - k + top0, yW = yR + zone + 3 + am + (tightWay ? 0 : 2);
   const hasG = WW === 'figures' && rest <= 0 && info.some((x) => num(x.gust));
-  const Hb = WW === 'figures' ? 241 + top0 + sh + am + (hasG ? 16 : 0) - cut + D - k - (snug ? 9 : 0) - (24 - zone) : yW + WIND_H[WW] + 4, H = hh + Hb;
+  const Hb = WW === 'figures' ? 241 + top0 + sh + am + (hasG ? 16 : 0) - cut + D - k - (snug ? 9 : 0) - (24 - zone) : yW + WIND_H[WW] + (tightWay ? 1 : 4), H = hh + Hb;
   // The one curve through the hours of the days it goes through whole, their scale the low and high of those hours.
   const C = dayCurve(c, list), on = (i) => !!C && i < C.k && !!C.ext[i];
   // The nights of the curve's days (the owner, 2026-12-20: "A"): from the top of the clouds down to just above the amounts of
@@ -2588,7 +2594,8 @@ function daysClassic(c, w, nMax, cut = 0, rest = 0) {
       rain = wet ? `<span class="kr" style="color:${col}">${drop(10, col)}${d.rain_mm < 1 ? c.fmt(d.rain_mm, 1) : c.fmt(d.rain_mm)}&nbsp;mm${chance}</span>`
         : `<span class="kr" style="color:${P.t3};font-weight:500">${c.t('dry')}</span>`;
     }
-    const sc = num(d.sunshine_h) ? (d.sunshine_h >= 0.05 ? stripTone(P, 'sun', d.sunshine_h) || P.t3 : P.t4) : null;
+    // A day without sun in the muted grey of the theme, made to read at 4.5:1 on the tiles (its grey read at 3.9 in the dark theme).
+    const sc = num(d.sunshine_h) ? (d.sunshine_h >= 0.05 ? stripTone(P, 'sun', d.sunshine_h) || P.t3 : readableOn(P.t4, stripGrounds(lightPalette(P) ? 'light' : 'dark'))) : null;
     const sun = sc ? `<span class="ks" style="color:${sc}">${sunDot(12, sc)}${sunHoursText(c, d.sunshine_h, cw < 64)}</span>` : '<span class="ks"></span>';
     const uvs = hasUv ? `<span class="kuvl">${uvChip(c, d.uv_max)}</span>` : '';
     const wc = num(d.wind_max) ? stripTone(P, 'wind', d.wind_max) : null;

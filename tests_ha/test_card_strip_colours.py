@@ -98,6 +98,24 @@ def test_each_figure_of_the_strips_reads_at_4_5_to_1_on_their_grounds(theme: str
     assert worst[0] >= 4.5, worst
 
 
+@pytest.mark.parametrize("dark", [True, False], ids=["dark", "light"])
+def test_a_day_without_sun_of_the_classic_style_reads_on_its_tile(dark: bool) -> None:
+    """Its "0 h" in the muted grey of the theme, made to read at 4.5:1 on the card and the tiles (measured at 3.9:1 in the dark
+    theme on 2026-12-20, in Chromium)."""
+    theme = "dark" if dark else "light"
+    out = colours()[theme]
+    gold, share = GOLD[theme]
+    grounds = [g for card in CARDS[theme] for g in (rgb(card), over(card, out["texte"], 15 / 255), over(card, out["night"], 36 / 255),
+                                                    over(card, gold, share))]
+    point = copy.deepcopy(LORIENT)
+    point["daily"][2]["sunshine_h"] = 0.0
+    days = strip(home(point, {"forecast_style": "classic"}, dark=dark), "d")
+    inks = re.findall(r'<span class="ks" style="color:(#[0-9A-Fa-f]{6})">(?:(?!</span>).)*?0 h</span>', days)
+    assert inks, "no day without sun"
+    worst = min(contrast(rgb(ink), g) for ink in inks for g in grounds)
+    assert worst >= 4.5, (inks, round(worst, 2))
+
+
 def lab(hex_colour: str) -> tuple[float, float, float]:
     """CIE L*a*b* (D65) of an sRGB colour."""
     lin = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb(hex_colour)]
