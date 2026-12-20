@@ -265,8 +265,9 @@ est gardé comme « rien là » pendant le même temps).
   que lorsque l'instance les donne (`hourly`, ADR 0040) ; une instance qui ne les donne pas ne propose que les jours. L'état
   vient du code WMO de la réponse ; « nuit claire » est décidé par le soleil au lieu, pas à l'endroit où se trouve Home
   Assistant. Là où l'API lit le radar de Météo-France pour la pluie du moment (France métropolitaine, Corse, Martinique et
-  Guadeloupe, ADR 0082), ce code suit le radar : la pluie du moment rend l'état pluvieux, et sans pluie du moment, aucune pluie
-  mesurée autour rend nuageux un code de pluie.
+  Guadeloupe, ADR 0082), ce code suit le radar : la pluie du moment rend l'état pluvieux ; la pluie mesurée sur le lieu donne
+  son intensité à la pluie ou aux averses du modèle, et l'état devient « forte pluie » (`pouring`) sous une pluie forte
+  (ADR 0101) ; sans pluie du moment, aucune pluie mesurée autour rend nuageux un code de pluie.
 - **Pluie dans l'heure** (mm) : la somme des quatre pas de 15 minutes de la prévision immédiate de la réponse
   (`rain_nowcast`), avec les pas, le début du premier (`start_utc`, secondes d'époque UTC), `rain_expected_60m` et `max_mm_h`
   dans les attributs. **Inconnue quand un pas est inconnu**, jamais 0. Les pas sont l'heure à partir de la limite de 5 minutes

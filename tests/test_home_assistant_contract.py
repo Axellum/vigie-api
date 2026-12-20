@@ -199,7 +199,7 @@ def test_the_rain_soon_builders_of_the_integration_tests_make_answers_of_the_api
 
 def test_the_weather_code_of_now_of_the_integration_is_the_one_of_the_api() -> None:
     """``custom_components/vigie/rain_now.py`` sets the weather code from the rain of now of ``/v1/rain/soon`` (which carries no
-    code) as the API sets it in ``/v1/point`` (``weather_code_now``, ADR 0082 and 0100): same code for every model code, class
+    code) as the API sets it in ``/v1/point`` (``weather_code_now``, ADR 0082, 0100 and 0101): same code for every model code, class
     measured on the place, within 1 km and within 5 km, forecast's step of now and temperature."""
     from app.services.rain_now import RainNow, weather_code_now
 
@@ -209,8 +209,8 @@ def test_the_weather_code_of_now_of_the_integration_is_the_one_of_the_api() -> N
     spec.loader.exec_module(rule)
     image = 1_795_353_000
     read_at = image + 210
-    classes = (0.0, 0.1, 0.4, 0.5, 1.0, 2.5, 7.6, 16.0)
-    models = (None, 0, 1, 2, 3, 45, 48, 51, 55, 61, 63, 65, 66, 71, 75, 77, 80, 82, 85, 95, 99)
+    classes = (0.0, 0.1, 0.4, 0.5, 1.0, 2.0, 2.5, 4.0, 7.6, 8.0, 16.0, 32.0)
+    models = (None, 0, 1, 2, 3, 45, 48, 51, 53, 55, 56, 61, 63, 65, 66, 71, 75, 77, 80, 81, 82, 85, 95, 99)
     steps = (None, 0.0, 0.09, 0.1, 0.36, 2.5, 7.6)  # the forecast's step of now (None: no steps)
     checked = 0
     for model in models:

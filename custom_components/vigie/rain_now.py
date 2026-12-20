@@ -2,9 +2,10 @@
 0100 of the API), for the rain of now read between two reads of ``/v1/point``: ``/v1/rain/soon`` carries no weather code.
 
 Rain now (``wet_now`` from the radar) turns a code without precipitation into rain (slight, moderate or heavy, as snow below 0.5 deg
-C), at the rate measured on the place, else at the rate of the forecast's step of now (the API says it rains there when that step is
-wet and the radar measures a shower within 5 km); no rain now and no rain measured within 1 km turn a code of rain into an overcast
-sky. Nothing of Home Assistant is imported here: the API's own tests load this
+C), at the strongest rate measured within 1 km of the place, else at the rate of the forecast's step of now (the API says it rains there when that step is
+wet and the radar measures a shower within 5 km); rain measured on the place sets the intensity of the model's rain and showers, and
+turns its drizzle into rain at a moderate or heavy rate (ADR 0101 of the API); no rain now and no rain measured within 1 km turn a
+code of rain into an overcast sky. Nothing of Home Assistant is imported here: the API's own tests load this
 file and check that it gives the API's codes (``tests/test_home_assistant_contract.py``).
 """
 
@@ -15,11 +16,19 @@ from typing import Any
 
 RAIN_CODES = frozenset({61, 63, 65, 80, 81, 82})
 PRECIPITATION_CODES = frozenset({*range(51, 68), *range(71, 78), *range(80, 87), 95, 96, 99})
+RAIN_FAMILIES = ((61, 63, 65), (80, 81, 82))  # slight, moderate, heavy: the family is the model's, the intensity the radar's
+DRIZZLE_CODES = frozenset({51, 53, 55})  # kept under a slight rate, rain from a moderate one
 CLOUDY_CODE = 3
 SNOW_BELOW_C = 0.5
+MODERATE_FROM_MM_H = 2.0  # the bounds of the intensity of the rain of now (mm/h), as the API's (ADR 0101 of the API)
+HEAVY_FROM_MM_H = 8.0
 AT_POINT_MM_H = 0.1  # rain measured on the place: this class in its pixel (`radar_wet_at_mm_h` of the API)
 NEAR_MM_H = 0.5  # ... or this class within 1 km (`radar_wet_near_mm_h`)
 STEP_S = 300
+
+
+def _intensity(rate: float) -> int:
+    return 0 if rate < MODERATE_FROM_MM_H else 1 if rate < HEAVY_FROM_MM_H else 2
 
 
 def _number(value: Any) -> float | None:
@@ -53,16 +62,22 @@ def weather_code_of_now(
         return model, None
     near = _number(place.get("radar_near_mm_h"))
     wet = place.get("wet_now") is True
+    at = _number(place.get("radar_mm_h")) or 0.0
+    measured = wet and (at >= AT_POINT_MM_H or (near or 0.0) >= NEAR_MM_H)  # rain measured on the place
+    measured_rate = max(at, near or 0.0)  # the strongest class within 1 km, the pixel of the place included
     code = model
     if wet and model not in PRECIPITATION_CODES:
-        at = _number(place.get("radar_mm_h")) or 0.0
-        if at >= AT_POINT_MM_H or (near or 0.0) >= NEAR_MM_H:  # measured on the place
-            rate = at if at > 0 else near or 0.0
-        else:  # the forecast's step of now, with a shower measured close by
-            rate = forecast_step_now(place, now_s) or 0.0
-        level = 0 if rate < 2.5 else 1 if rate < 7.6 else 2
+        # the strongest rate measured within 1 km, else the forecast's step of now, with a shower measured close by
+        level = _intensity(measured_rate if measured else forecast_step_now(place, now_s) or 0.0)
         temp = _number(current.get("temp_c"))
         code = (71, 73, 75)[level] if temp is not None and temp < SNOW_BELOW_C else (61, 63, 65)[level]
+    elif measured:  # the model's precipitation, with the intensity of the rain measured (ADR 0101 of the API)
+        level = _intensity(measured_rate)
+        family = next((family for family in RAIN_FAMILIES if model in family), None)
+        if family is not None:
+            code = family[level]
+        elif model in DRIZZLE_CODES and level > 0:
+            code = RAIN_FAMILIES[0][level]
     elif not wet and near is not None and near <= 0 and model in RAIN_CODES:
         code = CLOUDY_CODE
     return code, (model if code != model else None)
