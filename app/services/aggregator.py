@@ -3263,6 +3263,7 @@ class AggregatorService:
         any_fallback = False
         without_weather = 0
         zones_out: list[ZoneWeather] = []
+        zones_known = sources_ok > 0 or (self.simulation_active and bool(self.simulated_hazards))
 
         for idx, z_cfg in enumerate(zones_cfg):
             w_bundle, fb_used = zone_results[idx]
@@ -3272,10 +3273,12 @@ class AggregatorService:
             z_lon = float(z_cfg["lon"])
             z_radius = float(z_cfg.get("alert_radius_km", 500.0))
 
-            local_lvl = SeverityLevel.GREEN
+            # The rule of the level of a point: GREEN only when a hazard source answered fresh; a hazard listed inside the radius raises
+            # it, from a stale answer too; with no source and nothing inside, unknown (no all-clear drawn from old lists or from none).
+            local_lvl: Optional[SeverityLevel] = SeverityLevel.GREEN if zones_known else None
             for h in all_hazards:
                 dist = haversine_km(z_lat, z_lon, h.lat, h.lon)
-                if dist <= z_radius and SEVERITY_RANK[h.severity] > SEVERITY_RANK[local_lvl]:
+                if dist <= z_radius and (local_lvl is None or SEVERITY_RANK[h.severity] > SEVERITY_RANK[local_lvl]):
                     local_lvl = h.severity
 
             if w_bundle is None:
