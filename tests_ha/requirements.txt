@@ -6,3 +6,6 @@
 #   https://pypi.org/project/homeassistant/2026.10.2/
 # Bump both together: the version of the plugin names the Home Assistant release it tracks.
 pytest-homeassistant-custom-component==0.13.373
+# habluetooth 10.0.0 (installed by the CI since 2026-12-20) no longer has `habluetooth.util.recover_adapter`, which the plugin's Bluetooth fixtures patch:
+# every test that loads the integration errors at setup. Kept below 10 until the plugin follows.
+habluetooth<10
