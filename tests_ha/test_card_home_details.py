@@ -68,13 +68,18 @@ def render(point: dict[str, Any], *, lang: str = "fr", width: int = 374, now: in
     return json.loads(result.stdout)
 
 
-def test_the_card_has_the_fixed_size_of_the_sketches() -> None:
-    """480 x 824 px: 13 rows and the whole width of a section of the sections grid, not resizable, 16 units of 50 px elsewhere
-    (760 px and 12 rows until the clouds and the light of the strips, 2026-12-01)."""
+def test_the_card_has_the_size_of_the_sketches_at_least_and_grows_with_a_longer_page() -> None:
+    """480 x 824 px at least: the whole width of a section of the sections grid, 16 units of 50 px elsewhere (760 px and 12 rows
+    until the clouds and the light of the strips, 2026-12-01). The rows follow the card: a page still longer than 824 px once
+    fitted makes the card as high as it (`grand`), rather than scrolling inside it (the table of the Area of a station was cut at
+    its last row on a dashboard, 2026-12-20)."""
     out = render(ANGOULEME)
-    assert out["grid"] == {"columns": 12, "min_columns": 12, "rows": 13, "min_rows": 13, "max_rows": 13}
+    assert out["grid"] == {"columns": 12, "min_columns": 12, "rows": "auto"}
     assert out["size"] == 16
-    assert "ha-card{height:824px;" in CARD_FILE.read_text(encoding="utf-8")
+    css = CARD_FILE.read_text(encoding="utf-8")
+    assert "ha-card{height:824px;" in css
+    assert "ha-card.grand{height:auto;min-height:824px}" in css
+    assert "ha-card.grand .page{flex:none;overflow-y:visible}" in css
 
 
 def heights(html: str) -> list[int]:

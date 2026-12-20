@@ -130,8 +130,9 @@ def test_the_editor_offers_the_blocks_and_the_ways_of_the_sky_in_both_languages(
 
 def test_a_card_of_the_home_page_alone_with_some_blocks_is_as_high_as_what_it_shows() -> None:
     """The owner's choice for "only the days" (2026-12-13): the card shorter rather than its strips stretched. With the home page
-    alone (`pages: [home]`) and only some of its blocks, it asks a sections view for the height of its content and cuts nothing
-    from its strips; any other card keeps its 13 rows (824 px, the height of its longest pages)."""
+    alone (`pages: [home]`) and only some of its blocks, it is as high as its content (`court`) and cuts nothing from its
+    strips; any other card keeps the 824 px of the sketches at least (it grows with a longer page: 2026-12-20). A sections view
+    asks both for the height of their content."""
     data = {"point": LORIENT, "forest_fire": None, "warnings": None, "earthquakes": None, "tides": None, "normals": None}
 
     def grid(config: dict[str, Any]) -> dict[str, Any]:
@@ -142,7 +143,7 @@ def test_a_card_of_the_home_page_alone_with_some_blocks_is_as_high_as_what_it_sh
         assert result.returncode == 0, result.stderr
         return json.loads(result.stdout)["grid"]
 
-    fixed = {"columns": 12, "min_columns": 12, "rows": 13, "min_rows": 13, "max_rows": 13}
+    fixed = {"columns": 12, "min_columns": 12, "rows": "auto"}
     assert grid({"_pages": ["home"], "home_blocks": ["days"]}) == {"columns": 12, "min_columns": 12, "rows": "auto"}
     for config in (
         {"home_blocks": ["days"]},  # other pages too: their height

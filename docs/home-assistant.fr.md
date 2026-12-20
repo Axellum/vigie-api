@@ -622,7 +622,7 @@ montrer sa pluie en ruban sous le ciel (`sky_rain: ribbon`) ou en fines colonnes
 l'ordre de la page : le moment et ses jauges (`now`), la course du soleil et la lune (`sky_band`), la pluie de l'heure
 (`rain_hour`), la ligne de la saison (`season`), les heures (`hours`) et les jours (`days`) ; les bandes qui restent prennent
 la place libérée. Avec l'accueil seul (`pages: [home]`) et une partie seulement des blocs, la carte est aussi haute que ce
-qu'elle montre (dans une vue en sections, sa hauteur suit son contenu) au lieu des 13 rangées des autres pages. L'éditeur
+qu'elle montre (dans une vue en sections, sa hauteur suit son contenu) au lieu des 824 px des autres pages. L'éditeur
 visuel les propose tous.
 
 **La pluie sous les nuages du ciel dessiné** dit sa quantité : la pluie faible (moins de 1 mm/h), modérée (moins de 4), forte
@@ -682,11 +682,12 @@ les séismes et la marée.
 
 Elle suit la langue de Home Assistant (français ou anglais) et son mode sombre (deux thèmes de la famille Vigie) ; son fond est
 celui du tableau de bord. À partir de 640 px de large, elle prend la disposition d'un écran mural (la barre en haut à droite,
-les heures à côté de « maintenant »). Elle a une taille fixe, 824 px de haut (13 rangées et toute la largeur d'une section de
-la vue en sections, non redimensionnable) : la page d'accueil tient toujours, sans texte coupé (sur une carte étroite ses
+les heures à côté de « maintenant »). Elle fait 824 px de haut (13 rangées et toute la largeur d'une section de la vue en
+sections) et la page d'accueil tient toujours, sans texte coupé (sur une carte étroite ses
 courbes sont plus plates, « maintenant » se met en colonne à côté de ses jauges, qui passent dessous quand un texte
 serait coupé, la bande du ciel tient sur une ligne, puis les blocs se rapprochent, la pastille de saison s'affine et les icônes des jours rapetissent, la date de l'en-tête s'abrège, la ligne sous la tuile de pluie
-prend deux lignes et les jours sont dits par leur seul nom), une page plus longue défile dans la carte. Quand les noms des pages
+prend deux lignes et les jours sont dits par leur seul nom) ; une page plus longue rend la carte aussi haute qu'elle, au lieu de défiler dedans (dans une vue en
+sections, les rangées suivent la carte). Quand les noms des pages
 ne tiennent pas dans leurs onglets (six pages sur un téléphone), la barre montre leurs icônes, chacune nommée pour les
 lecteurs d'écran ; un écran mural abandonne d'abord les icônes à côté des noms. Glissez vers la gauche ou la droite, ou
 utilisez les touches fléchées, pour changer de page. Chaque page sauf la page d'accueil cite les fournisseurs de ce qu'elle

@@ -587,7 +587,7 @@ and its wind in pills (`sky_wind: pills`) or in a curve over the band of its gus
 the course of the sun and the moon (`sky_band`), the rain of the next hour (`rain_hour`), the line of the season (`season`),
 the hours (`hours`) and the days (`days`); the strips that stay take the room left. With the home page alone (`pages: [home]`)
 and only some blocks, the card is as high as what it shows (in a sections view, its height follows its content) instead of
-the 13 rows of the other pages. The visual editor offers all of them.
+the 824 px of the other pages. The visual editor offers all of them.
 
 **The rain under the clouds of the drawn sky** tells its amount: light (under 1 mm/h), moderate (under 4), heavy (under 16)
 and very heavy rain each have larger drops, closer together, in the colour of the legend (blues, orange from 16 mm/h, red from
@@ -642,11 +642,11 @@ already use), said as such; without one, it shows the warnings, the earthquakes 
 
 It follows the language of Home Assistant (French or English) and its dark mode (two themes of the Vigie family); its
 background is the dashboard's. From 640 px wide it takes the layout of a wall screen (the bar at the top right, the hours
-beside "now"). It has a fixed size, 824 px high (13 rows and the whole width of a section of the sections view, not
-resizable): the home page always fits, without a cut text (on a narrow card its curves are flatter, "now" stands in a column beside
+beside "now"). It is 824 px high (13 rows and the whole width of a section of the sections view) and the home page
+always fits, without a cut text (on a narrow card its curves are flatter, "now" stands in a column beside
 its gauges, which go under it when a text would be cut, the band of the sky holds on one line, then the blocks come closer, the pill of the season gets thinner and the icons of the days smaller, the date of the header is
-shortened, the line under the rain tile takes two lines and the days are said by their name alone), a longer
-page scrolls inside the card. When the names of the pages do not fit their tabs (six pages on a phone), the bar shows their
+shortened, the line under the rain tile takes two lines and the days are said by their name alone); a longer
+page makes the card as high as it, rather than scrolling inside it (in a sections view the rows follow the card). When the names of the pages do not fit their tabs (six pages on a phone), the bar shows their
 icons, each named for the screen readers; a wall screen first drops the icons beside the names. Swipe left or right, or use the arrow keys, to change pages. Every page but the home page credits
 the providers of what it shows, relayed by the instance.
 

@@ -174,7 +174,8 @@ h2 {
 .frame {
   flex: none;
   width: min(var(--card-width, 480px), 100%);
-  height: var(--card-height, 824px);
+  /* the card's 824 px, and more for a page longer than that: the card grows with it (2026-12-20) */
+  min-height: var(--card-height, 824px);
   background: var(--ha-card-background);
   border-radius: 12px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
