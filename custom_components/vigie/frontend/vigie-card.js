@@ -9808,7 +9808,14 @@ class VigieCard extends HTMLElement {
     // the time of the answer, then with a smaller clock and a short date.
     // On a wide card the pill and the place keep their width (`.entete.mur .cote`) and the tabs give way: the pill went over the
     // tabs while its column shrank under it, on a card of 780 to 880 px (a section in a window of 1,100 to 1,200 px, 2026-12-20).
-    const headCut = () => { const h = root.querySelector('.horloge-tete'); return !!h && ([...h.querySelectorAll('.lh b,.jd>*,.cote')].some((e) => e.scrollWidth > e.clientWidth + 0.5) || h.scrollWidth > h.clientWidth + 0.5); };
+    // That column is 40 % of the head at most, whatever the clock: a smaller clock would not widen it, so on a wide card the place
+    // and its column count for the first drawing only (without the time of the answer); a long pill is drawn smaller below.
+    const headCut = () => {
+      const h = root.querySelector('.horloge-tete');
+      if (!h) return false;
+      const side = !h.classList.contains('mur') || (c.clockLess || 0) < 1 ? ',.lh b,.cote' : '';
+      return [...h.querySelectorAll(`.jd>*${side}`)].some((e) => e.scrollWidth > e.clientWidth + 0.5) || h.scrollWidth > h.clientWidth + 0.5;
+    };
     // Only the head is drawn again: the page under it stays as it is.
     for (let i = 0; i < 2 && clockHead && headCut(); i++) {
       c.clockLess = (c.clockLess || 0) + 1;
@@ -9851,6 +9858,18 @@ class VigieCard extends HTMLElement {
     for (const mode of c.wide ? ['names', true] : [true]) {
       if (!cramped()) break;
       root.querySelector('.nav').outerHTML = nav(c, visible, this._page, mode);
+    }
+    // A long pill on a wide card ("Vagues-submersion orange", "Orange waves and flooding": 250 px) wider than its column, or the
+    // tabs beside it narrower than 36 px, room for an icon of 20 and a finger (24 px on a card of 660 px, 29 at 700): the smaller
+    // pill of a phone's card, and the tabs drawn again as wide as they fit.
+    const pill = root.querySelector('.entete.mur .pastille:not(.petite)');
+    const narrow = () => [...(root.querySelector('.nav')?.querySelectorAll('button') || [])].some((b) => b.clientWidth < 36);
+    if (pill && (pill.getBoundingClientRect().width > pill.parentElement.clientWidth + 0.5 || cramped() || narrow())) {
+      pill.classList.add('petite');
+      for (const mode of [false, 'names', true]) {
+        root.querySelector('.nav').outerHTML = nav(c, visible, this._page, mode);
+        if (!cramped()) break;
+      }
     }
     // The tiles of the Mountain page cut a word (a level of danger longer in English, a wider font): the avalanches on the
     // whole width, the others under them.

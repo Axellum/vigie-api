@@ -8,7 +8,8 @@ Assistant's font and line height, on answers recorded at three public places: Bi
 a pill of the season: the avalanches) and Tokyo (abroad, the home page of the world). This script serves the built folder on
 this machine, opens it in Chromium (Playwright) for each place, in French and in English, and sets the card from 300 to 720 px
 wide (the widget of the Windows app is 300 px, a phone 340 to 400, a column of a desktop 339 to 560), then the home page from 640 to 960 px
-(a section of a desktop's dashboard), its head judged too: no two of its parts on each other (`HEAD_CLASH`). The home page, in each style
+(a section of a desktop's dashboard), its head judged too: no two of its parts on each other, no tab too narrow for its name or
+its icon (`HEAD_CLASH`), with the card's pill and with the longest pill of a warning (`LONG_PILL`). The home page, in each style
 of its forecasts (`forecast_style`: the clouds, then the classic tiles, then the drawn sky) and in some of its other settings
 (`VARIANTS`: the hours and the days in two styles, the tallest rain and wind of the drawn sky, the days alone), fails when:
 
@@ -76,8 +77,14 @@ VARIANTS = (
 )
 WIDTHS = (300, 320, 340, 360, 390, 420, 480, 560, 720)
 # The home page of a wide card, its head judged too (`HEAD_CLASH`): a section of Home Assistant in a window of 1,100 to 1,280 px
-# is 780 to 960 px wide.
-WIDE_WIDTHS = (640, 700, 780, 830, 880, 960)
+# is 780 to 960 px wide; the head of a wide card starts at 650 px.
+WIDE_WIDTHS = (640, 660, 700, 780, 830, 880, 960)
+# The longest pill of a warning, in both languages ("Vagues-submersion orange", "Orange waves and flooding": 250 px), put on the
+# home page of a wide card at each of these widths: it went past its column and squeezed the tabs to 24 px for icons of 20, at
+# 660 px (2026-12-20).
+LONG_PILL = r"""(c) => { const w = c._data.warnings || {}; c._dataKept = c._data;
+  c._data = { ...c._data, warnings: { ...w, max_level: 'orange', vigilances: [{ id: 'fit', level: 'orange', phenomenon: 'coastal' }] } };
+  c._render(); }"""
 # Narrower, the card may end a long word with an ellipsis (it still fits, and puts nothing past its edges).
 STRICT_FROM = 340
 # The Sea page is measured from a phone's card up (the widget of the Windows app, 300 px, shows the home page only).
@@ -159,6 +166,13 @@ HEAD_CLASH = r"""(c) => {
   }));
   for (const e of h.querySelectorAll('.cote,.lieu,.pastille')) {
     if (e.scrollWidth > e.clientWidth + 0.5) out.push(`head: ${name(e)} wider than its box by ${e.scrollWidth - e.clientWidth} px`);
+  }
+  // A tab of the bar beside them with less than 4 px on each side of its name or its icon (the card's own measure, `cramped`).
+  for (const b of h.querySelectorAll('.nav button')) {
+    const r = document.createRange();
+    r.selectNodeContents(b);
+    const w = r.getBoundingClientRect().width;
+    if (w > b.clientWidth - 8 + 0.5) out.push(`head: a tab holds ${w.toFixed(1)} px in ${b.clientWidth} px`);
   }
   return out;
 }"""
@@ -334,6 +348,19 @@ def main(argv: list[str] | None = None) -> int:
                             f"{width}:{judge(page, width, f'{place}_{lang}_wide_{width}', found, args.out, problems)}"
                         )
                     print(f"{place} {lang} wide: {' '.join(row)}")
+                    # The same with the longest pill (`LONG_PILL`), then the card's own warnings back.
+                    card.evaluate(LONG_PILL)
+                    row = []
+                    for width in WIDE_WIDTHS:
+                        set_width(page, width)
+                        card.evaluate("(c) => c._render()")
+                        found = [] if card.evaluate("(c) => !!c.shadowRoot.querySelector('.entete .pastille')") else ["no pill"]
+                        found += card.evaluate(HEAD_CLASH)
+                        row.append(
+                            f"{width}:{judge(page, width, f'{place}_{lang}_wide_pill_{width}', found, args.out, problems)}"
+                        )
+                    card.evaluate("(c) => { c._data = c._dataKept; c._render(); }")
+                    print(f"{place} {lang} wide, long pill: {' '.join(row)}")
                     # The home page again in its other settings (`VARIANTS`), judged the same way; then the card's own again.
                     own = card.evaluate("(c) => c._config")
                     for style, settings in VARIANTS:
