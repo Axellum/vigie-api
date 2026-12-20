@@ -9813,7 +9813,7 @@ class VigieCard extends HTMLElement {
     const headCut = () => {
       const h = root.querySelector('.horloge-tete');
       if (!h) return false;
-      const side = !h.classList.contains('mur') || (c.clockLess || 0) < 1 ? ',.lh b,.cote' : '';
+      const side = !h.classList?.contains?.('mur') || (c.clockLess || 0) < 1 ? ',.lh b,.cote' : '';
       return [...h.querySelectorAll(`.jd>*${side}`)].some((e) => e.scrollWidth > e.clientWidth + 0.5) || h.scrollWidth > h.clientWidth + 0.5;
     };
     // Only the head is drawn again: the page under it stays as it is.
@@ -9864,7 +9864,7 @@ class VigieCard extends HTMLElement {
     // pill of a phone's card, and the tabs drawn again as wide as they fit.
     const pill = root.querySelector('.entete.mur .pastille:not(.petite)');
     const narrow = () => [...(root.querySelector('.nav')?.querySelectorAll('button') || [])].some((b) => b.clientWidth < 36);
-    if (pill && (pill.getBoundingClientRect().width > pill.parentElement.clientWidth + 0.5 || cramped() || narrow())) {
+    if (pill && (pill.getBoundingClientRect?.().width > pill.parentElement?.clientWidth + 0.5 || cramped() || narrow())) {
       pill.classList.add('petite');
       for (const mode of [false, 'names', true]) {
         root.querySelector('.nav').outerHTML = nav(c, visible, this._page, mode);
