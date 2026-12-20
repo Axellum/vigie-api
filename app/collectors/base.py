@@ -318,6 +318,7 @@ class BaseCollector(ABC, Generic[T]):
         self._kept_codec: Optional[KeptCodec] = None
         self._kept_read: dict[str, KeptCopy] = {}
         self._kept_absent: set[str] = set()  # keys with no copy that can be served (none, unreadable): not read again
+        self._state_before_kept: dict[str, Any] = {}  # per key read back: what the collector held apart before (``_kept_copy``)
         self._kept_written: dict[str, tuple[bytes, int]] = {}  # per key: the digest of the copy written, and its ``read_utc``
         # Per key, whether the last value handed out was stale (``served_stale``); the oldest keys are forgotten past the bound.
         self._served_stale: OrderedDict[str, bool] = OrderedDict()
@@ -518,6 +519,7 @@ class BaseCollector(ABC, Generic[T]):
                 self._kept_absent.add(cache_key)  # only this process writes the row again, and then it is in memory
                 return None
             self._kept_read[cache_key] = copy
+            self._state_before_kept[cache_key] = self._kept_state()
             self._restore_kept_state(copy.state)
             log.info(
                 "%s (%s) failed with nothing in memory: its copy kept before the restart is served stale, read %d s ago",
@@ -526,10 +528,13 @@ class BaseCollector(ABC, Generic[T]):
                 int(clock.wall()) - copy.read_utc,
             )
         elif clock.wall() - copy.read_utc > self.kept_max_age_s:
-            # Past its maximum age: no longer served. What it gave back beside the answer (``_restore_kept_state``) stays, as
-            # what a collector holds apart stays after its own answer expires.
+            # Past its maximum age: no longer served, and what it gave back beside the answer goes too (the storms and forecasts of
+            # the NHC): nothing was read since the restart for this key (a fresh answer replaces the copy), so the collector holds
+            # again what it held before the copy was read.
             del self._kept_read[cache_key]
             self._kept_absent.add(cache_key)
+            if cache_key in self._state_before_kept:
+                self._restore_kept_state(self._state_before_kept.pop(cache_key))
             return None
         return copy
 
@@ -583,6 +588,7 @@ class BaseCollector(ABC, Generic[T]):
         )
         self._evicted_fresh.pop(cache_key, None)  # held again: nothing is owed to the drop that was noted
         self._kept_read.pop(cache_key, None)  # the provider answered: a copy read back after a restart is no longer served
+        self._state_before_kept.pop(cache_key, None)
         self._kept_absent.discard(cache_key)
         evictions = 0
         while len(self._cache) > self.cache_max_entries:
