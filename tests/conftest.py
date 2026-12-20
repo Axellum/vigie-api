@@ -163,6 +163,17 @@ def _attached_collectors_restored(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(ski_snowfall, "_shared", None)
 
 
+@pytest.fixture(autouse=True)
+def _source_history_of_its_own(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Each test gets an hourly history of the sources (``aggregator.provider_history``, ADR 0069) that has written nothing yet, as
+    it gets a database of its own (``world``). The history remembers what it wrote for each collector, by provider id and ``id()``
+    of the object: a collector a test makes after an earlier one was freed can be given its address, and was taken for it. With
+    the same counts and a failure in the same second, its hour was not written into the new database at all."""
+    from app.services.provider_history import ProviderHistory
+
+    monkeypatch.setattr(aggregator, "provider_history", ProviderHistory(lambda: aggregator.storage, aggregator.get_listed_collectors))
+
+
 @pytest.fixture()
 def sim_clock(monkeypatch: pytest.MonkeyPatch) -> SimClock:
     """A simulated clock installed as the time source of the collectors (cache lifetimes, HTTP dates)."""
