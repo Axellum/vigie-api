@@ -1014,7 +1014,7 @@ class AggregatorService:
         # Every official warning a source lists is archived (``GET /v1/vigilances/archive``), in the database of the moment.
         self.vigilance_archive = VigilanceArchive(lambda: self.storage)
         # What each source did, hour by hour, written every 5 minutes (``GET /v1/providers/month``, ADR 0069).
-        self.provider_history = ProviderHistory(lambda: self.storage, self.get_all_collectors)
+        self.provider_history = ProviderHistory(lambda: self.storage, self.get_listed_collectors)
         # The surf forecasts the API reads are kept, with their issue time, to measure their error (no request of its own).
         self.surf_archive = SurfForecastArchive(lambda: self.storage)
         self.events_answers = EventsAnswers()  # GET /v1/events, serialized, kept while nothing it was made from changed
@@ -1597,9 +1597,14 @@ class AggregatorService:
         off.extend(dict(entry) for entry in self._attached_off)  # the fresh snow of the ski areas, built outside (``attach_off``)
         return off
 
+    def get_listed_collectors(self) -> list[Any]:
+        """The collectors of the public lists of the sources (``GET /v1/providers``, ``GET /v1/health``, the hourly history): every
+        one but those counted in the metrics only (``BaseCollector.listed``, the reader of the pre-alert pilot)."""
+        return [collector for collector in self.get_all_collectors() if getattr(collector, "listed", True)]
+
     def get_providers_health(self) -> list[ProviderHealth]:
-        """Return the detailed health of each collector."""
-        return [collector.get_health() for collector in self.get_all_collectors()]
+        """Return the detailed health of each collector of the public lists (``get_listed_collectors``)."""
+        return [collector.get_health() for collector in self.get_listed_collectors()]
 
     def is_in_fine_forecast_france(self, lat: float, lon: float) -> bool:
         """Whether ``(lat, lon)`` lies in metropolitan France or Corsica, where the gateway serves AROME France HD (~1.5 km).
