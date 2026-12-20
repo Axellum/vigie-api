@@ -776,12 +776,25 @@ function tempColour(P, t, digits = 0) {
 // A temperature as written, with its degree sign, in its colour.
 const tempSpan = (c, t, digits = 0) => `<span style="color:${tempColour(c.P, t, digits)}">${c.fmt(t, digits)}°</span>`;
 // The freezing point on the curves of temperatures of a strip: a dashed line at 0 °C across it, in the colour of 0 °C, "0°" at its
-// left end, where the curves go through 0 °C (`vals`, their temperatures: one below 0 and one above), not only their scale.
+// left end, where the curves go through 0 °C (`vals`, their temperatures: one below 0 and one above), not only their scale. It
+// gives way, 2 px each side, to the figures written across it (`holes`, their boxes `figureBox`): in the colour of 0 °C, its dashes
+// went through "-4\u00b0" at 1.6:1 (2026-12-20).
 const crosses0 = (vals) => { const v = vals.filter(num); return v.some((x) => x < 0) && v.some((x) => x > 0); };
-const freezeLine = (P, vals, y, x1) => (crosses0(vals)
-  ? `<line x1="0" y1="${r1(y)}" x2="${r1(x1)}" y2="${r1(y)}" stroke="${tempColour(P, 0)}" stroke-width="1.3" stroke-dasharray="5 4"/>` +
-    `<text x="3" y="${r1(y - 3)}" font-size="10" font-weight="700" fill="${tempColour(P, 0)}">0\u00b0</text>`
-  : '');
+const freezeLine = (P, vals, y, x1, holes = []) => {
+  if (!crosses0(vals)) return '';
+  const col = tempColour(P, 0), gaps = holes.filter((b) => b.y <= y + 1 && y - 1 <= b.y + b.h).map((b) => [b.x - 2, b.x + b.w + 2]).sort((a, b) => a[0] - b[0]);
+  let x = 0, d = '';
+  for (const [a, b] of gaps) { if (a > x) d += `M${r1(x)} ${r1(y)}H${r1(a)}`; x = Math.max(x, b); }
+  if (x < x1) d += `M${r1(x)} ${r1(y)}H${r1(x1)}`;
+  return (gaps.length ? `<path d="${d}" fill="none"` : `<line x1="0" y1="${r1(y)}" x2="${r1(x1)}" y2="${r1(y)}"`) + ` stroke="${col}" stroke-width="1.3" stroke-dasharray="5 4"/>` +
+    `<text x="3" y="${r1(y - 3)}" font-size="10" font-weight="700" fill="${col}">0\u00b0</text>`;
+};
+// The box of a temperature `txt` written `fs` px tall, its middle at `x`, the top of its label at `top` (Roboto: a digit 0.56 of the
+// size, the minus 0.55, the degree 0.38, and 2 px; the line 1.2 of the size).
+const figureBox = (txt, fs, x, top) => {
+  const w = fs * (0.56 * txt.replace(/[^0-9]/g, '').length + (txt.startsWith('-') ? 0.55 : 0) + 0.38) + 2;
+  return { x: x - w / 2, y: top, w, h: fs * 1.2 };
+};
 // The stops of a gradient through the temperatures from `lo` to `hi` (a gauge, a thermometer): one a degree, 48 at most, so the
 // break at 0 °C shows.
 const tempRamp = (P, lo, hi) => {
@@ -1741,24 +1754,30 @@ function glow(P, sun, day) {
   const g = glowPaint(P, sun, day);
   return `linear-gradient(to bottom,${g.stops.map(([o, a]) => `${alpha(g.col, a)} ${o}%`).join(',')})`;
 }
-// The colour of a temperature written on a column of the clouds style (`paint`, its `glowPaint`), the middle of the figure `y` px
+// The colour of a temperature written on a column of the clouds style (`paint`, its `glowPaint`; a list of them for a figure astride
+// two columns, and it reads on each), the middle of the figure `y` px
 // down the column `h` px tall: its colour (`tempColour`) made to read at 4.5:1 there, on each card of its theme, through the paint
 // of the column at the top and at the foot of its figures (7 px above and below: the paint is stronger at the top; as drawn, its
-// stops at x/255) and the `layers` over it there ([colour, opacity]: the band of a night, the veil under the curve of the days). The table's colours are made for the tiles of the classic style; on the gold top of
-// a sunny column or the deeper blue of a night, some fell under 4.5 (the review of 2026-12-20).
+// stops at x/255) and the `sets` of layers over it there (each a list of [colour, opacity]: the band of a night, the veil under the
+// curve of the days; two when the figure stands astride the edge of a band, and it reads on both). The table's colours are made for
+// the tiles of the classic style; on the gold top of a sunny column or the deeper blue of a night, some fell under 4.5 (the review
+// of 2026-12-20).
 const glowInks = new Map();
-function tempOnGlow(P, t, paint, y, h, layers = []) {
-  const theme = P.texte === PALETTES.light.texte ? 'light' : 'dark', base = tempColour(P, t);
-  const st = paint.stops.map(([o, a]) => [o, Math.round(a * 255) / 255]), over = layers.filter((l) => l && l[1] > 0);
-  const at = (yy) => {
+function tempOnGlow(P, t, paint, y, h, sets = [[]]) {
+  const theme = P.texte === PALETTES.light.texte ? 'light' : 'dark', base = tempColour(P, t), overs = sets.map((s) => s.filter((l) => l && l[1] > 0));
+  const at = (st, yy) => {
     const f = clamp((yy / h) * 100, 0, 100);
     for (let i = 1; i < st.length; i++) if (f <= st[i][0]) return st[i - 1][1] + ((st[i][1] - st[i - 1][1]) * (f - st[i - 1][0])) / (st[i][0] - st[i - 1][0]);
     return st[st.length - 1][1];
   };
-  const ends = [at(y - 7), at(y + 7)];
-  const key = theme + base + paint.col + ends.map((a) => Math.round(a * 255)).join(',') + over.map(([k, o]) => k + Math.round(o * 255)).join('');
+  // Each paint at the top and at the foot of the figure.
+  const ends = (Array.isArray(paint) ? paint : [paint]).map((pt) => {
+    const st = pt.stops.map(([o, a]) => [o, Math.round(a * 255) / 255]);
+    return [pt.col, at(st, y - 7), at(st, y + 7)];
+  });
+  const key = theme + base + ends.map(([col, a, b]) => col + Math.round(a * 255) + ',' + Math.round(b * 255)).join(';') + overs.map((over) => over.map(([k, o]) => k + Math.round(o * 255)).join('')).join('|');
   if (!glowInks.has(key)) {
-    const grounds = TEMP_GROUNDS[theme].flatMap((g) => ends.map((a) => [[paint.col, a], ...over].reduce((under, [k, o]) => mix(under, k, o), g)));
+    const grounds = TEMP_GROUNDS[theme].flatMap((g) => ends.flatMap(([col, ...as]) => overs.flatMap((over) => as.map((a) => [[col, a], ...over].reduce((under, [k, o]) => mix(under, k, o), g)))));
     glowInks.set(key, readableOn(base, grounds, 4.55)); // 4.55: the grounds here are worked out to the unit of each channel, as the page draws them
   }
   return glowInks.get(key);
@@ -1942,7 +1961,7 @@ function hoursBlock(c, w, cut = 0) {
     });
     s += `${cl}</svg>`;
   }
-  s += `<svg class="ov" style="top:${30 + dC}px" width="${r1(wa)}" height="${74 - cut}" viewBox="0 0 ${r1(wa)} ${74 - cut}" aria-hidden="true"><defs>${tempStops(P, id, temps, wa)}</defs>${freezeLine(P, temps, 66 - cut + (low / amp) * (44 - cut), wa)}` +
+  s += `<svg class="ov" style="top:${30 + dC}px" width="${r1(wa)}" height="${74 - cut}" viewBox="0 0 ${r1(wa)} ${74 - cut}" aria-hidden="true"><defs>${tempStops(P, id, temps, wa)}</defs>${freezeLine(P, temps, 66 - cut + (low / amp) * (44 - cut), wa, list.map((x, i) => figureBox(`${c.fmt(x.t)}\u00b0`, 15, pts[i].x, pts[i].y - 21)))}` +
     `<path d="${smooth(pts)}" fill="none" stroke="url(#${id})" stroke-width="4" stroke-linecap="round"/></svg>`;
   s += list.map((x, i) => `<span class="lb" style="left:${r1(pts[i].x - 22)}px;top:${r1(pts[i].y + 9 + dC)}px;width:44px;font-size:15px;color:${tempOnGlow(P, x.t, glowPaint(P, x.sun, x.day), pts[i].y + 18 + dC, H)}">${c.fmt(x.t)}°</span>`).join('');
   // The light: its band reaches 4 px into the top of the zone of the rain (a column of rain that high is a dark sky anyway).
@@ -2107,16 +2126,27 @@ function oneCurve(c, C, list, g) {
   const xOf = (t) => (cw * (t - C.start)) / 86400, xy = C.pts.map((p) => ({ x: xOf(p.t), y: yOf(p.v) }));
   const meanT = sum(C.pts.map((p) => p.v)) / C.pts.length, base = yOf(Math.min(...C.pts.map((p) => p.v))) + 26, top = Math.min(...xy.map((p) => p.y));
   // The colour of a figure, the middle of it at (x, y): `g.ink` with what is drawn under it there (the band of a night; the veil
-  // under the curve, for a figure under it), else its colour in the table.
-  const nightAt = (x, y) => (y >= 56 + dC && C.nights.some(([a, b]) => x >= xOf(a) && x <= xOf(b)) ? [P.nuitJours, P.nuitJoursA] : null);
+  // under the curve, for a figure under it), else its colour in the table. The band is read over the whole figure, 13 px each side
+  // ("-18\u00b0") and 7 px up and down (two nights meet at midnight: they cover it together); a figure astride its edge reads on both
+  // grounds, with and without it (the review of 2026-12-20: "-18\u00b0" read at 3.6:1 on the night half of it).
+  const nightsAt = (x, y) => {
+    const hit = y + 7 < 56 + dC ? [] : C.nights.map(([a, b]) => [xOf(a), xOf(b)]).filter(([a, b]) => a <= x + 13 && x - 13 <= b).sort((p, q) => p[0] - q[0]);
+    if (!hit.length) return [null];
+    let reach = x - 13;
+    for (const [a, b] of hit) if (a <= reach) reach = Math.max(reach, b);
+    const band = [P.nuitJours, P.nuitJoursA];
+    return reach >= x + 13 && y - 7 >= 56 + dC ? [band] : [band, null];
+  };
   const veilAt = (y) => (g.veil === false ? null : [tempColour(P, meanT), 0.26 * (1 - clamp((y - top) / (base - top), 0, 1))]);
-  const ink = (v, x, y, under) => (g.ink ? g.ink(v, x, y, [nightAt(x, y), under ? veilAt(y) : null]) : tempColour(P, v));
+  // The veil is read at the top and at the foot of the figure, as the paint of the column.
+  const ink = (v, x, y, under) => (g.ink ? g.ink(v, x, y, nightsAt(x, y).flatMap((night) => (under ? [veilAt(y - 7), veilAt(y + 7)] : [null]).map((veil) => [night, veil]))) : tempColour(P, v));
   const every = Math.ceil(C.pts.length / 112);
   let defs = `<linearGradient id="${id}v" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${r1(top)}" y2="${r1(base)}"><stop offset="0" stop-color="${tempColour(P, meanT)}" stop-opacity=".26"/><stop offset="1" stop-color="${tempColour(P, meanT)}" stop-opacity="0"/></linearGradient>` +
     `<linearGradient id="${id}c" gradientUnits="userSpaceOnUse" x1="0" x2="${r1(wa)}" y1="0" y2="0">` +
     C.pts.filter((p, i) => i % every === 0 || i === C.pts.length - 1).map((p) => `<stop offset="${r1(clamp(xOf(p.t) / wa, 0, 1) * 100)}%" stop-color="${tempColour(P, p.v)}"/>`).join('') + '</linearGradient>';
-  let s = C.nights.map(([a, b]) => `<rect x="${r1(xOf(a))}" y="${56 + dC}" width="${r1(xOf(b) - xOf(a))}" height="${H - 56 - dC}" fill="${P.nuitJours}" fill-opacity="${P.nuitJoursA}"/>`).join('') +
-    freezeLine(P, [...C.pts.map((p) => p.v), ...list.flatMap((d, i) => (on(i) ? [] : [d.tmax, d.tmin]))], yOf(0), wa);
+  const nights = C.nights.map(([a, b]) => `<rect x="${r1(xOf(a))}" y="${56 + dC}" width="${r1(xOf(b) - xOf(a))}" height="${H - 56 - dC}" fill="${P.nuitJours}" fill-opacity="${P.nuitJoursA}"/>`).join('');
+  const holes = []; // the boxes of the figures, for the line of 0 to give way to them
+  let s = '';
   const line = smooth(xy);
   g.clear?.lines.push(line);
   s += (g.veil === false ? '' : `<path d="${line} L${r1(xy[xy.length - 1].x)} ${r1(base)} L${r1(xy[0].x)} ${r1(base)} Z" fill="url(#${id}v)"/>`) +
@@ -2148,6 +2178,7 @@ function oneCurve(c, C, list, g) {
     const box = { x: g.daily ? clamp(p.x - w / 2, cw * tp.day + 2, cw * (tp.day + 1) - 2 - w) : clamp(p.x - w / 2, 0, wa - w), y: tp.top ? p.y - 27 : p.y + 7, w, h };
     if (laid.some((q) => box.x < q.x + q.w && q.x < box.x + box.w && box.y < q.y + q.h && q.y < box.y + box.h)) continue;
     laid.push(box);
+    holes.push(box);
     g.clear?.boxes.push(box);
     s += dot(p, tempColour(P, v));
     labels += `<span class="lb" style="left:${r1(box.x + w / 2 - 22)}px;top:${r1(box.y)}px;width:44px;font-size:${fs}px;${tp.top ? '' : 'font-weight:500;'}color:${ink(v, box.x + w / 2, box.y + fs * 0.6, !tp.top)}">${txt}</span>`;
@@ -2155,10 +2186,12 @@ function oneCurve(c, C, list, g) {
   for (const r of runs) for (const i of r) {
     const d = list[i];
     g.clear?.boxes.push({ x: mx[i].x - 16, y: mx[i].y - 26, w: 32, h: 19 }, { x: mn[i].x - 16, y: mn[i].y + 8, w: 32, h: 17 });
+    holes.push(figureBox(`${c.fmt(d.tmax)}\u00b0`, 16, mx[i].x, mx[i].y - 27), figureBox(`${c.fmt(d.tmin)}\u00b0`, 14, mn[i].x, mn[i].y + 7));
     labels += `<span class="lb" style="left:${r1(mx[i].x - 22)}px;top:${r1(mx[i].y - 27)}px;width:44px;font-size:16px;color:${ink(d.tmax, mx[i].x, mx[i].y - 17.4, false)}">${c.fmt(d.tmax)}°</span>` +
       `<span class="lb" style="left:${r1(mn[i].x - 22)}px;top:${r1(mn[i].y + 7)}px;width:44px;font-size:14px;font-weight:500;color:${ink(d.tmin, mn[i].x, mn[i].y + 15.4, false)}">${c.fmt(d.tmin)}°</span>`;
   }
-  return `<svg class="ov" style="top:0" width="${r1(wa)}" height="${H}" viewBox="0 0 ${r1(wa)} ${H}" aria-hidden="true"><defs>${defs}</defs>${s}</svg>${labels}`;
+  const zero = freezeLine(P, [...C.pts.map((p) => p.v), ...list.flatMap((d, i) => (on(i) ? [] : [d.tmax, d.tmin]))], yOf(0), wa, holes);
+  return `<svg class="ov" style="top:0" width="${r1(wa)}" height="${H}" viewBox="0 0 ${r1(wa)} ${H}" aria-hidden="true"><defs>${defs}</defs>${nights}${zero}${s}</svg>${labels}`;
 }
 
 // The days, as far as the answer gives them (14 days), 7 in view (10 on a wide card) and the others scrolled to: a column per
@@ -2254,11 +2287,13 @@ function daysBlock(c, w, nMax, cut = 0, rest = 0) {
   if (dC) s += `<svg class="ov nuages" style="top:${56 + sh - k}px" width="${r1(wa)}" height="${dC}" viewBox="0 0 ${r1(wa)} ${dC}" aria-hidden="true">${bins.map((B) => B.map((b) => cloudStrokes(P, b.x, (cw - 12) / 8, b)).join('')).join('')}</svg>`;
   const dot = (p, col) => `<circle cx="${r1(p.x)}" cy="${r1(p.y)}" r="3.75" fill="var(--vc-carte)" stroke="${col}" stroke-width="2.5"/>`;
   // The curve's nights start under the clouds, under the line of sunshine: for it, that line is a part of the clouds' height.
-  const dayInk = (v, x, y, layers) => tempOnGlow(P, v, glowPaint(P, info[clamp(Math.floor(x / cw), 0, n - 1)].sun, true), y, H, layers);
+  // A figure written across the edge of a day (the curve goes on from one day to the next) reads on the columns of both.
+  const dayInk = (v, x, y, sets) => tempOnGlow(P, v, [...new Set([x - 13, x + 13].map((e) => clamp(Math.floor(e / cw), 0, n - 1)))].map((i) => glowPaint(P, info[i].sun, true)), y, H, sets);
   if (C) s += oneCurve(c, C, list, { cw, wa, n, cut, dC: dC + sh - k, yOf, mx, mn, id, dot, on, lo, hi, ink: dayInk });
   else s += `<svg class="ov" style="top:0" width="${r1(wa)}" height="${176 - cut + dC + sh - k}" viewBox="0 0 ${r1(wa)} ${176 - cut + dC + sh - k}" aria-hidden="true"><defs>` +
     `<linearGradient id="${id}b" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${tempColour(P, mean('tmax'))}" stop-opacity=".2"/><stop offset="1" stop-color="${tempColour(P, mean('tmin'))}" stop-opacity=".16"/></linearGradient>` +
-    tempStops(P, `${id}x`, list.map((d) => d.tmax), wa) + tempStops(P, `${id}n`, list.map((d) => d.tmin), wa) + '</defs>' + freezeLine(P, list.flatMap((d) => [d.tmax, d.tmin]), yOf(0), wa) +
+    tempStops(P, `${id}x`, list.map((d) => d.tmax), wa) + tempStops(P, `${id}n`, list.map((d) => d.tmin), wa) + '</defs>' +
+    freezeLine(P, list.flatMap((d) => [d.tmax, d.tmin]), yOf(0), wa, list.flatMap((d, i) => [figureBox(`${c.fmt(d.tmax)}\u00b0`, 16, mx[i].x, mx[i].y - 27), figureBox(`${c.fmt(d.tmin)}\u00b0`, 14, mn[i].x, mn[i].y + 7)])) +
     `<path d="${band}" fill="url(#${id}b)"/><path d="${maxD}" fill="none" stroke="url(#${id}x)" stroke-width="4" stroke-linecap="round"/>` +
     `<path d="${minD}" fill="none" stroke="url(#${id}n)" stroke-width="3" stroke-linecap="round"/>` +
     list.map((d, i) => dot(mx[i], tempColour(P, d.tmax)) + dot(mn[i], tempColour(P, d.tmin))).join('') + '</svg>';
@@ -3099,7 +3134,8 @@ function hoursSky(c, w, cut = 0, give = 0) {
   const mn = Math.min(...temps), mx = Math.max(...temps), amp = Math.max(4, mx - mn), low = (mn + mx) / 2 - amp / 2;
   const pts = temps.map((t, i) => ({ x: mid(i), y: yT + hT - ((t - low) / amp) * hT }));
   const grad = `<linearGradient id="${id}t" gradientUnits="userSpaceOnUse" x1="0" x2="${r1(wa)}" y1="0" y2="0">${temps.map((t, i) => `<stop offset="${r1((pts[i].x / wa) * 100)}%" stop-color="${tempColour(I, t)}"/>`).join('')}</linearGradient>`;
-  svg += `<defs>${grad}</defs>${freezeLine(I, temps, yT + hT + (low / amp) * hT, wa)}<path d="${smooth(pts)}" fill="none" stroke="${SKY.halo}" stroke-opacity=".55" stroke-width="7" stroke-linecap="round"/>` +
+  const figs = temps.map((t, i) => figureBox(`${c.fmt(t, i ? 0 : 1)}\u00b0`, i ? 15 : 18, pts[i].x, pts[i].y - (i ? 21 : 24)));
+  svg += `<defs>${grad}</defs>${freezeLine(I, temps, yT + hT + (low / amp) * hT, wa, figs)}<path d="${smooth(pts)}" fill="none" stroke="${SKY.halo}" stroke-opacity=".55" stroke-width="7" stroke-linecap="round"/>` +
     `<path d="${smooth(pts)}" fill="none" stroke="url(#${id}t)" stroke-width="3.2" stroke-linecap="round"/>`;
   labels += temps.map((t, i) => `<span class="lb" style="left:${r1(pts[i].x - 30)}px;top:${r1(pts[i].y - (i ? 21 : 24))}px;width:60px;font-size:${i ? 15 : 18}px;color:${tempColour(I, t, i ? 0 : 1)}">${c.fmt(t, i ? 0 : 1)}°</span>`).join('');
   pts.forEach((p, i) => clear.push({ x: p.x - (i ? 16 : 26), y: p.y - (i ? 19 : 22), w: i ? 32 : 52, h: i ? 18 : 22 }));
@@ -3197,7 +3233,7 @@ function daysSky(c, w, nMax, cut = 0, rest = 0) {
   let curve = '';
   const clear = { lines: [], boxes: [] }; // where the falling drops give way (`fallMask`): the curves, their figures
   if (C) curve = oneCurve(cI, { ...C, nights: [] }, list, { cw, wa, n, cut: 0, dC: H - 176, yOf, mx, mn: mnp, id: `${id}x`, dot, on, lo, hi, veil: false, halo: SKY.halo, clear, daily: true });
-  else curve = `<svg class="ov" style="top:0" width="${r1(wa)}" height="${H}" viewBox="0 0 ${r1(wa)} ${H}" aria-hidden="true"><defs>${tempStops(I, `${id}a`, list.map((d) => d.tmax), wa)}${tempStops(I, `${id}b`, list.map((d) => d.tmin), wa)}</defs>${freezeLine(I, list.flatMap((d) => [d.tmax, d.tmin]), yOf(0), wa)}` +
+  else curve = `<svg class="ov" style="top:0" width="${r1(wa)}" height="${H}" viewBox="0 0 ${r1(wa)} ${H}" aria-hidden="true"><defs>${tempStops(I, `${id}a`, list.map((d) => d.tmax), wa)}${tempStops(I, `${id}b`, list.map((d) => d.tmin), wa)}</defs>${freezeLine(I, list.flatMap((d) => [d.tmax, d.tmin]), yOf(0), wa, list.flatMap((d, i) => [figureBox(`${c.fmt(d.tmax)}\u00b0`, 15, mx[i].x, mx[i].y - 23), figureBox(`${c.fmt(d.tmin)}\u00b0`, 13, mnp[i].x, mnp[i].y + 6)]))}` +
     `<path d="${smooth(mx)}" fill="none" stroke="url(#${id}a)" stroke-width="3.5" stroke-linecap="round"/><path d="${smooth(mnp)}" fill="none" stroke="url(#${id}b)" stroke-width="3" stroke-linecap="round"/>` +
     list.map((d, i) => dot(mx[i], tempColour(I, d.tmax)) + dot(mnp[i], tempColour(I, d.tmin))).join('') + '</svg>' +
     list.map((d, i) => `<span class="lb" style="left:${r1(mx[i].x - 22)}px;top:${r1(mx[i].y - 23)}px;width:44px;font-size:15px;color:${tempColour(I, d.tmax)}">${c.fmt(d.tmax)}°</span>` +
