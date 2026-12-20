@@ -1975,8 +1975,19 @@ function hoursBlock(c, w, cut = 0) {
   for (let t = t0; t < t1; t += 3600) if (num(sky.get(t)?.sw)) lit.push({ t, x: ((t + 1800 - t0) / L) * cw, v: sky.get(t).sw });
   const hasC = list.some((x) => { for (let j = 0; j < S.step; j++) { const k = sky.get(x.ts + j * 3600); if (k && (k.high !== null || k.mid !== null || k.low !== null)) return true; } return false; });
   const dC = hasC ? CLOUD_ROWS : 0, dL = lit.length > 2 ? LIGHT_ROWS : 0, D = dC + (dL ? dL - 4 : 0);
+  // The rain: a veil slice by slice at the finest step of the answer, as the drawn sky (the owner, 2026-12-20: "the veil"), its
+  // amount under each hour in the class of the radar of its wettest slice, else its chance from 10 %; hours with neither (dry,
+  // with no chance in the answer, the demo of Chamonix) leave out that line, as the line of the chance before them.
+  const sl = rainSlices(c).filter((q) => q.to > t0 && q.from < t1).map((q) => ({ from: Math.max(q.from, t0), to: Math.min(q.to, t1), r: q.wet ? Math.max(q.r, 0.1) : 0 }));
+  const said = list.map((x) => {
+    const mine = sl.filter((q) => q.r > 0 && q.to > x.ts && q.from < x.ts + L);
+    const mm = sum(mine.map((q) => (q.r * (Math.min(q.to, x.ts + L) - Math.max(q.from, x.ts))) / 3600));
+    if (mm >= 0.05) return `<span class="pc" style="color:${stripTone(P, 'rain', Math.max(0.1, ...mine.map((q) => q.r)))};font-weight:700">${mmText(c, mm)}</span>`;
+    return num(x.p) && x.p >= 10 ? `<span class="pc" style="color:${stripTone(P, 'chance', x.p) || P.t3}">${x.p}&nbsp;%</span>` : '';
+  });
+  const hasA = said.some(Boolean);
   // Under the header (`hh`) the body of the strip: the rain (`zone`), its amount or its chance (`yA`), the wind (`yWind`).
-  const zone = 30, yR = 108 - cut + D, yA = yR + zone + 3, yWind = yA + 16, Hb = yWind + 32, H = hh + Hb;
+  const zone = 30, yR = 108 - cut + D, yA = yR + zone + 3, yWind = yA + (hasA ? 16 : 1), Hb = yWind + 32, H = hh + Hb;
   const temps = list.map((x) => x.t), mn = Math.min(...temps), mx = Math.max(...temps);
   const amp = Math.max(4, mx - mn), low = (mn + mx) / 2 - amp / 2; // at least 4 °C from top to bottom: 2° must not look like a fall
   const pts = temps.map((t, i) => ({ x: cw * (i + 0.5), y: 66 - cut - ((t - low) / amp) * (44 - cut) }));
@@ -2015,17 +2026,9 @@ function hoursBlock(c, w, cut = 0) {
       return `<span class="lb2 wm" style="left:${r1(clamp(p.x - 28, 0, wa - 56))}px;top:${r1(y - 13)}px;color:${P.lueurSoleil}">${c.fmt(p.v)}&nbsp;W/m²</span>`;
     }).join('');
   }
-  // The rain: a veil slice by slice at the finest step of the answer, as the drawn sky (the owner, 2026-12-20: "the veil"), its
-  // amount under each hour in the class of the radar of its wettest slice, else its chance from 10 %.
-  const sl = rainSlices(c).filter((q) => q.to > t0 && q.from < t1).map((q) => ({ from: Math.max(q.from, t0), to: Math.min(q.to, t1), r: q.wet ? Math.max(q.r, 0.1) : 0 }));
   const xOf = (t) => ((t - t0) / L) * cw, clip = colClip(n, cw, 4, zone + 2);
   b += `<svg class="ov" style="top:${yR}px" width="${r1(wa)}" height="${zone + 2}" viewBox="0 0 ${r1(wa)} ${zone + 2}" aria-hidden="true">${stripVeil(sl, xOf, zone, `${id}r`, clip)}</svg>`;
-  b += cells(n, yA, list.map((x) => {
-    const mine = sl.filter((q) => q.r > 0 && q.to > x.ts && q.from < x.ts + L);
-    const mm = sum(mine.map((q) => (q.r * (Math.min(q.to, x.ts + L) - Math.max(q.from, x.ts))) / 3600));
-    if (mm >= 0.05) return `<span class="pc" style="color:${stripTone(P, 'rain', Math.max(0.1, ...mine.map((q) => q.r)))};font-weight:700">${mmText(c, mm)}</span>`;
-    return num(x.p) && x.p >= 10 ? `<span class="pc" style="color:${stripTone(P, 'chance', x.p) || P.t3}">${x.p}&nbsp;%</span>` : '<span class="pc"></span>';
-  }));
+  if (hasA) b += cells(n, yA, said.map((s) => s || '<span class="pc"></span>'));
   // The wind and its gust 5 km/h or more above it, in the colours of their steps; an unknown wind left out.
   b += cells(n, yWind, list.map((x) => {
     const wc = num(x.wind) ? stripTone(P, 'wind', x.wind) : null, gc = num(x.gust) ? stripTone(P, 'gust', x.gust) : null;
@@ -4035,8 +4038,9 @@ function chancesBlock(c, w) {
 // rain again, 2026-12-12: 31 px more, 10 to 24 px past the card), the blocks 2 px closer still (4 on a wide card), the pill of the
 // season 6 px thinner, the icons of the days 4 px smaller and the foot of their columns 9 px shorter; past that again (`deep`:
 // the rain of the hour and the pill of the season at once on a phone's card, 5 to 10 px over, seen in the demo recorded on
-// 2026-12-15), the blocks closer still, 2 px apart at least (not on a wide card), then the curve of the days flatter, 12 px at
-// most (the clouds' days: the classic and the sky's are at their least height by then, only the gaps give back). A wide card has its gauges
+// 2026-12-15), the blocks closer still, 2 px apart at least (not on a wide card), then the curve of the days flatter, 18 px at
+// most (12 until the headers of the strips, 2026-12-20, left a card of 640 px with the longest pill of a warning 5 px over; the
+// clouds' days: the classic and the sky's are at their least height by then, only the gaps give back). A wide card has its gauges
 // in a row under the band of the sky, with the clouds and the freezing level. The hours and the days each in their style
 // (`c.styles`), only the blocks the card shows (`c.blocks`): a strip alone takes what the other gave back or left (the clouds keep
 // their height when the page leaves room, and so does the sky since 2026-12-13: only the classic grows).
@@ -4062,7 +4066,7 @@ function pageHome(c) {
   const tile = on('rain_hour') ? rainTile(c, W) : '';
   const gaps = [on('now'), on('sky_band'), !!tile, !!pill, hoursOn, daysOn].filter(Boolean).length - 1;
   const closer = c.wide || !deep ? 0 : Math.min(2, Math.ceil(deep / Math.max(1, gaps)));
-  const flat = Math.min(12, Math.max(0, deep - closer * gaps));
+  const flat = Math.min(18, Math.max(0, deep - closer * gaps));
   const H = { clouds: hoursBlock, classic: hoursClassic, sky: hoursSky }[sH] || hoursBlock, D = { clouds: daysBlock, classic: daysClassic, sky: daysSky }[sD] || daysBlock;
   const hours = hoursOn ? H(c, W, cutH, give) : '', days = daysOn ? D(c, W, dayCols(W), cutD + flat, rest) : '';
   const band = on('sky_band') ? skyBand(c, W, line ? 'ligne' : c.wide ? 64 : 60) : '';
