@@ -58,10 +58,16 @@ def public_answers(world: World) -> dict[str, str]:
 
 
 def gateway_down(world: World, monkeypatch: pytest.MonkeyPatch) -> tuple[MeteoFranceEnsembleCollector, Provider]:
-    """The ensemble probabilities read from a gateway on a private network, which answers 503 to everything."""
+    """The ensemble probabilities read from a gateway on a private network, which answers 503 to everything.
+
+    The history forgets what it wrote for the collectors of the tests before: it knows a collector by its address (``id``), which
+    Python gives again to a new object, and a collector of a test before, at that address, with the same counts and its failure in
+    the same second, would make this one look written already (no row, as seen once in CI).
+    """
     gateway = Provider(answer=lambda request: httpx.Response(503, text="busy"))
     ensemble = MeteoFranceEnsembleCollector(GATEWAY, http_client=gateway.client())
     monkeypatch.setattr(world.aggregator, "meteofrance_ensemble", ensemble)
+    monkeypatch.setattr(world.aggregator.provider_history, "_written", {})
     return ensemble, gateway
 
 
