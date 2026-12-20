@@ -6,7 +6,7 @@
   1. Finds Python 3.12 or newer.
   2. Creates (once) a virtual environment in <repository>\.venv.
   3. Installs requirements.txt (only when the file changed since the last run).
-  4. Starts: uvicorn app.main:app --host 0.0.0.0 --port 8080
+  4. Starts: uvicorn app.main:app --host 0.0.0.0 --port 8080 --no-access-log --log-level warning
 
   The script can be started from any folder: it locates the repository from its own path.
   Press Ctrl+C to stop the server.
@@ -88,9 +88,9 @@ if ($LogFile) {
     $logDir = Split-Path -Parent $LogFile
     if ($logDir -and -not (Test-Path $logDir)) { New-Item -ItemType Directory -Path $logDir | Out-Null }
     # cmd.exe handles the append redirection of both streams without PowerShell turning stderr into errors.
-    $command = '"' + $venvPython + '" -m uvicorn app.main:app --host ' + $BindAddress + ' --port ' + $Port + ' >> "' + $LogFile + '" 2>&1'
+    $command = '"' + $venvPython + '" -m uvicorn app.main:app --host ' + $BindAddress + ' --port ' + $Port + ' --no-access-log --log-level warning >> "' + $LogFile + '" 2>&1'
     & cmd.exe /c ('"' + $command + '"')
 } else {
-    & $venvPython -m uvicorn app.main:app --host $BindAddress --port $Port
+    & $venvPython -m uvicorn app.main:app --host $BindAddress --port $Port --no-access-log --log-level warning
 }
 exit $LASTEXITCODE

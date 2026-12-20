@@ -778,8 +778,11 @@ Python 3.12 or newer (the CI covers 3.12 and 3.13).
 ```
 python -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt     (Windows)
-.venv\Scripts\python -m uvicorn app.main:app --host 0.0.0.0 --port 8080
+.venv\Scripts\python -m uvicorn app.main:app --host 0.0.0.0 --port 8080 --no-access-log --log-level warning
 ```
+
+`--no-access-log --log-level warning`, as in the image: uvicorn writes no line per request, nor for a WebSocket that opens, so
+the positions asked are not kept in a log; warnings and errors are still written.
 
 On Windows, `scripts\run.ps1` does all of this (see below). Then open
 `http://localhost:8080/dashboard` or `http://localhost:8080/v1/embedded/frame`.
@@ -953,7 +956,7 @@ repository.
    ```
 
    The script creates `.venv` in the repository on the first run, installs `requirements.txt`
-   (again only when the file changes) and starts `uvicorn app.main:app --host 0.0.0.0 --port 8080`.
+   (again only when the file changes) and starts `uvicorn app.main:app --host 0.0.0.0 --port 8080 --no-access-log --log-level warning`.
    Options: `-Port`, `-BindAddress`, `-LogFile <file>`, `-NoInstall`. Stop it with Ctrl+C.
 
 2. **Allow the display to reach it.** Windows Firewall blocks inbound connections by default. Run
