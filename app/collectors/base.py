@@ -256,6 +256,10 @@ class BaseCollector(ABC, Generic[T]):
     # What the collector holds outside its cache and must keep with its answer for a restart: the type of ``_kept_state()``, given
     # back by ``_restore_kept_state`` with a copy read back. ``None``: the answer is all there is.
     kept_state_type: ClassVar[Any] = None
+    # ``False``: a collector counted in the metrics only (``/internal/metrics``, which the public server refuses, and the alerts),
+    # never in the public lists: ``GET /v1/providers``, ``GET /v1/health`` and the hourly history. The reader of the pre-alert
+    # pilot, which is for testers who are told what it is, not for the public (ADR 0011, amendment 5).
+    listed: ClassVar[bool] = True
 
     def __init__(
         self,
