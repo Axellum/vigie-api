@@ -9,7 +9,8 @@ with nothing in memory for that key:
   (``read_utc``), not from the start of this process;
 - past the maximum age of its source it is not served: the source is ``unavailable``, as it was without a copy;
 - it is held apart from the cache of the collector, so ``get_health`` counts what it counted (ADR 0097);
-- a key that names a position (``48.85,2.35``) is never written: the places the visitors ask for stay in memory.
+- a key that names a position (``48.85,2.35``, ``48,2``, ``lat=48``) is never written: the places the visitors ask for stay in
+  memory.
 
 A row is the answer and, for a collector that holds part of it outside its cache (the vigilances of the NWS, the storms of the NHC),
 that part too (``BaseCollector.kept_state_type``), as JSON through pydantic, compressed with zlib. pydantic does not write the private
@@ -76,7 +77,14 @@ TABLE_MAX_BYTES = 64 * 1024 * 1024  # compressed, the whole table; a new row pas
 # An answer that did not change is not written again; the time of its read is, at most this often. So the age of a copy read back
 # is at most this much older than the last read that answered (never younger).
 TOUCH_EVERY_S = 15 * 60
-POSITION_KEY = re.compile(r"-?\d+\.\d+\s*,\s*-?\d+\.\d+")
+# A number as the code writes a coordinate in a key: a whole degree too (``coord_str(48.0)`` is ``48``), a sign, a fraction,
+# fixed decimals (``f"{lat:.2f}"``), ``repr`` (``48.0``, ``1e-05``).
+_NUMBER = r"[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?"
+# Two numbers side by side (``48,2.35``, ``-21.11, 55.53``, ``48;2``), or one named as a latitude or a longitude (``lat=48``). A key
+# of a source whose answers are kept never holds two numbers that way (``massif:12``, ``atom:FR``, ``status``): a test reads them.
+POSITION_KEY = re.compile(
+    rf"{_NUMBER}\s*[,;]\s*{_NUMBER}|\b(?:lat|latitude|lon|lng|longitude)\s*[=:]\s*{_NUMBER}", re.IGNORECASE
+)
 
 
 def kept_answers_enabled() -> bool:
