@@ -48,13 +48,14 @@ const HOME_BLOCKS = ['now', 'sky_band', 'rain_hour', 'season', 'hours', 'days'];
 // The rain and the wind of the sky style (`sky_rain`, `sky_wind`): the veil and the band chosen on 2026-12-13 first, then the other
 // ways of the same sketches (a ribbon under the sky or blue columns; pills or a curve).
 // A card of the home page alone with only some of its blocks (`pages: [home]`, `home_blocks`; the owner, 2026-12-13: "the card
-// shorter" rather than its strips stretched) is as high as what it shows, its strips at their own height; the others keep the
-// 824 px of their longest pages (`cardGrid`, the `court` class of `_render`).
+// shorter" rather than its strips stretched) is as high as what it shows, its strips at their own height; the others are
+// 824 px high at least, and as high as a page that is longer once fitted (`cardGrid`, the `court` and `grand` classes of
+// `_render`): a page is never cut nor scrolled inside the card (the owner, 2026-12-20).
 function shortCard(config) {
   const pages = config?._pages || [], b = config?.home_blocks;
   return pages.length === 1 && pages[0] === 'home' && Array.isArray(b) && b.some((k) => HOME_BLOCKS.includes(k)) && HOME_BLOCKS.some((k) => !b.includes(k));
 }
-const cardGrid = (config) => (shortCard(config) ? { columns: 12, min_columns: 12, rows: 'auto' } : { columns: 12, min_columns: 12, rows: 13, min_rows: 13, max_rows: 13 });
+const cardGrid = () => ({ columns: 12, min_columns: 12, rows: 'auto' });
 const SKY_RAINS = ['veil', 'ribbon', 'columns'];
 const SKY_WINDS = ['band', 'pills', 'line'];
 // The integration reads the weather every 10 minutes, but the warnings of `vigie/card/data` as often as its option says (5
@@ -6294,6 +6295,8 @@ const PAGE_RENDER = { home: pageHome, details: pageDetails, place: pagePlace, se
 const STYLE = `
 :host{display:block}
 ha-card.court{height:auto}
+ha-card.grand{height:auto;min-height:824px}
+ha-card.grand .page{flex:none;overflow-y:visible}
 ha-card{height:824px;box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden;--vc-carte:var(--ha-card-background,var(--card-background-color,#19232E))}
 .root{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;padding:var(--vc-pad);font-weight:500;touch-action:pan-y;user-select:none;-webkit-user-select:none}
 svg{display:block;overflow:visible} svg text{font-family:inherit}
@@ -8002,15 +8005,26 @@ class VigieCard extends HTMLElement {
     if (changed || first) this._render();
   }
 
-  // A fixed size, the one of the sketches (480 x 824 px; 760 until the clouds and the light of the strips, 2026-12-01): 13 rows
-  // and the whole width of a section of the sections grid (half of it, about 240 px, cuts its texts), 16 units of 50 px
-  // elsewhere; a page longer than the card scrolls inside it. A short card (`shortCard`) is as high as what it shows.
+  // The size of the sketches (480 x 824 px; 760 until the clouds and the light of the strips, 2026-12-01) at least: 13 rows and
+  // the whole width of a section of the sections grid (half of it, about 240 px, cuts its texts), 16 units of 50 px elsewhere;
+  // the rows follow the card (`rows: 'auto'`), as high as a page longer than that (`grand`). A short card (`shortCard`) is as
+  // high as what it shows.
   getCardSize() {
-    if (!shortCard(this._config)) return 16;
     const h = this.shadowRoot?.querySelector('ha-card')?.offsetHeight;
+    if (!shortCard(this._config)) return h ? Math.max(16, Math.ceil(h / 50)) : 16;
     return h ? Math.max(2, Math.ceil(h / 50)) : 8;
   }
   getGridOptions() { return cardGrid(this._config); }
+
+  // A page still longer than the card once fitted (the Surf and Wind tabs, the Risks of the place, the table of the Area of a
+  // station, cut at its last row: 2026-12-20) makes the card as high as it, rather than scrolling inside it; measured again when
+  // a part of the page opens or closes (the information of the beach).
+  _grow() {
+    const card = this.shadowRoot?.querySelector('ha-card'), page = card?.querySelector('.page');
+    if (!card || !page) return;
+    card.classList.remove('grand');
+    card.classList.toggle('grand', !card.classList.contains('court') && page.scrollHeight > page.clientHeight + 1);
+  }
 
   connectedCallback() {
     this._timer = setInterval(() => this._fetch(), REFRESH_MS);
@@ -9509,6 +9523,7 @@ class VigieCard extends HTMLElement {
       this.attachShadow({ mode: 'open' });
       this.shadowRoot.innerHTML = `<style>${STYLE}</style><ha-card><div class="root" part="content"></div></ha-card>`;
       const root = this.shadowRoot.querySelector('.root');
+      root.addEventListener('toggle', () => this._grow(), true); // a <details> opened or closed: the card as high as the page
       root.addEventListener('input', (ev) => {
         if (ev.target.matches('[data-marine-range]')) this._selectMarineHour(Number(ev.target.value));
         else if (ev.target.matches('[data-mtn-range]')) this._selectMountainHour(Number(ev.target.value));
@@ -9712,6 +9727,7 @@ class VigieCard extends HTMLElement {
     c.atMenuOn = !!at || c.saved.length > 0;
     c.atMenuOpen = !!this._atMenuOpen && c.atMenuOn;
     this.shadowRoot.querySelector('ha-card')?.classList?.toggle('court', c.short); // as high as what it shows (`shortCard`)
+    this.shadowRoot.querySelector('ha-card')?.classList?.remove('grand'); // fitted to the 824 px first, then grown (`_grow`)
     c.mountain = S ? this._mountain : null;
     c.mountainError = S ? this._mError : null;
     c.beach = Bn ? this._beach : null;
@@ -9963,6 +9979,7 @@ class VigieCard extends HTMLElement {
       if (this._placeView === 'summary') c.tight = (c.tight || 0) + 1;
       try { page.innerHTML = pagePlace(c); } catch (err) { console.error('Vigie card:', err); break; }
     }
+    this._grow();
     // The strips where they were scrolled to before this drawing, and the fade of the side they go on past.
     for (const strip of root.querySelectorAll('.defil')) {
       const left = this._defil?.[strip.dataset.defil];
