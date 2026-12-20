@@ -194,8 +194,8 @@ def test_the_wind_drawn_on_the_tiles_reads_on_them(dark: bool, style: str) -> No
         assert len(fills) == 1 and len(inks) >= 2, (fills, inks)
         worst = min((contrast(rgb(ink), rgb(fill)), ink) for ink in inks for fill in fills)
         assert worst[0] >= 4.5, (key, fills, round(worst[0], 2), worst[1])
-        if not dark:  # no dark chip under a gust on the light tiles
-            assert "gch" not in strip(line, key) and "gch" not in part
+        if not dark:  # no dark chip under a gust on the light tiles (the class, not the letters: an id drawn by chance can hold them)
+            assert not CHIP.search(strip(line, key)) and not CHIP.search(part)
 
 
 @pytest.mark.parametrize("dark", [True, False], ids=["dark", "light"])
@@ -235,6 +235,8 @@ def test_the_animation_moves_the_icons_of_the_classic_and_clouds_styles(style: s
             for ground in re.findall(r'class="v[ex]"><g ([^>]*)><rect', d):  # the ground of a badge moves neither way
                 assert 'fill="none"' not in ground and "stroke" not in ground, ground
 
+
+CHIP = re.compile(r'class="[^"]*\bgch\b')  # the dark chip under a gust
 
 EDITOR = r"""
 const fs = require('fs'), vm = require('vm');
