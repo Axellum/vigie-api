@@ -7,7 +7,7 @@
 
 ADR 0082 reads "it rains now" on the latest radar image: rain in the pixel of the place, or at least 0.5 mm/h within 1 km. An image
 covers 5 minutes and can be read 2 to 3 minutes after its end, so a shower is told at the earliest some minutes after it began. On
-2026-12-20 a place in France had thirteen brief showers in one day (5 to 20 minutes each, up to 8 mm/h), and a Home Assistant entry
+2026-12-20 a test place in France had thirteen brief showers in one day (5 to 20 minutes each, up to 8 mm/h), and a Home Assistant entry
 showed several of them once they were over.
 
 The entry read the API every 10 minutes. Reading the rain of now every 5 minutes, 3 min 30 s after each image (a change of the
