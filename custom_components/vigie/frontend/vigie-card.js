@@ -1955,17 +1955,16 @@ function lightLine(P, pts, top, y0, hb, wa, id, peaks = []) {
 }
 const LIGHT_ROWS = 17;
 
-// The hours from now (72 hours), 5 to 18 of them in view (`hourSlots`) and the others scrolled to, by a finger or the mouse: a column per slot, its
-// icon, the temperature curve (its scale over all the hours: it does not change while scrolling), the rain, its chance (when the
-// forecast gives one), the wind, the gusts when they are strong (60 km/h or more, in their colour), the hour; the first slot of a
-// day says the day's name in place of its hour, after a dashed line. The rain is a small column per step of the answer, the
-// finest it gives (sketch C of 2026-12-01, no amount written): the quarter hours of the nowcast and of AROME-PI, then the hours,
-// their height and colour by the scale of the radar (`RAIN_SCALE`), over a thin line. The clouds by level under the icons and
-// the dotted line of the light under the temperatures, an hour each (see `skyHours`), the peak of each day written in W/m²
-// (not the peak of a day already lit when the strip starts: its light is already there). `cut`: a flatter curve, that many px
-// less (the card has a fixed size; at most 26). Colour only where it says something (the "Calme" sketch of 2026-11-27): the
-// temperatures, the rain, a strong gust, the light; the wind is grey. Since 2026-12-12 ("less crowded, like Meridien"): an hour a
-// column of 52 px or more, 2 px between the columns, a larger icon (28 px), temperature (15 px), wind and hour (13 px).
+// The hours from now (72 hours), 5 to 18 of them in view (`hourSlots`) and the others scrolled to, by a finger or the mouse: a
+// column per slot under a tinted header (the hour, the time of now, a new day's name; the owner, 2026-12-20: tinted headers "yes,
+// in both"), its icon, the temperature curve (its scale over all the hours: it does not change while scrolling), the rain, its
+// amount or else its chance, the wind and its gust 5 km/h or more above it, in the colours of their steps. The rain is a veil at
+// the finest step of the answer, as the drawn sky's ("the veil", 2026-12-20): the minutes of the nowcast, AROME-PI's quarter
+// hours, then the hours. The clouds by level under the icons and the dotted line of the light under the temperatures, an hour
+// each (see `skyHours`), the peak of each day written in W/m² (not the peak of a day already lit when the strip starts: its
+// light is already there). `cut`: a flatter curve, that many px less (the card has a fixed size; at most 26). Since 2026-12-12
+// ("less crowded, like Meridien"): an hour a column of 52 px or more, 2 px between the columns, a larger icon (28 px),
+// temperature (15 px) and wind (13 px).
 function hoursBlock(c, w, cut = 0) {
   const S = hourSlots(c, w);
   if (!S) return '';
@@ -2220,9 +2219,8 @@ function oneCurve(c, C, list, g) {
 // day, tinted by its sun (its hours of sunshine over its daylight where the answer gives them, else the cloud cover of its hours,
 // then its weather code); one temperature curve through the hours of the days the answer gives them for (`dayCurve`: a veil under
 // it, the nights in dark bands behind it, its peaks and dips written at their hour), the highest and lowest of the other days as
-// two curves around a band (their scale over all the days); the rain as small
-// columns, one per 3 hours, as in the hours (sketch C of 2026-12-01: the scale of the radar in the title), over a thin line as long
-// as the hours known. Since 2026-12-12 (Axel's choice: "1 oui 2 oui"), the hours of sunshine of each day under its icon ("\u25CF 6 h",
+// two curves around a band (their scale over all the days); the rain in a veil hour by hour, as in the hours and the drawn sky,
+// its scale in the title in the colours of the veil. The day and its bolt in a tinted header since 2026-12-20. Since 2026-12-12 (Axel's choice: "1 oui 2 oui"), the hours of sunshine of each day under its icon ("\u25CF 6 h",
 // the dot golden for a day of sun, see `sunTint`) and its amount of rain under its columns ("2 mm" from 0.5 mm, else "dry", as the
 // classic style), on every day the answer gives them, so that a day without hours of rain never looks dry. Then the strongest wind with its unit (and its direction where the hours of the answer cover the day), the gusts
 // below it, in their colour when strong. The clouds by level and the light by 3 hours, as the rain (see `skyHours`; no peak
@@ -2299,7 +2297,7 @@ function daysBlock(c, w, nMax, cut = 0, rest = 0) {
   // in French, 352 in English, Roboto), then the scale tighter (`c.daysTitle`, raised by `_render` when it measures the line cut);
   // never "max and min" over the one curve.
   const level = Math.max(c.daysTitle || 0, w < 352 || C ? 1 : 0);
-  let s = section(c.t(level ? 'days_title_short' : 'days_title', { n }), rainScale(c, level >= 2)) + `<div class="defil" data-defil="d"><div class="cols" style="width:${r1(wa)}px;height:${H}px">` +
+  let s = section(c.t(level ? 'days_title_short' : 'days_title', { n }), rainScale(c, level >= 2, SKY_RAIN)) + `<div class="defil" data-defil="d"><div class="cols" style="width:${r1(wa)}px;height:${H}px">` +
     list.map((d, i) => stripTile(cw * i, cw, hh, Hb, glow(P, info[i].sun, true), 10)).join('') + stripRing(c, cw, H, 11);
   s += stripHeads(c, n, cw, hh, list.map((d) => dayShare(c, d)), list.map((d, i) => `${i === 0 ? c.t('today_short') : tight ? c.dayName(d.date) : `${c.dayName(d.date)} ${Number(d.date.slice(8))}`}${stormOfDay(c, d.date) ? boltInline(13, stormColour(P, stormOfDay(c, d.date))) : ''}`),
     list.map((d, i) => (i === 0 ? P.accent : stripHeadInk(c))));
@@ -2422,12 +2420,12 @@ function stripVeil(slices, xOf, zone, id, clip) {
   return `<defs>${defs}</defs><g clip-path="url(#${id}k)">${fills}<path d="${lines}" fill="none" stroke="url(#${id}c)" stroke-width="1.6" stroke-linejoin="round"/></g>`;
 }
 
-// The hours (72 hours, as many in view as in the clouds): the hour (the day's name at its first hour), the icon, the
-// temperature in the colour of its scale (`tempColour`, which reads on the card and on both tiles: the owner, 2026-12-20, "the
-// proposal"), the rain of the hour (its amount from 0.1 mm, else its chance from 10 % when the forecast gives one, nothing when
-// dry or unknown), the wind from where it comes, the gust from 40 km/h (in its colour from 60), and the bolt of a storm. `cut`:
-// px the card is over (at most 26): the tiles give them back from their gaps, then leave out the line of the gusts; below 0,
-// px the page leaves under the strips (see `_render`), which the tiles take.
+// The hours (72 hours, as many in view as in the clouds): the hour in a tinted header (the time of now, the day's name at its
+// first hour; the owner, 2026-12-20: tinted headers "yes, in both"), then in the tile, its figures in the colours of their steps
+// ("coloured figures"): the icon, the temperature (in the colour of its scale, `tempColour`), the rain of the hour (its amount from 0.1 mm, else its chance from 10 % when
+// the forecast gives one, nothing when dry or unknown), the UV from 3, the wind from where it comes, the gust 5 km/h or more above
+// it, and the bolt of a storm. `cut`: px the card is over (at most 26): the tiles give them back from their gaps, then leave out
+// the line of the gusts; below 0, px the page leaves under the strips (see `_render`), which the tiles take.
 function hoursClassic(c, w, cut = 0) {
   const S = hourSlots(c, w);
   if (!S) return '';
@@ -2457,13 +2455,13 @@ function hoursClassic(c, w, cut = 0) {
   return `<div class="bloc aere">${s}</div></div></div>`;
 }
 
-// The days (14 days, as many in view as in the clouds): the day and its date ("Today"), the icon, the high and the low in their
-// colours, the rain of the day (its amount from 0.5 mm in the colour of its wettest hour, "dry" under it when the answer gives the
+// The days (14 days, as many in view as in the clouds): the day and its date ("Today") in a tinted header, then the icon, the high
+// and the low in their colours, the rain of the day (its amount from 0.5 mm in the colour of its wettest hour, "dry" under it when the answer gives the
 // amount; the fresh snow in its place from 1 cm; the chance of a wet day beside it where the tile has the room), the sunshine, the
 // strongest wind (with its direction where the hours cover the day) and the gusts above it, each figure in the colour of its step
 // (`stripTone`; no bar of the day since 2026-12-20, the owner: "take the dash away"). `cut` and `rest`: px the card is over: the
 // tiles give them back from their gaps, then leave out the line of the gusts; below 0, px the page leaves under the strips, which
-// the tiles take.
+// the tiles take. The UV of the day from 3, under its sunshine.
 function daysClassic(c, w, nMax, cut = 0, rest = 0) {
   const P = c.P, list = forecastDays(c), n = list.length;
   if (n < 2) return '';
