@@ -9,7 +9,9 @@ weather provider is asked. A place the sources cannot give now is ``unknown``, n
 What Vigie adds is named in ``derived``: whether it rains now, when the first wet step ahead starts, and when that run of wet steps
 ends. Whether it rains now is measured by the radar of Météo-France where its latest image can be read (``app/services/rain_now.py``,
 ADR 0082): the forecast's step of now is a forecast made at least a quarter of an hour before (PIAF is published 15 to 19 minutes
-after its time) and missed a shower measured at 0.5 to 8 mm/h on 2026-12-13. The steps ahead are the forecast's.
+after its time) and missed a shower measured at 0.5 to 8 mm/h on 2026-12-13. That step still says rain now when the radar measures a
+shower within 5 km (ADR 0100): an image is read 2 to 3 minutes after its end, after many a brief shower. The steps ahead are the
+forecast's.
 """
 
 from __future__ import annotations
@@ -24,7 +26,17 @@ from app.collectors.meteo_gateway import MeteoGatewayRainCollector, in_piaf_box
 from app.collectors.meteofrance_radar import MeteoFranceRadarCollector
 from app.collectors.radar_half_hour import RadarHalfHourCollector, island_of
 from app.models.rain_soon import RainSoonPlace, RainSoonResponse
-from app.services.rain_now import AT_POINT_MM_H, NEAR_MM_H, NEAR_RADIUS_M, RainNow, measured_rain_now
+from app.services.rain_now import (
+    AT_POINT_MM_H,
+    FAR_MM_H,
+    FAR_RADIUS_M,
+    FORECAST_NOW_MM_H,
+    NEAR_MM_H,
+    NEAR_RADIUS_M,
+    RainNow,
+    forecast_step_now,
+    measured_rain_now,
+)
 
 STEP_S = 300
 # A 5-minute step above this rate (mm/h) is wet: alone it makes its quarter of an hour at least 0.06 mm once rounded to 0.01 mm
@@ -36,7 +48,7 @@ WET_RATE_MM_H = 0.7
 CONCURRENCY = 16
 TIMEOUT_S = 10.0
 
-DERIVED = ["wet_now", "wet_now_source", "rain_starts_utc", "rain_ends_utc", "max_mm_h", "radar_mm_h", "radar_near_mm_h"]
+DERIVED = ["wet_now", "wet_now_source", "rain_starts_utc", "rain_ends_utc", "max_mm_h", "radar_mm_h", "radar_near_mm_h", "radar_far_mm_h"]
 NOTE = (
     "The rain of the next minutes at each place, every 5 minutes: Météo-France PIAF over metropolitan France and Corsica (60 minutes), "
     "Météo-France's radar extended by Vigie in Martinique and Guadeloupe (30 minutes). A forecast, not an official warning. Whether it "
@@ -62,6 +74,7 @@ def read_steps(
     now_s: float,
     wet_rate_mm_h: float = WET_RATE_MM_H,
     measured: Optional[bool] = None,
+    seen: bool = False,
 ) -> SoonReading:
     """The rain soon in 5-minute ``rates`` (mm/h) whose first step starts at ``start_utc``, read at ``now_s``.
 
@@ -71,7 +84,8 @@ def read_steps(
 
     ``measured``: whether the radar measured rain now (ADR 0082). It takes the place of the forecast's step of now: wet, the rain
     starts with that step; dry, that step is not rain, whatever the forecast said. Rain measured that the forecast's step of now does
-    not have, nor at the next step, is rain the forecast has not seen: its end is not known (``rain_ends_utc`` ``None``)."""
+    not have, nor at the next step, is rain the forecast has not seen: its end is not known (``rain_ends_utc`` ``None``). ``seen``:
+    the rain of now is the forecast's step of now with a shower measured close by (ADR 0100), so its end is the forecast's."""
     end_utc = start_utc + STEP_S * len(rates)
     if not rates or now_s >= end_utc:
         return SoonReading(None, None, None, None)
@@ -87,7 +101,7 @@ def read_steps(
                 return SoonReading(True, int(now_s) // STEP_S * STEP_S, None, max_mm_h)
         else:
             # rain the forecast has neither now nor at the next step is rain it has not seen
-            unseen = measured and not wet[first] and not (first + 1 < len(wet) and wet[first + 1])
+            unseen = measured and not seen and not wet[first] and not (first + 1 < len(wet) and wet[first + 1])
             wet[first] = measured
         wet_now = measured
     starts = next((i for i in range(first, len(rates)) if wet[i]), None)
@@ -124,7 +138,14 @@ async def _read_place(
     else:
         return RainSoonPlace(**place, status="outside")
     rain_now: Optional[RainNow] = await measured_rain_now(radar_images, lat, lon, now_s)
-    reading = read_steps(start_utc, rates, now_s, measured=None if rain_now is None else rain_now.wet)
+    forecast_now = forecast_step_now(start_utc, rates, now_s)
+    reading = read_steps(
+        start_utc,
+        rates,
+        now_s,
+        measured=None if rain_now is None else rain_now.wet_with(forecast_now),
+        seen=rain_now is not None and not rain_now.wet and rain_now.forecast_wet(forecast_now),
+    )
     if reading.max_mm_h is None:  # every step is over: nothing ahead was read
         return RainSoonPlace(**place, status="unknown")
     return RainSoonPlace(
@@ -143,6 +164,7 @@ async def _read_place(
         radar_utc=None if rain_now is None else rain_now.image_utc,
         radar_mm_h=None if rain_now is None else rain_now.at_mm_h,
         radar_near_mm_h=None if rain_now is None else rain_now.near_mm_h,
+        radar_far_mm_h=None if rain_now is None else rain_now.far_mm_h,
     )
 
 
@@ -180,6 +202,9 @@ async def build_rain_soon(
         radar_wet_at_mm_h=AT_POINT_MM_H,
         radar_wet_near_mm_h=NEAR_MM_H,
         radar_near_m=int(NEAR_RADIUS_M),
+        radar_wet_far_mm_h=FAR_MM_H,
+        radar_far_m=int(FAR_RADIUS_M),
+        forecast_wet_now_mm_h=FORECAST_NOW_MM_H,
         places=out,
         derived=DERIVED,
         note=NOTE,

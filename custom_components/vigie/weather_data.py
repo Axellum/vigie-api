@@ -268,6 +268,7 @@ RAIN_SOON_FIELDS = (
     "radar_utc",
     "radar_mm_h",
     "radar_near_mm_h",
+    "radar_far_mm_h",
 )
 def with_rain_of_now(point: dict[str, Any], answer: Any) -> dict[str, Any] | None:
     """``point`` with the rain of now of a later answer of ``/v1/rain/soon`` at the place (``RAIN_SOON_FIELDS``: the 5-minute steps
@@ -286,7 +287,7 @@ def with_rain_of_now(point: dict[str, Any], answer: Any) -> dict[str, Any] | Non
     newer = {**point, "rain_nowcast": {**nowcast, **{key: place.get(key) for key in RAIN_SOON_FIELDS}}, "server_utc": int(made)}
     current = point.get("current")
     if isinstance(current, dict):
-        code, model = weather_code_of_now(current, place)
+        code, model = weather_code_of_now(current, place, made)
         newer["current"] = {**current, "weather_code": code, "model_weather_code": model}
     return newer
 

@@ -8,11 +8,15 @@ after its time, gave the places under it a dry step of "now": `/v1/point` answer
 14:17) and four tiles (zoom 9, x 254, y 186) of the images ending at 14:00, 14:05, 14:10 and 14:15 UTC, read through
 `GET /v1/radar/france/tiles/...` of the public instance. ``PLACE`` is a point of that tile under the shower; the rates of PIAF are
 those `/v1/point` gave under the shower at 14:17 UTC. No test touches the network.
+
+The brief showers of 2026-12-20 (ADR 0100) are replayed with what was kept of them, the classes the radar measured and whether the
+forecast's step of now was wet, and with tiles drawn here (``drawn_tile``), never with tiles of the place where they fell.
 """
 
 from __future__ import annotations
 
 import json
+import math
 import struct
 import zlib
 from pathlib import Path
@@ -28,9 +32,14 @@ from app.models.schemas import CurrentWeather
 from app.services.aggregator import _with_measured_rain, rain_nowcast_of
 from app.services.rain_now import (
     AT_POINT_MM_H,
+    FAR_MM_H,
+    FAR_RADIUS_M,
+    FORECAST_NOW_MM_H,
     MAX_AGE_S,
     NEAR_MM_H,
     RainNow,
+    _pixel,
+    forecast_step_now,
     measured_area_of,
     measured_rain_now,
     tile_rates,
@@ -147,21 +156,23 @@ def test_a_tile_that_is_not_the_gateways_drawing_is_refused() -> None:
 
 
 @pytest.mark.parametrize(
-    ("image", "at_mm_h", "near_mm_h", "wet"),
+    ("image", "at_mm_h", "near_mm_h", "far_mm_h", "wet"),
     [
-        (1797170400, 0.0, 0.0, False),  # 14:00: nothing within 1 km
-        (1797170700, 0.0, 0.1, False),  # 14:05: the lightest class within 1 km, not rain here yet
-        (1797171000, 0.0, 0.1, False),  # 14:10: the same
-        (1797171300, 0.5, 1.0, True),  # 14:15: 0.5 mm/h on the place itself, 1 mm/h close by
+        (1797170400, 0.0, 0.0, 0.5, False),  # 14:00: nothing within 1 km, the edge of the shower within 5 km
+        (1797170700, 0.0, 0.1, 2.0, False),  # 14:05: the lightest class within 1 km, not rain here yet; 2 mm/h within 5 km
+        (1797171000, 0.0, 0.1, 4.0, False),  # 14:10: the same, 4 mm/h within 5 km
+        (1797171300, 0.5, 1.0, 4.0, True),  # 14:15: 0.5 mm/h on the place itself, 1 mm/h close by
     ],
 )
 async def test_the_shower_replayed_image_by_image(
-    sim_clock: SimClock, image: int, at_mm_h: float, near_mm_h: float, wet: bool
+    sim_clock: SimClock, image: int, at_mm_h: float, near_mm_h: float, far_mm_h: float, wet: bool
 ) -> None:
     now = at(sim_clock, image + 120)  # the image is published about two minutes after its end
     reading = await measured_rain_now(radar(gateway(until=image)), *PLACE, now)
-    assert reading == RainNow(image_utc=image, at_mm_h=at_mm_h, near_mm_h=near_mm_h)
+    assert reading == RainNow(image_utc=image, at_mm_h=at_mm_h, near_mm_h=near_mm_h, far_mm_h=far_mm_h)
     assert reading.wet is wet
+    # That day PIAF said dry at every step of now: the shower close by is not rain here before the radar measures it (ADR 0100).
+    assert reading.wet_with(0.0) is wet
 
 
 async def test_no_image_of_the_last_quarter_of_an_hour_is_unknown_never_dry(sim_clock: SimClock) -> None:
@@ -181,7 +192,7 @@ async def test_a_latest_image_whose_tile_is_gone_gives_way_to_the_one_before(sim
 
     provider.answer = without_the_latest_tile
     reading = await measured_rain_now(radar(provider), *PLACE, at(sim_clock, READ_AT))
-    assert reading == RainNow(image_utc=1797171000, at_mm_h=0.0, near_mm_h=0.1)
+    assert reading == RainNow(image_utc=1797171000, at_mm_h=0.0, near_mm_h=0.1, far_mm_h=4.0)
 
 
 def test_rain_is_the_first_class_on_the_place_or_the_second_within_1_km() -> None:
@@ -283,7 +294,7 @@ async def test_the_point_reads_the_radar_of_its_place(sim_clock: SimClock, tmp_p
     service = make_service(tmp_path / "rain-now.db", meteofrance_radar=radar(provider))
     rain = (await service.build_point_response(*PLACE)).rain_nowcast
     assert rain.wet_now is True and rain.wet_now_source == "radar"
-    assert (rain.radar_utc, rain.radar_mm_h, rain.radar_near_mm_h) == (1797171300, 0.5, 1.0)
+    assert (rain.radar_utc, rain.radar_mm_h, rain.radar_near_mm_h, rain.radar_far_mm_h) == (1797171300, 0.5, 1.0, 4.0)
     assert rain.rain_expected_60m is True  # no weather provider answered: the radar alone says it
     assert "/v1/radar/tiles/1797171300/9/254/186.png" in [r.url.path for r in provider.requests]
 
@@ -310,7 +321,7 @@ async def test_the_rain_soon_of_14_17_says_it_rains_now(sim_clock: SimClock) -> 
     assert place.wet_now is True and place.wet_now_source == "radar"
     assert place.rain_starts_utc == 1797171300  # the rain has begun: the current step
     assert place.rain_ends_utc is None  # rain PIAF has not seen: its end is not known
-    assert (place.radar_utc, place.radar_mm_h, place.radar_near_mm_h) == (1797171300, 0.5, 1.0)
+    assert (place.radar_utc, place.radar_mm_h, place.radar_near_mm_h, place.radar_far_mm_h) == (1797171300, 0.5, 1.0, 4.0)
     assert place.rate_5m_mm_h == PIAF_AT_1415  # the steps stay the forecast's
     assert (answer.radar_wet_at_mm_h, answer.radar_wet_near_mm_h, answer.radar_near_m) == (AT_POINT_MM_H, NEAR_MM_H, 1000)
     assert answer.attribution is not None and credit_text("meteofrance_radar") in answer.attribution
@@ -332,4 +343,170 @@ def test_the_radar_takes_the_place_of_the_forecasts_step_of_now() -> None:
 def test_the_route_says_how_the_radar_is_read(world: World) -> None:
     body = world.client.get("/v1/rain/soon", params=[("at", "59.9139,10.7522")]).json()
     assert (body["radar_wet_at_mm_h"], body["radar_wet_near_mm_h"], body["radar_near_m"]) == (0.1, 0.5, 1000)
+    assert (body["radar_wet_far_mm_h"], body["radar_far_m"], body["forecast_wet_now_mm_h"]) == (0.5, 5000, 0.1)
     assert body["places"][0]["wet_now_source"] is None
+    assert "radar_far_mm_h" in body["derived"]
+
+
+# ------------------------------------------------------------------------------------------------ a shower close by (ADR 0100)
+
+PIAF_WET = 0.24  # a wet step of now: the lightest rate PIAF gave under the shower of 2026-12-13 (``PIAF_AT_1415``)
+
+
+@pytest.mark.parametrize(
+    ("image", "at_mm_h", "near_mm_h", "far_mm_h", "forecast_wet", "measured", "now"),
+    [
+        # The brief showers of 2026-12-20 (Paris time), read 3 min 30 s after the end of each image as Home Assistant reads it:
+        # the classes the radar measured, and whether the forecast's step of now was wet (as the Tab5 showed it).
+        ("08:40", 0.0, 0.0, 0.5, True, False, True),  # the shower of 08:45 starts 5 km away: rain now 5 minutes earlier
+        ("08:45", 0.0, 0.1, 8.0, True, False, True),
+        ("08:50", 0.0, 1.0, 4.0, False, True, True),  # measured close by: rain whatever the forecast says
+        ("09:15", 0.0, 0.0, 0.0, True, False, False),  # the forecast alone, nothing measured within 5 km: not rain now
+        ("09:20", 0.0, 0.1, 4.0, True, False, True),  # the shower of 09:25, 5 minutes earlier
+        ("09:50", 0.0, 0.0, 1.0, False, False, False),  # a shower 5 km away the forecast does not put here: not yet
+        ("09:55", 2.0, 2.0, 4.0, False, True, True),
+        ("10:55", 0.0, 0.0, 4.0, True, False, True),  # the shower of 11:00 seen by Axel: shown at 10:58, not 11:03
+        ("11:00", 8.0, 8.0, 8.0, False, True, True),
+    ],
+)
+def test_the_brief_showers_of_2026_12_20(
+    image: str, at_mm_h: float, near_mm_h: float, far_mm_h: float, forecast_wet: bool, measured: bool, now: bool
+) -> None:
+    reading = RainNow(image_utc=0, at_mm_h=at_mm_h, near_mm_h=near_mm_h, far_mm_h=far_mm_h)
+    assert reading.wet is measured  # ADR 0082 alone
+    assert reading.wet_with(PIAF_WET if forecast_wet else 0.0) is now
+
+
+def test_a_shower_close_by_is_rain_now_only_where_the_forecast_puts_rain_now() -> None:
+    assert (FORECAST_NOW_MM_H, FAR_MM_H, FAR_RADIUS_M) == (0.1, 0.5, 5000.0)
+    close_by = RainNow(image_utc=0, at_mm_h=0.0, near_mm_h=0.0, far_mm_h=0.5)
+    assert close_by.wet_with(0.1) and not close_by.wet_with(0.09)
+    assert not close_by.wet_with(None)  # no step of now
+    assert not RainNow(0, 0.0, 0.0, far_mm_h=0.1).wet_with(3.0)  # the lightest class within 5 km is not a shower
+    assert not RainNow(0, 0.0, 0.0, far_mm_h=None).wet_with(3.0)  # the wider disc could not be read
+    assert RainNow(0, 0.1, 0.1, far_mm_h=None).wet_with(None)  # rain measured on the place needs no forecast
+    start = 1797171300
+    assert forecast_step_now(start, [0.0, 0.36], start + 299) == 0.0
+    assert forecast_step_now(start, [0.0, 0.36], start + 300) == 0.36
+    assert forecast_step_now(start, [0.0, 0.36], start + 600) is None  # after the last step
+    assert forecast_step_now(start, [0.0, 0.36], start - 1) is None  # before the first
+    assert forecast_step_now(None, [0.0], start) is None and forecast_step_now(start, None, start) is None
+
+
+def test_the_weather_code_of_a_shower_close_by_is_the_forecasts_rain() -> None:
+    close_by = RainNow(image_utc=0, at_mm_h=0.0, near_mm_h=0.0, far_mm_h=4.0)
+    assert weather_code_now(3, close_by, 13.6, 0.36) == 61  # overcast becomes rain at the rate of the forecast's step
+    assert weather_code_now(3, close_by, 13.6, 3.0) == 63
+    assert weather_code_now(3, close_by, 0.0, 0.36) == 71
+    assert weather_code_now(61, close_by, 13.6, 0.36) == 61  # rain of the model with rain now: not overcast
+    assert weather_code_now(81, close_by, 13.6, 3.0) == 81
+    assert weather_code_now(61, close_by, 13.6, 0.0) == 3  # the forecast dry, nothing within 1 km: overcast, as before
+    assert weather_code_now(3, close_by, 13.6, 0.0) == 3
+    assert weather_code_now(3, close_by, 13.6) == 3  # no step of now
+
+
+def _piaf_bundle_of(rates: list[float], start: int) -> dict[str, Any]:
+    return {"rain_next_60m": [0.0] * 4, "rain_next_60m_start_utc": start, "rain_rate_5m_mm_h": rates, "attribution": "PIAF"}
+
+
+def test_rain_nowcast_says_it_rains_with_a_shower_close_by_and_the_forecasts_step_of_now() -> None:
+    start, close_by = 1797171300, RainNow(image_utc=1797171300, at_mm_h=0.0, near_mm_h=0.0, far_mm_h=2.0)
+    read_at = start + 210  # 3 min 30 s after the end of the image
+    block = rain_nowcast_of(_piaf_bundle_of([0.36] + [0.0] * 11, start), {}, close_by, read_at)
+    assert block.wet_now is True and block.wet_now_source == "radar"
+    assert (block.radar_mm_h, block.radar_near_mm_h, block.radar_far_mm_h) == (0.0, 0.0, 2.0)
+    assert block.rain_expected_60m is True
+    dry = rain_nowcast_of(_piaf_bundle_of([0.0] + [0.36] * 11, start), {}, close_by, read_at)
+    assert dry.wet_now is False and dry.wet_now_source == "radar"  # the forecast's rain comes later: not now
+
+    current = CurrentWeather(temp_c=8.0, weather_code=3)
+    changed = _with_measured_rain(current, close_by, 0.36)
+    assert changed.weather_code == 61 and changed.model_weather_code == 3
+    assert _with_measured_rain(current, close_by, 0.0) is current
+
+
+def drawn_tile(cells: dict[tuple[int, int], float]) -> bytes:
+    """A tile of the gateway drawn here: transparent but for ``cells`` (pixel of the tile: the lowest rate of a class of ``LEGEND``)."""
+    index = {c.min_mm_h: i + 1 for i, c in enumerate(LEGEND)}
+    palette = bytes(3) + b"".join(bytes.fromhex(c.color.lstrip("#")) for c in LEGEND)
+    alpha = bytes([0]) + bytes([255] * len(LEGEND))
+    raw = bytearray()
+    for y in range(256):
+        raw.append(0)
+        raw += bytes(index[cells[(x, y)]] if (x, y) in cells else 0 for x in range(256))
+
+    def chunk(kind: bytes, body: bytes) -> bytes:
+        return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body) & 0xFFFFFFFF)
+
+    header = struct.pack(">IIBBBBB", 256, 256, 8, 3, 0, 0, 0)
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", header)
+        + chunk(b"PLTE", palette)
+        + chunk(b"tRNS", alpha)
+        + chunk(b"IDAT", zlib.compress(bytes(raw)))
+        + chunk(b"IEND", b"")
+    )
+
+
+def drawn_gateway(image: int, tiles: dict[tuple[int, int], bytes], failing: frozenset[tuple[int, int]] = frozenset()) -> Provider:
+    """The gateway with the images of that day up to ``image`` and, for ``image``, the tiles drawn here (zoom 9); 503 for
+    ``failing``, 404 for any other."""
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if path == "/v1/radar/frames":
+            return httpx.Response(200, json={**FRAMES, "frames": [f for f in FRAMES["frames"] if f["epoch"] <= image]})
+        for (tx, ty), png in tiles.items():
+            if path == f"/v1/radar/tiles/{image}/9/{tx}/{ty}.png":
+                return httpx.Response(200, content=png, headers={"content-type": "image/png"})
+        for tx, ty in failing:
+            if path == f"/v1/radar/tiles/{image}/9/{tx}/{ty}.png":
+                return httpx.Response(503)
+        return httpx.Response(404, json={"detail": "Not Found"})
+
+    return Provider(answer=answer)
+
+
+def shower_at(lat: float, lon: float, east_m: float, rate: float) -> tuple[tuple[int, int], dict[tuple[int, int], float]]:
+    """The tile of a place and a shower of ``rate`` (3 x 3 pixels) ``east_m`` metres east of it."""
+    x, y = _pixel(lat, lon, 9)
+    metres = 156543.03392 * math.cos(math.radians(lat)) / 2**9
+    sx = int(x + east_m / metres)
+    cells = {(sx % 256 + dx, int(y) % 256 + dy): rate for dx in (-1, 0, 1) for dy in (-1, 0, 1)}
+    return (int(x) // 256, int(y) // 256), cells
+
+
+async def test_the_rain_soon_says_it_rains_with_a_shower_3_km_away_and_the_forecasts_step_of_now(sim_clock: SimClock) -> None:
+    image = 1797171300
+    tile, cells = shower_at(*PLACE, east_m=3000, rate=2.0)
+    now = at(sim_clock, image + 210)
+    gateway_of_the_shower = drawn_gateway(image, {tile: drawn_tile(cells)})
+    rates = [0.36, 0.48] + [0.0] * 10  # PIAF puts a light rain on the place now, then nothing above 0.7 mm/h
+    answer = await build_rain_soon([PLACE], now, _piaf(rates, image), None, radar(gateway_of_the_shower))
+    place = answer.places[0]
+    assert place.wet_now is True and place.wet_now_source == "radar"
+    assert (place.radar_mm_h, place.radar_near_mm_h, place.radar_far_mm_h) == (0.0, 0.0, 2.0)
+    assert place.rain_starts_utc == image
+    assert place.rain_ends_utc == image + 300  # the forecast has seen this rain: its end is the forecast's
+
+    dry_now = await build_rain_soon([PLACE], now, _piaf([0.0] * 12, image), None, radar(gateway_of_the_shower))
+    assert dry_now.places[0].wet_now is False and dry_now.places[0].radar_far_mm_h == 2.0
+
+    far_away = drawn_gateway(image, {tile: drawn_tile(shower_at(*PLACE, east_m=6000, rate=2.0)[1])})
+    beyond = await build_rain_soon([PLACE], now, _piaf(rates, image), None, radar(far_away))
+    assert beyond.places[0].wet_now is False and beyond.places[0].radar_far_mm_h == 0.0  # 6 km away: not close by
+
+
+@pytest.mark.parametrize("failing", [False, True])
+async def test_a_tile_only_the_wider_disc_needs_that_is_not_served_leaves_the_rest_read(sim_clock: SimClock, failing: bool) -> None:
+    image = 1797171300
+    place = (43.70, -0.7224)  # 1.5 km from the east edge of its tile: the disc of 5 km reaches the next tile, not the one of 1 km
+    tile, cells = shower_at(*place, east_m=0, rate=0.5)
+    beside = (tile[0] + 1, tile[1])
+    provider = drawn_gateway(image, {tile: drawn_tile(cells)}, failing=frozenset({beside}) if failing else frozenset())
+    reading = await measured_rain_now(radar(provider), *place, at(sim_clock, image + 210))
+    assert reading == RainNow(image_utc=image, at_mm_h=0.5, near_mm_h=0.5, far_mm_h=None)
+    assert reading.wet  # measured on the place: the wider disc is not needed
+    asked = [r.url.path for r in provider.requests]
+    assert f"/v1/radar/tiles/{image}/9/{beside[0]}/{beside[1]}.png" in asked

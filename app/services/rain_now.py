@@ -17,6 +17,13 @@ next minutes from Météo-France are read (``measured_area_of``), where the mosa
 (the first class of the map) in the pixel of the place, or at least ``NEAR_MM_H`` within ``NEAR_RADIUS_M``: the drops measured some
 hundreds of metres up drift with the wind before they reach the ground, and a place lies anywhere in its 500 m cell. When the tiles of
 the latest image cannot be read, the image before it is read, if it is recent enough. Nothing is read: ``None`` (unknown), never dry.
+
+**The forecast's step of now, with a shower close by** (ADR 0100, amending ADR 0082). An image ends 2 to 3 minutes before it can be
+read, and a shower of 5 to 10 minutes was often shown once it was over (2026-12-20). So it also rains at the place when the forecast's
+5-minute step holding now is at least ``FORECAST_NOW_MM_H`` and the latest image measured at least ``FAR_MM_H`` within
+``FAR_RADIUS_M``: a shower the radar sees around the place, that the forecast puts on it now (``RainNow.wet_with``). Rain measured on
+the place still says rain whatever the forecast says, and a forecast of rain with no shower within ``FAR_RADIUS_M`` is still not rain
+now.
 """
 
 from __future__ import annotations
@@ -39,7 +46,11 @@ MAX_AGE_S = 15 * 60
 AT_POINT_MM_H = 0.1
 NEAR_MM_H = 0.5
 NEAR_RADIUS_M = 1000.0
+FAR_MM_H = 0.5
+FAR_RADIUS_M = 5000.0
+FORECAST_NOW_MM_H = 0.1
 TIMEOUT_S = 4.0
+STEP_S = 300  # the steps of the rain of the next minutes
 IMAGES_TRIED = 2
 _METRES_PER_PIXEL_AT_ZOOM_0 = 156543.03392
 _PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
@@ -48,20 +59,46 @@ _PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 @dataclass(frozen=True)
 class RainNow:
     """What the radar measured at a place in one image: the lowest rate of the class of the pixel of the place, and the strongest
-    class within ``NEAR_RADIUS_M`` (mm/h, 0 when nothing was measured)."""
+    class within ``NEAR_RADIUS_M`` and within ``FAR_RADIUS_M`` (mm/h, 0 when nothing was measured; ``far_mm_h`` ``None`` when a tile
+    of the wider disc could not be read)."""
 
     image_utc: int  # the end of the 5 minutes of rain of the image (UTC epoch seconds)
     at_mm_h: float
     near_mm_h: float
+    far_mm_h: Optional[float] = None
 
     @property
     def wet(self) -> bool:
+        """Rain measured on the place (ADR 0082)."""
         return self.at_mm_h >= AT_POINT_MM_H or self.near_mm_h >= NEAR_MM_H
+
+    def wet_with(self, forecast_now_mm_h: Optional[float]) -> bool:
+        """Whether it rains now, the forecast's step of now (mm/h, ``None`` when there is none) taken in (ADR 0100): rain measured on
+        the place, or a wet step of now with a shower measured within ``FAR_RADIUS_M``."""
+        return self.wet or self.forecast_wet(forecast_now_mm_h)
+
+    def forecast_wet(self, forecast_now_mm_h: Optional[float]) -> bool:
+        """The forecast's step of now is wet and the radar measured a shower within ``FAR_RADIUS_M``."""
+        return (
+            forecast_now_mm_h is not None
+            and forecast_now_mm_h >= FORECAST_NOW_MM_H
+            and self.far_mm_h is not None
+            and self.far_mm_h >= FAR_MM_H
+        )
 
     @property
     def dry_around(self) -> bool:
         """Nothing at all measured within ``NEAR_RADIUS_M``: not even the lightest class."""
         return self.near_mm_h <= 0.0
+
+
+def forecast_step_now(start_utc: Optional[int], rates: Optional[Sequence[float]], now_s: Optional[float]) -> Optional[float]:
+    """The rate (mm/h) of the 5-minute step of ``rates`` (the first starting at ``start_utc``) that holds ``now_s``; ``None`` when no
+    step holds it."""
+    if start_utc is None or rates is None or now_s is None or now_s < start_utc:
+        return None
+    i = int((now_s - start_utc) // STEP_S)
+    return float(rates[i]) if i < len(rates) else None
 
 
 def measured_area_of(lat: float, lon: float) -> Optional[str]:
@@ -164,33 +201,61 @@ def _pixel(lat: float, lon: float, zoom: int) -> tuple[float, float]:
     return x, y
 
 
+def _tiles_around(x: float, y: float, radius: float) -> set[tuple[int, int]]:
+    return {
+        (tx, ty)
+        for tx in range(int((x - radius) // TILE), int((x + radius) // TILE) + 1)
+        for ty in range(int((y - radius) // TILE), int((y + radius) // TILE) + 1)
+    }
+
+
 async def _read_image(
     collector: MeteoFranceRadarCollector, area: str, epoch: int, legend: Sequence[LegendClass], lat: float, lon: float, zoom: int
 ) -> Optional[RainNow]:
-    """The radar at a place in one image, or ``None`` when a tile it needs is not served."""
+    """The radar at a place in one image, or ``None`` when a tile within ``NEAR_RADIUS_M`` is not served. A tile only the wider disc
+    needs that fails leaves ``far_mm_h`` unknown, never the rest."""
     x, y = _pixel(lat, lon, zoom)
-    radius = NEAR_RADIUS_M / (_METRES_PER_PIXEL_AT_ZOOM_0 * math.cos(math.radians(lat)) / 2**zoom)
+    metres = _METRES_PER_PIXEL_AT_ZOOM_0 * math.cos(math.radians(lat)) / 2**zoom
+    near_radius, far_radius = NEAR_RADIUS_M / metres, FAR_RADIUS_M / metres
+    needed = _tiles_around(x, y, near_radius)
+    keys = sorted(needed | _tiles_around(x, y, far_radius))
+    pngs = await asyncio.gather(*(collector.tile(epoch, zoom, tx, ty, area) for tx, ty in keys), return_exceptions=True)
     tiles: dict[tuple[int, int], tuple[int, list[bytes], list[float]]] = {}
-    for tx in range(int((x - radius) // TILE), int((x + radius) // TILE) + 1):
-        for ty in range(int((y - radius) // TILE), int((y + radius) // TILE) + 1):
-            png = await collector.tile(epoch, zoom, tx, ty, area)
-            if png is None:
+    for key, png in zip(keys, pngs, strict=True):
+        if isinstance(png, BaseException):
+            if key in needed:
+                raise png
+            continue
+        if png is None:
+            if key in needed:
                 return None
-            tiles[(tx, ty)] = tile_rates(png, legend)
+            continue
+        tiles[key] = tile_rates(png, legend)
 
-    def rate(px: int, py: int) -> float:
-        width, rows, rates = tiles[(px // TILE, py // TILE)]
+    def rate(px: int, py: int) -> Optional[float]:
+        tile = tiles.get((px // TILE, py // TILE))
+        if tile is None:
+            return None
+        width, rows, rates = tile
         if width != TILE:  # a tile drawn smaller than a full one holds no rain (the gateway draws its tiles full)
             return 0.0
         return rates[rows[py % TILE][px % TILE]]
 
-    near = 0.0
-    for px in range(int(x - radius), int(x + radius) + 1):
-        for py in range(int(y - radius), int(y + radius) + 1):
-            if (px + 0.5 - x) ** 2 + (py + 0.5 - y) ** 2 <= radius * radius:
-                near = max(near, rate(px, py))
-    at = rate(int(x), int(y))
-    return RainNow(image_utc=epoch, at_mm_h=at, near_mm_h=max(near, at))
+    def strongest(radius: float) -> Optional[float]:
+        best = 0.0
+        for px in range(int(x - radius), int(x + radius) + 1):
+            for py in range(int(y - radius), int(y + radius) + 1):
+                if (px + 0.5 - x) ** 2 + (py + 0.5 - y) ** 2 <= radius * radius:
+                    found = rate(px, py)
+                    if found is None:
+                        return None
+                    best = max(best, found)
+        return best
+
+    at = rate(int(x), int(y)) or 0.0
+    near = max(strongest(near_radius) or 0.0, at)
+    far = strongest(far_radius)
+    return RainNow(image_utc=epoch, at_mm_h=at, near_mm_h=near, far_mm_h=None if far is None else max(far, near))
 
 
 async def _measure(collector: MeteoFranceRadarCollector, lat: float, lon: float, now_s: float) -> Optional[RainNow]:
@@ -234,22 +299,29 @@ CLOUDY_CODE = 3  # overcast: what is left of a sky the model said rainy when the
 SNOW_BELOW_C = 0.5
 
 
-def code_of_measured_rain(rain_now: RainNow, temp_c: Optional[float]) -> int:
-    """The WMO code of the rain the radar measured: slight, moderate or heavy (below 2.5, below 7.6, from 7.6 mm/h, WMO), as snow
-    under ``SNOW_BELOW_C``."""
-    rate = rain_now.at_mm_h if rain_now.at_mm_h > 0 else rain_now.near_mm_h
+def code_of_measured_rain(rain_now: RainNow, temp_c: Optional[float], forecast_now_mm_h: Optional[float] = None) -> int:
+    """The WMO code of the rain of now: slight, moderate or heavy (below 2.5, below 7.6, from 7.6 mm/h, WMO), as snow under
+    ``SNOW_BELOW_C``. Its rate is the radar's on the place (``RainNow.wet``), else the forecast's step of now (``RainNow.forecast_wet``)."""
+    if rain_now.wet:
+        rate = rain_now.at_mm_h if rain_now.at_mm_h > 0 else rain_now.near_mm_h
+    else:
+        rate = forecast_now_mm_h or 0.0
     level = 0 if rate < 2.5 else 1 if rate < 7.6 else 2
     snow = temp_c is not None and temp_c < SNOW_BELOW_C
     return (71, 73, 75)[level] if snow else (61, 63, 65)[level]
 
 
-def weather_code_now(model_code: Optional[int], rain_now: Optional[RainNow], temp_c: Optional[float]) -> Optional[int]:
-    """The weather code of now: the model's, unless the radar says otherwise. Rain measured turns a code without precipitation into
-    rain; nothing measured around the place turns a code of rain into an overcast sky. An unknown code stays unknown."""
+def weather_code_now(
+    model_code: Optional[int], rain_now: Optional[RainNow], temp_c: Optional[float], forecast_now_mm_h: Optional[float] = None
+) -> Optional[int]:
+    """The weather code of now: the model's, unless the radar says otherwise. Rain now (``RainNow.wet_with`` the forecast's step of
+    now, ``forecast_now_mm_h``) turns a code without precipitation into rain; no rain now and nothing measured around the place turn a
+    code of rain into an overcast sky. An unknown code stays unknown."""
     if model_code is None or rain_now is None:
         return model_code
-    if rain_now.wet and model_code not in PRECIPITATION_CODES:
-        return code_of_measured_rain(rain_now, temp_c)
-    if rain_now.dry_around and model_code in RAIN_CODES:
+    wet = rain_now.wet_with(forecast_now_mm_h)
+    if wet and model_code not in PRECIPITATION_CODES:
+        return code_of_measured_rain(rain_now, temp_c, forecast_now_mm_h)
+    if not wet and rain_now.dry_around and model_code in RAIN_CODES:
         return CLOUDY_CODE
     return model_code
