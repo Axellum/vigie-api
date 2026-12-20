@@ -879,8 +879,9 @@ function stripGrounds(theme) {
 // A figure of the strips in the colour of its step (the owner, 2026-12-20: "A, the digit coloured"), readable there at 4.5:1;
 // null under the first step, where the figure keeps the colour of its text.
 const stripTone = (P, kind, v, station) => { const col = scaleColour(P, kind, v, station); return col && readableOn(col, stripGrounds(lightPalette(P) ? 'light' : 'dark')); };
-// A temperature written in the strips: its colour (`tempColour`), lightened (dark theme) or darkened (light) where a ground of the
-// strips needs it, the gold of a sunny column first.
+// A temperature written in the tiles of the classic style: its colour (`tempColour`), lightened (dark theme) or darkened (light)
+// where a ground of the strips needs it, the gold of a sunny day first. The clouds style makes each of its figures read on its
+// column, where it is written (`tempOnGlow`).
 const stripTemp = (P, v) => readableOn(tempColour(P, v), stripGrounds(lightPalette(P) ? 'light' : 'dark'));
 // The wettest hour of each local day, in mm in an hour (`rain_hourly`, else the hours of `hourly`), per answer: a day's rain takes
 // the class of the radar of that hour, as its total in the classes of a rate would end violet (40 mm in a day).
