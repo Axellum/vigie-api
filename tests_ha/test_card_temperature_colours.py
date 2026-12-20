@@ -54,8 +54,10 @@ process.stdout.write(vm.runInContext(`(() => {
       degrees: i.degrees.map((d) => tempColour(P, d)),
       cut: i.cut.map((d) => tempColour(P, d)),
       water: { sea: seaParts(c, { sea_surface_temperature_c: i.water }).join(' '), beach: beachHead(c, { water: { sea_surface_temperature_c: i.water } }, 'x', null), colour: tempColour(P, i.water) },
+      scene: i.degrees.map((d) => (seaPanorama(c, {}, { temp_c: d, feels_like_c: d, weather_code: 0, is_day: true }, null, null).match(/<span style="color:#[0-9a-fA-F]{6}">[^<]*\\u00b0<\\/span>/g) || []).join(' ')),
     };
   }
+  out.scene_grounds = SCENE_GROUNDS;
   return JSON.stringify(out);
 })()`, context));
 """
@@ -142,6 +144,18 @@ def test_the_water_of_the_sea_takes_the_colour_of_its_degree(theme: str) -> None
     assert f'<b style="color:{out["colour"]}">14°</b>' in out["beach"]
 
 
+@pytest.mark.parametrize("theme", ["dark", "light"])
+def test_the_temperatures_of_the_scene_of_the_beach_read_on_its_veil(theme: str) -> None:
+    """The scene of the beach is dark in both themes (white text on a navy veil): its air and its feels-like take the dark theme's
+    colours, made to read at 4.5:1 on the veil over each of its skies and over the sea (`SCENE_GROUNDS`); as they are in the table,
+    -10 °C read at 2.5:1 there."""
+    out = colours()
+    for d, spans in zip(DEGREES, out[theme]["scene"], strict=True):
+        found = re.findall(r'<span style="color:(#[0-9a-fA-F]{6})">-?\d+(?:,\d)?\u00b0</span>', spans)
+        assert len(found) == 2, (d, spans)  # the air and the feels-like
+        assert all(contrast(rgb(colour), rgb(g)) >= 4.5 for colour in found for g in out["scene_grounds"]), (d, found)
+
+
 def test_the_feels_like_takes_the_colour_of_its_degree() -> None:
     page = home(LORIENT, {"forecast_style": "clouds"})
     found = re.findall(r'ressenti <span style="color:(#[0-9A-Fa-f]{6})">9°</span>', page)
@@ -176,6 +190,54 @@ def test_a_dashed_line_marks_0_on_the_curves_that_go_through_it(style: str) -> N
         assert strip(through, key).count(FREEZE) == 1 and ">0\u00b0</text>" in strip(through, key)
 
 
+LABEL = re.compile(r'<span class="lb" style="left:(-?[\d.]+)px;top:(-?[\d.]+)px;width:(\d+)px;font-size:(\d+)px;[^"]*">(-?\d+(?:,\d)?)\u00b0</span>')
+
+
+def line_of_0(part: str) -> tuple[float, list[tuple[float, float]]]:
+    """The height of the line of 0 in the strip (the top of its drawing and its y) and the stretches it is drawn over."""
+    svg = next(s for s in part.split("<svg ")[1:] if FREEZE in s)
+    top = float(re.search(r'style="top:(-?[\d.]+)(?:px)?"', svg).group(1))
+    line = re.search(r'<line x1="([\d.]+)" y1="([\d.-]+)" x2="([\d.]+)"[^>]*stroke-dasharray="5 4"', svg)
+    if line:
+        return top + float(line.group(2)), [(float(line.group(1)), float(line.group(3)))]
+    d = re.search(r'<path d="([^"]+)" fill="none"[^>]*stroke-dasharray="5 4"', svg).group(1)
+    runs = re.findall(r"M([\d.-]+) ([\d.-]+)H([\d.-]+)", d)
+    return top + float(runs[0][1]), [(float(a), float(b)) for a, _, b in runs]
+
+
+@pytest.mark.parametrize(("style", "by"), [("clouds", 11), ("sky", 12)])
+def test_the_line_of_0_gives_way_to_the_figures_written_across_it(style: str, by: int) -> None:
+    """In the colour of 0 °C, the dashes of the line went through the figures written across it ("-4\u00b0" at 1.6:1 on the pixels
+    they cross, 2026-12-20). Lorient 11 °C colder (12 for the drawn sky): figures near 0 °C are written on the line; it stops before each
+    figure, over the width of its characters (Roboto: a digit 0.56 of the size, the minus 0.55, the degree 0.38) and the height of its
+    digits, and goes on after it."""
+    page = home(colder(LORIENT, by), {"forecast_style": style})
+    across = 0
+    for key in ("h", "d"):
+        part = strip(page, key)
+        y, runs = line_of_0(part)
+        for left, top, width, size, txt in LABEL.findall(part):
+            fs, middle = int(size), float(left) + int(width) / 2
+            if not float(top) + 0.3 * fs <= y <= float(top) + 1.05 * fs:
+                continue
+            w = fs * (0.56 * sum(ch.isdigit() for ch in txt) + (0.55 if txt.startswith("-") else 0) + 0.38)
+            across += 1
+            assert not any(a < middle + w / 2 and middle - w / 2 < b for a, b in runs), (key, txt, y, runs)
+    assert across >= 2, across
+
+
+@pytest.mark.parametrize("style", ["clouds", "sky"])
+def test_the_days_without_their_curve_mark_0_too(style: str) -> None:
+    """An instance without the temperature of each hour (`temp_hourly`): the days keep their two curves, the high and the low. Lorient
+    as it is: no line; 11 °C colder they go through 0 °C, and the line goes with them, with its "0°"."""
+    mild, through = copy.deepcopy(LORIENT), colder(LORIENT, 11)
+    for point in (mild, through):
+        del point["temp_hourly"]
+    assert FREEZE not in strip(home(mild, {"forecast_style": style}), "d")
+    days = strip(home(through, {"forecast_style": style}), "d")
+    assert days.count(FREEZE) == 1 and ">0\u00b0</text>" in days
+
+
 def test_the_classic_style_has_no_curve_and_no_line_of_0() -> None:
     page = home(colder(LORIENT, 11), {"forecast_style": "classic"})
     assert FREEZE not in strip(page, "h") and FREEZE not in strip(page, "d")
@@ -206,26 +268,41 @@ FIGURE = re.compile(r'<span class="lb" style="left:(-?[\d.]+)px;top:(-?[\d.]+)px
 BAND = re.compile(r'<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)" fill="(#0A1120|#12171C)" fill-opacity="([\d.]+)"/>')
 
 
+def nights_under(bands: list[tuple[float, float, float, float, str, float]], x0: float, x1: float, y: float) -> list[Any]:
+    """The bands of night under a figure from ``x0`` to ``x1`` at the height ``y``: none, the one it stands in (two nights meet at
+    midnight: they cover it together), or, for a figure astride the edge of a band, the band and none: it is on both grounds."""
+    hit = sorted((b for b in bands if b[0] < x1 and x0 < b[0] + b[2] and b[1] <= y <= b[1] + b[3]), key=lambda b: b[0])
+    if not hit:
+        return [None]
+    reach = x0
+    for b in hit:
+        if b[0] <= reach:
+            reach = max(reach, b[0] + b[2])
+    return [hit[0]] if reach >= x1 else [hit[0], None]
+
+
 def worst_on_columns(page: str, theme: str, key: str) -> tuple[float, int]:
     """The lowest contrast of the temperatures written on the columns of a strip of the clouds style, each on its ground at the top
     and at the foot of its figures: a card of the theme, the paint of its column at that height (its stops as drawn, read between
-    them), and the band of a night over it there; and how many figures."""
+    them), and the band of a night over it there, over the whole width of the figures ("-18°" is 26 px wide at 15 px: a figure
+    astride the edge of a band, or of two columns, is on both grounds, the review of 2026-12-20); and how many figures."""
     part = strip(page, key)
     columns = [(float(x), float(w), float(h), "#" + c, [int(a, 16) / 255 for a in stops]) for x, w, h, c, *stops in COLUMN.findall(part)]
     bands = [(float(x), float(y), float(w), float(h), c, float(a)) for x, y, w, h, c, a in BAND.findall(part)]
     worst, n = 99.0, 0
     for left, top, size, colour in FIGURE.findall(part):
         x, middle = float(left) + 22, float(top) + 0.6 * int(size)
-        cx, cw, ch, paint, (a0, a1, a2) = next(col for col in columns if col[0] - 2 <= x <= col[0] + col[1] + 2)
-        for y in (middle - 0.4 * int(size), middle + 0.4 * int(size)):  # the top and the foot of its figures
-            f = min(max(y / ch, 0), 1)
-            a = a0 + (a1 - a0) * f / 0.38 if f <= 0.38 else a1 + (a2 - a1) * (f - 0.38) / 0.62
-            for card in CARDS[theme]:
-                ground = over(card, paint, a)
-                for bx, by, bw, bh, bc, ba in bands:
-                    if bx <= x < bx + bw and by <= y <= by + bh:  # two nights meet at midnight: one of them
-                        ground = tuple(g + (b - g) * ba for g, b in zip(ground, rgb(bc), strict=True))
-                worst = min(worst, contrast(rgb(colour), ground))
+        under = [col for col in columns if col[0] < x + 13 and x - 13 < col[0] + col[1]]
+        for _, _, ch, paint, (a0, a1, a2) in under:
+            for y in (middle - 0.4 * int(size), middle + 0.4 * int(size)):  # the top and the foot of its figures
+                f = min(max(y / ch, 0), 1)
+                a = a0 + (a1 - a0) * f / 0.38 if f <= 0.38 else a1 + (a2 - a1) * (f - 0.38) / 0.62
+                for card in CARDS[theme]:
+                    for band in nights_under(bands, x - 13, x + 13, y):
+                        ground = over(card, paint, a)
+                        if band:
+                            ground = tuple(g + (b - g) * band[5] for g, b in zip(ground, rgb(band[4]), strict=True))
+                        worst = min(worst, contrast(rgb(colour), ground))
         n += 1
     return worst, n
 
