@@ -246,7 +246,7 @@ class HourlyMapCollector(BaseCollector[Held[Any]]):
         read (ADR 0069), the circuit breaker left as it is (the map is served)."""
         self.failures_total += 1
         self.last_failure_utc = int(clock.wall())
-        self.last_failure_error = self.redact(error_msg)[:240]
+        self.last_failure_error = self.public_error(error_msg)
 
     # ------------------------------------------------------------------ what a visitor asks
 

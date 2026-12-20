@@ -83,6 +83,7 @@ from app.collectors.grid import coord_str, snap_to_grid
 from app.collectors.meteofrance_weather import MODELS as METEOFRANCE_MODELS
 from app.collectors.meteofrance_weather import in_france_box
 from app.etag import etag_of
+from app.public_errors import public_error
 
 log = logging.getLogger(__name__)
 
@@ -526,11 +527,11 @@ class TownsWeatherService:
         try:
             fetched = await collector.fetch_ex(cache_key="all", force_refresh=True, allow_stale_on_error=False)
         except Exception as exc:
-            self.last_error = f"{type(exc).__name__}: {collector.redact(str(exc))}"
+            self.last_error = public_error(f"{type(exc).__name__}: {collector.redact(str(exc))}")
             return False
         self.last_refresh_s = round(clock.monotonic() - started, 2)
         self.last_refresh_utc = int(clock.wall())
-        self.last_error = "; ".join(fetched.value.problems) or None  # the batches that failed (their towns kept their reading)
+        self.last_error = public_error("; ".join(fetched.value.problems)) or None  # the batches that failed (their towns kept their reading)
         for town in self.towns:
             source = self.source_of[town.id]
             if source is None:
@@ -577,7 +578,7 @@ class TownsWeatherService:
         try:
             await self.refresh()
         except Exception as exc:  # never let a background read fail loudly: the answer held is served
-            self.last_error = f"{type(exc).__name__}: {exc}"
+            self.last_error = public_error(f"{type(exc).__name__}: {exc}")
 
     # ------------------------------------------------------------------ answering
 

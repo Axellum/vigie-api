@@ -45,6 +45,7 @@ from typing import Any, Optional
 from app import clock, metrics
 from app.collectors.meteofrance_wind_field import nearest_hour
 from app.models.schemas import SEVERITY_RANK, HazardAlert
+from app.public_errors import public_error
 from app.services import activities_overview as activities_overview_service
 from app.services import points_warm
 from app.services import surf as surf_service
@@ -246,7 +247,7 @@ class BackgroundAlertScheduler:
                 ),
             }
         except Exception as exc:
-            self.last_error = f"{type(exc).__name__}: {exc}"
+            self.last_error = public_error(f"{type(exc).__name__}: {exc}")
             return {
                 "status": "error",
                 "cycles_count": self.cycles_count,
@@ -377,7 +378,7 @@ class BackgroundAlertScheduler:
             ok = getattr(towns, "last_error", None) is None
         except Exception as exc:  # the loop goes on: the answer held is served
             read = False
-            towns.last_error = f"{type(exc).__name__}: {exc}"
+            towns.last_error = public_error(f"{type(exc).__name__}: {exc}")
         finally:
             metrics.record_scheduler_job("towns", time.perf_counter() - start, ok=ok)
         self.last_towns_run_utc = int(clock.wall())

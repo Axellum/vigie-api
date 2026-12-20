@@ -35,6 +35,7 @@ from app.models.places import NearPlace
 from app.models.pollens import PollenStatus
 from app.models.shortterm import ShortTerm
 from app.models.storms import Storms
+from app.public_errors import PublicErrorText
 
 
 def cap_sender() -> str:
@@ -140,7 +141,7 @@ class SecondSourceUse(BaseModel):
         ..., ge=0, description="Requests to the portal that failed (or could not be sent: its call budget used up) and sent the map to it"
     )
     last_used_utc: Optional[int] = Field(default=None, description="UTC timestamp of the last frame made from it; null when none was")
-    last_portal_error: Optional[str] = Field(default=None, description="The last failure of the portal that sent the map to it")
+    last_portal_error: PublicErrorText = Field(default=None, description="The last failure of the portal that sent the map to it")
 
 
 class ProviderHealth(BaseModel):
@@ -164,7 +165,7 @@ class ProviderHealth(BaseModel):
         default=None,
         description="Seconds since `data_updated_utc`; null when the provider's answers carry no time (unknown, not fresh)",
     )
-    last_error: Optional[str] = Field(default=None, description="Last error message, if any")
+    last_error: PublicErrorText = Field(default=None, description="Last error message, if any (no request, position or private host)")
     calls_24h: int = Field(
         default=0,
         ge=0,

@@ -6,6 +6,8 @@ from typing import Optional
 
 from pydantic import BaseModel, Field
 
+from app.public_errors import PublicErrorText
+
 SELF_HOSTED_NOTE = "null when the source asked no self-hosted Open-Meteo instance"
 
 
@@ -27,7 +29,9 @@ class ProviderHour(BaseModel):
     public_fallbacks: Optional[int] = Field(
         default=None, ge=0, description=f"Requests sent to the public Open-Meteo API instead; {SELF_HOSTED_NOTE}"
     )
-    last_error: Optional[str] = Field(default=None, description="The last failure of the hour (secrets removed); null when none")
+    last_error: PublicErrorText = Field(
+        default=None, description="The last failure of the hour (secrets, request, position and private host removed); null when none"
+    )
     last_error_utc: Optional[int] = Field(default=None, description="When that failure happened (UTC epoch seconds)")
 
 
@@ -63,7 +67,7 @@ class ProviderMonthTotals(BaseModel):
     self_hosted_calls: Optional[int] = Field(default=None, ge=0, description=SELF_HOSTED_NOTE)
     kept_answers: Optional[int] = Field(default=None, ge=0, description=SELF_HOSTED_NOTE)
     public_fallbacks: Optional[int] = Field(default=None, ge=0, description=SELF_HOSTED_NOTE)
-    last_error: Optional[str] = Field(default=None, description="Its last failure in the month (secrets removed)")
+    last_error: PublicErrorText = Field(default=None, description="Its last failure in the month (secrets, request, position and private host removed)")
     last_error_utc: Optional[int] = None
 
 

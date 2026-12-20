@@ -93,7 +93,8 @@ async def test_an_exception_that_holds_the_url_is_recorded_and_raised_without_th
         assert KEY not in str(exc) and KEY not in repr(exc)
         request = getattr(exc, "request", None) or getattr(exc, "_request", None)
         assert request is None, "an exception that still holds the request holds the URL"
-    assert collector.last_error is not None and "REDACTED" in collector.last_error
+    # Recorded with the public host of FIRMS, without the path or the query that held the key (``app/public_errors.py``).
+    assert "https://firms.modaps.eosdis.nasa.gov" in (collector.last_error or "")
     assert_clean(collector.last_error, raised.value, collector.get_health().model_dump())
 
 
@@ -145,8 +146,8 @@ async def test_the_failure_of_one_source_in_a_set_is_clean(sim_clock: SimClock) 
 
 def test_the_base_class_redacts_whatever_it_records() -> None:
     collector = FIRMSCollector(KEY)
-    collector._record_failure(f"boom at https://example.invalid/{KEY}/x")
-    assert collector.last_error == "boom at https://example.invalid/REDACTED/x"
+    collector._record_failure(f"boom with {KEY} at https://example.org/{KEY}/x")
+    assert collector.last_error == "boom with REDACTED at https://example.org"  # and a URL is published without its path
     assert collector.redact(f"{KEY}{KEY}") == "REDACTEDREDACTED" and collector.redact("nothing") == "nothing"
 
 

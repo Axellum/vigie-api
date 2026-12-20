@@ -42,6 +42,7 @@ from app.collectors.budget import (
 )
 from app.collectors.kept import TOUCH_EVERY_S, KeptAnswers, KeptCodec, KeptCopy, names_a_position
 from app.models.schemas import SELF_HOSTED_FALLBACK_REASONS, CircuitState, ProviderHealth, SelfHostedUse
+from app.public_errors import public_error
 
 T = TypeVar("T")
 log = logging.getLogger(__name__)
@@ -128,7 +129,12 @@ def response_lifetime_s(response: httpx.Response) -> Optional[float]:
 
 
 class CollectorUnavailableError(RuntimeError):
-    """Raised when a collector fails and no cached fallback value is available."""
+    """Raised when a collector fails and no cached fallback value is available.
+
+    Its message is the ``detail`` of a public 503: it is cleaned of any request, position or private host (``public_error``)."""
+
+    def __init__(self, *args: Any) -> None:
+        super().__init__(*(public_error(arg) if isinstance(arg, str) else arg for arg in args))
 
 
 @dataclass(frozen=True)
@@ -365,6 +371,11 @@ class BaseCollector(ABC, Generic[T]):
             if secret:
                 text = text.replace(secret, "REDACTED")
         return text
+
+    def public_error(self, text: str) -> str:
+        """``text`` as ``last_error`` publishes it (``GET /v1/health``, ``GET /v1/providers``, the hours of a source): its secrets
+        replaced (``redact``), then no request, position or private host (``app.public_errors``); at most 240 characters."""
+        return (public_error(self.redact(text)) or "")[:240]
 
     def _get_cached_if_fresh(self, cache_key: str) -> Optional[T]:
         """Return the cached entry if its TTL has not expired."""
@@ -607,7 +618,7 @@ class BaseCollector(ABC, Generic[T]):
         closed_before = self.circuit_state == CircuitState.CLOSED
         self.failures_total += 1
         self.last_failure_utc = int(clock.wall())
-        self.last_failure_error = self.redact(error_msg)[:240]
+        self.last_failure_error = self.public_error(error_msg)
         self._record_failure(error_msg, cache_key)
         if closed_before and self.circuit_state == CircuitState.OPEN:
             self.outages_total += 1
@@ -615,7 +626,7 @@ class BaseCollector(ABC, Generic[T]):
     def _record_failure(self, error_msg: str, cache_key: str = "global") -> None:
         """Count a failure and open the circuit once the threshold is reached (``cache_key``: for a collector with a circuit per key)."""
         self.consecutive_failures += 1
-        self.last_error = self.redact(error_msg)[:240]
+        self.last_error = self.public_error(error_msg)
         if self.consecutive_failures >= self.failure_threshold:
             self.circuit_state = CircuitState.OPEN
             self.opened_at_monotonic = clock.monotonic()

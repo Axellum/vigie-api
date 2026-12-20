@@ -896,7 +896,7 @@ class FIRMSCollector(BaseCollector[FireSet]):
         super()._record_success(elapsed_ms, cache_key, data, ttl_seconds, validators)
         errors = self.errors()
         if errors:  # a source could not be read: the other one did, and the provider says so
-            self.last_error = self.redact("; ".join(errors))[:240]
+            self.last_error = self.public_error("; ".join(errors))
 
 
 def _epoch(http_date: str) -> Optional[int]:

@@ -494,7 +494,8 @@ def test_no_route_gives_the_key_when_firms_cannot_be_read(failing_instance: Test
         assert KEY not in response.text and KEY not in str(response.headers), path
     assert failing_instance.get("/v1/fires?bbox=-10,35,5,45").status_code == 503
     providers = {p["provider_id"]: p for p in failing_instance.get("/v1/providers").json()}
-    assert providers["nasa_firms"]["last_error"] is not None and "REDACTED" in providers["nasa_firms"]["last_error"]
+    # Recorded with the public host of FIRMS, without the path or the query that held the key (``app/public_errors.py``).
+    assert "https://firms.modaps.eosdis.nasa.gov" in (providers["nasa_firms"]["last_error"] or "")
     assert not any(KEY in body for body in bodies)
 
 
