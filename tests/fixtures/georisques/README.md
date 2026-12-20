@@ -16,4 +16,5 @@ Recorded on 2026-12-20 for the centre of Étretat (INSEE 76254), whose node of 0
   is removed.
 - `rga_etretat.json`, `radon_76254.json`, `zonage_sismique_76254.json`, `icpe_etretat_5km.json`: the clays at that node, the radon and the seismic
   zone of the commune, the installations within 5 km (10, none Seveso). Only the fields Vigie reads are kept, and the names of the installations
-  with no Seveso status at all are removed (some are people's names).
+  with no Seveso status at all are removed (some are people's names), and their positions are kept to 0.01° (the tests do not read
+  them).

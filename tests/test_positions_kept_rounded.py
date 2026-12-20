@@ -13,7 +13,7 @@ import pytest
 
 from app.collectors.georisques import GeorisquesCollector
 from app.kept_position import kept_degree
-from app.services.place_risks import query_place_risks
+from app.services.place_risks import NEIGHBOUR_NOTE, NOTE, query_place_risks
 from tests.conftest import World
 from tests.helpers import Provider
 
@@ -92,6 +92,7 @@ async def test_georisques_is_given_the_position_to_a_kilometre_by_default() -> N
     assert _positions_sent(provider) == {"4.3600,43.8400"}  # the report, the clays and the classified installations alike
     assert answer.report_url is not None and "lat=43.8400" in answer.report_url and "lon=4.3600" in answer.report_url
     assert (answer.lat, answer.lon) == NIMES  # the answer still names the position asked
+    assert answer.note == NOTE  # its own node had a report: no word of a neighbour
 
 
 @pytest.mark.asyncio
@@ -141,6 +142,22 @@ async def test_a_town_of_the_coast_whose_node_is_at_sea_is_answered_at_the_first
     assert answer.report_url is not None and "lat=49.7100" in answer.report_url and "lon=0.2100" in answer.report_url
     assert _positions_sent(provider) <= {"0.2000,49.7100", "0.2000,49.7200", "0.2100,49.7100"}
     assert (answer.lat, answer.lon) == ETRETAT
+    # The note says the report is that of a neighbouring point, which may be in another commune.
+    assert answer.note == NOTE + NEIGHBOUR_NOTE and "about 1 km away" in answer.note
+
+
+@pytest.mark.asyncio
+async def test_a_cell_of_the_coast_visited_again_asks_georisques_nothing() -> None:
+    # Its 404 of the sea are kept like its reports: a second visit of the same cell, from another point of it, asks nothing.
+    for reports, status in (({"0.2100,49.7100": "rapport_etretat.json"}, "available"), ({}, "outside_coverage")):
+        provider = _etretat(reports)
+        collector = GeorisquesCollector(http_client=provider.client())
+        first = await query_place_risks(collector, lat=ETRETAT[0], lon=ETRETAT[1])
+        asked = len(provider.requests)
+        again = await query_place_risks(collector, lat=49.7051, lon=0.2049)
+        assert (first.status, again.status) == (status, status)
+        assert asked > 0 and len(provider.requests) == asked
+        assert again.queried == first.queried and again.note == first.note
 
 
 @pytest.mark.asyncio

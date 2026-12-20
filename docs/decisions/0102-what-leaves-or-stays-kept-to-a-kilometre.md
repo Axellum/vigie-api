@@ -77,6 +77,12 @@ A connection of `/v1/stream` still follows a position to four decimals, about 11
   `precision=address` is asked. The status of the commune is unchanged, except near a boundary of communes.
 - The Home Assistant integration has to send `precision=address` where its user wants the status at the address. That is done in
   the integration, not here.
+- A town of the coast answered at a neighbouring node says so in its `note` (« a neighbouring point, about 1 km away »): that
+  point may lie in another commune, or another department.
+- Known limit: when Géorisques fails while a neighbour is asked (a 503 at the north node, say), the whole cell is answered
+  `unavailable`, even if a later neighbour would have answered. That answer is cached for 5 minutes (`Cache-Control:
+  max-age=300`), and three failures in a row open the breaker of the source for 10 minutes. Nothing is written wrong; the
+  cell is read again after that.
 - The logs of the sources do not write the position of a client. Géorisques writes nothing there; its failure reaches
   `last_error` through `public_error`, which masks a position. The traceback of an error a route does not catch could still carry
   the URL of a call with its position: that is left as it is.

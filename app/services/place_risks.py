@@ -41,6 +41,10 @@ NOTE = (
     "What the State knows of the place (Géorisques): the risks of the commune and, where a map gives it, of the position. These are not "
     "warnings; the warnings in force are in /v1/vigilances."
 )
+NEIGHBOUR_NOTE = (
+    " Géorisques has no report at the node of this position: this one is that of a neighbouring point, about 1 km away (`queried`), "
+    "which may lie in another commune."
+)
 
 NODE_DEG = 10.0**-KEPT_DECIMALS
 # The nodes around the node of a position, tried in this order when Géorisques has no report at it (a town of the coast whose node is
@@ -85,6 +89,7 @@ def build_response(
     stale: bool = False,
     precision: PlaceRisksPrecision = "km",
     queried: Optional[tuple[float, float]] = None,
+    neighbour: bool = False,
 ) -> PlaceRisksResponse:
     asked = QueriedPoint(lat=queried[0], lon=queried[1]) if queried is not None else None
     if place.outside:
@@ -114,7 +119,7 @@ def build_response(
         report_url=place.report_url,
         derived=["industrial_sites.seveso_high", "industrial_sites.seveso_low", "industrial_sites.nearest_seveso"] if sites else [],
         stale=stale,
-        note=NOTE,
+        note=NOTE + NEIGHBOUR_NOTE if neighbour else NOTE,
         attribution=credit_text(*CREDIT),
     )
 
@@ -151,8 +156,9 @@ async def query_place_risks(
             note="Géorisques covers metropolitan France and the overseas departments (Guadeloupe, Martinique, Guyane, La Réunion, Mayotte).",
             attribution=credit_text(*CREDIT),
         )
+    tried = tried_nodes(lat, lon, precision)
     try:
-        for node_lat, node_lon in tried_nodes(lat, lon, precision):
+        for node_lat, node_lon in tried:
             fetched = await collector.fetch_ex(f"{node_lat:.4f},{node_lon:.4f}", lat=node_lat, lon=node_lon)
             if not fetched.value.outside:
                 break
@@ -166,4 +172,6 @@ async def query_place_risks(
             attribution=credit_text(*CREDIT),
         )
     asked = (node_lat, node_lon) if not fetched.value.outside else asked_position(lat, lon, precision)
-    return build_response(fetched.value, lat, lon, stale=fetched.stale, precision=precision, queried=asked)
+    return build_response(
+        fetched.value, lat, lon, stale=fetched.stale, precision=precision, queried=asked, neighbour=asked != tried[0]
+    )
