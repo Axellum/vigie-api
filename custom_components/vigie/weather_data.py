@@ -201,16 +201,24 @@ RAIN_SLOTS: tuple[tuple[int, int], ...] = ((0, 5), (5, 5), (10, 5), (15, 5), (20
 MEASURED_RAIN_AT_LEAST_MM_H = 0.2
 
 
+# Rain measured on the place by the API (ADR 0082 of the API): this class in its pixel, or this one within 1 km.
+RADAR_WET_AT_MM_H = 0.1
+RADAR_WET_NEAR_MM_H = 0.5
+
+
 def measured_rate_now(nowcast: Any) -> float | None:
     """The rain of now the radar measured (`rain_nowcast.wet_now` from the `radar`, ADR 0082 of the API), as a rate (mm/h): the
     class of the place, else the strongest within 1 km, at least ``MEASURED_RAIN_AT_LEAST_MM_H``; 0 when it measured no rain;
-    `None` when the radar was not read (the forecast's step of now stands)."""
+    `None` when the radar was not read, or when it rains by the forecast's step of now with a shower measured close by but not on
+    the place (ADR 0100 of the API): the forecast's step of now stands."""
     if not isinstance(nowcast, dict) or nowcast.get("wet_now_source") != "radar" or not isinstance(nowcast.get("wet_now"), bool):
         return None
     if not nowcast["wet_now"]:
         return 0.0
     at = _number(nowcast.get("radar_mm_h")) or 0.0
     near = _number(nowcast.get("radar_near_mm_h")) or 0.0
+    if at < RADAR_WET_AT_MM_H and near < RADAR_WET_NEAR_MM_H:
+        return None
     return max(at if at > 0 else near, MEASURED_RAIN_AT_LEAST_MM_H)
 
 

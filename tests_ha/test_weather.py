@@ -292,6 +292,19 @@ def test_the_rain_the_radar_measures_now_is_the_first_slot() -> None:
     assert rain_slots(_with_radar(deepcopy(point), True, 0.1, 0.1))[0]["mm_h"] == 0.2  # type: ignore[index]
 
 
+def test_a_shower_close_by_leaves_the_forecasts_first_slot() -> None:
+    """It rains by the forecast's step of now with a shower measured within 5 km, not on the place (ADR 0100 of the API): the
+    radar measured no rain there, so the first slot stays the forecast's step."""
+    point = deepcopy(recorded(POINT))
+    point["rain_nowcast"]["rate_5m_mm_h"] = [3.0] + [0.0] * 11
+    point = _with_radar(point, True, 0.0, 0.0)
+    point["rain_nowcast"]["radar_far_mm_h"] = 2.0
+    assert measured_rate_now(point["rain_nowcast"]) is None
+    slots = rain_slots(point)
+    assert slots is not None and slots[0]["mm_h"] == 3.0
+    assert rain_slots(_with_radar(deepcopy(point), True, 0.0, 0.1))[0]["mm_h"] == 3.0  # type: ignore[index]  # under 0.5 within 1 km
+
+
 def test_no_rain_measured_now_makes_the_first_slot_dry() -> None:
     point = deepcopy(recorded(POINT))
     point["rain_nowcast"]["rate_5m_mm_h"] = [1.2] * 12

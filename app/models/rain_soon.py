@@ -93,8 +93,8 @@ class RainSoonPlace(BaseModel):
     radar_far_mm_h: Optional[float] = Field(
         default=None,
         description=(
-            "The strongest rain the radar measured within `radar_far_m` of the place, as `radar_mm_h`; null when no image was read "
-            "or a tile of that disc could not be"
+            "The strongest rain the radar measured within `radar_far_m` of the place, as `radar_mm_h`, in metropolitan France and "
+            "Corsica; null elsewhere, when no image was read or when a tile of that disc was not read in time"
         ),
     )
 
@@ -114,7 +114,7 @@ class RainSoonResponse(BaseModel):
     radar_near_m: int = Field(description="The distance around a place within which `radar_wet_near_mm_h` is read (metres)")
     radar_wet_far_mm_h: float = Field(
         description="... or, when the step holding `generated_utc` is at least `forecast_wet_now_mm_h`, from this class within "
-        "`radar_far_m` of it (mm/h)"
+        "`radar_far_m` of it (mm/h; metropolitan France and Corsica, where the steps are PIAF's)"
     )
     radar_far_m: int = Field(description="The distance around a place within which `radar_wet_far_mm_h` is read (metres)")
     forecast_wet_now_mm_h: float = Field(

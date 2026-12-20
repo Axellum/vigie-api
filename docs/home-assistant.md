@@ -270,10 +270,11 @@ at the median and up to 19). It changes the rain sensors and the condition of th
   place) and `slots`, the nine slots of the former Météo-France "rain in the hour" (5 minutes for the first half hour, then 10;
   each `start`, `minutes`, `mm_h`, the 10-minute slots keep the stronger of their two rates); elsewhere both are null.
   **Whether it rains now** (`wet_now`) is measured by the latest image of Météo-France's radar where the API reads it
-  (`wet_now_source` `radar`, with `radar_utc`, `radar_mm_h` and `radar_near_mm_h`, ADR 0082; it also rains when the forecast's
-  step of now is wet and the radar measures a shower within 5 km, ADR 0100), else the forecast's step of now
-  (`forecast`): PIAF is published a quarter of an hour after its time, so its step of now is a forecast made before. The first
-  slot (the 5 minutes of now) is then the radar's, and so is the start of the Météo-France-style "next rain" sensor while it
+  (`wet_now_source` `radar`, with `radar_utc`, `radar_mm_h`, `radar_near_mm_h` and `radar_far_mm_h`, ADR 0082; in
+  metropolitan France it also rains when the forecast's step of now is wet and the radar measures a shower within 5 km,
+  ADR 0100), else the forecast's step of now (`forecast`): PIAF is published a quarter of an hour after its time, so its step
+  of now is a forecast made before. The first slot (the 5 minutes of now) is then the radar's when it measured rain on the place
+  (otherwise the forecast's step), and so is the start of the Météo-France-style "next rain" sensor while it
   rains; the card says "it is raining" from the radar too. These, the 5-minute rates and `start_utc` are those of the latest
   read of `/v1/rain/soon` (every 5 minutes, see above), the quarter hours those of `/v1/point`. The condition of the weather
   entity follows the radar as the API sets it (rain now turns a sky without precipitation into rain, at the rate measured on the

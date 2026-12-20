@@ -97,7 +97,7 @@ async def test_while_the_radar_measures_rain_the_next_rain_is_now(
     point = deepcopy(recorded(POINT))
     start = point["server_utc"] // 300 * 300
     point["rain_nowcast"].update(
-        start_utc=start, wet_now=True, wet_now_source="radar", radar_utc=start, radar_mm_h=0.5, radar_near_mm_h=1.0
+        start_utc=start, wet_now=True, wet_now_source="radar", radar_utc=start, radar_mm_h=0.5, radar_near_mm_h=1.0, radar_far_mm_h=2.0
     )
     mock_instance(point=point)
     await setup_entry(hass, mock_entry)
@@ -107,7 +107,7 @@ async def test_while_the_radar_measures_rain_the_next_rain_is_now(
     assert state.state == datetime.fromtimestamp(start, tz=UTC).isoformat()
     rain = hass.states.get(RAIN_NEXT_HOUR)
     assert rain.attributes["wet_now"] is True and rain.attributes["wet_now_source"] == "radar"
-    assert (rain.attributes["radar_mm_h"], rain.attributes["radar_near_mm_h"]) == (0.5, 1.0)
+    assert (rain.attributes["radar_mm_h"], rain.attributes["radar_near_mm_h"], rain.attributes["radar_far_mm_h"]) == (0.5, 1.0, 2.0)
 
 
 async def test_the_weather_alert_of_haute_corse_in_the_words_of_meteo_france(

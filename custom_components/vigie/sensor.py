@@ -154,7 +154,8 @@ class VigieRainNextHourSensor(VigieWeatherDataEntity, SensorEntity):
         (`slots`: 5 minutes for the first half hour, then 10); in Martinique and Guadeloupe the six 5-minute rates of the half
         hour, without slots; `None` elsewhere. Whether it rains now (`wet_now`) and where it comes from (`wet_now_source`:
         `radar`, measured on the latest radar image, or `forecast`), with what the radar measured (`radar_utc`, the end of its
-        image; `radar_mm_h` on the place and `radar_near_mm_h` within 1 km, the lowest rate of their class), ADR 0082 of the API."""
+        image; `radar_mm_h` on the place, `radar_near_mm_h` within 1 km and `radar_far_mm_h` within 5 km, the lowest rate of their
+        class), ADR 0082 and 0100 of the API."""
         nowcast = self._nowcast
         point = self.coordinator.data.point if self.coordinator.data is not None else None
         return {
@@ -171,6 +172,7 @@ class VigieRainNextHourSensor(VigieWeatherDataEntity, SensorEntity):
             "radar_utc": nowcast.get("radar_utc"),
             "radar_mm_h": nowcast.get("radar_mm_h"),
             "radar_near_mm_h": nowcast.get("radar_near_mm_h"),
+            "radar_far_mm_h": nowcast.get("radar_far_mm_h"),
         }
 
     @property

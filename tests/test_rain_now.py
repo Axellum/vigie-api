@@ -15,6 +15,7 @@ forecast's step of now was wet, and with tiles drawn here (``drawn_tile``), neve
 
 from __future__ import annotations
 
+import asyncio
 import json
 import math
 import struct
@@ -28,7 +29,9 @@ import pytest
 from app.attribution import credit_text
 from app.collectors.meteo_gateway import MeteoGatewayRainCollector
 from app.collectors.meteofrance_radar import LegendClass, MeteoFranceRadarCollector, parse_frames
+from app.collectors.weather import OpenMeteoCollector
 from app.models.schemas import CurrentWeather
+from app.services import rain_now as rain_now_module
 from app.services.aggregator import _with_measured_rain, rain_nowcast_of
 from app.services.rain_now import (
     AT_POINT_MM_H,
@@ -47,7 +50,7 @@ from app.services.rain_now import (
 )
 from app.services.rain_soon import build_rain_soon, read_steps
 from tests.conftest import World
-from tests.helpers import Provider, SimClock, make_service
+from tests.helpers import Provider, SimClock, forecast_provider, make_service
 from tests.test_meteo_gateway import gateway_answer as piaf_answer
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "radar_rain_now"
@@ -365,7 +368,7 @@ PIAF_WET = 0.24  # a wet step of now: the lightest rate PIAF gave under the show
         ("09:20", 0.0, 0.1, 4.0, True, False, True),  # the shower of 09:25, 5 minutes earlier
         ("09:50", 0.0, 0.0, 1.0, False, False, False),  # a shower 5 km away the forecast does not put here: not yet
         ("09:55", 2.0, 2.0, 4.0, False, True, True),
-        ("10:55", 0.0, 0.0, 4.0, True, False, True),  # the shower of 11:00 seen by Axel: shown at 10:58, not 11:03
+        ("10:55", 0.0, 0.0, 4.0, True, False, True),  # the shower of 11:00: shown at 10:58, not 11:03
         ("11:00", 8.0, 8.0, 8.0, False, True, True),
     ],
 )
@@ -429,11 +432,19 @@ def drawn_tile(cells: dict[tuple[int, int], float]) -> bytes:
     """A tile of the gateway drawn here: transparent but for ``cells`` (pixel of the tile: the lowest rate of a class of ``LEGEND``)."""
     index = {c.min_mm_h: i + 1 for i, c in enumerate(LEGEND)}
     palette = bytes(3) + b"".join(bytes.fromhex(c.color.lstrip("#")) for c in LEGEND)
-    alpha = bytes([0]) + bytes([255] * len(LEGEND))
+    return _png(palette, bytes([0]) + bytes([255] * len(LEGEND)), {xy: index[rate] for xy, rate in cells.items()})
+
+
+def off_legend_tile() -> bytes:
+    """A tile that is not a drawing of the gateway: one opaque pixel of a colour of no class of ``LEGEND``."""
+    return _png(bytes(3) + bytes.fromhex("123456"), bytes([0, 255]), {(10, 10): 1})
+
+
+def _png(palette: bytes, alpha: bytes, cells: dict[tuple[int, int], int]) -> bytes:
     raw = bytearray()
     for y in range(256):
         raw.append(0)
-        raw += bytes(index[cells[(x, y)]] if (x, y) in cells else 0 for x in range(256))
+        raw += bytes(cells.get((x, y), 0) for x in range(256))
 
     def chunk(kind: bytes, body: bytes) -> bytes:
         return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body) & 0xFFFFFFFF)
@@ -449,19 +460,22 @@ def drawn_tile(cells: dict[tuple[int, int], float]) -> bytes:
     )
 
 
-def drawn_gateway(image: int, tiles: dict[tuple[int, int], bytes], failing: frozenset[tuple[int, int]] = frozenset()) -> Provider:
-    """The gateway with the images of that day up to ``image`` and, for ``image``, the tiles drawn here (zoom 9); 503 for
-    ``failing``, 404 for any other."""
+def drawn_gateway(
+    image: int, tiles: dict[tuple[int, int], bytes], failing: frozenset[tuple[int, int]] = frozenset(), area: str = "france"
+) -> Provider:
+    """The gateway with the images of that day up to ``image`` and, for ``image``, the tiles drawn here (zoom 9) of ``area``; 503
+    for ``failing``, 404 for any other."""
+    routes = "/v1/radar" if area == "france" else f"/v1/radar/{area}"
 
     def answer(request: httpx.Request) -> httpx.Response:
         path = request.url.path
-        if path == "/v1/radar/frames":
+        if path == f"{routes}/frames":
             return httpx.Response(200, json={**FRAMES, "frames": [f for f in FRAMES["frames"] if f["epoch"] <= image]})
         for (tx, ty), png in tiles.items():
-            if path == f"/v1/radar/tiles/{image}/9/{tx}/{ty}.png":
+            if path == f"{routes}/tiles/{image}/9/{tx}/{ty}.png":
                 return httpx.Response(200, content=png, headers={"content-type": "image/png"})
         for tx, ty in failing:
-            if path == f"/v1/radar/tiles/{image}/9/{tx}/{ty}.png":
+            if path == f"{routes}/tiles/{image}/9/{tx}/{ty}.png":
                 return httpx.Response(503)
         return httpx.Response(404, json={"detail": "Not Found"})
 
@@ -498,15 +512,77 @@ async def test_the_rain_soon_says_it_rains_with_a_shower_3_km_away_and_the_forec
     assert beyond.places[0].wet_now is False and beyond.places[0].radar_far_mm_h == 0.0  # 6 km away: not close by
 
 
-@pytest.mark.parametrize("failing", [False, True])
-async def test_a_tile_only_the_wider_disc_needs_that_is_not_served_leaves_the_rest_read(sim_clock: SimClock, failing: bool) -> None:
+@pytest.mark.parametrize("beside_is", ["missing", "failing", "not a drawing of the gateway", "slow"])
+async def test_a_tile_only_the_wider_disc_needs_never_costs_the_reading_of_the_place(
+    sim_clock: SimClock, monkeypatch: pytest.MonkeyPatch, beside_is: str
+) -> None:
     image = 1797171300
     place = (43.70, -0.7224)  # 1.5 km from the east edge of its tile: the disc of 5 km reaches the next tile, not the one of 1 km
     tile, cells = shower_at(*place, east_m=0, rate=0.5)
     beside = (tile[0] + 1, tile[1])
-    provider = drawn_gateway(image, {tile: drawn_tile(cells)}, failing=frozenset({beside}) if failing else frozenset())
-    reading = await measured_rain_now(radar(provider), *place, at(sim_clock, image + 210))
+    tiles = {tile: drawn_tile(cells)}
+    if beside_is in ("not a drawing of the gateway", "slow"):
+        tiles[beside] = off_legend_tile() if beside_is != "slow" else drawn_tile({})
+    provider = drawn_gateway(image, tiles, failing=frozenset({beside}) if beside_is == "failing" else frozenset())
+    collector = radar(provider)
+    if beside_is == "slow":  # the gateway takes far longer than the whole reading may for the tile beside
+        real = collector.tile
+
+        async def slow(epoch: int, z: int, x: int, y: int, area: str = "france") -> bytes | None:
+            if (x, y) == beside:
+                await asyncio.sleep(30)
+            return await real(epoch, z, x, y, area)
+
+        monkeypatch.setattr(collector, "tile", slow)
+        monkeypatch.setattr(rain_now_module, "FAR_WAIT_S", 0.05, raising=False)
+    reading = await measured_rain_now(collector, *place, at(sim_clock, image + 210))
     assert reading == RainNow(image_utc=image, at_mm_h=0.5, near_mm_h=0.5, far_mm_h=None)
-    assert reading.wet  # measured on the place: the wider disc is not needed
-    asked = [r.url.path for r in provider.requests]
-    assert f"/v1/radar/tiles/{image}/9/{beside[0]}/{beside[1]}.png" in asked
+    assert reading.wet  # measured on the place (ADR 0082): the wider disc is not needed
+    if beside_is != "slow":
+        assert f"/v1/radar/tiles/{image}/9/{beside[0]}/{beside[1]}.png" in [r.url.path for r in provider.requests]
+
+
+async def test_in_the_antilles_the_disc_of_5_km_is_not_read(sim_clock: SimClock) -> None:
+    """In Martinique and Guadeloupe the steps are the radar extended by Vigie, not PIAF: "it rains now" stays the radar's alone."""
+    image = 1797171300
+    place = (14.70, -61.0)  # Martinique, within its tile by more than 5 km
+    tile, cells = shower_at(*place, east_m=3000, rate=2.0)
+    provider = drawn_gateway(image, {tile: drawn_tile(cells)}, area="antilles")
+    reading = await measured_rain_now(radar(provider), *place, at(sim_clock, image + 210))
+    assert reading == RainNow(image_utc=image, at_mm_h=0.0, near_mm_h=0.0, far_mm_h=None)
+    assert not reading.wet_with(3.0)
+    tiles_asked = [r.url.path for r in provider.requests if "/tiles/" in r.url.path]
+    assert tiles_asked == [f"/v1/radar/antilles/tiles/{image}/9/{tile[0]}/{tile[1]}.png"]  # the tiles of 1 km only
+
+
+async def test_rain_measured_on_the_place_that_the_forecast_has_lightly_keeps_its_end_unknown(sim_clock: SimClock) -> None:
+    """The rule of ADR 0082 stands when the radar measures rain on the place: rain the forecast has neither now nor at the next step
+    above 0.7 mm/h has no known end, even when the forecast's step of now is at least 0.1 mm/h."""
+    image = 1797171300
+    tile, cells = shower_at(*PLACE, east_m=0, rate=0.5)
+    now = at(sim_clock, image + 210)
+    answer = await build_rain_soon(
+        [PLACE], now, _piaf([0.36] + [0.0] * 11, image), None, radar(drawn_gateway(image, {tile: drawn_tile(cells)}))
+    )
+    place = answer.places[0]
+    assert place.wet_now is True and place.radar_mm_h == 0.5
+    assert place.rain_starts_utc == image and place.rain_ends_utc is None
+
+
+async def test_the_point_says_rain_now_with_a_shower_close_by_and_keeps_the_models_rain(sim_clock: SimClock, tmp_path: Path) -> None:
+    image = 1797171300
+    paris = (48.8566, 2.3522)
+    at(sim_clock, image + 210)
+    tile, cells = shower_at(*paris, east_m=3000, rate=2.0)
+    service = make_service(
+        tmp_path / "close-by.db",
+        open_meteo=OpenMeteoCollector(http_client=forecast_provider().client()),
+        meteo_gateway=_piaf([0.36] + [0.0] * 11, image),
+        meteofrance_radar=radar(drawn_gateway(image, {tile: drawn_tile(cells)})),
+    )
+    point = await service.build_point_response(*paris)
+    rain = point.rain_nowcast
+    assert rain.wet_now is True and rain.wet_now_source == "radar"
+    assert (rain.radar_mm_h, rain.radar_near_mm_h, rain.radar_far_mm_h) == (0.0, 0.0, 2.0)
+    assert point.current is not None
+    assert point.current.weather_code == 61 and point.current.model_weather_code is None  # the model's rain, not overcast

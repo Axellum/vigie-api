@@ -19,9 +19,10 @@ hundreds of metres up drift with the wind before they reach the ground, and a pl
 the latest image cannot be read, the image before it is read, if it is recent enough. Nothing is read: ``None`` (unknown), never dry.
 
 **The forecast's step of now, with a shower close by** (ADR 0100, amending ADR 0082). An image ends 2 to 3 minutes before it can be
-read, and a shower of 5 to 10 minutes was often shown once it was over (2026-12-20). So it also rains at the place when the forecast's
-5-minute step holding now is at least ``FORECAST_NOW_MM_H`` and the latest image measured at least ``FAR_MM_H`` within
-``FAR_RADIUS_M``: a shower the radar sees around the place, that the forecast puts on it now (``RainNow.wet_with``). Rain measured on
+read, and a shower of 5 to 10 minutes was often shown once it was over (2026-12-20). So in metropolitan France and Corsica, where the
+forecast is PIAF, it also rains at the place when the forecast's 5-minute step holding now is at least ``FORECAST_NOW_MM_H`` and the
+latest image measured at least ``FAR_MM_H`` within ``FAR_RADIUS_M``: a shower the radar sees around the place, that the forecast puts
+on it now (``RainNow.wet_with``). In the Antilles the steps are the radar itself, extended by Vigie: the disc is not read there. Rain measured on
 the place still says rain whatever the forecast says, and a forecast of rain with no shower within ``FAR_RADIUS_M`` is still not rain
 now.
 """
@@ -50,6 +51,10 @@ FAR_MM_H = 0.5
 FAR_RADIUS_M = 5000.0
 FORECAST_NOW_MM_H = 0.1
 TIMEOUT_S = 4.0
+# The tiles only the disc of ``FAR_RADIUS_M`` needs are asked with the others, and waited for at most this long once the tiles of the
+# place are in, so a slow one never costs the reading of the place.
+FAR_WAIT_S = 1.0
+_MARGIN_S = 0.25  # what is kept of ``TIMEOUT_S`` for the reading of the pixels
 STEP_S = 300  # the steps of the rain of the next minutes
 IMAGES_TRIED = 2
 _METRES_PER_PIXEL_AT_ZOOM_0 = 156543.03392
@@ -59,8 +64,8 @@ _PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 @dataclass(frozen=True)
 class RainNow:
     """What the radar measured at a place in one image: the lowest rate of the class of the pixel of the place, and the strongest
-    class within ``NEAR_RADIUS_M`` and within ``FAR_RADIUS_M`` (mm/h, 0 when nothing was measured; ``far_mm_h`` ``None`` when a tile
-    of the wider disc could not be read)."""
+    class within ``NEAR_RADIUS_M`` and within ``FAR_RADIUS_M`` (mm/h, 0 when nothing was measured; ``far_mm_h`` ``None`` when the
+    wider disc was not read: outside metropolitan France and Corsica, or a tile of it not read in time)."""
 
     image_utc: int  # the end of the 5 minutes of rain of the image (UTC epoch seconds)
     at_mm_h: float
@@ -210,27 +215,52 @@ def _tiles_around(x: float, y: float, radius: float) -> set[tuple[int, int]]:
 
 
 async def _read_image(
-    collector: MeteoFranceRadarCollector, area: str, epoch: int, legend: Sequence[LegendClass], lat: float, lon: float, zoom: int
+    collector: MeteoFranceRadarCollector,
+    area: str,
+    epoch: int,
+    legend: Sequence[LegendClass],
+    lat: float,
+    lon: float,
+    zoom: int,
+    deadline: Optional[float] = None,
 ) -> Optional[RainNow]:
-    """The radar at a place in one image, or ``None`` when a tile within ``NEAR_RADIUS_M`` is not served. A tile only the wider disc
-    needs that fails leaves ``far_mm_h`` unknown, never the rest."""
+    """The radar at a place in one image, or ``None`` when a tile within ``NEAR_RADIUS_M`` is not served. The tiles only the disc of
+    ``FAR_RADIUS_M`` needs (read in metropolitan France and Corsica only) are asked at the same time and waited for at most
+    ``FAR_WAIT_S`` once the others are in, and before ``deadline`` (the loop's clock); one that is not served in time, fails or is not
+    a drawing of the gateway leaves ``far_mm_h`` unknown, never the rest."""
     x, y = _pixel(lat, lon, zoom)
     metres = _METRES_PER_PIXEL_AT_ZOOM_0 * math.cos(math.radians(lat)) / 2**zoom
     near_radius, far_radius = NEAR_RADIUS_M / metres, FAR_RADIUS_M / metres
-    needed = _tiles_around(x, y, near_radius)
-    keys = sorted(needed | _tiles_around(x, y, far_radius))
-    pngs = await asyncio.gather(*(collector.tile(epoch, zoom, tx, ty, area) for tx, ty in keys), return_exceptions=True)
+    needed = sorted(_tiles_around(x, y, near_radius))
+    wide = area == FRANCE
+    beside = sorted(_tiles_around(x, y, far_radius) - set(needed)) if wide else []
+    others = {key: asyncio.ensure_future(collector.tile(epoch, zoom, key[0], key[1], area)) for key in beside}
     tiles: dict[tuple[int, int], tuple[int, list[bytes], list[float]]] = {}
-    for key, png in zip(keys, pngs, strict=True):
-        if isinstance(png, BaseException):
-            if key in needed:
-                raise png
-            continue
-        if png is None:
-            if key in needed:
+    try:
+        pngs = await asyncio.gather(*(collector.tile(epoch, zoom, tx, ty, area) for tx, ty in needed))
+        for key, png in zip(needed, pngs, strict=True):
+            if png is None:
                 return None
-            continue
-        tiles[key] = tile_rates(png, legend)
+            tiles[key] = tile_rates(png, legend)
+        if others:
+            loop = asyncio.get_running_loop()
+            wait = FAR_WAIT_S if deadline is None else max(0.0, min(FAR_WAIT_S, deadline - loop.time()))
+            await asyncio.wait(others.values(), timeout=wait)
+        for key, task in others.items():
+            if not task.done() or task.cancelled() or task.exception() is not None:
+                continue
+            png = task.result()
+            if png is not None:
+                try:
+                    tiles[key] = tile_rates(png, legend)
+                except ValueError:
+                    pass
+    finally:
+        for task in others.values():
+            if not task.done():
+                task.cancel()  # the download itself goes on for the cache (``MeteoFranceRadarCollector._tile`` shields it)
+            elif not task.cancelled():
+                task.exception()  # read, so that a failure is not reported as never retrieved
 
     def rate(px: int, py: int) -> Optional[float]:
         tile = tiles.get((px // TILE, py // TILE))
@@ -254,11 +284,13 @@ async def _read_image(
 
     at = rate(int(x), int(y)) or 0.0
     near = max(strongest(near_radius) or 0.0, at)
-    far = strongest(far_radius)
+    far = strongest(far_radius) if wide else None
     return RainNow(image_utc=epoch, at_mm_h=at, near_mm_h=near, far_mm_h=None if far is None else max(far, near))
 
 
-async def _measure(collector: MeteoFranceRadarCollector, lat: float, lon: float, now_s: float) -> Optional[RainNow]:
+async def _measure(
+    collector: MeteoFranceRadarCollector, lat: float, lon: float, now_s: float, deadline: Optional[float] = None
+) -> Optional[RainNow]:
     area = measured_area_of(lat, lon)
     if area is None:
         return None
@@ -269,7 +301,7 @@ async def _measure(collector: MeteoFranceRadarCollector, lat: float, lon: float,
     for epoch in list(reversed(frames.epochs))[:IMAGES_TRIED]:
         if epoch < now_s - MAX_AGE_S:
             break
-        reading = await _read_image(collector, area, epoch, frames.legend, lat, lon, zoom)
+        reading = await _read_image(collector, area, epoch, frames.legend, lat, lon, zoom, deadline)
         if reading is not None:
             return reading
     return None
@@ -282,8 +314,9 @@ async def measured_rain_now(
     the radar is not read, no image of the last ``MAX_AGE_S``, a tile that fails or is slow)."""
     if collector is None:
         return None
+    deadline = asyncio.get_running_loop().time() + TIMEOUT_S - _MARGIN_S
     try:
-        return await asyncio.wait_for(_measure(collector, lat, lon, now_s), timeout=TIMEOUT_S)
+        return await asyncio.wait_for(_measure(collector, lat, lon, now_s, deadline), timeout=TIMEOUT_S)
     except Exception:
         return None
 

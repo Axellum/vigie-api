@@ -528,8 +528,8 @@ class RainNowcast(BaseModel):
         default=None,
         description="Whether it rains now (ADR 0082 and 0100). From the radar of Météo-France when its latest image (at most 15 "
         "minutes old) was read at the place (`wet_now_source` `radar`): at least 0.1 mm/h in the pixel of the place or at least "
-        "0.5 mm/h within 1 km, or the 5-minute step of the forecast holding `server_utc` at least 0.1 mm/h with at least 0.5 mm/h "
-        "measured within 5 km (`radar_far_mm_h`). Otherwise the 5-minute step of the forecast holding `server_utc` above 0.7 mm/h, "
+        "0.5 mm/h within 1 km, or (in metropolitan France and Corsica) the 5-minute step of the forecast holding `server_utc` at "
+        "least 0.1 mm/h with at least 0.5 mm/h measured within 5 km (`radar_far_mm_h`). Otherwise the 5-minute step of the forecast holding `server_utc` above 0.7 mm/h, "
         "as `wet_now` of `GET /v1/rain/soon` (`forecast`). null when neither is known (no radar read, no 5-minute steps)",
     )
     wet_now_source: Optional[Literal["radar", "forecast"]] = Field(
@@ -555,8 +555,8 @@ class RainNowcast(BaseModel):
     radar_far_mm_h: Optional[float] = Field(
         default=None,
         ge=0.0,
-        description="The strongest rain the radar measured within 5 km of the place, as `radar_mm_h`; null when no image was "
-        "read or a tile of that disc could not be",
+        description="The strongest rain the radar measured within 5 km of the place, as `radar_mm_h`, in metropolitan France and "
+        "Corsica; null elsewhere, when no image was read or when a tile of that disc was not read in time",
     )
     max_mm_h: Optional[float] = Field(
         default=None,

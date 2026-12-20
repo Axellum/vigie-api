@@ -41,6 +41,10 @@ It rains now at a place, where the radar is read (ADR 0082), when:
 A forecast of rain with nothing of 0.5 mm/h within 5 km is still not rain now, and a shower within 5 km the forecast does not put on
 the place now is still not rain now (2026-12-13: PIAF said dry, the shower was not told before the radar measured it there).
 
+The second way holds in metropolitan France and Corsica only, where the steps are PIAF's, a forecast of its own. In Martinique and
+Guadeloupe the steps of the half hour are the radar extended by Vigie, not a forecast, and nothing was measured there: the radar
+alone decides (ADR 0082), and the disc of 5 km is not read.
+
 **Where it goes.**
 
 - `wet_now` of `GET /v1/rain/soon` and of `rain_nowcast` of `GET /v1/point` keep `wet_now_source` `radar`: the radar was read and
@@ -57,12 +61,16 @@ the place now is still not rain now (2026-12-13: PIAF said dry, the shower was n
 ## Consequences
 
 - **Cost.** The disc of 5 km (about 23 pixels at zoom 9) needs up to four tiles instead of one or two, from the same cache as the
-  radar map; they are asked together. A tile only the wider disc needs that fails leaves `radar_far_mm_h` null and the rule of
-  ADR 0082 alone, never the rest unknown.
+  radar map. The tiles of the place (1 km) and those only the wider disc needs are asked together; the latter are waited for at
+  most 1 second once the former are in, within the 4 seconds of the whole reading. One of them that is not served in time, fails
+  or is not a drawing of the gateway leaves `radar_far_mm_h` null and the rule of ADR 0082 alone, never the reading of the place.
 - **"Rain" a few minutes early or for nothing.** When the forecast's shower does not reach the place, "it rains" can be told for a
   step of 5 minutes. On the day above this did not add any "rain" far from all rain; it is bounded by the 5 km disc.
 - **Clients.** Those that read `wet_now` (the card and the integration of Home Assistant, the app, the alerts of vigie-web through
   `/v1/rain/soon`, field 16 of the frame) tell a shower a few minutes earlier. Those that count the steps themselves are unchanged.
+  When it rains this way the radar measured nothing on the place, so the step of now keeps the forecast's rate: the first slot of
+  the integration's "rain in the hour" is the forecast's step, and the card and the app take the stronger of the forecast's step
+  and the radar's rate.
 
 ## Alternatives not taken
 
