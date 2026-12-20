@@ -299,3 +299,13 @@ def test_main_writes_the_summary_and_fails_on_a_new_defect(
     assert tool.main(["--only", "paris", "--spacing", "0"]) == 1
     text = summary.read_text(encoding="utf-8")
     assert "| Paris |" in text and "flood_risk" in text
+
+
+def test_the_hours_of_a_series_kept_a_few_hours_are_not_a_defect(instance: Instance) -> None:
+    # The series of a cell is kept 6 hours and served from the current hour: 71 hours in France on 2026-12-20.
+    for hours, status in ((71, "ok"), (66, "ok"), (37, "EMPTY")):
+        point = good_point()
+        point["hourly"] = point["hourly"][:hours]
+        instance.points[(PARIS.lat, PARIS.lon)] = point
+        report = play(instance, [PARIS])
+        assert outcome(report, "hourly.hours", "paris").status == status, hours
