@@ -71,7 +71,7 @@ the `CRIT` lines of its own verdict.
 | 3 | reserved | constant `0` | |
 | 4 | `version` | payload version, currently `1.1` | never |
 | 5 | `device_type` | profile served | never |
-| 6 | `max_severity` | `GREEN`, `YELLOW`, `ORANGE` or `RED`: the highest severity among all active hazards | empty when no hazard source answered |
+| 6 | `max_severity` | `GREEN`, `YELLOW`, `ORANGE` or `RED`: the highest severity among all active hazards | empty when no hazard source answered and no hazard is listed from the last answer of a stale source |
 | 7 | `red_count` | integer, all active hazards (not only the `HAZ` lines sent) | empty with field 6 |
 | 8 | `orange_count` | integer | empty with field 6 |
 | 9 | `yellow_count` | integer | empty with field 6 |
@@ -80,7 +80,10 @@ the `CRIT` lines of its own verdict.
 | 12 | `simulation` | `1` while a simulated scenario is active, else `0` | never |
 
 `GREEN` with zero counts means "at least one hazard source answered and reported nothing".
-Empty fields 6 to 9 mean "no hazard source answered": it is **not** an all-clear. When only
+Empty fields 6 to 9 mean "no hazard source answered": it is **not** an all-clear. When no source
+answered fresh but hazards are listed from the last answers of stale sources (`STALE` lines), fields 6
+to 9 are the highest of them and their counts; with nothing listed they stay empty: no all-clear is
+drawn from old lists. When only
 some sources answered the frame cannot say so; see `GET /v1/health` and `GET /v1/snapshot`
 (`global_status.hazard_sources_ok`).
 

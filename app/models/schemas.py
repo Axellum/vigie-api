@@ -789,7 +789,9 @@ class GlobalStatus(BaseModel):
     """Global hazard summary and space weather."""
 
     max_severity: Optional[SeverityLevel] = Field(
-        default=None, description="Highest severity among active hazards; null when no hazard source answered"
+        default=None,
+        description="Highest severity among active hazards; null when no hazard source answered and no hazard is listed from the "
+        "last answer of a stale source (`hazard_sources_stale`)",
     )
     active_red_count: Optional[int] = Field(default=None, ge=0)
     active_orange_count: Optional[int] = Field(default=None, ge=0)
