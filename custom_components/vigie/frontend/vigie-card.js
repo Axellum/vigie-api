@@ -8022,8 +8022,8 @@ class VigieCard extends HTMLElement {
   _grow() {
     const card = this.shadowRoot?.querySelector('ha-card'), page = card?.querySelector('.page');
     if (!card || !page) return;
-    card.classList.remove('grand');
-    card.classList.toggle('grand', !card.classList.contains('court') && page.scrollHeight > page.clientHeight + 1);
+    card.classList?.remove?.('grand');
+    card.classList?.toggle?.('grand', !card.classList?.contains?.('court') && page.scrollHeight > page.clientHeight + 1);
   }
 
   connectedCallback() {
