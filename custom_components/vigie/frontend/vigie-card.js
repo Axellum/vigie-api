@@ -2887,8 +2887,8 @@ function moonPaint(c, M, o, v) {
 const SKY_MARKS = [30, 60];
 // The figures of those graduations, in the case of now (the first, `w1` wide) only, each just over its line: 4 px inside the left
 // edge of the case (it starts 2 px in), else inside its right one where a figure written on the sky (`taken`: the light of the hour,
-// the temperature, the rain) or the bolt of a stormy hour is there, else none (its line says it). They were written at the start of
-// the lines, an hour and 40 px left of the case, and never seen (on the owner's card, 2026-12-20).
+// the temperature, the rain) or the figure before it is there, else none (its line says it). They were written at the start of the
+// lines, an hour and 40 px left of the case, and never seen (on the owner's card, 2026-12-20).
 function skyMarks(M, base, band, w1, u, taken) {
   const fs = 7.5 * u, fw = 3 * 0.6 * fs; // two digits and the degree sign, at most
   let s = '';
@@ -3287,9 +3287,9 @@ function hoursSky(c, w, cut = 0, give = 0) {
     clear.push({ x: q.x - 20, y: base - 14, w: 40, h: 14 });
   }
   svg += bar.filter((q) => q.b - q.a > 1.5).map((q) => `<rect x="${r1(q.a + 0.5)}" y="${r1(base + 1)}" width="${r1(q.b - q.a - 1)}" height="3" rx="1" fill="${q.r > 0 ? skyRainColour(q.r) : '#FFFFFF'}" fill-opacity="${q.r > 0 ? 0.95 : 0.12}"/>`).join('');
-  // The figures of the graduations of 30\u00b0 and 60\u00b0 in the case of now, clear of the figures on its sky and of its bolt.
-  const bolt0 = stormLevel(c, list[0].ts, list[0].ts + 3600) ? [{ x: width(0) - 19, y: hh + 3, w: 14, h: 14 }] : [];
-  svg += skyMarks(M, base, band, w1, g.u, [...clear, ...bolt0]);
+  // The figures of the graduations of 30\u00b0 and 60\u00b0 in the case of now, clear of the figures on its sky (the bolt of a stormy
+  // hour is drawn in its clouds, 45 px over the highest of them).
+  svg += skyMarks(M, base, band, w1, g.u, [...clear]);
   if (falls[0].s || falls[1].s) svg += fallMask(`${id}fm`, wa, H, [smooth(pts)], clear);
   // Under the sky: the band of the wind (the first case: now's wind and the strongest gust of its quarter hours).
   const st = c.point?.short_term, qg = (Array.isArray(st?.steps) ? st.steps : []).filter((q) => num(q.time_utc) && q.time_utc > h0 && q.time_utc <= h0 + 3600 && num(q.wind_gust_kmh)).map((q) => q.wind_gust_kmh);
