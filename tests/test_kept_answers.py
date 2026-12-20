@@ -455,3 +455,23 @@ async def test_a_row_that_cannot_be_read_whole_is_left_aside(damage: str, sim_cl
     restarted.up = False
     with pytest.raises(CollectorUnavailableError):
         await restarted.fetch_ex()
+
+
+@pytest.mark.asyncio
+async def test_a_copy_gives_way_to_meteoalarm_served_stale_when_its_answer_is_more_recent(
+    germany_read: tuple[Path, Any], upstream: Upstream, sim_clock: SimClock
+) -> None:
+    """R12: MeteoAlarm answered after the restart, then failed once: its own answer, 6 minutes old, is more recent than the copy of
+    the DWD kept before the restart, 5 hours old. The newest answer is served, not the copy."""
+    db, _ = germany_read
+    sim_clock.advance(5 * HOUR)
+    service = started(upstream, db)
+    del upstream.feeds["germany"]  # MeteoAlarm answers
+    first = await service.for_country("DE")
+    assert statuses(first) == [("dwd", "unavailable"), ("meteoalarm", "ok")]
+
+    upstream.feeds["germany"] = 503  # and fails once its answer (3 minutes) has expired: it serves that answer stale
+    sim_clock.advance(360)
+    after = await service.for_country("DE")
+    assert [(c.source, c.status, c.fetched_age_s) for c in after.coverage] == [("dwd", "unavailable", None), ("meteoalarm", "stale", 360)]
+    assert [v.id for v in after.vigilances] == [v.id for v in first.vigilances]
