@@ -2019,7 +2019,7 @@ function hoursBlock(c, w, cut = 0) {
   // The rain: a veil slice by slice at the finest step of the answer, as the drawn sky (the owner, 2026-12-20: "the veil"), its
   // amount under each hour in the class of the radar of its wettest slice, else its chance from 10 %.
   const sl = rainSlices(c).filter((q) => q.to > t0 && q.from < t1).map((q) => ({ from: Math.max(q.from, t0), to: Math.min(q.to, t1), r: q.wet ? Math.max(q.r, 0.1) : 0 }));
-  const xOf = (t) => ((t - t0) / L) * cw, clip = list.map((x, i) => `<rect x="${r1(cw * i + 4)}" y="0" width="${r1(cw - 8)}" height="${zone + 2}"/>`).join('');
+  const xOf = (t) => ((t - t0) / L) * cw, clip = colClip(n, cw, 4, zone + 2);
   b += `<svg class="ov" style="top:${yR}px" width="${r1(wa)}" height="${zone + 2}" viewBox="0 0 ${r1(wa)} ${zone + 2}" aria-hidden="true">${stripVeil(sl, xOf, zone, `${id}r`, clip)}</svg>`;
   b += cells(n, yA, list.map((x) => {
     const mine = sl.filter((q) => q.r > 0 && q.to > x.ts && q.from < x.ts + L);
@@ -2340,7 +2340,7 @@ function daysBlock(c, w, nMax, cut = 0, rest = 0) {
   const start0 = Date.parse(`${list[0].date}T00:00:00Z`) / 1000 - c.offset;
   const xDay = (t) => { const i = Math.floor((t - start0) / 86400), h = ((t - start0) % 86400) / 3600; return xIn(i, h); };
   const hourly = steps.map((x) => ({ from: Math.max(x.at, c.now), to: x.at + x.s, r: x.mm / (x.s / 3600) })).filter((q) => q.to > q.from && q.from < start0 + n * 86400);
-  const clip = list.map((d, i) => `<rect x="${r1(cw * i + 6)}" y="0" width="${r1(cw - 12)}" height="${zone + 2}"/>`).join('');
+  const clip = colClip(n, cw, 6, zone + 2);
   b += `<svg class="ov" style="top:${yR}px" width="${r1(wa)}" height="${zone + 2}" viewBox="0 0 ${r1(wa)} ${zone + 2}" aria-hidden="true">${stripVeil(hourly, xDay, zone, `${id}r`, clip)}</svg>`;
   b += cells(n, yR + zone + 3, list.map((d, i) => {
     const mm = num(d.rain_mm) ? d.rain_mm : null, wet = mm !== null && mm >= 0.5;
@@ -2372,9 +2372,9 @@ const tileBg = (P, day) => (day === false ? alpha(P.lueurNuit, 0.14) : alpha(P.t
 const stripHead = (c, k) => (c.dark ? headGlass(k) : num(k) && k > 0 ? mix('#E2E8EF', '#F2C75A', clamp(k, 0, 1)) : '#E2E8EF');
 const stripHeadInk = (c) => (c.dark ? SKY.text : c.P.texte);
 function stripHeads(c, n, cw, hh, suns, labels, colours) {
-  let svg = `<svg class="ov" style="top:0" width="${r1(cw * n)}" height="${hh}" viewBox="0 0 ${r1(cw * n)} ${hh}" aria-hidden="true">`;
-  for (let i = 0; i < n; i++) svg += `<rect x="${r1(cw * i + 2)}" y="0" width="${r1(cw - 4)}" height="${hh - 3}" rx="7" fill="${stripHead(c, suns[i])}"/>`;
-  return `${svg}</svg>` + cells(n, 0, labels.map((x, i) => `<span class="ph${hh > 24 ? ' phd' : ''}" style="color:${colours[i]}">${x}</span>`));
+  // Each header is its label, its tint as its background (its line as high as the header, 2 px off the sides of its column): one
+  // element a column.
+  return cells(n, 0, labels.map((x, i) => `<span class="ph${hh > 24 ? ' phd' : ''}" style="color:${colours[i]};background:${stripHead(c, suns[i])}">${x}</span>`));
 }
 // A tile of a strip under its header, 2 px off each side; the ring of the first (now, today) round its header and its tile.
 const stripTile = (left, width, top, height, bg, radius) => `<div class="cl" style="left:${r1(left + 2)}px;top:${top}px;width:${r1(Math.max(1, width - 4))}px;height:${height}px;border-radius:${radius}px;background:${bg}"></div>`;
@@ -2401,7 +2401,26 @@ const uvChip = (c, u) => {
   return `<span class="kuv" style="color:${col};border-color:${alpha(col, 0.55)}">UV&nbsp;${c.fmt(u)}</span>`;
 };
 // The veil of the rain of a strip of the clouds style (the owner, 2026-12-20: "the veil"), as the drawn sky's, inside its columns.
-const stripVeil = (slices, xOf, zone, id, clip) => `<defs><clipPath id="${id}k">${clip}</clipPath></defs><g clip-path="url(#${id}k)">${rainCurtain(slices, xOf, zone + 1, zone, `${id}v`)}</g>`;
+// The columns of a strip as one path, each `inset` px off its sides and `h` high: the clip of its veil in one element.
+const colClip = (n, cw, inset, h) => `<path d="${Array.from({ length: n }, (_, i) => `M${r1(cw * i + inset)} 0h${r1(cw - 2 * inset)}v${h}h-${r1(cw - 2 * inset)}Z`).join('')}"/>`;
+// The veil of the rain of a strip, inside its columns (`clip`): drawn as the drawn sky's (`rainCurtain`), with one gradient of the
+// colours of its steps and one stroke for all its runs (the stops at their places across the strip), each run under the fade of
+// its own height: fewer elements for the same drawing.
+function stripVeil(slices, xOf, zone, id, clip) {
+  const base = zone + 1, runs = rainRuns(slices, xOf, base, zone);
+  if (!runs.length) return '';
+  const all = runs.flat(), x0 = all[0].x, x1 = all[all.length - 1].x, span = Math.max(1, x1 - x0);
+  let defs = `<clipPath id="${id}k">${clip}</clipPath><linearGradient id="${id}c" gradientUnits="userSpaceOnUse" x1="${r1(x0)}" x2="${r1(x1)}" y1="0" y2="0">` +
+    leanStops(all.map((p) => [Math.round(clamp((p.x - x0) / span, 0, 1) * 1e5) / 1e3, `stop-color="${skyRainColour(p.r)}"`])) + '</linearGradient>';
+  let fills = '', lines = '';
+  runs.forEach((pts, k) => {
+    const g = `${id}${k}`, a = pts[0].x, b = pts[pts.length - 1].x, line = smooth(pts), top = Math.min(...pts.map((p) => p.y));
+    defs += veilFade(g, a, b, top, base);
+    fills += `<path d="${line} L${r1(b)} ${r1(base)} L${r1(a)} ${r1(base)}Z" fill="url(#${id}c)" mask="url(#${g}m)"/>`;
+    lines += line;
+  });
+  return `<defs>${defs}</defs><g clip-path="url(#${id}k)">${fills}<path d="${lines}" fill="none" stroke="url(#${id}c)" stroke-width="1.6" stroke-linejoin="round"/></g>`;
+}
 
 // The hours (72 hours, as many in view as in the clouds): the hour (the day's name at its first hour), the icon, the
 // temperature in the colour of its scale (`tempColour`, which reads on the card and on both tiles: the owner, 2026-12-20, "the
@@ -3012,18 +3031,15 @@ const skyRainColour = (r) => SKY_RAIN.reduce((col, [m, k]) => (r >= m ? k : col)
 // The rain of a strip at the foot of its sky, at the finest step given: a veil smoothed through the middle of its steps, as high as
 // the columns were (`rainHeight`), in the colour of each step, more opaque at its top; drawn under the strokes of the arc of the
 // sun, which stays legible over it. A run of wet steps rises from the start of its first and falls to the end of its last.
-function rainCurtain(list, xOf, base, full, id) {
-  let out = '', defs = '', run = [], k = 0;
+// The runs of wet steps of a veil (0.1 mm/h or more, each step starting where the one before ends), each as its points: from the
+// start of its first step at the base, through the middle of each step at the height of its rain, to the end of its last.
+function rainRuns(list, xOf, base, full) {
+  const runs = [];
+  let run = [];
   const flush = () => {
     if (!run.length) return;
     const a = run[0], b = run[run.length - 1];
-    const pts = [{ x: xOf(a.from), y: base, r: a.r }, ...run.map((x) => ({ x: xOf((x.from + x.to) / 2), y: base - rainHeight(x.r, full), r: x.r })), { x: xOf(b.to), y: base, r: b.r }];
-    const g = `${id}${k++}`, x0 = pts[0].x, x1 = pts[pts.length - 1].x, line = smooth(pts), top = Math.min(...pts.map((p) => p.y));
-    defs += `<linearGradient id="${g}" gradientUnits="userSpaceOnUse" x1="${r1(x0)}" x2="${r1(x1)}" y1="0" y2="0">` +
-      leanStops(pts.map((p) => [r1(clamp((p.x - x0) / Math.max(1, x1 - x0), 0, 1) * 100), `stop-color="${skyRainColour(p.r)}"`])) + '</linearGradient>' +
-      `<linearGradient id="${g}f" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${r1(top)}" y2="${r1(base)}"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity=".35"/></linearGradient>` +
-      `<mask id="${g}m" maskUnits="userSpaceOnUse" x="${r1(x0 - 2)}" y="${r1(top - 2)}" width="${r1(x1 - x0 + 4)}" height="${r1(base - top + 4)}" style="mask-type:alpha"><rect x="${r1(x0 - 2)}" y="${r1(top - 2)}" width="${r1(x1 - x0 + 4)}" height="${r1(base - top + 4)}" fill="url(#${g}f)"/></mask>`;
-    out += `<path d="${line} L${r1(x1)} ${r1(base)} L${r1(x0)} ${r1(base)}Z" fill="url(#${g})" mask="url(#${g}m)"/><path d="${line}" fill="none" stroke="url(#${g})" stroke-width="1.6" stroke-linejoin="round"/>`;
+    runs.push([{ x: xOf(a.from), y: base, r: a.r }, ...run.map((x) => ({ x: xOf((x.from + x.to) / 2), y: base - rainHeight(x.r, full), r: x.r })), { x: xOf(b.to), y: base, r: b.r }]);
     run = [];
   };
   for (const x of list) {
@@ -3031,6 +3047,20 @@ function rainCurtain(list, xOf, base, full, id) {
     else { flush(); if (x.r >= 0.1) run.push(x); }
   }
   flush();
+  return runs;
+}
+// The fade of a run of the veil, more opaque at its top: a mask over the run, `g` its id.
+const veilFade = (g, x0, x1, top, base) =>
+  `<linearGradient id="${g}f" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${r1(top)}" y2="${r1(base)}"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity=".35"/></linearGradient>` +
+  `<mask id="${g}m" maskUnits="userSpaceOnUse" x="${r1(x0 - 2)}" y="${r1(top - 2)}" width="${r1(x1 - x0 + 4)}" height="${r1(base - top + 4)}" style="mask-type:alpha"><rect x="${r1(x0 - 2)}" y="${r1(top - 2)}" width="${r1(x1 - x0 + 4)}" height="${r1(base - top + 4)}" fill="url(#${g}f)"/></mask>`;
+function rainCurtain(list, xOf, base, full, id) {
+  let out = '', defs = '', k = 0;
+  for (const pts of rainRuns(list, xOf, base, full)) {
+    const g = `${id}${k++}`, x0 = pts[0].x, x1 = pts[pts.length - 1].x, line = smooth(pts), top = Math.min(...pts.map((p) => p.y));
+    defs += `<linearGradient id="${g}" gradientUnits="userSpaceOnUse" x1="${r1(x0)}" x2="${r1(x1)}" y1="0" y2="0">` +
+      leanStops(pts.map((p) => [r1(clamp((p.x - x0) / Math.max(1, x1 - x0), 0, 1) * 100), `stop-color="${skyRainColour(p.r)}"`])) + '</linearGradient>' + veilFade(g, x0, x1, top, base);
+    out += `<path d="${line} L${r1(x1)} ${r1(base)} L${r1(x0)} ${r1(base)}Z" fill="url(#${g})" mask="url(#${g}m)"/><path d="${line}" fill="none" stroke="url(#${g})" stroke-width="1.6" stroke-linejoin="round"/>`;
+  }
   return (defs ? `<defs>${defs}</defs>` : '') + out;
 }
 // The wind of the sky style (sketch C of the wind, 2026-12-13: "better integrated, as precise"): a band under each case, coloured
@@ -6807,7 +6837,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .sk-t,.sk-i .lb,.sk-i .hr,.sk-i .vt span,.sk-i .vt small,.sk-i .dh b,.sk-i .ds,.sk-i .db b,.sk-i .vt2{text-shadow:0 0 3px #13203A,0 0 2px #13203A,0 0 1px #13203A}
 .lb2.sk-t{font-size:11px;font-weight:700}
 @keyframes vcfall{0%{transform:translateY(0);opacity:0}8%{opacity:1}88%{opacity:1}100%{transform:translateY(var(--d));opacity:0}}@keyframes vcflash{0%,84%,100%{opacity:0}86%{opacity:.8}89%{opacity:.25}92%{opacity:.7}}@media (prefers-reduced-motion:reduce){[style*="animation:vc"]{animation:none!important;opacity:1}circle[style*="vcflash"]{opacity:0!important}}
-.wp,.wl{display:flex;align-items:center;justify-content:center;gap:2px;white-space:nowrap;font-weight:700;color:var(--vc-t2)}.wp{height:24px;font-size:13px}.wl{height:16px;font-size:12px}.wp small,.wl small{font-size:10px;color:var(--vc-t3)}.wp .wg,.wl .wg{font-weight:700}.pv-b{position:absolute;left:0}.ph{display:block;font-size:13px;font-weight:700;line-height:19px;white-space:nowrap}.ph.phd{font-size:15px;line-height:23px}.kce{padding:4px 2px}.kc .kuvl{display:flex;min-height:14px;align-items:center}.kuv{font-size:10px;font-weight:700;border:1px solid;border-radius:6px;padding:0 4px;line-height:13px}.klg .sw{display:inline-block;width:22px;height:7px;border-radius:3px;margin:0 3px 0 8px}.gch{display:inline-block;margin-left:3px;padding:0 3px;border-radius:5px;background:rgba(0,0,0,.32);line-height:14px}
+.wp,.wl{display:flex;align-items:center;justify-content:center;gap:2px;white-space:nowrap;font-weight:700;color:var(--vc-t2)}.wp{height:24px;font-size:13px}.wl{height:16px;font-size:12px}.wp small,.wl small{font-size:10px;color:var(--vc-t3)}.wp .wg,.wl .wg{font-weight:700}.pv-b{position:absolute;left:0}.ph{display:block;justify-self:stretch;margin:0 2px;border-radius:7px;text-align:center;font-size:13px;font-weight:700;line-height:19px;white-space:nowrap}.ph.phd{font-size:15px;line-height:23px}.kce{padding:4px 2px}.kc .kuvl{display:flex;min-height:14px;align-items:center}.kuv{font-size:10px;font-weight:700;border:1px solid;border-radius:6px;padding:0 4px;line-height:13px}.klg .sw{display:inline-block;width:22px;height:7px;border-radius:3px;margin:0 3px 0 8px}.gch{display:inline-block;margin-left:3px;padding:0 3px;border-radius:5px;background:rgba(0,0,0,.32);line-height:14px}
 .wf{display:flex;align-items:center;justify-content:center;gap:2px;height:22px;font-size:13px;font-weight:700;color:#fff;white-space:nowrap;text-shadow:0 0 2px #13203A}.wf small{font-size:10px;opacity:.85}.wf .wg{font-weight:700;opacity:.9}
 .kl{left:0;right:0;justify-items:stretch}.kc{display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;height:100%;min-width:0;padding:5px 2px;box-sizing:border-box;line-height:1.15;white-space:nowrap}
 .kc .kh{font-size:13px}.kc .kt{font-size:17px;font-weight:700}.kc .kp{display:flex;align-items:center;gap:2px;min-height:14px;font-size:12px;font-weight:700}
