@@ -862,7 +862,10 @@ const tonesKept = new Map();
 function readableOn(hex, grounds, need = 4.5) {
   const key = hex + grounds.join('') + need;
   if (tonesKept.has(key)) return tonesKept.get(key);
-  const to = luminance(grounds[0]) < 0.18 ? '#ffffff' : '#000000';
+  // Toward white or toward black, whichever reads better on the worst of the grounds: chosen by the first ground alone, a dark card
+  // under the gold of the top of a sunny tile (lighter than 0.18) sent the line of sunshine to black on the dark card (2026-12-20).
+  const worst = (ink) => Math.min(...grounds.map((g) => contrast(ink, g)));
+  const to = worst('#ffffff') >= worst('#000000') ? '#ffffff' : '#000000';
   let k = 0, out = hex;
   while (k < 1 && grounds.some((g) => contrast(out, g) < need)) { k = Math.min(1, k + 0.05); out = mix(hex, to, k); }
   tonesKept.set(key, out);
