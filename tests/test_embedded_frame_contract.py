@@ -18,7 +18,7 @@ from tests.conftest import World
 DOC = Path(__file__).resolve().parents[1] / "docs" / "embedded-frame.md"
 
 # Number of fields of each line type, tag included.
-COLUMN_COUNTS = {"HEAD": 13, "ZONE": 24, "RAIN5M": 3, "DAY": 10, "HAZ": 12, "END": 2}
+COLUMN_COUNTS = {"HEAD": 13, "ZONE": 24, "RAIN5M": 3, "DAY": 10, "HAZ": 12, "STALE": 3, "END": 2}
 
 
 def _lines(frame: str) -> list[list[str]]:

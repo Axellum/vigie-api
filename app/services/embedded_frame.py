@@ -21,6 +21,7 @@ from app.models.activities import ActivitiesForecast, Activity, ActivityAlert, A
 from app.models.schemas import (
     CurrentWeather,
     DailyForecast,
+    GlobalStatus,
     MarineConditions,
     PointResponse,
     SnapshotResponse,
@@ -313,6 +314,16 @@ def activities_lines(forecast: ActivitiesForecast) -> list[str]:
     return lines
 
 
+def stale_lines(gs: GlobalStatus) -> list[str]:
+    """``STALE|provider|fetched_age_s``: one line per source whose last answer is served after it failed, the Kp of ``HEAD`` field 2
+    first (``noaa_swpc``), then the hazard sources, in the order of ``global_status.hazard_sources_stale``."""
+    stale: list[tuple[str, int]] = []
+    if gs.space_weather_stale and gs.space_weather_fetched_age_s is not None:
+        stale.append(("noaa_swpc", gs.space_weather_fetched_age_s))
+    stale.extend((source.provider, source.fetched_age_s) for source in gs.hazard_sources_stale or [])
+    return ["|".join(["STALE", _clean_field(provider, 32), str(int(age))]) for provider, age in stale]
+
+
 def serialize_embedded_frame(
     snapshot: SnapshotResponse,
     point: Optional[PointResponse] = None,
@@ -404,7 +415,10 @@ def serialize_embedded_frame(
             )
         )
 
-    # 5. The activities of a surf spot (SEA, then ACT and CRIT lines), only when asked for
+    # 5. The sources served stale (STALE), only when there is one: a frame where every source answered has none
+    lines.extend(stale_lines(gs))
+
+    # 6. The activities of a surf spot (SEA, then ACT and CRIT lines), only when asked for
     if activities is not None:
         lines.extend(activities_lines(activities))
 
