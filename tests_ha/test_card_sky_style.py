@@ -84,12 +84,23 @@ def test_the_sky_style_draws_a_case_for_each_hour_and_each_day_without_tiles_or_
     assert sky[: sky.index('data-defil="h"')].count('class="now') == clouds[: clouds.index('data-defil="h"')].count('class="now')
 
 
+def sky_gradients(page: str) -> list[tuple[str, str]]:
+    """The gradients of the colour, the dawn and the light of each drawn sky and of its moon's arcs, in the order of the page: (id,
+    stops). Found by their names, the id of their sky then "bg", "dy", "su", or "mb" and the number of the arc, a sky being an id
+    with all three of the first: the ids are drawn at random (`uid`), so the end of an id alone can be another gradient's (one
+    render in 36: "vs2j4cbg", the gradient "g" of an id drawn ending in "b", read as the colour of a sky, 2026-12-20)."""
+    gradients = re.findall(r'<linearGradient id="(\w+)"[^>]*>(.*?)</linearGradient>', page)
+    ids = {i for i, _ in gradients}
+    skies = [i[:-2] for i in ids if i.endswith("bg") and {i[:-2] + "dy", i[:-2] + "su"} <= ids]
+    return [(i, g) for i, g in gradients for s in skies if i in (s + "bg", s + "dy", s + "su") or re.fullmatch(rf"{s}mb\d+", i)]
+
+
 def test_a_gradient_of_the_sky_leaves_out_the_stops_between_two_of_the_same_paint() -> None:
     """Between two stops of the same paint a gradient is that paint, so the stops in between are left out (`leanStops`): the sky
     is drawn the same, pixel for pixel in a browser, with about half its stops (1,557 of 3,345 on a rainy afternoon at 480 px,
     2026-12-13): its colour, its dawn and its light are one paint through a night, its moon's arc through a day."""
     page = home()
-    lean = re.findall(r'<linearGradient id="[^"]*(?:bg|dy|su|mb\d+)"[^>]*>(.*?)</linearGradient>', page)
+    lean = [stops for _, stops in sky_gradients(page)]
     assert len(lean) >= 6
     paints = [re.findall(r'<stop offset="[\d.]+%" ([^/]*)/>', g) for g in lean]
     assert all(len(p) >= 2 for p in paints) and sum(map(len, paints)) > 60
