@@ -18,7 +18,7 @@ on:
   schedule:
     - cron: "23 5 * * 1" # Mondays, 05:23 UTC: everything
     - cron: "41 5 * * 0,2-6" # the other days, 05:41 UTC: the warnings feeds
-    - cron: "53 5 * * *" # every day, 05:53 UTC: what the instance serves
+    - cron: "53 5 * * 0-6" # every day, 05:53 UTC: what the instance serves
   workflow_dispatch:
     inputs:
       warnings_only:
@@ -95,7 +95,7 @@ jobs:
     # limit is 10 a minute). A red run is a block newly empty or frozen; the defects already known are listed in the summary of
     # the run without failing it (`KNOWN` in the tool).
     if: >-
-      (github.event_name == 'schedule' && github.event.schedule == '53 5 * * *')
+      (github.event_name == 'schedule' && github.event.schedule == '53 5 * * 0-6')
       || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 10
