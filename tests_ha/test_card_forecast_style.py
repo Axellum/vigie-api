@@ -119,7 +119,7 @@ def test_a_day_says_its_temperatures_its_rain_or_snow_and_its_wind() -> None:
     assert "sec" not in d[3] and "mm" not in d[3]
     assert "3 cm" in d[4] and "mm" not in d[4]
     assert "km/h" in d[1]
-    assert strip(page, "d").count('class="kb"') == 10  # the bar of each day, on the scale of all of them
+    assert 'class="kb"' not in strip(page, "d")  # no bar of the day since 2026-12-20 (the owner: "take the dash away")
 
 
 def test_a_card_measured_too_tall_gives_back_the_gaps_of_the_tiles_then_lines_never_figures() -> None:

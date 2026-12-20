@@ -259,7 +259,7 @@ def day_cells(html: str) -> list[str]:
 
 
 def day_wind(cell: str) -> str:
-    return text(re.search(r'<span class="vt2">(.*?)</span>', cell).group(1))
+    return text(re.search(r'<span class="vt2"(?: style="[^"]*")?>(.*?)</span>', cell).group(1))
 
 
 def day_gust(cell: str) -> str | None:
@@ -277,9 +277,11 @@ def test_the_gust_of_today_is_left_out_when_below_the_wind_of_the_whole_day() ->
 
 
 def test_colour_only_where_it_says_something() -> None:
-    """The "Calme" sketch: the temperatures keep the colour of their value, the wind of the hours and of the days is grey, a gust
-    has a colour only from 60 km/h (yellow, orange from 80); the rain is in the colours of the radar (sketch C of 2026-12-01).
-    Since sketch A of 2026-12-01 the wind of now is in its gauge, in the colour of its band (under 20 km/h: green)."""
+    """The "Calme" sketch: the temperatures keep the colour of their value; the rain is in the colours of the radar (sketch C of
+    2026-12-01). Since sketch A of 2026-12-01 the wind of now is in its gauge, in the colour of its band (under 20 km/h: green).
+    Since 2026-12-20 (the owner: "A, the digit coloured") the wind and the gust of the hours and of the days take the colour of
+    their step from 20 km/h, grey under it (tests_ha/test_card_strip_colours.py); the gust of the hours of the clouds style is
+    written from 60 km/h."""
     home = render(ANGOULEME, width=412)["home"]
     now = home.split('class="tuile"')[0]
     assert '<b style="color:#6FE3B0">12<small> km/h</small></b><small>SO · raf. 22</small>' in now
@@ -297,8 +299,12 @@ def test_colour_only_where_it_says_something() -> None:
         if h["time_utc"] >= 1_795_388_400 + 3 * 3600 and h["time_utc"] < 1_795_388_400 + 6 * 3600:
             h["wind_gust_kmh"] = 66.0
     stormy = render(point, width=412)["home"]
-    assert '<small style="color:#FFA24D;font-weight:700">85</small>' in stormy.split('class="cols"')[1]
-    assert re.search(r'<span class="pc rf" style="color:#FFD25C;font-weight:700">raf\. 66</span>', stormy)
+    of_hour = re.search(r'<small style="color:(#[0-9a-f]{6});font-weight:700">85</small>', stormy.split('class="cols"')[1])
+    of_day = re.search(r'<span class="pc rf" style="color:(#[0-9a-f]{6});font-weight:700">raf\. 66</span>', stormy)
+    assert of_hour and of_day and of_hour.group(1) == of_day.group(1)  # one step from 60 km/h, one colour
+    cells = day_cells(home)
+    assert day_wind(cells[0]) == "33 km/h" and re.search(r'<span class="vt2" style="color:#[0-9a-f]{6}">', cells[0])  # 30 km/h step
+    assert '<span class="vt2">' in cells[1]  # 13 km/h: under the first step, the colour of the text
 
 
 def test_on_narrow_day_columns_the_wind_keeps_its_unit_and_loses_its_arrow() -> None:
@@ -307,7 +313,7 @@ def test_on_narrow_day_columns_the_wind_keeps_its_unit_and_loses_its_arrow() -> 
     2026-12-12 the columns of the days are 72 px or more from a card of 322 px: the arrow is there from 339 px, and "↖ 105 km/h"
     loses its arrow on the narrowest cards (290 px, four columns of 64 px)."""
     def arrows(point: dict[str, Any], width: int) -> list[bool]:
-        found = [re.search(r'<span class="vt2">(.*?)</span>', c) for c in day_cells(render(point, width=width)["home"])]
+        found = [re.search(r'<span class="vt2"(?: style="[^"]*")?>(.*?)</span>', c) for c in day_cells(render(point, width=width)["home"])]
         return [m is not None and "<svg" in m.group(1) for m in found]
 
     cells = day_cells(render(ANGOULEME, width=339)["home"])

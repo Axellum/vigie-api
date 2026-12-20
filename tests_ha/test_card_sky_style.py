@@ -369,16 +369,20 @@ def test_the_rain_is_a_veil_in_shades_of_blue_under_the_strokes_of_the_arc() -> 
 
 def test_the_wind_is_a_band_tinted_by_its_force_with_its_gust() -> None:
     """Under the sky a band for each hour and each day, slate in a light wind, ochre, orange, red from 60 km/h (a gust counts for
-    60 % of its speed); on it where the wind comes from, its speed and its gust when 5 km/h or more above it."""
+    60 % of its speed); on it where the wind comes from, its speed and its gust when 5 km/h or more above it, in a small chip after
+    the speed, without a dash since 2026-12-20 (the owner: "take the dash away")."""
     point = copy.deepcopy(LORIENT)
     point["hourly"][3].update(wind_kmh=65.0, wind_gust_kmh=90.0)  # made up
     point["hourly"][4].update(wind_kmh=10.0, wind_gust_kmh=12.0)  # made up
     point["hourly"][5].update(wind_kmh=12.0, wind_gust_kmh=110.0)  # made up: a gust far over its wind
     page = home(point)
     hours, days = strip(page, "h"), strip(page, "d")
-    cells = [text(x).replace(" ", "") for x in re.findall(r'<div class="wf">(.*?)</div>', hours)]
-    assert len(cells) == 72 and len(re.findall(r'<div class="wf">', days)) == len([d for d in LORIENT["daily"] if d["date"] > "2026-12-11"])
-    assert cells[3] == "65–90" and cells[4] == "10" and cells[5] == "12–110"
+    raw = re.findall(r'<div class="wf">(.*?)</div>', hours)
+    speeds = [text(re.sub(r'<small class="wg[^"]*">.*?</small>', '', x)).replace(" ", "") for x in raw]
+    gusts = [m.group(1) if (m := re.search(r'<small class="wg gch">(\d+)</small>', x)) else None for x in raw]
+    assert len(raw) == 72 and len(re.findall(r'<div class="wf">', days)) == len([d for d in LORIENT["daily"] if d["date"] > "2026-12-11"])
+    assert (speeds[3], gusts[3]) == ("65", "90") and (speeds[4], gusts[4]) == ("10", None) and (speeds[5], gusts[5]) == ("12", "110")
+    assert "\u2013" not in text(hours) and "\u2013" not in text(days)
     bands = re.findall(r'height="22" rx="6" fill="(#[0-9A-Fa-f]{6})"', hours)
     assert len(bands) == 72
     assert bands[3] == "#C24A37" and bands[4] == "#3A4861" and bands[5] == "#C24A37"  # 110 km/h of gust: as a wind of 66
@@ -405,7 +409,7 @@ def test_a_day_past_the_72_hours_gets_its_arrow_and_its_gust_from_the_day_of_the
     days["2026-12-16"].update(wind_deg=None, gust_max=None)  # unknown: nothing, never a zero
     days["2026-12-12"].update(wind_deg=180, gust_max=99.0)  # covered by the hours: the hours speak, not this
     page = day_winds(home(point))
-    assert page[2].startswith("[SVG]14") and page[2].endswith("–70</small>")
+    assert page[2].startswith("[SVG]14") and page[2].endswith('<small class="wg gch">70</small>')
     assert page[3].startswith("[SVG]23") and "wg" not in page[3]
     assert page[4] == base[4]
     assert page[0] == base[0]  # unchanged: the same arrow and the same gust
