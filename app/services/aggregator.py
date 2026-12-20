@@ -337,7 +337,10 @@ FLOOD_POINT_WAIT_S = 0.6
 #   longer in alert: a day-old list still says what is in alert, and the coverage says it is old;
 # - earthquakes, GDACS, the NWS alerts, the cyclones and the tsunami messages: 6 h. A cyclone advisory comes every 6 h and the other
 #   feeds change by the minute: past two advisories, an old list says nothing useful any more;
-# - the Kp of NOAA SWPC: 3 h, one Kp interval. Past it a newer interval has closed: the value served would be the one before.
+# - the Kp of NOAA SWPC: 3 h, one Kp interval. Past it a newer interval has closed: the value served would be the one before. The
+#   age of the Kp is counted from the start of its interval (``time_tag``), not from the read of the file (``_kp_age_within``).
+# Within its ceiling, an alert whose notice has ended (an NWS alert past its ``expires`` and ``ends``, a tsunami event past the end of
+# its latest message) is left out all the same (``_in_force``).
 HAZARD_STALE_MAX_AGE_S: dict[str, int] = {"usgs_volcano_gvp": 24 * 3600}
 HAZARD_STALE_MAX_AGE_DEFAULT_S = 6 * 3600
 SPACE_WEATHER_STALE_MAX_AGE_S = 3 * 3600
@@ -380,8 +383,12 @@ class _HazardMemo:
 
 
 def _served_stale(collector: Any) -> bool:
-    """Whether the value ``collector.fetch()`` just handed back is its last answer served after a failure (the same test as the
-    readings of ``_note_source_reads``): the last request failed, or the circuit keeps the provider from being asked."""
+    """Whether the value ``collector.fetch()`` just handed back is its last answer, served stale (the same test as the readings of
+    ``_note_source_reads``): the read said so (``served_stale``: after a failure, with the call budget used up, or the copy kept
+    before a restart), or the last request failed, or the circuit keeps the provider from being asked."""
+    served = getattr(collector, "served_stale", None)
+    if callable(served) and served() is True:
+        return True
     return collector.consecutive_failures > 0 or collector.circuit_state != CircuitState.CLOSED
 
 
@@ -1008,6 +1015,8 @@ class AggregatorService:
         ]
         # The fused hazards of the last reading and what they were made from (see ``collect_hazards_with_status``).
         self._hazard_memo: Optional[_HazardMemo] = None
+        # Per hazard source whose alerts end with their notice: the answer, the alerts of it that ended, and the list without them.
+        self._in_force_memo: dict[str, tuple[list[HazardAlert], tuple[int, ...], list[HazardAlert]]] = {}
         # The watched points and the runs of readings are read from the database once per storage (see the properties below).
         self._watched: list[WatchedPoint] = []
         self._watched_storage: Optional[SQLiteWALStorage] = None
@@ -1139,7 +1148,7 @@ class AggregatorService:
     def _note_source_reads(self, collectors: list[Any], results: list[Any]) -> None:
         """Note which hazard sources answered this time. An answer counts only if it is not a stale one served after a failure."""
         answered = {
-            c.provider_id: isinstance(res, list) and c.consecutive_failures == 0 and c.circuit_state == CircuitState.CLOSED
+            c.provider_id: isinstance(res, list) and not _served_stale(c)
             for c, res in zip(collectors, results, strict=True)
         }
         reads = self.source_reads()
@@ -1155,7 +1164,7 @@ class AggregatorService:
     async def _note_source_reads_async(self, collectors: list[Any], results: list[Any]) -> None:
         """Async variant of ``_note_source_reads`` that offloads SQLite reads and writes off the event loop."""
         answered = {
-            c.provider_id: isinstance(res, list) and c.consecutive_failures == 0 and c.circuit_state == CircuitState.CLOSED
+            c.provider_id: isinstance(res, list) and not _served_stale(c)
             for c, res in zip(collectors, results, strict=True)
         }
         if self._reads is not None and self._reads_storage is self.storage:
@@ -1947,7 +1956,10 @@ class AggregatorService:
         values: list[Any] = []
         stale: list[StaleSource] = []
         sources_ok = 0
+        read_at = clock.wall()
         for collector, res in zip(collectors, results, strict=True):
+            if isinstance(res, list) and getattr(collector, "hazards_have_an_end", False):
+                res = self._in_force(collector.provider_id, res, read_at)  # an alert whose notice ended is left out, fresh or stale
             if not isinstance(res, list):
                 values.append(res)
             elif not _served_stale(collector):
@@ -2003,11 +2015,39 @@ class AggregatorService:
         self._hazard_memo = _HazardMemo(inputs=inputs, hazards=tuple(enriched), recorded_at=now)
         return HazardReading(enriched, sources_ok, len(results), tuple(stale))
 
+    def _in_force(self, provider_id: str, hazards: list[HazardAlert], now: float) -> list[HazardAlert]:
+        """``hazards`` without the alerts whose notice ended before ``now`` (``HazardAlert.ends_utc``).
+
+        The very same list when none ended (a fresh answer reads as it always did), and the same filtered list as last time while
+        the same alerts of the same answer are over: the fused hazards are made again only when one of their inputs is a new object
+        (``_HazardMemo``)."""
+        ended = tuple(i for i, h in enumerate(hazards) if h.ends_utc is not None and h.ends_utc < now)
+        if not ended:
+            return hazards
+        held = self._in_force_memo.get(provider_id)
+        if held is not None and held[0] is hazards and held[1] == ended:
+            return held[2]
+        gone = set(ended)
+        kept = [h for i, h in enumerate(hazards) if i not in gone]
+        self._in_force_memo[provider_id] = (hazards, ended, kept)
+        return kept
+
     @staticmethod
     def _stale_age_within(collector: Any, max_age_s: int) -> Optional[int]:
         """The age of the answer ``collector`` holds, when it is at most ``max_age_s``; ``None`` past it or when none is held."""
         age = collector.cached_age_s()
         return age if age is not None and age <= max_age_s else None
+
+    def _kp_age_within(self, status: SpaceWeatherStatus) -> Optional[int]:
+        """The age of a stale Kp, when it is at most ``SPACE_WEATHER_STALE_MAX_AGE_S``; ``None`` past it.
+
+        Counted from the start of its interval (``time_tag``), never less than the age of the read: a Kp read near the end of its
+        interval is not three hours younger than it is. With no readable time, the age of the read."""
+        read_age = self.swpc.cached_age_s()
+        if read_age is None:
+            return None
+        age = read_age if status.measured_utc is None else max(read_age, int(clock.wall() - status.measured_utc))
+        return age if age <= SPACE_WEATHER_STALE_MAX_AGE_S else None
 
     def _record_hazards(self, hazards: Any) -> None:
         """Write the hazards to the history; a failure of the storage never stops the hazards."""
@@ -2073,7 +2113,7 @@ class AggregatorService:
         if status is None:
             status = SpaceWeatherStatus()
         elif _served_stale(self.swpc):
-            age = self._stale_age_within(self.swpc, SPACE_WEATHER_STALE_MAX_AGE_S)
+            age = self._kp_age_within(status)
             status = SpaceWeatherStatus() if age is None else status.model_copy(update={"stale": True, "fetched_age_s": age})
         if self.simulation_active and self.active_scenario == SimulationScenario.MEGA_TSUNAMI_JAPAN:
             return SpaceWeatherStatus(
@@ -3588,20 +3628,31 @@ class AggregatorService:
         return ids
 
     async def build_hazard_forecast(self, hazard_id: str) -> Optional[HazardForecast]:
-        """The forecast of a hazard as GeoJSON; ``None`` when no hazard has this id, an empty forecast with a reason when it has none."""
-        hazards = await self.collect_and_fuse_hazards()
-        hazard = next((h for h in hazards if h.id == hazard_id), None)
+        """The forecast of a hazard as GeoJSON; ``None`` when no hazard has this id, an empty forecast with a reason when it has none.
+
+        A forecast drawn from the last answer of its issuer, served after it failed (a copy kept before a restart included), says
+        ``stale`` with the age of that answer, as the issuer is listed among the stale sources of the hazards."""
+        reading = await self.collect_hazards_reading()
+        hazard = next((h for h in reading.hazards if h.id == hazard_id), None)
         if hazard is None:
             return None
+        stale_ages = {source.provider: source.fetched_age_s for source in reading.stale}
+
+        def said(forecast: HazardForecast, issuer: Any) -> HazardForecast:
+            age = stale_ages.get(issuer.provider_id)
+            return forecast if age is None else forecast.model_copy(update={"stale": True, "fetched_age_s": age})
+
         storm = self.nhc.storm_for(hazard.id)
         if storm is not None:
-            return storm_forecast(hazard, storm)
+            return said(storm_forecast(hazard, storm), self.nhc)
         typhoon = self.jtwc.storm_for(hazard.id)
         if typhoon is not None:
-            return storm_forecast(hazard, typhoon, source="JTWC", credit="jtwc", centre="the Joint Typhoon Warning Center")
+            return said(
+                storm_forecast(hazard, typhoon, source="JTWC", credit="jtwc", centre="the Joint Typhoon Warning Center"), self.jtwc
+            )
         event = self.tsunami.event_for(hazard.id)
         if event is not None:
-            return tsunami_forecast(hazard, event)
+            return said(tsunami_forecast(hazard, event), self.tsunami)
         return empty_forecast(hazard)
 
     async def build_cap_feed(self) -> CAPFeedResponse:

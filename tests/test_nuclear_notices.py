@@ -92,12 +92,12 @@ def test_the_cache_lifetime_is_what_the_server_says_within_bounds() -> None:
 async def test_the_feed_is_asked_conditionally_and_a_304_keeps_the_notices(sim_clock: SimClock) -> None:
     host = AsnrHost()
     source = collector(host)
-    first = await source.fetch_feed()
-    again = await source.fetch_feed()  # within the 10 minutes: no request
+    first = (await source.fetch_feed()).value
+    again = (await source.fetch_feed()).value  # within the 10 minutes: no request
     assert len(host.requests) == 1 and again is first
     assert "If-Modified-Since" not in host.requests[0].headers and str(host.requests[0].url) == FEED_URL
     sim_clock.advance(601)
-    second = await source.fetch_feed()
+    second = (await source.fetch_feed()).value
     assert len(host.requests) == 2 and host.requests[1].headers["If-Modified-Since"] == LAST_MODIFIED
     assert second is first  # the 304 kept the items
     sim_clock.advance(601)

@@ -90,10 +90,12 @@ async def query_pollen_index(
     try:
         if collector is None:
             raise RuntimeError("no pollen collector")
-        communes = await collector.fetch_communes()
+        fetched = await collector.fetch_communes()
     except Exception:
         return PollenIndexResponse(status="unavailable", note="The pollen index of Atmo France cannot be read right now; try again later.", **base)
-    found = nearest_commune(lat, lon, department, communes)
+    if fetched.stale:  # Atmo could not be read: its last answer, up to 48 hours old (ADR 0099), says so
+        base.update(stale=True, fetched_age_s=collector.cached_age_s("france"))
+    found = nearest_commune(lat, lon, department, fetched.value)
     if found is None:
         return PollenIndexResponse(status="unavailable", note="Atmo France gave no pollen index for the communes of this department.", **base)
     commune, distance = found

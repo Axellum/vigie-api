@@ -616,7 +616,7 @@ def hazard_of(event: TsunamiEvent) -> HazardAlert:
         value_primary=None,
         value_unit=None,
         tsunami_warning=True,
-    ).with_event_key(vtec_key(event))
+    ).with_event_key(vtec_key(event)).with_ends_utc(max(alert.until_utc for alert in event.alerts))  # its latest alert's end
 
 
 def country_of_codes(codes: tuple[tuple[str, str], ...]) -> Optional[str]:
@@ -717,6 +717,9 @@ class TsunamiCollector(BaseCollector[list[HazardAlert]]):
     # The events and their messages are held apart (``last_state``, read for the vigilances too): they are kept with the hazards
     # for a restart.
     kept_state_type: ClassVar[Any] = TsunamiState
+    # Each hazard carries the end of its event (``HazardAlert.ends_utc``): the aggregator leaves it out past it, fresh or stale, so
+    # an answer served stale does not keep an alert beyond the end its messages gave when the list was read.
+    hazards_have_an_end: ClassVar[bool] = True
 
     def _kept_state(self) -> TsunamiState:
         return self.last_state

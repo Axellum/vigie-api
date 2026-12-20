@@ -6,6 +6,8 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
 
+from app.models.stale_answer import StaleAnswer
+
 SargassumGasesStatus = Literal["available", "outside_coverage", "unavailable"]
 # Vigie's English words for Madininair's five levels ("Très faible", "Faible", "Moyen", "Elevé", "Très élevé").
 SARGASSUM_LEVEL_LABELS: dict[int, str] = {1: "very low", 2: "low", 3: "medium", 4: "high", 5: "very high"}
@@ -39,8 +41,10 @@ class SargassumSiteReading(BaseModel):
     nh3: Optional[SargassumGas] = Field(default=None, description="Ammonia")
 
 
-class SargassumGasesResponse(BaseModel):
-    """The daily bulletin of the gases of the stranded sargassum in Martinique, the sites nearest the position first."""
+class SargassumGasesResponse(StaleAnswer):
+    """The daily bulletin of the gases of the stranded sargassum in Martinique, the sites nearest the position first.
+
+    When Madininair cannot be read, its last answer is served up to 48 hours old, with ``stale`` and ``fetched_age_s``."""
 
     status: SargassumGasesStatus
     lat: float
