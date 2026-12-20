@@ -10,7 +10,10 @@ with nothing in memory for that key:
 - past the maximum age of its source it is not served: the source is ``unavailable``, as it was without a copy;
 - it is held apart from the cache of the collector, so ``get_health`` counts what it counted (ADR 0097);
 - a key that names a position (``48.85,2.35``, ``48,2``, ``lat=48``) is never written: the places the visitors ask for stay in
-  memory.
+  memory;
+- the rows of a source no longer in ``KEPT_MAX_AGE_S`` (taken off the list, or removed) are deleted the first time a process opens
+  the database: nothing reads them again, and they would take the room of the others (``TABLE_MAX_BYTES``). A source of the list
+  keeps its rows, even in an instance that has no collector for it (no key).
 
 A row is the answer and, for a collector that holds part of it outside its cache (the vigilances of the NWS, the storms of the NHC),
 that part too (``BaseCollector.kept_state_type``), as JSON through pydantic, compressed with zlib. pydantic does not write the private
@@ -25,6 +28,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import logging
 import os
 import re
 import sqlite3
@@ -38,6 +42,8 @@ from typing import Any, Callable, Iterable, Iterator, Optional
 import shapely
 from pydantic import BaseModel, TypeAdapter
 from shapely.geometry.base import BaseGeometry
+
+log = logging.getLogger(__name__)
 
 HOUR = 3600
 
@@ -246,6 +252,9 @@ class KeptAnswers:
                         )
                         """
                     )
+                    dropped = drop_sources_no_longer_kept(conn)
+                for provider_id, rows in dropped.items():
+                    log.info("the %d answers of %s kept for a restart are deleted: the source is no longer kept", rows, provider_id)
                 self._ready.add(path)
         return conn
 
@@ -311,6 +320,16 @@ class KeptAnswers:
         with closing(conn):
             rows = conn.execute("SELECT provider_id, cache_key, length(value) FROM collector_kept").fetchall()
         return {(str(provider), str(key)): int(size) for provider, key, size in rows}
+
+
+def drop_sources_no_longer_kept(conn: sqlite3.Connection) -> dict[str, int]:
+    """Delete the rows of the sources that are not in ``KEPT_MAX_AGE_S``; the number of rows deleted, per source."""
+    kept = sorted(KEPT_MAX_AGE_S)
+    others = f"provider_id NOT IN ({', '.join('?' * len(kept))})"
+    rows = conn.execute(f"SELECT provider_id, count(*) FROM collector_kept WHERE {others} GROUP BY provider_id", kept).fetchall()
+    if rows:
+        conn.execute(f"DELETE FROM collector_kept WHERE {others}", kept)
+    return {str(provider): int(count) for provider, count in rows}
 
 
 def attach_kept_answers(collectors: Iterable[Any], db_path: Callable[[], Optional[Path]]) -> Optional[KeptAnswers]:
