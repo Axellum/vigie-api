@@ -327,8 +327,9 @@ def test_a_figure_of_a_graduation_gives_way_to_the_light_of_the_hour() -> None:
 
 def test_the_headers_take_the_colour_of_their_sunshine() -> None:
     """A day's header is plain glass without sun, gold in full sun (its hours of sunshine over its daylight); an hour's header the
-    same with the light of the hour over a clear sky's, plain at night and where the light is not given."""
-    glass, gold = "#22304a", "#a27a12"
+    same with the light of the hour over a clear sky's, plain at night and where the light is not given. The gold is dark enough
+    for the white of the labels (4.85:1; #a27a12 until the owner's choice C of 2026-12-20, 3.7:1)."""
+    glass, gold = "#22304a", "#8a680f"
 
     def heads(page: str, key: str, height: int) -> list[str]:
         return [x.lower() for x in re.findall(rf'y="0" width="[\d.]+" height="{height}" rx="\d" fill="(#[0-9A-Fa-f]{{6}})"', strip(page, key))]

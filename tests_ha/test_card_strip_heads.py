@@ -104,6 +104,42 @@ def test_the_top_of_a_tile_of_the_days_of_the_clouds_style_is_the_gold_its_colum
     assert seen >= 7 and gold >= 3, (seen, gold)
 
 
+INKED_HEAD = re.compile(r'<span class="ph(?: phd)?" style="color:(#[0-9a-fA-F]{6});background:(#[0-9a-fA-F]{6})">(.*?)</span>')
+SKY_HEAD = re.compile(r'<rect x="[\d.]+" y="0" width="[\d.]+" height="\d+" rx="[78]" fill="(#[0-9a-fA-F]{6})"/>')
+SKY_LABEL = {"h": re.compile(r'<span class="hr(?: jr)?" style="color:(#[0-9a-fA-F]{6})">([^<]*)</span>'),
+             "d": re.compile(r'<div class="dh"><b style="color:(#[0-9a-fA-F]{6})">([^<]*)')}
+
+
+def heads(page: str, style: str, k: str) -> list[tuple[str, str, str]]:
+    """The headers of a strip: (ink, tint, label), in the order of the columns. The drawn sky draws its tints in its svg, a rect a
+    column, and writes its labels over them."""
+    part = strip(page, k)
+    if style != "sky":
+        found = [(ink, tint, label) for ink, tint, label in INKED_HEAD.findall(part)]
+        assert len(found) == part.count('class="ph') >= 7, (k, len(found))
+        return found
+    tints, labels = SKY_HEAD.findall(part), SKY_LABEL[k].findall(part)
+    assert len(tints) == len(labels) >= 7, (k, len(tints), len(labels))
+    return [(ink, tint, label) for tint, (ink, label) in zip(tints, labels, strict=True)]
+
+
+@pytest.mark.parametrize("dark", [True, False], ids=["dark", "light"])
+@pytest.mark.parametrize("style", ["classic", "clouds", "sky"])
+def test_each_header_reads_on_its_tint(style: str, dark: bool) -> None:
+    """Each header of the hours and of the days, the time of now and today included, reads on its tint at 4.5:1 (WCAG AA for its
+    text). The review of 2026-12-20 found the accent of now and today at 2.2:1 on the gold of the dark theme and white at 3.7:1; the
+    owner chose C: white on the glass and on a gold dark enough for it in the dark theme and in the drawn sky (4.85:1 at the most
+    gold), and in the light theme the ink made to read on its tint, the accent of now and today darkened. Made up: days of 8.2 to
+    0 h of sunshine, the hours of a clear day at Lorient."""
+    page = home(sunny(), {"forecast_style": style}, dark=dark)
+    gold = 0
+    for k in ("h", "d"):
+        for ink, tint, label in heads(page, style, k):
+            assert contrast(rgb(ink), rgb(tint)) >= 4.5, (k, label, ink, tint, round(contrast(rgb(ink), rgb(tint)), 2))
+            gold += yellow(tint) > 0.25
+    assert gold >= 4, gold  # some of them on the gold
+
+
 def test_a_colour_made_to_read_goes_toward_the_end_that_reads_better_on_its_worst_ground() -> None:
     """`readableOn` takes a colour toward white or black until it reads on all its grounds. It chose the direction by the first
     ground alone: toward black on a light first ground, whatever the others. On a light gold and the dark card, black cannot read on

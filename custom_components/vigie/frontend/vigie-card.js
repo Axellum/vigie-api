@@ -2313,7 +2313,7 @@ function daysBlock(c, w, nMax, cut = 0, rest = 0) {
   let s = section(c.t(level ? 'days_title_short' : 'days_title', { n }), rainScale(c, level >= 2, SKY_RAIN)) + `<div class="defil" data-defil="d"><div class="cols" style="width:${r1(wa)}px;height:${H}px">` +
     list.map((d, i) => stripTile(cw * i, cw, hh, Hb, glowCss(paints[i]), 10)).join('') + stripRing(c, cw, H, 11);
   s += stripHeads(c, n, cw, hh, list.map((d) => dayShare(c, d)), list.map((d, i) => `${i === 0 ? c.t('today_short') : tight ? c.dayName(d.date) : `${c.dayName(d.date)} ${Number(d.date.slice(8))}`}${stormOfDay(c, d.date) ? boltInline(13, stormColour(P, stormOfDay(c, d.date))) : ''}`),
-    list.map((d, i) => (i === 0 ? P.accent : stripHeadInk(c))));
+    list.map((d, i) => (i === 0 && !c.dark ? P.accent : stripHeadInk(c))));
   // The line of sunshine of a day, in the colour of its step (the text's under the first, the faintest for none) made to read on
   // the paint of its column there: 34 to 48 px down it, under the icon of the day (measured in Chromium, 2 px either side).
   // "0 h" in the faintest read at 3.3:1 on the top of its column.
@@ -2385,7 +2385,10 @@ const stripHeadInk = (c) => (c.dark ? SKY.text : c.P.texte);
 function stripHeads(c, n, cw, hh, suns, labels, colours) {
   // Each header is its label, its tint as its background (its line as high as the header, 2 px off the sides of its column): one
   // element a column.
-  return cells(n, 0, labels.map((x, i) => `<span class="ph${hh > 24 ? ' phd' : ''}" style="color:${colours[i]};background:${stripHead(c, suns[i])}">${x}</span>`));
+  // Its ink made to read on its own tint (`readableOn`): in the light theme the accent of now and today darkened on the grey and the
+  // gold; white stays on the glass and the gold of the dark theme, dark enough for it (the review of 2026-12-20: white read at
+  // 3.7:1 on the gold of the dark theme, the accent at 2.2:1; the owner's choice C, 2026-12-20).
+  return cells(n, 0, labels.map((x, i) => { const bg = stripHead(c, suns[i]); return `<span class="ph${hh > 24 ? ' phd' : ''}" style="color:${readableOn(colours[i], [bg], 4.5)};background:${bg}">${x}</span>`; }));
 }
 // A tile of a strip under its header, 2 px off each side; the ring of the first (now, today) round its header and its tile.
 const stripTile = (left, width, top, height, bg, radius) => `<div class="cl" style="left:${r1(left + 2)}px;top:${top}px;width:${r1(Math.max(1, width - 4))}px;height:${height}px;border-radius:${radius}px;background:${bg}"></div>`;
@@ -2399,7 +2402,9 @@ function hourSuns(c, list) {
 const dayShare = (c, d) => { const light = num(d.sunshine_h) ? daylightHours(c, d.date) : null; return light > 0 ? clamp(d.sunshine_h / light, 0, 1) : null; };
 // The labels of the headers of the hours: the time of now, the name of a new day, else the hour.
 const hourHeads = (c, list) => list.map((x, i) => (i === 0 ? c.hm(Math.max(c.now, x.ts)) : i > 0 && c.dayKey(x.ts) !== c.dayKey(list[i - 1].ts) ? c.dayName(c.dayKey(x.ts)) : c.hourOnly(x.ts)));
-const hourHeadInks = (c, list) => list.map((x, i) => (i === 0 || c.dayKey(x.ts) !== c.dayKey(list[i - 1].ts) ? c.P.accent : stripHeadInk(c)));
+// White on the glass and the gold of the dark theme (`SKY.sunGlass` dark enough for it: 4.85:1 at the most gold), the time of now
+// too, which its ring says; in the light theme the time of now in the accent made to read; the name of a new day as the hours.
+const hourHeadInks = (c, list) => list.map((x, i) => (i === 0 && !c.dark ? c.P.accent : stripHeadInk(c)));
 // The UV of the hours of the answer, by their start; its chip from 3 in the WHO's colours (`UV_TONE`), readable on the strips.
 function uvHours(c) {
   const m = new Map();
@@ -2486,7 +2491,7 @@ function daysClassic(c, w, nMax, cut = 0, rest = 0) {
   s += stripHeads(c, n, cw, hh, list.map((d) => dayShare(c, d)), list.map((d, i) => {
     const lv = stormOfDay(c, d.date);
     return `${i === 0 ? c.t('today_short') : `${c.dayName(d.date)} ${Number(d.date.slice(8))}`}${lv ? boltInline(13, stormColour(P, lv)) : ''}`;
-  }), list.map((d, i) => (i === 0 ? P.accent : stripHeadInk(c))));
+  }), list.map((d, i) => (i === 0 && !c.dark ? P.accent : stripHeadInk(c))));
   s += `<div class="gr kl" style="top:${hh}px;height:${H - hh}px;grid-template-columns:repeat(${n},minmax(0,1fr))">` + list.map((d, i) => {
     const deg = (v, b) => (num(v) ? (b ? `<b style="color:${tempColour(P, v)}">${c.fmt(v)}°</b>` : `<span style="color:${tempColour(P, v)}">${c.fmt(v)}°</span>`) : '');
     const temps = `<span class="kx">${deg(d.tmax, true)}${deg(d.tmin, false)}</span>`;
@@ -2536,7 +2541,7 @@ const SKY = {
   night: '#131D36', grey: '#46566E', blue: '#5FA0E0', shade: '#060A18', veil: '#FFFFFF', star: '#EAF0FF', dawn: '#FF9A4A',
   pale: '#D3DBE6', gold: '#FFC94A', cloudTop: '#FFFFFF', cloudFoot: '#AEBBCB', cloudNight: '#7E8CA6', ground: '#0E1624',
   halo: '#13203A', rainVeil: '#4FA8FF', past: '#0D131D', glass: '#22304A', drop: '#62BCFF', snow: '#FFFFFF', bolt: '#FFD93D',
-  mist: '#B4C0CE', text: '#F6F8FB', accent: '#3DDC97', sunGlass: '#A27A12',
+  mist: '#B4C0CE', text: '#F6F8FB', accent: '#3DDC97', sunGlass: '#8A680F',
   layer: [107 / 255, 148 / 255, 219 / 255], // the opacity of the high, the middle and the low layer
 };
 // The rows of the two skies, in px from the top of the sky (2026-12-13, the owner's changes to sketch C: "pack the clouds"): the
@@ -3299,8 +3304,9 @@ function hoursSky(c, w, cut = 0, give = 0) {
   const grid = `grid-template-columns:${r1(w1)}px repeat(${n - 1},${r1(cw)}px)`;
   let s = section(c.t('hours_each', { n: 1, h: n })) + `<div class="defil" data-defil="h"><div class="cols sk-i" style="width:${r1(wa)}px;height:${H}px${darkVars}">` +
     `<svg class="ov" style="top:0" width="${r1(wa)}" height="${H}" viewBox="0 0 ${r1(wa)} ${H}" aria-hidden="true">${svg}</svg>${labels}`;
-  s += cells(n, 2, list.map((x, i) => (i === 0 ? `<span class="hr" style="color:${SKY.accent}">${c.hm(Math.max(c.now, h0))}</span>`
-    : newDay[i] ? `<span class="hr jr" style="color:${SKY.accent}">${c.dayName(c.dayKey(x.ts))}</span>` : `<span class="hr" style="color:${SKY.text}">${c.hourOnly(x.ts)}</span>`)), grid);
+  // The headers in white on their glass, the time of now too (its ring says it) and the name of a new day (4.85:1 on the most gold).
+  s += cells(n, 2, list.map((x, i) => (i === 0 ? `<span class="hr" style="color:${SKY.text}">${c.hm(Math.max(c.now, h0))}</span>`
+    : newDay[i] ? `<span class="hr jr" style="color:${SKY.text}">${c.dayName(c.dayKey(x.ts))}</span>` : `<span class="hr" style="color:${SKY.text}">${c.hourOnly(x.ts)}</span>`)), grid);
   s += cells(n, yWind + wind.at, wind.cells, grid);
   return `<div class="bloc aere peint">${s}</div></div></div>`;
 }
