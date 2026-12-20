@@ -8,9 +8,12 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request replaces its run in progress. Each commit of main keeps its own full run, never
+# cancelled by the next merge: a deployment takes a commit of main whose own run is green. Outside a pull request the
+# group is the run itself, as one shared group keeps a single run waiting and cancels the one before it.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test:
