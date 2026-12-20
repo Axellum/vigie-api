@@ -25,7 +25,7 @@ import os
 from abc import ABC, abstractmethod
 from collections import OrderedDict
 from collections.abc import Iterable, Iterator, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from typing import Any, ClassVar, Generic, Optional, TypeVar, get_args, get_origin
@@ -215,12 +215,15 @@ class Fetched(Generic[T]):
     instead of a request to the public API (``UseKeptAnswer``, ADR 0039 amended on 2026-11-30). Always ``stale`` too.
 
     ``restored``: the stale value is the copy kept in the database before a restart (ADR 0099), read back because the provider failed
-    with nothing in memory. Always ``stale`` too."""
+    with nothing in memory. Always ``stale`` too.
+
+    ``age_s``: when stale, seconds since the provider gave the value (``cached_age_s``), set by ``fetch_ex``; ``None`` when fresh."""
 
     value: T
     stale: bool = False
     kept: bool = False
     restored: bool = False
+    age_s: Optional[int] = None
 
 
 class UseKeptAnswer(Exception):
@@ -641,11 +644,11 @@ class BaseCollector(ABC, Generic[T]):
         and whether it was stale (``served_stale``)."""
         witness = freshness.current()
         if witness is None:
-            fetched = await self._fetch_ex(cache_key, force_refresh, **kwargs)
+            fetched = self._aged(cache_key, await self._fetch_ex(cache_key, force_refresh, **kwargs))
             self._note_served(cache_key, fetched.stale)
             return fetched
         try:
-            fetched = await self._fetch_ex(cache_key, force_refresh, **kwargs)
+            fetched = self._aged(cache_key, await self._fetch_ex(cache_key, force_refresh, **kwargs))
         except BaseException:
             self._note_unrepeatable(witness, cache_key)
             raise
@@ -656,6 +659,12 @@ class BaseCollector(ABC, Generic[T]):
         else:
             witness.note(self, cache_key, entry, entry.fresh_until)
         return fetched
+
+    def _aged(self, cache_key: str, fetched: Fetched[T]) -> Fetched[T]:
+        """``fetched`` with the age of its value when it is stale (``Fetched.age_s``)."""
+        if not fetched.stale or fetched.age_s is not None:
+            return fetched
+        return replace(fetched, age_s=self.cached_age_s(cache_key))
 
     def served_stale(self, cache_key: str = "global") -> bool:
         """Whether the value ``fetch`` (or ``fetch_ex``) last handed out for ``cache_key`` was stale: served after a failure, while the
