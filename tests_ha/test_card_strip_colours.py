@@ -28,7 +28,7 @@ from custom_components.vigie.card import CARD_FILE
 from .test_card_forecast_style import strip
 from .test_card_season import text
 from .test_card_sky_style import LORIENT, home
-from .test_card_temperature_colours import CARDS, colder, contrast, over, rgb, worst_on_columns
+from .test_card_temperature_colours import CARDS, COLUMN, colder, contrast, over, rgb, worst_on_columns
 
 pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is not installed here (it is in CI)")
 
@@ -38,7 +38,8 @@ BELOW = {"wind": 19, "gust": 19, "rain": 0.05, "chance": 29, "sun": 0.9, "snow":
 DEGREES = range(-40, 46)
 GOLD = {"dark": ("#FFC94A", 0.25), "light": ("#FFC94A", 0.35)}  # a sunny column of the clouds style
 DAY_START = 1796972400  # 2026-12-11 07:00 UTC, the first step of LORIENT's `rain_hourly`
-DASHES = ("\u2013", "\u2014", "\u2212")
+DASHES = ("\u2013", "\u2014", "\u2212", "--")
+LONE_HYPHEN = re.compile(r"(?<![\w\u00b0])-(?![\w])")  # a hyphen on its own, not in a word nor before a figure
 
 RUNNER = r"""
 const fs = require('fs'), vm = require('vm');
@@ -139,6 +140,58 @@ def test_every_temperature_written_in_the_strips_reads_where_it_is(style: str, b
             assert n > 5 and worst >= 4.5, (key, n, worst)
 
 
+# The line of sunshine of a day of the clouds style: its colour (none for an unknown sunshine) and its words.
+SUN_LINE = re.compile(r'<span class="ds"(?: style="color:(#[0-9a-fA-F]{6})")?>(?:<i [^>]*></i>)?([^<]*)</span>')
+
+
+def sunny() -> dict[str, Any]:
+    """LORIENT with sunny days (made up): up to 8.2 h of sunshine in days of 8 h 40 of daylight, and 0 h on the second."""
+    point = copy.deepcopy(LORIENT)
+    for d, h in zip(point["daily"], (8.2, 0.0, 7.6, 1.5, 3.2, 6.4, 8.0, 0.5), strict=False):
+        d["sunshine_h"] = h
+    return point
+
+
+@pytest.mark.parametrize("point", [LORIENT, sunny()], ids=["real", "sunny"])
+@pytest.mark.parametrize("theme", ["dark", "light"])
+def test_the_line_of_sunshine_of_the_days_of_the_clouds_style_reads_on_its_column(theme: str, point: dict[str, Any]) -> None:
+    """The line of sunshine of each day of the clouds style is written 53 to 67 px down its column (measured in Chromium at 412 px,
+    under the name of the day and its icon), where the gold of a sunny column is stronger than on the grounds the steps are made
+    for: in the colours of their steps, 7 to 9 h read at 2.9:1 to 3.5:1 there in the dark theme (the review of 2026-12-20), and
+    "0 h" at 3.3:1. Each reads at 4.5:1 at least, on every card of the theme, at the top and the foot of the line, on the paint of
+    its column as it is drawn (its stops read between them)."""
+    part = strip(home(point, {"forecast_style": "clouds"}, dark=theme == "dark"), "d")
+    columns, lines = COLUMN.findall(part), SUN_LINE.findall(part)
+    assert len(lines) == len(columns) >= 5, (len(lines), len(columns))
+    worst: tuple[float, str, str] = (99.0, "", "")
+    seen = 0
+    for (_, _, height, paint, *stops), (colour, words) in zip(columns, lines, strict=True):
+        if not colour:
+            continue
+        a0, a1, a2 = (int(s, 16) / 255 for s in stops)
+        for y in (53, 67):
+            f = y / float(height)
+            a = a0 + (a1 - a0) * f / 0.38 if f <= 0.38 else a1 + (a2 - a1) * (f - 0.38) / 0.62
+            for card in CARDS[theme]:
+                worst = min(worst, (round(contrast(rgb(colour), over(card, "#" + paint, a)), 2), words, colour))
+        seen += 1
+    assert seen >= 5 and worst[0] >= 4.5, (seen, worst)
+
+
+def test_an_amount_of_the_hours_of_the_drawn_sky_under_a_tenth_takes_the_first_class_of_the_rain() -> None:
+    """From 0.05 to 0.099 mm in an hour, the drawn sky writes "0,1 mm" under its case, in the first class of the rain, as the
+    amount of the case of now (the review of 2026-12-20: it had no colour, `color:null`). Made up: 0.07 mm in the quarter hour
+    from 08:30 to 08:45 UTC, the second case."""
+    point = copy.deepcopy(LORIENT)
+    for s in point["short_term"]["steps"]:
+        if s["time_utc"] == DAY_START + 3600 + 2700:
+            s.update(precipitation="rain", rain_mm=0.07)
+    hours = strip(home(point), "h")
+    found = re.findall(r'<span class="lb2 sk-t" style="left:[\d.]+px;width:60px;text-align:center;top:[\d.]+px;color:([^"]+)">0,1&nbsp;mm</span>', hours)
+    assert found == [colours()["dark"]["tones"]["rain"][0]], found
+    assert "color:null" not in hours
+
+
 def rainy_days() -> dict[str, Any]:
     """LORIENT with two wet days: the 13th 12 mm with its wettest hour at 3 mm, the 14th 12 mm with one hour at 10 mm (made up)."""
     point = copy.deepcopy(LORIENT)
@@ -166,24 +219,68 @@ def test_the_rain_of_a_day_takes_the_class_of_its_wettest_hour_in_the_three_styl
 
 
 def holed() -> dict[str, Any]:
-    """LORIENT with unknown values: the wind of two hours, the rain of one, and the wind, rain and sunshine of a day."""
+    """LORIENT with unknown values: the wind of two hours, the rain of one, the temperature of one, and the wind, rain and sunshine
+    of a day."""
     point = copy.deepcopy(LORIENT)
     for i in (1, 2):
         point["hourly"][i].update(wind_kmh=None, wind_gust_kmh=None, wind_deg=None)
     point["hourly"][3].update(precipitation_mm=None, precipitation_probability_pct=None)
+    point["hourly"][5].update(temp_c=None, feels_like_c=None)
     point["daily"][2].update(wind_max=None, gust_max=None, wind_deg=None, rain_mm=None, sunshine_h=None)
     return point
 
 
+@pytest.mark.parametrize("dark", [True, False], ids=["dark", "light"])
 @pytest.mark.parametrize("point", [LORIENT, holed()], ids=["real", "holed"])
-@pytest.mark.parametrize("style", ["classic", "clouds", "sky"])
-def test_no_dash_in_the_strips_of_the_three_styles(style: str, point: dict[str, Any]) -> None:
-    page = home(point, {"forecast_style": style})
+@pytest.mark.parametrize("config", [{"forecast_style": "classic"}, {"forecast_style": "clouds"}, {"forecast_style": "sky"},
+                                    {"forecast_style": "sky", "sky_wind": "pills"}, {"forecast_style": "sky", "sky_wind": "line"}],
+                         ids=["classic", "clouds", "sky", "sky-pills", "sky-line"])
+def test_no_dash_in_the_strips_of_the_three_styles(config: dict[str, str], point: dict[str, Any], dark: bool) -> None:
+    """No dash written, nor drawn: the bar of the classic days (a range in per cent of the column) and the line under the rain of
+    the clouds style (in the colour of the hollows, `creux`) under any name of class; an unknown value is left out, not "NaN"."""
+    page = home(point, config, dark=dark)
     for key in ("h", "d"):
         block = strip(page, key)
         assert 'class="kb"' not in block and 'class="rb"' not in block  # the bar of the days, the line under the rain
+        assert not re.search(r'<i [^>]*style="left:[\d.]+%;width:[\d.]+%', block), key  # the bar, by another name
+        assert "#3A4654" not in block and "#C9D1DA" not in block, key  # the line, by another name
+        assert "NaN" not in block and "undefined" not in block and "null" not in block, key
         words = text(block)
-        assert not any(d in words for d in DASHES), (key, words)
+        assert not any(d in words for d in DASHES) and not LONE_HYPHEN.search(words), (key, words)
+
+
+def test_each_kind_of_figure_takes_the_colour_of_its_step() -> None:
+    """A colour of a step worked out and not written is caught (the review of 2026-12-20 left aside: the chance of rain, the
+    sunshine, the snow, the rain of the hours, the wind and the gust of the days). Made up: an hour of 2.5 mm, a dry hour with a
+    chance of 70 %, a day of 6 cm of snow, 6.6 h of sunshine, wind 45 km/h and gusts 65, a day of 3 mm with a chance of 70 % (written
+    where the tile of a day has room, 96 px); 2.4 mm/h in the case of now of the drawn sky."""
+    tones = colours()["dark"]["tones"]
+    point = copy.deepcopy(LORIENT)
+    point["hourly"][2].update(precipitation_mm=2.5, precipitation_probability_pct=70)  # the 2 mm step
+    point["hourly"][4].update(precipitation_mm=0.0, precipitation_probability_pct=70)  # the 60 % step
+    point["daily"][3].update(snowfall_cm=6.0, wind_max=45.0, gust_max=65.0, sunshine_h=6.6)
+    point["daily"][4].update(rain_probability_pct=70, rain_mm=3.0, snowfall_cm=0.0)
+    classic = home(point, {"forecast_style": "classic"})
+    hours, days = strip(classic, "h"), strip(classic, "d")
+    assert f'<span class="kp" style="color:{tones["rain"][3]}">' in hours
+    assert f'<span class="kp" style="color:{tones["chance"][1]}">70&nbsp;%</span>' in hours
+    icon = "(?:<svg .*?</svg>)?"  # the flake, the sun
+    assert re.search(f'<span class="kr" style="color:{tones["snow"][1]}">{icon}6&nbsp;cm</span>', days)
+    assert re.search(f'<span class="ks" style="color:{tones["sun"][2]}">{icon}7 h</span>', days)
+    assert f'<span class="vt2" style="color:{tones["wind"][2]}">45<small>' in days
+    assert f'<small class="kg" style="color:{tones["gust"][3]};font-weight:700">raf. 65</small>' in days
+    wide = strip(home(point, {"forecast_style": "classic"}, width=1000), "d")
+    assert f'<small style="color:{tones["chance"][1]}">70&nbsp;%</small>' in wide
+    clouds = home(point, {"forecast_style": "clouds"})
+    assert f'<span class="pc" style="color:{tones["chance"][1]}">70&nbsp;%' in strip(clouds, "h")
+    # The sunshine of the days of the clouds style, from the gold of its step (lightened on its column), never the grey of the text.
+    suns = [(colour, int(h)) for colour, words in SUN_LINE.findall(strip(clouds, "d")) for h in re.findall(r"(\d+) h", words)]
+    assert sum(h >= 1 for _, h in suns) >= 4, suns
+    assert all(30 <= hue(colour) <= 55 for colour, h in suns if h >= 1), suns
+    # The rain of the case of now of the drawn sky: its strongest rate, 2.4 mm/h (the radar's 5 minutes).
+    point["rain_nowcast"]["rate_5m_mm_h"] = [0.0, 0.0, 2.4, 2.4, 1.2] + [0.0] * (len(point["rain_nowcast"]["rate_5m_mm_h"]) - 5)
+    sky = strip(home(point), "h")
+    assert re.search(rf'text-align:right;top:[\d.]+px;color:{tones["rain"][3]}">0,5&nbsp;mm</span>', sky)
 
 
 def test_an_unknown_wind_is_left_out_not_dashed() -> None:
