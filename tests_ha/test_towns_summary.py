@@ -1,9 +1,11 @@
 """The moment "now" of the card's Map page from the API's summary of the towns (``GET /v1/towns/weather``, ADR 0052 and 0089 of the
 API), as the website draws it (vigie-web ``townsNow.ts``): one answer for the cells it holds, ``/v1/points`` only for the others.
+Its beaches and ski areas are the places of the Map page; a ski area comes with its size (``GET /v1/ski/snow-summary``).
 
 ``townsweather_2026-12-19.json`` is a real answer of the public instance (2026-12-19 at 08:10 UTC), cut down to nine of its 3,832
 rows: the five cells of ``points_basque_2026-11-28.json`` but one (43.5, -1.45 has no town of the list), two of them with two
-towns, and Paris, Lyon and Tokyo."""
+towns, and Paris, Lyon and Tokyo. ``skisnowsummary_2026-12-19.json`` is a real answer of the public instance too (2026-12-19 at
+20:18 UTC), cut down to six of its 2,339 ski areas: Abriès, four of Chamonix and Céüse, whose drop is unknown."""
 
 from __future__ import annotations
 
@@ -20,16 +22,19 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 from pytest_homeassistant_custom_component.typing import WebSocketGenerator
 
-from custom_components.vigie.api import VigieClient, VigieConnectionError, VigieRateLimitedError
+from custom_components.vigie.api import VigieClient, VigieConnectionError, VigieNotFoundError, VigieRateLimitedError
 from custom_components.vigie.towns import (
     FRESH_S,
     GAP_S,
     PLACES_PER_ASK,
+    SIZES_FRESH_S,
+    SIZES_RETRY_S,
     SUMMARY_FRESH_S,
     SUMMARY_MAX_AGE_S,
     SUMMARY_RETRY_S,
     TownsReader,
     join_credits,
+    ski_area_sizes,
     summary_places,
     summary_rows,
 )
@@ -39,6 +44,7 @@ from .payloads import URL
 from .test_towns import CELLS, POINTS, Clock, FakeClient
 
 SUMMARY = recorded("townsweather_2026-12-19.json")
+SIZES = recorded("skisnowsummary_2026-12-19.json")
 READ_UTC = SUMMARY["generated_utc"]  # 2026-12-19 at 08:10:27 UTC; its rows were read at 08:00 UTC
 IN_SUMMARY = [cell for cell in CELLS if cell != (43.5, -1.45)]
 BIARRITZ, BAYONNE = (43.5, -1.55), (43.5, -1.5)
@@ -58,6 +64,10 @@ class SummaryClient(FakeClient):
         self.gate: asyncio.Event | None = None  # /v1/points held until it is set
         self.waiting = False
         self.summary_gate: asyncio.Event | None = None  # /v1/towns/weather held until it is set
+        self.sizes: Any = copy.deepcopy(SIZES)
+        self.sizes_asked = 0
+        self.sizes_error: Exception | None = None
+        self.sizes_gate: asyncio.Event | None = None  # /v1/ski/snow-summary held until it is set
 
     async def points(self, places: list[tuple[float, float]], *, hours: int, days: int) -> Any:
         if self.gate is not None:
@@ -75,6 +85,15 @@ class SummaryClient(FakeClient):
         if etag is not None and etag == self.tag:
             return None, self.renamed or etag
         return copy.deepcopy(self.summary), self.tag
+
+    async def ski_snow_summary(self) -> Any:
+        self.sizes_asked += 1
+        await asyncio.sleep(0)
+        if self.sizes_gate is not None:
+            await self.sizes_gate.wait()
+        if self.sizes_error:
+            raise self.sizes_error
+        return copy.deepcopy(self.sizes)
 
 
 class Wall:
@@ -156,6 +175,9 @@ PLACES = [
     ["beach-aber-ar-biliou-73d0", "Aber ar Biliou", 48.6835, -3.9247, "beach"],
 ]
 BRITTANY, FRANCE = (-5.2, 47.2, -1.0, 48.9), (-5.5, 41.0, 10.0, 51.5)
+FIELDS = ["id", "name", "lat", "lon", "kind", "lifts", "drop_m"]
+# What the card gets of them: the ski area of Abriès with its 6 lifts and its 849 m of drop (1,550 to 2,399 m), the beaches without.
+GIVEN = [[*PLACES[0], 6, 849], [*PLACES[1], None, None], [*PLACES[2], None, None]]
 
 
 def test_the_beaches_and_ski_areas_of_the_summary_are_its_places_with_their_identifier() -> None:
@@ -191,20 +213,120 @@ async def test_the_places_of_a_box_come_with_the_summary_without_a_request_of_th
     towns, client, clock, _ = reader
     client.summary = with_places()
     got = await towns.places(BRITTANY)
-    assert got == {"fields": ["id", "name", "lat", "lon", "kind"], "places": [PLACES[2]], "count": 1, "retry_s": None}
-    assert (await towns.places(FRANCE, ("ski_area",)))["places"] == [PLACES[0]]
+    assert got == {"fields": FIELDS, "places": [GIVEN[2]], "count": 1, "retry_s": None}
+    assert (await towns.places(FRANCE, ("ski_area",)))["places"] == [GIVEN[0]]
     some = await towns.places(FRANCE, limit=2)
-    assert some["places"] == PLACES[:2] and some["count"] == 3
+    assert some["places"] == GIVEN[:2] and some["count"] == 3
     # One answer for the places and for "now": nothing asked again before its time, no /v1/points.
     await towns.read([BIARRITZ], summary=True)
     assert client.summary_asked == [None] and client.asked == []
     # After its time, a 304: the places held stay.
     clock.now += SUMMARY_FRESH_S
-    assert (await towns.places(BRITTANY))["places"] == [PLACES[2]] and client.summary_asked == [None, TAG]
+    assert (await towns.places(BRITTANY))["places"] == [GIVEN[2]] and client.summary_asked == [None, TAG]
     # An answer without the columns (an API before them) leaves the ones held.
     client.summary, client.tag = copy.deepcopy(SUMMARY), '"other"'
     clock.now += SUMMARY_FRESH_S
-    assert (await towns.places(BRITTANY))["places"] == [PLACES[2]] and len(client.summary_asked) == 3
+    assert (await towns.places(BRITTANY))["places"] == [GIVEN[2]] and len(client.summary_asked) == 3
+
+
+def test_the_size_of_a_ski_area_is_its_lifts_and_its_drop_by_its_identifier() -> None:
+    sizes = ski_area_sizes(SIZES)
+    assert sizes == {
+        "ski-abries-ebfb": (6, 849),
+        "ski-aiguille-du-midi-chamonix-5b6c": (4, 2741),
+        "ski-ceuse-6dc7": (0, None),  # no lift gives a height
+        "ski-les-chosalets-chamonix-b35b": (1, 57),
+        "ski-les-grands-montets-2b69": (7, 1523),
+        "ski-les-houches-chamonix-5466": (14, 890),
+    }
+    wrong = [
+        {"id": "a", "lifts": True, "foot_m": 2000, "top_m": 1500},  # a boolean, a top under its foot
+        {"id": "b", "lifts": -1, "foot_m": None, "top_m": 1500},
+        {"id": "", "lifts": 3},
+        {"name": "no id", "lifts": 3},
+        "not an area",
+    ]
+    assert ski_area_sizes({"areas": wrong}) == {"a": (None, None), "b": (None, None)}
+    assert ski_area_sizes({"status": "ok"}) is None and ski_area_sizes(None) is None
+
+
+async def test_the_ski_areas_come_with_their_size_read_once_a_day_and_the_beaches_ask_none(
+    reader: tuple[TownsReader, SummaryClient, Clock, Wall],
+) -> None:
+    towns, client, clock, _ = reader
+    client.summary = with_places()
+    assert (await towns.places(BRITTANY, ("beach",)))["places"] == [GIVEN[2]] and client.sizes_asked == 0
+    assert (await towns.places(FRANCE))["places"] == GIVEN and client.sizes_asked == 1
+    clock.now += SIZES_FRESH_S - 1
+    assert (await towns.places(FRANCE, ("ski_area",)))["places"] == [GIVEN[0]] and client.sizes_asked == 1
+    # A day after, asked again; one that cannot be read leaves the size held, and is asked again 5 minutes later.
+    client.sizes_error = VigieConnectionError("down")
+    clock.now += 1
+    got = await towns.places(FRANCE, ("ski_area",))
+    assert got["places"] == [GIVEN[0]] and got["retry_s"] is None and client.sizes_asked == 2
+    clock.now += SIZES_RETRY_S - 1
+    await towns.places(FRANCE, ("ski_area",))
+    assert client.sizes_asked == 2
+    client.sizes_error, client.sizes["areas"][0]["lifts"] = None, 7
+    clock.now += 1
+    assert (await towns.places(FRANCE, ("ski_area",)))["places"] == [[*PLACES[0], 7, 849]] and client.sizes_asked == 3
+
+
+async def test_ski_areas_without_their_size_are_given_and_it_is_asked_again_5_minutes_later_behind_once_held() -> None:
+    # An instance before the route (404), or one that does not answer: the ski areas come without their size (the card then ranks
+    # them by name), with no `retry_s`, which would keep the card from asking another box meanwhile; the next ask 5 minutes later
+    # reads it. Held, it is read again behind (`spawn`): the places of a box never wait for it.
+    client, clock, wall = SummaryClient(), Clock(), Wall()
+    jobs: list[Any] = []
+    towns = TownsReader(client, clock, wall=wall, spawn=lambda job: jobs.append(asyncio.ensure_future(job)) or jobs[-1])  # type: ignore[arg-type]
+    client.summary, client.sizes_error = with_places(), VigieNotFoundError("too old")
+    got = await towns.places(FRANCE)
+    assert got["places"] == [[*PLACES[0], None, None], *GIVEN[1:]] and got["retry_s"] is None
+    client.sizes_error = None
+    clock.now += SIZES_RETRY_S - 1
+    assert (await towns.places(FRANCE))["places"][0] == [*PLACES[0], None, None] and client.sizes_asked == 1
+    clock.now += 1
+    got = await towns.places(FRANCE)
+    assert got["places"] == GIVEN and got["retry_s"] is None and client.sizes_asked == 2  # waited for: none held
+    await asyncio.gather(*jobs)  # the summary, read again behind meanwhile (its own time)
+    client.sizes_gate = asyncio.Event()
+    clock.now += SIZES_FRESH_S
+    got = await asyncio.wait_for(towns.places(FRANCE), 1)  # held: read behind, the one held given meanwhile
+    assert got["places"] == GIVEN and not client.sizes_gate.is_set()
+    client.sizes_error = VigieConnectionError("down")
+    client.sizes_gate.set()
+    await asyncio.gather(*jobs)
+    assert client.sizes_asked == 3 and (await towns.places(FRANCE))["places"] == GIVEN  # kept when that read fails
+
+
+async def test_a_read_of_the_size_cut_short_is_asked_again_5_minutes_later(reader: tuple[TownsReader, SummaryClient, Clock, Wall]) -> None:
+    # The card gone while the first size was read (its ask cancelled): asked again 5 minutes later, not a day.
+    towns, client, clock, _ = reader
+    client.summary, client.sizes_gate = with_places(), asyncio.Event()
+    ask = asyncio.ensure_future(towns.places(FRANCE))
+    while client.sizes_asked < 1:
+        await asyncio.sleep(0)
+    ask.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await ask
+    client.sizes_gate = None
+    clock.now += SIZES_RETRY_S
+    assert (await towns.places(FRANCE))["places"] == GIVEN and client.sizes_asked == 2
+
+
+def test_a_box_spread_keeps_the_biggest_ski_area_of_each_of_its_squares() -> None:
+    # More places than one answer gives: the biggest ski areas come first, so the one kept in a square is the biggest.
+    towns = TownsReader(SummaryClient())  # type: ignore[arg-type]
+    towns._places = [
+        ["ski-les-chosalets-chamonix-b35b", "Les Chosalets (Chamonix)", 45.95, 6.95, "ski_area"],
+        ["ski-les-grands-montets-2b69", "Les Grands Montets", 45.951, 6.951, "ski_area"],
+        ["ski-ceuse-6dc7", "Céüse", 44.5, 5.9, "ski_area"],
+        ["beach-x", "Plage", 45.952, 6.952, "beach"],
+    ]
+    towns._sizes = ski_area_sizes(SIZES) or {}
+    towns._summary_asked = towns._sizes_asked = 0.0
+    got = asyncio.run(towns.places((5.5, 44.0, 7.5, 46.5), limit=2))  # two squares: Céüse alone, the three of Chamonix
+    assert [place[0] for place in got["places"]] == ["ski-les-grands-montets-2b69", "ski-ceuse-6dc7"] and got["count"] == 4
 
 
 async def test_the_places_never_wait_for_the_points_of_a_screen(reader: tuple[TownsReader, SummaryClient, Clock, Wall]) -> None:
@@ -215,7 +337,7 @@ async def test_the_places_never_wait_for_the_points_of_a_screen(reader: tuple[To
     while not client.waiting:
         await asyncio.sleep(0)
     got = await asyncio.wait_for(towns.places(BRITTANY), 1)
-    assert got["places"] == [PLACES[2]] and client.summary_asked == [None] and not screen.done()
+    assert got["places"] == [GIVEN[2]] and client.summary_asked == [None] and not screen.done()
     client.gate.set()
     assert (await screen)["towns"][0]["weather"] is not None
 
@@ -225,14 +347,14 @@ async def test_a_summary_that_fails_says_when_to_ask_the_places_again_and_keeps_
 ) -> None:
     towns, client, clock, _ = reader
     client.summary, client.summary_error = with_places(), VigieConnectionError("down")
-    assert await towns.places(BRITTANY) == {"fields": ["id", "name", "lat", "lon", "kind"], "places": [], "count": 0, "retry_s": SUMMARY_RETRY_S}
+    assert await towns.places(BRITTANY) == {"fields": FIELDS, "places": [], "count": 0, "retry_s": SUMMARY_RETRY_S}
     client.summary_error = None
     clock.now += SUMMARY_RETRY_S
-    assert (await towns.places(BRITTANY))["places"] == [PLACES[2]]
+    assert (await towns.places(BRITTANY))["places"] == [GIVEN[2]]
     client.summary_error = VigieConnectionError("down again")
     clock.now += SUMMARY_FRESH_S
     got = await towns.places(BRITTANY)
-    assert got["places"] == [PLACES[2]] and got["retry_s"] is None and len(client.summary_asked) == 3
+    assert got["places"] == [GIVEN[2]] and got["retry_s"] is None and len(client.summary_asked) == 3
 
 
 async def test_after_a_summary_that_could_not_be_read_the_next_ask_waits_for_it_while_none_is_held() -> None:
@@ -246,13 +368,13 @@ async def test_after_a_summary_that_could_not_be_read_the_next_ask_waits_for_it_
     client.summary_error = None
     clock.now += SUMMARY_RETRY_S
     got = await towns.places(BRITTANY)
-    assert got["places"] == [PLACES[2]] and got["retry_s"] is None and jobs == []
+    assert got["places"] == [GIVEN[2]] and got["retry_s"] is None and jobs == []
     # Held, the next one past its time is read behind: the places held are given at once.
     client.summary_error = VigieConnectionError("down again")
     clock.now += SUMMARY_FRESH_S
-    assert (await towns.places(BRITTANY))["places"] == [PLACES[2]] and len(jobs) == 1
+    assert (await towns.places(BRITTANY))["places"] == [GIVEN[2]] and len(jobs) == 1
     await asyncio.gather(*jobs)
-    assert (await towns.places(BRITTANY))["places"] == [PLACES[2]]  # what was read stays served after a failure behind
+    assert (await towns.places(BRITTANY))["places"] == [GIVEN[2]]  # what was read stays served after a failure behind
 
 
 async def test_after_a_summary_that_failed_the_towns_of_a_screen_never_wait_for_the_next_one() -> None:
@@ -277,7 +399,7 @@ async def test_after_a_summary_that_failed_the_towns_of_a_screen_never_wait_for_
     screen = await asyncio.wait_for(towns.read([BIARRITZ], summary=True), 1)
     assert screen["towns"][0]["now"] is None and screen["towns"][0]["weather"] is not None  # read through /v1/points meanwhile
     client.summary_gate.set()
-    assert (await places)["places"] == [PLACES[2]]
+    assert (await places)["places"] == [GIVEN[2]]
 
 
 async def test_places_held_from_an_answer_too_old_to_draw_do_not_make_the_next_ask_wait() -> None:
@@ -286,9 +408,9 @@ async def test_places_held_from_an_answer_too_old_to_draw_do_not_make_the_next_a
     jobs: list[Any] = []
     towns = TownsReader(client, clock, wall=wall, spawn=lambda job: jobs.append(asyncio.ensure_future(job)) or jobs[-1])  # type: ignore[arg-type]
     client.summary = {**with_places(), "stale": True}
-    assert (await towns.places(BRITTANY))["places"] == [PLACES[2]] and towns._summary == {}
+    assert (await towns.places(BRITTANY))["places"] == [GIVEN[2]] and towns._summary == {}
     clock.now += SUMMARY_FRESH_S
-    assert (await towns.places(BRITTANY))["places"] == [PLACES[2]] and len(jobs) == 1
+    assert (await towns.places(BRITTANY))["places"] == [GIVEN[2]] and len(jobs) == 1
     await asyncio.gather(*jobs)
 
 
@@ -313,7 +435,7 @@ async def test_a_box_of_more_places_than_one_answer_gives_has_them_spread_over_i
     assert sum(lon < -3.1 for lon in lons) in (4, 5, 6)  # as many on each half, give or take one
     ids = [place[0] for place in got["places"]]
     assert ids[0] == "beach-aber-ar-biliou-73d0" and ids[1:] == sorted(ids[1:])  # in the order of the answer
-    assert (await towns.places(BRITTANY, ("beach",), limit=41))["places"] == [PLACES[2], *[[r[f["place_id"]], r[f["name"]], r[f["lat"]], r[f["lon"]], "beach"] for r in coast]]
+    assert (await towns.places(BRITTANY, ("beach",), limit=41))["places"] == [GIVEN[2], *[[r[f["place_id"]], r[f["name"]], r[f["lat"]], r[f["lon"]], "beach", None, None] for r in coast]]
 
 
 async def test_a_box_across_the_antimeridian_spreads_its_places_over_both_its_sides(
@@ -579,15 +701,17 @@ async def test_the_card_asks_the_places_of_a_box_through_home_assistant(
     hass: HomeAssistant, hass_ws_client: WebSocketGenerator, aioclient_mock: AiohttpClientMocker, biarritz: MockConfigEntry
 ) -> None:
     aioclient_mock.get(f"{URL}/v1/towns/weather", json=with_places(), headers={"ETag": TAG})
+    aioclient_mock.get(f"{URL}/v1/ski/snow-summary", json=SIZES)
     client = await hass_ws_client(hass)
     await client.send_json_auto_id({"type": "vigie/card/town_places", "bbox": list(BRITTANY)})
     reply = await client.receive_json()
     assert reply["success"], reply
-    assert reply["result"]["places"] == [PLACES[2]] and reply["result"]["fields"][0] == "id" and reply["result"]["count"] == 1
+    assert reply["result"]["places"] == [GIVEN[2]] and reply["result"]["fields"][0] == "id" and reply["result"]["count"] == 1
     await client.send_json_auto_id({"type": "vigie/card/town_places", "bbox": list(FRANCE), "kinds": ["ski_area"], "limit": 5})
     reply = await client.receive_json()
-    assert reply["success"] and reply["result"]["places"] == [PLACES[0]]
-    assert [call[1].path for call in aioclient_mock.mock_calls].count("/v1/towns/weather") == 1
+    assert reply["success"] and reply["result"]["places"] == [GIVEN[0]]
+    paths = [call[1].path for call in aioclient_mock.mock_calls]
+    assert paths.count("/v1/towns/weather") == 1 and paths.count("/v1/ski/snow-summary") == 1
     wrongs = (
         {"bbox": [-1.0, 48.9, -5.2, 47.2]},  # its south above its north
         {"bbox": list(BRITTANY), "kinds": ["town"]},
