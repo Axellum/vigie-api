@@ -19,6 +19,8 @@ Recorded on `2026-11-16` from the Météo-France `DPBRA/v1` API (Licence Ouverte
   (massif 3, Mont-Blanc; danger 2 below and 3 above 2,700 m, typical situations 2 and 4, every aspect marked).
 - `meteofrance_bra_haute_bigorre.xml`: same call with `id-massif=66` (Haute-Bigorre; danger 1, one band, typical situation 6 =
   "pas de situation prédominante", no aspect marked).
+- `meteofrance_bra_haute_bigorre_rising.xml`: same call with `id-massif=66`, recorded on `2026-12-20` (the bulletin written on 19 December
+  for the 20th: danger 2 rising to 3 during the day, `EVOLURISQUE1="3"`, "Indice de risque limité évoluant en marqué.").
 
 Written by Météo-France with Paris wall-clock dates and CRLF line endings (converted to LF here, as everywhere in the repository).
 

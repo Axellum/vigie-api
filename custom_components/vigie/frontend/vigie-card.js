@@ -215,7 +215,7 @@ const TEXT = {
     iso_steady: 'stable sur 3 jours', fresh_snow: 'Neige fraîche', snow_none: 'rien sur {n} jours', chance_p: 'chance {p}&nbsp;%',
     aval_no_bulletin: 'pas de bulletin', aval_not_covered: 'non couvert', aval_bulletin: 'Bulletin d\u2019avalanches',
     aval_above: 'au-dessus de {a}', aval_below: 'en dessous de {b}', aval_between: 'de {a} à {b}', aval_all: 'à toutes les altitudes',
-    aval_treeline: 'la limite des arbres', aval_morning: 'le matin, ', aval_afternoon: 'l\u2019après-midi, ', aspects_all: 'toutes les pentes',
+    aval_treeline: 'la limite des arbres', aval_earlier: 'd\u2019abord, ', aval_later: 'puis, ', aval_peak: 'maximum du bulletin', aspects_all: 'toutes les pentes',
     aspects: 'pentes {l}', aspect_names: ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'], trend: 'Tendance : {t}', trend_decreasing: 'en baisse',
     trend_steady: 'stable', trend_increasing: 'en hausse', next_bulletin: 'Ensuite : {t}',
     aval_none: 'Pas de bulletin d\u2019avalanche en cours pour ce lieu (hors saison, ou bulletin expiré).',
@@ -455,7 +455,7 @@ const TEXT = {
     iso_steady: 'steady for 3 days', fresh_snow: 'Fresh snow', snow_none: 'none in {n} days', chance_p: '{p}&nbsp;% chance',
     aval_no_bulletin: 'no bulletin', aval_not_covered: 'not covered', aval_bulletin: 'Avalanche bulletin',
     aval_above: 'above {a}', aval_below: 'below {b}', aval_between: 'from {a} to {b}', aval_all: 'at every altitude',
-    aval_treeline: 'the treeline', aval_morning: 'morning, ', aval_afternoon: 'afternoon, ', aspects_all: 'every aspect',
+    aval_treeline: 'the treeline', aval_earlier: 'earlier, ', aval_later: 'later, ', aval_peak: 'bulletin maximum', aspects_all: 'every aspect',
     aspects: 'aspects {l}', aspect_names: ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'], trend: 'Trend: {t}', trend_decreasing: 'decreasing',
     trend_steady: 'steady', trend_increasing: 'increasing', next_bulletin: 'Next: {t}',
     aval_none: 'No avalanche bulletin in force for this place (off season, or the bulletin expired).',
@@ -4645,9 +4645,11 @@ function aspectRose(c, on, col, size) {
   });
   return s + '</svg>';
 }
+// A band and, when its level changes during the day, which part of the day: "earlier" and "later" of CAAML, said as such, never as
+// a morning and an afternoon (Météo-France gives no hour for "limité évoluant en marqué", nor does the standard).
 function bandText(c, e, period) {
   const lo = e ? boundText(c, e.lower_bound) : null, hi = e ? boundText(c, e.upper_bound) : null;
-  const when = period === 'earlier' ? c.t('aval_morning') : period === 'later' ? c.t('aval_afternoon') : '';
+  const when = period === 'earlier' ? c.t('aval_earlier') : period === 'later' ? c.t('aval_later') : '';
   return when + (lo && hi ? c.t('aval_between', { a: lo, b: hi }) : lo ? c.t('aval_above', { a: lo }) : hi ? c.t('aval_below', { b: hi }) : c.t('aval_all'));
 }
 function aspectsText(c, list) {
@@ -4658,17 +4660,31 @@ function aspectsText(c, list) {
 
 // The name of the area of a bulletin, never its code (Euregio gives its code as its name: "AT-07-14-03").
 const avalArea = (A) => (typeof A.region_name === 'string' && A.region_name !== A.region_id && !/^[A-Z]{2}(-[0-9A-Z]+)+$/.test(A.region_name) ? A.region_name : null);
-// What a bulletin says: its levels by altitude (three at most, the upper bands first), its problems (two at most) and the aspects they share.
+// What a bulletin says: its levels by altitude (three at most: the highest kept, shown from the upper bands down and each band in the order of
+// its day; the same level earlier and later in a band is that level all day), its problems (two at most) and the aspects they share. Bands
+// that stay under the maximum of the bulletin (a level dropped on the way) end with that maximum, so the page never says less than its square.
+const PERIOD_ORDER = { earlier: 0, later: 2 };
 function avalParts(c, b) {
-  const seen = new Set();
-  const bands = (Array.isArray(b.danger_ratings) ? b.danger_ratings : []).filter((r) => r && num(r.level) && r.level >= 1 && r.level <= 5)
-    .map((r) => ({ level: r.level, text: bandText(c, r.elevation, r.valid_time_period), up: r.elevation && r.elevation.lower_bound != null ? 0 : r.elevation && r.elevation.upper_bound != null ? 1 : 2 }))
-    .filter((x) => { const k = `${x.level}|${x.text}`; if (seen.has(k)) return false; seen.add(k); return true; })
-    .sort((a, b2) => a.up - b2.up || b2.level - a.level).slice(0, 3);
+  const kept = new Map();
+  for (const r of (Array.isArray(b.danger_ratings) ? b.danger_ratings : []).filter((x) => x && num(x.level) && x.level >= 1 && x.level <= 5)) {
+    const where = bandText(c, r.elevation, null), period = PERIOD_ORDER[r.valid_time_period] ?? 1, had = kept.get(`${r.level}|${where}`);
+    if (had) { if (had.period !== period) { had.period = 1; had.text = where; } continue; }
+    kept.set(`${r.level}|${where}`, { level: r.level, text: bandText(c, r.elevation, r.valid_time_period), period, up: r.elevation && r.elevation.lower_bound != null ? 0 : r.elevation && r.elevation.upper_bound != null ? 1 : 2 });
+  }
+  const bands = [...kept.values()].sort((a, b2) => b2.level - a.level).slice(0, 3)
+    .sort((a, b2) => a.up - b2.up || a.period - b2.period || b2.level - a.level);
+  const top = num(b.max_danger_level) && b.max_danger_level >= 1 && b.max_danger_level <= 5 ? b.max_danger_level : null;
+  if (top && bands.length && Math.max(...bands.map((x) => x.level)) < top) bands.push({ level: top, text: c.t('aval_peak'), period: 1, up: 3, peak: true });
   const problems = (Array.isArray(b.avalanche_problems) ? b.avalanche_problems : []).filter((p) => p && typeof p.problem_type === 'string').slice(0, 2);
   const on = new Set(problems.flatMap((p) => (Array.isArray(p.aspects) ? p.aspects : []).map((a) => String(a).toUpperCase())));
   return { bands, problems, on };
 }
+// The level of the square: the maximum the bulletin gives, never under one of its own bands.
+const avalTop = (b, A, bands) => {
+  const said = num(b.max_danger_level) ? b.max_danger_level : num(A.max_danger_level) ? A.max_danger_level : null;
+  const most = bands.length ? Math.max(...bands.map((x) => x.level)) : null;
+  return said != null && most != null ? Math.max(said, most) : said ?? most ?? undefined;
+};
 const problemName = (c, p) => TEXT[c.lang][`problem_${p.problem_type}`] || p.problem_type.replace(/_/g, ' ');
 
 // The bulletin in force: its levels by altitude, the aspects of its problems on a rose, the problems and what comes next.
@@ -4682,7 +4698,7 @@ function bulletinBlock(c, A, w) {
     return `<div class="bloc">${head}<div class="t2" style="font-size:13px">${words}</div></div>`;
   }
   const { bands, problems, on } = avalParts(c, b);
-  const level = num(b.max_danger_level) ? b.max_danger_level : num(A.max_danger_level) ? A.max_danger_level : bands[0]?.level, col = level ? c.P[avalancheTone(level)] : c.P.t3;
+  const level = avalTop(b, A, bands), col = level ? c.P[avalancheTone(level)] : c.P.t3;
   const rows = bands.map((x) => { const k = c.P[avalancheTone(x.level)]; return `<div class="bd" style="background:${alpha(k, 0.16)};border-color:${alpha(k, 0.5)}"><b style="color:${k}">${x.level}</b><span>${x.text}</span></div>`; }).join('');
   const size = w >= 360 ? 78 : 66, three = w >= 520;
   const texts = [];
@@ -4872,13 +4888,15 @@ function mountainSummary(c, M, S) {
   let sq = '', title = '', lines = [], rose = '', col = P.t3;
   if (A && b) {
     const { bands, problems, on } = avalParts(c, b), area = avalArea(A);
-    const level = num(b.max_danger_level) ? b.max_danger_level : num(A.max_danger_level) ? A.max_danger_level : bands[0]?.level;
+    const level = avalTop(b, A, bands);
     col = level ? P[avalancheTone(level)] : P.t3;
     const high = bands.reduce((a, x) => (!a || x.level > a.level ? x : a), null);
     const word = level ? cap(c.t('aval_word')[level]) : '';
-    title = [area ? esc(area) : '', `${word}${high && high.level === level ? ` ${high.text}` : ''}`.trim()].filter(Boolean).join(' \u00b7 ');
+    // The band of the maximum in the title when it holds all day; else it stays with the others, with its part of the day.
+    const inTitle = high && high.level === level && high.period === 1 && !high.peak;
+    title = [area ? esc(area) : '', `${word}${inTitle ? ` ${high.text}` : ''}`.trim()].filter(Boolean).join(' \u00b7 ');
     sq = `<span class="sq" style="background:${col};color:${P.sur};border-color:${col}">${level ?? '\u2013'}</span>`;
-    const others = bands.filter((x) => x !== high).map((x) => `${x.level} ${x.text}`);
+    const others = bands.filter((x) => !(inTitle && x === high) && !x.peak).map((x) => `${x.level} ${x.text}`);
     const names = problems.map((p) => problemName(c, p));
     const sub = [others.join(', '), names.length ? cap(names.join(', ')) : ''].filter(Boolean).join(' \u00b7 ');
     if (sub) lines.push(sub);
