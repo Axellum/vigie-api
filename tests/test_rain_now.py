@@ -656,12 +656,19 @@ def test_the_radar_sets_the_intensity_of_the_models_rain_and_keeps_its_family(ra
         assert weather_code_now(80, within_1_km, 13.6) == (80, 81, 82)[level]
 
 
-def test_the_rate_is_the_one_of_the_place_when_it_rains_there() -> None:
-    """As for a code without precipitation (ADR 0082): the class of the pixel of the place, the disc of 1 km only when nothing is
-    measured in that pixel."""
-    light_here_heavy_close_by = RainNow(image_utc=0, at_mm_h=0.5, near_mm_h=16.0, far_mm_h=16.0)
-    assert weather_code_now(65, light_here_heavy_close_by, 13.6) == 61
-    assert weather_code_now(82, light_here_heavy_close_by, 13.6) == 80
+def test_the_rate_is_the_strongest_class_within_1_km_the_place_included() -> None:
+    """The drops measured some hundreds of metres up drift with the wind, and a place lies anywhere in its 500 m cell (ADR 0082): the
+    intensity is the strongest class within 1 km, the pixel of the place included, whether that pixel is wet or dry."""
+    trace_here_heavy_close_by = RainNow(image_utc=0, at_mm_h=0.1, near_mm_h=16.0, far_mm_h=16.0)
+    assert weather_code_now(65, trace_here_heavy_close_by, 13.6) == 65
+    assert weather_code_now(61, trace_here_heavy_close_by, 13.6) == 65
+    assert weather_code_now(82, trace_here_heavy_close_by, 13.6) == 82
+    assert weather_code_now(3, trace_here_heavy_close_by, 13.6) == 65  # a code without precipitation takes the same rate
+    light_here_moderate_close_by = RainNow(image_utc=0, at_mm_h=0.5, near_mm_h=4.0, far_mm_h=4.0)
+    assert weather_code_now(65, light_here_moderate_close_by, 13.6) == 63
+    # The lightest class alone within 1 km is not rain measured (ADR 0082): the model's code is kept, the bound does not move.
+    assert weather_code_now(65, RainNow(image_utc=0, at_mm_h=0.0, near_mm_h=0.1, far_mm_h=16.0), 13.6) == 65
+    assert weather_code_now(61, RainNow(image_utc=0, at_mm_h=0.0, near_mm_h=0.1, far_mm_h=16.0), 13.6, 2.0) == 61  # nor with P2
 
 
 @pytest.mark.parametrize("model", [61, 63, 65, 80, 81, 82])

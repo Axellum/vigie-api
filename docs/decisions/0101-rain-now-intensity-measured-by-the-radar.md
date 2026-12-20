@@ -21,9 +21,14 @@ intensity is the hour's of a grid of kilometres; the radar measures the 5 minute
 the intensity of the model's rain is the radar's; the kind stays the model's:
 
 - rain (61, 63, 65) and showers (80, 81, 82) keep their family and take the intensity of the rate measured: slight below 2 mm/h,
-  moderate below 8, heavy from 8 (see the bounds below). The rate is the class of the pixel of the place, else the strongest
-  class within 1 km, as in ADR 0082. A rate below the model's lowers it too: 0.5 mm/h
-  measured on the place where the model says heavy rain is a slight rain.
+  moderate below 8, heavy from 8 (see the bounds below). The rate is the strongest class measured within 1 km, the pixel of the
+  place included, whether that pixel is wet or dry, for the reason ADR 0082 reads the disc of 1 km: the drops measured some
+  hundreds of metres up drift with the wind before they reach the ground, and a place lies anywhere in its 500 m cell. A code
+  without precipitation turned into rain takes the same rate.
+  (This was decided at the review of this change, by the session that led it, not quoted from the owner: a first version read the
+  pixel of the place first, and lowered a heavy rain of the model to a slight one under 0.1 mm/h in that pixel with 16 mm/h within
+  1 km.) The bound of rain measured does not move: the lightest class alone within 1 km is not rain measured. A rate below the
+  model's lowers it too: 0.5 mm/h measured within 1 km where the model says heavy rain is a slight rain.
 - drizzle (51, 53, 55) is kept under a slight rate and becomes rain (63, 65) at a moderate or heavy one. The radar cannot tell a
   drizzle from a slight rain (both are its first classes, and ADR 0082 leaves drizzle to the model for that reason), but a rate of
   2 mm/h or more is not a drizzle: it is the case of 2026-12-20 with another code of the model.
@@ -62,6 +67,9 @@ in a change of their own.
 - No new request and no new field: the classes are already read for "it rains now".
 - **A class, not a rate.** The rate is the lowest of its class (ADR 0082): the class of 2 to 4 mm/h is read as 2, moderate; the
   class of 4 to 8 as 4, moderate; the class of 8 to 16 as 8, heavy.
+- **The bar of now of the card and of the app** reads the class of the pixel of the place first, and the disc of 1 km only when
+  that pixel is dry (`vigie-card.js`, `Models.kt` of vigie-web): with a trace in the pixel and a heavy shower within 1 km, the code
+  of now says heavy rain and that bar a slight one, until they read the strongest class as well.
 - **Until the app and the card take the same bounds**, two classes are worded differently on the same screen: the class of 1 to 2
   mm/h is a slight rain for the code of now and a moderate one for the words of the hour, the class of 4 to 8 a moderate rain for
   the code and a heavy one for the words of the hour.

@@ -354,9 +354,10 @@ def intensity_of(rate_mm_h: float) -> int:
 
 
 def measured_rate(rain_now: RainNow) -> float:
-    """The rate the radar measured on the place (``RainNow.wet``): the class of its pixel, else the strongest class within
-    ``NEAR_RADIUS_M``."""
-    return rain_now.at_mm_h if rain_now.at_mm_h > 0 else rain_now.near_mm_h
+    """The rate the radar measured on the place (``RainNow.wet``): the strongest class within ``NEAR_RADIUS_M``, the pixel of the
+    place included, whether that pixel is wet or dry. The drops measured some hundreds of metres up drift with the wind, and a place
+    lies anywhere in its 500 m cell (ADR 0082, 0101)."""
+    return max(rain_now.at_mm_h, rain_now.near_mm_h)
 
 
 def code_of_measured_rain(rain_now: RainNow, temp_c: Optional[float], forecast_now_mm_h: Optional[float] = None) -> int:

@@ -2,7 +2,7 @@
 0100 of the API), for the rain of now read between two reads of ``/v1/point``: ``/v1/rain/soon`` carries no weather code.
 
 Rain now (``wet_now`` from the radar) turns a code without precipitation into rain (slight, moderate or heavy, as snow below 0.5 deg
-C), at the rate measured on the place, else at the rate of the forecast's step of now (the API says it rains there when that step is
+C), at the strongest rate measured within 1 km of the place, else at the rate of the forecast's step of now (the API says it rains there when that step is
 wet and the radar measures a shower within 5 km); rain measured on the place sets the intensity of the model's rain and showers, and
 turns its drizzle into rain at a moderate or heavy rate (ADR 0101 of the API); no rain now and no rain measured within 1 km turn a
 code of rain into an overcast sky. Nothing of Home Assistant is imported here: the API's own tests load this
@@ -64,10 +64,10 @@ def weather_code_of_now(
     wet = place.get("wet_now") is True
     at = _number(place.get("radar_mm_h")) or 0.0
     measured = wet and (at >= AT_POINT_MM_H or (near or 0.0) >= NEAR_MM_H)  # rain measured on the place
-    measured_rate = at if at > 0 else near or 0.0
+    measured_rate = max(at, near or 0.0)  # the strongest class within 1 km, the pixel of the place included
     code = model
     if wet and model not in PRECIPITATION_CODES:
-        # the rate measured on the place, else the forecast's step of now, with a shower measured close by
+        # the strongest rate measured within 1 km, else the forecast's step of now, with a shower measured close by
         level = _intensity(measured_rate if measured else forecast_step_now(place, now_s) or 0.0)
         temp = _number(current.get("temp_c"))
         code = (71, 73, 75)[level] if temp is not None and temp < SNOW_BELOW_C else (61, 63, 65)[level]

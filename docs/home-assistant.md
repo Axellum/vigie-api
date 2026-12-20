@@ -277,8 +277,8 @@ at the median and up to 19). It changes the rain sensors and the condition of th
   (otherwise the forecast's step), and so is the start of the Météo-France-style "next rain" sensor while it
   rains; the card says "it is raining" from the radar too. These, the 5-minute rates and `start_utc` are those of the latest
   read of `/v1/rain/soon` (every 5 minutes, see above), the quarter hours those of `/v1/point`. The condition of the weather
-  entity follows the radar as the API sets it (rain now turns a sky without precipitation into rain, at the rate measured on the
-  place or else the forecast's; rain measured on the place sets the intensity of the model's rain or showers, ADR 0101; no rain
+  entity follows the radar as the API sets it (rain now turns a sky without precipitation into rain, at the strongest rate
+  measured within 1 km of the place or else the forecast's; rain measured on the place sets the intensity of the model's rain or showers, ADR 0101; no rain
   now and none within 1 km turns rain into an overcast sky; the rule is
   `custom_components/vigie/rain_now.py`, checked against the API's).
   In Martinique and Guadeloupe the API gives only the **next half hour** (Météo-France's radar extended by Vigie,
