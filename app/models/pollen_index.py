@@ -6,6 +6,8 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
 
+from app.models.stale_answer import StaleAnswer
+
 PollenIndexStatus = Literal["available", "outside_coverage", "unavailable"]
 # Atmo France's words for the six levels of the index, in French as Atmo publishes them; the English words of the API are ours.
 POLLEN_LEVEL_LABELS: dict[int, str] = {1: "very low", 2: "low", 3: "moderate", 4: "high", 5: "very high", 6: "extremely high"}
@@ -37,8 +39,10 @@ class PollenIndexDay(BaseModel):
     )
 
 
-class PollenIndexResponse(BaseModel):
-    """The pollen index of the commune of a position, from today: the day, the next day and, when the association gives it, the day after."""
+class PollenIndexResponse(StaleAnswer):
+    """The pollen index of the commune of a position, from today: the day, the next day and, when the association gives it, the day after.
+
+    When Atmo France cannot be read, its last answer is served up to 48 hours old, with ``stale`` and ``fetched_age_s``."""
 
     status: PollenIndexStatus
     lat: float

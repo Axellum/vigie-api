@@ -22,7 +22,7 @@ from typing import Any, Optional
 import httpx
 
 from app import clock
-from app.collectors.base import BaseCollector, Collected
+from app.collectors.base import BaseCollector, Collected, Fetched
 
 PROVIDER_ID = "atmo_pollen"
 WFS_URL = "https://data.atmo-france.org/geoserver/ind_pol/ows"
@@ -165,5 +165,6 @@ class AtmoPollenCollector(BaseCollector[dict[str, PollenCommune]]):
         value = await clock.run_blocking(parse_pollen_csv, response.content)
         return Collected(value)
 
-    async def fetch_communes(self) -> dict[str, PollenCommune]:
-        return await self.fetch("france")
+    async def fetch_communes(self) -> Fetched[dict[str, PollenCommune]]:
+        """The index of every commune, and whether it is the last answer served after a failure (``stale``)."""
+        return await self.fetch_ex("france")

@@ -380,8 +380,12 @@ class _HazardMemo:
 
 
 def _served_stale(collector: Any) -> bool:
-    """Whether the value ``collector.fetch()`` just handed back is its last answer served after a failure (the same test as the
-    readings of ``_note_source_reads``): the last request failed, or the circuit keeps the provider from being asked."""
+    """Whether the value ``collector.fetch()`` just handed back is its last answer, served stale (the same test as the readings of
+    ``_note_source_reads``): the read said so (``served_stale``: after a failure, with the call budget used up, or the copy kept
+    before a restart), or the last request failed, or the circuit keeps the provider from being asked."""
+    served = getattr(collector, "served_stale", None)
+    if callable(served) and served() is True:
+        return True
     return collector.consecutive_failures > 0 or collector.circuit_state != CircuitState.CLOSED
 
 
@@ -1132,7 +1136,7 @@ class AggregatorService:
     def _note_source_reads(self, collectors: list[Any], results: list[Any]) -> None:
         """Note which hazard sources answered this time. An answer counts only if it is not a stale one served after a failure."""
         answered = {
-            c.provider_id: isinstance(res, list) and c.consecutive_failures == 0 and c.circuit_state == CircuitState.CLOSED
+            c.provider_id: isinstance(res, list) and not _served_stale(c)
             for c, res in zip(collectors, results, strict=True)
         }
         reads = self.source_reads()
@@ -1148,7 +1152,7 @@ class AggregatorService:
     async def _note_source_reads_async(self, collectors: list[Any], results: list[Any]) -> None:
         """Async variant of ``_note_source_reads`` that offloads SQLite reads and writes off the event loop."""
         answered = {
-            c.provider_id: isinstance(res, list) and c.consecutive_failures == 0 and c.circuit_state == CircuitState.CLOSED
+            c.provider_id: isinstance(res, list) and not _served_stale(c)
             for c, res in zip(collectors, results, strict=True)
         }
         if self._reads is not None and self._reads_storage is self.storage:
@@ -3582,20 +3586,31 @@ class AggregatorService:
         return ids
 
     async def build_hazard_forecast(self, hazard_id: str) -> Optional[HazardForecast]:
-        """The forecast of a hazard as GeoJSON; ``None`` when no hazard has this id, an empty forecast with a reason when it has none."""
-        hazards = await self.collect_and_fuse_hazards()
-        hazard = next((h for h in hazards if h.id == hazard_id), None)
+        """The forecast of a hazard as GeoJSON; ``None`` when no hazard has this id, an empty forecast with a reason when it has none.
+
+        A forecast drawn from the last answer of its issuer, served after it failed (a copy kept before a restart included), says
+        ``stale`` with the age of that answer, as the issuer is listed among the stale sources of the hazards."""
+        reading = await self.collect_hazards_reading()
+        hazard = next((h for h in reading.hazards if h.id == hazard_id), None)
         if hazard is None:
             return None
+        stale_ages = {source.provider: source.fetched_age_s for source in reading.stale}
+
+        def said(forecast: HazardForecast, issuer: Any) -> HazardForecast:
+            age = stale_ages.get(issuer.provider_id)
+            return forecast if age is None else forecast.model_copy(update={"stale": True, "fetched_age_s": age})
+
         storm = self.nhc.storm_for(hazard.id)
         if storm is not None:
-            return storm_forecast(hazard, storm)
+            return said(storm_forecast(hazard, storm), self.nhc)
         typhoon = self.jtwc.storm_for(hazard.id)
         if typhoon is not None:
-            return storm_forecast(hazard, typhoon, source="JTWC", credit="jtwc", centre="the Joint Typhoon Warning Center")
+            return said(
+                storm_forecast(hazard, typhoon, source="JTWC", credit="jtwc", centre="the Joint Typhoon Warning Center"), self.jtwc
+            )
         event = self.tsunami.event_for(hazard.id)
         if event is not None:
-            return tsunami_forecast(hazard, event)
+            return said(tsunami_forecast(hazard, event), self.tsunami)
         return empty_forecast(hazard)
 
     async def build_cap_feed(self) -> CAPFeedResponse:
