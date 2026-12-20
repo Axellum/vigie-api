@@ -124,6 +124,25 @@ def test_the_hours_write_their_amount_or_else_their_chance_the_days_their_amount
     assert amounts_of_hours(hours_block(render(parched)["home"])) == ["40 %"] * 72
 
 
+def test_hours_with_neither_an_amount_nor_a_chance_leave_out_their_line() -> None:
+    """Made up: the hours dry and the answer without a chance of rain (as the recorded answer of Chamonix in the demo): no hour
+    writes anything under the rain, and the strip leaves that line out (15 px), as it did the line of the chance before the veil;
+    the home page of Chamonix went 1 to 13 px past the card with it."""
+    point = dry(ANGOULEME)
+    for h in point["hourly"]:
+        h["precipitation_probability_pct"] = None
+    hours = hours_block(render(point)["home"])
+    assert amounts_of_hours(hours) == []
+    wet = dry(ANGOULEME)
+    wet["hourly"][10]["precipitation_mm"] = 1.0
+    for h in wet["hourly"]:
+        h["precipitation_probability_pct"] = None
+    said = amounts_of_hours(hours_block(render(wet)["home"]))
+    assert len(said) == 72 and said[10] == "1 mm" and said.count("") == 71
+    height = lambda block: int(re.search(r'<div class="cols" style="width:[\d.]+px;height:(\d+)px">', block).group(1))  # noqa: E731
+    assert height(hours_block(render(wet)["home"])) - height(hours) == 15
+
+
 def test_the_hours_draw_their_rain_in_a_veil_at_the_finest_step_in_the_colours_of_the_drawn_sky() -> None:
     """Made up: the nowcast rains 2 mm/h from 20:20 to 20:30 UTC, AROME-PI 0.25 mm in its quarter hour of 21:30 (the step that ends
     at 21:45), the hours 4 mm at 06:00 the next day and 20 mm 40 hours on, beyond the hours in view; dry elsewhere."""

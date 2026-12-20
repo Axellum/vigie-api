@@ -177,15 +177,16 @@ def test_a_home_page_still_too_tall_with_the_sky_on_one_line_is_drawn_tighter() 
 def test_a_home_page_still_over_at_its_tightest_brings_its_blocks_closer_then_flattens_the_days() -> None:
     """The rain of the hour and the pill of the season at once (the demo recorded on 2026-12-15): at its tightest a phone's card
     was still 5 px over at Biarritz, 10 at Chamonix at 300 px (the pill on two lines), and scrolled. What the card measures over
-    once the page is tight goes to the gaps between its blocks (4 px, 2 at least), then to the curve of the days (12 px at
-    most); a page tight at once is drawn as before, and the words of the blocks stay as they are."""
+    once the page is tight goes to the gaps between its blocks (4 px, 2 at least), then to the curve of the days (18 px at
+    most, 12 until the headers of the strips of 2026-12-20); a page tight at once is drawn as before, and the words of the blocks
+    stay as they are."""
     point = with_sunshine(ANGOULEME, [6.0] * 10)
     out = render(point, squeeze=100, again=(100, 103, 120, 1000))  # tight (rest 60), then 0, 3, 20 and 900 px over in all
     tight, same, closer, flatter, flattest = out["home"], *out["again"]
     gap = lambda page: int(re.search(r'<div class="pile" style="gap:(\d+)px">', page).group(1))  # noqa: E731
     assert [gap(p) for p in (tight, same, closer, flatter, flattest)] == [4, 4, 3, 2, 2]  # five gaps: 1 px closer each gives 5
     days = [heights(p)[1] for p in (tight, same, closer, flatter, flattest)]
-    assert days == [days[0]] * 3 + [days[0] - 10, days[0] - 12]  # 20 px: 10 from the gaps, 10 from the days; never more than 12
+    assert days == [days[0]] * 3 + [days[0] - 10, days[0] - 18]  # 20 px: 10 from the gaps, 10 from the days; never more than 18
     assert len({heights(p)[0] for p in (tight, flattest)}) == 1  # the hours as they were
     assert text(tight) == text(flattest)
     assert heights(render(point, squeeze=1000)["home"]) == heights(tight)  # tight at once: nothing measured over after it
