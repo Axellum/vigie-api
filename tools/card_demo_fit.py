@@ -13,7 +13,8 @@ its icon (`HEAD_CLASH`), with the card's pill and with the longest pill of a war
 of its forecasts (`forecast_style`: the clouds, then the classic tiles, then the drawn sky) and in some of its other settings
 (`VARIANTS`: the hours and the days in two styles, the tallest rain and wind of the drawn sky, the days alone), fails when:
 
-- it scrolls (the card is 824 px high in a sections view; `_render` draws its home page again until it fits);
+- it scrolls, or the card grows (the card is 824 px high in a sections view, and as high as a longer page: `_grow` of the card;
+  `_render` draws its home page again until it fits the 824 px);
 - a text or a box goes past its left or right edge (the page hides what goes over, so it is cut off without an ellipsis); the
   strips of the hours and of the days scroll sideways, so only the strip itself is held inside the page, not what it scrolls to;
 - a text of a block of columns (the hours, the days) goes under its bottom (the gusts of the days did, on 2026-11-27);
@@ -25,12 +26,13 @@ and a text cut by its ellipsis measured by a Range, to the fraction of a pixel (
 the swell (`RIBBON_ON_BARS`). With two beaches, the row of their tabs
 made it scroll on a phone's card, and words of its tiles were cut (seen on 2026-11-27). The Place page ("Lieu", sketch "A, synthèse
 + onglets" of 2026-12-19: the old Alerts, Place and Normal? pages) is judged tab by tab: its Summary must fit the card without
-scrolling from 360 px (a phone's card) to 720 px (`SUMMARY_FROM`; narrower, the page scrolls: the widget of the Windows app, 300 px,
+growing from 360 px (a phone's card) to 720 px (`SUMMARY_FROM`; narrower, the card grows: the widget of the Windows app, 300 px,
 shows the home page only), its Climate tab (the old Normal? page, the thermometer of the month, sketch D of 2026-11-29) from 300 to
-720 px, and every other tab keeps its text inside the card (the tabs Water & Soil and Risks are long: they scroll). The Mountain
+720 px, and every other tab keeps its text inside the card (the tabs Water & Soil and Risks are long: the card grows). The Mountain
 page of a place that has one (Chamonix) is judged the same way, each of its three tabs (Area, Avalanche, Altitude) at every width:
-they are long, so they scroll (its Altitude tab put "yesterday" 0.9 px past the card at 300 px in English, unseen while this script
-did not open the page: review of 2026-12-19).
+they are long, so the card grows (its Altitude tab put "yesterday" 0.9 px past the card at 300 px in English, unseen while this
+script did not open the page: review of 2026-12-19). No page scrolls inside the card: the table of the Area tab was cut at its last
+row on a dashboard (2026-12-20); the card is as high as such a page.
 
 Home Assistant draws its cards in Roboto, and so does the demo: it serves the files of Home Assistant's frontend
 (`demo/fonts/roboto/`), a Roboto installed on the machine first, as Home Assistant does. Without either, a browser draws the card
@@ -232,15 +234,21 @@ def judge(
     out: Path,
     problems: list[str],
     by_range: bool = False,
-    may_scroll: bool = False,
+    may_grow: bool = False,
 ) -> str:
     """The page the card shows at this width: `found` and what scrolls, goes over its edges or is cut, kept in `problems`
-    with a capture in `out`. `by_range`: a text cut by its ellipsis is measured by a Range (`CUT`). `may_scroll`: a page that is
-    long by nature (a tab of the Place page, the Surf and Wind tabs of the Sea page): only its edges and its cut texts are judged."""
+    with a capture in `out`. `by_range`: a text cut by its ellipsis is measured by a Range (`CUT`). `may_grow`: a page that is
+    long by nature (a tab of the Place or the Mountain page, the Surf and Wind tabs of the Sea page) makes the card as high as
+    it; any other must fit the 824 px. No page scrolls inside the card."""
     card = page.locator("vigie-card")
     over = card.locator(".page").evaluate("(p) => p.scrollHeight - p.clientHeight")
-    if over > 0 and not may_scroll:
+    if over > 0:
         found.append(f"scrolls by {over} px")
+    grown = card.evaluate(
+        "(c) => { const h = c.shadowRoot.querySelector('ha-card'); return h.classList.contains('grand') ? Math.round(h.getBoundingClientRect().height) : 0; }"
+    )
+    if grown and not may_grow:
+        found.append(f"the card grows to {grown} px")
     edges = card.locator(".page").evaluate(PAST_EDGES)
     found += [x if x.startswith("under") else f"past the edge, {x}" for x in edges]
     if width >= STRICT_FROM:
@@ -436,7 +444,7 @@ def main(argv: list[str] | None = None) -> int:
                                         args.out,
                                         problems,
                                         by_range=True,
-                                        may_scroll=True,
+                                        may_grow=True,
                                     )
                                     card.evaluate("(c) => { c._seaTab = 'plage'; c._render(); }")
                                 marks.append(mark)
@@ -459,12 +467,12 @@ def main(argv: list[str] | None = None) -> int:
                                 if tab == "summary" and width < SUMMARY_FROM:
                                     row.append(f"{width}:-")
                                     continue
-                                scrolls = tab not in ("summary", "climate")
+                                grows = tab not in ("summary", "climate")
                                 row.append(
-                                    f"{width}:{judge(page, width, label, found, args.out, problems, by_range=True, may_scroll=scrolls)}"
+                                    f"{width}:{judge(page, width, label, found, args.out, problems, by_range=True, may_grow=grows)}"
                                 )
                             print(f"{place} {lang} place/{tab}: {' '.join(row)}")
-                    # The Mountain page, where the card has one: each of its tabs at every width, long by nature (they scroll).
+                    # The Mountain page, where the card has one: each of its tabs at every width, long by nature (the card grows).
                     if card.evaluate("(c) => (c._visible || []).includes('mountain')"):
                         card.evaluate("(c) => c._go('mountain')")
                         for tab in MOUNTAIN_TABS:
@@ -480,7 +488,7 @@ def main(argv: list[str] | None = None) -> int:
                                 found = [] if shown == ["mountain", True] else [f"the page shown is {shown}, not the {tab} tab"]
                                 label = f"{place}_{lang}_mountain_{tab}_{width}"
                                 row.append(
-                                    f"{width}:{judge(page, width, label, found, args.out, problems, by_range=True, may_scroll=True)}"
+                                    f"{width}:{judge(page, width, label, found, args.out, problems, by_range=True, may_grow=True)}"
                                 )
                             print(f"{place} {lang} mountain/{tab}: {' '.join(row)}")
                     problems += [f"{place}_{lang}: the browser logged {e}" for e in errors]
