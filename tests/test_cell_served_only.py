@@ -150,13 +150,22 @@ def test_a_node_written_with_a_float_s_noise_is_a_node(world: World, lat: str, l
 
 @pytest.mark.parametrize(("cell", "served"), [("0.05000000000000001", 0.05), ("0.010000000000000002", 0.01), ("0.049999999999999996", 0.05)])
 def test_a_cell_worked_out_by_a_client_is_the_cell_it_means(world: World, cell: str, served: float) -> None:
-    """``0.1 / 2`` and the like: a rounding error is not refused, and the answer and the caches see the API's own width."""
+    """``0.1 / 2`` and the like: a rounding error is not refused, and the answer (``query.cell``) gives the API's own width."""
     node = NODE_005 if served == 0.05 else NODE_001
     response = world.client.get(f"/v1/avalanches?lat={node[0]}&lon={node[1]}&cell={cell}")
     assert response.status_code == 200
     assert response.json()["query"]["cell"] == served
     assert world.client.get(f"/v1/point?lat={node[0]}&lon={node[1]}&cell={cell}&compact=false").status_code == 200
-    assert world.client.get(f"/v1/drought?lat={node[0]}&lon={node[1]}&cell={cell}").status_code != 422
+    drought = world.client.get(f"/v1/drought?lat={node[0]}&lon={node[1]}&cell={cell}")
+    assert drought.status_code == 200
+    assert drought.json()["query"]["cell"] == served
+
+
+@pytest.mark.parametrize("cell", ["0.050000000025", "0.049999999975", "0.010000000005"])
+def test_a_cell_within_the_tolerance_is_taken(world: World, cell: str) -> None:
+    """Half the relative tolerance (``5e-10``) off is still the served width: a tolerance tighter than ``1e-9`` would refuse it."""
+    response = world.client.get(f"/v1/avalanches?lat={NODE_005[0]}&lon={NODE_005[1]}&cell={cell}")
+    assert response.status_code == 200
 
 
 @pytest.mark.parametrize("cell", ["0.0500000001", "0.0500001", "0.04999", "0.0100001", "0.0099999", "0.050001"])
