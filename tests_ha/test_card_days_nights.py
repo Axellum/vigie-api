@@ -31,6 +31,7 @@ from .test_card_temperature_colours import (
     rgb,
     worst_on_columns,
 )
+from .test_card_towns import run
 
 pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is not installed here (it is in CI)")
 
@@ -135,3 +136,34 @@ def test_the_0_of_the_freezing_line_of_the_days_reads_on_its_column_and_its_nigh
                         ground = tuple(g + (b - g) * band[5] for g, b in zip(ground, rgb(band[4]), strict=True))
                     worst = min(worst, contrast(rgb(ink), ground))
     assert worst >= 4.5, (ink, round(worst, 2))
+
+
+# The curve of the days called alone: its labels where the test puts them (`yOf` gives each temperature its height), and the
+# grounds its ink is asked to read on, recorded. The night of the curve's days runs from 47 to 178 px (`nightSpan`).
+CURVE = r"""
+const c = makeContext('fr', true, 420, { point: null });
+const calls = [], day = 86400;
+const C = { start: 0, pts: i.v.map((v, k) => ({ t: (k * day) / 2, v })), nights: [[-day, 10 * day]], turns: i.turns };
+const g = { cw: 100, wa: 400, cut: 0, dC: 0, yOf: (v) => i.y[String(v)] ?? 120, mx: [], mn: [], id: 't', dot: () => '', on: () => true,
+  lo: -10, hi: 30, nightSpan: [47, 178],
+  ink: (v, x, y, grounds) => { calls.push({ v, y: Math.round(y * 10) / 10, nights: [...new Set(grounds.map(([n]) => (n ? 'band' : 'none')))] }); return '#FFFFFF'; } };
+oneCurve(c, C, [], g);
+return calls;
+"""
+
+
+def test_the_temperatures_of_the_curve_read_on_the_night_from_its_top_to_its_bottom() -> None:
+    """A temperature of the curve is read on the night where the night is under it, from the top of the night (47 px, the top of
+    the clouds) to its bottom (178 px, above the amounts), and on the bare column outside it; on both astride an edge. The labels
+    of the pages drawn by the other tests all fall between 73 and 150 px, so they could not tell the night's old top (63 px) or a
+    night without a bottom from the right ones (the review of 2026-12-20, two mutants left alive). The middle of a peak's figure is
+    17.4 px above its point, that of a dip's 15.4 px under it."""
+    turns = [{"i": 1, "top": True}, {"i": 2, "top": False}, {"i": 3, "top": True}, {"i": 4, "top": False}]
+    y = {"11": 72.4, "5": 174.6, "12": 62.4, "6": 155.0}
+    calls = run(CURVE, {"v": [10, 11, 5, 12, 6, 13, 7], "turns": turns, "y": y})
+    read = {call["v"]: (call["y"], call["nights"]) for call in calls}
+    assert read[11] == (55.0, ["band"])  # 8 px under the top of the night, wholly on it
+    assert read[12] == (45.0, ["band", "none"])  # astride the top
+    assert read[6] == (170.4, ["band"])  # 7.6 px above the bottom, wholly on it
+    assert read[5] == (190.0, ["none"])  # under the bottom: the bare column
+
