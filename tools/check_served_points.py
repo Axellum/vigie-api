@@ -66,6 +66,9 @@ VIGIEAU_COUNTRIES = frozenset({"FR", "GP", "MQ", "GF", "RE", "YT"})
 RADAR_MAX_AGE_S = 30 * 60  # images every 5 minutes; /v1/radar itself says `unavailable` past 30 minutes
 NOWCAST_MAX_AGE_S = 60 * 60  # the 15-minute rain starts at the current quarter of an hour
 HOURLY_MAX_AGE_S = 3 * 3600  # the first hour of `hourly` is the current one
+# The 72 hours are read with the series of the cell, kept 6 hours, and served from the current hour: 66 to 72 of them is normal
+# (71 seen on 2026-12-20 in France). Fewer than 60 is a series that stops short (AROME-OM: about 37).
+HOURLY_MIN_HOURS = 60
 SHORT_TERM_MAX_AGE_S = 6 * 3600  # AROME-PI: a run every hour
 STORMS_MAX_AGE_S = 12 * 3600  # AROME lightning: a run every 3 hours
 TOWNS_MAX_AGE_S = 2 * 3600  # the town summary is read twice an hour (H+07, H+47)
@@ -242,7 +245,9 @@ def check_hourly_hours(place: Place, point: dict[str, Any], now: float) -> tuple
     age = _age(now, hourly[0].get("time_utc"))
     if age is None or age > HOURLY_MAX_AGE_S:
         return "FROZEN", f"first hour {age and round(age / 3600, 1)} h old"
-    return ("EMPTY", f"{len(hourly)} hours instead of 72") if len(hourly) < 72 else ("ok", "")
+    if len(hourly) < HOURLY_MIN_HOURS:
+        return "EMPTY", f"{len(hourly)} hours, fewer than {HOURLY_MIN_HOURS} (72 asked)"
+    return "ok", ""
 
 
 def check_hourly_fields(place: Place, point: dict[str, Any], now: float) -> tuple[str, str]:
