@@ -93,7 +93,7 @@ def test_the_cursor_moves_the_pill_the_line_and_the_table() -> None:
     words = text(picked)
     assert f"{round(top[30]['temp_c'])}°" in words and f"{round(base[30]['temp_c'])}°" in words
     assert f">{round(top[30]['wind_kmh'])}</b>" in picked and f">/{round(top[30]['wind_gust_kmh'])}</i>" in picked
-    assert f"<span>{top[30]['freezing_level_m']}</span>" in picked
+    assert f">{top[30]['freezing_level_m']}</span>" in picked  # in the colour of its step against the station (`SCALES`)
     # the hours the callback of the card redraws (a finger on the range) are the same as the page's
     same = lambda html: re.sub(r"vi\d+", "vi", html)  # noqa: E731  (the icons number their masks each time they are drawn)
     assert later["view"]["time"] and same(later["view"]["table"]) in same(later["page"])
@@ -335,8 +335,9 @@ def test_the_words_of_the_base_never_touch_the_others() -> None:
 
 
 def test_the_table_gives_the_precipitation_of_the_hour_at_the_top() -> None:
-    """The bars of the ribbon in figures (review of 2026-12-19): the precipitation of each hour at the top, in mm, rain in the blue of
-    its bar, snow in the colour of the text (white as its bar in the dark theme), 0 where the ribbon draws no bar."""
+    """The bars of the ribbon in figures (review of 2026-12-19): the precipitation of each hour at the top, in mm, rain in the colour
+    of its class of the radar (the owner's choice of 2026-12-20, `SCALES`: tests_ha/test_card_table_colours.py), snow in the colour of
+    the text (white as its bar in the dark theme), 0 where the ribbon draws no bar."""
     answer = station()
     top = hours(answer)
     wet = [k for k, h in enumerate(top) if h["precipitation_mm"] is not None and h["precipitation_mm"] >= 0.1]
@@ -353,8 +354,10 @@ def test_the_table_gives_the_precipitation_of_the_hour_at_the_top() -> None:
         if k in wet:
             mm = round(top[k]["precipitation_mm"], 1)
             figure = (str(int(mm)) if mm == int(mm) else str(mm)).replace(".", ",")
-            colour = {"#58B4FF": "#58B4FF", "#FFFFFF": "#F4F7FA"}[bars[wet.index(k)]]  # rain or snow, as its bar
-            assert f'<b style="color:{colour}">{figure}</b>' in picked, (k, figure, picked)
+            if bars[wet.index(k)] == "#58B4FF":  # rain
+                assert re.search(rf'<b class="ton" style="--t:#[0-9a-fA-F]{{6}};--ti:#[0-9a-fA-F]{{6}}">{figure}</b>', picked), (k, picked)
+            else:  # snow, as its bar
+                assert f'<b style="color:#F4F7FA">{figure}</b>' in picked, (k, figure, picked)
         else:
             assert "<span>0</span>" in picked, (k, picked)
     assert "<span>Precip. <small>mm</small></span>" in render(answer, lang="en", width=720)["page"]

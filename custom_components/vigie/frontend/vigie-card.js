@@ -742,6 +742,63 @@ const rainColour = (P, mmh) => (mmh >= 3 ? P.pluieForte : mmh >= 1 ? P.pluie : P
 // "32+" here), the same in both themes.
 const RAIN_SCALE = [[0.1, '#a6cee3'], [0.5, '#60a5fa'], [1, '#2563eb'], [2, '#22c55e'], [4, '#facc15'], [8, '#f97316'], [16, '#dc2626'], [32, '#a21caf']];
 const radarColour = (r) => RAIN_SCALE.reduce((col, [m, k]) => (r >= m ? k : col), null);
+// The colour of a value by its step, one table for the whole card: the tables of the Sea and Mountain pages, the hours and the days
+// of the home page next. The owner's choice of 2026-12-20, "A, the digit coloured": only the digit takes the colour of its step,
+// it is still written, and the first step keeps the colour of the text. From the Vigie website: the wind in its 5 steps
+// (`WIND_STEPS` of src/lib/wind.ts and `--wind-1` to `--wind-5` of src/app.css; under 20 km/h, the first, no colour here), the
+// gusts on the same steps, the rain of an hour in the classes of the radar (`RAIN_SCALE`), the temperature on its ramp (`tempColour`,
+// the website's too). The waves in the classes of Douglas the API names (`seaState`: under 0.5 m, calm or slight, no colour) in the
+// wind's colours, and the freezing level against the foot and the top of the station (under the foot, between them, above the top).
+// Each colour is made readable where it is written, 4.5:1 at least (`toned`).
+const WIND_TONES = { dark: ['#3a9bb5', '#4f7fd0', '#8d5fcf', '#d04a8c'], light: ['#3f9fb8', '#2f5fa8', '#6b3fa0', '#b0287a'] };
+const SCALES = {
+  wind: { unit: 'km/h', from: [20, 30, 40, 60], ...WIND_TONES },
+  gust: { unit: 'km/h', from: [20, 30, 40, 60], ...WIND_TONES },
+  waves: { unit: 'm', from: [0.5, 1.25, 2.5, 4], ...WIND_TONES },
+  rain: { unit: 'mm', from: RAIN_SCALE.map(([m]) => m), dark: RAIN_SCALE.map(([, k]) => k), light: RAIN_SCALE.map(([, k]) => k) },
+  temp: { unit: '\u00b0C', from: REP, ramp: true }, // between two of its bounds, the mix of their colours (`tempColour`)
+  iso0: { unit: 'm', station: true }, // the ramp's cold, cool and warm colours: under the foot, up to the top, above it
+};
+// The colour of `v` on the scale `kind` in the palette `P`, or null (under the first step, unknown, no station for the freezing level).
+function scaleColour(P, kind, v, station) {
+  const s = SCALES[kind];
+  if (!s || !num(v)) return null;
+  if (s.ramp) return tempColour(P, v);
+  if (s.station) {
+    const foot = station?.base_m, top = station?.top_m;
+    return num(foot) && num(top) ? (v <= foot ? P.ramp[0] : v <= top ? P.ramp[1] : P.ramp[3]) : null;
+  }
+  const i = s.from.reduce((k, m, j) => (v >= m ? j : k), -1);
+  return i < 0 ? null : s[lightPalette(P) ? 'light' : 'dark'][i];
+}
+// The palette of the light theme (its text is dark): the card draws with a copy of a palette, not the palette itself.
+const lightPalette = (P) => luminance(P.texte) < 0.2;
+const luminance = (hex) => { const [r, g, b] = hexRgb(hex).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+const contrast = (a, b) => { const x = luminance(a), y = luminance(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+// The backgrounds a coloured digit is read on: the table of each theme (its cells over the card, a little lighter than Home
+// Assistant's own cards in the dark theme, to keep a margin), the chosen hour of the Mountain table (the accent at 20 % over it),
+// and the chosen hour of the Sea table, drawn in the colour of the text (so in the other theme's colours).
+const TONE_GROUNDS = { dark: ['#262f39', '#2f4b43'], light: ['#f2f4f6', '#c8dcd4'] };
+const tonesKept = new Map();
+// `hex` lightened toward white (on a dark ground) or darkened toward black (on a light one) until it reads at 4.5:1 on each ground.
+function readableOn(hex, grounds) {
+  const key = hex + grounds.join('');
+  if (tonesKept.has(key)) return tonesKept.get(key);
+  const to = luminance(grounds[0]) < 0.18 ? '#ffffff' : '#000000';
+  let k = 0, out = hex;
+  while (k < 1 && grounds.some((g) => contrast(out, g) < 4.5)) { k = Math.min(1, k + 0.05); out = mix(hex, to, k); }
+  tonesKept.set(key, out);
+  return out;
+}
+// `text` in the colour of its step (`scaleColour`), readable on its table (`--t`) and on the chosen hour of the Sea table (`--ti`),
+// in an element `tag`; as it is when the step has no colour.
+function toned(c, text, kind, v, station, tag = 'span') {
+  const col = scaleColour(c.P, kind, v, station);
+  if (text === null || text === undefined || !col) return text;
+  const light = lightPalette(c.P), other = light ? PALETTES.dark : PALETTES.light;
+  const t = readableOn(col, TONE_GROUNDS[light ? 'light' : 'dark']), ti = readableOn(scaleColour(other, kind, v, station), [c.P.texte]);
+  return `<${tag} class="ton" style="--t:${t};--ti:${ti}">${text}</${tag}>`;
+}
 // The height of a column of rain, logarithmic: from 0.5 mm/h each class (they double) one notch higher, 32 mm/h and more the
 // whole zone; under 0.1 mm/h (no colour on the radar) nothing, 3 px at least.
 const rainHeight = (r, full) => (r >= 0.1 ? Math.max(3, clamp(Math.log2(r / 0.05) / Math.log2(32 / 0.05), 0, 1) * full) : 0);
@@ -5024,15 +5081,17 @@ function mountainRibbonBox(c, rows, index, S) {
 // as white as its bars in the dark theme, where the pale blue of its bars in the light one is too pale for a figure; 0 under 0.1 mm,
 // where the ribbon draws no bar), the freezing level. 8 columns on a wide card, 5 on a phone, stopped at the ends of the 72 hours.
 function mountainTable(c, rows, index, S) {
-  const P = c.P, mmCell = (h) => (h.precipitation_mm >= 0.1 ? `<b style="color:${snowAt(h) ? P.texte : P.pluie}">${c.fmt(h.precipitation_mm, h.precipitation_mm < 10 ? 1 : 0)}</b>` : '0'), top = num(S.top_m) ? metres(c, S.top_m) : c.t('mtn_top'), base = num(S.base_m) ? metres(c, S.base_m) : c.t('mtn_base');
-  const val = (v) => (num(v) ? c.fmt(v) : null), temp = (v) => (num(v) ? `<b style="color:${tempColour(P, v)}">${c.fmt(v)}\u00b0</b>` : null);
+  // Each figure in the colour of its step (`SCALES`); the snow in the colour of the text, as its bar on the ribbon.
+  const P = c.P, mmCell = (h) => { const mm = c.fmt(h.precipitation_mm, h.precipitation_mm < 10 ? 1 : 0); return h.precipitation_mm >= 0.1 ? (snowAt(h) ? `<b style="color:${P.texte}">${mm}</b>` : toned(c, mm, 'rain', h.precipitation_mm, null, 'b')) : '0'; }, top = num(S.top_m) ? metres(c, S.top_m) : c.t('mtn_top'), base = num(S.base_m) ? metres(c, S.base_m) : c.t('mtn_base');
+  const val = (v) => (num(v) ? c.fmt(v) : null), temp = (v) => (num(v) ? toned(c, `${c.fmt(v)}\u00b0`, 'temp', v, null, 'b') : null);
+  const own = (tag, html) => (html.startsWith(`<${tag} `) ? html : `<${tag}>${html}</${tag}>`); // bold, coloured or not
   const lines = [
     [c.t('mtn_row_sky', { a: top }), '', (r) => (num(r.top.weather_code) ? icon(P, atNight(wmoKind(r.top.weather_code), r.top.is_day), 24) : null), 'mc-sky'],
     [top, '\u00b0C', (r) => temp(r.top.temp_c), ''],
     [base, '\u00b0C', (r) => (r.base ? temp(r.base.temp_c) : null), ''],
-    [c.t('mtn_row_wind'), c.t('kmh'), (r) => (num(r.top.wind_kmh) ? `<b style="color:${P.vent}">${val(r.top.wind_kmh)}</b>${num(r.top.wind_gust_kmh) ? `<i style="color:${P.orange}">/${val(r.top.wind_gust_kmh)}</i>` : ''}` : null), ''],
+    [c.t('mtn_row_wind'), c.t('kmh'), (r) => (num(r.top.wind_kmh) ? own('b', toned(c, val(r.top.wind_kmh), 'wind', r.top.wind_kmh, null, 'b')) + (num(r.top.wind_gust_kmh) ? own('i', toned(c, `/${val(r.top.wind_gust_kmh)}`, 'gust', r.top.wind_gust_kmh, null, 'i')) : '') : null), ''],
     [c.t('mtn_row_mm'), 'mm', (r) => (num(r.top.precipitation_mm) ? mmCell(r.top) : null), ''],
-    [c.t('iso0'), 'm', (r) => (num(r.top.freezing_level_m) ? String(Math.round(r.top.freezing_level_m)) : null), ''],
+    [c.t('iso0'), 'm', (r) => (num(r.top.freezing_level_m) ? toned(c, String(Math.round(r.top.freezing_level_m)), 'iso0', r.top.freezing_level_m, S) : null), ''],
   ].filter(([, , read]) => rows.some((r) => read(r) !== null));
   if (!lines.length) return '';
   const n = Math.min(rows.length, clamp(Math.floor((c.W - 100) / 52), 3, 8)), start = clamp(index - Math.floor(n / 2), 0, Math.max(0, rows.length - n));
@@ -5995,12 +6054,12 @@ function marineTable(c, hours, windOnly = false) {
   const val = (n, d) => num(n) ? c.fmt(n, d) : null;
   const rows = [
     ...(!windOnly ? [
-      [cap(c.t('air_k')), '°C', h => val(h.air?.temp_c, 1)],
-      [c.t('pl_rain_k'), 'mm', h => val(h.air?.precipitation_mm, 1)],
+      [cap(c.t('air_k')), '°C', h => val(h.air?.temp_c, 1), h => ['temp', h.air?.temp_c]],
+      [c.t('pl_rain_k'), 'mm', h => val(h.air?.precipitation_mm, 1), h => ['rain', h.air?.precipitation_mm]],
     ] : [[c.t('marine_dir'), '°', h => val(h.sea?.wind?.from_deg ?? h.out?.wind_deg, 0)]]),
-    [c.t('wind_k'), unit, h => speed(h.sea?.wind?.speed_kmh ?? h.out?.wind_kmh)],
-    [cap(c.t('gusts')), unit, h => speed(h.sea?.wind?.gust_kmh ?? h.out?.gust_kmh)],
-    [c.t('waves'), 'm', h => val(h.sea?.waves?.height_m ?? h.out?.waves_m, 2)],
+    [c.t('wind_k'), unit, h => speed(h.sea?.wind?.speed_kmh ?? h.out?.wind_kmh), h => ['wind', h.sea?.wind?.speed_kmh ?? h.out?.wind_kmh]],
+    [cap(c.t('gusts')), unit, h => speed(h.sea?.wind?.gust_kmh ?? h.out?.gust_kmh), h => ['gust', h.sea?.wind?.gust_kmh ?? h.out?.gust_kmh]],
+    [c.t('waves'), 'm', h => val(h.sea?.waves?.height_m ?? h.out?.waves_m, 2), h => ['waves', h.sea?.waves?.height_m ?? h.out?.waves_m]],
     [c.t('tide'), 'm', h => val(h.sea?.tide?.height_m ?? h.out?.tide_m, 2)],
   ].filter(([, , read]) => hours.some(h => read(h) !== null));
   if (!rows.length) return '';
@@ -6013,7 +6072,7 @@ function marineTable(c, hours, windOnly = false) {
   const col = (h, i) => {
     const picked = i + start === c.seaIndex, code = h.air?.weather_code;
     const weather = !windOnly && num(code) ? icon(c.P, atNight(wmoKind(code), h.air.is_day), 24) : '';
-    return `<button type="button" data-marine-hour="${i + start}" aria-pressed="${picked}" aria-label="${c.dayName(c.dayKey(h.t))} ${c.hourOnly(h.t)}"><b>${c.hourOnly(h.t)}</b>${windOnly ? '' : `<span class="mc-sky">${weather}</span>`}${rows.map(([, , read]) => `<span>${read(h) ?? '\u2013'}</span>`).join('')}</button>`;
+    return `<button type="button" data-marine-hour="${i + start}" aria-pressed="${picked}" aria-label="${c.dayName(c.dayKey(h.t))} ${c.hourOnly(h.t)}"><b>${c.hourOnly(h.t)}</b>${windOnly ? '' : `<span class="mc-sky">${weather}</span>`}${rows.map(([, , read, scale]) => `<span>${(scale ? toned(c, read(h), ...scale(h)) : read(h)) ?? '\u2013'}</span>`).join('')}</button>`;
   };
   return `<div class="mc-hours" style="grid-template-columns:max-content repeat(${shown.length},minmax(0,1fr))"><div><b>${c.t('marine_time')}</b>${windOnly ? '' : '<span class="mc-sky"></span>'}${rows.map(([k, u]) => `<span>${k} <small>${u}</small></span>`).join('')}</div>${shown.map(col).join('')}</div>`;
 }
@@ -6673,6 +6732,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .mc-hours button{text-align:center;border-radius:10px;background:var(--vc-piste)}
 .mc-hours button:hover{box-shadow:inset 0 0 0 1px var(--vc-accent)}
 .mc-hours button[aria-pressed=true]{color:var(--vc-sur);background:var(--vc-texte);font-weight:700}
+.ton{color:var(--t)}.mc-hours button[aria-pressed=true] .ton{color:var(--ti)}.mc-hours.mtn-hours button[aria-pressed=true] .ton{color:var(--t)}
 .mc-hours .mc-sky{display:grid;place-items:center}
 .mtn{container-type:inline-size}.mtn-tabs{margin-left:auto}
 .mtn .st b{min-width:0;overflow:hidden;text-overflow:ellipsis} /* a title cut rather than wider than a card narrower than 300 px */
