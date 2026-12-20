@@ -38,11 +38,25 @@ def steps_text(workflow: dict[str, Any], job: str) -> str:
 def test_ci_keeps_ruff_and_pytest_on_every_push_and_pull_request() -> None:
     ci = load("ci.yml")
     assert "pull_request" in triggers(ci) and triggers(ci)["push"]["branches"] == ["main"]
-    test = ci["jobs"]["test"]
-    assert test["strategy"]["matrix"]["python-version"] == ["3.12", "3.13"]
-    assert "continue-on-error" not in test  # ruff and pytest stay blocking
-    text = steps_text(ci, "test")
+    parts = ci["jobs"]["pytest"]
+    matrix = parts["strategy"]["matrix"]
+    assert matrix["python-version"] == ["3.12", "3.13"]
+    assert "continue-on-error" not in parts  # ruff and pytest stay blocking
+    text = steps_text(ci, "pytest")
     assert "ruff check" in text and "pytest" in text
+    # Every part runs: the matrix holds the parts 1 to N, N the number of parts given to pytest (tests/parts.py).
+    run = next(str(step["run"]) for step in parts["steps"] if "-m pytest" in str(step.get("run", "")))
+    found = re.search(r"-p tests\.parts --part \$\{\{ matrix\.part \}\}/(\d+)$", run.strip())
+    assert found, run
+    assert matrix["part"] == list(range(1, int(found.group(1)) + 1))
+    # The required checks keep their names ("Python 3.12", "Python 3.13"): a job that waits for every part and fails
+    # unless they all passed, also when one of them failed (not only when they all succeeded).
+    test = ci["jobs"]["test"]
+    assert test["name"] == "Python ${{ matrix.python-version }}"
+    assert test["strategy"]["matrix"]["python-version"] == matrix["python-version"]
+    assert test["needs"] == "pytest" and test["if"] == "${{ !cancelled() }}"
+    assert 'test "$PARTS" = success' in steps_text(ci, "test")
+    assert "${{ needs.pytest.result }}" in str(test["steps"])
 
 
 def test_ci_builds_and_runs_the_image() -> None:
@@ -188,7 +202,8 @@ def test_the_home_assistant_workflow_has_its_own_python_and_leaves_the_api_jobs_
     assert "continue-on-error" not in tests
     # The API's jobs run the API's tests only (pyproject.toml: testpaths = ["tests"]) and never install Home Assistant.
     ci = load("ci.yml")
-    assert "tests_ha" not in steps_text(ci, "test") and "homeassistant" not in steps_text(ci, "test")
+    for job in ("pytest", "test"):
+        assert "tests_ha" not in steps_text(ci, job) and "homeassistant" not in steps_text(ci, job)
     assert 'testpaths = ["tests"]' in (ROOT / "pyproject.toml").read_text(encoding="utf-8")
 
 
