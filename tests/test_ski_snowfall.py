@@ -22,7 +22,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from app.main import app
+from app.main import app, french_source
 from app.services import ski_snowfall as ss
 from tests.helpers import Provider, SimClock
 
@@ -236,6 +236,54 @@ def test_a_failing_batch_keeps_its_areas_previous_readings(sim_clock: SimClock) 
     assert rows["ski-axamer-lizum"] == before  # kept, with its own time
     assert rows["ski-abries-ebfb"]["read_utc"] == at("2026-11-30T18:10:00")
     assert s.last_error and "open-meteo" in s.last_error
+
+
+def test_the_gateway_down_opens_the_circuit_of_its_french_source_while_open_meteo_is_read(sim_clock: SimClock) -> None:
+    # Every batch of the gateway fails, the self-hosted Open-Meteo answers: one collector for both counted no failure, its
+    # circuit stayed closed and the French source looked healthy (review of vigie-api#359, PROOF 1).
+    set_time(sim_clock, RECORDED_AT)
+    server = Instances()
+    server.failing.add("gateway.test")
+    s = service(server)
+    france, abroad = s.collectors
+    for minutes in range(0, 50, 10):  # five reads, ten minutes apart
+        set_time(sim_clock, f"2026-11-30T17:{5 + minutes:02d}:00")
+        assert asyncio.run(s.refresh())  # the areas outside France are read each time
+    assert (france.provider_id, france.circuit_state.value, france.consecutive_failures >= 3) == ("meteofrance_ski_snowfall", "OPEN", True)
+    assert (abroad.provider_id, abroad.circuit_state.value, abroad.failures_total) == ("ski_snowfall", "CLOSED", 0)
+    assert france.failures_total >= 3 and france.outages_total == 1
+    rows = by_id(s.answer()[0])
+    assert rows["ski-axamer-lizum"]["source"] == "open-meteo" and rows["ski-abries-ebfb"]["read_utc"] is None
+    assert s.last_error and "meteofrance" in s.last_error
+
+
+def test_the_gateway_down_shows_in_the_providers_as_a_french_source_down(monkeypatch: pytest.MonkeyPatch, sim_clock: SimClock) -> None:
+    # The same outage as the API and the alerts see it: a French source of the fresh snow with its circuit open (on main, the one
+    # source of the fresh snow stayed CLOSED and was not a French source).
+    set_time(sim_clock, RECORDED_AT)
+    server = Instances()
+    server.failing.add("gateway.test")
+    s = service(server)
+    for minutes in range(0, 50, 10):
+        set_time(sim_clock, f"2026-11-30T17:{5 + minutes:02d}:00")
+        assert asyncio.run(s.refresh())
+    monkeypatch.setattr(ss, "_shared", s)
+    with TestClient(app) as client:
+        providers = client.get("/v1/providers").json()
+    states = {p["provider_id"]: p["circuit_state"] for p in providers if p["provider_id"].endswith("ski_snowfall")}
+    assert [pid for pid, state in states.items() if state == "OPEN" and french_source(pid)] == ["meteofrance_ski_snowfall"]
+    assert states == {"meteofrance_ski_snowfall": "OPEN", "ski_snowfall": "CLOSED"}
+
+
+def test_open_meteo_down_opens_only_its_own_circuit(sim_clock: SimClock) -> None:
+    set_time(sim_clock, RECORDED_AT)
+    server = Instances()
+    server.failing.add("open-meteo.test")
+    s = service(server)
+    for minutes in range(0, 30, 10):
+        set_time(sim_clock, f"2026-11-30T17:{5 + minutes:02d}:00")
+        assert asyncio.run(s.refresh())
+    assert {c.provider_id: c.circuit_state.value for c in s.collectors} == {"meteofrance_ski_snowfall": "CLOSED", "ski_snowfall": "OPEN"}
 
 
 def test_nothing_is_kept_when_every_batch_fails(sim_clock: SimClock) -> None:
