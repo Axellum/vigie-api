@@ -4,7 +4,8 @@ magenta, the ramp above 0 unchanged).
 
 One table (`TEMP_SCALE`) for the whole card; a value written "0°" or below takes the frost's colours, one written "1°" does not.
 Each degree reads at 4.5:1 at least on the card's grounds and on the tiles of the strips over them, in both themes. A dashed line
-marks 0 °C on the curves of the clouds and drawn-sky styles when their scale goes through it. The feels-like and the water
+marks 0 °C on the curves of the clouds and drawn-sky styles when they go through it, not only their scale. A figure
+written on a column of the clouds style reads at 4.5:1 there, through the paint of the column at its height. The feels-like and the water
 (the owner, 2026-12-20: "yes, coloured") take the colour of their degree as the air. The card runs in Node outside a browser.
 """
 
@@ -178,3 +179,65 @@ def test_a_dashed_line_marks_0_on_the_curves_that_go_through_it(style: str) -> N
 def test_the_classic_style_has_no_curve_and_no_line_of_0() -> None:
     page = home(colder(LORIENT, 11), {"forecast_style": "classic"})
     assert FREEZE not in strip(page, "h") and FREEZE not in strip(page, "d")
+
+
+def test_no_line_of_0_where_the_curves_stay_above_it() -> None:
+    """The line went with the scale of the curves (their low less a degree): a week of 0.5 °C at the lowest drew it under its
+    curves (the review of 2026-12-20). It goes with the curves: one of their temperatures under 0 and one above."""
+    near = colder(LORIENT, 9)  # Lorient from 7 to 14 °C: -2 to 5 °C, then nothing under 0.5 °C
+    near["temp_hourly"]["temp_c"] = [None if t is None else max(t, 0.5) for t in near["temp_hourly"]["temp_c"]]
+    for h in near["hourly"]:
+        if h.get("temp_c") is not None:
+            h["temp_c"] = max(h["temp_c"], 0.5)
+    for d in near["daily"]:
+        for k in ("tmin", "tmax"):
+            if d.get(k) is not None:
+                d[k] = max(d[k], 0.5)
+    for style in ("clouds", "sky"):
+        page = home(near, {"forecast_style": style})
+        assert FREEZE not in strip(page, "h") and FREEZE not in strip(page, "d"), style
+
+
+COLUMN = re.compile(r'<div class="cl" style="left:([\d.]+)px;width:([\d.]+)px;height:([\d.]+)px;[^"]*?background:linear-gradient\(to bottom,'
+                    r'#(\w{6})(\w{2}) 0%,#\w{6}(\w{2}) 38%,#\w{6}(\w{2}) 100%\)')
+FIGURE = re.compile(r'<span class="lb" style="left:(-?[\d.]+)px;top:(-?[\d.]+)px;width:44px;font-size:(\d+)px;(?:font-weight:500;)?'
+                    r'color:(#[0-9a-fA-F]{6})">[^<]*\u00b0</span>')
+# The nights behind the curve of the days (`nuitJours` of each theme).
+BAND = re.compile(r'<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)" fill="(#0A1120|#12171C)" fill-opacity="([\d.]+)"/>')
+
+
+def worst_on_columns(page: str, theme: str, key: str) -> tuple[float, int]:
+    """The lowest contrast of the temperatures written on the columns of a strip of the clouds style, each on its ground at the top
+    and at the foot of its figures: a card of the theme, the paint of its column at that height (its stops as drawn, read between
+    them), and the band of a night over it there; and how many figures."""
+    part = strip(page, key)
+    columns = [(float(x), float(w), float(h), "#" + c, [int(a, 16) / 255 for a in stops]) for x, w, h, c, *stops in COLUMN.findall(part)]
+    bands = [(float(x), float(y), float(w), float(h), c, float(a)) for x, y, w, h, c, a in BAND.findall(part)]
+    worst, n = 99.0, 0
+    for left, top, size, colour in FIGURE.findall(part):
+        x, middle = float(left) + 22, float(top) + 0.6 * int(size)
+        cx, cw, ch, paint, (a0, a1, a2) = next(col for col in columns if col[0] - 2 <= x <= col[0] + col[1] + 2)
+        for y in (middle - 0.4 * int(size), middle + 0.4 * int(size)):  # the top and the foot of its figures
+            f = min(max(y / ch, 0), 1)
+            a = a0 + (a1 - a0) * f / 0.38 if f <= 0.38 else a1 + (a2 - a1) * (f - 0.38) / 0.62
+            for card in CARDS[theme]:
+                ground = over(card, paint, a)
+                for bx, by, bw, bh, bc, ba in bands:
+                    if bx <= x < bx + bw and by <= y <= by + bh:  # two nights meet at midnight: one of them
+                        ground = tuple(g + (b - g) * ba for g, b in zip(ground, rgb(bc), strict=True))
+                worst = min(worst, contrast(rgb(colour), ground))
+        n += 1
+    return worst, n
+
+
+@pytest.mark.parametrize("theme", ["dark", "light"])
+@pytest.mark.parametrize("by", [0, 20, 35, -22])
+def test_the_figures_of_the_clouds_style_read_on_their_columns_where_they_are(theme: str, by: int) -> None:
+    """The colours of the table are made to read on the tiles of the classic style. On the columns of the clouds style, gold at the
+    top of a sunny one and a deeper blue at night, the figures of the frost read at 4.05:1 at night and 2.15:1 by day where the
+    hours of Val Thorens (-11 to -10 °C) are written (the review of 2026-12-20). Each figure is made to read where it is: at 4.5:1 at
+    least on every card of the theme, in the hours and in the days, from Lorient as it is to 35 °C colder and 22 °C warmer."""
+    page = home(colder(LORIENT, by), {"forecast_style": "clouds"}, dark=theme == "dark")
+    for key in ("h", "d"):
+        worst, n = worst_on_columns(page, theme, key)
+        assert n >= 10 and worst >= 4.5, (key, n, round(worst, 2))

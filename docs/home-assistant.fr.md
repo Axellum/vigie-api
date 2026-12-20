@@ -619,8 +619,11 @@ colonne ou de sa case, et suit le nom de chaque jour orageux, de la couleur de s
 qu'il prévoit (en France, environ deux jours), et au-delà ou hors de France un code du temps d'orage (95 à 99), compté comme
 probable ; pas d'éclair quand aucun des deux n'en donne. Les températures prennent leur couleur d'une seule échelle pour toute
 la carte : sous 0 °C, des couleurs à elles, de la lavande au violet, puis au magenta à mesure qu'il fait plus froid ; un chiffre
-écrit « 0° » ou moins les prend, un chiffre écrit « 1° » la rampe des jours plus doux. Les courbes des nuages et du ciel dessiné
-marquent 0 °C d'un trait pointillé quand elles le traversent. Le ressenti et l'eau de mer sont colorés comme l'air.
+écrit « 0° » ou moins les prend, un chiffre écrit « 1° » la rampe des jours plus doux (« 0,4° », écrit avec une décimale, n'est pas
+du gel). Les courbes des nuages et du ciel dessiné marquent 0 °C d'un trait pointillé quand elles le traversent. Le ressenti et
+l'eau de mer sont colorés comme l'air. Chaque chiffre se lit à 4,5:1 au moins là où il est écrit : sur la carte et les tuiles, sur
+les colonnes du style Nuages (à travers leur teinte à la hauteur du chiffre) et sur la scène de la plage, sombre dans les deux
+thèmes.
 
 **Chaque bande son style, et seulement les blocs voulus.** Les heures et les jours peuvent prendre chacun leur style
 (`hours_style`, `days_style` ; `forecast_style` règle les deux, comme dans les cartes réglées avant eux). Le ciel dessiné peut

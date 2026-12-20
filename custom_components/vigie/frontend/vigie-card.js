@@ -745,9 +745,9 @@ const TEMP_SCALE = {
     above: [[0, '#0A88B8'], [12, '#2E9E55'], [24, '#C77A00'], [36, '#D0391E']] },
 };
 // The grounds the colours are read on: the card (its own, Home Assistant's default, black) and, on each, a day's tile and a
-// night's. Each degree is made to read at 4.5:1 or more on all of them (`readableOn`), once per theme. Not the gold of a sunny
-// column of the clouds style: up to 62 % at its top, no colour but white reads at 4.5:1 on it, and asking it would wash every
-// colour of the table to a pastel.
+// night's. Each degree is made to read at 4.5:1 or more on all of them (`readableOn`), once per theme. Not the columns of the
+// clouds style, gold at the top of a sunny one up to 62 %: asking it of the table would wash every colour to a pastel; a figure
+// written on a column is made to read where it is, on its own (`tempOnGlow`).
 const TEMP_GROUNDS = { dark: ['#19232E', '#1c1c1c', '#000000'], light: ['#ffffff', '#fafafa'] };
 const TEMP_FROM = -60, TEMP_TO = 60;
 const tempDegrees = {};
@@ -766,17 +766,19 @@ function tempTable(theme) {
   for (let d = TEMP_FROM; d <= TEMP_TO; d++) out.push(readableOn(at(d <= 0 ? frost : above, d), grounds));
   return out;
 }
-// The colour of a temperature, as written (rounded to the degree): a look in the table of its theme.
-function tempColour(P, t) {
+// The colour of a temperature, as written with `digits` decimals: a look in the table of its theme, at its degree. Frost is what
+// is written 0 or below: "0.4°" is not frost, it takes the colour of 1 °C; "-0.4°" and "0°" are.
+function tempColour(P, t, digits = 0) {
   if (!num(t)) return P.t2;
-  const theme = P.texte === PALETTES.light.texte ? 'light' : 'dark';
-  return (tempDegrees[theme] ||= tempTable(theme))[clamp(Math.round(t), TEMP_FROM, TEMP_TO) - TEMP_FROM];
+  const theme = P.texte === PALETTES.light.texte ? 'light' : 'dark', v = digits ? Number(t.toFixed(digits)) : Math.round(t);
+  return (tempDegrees[theme] ||= tempTable(theme))[clamp(v > 0 ? Math.max(1, Math.round(v)) : Math.round(v), TEMP_FROM, TEMP_TO) - TEMP_FROM];
 }
 // A temperature as written, with its degree sign, in its colour.
-const tempSpan = (c, t, digits = 0) => `<span style="color:${tempColour(c.P, t)}">${c.fmt(t, digits)}°</span>`;
-// The freezing point on a curve of temperatures: a dashed line at 0 °C across it, in the colour of 0 °C, "0°" at its left end,
-// where the curve's scale (`lo` at its foot, `hi` at its top) goes through 0 °C.
-const freezeLine = (P, lo, hi, y, x1) => (lo < 0 && hi > 0
+const tempSpan = (c, t, digits = 0) => `<span style="color:${tempColour(c.P, t, digits)}">${c.fmt(t, digits)}°</span>`;
+// The freezing point on the curves of temperatures of a strip: a dashed line at 0 °C across it, in the colour of 0 °C, "0°" at its
+// left end, where the curves go through 0 °C (`vals`, their temperatures: one below 0 and one above), not only their scale.
+const crosses0 = (vals) => { const v = vals.filter(num); return v.some((x) => x < 0) && v.some((x) => x > 0); };
+const freezeLine = (P, vals, y, x1) => (crosses0(vals)
   ? `<line x1="0" y1="${r1(y)}" x2="${r1(x1)}" y2="${r1(y)}" stroke="${tempColour(P, 0)}" stroke-width="1.3" stroke-dasharray="5 4"/>` +
     `<text x="3" y="${r1(y - 3)}" font-size="10" font-weight="700" fill="${tempColour(P, 0)}">0\u00b0</text>`
   : '');
@@ -834,13 +836,14 @@ const contrast = (a, b) => { const x = luminance(a), y = luminance(b); return (M
 // in the other theme's colours).
 const TONE_GROUNDS = { dark: ['#262f39', '#2f4b43', '#284f4a', '#2a4a3c'], light: ['#f2f4f6', '#c8dcd4', '#f7f7f7', '#c9e3d9'] };
 const tonesKept = new Map();
-// `hex` lightened toward white (on a dark ground) or darkened toward black (on a light one) until it reads at 4.5:1 on each ground.
-function readableOn(hex, grounds) {
-  const key = hex + grounds.join('');
+// `hex` lightened toward white (on a dark ground) or darkened toward black (on a light one) until it reads at `need`:1 (4.5) on
+// each ground.
+function readableOn(hex, grounds, need = 4.5) {
+  const key = hex + grounds.join('') + need;
   if (tonesKept.has(key)) return tonesKept.get(key);
   const to = luminance(grounds[0]) < 0.18 ? '#ffffff' : '#000000';
   let k = 0, out = hex;
-  while (k < 1 && grounds.some((g) => contrast(out, g) < 4.5)) { k = Math.min(1, k + 0.05); out = mix(hex, to, k); }
+  while (k < 1 && grounds.some((g) => contrast(out, g) < need)) { k = Math.min(1, k + 0.05); out = mix(hex, to, k); }
   tonesKept.set(key, out);
   return out;
 }
@@ -1729,11 +1732,36 @@ function seasonBlock(c, items, w) {
 // 2026-11-27): the tint of the sky at the top of the column, fading downwards; grey to gold with the share of sun, navy at night.
 // The share of sun is 1 - the cloud cover of the hours of daylight, else a guess from the weather code.
 const sunOfCode = (code) => (!num(code) ? 0.3 : code === 0 ? 0.9 : code === 1 ? 0.75 : code === 2 ? 0.5 : code === 3 ? 0.12 : code <= 48 ? 0.1 : 0.06);
+// Its paint: a colour and its opacity at the top, at 38 % of the height and at the foot.
+function glowPaint(P, sun, day) {
+  const s = clamp(num(sun) ? sun : 0.3, 0, 1), a = (day ? 0.11 + 0.21 * s : 0.16) * P.lueurA;
+  return { col: day ? mix(P.lueurCouvert, P.lueurSoleil, s) : P.lueurNuit, stops: [[0, Math.min(0.62, a * 2.3)], [38, a * 0.9], [100, 0.03]] };
+}
 function glow(P, sun, day) {
-  const s = clamp(num(sun) ? sun : 0.3, 0, 1);
-  const col = day ? mix(P.lueurCouvert, P.lueurSoleil, s) : P.lueurNuit;
-  const a = (day ? 0.11 + 0.21 * s : 0.16) * P.lueurA;
-  return `linear-gradient(to bottom,${alpha(col, Math.min(0.62, a * 2.3))} 0%,${alpha(col, a * 0.9)} 38%,${alpha(col, 0.03)} 100%)`;
+  const g = glowPaint(P, sun, day);
+  return `linear-gradient(to bottom,${g.stops.map(([o, a]) => `${alpha(g.col, a)} ${o}%`).join(',')})`;
+}
+// The colour of a temperature written on a column of the clouds style (`paint`, its `glowPaint`), the middle of the figure `y` px
+// down the column `h` px tall: its colour (`tempColour`) made to read at 4.5:1 there, on each card of its theme, through the paint
+// of the column at the top and at the foot of its figures (7 px above and below: the paint is stronger at the top; as drawn, its
+// stops at x/255) and the `layers` over it there ([colour, opacity]: the band of a night, the veil under the curve of the days). The table's colours are made for the tiles of the classic style; on the gold top of
+// a sunny column or the deeper blue of a night, some fell under 4.5 (the review of 2026-12-20).
+const glowInks = new Map();
+function tempOnGlow(P, t, paint, y, h, layers = []) {
+  const theme = P.texte === PALETTES.light.texte ? 'light' : 'dark', base = tempColour(P, t);
+  const st = paint.stops.map(([o, a]) => [o, Math.round(a * 255) / 255]), over = layers.filter((l) => l && l[1] > 0);
+  const at = (yy) => {
+    const f = clamp((yy / h) * 100, 0, 100);
+    for (let i = 1; i < st.length; i++) if (f <= st[i][0]) return st[i - 1][1] + ((st[i][1] - st[i - 1][1]) * (f - st[i - 1][0])) / (st[i][0] - st[i - 1][0]);
+    return st[st.length - 1][1];
+  };
+  const ends = [at(y - 7), at(y + 7)];
+  const key = theme + base + paint.col + ends.map((a) => Math.round(a * 255)).join(',') + over.map(([k, o]) => k + Math.round(o * 255)).join('');
+  if (!glowInks.has(key)) {
+    const grounds = TEMP_GROUNDS[theme].flatMap((g) => ends.map((a) => [[paint.col, a], ...over].reduce((under, [k, o]) => mix(under, k, o), g)));
+    glowInks.set(key, readableOn(base, grounds, 4.55)); // 4.55: the grounds here are worked out to the unit of each channel, as the page draws them
+  }
+  return glowInks.get(key);
 }
 // A column of a strip, `gap` px off each of its sides (the strips of the home page: 2, the gaps of Meridien's columns).
 const column = (c, left, width, height, bg, ring, radius, gap = 1) => `<div class="cl" style="left:${r1(left + gap)}px;width:${r1(Math.max(1, width - 2 * gap))}px;height:${height}px;border-radius:${radius}px;background:${bg}${ring ? `;box-shadow:inset 0 0 0 1.5px ${alpha(c.P.accent, 0.75)}` : ''}"></div>`;
@@ -1914,9 +1942,9 @@ function hoursBlock(c, w, cut = 0) {
     });
     s += `${cl}</svg>`;
   }
-  s += `<svg class="ov" style="top:${30 + dC}px" width="${r1(wa)}" height="${74 - cut}" viewBox="0 0 ${r1(wa)} ${74 - cut}" aria-hidden="true"><defs>${tempStops(P, id, temps, wa)}</defs>${freezeLine(P, low, low + amp, 66 - cut + (low / amp) * (44 - cut), wa)}` +
+  s += `<svg class="ov" style="top:${30 + dC}px" width="${r1(wa)}" height="${74 - cut}" viewBox="0 0 ${r1(wa)} ${74 - cut}" aria-hidden="true"><defs>${tempStops(P, id, temps, wa)}</defs>${freezeLine(P, temps, 66 - cut + (low / amp) * (44 - cut), wa)}` +
     `<path d="${smooth(pts)}" fill="none" stroke="url(#${id})" stroke-width="4" stroke-linecap="round"/></svg>`;
-  s += list.map((x, i) => `<span class="lb" style="left:${r1(pts[i].x - 22)}px;top:${r1(pts[i].y + 9 + dC)}px;width:44px;font-size:15px;color:${tempColour(P, x.t)}">${c.fmt(x.t)}°</span>`).join('');
+  s += list.map((x, i) => `<span class="lb" style="left:${r1(pts[i].x - 22)}px;top:${r1(pts[i].y + 9 + dC)}px;width:44px;font-size:15px;color:${tempOnGlow(P, x.t, glowPaint(P, x.sun, x.day), pts[i].y + 18 + dC, H)}">${c.fmt(x.t)}°</span>`).join('');
   // The light: its band reaches 4 px into the top of the zone of the rain (a column of rain that high is a dark sky anyway).
   if (dL) {
     const yL = 98 - cut + dC, hb = dL + 6, top = Math.max(60, ...lit.map((p) => clearSky(c, p.t, p.t + 3600)));
@@ -2078,11 +2106,17 @@ function oneCurve(c, C, list, g) {
   const P = c.P, { cw, wa, cut, dC, yOf, mx, mn, id, dot, on, lo, hi } = g, H = 176 - cut + dC;
   const xOf = (t) => (cw * (t - C.start)) / 86400, xy = C.pts.map((p) => ({ x: xOf(p.t), y: yOf(p.v) }));
   const meanT = sum(C.pts.map((p) => p.v)) / C.pts.length, base = yOf(Math.min(...C.pts.map((p) => p.v))) + 26, top = Math.min(...xy.map((p) => p.y));
+  // The colour of a figure, the middle of it at (x, y): `g.ink` with what is drawn under it there (the band of a night; the veil
+  // under the curve, for a figure under it), else its colour in the table.
+  const nightAt = (x, y) => (y >= 56 + dC && C.nights.some(([a, b]) => x >= xOf(a) && x <= xOf(b)) ? [P.nuitJours, P.nuitJoursA] : null);
+  const veilAt = (y) => (g.veil === false ? null : [tempColour(P, meanT), 0.26 * (1 - clamp((y - top) / (base - top), 0, 1))]);
+  const ink = (v, x, y, under) => (g.ink ? g.ink(v, x, y, [nightAt(x, y), under ? veilAt(y) : null]) : tempColour(P, v));
   const every = Math.ceil(C.pts.length / 112);
   let defs = `<linearGradient id="${id}v" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${r1(top)}" y2="${r1(base)}"><stop offset="0" stop-color="${tempColour(P, meanT)}" stop-opacity=".26"/><stop offset="1" stop-color="${tempColour(P, meanT)}" stop-opacity="0"/></linearGradient>` +
     `<linearGradient id="${id}c" gradientUnits="userSpaceOnUse" x1="0" x2="${r1(wa)}" y1="0" y2="0">` +
     C.pts.filter((p, i) => i % every === 0 || i === C.pts.length - 1).map((p) => `<stop offset="${r1(clamp(xOf(p.t) / wa, 0, 1) * 100)}%" stop-color="${tempColour(P, p.v)}"/>`).join('') + '</linearGradient>';
-  let s = C.nights.map(([a, b]) => `<rect x="${r1(xOf(a))}" y="${56 + dC}" width="${r1(xOf(b) - xOf(a))}" height="${H - 56 - dC}" fill="${P.nuitJours}" fill-opacity="${P.nuitJoursA}"/>`).join('') + freezeLine(P, lo, hi, yOf(0), wa);
+  let s = C.nights.map(([a, b]) => `<rect x="${r1(xOf(a))}" y="${56 + dC}" width="${r1(xOf(b) - xOf(a))}" height="${H - 56 - dC}" fill="${P.nuitJours}" fill-opacity="${P.nuitJoursA}"/>`).join('') +
+    freezeLine(P, [...C.pts.map((p) => p.v), ...list.flatMap((d, i) => (on(i) ? [] : [d.tmax, d.tmin]))], yOf(0), wa);
   const line = smooth(xy);
   g.clear?.lines.push(line);
   s += (g.veil === false ? '' : `<path d="${line} L${r1(xy[xy.length - 1].x)} ${r1(base)} L${r1(xy[0].x)} ${r1(base)} Z" fill="url(#${id}v)"/>`) +
@@ -2116,13 +2150,13 @@ function oneCurve(c, C, list, g) {
     laid.push(box);
     g.clear?.boxes.push(box);
     s += dot(p, tempColour(P, v));
-    labels += `<span class="lb" style="left:${r1(box.x + w / 2 - 22)}px;top:${r1(box.y)}px;width:44px;font-size:${fs}px;${tp.top ? '' : 'font-weight:500;'}color:${tempColour(P, v)}">${txt}</span>`;
+    labels += `<span class="lb" style="left:${r1(box.x + w / 2 - 22)}px;top:${r1(box.y)}px;width:44px;font-size:${fs}px;${tp.top ? '' : 'font-weight:500;'}color:${ink(v, box.x + w / 2, box.y + fs * 0.6, !tp.top)}">${txt}</span>`;
   }
   for (const r of runs) for (const i of r) {
     const d = list[i];
     g.clear?.boxes.push({ x: mx[i].x - 16, y: mx[i].y - 26, w: 32, h: 19 }, { x: mn[i].x - 16, y: mn[i].y + 8, w: 32, h: 17 });
-    labels += `<span class="lb" style="left:${r1(mx[i].x - 22)}px;top:${r1(mx[i].y - 27)}px;width:44px;font-size:16px;color:${tempColour(P, d.tmax)}">${c.fmt(d.tmax)}°</span>` +
-      `<span class="lb" style="left:${r1(mn[i].x - 22)}px;top:${r1(mn[i].y + 7)}px;width:44px;font-size:14px;font-weight:500;color:${tempColour(P, d.tmin)}">${c.fmt(d.tmin)}°</span>`;
+    labels += `<span class="lb" style="left:${r1(mx[i].x - 22)}px;top:${r1(mx[i].y - 27)}px;width:44px;font-size:16px;color:${ink(d.tmax, mx[i].x, mx[i].y - 17.4, false)}">${c.fmt(d.tmax)}°</span>` +
+      `<span class="lb" style="left:${r1(mn[i].x - 22)}px;top:${r1(mn[i].y + 7)}px;width:44px;font-size:14px;font-weight:500;color:${ink(d.tmin, mn[i].x, mn[i].y + 15.4, false)}">${c.fmt(d.tmin)}°</span>`;
   }
   return `<svg class="ov" style="top:0" width="${r1(wa)}" height="${H}" viewBox="0 0 ${r1(wa)} ${H}" aria-hidden="true"><defs>${defs}</defs>${s}</svg>${labels}`;
 }
@@ -2220,15 +2254,16 @@ function daysBlock(c, w, nMax, cut = 0, rest = 0) {
   if (dC) s += `<svg class="ov nuages" style="top:${56 + sh - k}px" width="${r1(wa)}" height="${dC}" viewBox="0 0 ${r1(wa)} ${dC}" aria-hidden="true">${bins.map((B) => B.map((b) => cloudStrokes(P, b.x, (cw - 12) / 8, b)).join('')).join('')}</svg>`;
   const dot = (p, col) => `<circle cx="${r1(p.x)}" cy="${r1(p.y)}" r="3.75" fill="var(--vc-carte)" stroke="${col}" stroke-width="2.5"/>`;
   // The curve's nights start under the clouds, under the line of sunshine: for it, that line is a part of the clouds' height.
-  if (C) s += oneCurve(c, C, list, { cw, wa, n, cut, dC: dC + sh - k, yOf, mx, mn, id, dot, on, lo, hi });
+  const dayInk = (v, x, y, layers) => tempOnGlow(P, v, glowPaint(P, info[clamp(Math.floor(x / cw), 0, n - 1)].sun, true), y, H, layers);
+  if (C) s += oneCurve(c, C, list, { cw, wa, n, cut, dC: dC + sh - k, yOf, mx, mn, id, dot, on, lo, hi, ink: dayInk });
   else s += `<svg class="ov" style="top:0" width="${r1(wa)}" height="${176 - cut + dC + sh - k}" viewBox="0 0 ${r1(wa)} ${176 - cut + dC + sh - k}" aria-hidden="true"><defs>` +
     `<linearGradient id="${id}b" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${tempColour(P, mean('tmax'))}" stop-opacity=".2"/><stop offset="1" stop-color="${tempColour(P, mean('tmin'))}" stop-opacity=".16"/></linearGradient>` +
-    tempStops(P, `${id}x`, list.map((d) => d.tmax), wa) + tempStops(P, `${id}n`, list.map((d) => d.tmin), wa) + '</defs>' + freezeLine(P, lo, hi, yOf(0), wa) +
+    tempStops(P, `${id}x`, list.map((d) => d.tmax), wa) + tempStops(P, `${id}n`, list.map((d) => d.tmin), wa) + '</defs>' + freezeLine(P, list.flatMap((d) => [d.tmax, d.tmin]), yOf(0), wa) +
     `<path d="${band}" fill="url(#${id}b)"/><path d="${maxD}" fill="none" stroke="url(#${id}x)" stroke-width="4" stroke-linecap="round"/>` +
     `<path d="${minD}" fill="none" stroke="url(#${id}n)" stroke-width="3" stroke-linecap="round"/>` +
     list.map((d, i) => dot(mx[i], tempColour(P, d.tmax)) + dot(mn[i], tempColour(P, d.tmin))).join('') + '</svg>';
-  if (!C) s += list.map((d, i) => `<span class="lb" style="left:${r1(mx[i].x - 22)}px;top:${r1(mx[i].y - 27)}px;width:44px;font-size:16px;color:${tempColour(P, d.tmax)}">${c.fmt(d.tmax)}°</span>` +
-    `<span class="lb" style="left:${r1(mn[i].x - 22)}px;top:${r1(mn[i].y + 7)}px;width:44px;font-size:14px;font-weight:500;color:${tempColour(P, d.tmin)}">${c.fmt(d.tmin)}°</span>`).join('');
+  if (!C) s += list.map((d, i) => `<span class="lb" style="left:${r1(mx[i].x - 22)}px;top:${r1(mx[i].y - 27)}px;width:44px;font-size:16px;color:${dayInk(d.tmax, mx[i].x, mx[i].y - 17.4)}">${c.fmt(d.tmax)}°</span>` +
+    `<span class="lb" style="left:${r1(mn[i].x - 22)}px;top:${r1(mn[i].y + 7)}px;width:44px;font-size:14px;font-weight:500;color:${dayInk(d.tmin, mn[i].x, mn[i].y + 15.4)}">${c.fmt(d.tmin)}°</span>`).join('');
   // The light: its band reaches 2 px into the top of the zone of the rain.
   if (dL) {
     const yL = 179 - cut + dC + sh - k, hb = dL - 1, top = Math.max(60, ...lit.map((p) => clearSky(c, p.a, p.a + 10800)));
@@ -3064,9 +3099,9 @@ function hoursSky(c, w, cut = 0, give = 0) {
   const mn = Math.min(...temps), mx = Math.max(...temps), amp = Math.max(4, mx - mn), low = (mn + mx) / 2 - amp / 2;
   const pts = temps.map((t, i) => ({ x: mid(i), y: yT + hT - ((t - low) / amp) * hT }));
   const grad = `<linearGradient id="${id}t" gradientUnits="userSpaceOnUse" x1="0" x2="${r1(wa)}" y1="0" y2="0">${temps.map((t, i) => `<stop offset="${r1((pts[i].x / wa) * 100)}%" stop-color="${tempColour(I, t)}"/>`).join('')}</linearGradient>`;
-  svg += `<defs>${grad}</defs>${freezeLine(I, low, low + amp, yT + hT + (low / amp) * hT, wa)}<path d="${smooth(pts)}" fill="none" stroke="${SKY.halo}" stroke-opacity=".55" stroke-width="7" stroke-linecap="round"/>` +
+  svg += `<defs>${grad}</defs>${freezeLine(I, temps, yT + hT + (low / amp) * hT, wa)}<path d="${smooth(pts)}" fill="none" stroke="${SKY.halo}" stroke-opacity=".55" stroke-width="7" stroke-linecap="round"/>` +
     `<path d="${smooth(pts)}" fill="none" stroke="url(#${id}t)" stroke-width="3.2" stroke-linecap="round"/>`;
-  labels += temps.map((t, i) => `<span class="lb" style="left:${r1(pts[i].x - 30)}px;top:${r1(pts[i].y - (i ? 21 : 24))}px;width:60px;font-size:${i ? 15 : 18}px;color:${tempColour(I, t)}">${c.fmt(t, i ? 0 : 1)}°</span>`).join('');
+  labels += temps.map((t, i) => `<span class="lb" style="left:${r1(pts[i].x - 30)}px;top:${r1(pts[i].y - (i ? 21 : 24))}px;width:60px;font-size:${i ? 15 : 18}px;color:${tempColour(I, t, i ? 0 : 1)}">${c.fmt(t, i ? 0 : 1)}°</span>`).join('');
   pts.forEach((p, i) => clear.push({ x: p.x - (i ? 16 : 26), y: p.y - (i ? 19 : 22), w: i ? 32 : 52, h: i ? 18 : 22 }));
   // The first case: the light of the hour and its rain at the foot of its sky (the cover of each layer is no longer written beside
   // its cloud, the owner on 2026-12-13: "I do not understand the M 100 %, the B 100 %"; the cloud itself says it).
@@ -3162,7 +3197,7 @@ function daysSky(c, w, nMax, cut = 0, rest = 0) {
   let curve = '';
   const clear = { lines: [], boxes: [] }; // where the falling drops give way (`fallMask`): the curves, their figures
   if (C) curve = oneCurve(cI, { ...C, nights: [] }, list, { cw, wa, n, cut: 0, dC: H - 176, yOf, mx, mn: mnp, id: `${id}x`, dot, on, lo, hi, veil: false, halo: SKY.halo, clear, daily: true });
-  else curve = `<svg class="ov" style="top:0" width="${r1(wa)}" height="${H}" viewBox="0 0 ${r1(wa)} ${H}" aria-hidden="true"><defs>${tempStops(I, `${id}a`, list.map((d) => d.tmax), wa)}${tempStops(I, `${id}b`, list.map((d) => d.tmin), wa)}</defs>${freezeLine(I, lo, hi, yOf(0), wa)}` +
+  else curve = `<svg class="ov" style="top:0" width="${r1(wa)}" height="${H}" viewBox="0 0 ${r1(wa)} ${H}" aria-hidden="true"><defs>${tempStops(I, `${id}a`, list.map((d) => d.tmax), wa)}${tempStops(I, `${id}b`, list.map((d) => d.tmin), wa)}</defs>${freezeLine(I, list.flatMap((d) => [d.tmax, d.tmin]), yOf(0), wa)}` +
     `<path d="${smooth(mx)}" fill="none" stroke="url(#${id}a)" stroke-width="3.5" stroke-linecap="round"/><path d="${smooth(mnp)}" fill="none" stroke="url(#${id}b)" stroke-width="3" stroke-linecap="round"/>` +
     list.map((d, i) => dot(mx[i], tempColour(I, d.tmax)) + dot(mnp[i], tempColour(I, d.tmin))).join('') + '</svg>' +
     list.map((d, i) => `<span class="lb" style="left:${r1(mx[i].x - 22)}px;top:${r1(mx[i].y - 23)}px;width:44px;font-size:15px;color:${tempColour(I, d.tmax)}">${c.fmt(d.tmax)}°</span>` +
@@ -4595,7 +4630,7 @@ function monthThermometer(c, w, h, m) {
   if (num(m.nMax) && num(m.nMin)) s += `<rect x="${x - 7}" y="${r1(Y(m.nMax))}" width="14" height="${r1(Math.max(2, Y(m.nMin) - Y(m.nMax)))}" rx="3" fill="${P.t3}" opacity=".55"/>`;
   if (num(m.dMax) && num(m.dMin)) s += `<rect x="${x - 5}" y="${r1(Y(m.dMax))}" width="10" height="${r1(Math.max(4, Y(m.dMin) - Y(m.dMax)))}" rx="5" fill="url(#${id}d)"/>`;
   else for (const v of [m.dMax, m.dMin].filter(num)) s += `<circle cx="${x}" cy="${r1(Y(v))}" r="6" fill="${tempColour(P, v)}" stroke="var(--vc-carte)" stroke-width="2"/>`;
-  const deg = (v) => `<tspan font-weight="700" fill="${tempColour(P, v)}">${c.fmt(v, 1)}°</tspan>`;
+  const deg = (v) => `<tspan font-weight="700" fill="${tempColour(P, v, 1)}">${c.fmt(v, 1)}°</tspan>`;
   const signed = (d) => `${d >= 0 ? '+' : '\u2212'}${c.fmt(Math.abs(d), 1)}°`;
   const marks = [];
   if (m.hot) marks.push({ v: m.hot.value, colour: tempColour(P, m.hot.value), text: `${deg(m.hot.value)} ${c.t('heat_record_lbl')}`, date: recordDay(c, m.hot.date, false) });
@@ -6192,14 +6227,21 @@ function marineTable(c, hours, windOnly = false) {
 }
 
 // Original vector scenery. The sky follows the weather code and daylight of the selected hour.
+// The grounds of the text of the scene of the beach: its navy veil (`.mc-scene:before`, 95 % at the left edge, 60 % at the middle)
+// at 70 %, where it is a third of the way across (the air's temperature on a phone's card is at 31 %), over the light end of each
+// of its skies and over the sea.
+const SCENE_GROUNDS = ['#ffdda3', '#bed3d9', '#90769a', '#40b7b2'].map((s) => mix(s, '#06203b', 0.7));
 function seaPanorama(c, F, air, state, sub) {
   const id = uid(), code = air.weather_code, night = air.is_day === false || F.H0?.daylight === false || F.O0?.daylight === false;
   const wet = air.precipitation_mm > 0, clear = num(code) && code <= 1;
   const sky = night ? ['#122d54', '#90769a'] : clear ? ['#267fc2', '#ffdda3'] : ['#50738e', '#bed3d9'];
   const label = num(code) ? WMO[c.lang]?.[code] : null;
-  const headline = [label && esc(label), num(air.temp_c) ? tempSpan(c, air.temp_c, 1) : ''].filter(Boolean).join(' · ');
+  // The scene is dark in both themes (white text on a navy veil): its temperatures in the dark theme's colours, as the drawn sky,
+  // made to read on the veil where the text is (`SCENE_GROUNDS`).
+  const deg = (t, digits = 0) => `<span style="color:${readableOn(tempColour(PALETTES.dark, t, digits), SCENE_GROUNDS)}">${c.fmt(t, digits)}°</span>`;
+  const headline = [label && esc(label), num(air.temp_c) ? deg(air.temp_c, 1) : ''].filter(Boolean).join(' · ');
   const waves = F.H0?.waves || { height_m: F.O0?.waves_m }, wind = F.H0?.wind || { gust_kmh: F.O0?.gust_kmh };
-  const details = [num(air.feels_like_c) && c.t('feels', { t: tempSpan(c, air.feels_like_c) }), num(air.precipitation_mm) && `${c.fmt(air.precipitation_mm, 1)} mm/h`].filter(Boolean);
+  const details = [num(air.feels_like_c) && c.t('feels', { t: deg(air.feels_like_c) }), num(air.precipitation_mm) && `${c.fmt(air.precipitation_mm, 1)} mm/h`].filter(Boolean);
   const sea = [state && c.t('pl_sea', { w: c.t(`sea_${state}`) }), num(waves?.height_m) && `${c.fmt(waves.height_m, 2)} m`, num(waves?.period_s) && `${c.fmt(waves.period_s, 1)} s`].filter(Boolean);
   const gust = num(wind?.gust_kmh) ? c.t('mp_wind_gusts', { s: `${c.fmt(wind.gust_kmh)} ${c.t('kmh')}` }) : '';
   const draw = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('');

@@ -37,9 +37,10 @@ DROP = 'stroke="#0B1426"'  # the dark rim of a drop of rain (`skyDrop`)
 VEIL = r'mask="url\(#[^)]*u[ab]?\d+m\)"'  # a veil of rain (`rainCurtain`; in the hours, of the first case or of the others)
 
 
-def home(point: dict[str, Any] = LORIENT, config: dict[str, Any] | None = None, *, lang: str = "fr", width: int = 412, squeeze: int = 0) -> str:
+def home(point: dict[str, Any] = LORIENT, config: dict[str, Any] | None = None, *, lang: str = "fr", width: int = 412, squeeze: int = 0,
+         dark: bool = True) -> str:
     data = {"point": point, "forest_fire": None, "warnings": None, "earthquakes": None, "tides": None, "normals": None}
-    payload = {"lang": lang, "width": width, "now_ms": NOW * 1000, "data": data, "config": {"forecast_style": "sky", **(config or {})}}
+    payload = {"lang": lang, "width": width, "now_ms": NOW * 1000, "data": data, "config": {"forecast_style": "sky", **(config or {})}, "dark": dark}
     if squeeze:
         payload["squeeze"] = squeeze
     result = subprocess.run(["node", str(HARNESS), str(CARD_FILE)], input=json.dumps(payload), capture_output=True, text=True, encoding="utf-8", check=False)
