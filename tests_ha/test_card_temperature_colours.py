@@ -137,13 +137,13 @@ def test_one_table_gives_the_frost_and_the_mild_in_both_themes() -> None:
 @pytest.mark.parametrize("theme", ["dark", "light"])
 def test_the_water_of_the_sea_takes_the_colour_of_its_degree(theme: str) -> None:
     out = colours()[theme]["water"]
-    assert f'<span style="color:{out["colour"]}">14</span>°' in out["sea"]
+    assert f'<span style="color:{out["colour"]}">14°</span>' in out["sea"]
     assert f'<b style="color:{out["colour"]}">14°</b>' in out["beach"]
 
 
 def test_the_feels_like_takes_the_colour_of_its_degree() -> None:
     page = home(LORIENT, {"forecast_style": "clouds"})
-    found = re.findall(r'ressenti <span style="color:(#[0-9A-Fa-f]{6})">9</span>°', page)
+    found = re.findall(r'ressenti <span style="color:(#[0-9A-Fa-f]{6})">9°</span>', page)
     assert found and set(found) == {colours()["dark"]["degrees"][list(DEGREES).index(9)]}
 
 

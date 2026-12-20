@@ -243,7 +243,7 @@ const TEXT = {
     loading: 'Chargement\u2026', not_found: 'Aucune entrée Vigie chargée dans Home Assistant.',
     weather_off: 'L\u2019option « Météo du lieu et carte du tableau de bord » de cette entrée est décochée.',
     error: 'Les données de Vigie ne répondent pas pour le moment.',
-    updated: 'Mis à jour à {t}', feels: 'ressenti {t}°', gusts: 'rafales', kmh: 'km/h',
+    updated: 'Mis à jour à {t}', feels: 'ressenti {t}', gusts: 'rafales', kmh: 'km/h',
     warning: 'Vigilance {level}', level_yellow: 'jaune', level_orange: 'orange', level_red: 'rouge',
     rain_in: 'Pluie dans {n}&nbsp;min', rain_now: 'Il pleut', rain_none: 'Pas de pluie dans l\u2019heure', rain_none_half: 'Pas de pluie dans la demi-heure',
     until: 'jusqu\u2019à {t}', from: 'dès {t}',
@@ -483,7 +483,7 @@ const TEXT = {
     loading: 'Loading\u2026', not_found: 'No Vigie entry is loaded in Home Assistant.',
     weather_off: 'The option \u201CWeather of the place and dashboard card\u201D of this entry is unticked.',
     error: 'The data of Vigie do not answer for now.',
-    updated: 'Updated at {t}', feels: 'feels like {t}°', gusts: 'gusts', kmh: 'km/h',
+    updated: 'Updated at {t}', feels: 'feels like {t}', gusts: 'gusts', kmh: 'km/h',
     warning: '{level} warning', level_yellow: 'Yellow', level_orange: 'Orange', level_red: 'Red',
     rain_in: 'Rain in {n}&nbsp;min', rain_now: 'Raining', rain_none: 'No rain in the next hour', rain_none_half: 'No rain in the next half hour',
     until: 'until {t}', from: 'from {t}',
@@ -772,8 +772,8 @@ function tempColour(P, t) {
   const theme = P.texte === PALETTES.light.texte ? 'light' : 'dark';
   return (tempDegrees[theme] ||= tempTable(theme))[clamp(Math.round(t), TEMP_FROM, TEMP_TO) - TEMP_FROM];
 }
-// A temperature as written, in its colour.
-const tempSpan = (c, t, digits = 0) => `<span style="color:${tempColour(c.P, t)}">${c.fmt(t, digits)}</span>`;
+// A temperature as written, with its degree sign, in its colour.
+const tempSpan = (c, t, digits = 0) => `<span style="color:${tempColour(c.P, t)}">${c.fmt(t, digits)}°</span>`;
 // The freezing point on a curve of temperatures: a dashed line at 0 °C across it, in the colour of 0 °C, "0°" at its left end,
 // where the curve's scale (`lo` at its foot, `hi` at its top) goes through 0 °C.
 const freezeLine = (P, lo, hi, y, x1) => (lo < 0 && hi > 0
@@ -2597,6 +2597,12 @@ const boltAt = (x, y, k, col = SKY.bolt) => `<polygon points="${BOLT_X.map((v, i
 // 2026-12-13: "the lightning in the clouds"), else in the zone. `motion` (`sky_animation`): the bolt lights its cloud now and
 // then, and the drops fall to the ground, into `falls` ({ s, gy }: the drops, the ground; drawn under the arcs, see `skyPaint`'s
 // `fall`) rather than here.
+// The flash of a bolt (`sky_animation`): a soft glow of the cloud around it, now and then.
+function boltFlash(x, y, seed) {
+  const gid = uid();
+  return `<defs><radialGradient id="${gid}"><stop offset="0" stop-color="#FFF3B0"/><stop offset=".45" stop-color="#FFF3B0" stop-opacity=".55"/><stop offset="1" stop-color="#FFF3B0" stop-opacity="0"/></radialGradient></defs>` +
+    `<circle cx="${r1(x)}" cy="${r1(y)}" r="20" fill="url(#${gid})" opacity="0" style="animation:vcflash 10s ease-out ${r1(-(seed % 11) * 0.9)}s infinite"/>`;
+}
 function signsIn(s, x, y, w, h, u, seed, fy, fh, motion = false, falls = null, cy = null) {
   let out = '';
   if (s.fog) {
@@ -2614,11 +2620,7 @@ function signsIn(s, x, y, w, h, u, seed, fy, fh, motion = false, falls = null, c
     for (const q of signSeeds(s.p === 'mix' ? 'snow' : s.p, s.n, w, h, u, seed)) out += signSymbol(shape(q.r), x + q.x, y + q.y, u);
   }
   const by = cy ?? y + h / 2;
-  if (s.bolt && motion) {
-    const gid = uid();  // the flash: a soft glow of the cloud around the bolt
-    out += `<defs><radialGradient id="${gid}"><stop offset="0" stop-color="#FFF3B0"/><stop offset=".45" stop-color="#FFF3B0" stop-opacity=".55"/><stop offset="1" stop-color="#FFF3B0" stop-opacity="0"/></radialGradient></defs>` +
-      `<circle cx="${r1(x + w / 2)}" cy="${r1(by)}" r="20" fill="url(#${gid})" opacity="0" style="animation:vcflash 10s ease-out ${r1(-(seed % 11) * 0.9)}s infinite"/>`;
-  }
+  if (s.bolt && motion) out += boltFlash(x + w / 2, by, seed);
   if (s.bolt) out += boltAt(x + w / 2, by, (cy === null ? Math.min(u * 1.15, h / 18) : u) * SKY_BOLT_K, skyBoltColour(s.lv));
   return out;
 }
@@ -3137,7 +3139,11 @@ function daysSky(c, w, nMax, cut = 0, rest = 0) {
     }
     flush(b);
     const pk = stormPeakIn(c, a, b);
-    if (pk) signs += boltAt(clamp(xOf(pk.t), xOf(a) + 9, xOf(b) - 9), hh + (g.centre[1] + g.centre[2]) / 2 + 1, g.u * SKY_BOLT_K, skyBoltColour(pk.lv));
+    if (pk) {
+      const bx = clamp(xOf(pk.t), xOf(a) + 9, xOf(b) - 9), by = hh + (g.centre[1] + g.centre[2]) / 2 + 1;
+      if (c.skyMotion) signs += boltFlash(bx, by, (pk.t / 3600) >>> 0);
+      signs += boltAt(bx, by, g.u * SKY_BOLT_K, skyBoltColour(pk.lv));
+    }
   });
   let svg = skyPaint(c, M, { id, t0: start, pps, wa, top: hh, hs, g, clip, rain: steps, sun: { base, h: band, refs: true }, bottom: H, under: skyRainUnder(c, c.skyRain === 'columns' ? byThree(shown, start) : shown, xOf, base, band - 6, `${id}u`, 2), fall: falls.s ? `<g mask="url(#${id}fm)">${falls.s}</g>` : '' });
   if (rib) svg += list.map((d, i) => `<rect x="${r1(cw * i + 2)}" y="${r1(base + 6)}" width="${r1(cw - 4)}" height="7" fill="#1B2537"/>`).join('') + `<g clip-path="url(#${id}k)">${rainRibbon(shown, xOf, base + 6, 7)}</g>`;
@@ -4453,7 +4459,7 @@ function seaParts(c, marine) {
   if (!marine) return parts;
   if (num(marine.wave_height_m)) parts.push(`${c.t('waves')} <b>${c.fmt(marine.wave_height_m, 1)}&nbsp;m</b>`);
   if (num(marine.wave_height_m) && num(marine.wave_period_s)) parts.push(`${c.fmt(marine.wave_period_s)}&nbsp;s`);
-  if (num(marine.sea_surface_temperature_c)) parts.push(`${c.t('water')} ${tempSpan(c, marine.sea_surface_temperature_c)}°`);
+  if (num(marine.sea_surface_temperature_c)) parts.push(`${c.t('water')} ${tempSpan(c, marine.sea_surface_temperature_c)}`);
   if (marine.sea_state_label && TEXT[c.lang][`sea_${marine.sea_state_label}`]) parts.push(c.t(`sea_${marine.sea_state_label}`));
   return parts;
 }
@@ -6191,7 +6197,7 @@ function seaPanorama(c, F, air, state, sub) {
   const wet = air.precipitation_mm > 0, clear = num(code) && code <= 1;
   const sky = night ? ['#122d54', '#90769a'] : clear ? ['#267fc2', '#ffdda3'] : ['#50738e', '#bed3d9'];
   const label = num(code) ? WMO[c.lang]?.[code] : null;
-  const headline = [label && esc(label), num(air.temp_c) ? `${tempSpan(c, air.temp_c, 1)}°` : ''].filter(Boolean).join(' · ');
+  const headline = [label && esc(label), num(air.temp_c) ? tempSpan(c, air.temp_c, 1) : ''].filter(Boolean).join(' · ');
   const waves = F.H0?.waves || { height_m: F.O0?.waves_m }, wind = F.H0?.wind || { gust_kmh: F.O0?.gust_kmh };
   const details = [num(air.feels_like_c) && c.t('feels', { t: tempSpan(c, air.feels_like_c) }), num(air.precipitation_mm) && `${c.fmt(air.precipitation_mm, 1)} mm/h`].filter(Boolean);
   const sea = [state && c.t('pl_sea', { w: c.t(`sea_${state}`) }), num(waves?.height_m) && `${c.fmt(waves.height_m, 2)} m`, num(waves?.period_s) && `${c.fmt(waves.period_s, 1)} s`].filter(Boolean);

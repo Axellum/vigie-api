@@ -72,6 +72,7 @@ def test_the_drizzle_is_fine_dots_and_a_code_sets_the_least_level() -> None:
 
 def test_the_drops_fall_and_the_bolt_lights_the_cloud_only_when_asked() -> None:
     point = rainy(0.5)
+    del point["storms"]  # outside France: the code of the hour gives the storm (AROME decides over its hours, 2026-12-20)
     point["code_hourly"]["code"][3] = 95  # made up: a storm at 10:00 UTC
     still = home(point)
     assert "animation:" not in strip(still, "h") and "animation:" not in strip(still, "d")
@@ -94,6 +95,7 @@ def test_the_bolt_of_a_storm_is_in_the_clouds() -> None:
     """The owner, 2026-12-13: "the lightning in the clouds". The bolt of a storm hour sits between the middle and the low clouds,
     over the row of the rain under them; its flash lights it there."""
     point = rainy(0.5)
+    del point["storms"]  # outside France: the code of the hour gives the storm (AROME decides over its hours, 2026-12-20)
     point["code_hourly"]["code"][3] = point["code_hourly"]["code"][30] = 95  # made up: storms at 10:00 UTC and tomorrow 13:00
     for key, row in (("h", 37), ("d", 44)):  # the top of the row of the rain under the clouds (`SKY_HOURS`, `SKY_DAYS`)
         page = strip(home(point, {"sky_animation": True}), key)

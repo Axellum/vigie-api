@@ -253,6 +253,7 @@ def test_what_falls_is_drawn_under_the_cloud_by_its_weather_code_and_its_rain() 
     here); a rain without a code is rain."""
     point = copy.deepcopy(LORIENT)
     del point["short_term"]
+    del point["storms"]  # outside France: the code of the hour gives the storm (AROME decides over its hours, 2026-12-20)
     point["rain_hourly"]["mm_per_step"] = [0.0] * len(point["rain_hourly"]["mm_per_step"])  # made up: dry
     point["code_hourly"]["code"] = codes = [3] * len(point["code_hourly"]["code"])  # made up: covered
     dry = strip(home(point), "h")
