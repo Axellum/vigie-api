@@ -3740,7 +3740,9 @@ function pageHome(c) {
   const hours = hoursOn ? H(c, W, cutH, give) : '', days = daysOn ? D(c, W, dayCols(W), cutD + flat, rest) : '';
   const band = on('sky_band') ? skyBand(c, W, line ? 'ligne' : c.wide ? 64 : 60) : '';
   if (c.wide) {
-    const left = Math.round(W * 0.52), right = W - left - 20;
+    // The rain of the hour keeps 300 px beside now: "Pas de pluie dans l\u2019heure" was cut on a card of 660 to 700 px (its column
+    // 275 to 294 px, the bars keeping 60), unseen until the home page was measured that wide (2026-12-20).
+    const left = Math.round(Math.min(W * 0.52, W - 320)), right = W - left - 20;
     const side = (w) => (on('rain_hour') || pill ? `<div class="pile" style="gap:8px">${on('rain_hour') ? rainTile(c, w) : ''}${pill}</div>` : '');
     const top = on('now') ? `<div class="duo" style="grid-template-columns:${left}px ${right}px">${homeNow(c, left, false)}${side(right)}</div>` : side(W);
     return `<div class="pile" style="gap:${snug ? 6 : 10}px">${top}${band}${on('now') ? gauges(c, 'rang') : ''}${hours}${days}</div>`;
@@ -5854,7 +5856,9 @@ function marineRibbon(c, index) {
   const out = (h) => h.out || {}, tides = hours.map((h) => out(h).tide_m);
   const hasTide = tides.filter(num).length >= 6, hasSwell = hours.some((h) => num(out(h).swell_m));
   const winds = hours.map((h) => out(h).wind_kmh), gusts = hours.map((h) => out(h).gust_kmh), hasWind = winds.some(num) || gusts.some(num);
-  const dayH = 15, tideH = hasTide ? (wide ? 80 : 72) : 0, swellH = hasSwell ? (wide ? 38 : 36) : 0, windH = hasWind ? (wide ? 38 : 36) : 0, axisH = 14;
+  // The swell has a row for its word above its bars, as the wind has above its curve: the tallest bars went over "Swell (m)"
+  // (a swell of 8 m, 2026-12-20). The scene above gave back the 10 px (`.mc-scene`), so the Beach tab still fits the card.
+  const dayH = 15, tideH = hasTide ? (wide ? 80 : 72) : 0, swellH = hasSwell ? (wide ? 48 : 46) : 0, windH = hasWind ? (wide ? 38 : 36) : 0, axisH = 14;
   const tTop = dayH, sTop = tTop + tideH, wTop = sTop + swellH, bottom = wTop + windH, H = bottom + axisH;
   // A word centred on x, moved to start or end at the edge when it would go past it (about 0.6 of the size a letter, halved).
   const word = (t, x, y, size, weight, fill, extra = '') => {
@@ -5929,7 +5933,7 @@ function marineRibbon(c, index) {
   }
   // the swell
   if (hasSwell) {
-    const hsMax = Math.max(2.5, ...hours.map((h) => (num(out(h).swell_m) ? out(h).swell_m : 0))) * 1.08, room = swellH - 4;
+    const hsMax = Math.max(2.5, ...hours.map((h) => (num(out(h).swell_m) ? out(h).swell_m : 0))) * 1.08, room = swellH - fs - 6;
     s += `<text x="3" y="${sTop + 12}" font-size="${fs - 1}" font-weight="700" fill="${P.t2}" ${halo}>${c.t('ribbon_swell')}</text>`;
     hours.forEach((h) => {
       const o = out(h);
@@ -6400,7 +6404,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .jd>span{font-size:14px;color:var(--vc-t2);white-space:nowrap}
 .jd sup{font-size:.62em;vertical-align:.5em;line-height:0}
 .cote{display:flex;flex-direction:column;align-items:flex-end;gap:1px;min-width:0}
-.entete.mur .cote{align-items:flex-start}
+.entete.mur .cote{align-items:flex-start;flex:none;max-width:40%}
 .lh{display:flex;align-items:center;gap:4px;font-size:13px;color:var(--vc-t2);white-space:nowrap;min-width:0;max-width:100%}
 .lh b{overflow:hidden;text-overflow:ellipsis;min-width:0}
 .lh small{font-size:11.5px;color:var(--vc-t4);flex:none}
@@ -6657,10 +6661,10 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .mc-extra summary{padding:10px 8px;cursor:pointer;border-block:1px solid var(--vc-filet);font-size:14px;font-weight:650;color:var(--vc-t2)}
 .mc-extra[open] summary{margin-bottom:10px}
 .mc-extra .pied{margin-top:0}
-.mc-scene{position:relative;overflow:hidden;border-radius:14px;color:#fff;isolation:isolate;display:flex;align-items:center;min-height:130px;background:#1a566c}
+.mc-scene{position:relative;overflow:hidden;border-radius:14px;color:#fff;isolation:isolate;display:flex;align-items:center;min-height:120px;background:#1a566c}
 .mc-scene svg,.mc-scene:before{position:absolute;inset:0;width:100%;height:100%;z-index:-2}
 .mc-scene:before{content:"";z-index:-1;background:linear-gradient(90deg,#06203bf2,#06203b99 50%,transparent 86%)}
-.mc-scene>div{padding:16px;display:grid;gap:5px;font-size:14px;font-weight:550;max-width:76%}
+.mc-scene>div{padding:11px 16px;display:grid;gap:5px;font-size:14px;font-weight:550;max-width:76%}
 .mc-scene b{font-size:clamp(22px,4cqw,30px);letter-spacing:-.6px}
 .mc-hours{display:grid;gap:2px;line-height:1.25;font-variant-numeric:tabular-nums}
 .mc-hours>*{font-size:13px;display:grid;align-items:center;grid-auto-rows:23px;padding:5px 0}
@@ -6688,7 +6692,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
   .mc-head .mc-switch{width:100%}.mc-switch button{min-height:36px}
   .mc-scene:before{background:linear-gradient(90deg,#06203bf2,#06203ba8 66%,#06203b22)}
   .mc-scene>div{max-width:95%;padding:10px;font-size:13px}
-  .mc-scene{min-height:120px}
+  .mc-scene{min-height:110px}
   .mc-head .mc-switch{padding:1px}
   .mc-head{margin-bottom:0}
   .mc-time{margin-block:2px}
@@ -9802,7 +9806,9 @@ class VigieCard extends HTMLElement {
     root.innerHTML = `${top}${menu}<div class="page" tabindex="0">${bare(body)}</div>`;
     // The head of the home page cut (a long name of the place, a narrow card, a longer date in English): drawn again without
     // the time of the answer, then with a smaller clock and a short date.
-    const headCut = () => { const h = root.querySelector('.horloge-tete'); return !!h && ([...h.querySelectorAll('.lh b,.jd>*')].some((e) => e.scrollWidth > e.clientWidth + 0.5) || h.scrollWidth > h.clientWidth + 0.5); };
+    // On a wide card the pill and the place keep their width (`.entete.mur .cote`) and the tabs give way: the pill went over the
+    // tabs while its column shrank under it, on a card of 780 to 880 px (a section in a window of 1,100 to 1,200 px, 2026-12-20).
+    const headCut = () => { const h = root.querySelector('.horloge-tete'); return !!h && ([...h.querySelectorAll('.lh b,.jd>*,.cote')].some((e) => e.scrollWidth > e.clientWidth + 0.5) || h.scrollWidth > h.clientWidth + 0.5); };
     // Only the head is drawn again: the page under it stays as it is.
     for (let i = 0; i < 2 && clockHead && headCut(); i++) {
       c.clockLess = (c.clockLess || 0) + 1;
