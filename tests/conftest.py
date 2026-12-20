@@ -119,8 +119,13 @@ def _answers_kept_whole(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
 @pytest.fixture(autouse=True)
 def _attached_collectors_restored(monkeypatch: pytest.MonkeyPatch) -> None:
     """A test whose application starts (``with TestClient(app)``) attaches the fresh snow of the ski areas it installed to the
-    aggregator of the application (``AggregatorService.attach``): the next test finds the list as it was before."""
+    aggregator of the application (``AggregatorService.attach``): the next test finds the list as it was before. The service of the
+    fresh snow is built again from the environment of each test (``ski_snowfall.shared`` keeps the one built first)."""
+    from app.services import ski_snowfall
+
     monkeypatch.setattr(aggregator, "_attached", list(aggregator._attached))
+    monkeypatch.setattr(aggregator, "_attached_off", list(aggregator._attached_off))
+    monkeypatch.setattr(ski_snowfall, "_shared", None)
 
 
 @pytest.fixture()

@@ -237,7 +237,7 @@ const TEXT = {
     mtn_tab_domain: 'Domaine', mtn_tab_aval: 'Avalanche', mtn_tab_alt: 'Altitude',
     mtn_ribbon_t: 'Frise 72&nbsp;h · iso 0&nbsp;°C et vent au sommet', mtn_ribbon_legend: 'iso 0&nbsp;°C · vent · rafales · précipitations',
     mtn_ribbon_k: 'Iso 0 °C, vent et précipitations au sommet · 72 h', mtn_ribbon_iso: 'Iso 0 °C (m)', mtn_ribbon_wind: 'Vent, rafales (km/h) · précipitations',
-    mtn_line_top: 'Sommet {m}', mtn_line_base: 'Pied {m}', mtn_row_sky: 'Ciel {a}', mtn_row_wind: 'Vent/raf.',
+    mtn_line_top: 'Sommet {m}', mtn_line_base: 'Pied {m}', mtn_row_sky: 'Ciel {a}', mtn_row_wind: 'Vent/raf.', mtn_row_mm: 'Précip.',
     mtn_sum_snow: 'Neige au sol&nbsp;: {p}', mtn_sum_snow_k: 'Neige au sol',
     loading: 'Chargement\u2026', not_found: 'Aucune entrée Vigie chargée dans Home Assistant.',
     weather_off: 'L\u2019option « Météo du lieu et carte du tableau de bord » de cette entrée est décochée.',
@@ -477,7 +477,7 @@ const TEXT = {
     mtn_tab_domain: 'Area', mtn_tab_aval: 'Avalanche', mtn_tab_alt: 'Altitude',
     mtn_ribbon_t: '72&nbsp;h · freezing level and top wind', mtn_ribbon_legend: 'freezing level · wind · gusts · precipitation',
     mtn_ribbon_k: 'Freezing level, wind and precipitation at the top · 72 h', mtn_ribbon_iso: 'Freezing level (m)', mtn_ribbon_wind: 'Wind, gusts (km/h) · precipitation',
-    mtn_line_top: 'Top {m}', mtn_line_base: 'Base {m}', mtn_row_sky: 'Sky {a}', mtn_row_wind: 'Wind/gust',
+    mtn_line_top: 'Top {m}', mtn_line_base: 'Base {m}', mtn_row_sky: 'Sky {a}', mtn_row_wind: 'Wind/gust', mtn_row_mm: 'Precip.',
     mtn_sum_snow: 'Snow on the ground: {p}', mtn_sum_snow_k: 'Snow on the ground',
     loading: 'Loading\u2026', not_found: 'No Vigie entry is loaded in Home Assistant.',
     weather_off: 'The option \u201CWeather of the place and dashboard card\u201D of this entry is unticked.',
@@ -4781,9 +4781,12 @@ function snowDayWord(c, ts) {
 }
 const SNOW_SCALE_CM = 200;  // the full width of a bar of the snow on the ground, unless deeper
 
+// Whether the block of the snow on the ground is drawn: two levels at least, and the day of the model.
+const snowShown = (N) => N?.status === 'available' && /^\d{4}-\d{2}-\d{2}$/.test(N.model_date || '') && Array.isArray(N.levels) &&
+  N.levels.filter((l) => l && num(l.elevation_m) && num(l.depth_cm)).length >= 2;
 function snowBlock(c, N, w) {
-  const L = Array.isArray(N?.levels) ? N.levels.filter((l) => l && num(l.elevation_m) && num(l.depth_cm)) : [];
-  if (N?.status !== 'available' || L.length < 2 || !/^\d{4}-\d{2}-\d{2}$/.test(N.model_date || '')) return '';
+  if (!snowShown(N)) return '';
+  const L = N.levels.filter((l) => l && num(l.elevation_m) && num(l.depth_cm));
   const P = c.P, S = N.station && num(N.station.elevation_m) && num(N.station.depth_cm) ? N.station : null;
   const rows = L.map((l) => ({ ...l, measured: false }));
   if (S) {
@@ -4823,13 +4826,14 @@ const areaCredit = (area) => (area ? (area.country === 'FR' ? ['IGN', 'OpenStree
 // its bulletins and of its snow) names the sources of what the page draws, as the Sea and Place pages do: the weather of the top
 // and of the base without the air quality their credit also carries (CAMS of Copernicus, read with the weather of a point: not
 // drawn here), the bulletin, the snow, then the ground of the area. What of Meteo-France the page draws is said beside its name,
-// as on the sketch of 2026-12-19: its models, its bulletin and its snow (the model and the measures of its network).
+// as on the sketch of 2026-12-19: its models, its bulletin and its snow (the model and the measures of its network). The snow is named
+// only under a tab that draws it (`snowDrawn`): the Avalanche tab draws the bulletin, not the snow on the ground.
 const AIR_CREDIT = 'Air quality:'; // how the API starts the credit of the air (app/attribution.py, "cams")
 const weatherCredit = (text) => (typeof text === 'string' ? text.split(' | ').filter((part) => !part.startsWith(AIR_CREDIT)).join(' | ') : null);
-function mountainCredit(c, M, S) {
+function mountainCredit(c, M, S, snowDrawn) {
   const weather = [weatherCredit(M.top?.weather_attribution), weatherCredit(M.base?.weather_attribution)].filter(Boolean).join(' | ');
   const bulletin = typeof M.avalanches?.attribution === 'string' ? M.avalanches.attribution : '';
-  const snow = typeof M.snow?.attribution === 'string' ? M.snow.attribution : '';
+  const snow = snowDrawn && typeof M.snow?.attribution === 'string' ? M.snow.attribution : '';
   const names = providers(weather, bulletin, snow);
   const what = [/\bAROME\b/.test(weather) && 'AROME', /\bARPEGE\b/.test(weather) && 'ARPEGE', /Météo-France[^|]*\(BRA\b/.test(bulletin) && 'BRA',
     /Météo-France[^|]*nivolog/.test(snow) && c.t('mtn_credit_snow')].filter(Boolean);
@@ -4855,6 +4859,12 @@ function mountainRows(c, M) {
 }
 const mountainTime = (c, row) => `${c.dayName(c.dayKey(row.t))} ${c.hourOnly(row.t)}`;
 
+// The levels of the snow on the ground the summary draws (two at least, from the lowest), none when the model gave none.
+const summarySnow = (snow) => {
+  const L = snow?.status === 'available' && Array.isArray(snow.levels) ? snow.levels.filter((l) => l && num(l.elevation_m) && num(l.depth_cm)).sort((x, y) => x.elevation_m - y.elevation_m) : [];
+  return L.length >= 2 ? L : [];
+};
+
 // The level of the bulletin and its bands, its problems and its aspects on a rose, then the snow on the ground at the base, at the
 // nearest station that measures it and at the top.
 function mountainSummary(c, M, S) {
@@ -4877,8 +4887,8 @@ function mountainSummary(c, M, S) {
     sq = `<span class="sq" style="color:${P.sur};border-color:${P.filet}">\u2013</span>`;
     title = c.t(A.status === 'outside_coverage' ? 'aval_outside' : A.status === 'confirmed_none' ? 'aval_none' : 'aval_unavailable');
   }
-  const L = Array.isArray(snow?.levels) ? snow.levels.filter((l) => l && num(l.elevation_m) && num(l.depth_cm)).sort((x, y) => x.elevation_m - y.elevation_m) : [];
-  if (snow?.status === 'available' && L.length >= 2) {
+  const L = summarySnow(snow);
+  if (L.length) {
     const st = snow.station && num(snow.station.depth_cm) ? snow.station : null;
     const parts = [`${snowDepth(c, L[0].depth_cm)} ${c.t('mtn_base')}`, st ? `<b style="color:${P.pluie}">${snowDepth(c, st.depth_cm)}</b> ${esc(st.name)}` : '', `${snowDepth(c, L[L.length - 1].depth_cm)} ${c.t('mtn_top')}`].filter(Boolean);
     lines.push(c.t('mtn_sum_snow', { p: parts.join(' \u00b7 ') }));
@@ -4899,27 +4909,33 @@ function mountainRibbon(c, rows, index, S) {
   const halo = 'stroke="var(--vc-carte)" stroke-width="3" paint-order="stroke"';
   // The words on the left start past the cursor at the first hour, where it stands when the page opens (its line crossed them).
   const lx = X(rows[0].t) + 4;
-  // A word centred on x (or started or ended at the edge when it would go past it).
+  // A word centred on x (or started or ended at x). The words are drawn after the lines (`words`, last but the dots of the cursor):
+  // their halo keeps them read where the line of the cursor or of now crosses them (the cursor's was drawn over them).
   const word = (t, x, y, size, weight, fill, anchor = 'middle') => `<text x="${r1(x)}" y="${r1(y)}" text-anchor="${anchor}" font-size="${size}" font-weight="${weight}" fill="${fill}" ${halo}>${t}</text>`;
-  let s = '';
-  rows.forEach((r, i) => {
-    const d = c.local(r.t);
-    if (i === 0 || d.getUTCHours() === 0) {
-      const x = i === 0 ? 0 : X(r.t);
-      if (i) s += `<line x1="${r1(x)}" x2="${r1(x)}" y1="0" y2="${bottom}" stroke="${P.filet}"/>`;
-      s += `<text x="${r1(i === 0 ? lx : x + 3)}" y="${dayH - 4}" font-size="${fs}" font-weight="700" fill="${c.dayKey(r.t) === c.dayKey(c.now) ? P.accent : P.t2}">${c.dayName(c.dayKey(r.t))}</text>`;
-    }
+  // About the width of a word of n letters in bold at this size (a little more than Roboto's): what decides where it has room.
+  const wide1 = (t, size) => String(t).replace(/&nbsp;/g, ' ').length * size * 0.6;
+  let s = '', words = '';
+  // Each day from its first hour, its name where its hours leave it room (an evening's last hour or two at the start, a day's
+  // first hours at the end: its name crossed the next one's, or went past the ribbon).
+  const starts = rows.map((r, i) => (i === 0 || c.local(r.t).getUTCHours() === 0 ? i : -1)).filter((i) => i >= 0);
+  starts.forEach((i, k) => {
+    const r = rows[i], x = i === 0 ? 0 : X(r.t), at = i === 0 ? lx : x + 3, end = k + 1 < starts.length ? X(rows[starts[k + 1]].t) : w, name = c.dayName(c.dayKey(r.t));
+    if (i) s += `<line x1="${r1(x)}" x2="${r1(x)}" y1="0" y2="${bottom}" stroke="${P.filet}"/>`;
+    if (end - at >= wide1(name, fs) + 3) words += word(name, at, dayH - 4, fs, 700, c.dayKey(r.t) === c.dayKey(c.now) ? P.accent : P.t2, 'start');
   });
   rows.forEach((r) => { if (r.top.is_day === false) s += `<rect x="${r1(X(r.t - 1800))}" y="${iTop}" width="${r1(bw + 0.4)}" height="${bottom - iTop}" fill="${P.t3}" fill-opacity=".13"/>`; });
   let isoY = null;
   if (hasIso) {
     const marks = [S.top_m, S.base_m].filter(num), vs = [...iso.filter(num), ...marks], lo = Math.min(...vs), hi = Math.max(...vs), top = iTop + 22, bot = wTop - 14;
     const Y = (v) => bot - ((v - lo) / Math.max(hi - lo, 300)) * (bot - top);
-    s += `<text x="${r1(lx)}" y="${iTop + 12}" font-size="${fs - 1}" font-weight="700" fill="${P.t2}" ${halo}>${c.t('mtn_ribbon_iso')}</text>`;
+    words += word(c.t('mtn_ribbon_iso'), lx, iTop + 12, fs - 1, 700, P.t2, 'start');
     [[S.top_m, 'mtn_line_top', 'end'], [S.base_m, 'mtn_line_base', 'start']].forEach(([m, key, anchor]) => {
       if (!num(m)) return;
-      s += `<line x1="0" x2="${w}" y1="${r1(Y(m))}" y2="${r1(Y(m))}" stroke="${P.t3}" stroke-dasharray="4 4"/>` +
-        word(c.t(key, { m: metres(c, m) }), anchor === 'end' ? w - 3 : lx, Y(m) - 4, fs - 1, 600, P.t2, anchor);
+      // The base's words above its line, or under it when there they would touch the words of the freezing level or be crossed by
+      // the line of the top (an area of 200 m under a freezing level far below: "Pied 1 800 m" stuck under "Iso 0 °C (m)").
+      const y = Y(m), under = anchor === 'start' && (y - 4 - (fs - 1) < iTop + 16 || (num(S.top_m) && y - Y(S.top_m) < fs + 5));
+      s += `<line x1="0" x2="${w}" y1="${r1(y)}" y2="${r1(y)}" stroke="${P.t3}" stroke-dasharray="4 4"/>`;
+      words += word(c.t(key, { m: metres(c, m) }), anchor === 'end' ? w - 3 : lx, under ? y + fs : y - 4, fs - 1, 600, P.t2, anchor);
     });
     // runs of hours in a row: a gap in the freezing level is a gap in the line
     const runs = [];
@@ -4936,7 +4952,7 @@ function mountainRibbon(c, rows, index, S) {
   if (windH) {
     const top = wTop + 20, bot = bottom - 4, max = Math.max(1, ...winds.filter(num), ...gusts.filter(num));
     windY = (v) => bot - (v / max) * (bot - top);
-    s += `<text x="${r1(lx)}" y="${wTop + 12}" font-size="${fs - 1}" font-weight="700" fill="${P.t2}" ${halo}>${c.t('mtn_ribbon_wind')}</text>`;
+    words += word(c.t('mtn_ribbon_wind'), lx, wTop + 12, fs - 1, 700, P.t2, 'start');
     // the precipitation of the hour, a bar an hour wide, from the bottom (square root: a drizzle is seen, a downpour does not fill the panel)
     const cap2 = 2.5, room = Math.min(30, bot - top);
     rows.forEach((r, i) => {
@@ -4955,10 +4971,15 @@ function mountainRibbon(c, rows, index, S) {
     });
   }
   const every = (3600 * 6 / span) * w >= 44 ? 6 : 12;
-  rows.forEach((r) => { if (c.local(r.t).getUTCHours() % every === 0) s += word(c.hourOnly(r.t), clamp(X(r.t), 14, w - 14), H - 3, fs - 1, 700, P.t3); });
+  // The hours under the ribbon, centred on theirs, and held inside it at its ends ("06:00" went 0.9 px past it at 720 px).
+  rows.forEach((r) => {
+    if (c.local(r.t).getUTCHours() % every) return;
+    const h = c.hourOnly(r.t), half = wide1(h, fs - 1) / 2 + 1;
+    words += word(h, clamp(X(r.t), half, w - half), H - 3, fs - 1, 700, P.t3);
+  });
   const nowX = c.now >= a0 && c.now <= a0 + span ? X(c.now) : null, cx = X(rows[index].t);
   if (nowX !== null) s += `<line x1="${r1(nowX)}" x2="${r1(nowX)}" y1="${iTop - 2}" y2="${bottom}" stroke="${P.t2}" stroke-width="1.5" stroke-dasharray="2 3"/>`;
-  s += `<line x1="${r1(cx)}" x2="${r1(cx)}" y1="0" y2="${bottom}" stroke="${P.accent}" stroke-width="2.2"/>`;
+  s += `<line x1="${r1(cx)}" x2="${r1(cx)}" y1="0" y2="${bottom}" stroke="${P.accent}" stroke-width="2.2"/>` + words;
   if (isoY && num(iso[index])) s += `<circle cx="${r1(cx)}" cy="${r1(isoY(iso[index]))}" r="5" fill="${P.accent}" stroke="${P.sur}" stroke-width="2"/>`;
   if (windY && num(winds[index])) s += `<circle cx="${r1(cx)}" cy="${r1(windY(winds[index]))}" r="4" fill="${P.vent}" stroke="${P.sur}" stroke-width="2"/>`;
   return `<svg viewBox="0 0 ${r1(w)} ${H}" width="${r1(w)}" height="${H}" role="img" aria-label="${esc(c.t('mtn_ribbon_k'))}">${s}</svg>`;
@@ -4979,15 +5000,18 @@ function mountainRibbonBox(c, rows, index, S) {
 }
 
 // The table of the hours, centred on the chosen one: the sky at the top, the temperature at the top and at the base, the wind and its
-// gusts, the freezing level. 8 columns on a wide card, 5 on a phone, stopped at the ends of the 72 hours.
+// gusts, the precipitation of the hour at the top (the bars of the ribbon in figures: rain in its blue, snow in the colour of the text,
+// as white as its bars in the dark theme, where the pale blue of its bars in the light one is too pale for a figure; 0 under 0.1 mm,
+// where the ribbon draws no bar), the freezing level. 8 columns on a wide card, 5 on a phone, stopped at the ends of the 72 hours.
 function mountainTable(c, rows, index, S) {
-  const P = c.P, top = num(S.top_m) ? metres(c, S.top_m) : c.t('mtn_top'), base = num(S.base_m) ? metres(c, S.base_m) : c.t('mtn_base');
+  const P = c.P, mmCell = (h) => (h.precipitation_mm >= 0.1 ? `<b style="color:${snowAt(h) ? P.texte : P.pluie}">${c.fmt(h.precipitation_mm, h.precipitation_mm < 10 ? 1 : 0)}</b>` : '0'), top = num(S.top_m) ? metres(c, S.top_m) : c.t('mtn_top'), base = num(S.base_m) ? metres(c, S.base_m) : c.t('mtn_base');
   const val = (v) => (num(v) ? c.fmt(v) : null), temp = (v) => (num(v) ? `<b style="color:${tempColour(P, v)}">${c.fmt(v)}\u00b0</b>` : null);
   const lines = [
     [c.t('mtn_row_sky', { a: top }), '', (r) => (num(r.top.weather_code) ? icon(P, atNight(wmoKind(r.top.weather_code), r.top.is_day), 24) : null), 'mc-sky'],
     [top, '\u00b0C', (r) => temp(r.top.temp_c), ''],
     [base, '\u00b0C', (r) => (r.base ? temp(r.base.temp_c) : null), ''],
     [c.t('mtn_row_wind'), c.t('kmh'), (r) => (num(r.top.wind_kmh) ? `<b style="color:${P.vent}">${val(r.top.wind_kmh)}</b>${num(r.top.wind_gust_kmh) ? `<i style="color:${P.orange}">/${val(r.top.wind_gust_kmh)}</i>` : ''}` : null), ''],
+    [c.t('mtn_row_mm'), 'mm', (r) => (num(r.top.precipitation_mm) ? mmCell(r.top) : null), ''],
     [c.t('iso0'), 'm', (r) => (num(r.top.freezing_level_m) ? String(Math.round(r.top.freezing_level_m)) : null), ''],
   ].filter(([, , read]) => rows.some((r) => read(r) !== null));
   if (!lines.length) return '';
@@ -5017,8 +5041,9 @@ function pageMountain(c) {
   // The station's own clock and place (its answer), for the hours, the days and the night.
   const mc = makeContext(c.lang, c.dark, c.width, { ...c.data, point: M.top || M.base }, c.config);
   const top = M.top || null, base = M.base || null;
-  const credit = foot(c, mountainCredit(c, M, S));
   const tab = MOUNTAIN_TABS.some(([id]) => id === c.mtnTab) ? c.mtnTab : 'domain';
+  // The snow on the ground is drawn in the summary of the Area tab and in the block of the Altitude tab, never in the Avalanche tab.
+  const credit = foot(c, mountainCredit(c, M, S, tab === 'domain' ? summarySnow(M.snow).length > 0 : tab === 'altitude' && snowShown(M.snow)));
   const switcher = `<div class="mc-switch mtn-tabs">${MOUNTAIN_TABS.map(([id, key]) => `<button type="button" data-mtn-tab="${id}" aria-pressed="${id === tab}">${c.t(key)}</button>`).join('')}</div>`;
   const headRow = `<div class="mc-head">${chips}${switcher}</div>`;
   const sentence = head(top ? mountainSentence(mc, top, base) : '');
@@ -6629,6 +6654,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .mc-hours .mc-sky{display:grid;place-items:center}
 .mtn{container-type:inline-size}.mtn-tabs{margin-left:auto}
 .mtn .st b{min-width:0;overflow:hidden;text-overflow:ellipsis} /* a title cut rather than wider than a card narrower than 300 px */
+.mtn .st>span{flex:none;max-width:60%} /* its word whole (the day of the snow, who wrote the bulletin): the title is cut first ("yesterday" was, by 0.9 px); a long name of a massif is cut at 60 % */
 .mtsum{gap:12px}.mtsum .mtt{flex:1 1 auto;gap:2px}.mtsum .v{white-space:normal;overflow:visible;line-height:1.2}
 .mtsum .d{-webkit-line-clamp:3}.mtsum .sq{align-self:flex-start}
 .mtn-hours i{font-style:normal;font-weight:700}

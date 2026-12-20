@@ -448,14 +448,19 @@ client_count_pilot = ClientCountPilot(client_counter) if client_counter is not N
 
 async def _attach_ski_snowfall() -> None:
     """Build the fresh snow of the ski areas (ADR 0074) at the start rather than at its first request (the list of areas is read
-    in about 0.1 s), and list its collector with the others: /v1/health, /v1/providers and the metrics see it from the start.
-    Nothing is read from a provider here. When it cannot be built, the API starts all the same (rule 3): the route builds it later."""
+    in about 0.1 s), and list its collectors with the others (one a source: the gateway in the box of France, the self-hosted
+    Open-Meteo elsewhere), so that /v1/health, /v1/providers and the metrics see them from the start, and a source with no instance of
+    ours in ``disabled_sources``. Nothing is read from a provider here. When it cannot be built, the API starts all the same (rule 3):
+    the route builds it later."""
     try:
         service = await clock.run_blocking(ski_snowfall.shared, aggregator.open_meteo.grid_deg)
     except Exception:
         log.warning("the fresh snow of the ski areas could not be built at the start", exc_info=True)
         return
-    aggregator.attach(service.collector)
+    for collector in service.collectors:
+        aggregator.attach(collector)
+    for off in service.off_sources():
+        aggregator.attach_off(off)
 
 
 @asynccontextmanager

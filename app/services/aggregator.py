@@ -990,6 +990,7 @@ class AggregatorService:
         # The collectors built outside the aggregator and given to it with ``attach`` (the fresh snow of the ski areas, the
         # pre-alert pilot's ECMWF reader): listed by ``get_all_collectors`` like the others.
         self._attached: list[Any] = []
+        self._attached_off: list[dict[str, str]] = []  # the sources of those built outside that are off here (``attach_off``)
         share_budgets(self.get_all_collectors())  # the four Open-Meteo APIs share one quota
 
         self.storage = storage or SQLiteWALStorage(db_path=db_path)
@@ -1020,7 +1021,7 @@ class AggregatorService:
         # Every official warning a source lists is archived (``GET /v1/vigilances/archive``), in the database of the moment.
         self.vigilance_archive = VigilanceArchive(lambda: self.storage)
         # What each source did, hour by hour, written every 5 minutes (``GET /v1/providers/month``, ADR 0069).
-        self.provider_history = ProviderHistory(lambda: self.storage, self.get_all_collectors)
+        self.provider_history = ProviderHistory(lambda: self.storage, self.get_listed_collectors)
         # The surf forecasts the API reads are kept, with their issue time, to measure their error (no request of its own).
         self.surf_archive = SurfForecastArchive(lambda: self.storage)
         self.events_answers = EventsAnswers()  # GET /v1/events, serialized, kept while nothing it was made from changed
@@ -1310,12 +1311,23 @@ class AggregatorService:
     def attach(self, collector: Optional[Any]) -> None:
         """List a collector built outside the aggregator with the others, so that ``GET /v1/health``, ``GET /v1/providers``, the
         metrics and the hourly history of the sources (ADR 0069) count it too. ``None`` (a source this instance does not run) is
-        ignored; a collector of a provider already attached takes its place (one entry a provider)."""
+        ignored; a collector of a provider already attached takes its place (one entry a provider). A collector whose quota is
+        shared with others spends from their budget, as if it had been built with them."""
         if collector is None:
             return
         provider_id = getattr(collector, "provider_id", None)
         self._attached = [c for c in self._attached if c is not collector and getattr(c, "provider_id", None) != provider_id]
         self._attached.append(collector)
+        self._attached_off = [off for off in self._attached_off if off["provider_id"] != provider_id]
+        share_budgets(self.get_all_collectors())  # the collectors built first keep theirs: the one attached joins it
+
+    def attach_off(self, off: dict[str, str]) -> None:
+        """List in ``disabled_sources`` a source built outside the aggregator that is off on this instance (``provider_id``, ``name``,
+        ``domain``, ``reason``): one entry a provider, and a collector attached for it before is no longer listed."""
+        provider_id = off["provider_id"]
+        self._attached = [c for c in self._attached if getattr(c, "provider_id", None) != provider_id]
+        self._attached_off = [entry for entry in self._attached_off if entry["provider_id"] != provider_id]
+        self._attached_off.append(dict(off))
 
     async def aclose(self) -> None:
         """Close the HTTP clients the collectors keep (when the server stops); one that fails to close does not stop the others."""
@@ -1591,11 +1603,17 @@ class AggregatorService:
                     "reason": "turned off on this instance (VIGIE_ENABLE_EMSC_REGIONAL=0): the earthquakes of magnitude 3 to 4.5 around the Mediterranean are not read",
                 }
             )
+        off.extend(dict(entry) for entry in self._attached_off)  # the fresh snow of the ski areas, built outside (``attach_off``)
         return off
 
+    def get_listed_collectors(self) -> list[Any]:
+        """The collectors of the public lists of the sources (``GET /v1/providers``, ``GET /v1/health``, the hourly history): every
+        one but those counted in the metrics only (``BaseCollector.listed``, the reader of the pre-alert pilot)."""
+        return [collector for collector in self.get_all_collectors() if getattr(collector, "listed", True)]
+
     def get_providers_health(self) -> list[ProviderHealth]:
-        """Return the detailed health of each collector."""
-        return [collector.get_health() for collector in self.get_all_collectors()]
+        """Return the detailed health of each collector of the public lists (``get_listed_collectors``)."""
+        return [collector.get_health() for collector in self.get_listed_collectors()]
 
     def is_in_fine_forecast_france(self, lat: float, lon: float) -> bool:
         """Whether ``(lat, lon)`` lies in metropolitan France or Corsica, where the gateway serves AROME France HD (~1.5 km).
