@@ -25,9 +25,18 @@ import os
 from enum import Enum
 from typing import Any, Literal, Optional
 
-from pydantic import BaseModel, Field, PrivateAttr, SerializerFunctionWrapHandler, computed_field, model_serializer
+from pydantic import (
+    BaseModel,
+    Field,
+    PrivateAttr,
+    SerializerFunctionWrapHandler,
+    computed_field,
+    field_validator,
+    model_serializer,
+)
 
 from app.attribution import hazard_credit, merge_credits, place_credit
+from app.kept_position import kept_degree
 from app.models.avalanches import AvalancheStatus
 from app.models.drought import DroughtStatus
 from app.models.ensemble import Probabilities
@@ -1047,11 +1056,17 @@ class MonitoredZoneUpsertRequest(BaseModel):
 
     id: Optional[str] = Field(default=None, description="Optional identifier (generated when absent)")
     name: str = Field(..., min_length=1, max_length=64, description="Name of the city, island or sea area")
-    lat: float = Field(..., ge=-90.0, le=90.0, description="WGS84 latitude")
-    lon: float = Field(..., ge=-180.0, le=180.0, description="WGS84 longitude")
+    lat: float = Field(..., ge=-90.0, le=90.0, description="WGS84 latitude, kept to 0.01° (about 1 km, ADR 0102)")
+    lon: float = Field(..., ge=-180.0, le=180.0, description="WGS84 longitude, kept to 0.01° (about 1 km, ADR 0102)")
     utc_offset_s: int = Field(..., description="UTC offset (seconds) used when the weather provider gives none")
     alert_radius_km: float = Field(default=500.0, gt=0.0, le=5000.0, description="Watch radius (km)")
     is_marine: bool = Field(default=False, description="Maritime zone")
+
+    @field_validator("lat", "lon")
+    @classmethod
+    def _kept_to_a_kilometre(cls, value: float) -> float:
+        """The zone is written down: its centre is kept to 0.01°, never the position of a person (ADR 0102)."""
+        return kept_degree(value)
 
 
 class HistoryResponse(BaseModel):

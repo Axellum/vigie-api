@@ -323,7 +323,3 @@ class GeorisquesCollector(BaseCollector[PlaceRisks]):
             sites=sites,
             report_url=report_url(name, insee, lat, lon),
         )
-
-    async def fetch_place(self, lat: float, lon: float) -> PlaceRisks:
-        key = f"{lat:.{POSITION_DECIMALS}f},{lon:.{POSITION_DECIMALS}f}"
-        return await self.fetch(key, lat=round(lat, POSITION_DECIMALS), lon=round(lon, POSITION_DECIMALS))

@@ -1,0 +1,101 @@
+{
+ "results": 10,
+ "page": 1,
+ "total_pages": 1,
+ "data": [
+  {
+   "raisonSociale": "",
+   "commune": "Bordeaux-Saint-Clair",
+   "longitude": 0.24,
+   "latitude": 49.69,
+   "statutSeveso": null,
+   "etatActivite": null,
+   "regime": "Autres régimes"
+  },
+  {
+   "raisonSociale": "SA DEMOLITION DU TILLEUL",
+   "commune": "Le Tilleul",
+   "longitude": 0.202943,
+   "latitude": 49.684005,
+   "statutSeveso": "Non Seveso",
+   "etatActivite": "En exploitation avec titre",
+   "regime": "Autorisation"
+  },
+  {
+   "raisonSociale": "",
+   "commune": "ETRETAT",
+   "longitude": 0.22,
+   "latitude": 49.71,
+   "statutSeveso": null,
+   "etatActivite": null,
+   "regime": "Non ICPE"
+  },
+  {
+   "raisonSociale": "",
+   "commune": "Le Tilleul",
+   "longitude": 0.2,
+   "latitude": 49.69,
+   "statutSeveso": null,
+   "etatActivite": null,
+   "regime": "Non ICPE"
+  },
+  {
+   "raisonSociale": "",
+   "commune": "Le Tilleul",
+   "longitude": 0.2,
+   "latitude": 49.69,
+   "statutSeveso": null,
+   "etatActivite": null,
+   "regime": "Non ICPE"
+  },
+  {
+   "raisonSociale": "",
+   "commune": "La Poterie-Cap-d'Antifer",
+   "longitude": 0.18,
+   "latitude": 49.68,
+   "statutSeveso": null,
+   "etatActivite": null,
+   "regime": "Autres régimes"
+  },
+  {
+   "raisonSociale": "",
+   "commune": "Bénouville",
+   "longitude": 0.25,
+   "latitude": 49.72,
+   "statutSeveso": null,
+   "etatActivite": null,
+   "regime": "Autres régimes"
+  },
+  {
+   "raisonSociale": "",
+   "commune": "Bordeaux-Saint-Clair",
+   "longitude": 0.24,
+   "latitude": 49.69,
+   "statutSeveso": null,
+   "etatActivite": null,
+   "regime": "Autres régimes"
+  },
+  {
+   "raisonSociale": "",
+   "commune": "Bordeaux-Saint-Clair",
+   "longitude": 0.26,
+   "latitude": 49.7,
+   "statutSeveso": null,
+   "etatActivite": null,
+   "regime": "Non ICPE"
+  },
+  {
+   "raisonSociale": "",
+   "commune": "Bordeaux-Saint-Clair",
+   "longitude": 0.24,
+   "latitude": 49.7,
+   "statutSeveso": null,
+   "etatActivite": null,
+   "regime": "Non ICPE"
+  }
+ ],
+ "response_code": 200,
+ "message": null,
+ "next": null,
+ "previous": null
+}

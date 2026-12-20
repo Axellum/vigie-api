@@ -17,7 +17,9 @@ from __future__ import annotations
 
 from typing import Literal, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+from app.kept_position import kept_degree
 
 # What a place near a hazard is: an active fault (from the bundled GEM file), a volcano (named by a hazard source),
 # or an active fire detection (NASA FIRMS).
@@ -82,8 +84,8 @@ class WatchedPointUpsertRequest(BaseModel):
     )
     name: str = Field(..., min_length=1, max_length=64, description="Name of the point")
     kind: PlaceKind = Field(default="place", description="place, custom, volcano or fault")
-    lat: float = Field(..., ge=-90.0, le=90.0, allow_inf_nan=False, description="WGS84 latitude")
-    lon: float = Field(..., ge=-180.0, le=180.0, allow_inf_nan=False, description="WGS84 longitude")
+    lat: float = Field(..., ge=-90.0, le=90.0, allow_inf_nan=False, description="WGS84 latitude, kept to 0.01° (about 1 km, ADR 0102)")
+    lon: float = Field(..., ge=-180.0, le=180.0, allow_inf_nan=False, description="WGS84 longitude, kept to 0.01° (about 1 km, ADR 0102)")
     radius_km: float = Field(
         default=DEFAULT_WATCHED_RADIUS_KM,
         gt=0.0,
@@ -91,3 +93,9 @@ class WatchedPointUpsertRequest(BaseModel):
         allow_inf_nan=False,
         description=f"Watch radius (km), at most {MAX_WATCHED_RADIUS_KM:g}",
     )
+
+    @field_validator("lat", "lon")
+    @classmethod
+    def _kept_to_a_kilometre(cls, value: float) -> float:
+        """The point is written down: it is kept to 0.01°, never the position of a person (ADR 0102)."""
+        return kept_degree(value)

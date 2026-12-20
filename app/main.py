@@ -199,7 +199,7 @@ from app.models.forecast import HazardForecast
 from app.models.forest_fire import ForestFireResponse
 from app.models.gust_hail_soon import GUST_HAIL_SOON_MAX, GustHailSoonResponse
 from app.models.nuclear import NuclearNotices
-from app.models.place_risks import PlaceRisksResponse
+from app.models.place_risks import PlaceRisksPrecision, PlaceRisksResponse
 from app.models.places import WatchedPoint, WatchedPointUpsertRequest
 from app.models.pollen_index import PollenIndexResponse
 from app.models.pollens import PollensResponse
@@ -1134,7 +1134,12 @@ PLACE_RISKS_DESCRIPTION = (
     "the State, API v1, no key): the 12 natural and 6 technological risks of its report, each with its status for the commune and, where a map "
     "gives it, at the position (`at_place`, Géorisques' « à l'adresse »), the seismic zone and the radon class of the commune, the exposure of "
     "the ground to the clays, and the classified installations within 5 km with their Seveso sites. References of the place, not warnings. "
-    "No street address is given. Read once a week per place. Licence Ouverte 2.0. ADR 0057."
+    "No street address is given. Read once a week per place. Licence Ouverte 2.0. ADR 0057. "
+    "Géorisques is given the position rounded to 0.01° (about 1 km), never the position of a person, unless `precision=address` asks "
+    "for 0.0001° (about 10 m); `precision` in the answer says which (ADR 0102). Where the node of 0.01° is at sea (a town of the coast), "
+    "the eight nodes around it are asked in a fixed order, up to the first that has a report; `queried` names the point Géorisques was "
+    "asked. The classified installations are those within 5 km of that point; the distance to the nearest Seveso site is worked out at "
+    "the position asked."
 )
 
 
@@ -1148,9 +1153,14 @@ async def get_place_risks(
     response: Response,
     lat: float = Query(..., ge=-90.0, le=90.0, description="WGS84 latitude"),
     lon: float = Query(..., ge=-180.0, le=180.0, description="WGS84 longitude"),
+    precision: PlaceRisksPrecision = Query(
+        "km",
+        description="What Géorisques is given: `km` (default) the position rounded to 0.01°, about 1 km; `address` to 0.0001°, "
+        "about 10 m, for the status « à l'adresse » (`at_place`) of a street. ADR 0102.",
+    ),
 ) -> PlaceRisksResponse:
     """The known risks of a place in France."""
-    result = await query_place_risks(aggregator.georisques, lat=lat, lon=lon)
+    result = await query_place_risks(aggregator.georisques, lat=lat, lon=lon, precision=precision)
     response.headers["Cache-Control"] = "public, max-age=86400" if result.status != "unavailable" else "public, max-age=300"
     return result
 
