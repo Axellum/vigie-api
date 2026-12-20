@@ -67,6 +67,7 @@ class SummaryClient(FakeClient):
         self.sizes: Any = copy.deepcopy(SIZES)
         self.sizes_asked = 0
         self.sizes_error: Exception | None = None
+        self.sizes_gate: asyncio.Event | None = None  # /v1/ski/snow-summary held until it is set
 
     async def points(self, places: list[tuple[float, float]], *, hours: int, days: int) -> Any:
         if self.gate is not None:
@@ -88,6 +89,8 @@ class SummaryClient(FakeClient):
     async def ski_snow_summary(self) -> Any:
         self.sizes_asked += 1
         await asyncio.sleep(0)
+        if self.sizes_gate is not None:
+            await self.sizes_gate.wait()
         if self.sizes_error:
             raise self.sizes_error
         return copy.deepcopy(self.sizes)
@@ -269,29 +272,61 @@ async def test_the_ski_areas_come_with_their_size_read_once_a_day_and_the_beache
     assert (await towns.places(FRANCE, ("ski_area",)))["places"] == [[*PLACES[0], 7, 849]] and client.sizes_asked == 3
 
 
-async def test_ski_areas_without_their_size_say_when_to_ask_again() -> None:
+async def test_ski_areas_without_their_size_are_given_and_it_is_asked_again_5_minutes_later_behind_once_held() -> None:
     # An instance before the route (404), or one that does not answer: the ski areas come without their size (the card then ranks
-    # them by name), and the card is told when to ask again; in Home Assistant, the size held is read again behind (`spawn`).
+    # them by name), with no `retry_s`, which would keep the card from asking another box meanwhile; the next ask 5 minutes later
+    # reads it. Held, it is read again behind (`spawn`): the places of a box never wait for it.
     client, clock, wall = SummaryClient(), Clock(), Wall()
     jobs: list[Any] = []
     towns = TownsReader(client, clock, wall=wall, spawn=lambda job: jobs.append(asyncio.ensure_future(job)) or jobs[-1])  # type: ignore[arg-type]
     client.summary, client.sizes_error = with_places(), VigieNotFoundError("too old")
     got = await towns.places(FRANCE)
-    assert got["places"] == [[*PLACES[0], None, None], *GIVEN[1:]] and got["retry_s"] == SIZES_RETRY_S
-    assert (await towns.places(BRITTANY))["retry_s"] is None  # no ski area in the box: nothing to wait for
-    clock.now += 60
-    assert (await towns.places(FRANCE))["retry_s"] == SIZES_RETRY_S - 60 and client.sizes_asked == 1
+    assert got["places"] == [[*PLACES[0], None, None], *GIVEN[1:]] and got["retry_s"] is None
     client.sizes_error = None
-    clock.now += SIZES_RETRY_S
+    clock.now += SIZES_RETRY_S - 1
+    assert (await towns.places(FRANCE))["places"][0] == [*PLACES[0], None, None] and client.sizes_asked == 1
+    clock.now += 1
     got = await towns.places(FRANCE)
     assert got["places"] == GIVEN and got["retry_s"] is None and client.sizes_asked == 2  # waited for: none held
     await asyncio.gather(*jobs)  # the summary, read again behind meanwhile (its own time)
-    client.sizes_error = VigieConnectionError("down")
+    client.sizes_gate = asyncio.Event()
     clock.now += SIZES_FRESH_S
-    got = await towns.places(FRANCE)  # held: read behind, the one held given meanwhile, and kept when that fails
-    assert got["places"] == GIVEN and got["retry_s"] is None
+    got = await asyncio.wait_for(towns.places(FRANCE), 1)  # held: read behind, the one held given meanwhile
+    assert got["places"] == GIVEN and not client.sizes_gate.is_set()
+    client.sizes_error = VigieConnectionError("down")
+    client.sizes_gate.set()
     await asyncio.gather(*jobs)
-    assert client.sizes_asked == 3 and (await towns.places(FRANCE))["places"] == GIVEN
+    assert client.sizes_asked == 3 and (await towns.places(FRANCE))["places"] == GIVEN  # kept when that read fails
+
+
+async def test_a_read_of_the_size_cut_short_is_asked_again_5_minutes_later(reader: tuple[TownsReader, SummaryClient, Clock, Wall]) -> None:
+    # The card gone while the first size was read (its ask cancelled): asked again 5 minutes later, not a day.
+    towns, client, clock, _ = reader
+    client.summary, client.sizes_gate = with_places(), asyncio.Event()
+    ask = asyncio.ensure_future(towns.places(FRANCE))
+    while client.sizes_asked < 1:
+        await asyncio.sleep(0)
+    ask.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await ask
+    client.sizes_gate = None
+    clock.now += SIZES_RETRY_S
+    assert (await towns.places(FRANCE))["places"] == GIVEN and client.sizes_asked == 2
+
+
+def test_a_box_spread_keeps_the_biggest_ski_area_of_each_of_its_squares() -> None:
+    # More places than one answer gives: the biggest ski areas come first, so the one kept in a square is the biggest.
+    towns = TownsReader(SummaryClient())  # type: ignore[arg-type]
+    towns._places = [
+        ["ski-les-chosalets-chamonix-b35b", "Les Chosalets (Chamonix)", 45.95, 6.95, "ski_area"],
+        ["ski-les-grands-montets-2b69", "Les Grands Montets", 45.951, 6.951, "ski_area"],
+        ["ski-ceuse-6dc7", "Céüse", 44.5, 5.9, "ski_area"],
+        ["beach-x", "Plage", 45.952, 6.952, "beach"],
+    ]
+    towns._sizes = ski_area_sizes(SIZES) or {}
+    towns._summary_asked = towns._sizes_asked = 0.0
+    got = asyncio.run(towns.places((5.5, 44.0, 7.5, 46.5), limit=2))  # two squares: Céüse alone, the three of Chamonix
+    assert [place[0] for place in got["places"]] == ["ski-les-grands-montets-2b69", "ski-ceuse-6dc7"] and got["count"] == 4
 
 
 async def test_the_places_never_wait_for_the_points_of_a_screen(reader: tuple[TownsReader, SummaryClient, Clock, Wall]) -> None:

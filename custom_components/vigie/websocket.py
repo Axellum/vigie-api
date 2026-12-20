@@ -37,7 +37,7 @@ card's demand, and kept for 30 minutes.
   ``GET /v1/ski/areas``, their name, where they stand, their kind and, for a ski area, its size (its lifts and its drop, from
   ``GET /v1/ski/snow-summary``, read once a day: the card ranks the ski areas by it, as the website does); their weather is the
   one of their cell, asked as a town's (``vigie/card/towns``). ``count`` says how many the box holds (past ``limit``, that many
-  spread over it); ``retry_s``, when to ask again while the summary, or the size of the ski areas, could not be read yet.
+  spread over it); ``retry_s``, when to ask again while the summary could not be read yet.
 - ``vigie/card/saved_places``: the places kept from the Map page for an entry (``saved_places.py``, ADR 0081), ``[]`` until one
   is kept; ``vigie/card/saved_places/set`` keeps a new list (``places``, at most ``MAX_SAVED_PLACES``), and
   ``vigie/card/saved_places/subscribe`` sends the list at once, then each time it changes, so every open card follows.
