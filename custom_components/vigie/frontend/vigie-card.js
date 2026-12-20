@@ -8559,10 +8559,8 @@ class VigieCard extends HTMLElement {
         this._render();
       });
       map.on('move', () => { this._mapPinsLayout(); this._mapMineLayout(); this._mapTownsMove(); this._mapWindMove(); });
-      map.on('moveend', () => { this._radarMoveEnd(); this._mapThin(); this._mapPinsLayout(); this._mapMineLayout(); this._mapWindLayout(); this._mapTownsLayout(); this._flowSync(); this._windSync(); this._radarSync(); });
-      // A step of the radar that waits for the tiles of its image looks again when a radar source changes, and when the map rests.
-      map.on('sourcedata', (e) => { if (e?.sourceId?.startsWith(RADAR_LAYER)) this._radarWaiting?.(); });
-      map.on('idle', () => { this._radarMoved = false; this._radarWaiting?.(); });
+      map.on('moveend', () => { this._mapThin(); this._mapPinsLayout(); this._mapMineLayout(); this._mapWindLayout(); this._mapTownsLayout(); this._flowSync(); this._windSync(); this._radarSync(); });
+      this._radarListen(map);
       // The towns once the map rests with its tiles (a gesture's end, a tile come late): read from the tiles, not from the names.
       map.on('idle', () => this._mapTowns());
       map.on('click', (e) => this._mapClick(e));
@@ -8840,7 +8838,7 @@ class VigieCard extends HTMLElement {
     this._towns = []; this._pills = []; this._townsKey = null; this._pillKey = null; this._townRoom = []; this._pinRoom = []; this._pinBoxes = [];
     this._mineRoom = []; this._mineBoxes = []; clearTimeout(this._press?.timer); this._press = null;
     this._flowEngine?.destroy(); this._flowEngine = null; this._windShown = []; this._windBoxes = []; this._windRoom = []; this._windKey = null;
-    this._radarStop(); this._radarIds = null;
+    this._radarStop(); this._radarIds = null; this._radarMoved = false; this._radarMoves = (this._radarMoves || 0) + 1;
   }
 
   // ---- the weather of the towns
@@ -9326,33 +9324,33 @@ class VigieCard extends HTMLElement {
     r.playing = true; r.preload = true;
     this._radarLayers(r); this._radarShow();
     if (r.index < r.list.frames.length - 1) { this._radarTick(); return; }
-    this._radarWait(r.list.frames[0], 0, () => { r.index = 0; this._radarLayers(r); this._radarShow(); this._radarTick(); });
+    this._radarWait(() => r.list.frames[0], 0, () => { r.index = 0; this._radarLayers(r); this._radarShow(); this._radarTick(); });
   }
   _radarTick() {
     this._radarUnwait();
     const r = this._radarState;
     if (!r?.playing || !r.list) return;
-    const n = r.list.frames.length;
-    this._radarWait(r.list.frames[(r.index + 1) % n], radarDelay(r.index, n), () => {
+    this._radarWait(() => r.list.frames[(r.index + 1) % r.list.frames.length], radarDelay(r.index, r.list.frames.length), () => {
       r.index = (r.index + 1) % r.list.frames.length;
       this._radarLayers(r); this._radarShow(); this._radarTick();
     });
   }
-  // `go` once `ms` have passed and the image `epoch` has its tiles of the view, or RADAR_GUARD_MS after the wait began; only
-  // while the same radar plays, and only for the last wait asked.
-  _radarWait(epoch, ms, go) {
+  // `go` once `ms` have passed and the image `want()` has its tiles of the view, or RADAR_GUARD_MS after the wait began, always
+  // (a tile refused after a move, a source gone with a new list); only while the same radar plays, and only for the last wait
+  // asked. The image is read in the list of the moment: a new list (every 5 minutes) may come meanwhile.
+  _radarWait(want, ms, go) {
     this._radarUnwait();
     const r = this._radarState;
     let slept = !(ms > 0), given = false;
     const look = () => {
       if (this._radarWaiting !== look) return;
       if (this._radarState !== r || !r?.playing || !r.list) { this._radarUnwait(); return; }
-      if (!slept || !(given || this._radarLoaded(epoch))) return;
+      if (!slept || !(given || this._radarLoaded(want()))) return;
       this._radarUnwait(); go();
     };
     this._radarWaiting = look;
+    this._radarGuard = setTimeout(() => { given = true; look(); }, RADAR_GUARD_MS);
     if (!slept) this._radarTimer = setTimeout(() => { slept = true; look(); }, ms);
-    if (!this._radarLoaded(epoch)) this._radarGuard = setTimeout(() => { given = true; look(); }, RADAR_GUARD_MS);
     look();
   }
   _radarUnwait() {
@@ -9371,6 +9369,13 @@ class VigieCard extends HTMLElement {
     const map = this._gl, move = (this._radarMoves = (this._radarMoves || 0) + 1);
     this._radarMoved = true;
     map?.once?.('render', () => { if (move !== this._radarMoves) return; this._radarMoved = false; this._radarWaiting?.(); });
+  }
+  // A step that waits for the tiles of its image looks again when a radar source changes and when the map rests; a move makes
+  // the sources of the view left untrusted until the next frame drawn.
+  _radarListen(map) {
+    map.on('moveend', () => this._radarMoveEnd());
+    map.on('sourcedata', (e) => { if (e?.sourceId?.startsWith(RADAR_LAYER)) this._radarWaiting?.(); });
+    map.on('idle', () => { this._radarMoved = false; this._radarWaiting?.(); });
   }
   _radarStop() {
     this._radarUnwait();
