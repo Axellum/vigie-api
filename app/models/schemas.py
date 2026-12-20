@@ -647,8 +647,25 @@ class SpaceWeatherStatus(BaseModel):
         description="True when SWPC did not answer and its last answer is served (at most 3 hours old); absent when fresh",
     )
     fetched_age_s: Optional[int] = Field(
-        default=None, ge=0, description="Age of the answer served when `stale` (seconds); absent when fresh"
+        default=None,
+        ge=0,
+        description="Age of the Kp served when `stale` (seconds), counted from the start of its 3-hour interval (`time_tag`), or "
+        "from the read of the file when SWPC gave no time; absent when fresh",
     )
+
+    # The start of the 3-hour interval of the Kp read (its ``time_tag``, UTC epoch seconds), when SWPC gives it: what the age of a
+    # stale Kp is counted from. Private: not in any answer, so a fresh one reads as it always did.
+    _measured_utc: Optional[int] = PrivateAttr(default=None)
+
+    @property
+    def measured_utc(self) -> Optional[int]:
+        """The start of the interval of the Kp (``time_tag``), or ``None`` when SWPC gave no readable time."""
+        return self._measured_utc
+
+    def with_measured_utc(self, measured_utc: Optional[int]) -> "SpaceWeatherStatus":
+        """Set the start of the interval of the Kp and return the status."""
+        self._measured_utc = measured_utc
+        return self
 
     @model_serializer(mode="wrap")
     def _fresh_reads_as_before(self, handler: SerializerFunctionWrapHandler):  # no return type: the JSON schema stays the model's
@@ -722,6 +739,22 @@ class HazardAlert(BaseModel):
     def with_place_name(self, name: Optional[str]) -> "HazardAlert":
         """Set the place name (``None`` for a blank one) and return the alert."""
         self._place_name = (name or "").strip() or None
+        return self
+
+    # When the notice of the alert ends, as its source gives it (UTC epoch seconds): the later of the CAP ``expires`` and ``ends``
+    # of an NWS alert (the rule of ``GET /v1/vigilances``), the end of the latest message of a tsunami event. An alert is left out
+    # past it, also when the last answer of its source is served stale. Private: it is in no answer, only read by the aggregator.
+    # ``None``: the source gives no end (an earthquake, a volcano), the alert lasts as long as its source lists it.
+    _ends_utc: Optional[int] = PrivateAttr(default=None)
+
+    @property
+    def ends_utc(self) -> Optional[int]:
+        """When the notice of the alert ends, or ``None`` when its source gives no end."""
+        return self._ends_utc
+
+    def with_ends_utc(self, ends_utc: Optional[int]) -> "HazardAlert":
+        """Set when the notice of the alert ends and return the alert."""
+        self._ends_utc = ends_utc
         return self
 
     @computed_field(  # type: ignore[prop-decorator]
