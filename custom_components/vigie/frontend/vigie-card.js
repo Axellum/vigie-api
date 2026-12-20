@@ -1790,10 +1790,8 @@ function glowPaint(P, sun, day) {
   const s = clamp(num(sun) ? sun : 0.3, 0, 1), a = (day ? 0.11 + 0.21 * s : 0.16) * P.lueurA;
   return { col: day ? mix(P.lueurCouvert, P.lueurSoleil, s) : P.lueurNuit, stops: [[0, Math.min(0.62, a * 2.3)], [38, a * 0.9], [100, 0.03]] };
 }
-function glow(P, sun, day) {
-  const g = glowPaint(P, sun, day);
-  return `linear-gradient(to bottom,${g.stops.map(([o, a]) => `${alpha(g.col, a)} ${o}%`).join(',')})`;
-}
+const glowCss = (g) => `linear-gradient(to bottom,${g.stops.map(([o, a]) => `${alpha(g.col, a)} ${o}%`).join(',')})`;
+const glow = (P, sun, day) => glowCss(glowPaint(P, sun, day));
 // The colour of a temperature written on a column of the clouds style (`paint`, its `glowPaint`; a list of them for a figure astride
 // two columns, and it reads on each), the middle of the figure `y` px
 // down the column `h` px tall: its colour (`tempColour`) made to read at 4.5:1 there, on each card of its theme, through the paint
@@ -2303,8 +2301,17 @@ function daysBlock(c, w, nMax, cut = 0, rest = 0) {
   // in French, 352 in English, Roboto), then the scale tighter (`c.daysTitle`, raised by `_render` when it measures the line cut);
   // never "max and min" over the one curve.
   const level = Math.max(c.daysTitle || 0, w < 352 || C ? 1 : 0);
+  // The paint of each day's tile (`glowPaint`). With a line of sunshine: at the top of the tile, the gold the column had there
+  // before the headers took the name of the day out of it (it started `hh` higher: 0.54 at the top of a sunny day instead of 0.62),
+  // down to the line, and behind the line (32 to 50 px) the paint of its foot; under the line the tile is drawn as before. On the
+  // top of the tile, the line of a sunny day read at 4.3:1 at most in the dark theme, even white (2026-12-20).
+  const lineTop = r1(((32 - k) / Hb) * 100), foot = r1(((50 - k) / Hb) * 100);
+  const paints = info.map((x) => {
+    const g = glowPaint(P, x.sun, true), [[, a0], [o1, a1]] = g.stops, at = (f) => a0 + ((a1 - a0) * f) / o1;
+    return sh && foot < o1 ? { col: g.col, stops: [[0, at((hh / H) * 100)], [lineTop, at(foot)], [foot, at(foot)], ...g.stops.slice(1)] } : g;
+  });
   let s = section(c.t(level ? 'days_title_short' : 'days_title', { n }), rainScale(c, level >= 2, SKY_RAIN)) + `<div class="defil" data-defil="d"><div class="cols" style="width:${r1(wa)}px;height:${H}px">` +
-    list.map((d, i) => stripTile(cw * i, cw, hh, Hb, glow(P, info[i].sun, true), 10)).join('') + stripRing(c, cw, H, 11);
+    list.map((d, i) => stripTile(cw * i, cw, hh, Hb, glowCss(paints[i]), 10)).join('') + stripRing(c, cw, H, 11);
   s += stripHeads(c, n, cw, hh, list.map((d) => dayShare(c, d)), list.map((d, i) => `${i === 0 ? c.t('today_short') : tight ? c.dayName(d.date) : `${c.dayName(d.date)} ${Number(d.date.slice(8))}`}${stormOfDay(c, d.date) ? boltInline(13, stormColour(P, stormOfDay(c, d.date))) : ''}`),
     list.map((d, i) => (i === 0 ? P.accent : stripHeadInk(c))));
   // The line of sunshine of a day, in the colour of its step (the text's under the first, the faintest for none) made to read on
@@ -2313,7 +2320,7 @@ function daysBlock(c, w, nMax, cut = 0, rest = 0) {
   const sunLine = (d, i) => {
     if (!num(d.sunshine_h)) return '<span class="ds"></span>';
     const tone = d.sunshine_h >= 0.05 ? stripTone(P, 'sun', d.sunshine_h) || P.t3 : P.t4;
-    const col = inkOnGlow(P, tone, glowPaint(P, info[i].sun, true), [32 - k, 50 - k], Hb);
+    const col = inkOnGlow(P, tone, paints[i], [32 - k, 50 - k], Hb);
     return `<span class="ds" style="color:${col}"><i style="background:${col}"></i>${sunHoursText(c, d.sunshine_h, tight)}</span>`;
   };
   let b = cells(n, 3, list.map((d, i) => `<div class="dh">${icon(P, wmoKind(d.code), 34 - k)}${sh ? sunLine(d, i) : ''}</div>`));
@@ -2322,7 +2329,7 @@ function daysBlock(c, w, nMax, cut = 0, rest = 0) {
   const dot = (p, col) => `<circle cx="${r1(p.x)}" cy="${r1(p.y)}" r="3.75" fill="var(--vc-carte)" stroke="${col}" stroke-width="2.5"/>`;
   // The curve's nights start under the clouds, under the line of sunshine: for it, that line is a part of the clouds' height.
   // A figure written across the edge of a day (the curve goes on from one day to the next) reads on the columns of both.
-  const dayInk = (v, x, y, sets) => tempOnGlow(P, v, [...new Set([x - 13, x + 13].map((e) => clamp(Math.floor(e / cw), 0, n - 1)))].map((i) => glowPaint(P, info[i].sun, true)), y, Hb, sets);
+  const dayInk = (v, x, y, sets) => tempOnGlow(P, v, [...new Set([x - 13, x + 13].map((e) => clamp(Math.floor(e / cw), 0, n - 1)))].map((i) => paints[i]), y, Hb, sets);
   if (C) b += oneCurve(c, C, list, { cw, wa, n, cut, dC: dC + sh - k + top0, yOf, mx, mn, id, dot, on, lo, hi, ink: dayInk });
   else b += `<svg class="ov" style="top:0" width="${r1(wa)}" height="${176 - cut + dC + sh - k + top0}" viewBox="0 0 ${r1(wa)} ${176 - cut + dC + sh - k + top0}" aria-hidden="true"><defs>` +
     `<linearGradient id="${id}b" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${tempColour(P, mean('tmax'))}" stop-opacity=".2"/><stop offset="1" stop-color="${tempColour(P, mean('tmin'))}" stop-opacity=".16"/></linearGradient>` +
