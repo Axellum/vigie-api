@@ -248,6 +248,10 @@ The values are those of `GET /v1/point` as the instance gives them: in France th
 Outre-mer), elsewhere Open-Meteo, said by the standard `attribution` attribute. A value the answer does not give is unknown,
 never filled in. The entry reads `/v1/point` every 10 minutes, the tides every 6 hours and the normals of the month every 12
 hours (`/v1/tides` and `/v1/climate/normals`; their 404, inland or outside France, is kept as "nothing there" for the same time).
+Where the rain is given by 5 minutes (metropolitan France, Martinique, Guadeloupe), the rain of now is read again in between:
+`/v1/rain/soon` at 3 min 30 s past each 5-minute boundary (UTC), just after each image of Météo-France's radar is out, so that a
+shower of 5 or 10 minutes is shown while it falls (read every 10 minutes at any minute, the radar image used was 6 minutes old
+at the median and up to 19). It changes the rain sensors and the condition of the weather entity, nothing else.
 
 - **Weather** (`weather`): the current weather (condition, temperature, apparent temperature, humidity, pressure, wind, gust,
   bearing, UV index) and the **days** of the answer, dated at midnight of the place's own day. The **hours** are offered only when
@@ -269,7 +273,10 @@ hours (`/v1/tides` and `/v1/climate/normals`; their 404, inland or outside Franc
   (`wet_now_source` `radar`, with `radar_utc`, `radar_mm_h` and `radar_near_mm_h`, ADR 0082), else the forecast's step of now
   (`forecast`): PIAF is published a quarter of an hour after its time, so its step of now is a forecast made before. The first
   slot (the 5 minutes of now) is then the radar's, and so is the start of the Météo-France-style "next rain" sensor while it
-  rains; the card says "it is raining" from the radar too.
+  rains; the card says "it is raining" from the radar too. These, the 5-minute rates and `start_utc` are those of the latest
+  read of `/v1/rain/soon` (every 5 minutes, see above), the quarter hours those of `/v1/point`. The condition of the weather
+  entity follows the radar as the API sets it (rain measured turns a sky without precipitation into rain, no rain within 1 km
+  turns rain into an overcast sky; the rule is `custom_components/vigie/rain_now.py`, checked against the API's).
   In Martinique and Guadeloupe the API gives only the **next half hour** (Météo-France's radar extended by Vigie,
   `horizon_minutes` 30 in the attributes, ADR 0050): the sensor and the Météo-France-style "next rain" sensor stay **unknown**
   (the hour is not known), the attributes give the two quarter-hours and the six 5-minute rates, and the card says
@@ -676,7 +683,9 @@ The cost for the instance is one cached read per entry and interval; the sources
 rhythm allows (see "Calls to the providers" in the README).
 
 The weather of the place has no push: it is read every 10 minutes. With its option ticked, one place costs the instance about
-144 reads of `/v1/point` a day, 144 of `/v1/stations/wind` in France, 24 of `/v1/forest-fire`, of `/v1/pollen-index` and of
+144 reads of `/v1/point` a day, 288 of `/v1/rain/soon` where the rain is given by 5 minutes (a small answer, not cached by
+clients, read from the instance's caches of the rain of `/v1/point`: no weather provider is asked for it, and PIAF at most once
+per cell and 5 minutes), 144 of `/v1/stations/wind` in France, 24 of `/v1/forest-fire`, of `/v1/pollen-index` and of
 `/v1/sargassum/gases` and 8 of
 `/v1/soil-moisture` and of `/v1/climate/recent` in France, 8 of `/v1/sky/eclipses` and of `/v1/sky/eclipses/{date}`, 4 of `/v1/tides`, 2 of
 `/v1/climate/normals`, 1 of `/v1/surf/spots`, and at most 48 of `/v1/activities` per spot a card shows (ADR 0042); a beach a

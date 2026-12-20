@@ -33,6 +33,8 @@ EARTHQUAKES_PATH = "/v1/earthquakes"
 PREALERT_PATH = "/v1/experimental/prealert"
 # The weather of the place and what the dashboard card shows (only when the option "Weather and card" is ticked).
 POINT_PATH = "/v1/point"
+# The rain of now, read again between two reads of the weather (ADR 0063 and 0082 of the API).
+RAIN_SOON_PATH = "/v1/rain/soon"
 TIDES_PATH = "/v1/tides"
 NORMALS_PATH = "/v1/climate/normals"
 STATION_WIND_PATH = "/v1/stations/wind"
@@ -225,6 +227,13 @@ class VigieClient:
         if elevation_m is not None:
             params["elevation"] = str(elevation_m)
         return await self._get_json(POINT_PATH, params, WEATHER_TIMEOUT_S)
+
+    async def rain_soon(self, lat: float, lon: float) -> Any:
+        """``GET /v1/rain/soon`` for the place alone: the raw JSON. Read between two reads of the weather for the rain of now
+        (``weather_data.with_rain_of_now``): the same sources and caches as `rain_nowcast` of ``/v1/point`` on the instance, and
+        no weather provider asked."""
+        at = f"{lat:.{POSITION_DECIMALS}f},{lon:.{POSITION_DECIMALS}f}"
+        return await self._get_json(RAIN_SOON_PATH, {"at": at}, WEATHER_TIMEOUT_S)
 
     async def points(self, places: list[tuple[float, float]], *, hours: int, days: int) -> Any:
         """``GET /v1/points``: the weather of 1 to 40 places at once, in the order given (its ADR 0047)."""
