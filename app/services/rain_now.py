@@ -253,7 +253,7 @@ async def _read_image(
             if png is not None:
                 try:
                     tiles[key] = tile_rates(png, legend)
-                except ValueError:
+                except (ValueError, zlib.error, struct.error):  # not a drawing of the gateway, its data or its chunks broken
                     pass
     finally:
         for task in others.values():

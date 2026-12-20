@@ -440,7 +440,15 @@ def off_legend_tile() -> bytes:
     return _png(bytes(3) + bytes.fromhex("123456"), bytes([0, 255]), {(10, 10): 1})
 
 
-def _png(palette: bytes, alpha: bytes, cells: dict[tuple[int, int], int]) -> bytes:
+def broken_tile(how: str) -> bytes:
+    """A tile of the gateway broken on the way: its image data not zlib (``data``), or cut short in its header chunk (``cut``)."""
+    whole = drawn_tile({})
+    if how == "cut":
+        return whole[:21]  # the signature (8 bytes), the length and kind of the header chunk (8), then 5 of its 13 bytes
+    return _png(bytes(3), bytes([0]), {}, compressed=b"not zlib at all")
+
+
+def _png(palette: bytes, alpha: bytes, cells: dict[tuple[int, int], int], compressed: bytes | None = None) -> bytes:
     raw = bytearray()
     for y in range(256):
         raw.append(0)
@@ -455,7 +463,7 @@ def _png(palette: bytes, alpha: bytes, cells: dict[tuple[int, int], int]) -> byt
         + chunk(b"IHDR", header)
         + chunk(b"PLTE", palette)
         + chunk(b"tRNS", alpha)
-        + chunk(b"IDAT", zlib.compress(bytes(raw)))
+        + chunk(b"IDAT", zlib.compress(bytes(raw)) if compressed is None else compressed)
         + chunk(b"IEND", b"")
     )
 
@@ -480,6 +488,19 @@ def drawn_gateway(
         return httpx.Response(404, json={"detail": "Not Found"})
 
     return Provider(answer=answer)
+
+
+CLERMONT_FERRAND = (45.78, 3.08)
+
+
+def beside_the_east_edge_of_its_tile(lat: float, lon: float, metres: float) -> tuple[float, float]:
+    """The place on the latitude of ``(lat, lon)`` that is ``metres`` west of the east edge of the tile of ``(lat, lon)`` at zoom 9.
+    At 1.5 km the disc of 5 km reaches the next tile to the east, the disc of 1 km does not (Clermont-Ferrand lies more than 20 km
+    from the edges of its own tile, and its latitude more than 5 km from the north and south ones)."""
+    x, _ = _pixel(lat, lon, 9)
+    per_pixel = 156543.03392 * math.cos(math.radians(lat)) / 2**9
+    edge = (int(x) // 256 + 1) * 256  # the east edge of the tile, in pixels of the whole map at zoom 9
+    return lat, (edge - metres / per_pixel) / (256 * 2**9) * 360.0 - 180.0  # back from pixels to a longitude (Web Mercator)
 
 
 def shower_at(lat: float, lon: float, east_m: float, rate: float) -> tuple[tuple[int, int], dict[tuple[int, int], float]]:
@@ -512,17 +533,25 @@ async def test_the_rain_soon_says_it_rains_with_a_shower_3_km_away_and_the_forec
     assert beyond.places[0].wet_now is False and beyond.places[0].radar_far_mm_h == 0.0  # 6 km away: not close by
 
 
-@pytest.mark.parametrize("beside_is", ["missing", "failing", "not a drawing of the gateway", "slow"])
+@pytest.mark.parametrize(
+    "beside_is", ["missing", "failing", "not a drawing of the gateway", "its data broken", "cut short", "slow"]
+)
 async def test_a_tile_only_the_wider_disc_needs_never_costs_the_reading_of_the_place(
     sim_clock: SimClock, monkeypatch: pytest.MonkeyPatch, beside_is: str
 ) -> None:
     image = 1797171300
-    place = (43.70, -0.7224)  # 1.5 km from the east edge of its tile: the disc of 5 km reaches the next tile, not the one of 1 km
+    place = beside_the_east_edge_of_its_tile(*CLERMONT_FERRAND, metres=1500)
     tile, cells = shower_at(*place, east_m=0, rate=0.5)
     beside = (tile[0] + 1, tile[1])
     tiles = {tile: drawn_tile(cells)}
-    if beside_is in ("not a drawing of the gateway", "slow"):
-        tiles[beside] = off_legend_tile() if beside_is != "slow" else drawn_tile({})
+    if beside_is == "not a drawing of the gateway":
+        tiles[beside] = off_legend_tile()
+    elif beside_is == "its data broken":
+        tiles[beside] = broken_tile("data")
+    elif beside_is == "cut short":
+        tiles[beside] = broken_tile("cut")
+    elif beside_is == "slow":
+        tiles[beside] = drawn_tile({})
     provider = drawn_gateway(image, tiles, failing=frozenset({beside}) if beside_is == "failing" else frozenset())
     collector = radar(provider)
     if beside_is == "slow":  # the gateway takes far longer than the whole reading may for the tile beside
