@@ -1800,8 +1800,12 @@ function glow(P, sun, day) {
 // the tiles of the classic style; on the gold top of a sunny column or the deeper blue of a night, some fell under 4.5 (the review
 // of 2026-12-20).
 const glowInks = new Map();
-function tempOnGlow(P, t, paint, y, h, sets = [[]]) {
-  const theme = P.texte === PALETTES.light.texte ? 'light' : 'dark', base = tempColour(P, t), overs = sets.map((s) => s.filter((l) => l && l[1] > 0));
+const tempOnGlow = (P, t, paint, y, h, sets) => inkOnGlow(P, tempColour(P, t), paint, [y - 7, y + 7], h, sets);
+// Any colour `base` made to read so on a column of the clouds style, written from `ys[0]` to `ys[1]` px down it (the line of the
+// sunshine of the days, under the name and the icon of each: in the colour of its step, it fell to 2.9:1 on the gold of a sunny
+// column, the review of 2026-12-20).
+function inkOnGlow(P, base, paint, ys, h, sets = [[]]) {
+  const theme = P.texte === PALETTES.light.texte ? 'light' : 'dark', overs = sets.map((s) => s.filter((l) => l && l[1] > 0));
   const at = (st, yy) => {
     const f = clamp((yy / h) * 100, 0, 100);
     for (let i = 1; i < st.length; i++) if (f <= st[i][0]) return st[i - 1][1] + ((st[i][1] - st[i - 1][1]) * (f - st[i - 1][0])) / (st[i][0] - st[i - 1][0]);
@@ -1810,9 +1814,9 @@ function tempOnGlow(P, t, paint, y, h, sets = [[]]) {
   // Each paint at the top and at the foot of the figure.
   const ends = (Array.isArray(paint) ? paint : [paint]).map((pt) => {
     const st = pt.stops.map(([o, a]) => [o, Math.round(a * 255) / 255]);
-    return [pt.col, at(st, y - 7), at(st, y + 7)];
+    return [pt.col, ...ys.map((yy) => at(st, yy))];
   });
-  const key = theme + base + ends.map(([col, a, b]) => col + Math.round(a * 255) + ',' + Math.round(b * 255)).join(';') + overs.map((over) => over.map(([k, o]) => k + Math.round(o * 255)).join('')).join('|');
+  const key = theme + base + ends.map(([col, ...as]) => col + as.map((a) => Math.round(a * 255)).join(',')).join(';') + overs.map((over) => over.map(([k, o]) => k + Math.round(o * 255)).join('')).join('|');
   if (!glowInks.has(key)) {
     const grounds = TEMP_GROUNDS[theme].flatMap((g) => ends.flatMap(([col, ...as]) => overs.flatMap((over) => as.map((a) => [[col, a], ...over].reduce((under, [k, o]) => mix(under, k, o), g)))));
     glowInks.set(key, readableOn(base, grounds, 4.55)); // 4.55: the grounds here are worked out to the unit of each channel, as the page draws them
@@ -2312,12 +2316,16 @@ function daysBlock(c, w, nMax, cut = 0, rest = 0) {
   const level = Math.max(c.daysTitle || 0, w < 352 || C ? 1 : 0);
   let s = section(c.t(level ? 'days_title_short' : 'days_title', { n }), rainScale(c, level >= 2)) + `<div class="defil" data-defil="d"><div class="cols" style="width:${r1(wa)}px;height:${H}px">` +
     list.map((d, i) => column(c, cw * i, cw, H, glow(P, info[i].sun, true), i === 0, 10, 2)).join('');
-  const sunLine = (d) => {
+  // The line of sunshine of a day, in the colour of its step (the text's under the first, the faintest for none) made to read on
+  // the paint of its column there: 53 to 67 px down it, under the name of the day and its icon (measured in Chromium; 2 px either
+  // side for a name at 13 px). "0 h" in the faintest read at 3.3:1 on the top of its column.
+  const sunLine = (d, i) => {
     if (!num(d.sunshine_h)) return '<span class="ds"></span>';
-    const col = d.sunshine_h >= 0.05 ? stripTone(P, 'sun', d.sunshine_h) || P.t3 : P.t4;
+    const tone = d.sunshine_h >= 0.05 ? stripTone(P, 'sun', d.sunshine_h) || P.t3 : P.t4;
+    const col = inkOnGlow(P, tone, glowPaint(P, info[i].sun, true), [49 - k, 69 - k], H);
     return `<span class="ds" style="color:${col}"><i style="background:${col}"></i>${sunHoursText(c, d.sunshine_h, tight)}</span>`;
   };
-  s += cells(n, 3, list.map((d, i) => `<div class="dh"><b style="color:${i === 0 ? P.accent : P.texte}">${i === 0 ? c.t('today_short') : tight ? c.dayName(d.date) : `${c.dayName(d.date)} ${Number(d.date.slice(8))}`}${stormOfDay(c, d.date) ? boltInline(13, stormColour(P, stormOfDay(c, d.date))) : ''}</b>${icon(P, wmoKind(d.code), 34 - k)}${sh ? sunLine(d) : ''}</div>`));
+  s += cells(n, 3, list.map((d, i) => `<div class="dh"><b style="color:${i === 0 ? P.accent : P.texte}">${i === 0 ? c.t('today_short') : tight ? c.dayName(d.date) : `${c.dayName(d.date)} ${Number(d.date.slice(8))}`}${stormOfDay(c, d.date) ? boltInline(13, stormColour(P, stormOfDay(c, d.date))) : ''}</b>${icon(P, wmoKind(d.code), 34 - k)}${sh ? sunLine(d, i) : ''}</div>`));
   // The clouds: a bin of 3 hours at its place in the day, 6 px off the sides of the column, as the rain.
   if (dC) s += `<svg class="ov nuages" style="top:${56 + sh - k}px" width="${r1(wa)}" height="${dC}" viewBox="0 0 ${r1(wa)} ${dC}" aria-hidden="true">${bins.map((B) => B.map((b) => cloudStrokes(P, b.x, (cw - 12) / 8, b)).join('')).join('')}</svg>`;
   const dot = (p, col) => `<circle cx="${r1(p.x)}" cy="${r1(p.y)}" r="3.75" fill="var(--vc-carte)" stroke="${col}" stroke-width="2.5"/>`;
