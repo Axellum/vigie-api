@@ -243,7 +243,7 @@ const TEXT = {
     loading: 'Chargement\u2026', not_found: 'Aucune entrée Vigie chargée dans Home Assistant.',
     weather_off: 'L\u2019option « Météo du lieu et carte du tableau de bord » de cette entrée est décochée.',
     error: 'Les données de Vigie ne répondent pas pour le moment.',
-    updated: 'Mis à jour à {t}', feels: 'ressenti {t}°', gusts: 'rafales', kmh: 'km/h',
+    updated: 'Mis à jour à {t}', feels: 'ressenti {t}', gusts: 'rafales', kmh: 'km/h',
     warning: 'Vigilance {level}', level_yellow: 'jaune', level_orange: 'orange', level_red: 'rouge',
     rain_in: 'Pluie dans {n}&nbsp;min', rain_now: 'Il pleut', rain_none: 'Pas de pluie dans l\u2019heure', rain_none_half: 'Pas de pluie dans la demi-heure',
     until: 'jusqu\u2019à {t}', from: 'dès {t}',
@@ -483,7 +483,7 @@ const TEXT = {
     loading: 'Loading\u2026', not_found: 'No Vigie entry is loaded in Home Assistant.',
     weather_off: 'The option \u201CWeather of the place and dashboard card\u201D of this entry is unticked.',
     error: 'The data of Vigie do not answer for now.',
-    updated: 'Updated at {t}', feels: 'feels like {t}°', gusts: 'gusts', kmh: 'km/h',
+    updated: 'Updated at {t}', feels: 'feels like {t}', gusts: 'gusts', kmh: 'km/h',
     warning: '{level} warning', level_yellow: 'Yellow', level_orange: 'Orange', level_red: 'Red',
     rain_in: 'Rain in {n}&nbsp;min', rain_now: 'Raining', rain_none: 'No rain in the next hour', rain_none_half: 'No rain in the next half hour',
     until: 'until {t}', from: 'from {t}',
@@ -730,13 +730,79 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const hexRgb = (h) => [1, 3, 5].map((i) => parseInt(h.substr(i, 2), 16));
 const mix = (a, b, t) => { const x = hexRgb(a), y = hexRgb(b); return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
 const alpha = (hex, a) => hex + Math.round(a * 255).toString(16).padStart(2, '0');
+// The bounds of the steps of `SCALES.temp` (#393: its legend and tests_ha/test_card_table_colours.py); the colour of each degree
+// is `TEMP_SCALE`'s (`tempColour`).
 const REP = [-10, 0, 12, 24, 36];
-function tempColour(P, t) {
-  if (!num(t)) return P.t2;
-  if (t <= REP[0]) return P.ramp[0];
-  for (let i = 1; i < 5; i++) if (t <= REP[i]) return mix(P.ramp[i - 1], P.ramp[i], (t - REP[i - 1]) / (REP[i] - REP[i - 1]));
-  return P.ramp[4];
+// The colours of the temperature: ONE table for the whole card. Every figure, curve, gauge, pin and pill of every page takes the
+// colour of its degree from it (`tempColour`), mixed between the two marks around it; change a colour here and every page follows,
+// in both themes. The frost has its own colours, from 0 °C down, deeper as it gets colder, and a break at the freezing point: a
+// value written "0°" or below is frost, one written "1°" is not (the owner, 2026-12-20: "a very distinct colour code below 0, the
+// freezing point well marked, a gradient to show how cold"). `frost` and `above` are [°C, colour] marks, from the coldest.
+const TEMP_SCALE = {
+  dark: { frost: [[-30, '#FF6FB8'], [-20, '#D86BF2'], [-10, '#A57CFF'], [-5, '#B39BFF'], [0, '#D4C6FF']],
+    above: [[0, '#5CD6FF'], [12, '#7BE495'], [24, '#FFC94A'], [36, '#FF6B4A']] },
+  light: { frost: [[-30, '#B5176F'], [-20, '#9D1AA6'], [-10, '#7024B8'], [-5, '#6232C8'], [0, '#6D4FD1']],
+    above: [[0, '#0A88B8'], [12, '#2E9E55'], [24, '#C77A00'], [36, '#D0391E']] },
+};
+// The grounds the colours are read on: the card (its own, Home Assistant's default, black) and, on each, a day's tile and a
+// night's. Each degree is made to read at 4.5:1 or more on all of them (`readableOn`), once per theme. Not the columns of the
+// clouds style, gold at the top of a sunny one up to 62 %: asking it of the table would wash every colour to a pastel; a figure
+// written on a column is made to read where it is, on its own (`tempOnGlow`).
+const TEMP_GROUNDS = { dark: ['#19232E', '#1c1c1c', '#000000'], light: ['#ffffff', '#fafafa'] };
+const TEMP_FROM = -60, TEMP_TO = 60;
+const tempDegrees = {};
+// The colour of each whole degree from TEMP_FROM to TEMP_TO in a theme, worked out the first time it is asked for.
+function tempTable(theme) {
+  const P = PALETTES[theme], { frost, above } = TEMP_SCALE[theme];
+  // The tiles as they are drawn (`tileBg`): `alpha` writes 0.06 and 0.14 as 15/255 and 36/255.
+  const drawn = (a) => Math.round(a * 255) / 255;
+  const grounds = TEMP_GROUNDS[theme].flatMap((g) => [g, mix(g, P.texte, drawn(0.06)), mix(g, P.lueurNuit, drawn(0.14))]);
+  const at = (marks, d) => {
+    if (d <= marks[0][0]) return marks[0][1];
+    for (let i = 1; i < marks.length; i++) if (d <= marks[i][0]) return mix(marks[i - 1][1], marks[i][1], (d - marks[i - 1][0]) / (marks[i][0] - marks[i - 1][0]));
+    return marks[marks.length - 1][1];
+  };
+  const out = [];
+  for (let d = TEMP_FROM; d <= TEMP_TO; d++) out.push(readableOn(at(d <= 0 ? frost : above, d), grounds));
+  return out;
 }
+// The colour of a temperature, as written with `digits` decimals: a look in the table of its theme, at its degree. Frost is what
+// is written 0 or below: "0.4°" is not frost, it takes the colour of 1 °C; "-0.4°" and "0°" are.
+function tempColour(P, t, digits = 0) {
+  if (!num(t)) return P.t2;
+  const theme = P.texte === PALETTES.light.texte ? 'light' : 'dark', v = digits ? Number(t.toFixed(digits)) : Math.round(t);
+  return (tempDegrees[theme] ||= tempTable(theme))[clamp(v > 0 ? Math.max(1, Math.round(v)) : Math.round(v), TEMP_FROM, TEMP_TO) - TEMP_FROM];
+}
+// A temperature as written, with its degree sign, in its colour.
+const tempSpan = (c, t, digits = 0) => `<span style="color:${tempColour(c.P, t, digits)}">${c.fmt(t, digits)}°</span>`;
+// The freezing point on the curves of temperatures of a strip: a dashed line at 0 °C across it, in the colour of 0 °C, "0°" at its
+// left end, where the curves go through 0 °C (`vals`, their temperatures: one below 0 and one above), not only their scale. It
+// gives way, 2 px each side, to the figures written across it (`holes`, their boxes `figureBox`): in the colour of 0 °C, its dashes
+// went through "-4\u00b0" at 1.6:1 (2026-12-20).
+const crosses0 = (vals) => { const v = vals.filter(num); return v.some((x) => x < 0) && v.some((x) => x > 0); };
+const freezeLine = (P, vals, y, x1, holes = []) => {
+  if (!crosses0(vals)) return '';
+  const col = tempColour(P, 0), gaps = holes.filter((b) => b.y <= y + 1 && y - 1 <= b.y + b.h).map((b) => [b.x - 2, b.x + b.w + 2]).sort((a, b) => a[0] - b[0]);
+  let x = 0, d = '';
+  for (const [a, b] of gaps) { if (a > x) d += `M${r1(x)} ${r1(y)}H${r1(a)}`; x = Math.max(x, b); }
+  if (x < x1) d += `M${r1(x)} ${r1(y)}H${r1(x1)}`;
+  return (gaps.length ? `<path d="${d}" fill="none"` : `<line x1="0" y1="${r1(y)}" x2="${r1(x1)}" y2="${r1(y)}"`) + ` stroke="${col}" stroke-width="1.3" stroke-dasharray="5 4"/>` +
+    `<text x="3" y="${r1(y - 3)}" font-size="10" font-weight="700" fill="${col}">0\u00b0</text>`;
+};
+// The box of a temperature `txt` written `fs` px tall, its middle at `x`, the top of its label at `top` (Roboto: a digit 0.56 of the
+// size, the minus 0.55, the degree 0.38, and 2 px; the line 1.2 of the size).
+const figureBox = (txt, fs, x, top) => {
+  const w = fs * (0.56 * txt.replace(/[^0-9]/g, '').length + (txt.startsWith('-') ? 0.55 : 0) + 0.38) + 2;
+  return { x: x - w / 2, y: top, w, h: fs * 1.2 };
+};
+// The stops of a gradient through the temperatures from `lo` to `hi` (a gauge, a thermometer): one a degree, 48 at most, so the
+// break at 0 °C shows.
+const tempRamp = (P, lo, hi) => {
+  const n = Math.min(48, Math.max(2, Math.ceil(hi - lo)));
+  let s = '';
+  for (let i = 0; i <= n; i++) s += `<stop offset="${r1((i / n) * 100)}%" stop-color="${tempColour(P, lo + ((hi - lo) * i) / n)}"/>`;
+  return s;
+};
 const rainColour = (P, mmh) => (mmh >= 3 ? P.pluieForte : mmh >= 1 ? P.pluie : P.pluieFaible);
 // The rain of the columns of the home page (sketch C of 2026-12-01), in the colours of the radar of the Vigie website: its classes
 // in mm/h, each from its lower bound (`RAIN_LEGEND` of app/collectors/meteofrance_rain_field.py; its last one, 64 mm/h, is in
@@ -783,13 +849,14 @@ const contrast = (a, b) => { const x = luminance(a), y = luminance(b); return (M
 // in the other theme's colours).
 const TONE_GROUNDS = { dark: ['#262f39', '#2f4b43', '#284f4a', '#2a4a3c'], light: ['#f2f4f6', '#c8dcd4', '#f7f7f7', '#c9e3d9'] };
 const tonesKept = new Map();
-// `hex` lightened toward white (on a dark ground) or darkened toward black (on a light one) until it reads at 4.5:1 on each ground.
-function readableOn(hex, grounds) {
-  const key = hex + grounds.join('');
+// `hex` lightened toward white (on a dark ground) or darkened toward black (on a light one) until it reads at `need`:1 (4.5) on
+// each ground.
+function readableOn(hex, grounds, need = 4.5) {
+  const key = hex + grounds.join('') + need;
   if (tonesKept.has(key)) return tonesKept.get(key);
   const to = luminance(grounds[0]) < 0.18 ? '#ffffff' : '#000000';
   let k = 0, out = hex;
-  while (k < 1 && grounds.some((g) => contrast(out, g) < 4.5)) { k = Math.min(1, k + 0.05); out = mix(hex, to, k); }
+  while (k < 1 && grounds.some((g) => contrast(out, g) < need)) { k = Math.min(1, k + 0.05); out = mix(hex, to, k); }
   tonesKept.set(key, out);
   return out;
 }
@@ -1149,7 +1216,7 @@ function moment(c, m, scale = 1) {
   return `<div class="moment">${icon(c.P, m.kind, ic)}` +
     (num(m.temp) ? `<span class="temp" style="font-size:${ts}px;color:${tempColour(c.P, m.temp)}">${c.fmt(m.temp)}°</span>` : '') +
     `<div class="txt">${m.label ? `<span class="l1" style="font-size:${l1}px">${esc(m.label)}</span>` : ''}` +
-    (num(m.feels) ? `<span class="t2" style="font-size:${l2}px">${c.t('feels', { t: c.fmt(m.feels) })}</span>` : '') + wind + `</div></div>`;
+    (num(m.feels) ? `<span class="t2" style="font-size:${l2}px">${c.t('feels', { t: tempSpan(c, m.feels) })}</span>` : '') + wind + `</div></div>`;
 }
 function momentOfPoint(c) {
   const cur = c.point?.current || {};
@@ -1678,11 +1745,42 @@ function seasonBlock(c, items, w) {
 // 2026-11-27): the tint of the sky at the top of the column, fading downwards; grey to gold with the share of sun, navy at night.
 // The share of sun is 1 - the cloud cover of the hours of daylight, else a guess from the weather code.
 const sunOfCode = (code) => (!num(code) ? 0.3 : code === 0 ? 0.9 : code === 1 ? 0.75 : code === 2 ? 0.5 : code === 3 ? 0.12 : code <= 48 ? 0.1 : 0.06);
+// Its paint: a colour and its opacity at the top, at 38 % of the height and at the foot.
+function glowPaint(P, sun, day) {
+  const s = clamp(num(sun) ? sun : 0.3, 0, 1), a = (day ? 0.11 + 0.21 * s : 0.16) * P.lueurA;
+  return { col: day ? mix(P.lueurCouvert, P.lueurSoleil, s) : P.lueurNuit, stops: [[0, Math.min(0.62, a * 2.3)], [38, a * 0.9], [100, 0.03]] };
+}
 function glow(P, sun, day) {
-  const s = clamp(num(sun) ? sun : 0.3, 0, 1);
-  const col = day ? mix(P.lueurCouvert, P.lueurSoleil, s) : P.lueurNuit;
-  const a = (day ? 0.11 + 0.21 * s : 0.16) * P.lueurA;
-  return `linear-gradient(to bottom,${alpha(col, Math.min(0.62, a * 2.3))} 0%,${alpha(col, a * 0.9)} 38%,${alpha(col, 0.03)} 100%)`;
+  const g = glowPaint(P, sun, day);
+  return `linear-gradient(to bottom,${g.stops.map(([o, a]) => `${alpha(g.col, a)} ${o}%`).join(',')})`;
+}
+// The colour of a temperature written on a column of the clouds style (`paint`, its `glowPaint`; a list of them for a figure astride
+// two columns, and it reads on each), the middle of the figure `y` px
+// down the column `h` px tall: its colour (`tempColour`) made to read at 4.5:1 there, on each card of its theme, through the paint
+// of the column at the top and at the foot of its figures (7 px above and below: the paint is stronger at the top; as drawn, its
+// stops at x/255) and the `sets` of layers over it there (each a list of [colour, opacity]: the band of a night, the veil under the
+// curve of the days; two when the figure stands astride the edge of a band, and it reads on both). The table's colours are made for
+// the tiles of the classic style; on the gold top of a sunny column or the deeper blue of a night, some fell under 4.5 (the review
+// of 2026-12-20).
+const glowInks = new Map();
+function tempOnGlow(P, t, paint, y, h, sets = [[]]) {
+  const theme = P.texte === PALETTES.light.texte ? 'light' : 'dark', base = tempColour(P, t), overs = sets.map((s) => s.filter((l) => l && l[1] > 0));
+  const at = (st, yy) => {
+    const f = clamp((yy / h) * 100, 0, 100);
+    for (let i = 1; i < st.length; i++) if (f <= st[i][0]) return st[i - 1][1] + ((st[i][1] - st[i - 1][1]) * (f - st[i - 1][0])) / (st[i][0] - st[i - 1][0]);
+    return st[st.length - 1][1];
+  };
+  // Each paint at the top and at the foot of the figure.
+  const ends = (Array.isArray(paint) ? paint : [paint]).map((pt) => {
+    const st = pt.stops.map(([o, a]) => [o, Math.round(a * 255) / 255]);
+    return [pt.col, at(st, y - 7), at(st, y + 7)];
+  });
+  const key = theme + base + ends.map(([col, a, b]) => col + Math.round(a * 255) + ',' + Math.round(b * 255)).join(';') + overs.map((over) => over.map(([k, o]) => k + Math.round(o * 255)).join('')).join('|');
+  if (!glowInks.has(key)) {
+    const grounds = TEMP_GROUNDS[theme].flatMap((g) => ends.flatMap(([col, ...as]) => overs.flatMap((over) => as.map((a) => [[col, a], ...over].reduce((under, [k, o]) => mix(under, k, o), g)))));
+    glowInks.set(key, readableOn(base, grounds, 4.55)); // 4.55: the grounds here are worked out to the unit of each channel, as the page draws them
+  }
+  return glowInks.get(key);
 }
 // A column of a strip, `gap` px off each of its sides (the strips of the home page: 2, the gaps of Meridien's columns).
 const column = (c, left, width, height, bg, ring, radius, gap = 1) => `<div class="cl" style="left:${r1(left + gap)}px;width:${r1(Math.max(1, width - 2 * gap))}px;height:${height}px;border-radius:${radius}px;background:${bg}${ring ? `;box-shadow:inset 0 0 0 1.5px ${alpha(c.P.accent, 0.75)}` : ''}"></div>`;
@@ -1850,9 +1948,8 @@ function hoursBlock(c, w, cut = 0) {
     list.map((x, i) => column(c, cw * i, cw, H, glow(P, x.sun, x.day), i === 0, 9, 2)).join('') +
     newDay.map((d, i) => (d ? `<div class="ml" style="left:${r1(cw * i - 0.5)}px;height:${H}px"></div>` : '')).join('');
   s += cells(n, 2, list.map((x) => icon(P, x.kind, 28)));
-  const storms = stormHours(c);
   list.forEach((x, i) => {
-    const r = storms.length ? stormRankIn(storms, x.ts, x.ts + L) : 0;
+    const r = stormLevel(c, x.ts, x.ts + L);
     if (r) s += `<div class="bo" style="left:${r1(cw * (i + 1) - 15)}px;top:3px">${bolt(13, stormColour(P, r))}</div>`;
   });
   // The clouds: an hour at its place in its slot, 4 px off the sides of the column, as the rain.
@@ -1864,9 +1961,9 @@ function hoursBlock(c, w, cut = 0) {
     });
     s += `${cl}</svg>`;
   }
-  s += `<svg class="ov" style="top:${30 + dC}px" width="${r1(wa)}" height="${74 - cut}" viewBox="0 0 ${r1(wa)} ${74 - cut}" aria-hidden="true"><defs>${tempStops(P, id, temps, wa)}</defs>` +
+  s += `<svg class="ov" style="top:${30 + dC}px" width="${r1(wa)}" height="${74 - cut}" viewBox="0 0 ${r1(wa)} ${74 - cut}" aria-hidden="true"><defs>${tempStops(P, id, temps, wa)}</defs>${freezeLine(P, temps, 66 - cut + (low / amp) * (44 - cut), wa, list.map((x, i) => figureBox(`${c.fmt(x.t)}\u00b0`, 15, pts[i].x, pts[i].y - 21)))}` +
     `<path d="${smooth(pts)}" fill="none" stroke="url(#${id})" stroke-width="4" stroke-linecap="round"/></svg>`;
-  s += list.map((x, i) => `<span class="lb" style="left:${r1(pts[i].x - 22)}px;top:${r1(pts[i].y + 9 + dC)}px;width:44px;font-size:15px;color:${tempColour(P, x.t)}">${c.fmt(x.t)}°</span>`).join('');
+  s += list.map((x, i) => `<span class="lb" style="left:${r1(pts[i].x - 22)}px;top:${r1(pts[i].y + 9 + dC)}px;width:44px;font-size:15px;color:${tempOnGlow(P, x.t, glowPaint(P, x.sun, x.day), pts[i].y + 18 + dC, H)}">${c.fmt(x.t)}°</span>`).join('');
   // The light: its band reaches 4 px into the top of the zone of the rain (a column of rain that high is a dark sky anyway).
   if (dL) {
     const yL = 98 - cut + dC, hb = dL + 6, top = Math.max(60, ...lit.map((p) => clearSky(c, p.t, p.t + 3600)));
@@ -2025,14 +2122,31 @@ function nightsOf(lat, lon, a, b) {
 // `daily`, for the sky style too: the high and the low of each day at their hour, in its column, rather than the peaks and dips \u2014
 // the owner, 2026-12-13: "three temperatures one day, none the next: harmonise").
 function oneCurve(c, C, list, g) {
-  const P = c.P, { cw, wa, cut, dC, yOf, mx, mn, id, dot, on } = g, H = 176 - cut + dC;
+  const P = c.P, { cw, wa, cut, dC, yOf, mx, mn, id, dot, on, lo, hi } = g, H = 176 - cut + dC;
   const xOf = (t) => (cw * (t - C.start)) / 86400, xy = C.pts.map((p) => ({ x: xOf(p.t), y: yOf(p.v) }));
   const meanT = sum(C.pts.map((p) => p.v)) / C.pts.length, base = yOf(Math.min(...C.pts.map((p) => p.v))) + 26, top = Math.min(...xy.map((p) => p.y));
+  // The colour of a figure, the middle of it at (x, y): `g.ink` with what is drawn under it there (the band of a night; the veil
+  // under the curve, for a figure under it), else its colour in the table. The band is read over the whole figure, 13 px each side
+  // ("-18\u00b0") and 7 px up and down (two nights meet at midnight: they cover it together); a figure astride its edge reads on both
+  // grounds, with and without it (the review of 2026-12-20: "-18\u00b0" read at 3.6:1 on the night half of it).
+  const nightsAt = (x, y) => {
+    const hit = y + 7 < 56 + dC ? [] : C.nights.map(([a, b]) => [xOf(a), xOf(b)]).filter(([a, b]) => a <= x + 13 && x - 13 <= b).sort((p, q) => p[0] - q[0]);
+    if (!hit.length) return [null];
+    let reach = x - 13;
+    for (const [a, b] of hit) if (a <= reach) reach = Math.max(reach, b);
+    const band = [P.nuitJours, P.nuitJoursA];
+    return reach >= x + 13 && y - 7 >= 56 + dC ? [band] : [band, null];
+  };
+  const veilAt = (y) => (g.veil === false ? null : [tempColour(P, meanT), 0.26 * (1 - clamp((y - top) / (base - top), 0, 1))]);
+  // The veil is read at the top and at the foot of the figure, as the paint of the column.
+  const ink = (v, x, y, under) => (g.ink ? g.ink(v, x, y, nightsAt(x, y).flatMap((night) => (under ? [veilAt(y - 7), veilAt(y + 7)] : [null]).map((veil) => [night, veil]))) : tempColour(P, v));
   const every = Math.ceil(C.pts.length / 112);
   let defs = `<linearGradient id="${id}v" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${r1(top)}" y2="${r1(base)}"><stop offset="0" stop-color="${tempColour(P, meanT)}" stop-opacity=".26"/><stop offset="1" stop-color="${tempColour(P, meanT)}" stop-opacity="0"/></linearGradient>` +
     `<linearGradient id="${id}c" gradientUnits="userSpaceOnUse" x1="0" x2="${r1(wa)}" y1="0" y2="0">` +
     C.pts.filter((p, i) => i % every === 0 || i === C.pts.length - 1).map((p) => `<stop offset="${r1(clamp(xOf(p.t) / wa, 0, 1) * 100)}%" stop-color="${tempColour(P, p.v)}"/>`).join('') + '</linearGradient>';
-  let s = C.nights.map(([a, b]) => `<rect x="${r1(xOf(a))}" y="${56 + dC}" width="${r1(xOf(b) - xOf(a))}" height="${H - 56 - dC}" fill="${P.nuitJours}" fill-opacity="${P.nuitJoursA}"/>`).join('');
+  const nights = C.nights.map(([a, b]) => `<rect x="${r1(xOf(a))}" y="${56 + dC}" width="${r1(xOf(b) - xOf(a))}" height="${H - 56 - dC}" fill="${P.nuitJours}" fill-opacity="${P.nuitJoursA}"/>`).join('');
+  const holes = []; // the boxes of the figures, for the line of 0 to give way to them
+  let s = '';
   const line = smooth(xy);
   g.clear?.lines.push(line);
   s += (g.veil === false ? '' : `<path d="${line} L${r1(xy[xy.length - 1].x)} ${r1(base)} L${r1(xy[0].x)} ${r1(base)} Z" fill="url(#${id}v)"/>`) +
@@ -2064,17 +2178,20 @@ function oneCurve(c, C, list, g) {
     const box = { x: g.daily ? clamp(p.x - w / 2, cw * tp.day + 2, cw * (tp.day + 1) - 2 - w) : clamp(p.x - w / 2, 0, wa - w), y: tp.top ? p.y - 27 : p.y + 7, w, h };
     if (laid.some((q) => box.x < q.x + q.w && q.x < box.x + box.w && box.y < q.y + q.h && q.y < box.y + box.h)) continue;
     laid.push(box);
+    holes.push(box);
     g.clear?.boxes.push(box);
     s += dot(p, tempColour(P, v));
-    labels += `<span class="lb" style="left:${r1(box.x + w / 2 - 22)}px;top:${r1(box.y)}px;width:44px;font-size:${fs}px;${tp.top ? '' : 'font-weight:500;'}color:${tempColour(P, v)}">${txt}</span>`;
+    labels += `<span class="lb" style="left:${r1(box.x + w / 2 - 22)}px;top:${r1(box.y)}px;width:44px;font-size:${fs}px;${tp.top ? '' : 'font-weight:500;'}color:${ink(v, box.x + w / 2, box.y + fs * 0.6, !tp.top)}">${txt}</span>`;
   }
   for (const r of runs) for (const i of r) {
     const d = list[i];
     g.clear?.boxes.push({ x: mx[i].x - 16, y: mx[i].y - 26, w: 32, h: 19 }, { x: mn[i].x - 16, y: mn[i].y + 8, w: 32, h: 17 });
-    labels += `<span class="lb" style="left:${r1(mx[i].x - 22)}px;top:${r1(mx[i].y - 27)}px;width:44px;font-size:16px;color:${tempColour(P, d.tmax)}">${c.fmt(d.tmax)}°</span>` +
-      `<span class="lb" style="left:${r1(mn[i].x - 22)}px;top:${r1(mn[i].y + 7)}px;width:44px;font-size:14px;font-weight:500;color:${tempColour(P, d.tmin)}">${c.fmt(d.tmin)}°</span>`;
+    holes.push(figureBox(`${c.fmt(d.tmax)}\u00b0`, 16, mx[i].x, mx[i].y - 27), figureBox(`${c.fmt(d.tmin)}\u00b0`, 14, mn[i].x, mn[i].y + 7));
+    labels += `<span class="lb" style="left:${r1(mx[i].x - 22)}px;top:${r1(mx[i].y - 27)}px;width:44px;font-size:16px;color:${ink(d.tmax, mx[i].x, mx[i].y - 17.4, false)}">${c.fmt(d.tmax)}°</span>` +
+      `<span class="lb" style="left:${r1(mn[i].x - 22)}px;top:${r1(mn[i].y + 7)}px;width:44px;font-size:14px;font-weight:500;color:${ink(d.tmin, mn[i].x, mn[i].y + 15.4, false)}">${c.fmt(d.tmin)}°</span>`;
   }
-  return `<svg class="ov" style="top:0" width="${r1(wa)}" height="${H}" viewBox="0 0 ${r1(wa)} ${H}" aria-hidden="true"><defs>${defs}</defs>${s}</svg>${labels}`;
+  const zero = freezeLine(P, [...C.pts.map((p) => p.v), ...list.flatMap((d, i) => (on(i) ? [] : [d.tmax, d.tmin]))], yOf(0), wa, holes);
+  return `<svg class="ov" style="top:0" width="${r1(wa)}" height="${H}" viewBox="0 0 ${r1(wa)} ${H}" aria-hidden="true"><defs>${defs}</defs>${nights}${zero}${s}</svg>${labels}`;
 }
 
 // The days, as far as the answer gives them (14 days), 7 in view (10 on a wide card) and the others scrolled to: a column per
@@ -2165,20 +2282,23 @@ function daysBlock(c, w, nMax, cut = 0, rest = 0) {
     const col = sunTint(c, d);
     return `<span class="ds" style="color:${col}"><i style="background:${col}"></i>${sunHoursText(c, d.sunshine_h, tight)}</span>`;
   };
-  s += cells(n, 3, list.map((d, i) => `<div class="dh"><b style="color:${i === 0 ? P.accent : P.texte}">${i === 0 ? c.t('today_short') : tight ? c.dayName(d.date) : `${c.dayName(d.date)} ${Number(d.date.slice(8))}`}</b>${icon(P, wmoKind(d.code), 34 - k)}${sh ? sunLine(d) : ''}</div>`));
+  s += cells(n, 3, list.map((d, i) => `<div class="dh"><b style="color:${i === 0 ? P.accent : P.texte}">${i === 0 ? c.t('today_short') : tight ? c.dayName(d.date) : `${c.dayName(d.date)} ${Number(d.date.slice(8))}`}${stormOfDay(c, d.date) ? boltInline(13, stormColour(P, stormOfDay(c, d.date))) : ''}</b>${icon(P, wmoKind(d.code), 34 - k)}${sh ? sunLine(d) : ''}</div>`));
   // The clouds: a bin of 3 hours at its place in the day, 6 px off the sides of the column, as the rain.
   if (dC) s += `<svg class="ov nuages" style="top:${56 + sh - k}px" width="${r1(wa)}" height="${dC}" viewBox="0 0 ${r1(wa)} ${dC}" aria-hidden="true">${bins.map((B) => B.map((b) => cloudStrokes(P, b.x, (cw - 12) / 8, b)).join('')).join('')}</svg>`;
   const dot = (p, col) => `<circle cx="${r1(p.x)}" cy="${r1(p.y)}" r="3.75" fill="var(--vc-carte)" stroke="${col}" stroke-width="2.5"/>`;
   // The curve's nights start under the clouds, under the line of sunshine: for it, that line is a part of the clouds' height.
-  if (C) s += oneCurve(c, C, list, { cw, wa, n, cut, dC: dC + sh - k, yOf, mx, mn, id, dot, on });
+  // A figure written across the edge of a day (the curve goes on from one day to the next) reads on the columns of both.
+  const dayInk = (v, x, y, sets) => tempOnGlow(P, v, [...new Set([x - 13, x + 13].map((e) => clamp(Math.floor(e / cw), 0, n - 1)))].map((i) => glowPaint(P, info[i].sun, true)), y, H, sets);
+  if (C) s += oneCurve(c, C, list, { cw, wa, n, cut, dC: dC + sh - k, yOf, mx, mn, id, dot, on, lo, hi, ink: dayInk });
   else s += `<svg class="ov" style="top:0" width="${r1(wa)}" height="${176 - cut + dC + sh - k}" viewBox="0 0 ${r1(wa)} ${176 - cut + dC + sh - k}" aria-hidden="true"><defs>` +
     `<linearGradient id="${id}b" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${tempColour(P, mean('tmax'))}" stop-opacity=".2"/><stop offset="1" stop-color="${tempColour(P, mean('tmin'))}" stop-opacity=".16"/></linearGradient>` +
     tempStops(P, `${id}x`, list.map((d) => d.tmax), wa) + tempStops(P, `${id}n`, list.map((d) => d.tmin), wa) + '</defs>' +
+    freezeLine(P, list.flatMap((d) => [d.tmax, d.tmin]), yOf(0), wa, list.flatMap((d, i) => [figureBox(`${c.fmt(d.tmax)}\u00b0`, 16, mx[i].x, mx[i].y - 27), figureBox(`${c.fmt(d.tmin)}\u00b0`, 14, mn[i].x, mn[i].y + 7)])) +
     `<path d="${band}" fill="url(#${id}b)"/><path d="${maxD}" fill="none" stroke="url(#${id}x)" stroke-width="4" stroke-linecap="round"/>` +
     `<path d="${minD}" fill="none" stroke="url(#${id}n)" stroke-width="3" stroke-linecap="round"/>` +
     list.map((d, i) => dot(mx[i], tempColour(P, d.tmax)) + dot(mn[i], tempColour(P, d.tmin))).join('') + '</svg>';
-  if (!C) s += list.map((d, i) => `<span class="lb" style="left:${r1(mx[i].x - 22)}px;top:${r1(mx[i].y - 27)}px;width:44px;font-size:16px;color:${tempColour(P, d.tmax)}">${c.fmt(d.tmax)}°</span>` +
-    `<span class="lb" style="left:${r1(mn[i].x - 22)}px;top:${r1(mn[i].y + 7)}px;width:44px;font-size:14px;font-weight:500;color:${tempColour(P, d.tmin)}">${c.fmt(d.tmin)}°</span>`).join('');
+  if (!C) s += list.map((d, i) => `<span class="lb" style="left:${r1(mx[i].x - 22)}px;top:${r1(mx[i].y - 27)}px;width:44px;font-size:16px;color:${dayInk(d.tmax, mx[i].x, mx[i].y - 17.4)}">${c.fmt(d.tmax)}°</span>` +
+    `<span class="lb" style="left:${r1(mn[i].x - 22)}px;top:${r1(mn[i].y + 7)}px;width:44px;font-size:14px;font-weight:500;color:${dayInk(d.tmin, mn[i].x, mn[i].y + 15.4)}">${c.fmt(d.tmin)}°</span>`).join('');
   // The light: its band reaches 2 px into the top of the zone of the rain.
   if (dL) {
     const yL = 179 - cut + dC + sh - k, hb = dL - 1, top = Math.max(60, ...lit.map((p) => clearSky(c, p.a, p.a + 10800)));
@@ -2232,13 +2352,13 @@ function hoursClassic(c, w, cut = 0) {
   const P = c.P, list = S.slots, n = list.length, cw = w / S.shown, wa = cw * n, L = S.step * 3600;
   const hasG = cut <= 14 && list.some((x) => num(x.gust) && x.gust >= 40);
   const H = Math.max(hasG ? 128 : 114, (hasG ? 152 : 138) - cut);
-  const newDay = list.map((x, i) => i > 0 && c.dayKey(x.ts) !== c.dayKey(list[i - 1].ts)), storms = stormHours(c);
+  const newDay = list.map((x, i) => i > 0 && c.dayKey(x.ts) !== c.dayKey(list[i - 1].ts));
   let s = section(c.t('hours_each', { n: 1, h: n * S.step }), `<span class="klg">${drop(10, P.pluieFaible)}mm · km/h</span>`) +
     `<div class="defil" data-defil="h"><div class="cols" style="width:${r1(wa)}px;height:${H}px">` +
     list.map((x, i) => column(c, cw * i, cw, H, tileBg(P, x.day), i === 0, 10, 2)).join('') +
     newDay.map((d, i) => (d ? `<div class="ml" style="left:${r1(cw * i - 0.5)}px;height:${H}px"></div>` : '')).join('');
   list.forEach((x, i) => {
-    const r = storms.length ? stormRankIn(storms, x.ts, x.ts + L) : 0;
+    const r = stormLevel(c, x.ts, x.ts + L);
     if (r) s += `<div class="bo" style="left:${r1(cw * (i + 1) - 17)}px;top:24px">${bolt(12, stormColour(P, r))}</div>`;
   });
   s += `<div class="gr kl" style="top:0;height:${H}px;grid-template-columns:repeat(${n},minmax(0,1fr))">` + list.map((x, i) => {
@@ -2271,7 +2391,8 @@ function daysClassic(c, w, nMax, cut = 0, rest = 0) {
   let s = section(c.t(w < 352 ? 'days_title_short' : 'days_title', { n })) + `<div class="defil" data-defil="d"><div class="cols" style="width:${r1(wa)}px;height:${H}px">` +
     list.map((d, i) => column(c, cw * i, cw, H, tileBg(P, true), i === 0, 12, 2)).join('');
   s += `<div class="gr kl" style="top:0;height:${H}px;grid-template-columns:repeat(${n},minmax(0,1fr))">` + list.map((d, i) => {
-    const name = i === 0 ? `<b class="kd" style="color:${P.accent}">${c.t('today_short')}</b>` : `<b class="kd">${c.dayName(d.date)} ${Number(d.date.slice(8))}</b>`;
+    const lv = stormOfDay(c, d.date), zap = lv ? boltInline(13, stormColour(P, lv)) : '';
+    const name = i === 0 ? `<b class="kd" style="color:${P.accent}">${c.t('today_short')}${zap}</b>` : `<b class="kd">${c.dayName(d.date)} ${Number(d.date.slice(8))}${zap}</b>`;
     const temps = `<span class="kx"><b style="color:${tempColour(P, d.tmax)}">${c.fmt(d.tmax)}°</b><span style="color:${tempColour(P, d.tmin)}">${c.fmt(d.tmin)}°</span></span>`;
     const bar = hasBar ? `<i class="kb" style="background:${alpha(P.texte, 0.12)}"><i style="left:${r1(((d.tmin - lo) / span) * 100)}%;width:${r1(Math.max(4, ((d.tmax - d.tmin) / span) * 100))}%;` +
       `background:linear-gradient(to right,${tempColour(P, d.tmin)},${tempColour(P, d.tmax)})"></i></i>` : '';
@@ -2540,12 +2661,18 @@ function fallMask(id, wa, H, lines, boxes) {
     lines.map(lane).join('') + boxes.map(box).join('') + '</mask></defs>';
 }
 const BOLT_X = [15, -40, -4, -20, 42, 6, 26], BOLT_Y = [-80, 10, 10, 80, -14, -14, -80];
-const boltAt = (x, y, k) => `<polygon points="${BOLT_X.map((v, i) => `${r1(x + (v / 10) * k)},${r1(y + (BOLT_Y[i] / 10) * k)}`).join(' ')}" fill="${SKY.bolt}" stroke="${mix(SKY.bolt, '#000000', 0.6)}" stroke-width="1" stroke-linejoin="round"/>`;
+const boltAt = (x, y, k, col = SKY.bolt) => `<polygon points="${BOLT_X.map((v, i) => `${r1(x + (v / 10) * k)},${r1(y + (BOLT_Y[i] / 10) * k)}`).join(' ')}" fill="${col}" stroke="${mix(col, '#000000', 0.6)}" stroke-width="1" stroke-linejoin="round"/>`;
 // The signs of a run of hours with the same sign in a zone (x, y, w, h); fog as a veil and dashes on the horizon (`fy`, `fh`);
 // the rain and the drizzle in drops of their level (`skyDrops`); the bolt of a storm in the clouds, around `cy` (the owner,
 // 2026-12-13: "the lightning in the clouds"), else in the zone. `motion` (`sky_animation`): the bolt lights its cloud now and
 // then, and the drops fall to the ground, into `falls` ({ s, gy }: the drops, the ground; drawn under the arcs, see `skyPaint`'s
 // `fall`) rather than here.
+// The flash of a bolt (`sky_animation`): a soft glow of the cloud around it, now and then.
+function boltFlash(x, y, seed) {
+  const gid = uid();
+  return `<defs><radialGradient id="${gid}"><stop offset="0" stop-color="#FFF3B0"/><stop offset=".45" stop-color="#FFF3B0" stop-opacity=".55"/><stop offset="1" stop-color="#FFF3B0" stop-opacity="0"/></radialGradient></defs>` +
+    `<circle cx="${r1(x)}" cy="${r1(y)}" r="20" fill="url(#${gid})" opacity="0" style="animation:vcflash 10s ease-out ${r1(-(seed % 11) * 0.9)}s infinite"/>`;
+}
 function signsIn(s, x, y, w, h, u, seed, fy, fh, motion = false, falls = null, cy = null) {
   let out = '';
   if (s.fog) {
@@ -2563,12 +2690,8 @@ function signsIn(s, x, y, w, h, u, seed, fy, fh, motion = false, falls = null, c
     for (const q of signSeeds(s.p === 'mix' ? 'snow' : s.p, s.n, w, h, u, seed)) out += signSymbol(shape(q.r), x + q.x, y + q.y, u);
   }
   const by = cy ?? y + h / 2;
-  if (s.bolt && motion) {
-    const gid = uid();  // the flash: a soft glow of the cloud around the bolt
-    out += `<defs><radialGradient id="${gid}"><stop offset="0" stop-color="#FFF3B0"/><stop offset=".45" stop-color="#FFF3B0" stop-opacity=".55"/><stop offset="1" stop-color="#FFF3B0" stop-opacity="0"/></radialGradient></defs>` +
-      `<circle cx="${r1(x + w / 2)}" cy="${r1(by)}" r="20" fill="url(#${gid})" opacity="0" style="animation:vcflash 10s ease-out ${r1(-(seed % 11) * 0.9)}s infinite"/>`;
-  }
-  if (s.bolt) out += boltAt(x + w / 2, by, cy === null ? Math.min(u * 1.15, h / 18) : u);
+  if (s.bolt && motion) out += boltFlash(x + w / 2, by, seed);
+  if (s.bolt) out += boltAt(x + w / 2, by, (cy === null ? Math.min(u * 1.15, h / 18) : u) * SKY_BOLT_K, skyBoltColour(s.lv));
   return out;
 }
 
@@ -2949,7 +3072,7 @@ function hoursSky(c, w, cut = 0, give = 0) {
   const codes = hourCodes(c), falls = [{ s: '', gy: base }, { s: '', gy: base }], amounts = [], bar = [];
   let signs = '';
   list.forEach((x, i) => {
-    const k = codes.get(x.ts), sg = k ? signOf(k.code, k.mm) : null, seed = (x.ts / 3600) >>> 0, X = i ? xR : x1, t2 = x.ts + 3600;
+    const k = codes.get(x.ts), sg = skyStorm(c, k ? signOf(k.code, k.mm) : null, x.ts, x.ts + 3600), seed = (x.ts / 3600) >>> 0, X = i ? xR : x1, t2 = x.ts + 3600;
     const lo = left(i) + 4, hi = left(i) + width(i) - 4;
     const at = (sign, x0, w, n = 0) => signsIn(sign, x0, hh + g.signs[0], w, g.signs[1] - g.signs[0], g.u, seed + n, base - 13, 16, c.skyMotion, falls[i ? 1 : 0], hh + (g.centre[1] + g.centre[2]) / 2 + 1);
     const mine = all.filter((q) => q.to > x.ts && q.from < t2);
@@ -2988,8 +3111,9 @@ function hoursSky(c, w, cut = 0, give = 0) {
     `<g clip-path="url(#${id}ak)">${rainRibbon(slots, x1, base + 6, 7)}</g><g clip-path="url(#${id}bk)">${rainRibbon(steps, xR, base + 6, 7)}</g>`;
   // The headers, coloured by the sunshine of their hour.
   svg += list.map((x, i) => `<rect x="${r1(left(i) + 2)}" y="0" width="${r1(width(i) - 4)}" height="${hh - 3}" rx="7" fill="${headGlass(hourSun(M, x.ts))}"/>`).join('');
-  // Under the cloud: the sign of each hour, in its case.
+  // Under the cloud: the sign of each hour, in its case; the bolt of Classique at the top right of a stormy hour.
   svg += signs;
+  list.forEach((x, i) => { const r = stormLevel(c, x.ts, x.ts + 3600); if (r) svg += `<g transform="translate(${r1(left(i) + width(i) - 19)},${hh + 3}) scale(${r1(14 / 24)})"><path d="M13 2 L4 14 H11 L10 22 L20 9 H13 Z" fill="${stormColour(I, r)}" stroke="#000" stroke-opacity=".45" stroke-width="1.5"/></g>`; });
   // The sunrise and the sunset: a point on the line of the sun at the start and the end of the arc, without their time (the owner,
   // 2026-12-13: "do not write the times of the sun and the moon, it will look less crowded"; the moon's arc says its rise and set).
   // `clear`: where the falling drops give way (`fallMask`), each figure written on the sky.
@@ -3010,9 +3134,10 @@ function hoursSky(c, w, cut = 0, give = 0) {
   const mn = Math.min(...temps), mx = Math.max(...temps), amp = Math.max(4, mx - mn), low = (mn + mx) / 2 - amp / 2;
   const pts = temps.map((t, i) => ({ x: mid(i), y: yT + hT - ((t - low) / amp) * hT }));
   const grad = `<linearGradient id="${id}t" gradientUnits="userSpaceOnUse" x1="0" x2="${r1(wa)}" y1="0" y2="0">${temps.map((t, i) => `<stop offset="${r1((pts[i].x / wa) * 100)}%" stop-color="${tempColour(I, t)}"/>`).join('')}</linearGradient>`;
-  svg += `<defs>${grad}</defs><path d="${smooth(pts)}" fill="none" stroke="${SKY.halo}" stroke-opacity=".55" stroke-width="7" stroke-linecap="round"/>` +
+  const figs = temps.map((t, i) => figureBox(`${c.fmt(t, i ? 0 : 1)}\u00b0`, i ? 15 : 18, pts[i].x, pts[i].y - (i ? 21 : 24)));
+  svg += `<defs>${grad}</defs>${freezeLine(I, temps, yT + hT + (low / amp) * hT, wa, figs)}<path d="${smooth(pts)}" fill="none" stroke="${SKY.halo}" stroke-opacity=".55" stroke-width="7" stroke-linecap="round"/>` +
     `<path d="${smooth(pts)}" fill="none" stroke="url(#${id}t)" stroke-width="3.2" stroke-linecap="round"/>`;
-  labels += temps.map((t, i) => `<span class="lb" style="left:${r1(pts[i].x - 30)}px;top:${r1(pts[i].y - (i ? 21 : 24))}px;width:60px;font-size:${i ? 15 : 18}px;color:${tempColour(I, t)}">${c.fmt(t, i ? 0 : 1)}°</span>`).join('');
+  labels += temps.map((t, i) => `<span class="lb" style="left:${r1(pts[i].x - 30)}px;top:${r1(pts[i].y - (i ? 21 : 24))}px;width:60px;font-size:${i ? 15 : 18}px;color:${tempColour(I, t, i ? 0 : 1)}">${c.fmt(t, i ? 0 : 1)}°</span>`).join('');
   pts.forEach((p, i) => clear.push({ x: p.x - (i ? 16 : 26), y: p.y - (i ? 19 : 22), w: i ? 32 : 52, h: i ? 18 : 22 }));
   // The first case: the light of the hour and its rain at the foot of its sky (the cover of each layer is no longer written beside
   // its cloud, the owner on 2026-12-13: "I do not understand the M 100 %, the B 100 %"; the cloud itself says it).
@@ -3079,11 +3204,17 @@ function daysSky(c, w, nMax, cut = 0, rest = 0) {
     let run = null;
     const flush = (end) => { if (run && (run.s.p || run.s.fog || run.s.bolt)) signs += signsIn(run.s, xOf(run.t) + 0.5, sy0, xOf(end) - xOf(run.t) - 1, sy1 - sy0, g.u, (run.t / 3600) >>> 0, yh - 16, 16, c.skyMotion, falls, hh + (g.centre[1] + g.centre[2]) / 2 + 1); run = null; };
     for (let t = a - (a % 3600); t < b; t += 3600) {
-      const k = codes.get(t), sg = k ? signOf(k.code, k.mm) : { p: '', n: 0, fog: 0, bolt: false };
+      const k = codes.get(t), sg = k ? { ...signOf(k.code, k.mm), bolt: false } : { p: '', n: 0, fog: 0, bolt: false };
       if (run && sameSign(run.s, sg)) continue;
       flush(t); run = { t: Math.max(t, a), s: sg };
     }
     flush(b);
+    const pk = stormPeakIn(c, a, b);
+    if (pk) {
+      const bx = clamp(xOf(pk.t), xOf(a) + 9, xOf(b) - 9), by = hh + (g.centre[1] + g.centre[2]) / 2 + 1;
+      if (c.skyMotion) signs += boltFlash(bx, by, (pk.t / 3600) >>> 0);
+      signs += boltAt(bx, by, g.u * SKY_BOLT_K, skyBoltColour(pk.lv));
+    }
   });
   let svg = skyPaint(c, M, { id, t0: start, pps, wa, top: hh, hs, g, clip, rain: steps, sun: { base, h: band, refs: true }, bottom: H, under: skyRainUnder(c, c.skyRain === 'columns' ? byThree(shown, start) : shown, xOf, base, band - 6, `${id}u`, 2), fall: falls.s ? `<g mask="url(#${id}fm)">${falls.s}</g>` : '' });
   if (rib) svg += list.map((d, i) => `<rect x="${r1(cw * i + 2)}" y="${r1(base + 6)}" width="${r1(cw - 4)}" height="7" fill="#1B2537"/>`).join('') + `<g clip-path="url(#${id}k)">${rainRibbon(shown, xOf, base + 6, 7)}</g>`;
@@ -3101,8 +3232,8 @@ function daysSky(c, w, nMax, cut = 0, rest = 0) {
   const dot = (p, col) => `<circle cx="${r1(p.x)}" cy="${r1(p.y)}" r="3.5" fill="${SKY.halo}" stroke="${col}" stroke-width="2.3"/>`;
   let curve = '';
   const clear = { lines: [], boxes: [] }; // where the falling drops give way (`fallMask`): the curves, their figures
-  if (C) curve = oneCurve(cI, { ...C, nights: [] }, list, { cw, wa, n, cut: 0, dC: H - 176, yOf, mx, mn: mnp, id: `${id}x`, dot, on, veil: false, halo: SKY.halo, clear, daily: true });
-  else curve = `<svg class="ov" style="top:0" width="${r1(wa)}" height="${H}" viewBox="0 0 ${r1(wa)} ${H}" aria-hidden="true"><defs>${tempStops(I, `${id}a`, list.map((d) => d.tmax), wa)}${tempStops(I, `${id}b`, list.map((d) => d.tmin), wa)}</defs>` +
+  if (C) curve = oneCurve(cI, { ...C, nights: [] }, list, { cw, wa, n, cut: 0, dC: H - 176, yOf, mx, mn: mnp, id: `${id}x`, dot, on, lo, hi, veil: false, halo: SKY.halo, clear, daily: true });
+  else curve = `<svg class="ov" style="top:0" width="${r1(wa)}" height="${H}" viewBox="0 0 ${r1(wa)} ${H}" aria-hidden="true"><defs>${tempStops(I, `${id}a`, list.map((d) => d.tmax), wa)}${tempStops(I, `${id}b`, list.map((d) => d.tmin), wa)}</defs>${freezeLine(I, list.flatMap((d) => [d.tmax, d.tmin]), yOf(0), wa, list.flatMap((d, i) => [figureBox(`${c.fmt(d.tmax)}\u00b0`, 15, mx[i].x, mx[i].y - 23), figureBox(`${c.fmt(d.tmin)}\u00b0`, 13, mnp[i].x, mnp[i].y + 6)]))}` +
     `<path d="${smooth(mx)}" fill="none" stroke="url(#${id}a)" stroke-width="3.5" stroke-linecap="round"/><path d="${smooth(mnp)}" fill="none" stroke="url(#${id}b)" stroke-width="3" stroke-linecap="round"/>` +
     list.map((d, i) => dot(mx[i], tempColour(I, d.tmax)) + dot(mnp[i], tempColour(I, d.tmin))).join('') + '</svg>' +
     list.map((d, i) => `<span class="lb" style="left:${r1(mx[i].x - 22)}px;top:${r1(mx[i].y - 23)}px;width:44px;font-size:15px;color:${tempColour(I, d.tmax)}">${c.fmt(d.tmax)}°</span>` +
@@ -3112,7 +3243,7 @@ function daysSky(c, w, nMax, cut = 0, rest = 0) {
     list.forEach((d, i) => clear.boxes.push({ x: mx[i].x - 15, y: mx[i].y - 21, w: 30, h: 18 }, { x: mnp[i].x - 15, y: mnp[i].y + 8, w: 30, h: 16 }));
   }
   if (falls.s) svg += fallMask(`${id}fm`, wa, H, clear.lines, clear.boxes);
-  const head = list.map((d) => `<div class="dh"><b style="color:${SKY.text}">${tight ? c.dayName(d.date) : `${c.dayName(d.date)} ${Number(d.date.slice(8))}`}</b></div>`);
+  const head = list.map((d) => `<div class="dh"><b style="color:${SKY.text}">${tight ? c.dayName(d.date) : `${c.dayName(d.date)} ${Number(d.date.slice(8))}`}${stormOfDay(c, d.date) ? boltInline(13, stormColour(I, stormOfDay(c, d.date))) : ''}</b></div>`);
   let s = section(c.t(w < 352 || C ? 'days_title_short' : 'days_title', { n }), rainScale(c, (c.daysTitle || 0) >= 2, SKY_RAIN)) +
     `<div class="defil" data-defil="d"><div class="cols sk-i" style="width:${r1(wa)}px;height:${H}px${darkVars}">` +
     `<svg class="ov" style="top:0" width="${r1(wa)}" height="${H}" viewBox="0 0 ${r1(wa)} ${H}" aria-hidden="true">${svg}</svg>${curve}`;
@@ -3357,7 +3488,7 @@ function gauges(c, row, width = 0) {
 function homeNow(c, w, withGauges = true) {
   const P = c.P, m = momentOfPoint(c), less = c.nowLess || 0;
   c.nowLevel = less; // what the card measures after drawing starts from (_render)
-  const words = (k) => `${m.label ? `<b class="wx" style="font-size:${Math.round(15 * Math.min(k, 1.1))}px">${esc(m.label)}</b>` : ''}${num(m.feels) ? `<span>${c.t('feels', { t: c.fmt(m.feels) })}</span>` : ''}`;
+  const words = (k) => `${m.label ? `<b class="wx" style="font-size:${Math.round(15 * Math.min(k, 1.1))}px">${esc(m.label)}</b>` : ''}${num(m.feels) ? `<span>${c.t('feels', { t: tempSpan(c, m.feels) })}</span>` : ''}`;
   const temp = (fs) => (num(m.temp) ? `<span class="temp" style="font-size:${fs}px;color:${tempColour(P, m.temp)}">${c.fmt(m.temp)}°</span>` : '');
   if (withGauges && !less && !c.wide && w < 448) {
     const tiny = w < 308, col = tiny ? 90 : clamp(Math.round(w * 0.32), 100, 128); // under 340 px, all a little smaller
@@ -3512,6 +3643,57 @@ const stormRank = (h) => STORM_RANK[h.level] || 0;
 const stormRankIn = (list, from, to) => list.reduce((r, h) => (h.to_utc > from && h.to_utc - 3600 < to ? Math.max(r, stormRank(h)) : r), 0);
 const stormColour = (P, rank) => (rank >= 3 ? P.orange : rank === 2 ? P.jaune : alpha(P.jaune, 0.45));
 const bolt = (s, col) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" style="display:block;flex:none" aria-hidden="true"><path d="M13 2 L4 14 H11 L10 22 L20 9 H13 Z" fill="${col}"/></svg>`;
+// The storm, one rule for the three styles, their hours and their days (the owner, 2026-12-20: "on one strip I see the storms, on
+// the other I do not"): over the hours AROME covers (`storms`, France, ADR 0055), its level (1 possible from 0.1 strike per
+// 100 km2 in the hour, 2 likely from 1, 3 strong from 5); past them, or where the answer has no `storms`, the hour's weather code,
+// 95 to 99, as likely. Never a bolt the sources do not give. By the start of the hour, the hours not past; worked out once per
+// answer and minute.
+const STORMS = new WeakMap();
+function stormByHour(c) {
+  const p = c.point, kept = p && STORMS.get(p);
+  if (!p) return new Map();
+  if (kept && kept.now === c.now) return kept.map;
+  const map = new Map(), arome = new Set(), from = c.now - (c.now % 3600);
+  for (const h of Array.isArray(p.storms?.hours) ? p.storms.hours : []) {
+    if (!h || !num(h.to_utc) || !num(h.lightning_per_100km2)) continue;
+    arome.add(h.to_utc - 3600);
+    if (h.to_utc > c.now && stormRank(h)) map.set(h.to_utc - 3600, stormRank(h));
+  }
+  for (const [t, k] of hourCodes(c)) {
+    const h = t - (t % 3600);
+    if (h >= from && !arome.has(h) && num(k.code) && k.code >= 95 && k.code <= 99) map.set(h, Math.max(map.get(h) || 0, 2));
+  }
+  STORMS.set(p, { now: c.now, map });
+  return map;
+}
+// The highest level over [from, to), and of a day by its date; 0: none.
+function stormLevel(c, from, to) {
+  let r = 0;
+  for (const [t, v] of stormByHour(c)) if (t + 3600 > from && t < to) r = Math.max(r, v);
+  return r;
+}
+function stormOfDay(c, date) {
+  let r = 0;
+  for (const [t, v] of stormByHour(c)) if (c.dayKey(t) === date) r = Math.max(r, v);
+  return r;
+}
+// The sign of the sky for an hour, its bolt by the rule (no longer by its code alone) and `lv`, its level, for its colour.
+function skyStorm(c, sg, from, to) {
+  const lv = stormLevel(c, from, to);
+  if (!sg) return lv ? { p: '', n: 0, fog: 0, bolt: true, lv } : null;
+  return { ...sg, bolt: lv > 0, lv };
+}
+// The bolt of the sky by level: possible paler, likely in the bolt's yellow, strong in orange.
+const skyBoltColour = (lv) => (lv >= 3 ? PALETTES.dark.orange : lv === 1 ? mix(SKY.bolt, SKY.glass, 0.45) : SKY.bolt);
+const boltInline = (s, col) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" style="display:inline-block;vertical-align:-2px;margin-left:3px" aria-hidden="true"><path d="M13 2 L4 14 H11 L10 22 L20 9 H13 Z" fill="${col}"/></svg>`;
+const SKY_BOLT_K = 1;
+// The bolt of a day in the sky style, one a day (by the hour they stood side by side in its narrow case): at its strongest hour.
+function stormPeakIn(c, a, b) {
+  let best = null;
+  for (const [t, v] of stormByHour(c)) if (t + 3600 > a && t < b && (!best || v > best.lv)) best = { t: Math.max(t, a) + 1800, lv: v };
+  return best;
+}
+
 // The storm of the next 24 hours, for the home tile: its first and last hours at "possible" or above, the peak; null when none.
 function nextStorm(c) {
   const list = stormHours(c).filter((h) => h.to_utc - 3600 < c.now + 24 * 3600), on = list.filter((h) => stormRank(h) > 0);
@@ -4057,7 +4239,7 @@ function beachTideWords(c, B, H0) {
 function beachHead(c, B, name, H0) {
   const parts = beachTideWords(c, B, H0);
   const sst = B?.water?.sea_surface_temperature_c;
-  const water = num(sst) ? `<div class="beau"><small>${c.t('water')}</small><b>${c.fmt(sst)}°</b></div>` : '';
+  const water = num(sst) ? `<div class="beau"><small>${c.t('water')}</small><b style="color:${tempColour(c.P, sst)}">${c.fmt(sst)}°</b></div>` : '';
   return `<div class="bh"><div class="bht"><b>${esc(name)}</b>${parts.length ? `<span>${parts.join(' · ')}</span>` : ''}</div>${water}</div>`;
 }
 
@@ -4348,7 +4530,7 @@ function seaParts(c, marine) {
   if (!marine) return parts;
   if (num(marine.wave_height_m)) parts.push(`${c.t('waves')} <b>${c.fmt(marine.wave_height_m, 1)}&nbsp;m</b>`);
   if (num(marine.wave_height_m) && num(marine.wave_period_s)) parts.push(`${c.fmt(marine.wave_period_s)}&nbsp;s`);
-  if (num(marine.sea_surface_temperature_c)) parts.push(`${c.t('water')} ${c.fmt(marine.sea_surface_temperature_c)}°`);
+  if (num(marine.sea_surface_temperature_c)) parts.push(`${c.t('water')} ${tempSpan(c, marine.sea_surface_temperature_c)}`);
   if (marine.sea_state_label && TEXT[c.lang][`sea_${marine.sea_state_label}`]) parts.push(c.t(`sea_${marine.sea_state_label}`));
   return parts;
 }
@@ -4475,16 +4657,16 @@ function monthThermometer(c, w, h, m) {
   const top = 8, bot = h - 8, Y = (v) => bot - ((v - lo) / (hi - lo)) * (bot - top), x = 44, id = `m${Math.random().toString(36).slice(2, 8)}`;
   const step = hi - lo > 45 ? 10 : 5;
   let s = `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><defs>` +
-    `<linearGradient id="${id}" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="${tempColour(P, lo)}"/><stop offset=".5" stop-color="${tempColour(P, (lo + hi) / 2)}"/><stop offset="1" stop-color="${tempColour(P, hi)}"/></linearGradient>` +
+    `<linearGradient id="${id}" x1="0" y1="1" x2="0" y2="0">${tempRamp(P, lo, hi)}</linearGradient>` +
     (num(m.dMax) && num(m.dMin) ? `<linearGradient id="${id}d" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="${tempColour(P, m.dMin)}"/><stop offset="1" stop-color="${tempColour(P, m.dMax)}"/></linearGradient>` : '') + '</defs>';
   for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) {
-    s += `<text x="${x - 14}" y="${r1(Y(v) + 4)}" font-size="11" fill="${P.t4}" text-anchor="end">${c.fmt(v)}°</text>`;
+    s += `<text x="${x - 14}" y="${r1(Y(v) + 4)}" font-size="11" fill="${v === 0 ? tempColour(P, 0) : P.t4}"${v === 0 ? ' font-weight="700"' : ''} text-anchor="end">${c.fmt(v)}°</text>`;
   }
   s += `<rect x="${x - 7}" y="${top}" width="14" height="${bot - top}" rx="7" fill="url(#${id})" opacity=".35"/>`;
   if (num(m.nMax) && num(m.nMin)) s += `<rect x="${x - 7}" y="${r1(Y(m.nMax))}" width="14" height="${r1(Math.max(2, Y(m.nMin) - Y(m.nMax)))}" rx="3" fill="${P.t3}" opacity=".55"/>`;
   if (num(m.dMax) && num(m.dMin)) s += `<rect x="${x - 5}" y="${r1(Y(m.dMax))}" width="10" height="${r1(Math.max(4, Y(m.dMin) - Y(m.dMax)))}" rx="5" fill="url(#${id}d)"/>`;
   else for (const v of [m.dMax, m.dMin].filter(num)) s += `<circle cx="${x}" cy="${r1(Y(v))}" r="6" fill="${tempColour(P, v)}" stroke="var(--vc-carte)" stroke-width="2"/>`;
-  const deg = (v) => `<tspan font-weight="700">${c.fmt(v, 1)}°</tspan>`;
+  const deg = (v) => `<tspan font-weight="700" fill="${tempColour(P, v, 1)}">${c.fmt(v, 1)}°</tspan>`;
   const signed = (d) => `${d >= 0 ? '+' : '\u2212'}${c.fmt(Math.abs(d), 1)}°`;
   const marks = [];
   if (m.hot) marks.push({ v: m.hot.value, colour: tempColour(P, m.hot.value), text: `${deg(m.hot.value)} ${c.t('heat_record_lbl')}`, date: recordDay(c, m.hot.date, false) });
@@ -4809,7 +4991,7 @@ function mountainHours(c, top, base, w) {
   s += cells(n, 2, list.map((x) => icon(P, x.kind, 24)));
   const y0 = yOf(0);
   s += `<svg class="ov" style="top:0" width="${r1(w)}" height="${H}" viewBox="0 0 ${r1(w)} ${H}" aria-hidden="true">` +
-    `<line x1="0" x2="${r1(w)}" y1="${r1(y0)}" y2="${r1(y0)}" stroke="${P.t4}" stroke-width="1" stroke-dasharray="3 3"/>` +
+    `<line x1="0" x2="${r1(w)}" y1="${r1(y0)}" y2="${r1(y0)}" stroke="${tempColour(P, 0)}" stroke-width="1.3" stroke-dasharray="5 4"/>` +
     `<text x="${r1(w - 2)}" y="${r1(y0 - 3)}" font-size="10" fill="${P.t4}" text-anchor="end">0°</text>` +
     (ptsB.length >= 2 ? `<path d="${smooth(ptsB)}" fill="none" stroke="${cBase}" stroke-width="3" stroke-linecap="round"/>` : '') +
     `<path d="${smooth(ptsT)}" fill="none" stroke="${cTop}" stroke-width="3.5" stroke-linecap="round"/></svg>`;
@@ -5545,7 +5727,7 @@ function monthGauge(c, w, m, month) {
   const nRows = placed.some((l) => l.row === 1) ? 2 : 1, rowH = 16, top = nRows * rowH + 3, by = top + 16, bh = 22, h = by + bh + 22;
   const id = `g${Math.random().toString(36).slice(2, 8)}`;
   let s = `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><defs>` +
-    `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${x0}" x2="${x1}" y1="0" y2="0"><stop offset="0" stop-color="${tempColour(P, lo)}"/><stop offset=".5" stop-color="${tempColour(P, (lo + hi) / 2)}"/><stop offset="1" stop-color="${tempColour(P, hi)}"/></linearGradient>` +
+    `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${x0}" x2="${x1}" y1="0" y2="0">${tempRamp(P, lo, hi)}</linearGradient>` +
     (num(m.dMin) && num(m.dMax) ? `<linearGradient id="${id}d" gradientUnits="userSpaceOnUse" x1="${r1(X(m.dMin))}" x2="${r1(Math.max(X(m.dMax), X(m.dMin) + 1))}" y1="0" y2="0"><stop offset="0" stop-color="${tempColour(P, m.dMin)}"/><stop offset="1" stop-color="${tempColour(P, m.dMax)}"/></linearGradient>` : '') + '</defs>';
   s += `<rect x="${x0}" y="${by + 3}" width="${x1 - x0}" height="${bh - 6}" rx="${(bh - 6) / 2}" fill="url(#${id})" opacity=".4"/>`;
   if (num(m.nMin) && num(m.nMax)) s += `<rect x="${r1(X(m.nMin))}" y="${by}" width="${r1(Math.max(4, X(m.nMax) - X(m.nMin)))}" height="${bh}" rx="5" fill="${P.t3}" opacity=".6"/>`;
@@ -6081,14 +6263,21 @@ function marineTable(c, hours, windOnly = false) {
 }
 
 // Original vector scenery. The sky follows the weather code and daylight of the selected hour.
+// The grounds of the text of the scene of the beach: its navy veil (`.mc-scene:before`, 95 % at the left edge, 60 % at the middle)
+// at 70 %, where it is a third of the way across (the air's temperature on a phone's card is at 31 %), over the light end of each
+// of its skies and over the sea.
+const SCENE_GROUNDS = ['#ffdda3', '#bed3d9', '#90769a', '#40b7b2'].map((s) => mix(s, '#06203b', 0.7));
 function seaPanorama(c, F, air, state, sub) {
   const id = uid(), code = air.weather_code, night = air.is_day === false || F.H0?.daylight === false || F.O0?.daylight === false;
   const wet = air.precipitation_mm > 0, clear = num(code) && code <= 1;
   const sky = night ? ['#122d54', '#90769a'] : clear ? ['#267fc2', '#ffdda3'] : ['#50738e', '#bed3d9'];
   const label = num(code) ? WMO[c.lang]?.[code] : null;
-  const headline = [label && esc(label), num(air.temp_c) ? `${c.fmt(air.temp_c, 1)}°` : ''].filter(Boolean).join(' · ');
+  // The scene is dark in both themes (white text on a navy veil): its temperatures in the dark theme's colours, as the drawn sky,
+  // made to read on the veil where the text is (`SCENE_GROUNDS`).
+  const deg = (t, digits = 0) => `<span style="color:${readableOn(tempColour(PALETTES.dark, t, digits), SCENE_GROUNDS)}">${c.fmt(t, digits)}°</span>`;
+  const headline = [label && esc(label), num(air.temp_c) ? deg(air.temp_c, 1) : ''].filter(Boolean).join(' · ');
   const waves = F.H0?.waves || { height_m: F.O0?.waves_m }, wind = F.H0?.wind || { gust_kmh: F.O0?.gust_kmh };
-  const details = [num(air.feels_like_c) && c.t('feels', { t: c.fmt(air.feels_like_c) }), num(air.precipitation_mm) && `${c.fmt(air.precipitation_mm, 1)} mm/h`].filter(Boolean);
+  const details = [num(air.feels_like_c) && c.t('feels', { t: deg(air.feels_like_c) }), num(air.precipitation_mm) && `${c.fmt(air.precipitation_mm, 1)} mm/h`].filter(Boolean);
   const sea = [state && c.t('pl_sea', { w: c.t(`sea_${state}`) }), num(waves?.height_m) && `${c.fmt(waves.height_m, 2)} m`, num(waves?.period_s) && `${c.fmt(waves.period_s, 1)} s`].filter(Boolean);
   const gust = num(wind?.gust_kmh) ? c.t('mp_wind_gusts', { s: `${c.fmt(wind.gust_kmh)} ${c.t('kmh')}` }) : '';
   const draw = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('');
@@ -6286,7 +6475,7 @@ function plageParts(c) {
   const waves = H0?.waves?.height_m ?? O0?.waves_m ?? (c.future ? null : B.water?.wave_height_m), state = num(waves) ? seaState(waves) : null, rel = H0?.wind?.relative ?? O0?.wind_rel;
   const sst = B.water?.sea_surface_temperature_c, windKmh = H0?.wind?.speed_kmh ?? O0?.wind_kmh ?? cur.wind_kmh;
   // the head: the name and the water
-  const water = num(sst) ? `<div class="beau"><small>${c.t(c.future ? 'marine_water' : 'water')}</small><b>${c.fmt(sst)}°</b></div>` : '';
+  const water = num(sst) ? `<div class="beau"><small>${c.t(c.future ? 'marine_water' : 'water')}</small><b style="color:${tempColour(c.P, sst)}">${c.fmt(sst)}°</b></div>` : '';
   const head = `<div class="bh"><div class="bht"><b>${esc(F.name)}</b><span>${c.local(c.now) ? `${cap(new Intl.DateTimeFormat(c.lang, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(c.local(c.now)))} · ${c.hm(c.now)}` : ''}</span></div>${water}</div>`;
   const sub = [num(windKmh) ? c.t(relWord(c, rel) ? 'pl_wind_sub' : 'pl_wind_sub0', { w: relWord(c, rel), v: c.fmt(windKmh) }) : ''].filter(Boolean).join(' · ');
   const panorama = seaPanorama(c, F, cur, state, sub);
@@ -7407,7 +7596,7 @@ function pointWeather(c, lat, lon, weather) {
   const point = { coordinates: { lat, lon }, utc_offset_s: w.utc_offset_s, current: w.current || {}, rain_nowcast: w.rain_nowcast, hourly: w.hourly || [], daily: w.daily || [] };
   const tc = makeContext(c.lang, c.dark, c.width, { point }, { ...c.config, _pages: [] }); // the clock of the town; its rain opens nothing
   const m = momentOfPoint(tc), cur = point.current;
-  const feel = [num(m.feels) ? c.t('feels', { t: c.fmt(m.feels) }) : '', num(cur.humidity_pct) ? c.t('mp_humidity', { n: Math.round(cur.humidity_pct) }) : ''].filter(Boolean).join(' · ');
+  const feel = [num(m.feels) ? c.t('feels', { t: tempSpan(c, m.feels) }) : '', num(cur.humidity_pct) ? c.t('mp_humidity', { n: Math.round(cur.humidity_pct) }) : ''].filter(Boolean).join(' · ');
   const wind = num(m.wind) ? `<small>${num(m.deg) ? arrow(11, m.deg, P.vent) : ''}<span>${c.fmt(m.wind)}&nbsp;km/h${num(m.deg) ? ` ${c.t('dir_from')[c.sector(m.deg)]}` : ''}${num(m.gust) ? ` · ${c.t('gusts')} ${c.fmt(m.gust)}` : ''}</span></small>` : '';
   const now = `<div class="tnow">${icon(P, m.kind, 44)}<span class="tt" style="color:${tempColour(P, m.temp)}">${c.fmt(m.temp)}°</span>` +
     `<div class="tf">${m.label ? `<b>${esc(m.label)}</b>` : ''}${feel ? `<small>${feel}</small>` : ''}${wind}</div></div>`;

@@ -32,6 +32,7 @@ from custom_components.vigie.weather_data import (
 
 from .conftest import SPOT, recorded
 from .test_card_season import text
+from .test_card_temperature_colours import contrast, frost, over, rgb
 
 pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is not installed here (it is in CI)")
 
@@ -58,7 +59,7 @@ process.stdout.write(vm.runInContext(`(() => {
   const i = __input;
   const config = { type: 'custom:vigie-card', _pages: PAGE_IDS, _beach: 0, beaches: [i.spot_id] };
   const data = { point: i.home, warnings: null, tides: null, normals: null, spot: null, activities: null };
-  const c = makeContext(i.lang, true, i.width, data, config);
+  const c = makeContext(i.lang, i.dark !== false, i.width, data, config);
   c.beach = i.beach; c.beachError = i.error || null; c.spots = [i.near]; c.keptReady = false;
   const marine = (seaTab, extra = {}) => pageMarine({ ...c, seaTab, knots: true, ...extra });
   const grouped = marineConfig({ pages: ['home', 'sea', 'plage', 'surf', 'map'], start_page: 'surf' });
@@ -101,11 +102,12 @@ def beach(*, seabed: Any = SEABED, air: bool = True) -> dict[str, Any]:
     }
 
 
-def render(answer: Any, *, lang: str = "fr", width: int = 480, error: str | None = None, floor_tests: Any = None, now: int = NOW) -> dict[str, Any]:
+def render(answer: Any, *, lang: str = "fr", width: int = 480, error: str | None = None, floor_tests: Any = None, now: int = NOW,
+           dark: bool = True) -> dict[str, Any]:
     result = subprocess.run(
         ["node", "-e", RUNNER, str(CARD_FILE)],
         input=json.dumps({"lang": lang, "width": width, "now_ms": now * 1000, "home": POINT, "beach": answer, "error": error,
-                          "spot_id": SPOT, "near": NEAR, "floor_tests": floor_tests}),
+                          "spot_id": SPOT, "near": NEAR, "floor_tests": floor_tests, "dark": dark}),
         capture_output=True, text=True, encoding="utf-8", check=False,
     )
     assert result.returncode == 0, result.stderr
@@ -464,3 +466,36 @@ def test_renaming_the_card_in_the_editor_keeps_the_opening_tab_it_was_saved_with
     assert out["starts"] == ["surf", "plage", "sea", "home"]
     assert out["shown"] == ["sea", "sea", "sea", "home"]  # the form still offers the grouped page
     assert out["changed"] == "home" and out["after"] == "home"  # a page chosen in the form is not undone
+
+
+# The text of the scene of the beach is white on its navy veil (`.mc-scene:before`: #06203b at 95 % at the left edge, 60 % at the
+# middle) in both themes; its grounds here: the veil at 70 % (a third of the way across, where the air's temperature is on a
+# phone's card) over the light end of each of its skies and over the sea.
+SCENE_GROUNDS = [over(sky, "#06203b", 0.7) for sky in ("#ffdda3", "#bed3d9", "#90769a", "#40b7b2")]
+
+
+def scene_temperatures(page: str) -> list[tuple[str, str]]:
+    """The temperatures written in the scene of the beach: (their colour, their text)."""
+    start = page.index('class="mc-scene"')
+    scene = page[start : page.index("</div></div>", start)]
+    return re.findall(r'<span style="color:(#[0-9a-fA-F]{6})">([^<]*)°</span>', scene)
+
+
+def test_the_scene_of_the_beach_writes_its_temperatures_to_read_on_its_veil_in_both_themes() -> None:
+    """The scene is dark in both themes. Its air and its feels-like took the colours of the card's theme: in the light one, made for
+    a white card, they read at 1.7:1 on the veil (the review of 2026-12-20). They take the dark theme's, made to read on the veil."""
+    dark, light = scene_temperatures(render(beach())["plage"]), scene_temperatures(render(beach(), dark=False)["plage"])
+    assert len(dark) == 2 and light == dark
+    for colour, _ in light:
+        assert min(contrast(rgb(colour), g) for g in SCENE_GROUNDS) >= 4.5, colour
+
+
+def test_a_temperature_with_a_decimal_is_frost_only_at_0_and_below() -> None:
+    """The air of the scene is written with a decimal, its feels-like without: 0.4 °C written "0,4°" is not frost, -0.4 °C is; a
+    feels-like of 0.4 °C is written "0°", frost (the review of 2026-12-20: "0,4°" took the frost's lavender)."""
+    for air, feels, frosty in ((0.4, 0.4, (False, True)), (-0.4, 0.6, (True, False)), (1.2, -0.6, (False, True))):
+        answer = beach()
+        answer["weather"]["current"].update(temp_c=air, feels_like_c=feels)
+        found = scene_temperatures(render(answer, dark=False)["plage"])
+        assert len(found) == 2 and found[0][1].endswith(f"{abs(air):.1f}".replace(".", ","))
+        assert tuple(frost(x[0]) for x in found) == frosty, (air, feels, found)

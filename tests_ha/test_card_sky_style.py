@@ -37,9 +37,10 @@ DROP = 'stroke="#0B1426"'  # the dark rim of a drop of rain (`skyDrop`)
 VEIL = r'mask="url\(#[^)]*u[ab]?\d+m\)"'  # a veil of rain (`rainCurtain`; in the hours, of the first case or of the others)
 
 
-def home(point: dict[str, Any] = LORIENT, config: dict[str, Any] | None = None, *, lang: str = "fr", width: int = 412, squeeze: int = 0) -> str:
+def home(point: dict[str, Any] = LORIENT, config: dict[str, Any] | None = None, *, lang: str = "fr", width: int = 412, squeeze: int = 0,
+         dark: bool = True) -> str:
     data = {"point": point, "forest_fire": None, "warnings": None, "earthquakes": None, "tides": None, "normals": None}
-    payload = {"lang": lang, "width": width, "now_ms": NOW * 1000, "data": data, "config": {"forecast_style": "sky", **(config or {})}}
+    payload = {"lang": lang, "width": width, "now_ms": NOW * 1000, "data": data, "config": {"forecast_style": "sky", **(config or {})}, "dark": dark}
     if squeeze:
         payload["squeeze"] = squeeze
     result = subprocess.run(["node", str(HARNESS), str(CARD_FILE)], input=json.dumps(payload), capture_output=True, text=True, encoding="utf-8", check=False)
@@ -253,6 +254,7 @@ def test_what_falls_is_drawn_under_the_cloud_by_its_weather_code_and_its_rain() 
     here); a rain without a code is rain."""
     point = copy.deepcopy(LORIENT)
     del point["short_term"]
+    del point["storms"]  # outside France: the code of the hour gives the storm (AROME decides over its hours, 2026-12-20)
     point["rain_hourly"]["mm_per_step"] = [0.0] * len(point["rain_hourly"]["mm_per_step"])  # made up: dry
     point["code_hourly"]["code"] = codes = [3] * len(point["code_hourly"]["code"])  # made up: covered
     dry = strip(home(point), "h")

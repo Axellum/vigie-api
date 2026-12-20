@@ -586,6 +586,17 @@ the nowcast that rain, the step of now as the radar measures it) and its amount,
 quarter hours. The sky is a picture: it stays dark in the light theme. All three show the
 same 72 hours and scroll the same way.
 
+**The storm and the frost, the same in the three styles.** A bolt marks each stormy hour, at the top right of its tile, column
+or case, and follows the name of each stormy day, in the colour of its level: AROME's lightning over the hours it forecasts
+(France, about two days), and past them or outside France a weather code of storm (95 to 99), counted as likely; no bolt when
+neither gives one. The temperatures take their colour from one scale for the whole card: from 0 °C down, colours of their own,
+lavender to violet, then magenta as it gets colder; a figure written "0°" or below takes them, one written "1°" the ramp of the
+milder days ("0,4°", written with a decimal, is not frost). The curves of the clouds and of the drawn sky mark 0 °C with a dashed
+line when they go through it, which gives way to the figures written across it. The feels-like and the water of the sea are
+coloured as the air. Each figure reads at 4.5:1 at least where it is written: on the card and the tiles, on the columns of the
+clouds style (through their tint at the height of the figure, under the whole figure: across the edge of a night or of two days,
+on both), and on the scene of the beach, dark in both themes.
+
 **Each strip its style, and only the blocks wanted.** The hours and the days can each take their own style (`hours_style`,
 `days_style`; `forecast_style` sets both, as in the cards set up before them). The drawn sky can show its rain in a ribbon
 under the sky (`sky_rain: ribbon`) or in thin blue columns under the arc (`columns`, the days by 3 hours) instead of the veil,
