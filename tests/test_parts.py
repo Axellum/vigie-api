@@ -1,15 +1,16 @@
-"""The parts the CI splits the suite into (tests/parts.py): together they run every test once, whole files each."""
+"""The parts the CI splits the suite into (tests/parts.py): together they run every test once, whole files but those of CUT."""
 
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
 
-from tests.parts import SLOW, TYPICAL, deal, parse, seconds_by_file, weigh
+from tests.parts import CUT, SLOW, TYPICAL, deal, parse, plan, seconds_by_unit, unit, weigh
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -17,8 +18,31 @@ ROOT = Path(__file__).resolve().parents[1]
 def test_a_slow_file_weighs_its_seconds_and_any_other_its_number_of_tests() -> None:
     slow = next(iter(SLOW))
     assert weigh({slow: 3, "tests/test_not_listed.py": 50}) == {slow: SLOW[slow], "tests/test_not_listed.py": 50 * TYPICAL}
-    assert all(name.startswith("tests/test_") and name.endswith(".py") for name in SLOW)
-    assert all((ROOT / name).is_file() for name in SLOW)  # a renamed or removed file leaves the table
+
+
+def test_the_table_names_files_and_tests_that_exist() -> None:
+    """A renamed or removed file or test leaves the table (or it weighs nothing), and only a file of CUT lists tests."""
+    for name in SLOW:
+        file, _, test = name.partition("::")
+        assert file.startswith("tests/test_") and file.endswith(".py") and (ROOT / file).is_file(), name
+        assert bool(test) == (file in CUT), name
+        if test:
+            assert re.search(rf"^(?:async )?def {re.escape(test)}\(", (ROOT / file).read_text(encoding="utf-8"), re.M), name
+    for file in CUT:
+        tests = re.findall(r"^(?:async )?def (test_\w+)\(", (ROOT / file).read_text(encoding="utf-8"), re.M)
+        assert tests and all(f"{file}::{test}" in SLOW for test in tests), file  # every test of a cut file is weighed
+
+
+def test_a_test_of_a_cut_file_is_dealt_alone() -> None:
+    cut = frozenset({"tests/test_cut.py"})
+    assert unit("tests/test_cut.py::test_one", cut) == "tests/test_cut.py::test_one"
+    assert unit("tests/test_cut.py::TestGroup::test_two[a-1]", cut) == "tests/test_cut.py::TestGroup::test_two[a-1]"
+    assert unit("tests/test_whole.py::test_one", cut) == "tests/test_whole.py"
+    slow = {f"tests/test_cut.py::test_{index}": 100.0 for index in range(4)}
+    nodeids = [*slow, *(f"tests/test_whole.py::test_{index}" for index in range(30))]
+    owner = plan(nodeids, 4, cut, slow)
+    assert sorted(owner[f"tests/test_cut.py::test_{index}"] for index in range(4)) == [1, 2, 3, 4]  # one in each part
+    assert len({owner[nodeid] for nodeid in nodeids if nodeid.startswith("tests/test_whole.py")}) == 1  # a whole file
 
 
 def test_the_table_is_read_from_junit_reports(tmp_path: Path) -> None:
@@ -28,10 +52,16 @@ def test_the_table_is_read_from_junit_reports(tmp_path: Path) -> None:
         '<testcase classname="tests.test_a" name="test_1" time="1.5"/>'
         '<testcase classname="tests.test_a.TestGroup" name="test_2" time="0.5"/>'
         '<testcase classname="tests.test_b" name="test_1" time="0.25"/>'
+        '<testcase classname="tests.test_c.TestGroup" name="test_3[x]" time="4"/>'
         "</testsuite></testsuites>",
         encoding="utf-8",
     )
-    assert seconds_by_file([str(report)]) == {"tests/test_a.py": 2.0, "tests/test_b.py": 0.25}
+    cut = frozenset({"tests/test_c.py"})
+    assert seconds_by_unit([str(report)], cut) == {
+        "tests/test_a.py": 2.0,
+        "tests/test_b.py": 0.25,
+        "tests/test_c.py::TestGroup::test_3[x]": 4.0,
+    }
 
 
 def test_a_part_is_one_of_n() -> None:
