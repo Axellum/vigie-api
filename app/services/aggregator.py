@@ -986,6 +986,7 @@ class AggregatorService:
         # The collectors built outside the aggregator and given to it with ``attach`` (the fresh snow of the ski areas, the
         # pre-alert pilot's ECMWF reader): listed by ``get_all_collectors`` like the others.
         self._attached: list[Any] = []
+        self._attached_off: list[dict[str, str]] = []  # the sources of those built outside that are off here (``attach_off``)
         share_budgets(self.get_all_collectors())  # the four Open-Meteo APIs share one quota
 
         self.storage = storage or SQLiteWALStorage(db_path=db_path)
@@ -1314,6 +1315,15 @@ class AggregatorService:
         provider_id = getattr(collector, "provider_id", None)
         self._attached = [c for c in self._attached if c is not collector and getattr(c, "provider_id", None) != provider_id]
         self._attached.append(collector)
+        self._attached_off = [off for off in self._attached_off if off["provider_id"] != provider_id]
+
+    def attach_off(self, off: dict[str, str]) -> None:
+        """List in ``disabled_sources`` a source built outside the aggregator that is off on this instance (``provider_id``, ``name``,
+        ``domain``, ``reason``): one entry a provider, and a collector attached for it before is no longer listed."""
+        provider_id = off["provider_id"]
+        self._attached = [c for c in self._attached if getattr(c, "provider_id", None) != provider_id]
+        self._attached_off = [entry for entry in self._attached_off if entry["provider_id"] != provider_id]
+        self._attached_off.append(dict(off))
 
     async def aclose(self) -> None:
         """Close the HTTP clients the collectors keep (when the server stops); one that fails to close does not stop the others."""
@@ -1589,6 +1599,7 @@ class AggregatorService:
                     "reason": "turned off on this instance (VIGIE_ENABLE_EMSC_REGIONAL=0): the earthquakes of magnitude 3 to 4.5 around the Mediterranean are not read",
                 }
             )
+        off.extend(dict(entry) for entry in self._attached_off)  # the fresh snow of the ski areas, built outside (``attach_off``)
         return off
 
     def get_providers_health(self) -> list[ProviderHealth]:

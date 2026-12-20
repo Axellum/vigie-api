@@ -29,8 +29,9 @@ def _configured_snowfall() -> ss.SkiSnowfallService:
 
 
 def test_the_fresh_snow_of_the_ski_areas_is_a_source_from_the_start(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Two sources, one a source of France: the gateway in the box of France, the self-hosted Open-Meteo elsewhere.
     snowfall = _configured_snowfall()
-    assert snowfall.collector is not None
+    assert [c.provider_id for c in snowfall.collectors] == ["meteofrance_ski_snowfall", "ski_snowfall"]
     monkeypatch.setattr(ss, "_shared", snowfall)
 
     with TestClient(app) as client:  # the start of the application, before any request of /v1/ski/snowfall
@@ -38,21 +39,36 @@ def test_the_fresh_snow_of_the_ski_areas_is_a_source_from_the_start(monkeypatch:
         providers = client.get("/v1/providers").json()
         metrics = client.get("/internal/metrics").text
 
-    assert _ids(health["providers"]).count("ski_snowfall") == 1
     assert health["providers_summary"]["total"] == len(health["providers"])
-    [entry] = [p for p in providers if p["provider_id"] == "ski_snowfall"]
-    assert entry["circuit_state"] == "CLOSED" and entry["calls_24h"] == 0  # listed, and nothing was asked of a provider for it
-    assert 'vigie_api_provider_circuit_state{provider="ski_snowfall"}' in metrics
-    assert snowfall.collector in aggregator.get_all_collectors()
+    for provider_id in ("meteofrance_ski_snowfall", "ski_snowfall"):
+        assert _ids(health["providers"]).count(provider_id) == 1
+        [entry] = [p for p in providers if p["provider_id"] == provider_id]
+        assert entry["circuit_state"] == "CLOSED" and entry["calls_24h"] == 0  # listed, and nothing was asked of a provider for it
+        assert f'vigie_api_provider_circuit_state{{provider="{provider_id}"}}' in metrics
+    assert all(collector in aggregator.get_all_collectors() for collector in snowfall.collectors)
+    assert main.french_source("meteofrance_ski_snowfall") and not main.french_source("ski_snowfall")
 
 
-def test_an_instance_without_an_instance_of_its_own_lists_no_fresh_snow(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_an_instance_without_an_instance_of_its_own_lists_no_fresh_snow_and_says_why(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(ss, "_shared", ss.SkiSnowfallService(ss.load_areas(), 0.05, None, None))
 
     with TestClient(app) as client:
         health = client.get("/v1/health").json()
 
-    assert "ski_snowfall" not in _ids(health["providers"])  # nothing to read, nothing to count
+    assert {"ski_snowfall", "meteofrance_ski_snowfall"}.isdisjoint(_ids(health["providers"]))  # nothing to read, nothing to count
+    off = {entry["provider_id"]: entry["reason"] for entry in health["disabled_sources"]}
+    assert "VIGIE_METEO_GATEWAY_URL" in off["meteofrance_ski_snowfall"]
+    assert "VIGIE_OPEN_METEO_FORECAST_URL" in off["ski_snowfall"]
+
+
+def test_an_instance_with_the_gateway_only_reads_france_and_says_why_not_the_rest(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(ss, "_shared", ss.SkiSnowfallService(ss.load_areas(), 0.05, "http://gateway.test:8000", None))
+
+    with TestClient(app) as client:
+        health = client.get("/v1/health").json()
+
+    assert "meteofrance_ski_snowfall" in _ids(health["providers"]) and "ski_snowfall" not in _ids(health["providers"])
+    assert [entry["provider_id"] for entry in health["disabled_sources"] if "ski_snowfall" in entry["provider_id"]] == ["ski_snowfall"]
 
 
 def test_the_pre_alert_pilots_reader_is_a_source_when_the_pilot_runs(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -76,7 +92,7 @@ def test_the_pre_alert_pilot_turned_off_lists_no_reader(monkeypatch: pytest.Monk
 def test_attach_keeps_one_entry_a_provider_and_ignores_none(tmp_path: Path) -> None:
     service = make_service(tmp_path / "attach.db")
     before = len(service.get_all_collectors())
-    first, second = _configured_snowfall().collector, _configured_snowfall().collector
+    first, second = _configured_snowfall().collectors[0], _configured_snowfall().collectors[0]
 
     service.attach(None)
     service.attach(first)

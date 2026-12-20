@@ -1,4 +1,4 @@
-"""Check that the home, Sea and Place pages of the dashboard card fit the card at every width it takes, on the answers of the online demo.
+"""Check that the home, Sea, Place and Mountain pages of the dashboard card fit the card at every width it takes, on the answers of the online demo.
 
     python tools/build_card_demo.py _site
     python tools/card_demo_fit.py _site --out fit-captures
@@ -24,7 +24,10 @@ made it scroll on a phone's card, and words of its tiles were cut (seen on 2026-
 + onglets" of 2026-12-19: the old Alerts, Place and Normal? pages) is judged tab by tab: its Summary must fit the card without
 scrolling from 360 px (a phone's card) to 720 px (`SUMMARY_FROM`; narrower, the page scrolls: the widget of the Windows app, 300 px,
 shows the home page only), its Climate tab (the old Normal? page, the thermometer of the month, sketch D of 2026-11-29) from 300 to
-720 px, and every other tab keeps its text inside the card (the tabs Water & Soil and Risks are long: they scroll).
+720 px, and every other tab keeps its text inside the card (the tabs Water & Soil and Risks are long: they scroll). The Mountain
+page of a place that has one (Chamonix) is judged the same way, each of its three tabs (Area, Avalanche, Altitude) at every width:
+they are long, so they scroll (its Altitude tab put "yesterday" 0.9 px past the card at 300 px in English, unseen while this script
+did not open the page: review of 2026-12-19).
 
 Home Assistant draws its cards in Roboto, and so does the demo: it serves the files of Home Assistant's frontend
 (`demo/fonts/roboto/`), a Roboto installed on the machine first, as Home Assistant does. Without either, a browser draws the card
@@ -77,6 +80,8 @@ SEA_FROM = 340
 # The Summary of the Place page must fit the card, without scrolling, from this width (its blocks are drawn tighter, step by step, by
 # the height the card measured them over: `lieuLevel` of the card; below it the page scrolls).
 SUMMARY_FROM = 360
+# The tabs of the Mountain page (`MOUNTAIN_TABS` of the card), the one open first first.
+MOUNTAIN_TABS = ("domain", "avalanche", "altitude")
 # A text or a bordered box of the page past its left or right edge, measured on the text itself (a cell stretched to its
 # column, or a label box wider than its text, hides where the text ends). A text its box ends with an ellipsis is not past
 # the edge but cut, which the rule of a cut text judges.
@@ -381,6 +386,25 @@ def main(argv: list[str] | None = None) -> int:
                                     f"{width}:{judge(page, width, label, found, args.out, problems, by_range=True, may_scroll=scrolls)}"
                                 )
                             print(f"{place} {lang} place/{tab}: {' '.join(row)}")
+                    # The Mountain page, where the card has one: each of its tabs at every width, long by nature (they scroll).
+                    if card.evaluate("(c) => (c._visible || []).includes('mountain')"):
+                        card.evaluate("(c) => c._go('mountain')")
+                        for tab in MOUNTAIN_TABS:
+                            row = []
+                            for width in WIDTHS:
+                                set_width(page, width)
+                                card.evaluate("(c, t) => { c._mtnTab = t; c._render(); }", tab)
+                                page.wait_for_timeout(100)
+                                shown = card.evaluate(
+                                    "(c, t) => [c._page, !!c.shadowRoot.querySelector(`.page [data-mtn-tab=${t}][aria-pressed=true]`)]",
+                                    tab,
+                                )
+                                found = [] if shown == ["mountain", True] else [f"the page shown is {shown}, not the {tab} tab"]
+                                label = f"{place}_{lang}_mountain_{tab}_{width}"
+                                row.append(
+                                    f"{width}:{judge(page, width, label, found, args.out, problems, by_range=True, may_scroll=True)}"
+                                )
+                            print(f"{place} {lang} mountain/{tab}: {' '.join(row)}")
                     problems += [f"{place}_{lang}: the browser logged {e}" for e in errors]
                     page.close()
             browser.close()
@@ -394,7 +418,7 @@ def main(argv: list[str] | None = None) -> int:
     print(
         f"\nThe home page fits the card at {len(WIDTHS)} widths, in {len(VARIANTS) + 1} settings ({len(FORECAST_STYLES)} styles), for {len(PLACES)} places, in {len(LANGS)} languages;"
         " so do the Sea page of each beach of the demo from a phone's card up, the Summary of the Place page from 360 px, and its other tabs"
-        " (the Climate tab at every width)."
+        " (the Climate tab at every width), and the three tabs of the Mountain page at every width."
     )
     return 0
 
