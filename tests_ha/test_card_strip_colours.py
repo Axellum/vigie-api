@@ -28,7 +28,17 @@ from custom_components.vigie.card import CARD_FILE
 from .test_card_forecast_style import strip
 from .test_card_season import text
 from .test_card_sky_style import LORIENT, home
-from .test_card_temperature_colours import CARDS, COLUMN, colder, contrast, over, rgb, worst_on_columns
+from .test_card_temperature_colours import (
+    CARDS,
+    COLUMN,
+    alpha_at,
+    colder,
+    contrast,
+    over,
+    paint_of,
+    rgb,
+    worst_on_columns,
+)
 
 pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is not installed here (it is in CI)")
 
@@ -155,25 +165,25 @@ def sunny() -> dict[str, Any]:
 @pytest.mark.parametrize("point", [LORIENT, sunny()], ids=["real", "sunny"])
 @pytest.mark.parametrize("theme", ["dark", "light"])
 def test_the_line_of_sunshine_of_the_days_of_the_clouds_style_reads_on_its_column(theme: str, point: dict[str, Any]) -> None:
-    """The line of sunshine of each day of the clouds style is written 53 to 67 px down its column (measured in Chromium at 412 px,
-    under the name of the day and its icon), where the gold of a sunny column is stronger than on the grounds the steps are made
-    for: in the colours of their steps, 7 to 9 h read at 2.9:1 to 3.5:1 there in the dark theme (the review of 2026-12-20), and
-    "0 h" at 3.3:1. Each reads at 4.5:1 at least, on every card of the theme, at the top and the foot of the line, on the paint of
-    its column as it is drawn (its stops read between them)."""
+    """The line of sunshine of each day of the clouds style is written 34 to 48 px down its column (measured in Chromium at 412 px,
+    under the icon of the day; the name of the day is in the header over the column), where the gold of a sunny column is stronger
+    than on the grounds the steps are made for: in the colours of their steps, 7 to 9 h read at 2.9:1 to 3.5:1 there in the dark
+    theme (the review of 2026-12-20), and "0 h" at 3.3:1; under the headers, on the top of the tile (0.62 of gold), even white read
+    at 4.3:1 on the made-up day of 8.2 h of sunshine. Each reads at 4.5:1 at least, on every card of the theme, at the top and the
+    foot of the line, on the paint of its column as it is drawn (its stops read between them)."""
     part = strip(home(point, {"forecast_style": "clouds"}, dark=theme == "dark"), "d")
     columns, lines = COLUMN.findall(part), SUN_LINE.findall(part)
     assert len(lines) == len(columns) >= 5, (len(lines), len(columns))
     worst: tuple[float, str, str] = (99.0, "", "")
     seen = 0
-    for (_, _, height, paint, *stops), (colour, words) in zip(columns, lines, strict=True):
+    for (_, _, _, height, gradient), (colour, words) in zip(columns, lines, strict=True):
         if not colour:
             continue
-        a0, a1, a2 = (int(s, 16) / 255 for s in stops)
-        for y in (53, 67):
-            f = y / float(height)
-            a = a0 + (a1 - a0) * f / 0.38 if f <= 0.38 else a1 + (a2 - a1) * (f - 0.38) / 0.62
+        paint, stops = paint_of(gradient)
+        for y in (34, 48):
+            a = alpha_at(stops, y / float(height))
             for card in CARDS[theme]:
-                worst = min(worst, (round(contrast(rgb(colour), over(card, "#" + paint, a)), 2), words, colour))
+                worst = min(worst, (round(contrast(rgb(colour), over(card, paint, a)), 2), words, colour))
         seen += 1
     assert seen >= 5 and worst[0] >= 4.5, (seen, worst)
 
@@ -263,7 +273,7 @@ def test_each_kind_of_figure_takes_the_colour_of_its_step() -> None:
     classic = home(point, {"forecast_style": "classic"})
     hours, days = strip(classic, "h"), strip(classic, "d")
     assert f'<span class="kp" style="color:{tones["rain"][3]}">' in hours
-    assert f'<span class="kp" style="color:{tones["chance"][1]}">70&nbsp;%</span>' in hours
+    assert f'<span class="kp" style="color:{tones["chance"][1]};font-weight:500">70&nbsp;%</span>' in hours
     icon = "(?:<svg .*?</svg>)?"  # the flake, the sun
     assert re.search(f'<span class="kr" style="color:{tones["snow"][1]}">{icon}6&nbsp;cm</span>', days)
     assert re.search(f'<span class="ks" style="color:{tones["sun"][2]}">{icon}7 h</span>', days)
@@ -299,4 +309,5 @@ def test_the_wind_and_the_gust_of_an_hour_take_the_colours_of_their_steps() -> N
     assert f'<span class="kv" style="color:{tones["wind"][2]}">' in classic  # 40 km/h step
     assert f'<small class="kg" style="color:{tones["gust"][3]};font-weight:700">raf. 65</small>' in classic  # 60 km/h step
     clouds = strip(home(point, {"forecast_style": "clouds"}), "h")
-    assert f'<span style="color:{tones["wind"][2]}">' in clouds and f'<small style="color:{tones["gust"][3]};font-weight:700">65</small>' in clouds
+    # The gust of the clouds style written as in the classic one (since 2026-12-20, 5 km/h or more above the wind).
+    assert f'<span style="color:{tones["wind"][2]}">' in clouds and f'<small style="color:{tones["gust"][3]};font-weight:700">raf.&nbsp;65</small>' in clouds

@@ -1,12 +1,13 @@
-"""The rain of the home page in small columns, and its strips that scroll (sketch C chosen on 2026-12-01, then the scrolling).
+"""The rain of the home page of the clouds style, and its strips that scroll (small columns from sketch C of 2026-12-01; a veil
+since 2026-12-20, the owner: "the veil").
 
-The hours and the days draw their rain as small columns at the finest step of the answer (the nowcast by quarter hour,
-AROME-PI's quarter hours, then the hours; the days by 3 hours), their height logarithmic and their colour the radar's of the
-Vigie website, with its scale in the title of the days; no amount is written, except for a day the answer gives no hour of. The
-strips go on over every hour of `hourly` (72) and every day of `daily`, 24 hours and 7 days in view, scrolled sideways. The
-hours of sunshine and the strip of AROME-PI's quarter hours are on the Details page only, and the days no longer say their chance
-of rain. The answer is the one recorded at Angoulême on 2026-11-22; the rain of each case is made up and labelled as such.
-Drawn by Node outside a browser (``card_render.cjs``); the scrolling itself is checked in a browser by the `card` job.
+The hours and the days draw their rain as a veil at the finest step of the answer (the nowcast, AROME-PI's quarter hours, then
+the hours; the days hour by hour), as the drawn sky draws it: its height logarithmic and its colours those of the drawn sky, with
+their scale in the title of the days. Each hour writes its amount under it, else its chance of rain; each day its amount, and no
+chance. The strips go on over every hour of `hourly` (72) and every day of `daily`, scrolled sideways. The hours of sunshine and
+the strip of AROME-PI's quarter hours are on the Details page only. The answer is the one recorded at Angoulême on 2026-11-22; the
+rain of each case is made up and labelled as such. Drawn by Node outside a browser (``card_render.cjs``); the scrolling itself is
+checked in a browser by the `card` job.
 """
 
 from __future__ import annotations
@@ -17,7 +18,6 @@ import math
 import re
 import shutil
 import subprocess
-from pathlib import Path
 from typing import Any
 
 import pytest
@@ -32,8 +32,8 @@ pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is
 NOW = 1_795_378_800  # 2026-11-22 20:20 UTC (21:20 in Angoulême, UTC+1)
 HOUR = NOW - NOW % 3600  # 20:00 UTC, the hour under way
 ANGOULEME = recorded("point_angouleme_2026-11-22.json")
-# The classes of the radar of the Vigie website, read where the site's legend is set.
-RAIN_LEGEND = Path(__file__).resolve().parents[1] / "app" / "collectors" / "meteofrance_rain_field.py"
+# The colours of the rain of the drawn sky, by class of the radar (mm/h, each from its lower bound), read in the card.
+SKY_RAIN = [(float(m), c) for m, c in re.findall(r"\[([\d.]+), '(#[0-9A-F]{6})'\]", re.search(r"const SKY_RAIN = \[(.*?)\];", CARD_FILE.read_text(encoding="utf-8")).group(1))]
 
 
 def render(point: dict[str, Any], *, lang: str = "fr", width: int = 412) -> dict[str, Any]:
@@ -60,10 +60,26 @@ def amounts(days: str) -> list[str]:
     return [text(x) for x in re.findall(r'<b class="dm"[^>]*>(.*?)</b>', days)]
 
 
-def columns(html: str) -> list[dict[str, Any]]:
-    """The columns of rain: their x, width, height and colour."""
-    found = re.findall(r'<rect class="rc" x="([\d.]+)" y="[\d.-]+" width="([\d.]+)" height="([\d.]+)" rx="[\d.]+" fill="(#[0-9a-f]{6})"/>', html)
-    return [{"x": float(x), "w": float(w), "h": float(h), "fill": f} for x, w, h, f in found]
+def veil(html: str) -> tuple[list[dict[str, float]], list[str]]:
+    """The runs of the veil of a strip (where it starts and ends, its height: the fade of each goes from its top to its base), and
+    the colours of its steps in order, the same colour once."""
+    fades = {g: (float(a), float(b)) for g, a, b in re.findall(r'<linearGradient id="(\w+?)f" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="([\d.-]+)" y2="([\d.-]+)">', html)}
+    runs = []
+    for d, g in re.findall(r'<path d="([^"]+)" fill="url\(#\w+c\)" mask="url\(#(\w+?)m\)"/>', html):
+        x1, x0 = (float(v) for v in re.search(r" L([\d.-]+) [\d.-]+ L([\d.-]+) [\d.-]+Z$", d).groups())
+        top, base = fades[g]
+        runs.append({"x0": x0, "x1": x1, "h": round(base - top, 1)})
+    # the gradient the runs are filled with, found by the id they name: the ids are drawn at random (`uid`), so one of another
+    # gradient of the strip can end in "c" too (one render in 36, the first gradient of the strip, then read without its colours)
+    named = re.search(r'fill="url\(#(\w+c)\)" mask="url\(#\w+?m\)"', html)
+    shared = named and re.search(rf'<linearGradient id="{named.group(1)}"[^>]*>(.*?)</linearGradient>', html)
+    stops = re.findall(r'stop-color="(#[0-9A-F]{6})"', shared.group(1)) if shared else []
+    return runs, [c for i, c in enumerate(stops) if i == 0 or c != stops[i - 1]]
+
+
+def amounts_of_hours(hours: str) -> list[str]:
+    """What each hour writes under its rain: its amount, its chance, or nothing."""
+    return [text(x) for x in re.findall(r'<span class="pc"[^>]*>(.*?)</span>', hours)]
 
 
 def dry(point: dict[str, Any]) -> dict[str, Any]:
@@ -77,26 +93,22 @@ def dry(point: dict[str, Any]) -> dict[str, Any]:
     return point
 
 
-def legend() -> list[tuple[float, str]]:
-    return [(float(m), c) for m, c in re.findall(r'RainLegendClass\(([\d.]+), "(#[0-9a-f]{6})"', RAIN_LEGEND.read_text(encoding="utf-8"))]
-
-
-def test_the_scale_of_the_radar_is_in_the_title_of_the_days() -> None:
-    """A swatch per class of the site's radar (its last, 64 mm/h, said "32+"), every other bound and the unit; no line of its own."""
-    site = legend()
-    assert [m for m, _ in site][:8] == [0.1, 0.5, 1.0, 2.0, 4.0, 8.0, 16.0, 32.0]
+def test_the_scale_of_the_veil_is_in_the_title_of_the_days() -> None:
+    """A swatch per class of the radar in the colours of the veil, those of the drawn sky (its last, 32 mm/h, said "32+"), every
+    other bound and the unit; no line of its own."""
+    assert [m for m, _ in SKY_RAIN] == [0.1, 0.5, 1.0, 2.0, 4.0, 8.0, 16.0, 32.0]
     home = render(ANGOULEME)["home"]
     title = re.search(r'<div class="st"><b>10 jours · max et min</b><span>(.*?)</span></div>', home).group(1)
-    assert re.findall(r'background:(#[0-9a-f]{6})', title) == [c for _, c in site][:8]
+    assert re.findall(r'background:(#[0-9A-F]{6})', title) == [c for _, c in SKY_RAIN]
     assert text(title) == "0,1 1 4 16 32+ mm/h"
     assert "0.1 1 4 16 32+ mm/h" in text(render(ANGOULEME, lang="en")["home"])
     assert "soleil · pluie · vent" not in text(home) and "pluie · vent" not in text(home)
 
 
-def test_the_hours_write_no_amount_of_rain_the_days_write_theirs_and_no_chance() -> None:
-    """Made-up rain at every hour of 14 days (`rain_hourly`) and a chance of rain each hour and each day: the hours keep their
-    chance and write no amount ("mm" only in the unit of the scale), the days lose their chance and write their amount (the daily
-    total, since 2026-12-12)."""
+def test_the_hours_write_their_amount_or_else_their_chance_the_days_their_amount_and_no_chance() -> None:
+    """Made-up rain at every hour of 14 days (`rain_hourly`) and a chance of rain each hour and each day: past the nowcast and
+    AROME-PI (the first six hours, from the recorded answer: dry, then a little rain), each hour writes its amount; the days write
+    theirs (the daily total, since 2026-12-12) and no chance. Dry hours write their chance."""
     point = copy.deepcopy(ANGOULEME)
     point["rain_hourly"] = {"start_utc": HOUR, "interval_minutes": 60, "mm_per_step": [0.6] * 336}
     for h in point["hourly"]:
@@ -104,14 +116,39 @@ def test_the_hours_write_no_amount_of_rain_the_days_write_theirs_and_no_chance()
     for d in point["daily"]:
         d["rain_probability_pct"] = 80
     home = render(point)["home"]
-    assert re.sub(r"mm/h", "", text(hours_block(home))).count("mm") == 0 and " sec " not in f" {text(hours_block(home))} "
+    hours = amounts_of_hours(hours_block(home))
+    assert len(hours) == 72 and hours[6:] == ["0,6 mm"] * 66
+    assert all(x == "40 %" or x.endswith(" mm") for x in hours[:6]) and "40 %" in hours[:6] and " sec " not in f" {text(hours_block(home))} "
     assert amounts(days_block(home)) == ["21 mm", "0,5 mm", "4 mm", "8 mm", "sec", "sec", "sec", "0,8 mm", "sec", "sec"]
-    assert "40 %" in text(hours_block(home)) and "%" not in text(days_block(home))
+    assert "%" not in text(days_block(home))
+    parched = dry(ANGOULEME)
+    for h in parched["hourly"]:
+        h["precipitation_probability_pct"] = 40
+    assert amounts_of_hours(hours_block(render(parched)["home"])) == ["40 %"] * 72
 
 
-def test_the_hours_draw_a_column_per_quarter_hour_then_per_hour_in_the_colours_of_the_radar() -> None:
-    """Made up: the nowcast rains 2 mm/h from 20:20 to 20:30 UTC (its quarter hour, 20:15), AROME-PI 0.25 mm in its quarter hour
-    of 21:30 (the step that ends at 21:45), the hours 4 mm at 06:00 the next day and 20 mm 40 hours on, beyond the 24 hours in view; dry elsewhere."""
+def test_hours_with_neither_an_amount_nor_a_chance_leave_out_their_line() -> None:
+    """Made up: the hours dry and the answer without a chance of rain (as the recorded answer of Chamonix in the demo): no hour
+    writes anything under the rain, and the strip leaves that line out (15 px), as it did the line of the chance before the veil;
+    the home page of Chamonix went 1 to 13 px past the card with it."""
+    point = dry(ANGOULEME)
+    for h in point["hourly"]:
+        h["precipitation_probability_pct"] = None
+    hours = hours_block(render(point)["home"])
+    assert amounts_of_hours(hours) == []
+    wet = dry(ANGOULEME)
+    wet["hourly"][10]["precipitation_mm"] = 1.0
+    for h in wet["hourly"]:
+        h["precipitation_probability_pct"] = None
+    said = amounts_of_hours(hours_block(render(wet)["home"]))
+    assert len(said) == 72 and said[10] == "1 mm" and said.count("") == 71
+    height = lambda block: int(re.search(r'<div class="cols" style="width:[\d.]+px;height:(\d+)px">', block).group(1))  # noqa: E731
+    assert height(hours_block(render(wet)["home"])) - height(hours) == 15
+
+
+def test_the_hours_draw_their_rain_in_a_veil_at_the_finest_step_in_the_colours_of_the_drawn_sky() -> None:
+    """Made up: the nowcast rains 2 mm/h from 20:20 to 20:30 UTC, AROME-PI 0.25 mm in its quarter hour of 21:30 (the step that ends
+    at 21:45), the hours 4 mm at 06:00 the next day and 20 mm 40 hours on, beyond the hours in view; dry elsewhere."""
     point = dry(ANGOULEME)
     point["rain_nowcast"]["rate_5m_mm_h"] = [2.0, 2.0] + [0.0] * 10
     for step in point["short_term"]["steps"]:
@@ -121,17 +158,19 @@ def test_the_hours_draw_a_column_per_quarter_hour_then_per_hour_in_the_colours_o
         if h["time_utc"] in (HOUR + 10 * 3600, HOUR + 40 * 3600):
             h["precipitation_mm"] = 4.0 if h["time_utc"] == HOUR + 10 * 3600 else 20.0
     home = render(point)["home"]
-    cols = columns(hours_block(home))
-    assert [c["fill"] for c in cols] == ["#22c55e", "#2563eb", "#facc15", "#dc2626"]  # 2, 1, 4 and 20 mm/h
-    cw = 380 / 7  # 412 px wide: 380 inside, 7 hours in view (since 2026-12-12; 12 slots of 2 hours before)
-    assert cols[0]["w"] < cw / 4 + 0.5 and cols[1]["w"] < cw / 4 + 0.5  # a quarter hour of an hour's column
-    assert abs(cols[2]["w"] - (cw - 8 - 1)) < 0.1  # an hour: the whole column, 4 px off its sides, 1 px apart
-    assert cols[3]["x"] > 380  # scrolled to
+    runs, colours = veil(hours_block(home))
+    sky = dict(SKY_RAIN)
+    assert colours == [sky[2.0], sky[1.0], sky[4.0], sky[16.0]]  # 2, 1, 4 and 20 mm/h
+    cw = 380 / 7  # 412 px wide: 380 inside, 7 hours in view (since 2026-12-12)
+    starts = [(r["x0"], r["x1"]) for r in runs]
+    expected = [(cw / 3, cw / 2), (1.5 * cw, 1.75 * cw), (10 * cw, 11 * cw), (40 * cw, 41 * cw)]  # from 20:00 UTC, an hour a column
+    assert len(starts) == 4 and all(abs(a - x) < 0.1 and abs(b - y) < 0.1 for (a, b), (x, y) in zip(starts, expected, strict=True))
+    assert runs[3]["x0"] > 380  # scrolled to
     # No line under the hours since 2026-12-20 (the owner: "take the dash away"): a dry hour has nothing under it.
     assert 'class="rb"' not in hours_block(home)
 
 
-def test_the_height_of_a_column_is_logarithmic_each_class_one_notch_higher() -> None:
+def test_the_height_of_the_veil_is_logarithmic_each_class_one_notch_higher() -> None:
     point = dry(ANGOULEME)
     # Hours from now (after AROME-PI's six hours), mm (made up).
     rates = {8: 0.5, 10: 1.0, 12: 2.0, 14: 4.0, 16: 8.0, 18: 16.0, 20: 32.0, 22: 64.0}
@@ -139,17 +178,17 @@ def test_the_height_of_a_column_is_logarithmic_each_class_one_notch_higher() -> 
         k = (h["time_utc"] - HOUR) // 3600
         if k in rates:
             h["precipitation_mm"] = rates[k]
-    heights = [c["h"] for c in columns(hours_block(render(point)["home"]))]
+    heights = [r["h"] for r in veil(hours_block(render(point)["home"]))[0]]
     assert len(heights) == 8
     steps = [round(b - a, 1) for a, b in zip(heights, heights[1:], strict=False)]
     notch = 30 / math.log2(32 / 0.05)  # the zone is 30 px
-    assert all(abs(s - notch) <= 0.15 for s in steps[1:6]) and steps[6] == 0  # 64 mm/h no higher than 32
+    assert all(abs(s - notch) <= 0.2 for s in steps[1:6]) and steps[6] == 0  # 64 mm/h no higher than 32
     assert heights[-1] == 30
 
 
-def test_the_days_take_the_rain_hours_of_the_answer_by_three_hours() -> None:
+def test_the_days_draw_the_rain_hours_of_the_answer_in_a_veil_hour_by_hour() -> None:
     """Made-up `rain_hourly` for 14 days from the hour under way: 3 mm at 09:00, 10:00 and 11:00 (local) on the 27th, the 4th
-    to 7th days of the hours beyond `hourly`; one day all unknown (null), which has no columns but its amount (the daily total)
+    to 7th days of the hours beyond `hourly`; one day all unknown (null), which has no veil but its amount (the daily total)
     as every day."""
     point = copy.deepcopy(ANGOULEME)
     values: list[float | None] = [0.0] * 336
@@ -163,11 +202,10 @@ def test_the_days_take_the_rain_hours_of_the_answer_by_three_hours() -> None:
     home = render(point)["home"]
     days = days_block(home)
     assert 'class="rb"' not in days  # no line under the rain of the days (2026-12-20)
-    cols = columns(days)
-    assert [c["fill"] for c in cols] == ["#22c55e"]  # 3 mm/h, the bin 09:00 to 12:00
+    runs, colours = veil(days)
+    assert colours == [dict(SKY_RAIN)[2.0]] and len(runs) == 1  # 3 mm/h, from 09:00 to 12:00
     cw = 380 / 5  # 5 days in view on a phone (7 before 2026-12-12)
-    assert 5 * cw < cols[0]["x"] < 6 * cw  # the 27th is the sixth day
-    assert abs(cols[0]["x"] - (5 * cw + 6 + 9 / 24 * (cw - 12))) < 0.2 and abs(cols[0]["w"] - ((cw - 12) / 8 - 1)) < 0.2
+    assert abs(runs[0]["x0"] - (5 * cw + 6 + 9 / 24 * (cw - 12))) < 0.1 and abs(runs[0]["x1"] - (5 * cw + 6 + 12 / 24 * (cw - 12))) < 0.1
     assert amounts(days) == ["21 mm", "0,5 mm", "4 mm", "8 mm", "sec", "sec", "sec", "0,8 mm", "sec", "sec"]
 
 

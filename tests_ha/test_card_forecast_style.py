@@ -56,8 +56,12 @@ def strip(page: str, key: str) -> str:
 
 
 def tiles(page: str, key: str) -> list[str]:
-    """The text of each tile of a strip of the classic style."""
-    return [text(t) for t in re.split(r'<div class="kc">', strip(page, key))[1:]]
+    """The text of each tile of a strip of the classic style: its header (the hour or the day), then its body."""
+    part = strip(page, key)
+    heads = [text(x) for x in re.findall(r'<span class="ph[^"]*"[^>]*>(.*?)</span>', part)]
+    bodies = [text(x) for x in re.split(r'<div class="kc[ "][^>]*>', part)[1:]]
+    assert len(heads) == len(bodies), (len(heads), len(bodies))
+    return [f"{head} {body}" for head, body in zip(heads, bodies, strict=True)]
 
 
 def test_the_clouds_are_the_default_and_an_unknown_style_falls_back_to_them() -> None:
@@ -84,8 +88,8 @@ def test_the_classic_style_draws_a_tile_for_each_hour_and_each_day_and_no_clouds
 
 
 def test_an_hour_says_its_time_its_temperature_its_rain_and_its_wind() -> None:
-    """The first hour (20:00 local, 21 h in France) in the accent colour, the day's name at the first hour of a day, the rain of
-    the hour from 0.1 mm with a drop, else its chance from 10 %, nothing when dry; the gust from 40 km/h."""
+    """The first hour in the accent colour, its header the time of now (21 h 20 in France), the day's name at the first hour of a
+    day, the rain of the hour from 0.1 mm with a drop, else its chance from 10 %, nothing when dry; the gust from 40 km/h."""
     point = copy.deepcopy(ANGOULEME)
     hours = point["hourly"]
     hours[1]["precipitation_mm"], hours[2]["precipitation_mm"] = 1.24, 0.0  # made up
@@ -94,12 +98,12 @@ def test_an_hour_says_its_time_its_temperature_its_rain_and_its_wind() -> None:
     hours[1]["wind_gust_kmh"] = 65.0  # made up
     page = home(point, {"forecast_style": "classic"})
     h = tiles(page, "h")
-    assert h[0].startswith("21 h") and "10°" in h[0]
+    assert h[0].startswith("21 h 20") and "10°" in h[0]
     assert h[1].startswith("22 h") and "1,2" in h[1] and "raf. 65" in h[1]
     assert "40 %" in h[2] and "%" not in h[3]
     assert h[3].startswith("Lun")  # midnight: the first hour of Monday 23
     english = tiles(home(point, {"forecast_style": "classic"}, lang="en"), "h")
-    assert english[0].startswith("21:00") and "1.2" in english[1] and "gusts 65" in english[1] and english[3].startswith("Mon")
+    assert english[0].startswith("21:20") and "1.2" in english[1] and "gusts 65" in english[1] and english[3].startswith("Mon")
 
 
 def test_a_day_says_its_temperatures_its_rain_or_snow_and_its_wind() -> None:
@@ -147,8 +151,8 @@ def test_a_card_measured_too_tall_gives_back_the_gaps_of_the_tiles_then_lines_ne
     assert heights(roomy)[0] > heights(tight)[0] and heights(roomy)[1] > heights(tight)[1]
     assert "raf. 65" in text(strip(roomy, "h")) and "raf." not in text(strip(tight, "h"))
     assert 'class="kb"' not in strip(tight, "d")
-    for t in tiles(tight, "h")[:3]:  # the hour, the temperature, the wind (its unit in the legend of the strip)
-        assert re.fullmatch(r"\d+ h \d+° .*\d+", t), t
+    for t in tiles(tight, "h")[:3]:  # the hour (the time of now first), the temperature, the wind (its unit in the legend)
+        assert re.fullmatch(r"\d+ h( \d+)? \d+° .*\d+", t), t
     for t in tiles(tight, "d")[:3]:
         assert "°" in t and "km/h" in t, t
 

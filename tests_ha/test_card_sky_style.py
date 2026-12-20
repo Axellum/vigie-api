@@ -57,7 +57,7 @@ def test_the_sky_style_draws_a_case_for_each_hour_and_each_day_without_tiles_or_
     """The same hours and days as the clouds, in cases of the drawn sky: no tile of the classic style, no clouds in strokes nor
     dotted light of the clouds style; the first case twice as wide as the others."""
     sky, clouds = home(), home(config={"forecast_style": "clouds"})
-    assert len(hour_labels(sky)) == len(re.findall(r'<span class="hr[ "]', strip(clouds, "h"))) == 72
+    assert len(hour_labels(sky)) == len(re.findall(r'<span class="ph[ "]', strip(clouds, "h"))) == 72  # the headers of the clouds
     today = LORIENT["daily"][0]["date"]
     assert today == "2026-12-11"  # the recorded answer starts with today
     assert strip(sky, "d").count('<div class="dh">') == len([d for d in LORIENT["daily"] if d["date"] > today])  # the hours have today
@@ -293,10 +293,54 @@ def test_the_arc_of_the_sun_fills_with_the_light_only_where_the_answer_gives_it(
     assert len(re.findall(r'stroke="url\(#[^)]*su\)"', without)) >= 14
 
 
+# The figure of a graduation of the arc of the sun in the hours (`skyMarks`): its x, y (its foot), size and degrees.
+GRADUATION = re.compile(r'<text x="(-?[\d.]+)" y="(-?[\d.]+)" font-size="([\d.]+)" fill="#fff" fill-opacity="\.6">(30|60)\u00b0</text>')
+LIGHT = re.compile(r'<span class="lb2 sk-t" style="left:7px;top:([\d.]+)px;color:[^"]+">\d+&nbsp;W/m\u00b2</span>')
+
+
+def graduations(page: str) -> tuple[float, dict[str, tuple[float, float, float]]]:
+    """The width of the case of now and the figures of its graduations: degrees -> (x, foot, size)."""
+    w1, _ = first_case(page)
+    return w1, {deg: (float(x), float(y), float(size)) for x, y, size, deg in GRADUATION.findall(strip(page, "h"))}
+
+
+@pytest.mark.parametrize("dark", [True, False])
+def test_the_figures_of_the_graduations_of_30_and_60_are_written_in_the_case_of_now(dark: bool) -> None:
+    """The lines of 30 and 60 degrees cross the sky of the hours; the case of now writes their figures. They were written at the
+    start of the lines, an hour and 40 px left of the case: on the owner's card, 142 px left of its edge, never seen (2026-12-20).
+    Lorient at 08:15, before the light of the day: both 4 px inside the left edge of the case (it starts 2 px in), just over
+    their lines, under the top of the strip."""
+    w1, figures = graduations(home(dark=dark))
+    assert sorted(figures) == ["30", "60"], figures
+    for deg, (x, foot, size) in figures.items():
+        assert x == 6 and x + 3 * 0.6 * size <= w1 - 4, (deg, x, w1)
+        assert foot > size, (deg, foot)
+
+
+def test_a_figure_of_a_graduation_gives_way_to_the_light_of_the_hour() -> None:
+    """Made up: 40 W/m2 in the hour of now, the page a little too tall (the arc lower): the line of 30 degrees passes just over
+    the light written at the foot of the case. Its figure goes inside the right edge of the case, clear of it (5 px under its foot at
+    least); the one of 60, far above, stays on the left. Without that light, both on the left."""
+    point = copy.deepcopy(LORIENT)
+    point["sky_hourly"]["shortwave_wm2"][:3] = [40.0] * 3
+    page = home(point, squeeze=20)
+    w1, figures = graduations(page)
+    light = float(LIGHT.search(strip(page, "h")).group(1))
+    x, foot, size = figures["30"]
+    assert w1 / 2 < x and x + 3 * 0.6 * size <= w1 - 4, (x, w1)
+    assert figures["60"][0] == 6
+    for deg, (x, foot, _) in figures.items():
+        assert x > 7 + 52 or foot + 5 <= light + 1, (deg, x, foot, light)  # beside it or over it, never on it
+    point["sky_hourly"]["shortwave_wm2"][:3] = [0.0] * 3
+    _, figures = graduations(home(point, squeeze=20))
+    assert {deg: x for deg, (x, _, _) in figures.items()} == {"30": 6, "60": 6}
+
+
 def test_the_headers_take_the_colour_of_their_sunshine() -> None:
     """A day's header is plain glass without sun, gold in full sun (its hours of sunshine over its daylight); an hour's header the
-    same with the light of the hour over a clear sky's, plain at night and where the light is not given."""
-    glass, gold = "#22304a", "#a27a12"
+    same with the light of the hour over a clear sky's, plain at night and where the light is not given. The gold is dark enough
+    for the white of the labels (4.85:1; #a27a12 until the owner's choice C of 2026-12-20, 3.7:1)."""
+    glass, gold = "#22304a", "#8a680f"
 
     def heads(page: str, key: str, height: int) -> list[str]:
         return [x.lower() for x in re.findall(rf'y="0" width="[\d.]+" height="{height}" rx="\d" fill="(#[0-9A-Fa-f]{{6}})"', strip(page, key))]

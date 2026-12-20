@@ -144,6 +144,9 @@ def heights(html: str) -> list[int]:
 SKY_H, SKY_D = 16 + 17 - 4, 16 + 17 - 2
 # The line of the amounts of rain under the days (16 px, since 2026-12-12), from the daily amounts of Angoulême.
 AM = 16
+# The strips of the clouds style without the sky: since 2026-12-20 a header over each (22 and 26 px), the body of the hours 189 px
+# high (the rain in a veil 30 px high, its amount under it, the wind), that of the days 241 px less the 20 the header gave it.
+HOURS, DAYS = 22 + 189, 26 + 241 - 20
 
 
 def test_a_home_page_measured_too_tall_is_drawn_with_flatter_curves_never_flatter_than_set() -> None:
@@ -153,7 +156,7 @@ def test_a_home_page_measured_too_tall_is_drawn_with_flatter_curves_never_flatte
     over12 = heights(render(ANGOULEME, squeeze=12)["home"])
     assert over12[0] == drawn[0] - 4 and over12[1] == drawn[1] - 8
     # Past the band of the sky on one line, the days 13 px shorter still (their icons 4 px smaller, their foot 9 px shorter).
-    assert heights(render(ANGOULEME, squeeze=500)["home"]) == [192 - 26 + SKY_H, 241 - 52 + SKY_D + AM - 13]  # no chance per hour
+    assert heights(render(ANGOULEME, squeeze=500)["home"]) == [HOURS - 26 + SKY_H, DAYS - 52 + SKY_D + AM - 13]  # no chance per hour
 
 
 def test_a_home_page_still_too_tall_with_the_sky_on_one_line_is_drawn_tighter() -> None:
@@ -174,15 +177,16 @@ def test_a_home_page_still_too_tall_with_the_sky_on_one_line_is_drawn_tighter() 
 def test_a_home_page_still_over_at_its_tightest_brings_its_blocks_closer_then_flattens_the_days() -> None:
     """The rain of the hour and the pill of the season at once (the demo recorded on 2026-12-15): at its tightest a phone's card
     was still 5 px over at Biarritz, 10 at Chamonix at 300 px (the pill on two lines), and scrolled. What the card measures over
-    once the page is tight goes to the gaps between its blocks (4 px, 2 at least), then to the curve of the days (12 px at
-    most); a page tight at once is drawn as before, and the words of the blocks stay as they are."""
+    once the page is tight goes to the gaps between its blocks (4 px, 2 at least), then to the curve of the days (18 px at
+    most, 12 until the headers of the strips of 2026-12-20); a page tight at once is drawn as before, and the words of the blocks
+    stay as they are."""
     point = with_sunshine(ANGOULEME, [6.0] * 10)
     out = render(point, squeeze=100, again=(100, 103, 120, 1000))  # tight (rest 60), then 0, 3, 20 and 900 px over in all
     tight, same, closer, flatter, flattest = out["home"], *out["again"]
     gap = lambda page: int(re.search(r'<div class="pile" style="gap:(\d+)px">', page).group(1))  # noqa: E731
     assert [gap(p) for p in (tight, same, closer, flatter, flattest)] == [4, 4, 3, 2, 2]  # five gaps: 1 px closer each gives 5
     days = [heights(p)[1] for p in (tight, same, closer, flatter, flattest)]
-    assert days == [days[0]] * 3 + [days[0] - 10, days[0] - 12]  # 20 px: 10 from the gaps, 10 from the days; never more than 12
+    assert days == [days[0]] * 3 + [days[0] - 10, days[0] - 18]  # 20 px: 10 from the gaps, 10 from the days; never more than 18
     assert len({heights(p)[0] for p in (tight, flattest)}) == 1  # the hours as they were
     assert text(tight) == text(flattest)
     assert heights(render(point, squeeze=1000)["home"]) == heights(tight)  # tight at once: nothing measured over after it
@@ -196,10 +200,10 @@ def test_the_gusts_of_the_days_have_their_own_line_in_the_columns_and_go_once_th
     days = lambda page: text(page).split("10 jours", 1)[1]  # noqa: E731
     home, flattest, over = (render(ANGOULEME, squeeze=s)["home"] for s in (0, 40, 41))
     assert home.count('class="pc rf"') == 2 and "raf." in days(home)
-    assert heights(home) == [192 - 13 + SKY_H, 241 + 16 - 25 + SKY_D + AM]
-    assert flattest.count('class="pc rf"') == 2 and heights(flattest) == [192 - 26 + SKY_H, 241 + 16 - 52 + SKY_D + AM]
+    assert heights(home) == [HOURS - 13 + SKY_H, DAYS + 16 - 25 + SKY_D + AM]
+    assert flattest.count('class="pc rf"') == 2 and heights(flattest) == [HOURS - 26 + SKY_H, DAYS + 16 - 52 + SKY_D + AM]
     assert 'class="pc rf"' not in over and "raf." not in days(over)
-    assert heights(over) == [192 - 26 + SKY_H, 241 - 52 + SKY_D + AM]
+    assert heights(over) == [HOURS - 26 + SKY_H, DAYS - 52 + SKY_D + AM]
 
 
 def test_on_a_phone_now_stands_in_a_column_with_its_gauges_beside() -> None:
@@ -225,7 +229,8 @@ def test_a_text_of_now_measured_cut_puts_the_gauges_under_it_in_a_row() -> None:
 
 
 def day_names(html: str) -> list[str]:
-    return [text(b) for b in re.findall(r'<div class="dh"><b[^>]*>(.*?)</b>', html)]
+    """The names of the days, in the headers of their columns (since 2026-12-20)."""
+    return [text(b) for b in re.findall(r'<span class="ph[^"]*"[^>]*>(.*?)</span>', html.split('data-defil="d"', 1)[1])]
 
 
 def test_the_day_columns_are_wide_enough_for_the_day_and_its_date() -> None:
@@ -244,13 +249,14 @@ def test_the_day_columns_are_wide_enough_for_the_day_and_its_date() -> None:
 def test_every_hour_has_a_column_wide_enough_to_say_it_whole() -> None:
     """Until 2026-12-12 a phone showed the hours by 2 in columns of 32 px, too narrow for "21:00" (English said "21"). Since then
     an hour has its own column of 52 px or more ("less crowded, like Meridien"): 7 in view on a phone, the hour said whole. The
-    first hour of a day says the day's name: the hours go on over three days (from 2026-12-01), scrolled to."""
-    hours = lambda html: [text(x) for x in re.findall(r'<span class="hr[^"]*"[^>]*>(.*?)</span>', html)]  # noqa: E731
+    first hour of a day says the day's name: the hours go on over three days (from 2026-12-01), scrolled to. Since 2026-12-20
+    the hour is in the header of its column, the first one the time of now."""
+    hours = lambda html: [text(x) for x in re.findall(r'<span class="ph[^"]*"[^>]*>(.*?)</span>', html.split('data-defil="h"', 1)[1].split('data-defil="d"', 1)[0])]  # noqa: E731
     phone = render(ANGOULEME, lang="en", width=412)["home"]
-    assert hours(phone)[:5] == ["21:00", "22:00", "23:00", "Mon", "01:00"]
+    assert hours(phone)[:5] == ["21:20", "22:00", "23:00", "Mon", "01:00"]
     assert '<div class="defil" data-defil="h"><div class="cols" style="width:3908.6px' in phone  # 72 hours of 380 / 7 px
-    assert hours(render(ANGOULEME, lang="en", width=1200)["home"])[:5] == ["21:00", "22:00", "23:00", "Mon", "01:00"]
-    assert hours(render(ANGOULEME, width=412)["home"])[:5] == ["21 h", "22 h", "23 h", "Lun", "1 h"]
+    assert hours(render(ANGOULEME, lang="en", width=1200)["home"])[:5] == ["21:20", "22:00", "23:00", "Mon", "01:00"]
+    assert hours(render(ANGOULEME, width=412)["home"])[:5] == ["21 h 20", "22 h", "23 h", "Lun", "1 h"]
 
 
 def day_cells(html: str) -> list[str]:
@@ -281,13 +287,15 @@ def test_colour_only_where_it_says_something() -> None:
     2026-12-01). Since sketch A of 2026-12-01 the wind of now is in its gauge, in the colour of its band (under 20 km/h: green).
     Since 2026-12-20 (the owner: "A, the digit coloured") the wind and the gust of the hours and of the days take the colour of
     their step from 20 km/h, grey under it (tests_ha/test_card_strip_colours.py); the gust of the hours of the clouds style is
-    written from 60 km/h."""
+    written 5 km/h or more above the wind, as in the classic style (the sketch chosen that day: "the veil", the wind in figures)."""
     home = render(ANGOULEME, width=412)["home"]
     now = home.split('class="tuile"')[0]
     assert '<b style="color:#6FE3B0">12<small> km/h</small></b><small>SO · raf. 22</small>' in now
     assert re.search(r'font-size:\d+px;color:#[0-9a-f]{6}">[0-9]+°', now)  # the temperature in its colour (a mix of the ramp)
     hours = home.split('class="cols"')[1]
-    assert "<small" not in "".join(re.findall(r'<div class="vt">(.*?)</div>', hours))  # gusts of 18 to 26 km/h: left out
+    vt = re.findall(r'<div class="vt"><span[^>]*>(?:<svg.*?</svg>)?(\d+)</span>(.*?)</div>', hours)
+    assert len(vt) == 72 and vt[0][0] == "12" and re.fullmatch(r'<small style="color:#[0-9a-f]{6};font-weight:700">raf\.&nbsp;22</small>', vt[0][1])
+    assert all(("raf." in g) == (g != "") for _, g in vt)
     assert 'class="gauge"' not in home  # the gauge of the days of before
     css = CARD_FILE.read_text(encoding="utf-8")
     assert re.search(r"\n\.vt span\{[^}]*color:var\(--vc-t2\)", css) and re.search(r"\n\.vt2\{[^}]*color:var\(--vc-t2\)", css)
@@ -299,7 +307,7 @@ def test_colour_only_where_it_says_something() -> None:
         if h["time_utc"] >= 1_795_388_400 + 3 * 3600 and h["time_utc"] < 1_795_388_400 + 6 * 3600:
             h["wind_gust_kmh"] = 66.0
     stormy = render(point, width=412)["home"]
-    of_hour = re.search(r'<small style="color:(#[0-9a-f]{6});font-weight:700">85</small>', stormy.split('class="cols"')[1])
+    of_hour = re.search(r'<small style="color:(#[0-9a-f]{6});font-weight:700">raf\.&nbsp;85</small>', stormy.split('class="cols"')[1])
     of_day = re.search(r'<span class="pc rf" style="color:(#[0-9a-f]{6});font-weight:700">raf\. 66</span>', stormy)
     assert of_hour and of_day and of_hour.group(1) == of_day.group(1)  # one step from 60 km/h, one colour
     cells = day_cells(home)
@@ -346,14 +354,15 @@ def test_home_says_now_the_rain_of_the_hour_the_hours_and_the_days_without_credi
     assert "72 h · heure par heure" in home and "10 jours" in home and "Auj." in home  # "· max et min" left out under 352 px
     assert "10 jours · max et min" in text(render(ANGOULEME, width=412)["home"])
     assert "Données" not in home
-    # A column per hour (72 hours, 6 in view at 374 px) and per day (10, 4 in view); the current one and today ringed.
-    assert out["home"].count('class="cl"') == 72 + 10 and out["home"].count("box-shadow:inset") == 2
+    # A column per hour (72 hours, 6 in view at 374 px) and per day (10, 4 in view); the current one and today ringed (the ring
+    # over its column since 2026-12-20, under the header and the tile both).
+    assert out["home"].count('class="cl"') == 72 + 10 + 2 and out["home"].count("box-shadow:inset") == 2
 
 
 def test_on_a_wall_screen_the_hours_go_one_by_one_over_ten_days() -> None:
     home = render(ANGOULEME, width=1200)["home"]
     assert "72 h · heure par heure" in text(home) and "10 jours · max et min" in text(home)
-    assert home.count('class="cl"') == 72 + 10
+    assert home.count('class="cl"') == 72 + 10 + 2  # and the two rings
 
 
 def columns(html: str) -> str:
