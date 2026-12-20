@@ -3201,7 +3201,7 @@ function hoursSky(c, w, cut = 0, give = 0) {
     clear.push({ x: w1 - 50, y: base - band + 2, w: 44, h: 14 });
   }
   for (const q of amounts) {
-    labels += `<span class="lb2 sk-t" style="left:${r1(q.x - 30)}px;width:60px;text-align:center;top:${r1(base - 15)}px;color:${stripTone(I, 'rain', q.mm)}">${mmText(c, q.mm)}</span>`;
+    labels += `<span class="lb2 sk-t" style="left:${r1(q.x - 30)}px;width:60px;text-align:center;top:${r1(base - 15)}px;color:${stripTone(I, 'rain', Math.max(q.mm, 0.1))}">${mmText(c, q.mm)}</span>`;
     clear.push({ x: q.x - 20, y: base - 14, w: 40, h: 14 });
   }
   svg += bar.filter((q) => q.b - q.a > 1.5).map((q) => `<rect x="${r1(q.a + 0.5)}" y="${r1(base + 1)}" width="${r1(q.b - q.a - 1)}" height="3" rx="1" fill="${q.r > 0 ? skyRainColour(q.r) : '#FFFFFF'}" fill-opacity="${q.r > 0 ? 0.95 : 0.12}"/>`).join('');
