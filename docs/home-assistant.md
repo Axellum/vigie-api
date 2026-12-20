@@ -601,8 +601,9 @@ on both), and on the scene of the beach, dark in both themes.
 step, the same as in the tables of the Sea and the Mountain, and keeps the colour of the text under the first: the wind and the
 gusts from 20, 30, 40 and 60 km/h; the rain of an hour in the classes of the radar, and the rain of a day in the class of its
 wettest hour; the chance of rain from 30 and 60 % in the first two classes of the radar; the sunshine of a day from 1, 3 and 6
-hours in golds; the fresh snow from 1, 5 and 20 cm in lavenders; the temperatures in their own colours. Each reads at 4.5:1 at
-least on the card, on a day's tile, a night's and a sunny column of the clouds style, in both themes. No dash: a value the
+hours in golds; the fresh snow from 1, 5 and 20 cm in lavenders. Each reads at 4.5:1 at least on the card, on a day's tile, a
+night's and a sunny column of the clouds style, in both themes. The temperatures keep the colours of their scale: on the classic
+tiles they read as they are, and the clouds style makes each read on its column where it is written. No dash: a value the
 answer does not give is left out; the days of the classic style have no bar from their low to their high, and the rain of the
 clouds style no line under it.
 

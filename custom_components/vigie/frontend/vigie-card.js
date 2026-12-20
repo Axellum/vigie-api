@@ -879,10 +879,6 @@ function stripGrounds(theme) {
 // A figure of the strips in the colour of its step (the owner, 2026-12-20: "A, the digit coloured"), readable there at 4.5:1;
 // null under the first step, where the figure keeps the colour of its text.
 const stripTone = (P, kind, v, station) => { const col = scaleColour(P, kind, v, station); return col && readableOn(col, stripGrounds(lightPalette(P) ? 'light' : 'dark')); };
-// A temperature written in the tiles of the classic style: its colour (`tempColour`), lightened (dark theme) or darkened (light)
-// where a ground of the strips needs it, the gold of a sunny day first. The clouds style makes each of its figures read on its
-// column, where it is written (`tempOnGlow`).
-const stripTemp = (P, v) => readableOn(tempColour(P, v), stripGrounds(lightPalette(P) ? 'light' : 'dark'));
 // The wettest hour of each local day, in mm in an hour (`rain_hourly`, else the hours of `hourly`), per answer: a day's rain takes
 // the class of the radar of that hour, as its total in the classes of a rate would end violet (40 mm in a day).
 const DAY_PEAKS = new WeakMap();
@@ -2380,7 +2376,8 @@ const sunDot = (s, col) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" 
 const tileBg = (P, day) => (day === false ? alpha(P.lueurNuit, 0.14) : alpha(P.texte, 0.06));
 
 // The hours (72 hours, as many in view as in the clouds): the hour (the day's name at its first hour), the icon, the
-// temperature, the rain of the hour (its amount from 0.1 mm, else its chance from 10 % when the forecast gives one, nothing when
+// temperature in the colour of its scale (`tempColour`, which reads on the card and on both tiles: the owner, 2026-12-20, "the
+// proposal"), the rain of the hour (its amount from 0.1 mm, else its chance from 10 % when the forecast gives one, nothing when
 // dry or unknown), the wind from where it comes, the gust from 40 km/h (in its colour from 60), and the bolt of a storm. `cut`:
 // px the card is over (at most 26): the tiles give them back from their gaps, then leave out the line of the gusts; below 0,
 // px the page leaves under the strips (see `_render`), which the tiles take.
@@ -2408,7 +2405,7 @@ function hoursClassic(c, w, cut = 0) {
     const gc = num(x.gust) ? stripTone(P, 'gust', x.gust) : null, wc = num(x.wind) ? stripTone(P, 'wind', x.wind) : null;
     const gust = hasG ? `<small class="kg"${gc ? ` style="color:${gc};font-weight:700"` : ''}>${num(x.gust) && x.gust >= 40 ? `${c.t('gusts_abbr')} ${c.fmt(x.gust)}` : ''}</small>` : '';
     // An unknown value is left out, never a dash (the owner, 2026-12-20: "take the dash away").
-    return `<div class="kc">${when}${icon(P, x.kind, 30)}<span class="kt" style="color:${stripTemp(P, x.t)}">${num(x.t) ? `${c.fmt(x.t)}°` : ''}</span>${rain}` +
+    return `<div class="kc">${when}${icon(P, x.kind, 30)}<span class="kt" style="color:${tempColour(P, x.t)}">${num(x.t) ? `${c.fmt(x.t)}°` : ''}</span>${rain}` +
       `<span class="kv"${wc ? ` style="color:${wc}"` : ''}>${num(x.wind) ? `${num(x.deg) ? arrow(11, x.deg, wc || P.t3) : ''}${c.fmt(x.wind)}` : ''}</span>${gust}</div>`;
   }).join('') + '</div>';
   return `<div class="bloc">${s}</div></div></div>`;
@@ -2432,7 +2429,7 @@ function daysClassic(c, w, nMax, cut = 0, rest = 0) {
   s += `<div class="gr kl" style="top:0;height:${H}px;grid-template-columns:repeat(${n},minmax(0,1fr))">` + list.map((d, i) => {
     const lv = stormOfDay(c, d.date), zap = lv ? boltInline(13, stormColour(P, lv)) : '';
     const name = i === 0 ? `<b class="kd" style="color:${P.accent}">${c.t('today_short')}${zap}</b>` : `<b class="kd">${c.dayName(d.date)} ${Number(d.date.slice(8))}${zap}</b>`;
-    const deg = (v, b) => (num(v) ? (b ? `<b style="color:${stripTemp(P, v)}">${c.fmt(v)}°</b>` : `<span style="color:${stripTemp(P, v)}">${c.fmt(v)}°</span>`) : '');
+    const deg = (v, b) => (num(v) ? (b ? `<b style="color:${tempColour(P, v)}">${c.fmt(v)}°</b>` : `<span style="color:${tempColour(P, v)}">${c.fmt(v)}°</span>`) : '');
     const temps = `<span class="kx">${deg(d.tmax, true)}${deg(d.tmin, false)}</span>`;
     let rain = '<span class="kr"></span>';
     if (num(d.snowfall_cm) && d.snowfall_cm >= 1) {

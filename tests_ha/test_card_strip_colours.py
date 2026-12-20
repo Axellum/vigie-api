@@ -3,10 +3,12 @@ coloured", the steps of the tables of the Sea and the Mountain with those the st
 away", the four of them: the bar of the classic days, the "-" of an unknown value, the dash between the wind and its gust in the
 drawn sky, the line under the rain of the clouds style).
 
-Each colour reads at 4.5:1 at least on the grounds of the strips in both themes, worked out here: each card, and on it a day's tile,
-a night's, and a sunny column of the clouds style (the gold of the sun at 25 %, 35 % in the light theme). Under the first step a
-figure keeps the colour of its text. The rain of a day takes the class of the radar of its wettest hour. The card runs in Node
-outside a browser.
+Each colour of a step reads at 4.5:1 at least on the grounds of the strips in both themes, worked out here: each card, and on it a
+day's tile, a night's, and a sunny column of the clouds style (the gold of the sun at 25 %, 35 % in the light theme). Under the first
+step a figure keeps the colour of its text. The rain of a day takes the class of the radar of its wettest hour. The temperatures keep
+the colours of their scale (the owner, 2026-12-20: "the proposal", seen on a board of the classic style in the cold): in the classic
+style they read on the card and its tiles as they are, and the clouds style makes each read on its column where it is written. The
+card runs in Node outside a browser.
 """
 
 from __future__ import annotations
@@ -51,7 +53,7 @@ process.stdout.write(vm.runInContext(`(() => {
   for (const dark of [true, false]) {
     const P = makeContext('fr', dark, 412, null, { type: 'custom:vigie-card' }).P, tones = {}, below = {};
     for (const [kind, vs] of Object.entries(i.steps)) { tones[kind] = vs.map((v) => stripTone(P, kind, v)); below[kind] = stripTone(P, kind, i.below[kind]); }
-    out[dark ? 'dark' : 'light'] = { texte: P.texte, night: P.lueurNuit, tones, below, temps: i.degrees.map((d) => stripTemp(P, d)) };
+    out[dark ? 'dark' : 'light'] = { texte: P.texte, night: P.lueurNuit, tones, below, temps: i.degrees.map((d) => tempColour(P, d)) };
   }
   return JSON.stringify(out);
 })()`, context));
@@ -77,9 +79,33 @@ def test_each_figure_of_the_strips_reads_at_4_5_to_1_on_their_grounds(theme: str
     grounds = [g for card in CARDS[theme] for g in (rgb(card), over(card, out["texte"], 15 / 255), over(card, out["night"], 36 / 255),
                                                     over(card, gold, share))]
     inks = [(kind, v, c) for kind, cs in out["tones"].items() for v, c in zip(STEPS[kind], cs, strict=True)]
-    inks += [("temp", d, c) for d, c in zip(DEGREES, out["temps"], strict=True)]
     worst = min((contrast(rgb(c), g), kind, v, c) for kind, v, c in inks for g in grounds)
     assert worst[0] >= 4.5, worst
+
+
+def lab(hex_colour: str) -> tuple[float, float, float]:
+    """CIE L*a*b* (D65) of an sRGB colour."""
+    lin = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb(hex_colour)]
+    x = (0.4124 * lin[0] + 0.3576 * lin[1] + 0.1805 * lin[2]) / 0.95047
+    y = 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+    z = (0.0193 * lin[0] + 0.1192 * lin[1] + 0.9505 * lin[2]) / 1.08883
+    f = [v ** (1 / 3) if v > 0.008856 else 7.787 * v + 16 / 116 for v in (x, y, z)]
+    return 116 * f[1] - 16, 500 * (f[0] - f[1]), 200 * (f[1] - f[2])
+
+
+@pytest.mark.parametrize("theme", ["dark", "light"])
+def test_the_temperatures_of_the_classic_tiles_are_those_of_their_scale_and_read_on_the_card_and_both_tiles(theme: str) -> None:
+    """In their own colours, not lightened for the gold of the clouds style, which the classic tiles never have: they read at 4.5:1
+    on each card and on a day's tile and a night's over it, and -5, -10 and -15 stay apart as in their scale (a colour difference of 6 at least,
+    7.9 between -5 and -10 in the light theme: 1.9 in the dark theme when they were lightened for the gold)."""
+    out = colours()[theme]
+    grounds = [g for card in CARDS[theme] for g in (rgb(card), over(card, out["texte"], 15 / 255), over(card, out["night"], 36 / 255))]
+    worst = min((contrast(rgb(c), g), d, c) for d, c in zip(DEGREES, out["temps"], strict=True) for g in grounds)
+    assert worst[0] >= 4.5, worst
+    temps = dict(zip(DEGREES, out["temps"], strict=True))
+    for a, b in ((-5, -10), (-10, -15)):
+        gap = sum((p - q) ** 2 for p, q in zip(lab(temps[a]), lab(temps[b]), strict=True)) ** 0.5
+        assert gap >= 6, (a, b, temps[a], temps[b], gap)
 
 
 @pytest.mark.parametrize("theme", ["dark", "light"])
@@ -98,8 +124,8 @@ def test_a_figure_under_the_first_step_keeps_its_text_colour_and_each_step_has_i
 @pytest.mark.parametrize("style", ["classic", "clouds"])
 def test_every_temperature_written_in_the_strips_reads_where_it_is(style: str, by: int) -> None:
     """The hours and the days, the peaks and dips of the one curve of the days alike (Lorient, and colder by 20: its frost). In the
-    classic style each takes its strip colour (lightened for the gold in the dark theme); in the clouds style each is made to read
-    on its column where it is written (`tempOnGlow`)."""
+    classic style each takes the colour of its scale; in the clouds style each is made to read on its column where it is written
+    (`tempOnGlow`)."""
     temps = dict(zip(DEGREES, colours()["dark"]["temps"], strict=True))
     page = home(colder(LORIENT, by), {"forecast_style": style})
     for key in ("h", "d"):
