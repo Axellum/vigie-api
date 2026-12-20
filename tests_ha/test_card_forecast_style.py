@@ -163,7 +163,9 @@ def test_the_editor_offers_the_three_styles_in_both_languages() -> None:
     the form, once it writes the two, drops it."""
     assert "const FORECAST_STYLES = ['clouds', 'classic', 'sky'];" in SOURCE
     assert "...['hours_style', 'days_style'].map((name) => ({ name, selector: { select: { mode: 'dropdown', options: FORECAST_STYLES.map(" in SOURCE
-    assert "const cf = this._config, both = FORECAST_STYLES.includes(cf.forecast_style) ? cf.forecast_style : FORECAST_STYLES[0];" in SOURCE
+    # The styles the form shows, and those `_fromForm` compares with: one function (`formStyles`).
+    assert "const both = FORECAST_STYLES.includes(cf.forecast_style) ? cf.forecast_style : FORECAST_STYLES[0];" in SOURCE
+    assert "const cf = this._config, styles = formStyles(cf);" in SOURCE
     assert "delete config.forecast_style;" in SOURCE
     for key in ("hours_style", "days_style", "forecast_clouds", "forecast_classic", "forecast_sky", "forecast_style_help"):
         assert SOURCE.count(f"{key}: '") == 2, key  # French and English
