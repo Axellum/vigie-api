@@ -69,7 +69,10 @@ def veil(html: str) -> tuple[list[dict[str, float]], list[str]]:
         x1, x0 = (float(v) for v in re.search(r" L([\d.-]+) [\d.-]+ L([\d.-]+) [\d.-]+Z$", d).groups())
         top, base = fades[g]
         runs.append({"x0": x0, "x1": x1, "h": round(base - top, 1)})
-    shared = re.search(r'<linearGradient id="\w+c"[^>]*>(.*?)</linearGradient>', html)
+    # the gradient the runs are filled with, found by the id they name: the ids are drawn at random (`uid`), so one of another
+    # gradient of the strip can end in "c" too (one render in 36, the first gradient of the strip, then read without its colours)
+    named = re.search(r'fill="url\(#(\w+c)\)" mask="url\(#\w+?m\)"', html)
+    shared = named and re.search(rf'<linearGradient id="{named.group(1)}"[^>]*>(.*?)</linearGradient>', html)
     stops = re.findall(r'stop-color="(#[0-9A-F]{6})"', shared.group(1)) if shared else []
     return runs, [c for i, c in enumerate(stops) if i == 0 or c != stops[i - 1]]
 
