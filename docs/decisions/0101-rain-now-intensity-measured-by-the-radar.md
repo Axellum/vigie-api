@@ -20,13 +20,13 @@ intensity is the hour's of a grid of kilometres; the radar measures the 5 minute
 **Where the radar measures rain on the place** (ADR 0082: at least 0.1 mm/h in the pixel of the place, or 0.5 mm/h within 1 km),
 the intensity of the model's rain is the radar's; the kind stays the model's:
 
-- rain (61, 63, 65) and showers (80, 81, 82) keep their family and take the intensity of the rate measured: slight below 2.5 mm/h,
-  moderate below 7.6, heavy from 7.6 (the bounds ADR 0082 already uses for a code without precipitation). The rate is the class of
-  the pixel of the place, else the strongest class within 1 km, as in ADR 0082. A rate below the model's lowers it too: 0.5 mm/h
+- rain (61, 63, 65) and showers (80, 81, 82) keep their family and take the intensity of the rate measured: slight below 2 mm/h,
+  moderate below 8, heavy from 8 (see the bounds below). The rate is the class of the pixel of the place, else the strongest
+  class within 1 km, as in ADR 0082. A rate below the model's lowers it too: 0.5 mm/h
   measured on the place where the model says heavy rain is a slight rain.
 - drizzle (51, 53, 55) is kept under a slight rate and becomes rain (63, 65) at a moderate or heavy one. The radar cannot tell a
   drizzle from a slight rain (both are its first classes, and ADR 0082 leaves drizzle to the model for that reason), but a rate of
-  2.5 mm/h or more is not a drizzle: it is the case of 2026-12-20 with another code of the model.
+  2 mm/h or more is not a drizzle: it is the case of 2026-12-20 with another code of the model.
 - thunderstorms (95, 96, 99), snow (71 to 77, 85, 86), freezing drizzle and freezing rain (56, 57, 66, 67) stay the model's: the
   radar's classes do not say hail, snow or ice, and a code of thunderstorm already tells the worst.
 - the model's rain under freezing temperatures keeps its family: the model knows rain from snow (ADR 0082); only a code without
@@ -36,10 +36,15 @@ the intensity of the model's rain is the radar's; the kind stays the model's:
 1 km), the model's code is kept as it is: the classes of the radar a few kilometres away are not the place's, and the forecast's
 step is a forecast.
 
-**The bounds** are two constants (`MODERATE_FROM_MM_H`, `HEAVY_FROM_MM_H` of `app/services/rain_now.py` and of
-`custom_components/vigie/rain_now.py`). The app and the card of Home Assistant word the intensity of the rain of the hour with
-other bounds (moderate from 1 mm/h, heavy from 3): which bounds the code of now should use is the owner's decision, open when this
-was written; changing them changes these two constants and the expected values of the tests.
+**The bounds: moderate from 2 mm/h, heavy from 8** (`MODERATE_FROM_MM_H`, `HEAVY_FROM_MM_H` of `app/services/rain_now.py` and of
+`custom_components/vigie/rain_now.py`), for a code without precipitation turned into rain as well: they replace the bounds of
+2.5 and 7.6 mm/h of ADR 0082. The radar gives classes (0.1, 0.5, 1, 2, 4, 8, 16, 32, 64 mm/h, the lowest rate of each): the
+bounds of the WMO, 2.5 and 7.6, fall inside the classes of 2 to 4 and of 4 to 8 mm/h. Set on the edges of the classes, each class
+goes where most of it lies: up to the class of 1 mm/h slight, the classes of 2 and 4 moderate, from the class of 8 heavy. The
+owner chose these bounds on 2026-12-20 at 17:21 (Paris time), answering the question of the bounds of the intensity:
+« C : 2 et 8 mm/h (Recommandé) ». The
+words of the app and of the card for the rain of the hour (moderate from 1 mm/h, heavy from 3) are to be set on the same bounds
+in a change of their own.
 
 **Where it goes.**
 
@@ -55,8 +60,11 @@ was written; changing them changes these two constants and the expected values o
 ## Consequences
 
 - No new request and no new field: the classes are already read for "it rains now".
-- **A class, not a rate.** The rate is the lowest of its class (ADR 0082): the class of 2 to 4 mm/h is read as 2, slight with the
-  bounds above; the class of 4 to 8 as 4, moderate.
+- **A class, not a rate.** The rate is the lowest of its class (ADR 0082): the class of 2 to 4 mm/h is read as 2, moderate; the
+  class of 4 to 8 as 4, moderate; the class of 8 to 16 as 8, heavy.
+- **Until the app and the card take the same bounds**, two classes are worded differently on the same screen: the class of 1 to 2
+  mm/h is a slight rain for the code of now and a moderate one for the words of the hour, the class of 4 to 8 a moderate rain for
+  the code and a heavy one for the words of the hour.
 - **Showers.** A heavy shower measured turns the model's 80 or 81 into 82, which the WMO table calls violent showers.
 - **The steps of the hour are unchanged**: `rain_nowcast` keeps the forecast's rates; the card and the app word the rain of the hour
   from them and from the radar's rate of now, with their own bounds.
@@ -69,3 +77,8 @@ was written; changing them changes these two constants and the expected values o
   before (ADR 0100), not a measure; the model's code stays.
 - **Every code of precipitation set from the radar** (snow and thunderstorms included): the radar's classes say how much falls, not
   what falls.
+- **The bounds of the WMO read on the lowest rate of a class** (2.5 and 7.6 mm/h, those of ADR 0082): the class of 2 to 4 mm/h,
+  mostly above 2.5, would be a slight rain, and three classes would be worded differently by the code of now and by the words of
+  the hour of the app and of the card.
+- **The bounds of the app and of the card** (moderate from 1 mm/h, heavy from 3): one set of bounds everywhere at once, but a
+  heavy rain, and violent showers (82), from the class of 4 to 8 mm/h.

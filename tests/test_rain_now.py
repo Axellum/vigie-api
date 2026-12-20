@@ -621,7 +621,7 @@ async def test_the_point_says_rain_now_with_a_shower_close_by_and_keeps_the_mode
 
 # The classes of the radar (the lowest rate of each, mm/h) and the intensity each one gives the model's rain: 0 slight, 1 moderate,
 # 2 heavy (``rain_now.MODERATE_FROM_MM_H`` and ``rain_now.HEAVY_FROM_MM_H``).
-LEVEL_OF_CLASS = [(0.1, 0), (0.5, 0), (1.0, 0), (2.0, 0), (4.0, 1), (8.0, 2), (16.0, 2), (32.0, 2), (64.0, 2)]
+LEVEL_OF_CLASS = [(0.1, 0), (0.5, 0), (1.0, 0), (2.0, 1), (4.0, 1), (8.0, 2), (16.0, 2), (32.0, 2), (64.0, 2)]
 
 
 def test_the_heavy_shower_of_2026_12_20_is_heavy_rain_not_the_models_slight_rain() -> None:
@@ -633,7 +633,14 @@ def test_the_heavy_shower_of_2026_12_20_is_heavy_rain_not_the_models_slight_rain
 
 
 def test_the_bounds_of_the_intensity() -> None:
-    assert (rain_now_module.MODERATE_FROM_MM_H, rain_now_module.HEAVY_FROM_MM_H) == (2.5, 7.6)
+    """The owner's choice of 2026-12-20: the bounds of the WMO (2.5 and 7.6 mm/h) set on the edges of the classes of the radar."""
+    assert (rain_now_module.MODERATE_FROM_MM_H, rain_now_module.HEAVY_FROM_MM_H) == (2.0, 8.0)
+    # A code without precipitation turned into rain takes the same bounds, at the rate measured or the forecast's step of now.
+    assert weather_code_now(3, RainNow(image_utc=0, at_mm_h=1.0, near_mm_h=1.0), 13.6) == 61
+    assert weather_code_now(3, RainNow(image_utc=0, at_mm_h=2.0, near_mm_h=2.0), 13.6) == 63
+    assert weather_code_now(3, RainNow(image_utc=0, at_mm_h=8.0, near_mm_h=8.0), 13.6) == 65
+    close_by = RainNow(image_utc=0, at_mm_h=0.0, near_mm_h=0.0, far_mm_h=4.0)
+    assert [weather_code_now(3, close_by, 13.6, step) for step in (1.99, 2.0, 7.99, 8.0)] == [61, 63, 63, 65]
 
 
 @pytest.mark.parametrize(("rate", "level"), LEVEL_OF_CLASS)

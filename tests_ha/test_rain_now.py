@@ -247,6 +247,9 @@ HEAVY = {"wet": True, "at_mm_h": 16.0, "near_mm_h": 16.0, "far_mm_h": 16.0}
         ({"weather_code": 80, "temp_c": 9.0}, place(**HEAVY), (82, 80)),  # showers stay showers
         ({"weather_code": 65, "temp_c": 9.0}, place(at_mm_h=0.5, near_mm_h=1.0), (61, 65)),  # a slight rain measured
         ({"weather_code": 61, "temp_c": 9.0}, place(), (63, 61)),  # 4 mm/h: moderate
+        ({"weather_code": 61, "temp_c": 9.0}, place(at_mm_h=2.0, near_mm_h=2.0), (63, 61)),  # moderate from 2 mm/h
+        ({"weather_code": 63, "temp_c": 9.0}, place(at_mm_h=1.0, near_mm_h=1.0), (61, 63)),  # slight below
+        ({"weather_code": 81, "temp_c": 9.0}, place(at_mm_h=8.0, near_mm_h=8.0), (82, 81)),  # heavy from 8 mm/h
         ({"weather_code": 53, "temp_c": 9.0}, place(**HEAVY), (65, 53)),  # a heavy rate is not drizzle
         ({"weather_code": 53, "temp_c": 9.0}, place(at_mm_h=0.5, near_mm_h=1.0), (53, None)),  # a slight one may be: kept
         ({"weather_code": 95, "temp_c": 9.0}, place(**HEAVY), (95, None)),  # a thunderstorm stays the model's

@@ -229,7 +229,7 @@ class CurrentWeather(BaseModel):
         "(`rain_nowcast.wet_now`) turns a code without precipitation into rain (61, 63, 65, or snow 71, 73, 75 under 0.5 deg C, at "
         "the rate measured on the place, else at the rate of the forecast's step of now); rain measured on the place sets the "
         "intensity of the model's rain (61, 63, 65) or showers (80, 81, 82), and turns its drizzle (51 to 55) into rain at a "
-        "moderate or heavy rate (slight below 2.5 mm/h, heavy from 7.6); no rain now with no rain measured within 1 km turns a "
+        "moderate or heavy rate (slight below 2 mm/h, heavy from 8); no rain now with no rain measured within 1 km turns a "
         "code of rain (61 to 65, 80 to 82) into 3 (overcast); `model_weather_code` then keeps the model's code",
     )
     model_weather_code: Optional[int] = Field(

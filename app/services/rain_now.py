@@ -342,9 +342,10 @@ DRIZZLE_CODES = frozenset({51, 53, 55})
 CLOUDY_CODE = 3  # overcast: what is left of a sky the model said rainy when the radar measures no rain
 SNOW_BELOW_C = 0.5
 # The bounds of the intensity of the rain of now (mm/h): slight below ``MODERATE_FROM_MM_H``, moderate below ``HEAVY_FROM_MM_H``, heavy
-# from it (WMO). The radar's rate is the lowest of its class (ADR 0082): 2 mm/h is the class of 2 to 4 mm/h.
-MODERATE_FROM_MM_H = 2.5
-HEAVY_FROM_MM_H = 7.6
+# from it. The radar's rate is the lowest of its class (ADR 0082): the bounds of the WMO (2.5 and 7.6 mm/h) set on the edges of the
+# classes, each class where most of it lies (the class of 2 to 4 mm/h is moderate, the one of 8 to 16 heavy; ADR 0101).
+MODERATE_FROM_MM_H = 2.0
+HEAVY_FROM_MM_H = 8.0
 
 
 def intensity_of(rate_mm_h: float) -> int:
