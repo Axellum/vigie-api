@@ -6,6 +6,8 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
 
+from app.models.stale_answer import StaleAge
+
 NoticesStatus = Literal["available", "unavailable"]
 
 
@@ -46,7 +48,7 @@ class NuclearNotice(BaseModel):
     derived: list[str] = Field(default_factory=list, description="The fields worked out by Vigie, not given by the ASNR (`site`, `ines_level`)")
 
 
-class NuclearNotices(BaseModel):
+class NuclearNotices(StaleAge):
     status: NoticesStatus = Field(description="`available`, or `unavailable` when the feed could not be read and no copy is kept")
     lat: Optional[float] = Field(default=None, description="The asked position")
     lon: Optional[float] = None

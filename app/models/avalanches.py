@@ -6,6 +6,8 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
 
+from app.models.stale_answer import StaleAge
+
 # European Avalanche Danger Scale (EAWS CAAML v6 `mainValue` -> numeric level 1..5).
 EAWS_DANGER_LEVELS: dict[str, int] = {
     "low": 1,
@@ -138,7 +140,7 @@ class AvalancheBulletin(BaseModel):
     attribution: str = Field(..., description="Required attribution line and licence for this bulletin.")
 
 
-class AvalancheStatus(BaseModel):
+class AvalancheStatus(StaleAge):
     """Compact avalanche summary attached to `PointResponse.avalanche` inside covered Alpine regions.
 
     Informative only: avalanche danger levels do not modify `local_alert_level`.
@@ -170,7 +172,7 @@ class AvalancheStatus(BaseModel):
     attribution: str = Field(..., description="Required provider attribution and licence.")
 
 
-class AvalancheCellRegion(BaseModel):
+class AvalancheCellRegion(StaleAge):
     """The answer for one region a grid cell touches (`cell_regions` of `GET /v1/avalanches`, ADR 0092).
 
     A client that sends the node of a grid cell instead of its position (the site, which keeps the visitor's position in the browser)
@@ -192,7 +194,7 @@ class AvalancheCellRegion(BaseModel):
     attribution: Optional[str] = Field(default=None, description="Required provider attribution and licence, when its source was consulted.")
 
 
-class AvalancheResponse(BaseModel):
+class AvalancheResponse(StaleAge):
     """Full response returned by `GET /v1/avalanches`."""
 
     version: str

@@ -28,3 +28,26 @@ class StaleAnswer(BaseModel):
             if self.stale:
                 data["stale"], data["fetched_age_s"] = stale, age
         return data
+
+
+class StaleAge(BaseModel):
+    """``fetched_age_s`` for an answer that always carries its ``stale`` flag (an avalanche bulletin, the nuclear notices): right after
+    ``stale``, and only when it is true; a fresh answer reads as it always did."""
+
+    fetched_age_s: Optional[int] = Field(
+        default=None, ge=0, description="Age of the answer served when `stale` (seconds, since the source gave it); absent when fresh"
+    )
+
+    @model_serializer(mode="wrap")
+    def _age_when_stale(self, handler: SerializerFunctionWrapHandler):  # no return type: the JSON schema stays the model's
+        data = handler(self)
+        if isinstance(data, dict):
+            age = data.pop("fetched_age_s", None)
+            if getattr(self, "stale", False):
+                placed: dict = {}
+                for key, value in data.items():
+                    placed[key] = value
+                    if key == "stale":
+                        placed["fetched_age_s"] = age
+                data = placed
+        return data

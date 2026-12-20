@@ -715,6 +715,7 @@ def summarize_point_avalanche(
     stale: bool,
     region_id: Optional[str] = None,
     region_name: Optional[str] = None,
+    fetched_age_s: Optional[int] = None,
 ) -> AvalancheStatus:
     """Build the compact ``PointResponse.avalanche`` summary from matched active bulletins."""
     bulletin_url, attribution = SOURCE_LINKS[source]
@@ -733,6 +734,7 @@ def summarize_point_avalanche(
             unscheduled=False,
             bulletin_url=bulletin_url,
             stale=stale,
+            fetched_age_s=fetched_age_s,
             attribution=attribution,
         )
 
@@ -766,5 +768,6 @@ def summarize_point_avalanche(
         unscheduled=any(b.unscheduled for b in active_bulletins),
         bulletin_url=best.bulletin_url or bulletin_url,
         stale=stale,
+        fetched_age_s=fetched_age_s,
         attribution=attribution,
     )
