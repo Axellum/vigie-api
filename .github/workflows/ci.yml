@@ -15,14 +15,19 @@ concurrency:
   group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# The suite in one process took over twenty minutes: each Python runs it in four parts side by side, each part a job
+# of its own (tests/parts.py deals the test files; together the parts run every test once). The required checks
+# "Python 3.12" and "Python 3.13" are the job `test` at the end: it waits for every part and fails if one of them did
+# not pass (a failed part of either Python fails both checks; the part's own job says which one).
 jobs:
-  test:
-    name: Python ${{ matrix.python-version }}
+  pytest:
+    name: Python ${{ matrix.python-version }}, part ${{ matrix.part }} of 4
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         python-version: ["3.12", "3.13"]
+        part: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -35,7 +40,9 @@ jobs:
           cache-dependency-path: requirements.txt
 
       # A pull request adds a file to changelog.d/ or sources.d/ and leaves CHANGELOG.md alone (a release or assemble branch edits it).
+      # Once a Python, in its first part, like the lint.
       - name: Fragments apply, and CHANGELOG.md is not edited by hand
+        if: matrix.part == 1
         env:
           EVENT: ${{ github.event_name }}
           HEAD_REF: ${{ github.head_ref }}
@@ -51,10 +58,28 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: Lint (ruff)
+        if: matrix.part == 1
         run: python -m ruff check .
 
-      - name: Tests (pytest, no network)
-        run: python -m pytest -q
+      - name: Tests (pytest, no network), part ${{ matrix.part }} of 4
+        run: python -m pytest -q -p tests.parts --part ${{ matrix.part }}/4
+
+  test:
+    name: Python ${{ matrix.python-version }}
+    needs: pytest
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.13"]
+    steps:
+      - name: Every part passed (the tests, and in each first part the fragments and the lint)
+        env:
+          PARTS: ${{ needs.pytest.result }}
+        run: |
+          echo "The parts of both Pythons: $PARTS."
+          test "$PARTS" = success
 
   docker:
     name: Docker image

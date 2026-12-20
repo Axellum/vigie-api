@@ -127,3 +127,12 @@ owner (no `&&`).
     merged with two numbers (2026-10-28). Run `python scripts/prochain_adr.py` (it reads `origin/main` and every open pull request;
     exit 3 means it could not read them, so do not trust the number), reserve that number where the sessions coordinate before
     writing, and give the file this number from its first commit. `tests/test_fragments.py` fails on two ADR files with one number.
+20. **CI: every test on every change, in parts.** Each commit of `main` gets its own complete run, never cancelled by the next
+    merge (a new push to a pull request does cancel that pull request's run). pytest runs in four parts a Python, side by side,
+    each in a job and a process of its own (`python -m pytest -p tests.parts --part 2/4`: [`tests/parts.py`](tests/parts.py)
+    deals whole test files, and the parts together run each test once); the required checks `Python 3.12` and `Python 3.13`
+    are the jobs that wait for the parts, so their names do not change. A part runs only its own files: a test must not
+    rely on another file having run before it. pytest is not skipped for a pull request that changes only the card,
+    `tests_ha/` or documentation, because it checks them too: `tests/test_card_*.py` read the card,
+    `tests/test_home_assistant_contract.py` reads `tests_ha/`, and `tests/test_public_text.py` reads every Markdown file and
+    fragment. No xdist (several tests at once in one process): the suite has not been shown to bear it.
