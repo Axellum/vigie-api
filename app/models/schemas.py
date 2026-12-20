@@ -1329,7 +1329,17 @@ class CAPAlert(BaseModel):
     status: Literal["Actual", "Exercise", "System", "Test", "Draft"] = "Actual"
     msgType: Literal["Alert", "Update", "Cancel", "Ack", "Error"] = "Alert"
     scope: Literal["Public", "Restricted", "Private"] = "Public"
+    note: Optional[str] = Field(
+        default=None,
+        description="CAP `note`: set when the source of the alert did not answer and the message repeats its last answer (then `sent` "
+        "is the time of that answer, and the `stale` and `fetched_age_s` parameters say so); absent otherwise",
+    )
     info: list[CAPInfo]
+
+    @model_serializer(mode="wrap")
+    def _fresh_reads_as_before(self, handler: SerializerFunctionWrapHandler):  # no return type: the JSON schema stays the model's
+        """``note`` is there for a message that repeats a stale answer only: any other reads as it always did."""
+        return _without_keys_when(handler(self), self.note is None, "note")
 
 
 class CAPFeedResponse(BaseModel):
