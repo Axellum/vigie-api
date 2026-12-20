@@ -7,6 +7,10 @@ name: Live feeds
 # - Every other day of the week: only the sources of official warnings, a dozen requests. A warnings feed that changes its
 #   format is a place that shows "no warning" instead of the warning, so it is not left for up to a week.
 #
+# - Every day: what our own instance serves (`tools/check_served_points.py`): a block empty although its sources are
+#   healthy, or data whose time stopped moving (the radar of France served the images of 2026-12-14 for four days while every
+#   health check said `ok`). About 20 requests to the instance, none to a provider.
+#
 # It runs only on a schedule or by hand, never in a pull request: the tests of the repository stay offline,
 # and a provider that changes its format or is down for a day never blocks a merge. A red run is the signal.
 
@@ -14,10 +18,15 @@ on:
   schedule:
     - cron: "23 5 * * 1" # Mondays, 05:23 UTC: everything
     - cron: "41 5 * * 0,2-6" # the other days, 05:41 UTC: the warnings feeds
+    - cron: "53 5 * * *" # every day, 05:53 UTC: what the instance serves
   workflow_dispatch:
     inputs:
       warnings_only:
         description: "Ask only the sources of official warnings (what the daily run does)"
+        type: boolean
+        default: false
+      served_points_only:
+        description: "Check only what the instance serves (the 12 witness places, the radar areas, the clocks of the health)"
         type: boolean
         default: false
 
@@ -30,7 +39,7 @@ jobs:
     # Not on the daily schedule: that one is the job below. A manual run asks everything unless `warnings_only` is ticked.
     if: >-
       (github.event_name == 'schedule' && github.event.schedule == '23 5 * * 1')
-      || (github.event_name == 'workflow_dispatch' && !inputs.warnings_only)
+      || (github.event_name == 'workflow_dispatch' && !inputs.warnings_only && !inputs.served_points_only)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -55,7 +64,7 @@ jobs:
     name: Warnings feeds still answer in the expected format
     if: >-
       (github.event_name == 'schedule' && github.event.schedule == '41 5 * * 0,2-6')
-      || (github.event_name == 'workflow_dispatch' && inputs.warnings_only)
+      || (github.event_name == 'workflow_dispatch' && inputs.warnings_only && !inputs.served_points_only)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -79,3 +88,30 @@ jobs:
           python tools/check_live_feeds.py --only
           meteoalarm_atom meteoalarm_cap dwd_cap eccc_alerts metservice_cap knmi_warnings smhi_warnings
           geosphere_warnings noaa_nws vigicrues_flow tsunami_warning_centers wmo_swic
+
+  served-points:
+    name: The instance serves every block its healthy sources give
+    # Daily, and with every manual run: it asks our own instance only (19 requests, the `/v1/point` ones 7 s apart: the public
+    # limit is 10 a minute). A red run is a block newly empty or frozen; the defects already known are listed in the summary of
+    # the run without failing it (`KNOWN` in the tool).
+    if: >-
+      (github.event_name == 'schedule' && github.event.schedule == '53 5 * * *')
+      || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Ask the instance for the witness places, the radar areas and its health
+        env:
+          VIGIE_CONTACT: ${{ github.server_url }}/${{ github.repository }}
+        run: python tools/check_served_points.py
