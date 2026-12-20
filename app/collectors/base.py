@@ -160,8 +160,8 @@ METEO_FRANCE_PORTAL_CONNECTION = ConnectionPolicy(connect_timeout_s=3.0, connect
 # parts, measured on 2026-11-24), so the forecast cache stays under about 230 MB.
 CACHE_MAX_ENTRIES = 4096
 # How long an entry read ahead of any visitor (``reading_ahead``) is held against the cap of the cache after the last such read: a
-# little over four passes of the read ahead of the main towns (``points_warm``, one every 14 minutes). After it, the entry goes as any
-# other, so a read ahead that stopped (no client asked ``/v1/points`` for a day) gives its room back to what visitors ask.
+# little over four passes of the read ahead of the main towns (``points_warm``, one every 14 minutes, whoever asked). After it, the entry
+# goes as any other, so a read ahead that stopped (an instance late for an hour) gives its room back to what visitors ask.
 READ_AHEAD_HOLD_S = 3600.0
 
 _READING_AHEAD: contextvars.ContextVar[bool] = contextvars.ContextVar("vigie_reading_ahead", default=False)

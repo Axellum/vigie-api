@@ -11,8 +11,9 @@ This module reads, before any client asks, the cells of the ``POINTS_WARM_CELLS`
 under the shortest, so that a pass reads again what has expired and nothing else.
 
 What it never does: ask the public Open-Meteo API or MET Norway (``AggregatorService.warm_point``; the public quota is kept for the
-points clients ask), run on an instance that has no self-hosted Open-Meteo, or run when no client asked ``/v1/points`` within the last
-day. A pass stops after ``MAX_FAILURES_IN_A_ROW`` places in a row that could not be read (the instance is late: the places stay cold).
+points clients ask), or run on an instance that has no self-hosted Open-Meteo. It does not wait for a client of ``/v1/points``: the
+entries it reads are held in the caches only while passes read them (ADR 0087, amended on 2026-12-20). A pass stops after
+``MAX_FAILURES_IN_A_ROW`` places in a row that could not be read (the instance is late: the places stay cold).
 """
 
 from __future__ import annotations
@@ -20,9 +21,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from dataclasses import dataclass
-from typing import Optional
 
-from app import clock
 from app.collectors.grid import snap_to_grid
 from app.services.aggregator import AggregatorService
 from app.services.towns_weather import load_towns, self_hosted_forecast_url
@@ -40,7 +39,6 @@ POINTS_WARM_INTERVAL_S = 840.0
 POINTS_WARM_FIRST_PASS_S = 30.0
 POINTS_WARM_CONCURRENCY = 2
 MAX_FAILURES_IN_A_ROW = 5
-WANTED_S = 86400.0
 
 
 @dataclass(frozen=True)
@@ -70,10 +68,6 @@ def warm_cells(grid_deg: float, count: int = POINTS_WARM_CELLS) -> list[tuple[fl
 def configured() -> bool:
     """Whether this instance has a self-hosted Open-Meteo: without one a read would go to the public API, which is never asked here."""
     return self_hosted_forecast_url() is not None
-
-
-def wanted(aggregator: AggregatorService, now_unix: Optional[float] = None) -> bool:
-    return aggregator.points_wanted(clock.wall() if now_unix is None else now_unix, WANTED_S)
 
 
 async def warm_main_towns(aggregator: AggregatorService, count: int = POINTS_WARM_CELLS) -> WarmResult:

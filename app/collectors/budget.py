@@ -363,6 +363,14 @@ class UsageWindow:
         self.prune(now)
         return len(self._items)
 
+    def give_back(self, at: float, weight: float) -> None:
+        """Forget the item added at ``at`` with ``weight`` (counted, then not spent after all); nothing when it already left."""
+        for index in range(len(self._items) - 1, -1, -1):
+            if self._items[index] == (at, weight):
+                del self._items[index]
+                self._weight -= weight
+                return
+
     def weight(self, now: float) -> float:
         self.prune(now)
         return round(max(0.0, self._weight), 4)

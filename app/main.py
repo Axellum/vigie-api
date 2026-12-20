@@ -152,7 +152,7 @@ from app import __version__, clock, visitor_cells
 from app.client_usage import ClientCounter, ClientCountMiddleware, ClientCountPilot
 from app.client_usage import enabled as client_count_enabled
 from app.collectors.base import CollectorUnavailableError
-from app.collectors.grid import MAX_ELEVATION_M, MIN_ELEVATION_M, snap_elevation_m
+from app.collectors.grid import MAX_ELEVATION_M, MIN_ELEVATION_M, is_grid_node, snap_elevation_m
 from app.collectors.meteofrance_cloud_field import LEVEL_IDS as CLOUD_FIELD_LEVELS
 from app.collectors.meteofrance_radar import AREAS as RADAR_AREAS
 from app.collectors.meteofrance_radar import TRANSPARENT_PNG, tile_touches
@@ -1212,8 +1212,21 @@ async def get_water_levels(
 CELL_MAX_DEG = 0.1
 CELL_DESCRIPTION = (
     "Width in degrees of the grid cell `lat`, `lon` is the node of, for a client that sends the node of its cell instead of its "
-    "position (the site sends the node of the 0.05° weather grid and keeps the visitor's position in the browser). See ADR 0092."
+    "position (the site sends the node of the 0.05° weather grid and keeps the visitor's position in the browser). `lat` and `lon` "
+    "must then be a node of that grid, a multiple of `cell` (422 otherwise: never a raw position). See ADR 0092."
 )
+
+
+def check_cell_node(lat: Optional[float], lon: Optional[float], cell: Optional[float]) -> None:
+    """With ``cell`` a client says that ``lat``, ``lon`` is the node of its grid cell (ADR 0092): a raw position sent with it is
+    refused with 422 before anything reads it, as ``forecast_grid`` does (ADR 0098), and the error does not repeat it."""
+    if cell is None or lat is None or lon is None:
+        return
+    if not is_grid_node(lat, lon, cell):
+        raise HTTPException(
+            status_code=422,
+            detail=f"With cell={cell:g}, lat and lon must be a node of the {cell:g}° grid (multiples of {cell:g}), never a raw position (ADR 0092)",
+        )
 FORECAST_GRID_DESCRIPTION = (
     "Explicit forecast grid step in degrees (`0.01` or `0.05`) for a client that sends a grid node instead of a raw position "
     "(ADR 0092, ADR 0098). `0.01` (about 1 km, for watched places) is accepted in metropolitan France and Corsica, and up to "
@@ -1273,6 +1286,7 @@ async def get_point_weather_and_hazards(
     ),
 ) -> PointResponse:
     """Weather at one position (15-minute rain, marine, river discharge, air, space weather), nearby hazards and the fires detected nearby."""
+    check_cell_node(lat, lon, cell)
     try:
         aggregator.validate_forecast_grid(lat, lon, forecast_grid)
     except ValueError as exc:
@@ -2972,6 +2986,7 @@ async def get_drought(
         raise HTTPException(status_code=422, detail="Provide either (lat, lon) or commune")
     if cell is not None and not has_coords:
         raise HTTPException(status_code=422, detail="cell goes with lat and lon, not with a commune")
+    check_cell_node(lat, lon, cell)
     try:
         result = await aggregator.get_drought_zones(
             lat=lat,
@@ -3029,6 +3044,7 @@ async def get_avalanches(
     ),
 ) -> AvalancheResponse:
     """Official avalanche bulletins (SLF CH/LI, Avalanche.report Euregio, Météo-France BRA, NVE Norway) for a GPS point."""
+    check_cell_node(lat, lon, cell)
     try:
         return await aggregator.get_avalanches(
             lat=lat,

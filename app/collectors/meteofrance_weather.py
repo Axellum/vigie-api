@@ -288,23 +288,37 @@ class MeteoFranceWeatherCollector(BaseCollector[dict[str, Any]]):
             return f"{FINE_KEY_PREFIX}now:{cell}", f"{FINE_KEY_PREFIX}daily:{cell}"
         return f"mf-now:{cell}", f"mf-daily:{cell}"
 
-    def _lets_in_fine_node(self, now_key: str, daily_key: str) -> bool:
-        """Whether the gateway may be asked for the 0.01° node of these two keys (a node at an altitude asked has its own keys).
-        A node the fine cache holds (fresh or not), or that is being read, always: it is counted in the cap of that cache. A new
-        one only while fewer than ``fine_new_nodes_per_hour`` were let in over the last hour; it is then counted. While the
-        circuit is open no request is sent, so nothing is counted: an outage of the gateway does not use the hour up."""
+    def _lets_in_fine_node(self, now_key: str, daily_key: str) -> tuple[bool, Optional[float]]:
+        """Whether the gateway may be asked for the 0.01° node of these two keys (a node at an altitude asked has its own keys), and
+        when the node was counted in the hour (``None``: it was not).
+
+        A node the fine cache holds (fresh or not), or that is being read, always, uncounted: it is counted in the cap of that cache.
+        A new one only while fewer than ``fine_new_nodes_per_hour`` were let in over the last hour; it is then counted, and given
+        back by ``fetch_point`` when neither of its parts entered the cache (``_give_back_fine_node``). While the circuit is open no
+        request is sent, so nothing is counted: an outage of the gateway does not use the hour up. The check and the count are one
+        step, with no ``await`` between them: concurrent reads never let in more than the hour has room for."""
         if any(key in self._cache or key in self._inflight for key in (now_key, daily_key)):
             metrics.record_fine_forecast_node("held")
-            return True
+            return True, None
         if self._quiet_until(now_key) is not None:
-            return True
+            return True, None
         now = clock.monotonic()
         if self._fine_let_in.calls(now) >= self.fine_new_nodes_per_hour:
             metrics.record_fine_forecast_node("refused")
-            return False
+            return False, None
         self._fine_let_in.add(now, 1.0)
         metrics.record_fine_forecast_node("let_in")
-        return True
+        return True, now
+
+    def _give_back_fine_node(self, counted_at: float, now_key: str, daily_key: str) -> None:
+        """Give back the place in the hour of a new node counted at ``counted_at`` when neither of its two parts entered the fine
+        cache: the gateway failed (a 503, a timeout, an answer without a temperature) for both. A node one of whose parts was read
+        keeps its place: it is in the fine cache, and its next read is a held one. A read cut short (cancelled) keeps it too: its
+        request may still be answered and fill the cache."""
+        if any(key in self._cache for key in (now_key, daily_key)):
+            return
+        self._fine_let_in.give_back(counted_at, 1.0)
+        metrics.record_fine_forecast_node("given_back")
 
     async def fetch_point(
         self,
@@ -322,8 +336,11 @@ class MeteoFranceWeatherCollector(BaseCollector[dict[str, Any]]):
         step = self.grid_deg if grid_deg is None else grid_deg
         s_lat, s_lon = snap_to_grid(lat, lon, step)
         now_key, daily_key = self.cache_keys_for(lat, lon, elevation_m, grid_deg=grid_deg)
-        if now_key.startswith(FINE_KEY_PREFIX) and not self._lets_in_fine_node(now_key, daily_key):
-            return await self.fetch_point(lat, lon, elevation_m)
+        counted_at: Optional[float] = None
+        if now_key.startswith(FINE_KEY_PREFIX):
+            let_in, counted_at = self._lets_in_fine_node(now_key, daily_key)
+            if not let_in:
+                return await self.fetch_point(lat, lon, elevation_m)
         now, daily = await asyncio.gather(
             self.fetch(now_key, lat=s_lat, lon=s_lon, part="now", elevation_m=elevation_m, allow_stale_on_error=False),
             self.fetch(
@@ -337,6 +354,8 @@ class MeteoFranceWeatherCollector(BaseCollector[dict[str, Any]]):
             ),
             return_exceptions=True,
         )
+        if counted_at is not None and (isinstance(now, BaseException) or isinstance(daily, BaseException)):
+            self._give_back_fine_node(counted_at, now_key, daily_key)
         for part in (now, daily):
             if isinstance(part, BaseException):
                 raise part

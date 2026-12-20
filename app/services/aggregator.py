@@ -443,6 +443,15 @@ async def _none_coro() -> None:
     return None
 
 
+def _read_at(bundle: dict[str, Any], grid_deg: float) -> dict[str, Any]:
+    """``bundle`` saying the step of the grid its provider read it at (``forecast_grid_deg`` of ``/v1/point``, ADR 0098): the
+    provider's own, MET Norway's when MET Norway answered. A bundle that says it already (the gateway's) is left as it is; the
+    collector's cached object is never changed (a copy)."""
+    if bundle.get("forecast_grid_deg") is not None:
+        return bundle
+    return {**bundle, "forecast_grid_deg": grid_deg}
+
+
 # The credit of the radar read for the rain of now (ADR 0082): the mosaic of Météo-France in France and in the Antilles.
 RADAR_NOW_CREDIT = "meteofrance_radar"
 
@@ -648,8 +657,6 @@ class AggregatorService:
     ) -> None:
         self.started_at_utc = int(time.time())
         self._points_semaphore: Optional[tuple[asyncio.AbstractEventLoop, int, asyncio.Semaphore]] = None
-        # When a client last asked ``/v1/points`` (Unix seconds): the scheduler keeps the cells of the main towns warm only then.
-        self.points_asked_utc: Optional[float] = None
         # How far the hazards look for the places near them (faults, volcanoes in alert): settings, not
         # sourced facts (``PlaceSettings``). ``faults`` replaces the bundled fault file (a test).
         self.places = NearPlacesService(place_settings or PlaceSettings.from_env(), (lambda: faults) if faults is not None else None)
@@ -1652,10 +1659,6 @@ class AggregatorService:
         bundle = await self._with_piaf_rain(bundle, lat, lon)
         return (await self._with_radar_half_hour(bundle, lat, lon) if half_hour else bundle), fallback_used
 
-    def points_wanted(self, now_unix: float, within_s: float = 86400.0) -> bool:
-        """Whether a client asked ``/v1/points`` within the last ``within_s`` seconds (a day by default)."""
-        return self.points_asked_utc is not None and now_unix - self.points_asked_utc < within_s
-
     async def warm_point(self, lat: float, lon: float) -> bool:
         """Read ahead of any client the parts of a place's weather that ``/v1/points`` reads first, into the same cache entries
         (``_fetch_weather_sources``: Météo-France's gateway and Open-Meteo's three parts in France, Open-Meteo's elsewhere); ``True``
@@ -1835,8 +1838,9 @@ class AggregatorService:
         france = await self._france_bundle(
             lat, lon, elevation_m=elevation_m, include_hourly=include_hourly, grid_deg=forecast_grid_deg
         )
-        if france is None and elevation_m is None:
-            france = await self._overseas_bundle(lat, lon, include_hourly=include_hourly)
+        if france is None and elevation_m is None and self.meteofrance_overseas is not None:
+            overseas = await self._overseas_bundle(lat, lon, include_hourly=include_hourly)
+            france = _read_at(overseas, self.meteofrance_overseas.grid_deg) if overseas is not None else None
         if france is not None:
             self.last_weather_fallback_used = False
             return france, False
@@ -1868,6 +1872,7 @@ class AggregatorService:
                     "medium_hours": hourly_res.get("medium_hours") or [],
                     "daily_10d": with_day_winds(bundle.get("daily_10d") or [], hourly_res.get("wind_days") or []),
                 }
+            bundle = _read_at(bundle, self.open_meteo.grid_deg)
             if not bundle.get("stale"):
                 self.last_weather_fallback_used = False
                 return bundle, False
@@ -1884,21 +1889,23 @@ class AggregatorService:
                 relay = None
             self.last_weather_fallback_used = True
             # A MET Norway answer is stale only when its own budget is used up: the Open-Meteo entry is then kept.
-            return (relay if relay is not None and not relay.get("stale") else bundle), True
+            if relay is not None and not relay.get("stale"):
+                return _read_at(relay, self.met_norway.grid_deg), True
+            return bundle, True
 
         try:
             bundle = await self.met_norway.fetch_point(
                 lat, lon, allow_stale_on_error=True, utc_offset_s=utc_offset_s, elevation_m=elevation_m
             )
             self.last_weather_fallback_used = True
-            return bundle, True
+            return _read_at(bundle, self.met_norway.grid_deg), True
         except Exception:
             pass
 
         stale = self.open_meteo.get_stale_point(lat, lon, elevation_m)
         if stale is not None:
             self.last_weather_fallback_used = True
-            return as_stale_bundle(stale), True
+            return _read_at(as_stale_bundle(stale), self.open_meteo.grid_deg), True
 
         self.last_weather_fallback_used = True
         return None, False
@@ -2981,8 +2988,8 @@ class AggregatorService:
                 elevation_m=elevation_m,
             ),
             utc_offset_s=weather_bundle.get("utc_offset_s") if weather_bundle else None,
-            # The grid of the node the weather was read at: the 0.01° node only when the gateway gave it there (ADR 0098), else
-            # the forecast cell: the grid of the instance, the one every weather collector is built on (``VIGIE_GRID_FORECAST_DEG``).
+            # The grid of the node the weather was read at, as the provider that answered says it (``_read_at``): the 0.01° node
+            # only when the gateway gave it there (ADR 0098), else the cell of that provider's grid (``VIGIE_GRID_FORECAST_DEG``).
             forecast_grid_deg=(weather_bundle.get("forecast_grid_deg") or self.open_meteo.grid_deg) if weather_bundle else None,
             weather_provider=str(weather_bundle["provider_name"]) if weather_bundle else None,
             fallback_used=bool(weather_bundle) and fallback_used,
@@ -3059,7 +3066,6 @@ class AggregatorService:
         weather, never another's."""
         semaphore = self._get_points_semaphore()
         now_s = int(clock.wall())
-        self.points_asked_utc = clock.wall()
 
         async def read(lat: float, lon: float) -> tuple[Optional[dict[str, Any]], bool]:
             async with semaphore:

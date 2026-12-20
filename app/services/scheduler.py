@@ -31,7 +31,8 @@ This service:
    asked for ``GET /v1/towns/weather`` within the last day (before a restart included: who asked is read back from disk, ADR 0093).
 9. Keeps the weather of the main towns' cells warm for ``GET /v1/points``, in a loop of its own (``_points_warm_loop``, ADR 0087): the
    cells of the ``POINTS_WARM_CELLS`` most populous towns are read again just before their "now" part expires, from the self-hosted
-   Open-Meteo and the gateway only (never the public API), and nothing when no client asked ``/v1/points`` within the last day.
+   Open-Meteo and the gateway only (never the public API), whoever asked: the cells it holds must not wait for a client of
+   ``/v1/points`` (ADR 0087, amended on 2026-12-20).
 """
 
 from __future__ import annotations
@@ -396,12 +397,13 @@ class BackgroundAlertScheduler:
             if towns is not None:
                 towns.scheduled = False
 
-    async def run_points_warm_cycle(self, after_restart: bool = False) -> bool:
-        """Read the cells of the main towns ahead when a client asked ``/v1/points`` within the last day; True when a pass ran.
-
-        ``after_restart``: the first pass of a process. The day's clients are not known to it (``points_asked_utc`` is in memory) and
-        the cache is empty, so the pass runs without that condition: only an instance without its own Open-Meteo stays out."""
-        if not points_warm.configured() or not (after_restart or points_warm.wanted(self.aggregator)):
+    async def run_points_warm_cycle(self) -> bool:
+        """Read the cells of the main towns ahead; True when a pass ran. Every pass runs, whoever asked (ADR 0087, amended on
+        2026-12-20): the entries it reads are held in the caches for an hour after the last pass that read them, and a process that
+        waited for a client of ``/v1/points`` (one it knows of: that memory starts empty at each restart) let them go an hour after
+        its first pass, to the first flow of places. Only an instance without its own Open-Meteo stays out: the public API would be
+        asked."""
+        if not points_warm.configured():
             return False
         start = time.perf_counter()
         ok = False
@@ -420,7 +422,7 @@ class BackgroundAlertScheduler:
 
     async def _points_warm_loop(self) -> None:
         await asyncio.sleep(points_warm.POINTS_WARM_FIRST_PASS_S)
-        await self.run_points_warm_cycle(after_restart=True)
+        await self.run_points_warm_cycle()
         while self.running:
             await asyncio.sleep(points_warm.POINTS_WARM_INTERVAL_S)
             await self.run_points_warm_cycle()
