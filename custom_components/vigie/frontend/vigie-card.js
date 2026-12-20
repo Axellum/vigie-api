@@ -6654,7 +6654,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .mc-hours .mc-sky{display:grid;place-items:center}
 .mtn{container-type:inline-size}.mtn-tabs{margin-left:auto}
 .mtn .st b{min-width:0;overflow:hidden;text-overflow:ellipsis} /* a title cut rather than wider than a card narrower than 300 px */
-.mtn .st>span{flex:none} /* its word whole (the day of the snow, who wrote the bulletin): the title is cut first ("yesterday" was, by 0.9 px) */
+.mtn .st>span{flex:none;max-width:60%} /* its word whole (the day of the snow, who wrote the bulletin): the title is cut first ("yesterday" was, by 0.9 px); a long name of a massif is cut at 60 % */
 .mtsum{gap:12px}.mtsum .mtt{flex:1 1 auto;gap:2px}.mtsum .v{white-space:normal;overflow:visible;line-height:1.2}
 .mtsum .d{-webkit-line-clamp:3}.mtsum .sq{align-self:flex-start}
 .mtn-hours i{font-style:normal;font-weight:700}
