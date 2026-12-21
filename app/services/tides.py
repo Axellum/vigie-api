@@ -21,6 +21,7 @@ from __future__ import annotations
 import gzip
 import json
 import math
+import re
 import threading
 import time
 from contextlib import contextmanager
@@ -650,11 +651,33 @@ def heights_at_point(
     return h, TideCell(lat=cell.lat, lon=cell.lon, distance_km=round(cell.distance_km, 1)), None
 
 
+# The gauges of REFMAR are named in capitals with the network that runs them ("CIBOURE_VIGICRUES", "LE_HAVRE_HAROPA_RO"); the network
+# is dropped and the name is written as a name. These small words stay in lower case inside it.
+_GAUGE_NETWORKS = re.compile(r"_(VIGICRUES|HAROPA_RO|HAROPA_LH|HAROPA|GPMNSN)$")
+_SMALL_WORDS = {"de", "du", "des", "la", "le", "les", "en", "sur", "d", "l"}
+
+
+def readable_station_name(name: str) -> str:
+    """``CIBOURE_VIGICRUES`` -> ``Ciboure``; ``SAINT-GILLES-CROIX-DE-VIE`` -> ``Saint-Gilles-Croix-de-Vie``."""
+    words = re.split(r"([_ -])", _GAUGE_NETWORKS.sub("", name).strip())
+    out: list[str] = []
+    first = True
+    for word in words:
+        if word in ("_", " "):
+            out.append(" ")
+        elif word == "-":
+            out.append("-")
+        elif word:
+            out.append(word.lower() if word.lower() in _SMALL_WORDS and not first else word.capitalize())
+            first = False
+    return re.sub(r"\b([dl]) (?=[A-Z])", r"\1'", "".join(out))  # "Les Sables d Olonne" -> "Les Sables d'Olonne"
+
+
 def _harmonic_calibration_answer(station: HarmonicStation) -> TideCalibration:
     return TideCalibration(
         applied=True,
         station_id=station.station_id,
-        station_name=station.name,
+        station_name=readable_station_name(station.name),
         station_distance_km=round(station.distance_km, 1),
         fit_period=list(station.fit_period),
         test_period=list(station.test_period),

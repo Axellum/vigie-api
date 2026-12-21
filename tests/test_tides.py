@@ -105,7 +105,10 @@ def test_no_cell_keeps_an_artefact_of_the_model() -> None:
     model = tides.model()
     constants = model.constants_at(np.arange(len(model.keys)))
     assert np.isfinite(constants).all()
-    assert np.abs(constants[:, model.constituents.index("m2")]).max() < 15.0  # FES2022b raw max is 13.72 m
+    for name in ("s1", "t2"):  # constituents of a few centimetres in the sea: an amplitude beyond is the grid's, not the sea's
+        assert np.abs(constants[:, model.constituents.index(name)]).max() <= 0.20
+    # The largest M2 of the grid, 13.7 m, is in the delta of the Colorado (31.8 N, 114.8 W); the Bay of Fundy peaks at 10.7 m. In a basin closed to the sea it is the grid's: tests/test_tides_bundles.py holds
+    # the places (Vannes against Port-Navalo, the Rance against Saint-Malo) and the rule that drops those cells.
 
 
 # ------------------------------------------------------------------------------------------------------- extremes, coefficient

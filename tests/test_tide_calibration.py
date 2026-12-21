@@ -90,7 +90,8 @@ def test_arcachon_lagoon_does_not_contaminate_open_ocean_beaches() -> None:
 
 def test_southwest_harmonics_and_inland_tidal_rivers(client: TestClient) -> None:
     mimizan = client.get("/v1/tides", params={"lat": 44.2149, "lon": -1.2977, "days": 1}).json()
-    assert mimizan["calibration"]["applied"] is True and mimizan["calibration"]["station_id"] == "6144"
+    # The gauge of Mimizan sits in the Courant, not on the coast: a spot of the open coast takes the sea model (ADR 0105, corrections of 21/12).
+    assert mimizan["model"] == "FES2022b" and mimizan["calibration"]["applied"] is False and mimizan["calibration"]["station_id"] is None
     bordeaux = client.get("/v1/tides", params={"lat": 44.8600, "lon": -0.5450, "days": 1})
     assert bordeaux.status_code == 200 and bordeaux.json()["model"] == "FES2022b + REFMAR"
     nantes = client.get("/v1/tides", params={"lat": 47.2070, "lon": -1.5640, "days": 1})
