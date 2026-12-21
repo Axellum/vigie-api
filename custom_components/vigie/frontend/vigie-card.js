@@ -3866,13 +3866,17 @@ function wmoPrecip(code) {
   if (code === 56 || code === 57 || code === 66 || code === 67) return 'freezing';
   return code >= 51 && code <= 55 ? 'drizzle' : 'rain';
 }
-// The kind of precipitation at a time: AROME-PI's step there, else the hour of the answer, else the weather now.
+// Whether a WMO code says a precipitation (51 and over): 0 to 3, 45 and 48 say none, so nothing of its kind.
+const precipCode = (code) => num(code) && code >= 50;
+// The kind of precipitation at a time: AROME-PI's step there, else the hour of the answer, else the weather now. An hour whose
+// code says no precipitation leaves the kind to the weather now: under an overcast hour (3), the snow the API sets now (71)
+// is snow, not rain.
 function kindAt(c, ts) {
   const st = c.point?.short_term, m = (st?.interval_minutes || 15) * 60;
   const s = (Array.isArray(st?.steps) ? st.steps : []).find((x) => num(x.time_utc) && x.time_utc - m <= ts && ts < x.time_utc && typeof x.precipitation === 'string' && x.precipitation !== 'none');
   if (s) return s.precipitation;
   const h = currentHours(c).find((x) => x.time_utc <= ts && ts < x.time_utc + 3600);
-  return wmoPrecip(h ? h.weather_code : c.point?.current?.weather_code);
+  return wmoPrecip([h?.weather_code, c.point?.current?.weather_code].find(precipCode));
 }
 // The rain from now on, as one list of slots: the nowcast first, then AROME-PI by 15 minutes, then the hours; each source only
 // after the end of the one before. A slot: {from, to, wet, kind, r} (r in mm per hour, null when unknown).

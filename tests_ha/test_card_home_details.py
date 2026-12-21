@@ -390,6 +390,24 @@ def test_snow_is_said_as_snow() -> None:
     assert "Il neige" in home and "modérée" in home
 
 
+def test_an_hour_without_precipitation_leaves_the_kind_to_the_weather_now() -> None:
+    """The case the review of vigie-web#413 found: the hour of now overcast (3) while the API sets snow now (71, under 0.5 °C).
+    The card said « Il pleut »; a code of no precipitation says nothing of the kind, the weather now does. An hour of rain (61)
+    still comes first, and an hour without a code leaves it to the weather now as well."""
+
+    def home(hour_code: int | None) -> str:
+        point = copy.deepcopy(CHAMONIX)
+        del point["short_term"]
+        point["current"]["weather_code"] = 71
+        hour = next(h for h in point["hourly"] if h["time_utc"] <= EVENING < h["time_utc"] + 3600)
+        hour["weather_code"] = hour_code
+        return text(render(point)["home"])
+
+    assert "Il neige" in home(3) and "Il pleut" not in home(3)
+    assert "Il neige" in home(None)
+    assert "Il pleut" in home(61)  # the hour of the answer before the weather now, as the site reads it
+
+
 def test_details_give_the_rain_until_tomorrow_noon_the_three_magnifiers_and_the_chances() -> None:
     details = text(render(ANGOULEME)["details"])
     assert "La pluie d’ici demain midi" in details and "Sec → 22 h 20" in details and "Pluie → 23 h 45" in details and "Sec → 12 h" in details
