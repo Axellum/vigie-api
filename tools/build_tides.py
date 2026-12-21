@@ -67,6 +67,19 @@ CHECK_POINTS = [(48.38, -4.50, "Brest"), (48.64, -2.03, "Saint-Malo"), (49.48, 0
                 (21.30, -157.86, "Honolulu"), (-33.86, 151.21, "Sydney"), (45.30, -66.06, "Saint John (Fundy)")]  # fmt: skip
 CHECK_STARTS = [dt.datetime(2026, 10, 1), dt.datetime(2035, 6, 15), dt.datetime(2044, 12, 20)]
 CHECK_TOLERANCE_M = 0.005
+# Coarse open-ocean grid for map layers (ADR 0104): 0.25 deg, 8 dominant constituents, 5 mm steps.
+OCEAN_CONSTANTS_FILE = CONSTANTS_FILE.with_name("tides-eot20-ocean.npz")
+OCEAN_CONSTITUENTS = ["m2", "s2", "n2", "k2", "k1", "o1", "p1", "q1"]
+OCEAN_STRIDE = 2
+OCEAN_UNIT_M = 0.005
+OCEAN_CHECK_POINTS = [
+    (48.38, -4.50, "Brest"),
+    (48.64, -2.03, "Saint-Malo"),
+    (49.48, 0.11, "Le Havre"),
+    (51.05, 2.37, "Dunkerque"),
+    (40.70, -74.01, "New York"),
+    (-33.86, 151.21, "Sydney"),
+]
 
 
 def read_eot20(directory: Path) -> tuple[np.ndarray, dict[str, np.ndarray], np.ndarray, np.ndarray]:
@@ -143,6 +156,84 @@ def write_constants(keys: np.ndarray, rings: np.ndarray, constants: dict[str, np
         constants_delta=delta,
         constituents=np.array(CONSTITUENTS),
     )
+
+
+def write_ocean_field(
+    latitudes: np.ndarray, constants: dict[str, np.ndarray], valid: np.ndarray, sound: np.ndarray, path: Path
+) -> tuple[int, int, tuple[int, int]]:
+    """Write the coarse 0.25 deg open-ocean grid (8 dominant constituents, 5 mm quantization, ADR 0104)."""
+    r_idx = np.flatnonzero(np.abs(latitudes) <= MAX_ABS_LAT)[::OCEAN_STRIDE]
+    c_idx = np.arange(0, COLUMNS, OCEAN_STRIDE)
+    valid_sub = valid[np.ix_(r_idx, c_idx)]
+    ocean_valid = valid_sub & sound[np.ix_(r_idx, c_idx)]
+    coastal = _dilate(~valid_sub, 2) & ocean_valid
+    mask = np.zeros(ocean_valid.shape, dtype=np.uint8)
+    mask[ocean_valid] = 1
+    mask[coastal] = 2
+
+    units_per_cm = 0.01 / OCEAN_UNIT_M
+    stacked = []
+    for name in OCEAN_CONSTITUENTS:
+        grid = constants[name][np.ix_(r_idx, c_idx)]
+        re = np.where(mask > 0, np.real(grid) * units_per_cm, 0.0)
+        im = np.where(mask > 0, np.imag(grid) * units_per_cm, 0.0)
+        stacked.append(np.stack([re, im]))
+    scaled = np.stack(stacked)
+    if np.abs(scaled).max() > 32767:
+        raise SystemExit("an ocean constant does not fit in 16 bits")
+    exact = np.round(scaled).astype(np.int16)
+    delta = np.diff(exact, axis=-1, prepend=np.zeros((len(OCEAN_CONSTITUENTS), 2, len(r_idx), 1), dtype=np.int16)).astype(np.int16)
+    if not np.array_equal(np.cumsum(delta, axis=-1, dtype=np.int16), exact):
+        raise SystemExit("the ocean differences do not add up to the constants")
+
+    np.savez_compressed(
+        path,
+        model=np.array([MODEL]),
+        step_deg=np.array([STEP_DEG * OCEAN_STRIDE]),
+        lat_origin=np.array([float(latitudes[r_idx[0]])]),
+        columns=np.array([len(c_idx)]),
+        unit_m=np.array([OCEAN_UNIT_M]),
+        constituents=np.array(OCEAN_CONSTITUENTS),
+        mask=mask,
+        constants_delta=delta,
+    )
+    return int((mask > 0).sum()), int((mask == 2).sum()), (len(r_idx), len(c_idx))
+
+
+def compare_ocean_field(path: Path) -> None:
+    """Compare the 8-constituent 0.25 deg ocean grid against the 17+17 coastal model at reference ports."""
+    coastal_model = TideModel()
+    with np.load(path, allow_pickle=False) as data:
+        step = float(data["step_deg"][0])
+        lat_origin = float(data["lat_origin"][0])
+        unit_m = float(data["unit_m"][0])
+        names = [str(name) for name in data["constituents"]]
+        mask = data["mask"]
+        raw = np.cumsum(data["constants_delta"], axis=-1, dtype=np.int16)
+    lats = lat_origin + np.arange(mask.shape[0]) * step
+    lons = np.arange(mask.shape[1]) * step
+    lons = np.where(lons >= 180.0, lons - 360.0, lons)
+    rows, cols = np.nonzero(mask > 0)
+    c_lats, c_lons = lats[rows], lons[cols]
+    const_idx = [coastal_model.all_constituents.index(name) for name in names]
+    start = CHECK_STARTS[0]
+    seconds = (start - dt.datetime(2000, 1, 1)).total_seconds() + np.arange(0, 3 * 86400, 600.0)
+    mjd = seconds / 86400.0 + 51544.0
+    osc = coastal_model.oscillations(mjd)[:, const_idx]
+
+    print("comparison: 8-constituent 0.25 deg ocean grid vs 17+17 coastal model (3 days from 2026-10-01):")
+    for lat, lon, name in OCEAN_CHECK_POINTS:
+        cell = coastal_model.nearest_cell(lat, lon)
+        ref = coastal_model.heights(cell.constants, mjd)
+        dist = (c_lats - lat) ** 2 + ((c_lons - lon) * np.cos(np.radians(lat))) ** 2
+        best = int(np.argmin(dist))
+        ri, ci = int(rows[best]), int(cols[best])
+        z = (raw[:, 0, ri, ci].astype(np.float64) + 1j * raw[:, 1, ri, ci].astype(np.float64)) * unit_m
+        approx = np.real(osc @ z)
+        diff = approx - ref
+        rms_cm = float(np.sqrt(np.mean(diff**2)) * 100.0)
+        max_cm = float(np.max(np.abs(diff)) * 100.0)
+        print(f"  {name:14} ocean {lats[ri]:6.2f},{lons[ci]:7.2f} vs coast {cell.lat:6.3f},{cell.lon:7.3f}  rms {rms_cm:5.1f} cm  max {max_cm:5.1f} cm")
 
 
 def _deltat_days(mjd: np.ndarray) -> np.ndarray:
@@ -242,7 +333,17 @@ def main() -> None:
         "--eot20", type=Path, required=True, help="the folder named EOT20 that holds ocean_tides/*_ocean_eot20.nc (pyTMD's layout)"
     )
     parser.add_argument("--check-only", action="store_true", help="only compare the bundled files with pyTMD")
+    parser.add_argument("--ocean-only", action="store_true", help="only build and compare the coarse open-ocean grid (ADR 0104)")
     args = parser.parse_args()
+    if args.ocean_only:
+        latitudes, constants, valid, sound = read_eot20(args.eot20)
+        total, coastal, shape = write_ocean_field(latitudes, constants, valid, sound, OCEAN_CONSTANTS_FILE)
+        print(
+            f"{OCEAN_CONSTANTS_FILE.name}: shape {shape[0]}x{shape[1]}, {total:,} ocean cells "
+            f"({coastal:,} coastal), {OCEAN_CONSTANTS_FILE.stat().st_size:,} bytes"
+        )
+        compare_ocean_field(OCEAN_CONSTANTS_FILE)
+        return
     if not args.check_only:
         latitudes, constants, valid, sound = read_eot20(args.eot20)
         keys, rings = coastal_cells(latitudes, valid, sound)

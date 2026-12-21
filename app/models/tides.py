@@ -253,3 +253,25 @@ class CoastalTides(BaseModel):
     type: Literal["FeatureCollection"] = "FeatureCollection"
     features: list[CoastalTideFeature] = Field(default_factory=list)
     metadata: CoastalTidesMetadata
+
+
+class TideFieldResponse(BaseModel):
+    """Metadata and astronomical arguments for client-side evaluation of the open-ocean tide grid (ADR 0104)."""
+
+    generated_utc: int
+    model: str = Field(..., description="Ocean tide model name (`EOT20`)")
+    version: str = Field(..., description="Content hash of the bundled ocean grid, for immutable caching (`?v=`)")
+    format: str = Field(..., description="Binary payload format identifier (`vtid-1`)")
+    grid_url: str = Field(..., description="Relative URL of the versioned binary grid endpoint (`GET /v1/tides/field/grid`)")
+    native_step_deg: float = Field(..., description="Native spacing of the bundled grid (degrees)")
+    lat_bounds: list[float] = Field(..., description="South and north latitude limits covered by the grid (degrees)")
+    constituents: list[str] = Field(..., description="Names of the constituents in grid order")
+    reference_utc: int = Field(..., description="UTC epoch seconds at which `phase_rad` and `factor` are evaluated")
+    omega_rad_s: list[float] = Field(..., description="Angular speed of each constituent (radians per second)")
+    phase_rad: list[float] = Field(..., description="Equilibrium argument plus nodal angle at `reference_utc` (radians)")
+    factor: list[float] = Field(..., description="Nodal amplitude factor of each constituent at `reference_utc`")
+    valid_window_days: int = Field(..., description="Days around `reference_utc` over which `phase_rad` and `factor` stay accurate for map display")
+    scale_m: float = Field(..., description="Reference height scale for diverging colour ramps (m)")
+    limits: str
+    disclaimer: str = NOT_FOR_NAVIGATION
+    attribution: str
