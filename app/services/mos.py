@@ -26,6 +26,9 @@ MOS_MODELS: tuple[str, ...] = (
     "gfs_seamless",
 )
 MosTarget = Literal["tx", "tn", "ws", "rr"]
+_NON_NEGATIVE_TARGETS = frozenset({"ws", "rr"})
+# Objectives whose prediction is the raw sum of the trees (``binary`` adds a sigmoid, in predict_probability).
+_RAW_SCORE_OBJECTIVES = frozenset({"regression", "regression_l1", "huber", "fair", "quantile", "mape"})
 FallbackReason = Literal[
     "missing_best_match",
     "no_model",
@@ -124,6 +127,7 @@ class LightGBMModel:
 
     trees: tuple[LightGBMTree, ...]
     max_feature_idx: int
+    sigmoid: float = 1.0
 
     @classmethod
     def from_text(cls, text: str) -> LightGBMModel:
@@ -142,6 +146,9 @@ class LightGBMModel:
                 blocks.append(current)
                 continue
             if "=" not in line:
+                if current is None and line == "average_output":
+                    # LightGBM writes this flag alone on its line for random forests (trees averaged, not summed).
+                    header["average_output"] = "1"
                 continue
             key, val = line.split("=", 1)
             if current is None:
@@ -149,6 +156,16 @@ class LightGBMModel:
             else:
                 current[key] = val
 
+        objective = header.get("objective", "").split()
+        if objective and objective[0] not in _RAW_SCORE_OBJECTIVES and objective[0] != "binary":
+            # poisson, gamma, tweedie, cross_entropy...: their output is a transform of the raw score this class sums.
+            raise ValueError(f"Objective {objective[0]!r} is not supported (raw score is not its prediction)")
+        if "average_output" in header:
+            raise ValueError("Random-forest models (average_output) are not supported: their trees are averaged, not summed")
+        sigmoid = 1.0
+        for part in objective[1:]:
+            if part.startswith("sigmoid:"):
+                sigmoid = float(part.split(":", 1)[1])
         if header.get("num_class", "1") != "1":
             raise ValueError(f"Only single-output models (num_class=1) are supported, got {header.get('num_class')}")
         if not blocks:
@@ -186,7 +203,7 @@ class LightGBMModel:
             ):
                 raise ValueError(f"Tree {idx}: inconsistent internal node array lengths")
             trees.append(LightGBMTree(split_feature, threshold, decision_type, left_child, right_child, leaves))
-        return cls(trees=tuple(trees), max_feature_idx=max_feat_idx)
+        return cls(trees=tuple(trees), max_feature_idx=max_feat_idx, sigmoid=sigmoid)
 
     def predict(self, features: Sequence[Optional[float]]) -> float:
         """Return the summed residual prediction across all trees."""
@@ -202,7 +219,7 @@ class LightGBMModel:
         margin = self.predict(features)
         if not math.isfinite(margin):
             return margin
-        clamped = max(-60.0, min(60.0, margin))
+        clamped = max(-60.0, min(60.0, self.sigmoid * margin))
         return 1.0 / (1.0 + math.exp(-clamped))
 
 
@@ -351,8 +368,13 @@ def conformal_q_hat(
         hi_adj = max(hi, lo)
         scores.append(max(lo - y, y - hi_adj))
     scores.sort()
-    # Order statistic index matching min(1.0, ceil((n + 1) * target_coverage) / n)
-    rank = min(n, math.ceil((n + 1) * target_coverage))
+    # Order statistic ceil((n + 1) * target_coverage) of the scores (Romano et al. 2019). Past n, the finite-sample
+    # quantile is +inf: the set is too small to promise the coverage, so it is refused rather than given its maximum.
+    rank = math.ceil((n + 1) * target_coverage)
+    if rank > n:
+        raise ValueError(
+            f"{n} calibration rows cannot give a {target_coverage:.0%} interval (need ceil((n + 1) * coverage) <= n)"
+        )
     return float(scores[rank - 1])
 
 
@@ -371,7 +393,9 @@ def apply_cqr_interval(
     hi = hi_raw + q_hat
     if min_value is not None:
         lo = max(min_value, lo)
-        hi = max(lo, hi)
+    if hi < lo:
+        # A negative q_hat (raw quantiles already too wide) can cross them: the interval shrinks to its middle.
+        lo = hi = (lo + hi) / 2.0 if min_value is None else max(min_value, (lo + hi) / 2.0)
     return float(lo), float(hi)
 
 
@@ -400,7 +424,12 @@ def predict_mos_with_fallback(
     *,
     min_value: Optional[float] = None,
 ) -> MosEstimate:
-    """Apply a residual MOS model over ``ens_mean`` and optional CQR interval, falling back to ``best_match``."""
+    """Apply a residual MOS model over ``ens_mean`` and optional CQR interval, falling back to ``best_match``.
+
+    Rain and wind never go below 0: ``min_value`` defaults to 0.0 for them.
+    """
+    if min_value is None and target in _NON_NEGATIVE_TARGETS:
+        min_value = 0.0
     bm = _finite(inputs.best_match)
     model_count = sum(1 for m in MOS_MODELS if _finite(inputs.models.get(m)) is not None)
     rain_prob = empirical_rain_probability_1mm(inputs.models) if target == "rr" else None

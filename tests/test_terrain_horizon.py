@@ -188,3 +188,12 @@ def test_solar_position_agrees_with_astronomy_engine_at_solar_noon() -> None:
         assert e == pytest.approx(hor.altitude, abs=0.3)
         diff = ((a - hor.azimuth) + 180.0) % 360.0 - 180.0
         assert abs(diff) < 1.0
+
+
+def test_tpi_ignores_no_disc_that_holds_nodata() -> None:
+    # A third of the grid is nodata (the builder writes -1e6 there): its mean is no position index.
+    dem = np.full((240, 240), 500.0, dtype=np.float64)
+    dem[:, :80] = -1_000_000.0
+    stats = compute_slope_aspect_tpi(dem, 120.0, 120.0, 10.0)
+    assert stats.tpi_100m == 0.0
+    assert stats.tpi_1km is None

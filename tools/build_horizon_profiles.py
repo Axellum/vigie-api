@@ -24,6 +24,7 @@ import json
 import math
 import sys
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Optional
 
@@ -63,6 +64,9 @@ DEFAULT_FAR_RADIUS_M = 18500.0  # ~72.3 m/px at 512x512
 DEFAULT_PACE_S = 0.5
 NODATA_SENTINEL_M = -1_000_000.0
 NODATA_THRESHOLD_M = -500.0
+# Largest gap (m) allowed between the point altitude and the near grid's own centre before the grid centre is used as
+# the observer: 2 m below a flat grid already lifts the horizon to atan(2 / 25) = 4.6 degrees at the first ring.
+Z0_MAX_GAP_M = 1.0
 
 METERS_PER_DEG_LAT = 111_320.0
 DOY_WINTER_SOLSTICE = 355  # 21 Dec
@@ -192,6 +196,13 @@ def build_site_profile(
     obs_z0 = z_near_center if z0 is None else float(z0)
     if not math.isfinite(obs_z0) or obs_z0 < NODATA_THRESHOLD_M:
         raise ValueError(f"Invalid observer elevation z0={obs_z0!r} for {site_id}")
+    # The rings are sampled in dem_near: an observer set below that grid sees a ridge that is not there. Past
+    # Z0_MAX_GAP_M, the grid's own centre is the observer (one DEM, one datum, as ADR 0106 requires).
+    z0_gap_m = None if z0 is None else round(float(z0) - z_near_center, 2)
+    z0_source = "near_grid_center" if z0 is None else "ign_point"
+    if z0_gap_m is not None and abs(z0_gap_m) > Z0_MAX_GAP_M:
+        obs_z0 = z_near_center
+        z0_source = "near_grid_center"
 
     az, hor_deg = compute_horizon_profile(
         near_clean,
@@ -227,6 +238,8 @@ def build_site_profile(
         "attribution": attribution,
         "alt_ign_point_m": round(z0, 1) if z0 is not None else None,
         "alt_near_center_m": round(z_near_center, 1),
+        "z0_gap_m": z0_gap_m,
+        "z0_source": z0_source,
         "mpp_near": round(mpp_near, 2),
         "mpp_far": round(mpp_far, 2),
         "nodata_near_pct": nodata_near_pct,
@@ -256,9 +269,18 @@ def _cache_read_or_fetch(
     *,
     offline: bool,
     pace_s: float,
+    validate: Optional[Callable[[bytes], object]] = None,
 ) -> bytes:
+    """Read ``path`` or fetch it; an answer is written only once ``validate`` accepts it, through a temporary file.
+
+    A service error sent with a 200 (an XML ``ServiceException`` instead of a raster) is never cached, so a rerun asks
+    again instead of failing on the same bad file until it is removed by hand.
+    """
     if path.exists():
-        return path.read_bytes()
+        data = path.read_bytes()
+        if validate is not None:
+            validate(data)
+        return data
     if offline or client is None:
         raise FileNotFoundError(f"Cache miss in --offline mode: {path}")
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -270,7 +292,11 @@ def _cache_read_or_fetch(
                 continue
             resp.raise_for_status()
             data = resp.content
-            path.write_bytes(data)
+            if validate is not None:
+                validate(data)
+            tmp = path.with_name(path.name + ".part")
+            tmp.write_bytes(data)
+            tmp.replace(path)
             if pace_s > 0:
                 time.sleep(pace_s)
             return data
@@ -291,17 +317,25 @@ def fetch_point_alt(
     offline: bool,
     pace_s: float,
 ) -> Optional[float]:
-    path = cache_dir / f"{site_id}_alti.json"
+    path = cache_dir / f"{site_id}_{lat:.5f}_{lon:.5f}_alti.json"
     params = {"lon": f"{lon:.6f}", "lat": f"{lat:.6f}", "resource": "ign_rge_alti_wld", "zonly": "true"}
     try:
-        raw = _cache_read_or_fetch(path, client, IGN_ALTI_URL, params, offline=offline, pace_s=pace_s)
-    except (FileNotFoundError, httpx.HTTPError):
+        raw = _cache_read_or_fetch(
+            path, client, IGN_ALTI_URL, params, offline=offline, pace_s=pace_s, validate=lambda data: json.loads(data)
+        )
+    except (FileNotFoundError, httpx.HTTPError, ValueError):
         return None
     payload = json.loads(raw.decode("utf-8"))
     elevs = payload.get("elevations") or []
     if elevs and elevs[0] is not None and float(elevs[0]) > NODATA_THRESHOLD_M:
         return float(elevs[0])
     return None
+
+
+def wms_cache_name(site_id: str, tag: str, lat: float, lon: float, radius_m: float, grid_size: int) -> str:
+    """Cache file of one WMS grid: the place, the radius and the size are in the name, so a rerun with another radius or
+    corrected coordinates never reads a grid drawn for other ones (its metres per pixel would be wrong)."""
+    return f"{site_id}_{tag}_{grid_size}_{lat:.5f}_{lon:.5f}_r{int(round(radius_m))}.bil32"
 
 
 def fetch_wms_grid(
@@ -318,7 +352,7 @@ def fetch_wms_grid(
     pace_s: float,
 ) -> tuple[np.ndarray, float]:
     lat_min, lon_min, lat_max, lon_max, mpp = bbox_for_radius_m(lat, lon, radius_m, grid_size=grid_size)
-    path = cache_dir / f"{site_id}_{tag}_{grid_size}.bil32"
+    path = cache_dir / wms_cache_name(site_id, tag, lat, lon, radius_m, grid_size)
     params = {
         "SERVICE": "WMS",
         "VERSION": "1.3.0",
@@ -331,7 +365,15 @@ def fetch_wms_grid(
         "HEIGHT": str(grid_size),
         "FORMAT": IGN_WMS_FORMAT,
     }
-    raw = _cache_read_or_fetch(path, client, IGN_WMS_URL, params, offline=offline, pace_s=pace_s)
+    raw = _cache_read_or_fetch(
+        path,
+        client,
+        IGN_WMS_URL,
+        params,
+        offline=offline,
+        pace_s=pace_s,
+        validate=lambda data: parse_bil32(data, grid_size, grid_size),
+    )
     return parse_bil32(raw, grid_size, grid_size), mpp
 
 

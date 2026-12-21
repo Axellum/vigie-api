@@ -12,12 +12,16 @@ import pytest
 
 from app.services.terrain_horizon import HORIZON_BYTES, decode_horizon_deg
 from tools.build_horizon_profiles import (
+    DEFAULT_FAR_RADIUS_M,
+    DEFAULT_NEAR_RADIUS_M,
     NODATA_SENTINEL_M,
+    _cache_read_or_fetch,
     bbox_for_radius_m,
     build_site_profile,
     main,
     mask_nodata,
     parse_bil32,
+    wms_cache_name,
 )
 
 
@@ -132,9 +136,12 @@ def test_cli_offline_round_trip(tmp_path: Path) -> None:
     cache.mkdir()
     grid_size = 32
     dem = np.full((grid_size, grid_size), 250.0, dtype="<f4")
-    (cache / "testsite_alti.json").write_text(json.dumps({"elevations": [250.5]}), encoding="utf-8")
-    (cache / f"testsite_near_{grid_size}.bil32").write_bytes(dem.tobytes())
-    (cache / f"testsite_far_{grid_size}.bil32").write_bytes(dem.tobytes())
+    lat, lon = 48.8217, 2.3378
+    (cache / f"testsite_{lat:.5f}_{lon:.5f}_alti.json").write_text(json.dumps({"elevations": [250.5]}), encoding="utf-8")
+    near_name = wms_cache_name("testsite", "near", lat, lon, DEFAULT_NEAR_RADIUS_M, grid_size)
+    far_name = wms_cache_name("testsite", "far", lat, lon, DEFAULT_FAR_RADIUS_M, grid_size)
+    (cache / near_name).write_bytes(dem.tobytes())
+    (cache / far_name).write_bytes(dem.tobytes())
 
     out_file = tmp_path / "profiles.json"
     rc = main([
@@ -151,3 +158,57 @@ def test_cli_offline_round_trip(tmp_path: Path) -> None:
     assert rows[0]["alt_ign_point_m"] == pytest.approx(250.5)
     assert rows[0]["far_incomplete"] is False
     assert rows[0]["payload_bytes"] == HORIZON_BYTES
+
+
+def test_observer_far_below_the_near_grid_takes_the_grid_centre() -> None:
+    # 2 m below a flat grid, the first ring at 25 m would show atan(2 / 25) = 4.6 degrees of fake horizon.
+    near = np.full((64, 64), 500.0)
+    far = np.full((64, 64), 500.0)
+    rec = build_site_profile("flat", 45.0, 6.0, near, 15.0, far, 100.0, z0=498.0)
+    assert rec["z0_gap_m"] == pytest.approx(-2.0)
+    assert rec["z0_source"] == "near_grid_center"
+    assert rec["horizon_max_deg"] == 0.0
+    close = build_site_profile("flat", 45.0, 6.0, near, 15.0, far, 100.0, z0=500.4)
+    assert close["z0_source"] == "ign_point"
+
+
+def test_a_grid_name_carries_the_place_and_the_radius() -> None:
+    a = wms_cache_name("site", "near", 45.0, 6.0, 2600.0, 512)
+    assert a != wms_cache_name("site", "near", 45.0, 6.0, 1300.0, 512)
+    assert a != wms_cache_name("site", "near", 45.001, 6.0, 2600.0, 512)
+
+
+class _Answer:
+    status_code = 200
+
+    def __init__(self, content: bytes) -> None:
+        self.content = content
+
+    def raise_for_status(self) -> None:
+        return None
+
+
+class _Client:
+    def __init__(self, content: bytes) -> None:
+        self.content = content
+
+    def get(self, url: str, params: dict[str, str], timeout: float) -> _Answer:
+        return _Answer(self.content)
+
+
+def test_a_service_error_sent_with_a_200_is_never_cached(tmp_path: Path) -> None:
+    path = tmp_path / "grid.bil32"
+    error = b"<ServiceExceptionReport>no</ServiceExceptionReport>"
+    with pytest.raises(ValueError):
+        _cache_read_or_fetch(
+            path, _Client(error), "https://example.invalid", {}, offline=False, pace_s=0.0,
+            validate=lambda data: parse_bil32(data, 4, 4),
+        )
+    assert not path.exists()
+    good = np.zeros((4, 4), dtype="<f4").tobytes()
+    data = _cache_read_or_fetch(
+        path, _Client(good), "https://example.invalid", {}, offline=False, pace_s=0.0,
+        validate=lambda data: parse_bil32(data, 4, 4),
+    )
+    assert data == good and path.read_bytes() == good
+    assert not (tmp_path / "grid.bil32.part").exists()

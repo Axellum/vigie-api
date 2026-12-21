@@ -52,3 +52,27 @@ Before integrating those checkpoints into `vigie_api`, an audit against `origin/
   2. Supply 48 hours of past hourly pressure, wind, and gusts (checking `PRECEDING_HOUR_VARIABLES` gust alignment from ADR 0080 and `meteofrance_weather` / `open_meteo` call sobriety).
   3. Measure pure-NumPy latency on the target ARM host.
   4. Confirm live skill on winter 2026-2027 (the offline zero-overlap harmonic, ablation, summer 2026, and stress checks are now complete; see `docs/measurements/surge-tcn-2026-12.md`) and decide whether per-station display filters are needed alongside the height adjustment.
+
+## Review of 2026-12-22 (code review before any wiring)
+
+The NumPy inference matches the network written again loop by loop from PyTorch's definitions (`Conv1d` as a cross-correlation,
+`LayerNorm` with the biased variance, exact-erf GELU) within `2e-4` m on both bundled weight files: a test in
+`tests/test_surge_prediction.py` now pins it. Fixed in the same change: the 90 % coverage counted the tide, place and station
+columns, which are always finite, so up to ~84 % of the weather could be missing; it now counts only the weather and gauge columns
+(`OBSERVED_COLUMNS`).
+
+Corrections of this record, before any wiring:
+
+- **Baseline**: the gain is stated against ADR 0105 alone (13.2 cm); the production correction is ADR 0017 (12.3 cm at +24 h,
+  13.1 cm at +48 h in the measurement note), so the gain over what is served is about 44 %, not 47 %.
+- **Not reproducible from this repository**: no training, bench or parity script is here; `app/data/README.md` says "offline
+  training" where every other line names its builder. The figures of this record and of `docs/measurements/surge-tcn-2026-12.md`
+  cannot be recomputed here.
+- **Datum contract**: `datum_train_m` is not used by the code; the caller must give residuals `observed - tide - datum_train_m`,
+  and those datums differ from `offset_m` in `refmar-stations.json` by up to 7.6 cm (Lorient). A helper that builds the residuals
+  with the training datum, and a test that crosses the two station lists, are needed before wiring.
+- **Licence**: the weights were trained on ERA5 read through the free Open-Meteo archive API (non-commercial terms). As for
+  `surf_height_factors`, they are not claimed for a paid app: an entry `not_verified` (with its credit) is required in
+  `app/commercial.py` before the model reaches an answer.
+- "Causal" names the 48-hour past window; the convolutions inside it are centred (`padding = dilation` on both sides), which
+  must be what training did (the training code is not here to check it).

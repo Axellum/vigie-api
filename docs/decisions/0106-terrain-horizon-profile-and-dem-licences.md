@@ -124,3 +124,36 @@ Before adding any DEM source to `vigie-api`, the licence entries and upstream te
        cells lie behind closer French ridges.
      - **Grenoble** and **Paris-Montsouris**: `nodata_far_pct = 0.0 %`, `far_filled_pct = 0.0`, `far_fill_source = null`,
        `attribution = ["IGN RGE ALTI (Licence Ouverte 2.0)"]` (**0** Copernicus requests).
+
+## Review of 2026-12-22 (code review before any wiring)
+
+A review of the merged code, not of the offline benches, found the following; the code fixes are in the same change as this
+section.
+
+- **Fixed in `app/services/terrain_horizon.py`**: `tpi_100m` and `tpi_1km` averaged the `-1e6` nodata sentinel the builder writes
+  (a 500 m flat grid with a third of nodata gave `tpi_1km = 246649.7`); a disc that holds nodata now gives `None`.
+- **Fixed in `tools/build_horizon_profiles.py`**:
+  - the observer: past `Z0_MAX_GAP_M = 1.0 m` between the point altitude and the near grid's own centre, the grid centre is the
+    observer, recorded as `z0_source` with `z0_gap_m` (2 m below a flat grid lifted the horizon to 4.6 degrees at the first ring:
+    the same failure as the Grenoble prototype above, inside one DEM);
+  - the cache: a WMS grid's file name now carries the place and the radius (a rerun with another `--near-radius-m` read a grid
+    drawn for the old one, with the wrong metres per pixel), and an answer is written only once it parses, through a temporary
+    file (an XML `ServiceException` sent with a 200 was cached and failed every rerun).
+- **Corrections of this record**:
+  - decision 2 says no `sources.d/` row is added; the follow-up change (#438) did add `sources.d/ign-rge-alti-cgu.md` and
+    `sources.d/ign-rge-alti-services.md`, which update the existing `ign_rge_alti` line. The licence audit above says the
+    Géoplateforme terms are "not verified": they were read on 2026-12-21 (version 2024-10-15), as the `ign_rge_alti` entry of
+    `app/commercial.py` now says.
+  - `COP-DEM-GLO-30-F`: the `copernicus_dem` entry of `app/commercial.py` names only `COP-DEM-GLO-90-F` (read through
+    Open-Meteo). The GLO-30 tiles fetched by `tools/copernicus_cog.py` fall under the same Copernicus DEM licence document, but
+    that entry must name them, with its date of reading, before a GLO-30 value reaches an answer.
+  - The Chamonix gap (319 min with RGE ALTI against 375 min with the Terrarium prototype) is not explained by "foreign ridges
+    absent from RGE ALTI": the GLO-30 fill of those cells left 319 min unchanged. A surface-model offset like Grenoble's is the
+    likelier cause; not measured.
+  - The day of `shadow_day_stats` is a UTC day: right for metropolitan France, wrong for the first and last lit minute far east
+    or west (Nouméa: 0 and 1 439). Use it for metropolitan France only until it works on a local day.
+- **Not reproducible from this repository**: the Terrarium figures (375 min, 165 min, +12.7 % on `Tn`) and the live 3-site
+  figures came from network runs whose scripts and caches are not here.
+- **Still open, before wiring**: pixel-is-area half-pixel offset of the GLO-30 tiepoint (~15 m, suspected, not checked); GLO-30 is
+  a surface model in EGM2008 where RGE ALTI is a terrain model in IGN69 (only far nodata cells are filled, so the effect is small);
+  no refraction term in the curvature (conservative).
