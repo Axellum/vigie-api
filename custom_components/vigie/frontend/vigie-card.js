@@ -5943,9 +5943,9 @@ function mountainSection(c, rows, index, S, M) {
   const g = isoOfHour(top, base, S);
   if (g) {
     let y, label;
-    const fig = (m) => metres(c, Math.round(m / 100) * 100);
     if (g.kind === 'model' || g.kind === 'derived') {
-      label = `${g.kind === 'derived' ? '\u2248&nbsp;' : ''}0&nbsp;\u00b0C \u00b7 ${fig(g.m)}`;
+      // the figure of the table at the same hour (`isoFigure`): one level for one hour on the page
+      label = `${g.kind === 'derived' ? '\u2248&nbsp;' : ''}0&nbsp;\u00b0C \u00b7 ${metres(c, isoFigure(g))}`;
       y = g.m > sp.hi ? 20 : g.m < sp.lo ? H - 22 : Y(g.m);
       if (g.m > sp.hi) label += ' \u25B2'; else if (g.m < sp.lo) label += ' \u25BC';
     } else {

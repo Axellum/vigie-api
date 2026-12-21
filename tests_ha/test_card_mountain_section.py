@@ -119,9 +119,9 @@ def test_the_freezing_level_is_checked_against_the_temperatures() -> None:
     # a level of 2 100 m with the base below 0 °C: the temperatures say 0 °C is under the foot, pinned at the bottom with its arrow
     block = cut(render(at_hour(full(), top={"temp_c": -6.0, "freezing_level_m": 2100}, base={"temp_c": -1.0}), width=412)["page"])
     assert "0 °C sous le pied ▼" in text(block) and "2 100" not in text(block)
-    # the model's level where the temperatures agree with it: at its height, to 100 m
-    block = cut(render(at_hour(full(), top={"temp_c": -6.0, "freezing_level_m": 1830}, base={"temp_c": 3.0}), width=412)["page"])
-    assert "0 °C · 1 800 m" in text(block)
+    # the model's level where the temperatures agree with it: at its height, the same figure as the table at that hour
+    page = render(at_hour(full(), top={"temp_c": -6.0, "freezing_level_m": 1830}, base={"temp_c": 3.0}), width=412)["page"]
+    assert "0 °C · 1 830 m" in text(cut(page)) and ">1830<" in page[page.index("mtn-hours") :]
 
 
 def test_the_bands_of_the_bulletin_only_while_it_holds() -> None:
