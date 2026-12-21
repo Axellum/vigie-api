@@ -4168,7 +4168,10 @@ function quarterBlock(c, w) {
       const txt = r.kind && r.kind !== 'rain' && amount ? `${kind} · ${amount}` : amount || kind, tw = txt.length * 6;
       const x = clamp(r.i0 * cw + 1.5, 0, Math.max(0, w - tw));
       if (x < end) continue;
-      s += `<span class="lb2 qmm" style="left:${r1(x)}px;top:45px;color:${P.pluie}">${txt}</span>`;
+      // An amount in the colour of the class of the radar of its mean rate over its quarter hours, at least the first, as the
+      // website writes every amount (vigie-web#430): 0.8 mm in two quarter hours is 1.6 mm/h. The kind alone in the ink of rain.
+      const ink = amount ? stripTone(P, 'rain', Math.max(0.1, (r.mm * 3600) / (r.n * m))) || P.pluie : P.pluie;
+      s += `<span class="lb2 qmm" style="left:${r1(x)}px;top:45px;color:${ink}">${txt}</span>`;
       end = x + tw + 6;
     }
   } else {
