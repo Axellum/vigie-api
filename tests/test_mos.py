@@ -1,0 +1,243 @@
+"""Offline tests for ``app/services/mos.py`` (ADR 0107)."""
+
+from __future__ import annotations
+
+import math
+
+import pytest
+
+from app.services.mos import (
+    MOS_MODELS,
+    EnsembleDayInputs,
+    LightGBMModel,
+    MosBundle,
+    apply_cqr_interval,
+    build_mos_features,
+    conformal_q_hat,
+    empirical_rain_probability_1mm,
+    predict_mos_with_fallback,
+)
+
+# Minimal LightGBM v4 numeric text model with two trees:
+# Tree 0: splits feature 0 at 10.0 (decision_type=2: default_left=True, missing_type=None -> NaN maps to 0.0)
+#   feature 0 <= 10.0 -> leaf 0 (0.5)
+#   feature 0 >  10.0 -> leaf 1 (1.5)
+# Tree 1: single constant leaf (-0.25); leaf_value already includes shrinkage
+SAMPLE_LGB_V4 = """tree
+version=v4
+num_class=1
+num_tree_per_iteration=1
+label_index=0
+max_feature_idx=1
+objective=regression_l1
+
+Tree=0
+num_leaves=2
+num_cat=0
+split_feature=0
+threshold=10.0
+decision_type=2
+left_child=-1
+right_child=-2
+leaf_value=0.5 1.5
+is_linear=0
+shrinkage=1
+
+Tree=1
+num_leaves=1
+num_cat=0
+leaf_value=-0.25
+is_linear=0
+shrinkage=0.03
+
+end of trees
+"""
+
+# Tree with missing_type=Zero (decision_type = 2 | (1 << 2) = 6, default_left=True)
+MISSING_ZERO_LGB_V4 = """tree
+version=v4
+num_class=1
+max_feature_idx=0
+
+Tree=0
+num_leaves=2
+num_cat=0
+split_feature=0
+threshold=5.0
+decision_type=6
+left_child=-2
+right_child=-1
+leaf_value=1.0 9.0
+is_linear=0
+shrinkage=1
+"""
+
+
+def _sample_inputs(
+    *,
+    best_match: float | None = 12.0,
+    models: dict[str, float | None] | None = None,
+) -> EnsembleDayInputs:
+    default_models: dict[str, float | None] = {
+        "meteofrance_seamless": 11.0,
+        "ecmwf_ifs025": 13.0,
+        "ecmwf_aifs025_single": 12.0,
+        "icon_seamless": 14.0,
+        "gfs_seamless": 10.0,
+    }
+    return EnsembleDayInputs(
+        lead_days=1,
+        doy=180,
+        best_match=best_match,
+        models=default_models if models is None else models,
+        cloud_night_mean=40.0,
+        cloud_day_mean=50.0,
+        diurnal_range_ens=8.0,
+        wind_ens_mean=4.0,
+        rain_ens_mean=1.2,
+        rain_frac_1mm=0.4,
+        rain_frac_01mm=0.6,
+        tx_ens_mean=18.0,
+        tn_ens_mean=10.0,
+    )
+
+
+def test_build_mos_features_excludes_coordinates_by_default() -> None:
+    feats = build_mos_features("tx", _sample_inputs())
+    for forbidden in ("station_lat", "station_lon", "station_alt", "model_elev", "delta_alt"):
+        assert forbidden not in feats
+    assert feats["tx_ens_n"] == 5.0
+    assert feats["tx_ens_mean"] == pytest.approx(12.0)
+    assert feats["tx_ens_median"] == pytest.approx(12.0)
+    assert feats["tx_ens_min"] == pytest.approx(10.0)
+    assert feats["tx_ens_max"] == pytest.approx(14.0)
+    assert feats["tx_ens_range"] == pytest.approx(4.0)
+    assert feats["tx_ens_std"] == pytest.approx(math.sqrt(2.0))
+    assert feats["tx_icon_seamless_diff"] == pytest.approx(2.0)
+    assert feats["tx_gfs_seamless_diff"] == pytest.approx(-2.0)
+
+
+def test_build_mos_features_keeps_missing_values_as_none() -> None:
+    inputs = _sample_inputs(models={"meteofrance_seamless": 10.0, "ecmwf_ifs025": None})
+    feats = build_mos_features("tn", inputs)
+    assert feats["tn_ens_n"] == 1.0
+    assert feats["tn_ecmwf_ifs025_diff"] is None
+    assert feats["tn_meteofrance_seamless_diff"] == pytest.approx(0.0)
+
+    empty = _sample_inputs(models={m: None for m in MOS_MODELS})
+    feats_empty = build_mos_features("rr", empty)
+    assert feats_empty["rr_ens_n"] == 0.0
+    assert feats_empty["rr_ens_mean"] is None
+    assert feats_empty["rr_ens_std"] is None
+
+
+def test_empirical_rain_probability_1mm() -> None:
+    assert empirical_rain_probability_1mm({m: None for m in MOS_MODELS}) is None
+    prob = empirical_rain_probability_1mm(
+        {
+            "meteofrance_seamless": 0.9,
+            "ecmwf_ifs025": 1.0,
+            "ecmwf_aifs025_single": 3.5,
+            "icon_seamless": None,
+            "gfs_seamless": 0.0,
+        }
+    )
+    assert prob == pytest.approx(0.5)
+
+
+def test_conformal_q_hat_and_apply_cqr_interval() -> None:
+    # Scores: max(lo - y, y - hi) -> [0, 1, 2, 3, 4], n=5, target=0.80 -> rank=min(5, ceil(4.8))=5 -> 4.0
+    q_hat = conformal_q_hat(
+        y_true=[0.0, 2.0, 3.0, 4.0, 5.0],
+        q_lo=[0.0, 0.0, 0.0, 0.0, 0.0],
+        q_hi=[1.0, 1.0, 1.0, 1.0, 1.0],
+        target_coverage=0.80,
+    )
+    assert q_hat == pytest.approx(4.0)
+
+    lo, hi = apply_cqr_interval(5.0, 3.0, 1.5, min_value=0.0)
+    # Crossing guard sets hi_raw = max(3.0, 5.0) = 5.0 before expanding by 1.5
+    assert lo == pytest.approx(3.5)
+    assert hi == pytest.approx(6.5)
+
+    lo_clamped, hi_clamped = apply_cqr_interval(0.5, 2.0, 1.2, min_value=0.0)
+    assert lo_clamped == pytest.approx(0.0)
+    assert hi_clamped == pytest.approx(3.2)
+
+    with pytest.raises(ValueError, match="equal length"):
+        conformal_q_hat([1.0], [0.0, 0.0], [2.0])
+    with pytest.raises(ValueError, match="target_coverage"):
+        conformal_q_hat([1.0], [0.0], [2.0], target_coverage=1.0)
+
+
+def test_lightgbm_v4_evaluator_and_rejection_guards() -> None:
+    model = LightGBMModel.from_text(SAMPLE_LGB_V4)
+    assert model.predict([5.0, 0.0]) == pytest.approx(0.25)  # 0.5 + (-0.25)
+    assert model.predict([15.0, 0.0]) == pytest.approx(1.25)  # 1.5 + (-0.25)
+    # missing_type=None treats missing/NaN as 0.0 -> 0.0 <= 10.0 -> leaf 0
+    assert model.predict([None, 0.0]) == pytest.approx(0.25)
+    assert model.predict([math.nan, 0.0]) == pytest.approx(0.25)
+
+    m_zero = LightGBMModel.from_text(MISSING_ZERO_LGB_V4)
+    # decision_type=6 (default_left, missing_type=Zero): 0.0 and None go to left_child (-2 -> leaf index 1 -> 9.0)
+    assert m_zero.predict([0.0]) == pytest.approx(9.0)
+    assert m_zero.predict([None]) == pytest.approx(9.0)
+    # Non-zero value above threshold 5.0 goes to right_child (-1 -> leaf index 0 -> 1.0)
+    assert m_zero.predict([6.0]) == pytest.approx(1.0)
+    # Non-zero value <= threshold 5.0 goes to left_child (-2 -> leaf index 1 -> 9.0)
+    assert m_zero.predict([1.0]) == pytest.approx(9.0)
+
+    with pytest.raises(ValueError, match="categorical"):
+        LightGBMModel.from_text(SAMPLE_LGB_V4.replace("num_cat=0", "num_cat=1", 1))
+    with pytest.raises(ValueError, match="linear"):
+        LightGBMModel.from_text(SAMPLE_LGB_V4.replace("is_linear=0", "is_linear=1", 1))
+    with pytest.raises(ValueError, match="num_class=1"):
+        LightGBMModel.from_text(SAMPLE_LGB_V4.replace("num_class=1", "num_class=3"))
+
+
+def test_predict_mos_with_fallback_and_cqr() -> None:
+    inputs = _sample_inputs(best_match=12.5)
+
+    # No bundle -> clean fallback to best_match
+    r_none = predict_mos_with_fallback("tx", inputs, None)
+    assert r_none.source == "best_match"
+    assert r_none.value == pytest.approx(12.5)
+    assert r_none.lower is None and r_none.upper is None
+    assert r_none.fallback_reason == "no_model"
+
+    # Missing best_match -> None (never fabricated)
+    r_no_bm = predict_mos_with_fallback("tx", _sample_inputs(best_match=None), None)
+    assert r_no_bm.value is None
+    assert r_no_bm.fallback_reason == "missing_best_match"
+
+    # Insufficient models -> fallback
+    res_model = LightGBMModel.from_text(SAMPLE_LGB_V4)
+    bundle = MosBundle(
+        feature_names=("tx_ens_mean", "tx_ens_std"),
+        residual_model=res_model,
+        q10_model=LightGBMModel.from_text(SAMPLE_LGB_V4.replace("0.5 1.5", "-1.0 -1.5").replace("-0.25", "0.0")),
+        q90_model=LightGBMModel.from_text(SAMPLE_LGB_V4.replace("0.5 1.5", "1.0 1.5").replace("-0.25", "0.0")),
+        cqr_q_hat=0.2,
+        target_coverage=0.80,
+        min_models=3,
+    )
+    r_few = predict_mos_with_fallback("tx", _sample_inputs(best_match=12.5, models={"meteofrance_seamless": 11.0}), bundle)
+    assert r_few.source == "best_match"
+    assert r_few.fallback_reason == "insufficient_models"
+
+    # Full bundle -> ens_mean (12.0) + residual (1.25) = 13.25; q10=-1.5, q90=1.5, cqr_q_hat=0.2 -> [10.3, 13.7]
+    r_ok = predict_mos_with_fallback("tx", inputs, bundle)
+    assert r_ok.source == "mos"
+    assert r_ok.fallback_reason is None
+    assert r_ok.value == pytest.approx(13.25)
+    assert r_ok.lower == pytest.approx(10.3)
+    assert r_ok.upper == pytest.approx(13.7)
+    assert r_ok.coverage_target == pytest.approx(0.80)
+    assert r_ok.model_count == 5
+
+    # Without CQR models -> bounds stay None (never fabricated)
+    bundle_no_cqr = MosBundle(feature_names=("tx_ens_mean", "tx_ens_std"), residual_model=res_model)
+    r_no_cqr = predict_mos_with_fallback("tx", inputs, bundle_no_cqr)
+    assert r_no_cqr.source == "mos"
+    assert r_no_cqr.lower is None and r_no_cqr.upper is None
+    assert r_no_cqr.coverage_target is None

@@ -1,0 +1,72 @@
+# 0107. Multi-model MOS post-processing, CQR calibration, and FXY wind audit
+
+- Status: accepted
+- Date: 2026-12-21
+- Relates to: [ADR 0001](0001-two-repos-no-fabricated-data-frame-format.md), [ADR 0010](0010-forecast-models-comparison.md)
+
+## Context
+
+An offline benchmark (`2025-12-15` to `2026-12-10`, 12 French reference stations from ADR 0010, `8,664` station-day-lead rows) compared
+Open-Meteo `previous-runs-api` forecasts (`best_match` plus `meteofrance_seamless`, `ecmwf_ifs025`, `ecmwf_aifs025_single`,
+`icon_seamless` and `gfs_seamless`) against Météo-France S3 `QUOT` daily observations (Licence Ouverte 2.0, quality flag `2` excluded):
+
+- **Seasonal 5-fold block CV (21-day blocks, 3-day embargo, stations seen during training)**:
+  - `Tx J+1`: `1.140 -> 0.744 C` (+34.7 % vs `best_match`)
+  - `Tn J+1`: `1.372 -> 0.855 C` (+37.7 %)
+  - `FXY J+1`: `2.235 -> 0.867 m/s` (+61.2 %)
+  - `RR J+1`: `1.530 -> 1.113 mm` (+27.3 %)
+  - `RR J+3`: `1.713 -> 1.382 mm` (+19.3 %)
+- **Leave-One-Station-Out audit without coordinates** (`station_lat`, `station_lon`, `station_alt`, `model_elev`, `delta_alt` removed,
+  stations never seen at training time):
+  - `Tx J+1`: `0.886 C` (+22.2 % vs `best_match`, +8.5 % vs global median bias)
+  - `Tn J+1`: `1.111 C` (+19.0 %, +6.9 % vs global bias)
+  - `FXY J+1`: `1.138 m/s` (+49.1 %, +7.0 % vs global bias)
+  - `RR J+1`: `1.153 mm` (+24.7 %, +8.7 % vs global bias)
+  - `RR J+3`: `1.423 mm` (+16.9 %, +9.0 % vs global bias)
+  - `Tn J+3` without coordinates did **not** beat the global bias (`1.545` vs `1.479 C`, -4.5 %): cold-air pools require local topography
+    (ADR 0106).
+- **CQR P10-P90 intervals (target 80 % coverage)**: raw quantile coverage `72.3-73.5 %`, calibrated CQR `78.7-79.7 %`, widths adapting to
+  inter-model spread (e.g. `Tx J+1`: `+/-1.01 C` low spread vs `+/-1.38 C` high spread).
+- **Rain >= 1.0 mm/24 h probability (Brier score, CV 5 folds)**: `best_match` 0/1 `0.1115` -> ensemble fraction `0.0735` -> LightGBM
+  `0.0639` at J+1 (`0.1507 -> 0.0958 -> 0.0816` at J+3).
+
+## Audit of `FXY` wind bias (`-2.12 m/s`) against `vigie-api`
+
+The offline benchmark found `best_match` underestimated daily `FXY` by `-2.12 m/s` on average (Nice `-4.18 m/s`, Toulouse `-2.90 m/s`,
+sheltered Chamonix `-0.03 m/s`). Checking `app/collectors/weather.py`, `app/collectors/meteofrance_weather.py`,
+`app/collectors/day_winds.py`, and `app/models/schemas.py` shows:
+
+- `CurrentWeather.wind_kmh` and `HourlyWeatherPoint.wind_kmh` expose instantaneous hourly `wind_speed_10m` (not daily max `FXY`).
+- `DailyForecast.wind_max` reads Open-Meteo / Météo-France `wind_speed_10m_max`, **not** `max(hourly wind_speed_10m)` used in the
+  offline benchmark.
+- `DailyForecast.gust_max` computes the max of hourly `wind_gusts_10m` (requires at least 18 of 24 hours).
+
+Applying a uniform `+2.12 m/s` offset would fabricate wind in sheltered valleys (e.g. Chamonix) and mix incompatible wind definitions
+(ADR 0001). No wind offset is applied until `DailyForecast.wind_max` itself is measured directly against station observations across
+sheltered and exposed sites.
+
+## Decision
+
+1. Add `app/services/mos.py` as a **pure-Python, zero-dependency, zero-network** module providing:
+   - `EnsembleDayInputs` and `build_mos_features()` (excluding station coordinates by default to match Leave-One-Station-Out models;
+     missing values remain `None`).
+   - `empirical_rain_probability_1mm()` (fraction of answering models >= 1.0 mm, `None` when none answer).
+   - `LightGBMModel.from_text()` (numeric single-output LightGBM v4 tree evaluator; rejects categorical, linear, and multi-class
+     models explicitly; handles `leaf_value` as already shrinkage-scaled).
+   - `conformal_q_hat()` and `apply_cqr_interval()` implementing finite-sample Conformalized Quantile Regression with crossing guard and
+     optional lower-bound clamping.
+   - `predict_mos_with_fallback()`, which returns `best_match` (with `lower=None`, `upper=None` and an explicit `fallback_reason`)
+     whenever `best_match` is missing, no model bundle is provided, fewer than `min_models` answered, or required inputs/outputs are
+     unavailable or non-finite.
+2. Do **not** bundle the 8 coordinate-bearing offline `.txt` models (`mos_*.txt`) in `app/data/` yet: they include
+   `station_lat/lon/alt/model_elev/delta_alt` from only 12 stations over 1 year, so serving them at arbitrary coordinates risks
+   extrapolating memorized site biases. Future bundled weights should be trained without coordinates (LOSO-validated) across more
+   stations and seasons, alongside saved `q10`/`q90` quantile trees and their calibrated `cqr_q_hat`.
+3. Do **not** alter `/v1/point`, `/v1/snapshot`, or the embedded frame contract in this change. No new credit or `sources.d/` row is
+   added because no new external data source is fetched or bundled.
+
+## Honest limits
+
+- Offline validation spans 1 year (`2025-12` to `2026-12`) and 12 metropolitan French stations; multi-season and European station
+  validation remain to be done.
+- Open-Meteo `meteofrance_seamless` wind history in `previous-runs-api` began on `2026-08-08` (34.6 % coverage over the benchmark year).
