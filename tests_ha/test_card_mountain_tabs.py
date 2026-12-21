@@ -61,12 +61,15 @@ def test_the_ribbon_is_the_72_hours_of_the_top_with_its_cursor() -> None:
     top = hours(answer)
     assert out["rows"] == len(top) == 72
     assert '<input class="mc-rin" type="range" min="0" max="71" step="1" value="0" data-mtn-range' in page
-    # the freezing level of every hour is a point of the line, between the top and the base of the station drawn as dashed lines
+    # the freezing level of every hour is a point of the line, between the top and the base of the station drawn as dashed lines;
+    # the hours whose level the temperatures contradict (a foot below 0 °C under a level above it: the 8th to the 14th and the last
+    # four) are not on it, but triangles under the line of the base (``test_card_mountain_freezing_guard.py``)
     iso = [h["freezing_level_m"] for h in top]
     assert iso[0] == 1500 + 10 * answer["top"]["hourly"].index(top[0])
     svg = page[page.index("<svg viewBox") : page.index("</svg>", page.index("<svg viewBox"))]
-    line = re.search(r'<path d="(M[^"]+)" fill="none" stroke="#58B4FF" stroke-width="2.6"', svg)
-    assert line and len(re.findall(r"[CL]", line.group(1))) >= 70
+    lines = re.findall(r'<path d="(M[^"]+)" fill="none" stroke="#58B4FF" stroke-width="2.6"', svg)
+    assert [len(re.findall(r"[CL]", d)) for d in lines] == [6, 53]  # hours 0 to 6, then 14 to 67: one segment between two hours
+    assert len(re.findall(r'<path d="M[\d. ]+L[\d. ]+L[\d. ]+Z" fill="#58B4FF"/>', svg)) == 3  # 7 hours and 4: one every 6 hours
     assert "Sommet 2&nbsp;400&nbsp;m" in svg.replace("\xa0", "&nbsp;") or "Sommet 2 400 m" in text(svg)
     assert "Pied 1 350 m" in text(svg) and svg.count('stroke-dasharray="4 4"') == 2
     # the wind and its gusts (two lines) and one bar for each hour that gives a precipitation of 0.1 mm or more
@@ -126,8 +129,10 @@ def test_what_nothing_serves_is_not_drawn_and_the_snow_of_the_hour_is_not_named(
             words = text(render(station(), tab=tab, lang=lang)["page"]).lower()
             for banned in ("webcam", "neige horaire", "hourly snow", "limite pluie", "rain and snow limit", "inclinaison", "slope angle", "pas encore servi"):
                 assert banned not in words
-    assert "Vent, rafales (km/h) · précipitations" in text(render(station())["page"])
-    assert "Wind, gusts (km/h) · precipitation" in text(render(station(), lang="en")["page"])
+    # the wind is the model's, 10 m above the ground of its cell: never the summit's (the study of 2026-12-21)
+    for lang, words in (("fr", "Vent (10 m), rafales (km/h) · précipitations"), ("en", "Wind (10 m), gusts (km/h) · precipitation")):
+        page = text(render(station(), lang=lang)["page"])
+        assert words in page and "sommet" not in page.replace("Sommet 2 400 m", "").lower() and "summit" not in page.lower()
 
 
 def test_a_missing_value_is_a_gap_and_no_hours_means_no_ribbon() -> None:
@@ -246,7 +251,7 @@ def test_the_words_on_the_left_of_the_ribbon_start_past_its_cursor_at_the_first_
     ribbon = render(station())["view"]["ribbon"]
     lines = re.findall(r'<line x1="([\d.]+)" x2="[\d.]+" y1="[\d.]+" y2="[\d.]+" stroke="[^"]+" stroke-width="([\d.]+)"', ribbon)
     edge = max(float(x) + float(width) / 2 for x, width in lines if float(x) < 20)
-    words = re.findall(r'<text x="([\d.]+)"[^>]*>(Iso 0[^<]*|Vent,[^<]*|Pied [^<]*)</text>', ribbon)
+    words = re.findall(r'<text x="([\d.]+)"[^>]*>(Iso 0[^<]*|Vent \(10[^<]*|Pied [^<]*)</text>', ribbon)
     day = re.search(r'<text x="([\d.]+)" y="11"', ribbon)
     assert len(words) == 3 and day and edge > 4
     assert min(float(x) for x, _ in words) > edge and float(day.group(1)) > edge
@@ -254,10 +259,15 @@ def test_the_words_on_the_left_of_the_ribbon_start_past_its_cursor_at_the_first_
 
 def test_the_word_beside_a_title_of_the_page_stays_whole() -> None:
     """At 300 px in English, the title of the snow and its day ("yesterday") were both cut, the day 0.9 px past the card (review of
-    2026-12-19): the word beside a title keeps its width, the title is cut first; up to 60 % of the line, so that a long name of a
-    massif beside the title of the bulletin is cut rather than past the card. Seen at every width by ``tools/card_demo_fit.py``."""
+    2026-12-19): the word beside a title keeps its width. At 300 px, the title of the snow then lost its end, and the legend of the
+    days read "vent ..." for "vent 10 m" (review of 2026-12-21): a title and its word that do not fit on one line wrap, the word
+    under the title, whole; a title alone wider than the card still ends in an ellipsis, never past it. The words under the figure
+    of a tile ("0 °C sous le pied, d'après les températures") are not cut after two lines either. Seen at every width by
+    ``tools/card_demo_fit.py``."""
     card = CARD_FILE.read_text(encoding="utf-8")
-    assert ".mtn .st b{min-width:0;overflow:hidden;text-overflow:ellipsis}" in card and ".mtn .st>span{flex:none;max-width:60%}" in card
+    assert ".mtn .st{flex-wrap:wrap;height:auto;min-height:16px;row-gap:1px}" in card
+    assert ".mtn .st b{min-width:0;overflow:hidden;text-overflow:ellipsis}" in card and ".mtn .st>span{flex:none;max-width:100%}" in card
+    assert ".mtn .mt:not(.mtsum)>.d{display:block;overflow:visible}" in card
     assert ".st>span{display:block;font-size:10.5px;color:var(--vc-t4);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}" in card
     assert "Neige au sol" in text(render({**station(), "snow": recorded("snow_chamonix_2026-11-29.json")}, tab="altitude", width=300)["page"])
 

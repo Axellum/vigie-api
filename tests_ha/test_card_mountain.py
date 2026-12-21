@@ -119,7 +119,9 @@ def test_the_page_of_a_station_as_the_sketch_draws_it() -> None:
     words = text(alt)
     assert 'data-mtn-tab="altitude" aria-pressed="true"' in alt and "data-mtn-range" not in alt
     assert "3 Avalanches marqué" in words
-    assert "Iso 0 1 500 m jusqu’à 2 210 m mercredi" in words  # 1 500 m now, 10 m higher each hour over the 72 hours
+    # 1 500 m now, 10 m higher each hour: up to 2 170 m at the 68th hour, the last four (2 180 to 2 210 m) above a foot below 0 °C,
+    # which the temperatures say is under the foot (``test_card_mountain_freezing_guard.py``)
+    assert "Iso 0 1 500 m jusqu’à 2 170 m mercredi" in words
     assert "Neige fraîche 15 cm Aujourd’hui · chance 100 %" in words
     assert "24 h · en haut et en bas" in words and "en haut -6°" in words and "en bas 1°" in words
     assert "Neige ou pluie estimée d’après la température de l’heure." in words
@@ -143,7 +145,7 @@ def test_a_bulletin_of_avalanche_report_in_english_with_its_aspects_and_trend() 
     assert "Persistent weak layers aspects N, NE, E, W, NW, from 2,400 m to 2,900 m" in words
     assert "Wind slab aspects N, NE, E, W, NW, above 2,200 m" in words and "Trend: steady" in words
     assert page.count('fill="#FFD25C" stroke="var(--vc-carte)"') == 5  # N, NE, E, W, NW in the colour of level 2
-    assert "Freezing level 1,500 m up to 2,210 m Wednesday" in text(render(station("avalanches_stubai_2026-11-27.json"), lang="en", tab="altitude")["page"])
+    assert "Freezing level 1,500 m up to 2,170 m Wednesday" in text(render(station("avalanches_stubai_2026-11-27.json"), lang="en", tab="altitude")["page"])
 
 
 def test_one_level_at_every_altitude() -> None:
@@ -178,7 +180,9 @@ def test_what_is_not_given_is_not_drawn() -> None:
             day.pop("snowfall_cm")
     words = text(render(answer, tab="altitude")["page"])
     assert "Iso 0" not in words and "Neige fraîche" not in words and "Avalanches" not in words and "Bulletin" not in words
-    assert "24 h · en haut et en bas" in words and "max / min · vent" in words
+    # the days without fresh snow: their legend alone, the wind the model's, 10 m above the ground (« max/min » closed up: the
+    # legend with fresh snow fits a card of 340 px, 2026-12-21)
+    assert "24 h · en haut et en bas" in words and "max/min · vent 10 m" in words
     # The Area tab: no summary without a bulletin nor snow, no freezing-level line, and the wind and the table of the hours.
     area = render(answer)["page"]
     assert "Iso 0" not in text(area) and 'class="mt mtav mtsum"' not in area and "data-mtn-range" in area and "Vent/raf." in text(area)

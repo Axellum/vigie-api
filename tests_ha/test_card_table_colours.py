@@ -29,7 +29,12 @@ WAVES = [0.2, 0.49, 0.5, 1.2, 1.3, 2.6, 4.2, 7, None]
 AIR = [-14, -3, 0, 6, 12, 18, 25, 33, 40]
 TIDE = [-1.2, -0.4, 0, 0.3, 1, 1.8, 2.5, 3.1, 4]
 FOOT, TOP = 1350, 2400
-ISO = [800, 1350, 1351, 2000, 2400, 2401, 3500, 4200]
+# The levels agree with the temperatures of the top (TOP_TEMP) and of the foot (FOOT_TEMP): a level the temperatures contradict is
+# replaced by what they say (``test_card_mountain_freezing_guard.py``). 2 400 m at the 4th hour, where the top is at 3 °C: 2 000 m
+# was below a top above 0 °C (until 2026-12-21).
+ISO = [800, 1350, 1351, 2400, 2400, 2401, 3500, 4200]
+TOP_TEMP = [-12, -4, 0, 3, 9, 15, 22, 30]
+FOOT_TEMP = [-3, 0, 2, 6, 11, 17, 24, 31]  # at or below 0 °C under a level at or below the foot, above 0 °C under a higher one
 
 RUNNER = r"""
 const fs = require('fs'), vm = require('vm');
@@ -49,7 +54,7 @@ process.stdout.write(vm.runInContext(`(() => {
       sea: { wind: { speed_kmh: w, gust_kmh: i.gust[k], from_deg: 270 }, waves: { height_m: i.waves[k] }, tide: { height_m: i.tide[k] } } }));
     const rows = i.iso.map((f, k) => ({ t: i.t0 + k * 3600,
       top: { temp_c: i.top_temp[k], weather_code: 3, is_day: 1, wind_kmh: i.mwind[k], wind_gust_kmh: i.mgust[k], precipitation_mm: i.mrain[k], freezing_level_m: f },
-      base: { temp_c: 8 } }));
+      base: { temp_c: i.foot_temp[k] } }));
     const S = { top_m: i.top, base_m: i.foot };
     c.knots = false;
     const sea = marineTable(c, hours);
@@ -66,7 +71,7 @@ def render(picked: int = 4) -> dict[str, Any]:
     payload = {
         "t0": T0, "picked": picked, "wind": WIND, "gust": GUST, "rain": RAIN, "waves": WAVES, "air": AIR, "tide": TIDE, "iso": ISO,
         "top": TOP, "foot": FOOT,
-        "top_temp": [-12, -4, 0, 3, 9, 15, 22, 30],  # the top of the station, its own temperatures
+        "top_temp": TOP_TEMP, "foot_temp": FOOT_TEMP,  # the top and the foot of the station, their own temperatures
         "mwind": [10, 22, 35, 50, 65, 15, 25, 5], "mgust": [25, 18, 44, 61, 80, 19, 31, 12],
         "mrain": [0, 1.2, 0.3, 6, 0, 0.1, 2, 0],
     }
