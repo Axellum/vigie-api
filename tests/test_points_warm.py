@@ -19,7 +19,7 @@ from app.services.scheduler import BackgroundAlertScheduler
 from app.services.towns_weather import load_towns
 from tests.helpers import SimClock, make_service
 from tests.test_open_meteo_hosts import OWN, PARAMS, WITH_VALUES, Upstream
-from tests.test_point_elevation import CHAMONIX, open_meteo_router
+from tests.test_point_elevation import CHAMONIX, is_freezing_request, open_meteo_router
 
 
 async def _ask(collector: OpenMeteoCollector, upstream: Upstream) -> httpx.Response:
@@ -61,7 +61,8 @@ async def test_a_cell_read_ahead_costs_a_client_no_request(sim_clock: SimClock, 
 
     assert await service.warm_point(*CHAMONIX) is True
     read = len(provider.requests)
-    assert read == 3  # now, daily, hourly
+    assert read == 4  # now, daily, hourly and the freezing level of GFS read with it (ADR 0103)
+    assert sum(is_freezing_request(r) for r in provider.requests) == 1
 
     answer = await service.build_points_response([CHAMONIX])
     assert answer.places[0].current is not None and answer.places[0].hourly

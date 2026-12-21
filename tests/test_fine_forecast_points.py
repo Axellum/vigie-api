@@ -188,7 +188,8 @@ def test_two_fine_nodes_of_one_coarse_cell_near_grenoble_give_distinct_weather_w
     ]
     public_coords = {(r.url.params["latitude"], r.url.params["longitude"]) for r in public.requests}
     assert public_coords == {("45.2", "5.75")}
-    assert public.count == 2  # one daily + one hourly for the shared 0.05° cell
+    # one daily, one hourly and the freezing level of GFS read with it (ADR 0103), for the shared 0.05° cell
+    assert public.count == 3 and sum(r.url.params.get("models") == "gfs_global" for r in public.requests) == 1
     assert mf_weather.fine_cache_entries == 4
 
     # Reading the first fine node again within its TTL hits the fine cache (0 upstream calls); elevation= has its own fine key.
@@ -196,7 +197,7 @@ def test_two_fine_nodes_of_one_coarse_cell_near_grenoble_give_distinct_weather_w
         f"/v1/point?lat={GRENOBLE_VALLEY_NODE[0]}&lon={GRENOBLE_VALLEY_NODE[1]}&compact=false&device_type=web&cell=0.01&forecast_grid=0.01"
     )
     assert again.status_code == 200 and again.json()["current"]["temp_c"] == 11.4
-    assert gateway.count == 4 and public.count == 2
+    assert gateway.count == 4 and public.count == 3
 
     at_1800 = world.client.get(
         f"/v1/point?lat={GRENOBLE_VALLEY_NODE[0]}&lon={GRENOBLE_VALLEY_NODE[1]}&elevation=1800&cell=0.01&forecast_grid=0.01"

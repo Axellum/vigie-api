@@ -61,7 +61,9 @@ Each was set against what the temperatures of Vigie (AROME, at the top and at th
 - A place therefore has one freezing level, the same whatever `elevation` is asked. The top and the foot of a ski area ask the
   same request.
 - When GFS cannot be read (an error, a timeout), the hours have no freezing level (`null`); the forecast is served as it is and the
-  breaker of the source does not count it. Never another model's.
+  breaker of the source does not count it. Never another model's. Read with the hourly part, the level is not asked again before
+  it: a failure leaves the hours of that cell without a level until the part is read again (6 hours at most). A read ahead of the
+  main towns asks our own instance only, as for the rest of the part (ADR 0087).
 - The field keeps its name, `freezing_level_m`. Its description says where it comes from and that it may disagree with
   `temp_c` in a valley or near a summit.
 
