@@ -1247,10 +1247,13 @@ const ACTIVITY_GLYPH = { surf: 'planche', kite: 'cerfVolant', boat: 'voilier', s
 const PAGE_GLYPH = { home: 'accueil', details: 'horloge', place: 'lieu', sea: 'vagues', map: 'carte', mountain: 'montagne' };
 
 // The providers named in the credits the data give, in the order of the list: the pages say who the values are from.
-const PROVIDERS = ['Météo-France', 'Vigicrues', 'VigiEau', 'Atmo France', 'MeteoAlarm', 'Open-Meteo', 'Copernicus', 'SLF', 'Avalanche.report', 'EOT20', 'OpenStreetMap', 'USGS', 'EMSC', 'NOAA', 'ECMWF', 'DWD', "Hub'Eau", 'Géorisques', 'Madininair', 'NASA'];
+const PROVIDERS = ['Météo-France', 'Vigicrues', 'VigiEau', 'Atmo France', 'MeteoAlarm', 'Open-Meteo', 'Copernicus', 'SLF', 'Avalanche.report', 'EOT20', 'FES2022', 'REFMAR', 'OpenStreetMap', 'USGS', 'EMSC', 'NOAA', 'ECMWF', 'DWD', "Hub'Eau", 'Géorisques', 'Madininair', 'NASA'];
+// The tide models are named with who makes them available (vigie-api ADR 0105: FES2022b of AVISO, REFMAR gauges of the Shom). A
+// model is named only when the answer names it: its credit or its `model` ("EOT20", "FES2022b", "FES2022b + REFMAR").
+const PROVIDER_NAMES = { FES2022: 'FES2022 (AVISO)', REFMAR: 'REFMAR (Shom)' };
 function providers(...credits) {
   const text = credits.filter((c) => typeof c === 'string').join(' ');
-  return PROVIDERS.filter((p) => text.includes(p));
+  return PROVIDERS.filter((p) => text.includes(p)).map((p) => PROVIDER_NAMES[p] || p);
 }
 
 // ---------------------------------------------------------------------------------------------------------- the context
@@ -4858,7 +4861,7 @@ function pageSeaHome(c) {
   const P = c.P, tides = c.data?.tides, marine = c.point?.marine;
   const left = (w) => (tides ? tideBlock(c, w) : '') + seaLine(c, marine);
   const spot = spotBlock(c);
-  const credit = foot(c, providers(tides?.attribution, marine?.attribution, c.data?.activities?.attribution));
+  const credit = foot(c, providers(tides?.attribution, tides?.model, marine?.attribution, c.data?.activities?.attribution));
   if (c.wide && spot) return `<div class="grille" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start"><div>${left(Math.floor((c.W - 28) / 2))}</div><div>${spot}</div></div>${credit}`;
   return left(c.W) + (spot ? sep() + spot : '') + credit;
 }
@@ -7831,9 +7834,9 @@ function mapPlaceSheet(c, p) {
 // map's corner).
 function mapCredit(c) {
   const text = [c.map?.attribution, c.map?.hour_attribution, c.places?.attribution, c.townsAttribution, c.flowAttribution, c.windAttribution, c.tideAttribution, c.radarAttribution].filter((x) => typeof x === 'string').join(' ');
-  const names = providers(text);
+  const names = providers(text, c.tideModel);
   names.push(...[...SEA_PROVIDERS, 'Sandre'].filter((p) => text.includes(p)));
-  if (c.tideModel && !names.includes(c.tideModel)) names.push(c.tideModel); // the tide field's model, as its answer names it
+  if (c.tideModel && !providers(c.tideModel).length) names.push(c.tideModel); // a model of the tide field the list does not know
   if (c.places?.by_type?.bathing) names.push(c.t('bathing_source'));
   return foot(c, names);
 }

@@ -26,7 +26,7 @@ from custom_components.vigie.map_tides import (
     tide_field_meta,
 )
 
-from .conftest import setup_entry
+from .conftest import TIDES, recorded, setup_entry
 from .payloads import URL
 from .test_card_map import NOW as MAP_NOW
 from .test_card_map import render
@@ -556,9 +556,9 @@ def test_card_tide_panel_says_what_is_drawn() -> None:
     lines = text(panel(style="isolines"))
     assert "+1 h / +2 h" in lines and "Basse mer" in lines
     assert "+1 h / +2 h" not in text(panel(style="prisms")) and "Low water" in text(panel("en", style="isolines"))
-    # the credit names the model of the answer
-    page = render(point={"utc_offset_s": 3600}, extra={"mapLayers": on, "tide": base, "tideModel": "FES2022b"})["page"]
-    assert re.search(r"Données : [^<]*FES2022b", text(page))
+    # the credit names a model of the answer the list of providers does not know as the answer writes it
+    page = render(point={"utc_offset_s": 3600}, extra={"mapLayers": on, "tide": base, "tideModel": "TPXO10"})["page"]
+    assert re.search(r"Données : [^<]*TPXO10", text(page))
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is not installed here")
@@ -593,3 +593,43 @@ def test_card_tide_inks_of_the_light_theme() -> None:
     night = tide_panel(render(point={"utc_offset_s": 3600}, extra={"mapLayers": on, "tide": tide})["page"])
     assert f"--tpm:{ink['light']['pm']}" in lit and "rgb(182,210,228)" in lit
     assert "--tpm:#7df3ff" in night and "#1ad4e0" in night
+
+
+EOT20_CREDIT = recorded(TIDES)["attribution"]
+FES2022_CREDIT = (
+    "The FES2022 Tide product was funded by CNES, produced by LEGOS, NOVELTIS and CLS and made freely available by AVISO "
+    "(https://doi.org/10.24400/527896/A01-2024.004); coastal constants rounded by Vigie. Not for navigation"
+)
+REFMAR_CREDIT = (
+    "Calibration of the tide: observations of REFMAR, SHOM (Licence Ouverte 2.0, https://refmar.shom.fr); the correction is "
+    "calculated by Vigie"
+)
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is not installed here")
+@pytest.mark.parametrize(
+    ("model", "credit", "names"),
+    [
+        ("EOT20", EOT20_CREDIT, ["EOT20"]),
+        ("FES2022b", FES2022_CREDIT, ["FES2022 (AVISO)"]),
+        ("FES2022b + REFMAR", f"{FES2022_CREDIT} | {REFMAR_CREDIT}", ["FES2022 (AVISO)", "REFMAR (Shom)"]),
+    ],
+)
+def test_the_tide_of_the_sea_page_credits_the_model_of_its_answer(model: str, credit: str, names: list[str]) -> None:
+    """The tide of a point comes from EOT20 before vigie-api#428 and from FES2022b, with the REFMAR gauges where one covers the
+    point, after it (ADR 0105): the Sea page names the model its answer gives, and no other."""
+    tides = {**recorded(TIDES), "model": model, "attribution": credit}
+    out = run(
+        """
+        const c = makeContext('fr', true, 480, { tides: i.tides, point: null }, { type: 'custom:vigie-card' });
+        return { page: pageSeaHome(c), field: mapCredit(Object.assign(c, { tideModel: i.model, tideAttribution: i.credit })) };
+        """,
+        {"tides": tides, "model": model, "credit": credit},
+    )
+    said = re.search(r"Données : ([^<]*)", text(out["page"]))
+    assert said, "no credit on the Sea page"
+    assert [n for n in ("EOT20", "FES2022 (AVISO)", "REFMAR (Shom)") if n in said.group(1)] == names
+    # the Map page's credit of the tide field names its model the same way, once
+    field = text(out["field"])
+    assert [n for n in ("EOT20", "FES2022 (AVISO)", "REFMAR (Shom)") if n in field] == names
+    assert field.count("EOT20") <= 1 and "FES2022b" not in field
