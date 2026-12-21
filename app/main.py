@@ -1563,7 +1563,7 @@ TIDE_PREDICTION_DEFAULT = "model"
     tags=["Sea"],
     responses=TIDES_ERRORS,
     description=(
-        "The tide at a coastal point, **computed by Vigie** from the FES2022b ocean tide model at the nearest model cell, or from the harmonic constants of the REFMAR station where one covers the point (ADR 0015, ADR 0105): the "
+        "The tide at a coastal point, **computed by Vigie** from the FES2022b ocean tide model (interpolated between the nearest ocean cells), or from the harmonic constants of the REFMAR station where one covers the point (ADR 0015, ADR 0105): the "
         "heights every `interval_minutes`, the high and low waters with the range of each tide, the tide now (height, rising or falling, "
         "next high and low water) and an **estimated** French coefficient (ours, unofficial: the official one is SHOM's). Heights are "
         "relative to the model's mean sea level, not to a chart datum. With `correct=true` it is **corrected** with the gap that the nearest "

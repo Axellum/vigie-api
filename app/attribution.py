@@ -277,7 +277,7 @@ CREDITS: dict[str, Credit] = {
             "The FES2022 Tide product was funded by CNES, produced by LEGOS, NOVELTIS and CLS and made freely available by AVISO "
             "(https://doi.org/10.24400/527896/A01-2024.004), under the AVISO License Agreement "
             "(https://www.aviso.altimetry.fr/fileadmin/documents/data/License_Aviso.pdf); adapted by Vigie (cells and constituents "
-            "selected, constants rounded). Not for navigation",
+            "selected or resampled, constants rounded). Not for navigation",
             "provider",
         ),
         Credit(

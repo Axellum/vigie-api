@@ -1,7 +1,7 @@
 """Models of the surf forecast (``GET /v1/surf/spots``, ``GET /v1/surf/spots/{spot_id}``, ``GET /v1/surf/overview``).
 
 The swell and the wind are the providers' (Météo-France's MFWAM and Open-Meteo, through Open-Meteo); the tide is computed by
-Vigie (EOT20, as ``GET /v1/tides``). Everything else is worked out by Vigie and named in ``derived``: the facing of a spot and its
+Vigie (FES2022b, as ``GET /v1/tides``). Everything else is worked out by Vigie and named in ``derived``: the facing of a spot and its
 unobstructed open-water sectors (from the OpenStreetMap coastline and harbour breakwaters over 20 km), the seafloor category (from
 SHOM Natures de fond at 1/50 000, where mapped), the wind relative to the coast, the swell's angle to the beach and whether the
 primary swell arrives from outside the open-water sectors, its power, the tide stage, the rating and the best slot. The rating is a
@@ -111,7 +111,7 @@ class SurfWind(BaseModel):
 
 
 class SurfTide(BaseModel):
-    height_m: float = Field(description="Relative to the model's mean sea level (EOT20, computed by Vigie)")
+    height_m: float = Field(description="Relative to the model's mean sea level (FES2022b, computed by Vigie)")
     trend: Literal["rising", "falling"]
     stage: Optional[Literal["low", "mid", "high"]] = Field(
         default=None, description="Ours: the third of the range between the low and the high water around this hour"

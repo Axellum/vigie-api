@@ -260,7 +260,7 @@ class TideFieldResponse(BaseModel):
     """Metadata and astronomical arguments for client-side evaluation of the open-ocean tide grid (ADR 0104)."""
 
     generated_utc: int
-    model: str = Field(..., description="Ocean tide model name (`EOT20`)")
+    model: str = Field(..., description="Ocean tide model name (`FES2022b`, or `FES2022b + REFMAR` where a gauge's constants serve the point)")
     version: str = Field(..., description="Content hash of the bundled ocean grid, for immutable caching (`?v=`)")
     format: str = Field(..., description="Binary payload format identifier (`vtid-1`)")
     grid_url: str = Field(..., description="Relative URL of the versioned binary grid endpoint (`GET /v1/tides/field/grid`)")

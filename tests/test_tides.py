@@ -229,4 +229,5 @@ def test_the_fes2022b_credit_carries_what_the_aviso_licence_asks_of_an_adapted_e
     text = CREDITS["fes2022b"].text
     assert "doi.org/10.24400/527896/A01-2024.004" in text
     assert "https://www.aviso.altimetry.fr/fileadmin/documents/data/License_Aviso.pdf" in text
-    assert "adapted by Vigie" in text and "Not for navigation" in text
+    assert "adapted by Vigie (cells and constituents selected or resampled, constants rounded)" in text
+    assert text.endswith("Not for navigation")
