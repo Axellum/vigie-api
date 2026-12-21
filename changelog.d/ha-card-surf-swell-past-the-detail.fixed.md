@@ -1,0 +1,1 @@
+- **Home Assistant card, Surf tab**: past the first 27 hours, an hour chosen now shows the swell, the wind and the breaking point from the hourly outlook of the same forecast, as the Beach and Wind tabs do, instead of « swell height unknown ». With no height of the sea at all, the note no longer speaks of a breaking point.
