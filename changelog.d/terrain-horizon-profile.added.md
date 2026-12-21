@@ -1,0 +1,1 @@
+- **Terrain horizon**: added `app/services/terrain_horizon.py` (pure NumPy, DEM-agnostic, no network calls) for 180-byte horizon profiles, topographic shadows, SVF, slope/aspect/TPI and 8-sector Winstral Sx, with the DEM licence audit recorded in ADR 0106 (no API endpoint or frame change yet).
