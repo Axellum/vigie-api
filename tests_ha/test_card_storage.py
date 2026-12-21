@@ -171,3 +171,70 @@ def test_the_keys_of_the_other_cards_are_untouched_and_they_can_still_write(kept
     assert kept["foreign"] == FOREIGN
     assert kept["other_write"] is True
     assert kept["used"] + 100_000 <= QUOTA
+
+
+# The card alone in Node with a storage seeded with `seed`, whose writes throw an error named `refuse` (none: they are written);
+# it loads, then keeps `data` under `key`. What it left, whether it threw, and whether the answer is drawn at once from memory.
+STORE = r"""
+const fs = require('fs'), vm = require('vm');
+const i = JSON.parse(fs.readFileSync(0, 'utf8'));
+const stored = new Map(Object.entries(i.seed || {}));
+const localStorage = {
+  get length() { return stored.size; },
+  key: (n) => [...stored.keys()][n] ?? null,
+  getItem: (k) => (stored.has(k) ? stored.get(k) : null),
+  setItem: (k, v) => {
+    if (i.refuse) throw Object.assign(new Error('refused'), { name: i.refuse });
+    stored.set(k, String(v));
+  },
+  removeItem: (k) => { stored.delete(k); },
+};
+const context = { console, HTMLElement: class {}, customElements: { get: () => undefined, define: () => {} }, localStorage };
+context.window = context;
+vm.createContext(context);
+vm.runInContext(`Date.now = () => ${Number(i.now_ms)};`, context);
+vm.runInContext(fs.readFileSync(process.argv[1], 'utf8'), context, { filename: 'vigie-card.js' });
+const out = { loaded: [...stored.keys()].sort(), thrown: null };
+context.__i = i;
+try { vm.runInContext('keepAnswer(__i.key, __i.data)', context); } catch (err) { out.thrown = String(err && err.name); }
+out.drawn = vm.runInContext('lastAnswer(__i.key)', context) !== null;
+out.stored = [...stored.keys()].sort();
+process.stdout.write(JSON.stringify(out));
+"""
+NOW_MS = 1_795_350_600_000
+
+
+def stored(seed: dict[str, Any], data: Any, *, key: str = "e1|", refuse: str | None = None) -> dict[str, Any]:
+    done = subprocess.run(["node", "-e", STORE, str(CARD_FILE)], capture_output=True, text=True, encoding="utf-8", check=False,
+                          input=json.dumps({"seed": seed, "data": data, "key": key, "refuse": refuse, "now_ms": NOW_MS}))  # fmt: skip
+    assert done.returncode == 0, done.stderr
+    return json.loads(done.stdout)
+
+
+def kept_at(minutes: float, data: Any = "x") -> str:
+    """An answer as the card writes it, kept ``minutes`` ago (in the future when negative)."""
+    return json.dumps({"at": NOW_MS - int(minutes * 60_000), "data": data}, separators=(",", ":"))
+
+
+@pytest.mark.parametrize("refuse", ["QuotaExceededError", "SecurityError", "Error"])
+def test_a_write_refused_keeps_the_answer_in_memory_and_throws_nothing(refuse: str) -> None:
+    """The storage full, or refused (a private window, a policy): the card throws nothing, whatever the error, and draws the
+    answer from memory. A card that threw on an error other than the quota stopped drawing (a mutant of the review of #415)."""
+    out = stored({}, {"point": None}, refuse=refuse)
+    assert out["thrown"] is None and out["drawn"] is True and out["stored"] == []
+
+
+def test_an_answer_dated_in_the_future_is_removed_when_the_card_loads() -> None:
+    """A clock set back, or an answer written by another computer ahead in time: more than 30 minutes ahead it is not kept, as
+    one more than 30 minutes old (a mutant of the review of #415 kept it)."""
+    seed = {f"{PREFIX}e1|ahead": kept_at(-120), f"{PREFIX}e1|near": kept_at(-10), f"{PREFIX}e1|": kept_at(5)}
+    assert stored(seed, None, key="e2|")["loaded"] == [f"{PREFIX}e1|", f"{PREFIX}e1|near"]
+
+
+def test_an_answer_larger_than_the_bound_is_kept_in_memory_only() -> None:
+    """Never written, and the older answer under its key goes, while the others stay (a mutant of the review of #415 wrote it,
+    after removing every other answer to make room)."""
+    seed = {f"{PREFIX}e1|": kept_at(5), f"{PREFIX}e2|": kept_at(5)}
+    out = stored(seed, {"pad": "x" * (bound("LAST_MAX_CHARS") + 1)})
+    assert out["drawn"] is True and out["thrown"] is None
+    assert out["stored"] == [f"{PREFIX}e2|"]

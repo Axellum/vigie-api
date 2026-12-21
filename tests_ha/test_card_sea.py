@@ -279,7 +279,7 @@ def test_what_the_sea_is_made_of_stands_in_for_the_activities_on_a_phone() -> No
     assert "Activités dans les 24 h" not in words and "La mer à 18 h Activités ›" in words
     assert "Houle principale période moyenne 1,1 m 9 s · de NO" in words
     assert "Houle secondaire longue, du large 0,5 m 17 s · de NO" in words
-    assert "Mer du vent presque rien –" in words
+    assert "Mer du vent presque rien Mer du vent :" in words and "–" not in words  # its words say it, no dash
     assert "Mer du vent : sens du vent · vague max probable 2,3 m" in words
     rose = re.search(r'<div class="bloc bmer">.*?</svg>', page)
     assert rose and rose.group(0).count("<line ") == 2  # the two swells; the wind sea is next to nothing

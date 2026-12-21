@@ -222,7 +222,7 @@ const TEXT = {
     lieu_soil_short: { extremely_dry: 'Extrêmement sec', very_dry: 'Très sec', moderately_dry: 'Modérément sec', normal: 'Normal',
       moderately_wet: 'Modérément humide', very_wet: 'Très humide', extremely_wet: 'Extrêmement humide' },
     lieu_risks: 'Risques à l\u2019adresse &amp; commune', lieu_in_commune: 'Dans la commune', lieu_icpe: '{n} ICPE (&lt;&nbsp;{r}&nbsp;km, {s} Seveso)',
-    lieu_climate: 'Normales &amp; records {month}', lieu_normal_of: 'Normale {month}', lieu_yday: 'hier', lieu_yday2: 'avant-hier',
+    lieu_climate: 'Normales &amp; records {month}', lieu_normal_of: 'Normale {month}', lieu_yday: 'hier', lo_v: 'min {v}', hi_v: 'max {v}', lieu_yday2: 'avant-hier',
     lieu_rain_short: 'Pluie j.', lieu_record: 'record {v} ({y})', lieu_other_rivers: 'Autres rivières proches', lieu_clay: 'Argiles',
     pl_falling: 'baisse depuis avant-hier', pl_rising: 'hausse depuis avant-hier', pl_steady: 'stable depuis avant-hier',
     pl_falling_now: 'en baisse', pl_rising_now: 'en hausse', pl_steady_now: 'stable', pl_ago2: 'avant-hier', pl_yesterday: 'hier', pl_now: 'maintenant',
@@ -295,7 +295,7 @@ const TEXT = {
     mtn_days_legend_nosnow: 'max / min · vent',
     snow_ground: 'Neige au sol · du pied au sommet', snow_none_here: 'pas de neige', snow_measured: 'mesuré&nbsp;: {v}',
     snow_day0: 'aujourd\u2019hui', snow_day1: 'hier',
-    snow_note: 'Barres : modèle de Météo-France pour le massif {m}, terrain plat ({d}).',
+    snow_note: 'Barres : modèle de Météo-France pour le massif {m}, terrain plat ({d}).', snow_note_any: 'Barres : modèle de Météo-France, terrain plat ({d}).',
     snow_note_between: 'Entre deux paliers de 300&nbsp;m, la hauteur est interpolée.',
     snow_note_scale: 'Une barre pleine = {s}, un pointillé par mètre.',
     snow_note_station: 'En bleu : hauteur mesurée {w} par le poste {n}.',
@@ -323,7 +323,7 @@ const TEXT = {
     baro_words: ['tempête', 'pluie', 'variable', 'beau temps', 'très sec'], hum_words: ['sec', 'confort', 'humide', 'très humide'],
     aqi_word: ['bon', 'assez bon', 'moyen', 'dégradé', 'mauvais', 'très mauvais'],
     snow_in: 'Neige dans {n}&nbsp;min', snow_now: 'Il neige', rain_at: 'Pluie {d}à {t}', snow_at: 'Neige {d}à {t}', amount_until: '{mm} jusqu\u2019à {d}{t}', int_light: 'faible', int_moderate: 'modérée', int_heavy: 'forte',
-    then: '{a}, puis {b}', next_rain: 'Prochaine pluie {d}vers {t}', dry_until: 'Sec jusqu\u2019à {d}{t}',
+    then: '{a}, puis {b}', then_on: 'puis {b}', next_rain: 'Prochaine pluie {d}vers {t}', dry_until: 'Sec jusqu\u2019à {d}{t}',
     hours_by: '{h}&nbsp;h · par {n}&nbsp;h', hours_each: '{h}&nbsp;h · heure par heure', night: 'nuit', sun: 'soleil',
     days_title: '{n} jours · max et min', days_title_short: '{n} jours', sun_days: 'Soleil · heures par jour', sun_h: '{n} h', sun_min: '{n} min', today_short: 'Auj.',
     rain_until: 'La pluie d\u2019ici {t}', noon: 'midi', dry_word: 'Sec', lull: 'Accalmie', light_kind: '{k} faible',
@@ -333,7 +333,7 @@ const TEXT = {
     h48: '{n}&nbsp;h · heure par heure', h48_legend: 'mm · chance de pluie · vent', h48_legend_nop: 'mm · vent', chance: 'chance',
     h48_legend_sky: 'ciel · mm · vent', sky_rows: 'nuages hauts · moyens · bas', bolts_arome: 'éclairs AROME',
     storm_possible: 'Orage possible', storm_likely: 'Orage probable', storm_span: '{w} {d}de {a} à {b}', storm_until: '{w} jusqu\u2019à {d}{b}',
-    storm_peak: 'Le plus fort vers {t} · {v} éclairs / 100&nbsp;km²', storm_peak_now: 'Le plus fort maintenant · {v} éclairs / 100&nbsp;km²',
+    storm_peak: 'Le plus fort vers {t} · {v} {w} / 100&nbsp;km²', storm_peak_now: 'Le plus fort maintenant · {v} {w} / 100&nbsp;km²', bolt_one: 'éclair', bolt_many: 'éclairs',
     hail: 'Grêle', hail_none: 'non', hail_small_hail: 'petite grêle', hail_hail: 'grêle',
     visibility: 'Visibilité', vis_none: 'bonne', vis_reduced: 'réduite', vis_very_reduced: 'très réduite',
     chances: 'Chances par {h}&nbsp;h', chances_src: '{n} scénarios PE-AROME · fin du créneau', chances_src_plain: 'PE-AROME · fin du créneau',
@@ -462,7 +462,7 @@ const TEXT = {
     lieu_soil_short: { extremely_dry: 'Extremely dry', very_dry: 'Very dry', moderately_dry: 'Moderately dry', normal: 'Normal',
       moderately_wet: 'Moderately wet', very_wet: 'Very wet', extremely_wet: 'Extremely wet' },
     lieu_risks: 'Risks at the address &amp; commune', lieu_in_commune: 'In the commune', lieu_icpe: '{n} ICPE (&lt;&nbsp;{r}&nbsp;km, {s} Seveso)',
-    lieu_climate: 'Normals &amp; records {month}', lieu_normal_of: '{month} normal', lieu_yday: 'yesterday', lieu_yday2: '2 days ago',
+    lieu_climate: 'Normals &amp; records {month}', lieu_normal_of: '{month} normal', lieu_yday: 'yesterday', lo_v: 'low {v}', hi_v: 'high {v}', lieu_yday2: '2 days ago',
     lieu_rain_short: 'Rain d.', lieu_record: 'record {v} ({y})', lieu_other_rivers: 'Other rivers nearby', lieu_clay: 'Clay',
     pl_falling: 'falling for two days', pl_rising: 'rising for two days', pl_steady: 'steady for two days',
     pl_falling_now: 'falling', pl_rising_now: 'rising', pl_steady_now: 'steady', pl_ago2: '2 days ago', pl_yesterday: 'yesterday', pl_now: 'now',
@@ -535,7 +535,7 @@ const TEXT = {
     mtn_days_legend_nosnow: 'high / low · wind',
     snow_ground: 'Snow on the ground · base to top', snow_none_here: 'no snow', snow_measured: 'measured: {v}',
     snow_day0: 'today', snow_day1: 'yesterday',
-    snow_note: 'Bars: Météo-France\u2019s model for the {m} massif, flat ground ({d}).',
+    snow_note: 'Bars: Météo-France\u2019s model for the {m} massif, flat ground ({d}).', snow_note_any: 'Bars: Météo-France\u2019s model, flat ground ({d}).',
     snow_note_between: 'Between two 300&nbsp;m levels, the depth is interpolated.',
     snow_note_scale: 'A full bar = {s}, a dotted line per metre.',
     snow_note_station: 'In blue: depth measured {w} by the {n} station.',
@@ -563,7 +563,7 @@ const TEXT = {
     baro_words: ['stormy', 'rain', 'change', 'fair', 'very dry'], hum_words: ['dry', 'comfortable', 'humid', 'very humid'],
     aqi_word: ['good', 'fair', 'moderate', 'poor', 'very poor', 'extremely poor'],
     snow_in: 'Snow in {n}&nbsp;min', snow_now: 'Snowing', rain_at: 'Rain {d}at {t}', snow_at: 'Snow {d}at {t}', amount_until: '{mm} until {d}{t}', int_light: 'light', int_moderate: 'moderate', int_heavy: 'heavy',
-    then: '{a}, then {b}', next_rain: 'Next rain {d}around {t}', dry_until: 'Dry until {d}{t}',
+    then: '{a}, then {b}', then_on: 'then {b}', next_rain: 'Next rain {d}around {t}', dry_until: 'Dry until {d}{t}',
     hours_by: '{h}&nbsp;h · every {n}&nbsp;h', hours_each: '{h}&nbsp;h · hour by hour', night: 'night', sun: 'sun',
     days_title: '{n} days · high and low', days_title_short: '{n} days', sun_days: 'Sunshine · hours a day', sun_h: '{n} h', sun_min: '{n} min', today_short: 'Today',
     rain_until: 'Rain until {t}', noon: 'noon', dry_word: 'Dry', lull: 'Lull', light_kind: 'Light {k}',
@@ -573,7 +573,7 @@ const TEXT = {
     h48: '{n}&nbsp;h · hour by hour', h48_legend: 'mm · chance of rain · wind', h48_legend_nop: 'mm · wind', chance: 'chance',
     h48_legend_sky: 'sky · mm · wind', sky_rows: 'high · middle · low clouds', bolts_arome: 'AROME lightning',
     storm_possible: 'Storm possible', storm_likely: 'Storm likely', storm_span: '{w} {d}from {a} to {b}', storm_until: '{w} until {d}{b}',
-    storm_peak: 'Strongest about {t} · {v} strikes / 100&nbsp;km²', storm_peak_now: 'Strongest now · {v} strikes / 100&nbsp;km²',
+    storm_peak: 'Strongest about {t} · {v} {w} / 100&nbsp;km²', storm_peak_now: 'Strongest now · {v} {w} / 100&nbsp;km²', bolt_one: 'strike', bolt_many: 'strikes',
     hail: 'Hail', hail_none: 'no', hail_small_hail: 'small hail', hail_hail: 'hail',
     visibility: 'Visibility', vis_none: 'good', vis_reduced: 'reduced', vis_very_reduced: 'very reduced',
     chances: 'Chances per {h}&nbsp;h', chances_src: '{n} PE-AROME scenarios · end of the window', chances_src_plain: 'PE-AROME · end of the window',
@@ -875,7 +875,10 @@ const tempRamp = (P, lo, hi) => {
   for (let i = 0; i <= n; i++) s += `<stop offset="${r1((i / n) * 100)}%" stop-color="${tempColour(P, lo + ((hi - lo) * i) / n)}"/>`;
   return s;
 };
-const rainColour = (P, mmh) => (mmh >= 3 ? P.pluieForte : mmh >= 1 ? P.pluie : P.pluieFaible);
+// The bounds of the words of a rain rate in mm/h, as the API words the rain of now (ADR 0101 of the API; the owner's choice of
+// 2026-12-20, "C : 2 et 8 mm/h"): light under 2, moderate under 8, heavy from 8. The words, colours and levels of the card follow.
+const RAIN_MODERATE = 2, RAIN_HEAVY = 8;
+const rainColour = (P, mmh) => (mmh >= RAIN_HEAVY ? P.pluieForte : mmh >= RAIN_MODERATE ? P.pluie : P.pluieFaible);
 // The rain of the columns of the home page (sketch C of 2026-12-01), in the colours of the radar of the Vigie website: its classes
 // in mm/h, each from its lower bound (`RAIN_LEGEND` of app/collectors/meteofrance_rain_field.py; its last one, 64 mm/h, is in
 // "32+" here), the same in both themes.
@@ -1227,8 +1230,9 @@ function makeContext(lang, dark, width, data, config) {
     const s = TEXT[lang]?.[key] ?? TEXT.en[key] ?? key;
     return typeof s === 'string' ? s.replace(/\{(\w+)\}/g, (_, k) => (vars[k] ?? '')) : s;
   };
+  // An unknown value is written as nothing, never a dash (the owner, 2026-12-20: "enlève le tiret"): its callers leave out its words.
   const fmt = (v, digits = 0) => {
-    if (!num(v)) return '\u2013';
+    if (!num(v)) return '';
     const s = digits ? String(Math.round(v * 10 ** digits) / 10 ** digits) : String(Math.round(v));
     return lang === 'fr' ? s.replace('.', ',') : s;
   };
@@ -1654,7 +1658,8 @@ function eclipseView(c, chips) {
     `<span class="t2">${c.t('ecl_here', { k, K })}${sub ? ` · ${sub}` : ''}</span>${wider ? `<span class="t3" style="font-size:12px">${wider}</span>` : ''}</div></div>`;
   const rise = num(h.sunrise_utc) ? { t: h.sunrise_utc, w: 'ecl_rise_short' } : null, set = num(h.sunset_utc) ? { t: h.sunset_utc, w: 'ecl_set_short' } : null;
   const col = (label, ct, edge, main) => {
-    const time = ct ? eclHm(c, x, ct.time_utc) : edge ? eclHm(c, x, edge.t) : '\u2013';
+    if (!ct && !edge) return '<div class="ecol"></div>';  // a time unknown: its column empty, with its words
+    const time = ct ? eclHm(c, x, ct.time_utc) : eclHm(c, x, edge.t);
     const below = ct ? (ct.sun_up && num(ct.sun_altitude_deg) ? c.t('ecl_sun_at', { a: c.fmt(ct.sun_altitude_deg) }) : c.t('ecl_sun_down')) : edge ? c.t(edge.w) : '';
     return `<div class="ecol"><span class="k">${c.t(label)}</span><b style="font-size:${main ? 20 : 17}px">${time}</b><span class="t3">${below}</span></div>`;
   };
@@ -3851,12 +3856,20 @@ function nowcastBars(c) {
   const steps = Array.isArray(rn?.mm_per_step) && rn.mm_per_step.length && rn.mm_per_step.every(num) ? rn.mm_per_step : null;
   if (!rates && !steps) return [];
   const minutes = rates ? 5 : rn.interval_minutes || 15, start = num(rn.start_utc) ? rn.start_utc : null;
-  // The step of now is the radar's when it was read (measuredNow): its class on the place, else the strongest within 1 km.
+  // The step of now is the radar's when it was read (measuredNow): the strongest class of the place and of 1 km around it, as
+  // the API reads it for the weather of now (ADR 0101 of the API): a shower beside a nearly dry pixel of the place is said.
+  // Wet with no class the radar gives (neither on the place nor within 1 km) over a dry step of the forecast, the step has no
+  // rate known (`noRate`): drawn at the first class, said with no strength (« Il pleut » alone, as the website).
   const measured = measuredNow(c);
-  const radar = measured ? Math.max(rn.radar_mm_h > 0 ? rn.radar_mm_h : num(rn.radar_near_mm_h) ? rn.radar_near_mm_h : 0, 0.1) : 0;
+  const radar = measured ? Math.max(num(rn.radar_mm_h) ? rn.radar_mm_h : 0, num(rn.radar_near_mm_h) ? rn.radar_near_mm_h : 0) : 0;
   return (rates || steps.map((v) => (v * 60) / minutes)).map((r, i) => ({ r, minutes, known: start !== null, at: (start ?? c.now) + i * minutes * 60 }))
     .filter((b) => !b.known || b.at + b.minutes * 60 > c.now)
-    .map((b) => (measured !== null && b.known && b.at <= c.now ? { ...b, r: measured ? Math.max(b.r, radar) : 0 } : b));
+    .map((b) => {
+      if (measured === null || !b.known || b.at > c.now) return b;
+      if (!measured) return { ...b, r: 0 };
+      const r = Math.max(b.r, radar);
+      return r > 0 ? { ...b, r } : { ...b, r: 0.1, noRate: true };
+    });
 }
 const SNOWY = ['snow', 'wet_snow', 'snow_pellets'];
 // The kind of precipitation of a WMO code, in the words of AROME-PI.
@@ -3866,13 +3879,17 @@ function wmoPrecip(code) {
   if (code === 56 || code === 57 || code === 66 || code === 67) return 'freezing';
   return code >= 51 && code <= 55 ? 'drizzle' : 'rain';
 }
-// The kind of precipitation at a time: AROME-PI's step there, else the hour of the answer, else the weather now.
+// Whether a WMO code says a precipitation (51 and over): 0 to 3, 45 and 48 say none, so nothing of its kind.
+const precipCode = (code) => num(code) && code >= 50;
+// The kind of precipitation at a time: AROME-PI's step there, else the hour of the answer, else the weather now. An hour whose
+// code says no precipitation leaves the kind to the weather now: under an overcast hour (3), the snow the API sets now (71)
+// is snow, not rain.
 function kindAt(c, ts) {
   const st = c.point?.short_term, m = (st?.interval_minutes || 15) * 60;
   const s = (Array.isArray(st?.steps) ? st.steps : []).find((x) => num(x.time_utc) && x.time_utc - m <= ts && ts < x.time_utc && typeof x.precipitation === 'string' && x.precipitation !== 'none');
   if (s) return s.precipitation;
   const h = currentHours(c).find((x) => x.time_utc <= ts && ts < x.time_utc + 3600);
-  return wmoPrecip(h ? h.weather_code : c.point?.current?.weather_code);
+  return wmoPrecip([h?.weather_code, c.point?.current?.weather_code].find(precipCode));
 }
 // The rain from now on, as one list of slots: the nowcast first, then AROME-PI by 15 minutes, then the hours; each source only
 // after the end of the one before. A slot: {from, to, wet, kind, r} (r in mm per hour, null when unknown).
@@ -3880,7 +3897,7 @@ function rainSlots(c) {
   const out = [];
   let end = c.now;
   const push = (from, to, wet, kind, r) => { if (to <= end) return; out.push({ from: Math.max(from, end), to, wet, kind, r }); end = to; };
-  for (const b of nowcastBars(c)) push(b.at, b.at + b.minutes * 60, b.r > 0, null, b.r);
+  for (const b of nowcastBars(c)) push(b.at, b.at + b.minutes * 60, b.r > 0, null, b.noRate ? null : b.r);
   const st = c.point?.short_term, m = (st?.interval_minutes || 15) * 60;
   for (const s of Array.isArray(st?.steps) ? st.steps : []) {
     if (num(s.time_utc) && typeof s.precipitation === 'string') push(s.time_utc - m, s.time_utc, rainsAt(s), s.precipitation === 'none' ? null : s.precipitation, num(s.rain_mm) ? s.rain_mm * 3600 / m : null);
@@ -3910,7 +3927,7 @@ function rainSlices(c) {
 }
 // Whether a quarter hour of AROME-PI rains: its kind, or an amount of 0.05 mm at least (as the rain tile says it, `nextShower`).
 const rainsAt = (s) => (typeof s.precipitation === 'string' && s.precipitation !== 'none') || (num(s.rain_mm) && s.rain_mm >= 0.05);
-const intensity = (r) => (r >= 3 ? 'int_heavy' : r >= 1 ? 'int_moderate' : 'int_light');
+const intensity = (r) => (r >= RAIN_HEAVY ? 'int_heavy' : r >= RAIN_MODERATE ? 'int_moderate' : 'int_light');
 const dayAndHour = (c, ts) => { const d = dayWord(c, ts, false); return { d: d ? `${d} ` : '', t: c.hm(ts) }; };
 // After a dry hour: when the next rain comes, or until when it stays dry.
 function nextRain(c, after) {
@@ -4012,7 +4029,10 @@ function stormTile(c, sm) {
   const b = dayAndHour(c, sm.to);
   const head = sm.from <= c.now ? c.t('storm_until', { w, d: b.d, b: b.t }) : c.t('storm_span', { w, d: dayAndHour(c, sm.from).d, a: c.hm(sm.from), b: c.hm(sm.to) });
   const v = sm.peak.lightning_per_100km2, vt = v >= 1 ? c.fmt(Math.round(v)) : c.fmt(v, 1), pk = sm.peak.to_utc - 3600;
-  const sub = pk <= c.now ? c.t('storm_peak_now', { v: vt }) : c.t('storm_peak', { t: c.hm(pk), v: vt });
+  // « 0,4 éclair », « 1 éclair », « 2 éclairs »: the singular under 2 in French; « 1 strike », « 0.4 strikes » in English. On the
+  // value as written (1.5 is written 2).
+  const shown = v >= 1 ? Math.round(v) : Math.round(v * 10) / 10, wd = c.t((c.lang === 'fr' ? shown < 2 : shown === 1) ? 'bolt_one' : 'bolt_many');
+  const sub = pk <= c.now ? c.t('storm_peak_now', { v: vt, w: wd }) : c.t('storm_peak', { t: c.hm(pk), v: vt, w: wd });
   const go = c.config._pages.includes('details') ? ' data-go="details"' : '';
   return `<button class="tuile"${go} style="background:${alpha(col, 0.1)};border-color:${alpha(col, 0.7)}">${bolt(24, col)}` +
     `<span class="tt" style="flex:1 1 auto"><b>${head}</b><small>${sub}</small></span></button>`;
@@ -4032,10 +4052,18 @@ function rainTile(c, w) {
   let sub, bars = hour;
   const hourEnd = hour.length && hour[0].known ? hour[hour.length - 1].at + hour[hour.length - 1].minutes * 60 : c.now + 3600;
   if (wet.length) {
-    const a = intensity(wet[0].r), b = intensity(Math.max(...wet.map((x) => x.r)));
-    sub = a === b ? c.t(a) : c.t('then', { a: c.t(a), b: c.t(b) });
+    // The strengths are read on the steps whose rate is known, by the usual rule (the first, then the strongest if stronger). A
+    // first step wet with none (`noRate`) says no strength: « Il pleut » alone, then the strengths from the first step known
+    // (« Il pleut, puis forte »).
+    const rated = wet.filter((x) => !x.noRate);
+    sub = '';
+    if (rated.length) {
+      const a = intensity(rated[0].r), b = intensity(Math.max(...rated.map((x) => x.r)));
+      sub = a === b ? c.t(a) : c.t('then', { a: c.t(a), b: c.t(b) });
+      if (wet[0].noRate) sub = c.t('then_on', { b: sub });
+    }
     const sh = nextShower(c, c.now);
-    if (sh && sh.mm >= 0.05) sub += ` · ${mmText(c, sh.mm)}`;
+    if (sh && sh.mm >= 0.05) sub = [sub, mmText(c, sh.mm)].filter(Boolean).join(' · ');
   } else {
     const sh = nextShower(c, hourEnd);
     if (sh) {
@@ -4050,7 +4078,7 @@ function rainTile(c, w) {
   const go = c.config._pages.includes('details') ? ' data-go="details"' : '';
   return `<button class="tuile"${go} style="background:${alpha(P.pluie, 0.12)};border-color:${alpha(P.pluie, 0.45)}">${glyph('parapluie', 22, P.pluie, 2.2)}` +
     `<span class="tt" style="max-width:${Math.round(w * 0.6)}px"><b>${head}</b>${sub ? `<small>${sub}</small>` : ''}</span>` +
-    `<span class="tb"><span class="bars"${bars.length > 14 ? ' style="gap:2px"' : ''}>${bars.map((x) => `<i style="height:${x.r > 0 ? r1(5 + Math.sqrt(Math.min(x.r, 4) / 4) * 25) : 3}px;background:${x.r > 0 ? rainColour(P, x.r) : P.creux}"></i>`).join('')}</span>` +
+    `<span class="tb"><span class="bars"${bars.length > 14 ? ' style="gap:2px"' : ''}>${bars.map((x) => (x.noRate ? noRateMark(P) : `<i style="height:${x.r > 0 ? r1(5 + Math.sqrt(Math.min(x.r, 4) / 4) * 25) : 3}px;background:${x.r > 0 ? rainColour(P, x.r) : P.creux}"></i>`)).join('')}</span>` +
     (marks.length > 1 ? `<span class="tl">${marks.map((i) => `<span>${c.hm(bars[i].at)}</span>`).join('')}</span>` : '') + '</span></button>';
 }
 
@@ -4062,7 +4090,7 @@ function nextNoon(c) {
   return ts;
 }
 // The rain until then, said in a few periods: "Dry \u2192 14:50", "Rain \u2192 16:15", "Lull \u2192 17:30"... A dry gap of 30 minutes or
-// less between two rains is part of the rain, and a rain whose known rates all stay under 1 mm/h is light.
+// less between two rains is part of the rain, and a rain whose known rates all stay under 2 mm/h (`RAIN_MODERATE`) is light.
 function rainChips(c, until) {
   const P = c.P, runs = [];
   for (const s of rainSlots(c)) {
@@ -4083,13 +4111,21 @@ function rainChips(c, until) {
     let what;
     if (r.wet) {
       const k = kindWord(c, r.kind || 'rain');
-      what = r.rs.length && Math.max(...r.rs) < 1 ? c.t('light_kind', { k: c.lang === 'fr' ? k : k.toLowerCase() }) : k;
+      what = r.rs.length && Math.max(...r.rs) < RAIN_MODERATE ? c.t('light_kind', { k: c.lang === 'fr' ? k : k.toLowerCase() }) : k;
     } else what = i > 0 && i < runs.length - 1 && r.to - r.from < 3 * 3600 ? c.t('lull') : c.t('dry_word');
     const st = r.wet ? rain : dry;
     return `<span class="pp" style="background:${st.bg};border-color:${st.bd}"><i style="background:${st.dot}"></i>${what}<span>\u2192 ${c.hm(r.to)}</span></span>`;
   }).join('') + '</div>';
 }
-// Within the hour: a bar per step of the nowcast, the levels of a moderate and a heavy rain dashed.
+// The height of a bar of the hour (a rate in mm/h) over its foot, 50 px down its block: 3 when dry, else 36 px at a heavy rain
+// (8 mm/h) and by the square root of the rate under and over it, 5 to 48, as the app: a moderate rain (2 mm/h) half as tall,
+// a light one still seen.
+const MINUTES_FOOT = 50;
+const minuteBar = (r) => (r > 0 ? Math.min(48, Math.max(5, 36 * Math.sqrt(r / RAIN_HEAVY))) : 3);
+// A step wet with no rate known (`noRate`: the radar says wet, with no class): a dashed outline in the colour of a light rain, not
+// filled, as tall as the smallest bar of a rain (5 px in the tile and in the minutes), so it is never taken for a rain measured.
+const noRateMark = (P) => `<i class="nr" style="height:5px;border-color:${P.pluieFaible}"></i>`;
+// Within the hour: a bar per step of the nowcast, the levels of a moderate and a heavy rain dashed (14 and 32 px).
 function minutesBlock(c, w) {
   const bars = nowcastBars(c);
   if (!bars.length || nowcastFirst(c) === null) return '';
@@ -4097,8 +4133,8 @@ function minutesBlock(c, w) {
   const half = halfHour(rn);
   const src = half ? c.t('radar_extended') : typeof rn.attribution === 'string' && rn.attribution.includes('PIAF') ? c.t('radar_piaf') : 'Open-Meteo';
   let s = section(c.t(half ? 'in_half_hour' : 'in_hour', { n: bars[0].minutes }), `${src} · mm/h`) + `<div class="cols" style="width:${r1(w)}px;height:72px">`;
-  [[14, 'int_heavy'], [38, 'int_moderate']].forEach(([y, key]) => { s += `<div class="dl" style="top:${y}px;width:${bw}px"></div><span class="lb2" style="left:${bw + 4}px;top:${y - 7}px">${c.t(key)}</span>`; });
-  s += `<div class="bars5" style="width:${bw}px">${bars.map((b) => `<i style="height:${b.r > 0 ? r1(Math.max(5, Math.min(b.r, 4) * 12)) : 3}px;background:${b.r > 0 ? rainColour(P, b.r) : P.creux}"></i>`).join('')}</div>`;
+  [[MINUTES_FOOT - minuteBar(RAIN_HEAVY), 'int_heavy'], [MINUTES_FOOT - minuteBar(RAIN_MODERATE), 'int_moderate']].forEach(([y, key]) => { s += `<div class="dl" style="top:${y}px;width:${bw}px"></div><span class="lb2" style="left:${bw + 4}px;top:${y - 7}px">${c.t(key)}</span>`; });
+  s += `<div class="bars5" style="width:${bw}px">${bars.map((b) => (b.noRate ? noRateMark(P) : `<i style="height:${r1(minuteBar(b.r))}px;background:${b.r > 0 ? rainColour(P, b.r) : P.creux}"></i>`)).join('')}</div>`;
   s += `<div class="bars5 lbl" style="width:${bw}px;top:56px">` + bars.map((b, i) => {
     const show = i === 0 || i === firstWet || (n <= 6 || (i % 2 === 0 && Math.abs(i - firstWet) > 1));
     const txt = !show ? '' : i === 0 && (!b.known || b.at <= c.now) ? c.t('now_short') : b.known ? c.hm(b.at) : '';
@@ -4152,7 +4188,10 @@ function quarterBlock(c, w) {
       const txt = r.kind && r.kind !== 'rain' && amount ? `${kind} · ${amount}` : amount || kind, tw = txt.length * 6;
       const x = clamp(r.i0 * cw + 1.5, 0, Math.max(0, w - tw));
       if (x < end) continue;
-      s += `<span class="lb2 qmm" style="left:${r1(x)}px;top:45px;color:${P.pluie}">${txt}</span>`;
+      // An amount in the colour of the class of the radar of its mean rate over its quarter hours, at least the first, as the
+      // website writes every amount (vigie-web#430): 0.8 mm in two quarter hours is 1.6 mm/h. The kind alone in the ink of rain.
+      const ink = amount ? stripTone(P, 'rain', Math.max(0.1, (r.mm * 3600) / (r.n * m))) || P.pluie : P.pluie;
+      s += `<span class="lb2 qmm" style="left:${r1(x)}px;top:45px;color:${ink}">${txt}</span>`;
       end = x + tw + 6;
     }
   } else {
@@ -4661,10 +4700,10 @@ function beachTable(c, B, cellH) {
   const windBg = (v) => (v >= 80 ? tone(P.rouge, 0.42) : v >= 60 ? tone(P.orange, 0.4) : v >= 40 ? tone(P.jaune, 0.34) : v >= 20 ? tone(P.vent, 0.28) : tone(P.vent, 0.12));
   const cell = (style, inner) => `<span class="c" style="height:${cellH}px;${style}">${inner}</span>`;
   let s = '<span></span>' + slots.map((t, i) => `<span class="h"${i === 0 ? ` style="color:${P.accent}"` : ''}>${c.hourOnly(t)}</span>`).join('');
-  s += `<span class="l">${c.t('row_waves')}</span>` + list.map((x) => (num(x.waves?.height_m) ? cell(waveBg(x.waves.height_m), c.fmt(x.waves.height_m, 1)) : cell('', '\u2013'))).join('');
-  s += `<span class="l">${c.t('row_period')}</span>` + list.map((x) => cell(tone(P.t4, 0.12), num(x.waves?.period_s) ? c.fmt(x.waves.period_s) : '\u2013')).join('');
+  s += `<span class="l">${c.t('row_waves')}</span>` + list.map((x) => (num(x.waves?.height_m) ? cell(waveBg(x.waves.height_m), c.fmt(x.waves.height_m, 1)) : cell('', ''))).join('');
+  s += `<span class="l">${c.t('row_period')}</span>` + list.map((x) => (num(x.waves?.period_s) ? cell(tone(P.t4, 0.12), c.fmt(x.waves.period_s)) : cell('', ''))).join('');
   s += `<span class="l">${c.t('row_wind')}</span>` + list.map((x) => (num(x.wind?.speed_kmh)
-    ? cell(windBg(x.wind.speed_kmh), `${num(x.wind.from_deg) ? arrow(9, x.wind.from_deg, P.texte) : ''}${c.fmt(x.wind.speed_kmh)}`) : cell('', '\u2013'))).join('');
+    ? cell(windBg(x.wind.speed_kmh), `${num(x.wind.from_deg) ? arrow(9, x.wind.from_deg, P.texte) : ''}${c.fmt(x.wind.speed_kmh)}`) : cell('', ''))).join('');
   return `<div class="bloc">${section(c.t('next_hours'), c.t('every_3h'))}<div class="btab" style="grid-template-columns:62px repeat(${list.length},minmax(0,1fr))">${s}</div></div>`;
 }
 
@@ -4704,7 +4743,7 @@ function beachParts(c, B, H0, w, bodyH = 0) {
     const none = p.m < PART_MIN_M;
     const right = none ? '' : [num(p.s) && `${c.fmt(p.s)}&nbsp;s`, p.wind ? num(p.deg) && c.t('wind_from', { d: from(p.deg) }) : from(p.deg)].filter(Boolean).join(' · ');
     return `<div class="bpr${bodyH ? '' : ' free'}"${bodyH ? ` style="height:${r1(bodyH / 3)}px;padding:0"` : ''}><i class="bpd" style="background:${none ? P.filet : p.col}"></i><span class="bpn"><b>${c.t(p.k)}</b><small>${none ? c.t('part_none') : p.d}</small></span>` +
-      `<span class="bpv"><b${none ? ` style="color:${P.t3}"` : ''}>${none ? '\u2013' : `${c.fmt(p.m, 1)}&nbsp;m`}</b>${right ? `<small>${right}</small>` : ''}</span></div>`;
+      `<span class="bpv"><b>${none ? '' : `${c.fmt(p.m, 1)}&nbsp;m`}</b>${right ? `<small>${right}</small>` : ''}</span></div>`;
   }).join('');
   const hs = H0?.waves?.height_m, hmax = num(hs) && hs >= PART_MIN_M ? `${c.fmt(hs * HMAX_FACTOR, 1)}&nbsp;m` : null;
   const notes = bodyH ? [c.t(hmax ? 'parts_note_short' : 'parts_note_short_nomax', { m: hmax })] : [c.t('parts_note'), ...(hmax ? [c.t('hmax_note', { m: hmax })] : [])];
@@ -5018,7 +5057,7 @@ function yesterdayBlock(c, w) {
   const d = days[days.length - 1], ago = d?.date === c.dayKey(c.now - 86400) ? 1 : d?.date === c.dayKey(c.now - 2 * 86400) ? 2 : 0;
   if (!ago || !(num(d.tmin_c) || num(d.tmax_c))) return '';
   const name = stationPlace(R.station?.name), word = c.t(ago === 1 ? 'st_yesterday' : 'st_ago2');
-  const temp = (v) => (num(v) ? `<span style="color:${tempColour(P, v)}">${c.fmt(v)}°</span>` : '\u2013');
+  const temp = (v) => `<span style="color:${tempColour(P, v)}">${c.fmt(v)}°</span>`;
   const said = [num(d.rain_mm) ? (d.rain_mm >= 0.1 ? c.t('st_rain', { mm: mmText(c, d.rain_mm) }) : c.t('st_dry')) : '',
     num(d.wind_mean_ms) ? c.t('st_wind', { v: c.fmt(d.wind_mean_ms * 3.6) }) : ''].filter(Boolean).join(' · ');
   const N = R.normals_month, normal = num(N?.tmin_mean_c) && num(N?.tmax_mean_c) && num(N?.month)
@@ -5027,8 +5066,13 @@ function yesterdayBlock(c, w) {
   // In a narrow column the distance of the station is left out, so that its name keeps to one line; and where the card measures
   // it cut beside a longer title (`c.stationLess`, see `_render`: "station 6.4 km away" in English at 390 px, 2026-12-19).
   return title(c, 'thermo', name ? c.t('st_day_at', { d: word, n: esc(name) }) : word, num(R.station?.distance_km) && w >= 330 && !c.stationLess ? c.t('station_at', { km: c.fmt(R.station.distance_km, 1) }) : '') +
-    `<div class="hier"><b>${temp(d.tmin_c)} / ${temp(d.tmax_c)}</b>${said ? `<span>${said}</span>` : ''}</div>` +
+    `<div class="hier"><b>${loHi(c, d.tmin_c, d.tmax_c, temp)}</b>${said ? `<span>${said}</span>` : ''}</div>` +
     (notes ? `<div class="t3" style="font-size:13px;margin-top:4px">${notes}</div>` : '');
+}
+// The low and the high of a day, "3° / 12°", each by `say`; one alone with its word ("max 12°"), as a dash said nothing.
+function loHi(c, lo, hi, say) {
+  if (num(lo) && num(hi)) return `${say(lo)} / ${say(hi)}`;
+  return num(lo) ? c.t('lo_v', { v: say(lo) }) : num(hi) ? c.t('hi_v', { v: say(hi) }) : '';
 }
 // The name of a Météo-France station as its files write it ("HOUCHES (LES) (74)") said as a place: "Les Houches" (the casing of
 // mfStationName, without the department and with the article first).
@@ -5152,7 +5196,7 @@ function mountainTiles(c, M, S, narrowAsked = false) {
   const A = M.avalanches, l = A?.status === 'active' && num(A.max_danger_level) ? A.max_danger_level : null;
   if (A) {
     const col = l ? P[avalancheTone(l)] : P.t3;
-    tiles.push(`<div class="mt mtav"><span class="sq" style="background:${l ? col : 'transparent'};color:${P.sur};border-color:${l ? col : P.filet}">${l ?? '\u2013'}</span>` +
+    tiles.push(`<div class="mt mtav">${l ? `<span class="sq" style="background:${col};color:${P.sur};border-color:${col}">${l}</span>` : ''}` +
       `<div class="mtt"><span class="k">${c.t('aval')}</span><b class="v" style="color:${col}">${l ? c.t('aval_word')[l] : c.t(A.status === 'confirmed_none' ? 'aval_no_bulletin' : 'aval_not_covered')}</b></div></div>`);
   }
   const iso = hoursFrom(c, top).filter((h) => num(h.freezing_level_m));
@@ -5328,7 +5372,7 @@ function mountainDays(c, top, w) {
     const hrs = hourly.filter((h) => c.dayKey(h.time_utc) === d.date);
     const start = Date.parse(`${d.date}T00:00:00Z`) / 1000 - c.offset, need = Math.round((start + 86400 - Math.max(start, c.now - (c.now % 3600))) / 3600);
     const deg = need > 0 && hrs.length >= need - 1 ? windFrom(hrs) : null;
-    const snow = !hasSnow ? '' : num(d.snowfall_cm) && d.snowfall_cm >= FRESH_CM ? `<span class="sn" style="background:${P.icon.neige};color:${P.sur}">${c.fmt(d.snowfall_cm)}${tight ? '' : '&nbsp;cm'}</span>` : `<span class="sn" style="color:${P.t3}">\u2013</span>`;
+    const snow = !hasSnow ? '' : num(d.snowfall_cm) && d.snowfall_cm >= FRESH_CM ? `<span class="sn" style="background:${P.icon.neige};color:${P.sur}">${c.fmt(d.snowfall_cm)}${tight ? '' : '&nbsp;cm'}</span>` : '<span class="sn"></span>';  // a day without fresh snow: its place kept, no dash
     return `<div class="mj"><b style="color:${i === 0 ? P.accent : P.texte}">${i === 0 ? c.t('today_short') : c.dayName(d.date)}</b>${icon(P, wmoKind(d.code), 28)}${snow}` +
       `<span class="tt"><b style="color:${tempColour(P, d.tmax)}">${c.fmt(d.tmax)}°</b><span style="color:${tempColour(P, d.tmin)}">${c.fmt(d.tmin)}°</span></span>` +
       `<span class="vt2">${num(deg) ? arrow(11, deg, P.vent) : ''}${num(d.wind_max) ? c.fmt(d.wind_max) : ''}</span></div>`;
@@ -5376,7 +5420,7 @@ function snowBlock(c, N, w) {
     }
   });
   const day = Date.parse(`${N.model_date}T12:00:00Z`) / 1000, when = snowDayWord(c, day);
-  const notes = [c.t('snow_note', { m: esc(N.massif?.name || '\u2013'), d: when }), c.t('snow_note_scale', { s: snowDepth(c, max) })];
+  const notes = [N.massif?.name ? c.t('snow_note', { m: esc(N.massif.name), d: when }) : c.t('snow_note_any', { d: when }), c.t('snow_note_scale', { s: snowDepth(c, max) })];
   if (L.some((l) => l.interpolated)) notes.push(c.t('snow_note_between'));
   if (S && num(S.observed_utc)) notes.push(c.t('snow_note_station', { w: `${snowDayWord(c, S.observed_utc)} ${c.hm(S.observed_utc)}`, n: esc(S.name), a: metres(c, S.elevation_m) }));
   return `<div class="bloc">${section(c.t('snow_ground'), when)}<div class="mt" style="padding:10px 12px;gap:6px">` +
@@ -5444,14 +5488,13 @@ function mountainSummary(c, M, S) {
     // The band of the maximum in the title when it holds all day; else it stays with the others, with its part of the day.
     const inTitle = high && high.level === level && high.period === 1 && !high.peak;
     title = [area ? esc(area) : '', `${word}${inTitle ? ` ${high.text}` : ''}`.trim()].filter(Boolean).join(' \u00b7 ');
-    sq = `<span class="sq" style="background:${col};color:${P.sur};border-color:${col}">${level ?? '\u2013'}</span>`;
+    sq = level ? `<span class="sq" style="background:${col};color:${P.sur};border-color:${col}">${level}</span>` : '';
     const others = bands.filter((x) => !(inTitle && x === high) && !x.peak).map((x) => `${x.level} ${x.text}`);
     const names = problems.map((p) => problemName(c, p));
     const sub = [others.join(', '), names.length ? cap(names.join(', ')) : ''].filter(Boolean).join(' \u00b7 ');
     if (sub) lines.push(sub);
     if (on.size) rose = aspectRose(c, on, col, c.W >= 360 ? 78 : 66);
   } else if (A) {
-    sq = `<span class="sq" style="color:${P.sur};border-color:${P.filet}">\u2013</span>`;
     title = c.t(A.status === 'outside_coverage' ? 'aval_outside' : A.status === 'confirmed_none' ? 'aval_none' : 'aval_unavailable');
   }
   const L = summarySnow(snow);
@@ -5460,7 +5503,7 @@ function mountainSummary(c, M, S) {
     const parts = [`${snowDepth(c, L[0].depth_cm)} ${c.t('mtn_base')}`, st ? `<b style="color:${P.pluie}">${snowDepth(c, st.depth_cm)}</b> ${esc(st.name)}` : '', `${snowDepth(c, L[L.length - 1].depth_cm)} ${c.t('mtn_top')}`].filter(Boolean);
     lines.push(c.t('mtn_sum_snow', { p: parts.join(' \u00b7 ') }));
   }
-  if (!sq && !lines.length) return '';
+  if (!sq && !title && !lines.length) return '';
   return `<div class="mt mtav mtsum">${sq}<div class="mtt">${title ? `<b class="v" style="color:${col}">${title}</b>` : ''}${lines.map((l) => `<span class="d">${l}</span>`).join('')}</div>${rose}</div>`;
 }
 
@@ -5585,7 +5628,7 @@ function mountainTable(c, rows, index, S) {
   ].filter(([, , read]) => rows.some((r) => read(r) !== null));
   if (!lines.length) return '';
   const n = Math.min(rows.length, clamp(Math.floor((c.W - 100) / 52), 3, 8)), start = clamp(index - Math.floor(n / 2), 0, Math.max(0, rows.length - n));
-  const col = (r, i) => `<button type="button" data-mtn-hour="${i + start}" aria-pressed="${i + start === index}" aria-label="${mountainTime(c, r)}"><b>${c.hourOnly(r.t)}</b>${lines.map(([, , read, cls]) => `<span${cls ? ` class="${cls}"` : ''}>${read(r) ?? '\u2013'}</span>`).join('')}</button>`;
+  const col = (r, i) => `<button type="button" data-mtn-hour="${i + start}" aria-pressed="${i + start === index}" aria-label="${mountainTime(c, r)}"><b>${c.hourOnly(r.t)}</b>${lines.map(([, , read, cls]) => `<span${cls ? ` class="${cls}"` : ''}>${read(r) ?? ''}</span>`).join('')}</button>`;
   return `<div class="mc-hours mtn-hours" style="grid-template-columns:max-content repeat(${n},minmax(0,1fr))"><div><b>${c.t('marine_time')}</b>${lines.map(([k, u]) => `<span>${k}${u ? ` <small>${u}</small>` : ''}</span>`).join('')}</div>${rows.slice(start, start + n).map(col).join('')}</div>`;
 }
 
@@ -6051,7 +6094,7 @@ function lieuYesterday(c) {
   if (R?.status !== 'available' || !days.length) return null;
   const d = days[days.length - 1], ago = d?.date === c.dayKey(c.now - 86400) ? 1 : d?.date === c.dayKey(c.now - 2 * 86400) ? 2 : 0;
   if (!ago || !(num(d.tmin_c) || num(d.tmax_c))) return null;
-  const temps = [d.tmin_c, d.tmax_c].map((v) => (num(v) ? signedT(c, v) : '\u2013')).join(' / ');
+  const temps = loHi(c, d.tmin_c, d.tmax_c, (v) => signedT(c, v));
   return `${c.t(ago === 1 ? 'lieu_yday' : 'lieu_yday2')}${colonOf(c)}${temps}${num(d.rain_mm) ? ` \u00B7 ${mmText(c, d.rain_mm)}` : ''}`;
 }
 function lieuClimate(c, w) {
@@ -6562,7 +6605,7 @@ function marineTable(c, hours, windOnly = false) {
   const col = (h, i) => {
     const picked = i + start === c.seaIndex, code = h.air?.weather_code;
     const weather = !windOnly && num(code) ? icon(c.P, atNight(wmoKind(code), h.air.is_day), 24) : '';
-    return `<button type="button" data-marine-hour="${i + start}" aria-pressed="${picked}" aria-label="${c.dayName(c.dayKey(h.t))} ${c.hourOnly(h.t)}"><b>${c.hourOnly(h.t)}</b>${windOnly ? '' : `<span class="mc-sky">${weather}</span>`}${rows.map(([, , read, scale]) => `<span>${(scale ? toned(c, read(h), ...scale(h)) : read(h)) ?? '\u2013'}</span>`).join('')}</button>`;
+    return `<button type="button" data-marine-hour="${i + start}" aria-pressed="${picked}" aria-label="${c.dayName(c.dayKey(h.t))} ${c.hourOnly(h.t)}"><b>${c.hourOnly(h.t)}</b>${windOnly ? '' : `<span class="mc-sky">${weather}</span>`}${rows.map(([, , read, scale]) => `<span>${(scale ? toned(c, read(h), ...scale(h)) : read(h)) ?? ''}</span>`).join('')}</button>`;
   };
   return `<div class="mc-hours" style="grid-template-columns:max-content repeat(${shown.length},minmax(0,1fr))"><div><b>${c.t('marine_time')}</b>${windOnly ? '' : '<span class="mc-sky"></span>'}${rows.map(([k, u]) => `<span>${k} <small>${u}</small></span>`).join('')}</div>${shown.map(col).join('')}</div>`;
 }
@@ -6762,7 +6805,7 @@ function surfDays(c, hours) {
     const top = v.reduce((a, x) => (num(x.swell_m) && (!a || x.swell_m > a.swell_m) ? x : a), null), winds = v.map((x) => x.wind_kmh).filter(num);
     const bestH = v.filter((x) => x.daylight === true && num(x.points) && num(x.out_of) && x.out_of > 0).sort((a, b) => b.points / b.out_of - a.points / a.out_of)[0];
     return `<div class="sfj"><b style="color:${k === today ? P.accent : P.t2}">${k === today ? c.t('today_short') : c.dayName(k)}</b>` +
-      `<span>${top ? `${c.fmt(top.swell_m, 1)}&nbsp;m${num(top.swell_s) ? ` · ${c.fmt(top.swell_s)}&nbsp;s` : ''}` : '\u2013'}</span>` +
+      `<span>${top ? `${c.fmt(top.swell_m, 1)}&nbsp;m${num(top.swell_s) ? ` · ${c.fmt(top.swell_s)}&nbsp;s` : ''}` : ''}</span>` +
       `<span class="t3">${winds.length ? `${c.t('wind_k')} ${c.fmt(Math.min(...winds))}\u2013${c.fmt(Math.max(...winds))}` : ''}</span>` +
       `<span style="color:${bestH ? pointsTone(P, bestH.points, bestH.out_of) : P.t3}">${bestH ? c.t('sf_best_h', { t: c.hourOnly(bestH.time_utc), p: bestH.points, n: bestH.out_of }) : ''}</span></div>`;
   }).join('');
@@ -6790,7 +6833,7 @@ function plageParts(c) {
   if (floor && num(tn)) {
     const foot = duneFoot(floor.Z), width = (lvl) => { const w = waterlineAt(floor.Z, lvl, Math.max(foot ?? -60, -60), 500); return foot !== null && w !== null ? Math.max(0, w - foot) : null; };
     const ex = extremesOf(B).filter((e) => num(e.height_m)), nextHigh = ex.find((e) => e.kind === 'high' && e.time_utc > c.now - 3600), nextLow = ex.find((e) => e.kind === 'low' && e.time_utc > c.now - 3600);
-    const stat = (v, t, at) => `<div class="stat"><b>${v === null ? '\u2013' : `${Math.round(v)}&nbsp;m`}</b><span>${t}${at ? `<br>${at}` : ''}</span></div>`;
+    const stat = (v, t, at) => (v === null ? '' : `<div class="stat"><b>${Math.round(v)}&nbsp;m</b><span>${t}${at ? `<br>${at}` : ''}</span></div>`);
     sand = `<div class="stats">${stat(width(tn), c.t(c.future ? 'marine_sand' : 'pl_sand_now'), '')}${nextHigh ? stat(width(nextHigh.height_m), c.t('pl_sand_high'), c.hm(nextHigh.time_utc)) : ''}${nextLow ? stat(width(nextLow.height_m), c.t('pl_sand_low'), c.hm(nextLow.time_utc)) : ''}</div>`;
     cut = `<div class="bloc">${beachCut(c, W, wide ? 230 : 190, { mode: 'plage', Z: floor.Z, tide: tn, hs: 0, d0: -90, d1: 260, top: 8, bottom: -8, label: c.t('pl_cut_label'), aria: c.t('pl_cut_label'), foot, high: nextHigh?.height_m, low: nextLow?.height_m })}<div class="note" style="margin-top:4px">${c.t('pl_cut_note')}</div></div>`;
   }
@@ -6835,7 +6878,7 @@ function plageDays(c, X, hours, w) {
   const col = (d) => {
     const k = d.date, kind = wmoKind(d.code), rain = num(d.rain_mm) && d.rain_mm >= 0.5;
     return `<span class="pld"><b style="color:${k === today ? P.accent : P.t2}">${k === today ? c.t('today_short') : c.dayName(k)}</b>${icon(P, kind, 28)}` +
-      `<span class="pltmp" style="color:${num(d.tmax) ? tempColour(P, d.tmax) : P.t3}">${num(d.tmax) ? `${c.fmt(d.tmax)}°` : '\u2013'}</span><span class="t3">${num(d.tmin) ? `${c.fmt(d.tmin)}°` : '&nbsp;'}</span>` +
+      `<span class="pltmp" style="color:${num(d.tmax) ? tempColour(P, d.tmax) : P.t3}">${num(d.tmax) ? `${c.fmt(d.tmax)}°` : '&nbsp;'}</span><span class="t3">${num(d.tmin) ? `${c.fmt(d.tmin)}°` : '&nbsp;'}</span>` +
       `<span style="color:${rain ? P.pluie : P.t3}">${rain ? `${c.fmt(d.rain_mm)}&nbsp;mm` : c.t('pl_dry_day')}</span>` +
       `<span class="t3">${num(d.wind_max) ? c.fmt(d.wind_max) : '&nbsp;'}</span>` +
       `<span style="color:${P.pluie}">${sea.has(k) ? `${c.fmt(sea.get(k), 1)}&nbsp;m` : '&nbsp;'}</span></span>`;
@@ -7005,6 +7048,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .tuile .tb{flex:1 1 auto;display:flex;flex-direction:column;gap:3px;min-width:60px;container-type:inline-size}
 .tuile .bars{height:30px;display:flex;align-items:flex-end;gap:4px}
 .tuile .bars i,.bars5 i{flex:1 1 0;border-radius:3px;display:block}
+.tuile .bars i.nr,.bars5 i.nr{background:none;border:1px dashed;box-sizing:border-box}
 .hier{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px}
 .hier b{font-size:24px;font-weight:700}
 .hier span{font-size:15px;color:var(--vc-t2)}

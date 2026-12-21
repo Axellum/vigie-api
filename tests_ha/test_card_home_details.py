@@ -21,6 +21,7 @@ from custom_components.vigie.card import CARD_FILE
 
 from .conftest import recorded
 from .test_card_season import text
+from .test_card_strip_colours import colours
 
 pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is not installed here (it is in CI)")
 
@@ -390,6 +391,25 @@ def test_snow_is_said_as_snow() -> None:
     assert "Il neige" in home and "modérée" in home
 
 
+def test_an_hour_without_precipitation_leaves_the_kind_to_the_weather_now() -> None:
+    """The case the review of vigie-web#413 found: the hour of now overcast (3) while the API sets snow now (71, under 0.5 °C).
+    The card said « Il pleut »; a code of no precipitation says nothing of the kind, the weather now does. An hour of rain (61)
+    still comes first, and an hour without a code leaves it to the weather now as well."""
+
+    def home(hour_code: int | None) -> str:
+        point = copy.deepcopy(CHAMONIX)
+        del point["short_term"]
+        point["current"]["weather_code"] = 71
+        hour = next(h for h in point["hourly"] if h["time_utc"] <= EVENING < h["time_utc"] + 3600)
+        hour["weather_code"] = hour_code
+        return text(render(point)["home"])
+
+    assert "Il neige" in home(3) and "Il pleut" not in home(3)
+    assert "Il neige" in home(None)
+    assert "Il neige" in home(45) and "Il neige" in home(48)  # fog and rime fog: no precipitation either
+    assert "Il pleut" in home(61)  # the hour of the answer before the weather now, as the site reads it
+
+
 def test_details_give_the_rain_until_tomorrow_noon_the_three_magnifiers_and_the_chances() -> None:
     details = text(render(ANGOULEME)["details"])
     assert "La pluie d’ici demain midi" in details and "Sec → 22 h 20" in details and "Pluie → 23 h 45" in details and "Sec → 12 h" in details
@@ -503,6 +523,15 @@ def with_amounts(point: dict[str, Any], amounts: dict[int, float], kind: str | N
         if kind and i in amounts:
             step["precipitation"] = kind
     return point
+
+
+def test_the_amount_of_a_rain_of_quarter_hours_takes_the_colour_of_its_mean_rate() -> None:
+    """As the website writes every amount (vigie-web#430), in the class of the radar of its rate: 0.8 mm in two quarter hours is
+    1.6 mm/h (the class of 1 mm/h), 0.4 mm in three about 0.5 mm/h. The card wrote them all in the one blue of the rain."""
+    tones = colours()["dark"]["tones"]["rain"]  # at 0.1, 0.5, 1, 2, 4, 8, 16 and 32 mm/h
+    details = render(with_amounts(ANGOULEME, {4: 0.5, 5: 0.3, 7: 0.2, 8: 0.1, 9: 0.1}))["details"]
+    assert f'top:45px;color:{tones[2]}">0,8 mm</span>' in details
+    assert f'top:45px;color:{tones[1]}">0,4 mm</span>' in details
 
 
 def test_with_the_amounts_the_quarter_hours_are_bars_and_each_rain_says_its_amount() -> None:

@@ -1,0 +1,1 @@
+- **Home Assistant card, rain of now**: when the radar says wet with no rate it can read, the card says « Il pleut » with no strength, as the website does, instead of making up « faible », and draws a dashed outline rather than a bar of a rain measured. The strengths of the next steps are still said, from the first one known (« Il pleut, puis forte »).

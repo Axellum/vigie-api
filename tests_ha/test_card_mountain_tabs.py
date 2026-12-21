@@ -137,7 +137,8 @@ def test_a_missing_value_is_a_gap_and_no_hours_means_no_ribbon() -> None:
         h["wind_gust_kmh"] = None
     page = render(answer)["page"]
     assert page.count('stroke="#58B4FF" stroke-width="2.6"') == 2  # the line of the freezing level is cut in two
-    assert "–" in text(page[page.index("mtn-hours") :])
+    hours = page[page.index("mtn-hours") :]
+    assert "<span></span>" in hours and "–" not in text(hours)  # an empty cell, no dash (the owner, 2026-12-20)
     answer["top"]["hourly"] = []
     out = render(answer)
     assert "data-mtn-range" not in out["page"] and out["rows"] == 0

@@ -208,7 +208,8 @@ RADAR_WET_NEAR_MM_H = 0.5
 
 def measured_rate_now(nowcast: Any) -> float | None:
     """The rain of now the radar measured (`rain_nowcast.wet_now` from the `radar`, ADR 0082 of the API), as a rate (mm/h): the
-    class of the place, else the strongest within 1 km, at least ``MEASURED_RAIN_AT_LEAST_MM_H``; 0 when it measured no rain;
+    strongest class of the place and of 1 km around it, as the API reads it for the weather of now (ADR 0101 of the API), at
+    least ``MEASURED_RAIN_AT_LEAST_MM_H``; 0 when it measured no rain;
     `None` when the radar was not read, or when it rains by the forecast's step of now with a shower measured close by but not on
     the place (ADR 0100 of the API): the forecast's step of now stands."""
     if not isinstance(nowcast, dict) or nowcast.get("wet_now_source") != "radar" or not isinstance(nowcast.get("wet_now"), bool):
@@ -219,7 +220,7 @@ def measured_rate_now(nowcast: Any) -> float | None:
     near = _number(nowcast.get("radar_near_mm_h")) or 0.0
     if at < RADAR_WET_AT_MM_H and near < RADAR_WET_NEAR_MM_H:
         return None
-    return max(at if at > 0 else near, MEASURED_RAIN_AT_LEAST_MM_H)
+    return max(at, near, MEASURED_RAIN_AT_LEAST_MM_H)
 
 
 def rain_slots(point: dict[str, Any] | None) -> list[dict[str, Any]] | None:

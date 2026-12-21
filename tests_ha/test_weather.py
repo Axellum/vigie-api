@@ -282,11 +282,15 @@ def _with_radar(point: dict[str, Any], wet: bool, at_mm_h: float, near_mm_h: flo
 
 def test_the_rain_the_radar_measures_now_is_the_first_slot() -> None:
     """The shower of 2026-12-13: PIAF, a forecast made a quarter of an hour before, says dry now; the radar measures 0.5 mm/h on
-    the place. The first slot (the 5 minutes of now) is the radar's, the others stay PIAF's."""
+    the place and 1 mm/h within 1 km. The first slot (the 5 minutes of now) is the radar's, the strongest class of the place
+    and of 1 km around it, as the API reads it for the weather of now (ADR 0101 of the API); the others stay PIAF's."""
     point = deepcopy(recorded(POINT))
     point["rain_nowcast"]["rate_5m_mm_h"] = [0.0] * 6 + [0.24] + [0.0] * 5
     slots = rain_slots(_with_radar(point, True, 0.5, 1.0))
-    assert slots is not None and [slot["mm_h"] for slot in slots] == [0.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.24, 0.0, 0.0]
+    assert slots is not None and [slot["mm_h"] for slot in slots] == [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.24, 0.0, 0.0]
+    # A trace on the place beside a heavy shower within 1 km is the shower, as the code of now says it (it was 0.2, light rain).
+    assert rain_slots(_with_radar(deepcopy(point), True, 0.1, 16.0))[0]["mm_h"] == 16.0  # type: ignore[index]
+    assert rain_slots(_with_radar(deepcopy(point), True, 2.0, 0.5))[0]["mm_h"] == 2.0  # type: ignore[index]  # the place, when stronger
     # Rain only within 1 km: the strongest there; the lightest class alone (0.1) is still "Pluie faible" (0.2), never "Temps sec".
     assert rain_slots(_with_radar(deepcopy(point), True, 0.0, 0.5))[0]["mm_h"] == 0.5  # type: ignore[index]
     assert rain_slots(_with_radar(deepcopy(point), True, 0.1, 0.1))[0]["mm_h"] == 0.2  # type: ignore[index]
