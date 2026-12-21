@@ -263,6 +263,9 @@ def test_the_outlook_the_air_and_the_floor_are_trimmed_and_never_invented() -> N
     air = beach_weather(POINT, READ_UTC)
     assert air and set(air["current"]) <= set(POINT["current"]) and beach_weather({"daily": []}, READ_UTC) is None
     assert beach_seabed(SEABED) and beach_seabed(NOT_SURVEYED) is None and beach_seabed(None) is None
+    # The credit of the survey goes with its licence and « not for navigation », as the licence asks.
+    kept = beach_seabed(SEABED)
+    assert kept and kept["licence"].startswith("Licence Ouverte 2.0") and kept["not_for_navigation"] is True
     assert beach_seabed({**SEABED, "profiles": None}) is None
 
 

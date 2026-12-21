@@ -200,18 +200,18 @@ const TEXT = {
     sf_faces: 'La plage regarde vers {d} · {deg}°', sf_key_swell: 'Houle de {d}', sf_key_wind: 'Vent de {d}', sf_score_of: 'sur {n}',
     sf_head_on: 'de face', sf_bias: 'de biais', sf_off: 'hors de l\u2019axe', sf_swell_chip: 'Houle {w} · {a}°', sf_wind_chip: 'Vent {w}',
     sf_rising: 'montante', sf_falling: 'descendante', sf_bottom_k: 'Fond', sf_b_sand: 'Sable', sf_b_rock: 'Roche', sf_b_gravel: 'Gravier', sf_b_mixed: 'Mixte', sf_b_mud: 'Vase',
-    sf_survey_d: 'levé 2020-2022', sf_cut_k: 'Coupe du fond', sf_calc: 'calculé', sf_cut_label: 'COUPE · LEVÉ 2020-2022',
+    sf_survey_d: 'levé {y}', sf_survey_d_any: 'levé du fond', sf_cut_k: 'Coupe du fond', sf_calc: 'calculé', sf_cut_label: 'COUPE · LEVÉ {y}', sf_cut_label_any: 'COUPE DU FOND',
     sf_breaks_at: 'Déferle à \u2248\u00A0{m}\u00A0m', sf_breaks_line: 'La vague casse à environ {m}\u00A0m du spot, par {h}\u00A0m de fond (estimation).',
     sf_breaks_none: 'La houle ne trouve pas assez de fond pour déferler sur ce profil.', sf_breaks_unknown: 'Hauteur de la houle inconnue : pas de déferlement estimé.',
     sf_ind_k: 'Ce que dit le profil', sf_slope: 'Pente du haut de plage', sf_shore: 'Trait de côte (0 m IGN69)', sf_at_m: 'à {m}\u00A0m',
     sf_bar: 'Barre de sable', sf_bar_v: '{a}\u00A0m, crête à {d}\u00A0m', sf_bar_none: 'non repérée', sf_deep300: 'Profondeur à 300\u00A0m',
     sf_nofloor: 'Pas de levé du fond pour cette plage : la houle et le vent sont donnés, pas la coupe.',
     sf_out_k: 'Les prochaines heures', sf_out_d: 'houle, note de Vigie, marée', sf_best: 'Meilleur : {t}', sf_days_k: 'Jour par jour', sf_best_h: 'meilleur {t} · {p}/{n}',
-    sf_note: 'Le fond est celui d\u2019un levé de 2020-2022 : une barre de sable bouge en quelques jours après une tempête. Le déferlement est une estimation, la note est calculée par Vigie : ni l\u2019un ni l\u2019autre ne remplacent les consignes de sécurité.',
+    sf_note_floor: 'Le fond est celui d\u2019un levé de {y} : une barre de sable bouge en quelques jours après une tempête.', sf_note_floor_any: 'Le fond est celui d\u2019un levé : une barre de sable bouge en quelques jours après une tempête.', sf_note: 'Le déferlement est une estimation, la note est calculée par Vigie : ni l\u2019un ni l\u2019autre ne remplacent les consignes de sécurité.', sf_note_nofloor: 'La note est calculée par Vigie : elle ne remplace pas les consignes de sécurité.', sf_not_nav: 'pas pour la navigation',
     pl_sea: 'Mer {w}', pl_wind_sub: 'vent {w} de {v}\u00A0km/h', pl_wind_sub0: 'vent de {v}\u00A0km/h',
-    pl_sand_now: 'de sable maintenant', pl_sand_high: 'à pleine mer', pl_sand_low: 'à basse mer', pl_cut_label: 'PLAGE EN COUPE · LEVÉ 2020-2022',
+    pl_sand_now: 'de sable maintenant', pl_sand_high: 'à pleine mer', pl_sand_low: 'à basse mer', pl_cut_label: 'PLAGE EN COUPE · LEVÉ {y}', pl_cut_label_any: 'PLAGE EN COUPE',
     pl_sand_of: '\u2248\u00A0{m}\u00A0m de sable', pl_high_level: 'pleine mer {v}\u00A0m', pl_low_level: 'basse mer {v}\u00A0m', pl_tide_now: '{v}\u00A0m maintenant',
-    pl_cut_note: 'Le sable est celui du profil levé en 2020-2022. La marée de Vigie est posée sur l\u2019IGN69 comme si c\u2019était le niveau moyen : l\u2019écart n\u2019est pas calculé. Pied de dune : repère à +4\u00A0m IGN69.',
+    pl_cut_survey: 'Le sable est celui du profil levé en {y}.', pl_cut_survey_any: 'Le sable est celui du profil levé.', pl_cut_note: 'La marée de Vigie est posée sur l\u2019IGN69 comme si c\u2019était le niveau moyen : l\u2019écart n\u2019est pas calculé. Pied de dune : repère à +4\u00A0m IGN69.',
     pl_rain_k: 'Pluie', pl_dry: 'Sec', pl_this_hour: 'cette heure', pl_dry_day: 'sec', pl_fish_d: 'marée basse', pl_baines_key: 'baïnes en orange',
     pl_hours_k: 'Les heures qui viennent', pl_hours_d: 'ciel, pluie, vent km/h', pl_days_k: 'Les jours qui viennent', pl_days_d: 'ciel, pluie, vent, mer',
     pl_note: 'Marée calculée par Vigie, pas pour la navigation. Les courants de baïne suivent la règle du site (de 3 h avant à 3 h après la basse mer) : ils ne sont pas observés. Vigie ne remplace ni les consignes des sauveteurs ni la vigilance officielle.',
@@ -440,18 +440,18 @@ const TEXT = {
     sf_faces: 'The beach faces {d} · {deg}°', sf_key_swell: 'Swell from {d}', sf_key_wind: 'Wind from {d}', sf_score_of: 'out of {n}',
     sf_head_on: 'head-on', sf_bias: 'at an angle', sf_off: 'off the axis', sf_swell_chip: 'Swell {w} · {a}°', sf_wind_chip: 'Wind {w}',
     sf_rising: 'rising', sf_falling: 'falling', sf_bottom_k: 'Bottom', sf_b_sand: 'Sand', sf_b_rock: 'Rock', sf_b_gravel: 'Gravel', sf_b_mixed: 'Mixed', sf_b_mud: 'Mud',
-    sf_survey_d: 'surveyed 2020-2022', sf_cut_k: 'Sea floor in section', sf_calc: 'worked out', sf_cut_label: 'SECTION · SURVEY 2020-2022',
+    sf_survey_d: 'surveyed {y}', sf_survey_d_any: 'sea floor surveyed', sf_cut_k: 'Sea floor in section', sf_calc: 'worked out', sf_cut_label: 'SECTION · SURVEY {y}', sf_cut_label_any: 'SECTION OF THE SEA FLOOR',
     sf_breaks_at: 'Breaks at \u2248\u00A0{m}\u00A0m', sf_breaks_line: 'The wave breaks about {m}\u00A0m from the spot, in {h}\u00A0m of water (estimate).',
     sf_breaks_none: 'The swell finds too little depth to break on this profile.', sf_breaks_unknown: 'Swell height unknown: no breaking point estimated.',
     sf_ind_k: 'What the profile says', sf_slope: 'Slope of the upper beach', sf_shore: 'Shoreline (0 m IGN69)', sf_at_m: 'at {m}\u00A0m',
     sf_bar: 'Sand bar', sf_bar_v: '{a}\u00A0m, crest at {d}\u00A0m', sf_bar_none: 'none found', sf_deep300: 'Depth at 300\u00A0m',
     sf_nofloor: 'No survey of the sea floor for this beach: the swell and the wind are given, not the section.',
     sf_out_k: 'The coming hours', sf_out_d: 'swell, Vigie\u2019s rating, tide', sf_best: 'Best: {t}', sf_days_k: 'Day by day', sf_best_h: 'best {t} \u00B7 {p}/{n}',
-    sf_note: 'The sea floor is that of a survey of 2020-2022: a sand bar moves within days of a storm. The breaking point is an estimate and the rating is worked out by Vigie: neither replaces safety advice.',
+    sf_note_floor: 'The sea floor is that of a survey of {y}: a sand bar moves within days of a storm.', sf_note_floor_any: 'The sea floor is that of a survey: a sand bar moves within days of a storm.', sf_note: 'The breaking point is an estimate and the rating is worked out by Vigie: neither replaces safety advice.', sf_note_nofloor: 'The rating is worked out by Vigie: it does not replace safety advice.', sf_not_nav: 'not for navigation',
     pl_sea: '{w} sea', pl_wind_sub: '{w} wind of {v}\u00A0km/h', pl_wind_sub0: 'wind of {v}\u00A0km/h',
-    pl_sand_now: 'of sand now', pl_sand_high: 'at high water', pl_sand_low: 'at low water', pl_cut_label: 'BEACH IN SECTION \u00B7 SURVEY 2020-2022',
+    pl_sand_now: 'of sand now', pl_sand_high: 'at high water', pl_sand_low: 'at low water', pl_cut_label: 'BEACH IN SECTION \u00B7 SURVEY {y}', pl_cut_label_any: 'BEACH IN SECTION',
     pl_sand_of: '\u2248\u00A0{m}\u00A0m of sand', pl_high_level: 'high water {v}\u00A0m', pl_low_level: 'low water {v}\u00A0m', pl_tide_now: '{v}\u00A0m now',
-    pl_cut_note: 'The sand is that of the profile surveyed in 2020-2022. Vigie\u2019s tide is laid on IGN69 as if it were the mean level: the gap is not worked out. Dune foot: the mark at +4\u00A0m IGN69.',
+    pl_cut_survey: 'The sand is that of the profile surveyed in {y}.', pl_cut_survey_any: 'The sand is that of the profile surveyed.', pl_cut_note: 'Vigie\u2019s tide is laid on IGN69 as if it were the mean level: the gap is not worked out. Dune foot: the mark at +4\u00A0m IGN69.',
     pl_rain_k: 'Rain', pl_dry: 'Dry', pl_this_hour: 'this hour', pl_dry_day: 'dry', pl_fish_d: 'low tide', pl_baines_key: 'rip currents in orange',
     pl_hours_k: 'The hours to come', pl_hours_d: 'sky, rain, wind km/h', pl_days_k: 'The days to come', pl_days_d: 'sky, rain, wind, sea',
     pl_note: 'Tide worked out by Vigie, not for navigation. The baine currents follow the site\u2019s rule (3 hours before to 3 hours after low water): they are not observed. Vigie replaces neither the lifeguards\u2019 advice nor the official warnings.',
@@ -6257,6 +6257,22 @@ function breakAt(Z, tide, hs, far = 500) {
   return null;
 }
 // The first run of the profile in which the waves can come in: the deepest of it is not needed, only the part at hand.
+// The years of the survey of the sea floor (« 2020-2022 »), read from the head of the API's `survey` (« 2020-2022 (September-October
+// 2020, ...) »); null when it gives none. The words of the survey take them (`key`), or say a survey without years (`key`_any).
+function surveyYears(S) {
+  const m = typeof S?.survey === 'string' ? /^\s*(\d{4})(?:\s*[-\u2013]\s*(\d{4}))?/.exec(S.survey) : null;
+  return m ? (m[2] && m[2] !== m[1] ? `${m[1]}-${m[2]}` : m[1]) : null;
+}
+const surveyed = (c, S, key) => { const y = surveyYears(S); return y ? c.t(key, { y }) : c.t(`${key}_any`); };
+// The credit of the survey of the sea floor drawn, as its licence asks: its producers and year as the API gives them (« Shom - IGN,
+// 2025 »), the survey (Litto3D), the licence and that it is not for navigation; null without a credit.
+function seabedCredit(c, S) {
+  if (typeof S?.attribution !== 'string' || !S.attribution.trim()) return null;
+  const who = S.attribution.split(/\.?\s+https?:\/\//)[0].trim().replace(/\.$/, '');
+  const more = [/litto3d/i.test(S.attribution) ? 'Litto3D' : '', typeof S.licence === 'string' ? S.licence.split(' (')[0].trim() : '',
+    S.not_for_navigation === false ? '' : c.t('sf_not_nav')].filter(Boolean);
+  return more.length ? `${who} (${more.join(', ')})` : who;
+}
 function barOf(derived) {
   return num(derived?.bar_amplitude_m) && derived.bar_amplitude_m >= 0.25 && num(derived?.bar_crest_m) ? { amp: derived.bar_amplitude_m, crest: derived.bar_crest_m, of: derived.profiles_with_bar } : null;
 }
@@ -6735,7 +6751,7 @@ function marineProfiles(c, floor) {
     const label = num(offset) ? `${offset > 0 ? '+' : ''}${offset} m` : String(i + 1);
     return `<button data-marine-profile="${i}" aria-pressed="${floor.index === i}"><svg viewBox="0 0 ${row.length} 34" preserveAspectRatio="none" aria-hidden="true"><path d="${p}" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>${label}</button>`;
   }).filter(Boolean);
-  return options.length > 1 ? `<div class="bloc">${section(c.t('marine_profile'), c.t('sf_survey_d'))}<div class="mc-profiles">${options.join('')}</div></div>` : '';
+  return options.length > 1 ? `<div class="bloc">${section(c.t('marine_profile'), surveyed(c, S, 'sf_survey_d'))}<div class="mc-profiles">${options.join('')}</div></div>` : '';
 }
 
 // ---- the Surf page
@@ -6765,20 +6781,21 @@ function pageSurf(c) {
   const tn = tideAtTime(B, c.now), nx = extremesOf(B).find((e) => e.time_utc > c.now);
   const trend = marineTrend(nx, H0);
   if (num(tn)) tiles.push(beachTile(c, c.t('tide'), `${tn > 0 ? '+' : ''}${c.fmt(tn, 1)}&nbsp;m`, [trend === 'rising' ? c.t('sf_rising') : trend === 'falling' ? c.t('sf_falling') : '', nx ? c.t(nx.kind === 'high' ? 'high_at' : 'low_at', { t: c.hm(nx.time_utc) }) : ''].filter(Boolean).join(' · ')));
-  if (F.spot.bottom && bottomWords[F.spot.bottom]) tiles.push(beachTile(c, c.t('sf_bottom_k'), c.t(bottomWords[F.spot.bottom]), floor ? c.t('sf_survey_d') : ''));
+  if (F.spot.bottom && bottomWords[F.spot.bottom]) tiles.push(beachTile(c, c.t('sf_bottom_k'), c.t(bottomWords[F.spot.bottom]), floor ? surveyed(c, B.seabed, 'sf_survey_d') : ''));
   const tilesHtml = tiles.length ? `<div class="bts" style="grid-template-columns:repeat(${wide || tiles.length < 3 ? Math.min(tiles.length, 2) : 2},minmax(0,1fr))">${tiles.join('')}</div>` : '';
   // the sea floor in section, and what the profile says
   const hsBreak = num(sw.height_m) ? sw.height_m : num(wv.height_m) ? wv.height_m : null;
   let cut = '', ind = '';
   if (floor && num(tn)) {
     const cw = W, ch = wide ? 250 : 200, xb = hsBreak !== null ? breakAt(floor.Z, tn, hsBreak) : null;
-    cut = `<div class="bloc">${section(c.t('sf_cut_k'), c.t('sf_calc'))}${beachCut(c, cw, ch, { mode: 'surf', Z: floor.Z, tide: tn, hs: hsBreak ?? 0, foot: duneFoot(floor.Z), d0: -90, d1: 500, top: 8, bottom: -8, label: c.t('sf_cut_label'), aria: c.t('sf_cut_k') })}` +
+    cut = `<div class="bloc">${section(c.t('sf_cut_k'), c.t('sf_calc'))}${beachCut(c, cw, ch, { mode: 'surf', Z: floor.Z, tide: tn, hs: hsBreak ?? 0, foot: duneFoot(floor.Z), d0: -90, d1: 500, top: 8, bottom: -8, label: surveyed(c, B.seabed, 'sf_cut_label'), aria: c.t('sf_cut_k') })}` +
       `<div class="note" style="margin-top:4px">${hsBreak === null ? c.t('sf_breaks_unknown') : xb !== null ? c.t('sf_breaks_line', { m: xb, h: c.fmt(hsBreak / BREAK_SHARE, 1) }) : c.t('sf_breaks_none')}</div></div>`;
     const dv = floor.derived, bar = barOf(dv), d300 = floor.Z(300);
     const rows = [
       num(dv.upper_slope_pct) ? [c.t('sf_slope'), `${c.fmt(dv.upper_slope_pct, 1)}&nbsp;%`] : null,
       num(dv.shoreline_m) ? [c.t('sf_shore'), c.t('sf_at_m', { m: dv.shoreline_m })] : null,
-      [c.t('sf_bar'), bar ? c.t('sf_bar_v', { a: c.fmt(bar.amp, 1), d: bar.crest }) : c.t('sf_bar_none')],
+      // Not found (`sf_bar_none`) only when Vigie worked the profiles out: without `derived` it says nothing of a bar.
+      B.seabed?.derived && typeof B.seabed.derived === 'object' ? [c.t('sf_bar'), bar ? c.t('sf_bar_v', { a: c.fmt(bar.amp, 1), d: bar.crest }) : c.t('sf_bar_none')] : null,
       d300 !== null ? [c.t('sf_deep300'), `${c.fmt(Math.max(0, -d300), 1)}&nbsp;m`] : null,
     ].filter(Boolean);
     ind = `<div class="bloc">${section(c.t('sf_ind_k'), c.t('sf_calc'))}<dl class="sfd">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl></div>`;
@@ -6787,8 +6804,10 @@ function pageSurf(c) {
   const hours = outlookFrom({ now: c.anchor ?? c.now }, B).slice(0, 72);
   const frieze = hours.length >= 6 ? `<div class="bloc">${section(c.t('sf_out_k'), c.t('sf_out_d'))}${surfFrieze(c, hours, W, wide ? 150 : 128)}</div>` : '';
   const days = surfDays(c, hours);
-  const credit = foot(c, providers(B.forecast?.attribution, B.activities?.attribution, floor?.attribution));
-  const note = `<div class="note">${c.t('sf_note')}</div>`;
+  const sc = floor ? seabedCredit(c, B.seabed) : null;
+  const credit = foot(c, [...providers(B.forecast?.attribution, B.activities?.attribution), ...(sc ? [sc] : [])]);
+  // Of the survey only with a survey drawn; the rest of the note, the breaking point with it.
+  const note = `<div class="note">${floor ? `${surveyed(c, B.seabed, 'sf_note_floor')} ${c.t('sf_note')}` : c.t('sf_note_nofloor')}</div>`;
   const profiles = marineProfiles(c, floor), parts = beachParts(c, B, H0, W);
   if (wide) return `<div class="pile" style="gap:12px">${head}<div class="duo" style="grid-template-columns:${half}px ${half}px;align-items:start;gap:28px"><div class="pile" style="gap:12px">${round}${chips}${tilesHtml}${parts}${days}</div><div class="pile" style="gap:12px">${profiles}${cut}${ind}${frieze}</div></div>${note}</div>${credit}`;
   return `<div class="pile" style="gap:10px">${head}${round}${chips}${tilesHtml}${profiles}${cut}${parts}${ind}${frieze}${days}${note}</div>${credit}`;
@@ -6835,7 +6854,7 @@ function plageParts(c) {
     const ex = extremesOf(B).filter((e) => num(e.height_m)), nextHigh = ex.find((e) => e.kind === 'high' && e.time_utc > c.now - 3600), nextLow = ex.find((e) => e.kind === 'low' && e.time_utc > c.now - 3600);
     const stat = (v, t, at) => (v === null ? '' : `<div class="stat"><b>${Math.round(v)}&nbsp;m</b><span>${t}${at ? `<br>${at}` : ''}</span></div>`);
     sand = `<div class="stats">${stat(width(tn), c.t(c.future ? 'marine_sand' : 'pl_sand_now'), '')}${nextHigh ? stat(width(nextHigh.height_m), c.t('pl_sand_high'), c.hm(nextHigh.time_utc)) : ''}${nextLow ? stat(width(nextLow.height_m), c.t('pl_sand_low'), c.hm(nextLow.time_utc)) : ''}</div>`;
-    cut = `<div class="bloc">${beachCut(c, W, wide ? 230 : 190, { mode: 'plage', Z: floor.Z, tide: tn, hs: 0, d0: -90, d1: 260, top: 8, bottom: -8, label: c.t('pl_cut_label'), aria: c.t('pl_cut_label'), foot, high: nextHigh?.height_m, low: nextLow?.height_m })}<div class="note" style="margin-top:4px">${c.t('pl_cut_note')}</div></div>`;
+    cut = `<div class="bloc">${beachCut(c, W, wide ? 230 : 190, { mode: 'plage', Z: floor.Z, tide: tn, hs: 0, d0: -90, d1: 260, top: 8, bottom: -8, label: surveyed(c, B.seabed, 'pl_cut_label'), aria: surveyed(c, B.seabed, 'pl_cut_label'), foot, high: nextHigh?.height_m, low: nextLow?.height_m })}<div class="note" style="margin-top:4px">${surveyed(c, B.seabed, 'pl_cut_survey')} ${c.t('pl_cut_note')}</div></div>`;
   }
   // the tiles: the baines, the lifeguards, the water, the sun, the UV, the rain
   const tiles = [];
@@ -6861,7 +6880,8 @@ function plageParts(c) {
   const hoursOut = outlookFrom({ now: c.anchor ?? c.now }, B);
   const hrs = marineTable(c, c.hours || marineHours(c)), dys = plageDays({ ...c, now: c.anchor ?? c.now }, X, hoursOut, W);
   const tideInfo = beachTideWords(c, B, H0).join(' · ');
-  const credit = foot(c, providers(B.forecast?.attribution, B.activities?.attribution, X.weather_attribution, B.water?.attribution, B.bathing?.attribution, floor?.attribution), '');
+  const sc = floor ? seabedCredit(c, B.seabed) : null;
+  const credit = foot(c, [...providers(B.forecast?.attribution, B.activities?.attribution, X.weather_attribution, B.water?.attribution, B.bathing?.attribution), ...(sc ? [sc] : [])], '');
   const note = `<div class="note">${c.t('pl_note')}</div>`;
   const status = tideInfo ? `<div class="mc-tide">${tideInfo}</div>` : '';
   const left = sand + cut, right = tilesHtml + dys;

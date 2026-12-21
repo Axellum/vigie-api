@@ -286,6 +286,53 @@ def test_the_hours_and_the_days_to_come_start_now_whatever_the_hour_chosen() -> 
     assert text(now).split("Jour par jour")[1].strip().startswith("Auj.")
 
 
+def test_the_years_of_the_survey_are_the_api_s() -> None:
+    """The years of the survey of the sea floor come from the API's `survey`, not from the words of the card (« 2020-2022 »);
+    without them the words say a survey with no years."""
+    data = beach()
+    data["seabed"]["survey"] = "2023 (April-May 2023)"
+    out = render(data)
+    surf, plage = text(out["surf"]), text(out["plage"])
+    assert "Fond Sable levé 2023" in surf and "Profils du fond levé 2023" in surf and "COUPE · LEVÉ 2023" in surf
+    assert "Le fond est celui d’un levé de 2023 : une barre" in surf
+    assert "PLAGE EN COUPE · LEVÉ 2023" in plage and "Le sable est celui du profil levé en 2023. La marée" in plage
+    assert "2020-2022" not in surf + plage
+    del data["seabed"]["survey"]
+    out = render(data)
+    surf, plage = text(out["surf"]), text(out["plage"])
+    assert "Fond Sable levé du fond" in surf and "COUPE DU FOND" in surf and "Le fond est celui d’un levé : une barre" in surf
+    assert "Le sable est celui du profil levé. La marée" in plage and "2020-2022" not in surf + plage
+    assert "SECTION · SURVEY 2020-2022" in text(render(beach(), lang="en")["surf"])
+
+
+def test_without_a_survey_the_note_says_nothing_of_one() -> None:
+    """No survey of the floor for a beach: the note of the Surf tab spoke of « un levé de 2020-2022 » and of the breaking point,
+    neither of which the page has. It keeps what it has: the rating of Vigie is no safety advice."""
+    surf = text(render(beach(seabed=None))["surf"])
+    assert "levé" not in surf.split("Pas de levé du fond pour cette plage")[1] and "déferlement" not in surf.lower()
+    assert "La note est calculée par Vigie : elle ne remplace pas les consignes de sécurité." in surf
+    assert "Shom" not in surf
+
+
+def test_a_survey_without_what_vigie_works_out_says_nothing_of_a_bar() -> None:
+    """« Barre de sable : non repérée » is what Vigie found in the profiles (`derived`); without it, it is not said."""
+    data = beach()
+    del data["seabed"]["derived"]
+    surf = text(render(data)["surf"])
+    assert "Barre de sable" not in surf and "Pente du haut de plage" not in surf and "Profondeur à 300 m" in surf
+    data["seabed"]["derived"] = {"profiles_with_bar": 0, "bar_amplitude_m": None, "bar_crest_m": None}
+    assert "Barre de sable non repérée" in text(render(data)["surf"])
+
+
+def test_the_credit_of_the_survey_is_the_one_its_licence_asks() -> None:
+    """« Shom - IGN, 2025 », the survey (Litto3D), the licence and « not for navigation », on both tabs that draw the floor; the
+    integration keeps the licence and the flag for it."""
+    credit = "Shom - IGN, 2025 (Litto3D, Licence Ouverte 2.0, pas pour la navigation) · relayées par Vigie"
+    out = render(beach())
+    assert credit in text(out["surf"]) and credit in text(out["plage"])
+    assert "Shom - IGN, 2025 (Litto3D, Licence Ouverte 2.0, not for navigation)" in text(render(beach(), lang="en")["surf"])
+
+
 DEMO = json.loads((CARD_FILE.parents[3] / "demo" / "data" / "biarritz.json").read_text(encoding="utf-8"))
 
 
