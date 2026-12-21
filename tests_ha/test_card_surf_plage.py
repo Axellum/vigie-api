@@ -33,6 +33,7 @@ from custom_components.vigie.weather_data import (
 from .conftest import SPOT, recorded
 from .test_card_season import text
 from .test_card_temperature_colours import contrast, frost, over, rgb
+from .test_card_towns import run
 
 pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is not installed here (it is in CI)")
 
@@ -278,7 +279,9 @@ def test_the_hours_and_the_days_to_come_start_now_whatever_the_hour_chosen() -> 
     out = render(beach())
 
     def what_comes(page: str) -> str:
-        return page[page.index("Les prochaines heures"):]
+        """The frieze and the days, up to the note (which reads the tide of the hour chosen)."""
+        start = page.index("Les prochaines heures")
+        return page[start:page.index('<div class="note">', start)]
 
     now = what_comes(out["ride"])  # the Surf tab at the hour of now
     for chosen in ("lateSurf", "farSurf"):
@@ -331,6 +334,50 @@ def test_the_credit_of_the_survey_is_the_one_its_licence_asks() -> None:
     out = render(beach())
     assert credit in text(out["surf"]) and credit in text(out["plage"])
     assert "Shom - IGN, 2025 (Litto3D, Licence Ouverte 2.0, not for navigation)" in text(render(beach(), lang="en")["surf"])
+
+
+
+def test_the_years_of_the_survey_are_whole_years_of_four_digits() -> None:
+    """A year, or two joined by -, / or –, each a whole number of four digits; anything else is no year (the words then say a
+    survey without one). « 20201 » read as 2020 and « 2020/2022 » as 2020 alone (the review of #419)."""
+    surveys = ["2020-2022 (September-October 2020)", "2020/2022", "2020 – 2022", "2025", "2022-2022", "20201", "12345 m",
+               "2020-20221", "Survey of 2020", "", None, 2025]
+    script = "return i.surveys.map((s) => surveyYears({ survey: s }));"
+    assert run(script, {"surveys": surveys}) == ["2020-2022", "2020-2022", "2020-2022", "2025", "2022", None, None, None, None,
+                                                 None, None, None]
+
+
+def test_with_a_floor_but_no_tide_the_note_says_nothing_of_the_breaking_point() -> None:
+    """The floor surveyed but the tide unknown: no section and no breaking point drawn, and the note said « Le déferlement est une
+    estimation » all the same. It keeps the survey and the rating of Vigie."""
+    data = beach()
+    data["activities"]["tide"]["extremes"] = []
+    for hour in data["outlook"]:
+        hour["tide_m"] = None
+    surf = text(render(data)["surf"])
+    assert "Coupe du fond" not in surf and "déferl" not in surf.lower()
+    assert ("Le fond est celui d’un levé de 2020-2022 : une barre de sable bouge en quelques jours après une tempête. "
+            "La note est calculée par Vigie : elle ne remplace pas les consignes de sécurité.") in surf
+
+
+def test_the_survey_is_not_for_navigation_unless_the_api_says_otherwise() -> None:
+    """The API sets `not_for_navigation` (true by default): an answer without the flag is still not for navigation; only a flag
+    set to false leaves the words out."""
+    data = beach()
+    del data["seabed"]["not_for_navigation"]
+    assert "(Litto3D, Licence Ouverte 2.0, pas pour la navigation)" in text(render(data)["surf"])
+    data["seabed"]["not_for_navigation"] = False
+    surf = text(render(data)["surf"])
+    assert "Shom - IGN, 2025 (Litto3D, Licence Ouverte 2.0) · relayées par Vigie" in surf and "navigation" not in surf
+
+
+def test_a_survey_with_no_floor_to_draw_is_not_credited() -> None:
+    """A survey whose profiles have nothing to draw: the pages draw no floor, and credit no survey."""
+    data = beach()
+    data["seabed"]["profiles"] = [[None] * len(row) for row in data["seabed"]["profiles"]]
+    out = render(data)
+    assert "Pas de levé du fond pour cette plage" in text(out["surf"])
+    assert "Shom" not in text(out["surf"]) and "Shom" not in text(out["plage"])
 
 
 DEMO = json.loads((CARD_FILE.parents[3] / "demo" / "data" / "biarritz.json").read_text(encoding="utf-8"))
