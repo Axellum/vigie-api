@@ -207,7 +207,7 @@ const TEXT = {
     sf_bar: 'Barre de sable', sf_bar_v: '{a}\u00A0m, crête à {d}\u00A0m', sf_bar_none: 'non repérée', sf_deep300: 'Profondeur à 300\u00A0m',
     sf_nofloor: 'Pas de levé du fond pour cette plage : la houle et le vent sont donnés, pas la coupe.',
     sf_out_k: 'Les prochaines heures', sf_out_d: 'houle, note de Vigie, marée', sf_best: 'Meilleur : {t}', sf_days_k: 'Jour par jour', sf_best_h: 'meilleur {t} · {p}/{n}',
-    sf_note_floor: 'Le fond est celui d\u2019un levé de {y} : une barre de sable bouge en quelques jours après une tempête.', sf_note_floor_any: 'Le fond est celui d\u2019un levé : une barre de sable bouge en quelques jours après une tempête.', sf_note: 'Le déferlement est une estimation, la note est calculée par Vigie : ni l\u2019un ni l\u2019autre ne remplacent les consignes de sécurité.', sf_note_nofloor: 'La note est calculée par Vigie : elle ne remplace pas les consignes de sécurité.', sf_not_nav: 'pas pour la navigation',
+    sf_note_floor: 'Le fond est celui d\u2019un levé de {y} : une barre de sable bouge en quelques jours après une tempête.', sf_note_floor_any: 'Le fond est celui d\u2019un levé : une barre de sable bouge en quelques jours après une tempête.', sf_note: 'Le déferlement est une estimation, la note est calculée par Vigie : ni l\u2019un ni l\u2019autre ne remplacent les consignes de sécurité.', sf_note_rating: 'La note est calculée par Vigie : elle ne remplace pas les consignes de sécurité.', sf_not_nav: 'pas pour la navigation',
     pl_sea: 'Mer {w}', pl_wind_sub: 'vent {w} de {v}\u00A0km/h', pl_wind_sub0: 'vent de {v}\u00A0km/h',
     pl_sand_now: 'de sable maintenant', pl_sand_high: 'à pleine mer', pl_sand_low: 'à basse mer', pl_cut_label: 'PLAGE EN COUPE · LEVÉ {y}', pl_cut_label_any: 'PLAGE EN COUPE',
     pl_sand_of: '\u2248\u00A0{m}\u00A0m de sable', pl_high_level: 'pleine mer {v}\u00A0m', pl_low_level: 'basse mer {v}\u00A0m', pl_tide_now: '{v}\u00A0m maintenant',
@@ -447,7 +447,7 @@ const TEXT = {
     sf_bar: 'Sand bar', sf_bar_v: '{a}\u00A0m, crest at {d}\u00A0m', sf_bar_none: 'none found', sf_deep300: 'Depth at 300\u00A0m',
     sf_nofloor: 'No survey of the sea floor for this beach: the swell and the wind are given, not the section.',
     sf_out_k: 'The coming hours', sf_out_d: 'swell, Vigie\u2019s rating, tide', sf_best: 'Best: {t}', sf_days_k: 'Day by day', sf_best_h: 'best {t} \u00B7 {p}/{n}',
-    sf_note_floor: 'The sea floor is that of a survey of {y}: a sand bar moves within days of a storm.', sf_note_floor_any: 'The sea floor is that of a survey: a sand bar moves within days of a storm.', sf_note: 'The breaking point is an estimate and the rating is worked out by Vigie: neither replaces safety advice.', sf_note_nofloor: 'The rating is worked out by Vigie: it does not replace safety advice.', sf_not_nav: 'not for navigation',
+    sf_note_floor: 'The sea floor is that of a survey of {y}: a sand bar moves within days of a storm.', sf_note_floor_any: 'The sea floor is that of a survey: a sand bar moves within days of a storm.', sf_note: 'The breaking point is an estimate and the rating is worked out by Vigie: neither replaces safety advice.', sf_note_rating: 'The rating is worked out by Vigie: it does not replace safety advice.', sf_not_nav: 'not for navigation',
     pl_sea: '{w} sea', pl_wind_sub: '{w} wind of {v}\u00A0km/h', pl_wind_sub0: 'wind of {v}\u00A0km/h',
     pl_sand_now: 'of sand now', pl_sand_high: 'at high water', pl_sand_low: 'at low water', pl_cut_label: 'BEACH IN SECTION \u00B7 SURVEY {y}', pl_cut_label_any: 'BEACH IN SECTION',
     pl_sand_of: '\u2248\u00A0{m}\u00A0m of sand', pl_high_level: 'high water {v}\u00A0m', pl_low_level: 'low water {v}\u00A0m', pl_tide_now: '{v}\u00A0m now',
@@ -6258,9 +6258,11 @@ function breakAt(Z, tide, hs, far = 500) {
 }
 // The first run of the profile in which the waves can come in: the deepest of it is not needed, only the part at hand.
 // The years of the survey of the sea floor (« 2020-2022 »), read from the head of the API's `survey` (« 2020-2022 (September-October
-// 2020, ...) »); null when it gives none. The words of the survey take them (`key`), or say a survey without years (`key`_any).
+// 2020, ...) »): a year, or two joined by -, / or \u2013, each a whole number of four digits (« 20201 » and « 2020-20221 » are
+// none, « 2020/2022 » is two); null when it gives none. The words of the survey take them (`key`), or say a survey without years
+// (`key`_any).
 function surveyYears(S) {
-  const m = typeof S?.survey === 'string' ? /^\s*(\d{4})(?:\s*[-\u2013]\s*(\d{4}))?/.exec(S.survey) : null;
+  const m = typeof S?.survey === 'string' ? /^\s*(\d{4})(?!\d)(?:\s*[-/\u2013]\s*(\d{4})(?!\d)|(?!\s*[-/\u2013]\s*\d))/.exec(S.survey) : null;
   return m ? (m[2] && m[2] !== m[1] ? `${m[1]}-${m[2]}` : m[1]) : null;
 }
 const surveyed = (c, S, key) => { const y = surveyYears(S); return y ? c.t(key, { y }) : c.t(`${key}_any`); };
@@ -6807,7 +6809,8 @@ function pageSurf(c) {
   const sc = floor ? seabedCredit(c, B.seabed) : null;
   const credit = foot(c, [...providers(B.forecast?.attribution, B.activities?.attribution), ...(sc ? [sc] : [])]);
   // Of the survey only with a survey drawn; the rest of the note, the breaking point with it.
-  const note = `<div class="note">${floor ? `${surveyed(c, B.seabed, 'sf_note_floor')} ${c.t('sf_note')}` : c.t('sf_note_nofloor')}</div>`;
+  // The breaking point only with the section drawn (a floor and the tide): without the tide there is none, and no word of it.
+  const note = `<div class="note">${floor ? `${surveyed(c, B.seabed, 'sf_note_floor')} ` : ''}${c.t(floor && num(tn) ? 'sf_note' : 'sf_note_rating')}</div>`;
   const profiles = marineProfiles(c, floor), parts = beachParts(c, B, H0, W);
   if (wide) return `<div class="pile" style="gap:12px">${head}<div class="duo" style="grid-template-columns:${half}px ${half}px;align-items:start;gap:28px"><div class="pile" style="gap:12px">${round}${chips}${tilesHtml}${parts}${days}</div><div class="pile" style="gap:12px">${profiles}${cut}${ind}${frieze}</div></div>${note}</div>${credit}`;
   return `<div class="pile" style="gap:10px">${head}${round}${chips}${tilesHtml}${profiles}${cut}${parts}${ind}${frieze}${days}${note}</div>${credit}`;
