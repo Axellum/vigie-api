@@ -323,7 +323,7 @@ const TEXT = {
     baro_words: ['tempête', 'pluie', 'variable', 'beau temps', 'très sec'], hum_words: ['sec', 'confort', 'humide', 'très humide'],
     aqi_word: ['bon', 'assez bon', 'moyen', 'dégradé', 'mauvais', 'très mauvais'],
     snow_in: 'Neige dans {n}&nbsp;min', snow_now: 'Il neige', rain_at: 'Pluie {d}à {t}', snow_at: 'Neige {d}à {t}', amount_until: '{mm} jusqu\u2019à {d}{t}', int_light: 'faible', int_moderate: 'modérée', int_heavy: 'forte',
-    then: '{a}, puis {b}', next_rain: 'Prochaine pluie {d}vers {t}', dry_until: 'Sec jusqu\u2019à {d}{t}',
+    then: '{a}, puis {b}', then_on: 'puis {b}', next_rain: 'Prochaine pluie {d}vers {t}', dry_until: 'Sec jusqu\u2019à {d}{t}',
     hours_by: '{h}&nbsp;h · par {n}&nbsp;h', hours_each: '{h}&nbsp;h · heure par heure', night: 'nuit', sun: 'soleil',
     days_title: '{n} jours · max et min', days_title_short: '{n} jours', sun_days: 'Soleil · heures par jour', sun_h: '{n} h', sun_min: '{n} min', today_short: 'Auj.',
     rain_until: 'La pluie d\u2019ici {t}', noon: 'midi', dry_word: 'Sec', lull: 'Accalmie', light_kind: '{k} faible',
@@ -563,7 +563,7 @@ const TEXT = {
     baro_words: ['stormy', 'rain', 'change', 'fair', 'very dry'], hum_words: ['dry', 'comfortable', 'humid', 'very humid'],
     aqi_word: ['good', 'fair', 'moderate', 'poor', 'very poor', 'extremely poor'],
     snow_in: 'Snow in {n}&nbsp;min', snow_now: 'Snowing', rain_at: 'Rain {d}at {t}', snow_at: 'Snow {d}at {t}', amount_until: '{mm} until {d}{t}', int_light: 'light', int_moderate: 'moderate', int_heavy: 'heavy',
-    then: '{a}, then {b}', next_rain: 'Next rain {d}around {t}', dry_until: 'Dry until {d}{t}',
+    then: '{a}, then {b}', then_on: 'then {b}', next_rain: 'Next rain {d}around {t}', dry_until: 'Dry until {d}{t}',
     hours_by: '{h}&nbsp;h · every {n}&nbsp;h', hours_each: '{h}&nbsp;h · hour by hour', night: 'night', sun: 'sun',
     days_title: '{n} days · high and low', days_title_short: '{n} days', sun_days: 'Sunshine · hours a day', sun_h: '{n} h', sun_min: '{n} min', today_short: 'Today',
     rain_until: 'Rain until {t}', noon: 'noon', dry_word: 'Dry', lull: 'Lull', light_kind: 'Light {k}',
@@ -4052,10 +4052,16 @@ function rainTile(c, w) {
   let sub, bars = hour;
   const hourEnd = hour.length && hour[0].known ? hour[hour.length - 1].at + hour[hour.length - 1].minutes * 60 : c.now + 3600;
   if (wet.length) {
-    // The strengths are read on the steps whose rate is known: a first step wet with none (`noRate`) says no strength.
-    const rated = wet.filter((x) => !x.noRate), a = wet[0].noRate ? null : intensity(wet[0].r);
-    const b = rated.length ? intensity(Math.max(...rated.map((x) => x.r))) : null;
-    sub = !a ? '' : a === b ? c.t(a) : c.t('then', { a: c.t(a), b: c.t(b) });
+    // The strengths are read on the steps whose rate is known, by the usual rule (the first, then the strongest if stronger). A
+    // first step wet with none (`noRate`) says no strength: « Il pleut » alone, then the strengths from the first step known
+    // (« Il pleut, puis forte »).
+    const rated = wet.filter((x) => !x.noRate);
+    sub = '';
+    if (rated.length) {
+      const a = intensity(rated[0].r), b = intensity(Math.max(...rated.map((x) => x.r)));
+      sub = a === b ? c.t(a) : c.t('then', { a: c.t(a), b: c.t(b) });
+      if (wet[0].noRate) sub = c.t('then_on', { b: sub });
+    }
     const sh = nextShower(c, c.now);
     if (sh && sh.mm >= 0.05) sub = [sub, mmText(c, sh.mm)].filter(Boolean).join(' · ');
   } else {
@@ -4072,7 +4078,7 @@ function rainTile(c, w) {
   const go = c.config._pages.includes('details') ? ' data-go="details"' : '';
   return `<button class="tuile"${go} style="background:${alpha(P.pluie, 0.12)};border-color:${alpha(P.pluie, 0.45)}">${glyph('parapluie', 22, P.pluie, 2.2)}` +
     `<span class="tt" style="max-width:${Math.round(w * 0.6)}px"><b>${head}</b>${sub ? `<small>${sub}</small>` : ''}</span>` +
-    `<span class="tb"><span class="bars"${bars.length > 14 ? ' style="gap:2px"' : ''}>${bars.map((x) => `<i style="height:${x.r > 0 ? r1(5 + Math.sqrt(Math.min(x.r, 4) / 4) * 25) : 3}px;background:${x.r > 0 ? rainColour(P, x.r) : P.creux}"></i>`).join('')}</span>` +
+    `<span class="tb"><span class="bars"${bars.length > 14 ? ' style="gap:2px"' : ''}>${bars.map((x) => (x.noRate ? noRateMark(P) : `<i style="height:${x.r > 0 ? r1(5 + Math.sqrt(Math.min(x.r, 4) / 4) * 25) : 3}px;background:${x.r > 0 ? rainColour(P, x.r) : P.creux}"></i>`)).join('')}</span>` +
     (marks.length > 1 ? `<span class="tl">${marks.map((i) => `<span>${c.hm(bars[i].at)}</span>`).join('')}</span>` : '') + '</span></button>';
 }
 
@@ -4116,6 +4122,9 @@ function rainChips(c, until) {
 // a light one still seen.
 const MINUTES_FOOT = 50;
 const minuteBar = (r) => (r > 0 ? Math.min(48, Math.max(5, 36 * Math.sqrt(r / RAIN_HEAVY))) : 3);
+// A step wet with no rate known (`noRate`: the radar says wet, with no class): a dashed outline in the colour of a light rain, not
+// filled, as tall as the smallest bar of a rain (5 px in the tile and in the minutes), so it is never taken for a rain measured.
+const noRateMark = (P) => `<i class="nr" style="height:5px;border-color:${P.pluieFaible}"></i>`;
 // Within the hour: a bar per step of the nowcast, the levels of a moderate and a heavy rain dashed (14 and 32 px).
 function minutesBlock(c, w) {
   const bars = nowcastBars(c);
@@ -4125,7 +4134,7 @@ function minutesBlock(c, w) {
   const src = half ? c.t('radar_extended') : typeof rn.attribution === 'string' && rn.attribution.includes('PIAF') ? c.t('radar_piaf') : 'Open-Meteo';
   let s = section(c.t(half ? 'in_half_hour' : 'in_hour', { n: bars[0].minutes }), `${src} · mm/h`) + `<div class="cols" style="width:${r1(w)}px;height:72px">`;
   [[MINUTES_FOOT - minuteBar(RAIN_HEAVY), 'int_heavy'], [MINUTES_FOOT - minuteBar(RAIN_MODERATE), 'int_moderate']].forEach(([y, key]) => { s += `<div class="dl" style="top:${y}px;width:${bw}px"></div><span class="lb2" style="left:${bw + 4}px;top:${y - 7}px">${c.t(key)}</span>`; });
-  s += `<div class="bars5" style="width:${bw}px">${bars.map((b) => `<i style="height:${r1(minuteBar(b.r))}px;background:${b.r > 0 ? rainColour(P, b.r) : P.creux}"></i>`).join('')}</div>`;
+  s += `<div class="bars5" style="width:${bw}px">${bars.map((b) => (b.noRate ? noRateMark(P) : `<i style="height:${r1(minuteBar(b.r))}px;background:${b.r > 0 ? rainColour(P, b.r) : P.creux}"></i>`)).join('')}</div>`;
   s += `<div class="bars5 lbl" style="width:${bw}px;top:56px">` + bars.map((b, i) => {
     const show = i === 0 || i === firstWet || (n <= 6 || (i % 2 === 0 && Math.abs(i - firstWet) > 1));
     const txt = !show ? '' : i === 0 && (!b.known || b.at <= c.now) ? c.t('now_short') : b.known ? c.hm(b.at) : '';
@@ -7039,6 +7048,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .tuile .tb{flex:1 1 auto;display:flex;flex-direction:column;gap:3px;min-width:60px;container-type:inline-size}
 .tuile .bars{height:30px;display:flex;align-items:flex-end;gap:4px}
 .tuile .bars i,.bars5 i{flex:1 1 0;border-radius:3px;display:block}
+.tuile .bars i.nr,.bars5 i.nr{background:none;border:1px dashed;box-sizing:border-box}
 .hier{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px}
 .hier b{font-size:24px;font-weight:700}
 .hier span{font-size:15px;color:var(--vc-t2)}

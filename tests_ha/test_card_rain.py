@@ -131,6 +131,31 @@ def test_the_word_of_the_rain_of_now_changes_at_2_and_8_mm_h(rate: float, word: 
     assert f"<b>Il pleut</b><small>{word}</small>" in render({**DRY_PIAF, "rate_5m_mm_h": [0.0] * 12, **radar(True, rate, 0.0)})["home"]
 
 
+def test_a_step_wet_with_no_rate_is_drawn_as_a_dashed_outline_not_as_a_rain_measured() -> None:
+    """The bar of a step wet with no rate known was drawn at 0.1 mm/h, the same to the pixel as a radar measuring 0.1 mm/h: a
+    number made up. It is a dashed outline, not filled, as tall as the smallest bar (5 px), in the tile and in the minutes."""
+    dry = {**DRY_PIAF, "rate_5m_mm_h": [0.0] * 12}
+    mark = '<i class="nr" style="height:5px;border-color:#7fd1ff"></i>'
+    out = render({**dry, **radar(True, None, None)})
+    tile = out["home"][out["home"].index('<span class="bars"'):]
+    assert tile.lower().startswith('<span class="bars">' + mark), tile[:160]
+    assert bars_of_the_hour(out["details"]) == [(3.0, "#3a4654")] * 11  # the dry steps after it, and the mark before them
+    assert out["details"].lower().count(mark) == 1
+    # A rain measured at 0.1 mm/h is a bar, filled; no outline.
+    measured = render({**dry, **radar(True, 0.1, None)})
+    assert 'class="nr"' not in measured["home"] and 'class="nr"' not in measured["details"]
+    assert bars_of_the_hour(measured["details"])[0] == (5.0, "#7fd1ff")
+
+
+@pytest.mark.parametrize(("rates", "words"), [([0.0, 0.0, 10.0, 10.0], "puis forte"), ([0.0, 1.0, 10.0], "puis faible, puis forte"),
+                                              ([0.0, 0.0, 0.0], None)])
+def test_after_a_step_with_no_rate_the_strengths_are_said_from_the_first_step_known(rates: list[float], words: str | None) -> None:
+    """Wet now with no rate known, then 10 mm/h ten minutes later: the tile said « Il pleut » alone while it drew the heavy bar.
+    The usual rule applies from the first step whose rate is known: « Il pleut, puis forte »."""
+    home = render({**DRY_PIAF, "rate_5m_mm_h": rates + [0.0] * (12 - len(rates)), **radar(True, None, None)})["home"]
+    assert f"<b>Il pleut</b><small>{words}</small>" in home if words else "<b>Il pleut</b></span>" in home
+
+
 def test_no_rain_measured_now_leaves_the_rain_to_come_to_the_forecast() -> None:
     """The forecast's step of now is wet, its next one too; the radar measures nothing: the rain is in 5 minutes, not now."""
     wet_piaf = {**DRY_PIAF, "rate_5m_mm_h": [1.2, 1.2] + [0.0] * 10}
