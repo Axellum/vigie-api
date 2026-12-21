@@ -961,7 +961,8 @@ def beach_weather(answer: Any, now_utc: int) -> dict[str, Any] | None:
     }
 
 
-_SEABED_KEEP = ("survey", "vertical_reference", "profile", "profiles", "derived", "attribution")
+# The licence and "not for navigation" go with the credit of the survey, as the licence asks.
+_SEABED_KEEP = ("survey", "vertical_reference", "profile", "profiles", "derived", "attribution", "licence", "not_for_navigation")
 
 
 def beach_seabed(answer: Any) -> dict[str, Any] | None:
