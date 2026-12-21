@@ -8,6 +8,7 @@ import pytest
 
 from app.services.mos import (
     MOS_MODELS,
+    TERRAIN_FEATURE_NAMES,
     EnsembleDayInputs,
     LightGBMModel,
     MosBundle,
@@ -283,3 +284,50 @@ def test_predict_probability_and_rain_prob_fallback() -> None:
     )
     r_fb = predict_mos_with_fallback("rr", rr_inputs, bundle_bad_rp, min_value=0.0)
     assert r_fb.rain_prob_1mm == pytest.approx(0.4)
+
+
+def test_terrain_shelter_features_and_missing_terrain_fallback() -> None:
+    base_inputs = _sample_inputs(best_match=4.5)
+    feats_off = build_mos_features("ws", base_inputs)
+    for name in TERRAIN_FEATURE_NAMES:
+        assert name not in feats_off
+
+    feats_none = build_mos_features("ws", base_inputs, include_terrain=True)
+    for name in TERRAIN_FEATURE_NAMES:
+        assert feats_none[name] is None
+
+    terrain_inputs = EnsembleDayInputs(
+        lead_days=1,
+        doy=180,
+        best_match=4.5,
+        models=base_inputs.models,
+        svf=0.885,
+        tpi_500m=-5.71,
+        sx_mean=6.94,
+        sx_max=13.9,
+        sx_upwind=9.2,
+    )
+    feats_on = build_mos_features("ws", terrain_inputs, include_terrain=True)
+    assert feats_on["svf"] == pytest.approx(0.885)
+    assert feats_on["tpi_500m"] == pytest.approx(-5.71)
+    assert feats_on["sx_mean"] == pytest.approx(6.94)
+    assert feats_on["sx_max"] == pytest.approx(13.9)
+    assert feats_on["sx_upwind"] == pytest.approx(9.2)
+
+    res_model = LightGBMModel.from_text(SAMPLE_LGB_V4)
+    terrain_bundle = MosBundle(
+        feature_names=("sx_mean", "tpi_500m"),
+        residual_model=res_model,
+        use_terrain=True,
+    )
+    # All 5 terrain fields missing -> explicit fallback to best_match with fallback_reason="missing_terrain"
+    r_missing = predict_mos_with_fallback("ws", base_inputs, terrain_bundle)
+    assert r_missing.source == "best_match"
+    assert r_missing.value == pytest.approx(4.5)
+    assert r_missing.fallback_reason == "missing_terrain"
+
+    # Terrain supplied -> MOS prediction runs (sx_mean=6.94 <= 10.0 -> 0.5 - 0.25 = +0.25 -> ens_mean 12.0 + 0.25)
+    r_ok = predict_mos_with_fallback("ws", terrain_inputs, terrain_bundle)
+    assert r_ok.source == "mos"
+    assert r_ok.fallback_reason is None
+    assert r_ok.value == pytest.approx(12.25)
