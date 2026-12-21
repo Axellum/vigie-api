@@ -84,7 +84,8 @@ def test_measures_under_verification_are_named() -> None:
     doubt["days"][0]["tmin_c"] = None  # made-up: left out by the API, named in `doubtful`
     doubt["days"][0]["doubtful"] = ["tmin_c"]
     page = render(doubt)
-    assert "– / 17°" in page and "Des mesures en cours de vérification ne sont pas montrées." in page
+    assert "max 17°" in text(page) and "–" not in text(page)  # the high alone says which, no dash for the low
+    assert "Des mesures en cours de vérification ne sont pas montrées." in page
 
 
 def test_nothing_without_an_answer_or_outside_coverage() -> None:

@@ -222,7 +222,7 @@ const TEXT = {
     lieu_soil_short: { extremely_dry: 'Extrêmement sec', very_dry: 'Très sec', moderately_dry: 'Modérément sec', normal: 'Normal',
       moderately_wet: 'Modérément humide', very_wet: 'Très humide', extremely_wet: 'Extrêmement humide' },
     lieu_risks: 'Risques à l\u2019adresse &amp; commune', lieu_in_commune: 'Dans la commune', lieu_icpe: '{n} ICPE (&lt;&nbsp;{r}&nbsp;km, {s} Seveso)',
-    lieu_climate: 'Normales &amp; records {month}', lieu_normal_of: 'Normale {month}', lieu_yday: 'hier', lieu_yday2: 'avant-hier',
+    lieu_climate: 'Normales &amp; records {month}', lieu_normal_of: 'Normale {month}', lieu_yday: 'hier', lo_v: 'min {v}', hi_v: 'max {v}', lieu_yday2: 'avant-hier',
     lieu_rain_short: 'Pluie j.', lieu_record: 'record {v} ({y})', lieu_other_rivers: 'Autres rivières proches', lieu_clay: 'Argiles',
     pl_falling: 'baisse depuis avant-hier', pl_rising: 'hausse depuis avant-hier', pl_steady: 'stable depuis avant-hier',
     pl_falling_now: 'en baisse', pl_rising_now: 'en hausse', pl_steady_now: 'stable', pl_ago2: 'avant-hier', pl_yesterday: 'hier', pl_now: 'maintenant',
@@ -295,7 +295,7 @@ const TEXT = {
     mtn_days_legend_nosnow: 'max / min · vent',
     snow_ground: 'Neige au sol · du pied au sommet', snow_none_here: 'pas de neige', snow_measured: 'mesuré&nbsp;: {v}',
     snow_day0: 'aujourd\u2019hui', snow_day1: 'hier',
-    snow_note: 'Barres : modèle de Météo-France pour le massif {m}, terrain plat ({d}).',
+    snow_note: 'Barres : modèle de Météo-France pour le massif {m}, terrain plat ({d}).', snow_note_any: 'Barres : modèle de Météo-France, terrain plat ({d}).',
     snow_note_between: 'Entre deux paliers de 300&nbsp;m, la hauteur est interpolée.',
     snow_note_scale: 'Une barre pleine = {s}, un pointillé par mètre.',
     snow_note_station: 'En bleu : hauteur mesurée {w} par le poste {n}.',
@@ -462,7 +462,7 @@ const TEXT = {
     lieu_soil_short: { extremely_dry: 'Extremely dry', very_dry: 'Very dry', moderately_dry: 'Moderately dry', normal: 'Normal',
       moderately_wet: 'Moderately wet', very_wet: 'Very wet', extremely_wet: 'Extremely wet' },
     lieu_risks: 'Risks at the address &amp; commune', lieu_in_commune: 'In the commune', lieu_icpe: '{n} ICPE (&lt;&nbsp;{r}&nbsp;km, {s} Seveso)',
-    lieu_climate: 'Normals &amp; records {month}', lieu_normal_of: '{month} normal', lieu_yday: 'yesterday', lieu_yday2: '2 days ago',
+    lieu_climate: 'Normals &amp; records {month}', lieu_normal_of: '{month} normal', lieu_yday: 'yesterday', lo_v: 'low {v}', hi_v: 'high {v}', lieu_yday2: '2 days ago',
     lieu_rain_short: 'Rain d.', lieu_record: 'record {v} ({y})', lieu_other_rivers: 'Other rivers nearby', lieu_clay: 'Clay',
     pl_falling: 'falling for two days', pl_rising: 'rising for two days', pl_steady: 'steady for two days',
     pl_falling_now: 'falling', pl_rising_now: 'rising', pl_steady_now: 'steady', pl_ago2: '2 days ago', pl_yesterday: 'yesterday', pl_now: 'now',
@@ -535,7 +535,7 @@ const TEXT = {
     mtn_days_legend_nosnow: 'high / low · wind',
     snow_ground: 'Snow on the ground · base to top', snow_none_here: 'no snow', snow_measured: 'measured: {v}',
     snow_day0: 'today', snow_day1: 'yesterday',
-    snow_note: 'Bars: Météo-France\u2019s model for the {m} massif, flat ground ({d}).',
+    snow_note: 'Bars: Météo-France\u2019s model for the {m} massif, flat ground ({d}).', snow_note_any: 'Bars: Météo-France\u2019s model, flat ground ({d}).',
     snow_note_between: 'Between two 300&nbsp;m levels, the depth is interpolated.',
     snow_note_scale: 'A full bar = {s}, a dotted line per metre.',
     snow_note_station: 'In blue: depth measured {w} by the {n} station.',
@@ -1230,8 +1230,9 @@ function makeContext(lang, dark, width, data, config) {
     const s = TEXT[lang]?.[key] ?? TEXT.en[key] ?? key;
     return typeof s === 'string' ? s.replace(/\{(\w+)\}/g, (_, k) => (vars[k] ?? '')) : s;
   };
+  // An unknown value is written as nothing, never a dash (the owner, 2026-12-20: "enlève le tiret"): its callers leave out its words.
   const fmt = (v, digits = 0) => {
-    if (!num(v)) return '\u2013';
+    if (!num(v)) return '';
     const s = digits ? String(Math.round(v * 10 ** digits) / 10 ** digits) : String(Math.round(v));
     return lang === 'fr' ? s.replace('.', ',') : s;
   };
@@ -1657,7 +1658,8 @@ function eclipseView(c, chips) {
     `<span class="t2">${c.t('ecl_here', { k, K })}${sub ? ` · ${sub}` : ''}</span>${wider ? `<span class="t3" style="font-size:12px">${wider}</span>` : ''}</div></div>`;
   const rise = num(h.sunrise_utc) ? { t: h.sunrise_utc, w: 'ecl_rise_short' } : null, set = num(h.sunset_utc) ? { t: h.sunset_utc, w: 'ecl_set_short' } : null;
   const col = (label, ct, edge, main) => {
-    const time = ct ? eclHm(c, x, ct.time_utc) : edge ? eclHm(c, x, edge.t) : '\u2013';
+    if (!ct && !edge) return '<div class="ecol"></div>';  // a time unknown: its column empty, with its words
+    const time = ct ? eclHm(c, x, ct.time_utc) : eclHm(c, x, edge.t);
     const below = ct ? (ct.sun_up && num(ct.sun_altitude_deg) ? c.t('ecl_sun_at', { a: c.fmt(ct.sun_altitude_deg) }) : c.t('ecl_sun_down')) : edge ? c.t(edge.w) : '';
     return `<div class="ecol"><span class="k">${c.t(label)}</span><b style="font-size:${main ? 20 : 17}px">${time}</b><span class="t3">${below}</span></div>`;
   };
@@ -4680,10 +4682,10 @@ function beachTable(c, B, cellH) {
   const windBg = (v) => (v >= 80 ? tone(P.rouge, 0.42) : v >= 60 ? tone(P.orange, 0.4) : v >= 40 ? tone(P.jaune, 0.34) : v >= 20 ? tone(P.vent, 0.28) : tone(P.vent, 0.12));
   const cell = (style, inner) => `<span class="c" style="height:${cellH}px;${style}">${inner}</span>`;
   let s = '<span></span>' + slots.map((t, i) => `<span class="h"${i === 0 ? ` style="color:${P.accent}"` : ''}>${c.hourOnly(t)}</span>`).join('');
-  s += `<span class="l">${c.t('row_waves')}</span>` + list.map((x) => (num(x.waves?.height_m) ? cell(waveBg(x.waves.height_m), c.fmt(x.waves.height_m, 1)) : cell('', '\u2013'))).join('');
-  s += `<span class="l">${c.t('row_period')}</span>` + list.map((x) => cell(tone(P.t4, 0.12), num(x.waves?.period_s) ? c.fmt(x.waves.period_s) : '\u2013')).join('');
+  s += `<span class="l">${c.t('row_waves')}</span>` + list.map((x) => (num(x.waves?.height_m) ? cell(waveBg(x.waves.height_m), c.fmt(x.waves.height_m, 1)) : cell('', ''))).join('');
+  s += `<span class="l">${c.t('row_period')}</span>` + list.map((x) => (num(x.waves?.period_s) ? cell(tone(P.t4, 0.12), c.fmt(x.waves.period_s)) : cell('', ''))).join('');
   s += `<span class="l">${c.t('row_wind')}</span>` + list.map((x) => (num(x.wind?.speed_kmh)
-    ? cell(windBg(x.wind.speed_kmh), `${num(x.wind.from_deg) ? arrow(9, x.wind.from_deg, P.texte) : ''}${c.fmt(x.wind.speed_kmh)}`) : cell('', '\u2013'))).join('');
+    ? cell(windBg(x.wind.speed_kmh), `${num(x.wind.from_deg) ? arrow(9, x.wind.from_deg, P.texte) : ''}${c.fmt(x.wind.speed_kmh)}`) : cell('', ''))).join('');
   return `<div class="bloc">${section(c.t('next_hours'), c.t('every_3h'))}<div class="btab" style="grid-template-columns:62px repeat(${list.length},minmax(0,1fr))">${s}</div></div>`;
 }
 
@@ -4723,7 +4725,7 @@ function beachParts(c, B, H0, w, bodyH = 0) {
     const none = p.m < PART_MIN_M;
     const right = none ? '' : [num(p.s) && `${c.fmt(p.s)}&nbsp;s`, p.wind ? num(p.deg) && c.t('wind_from', { d: from(p.deg) }) : from(p.deg)].filter(Boolean).join(' · ');
     return `<div class="bpr${bodyH ? '' : ' free'}"${bodyH ? ` style="height:${r1(bodyH / 3)}px;padding:0"` : ''}><i class="bpd" style="background:${none ? P.filet : p.col}"></i><span class="bpn"><b>${c.t(p.k)}</b><small>${none ? c.t('part_none') : p.d}</small></span>` +
-      `<span class="bpv"><b${none ? ` style="color:${P.t3}"` : ''}>${none ? '\u2013' : `${c.fmt(p.m, 1)}&nbsp;m`}</b>${right ? `<small>${right}</small>` : ''}</span></div>`;
+      `<span class="bpv"><b>${none ? '' : `${c.fmt(p.m, 1)}&nbsp;m`}</b>${right ? `<small>${right}</small>` : ''}</span></div>`;
   }).join('');
   const hs = H0?.waves?.height_m, hmax = num(hs) && hs >= PART_MIN_M ? `${c.fmt(hs * HMAX_FACTOR, 1)}&nbsp;m` : null;
   const notes = bodyH ? [c.t(hmax ? 'parts_note_short' : 'parts_note_short_nomax', { m: hmax })] : [c.t('parts_note'), ...(hmax ? [c.t('hmax_note', { m: hmax })] : [])];
@@ -5037,7 +5039,7 @@ function yesterdayBlock(c, w) {
   const d = days[days.length - 1], ago = d?.date === c.dayKey(c.now - 86400) ? 1 : d?.date === c.dayKey(c.now - 2 * 86400) ? 2 : 0;
   if (!ago || !(num(d.tmin_c) || num(d.tmax_c))) return '';
   const name = stationPlace(R.station?.name), word = c.t(ago === 1 ? 'st_yesterday' : 'st_ago2');
-  const temp = (v) => (num(v) ? `<span style="color:${tempColour(P, v)}">${c.fmt(v)}°</span>` : '\u2013');
+  const temp = (v) => `<span style="color:${tempColour(P, v)}">${c.fmt(v)}°</span>`;
   const said = [num(d.rain_mm) ? (d.rain_mm >= 0.1 ? c.t('st_rain', { mm: mmText(c, d.rain_mm) }) : c.t('st_dry')) : '',
     num(d.wind_mean_ms) ? c.t('st_wind', { v: c.fmt(d.wind_mean_ms * 3.6) }) : ''].filter(Boolean).join(' · ');
   const N = R.normals_month, normal = num(N?.tmin_mean_c) && num(N?.tmax_mean_c) && num(N?.month)
@@ -5046,8 +5048,13 @@ function yesterdayBlock(c, w) {
   // In a narrow column the distance of the station is left out, so that its name keeps to one line; and where the card measures
   // it cut beside a longer title (`c.stationLess`, see `_render`: "station 6.4 km away" in English at 390 px, 2026-12-19).
   return title(c, 'thermo', name ? c.t('st_day_at', { d: word, n: esc(name) }) : word, num(R.station?.distance_km) && w >= 330 && !c.stationLess ? c.t('station_at', { km: c.fmt(R.station.distance_km, 1) }) : '') +
-    `<div class="hier"><b>${temp(d.tmin_c)} / ${temp(d.tmax_c)}</b>${said ? `<span>${said}</span>` : ''}</div>` +
+    `<div class="hier"><b>${loHi(c, d.tmin_c, d.tmax_c, temp)}</b>${said ? `<span>${said}</span>` : ''}</div>` +
     (notes ? `<div class="t3" style="font-size:13px;margin-top:4px">${notes}</div>` : '');
+}
+// The low and the high of a day, "3° / 12°", each by `say`; one alone with its word ("max 12°"), as a dash said nothing.
+function loHi(c, lo, hi, say) {
+  if (num(lo) && num(hi)) return `${say(lo)} / ${say(hi)}`;
+  return num(lo) ? c.t('lo_v', { v: say(lo) }) : num(hi) ? c.t('hi_v', { v: say(hi) }) : '';
 }
 // The name of a Météo-France station as its files write it ("HOUCHES (LES) (74)") said as a place: "Les Houches" (the casing of
 // mfStationName, without the department and with the article first).
@@ -5171,7 +5178,7 @@ function mountainTiles(c, M, S, narrowAsked = false) {
   const A = M.avalanches, l = A?.status === 'active' && num(A.max_danger_level) ? A.max_danger_level : null;
   if (A) {
     const col = l ? P[avalancheTone(l)] : P.t3;
-    tiles.push(`<div class="mt mtav"><span class="sq" style="background:${l ? col : 'transparent'};color:${P.sur};border-color:${l ? col : P.filet}">${l ?? '\u2013'}</span>` +
+    tiles.push(`<div class="mt mtav">${l ? `<span class="sq" style="background:${col};color:${P.sur};border-color:${col}">${l}</span>` : ''}` +
       `<div class="mtt"><span class="k">${c.t('aval')}</span><b class="v" style="color:${col}">${l ? c.t('aval_word')[l] : c.t(A.status === 'confirmed_none' ? 'aval_no_bulletin' : 'aval_not_covered')}</b></div></div>`);
   }
   const iso = hoursFrom(c, top).filter((h) => num(h.freezing_level_m));
@@ -5347,7 +5354,7 @@ function mountainDays(c, top, w) {
     const hrs = hourly.filter((h) => c.dayKey(h.time_utc) === d.date);
     const start = Date.parse(`${d.date}T00:00:00Z`) / 1000 - c.offset, need = Math.round((start + 86400 - Math.max(start, c.now - (c.now % 3600))) / 3600);
     const deg = need > 0 && hrs.length >= need - 1 ? windFrom(hrs) : null;
-    const snow = !hasSnow ? '' : num(d.snowfall_cm) && d.snowfall_cm >= FRESH_CM ? `<span class="sn" style="background:${P.icon.neige};color:${P.sur}">${c.fmt(d.snowfall_cm)}${tight ? '' : '&nbsp;cm'}</span>` : `<span class="sn" style="color:${P.t3}">\u2013</span>`;
+    const snow = !hasSnow ? '' : num(d.snowfall_cm) && d.snowfall_cm >= FRESH_CM ? `<span class="sn" style="background:${P.icon.neige};color:${P.sur}">${c.fmt(d.snowfall_cm)}${tight ? '' : '&nbsp;cm'}</span>` : '<span class="sn"></span>';  // a day without fresh snow: its place kept, no dash
     return `<div class="mj"><b style="color:${i === 0 ? P.accent : P.texte}">${i === 0 ? c.t('today_short') : c.dayName(d.date)}</b>${icon(P, wmoKind(d.code), 28)}${snow}` +
       `<span class="tt"><b style="color:${tempColour(P, d.tmax)}">${c.fmt(d.tmax)}°</b><span style="color:${tempColour(P, d.tmin)}">${c.fmt(d.tmin)}°</span></span>` +
       `<span class="vt2">${num(deg) ? arrow(11, deg, P.vent) : ''}${num(d.wind_max) ? c.fmt(d.wind_max) : ''}</span></div>`;
@@ -5395,7 +5402,7 @@ function snowBlock(c, N, w) {
     }
   });
   const day = Date.parse(`${N.model_date}T12:00:00Z`) / 1000, when = snowDayWord(c, day);
-  const notes = [c.t('snow_note', { m: esc(N.massif?.name || '\u2013'), d: when }), c.t('snow_note_scale', { s: snowDepth(c, max) })];
+  const notes = [N.massif?.name ? c.t('snow_note', { m: esc(N.massif.name), d: when }) : c.t('snow_note_any', { d: when }), c.t('snow_note_scale', { s: snowDepth(c, max) })];
   if (L.some((l) => l.interpolated)) notes.push(c.t('snow_note_between'));
   if (S && num(S.observed_utc)) notes.push(c.t('snow_note_station', { w: `${snowDayWord(c, S.observed_utc)} ${c.hm(S.observed_utc)}`, n: esc(S.name), a: metres(c, S.elevation_m) }));
   return `<div class="bloc">${section(c.t('snow_ground'), when)}<div class="mt" style="padding:10px 12px;gap:6px">` +
@@ -5463,14 +5470,13 @@ function mountainSummary(c, M, S) {
     // The band of the maximum in the title when it holds all day; else it stays with the others, with its part of the day.
     const inTitle = high && high.level === level && high.period === 1 && !high.peak;
     title = [area ? esc(area) : '', `${word}${inTitle ? ` ${high.text}` : ''}`.trim()].filter(Boolean).join(' \u00b7 ');
-    sq = `<span class="sq" style="background:${col};color:${P.sur};border-color:${col}">${level ?? '\u2013'}</span>`;
+    sq = level ? `<span class="sq" style="background:${col};color:${P.sur};border-color:${col}">${level}</span>` : '';
     const others = bands.filter((x) => !(inTitle && x === high) && !x.peak).map((x) => `${x.level} ${x.text}`);
     const names = problems.map((p) => problemName(c, p));
     const sub = [others.join(', '), names.length ? cap(names.join(', ')) : ''].filter(Boolean).join(' \u00b7 ');
     if (sub) lines.push(sub);
     if (on.size) rose = aspectRose(c, on, col, c.W >= 360 ? 78 : 66);
   } else if (A) {
-    sq = `<span class="sq" style="color:${P.sur};border-color:${P.filet}">\u2013</span>`;
     title = c.t(A.status === 'outside_coverage' ? 'aval_outside' : A.status === 'confirmed_none' ? 'aval_none' : 'aval_unavailable');
   }
   const L = summarySnow(snow);
@@ -5479,7 +5485,7 @@ function mountainSummary(c, M, S) {
     const parts = [`${snowDepth(c, L[0].depth_cm)} ${c.t('mtn_base')}`, st ? `<b style="color:${P.pluie}">${snowDepth(c, st.depth_cm)}</b> ${esc(st.name)}` : '', `${snowDepth(c, L[L.length - 1].depth_cm)} ${c.t('mtn_top')}`].filter(Boolean);
     lines.push(c.t('mtn_sum_snow', { p: parts.join(' \u00b7 ') }));
   }
-  if (!sq && !lines.length) return '';
+  if (!sq && !title && !lines.length) return '';
   return `<div class="mt mtav mtsum">${sq}<div class="mtt">${title ? `<b class="v" style="color:${col}">${title}</b>` : ''}${lines.map((l) => `<span class="d">${l}</span>`).join('')}</div>${rose}</div>`;
 }
 
@@ -5604,7 +5610,7 @@ function mountainTable(c, rows, index, S) {
   ].filter(([, , read]) => rows.some((r) => read(r) !== null));
   if (!lines.length) return '';
   const n = Math.min(rows.length, clamp(Math.floor((c.W - 100) / 52), 3, 8)), start = clamp(index - Math.floor(n / 2), 0, Math.max(0, rows.length - n));
-  const col = (r, i) => `<button type="button" data-mtn-hour="${i + start}" aria-pressed="${i + start === index}" aria-label="${mountainTime(c, r)}"><b>${c.hourOnly(r.t)}</b>${lines.map(([, , read, cls]) => `<span${cls ? ` class="${cls}"` : ''}>${read(r) ?? '\u2013'}</span>`).join('')}</button>`;
+  const col = (r, i) => `<button type="button" data-mtn-hour="${i + start}" aria-pressed="${i + start === index}" aria-label="${mountainTime(c, r)}"><b>${c.hourOnly(r.t)}</b>${lines.map(([, , read, cls]) => `<span${cls ? ` class="${cls}"` : ''}>${read(r) ?? ''}</span>`).join('')}</button>`;
   return `<div class="mc-hours mtn-hours" style="grid-template-columns:max-content repeat(${n},minmax(0,1fr))"><div><b>${c.t('marine_time')}</b>${lines.map(([k, u]) => `<span>${k}${u ? ` <small>${u}</small>` : ''}</span>`).join('')}</div>${rows.slice(start, start + n).map(col).join('')}</div>`;
 }
 
@@ -6070,7 +6076,7 @@ function lieuYesterday(c) {
   if (R?.status !== 'available' || !days.length) return null;
   const d = days[days.length - 1], ago = d?.date === c.dayKey(c.now - 86400) ? 1 : d?.date === c.dayKey(c.now - 2 * 86400) ? 2 : 0;
   if (!ago || !(num(d.tmin_c) || num(d.tmax_c))) return null;
-  const temps = [d.tmin_c, d.tmax_c].map((v) => (num(v) ? signedT(c, v) : '\u2013')).join(' / ');
+  const temps = loHi(c, d.tmin_c, d.tmax_c, (v) => signedT(c, v));
   return `${c.t(ago === 1 ? 'lieu_yday' : 'lieu_yday2')}${colonOf(c)}${temps}${num(d.rain_mm) ? ` \u00B7 ${mmText(c, d.rain_mm)}` : ''}`;
 }
 function lieuClimate(c, w) {
@@ -6581,7 +6587,7 @@ function marineTable(c, hours, windOnly = false) {
   const col = (h, i) => {
     const picked = i + start === c.seaIndex, code = h.air?.weather_code;
     const weather = !windOnly && num(code) ? icon(c.P, atNight(wmoKind(code), h.air.is_day), 24) : '';
-    return `<button type="button" data-marine-hour="${i + start}" aria-pressed="${picked}" aria-label="${c.dayName(c.dayKey(h.t))} ${c.hourOnly(h.t)}"><b>${c.hourOnly(h.t)}</b>${windOnly ? '' : `<span class="mc-sky">${weather}</span>`}${rows.map(([, , read, scale]) => `<span>${(scale ? toned(c, read(h), ...scale(h)) : read(h)) ?? '\u2013'}</span>`).join('')}</button>`;
+    return `<button type="button" data-marine-hour="${i + start}" aria-pressed="${picked}" aria-label="${c.dayName(c.dayKey(h.t))} ${c.hourOnly(h.t)}"><b>${c.hourOnly(h.t)}</b>${windOnly ? '' : `<span class="mc-sky">${weather}</span>`}${rows.map(([, , read, scale]) => `<span>${(scale ? toned(c, read(h), ...scale(h)) : read(h)) ?? ''}</span>`).join('')}</button>`;
   };
   return `<div class="mc-hours" style="grid-template-columns:max-content repeat(${shown.length},minmax(0,1fr))"><div><b>${c.t('marine_time')}</b>${windOnly ? '' : '<span class="mc-sky"></span>'}${rows.map(([k, u]) => `<span>${k} <small>${u}</small></span>`).join('')}</div>${shown.map(col).join('')}</div>`;
 }
@@ -6781,7 +6787,7 @@ function surfDays(c, hours) {
     const top = v.reduce((a, x) => (num(x.swell_m) && (!a || x.swell_m > a.swell_m) ? x : a), null), winds = v.map((x) => x.wind_kmh).filter(num);
     const bestH = v.filter((x) => x.daylight === true && num(x.points) && num(x.out_of) && x.out_of > 0).sort((a, b) => b.points / b.out_of - a.points / a.out_of)[0];
     return `<div class="sfj"><b style="color:${k === today ? P.accent : P.t2}">${k === today ? c.t('today_short') : c.dayName(k)}</b>` +
-      `<span>${top ? `${c.fmt(top.swell_m, 1)}&nbsp;m${num(top.swell_s) ? ` · ${c.fmt(top.swell_s)}&nbsp;s` : ''}` : '\u2013'}</span>` +
+      `<span>${top ? `${c.fmt(top.swell_m, 1)}&nbsp;m${num(top.swell_s) ? ` · ${c.fmt(top.swell_s)}&nbsp;s` : ''}` : ''}</span>` +
       `<span class="t3">${winds.length ? `${c.t('wind_k')} ${c.fmt(Math.min(...winds))}\u2013${c.fmt(Math.max(...winds))}` : ''}</span>` +
       `<span style="color:${bestH ? pointsTone(P, bestH.points, bestH.out_of) : P.t3}">${bestH ? c.t('sf_best_h', { t: c.hourOnly(bestH.time_utc), p: bestH.points, n: bestH.out_of }) : ''}</span></div>`;
   }).join('');
@@ -6809,7 +6815,7 @@ function plageParts(c) {
   if (floor && num(tn)) {
     const foot = duneFoot(floor.Z), width = (lvl) => { const w = waterlineAt(floor.Z, lvl, Math.max(foot ?? -60, -60), 500); return foot !== null && w !== null ? Math.max(0, w - foot) : null; };
     const ex = extremesOf(B).filter((e) => num(e.height_m)), nextHigh = ex.find((e) => e.kind === 'high' && e.time_utc > c.now - 3600), nextLow = ex.find((e) => e.kind === 'low' && e.time_utc > c.now - 3600);
-    const stat = (v, t, at) => `<div class="stat"><b>${v === null ? '\u2013' : `${Math.round(v)}&nbsp;m`}</b><span>${t}${at ? `<br>${at}` : ''}</span></div>`;
+    const stat = (v, t, at) => (v === null ? '' : `<div class="stat"><b>${Math.round(v)}&nbsp;m</b><span>${t}${at ? `<br>${at}` : ''}</span></div>`);
     sand = `<div class="stats">${stat(width(tn), c.t(c.future ? 'marine_sand' : 'pl_sand_now'), '')}${nextHigh ? stat(width(nextHigh.height_m), c.t('pl_sand_high'), c.hm(nextHigh.time_utc)) : ''}${nextLow ? stat(width(nextLow.height_m), c.t('pl_sand_low'), c.hm(nextLow.time_utc)) : ''}</div>`;
     cut = `<div class="bloc">${beachCut(c, W, wide ? 230 : 190, { mode: 'plage', Z: floor.Z, tide: tn, hs: 0, d0: -90, d1: 260, top: 8, bottom: -8, label: c.t('pl_cut_label'), aria: c.t('pl_cut_label'), foot, high: nextHigh?.height_m, low: nextLow?.height_m })}<div class="note" style="margin-top:4px">${c.t('pl_cut_note')}</div></div>`;
   }
@@ -6854,7 +6860,7 @@ function plageDays(c, X, hours, w) {
   const col = (d) => {
     const k = d.date, kind = wmoKind(d.code), rain = num(d.rain_mm) && d.rain_mm >= 0.5;
     return `<span class="pld"><b style="color:${k === today ? P.accent : P.t2}">${k === today ? c.t('today_short') : c.dayName(k)}</b>${icon(P, kind, 28)}` +
-      `<span class="pltmp" style="color:${num(d.tmax) ? tempColour(P, d.tmax) : P.t3}">${num(d.tmax) ? `${c.fmt(d.tmax)}°` : '\u2013'}</span><span class="t3">${num(d.tmin) ? `${c.fmt(d.tmin)}°` : '&nbsp;'}</span>` +
+      `<span class="pltmp" style="color:${num(d.tmax) ? tempColour(P, d.tmax) : P.t3}">${num(d.tmax) ? `${c.fmt(d.tmax)}°` : '&nbsp;'}</span><span class="t3">${num(d.tmin) ? `${c.fmt(d.tmin)}°` : '&nbsp;'}</span>` +
       `<span style="color:${rain ? P.pluie : P.t3}">${rain ? `${c.fmt(d.rain_mm)}&nbsp;mm` : c.t('pl_dry_day')}</span>` +
       `<span class="t3">${num(d.wind_max) ? c.fmt(d.wind_max) : '&nbsp;'}</span>` +
       `<span style="color:${P.pluie}">${sea.has(k) ? `${c.fmt(sea.get(k), 1)}&nbsp;m` : '&nbsp;'}</span></span>`;

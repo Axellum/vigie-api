@@ -376,7 +376,8 @@ def test_beyond_what_the_api_serves_for_an_hour_the_pages_leave_it_empty() -> No
         assert "NaN" not in out[mode] and "undefined" not in out[mode], mode
     assert "Pas de verdict" in text(out["farWind"]).split("Surf")[-1].split("Kite")[0]
     plage_far = text(out["far"].split('class="mc-hours"')[1])
-    assert "–" in plage_far.split("Infos plage")[0]
+    hours = out["far"].split('class="mc-hours"')[1].split("Infos plage")[0]
+    assert "<span></span>" in hours and "–" not in plage_far.split("Infos plage")[0]  # empty cells, no dash
 
 
 def test_the_ribbon_has_the_high_and_low_waters_and_the_coefficients_the_api_serves_on_the_third_day() -> None:
