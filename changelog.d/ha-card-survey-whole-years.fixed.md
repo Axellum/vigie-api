@@ -1,0 +1,1 @@
+- **Home Assistant card, Sea page**: the years of the survey of the sea floor are read as whole years only (« 2020/2022 » is two years, « 20201 » none), and with the floor surveyed but the tide unknown the note of the Surf tab no longer speaks of a breaking point it does not draw.
