@@ -62,3 +62,40 @@ Before adding any DEM source to `vigie-api`, the licence entries and upstream te
 - `shadow_day_stats()` uses geometric solar elevation without atmospheric refraction, matching the offline shadow prototype; flat
   sunrise/sunset times can therefore differ slightly from refracted ephemeris tables.
 - Stage 1 `Tn` validation covers only 30 stations in 3 departments and 1 year so far.
+
+## Licence verification and IGN RGE ALTI builder update (2026-12-21)
+
+1. **IGN Géoplateforme API terms of use (`https://cartes.gouv.fr/cgu/`, version 2024-10-15, read 2026-12-21)**:
+   - Explicitly defines Developers building commercial or non-commercial websites/applications.
+   - States that using geodata and geoservices on the Géoplateforme is free (unless a dataset specifies another licence; default is
+     Licence Ouverte Etalab).
+   - Annex 3 Art. 3.2 per-IP fair-use limits (HTTP 429 for 5 s when exceeded): **5 req/s** for Altimetry, **40 req/s** for
+     WMS-Raster, **30 req/s** for WFS, **5 req/5s** for Download (5 min ban), no cap on WMTS.
+   - Updated `ign_rge_alti` in `app/commercial.py` and `sources.d/` fragments accordingly.
+2. **Copernicus DEM licences PDF (`copernicus_contributing_mission_data_access_v2_cop_dem_licenses.pdf`, read 2026-12-21)**:
+   - Pages 22-24 (**`COP-DEM-GLO-30-F`**, Global 30 m Full, Free & Open, available as COGs on AWS S3 `copernicus-dem-30m`):
+     worldwide, unlimited-time reproduction, distribution, communication to the General Public, and adaptation free of charge, with
+     no non-commercial restriction. Adapted products must include:
+     `"produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved"`
+     and the liability sentence:
+     `"The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30"`.
+   - **Warning (pages 11-18)**: `COP-DEM-EEA-10-R` (10 m) and `COP-DEM-GLO-30-R` are restricted licences and must **not** be used
+     for general-public commercial redistribution.
+3. **Offline builder (`tools/build_horizon_profiles.py`)**:
+   - Uses IGN Géoplateforme WMS-Raster (`ELEVATION.ELEVATIONGRIDCOVERAGE.HIGHRES`, `image/x-bil;bits=32`, WMS 1.3.0 `EPSG:4326`) and
+     Altimetry (`ign_rge_alti_wld`) with disk caching and `--pace-s` (default `0.5 s`), zero `rasterio`/`PIL`/Terrarium dependency,
+     and no runtime HTTP call from the API.
+   - Live smoke test on 3 French sites (2026-12-21, `512x512`, near `2.6 km` ~`10.2 m/px`, far `18.5 km` ~`72.3 m/px`):
+     - **Chamonix centre**: `alt_ign_point=1035.7 m`, `alt_near_center=1035.6 m` (`0.1 m` agreement), `svf=0.882`,
+       `horizon_max=29.2 deg @ 128 deg`, `nodata_near=0.0 %`, **`nodata_far=7.64 %` (`far_incomplete=true`, cross-border gap)**;
+       21 Dec lost `319 min` (`62.8 %`; lower than the Terrarium prototype's `375 min` where foreign ridges are absent from RGE ALTI),
+       21 Jun lost `265 min` (`28.4 %`).
+     - **Grenoble centre**: `alt_ign_point=212.3 m`, `alt_near_center=212.2 m`, `nodata=0.0 %`, `svf=0.985`,
+       `horizon_max=13.9 deg @ 10 deg`; 21 Dec lost `92 min` (`17.9 %`, noon horizon `2.5 deg`), 21 Jun lost `47 min` (`5.1 %`).
+       *(Note: lower winter loss than the earlier Terrarium `z=13/z=11` figure of `165 min` / noon horizon `10.5 deg`; the cause is
+       not yet isolated — likely differences in bare-earth vs composite DEM sampling and ridge distance — and should be checked before
+       shipping pre-built valley profiles.)*
+     - **Paris-Montsouris**: `alt_ign_point=72.4 m`, `alt_near_center=72.5 m`, `nodata=0.0 %`, `svf=0.998`,
+       `horizon_max=5.3 deg @ 232 deg`; 21 Dec lost `47 min` (`9.8 %`), 21 Jun lost `7 min` (`0.7 %`).
+   - Next step for cross-border French Alps/Pyrenees sites: fill `far_incomplete` nodata regions strictly from `COP-DEM-GLO-30-F`
+     (with its mandatory credit and liability notice) rather than leaving foreign ridges blank or using restricted `-R` products.

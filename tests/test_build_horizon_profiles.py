@@ -1,0 +1,104 @@
+"""Offline tests for ``tools/build_horizon_profiles.py`` (ADR 0106)."""
+
+from __future__ import annotations
+
+import base64
+import json
+import math
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from app.services.terrain_horizon import HORIZON_BYTES, decode_horizon_deg
+from tools.build_horizon_profiles import (
+    NODATA_SENTINEL_M,
+    bbox_for_radius_m,
+    build_site_profile,
+    main,
+    mask_nodata,
+    parse_bil32,
+)
+
+
+def test_bbox_for_radius_m_uses_wms130_axis_order_and_cos_lat() -> None:
+    lat_min, lon_min, lat_max, lon_max, mpp = bbox_for_radius_m(45.0, 6.0, 1000.0, grid_size=200)
+    assert lat_min < 45.0 < lat_max
+    assert lon_min < 6.0 < lon_max
+    assert mpp == pytest.approx(10.0)
+    # At 45 deg latitude, 1 deg longitude is ~cos(45) of 1 deg latitude -> delta_lon > delta_lat
+    d_lat = lat_max - lat_min
+    d_lon = lon_max - lon_min
+    assert d_lon == pytest.approx(d_lat / math.cos(math.radians(45.0)), rel=1e-4)
+
+    with pytest.raises(ValueError, match="radius_m"):
+        bbox_for_radius_m(45.0, 6.0, 0.0)
+
+
+def test_parse_bil32_validates_length_and_endianness() -> None:
+    arr = np.arange(16, dtype="<f4").reshape(4, 4)
+    parsed = parse_bil32(arr.tobytes(), 4, 4)
+    assert parsed.shape == (4, 4)
+    assert parsed.dtype == np.float64
+    assert np.allclose(parsed, arr)
+
+    with pytest.raises(ValueError, match="Expected 64 bytes"):
+        parse_bil32(b"\x00" * 12, 4, 4)
+
+
+def test_mask_nodata_replaces_bad_cells_and_rejects_center_nodata() -> None:
+    grid = np.full((10, 10), 500.0, dtype=np.float64)
+    grid[0, 0] = -99999.0
+    grid[0, 1] = np.nan
+    cleaned, pct = mask_nodata(grid, center_px=(5, 5))
+    assert cleaned[0, 0] == NODATA_SENTINEL_M
+    assert cleaned[0, 1] == NODATA_SENTINEL_M
+    assert cleaned[5, 5] == 500.0
+    assert pct == pytest.approx(2.0)
+
+    grid[5, 5] = -99999.0
+    with pytest.raises(ValueError, match="center pixel"):
+        mask_nodata(grid, center_px=(5, 5))
+
+
+def test_build_site_profile_encodes_180_bytes_and_flags_incomplete_far() -> None:
+    near = np.full((61, 61), 1000.0, dtype=np.float64)
+    far = np.full((61, 61), 1000.0, dtype=np.float64)
+    far[0:5, :] = -99999.0  # simulate cross-border nodata
+    rec = build_site_profile("demo", 45.9237, 6.8694, near, 15.0, far, 100.0, z0=1000.0)
+    assert rec["source"] == "ign_rge_alti"
+    assert rec["payload_bytes"] == HORIZON_BYTES
+    assert rec["far_incomplete"] is True
+    assert rec["nodata_far_pct"] > 0.0
+    assert rec["nodata_near_pct"] == 0.0
+    decoded = decode_horizon_deg(base64.b64decode(rec["horizon_b64"]))
+    assert decoded.shape == (HORIZON_BYTES,)
+    assert np.allclose(decoded, 0.0)
+    assert rec["svf"] == pytest.approx(1.0)
+    assert rec["dec21"] is not None and rec["jun21"] is not None
+
+
+def test_cli_offline_round_trip(tmp_path: Path) -> None:
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    grid_size = 32
+    dem = np.full((grid_size, grid_size), 250.0, dtype="<f4")
+    (cache / "testsite_alti.json").write_text(json.dumps({"elevations": [250.5]}), encoding="utf-8")
+    (cache / f"testsite_near_{grid_size}.bil32").write_bytes(dem.tobytes())
+    (cache / f"testsite_far_{grid_size}.bil32").write_bytes(dem.tobytes())
+
+    out_file = tmp_path / "profiles.json"
+    rc = main([
+        "--cache-dir", str(cache),
+        "--out", str(out_file),
+        "--site", "testsite:48.8217:2.3378",
+        "--grid-size", str(grid_size),
+        "--offline",
+    ])
+    assert rc == 0
+    rows = json.loads(out_file.read_text(encoding="utf-8"))
+    assert len(rows) == 1
+    assert rows[0]["id"] == "testsite"
+    assert rows[0]["alt_ign_point_m"] == pytest.approx(250.5)
+    assert rows[0]["far_incomplete"] is False
+    assert rows[0]["payload_bytes"] == HORIZON_BYTES
