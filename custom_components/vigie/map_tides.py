@@ -4,7 +4,8 @@ The card never calls the instance (ADR 0048): the metadata and astronomical argu
 websocket command ``vigie/card/tide_field``, and the binary ``vtid-1`` grid slices (``/v1/tides/field/grid``) go through
 ``TideFieldGridView``, an authenticated view of Home Assistant. One reader per instance, shared by all entries and screens:
 metadata is cached for one hour (60 s retry on error; graceful ``status: "off"`` on 404 from older instances), and binary
-grid slices are cached in an LRU of at most 16 entries.
+grid slices are cached in an LRU of at most 16 entries. A slice the instance does not have is a 404 of the view, a failure of the
+instance a 502: the card says which, and asks a failed one again a minute later.
 """
 
 from __future__ import annotations
@@ -174,7 +175,10 @@ class MapTides:
         )
 
     async def grid(self, bbox: str, version: str | None = None) -> tuple[bytes, bool] | None:
-        """Fetch or return a cached ``vtid-1`` grid slice and whether ``version`` matched the current version."""
+        """Fetch or return a cached ``vtid-1`` grid slice and whether ``version`` matched the current version.
+
+        ``None`` for a request that is not valid or a slice the instance does not have; a failure of the instance raises its
+        ``VigieError``, so that the card can tell "not available" from "could not be loaded" (and ask again later)."""
         if not TIDE_BOX_RE.match(bbox):
             return None
         if version is not None and not TIDE_VERSION_RE.match(version):
@@ -186,7 +190,7 @@ class MapTides:
                 return self._grids[key], self.version_matches(version)
             try:
                 payload = await self._client.tide_field_grid(bbox, version)
-            except VigieError:
+            except VigieNotFoundError:
                 return None
             self._grids[key] = payload
             while len(self._grids) > GRIDS_KEPT:
@@ -222,7 +226,10 @@ class TideFieldGridView(HomeAssistantView):
         entry = hass.config_entries.async_get_entry(entry_id)
         if entry is None or entry.domain != DOMAIN or entry.state is not ConfigEntryState.LOADED:
             return web.Response(status=404)
-        result = await map_tides(hass, entry.runtime_data.client).grid(bbox, version)
+        try:
+            result = await map_tides(hass, entry.runtime_data.client).grid(bbox, version)
+        except VigieError:  # the instance failed: said apart from a slice it does not have
+            return web.Response(status=502)
         if result is None:
             return web.Response(status=404)
         payload, immutable = result
