@@ -6761,9 +6761,15 @@ function pageSurf(c) {
   const F = beachFrame(c);
   if (F.none) return F.none;
   const P = c.P, { B, H0, O0, floor } = F, wide = c.wide, half = Math.floor((c.W - 28) / 2), W = wide ? half : c.W;
-  const sw = H0?.swell || {}, wd = H0?.wind || {}, wv = H0?.waves || {}, facing = F.spot.facing_deg;
-  const swellDeg = num(sw.from_deg) ? sw.from_deg : O0?.swell_deg, windDeg = num(wd.from_deg) ? wd.from_deg : O0?.wind_deg;
-  const verdict = verdictAt(B, 'surf', c.now), pts = O0?.points, of = O0?.out_of, rel = wd.relative ?? O0?.wind_rel;
+  // The detail of the hour (`H0`) is kept for the first hours only (BEACH_HOURS of the integration); past them the hourly outlook of
+  // the same answer of the API (`O0`, the same model) gives the swell, the wind and the sea, field by field, as the Beach and Wind
+  // tabs do: an hour chosen on the third day said "swell height unknown" with the swell in the outlook (2026-12-21).
+  const hs = H0?.swell || {}, hw = H0?.wind || {}, facing = F.spot.facing_deg;
+  const sw = { height_m: hs.height_m ?? O0?.swell_m, period_s: hs.period_s ?? O0?.swell_s, from_deg: hs.from_deg ?? O0?.swell_deg };
+  const wd = { speed_kmh: hw.speed_kmh ?? O0?.wind_kmh, gust_kmh: hw.gust_kmh ?? O0?.gust_kmh, from_deg: hw.from_deg ?? O0?.wind_deg, relative: hw.relative ?? O0?.wind_rel };
+  const wv = { height_m: H0?.waves?.height_m ?? O0?.waves_m }, power = H0?.swell_power_kw_m ?? O0?.swell_kw_m;
+  const swellDeg = sw.from_deg, windDeg = wd.from_deg;
+  const verdict = verdictAt(B, 'surf', c.now), pts = O0?.points, of = O0?.out_of, rel = wd.relative;
   const head = `<div class="bh"><div class="bht"><b>${esc(F.name)}</b>${num(facing) ? `<span>${c.t('sf_faces', { d: compassOf(c, facing), deg: Math.round(facing) })}</span>` : ''}</div></div>`;
   // the round, its keys, the note of the hour
   const keys = `<ul class="sfk">${num(facing) ? `<li><i style="background:${P.texte}"></i>${c.t('sf_faces', { d: compassOf(c, facing), deg: Math.round(facing) })}</li>` : ''}` +
@@ -6778,7 +6784,7 @@ function pageSurf(c) {
     `${relWord(c, rel) ? `<span class="ch" style="border-color:${relTone(P, rel)}">${c.t('sf_wind_chip', { w: `<b style="color:${relTone(P, rel)}">${relWord(c, rel)}</b>` })}</span>` : ''}</div>`;
   // the tiles
   const tiles = [];
-  if (num(sw.height_m)) tiles.push(beachTile(c, c.t('swell_k'), `${c.fmt(sw.height_m, 1)}&nbsp;m${num(sw.period_s) ? ` · ${c.fmt(sw.period_s)}&nbsp;s` : ''}`, [compassOf(c, sw.from_deg), num(H0?.swell_power_kw_m) ? `${c.fmt(H0.swell_power_kw_m)}&nbsp;kW/m` : ''].filter(Boolean).join(' · '), P.texte, sw.from_deg));
+  if (num(sw.height_m)) tiles.push(beachTile(c, c.t('swell_k'), `${c.fmt(sw.height_m, 1)}&nbsp;m${num(sw.period_s) ? ` · ${c.fmt(sw.period_s)}&nbsp;s` : ''}`, [compassOf(c, sw.from_deg), num(power) ? `${c.fmt(power)}&nbsp;kW/m` : ''].filter(Boolean).join(' · '), P.texte, sw.from_deg));
   if (num(wd.speed_kmh)) tiles.push(beachTile(c, c.t('wind_k'), `${c.fmt(wd.speed_kmh)}&nbsp;${c.t('kmh')}`, [num(wd.gust_kmh) ? `${c.t('gusts')} ${c.fmt(wd.gust_kmh)}` : '', relWord(c, rel)].filter(Boolean).join(' · '), P.vent, wd.from_deg));
   const tn = tideAtTime(B, c.now), nx = extremesOf(B).find((e) => e.time_utc > c.now);
   const trend = marineTrend(nx, H0);
@@ -6809,8 +6815,9 @@ function pageSurf(c) {
   const sc = floor ? seabedCredit(c, B.seabed) : null;
   const credit = foot(c, [...providers(B.forecast?.attribution, B.activities?.attribution), ...(sc ? [sc] : [])]);
   // Of the survey only with a survey drawn; the rest of the note, the breaking point with it.
-  // The breaking point only with the section drawn (a floor and the tide): without the tide there is none, and no word of it.
-  const note = `<div class="note">${floor ? `${surveyed(c, B.seabed, 'sf_note_floor')} ` : ''}${c.t(floor && num(tn) ? 'sf_note' : 'sf_note_rating')}</div>`;
+  // The breaking point only with the section drawn (a floor and the tide) and a height of the sea to break: without either there is
+  // none, and no word of it.
+  const note = `<div class="note">${floor ? `${surveyed(c, B.seabed, 'sf_note_floor')} ` : ''}${c.t(floor && num(tn) && hsBreak !== null ? 'sf_note' : 'sf_note_rating')}</div>`;
   const profiles = marineProfiles(c, floor), parts = beachParts(c, B, H0, W);
   if (wide) return `<div class="pile" style="gap:12px">${head}<div class="duo" style="grid-template-columns:${half}px ${half}px;align-items:start;gap:28px"><div class="pile" style="gap:12px">${round}${chips}${tilesHtml}${parts}${days}</div><div class="pile" style="gap:12px">${profiles}${cut}${ind}${frieze}</div></div>${note}</div>${credit}`;
   return `<div class="pile" style="gap:10px">${head}${round}${chips}${tilesHtml}${profiles}${cut}${parts}${ind}${frieze}${days}${note}</div>${credit}`;

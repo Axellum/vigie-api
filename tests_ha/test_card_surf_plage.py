@@ -69,6 +69,7 @@ process.stdout.write(vm.runInContext(`(() => {
     far: marine('plage', { seaTime: hourFrom(c) + 50 * 3600 }), last: marine('plage', { seaTime: hourFrom(c) + 71 * 3600 }),
     farWind: marine('wind', { seaTime: hourFrom(c) + 60 * 3600 }), farSurf: marine('surf', { seaTime: hourFrom(c) + 60 * 3600 }),
     lateWind: marine('wind', { seaTime: hourFrom(c) + 13 * 3600 }), lateSurf: marine('surf', { seaTime: hourFrom(c) + 13 * 3600 }),
+    midSurf: marine('surf', { seaTime: hourFrom(c) + 35 * 3600 }),
     surf: pageSurf(c), plage: pagePlage(c), pages: availablePages(c, PAGE_IDS),
     breaks: i.floor_tests ? i.floor_tests.map(([tide, hs]) => { const f = seabedOf(c.beach); return f ? breakAt(f.Z, tide, hs) : 'nofloor'; }) : null });
 })()`, context));
@@ -378,6 +379,39 @@ def test_a_survey_with_no_floor_to_draw_is_not_credited() -> None:
     out = render(data)
     assert "Pas de levé du fond pour cette plage" in text(out["surf"])
     assert "Shom" not in text(out["surf"]) and "Shom" not in text(out["plage"])
+
+
+def chosen_past_the_detail(data: dict[str, Any]) -> dict[str, Any]:
+    """The hour of the outlook 35 hours on: past the detail of the hour, which the integration keeps 27 hours."""
+    chosen = (NOW // 3600) * 3600 + 35 * 3600
+    assert all(hour["time_utc"] < chosen for hour in data["forecast"]["hours"])
+    return next(hour for hour in data["outlook"] if hour["time_utc"] == chosen)
+
+
+def test_past_the_detail_of_the_hour_the_surf_tab_reads_the_swell_and_the_wind_of_the_outlook() -> None:
+    """An hour chosen past the detail of the hour reads the swell, the wind and the sea in the outlook of the same answer, as the
+    Beach and Wind tabs do: on the third day the tab said "swell height unknown" with the swell in the outlook (2026-12-21)."""
+    data = beach()
+    row = chosen_past_the_detail(data)
+    assert (row["swell_m"], row["swell_s"], row["swell_deg"], row["swell_kw_m"]) == (2.06, 10.7, 304, 22.3)
+    assert (row["wind_kmh"], row["gust_kmh"], row["wind_rel"]) == (4.4, 10.4, "cross-shore")
+    words = text(render(data)["midSurf"])
+    assert "Houle 2,1 m · 11 s NO · 22 kW/m" in words and "Vent 4 km/h rafales 10 · le long de la côte" in words
+    assert "Déferle à ≈ 200 m" in words and "Hauteur de la houle inconnue" not in words
+    assert "Le déferlement est une estimation, la note est calculée par Vigie" in words
+
+
+def test_with_no_height_of_the_sea_at_all_the_note_says_nothing_of_the_breaking_point() -> None:
+    """Neither the detail nor the outlook gives a height of the sea at the hour chosen: the section says so, and the note no longer
+    speaks of a breaking point it does not draw."""
+    data = beach()
+    row = chosen_past_the_detail(data)
+    row["swell_m"] = row["waves_m"] = None
+    words = text(render(data)["midSurf"])
+    assert "Coupe du fond" in words and "Hauteur de la houle inconnue : pas de déferlement estimé." in words
+    assert "déferlement est une estimation" not in words
+    assert ("Le fond est celui d’un levé de 2020-2022 : une barre de sable bouge en quelques jours après une tempête. "
+            "La note est calculée par Vigie : elle ne remplace pas les consignes de sécurité.") in words
 
 
 DEMO = json.loads((CARD_FILE.parents[3] / "demo" / "data" / "biarritz.json").read_text(encoding="utf-8"))
