@@ -41,6 +41,8 @@ Endpoints:
                                      the nearest REFMAR tide gauge when it measured lately (ADR 0017; ``correction`` says). Not for
                                      navigation.
 - ``GET    /v1/tides/coast``       : The tide now along the coasts of a box (GeoJSON points), for a map.
+- ``GET    /v1/tides/field``       : Metadata and astronomical arguments for the open-ocean EOT20 tide grid (ADR 0104).
+- ``GET    /v1/tides/field/grid``  : Binary harmonic tide grid slice (`vtid-1`) for client-side animated map layers.
 - ``GET    /v1/sky/eclipses``      : NASA's solar eclipses of a span of years and, for a position, what it sees of each (computed by
                                      Vigie from NASA's Besselian elements).
 - ``GET    /v1/sky/eclipses/{date}``: one eclipse; for a position its contacts, the disc from C1 to C4 and, within 48 hours, the clouds.
@@ -241,7 +243,7 @@ from app.models.snow import SnowDepthResponse
 from app.models.soil_moisture import SoilMoistureResponse
 from app.models.stations import SpotStationReading, SpotStations, StationWindMap
 from app.models.surf import SurfForecast, SurfOverview, SurfSpots, TidePreference
-from app.models.tides import CoastalTides, TidesResponse
+from app.models.tides import CoastalTides, TideFieldResponse, TidesResponse
 from app.models.towns_weather import TownsWeatherResponse
 from app.models.travel import TravelCountryDetail, TravelHealth, TravelOverview
 from app.models.vigilance import (
@@ -281,6 +283,7 @@ from app.services import (
     surf,
     surf_correction,
     tide_correction,
+    tide_field,
     tides,
     wind_field,
 )
@@ -1660,6 +1663,67 @@ async def get_coastal_tides(
     )
     response.headers["Cache-Control"] = TIDES_CACHE
     return answer
+
+
+TIDE_FIELD_CACHE = "public, max-age=3600"
+TIDE_FIELD_GRID_IMMUTABLE_CACHE = "public, max-age=86400, immutable"
+
+
+@app.get(
+    "/v1/tides/field",
+    response_model=TideFieldResponse,
+    tags=["Sea"],
+    description=(
+        "Metadata and astronomical arguments (`phase_rad`, `omega_rad_s`, `factor`) for client-side evaluation of the "
+        "bundled open-ocean EOT20 tide grid (0.25 degree, 8 dominant constituents, 66 S to 66 N; ADR 0104). Fetch the "
+        "binary constants from `GET /v1/tides/field/grid` (versioned with `?v=`). **Not for navigation.**"
+    ),
+)
+async def get_tide_field(response: Response) -> TideFieldResponse:
+    """Metadata and astronomical arguments for the open-ocean tide grid."""
+    answer = await clock.run_blocking(tide_field.ocean_field().metadata, clock.wall())
+    response.headers["Cache-Control"] = TIDE_FIELD_CACHE
+    return answer
+
+
+@app.get(
+    "/v1/tides/field/grid",
+    tags=["Sea"],
+    response_class=Response,
+    responses={
+        200: {"content": {"application/octet-stream": {}}, "description": "Binary `vtid-1` harmonic tide grid"},
+        422: {"description": "Invalid `bbox` or outside `-66..66` latitude coverage."},
+    },
+    description=(
+        "Binary `vtid-1` slice of the open-ocean EOT20 harmonic constants for a `bbox` (`west,south,east,north`; "
+        "a west greater than the east crosses the antimeridian). Header (32 bytes, little-endian): magic `VTID`, "
+        "version `u16`, constituent count `u16`, width `u16`, height `u16`, `west/south/east/north/unit_m` (`f32`). "
+        "Followed by `width * height` `u8` mask bytes (0 land/artefact, 1 open ocean, 2 coastal), one pad byte when "
+        "odd so the `i16` array starts on an even offset, and `(constituents, 2, height, width)` `i16` real/imag "
+        "constants in units of `unit_m` (north-to-south rows, west-to-east columns). **Not for navigation.**"
+    ),
+)
+async def get_tide_field_grid(
+    bbox: str = Query(default="-180,-66,180,66", description="`west,south,east,north` in degrees"),
+    v: Optional[str] = Query(default=None, description="Grid version hash returned by `GET /v1/tides/field`"),
+) -> Response:
+    """Binary slice of the open-ocean harmonic tide grid."""
+    try:
+        box = parse_bbox(bbox)
+        grid = await clock.run_blocking(
+            tide_field.ocean_field().grid_binary, box.south, box.north, box.asked[0], box.asked[2]
+        )
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from None
+    cache = TIDE_FIELD_GRID_IMMUTABLE_CACHE if v == grid.version else TIDE_FIELD_CACHE
+    headers = {
+        "Cache-Control": cache,
+        "X-Tide-Field-Format": tide_field.FORMAT_NAME,
+        "X-Tide-Step-Deg": str(grid.step_deg),
+        "X-Tide-Width": str(grid.width),
+        "X-Tide-Height": str(grid.height),
+    }
+    return Response(content=grid.payload, media_type="application/octet-stream", headers=headers)
 
 
 SURF_ERRORS: dict[int | str, dict[str, Any]] = {
