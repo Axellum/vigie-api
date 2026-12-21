@@ -348,8 +348,10 @@ its altitudes come from, and credits the IGN and OpenStreetMap (OpenStreetMap an
 **The runs of a station's area** are read with it, once a day for each area (`/v1/ski/pistes/{area_id}`, ADR 0109 of the API,
 the same identifier as `/v1/ski/areas`): an instance without the route, or an area outside the ones it covers, gives no runs and
 the page draws no block for them. The instance answers one line for each stretch of a run in OpenStreetMap; the integration
-gathers the stretches of one name (accents and case aside) into one run: its highest top, its lowest bottom, its hardest grade,
-the summed length, and the aspect most of its drop faces. At most 150 runs are kept, the highest first. The areas near the
+gathers the stretches of one name (accents and case aside) that touch, an end of one within 300 m of the line of the next, into
+one run: its highest top, its lowest bottom, its hardest grade, the summed length, and the aspect most of its drop faces. Two
+runs of one name in two valleys stay two lines. A read of the runs or of the areas that failed is not tried again for 10 minutes:
+the page comes at once without them meanwhile, and the runs are read with the weather, never after it. At most 150 runs are kept, the highest first. The areas near the
 station (at most 4, its own left out) come from the same reading of `/v1/ski/areas`.
 
 **The Place page's water and risks** are read only when a card asks for it, in France: the known risks of the place of the entry

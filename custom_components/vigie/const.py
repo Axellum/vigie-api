@@ -104,6 +104,8 @@ SKI_AREA_NEAR_KM: Final = 1.0
 # with its version, kept a day; one line per named run on the page, SKI_RUNS_SHOWN at most (the highest first). An instance without
 # the route, or an area outside its catalogue, gives none and the page draws none. NEARBY_AREAS other ski areas near a station.
 SKI_RUNS_REFRESH: Final = timedelta(hours=24)
+# A read of the ski areas or of the runs that failed is not tried again for this long: the page is drawn without them meanwhile.
+SELDOM_RETRY_S: Final = 600
 SKI_RUNS_SHOWN: Final = 150
 NEARBY_AREAS: Final = 4
 # The beaches of the card's Sea page (spots of the list above, chosen in the editor): the forecast of the spot hour by hour

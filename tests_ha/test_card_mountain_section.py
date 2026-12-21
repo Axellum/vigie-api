@@ -140,7 +140,7 @@ def test_the_bands_of_the_bulletin_only_while_it_holds() -> None:
 
 def test_the_runs_of_the_area_one_line_a_name_their_heights_and_their_aspect() -> None:
     runs = brevent_runs()
-    assert runs["count"] == 34 and len(runs["runs"]) == 34  # 61 stretches of OpenStreetMap, 34 names once accents are folded
+    assert runs["count"] == 35 and len(runs["runs"]) == 35  # 61 stretches of OpenStreetMap: 34 names once accents are folded, two "Floria" 742 m apart
     bozon = next(r for r in runs["runs"] if r["name"] == "Charles Bozon")
     assert (bozon["top_m"], bozon["bot_m"], bozon["grade"]) == (2501, 2072, "advanced")  # 2 502 and 2 072 m measured on 2026-12-20
     cornu = next(r for r in runs["runs"] if r["name"] == "Col Cornu")
@@ -149,8 +149,8 @@ def test_the_runs_of_the_area_one_line_a_name_their_heights_and_their_aspect() -
     page = render(full(), width=412)["page"]
     block = page[page.index('class="bloc runs"') : page.index('class="mt mtav mtsum"')]
     words = text(block)
-    assert "Pistes · 34" in words and "Charles Bozon 2 501 → 2 072 m E" in words and "Col Cornu 2 323 → 1 865 m SE" in words
-    assert block.count('class="rl"') == 12 and "Toutes les pistes (34)" in words  # 12 first, the others behind a button
+    assert "Pistes · 35" in words and "Charles Bozon 2 501 → 2 072 m E" in words and "Col Cornu 2 323 → 1 865 m SE" in words
+    assert block.count('class="rl"') == 12 and "Toutes les pistes (35)" in words  # 12 first, the others behind a button
     # the two roses side by side and the fixed words: never a run in the colour of a level of danger
     assert "Versants des pistes" in words and "Pentes du bulletin" in words
     assert "Hors des pistes, le bulletin d’avalanche vise toutes les pentes." in words and "Vigie ne sait pas si une piste est ouverte." in words
@@ -165,7 +165,7 @@ def test_the_runs_of_the_area_one_line_a_name_their_heights_and_their_aspect() -
 
 def test_all_the_runs_when_asked() -> None:
     page = render(full(), width=412, runs_all=True)["page"]
-    assert page.count('class="rl"') == 34 and "Moins de pistes" in text(page) and 'data-mtn-runs="1"' in page
+    assert page.count('class="rl"') == 35 and "Moins de pistes" in text(page) and 'data-mtn-runs="1"' in page
 
 
 def test_no_runs_no_block_and_no_hole() -> None:
@@ -210,4 +210,4 @@ def test_the_section_fits_and_has_no_dash_in_both_languages(width: int, lang: st
     words = text(page)
     assert " – " not in re.sub(r"\d( m)? – \d", "", words) and "—" not in words  # a range of heights, never a dash for a value
     if lang == "en":
-        assert "The mountain in section" in words and "Runs · 34" in words and "Ski areas nearby" in words
+        assert "The mountain in section" in words and "Runs · 35" in words and "Ski areas nearby" in words
