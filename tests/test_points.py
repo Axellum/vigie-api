@@ -253,3 +253,42 @@ def test_the_route_medium_range_flag_controls_medium_hourly(
     assert place["medium_hourly"] is not None and len(place["medium_hourly"]) == 32
     assert place["medium_hourly"][0]["time_utc"] > place["hourly"][-1]["time_utc"]
     assert len(base_router.requests) == 4 and sum(is_freezing_request(r) for r in base_router.requests) == 1
+
+
+async def test_points_exposes_cached_hiking_hourly_fields_without_extra_upstream_calls(
+    sim_clock: SimClock, tmp_path: Path
+) -> None:
+    provider = open_meteo_router()
+    service = make_service(tmp_path / "hiking_fields.db", open_meteo=OpenMeteoCollector(http_client=provider.client()))
+
+    answer = await service.build_points_response([CHAMONIX], hours=6, days=2)
+    point = await service.build_point_response(*CHAMONIX, device_type=DeviceType.GENERIC, compact=False)
+
+    assert len(provider.requests) == 4 and sum(is_freezing_request(r) for r in provider.requests) == 1
+    assert point.hourly is not None
+    hiking_fields = ("feels_like_c", "dew_point_c", "shortwave_wm2", "freezing_level_m")
+    for mine, theirs in zip(answer.places[0].hourly, point.hourly[:6], strict=True):
+        for field in hiking_fields:
+            assert getattr(mine, field) is not None
+            assert getattr(mine, field) == getattr(theirs, field)
+
+
+async def test_points_preserves_none_when_hourly_hiking_fields_are_absent(
+    sim_clock: SimClock, tmp_path: Path
+) -> None:
+    from tests.test_point_hourly import _open_meteo_hourly_payload
+
+    hourly = _open_meteo_hourly_payload()
+    for key in ("apparent_temperature", "dew_point_2m", "shortwave_radiation"):
+        hourly["hourly"].pop(key, None)
+    freezing = gfs_freezing(levels=[None] * len(gfs_freezing()["hourly"]["time"]))
+    provider = open_meteo_router(hourly=hourly, freezing=freezing)
+    service = make_service(tmp_path / "hiking_none.db", open_meteo=OpenMeteoCollector(http_client=provider.client()))
+
+    answer = await service.build_points_response([CHAMONIX], hours=6, days=2)
+    assert len(provider.requests) == 4 and sum(is_freezing_request(r) for r in provider.requests) == 1
+    for hour in answer.places[0].hourly:
+        assert hour.feels_like_c is None
+        assert hour.dew_point_c is None
+        assert hour.shortwave_wm2 is None
+        assert hour.freezing_level_m is None

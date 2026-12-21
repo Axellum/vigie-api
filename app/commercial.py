@@ -1019,10 +1019,15 @@ COMMERCIAL_USE: dict[str, CommercialUse] = {
         CommercialUse(
             "ign_bdtopo",
             "allowed",
-            "Licence Ouverte 2.0 (`lov2`, the BD TOPO page of data.gouv.fr read on 2026-11-28): any use, commercial included, with the "
-            "source and the date of the data. The terms of use of the Géoplateforme services were not read.",
-            ("https://www.data.gouv.fr/datasets/bd-topo-r", "https://www.etalab.gouv.fr/licence-ouverte-open-licence/"),
-            "2026-11-28",
+            "Licence Ouverte 2.0 (`lov2`, the BD TOPO page of data.gouv.fr read on 2026-11-28) and the IGN Géoplateforme API terms "
+            "of use (`cartes.gouv.fr/cgu/`, version 2024-10-15, read on 2026-12-21): any use, commercial included, with the source "
+            "and the date of the data; per-IP fair-use limits apply (30 req/s WFS, 10 req/s routing, no cap on TMS/WMTS).",
+            (
+                "https://www.data.gouv.fr/datasets/bd-topo-r",
+                "https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
+                "https://cartes.gouv.fr/cgu/",
+            ),
+            "2026-12-21",
         ),
         CommercialUse(
             "ign_rge_alti",
