@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 import shutil
 import subprocess
 from typing import Any
@@ -102,6 +103,14 @@ def test_the_rain_the_radar_measures_now_is_rain_now_whatever_the_forecast_says(
     assert without["nowcast"] == 30 and "Il pleut" not in text(without["home"])
 
 
+def test_the_rain_of_now_is_the_strongest_class_within_1_km() -> None:
+    """ADR 0101 of the API: the code of now reads the strongest class of the place and of 1 km around it. A trace on the place
+    (0.1 mm/h) beside a heavy shower within 1 km (16 mm/h) is a heavy rain now; the card read the place first and said light."""
+    home = render({**DRY_PIAF, **radar(True, 0.1, 16.0)})["home"]
+    assert "<b>Il pleut</b><small>forte</small>" in home
+    assert "<b>Il pleut</b><small>modérée</small>" in render({**DRY_PIAF, **radar(True, 2.0, 0.5)})["home"]  # the place, stronger
+
+
 def test_no_rain_measured_now_leaves_the_rain_to_come_to_the_forecast() -> None:
     """The forecast's step of now is wet, its next one too; the radar measures nothing: the rain is in 5 minutes, not now."""
     wet_piaf = {**DRY_PIAF, "rate_5m_mm_h": [1.2, 1.2] + [0.0] * 10}
@@ -115,3 +124,35 @@ def test_an_old_radar_image_is_left_to_the_forecast() -> None:
     out = render({**DRY_PIAF, **radar(True, 0.5, 1.0, image=NOW - 1500)})
     assert out["nowcast"] == 30
     assert render({**DRY_PIAF, "wet_now": True, "wet_now_source": "forecast"})["nowcast"] == 30  # not the radar's: the steps say it
+
+
+DARK_RAIN = {"light": "#7fd1ff", "moderate": "#58b4ff", "heavy": "#3a8cf0"}  # pluieFaible, pluie, pluieForte of the dark palette
+
+
+def bars_of_the_hour(details: str) -> list[tuple[float, str]]:
+    """The bars of the chart of the hour of the Details page: (height in px, colour)."""
+    block = details[details.index('<div class="bars5"'):]
+    block = block[: block.index("</div>")]
+    return [(float(h), bg.lower()) for h, bg in re.findall(r'<i style="height:([\d.]+)px;background:(#[0-9A-Fa-f]{6})"></i>', block)]
+
+
+def test_the_rain_of_the_hour_is_worded_and_coloured_at_2_and_8_mm_h() -> None:
+    """The bounds of the API for the rain of now (ADR 0101; the owner's choice of 2026-12-20, « C : 2 et 8 mm/h »): light under
+    2 mm/h, moderate under 8, heavy from 8. The card said moderate from 1 and heavy from 3, so the same rain had two words."""
+    rates = [1.2, 1.9, 2.0, 4.0, 7.9, 8.0, 16.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    out = render({"rate_5m_mm_h": rates, "start_utc": NOW - NOW % 300})
+    assert "<b>Il pleut</b><small>faible, puis forte" in out["home"]
+    bars = bars_of_the_hour(out["details"])
+    words = ["light", "light", "moderate", "moderate", "moderate", "heavy", "heavy"]
+    assert [colour for _, colour in bars[:7]] == [DARK_RAIN[w] for w in words]
+    # The bars by the square root of the rate, 36 px at a heavy rain, 18 at a moderate one (as the app), 5 to 48; 3 when dry.
+    assert [height for height, _ in bars] == [13.9, 17.5, 18.0, 25.5, 35.8, 36.0, 48.0, 3.0, 3.0, 3.0, 3.0, 3.0]
+    # The dashed levels at those two heights over the foot of the bars (50 px): heavy at 14, moderate at 32.
+    assert re.search(r'class="dl" style="top:14px;[^"]*"></div><span class="lb2" style="[^"]*top:7px">forte</span>', out["details"])
+    assert re.search(r'class="dl" style="top:32px;[^"]*"></div><span class="lb2" style="[^"]*top:25px">modérée</span>', out["details"])
+
+
+def test_a_rain_that_stays_under_2_mm_h_is_light_in_the_periods() -> None:
+    """The periods of the rain until tomorrow noon say « Pluie faible » when its known rates all stay under 2 mm/h (1 before)."""
+    details = text(render({"rate_5m_mm_h": [1.5] * 6 + [0.0] * 6, "start_utc": NOW - NOW % 300})["details"])
+    assert "Pluie faible →" in details

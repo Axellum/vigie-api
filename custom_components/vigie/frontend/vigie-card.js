@@ -875,7 +875,10 @@ const tempRamp = (P, lo, hi) => {
   for (let i = 0; i <= n; i++) s += `<stop offset="${r1((i / n) * 100)}%" stop-color="${tempColour(P, lo + ((hi - lo) * i) / n)}"/>`;
   return s;
 };
-const rainColour = (P, mmh) => (mmh >= 3 ? P.pluieForte : mmh >= 1 ? P.pluie : P.pluieFaible);
+// The bounds of the words of a rain rate in mm/h, as the API words the rain of now (ADR 0101 of the API; the owner's choice of
+// 2026-12-20, "C : 2 et 8 mm/h"): light under 2, moderate under 8, heavy from 8. The words, colours and levels of the card follow.
+const RAIN_MODERATE = 2, RAIN_HEAVY = 8;
+const rainColour = (P, mmh) => (mmh >= RAIN_HEAVY ? P.pluieForte : mmh >= RAIN_MODERATE ? P.pluie : P.pluieFaible);
 // The rain of the columns of the home page (sketch C of 2026-12-01), in the colours of the radar of the Vigie website: its classes
 // in mm/h, each from its lower bound (`RAIN_LEGEND` of app/collectors/meteofrance_rain_field.py; its last one, 64 mm/h, is in
 // "32+" here), the same in both themes.
@@ -3851,9 +3854,10 @@ function nowcastBars(c) {
   const steps = Array.isArray(rn?.mm_per_step) && rn.mm_per_step.length && rn.mm_per_step.every(num) ? rn.mm_per_step : null;
   if (!rates && !steps) return [];
   const minutes = rates ? 5 : rn.interval_minutes || 15, start = num(rn.start_utc) ? rn.start_utc : null;
-  // The step of now is the radar's when it was read (measuredNow): its class on the place, else the strongest within 1 km.
+  // The step of now is the radar's when it was read (measuredNow): the strongest class of the place and of 1 km around it, as
+  // the API reads it for the weather of now (ADR 0101 of the API): a shower beside a nearly dry pixel of the place is said.
   const measured = measuredNow(c);
-  const radar = measured ? Math.max(rn.radar_mm_h > 0 ? rn.radar_mm_h : num(rn.radar_near_mm_h) ? rn.radar_near_mm_h : 0, 0.1) : 0;
+  const radar = measured ? Math.max(num(rn.radar_mm_h) ? rn.radar_mm_h : 0, num(rn.radar_near_mm_h) ? rn.radar_near_mm_h : 0, 0.1) : 0;
   return (rates || steps.map((v) => (v * 60) / minutes)).map((r, i) => ({ r, minutes, known: start !== null, at: (start ?? c.now) + i * minutes * 60 }))
     .filter((b) => !b.known || b.at + b.minutes * 60 > c.now)
     .map((b) => (measured !== null && b.known && b.at <= c.now ? { ...b, r: measured ? Math.max(b.r, radar) : 0 } : b));
@@ -3914,7 +3918,7 @@ function rainSlices(c) {
 }
 // Whether a quarter hour of AROME-PI rains: its kind, or an amount of 0.05 mm at least (as the rain tile says it, `nextShower`).
 const rainsAt = (s) => (typeof s.precipitation === 'string' && s.precipitation !== 'none') || (num(s.rain_mm) && s.rain_mm >= 0.05);
-const intensity = (r) => (r >= 3 ? 'int_heavy' : r >= 1 ? 'int_moderate' : 'int_light');
+const intensity = (r) => (r >= RAIN_HEAVY ? 'int_heavy' : r >= RAIN_MODERATE ? 'int_moderate' : 'int_light');
 const dayAndHour = (c, ts) => { const d = dayWord(c, ts, false); return { d: d ? `${d} ` : '', t: c.hm(ts) }; };
 // After a dry hour: when the next rain comes, or until when it stays dry.
 function nextRain(c, after) {
@@ -4066,7 +4070,7 @@ function nextNoon(c) {
   return ts;
 }
 // The rain until then, said in a few periods: "Dry \u2192 14:50", "Rain \u2192 16:15", "Lull \u2192 17:30"... A dry gap of 30 minutes or
-// less between two rains is part of the rain, and a rain whose known rates all stay under 1 mm/h is light.
+// less between two rains is part of the rain, and a rain whose known rates all stay under 2 mm/h (`RAIN_MODERATE`) is light.
 function rainChips(c, until) {
   const P = c.P, runs = [];
   for (const s of rainSlots(c)) {
@@ -4087,13 +4091,18 @@ function rainChips(c, until) {
     let what;
     if (r.wet) {
       const k = kindWord(c, r.kind || 'rain');
-      what = r.rs.length && Math.max(...r.rs) < 1 ? c.t('light_kind', { k: c.lang === 'fr' ? k : k.toLowerCase() }) : k;
+      what = r.rs.length && Math.max(...r.rs) < RAIN_MODERATE ? c.t('light_kind', { k: c.lang === 'fr' ? k : k.toLowerCase() }) : k;
     } else what = i > 0 && i < runs.length - 1 && r.to - r.from < 3 * 3600 ? c.t('lull') : c.t('dry_word');
     const st = r.wet ? rain : dry;
     return `<span class="pp" style="background:${st.bg};border-color:${st.bd}"><i style="background:${st.dot}"></i>${what}<span>\u2192 ${c.hm(r.to)}</span></span>`;
   }).join('') + '</div>';
 }
-// Within the hour: a bar per step of the nowcast, the levels of a moderate and a heavy rain dashed.
+// The height of a bar of the hour (a rate in mm/h) over its foot, 50 px down its block: 3 when dry, else 36 px at a heavy rain
+// (8 mm/h) and by the square root of the rate under and over it, 5 to 48, as the app: a moderate rain (2 mm/h) half as tall,
+// a light one still seen.
+const MINUTES_FOOT = 50;
+const minuteBar = (r) => (r > 0 ? Math.min(48, Math.max(5, 36 * Math.sqrt(r / RAIN_HEAVY))) : 3);
+// Within the hour: a bar per step of the nowcast, the levels of a moderate and a heavy rain dashed (14 and 32 px).
 function minutesBlock(c, w) {
   const bars = nowcastBars(c);
   if (!bars.length || nowcastFirst(c) === null) return '';
@@ -4101,8 +4110,8 @@ function minutesBlock(c, w) {
   const half = halfHour(rn);
   const src = half ? c.t('radar_extended') : typeof rn.attribution === 'string' && rn.attribution.includes('PIAF') ? c.t('radar_piaf') : 'Open-Meteo';
   let s = section(c.t(half ? 'in_half_hour' : 'in_hour', { n: bars[0].minutes }), `${src} · mm/h`) + `<div class="cols" style="width:${r1(w)}px;height:72px">`;
-  [[14, 'int_heavy'], [38, 'int_moderate']].forEach(([y, key]) => { s += `<div class="dl" style="top:${y}px;width:${bw}px"></div><span class="lb2" style="left:${bw + 4}px;top:${y - 7}px">${c.t(key)}</span>`; });
-  s += `<div class="bars5" style="width:${bw}px">${bars.map((b) => `<i style="height:${b.r > 0 ? r1(Math.max(5, Math.min(b.r, 4) * 12)) : 3}px;background:${b.r > 0 ? rainColour(P, b.r) : P.creux}"></i>`).join('')}</div>`;
+  [[MINUTES_FOOT - minuteBar(RAIN_HEAVY), 'int_heavy'], [MINUTES_FOOT - minuteBar(RAIN_MODERATE), 'int_moderate']].forEach(([y, key]) => { s += `<div class="dl" style="top:${y}px;width:${bw}px"></div><span class="lb2" style="left:${bw + 4}px;top:${y - 7}px">${c.t(key)}</span>`; });
+  s += `<div class="bars5" style="width:${bw}px">${bars.map((b) => `<i style="height:${r1(minuteBar(b.r))}px;background:${b.r > 0 ? rainColour(P, b.r) : P.creux}"></i>`).join('')}</div>`;
   s += `<div class="bars5 lbl" style="width:${bw}px;top:56px">` + bars.map((b, i) => {
     const show = i === 0 || i === firstWet || (n <= 6 || (i % 2 === 0 && Math.abs(i - firstWet) > 1));
     const txt = !show ? '' : i === 0 && (!b.known || b.at <= c.now) ? c.t('now_short') : b.known ? c.hm(b.at) : '';
