@@ -259,10 +259,15 @@ def test_the_words_on_the_left_of_the_ribbon_start_past_its_cursor_at_the_first_
 
 def test_the_word_beside_a_title_of_the_page_stays_whole() -> None:
     """At 300 px in English, the title of the snow and its day ("yesterday") were both cut, the day 0.9 px past the card (review of
-    2026-12-19): the word beside a title keeps its width, the title is cut first; up to 60 % of the line, so that a long name of a
-    massif beside the title of the bulletin is cut rather than past the card. Seen at every width by ``tools/card_demo_fit.py``."""
+    2026-12-19): the word beside a title keeps its width. At 300 px, the title of the snow then lost its end, and the legend of the
+    days read "vent ..." for "vent 10 m" (review of 2026-12-21): a title and its word that do not fit on one line wrap, the word
+    under the title, whole; a title alone wider than the card still ends in an ellipsis, never past it. The words under the figure
+    of a tile ("0 °C sous le pied, d'après les températures") are not cut after two lines either. Seen at every width by
+    ``tools/card_demo_fit.py``."""
     card = CARD_FILE.read_text(encoding="utf-8")
-    assert ".mtn .st b{min-width:0;overflow:hidden;text-overflow:ellipsis}" in card and ".mtn .st>span{flex:none;max-width:60%}" in card
+    assert ".mtn .st{flex-wrap:wrap;height:auto;min-height:16px;row-gap:1px}" in card
+    assert ".mtn .st b{min-width:0;overflow:hidden;text-overflow:ellipsis}" in card and ".mtn .st>span{flex:none;max-width:100%}" in card
+    assert ".mtn .mt:not(.mtsum)>.d{display:block;overflow:visible}" in card
     assert ".st>span{display:block;font-size:10.5px;color:var(--vc-t4);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}" in card
     assert "Neige au sol" in text(render({**station(), "snow": recorded("snow_chamonix_2026-11-29.json")}, tab="altitude", width=300)["page"])
 

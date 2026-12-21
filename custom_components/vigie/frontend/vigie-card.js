@@ -7410,8 +7410,10 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .ton{color:var(--t)}.mc-hours button[aria-pressed=true] .ton{color:var(--ti)}.mc-hours.mtn-hours button[aria-pressed=true] .ton{color:var(--t)}
 .mc-hours .mc-sky{display:grid;place-items:center}
 .mtn{container-type:inline-size}.mtn-tabs{margin-left:auto}
-.mtn .st b{min-width:0;overflow:hidden;text-overflow:ellipsis} /* a title cut rather than wider than a card narrower than 300 px */
-.mtn .st>span{flex:none;max-width:60%} /* its word whole (the day of the snow, who wrote the bulletin): the title is cut first ("yesterday" was, by 0.9 px); a long name of a massif is cut at 60 % */
+.mtn .st{flex-wrap:wrap;height:auto;min-height:16px;row-gap:1px} /* a title and the word beside it that do not fit on one line: the word goes under the title, whole, rather than either being cut (at 300 px, "vent 10 m" read "vent ...", and the title of the snow lost its end: review of 2026-12-21) */
+.mtn .st b{min-width:0;overflow:hidden;text-overflow:ellipsis} /* a title alone wider than the card ends in an ellipsis rather than past it */
+.mtn .st>span{flex:none;max-width:100%} /* its word whole (the day of the snow, who wrote the bulletin, the legend of the days), on the title's line or under it */
+.mtn .mt:not(.mtsum)>.d{display:block;overflow:visible} /* the words under a figure of the tiles (the freezing level, the fresh snow) whole, on as many lines as they take: "0 °C sous le pied, d'après les températures" was cut after two at 300 px */
 .mtsum{gap:12px}.mtsum .mtt{flex:1 1 auto;gap:2px}.mtsum .v{white-space:normal;overflow:visible;line-height:1.2}
 .mtsum .d{-webkit-line-clamp:3}.mtsum .sq{align-self:flex-start}
 .mtn-hours i{font-style:normal;font-weight:700}

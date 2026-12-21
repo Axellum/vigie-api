@@ -161,6 +161,27 @@ def test_in_an_inversion_the_level_stays_the_models_and_the_page_says_why() -> N
     assert not any(c.startswith("≈") for c in iso_cells(render(answer, time=hours(answer)[2]["time_utc"])["page"])[:3])
 
 
+@pytest.mark.parametrize(
+    ("top", "foot", "cell", "note"),
+    [
+        pytest.param(3.0, 0.0, "≈1350", "pointillés", id="0 °C at the foot, above it at the top: 0 °C at the foot"),
+        pytest.param(0.0, -2.0, "≈2400", "pointillés", id="below 0 °C at the foot, 0 °C at the top: 0 °C at the top"),
+        pytest.param(0.0, 0.0, "1800", None, id="0 °C at both: the model's, no note"),
+    ],
+)
+def test_an_inversion_is_below_0_c_at_the_foot_and_above_it_at_the_top_strictly(
+    top: float, foot: float, cell: str, note: str | None
+) -> None:
+    """The bounds of an inversion (the review of #423, 2026-12-21): 0 °C at the foot or at the top is not one. Air at 0 °C at the
+    foot under air above it at the top puts 0 °C at the foot, and air below it at the foot under 0 °C at the top puts it at the top:
+    the model's 1 800 m contradicts them, and Vigie's level is drawn. At 0 °C at both, the model's level stays, without a note."""
+    page = render(with_hours(agreeing(), 0, 71, level=1800, top=top, foot=foot))["page"]
+    assert iso_cells(page) == [cell] * 6
+    words = text(page)
+    assert "(inversion)" not in words
+    assert (f"Iso 0 °C en {note}" in words) if note else ("Iso 0 °C en" not in words and "contredisait" not in words)
+
+
 def test_vigies_level_is_written_to_the_nearest_50_m_half_up() -> None:
     """Two temperatures and a straight line do not give the metre (the decision of 2026-12-21): Vigie's level is rounded to 50 m,
     half up, in the table and in the tile; the model's keeps its metre."""
