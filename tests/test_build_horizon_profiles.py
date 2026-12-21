@@ -67,6 +67,9 @@ def test_build_site_profile_encodes_180_bytes_and_flags_incomplete_far() -> None
     far[0:5, :] = -99999.0  # simulate cross-border nodata
     rec = build_site_profile("demo", 45.9237, 6.8694, near, 15.0, far, 100.0, z0=1000.0)
     assert rec["source"] == "ign_rge_alti"
+    assert rec["far_fill_source"] is None
+    assert rec["far_filled_pct"] == 0.0
+    assert rec["attribution"] == ["IGN RGE ALTI (Licence Ouverte 2.0)"]
     assert rec["payload_bytes"] == HORIZON_BYTES
     assert rec["far_incomplete"] is True
     assert rec["nodata_far_pct"] > 0.0
@@ -76,6 +79,52 @@ def test_build_site_profile_encodes_180_bytes_and_flags_incomplete_far() -> None
     assert np.allclose(decoded, 0.0)
     assert rec["svf"] == pytest.approx(1.0)
     assert rec["dec21"] is not None and rec["jun21"] is not None
+
+
+def test_build_site_profile_fills_only_far_nodata_and_attaches_notice() -> None:
+    near = np.full((61, 61), 1000.0, dtype=np.float64)
+    far = np.full((61, 61), 1000.0, dtype=np.float64)
+    far[0:6, :] = -99999.0
+    # Supply a fill grid with a ridge in the nodata band AND a huge fake wall inside valid IGN pixels
+    fill = np.full((61, 61), 9999.0, dtype=np.float64)
+    fill[0:6, :] = 1500.0
+    rec = build_site_profile(
+        "border",
+        45.9237,
+        6.8694,
+        near,
+        15.0,
+        far,
+        100.0,
+        z0=1000.0,
+        dem_far_fill=fill,
+        far_fill_source="copernicus_dem_glo30_f",
+    )
+    assert rec["far_fill_source"] == "copernicus_dem_glo30_f"
+    assert rec["far_filled_pct"] == pytest.approx(round(100.0 * 6 / 61, 2))
+    assert rec["nodata_far_pct"] == 0.0
+    assert rec["far_incomplete"] is False
+    # Valid IGN pixels must not have been overwritten by 9999.0 m -> max horizon stays realistic (< 20 deg)
+    assert rec["horizon_max_deg"] < 20.0
+    assert any("WorldDEM-30" in line and "DLR" in line for line in rec["attribution"])
+
+    # When far has no nodata, fill must stay unused (far_fill_source=None, no extra attribution)
+    far_complete = np.full((61, 61), 1000.0, dtype=np.float64)
+    rec_clean = build_site_profile(
+        "inland",
+        48.8217,
+        2.3378,
+        near,
+        15.0,
+        far_complete,
+        100.0,
+        z0=1000.0,
+        dem_far_fill=fill,
+        far_fill_source="copernicus_dem_glo30_f",
+    )
+    assert rec_clean["far_fill_source"] is None
+    assert rec_clean["far_filled_pct"] == 0.0
+    assert rec_clean["attribution"] == ["IGN RGE ALTI (Licence Ouverte 2.0)"]
 
 
 def test_cli_offline_round_trip(tmp_path: Path) -> None:
