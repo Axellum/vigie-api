@@ -1046,6 +1046,13 @@ COMMERCIAL_USE: dict[str, CommercialUse] = {
             "2026-11-28",
         ),
         CommercialUse(
+            "osm_ski_pistes",
+            "allowed",
+            "ODbL 1.0: any use, with the credit; the bundled derivative piste database stays under ODbL (`app/data/ski-pistes/NOTICE.md`).",
+            ("https://www.openstreetmap.org/copyright", "https://opendatacommons.org/licenses/odbl/1-0/"),
+            "2026-12-21",
+        ),
+        CommercialUse(
             "copernicus_dem",
             "allowed",
             "The licence of the Copernicus WorldDEM-90 (COP-DEM-GLO-90-F, \"Full, Free & Open\", read on 2026-11-30 in the licences "

@@ -1,0 +1,279 @@
+{
+  "osm_data_utc": "2026-11-28T16:04:04Z",
+  "ign_read_utc": "2026-12-21T20:21:02Z",
+  "dem_source": "ign_rge_alti_wmts_ELEVATION.ELEVATIONGRIDCOVERAGE.HIGHRES_tm13_tm11",
+  "count": 15,
+  "total_gzip_bytes": 2219427,
+  "areas": [
+    {
+      "id": "ski-les-3-vallees-e0f4",
+      "name": "Les 3 Vallées",
+      "country": "FR",
+      "lat": 45.3296,
+      "lon": 6.5637,
+      "bbox": [
+        6.4894,
+        45.2068,
+        6.6727,
+        45.4519
+      ],
+      "foot_m": 610,
+      "top_m": 3226,
+      "piste_count": 822,
+      "lift_count": 165,
+      "gzip_bytes": 530526
+    },
+    {
+      "id": "ski-les-arcs-peisey-vallandry-5161",
+      "name": "Les Arcs / Peisey-Vallandry",
+      "country": "FR",
+      "lat": 45.5759,
+      "lon": 6.8134,
+      "bbox": [
+        6.7521,
+        45.5395,
+        6.8772,
+        45.6092
+      ],
+      "foot_m": 1198,
+      "top_m": 3197,
+      "piste_count": 444,
+      "lift_count": 62,
+      "gzip_bytes": 257439
+    },
+    {
+      "id": "ski-tignes-val-d-isere-7747",
+      "name": "Tignes - Val d'Isère",
+      "country": "FR",
+      "lat": 45.458,
+      "lon": 6.9188,
+      "bbox": [
+        6.8606,
+        45.4072,
+        7.0715,
+        45.5073
+      ],
+      "foot_m": 1559,
+      "top_m": 3446,
+      "piste_count": 325,
+      "lift_count": 77,
+      "gzip_bytes": 212881
+    },
+    {
+      "id": "ski-la-plagne-6f35",
+      "name": "La Plagne",
+      "country": "FR",
+      "lat": 45.5043,
+      "lon": 6.7049,
+      "bbox": [
+        6.6288,
+        45.4544,
+        6.7812,
+        45.5619
+      ],
+      "foot_m": 1208,
+      "top_m": 3055,
+      "piste_count": 301,
+      "lift_count": 77,
+      "gzip_bytes": 191386
+    },
+    {
+      "id": "ski-alpe-d-huez-grand-domaine-fd9f",
+      "name": "Alpe d'Huez Grand Domaine",
+      "country": "FR",
+      "lat": 45.1084,
+      "lon": 6.1,
+      "bbox": [
+        6.0319,
+        45.0458,
+        6.1405,
+        45.172
+      ],
+      "foot_m": 1121,
+      "top_m": 3303,
+      "piste_count": 267,
+      "lift_count": 70,
+      "gzip_bytes": 161492
+    },
+    {
+      "id": "ski-les-deux-alpes-ec45",
+      "name": "Les Deux Alpes",
+      "country": "FR",
+      "lat": 45.0089,
+      "lon": 6.155,
+      "bbox": [
+        6.1032,
+        44.9835,
+        6.238,
+        45.0343
+      ],
+      "foot_m": 1282,
+      "top_m": 3511,
+      "piste_count": 264,
+      "lift_count": 42,
+      "gzip_bytes": 133037
+    },
+    {
+      "id": "ski-megeve-saint-gervais-6333",
+      "name": "Megève/Saint-Gervais",
+      "country": "FR",
+      "lat": 45.8451,
+      "lon": 6.6857,
+      "bbox": [
+        6.589,
+        45.8009,
+        6.7265,
+        45.8924
+      ],
+      "foot_m": 805,
+      "top_m": 2370,
+      "piste_count": 226,
+      "lift_count": 57,
+      "gzip_bytes": 127699
+    },
+    {
+      "id": "ski-val-thorens-c7bc",
+      "name": "Val Thorens",
+      "country": "FR",
+      "lat": 45.2608,
+      "lon": 6.5771,
+      "bbox": [
+        6.5351,
+        45.2068,
+        6.6225,
+        45.3155
+      ],
+      "foot_m": 886,
+      "top_m": 3226,
+      "piste_count": 207,
+      "lift_count": 31,
+      "gzip_bytes": 137529
+    },
+    {
+      "id": "ski-avoriaz-b83a",
+      "name": "Avoriaz",
+      "country": "FR",
+      "lat": 46.1898,
+      "lon": 6.7826,
+      "bbox": [
+        6.7005,
+        46.1637,
+        6.8173,
+        46.2157
+      ],
+      "foot_m": 966,
+      "top_m": 2244,
+      "piste_count": 175,
+      "lift_count": 37,
+      "gzip_bytes": 109099
+    },
+    {
+      "id": "ski-val-cenis-e1b8",
+      "name": "Val Cenis",
+      "country": "FR",
+      "lat": 45.2716,
+      "lon": 6.8788,
+      "bbox": [
+        6.8013,
+        45.2418,
+        6.9613,
+        45.3009
+      ],
+      "foot_m": 1306,
+      "top_m": 2738,
+      "piste_count": 146,
+      "lift_count": 29,
+      "gzip_bytes": 89170
+    },
+    {
+      "id": "ski-la-clusaz-74f9",
+      "name": "La Clusaz",
+      "country": "FR",
+      "lat": 45.8836,
+      "lon": 6.4197,
+      "bbox": [
+        6.398,
+        45.8555,
+        6.5038,
+        45.9126
+      ],
+      "foot_m": 1031,
+      "top_m": 2476,
+      "piste_count": 131,
+      "lift_count": 49,
+      "gzip_bytes": 83256
+    },
+    {
+      "id": "ski-domaine-skiable-chamrousse-36fa",
+      "name": "Domaine Skiable Chamrousse",
+      "country": "FR",
+      "lat": 45.1122,
+      "lon": 5.8857,
+      "bbox": [
+        5.8631,
+        45.0852,
+        5.9167,
+        45.14
+      ],
+      "foot_m": 1413,
+      "top_m": 2245,
+      "piste_count": 113,
+      "lift_count": 17,
+      "gzip_bytes": 54525
+    },
+    {
+      "id": "ski-flaine-60bd",
+      "name": "Flaine",
+      "country": "FR",
+      "lat": 45.9968,
+      "lon": 6.7053,
+      "bbox": [
+        6.6521,
+        45.9752,
+        6.7462,
+        46.0261
+      ],
+      "foot_m": 1573,
+      "top_m": 2483,
+      "piste_count": 95,
+      "lift_count": 20,
+      "gzip_bytes": 57358
+    },
+    {
+      "id": "ski-brevent-flegere-chamonix-b29b",
+      "name": "Brévent/Flégère (Chamonix)",
+      "country": "FR",
+      "lat": 45.9479,
+      "lon": 6.8686,
+      "bbox": [
+        6.8349,
+        45.9218,
+        6.8971,
+        45.9784
+      ],
+      "foot_m": 1047,
+      "top_m": 2486,
+      "piste_count": 61,
+      "lift_count": 18,
+      "gzip_bytes": 45405
+    },
+    {
+      "id": "ski-les-grands-montets-2b69",
+      "name": "Les Grands Montets",
+      "country": "FR",
+      "lat": 45.964,
+      "lon": 6.9453,
+      "bbox": [
+        6.9214,
+        45.9464,
+        6.9677,
+        45.9823
+      ],
+      "foot_m": 1242,
+      "top_m": 2765,
+      "piste_count": 42,
+      "lift_count": 9,
+      "gzip_bytes": 28625
+    }
+  ]
+}
