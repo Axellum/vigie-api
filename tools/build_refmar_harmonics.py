@@ -3,7 +3,7 @@
 Produces:
   - app/data/tides-fes2022b.npz        (ring=1, |lat|<=80, 34 constituents, delta int16 mm)
   - app/data/tides-arguments.npz       (50-constituent unified FES nodal table, 2024 to 2045)
-  - app/data/tides-harmonics-fr.json.gz (67 validated French REFMAR stations, 49 constituents)
+  - app/data/tides-harmonics-fr.json.gz (65 validated French REFMAR stations, 49 constituents)
 
 Requires pyTMD==3.0.9 and netCDF4 in an offline build environment (neither is imported at run time).
 Input data:
@@ -62,12 +62,19 @@ OPEN_COAST_RANGE_TOLERANCE = 0.20
 # The record of a gauge that dries out has a flat floor: at least this share of its daily low waters lie within this band of its lowest.
 FLAT_FLOOR_SHARE = 0.15
 FLAT_FLOOR_BAND_M = 0.05
+# The same floor shows in a fit: the low waters of a month (springs and neaps) vary much less than its high waters. A natural tide
+# varies about as much below as above (0.5 to 1.0 in the bundle); a gauge held on a floor gives less than this (Cancale 0.10, Le Pouldu 0.31).
+LOW_WATER_SPREAD_MIN = 0.35
 # The range of a bundled gauge is measured over this many days (a lunar month: springs and neaps).
 RANGE_DAYS = 29.5
 # FES2022b is not trusted in a closed basin of the Atlantic coast of Europe where it amplifies the tide of the open sea beside it by more
 # than this factor (Golfe du Morbihan: M2 3.0 m inside for 1.55 m outside; La Rance: 5.8 m for 3.5 m). The grid does not resolve the
 # narrow mouth of these basins and the amplitude grows unchecked inside. The region is the one where REFMAR lets us check it.
 BASIN_AMPLIFICATION_MAX = 1.5
+# The amplification starts at the mouth of the basin and grows inward: from a cell beyond the factor, the cells within this many cells
+# (about 3 km) that exceed this lower factor are dropped with it, so that the ramp is cut and not only its top.
+BASIN_AMPLIFICATION_RAMP = 1.25
+BASIN_RAMP_CELLS = 3
 BASIN_MIN_M2_M = 1.5
 BASIN_BOX = (41.0, 51.0, -6.0, 3.0)  # south, north, west, east (degrees)
 # "Open water": a cell with at least this share of water in the 11 x 11 cells (about 12 km) around it; its reference is the mean M2 of the
@@ -99,8 +106,9 @@ def closed_basin_cells(amplitude_m: np.ndarray, valid: np.ndarray, lat: np.ndarr
     """The cells (boolean, same shape as the grid) of a closed basin where FES2022b amplifies the M2 of the open sea beside it.
 
     A cell is one when it lies in ``BASIN_BOX``, its M2 is at least ``BASIN_MIN_M2_M`` and exceeds ``BASIN_AMPLIFICATION_MAX`` times the
-    mean M2 of the open-water cells around it. Measured on the whole grid: Golfe du Morbihan (9 cells), La Rance (1); the Cotentin, the
-    Mont-Saint-Michel bay, Arcachon, the Seine and the Gironde stay (their amplification is real and below the factor).
+    mean M2 of the open-water cells around it, together with the cells of its ramp (``BASIN_AMPLIFICATION_RAMP``). Measured on the whole
+    grid: Golfe du Morbihan and La Rance; the Cotentin, the Mont-Saint-Michel bay, Arcachon, the Seine and the Gironde stay (their
+    amplification is real, or below the factor with no cell beyond it next to it).
     """
     water = valid.astype(np.float64)
     near = _box_sum(water, OPEN_WATER_NEAR_CELLS) / (2 * OPEN_WATER_NEAR_CELLS + 1) ** 2
@@ -113,8 +121,13 @@ def closed_basin_cells(amplitude_m: np.ndarray, valid: np.ndarray, lat: np.ndarr
     lon = np.where(lon >= 180.0, lon - 360.0, lon)
     south, north, west, east = BASIN_BOX
     in_box = ((lat >= south) & (lat <= north))[:, None] & ((lon >= west) & (lon <= east))[None, :]
+    candidate = valid & in_box & (amplitude_m >= BASIN_MIN_M2_M)
     with np.errstate(invalid="ignore"):
-        return valid & in_box & (amplitude_m >= BASIN_MIN_M2_M) & (amplitude_m > BASIN_AMPLIFICATION_MAX * reference)
+        basin = candidate & (amplitude_m > BASIN_AMPLIFICATION_MAX * reference)
+        ramp = candidate & (amplitude_m > BASIN_AMPLIFICATION_RAMP * reference)
+    for _ in range(BASIN_RAMP_CELLS):
+        basin |= ramp & _dilate(basin, 1)
+    return basin
 
 
 def build_unified_arguments(fes_constituents: list[str], out_path: Path) -> None:
@@ -231,12 +244,25 @@ def _tide_model() -> Any:
     return tides.model()
 
 
+def low_water_spread(model: Any, constituents: tuple[str, ...], constants: np.ndarray) -> float:
+    """The spread (5th to 95th percentile) of the low waters of a lunar month over that of its high waters, from the fitted constants."""
+    from app.services import tides
+
+    mjd = 61_310.0 + np.arange(0.0, RANGE_DAYS * 2, 10.0 / 1440.0)
+    extremes = tides.find_extremes(mjd, model.harmonic_heights(model.constituent_indices(constituents), constants, mjd))
+    spread = {
+        kind: np.percentile([e.height_m for e in extremes if e.kind == kind], 95) - np.percentile([e.height_m for e in extremes if e.kind == kind], 5)
+        for kind in ("low", "high")
+    }
+    return float(spread["low"] / spread["high"]) if spread["high"] > 0 else 1.0
+
+
 def has_flat_floor(daily_lows_m: np.ndarray) -> bool:
     """True when a record of daily low waters has a flat floor: a gauge that dries out (or whose sensor sits on a sill) stops at the
     same level at every spring tide, so a large share of its low waters lie within ``FLAT_FLOOR_BAND_M`` of the lowest."""
     lows = np.asarray(daily_lows_m, dtype=np.float64)
     lows = lows[np.isfinite(lows)]
-    return bool(lows.size >= 20 and np.mean(lows <= lows.min() + FLAT_FLOOR_BAND_M) >= FLAT_FLOOR_SHARE)
+    return bool(lows.size >= 20 and np.ptp(lows) > 4 * FLAT_FLOOR_BAND_M and np.mean(lows <= lows.min() + FLAT_FLOOR_BAND_M) >= FLAT_FLOOR_SHARE)
 
 
 def _range_of(heights: np.ndarray) -> float:
@@ -248,7 +274,8 @@ def review_station(
 ) -> tuple[bool, float, str]:
     """Whether a fitted gauge may be bundled, and with which radius: ``(keep, radius_km, reason)``.
 
-    1. A gauge whose record has a flat floor (``daily_lows_m``, when the record is at hand) is dropped: it dries out.
+    1. A gauge whose record has a flat floor (``daily_lows_m``, when the record is at hand) is dropped: it dries out. So is one whose
+       fit shows the floor (``LOW_WATER_SPREAD_MIN``): the bundle keeps the constants only, and the floor is in them.
     2. An open-coast gauge must give the range of the sea model next to it (within ``OPEN_COAST_RANGE_TOLERANCE``) over a lunar month:
        a truncated tide gives a range far too small. Without a model cell within the gauge's radius there is nothing to compare.
     3. A confined gauge fitted on its raw series only (a river or an estuary: ``source`` is ``s1``) applies within
@@ -257,9 +284,12 @@ def review_station(
     radius = float(station["radius_km"])
     if daily_lows_m is not None and has_flat_floor(daily_lows_m):
         return False, radius, "the gauge dries out: its low waters have a flat floor"
+    constituents = tuple(station["constituents"])
+    constants = np.array([complex(*station["constituents"][name]) for name in constituents], dtype=np.complex128)
+    spread = low_water_spread(model, constituents, constants)
+    if spread < LOW_WATER_SPREAD_MIN:
+        return False, radius, f"its low waters are held on a floor (their spread is {spread:.2f} of the high waters')"
     if station.get("confinement", "open_coast") == "open_coast":
-        constituents = tuple(station["constituents"])
-        constants = np.array([complex(*station["constituents"][name]) for name in constituents], dtype=np.complex128)
         mjd = 60310.0 + 1_000.0 + np.arange(0.0, RANGE_DAYS, 10.0 / 1440.0)
         own = _range_of(model.harmonic_heights(model.constituent_indices(constituents), constants, mjd))
         try:
