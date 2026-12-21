@@ -64,9 +64,18 @@ def test_a_storm_within_a_day_turns_the_rain_tile_into_a_storm_tile() -> None:
 
 def test_a_weak_storm_is_possible_and_a_storm_now_says_until_when() -> None:
     weak = text(render(with_storms(ANGOULEME, {14: 0.2, 15: 0.4}))["home"])
-    assert "Orage possible demain de 11 h à 13 h" in weak and "0,4 éclairs" in weak
+    assert "Orage possible demain de 11 h à 13 h" in weak and "0,4 éclair /" in weak  # the singular under 2 in French
     now = text(render(with_storms(ANGOULEME, {0: 1.5, 1: 0.5}))["home"])
-    assert "Orage probable jusqu’à 23 h" in now and "Le plus fort maintenant · 2 éclairs / 100 km²" in now
+    assert "Orage probable jusqu’à 23 h" in now and "Le plus fort maintenant · 2 éclairs / 100 km²" in now  # 1.5 is written 2
+
+
+def test_one_strike_is_said_in_the_singular() -> None:
+    """« 1 éclairs / 100 km² » was written for a peak of 1 (vigie-web#434 for the app)."""
+    one = with_storms(ANGOULEME, {14: 0.2, 15: 1.0})
+    assert "Le plus fort vers 12 h · 1 éclair / 100 km²" in text(render(one)["home"])
+    english = text(render(one, lang="en")["home"])
+    assert "Strongest about 12:00 · 1 strike / 100 km²" in english
+    assert "0.4 strikes / 100 km²" in text(render(with_storms(ANGOULEME, {14: 0.2, 15: 0.4}), lang="en")["home"])
 
 
 def test_rain_within_the_hour_keeps_the_rain_tile_until_the_storm_is_there() -> None:
