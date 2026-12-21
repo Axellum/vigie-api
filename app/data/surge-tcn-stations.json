@@ -31,7 +31,7 @@
     "training_weather": "Open-Meteo ERA5 Historical Archive (CC BY 4.0)",
     "operational_eval_weather": "Open-Meteo Previous Runs API (previous_day1 and previous_day2, 100% coverage on test winter)"
   },
-  "overlap_note": "app/data/tides-harmonics-fr.json.gz (ADR 0105) was fitted on 2024-09-27 to 2026-09-27, overlapping the 2025-11-01 to 2026-04-30 test winter and including annual/semi-annual/fortnightly constituents (sa, ssa, mm, mf, msf, mtm, msqm). A future strict out-of-sample re-measurement should use harmonics fitted before 2025-11-01 or test on winter 2026-2027.",
+  "overlap_note": "app/data/tides-harmonics-fr.json.gz (ADR 0105) was fitted on 2024-09-27 to 2026-09-27, overlapping the 2025-11-01 to 2026-04-30 test winter and including long-period constituents (sa, ssa, mm, mf, msf, mtm, msqm). Strict zero-overlap verification (harmonics fitted <= 2025-10-31) confirmed no overlap inflation on the shipped weights (+24 h / +48 h op: strict49 +47.9% / +45.9%, strict42 +51.9% / +50.0%, pure FES2022b +36.7% / +34.7%, all 11/11 and 3/3 ADR 0056). Zero-overlap ablation proved tide-only gains only +3.3% (POD 0.00) while meteo+REFMAR drives +44.9% to +47.5% (3/3). Unseen summer/autumn 2026 improved MAE (+27.2% to +34.9% at +24 h, ~1% calm exceedances) with weak rare-event POD/FAR, confirming height-only use. Stress tests (gust +-1 h, datum +-8 cm, refmar-stations.json offsets, 5%/9% internal gaps) all stayed 3/3 ADR 0056. Live confirmation on winter 2026-2027 remains planned before default activation.",
   "metrics_atl_11_operational": {
     "baseline_hw_mae_cm": 13.2,
     "lead_24h": {

@@ -75,6 +75,78 @@ Measured on 20 random `(48, 13)` float32 windows against PyTorch `nn.GELU()` (50
 
 Latency on ARM Linux servers was not measured here.
 
-## 5. Disclosure of harmonic fit overlap
+## 5. Harmonic fit-overlap verification (strict zero-overlap `<= 2025-10-31`)
 
-`app/data/tides-harmonics-fr.json.gz` (ADR 0105) was fitted on `2024-09-27` to `2026-09-27` (overlapping the `2025-11-01` to `2026-04-30` test winter) and includes long-period constituents (`sa`, `ssa`, `mm`, `mf`, `msf`, `mtm`, `msqm`). Those constituents can absorb a fraction of the seasonal mean sea-level signal. The `SurgeTCN` weights themselves were trained strictly on `<= 2025-10-31`, with `datum_train_m` computed strictly on `<= 2025-10-31`. Re-scoring against winter 2026-2027 (or harmonics fitted strictly before `2025-11-01`) remains an open follow-up before default activation.
+`app/data/tides-harmonics-fr.json.gz` (ADR 0105) was fitted on `2024-09-27` to `2026-09-27` (overlapping the `2025-11-01` to `2026-04-30` test winter) and includes long-period constituents (`sa`, `ssa`, `mm`, `mf`, `msf`, `mtm`, `msqm`). To test whether that overlap inflated the reported gain, three additional zero-overlap tide baselines were built strictly from observations `<= 2025-10-31` (plus pure `FES2022b` with zero REFMAR fit) and evaluated on the same operational `previous-runs` winter test (`11` Atlantic/Channel gauges):
+
+- `strict49`: 49 FES nodal constituents fitted strictly on `2024-11-01` to `2025-10-31` (zero test overlap).
+- `strict42`: 42 constituents fitted strictly on `2024-11-01` to `2025-10-31`, excluding all long-period constituents (`sa`, `ssa`, `mm`, `mf`, `msf`, `mtm`, `msqm`).
+- `fes_only`: pure `FES2022b` ocean grid IDW (zero REFMAR harmonic fit).
+
+### 5a. Shipped pure-NumPy `SurgeTCN` across baselines and higher surge thresholds
+
+| Horizon & baseline | Base MAE (cm) | ADR 0017 (cm) | TCN (cm) | Gain | Stations | >= +20 cm POD/FAR (bias, n) | >= +30 cm POD/FAR (n) | >= +40 cm POD/FAR (n) | Calm `\|y\| < 10 cm` MAE (`>= +20 cm` FA) |
+| --- | ---: | ---: | ---: | ---: | :---: | --- | --- | --- | --- |
+| +24 h op (`adr0105`) | 13.2 | 12.3 | 6.9 | +47.4 % | 11/11 | 0.76 / 0.31 (-2.9 cm, n=497) | 0.65 / 0.45 (n=212) | 0.50 / 0.42 (n=90) | 5.8 cm (38/1718) |
+| +24 h op (`strict49`) | 14.0 | 12.9 | 7.3 | +47.9 % | 11/11 | 0.77 / 0.32 (-2.7 cm, n=559) | 0.63 / 0.47 (n=225) | 0.53 / 0.43 (n=96) | 6.2 cm (56/1564) |
+| +24 h op (`strict42`) | 14.6 | 13.3 | 7.0 | +51.9 % | 11/11 | 0.78 / 0.26 (-3.1 cm, n=632) | 0.66 / 0.36 (n=300) | 0.60 / 0.43 (n=114) | 5.8 cm (37/1570) |
+| +24 h op (`fes_only`) | 16.5 | 15.4 | 10.4 | +36.7 % | 11/11 | 0.78 / 0.36 (-3.2 cm, n=542) | 0.66 / 0.41 (n=272) | 0.61 / 0.43 (n=116) | 7.2 cm (68/1414) |
+| +48 h op (`adr0105`) | 13.2 | 13.1 | 7.3 | +44.5 % | 11/11 | 0.81 / 0.34 (-2.6 cm, n=496) | 0.70 / 0.46 (n=212) | 0.44 / 0.43 (n=90) | 6.2 cm (57/1712) |
+| +48 h op (`strict49`) | 14.0 | 13.9 | 7.6 | +45.9 % | 11/11 | 0.79 / 0.32 (-2.4 cm, n=558) | 0.66 / 0.47 (n=225) | 0.43 / 0.41 (n=96) | 6.4 cm (58/1560) |
+| +48 h op (`strict42`) | 14.6 | 14.4 | 7.3 | +50.0 % | 11/11 | 0.78 / 0.30 (-3.2 cm, n=630) | 0.69 / 0.34 (n=300) | 0.47 / 0.43 (n=114) | 6.1 cm (54/1566) |
+| +48 h op (`fes_only`) | 16.5 | 16.3 | 10.8 | +34.7 % | 11/11 | 0.79 / 0.38 (-3.4 cm, n=541) | 0.67 / 0.43 (n=272) | 0.43 / 0.49 (n=116) | 7.7 cm (83/1408) |
+
+The zero-overlap baselines confirm there is no overlap inflation: relative gain is unchanged or slightly higher on `strict49` (`+47.9 %` / `+45.9 %`) and `strict42` (`+51.9 %` / `+50.0 %`) than on `adr0105` (`+47.4 %` / `+44.5 %`), and even pure `FES2022b` passes all 3 ADR 0056 criteria at both horizons. Higher-surge thresholds (`>= +30 cm` and `>= +40 cm`) show higher false-alarm ratios (`0.34` to `0.49`) and lower detection at `+48 h` for `>= +40 cm` (`0.43` to `0.47`), reinforcing that Météo-France's official *vagues-submersion* vigilance must remain the only coastal flooding warning.
+
+### 5b. Fully zero-overlap retrain & ablation (harmonics, datum, and TCN all fitted `<= 2025-10-31`)
+
+Evaluated on operational `previous-runs` (`previous_day1` for `+24 h`, `previous_day2` for `+48 h`, 11 Atlantic/Channel gauges):
+
+| Variant | Base -> TCN (cm) | Gain | Stations (/11) | Events >= +20 cm | POD / FAR | Event bias | ADR 0056 |
+| --- | --- | ---: | :---: | ---: | --- | ---: | :---: |
+| `strict49` A. Tide-only (0 weather, 0 REFMAR) | 14.0 -> 13.6 | +3.3 % | 9/11 | 561 | 0.00 / 0.67 | -30.9 cm | 1/3 |
+| `strict49` B. Meteo + REFMAR (no tide inputs) +24 h op | 14.0 -> 7.7 | +44.9 % | 10/11 | 559 | 0.86 / 0.38 | -0.3 cm | 3/3 |
+| `strict49` C. Full TCN +24 h op | 14.0 -> 6.9 | +50.7 % | 11/11 | 559 | 0.81 / 0.30 | -0.1 cm | 3/3 |
+| `strict49` C. Full TCN +48 h op | 14.0 -> 7.2 | +48.8 % | 11/11 | 558 | 0.77 / 0.28 | -2.8 cm | 3/3 |
+| `strict42` B. Meteo + REFMAR (no tide, no `sa`/`ssa`) +24 h op | 14.6 -> 7.6 | +47.5 % | 11/11 | 632 | 0.92 / 0.40 | +1.2 cm | 3/3 |
+| `strict42` C. Full TCN (no `sa`/`ssa`) +24 h op | 14.6 -> 6.6 | +54.8 % | 11/11 | 632 | 0.81 / 0.28 | -1.1 cm | 3/3 |
+| `strict42` C. Full TCN (no `sa`/`ssa`) +48 h op | 14.6 -> 7.4 | +49.4 % | 11/11 | 630 | 0.83 / 0.29 | -0.4 cm | 3/3 |
+
+Unlike the old EOT20 ablation (where tide-only gained `+12.0 %` by fixing harmonic error), tide-only on `strict49` gains only `+3.3 %` (POD `0.00`), while weather + REFMAR persistence alone drives `+44.9 %` to `+47.5 %` (3/3 ADR 0056).
+
+The bundled weights (`surge-tcn-lead24h.npz` and `surge-tcn-lead48h.npz`) remain aligned with `ADR 0105` because `GET /v1/tides` serves `ADR 0105` harmonics in production. A live confirmation on winter `2026-2027` remains planned before default activation.
+
+## 6. Unseen summer/autumn 2026 holdout (`2026-05-01` to `2026-10-31`, ERA5)
+
+Shipped pure-NumPy `SurgeTCN` evaluated on the 6 unseen calmer months (11 Atlantic/Channel gauges, ERA5 reanalysis):
+
+| Horizon & baseline | Base -> TCN (cm) | Gain | Stations (/11) | >= +20 cm POD/FAR (bias, n) | Calm `\|y\| < 10 cm` MAE (`>= +20 cm` FA) |
+| --- | --- | ---: | :---: | --- | --- |
+| +24 h (`adr0105`) | 8.7 -> 5.7 | +34.9 % | 10/11 | 0.53 / 0.57 (-5.9 cm, n=80) | 4.8 cm (27/2635, ~1.0 %) |
+| +24 h (`strict49`) | 9.4 -> 6.8 | +27.3 % | 11/11 | 0.40 / 0.66 (-8.4 cm, n=68) | 5.2 cm (23/2503, ~0.9 %) |
+| +24 h (`strict42`) | 9.5 -> 7.0 | +27.2 % | 10/11 | 0.37 / 0.62 (-11.0 cm, n=75) | 5.4 cm (22/2403, ~0.9 %) |
+| +48 h (`adr0105`) | 8.7 -> 6.0 | +30.7 % | 10/11 | 0.48 / 0.57 (-6.7 cm, n=79) | 5.1 cm (27/2636) |
+| +48 h (`strict49`) | 9.4 -> 7.2 | +22.7 % | 11/11 | 0.31 / 0.72 (-10.0 cm, n=67) | 5.7 cm (21/2504) |
+| +48 h (`strict42`) | 9.5 -> 7.2 | +24.2 % | 11/11 | 0.28 / 0.64 (-13.0 cm, n=74) | 5.8 cm (19/2403) |
+
+Height error improves reliably in summer (`10/11` to `11/11` stations) and calm-weather exceedances stay near `1 %`, but detection/false-alarm scores on rare summer surge events (`67` to `80` events) are weak (`POD 0.28` to `0.53`, `FAR 0.57` to `0.72`), further confirming that `SurgeTCN` should provide a height adjustment only, never a flooding alert.
+
+## 7. Operational stress tests (`+24 h op`, shipped pure-NumPy `SurgeTCN`)
+
+Run on `strict49` (except `refmar-stations.json` `offset_m`, run on `adr0105`), 11 Atlantic/Channel gauges:
+
+| Perturbation | Base (cm) | TCN (cm) | Gain | Stations (/11) | >= +20 cm POD / FAR |
+| --- | ---: | ---: | ---: | :---: | --- |
+| Baseline `strict49` +24 h | 14.0 | 7.3 | +47.9 % | 11/11 | 0.77 / 0.32 |
+| Gust shift `+1 h` (ADR 0080 check) | 14.0 | 7.3 | +48.0 % | 11/11 | 0.77 / 0.31 |
+| Gust shift `-1 h` (ADR 0080 check) | 14.0 | 7.3 | +47.8 % | 11/11 | 0.77 / 0.31 |
+| Datum drift `+5 cm` | 14.0 | 8.3 | +41.2 % | 11/11 | 0.83 / 0.36 |
+| Datum drift `-5 cm` | 14.0 | 7.0 | +50.1 % | 11/11 | 0.70 / 0.25 |
+| Datum drift `+8 cm` | 14.0 | 9.0 | +35.8 % | 11/11 | 0.86 / 0.39 |
+| Datum drift `-8 cm` | 14.0 | 7.2 | +48.9 % | 11/11 | 0.65 / 0.22 |
+| Using `refmar-stations.json` `offset_m` (`adr0105`) | 13.2 | 7.8 | +40.7 % | 11/11 | 0.79 / 0.38 |
+| `5 %` random internal gaps (rows 0..46, meteo + persist) | 14.0 | 7.3 | +47.7 % | 11/11 | 0.76 / 0.32 |
+| `9 %` random internal gaps (near 90 % gate) | 14.0 | 7.4 | +47.5 % | 11/11 | 0.75 / 0.31 |
+
+All tested perturbations stay **3/3 ADR 0056** (`11/11` stations improved). Datum drift is the main sensitivity (`+8 cm` raises MAE from `7.3` to `9.0 cm` and FAR from `0.32` to `0.39`), so keeping per-station `datum_train_m` aligned with the training reference remains important.
+
