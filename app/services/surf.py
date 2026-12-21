@@ -2,7 +2,7 @@
 
 The spots are ``app/data/surf-spots.json`` (``tools/build_spots.py``: OpenStreetMap, GIP Littoral and SHOM Natures de fond 1/50 000).
 For each hour of the days asked: the sea state, the primary and secondary swell and the wind waves (MFWAM), the wind (Open-Meteo),
-the tide (EOT20), and what Vigie works out from them, named in ``derived``. The rating gives each criterion its points by the
+the tide (FES2022b), and what Vigie works out from them, named in ``derived``. The rating gives each criterion its points by the
 thresholds of ``RULES`` (ours, not a surf school's), leaves out a criterion whose value is unknown and says so, and never guesses
 a value.
 
