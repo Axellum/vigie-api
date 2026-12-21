@@ -287,6 +287,7 @@ const TEXT = {
     iso_above_base: '0&nbsp;°C au-dessus du pied', iso_said: '{w}, d\u2019après les températures', iso_vigie: 'calcul de Vigie entre pied et haut',
     iso_note_derived: 'Iso 0&nbsp;°C en pointillés (\u2248 dans le tableau)&nbsp;: placée par Vigie entre les températures du pied et du haut, là où celle du modèle les contredisait.',
     iso_note_marks: '{m}&nbsp;: ce que disent les températures du pied et du haut, là où l\u2019iso 0&nbsp;°C du modèle les contredisait.',
+    iso_note_inversion: 'Plus froid au pied qu\u2019en haut (inversion)&nbsp;: l\u2019iso 0&nbsp;°C reste celle du modèle.',
     fresh_snow: 'Neige fraîche', snow_none: 'rien sur {n} jours', chance_p: 'chance {p}&nbsp;%',
     aval_no_bulletin: 'pas de bulletin', aval_not_covered: 'non couvert', aval_bulletin: 'Bulletin d\u2019avalanches',
     aval_above: 'au-dessus de {a}', aval_below: 'en dessous de {b}', aval_between: 'de {a} à {b}', aval_all: 'à toutes les altitudes',
@@ -532,6 +533,7 @@ const TEXT = {
     iso_above_base: '0&nbsp;°C above the base', iso_said: '{w}, from the temperatures', iso_vigie: 'Vigie\u2019s, between base and top',
     iso_note_derived: 'Dotted freezing level (\u2248 in the table): placed by Vigie between the temperatures of the base and of the top, where the model\u2019s contradicted them.',
     iso_note_marks: '{m}: what the temperatures of the base and of the top say, where the model\u2019s freezing level contradicted them.',
+    iso_note_inversion: 'Colder at the base than at the top (inversion): the freezing level stays the model\u2019s.',
     fresh_snow: 'Fresh snow', snow_none: 'none in {n} days', chance_p: '{p}&nbsp;% chance',
     aval_no_bulletin: 'no bulletin', aval_not_covered: 'not covered', aval_bulletin: 'Avalanche bulletin',
     aval_above: 'above {a}', aval_below: 'below {b}', aval_between: 'from {a} to {b}', aval_all: 'at every altitude',
@@ -5210,6 +5212,9 @@ function isoOfHour(top, base, S) {
   const iso = top?.freezing_level_m;
   if (!num(iso)) return null;
   const tt = num(S.top_m) && num(top.temp_c) ? top.temp_c : null, tb = num(S.base_m) && num(base?.temp_c) ? base.temp_c : null;
+  // An inversion (below 0 °C at the foot, above it at the top): the air does not cool going up, so the rule below, which supposes it
+  // does, says nothing, and no level is placed between the two temperatures. The model's level stays, and the page says why.
+  if (tt !== null && tb !== null && tb < 0 && tt > 0) return { kind: 'model', m: iso, inversion: true };
   const wrong = (t, m) => t !== null && ((t < 0 && iso > m) || (t > 0 && iso < m));
   if (!wrong(tt, S.top_m) && !wrong(tb, S.base_m)) return { kind: 'model', m: iso };
   if (tt !== null && tb !== null) {
@@ -5221,15 +5226,19 @@ function isoOfHour(top, base, S) {
   return { kind: t < 0 ? 'below' : 'above', at, m };
 }
 const isoBeyond = (g) => g.kind === 'below' || g.kind === 'above';
+// The figure a level is written with: Vigie's to the nearest 50 m, half up (two temperatures and a straight line do not give the
+// metre: 1 455 is written 1 450, 1 475 is written 1 500), the others to the metre.
+const isoFigure = (g) => (g.kind === 'derived' ? Math.floor(g.m / 50 + 0.5) * 50 : Math.round(g.m));
 // A level of the table: the model's, Vigie's (after an approximately-equal sign) or the end it is beyond (< the foot, > the top).
-const isoCell = (c, g, S) => (g ? toned(c, `${{ derived: '\u2248', below: '&lt;', above: '&gt;' }[g.kind] || ''}${Math.round(g.m)}`, 'iso0',
+const isoCell = (c, g, S) => (g ? toned(c, `${{ derived: '\u2248', below: '&lt;', above: '&gt;' }[g.kind] || ''}${isoFigure(g)}`, 'iso0',
   g.kind === 'below' ? g.m - 1 : g.kind === 'above' ? g.m + 1 : g.m, S) : null);
 // The words under the table of the Area tab, when the level of an hour was not the model's: what replaced it, and why.
 function isoNote(c, isos) {
   const kinds = new Set(isos.filter(Boolean).map((g) => (isoBeyond(g) ? `${g.kind}_${g.at}` : g.kind)));
   const marks = [['below_base', '\u25BC', '&lt;'], ['below_top', '\u25BC', '&lt;'], ['above_base', '\u25B2', '&gt;'], ['above_top', '\u25B2', '&gt;']]
     .filter(([k]) => kinds.has(k)).map(([k, glyph, sign]) => `${glyph} ${c.t(`iso_${k}`)} (${sign})`);
-  const notes = [kinds.has('derived') ? c.t('iso_note_derived') : '', marks.length ? c.t('iso_note_marks', { m: marks.join(', ') }) : ''].filter(Boolean);
+  const notes = [kinds.has('derived') ? c.t('iso_note_derived') : '', marks.length ? c.t('iso_note_marks', { m: marks.join(', ') }) : '',
+    isos.some((g) => g?.inversion) ? c.t('iso_note_inversion') : ''].filter(Boolean);
   return notes.length ? `<div class="note" style="margin-top:2px">${notes.join(' ')}</div>` : '';
 }
 
@@ -5244,7 +5253,7 @@ function mountainTiles(c, M, S, narrowAsked = false) {
   }
   // The level of each hour checked against the temperatures of the top and of the base (`isoOfHour`).
   const byTs = new Map(hoursFrom(c, M.base).map((h) => [h.time_utc, h]));
-  const iso = hoursFrom(c, top).map((h) => ({ t: h.time_utc, g: isoOfHour(h, byTs.get(h.time_utc), S) })).filter((x) => x.g);
+  const iso = hoursFrom(c, top).slice(0, MOUNTAIN_HOURS).map((h) => ({ t: h.time_utc, g: isoOfHour(h, byTs.get(h.time_utc), S) })).filter((x) => x.g);
   if (iso.length) {
     const g = iso[0].g;
     let v, det, col;
@@ -5254,12 +5263,17 @@ function mountainTiles(c, M, S, narrowAsked = false) {
       det = c.t('iso_said', { w: c.t(`iso_${g.kind}_${g.at}`) });
       col = g.kind === 'below' ? (g.at === 'base' ? P.ramp[0] : P.ramp[1]) : g.at === 'top' ? P.jaune : P.ramp[1];
     } else {
-      const line = iso.filter((x) => !isoBeyond(x.g)), now = g.m;
-      const hi = line.reduce((a, x) => (x.g.m > a.g.m ? x : a), line[0]), lo = line.reduce((a, x) => (x.g.m < a.g.m ? x : a), line[0]);
-      const up = hi.g.m - now, down = now - lo.g.m;
-      det = g.kind === 'derived' ? c.t('iso_vigie') : up >= 100 && up >= down ? c.t('iso_up', { v: metres(c, hi.g.m), d: dayLong(c, hi.t) })
-        : down >= 100 ? c.t('iso_down', { v: metres(c, lo.g.m), d: dayLong(c, lo.t) }) : c.t('iso_steady');
-      v = `${g.kind === 'derived' ? '\u2248&nbsp;' : ''}${metres(c, now)}`;
+      // Where it goes, from the model's levels the temperatures agree with alone, in the 72 hours of the Area tab: never a level Vigie
+      // placed, nor an end a level is beyond. Vigie's level now: what it is, as the note of the Area tab says it, and no extreme.
+      const line = iso.filter((x) => x.g.kind === 'model'), now = g.m;
+      if (g.kind === 'derived' || !line.length) det = c.t('iso_vigie');
+      else {
+        const hi = line.reduce((a, x) => (x.g.m > a.g.m ? x : a), line[0]), lo = line.reduce((a, x) => (x.g.m < a.g.m ? x : a), line[0]);
+        const up = hi.g.m - now, down = now - lo.g.m;
+        det = up >= 100 && up >= down ? c.t('iso_up', { v: metres(c, hi.g.m), d: dayLong(c, hi.t) })
+          : down >= 100 ? c.t('iso_down', { v: metres(c, lo.g.m), d: dayLong(c, lo.t) }) : c.t('iso_steady');
+      }
+      v = `${g.kind === 'derived' ? '\u2248&nbsp;' : ''}${metres(c, isoFigure(g))}`;
       // Its colour against the station: below the base, between, above the top (rain likely up there).
       col = num(S.base_m) && now <= S.base_m ? P.ramp[0] : now >= S.top_m ? P.jaune : P.ramp[1];
     }
@@ -5597,13 +5611,31 @@ function mountainRibbon(c, rows, index, S) {
     const marks = [S.top_m, S.base_m].filter(num), vs = [...iso.filter(num), ...marks], lo = Math.min(...vs), hi = Math.max(...vs), top = iTop + 22, bot = wTop - 14;
     const Y = (v) => bot - ((v - lo) / Math.max(hi - lo, 300)) * (bot - top);
     words += word(c.t('mtn_ribbon_iso'), lx, iTop + 12, fs - 1, 700, P.t2, 'start');
+    // the hours whose level is beyond the foot or the top by the temperatures: triangles on the outer side of that end's line,
+    // pointing out of the area: one for a run of up to 6 hours, then one more for each 6 hours past its first hour
+    const beyond = [];
+    rows.forEach((r, i) => {
+      const g = isos[i];
+      if (!g || !isoBeyond(g)) return;
+      const run = beyond[beyond.length - 1];
+      if (run && run.kind === g.kind && run.at === g.at && r.t - run.t === 3600) run.t = r.t; else beyond.push({ kind: g.kind, at: g.at, m: g.m, t0: r.t, t: r.t });
+    });
+    const marksOut = beyond.flatMap((b) => {
+      const n = Math.floor((b.t - b.t0) / 21600) + 1;
+      return Array.from({ length: n }, (_, k) => ({ m: b.m, down: b.kind === 'below', x: n === 1 ? (X(b.t0) + X(b.t)) / 2 : X(b.t0) + ((X(b.t) - X(b.t0)) * k) / (n - 1) }));
+    });
     [[S.top_m, 'mtn_line_top', 'end'], [S.base_m, 'mtn_line_base', 'start']].forEach(([m, key, anchor]) => {
       if (!num(m)) return;
       // The base's words above its line, or under it when there they would touch the words of the freezing level or be crossed by
       // the line of the top (an area of 200 m under a freezing level far below: "Pied 1 800 m" stuck under "Iso 0 °C (m)").
-      const y = Y(m), under = anchor === 'start' && (y - 4 - (fs - 1) < iTop + 16 || (num(S.top_m) && y - Y(S.top_m) < fs + 5));
+      const y = Y(m), said = c.t(key, { m: metres(c, m) }), x0 = anchor === 'end' ? w - 3 - wide1(said, fs - 1) : lx, x1 = x0 + wide1(said, fs - 1);
+      let under = anchor === 'start' && (y - 4 - (fs - 1) < iTop + 16 || (num(S.top_m) && y - Y(S.top_m) < fs + 5));
+      // Triangles of this end on the side of its words, under them (the last hours of a warm day above the top: three were drawn
+      // under "Sommet 2 400 m"): the words go to the other side of the line, if none stand there.
+      const hit = (down) => marksOut.some((d) => d.m === m && d.down === down && d.x + 4.5 >= x0 - 2 && d.x - 4.5 <= x1 + 2);
+      if (hit(under) && !hit(!under)) under = !under;
       s += `<line x1="0" x2="${w}" y1="${r1(y)}" y2="${r1(y)}" stroke="${P.t3}" stroke-dasharray="4 4"/>`;
-      words += word(c.t(key, { m: metres(c, m) }), anchor === 'end' ? w - 3 : lx, under ? y + fs : y - 4, fs - 1, 600, P.t2, anchor);
+      words += word(said, anchor === 'end' ? w - 3 : lx, under ? y + fs : y - 4, fs - 1, 600, P.t2, anchor);
     });
     // runs of hours in a row, the model's level in a full line and Vigie's in a dotted one (the line goes on from one to the other):
     // a gap in the freezing level is a gap in the line
@@ -5616,21 +5648,9 @@ function mountainRibbon(c, rows, index, S) {
     runs.filter((r) => r.pts.length > 1).forEach((r) => {
       s += `<path d="${smooth(r.pts)}" fill="none" stroke="${P.pluie}" ${r.kind === 'model' ? 'stroke-width="2.6"' : 'stroke-width="2.2" stroke-dasharray="2 5"'} stroke-linecap="round"/>`;
     });
-    // the hours whose level is beyond the foot or the top by the temperatures: triangles on the outer side of that end's line,
-    // pointing out of the area: one for a run of up to 6 hours, then one more for each 6 hours past its first hour
-    const beyond = [];
-    rows.forEach((r, i) => {
-      const g = isos[i];
-      if (!g || !isoBeyond(g)) return;
-      const run = beyond[beyond.length - 1];
-      if (run && run.kind === g.kind && run.at === g.at && r.t - run.t === 3600) run.t = r.t; else beyond.push({ kind: g.kind, at: g.at, m: g.m, t0: r.t, t: r.t });
-    });
-    beyond.forEach((b) => {
-      const down = b.kind === 'below', y = Y(b.m) + (down ? 3 : -3), tip = y + (down ? 6 : -6), n = Math.floor((b.t - b.t0) / 21600) + 1;
-      for (let k = 0; k < n; k++) {
-        const x = n === 1 ? (X(b.t0) + X(b.t)) / 2 : X(b.t0) + ((X(b.t) - X(b.t0)) * k) / (n - 1);
-        s += `<path d="M${r1(x - 4.5)} ${r1(y)}L${r1(x + 4.5)} ${r1(y)}L${r1(x)} ${r1(tip)}Z" fill="${P.pluie}"/>`;
-      }
+    marksOut.forEach(({ m, down, x }) => {
+      const y = Y(m) + (down ? 3 : -3), tip = y + (down ? 6 : -6);
+      s += `<path d="M${r1(x - 4.5)} ${r1(y)}L${r1(x + 4.5)} ${r1(y)}L${r1(x)} ${r1(tip)}Z" fill="${P.pluie}"/>`;
     });
     s += `<line x1="0" x2="${w}" y1="${wTop}" y2="${wTop}" stroke="${P.filet}"/>`;
     isoY = Y;
