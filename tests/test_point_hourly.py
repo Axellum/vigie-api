@@ -221,13 +221,15 @@ async def test_open_meteo_hourly_world_point_compact_vs_full(sim_clock: SimClock
     assert full_point.hourly[0].time_utc == BASE_UTC
     assert full_point.pressure_history[-1].time_utc == BASE_UTC - 3600
     assert full_point.air_hourly[0].time_utc == BASE_UTC
-    # The hourly part, then GFS's freezing levels, read with it and kept in its entry (ADR 0103).
+    # The hourly part, then GFS's freezing levels of the cell, in an entry of their own (ADR 0103).
     assert [r.url.params.get("models") for r in om_provider.with_param("past_hours")] == [None, "gfs_global"]
 
-    # Cached for 6 hours: polling again 3 hours later does not re-fetch om-hourly.
+    # Cached for 6 hours: polling again 3 hours later does not re-fetch om-hourly. GFS's answer here has no level (this router
+    # answers it with the hourly payload): kept 10 minutes only, it is asked again.
     sim_clock.advance(3 * 3600.0)
     cached_point = await service.build_point_response(40.71, -74.01, device_type=DeviceType.WEB, compact=False)
-    assert cached_point.hourly is not None and len(om_provider.with_param("past_hours")) == 2
+    assert cached_point.hourly is not None
+    assert [r.url.params.get("models") for r in om_provider.with_param("past_hours")] == [None, "gfs_global", "gfs_global"]
 
 
 @pytest.mark.asyncio

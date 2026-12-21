@@ -16,7 +16,7 @@ from app.models.schemas import POINTS_MAX, DeviceType
 from app.services import aggregator as aggregator_module
 from tests.conftest import World
 from tests.helpers import SimClock, make_service
-from tests.test_point_elevation import CHAMONIX, is_freezing_request, open_meteo_router
+from tests.test_point_elevation import CHAMONIX, gfs_freezing, is_freezing_request, open_meteo_router
 
 ANNECY = (45.9, 6.13)  # another cell than Chamonix (0.05 deg grid)
 CHAMONIX_NEXT_DOOR = (45.921, 6.871)  # the same forecast cell as Chamonix
@@ -173,10 +173,12 @@ async def test_points_medium_range_returns_3h_steps_up_to_168h_without_extra_ups
     orig_answer = base_daily.answer
 
     def answer_14d(request: Any) -> Any:
-        if "daily" in request.url.params:
-            import httpx
+        import httpx
 
+        if "daily" in request.url.params:
             return httpx.Response(200, json={"utc_offset_seconds": 7200, "daily": daily_14})
+        if is_freezing_request(request):  # GFS with levels: kept 6 hours (an answer without one, 10 minutes)
+            return httpx.Response(200, json=gfs_freezing())
         assert orig_answer is not None
         return orig_answer(request)
 
@@ -184,7 +186,7 @@ async def test_points_medium_range_returns_3h_steps_up_to_168h_without_extra_ups
     service = make_service(tmp_path / "medium.db", open_meteo=OpenMeteoCollector(http_client=base_daily.client()))
 
     default_resp = await service.build_points_response([CHAMONIX], hours=72, days=14)
-    assert len(base_daily.requests) == 4  # now, daily, hourly once, and the freezing level of GFS with it (ADR 0103)
+    assert len(base_daily.requests) == 4  # now, daily, hourly once, and the freezing levels of GFS of the cell (ADR 0103)
     assert sum(is_freezing_request(r) for r in base_daily.requests) == 1
     assert default_resp.places[0].medium_hourly is None
     assert len(default_resp.places[0].hourly) == 72
@@ -203,7 +205,7 @@ async def test_points_medium_range_returns_3h_steps_up_to_168h_without_extra_ups
     sim_clock.advance(4 * 3600)
     aged_resp = await service.build_points_response([CHAMONIX], hours=72, days=14, medium_range=True)
     assert len([r for r in base_daily.with_param("past_hours") if not is_freezing_request(r)]) == 1
-    assert sum(is_freezing_request(r) for r in base_daily.requests) == 1  # nor the freezing level read with it
+    assert sum(is_freezing_request(r) for r in base_daily.requests) == 1  # nor the freezing levels, kept as long
     aged_place = aged_resp.places[0]
     assert aged_place.medium_hourly is not None
     assert aged_place.medium_hourly[0].time_utc > aged_place.hourly[-1].time_utc

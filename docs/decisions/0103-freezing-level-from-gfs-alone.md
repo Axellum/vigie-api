@@ -53,23 +53,32 @@ Each was set against what the temperatures of Vigie (AROME, at the top and at th
 
 **The freezing level is that of GFS 0.25° alone (`models=gfs_global`), asked without an altitude.**
 
-- It is read in a request of its own (`freezing_level_height`, 78 hours ahead, 24 behind, weight 1), made with the hourly part and
-  kept with it (`OpenMeteoCollector._freezing_levels`). The hourly part no longer asks for it: 17 variables, weight 1.7.
+- It is read in a request of its own (`freezing_level_height`, 78 hours ahead, 24 behind, weight 1), once the hourly part is had,
+  and kept in **an entry of its own, keyed by the cell of the forecast grid alone**, without the altitude
+  (`OpenMeteoCollector.fetch_freezing_levels`): the top and the foot of a ski area read the same entry, by construction, with one
+  request, whenever each is asked. The hourly part no longer asks for it: 17 variables, weight 1.7.
 - Every hour of the hourly part gets the level of GFS of the same hour, or none (`with_freezing_levels`). The hours of a model asked
   by its name (`model=icon_d2`…) keep the level of GFS too. The hours of the Météo-France models get it as before
   (`with_freezing_level`).
-- A place therefore has one freezing level, the same whatever `elevation` is asked. The top and the foot of a ski area ask the
-  same request.
-- When GFS cannot be read (an error, a timeout), the hours have no freezing level (`null`); the forecast is served as it is and the
-  breaker of the source does not count it. Never another model's. Read with the hourly part, the level is not asked again before
-  it: a failure leaves the hours of that cell without a level until the part is read again (6 hours at most). A read ahead of the
-  main towns asks our own instance only, as for the rest of the part (ADR 0087).
+- A place therefore has one freezing level, the same whatever `elevation` is asked.
+- An answer with levels is kept 6 hours, as the hourly part. **An answer without a single level, or a read that fails (an error, a
+  timeout, a refusal of the budget of the public API), is tried again after 10 minutes at most** (`FREEZING_RETRY_S`): the answer is kept that long, the failure held that
+  long without a request. Meanwhile the hours have no freezing level (`null`), never another model's nor an older run's; the
+  forecast is served as it is, and the breaker of the source does not count the failure (a model that one instance does not sync
+  must not stop the weather). While our own instance is late, the levels it gave stand in within the grace of ADR 0039, as the
+  hourly part read with them does.
+- A read ahead of the main towns asks our own instance only, as for the rest (ADR 0087); when it gets no level it keeps nothing,
+  neither the answer nor the failure, so the next visitor asks again, the public API after our instance.
+- The freezing levels of the 600 cells read ahead are held against the cap of the cache like their parts: about 2,400 entries,
+  more than the 2,048 (half of 4,096) that may be held. The cache of Open-Meteo is a third larger (5,461 entries): a place read with
+  its hours has four entries, the fourth small (one variable), and the places visitors ask keep the room they had.
 - The field keeps its name, `freezing_level_m`. Its description says where it comes from and that it may disagree with
   `temp_c` in a valley or near a summit.
 
 GFS was chosen over the interpolated profile because it is already synced by Vigie's instance of Open-Meteo outside France, needs no
 pressure levels and agrees best with the temperatures when the whole slope is below 0 °C; and over ICON asked at a single altitude
-because GFS gives the same answer at every altitude by construction, while ICON depends on the cell the altitude picks.
+because GFS does not depend on the altitude asked (measured: the same level with and without `elevation`, every hour) and, kept once
+per cell, gives one level per place by construction, while ICON depends on the cell the altitude picks.
 
 ## Consequences
 
@@ -79,13 +88,20 @@ because GFS gives the same answer at every altitude by construction, while ICON 
   below the foot, never above the top; the foot was then at +0.9 °C in the median, +3.4 °C at most. The clients do not draw a level that contradicts the temperatures
   they show: the card, the site and the app write instead what the temperatures say (0 °C below the foot, or above the top). That
   is done in the clients.
-- In the lowlands the level is a little further from AROME's profile than ICON's was (about 25 to 45 m on average at Paris and
-  Lyon).
-- One more request per read of the hourly part, of weight 1, to the same instance; the top and the foot of a ski area ask the same
-  URL. Read with the hourly part, it is kept as long as it (6 hours).
-- Which instance the API of the server reads (`VIGIE_OPEN_METEO_FORECAST_URL`) is set in `~/vigie/api.env` on the server, not in
-  this repository: **not verified** here. The world instance syncs `ncep_gfs025` with `freezing_level_height`
-  (`meteo_france_api/deploy/oracle/docker-compose.yml`); whether it answers `models=gfs_global` is **not verified** either. If it
-  does not, the request goes to the public API like any request the instance cannot answer, counted by the fallback metric and its
-  alert. To check after the deployment.
+- In the lowlands GFS is a little further from AROME's profile than ICON was. Measured on 2026-12-21, mean gap to the profile:
+  Paris, ICON 105 m, GFS 129 m; Lyon, ICON 138 m, GFS 184 m (the study above, every 3 hours); in the review of this change, Lyon
+  ICON 101 m, GFS 180 m, Brest 119 m each. Accepted for one source everywhere.
+- **Measured on one winter day only** (72 hours from 2026-12-21, cold air in the valleys). A summer freezing level, near 3,500 to
+  4,500 m, above most tops, was not checked against the temperatures; neither was a warm layer above a cold valley (an inversion),
+  where the temperatures at the top and at the foot do not say where 0 °C is.
+- One more request per cell of the forecast grid and 6 hours, of weight 1, to the same instance (10 minutes when it gives no
+  level); the top and the foot of a ski area share it. The read ahead of the 600 main towns asks 600 more per 6 hours, about 100 an
+  hour, of our own instance, never of the public API.
+- Which instance the API of the server reads, and whether it answers, was checked on the server, read only, on 2026-12-21 at about
+  08:25 (Paris time): `VIGIE_OPEN_METEO_FORECAST_URL` is the world instance (`http://host.containers.internal:8081/v1/forecast`),
+  which syncs `ncep_gfs025` with `freezing_level_height` (`meteo_france_api/deploy/oracle/docker-compose.yml`); asked
+  `models=gfs_global&hourly=freezing_level_height` at 45.92, 6.87, it answered HTTP 200 in 0.03 s, 24 values, none empty
+  (1,300, 1,310 and 1,330 m from 00:00 to 02:00 UTC, at its node 45.981, 6.797, about 8 km away on the grid of 0.25 degree;
+  `best_match` gave 1,300, 1,260 and 1,250 m). The instance of France (port 8080) has no GFS: an answer of an instance without
+  levels goes to the public API for a visitor, like any request the instance cannot answer, counted by the fallback metric.
 - Overseas (AROME outre-mer), the hours still have no freezing level, as before.

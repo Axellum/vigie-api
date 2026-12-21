@@ -29,7 +29,8 @@ from app.services.towns_weather import load_towns, self_hosted_forecast_url
 log = logging.getLogger(__name__)
 
 # One place of the forecast is about 165 kB in the cache (its three parts, measured on 2026-11-24): 600 places are about 100 MB, and
-# 1,800 of the 4,096 entries the collector keeps, which leaves room for the places visitors ask.
+# 2,400 of the 5,461 entries the collector keeps (the three parts and GFS's freezing levels of each cell, ADR 0103), which leaves
+# room for the places visitors ask.
 POINTS_WARM_CELLS = 600
 # A little under the 15 minutes of the "now" part.
 POINTS_WARM_INTERVAL_S = 840.0

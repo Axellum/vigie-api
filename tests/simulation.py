@@ -495,10 +495,22 @@ class Upstream:
             return self._firms_area(request) if request.url.path.startswith("/api/") else self._firms(request)
         return httpx.Response(200, json=self._payload(source, params))
 
+    def _gfs_freezing_levels(self, offset_s: int, params: dict[str, str]) -> dict[str, Any]:
+        """GFS's freezing levels, as Open-Meteo gives them (``models=gfs_global``): one per hour, from the hours past to those ahead
+        that were asked, in local time (ADR 0103). A level every hour: the answer is kept 6 hours, as the real one."""
+        start = int(self.clock.time()) // 3600 * 3600 - int(params.get("past_hours", 0)) * 3600
+        hours = int(params.get("past_hours", 0)) + int(params.get("forecast_hours", 0))
+        times = [
+            datetime.fromtimestamp(start + 3600 * i + offset_s, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M") for i in range(hours)
+        ]
+        return {"utc_offset_seconds": offset_s, "hourly": {"time": times, "freezing_level_height": [1500.0] * hours}}
+
     def _payload(self, source: str, params: dict[str, str]) -> Any:
         stamp_ms = int(self.clock.time() * 1000)
         if source == "open_meteo_hd":
             full = samples.open_meteo_payload()
+            if params.get("models") == OpenMeteoCollector.FREEZING_MODEL:
+                return self._gfs_freezing_levels(full["utc_offset_seconds"], params)
             payload: dict[str, Any] = {"utc_offset_seconds": full["utc_offset_seconds"]}
             for block in ("current", "minutely_15", "daily"):
                 if block in params:

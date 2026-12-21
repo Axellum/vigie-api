@@ -40,8 +40,10 @@ import httpx
 from app import clock
 from app.attribution import MET_NORWAY_WEATHER, OPEN_METEO_WEATHER, credit_text
 from app.collectors.base import (
+    CACHE_MAX_ENTRIES,
     OPEN_METEO_CONNECTION,
     BaseCollector,
+    BudgetExhaustedError,
     CacheEntry,
     Collected,
     CollectorUnavailableError,
@@ -490,7 +492,7 @@ log = logging.getLogger(__name__)
 
 
 def with_freezing_levels(series: dict[str, Any], levels: Mapping[int, int]) -> dict[str, Any]:
-    """The hourly ``series`` with each hour's freezing level taken from ``levels`` (``OpenMeteoCollector._freezing_levels``), by
+    """The hourly ``series`` with each hour's freezing level taken from ``levels`` (``OpenMeteoCollector.fetch_freezing_levels``), by
     the start of the hour; an hour ``levels`` has not, or all of them when it is empty, has none (ADR 0103: one model, never two).
 
     The series is a cached value: it is not changed, a new one is returned; the same one when no hour changes."""
@@ -572,12 +574,15 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
     # with this variable is GFS 0.25 degree), asked without the altitude, so that every altitude asked at a place gives the same level
     # (ADR 0103). ``best_match`` gave ICON's, which, on a mountain cell whose ground is above the real level, gives a height near its
     # own ground: 1,870 m above Chamonix when Vigie's temperatures put 0 degree C near 1,190 m, and a level that moved with the
-    # altitude asked (1,870 m at the top, 1,230 m at the foot, the same hour). A second request of the read of the hourly part, made
-    # with it and kept in its entry (``_freezing_levels``): one variable (weight 1), the 72 hours ahead and the 6 a cached series can
-    # age, and the 24 past ones.
+    # altitude asked (1,870 m at the top, 1,230 m at the foot, the same hour). A request of its own (``_freezing_levels``), kept in an
+    # entry of its own keyed by the cell alone (``fetch_freezing_levels``): one variable (weight 1), the 72 hours ahead and the 6 a
+    # cached series can age, and the 24 past ones.
     FREEZING_MODEL = "gfs_global"
     FREEZING_VARIABLES = "freezing_level_height"
     FREEZING_FORECAST_HOURS = HOURLY_DETAIL_HOURS + 6
+    # How long an answer of GFS without a single level is kept, and a failed read held, before the levels are asked again: the hours
+    # have none meanwhile (ADR 0103). An answer with levels is kept as long as the hourly part (``HOURLY_TTL_SECONDS``).
+    FREEZING_RETRY_S = 600.0
     # The same request reaches the 14 days of the daily forecast (``forecast_days`` 14, ``forecast_hours`` 336) for the precipitation of
     # each hour (``rain_hourly`` of ``/v1/point``): the weight stays 1.8, since it counts days only beyond 14. Past the hours kept whole
     # (the 72 ahead, plus the 6 a cached answer can age), only the precipitation is kept: the cache does not grow by 264 full hours.
@@ -601,6 +606,11 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
             connection=OPEN_METEO_CONNECTION,
         )
         self.BASE_URL = open_meteo_forecast_url()
+        # A third more entries than the other collectors: a place read with its hours has four, the freezing levels of its cell
+        # (``fetch_freezing_levels``, one variable) besides its "now", "daily" and "hourly" parts. The read ahead of the 600 main
+        # towns (``points_warm``) holds about 2,400 of them, which must fit in the half of the cache that may be held, and the
+        # places with their hours that visitors ask keep the room they had (ADR 0103).
+        self.cache_max_entries = CACHE_MAX_ENTRIES + CACHE_MAX_ENTRIES // 3
         self.grid_deg = (
             grid_deg
             if grid_deg is not None
@@ -609,6 +619,8 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
         # The hourly parts whose last read failed, by cache key, with the monotonic time until which they are not asked again
         # (``_hold_hourly_failure``, ADR 0094). In the order the failures were kept, so the ones that ended go first.
         self._hourly_failed_until: OrderedDict[str, float] = OrderedDict()
+        # The same for the freezing levels of a cell (``_hold_freezing_failure``), held ``FREEZING_RETRY_S``.
+        self._freezing_failed_until: OrderedDict[str, float] = OrderedDict()
 
     def cache_keys_for(
         self, lat: float, lon: float, elevation_m: Optional[int] = None, model: Optional[str] = None
@@ -627,6 +639,12 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
         s_lat, s_lon = snap_to_grid(lat, lon, self.grid_deg)
         tag = f"-{model}" if model else ""
         return f"om-hourly{tag}:{coord_str(s_lat)},{coord_str(s_lon)}{elevation_key(elevation_m)}"
+
+    def freezing_cache_key_for(self, lat: float, lon: float) -> str:
+        """Cache key of GFS's freezing levels of a point (``fetch_freezing_levels``): its cell on the forecast grid, never an altitude
+        nor a model, so that every altitude asked at a place reads the same entry (ADR 0103)."""
+        s_lat, s_lon = snap_to_grid(lat, lon, self.grid_deg)
+        return f"om-freezing:{coord_str(s_lat)},{coord_str(s_lon)}"
 
     def get_stale_point(self, lat: float, lon: float, elevation_m: Optional[int] = None) -> Optional[dict[str, Any]]:
         """Return the last cached forecast of a point, even if its TTL has expired.
@@ -759,7 +777,8 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
     ) -> dict[str, Any]:
         """Detailed hourly weather series (24h past + 72h forecast) for non-compact ``/v1/point``, cached 6 hours.
 
-        Where a model is asked by its name (``named_model_at``), its hours are used where it has a temperature.
+        Where a model is asked by its name (``named_model_at``), its hours are used where it has a temperature. Every hour gets GFS's
+        freezing level of the cell, read from its own entry once the series is had (``fetch_freezing_levels``, ADR 0103), or none.
 
         ``expired_fallback=False``: never the expired entry, of whatever age, in place of a read that could not be made (a failure, an
         open circuit, a used-up budget): ``CollectorUnavailableError`` instead. The value returned carries no stale flag, so every
@@ -798,28 +817,58 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
 
         best = best_series()
         if model is None:
-            return await best
-        hourly, named = await asyncio.gather(
-            best,
-            read(self.hourly_cache_key_for(lat, lon, elevation_m, model.key), model.key, False),
-            return_exceptions=True,
-        )
-        if isinstance(hourly, BaseException):
-            raise hourly
-        named_value = _fresh(named)
-        if named_value is None:
-            return hourly
-        # The hours of the model asked by its name replace those of ``best_match``: GFS's freezing levels, read with the latter, are set
-        # on them again (ADR 0103).
-        merged = {**hourly, "hourly_all": named_hours(hourly.get("hourly_all") or [], named_value.get("hourly_all") or [])}
-        return with_freezing_levels(merged, dict(hourly.get("freezing_levels") or []))
+            hourly = await best
+        else:
+            hourly, named = await asyncio.gather(
+                best,
+                read(self.hourly_cache_key_for(lat, lon, elevation_m, model.key), model.key, False),
+                return_exceptions=True,
+            )
+            if isinstance(hourly, BaseException):
+                raise hourly
+            named_value = _fresh(named)
+            if named_value is not None:
+                # The hours of the model asked by its name replace those of ``best_match``; GFS's freezing levels are set on them below.
+                hourly = {**hourly, "hourly_all": named_hours(hourly.get("hourly_all") or [], named_value.get("hourly_all") or [])}
+        # After the series, never with it: a series that cannot be had costs no request of GFS.
+        return with_freezing_levels(hourly, await self.fetch_freezing_levels(lat, lon))
+
+    async def fetch_freezing_levels(self, lat: float, lon: float) -> dict[int, int]:
+        """GFS's freezing level of each hour of the cell of ``lat, lon`` (``_freezing_levels``), by the start of the hour; empty when
+        there is none to give (ADR 0103).
+
+        Kept in an entry of its own, keyed by the cell alone (``freezing_cache_key_for``): the top and the foot of a ski area, asked at
+        their altitudes, read the same levels, with one request. An answer with levels is kept ``HOURLY_TTL_SECONDS`` (6 hours); an
+        answer without one, ``FREEZING_RETRY_S`` (10 minutes); a failed read is held as long and asks nothing meanwhile
+        (``_hold_freezing_failure``). A read made ahead of any visitor (``public_fallback_withheld``) keeps neither: a visitor's read
+        may still ask the public API. While our own instance is late, the levels it gave stand in within ``KEPT_ANSWER_GRACE_S``, as
+        the hourly part read with them does (ADR 0039). Never another expired entry (a used-up budget, an open circuit): the hours then
+        have no level, never an older run's nor another model's."""
+        s_lat, s_lon = snap_to_grid(lat, lon, self.grid_deg)
+        key = self.freezing_cache_key_for(lat, lon)
+        try:
+            fetched = await self.fetch_ex(
+                key,
+                lat=s_lat,
+                lon=s_lon,
+                part="freezing",
+                ttl_seconds=self.HOURLY_TTL_SECONDS,
+                allow_stale_on_error=False,
+                cache_only=self._freezing_failure_held(key),
+            )
+        except CollectorUnavailableError:
+            return {}
+        return dict(fetched.value["levels"]) if fetched.kept or not fetched.stale else {}
 
     async def _upstream(self, cache_key: str, ttl_seconds: float, kwargs: dict[str, Any]) -> dict[str, Any]:
         """``BaseCollector._upstream``; for an hourly part, its failure kept (``_hold_hourly_failure``) or forgotten by the read itself.
 
         The read runs in a task of its own, shared by every caller of its key and started in the context of the first one
         (``_coalesced_upstream``). What it could ask (``public_fallback_withheld``) is its own, not that of a caller who joined it, and
-        its outcome is kept even when every caller is gone (a client that hung up)."""
+        its outcome is kept even when every caller is gone (a client that hung up). The freezing levels have a read of their own
+        (``_freezing_upstream``)."""
+        if kwargs.get("part") == "freezing":
+            return await self._freezing_upstream(cache_key, ttl_seconds, kwargs)
         if kwargs.get("part") != "hourly":
             return await super()._upstream(cache_key, ttl_seconds, kwargs)
         try:
@@ -831,6 +880,58 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
             raise
         self._hourly_failed_until.pop(cache_key, None)
         return value
+
+    async def _freezing_upstream(self, cache_key: str, ttl_seconds: float, kwargs: dict[str, Any]) -> dict[str, Any]:
+        """``_upstream`` of the freezing levels of a cell (``fetch_freezing_levels``): ``{"levels": [[start of the hour, metres],
+        ...]}``.
+
+        Its failure is never counted against the circuit of the collector: a model that an instance does not sync must not stop the
+        weather (600 reads ahead of the main towns, which cannot ask the public API, would open it for every part). It is held
+        ``FREEZING_RETRY_S`` instead (``_hold_freezing_failure``) and raised; so is a read the budget refused, which every visitor
+        of the cell would otherwise try again. An answer with levels is kept ``ttl_seconds``; one
+        without, ``FREEZING_RETRY_S``, or not at all when read ahead of any visitor. Our own instance late: ``UseKeptAnswer``, the
+        entry held stands in (``get_open_meteo``), not a failure either."""
+        start = clock.monotonic()
+        try:
+            levels = await self._freezing_levels(
+                self._http_client(), float(kwargs["lat"]), float(kwargs["lon"]), kept=self._cache.get(cache_key)
+            )
+        except UseKeptAnswer:
+            raise
+        except BudgetExhaustedError:  # not a failure of the provider (counted where it was refused, ``_get``), but held as one
+            self.budget_refusals += 1
+            self._hold_freezing_failure(cache_key)
+            raise
+        except Exception as exc:
+            log.warning("%s: the freezing levels of GFS could not be read (%s)", self.provider_id, type(exc).__name__)
+            self._hold_freezing_failure(cache_key)
+            raise
+        self._freezing_failed_until.pop(cache_key, None)
+        value: dict[str, Any] = {"levels": levels}
+        elapsed_ms = (clock.monotonic() - start) * 1000.0
+        if levels:
+            self._record_success(elapsed_ms, cache_key, value, ttl_seconds)
+        elif not public_fallback_withheld():
+            self._record_success(elapsed_ms, cache_key, value, self.FREEZING_RETRY_S)
+        return value
+
+    def _freezing_failure_held(self, cache_key: str) -> bool:
+        """Whether a failed read of the freezing levels ``cache_key`` is still held (``_hold_freezing_failure``)."""
+        until = self._freezing_failed_until.get(cache_key)
+        return until is not None and clock.monotonic() < until
+
+    def _hold_freezing_failure(self, cache_key: str) -> None:
+        """Hold a failed read of the freezing levels ``cache_key`` for ``FREEZING_RETRY_S``: not asked again until then, the hours
+        have no level meanwhile (ADR 0103). Not when that read was made ahead of any visitor (``public_fallback_withheld``): it could
+        not ask the public API, which a visitor's read may still do."""
+        if public_fallback_withheld():
+            return
+        now = clock.monotonic()
+        held = self._freezing_failed_until
+        held.pop(cache_key, None)
+        held[cache_key] = now + self.FREEZING_RETRY_S
+        while held and next(iter(held.values())) <= now:  # the same delay for all: the oldest held end first
+            held.popitem(last=False)
 
     def _hourly_failure_held(self, cache_key: str) -> bool:
         """Whether a failed read of the hourly part ``cache_key`` is still kept (``_hold_hourly_failure``)."""
@@ -911,11 +1012,8 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
         if part == "daily":
             return self.parse_daily(payload)
         if part == "hourly":
-            series = self.keep_rain_beyond(self.parse_hourly(payload))
-            if model is not None:
-                return series
-            levels = await self._freezing_levels(client, float(kwargs["lat"]), float(kwargs["lon"]))
-            return {**with_freezing_levels(series, dict(levels)), "freezing_levels": levels}
+            # Without the freezing levels: ``fetch_hourly`` sets them from their own entry (ADR 0103).
+            return self.keep_rain_beyond(self.parse_hourly(payload))
         if model is None:
             return self.parse_now(payload)
         try:
@@ -1107,21 +1205,16 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
             ],
         }
 
-    async def _freezing_levels(self, client: httpx.AsyncClient, lat: float, lon: float) -> list[list[int]]:
-        """GFS's freezing levels at the node ``lat, lon`` (``parse_freezing_levels``), asked without an altitude (ADR 0103): the second
-        request of the read of the hourly part of ``best_match``, kept in its entry (``freezing_levels``) for its 6 hours.
-
-        Our own instance first, the public API as for every part. Empty when it fails (an error, a used-up budget, an instance late
-        with no public fallback): the hours then have no freezing level until the entry is read again, never another model's. The
-        failure is not the hourly part's, which keeps its series, and does not count against the circuit of the collector."""
+    async def _freezing_levels(
+        self, client: httpx.AsyncClient, lat: float, lon: float, kept: Optional[CacheEntry[Any]] = None
+    ) -> list[list[int]]:
+        """GFS's freezing levels at the node ``lat, lon`` (``parse_freezing_levels``), asked without an altitude (ADR 0103); read by
+        ``_freezing_upstream``. Our own instance first, the public API as for every part; an error raised. ``kept``: the entry held,
+        which stands in while our own instance is late (``get_open_meteo``)."""
         params = self.request_params("freezing", lat, lon)
-        try:
-            resp = await get_open_meteo(self, client, self.BASE_URL, DEFAULT_OPEN_METEO_FORECAST_URL, params)
-            resp.raise_for_status()
-            return self.parse_freezing_levels(resp.json())["levels"]
-        except Exception as exc:  # noqa: BLE001 - the levels are optional: never the hourly part's failure
-            log.warning("%s: the freezing levels of GFS could not be read (%s)", self.provider_id, type(exc).__name__)
-            return []
+        resp = await get_open_meteo(self, client, self.BASE_URL, DEFAULT_OPEN_METEO_FORECAST_URL, params, kept=kept)
+        resp.raise_for_status()
+        return self.parse_freezing_levels(resp.json())["levels"]
 
     @staticmethod
     def parse_freezing_levels(payload: dict[str, Any]) -> dict[str, Any]:

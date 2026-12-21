@@ -215,7 +215,7 @@ async def test_a_world_point_at_an_elevation_asks_every_part_there_and_says_so(s
     high = await service.build_point_response(*CHAMONIX, device_type=DeviceType.GENERIC, compact=False, elevation_m=2400)
     assert high.coordinates.elevation_m == 2400
     assert high.current is not None and high.daily and high.hourly
-    assert len(provider.requests) == 4  # now, daily, hourly, and the freezing levels of GFS read with the hourly part
+    assert len(provider.requests) == 4  # now, daily, hourly, and the freezing levels of GFS of the cell
     weather = [r for r in provider.requests if not is_freezing_request(r)]
     freezing = [r for r in provider.requests if is_freezing_request(r)]
     assert len(weather) == 3 and all(r.url.params.get("elevation") == "2400" for r in weather)
@@ -225,10 +225,10 @@ async def test_a_world_point_at_an_elevation_asks_every_part_there_and_says_so(s
 
     plain = await service.build_point_response(*CHAMONIX, device_type=DeviceType.GENERIC, compact=False)
     assert plain.coordinates.elevation_m is None
-    # Its own cache entries: a point at the cell's altitude is asked again, its levels too, by the same request (no altitude).
-    assert len(provider.requests) == 8
-    assert all("elevation" not in r.url.params for r in provider.requests[4:])
-    assert [str(r.url) for r in provider.requests if is_freezing_request(r)] == [str(freezing[0].url)] * 2
+    # Its own entries for the weather, asked again at the cell's altitude; the freezing levels are the cell's, read once (ADR 0103).
+    assert len(provider.requests) == 7
+    assert all("elevation" not in r.url.params and not is_freezing_request(r) for r in provider.requests[4:])
+    assert [str(r.url) for r in provider.requests if is_freezing_request(r)] == [str(freezing[0].url)]
     assert [h.freezing_level_m for h in plain.hourly or []] == [h.freezing_level_m for h in high.hourly]
 
 
@@ -317,9 +317,9 @@ async def test_the_top_and_the_foot_of_a_ski_area_have_one_freezing_level_that_o
     assert foot_m < gfs_level < top_m
     # ICON's, one per altitude asked, is in the answers of the hourly part, and in no hour.
     assert {round(icon_top), round(icon_foot)}.isdisjoint(h.freezing_level_m for h in [*top.hourly, *foot.hourly])
-    # The weather is asked at each altitude; the levels with the hourly part of each, by one and the same request, without an altitude.
+    # The weather is asked at each altitude; the levels once for the cell, without an altitude: the foot reads the entry of the top.
     freezing = [r for r in public.requests if is_freezing_request(r)]
-    assert len(freezing) == 2 and "elevation" not in freezing[0].url.params and str(freezing[0].url) == str(freezing[1].url)
+    assert len(freezing) == 1 and "elevation" not in freezing[0].url.params
     assert len({r.url.params.get("elevation") for r in public.requests if not is_freezing_request(r)}) == 2
 
 
