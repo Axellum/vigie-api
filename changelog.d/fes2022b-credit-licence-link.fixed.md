@@ -1,0 +1,1 @@
+- The credit of the FES2022b tide (`attribution` of `/v1/tides`, `/v1/tides/field`, `/v1/tides/coast`, the surf spots) now links the AVISO License Agreement and says the material is adapted, as the licence asks of an adapted extract; `SOURCES.md` no longer lists FES2022 as "not used yet" nor EOT20 as the tide in service.
