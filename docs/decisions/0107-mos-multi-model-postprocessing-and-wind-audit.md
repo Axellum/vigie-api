@@ -2,7 +2,7 @@
 
 - Status: accepted
 - Date: 2026-12-21
-- Relates to: [ADR 0001](0001-two-repos-no-fabricated-data-frame-format.md), [ADR 0010](0010-forecast-models-comparison.md)
+- Relates to: [ADR 0001](0001-two-repos-no-fabricated-data-frame-format.md), [ADR 0010](0010-forecast-model-blend.md)
 
 ## Context
 
@@ -106,3 +106,31 @@ wind `FXY` MOS model; full numbers are recorded in
   `use_terrain: bool = False` on `MosBundle`, and `"missing_terrain"` in `FallbackReason` (ADR 0001: when a bundle requires
   terrain features and all 5 inputs are absent, `predict_mos_with_fallback()` falls back cleanly to `best_match`).
 - No wind MOS model is bundled or enabled on `/v1/point` yet; broader multi-region / multi-season validation remains required.
+
+## Review of 2026-12-22 (code review before any wiring)
+
+The pure-Python evaluator matches `lightgbm` 4.7.0 exactly (difference 0 over 1 500 rows with NaN and zeros, for L2, L1, quantile,
+huber, binary, dart, `zero_as_missing`). Fixed in the same change as this section:
+
+- `conformal_q_hat` refuses a calibration set too small for its coverage (`ceil((n + 1) * coverage) > n`, where the finite-sample
+  quantile is infinite) instead of returning its largest score;
+- `apply_cqr_interval` never returns `lower > upper` (a negative `q_hat` could cross them);
+- rain (`rr`) and wind (`ws`) never go below 0 when no `min_value` is given;
+- `LightGBMModel.from_text` refuses objectives whose prediction is not the raw sum of the trees (poisson, gamma, tweedie,
+  cross_entropy) and random forests (`average_output`), and reads the `sigmoid:` parameter of a binary model.
+
+Corrections of this record and of the measurement notes, before any wiring:
+
+- **The shelter features of the bench are not the module's.** `docs/measurements/wind-shelter-mos-2026-12.md` trains on
+  `fc_ws, ws_day, ws_night, wdir_sin, wdir_cos, sx_upwind_day`; `build_mos_features` produces `ws_ens_*` and `sx_upwind`, with no
+  wind direction. A model trained as that note says would always fall back with `missing_feature`. Nothing in the repository
+  produces `sx_mean`, `sx_max`, `sx_upwind` or `tpi_500m` from `terrain_horizon.compute_sx_8sectors`, and the convention of the
+  upwind sector (the direction the wind comes from, 0 = from the north) is written nowhere: both are needed before wiring.
+- **Coverage**: `coverage_target` says 0.80; the leave-one-station-out runs measure 76.4 to 78.4 %. An answer should state the
+  measured coverage, not the target.
+- **Figures**: this record and `docs/measurements/mos-loso-cqr-2026-12.md` disagree (Tx 0.886 / 0.891, Tn 1.111 / 1.151, RR
+  1.153 / 1.166, Brier 0.0639 / 0.0632); the measurement note is the one to cite. None of these figures can be recomputed from this
+  repository: the bench, its data and the models (8, then 11 `.txt` files) are not here.
+- **Licence**: the training forecasts came through the free Open-Meteo API, whose terms are non-commercial (`open_meteo` is
+  `forbidden` in `app/commercial.py`). As for `surf_height_factors`, a model trained on them is not claimed for a paid app: an
+  entry `not_verified` (with its credit) is required in `app/commercial.py` before any bundled model reaches an answer.
