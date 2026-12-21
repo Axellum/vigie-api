@@ -41,7 +41,7 @@ Endpoints:
                                      the nearest REFMAR tide gauge when it measured lately (ADR 0017; ``correction`` says). Not for
                                      navigation.
 - ``GET    /v1/tides/coast``       : The tide now along the coasts of a box (GeoJSON points), for a map.
-- ``GET    /v1/tides/field``       : Metadata and astronomical arguments for the open-ocean EOT20 tide grid (ADR 0104).
+- ``GET    /v1/tides/field``       : Metadata and astronomical arguments for the open-ocean FES2022b tide grid (ADR 0104, ADR 0105).
 - ``GET    /v1/tides/field/grid``  : Binary harmonic tide grid slice (`vtid-1`) for client-side animated map layers.
 - ``GET    /v1/sky/eclipses``      : NASA's solar eclipses of a span of years and, for a position, what it sees of each (computed by
                                      Vigie from NASA's Besselian elements).
@@ -1692,10 +1692,10 @@ async def get_tide_field(response: Response) -> TideFieldResponse:
     response_class=Response,
     responses={
         200: {"content": {"application/octet-stream": {}}, "description": "Binary `vtid-1` harmonic tide grid"},
-        422: {"description": "Invalid `bbox` or outside `-66..66` latitude coverage."},
+        422: {"description": "Invalid `bbox` or outside `-80..80` latitude coverage."},
     },
     description=(
-        "Binary `vtid-1` slice of the open-ocean EOT20 harmonic constants for a `bbox` (`west,south,east,north`; "
+        "Binary `vtid-1` slice of the open-ocean FES2022b harmonic constants for a `bbox` (`west,south,east,north`; "
         "a west greater than the east crosses the antimeridian). Header (32 bytes, little-endian): magic `VTID`, "
         "version `u16`, constituent count `u16`, width `u16`, height `u16`, `west/south/east/north/unit_m` (`f32`). "
         "Followed by `width * height` `u8` mask bytes (0 land/artefact, 1 open ocean, 2 coastal), one pad byte when "
@@ -1704,7 +1704,7 @@ async def get_tide_field(response: Response) -> TideFieldResponse:
     ),
 )
 async def get_tide_field_grid(
-    bbox: str = Query(default="-180,-66,180,66", description="`west,south,east,north` in degrees"),
+    bbox: str = Query(default="-180,-80,180,80", description="`west,south,east,north` in degrees"),
     v: Optional[str] = Query(default=None, description="Grid version hash returned by `GET /v1/tides/field`"),
 ) -> Response:
     """Binary slice of the open-ocean harmonic tide grid."""

@@ -1,6 +1,6 @@
-"""The open-ocean EOT20 harmonic tide grid (``app/services/tide_field.py``, ``GET /v1/tides/field`` and ``/grid``; ADR 0104).
+"""The open-ocean FES2022b harmonic tide grid (``app/services/tide_field.py``, ``GET /v1/tides/field`` and ``/grid``; ADR 0104, ADR 0105).
 
-Nothing here touches the network: everything reads the bundled ``app/data/tides-eot20-ocean.npz`` and ``tides-arguments.npz``.
+Nothing here touches the network: everything reads the bundled ``app/data/tides-fes2022b-ocean.npz`` and ``tides-arguments.npz``.
 """
 
 from __future__ import annotations
@@ -57,10 +57,10 @@ def test_tide_field_metadata_and_headers(client: TestClient) -> None:
     assert response.status_code == 200
     assert response.headers["cache-control"] == "public, max-age=3600"
     body = response.json()
-    assert body["model"] == "EOT20"
+    assert body["model"] == "FES2022b"
     assert body["format"] == "vtid-1"
     assert body["native_step_deg"] == 0.25
-    assert body["lat_bounds"] == [-66.0, 66.0]
+    assert body["lat_bounds"] == [-80.0, 80.0]
     assert body["constituents"] == ["m2", "s2", "n2", "k2", "k1", "o1", "p1", "q1"]
     assert body["reference_utc"] == (NOW // 3600) * 3600
     assert len(body["omega_rad_s"]) == 8
@@ -68,7 +68,7 @@ def test_tide_field_metadata_and_headers(client: TestClient) -> None:
     assert len(body["factor"]) == 8
     assert body["grid_url"] == f"/v1/tides/field/grid?v={body['version']}"
     assert "not for navigation" in body["disclaimer"].lower()
-    assert CREDITS["eot20"].text in body["attribution"]
+    assert CREDITS["fes2022b"].text in body["attribution"]
 
 
 def test_client_astronomical_formula_matches_tide_model(client: TestClient) -> None:
@@ -141,15 +141,16 @@ def test_grid_antimeridian_and_world_striding(client: TestClient) -> None:
     assert float(world.headers["x-tide-step-deg"]) == 1.0
     assert meta_w["west"] == pytest.approx(-180.0)
     assert meta_w["east"] == pytest.approx(179.0)
-    assert meta_w["south"] == pytest.approx(-66.0)
-    assert meta_w["north"] == pytest.approx(66.0)
-    assert (mask_w > 0).sum() > 20_000
+    assert meta_w["south"] == pytest.approx(-80.0)
+    assert meta_w["north"] == pytest.approx(80.0)
+    assert (mask_w > 0).sum() > 25_000
 
 
 def test_grid_validation_errors(client: TestClient) -> None:
     assert client.get("/v1/tides/field/grid", params={"bbox": "bad"}).status_code == 422
-    assert client.get("/v1/tides/field/grid", params={"bbox": "-10,70,10,80"}).status_code == 422
-    assert client.get("/v1/tides/field/grid", params={"bbox": "-10,-80,10,-70"}).status_code == 422
+    assert client.get("/v1/tides/field/grid", params={"bbox": "-10,70,10,80"}).status_code == 200
+    assert client.get("/v1/tides/field/grid", params={"bbox": "-10,82,10,88"}).status_code == 422
+    assert client.get("/v1/tides/field/grid", params={"bbox": "-10,-88,10,-82"}).status_code == 422
 
 
 def test_ocean_grid_has_no_extreme_s1_t2_artefacts() -> None:
