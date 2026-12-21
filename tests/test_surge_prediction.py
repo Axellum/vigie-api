@@ -217,3 +217,70 @@ def test_missing_weight_file_raises_clearly_and_falls_back(tmp_path: Path, monke
 def test_no_warning_or_alert_field_exposed() -> None:
     res = sp.SurgeEstimate(surge_m=0.35, source="surge_tcn", lead_hours=24, reason=None, station_id="3", station_distance_km=0.4)
     assert not hasattr(res, "warning") and not hasattr(res, "alert") and not hasattr(res, "flooding")
+
+
+def test_coverage_counts_only_the_weather_and_the_gauge() -> None:
+    # 7 weather hours dropped: 56 of the 384 weather and gauge cells (85 % left, under 90 %), but only 9 % of all 624
+    # cells, since the tide, place and code columns are always there. Counting those hid the gap before.
+    brest, _ = sp.nearest_station(*BREST) or (None, 0.0)
+    assert brest is not None
+    target = (TARGET_UTC // 3600) * 3600
+    dropped = {10, 14, 18, 22, 26, 30, 34}  # 4 h apart: each removes its row and the dp_3h of 3 h later, no overlap
+    meteo = [row for row in _synthetic_meteo(TARGET_UTC) if (target - row.time_utc) // 3600 not in dropped]
+    residuals = _synthetic_residuals(TARGET_UTC, lead_hours=24, value_m=0.30, hours_back=62)
+    win, reason = sp.build_feature_window(brest, meteo, residuals, TARGET_UTC, lead_hours=24)
+    assert win is None
+    assert reason == "insufficient_coverage"
+
+
+def _reference_forward(path: Path, window: np.ndarray) -> float:
+    """The network written again from PyTorch's definitions, loop by loop, without the module's helpers.
+
+    Conv1d: out[t, o] = b[o] + sum over c, k of w[o, c, k] * x_padded[t + k * dilation, c] (a cross-correlation);
+    LayerNorm over channels with the biased variance; GELU with the exact erf; head on [last step, time mean].
+    """
+    with np.load(path, allow_pickle=False) as data:
+        w = {key: np.asarray(data[key], dtype=np.float64) for key in data.files}
+    x = (np.asarray(window, dtype=np.float64) - w["mu"]) / w["sd"]
+    steps = x.shape[0]
+
+    def conv(inp: np.ndarray, weight: np.ndarray, bias: np.ndarray, dilation: int) -> np.ndarray:
+        c_out, c_in, kernel = weight.shape
+        pad = dilation * (kernel - 1) // 2
+        padded = np.zeros((steps + 2 * pad, c_in))
+        padded[pad : pad + steps] = inp
+        out = np.zeros((steps, c_out))
+        for t in range(steps):
+            for k in range(kernel):
+                out[t] += weight[:, :, k] @ padded[t + k * dilation]
+            out[t] += bias
+        return out
+
+    def gelu(v: np.ndarray) -> np.ndarray:
+        return np.vectorize(lambda a: 0.5 * a * (1.0 + math.erf(a / math.sqrt(2.0))))(v)
+
+    h = conv(x, w["stem.weight"], w["stem.bias"], 1)
+    for idx, dilation in enumerate(sp.DILATIONS):
+        r = conv(h, w[f"blocks.{idx}.conv.weight"], w[f"blocks.{idx}.conv.bias"], dilation)
+        mean = r.mean(axis=1, keepdims=True)
+        var = ((r - mean) ** 2).mean(axis=1, keepdims=True)
+        r = (r - mean) / np.sqrt(var + 1e-5) * w[f"blocks.{idx}.norm.weight"] + w[f"blocks.{idx}.norm.bias"]
+        h = h + gelu(r)
+    pooled = np.concatenate([h[-1], h.mean(axis=0)])
+    hidden = gelu(w["head.0.weight"] @ pooled + w["head.0.bias"])
+    return float((w["head.2.weight"] @ hidden + w["head.2.bias"])[0])
+
+
+@pytest.mark.parametrize("lead", sp.SUPPORTED_LEADS)
+def test_network_output_matches_a_loop_written_from_pytorch_definitions(lead: int) -> None:
+    model = sp.load_model(lead)
+    steps = np.arange(sp.WINDOW_HOURS, dtype=np.float64)[:, None]
+    cols = np.arange(sp.NUM_FEATURES, dtype=np.float64)[None, :]
+    # A window that moves on every feature, around the training means (no flat input that hides an offset).
+    window = model.mu.astype(np.float64) + model.sd.astype(np.float64) * np.sin(0.37 * steps + 0.91 * cols)
+    expected = _reference_forward(sp.WEIGHT_FILES[lead], window)
+    assert model.predict_window(window.astype(np.float32)) == pytest.approx(expected, abs=2e-4)
+    # The last hour weighs on its own (h[-1]): changing only it changes the answer.
+    moved = window.copy()
+    moved[-1, 0] += 3.0 * float(model.sd[0, 0])
+    assert abs(model.predict_window(moved.astype(np.float32)) - model.predict_window(window.astype(np.float32))) > 1e-4

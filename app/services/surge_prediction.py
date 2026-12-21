@@ -16,7 +16,7 @@ Strict anti-fabrication and fallback rules (ADR 0001, ADR 0017, ADR 0108):
 
 - Never invent missing weather, tide, or gauge observations.
 - Require a contiguous 48-hour causal window ``[target - 47 h .. target]`` with at least 90 %
-  finite values and every feature finite at the target hour ``target``.
+  finite weather and gauge values (``OBSERVED_COLUMNS``) and every feature finite at the target hour ``target``.
 - Lag observed REFMAR residuals strictly by ``lead_hours + 1`` hours (no future leakage).
 - Reject predictions outside ``[-MAX_SURGE_M, +MAX_SURGE_M]`` (same plausibility guard as
   ADR 0017).
@@ -78,6 +78,12 @@ FEATURES: tuple[str, ...] = (
     "persist_m2",
 )
 NUM_FEATURES = len(FEATURES)
+# The columns that can be missing (weather and gauge persistence). The tide, the place and the station code are always
+# there, so counting them would let ~84 % of the weather be missing behind a "90 %" coverage.
+OBSERVED_COLUMNS: tuple[int, ...] = tuple(
+    FEATURES.index(name)
+    for name in ("pressure_msl", "dp_3h", "wind_u", "wind_v", "wind_u_sq", "wind_v_sq", "wind_gusts", "persist_m2")
+)
 
 _SQRT_2_INV = np.float32(0.7071067811865475)
 _ERF_P = np.float32(0.3275911)
@@ -380,7 +386,7 @@ def build_feature_window(
 
     if not np.isfinite(window[-1]).all():
         return None, "missing_target_step"
-    if float(np.mean(np.isfinite(window))) < MIN_COVERAGE:
+    if float(np.mean(np.isfinite(window[:, OBSERVED_COLUMNS]))) < MIN_COVERAGE:
         return None, "insufficient_coverage"
 
     if not np.isfinite(window).all():
