@@ -1,0 +1,17 @@
+{
+ "results": 1,
+ "page": 1,
+ "total_pages": 1,
+ "data": [
+  {
+   "code_insee": "76254",
+   "libelle_commune": "ETRETAT",
+   "code_zone": "1",
+   "zone_sismicite": "1 - TRES FAIBLE"
+  }
+ ],
+ "response_code": 200,
+ "message": null,
+ "next": null,
+ "previous": null
+}

@@ -152,7 +152,14 @@ from app import __version__, clock, visitor_cells
 from app.client_usage import ClientCounter, ClientCountMiddleware, ClientCountPilot
 from app.client_usage import enabled as client_count_enabled
 from app.collectors.base import CollectorUnavailableError
-from app.collectors.grid import MAX_ELEVATION_M, MIN_ELEVATION_M, NODE_CELLS_DEG, is_grid_node, snap_elevation_m
+from app.collectors.grid import (
+    MAX_ELEVATION_M,
+    MIN_ELEVATION_M,
+    NODE_CELLS_DEG,
+    is_grid_node,
+    served_node_cell,
+    snap_elevation_m,
+)
 from app.collectors.meteofrance_cloud_field import LEVEL_IDS as CLOUD_FIELD_LEVELS
 from app.collectors.meteofrance_radar import AREAS as RADAR_AREAS
 from app.collectors.meteofrance_radar import TRANSPARENT_PNG, tile_touches
@@ -192,7 +199,7 @@ from app.models.forecast import HazardForecast
 from app.models.forest_fire import ForestFireResponse
 from app.models.gust_hail_soon import GUST_HAIL_SOON_MAX, GustHailSoonResponse
 from app.models.nuclear import NuclearNotices
-from app.models.place_risks import PlaceRisksResponse
+from app.models.place_risks import PlaceRisksPrecision, PlaceRisksResponse
 from app.models.places import WatchedPoint, WatchedPointUpsertRequest
 from app.models.pollen_index import PollenIndexResponse
 from app.models.pollens import PollensResponse
@@ -1127,7 +1134,12 @@ PLACE_RISKS_DESCRIPTION = (
     "the State, API v1, no key): the 12 natural and 6 technological risks of its report, each with its status for the commune and, where a map "
     "gives it, at the position (`at_place`, Géorisques' « à l'adresse »), the seismic zone and the radon class of the commune, the exposure of "
     "the ground to the clays, and the classified installations within 5 km with their Seveso sites. References of the place, not warnings. "
-    "No street address is given. Read once a week per place. Licence Ouverte 2.0. ADR 0057."
+    "No street address is given. Read once a week per place. Licence Ouverte 2.0. ADR 0057. "
+    "Géorisques is given the position rounded to 0.01° (about 1 km), never the position of a person, unless `precision=address` asks "
+    "for 0.0001° (about 10 m); `precision` in the answer says which (ADR 0102). Where the node of 0.01° is at sea (a town of the coast), "
+    "the eight nodes around it are asked in a fixed order, up to the first that has a report; `queried` names the point Géorisques was "
+    "asked. The classified installations are those within 5 km of that point; the distance to the nearest Seveso site is worked out at "
+    "the position asked."
 )
 
 
@@ -1141,9 +1153,14 @@ async def get_place_risks(
     response: Response,
     lat: float = Query(..., ge=-90.0, le=90.0, description="WGS84 latitude"),
     lon: float = Query(..., ge=-180.0, le=180.0, description="WGS84 longitude"),
+    precision: PlaceRisksPrecision = Query(
+        "km",
+        description="What Géorisques is given: `km` (default) the position rounded to 0.01°, about 1 km; `address` to 0.0001°, "
+        "about 10 m, for the status « à l'adresse » (`at_place`) of a street. ADR 0102.",
+    ),
 ) -> PlaceRisksResponse:
     """The known risks of a place in France."""
-    result = await query_place_risks(aggregator.georisques, lat=lat, lon=lon)
+    result = await query_place_risks(aggregator.georisques, lat=lat, lon=lon, precision=precision)
     response.headers["Cache-Control"] = "public, max-age=86400" if result.status != "unavailable" else "public, max-age=300"
     return result
 
@@ -1220,26 +1237,31 @@ CELL_DESCRIPTION = (
     "Width in degrees of the grid cell `lat`, `lon` is the node of, for a client that sends the node of its cell instead of its "
     "position (the site sends the node of the 0.05° weather grid and keeps the visitor's position in the browser). `lat` and `lon` "
     "must then be a node of that grid, a multiple of `cell` (422 otherwise: never a raw position). `cell` is `0.01` or `0.05`, the grids the "
-    "API serves (422 for any other width). See ADR 0092."
+    "API serves (422 for any other width; a rounding error such as `0.05000000000000001` is the same width). See ADR 0092."
 )
 
 
-def check_cell_node(lat: Optional[float], lon: Optional[float], cell: Optional[float]) -> None:
+def check_cell_node(lat: Optional[float], lon: Optional[float], cell: Optional[float]) -> Optional[float]:
     """With ``cell`` a client says that ``lat``, ``lon`` is the node of its grid cell (ADR 0092): a raw position sent with it is
     refused with 422 before anything reads it, as ``forecast_grid`` does (ADR 0098), and the error does not repeat it. ``cell`` is one of
-    the grids the API serves (``NODE_CELLS_DEG``): with a tiny one any position would be a node (amendment of 2026-12-20)."""
+    the grids the API serves (``NODE_CELLS_DEG``): with a tiny one any position would be a node (amendment of 2026-12-20). It is
+    taken within a rounding error (``served_node_cell``), and the width returned is the API's own, for the route to pass on."""
     if cell is None:
-        return
-    if cell not in NODE_CELLS_DEG:
+        return None
+    served_cell = served_node_cell(cell)
+    if served_cell is None:
         served = " or ".join(f"{step:g}" for step in NODE_CELLS_DEG)
         raise HTTPException(status_code=422, detail=f"cell must be {served}, the grids the API serves (ADR 0092)")
+    cell = served_cell
     if lat is None or lon is None:
-        return
+        return cell
     if not is_grid_node(lat, lon, cell):
         raise HTTPException(
             status_code=422,
             detail=f"With cell={cell:g}, lat and lon must be a node of the {cell:g}° grid (multiples of {cell:g}), never a raw position (ADR 0092)",
         )
+    return cell
+
 FORECAST_GRID_DESCRIPTION = (
     "Explicit forecast grid step in degrees (`0.01` or `0.05`) for a client that sends a grid node instead of a raw position "
     "(ADR 0092, ADR 0098). `0.01` (about 1 km, for watched places) is accepted in metropolitan France and Corsica, and up to "
@@ -1297,7 +1319,7 @@ async def get_point_weather_and_hazards(
     ),
 ) -> PointResponse:
     """Weather at one position (15-minute rain, marine, river discharge, air, space weather), nearby hazards and the fires detected nearby."""
-    check_cell_node(lat, lon, cell)
+    cell = check_cell_node(lat, lon, cell)
     try:
         aggregator.validate_forecast_grid(lat, lon, forecast_grid)
     except ValueError as exc:
@@ -2996,7 +3018,7 @@ async def get_drought(
         raise HTTPException(status_code=422, detail="Provide either (lat, lon) or commune")
     if cell is not None and not has_coords:
         raise HTTPException(status_code=422, detail="cell goes with lat and lon, not with a commune")
-    check_cell_node(lat, lon, cell)
+    cell = check_cell_node(lat, lon, cell)
     try:
         result = await aggregator.get_drought_zones(
             lat=lat,
@@ -3052,7 +3074,7 @@ async def get_avalanches(
     ),
 ) -> AvalancheResponse:
     """Official avalanche bulletins (SLF CH/LI, Avalanche.report Euregio, Météo-France BRA, NVE Norway) for a GPS point."""
-    check_cell_node(lat, lon, cell)
+    cell = check_cell_node(lat, lon, cell)
     try:
         return await aggregator.get_avalanches(
             lat=lat,

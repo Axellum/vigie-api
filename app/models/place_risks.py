@@ -11,6 +11,13 @@ RiskStatus = Literal["existing", "unknown", "not_known", "concerned", "not_conce
 RiskLevel = Literal["very_low", "low", "moderate", "high", "very_high"]
 
 
+class QueriedPoint(BaseModel):
+    """The point Géorisques was asked for the answer (ADR 0102)."""
+
+    lat: float
+    lon: float
+
+
 class RiskCommune(BaseModel):
     name: Optional[str] = None
     insee: Optional[str] = Field(default=None, description="INSEE code of the commune")
@@ -62,12 +69,27 @@ class IndustrialSites(BaseModel):
     nearest_seveso: Optional[NearbySite] = None
 
 
+# What Géorisques was given (ADR 0102): ``km`` the position rounded to 0.01° (about 1 km), the default; ``address`` to 0.0001°
+# (about 10 m), only when the client asks for it, for the status of the report « à l'adresse ».
+PlaceRisksPrecision = Literal["km", "address"]
+
+
 class PlaceRisksResponse(BaseModel):
     """What the State knows of the risks of a place: not warnings, the references of the place (Géorisques, BRGM for the State)."""
 
     status: PlaceRisksStatus
     lat: float
     lon: float
+    precision: PlaceRisksPrecision = Field(
+        default="km",
+        description="The position Géorisques was given: `km` rounded to 0.01° (about 1 km), `address` to 0.0001° (about 10 m), as asked",
+    )
+    queried: Optional[QueriedPoint] = Field(
+        default=None,
+        description="The point Géorisques was asked. In `km`, the node of 0.01° of the position or, when Géorisques has no report there "
+        "(at sea), the first of its eight neighbours, in a fixed order (north, east, south, west, then north-east, south-east, south-west, "
+        "north-west), that has one. In `address`, the position to 0.0001°. Absent when Géorisques was not asked",
+    )
     commune: Optional[RiskCommune] = None
     natural: list[PlaceRisk] = Field(default_factory=list)
     technological: list[PlaceRisk] = Field(default_factory=list)
