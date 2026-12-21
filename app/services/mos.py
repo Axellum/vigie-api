@@ -189,6 +189,14 @@ class LightGBMModel:
             total += tree.leaf_value[0] if not tree.split_feature else tree.predict(features)
         return total
 
+    def predict_probability(self, features: Sequence[Optional[float]]) -> float:
+        """Return the logistic sigmoid probability for a binary LightGBM model (margin clamped to ``[-60, 60]``)."""
+        margin = self.predict(features)
+        if not math.isfinite(margin):
+            return margin
+        clamped = max(-60.0, min(60.0, margin))
+        return 1.0 / (1.0 + math.exp(-clamped))
+
 
 @dataclass(frozen=True)
 class MosBundle:
@@ -201,6 +209,8 @@ class MosBundle:
     cqr_q_hat: Optional[float] = None
     target_coverage: float = DEFAULT_TARGET_COVERAGE
     min_models: int = DEFAULT_MIN_MODELS
+    rain_prob_model: Optional[LightGBMModel] = None
+    rain_prob_feature_names: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -409,6 +419,13 @@ def predict_mos_with_fallback(
         if math.isfinite(raw_lo) and math.isfinite(raw_hi) and math.isfinite(bundle.cqr_q_hat):
             lo, hi = apply_cqr_interval(ens_mean + raw_lo, ens_mean + raw_hi, bundle.cqr_q_hat, min_value=min_value)
             coverage = bundle.target_coverage
+
+    if target == "rr" and bundle.rain_prob_model is not None and bundle.rain_prob_feature_names:
+        if all(name in feats for name in bundle.rain_prob_feature_names):
+            p_vec = [feats[name] for name in bundle.rain_prob_feature_names]
+            prob = bundle.rain_prob_model.predict_probability(p_vec)
+            if math.isfinite(prob):
+                rain_prob = round(max(0.005, min(0.995, prob)), 4)
 
     return MosEstimate(
         value=float(pred),
