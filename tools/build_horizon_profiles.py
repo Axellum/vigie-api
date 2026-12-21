@@ -44,6 +44,12 @@ from app.services.terrain_horizon import (  # noqa: E402
     encode_horizon_u8,
     shadow_day_stats,
 )
+from tools.copernicus_cog import (  # noqa: E402
+    COPERNICUS_GLO30_LIABILITY,
+    COPERNICUS_GLO30_NOTICE,
+    COPERNICUS_GLO30_SOURCE,
+    sample_glo30_grid,
+)
 
 USER_AGENT = "vigie-api build_horizon_profiles (personal project)"
 IGN_ALTI_URL = "https://data.geopf.fr/altimetrie/1.0/calcul/alti/rest/elevation.json"
@@ -150,15 +156,37 @@ def build_site_profile(
     *,
     z0: Optional[float] = None,
     step_deg: int = DEFAULT_STEP_DEG,
+    dem_far_fill: Optional[np.ndarray] = None,
+    far_fill_source: Optional[str] = None,
 ) -> dict[str, Any]:
-    """Compute a complete 180-byte horizon profile record from near and far elevation grids."""
+    """Compute a complete 180-byte horizon profile record from near and far elevation grids.
+
+    When ``dem_far_fill`` is supplied, it fills **only** nodata cells of ``dem_far`` (never
+    ``dem_near`` or ``z0``) so the near-field DEM and observer elevation keep a single datum.
+    """
     near_h, near_w = dem_near.shape
     far_h, far_w = dem_far.shape
     nx, ny = (near_w - 1) / 2.0, (near_h - 1) / 2.0
     fx, fy = (far_w - 1) / 2.0, (far_h - 1) / 2.0
 
     near_clean, nodata_near_pct = mask_nodata(dem_near, center_px=(int(round(nx)), int(round(ny))))
-    far_clean, nodata_far_pct = mask_nodata(dem_far, center_px=(int(round(fx)), int(round(fy))))
+
+    far_work = np.asarray(dem_far, dtype=np.float64).copy()
+    far_filled_pct = 0.0
+    used_fill_source: Optional[str] = None
+    if dem_far_fill is not None:
+        fill_arr = np.asarray(dem_far_fill, dtype=np.float64)
+        if fill_arr.shape != far_work.shape:
+            raise ValueError(f"dem_far_fill shape {fill_arr.shape} must match dem_far shape {far_work.shape}")
+        bad_far = (~np.isfinite(far_work)) | (far_work < NODATA_THRESHOLD_M)
+        good_fill = np.isfinite(fill_arr) & (fill_arr >= NODATA_THRESHOLD_M)
+        to_fill = bad_far & good_fill
+        if bool(np.any(to_fill)):
+            far_work[to_fill] = fill_arr[to_fill]
+            far_filled_pct = round(100.0 * float(np.mean(to_fill)), 2)
+            used_fill_source = far_fill_source or COPERNICUS_GLO30_SOURCE
+
+    far_clean, nodata_far_pct = mask_nodata(far_work, center_px=(int(round(fx)), int(round(fy))))
 
     z_near_center = float(bilinear_sample(near_clean, np.array([nx]), np.array([ny]))[0])
     obs_z0 = z_near_center if z0 is None else float(z0)
@@ -183,11 +211,20 @@ def build_site_profile(
     sx = compute_sx_8sectors(near_clean, nx, ny, mpp_near, obs_z0)
     max_idx = int(np.argmax(hor_deg))
 
+    attribution: list[str] = ["IGN RGE ALTI (Licence Ouverte 2.0)"]
+    if used_fill_source == COPERNICUS_GLO30_SOURCE:
+        attribution.append(f"{COPERNICUS_GLO30_NOTICE}. {COPERNICUS_GLO30_LIABILITY}.")
+    elif used_fill_source is not None:
+        attribution.append(used_fill_source)
+
     return {
         "id": site_id,
         "lat": round(lat, 6),
         "lon": round(lon, 6),
         "source": "ign_rge_alti",
+        "far_fill_source": used_fill_source,
+        "far_filled_pct": far_filled_pct,
+        "attribution": attribution,
         "alt_ign_point_m": round(z0, 1) if z0 is not None else None,
         "alt_near_center_m": round(z_near_center, 1),
         "mpp_near": round(mpp_near, 2),
@@ -325,6 +362,11 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--far-radius-m", type=float, default=DEFAULT_FAR_RADIUS_M, help="Far DEM half-width (m).")
     parser.add_argument("--pace-s", type=float, default=DEFAULT_PACE_S, help="Sleep between network requests (seconds).")
     parser.add_argument("--offline", action="store_true", help="Read strictly from --cache-dir with no network calls.")
+    parser.add_argument(
+        "--fill-far-copernicus",
+        action="store_true",
+        help="Fill nodata cells in the far DEM grid from COP-DEM-GLO-30-F COGs (only when nodata exists).",
+    )
     args = parser.parse_args(argv)
 
     cache_dir = Path(args.cache_dir)
@@ -343,7 +385,37 @@ def main(argv: Optional[list[str]] = None) -> int:
             dem_far, mpp_far = fetch_wms_grid(
                 cache_dir, site_id, "far", lat, lon, args.far_radius_m, args.grid_size, client, offline=args.offline, pace_s=args.pace_s
             )
-            rec = build_site_profile(site_id, lat, lon, dem_near, mpp_near, dem_far, mpp_far, z0=z0)
+            dem_far_fill: Optional[np.ndarray] = None
+            far_fill_source: Optional[str] = None
+            if args.fill_far_copernicus and bool(np.any((~np.isfinite(dem_far)) | (dem_far < NODATA_THRESHOLD_M))):
+                lat_min, lon_min, lat_max, lon_max, _ = bbox_for_radius_m(
+                    lat, lon, args.far_radius_m, grid_size=args.grid_size
+                )
+                dem_far_fill = sample_glo30_grid(
+                    cache_dir,
+                    lat_min,
+                    lon_min,
+                    lat_max,
+                    lon_max,
+                    args.grid_size,
+                    args.grid_size,
+                    client,
+                    offline=args.offline,
+                    pace_s=args.pace_s,
+                )
+                far_fill_source = COPERNICUS_GLO30_SOURCE
+            rec = build_site_profile(
+                site_id,
+                lat,
+                lon,
+                dem_near,
+                mpp_near,
+                dem_far,
+                mpp_far,
+                z0=z0,
+                dem_far_fill=dem_far_fill,
+                far_fill_source=far_fill_source,
+            )
             results.append(rec)
     finally:
         if client is not None:

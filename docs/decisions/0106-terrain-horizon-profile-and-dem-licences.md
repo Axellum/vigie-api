@@ -99,3 +99,28 @@ Before adding any DEM source to `vigie-api`, the licence entries and upstream te
        `horizon_max=5.3 deg @ 232 deg`; 21 Dec lost `47 min` (`9.8 %`), 21 Jun lost `7 min` (`0.7 %`).
    - Next step for cross-border French Alps/Pyrenees sites: fill `far_incomplete` nodata regions strictly from `COP-DEM-GLO-30-F`
      (with its mandatory credit and liability notice) rather than leaving foreign ridges blank or using restricted `-R` products.
+
+## Grenoble datum-mismatch diagnosis and Copernicus GLO-30 cross-border fill (2026-12-21)
+
+1. **Grenoble `92 min` (IGN) vs `165 min` (Terrarium) root cause**:
+   - Comparing the IGN far-field grid and Terrarium `z=11` shows `0.0-0.2 deg` agreement across azimuths (`az=0: 13.1/13.1`,
+     `90: 5.7/5.7`, `120: 6.9/6.9`, `150: 4.0/4.0`, `180: 2.4/2.4`, `210: 4.4/4.4`, `240: 10.7/10.5`, `270: 8.2/8.2`).
+   - The earlier Terrarium prototype subtracted bare-earth `z0 = 212.3 m` (IGN69) from `dem_near = 217.1 m` (Terrarium DSM/EGM96,
+     `+4.8 m` higher) at `d = 25 m`, creating a phantom `atan2(4.8, 25) = 10.9 deg` near-field wall (`noon_horizon_deg = 10.5 deg`,
+     `165 min` lost).
+   - **Invariant**: `z0` and `dem_near` must come from the same DEM and vertical datum. External DEM filling may only patch
+     nodata cells in `dem_far`.
+2. **Pure-Python `COP-DEM-GLO-30-F` COG filler (`tools/copernicus_cog.py` + `tools/build_horizon_profiles.py --fill-far-copernicus`)**:
+   - Uses only standard-library `math`, `struct`, and `zlib` plus `numpy` and `httpx` (HTTP Range requests for COG header and
+     overlapping DEFLATE Predictor=3 float32 tiles; HTTP 404 ocean tiles map to `0.0 m`). No `rasterio`, `GDAL`, or `tifffile`.
+   - `build_site_profile()` fills **only** `dem_far` nodata cells (never `dem_near` or `z0`), records `far_fill_source`
+     (`"copernicus_dem_glo30_f"` or `None` when `0 %` filled), `far_filled_pct`, and `attribution` (appending the verbatim
+     DLR/Airbus/EU/ESA notice and liability waiver only when Copernicus data is actually used).
+   - Live 3-site verification (2026-12-21, `512x512`, cached offline):
+     - **Chamonix**: `nodata_far_pct` dropped **`7.64 % -> 0.0 %`**, `far_filled_pct = 7.64`, `far_incomplete = false`,
+       `far_fill_source = "copernicus_dem_glo30_f"`, 20,020 border cells filled (`490.2..3293.1 m`, median `2241.9 m`).
+       On overlapping IGN/GLO-30 pixels: median abs diff **`9.1 m`** (`p95 = 45.0 m`), IGN max `4771.5 m` vs GLO-30 max `4800.7 m`.
+       `svf = 0.882`, `horizon_max_deg = 29.2 @ 128`, and `dec21 lost_min = 319` (`62.8 %`) remain unchanged because the border
+       cells lie behind closer French ridges.
+     - **Grenoble** and **Paris-Montsouris**: `nodata_far_pct = 0.0 %`, `far_filled_pct = 0.0`, `far_fill_source = null`,
+       `attribution = ["IGN RGE ALTI (Licence Ouverte 2.0)"]` (**0** Copernicus requests).
