@@ -91,7 +91,7 @@ def test_an_answer_without_the_start_counts_from_its_first_step() -> None:
 DRY_PIAF = {"rate_5m_mm_h": [0.0] * 6 + [0.24] + [0.0] * 5, "mm_per_step": [0.0, 0.0, 0.02, 0.0], "start_utc": NOW - NOW % 300}
 
 
-def radar(wet: bool, at_mm_h: float, near_mm_h: float, image: int = NOW - 120) -> dict[str, Any]:
+def radar(wet: bool, at_mm_h: float | None, near_mm_h: float | None, image: int = NOW - 120) -> dict[str, Any]:
     return {"wet_now": wet, "wet_now_source": "radar", "radar_utc": image, "radar_mm_h": at_mm_h, "radar_near_mm_h": near_mm_h}
 
 
@@ -109,6 +109,20 @@ def test_the_rain_of_now_is_the_strongest_class_within_1_km() -> None:
     home = render({**DRY_PIAF, **radar(True, 0.1, 16.0)})["home"]
     assert "<b>Il pleut</b><small>forte</small>" in home
     assert "<b>Il pleut</b><small>modérée</small>" in render({**DRY_PIAF, **radar(True, 2.0, 0.5)})["home"]  # the place, stronger
+
+
+def test_wet_with_no_rate_the_radar_gives_says_no_strength() -> None:
+    """The radar says wet now with no class it can read (no rate on the place nor within 1 km) over a dry step of the forecast:
+    the card wrote « Il pleut / faible » and « Pluie faible », a strength it made up (found by the review of Méridien). It says
+    « Il pleut » alone, as the website does since vigie-web#425 (`w.rainSomeNoRate`)."""
+    dry = {**DRY_PIAF, "rate_5m_mm_h": [0.0] * 12}
+    for at, near in ((None, None), (0.0, 0.0)):
+        out = render({**dry, **radar(True, at, near)})
+        assert out["nowcast"] == 0 and "<b>Il pleut</b></span>" in out["home"], (at, near)
+        assert "Pluie → " in text(out["details"]) and "Pluie faible" not in text(out["details"]), (at, near)
+    # A rate known, the forecast's here, keeps its word.
+    known = render({**DRY_PIAF, "rate_5m_mm_h": [1.2] + [0.0] * 11, **radar(True, None, None)})["home"]
+    assert "<b>Il pleut</b><small>faible</small>" in known
 
 
 def test_no_rain_measured_now_leaves_the_rain_to_come_to_the_forecast() -> None:

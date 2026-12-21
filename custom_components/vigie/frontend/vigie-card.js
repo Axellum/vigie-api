@@ -3858,11 +3858,18 @@ function nowcastBars(c) {
   const minutes = rates ? 5 : rn.interval_minutes || 15, start = num(rn.start_utc) ? rn.start_utc : null;
   // The step of now is the radar's when it was read (measuredNow): the strongest class of the place and of 1 km around it, as
   // the API reads it for the weather of now (ADR 0101 of the API): a shower beside a nearly dry pixel of the place is said.
+  // Wet with no class the radar gives (neither on the place nor within 1 km) over a dry step of the forecast, the step has no
+  // rate known (`noRate`): drawn at the first class, said with no strength (« Il pleut » alone, as the website).
   const measured = measuredNow(c);
-  const radar = measured ? Math.max(num(rn.radar_mm_h) ? rn.radar_mm_h : 0, num(rn.radar_near_mm_h) ? rn.radar_near_mm_h : 0, 0.1) : 0;
+  const radar = measured ? Math.max(num(rn.radar_mm_h) ? rn.radar_mm_h : 0, num(rn.radar_near_mm_h) ? rn.radar_near_mm_h : 0) : 0;
   return (rates || steps.map((v) => (v * 60) / minutes)).map((r, i) => ({ r, minutes, known: start !== null, at: (start ?? c.now) + i * minutes * 60 }))
     .filter((b) => !b.known || b.at + b.minutes * 60 > c.now)
-    .map((b) => (measured !== null && b.known && b.at <= c.now ? { ...b, r: measured ? Math.max(b.r, radar) : 0 } : b));
+    .map((b) => {
+      if (measured === null || !b.known || b.at > c.now) return b;
+      if (!measured) return { ...b, r: 0 };
+      const r = Math.max(b.r, radar);
+      return r > 0 ? { ...b, r } : { ...b, r: 0.1, noRate: true };
+    });
 }
 const SNOWY = ['snow', 'wet_snow', 'snow_pellets'];
 // The kind of precipitation of a WMO code, in the words of AROME-PI.
@@ -3890,7 +3897,7 @@ function rainSlots(c) {
   const out = [];
   let end = c.now;
   const push = (from, to, wet, kind, r) => { if (to <= end) return; out.push({ from: Math.max(from, end), to, wet, kind, r }); end = to; };
-  for (const b of nowcastBars(c)) push(b.at, b.at + b.minutes * 60, b.r > 0, null, b.r);
+  for (const b of nowcastBars(c)) push(b.at, b.at + b.minutes * 60, b.r > 0, null, b.noRate ? null : b.r);
   const st = c.point?.short_term, m = (st?.interval_minutes || 15) * 60;
   for (const s of Array.isArray(st?.steps) ? st.steps : []) {
     if (num(s.time_utc) && typeof s.precipitation === 'string') push(s.time_utc - m, s.time_utc, rainsAt(s), s.precipitation === 'none' ? null : s.precipitation, num(s.rain_mm) ? s.rain_mm * 3600 / m : null);
@@ -4045,10 +4052,12 @@ function rainTile(c, w) {
   let sub, bars = hour;
   const hourEnd = hour.length && hour[0].known ? hour[hour.length - 1].at + hour[hour.length - 1].minutes * 60 : c.now + 3600;
   if (wet.length) {
-    const a = intensity(wet[0].r), b = intensity(Math.max(...wet.map((x) => x.r)));
-    sub = a === b ? c.t(a) : c.t('then', { a: c.t(a), b: c.t(b) });
+    // The strengths are read on the steps whose rate is known: a first step wet with none (`noRate`) says no strength.
+    const rated = wet.filter((x) => !x.noRate), a = wet[0].noRate ? null : intensity(wet[0].r);
+    const b = rated.length ? intensity(Math.max(...rated.map((x) => x.r))) : null;
+    sub = !a ? '' : a === b ? c.t(a) : c.t('then', { a: c.t(a), b: c.t(b) });
     const sh = nextShower(c, c.now);
-    if (sh && sh.mm >= 0.05) sub += ` · ${mmText(c, sh.mm)}`;
+    if (sh && sh.mm >= 0.05) sub = [sub, mmText(c, sh.mm)].filter(Boolean).join(' · ');
   } else {
     const sh = nextShower(c, hourEnd);
     if (sh) {
