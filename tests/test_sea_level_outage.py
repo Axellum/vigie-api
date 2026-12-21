@@ -169,7 +169,7 @@ def measures(gap_m: float, until: float, minutes: int = 800) -> list[tuple[float
     station = next(s for s in tc.stations() if s.id == "3")
     model = tides.model()
     moments = until - 60.0 * np.arange(minutes)[::-1]
-    heights = model.heights(model.nearest_cell(station.lat, station.lon).constants, np.array([mjd_from_unix(m) for m in moments]))
+    heights, _, _ = tides.heights_at_point(model, station.lat, station.lon, np.array([mjd_from_unix(m) for m in moments]))
     return [(float(m), float(h) + station.offset_m + gap_m) for m, h in zip(moments, heights, strict=True)]
 
 

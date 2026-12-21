@@ -70,19 +70,37 @@ def test_a_calibrated_point_is_the_model_with_the_amplitude_and_the_delay(client
     calibrated = client.get("/v1/tides", params=BREST).json()
     station = calibrated["calibration"]
     assert station["applied"] is True and station["station_id"] == "3"
+    assert station["method"].startswith("harmonic_nodal_")
+    assert calibrated["model"] == "FES2022b + REFMAR"
     assert "calibration" in calibrated["derived"] and "REFMAR" in calibrated["attribution"]
+    monkeypatch.setattr(tides, "harmonic_stations", lambda *a, **k: ())
     monkeypatch.setattr(tides, "calibrations", lambda *a, **k: ())
     plain = client.get("/v1/tides", params=BREST).json()
     assert plain["calibration"] == {"applied": False} | {k: None for k in station if k != "applied"}
+    assert plain["model"] == "FES2022b"
     assert "calibration" not in plain["derived"] and "REFMAR" not in plain["attribution"]
-    # The same high and low waters, moved by the delay and scaled by the amplitude (the answer is rounded to a minute and a centimetre).
-    assert len(calibrated["extremes"]) == len(plain["extremes"])
-    for with_, without in zip(calibrated["extremes"], plain["extremes"], strict=True):
-        assert abs((with_["time_utc"] - without["time_utc"]) - station["delay_minutes"] * 60) <= 120
-        assert abs(with_["height_m"] - station["amplitude"] * without["height_m"]) <= 0.02
 
 
-def test_a_point_far_from_every_applied_station_gets_the_plain_model(client: TestClient) -> None:
+def test_arcachon_lagoon_does_not_contaminate_open_ocean_beaches() -> None:
+    arcachon = tides.harmonic_station_for(44.6650, -1.1636)
+    assert arcachon is not None and arcachon.station_id == "190" and arcachon.radius_km <= 5.0
+    assert tides.harmonic_station_for(44.7989, -1.2344) is None  # Lege-Cap-Ferret (Grand Crohot)
+    assert tides.harmonic_station_for(44.4463, -1.2557) is None  # Biscarrosse-Plage
+
+
+def test_southwest_harmonics_and_inland_tidal_rivers(client: TestClient) -> None:
+    mimizan = client.get("/v1/tides", params={"lat": 44.2149, "lon": -1.2977, "days": 1}).json()
+    assert mimizan["calibration"]["applied"] is True and mimizan["calibration"]["station_id"] == "6144"
+    bordeaux = client.get("/v1/tides", params={"lat": 44.8600, "lon": -0.5450, "days": 1})
+    assert bordeaux.status_code == 200 and bordeaux.json()["model"] == "FES2022b + REFMAR"
+    nantes = client.get("/v1/tides", params={"lat": 47.2070, "lon": -1.5640, "days": 1})
+    assert nantes.status_code == 200 and nantes.json()["model"] == "FES2022b + REFMAR"
+    paris = client.get("/v1/tides", params={"lat": 48.8566, "lon": 2.3522, "days": 1})
+    assert paris.status_code == 404
+
+
+def test_a_point_far_from_every_applied_station_gets_the_plain_model(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(tides, "harmonic_stations", lambda *a, **k: ())
     body = client.get("/v1/tides", params=LORIENT).json()
     assert body["calibration"]["applied"] is False
     assert body["calibration"]["station_id"] is None

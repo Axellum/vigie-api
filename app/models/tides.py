@@ -1,10 +1,11 @@
-"""Models of the tide (``GET /v1/tides``, ``GET /v1/tides/coast``; ADR 0015, ADR 0073).
+"""Models of the tide (``GET /v1/tides``, ``GET /v1/tides/coast``; ADR 0015, ADR 0073, ADR 0105).
 
-The tide is computed by Vigie from the EOT20 ocean tide model at the nearest model cell, or, when ``GET /v1/tides`` serves it (ADR
-0073), it is the official prediction of a national service (Kartverket in Norway, NOAA CO-OPS at its harmonic stations), as the
-service published it: ``prediction`` says which. It is **not for navigation**. The heights are relative to a mean sea level (the
-model's, or the service's), not to the chart datum of a port. The "estimated coefficient" is ours, unofficial: the French coefficient
-is SHOM's and is not used.
+The tide is computed by Vigie from validated French REFMAR 49-constituent nodal harmonics (Layer 1, ADR 0105) or from the
+FES2022b 1/30-degree ocean tide model (Layer 2, IDW-interpolated), or, when ``GET /v1/tides`` serves it (ADR 0073), it is
+the official prediction of a national service (Kartverket in Norway, NOAA CO-OPS at its harmonic stations), as the service
+published it: ``prediction`` says which. It is **not for navigation**. The heights are relative to a mean sea level (the
+model's, or the service's), not to the chart datum of a port. The "estimated coefficient" is ours, unofficial: the French
+coefficient is SHOM's and is not used.
 """
 
 from __future__ import annotations
@@ -184,7 +185,7 @@ class TidesResponse(BaseModel):
     generated_utc: int
     query: TidesQuery
     model: str = Field(
-        ..., description="What the tide comes from: the ocean tide model (`EOT20`), or the service's prediction (`prediction`)"
+        ..., description="What the tide comes from: `FES2022b`, `FES2022b + REFMAR`, or the service's prediction (`prediction`)"
     )
     cell: TideCell
     prediction: TidePrediction = Field(

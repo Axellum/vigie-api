@@ -272,6 +272,13 @@ CREDITS: dict[str, Credit] = {
             "suggested",
         ),
         Credit(
+            "fes2022b",
+            "FES2022b ocean tide model (CNES / LEGOS / NOVELTIS / CLS / AVISO)",
+            "The FES2022 Tide product was funded by CNES, produced by LEGOS, NOVELTIS and CLS and made freely available by AVISO "
+            "(https://doi.org/10.24400/527896/A01-2024.004); coastal constants rounded by Vigie. Not for navigation",
+            "provider",
+        ),
+        Credit(
             "eot20",
             "EOT20 ocean tide model (DGFI-TUM)",
             "Tides computed by Vigie from the EOT20 ocean tide model (Hart-Davis et al. 2021, DGFI-TUM, SEANOE, "
@@ -927,11 +934,12 @@ AVALANCHE_NVE = ("nve_avalanche",)
 RAIN_PIAF = ("meteofrance_piaf",)
 RAIN_RADAR_HALF_HOUR = ("meteofrance_radar_nowcast",)
 METEOFRANCE_CLIMATE = ("meteofrance_climate",)
-TIDES = ("eot20",)
-TIDES_CALIBRATED = ("eot20", "refmar_tides")
+TIDES = ("fes2022b",)
+TIDES_CALIBRATED = ("fes2022b", "refmar_tides")
+TIDES_FIELD = ("eot20",)
 TIDE_CORRECTION = ("shom_refmar",)
 SURF_SPOTS = ("osm_spots", "gip_littoral_plages", "shom_ndf")
-SURF = ("open_meteo", "copernicus_mfwam", "osm_spots", "gip_littoral_plages", "shom_ndf", "eot20")
+SURF = ("open_meteo", "copernicus_mfwam", "osm_spots", "gip_littoral_plages", "shom_ndf", "fes2022b")
 SURF_BUOYS = ("candhis_stations", "osm_spots")
 # Added to the credit of marine conditions that carry the temperature of the sea.
 MARINE_SEA_TEMPERATURE = ("copernicus_ocean",)

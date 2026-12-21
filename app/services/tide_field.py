@@ -18,7 +18,7 @@ from typing import Optional
 
 import numpy as np
 
-from app.attribution import TIDES, credit_text
+from app.attribution import TIDES_FIELD, credit_text
 from app.models.tides import NOT_FOR_NAVIGATION, TideFieldResponse
 from app.services import tides
 from app.services.tides import DATA_DIR, mjd_from_unix
@@ -124,7 +124,7 @@ class TideOceanField:
             scale_m=DISPLAY_SCALE_M,
             limits=FIELD_LIMITS,
             disclaimer=NOT_FOR_NAVIGATION,
-            attribution=credit_text(*TIDES),
+            attribution=credit_text(*TIDES_FIELD),
         )
 
     def grid_binary(self, south: float, north: float, west: float, east: float) -> TideGridBinary:

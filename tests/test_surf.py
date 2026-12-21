@@ -193,7 +193,7 @@ def test_the_forecast_of_hossegor(spot_file: dict[str, Any]) -> None:
                 assert hour.rating.points / hour.rating.out_of < share
     # Every block is credited, and what is ours is named.
     assert CREDITS["copernicus_mfwam"].text in forecast.attribution and CREDITS["osm_spots"].text in forecast.attribution
-    assert CREDITS["eot20"].text in forecast.attribution and CREDITS["open_meteo"].text in forecast.attribution
+    assert CREDITS["fes2022b"].text in forecast.attribution and CREDITS["open_meteo"].text in forecast.attribution
     assert "hours.rating" in forecast.derived and "best_slot" in forecast.derived and "windows" in forecast.derived
     assert "hours.secondary_swell_power_kw_m" in forecast.derived and "hours.secondary_swell_angle_deg" in forecast.derived
     assert forecast.swell_cell == {"lat": 43.625, "lon": pytest.approx(-1.4583282)}

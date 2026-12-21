@@ -330,13 +330,13 @@ bloc est généré par le code : un test échoue s'il dérive.
 
 <!-- example-activities:start -->
 ```text
-SEA|Plage Centrale|Hossegor|1793182200|1793181600|0|12.0|25.0|1793169372|1793206936|1793255849|1793293253|H:1793160780:1.95,L:1793183100:-1.98,H:1793205480:1.86,L:1793227560:-1.79,H:1793249760:1.85,L:1793272320:-1.84|1793162580:97,1793207100:93,1793251500:91|ok|ORANGE|1793210400|meteoalarm
+SEA|Plage Centrale|Hossegor|1793182200|1793181600|0|12.0|25.0|1793169372|1793206936|1793255849|1793293253|H:1793160960:1.93,L:1793182980:-2.01,H:1793205660:1.86,L:1793227380:-1.83,H:1793249940:1.85,L:1793272080:-1.88|1793163180:101,1793207820:99,1793252100:96|ok|ORANGE|1793210400|meteoalarm
 ACT|surf|1|good||1793181600|1793196000|GGGGPPPGPPPGGGGGGGGGGGGG|111111110000000000000111|1793181600|6|8
 CRIT|surf|swell_height|2.6|m|big|possible|1|2
 CRIT|surf|swell_period|10.0|s|medium|possible|1|2
 CRIT|surf|swell_direction|21.0|deg|facing|good|2|2
 CRIT|surf|wind|18.7|km/h|offshore|good|2|2
-CRIT|surf|tide|-1.9|m||||2
+CRIT|surf|tide|-2.0|m||||2
 ACT|kite|1|possible|wind.a_bit_light|1793199600|1793206800|PXXXXPPXPXXXXXXXXXXXXXXX|111111110000000000000111|1793199600||
 CRIT|kite|wind|11.9|kn|a_bit_light|possible||
 CRIT|kite|gust_gap|0.0|kn|steady|good||
@@ -346,8 +346,8 @@ CRIT|boat|wind_force|2.0|Beaufort|up_to_moderate|good||
 CRIT|boat|gust_force|3.0|Beaufort|up_to_fresh|good||
 CRIT|boat|sea_height|1.9|m|moderate|possible||
 ACT|shore_fishing|1|possible|sea_height.moderate|1793264400|1793268000|XXXXXXXXXXXXXXXXXXXXXXXP|111111110000000000000111|1793264400||
-CRIT|shore_fishing|low_water|102.0|min|in_window|good||
-CRIT|shore_fishing|coefficient|91.0||large|good||
+CRIT|shore_fishing|low_water|98.0|min|in_window|good||
+CRIT|shore_fishing|coefficient|96.0||large|good||
 CRIT|shore_fishing|wind_force|2.0|Beaufort|up_to_fresh|good||
 CRIT|shore_fishing|sea_height|1.7|m|moderate|possible||
 ```
