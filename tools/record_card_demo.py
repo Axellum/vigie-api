@@ -171,18 +171,35 @@ def quakes_summary(data: Any) -> dict[str, Any]:
     }
 
 
+def station_area(weather_data: Any, areas: Any, station: dict[str, Any]) -> dict[str, Any] | None:
+    """The ski area whose runs `async_mountain` reads for a station with both altitudes typed: the one chosen, else the one
+    of its name."""
+    near = weather_data.ski_areas_near(areas) or []
+    return weather_data.pick_ski_area(near, area_id=station.get("ski_area"), name=station.get("name"))
+
+
 def mountain_station(
-    weather_data: Any, top: Any, base: Any, avalanches: Any, snow: Any, station: dict[str, Any]
+    weather_data: Any,
+    top: Any,
+    base: Any,
+    avalanches: Any,
+    snow: Any,
+    station: dict[str, Any],
+    areas: Any = None,
+    runs: Any = None,
 ) -> dict[str, Any]:
-    """`async_mountain` of `weather_data.py`, after its four reads: the top, the base, the bulletin and the snow on the ground,
-    trimmed by its helpers."""
+    """`async_mountain` of `weather_data.py`, after its reads: the top, the base, the bulletin, the snow on the ground, the ski
+    areas near the station and the runs of its own, trimmed by its helpers."""
     top_point = weather_data.mountain_point(top, station["top_m"])
     base_point = weather_data.mountain_point(base, station.get("base_m"))
+    own = station_area(weather_data, areas, station)
     return {
         "top": top_point,
         "base": base_point,
         "avalanches": weather_data.mountain_avalanches(avalanches),
         "snow": weather_data.mountain_snow(snow),
+        "runs": weather_data.ski_runs(runs) if own else None,
+        "nearby": weather_data.nearby_areas(weather_data.ski_areas_near(areas), (own or {}).get("id")),
         "elevation_ignored": (top_point is None and isinstance(top, dict) and isinstance(top.get("daily"), list))
         or (
             base_point is None
@@ -318,6 +335,11 @@ async def record(base: str, place: dict[str, Any], place_base: str | None = None
         mountain = []
         for station in place.get("stations", []):
             s_lat, s_lon = station["latitude"], station["longitude"]
+            areas = await optional(
+                client.ski_areas(s_lat, s_lon, weather_data.SKI_AREAS_KM, weather_data.SKI_AREAS_LIMIT)
+            )
+            own = station_area(weather_data, areas, station)
+            runs = await optional(client.ski_pistes(own["id"])) if own else None
             answer_of_station = mountain_station(
                 weather_data,
                 await optional(read_point(s_lat, s_lon, elevation_m=station["top_m"], marine=False)),
@@ -326,6 +348,8 @@ async def record(base: str, place: dict[str, Any], place_base: str | None = None
                 # Every station of `PLACES` has its base: the snow is asked from it to the top, as `async_mountain` does.
                 await optional(client.snow_depth(s_lat, s_lon, station["base_m"], station["top_m"])),
                 station,
+                areas,
+                runs,
             )
             if answer_of_station["elevation_ignored"] or answer_of_station["top"] is None:
                 raise SystemExit(
