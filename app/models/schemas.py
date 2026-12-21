@@ -1278,6 +1278,8 @@ class PointsHour(BaseModel):
         "the hour cover the hour that starts at it",
     )
     temp_c: Optional[float] = Field(default=None, description="Temperature at 2 m (deg C)")
+    feels_like_c: Optional[float] = Field(default=None, description="Apparent temperature (deg C)")
+    dew_point_c: Optional[float] = Field(default=None, description="Dew point temperature at 2 m (deg C)")
     precipitation_mm: Optional[float] = Field(
         default=None, ge=0.0, description="Precipitation total of the hour that starts at `time_utc` (mm)"
     )
@@ -1290,6 +1292,11 @@ class PointsHour(BaseModel):
     )
     wind_deg: Optional[int] = Field(default=None, ge=0, le=360, description="Wind direction at 10 m (degrees)")
     cloud_cover_pct: Optional[int] = Field(default=None, ge=0, le=100, description="Total cloud cover (%)")
+    shortwave_wm2: Optional[float] = Field(
+        default=None,
+        ge=0.0,
+        description="Mean shortwave solar radiation on a horizontal surface over the hour that starts at `time_utc` (W/m2)",
+    )
     weather_code: Optional[int] = Field(
         default=None,
         ge=0,
@@ -1297,6 +1304,13 @@ class PointsHour(BaseModel):
         description="WMO weather interpretation code of the hour that starts at `time_utc`: its precipitation is that hour's",
     )
     is_day: Optional[bool] = Field(default=None, description="True during local daylight, False at night, null when unknown")
+    freezing_level_m: Optional[int] = Field(
+        default=None,
+        description="Freezing level (iso 0): the altitude of the 0 °C isotherm, in m above sea level, from GFS 0.25° alone through "
+        "Open-Meteo (also on the hours of the Météo-France models, which have none), asked without the altitude: the same at every "
+        "`elevation` asked at a place. A model of about 25 km: in a valley or below a summit the air at the ground can be on the "
+        "other side of 0 °C (compare with `temp_c`). Null when it cannot be read; never another model's (ADR 0103)",
+    )
 
 
 class PointsPlace(BaseModel):

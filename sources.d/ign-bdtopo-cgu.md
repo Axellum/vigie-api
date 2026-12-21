@@ -1,0 +1,3 @@
+<!-- section: Commercial use (for the paid app to come) -->
+<!-- replaces: | `ign_bdtopo` | -->
+| `ign_bdtopo` | IGN, BD TOPO (beaches, lifts and coastline) | **allowed** | Licence Ouverte 2.0 (`lov2`, the BD TOPO page of data.gouv.fr read on 2026-11-28) and the IGN Géoplateforme API terms of use (`cartes.gouv.fr/cgu/`, version 2024-10-15, read on 2026-12-21): any use, commercial included, with the source and the date of the data; per-IP fair-use limits apply (30 req/s WFS, 10 req/s routing, no cap on TMS/WMTS). | [1](https://www.data.gouv.fr/datasets/bd-topo-r), [2](https://www.etalab.gouv.fr/licence-ouverte-open-licence/), [3](https://cartes.gouv.fr/cgu/) | 2026-12-21 |
