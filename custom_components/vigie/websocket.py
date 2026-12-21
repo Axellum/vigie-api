@@ -74,6 +74,7 @@ from .const import (
 from .coordinator import VigieConfigEntry
 from .favorites import favorites_of
 from .map_radar import RADAR_AREAS, TILE_URL, map_radar
+from .map_tides import GRID_URL, map_tides
 from .map_weather import IMAGE_URL, map_weather
 from .models import VigieData, parse_response
 from .saved_places import saved_places_of
@@ -99,6 +100,7 @@ def async_register_commands(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_towns)
     websocket_api.async_register_command(hass, ws_town_places)
     websocket_api.async_register_command(hass, ws_wind_field)
+    websocket_api.async_register_command(hass, ws_tide_field)
     websocket_api.async_register_command(hass, ws_wind)
     websocket_api.async_register_command(hass, ws_radar)
     websocket_api.async_register_command(hass, ws_favorites)
@@ -318,6 +320,24 @@ async def ws_wind_field(hass: HomeAssistant, connection: websocket_api.ActiveCon
         for level in answer["levels"]
     ]
     connection.send_result(msg["id"], {"language": hass.config.language, **answer, "levels": levels})
+
+
+@websocket_api.websocket_command({vol.Required("type"): "vigie/card/tide_field", vol.Optional("entry_id"): str})
+@websocket_api.async_response
+async def ws_tide_field(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """The open-ocean tide field metadata for the Map page, with ``grid_url`` pointing at Home Assistant
+    (``TideFieldGridView``, ``map_tides.py``)."""
+    entry = _entry(hass, msg.get("entry_id"))
+    if entry is None or not _with_weather(entry):
+        connection.send_error(msg["id"], "not_found", NO_WEATHER)
+        return
+    answer = await map_tides(hass, entry.runtime_data.client).field()
+    grid_url = (
+        f"{GRID_URL.format(entry_id=entry.entry_id)}?v={answer['version']}"
+        if answer.get("status") == "ok" and answer.get("version")
+        else None
+    )
+    connection.send_result(msg["id"], {"language": hass.config.language, **answer, "grid_url": grid_url})
 
 
 def _whole(value: Any) -> int:

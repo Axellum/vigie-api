@@ -36,6 +36,8 @@ POINT_PATH = "/v1/point"
 # The rain of now, read again between two reads of the weather (ADR 0063 and 0082 of the API).
 RAIN_SOON_PATH = "/v1/rain/soon"
 TIDES_PATH = "/v1/tides"
+TIDE_FIELD_PATH = "/v1/tides/field"
+TIDE_FIELD_GRID_PATH = "/v1/tides/field/grid"
 NORMALS_PATH = "/v1/climate/normals"
 STATION_WIND_PATH = "/v1/stations/wind"
 # The weather of the towns of the card's Map page, 40 places a request (ADR 0047 of the API).
@@ -79,6 +81,7 @@ WATER_PATH = "/v1/water/levels"
 # Decimals of the position sent to the API: about one metre. The stream rounds a followed point to four.
 POSITION_DECIMALS = 5
 PNG_SIGNATURE = bytes.fromhex("89504e470d0a1a0a")
+VTID_SIGNATURE = b"VTID"
 
 
 class VigieError(Exception):
@@ -249,6 +252,17 @@ class VigieClient:
         """``GET /v1/tides`` at a point. Inland the instance answers 404 (``VigieNotFoundError``)."""
         return await self._get_json(TIDES_PATH, self._position(lat, lon), WEATHER_TIMEOUT_S)
 
+    async def tide_field(self) -> Any:
+        """``GET /v1/tides/field``: metadata and astronomical arguments for the open-ocean tide grid (ADR 0104)."""
+        return await self._get_json(TIDE_FIELD_PATH, None, WEATHER_TIMEOUT_S)
+
+    async def tide_field_grid(self, bbox: str, version: str | None = None) -> bytes:
+        """``GET /v1/tides/field/grid``: raw ``vtid-1`` binary harmonic grid slice for a bounding box."""
+        params: dict[str, str] = {"bbox": bbox}
+        if version is not None:
+            params["v"] = version
+        return await self._get_binary(TIDE_FIELD_GRID_PATH, params, VTID_SIGNATURE, "a vtid-1 grid")
+
     async def climate_normals(self, lat: float, lon: float) -> Any:
         """``GET /v1/climate/normals`` of the month at a point (France and its overseas territories; elsewhere `outside_coverage`)."""
         return await self._get_json(NORMALS_PATH, self._position(lat, lon), WEATHER_TIMEOUT_S)
@@ -283,16 +297,28 @@ class VigieClient:
 
     async def _get_png(self, path: str) -> bytes:
         """An image of the instance, its bytes as sent: a PNG or an error."""
+        return await self._get_binary(path, None, PNG_SIGNATURE, "a PNG image")
+
+    async def _get_binary(
+        self, path: str, params: dict[str, str] | None, signature: bytes, expected: str
+    ) -> bytes:
+        """A binary payload of the instance, bounded and verified by its leading magic bytes."""
+        headers = {"Accept": "application/octet-stream"} if signature == VTID_SIGNATURE else None
         try:
-            async with self._session.get(f"{self._base_url}{path}", timeout=aiohttp.ClientTimeout(total=IMAGE_TIMEOUT_S)) as response:
+            async with self._session.get(
+                f"{self._base_url}{path}",
+                params=params,
+                headers=headers,
+                timeout=aiohttp.ClientTimeout(total=IMAGE_TIMEOUT_S),
+            ) as response:
                 if response.status == 404:
-                    raise VigieNotFoundError(f"{path}: HTTP 404: no such image (any more)")
+                    raise VigieNotFoundError(f"{path}: HTTP 404: nothing there, or the instance is too old for this route")
                 if response.status == 429:
                     raise VigieRateLimitedError(f"{path}: HTTP 429: asked too often", _seconds(response.headers.get("Retry-After")))
                 if 400 <= response.status < 500:
                     raise VigieResponseError(f"{path}: HTTP {response.status}")
                 response.raise_for_status()
-                # Every piece until the end: read(n) gives only the pieces already there, a part of the image over a network.
+                # Every piece until the end: read(n) gives only the pieces already there, a part of the body over a network.
                 body = bytearray()
                 async for piece in response.content.iter_chunked(IMAGE_PIECE_BYTES):
                     body += piece
@@ -304,8 +330,8 @@ class VigieClient:
             raise VigieConnectionError(f"{path}: HTTP {err.status}") from err
         except (aiohttp.ClientError, TimeoutError, OSError) as err:
             raise VigieConnectionError(f"{path}: {type(err).__name__}: {err}") from err
-        if len(body) > IMAGE_MAX_BYTES or not body.startswith(PNG_SIGNATURE):
-            raise VigieResponseError(f"{path}: the answer is not a PNG image")
+        if len(body) > IMAGE_MAX_BYTES or not body.startswith(signature):
+            raise VigieResponseError(f"{path}: the answer is not {expected}")
         return bytes(body)
 
     async def surf_spots(self) -> Any:
