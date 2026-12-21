@@ -441,13 +441,18 @@ def test_card_tide_prisms_keep_to_the_sea() -> None:
         const { prisms } = buildTideVectors(meta, grid, meta.referenceUtc, 'prisms');
         const box = (f) => { const pts = (f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates).flat(2);
           const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]); return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; };
-        return { boxes: prisms.features.map(box), height: TIDE_PRISM_HEIGHT };
+        const layers = [], map = { getStyle: () => ({ layers }), getLayer: (id) => layers.find((l) => l.id === id), getSource: () => null,
+          addSource: () => {}, addLayer: (l) => layers.push(l), setPaintProperty: () => {} };
+        new TideFieldPainter().attach(map, () => null);
+        const drawn = layers.find((l) => l.id === 'tide-field-extrusion').paint['fill-extrusion-height'];
+        return { boxes: prisms.features.map(box), height: TIDE_PRISM_HEIGHT, drawn };
         """,
         {"meta": SAMPLE_META, "grid": list(vtid(mask, [300] * 9, zeros, width=3, height=3))},
     )
     hw = 0.22  # min(5 * 0.38, 0.22)
     # (row 0, col 1) at (-5, 50): its western half; (row 1, col 1) at (-5, 45): its north-western quarter; (row 2, col 1): none
     assert out["boxes"] == [pytest.approx([-5 - hw, 50 - hw, -5, 50 + hw], abs=1e-6), pytest.approx([-5 - hw, 45, -5, 45 + hw], abs=1e-6)]
+    assert out["drawn"] == out["height"]  # the layer of the columns is drawn with it
     kind, (_, base), _, z0, _, z1, (_, _, part) = out["height"]
     assert kind == "interpolate" and (z0, z1) == (5, 12)
     for z in (4, 5, 6, 8, 10.6, 12):  # MapLibre's exponential blend of the two stops: halved at each zoom level past 5
