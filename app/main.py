@@ -76,6 +76,8 @@ Endpoints:
 - ``GET    /v1/ski/areas``         : The named ski areas of France and of sixteen other countries of Europe and North America (OpenStreetMap) with their lifts and their lowest and highest points.
 - ``GET    /v1/ski/snowfall``      : The snowfall forecast of the next 24 and 48 hours at the top of every ski area, in one answer (ADR 0074).
 - ``GET    /v1/ski/snow-summary``  : Precomputed snow model summary (massif depths, snowline, fill ratio) and cached snowfall for every ski area, with `ETag` and `304 Not Modified` support.
+- ``GET    /v1/ski/pistes``        : Index of the pilot French Alpine ski areas with bundled downhill piste and IGN RGE ALTI relief metadata (ADR 0109).
+- ``GET    /v1/ski/pistes/{area_id}`` : Downhill pistes, lifts, 360-degree horizon profiles and Winstral Sx wind shelter for a pilot ski area (`outside_coverage` for non-pilot areas; `open_status` always `null`).
 - ``GET    /v1/activities/{id}``   : A verdict hour by hour for surf, kite, boat and shore fishing at a spot, with the tide and the
                                      coastal warnings (ADR 0016); every verdict is a rule of Vigie, written in the answer.
 - ``GET    /v1/activities/overview``: Every spot's four activities in short (best verdict of the next 24 hours, why, best slot, now),
@@ -236,6 +238,7 @@ from app.models.sea_buoys import SeaBuoys
 from app.models.sea_level import SeaLevelMap
 from app.models.sea_places import PlaceAnswer, PlaceList, PlaceType
 from app.models.seabed import SpotSeabed
+from app.models.ski_pistes import SkiPisteIndexResponse, SkiPistesResponse
 from app.models.ski_snow_summary import SkiSnowSummaryResponse
 from app.models.ski_snowfall import SkiSnowfallResponse
 from app.models.sky import AuroraOvalCollection, AuroraResponse, EclipseDetail, EclipseList, EclipseMapCollection
@@ -276,6 +279,7 @@ from app.services import (
     sea_level,
     sea_places,
     seabed,
+    ski_pistes,
     ski_snow_summary,
     ski_snowfall,
     station_wind,
@@ -2442,6 +2446,47 @@ async def get_ski_snow_summary(request: Request) -> Response:
     snowfall_service = await clock.run_blocking(ski_snowfall.shared, aggregator.open_meteo.grid_deg)
     body, etag = await ski_snow_summary.answer(aggregator.meteofrance_snow_model, snowfall_service)
     return ready_response(request, body, etag, ski_snow_summary.CACHE_CONTROL)
+
+
+@app.get(
+    "/v1/ski/pistes",
+    response_model=SkiPisteIndexResponse,
+    tags=["Weather"],
+    responses=NOT_MODIFIED,
+    description=(
+        "Index of the pilot French Alpine ski areas whose downhill pistes, lifts, terrain exposure, Winstral `Sx` wind shelter "
+        "and 180-byte 360-degree horizon profiles are bundled offline from Geofabrik OpenStreetMap and IGN `RGE ALTI HIGHRES` "
+        "(ADR 0109). Pre-serialized with `ETag` and `304 Not Modified` support. **Not for safety.**"
+    ),
+)
+async def get_ski_pistes_index(request: Request) -> Response:
+    """List the pilot French ski areas with bundled downhill piste metadata."""
+    body, etag = await clock.run_blocking(ski_pistes.index_answer)
+    return ready_response(request, body, etag, ski_pistes.CACHE_CONTROL)
+
+
+@app.get(
+    "/v1/ski/pistes/{area_id}",
+    response_model=SkiPistesResponse,
+    tags=["Weather"],
+    responses={
+        **NOT_MODIFIED,
+        404: {"description": "Unknown ski area identifier."},
+    },
+    description=(
+        "Downhill pistes, lifts, elevation profiles, slope, aspect (`adret`/`ubac`/`east`/`west`/`flat`), Winstral `Sx` wind "
+        "shelter, 180-byte 360-degree horizon profiles and serving lift matching for one pilot French ski area (ADR 0109). "
+        "Known ski areas outside the pilot subset return `status: \"outside_coverage\"` with empty lists. `open_status` is "
+        "always `null`: Vigie never invents piste opening state and never replaces Météo-France's BRA. **Not for safety.**"
+    ),
+)
+async def get_ski_pistes_area(area_id: str, request: Request) -> Response:
+    """Downhill pistes and IGN RGE ALTI relief metadata for one ski area."""
+    answer = await clock.run_blocking(ski_pistes.area_answer, area_id)
+    if answer is None:
+        raise HTTPException(status_code=404, detail="unknown ski area")
+    body, etag = answer
+    return ready_response(request, body, etag, ski_pistes.CACHE_CONTROL)
 
 
 SEA_BUOYS_CACHE = "public, max-age=600"  # hourly records, read every 30 minutes

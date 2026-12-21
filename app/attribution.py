@@ -376,6 +376,13 @@ CREDITS: dict[str, Credit] = {
             "ours",
         ),
         Credit(
+            "osm_ski_pistes",
+            "OpenStreetMap (downhill ski pistes and lifts)",
+            "Downhill ski pistes and lifts: © OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright); "
+            "profiles, slope, aspect, 360° horizon, wind shelter and lift matching worked out by Vigie",
+            "ours",
+        ),
+        Credit(
             "copernicus_dem",
             "Copernicus DEM GLO-90 (heights of the lift stations outside France)",
             "Heights of the lift stations outside France: produced using Copernicus WorldDEM-90 © DLR e.V. 2010-2014 and © Airbus "

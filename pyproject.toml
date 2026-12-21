@@ -48,7 +48,7 @@ include = ["app*"]
 # The reference data: the shapes the warnings are localized with (tools/build_geometries.py), the named active faults
 # (tools/build_faults.py; CC BY-SA 4.0, its notice goes with it), the tide model's constants (tools/build_tides.py; CC BY 4.0).
 [tool.setuptools.package-data]
-app = ["data/*.geojson.gz", "data/*.json.gz", "data/*.json", "data/*.md", "data/*.npz"]
+app = ["data/*.geojson.gz", "data/*.json.gz", "data/*.json", "data/*.md", "data/*.npz", "data/ski-pistes/*.json.gz", "data/ski-pistes/*.json", "data/ski-pistes/*.md"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
