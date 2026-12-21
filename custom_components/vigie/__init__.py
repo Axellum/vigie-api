@@ -40,6 +40,7 @@ from .coordinator import (
 from .favorites import favorites_of
 from .kept import async_remove_kept
 from .map_radar import RadarTileView
+from .map_tides import TideFieldGridView
 from .map_weather import WindFieldImageView
 from .saved_places import saved_places_of
 from .stream import VigieStream
@@ -57,6 +58,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     await async_register_card(hass)
     if getattr(hass, "http", None) is not None:
         hass.http.register_view(WindFieldImageView())  # the images of the Map page's forecast wind
+        hass.http.register_view(TideFieldGridView())  # the binary grid slices of its tide layers
         hass.http.register_view(RadarTileView())  # the tiles of its rain radar
     return True
 

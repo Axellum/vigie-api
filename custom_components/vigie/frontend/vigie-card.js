@@ -279,6 +279,15 @@ const TEXT = {
     mp_radar_note: 'Mesuré par radar, pas une prévision.', mp_radar_loading: 'Chargement du radar de pluie\u2026',
     mp_radar_failed: 'Le radar de pluie n\u2019a pas pu être chargé.', mp_radar_off: 'Le radar de pluie n\u2019est pas disponible pour le moment.',
     mp_radar_none: 'Pas de radar sur cette zone : France, Antilles, La Réunion et Nouvelle-Calédonie seulement.',
+    mp_l_tide: 'Marée (océan)', mp_tide_at: 'Marée · {t}', mp_tide_now: 'Maint.',
+    mp_tide_style_shaded: 'Relief', mp_tide_style_isolines: 'Isolignes', mp_tide_style_prisms: 'Prismes 3D',
+    mp_tide_play: 'Lecture', mp_tide_pause: 'Pause',
+    mp_tide_slider: 'Décalage horaire de la marée, de -6 h à +24 h',
+    mp_tide_pm: 'Pleine mer', mp_tide_iso: '+1 h / +2 h', mp_tide_bm: 'Basse mer',
+    mp_tide_legend: 'Hauteur de marée en mètres par rapport au niveau moyen du modèle',
+    mp_tide_loading: 'Chargement de la marée\u2026', mp_tide_failed: 'La marée n\u2019a pas pu être chargée.',
+    mp_tide_off: 'La carte de marée n\u2019est pas disponible sur cette instance.',
+    mp_tide_note: 'Modèle océanique EOT20 (vs niveau moyen) · non utilisable pour la navigation.',
     station_n: 'Station {n}', mtn_now: 'en ce moment', mtn_from: 'dès {t}', mtn_snow_down: 'Neige {w} jusqu\u2019au pied',
     mtn_snow_top: 'Neige {w} en haut, pluie en bas', mtn_rain: 'Pluie {w} jusqu\u2019en haut', mtn_snow: 'Neige {w}', mtn_rain_only: 'Pluie {w}',
     mtn_dry: 'Sec pour 24&nbsp;h', mtn_fine: 'grand beau {d}', iso0: 'Iso 0', iso_up: 'jusqu\u2019à {v} {d}', iso_down: 'descend à {v} {d}',
@@ -525,6 +534,15 @@ const TEXT = {
     mp_radar_note: 'Measured by radar, not a forecast.', mp_radar_loading: 'Loading the rain radar\u2026',
     mp_radar_failed: 'The rain radar could not be loaded.', mp_radar_off: 'The rain radar is not available at the moment.',
     mp_radar_none: 'No radar over this area: France, the Antilles, La Réunion and New Caledonia only.',
+    mp_l_tide: 'Tide (ocean)', mp_tide_at: 'Tide · {t}', mp_tide_now: 'Now',
+    mp_tide_style_shaded: 'Relief', mp_tide_style_isolines: 'Isolines', mp_tide_style_prisms: '3D prisms',
+    mp_tide_play: 'Play', mp_tide_pause: 'Pause',
+    mp_tide_slider: 'Tide time offset, from -6 h to +24 h',
+    mp_tide_pm: 'High water', mp_tide_iso: '+1 h / +2 h', mp_tide_bm: 'Low water',
+    mp_tide_legend: 'Tide height in metres relative to model mean sea level',
+    mp_tide_loading: 'Loading tide field\u2026', mp_tide_failed: 'The tide field could not be loaded.',
+    mp_tide_off: 'The tide map is not available on this instance.',
+    mp_tide_note: 'EOT20 open-ocean model (vs mean sea level) · not for navigation.',
     station_n: 'Station {n}', mtn_now: 'now', mtn_from: 'from {t}', mtn_snow_down: 'Snow {w}, down to the base',
     mtn_snow_top: 'Snow {w} up high, rain at the base', mtn_rain: 'Rain {w}, up to the top', mtn_snow: 'Snow {w}', mtn_rain_only: 'Rain {w}',
     mtn_dry: 'Dry for 24&nbsp;h', mtn_fine: 'sunny {d}', iso0: 'Freezing level', iso_up: 'up to {v} {d}', iso_down: 'down to {v} {d}',
@@ -7585,6 +7603,24 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .carte-radar .rk{position:relative;height:13px;font-size:10.5px;line-height:13px;color:var(--vc-t3)}
 .carte-radar .rk span{position:absolute;top:0;white-space:nowrap}
 .carte-radar .rn{font-size:11px;line-height:1.3;color:var(--vc-t3)}
+.clq-menu .tide-styles{display:flex;gap:4px;padding:2px 8px 6px 32px}
+.clq-menu .tide-styles button{flex:1 1 0;justify-content:center;padding:4px 6px;font-size:11px;font-weight:600;border:1px solid var(--vc-filet);border-radius:7px;color:var(--vc-t2)}
+.clq-menu .tide-styles button[aria-pressed="true"]{background:var(--vc-accent);border-color:var(--vc-accent);color:var(--vc-sur)}
+.carte-tide{position:absolute;left:8px;bottom:8px;z-index:4;width:min(300px,calc(100% - 16px));box-sizing:border-box;display:flex;flex-direction:column;gap:5px;padding:7px 10px 6px;background:var(--vc-carte);border:1px solid var(--vc-filet);border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,.18);color:var(--vc-texte)}
+.carte-tide .th{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:13px;font-weight:600;line-height:1.25}
+.carte-tide .th small{font-size:11px;font-weight:600;color:var(--vc-t2);font-variant-numeric:tabular-nums}
+.carte-tide .ts{display:flex;gap:4px}
+.carte-tide .ts button{flex:1 1 0;padding:4px 6px;border:1px solid var(--vc-filet);border-radius:7px;font-size:11px;font-weight:600;color:var(--vc-t2);line-height:1.15;white-space:nowrap}
+.carte-tide .ts button[aria-pressed="true"]{background:var(--vc-accent);border-color:var(--vc-accent);color:var(--vc-sur)}
+.carte-tide .rc{display:flex;align-items:center;gap:8px}
+.carte-tide .rp{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:72px;padding:6px 10px;border-radius:999px;background:var(--vc-accent);color:var(--vc-sur);font-size:12px;font-weight:600;line-height:1}
+.carte-tide .rp svg{width:11px;height:11px;fill:currentColor}
+.carte-tide input[type=range]{flex:1 1 auto;min-width:0;margin:0;accent-color:var(--vc-accent);touch-action:pan-y}
+.carte-tide .tl{height:7px;border-radius:4px;border:1px solid var(--vc-filet);background:linear-gradient(90deg,#123e70,#2b6f93,#1ad4e0)}
+.carte-tide .tk{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:10.5px;line-height:1.2;color:var(--vc-t3);font-variant-numeric:tabular-nums}
+.carte-tide .tk .front{display:inline-flex;align-items:center;gap:4px}
+.carte-tide .tk i{display:inline-block;width:12px;height:2px;border-radius:1px;background:#7df3ff}
+.carte-tide .rn{font-size:11px;line-height:1.3;color:var(--vc-t3)}
 .fiche .wnow{display:flex;align-items:center;gap:10px}
 .fiche .wnow .wb{flex:none;line-height:0}
 .fiche .wnow .wb svg{filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.3))}
@@ -7786,7 +7822,7 @@ function mapPlaceSheet(c, p) {
 // Who the points come from: the credits of the spots, of their hour and of the places (the background says its own, in the
 // map's corner).
 function mapCredit(c) {
-  const text = [c.map?.attribution, c.map?.hour_attribution, c.places?.attribution, c.townsAttribution, c.flowAttribution, c.windAttribution, c.radarAttribution].filter((x) => typeof x === 'string').join(' ');
+  const text = [c.map?.attribution, c.map?.hour_attribution, c.places?.attribution, c.townsAttribution, c.flowAttribution, c.windAttribution, c.tideAttribution, c.radarAttribution].filter((x) => typeof x === 'string').join(' ');
   const names = providers(text);
   names.push(...[...SEA_PROVIDERS, 'Sandre'].filter((p) => text.includes(p)));
   if (c.places?.by_type?.bathing) names.push(c.t('bathing_source'));
@@ -7844,7 +7880,7 @@ function townPlacesOf(answer) {
 const PILL_H = 44, PILL_GAP = 4, PILL_POINT = 7; // a pill and its name under it, px; its town's point is 7 px above its bottom
 const RAIN_SHOWN_MM = 0.2, GUST_SHOWN_KMH = 45, WIND_SHOWN_KMH = 30;
 const TOWN_FRESH_MS = 15 * 60 * 1000; // a town's weather read again after this (the integration keeps it as long)
-const MAP_LAYER_IDS = ['towns', 'flow', 'wind', 'radar']; // the wind's two and the radar, off at first
+const MAP_LAYER_IDS = ['towns', 'flow', 'wind', 'tide', 'radar']; // the wind's two, the tide field and the radar, off at first
 const MAP_LAYERS_ON = { towns: true }; // the layers shown at first
 const MAP_LAYERS_KEY = 'vigie-card-map-layers'; // the layers chosen, kept by the browser of each screen
 const townsKept = new Map(); // `entry|cell`: { at, weather, readAt } of the towns read, for every card of the page
@@ -8585,6 +8621,593 @@ function radarPanel(c) {
     `${radarLegend(c, r.list.legend)}<div class="rn">${c.t('mp_radar_note')}</div></div>`;
 }
 
+// ---------------------------------------------------------------------------------------------------- open-ocean tide field
+// Client-side EOT20 open-ocean tide field (vigie-api ADR 0104, `vtid-1` binary format): ported from vigie-web
+// `tideField.ts` and `tideFieldPainter.ts` so scrubbing and animating produce zero per-frame API calls.
+const TIDE_FIELD_STYLES = ['shaded', 'isolines', 'prisms'];
+const TIDE_STYLE_KEY = 'vigie-tide-style';
+const TIDE_BOX_RE = /^-?\d+(?:\.\d+)?,-?\d+(?:\.\d+)?,-?\d+(?:\.\d+)?,-?\d+(?:\.\d+)?$/;
+const VTID_HEADER_BYTES = 32;
+const VTID_MAGIC = 'VTID';
+const VTID_VERSION = 1;
+const TIDE_MIN_PM_HEIGHT_M = 0.2;
+const TIDE_MAX_BM_HEIGHT_M = -0.2;
+const TIDE_BOX_SNAP_DEG = 10;
+const TIDE_WORLD_BOX = '-180,-66,180,66';
+const TIDE_LAT_LIMIT = 66;
+const TIDE_META_FRESH_MS = 60 * 60 * 1000;
+const TIDE_OFFSET_MIN = -6;
+const TIDE_OFFSET_MAX = 24;
+const TIDE_PLAY_STEP_MS = 350;
+const TIDE_PLAY_STEP_H = 0.5;
+const TIDE_PRISM_PITCH = 38;
+const TIDE_RASTER_SOURCE = 'tide-field-raster';
+const TIDE_RASTER_LAYER = 'tide-field-raster';
+const TIDE_VECTOR_SOURCE = 'tide-field-vectors';
+const TIDE_PRISM_SOURCE = 'tide-field-prisms';
+const TIDE_LAYER_IDS = [
+  TIDE_RASTER_LAYER,
+  'tide-field-contour',
+  'tide-field-iso',
+  'tide-field-bm',
+  'tide-field-pm-glow',
+  'tide-field-pm',
+  'tide-field-ribbon',
+  'tide-field-extrusion',
+];
+const TIDE_EMPTY_FC = { type: 'FeatureCollection', features: [] };
+const TIDE_MS_TABLE = {
+  1: [3, 0], 2: [0, 1], 3: [3, 1], 4: [1, 2], 5: [3, 0, 1, 2], 6: [0, 2], 7: [3, 2],
+  8: [2, 3], 9: [0, 2], 10: [0, 1, 2, 3], 11: [1, 2], 12: [1, 3], 13: [0, 1], 14: [3, 0],
+};
+const tideGridsKept = new Map(); // `version|bbox` -> decoded TideFieldGrid, max 8 slices
+
+function parseTideStyle(raw) {
+  if (!raw) return 'shaded';
+  try {
+    const parsed = JSON.parse(raw);
+    const candidate = typeof parsed === 'string' ? parsed : parsed && typeof parsed === 'object' ? parsed.style : null;
+    if (TIDE_FIELD_STYLES.includes(candidate)) return candidate;
+  } catch (err) {
+    if (TIDE_FIELD_STYLES.includes(raw)) return raw;
+  }
+  return 'shaded';
+}
+
+function tideFieldFromApi(raw) {
+  if (!raw || typeof raw !== 'object') throw new Error('invalid tide field payload');
+  const version = typeof raw.version === 'string' ? raw.version : '';
+  if (!/^[0-9a-f]{6,32}$/.test(version)) throw new Error('invalid tide field version');
+  if (raw.format !== 'vtid-1') throw new Error(`unsupported tide field format: ${String(raw.format)}`);
+  const constituents = Array.isArray(raw.constituents) ? raw.constituents.filter((c) => typeof c === 'string') : [];
+  const omegaRadS = Array.isArray(raw.omega_rad_s) ? raw.omega_rad_s.map(Number) : [];
+  const phaseRad = Array.isArray(raw.phase_rad) ? raw.phase_rad.map(Number) : [];
+  const factor = Array.isArray(raw.factor) ? raw.factor.map(Number) : [];
+  if (!constituents.length || omegaRadS.length !== constituents.length || phaseRad.length !== constituents.length || factor.length !== constituents.length) {
+    throw new Error('mismatched tide field astronomical arrays');
+  }
+  const bounds = Array.isArray(raw.lat_bounds) && raw.lat_bounds.length === 2 ? raw.lat_bounds : [-66, 66];
+  const gridUrl = typeof raw.grid_url === 'string' && raw.grid_url ? raw.grid_url : '';
+  if (!gridUrl) throw new Error('missing tide field grid_url');
+  return {
+    model: typeof raw.model === 'string' ? raw.model : 'EOT20',
+    version,
+    format: 'vtid-1',
+    gridUrl,
+    nativeStepDeg: Number(raw.native_step_deg) || 0.25,
+    latBounds: [Number(bounds[0]), Number(bounds[1])],
+    constituents,
+    referenceUtc: Number(raw.reference_utc),
+    omegaRadS,
+    phaseRad,
+    factor,
+    validWindowDays: Number(raw.valid_window_days) || 7,
+    scaleM: Number(raw.scale_m) || 5,
+    limits: typeof raw.limits === 'string' ? raw.limits : '',
+    disclaimer: typeof raw.disclaimer === 'string' ? raw.disclaimer : '',
+    attribution: typeof raw.attribution === 'string' ? raw.attribution : '',
+  };
+}
+
+function parseVtid(input, version = '') {
+  const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
+  if (bytes.byteLength < VTID_HEADER_BYTES) throw new Error('vtid payload too short');
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const magic = String.fromCharCode(view.getUint8(0), view.getUint8(1), view.getUint8(2), view.getUint8(3));
+  if (magic !== VTID_MAGIC) throw new Error(`unexpected vtid magic: ${magic}`);
+  const formatVersion = view.getUint16(4, true);
+  if (formatVersion !== VTID_VERSION) throw new Error(`unsupported vtid version: ${formatVersion}`);
+  const constituents = view.getUint16(6, true);
+  const width = view.getUint16(8, true);
+  const height = view.getUint16(10, true);
+  const west = view.getFloat32(12, true);
+  const south = view.getFloat32(16, true);
+  const east = view.getFloat32(20, true);
+  const north = view.getFloat32(24, true);
+  const unitM = view.getFloat32(28, true);
+  if (constituents < 1 || width < 2 || height < 2) throw new Error('invalid vtid dimensions');
+
+  const cells = width * height;
+  const pad = cells % 2;
+  const constOffset = VTID_HEADER_BYTES + cells + pad;
+  const constCount = constituents * 2 * cells;
+  const expectedBytes = constOffset + constCount * 2;
+  if (bytes.byteLength !== expectedBytes) {
+    throw new Error(`vtid length mismatch: got ${bytes.byteLength}, expected ${expectedBytes}`);
+  }
+  const mask = bytes.slice(VTID_HEADER_BYTES, VTID_HEADER_BYTES + cells);
+  const absOffset = bytes.byteOffset + constOffset;
+  let constants;
+  if (absOffset % 2 === 0) {
+    constants = new Int16Array(bytes.buffer, absOffset, constCount);
+  } else {
+    const aligned = bytes.slice(constOffset, expectedBytes);
+    constants = new Int16Array(aligned.buffer, aligned.byteOffset, constCount);
+  }
+  return { version, constituents, width, height, west, south, east, north, unitM, mask, constants };
+}
+
+function snapTideBox(view) {
+  if (!view) return TIDE_WORLD_BOX;
+  let [west, south, east, north] = view;
+  if (![west, south, east, north].every(Number.isFinite)) return TIDE_WORLD_BOX;
+  if (north < -TIDE_LAT_LIMIT || south > TIDE_LAT_LIMIT) return TIDE_WORLD_BOX;
+  south = Math.max(-TIDE_LAT_LIMIT, Math.floor(south / TIDE_BOX_SNAP_DEG) * TIDE_BOX_SNAP_DEG);
+  north = Math.min(TIDE_LAT_LIMIT, Math.ceil(north / TIDE_BOX_SNAP_DEG) * TIDE_BOX_SNAP_DEG);
+  if (north <= south) return TIDE_WORLD_BOX;
+  if (east <= west || east - west > 120) return TIDE_WORLD_BOX;
+  west = Math.max(-180, Math.floor(west / TIDE_BOX_SNAP_DEG) * TIDE_BOX_SNAP_DEG);
+  east = Math.min(180, Math.ceil(east / TIDE_BOX_SNAP_DEG) * TIDE_BOX_SNAP_DEG);
+  if (east - west > 120) return TIDE_WORLD_BOX;
+  return `${west},${south},${east},${north}`;
+}
+
+function evaluateTideField(meta, grid, timeUtc) {
+  const cells = grid.width * grid.height;
+  const h = new Float32Array(cells);
+  const dh = new Float32Array(cells);
+  const dt = timeUtc - meta.referenceUtc;
+  const kCount = Math.min(grid.constituents, meta.constituents.length);
+  const cosT = new Float64Array(kCount);
+  const sinT = new Float64Array(kCount);
+  const fArr = new Float64Array(kCount);
+  const wArr = new Float64Array(kCount);
+  for (let k = 0; k < kCount; k++) {
+    const theta = meta.phaseRad[k] + meta.omegaRadS[k] * dt;
+    cosT[k] = Math.cos(theta);
+    sinT[k] = Math.sin(theta);
+    fArr[k] = meta.factor[k] * grid.unitM;
+    wArr[k] = meta.omegaRadS[k] * 3600;
+  }
+  const { mask, constants } = grid;
+  for (let i = 0; i < cells; i++) {
+    if (mask[i] === 0) continue;
+    let sumH = 0;
+    let sumDh = 0;
+    for (let k = 0; k < kCount; k++) {
+      const base = k * 2 * cells;
+      const re = constants[base + i];
+      const im = constants[base + cells + i];
+      const f = fArr[k];
+      const c = cosT[k];
+      const s = sinT[k];
+      sumH += f * (re * c - im * s);
+      sumDh += f * wArr[k] * (-re * s - im * c);
+    }
+    h[i] = sumH;
+    dh[i] = sumDh;
+  }
+  return { h, dh };
+}
+
+function extractIsoSegments(field, mask, width, height, west, south, east, north, level, aux, minAux = -Infinity, maxAux = Infinity) {
+  const segs = [];
+  const dx = (east - west) / (width - 1);
+  const dy = (north - south) / (height - 1);
+  const interp = (va, vb) => Math.max(0, Math.min(1, va / (va - vb + 1e-12)));
+  for (let r = 0; r < height - 1; r++) {
+    const row = r * width;
+    for (let c = 0; c < width - 1; c++) {
+      const k0 = row + c;
+      const k1 = k0 + 1;
+      const k2 = k0 + width + 1;
+      const k3 = k0 + width;
+      const oceanCorners = (mask[k0] > 0 ? 1 : 0) + (mask[k1] > 0 ? 1 : 0) + (mask[k2] > 0 ? 1 : 0) + (mask[k3] > 0 ? 1 : 0);
+      if (oceanCorners < 3) continue;
+      const v0 = field[k0] - level;
+      const v1 = field[k1] - level;
+      const v2 = field[k2] - level;
+      const v3 = field[k3] - level;
+      let bits = 0;
+      if (v0 > 0) bits |= 1;
+      if (v1 > 0) bits |= 2;
+      if (v2 > 0) bits |= 4;
+      if (v3 > 0) bits |= 8;
+      if (bits === 0 || bits === 15) continue;
+      const pairs = TIDE_MS_TABLE[bits];
+      const edgePt = (e) => {
+        if (e === 0) { const t = interp(v0, v1); return [west + (c + t) * dx, north - r * dy, aux ? aux[k0] * (1 - t) + aux[k1] * t : 0]; }
+        if (e === 1) { const t = interp(v1, v2); return [west + (c + 1) * dx, north - (r + t) * dy, aux ? aux[k1] * (1 - t) + aux[k2] * t : 0]; }
+        if (e === 2) { const t = interp(v3, v2); return [west + (c + t) * dx, north - (r + 1) * dy, aux ? aux[k3] * (1 - t) + aux[k2] * t : 0]; }
+        const t = interp(v0, v3);
+        return [west + c * dx, north - (r + t) * dy, aux ? aux[k0] * (1 - t) + aux[k3] * t : 0];
+      };
+      for (let p = 0; p < pairs.length; p += 2) {
+        const a = edgePt(pairs[p]);
+        const b = edgePt(pairs[p + 1]);
+        if (aux) {
+          const av = 0.5 * (a[2] + b[2]);
+          if (av < minAux || av > maxAux) continue;
+        }
+        segs.push(a[0], a[1], b[0], b[1]);
+      }
+    }
+  }
+  return segs;
+}
+
+function tideSegmentsFeature(segs, kind) {
+  if (!segs.length) return null;
+  const coords = [];
+  for (let i = 0; i < segs.length; i += 4) coords.push([[segs[i], segs[i + 1]], [segs[i + 2], segs[i + 3]]]);
+  return { type: 'Feature', properties: { kind }, geometry: { type: 'MultiLineString', coordinates: coords } };
+}
+
+function buildTideVectors(meta, grid, timeUtc, style) {
+  const now = evaluateTideField(meta, grid, timeUtc);
+  const features = [];
+  const prismFeatures = [];
+  if (style === 'shaded' || style === 'isolines') {
+    const pm = extractIsoSegments(now.dh, grid.mask, grid.width, grid.height, grid.west, grid.south, grid.east, grid.north, 0, now.h, TIDE_MIN_PM_HEIGHT_M, Infinity);
+    const pmFeat = tideSegmentsFeature(pm, 'pm');
+    if (pmFeat) features.push(pmFeat);
+    for (const [offsetH, kind] of [[1, 'iso1'], [2, 'iso2']]) {
+      const future = evaluateTideField(meta, grid, timeUtc + offsetH * 3600);
+      const segs = extractIsoSegments(future.dh, grid.mask, grid.width, grid.height, grid.west, grid.south, grid.east, grid.north, 0, future.h, TIDE_MIN_PM_HEIGHT_M, Infinity);
+      const feat = tideSegmentsFeature(segs, kind);
+      if (feat) features.push(feat);
+    }
+  }
+  if (style === 'isolines') {
+    const bm = extractIsoSegments(now.dh, grid.mask, grid.width, grid.height, grid.west, grid.south, grid.east, grid.north, 0, now.h, -Infinity, TIDE_MAX_BM_HEIGHT_M);
+    const bmFeat = tideSegmentsFeature(bm, 'bm');
+    if (bmFeat) features.push(bmFeat);
+    for (const lvl of [-3, -2, -1, 1, 2, 3]) {
+      const segs = extractIsoSegments(now.h, grid.mask, grid.width, grid.height, grid.west, grid.south, grid.east, grid.north, lvl);
+      const feat = tideSegmentsFeature(segs, 'contour');
+      if (feat) features.push(feat);
+    }
+    const dx = (grid.east - grid.west) / (grid.width - 1);
+    const dy = (grid.north - grid.south) / (grid.height - 1);
+    for (let r = 0; r < grid.height; r++) {
+      const lat = grid.north - r * dy;
+      for (let c = 0; c < grid.width; c++) {
+        const i = r * grid.width + c;
+        if (grid.mask[i] !== 2) continue;
+        const lon = grid.west + c * dx;
+        features.push({
+          type: 'Feature',
+          properties: { kind: 'ribbon', h: Math.round(now.h[i] * 100) / 100, abs_h: Math.min(5, Math.abs(now.h[i])), up: now.dh[i] >= 0 ? 1 : 0 },
+          geometry: { type: 'Point', coordinates: [lon, lat] },
+        });
+      }
+    }
+  }
+  if (style === 'prisms') {
+    const dx = (grid.east - grid.west) / (grid.width - 1);
+    const dy = (grid.north - grid.south) / (grid.height - 1);
+    const hw = Math.min(dx * 0.38, 0.22);
+    const hh = Math.min(dy * 0.38, 0.22);
+    for (let r = 0; r < grid.height; r++) {
+      const lat = grid.north - r * dy;
+      for (let c = 0; c < grid.width; c++) {
+        const i = r * grid.width + c;
+        if (grid.mask[i] !== 2) continue;
+        const lon = grid.west + c * dx;
+        const height = now.h[i];
+        const pm = Math.abs(now.dh[i]) < 0.22 && height > 0.25 ? 1 : 0;
+        prismFeatures.push({
+          type: 'Feature',
+          properties: { h: Math.round(height * 100) / 100, top_m: Math.max(250, Math.round((height + 4.5) * 4200)), up: now.dh[i] >= 0 ? 1 : 0, pm },
+          geometry: { type: 'Polygon', coordinates: [[[lon - hw, lat - hh], [lon + hw, lat - hh], [lon + hw, lat + hh], [lon - hw, lat + hh], [lon - hw, lat - hh]]] },
+        });
+      }
+    }
+  }
+  return { vectors: { type: 'FeatureCollection', features }, prisms: { type: 'FeatureCollection', features: prismFeatures } };
+}
+
+function paintShadedFieldSmooth(grid, h, theme, outW, outH, rgba, scaleM = 4.2) {
+  const { width, height, mask } = grid;
+  const cells = width * height;
+  const hFill = new Float32Array(h);
+  const mFill = new Float32Array(cells);
+  for (let i = 0; i < cells; i++) mFill[i] = mask[i] > 0 ? 1 : 0;
+
+  let src = hFill;
+  let has = mFill.slice();
+  for (let pass = 0; pass < 2; pass++) {
+    const next = new Float32Array(src);
+    const nextHas = new Float32Array(has);
+    for (let r = 0; r < height; r++) {
+      for (let c = 0; c < width; c++) {
+        const i = r * width + c;
+        if (has[i] > 0.5) continue;
+        let sum = 0, n = 0;
+        for (let dr = -1; dr <= 1; dr++) {
+          const rr = r + dr;
+          if (rr < 0 || rr >= height) continue;
+          for (let dc = -1; dc <= 1; dc++) {
+            const cc = c + dc;
+            if (cc < 0 || cc >= width) continue;
+            const j = rr * width + cc;
+            if (has[j] > 0.5) { sum += src[j]; n++; }
+          }
+        }
+        if (n > 0) { next[i] = sum / n; nextHas[i] = 1; }
+      }
+    }
+    src = next;
+    has = nextHas;
+  }
+
+  const hUp = new Float32Array(outW * outH);
+  const aUp = new Float32Array(outW * outH);
+  const mercY = (latDeg) => {
+    const rad = (Math.max(-85, Math.min(85, latDeg)) * Math.PI) / 180;
+    return Math.log(Math.tan(Math.PI / 4 + rad / 2));
+  };
+  const invMercLat = (y) => ((2 * Math.atan(Math.exp(y)) - Math.PI / 2) * 180) / Math.PI;
+  const mNorth = mercY(grid.north);
+  const mSouth = mercY(grid.south);
+  const latSpan = Math.max(1e-6, grid.north - grid.south);
+  for (let oy = 0; oy < outH; oy++) {
+    const yM = mNorth - (oy / Math.max(1, outH - 1)) * (mNorth - mSouth);
+    const lat = invMercLat(yM);
+    const gy = Math.max(0, Math.min(height - 1, ((grid.north - lat) / latSpan) * (height - 1)));
+    const r0 = Math.min(height - 2, Math.floor(gy));
+    const ty = gy - r0;
+    for (let ox = 0; ox < outW; ox++) {
+      const gx = (ox / Math.max(1, outW - 1)) * (width - 1);
+      const c0 = Math.min(width - 2, Math.floor(gx));
+      const tx = gx - c0;
+      const k00 = r0 * width + c0;
+      const k10 = k00 + 1;
+      const k01 = k00 + width;
+      const k11 = k01 + 1;
+      const hv = (src[k00] * (1 - tx) + src[k10] * tx) * (1 - ty) + (src[k01] * (1 - tx) + src[k11] * tx) * ty;
+      const mv = (mFill[k00] * (1 - tx) + mFill[k10] * tx) * (1 - ty) + (mFill[k01] * (1 - tx) + mFill[k11] * tx) * ty;
+      const idx = oy * outW + ox;
+      hUp[idx] = hv;
+      const t = Math.max(0, Math.min(1, (mv - 0.18) / 0.56));
+      aUp[idx] = t * t * (3 - 2 * t);
+    }
+  }
+
+  const seaDeep = theme === 'light' ? [18, 62, 112] : [9, 30, 58];
+  const seaMid = theme === 'light' ? [182, 210, 228] : [20, 48, 72];
+  const seaHigh = theme === 'light' ? [0, 158, 186] : [26, 212, 224];
+  const lx = -0.62, ly = -0.58, lz = 0.53;
+  const baseAlpha = theme === 'light' ? 162 : 184;
+  const gradScale = 2.4 * ((outW / Math.max(1, width) + outH / Math.max(1, height)) * 0.5);
+
+  for (let oy = 0; oy < outH; oy++) {
+    const row = oy * outW;
+    for (let ox = 0; ox < outW; ox++) {
+      const i = row + ox;
+      const p = i * 4;
+      const cov = aUp[i];
+      if (cov <= 0.01) { rgba[p] = 0; rgba[p + 1] = 0; rgba[p + 2] = 0; rgba[p + 3] = 0; continue; }
+      const val = hUp[i];
+      const u = Math.max(-1, Math.min(1, val / scaleM));
+      const t = Math.pow(Math.abs(u), 0.85);
+      const end = u >= 0 ? seaHigh : seaDeep;
+      const br = seaMid[0] + (end[0] - seaMid[0]) * t;
+      const bg = seaMid[1] + (end[1] - seaMid[1]) * t;
+      const bb = seaMid[2] + (end[2] - seaMid[2]) * t;
+      const hl = ox > 0 ? hUp[i - 1] : val;
+      const hr = ox < outW - 1 ? hUp[i + 1] : val;
+      const hu = oy > 0 ? hUp[i - outW] : val;
+      const hd = oy < outH - 1 ? hUp[i + outW] : val;
+      const gx = (hr - hl) * gradScale;
+      const gy = (hd - hu) * gradScale;
+      const invN = 1 / Math.hypot(gx, gy, 1);
+      const ndl = (-gx * lx - gy * ly + lz) * invN;
+      const shade = Math.max(0.56, Math.min(1.36, 0.52 + ndl * 0.88));
+      const spec = Math.pow(Math.max(0, ndl), 14) * (val > 0.5 ? 52 : 16);
+      rgba[p] = Math.max(0, Math.min(255, Math.round(br * shade + spec)));
+      rgba[p + 1] = Math.max(0, Math.min(255, Math.round(bg * shade + spec)));
+      rgba[p + 2] = Math.max(0, Math.min(255, Math.round(bb * shade + spec)));
+      const alpha = Math.min(222, baseAlpha + Math.round(Math.abs(u) * 32));
+      rgba[p + 3] = Math.round(alpha * cov);
+    }
+  }
+}
+
+function tideRasterCoords(grid) {
+  const west = grid.west;
+  const east = grid.east - grid.west >= 359 ? 179.99 : grid.east;
+  const north = Math.min(85, grid.north);
+  const south = Math.max(-85, grid.south);
+  return [[west, north], [east, north], [east, south], [west, south]];
+}
+
+class TideFieldPainter {
+  constructor() {
+    this._map = null;
+    this._before = null;
+    this._theme = 'dark';
+    this._canvas = null;
+    this._rgba = null;
+    this._tiltedByUs = false;
+  }
+  attach(map, before) {
+    this._map = map;
+    this._before = before;
+    if (!map || !map.getStyle()) return;
+    this._ensureLayers();
+    this._applyTheme();
+  }
+  detach() {
+    this._restorePitch();
+    this._map = null;
+  }
+  destroy() {
+    const map = this._map;
+    if (map && map.getStyle?.()) {
+      this._restorePitch();
+      for (const id of TIDE_LAYER_IDS) if (map.getLayer(id)) map.removeLayer(id);
+      for (const src of [TIDE_RASTER_SOURCE, TIDE_VECTOR_SOURCE, TIDE_PRISM_SOURCE]) if (map.getSource(src)) map.removeSource(src);
+    }
+    this._map = null;
+    this._canvas = null;
+    this._rgba = null;
+  }
+  setTheme(theme) {
+    if (theme === this._theme) return;
+    this._theme = theme;
+    this._applyTheme();
+  }
+  clear() {
+    const map = this._map;
+    if (!map || !map.getStyle()) { this._restorePitch(); return; }
+    this._restorePitch();
+    if (map.getLayer(TIDE_RASTER_LAYER)) map.setLayoutProperty(TIDE_RASTER_LAYER, 'visibility', 'none');
+    map.getSource(TIDE_VECTOR_SOURCE)?.setData?.(TIDE_EMPTY_FC);
+    map.getSource(TIDE_PRISM_SOURCE)?.setData?.(TIDE_EMPTY_FC);
+  }
+  draw(meta, grid, timeUtc, style) {
+    const map = this._map;
+    // Check getStyle() rather than isStyleLoaded(): during `style.load` (theme switch), layers can already be added.
+    if (!map || !map.getStyle()) return;
+    this._ensureLayers();
+    this._applyTheme();
+    if (style === 'prisms') {
+      if (!this._tiltedByUs && (map.getPitch?.() || 0) < 20) {
+        this._tiltedByUs = true;
+        map.easeTo?.({ pitch: TIDE_PRISM_PITCH, duration: 450 });
+      }
+    } else {
+      this._restorePitch();
+    }
+    if (style === 'shaded') {
+      this._paintRaster(grid, evaluateTideField(meta, grid, timeUtc).h, meta.scaleM);
+      if (map.getLayer(TIDE_RASTER_LAYER)) map.setLayoutProperty(TIDE_RASTER_LAYER, 'visibility', 'visible');
+    } else if (map.getLayer(TIDE_RASTER_LAYER)) {
+      map.setLayoutProperty(TIDE_RASTER_LAYER, 'visibility', 'none');
+    }
+    const { vectors, prisms } = buildTideVectors(meta, grid, timeUtc, style);
+    map.getSource(TIDE_VECTOR_SOURCE)?.setData?.(vectors);
+    map.getSource(TIDE_PRISM_SOURCE)?.setData?.(prisms);
+  }
+  _resolveBefore() {
+    return typeof this._before === 'function' ? this._before() : this._before;
+  }
+  _restorePitch() {
+    if (!this._tiltedByUs || !this._map) return;
+    this._tiltedByUs = false;
+    try { this._map.easeTo?.({ pitch: 0, duration: 350 }); } catch (err) { /* already torn down */ }
+  }
+  _paintRaster(grid, h, scaleM) {
+    const map = this._map;
+    if (!map || typeof document === 'undefined') return;
+    if (!this._canvas) this._canvas = document.createElement('canvas');
+    const canvas = this._canvas;
+    const factor = Math.max(1, Math.min(4, Math.floor(512 / Math.max(grid.width, grid.height))));
+    const outW = Math.min(512, grid.width * factor);
+    const outH = Math.min(512, grid.height * factor);
+    const resized = canvas.width !== outW || canvas.height !== outH;
+    if (resized) { canvas.width = outW; canvas.height = outH; this._rgba = new Uint8ClampedArray(outW * outH * 4); }
+    if (!this._rgba) this._rgba = new Uint8ClampedArray(outW * outH * 4);
+    paintShadedFieldSmooth(grid, h, this._theme, outW, outH, this._rgba, scaleM);
+    const ctx = canvas.getContext?.('2d');
+    if (ctx && typeof ImageData !== 'undefined') ctx.putImageData(new ImageData(new Uint8ClampedArray(this._rgba), outW, outH), 0, 0);
+    const coords = tideRasterCoords(grid);
+    let existing = map.getSource(TIDE_RASTER_SOURCE);
+    if (resized && existing) {
+      if (map.getLayer(TIDE_RASTER_LAYER)) map.removeLayer(TIDE_RASTER_LAYER);
+      map.removeSource(TIDE_RASTER_SOURCE);
+      existing = null;
+    }
+    if (!existing) {
+      map.addSource(TIDE_RASTER_SOURCE, { type: 'canvas', canvas, animate: false, coordinates: coords });
+      const beforeId = map.getLayer('tide-field-contour') ? 'tide-field-contour' : this._resolveBefore();
+      map.addLayer({ id: TIDE_RASTER_LAYER, type: 'raster', source: TIDE_RASTER_SOURCE, paint: { 'raster-resampling': 'linear', 'raster-fade-duration': 0, 'raster-opacity': 0.92 } }, beforeId);
+    } else {
+      existing.setCoordinates?.(coords);
+      existing.play?.();
+      existing.pause?.();
+      map.triggerRepaint?.();
+    }
+  }
+  _ensureLayers() {
+    const map = this._map;
+    if (!map) return;
+    const beforeId = this._resolveBefore();
+    if (!map.getSource(TIDE_VECTOR_SOURCE)) map.addSource(TIDE_VECTOR_SOURCE, { type: 'geojson', data: TIDE_EMPTY_FC });
+    if (!map.getSource(TIDE_PRISM_SOURCE)) map.addSource(TIDE_PRISM_SOURCE, { type: 'geojson', data: TIDE_EMPTY_FC });
+    const add = (layer) => { if (!map.getLayer(layer.id)) map.addLayer(layer, beforeId); };
+    add({ id: 'tide-field-contour', type: 'line', source: TIDE_VECTOR_SOURCE, filter: ['==', ['get', 'kind'], 'contour'], paint: { 'line-color': '#93c5fd', 'line-width': 1, 'line-opacity': 0.28 } });
+    add({ id: 'tide-field-iso', type: 'line', source: TIDE_VECTOR_SOURCE, filter: ['in', ['get', 'kind'], ['literal', ['iso1', 'iso2']]], paint: { 'line-color': '#7df3ff', 'line-width': ['match', ['get', 'kind'], 'iso1', 1.7, 1.3], 'line-opacity': ['match', ['get', 'kind'], 'iso1', 0.58, 0.34], 'line-dasharray': [4, 4] } });
+    add({ id: 'tide-field-bm', type: 'line', source: TIDE_VECTOR_SOURCE, filter: ['==', ['get', 'kind'], 'bm'], paint: { 'line-color': '#7c8ef7', 'line-width': 2, 'line-opacity': 0.78, 'line-dasharray': [6, 3] } });
+    add({ id: 'tide-field-pm-glow', type: 'line', source: TIDE_VECTOR_SOURCE, filter: ['==', ['get', 'kind'], 'pm'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#38e8ff', 'line-width': 8, 'line-opacity': 0.36 } });
+    add({ id: 'tide-field-pm', type: 'line', source: TIDE_VECTOR_SOURCE, filter: ['==', ['get', 'kind'], 'pm'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#7df3ff', 'line-width': 2.6, 'line-opacity': 0.96 } });
+    add({ id: 'tide-field-ribbon', type: 'circle', source: TIDE_VECTOR_SOURCE, filter: ['==', ['get', 'kind'], 'ribbon'], paint: { 'circle-radius': ['interpolate', ['linear'], ['get', 'abs_h'], 0, 2.5, 4, 6.5], 'circle-color': ['case', ['==', ['get', 'up'], 1], '#2dd4bf', '#818cf8'], 'circle-opacity': 0.78 } });
+    add({ id: 'tide-field-extrusion', type: 'fill-extrusion', source: TIDE_PRISM_SOURCE, paint: { 'fill-extrusion-color': ['case', ['==', ['get', 'pm'], 1], '#7df3ff', ['interpolate', ['linear'], ['get', 'h'], -4, '#163b6e', 0, '#2b6f93', 4, '#1ad4e0']], 'fill-extrusion-height': ['get', 'top_m'], 'fill-extrusion-base': 0, 'fill-extrusion-opacity': 0.88 } });
+  }
+  _applyTheme() {
+    const map = this._map;
+    if (!map || !map.getStyle()) return;
+    const light = this._theme === 'light';
+    const set = (layer, prop, val) => { if (map.getLayer(layer)) map.setPaintProperty(layer, prop, val); };
+    set('tide-field-contour', 'line-color', light ? '#1e3a5f' : '#93c5fd');
+    set('tide-field-contour', 'line-opacity', light ? 0.42 : 0.28);
+    set('tide-field-iso', 'line-color', light ? '#005f7a' : '#7df3ff');
+    set('tide-field-iso', 'line-width', ['match', ['get', 'kind'], 'iso1', light ? 2.1 : 1.7, light ? 1.6 : 1.3]);
+    set('tide-field-iso', 'line-opacity', ['match', ['get', 'kind'], 'iso1', light ? 0.78 : 0.58, light ? 0.52 : 0.34]);
+    set('tide-field-bm', 'line-color', light ? '#384ea8' : '#7c8ef7');
+    set('tide-field-pm-glow', 'line-color', light ? '#00a5c6' : '#38e8ff');
+    set('tide-field-pm-glow', 'line-opacity', light ? 0.42 : 0.36);
+    set('tide-field-pm', 'line-color', light ? '#005870' : '#7df3ff');
+    set('tide-field-pm', 'line-width', light ? 3.0 : 2.6);
+    set('tide-field-ribbon', 'circle-color', ['case', ['==', ['get', 'up'], 1], light ? '#0d9488' : '#2dd4bf', light ? '#4f46e5' : '#818cf8']);
+    set('tide-field-extrusion', 'fill-extrusion-color', ['case', ['==', ['get', 'pm'], 1], light ? '#00a5c6' : '#7df3ff', ['interpolate', ['linear'], ['get', 'h'], -4, light ? '#123e70' : '#163b6e', 0, light ? '#68a4c4' : '#2b6f93', 4, light ? '#00a8c0' : '#1ad4e0']]);
+  }
+}
+
+function tideOffsetLabel(c, offsetH) {
+  if (!offsetH) return c.t('mp_tide_now');
+  const sign = offsetH > 0 ? '+' : '';
+  return `${sign}${c.fmt(offsetH, offsetH % 1 ? 1 : 0)}\u00a0h`;
+}
+function tideTitle(c, t) {
+  const utc = Math.floor((t.baseUtc || Date.now() / 1000) + (t.offsetH || 0) * 3600);
+  return c.t('mp_tide_at', { t: c.hm(utc) });
+}
+function tideButton(c, t) {
+  return `<button class="rp" data-tide-play aria-pressed="${!!t.playing}">${t.playing ? RADAR_PAUSE : RADAR_PLAY}<span>${c.t(t.playing ? 'mp_tide_pause' : 'mp_tide_play')}</span></button>`;
+}
+function tideStyleButtons(c, active, cls = 'ts') {
+  return `<div class="${cls}" role="group" aria-label="${c.t('mp_l_tide')}">` +
+    TIDE_FIELD_STYLES.map((s) => `<button data-tide-style="${s}" aria-pressed="${active === s}">${c.t(`mp_tide_style_${s}`)}</button>`).join('') +
+    '</div>';
+}
+function tidePanel(c) {
+  const t = c.tide || {};
+  const words = t.status === 'ok' ? null : t.status === 'off' ? 'mp_tide_off' : t.status === 'failed' ? 'mp_tide_failed' : 'mp_tide_loading';
+  if (words) return `<div class="carte-tide"><div class="th">${c.t(words)}</div></div>`;
+  const style = TIDE_FIELD_STYLES.includes(t.style) ? t.style : 'shaded';
+  const offsetH = num(t.offsetH) ? clamp(t.offsetH, TIDE_OFFSET_MIN, TIDE_OFFSET_MAX) : 0;
+  const scale = num(t.scaleM) ? Math.round(t.scaleM) : 5;
+  return `<div class="carte-tide" role="group" aria-label="${c.t('mp_l_tide')}">` +
+    `<div class="th"><span class="tt">${tideTitle(c, t)}</span><small class="to">${tideOffsetLabel(c, offsetH)}</small></div>` +
+    `${tideStyleButtons(c, style)}` +
+    `<div class="rc">${tideButton(c, t)}<input type="range" min="${TIDE_OFFSET_MIN}" max="${TIDE_OFFSET_MAX}" step="${TIDE_PLAY_STEP_H}" value="${offsetH}" data-tide-offset aria-label="${c.t('mp_tide_slider')}"></div>` +
+    `<div class="tl" role="img" aria-label="${esc(c.t('mp_tide_legend'))}"></div>` +
+    `<div class="tk" aria-hidden="true"><span>-${scale}\u00a0m</span><span class="front"><i></i>${c.t('mp_tide_pm')}</span><span>+${scale}\u00a0m</span></div>` +
+    `<div class="rn">${c.t('mp_tide_note')}</div></div>`;
+}
+
 function pageMap(c) {
   const P = c.P;
   const words = { nogl: 'mp_no_gl', error: 'mp_error', loading: 'mp_loading' }[c.mapState];
@@ -8594,20 +9217,22 @@ function pageMap(c) {
     : sel?.point ? mapPointSheet(c, sel.point) : list;
   // The layers over the map (the website's rail, the app's menu): a button at the top left, its menu under it; the bar of the
   // moments at the bottom while the towns are shown and no sheet covers it.
-  const on = c.mapLayers || MAP_LAYERS_ON, ready = !c.mapState, layers = MAP_LAYER_IDS.filter((id) => (id !== 'towns' || c.townsAvailable !== false) && (id !== 'flow' || !c.flowOff) && (id !== 'wind' || !c.windOff) && (id !== 'radar' || !c.radarOff));
+  const on = c.mapLayers || MAP_LAYERS_ON, ready = !c.mapState, layers = MAP_LAYER_IDS.filter((id) => (id !== 'towns' || c.townsAvailable !== false) && (id !== 'flow' || !c.flowOff) && (id !== 'wind' || !c.windOff) && (id !== 'tide' || !c.tideOff) && (id !== 'radar' || !c.radarOff));
   const button = ready && layers.length ? `<button class="clq${c.mapMenu ? ' open' : ''}" data-layers aria-expanded="${!!c.mapMenu}" aria-label="${c.t('mp_layers')}" title="${c.t('mp_layers')}">${glyph('calques', 18, c.mapMenu ? P.accent : P.t2, 2)}</button>` : '';
   const menu = button && c.mapMenu ? `<div class="clq-menu" role="menu" aria-label="${c.t('mp_layers')}"><div class="t">${c.t('mp_layers')}</div>` + layers.map((id) =>
     `<button role="menuitemcheckbox" aria-checked="${!!on[id]}" data-layer="${id}"><span class="bx">${on[id] ? glyph('coche', 13, P.sur, 3) : ''}</span>` +
-    `<span>${c.t(`mp_l_${id}`)}${id === 'towns' && on.towns && c.townsPaused ? `<small>${c.t('mp_towns_paused')}</small>` : ''}</span></button>`).join('') + '</div>' : '';
+    `<span>${c.t(`mp_l_${id}`)}${id === 'towns' && on.towns && c.townsPaused ? `<small>${c.t('mp_towns_paused')}</small>` : ''}</span></button>` +
+    (id === 'tide' && on.tide ? tideStyleButtons(c, c.tide?.style || 'shaded', 'tide-styles') : '')).join('') + '</div>' : '';
   const places = ready && c.savedReady ? `<button class="clq lx${c.placesOpen ? ' open' : ''}" data-places aria-expanded="${!!c.placesOpen}" aria-label="${c.t('mp_places')}" title="${c.t('mp_places')}" style="top:${button ? 50 : 8}px">` +
     `${glyph('repere', 18, c.placesOpen ? P.accent : P.t2, 2)}</button>` : '';
   const hint = ready && c.pickHint && c.savedReady && !sheet && !c.mapMenu ? `<div class="pick-hint">${glyph('repere', 14, P.accent, 2.2)}<span>${c.t('mp_pick_hint')}</span></div>` : '';
   const bar = ready && on.towns && c.townsAvailable !== false && !sheet ? momentsBar(c) : '';
   const radar = ready && on.radar && !c.radarOff && !sheet ? radarPanel(c) : '';
+  const tide = ready && on.tide && !c.tideOff && !sheet ? tidePanel(c) : '';
   const W = WIND_COLOURS[c.dark ? 'dark' : 'light'], S = MAP_COLOURS[c.dark ? 'dark' : 'light'];
   const inks = W.w.map((x, i) => `--w${i + 1}:${x}`).join(';') + `;--won1:${W.on1};--s-surface:${S.surface};--s-ink:${S.ink};--s-accent:${S.accent}`;
   return `<div class="carte-page" style="${inks}"><div class="carte-zone">` +
-    `${words ? `<div class="carte-msg">${c.t(words)}</div>` : ''}${button}${places}${menu}${hint}${radar}${bar}${sheet}</div>${ready ? mapLegend(c) : ''}${mapCredit(c)}</div>`;
+    `${words ? `<div class="carte-msg">${c.t(words)}</div>` : ''}${button}${places}${menu}${hint}${tide}${radar}${bar}${sheet}</div>${ready ? mapLegend(c) : ''}${mapCredit(c)}</div>`;
 }
 const placesKept = new Map(); // the places of each entry, for every card of the page
 
@@ -8791,7 +9416,7 @@ class VigieCard extends HTMLElement {
     this._subscribeKept();
     this._subscribeSaved();
     clearTimeout(this._glDropTimer);
-    this._onVisible ??= () => { this._flowSync(); this._windSync(); this._radarSync(); };
+    this._onVisible ??= () => { this._flowSync(); this._windSync(); this._tideSync(); this._radarSync(); };
     document.addEventListener('visibilitychange', this._onVisible);
     this._offScreen = false;
     this._placeSheetAgain();
@@ -8805,7 +9430,7 @@ class VigieCard extends HTMLElement {
     this._unsubscribeSaved();
     if (this._gl) this._glDropTimer = setTimeout(() => this._mapDrop(), 60 * 1000);
     if (this._onVisible) document.removeEventListener('visibilitychange', this._onVisible);
-    this._flowEngine?.run(false); this._radarStop(); // nothing drawn nor played for a card that is not on the screen
+    this._flowEngine?.run(false); this._tideStop(); this._radarStop(); // nothing drawn nor played for a card that is not on the screen
     this._offScreen = true; // nor a sheet read again, even one being read now
     for (const h of this._placeSheetTimers?.values() || []) clearTimeout(h);
     this._placeSheetTimers?.clear();
@@ -8885,7 +9510,7 @@ class VigieCard extends HTMLElement {
   _idle() {
     this._clockSync();
     if (this._page === 'map' && this._gl && this._mapLayersOn().towns && Date.now() >= (this._townsNextAt || Infinity) && !document.hidden) this._fetchTowns(true);
-    if (this._gl) { this._flowSync(); this._windSync(); this._radarSync(); } // the wind, the radar's images; stopped off the page
+    if (this._gl) { this._flowSync(); this._windSync(); this._tideSync(); this._radarSync(); } // the wind, the tide, the radar's images; stopped off the page
     if (this._page === 'map' && this._gl && !document.hidden && Date.now() >= (this._mineNextAt || 0)) this._fetchMine(true);
     const idle = this._config?.idle || 'return';
     const quiet = Date.now() - (this._touched || 0);
@@ -9321,7 +9946,7 @@ class VigieCard extends HTMLElement {
       }));
       map.touchZoomRotate.disableRotation();
       map.addControl(new ml.NavigationControl({ showCompass: false }), 'top-right');
-      map.on('style.load', () => { this._mapLocalize(); this._drawn = null; this._mapLayers(); this._radarIds = new Map(); this._radarLayers(this._radarState); });
+      map.on('style.load', () => { this._mapLocalize(); this._drawn = null; this._mapLayers(); this._radarIds = new Map(); this._radarLayers(this._radarState); this._tideDraw(); });
       map.on('load', () => {
         // The credit folded on its "i": unfolded, it covers the bottom of a small map (seen at 339 px).
         this._mapBox?.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show');
@@ -9330,7 +9955,7 @@ class VigieCard extends HTMLElement {
         this._render();
       });
       map.on('move', () => { this._mapPinsLayout(); this._mapMineLayout(); this._mapTownsMove(); this._mapWindMove(); });
-      map.on('moveend', () => { this._mapThin(); this._mapPinsLayout(); this._mapMineLayout(); this._mapWindLayout(); this._mapTownsLayout(); this._flowSync(); this._windSync(); this._radarSync(); });
+      map.on('moveend', () => { this._mapThin(); this._mapPinsLayout(); this._mapMineLayout(); this._mapWindLayout(); this._mapTownsLayout(); this._flowSync(); this._windSync(); this._tideSync(); this._radarSync(); });
       this._radarListen(map);
       // The towns once the map rests with its tiles (a gesture's end, a tile come late): read from the tiles, not from the names.
       map.on('idle', () => this._mapTowns());
@@ -9609,6 +10234,7 @@ class VigieCard extends HTMLElement {
     this._towns = []; this._pills = []; this._townsKey = null; this._pillKey = null; this._townRoom = []; this._pinRoom = []; this._pinBoxes = [];
     this._mineRoom = []; this._mineBoxes = []; clearTimeout(this._press?.timer); this._press = null;
     this._flowEngine?.destroy(); this._flowEngine = null; this._windShown = []; this._windBoxes = []; this._windRoom = []; this._windKey = null;
+    this._tideStop(); this._tidePainter?.destroy(); this._tidePainter = null;
     this._radarStop(); this._radarIds = null; this._radarMoved = false; this._radarMoves = (this._radarMoves || 0) + 1;
   }
 
@@ -9631,6 +10257,7 @@ class VigieCard extends HTMLElement {
     this._touched = Date.now();
     if (id === 'towns') { this._townsKey = null; if (!on.towns && this._mapSel?.kind === 'town') this._mapSel = null; this._mapTowns(); }
     if (id === 'wind' && !on.wind && this._mapSel?.kind === 'wind') this._mapSel = null;
+    if (id === 'tide') this._tideSync();
     if (id === 'radar') this._radarSync();
     if (id === 'flow' || id === 'wind') { this._flowSync(); this._windSync(); this._windKey = null; this._mapWindLayout(); this._mapTownsLayout(); }
     this._render();
@@ -10015,6 +10642,146 @@ class VigieCard extends HTMLElement {
       els[i].style.transform = `translate(${Math.round(p.x)}px,${Math.round(p.y)}px) translate(-50%,-50%)`;
     }
   }
+  // ---- open-ocean tide field (ADR 0104)
+  _tideStyleGet() {
+    if (!this._tideStyle) {
+      try { this._tideStyle = parseTideStyle(localStorage.getItem(TIDE_STYLE_KEY)); } catch (err) { this._tideStyle = 'shaded'; }
+    }
+    return this._tideStyle;
+  }
+  _tideChooseStyle(style) {
+    if (!TIDE_FIELD_STYLES.includes(style)) return;
+    this._tideStyle = style;
+    try { localStorage.setItem(TIDE_STYLE_KEY, style); } catch (err) { /* ignore storage errors */ }
+    this._tideDraw();
+    if (this._page === 'map') this._render();
+  }
+  _tideSync() {
+    const map = this._gl, on = this._mapLayersOn().tide && !this._tideOff;
+    if (!on || !map) {
+      this._tideStop();
+      this._tidePainter?.clear();
+      if (!on) this._tideState = null;
+      return;
+    }
+    if (!this._glReady || this._page !== 'map' || !this.isConnected || document.hidden) { this._tideStop(); return; }
+    const t = (this._tideState ??= { status: 'idle', at: 0, asking: false, meta: null, box: null, grid: null, askingBox: null, failed: new Map(), playing: false, timer: null, baseUtc: Math.floor(Date.now() / 1000) });
+    const now = Date.now();
+    if (!t.asking && (!t.at || now - t.at > (t.status === 'failed' ? LAYER_RETRY_MS : TIDE_META_FRESH_MS))) this._fetchTideMeta();
+    if (!t.meta) return;
+    const b = map.getBounds();
+    const box = snapTideBox([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]);
+    const key = `${t.meta.version}|${box}`;
+    const cached = tideGridsKept.get(key);
+    if (cached) {
+      t.box = box; t.grid = cached;
+      this._tideDraw();
+    } else if (t.askingBox !== key && now - (t.failed.get(key) ?? -Infinity) >= LAYER_RETRY_MS) {
+      this._fetchTideGrid(t.meta, box);
+    }
+  }
+  async _fetchTideMeta() {
+    const t = this._tideState;
+    if (!this._hass || !t) return;
+    const msg = { type: 'vigie/card/tide_field' };
+    if (this._config?.entry_id) msg.entry_id = this._config.entry_id;
+    t.asking = true; t.at = Date.now();
+    try {
+      const a = await this._hass.callWS(msg);
+      if (this._tideState !== t) return;
+      if (a?.status === 'ok') {
+        t.meta = tideFieldFromApi(a);
+        t.status = 'ok';
+      } else if (a?.status === 'off') {
+        t.meta = null; t.grid = null; t.status = 'off';
+      } else {
+        t.status = t.meta ? 'ok' : 'failed';
+        if (t.meta) t.at = Date.now() - TIDE_META_FRESH_MS + LAYER_RETRY_MS;
+      }
+    } catch (err) {
+      if (['unknown_command', 'not_found'].includes(err?.code)) this._tideOff = true;
+      t.status = t.meta ? 'ok' : 'failed';
+      if (t.meta) t.at = Date.now() - TIDE_META_FRESH_MS + LAYER_RETRY_MS;
+    } finally { t.asking = false; }
+    this._tideSync();
+    if (this._page === 'map') this._render();
+  }
+  async _fetchTideGrid(meta, box) {
+    const t = this._tideState, hass = this._hass;
+    if (!t || !hass) return;
+    const key = `${meta.version}|${box}`;
+    const sep = meta.gridUrl.includes('?') ? '&' : '?';
+    const url = `${meta.gridUrl}${sep}bbox=${encodeURIComponent(box)}`;
+    t.askingBox = key;
+    try {
+      const response = hass.fetchWithAuth ? await hass.fetchWithAuth(url) : await fetch(url, { headers: { authorization: `Bearer ${hass.auth?.data?.access_token || ''}` } });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const grid = parseVtid(await response.arrayBuffer(), meta.version);
+      tideGridsKept.set(key, grid);
+      while (tideGridsKept.size > 8) tideGridsKept.delete(tideGridsKept.keys().next().value);
+      t.failed.delete(key);
+      if (this._tideState === t && t.meta?.version === meta.version) {
+        t.box = box; t.grid = grid;
+        this._tideDraw();
+      }
+    } catch (err) {
+      console.warn('Vigie card tide:', err?.message || err);
+      t.failed.set(key, Date.now());
+    } finally {
+      if (t.askingBox === key) t.askingBox = null;
+    }
+  }
+  _tideDraw() {
+    const map = this._gl, t = this._tideState;
+    if (!map || !this._mapLayersOn().tide || this._tideOff || !t?.meta || !t?.grid) return;
+    if (!map.getStyle()) return;
+    if (!this._tidePainter) this._tidePainter = new TideFieldPainter();
+    this._tidePainter.attach(map, () => map.getStyle()?.layers?.find((l) => l.type === 'symbol')?.id);
+    this._tidePainter.setTheme(this._glTheme || (this._dark ? 'dark' : 'light'));
+    const offsetH = num(this._tideOffsetH) ? this._tideOffsetH : 0;
+    const baseUtc = t.baseUtc || Math.floor(Date.now() / 1000);
+    this._tidePainter.draw(t.meta, t.grid, baseUtc + offsetH * 3600, this._tideStyleGet());
+  }
+  _tidePlay(on) {
+    const t = this._tideState;
+    if (!on) { this._tideStop(); return; }
+    if (!t || t.status !== 'ok' || !t.grid) return;
+    this._tideStop();
+    t.playing = true;
+    t.baseUtc = Math.floor(Date.now() / 1000);
+    this._tideShow();
+    t.timer = setInterval(() => {
+      if (this._tideState !== t || !t.playing || !this.isConnected || document.hidden || this._page !== 'map') { this._tideStop(); return; }
+      const cur = num(this._tideOffsetH) ? this._tideOffsetH : 0;
+      const next = cur + TIDE_PLAY_STEP_H;
+      this._tideOffsetH = next > TIDE_OFFSET_MAX ? TIDE_OFFSET_MIN : Math.round(next * 2) / 2;
+      this._tideDraw();
+      this._tideShow();
+    }, TIDE_PLAY_STEP_MS);
+  }
+  _tideStop() {
+    const t = this._tideState;
+    if (t?.timer) { clearInterval(t.timer); t.timer = null; }
+    if (t?.playing) { t.playing = false; this._tideShow(); }
+  }
+  _tideChooseOffset(v) {
+    if (!num(v)) return;
+    this._tideStop();
+    this._tideOffsetH = clamp(Math.round(v * 2) / 2, TIDE_OFFSET_MIN, TIDE_OFFSET_MAX);
+    if (this._tideState) this._tideState.baseUtc = Math.floor(Date.now() / 1000);
+    this._tideDraw();
+    this._tideShow();
+  }
+  _tideShow() {
+    const panel = this.shadowRoot?.querySelector('.carte-tide'), t = this._tideState, c = this._mapC;
+    if (!panel || !t || t.status !== 'ok' || !c) return;
+    const info = { baseUtc: t.baseUtc || Math.floor(Date.now() / 1000), offsetH: num(this._tideOffsetH) ? this._tideOffsetH : 0, playing: !!t.playing };
+    const title = panel.querySelector('.tt'), off = panel.querySelector('.to'), slider = panel.querySelector('[data-tide-offset]'), button = panel.querySelector('[data-tide-play]');
+    if (title) title.innerHTML = tideTitle(c, info);
+    if (off) off.innerHTML = tideOffsetLabel(c, info.offsetH);
+    if (slider && slider.value !== String(info.offsetH)) slider.value = String(info.offsetH);
+    if (button) button.outerHTML = tideButton(c, info);
+  }
   // ---- the rain radar
   // The images of the area in view: asked when the layer is turned on, every 5 minutes after (a minute after a failure) and when
   // the view goes to another area; drawn while the layer is on; played only while the map page of a card on the screen is seen.
@@ -10363,6 +11130,9 @@ class VigieCard extends HTMLElement {
         if (pv) { ev.stopPropagation(); this._placeView = pv.dataset.pview; this._touched = Date.now(); this._render(); return; }
         const st = ev.target.closest('[data-station]');
         if (st) { ev.stopPropagation(); this._station = Number(st.dataset.station) || 0; this._touched = Date.now(); this._fetchMountain(); this._render(); return; }
+        const ts = ev.target.closest('[data-tide-style]');
+        if (ts) { ev.stopPropagation(); this._touched = Date.now(); this._tideChooseStyle(ts.dataset.tideStyle); return; }
+        if (ev.target.closest('[data-tide-play]')) { ev.stopPropagation(); this._touched = Date.now(); this._tidePlay(!this._tideState?.playing); return; }
         if (ev.target.closest('[data-radar-play]')) { ev.stopPropagation(); this._touched = Date.now(); this._radarPlay(!this._radarState?.playing); return; }
         if (ev.target.closest('[data-layers]')) { ev.stopPropagation(); this._mapMenu = !this._mapMenu; this._touched = Date.now(); this._render(); return; }
         const ly = ev.target.closest('[data-layer]');
@@ -10389,6 +11159,8 @@ class VigieCard extends HTMLElement {
           if (keep) keep.disabled = !ni.value.trim();
           return;
         }
+        const to = ev.target.closest?.('[data-tide-offset]');
+        if (to) { this._touched = Date.now(); this._tideChooseOffset(Number(to.value)); return; }
         const s = ev.target.closest?.('[data-radar-frame]');
         if (s) { this._touched = Date.now(); this._radarChoose(Number(s.value)); }
       });
@@ -10522,6 +11294,10 @@ class VigieCard extends HTMLElement {
       c.wind = { status: !w || (!w.read && !w.error) ? 'loading' : w.read ? 'ok' : 'failed', count: (this._windShown || []).length, measured: w?.measured };
       c.flowAttribution = c.mapLayers.flow ? f?.field?.attribution || null : null;
       c.windAttribution = c.mapLayers.wind ? w?.attribution || null : null;
+      c.tideOff = !!this._tideOff;
+      const ts = this._tideState || {};
+      c.tide = { status: ts.status || 'idle', style: this._tideStyleGet(), offsetH: num(this._tideOffsetH) ? this._tideOffsetH : 0, playing: !!ts.playing, baseUtc: ts.baseUtc || Math.floor(Date.now() / 1000), scaleM: ts.meta?.scaleM || 5 };
+      c.tideAttribution = c.mapLayers.tide ? ts.meta?.attribution || null : null;
       c.radarOff = !!this._radarOff; c.radar = this._radarState || {};
       c.radarAttribution = c.mapLayers.radar ? this._radarState?.list?.attribution || null : null;
       if (sel?.kind === 'wind' && c.mapLayers.wind) c.mapSelected = { wind: (w?.points || []).find((p) => p.id === sel.id) || sel.wind };
@@ -10595,16 +11371,22 @@ class VigieCard extends HTMLElement {
       while (root.firstChild !== pageEl) root.firstChild.remove();
       pageEl.insertAdjacentHTML('beforebegin', `${clockTop(c, head, bar)}${menu}`);
     }
-    if (this._page !== 'map') { this._flowEngine?.run(false); this._radarStop(); } // the trails and the radar stop on another page
+    if (this._page !== 'map') { this._flowEngine?.run(false); this._tideStop(); this._radarStop(); } // the trails, tide and radar stop on another page
     if (this._page === 'map') {
-      const foot = root.querySelector('.vt-moments'), panel = root.querySelector('.carte-radar');
+      const foot = root.querySelector('.vt-moments'), panel = root.querySelector('.carte-radar'), tidePanelEl = root.querySelector('.carte-tide');
+      let bottomPx = foot ? foot.offsetHeight + 14 : 8;
       this._mapFoot = foot ? foot.offsetHeight + 10 : 0; // the pins and the pills stay above the bar of moments
-      if (panel) { // and above the radar's panel, itself over the bar
-        panel.style.bottom = `${foot ? foot.offsetHeight + 14 : 8}px`;
-        this._mapFoot = (foot ? foot.offsetHeight + 14 : 8) + panel.offsetHeight + 4;
+      if (panel) { // radar panel above the moments bar
+        panel.style.bottom = `${bottomPx}px`;
+        bottomPx += panel.offsetHeight + 6;
+        this._mapFoot = bottomPx;
+      }
+      if (tidePanelEl) { // tide panel stacked above radar / moments bar
+        tidePanelEl.style.bottom = `${bottomPx}px`;
+        this._mapFoot = bottomPx + tidePanelEl.offsetHeight + 4;
       }
       this._mapMount(root.querySelector('.carte-zone'), c);
-      this._flowSync(); this._windSync(); this._radarSync();
+      this._flowSync(); this._windSync(); this._tideSync(); this._radarSync();
       // The hour of the sheet cut (a phone's card of 339 px): without its words.
       const line = root.querySelector('.fiche .fnow');
       if (line && c.mapSelected?.spot && line.scrollWidth > line.clientWidth + 0.5) line.outerHTML = mapNowLine(c, c.mapSelected.spot, true);
