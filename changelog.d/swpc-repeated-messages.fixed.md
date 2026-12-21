@@ -1,0 +1,1 @@
+- **A message that NOAA repeats in its alerts file is kept once** (`/v1/sky/aurora`, `messages`): the same product code and serial number, for example `K04W:5466`, came back three times and the same text three times on the Sky page.

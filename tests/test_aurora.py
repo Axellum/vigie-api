@@ -95,12 +95,28 @@ def test_the_messages_keep_swpc_s_words() -> None:
     messages = SWPCAlertsCollector.parse(fixture("alerts.json")).messages
     raw = fixture("alerts.json")
 
-    assert len(messages) == len(raw) == 89
+    # The recorded file holds 89 items, three of them repeats of another one.
+    assert len(raw) == 89 and len(messages) == 86
+    assert len({(m.product_id, m.serial or m.issued_utc) for m in messages}) == len(messages)
     watch = next(m for m in messages if m.product_id == "A20F" and m.serial == "1133")
     assert watch.code == "WATA20"
     assert watch.headline == "WATCH: Geomagnetic Storm Category G1 Predicted"
     assert watch.message == raw[0]["message"].replace("\r\n", "\n").replace("\r", "\n").strip()
     assert messages == sorted(messages, key=lambda m: m.issued_utc, reverse=True)
+
+
+def test_a_message_that_swpc_repeats_is_kept_once() -> None:
+    raw = fixture("alerts.json")
+    one = next(item for item in raw if "K04W" in item["message"] or item["product_id"] == "A20F")
+    twin = {**one}
+    later = {**one, "issue_datetime": "2999-01-01 00:00:00.000", "message": one["message"] + "\nCorrected."}
+
+    messages = SWPCAlertsCollector.parse([one, twin, dict(one)]).messages
+    assert len(messages) == 1 and messages[0].message == one["message"].replace("\r\n", "\n").replace("\r", "\n").strip()
+
+    # The same product and serial with another text: the one issued last stays.
+    kept = SWPCAlertsCollector.parse([one, later, twin]).messages
+    assert len(kept) == 1 and kept[0].message.endswith("Corrected.")
 
 
 @pytest.mark.asyncio

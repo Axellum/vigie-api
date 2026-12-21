@@ -308,7 +308,8 @@ class SWPCAlertsCollector(_SWPCFileCollector):
         """
         if not isinstance(payload, list):
             raise ValueError("SWPC alerts payload is not a list")
-        messages: list[SpaceWeatherMessage] = []
+        # SWPC repeats a message in the file; the product code and the serial number name it, so it is kept once.
+        by_identity: dict[tuple[str, str], SpaceWeatherMessage] = {}
         for item in payload:
             if not isinstance(item, dict):
                 continue
@@ -321,15 +322,20 @@ class SWPCAlertsCollector(_SWPCFileCollector):
             code = _CODE.search(text)
             serial = _SERIAL.search(text)
             headline = _HEADLINE.search(text)
-            messages.append(
-                SpaceWeatherMessage(
-                    product_id=product,
-                    code=code.group(1) if code else None,
-                    serial=serial.group(1) if serial else None,
-                    issued_utc=issued,
-                    headline=headline.group(1).strip() if headline else None,
-                    message=text,
-                )
+            read = SpaceWeatherMessage(
+                product_id=product,
+                code=code.group(1) if code else None,
+                serial=serial.group(1) if serial else None,
+                issued_utc=issued,
+                headline=headline.group(1).strip() if headline else None,
+                message=text,
             )
+            # Without a serial number the time of issue is the identity (the same rule as the site's).
+            identity = (product, read.serial if read.serial is not None else str(issued))
+            known = by_identity.get(identity)
+            # The first one stays, unless a later issue of the same message is found (its text may have been corrected).
+            if known is None or read.issued_utc > known.issued_utc:
+                by_identity[identity] = read
+        messages = list(by_identity.values())
         messages.sort(key=lambda message: message.issued_utc, reverse=True)
         return SpaceWeatherMessages(messages)
