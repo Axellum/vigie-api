@@ -93,7 +93,7 @@ words of the issuing services left as they are, the national services listed in 
 | `GET /v1/sky/eclipses/{date}?lat=&lon=` | One eclipse; for a place, also the Moon on the Sun's disc from the first contact to the last and the clouds of the hour of the maximum: the forecast within 48 hours, the ECMWF ensemble within 14 days, the same hours of the last ten years at any date ahead. |
 | `GET /v1/sky/eclipses/{date}.geojson` | Its map (GeoJSON), drawn by Vigie: bands of the share of the Sun hidden, the path of totality or annularity and its central line. |
 | `GET /v1/fires?bbox=w,s,e,n`, `GET /v1/fires/grid` | The active fires seen by NASA FIRMS (VIIRS, NOAA-20 and NOAA-21): the detections of a box as GeoJSON, or counted per cell for small zooms. No key needed (404 only on an instance that turned the source off with `VIGIE_ENABLE_FIRMS=0`). See "Active fires" below. |
-| `GET /v1/tides?lat=&lon=`, `GET /v1/tides/coast?bbox=w,s,e,n` | The tide at a coastal point (heights, high and low waters, ranges, the tide now, an estimated French coefficient), or the tide now along the coasts of a box: **computed by Vigie** from the EOT20 ocean tide model, no provider asked; with `prediction=official`, the official prediction of Kartverket (Norway) or NOAA CO-OPS (United States) where it covers the point. **Not for navigation.** See "Tides" below. |
+| `GET /v1/tides?lat=&lon=`, `GET /v1/tides/coast?bbox=w,s,e,n` | The tide at a coastal point (heights, high and low waters, ranges, the tide now, an estimated French coefficient), or the tide now along the coasts of a box: **computed by Vigie** from the FES2022b ocean tide model (and the harmonic constants of the REFMAR gauge where one covers the point), no provider asked; with `prediction=official`, the official prediction of Kartverket (Norway) or NOAA CO-OPS (United States) where it covers the point. **Not for navigation.** See "Tides" below. |
 | `GET /v1/surf/spots`, `GET /v1/surf/spots/{id}?days=`, `GET /v1/surf/overview` | The surf spots of the French Atlantic and Channel coasts (OpenStreetMap), and the hourly forecast of one: swell (Météo-France MFWAM), wind, tide, and **a rating of ours**, explained criterion by criterion, with the best slot of the next three days; the overview gives every spot's current hour and best slot at once. **Not for safety.** See "Surf" below. |
 | `GET /v1/surf/buoys`, `GET /v1/surf/spots/{id}/buoy?compare=`, `GET /v1/surf/stations`, `GET /v1/surf/spots/{id}/station?compare=` | The nearest CANDHIS wave buoy and Météo-France coastal weather station of each surf spot, their latest real-time wave and 6-minute wind observations, and their live comparison (`compare=true`) against the spot's MFWAM wave and hourly wind forecasts. **Not for safety.** |
 | `GET /v1/stations/wind?bbox=&limit=` | The wind measured now by every ground station of a box (latest observation: mean, gust, direction), with its position, name, altitude and network, strongest first: for a map. Météo-France every 6 minutes (the same package as the coastal stations, so no extra request to Météo-France) and, since ADR 0065, the 10-minute networks of other countries' national services (Switzerland, Germany, Austria, Denmark, Finland, Canada, the Netherlands with a key), each read once per publication for every client. **Not for safety.** |
@@ -571,9 +571,10 @@ GET /v1/point?lat=-15.4&lon=28.3&fire_radius_km=50        fires_nearby: count, n
 
 ## Tides
 
-`GET /v1/tides` and `GET /v1/tides/coast` compute the tide **locally**, from the harmonic constants of the **EOT20** ocean tide model
-(DGFI-TUM, CC BY 4.0) bundled in `app/data` (2.2 MB, built by `tools/build_tides.py`, which checks the result against pyTMD to within
-4 mm). No provider is asked and no quota is spent ([ADR 0015](docs/decisions/0015-tides-from-a-global-model.md)).
+`GET /v1/tides` and `GET /v1/tides/coast` compute the tide **locally**, from the harmonic constants of the **FES2022b** ocean tide model
+(CNES, LEGOS, NOVELTIS, CLS, distributed by AVISO+; adapted, under the AVISO License Agreement) bundled in `app/data`, and, where a
+validated REFMAR gauge covers the point, from the constants of that gauge (see `app/data/README.md`). No provider is asked and no
+quota is spent ([ADR 0015](docs/decisions/0015-tides-from-a-global-model.md), [ADR 0105](docs/decisions/0105-tides-fes2022b-and-refmar-harmonics.md)).
 
 ```
 GET /v1/tides?lat=43.48&lon=-1.56                          the next two days at Biarritz, every 30 minutes
@@ -612,7 +613,7 @@ GET /v1/surf/overview                                      every spot now, and i
 - **As the providers give it**: the sea state, the primary and secondary swell (height, period, direction) and the wind waves of
   Météo-France's MFWAM model (Copernicus Marine, through Open-Meteo Marine), the wind and its gusts (Open-Meteo), sunrise and sunset.
 - **Worked out by Vigie** (`derived`): the direction the beach faces (from the OpenStreetMap coastline), the swell's angle to it and its
-  power, the wind relative to the coast (offshore, onshore, cross-shore), the tide at the spot (EOT20, as `GET /v1/tides`), and **a
+  power, the wind relative to the coast (offshore, onshore, cross-shore), the tide at the spot (FES2022b, as `GET /v1/tides`), and **a
   rating of ours**, 2 points at most per criterion, every threshold in `rules` and every criterion shown with its value. The **best slot**
   is the daylight hour of the next 72 with the best share of points.
 - **Not known, so `null`**: the bottom of a spot (sand, reef), the tide and the swell it works best with. No open source gives them and
@@ -1028,7 +1029,7 @@ CI (`.github/workflows/`):
 | Space weather | NOAA SWPC |
 | Weather | Open-Meteo (primary), MET Norway (fallback), RainViewer (radar) |
 | Marine, river discharge, air quality | Open-Meteo Marine, Flood (GloFAS), Air Quality (CAMS) |
-| Tides (computed) | EOT20 ocean tide model (DGFI-TUM, CC BY 4.0, bundled); measured against REFMAR (SHOM) and NOAA CO-OPS |
+| Tides (computed) | FES2022b ocean tide model (CNES, LEGOS, NOVELTIS, CLS, distributed by AVISO+, AVISO License Agreement, adapted and bundled) and REFMAR harmonic constants (SHOM); measured against REFMAR and NOAA CO-OPS |
 
 Licence, terms, credit, quota and clauses of each source, and what is not verified: [`SOURCES.md`](SOURCES.md).
 How each one is cached and what it costs in calls: [`docs/data-sources.md`](docs/data-sources.md).

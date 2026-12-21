@@ -1,6 +1,6 @@
 """The modelled tide, corrected with what the nearest REFMAR tide gauge measured just now (ADR 0017).
 
-EOT20 ignores the weather. A tide gauge of REFMAR (SHOM, Licence Ouverte 2.0) that measured in the last hour tells how far the sea
+The tide model ignores the weather. A tide gauge of REFMAR (SHOM, Licence Ouverte 2.0) that measured in the last hour tells how far the sea
 is from the model, and that gap fades with the surge it comes from. The correction is one number and one rule:
 
     anomaly = mean over the last ``WINDOW_MINUTES`` of the measures of (observed - modelled - datum offset of the station)

@@ -222,3 +222,12 @@ def test_the_tide_files_are_small_enough_for_the_image() -> None:
     sizes = sum(path.stat().st_size for path in (tides.CONSTANTS_FILE, tides.ARGUMENTS_FILE, tides.HARMONICS_FILE))
     assert sizes < 10_000_000
     assert math.isclose(tides.model().step_deg, 1.0 / 30.0)
+
+
+def test_the_fes2022b_credit_carries_what_the_aviso_licence_asks_of_an_adapted_extract() -> None:
+    """AVISO License Agreement (Issue 20): the credit, a link to the licence and the mention of the changes."""
+    text = CREDITS["fes2022b"].text
+    assert "doi.org/10.24400/527896/A01-2024.004" in text
+    assert "https://www.aviso.altimetry.fr/fileadmin/documents/data/License_Aviso.pdf" in text
+    assert "adapted by Vigie (cells and constituents selected or resampled, constants rounded)" in text
+    assert text.endswith("Not for navigation")

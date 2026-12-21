@@ -36,7 +36,7 @@ Endpoints:
 - ``GET    /v1/sky/aurora``        : NOAA SWPC's aurora data (OVATION summary, Kp observed and predicted, solar wind, geomagnetic
                                      messages) and, for a position, Vigie's estimate of the coming night (ADR 0013, not SWPC's).
 - ``GET    /v1/sky/aurora.geojson``: SWPC's OVATION grid as map bands (RFC 7946).
-- ``GET    /v1/tides``             : The tide at a coastal point, computed by Vigie from the EOT20 ocean tide model (ADR 0015):
+- ``GET    /v1/tides``             : The tide at a coastal point, computed by Vigie from the FES2022b ocean tide model, or from the harmonic constants of the REFMAR gauge where one covers the point (ADR 0015, ADR 0105):
                                      heights, high and low waters, ranges, the tide now and an estimated coefficient, corrected with
                                      the nearest REFMAR tide gauge when it measured lately (ADR 0017; ``correction`` says). Not for
                                      navigation.
@@ -1563,7 +1563,7 @@ TIDE_PREDICTION_DEFAULT = "model"
     tags=["Sea"],
     responses=TIDES_ERRORS,
     description=(
-        "The tide at a coastal point, **computed by Vigie** from the EOT20 ocean tide model at the nearest model cell (ADR 0015): the "
+        "The tide at a coastal point, **computed by Vigie** from the FES2022b ocean tide model (interpolated between the nearest ocean cells), or from the harmonic constants of the REFMAR station where one covers the point (ADR 0015, ADR 0105): the "
         "heights every `interval_minutes`, the high and low waters with the range of each tide, the tide now (height, rising or falling, "
         "next high and low water) and an **estimated** French coefficient (ours, unofficial: the official one is SHOM's). Heights are "
         "relative to the model's mean sea level, not to a chart datum. With `correct=true` it is **corrected** with the gap that the nearest "
@@ -1642,7 +1642,7 @@ def _tide_start(text: Optional[str], now: float) -> int:
     tags=["Sea"],
     responses=TIDES_ERRORS,
     description=(
-        "The tide **now** along the coasts of a box, for a map: the model cells next to the coast (EOT20, 1/8 degree), thinned to at most "
+        "The tide **now** along the coasts of a box, for a map: the model cells next to the coast (FES2022b, 1/30 degree), thinned to at most "
         "`limit` (`metadata.spacing_deg`), each with its height, whether the tide rises or falls, and the next high and low water. "
         "Computed by Vigie, same model and limits as `GET /v1/tides`; the answer is the same for five minutes. **Not for navigation.** "
         "`bbox` is `west,south,east,north` in degrees (a west greater than the east crosses the antimeridian)."
@@ -1675,7 +1675,7 @@ TIDE_FIELD_GRID_IMMUTABLE_CACHE = "public, max-age=86400, immutable"
     tags=["Sea"],
     description=(
         "Metadata and astronomical arguments (`phase_rad`, `omega_rad_s`, `factor`) for client-side evaluation of the "
-        "bundled open-ocean EOT20 tide grid (0.25 degree, 8 dominant constituents, 66 S to 66 N; ADR 0104). Fetch the "
+        "bundled open-ocean FES2022b tide grid (0.25 degree, 8 dominant constituents, 80 S to 80 N; ADR 0104, ADR 0105). Fetch the "
         "binary constants from `GET /v1/tides/field/grid` (versioned with `?v=`). **Not for navigation.**"
     ),
 )
@@ -1760,7 +1760,7 @@ async def get_surf_spots(response: Response) -> SurfSpots:
     description=(
         "The surf forecast of a spot, hour by hour from the current hour for `days` (1 to 7): the sea state, the primary and secondary "
         "swell and the wind waves of Météo-France's MFWAM model (through Open-Meteo Marine), the wind (Open-Meteo), the tide computed "
-        "by Vigie (EOT20), and what Vigie works out from them (`derived`): whether it is daylight, the primary and secondary swell's power "
+        "by Vigie (FES2022b), and what Vigie works out from them (`derived`): whether it is daylight, the primary and secondary swell's power "
         "and angle to the beach, whether the primary swell arrives from a sheltered azimuth (`swell_sheltered`), the wind relative to the "
         "coast, the tide stage, a **rating of ours** with each criterion, its value and its points (`rules` gives the thresholds), the best "
         "daylight slot of the next 72 hours, and the runs of consecutive daylight hours (`windows`) where the rating reaches at least half "

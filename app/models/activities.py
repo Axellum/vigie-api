@@ -2,7 +2,7 @@
 
 For one surf spot, four activities (surf, kite or wing or windsurf, boat, shore fishing), each with a verdict hour by hour, the best
 daylight slot of the next 24 hours, and the criteria behind the verdict. The swell, the wind and the warnings are the providers';
-the tide is computed by Vigie (EOT20, as ``GET /v1/tides``). **Every verdict is a rule of ours**, with its thresholds in ``rules``:
+the tide is computed by Vigie (FES2022b, as ``GET /v1/tides``). **Every verdict is a rule of ours**, with its thresholds in ``rules``:
 it knows neither the spot nor the person, and it is not for safety.
 """
 
