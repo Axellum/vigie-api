@@ -31,16 +31,29 @@ def recorded(name: str) -> dict[str, Any]:
 
 def part_of(request: httpx.Request) -> str:
     params = request.url.params
+    if params.get("models") == OpenMeteoCollector.FREEZING_MODEL:
+        return "freezing"
     if "past_hours" in params:
         return "hourly"
     return "daily" if "daily" in params else "now"
 
 
+def gfs_levels() -> dict[str, Any]:
+    """The answer of the freezing level of GFS (ADR 0103), made up: the hours of the recorded hourly part of ``best_match``, 900 m
+    plus 10 m an hour (the recorded answers have none of their own: they were read before GFS gave it)."""
+    times = recorded("best_match_hourly")["hourly"]["time"]
+    return {"utc_offset_seconds": recorded("best_match_hourly")["utc_offset_seconds"],
+            "hourly": {"time": times, "freezing_level_height": [900.0 + 10 * i for i in range(len(times))]}}
+
+
 def open_meteo(icon_d2: Optional[Callable[[str], httpx.Response]] = None) -> Provider:
-    """Open-Meteo answering each part from the recorded answers; ``icon_d2`` replaces the answers of ``models=icon_d2``."""
+    """Open-Meteo answering each part from the recorded answers; ``icon_d2`` replaces the answers of ``models=icon_d2``, and GFS
+    answers its freezing levels (``gfs_levels``)."""
 
     def answer(request: httpx.Request) -> httpx.Response:
         part = part_of(request)
+        if part == "freezing":
+            return httpx.Response(200, json=gfs_levels())
         if request.url.params.get("models") == "icon_d2":
             return icon_d2(part) if icon_d2 is not None else httpx.Response(200, json=recorded(f"icon_d2_{part}"))
         assert "models" not in request.url.params
@@ -156,7 +169,9 @@ async def test_the_detailed_hours_are_icon_d2_s_where_it_has_a_temperature(at_re
 
     hours = (await collector.fetch_hourly(*AMSTERDAM))["hourly_all"]
 
-    assert sorted(r.url.params.get("models") or "" for r in provider.requests) == ["", "icon_d2"]
+    assert sorted(r.url.params.get("models") or "" for r in provider.requests) == ["", "gfs_global", "icon_d2"]
+    # The freezing level of every hour is GFS's (ADR 0103), those of ICON-D2 too.
+    assert [h.freezing_level_m for h in hours] == [round(v) for v in gfs_levels()["hourly"]["freezing_level_height"]]
     icon = recorded("icon_d2_hourly")["hourly"]
     best = recorded("best_match_hourly")["hourly"]
     assert len(hours) == len(best["time"]) == 96
@@ -178,8 +193,9 @@ async def test_outside_the_netherlands_only_best_match_is_asked(at_reading: SimC
         bundle = await collector.fetch_point(lat, lon)
         assert bundle["provider_name"] == "Open-Meteo"
         await collector.fetch_hourly(lat, lon)
-    assert len(provider.requests) == 9
-    assert all("models" not in r.url.params for r in provider.requests)
+    # now, daily and hourly of best_match at each place, and the freezing level of GFS read with the hourly part (ADR 0103)
+    assert len(provider.requests) == 12
+    assert sorted(r.url.params.get("models", "") for r in provider.requests) == [""] * 9 + ["gfs_global"] * 3
 
 
 # ------------------------------------------------------------------------------------------------ when ICON-D2 fails
@@ -245,4 +261,4 @@ async def test_the_point_of_amsterdam_is_served_by_icon_d2(at_reading: SimClock,
 
     assert point.weather_provider == "Open-Meteo (DWD ICON-D2)"
     assert point.current is not None and point.current.temp_c == recorded("icon_d2_now")["current"]["temperature_2m"]
-    assert len(provider.requests) == 6  # now, daily and hourly, each of best_match and of ICON-D2
+    assert len(provider.requests) == 7  # now, daily and hourly, each of best_match and of ICON-D2, and the freezing level of GFS

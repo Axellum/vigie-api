@@ -280,3 +280,5 @@ async def test_ten_thousand_new_fine_nodes_leave_the_cells_of_the_main_towns_in_
 def test_the_hold_of_a_read_ahead_lasts_a_little_over_four_passes() -> None:
     assert 4 * points_warm.POINTS_WARM_INTERVAL_S < READ_AHEAD_HOLD_S <= 3600.0
     assert base_mod.CACHE_MAX_ENTRIES // 2 >= 3 * points_warm.POINTS_WARM_CELLS  # now, daily and hourly of every cell read ahead
+    # Open-Meteo's, with the freezing levels of every cell besides (ADR 0103).
+    assert OpenMeteoCollector().cache_max_entries // 2 >= 4 * points_warm.POINTS_WARM_CELLS

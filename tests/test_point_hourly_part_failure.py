@@ -28,6 +28,7 @@ from app.collectors.meteofrance_weather import MeteoFranceWeatherCollector
 from app.collectors.weather import OpenMeteoCollector
 from app.models.schemas import CircuitState, DeviceType
 from tests.helpers import Provider, SimClock, make_service
+from tests.test_point_elevation import gfs_freezing, is_freezing_request
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "point_hourly_blocks"
 RECORDED_AT = datetime(2026, 12, 18, 12, 12, tzinfo=timezone.utc).timestamp()
@@ -63,9 +64,14 @@ def _now_part() -> dict[str, Any]:
     }
 
 
+def hourly_part(provider: Provider) -> list[httpx.Request]:
+    """The requests of the hourly part, without those of the freezing level of GFS made with it (ADR 0103)."""
+    return [r for r in provider.with_param("past_hours") if not is_freezing_request(r)]
+
+
 class OpenMeteo(Provider):
-    """Open-Meteo answering its three parts at any place (the recorded daily and hourly parts of Paris); while ``fail_hourly`` is set,
-    the hourly part answers 503."""
+    """Open-Meteo answering its three parts at any place (the recorded daily and hourly parts of Paris), and the freezing levels of
+    GFS read with the hourly part; while ``fail_hourly`` is set, the hourly part answers 503."""
 
     def __init__(self) -> None:
         self.fail_hourly = False
@@ -74,6 +80,8 @@ class OpenMeteo(Provider):
 
     def respond(self, request: httpx.Request) -> httpx.Response:
         params = request.url.params
+        if is_freezing_request(request):
+            return httpx.Response(200, json=gfs_freezing())
         if "past_hours" in params:
             return httpx.Response(503) if self.fail_hourly else httpx.Response(200, json=self.hourly)
         if "daily" in params:
@@ -85,7 +93,7 @@ class OpenMeteo(Provider):
         cell = OpenMeteoCollector(grid_deg=0.05).hourly_cache_key_for(lat, lon).split(":", 1)[1]
         return sum(
             1
-            for r in self.with_param("past_hours")
+            for r in hourly_part(self)
             if f"{r.url.params['latitude']},{r.url.params['longitude']}" == cell
         )
 
@@ -182,6 +190,7 @@ async def test_a_failing_hourly_part_is_read_again_after_the_delay_and_its_value
     point = await _full_point(service, *PARIS)
     assert public.hourly_asked(*PARIS) == 2  # the delay is over: read again
     assert point.hourly and all(h.uv_index is not None for h in point.hourly)
+    assert len([r for r in public.requests if is_freezing_request(r)]) == 1  # with the freezing level of GFS, read with it
 
 
 @pytest.mark.asyncio
@@ -217,11 +226,11 @@ async def test_a_failure_of_a_read_ahead_of_any_visitor_keeps_no_visitor_from_th
     provider = Provider(answer=answer)
     service = _whole_service(tmp_path, provider)
     assert await service.warm_point(*MADRID)  # the weather of the cell is read, its hourly part fails
-    assert [r.url.host for r in provider.with_param("past_hours")] == ["open-meteo.internal"]
+    assert [r.url.host for r in hourly_part(provider)] == ["open-meteo.internal"]
 
     point = await _full_point(service, *MADRID)
     assert point.hourly
-    assert [r.url.host for r in provider.with_param("past_hours")] == ["open-meteo.internal", "open-meteo.internal", "api.open-meteo.com"]
+    assert [r.url.host for r in hourly_part(provider)] == ["open-meteo.internal", "open-meteo.internal", "api.open-meteo.com"]
 
 
 @pytest.mark.asyncio
@@ -258,12 +267,12 @@ async def test_a_visitor_who_shares_a_failed_read_ahead_keeps_no_failure_for_the
     release.set()
     assert await warm
     assert (await visitor).hourly is None  # it shared a read that could not ask the public API
-    assert [r.url.host for r in provider.with_param("past_hours")] == ["open-meteo.internal"]
+    assert [r.url.host for r in hourly_part(provider)] == ["open-meteo.internal"]
 
     recorded_clock.advance(1)
     point = await _full_point(service, *MADRID)
     assert point.hourly
-    assert [r.url.host for r in provider.with_param("past_hours")] == ["open-meteo.internal", "open-meteo.internal", "api.open-meteo.com"]
+    assert [r.url.host for r in hourly_part(provider)] == ["open-meteo.internal", "open-meteo.internal", "api.open-meteo.com"]
 
 
 @pytest.mark.asyncio

@@ -68,6 +68,16 @@ def _open_meteo(place: str, *, fail_hourly: bool = False) -> OpenMeteoAnswers:
     return OpenMeteoAnswers(place, fail_hourly)
 
 
+def _series(provider: Provider) -> list[httpx.Request]:
+    """The requests of the hourly part itself, without GFS's freezing levels read with it (ADR 0103)."""
+    return [r for r in provider.with_param("past_hours") if r.url.params.get("models") != OpenMeteoCollector.FREEZING_MODEL]
+
+
+def _levels(provider: Provider) -> list[httpx.Request]:
+    """The requests of GFS's freezing levels, made with each read of the hourly part (ADR 0103)."""
+    return [r for r in provider.requests if r.url.params.get("models") == OpenMeteoCollector.FREEZING_MODEL]
+
+
 def _gateway_of_paris() -> Provider:
     now, daily = _recorded("paris_gateway_now"), _recorded("paris_gateway_daily")
     return Provider(answer=lambda request: httpx.Response(200, json=now if "current" in request.url.params else daily))
@@ -156,7 +166,8 @@ async def test_paris_hours_have_the_uv_index_and_the_rain_probability_of_open_me
 
 @pytest.mark.asyncio
 async def test_paris_costs_the_same_requests_with_or_without_the_correction(recorded_clock: SimClock, tmp_path: Path) -> None:
-    """The hourly part of Open-Meteo was already asked for the freezing level: reading its UV index and rain probability costs nothing."""
+    """The hourly part of Open-Meteo was already asked, GFS's freezing levels with it: reading its UV index and rain probability costs
+    nothing."""
     gateway, public = _gateway_of_paris(), _open_meteo("paris")
     service = make_service(
         tmp_path / "paris-cost.db",
@@ -165,7 +176,8 @@ async def test_paris_costs_the_same_requests_with_or_without_the_correction(reco
     )
     await service.build_point_response(*PARIS, device_type=DeviceType.WEB, compact=False)
     assert gateway.count == 2
-    assert len(public.requests) == 2 and len(public.with_param("past_hours")) == 1  # the daily part and the hourly part
+    # The daily part, the hourly part, and GFS's freezing levels read with it.
+    assert len(public.requests) == 3 and len(_series(public)) == 1 and len(_levels(public)) == 1
 
 
 def test_the_hours_of_the_models_keep_their_own_values_and_gain_only_what_they_lack() -> None:
@@ -274,7 +286,8 @@ async def test_the_overseas_hourly_part_is_asked_once_and_only_for_the_full_poin
     service = _overseas_service(tmp_path, _gateway_overseas(), full)
     for _ in range(2):
         await service.build_point_response(*FORT_DE_FRANCE, device_type=DeviceType.WEB, compact=False)
-    assert len(full.with_param("past_hours")) == 1 and len(full.requests) == 2  # the hourly part once (cached), the daily part once
+    # The hourly part once (cached) with GFS's freezing levels, the daily part once.
+    assert len(_series(full)) == 1 and len(_levels(full)) == 1 and len(full.requests) == 3
 
 
 # ------------------------------------------------------------------------------------------------ an expired hourly part
@@ -294,7 +307,7 @@ async def test_an_expired_overseas_hourly_part_that_cannot_be_read_again_is_left
 
     recorded_clock.advance(OpenMeteoCollector.HOURLY_TTL_SECONDS + 1)
     public.fail_hourly = True
-    asked = [len(public.with_param("past_hours"))]
+    asked = [len(_series(public))]
     gateway_asked = []
     for _ in range(2):  # the first full point after the 6 hours, then a second one
         point = await service.build_point_response(*FORT_DE_FRANCE, device_type=DeviceType.WEB, compact=False)
@@ -302,7 +315,7 @@ async def test_an_expired_overseas_hourly_part_that_cannot_be_read_again_is_left
         assert point.hourly is not None and len(point.hourly) == OVERSEAS_STEPS
         assert all(h.uv_index is None and h.precipitation_probability_pct is None for h in point.hourly)
         assert point.pressure_history is None and point.medium_hourly is None
-        asked.append(len(public.with_param("past_hours")))
+        asked.append(len(_series(public)))
         gateway_asked.append(gateway.count)
     assert asked[0] < asked[1] == asked[2]  # asked once: the second full point, within the delay, does not ask it again (ADR 0094)
     assert gateway_asked[0] == gateway_asked[1]  # while the model's answer of the cell is read once (kept 15 minutes)
@@ -310,7 +323,7 @@ async def test_an_expired_overseas_hourly_part_that_cannot_be_read_again_is_left
     public.fail_hourly = False
     recorded_clock.advance(service.open_meteo.recovery_timeout_seconds)
     point = await service.build_point_response(*FORT_DE_FRANCE, device_type=DeviceType.WEB, compact=False)
-    assert len(public.with_param("past_hours")) == asked[2] + 1
+    assert len(_series(public)) == asked[2] + 1
     assert point.hourly is not None and _count(point.hourly, "uv_index") == f"{OVERSEAS_STEPS}/{OVERSEAS_STEPS}"
     assert point.pressure_history is not None and point.medium_hourly is not None
 

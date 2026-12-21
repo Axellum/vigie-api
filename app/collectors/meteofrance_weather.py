@@ -570,7 +570,8 @@ def with_day_winds(bundle: Optional[dict[str, Any]], public_hourly: Optional[Map
 def with_freezing_level(bundle: Optional[dict[str, Any]], public_hourly: Optional[Mapping[str, Any]]) -> Optional[dict[str, Any]]:
     """``bundle`` with the freezing level (iso 0) of Open-Meteo's hourly part (``public_hourly``) set on its hours of the same start.
 
-    The Météo-France models give no freezing level: Open-Meteo's (its global models') completes their hours, and its credit is added.
+    The Météo-France models give no freezing level: Open-Meteo's completes their hours, and its credit is added. It is GFS 0.25
+    degree's, the same at every altitude asked at the place (``OpenMeteoCollector.fetch_freezing_levels``, ADR 0103).
     ``bundle`` unchanged when the hourly part is missing or has no freezing level."""
     if bundle is None or not public_hourly or not bundle.get("hourly_all"):
         return bundle
