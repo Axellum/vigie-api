@@ -39,8 +39,7 @@ if TYPE_CHECKING:
 from app.services.tides import (
     MINUTE,
     TideModel,
-    calibrated_heights,
-    calibration_for,
+    heights_at_point,
     mjd_from_unix,
     model,
     unix_from_mjd,
@@ -151,9 +150,7 @@ def residuals(tide_model: TideModel, station: RefmarStation, observations: list[
     values = np.array([value for _, value in ordered])
     if not len(mjd):
         return mjd, values
-    cell = tide_model.nearest_cell(station.lat, station.lon)
-    # The model as the API serves it at the gauge: calibrated (ADR 0019) where a calibration is applied there.
-    served = calibrated_heights(tide_model, cell.constants, mjd, calibration_for(station.lat, station.lon))
+    served, _, _ = heights_at_point(tide_model, station.lat, station.lon, mjd)
     return mjd, values - served - station.offset_m
 
 

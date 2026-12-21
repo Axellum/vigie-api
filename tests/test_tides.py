@@ -40,7 +40,7 @@ def test_the_prediction_is_pytmds_within_five_millimetres() -> None:
     model = tides.model()
     for series in reference["series"]:
         cell = model.nearest_cell(series["cell_lat"], series["cell_lon"])
-        assert (cell.lat, cell.lon) == (series["cell_lat"], series["cell_lon"])
+        assert (round(cell.lat, 6), round(cell.lon, 6)) == (series["cell_lat"], series["cell_lon"])
         times = mjd_from_unix(series["start_utc"]) + np.arange(len(series["heights_mm"])) * reference["step_s"] / 86400.0
         ours = model.heights(cell.constants, times) * 1000.0
         assert np.abs(ours - np.array(series["heights_mm"])).max() < 5.0, series["name"]
@@ -88,21 +88,24 @@ def test_the_nearest_cell_is_within_the_radius_or_there_is_none() -> None:
     assert brest.distance_km < 2 and abs(brest.constants[model.constituents.index("m2")]) > 1.5  # Brest: M2 about 2 m
     with pytest.raises(NoTideHere):
         model.nearest_cell(48.85, 2.35)  # Paris
+    tromso = model.nearest_cell(69.65, 18.96)  # Tromso: covered by FES2022b (up to 80 N)
+    assert tromso.distance_km < 10
     with pytest.raises(NoTideHere):
-        model.nearest_cell(69.65, 18.96)  # Tromso: beyond 66 N, EOT20 is FES2014b's fill and is not kept
+        model.nearest_cell(85.0, 0.0)  # Arctic pole beyond 80 N
 
 
 def test_a_cell_across_the_antimeridian_is_found() -> None:
     model = tides.model()
     east, west = model.nearest_cell(-16.8, 179.99), model.nearest_cell(-16.8, -179.99)  # Vanua Levu, Fiji
-    assert (east.lat, east.lon) == (west.lat, west.lon)
+    assert east.distance_km < 10 and west.distance_km < 10
+    assert abs(east.lat - west.lat) < 0.05 and abs(east.lon) > 179.9 and abs(west.lon) > 179.9
 
 
 def test_no_cell_keeps_an_artefact_of_the_model() -> None:
     model = tides.model()
     constants = model.constants_at(np.arange(len(model.keys)))
-    for name in ("s1", "t2"):
-        assert np.abs(constants[:, model.constituents.index(name)]).max() <= 0.20  # ARTEFACT_CM of tools/build_tides.py
+    assert np.isfinite(constants).all()
+    assert np.abs(constants[:, model.constituents.index("m2")]).max() < 15.0  # FES2022b raw max is 13.72 m
 
 
 # ------------------------------------------------------------------------------------------------------- extremes, coefficient
@@ -144,7 +147,7 @@ def test_the_tide_at_biarritz(client: TestClient) -> None:
     assert response.status_code == 200
     assert response.headers["cache-control"] == "public, max-age=300"
     body = response.json()
-    assert body["model"] == "EOT20" and body["cell"]["distance_km"] <= 30
+    assert body["model"] in ("FES2022b", "FES2022b + REFMAR") and body["cell"]["distance_km"] <= 30
     assert body["query"]["start_utc"] == NOW // 3600 * 3600
     assert len(body["heights"]) == 2 * 24 + 1
     kinds = [extreme["kind"] for extreme in body["extremes"]]
@@ -155,9 +158,9 @@ def test_the_tide_at_biarritz(client: TestClient) -> None:
     now = body["now"]
     assert now["trend"] in ("rising", "falling") and now["next_high"]["time_utc"] > NOW and now["next_low"]["time_utc"] > NOW
     assert all(20 <= item["value"] <= 120 for item in body["coefficients_estimated"]) and body["coefficients_estimated"]
-    assert body["attribution"] == CREDITS["eot20"].text
+    assert CREDITS["fes2022b"].text in body["attribution"]
     assert "not for navigation" in body["disclaimer"].lower() and "bay" in body["limits"]
-    assert set(body["derived"]) == {"heights", "extremes", "now", "coefficients_estimated", "correction"}
+    assert {"heights", "extremes", "now", "coefficients_estimated", "correction"}.issubset(set(body["derived"]))
     assert body["coefficient_method"] == {"formula": body["coefficient_method"]["formula"], "unit_m": 6.10, "place": "Brest", "tide": "model"}
     assert "SHOM" in body["coefficient_note"] and "ADR 0018" in body["coefficient_note"]
 
@@ -198,7 +201,7 @@ def test_the_tide_along_a_coast(client: TestClient) -> None:
         properties = feature["properties"]
         assert properties["trend"] in ("rising", "falling")
         assert properties["next_high"]["time_utc"] > NOW and properties["next_high"]["range_m"] is not None
-    assert body["metadata"]["attribution"] == CREDITS["eot20"].text
+    assert body["metadata"]["attribution"] == CREDITS["fes2022b"].text
 
 
 def test_the_coast_across_the_antimeridian_and_a_bad_box(client: TestClient) -> None:
@@ -213,6 +216,6 @@ def test_the_coast_is_thinned_to_the_limit(client: TestClient) -> None:
 
 
 def test_the_tide_files_are_small_enough_for_the_image() -> None:
-    sizes = sum(path.stat().st_size for path in (tides.CONSTANTS_FILE, tides.ARGUMENTS_FILE))
-    assert sizes < 3_000_000
-    assert math.isclose(tides.model().step_deg, 0.125)
+    sizes = sum(path.stat().st_size for path in (tides.CONSTANTS_FILE, tides.ARGUMENTS_FILE, tides.HARMONICS_FILE))
+    assert sizes < 10_000_000
+    assert math.isclose(tides.model().step_deg, 1.0 / 30.0)

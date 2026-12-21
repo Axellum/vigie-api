@@ -1,21 +1,24 @@
-"""The tide at a coastal point, computed from the EOT20 ocean tide model (ADR 0015), or the official prediction of a national service
-where ``GET /v1/tides`` serves one (ADR 0073, ``official_answer``).
+"""The tide at a coastal or estuarine point, computed from Layer 1 (REFMAR 49-constituent FES nodal harmonics where a validated
+French gauge covers the point; ADR 0105) or Layer 2 (the bundled FES2022b 1/30-degree ocean tide model with IDW interpolation),
+or the official prediction of a national service where ``GET /v1/tides`` serves one (ADR 0073, ``official_answer``).
 
-No provider is asked: the harmonic constants of the model cells near a coast and a table of the astronomical arguments are
-bundled in ``app/data`` (built by ``tools/build_tides.py``, which checks this module against pyTMD). The height at a time is
+No provider is asked at run time: the harmonic constants of the model cells near a coast, the fitted REFMAR station constants,
+and a unified table of astronomical arguments (50 constituents, 2024 to 2045) are bundled in ``app/data``. The height at a time is
 
     h(t) = sum over the constituents k of f_k(t) * (Re(H_k) * cos(theta_k(t)) - Im(H_k) * sin(theta_k(t)))
 
-where ``H`` are the complex constants of the cell (the 17 of EOT20, then 17 minor ones inferred from them by a fixed matrix),
-``f`` the nodal factors and ``theta = omega * (t - origin) + phase(t)`` the equilibrium argument plus the nodal angle; ``f`` and
-``phase`` vary slowly and are interpolated in the table. This is pyTMD's prediction with the FES nodal corrections.
+where ``H`` are the complex constants of the cell or station, ``f`` the nodal factors and ``theta = omega * (t - origin) + phase(t)``
+the equilibrium argument plus the nodal angle; ``f`` and ``phase`` vary slowly and are interpolated in the table. This matches
+pyTMD's prediction with the FES nodal corrections.
 
-A point gets the tide of the nearest model cell within ``MAX_DISTANCE_KM``: no cell that near, no tide (``NoTideHere``). The
-heights are relative to the mean sea level of the model, not to the chart datum of a port. Not for navigation.
+A point gets either its nearest validated REFMAR harmonic station (within that station's adaptive radius: 15 km on the open
+coast, 3 to 4 km in a confined bay, lagoon or estuary) or the IDW-interpolated FES2022b ocean cells within ``MAX_DISTANCE_KM``:
+neither near, no tide (``NoTideHere``). Heights are relative to mean sea level, not to the chart datum of a port. Not for navigation.
 """
 
 from __future__ import annotations
 
+import gzip
 import json
 import math
 import threading
@@ -56,12 +59,17 @@ if TYPE_CHECKING:
     from app.services.tide_correction import Correction
 
 DATA_DIR = Path(__file__).resolve().parents[1] / "data"
-CONSTANTS_FILE = DATA_DIR / "tides-eot20.npz"
+CONSTANTS_FILE = DATA_DIR / "tides-fes2022b.npz"
 ARGUMENTS_FILE = DATA_DIR / "tides-arguments.npz"
 CALIBRATION_FILE = DATA_DIR / "tides-calibration.json"
+HARMONICS_FILE = DATA_DIR / "tides-harmonics-fr.json.gz"
 
 # A point further than this from every model cell kept by the build has no tide (inland, or a coast the model does not resolve).
 MAX_DISTANCE_KM = 30.0
+# IDW interpolation uses up to IDW_MAX_CELLS ocean cells within IDW_RADIUS_KM of the point.
+IDW_RADIUS_KM = 15.0
+IDW_MAX_CELLS = 6
+IDW_MIN_DISTANCE_KM = 0.25
 # Seconds between the Unix epoch and the Modified Julian Date 0 is not needed: MJD = Unix days + this.
 UNIX_EPOCH_MJD = 40587.0
 # The heights are computed every minute to find the high and low waters.
@@ -125,9 +133,11 @@ class TideModel:
             self.table_mjd = data["mjd"]
             self.table_phase = data["phase"]
             self.table_factor = data["factor"]
-            self.inference = data["inference"]
+            self.inference = data["inference"] if "inference" in data.files else np.zeros((0, len(self.constituents)), dtype=np.float64)
+        self._constituent_index = {name: i for i, name in enumerate(self.all_constituents)}
         if self.all_constituents[: len(self.constituents)] != self.constituents:
             raise ValueError("the two tide files do not list the constituents in the same order")
+        self._model_indices = np.array([self._constituent_index[name] for name in self.constituents], dtype=np.intp)
 
     @property
     def first_mjd(self) -> float:
@@ -202,10 +212,59 @@ class TideModel:
         return factor * np.exp(1j * (self.omega[None, :] * (mjd - self.origin_mjd)[:, None] + phase))
 
     def heights(self, constants: np.ndarray, mjd: np.ndarray) -> np.ndarray:
-        """The heights (m, relative to the model's mean sea level) at the times ``mjd`` of a cell (constants of shape (17,):
-        heights of shape (times,)) or of several (shape (cells, 17): heights of shape (cells, times))."""
-        every = np.concatenate([constants, constants @ self.inference.T], axis=-1)
-        return np.real(every @ self.oscillations(mjd).T)
+        """The heights (m, relative to the model's mean sea level) at the times ``mjd`` of a cell (constants of shape (C,):
+        heights of shape (times,)) or of several (shape (cells, C): heights of shape (cells, times))."""
+        osc = self.oscillations(mjd)
+        if self.inference.shape[0] > 0:
+            every = np.concatenate([constants, constants @ self.inference.T], axis=-1)
+            return np.real(every @ osc[:, : every.shape[-1]].T)
+        return np.real(constants @ osc[:, self._model_indices].T)
+
+    def harmonic_heights(self, indices: np.ndarray, constants: np.ndarray, mjd: np.ndarray) -> np.ndarray:
+        """The heights (m, relative to mean sea level) for an arbitrary subset of constituents in ``self.all_constituents``."""
+        osc = self.oscillations(mjd)
+        return np.real(constants @ osc[:, indices].T)
+
+    def constituent_indices(self, names: tuple[str, ...] | list[str]) -> np.ndarray:
+        return np.array([self._constituent_index[name] for name in names], dtype=np.intp)
+
+    def nearest_cells_idw(
+        self, lat: float, lon: float, max_km: float = MAX_DISTANCE_KM, k: int = IDW_MAX_CELLS
+    ) -> Cell:
+        """The nearest ocean cell's coordinates and distance, with IDW-interpolated complex constants over up to ``k``
+        ocean cells within ``min(max_km, IDW_RADIUS_KM)`` (falling back to the single nearest cell beyond that)."""
+        row0 = round((lat - self.lat_origin) / self.step_deg)
+        column0 = round((lon % 360.0) / self.step_deg) % self.columns
+        rows_out = math.ceil(max_km / (111.0 * self.step_deg)) + 1
+        cos_lat = max(math.cos(math.radians(min(abs(lat), 89.0))), 0.01)
+        columns_out = min(math.ceil(max_km / (111.0 * self.step_deg * cos_lat)) + 1, self.columns // 2)
+        rows = np.arange(row0 - rows_out, row0 + rows_out + 1)
+        rows = rows[(rows >= 0) & (rows * self.step_deg + self.lat_origin <= 90.0)]
+        columns = np.arange(column0 - columns_out, column0 + columns_out + 1) % self.columns
+        candidates = (rows[:, None] * self.columns + columns[None, :]).ravel()
+        positions = np.searchsorted(self.keys, candidates)
+        inside = positions < len(self.keys)
+        positions, candidates = positions[inside], candidates[inside]
+        found = positions[self.keys[positions] == candidates]
+        matches: list[tuple[float, int, float, float]] = []
+        for position in found:
+            cell_lat, cell_lon = self.cell_position(int(self.keys[position]))
+            distance = haversine_km(lat, lon, cell_lat, cell_lon)
+            if distance <= max_km:
+                matches.append((distance, int(position), cell_lat, cell_lon))
+        if not matches:
+            raise NoTideHere(f"no cell of the {self.model} model within {max_km:g} km of this point")
+        matches.sort(key=lambda item: item[0])
+        nearest_dist, nearest_pos, nearest_lat, nearest_lon = matches[0]
+        close = [m for m in matches if m[0] <= min(max_km, IDW_RADIUS_KM)][:k]
+        if len(close) <= 1:
+            return Cell(lat=nearest_lat, lon=nearest_lon, distance_km=nearest_dist, constants=self.constants_at(nearest_pos))
+        weights = np.array([1.0 / max(m[0], IDW_MIN_DISTANCE_KM) ** 2 for m in close], dtype=np.float64)
+        weights /= weights.sum()
+        pos_arr = np.array([m[1] for m in close], dtype=np.intp)
+        consts_arr = self.constants_at(pos_arr)
+        blended = weights @ consts_arr
+        return Cell(lat=nearest_lat, lon=nearest_lon, distance_km=nearest_dist, constants=blended)
 
 
 # The oscillations already worked out in this pass, by set of times (``shared_oscillations``); ``None`` outside one.
@@ -352,8 +411,23 @@ def tides_at(
             return answer
         prediction = TidePrediction(source="model", datum=MODEL_DATUM, provider=official.source, reason="outside_window")
     tide_model = model()
-    cell = tide_model.nearest_cell(lat, lon)
-    calibration = calibration_for(lat, lon)
+    harmonic = harmonic_station_for(lat, lon)
+    cell: Optional[Cell] = None
+    calibration: Optional[Calibration] = None
+    if harmonic is not None:
+        answer_cell = TideCell(lat=harmonic.lat, lon=harmonic.lon, distance_km=round(harmonic.distance_km, 1))
+        h_indices = tide_model.constituent_indices(harmonic.constituents)
+        model_label = f"{tide_model.model} + REFMAR"
+        calib_answer = _harmonic_calibration_answer(harmonic)
+        has_local_refmar = True
+    else:
+        cell = tide_model.nearest_cells_idw(lat, lon)
+        answer_cell = TideCell(lat=cell.lat, lon=cell.lon, distance_km=round(cell.distance_km, 1))
+        calibration = calibration_for(lat, lon) if not harmonic_stations() else None
+        h_indices = None
+        model_label = tide_model.model
+        calib_answer = _calibration_answer(calibration)
+        has_local_refmar = calibration is not None
     start = mjd_from_unix(start_unix)
     end = start + days
     now = mjd_from_unix(now_unix)
@@ -362,7 +436,11 @@ def tides_at(
         raise ValueError(f"the tide can be computed from {first} to {last}")
     grid = start + np.arange(int(round(days * 1440 / interval_minutes)) + 1) * interval_minutes * MINUTE
     curve = np.arange(start - PADDING_DAYS, end + PADDING_DAYS, MINUTE)
+
     def height_at(moments: np.ndarray) -> np.ndarray:
+        if harmonic is not None and h_indices is not None:
+            return tide_model.harmonic_heights(h_indices, harmonic.constants, moments) + correction.at(moments)
+        assert cell is not None
         return calibrated_heights(tide_model, cell.constants, moments, calibration) + correction.at(moments)
 
     extremes = find_extremes(curve, height_at(curve))
@@ -373,8 +451,8 @@ def tides_at(
     return TidesResponse(
         generated_utc=int(now_unix),
         query=TidesQuery(lat=lat, lon=lon, start_utc=start_unix, days=days, interval_minutes=interval_minutes),
-        model=tide_model.model,
-        cell=TideCell(lat=cell.lat, lon=cell.lon, distance_km=round(cell.distance_km, 1)),
+        model=model_label,
+        cell=answer_cell,
         end_utc=int(round(unix_from_mjd(end))),
         heights=[
             TideHeight(time_utc=int(round(unix_from_mjd(moment))), height_m=round(float(value), 2))
@@ -383,10 +461,10 @@ def tides_at(
         extremes=[_extreme(extreme, extremes[i - 1] if i else None) for i, extreme in enumerate(extremes) if start <= extreme.mjd <= end],
         now=TideNow(time_utc=int(now_unix), height_m=round(height, 2), trend=trend, next_high=next_high, next_low=next_low),
         coefficients_estimated=_coefficients(tide_model, start, end),
-        calibration=_calibration_answer(calibration),
+        calibration=calib_answer,
         correction=tide_correction.correction_report(correction),
-        derived=["heights", "extremes", "now", "coefficients_estimated"] + (["calibration"] if calibration else []) + ["correction"],
-        attribution=credit_text(*(TIDES_CALIBRATED if calibration else TIDES)),
+        derived=["heights", "extremes", "now", "coefficients_estimated"] + (["calibration"] if has_local_refmar else []) + ["correction"],
+        attribution=credit_text(*(TIDES_CALIBRATED if has_local_refmar else TIDES)),
         prediction=prediction,
     )
 
@@ -483,13 +561,106 @@ def official_answer(
 
 
 def _coefficients(tide_model: TideModel, start: float, end: float) -> list[TideCoefficient]:
-    brest = tide_model.nearest_cell(*BREST)
     curve = np.arange(start - PADDING_DAYS, end + PADDING_DAYS, MINUTE)
+    brest_harmonic = next((s for s in harmonic_stations() if s.station_id == "3"), None)
+    if brest_harmonic is not None:
+        h_series = tide_model.harmonic_heights(tide_model.constituent_indices(brest_harmonic.constituents), brest_harmonic.constants, curve)
+    else:
+        brest = tide_model.nearest_cell(*BREST)
+        h_series = tide_model.heights(brest.constants, curve)
     return [
         TideCoefficient(brest_high_water_utc=round(unix_from_mjd(high.mjd) / 60.0) * 60, value=value)
-        for high, value in estimated_coefficients(find_extremes(curve, tide_model.heights(brest.constants, curve)))
+        for high, value in estimated_coefficients(find_extremes(curve, h_series))
         if start <= high.mjd <= end
     ]
+
+
+# --------------------------------------------------------------------------------------- REFMAR nodal harmonics (ADR 0105)
+
+
+@dataclass(frozen=True)
+class HarmonicStation:
+    """A REFMAR gauge fitted with FES nodal harmonic constants (Layer 1 of ADR 0105)."""
+
+    station_id: str
+    name: str
+    lat: float
+    lon: float
+    radius_km: float
+    confinement: str
+    fit_period: tuple[str, ...]
+    test_period: tuple[str, ...]
+    source: str
+    constituents: tuple[str, ...]
+    constants: np.ndarray
+    distance_km: float = 0.0
+
+
+@lru_cache(maxsize=1)
+def harmonic_stations(path: Path = HARMONICS_FILE) -> tuple[HarmonicStation, ...]:
+    """The validated French REFMAR harmonic stations bundled in ``app/data/tides-harmonics-fr.json.gz``."""
+    if not path.exists():
+        return ()
+    data = json.loads(gzip.decompress(path.read_bytes()).decode("utf-8"))
+    source = str(data["source"])
+    default_fit = tuple(data["fit_period"])
+    test_period = tuple(data["test_period"])
+    stations: list[HarmonicStation] = []
+    for sid, item in data["stations"].items():
+        names = tuple(item["constituents"].keys())
+        consts = np.array([complex(item["constituents"][name][0], item["constituents"][name][1]) for name in names], dtype=np.complex128)
+        stations.append(
+            HarmonicStation(
+                station_id=str(sid),
+                name=str(item["name"]),
+                lat=float(item["lat"]),
+                lon=float(item["lon"]),
+                radius_km=float(item["radius_km"]),
+                confinement=str(item.get("confinement", "open_coast")),
+                fit_period=tuple(item.get("fit_period", default_fit)),
+                test_period=test_period,
+                source=source,
+                constituents=names,
+                constants=consts,
+            )
+        )
+    return tuple(stations)
+
+
+def harmonic_station_for(lat: float, lon: float, path: Path = HARMONICS_FILE) -> Optional[HarmonicStation]:
+    """The nearest validated REFMAR harmonic station whose adaptive radius covers ``(lat, lon)``."""
+    best: Optional[HarmonicStation] = None
+    for item in harmonic_stations(path):
+        distance = haversine_km(lat, lon, item.lat, item.lon)
+        if distance <= item.radius_km and (best is None or distance < best.distance_km):
+            best = HarmonicStation(**{**item.__dict__, "distance_km": distance})
+    return best
+
+
+def heights_at_point(
+    tide_model: TideModel, lat: float, lon: float, mjd: np.ndarray
+) -> tuple[np.ndarray, TideCell, Optional[HarmonicStation]]:
+    """Evaluate the Layer 1 (REFMAR harmonic station) or Layer 2 (FES2022b IDW) tide at ``(lat, lon)`` over ``mjd``."""
+    harmonic = harmonic_station_for(lat, lon)
+    if harmonic is not None:
+        h = tide_model.harmonic_heights(tide_model.constituent_indices(harmonic.constituents), harmonic.constants, mjd)
+        return h, TideCell(lat=harmonic.lat, lon=harmonic.lon, distance_km=round(harmonic.distance_km, 1)), harmonic
+    cell = tide_model.nearest_cells_idw(lat, lon)
+    h = tide_model.heights(cell.constants, mjd)
+    return h, TideCell(lat=cell.lat, lon=cell.lon, distance_km=round(cell.distance_km, 1)), None
+
+
+def _harmonic_calibration_answer(station: HarmonicStation) -> TideCalibration:
+    return TideCalibration(
+        applied=True,
+        station_id=station.station_id,
+        station_name=station.name,
+        station_distance_km=round(station.distance_km, 1),
+        fit_period=list(station.fit_period),
+        test_period=list(station.test_period),
+        source=station.source,
+        method=f"harmonic_nodal_{len(station.constituents)}",
+    )
 
 
 # ------------------------------------------------------------------------------------------------- the calibration (ADR 0019)

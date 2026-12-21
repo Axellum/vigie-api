@@ -1099,6 +1099,18 @@ COMMERCIAL_USE: dict[str, CommercialUse] = {
             "2026-11-08",
         ),
         CommercialUse(
+            "fes2022b",
+            "allowed",
+            "FES2022 height products may be used for any purpose (scientific, commercial) with the mandatory AVISO+ citation "
+            "(CNES, 2024, doi:10.24400/527896/A01-2024.004). Computed locally by Vigie from bundled coastal constants, with no "
+            "run-time requests.",
+            (
+                "https://www.aviso.altimetry.fr/en/data/products/auxiliary-products/global-tide-fes.html",
+                "https://doi.org/10.24400/527896/A01-2024.004",
+            ),
+            "2026-12-21",
+        ),
+        CommercialUse(
             "eot20",
             "allowed",
             "CC BY 4.0 (the SEANOE page): the credit, a link to the licence and a statement of the changes. Computed by "

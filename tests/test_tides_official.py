@@ -239,7 +239,7 @@ def test_a_step_that_is_not_the_services_is_interpolated_and_said() -> None:
 def test_a_window_the_service_does_not_hold_is_the_model_and_says_why() -> None:
     resolved = official_tides.Resolved(bergen_tide(), None, "kartverket_tides")
     answer = tides.tides_at(*BERGEN, utc("2026-12-20T00:00"), 1.0, 60, NOW, NOT_ASKED, resolved)
-    assert answer.model == "EOT20" and answer.prediction.source == "model"
+    assert answer.model == "FES2022b" and answer.prediction.source == "model"
     assert (answer.prediction.reason, answer.prediction.provider) == ("outside_window", "kartverket_tides")
 
 
@@ -253,7 +253,7 @@ def test_the_route_serves_the_official_prediction_when_asked(monkeypatch: pytest
     assert official["prediction"]["source"] == "official" and official["prediction"]["provider"] == "kartverket_tides"
     assert official["model"] == "Kartverket tide prediction"
     plain = client.get("/v1/tides", params=params).json()
-    assert plain["model"] == "EOT20" and plain["prediction"] == {
+    assert plain["model"] == "FES2022b" and plain["prediction"] == {
         "source": "model",
         "provider": None,
         "station_id": None,
@@ -277,7 +277,8 @@ def test_north_of_the_model_the_official_prediction_answers(monkeypatch: pytest.
     official = client.get("/v1/tides", params={**tromso, "prediction": "official"})
     assert official.status_code == 200 and official.json()["cell"]["lat"] == 69.65
     assert api.asked[0].url.params["lat"] == "69.65" and api.asked[0].url.params["lon"] == "18.96"
-    assert client.get("/v1/tides", params=tromso).status_code == 404  # the model has no cell north of 66 N
+    assert client.get("/v1/tides", params=tromso).status_code == 200  # FES2022b covers up to 80 N
+    assert client.get("/v1/tides", params={"lat": 85.0, "lon": 0.0, "days": 1}).status_code == 404
 
 
 def test_window_is_fixed_for_a_utc_day() -> None:
@@ -295,5 +296,5 @@ def test_the_route_answers_even_when_both_services_fail(monkeypatch: pytest.Monk
     monkeypatch.setattr(aggregator, "kartverket_tides", kartverket.KartverketTidesCollector(http_client=client_of))
     monkeypatch.setattr(aggregator, "coops_tides", coops.CoopsTidesCollector(http_client=client_of))
     body = TestClient(app).get("/v1/tides", params={"lat": BATTERY[0], "lon": BATTERY[1], "prediction": "official"}).json()
-    assert body["model"] == "EOT20" and body["prediction"]["reason"] == "unavailable"
+    assert body["model"] == "FES2022b" and body["prediction"]["reason"] == "unavailable"
     asyncio.run(client_of.aclose())

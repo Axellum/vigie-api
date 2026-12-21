@@ -755,7 +755,7 @@ def test_the_answer_is_json_with_its_rules_and_its_limits() -> None:
     assert set(body["rules"]) == {"verdict", "headline", "surf", "kite", "boat", "shore_fishing", "vigilance"}
     assert "activities.verdict" in body["derived"] and "tide.coefficients_estimated" in body["derived"]
     assert "Not for safety" in body["disclaimer"] and "rules of Vigie" in body["limits"]
-    for credit in ("Open-Meteo", "OpenStreetMap", "EOT20"):
+    for credit in ("Open-Meteo", "OpenStreetMap", "FES2022"):
         assert credit in body["attribution"]
     assert body["activities"][0]["detail"]["criteria"][0]["name"] == "swell_height"
     assert "NaN" not in result.model_dump_json()

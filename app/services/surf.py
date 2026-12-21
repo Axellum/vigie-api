@@ -326,10 +326,9 @@ def _tides(spot: SurfSpot, times: list[int]) -> dict[int, SurfTide]:
         return {}
     model = tides.model()
     try:
-        cell = model.nearest_cell(spot.lat, spot.lon)
         start, end = tides.mjd_from_unix(times[0]) - 1.0, tides.mjd_from_unix(times[-1]) + 1.0
         curve = np.arange(start, end, tides.MINUTE)
-        heights = model.heights(cell.constants, curve)
+        heights, _, _ = tides.heights_at_point(model, spot.lat, spot.lon, curve)
     except (tides.NoTideHere, ValueError):
         return {}
     extremes = tides.find_extremes(curve, heights)

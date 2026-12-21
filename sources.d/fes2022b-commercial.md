@@ -1,0 +1,2 @@
+<!-- section: Commercial use (for the paid app to come) -->
+| `fes2022b` | FES2022b ocean tide model (CNES / LEGOS / NOVELTIS / CLS / AVISO) | **allowed** | FES2022 height products may be used for any purpose (scientific, commercial) with the mandatory AVISO+ citation (CNES, 2024, doi:10.24400/527896/A01-2024.004). Computed locally by Vigie from bundled coastal constants, with no run-time requests. | [1](https://www.aviso.altimetry.fr/en/data/products/auxiliary-products/global-tide-fes.html), [2](https://doi.org/10.24400/527896/A01-2024.004) | 2026-12-21 |
