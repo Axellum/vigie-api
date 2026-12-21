@@ -3,7 +3,7 @@
 Produces:
   - app/data/tides-fes2022b.npz        (ring=1, |lat|<=80, 34 constituents, delta int16 mm)
   - app/data/tides-arguments.npz       (50-constituent unified FES nodal table, 2024 to 2045)
-  - app/data/tides-harmonics-fr.json.gz (65 validated French REFMAR stations, 49 constituents)
+  - app/data/tides-harmonics-fr.json.gz (64 validated French REFMAR stations, 49 constituents)
 
 Requires pyTMD==3.0.9 and netCDF4 in an offline build environment (neither is imported at run time).
 Input data:
@@ -276,10 +276,11 @@ def review_station(
 
     1. A gauge whose record has a flat floor (``daily_lows_m``, when the record is at hand) is dropped: it dries out. So is one whose
        fit shows the floor (``LOW_WATER_SPREAD_MIN``): the bundle keeps the constants only, and the floor is in them.
-    2. An open-coast gauge must give the range of the sea model next to it (within ``OPEN_COAST_RANGE_TOLERANCE``) over a lunar month:
-       a truncated tide gives a range far too small. Without a model cell within the gauge's radius there is nothing to compare.
-    3. A confined gauge fitted on its raw series only (a river or an estuary: ``source`` is ``s1``) applies within
+    2. A confined gauge fitted on its raw series only (a river or an estuary: ``source`` is ``s1``) applies within
        ``ESTUARY_GAUGE_RADIUS_KM``, never farther: its tide is that of its water, not of the open coast around.
+    3. A gauge that still applies beyond that (an open coast, a lagoon fitted on a validated series) must give the range of the sea model
+       next to it (within ``OPEN_COAST_RANGE_TOLERANCE``) over a lunar month: a truncated or enclosed tide gives a range far off. Without
+       a model cell within the gauge's radius there is nothing to compare.
     """
     radius = float(station["radius_km"])
     if daily_lows_m is not None and has_flat_floor(daily_lows_m):
@@ -289,8 +290,13 @@ def review_station(
     spread = low_water_spread(model, constituents, constants)
     if spread < LOW_WATER_SPREAD_MIN:
         return False, radius, f"its low waters are held on a floor (their spread is {spread:.2f} of the high waters')"
-    if station.get("confinement", "open_coast") == "open_coast":
-        mjd = 60310.0 + 1_000.0 + np.arange(0.0, RANGE_DAYS, 10.0 / 1440.0)
+    narrowed = station.get("confinement", "open_coast") != "open_coast" and station.get("source") == "s1"
+    if narrowed:
+        radius = min(radius, ESTUARY_GAUGE_RADIUS_KM)
+    if radius > ESTUARY_GAUGE_RADIUS_KM:
+        # Every gauge that applies beyond a river mouth, open coast or lagoon, must give the range of the sea around it: the gauge of
+        # Mimizan sits in the Courant (the outflow of the lake), its range is 0.75 of the sea's and 11 places of the open coast took it.
+        mjd = 61_310.0 + np.arange(0.0, RANGE_DAYS, 10.0 / 1440.0)
         own = _range_of(model.harmonic_heights(model.constituent_indices(constituents), constants, mjd))
         try:
             cell = model.nearest_cells_idw(float(station["lat"]), float(station["lon"]), max_km=radius)
@@ -300,8 +306,8 @@ def review_station(
         if abs(own / sea - 1.0) > OPEN_COAST_RANGE_TOLERANCE:
             return False, radius, f"its range is {own / sea:.2f} times the range of the sea model beside it"
         return True, radius, "its range agrees with the sea model"
-    if station.get("source") == "s1" and radius > ESTUARY_GAUGE_RADIUS_KM:
-        return True, ESTUARY_GAUGE_RADIUS_KM, "an estuary or river gauge applies within a river mouth"
+    if narrowed:
+        return True, radius, "an estuary or river gauge applies within a river mouth"
     return True, radius, "kept"
 
 

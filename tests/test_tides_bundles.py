@@ -55,9 +55,9 @@ def test_cancale_has_the_low_water_of_saint_malo_not_that_of_a_gauge_that_dries_
         assert abs(here.height_m - there.height_m) <= 0.30
 
 
-def test_the_gauge_of_cancale_and_the_one_of_le_pouldu_are_not_bundled() -> None:
+def test_the_gauges_of_cancale_le_pouldu_and_mimizan_are_not_bundled() -> None:
     ids = {station.station_id for station in tides.harmonic_stations()}
-    assert "6438" not in ids and "165" not in ids
+    assert not {"6438", "165", "6144"} & ids  # Cancale, Le Pouldu, Mimizan
     assert tides.harmonic_station_for(*CANCALE).station_id == "410"  # Saint-Malo, 13 km away on the same sea
 
 
@@ -194,10 +194,33 @@ def test_between_cells_the_constants_are_interpolated_and_the_nearer_cell_weighs
 # ------------------------------------------------------------------------------------------- the basins closed to the open sea
 
 
-def test_vannes_in_the_gulf_has_less_range_than_port_navalo_at_its_mouth() -> None:
-    vannes, mouth = _range(_extremes(VANNES)), _range(_extremes(PORT_NAVALO))
-    assert vannes < mouth
-    assert vannes < 4.6  # what the old model gave, 4.0 m, to the centimetre of the gulf's own FES cells; the FES2022b ones gave 7.1 m
+def _month_range(place: tuple[float, float]) -> float:
+    """The range of the tide at a place over a lunar month (springs and neaps), whatever the day it starts."""
+    mjd = 61310.0 + np.arange(0.0, 29.5, 10.0 / 1440.0)
+    heights, _cell, _station = tides.heights_at_point(tides.model(), place[0], place[1], mjd)
+    return float(np.ptp(heights))
+
+
+def test_vannes_in_the_gulf_does_not_amplify_the_tide_of_port_navalo_at_its_mouth() -> None:
+    """Not the range of three given days (it falls on one side or the other of Port-Navalo's with the start day), but M2 and the
+    month: FES2022b gave 3.0 m of M2 in the gulf for 1.63 m at the mouth, and 7.1 m of range over three days."""
+    model = tides.model()
+    m2 = model.constituents.index("m2")
+    inside = abs(model.nearest_cells_idw(*VANNES).constants[m2])
+    mouth = abs(model.nearest_cells_idw(*PORT_NAVALO).constants[m2])
+    assert inside <= 1.05 * mouth
+    assert _month_range(VANNES) <= 1.05 * _month_range(PORT_NAVALO)
+    assert _range(_extremes(VANNES)) < 4.6  # three days: 4.31 m; the old model gave 4.0 m
+
+
+def test_the_oceanic_coast_near_mimizan_has_the_range_of_the_coast_around_it() -> None:
+    """The gauge of Mimizan sits in the Courant: it gave a range of 0.75 and a low water of -0.99 m (-1.52 m at sea) to 11 places,
+    three surf spots of the open coast among them. The spots now take the sea model, and the range of the coast agrees along it."""
+    coast = (_month_range((43.3953, -1.6817)) + _month_range((44.62, -1.26))) / 2.0  # Socoa and Cap Ferret, the sea on either side
+    for spot in ((44.2185, -1.2968), (44.2149, -1.2977), (44.2053, -1.2993)):  # Plage Nord, La Garluche, Plage Sud
+        assert tides.harmonic_station_for(*spot) is None
+        assert abs(_month_range(spot) / coast - 1.0) <= 0.05
+        assert min(h.height_m for h in _extremes(spot, days=1.0).heights) < -1.3
 
 
 def test_the_rance_does_not_amplify_the_tide_of_saint_malo() -> None:
