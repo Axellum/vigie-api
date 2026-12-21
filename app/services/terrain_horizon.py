@@ -31,6 +31,8 @@ NEAR_STEP_M = 20.0
 FAR_MIN_DIST_M = 1500.0
 FAR_MAX_DIST_M = 18000.0
 FAR_STEP_M = 80.0
+# Elevations below this are nodata (the horizon builder writes -1e6 there): never averaged into an index.
+NODATA_FLOOR_M = -500.0
 
 SECTORS_8 = ("N", "NE", "E", "SE", "S", "SW", "W", "NW")
 Exposure = Literal["flat", "south", "north", "east_west"]
@@ -43,8 +45,8 @@ class TerrainLocalStats:
     slope_deg: float
     aspect_deg: float
     exposure: Exposure
-    tpi_100m: float
-    tpi_1km: float
+    tpi_100m: Optional[float]
+    tpi_1km: Optional[float]
 
 
 @dataclass(frozen=True)
@@ -273,21 +275,25 @@ def compute_slope_aspect_tpi(dem: np.ndarray, px: float, py: float, mpp: float) 
     else:
         exposure = "east_west"
 
-    def mean_radius(radius_m: float) -> float:
+    def tpi(radius_m: float) -> Optional[float]:
         r_px = max(2, int(round(radius_m / mpp)))
         y0, y1 = max(0, iy - r_px), min(arr.shape[0], iy + r_px + 1)
         x0, x1 = max(0, ix - r_px), min(arr.shape[1], ix + r_px + 1)
         patch = arr[y0:y1, x0:x1]
         yy, xx = np.ogrid[y0:y1, x0:x1]
-        mask = ((xx - ix) ** 2 + (yy - iy) ** 2) <= (r_px**2)
-        return float(patch[mask].mean())
+        disc = patch[((xx - ix) ** 2 + (yy - iy) ** 2) <= (r_px**2)]
+        # A disc that holds nodata (NaN, or a sentinel below NODATA_FLOOR_M as the builder writes) has no honest
+        # mean: the index stays None rather than mixing a -1e6 sentinel into it.
+        if not bool(np.all(np.isfinite(disc) & (disc >= NODATA_FLOOR_M))):
+            return None
+        return round(z_c - float(disc.mean()), 1)
 
     return TerrainLocalStats(
         slope_deg=round(slope_deg, 1),
         aspect_deg=round(aspect_deg, 1),
         exposure=exposure,
-        tpi_100m=round(z_c - mean_radius(100.0), 1),
-        tpi_1km=round(z_c - mean_radius(1000.0), 1),
+        tpi_100m=tpi(100.0),
+        tpi_1km=tpi(1000.0),
     )
 
 
