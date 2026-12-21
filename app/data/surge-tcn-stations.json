@@ -1,0 +1,183 @@
+{
+  "model": "SurgeTCN",
+  "version": "adr0105-v1",
+  "baseline_tide": "FES2022b + REFMAR 49-constituent nodal harmonics (ADR 0105)",
+  "features": [
+    "pressure_msl",
+    "dp_3h",
+    "wind_u",
+    "wind_v",
+    "wind_u_sq",
+    "wind_v_sq",
+    "wind_gusts",
+    "tide_m",
+    "tide_slope_m_h",
+    "lat",
+    "lon",
+    "station_code",
+    "persist_m2"
+  ],
+  "window_hours": 48,
+  "persist_roll_hours": 12,
+  "persist_min_samples": 6,
+  "min_coverage": 0.9,
+  "max_distance_km": 50.0,
+  "max_surge_m": 1.5,
+  "leads_hours": [24, 48],
+  "train_period": ["2024-11-01", "2025-10-31"],
+  "test_period": ["2025-11-01", "2026-04-30"],
+  "sources": {
+    "observations": "SHOM REFMAR tide gauges (Licence Ouverte 2.0), sources=4 hourly validated with fallback to sources=2 then sources=1 1-minute mean",
+    "training_weather": "Open-Meteo ERA5 Historical Archive (CC BY 4.0)",
+    "operational_eval_weather": "Open-Meteo Previous Runs API (previous_day1 and previous_day2, 100% coverage on test winter)"
+  },
+  "overlap_note": "app/data/tides-harmonics-fr.json.gz (ADR 0105) was fitted on 2024-09-27 to 2026-09-27, overlapping the 2025-11-01 to 2026-04-30 test winter and including long-period constituents (sa, ssa, mm, mf, msf, mtm, msqm). Strict zero-overlap verification (harmonics fitted <= 2025-10-31) confirmed no overlap inflation on the shipped weights (+24 h / +48 h op: strict49 +47.9% / +45.9%, strict42 +51.9% / +50.0%, pure FES2022b +36.7% / +34.7%, all 11/11 and 3/3 ADR 0056). Zero-overlap ablation proved tide-only gains only +3.3% (POD 0.00) while meteo+REFMAR drives +44.9% to +47.5% (3/3). Unseen summer/autumn 2026 improved MAE (+27.2% to +34.9% at +24 h, ~1% calm exceedances) with weak rare-event POD/FAR, confirming height-only use. Stress tests (gust +-1 h, datum +-8 cm, refmar-stations.json offsets, 5%/9% internal gaps) all stayed 3/3 ADR 0056. Live confirmation on winter 2026-2027 remains planned before default activation.",
+  "metrics_atl_11_operational": {
+    "baseline_hw_mae_cm": 13.2,
+    "lead_24h": {
+      "hw_mae_cm": 6.9,
+      "gain_pct": 47.4,
+      "stations_improved": 11,
+      "stations_total": 11,
+      "events_ge_20cm": 497,
+      "pod": 0.76,
+      "far": 0.31,
+      "event_bias_cm": -2.9
+    },
+    "lead_48h": {
+      "hw_mae_cm": 7.3,
+      "gain_pct": 44.4,
+      "stations_improved": 11,
+      "stations_total": 11,
+      "events_ge_20cm": 496,
+      "pod": 0.81,
+      "far": 0.34,
+      "event_bias_cm": -2.6
+    }
+  },
+  "stations": [
+    {
+      "id": "13",
+      "name": "Cherbourg",
+      "basin": "ATL",
+      "lat": 49.651447,
+      "lon": -1.635508,
+      "station_code": 0,
+      "datum_train_m": 3.9221,
+      "tide_source": "refmar_harmonic:13"
+    },
+    {
+      "id": "160",
+      "name": "Concarneau",
+      "basin": "ATL",
+      "lat": 47.87355,
+      "lon": -3.907207,
+      "station_code": 1,
+      "datum_train_m": 3.1254,
+      "tide_source": "refmar_harmonic:160"
+    },
+    {
+      "id": "3",
+      "name": "Brest",
+      "basin": "ATL",
+      "lat": 48.3829,
+      "lon": -4.49504,
+      "station_code": 2,
+      "datum_train_m": 4.2705,
+      "tide_source": "refmar_harmonic:3"
+    },
+    {
+      "id": "34",
+      "name": "La Rochelle-La Pallice",
+      "basin": "ATL",
+      "lat": 46.158501,
+      "lon": -1.22065,
+      "station_code": 3,
+      "datum_train_m": 4.0108,
+      "tide_source": "refmar_harmonic:34"
+    },
+    {
+      "id": "4",
+      "name": "Le Havre",
+      "basin": "ATL",
+      "lat": 49.481892,
+      "lon": 0.10598,
+      "station_code": 4,
+      "datum_train_m": 5.0207,
+      "tide_source": "refmar_harmonic:4"
+    },
+    {
+      "id": "410",
+      "name": "Saint-Malo",
+      "basin": "ATL",
+      "lat": 48.640812,
+      "lon": -2.028103,
+      "station_code": 5,
+      "datum_train_m": 6.8584,
+      "tide_source": "refmar_harmonic:410"
+    },
+    {
+      "id": "54",
+      "name": "Roscoff",
+      "basin": "ATL",
+      "lat": 48.718426,
+      "lon": -3.965679,
+      "station_code": 7,
+      "datum_train_m": 5.3774,
+      "tide_source": "refmar_harmonic:54"
+    },
+    {
+      "id": "55",
+      "name": "Calais",
+      "basin": "ATL",
+      "lat": 50.969398,
+      "lon": 1.8677,
+      "station_code": 8,
+      "datum_train_m": 4.1159,
+      "tide_source": "refmar_harmonic:55"
+    },
+    {
+      "id": "62",
+      "name": "Les Sables-d'Olonne",
+      "basin": "ATL",
+      "lat": 46.497356,
+      "lon": -1.793528,
+      "station_code": 9,
+      "datum_train_m": 3.3805,
+      "tide_source": "refmar_harmonic:62"
+    },
+    {
+      "id": "6349",
+      "name": "Lorient",
+      "basin": "ATL",
+      "lat": 47.737499,
+      "lon": -3.3545,
+      "station_code": 10,
+      "datum_train_m": 3.2548,
+      "tide_source": "refmar_harmonic:6349"
+    },
+    {
+      "id": "95",
+      "name": "Saint-Jean-de-Luz Socoa",
+      "basin": "ATL",
+      "lat": 43.395241,
+      "lon": -1.68162,
+      "station_code": 11,
+      "datum_train_m": 2.6226,
+      "tide_source": "refmar_harmonic:6270"
+    }
+  ],
+  "evaluated_not_served": [
+    {
+      "id": "524",
+      "name": "Marseille",
+      "basin": "MED",
+      "lat": 43.278812,
+      "lon": 5.353758,
+      "station_code": 6,
+      "datum_train_m": 0.5462,
+      "tide_source": "fes2022b_idw",
+      "reason": "Mediterranean micro-tidal gauge outside ADR 0056 Atlantic/Channel judgement and outside app/data/refmar-stations.json."
+    }
+  ]
+}
