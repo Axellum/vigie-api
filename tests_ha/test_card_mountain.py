@@ -180,7 +180,9 @@ def test_what_is_not_given_is_not_drawn() -> None:
             day.pop("snowfall_cm")
     words = text(render(answer, tab="altitude")["page"])
     assert "Iso 0" not in words and "Neige fraîche" not in words and "Avalanches" not in words and "Bulletin" not in words
-    assert "24 h · en haut et en bas" in words and "max / min · vent" in words
+    # the days without fresh snow: their legend alone, the wind the model's, 10 m above the ground (« max/min » closed up: the
+    # legend with fresh snow fits a card of 340 px, 2026-12-21)
+    assert "24 h · en haut et en bas" in words and "max/min · vent 10 m" in words
     # The Area tab: no summary without a bulletin nor snow, no freezing-level line, and the wind and the table of the hours.
     area = render(answer)["page"]
     assert "Iso 0" not in text(area) and 'class="mt mtav mtsum"' not in area and "data-mtn-range" in area and "Vent/raf." in text(area)
