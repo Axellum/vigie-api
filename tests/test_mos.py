@@ -331,3 +331,53 @@ def test_terrain_shelter_features_and_missing_terrain_fallback() -> None:
     assert r_ok.source == "mos"
     assert r_ok.fallback_reason is None
     assert r_ok.value == pytest.approx(12.25)
+
+
+def _constant_model_text(value: float, objective: str = "regression") -> str:
+    return (
+        "tree\nversion=v4\nnum_class=1\nnum_tree_per_iteration=1\nlabel_index=0\nmax_feature_idx=0\n"
+        f"objective={objective}\n\nTree=0\nnum_leaves=1\nnum_cat=0\nleaf_value={value}\nis_linear=0\nshrinkage=1\n\n"
+        "end of trees\n"
+    )
+
+
+def test_cqr_refuses_a_calibration_set_too_small_for_its_coverage() -> None:
+    # n = 3 at 80 %: ceil(4 * 0.8) = 4 > 3, the finite-sample quantile is +inf, not the largest score.
+    with pytest.raises(ValueError):
+        conformal_q_hat([1.0, 2.0, 3.0], [0.0, 0.0, 0.0], [0.5, 0.5, 0.5], target_coverage=0.8)
+    assert conformal_q_hat([1.0, 2.0, 3.0, 4.0], [0.0] * 4, [0.5] * 4, target_coverage=0.8) == pytest.approx(3.5)
+
+
+def test_a_negative_q_hat_never_crosses_the_interval() -> None:
+    lo, hi = apply_cqr_interval(1.0, 2.0, -1.0)
+    assert lo <= hi
+    assert lo == hi == pytest.approx(1.5)
+
+
+def test_rain_and_wind_never_go_below_zero_without_a_floor_given() -> None:
+    models = {"meteofrance_seamless": 0.1, "ecmwf_ifs025": 0.2, "ecmwf_aifs025_single": 0.0,
+              "icon_seamless": 0.1, "gfs_seamless": 0.0}
+    rr_inputs = _sample_inputs(best_match=0.2, models=models)
+    bundle = MosBundle(
+        feature_names=("rr_ens_mean",),
+        residual_model=LightGBMModel.from_text(_constant_model_text(-5.0)),
+        q10_model=LightGBMModel.from_text(_constant_model_text(-6.0)),
+        q90_model=LightGBMModel.from_text(_constant_model_text(-5.5)),
+        cqr_q_hat=0.5,
+    )
+    rr = predict_mos_with_fallback("rr", rr_inputs, bundle)
+    assert rr.source == "mos"
+    assert rr.value == 0.0
+    assert rr.lower == 0.0 and rr.upper is not None and rr.upper >= rr.lower
+    ws = predict_mos_with_fallback("ws", _sample_inputs(best_match=0.2, models=models), bundle)
+    assert ws.value is None or ws.value >= 0.0
+
+
+def test_unsupported_lightgbm_objectives_are_refused() -> None:
+    for objective in ("poisson", "gamma", "tweedie", "cross_entropy"):
+        with pytest.raises(ValueError):
+            LightGBMModel.from_text(_constant_model_text(0.5, objective=objective))
+    with pytest.raises(ValueError):
+        LightGBMModel.from_text("average_output\n" + _constant_model_text(0.5))
+    scaled = LightGBMModel.from_text(_constant_model_text(1.0, objective="binary sigmoid:2"))
+    assert scaled.predict_probability([0.0]) == pytest.approx(1.0 / (1.0 + math.exp(-2.0)))
