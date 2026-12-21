@@ -92,7 +92,7 @@ def tide_field_meta(raw: Any) -> dict[str, Any] | None:
     scale_m = _num(raw.get("scale_m"))
     return {
         "status": "ok",
-        "model": _text(raw.get("model")) or "EOT20",
+        "model": _text(raw.get("model")),  # the answer's own name, never one it did not give (AGENTS.md rule 1)
         "version": version,
         "format": "vtid-1",
         "native_step_deg": step if step is not None and step > 0 else 0.25,

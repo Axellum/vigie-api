@@ -287,7 +287,9 @@ const TEXT = {
     mp_tide_legend: 'Hauteur de marée en mètres par rapport au niveau moyen du modèle',
     mp_tide_loading: 'Chargement de la marée\u2026', mp_tide_failed: 'La marée n\u2019a pas pu être chargée.',
     mp_tide_off: 'La carte de marée n\u2019est pas disponible sur cette instance.',
-    mp_tide_note: 'Modèle océanique EOT20 (vs niveau moyen) · non utilisable pour la navigation.',
+    mp_tide_note: 'Modèle océanique{m} (vs niveau moyen) · non utilisable pour la navigation.',
+    mp_tide_grid_missing: 'La marée de cette zone n\u2019est pas disponible.', mp_tide_grid_failed: 'La marée de cette zone n\u2019a pas pu être chargée.',
+    mp_tide_old: 'Arguments de marée du {d}, au-delà de leurs {n}\u00a0jours : tracé approché.',
     station_n: 'Station {n}', mtn_now: 'en ce moment', mtn_from: 'dès {t}', mtn_snow_down: 'Neige {w} jusqu\u2019au pied',
     mtn_snow_top: 'Neige {w} en haut, pluie en bas', mtn_rain: 'Pluie {w} jusqu\u2019en haut', mtn_snow: 'Neige {w}', mtn_rain_only: 'Pluie {w}',
     mtn_dry: 'Sec pour 24&nbsp;h', mtn_fine: 'grand beau {d}', iso0: 'Iso 0', iso_up: 'jusqu\u2019à {v} {d}', iso_down: 'descend à {v} {d}',
@@ -542,7 +544,9 @@ const TEXT = {
     mp_tide_legend: 'Tide height in metres relative to model mean sea level',
     mp_tide_loading: 'Loading tide field\u2026', mp_tide_failed: 'The tide field could not be loaded.',
     mp_tide_off: 'The tide map is not available on this instance.',
-    mp_tide_note: 'EOT20 open-ocean model (vs mean sea level) · not for navigation.',
+    mp_tide_note: 'Open-ocean model{m} (vs mean sea level) · not for navigation.',
+    mp_tide_grid_missing: 'The tide of this area is not available.', mp_tide_grid_failed: 'The tide of this area could not be loaded.',
+    mp_tide_old: 'Tide arguments of {d}, past their {n}\u00a0days: approximate drawing.',
     station_n: 'Station {n}', mtn_now: 'now', mtn_from: 'from {t}', mtn_snow_down: 'Snow {w}, down to the base',
     mtn_snow_top: 'Snow {w} up high, rain at the base', mtn_rain: 'Rain {w}, up to the top', mtn_snow: 'Snow {w}', mtn_rain_only: 'Rain {w}',
     mtn_dry: 'Dry for 24&nbsp;h', mtn_fine: 'sunny {d}', iso0: 'Freezing level', iso_up: 'up to {v} {d}', iso_down: 'down to {v} {d}',
@@ -7621,6 +7625,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .carte-tide .tk .front{display:inline-flex;align-items:center;gap:4px}
 .carte-tide .tk i{display:inline-block;width:12px;height:2px;border-radius:1px;background:#7df3ff}
 .carte-tide .rn{font-size:11px;line-height:1.3;color:var(--vc-t3)}
+.carte-tide .te{font-size:12px;line-height:1.3;font-weight:600;color:var(--vc-texte)}
 .fiche .wnow{display:flex;align-items:center;gap:10px}
 .fiche .wnow .wb{flex:none;line-height:0}
 .fiche .wnow .wb svg{filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.3))}
@@ -7825,6 +7830,7 @@ function mapCredit(c) {
   const text = [c.map?.attribution, c.map?.hour_attribution, c.places?.attribution, c.townsAttribution, c.flowAttribution, c.windAttribution, c.tideAttribution, c.radarAttribution].filter((x) => typeof x === 'string').join(' ');
   const names = providers(text);
   names.push(...[...SEA_PROVIDERS, 'Sandre'].filter((p) => text.includes(p)));
+  if (c.tideModel && !names.includes(c.tideModel)) names.push(c.tideModel); // the tide field's model, as its answer names it
   if (c.places?.by_type?.bathing) names.push(c.t('bathing_source'));
   return foot(c, names);
 }
@@ -8641,6 +8647,7 @@ const TIDE_OFFSET_MAX = 24;
 const TIDE_PLAY_STEP_MS = 350;
 const TIDE_PLAY_STEP_H = 0.5;
 const TIDE_PRISM_PITCH = 38;
+const TIDE_FOLLOW_S = 300; // the drawing follows the clock: once the clock is 5 minutes past the moment drawn, it is drawn again
 const TIDE_RASTER_SOURCE = 'tide-field-raster';
 const TIDE_RASTER_LAYER = 'tide-field-raster';
 const TIDE_VECTOR_SOURCE = 'tide-field-vectors';
@@ -8690,7 +8697,7 @@ function tideFieldFromApi(raw) {
   const gridUrl = typeof raw.grid_url === 'string' && raw.grid_url ? raw.grid_url : '';
   if (!gridUrl) throw new Error('missing tide field grid_url');
   return {
-    model: typeof raw.model === 'string' ? raw.model : 'EOT20',
+    model: typeof raw.model === 'string' && raw.model.trim() ? raw.model.trim() : null,
     version,
     format: 'vtid-1',
     gridUrl,
@@ -9175,14 +9182,28 @@ class TideFieldPainter {
   }
 }
 
-function tideOffsetLabel(c, offsetH) {
+// The moment a tide drawing shows, and whether the clock has left it: "Now" (and an offset from now) is said only of a drawing
+// within 5 minutes of the clock, or while it plays; a drawing the clock has left says its own hour, never "Now".
+function tideMoment(t) {
+  const base = num(t.baseUtc) ? t.baseUtc : Math.floor(Date.now() / 1000);
+  const offsetH = num(t.offsetH) ? t.offsetH : 0;
+  return { utc: Math.floor(base + offsetH * 3600), offsetH, stale: !t.playing && Math.abs(Date.now() / 1000 - base) >= TIDE_FOLLOW_S };
+}
+function tideOffsetLabel(c, offsetH, stale = false) {
+  if (stale) return '';
   if (!offsetH) return c.t('mp_tide_now');
   const sign = offsetH > 0 ? '+' : '';
   return `${sign}${c.fmt(offsetH, offsetH % 1 ? 1 : 0)}\u00a0h`;
 }
 function tideTitle(c, t) {
-  const utc = Math.floor((t.baseUtc || Date.now() / 1000) + (t.offsetH || 0) * 3600);
-  return c.t('mp_tide_at', { t: c.hm(utc) });
+  const utc = tideMoment(t).utc, day = c.dayKey(utc);
+  return c.t('mp_tide_at', { t: day === c.dayKey(Date.now() / 1000) ? c.hm(utc) : `${tideDay(c, utc)}, ${c.hm(utc)}` });
+}
+const tideDay = (c, utc) => `${c.dayName(c.dayKey(utc))} ${Number(c.dayKey(utc).slice(8))}`;
+// The astronomical arguments hold for `valid_window_days` around their reference: past it, the drawing is approximate and says so.
+function tideOld(c, t, utc) {
+  if (!num(t.referenceUtc) || !num(t.validDays) || Math.abs(utc - t.referenceUtc) <= t.validDays * 86400) return '';
+  return c.t('mp_tide_old', { d: tideDay(c, t.referenceUtc), n: t.validDays });
 }
 function tideButton(c, t) {
   return `<button class="rp" data-tide-play aria-pressed="${!!t.playing}">${t.playing ? RADAR_PAUSE : RADAR_PLAY}<span>${c.t(t.playing ? 'mp_tide_pause' : 'mp_tide_play')}</span></button>`;
@@ -9199,13 +9220,17 @@ function tidePanel(c) {
   const style = TIDE_FIELD_STYLES.includes(t.style) ? t.style : 'shaded';
   const offsetH = num(t.offsetH) ? clamp(t.offsetH, TIDE_OFFSET_MIN, TIDE_OFFSET_MAX) : 0;
   const scale = num(t.scaleM) ? Math.round(t.scaleM) : 5;
-  return `<div class="carte-tide" role="group" aria-label="${c.t('mp_l_tide')}">` +
-    `<div class="th"><span class="tt">${tideTitle(c, t)}</span><small class="to">${tideOffsetLabel(c, offsetH)}</small></div>` +
+  const m = tideMoment({ ...t, offsetH }), old = tideOld(c, t, m.utc);
+  // A grid the integration could not give for the area in view: said, the drawing of another area left as it is (vigie-api#427).
+  const failed = t.gridError ? `<div class="te" role="status">${c.t(t.gridError === 'missing' ? 'mp_tide_grid_missing' : 'mp_tide_grid_failed')}</div>` : '';
+  return `<div class="carte-tide" role="group" aria-label="${c.t('mp_l_tide')}" data-old="${old ? 1 : 0}">` +
+    `<div class="th"><span class="tt">${tideTitle(c, { ...t, offsetH })}</span><small class="to">${tideOffsetLabel(c, offsetH, m.stale)}</small></div>` + failed +
+    (old ? `<div class="te">${old}</div>` : '') +
     `${tideStyleButtons(c, style)}` +
     `<div class="rc">${tideButton(c, t)}<input type="range" min="${TIDE_OFFSET_MIN}" max="${TIDE_OFFSET_MAX}" step="${TIDE_PLAY_STEP_H}" value="${offsetH}" data-tide-offset aria-label="${c.t('mp_tide_slider')}"></div>` +
     `<div class="tl" role="img" aria-label="${esc(c.t('mp_tide_legend'))}"></div>` +
     `<div class="tk" aria-hidden="true"><span>-${scale}\u00a0m</span><span class="front"><i></i>${c.t('mp_tide_pm')}</span><span>+${scale}\u00a0m</span></div>` +
-    `<div class="rn">${c.t('mp_tide_note')}</div></div>`;
+    `<div class="rn">${c.t('mp_tide_note', { m: t.model ? ` ${esc(t.model)}` : '' })}</div></div>`;
 }
 
 function pageMap(c) {
@@ -9946,7 +9971,7 @@ class VigieCard extends HTMLElement {
       }));
       map.touchZoomRotate.disableRotation();
       map.addControl(new ml.NavigationControl({ showCompass: false }), 'top-right');
-      map.on('style.load', () => { this._mapLocalize(); this._drawn = null; this._mapLayers(); this._radarIds = new Map(); this._radarLayers(this._radarState); this._tideDraw(); });
+      map.on('style.load', () => { this._mapLocalize(); this._drawn = null; this._mapLayers(); this._radarIds = new Map(); this._radarLayers(this._radarState); this._tideDraw(true); });
       map.on('load', () => {
         // The credit folded on its "i": unfolded, it covers the bottom of a small map (seen at 339 px).
         this._mapBox?.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show');
@@ -10661,17 +10686,21 @@ class VigieCard extends HTMLElement {
     if (!on || !map) {
       this._tideStop();
       this._tidePainter?.clear();
+      this._tideDrawn = null;
       if (!on) this._tideState = null;
       return;
     }
     if (!this._glReady || this._page !== 'map' || !this.isConnected || document.hidden) { this._tideStop(); return; }
-    const t = (this._tideState ??= { status: 'idle', at: 0, asking: false, meta: null, box: null, grid: null, askingBox: null, failed: new Map(), playing: false, timer: null, baseUtc: Math.floor(Date.now() / 1000) });
+    const t = (this._tideState ??= { status: 'idle', at: 0, asking: false, meta: null, box: null, grid: null, askingBox: null, failed: new Map(), playing: false, timer: null, baseUtc: Math.floor(Date.now() / 1000), want: null, gridError: null });
     const now = Date.now();
+    // "Now" follows the clock: 5 minutes after the moment drawn, the moment moves on (and the offset chosen with it).
+    if (!t.playing && Math.abs(now / 1000 - t.baseUtc) >= TIDE_FOLLOW_S) { t.baseUtc = Math.floor(now / 1000); this._tideShow(); }
     if (!t.asking && (!t.at || now - t.at > (t.status === 'failed' ? LAYER_RETRY_MS : TIDE_META_FRESH_MS))) this._fetchTideMeta();
     if (!t.meta) return;
     const b = map.getBounds();
     const box = snapTideBox([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]);
     const key = `${t.meta.version}|${box}`;
+    if (t.want !== key) { t.want = key; if (t.gridError && this._page === 'map') this._render(); }
     const cached = tideGridsKept.get(key);
     if (cached) {
       t.box = box; t.grid = cached;
@@ -10720,6 +10749,7 @@ class VigieCard extends HTMLElement {
       tideGridsKept.set(key, grid);
       while (tideGridsKept.size > 8) tideGridsKept.delete(tideGridsKept.keys().next().value);
       t.failed.delete(key);
+      if (t.gridError?.key === key) { t.gridError = null; if (this._page === 'map') this._render(); }
       if (this._tideState === t && t.meta?.version === meta.version) {
         t.box = box; t.grid = grid;
         this._tideDraw();
@@ -10727,20 +10757,30 @@ class VigieCard extends HTMLElement {
     } catch (err) {
       console.warn('Vigie card tide:', err?.message || err);
       t.failed.set(key, Date.now());
+      const missing = /HTTP 404/.test(String(err?.message));
+      t.gridError = { key, kind: missing ? 'missing' : 'failed' };
+      if (missing) t.at = Math.min(t.at, Date.now() - TIDE_META_FRESH_MS + LAYER_RETRY_MS); // perhaps a newer version: asked within a minute
+      if (this._page === 'map') this._render();
     } finally {
       if (t.askingBox === key) t.askingBox = null;
     }
   }
-  _tideDraw() {
+  // Drawn again only when the moment, the area, the style, the theme or the version changes, or when the background was replaced
+  // (`force`): the check every 5 s of `_idle` draws nothing new (it rebuilt up to 855 kB of prisms each time, vigie-api#427).
+  _tideDraw(force = false) {
     const map = this._gl, t = this._tideState;
     if (!map || !this._mapLayersOn().tide || this._tideOff || !t?.meta || !t?.grid) return;
     if (!map.getStyle()) return;
-    if (!this._tidePainter) this._tidePainter = new TideFieldPainter();
-    this._tidePainter.attach(map, () => map.getStyle()?.layers?.find((l) => l.type === 'symbol')?.id);
-    this._tidePainter.setTheme(this._glTheme || (this._dark ? 'dark' : 'light'));
+    const theme = this._glTheme || (this._dark ? 'dark' : 'light'), style = this._tideStyleGet();
     const offsetH = num(this._tideOffsetH) ? this._tideOffsetH : 0;
     const baseUtc = t.baseUtc || Math.floor(Date.now() / 1000);
-    this._tidePainter.draw(t.meta, t.grid, baseUtc + offsetH * 3600, this._tideStyleGet());
+    const at = baseUtc + offsetH * 3600, drawn = `${t.meta.version}|${t.box}|${at}|${style}|${theme}`;
+    if (!force && this._tideDrawn === drawn && this._tidePainter) return;
+    if (!this._tidePainter) this._tidePainter = new TideFieldPainter();
+    this._tidePainter.attach(map, () => map.getStyle()?.layers?.find((l) => l.type === 'symbol')?.id);
+    this._tidePainter.setTheme(theme);
+    this._tidePainter.draw(t.meta, t.grid, at, style);
+    this._tideDrawn = drawn;
   }
   _tidePlay(on) {
     const t = this._tideState;
@@ -10754,6 +10794,7 @@ class VigieCard extends HTMLElement {
       if (this._tideState !== t || !t.playing || !this.isConnected || document.hidden || this._page !== 'map') { this._tideStop(); return; }
       const cur = num(this._tideOffsetH) ? this._tideOffsetH : 0;
       const next = cur + TIDE_PLAY_STEP_H;
+      if (next > TIDE_OFFSET_MAX) t.baseUtc = Math.floor(Date.now() / 1000); // each loop from the clock's moment
       this._tideOffsetH = next > TIDE_OFFSET_MAX ? TIDE_OFFSET_MIN : Math.round(next * 2) / 2;
       this._tideDraw();
       this._tideShow();
@@ -10776,9 +10817,11 @@ class VigieCard extends HTMLElement {
     const panel = this.shadowRoot?.querySelector('.carte-tide'), t = this._tideState, c = this._mapC;
     if (!panel || !t || t.status !== 'ok' || !c) return;
     const info = { baseUtc: t.baseUtc || Math.floor(Date.now() / 1000), offsetH: num(this._tideOffsetH) ? this._tideOffsetH : 0, playing: !!t.playing };
+    const m = tideMoment(info), old = t.meta ? tideOld(c, { referenceUtc: t.meta.referenceUtc, validDays: t.meta.validWindowDays }, m.utc) : '';
+    if (panel.dataset && panel.dataset.old !== (old ? '1' : '0')) { this._render(); return; }
     const title = panel.querySelector('.tt'), off = panel.querySelector('.to'), slider = panel.querySelector('[data-tide-offset]'), button = panel.querySelector('[data-tide-play]');
     if (title) title.innerHTML = tideTitle(c, info);
-    if (off) off.innerHTML = tideOffsetLabel(c, info.offsetH);
+    if (off) off.innerHTML = tideOffsetLabel(c, info.offsetH, m.stale);
     if (slider && slider.value !== String(info.offsetH)) slider.value = String(info.offsetH);
     if (button) button.outerHTML = tideButton(c, info);
   }
@@ -11296,7 +11339,10 @@ class VigieCard extends HTMLElement {
       c.windAttribution = c.mapLayers.wind ? w?.attribution || null : null;
       c.tideOff = !!this._tideOff;
       const ts = this._tideState || {};
-      c.tide = { status: ts.status || 'idle', style: this._tideStyleGet(), offsetH: num(this._tideOffsetH) ? this._tideOffsetH : 0, playing: !!ts.playing, baseUtc: ts.baseUtc || Math.floor(Date.now() / 1000), scaleM: ts.meta?.scaleM || 5 };
+      c.tide = { status: ts.status || 'idle', style: this._tideStyleGet(), offsetH: num(this._tideOffsetH) ? this._tideOffsetH : 0, playing: !!ts.playing, baseUtc: ts.baseUtc || Math.floor(Date.now() / 1000), scaleM: ts.meta?.scaleM || 5,
+        model: ts.meta?.model || null, referenceUtc: ts.meta?.referenceUtc ?? null, validDays: ts.meta?.validWindowDays ?? null,
+        gridError: ts.gridError && ts.gridError.key === ts.want ? ts.gridError.kind : null };
+      c.tideModel = c.mapLayers.tide ? ts.meta?.model || null : null;
       c.tideAttribution = c.mapLayers.tide ? ts.meta?.attribution || null : null;
       c.radarOff = !!this._radarOff; c.radar = this._radarState || {};
       c.radarAttribution = c.mapLayers.radar ? this._radarState?.list?.attribution || null : null;

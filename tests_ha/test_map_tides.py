@@ -271,7 +271,7 @@ def test_card_tide_menu_panel_and_strings() -> None:
     on = {"towns": False, "flow": False, "wind": False, "tide": True, "radar": False}
     page = render(
         point=PARIS,
-        extra={"mapLayers": on, "tide": {"status": "ok", "style": "shaded", "offsetH": 0, "playing": False, "baseUtc": 1795881600, "scaleM": 5}},
+        extra={"mapLayers": on, "tide": {"status": "ok", "style": "shaded", "offsetH": 0, "playing": False, "baseUtc": 1795881600, "scaleM": 5, "model": "EOT20"}},
     )["page"]
     assert "carte-tide" in page
     words = text(page)
@@ -282,7 +282,7 @@ def test_card_tide_menu_panel_and_strings() -> None:
         render(
             point=PARIS,
             lang="en",
-            extra={"mapLayers": on, "tide": {"status": "ok", "style": "prisms", "offsetH": 2, "playing": False, "baseUtc": 1795881600, "scaleM": 5}},
+            extra={"mapLayers": on, "tide": {"status": "ok", "style": "prisms", "offsetH": 2, "playing": False, "baseUtc": 1795881600, "scaleM": 5, "model": "EOT20"}},
         )["page"]
     )
     assert "3D prisms" in en and "High water" in en and "not for navigation" in en
