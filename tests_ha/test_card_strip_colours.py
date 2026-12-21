@@ -152,6 +152,41 @@ def test_a_figure_under_the_first_step_keeps_its_text_colour_and_each_step_has_i
     assert out["tones"]["chance"] == out["tones"]["rain"][:2]  # the first two classes of the radar
 
 
+FIRST_CLASS = r"""
+const fs = require('fs'), vm = require('vm');
+const context = { console, HTMLElement: class {}, customElements: { get: () => undefined, define: () => {} } };
+context.window = context;
+vm.createContext(context);
+vm.runInContext(fs.readFileSync(process.argv[1], 'utf8'), context, { filename: 'vigie-card.js' });
+process.stdout.write(vm.runInContext(`JSON.stringify(Object.fromEntries([true, false].map((dark) => {
+  const c = makeContext('fr', dark, 412, null, { type: 'custom:vigie-card' }), theme = dark ? 'dark' : 'light';
+  return [theme, { rain: SCALES.rain[theme], chance: SCALES.chance[theme], radar: RAIN_SCALE.map(([, k]) => k),
+                   table: toned(c, '0,2', 'rain', 0.2, null), tableChance: toned(c, '40', 'chance', 40, null) }];
+})))`, context));
+"""
+
+
+def test_the_first_class_of_the_radar_is_written_in_the_owners_blue_in_the_light_theme() -> None:
+    """The owner, 2026-12-21 at 10:38, asked "the very light rain (0.1 mm/h) is too pale in the light theme: which tint? (now
+    #536772)": "A #356d8b (Recommandé)". #536772 was the first class of the radar, #a6cee3, darkened until it read at 4.5:1 on
+    the grounds of the strips. #356d8b is now the base of that class in the light theme, and of the chance of 30 % with it (the
+    same class, one scale everywhere); the radar keeps its colours, the dark theme its #a6cee3. The rule of 4.5:1 stays: #356d8b
+    reads at 4.497:1 on a night's tile over the light card #fafafa, so the strips write it 5 % darker, #326884 (4.84:1 at worst,
+    #536772 read 4.70:1 there), and the tables of the Sea and the Mountain #30627d (4.62:1 on their worst ground, #4b5d66 before);
+    the chosen hour of the Sea table of the dark theme, drawn in the colour of the text, takes #356d8b as it is."""
+    result = subprocess.run(["node", "-e", FIRST_CLASS, str(CARD_FILE)], capture_output=True, text=True, encoding="utf-8", check=False)
+    assert result.returncode == 0, result.stderr
+    out = json.loads(result.stdout)
+    light, dark = out["light"], out["dark"]
+    assert light["rain"] == ["#356d8b", *light["radar"][1:]] and light["chance"] == light["rain"][:2]
+    assert dark["rain"] == dark["radar"] and dark["rain"][0] == "#a6cee3" and dark["chance"] == dark["rain"][:2]
+    tones = colours()
+    assert tones["light"]["tones"]["rain"][0] == "#326884" and tones["light"]["tones"]["chance"][0] == "#326884"
+    assert tones["dark"]["tones"]["rain"][0] == "#a6cee3" and tones["dark"]["tones"]["chance"][0] == "#a6cee3"
+    assert "--t:#30627d;" in light["table"] and "--t:#30627d;" in light["tableChance"]
+    assert "--ti:#356d8b" in dark["table"] and "--t:#a6cee3;" in dark["table"]
+
+
 
 @pytest.mark.parametrize("by", [0, 20], ids=["mild", "frost"])
 @pytest.mark.parametrize("style", ["classic", "clouds"])

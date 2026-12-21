@@ -638,7 +638,9 @@ dans les tableaux de la Mer et de la Montagne, et garde la couleur du texte sous
 Nuages : le vent et les rafales dès 20, 30, 40 et 60 km/h (les heures du style Nuages n'écrivent une rafale que dès 60 km/h) ;
 la pluie d'une heure aux classes du radar, et la pluie d'un jour à la classe de son heure la plus pluvieuse ; la probabilité de
 pluie dès 30 et 60 % aux deux premières classes du radar ; le soleil d'un jour dès 1, 3 et 6 heures en dorés ; dans le style
-Classique, la neige fraîche dès 1, 5 et 20 cm en lavandes. Dans le ciel dessiné, la pluie des heures et des jours prend les
+Classique, la neige fraîche dès 1, 5 et 20 cm en lavandes. En thème clair, la première classe du radar (la pluie dès
+0,1 mm/h, la probabilité dès 30 %) part d'un bleu plus soutenu, #356d8b : le bleu clair du radar, rendu lisible, y paraissait
+trop pâle. Dans le ciel dessiné, la pluie des heures et des jours prend les
 mêmes classes ; le vent reste blanc sur sa bande, et les rafales gardent leurs propres couleurs dès 60 et 80 km/h en pastilles
 et en ligne. Chacun se lit à 4,5:1 au moins sur la carte et sur une tuile de jour ou de nuit, dans les deux thèmes ; dans le
 style Nuages, chacun se lit sur sa colonne, là où il est écrit (la ligne du soleil d'un jour sur l'or d'une colonne ensoleillée). Les températures gardent les couleurs de
