@@ -67,6 +67,12 @@ const OWN_WAYS = { sky: ['veil', 'band'], clouds: ['veil', 'figures'], classic: 
 // The rain and the wind the editor shows (`styles`: those of the hours and of the days): the card's ways, else for a card all in
 // the drawn sky the ways of the sky it was set up with (`sky_rain`, `sky_wind`: the same drawing), else automatic. A card with
 // another style keeps the sky's, read for the drawn sky alone, under "automatic".
+// The styles of the hours and of the days in the editor: their own, else the one of both (`forecast_style`, the cards set up
+// before them).
+function formStyles(cf) {
+  const both = FORECAST_STYLES.includes(cf.forecast_style) ? cf.forecast_style : FORECAST_STYLES[0];
+  return ['hours_style', 'days_style'].map((k) => (FORECAST_STYLES.includes(cf[k]) ? cf[k] : both));
+}
 function formWays(cf, styles) {
   const sky = styles.every((s) => s === 'sky'), way = (key, old, list, olds) => (list.includes(cf[key]) ? cf[key] : sky && olds.includes(cf[old]) && cf[old] !== olds[0] ? cf[old] : 'auto');
   return { rain_style: way('rain_style', 'sky_rain', RAIN_STYLES, SKY_RAINS), wind_style: way('wind_style', 'sky_wind', WIND_STYLES, SKY_WINDS) };
@@ -82,8 +88,14 @@ const WIDE_PX = 640;
 // The last answer of each request (an entry and a spot), kept so the card draws at once, with the other cards, while it asks
 // again: in memory for the open page, in the browser's storage for the next visit. Never older than LAST_MAX_MS, and a request
 // that fails shows its error as before, not the answer kept.
+// The browser's storage is shared with Home Assistant and every card of its address: the card keeps there LAST_KEEP answers and
+// LAST_MAX_CHARS characters at most, the latest ones, removes those too old to be drawn when it loads and whenever it keeps
+// one, and touches no key but its own (audit of 2026-12-20: each point picked added some 62,000 characters for good, and the
+// storage was full at the 80th, for the other cards too). The answers in memory are bounded the same way.
 const LAST_MAX_MS = 30 * 60 * 1000;
 const LAST_PREFIX = 'vigie-card:last:';
+const LAST_KEEP = 12;
+const LAST_MAX_CHARS = 1000000;
 const lastAnswers = new Map();
 
 function lastKey(config) {
@@ -100,9 +112,51 @@ function lastAnswer(key) {
 
 function keepAnswer(key, data) {
   const kept = { at: Date.now(), data };
+  lastAnswers.delete(key);
   lastAnswers.set(key, kept);
-  try { window.localStorage.setItem(LAST_PREFIX + key, JSON.stringify(kept)); } catch (err) { /* full or refused: the page keeps it */ }
+  // The oldest first (an answer kept again goes last): those beyond LAST_KEEP, or too old to be drawn.
+  for (const [k, v] of lastAnswers) {
+    if (lastAnswers.size > LAST_KEEP || kept.at - v.at >= LAST_MAX_MS) lastAnswers.delete(k);
+    else break;
+  }
+  const name = LAST_PREFIX + key;
+  try {
+    const text = JSON.stringify(kept);
+    if (name.length + text.length > LAST_MAX_CHARS) { window.localStorage.removeItem(name); return; } // never kept whole: not at all
+    pruneAnswers(name.length + text.length, name);
+    window.localStorage.setItem(name, text);
+  } catch (err) { /* full or refused: the page keeps it */ }
 }
+
+// When an answer was kept, read from the head of its text (`{"at":`, as keepAnswer writes it) rather than the whole of it; 0 for
+// a text the card did not write so, which goes first.
+function keptAt(text) {
+  const m = /^\{"at":(\d{1,15})[,}]/.exec(text || '');
+  return m ? Number(m[1]) : 0;
+}
+
+// Makes room for `room` characters under the key `name` (an answer about to be kept; none when the card loads): removes the
+// answers kept in the browser's storage that are too old to be drawn, then the oldest beyond LAST_KEEP answers or LAST_MAX_CHARS
+// characters, keys included. Only the keys of LAST_PREFIX.
+function pruneAnswers(room = 0, name = null) {
+  try {
+    const store = window.localStorage, now = Date.now(), kept = [];
+    for (let i = 0; i < store.length; i += 1) {
+      const key = store.key(i);
+      if (typeof key !== 'string' || !key.startsWith(LAST_PREFIX) || key === name) continue;
+      const text = store.getItem(key) || '';
+      kept.push({ key, at: keptAt(text), size: key.length + text.length });
+    }
+    let count = room ? 1 : 0, size = room;
+    const gone = kept.sort((a, b) => b.at - a.at).filter((e) => {
+      const stay = Math.abs(now - e.at) < LAST_MAX_MS && count < LAST_KEEP && size + e.size <= LAST_MAX_CHARS;
+      if (stay) { count += 1; size += e.size; }
+      return !stay;
+    });
+    for (const e of gone) store.removeItem(e.key);
+  } catch (err) { /* a browser without storage, or one that refuses it: nothing kept there, nothing to remove */ }
+}
+pruneAnswers();
 
 // ------------------------------------------------------------------------------------------------------------------ colours
 const PALETTES = {
@@ -10562,6 +10616,11 @@ class VigieCardEditor extends HTMLElement {
     if (FORECAST_STYLES.includes(config.hours_style) && FORECAST_STYLES.includes(config.days_style)) delete config.forecast_style; // the two styles say it all
     if (Array.isArray(config.home_blocks) && HOME_BLOCKS.every((b) => config.home_blocks.includes(b))) delete config.home_blocks; // all of them: the default
     // The rain and the wind: automatic is not written; a way chosen for every style takes the place of the drawn sky's of before.
+    // "Automatic" chosen where the form showed the drawn sky's way of before (a card all in the drawn sky, `sky_rain`, `sky_wind`)
+    // takes it away too, so the drawing of the style comes back (the review of #412: the list came back on "Ribbon").
+    const shown = formWays(this._config, formStyles(this._config));
+    if (value.rain_style === 'auto' && shown.rain_style !== 'auto') delete config.sky_rain;
+    if (value.wind_style === 'auto' && shown.wind_style !== 'auto') delete config.sky_wind;
     if (!RAIN_STYLES.includes(config.rain_style) || config.rain_style === 'auto') delete config.rain_style; else delete config.sky_rain;
     if (!WIND_STYLES.includes(config.wind_style) || config.wind_style === 'auto') delete config.wind_style; else delete config.sky_wind;
     if (config.sky_rain === SKY_RAINS[0]) delete config.sky_rain; // the defaults of the sky are not written
@@ -10626,9 +10685,7 @@ class VigieCardEditor extends HTMLElement {
     const order = this._order();
     const spotLabel = (s) => `${s.name || s.id}${s.place ? `, ${s.place}` : ''}${num(s.distance_km) ? ` (${String(s.distance_km).replace('.', lang === 'fr' ? ',' : '.')} km)` : ''}`;
     const beaches = [...spots, ...(this._far || []).filter((f) => !spots.some((s) => s.id === f.id))];
-    // The styles of the hours and of the days: their own, else the one of both (`forecast_style`, the cards set up before them).
-    const cf = this._config, both = FORECAST_STYLES.includes(cf.forecast_style) ? cf.forecast_style : FORECAST_STYLES[0];
-    const styles = ['hours_style', 'days_style'].map((k) => (FORECAST_STYLES.includes(cf[k]) ? cf[k] : both));
+    const cf = this._config, styles = formStyles(cf);
     const blocks = Array.isArray(cf.home_blocks) && cf.home_blocks.some((b) => HOME_BLOCKS.includes(b)) ? HOME_BLOCKS.filter((b) => cf.home_blocks.includes(b)) : HOME_BLOCKS;
     this._form.hass = this._hass;
     this._form.schema = [

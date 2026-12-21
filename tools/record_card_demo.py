@@ -88,7 +88,8 @@ PACKAGE = "vigie_integration"
 
 
 def _stand_ins() -> None:
-    """The names `weather_data.py` imports from Home Assistant and astral, for loading it without them (never called here)."""
+    """The names `weather_data.py` imports from Home Assistant and astral, for loading it without them (never called here).
+    `tests_ha/test_record_card_demo.py` loads the integration through them, so a new import fails there first."""
 
     class _Generic:
         def __class_getitem__(cls, _item: Any) -> type:
@@ -105,8 +106,10 @@ def _stand_ins() -> None:
     module("homeassistant")
     module("homeassistant.config_entries", ConfigEntry=_Generic)
     module("homeassistant.const", CONF_LATITUDE="latitude", CONF_LONGITUDE="longitude", CONF_URL="url")
-    module("homeassistant.core", HomeAssistant=object)
+    module("homeassistant.core", CALLBACK_TYPE=object, HomeAssistant=object)
     module("homeassistant.helpers")
+    # The rain of now, asked at its minutes (`async_track_rain_now`).
+    module("homeassistant.helpers.event", async_track_utc_time_change=lambda *_a, **_k: None)
     module("homeassistant.helpers.update_coordinator", DataUpdateCoordinator=_Generic, UpdateFailed=Exception)
     # `kept.py` (the parts kept on disk), which `weather_data.py` imports.
     module("homeassistant.helpers.json", json_bytes=lambda *_a, **_k: b"", json_fragment=lambda *_a, **_k: None)
@@ -128,6 +131,13 @@ def _load(name: str) -> types.ModuleType:
     sys.modules[full] = module
     spec.loader.exec_module(module)
     return module
+
+
+def _integration() -> types.SimpleNamespace:
+    """The integration's modules the tool uses, loaded from their files; `weather_data.py` with the stand-ins of Home Assistant."""
+    api, const, models, quakes = _load("api"), _load("const"), _load("models"), _load("quakes")
+    _stand_ins()
+    return types.SimpleNamespace(api=api, const=const, models=models, quakes=quakes, weather_data=_load("weather_data"))
 
 
 def auto_spot_km() -> float:
@@ -212,9 +222,8 @@ def beach_answer(
 async def record(base: str, place: dict[str, Any], place_base: str | None = None) -> dict[str, Any]:
     import aiohttp  # noqa: PLC0415 - only this tool needs it
 
-    api, const, models, quakes = _load("api"), _load("const"), _load("models"), _load("quakes")
-    _stand_ins()
-    weather_data = _load("weather_data")
+    loaded = _integration()
+    api, const, models, quakes, weather_data = loaded.api, loaded.const, loaded.models, loaded.quakes, loaded.weather_data
     lat, lon = place["lat"], place["lon"]
 
     async def optional(read: Any) -> Any:
@@ -379,9 +388,8 @@ async def record_map(base: str) -> dict[str, Any]:
     pages by the integration's own `_read_places`)."""
     import aiohttp  # noqa: PLC0415 - only this tool needs it
 
-    api = _load("api")
-    _stand_ins()
-    weather_data = _load("weather_data")
+    loaded = _integration()
+    api, weather_data = loaded.api, loaded.weather_data
     headers = {"User-Agent": "vigie-api card demo recorder (+https://github.com/Axellum/vigie-api)"}
     async with aiohttp.ClientSession(headers=headers) as session:
         client = api.VigieClient(session, base)

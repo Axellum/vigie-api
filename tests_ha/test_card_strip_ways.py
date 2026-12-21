@@ -194,8 +194,8 @@ def test_the_wind_drawn_on_the_tiles_reads_on_them(dark: bool, style: str) -> No
         assert len(fills) == 1 and len(inks) >= 2, (fills, inks)
         worst = min((contrast(rgb(ink), rgb(fill)), ink) for ink in inks for fill in fills)
         assert worst[0] >= 4.5, (key, fills, round(worst[0], 2), worst[1])
-        if not dark:  # no dark chip under a gust on the light tiles
-            assert "gch" not in strip(line, key) and "gch" not in part
+        if not dark:  # no dark chip under a gust on the light tiles (the class, not the letters: an id drawn by chance can hold them)
+            assert not CHIP.search(strip(line, key)) and not CHIP.search(part)
 
 
 @pytest.mark.parametrize("dark", [True, False], ids=["dark", "light"])
@@ -236,6 +236,8 @@ def test_the_animation_moves_the_icons_of_the_classic_and_clouds_styles(style: s
                 assert 'fill="none"' not in ground and "stroke" not in ground, ground
 
 
+CHIP = re.compile(r'class="[^"]*\bgch\b')  # the dark chip under a gust
+
 EDITOR = r"""
 const fs = require('fs'), vm = require('vm');
 const context = { console, HTMLElement: class {}, customElements: { get: () => undefined, define: () => {} },
@@ -251,6 +253,10 @@ process.stdout.write(vm.runInContext(`(() => {
   const sky = { hours_style: 'sky', days_style: 'sky', sky_rain: 'ribbon', sky_wind: 'pills' };
   out.sky_shown = formWays(sky, ['sky', 'sky']);
   out.sky_saved = change(sky, { ...out.sky_shown, name: 'Ciel' });
+  // "Automatic" chosen there: the drawing of the drawn sky comes back, the ways of before go; a way kept stays.
+  out.sky_auto = change(sky, { ...out.sky_shown, rain_style: 'auto', wind_style: 'auto', name: 'Ciel' });
+  out.sky_auto_shown = formWays(out.sky_auto, ['sky', 'sky']);
+  out.sky_rain_auto = change(sky, { ...out.sky_shown, rain_style: 'auto', name: 'Ciel' });
   // Another style beside: automatic shown, the ways of the sky kept for the drawn sky.
   const mixed = { hours_style: 'sky', days_style: 'clouds', sky_rain: 'ribbon' };
   out.mixed_shown = formWays(mixed, ['sky', 'clouds']);
@@ -269,6 +275,11 @@ def test_the_editor_shows_the_shared_ways_and_moves_the_ways_of_the_sky_to_them(
     out = json.loads(result.stdout)
     assert out["sky_shown"] == {"rain_style": "ribbon", "wind_style": "pills"}
     assert out["sky_saved"] == {"hours_style": "sky", "days_style": "sky", "rain_style": "ribbon", "wind_style": "pills", "name": "Ciel"}
+    # "Automatic" chosen on that card: the veil and the band of the drawn sky come back (the review of #412: the list came back on
+    # "Ribbon", the card kept `sky_rain: ribbon`).
+    assert out["sky_auto"] == {"hours_style": "sky", "days_style": "sky", "name": "Ciel"}
+    assert out["sky_auto_shown"] == {"rain_style": "auto", "wind_style": "auto"}
+    assert out["sky_rain_auto"] == {"hours_style": "sky", "days_style": "sky", "wind_style": "pills", "name": "Ciel"}
     assert out["mixed_shown"] == {"rain_style": "auto", "wind_style": "auto"}
     assert out["mixed_saved"] == {"hours_style": "sky", "days_style": "clouds", "sky_rain": "ribbon", "name": "Mixte"}
     assert out["plain_saved"] == {"name": "Rien"}
