@@ -406,6 +406,7 @@ def test_an_hour_without_precipitation_leaves_the_kind_to_the_weather_now() -> N
 
     assert "Il neige" in home(3) and "Il pleut" not in home(3)
     assert "Il neige" in home(None)
+    assert "Il neige" in home(45) and "Il neige" in home(48)  # fog and rime fog: no precipitation either
     assert "Il pleut" in home(61)  # the hour of the answer before the weather now, as the site reads it
 
 

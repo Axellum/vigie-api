@@ -43,6 +43,8 @@ def test_no_dash_stands_for_a_value_in_the_source() -> None:
     dash alone between two tags. Each was a value the answer did not give."""
     placeholder = re.compile(r"(\?\?|\?|:|return|\|\|)\s*'(\\u2013|\\u2014|\u2013|\u2014|-)'")
     assert not placeholder.findall(SOURCE)
+    # A dash given alone as what a cell or a function writes (`cell('', '–')`).
+    assert not re.findall(r"[(,]\s*'(\\u2013|\\u2014|\u2013|\u2014)'\s*[),]", SOURCE)
     assert not re.search(r">\s*(\\u2013|\\u2014|\u2013|\u2014)\s*<", SOURCE)
 
 
@@ -79,6 +81,19 @@ def holes(answer: dict[str, Any]) -> dict[str, Any]:
                 if isinstance(v, (int, float)) and not isinstance(v, bool) and k != "time_utc":
                     h[k] = None
     return out
+
+
+def test_the_table_of_the_hours_of_a_beach_leaves_an_unknown_cell_empty() -> None:
+    """The next hours of a beach (Sea page, every 3 hours): waves, period and wind unknown at an hour leave three empty cells."""
+    script = CONTEXT + """
+      const from = hourFrom(c);
+      const hours = Array.from({ length: 24 }, (_, k) => ({ time_utc: from + k * 3600,
+        waves: k === 3 ? { height_m: null, period_s: null } : { height_m: 1.2, period_s: 9 },
+        wind: k === 3 ? { speed_kmh: null, from_deg: null } : { speed_kmh: 22, from_deg: 270 } }));
+      return beachTable(c, { forecast: { hours } }, 20);"""
+    table = run(script, {})
+    assert 'class="btab"' in table and table.count('<span class="c" style="height:20px;"></span>') == 3
+    assert not lone_dashes(text(table))
 
 
 def test_a_station_with_holes_draws_no_dash() -> None:

@@ -125,6 +125,12 @@ def test_wet_with_no_rate_the_radar_gives_says_no_strength() -> None:
     assert "<b>Il pleut</b><small>faible</small>" in known
 
 
+@pytest.mark.parametrize(("rate", "word"), [(1.9, "faible"), (2.0, "modérée"), (7.9, "modérée"), (8.0, "forte")])
+def test_the_word_of_the_rain_of_now_changes_at_2_and_8_mm_h(rate: float, word: str) -> None:
+    """Each bound pinned on both sides (the review of #418 found « forte » could move to 12 mm/h unseen)."""
+    assert f"<b>Il pleut</b><small>{word}</small>" in render({**DRY_PIAF, "rate_5m_mm_h": [0.0] * 12, **radar(True, rate, 0.0)})["home"]
+
+
 def test_no_rain_measured_now_leaves_the_rain_to_come_to_the_forecast() -> None:
     """The forecast's step of now is wet, its next one too; the radar measures nothing: the rain is in 5 minutes, not now."""
     wet_piaf = {**DRY_PIAF, "rate_5m_mm_h": [1.2, 1.2] + [0.0] * 10}
