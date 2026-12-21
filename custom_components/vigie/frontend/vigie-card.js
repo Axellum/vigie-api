@@ -6783,8 +6783,8 @@ function pageSurf(c) {
     ].filter(Boolean);
     ind = `<div class="bloc">${section(c.t('sf_ind_k'), c.t('sf_calc'))}<dl class="sfd">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl></div>`;
   } else if (!floor) cut = `<div class="note">${c.t('sf_nofloor')}</div>`;
-  // what comes: 72 hours, then day by day
-  const hours = outlookFrom(c, B).slice(0, 72);
+  // what comes: 72 hours, then day by day, from now (`anchor`) whatever the hour chosen, as the Beach page and the app
+  const hours = outlookFrom({ now: c.anchor ?? c.now }, B).slice(0, 72);
   const frieze = hours.length >= 6 ? `<div class="bloc">${section(c.t('sf_out_k'), c.t('sf_out_d'))}${surfFrieze(c, hours, W, wide ? 150 : 128)}</div>` : '';
   const days = surfDays(c, hours);
   const credit = foot(c, providers(B.forecast?.attribution, B.activities?.attribution, floor?.attribution));

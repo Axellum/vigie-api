@@ -271,11 +271,19 @@ def test_the_long_words_of_the_sea_page_wrap_between_words_not_inside_them() -> 
     assert ".bpr.free{grid-template-columns:10px minmax(min-content,1fr) auto}" in css
 
 
-def test_today_is_the_real_day_when_an_hour_of_tomorrow_is_chosen() -> None:
+def test_the_hours_and_the_days_to_come_start_now_whatever_the_hour_chosen() -> None:
+    """The frieze of the hours and the days of the Surf tab start now, as the Beach tab and the app: an hour of tomorrow chosen
+    (13 hours on) or of the day after (60 hours on) picks the measures of the page, not where what comes starts. They started at
+    the hour chosen, and the days left today out."""
     out = render(beach())
-    days = text(out["lateSurf"]).split("Jour par jour")[1]
-    assert days.strip().startswith("Sam") and "Auj." not in days
-    assert "Auj." in text(out["surf"]).split("Jour par jour")[1]
+
+    def what_comes(page: str) -> str:
+        return page[page.index("Les prochaines heures"):]
+
+    now = what_comes(out["ride"])  # the Surf tab at the hour of now
+    for chosen in ("lateSurf", "farSurf"):
+        assert what_comes(out[chosen]) == now, chosen
+    assert text(now).split("Jour par jour")[1].strip().startswith("Auj.")
 
 
 DEMO = json.loads((CARD_FILE.parents[3] / "demo" / "data" / "biarritz.json").read_text(encoding="utf-8"))
