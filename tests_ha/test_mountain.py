@@ -6,6 +6,7 @@ stands in; ``vigie/card/ski_areas`` gives the editor the areas near a station.""
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from typing import Any
 
@@ -16,14 +17,16 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 from pytest_homeassistant_custom_component.typing import WebSocketGenerator
 
-from custom_components.vigie.const import MAX_STATIONS
+from custom_components.vigie.const import MAX_STATIONS, NEARBY_AREAS, SKI_RUNS_SHOWN
 from custom_components.vigie.weather_data import (
     mountain_avalanches,
     mountain_point,
     mountain_snow,
+    nearby_areas,
     pick_ski_area,
     same_name,
     ski_areas_near,
+    ski_runs,
 )
 
 from .conftest import recorded, setup_entry
@@ -68,6 +71,7 @@ def mountain(
     areas: Any = None,
     areas_status: int = 200,
     heights: tuple[int, ...] = (),
+    runs: Any = None,
 ) -> None:
     """The instance as a station reads it: the top at 2 400 m, the base at 1 350 m (or at the cell, without an altitude), the
     bulletin of Chamonix recorded on 2026-11-27; no ski area near unless ``areas`` is given, the weather at the ``heights`` of
@@ -81,6 +85,9 @@ def mountain(
     aioclient_mock.get(f"{URL}/v1/point", json=CHAMONIX)  # no altitude asked: the cell's
     aioclient_mock.get(f"{URL}/v1/avalanches", json=AVALANCHES if avalanches is None else avalanches, status=avalanches_status)
     aioclient_mock.get(f"{URL}/v1/snow/depth", json=SNOW if snow is None else snow, status=snow_status)
+    # The runs of an area: none from an instance without the route (404), the public one until it has it.
+    pistes = re.compile(rf"^{re.escape(URL)}/v1/ski/pistes/")
+    aioclient_mock.get(pistes, json={"detail": "Not Found"} if runs is None else runs, status=404 if runs is None else 200)
 
 
 def calls(aioclient_mock: AiohttpClientMocker, path: str) -> list[Any]:
@@ -287,7 +294,9 @@ async def test_a_station_without_altitudes_takes_those_of_the_ski_area_of_its_na
     await setup_entry(hass, biarritz_entry)
     mountain(aioclient_mock, areas=SKI_CAUTERETS, heights=(2420, 1730))
     data = (await ask(hass_ws_client, hass, {"type": "vigie/card/mountain", **VALLEY, "name": "coterets"}))["result"]
-    assert data["area"] == {"id": CAUTERETS, "name": "Cauterets", "distance_km": 3.1, "foot_m": 1730, "top_m": 2420, "country": "FR"}
+    assert data["area"] == {
+        "id": CAUTERETS, "name": "Cauterets", "distance_km": 3.1, "foot_m": 1730, "top_m": 2420, "country": "FR", "lat": 42.8825, "lon": -0.1644
+    }
     assert (data["top_m"], data["base_m"]) == (2420, 1730)
     # The weather of each, read at the altitude the instance snapped it to: drawn, not taken for an instance too old for altitudes.
     assert data["top"]["coordinates"]["elevation_m"] == 2400 and data["base"]["coordinates"]["elevation_m"] == 1750
@@ -338,7 +347,7 @@ async def test_the_area_chosen_wins_over_the_name_and_one_no_longer_near_is_none
     points = len(calls(aioclient_mock, "/v1/point"))
     data = (await ask(hass_ws_client, hass, {"type": "vigie/card/mountain", **VALLEY, "name": "coterets", "ski_area": "ski-nowhere-0000"}))["result"]
     assert data == {"language": hass.config.language, "top": None, "base": None, "avalanches": None, "snow": None, "elevation_ignored": False,
-                    "area": None, "top_m": None, "base_m": None}
+                    "area": None, "top_m": None, "base_m": None, "runs": None, "nearby": []}
     assert len(calls(aioclient_mock, "/v1/point")) == points  # nothing read at a height nobody gave
 
 
@@ -379,7 +388,9 @@ async def test_the_areas_of_a_place_are_read_once_a_day_and_an_instance_without_
         assert answer["auto"] == (CAUTERETS if name else None) and len(answer["areas"]) == 11
     await ask(hass_ws_client, hass, {"type": "vigie/card/mountain", **VALLEY, "name": "coterets"})
     assert len(calls(aioclient_mock, "/v1/ski/areas")) == 1
-    assert answer["areas"][0] == {"id": LUZ, "name": "Luz Ardiden", "distance_km": 2.9, "foot_m": 1690, "top_m": 2485, "country": "FR"}
+    assert answer["areas"][0] == {
+        "id": LUZ, "name": "Luz Ardiden", "distance_km": 2.9, "foot_m": 1690, "top_m": 2485, "country": "FR", "lat": 42.8804, "lon": -0.0676
+    }
     # An instance older than the route (another place, not read yet): no list, no area, the top to be typed.
     mountain(aioclient_mock, areas={"detail": "Not Found"}, areas_status=404)
     answer = (await ask(hass_ws_client, hass, {"type": "vigie/card/ski_areas", "lat": 45.0, "lon": 6.0, "name": "Cauterets"}))["result"]
@@ -398,3 +409,96 @@ def test_a_name_with_a_slip_or_a_part_of_the_area_s_is_its_name() -> None:
     assert pick_ski_area(areas, area_id=LUZ, name="coterets")["id"] == LUZ
     assert pick_ski_area(areas, area_id=None, name=None) is None and pick_ski_area([], area_id=None, name="Cauterets") is None
     assert ski_areas_near({"detail": "Not Found"}) is None and ski_areas_near({"areas": [{"id": 1}, "x"]}) == []
+
+
+def stretch(name: str | None, top: float, bottom: float, grade: str | None = "easy", aspect: str | None = "N", length: float = 500.0) -> dict[str, Any]:
+    """A line of ``/v1/ski/pistes/{id}``: a stretch of OpenStreetMap, with what the page reads of it (the rest left out)."""
+    return {"name": name, "top_m": top, "bot_m": bottom, "difficulty": grade, "exposure_cardinal": aspect, "length_3d_m": length, "open_status": None}
+
+
+RUNS = {
+    "status": "available",
+    "area_id": CAUTERETS,
+    "name": "Cauterets",
+    "osm_data_utc": "2026-12-20T00:00:00Z",
+    "ign_read_utc": "2026-12-21T00:00:00Z",
+    "attribution": "Pistes © OpenStreetMap contributors (ODbL) | Altitudes: IGN RGE ALTI (Licence Ouverte 2.0)",
+    "pistes": [
+        # one run in three stretches, the same name written two ways: one line, from its highest point to its lowest, its hardest grade,
+        # facing where most of its drop faces (the 400 m facing NE weigh more than the 50 m facing S)
+        stretch("Combe Vioz", 2400.4, 2000.0, "intermediate", "NE"),
+        stretch("Combe  vioz", 2000.0, 1800.0, "advanced", "NE"),
+        stretch("Combé Vioz", 1800.0, 1750.0, "easy", "S"),
+        stretch(None, 2300.0, 2200.0),  # a link without a name: no line
+        stretch("Plat", 1900.0, 1890.0, "novice", "flat"),
+        stretch("Haut perché", 2500.0, 2300.0, None, None),
+        stretch("À l'envers", 1500.0, 1600.0),  # its top under its bottom: not a run the page can draw
+    ],
+}
+
+
+def test_the_runs_of_an_area_one_line_a_name() -> None:
+    assert ski_runs({"detail": "Not Found"}) is None and ski_runs(None) is None
+    outside = ski_runs({"status": "outside_coverage", "area_id": "ski-abries-ebfb", "pistes": [], "attribution": "x"})
+    assert outside == {"status": "outside_coverage", "area_id": "ski-abries-ebfb", "attribution": "x", "count": 0,
+                       "aspects": dict.fromkeys(("N", "NE", "E", "SE", "S", "SW", "W", "NW"), 0), "runs": []}
+    runs = ski_runs(RUNS)
+    assert runs["count"] == 3 and runs["status"] == "available" and runs["attribution"] == RUNS["attribution"]
+    assert runs["runs"] == [
+        {"name": "Haut perché", "top_m": 2500, "bot_m": 2300, "grade": None, "length_m": 500, "aspect": None},
+        {"name": "Combé Vioz", "top_m": 2400, "bot_m": 1750, "grade": "advanced", "length_m": 1500, "aspect": "NE"},
+        {"name": "Plat", "top_m": 1900, "bot_m": 1890, "grade": "novice", "length_m": 500, "aspect": "flat"},
+    ]
+    assert runs["aspects"]["NE"] == 1 and sum(runs["aspects"].values()) == 1  # a flat run, or one without its aspect, in no sector
+    many = {**RUNS, "pistes": [stretch(f"Piste {k}", 2000.0 + k, 1500.0) for k in range(SKI_RUNS_SHOWN + 5)]}
+    shown = ski_runs(many)
+    assert shown["count"] == SKI_RUNS_SHOWN + 5 and len(shown["runs"]) == SKI_RUNS_SHOWN and shown["runs"][0]["name"] == f"Piste {SKI_RUNS_SHOWN + 4}"
+
+
+def test_the_areas_near_a_station_leave_its_own_out() -> None:
+    areas = ski_areas_near(SKI_CAUTERETS)
+    near = nearby_areas(areas, CAUTERETS)
+    assert len(near) == NEARBY_AREAS and CAUTERETS not in [a["id"] for a in near] and near[0]["id"] == LUZ
+    assert {"lat", "lon"} <= set(near[0]) and nearby_areas(None, None) == []
+
+
+async def test_the_runs_of_the_station_s_area_are_read_once_a_day_and_its_neighbours_listed(
+    hass: HomeAssistant,
+    hass_ws_client: WebSocketGenerator,
+    mock_instance: Callable[..., None],
+    biarritz_entry: MockConfigEntry,
+    aioclient_mock: AiohttpClientMocker,
+    no_stream: None,
+) -> None:
+    mock_instance()
+    await setup_entry(hass, biarritz_entry)
+    mountain(aioclient_mock, areas=SKI_CAUTERETS, heights=(1730, 2420), runs=RUNS)
+    data = (await ask(hass_ws_client, hass, {"type": "vigie/card/mountain", **VALLEY, "name": "Cauterets"}))["result"]
+    assert [r["name"] for r in data["runs"]["runs"]] == ["Haut perché", "Combé Vioz", "Plat"]
+    [read] = [call for call in aioclient_mock.mock_calls if call[1].path.startswith("/v1/ski/pistes/")]
+    assert read[1].path == f"/v1/ski/pistes/{CAUTERETS}"
+    assert [a["id"] for a in data["nearby"]] == [LUZ, "ski-hautacam-1023", "ski-grand-tourmalet-2f2a", "ski-gourette-a41e"]
+    # asked again: the runs are not read again (a day), nor the areas
+    await ask(hass_ws_client, hass, {"type": "vigie/card/mountain", **VALLEY, "name": "Cauterets"})
+    assert len([c for c in aioclient_mock.mock_calls if c[1].path.startswith("/v1/ski/pistes/")]) == 1
+    assert len(calls(aioclient_mock, "/v1/ski/areas")) == 1
+
+
+async def test_an_instance_without_the_runs_gives_the_page_without_them(
+    hass: HomeAssistant,
+    hass_ws_client: WebSocketGenerator,
+    mock_instance: Callable[..., None],
+    biarritz_entry: MockConfigEntry,
+    aioclient_mock: AiohttpClientMocker,
+    no_stream: None,
+) -> None:
+    mock_instance()
+    await setup_entry(hass, biarritz_entry)
+    mountain(aioclient_mock, areas=SKI_CAUTERETS, heights=(1730, 2420))
+    data = (await ask(hass_ws_client, hass, {"type": "vigie/card/mountain", **VALLEY, "name": "Cauterets"}))["result"]
+    assert data["runs"] is None and data["top"] is not None and data["area"]["id"] == CAUTERETS and len(data["nearby"]) == NEARBY_AREAS
+    # no area for the station (none of its name, none it stands in): no runs asked, the areas near still listed
+    mountain(aioclient_mock, areas=SKI_CAUTERETS, runs=RUNS)
+    data = (await ask(hass_ws_client, hass, {"type": "vigie/card/mountain", **VALLEY, **{k: STATION[k] for k in ("top_m", "base_m")}}))["result"]
+    assert data["runs"] is None and not [c for c in aioclient_mock.mock_calls if c[1].path.startswith("/v1/ski/pistes/")]
+    assert data["nearby"][0]["id"] == LUZ

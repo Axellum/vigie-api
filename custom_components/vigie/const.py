@@ -100,6 +100,12 @@ SKI_AREAS_REFRESH: Final = timedelta(hours=24)
 SKI_AREAS_KM: Final = 30.0
 SKI_AREAS_LIMIT: Final = 12
 SKI_AREA_NEAR_KM: Final = 1.0
+# The runs of a station's ski area (`/v1/ski/pistes/{id}`, ADR 0109 of the API, a few areas at first): the instance's file changes only
+# with its version, kept a day; one line per named run on the page, SKI_RUNS_SHOWN at most (the highest first). An instance without
+# the route, or an area outside its catalogue, gives none and the page draws none. NEARBY_AREAS other ski areas near a station.
+SKI_RUNS_REFRESH: Final = timedelta(hours=24)
+SKI_RUNS_SHOWN: Final = 150
+NEARBY_AREAS: Final = 4
 # The beaches of the card's Sea page (spots of the list above, chosen in the editor): the forecast of the spot hour by hour
 # (`/v1/surf/spots/{id}`) and the water at its cell (`/v1/point` with the sea) are kept as long as its verdicts; its monitored
 # bathing site (`/v1/sea/places`, a class over four years) for a day. At most MAX_BEACHES beaches are kept (the oldest asked
@@ -183,6 +189,7 @@ PLACE_TIMEOUT_S: Final = 45
 POINTS_TIMEOUT_S: Final = 45  # the API waits up to 25 s for a place, 8 at a time
 TOWNS_WEATHER_TIMEOUT_S: Final = 30  # the summary of the towns: one answer kept ready, about 165 kB compressed
 SKI_SNOW_SUMMARY_TIMEOUT_S: Final = 30  # every ski area in short: one answer kept ready, about 130 kB compressed
+SKI_PISTES_TIMEOUT_S: Final = 30  # the runs of an area: 150 kB to 1.8 MB uncompressed (Les 3 Vallées)
 IMAGE_TIMEOUT_S: Final = 30  # an image of the forecast wind: 100 to 300 kB
 IMAGE_MAX_BYTES: Final = 4_000_000  # anything larger is not one of those images
 IMAGE_PIECE_BYTES: Final = 65_536  # an image is read piece by piece, to its end
