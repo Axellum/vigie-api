@@ -360,6 +360,26 @@ def test_with_a_floor_but_no_tide_the_note_says_nothing_of_the_breaking_point() 
             "La note est calculée par Vigie : elle ne remplace pas les consignes de sécurité.") in surf
 
 
+def test_the_survey_is_not_for_navigation_unless_the_api_says_otherwise() -> None:
+    """The API sets `not_for_navigation` (true by default): an answer without the flag is still not for navigation; only a flag
+    set to false leaves the words out."""
+    data = beach()
+    del data["seabed"]["not_for_navigation"]
+    assert "(Litto3D, Licence Ouverte 2.0, pas pour la navigation)" in text(render(data)["surf"])
+    data["seabed"]["not_for_navigation"] = False
+    surf = text(render(data)["surf"])
+    assert "Shom - IGN, 2025 (Litto3D, Licence Ouverte 2.0) · relayées par Vigie" in surf and "navigation" not in surf
+
+
+def test_a_survey_with_no_floor_to_draw_is_not_credited() -> None:
+    """A survey whose profiles have nothing to draw: the pages draw no floor, and credit no survey."""
+    data = beach()
+    data["seabed"]["profiles"] = [[None] * len(row) for row in data["seabed"]["profiles"]]
+    out = render(data)
+    assert "Pas de levé du fond pour cette plage" in text(out["surf"])
+    assert "Shom" not in text(out["surf"]) and "Shom" not in text(out["plage"])
+
+
 DEMO = json.loads((CARD_FILE.parents[3] / "demo" / "data" / "biarritz.json").read_text(encoding="utf-8"))
 
 
