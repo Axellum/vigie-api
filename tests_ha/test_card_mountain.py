@@ -50,6 +50,7 @@ process.stdout.write(vm.runInContext(`(() => {
   c.mountainError = i.error || null;
   c.mtnTab = i.tab || null;
   c.mtnTime = i.time ?? null;
+  c.mtnRunsAll = !!i.runs_all;
   const page = pageMountain(c);
   return JSON.stringify({ page, pages: availablePages(c, PAGE_IDS), stations: stationsOf(config), asks: stationsOf(config).map(stationAsk),
     icons: nav(c, ['home', 'mountain'], 'mountain', true), names: nav(c, ['home', 'mountain'], 'mountain', 'names'),
@@ -71,12 +72,12 @@ def station(avalanches: str | None = "avalanches_chamonix_2026-11-27.json", **kw
 
 
 def render(mountain: Any, *, lang: str = "fr", width: int = 480, stations: Any = None, index: int = 0, error: str | None = None,
-           tab: str | None = None, time: int | None = None, view: int | None = None, now: int = EVENING) -> dict[str, Any]:
+           tab: str | None = None, time: int | None = None, view: int | None = None, now: int = EVENING, runs_all: bool = False) -> dict[str, Any]:
     config = {"stations": STATIONS if stations is None else stations}
     result = subprocess.run(
         ["node", "-e", RUNNER, str(CARD_FILE)],
         input=json.dumps({"lang": lang, "width": width, "now_ms": now * 1000, "home": CHAMONIX, "mountain": mountain, "config": config,
-                          "station": index, "error": error, "tab": tab, "time": time, "view": view}),
+                          "station": index, "error": error, "tab": tab, "time": time, "view": view, "runs_all": runs_all}),
         capture_output=True, text=True, encoding="utf-8", check=False,
     )
     assert result.returncode == 0, result.stderr

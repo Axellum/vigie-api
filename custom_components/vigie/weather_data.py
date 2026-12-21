@@ -74,6 +74,7 @@ from .const import (
     MAX_STATIONS,
     MIN_ELEVATION_M,
     MOUNTAIN_REFRESH,
+    NEARBY_AREAS,
     NORMALS_KEEP,
     NORMALS_REFRESH,
     PLACES_KEEP,
@@ -88,10 +89,13 @@ from .const import (
     SARGASSUM_GASES_KEEP,
     SARGASSUM_GASES_REFRESH,
     SEABED_REFRESH,
+    SELDOM_RETRY_S,
     SKI_AREA_NEAR_KM,
     SKI_AREAS_KM,
     SKI_AREAS_LIMIT,
     SKI_AREAS_REFRESH,
+    SKI_RUNS_REFRESH,
+    SKI_RUNS_SHOWN,
     SOIL_MOISTURE_KEEP,
     SOIL_MOISTURE_REFRESH,
     SPOTS_KEEP,
@@ -612,6 +616,28 @@ class WeatherData:
     eclipse: dict[str, Any] | None = None
 
 
+class _Seldom:
+    """A part read once a day for one key (the ski areas of a place, the runs of an area): one read at a time (``lock``), and a
+    failed read (the instance slow or away, past ``timeout``) not tried again for ``SELDOM_RETRY_S``: the page is drawn at once
+    with what is kept (``None`` before a first answer), instead of waiting for the same time-out at every opening."""
+
+    def __init__(self, period: timedelta) -> None:
+        self.slow = _Slow(period)
+        self.lock = asyncio.Lock()
+        self.failed_at: float | None = None
+
+    def _due(self) -> bool:
+        return self.slow.read_at is None or time.monotonic() - self.slow.read_at >= self.slow.period_s
+
+    async def get(self, fetch: Callable[[], Awaitable[Any]]) -> Any:
+        async with self.lock:
+            if self._due() and self.failed_at is not None and time.monotonic() - self.failed_at < SELDOM_RETRY_S:
+                return self.slow.value
+            value = await self.slow.get(fetch)
+            self.failed_at = time.monotonic() if self._due() else None
+            return value
+
+
 class _Slow:
     """A part read far less often than the weather: kept for ``period``; a 404 is kept as "nothing there" for the same time; a
     failure keeps the last value and is asked again at the next read.
@@ -752,8 +778,8 @@ def mountain_snow(answer: Any) -> dict[str, Any] | None:
 # --------------------------------------------------------------------------------------------------------------- ski areas
 # The altitudes of a station typed by nobody: those of its ski area (`/v1/ski/areas`), the lowest and the highest end of its lifts.
 # What the editor and the page keep of an area: its name, how far it is, its two altitudes, and its country (the credit of the
-# altitudes: the IGN in France, Copernicus elsewhere).
-_SKI_AREA_KEEP = ("id", "name", "distance_km", "foot_m", "top_m", "country")
+# altitudes: the IGN in France, Copernicus elsewhere), and where it stands (the page opens an area near as a station there).
+_SKI_AREA_KEEP = ("id", "name", "distance_km", "foot_m", "top_m", "country", "lat", "lon")
 
 
 def ski_areas_near(answer: Any) -> list[dict[str, Any]] | None:
@@ -813,6 +839,122 @@ def pick_ski_area(areas: list[dict[str, Any]], *, area_id: str | None, name: str
     nearest = areas[0] if areas else None
     distance = nearest.get("distance_km") if nearest else None
     return nearest if isinstance(distance, int | float) and distance <= SKI_AREA_NEAR_KM else None
+
+
+# The runs of a ski area (`/v1/ski/pistes/{id}`, ADR 0109 of the API). The API gives one line per stretch of OpenStreetMap: a run is
+# often in several (Charles Bozon in 5), so the page gets one line per name in the area, from the highest point of its stretches to
+# the lowest, the way most of its drop faces (the slope of the ground under it, IGN's RGE ALTI, in the 8 sectors of the avalanche
+# bulletins' rose), and its hardest grade. A stretch without a name is no line (a link, a surface). Whether a run is open, groomed or
+# safe is not known, and nothing here says it: the runs are where they are and how they face, never a level of danger.
+SKI_RUN_GRADES = ("novice", "easy", "intermediate", "advanced", "expert", "freeride", "extreme")
+SKI_RUN_SECTORS = ("N", "NE", "E", "SE", "S", "SW", "W", "NW")
+
+
+def _metre(value: Any) -> float | None:
+    if isinstance(value, int | float) and not isinstance(value, bool) and math.isfinite(value) and MIN_ELEVATION_M <= value <= MAX_ELEVATION_M:
+        return float(value)
+    return None
+
+
+RUN_JOIN_M = 300  # an end of a stretch this close to another of its name: one run (a run of OpenStreetMap often breaks at a lift or a road)
+
+
+def _line(stretch: dict[str, Any]) -> list[tuple[float, float]]:
+    """The points of a stretch (``coords``, [lon, lat] downhill), none when it has no line."""
+    coords = stretch.get("coords")
+    if not isinstance(coords, list):
+        return []
+    return [
+        (float(pair[0]), float(pair[1]))
+        for pair in coords
+        if isinstance(pair, list | tuple) and len(pair) >= 2 and all(isinstance(v, int | float) and not isinstance(v, bool) and math.isfinite(v) for v in pair[:2])
+    ]
+
+
+def _near(ends: list[tuple[float, float]], line: list[tuple[float, float]]) -> bool:
+    """Whether an end of one stretch is within ``RUN_JOIN_M`` of a point of another (flat earth: a few hundred metres). A stretch
+    of OpenStreetMap often ends on the middle of the next, not at its end."""
+    for lon1, lat1 in ends:
+        for lon2, lat2 in line:
+            dx = (lon2 - lon1) * 111_320 * math.cos(math.radians((lat1 + lat2) / 2))
+            dy = (lat2 - lat1) * 110_540
+            if dx * dx + dy * dy <= RUN_JOIN_M * RUN_JOIN_M:
+                return True
+    return False
+
+
+def _touch(a: list[tuple[float, float]], b: list[tuple[float, float]]) -> bool:
+    """Whether two stretches touch: an end of either near the line of the other."""
+    return bool(a and b) and (_near([a[0], a[-1]], b) or _near([b[0], b[-1]], a))
+
+
+def ski_runs(answer: Any) -> dict[str, Any] | None:
+    """What the Mountain page draws of an answer of ``/v1/ski/pistes/{id}``: ``None`` when it is not one (an instance older than the
+    route answers 404); ``status`` as the API says it (``outside_coverage``: an area it has no runs of, then no run); the named runs,
+    the highest first, ``SKI_RUNS_SHOWN`` at most, and how many there are; ``aspects``, how many runs face each sector (all the named
+    runs, ``flat`` apart); the dates of OpenStreetMap and of the IGN read, and the credit.
+
+    A run is the stretches of one name (accents and capitals aside) that touch (an end of one on the line of the other), from one to the next: two runs of the
+    same name in two valleys of one area ("Variante", "Rhodos" in Les 3 Vallées) stay two lines, never one from the top of the
+    one to the foot of the other. A stretch without a line stands alone."""
+    if not isinstance(answer, dict) or not isinstance(answer.get("status"), str):
+        return None
+    out: dict[str, Any] = _pick(answer, ("status", "area_id", "name", "osm_data_utc", "ign_read_utc", "attribution"))
+    by_name: dict[str, list[dict[str, Any]]] = {}
+    for stretch in answer.get("pistes") or [] if answer["status"] == "available" else []:
+        if not isinstance(stretch, dict) or not isinstance(stretch.get("name"), str) or not stretch["name"].strip():
+            continue
+        top, bottom = _metre(stretch.get("top_m")), _metre(stretch.get("bot_m"))
+        if top is None or bottom is None or top < bottom:
+            continue
+        name = " ".join(stretch["name"].split())[:60]
+        by_name.setdefault(_folded(name) or name, []).append({"name": name, "top": top, "bottom": bottom, "s": stretch, "line": _line(stretch)})
+    listed = []
+    for parts in by_name.values():
+        # The stretches that touch, gathered from one to the next (a run of 5 stretches is one chain).
+        groups: list[list[dict[str, Any]]] = []
+        for part in parts:
+            joined = [g for g in groups if any(_touch(part["line"], other["line"]) for other in g)]
+            for g in joined:
+                groups.remove(g)
+            groups.append([part] + [p for g in joined for p in g])
+        for group in groups:
+            listed.append(_one_run(group))
+    listed.sort(key=lambda r: (-r["top_m"], r["bot_m"], r["name"]))
+    out["count"] = len(listed)
+    out["aspects"] = {k: sum(1 for r in listed if r["aspect"] == k) for k in SKI_RUN_SECTORS}
+    out["runs"] = listed[:SKI_RUNS_SHOWN]
+    return out
+
+
+def _one_run(group: list[dict[str, Any]]) -> dict[str, Any]:
+    """One run of its stretches: written as its accented one ("Pylônes", not "Pylones"), from the highest top to the lowest foot,
+    its hardest grade, the summed length, and the sector most of its drop faces."""
+    name = next((p["name"] for p in group if not p["name"].isascii()), group[0]["name"])
+    run: dict[str, Any] = {"name": name, "top_m": max(p["top"] for p in group), "bot_m": min(p["bottom"] for p in group), "grade": None}
+    length, faces = 0.0, {}
+    for part in group:
+        stretch = part["s"]
+        grade = stretch.get("difficulty")
+        if grade in SKI_RUN_GRADES and (run["grade"] is None or SKI_RUN_GRADES.index(grade) > SKI_RUN_GRADES.index(run["grade"])):
+            run["grade"] = grade
+        size = stretch.get("length_3d_m")
+        if isinstance(size, int | float) and not isinstance(size, bool) and math.isfinite(size) and size > 0:
+            length += size
+        sector = stretch.get("exposure_cardinal")
+        if sector in SKI_RUN_SECTORS or sector == "flat":
+            # Weighed by the drop of the stretch: a long steep face counts more than a flat link to the lift.
+            faces[sector] = faces.get(sector, 0.0) + max(part["top"] - part["bottom"], 1.0)
+    sloped = {k: v for k, v in faces.items() if k != "flat"}
+    run["aspect"] = max(sloped, key=lambda k: (sloped[k], -SKI_RUN_SECTORS.index(k))) if sloped else ("flat" if faces else None)
+    run["top_m"], run["bot_m"] = round(run["top_m"]), round(run["bot_m"])
+    run["length_m"] = round(length) if length > 0 else None
+    return run
+
+
+def nearby_areas(areas: list[dict[str, Any]] | None, own: str | None) -> list[dict[str, Any]]:
+    """The other ski areas near a station, nearest first (``NEARBY_AREAS`` at most), its own left out: what the page lists under it."""
+    return [area for area in areas or [] if area.get("id") != own and isinstance(area.get("distance_km"), int | float)][:NEARBY_AREAS]
 
 
 def _height(area: dict[str, Any] | None, key: str) -> int | None:
@@ -1144,7 +1286,8 @@ class VigieWeatherCoordinator(DataUpdateCoordinator[WeatherData]):
         self._activities_kept: dict[str, Any] = {}  # read back from the disk, taken when a spot is asked
         self._stations: OrderedDict[tuple[float, float, int | None, int], _Station] = OrderedDict()
         self._elsewhere: OrderedDict[tuple[float, float], _Elsewhere] = OrderedDict()
-        self._ski_areas: OrderedDict[tuple[float, float], _Slow] = OrderedDict()
+        self._ski_areas: OrderedDict[tuple[float, float], _Seldom] = OrderedDict()
+        self._ski_runs: OrderedDict[str, _Seldom] = OrderedDict()  # by the id of the area
         self._beaches: OrderedDict[str, _Beach] = OrderedDict()
         self._overview = self._slow(MAP_REFRESH, MAP_KEEP, "overview")
         self._surf_overview = self._slow(MAP_REFRESH, MAP_KEEP, "surf_overview")
@@ -1454,11 +1597,24 @@ class VigieWeatherCoordinator(DataUpdateCoordinator[WeatherData]):
         """The ski areas within ``SKI_AREAS_KM`` of a station, nearest first, read once a day for each place (``None`` from an
         instance without the route, or before a first answer)."""
         key = (round(lat, 3), round(lon, 3))
-        areas = self._ski_areas.pop(key, None) or _Slow(SKI_AREAS_REFRESH)
+        areas = self._ski_areas.pop(key, None) or _Seldom(SKI_AREAS_REFRESH)
         self._ski_areas[key] = areas
         while len(self._ski_areas) > 2 * MAX_STATIONS:
             self._ski_areas.popitem(last=False)
         return ski_areas_near(await areas.get(lambda: self.client.ski_areas(lat, lon, SKI_AREAS_KM, SKI_AREAS_LIMIT)))
+
+    async def async_ski_runs(self, area_id: str) -> dict[str, Any] | None:
+        """The runs of a ski area (``ski_runs``), read once a day for each area, one read at a time; ``None`` from an instance
+        without the route, or while a failed read waits to be tried again (``_Seldom``)."""
+        runs = self._ski_runs.pop(area_id, None) or _Seldom(SKI_RUNS_REFRESH)
+        self._ski_runs[area_id] = runs
+        while len(self._ski_runs) > MAX_STATIONS:
+            self._ski_runs.popitem(last=False)
+
+        async def read() -> dict[str, Any] | None:
+            return ski_runs(await self.client.ski_pistes(area_id))  # kept trimmed: the whole answer is up to 1.8 MB
+
+        return await runs.get(read)
 
     async def async_station_areas(self, lat: float, lon: float, name: str | None) -> dict[str, Any]:
         """For the card's editor: the ski areas near a station, and the one it takes when none is chosen (``auto``, its id)."""
@@ -1477,8 +1633,11 @@ class VigieWeatherCoordinator(DataUpdateCoordinator[WeatherData]):
         an area the base is the altitude of the model's cell, and without a top nothing is read at a height (``top_m`` ``None``
         in the answer). The answer says the altitudes read and the area they come from (``area``, ``None`` when both were typed)."""
         area = None
+        # The areas near (read once a day for each place): the station's own when an altitude is left out, the others listed under
+        # the page, and the one whose runs are drawn (the area of the altitudes, else the one chosen or named, never only the nearest).
+        areas = await self.async_ski_areas(lat, lon) or []
         if top_m is None or base_m is None:
-            area = pick_ski_area(await self.async_ski_areas(lat, lon) or [], area_id=ski_area, name=name)
+            area = pick_ski_area(areas, area_id=ski_area, name=name)
             if top_m is None:
                 top_m = _height(area, "top_m")
             foot = _height(area, "foot_m")
@@ -1486,18 +1645,27 @@ class VigieWeatherCoordinator(DataUpdateCoordinator[WeatherData]):
                 base_m = foot
         heights = {"area": area, "top_m": top_m, "base_m": base_m}
         if top_m is None:
-            return {"top": None, "base": None, "avalanches": None, "snow": None, "elevation_ignored": False, **heights}
+            return {"top": None, "base": None, "avalanches": None, "snow": None, "runs": None, "nearby": [], "elevation_ignored": False, **heights}
+        runs_of = area or (pick_ski_area(areas, area_id=ski_area, name=name) if (ski_area or name) else None)
         key = (round(lat, 4), round(lon, 4), base_m, top_m)
         station = self._stations.pop(key, None) or _Station()
         self._stations[key] = station
         while len(self._stations) > MAX_STATIONS:
             self._stations.popitem(last=False)
-        async with station.lock:
-            top, base, avalanches = await asyncio.gather(
-                station.top.get(lambda: self.client.point(lat, lon, elevation_m=top_m, marine=False)),
-                station.base.get(lambda: self.client.point(lat, lon, elevation_m=base_m, marine=False)),
-                station.avalanches.get(lambda: self.client.avalanches(lat, lon)),
-            )
+
+        async def weather() -> tuple[Any, Any, Any]:
+            async with station.lock:
+                return await asyncio.gather(
+                    station.top.get(lambda: self.client.point(lat, lon, elevation_m=top_m, marine=False)),
+                    station.base.get(lambda: self.client.point(lat, lon, elevation_m=base_m, marine=False)),
+                    station.avalanches.get(lambda: self.client.avalanches(lat, lon)),
+                )
+
+        async def no_runs() -> None:
+            return None
+
+        # The runs are read with the weather, not after it: a slow read of them never holds the page longer than the weather.
+        (top, base, avalanches), runs = await asyncio.gather(weather(), self.async_ski_runs(runs_of["id"]) if runs_of else no_runs())
         top_point, base_point = mountain_point(top, top_m), mountain_point(base, base_m)
         # The snow from the base to the top: the base asked, else the altitude of the model's cell the base was read at.
         base_alt = base_m if base_m is not None else ((base_point or {}).get("coordinates") or {}).get("elevation_m")
@@ -1510,6 +1678,8 @@ class VigieWeatherCoordinator(DataUpdateCoordinator[WeatherData]):
             "base": base_point,
             "avalanches": mountain_avalanches(avalanches),
             "snow": mountain_snow(snow),
+            "runs": runs,
+            "nearby": nearby_areas(areas, (runs_of or {}).get("id")),
             # The instance answered, but without the altitude asked: older than `GET /v1/point?elevation=`.
             "elevation_ignored": (top_point is None and isinstance(top, dict) and isinstance(top.get("daily"), list))
             or (base_point is None and base_m is not None and isinstance(base, dict) and isinstance(base.get("daily"), list)),

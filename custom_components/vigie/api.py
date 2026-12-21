@@ -19,6 +19,7 @@ from .const import (
     POINT_DEVICE_TYPE,
     POINTS_TIMEOUT_S,
     PREALERT_TIMEOUT_S,
+    SKI_PISTES_TIMEOUT_S,
     SKI_SNOW_SUMMARY_TIMEOUT_S,
     STREAM_HEARTBEAT_S,
     TOWNS_WEATHER_TIMEOUT_S,
@@ -68,6 +69,8 @@ SNOW_DEPTH_PATH = "/v1/snow/depth"
 SKI_AREAS_PATH = "/v1/ski/areas"
 # Every ski area in short, its lifts and the lowest and the highest end of them among it: the size of the ski areas of the Map page.
 SKI_SNOW_SUMMARY_PATH = "/v1/ski/snow-summary"
+# The runs of a ski area, their heights and the way their slope faces (ADR 0109): `SKI_PISTES_PATH/{area_id}`.
+SKI_PISTES_PATH = "/v1/ski/pistes"
 # The beaches of the card's Sea page: the monitored bathing sites near a spot (its forecast is `SPOTS_PATH/{spot_id}`).
 SEA_PLACES_PATH = "/v1/sea/places"
 BASEMAP_PATH = "/data/basemap"  # the website's, beside the API on the public server (vigie-web `docs/basemap.md`)
@@ -446,6 +449,11 @@ class VigieClient:
         """``GET /v1/ski/snow-summary``: every ski area of ``GET /v1/ski/areas`` in short, one answer for all, with its lifts
         (``lifts``) and the lowest and the highest end of them (``foot_m``, ``top_m``). An instance older than this route answers 404."""
         return await self._get_json(SKI_SNOW_SUMMARY_PATH, None, SKI_SNOW_SUMMARY_TIMEOUT_S)
+
+    async def ski_pistes(self, area_id: str) -> Any:
+        """``GET /v1/ski/pistes/{area_id}``: the runs of a ski area, each with its highest and lowest point and the way its slope faces
+        (``status`` ``outside_coverage`` for an area the instance has no runs of). An instance older than this route answers 404."""
+        return await self._get_json(f"{SKI_PISTES_PATH}/{quote(area_id, safe='')}", None, SKI_PISTES_TIMEOUT_S)
 
     async def place_risks(self, lat: float, lon: float) -> Any:
         """``GET /v1/risks/place``: the known risks of a place in France (Géorisques). An instance older than this route answers 404."""

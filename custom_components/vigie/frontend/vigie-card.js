@@ -320,6 +320,19 @@ const TEXT = {
     mtn_no_area: 'Aucun domaine skiable du même nom ni à cette position : choisissez-le, ou saisissez l\u2019altitude du haut, dans l\u2019éditeur de la carte.',
     mtn_area_gone: 'Le domaine skiable choisi n\u2019est plus à moins de 30&nbsp;km de cette position : choisissez-en un autre dans l\u2019éditeur de la carte.',
     mtn_heights_of: 'Altitudes des remontées du domaine {n}',
+    mtn_sec_t: 'La montagne en coupe', sec_top: 'Haut', sec_base: 'Pied', sec_ground: '{d} au sol', sec_no_snow: 'pas de neige', sec_model: 'neige du modèle&nbsp;: {d}',
+    sec_snow_down: 'Neige jusqu\u2019au pied', sec_snow_mixed: 'Neige en haut, pluie au pied', sec_rain_up: 'Pluie jusqu\u2019en haut', sec_snow_top: 'Neige en haut',
+    sec_rain_top: 'Pluie en haut', sec_snow_base: 'Neige au pied', sec_rain_base: 'Pluie au pied',
+    sec_phase_note: 'Neige ou pluie d\u2019après le modèle en haut et au pied&nbsp;; il neige souvent un peu sous l\u2019iso 0&nbsp;°C.',
+    sec_schematic: 'Profil schématique, altitudes à l\u2019échelle.',
+    sec_bulletin_gone: 'Bulletin d\u2019avalanche valable jusqu\u2019à {t}&nbsp;: ses tranches ne sont plus dessinées.',
+    sec_bulletin_now: 'Bulletin d\u2019avalanche sans fin de validité&nbsp;: ses tranches ne sont dessinées que pour maintenant.',
+    runs_t: 'Pistes · {n}', runs_legend: 'haut \u2192 bas · versant', runs_all: 'Toutes les pistes ({n})', runs_fewer: 'Moins de pistes',
+    runs_faces: 'Versants des pistes', runs_bulletin: 'Pentes du bulletin', runs_flat: 'plat',
+    runs_offpiste: 'Hors des pistes, le bulletin d\u2019avalanche vise {a}.', runs_the: 'les {a}',
+    runs_safety: 'Le bulletin d\u2019avalanche concerne le hors-piste. Sur les pistes ouvertes, la sécurité est assurée par le domaine&nbsp;: suivez sa signalisation. Vigie ne sait pas si une piste est ouverte.',
+    run_grades: { novice: 'verte', easy: 'bleue', intermediate: 'rouge', advanced: 'noire', expert: 'experte', freeride: 'freeride', extreme: 'extrême' },
+    nearby_t: 'Domaines voisins', nearby_km: 'à {km}&nbsp;km',
     mtn_credit_snow: 'nivologie',
     mtn_tab_domain: 'Domaine', mtn_tab_aval: 'Avalanche', mtn_tab_alt: 'Altitude',
     mtn_ribbon_t: 'Frise 72&nbsp;h · iso 0&nbsp;°C et vent à 10&nbsp;m', mtn_ribbon_legend: 'iso 0&nbsp;°C · vent à 10&nbsp;m · rafales · précipitations',
@@ -577,6 +590,19 @@ const TEXT = {
     mtn_no_area: 'No ski area of this name nor at this position: choose it, or type the altitude of the top, in the card\u2019s editor.',
     mtn_area_gone: 'The ski area chosen is no longer within 30&nbsp;km of this position: choose another in the card\u2019s editor.',
     mtn_heights_of: 'Altitudes of the lifts of the {n} area',
+    mtn_sec_t: 'The mountain in section', sec_top: 'Top', sec_base: 'Base', sec_ground: '{d} on the ground', sec_no_snow: 'no snow', sec_model: 'snow model: {d}',
+    sec_snow_down: 'Snow down to the base', sec_snow_mixed: 'Snow up high, rain at the base', sec_rain_up: 'Rain up to the top', sec_snow_top: 'Snow up high',
+    sec_rain_top: 'Rain up high', sec_snow_base: 'Snow at the base', sec_rain_base: 'Rain at the base',
+    sec_phase_note: 'Snow or rain from the model at the top and at the base; snow often falls a little below the freezing level.',
+    sec_schematic: 'Schematic profile, heights to scale.',
+    sec_bulletin_gone: 'Avalanche bulletin valid until {t}: its bands are no longer drawn.',
+    sec_bulletin_now: 'Avalanche bulletin without an end of validity: its bands are drawn for now only.',
+    runs_t: 'Runs · {n}', runs_legend: 'top \u2192 bottom · aspect', runs_all: 'All the runs ({n})', runs_fewer: 'Fewer runs',
+    runs_faces: 'Where the runs face', runs_bulletin: 'Slopes of the bulletin', runs_flat: 'flat',
+    runs_offpiste: 'Off the runs, the avalanche bulletin names {a}.', runs_the: 'the {a}',
+    runs_safety: 'The avalanche bulletin is about off-piste. On open runs, safety is the ski area\u2019s: follow its signs. Vigie does not know whether a run is open.',
+    run_grades: { novice: 'green', easy: 'blue', intermediate: 'red', advanced: 'black', expert: 'expert', freeride: 'freeride', extreme: 'extreme' },
+    nearby_t: 'Ski areas nearby', nearby_km: '{km}&nbsp;km away',
     mtn_credit_snow: 'snowpack',
     mtn_tab_domain: 'Area', mtn_tab_aval: 'Avalanche', mtn_tab_alt: 'Altitude',
     mtn_ribbon_t: '72&nbsp;h · freezing level and wind at 10&nbsp;m', mtn_ribbon_legend: 'freezing level · wind at 10&nbsp;m · gusts · precipitation',
@@ -5536,7 +5562,7 @@ const areaCredit = (area) => (area ? (area.country === 'FR' ? ['IGN', 'OpenStree
 // only under a tab that draws it (`snowDrawn`): the Avalanche tab draws the bulletin, not the snow on the ground.
 const AIR_CREDIT = 'Air quality:'; // how the API starts the credit of the air (app/attribution.py, "cams")
 const weatherCredit = (text) => (typeof text === 'string' ? text.split(' | ').filter((part) => !part.startsWith(AIR_CREDIT)).join(' | ') : null);
-function mountainCredit(c, M, S, snowDrawn) {
+function mountainCredit(c, M, S, snowDrawn, runsDrawn = false) {
   const weather = [weatherCredit(M.top?.weather_attribution), weatherCredit(M.base?.weather_attribution)].filter(Boolean).join(' | ');
   const bulletin = typeof M.avalanches?.attribution === 'string' ? M.avalanches.attribution : '';
   const snow = snowDrawn && typeof M.snow?.attribution === 'string' ? M.snow.attribution : '';
@@ -5544,7 +5570,9 @@ function mountainCredit(c, M, S, snowDrawn) {
   const what = [/\bAROME\b/.test(weather) && 'AROME', /\bARPEGE\b/.test(weather) && 'ARPEGE', /Météo-France[^|]*\(BRA\b/.test(bulletin) && 'BRA',
     /Météo-France[^|]*nivolog/.test(snow) && c.t('mtn_credit_snow')].filter(Boolean);
   const named = names.map((n) => (n === 'Météo-France' && what.length ? `${n} (${what.join(', ')})` : n));
-  return [...named, ...areaCredit(S.area).filter((n) => !names.includes(n))];
+  // The runs: their lines are OpenStreetMap's, their heights and their slopes the IGN's (RGE ALTI).
+  const ground = [...areaCredit(S.area), ...(runsDrawn ? ['OpenStreetMap', 'IGN'] : [])];
+  return [...named, ...ground.filter((n, k) => !names.includes(n) && ground.indexOf(n) === k)];
 }
 
 // ---- the Area tab: the summary of the bulletin and of the snow, the ribbon of 72 hours under one cursor, and the table of the hours.
@@ -5757,6 +5785,255 @@ function mountainTable(c, rows, index, S) {
   return `<div class="mc-hours mtn-hours" style="grid-template-columns:max-content repeat(${n},minmax(0,1fr))"><div><b>${c.t('marine_time')}</b>${lines.map(([k, u]) => `<span>${k}${u ? ` <small>${u}</small>` : ''}</span>`).join('')}</div>${rows.slice(start, start + n).map(col).join('')}</div>`;
 }
 
+// ---- the mountain in section (sketch B of 2026-12-20, "la montagne en coupe", chosen first; the same rules as the Android app's
+// `MountainSection`, vigie-web#457): the area from its foot to its top at its heights, at the hour of the cursor of the ribbon. The
+// 0 °C level of the hour goes through `isoOfHour` (never the model's level as it comes); what falls above it and under it is what
+// the model says at each end that is wet (its own precipitation, `snowAt`); the snow on the ground of Météo-France's snow model
+// along the slope; the bands of the avalanche bulletin at their heights while it holds. The shape is a sketch and says so; the
+// heights are true. The wind is not drawn: it is the model's 10 m above the ground of its cell, not the summit's.
+
+// The heights the section spans: room under the foot and over the top, a span of 500 m at least.
+function sectionSpan(base, top) {
+  const s = Math.max(500, top - base);
+  return { lo: base - Math.max(200, s * 0.22), hi: top + Math.max(350, s * 0.42) };
+}
+// The sketch of the mountain: [across 0 to 1, height 0 (the foot) to 1 (the top)].
+const SECTION_SHAPE = [[0, 0], [0.1, 0.08], [0.2, 0.24], [0.3, 0.42], [0.38, 0.6], [0.46, 0.84], [0.53, 1], [0.6, 0.86], [0.67, 0.9],
+  [0.75, 0.66], [0.84, 0.44], [0.92, 0.26], [1, 0.14]];
+const shapeAt = (u) => {
+  for (let k = 1; k < SECTION_SHAPE.length; k++) {
+    const [u0, f0] = SECTION_SHAPE[k - 1], [u1, f1] = SECTION_SHAPE[k];
+    if (u <= u1) return f0 + ((f1 - f0) * (u - u0)) / (u1 - u0);
+  }
+  return SECTION_SHAPE[SECTION_SHAPE.length - 1][1];
+};
+// Whether an end is wet at the hour: 0.1 mm or more there (unknown: not).
+const wetMm = (v) => num(v) && v >= 0.1;
+// What falls above the line and under it at the hour, as the model says at each end that is wet (never the other end's): above it
+// the top's, under it the foot's, flakes and drops mixed where it rains at the foot and snows at the top. Nothing on the side of a
+// dry end; null when both are dry.
+function sectionFalls(top, base) {
+  const tw = wetMm(top?.precipitation_mm), bw = wetMm(base?.precipitation_mm);
+  if (!tw && !bw) return null;
+  const st = tw ? snowAt(top) : null, sb = bw ? snowAt(base) : null;
+  return { above: tw ? (st ? 'flakes' : 'drops') : null, under: bw ? (sb ? 'flakes' : st === true ? 'mixed' : 'drops') : null };
+}
+// What falls in a few words, only where something falls: never "snow up high" with the top above 0 °C (an inversion), nor a sentence
+// for rain at the top over snow at the foot.
+function sectionPhase(c, top, base) {
+  const f = sectionFalls(top, base);
+  if (!f) return '';
+  const snowTopSaid = !num(top?.temp_c) || top.temp_c <= 0;
+  if (f.above === 'flakes' && f.under === 'flakes') return c.t('sec_snow_down');
+  if (f.above === 'flakes' && f.under === 'mixed') return snowTopSaid ? c.t('sec_snow_mixed') : '';
+  if (f.above === 'drops' && f.under === 'drops') return c.t('sec_rain_up');
+  if (f.above && f.under) return '';
+  if (f.above === 'flakes') return snowTopSaid ? c.t('sec_snow_top') : '';
+  if (f.above === 'drops') return c.t('sec_rain_top');
+  return c.t(f.under === 'flakes' ? 'sec_snow_base' : 'sec_rain_base');
+}
+// The bands of the bulletin with their heights in metres (a bound that is not a height, the treeline, leaves its band out: its
+// height is not known), the parts of the day merged (the highest level a band takes), clipped to the section.
+function sectionBands(A, sp) {
+  const b = A?.status === 'active' ? (Array.isArray(A.bulletins) ? A.bulletins : [])[0] : null;
+  if (!b) return { b: null, bands: [] };
+  const height = (v) => (v === undefined || v === null ? null : typeof v === 'string' && /^\d+$/.test(v) ? Number(v) : num(v) ? v : NaN);
+  const kept = new Map();
+  for (const r of Array.isArray(b.danger_ratings) ? b.danger_ratings : []) {
+    if (!r || !num(r.level) || r.level < 1 || r.level > 5) continue;
+    const lo = height(r.elevation?.lower_bound), hi = height(r.elevation?.upper_bound);
+    if (Number.isNaN(lo) || Number.isNaN(hi)) continue;
+    const key = `${lo}|${hi}`;
+    kept.set(key, { level: Math.max(r.level, kept.get(key)?.level || 0), lo, hi });
+  }
+  const bands = [...kept.values()].map((x) => ({ level: x.level, lo: Math.max(x.lo ?? sp.lo, sp.lo), hi: Math.min(x.hi ?? sp.hi, sp.hi), at: num(x.lo) && x.lo > sp.lo && x.lo < sp.hi ? x.lo : null }))
+    .filter((x) => x.hi > x.lo);
+  return { b, bands };
+}
+// The bulletin does not hold at the hour: past its validity, or, without one, at any hour but the first. Its words then, else ''.
+function bulletinGone(c, b, t, first) {
+  const until = isoTs(b.valid_until);
+  if (until === null) return first ? '' : c.t('sec_bulletin_now');
+  return t < until ? '' : c.t('sec_bulletin_gone', { t: mountainTime(c, { t: until }) });  // always with its day: read from another day
+}
+// The snow on the ground at a height: the model's level nearest it, within 400 m; null without one.
+function groundAt(levels, m) {
+  const near = levels.reduce((a, l) => (!a || Math.abs(l.elevation_m - m) < Math.abs(a.elevation_m - m) ? l : a), null);
+  return near && Math.abs(near.elevation_m - m) <= 400 ? near.depth_cm : null;
+}
+
+function mountainSection(c, rows, index, S, M) {
+  if (!num(S.top_m) || !num(S.base_m) || S.top_m <= S.base_m || rows.length < 2) return '';
+  const P = c.P, w = c.W, row = rows[index], top = row.top, base = row.base, fs = c.wide ? 12 : 11;
+  const H = c.wide ? 250 : 224, sp = sectionSpan(S.base_m, S.top_m);
+  const Y = (z) => 14 + (H - 30) * (1 - (z - sp.lo) / (sp.hi - sp.lo));
+  const { b, bands } = sectionBands(M.avalanches, sp), gone = b ? bulletinGone(c, b, row.t, index === 0) : '';
+  const shown = gone ? [] : bands, bandW = shown.length ? 22 : 0;
+  // The mountain from x0 to x1, its foot on the floor of the valley on the left.
+  const x0 = Math.round(w * 0.2), x1 = w - bandW - (bandW ? 34 : 6);
+  const yTop = Y(S.top_m), yBase = Y(S.base_m), X = (u) => x0 + u * (x1 - x0), Z = (u) => S.base_m + shapeAt(u) * (S.top_m - S.base_m);
+  const halo = 'stroke="var(--vc-carte)" stroke-width="3" paint-order="stroke"';
+  const word = (t, x, y, fill, anchor = 'start', weight = 700, size = fs) => `<text x="${r1(x)}" y="${r1(y)}" font-size="${size}" font-weight="${weight}" fill="${fill}" text-anchor="${anchor}" ${halo}>${t}</text>`;
+  let s = '', words = '';
+  // the night behind the mountain
+  if (top?.is_day === false) s += `<rect x="0" y="0" width="${r1(w)}" height="${H}" fill="${P.nuitJours}" fill-opacity="${P.nuitJoursA}" rx="10"/>`;
+  // the bands of the bulletin on the right, at their heights, with the height where the level changes
+  shown.forEach((x) => {
+    const col = P[avalancheTone(x.level)], y1 = Y(x.hi), y2 = Y(x.lo);
+    s += `<rect x="${r1(w - bandW)}" y="${r1(y1)}" width="${bandW}" height="${r1(Math.max(2, y2 - y1))}" fill="${col}" fill-opacity=".9"/>`;
+    if (y2 - y1 >= 14) words += `<text x="${r1(w - bandW / 2)}" y="${r1((y1 + y2) / 2 + 4)}" font-size="12" font-weight="700" fill="${P.sur}" text-anchor="middle">${x.level}</text>`;
+    if (num(x.at)) words += word(String(Math.round(x.at)).replace(/\B(?=(\d{3})+(?!\d))/g, c.lang === 'fr' ? '&nbsp;' : ','), w - bandW - 3, Y(x.at) + 4, P.t2, 'end', 600, fs - 1);
+  });
+  // the ground: the floor of the valley, then the mountain
+  const pts = [];
+  for (let k = 0; k <= 48; k++) pts.push([X(k / 48), Y(Z(k / 48))]);
+  s += `<path d="M0 ${r1(yBase)}L${pts.map(([x, y]) => `${r1(x)} ${r1(y)}`).join('L')}L${r1(x1 + (bandW ? 30 : 6))} ${r1(Y(Z(1)) + 6)}L${r1(x1 + (bandW ? 30 : 6))} ${H}L0 ${H}Z" fill="${P.creux}" stroke="${P.t4}" stroke-width="1.2"/>`;
+  // the snow on the ground along the slope, as thick as it is deep (to 2.5 m), where the model gives some
+  const N = M.snow, levels = summarySnow(N);
+  if (levels.length) {
+    const depthAt = (z) => {
+      if (z <= levels[0].elevation_m) return levels[0].depth_cm;
+      for (let k = 1; k < levels.length; k++) {
+        const a = levels[k - 1], e = levels[k];
+        if (z <= e.elevation_m) return a.depth_cm + ((e.depth_cm - a.depth_cm) * (z - a.elevation_m)) / (e.elevation_m - a.elevation_m);
+      }
+      return levels[levels.length - 1].depth_cm;
+    };
+    let run = [];
+    const flush = () => {
+      if (run.length > 1) s += `<path d="M${run.map(([x, y]) => `${r1(x)} ${r1(y)}`).join('L')}L${run.slice().reverse().map(([x, y, t]) => `${r1(x)} ${r1(y + t)}`).join('L')}Z" fill="${P.icon.neige}" fill-opacity=".92"/>`;
+      run = [];
+    };
+    pts.forEach(([x, y], k) => {
+      const cm = depthAt(Z(k / 48));
+      if (cm >= 1) run.push([x, y, 2 + Math.min(cm, 250) / 250 * 7]); else flush();
+    });
+    flush();
+  }
+  // what falls: above the turn the top's, under it the foot's
+  const f = sectionFalls(top, base);
+  if (f) {
+    const g = isoOfHour(top, base, S);
+    const cuts = g && !g.inversion && (g.kind === 'model' || g.kind === 'derived') && g.m > S.base_m && g.m < S.top_m;
+    const split = Y(cuts ? g.m : (S.base_m + S.top_m) / 2), from = 18, to = yBase - 4;
+    const mm = Math.max(...[top?.precipitation_mm, base?.precipitation_mm].filter(num)), n = Math.min(70, Math.round(14 + mm * 22));
+    for (let i = 0; i < n; i++) {
+      const y = from + (((i * 53) % 89) / 89) * (to - from), above = y < split, kind = above ? f.above : f.under;
+      if (!kind) continue;
+      const x = x0 - 12 + (((i * 73 + 11) % 97) / 97) * (x1 - x0 + 24), drop = kind === 'drops' || (kind === 'mixed' && i % 2 === 0);
+      s += drop ? `<path d="M${r1(x + 1.2)} ${r1(y - 4)}L${r1(x - 1.2)} ${r1(y + 4)}" stroke="${P.pluie}" stroke-width="1.8" stroke-linecap="round"/>`
+        : `<circle cx="${r1(x)}" cy="${r1(y)}" r="2.3" fill="${P.icon.neige}" stroke="${P.t4}" stroke-width=".6"/>`;
+    }
+  }
+  // the heights of the top and of the foot: dashed lines from the left, their names, heights and temperatures
+  const temp = (v) => (num(v) ? ` <tspan fill="${tempColour(P, v)}">${c.fmt(v)}\u00b0</tspan>` : '');
+  s += `<line x1="0" x2="${r1(X(0.53))}" y1="${r1(yTop)}" y2="${r1(yTop)}" stroke="${P.t3}" stroke-dasharray="4 4"/>`;
+  words += word(`${c.t('sec_top')} ${metres(c, S.top_m)}${temp(top?.temp_c)}`, 4, yTop - 5, P.t2);
+  words += word(`${c.t('sec_base')} ${metres(c, S.base_m)}${temp(base?.temp_c)}`, 4, yBase - 5, P.t2);
+  // the depth of the snow at the top and at the foot, and the day of the model when it is not today's
+  if (levels.length) {
+    const said = (cm) => (num(cm) ? (cm < 0.5 ? c.t('sec_no_snow') : c.t('sec_ground', { d: snowDepth(c, cm) })) : '');
+    const atTop = said(groundAt(levels, S.top_m)), atBase = said(groundAt(levels, S.base_m));
+    if (atTop) words += word(atTop, X(0.53), yTop + 2 * fs + 10, P.texte, 'middle', 600, fs - 1);  // inside the mountain, under its top
+    if (atBase) words += word(atBase, 4, yBase + fs + 3, P.texte, 'start', 600, fs - 1);
+    const day = /^\d{4}-\d{2}-\d{2}$/.test(N.model_date || '') ? Date.parse(`${N.model_date}T12:00:00Z`) / 1000 : null;
+    if (day !== null && c.dayKey(day) !== c.dayKey(c.now)) words += word(c.t('sec_model', { d: snowDayWord(c, day) }), 4, H - 6, P.t3, 'start', 600, fs - 1);
+  }
+  // the 0 °C level: at its height, pinned to an edge with an arrow when it is beyond it, or at the one end that says where it is
+  const g = isoOfHour(top, base, S);
+  if (g) {
+    let y, label;
+    if (g.kind === 'model' || g.kind === 'derived') {
+      // the figure of the table at the same hour (`isoFigure`): one level for one hour on the page
+      label = `${g.kind === 'derived' ? '\u2248&nbsp;' : ''}0&nbsp;\u00b0C \u00b7 ${metres(c, isoFigure(g))}`;
+      y = g.m > sp.hi ? 20 : g.m < sp.lo ? H - 22 : Y(g.m);
+      if (g.m > sp.hi) label += ' \u25B2'; else if (g.m < sp.lo) label += ' \u25BC';
+    } else {
+      const oneEnd = (g.kind === 'below' && g.at === 'top') || (g.kind === 'above' && g.at === 'base');
+      label = `${c.t(`iso_${g.kind}_${g.at}`)} ${g.kind === 'below' ? '\u25BC' : '\u25B2'}`;
+      y = oneEnd ? Y(g.m) : g.kind === 'below' ? H - 22 : 20;
+    }
+    s += `<line x1="0" x2="${r1(w - bandW)}" y1="${r1(y)}" y2="${r1(y)}" stroke="${P.pluie}" stroke-width="2" stroke-dasharray="7 4"/>`;
+    // over the line, or under it where the words of the top stand just above it
+    const under = Math.abs(y - (yTop - 5)) < fs + 4 || y < fs + 6;
+    words += word(label, x1 - 2, under ? y + fs + 3 : y - 5, P.pluie, 'end');
+  }
+  const aria = [c.t('mtn_sec_t'), mountainTime(c, row), sectionPhase(c, top, base)].filter(Boolean).join(', ');
+  return `<svg class="sec-svg" viewBox="0 0 ${r1(w)} ${H}" width="${r1(w)}" height="${H}" role="img" aria-label="${esc(aria.replace(/&nbsp;/g, ' '))}">${s}${words}</svg>`;
+}
+// The section with its title (the hour of the cursor), what falls, and the notes under it: why its 0 °C level is not the model's,
+// how snow and rain are told apart, whether the bulletin still holds, the shape a sketch.
+function mountainSectionBox(c, rows, index, S, M) {
+  const svg = mountainSection(c, rows, index, S, M);
+  if (!svg) return '';
+  const row = rows[index], phase = sectionPhase(c, row.top, row.base), { b } = sectionBands(M.avalanches, sectionSpan(S.base_m, S.top_m));
+  const when = `${index === 0 ? `${c.t('mp_now')} \u00b7 ` : ''}${mountainTime(c, row)}`;
+  const notes = [isoNote(c, [isoOfHour(row.top, row.base, S)]).replace(/^<div class="note" style="margin-top:2px">|<\/div>$/g, ''),
+    phase ? c.t('sec_phase_note') : '', b ? bulletinGone(c, b, row.t, index === 0) : '', c.t('sec_schematic')].filter(Boolean);
+  return `${section(c.t('mtn_sec_t'), when)}${phase ? `<div class="sec-ph">${phase}</div>` : ''}${svg}<div class="note">${notes.join(' ')}</div>`;
+}
+
+// ---- the runs of the area (ADR 0109 of the API, a few areas at first): one line per named run, its highest and lowest point, the
+// way most of its slope faces. They are facts of the ground, never crossed with the level of danger: the runs are not coloured by the
+// bulletin, and the link with it is read on two roses side by side (where the runs face, the slopes the bulletin names), with the
+// fixed words under them (the study of 2026-12-20). Nothing when the instance has no runs for the area.
+const RUN_GRADE_COLOUR = { novice: '#2E9E55', easy: '#2F80ED', intermediate: '#E5484D', advanced: '#16191D', expert: '#16191D', freeride: '#16191D', extreme: '#16191D' };
+const RUNS_FIRST = 12;
+function runsOf(M) {
+  const R = M?.runs;
+  return R && R.status === 'available' && Array.isArray(R.runs) ? R.runs.filter((r) => r && typeof r.name === 'string' && num(r.top_m) && num(r.bot_m)) : [];
+}
+// The rose of the runs: each sector as dark as its share of the runs.
+function runsRose(c, counts, size) {
+  const r = size / 2, r0 = r * 0.3, cx = r, cy = r + 12, at = (a, rr) => `${r1(cx + rr * Math.sin(rad(a)))} ${r1(cy - rr * Math.cos(rad(a)))}`;
+  const most = Math.max(1, ...ASPECTS.map((a) => counts[a] || 0));
+  let s = `<svg width="${size}" height="${size + 12}" viewBox="0 0 ${size} ${size + 12}" style="flex:none" aria-hidden="true">` +
+    `<text x="${cx}" y="9" font-size="10" font-weight="700" fill="${c.P.t3}" text-anchor="middle">${c.t('aspect_names')[0]}</text>`;
+  ASPECTS.forEach((a, i) => {
+    const a1 = i * 45 - 22.5, a2 = i * 45 + 22.5, n = counts[a] || 0;
+    s += `<path d="M${at(a1, r0)} L${at(a1, r)} A${r} ${r} 0 0 1 ${at(a2, r)} L${at(a2, r0)} A${r1(r0)} ${r1(r0)} 0 0 0 ${at(a1, r0)} Z" fill="${n ? c.P.t2 : c.P.creux}"${n ? ` fill-opacity="${r1(0.25 + (0.75 * n) / most)}"` : ''} stroke="var(--vc-carte)" stroke-width="1.5"/>`;
+  });
+  return s + '</svg>';
+}
+function mountainRuns(c, M, S, all) {
+  const runs = runsOf(M), R = M?.runs;
+  if (!runs.length) return '';
+  const P = c.P, names = c.t('aspect_names'), count = num(R.count) ? R.count : runs.length;
+  const lo = Math.min(S.base_m ?? Infinity, ...runs.map((r) => r.bot_m)), hi = Math.max(S.top_m ?? -Infinity, ...runs.map((r) => r.top_m));
+  const dot = (g) => {
+    // a black run black, ringed so that it is seen on the dark theme; one harder than black twice ringed
+    const col = RUN_GRADE_COLOUR[g], ring = g === 'advanced' ? `;box-shadow:0 0 0 1.5px ${P.t3}` : col === '#16191D' ? `;box-shadow:0 0 0 1.5px ${P.t3},0 0 0 3px var(--vc-carte),0 0 0 4.5px ${P.t3}` : '';
+    return col ? `<i class="rg" style="background:${col}${ring}" title="${c.t('run_grades')[g] || ''}"></i>` : '<i class="rg"></i>';
+  };
+  const face = (a) => (a === 'flat' ? c.t('runs_flat') : ASPECTS.includes(a) ? names[ASPECTS.indexOf(a)] : '');
+  const bar = (r) => {
+    const span = Math.max(1, hi - lo), l = ((r.bot_m - lo) / span) * 100, h = Math.max(3, ((r.top_m - r.bot_m) / span) * 100);
+    return `<span class="rb"><i style="left:${r1(l)}%;width:${r1(Math.min(h, 100 - l))}%"></i></span>`;
+  };
+  const list = all ? runs : runs.slice(0, RUNS_FIRST);
+  const lines = list.map((r) => `<div class="rl"${r.grade ? ` aria-label="${esc(`${r.name}, ${c.t('run_grades')[r.grade] || ''}`)}"` : ''}>${dot(r.grade)}<b>${esc(r.name)}</b>` +
+    `<span class="rh">${metres(c, r.top_m).replace('&nbsp;m', '')}&nbsp;\u2192&nbsp;${metres(c, r.bot_m)}</span><span class="ra">${face(r.aspect)}</span>${bar(r)}</div>`).join('');
+  const more = runs.length > RUNS_FIRST ? `<button type="button" class="lien" data-mtn-runs="1">${all ? c.t('runs_fewer') : c.t('runs_all', { n: runs.length })}</button>` : '';
+  // the two roses: where the runs face, and the slopes the bulletin names (its colour), when it names some
+  const counts = R.aspects && typeof R.aspects === 'object' ? R.aspects : {};
+  const size = c.W >= 360 ? 74 : 64, A = M.avalanches, b = A?.status === 'active' ? (Array.isArray(A.bulletins) ? A.bulletins : [])[0] : null;
+  const parts = b ? avalParts(c, b) : null, level = b ? avalTop(b, A, parts.bands) : null;
+  const roses = [`<div class="rr">${runsRose(c, counts, size)}<span>${c.t('runs_faces')}</span></div>`];
+  if (parts?.on.size) roses.push(`<div class="rr">${aspectRose(c, parts.on, level ? P[avalancheTone(level)] : P.t3, size)}<span>${c.t('runs_bulletin')}</span></div>`);
+  const offpiste = parts?.on.size ? c.t('runs_offpiste', { a: parts.on.size >= 8 ? c.t('aspects_all') : c.t('runs_the', { a: aspectsText(c, [...parts.on]) }) }) : '';
+  return `<div class="bloc runs">${section(c.t('runs_t', { n: count }), c.t('runs_legend'))}<div class="rrs">${roses.join('')}</div>` +
+    `<div class="note">${[offpiste, c.t('runs_safety')].filter(Boolean).join(' ')}</div><div class="rls">${lines}</div>${more}</div>`;
+}
+
+// ---- the other ski areas near the station (`nearby` of the answer, nearest first): each opens as a station of the page.
+function mountainNearby(c, M) {
+  const list = (Array.isArray(M?.nearby) ? M.nearby : []).filter((a) => a && typeof a.id === 'string' && typeof a.name === 'string' && num(a.lat) && num(a.lon));
+  if (!list.length) return '';
+  const rows = list.map((a) => `<button type="button" class="nb" data-open-area="${esc(a.id)}"><b>${esc(a.name)}</b>` +
+    `<span>${[num(a.foot_m) && num(a.top_m) ? `${metres(c, a.foot_m).replace('&nbsp;m', '')}&nbsp;\u2013 ${metres(c, a.top_m)}` : '', num(a.distance_km) ? c.t('nearby_km', { km: c.fmt(a.distance_km, a.distance_km < 10 ? 1 : 0) }) : ''].filter(Boolean).join(' \u00b7 ')}</span></button>`).join('');
+  return `<div class="bloc">${section(c.t('nearby_t'))}<div class="nbs">${rows}</div></div>`;
+}
+
 // The Mountain page: the stations as chips and three tabs (Area, Avalanche, Altitude), as the Sea page has its own (sketch B of
 // 2026-12-19). The tab and the hour of the ribbon are kept while the page stays (`_mtnTab`, `_mtnTime`).
 function pageMountain(c) {
@@ -5780,7 +6057,7 @@ function pageMountain(c) {
   const top = M.top || null, base = M.base || null;
   const tab = MOUNTAIN_TABS.some(([id]) => id === c.mtnTab) ? c.mtnTab : 'domain';
   // The snow on the ground is drawn in the summary of the Area tab and in the block of the Altitude tab, never in the Avalanche tab.
-  const credit = foot(c, mountainCredit(c, M, S, tab === 'domain' ? summarySnow(M.snow).length > 0 : tab === 'altitude' && snowShown(M.snow)));
+  const credit = foot(c, mountainCredit(c, M, S, tab === 'domain' ? summarySnow(M.snow).length > 0 : tab === 'altitude' && snowShown(M.snow), tab === 'domain' && runsOf(M).length > 0));
   const switcher = `<div class="mc-switch mtn-tabs">${MOUNTAIN_TABS.map(([id, key]) => `<button type="button" data-mtn-tab="${id}" aria-pressed="${id === tab}">${c.t(key)}</button>`).join('')}</div>`;
   const headRow = `<div class="mc-head">${chips}${switcher}</div>`;
   const sentence = head(top ? mountainSentence(mc, top, base) : '');
@@ -5802,12 +6079,16 @@ function pageMountain(c) {
     if (rows.length >= 6) {
       const index = Math.max(0, rows.findIndex((r) => r.t === c.mtnTime));
       // What the events redraw without drawing the page again (a finger moving the range must keep the range in the page).
-      c.mountainView = { rows, view: (k) => ({ ribbon: mountainRibbonView(mc, rows, k, S), table: mountainTable(mc, rows, k, S), time: mountainTime(mc, rows[k]) }) };
-      ribbon = `<div class="bloc">${section(c.t('mtn_ribbon_t'), c.wide ? c.t('mtn_ribbon_legend') : '')}${mountainRibbonBox(mc, rows, index, S)}</div>` +
+      c.mountainView = { rows, view: (k) => ({ ribbon: mountainRibbonView(mc, rows, k, S), table: mountainTable(mc, rows, k, S), time: mountainTime(mc, rows[k]), section: mountainSectionBox(mc, rows, k, S, M) }) };
+      const cut = mountainSectionBox(mc, rows, index, S, M);
+      ribbon = (cut ? `<div class="bloc mtn-sec">${cut}</div>` : '') +
+        `<div class="bloc">${section(c.t('mtn_ribbon_t'), c.wide ? c.t('mtn_ribbon_legend') : '')}${mountainRibbonBox(mc, rows, index, S)}</div>` +
         `<div class="mtn-body">${mountainTable(mc, rows, index, S)}</div>${rows.some((r) => num(r.top.precipitation_mm) && r.top.precipitation_mm >= 0.1) ? `<div class="note" style="margin-top:2px">${c.t('mtn_phase_note')}</div>` : ''}` +
         isoNote(mc, rows.map((r) => isoOfHour(r.top, r.base, S)));
     }
-    body = `<div class="pile" style="gap:12px">${summary}${ribbon}${!summary && !ribbon ? `<div class="vide">${c.t('error')}</div>` : ''}</div>`;
+    // The section and its hours first (sketch B), then the runs, the bulletin in short, the areas near.
+    const runs = mountainRuns(mc, M, S, !!c.mtnRunsAll), near = mountainNearby(mc, M);
+    body = `<div class="pile" style="gap:12px">${ribbon}${runs}${summary}${near}${!summary && !ribbon ? `<div class="vide">${c.t('error')}</div>` : ''}</div>`;
   }
   return `<div class="pile mtn" style="gap:12px">${headRow}${sentence}${body}</div>${credit}`;
 }
@@ -7447,6 +7728,17 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .mtn-hours i{font-style:normal;font-weight:700}
 .mc-hours.mtn-hours button[aria-pressed=true]{color:var(--vc-texte);background:color-mix(in srgb,var(--vc-accent) 20%,transparent);box-shadow:inset 0 0 0 1.5px var(--vc-accent)}
 .mtn-hours b{font-weight:700}
+.mtn-sec svg{display:block}.sec-ph{font-size:15px;font-weight:700;color:var(--vc-texte)}
+.rrs{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-end}.rr{display:flex;flex-direction:column;align-items:center;gap:2px}.rr span{font-size:11px;color:var(--vc-t3);text-align:center;max-width:110px}
+.rls{display:flex;flex-direction:column;margin-top:4px}
+.rl{display:grid;grid-template-columns:12px minmax(0,1fr) auto 26px;grid-template-rows:auto 5px;column-gap:8px;align-items:center;padding:5px 0;border-bottom:1px solid var(--vc-filet)}
+.rl b{font-size:13.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rh{font-size:12.5px;color:var(--vc-t2);white-space:nowrap;font-variant-numeric:tabular-nums}.ra{font-size:12.5px;font-weight:700;color:var(--vc-t2);text-align:right}
+.rg{width:10px;height:10px;border-radius:50%;display:block}
+.rb{grid-column:2 / 5;position:relative;height:3px;background:var(--vc-filet);border-radius:2px;margin-top:3px}.rb i{position:absolute;top:0;bottom:0;background:var(--vc-t3);border-radius:2px}
+.runs .lien{align-self:flex-start;margin-top:6px;background:none;cursor:pointer;font-family:inherit}
+.nbs{display:flex;flex-direction:column;gap:6px}
+.nb{display:flex;justify-content:space-between;align-items:baseline;gap:10px;border:1.5px solid var(--vc-filet);border-radius:12px;padding:8px 12px;background:none;color:var(--vc-texte);font-family:inherit;cursor:pointer;text-align:left;min-width:0}
+.nb b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nb span{font-size:12.5px;color:var(--vc-t3);white-space:nowrap}
 .mc-wind{gap:12px}.mc-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:7px}
 .mc-summary .bt .v{font-size:21px}
 .mc-profiles{display:flex;justify-content:center;gap:4px}
@@ -10479,7 +10771,14 @@ class VigieCard extends HTMLElement {
   }
   _mapOpenMountain(id) {
     const t = this._mapSel?.kind === 'town' && this._mapSel.id === id ? this._mapSel.town : null;
-    if (!t) return;
+    if (t) this._openArea(t, id);
+  }
+  // A ski area listed under the Mountain page (`nearby` of its answer): the same, from the page itself.
+  _openNearbyArea(id) {
+    const a = (Array.isArray(this._mountain?.nearby) ? this._mountain.nearby : []).find((x) => x && x.id === id);
+    if (a && num(a.lat) && num(a.lon)) this._openArea({ name: a.name, lat: a.lat, lon: a.lon }, id);
+  }
+  _openArea(t, id) {
     this._touched = Date.now();
     if (!this._stationAway) this._stationBefore = this._station || 0;
     this._stationAway = true;
@@ -10487,7 +10786,7 @@ class VigieCard extends HTMLElement {
     this._tempStation = own >= 0 ? null : { name: t.name, latitude: t.lat, longitude: t.lon, ski_area: id };
     this._config = { ...this._config, _tempStation: this._tempStation };
     this._station = this._stationOpened = own >= 0 ? own : stationsOf(this._config).length - 1;
-    this._page = 'mountain'; this._mtnTab = null; this._mtnTime = null;
+    this._page = 'mountain'; this._mtnTab = null; this._mtnTime = null; this._mtnRunsAll = false;
     this._fetchMountain();
     this._render();
   }
@@ -11095,13 +11394,15 @@ class VigieCard extends HTMLElement {
     index = clamp(Math.round(index), 0, v.rows.length - 1);
     this._touched = Date.now();
     this._mtnTime = index ? v.rows[index].t : null;
-    const { ribbon, table, time } = v.view(index), input = el.querySelector('[data-mtn-range]');
+    const { ribbon, table, time, section: cutHtml } = v.view(index), input = el.querySelector('[data-mtn-range]');
     if (input) { input.value = index; input.setAttribute('aria-valuetext', time); }
     const step = this.shadowRoot.activeElement?.closest?.('[data-mtn-step]')?.dataset.mtnStep; // the pill is drawn again: its arrow
     el.querySelector('.mc-rv').innerHTML = ribbon;
     if (step !== undefined) { const arrow = el.querySelector(`[data-mtn-step="${step}"]`); (arrow && !arrow.disabled ? arrow : input)?.focus({ preventScroll: true }); }
     const focus = this.shadowRoot.activeElement?.closest?.('.mtn-hours button');
     el.querySelector('.mtn-body').innerHTML = table;
+    const cut = el.querySelector('.mtn-sec');
+    if (cut && cutHtml) cut.innerHTML = cutHtml;
     if (focus) el.querySelector('.mtn-hours [aria-pressed=true]')?.focus({ preventScroll: true });
     this._grow();
   }
@@ -11160,13 +11461,15 @@ class VigieCard extends HTMLElement {
       });
       root.addEventListener('click', (ev) => {
         // The Mountain page: its tabs, and the hour of its ribbon (the arrows, the table, "now").
-        const mtn = ev.target.closest('[data-mtn-tab],[data-mtn-hour],[data-mtn-step]');
+        const mtn = ev.target.closest('[data-mtn-tab],[data-mtn-hour],[data-mtn-step],[data-mtn-runs],[data-open-area]');
         if (!mtn) return;
         ev.stopPropagation();
         const d = mtn.dataset;
         this._touched = Date.now();
         if (d.mtnHour !== undefined) { this._selectMountainHour(Number(d.mtnHour)); return; }
         if (d.mtnStep !== undefined) { this._selectMountainHour(Number(root.querySelector('[data-mtn-range]')?.value || 0) + Number(d.mtnStep)); return; }
+        if (d.mtnRuns !== undefined) { this._mtnRunsAll = !this._mtnRunsAll; this._render(); return; }
+        if (d.openArea !== undefined) { this._openNearbyArea(d.openArea); return; }
         this._mtnTab = d.mtnTab;
         this._render();
         root.querySelector('.page').scrollTop = 0;
@@ -11327,7 +11630,7 @@ class VigieCard extends HTMLElement {
     const lang = this._lang || 'en';
     this._dropTemps();
     if (this._page !== 'sea') { this._seaTime = null; this._seaProfile = null; this._seaTab = this._seaDefault; }
-    if (this._page !== 'mountain') { this._mtnTab = null; this._mtnTime = null; }  // the tab and the hour of the Mountain page last while it stays
+    if (this._page !== 'mountain') { this._mtnTab = null; this._mtnTime = null; this._mtnRunsAll = false; }  // the tab and the hour of the Mountain page last while it stays
     const S = this._stationNow();
     if (S && stationKey(this._config, S) !== this._mKey) { this._mKey = stationKey(this._config, S); this._mountain = lastAnswer(this._mKey); this._mError = null; }
     const Bn = this._beachNow();
@@ -11364,6 +11667,7 @@ class VigieCard extends HTMLElement {
     c.seaProfile = this._seaProfile;
     c.mtnTab = this._mtnTab || 'domain';
     c.mtnTime = this._mtnTime ?? null;
+    c.mtnRunsAll = !!this._mtnRunsAll;
     c.knots = this._knots !== false;
     c.keepError = this._keepError || null;
     c.mapAvailable = !['unknown_command', 'not_found'].includes(this._mapError);
