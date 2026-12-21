@@ -345,9 +345,10 @@ class HourlyWeatherPoint(BaseModel):
     is_day: Optional[bool] = Field(default=None, description="True during local daylight, False at night, null when unknown")
     freezing_level_m: Optional[int] = Field(
         default=None,
-        description="Freezing level (iso 0): the altitude of the 0 °C isotherm, in m above sea level, as Open-Meteo gives it from its "
-        "global models (also on the hours of the Météo-France models, which have none). When the air is below 0 °C down to the "
-        "ground, the models give a height near their own ground. Null when no model gives it (MET Norway)",
+        description="Freezing level (iso 0): the altitude of the 0 °C isotherm, in m above sea level, from GFS 0.25° alone through "
+        "Open-Meteo (also on the hours of the Météo-France models, which have none), asked without the altitude: the same at every "
+        "`elevation` asked at a place. A model of about 25 km: in a valley or below a summit the air at the ground can be on the "
+        "other side of 0 °C (compare with `temp_c`). Null when it cannot be read; never another model's (ADR 0103)",
     )
 
 

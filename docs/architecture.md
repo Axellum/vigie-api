@@ -240,7 +240,8 @@ The number of calls to the providers must not grow with the number of clients. W
   (current conditions, 15-minute rain, four days), Open-Meteo's daily part (rain probability, later days, cloud cover) and the UV grid
   of Météo-France together, and `merge_france_bundle` joins them field by field. Any failure of the gateway returns to the Open-Meteo
   path below; a failure of the two others only leaves out what they would have given. With the hours (`compact=false`), Open-Meteo's
-  hourly part is asked too, for the freezing level the models do not give (`with_freezing_level`) and for the rain of the hours after
+  hourly part is asked too, for the freezing level the models do not give (that of GFS 0.25° alone, read with it and the same at every
+  altitude, ADR 0103: `with_freezing_level`) and for the rain of the hours after
   theirs, up to the 14th day (`with_rain_hours`, read by `rain_hourly_of` into `rain_hourly`), and for the clouds by level and
   the solar radiation of the same hours (`with_sky_hours`, read by `sky_hourly_of` into `sky_hourly`), and for their temperature
   (`with_temp_hours`, read by `temp_hourly_of` into `temp_hourly`) and weather code (`with_code_hours`, read by `code_hourly_of` into `code_hourly`).

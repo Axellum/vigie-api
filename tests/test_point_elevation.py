@@ -15,8 +15,8 @@ from app.attribution import credit_text
 from app.collectors.grid import elevation_key
 from app.collectors.meteofrance_overseas import MeteoFranceOverseasCollector
 from app.collectors.meteofrance_weather import HOURLY_ASKED_HOURS, MeteoFranceWeatherCollector, with_freezing_level
-from app.collectors.weather import MetNorwayCollector, OpenMeteoCollector
-from app.models.schemas import DeviceType, HourlyWeatherPoint
+from app.collectors.weather import MetNorwayCollector, OpenMeteoCollector, with_freezing_levels
+from app.models.schemas import CircuitState, DeviceType, HourlyWeatherPoint
 from tests import samples
 from tests.conftest import World
 from tests.helpers import Provider, SimClock, forecast_provider, make_service
@@ -29,20 +29,38 @@ CHAMONIX = (45.92, 6.87)  # a world point for the Open-Meteo path (outside nothi
 
 
 def hourly_with_freezing(levels: list[Any] | None = None, **kw: Any) -> dict[str, Any]:
-    """An Open-Meteo hourly answer whose freezing level is 1 500 m plus 10 m an hour, or ``levels``."""
+    """An Open-Meteo hourly answer of ``best_match`` that carries a freezing level all the same (1 500 m plus 10 m an hour, or
+    ``levels``), as ICON gave it before ADR 0103: the hours must not take it."""
     payload = _open_meteo_hourly_payload(**kw)
     count = len(payload["hourly"]["time"])
     payload["hourly"]["freezing_level_height"] = levels if levels is not None else [1500.0 + 10 * i for i in range(count)]
     return payload
 
 
-def open_meteo_router(hourly: dict[str, Any] | None = None) -> Provider:
-    """Open-Meteo: the "now", "daily" and "hourly" parts, each answered from its block."""
+def gfs_freezing(levels: list[Any] | None = None, offset_s: int = 3600) -> dict[str, Any]:
+    """The answer of the freezing-level request (``models=gfs_global``): 1 200 m plus 5 m an hour, or ``levels``, from 24 hours ago
+    to the 78 hours asked ahead."""
+    times = _open_meteo_hourly_payload(
+        past_hours=OpenMeteoCollector.HOURLY_PAST_HOURS, forecast_hours=OpenMeteoCollector.FREEZING_FORECAST_HOURS, offset_s=offset_s
+    )["hourly"]["time"]
+    values = levels if levels is not None else [1200.0 + 5 * i for i in range(len(times))]
+    return {"utc_offset_seconds": offset_s, "hourly": {"time": times, "freezing_level_height": values}}
+
+
+def is_freezing_request(request: httpx.Request) -> bool:
+    return request.url.params.get("models") == OpenMeteoCollector.FREEZING_MODEL
+
+
+def open_meteo_router(hourly: dict[str, Any] | None = None, freezing: dict[str, Any] | None = None) -> Provider:
+    """Open-Meteo: the "now", "daily" and "hourly" parts, each answered from its block, and the freezing levels of GFS."""
     base = samples.open_meteo_payload()
     h_payload = hourly if hourly is not None else hourly_with_freezing()
+    f_payload = freezing if freezing is not None else gfs_freezing()
 
     def answer(request: httpx.Request) -> httpx.Response:
         params = request.url.params
+        if is_freezing_request(request):
+            return httpx.Response(200, json=f_payload)
         if "past_hours" in params:
             return httpx.Response(200, json=h_payload)
         body: dict[str, Any] = {"utc_offset_seconds": base["utc_offset_seconds"]}
@@ -66,11 +84,21 @@ def test_every_open_meteo_part_carries_the_elevation_asked_and_keeps_its_weight(
         assert collector.call_weight(high) == collector.call_weight(plain)
 
 
-def test_the_hourly_part_asks_for_the_freezing_level_and_weighs_1_8() -> None:
+def test_the_hourly_part_no_longer_asks_for_the_freezing_level_and_weighs_1_7() -> None:
     params = OpenMeteoCollector.request_params("hourly", 45.9, 6.85)
     variables = params["hourly"].split(",")
-    assert len(variables) == 18 and variables[-1] == "freezing_level_height"
-    assert OpenMeteoCollector().call_weight(params) == 1.8
+    assert len(variables) == 17 and "freezing_level_height" not in variables
+    assert OpenMeteoCollector().call_weight(params) == 1.7
+
+
+def test_the_freezing_level_is_asked_of_gfs_alone_without_the_altitude_and_weighs_1() -> None:
+    params = OpenMeteoCollector.request_params("freezing", 45.9, 6.85)
+    assert params["models"] == "gfs_global" and params["hourly"] == "freezing_level_height"
+    assert "elevation" not in params
+    assert (params["forecast_hours"], params["past_hours"]) == ("78", "24")
+    assert OpenMeteoCollector().call_weight(params) == 1.0
+    # A model asked by its name elsewhere (ICON-D2 in the Netherlands) does not change it.
+    assert OpenMeteoCollector.request_params("freezing", 52.1, 5.1, model="icon_d2")["models"] == "gfs_global"
 
 
 def test_the_gateway_of_france_is_asked_at_the_elevation_too() -> None:
@@ -109,6 +137,10 @@ def test_the_freezing_level_of_each_hour_is_read_in_whole_metres_and_null_stays_
     payload = hourly_with_freezing(levels=[1890.4, None, 0.0, 2010.6], past_hours=0, forecast_hours=4)
     hours = OpenMeteoCollector.parse_hourly(payload)["hourly_all"]
     assert [h.freezing_level_m for h in hours] == [1890, None, 0, 2011]
+    levels = OpenMeteoCollector.parse_freezing_levels(payload)["levels"]
+    assert levels == [[BASE_UTC, 1890], [BASE_UTC + 7200, 0], [BASE_UTC + 3 * 3600, 2011]]
+    assert OpenMeteoCollector.parse_freezing_levels({"hourly": {"time": []}}) == {"levels": []}
+    assert OpenMeteoCollector.parse_freezing_levels({"error": True}) == {"levels": []}
 
 
 def test_the_hours_of_the_models_of_france_take_the_freezing_level_of_open_meteo_and_its_credit() -> None:
@@ -126,6 +158,53 @@ def test_the_hours_of_the_models_of_france_take_the_freezing_level_of_open_meteo
     assert with_freezing_level(None, public) is None
 
 
+def test_the_levels_are_set_hour_by_hour_and_an_hour_without_one_has_none() -> None:
+    hours = [HourlyWeatherPoint(time_utc=BASE_UTC + 3600 * k, temp_c=1.0, freezing_level_m=2100) for k in range(3)]
+    series = {"hourly_all": hours, "rain_hours": [(BASE_UTC, 0.2)]}
+    out = with_freezing_levels(series, {BASE_UTC: 1250, BASE_UTC + 3600: 1240})
+    assert [h.freezing_level_m for h in out["hourly_all"]] == [1250, 1240, None]  # never the level the hour had (another model's)
+    assert [h.temp_c for h in out["hourly_all"]] == [1.0, 1.0, 1.0] and out["rain_hours"] == series["rain_hours"]
+    assert [h.freezing_level_m for h in series["hourly_all"]] == [2100] * 3  # the cached series is not changed
+    assert with_freezing_levels(out, {BASE_UTC: 1250, BASE_UTC + 3600: 1240}) is out  # nothing to change: the same object
+
+
+async def test_a_failed_read_of_the_levels_leaves_the_hours_without_one_and_the_series_and_circuit_as_they_are(
+    sim_clock: SimClock,
+) -> None:
+    def answer(request: httpx.Request) -> httpx.Response:
+        if is_freezing_request(request):
+            return httpx.Response(503)
+        return httpx.Response(200, json=hourly_with_freezing())
+
+    provider = Provider(answer=answer)
+    collector = OpenMeteoCollector(http_client=provider.client())
+    for step in range(collector.failure_threshold + 1):  # a new cell each time: each read asks the levels again, and fails
+        series = await collector.fetch_hourly(CHAMONIX[0] + 0.1 * step, CHAMONIX[1])
+        assert len(series["hourly_all"]) == 96 and all(h.temp_c is not None for h in series["hourly_all"])
+        # No level rather than the one of the hourly part of ``best_match`` (ICON's, 1 500 m and up here).
+        assert all(h.freezing_level_m is None for h in series["hourly_all"])
+    assert len([r for r in provider.requests if is_freezing_request(r)]) == collector.failure_threshold + 1
+    assert collector.circuit_state == CircuitState.CLOSED
+
+
+async def test_the_hours_of_a_model_asked_by_its_name_keep_the_levels_of_gfs(sim_clock: SimClock) -> None:
+    """Where a model is asked by its name (ICON-D2 in the Netherlands, ADR 0071), its hours replace those of ``best_match``: the
+    levels of GFS, read with the latter, are set on them again."""
+    amsterdam = (52.35, 4.9)
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        if is_freezing_request(request):
+            return httpx.Response(200, json=gfs_freezing(offset_s=3600))
+        return httpx.Response(200, json=hourly_with_freezing(offset_s=3600))
+
+    provider = Provider(answer=answer)
+    collector = OpenMeteoCollector(http_client=provider.client(), grid_deg=0.05)
+    series = await collector.fetch_hourly(*amsterdam)
+    named = [r for r in provider.requests if r.url.params.get("models") not in (None, OpenMeteoCollector.FREEZING_MODEL)]
+    assert named, "a model asked by its name here"
+    assert [h.freezing_level_m for h in series["hourly_all"][:3]] == [1200, 1205, 1210]
+
+
 # ------------------------------------------------------------------------------------------------ the point
 
 
@@ -136,14 +215,21 @@ async def test_a_world_point_at_an_elevation_asks_every_part_there_and_says_so(s
     high = await service.build_point_response(*CHAMONIX, device_type=DeviceType.GENERIC, compact=False, elevation_m=2400)
     assert high.coordinates.elevation_m == 2400
     assert high.current is not None and high.daily and high.hourly
-    assert len(provider.requests) == 3  # now, daily, hourly
-    assert all(r.url.params.get("elevation") == "2400" for r in provider.requests)
-    assert [h.freezing_level_m for h in high.hourly[:2]] == [1740, 1750]  # 24 past hours, then the forecast
+    assert len(provider.requests) == 4  # now, daily, hourly, and the freezing levels of GFS read with the hourly part
+    weather = [r for r in provider.requests if not is_freezing_request(r)]
+    freezing = [r for r in provider.requests if is_freezing_request(r)]
+    assert len(weather) == 3 and all(r.url.params.get("elevation") == "2400" for r in weather)
+    assert len(freezing) == 1 and "elevation" not in freezing[0].url.params
+    # 24 past hours, then the forecast: GFS's levels (1 200 m plus 5 an hour), not those of the hourly part (1 500 plus 10).
+    assert [h.freezing_level_m for h in high.hourly[:2]] == [1320, 1325]
 
     plain = await service.build_point_response(*CHAMONIX, device_type=DeviceType.GENERIC, compact=False)
     assert plain.coordinates.elevation_m is None
-    assert len(provider.requests) == 6  # its own cache entries: a point at the cell's altitude is asked again
-    assert all("elevation" not in r.url.params for r in provider.requests[3:])
+    # Its own cache entries: a point at the cell's altitude is asked again, its levels too, by the same request (no altitude).
+    assert len(provider.requests) == 8
+    assert all("elevation" not in r.url.params for r in provider.requests[4:])
+    assert [str(r.url) for r in provider.requests if is_freezing_request(r)] == [str(freezing[0].url)] * 2
+    assert [h.freezing_level_m for h in plain.hourly or []] == [h.freezing_level_m for h in high.hourly]
 
 
 async def test_a_point_in_france_at_an_elevation_asks_the_gateway_there_and_takes_the_iso_0_of_open_meteo(
@@ -167,16 +253,74 @@ async def test_a_point_in_france_at_an_elevation_asks_the_gateway_there_and_take
     point = await service.build_point_response(*VANNES, device_type=DeviceType.GENERIC, compact=False, elevation_m=1350)
     assert point.weather_provider == "Météo-France (AROME, ARPEGE)"
     assert gateway.count == 2 and all(r.url.params["elevation"] == "1350" for r in gateway.requests)
-    assert {r.url.params["elevation"] for r in public.requests} == {"1350"}
-    assert len(public.with_param("past_hours")) == 1
+    assert {r.url.params.get("elevation") for r in public.requests if not is_freezing_request(r)} == {"1350"}
+    assert [r.url.params.get("elevation") for r in public.requests if is_freezing_request(r)] == [None]
+    assert len(public.with_param("past_hours")) == 2  # the hourly part and the freezing levels
     assert point.hourly is not None and len(point.hourly) == 72
     assert all(h.freezing_level_m is not None for h in point.hourly)
-    assert point.hourly[0].freezing_level_m == 1740  # the hour of now: 24 past hours of 10 m each above 1 500 m
+    assert point.hourly[0].freezing_level_m == 1320  # the hour of now: 24 past hours of 5 m each above GFS's 1 200 m
     assert point.weather_attribution is not None and credit_text("open_meteo") in point.weather_attribution
 
-    # The compact profile has no hours: Open-Meteo's hourly part is not asked for the iso 0.
+    # The compact profile has no hours: neither Open-Meteo's hourly part nor the freezing levels are asked.
     await service.build_point_response(*VANNES, compact=True)
-    assert len(public.with_param("past_hours")) == 1
+    assert len(public.with_param("past_hours")) == 2
+
+
+# The two places of the study of 2026-12-20 (ADR 0103), at the node of the forecast grid where their ski area falls, the top and the
+# foot of the area, and what Open-Meteo's public API gave there on 2026-12-21 at 06:00 UTC: the freezing level of ``best_match``
+# (ICON's) asked at the top and at the foot, two levels for one place and one hour, and GFS's. Vigie's temperatures, the same hour:
+# -8.1 and 0.9 degrees C at Chamonix, -13.3 and 2.0 at Val Thorens: the level lies between the foot and the top, far below ICON's
+# at the top (about 1,190 m and 1,050 m by the two temperatures).
+STUDY_PLACES = {
+    "Chamonix": ((45.95, 6.85), 2486, 1047, (1870.0, 1230.0), 1250.0),
+    "Val Thorens": ((45.25, 6.60), 3226, 886, (2150.0, 1390.0), 1180.0),
+}
+
+
+@pytest.mark.parametrize("name", sorted(STUDY_PLACES))
+async def test_the_top_and_the_foot_of_a_ski_area_have_one_freezing_level_that_of_gfs(
+    name: str, sim_clock: SimClock, tmp_path: Path
+) -> None:
+    (lat, lon), top_m, foot_m, (icon_top, icon_foot), gfs_level = STUDY_PLACES[name]
+    mf_hourly = _open_meteo_hourly_payload(past_hours=24, forecast_hours=HOURLY_ASKED_HOURS, offset_s=3600, include_uv_and_prob=False)
+    daily_with_hourly = {**gateway_daily(), "hourly": mf_hourly["hourly"]}
+
+    def gw_answer(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json=gateway_now() if "current" in request.url.params else daily_with_hourly)
+
+    base = samples.open_meteo_payload()
+
+    def om_answer(request: httpx.Request) -> httpx.Response:
+        params = request.url.params
+        if is_freezing_request(request):
+            return httpx.Response(200, json=gfs_freezing(levels=[gfs_level] * (24 + 78)))
+        if "past_hours" in params:
+            icon = icon_top if int(params["elevation"]) > (top_m + foot_m) / 2 else icon_foot
+            return httpx.Response(200, json=hourly_with_freezing(levels=[icon] * 96, offset_s=3600))
+        body: dict[str, Any] = {"utc_offset_seconds": base["utc_offset_seconds"]}
+        body.update({block: base[block] for block in ("current", "minutely_15", "daily") if block in params})
+        return httpx.Response(200, json=body)
+
+    gateway, public = Provider(answer=gw_answer), Provider(answer=om_answer)
+    service = make_service(
+        tmp_path / "study.db",
+        open_meteo=OpenMeteoCollector(http_client=public.client()),
+        meteofrance_weather=MeteoFranceWeatherCollector("http://gateway.test", http_client=gateway.client()),
+    )
+    top = await service.build_point_response(lat, lon, device_type=DeviceType.GENERIC, compact=False, elevation_m=top_m)
+    foot = await service.build_point_response(lat, lon, device_type=DeviceType.GENERIC, compact=False, elevation_m=foot_m)
+
+    assert top.weather_provider == foot.weather_provider == "Météo-France (AROME, ARPEGE)"
+    assert top.hourly and foot.hourly and len(top.hourly) == len(foot.hourly) == 72
+    # One level for the place, hour by hour, at the top and at the foot: GFS's.
+    assert [h.freezing_level_m for h in top.hourly] == [h.freezing_level_m for h in foot.hourly] == [round(gfs_level)] * 72
+    assert foot_m < gfs_level < top_m
+    # ICON's, one per altitude asked, is in the answers of the hourly part, and in no hour.
+    assert {round(icon_top), round(icon_foot)}.isdisjoint(h.freezing_level_m for h in [*top.hourly, *foot.hourly])
+    # The weather is asked at each altitude; the levels with the hourly part of each, by one and the same request, without an altitude.
+    freezing = [r for r in public.requests if is_freezing_request(r)]
+    assert len(freezing) == 2 and "elevation" not in freezing[0].url.params and str(freezing[0].url) == str(freezing[1].url)
+    assert len({r.url.params.get("elevation") for r in public.requests if not is_freezing_request(r)}) == 2
 
 
 async def test_an_overseas_point_at_an_elevation_leaves_arome_om_which_takes_no_altitude(sim_clock: SimClock, tmp_path: Path) -> None:

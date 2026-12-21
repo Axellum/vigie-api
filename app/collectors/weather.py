@@ -28,6 +28,7 @@ no 15-minute nowcast in its compact product, so those stay unknown).
 from __future__ import annotations
 
 import asyncio
+import logging
 import os
 from collections import OrderedDict
 from collections.abc import Mapping
@@ -485,6 +486,26 @@ def rainviewer_enabled_from_env() -> bool:
     return os.environ.get("VIGIE_ENABLE_RAINVIEWER", "1").strip().lower() not in {"0", "false", "no", "off"}
 
 
+log = logging.getLogger(__name__)
+
+
+def with_freezing_levels(series: dict[str, Any], levels: Mapping[int, int]) -> dict[str, Any]:
+    """The hourly ``series`` with each hour's freezing level taken from ``levels`` (``OpenMeteoCollector._freezing_levels``), by
+    the start of the hour; an hour ``levels`` has not, or all of them when it is empty, has none (ADR 0103: one model, never two).
+
+    The series is a cached value: it is not changed, a new one is returned; the same one when no hour changes."""
+    hours = series.get("hourly_all") or []
+    out = [
+        point.model_copy(update={"freezing_level_m": levels.get(point.time_utc)})
+        if isinstance(point, HourlyWeatherPoint) and point.freezing_level_m != levels.get(point.time_utc)
+        else point
+        for point in hours
+    ]
+    if all(new is old for new, old in zip(out, hours, strict=True)):
+        return series
+    return {**series, "hourly_all": out}
+
+
 def _fresh(result: Any) -> Optional[dict[str, Any]]:
     """The value of a part asked of a model by its name when it came fresh; ``None`` when it failed or is an expired entry."""
     if isinstance(result, Fetched) and not result.stale and isinstance(result.value, dict):
@@ -534,19 +555,29 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
     # The hourly cloud cover of the next hours, asked with the daily forecast: 10 variables in all, the weight stays 1.0.
     HOURLY_VARIABLES = "cloud_cover"
     HOURLY_FORECAST_HOURS = 48
-    # Full hourly series for non-compact ``/v1/point`` charts (18 variables, weight 1.8; 72 forecast + 24 past hours). The last one,
-    # the freezing level (iso 0), also completes the hours of the Météo-France models, which have none (``with_freezing_level``).
-    # Kept as its own 6-hour cache (global NWP runs are 6-hourly) so compact displays and snapshots never pay for it.
+    # Full hourly series for non-compact ``/v1/point`` charts (17 variables, weight 1.7; 72 forecast + 24 past hours). Kept as its own
+    # 6-hour cache (global NWP runs are 6-hourly) so compact displays and snapshots never pay for it. The freezing level of its hours
+    # is not asked here but of one model alone (``FREEZING_MODEL``, ADR 0103).
     HOURLY_DETAIL_VARIABLES = (
         "temperature_2m,apparent_temperature,dew_point_2m,"
         "precipitation,precipitation_probability,"
         "wind_speed_10m,wind_gusts_10m,wind_direction_10m,"
         "cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,"
-        "pressure_msl,uv_index,shortwave_radiation,weather_code,is_day,freezing_level_height"
+        "pressure_msl,uv_index,shortwave_radiation,weather_code,is_day"
     )
     HOURLY_DETAIL_HOURS = 72
     HOURLY_PAST_HOURS = 24
     HOURLY_TTL_SECONDS = 21600
+    # The freezing level (iso 0) of the hours of the hourly series, everywhere: GFS 0.25 degree alone (``gfs_global``, whose only model
+    # with this variable is GFS 0.25 degree), asked without the altitude, so that every altitude asked at a place gives the same level
+    # (ADR 0103). ``best_match`` gave ICON's, which, on a mountain cell whose ground is above the real level, gives a height near its
+    # own ground: 1,870 m above Chamonix when Vigie's temperatures put 0 degree C near 1,190 m, and a level that moved with the
+    # altitude asked (1,870 m at the top, 1,230 m at the foot, the same hour). A second request of the read of the hourly part, made
+    # with it and kept in its entry (``_freezing_levels``): one variable (weight 1), the 72 hours ahead and the 6 a cached series can
+    # age, and the 24 past ones.
+    FREEZING_MODEL = "gfs_global"
+    FREEZING_VARIABLES = "freezing_level_height"
+    FREEZING_FORECAST_HOURS = HOURLY_DETAIL_HOURS + 6
     # The same request reaches the 14 days of the daily forecast (``forecast_days`` 14, ``forecast_hours`` 336) for the precipitation of
     # each hour (``rain_hourly`` of ``/v1/point``): the weight stays 1.8, since it counts days only beyond 14. Past the hours kept whole
     # (the 72 ahead, plus the 6 a cached answer can age), only the precipitation is kept: the cache does not grow by 264 full hours.
@@ -778,7 +809,10 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
         named_value = _fresh(named)
         if named_value is None:
             return hourly
-        return {**hourly, "hourly_all": named_hours(hourly.get("hourly_all") or [], named_value.get("hourly_all") or [])}
+        # The hours of the model asked by its name replace those of ``best_match``: GFS's freezing levels, read with the latter, are set
+        # on them again (ADR 0103).
+        merged = {**hourly, "hourly_all": named_hours(hourly.get("hourly_all") or [], named_value.get("hourly_all") or [])}
+        return with_freezing_levels(merged, dict(hourly.get("freezing_levels") or []))
 
     async def _upstream(self, cache_key: str, ttl_seconds: float, kwargs: dict[str, Any]) -> dict[str, Any]:
         """``BaseCollector._upstream``; for an hourly part, its failure kept (``_hold_hourly_failure``) or forgotten by the read itself.
@@ -847,6 +881,12 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
             params["forecast_days"] = str(OpenMeteoCollector.HOURLY_RAIN_DAYS)
             params["forecast_hours"] = str(OpenMeteoCollector.HOURLY_RAIN_DAYS * 24)
             params["past_hours"] = str(OpenMeteoCollector.HOURLY_PAST_HOURS)
+        elif part == "freezing":
+            # One model, whatever ``model`` is, and asked by its callers without an altitude (ADR 0103).
+            params["models"] = OpenMeteoCollector.FREEZING_MODEL
+            params["hourly"] = OpenMeteoCollector.FREEZING_VARIABLES
+            params["forecast_hours"] = str(OpenMeteoCollector.FREEZING_FORECAST_HOURS)
+            params["past_hours"] = str(OpenMeteoCollector.HOURLY_PAST_HOURS)
         else:
             params["current"] = OpenMeteoCollector.CURRENT_VARIABLES
             params["minutely_15"] = OpenMeteoCollector.NOWCAST_VARIABLES
@@ -871,7 +911,11 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
         if part == "daily":
             return self.parse_daily(payload)
         if part == "hourly":
-            return self.keep_rain_beyond(self.parse_hourly(payload))
+            series = self.keep_rain_beyond(self.parse_hourly(payload))
+            if model is not None:
+                return series
+            levels = await self._freezing_levels(client, float(kwargs["lat"]), float(kwargs["lon"]))
+            return {**with_freezing_levels(series, dict(levels)), "freezing_levels": levels}
         if model is None:
             return self.parse_now(payload)
         try:
@@ -1062,6 +1106,42 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
                 if medium_start <= p.time_utc <= medium_end and (p.time_utc // 3600) % 3 == 0
             ],
         }
+
+    async def _freezing_levels(self, client: httpx.AsyncClient, lat: float, lon: float) -> list[list[int]]:
+        """GFS's freezing levels at the node ``lat, lon`` (``parse_freezing_levels``), asked without an altitude (ADR 0103): the second
+        request of the read of the hourly part of ``best_match``, kept in its entry (``freezing_levels``) for its 6 hours.
+
+        Our own instance first, the public API as for every part. Empty when it fails (an error, a used-up budget, an instance late
+        with no public fallback): the hours then have no freezing level until the entry is read again, never another model's. The
+        failure is not the hourly part's, which keeps its series, and does not count against the circuit of the collector."""
+        params = self.request_params("freezing", lat, lon)
+        try:
+            resp = await get_open_meteo(self, client, self.BASE_URL, DEFAULT_OPEN_METEO_FORECAST_URL, params)
+            resp.raise_for_status()
+            return self.parse_freezing_levels(resp.json())["levels"]
+        except Exception as exc:  # noqa: BLE001 - the levels are optional: never the hourly part's failure
+            log.warning("%s: the freezing levels of GFS could not be read (%s)", self.provider_id, type(exc).__name__)
+            return []
+
+    @staticmethod
+    def parse_freezing_levels(payload: dict[str, Any]) -> dict[str, Any]:
+        """The freezing levels of an Open-Meteo answer of one model (``hourly`` ``freezing_level_height``), as ``{"levels": [[start of
+        the hour (UTC), level in whole metres], ...]}``: an instant variable, read at the time of its row. Rows without a time or a
+        level are left out."""
+        hourly = payload.get("hourly")
+        offset = optional_float(payload.get("utc_offset_seconds"))
+        if not isinstance(hourly, dict) or not isinstance(hourly.get("time"), list):
+            return {"levels": []}
+        values = hourly.get(OpenMeteoCollector.FREEZING_VARIABLES)
+        if not isinstance(values, list):
+            return {"levels": []}
+        levels: list[list[int]] = []
+        for stamp, value in zip(hourly["time"], values, strict=False):  # a shorter list of levels leaves its last hours out
+            epoch = _parse_local_or_utc_epoch(stamp, offset)
+            level = optional_float(value)
+            if epoch is not None and level is not None:
+                levels.append([epoch, int(round(level))])
+        return {"levels": levels}
 
     @staticmethod
     def parse_hourly(payload: dict[str, Any], extra_hour: bool = False) -> dict[str, Any]:

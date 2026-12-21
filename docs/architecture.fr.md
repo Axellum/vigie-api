@@ -240,7 +240,8 @@ Le nombre d'appels aux fournisseurs ne doit pas croître avec le nombre de clien
   (conditions du moment, pluie à 15 minutes, quatre jours), la partie quotidienne d'Open-Meteo (probabilité de pluie, jours suivants, nébulosité) et la grille UV
   de Météo-France ensemble, et `merge_france_bundle` les joint champ par champ. Toute panne de la passerelle revient au chemin
   Open-Meteo ci-dessous ; une panne des deux autres n'omet que ce qu'ils auraient donné. Avec les heures (`compact=false`), la partie horaire
-  d'Open-Meteo est demandée aussi, pour l'altitude de la limite de gel que les modèles ne donnent pas (`with_freezing_level`) et pour la pluie
+  d'Open-Meteo est demandée aussi, pour l'altitude de la limite de gel que les modèles ne donnent pas (celle de GFS 0,25° seul, lue avec elle et la même à toutes
+  les altitudes, ADR 0103 : `with_freezing_level`) et pour la pluie
   des heures qui suivent les leurs, jusqu'au 14e jour (`with_rain_hours`, lue par `rain_hourly_of` dans `rain_hourly`), et pour les nuages
   par étage et le rayonnement solaire de ces mêmes heures (`with_sky_hours`, lus par `sky_hourly_of` dans `sky_hourly`), et pour leur
   température (`with_temp_hours`, lue par `temp_hourly_of` dans `temp_hourly`) et leur code météo (`with_code_hours`, lu par `code_hourly_of` dans `code_hourly`).

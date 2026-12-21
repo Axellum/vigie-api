@@ -143,13 +143,13 @@ def _open_meteo_router(hourly_payload: dict[str, Any] | None = None, *, fail_hou
 def test_open_meteo_hourly_request_params_and_weight() -> None:
     collector = OpenMeteoCollector()
     params = OpenMeteoCollector.request_params("hourly", 48.85, 2.35)
-    assert len(params["hourly"].split(",")) == 18
-    # 14 days ahead for the precipitation of ``rain_hourly``: the weight counts days only beyond 14, so it stays 1.8.
+    assert len(params["hourly"].split(",")) == 17 and "freezing_level_height" not in params["hourly"]  # GFS's, apart (ADR 0103)
+    # 14 days ahead for the precipitation of ``rain_hourly``: the weight counts days only beyond 14, so it stays 1.7.
     assert params["forecast_hours"] == "336"
     assert params["forecast_days"] == "14"
     assert params["past_hours"] == "24"
     assert "current" not in params and "daily" not in params and "minutely_15" not in params
-    assert collector.call_weight(params) == 1.8
+    assert collector.call_weight(params) == 1.7
 
 
 def test_open_meteo_parse_hourly_and_split_at_now() -> None:
@@ -206,7 +206,7 @@ async def test_open_meteo_hourly_world_point_compact_vs_full(sim_clock: SimClock
         air_quality=OpenMeteoAirQualityCollector(http_client=aqi_provider.client()),
     )
 
-    # Compact profile stays lean and never sends the 18-variable hourly request.
+    # Compact profile stays lean and never sends the 17-variable hourly request (nor GFS's freezing levels read with it).
     compact_point = await service.build_point_response(40.71, -74.01, compact=True)
     assert compact_point.hourly is None
     assert compact_point.pressure_history is None
@@ -221,12 +221,13 @@ async def test_open_meteo_hourly_world_point_compact_vs_full(sim_clock: SimClock
     assert full_point.hourly[0].time_utc == BASE_UTC
     assert full_point.pressure_history[-1].time_utc == BASE_UTC - 3600
     assert full_point.air_hourly[0].time_utc == BASE_UTC
-    assert len(om_provider.with_param("past_hours")) == 1
+    # The hourly part, then GFS's freezing levels, read with it and kept in its entry (ADR 0103).
+    assert [r.url.params.get("models") for r in om_provider.with_param("past_hours")] == [None, "gfs_global"]
 
     # Cached for 6 hours: polling again 3 hours later does not re-fetch om-hourly.
     sim_clock.advance(3 * 3600.0)
     cached_point = await service.build_point_response(40.71, -74.01, device_type=DeviceType.WEB, compact=False)
-    assert cached_point.hourly is not None and len(om_provider.with_param("past_hours")) == 1
+    assert cached_point.hourly is not None and len(om_provider.with_param("past_hours")) == 2
 
 
 @pytest.mark.asyncio
@@ -254,7 +255,7 @@ async def test_open_meteo_hourly_uses_self_hosted_url_first(sim_clock: SimClock,
         collector = OpenMeteoCollector(http_client=client)
         result = await collector.fetch_hourly(40.71, -74.01)
         assert len(result["hourly_all"]) == 6
-        assert hosts == ["open-meteo.internal"]
+        assert hosts == ["open-meteo.internal", "open-meteo.internal"]  # the hourly part, then GFS's freezing levels
         assert collector.usage.calls(sim_clock.monotonic()) == 0
     finally:
         await client.aclose()
@@ -812,10 +813,10 @@ async def test_france_gateway_populates_hourly_and_pressure_history_without_fabr
     # Météo-France models do not provide UV index or precipitation probability: stay null.
     assert all(h.uv_index is None and h.precipitation_probability_pct is None for h in point.hourly)
     assert all(h.temp_c is not None and h.pressure_hpa is not None and h.shortwave_wm2 is not None for h in point.hourly)
-    # Gateway received only 2 requests (now + daily/hourly); public Open-Meteo is asked for its hourly part once, for the
-    # freezing level the models do not give (this sample answers without one: the hours keep none).
+    # Gateway received only 2 requests (now + daily/hourly); public Open-Meteo is asked for its hourly part once, and for GFS's
+    # freezing levels with it, which the models do not give (this sample answers without one: the hours keep none).
     assert gateway.count == 2
-    assert len(public.with_param("past_hours")) == 1
+    assert [r.url.params.get("models") for r in public.with_param("past_hours")] == [None, "gfs_global"]
     assert all(h.freezing_level_m is None for h in point.hourly)
     daily_req = next(r for r in gateway.requests if "daily" in r.url.params)
     assert daily_req.url.params["hourly"] == MF_HOURLY_VARIABLES
