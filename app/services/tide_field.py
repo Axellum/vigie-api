@@ -1,9 +1,9 @@
-"""Coarse open-ocean harmonic tide grid for map layers (``GET /v1/tides/field``, ``GET /v1/tides/field/grid``; ADR 0104).
+"""Open-ocean harmonic tide grid for map layers (``GET /v1/tides/field``, ``GET /v1/tides/field/grid``; ADR 0104, ADR 0105).
 
-The file ``app/data/tides-eot20-ocean.npz`` is built by ``tools/build_tides.py --ocean-only`` from the same EOT20 archive as
-ADR 0015 (CC BY 4.0): 8 dominant constituents on a 0.25 degree grid between 66 S and 66 N, quantized to 5 mm. Clients load
-the binary grid once (with long-lived caching when ``?v=<version>`` is passed) and evaluate heights and time derivatives
-locally from the astronomical arguments served by ``GET /v1/tides/field``. Not for navigation.
+The file ``app/data/tides-fes2022b-ocean.npz`` is built by ``tools/build_fes2022b_ocean.py`` from the AVISO+ FES2022b archive:
+8 dominant constituents on a 0.25 degree grid between 80 S and 80 N, quantized to 5 mm, with a 1-cell coastal ring
+(``mask == 2``). Clients load the binary grid once (with long-lived caching when ``?v=<version>`` is passed) and evaluate
+heights and time derivatives locally from the astronomical arguments served by ``GET /v1/tides/field``. Not for navigation.
 """
 
 from __future__ import annotations
@@ -23,20 +23,20 @@ from app.models.tides import NOT_FOR_NAVIGATION, TideFieldResponse
 from app.services import tides
 from app.services.tides import DATA_DIR, mjd_from_unix
 
-OCEAN_FILE = DATA_DIR / "tides-eot20-ocean.npz"
+OCEAN_FILE = DATA_DIR / "tides-fes2022b-ocean.npz"
 FORMAT_NAME = "vtid-1"
 FORMAT_MAGIC = b"VTID"
 FORMAT_VERSION = 1
 HEADER_STRUCT = struct.Struct("<4sHHHHfffff")
 FIELD_STRIDES = (1, 2, 4)
 MAX_GRID_CELLS = 65_000
-MAX_ABS_LAT = 66.0
+MAX_ABS_LAT = 80.0
 VALID_WINDOW_DAYS = 7
 DISPLAY_SCALE_M = 5.0
 
 FIELD_LIMITS = (
-    "Open-ocean visualization grid computed by Vigie from EOT20 (0.25 degree native step, 8 dominant constituents, "
-    "quantized to 5 mm, 66 S to 66 N). Heights are relative to the model's mean sea level, not to a port's chart datum. "
+    "Open-ocean visualization grid computed by Vigie from FES2022b (0.25 degree native step, 8 dominant constituents, "
+    "quantized to 5 mm, 80 S to 80 N). Heights are relative to the model's mean sea level, not to a port's chart datum. "
     "Does not resolve narrow bays, estuaries or beach run-up, and does not include weather surge. Coarser strides (0.5 or "
     "1.0 degree) are returned automatically for large boxes to stay within the cell limit."
 )
@@ -130,7 +130,7 @@ class TideOceanField:
     def grid_binary(self, south: float, north: float, west: float, east: float) -> TideGridBinary:
         """Serialize the ``vtid-1`` grid covering a box (north-to-south rows, west-to-east columns, even-aligned int16 data)."""
         if north < self.lat_min or south > self.lat_max:
-            raise ValueError("bbox outside tide field coverage (-66 to 66 latitude)")
+            raise ValueError("bbox outside tide field coverage (-80 to 80 latitude)")
         clamped_south = max(self.lat_min, south)
         clamped_north = min(self.lat_max, north)
         r_south = max(0, int(math.floor((clamped_south - self.lat_origin) / self.step_deg)))
