@@ -70,3 +70,19 @@ sheltered and exposed sites.
 - Offline validation spans 1 year (`2025-12` to `2026-12`) and 12 metropolitan French stations; multi-season and European station
   validation remain to be done.
 - Open-Meteo `meteofrance_seamless` wind history in `previous-runs-api` began on `2026-08-08` (34.6 % coverage over the benchmark year).
+
+## LOSO CQR validation and `DailyForecast.wind_max` confirmation (2026-12-21)
+
+The coordinate-free Leave-One-Station-Out J+1 run, CQR unseen-station coverage, binary `rr >= 1.0 mm` classifier, 12-station
+`DailyForecast.wind_max` breakdown, and pure-Python parity check are recorded in
+[`docs/measurements/mos-loso-cqr-2026-12.md`](../measurements/mos-loso-cqr-2026-12.md):
+
+- All 11 exported coordinate-free LightGBM v4 text models (`tx/tn/ws/rr` residuals, `q10/q90` quantiles, `rr_prob1mm` binary)
+  matched `lightgbm.Booster.predict()` with **`max_abs_diff = 0.0`** on 500 real rows each in `app/services/mos.py`.
+- `app/services/mos.py` adds `LightGBMModel.predict_probability()` and optional `MosBundle.rain_prob_model` /
+  `rain_prob_feature_names`, falling back to `empirical_rain_probability_1mm()` whenever absent or incomplete.
+- A live probe confirmed Open-Meteo `daily.wind_speed_10m_max == max(24h hourly wind_speed_10m)` to `0.0000 m/s` (Paris, 3 days);
+  however, both global shift (`0.76 -> 1.55 m/s`) and coordinate-free LOSO MOS (`0.76 -> 1.25 m/s`) degrade sheltered Chamonix,
+  so no wind offset is applied.
+- Wiring into `/v1/point` and bundling weights remain deferred until self-hosted 5-model supply (call sobriety), multi-season /
+  European validation, and topographic handling for sheltered valleys are ready.

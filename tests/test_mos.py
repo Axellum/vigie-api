@@ -241,3 +241,45 @@ def test_predict_mos_with_fallback_and_cqr() -> None:
     assert r_no_cqr.source == "mos"
     assert r_no_cqr.lower is None and r_no_cqr.upper is None
     assert r_no_cqr.coverage_target is None
+
+
+def test_predict_probability_and_rain_prob_fallback() -> None:
+    zero_margin = LightGBMModel.from_text(SAMPLE_LGB_V4.replace("0.5 1.5", "0.0 0.0").replace("-0.25", "0.0"))
+    assert zero_margin.predict_probability([5.0, 0.0]) == pytest.approx(0.5)
+
+    extreme = LightGBMModel.from_text(SAMPLE_LGB_V4.replace("0.5 1.5", "-200.0 200.0").replace("-0.25", "0.0"))
+    assert extreme.predict_probability([5.0, 0.0]) == pytest.approx(1.0 / (1.0 + math.exp(60.0)))
+    assert extreme.predict_probability([15.0, 0.0]) == pytest.approx(1.0 / (1.0 + math.exp(-60.0)))
+
+    rr_inputs = _sample_inputs(
+        best_match=2.0,
+        models={
+            "meteofrance_seamless": 0.0,
+            "ecmwf_ifs025": 2.0,
+            "ecmwf_aifs025_single": 3.0,
+            "icon_seamless": 0.5,
+            "gfs_seamless": 0.0,
+        },
+    )
+    res_model = LightGBMModel.from_text(SAMPLE_LGB_V4)
+    # 2/5 models >= 1.0 mm -> empirical 0.4
+    prob_model = LightGBMModel.from_text(SAMPLE_LGB_V4.replace("0.5 1.5", "1.0 2.0").replace("-0.25", "0.0"))
+    bundle_rp = MosBundle(
+        feature_names=("rr_ens_mean", "rr_ens_std"),
+        residual_model=res_model,
+        rain_prob_model=prob_model,
+        rain_prob_feature_names=("rain_frac_1mm", "rr_ens_mean"),
+    )
+    r_rp = predict_mos_with_fallback("rr", rr_inputs, bundle_rp, min_value=0.0)
+    assert r_rp.source == "mos"
+    assert r_rp.rain_prob_1mm == pytest.approx(1.0 / (1.0 + math.exp(-1.0)), abs=1e-4)
+
+    # Missing feature name in rain_prob_feature_names falls back to empirical_rain_probability_1mm (0.4)
+    bundle_bad_rp = MosBundle(
+        feature_names=("rr_ens_mean", "rr_ens_std"),
+        residual_model=res_model,
+        rain_prob_model=prob_model,
+        rain_prob_feature_names=("nonexistent_feature", "rr_ens_mean"),
+    )
+    r_fb = predict_mos_with_fallback("rr", rr_inputs, bundle_bad_rp, min_value=0.0)
+    assert r_fb.rain_prob_1mm == pytest.approx(0.4)
