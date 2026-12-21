@@ -90,16 +90,24 @@ async def test_gfs_failing_again_and_again_never_opens_the_circuit_of_open_meteo
     assert point["current"] is not None
 
 
+@pytest.mark.parametrize(
+    "own",
+    [
+        pytest.param(lambda: httpx.Response(200, json=gfs_freezing(levels=[None] * GFS_HOURS)), id="an answer without a level"),
+        pytest.param(lambda: httpx.Response(503), id="a failed read"),
+    ],
+)
 async def test_a_read_ahead_by_a_mute_instance_keeps_nothing_for_the_next_visitor(
-    sim_clock: SimClock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    own: Callable[[], httpx.Response], sim_clock: SimClock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Our own instance answers GFS without a level (it does not sync it). The read ahead of the main towns cannot ask the public
-    API: it keeps no empty levels, and the visitor of the next minute asks again, the public API after our instance."""
+    """Our own instance answers GFS without a level (it does not sync it), or fails. The read ahead of the main towns cannot ask
+    the public API: it keeps no empty levels and holds no failure, and the visitor of the next minute asks again, the public API
+    after our instance."""
     monkeypatch.setenv("VIGIE_OPEN_METEO_FORECAST_URL", OWN)
 
     def gfs(request: httpx.Request) -> httpx.Response:
         if request.url.host == "open-meteo.internal":
-            return httpx.Response(200, json=gfs_freezing(levels=[None] * GFS_HOURS))
+            return own()
         return httpx.Response(200, json=gfs_freezing())
 
     provider = router(gfs)
@@ -109,6 +117,7 @@ async def test_a_read_ahead_by_a_mute_instance_keeps_nothing_for_the_next_visito
     assert await service.warm_point(*CHAMONIX) is True
     assert [r.url.host for r in provider.requests if is_freezing_request(r)] == ["open-meteo.internal"]
     assert open_meteo.freezing_cache_key_for(*CHAMONIX) not in open_meteo._cache
+    assert not open_meteo._freezing_failure_held(open_meteo.freezing_cache_key_for(*CHAMONIX))
 
     sim_clock.advance(60)
     point = await service.build_point_response(*CHAMONIX, device_type=DeviceType.GENERIC, compact=False)
@@ -161,3 +170,23 @@ async def test_a_read_of_gfs_the_budget_refuses_is_held_10_minutes_too(sim_clock
     assert levels(await collector.fetch_hourly(*CHAMONIX)) == GFS_LEVELS
     assert collector.budget_refusals == 1 and asked(provider) == (1, 1)
     assert collector.circuit_state == CircuitState.CLOSED
+
+
+async def test_levels_past_their_6_hours_are_never_served_when_the_budget_refuses_the_new_ones(
+    sim_clock: SimClock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """GFS's levels read, then 6 hours later the budget refuses the read of the new run: the hours have no level, then and for the
+    10 minutes the refusal is held, never the expired run's (``fetch_freezing_levels``: never another expired entry)."""
+    provider = router(lambda request: httpx.Response(200, json=gfs_freezing()))
+    collector = OpenMeteoCollector(http_client=provider.client())
+    assert levels(await collector.fetch_hourly(*CHAMONIX)) == GFS_LEVELS
+    assert asked(provider) == (1, 1)
+
+    spend = collector.budget.try_spend
+    monkeypatch.setattr(collector.budget, "try_spend", lambda weight, now: weight > 1.5 and spend(weight, now))  # GFS weighs 1
+    sim_clock.advance(OpenMeteoCollector.HOURLY_TTL_SECONDS + 1)
+    assert set(levels(await collector.fetch_hourly(*CHAMONIX))) == {None}
+    assert collector.budget_refusals == 1 and asked(provider) == (2, 1)
+    sim_clock.advance(5 * 60)  # the refusal held: the expired entry is all the cache has for the cell
+    assert set(levels(await collector.fetch_hourly(*CHAMONIX))) == {None}
+    assert collector.budget_refusals == 1 and asked(provider) == (2, 1)
