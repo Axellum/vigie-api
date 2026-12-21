@@ -86,3 +86,23 @@ The coordinate-free Leave-One-Station-Out J+1 run, CQR unseen-station coverage, 
   so no wind offset is applied.
 - Wiring into `/v1/point` and bundling weights remain deferred until self-hosted 5-model supply (call sobriety), multi-season /
   European validation, and topographic handling for sheltered valleys are ready.
+
+## Topographic shelter features for valley wind (2026-12-21)
+
+A 21-station Leave-One-Station-Out benchmark (`n = 7,566` wind rows across departments `29`, `38`, `74`, 1 year) tested adding
+ADR 0106 geometric terrain shelter features (`sx_mean`, `sx_max`, `sx_upwind_day`, `tpi_500m`, `svf`) to a coordinate-free
+wind `FXY` MOS model; full numbers are recorded in
+[`docs/measurements/wind-shelter-mos-2026-12.md`](../measurements/wind-shelter-mos-2026-12.md):
+
+- Station-level correlations with raw forecast bias (`fc_ws - obs_ws`): `tpi_500m` `-0.653`, `sx_mean` `+0.650`,
+  `sx_upwind_day` `+0.602`, `sx_max` `+0.513`, `svf` `-0.476`.
+- Adding shelter features improves overall LOSO MAE (`1.420 -> 1.314 m/s`, `-7.4 %` vs weather-only, `-31.2 %` vs raw
+  `best_match` `1.909 m/s`), reduces sheltered-station (`sx_mean >= 2.0`, 4 stations) MAE from `1.542` to **`1.115 m/s`**
+  (`-27.7 %`, bias `+1.021 -> +0.072 m/s`, beating raw `1.277 m/s`), and improves exposed stations (`1.391 -> 1.361 m/s`).
+  Le Grand-Bornand drops `1.433 -> 0.887 m/s` (beating raw `1.004`); Chamonix recovers from `1.946` to `1.092 m/s` (still
+  above raw `0.762 m/s`, noted as an honest limit).
+- `app/services/mos.py` adds optional ADR 0106 terrain fields (`svf`, `tpi_500m`, `sx_mean`, `sx_max`, `sx_upwind`) to
+  `EnsembleDayInputs`, `TERRAIN_FEATURE_NAMES`, `include_terrain: bool = False` on `build_mos_features()`,
+  `use_terrain: bool = False` on `MosBundle`, and `"missing_terrain"` in `FallbackReason` (ADR 0001: when a bundle requires
+  terrain features and all 5 inputs are absent, `predict_mos_with_fallback()` falls back cleanly to `best_match`).
+- No wind MOS model is bundled or enabled on `/v1/point` yet; broader multi-region / multi-season validation remains required.

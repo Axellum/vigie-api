@@ -32,8 +32,11 @@ FallbackReason = Literal[
     "insufficient_models",
     "missing_ensemble",
     "missing_feature",
+    "missing_terrain",
     "non_finite_prediction",
 ]
+
+TERRAIN_FEATURE_NAMES: tuple[str, ...] = ("svf", "tpi_500m", "sx_mean", "sx_max", "sx_upwind")
 
 DEFAULT_MIN_MODELS = 2
 DEFAULT_TARGET_COVERAGE = 0.80
@@ -62,6 +65,11 @@ class EnsembleDayInputs:
     rain_frac_01mm: Optional[float] = None
     tx_ens_mean: Optional[float] = None
     tn_ens_mean: Optional[float] = None
+    svf: Optional[float] = None
+    tpi_500m: Optional[float] = None
+    sx_mean: Optional[float] = None
+    sx_max: Optional[float] = None
+    sx_upwind: Optional[float] = None
 
 
 @dataclass(frozen=True)
@@ -211,6 +219,7 @@ class MosBundle:
     min_models: int = DEFAULT_MIN_MODELS
     rain_prob_model: Optional[LightGBMModel] = None
     rain_prob_feature_names: tuple[str, ...] = ()
+    use_terrain: bool = False
 
 
 @dataclass(frozen=True)
@@ -247,6 +256,7 @@ def build_mos_features(
     inputs: EnsembleDayInputs,
     *,
     include_coordinates: bool = False,
+    include_terrain: bool = False,
     station_lat: Optional[float] = None,
     station_lon: Optional[float] = None,
     station_alt: Optional[float] = None,
@@ -256,6 +266,8 @@ def build_mos_features(
 
     When ``include_coordinates`` is ``False`` (the default), station-identifying columns are omitted so
     models trained with Leave-One-Station-Out validation cannot receive memorized coordinates.
+    When ``include_terrain`` is ``True``, optional ADR 0106 geometric terrain shelter features
+    (``svf``, ``tpi_500m``, ``sx_mean``, ``sx_max``, ``sx_upwind``) are added; absent values remain ``None``.
     """
     valid_vals = [v for m in MOS_MODELS if (v := _finite(inputs.models.get(m))) is not None]
     if valid_vals:
@@ -294,6 +306,12 @@ def build_mos_features(
         feats["station_alt"] = s_alt
         feats["model_elev"] = m_elev
         feats["delta_alt"] = (s_alt - m_elev) if (s_alt is not None and m_elev is not None) else None
+    if include_terrain:
+        feats["svf"] = _finite(inputs.svf)
+        feats["tpi_500m"] = _finite(inputs.tpi_500m)
+        feats["sx_mean"] = _finite(inputs.sx_mean)
+        feats["sx_max"] = _finite(inputs.sx_max)
+        feats["sx_upwind"] = _finite(inputs.sx_upwind)
 
     for m in MOS_MODELS:
         mv = _finite(inputs.models.get(m))
@@ -394,7 +412,17 @@ def predict_mos_with_fallback(
     if model_count < bundle.min_models:
         return _fallback(bm, model_count, "insufficient_models", rain_prob)
 
-    feats = build_mos_features(target, inputs, include_coordinates=False)
+    if bundle.use_terrain and all(
+        _finite(getattr(inputs, name)) is None for name in TERRAIN_FEATURE_NAMES
+    ):
+        return _fallback(bm, model_count, "missing_terrain", rain_prob)
+
+    feats = build_mos_features(
+        target,
+        inputs,
+        include_coordinates=False,
+        include_terrain=bundle.use_terrain,
+    )
     ens_mean = feats.get(f"{target}_ens_mean")
     if ens_mean is None:
         return _fallback(bm, model_count, "missing_ensemble", rain_prob)
@@ -448,6 +476,7 @@ __all__ = [
     "MOS_MODELS",
     "MosBundle",
     "MosEstimate",
+    "TERRAIN_FEATURE_NAMES",
     "conformal_q_hat",
     "apply_cqr_interval",
     "build_mos_features",
