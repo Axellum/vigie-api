@@ -609,7 +609,9 @@ in the tables of the Sea and the Mountain, and keeps the colour of the text unde
 the wind and the gusts from 20, 30, 40 and 60 km/h (the hours of the clouds style write a gust from 60 km/h only); the rain of
 an hour in the classes of the radar, and the rain of a day in the class of its wettest hour; the chance of rain from 30 and 60 %
 in the first two classes of the radar; the sunshine of a day from 1, 3 and 6 hours in golds; in the classic style, the fresh
-snow from 1, 5 and 20 cm in lavenders. In the drawn sky, the rain of the hours and of the days takes the same classes; the wind
+snow from 1, 5 and 20 cm in lavenders. In the light theme, the first class of the radar (the rain from 0.1 mm/h, the chance
+from 30 %) starts from a deeper blue, #356d8b: the light blue of the radar, made readable, read too pale there. In the drawn
+sky, the rain of the hours and of the days takes the same classes; the wind
 stays white on its band, and the gusts keep their own colours from 60 and 80 km/h in the pills and the line. Each reads at 4.5:1
 at least on the card and on a day's tile and a night's, in both themes; in the clouds style each reads on its column where it
 is written (the line of the sunshine of a day on the gold of a sunny column). The temperatures keep the colours of their scale: on the classic

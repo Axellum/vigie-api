@@ -908,16 +908,19 @@ const WIND_TONES = { dark: ['#3a9bb5', '#4f7fd0', '#8d5fcf', '#d04a8c'], light: 
 // The tones of the steps the strips of the home page add: three golds for the sunshine, three lavenders for the fresh snow (apart
 // from the blues of the rain).
 const SUN_TONES = ['#E8C873', '#F2C14E', '#FFB020'], SNOW_TONES = ['#c4b5fd', '#a78bfa', '#8b5cf6'];
+// The classes of the radar as figures are coloured in the light theme: the first one from the owner's blue (2026-12-21, "A #356d8b":
+// #a6cee3 made readable there was #536772, too pale), the others as on the radar. The chance of 30 % takes it too, the same class.
+const RAIN_LIGHT = ['#356d8b', ...RAIN_SCALE.slice(1).map(([, k]) => k)];
 const SCALES = {
   wind: { unit: 'km/h', from: [20, 30, 40, 60], ...WIND_TONES },
   gust: { unit: 'km/h', from: [20, 30, 40, 60], ...WIND_TONES },
   waves: { unit: 'm', from: [0.5, 1.25, 2.5, 4], ...WIND_TONES },
-  rain: { unit: 'mm', from: RAIN_SCALE.map(([m]) => m), dark: RAIN_SCALE.map(([, k]) => k), light: RAIN_SCALE.map(([, k]) => k) },
+  rain: { unit: 'mm', from: RAIN_SCALE.map(([m]) => m), dark: RAIN_SCALE.map(([, k]) => k), light: RAIN_LIGHT },
   temp: { unit: '\u00b0C', from: REP, ramp: true }, // between two of its bounds, the mix of their colours (`tempColour`)
   iso0: { unit: 'm', station: true }, // the ramp's cold, cool and warm colours: under the foot, up to the top, above it
   // The steps of the strips of the home page (the owner, 2026-12-20: "steps yes"): the chance of rain at 30 and 60 % in the first
   // two classes of the radar, the sunshine of a day at 1, 3 and 6 hours, the fresh snow at 1, 5 and 20 cm.
-  chance: { unit: '%', from: [30, 60], dark: [RAIN_SCALE[0][1], RAIN_SCALE[1][1]], light: [RAIN_SCALE[0][1], RAIN_SCALE[1][1]] },
+  chance: { unit: '%', from: [30, 60], dark: [RAIN_SCALE[0][1], RAIN_SCALE[1][1]], light: RAIN_LIGHT.slice(0, 2) },
   sun: { unit: 'h', from: [1, 3, 6], dark: SUN_TONES, light: SUN_TONES },
   snow: { unit: 'cm', from: [1, 5, 20], dark: SNOW_TONES, light: SNOW_TONES },
 };
