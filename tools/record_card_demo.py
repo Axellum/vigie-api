@@ -13,11 +13,12 @@ monitored bathing site), and the spots near it, as `vigie/card/spots` lists them
 gives the Place page (the known risks of the place and the rivers and groundwater near it, ADR 0057), asked of `--place-base`
 when it is given (an instance with these routes, while the public one has not got them yet). The Map page's answers are the same for every
 place (every spot of the instance with its verdicts and its hour, and the places of the French coast): they are recorded once,
-in the same run, as `vigie/card/map` and `vigie/card/places` give them, into `demo/data/map.json`. The demo page then plays the
-part of Home Assistant and sets the card's clock to the time of the read.
+in the same run, as `vigie/card/map` and `vigie/card/places` give them, into `demo/data/map.json`. So is the weather of its towns, as
+`vigie/card/towns` gives it, into `demo/data/towns.json`: "now" for every town of the summary, the coming hours and days for the
+towns of `MAP_TOWNS`. The demo page then plays the part of Home Assistant and sets the card's clock to the time of the read.
 
 The integration's modules are loaded from `custom_components/vigie` as they are, without Home Assistant: `api.py`, `const.py`,
-`models.py` and `quakes.py` do not import it; for `weather_data.py` (whose helpers choose the nearest station and spots, trim
+`models.py` and `quakes.py` do not import it; for `towns.py` and `weather_data.py` (whose helpers choose the nearest station and spots, trim
 the answers of the Mountain and Sea pages and make those of the Map page), the few names it imports from Home Assistant and
 astral are stand-ins that are never called. The small parts that need Home Assistant to load (the answer's shape and the
 earthquakes' summary of `websocket.py`, the station's and the beach's shapes of `weather_data.py`) are written again here, and
@@ -45,6 +46,9 @@ INTEGRATION = ROOT / "custom_components" / "vigie"
 OUT = ROOT / "demo" / "data"
 # The record of the Map page, beside those of the places (`demo/data/map.json`).
 MAP_ID = "map"
+# The record of the weather of the towns of the Map page (`demo/data/towns.json`): "now" for the whole summary, the coming hours
+# and days for the towns around each place (`MAP_TOWNS`).
+TOWNS_ID = "towns"
 PUBLIC_INSTANCE = "https://vigie.auxfilsdesidees.fr"
 LANGUAGES = ("fr", "en")
 # `GET /v1/point` costs the instance calls to a provider: the public one allows 10 a minute per address.
@@ -84,11 +88,92 @@ PLACES: tuple[dict[str, Any], ...] = (
     {"id": "tokyo", "name": "Tokyo", "lat": 35.6812, "lon": 139.7671, "time_zone": "Asia/Tokyo", "spot": "none"},
 )
 
+# The towns the background of the Map page names around each place, at the zoom the page opens on and a little further out (read on
+# 2026-12-22, as the card asks for them): the cell of the weather grid each falls in. Many are too small for the summary, and their
+# forecast is what the other moments of the bar and the sheet of a town show. 40 a place at most, the API's limit.
+MAP_TOWNS: dict[str, tuple[tuple[str, float, float], ...]] = {
+    "biarritz": (
+        ("Biarritz", 43.5, -1.55),
+        ("Bayonne", 43.5, -1.45),
+        ("Anglet", 43.5, -1.5),
+        ("Tarnos", 43.55, -1.45),
+        ("Ustaritz", 43.4, -1.45),
+        ("Arcangues", 43.45, -1.5),
+        ("Bidart", 43.45, -1.6),
+        ("Villefranque", 43.45, -1.45),
+        ("Ahetze", 43.4, -1.55),
+        ("Irun", 43.35, -1.8),
+        ("Saint-Jean-de-Luz", 43.4, -1.65),
+        ("Capbreton", 43.65, -1.45),
+        ("Hasparren", 43.4, -1.3),
+        ("Soustons", 43.75, -1.35),
+        ("Bera", 43.3, -1.7),
+        ("Sare", 43.3, -1.6),
+        ("Seignosse", 43.7, -1.35),
+        ("Ossès", 43.25, -1.3),
+        ("Louhossoa", 43.3, -1.35),
+        ("Urcuit", 43.5, -1.35),
+        ("San Sebastián", 43.3, -2.0),
+    ),
+    "chamonix": (
+        ("Passy", 45.9, 6.7),
+        ("Chamonix-Mont-Blanc", 45.9, 6.85),
+        ("Courmayeur", 45.8, 6.95),
+        ("Les Contamines-Montjoie", 45.8, 6.75),
+        ("Servoz", 45.95, 6.75),
+        ("Sixt-Fer-à-Cheval", 46.05, 6.8),
+        ("Vallorcine", 46.05, 6.95),
+        ("Argentière", 46.0, 6.95),
+        ("Cluses", 46.05, 6.6),
+        ("Martigny", 46.1, 7.05),
+        ("Orsières", 46.05, 7.15),
+        ("Taninges", 46.1, 6.6),
+        ("Beaufort", 45.7, 6.55),
+        ("Valgrisenche", 45.65, 7.05),
+        ("Aosta", 45.75, 7.3),
+        ("Sion", 46.25, 7.35),
+        ("Albertville", 45.7, 6.4),
+        ("Sallanches", 45.95, 6.65),
+    ),
+    "tokyo": (
+        ("Tokyo", 35.7, 139.75),
+        ("Yokohama", 35.45, 139.65),
+        ("Kawasaki", 35.55, 139.7),
+        ("Saitama", 35.85, 139.65),
+        ("Adachi", 35.75, 139.8),
+        ("Ichikawa", 35.7, 139.95),
+        ("Itabashi", 35.75, 139.7),
+        ("Niiza", 35.8, 139.55),
+        ("Setagaya", 35.65, 139.65),
+        ("Kawaguchi", 35.8, 139.7),
+        ("Matsudo", 35.8, 139.9),
+        ("Edogawa", 35.7, 139.85),
+        ("Suginami", 35.7, 139.65),
+        ("Sōka", 35.85, 139.8),
+        ("Kawagoe", 35.95, 139.5),
+        ("Fujisawa", 35.35, 139.5),
+        ("Kashiwa", 35.85, 140.0),
+        ("Kisarazu", 35.4, 139.9),
+        ("Funabashi", 35.7, 140.0),
+        ("Tokorozawa", 35.8, 139.45),
+        ("Kamagaya", 35.8, 140.0),
+        ("Fuchū", 35.65, 139.5),
+        ("Kodaira", 35.75, 139.5),
+        ("Koshigaya", 35.9, 139.8),
+        ("Moriya", 35.95, 140.0),
+        ("Hachiōji", 35.65, 139.3),
+        ("Chiba", 35.6, 140.1),
+        ("Tsukuba", 36.1, 140.1),
+        ("Kumagaya", 36.15, 139.4),
+        ("Yokosuka", 35.3, 139.65),
+    ),
+}
+
 PACKAGE = "vigie_integration"
 
 
 def _stand_ins() -> None:
-    """The names `weather_data.py` imports from Home Assistant and astral, for loading it without them (never called here).
+    """The names `towns.py` and `weather_data.py` import from Home Assistant and astral, for loading it without them (never called here).
     `tests_ha/test_record_card_demo.py` loads the integration through them, so a new import fails there first."""
 
     class _Generic:
@@ -106,7 +191,7 @@ def _stand_ins() -> None:
     module("homeassistant")
     module("homeassistant.config_entries", ConfigEntry=_Generic)
     module("homeassistant.const", CONF_LATITUDE="latitude", CONF_LONGITUDE="longitude", CONF_URL="url")
-    module("homeassistant.core", CALLBACK_TYPE=object, HomeAssistant=object)
+    module("homeassistant.core", CALLBACK_TYPE=object, HomeAssistant=object, callback=lambda function: function)
     module("homeassistant.helpers")
     # The rain of now, asked at its minutes (`async_track_rain_now`).
     module("homeassistant.helpers.event", async_track_utc_time_change=lambda *_a, **_k: None)
@@ -137,7 +222,9 @@ def _integration() -> types.SimpleNamespace:
     """The integration's modules the tool uses, loaded from their files; `weather_data.py` with the stand-ins of Home Assistant."""
     api, const, models, quakes = _load("api"), _load("const"), _load("models"), _load("quakes")
     _stand_ins()
-    return types.SimpleNamespace(api=api, const=const, models=models, quakes=quakes, weather_data=_load("weather_data"))
+    return types.SimpleNamespace(
+        api=api, const=const, models=models, quakes=quakes, weather_data=_load("weather_data"), towns=_load("towns")
+    )
 
 
 def auto_spot_km() -> float:
@@ -437,10 +524,53 @@ async def record_map(base: str) -> dict[str, Any]:
     }
 
 
+async def record_towns(base: str) -> dict[str, Any]:
+    """What `vigie/card/towns` gives the Map page (`towns.py`): the rows of the summary of the towns, for the moment "now", and the
+    forecast in full (`weather`) of the towns around each place, for the other moments, the sheet of a town and the towns too small
+    for the summary."""
+    import aiohttp  # noqa: PLC0415 - only this tool needs it
+
+    loaded = _integration()
+    api, towns = loaded.api, loaded.towns
+    headers = {"User-Agent": "vigie-api card demo recorder (+https://github.com/Axellum/vigie-api)"}
+    async with aiohttp.ClientSession(headers=headers) as session:
+        client = api.VigieClient(session, base)
+        body, _ = await client.towns_weather()
+        read_utc = int(time.time())
+        # The towns alone: the beaches and the ski areas of the summary are another layer of the card, not recorded.
+        at = {name: i for i, name in enumerate(body["fields"])}
+        body["towns"] = [row for row in body["towns"] if row[at["kind"]] == "town"]
+        rows = towns.summary_rows(body)
+        if not rows:
+            raise SystemExit(f"{base} gave no weather of the towns (GET /v1/towns/weather)")
+        forecasts: dict[tuple[float, float], Any] = {}
+        credit = None
+        for around in MAP_TOWNS.values():
+            cells = list(dict.fromkeys(towns.cell_of(lat, lon) for _, lat, lon in around))
+            if len(cells) > towns.PER_REQUEST:
+                raise SystemExit("MAP_TOWNS: a place has more cells than one request can ask for")
+            answer = await client.points(cells, hours=towns.HOURS, days=towns.DAYS)
+            credit = towns.join_credits(credit, answer.get("attribution"))
+            for cell, point in zip(cells, answer["places"], strict=True):
+                forecasts[cell] = towns.town_weather(point)
+            await asyncio.sleep(towns.GAP_S)
+    names = [name for _, name in towns.SUMMARY_FIELDS]
+    return {
+        "recorded_utc": read_utc,
+        "instance": base,
+        "attribution": body["attribution"],
+        "attribution_forecast": credit,
+        # A row a cell of the weather grid: its position, then what the integration gives the card as `now`.
+        "fields": ["lat", "lon", *names],
+        "now": [[lat, lon, *(row[name] for name in names)] for (lat, lon), row in rows.items()],
+        "weather": [{"lat": lat, "lon": lon, "weather": w} for (lat, lon), w in forecasts.items() if w is not None],
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     parser.add_argument("--base", default=PUBLIC_INSTANCE, help=f"the Vigie instance (default {PUBLIC_INSTANCE})")
-    parser.add_argument("--only", help=f"the id of one place, or {MAP_ID!r} for the Map page")
+    parser.add_argument("--only", help=f"the id of one place, {MAP_ID!r} for the Map page or {TOWNS_ID!r} for its towns")
     parser.add_argument("--place-base", help="the Vigie instance asked for the Place page (default: --base)")
     args = parser.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
@@ -454,6 +584,16 @@ def main() -> None:
         print(
             f"{MAP_ID}: {path.stat().st_size // 1024} KiB, read at {time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime(coast['recorded_utc']))},"
             f" {len(coast['map']['spots'])} spots ({rated} with a verdict), {len(coast['places']['places'])} places"
+        )
+    if not args.only or args.only == TOWNS_ID:
+        towns = asyncio.run(record_towns(args.base.rstrip("/")))
+        path = OUT / f"{TOWNS_ID}.json"
+        path.write_text(
+            json.dumps(towns, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8", newline="\n"
+        )
+        print(
+            f"{TOWNS_ID}: {path.stat().st_size // 1024} KiB, read at {time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime(towns['recorded_utc']))},"
+            f" {len(towns['now'])} cells now, {len(towns['weather'])} with their forecast"
         )
     for place in PLACES:
         if args.only and place["id"] != args.only:

@@ -532,7 +532,7 @@ def open_demo(browser: Any, base: str, place: str, theme: str, width: int, groun
         viewport={"width": vw, "height": 3000}, device_scale_factor=1, reduced_motion="reduce"
     )
     kept = {
-        "vigie-demo": {"place": place, "theme": theme, "lang": "fr", "width": 480},
+        "vigie-demo": {"place": place, "look": "clouds", "theme": theme, "lang": "fr", "width": 480},
         "vigie-card-map-layers": {"towns": True, "tide": True},
     }
     context.add_init_script(

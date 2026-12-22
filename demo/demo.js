@@ -8,26 +8,41 @@
 // `.../subscribe`) are a list of this page, for each place, kept until it is closed. The card's clock starts at the time of the
 // record and runs from there, so "now", "the next hours" and "the rain in the hour" read as they did then. Nothing is asked of
 // a Vigie instance from this page; the background of the Map page is OpenFreeMap's, as on the Vigie website (the page says it).
-// The weather of the towns and the wind of the Map page are not recorded: the card leaves those layers out, as with an older
-// integration.
+// The weather of the towns of the Map page (`vigie/card/towns`) comes from `data/towns.json`, read when the card asks for it:
+// "now" for the towns of the API's summary (the main ones of the world), the coming hours and days for the towns around the
+// three places. Its wind is not recorded: the card leaves that layer out, as with an older integration.
 
 const PLACES = [
-  { id: 'biarritz', fr: 'Biarritz · plage', en: 'Biarritz · beach' },
-  { id: 'chamonix', fr: 'Chamonix · montagne', en: 'Chamonix · mountains' },
+  { id: 'biarritz', name: 'Biarritz', fr: 'plage', en: 'beach' },
+  { id: 'chamonix', name: 'Chamonix', fr: 'montagne', en: 'mountains' },
   {
     id: 'tokyo',
-    fr: 'Tokyo · monde',
-    en: 'Tokyo · world',
-    // What the card does outside France, said where a visitor would otherwise miss the weather.
+    name: 'Tokyo',
+    fr: 'monde',
+    en: 'world',
+    // What the card does outside France, said beside the card.
     note: {
       fr: 'Hors de France, l’Accueil et la page Journée montrent la même météo qu’en France, celle d’Open-Meteo. Une entité météo choisie dans l’éditeur prend la place de cet Accueil.',
       en: 'Outside France, the Home and Day pages show the same weather as in France, from Open-Meteo. A weather entity chosen in the editor takes the place of that home page.',
     },
   },
 ];
+// The styles of the forecasts of the home page, with the options of the card each is made of. The drawn sky first: it shows the
+// most of the card. `clouds` is the card without any of these options.
+const LOOKS = [
+  {
+    look: 'sky',
+    fr: 'Ciel dessiné',
+    en: 'Drawn sky',
+    config: { days_style: 'sky', rain_style: 'ribbon', sky_animation: true, icon_style: 'badge', home_blocks: ['now', 'rain_hour', 'season', 'hours', 'days'] },
+  },
+  { look: 'clouds', fr: 'Nuages', en: 'Clouds', config: {} },
+  { look: 'classic', fr: 'Classique', en: 'Classic', config: { hours_style: 'classic', days_style: 'classic' } },
+];
 const PAGES = ['home', 'details', 'place', 'sea', 'map', 'mountain'];
 const CARD_HEIGHT = 824; // the size of the card in a sections view, at least (13 rows of the grid): it grows with a longer page
 const MAP_RECORD = 'map'; // data/map.json
+const TOWNS_RECORD = 'towns'; // data/towns.json
 const MAX_BEACHES = 6; // the beaches kept at most, as the integration and the card (`MAX_BEACHES`)
 
 // ---- the card's clock: the time of the record, running ----------------------------------------------------------------------
@@ -47,17 +62,18 @@ globalThis.Date = DemoDate;
 // ---- what the viewer chose (kept for the next visit, when the browser allows it) ---------------------------------------------
 const stored = (() => {
   try {
-    return JSON.parse(localStorage.getItem('vigie-demo') || '{}');
+    return JSON.parse(localStorage.getItem('vigie-demo')) || {};
   } catch {
     return {};
   }
 })();
-const prefersDark = globalThis.matchMedia?.('(prefers-color-scheme: dark)').matches ?? true;
+// A visit from before the choice of a look kept every default as if it had been chosen: only its place and its language count.
 const state = {
   place: PLACES.some((p) => p.id === stored.place) ? stored.place : 'biarritz',
-  theme: stored.theme === 'light' || stored.theme === 'dark' ? stored.theme : prefersDark ? 'dark' : 'light',
+  look: LOOKS.some((l) => l.look === stored.look) ? stored.look : LOOKS[0].look,
+  theme: stored.look && stored.theme === 'light' ? 'light' : 'dark',
   lang: stored.lang === 'fr' || stored.lang === 'en' ? stored.lang : (navigator.language || 'fr').toLowerCase().startsWith('fr') ? 'fr' : 'en',
-  width: [360, 480, 720].includes(stored.width) ? stored.width : 480,
+  width: stored.look && [360, 480, 720].includes(stored.width) ? stored.width : 480,
 };
 const keep = () => {
   try {
@@ -118,6 +134,30 @@ async function keepBeaches(message) {
   return { entry_id: entry, spots: keptOf(entry) };
 }
 
+// ---- the weather of the towns of the Map page, as the integration gives it (`towns.py`) ----------------------------------------
+// Asked with `now`, a cell of the summary has its row and no forecast; asked without (another moment, the sheet of a town), the
+// forecast recorded, else none: the card draws no figure there.
+const cellOf = (lat, lon) => `${lat.toFixed(2)},${lon.toFixed(2)}`;
+const cells = new Map(); // the two lists of the record by cell, made once
+
+async function townsOf(message) {
+  const rec = await record(TOWNS_RECORD);
+  if (!cells.size) {
+    for (const [lat, lon, ...values] of rec.now)
+      cells.set(cellOf(lat, lon), { now: Object.fromEntries(rec.fields.slice(2).map((name, i) => [name, values[i]])) });
+    for (const { lat, lon, weather } of rec.weather) cells.set(cellOf(lat, lon), { ...cells.get(cellOf(lat, lon)), weather });
+  }
+  const towns = (message.at || []).map(([lat, lon]) => {
+    const held = cells.get(cellOf(lat, lon));
+    if (!message.now) return { lat, lon, weather: held?.weather ?? null };
+    return { lat, lon, now: held?.now ?? null, weather: held?.now ? null : (held?.weather ?? null) };
+  });
+  // The credit of what is given: the summary's for its rows, the forecasts' for a town with one (`join_credits`: each part once).
+  const credits = [towns.some((t) => t.now) && rec.attribution, towns.some((t) => t.weather) && rec.attribution_forecast];
+  const parts = credits.filter(Boolean).flatMap((credit) => credit.split(' | '));
+  return { towns, attribution: [...new Set(parts)].join(' | ') || null, retry_s: 900, paused: false };
+}
+
 const connection = {
   // Home Assistant's subscription: the result first, then the list as it is, then each change, until the card lets go.
   async subscribeMessage(callback, message) {
@@ -142,6 +182,7 @@ function fakeHass() {
       if (message?.type === 'vigie/card/data') return answerOf(current, state.lang);
       if (message?.type === 'vigie/card/map') return { language: state.lang, ...(await record(MAP_RECORD)).map };
       if (message?.type === 'vigie/card/places') return (await record(MAP_RECORD)).places;
+      if (message?.type === 'vigie/card/towns') return townsOf(message);
       if (message?.type === 'vigie/card/favorites') return { entry_id: entryOf(message), spots: keptOf(entryOf(message)) };
       if (message?.type === 'vigie/card/favorites/set') return keepBeaches(message);
       if (message?.type === 'vigie/card/entries') return [{ entry_id: current.answer.entry_id, title: current.place.name }];
@@ -186,6 +227,7 @@ function configOf(rec) {
     pages: PAGES,
     spot: rec.place.spot,
     idle: 'none',
+    ...LOOKS.find((l) => l.look === state.look).config,
   };
   if (rec.place.beaches?.length) config.beaches = rec.place.beaches;
   if (rec.place.stations?.length) config.stations = rec.place.stations;
@@ -197,15 +239,10 @@ function texts() {
   document.documentElement.lang = state.lang;
   document.documentElement.dataset.theme = state.theme;
   for (const el of document.querySelectorAll('[data-fr]')) el.textContent = el.dataset[state.lang];
-  for (const group of document.querySelectorAll('[data-label-fr]')) {
-    const label = state.lang === 'fr' ? group.dataset.labelFr : group.dataset.labelEn;
-    group.querySelector('.label').textContent = label;
-    group.setAttribute('aria-label', label);
-  }
-  document.querySelector('.controls').setAttribute('aria-label', state.lang === 'fr' ? 'Réglages' : 'Settings');
-  for (const button of document.querySelectorAll('#places button')) {
-    const place = PLACES.find((p) => p.id === button.dataset.value);
-    button.textContent = place[state.lang];
+  for (const el of document.querySelectorAll('[data-label-fr]')) {
+    const label = state.lang === 'fr' ? el.dataset.labelFr : el.dataset.labelEn;
+    el.setAttribute('aria-label', label);
+    if (el.matches('button')) el.title = label;
   }
 }
 
@@ -214,6 +251,7 @@ function pressed() {
     for (const b of document.querySelectorAll(`#${id} button`)) b.setAttribute('aria-pressed', String(b.dataset.value === String(value)));
   };
   mark('places', state.place);
+  mark('looks', state.look);
   mark('themes', state.theme);
   mark('languages', state.lang);
   mark('widths', state.width);
@@ -228,7 +266,6 @@ function recordedLine(rec) {
       timeZone: 'Europe/Paris',
       day: 'numeric',
       month: 'long',
-      year: 'numeric',
       hour: '2-digit',
       minute: '2-digit',
       hourCycle: 'h23',
@@ -238,8 +275,8 @@ function recordedLine(rec) {
   );
   document.getElementById('recorded').textContent =
     state.lang === 'fr'
-      ? `Réponses enregistrées le ${parts.day} ${parts.month} ${parts.year} à ${Number(parts.hour)}${NBSP}h${NBSP}${parts.minute}, heure de Paris. L’horloge de la carte part de cet instant${NBSP}: rien n’est en direct.`
-      : `Answers recorded on ${parts.day} ${parts.month} ${parts.year} at ${parts.hour}:${parts.minute}, Paris time. The card's clock starts at that moment: nothing is live.`;
+      ? `Enregistré le ${parts.day} ${parts.month} à ${Number(parts.hour)}${NBSP}h${NBSP}${parts.minute} (Paris). Rien n’est en direct.`
+      : `Recorded on ${parts.day} ${parts.month} at ${parts.hour}:${parts.minute} (Paris). Nothing here is live.`;
 }
 
 function yaml(config) {
@@ -250,6 +287,10 @@ function yaml(config) {
     `spot: ${config.spot}`,
     `idle: ${config.idle}`,
   ];
+  // The options of the look, whichever they are: what the card has and this text has not would mislead.
+  const written = ['type', 'entry_id', 'name', 'pages', 'spot', 'idle', 'home_blocks', 'beaches', 'stations'];
+  for (const [key, value] of Object.entries(config)) if (!written.includes(key)) lines.push(`${key}: ${value}`);
+  if (config.home_blocks) lines.push(`home_blocks: [${config.home_blocks.join(', ')}]`);
   if (config.beaches) lines.push(`beaches: [${config.beaches.join(', ')}]`);
   if (config.stations) {
     lines.push('stations:');
@@ -265,21 +306,24 @@ function yaml(config) {
 // ---- the card -------------------------------------------------------------------------------------------------------------
 const frame = document.getElementById('frame');
 let card = null;
+let defined = false; // the card's element, once its script is there
 
-async function draw({ placeChanged = false } = {}) {
+async function draw({ lookChanged = false } = {}) {
   texts();
   pressed();
-  keep();
   frame.style.setProperty('--card-width', `${state.width}px`);
   frame.style.setProperty('--card-height', `${CARD_HEIGHT}px`);
+  const asked = state.place;
   let rec;
   try {
-    rec = await record(state.place);
+    rec = await record(asked);
   } catch (err) {
+    if (asked !== state.place) return;
     console.error(err);
     document.getElementById('failed').hidden = false;
     return;
   }
+  if (asked !== state.place) return; // another place chosen while this one was being read: that one is drawn, not this
   recordedLine(rec);
   const note = PLACES.find((p) => p.id === state.place)?.note;
   const noteBox = document.getElementById('note');
@@ -287,12 +331,22 @@ async function draw({ placeChanged = false } = {}) {
   noteBox.hidden = !note;
   const config = configOf(rec);
   yaml(config);
-  if (!card) return;
-  if (placeChanged || current === null) {
+  if (!defined) return;
+  if (current !== rec) {
     // A few seconds after the record, as when one opens a dashboard just after Home Assistant read the instance.
     shiftMs = RealDate.now() - (rec.recorded_utc * 1000 + 5_000);
     current = rec;
+    // Another place is another card, as each entry of the integration has its own on a dashboard: the card keeps the view of its
+    // Map page while it is on the page, so the map of the place before stayed under the name of the new one.
+    const next = document.createElement('vigie-card');
+    // It opens on the page that was shown, where the new place has it (else its home page).
+    const page = card?._page;
+    if (card) card.replaceWith(next);
+    else frame.append(next);
+    card = next;
     // As Home Assistant does: the configuration first, then `hass`; a new configuration makes the card ask for its data.
+    card.setConfig(page ? { ...config, start_page: page } : config);
+  } else if (lookChanged) {
     card.setConfig(config);
   }
   card.hass = fakeHass();
@@ -305,18 +359,34 @@ function wire(id, key, parse = (v) => v) {
     const value = parse(button.dataset.value);
     if (state[key] === value) return;
     state[key] = value;
-    draw({ placeChanged: key === 'place' });
+    keep();
+    draw({ lookChanged: key === 'look' });
   });
 }
 
-const placesBox = document.getElementById('places');
-for (const place of PLACES) {
+/** A button of the page: its words in both languages, `texts` writes them. */
+function choice(box, value, words) {
   const button = document.createElement('button');
   button.type = 'button';
-  button.dataset.value = place.id;
-  placesBox.append(button);
+  button.dataset.value = value;
+  button.append(...words);
+  document.getElementById(box).append(button);
+}
+for (const place of PLACES) {
+  const kind = document.createElement('span');
+  kind.className = 'kind';
+  kind.dataset.fr = place.fr;
+  kind.dataset.en = place.en;
+  choice('places', place.id, [place.name, kind]);
+}
+for (const { look, fr, en } of LOOKS) {
+  const words = document.createElement('span');
+  words.dataset.fr = fr;
+  words.dataset.en = en;
+  choice('looks', look, [words]);
 }
 wire('places', 'place');
+wire('looks', 'look');
 wire('themes', 'theme');
 wire('languages', 'lang');
 wire('widths', 'width', Number);
@@ -334,9 +404,8 @@ import('./vigie-card.js')
   .then(() => customElements.whenDefined('vigie-card'))
   .then(() => fonts)
   .then(() => {
-    card = document.createElement('vigie-card');
-    frame.append(card);
-    return draw({ placeChanged: true });
+    defined = true;
+    return draw();
   })
   .catch((err) => {
     console.error(err);

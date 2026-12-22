@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr">
+<html lang="fr" data-theme="dark">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -11,48 +11,38 @@
   <body>
     <main class="page">
       <header class="top">
-        <img class="logo" src="icon.png" alt="" width="40" height="40" />
-        <div>
-          <h1 data-fr="Carte Vigie pour Home Assistant" data-en="Vigie card for Home Assistant">Carte Vigie pour Home Assistant</h1>
-          <p
-            class="lead"
-            data-fr="La vraie carte de l’intégration Vigie, sans Home Assistant&nbsp;: cette page joue son rôle et lui donne des réponses de l’API Vigie enregistrées sur trois lieux publics."
-            data-en="The real card of the Vigie integration, without Home Assistant: this page plays its part and gives it answers of the Vigie API recorded at three public places."
-          ></p>
+        <img class="logo" src="icon.png" alt="" width="36" height="36" />
+        <h1 data-fr="Carte Vigie pour Home Assistant" data-en="Vigie card for Home Assistant">Carte Vigie pour Home Assistant</h1>
+        <div class="prefs">
+          <div class="choices" id="themes" role="group" data-label-fr="Thème" data-label-en="Theme">
+            <button type="button" data-value="dark" data-label-fr="Thème sombre" data-label-en="Dark theme">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" /></svg>
+            </button>
+            <button type="button" data-value="light" data-label-fr="Thème clair" data-label-en="Light theme">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="4.5" />
+                <path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.2 2.2M16.9 16.9l2.2 2.2M4.9 19.1l2.2-2.2M16.9 7.1l2.2-2.2" />
+              </svg>
+            </button>
+          </div>
+          <div class="choices" id="languages" role="group" data-label-fr="Langue" data-label-en="Language">
+            <button type="button" data-value="fr" lang="fr" aria-label="Français">FR</button>
+            <button type="button" data-value="en" lang="en" aria-label="English">EN</button>
+          </div>
         </div>
       </header>
 
-      <section class="controls" aria-label="Réglages">
-        <div class="group" role="group" data-label-fr="Lieu" data-label-en="Place">
-          <span class="label"></span>
-          <div class="choices" id="places"></div>
-        </div>
-        <div class="group" role="group" data-label-fr="Thème" data-label-en="Theme">
-          <span class="label"></span>
-          <div class="choices" id="themes">
-            <button type="button" data-value="dark" data-fr="Sombre" data-en="Dark"></button>
-            <button type="button" data-value="light" data-fr="Clair" data-en="Light"></button>
-          </div>
-        </div>
-        <div class="group" role="group" data-label-fr="Langue" data-label-en="Language">
-          <span class="label"></span>
-          <div class="choices" id="languages">
-            <button type="button" data-value="fr">Français</button>
-            <button type="button" data-value="en">English</button>
-          </div>
-        </div>
-        <div class="group" role="group" data-label-fr="Largeur" data-label-en="Width">
-          <span class="label"></span>
-          <div class="choices" id="widths">
-            <button type="button" data-value="360" data-fr="Téléphone" data-en="Phone"></button>
-            <button type="button" data-value="480" data-fr="Section" data-en="Section"></button>
-            <button type="button" data-value="720" data-fr="Large" data-en="Wide"></button>
-          </div>
+      <section class="controls" data-label-fr="Réglages" data-label-en="Settings">
+        <div class="choices" id="places" role="group" data-label-fr="Lieu" data-label-en="Place"></div>
+        <div class="choices" id="looks" role="group" data-label-fr="Style des prévisions" data-label-en="Style of the forecasts"></div>
+        <div class="choices" id="widths" role="group" data-label-fr="Largeur de la carte" data-label-en="Width of the card">
+          <button type="button" data-value="360" data-fr="Téléphone" data-en="Phone"></button>
+          <button type="button" data-value="480" data-fr="Section" data-en="Section"></button>
+          <button type="button" data-value="720" data-fr="Large" data-en="Wide"></button>
         </div>
       </section>
 
       <p class="recorded" id="recorded"></p>
-      <p class="recorded note" id="note" hidden></p>
 
       <div class="stage">
         <div class="frame" id="frame">
@@ -60,6 +50,11 @@
         </div>
 
         <aside class="side">
+          <p
+            data-fr="La vraie carte de l’intégration Vigie, sans Home Assistant&nbsp;: cette page joue son rôle et lui donne des réponses de l’API Vigie enregistrées sur trois lieux publics. L’horloge de la carte part de l’enregistrement."
+            data-en="The real card of the Vigie integration, without Home Assistant: this page plays its part and gives it answers of the Vigie API recorded at three public places. The card's clock starts at the time of the record."
+          ></p>
+          <p class="note" id="note" hidden></p>
           <h2 data-fr="Dans Home Assistant" data-en="In Home Assistant"></h2>
           <p
             data-fr="La carte vient avec l’intégration Vigie&nbsp;: pas de ressource à ajouter. Modifier un tableau de bord, Ajouter une carte, «&nbsp;Vigie&nbsp;», ou en YAML&nbsp;:"
@@ -81,16 +76,16 @@
           <p
             class="small"
             id="basemap"
-            data-fr="Le fond de la page Carte vient d’OpenFreeMap, comme sur le site Vigie&nbsp;: c’est le seul autre site que cette page appelle. Son étoile garde une plage le temps de la visite&nbsp;; la page Mer n’a les données que des deux plages enregistrées à Biarritz."
-            data-en="The background of the Map page comes from OpenFreeMap, as on the Vigie website: the only other site this page calls. Its star keeps a beach for the visit; the Sea page has the data of the two beaches recorded at Biarritz only."
+            data-fr="Le fond de la page Carte vient d’OpenFreeMap, comme sur le site Vigie&nbsp;: c’est le seul autre site que cette page appelle. Son étoile garde une plage le temps de la visite&nbsp;; la page Mer n’a les données que des deux plages enregistrées à Biarritz. Les températures des villes sont enregistrées aussi&nbsp;: celles de maintenant pour les principales villes du monde, les heures et les jours suivants autour des trois lieux."
+            data-en="The background of the Map page comes from OpenFreeMap, as on the Vigie website: the only other site this page calls. Its star keeps a beach for the visit; the Sea page has the data of the two beaches recorded at Biarritz only. The temperatures of the towns are recorded too: those of now for the main towns of the world, the coming hours and days around the three places."
           ></p>
         </aside>
       </div>
 
       <footer class="foot">
         <p
-          data-fr="Projet personnel, fait avec l’IA, partagé au cas où il servirait. Rien n’est en direct ici."
-          data-en="A personal project, made with AI, shared in case it helps. Nothing here is live."
+          data-fr="Projet personnel, fait avec l’IA, partagé au cas où il servirait."
+          data-en="A personal project, made with AI, shared in case it helps."
         ></p>
         <p><a href="https://github.com/Axellum/vigie-api">github.com/Axellum/vigie-api</a></p>
       </footer>
