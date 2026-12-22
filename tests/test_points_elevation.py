@@ -140,6 +140,11 @@ async def test_a_place_at_a_height_that_cannot_be_read_says_its_height_and_no_we
     assert top.current is not None and top.elevation_m == TOP_M
     assert foot.elevation_m == FOOT_M
     assert foot.current is None and foot.hourly == [] and foot.daily == [] and foot.weather_provider is None
+    # Its answer keeps the key of the hour by hour temperature, null: a client tells an instance without temp_hourly by its
+    # missing key, not by a null one.
+    assert top.model_dump(mode="json")["temp_hourly"] is not None
+    dumped = foot.model_dump(mode="json")
+    assert "temp_hourly" in dumped and dumped["temp_hourly"] is None
 
 
 async def test_one_altitude_per_place_or_none(sim_clock: SimClock, tmp_path: Path) -> None:

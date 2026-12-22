@@ -1421,8 +1421,8 @@ async def get_points_weather(
     conditions, the rain of the next hour, the hours and the days of `/v1/point` (`compact=false`), read from the same sources and
     caches, so each place agrees with `/v1/point` there. No hazards, marine, air or fires: ask `/v1/point` for the place opened. A
     place whose weather could not be read has `current` null and empty lists. A place asked at an altitude (`at=lat,lon,elevation`)
-    has the weather of `/v1/point?elevation=` there, its `elevation_m` and the `cloud_low_pct` of its hours; a place asked without
-    one reads as it always did."""
+    has the weather of `/v1/point?elevation=` there, its `elevation_m`, the `cloud_low_pct` of its hours and its `temp_hourly`; a
+    place asked without one reads as it always did."""
     places, heights = _parse_places_at_heights(at)
     visitor_cells.note_all(places)
     # How many of these cells the towns summary (GET /v1/towns/weather) holds: a count by reason, no place kept (ADR 0089). A

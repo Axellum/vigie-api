@@ -54,13 +54,14 @@ second area opened within a minute waited 40 to 54 s for one of its ends (measur
    altitude keeps the model's code of now and its `rain_nowcast` without the radar, as it always did (point 3).
 2. **Such a place says its altitude** (`elevation_m`, the snapped one) and gives the low cloud cover of its hours (`cloud_low_pct`),
    which the section draws, and the hour by hour temperature over the days of `/v1/point?compact=false&elevation=`
-   (`temp_hourly`: the same hours, values and seams), which the curve of the days at the top draws (added the same day, after
-   a review found the app's top lost that curve). A client that asked an altitude and finds no `elevation_m` is talking to an instance without this
-   amendment, and reads `/v1/point` instead.
+   (`temp_hourly`: the same function on the same reading), which the curve of the days at the top draws. A client that asked an
+   altitude and finds no `elevation_m` is talking to an instance without this amendment, and reads `/v1/point` instead.
+   `temp_hourly` came the same day, after a review found that the app's top lost that curve: a place with an `elevation_m` but
+   no `temp_hourly` key comes from the instance deployed in between, and a client that needs the curve reads `/v1/point` there
+   too. A place at an altitude that could not be read keeps the key, null.
 3. **A place asked without an altitude reads as it always did, byte for byte**: no `elevation_m`, no `cloud_low_pct`, no
-   `temp_hourly` (the site, the
-   Home Assistant card and the screens read this route; `tests/test_points_elevation.py` compares two answers with the ones recorded
-   before the change).
+   `temp_hourly` (the site, the Home Assistant card and the screens read this route; `tests/test_points_elevation.py` compares
+   three answers with the ones recorded before the change).
 4. The limits of the server in front of the API are unchanged: the top and the foot are one request of `/v1/points` (20 a minute
    and 100 an hour for an address) instead of two of `/v1/point` (10 a minute and 120 an hour). A request still reads the providers
    for 40 places at most, but these may now be 40 altitudes of one position rather than 40 cells.
