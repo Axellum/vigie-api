@@ -131,7 +131,8 @@ def test_the_map_page_has_the_button_of_the_places_the_hint_and_the_sheet_of_a_p
 # --------------------------------------------------------------------------------- the places drawn as towns (2026-12-22)
 MAP = r"""
   // A map whose pixels are degrees: x = (lon + 2) * 400, y = (44 - lat) * 400, 400 x 500 px around Biarritz.
-  let dx = 0; const asked = [], extra = {}; let laidTowns = 0, laidPins = 0;
+  setTimeout = () => 0; // a sheet that could not be read is asked again every minute while it is open: Node would never end
+  let dx = 0, near = [{ id: 'ski-x', name: 'Iraty', distance_km: 4.2, lat: 43.02, lon: -1.36 }], top = 1500; const asked = []; let laidTowns = 0, laidPins = 0;
   const project = ([lon, lat]) => ({ x: (lon + 2) * 400 + dx, y: (44 - lat) * 400 });
   const map = { project, getZoom: () => 10, getBounds: () => ({ getWest: () => -2, getSouth: () => 42.75, getEast: () => -1, getNorth: () => 44 }) };
   let html = ''; const kids = [];
@@ -143,7 +144,8 @@ MAP = r"""
     _mapBox: { querySelector: (s) => (s === '.carte-mine' ? box : null) }, _config: { type: 'custom:vigie-card', entry_id: 'e1', _pages: ['home', 'mountain', 'sea', 'map'] },
     _mapPinsLayout() { laidPins++; }, _mapTownsLayout() { laidTowns++; }, _render() {}, _renderSoon() {},
     _hass: { callWS: async (m) => { asked.push(m); return m.type === 'vigie/card/towns' ? { towns: m.at.map(([lat, lon]) => ({ lat, lon, weather: i.weather })), retry_s: 900 }
-      : m.type === 'vigie/card/mountain' ? { area: { id: 'ski-x', name: 'Iraty' }, top_m: 1500, base_m: 1200, top: null, base: null, snow: null } : null; } } });
+      : m.type === 'vigie/card/ski_areas' ? { areas: near, auto: null }
+      : m.type === 'vigie/card/mountain' ? { area: { id: m.ski_area, name: 'Iraty' }, top_m: top, base_m: 1200, top: null, base: null, snow: null } : null; } } });
   card._mapC = makeContext('fr', true, 480, { point: null }, { type: 'custom:vigie-card' }); card._mapC.savedReady = true;
   const settle = async () => { for (let k = 0; k < 20; k++) await null; };
   const pills = () => html.split('<button').slice(1).map((h) => ({ cls: h.match(/class="([^"]*)"/)[1], id: h.match(/data-mine="([^"]*)"/)?.[1], label: h.match(/aria-label="([^"]*)"/)[1], band: (h.match(/pl-(beach|ski_area)/) || [])[1] || null,
@@ -184,8 +186,9 @@ def test_the_places_come_first_and_one_without_room_keeps_its_mark() -> None:
       const boxes = card._mineBoxes.map((b) => [...b]); dx = 25; card._mapMineMove(); const moved = card._mineBoxes.map((b, k) => b[0] - boxes[k][0]);
       dx = 0; card._mapSel = { kind: 'mine', id: 'same' }; card._mapMineLayout(); const chosen = pills();
       return { first, laid, still, moved, chosen };
-    """, [kept("Coin", 43.6, -1.5, "fish"), kept("Same", 43.6, -1.49, "star"), kept("Edge", 43.4, -1.995, "pin")])  # fmt: skip
+    """, [kept("Coin", 43.6, -1.5, "fish"), kept("Same", 43.6, -1.49, "star"), kept("Edge", 43.4, -1.995, "waves")])  # fmt: skip
     assert [p["cls"] for p in out["first"]] == ["vigie-town own", "vigie-town own", "vigie-mine", "vigie-mine"]
+    assert out["first"][3]["label"] == "Edge (lieu gardé, plage)"  # its mark alone still says what it is
     assert out["laid"] == [True, True] and out["still"] is True  # what is under them makes room, once
     assert out["moved"] == [25, 25, 25, 25]  # their room follows the gesture
     assert out["chosen"][2]["cls"] == "vigie-town own selected"  # the one chosen keeps its pill
@@ -227,27 +230,147 @@ def test_a_place_just_kept_elsewhere_has_its_weather_at_once() -> None:
     assert (out["first"], out["same"], out["after"]) == (1, 1, 2) and len(out["at"]) == 1
 
 
+SHEET = r"""
+  const c0 = makeContext('fr', true, 480, { point: null }, { type: 'custom:vigie-card' });
+  // The sheet of the place whose sheet is open, as `_render` gives it.
+  const sheetNow = () => { const place = card._mineOf(card._mapSel.id), like = card._sheetPlace();
+    return mapPointSheet(c0, { lat: place.lat, lon: place.lon, place, weather: i.weather, savedReady: true, savedCount: 1, like: like ? { ...like, ...card._placeSheetOf(like, like.id) } : null }); };
+  const types = () => asked.map((m) => m.type.replace('vigie/card/', ''));
+"""
+CHALET = kept("Chalet", 43.05, -1.4, "mountain")
+
+
 def test_a_mountain_kept_has_the_sheet_of_the_ski_area_near_it_and_opens_its_page() -> None:
-    out = drawn("""
+    out = drawn(SHEET + """
       card._mapSelect('mine', 'chalet'); await settle();
-      const like = card._sheetPlace(), more = card._placeSheetOf(like, like.id), opened = [];
-      card._openArea = (t, id) => opened.push([t.name, id]); card._mapOpenMountain(like.id);
-      const c = makeContext('fr', true, 480, { point: null }, { type: 'custom:vigie-card' });
-      const s = { lat: 43.05, lon: -1.4, place: card._mineOf('chalet'), weather: i.weather, savedReady: true, savedCount: 1 };
-      const sheet = mapPointSheet(c, { ...s, like: { ...like, ...more } }), none = mapPointSheet(c, { ...s, like: { ...like, extra: { area: null, top_m: null }, mountain: false } });
-      const home = card._mineOf('@home'), own = mapPointSheet(c, { lat: home.lat, lon: home.lon, place: home, weather: i.weather, savedReady: true, savedCount: 1 });
-      card._mapSelect('mine', '@home'); const homeKind = card._sheetPlace(); card._applySaved(card._saved); const homeStays = card._mapSel?.id;
-      return { ask: asked.find((m) => m.type === 'vigie/card/mountain'), opened, sheet, none, own, homeKind, homeStays };
-    """, [kept("Chalet", 43.05, -1.4, "mountain")])  # fmt: skip
-    assert out["ask"] == {"type": "vigie/card/mountain", "lat": 43.05, "lon": -1.4, "name": "Chalet", "entry_id": "e1"}  # no area forced
-    assert out["opened"] == [["Chalet", "ski-x"]]
+      const opened = []; card._openArea = (t, id) => opened.push([t.name, t.lat, id]); const sheet = sheetNow(); card._mapOpenMountain(card._sheetPlace().id);
+      return { asked, opened, sheet };
+    """, [CHALET])  # fmt: skip
+    # the area found around the place, then read where it is, not where the place is: its page shows the same
+    assert out["asked"] == [{"type": "vigie/card/ski_areas", "lat": 43.05, "lon": -1.4, "name": "Chalet", "entry_id": "e1"},
+                            {"type": "vigie/card/mountain", "lat": 43.02, "lon": -1.36, "ski_area": "ski-x", "entry_id": "e1"}]  # fmt: skip
+    assert out["opened"] == [["Iraty", 43.02, "ski-x"]]
     words = text(out["sheet"])
-    assert words.startswith("Chalet Lieu gardé · Montagne · Maintenant") and "Iraty · Sommet" in words and "data-open-mountain" in out["sheet"]
-    assert "Pas de domaine skiable tout près" in text(out["none"]) and "data-open-mountain" not in out["none"]
-    # the place of Home Assistant: its weather and its page, no position, nothing to rename or remove
-    assert text(out["own"]).startswith("Biarritz le lieu de Home Assistant · Maintenant") and "data-at-show" in out["own"]
-    assert "data-mine-remove" not in out["own"] and "data-mine-rename" not in out["own"] and "° N" not in text(out["own"])
-    assert out["homeKind"] is None and out["homeStays"] == "@home"
+    assert words.startswith("Chalet Lieu gardé · Montagne · Maintenant") and "Iraty à 4 km · Sommet 1 500 m" in words and "data-open-mountain" in out["sheet"]
+
+
+def test_a_mountain_kept_says_none_only_when_the_ski_areas_were_read() -> None:
+    script = SHEET + "near = i.near; top = i.top; card._mapSelect('mine', 'chalet'); await settle(); return { sheet: sheetNow(), types: types() };"
+    area = {"id": "ski-x", "name": "Iraty", "lat": 43.02, "lon": -1.36}
+    none, far = (drawn(script, [CHALET], near=near, top=1500) for near in ([], [{**area, "distance_km": 14}]))
+    for out in (none, far):
+        assert "Pas de domaine skiable connu à moins de 10 km" in text(out["sheet"]) and "data-open-mountain" not in out["sheet"] and out["types"] == ["ski_areas"]
+    failed = drawn(script, [CHALET], near=None, top=1500)  # not read: nothing is said of what is there
+    assert "Pas encore lu : nouvel essai dans une minute." in text(failed["sheet"]) and "Pas de domaine" not in text(failed["sheet"])
+    bare = drawn(script, [CHALET], near=[{**area, "distance_km": 4.2}], top=None)
+    assert "Iraty à 4 km · Ce domaine n’a pas d’altitude connue." in text(bare["sheet"]) and "data-open-mountain" in bare["sheet"]
+
+
+def test_an_open_sheet_follows_the_icon_and_the_name_changed_elsewhere() -> None:
+    out = drawn(SHEET + """
+      card._mapSelect('mine', 'chalet'); await settle(); const first = types();
+      card._applySaved([{ ...i.saved[0], icon: 'mountain' }]); await settle(); const icon = types(), sheet = sheetNow();
+      card._applySaved([{ ...i.saved[0], icon: 'mountain', name: 'Gavarnie' }]); await settle();
+      const named = asked.filter((m) => m.type === 'vigie/card/ski_areas').map((m) => m.name);
+      card._applySaved(card._saved); await settle(); const again = asked.filter((m) => m.type === 'vigie/card/ski_areas').length;
+      return { first, icon, sheet, named, again };
+    """, [kept("Chalet", 43.05, -1.4, "pin")])  # fmt: skip
+    assert "ski_areas" not in out["first"] and out["icon"].count("ski_areas") == 1 and "Iraty à 4 km" in text(out["sheet"])
+    assert out["named"] == ["Chalet", "Gavarnie"] and out["again"] == 2  # another name, maybe another area; the same one is not read again
+
+
+def test_the_place_of_home_assistant_has_a_sheet_of_its_own() -> None:
+    out = drawn(SHEET + """
+      const shown = [], jumps = []; card._showAt = (at, back) => shown.push([at, back]); map.jumpTo = (to) => jumps.push(to.center);
+      card._placesOpen = true; card._placeGo('@home'); const sheet = sheetNow(), like = card._sheetPlace(); card._applySaved(card._saved);
+      const stays = [card._mapSel, card._placesOpen]; card._sheetShowAt();
+      card._mapSelect('mine', 'coin'); card._sheetShowAt();
+      return { sheet, like, stays, jumps, shown: shown.map(([at, back]) => [at && at.name, back]) };
+    """, [kept("Coin", 43.6, -1.5, "fish")])  # fmt: skip
+    assert out["stays"] == [{"kind": "mine", "id": "@home"}, False] and out["jumps"] == [[-1.2, 43.2]] and out["like"] is None
+    # its weather and its page, no position, nothing to rename or remove
+    assert text(out["sheet"]).startswith("Biarritz le lieu de Home Assistant · Maintenant") and "° N" not in text(out["sheet"])
+    assert "data-mine-remove" not in out["sheet"] and "data-mine-rename" not in out["sheet"] and "data-mine-name" not in out["sheet"]
+    assert out["shown"] == [[None, True], ["Coin", True]]  # the card itself, then the card shown for the place
+
+
+def test_the_flag_of_a_beach_is_never_the_green_of_the_card() -> None:
+    """Wherever the icon of a beach is drawn: a green flag on a beach says that bathing is watched and without danger, which nobody said."""
+    out = run(r"""
+      const flags = (html) => html.split('<svg').slice(1).filter((s) => s.includes('M6 21 V4')).map((s) => s.match(/stroke="([^"]*)"/)?.[1] || s.slice(0, 160));
+      return [true, false].map((dark) => {
+        const c = makeContext('fr', dark, 420, { title: 'Vigie Biarritz' }, { _pages: ['home', 'map'], _at: i.at, name: i.at.name });
+        c.homeData = { title: 'Vigie Biarritz' }; c.homeName = 'Biarritz'; c.saved = [i.at]; c.atMenuOn = true;
+        const s = { lat: i.at.lat, lon: i.at.lon, place: i.at, weather: i.weather, savedReady: true, savedCount: 1 };
+        const form = mapPointSheet(c, { ...s, naming: { ...i.at } });
+        return { green: c.P.accent, sheet: flags(mapPointSheet(c, s)), list: flags(placesPanel(c)), menu: flags(atMenu(c)), head: flags(header(c).name),
+          form: flags(form), picked: form.includes('class="nic on pl" data-name-icon="waves"') };
+      });
+    """, {"at": kept("Ma plage", 43.4, -1.6, "waves"), "weather": BIARRITZ})  # fmt: skip
+    for theme in out:
+        for where in ("sheet", "list", "menu", "head"):
+            assert set(theme[where]) == {"#1d86c4"}, (where, theme)
+        assert theme["form"] == ["#1d86c4", "#fff"] and theme["picked"] is True and theme["green"] != "#1d86c4"
+
+
+REAL = r"""
+  // The pins of the spots and the towns laid by the card itself, over the same map.
+  delete card._mapPinsLayout; delete card._mapTownsLayout; card._mapRoom = () => {};
+  const layer = () => ({ clientWidth: 400, clientHeight: 500, children: [], innerHTML: '' }), pins = layer(), towns = layer();
+  card._mapBox = { querySelector: (s) => ({ '.carte-mine': box, '.carte-pins': pins, '.carte-towns': towns })[s] || null };
+  const townsAt = (list) => { card._towns = list.map(([id, lat, lon]) => ({ id, name: id, lat, lon })); keepTowns(card._mapKey(), card._towns.map((t) => { const [lat, lon] = townCell(t.lat, t.lon); return { lat, lon, weather: i.weather }; }), Date.now()); };
+  const drawnPins = () => [...pins.innerHTML.matchAll(/data-pin="([^"]*)"/g)].map((m) => m[1]), drawnTowns = () => [...towns.innerHTML.matchAll(/data-town="([^"]*)"/g)].map((m) => m[1]);
+"""
+
+
+def test_the_pins_and_the_towns_make_room_for_the_places() -> None:
+    script = REAL + """
+      townsAt([['beside', 42.95, -1.45], ['away', 43.1, -1.7]]); card._saved = []; card._mapMineLayout(); card._mapPinsLayout(); card._mapTownsLayout();
+      const without = [drawnPins(), drawnTowns()]; card._saved = i.saved; await card._fetchMine(); await settle();
+      return { without, with: [drawnPins(), drawnTowns()] };
+    """
+    spots = [{"id": "under", "name": "Under", "lat": 43.63, "lon": -1.36}, {"id": "free", "name": "Free", "lat": 43.35, "lon": -1.3}]
+    out = drawn(script, [kept("Coin", 43.6, -1.5, "fish"), kept("Repère", 42.95, -1.5, "pin")], spots=spots)
+    assert sorted(out["without"][0]) == ["free", "under"] and sorted(out["without"][1]) == ["away", "beside"]
+    assert out["with"] == [["free"], ["away"]]
+
+
+def test_nothing_is_drawn_under_the_buttons_nor_the_views_of_the_tides() -> None:
+    script = REAL + """
+      card._saved = []; card._data = null; townsAt([['button', 43.74, -1.9], ['top', 43.86, -1.45]]);
+      const lay = (tabs, ready) => { card._mapTabs = tabs; card._mapC.savedReady = ready; card._mapPinsLayout(); card._mapTownsLayout(); return [drawnPins(), drawnTowns()]; };
+      return { bare: lay(null, false), places: lay(null, true), tabs: lay([50, 0, 350, 44], false) };
+    """
+    out = drawn(script, [], spots=[{"id": "high", "name": "High", "lat": 43.93, "lon": -1.2}])
+    assert out["bare"] == [["high"], ["button", "top"]]
+    assert out["places"] == [["high"], ["top"]]  # the button of the places, under the one of the layers
+    assert out["tabs"] == [[], ["button"]]
+
+
+def test_everything_follows_a_gesture_the_places_first() -> None:
+    out = drawn("""
+      const calls = []; for (const f of ['_mapMineMove', '_mapPinsLayout', '_mapTownsMove', '_mapWindMove', '_tidePortsMove']) card[f] = () => calls.push(f);
+      card._mapMoved(); return calls;
+    """, [])  # fmt: skip
+    assert out == ["_mapMineMove", "_mapPinsLayout", "_mapTownsMove", "_mapWindMove", "_tidePortsMove"]
+
+
+def test_each_point_is_asked_at_its_own_time() -> None:
+    out = drawn("""
+      document = { hidden: false }; let known = false; const answer = card._hass.callWS, timers = [], cleared = [];
+      setTimeout = (fn, ms) => { timers.push({ fn, ms }); return timers.length; }; clearTimeout = (id) => { cleared.push(id); };
+      card._hass.callWS = async (m) => { const a = await answer(m); return { ...a, retry_s: 2, towns: a.towns.map((t) => (t.lat > 43.55 && !known ? { ...t, weather: null } : t)) }; };
+      const pick = async (lat) => { card._mapSel = { kind: 'point', id: 'p', point: { lat, lon: -1.5 } }; card._fetchMine(); await settle(); };
+      await pick(43.6); const late = timers.map((t) => t.ms); await pick(43.6); const soon = asked.length;   // not known yet: not asked again before its time
+      await pick(43.1); const other = asked.length; __now += 2100; known = true; await pick(43.6); const back = asked.length;
+      await pick(43.1); const fresh = asked.length;
+      const ask = card._fetchMine, runs = []; card._fetchMine = () => runs.push(1); timers[0].fn(); card._page = 'home'; timers[0].fn(); card._page = 'map'; card._fetchMine = ask;
+      card._mineTimer = 77; card._tideStop = card._radarStop = () => {}; card._mapDrop();
+      return { late, soon, other, back, fresh, runs: runs.length, dropped: cleared.includes(77) };
+    """, [])  # fmt: skip
+    assert out["late"] == [2020] and out["soon"] == 1 and out["other"] == 2
+    assert out["back"] == 3 and out["fresh"] == 3  # the first again once its time has come, whatever was read meanwhile; the other is known
+    assert out["runs"] == 1 and out["dropped"] is True  # the page left: nothing asked; the map given back: no timer left
 
 
 # ------------------------------------------------------------------------------------------- the card shown for a place

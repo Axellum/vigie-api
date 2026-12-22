@@ -468,7 +468,8 @@ through `vigie/card/saved_places/subscribe`), and show in the list of the "Place
 place of Home Assistant are drawn as towns: the same pill, the same weather at the moment of the bar, with a small round mark.
 They come before the towns and the pins of the spots. The icon says what the place is: with "Beach" its pill has the flag of the
 beaches and its sheet the sea, the tide and the UV index; with "Mountain", the peaks, the altitudes and the snow of the ski area
-of its name nearby, else of the nearest one within reach (its sheet names it, or says that there is none). A
+of its name within 30 km, else of the nearest one within 10 km, named with its distance and read where it is, not where the place
+is. A
 point less than 100 m from a place kept already is that place: keeping it selects the place instead of making a second one. Once
 one is kept, the name of the place in the head of the card lists them: the whole card then shows that place (its home page, its
 details, its warnings and its normals; not the Sea page, nor the rivers and the risks of the Place page, which are those of the place of Home Assistant), until the

@@ -46,8 +46,8 @@ instance.
    pins of the spots. What a place is said to be is its icon, `waves` (shown as "Beach") or `mountain`: nothing more is kept, the
    commands do not change, and the places kept before are read as they are. Its sheet then has what a beach or a ski area of the
    towns' list has ([ADR 0095](0095-beaches-and-ski-areas-of-france-in-the-towns-list.md)), read when it is opened: the sea
-   (`vigie/card/data_at`), or the ski area of its name near it, else the nearest within reach (`vigie/card/mountain` without
-   `ski_area`), named in the sheet. The place of Home Assistant opens a sheet too, without its position.
+   (`vigie/card/data_at`), or the ski area of its name within 30 km, else the nearest within 10 km (`vigie/card/ski_areas`, then
+   `vigie/card/mountain` at the area), named with its distance. The flag of a beach is never drawn in the green of the card. The place of Home Assistant opens a sheet too, without its position.
 
 ## Consequences
 
