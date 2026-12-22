@@ -275,7 +275,7 @@ its terms were not looked at. The other reasons, read on the date each row gives
 ## Tides (computed by Vigie)
 
 `GET /v1/tides` and `GET /v1/tides/coast` compute the tide from the harmonic constants of a global ocean tide model **bundled in the
-repository** (`app/data/tides-eot20.npz` and `app/data/tides-arguments.npz`, rebuilt by [`tools/build_tides.py`](tools/build_tides.py));
+repository** (`app/data/tides-fes2022b.npz` and `app/data/tides-arguments.npz`; see [ADR 0105](docs/decisions/0105-tides-fes2022b-and-refmar-harmonics.md));
 nothing is read from a provider while the API runs ([ADR 0015](docs/decisions/0015-tides-from-a-global-model.md)), but REFMAR when a
 corrected tide is asked. `GET /v1/stations/sea-level` lists the sea level that the tide gauges of other countries' national services
 measured, as they publish it, with their own predicted tide when they publish one and the surge (the level minus that prediction,

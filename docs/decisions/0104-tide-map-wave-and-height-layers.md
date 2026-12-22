@@ -1,5 +1,8 @@
 # 0104. Spatial tide wave and height layers on the map (EOT20)
 
+> **Amended by [ADR 0105](0105-tides-fes2022b-and-refmar-harmonics.md)**: the map reads `app/data/tides-fes2022b-ocean.npz`
+> (`app/services/tide_field.py`), not the EOT20 file named below.
+
 - Status: accepted (Lot 0 implemented; client layers follow in separate pull requests)
 - Date: 2026-12-21
 - Relates to: [ADR 0015](0015-tides-from-a-global-model.md)

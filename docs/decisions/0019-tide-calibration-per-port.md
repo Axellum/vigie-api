@@ -1,5 +1,8 @@
 # 0019. EOT20 calibrated port by port against REFMAR, applied only where a held-out period says it helps
 
+> **No longer applied since [ADR 0105](0105-tides-fes2022b-and-refmar-harmonics.md)** (2026-12-21): the correction of this document is
+> used only when no harmonic station is bundled (`app/services/tides.py`), and 64 are.
+
 - Status: accepted. The criterion was written before any figure was seen (first commit of its pull request); the result is at the end: applied at Brest, not at Lorient.
 - Date: 2026-11-08
 

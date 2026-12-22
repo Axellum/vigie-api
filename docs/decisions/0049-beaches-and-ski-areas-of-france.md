@@ -1,6 +1,6 @@
 # 0049. The beaches and the ski areas of France, built offline from the IGN and OpenStreetMap
 
-- Status: accepted. Amends point 2 of [ADR 0021](0021-sea-places-catalogue-from-open-data.md): generic beaches are now listed, in a
+- Status: accepted. Point 6 is amended by [ADR 0059](0059-heights-of-the-ski-areas-from-the-rge-alti.md) (the heights). Amends point 2 of [ADR 0021](0021-sea-places-catalogue-from-open-data.md): generic beaches are now listed, in a
   catalogue of their own and not among the places of the coast. The weather at a beach or at the top of a ski area is **not** decided here.
 - Date: 2026-11-28; corrected on 2026-12-01 (the ski areas drawn as relations, at the end)
 

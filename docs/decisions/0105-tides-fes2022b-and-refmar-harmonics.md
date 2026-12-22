@@ -53,8 +53,8 @@ valid for decades, and needs only a few kilobytes per station.
      convention, exact angular speeds from `pyTMD.constituents.frequency`). Verified against `pyTMD 3.0.9`: max absolute error
      `0.094 mm` across 7 global locations and dates through `2044`. Zero `pyTMD` dependency at run time.
 
-4. **ADR 0104 compatibility**: `app/data/tides-eot20-ocean.npz` and `app/services/tide_field.py` remain untouched and keep their
-   `EOT20` CC BY 4.0 credit via `TIDES_FIELD`. Official predictions (Kartverket, NOAA CO-OPS; ADR 0073) still take precedence when
+4. **ADR 0104 compatibility** (corrected on 2026-12-22): the ocean grid of the map is FES2022b too
+   (`app/data/tides-fes2022b-ocean.npz`), with the credit of FES2022b in `TIDES_FIELD`. Official predictions (Kartverket, NOAA CO-OPS; ADR 0073) still take precedence when
    `prediction=official`.
 
 5. **Future Layer 3 (documented, not yet deployed)**: Hub'Eau Hydrometrie v2 (Licence Ouverte 2.0) confirms 33 upstream tidal

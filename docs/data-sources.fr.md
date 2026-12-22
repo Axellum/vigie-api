@@ -689,7 +689,7 @@ omet vaut `null`. **Calculé par Vigie** (`derived`) : `daylight` (entre le lev
 `swell_angle_deg` de la houle par rapport à l'orientation, sa puissance `swell_power_kw_m` (eau profonde, 1025 kg/m3 x g² x hauteur² x période / 64 pi, environ 0,49 x
 hauteur² x période en kW par mètre de crête, la période de la houle tenant lieu de période d'énergie), le vent `relative` à la côte
 (offshore : venant de la terre à moins de 45 degrés de l'orientation retournée ; onshore : venant de la mer à moins de 45 degrés ; cross-shore
-sinon), et la marée au spot (EOT20, comme `GET /v1/tides`) : hauteur, montante ou descendante, et son stade (le tiers de l'amplitude entre la
+sinon), et la marée au spot (FES2022b, comme `GET /v1/tides`) : hauteur, montante ou descendante, et son stade (le tiers de l'amplitude entre la
 basse et la pleine mer autour de l'heure).
 
 **La note est la nôtre** (`rules` dans chaque réponse ; l'échelle de personne d'autre) : 2 points au plus par critère. Houle primaire sous 0,5 m : 0, de 0,5 à
@@ -865,9 +865,10 @@ près du spot ou n'atteint pas les dates, `tide` vaut `null` et `shore_fishing` 
 
 ## Marées (calculées ; un fournisseur, REFMAR, pour les corriger)
 
-`GET /v1/tides` et `GET /v1/tides/coast` calculent la marée : la somme de 34 cosinus, à partir des constantes des mailles EOT20 proches d'
-une côte et d'une table des arguments astronomiques, toutes deux dans `app/data` ([ADR 0015](decisions/0015-tides-from-a-global-model.md) (en anglais),
-`app/services/tides.py`). Le modèle ne coûte aucun appel ni aucun quota, quel que soit le nombre de clients. **Une exception** : `GET /v1/tides?correct=true` (pas `/coast`, et pas par défaut) corrige le modèle
+`GET /v1/tides` et `GET /v1/tides/coast` calculent la marée : la somme de 34 cosinus, à partir des constantes des mailles FES2022b proches d'
+une côte et d'une table des arguments astronomiques, toutes deux dans `app/data` ([ADR 0015](decisions/0015-tides-from-a-global-model.md) et
+[ADR 0105](decisions/0105-tides-fes2022b-and-refmar-harmonics.md) (en anglais), `app/services/tides.py`). Là où un marégraphe REFMAR validé couvre le
+point, `GET /v1/tides` (pas `/coast`) prend les constantes de ce marégraphe. Le modèle ne coûte aucun appel ni aucun quota, quel que soit le nombre de clients. **Une exception** : `GET /v1/tides?correct=true` (pas `/coast`, et pas par défaut) corrige le modèle
 avec l'écart que le marégraphe REFMAR le plus proche (SHOM, Licence Ouverte 2.0) a mesuré, quand il y en a un à moins de 50 km
 ([ADR 0017](decisions/0017-tide-corrected-by-the-nearest-gauge.md) (en anglais), `app/services/tide_correction.py`, `app/collectors/refmar.py`) :
 
@@ -879,9 +880,10 @@ avec l'écart que le marégraphe REFMAR le plus proche (SHOM, Licence Ouverte 2.
 
 | Quoi | D'où cela vient | Coût |
 | --- | --- | --- |
-| `tides-eot20.npz` (2,0 Mo) : 110 685 mailles océaniques d'EOT20 (1/8 de degré) à moins de 3 mailles de la terre du modèle, entre 66 S et 66 N, 17 constantes complexes chacune, au millimètre | `tools/build_tides.py`, à partir des fichiers de marée océanique d'EOT20 (SEANOE, 2,3 Go téléchargés une fois, par qui reconstruit) | Lu une fois : 9 Mo de tableaux en mémoire ; une réponse de 7 jours prend environ 35 ms d'un cœur et 7 Mo pendant son calcul (mesuré sur le PC) |
-| `tides-arguments.npz` (0,2 Mo) : le facteur nodal et la phase des 34 composantes tous les 10 jours, 2024 à 2045 | Le même outil, avec pyTMD 3.0.9 (corrections nodales FES ; l'inférence des 17 composantes mineures lue dans pyTMD lui-même) | L'API répond 422 hors de ces années : à reconstruire avant 2045 |
-| `tides-calibration.json` : par station REFMAR, l'amplitude et le retard de la marée, gardés seulement là où ils ont réduit l'erreur sur des données non utilisées pour les ajuster | `tools/calibrate_tides.py` : observations brutes à la minute (`sources=1`) du 01/03/2026 au 27/10/2026, 16 jours par requête (31 permis), requêtes espacées de 1,5 s, une quinzaine par station, mises en cache, lancé à la main ; rien à l'exécution | Appliqué à moins de 15 km d'une station appliquée ; la carte côtière et le coefficient estimé ne sont pas corrigés |
+| `tides-fes2022b.npz` (9,1 Mo) et `tides-fes2022b-ocean.npz` (1,6 Mo) : les constantes de FES2022b près des côtes, et au large pour la carte | Décrits un par un dans [`app/data/README.md`](../app/data/README.md) (en anglais) | Lus une fois |
+| `tides-harmonics-fr.json.gz` (26 Ko) : les constantes de 64 marégraphes REFMAR, 49 composantes chacun | [ADR 0105](decisions/0105-tides-fes2022b-and-refmar-harmonics.md) (en anglais) | Lu une fois |
+| `tides-arguments.npz` (0,2 Mo) : le facteur nodal et la phase des 50 composantes tous les 10 jours, 2024 à 2045 | `tools/build_refmar_harmonics.py`, avec pyTMD 3.0.9 (corrections nodales FES) | L'API répond 422 hors de ces années : à reconstruire avant 2045 |
+| `tides-calibration.json` : par station REFMAR, l'amplitude et le retard de la marée, gardés seulement là où ils ont réduit l'erreur sur des données non utilisées pour les ajuster | `tools/calibrate_tides.py` : observations brutes à la minute (`sources=1`) du 01/03/2026 au 27/10/2026, 16 jours par requête (31 permis), requêtes espacées de 1,5 s, une quinzaine par station, mises en cache, lancé à la main ; rien à l'exécution | N'est plus appliquée tant que les constantes des marégraphes sont embarquées (ADR 0105) |
 
 - **Vérifié contre pyTMD** par l'outil de construction (7 lieux, 2026, 2035 et 2044 : 3,9 mm au plus) et par `tests/test_tides.py` (une fixture de la
   prédiction de pyTMD lui-même).
