@@ -152,6 +152,8 @@ class VigilanceArchive:
         self._forgot_at = 0.0
         self._loop: Optional[asyncio.AbstractEventLoop] = None  # the loop ``_turn`` belongs to
         self._turn = asyncio.Lock()
+        self._passes: set[asyncio.Task[None]] = set()  # the passes that write or wait for their turn
+        self._writing: Optional[asyncio.Task[None]] = None
         self._pruned_at: Optional[float] = None
         self.last_write_utc: Optional[int] = None
         self.last_error: Optional[str] = None
@@ -173,10 +175,20 @@ class VigilanceArchive:
         """
         loop = asyncio.get_running_loop()
         if self._loop is not loop:  # another loop (a test, a restarted server): a lock belongs to the one that made it
-            self._loop, self._turn = loop, asyncio.Lock()
-        turn = self._turn
+            self._loop, self._turn, self._writing = loop, asyncio.Lock(), None
+            self._passes.clear()
+        busy = bool(self._passes)
         # In a task of its own: a caller that is cancelled does not leave a thread writing outside the turn.
-        await asyncio.shield(loop.create_task(self._pass(turn, reads, seen, finish)))
+        task = loop.create_task(self._pass(self._turn, reads, seen, finish))
+        self._passes.add(task)
+        task.add_done_callback(self._passes.discard)
+        if not busy:  # else the answer does not wait for the pass of another one: its own comes after it
+            await asyncio.shield(task)
+
+    def stop(self) -> None:
+        """The passes that wait for their turn are dropped (the application stops, its storage closes); the one that writes ends."""
+        for task in self._passes - {self._writing}:
+            task.cancel()
 
     async def _pass(
         self, turn: asyncio.Lock, reads: list[tuple[str, Optional[str]]], seen: list[Seen], finish: Callable[[Vigilance, Any], Vigilance]
@@ -185,6 +197,7 @@ class VigilanceArchive:
         back the former text of a warning, for good (``_seen`` would hold the new one). The second one also finds in ``_seen``
         what the first one wrote."""
         async with turn:
+            self._writing = asyncio.current_task()
             await self._observe(reads, seen, finish)
 
     async def _observe(self, reads: list[tuple[str, Optional[str]]], seen: list[Seen], finish: Callable[[Vigilance, Any], Vigilance]) -> None:

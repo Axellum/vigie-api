@@ -232,10 +232,36 @@ async def test_an_older_pass_of_the_archive_never_ends_after_a_newer_one(
     if cancelled:
         older.cancel()
     await archive.observe([], [warning("changed", "new"), *others], lambda vigilance, _: vigilance)
-    await asyncio.gather(older, return_exceptions=True)
+    await asyncio.gather(older, *archive._passes, return_exceptions=True)
     assert archive.last_error is None
     with storage._session() as conn:
         rows = conn.execute("SELECT level_original FROM vigilance_archive WHERE id = 'changed'").fetchall()
         assert [tuple(row) for row in rows] == [("new",)]
         assert conn.execute("SELECT count(*) FROM vigilance_archive").fetchone()[0] == 31
+    storage.close()
+
+
+async def test_an_answer_does_not_wait_for_the_pass_of_another_and_a_stop_drops_the_passes_that_wait(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    storage = SQLiteWALStorage(db_path=tmp_path / "vigie.db")
+    archive = VigilanceArchive(lambda: storage, keep_days=0)
+    writing, free, passes = threading.Event(), threading.Event(), []
+
+    def slow(*args: Any) -> None:
+        passes.append(args)
+        writing.set()
+        assert free.wait(5)
+
+    monkeypatch.setattr(storage, "archive_vigilances", slow)
+    first = asyncio.create_task(archive.observe([("a", "FR")], [], lambda vigilance, _: vigilance))
+    while not writing.is_set():
+        await asyncio.sleep(0.001)
+    await asyncio.wait_for(archive.observe([("b", "FR")], [], lambda vigilance, _: vigilance), 1)  # the first one still writes
+    assert not first.done() and len(archive._passes) == 2
+    archive.stop()
+    free.set()
+    await first
+    await asyncio.gather(*archive._passes, return_exceptions=True)
+    assert len(passes) == 1 and not archive._passes
     storage.close()

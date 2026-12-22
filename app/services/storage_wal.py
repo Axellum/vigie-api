@@ -833,14 +833,11 @@ class SQLiteWALStorage:
                         (int(found[0]), payload),
                     )
                 conn.commit()
-            for start in range(0, len(touched), ARCHIVE_BATCH):
-                if start or len(written) >= ARCHIVE_BATCH:  # a small pass, the usual one, does not wait
-                    time.sleep(ARCHIVE_PAUSE_S)
+            if touched:  # one number a row, in one transaction (2,700 rows take about 10 ms)
                 conn.executemany(
                     "UPDATE vigilance_archive SET last_seen_utc = ? WHERE id = ? AND identifier = ? AND last_seen_utc < ?",
-                    [(now_utc, warning_id, identifier, now_utc) for warning_id, identifier in touched[start : start + ARCHIVE_BATCH]],
+                    [(now_utc, warning_id, identifier, now_utc) for warning_id, identifier in touched],
                 )
-                conn.commit()
             if reads:
                 conn.executemany(
                     """

@@ -88,7 +88,8 @@ about 10 s, on a disk with much more to write than usual. The likely one, not ob
 of the warnings after a restart: it writes every warning in force again (about 2,700) and did so in one transaction.
 
 - The archive writes 250 warnings a transaction and leaves the lock 120 ms between two. One pass at a time: two
-  passes in batches could otherwise mix, and the older one put back the former text of a warning.
+  passes in batches could otherwise mix, and the older one put back the former text of a warning. An
+  answer does not wait for the pass of another one.
 - The kept answers are written one at a time (`KeptAnswers.keep`): one thread at most waits for the lock, and the
   other reads wait for their turn without a thread. An answer that finds the
   database locked waits in memory with those that come after it, the newest per key, and is tried again for about ten minutes,

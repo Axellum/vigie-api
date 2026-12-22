@@ -1402,6 +1402,7 @@ class AggregatorService:
                 await aclose()
             except Exception:  # the server is stopping: nothing left to protect
                 log.debug("closing the client of %s failed", getattr(collector, "provider_id", collector), exc_info=True)
+        self.vigilance_archive.stop()
         close = getattr(self.storage, "close", None)
         if callable(close):
             try:
