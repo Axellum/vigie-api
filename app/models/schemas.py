@@ -351,6 +351,20 @@ class HourlyWeatherPoint(BaseModel):
         "other side of 0 °C (compare with `temp_c`). Null when it cannot be read; never another model's (ADR 0103)",
     )
 
+    def model_post_init(self, context: Any, /) -> None:
+        """One set of field names for every hour that was given all its fields, instead of one set each.
+
+        pydantic keeps in each instance the set of the fields it was given: over 2 KiB for these 19 names, more than the values of
+        the hour, in each of the hundreds of thousands of hours the weather caches hold. Sharing it is safe because it is complete:
+        setting a field adds a name it has already, and ``model_copy`` works on a copy of it. An hour given only some of its fields
+        keeps its own set, and so does a subclass, whose fields are not these."""
+        if type(self) is HourlyWeatherPoint and len(self.__pydantic_fields_set__) == len(_ALL_HOUR_FIELDS):
+            object.__setattr__(self, "__pydantic_fields_set__", _ALL_HOUR_FIELDS)
+
+
+# A plain ``set``, not a ``frozenset``: pydantic calls ``add`` and ``update`` on it (``HourlyWeatherPoint.model_post_init``).
+_ALL_HOUR_FIELDS: set[str] = set(HourlyWeatherPoint.model_fields)
+
 
 class PressureHistoryPoint(BaseModel):
     """One past hourly mean sea-level pressure sample (up to 24 hours before now)."""
