@@ -8,10 +8,11 @@
 // `.../subscribe`) are a list of this page, for each place, kept until it is closed. The card's clock starts at the time of the
 // record and runs from there, so "now", "the next hours" and "the rain in the hour" read as they did then. Nothing is asked of
 // a Vigie instance from this page; the background of the Map page is OpenFreeMap's, as on the Vigie website (the page says it).
-// The weather of the towns of the Map page (`vigie/card/towns`) comes from `data/towns.json`, read when the card asks for it: "now"
-// everywhere, the coming hours and days for the towns around the three places. Its wind is not recorded: the card leaves that
-// layer out, as with an older integration. Outside France the card shows the weather entity chosen in its editor: the page has one for such a place
-// (`entity`), made from the weather of the same recorded answer, as Home Assistant would have one of its own.
+// The weather of the towns of the Map page (`vigie/card/towns`) comes from `data/towns.json`, read when the card asks for it:
+// "now" for the towns of the API's summary (the main ones of the world), the coming hours and days for the towns around the
+// three places. Its wind is not recorded: the card leaves that layer out, as with an older integration. Outside France the
+// card shows the weather entity chosen in its editor: the page has one for such a place (`entity`), made from the weather of
+// the same recorded answer, as Home Assistant would have one of its own.
 
 const PLACES = [
   { id: 'biarritz', name: 'Biarritz', fr: 'plage', en: 'beach' },
@@ -154,7 +155,10 @@ async function townsOf(message) {
     if (!message.now) return { lat, lon, weather: held?.weather ?? null };
     return { lat, lon, now: held?.now ?? null, weather: held?.now ? null : (held?.weather ?? null) };
   });
-  return { towns, attribution: message.now ? rec.attribution : rec.attribution_forecast, retry_s: 900, paused: false };
+  // The credit of what is given: the summary's for its rows, the forecasts' for a town with one (`join_credits`: each part once).
+  const credits = [towns.some((t) => t.now) && rec.attribution, towns.some((t) => t.weather) && rec.attribution_forecast];
+  const parts = credits.filter(Boolean).flatMap((credit) => credit.split(' | '));
+  return { towns, attribution: [...new Set(parts)].join(' | ') || null, retry_s: 900, paused: false };
 }
 
 // ---- the weather entity of a place outside France (`entity`), made from the weather of its record -----------------------------
@@ -389,11 +393,13 @@ async function draw({ lookChanged = false } = {}) {
     // Another place is another card, as each entry of the integration has its own on a dashboard: the card keeps the view of its
     // Map page while it is on the page, so the map of the place before stayed under the name of the new one.
     const next = document.createElement('vigie-card');
+    // It opens on the page that was shown, where the new place has it (else its home page).
+    const page = card?._page;
     if (card) card.replaceWith(next);
     else frame.append(next);
     card = next;
     // As Home Assistant does: the configuration first, then `hass`; a new configuration makes the card ask for its data.
-    card.setConfig(config);
+    card.setConfig(page ? { ...config, start_page: page } : config);
   } else if (lookChanged) {
     card.setConfig(config);
   }

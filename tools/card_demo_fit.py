@@ -274,6 +274,20 @@ KNOWN_OVER = {
 # What a visitor looks for first, at every place: the temperature and the days to come (Tokyo had neither, 2026-12-22).
 HAS_WEATHER = r"""(c) => (c.shadowRoot.querySelector('.page').textContent.match(/-?\d+\s?°/g) || []).length >= 6"""
 
+# What the page gives the card and says beside it, asked as the card asks (the Map page itself is not opened: its background comes
+# from a server the demo must not depend on): a town of the summary (Paris) now and not later, a town around a place (Anglet) later
+# too, a point of the sea neither; and every option of the configuration in the YAML.
+ANSWERS = r"""async (c) => {
+  const at = [[48.85, 2.35], [43.5, -1.5], [0, -30]], ask = (now) => c._hass.callWS({ type: 'vigie/card/towns', at, ...(now ? { now } : {}) });
+  const [now, later] = [(await ask(true)).towns, (await ask(false)).towns], wrong = [], warm = (v) => typeof v === 'number' && v > -60 && v < 60;
+  if (!warm(now[0].now?.temp_c) || !warm(now[1].now?.temp_c) || Math.abs(now[0].now.time_utc - Date.now() / 1000) > 7200 || now[0].weather) wrong.push('the towns now');
+  if (later[0].weather || !warm(later[1].weather?.current?.temp_c) || later[1].weather.daily.length < 4 || 'now' in later[1]) wrong.push('the towns later');
+  if (now[2].now || now[2].weather || later[2].weather) wrong.push('a town where none was recorded');
+  const said = document.getElementById('yaml').textContent, apart = ['type', 'entry_id', '_pages', 'start_page'];
+  const lost = Object.keys(c._config).filter((k) => !k.startsWith('_') && !apart.includes(k) && !new RegExp(`^${k}:`, 'm').test(said));
+  return [...wrong, ...lost.map((k) => `${k} is not in the YAML`)];
+}"""
+
 
 def judge(
     page: Any,
@@ -439,6 +453,7 @@ def main(argv: list[str] | None = None) -> int:
                     page.wait_for_timeout(300)  # the forecast of a weather entity comes after the first drawing
                     if not card.evaluate(HAS_WEATHER):
                         problems.append(f"{place}_{lang}: no temperature or no days on the home page")
+                    problems += [f"{place}_{lang}: {x}" for x in card.evaluate(ANSWERS)]
                     for width in WIDTHS:
                         set_width(page, width)
                         shown = card.evaluate("(c) => c._page")

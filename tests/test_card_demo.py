@@ -242,7 +242,7 @@ def test_another_place_is_another_card() -> None:
     script = (DEMO / "demo.js").read_text(encoding="utf-8")
     changed = script[script.index("if (current !== rec)") : script.index("} else if (lookChanged)")]
     assert changed.index("document.createElement('vigie-card')") < changed.index("card.replaceWith(next)")
-    assert changed.index("card = next") < changed.index("card.setConfig(config)")
+    assert changed.index("card = next") < changed.index("card.setConfig(page ? { ...config, start_page: page } : config)")
 
 
 def test_the_page_answers_the_commands_of_the_map_page_and_shows_every_page_of_the_card() -> None:
