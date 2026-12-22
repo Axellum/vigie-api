@@ -89,8 +89,9 @@ def test_meridien_sends_no_cell_and_keeps_working(world: World) -> None:
 
 
 def test_a_refused_place_of_the_list_is_named_by_its_rank_not_repeated(world: World) -> None:
+    # Four numbers: a third is an altitude on /v1/points (tests/test_points_elevation.py), a fourth is refused everywhere.
     for route in ("/v1/points", "/v1/rain/soon"):
-        response = world.client.get(f"{route}?at=44.9,6.65&at={RAW[0]},{RAW[1]},1")
+        response = world.client.get(f"{route}?at=44.9,6.65&at={RAW[0]},{RAW[1]},1,0")
         assert response.status_code == 422
         assert "Place 2 (at=)" in response.text
         assert RAW[0] not in response.text and RAW[1] not in response.text

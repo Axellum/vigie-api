@@ -1311,6 +1311,14 @@ class PointsHour(BaseModel):
         "`elevation` asked at a place. A model of about 25 km: in a valley or below a summit the air at the ground can be on the "
         "other side of 0 °C (compare with `temp_c`). Null when it cannot be read; never another model's (ADR 0103)",
     )
+    cloud_low_pct: Optional[int] = Field(
+        default=None,
+        ge=0,
+        le=100,
+        description="Low cloud cover (%), as `cloud_low_pct` of the hours of `/v1/point`. Only in the hours of a place asked at an "
+        "altitude (`at=lat,lon,elevation`, the top or the foot of a ski area drawn in section): the hours of a place asked without "
+        "one read as they always did",
+    )
 
 
 class PointsPlace(BaseModel):
@@ -1327,7 +1335,9 @@ class PointsPlace(BaseModel):
     current: Optional[CurrentWeather] = Field(default=None, description="Current conditions, as `current` of `/v1/point` (without the air index)")
     rain_nowcast: Optional[RainNowcast] = Field(
         default=None,
-        description="The rain of the next hour, as `rain_nowcast` of `/v1/point` without its radar fields; null when unknown",
+        description="The rain of the next hour, as `rain_nowcast` of `/v1/point` without its radar fields (a place asked at an "
+        "altitude has those of the rain of now, `wet_now`, `wet_now_source`, `radar_utc` and `radar_*_mm_h`, as "
+        "`/v1/point?elevation=`, not the link of the radar tiles); null when unknown",
     )
     hourly: list[PointsHour] = Field(default_factory=list, description="The hours from the current one on (`hours` of them at most)")
     medium_hourly: Optional[list[PointsHour]] = Field(
@@ -1335,6 +1345,25 @@ class PointsPlace(BaseModel):
         description="3-hour forecast steps from +72 h to day 7 (+168 h) when `medium_range=true` and available; null otherwise",
     )
     daily: list[DailyForecast] = Field(default_factory=list, description="The days from today on (`days` of them at most)")
+    elevation_m: Optional[int] = Field(
+        default=None,
+        description="Altitude (m) the weather of the place is computed for: the third number of its `at=lat,lon,elevation`, snapped "
+        "to 50 m as `coordinates.elevation_m` of `/v1/point?elevation=` (current, hours and days at that height, the same values "
+        "and the same caches, the weather code of now read on the radar as there). Only in the entry of a place asked with an "
+        "altitude, which also gets `cloud_low_pct` in its hours; "
+        "a client that asked one and finds no `elevation_m` is talking to an instance that does not take it",
+    )
+
+    @model_serializer(mode="wrap")
+    def _without_height_reads_as_before(self, handler: SerializerFunctionWrapHandler):  # no return type: the JSON schema stays the model's
+        """A place asked without an altitude reads as it always did: no ``elevation_m``, no ``cloud_low_pct`` in its hours."""
+        data = handler(self)
+        if self.elevation_m is None:
+            data.pop("elevation_m", None)
+            for key in ("hourly", "medium_hourly"):
+                for hour in data.get(key) or ():
+                    hour.pop("cloud_low_pct", None)
+        return data
 
 
 class PointsResponse(BaseModel):

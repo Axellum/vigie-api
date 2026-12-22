@@ -141,7 +141,10 @@ def test_the_route_documents_itself_in_openapi(world: World) -> None:
         [],
         [("at", "abc")],
         [("at", "48.8")],
-        [("at", "48.8,2.3,1")],
+        # A third number is an altitude since the top and the foot of a ski area are read in one request
+        # (tests/test_points_elevation.py); a fourth is still refused, and so is a position out of range with an altitude.
+        [("at", "48.8,2.3,1,0")],
+        [("at", "91,0,1000")],
         [("at", "91,0")],
         [("at", "0,181")],
         [("at", "nan,nan")],
