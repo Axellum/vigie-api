@@ -563,7 +563,10 @@ def fetch_forecasts(
     cache: Path, points: Sequence[Point], ledger: Ledger, client: httpx.Client, log: Any = print
 ) -> str:
     """Ask every missing request, in the order of the points; stop at a ceiling or an HTTP 429. Returns why it stopped."""
-    todo = [(p, label, params) for p in points for label, params in requests_for(p)]
+    # France first, then the airports of France, Europe and the world; inside a group in an order that spreads the stations
+    # over the country (a hash of the key), so that a partial fetch is already a sample of the whole group.
+    ordered = sorted(points, key=lambda p: (GROUPS.index(p.group), zlib.crc32(p.key.encode("utf-8"))))
+    todo = [(p, label, params) for p in ordered for label, params in requests_for(p)]
     missing = [(p, label, params) for p, label, params in todo if not forecast_cache_path(cache, params).exists()]
     log(f"{len(todo) - len(missing)} of {len(todo)} requests already in the cache; {len(missing)} to ask")
     for _point, label, params in missing:
