@@ -47,7 +47,7 @@ def run(script: str, data: dict[str, Any]) -> Any:
 const fs = require('fs'), vm = require('vm');
 const input = JSON.parse(fs.readFileSync(0, 'utf8'));
 const context = { console, setTimeout, HTMLElement: class {}, customElements: { get: () => undefined, define: () => {} },
-  document: { hidden: false }, Float32Array, Uint8ClampedArray };
+  document: { hidden: false }, Float32Array, Uint8ClampedArray, atob };
 context.window = context;
 vm.createContext(context);
 vm.runInContext(`var __now = ${Number(input.now_ms)}; Date.now = () => __now;`, context);
