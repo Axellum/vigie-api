@@ -8456,7 +8456,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .carte-radar .rp{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:72px;padding:6px 10px;border-radius:999px;background:var(--vc-accent);color:var(--vc-sur);font-size:11px;font-weight:600;line-height:1}
 .carte-radar .rp svg{width:11px;height:11px;fill:currentColor}
 .carte-radar input[type=range]{flex:1 1 auto;min-width:0;margin:0;accent-color:var(--vc-accent);touch-action:pan-y}
-.carte-radar .rl{display:flex;height:8px;border-radius:4px;overflow:hidden;border:1px solid var(--vc-filet)}
+.carte-radar .rl{display:flex;gap:0;align-items:stretch;padding:0;height:8px;border-radius:4px;overflow:hidden;border:1px solid var(--vc-filet)}
 .carte-radar .rl i{flex:1 1 0}
 .carte-radar .rk{position:relative;height:13px;font-size:11px;line-height:13px;color:var(--vc-t3)}
 .carte-radar .rk span{position:absolute;top:0;white-space:nowrap}
@@ -8851,6 +8851,8 @@ function townOf(props, coords, lang) {
   const [lon, lat] = Array.isArray(coords) ? coords : [];
   return name && num(lat) && num(lon) ? { name, lat, lon } : null;
 }
+// The source of the background's places, read once a style (`getStyle` copies the whole style); null when it has none.
+const placeSourceOf = (map) => (map.getStyle?.()?.layers || []).find((l) => l.type === 'symbol' && l['source-layer'] === 'place')?.source || null;
 // The moments of the bar: now, in 3, 6 and 9 hours, tomorrow at 8 and 14 h, the two days after (vigie-web `moments`).
 function townMoments(nowS) {
   const next = nowS - (nowS % 3600) + 3600;
@@ -9566,6 +9568,7 @@ function radarPanel(c) {
 // moving the time or changing the question asks nothing more.
 const TIDE_VIEWS = ['now', 'when', 'range'];
 const TIDE_VIEW_KEY = 'vigie-card-tide-view';
+const TIDE_OTHERS_KEY = 'vigie-card-tide-others'; // the other layers brought back beside the tides, kept by the browser of each screen
 const TIDE_OLD_KEY = 'vigie-tide-style'; // the choice of the three styles before these views: cleaned
 const VTID_HEADER_BYTES = 32;
 const VTID_MAGIC = 'VTID';
@@ -11495,6 +11498,7 @@ class VigieCard extends HTMLElement {
       });
     }
     zone.prepend(this._mapBox); // under the sheet and the words
+    this._mapWatch();
     const S = MAP_COLOURS[c.dark ? 'dark' : 'light'];
     this._mapBox.style.cssText = `--s-ink:${S.ink};--s-muted:${S.muted};--s-line:${S.line};--s-surface:${S.surface};--s-accent:${S.accent}`;
     this._mapBox.classList.toggle('off', !!c.mapState); // loading or failed: its words alone, no pin over an empty map
@@ -11554,9 +11558,11 @@ class VigieCard extends HTMLElement {
         this._render();
       });
       map.on('move', () => { this._mapPinsLayout(); this._mapMineLayout(); this._mapTownsMove(); this._mapWindMove(); this._tidePortsMove(); });
-      map.on('moveend', () => { this._mapThin(); this._mapPinsLayout(); this._mapMineLayout(); this._mapWindLayout(); this._mapTownsLayout(); this._flowSync(); this._windSync(); this._tideMoved(); this._radarSync(); });
+      map.on('moveend', () => { this._mapThin(); this._mapPinsLayout(); this._mapMineLayout(); this._mapWindLayout(); this._mapTownsLayout(); this._flowSync(); this._windSync(); this._tideMoved(); this._radarSync(); map.once?.('render', () => this._townsLoaded()); });
       this._radarListen(map);
       // The towns once the map rests with its tiles (a gesture's end, a tile come late): read from the tiles, not from the names.
+      // Not only then: the rain played, or its tiles late, keep the map from resting, and no pill came (2026-12-22).
+      map.on('sourcedata', (e) => { if (e?.sourceId && e.sourceId === this._placeSource) this._townsLoaded(); });
       map.on('idle', () => this._mapTowns());
       map.on('click', (e) => this._mapClick(e));
       // A point picked: a double click, a right click (and the long press of Android, which the browser gives as one), or a
@@ -11674,7 +11680,7 @@ class VigieCard extends HTMLElement {
     this._thinKey = null;
     this._townsKey = null; // a new style: the towns read again from its tiles
     this._pillKey = null;
-    this._placeSource = undefined;
+    this._placeSource = placeSourceOf(map); // known at once: the towns are read when it is loaded, not when the map rests
     this._mapThin();
     this._drawn = this._mapDrawKey();
     this._heldBack = false; // a new style shows its layers
@@ -11833,14 +11839,24 @@ class VigieCard extends HTMLElement {
     this._fetchBeach();
     this._render();
   }
+  // Scrolled out of the screen, the map stops its trails; without the observer (an old browser) they run as before.
+  _mapWatch() {
+    if (this._mapSeen || typeof IntersectionObserver !== 'function') return;
+    this._mapSeen = new IntersectionObserver((list) => {
+      const away = !list[list.length - 1].isIntersecting;
+      if (away !== !!this._mapAway) { this._mapAway = away; this._flowSync(); }
+    });
+    this._mapSeen.observe(this._mapBox);
+  }
   // A card left for a while (another dashboard) gives back its map, a WebGL context of the few a page has.
   _mapDrop() {
     try { this._gl?.remove(); } catch (err) { /* already gone */ }
+    this._mapSeen?.disconnect(); this._mapSeen = null; this._mapAway = false;
     this._gl = null; this._glReady = false; this._mapBox = null; this._drawn = null; this._shown = null;
-    this._towns = []; this._pills = []; this._townsKey = null; this._pillKey = null; this._townRoom = []; this._pinRoom = []; this._pinBoxes = [];
+    clearTimeout(this._townsTimer); this._towns = []; this._pills = []; this._townsKey = null; this._pillKey = null; this._townRoom = []; this._pinRoom = []; this._pinBoxes = [];
     this._mineRoom = []; this._mineBoxes = []; clearTimeout(this._press?.timer); this._press = null;
     this._flowEngine?.destroy(); this._flowEngine = null; this._windShown = []; this._windBoxes = []; this._windRoom = []; this._windKey = null;
-    this._tideStop(); this._tidePainter?.destroy(); this._tidePainter = null; this._tideDrawn = null; this._portRoom = []; this._portShown = []; this._portKey = null; this._heldBack = false;
+    this._tideStop(); this._tidePainter?.destroy(); this._tidePainter = null; this._tideDrawn = null; this._portRoom = []; this._portShown = []; this._portTaken = []; this._portKey = null; this._heldBack = false;
     this._radarStop(); this._radarIds = null; this._radarMoved = false; this._radarMoves = (this._radarMoves || 0) + 1;
   }
 
@@ -11865,7 +11881,17 @@ class VigieCard extends HTMLElement {
   // when there is no tide to show.
   _tidesFirst() {
     const t = this._tideState;
-    return this._tidesOn() && !this._tideOthers && !(t && (['off', 'failed'].includes(t.status) || (t.gridError && !t.grid)));
+    return this._tidesOn() && !this._tideOthersOn() && !(t && (['off', 'failed'].includes(t.status) || (t.gridError && !t.grid)));
+  }
+  // The other layers beside the tides: held back until they are asked for on this screen, then shown there until they are held
+  // back again (they were held back again at each visit: a wind ticked in the menu was not drawn, seen on 2026-12-22).
+  _tideOthersOn() {
+    if (this._tideOthers === undefined) { try { this._tideOthers = localStorage.getItem(TIDE_OTHERS_KEY) === '1'; } catch (err) { this._tideOthers = false; } }
+    return this._tideOthers;
+  }
+  _tideOthersChoose(on) {
+    this._tideOthers = on;
+    try { if (on) localStorage.setItem(TIDE_OTHERS_KEY, '1'); else localStorage.removeItem(TIDE_OTHERS_KEY); } catch (err) { /* a browser that keeps nothing: for this visit */ }
   }
   // The spots and the places leave the map, or come back to it, and the other layers with them.
   _mapHold() {
@@ -11882,8 +11908,8 @@ class VigieCard extends HTMLElement {
     const on = this._mapLayersOn(), held = this._tidesFirst();
     // A layer held back is ticked already: a touch on it brings the layers back, it does not turn it off unseen.
     if (id === 'tide' || !held || !on[id]) on[id] = !on[id];
-    if (id === 'tide') { this._tideOthers = false; if (!on.tide && this._mapSel?.kind === 'port') this._mapSel = null; }
-    else if (held) this._tideOthers = true;
+    if (id === 'tide') { if (!on.tide && this._mapSel?.kind === 'port') this._mapSel = null; }
+    else if (held) this._tideOthersChoose(true);
     try { localStorage.setItem(MAP_LAYERS_KEY, JSON.stringify(on)); } catch (err) { /* a browser that keeps nothing: for this visit */ }
     this._touched = Date.now();
     if (id === 'towns') { this._townsKey = null; if (!on.towns && this._mapSel?.kind === 'town') this._mapSel = null; this._mapTowns(); }
@@ -11894,14 +11920,21 @@ class VigieCard extends HTMLElement {
     this._render();
     if (id === 'tide' && on.tide) this._tideStepBack(); // once the map has the size it keeps
   }
+  // The towns read as soon as the background has the tiles of the view, whatever the other layers still load; not during a
+  // gesture (its end asks), nor before the first frame after it, until which a source answers for the view left.
+  _townsLoaded() {
+    const map = this._gl, id = this._placeSource;
+    if (!map || !id || this._page !== 'map' || map.isMoving?.()) return;
+    try { if (!map.isSourceLoaded(id)) return; } catch (err) { return; } // a style being changed
+    this._mapTowns();
+  }
   // The towns the background names in view at this zoom, the most important first (the capital, the cities, the towns, the
   // villages), none whose pill would touch another's (vigie-web `TownMarkers.inView`); their weather asked when one is new.
   _mapTowns() {
     const map = this._gl, box = this._mapBox?.querySelector('.carte-towns');
     if (!map || !box) return;
     const W = box.clientWidth, H = box.clientHeight, zoom = map.getZoom(), seen = new Map();
-    // The source of the background's places, read once a style (`getStyle` copies the whole style).
-    if (this._placeSource === undefined) this._placeSource = (map.getStyle()?.layers || []).find((l) => l.type === 'symbol' && l['source-layer'] === 'place')?.source || null;
+    if (this._placeSource === undefined) this._placeSource = placeSourceOf(map);
     const on = this._mapLayersDrawn().towns && !this._townsOff, source = on ? this._placeSource : null;
     if (source && W && H) {
       for (const f of map.querySourceFeatures(source, { sourceLayer: 'place' })) {
@@ -12081,7 +12114,13 @@ class VigieCard extends HTMLElement {
       keepTowns(key, answer.towns, at, withNow);
       if (typeof answer.attribution === 'string') this._townsAttr = answer.attribution;
       this._townsPaused = !!answer.paused;
-      this._townsNextAt = at + 1000 * (num(answer.retry_s) ? clamp(answer.retry_s, 5, 900) : 900);
+      const wait = num(answer.retry_s) ? clamp(answer.retry_s, 1, 900) : 900;
+      this._townsNextAt = at + 1000 * wait;
+      // Sooner than the card's round of 5 s (`_idle`): the cells the pace of the integration left for its next request.
+      if (wait < 5) {
+        clearTimeout(this._townsTimer);
+        this._townsTimer = setTimeout(() => { if (this._page === 'map' && this._gl && this.isConnected && !document.hidden && this._mapLayersDrawn().towns) this._fetchTowns(true); }, 1000 * wait + 20);
+      }
       if (withNow) this._townsNextAt = Math.min(this._townsNextAt, townsStaleAt(key, cells.keys(), at)); // drawn again then
     } else this._townsNextAt = at + 60 * 1000;
     if (this._townsAgain) { this._townsAgain = false; this._fetchTowns(); }
@@ -12122,7 +12161,7 @@ class VigieCard extends HTMLElement {
     const key = this._mapKey(), nowS = Math.floor(Date.now() / 1000), m = townMoments(nowS)[this._townMoment || 0];
     const W = box.clientWidth, H = box.clientHeight, sel = this._mapSel?.kind === 'town' ? this._mapSel.id : null;
     const spots = Array.isArray(this._mapData?.spots) ? this._mapData.spots.filter((s) => s && this._shown?.has(s.id) && num(s.lat) && num(s.lon)) : [];
-    const taken = [...(this._pinBoxes || []), ...(this._mineBoxes || []), ...(this._windBoxes || []), ...spots.map((s) => { const p = map.project([s.lon, s.lat]); return [p.x - 7, p.y - 7, p.x + 7, p.y + 7]; }),
+    const taken = [...(this._pinBoxes || []), ...(this._mineBoxes || []), ...(this._windBoxes || []), ...(this._portTaken || []), ...spots.map((s) => { const p = map.project([s.lon, s.lat]); return [p.x - 7, p.y - 7, p.x + 7, p.y + 7]; }),
       [0, 0, 46, 46], [W - 46, 0, W, 76], [0, H - (this._mapFoot || 0), W, H]]; // the layers' button, the zoom's, the bar of moments
     const shown = [], room = [];
     if (this._mapLayersDrawn().towns && !this._townsOff) {
@@ -12181,7 +12220,7 @@ class VigieCard extends HTMLElement {
     }
     if (this._flowDark !== this._dark) { this._flowDark = this._dark; this._flowEngine.recolour(this._windColours()); }
     this._flowEngine.setGrids(grids);
-    this._flowEngine.run(true);
+    this._flowEngine.run(!this._mapAway); // ready out of the screen, drawn once on it
   }
   async _fetchFlow() {
     const f = this._flowState;
@@ -12312,7 +12351,7 @@ class VigieCard extends HTMLElement {
     const near = b ? tidePortsIn([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]).map((x) => x.id) : [];
     return { ...time, status: t.status || 'idle', view: this._tideViewNow(), playing: !!t.playing, near, data: near.length ? data : null, portsFailed: !!p.failed,
       coefficient: near.length && data ? coefficientAt(data.coefficients, time.t) : null, lon: this._gl?.getCenter?.().lng ?? c.point?.coordinates?.lon ?? 0,
-      held: this._tidesFirst(), others: !!this._tideOthers, zone: this._hass?.config?.time_zone, model: t.meta?.model || null, gridError: t.gridError && t.gridError.key === t.want ? t.gridError.kind : null };
+      held: this._tidesFirst(), others: this._tideOthersOn(), zone: this._hass?.config?.time_zone, model: t.meta?.model || null, gridError: t.gridError && t.gridError.key === t.want ? t.gridError.kind : null };
   }
   _tideSync() {
     const map = this._gl, on = this._tidesOn();
@@ -12594,6 +12633,9 @@ class VigieCard extends HTMLElement {
     });
     this._mapRoom([...(this._pinRoom || []), ...(this._mineRoom || []), ...(this._windRoom || []), ...(this._townRoom || []), ...this._portRoom]);
     this._tidePortsMove();
+    // No pill of a town under a label nor over a port's point: laid out again when they moved from under it.
+    const taken = [...this._portBoxes, ...this._portShown.map((port) => { const p = map.project([port.lon, port.lat]); return [p.x - 7, p.y - 7, p.x + 7, p.y + 7].map(Math.round); })];
+    if (String(taken) !== String(this._portTaken || [])) { this._portTaken = taken; this._mapTownsLayout(); }
   }
   _tidePortsMove() {
     const map = this._gl, els = this._mapBox?.querySelector('.carte-tides')?.children, list = this._portShown || [];
@@ -13110,7 +13152,7 @@ class VigieCard extends HTMLElement {
         const td = ev.target.closest('[data-tide-day]');
         if (td) { ev.stopPropagation(); this._touched = Date.now(); this._tideChooseDay(Number(td.dataset.tideDay)); return; }
         if (ev.target.closest('[data-tide-now]')) { ev.stopPropagation(); this._touched = Date.now(); this._tideStop(); this._tideFrom = null; this._tideGo(null); return; }
-        if (ev.target.closest('[data-tide-others]')) { ev.stopPropagation(); this._touched = Date.now(); this._tideOthers = !this._tideOthers; this._render(); return; }
+        if (ev.target.closest('[data-tide-others]')) { ev.stopPropagation(); this._touched = Date.now(); this._tideOthersChoose(!this._tideOthersOn()); this._render(); return; }
         if (ev.target.closest('[data-tide-play]')) { ev.stopPropagation(); this._touched = Date.now(); this._tidePlay(!this._tideState?.playing); return; }
         if (ev.target.closest('[data-radar-play]')) { ev.stopPropagation(); this._touched = Date.now(); this._radarPlay(!this._radarState?.playing); return; }
         if (ev.target.closest('[data-layers]')) { ev.stopPropagation(); this._mapMenu = !this._mapMenu; this._touched = Date.now(); this._render(); return; }
