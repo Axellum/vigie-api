@@ -568,9 +568,11 @@ def test_card_tide_panel_says_what_is_drawn() -> None:
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is not installed here")
 def test_card_tide_inks_of_the_light_theme() -> None:
-    """The light theme draws its lines dark on a white casing and its legend in its own ramp; the dark theme is as it was. Every
-    ink of the light theme holds 4.5:1 on the white of the panel (its keys) and 3:1 on its casing (measured at the pixel on the
-    maps: 3.4 to 8.3 at the 10th centile, vigie-api#430)."""
+    """The light theme draws its lines dark on a white casing and its legend in its own ramp; the dark theme keeps its colours,
+    its level lines and its fronts in one and two hours made more opaque to read at 3:1 (tools/card_contrast.py: 1.9, 2.5 and
+    2.1 at the 10th centile before, on the dark map and on the field of the Relief style). Every ink of the light theme holds
+    4.5:1 on the white of the panel (its keys) and 3:1 on its casing (measured at the pixel on the maps: 3.4 to 8.3 at the 10th
+    centile, vigie-api#430)."""
     on = {"towns": False, "flow": False, "wind": False, "tide": True, "radar": False}
     tide = {"status": "ok", "style": "isolines", "offsetH": 0, "playing": False, "baseUtc": MAP_NOW, "scaleM": 5, "model": "EOT20"}
     out = run(
@@ -591,7 +593,8 @@ def test_card_tide_inks_of_the_light_theme() -> None:
     assert light["tide-field-casing line-opacity"] == 0.88 and dark["tide-field-casing line-opacity"] == 0
     assert light["tide-field-pm-glow line-color"] == "#ffffff" and light["tide-field-pm line-color"] == ink["light"]["pm"]
     assert dark["tide-field-pm line-color"] == "#7df3ff" and dark["tide-field-iso line-color"] == "#7df3ff"
-    assert dark["tide-field-contour line-opacity"] == 0.28 and dark["tide-field-bm line-color"] == "#7c8ef7"
+    assert dark["tide-field-contour line-opacity"] == 0.5 and dark["tide-field-bm line-color"] == "#7c8ef7"
+    assert dark["tide-field-iso line-opacity"] == ["match", ["get", "kind"], "iso1", 0.95, 0.8]
     for name in ("pm", "iso", "bm", "contour", "up", "down"):
         assert contrast(ink["light"][name], "#ffffff") >= 4.5, name
     lit = tide_panel(render(point={"utc_offset_s": 3600}, extra={"mapLayers": on, "tide": tide, "dark": False})["page"])

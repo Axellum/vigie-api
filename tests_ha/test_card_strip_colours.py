@@ -172,8 +172,9 @@ def test_the_first_class_of_the_radar_is_written_in_the_owners_blue_in_the_light
     the grounds of the strips. #356d8b is now the base of that class in the light theme, and of the chance of 30 % with it (the
     same class, one scale everywhere); the radar keeps its colours, the dark theme its #a6cee3. The rule of 4.5:1 stays: #356d8b
     reads at 4.497:1 on a night's tile over the light card #fafafa, so the strips write it 5 % darker, #326884 (4.84:1 at worst,
-    #536772 read 4.70:1 there), and the tables of the Sea and the Mountain #30627d (4.62:1 on their worst ground, #4b5d66 before);
-    the chosen hour of the Sea table of the dark theme, drawn in the colour of the text, takes #356d8b as it is."""
+    #536772 read 4.70:1 there), and the tables of the Sea and the Mountain #2d5d76 (4.81:1 on their worst ground, the chosen hour
+    under the accent of the light theme darkened on 2026-12-22, where #30627d fell to 4.46:1; #4b5d66 before); the chosen hour of
+    the Sea table of the dark theme, drawn in the colour of the text, takes #356d8b as it is."""
     result = subprocess.run(["node", "-e", FIRST_CLASS, str(CARD_FILE)], capture_output=True, text=True, encoding="utf-8", check=False)
     assert result.returncode == 0, result.stderr
     out = json.loads(result.stdout)
@@ -183,7 +184,7 @@ def test_the_first_class_of_the_radar_is_written_in_the_owners_blue_in_the_light
     tones = colours()
     assert tones["light"]["tones"]["rain"][0] == "#326884" and tones["light"]["tones"]["chance"][0] == "#326884"
     assert tones["dark"]["tones"]["rain"][0] == "#a6cee3" and tones["dark"]["tones"]["chance"][0] == "#a6cee3"
-    assert "--t:#30627d;" in light["table"] and "--t:#30627d;" in light["tableChance"]
+    assert "--t:#2d5d76;" in light["table"] and "--t:#2d5d76;" in light["tableChance"]
     assert "--ti:#356d8b" in dark["table"] and "--t:#a6cee3;" in dark["table"]
 
 
