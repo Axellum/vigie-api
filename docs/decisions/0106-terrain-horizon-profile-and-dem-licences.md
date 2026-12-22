@@ -157,3 +157,34 @@ section.
 - **Still open, before wiring**: pixel-is-area half-pixel offset of the GLO-30 tiepoint (~15 m, suspected, not checked); GLO-30 is
   a surface model in EGM2008 where RGE ALTI is a terrain model in IGN69 (only far nodata cells are filled, so the effect is small);
   no refraction term in the curvature (conservative).
+
+## Amendment of 2026-12-22: the Chamonix sunshine times were wrong by about 47 minutes
+
+This amends the record above; the lines above are left as they were written.
+
+- **What was wrong.** The Chamonix line of the Context (`11:30-14:07` topographic, `375 min` lost) comes from the offline
+  prototype, which took the observer elevation from IGN (`1035.7 m`) and the relief from Terrarium, `5.5 m` higher under the
+  point. The observer stood below the surface it looked across: a phantom wall of 12 to 16 degrees at the first rings, the
+  same failure as the Grenoble prototype diagnosed above. The flat times (`07:17-15:44`) were the true centre of the Sun on
+  an airless horizon, 6 minutes off the almanac at each end. The `14:07` sunset is therefore about 47 minutes early.
+- **Corrected figures** (this repository's builder, IGN RGE ALTI near and far grids with the GLO-30 fill of the cross-border
+  cells, run on 2026-12-22, `z0_gap_m = 0.02`): flat `07:11-15:50` UTC, topographic **`11:26-14:54` UTC
+  (`12:26-15:54` in Paris)**, `311 min` lost (59.8 %), 3.5 hours of sunshine on 21 December; 21 June `03:41-19:26` flat,
+  `05:38-16:48` topographic, `275 min` lost. Other Terrarium figures of the Context (Aiguille du Midi, Grenoble, Sallanches,
+  Brest, Paris) carry the same risk and are not to be quoted.
+- **Independent check** (`docs/measurements/chamonix-sunset-reference-2026-12.md`, `tests/test_terrain_horizon_reference.py`):
+  US Naval Observatory sunrise and sunset (`07:11` and `15:50` UTC on a flat horizon) and Sun positions, IGN RGE ALTI line
+  profiles from the point towards azimuths 220 to 250 degrees worked by hand: the upper limb crosses the ridge at **14:55 UTC**.
+  The builder's horizon agrees with the hand profiles within one 0.5-degree quantisation step.
+- **Code changes in the same change**:
+  - `compute_horizon_profile()` and `compute_sx_8sectors()` stand the observer on the DEM they sample: `z0` defaults to that
+    grid under the observer, and a caller's `z0` more than `MAX_Z0_GAP_M = 1.0 m` away is refused (the builder already fell
+    back to the grid since #443; the module now refuses it for every caller). `observer_height_m` lifts the eye explicitly.
+  - `shadow_day_stats()` compares the apparent upper limb (standard refraction, Saemundsson 1986, plus 16 arcmin
+    semi-diameter) with the horizon. The flat times are now the almanac's; on the Chamonix ridge this moves the sunset about
+    3 minutes later. The "Honest limits" line on refraction no longer applies to the Sun; terrestrial refraction of the
+    ridge (about 0.005 degrees at 8 km) is still neglected.
+- **Precision to show.** The 180-byte format stores the horizon to 0.5 degrees: up to 2 minutes on a winter sunset at
+  Chamonix, and a 0.5-degree horizon error moves it by about 4 minutes. Near midday the Sun barely clears the Mont Blanc side
+  (20.7 against 20.1 degrees), so the morning end is far more sensitive: a time shown to users needs a margin (on the order
+  of ±20 minutes in a deep valley) and the words "geometric, clear sky". No observation on the spot has been compared yet.
