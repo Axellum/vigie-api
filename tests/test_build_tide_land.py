@@ -47,14 +47,15 @@ def quarter(lat: float, lon: float, side: str) -> int:
         (46.0, -1.25, "sw", True),
         (47.25, -3.0, "nw", True),  # Belle-Île
         (47.25, -3.0, "se", False),  # the sea south-east of it
-        (46.0, -1.5, "ne", False),  # the sea west of Oléron
-        (47.5, -3.0, "nw", False),  # 0.6 % of land, the end of Quiberon: the column stays
+        (45.75, -1.25, "nw", False),  # the sea south-west of Oléron
+        (47.5, -3.0, "sw", False),  # 0.6 % of land, the end of Quiberon: the column stays
         (44.5, -1.25, "nw", False),  # the coast of the Landes, touched by its edge
     ],
 )
 def test_the_islands_are_in_the_list_and_the_sea_beside_them_is_not(
     listed: list[int], lat: float, lon: float, side: str, on_land: bool
 ) -> None:
+    assert quarter(lat, lon, side) in build.quarters_drawn()[0]  # else it would never be in the list
     assert (quarter(lat, lon, side) in listed) is on_land
 
 
