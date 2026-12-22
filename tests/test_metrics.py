@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import platform
 import re
 from typing import Any
 from unittest.mock import AsyncMock
@@ -494,6 +495,8 @@ async def test_sqlite_metrics_and_archive_ttl_cache(world: World, sim_clock: Sim
 def test_the_memory_gauges_tell_live_blocks_and_the_allocator(world: World) -> None:
     samples = _parse_samples(world.client.get("/internal/metrics").text)
     assert _sample_value(samples, "vigie_api_python_live_blocks") > 100_000
+    if platform.libc_ver()[0] == "glibc":
+        assert metrics._mallinfo2 is not None  # never the branch below by mistake where the figures exist
     if metrics._mallinfo2 is None:  # Windows, musl: no sample, never a zero that would read as "nothing kept"
         assert "vigie_api_malloc_bytes" not in samples
         return

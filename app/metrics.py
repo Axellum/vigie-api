@@ -81,8 +81,9 @@ HTTP_IN_FLIGHT_REQUESTS = Gauge(
 
 PYTHON_LIVE_BLOCKS = Gauge(
     "vigie_api_python_live_blocks",
-    "Memory blocks Python holds now (sys.getallocatedblocks). When it stays level while the resident memory grows, the memory was given "
-    "back by Python and kept by an allocator.",
+    "Memory blocks Python holds now (sys.getallocatedblocks): a number of blocks, not of bytes, so a large buffer counts for one. Read "
+    "it with vigie_api_malloc_bytes: the resident memory is kept by an allocator when this number and the used and mapped bytes all "
+    "stay level while it grows.",
     registry=REGISTRY,
 )
 
@@ -876,11 +877,12 @@ def _load_mallinfo2() -> Optional[Callable[[], Any]]:
 _mallinfo2 = _load_mallinfo2()
 
 
-def _sync_memory() -> None:
+async def _sync_memory() -> None:
+    """In a thread for ``mallinfo2``: it walks every free chunk of the heaps, however many, and the event loop does not wait for it."""
     PYTHON_LIVE_BLOCKS.set(sys.getallocatedblocks())
     if _mallinfo2 is None:
         return
-    info = _mallinfo2()
+    info = await clock.run_blocking(_mallinfo2)
     MALLOC_BYTES.labels(state="used").set(info.uordblks)
     MALLOC_BYTES.labels(state="free").set(info.fordblks)
     MALLOC_BYTES.labels(state="mapped").set(info.hblkhd)
@@ -902,7 +904,7 @@ def reset_archive_cache() -> None:
 async def sync_and_render_metrics(aggregator: Any, ws_hub: Any, scheduler: Any) -> bytes:
     """Synchronize scrape-time gauges/counters and render the Prometheus exposition payload."""
     _sync_ws(ws_hub)
-    _sync_memory()
+    await _sync_memory()
     _sync_visitor_cells()
     _sync_collectors(aggregator.get_all_collectors())
     _sync_scheduler(scheduler, aggregator)

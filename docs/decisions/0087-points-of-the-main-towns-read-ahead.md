@@ -24,7 +24,7 @@ The API already caches the three parts of a place's forecast (the "now" part 15 
 ## Consequences
 
 - A map over a continent finds the cells of its main towns ready: about 3 ms a cell instead of about 50 ms. Towns the list does not hold (smaller towns named at a high zoom) are still read when a client asks.
-- Memory: about 165 kB a cell (measured 2026-11-24), about 100 MB for 600 cells, and 1,800 of the 4,096 entries the forecast collector keeps. Processor: about 30 s for a cold pass after a restart (600 cells at about 50 ms, measured on a cold cell); the cost of a pass that only reads the "now" part again is not measured.
+- Memory: about 165 kB a cell (measured 2026-11-24), about 100 MB for 600 cells (measured again on 2026-12-22: about 270 kB and 160 MB), and 1,800 of the 4,096 entries the forecast collector keeps. Processor: about 30 s for a cold pass after a restart (600 cells at about 50 ms, measured on a cold cell); the cost of a pass that only reads the "now" part again is not measured.
 - Requests to our own instance: about 600 of the "now" part every 14 minutes, plus the daily part every hour and the hourly part every 6 hours: about 3,300 an hour in all. None in the public quota.
 - `GET /v1/health` (`scheduler`) says when the last pass ran, how many cells it read and failed, and why it stopped early.
 - Not measured here: the effect on a visitor's screen after the deployment (to be measured the same way as above), and how many of the towns a base map names are in the list.
