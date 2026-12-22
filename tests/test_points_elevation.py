@@ -21,6 +21,8 @@ import pytest
 
 from app.collectors.weather import OpenMeteoCollector
 from app.models.schemas import DeviceType
+from app.services import aggregator as aggregator_module
+from app.services.rain_now import RainNow
 from tests import samples
 from tests.conftest import World
 from tests.helpers import Provider, SimClock, make_service
@@ -34,6 +36,7 @@ from tests.test_point_elevation import (
 
 FIXTURES = Path(__file__).parent / "fixtures" / "points_elevation"
 TOP_M, FOOT_M = 2400, 1050
+MADRID = "40.4168,-3.7038"  # vie-privee-ok: the centre of Madrid, the public example of tests/test_points.py
 LAPSE_C_PER_M = 0.0065  # the standard atmosphere: the simulated provider is 6.5 degrees colder for each kilometre up
 
 
@@ -160,6 +163,47 @@ async def test_without_altitudes_the_provider_is_read_as_before(
     assert calls == [(CHAMONIX, {"include_hourly": True})] * 2
 
 
+def _radar_measures(monkeypatch: pytest.MonkeyPatch, mm_h: float) -> list[tuple[float, float]]:
+    """The radar of Météo-France measuring ``mm_h`` on and around every place read (``measured_rain_now``); the places it was read at."""
+    read_at: list[tuple[float, float]] = []
+
+    async def measured(collector: Any, lat: float, lon: float, now_s: float) -> RainNow:
+        read_at.append((lat, lon))
+        return RainNow(image_utc=int(now_s) - 180, at_mm_h=mm_h, near_mm_h=mm_h, far_mm_h=mm_h)
+
+    monkeypatch.setattr(aggregator_module, "measured_rain_now", measured)
+    return read_at
+
+
+@pytest.mark.parametrize(
+    "radar_mm_h, code_now",
+    [
+        (0.0, 3),  # the model says rain, the radar measures none around: an overcast sky (ADR 0082)
+        (10.0, 65),  # the model says a slight rain, the radar a heavy one: the model's rain at the radar's intensity (ADR 0101)
+    ],
+)
+async def test_a_place_at_a_height_has_the_weather_code_of_now_of_v1_point_read_on_the_radar(
+    radar_mm_h: float, code_now: int, sim_clock: SimClock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    read_at = _radar_measures(monkeypatch, radar_mm_h)
+    service = make_service(tmp_path / "radar.db", open_meteo=OpenMeteoCollector(http_client=lapse_router().client()))
+
+    top, plain = (await service.build_points_response([CHAMONIX, CHAMONIX], elevations=[TOP_M, None])).places
+    # The radar is read for the place at a height only.
+    assert read_at == [CHAMONIX]
+    assert top.current is not None and plain.current is not None
+    assert (top.current.weather_code, top.current.model_weather_code) == (code_now, 61)
+
+    point = await service.build_point_response(*CHAMONIX, device_type=DeviceType.GENERIC, compact=False, elevation_m=TOP_M)
+    assert point.current is not None
+    assert top.current.model_dump(exclude={"aqi_eu"}) == point.current.model_dump(exclude={"aqi_eu"})
+    assert top.rain_nowcast is not None and point.rain_nowcast is not None
+    assert top.rain_nowcast.wet_now == point.rain_nowcast.wet_now is not None
+    assert top.rain_nowcast.wet_now_source == point.rain_nowcast.wet_now_source
+    # A place asked without an altitude keeps the model's code of now, as it always did.
+    assert (plain.current.weather_code, plain.current.model_weather_code) == (61, None)
+
+
 # ------------------------------------------------------------------------------------------------ the route
 
 
@@ -211,20 +255,66 @@ def test_the_routes_of_the_rain_and_the_gusts_still_take_a_position_only(world: 
         assert world.client.get(route, params=[("at", "45.92,6.87,2400")]).status_code == 422
 
 
+def test_a_place_at_a_height_is_never_counted_as_one_the_towns_summary_gives(
+    world: World, monkeypatch: pytest.MonkeyPatch, sim_clock: SimClock
+) -> None:
+    """The towns summary is read at the altitude of its cells (ADR 0089): a place asked at a height is counted out of it, once."""
+    from tests.test_towns_weather import Instances, points_cells
+    from tests.test_towns_weather import service as towns_service
+
+    monkeypatch.setattr(world.aggregator, "towns_weather", towns_service(Instances()))
+    _with_provider(world, monkeypatch, lapse_router())
+    before = {reason: points_cells(reason) for reason in ("in_summary", "not_in_summary")}
+    paris = "48.8566,2.3522"  # vie-privee-ok: the centre of Paris, a node of the summary (tests/test_towns_weather.py)
+    query = [("at", paris), ("at", f"{paris},300"), ("at", f"{paris},310"), ("at", f"{paris},600")]
+    assert world.client.get("/v1/points", params=query).status_code == 200
+    assert points_cells("in_summary") - before["in_summary"] == 1  # the place without an altitude
+    assert points_cells("not_in_summary") - before["not_in_summary"] == 2  # 300 m (and 310, snapped to it), 600 m
+
+
+def medium_router() -> Provider:
+    """Open-Meteo with 14 days and 14 days of hours, whose 3-hourly steps fill ``medium_hourly`` (as ``tests/test_points.py``)."""
+    from tests.test_point_hourly import _open_meteo_hourly_payload, _open_meteo_router
+
+    router = _open_meteo_router(_open_meteo_hourly_payload(past_hours=24, forecast_hours=336))
+    daily_14 = {
+        key: (vals * 3)[:14] if isinstance(vals, list) else vals for key, vals in samples.open_meteo_payload()["daily"].items()
+    }
+    daily_14["time"] = [f"2026-10-{18 + i:02d}" if 18 + i <= 31 else f"2026-11-{18 + i - 31:02d}" for i in range(14)]
+    hours = router.answer
+    assert hours is not None
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        if "daily" in request.url.params:
+            return httpx.Response(200, json={"utc_offset_seconds": 7200, "daily": daily_14})
+        return hours(request)
+
+    router.answer = answer
+    return router
+
+
 @pytest.mark.parametrize(
-    "name, ask",
+    "name, router, ask",
     [
-        ("defaults", "/v1/points?at=45.92,6.87&at=40.4168,-3.7038"),
-        ("long", "/v1/points?at=45.92,6.87&at=45.921,6.871&at=40.4168,-3.7038&hours=72&days=14&medium_range=true"),
+        ("defaults", open_meteo_router, f"/v1/points?at=45.92,6.87&at={MADRID}"),
+        (
+            "long",
+            open_meteo_router,
+            f"/v1/points?at=45.92,6.87&at=45.921,6.871&at={MADRID}&hours=72&days=14&medium_range=true",
+        ),
+        ("medium", medium_router, f"/v1/points?at=45.92,6.87&at={MADRID}&hours=72&days=14&medium_range=true"),
     ],
 )
 def test_without_an_altitude_the_answer_is_the_same_byte_for_byte(
-    name: str, ask: str, world: World, monkeypatch: pytest.MonkeyPatch, sim_clock: SimClock
+    name: str, router: Any, ask: str, world: World, monkeypatch: pytest.MonkeyPatch, sim_clock: SimClock
 ) -> None:
-    """The answers recorded on ``main`` before altitudes were taken (``edd94d6``), with the same simulated providers and clock."""
-    _with_provider(world, monkeypatch, open_meteo_router())
+    """The answers recorded on ``main`` before altitudes were taken (``edd94d6``), with the same simulated providers and clock;
+    ``medium`` has the 3-hourly hours of ``medium_hourly``."""
+    _with_provider(world, monkeypatch, router())
     response = world.client.get(ask)
     assert response.status_code == 200
+    if name == "medium":
+        assert all(place["medium_hourly"] for place in response.json()["places"])
     assert response.content == (FIXTURES / f"{name}.json").read_bytes()
 
 

@@ -1347,7 +1347,8 @@ class PointsPlace(BaseModel):
         default=None,
         description="Altitude (m) the weather of the place is computed for: the third number of its `at=lat,lon,elevation`, snapped "
         "to 50 m as `coordinates.elevation_m` of `/v1/point?elevation=` (current, hours and days at that height, the same values "
-        "and the same caches). Only in the entry of a place asked with an altitude, which also gets `cloud_low_pct` in its hours; "
+        "and the same caches, the weather code of now read on the radar as there). Only in the entry of a place asked with an "
+        "altitude, which also gets `cloud_low_pct` in its hours; "
         "a client that asked one and finds no `elevation_m` is talking to an instance that does not take it",
     )
 

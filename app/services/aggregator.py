@@ -3218,12 +3218,15 @@ class AggregatorService:
 
         ``elevations``: for each place, the altitude (m, already snapped) its weather is computed for, as ``elevation_m`` of
         ``/v1/point`` (the same reading and the same cache entries as ``/v1/point?elevation=``), or ``None`` for the cell's own.
-        Such a place says its ``elevation_m`` and gives the ``cloud_low_pct`` of its hours; the others read as before."""
+        Such a place says its ``elevation_m``, gives the ``cloud_low_pct`` of its hours, and has the weather code of now and the rain
+        of now of ``/v1/point`` there: read on the radar where its rain is measured (``measured_rain_now``, ADR 0082, 0100 and 0101).
+        The others read as before, the model's code of now included."""
         if elevations is not None and len(elevations) != len(places):
             raise ValueError("elevations must give one altitude (or None) per place")
         heights: Sequence[Optional[int]] = elevations if elevations is not None else [None] * len(places)
         semaphore = self._get_points_semaphore()
-        now_s = int(clock.wall())
+        now_wall = clock.wall()
+        now_s = int(now_wall)
 
         async def read(lat: float, lon: float, elevation_m: Optional[int]) -> tuple[Optional[dict[str, Any]], bool]:
             async with semaphore:
@@ -3238,11 +3241,20 @@ class AggregatorService:
                 except Exception:
                     return None, False
 
-        readings = await asyncio.gather(*(read(lat, lon, height) for (lat, lon), height in zip(places, heights, strict=True)))
+        readings, rains = await asyncio.gather(
+            asyncio.gather(*(read(lat, lon, height) for (lat, lon), height in zip(places, heights, strict=True))),
+            # Whether it rains now at a place asked at an altitude, as /v1/point reads it (never fails, at most its own timeout).
+            asyncio.gather(
+                *(
+                    measured_rain_now(self.meteofrance_radar, lat, lon, now_wall) if height is not None else _none_coro()
+                    for (lat, lon), height in zip(places, heights, strict=True)
+                )
+            ),
+        )
         out: list[PointsPlace] = []
         credits: list[Optional[str]] = []
         medium_end_utc = now_s + 168 * 3600
-        for (lat, lon), height, (bundle, fallback_used) in zip(places, heights, readings, strict=True):
+        for (lat, lon), height, (bundle, fallback_used), rain_now in zip(places, heights, readings, rains, strict=True):
             if not bundle:
                 out.append(PointsPlace(lat=round(lat, 4), lon=round(lon, 4), elevation_m=height))
                 continue
@@ -3262,7 +3274,16 @@ class AggregatorService:
                     PointsHour.model_construct(**medium_by_time[t].model_dump(include=POINTS_HOUR_FIELDS))
                     for t in sorted(medium_by_time)
                 ] or None
-            nowcast = rain_nowcast_of(bundle, {})
+            current: Optional[CurrentWeather] = bundle.get("current")
+            if height is None:
+                nowcast = rain_nowcast_of(bundle, {})
+            else:
+                # The rain of now and the weather code of now of /v1/point?elevation= (``build_point_response``).
+                nowcast = rain_nowcast_of(bundle, {}, rain_now, now_wall)
+                if current is not None:
+                    current = _with_measured_rain(
+                        current, rain_now, forecast_step_now(nowcast.start_utc, nowcast.rate_5m_mm_h, now_wall)
+                    )
             credits.append(bundle.get("attribution"))
             out.append(
                 PointsPlace(
@@ -3271,7 +3292,7 @@ class AggregatorService:
                     utc_offset_s=bundle.get("utc_offset_s"),
                     weather_provider=str(bundle["provider_name"]),
                     fallback_used=fallback_used,
-                    current=bundle.get("current"),
+                    current=current,
                     rain_nowcast=nowcast if nowcast.mm_per_step is not None else None,
                     hourly=hourly_list,
                     medium_hourly=medium_hourly,

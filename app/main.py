@@ -1424,8 +1424,13 @@ async def get_points_weather(
     one reads as it always did."""
     places, heights = _parse_places_at_heights(at)
     visitor_cells.note_all(places)
-    # How many of these cells the towns summary (GET /v1/towns/weather) holds: a count by reason, no place kept (ADR 0089).
-    record_points_cells(*aggregator.towns_weather.cells_in_summary(places))
+    # How many of these cells the towns summary (GET /v1/towns/weather) holds: a count by reason, no place kept (ADR 0089). A
+    # place at an altitude is never one the summary, read at the altitude of its cell, could give: counted apart from it, once each.
+    in_summary, not_in_summary = aggregator.towns_weather.cells_in_summary(
+        [place for place, height in zip(places, heights, strict=True) if height is None]
+    )
+    at_heights = {(place, height) for place, height in zip(places, heights, strict=True) if height is not None}
+    record_points_cells(in_summary, not_in_summary + len(at_heights))
     return await aggregator.build_points_response(
         places, hours=hours, days=days, medium_range=medium_range, elevations=heights if any(h is not None for h in heights) else None
     )

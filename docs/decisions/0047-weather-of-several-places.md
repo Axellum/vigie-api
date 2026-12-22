@@ -47,7 +47,9 @@ second area opened within a minute waited 40 to 54 s for one of its ends (measur
 1. **`at=lat,lon,elevation`**: a third number is the altitude, in metres, the weather of that place is computed for, checked and
    snapped to 50 m as `elevation` of `/v1/point` (-500 to 9,000 m; anything else, or a fourth number, is refused with a 422 that
    names the place by its rank only). The place is read as `/v1/point?elevation=` reads it: the same call, the same cache entries,
-   the same values, one reading of the providers per altitude, as two `/v1/point` would cost.
+   the same values, one reading of the providers per altitude, as two `/v1/point` would cost. Its weather code of now and its rain of
+   now are those of `/v1/point` too, read on the radar where its rain is measured (ADR 0082, 0100 and 0101): the section draws the
+   weather of now at each end. A place without an altitude keeps the model's code of now, as it always did (point 3).
 2. **Such a place says its altitude** (`elevation_m`, the snapped one) and gives the low cloud cover of its hours (`cloud_low_pct`),
    which the section draws. A client that asked an altitude and finds no `elevation_m` is talking to an instance without this
    amendment, and reads `/v1/point` instead.
@@ -55,4 +57,7 @@ second area opened within a minute waited 40 to 54 s for one of its ends (measur
    Home Assistant card and the screens read this route; `tests/test_points_elevation.py` compares two answers with the ones recorded
    before the change).
 4. The limits of the server in front of the API are unchanged: the top and the foot are one request of `/v1/points` (20 a minute
-   and 100 an hour for an address) instead of two of `/v1/point` (10 a minute and 120 an hour).
+   and 100 an hour for an address) instead of two of `/v1/point` (10 a minute and 120 an hour). A request still reads the providers
+   for 40 places at most, but these may now be 40 altitudes of one position rather than 40 cells.
+5. The count of the cells the towns summary holds (ADR 0089) leaves the places at an altitude out of the summary: the summary is
+   read at the altitude of its cells, so it could never give them.
