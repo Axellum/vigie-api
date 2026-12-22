@@ -346,6 +346,30 @@ def test_the_days_the_models_cover_keep_their_values_and_the_rest_comes_from_the
     assert bundle["hourly_cloud_cover"] == [(1_794_990_000, 40.0)]
 
 
+def test_the_temperatures_of_day_3_come_from_the_public_answer_and_nothing_else_moves() -> None:
+    """ADR 0028, amendment of 2026-12-22: at day 3 the Météo-France models were further off on the daily minimum and maximum than
+    Open-Meteo's ``best_match``; only those two values of that one day are taken from the public answer."""
+    models = merge_france_bundle(france(), None, uv_grids(), *VANNES, now_epoch(11))["daily_10d"]
+    bundle = merge_france_bundle(france(), public_days(), uv_grids(), *VANNES, now_epoch(11))
+    days = bundle["daily_10d"]
+
+    assert days[3].date == "2026-11-21"  # today (18/11, local) + 3
+    assert (days[3].tmin, days[3].tmax) == (12.0, 17.0)  # the public answer's (9 + 3, 14 + 3)
+    assert (models[3].tmin, models[3].tmax) != (12.0, 17.0)  # so the test sees a change
+    keep = ("code", "rain_mm", "wind_max", "sunshine_h", "snowfall_cm")
+    assert [getattr(days[3], k) for k in keep] == [getattr(models[3], k) for k in keep]  # the rest of day 3 stays the models'
+    for i in range(3):  # today, day 1 and day 2 keep the models' temperatures
+        assert (days[i].tmin, days[i].tmax) == (models[i].tmin, models[i].tmax)
+
+
+def test_a_public_answer_without_a_temperature_of_day_3_leaves_the_models_one() -> None:
+    public = public_days()
+    public["daily_10d"] = [d.model_copy(update={"tmin": None}) if d.date == "2026-11-21" else d for d in public["daily_10d"]]
+    models = merge_france_bundle(france(), None, uv_grids(), *VANNES, now_epoch(11))["daily_10d"]
+    day3 = merge_france_bundle(france(), public, uv_grids(), *VANNES, now_epoch(11))["daily_10d"][3]
+    assert (day3.tmin, day3.tmax) == (models[3].tmin, 17.0)
+
+
 def test_the_credits_name_what_gave_the_data() -> None:
     both = merge_france_bundle(france(), public_days(), uv_grids(), *VANNES, now_epoch())
     assert both["provider_name"] == "Météo-France (AROME, ARPEGE)"

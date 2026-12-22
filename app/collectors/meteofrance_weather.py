@@ -69,6 +69,10 @@ FINE_NEW_NODES_PER_HOUR_ENV = "VIGIE_FINE_FORECAST_NEW_NODES_PER_HOUR"
 FINE_NEW_NODES_WINDOW_S = 3600
 FINE_KEY_PREFIX = "mf-fine-"
 MODELS = "meteofrance_seamless"
+# The minimum and maximum temperature of day 3 are served from Open-Meteo's public answer (``best_match``) rather than from the
+# Météo-France models: over 8 stations, 2025-12-15 to 2026-12-10, the models' mean absolute error was 2.18 °C against 1.58 on the
+# minimum and 1.79 against 1.40 on the maximum, level at day 1 (ADR 0028, amendment of 2026-12-22).
+DAY3_TEMPS_FROM_PUBLIC = True
 PROVIDER_NAME = "Météo-France (AROME, ARPEGE)"
 NOW_TTL_SECONDS = 900  # the resolution of the ``current`` and ``minutely_15`` data
 DAILY_TTL_SECONDS = 3600  # the models are updated every hour at best
@@ -412,8 +416,10 @@ def merge_france_bundle(
       (``uv_now``) when that grid answers; ``None`` otherwise.
     - ``daily``: for a day the models cover, their weather code, minimum and maximum temperature, rain total and maximum wind; the
       UV maximum from Météo-France's UV grid when it covers the day (today and tomorrow), else from ``public_daily``; the rain
-      probability and every later day from ``public_daily`` (Open-Meteo's public API). Without ``public_daily`` only the days the
-      models cover are returned, without probability.
+      probability and every later day from ``public_daily`` (Open-Meteo's public API). The minimum and maximum temperature of
+      day 3 (today + 3, local) come from ``public_daily`` too when it has them (``DAY3_TEMPS_FROM_PUBLIC``): measured against the
+      stations of Météo-France, the models' are further off at that range (``docs/measurements/meteofrance-seamless-day3-2026-12.md``,
+      ADR 0028 amended on 2026-12-22). Without ``public_daily`` only the days the models cover are returned, without probability.
     - ``hourly_cloud_cover``: ``public_daily``'s.
     - credits: Météo-France's, plus Open-Meteo's only when ``public_daily`` contributed.
     """
@@ -441,10 +447,15 @@ def merge_france_bundle(
         pub = public_days.get(day.date)
         return day.model_copy(update={"uv_max": pub.uv_max}) if pub is not None else day
 
+    day3 = (local_now.date() + timedelta(days=3)).isoformat()
     days: dict[str, DailyForecast] = {}
     for day in france["daily"]:
         pub = public_days.get(day.date)
-        days[day.date] = with_uv(day.model_copy(update={"rain_probability_pct": pub.rain_probability_pct if pub else None}))
+        update: dict[str, Any] = {"rain_probability_pct": pub.rain_probability_pct if pub else None}
+        if DAY3_TEMPS_FROM_PUBLIC and pub is not None and day.date == day3:
+            # only the two temperatures, each where the public API has it; the code, rain, wind, sunshine and snow stay the models'
+            update.update({k: v for k, v in (("tmin", pub.tmin), ("tmax", pub.tmax)) if v is not None})
+        days[day.date] = with_uv(day.model_copy(update=update))
     first_date = min(days, default="")
     for date, pub in public_days.items():
         if date >= first_date:  # a public entry older than the first day of the models is yesterday's (an expired cache)

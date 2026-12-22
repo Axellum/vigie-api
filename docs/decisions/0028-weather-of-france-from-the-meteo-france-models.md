@@ -92,3 +92,19 @@ better on the wind. **Not a gain in accuracy**: the reason to move is the licenc
 - Accuracy over several days and times of day (one pass in the morning); the daily values against observations.
 - The UV index against a UV sensor; the exponent 1.2 is chosen, not fitted.
 - A reboot of the VPS with the tunnel (no reboot since the tunnel was set up).
+
+## Amendment of 2026-12-22: the temperatures of day 3 from the public answer
+
+The daily values were since measured against observations (`docs/measurements/meteofrance-seamless-day3-2026-12.md`): Météo-France
+hourly observations of 8 synoptic stations, 2025-12-15 to 2026-12-10, 2 876 station-days, the local day `/v1/point` serves. At day 3
+(runs 72 to 95 hours ahead, ARPEGE beyond AROME's range) the mean absolute error of `meteofrance_seamless` is 2.18 °C on the daily
+minimum against 1.58 °C for Open-Meteo's `best_match`, and 1.79 against 1.40 °C on the maximum (95 % intervals of the difference
++0.31 to +0.91 and +0.27 to +0.53 °C); at day 1 the two are level.
+
+Decision (maintainer, 2026-12-22): the **minimum and maximum temperature of day 3** (today + 3, local day) are served from the public
+answer the merge already receives (`public_daily`, `best_match`), each where it has one; every other field of that day (weather code,
+rain, wind, sunshine, snow) and every other day stay as above. No extra request. Switch: `DAY3_TEMPS_FROM_PUBLIC` in
+`app/collectors/meteofrance_weather.py`.
+
+Not measured: day 2, and the other fields of day 3. Where Open-Meteo's `best_match` is `meteofrance_seamless` itself (4 of the 12
+stations of the measurement), nothing changes.
