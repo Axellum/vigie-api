@@ -12,4 +12,5 @@ eccodes>=2.50
 eccodeslib>=2.50; sys_platform != 'win32'
 pytest>=8.0.0
 pytest-asyncio>=0.23.0
+pytest-xdist>=3.6
 ruff>=0.6.0

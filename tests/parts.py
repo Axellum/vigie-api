@@ -3,7 +3,8 @@
 The CI splits the suite into parts that run side by side, each in its own job (a process and a machine of its own):
 the suite in one process took over twenty minutes. Every part collects the whole suite, then keeps the tests dealt
 to it and deselects the others, so the parts together run each test once, and each part keeps the order of the whole
-run. A test file goes whole to one part, its tests together; only the files of ``CUT`` are dealt test by test.
+run. A test file goes whole to one part, its tests together; only the files of ``CUT`` are dealt test by test. In the CI
+each part then shares its tests between four processes (pytest-xdist, ``-n 4 --dist worksteal``), test by test.
 
 What is dealt (a file, or a test of a file of ``CUT``) goes by its weight, the heaviest first, each to the lightest part
 so far: the same collection always gives the same deal. What is listed in ``SLOW`` weighs the seconds it took in a whole
@@ -19,6 +20,7 @@ from __future__ import annotations
 import sys
 import xml.etree.ElementTree as ET
 from collections import Counter, defaultdict
+from typing import Any
 
 import pytest
 
@@ -125,6 +127,20 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
     if dropped:
         config.hook.pytest_deselected(items=dropped)
         items[:] = kept
+
+
+def pytest_sessionfinish(session: pytest.Session) -> None:
+    # In a process of pytest-xdist the end of the run is written by another one: the line is handed to it.
+    output = getattr(session.config, "workeroutput", None)
+    if output is not None:
+        output["part"] = session.config.stash.get(_KEY, "")
+
+
+@pytest.hookimpl(optionalhook=True)
+def pytest_testnodedown(node: Any, error: object) -> None:
+    line = getattr(node, "workeroutput", {}).get("part")
+    if line:
+        node.config.stash[_KEY] = line
 
 
 def pytest_terminal_summary(terminalreporter: pytest.TerminalReporter, config: pytest.Config) -> None:
