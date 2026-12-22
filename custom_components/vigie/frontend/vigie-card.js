@@ -2194,7 +2194,7 @@ const HOUR_COL_PX = 52;
 function hourSlots(c, w) {
   const hours = currentHours(c).filter((h) => num(h.temp_c));
   const step = 1;
-  const n = Math.floor(Math.min(hours.length, HOUR_COUNTS.includes(c.config?.home_hours) ? c.config.home_hours : Infinity) / step);
+  const n = Math.floor(Math.min(hours.length, HOUR_COUNTS.includes(Number(c.config?.home_hours)) ? Number(c.config.home_hours) : Infinity) / step);
   if (n < 4) return null;
   const slots = [];
   for (let i = 0; i < n; i++) {
@@ -2572,7 +2572,7 @@ function forecastDays(c) {
   return (Array.isArray(c.point?.daily) ? c.point.daily : []).filter((d) => d && typeof d.date === 'string' && d.date >= today && num(d.tmax) && num(d.tmin));
 }
 // As many of them as the card asks for (`home_days`), all of them unless it says.
-const daysShown = (c, list) => (DAY_COUNTS.includes(c.config?.home_days) ? list.slice(0, c.config.home_days) : list);
+const daysShown = (c, list) => (DAY_COUNTS.includes(Number(c.config?.home_days)) ? list.slice(0, Number(c.config.home_days)) : list);
 // What the hours of the answer (72 hours) say of each day they cover whole: its strongest gust (none when it is not above the
 // day's wind) and where its wind comes from; and its share of sun (its hours of sunshine over its daylight where the answer gives
 // them, else the cloud cover of its hours by day, then its weather code).
@@ -10943,7 +10943,7 @@ class VigieCard extends HTMLElement {
     if (this._page === 'map' && this._gl && this._mapLayersDrawn().towns && Date.now() >= (this._townsNextAt || Infinity) && !document.hidden) this._fetchTowns(true);
     if (this._gl) { this._flowSync(); this._windSync(); this._tideSync(); this._radarSync(); } // the wind, the tide, the radar's images; stopped off the page
     if (this._page === 'map' && this._gl && !document.hidden && Date.now() >= (this._mineNextAt || 0)) this._fetchMine(true);
-    const idle = IDLES.includes(this._config?.idle) ? this._config.idle : 'return'; // a word it does not know (YAML): the usual one
+    const idle = this._config?.idle || 'return'; // a word it does not know (YAML) stays on the page, as it always did
     const quiet = Date.now() - (this._touched || 0);
     // A screen left alone comes back to the place of Home Assistant (the tablet of the hall does not stay on a fishing spot).
     if (this._at && idle !== 'none' && quiet >= (idle === 'return' ? idleMs(this._config, IDLE_RETURN_MS) : IDLE_RETURN_MS) && !this._naming) this._showAt(null);
@@ -13582,6 +13582,11 @@ class VigieCardEditor extends HTMLElement {
   _fromForm(value) {
     const config = { ...this._config, ...value };
     if (PAGE_ALIAS[this._config.start_page] && value.start_page === placeId(this._config.start_page)) config.start_page = this._config.start_page; // `alerts` stays the opening tab until another page is chosen
+    // The form gives back a value for every field of its section: one the configuration had not, still at its usual one, is not written.
+    const usual = { icon_style: 'meridien', idle: 'return', spot: 'auto', start_page: 'home' };
+    for (const [k, v] of Object.entries(usual)) { if (this._config[k] === undefined && config[k] === v) delete config[k]; }
+    const styles = formStyles(this._config), ways = ['hours_style', 'days_style'];
+    if (ways.every((k, i) => config[k] === styles[i])) for (const k of ways) { if (this._config[k] === undefined) delete config[k]; }
     if (FORECAST_STYLES.includes(config.hours_style) && FORECAST_STYLES.includes(config.days_style)) delete config.forecast_style; // the two styles say it all
     // The settings of 2026-12-22: what is as the card always was is not written.
     for (const [k, list] of [['home_hours', HOUR_COUNTS], ['home_days', DAY_COUNTS]]) { if (list.includes(Number(config[k]))) config[k] = Number(config[k]); else delete config[k]; }
@@ -13771,7 +13776,7 @@ class VigieCardEditor extends HTMLElement {
     }
     const fields = this._fields(), cf = this._config, styles = formStyles(cf);
     const data = { idle: 'return', spot: 'auto', beaches: [], start_page: 'home', icon_style: 'meridien', ...cf, ...formWays(cf, styles), start_page: placeId(cf.start_page || 'home'),
-      hours_style: styles[0], days_style: styles[1], home_hours: HOUR_COUNTS.includes(cf.home_hours) ? String(cf.home_hours) : COUNT_ALL, home_days: DAY_COUNTS.includes(cf.home_days) ? String(cf.home_days) : COUNT_ALL,
+      hours_style: styles[0], days_style: styles[1], home_hours: HOUR_COUNTS.includes(Number(cf.home_hours)) ? String(cf.home_hours) : COUNT_ALL, home_days: DAY_COUNTS.includes(Number(cf.home_days)) ? String(cf.home_days) : COUNT_ALL,
       home_touch: touchOf(cf), idle_pages: pagesOf(cf.idle_pages), ...(this._keptOk && this._kept ? { beaches: this._kept } : {}) };
     for (const [id, form] of Object.entries(this._forms)) {
       form.hass = this._hass;
@@ -13822,18 +13827,25 @@ class VigieCardEditor extends HTMLElement {
   }
   // A list to put in order, by dragging a row or with its two arrows, each row ticked or not when `check` is there. `items`: {id, label, on}.
   _rows(holder, head, items, move, check = null) {
+    // Drawn again under the hand (the answer of Home Assistant to an order just given): what had the focus takes it back.
+    const active = this.shadowRoot.activeElement, held = active && holder.contains(active) ? { ...active.dataset } : null;
     const ids = items.map((x) => x.id), arrow = (x, by, word, glyphName, off) => `<button data-move="${esc(x.id)}" data-by="${by}" title="${this._t(word)}" aria-label="${this._t(word)}\u00a0: ${esc(x.label)}"${off ? ' disabled' : ''}>${glyphName}</button>`;
     holder.innerHTML = head + `<div class="pages">` + items.map((x, i) => `<div class="row" draggable="true" data-row="${esc(x.id)}">` +
       `<label>${check ? `<input type="checkbox" ${x.on ? 'checked' : ''} data-check="${esc(x.id)}">` : ''}${esc(x.label)}</label>` +
       arrow(x, -1, 'up', '\u25B2', i === 0) + arrow(x, 1, 'down', '\u25BC', i === items.length - 1) + `</div>`).join('') + `</div>`;
     holder.querySelectorAll('[data-check]').forEach((box) => box.addEventListener('change', () => check(box.dataset.check, box.checked)));
+    const refocus = (id, by) => {
+      const again = [...holder.querySelectorAll('[data-move]')].filter((b) => b.dataset.move === id);
+      (again.find((b) => b.dataset.by === by && !b.disabled) || again.find((b) => !b.disabled))?.focus();
+    };
+    if (held?.move) refocus(held.move, held.by);
+    if (held?.check) [...holder.querySelectorAll('[data-check]')].find((b) => b.dataset.check === held.check)?.focus();
     holder.querySelectorAll('[data-move]').forEach((btn) => btn.addEventListener('click', () => {
       const i = ids.indexOf(btn.dataset.move), j = i + Number(btn.dataset.by);
       if (j < 0 || j >= ids.length) return;
       const next = [...ids]; [next[i], next[j]] = [next[j], next[i]];
       move(next);
-      const again = [...holder.querySelectorAll('[data-move]')].filter((b) => b.dataset.move === ids[i]); // the row moved keeps the focus, for the next press
-      (again.find((b) => b.dataset.by === btn.dataset.by && !b.disabled) || again.find((b) => !b.disabled))?.focus();
+      refocus(ids[i], btn.dataset.by); // the row moved keeps the focus, for the next press
     }));
     let dragged = null;
     holder.querySelectorAll('.row').forEach((row) => {

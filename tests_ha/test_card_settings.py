@@ -154,12 +154,11 @@ def test_saving_one_section_writes_nothing_of_the_others() -> None:
         ["advanced", "idle_delay", 90], ["advanced", "idle_delay", 2], ["look", "icon_style", "line"]],
         "vigie/card/favorites": {"code": "unknown_command"}})  # fmt: skip
     base = {"type": "x", "beaches": ["a", "b"], "stations": [{"name": "S", "latitude": 1, "longitude": 2}]}
-    strips = {"hours_style": "clouds", "days_style": "clouds"}  # as before: the form of the strips says both
-    rest = {"idle": "return", "spot": "auto"}
-    assert got[0] == {**base, **strips, "home_hours": 24}
-    assert got[1] == got[2] == {**base, **strips}
-    assert got[3] == {**base, **strips, "home_touch": "none"}
-    assert got[4] == {**base, **rest, "idle_delay": 90} and got[5] == {**base, **rest}
+    # The form gives back a value for each field of its section: those the card had not, at their usual one, are not written.
+    assert got[0] == {**base, "home_hours": 24}
+    assert got[1] == got[2] == base
+    assert got[3] == {**base, "home_touch": "none"}
+    assert got[4] == {**base, "idle_delay": 90} and got[5] == base
     assert got[6] == {**base, "icon_style": "line"}
 
 
@@ -237,7 +236,8 @@ def test_the_screen_at_rest_follows_its_delay_and_its_pages() -> None:
     run = subprocess.run(["node", "-e", IDLE, str(CARD_FILE)], input=json.dumps(payload), capture_output=True, text=True, encoding="utf-8", check=False)
     assert run.returncode == 0, run.stderr
     got = json.loads(run.stdout)
-    assert got[0] == got[2] == [[60, "home"]] and got[1] == [[15, "home"]] and got[3] == []
+    assert got[0] == [[60, "home"]] and got[1] == [[15, "home"]]
+    assert got[2] == got[3] == []  # a word the card does not know stays on the page, as before these settings
     assert got[4] == [[20, "details"], [40, "place"], [60, "map"]]
     assert got[5] == [[30, "home"], [60, "map"], [90, "home"]]
     assert got[6] == [[20, "details"]]  # none of the pages chosen has something to show: every page
