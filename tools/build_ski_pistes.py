@@ -70,6 +70,12 @@ MIN_PISTE_HORIZ_M = 80.0
 MIN_LIFT_HORIZ_M = 40.0
 HORIZON_STEP_DEG = 2
 HORIZON_OBS_OFFSET_M = 1.5
+# Below this mean slope (degrees, on the stored 0.1-degree value) a stretch faces no side: one threshold for
+# exposure_cardinal and exposure_class (they used 2.0 and 3.0 until 2026-12-22: 105 stretches said "flat" in one and a side in
+# the other), the same as terrain_horizon.compute_slope_aspect_tpi.
+FLAT_SLOPE_DEG = 2.0
+# The group of each of the 8 sectors: adret faces SE to SW, ubac NW to NE.
+EXPOSURE_GROUP_OF_SECTOR = {"N": "ubac", "NE": "ubac", "E": "east", "SE": "adret", "S": "adret", "SW": "adret", "W": "west", "NW": "ubac"}
 SECTORS_8 = ("N", "NE", "E", "SE", "S", "SW", "W", "NW")
 
 PILOT_AREA_IDS: tuple[str, ...] = (
@@ -172,16 +178,36 @@ def cardinal_8(deg: float) -> str:
     return SECTORS_8[int(((deg + 22.5) % 360.0) // 45.0)]
 
 
+def exposure_of(aspect_deg: Optional[float], slope_deg: float) -> tuple[str, str]:
+    """``(exposure_cardinal, exposure_class)`` of a stretch, from one rule so they never disagree.
+
+    ``exposure_cardinal`` is one of the 8 sectors (what the rose of the HA card counts), ``exposure_class`` its group
+    (adret, ubac, east, west). Both are ``"flat"`` below ``FLAT_SLOPE_DEG`` of mean slope, or without a terrain aspect.
+    """
+    if aspect_deg is None or round(slope_deg, 1) < FLAT_SLOPE_DEG:
+        return "flat", "flat"
+    sector = cardinal_8(aspect_deg)
+    return sector, EXPOSURE_GROUP_OF_SECTOR[sector]
+
+
 def exposure_group(aspect_deg: float, slope_deg: float) -> str:
-    if slope_deg < 3.0:
-        return "flat"
-    if 112.5 <= aspect_deg <= 247.5:
-        return "adret"
-    if aspect_deg <= 67.5 or aspect_deg >= 292.5:
-        return "ubac"
-    if 67.5 < aspect_deg < 112.5:
-        return "east"
-    return "west"
+    return exposure_of(aspect_deg, slope_deg)[1]
+
+
+def reclassify_exposure(dataset: dict[str, Any]) -> int:
+    """Apply :func:`exposure_of` to a built area from its stored ``terrain_aspect_deg`` and ``avg_slope_deg``.
+
+    Returns how many stretches changed. Used to correct a catalogue without fetching OSM or IGN again; a stretch whose
+    terrain was flat everywhere keeps the bearing it was given (that case is only told apart when the area is rebuilt).
+    """
+    changed = 0
+    for piste in dataset["pistes"]:
+        cardinal, group = exposure_of(piste["terrain_aspect_deg"], piste["avg_slope_deg"])
+        if (piste["exposure_cardinal"], piste["exposure_class"]) != (cardinal, group):
+            changed += 1
+        piste["exposure_cardinal"], piste["exposure_class"] = cardinal, group
+    dataset["exposure_counts"] = dict(Counter(p["exposure_class"] for p in dataset["pistes"]))
+    return changed
 
 
 def bearing_deg(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
@@ -688,12 +714,14 @@ def build_area_dataset(
 
         dem_aspects: list[float] = []
         dem_weights: list[float] = []
+        # Aspect of the terrain under the stretch; with no sloped sample, the bearing stands in for the stored angle only.
         for lon, lat, _ in samples:
             slp, asp = slope_aspect_at(near, lat, lon)
             if slp >= 2.0:
                 dem_aspects.append(asp)
                 dem_weights.append(min(45.0, slp))
         terr_aspect = circular_mean_deg(dem_aspects, dem_weights) if dem_aspects else bearing_deg(cs[0][1], cs[0][0], cs[-1][1], cs[-1][0])
+        exposure_cardinal, exposure_class = exposure_of(terr_aspect if dem_aspects else None, avg_slope)
 
         hor_top = compute_horizon_180(near, far, cs[0][1], cs[0][0], z_start)
         hor_mid = compute_horizon_180(near, far, mid_lat, mid_lon, z_mid)
@@ -738,8 +766,8 @@ def build_area_dataset(
             "avg_slope_deg": round(avg_slope, 1),
             "max_slope_deg": round(max_slope, 1),
             "terrain_aspect_deg": round(terr_aspect, 1),
-            "exposure_cardinal": cardinal_8(terr_aspect) if avg_slope >= 2.0 else "flat",
-            "exposure_class": exposure_group(terr_aspect, avg_slope),
+            "exposure_cardinal": exposure_cardinal,
+            "exposure_class": exposure_class,
             "svf": svf,
             "sx_8sectors": sx_avg,
             "key_points": key_points,

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import gzip
 import json
 
 import numpy as np
@@ -58,6 +59,8 @@ def test_pilot_area_pistes_invariants(client: TestClient, area_id: str) -> None:
         assert piste["drop_m"] >= 0
         assert piste["length_3d_m"] >= piste["length_horiz_m"] - 1.0
         assert piste["exposure_class"] in {"adret", "ubac", "east", "west", "flat"}
+        # One rule for both: "flat" in one is "flat" in the other, and the class is the group of the sector (ADR 0109, 2026-12-22).
+        assert (piste["exposure_cardinal"], piste["exposure_class"]) == bsp.exposure_of(piste["terrain_aspect_deg"], piste["avg_slope_deg"])
         assert 0.0 <= piste["svf"] <= 1.0
         assert set(piste["sx_8sectors"]) == set(bsp.SECTORS_8)
         for key in ("top", "mid", "bot"):
@@ -70,6 +73,17 @@ def test_pilot_area_pistes_invariants(client: TestClient, area_id: str) -> None:
 
     resp304 = client.get(f"/v1/ski/pistes/{area_id}", headers={"If-None-Match": resp.headers["ETag"]})
     assert resp304.status_code == 304
+
+
+def test_no_bundled_stretch_says_flat_in_one_field_and_a_side_in_the_other() -> None:
+    for path in sorted(bsp.DEFAULT_OUT_DIR.glob("*.json.gz")):
+        data = json.loads(gzip.open(path).read().decode("utf-8"))
+        for piste in data["pistes"]:
+            cardinal, group = piste["exposure_cardinal"], piste["exposure_class"]
+            assert (cardinal == "flat") == (group == "flat"), (path.name, piste["id"])
+            if cardinal != "flat":
+                assert bsp.EXPOSURE_GROUP_OF_SECTOR[cardinal] == group, (path.name, piste["id"])
+        assert sum(data["exposure_counts"].values()) == len(data["pistes"])
 
 
 def test_every_pilot_area_file_loads_cleanly() -> None:
@@ -103,6 +117,13 @@ def test_builder_pure_helpers() -> None:
     assert bsp.exposure_group(90.0, 15.0) == "east"
     assert bsp.exposure_group(270.0, 15.0) == "west"
     assert bsp.exposure_group(180.0, 1.5) == "flat"
+    # The cardinal (the rose of the HA card) and the class share one threshold and one sector table.
+    assert bsp.exposure_of(180.0, 2.5) == ("S", "adret")
+    assert bsp.exposure_of(180.0, 1.9) == ("flat", "flat")
+    assert bsp.exposure_of(180.0, 1.96) == ("S", "adret")  # judged on the stored 0.1-degree value, 2.0
+    assert bsp.exposure_of(None, 20.0) == ("flat", "flat")
+    assert bsp.exposure_of(315.0, 10.0) == ("NW", "ubac")
+    assert bsp.exposure_of(270.0, 10.0) == ("W", "west")
 
     # Relation tag fallback fills missing fields without overwriting way tags
     piste = {"name": None, "ref": "A1", "difficulty": None}
