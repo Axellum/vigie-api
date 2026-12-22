@@ -3205,6 +3205,7 @@ class AggregatorService:
         hours: int = POINTS_HOURS_DEFAULT,
         days: int = POINTS_DAYS_DEFAULT,
         medium_range: bool = False,
+        elevations: Optional[Sequence[Optional[int]]] = None,
     ) -> PointsResponse:
         """The weather of several places at once (``/v1/points``, ADR 0047): for each, the weather block of ``/v1/point``
         (``compact=false``), cut to what the weather icons of a map draw.
@@ -3213,26 +3214,37 @@ class AggregatorService:
         so a place costs what ``/v1/point`` would cost there, and nothing when a client asked it in the last minutes (two places of
         the same cell share one request, ``BaseCollector`` joins the requests in flight). At most ``POINTS_CONCURRENCY`` places are
         read at a time across concurrent requests. A place whose reading fails or takes longer than ``POINTS_TIMEOUT_S`` has no
-        weather, never another's."""
+        weather, never another's.
+
+        ``elevations``: for each place, the altitude (m, already snapped) its weather is computed for, as ``elevation_m`` of
+        ``/v1/point`` (the same reading and the same cache entries as ``/v1/point?elevation=``), or ``None`` for the cell's own.
+        Such a place says its ``elevation_m`` and gives the ``cloud_low_pct`` of its hours; the others read as before."""
+        if elevations is not None and len(elevations) != len(places):
+            raise ValueError("elevations must give one altitude (or None) per place")
+        heights: Sequence[Optional[int]] = elevations if elevations is not None else [None] * len(places)
         semaphore = self._get_points_semaphore()
         now_s = int(clock.wall())
 
-        async def read(lat: float, lon: float) -> tuple[Optional[dict[str, Any]], bool]:
+        async def read(lat: float, lon: float, elevation_m: Optional[int]) -> tuple[Optional[dict[str, Any]], bool]:
             async with semaphore:
                 try:
                     return await asyncio.wait_for(
-                        self.fetch_weather_with_fallback(lat, lon, include_hourly=True), timeout=POINTS_TIMEOUT_S
+                        # Without an altitude, the call of before, argument for argument.
+                        self.fetch_weather_with_fallback(lat, lon, include_hourly=True)
+                        if elevation_m is None
+                        else self.fetch_weather_with_fallback(lat, lon, include_hourly=True, elevation_m=elevation_m),
+                        timeout=POINTS_TIMEOUT_S,
                     )
                 except Exception:
                     return None, False
 
-        readings = await asyncio.gather(*(read(lat, lon) for lat, lon in places))
+        readings = await asyncio.gather(*(read(lat, lon, height) for (lat, lon), height in zip(places, heights, strict=True)))
         out: list[PointsPlace] = []
         credits: list[Optional[str]] = []
         medium_end_utc = now_s + 168 * 3600
-        for (lat, lon), (bundle, fallback_used) in zip(places, readings, strict=True):
+        for (lat, lon), height, (bundle, fallback_used) in zip(places, heights, readings, strict=True):
             if not bundle:
-                out.append(PointsPlace(lat=round(lat, 4), lon=round(lon, 4)))
+                out.append(PointsPlace(lat=round(lat, 4), lon=round(lon, 4), elevation_m=height))
                 continue
             forecast, _ = (
                 split_hourly_series(list(bundle["hourly_all"]), reference_utc=now_s) if bundle.get("hourly_all") else (None, None)
@@ -3264,6 +3276,7 @@ class AggregatorService:
                     hourly=hourly_list,
                     medium_hourly=medium_hourly,
                     daily=list(bundle.get("daily_10d") or [])[:days],
+                    elevation_m=height,
                 )
             )
         return PointsResponse(server_utc=now_s, hours=hours, days=days, places=out, attribution=merge_credits(*credits))

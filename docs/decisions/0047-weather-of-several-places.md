@@ -37,3 +37,22 @@ opened on a click.
 - The server in front of the API needs its own limit for `/v1/points` (one request can read 40 places); it is set with the map of
   the site (vigie-web), whose server reads the towns for its visitors and keeps them in its own cache.
 - `rain_nowcast` has no radar tile here: the radar of the map is its own layer.
+
+## Amendment of 2026-12-22: a place at an altitude
+
+The Pistes page of the Android app draws a ski area in section from the weather of its top and of its foot, two reads of
+`/v1/point?elevation=`. Those reads wait their turn at the share of `/v1/point` the app keeps under the server's 10 a minute, and the
+second area opened within a minute waited 40 to 54 s for one of its ends (measured on a phone on 2026-12-22).
+
+1. **`at=lat,lon,elevation`**: a third number is the altitude, in metres, the weather of that place is computed for, checked and
+   snapped to 50 m as `elevation` of `/v1/point` (-500 to 9,000 m; anything else, or a fourth number, is refused with a 422 that
+   names the place by its rank only). The place is read as `/v1/point?elevation=` reads it: the same call, the same cache entries,
+   the same values, one reading of the providers per altitude, as two `/v1/point` would cost.
+2. **Such a place says its altitude** (`elevation_m`, the snapped one) and gives the low cloud cover of its hours (`cloud_low_pct`),
+   which the section draws. A client that asked an altitude and finds no `elevation_m` is talking to an instance without this
+   amendment, and reads `/v1/point` instead.
+3. **A place asked without an altitude reads as it always did, byte for byte**: no `elevation_m`, no `cloud_low_pct` (the site, the
+   Home Assistant card and the screens read this route; `tests/test_points_elevation.py` compares two answers with the ones recorded
+   before the change).
+4. The limits of the server in front of the API are unchanged: the top and the foot are one request of `/v1/points` (20 a minute
+   and 100 an hour for an address) instead of two of `/v1/point` (10 a minute and 120 an hour).

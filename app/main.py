@@ -26,7 +26,8 @@ Endpoints:
                                      marine (``marine=true``), river discharge, air quality / ash,
                                      space weather and nearby hazards.
 - ``GET    /v1/points``            : The weather of up to 40 places at once (``at=lat,lon`` repeated), for the weather
-                                     icons of a map: the weather block of ``/v1/point`` at each place (ADR 0047).
+                                     icons of a map: the weather block of ``/v1/point`` at each place (ADR 0047);
+                                     ``at=lat,lon,elevation`` reads a place at an altitude (the top and the foot of a ski area).
 - ``GET    /v1/snapshot``          : Multi-zone snapshot plus world hazards, under 16 KiB, for every
                                      display profile (``waveshare-7b``, ``tab5``, ``marine``, ``web``).
 - ``GET    /v1/embedded/frame``    : Compact text frame for the ESP32-P4 displays
@@ -1373,11 +1374,40 @@ def _parse_places(values: list[str], maximum: int = POINTS_MAX) -> list[tuple[fl
     return places
 
 
+def _parse_places_at_heights(values: list[str]) -> tuple[list[tuple[float, float]], list[Optional[int]]]:
+    """The ``at=`` values of ``/v1/points``: ``lat,lon``, or ``lat,lon,elevation`` for the weather at a height (the top and the
+    foot of a ski area in one request), checked as ``/v1/point`` checks ``elevation`` and snapped to its grid of heights. The
+    positions, and for each its altitude (``None``: the forecast cell's own, as before)."""
+    heights: list[Optional[int]] = []
+    plain: list[str] = []
+    for index, value in enumerate(values, start=1):
+        parts = value.split(",")
+        height: Optional[int] = None
+        if len(parts) == 3:
+            try:
+                metres = float(parts[2])
+            except ValueError:
+                metres = math.nan
+            if not MIN_ELEVATION_M <= metres <= MAX_ELEVATION_M:
+                # The value is not repeated (ADR 0092): it may be a position.
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Place {index} (at=): its altitude is not a number of metres from {MIN_ELEVATION_M} to {MAX_ELEVATION_M}",
+                )
+            height = snap_elevation_m(metres)
+            value = ",".join(parts[:2])
+        plain.append(value)
+        heights.append(height)
+    return _parse_places(plain), heights
+
+
 @app.get("/v1/points", response_model=PointsResponse, tags=["Embedded & GPS"])
 async def get_points_weather(
     at: list[str] = Query(
         ...,
-        description=f"A place, as `lat,lon` in WGS84 decimal degrees; repeat the parameter for each place (1 to {POINTS_MAX})",
+        description=f"A place, as `lat,lon` in WGS84 decimal degrees, or `lat,lon,elevation` for its weather at that altitude in "
+        f"metres ({MIN_ELEVATION_M} to {MAX_ELEVATION_M}, snapped to 50 m as `elevation` of `/v1/point`: the top and the foot of a "
+        f"ski area in one request); repeat the parameter for each place (1 to {POINTS_MAX})",
     ),
     hours: int = Query(default=POINTS_HOURS_DEFAULT, ge=1, le=72, description="Hours of forecast returned for each place, from the current one"),
     days: int = Query(default=POINTS_DAYS_DEFAULT, ge=1, le=14, description="Days of forecast returned for each place, from today"),
@@ -1389,12 +1419,16 @@ async def get_points_weather(
     """The weather of several places in one request, for the weather icons of a map (ADR 0047): for each place, the current
     conditions, the rain of the next hour, the hours and the days of `/v1/point` (`compact=false`), read from the same sources and
     caches, so each place agrees with `/v1/point` there. No hazards, marine, air or fires: ask `/v1/point` for the place opened. A
-    place whose weather could not be read has `current` null and empty lists."""
-    places = _parse_places(at)
+    place whose weather could not be read has `current` null and empty lists. A place asked at an altitude (`at=lat,lon,elevation`)
+    has the weather of `/v1/point?elevation=` there, its `elevation_m` and the `cloud_low_pct` of its hours; a place asked without
+    one reads as it always did."""
+    places, heights = _parse_places_at_heights(at)
     visitor_cells.note_all(places)
     # How many of these cells the towns summary (GET /v1/towns/weather) holds: a count by reason, no place kept (ADR 0089).
     record_points_cells(*aggregator.towns_weather.cells_in_summary(places))
-    return await aggregator.build_points_response(places, hours=hours, days=days, medium_range=medium_range)
+    return await aggregator.build_points_response(
+        places, hours=hours, days=days, medium_range=medium_range, elevations=heights if any(h is not None for h in heights) else None
+    )
 
 
 @app.get("/v1/rain/soon", response_model=RainSoonResponse, tags=["Weather"])
