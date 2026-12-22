@@ -7761,7 +7761,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .runs .lien{align-self:flex-start;margin-top:6px;background:none;cursor:pointer;font-family:inherit}
 .nbs{display:flex;flex-direction:column;gap:6px}
 .nb{display:flex;justify-content:space-between;align-items:baseline;gap:10px;border:1.5px solid var(--vc-filet);border-radius:12px;padding:8px 12px;background:none;color:var(--vc-texte);font-family:inherit;cursor:pointer;text-align:left;min-width:0}
-.nb b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nb span{font-size:12.5px;color:var(--vc-t3);white-space:nowrap}
+.nb b{font-size:14px;min-width:0;overflow-wrap:anywhere}.nb span{font-size:12.5px;color:var(--vc-t3);white-space:nowrap;flex:none}
 .mc-wind{gap:12px}.mc-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:7px}
 .mc-summary .bt .v{font-size:21px}
 .mc-profiles{display:flex;justify-content:center;gap:4px}
