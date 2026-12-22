@@ -8851,6 +8851,8 @@ function townOf(props, coords, lang) {
   const [lon, lat] = Array.isArray(coords) ? coords : [];
   return name && num(lat) && num(lon) ? { name, lat, lon } : null;
 }
+// The source of the background's places, read once a style (`getStyle` copies the whole style); null when it has none.
+const placeSourceOf = (map) => (map.getStyle?.()?.layers || []).find((l) => l.type === 'symbol' && l['source-layer'] === 'place')?.source || null;
 // The moments of the bar: now, in 3, 6 and 9 hours, tomorrow at 8 and 14 h, the two days after (vigie-web `moments`).
 function townMoments(nowS) {
   const next = nowS - (nowS % 3600) + 3600;
@@ -11496,10 +11498,7 @@ class VigieCard extends HTMLElement {
       });
     }
     zone.prepend(this._mapBox); // under the sheet and the words
-    if (!this._mapSeen && typeof IntersectionObserver === 'function') { // scrolled out of the screen, the map stops its trails
-      this._mapSeen = new IntersectionObserver((list) => { const away = !list[list.length - 1].isIntersecting; if (away !== !!this._mapAway) { this._mapAway = away; this._flowSync(); } });
-      this._mapSeen.observe(this._mapBox);
-    }
+    this._mapWatch();
     const S = MAP_COLOURS[c.dark ? 'dark' : 'light'];
     this._mapBox.style.cssText = `--s-ink:${S.ink};--s-muted:${S.muted};--s-line:${S.line};--s-surface:${S.surface};--s-accent:${S.accent}`;
     this._mapBox.classList.toggle('off', !!c.mapState); // loading or failed: its words alone, no pin over an empty map
@@ -11681,7 +11680,7 @@ class VigieCard extends HTMLElement {
     this._thinKey = null;
     this._townsKey = null; // a new style: the towns read again from its tiles
     this._pillKey = null;
-    this._placeSource = undefined;
+    this._placeSource = placeSourceOf(map); // known at once: the towns are read when it is loaded, not when the map rests
     this._mapThin();
     this._drawn = this._mapDrawKey();
     this._heldBack = false; // a new style shows its layers
@@ -11840,6 +11839,15 @@ class VigieCard extends HTMLElement {
     this._fetchBeach();
     this._render();
   }
+  // Scrolled out of the screen, the map stops its trails; without the observer (an old browser) they run as before.
+  _mapWatch() {
+    if (this._mapSeen || typeof IntersectionObserver !== 'function') return;
+    this._mapSeen = new IntersectionObserver((list) => {
+      const away = !list[list.length - 1].isIntersecting;
+      if (away !== !!this._mapAway) { this._mapAway = away; this._flowSync(); }
+    });
+    this._mapSeen.observe(this._mapBox);
+  }
   // A card left for a while (another dashboard) gives back its map, a WebGL context of the few a page has.
   _mapDrop() {
     try { this._gl?.remove(); } catch (err) { /* already gone */ }
@@ -11926,8 +11934,7 @@ class VigieCard extends HTMLElement {
     const map = this._gl, box = this._mapBox?.querySelector('.carte-towns');
     if (!map || !box) return;
     const W = box.clientWidth, H = box.clientHeight, zoom = map.getZoom(), seen = new Map();
-    // The source of the background's places, read once a style (`getStyle` copies the whole style).
-    if (this._placeSource === undefined) this._placeSource = (map.getStyle()?.layers || []).find((l) => l.type === 'symbol' && l['source-layer'] === 'place')?.source || null;
+    if (this._placeSource === undefined) this._placeSource = placeSourceOf(map);
     const on = this._mapLayersDrawn().towns && !this._townsOff, source = on ? this._placeSource : null;
     if (source && W && H) {
       for (const f of map.querySourceFeatures(source, { sourceLayer: 'place' })) {

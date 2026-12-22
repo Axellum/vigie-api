@@ -14,6 +14,7 @@ import pytest
 
 from custom_components.vigie.card import CARD_FILE
 
+from .test_card_tides import element
 from .test_card_towns import TOWNS, WEATHER
 from .test_card_wind import run
 
@@ -69,6 +70,23 @@ def test_the_towns_wait_for_the_background_alone() -> None:
     assert re.search(r"map\.on\('moveend', \(\) => \{[^\n]*map\.once\?\.\('render', \(\) => this\._townsLoaded\(\)\); \}\);", card)
 
 
+def test_a_new_style_says_its_source_of_the_towns_at_once() -> None:
+    """At the opening and when the theme changes: the first tile of the background is enough, the map does not have to rest."""
+    out = run(r"""
+      const sources = {}; let read = 0;
+      const card = Object.create(VigieCard.prototype);
+      for (const f of ['_mapThin', '_mapHold', '_mapPinsLayout', '_mapDrawKey']) card[f] = () => {};
+      Object.assign(card, { _page: 'map', _glTheme: 'dark', _mapData: { spots: [] }, _mapTowns() { read++; },
+        _gl: { isMoving: () => false, isSourceLoaded: (id) => id === 'openmaptiles', getSource: (id) => sources[id], addSource: (id, s) => { sources[id] = s; }, addLayer() {},
+          getStyle: () => ({ layers: [{ id: 'roads', type: 'line', source: 'openmaptiles' }, { id: 'label_village', type: 'symbol', source: 'openmaptiles', 'source-layer': 'place' }] }) } });
+      card._mapLayers(); card._townsLoaded(); const opened = read;
+      for (const k of Object.keys(sources)) delete sources[k];
+      card._mapLayers(); card._townsLoaded();
+      return { source: card._placeSource, opened, themed: read };
+    """, {})
+    assert out == {"source": "openmaptiles", "opened": 1, "themed": 2}
+
+
 FEATURES: list[dict[str, Any]] = [
     {"p": {"class": "city", "name": "Bayonne", "rank": 4}, "lon": -1.47, "lat": 43.52},
     {"p": {"class": "village", "name": "Ciboure", "rank": 12}, "lon": -1.67, "lat": 43.38},
@@ -84,6 +102,38 @@ def test_no_town_under_the_label_of_a_port() -> None:
 
     assert names([]) == ["Bayonne", "Ciboure"]
     assert names([[200, 170, 330, 210]]) == ["Ciboure"]  # a label over Bayonne
+
+
+def test_the_ports_take_their_room_from_the_towns_and_give_it_back() -> None:
+    out = element("""
+      let laid = 0; card._mapTownsLayout = () => { laid++; };
+      grids = { ok: true, status: 200 }; view = [-9.5, 40.5, 6.5, 51.5]; card._tideSync(); await settle(); card._tidePortsLayout();
+      const on = { ports: card._portShown.length, room: card._portTaken.length === card._portBoxes.length + card._portShown.length, labels: card._portBoxes.length, laid };
+      card._tidePortsLayout(); const same = laid;                                     // nothing moved: the towns are left alone
+      card._mapOn.tide = false; card._tidePortsLayout();
+      return { on, same, off: { room: card._portTaken.length, laid } };
+    """)
+    assert out["on"]["ports"] == 10 and out["on"]["labels"] > 0 and out["on"]["room"] is True and out["on"]["laid"] >= 1
+    assert out["same"] == out["on"]["laid"]
+    assert out["off"] == {"room": 0, "laid": out["same"] + 1}
+
+
+def test_the_map_is_watched_until_it_is_dropped() -> None:
+    out = run(r"""
+      const watchers = [], cleared = [], synced = []; clearTimeout = (id) => { cleared.push(id); };
+      const card = Object.create(VigieCard.prototype);
+      Object.assign(card, { _mapBox: { id: 'box' }, _flowSync() { synced.push(!!this._mapAway); }, _tideStop() {}, _radarStop() {}, _townsTimer: 77, _portTaken: [[0, 0, 1, 1]] });
+      card._mapWatch(); const none = card._mapSeen === undefined;                     // a browser without the observer
+      globalThis.IntersectionObserver = class { constructor(cb) { this.cb = cb; this.on = []; watchers.push(this); } observe(el) { this.on.push(el.id); } disconnect() { this.on = []; } };
+      card._mapWatch(); card._mapWatch();                                             // once a map
+      const w = watchers[0], see = (...v) => w.cb(v.map((isIntersecting) => ({ isIntersecting })));
+      const watched = [...w.on]; see(true); see(false); see(false); see(true, false); see(false, true); const seen = [...synced];
+      see(false); card._mapDrop();
+      return { none, count: watchers.length, watched, seen, dropped: { on: w.on, seen: card._mapSeen, away: card._mapAway, timer: cleared.includes(77), ports: card._portTaken } };
+    """, {})
+    assert out["none"] is True and out["count"] == 1 and out["watched"] == ["box"]
+    assert out["seen"] == [True, False]  # out of the screen, then back: the last word of each call, and only when it changes
+    assert out["dropped"] == {"on": [], "seen": None, "away": False, "timer": True, "ports": []}
 
 
 def test_the_trails_stop_out_of_the_screen() -> None:
@@ -118,7 +168,13 @@ def test_the_towns_left_by_the_pace_are_asked_when_it_says() -> None:
         _hass: { callWS: async (m) => { asked++; return { towns: m.at.map(([lat, lon]) => ({ lat, lon, weather: null })), retry_s: retry }; } } });
       await card._fetchTowns(); const soon = { asked, ms: timers.map((t) => t.ms) };
       retry = 60; __now += 1020; timers[0].fn(); for (let k = 0; k < 9; k++) await null;
-      return { soon, asked, timers: timers.length, next: card._townsNextAt - __now };
+      const next = card._townsNextAt - __now, said = { asked, timers: timers.length };
+      __now += 61000; for (const gone of [{ _page: 'home' }, { _gl: null }, { isConnected: false }, { _mapOn: { towns: false } }]) {
+        const was = Object.fromEntries(Object.keys(gone).map((k) => [k, card[k]])); Object.assign(card, gone); timers[0].fn(); Object.assign(card, was);
+      }
+      for (let k = 0; k < 9; k++) await null;
+      return { soon, ...said, next, late: asked };
     """, {})
     assert out["soon"] == {"asked": 1, "ms": [1020]}
     assert out["asked"] == 2 and out["timers"] == 1 and out["next"] == 60_000  # a longer wait is the card's round's
+    assert out["late"] == 2  # the page left, the map given back, the card taken away, the layer turned off: nothing asked
