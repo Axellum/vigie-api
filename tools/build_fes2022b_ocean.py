@@ -4,7 +4,7 @@ Produces the coarse 0.25 degree open-ocean harmonic grid (80 S to 80 N, 641 x 14
 ``m2, s2, n2, k2, k1, o1, p1, q1``, quantized to 5 mm, delta-encoded along longitude) used by
 ``GET /v1/tides/field`` and ``GET /v1/tides/field/grid``.
 
-Uses a **1-cell** coastal ring (``mask == 2``) rather than 2 cells so coastal 3D prisms hug the actual shoreline
+Uses a **1-cell** coastal ring (``mask == 2``) rather than 2 cells so the coastal cells hug the actual shoreline
 instead of filling narrow seas such as the English Channel. Cells with ``M2 >= 10 m`` (narrow estuary singularities
 such as the Colorado Delta) are masked out cleanly.
 

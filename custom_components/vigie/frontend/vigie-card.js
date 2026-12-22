@@ -299,17 +299,52 @@ const TEXT = {
     mp_radar_note: 'Mesuré par radar, pas une prévision.', mp_radar_loading: 'Chargement du radar de pluie\u2026',
     mp_radar_failed: 'Le radar de pluie n\u2019a pas pu être chargé.', mp_radar_off: 'Le radar de pluie n\u2019est pas disponible pour le moment.',
     mp_radar_none: 'Pas de radar sur cette zone : France, Antilles, La Réunion et Nouvelle-Calédonie seulement.',
-    mp_l_tide: 'Marée (océan)', mp_tide_at: 'Marée · {t}', mp_tide_now: 'Maint.',
-    mp_tide_style_shaded: 'Relief', mp_tide_style_isolines: 'Isolignes', mp_tide_style_prisms: 'Prismes 3D',
-    mp_tide_play: 'Lecture', mp_tide_pause: 'Pause',
-    mp_tide_slider: 'Décalage horaire de la marée, de -6 h à +24 h',
-    mp_tide_pm: 'Pleine mer', mp_tide_iso: '+1 h / +2 h', mp_tide_bm: 'Basse mer',
-    mp_tide_legend: 'Hauteur de marée en mètres par rapport au niveau moyen du modèle',
-    mp_tide_loading: 'Chargement de la marée\u2026', mp_tide_failed: 'La marée n\u2019a pas pu être chargée.',
-    mp_tide_off: 'La carte de marée n\u2019est pas disponible sur cette instance.',
-    mp_tide_note: 'Modèle océanique{m} (vs niveau moyen) · non utilisable pour la navigation.',
-    mp_tide_grid_missing: 'La marée de cette zone n\u2019est pas disponible.', mp_tide_grid_failed: 'La marée de cette zone n\u2019a pas pu être chargée.',
-    mp_tide_old: 'Arguments de marée du {d}, au-delà de leurs {n}\u00a0jours : tracé approché.',
+    mp_l_tide: 'Marées (océan)', mp_tide_views: 'Ce que montre la carte des marées', mp_tide_view_now: 'Maintenant', mp_tide_view_when: 'Quand\u00a0?',
+    mp_tide_view_range: 'Combien\u00a0?', mp_tide_now: 'Maintenant', mp_tide_back_now: 'Maintenant', mp_tide_play: 'Faire défiler les heures',
+    mp_tide_pause: 'Pause', mp_tide_slider: 'Heure de la marée', mp_tide_loading: 'Chargement de la marée\u2026',
+    mp_tide_failed: 'La marée n\u2019a pas pu être chargée.', mp_tide_off: 'La carte de marée n\u2019est pas disponible sur cette instance.',
+    mp_tide_grid_missing: 'La marée de cette zone n\u2019est pas disponible.',
+    mp_tide_grid_failed: 'La marée de cette zone n\u2019a pas pu être chargée.',
+    mp_tide_ports_failed: 'Les heures des ports n\u2019ont pas pu être chargées.',
+    mp_tide_note: 'Marée calculée{m}, par rapport au niveau moyen de la mer. Pas pour la navigation.',
+    mp_tide_held: 'Les autres couches et les spots sont en retrait pendant les marées.',
+    mp_tide_shown: 'Les autres couches sont affichées avec les marées.', mp_tide_restore: 'Les remettre', mp_tide_hold: 'Les mettre en retrait',
+    mp_tide_menu_held: 'en retrait pendant les marées', mp_tide_crest_now: 'pleine mer maintenant', mp_tide_crest_at: 'pleine mer à {t}',
+    mp_tide_pivot: 'la marée tourne ici, sans monter', mp_tide_pin_high: 'haute à {t}', mp_tide_pin_low: 'basse à {t}',
+    mp_tide_slack_high: 'haute, étale', mp_tide_slack_low: 'basse, étale', mp_tide_pin_hardly: 'presque pas de marée',
+    mp_tide_pin_open: 'Voir sa courbe', mp_tide_rising: 'marée montante', mp_tide_falling: 'marée descendante',
+    mp_tide_curve: 'Courbe de la marée sur un jour', mp_tide_e_high: 'Pleine mer', mp_tide_e_low: 'Basse mer',
+    mp_tide_port_note: 'Hauteurs par rapport au niveau moyen de la mer, pas au zéro des cartes marines. Pas pour la navigation.', mp_tide_and: 'et',
+    mp_tide_up: 'monte', mp_tide_down: 'descend', mp_tide_say_both: 'La mer est *haute* {high}, et au même moment *basse* {low}.',
+    mp_tide_say_high: 'La mer est *haute* {high}.', mp_tide_say_low: 'La mer est *basse* {low}.',
+    mp_tide_say_two: 'La mer *{way}* {at} et *{way2}* {other}.', mp_tide_say_one: 'La mer *{way}* {at}.',
+    mp_tide_say_any: 'La mer est *haute* dans le bleu et, au même moment, *basse* dans le sable.',
+    mp_tide_say_when_trip: 'La pleine mer est une *vague qui voyage*\u00a0: {time} pour aller de {from} à {to}.',
+    mp_tide_say_when: 'La pleine mer est une *vague qui voyage*\u00a0: chaque trait montre où elle sera à l\u2019heure écrite dessus.',
+    mp_tide_say_range_two: 'L\u2019eau monte de *{most}* {at}, et de *{least}* {other}, sous la même Lune.',
+    mp_tide_say_range: 'Sous la même Lune, l\u2019eau monte de *quelques centimètres* ici et de *plus de dix mètres* ailleurs.',
+    mp_tide_low: 'mer basse', mp_tide_mid: 'mi-marée', mp_tide_high: 'mer haute',
+    mp_tide_help_now: 'Couleur vive\u00a0: grande marée. Couleur terne\u00a0: petite marée. Trait épais\u00a0: la pleine mer\u00a0; les flèches montrent où elle va.',
+    mp_tide_soon: 'haute maintenant', mp_tide_in: 'dans {n} h', mp_tide_after: '{n} h après',
+    mp_tide_help_when: 'Chaque trait relie les endroits où la mer est haute à la même heure. En gris\u00a0: la marée y est trop faible, ou n\u2019y vient qu\u2019une fois par jour.',
+    mp_tide_help_range: 'Le marnage\u00a0: de combien l\u2019eau monte entre la mer basse et la mer haute.',
+    mp_tide_range_label: 'Marnage de moins de 1 mètre à plus de 12 mètres', mp_tide_gaps: 'Ce que la météo ajoute ou retire ({t})',
+    mp_tide_gaps_note: 'Marégraphe moins calcul, en moyenne sur 12 h\u00a0: vent, pression, niveau de la saison. Le calcul ne les connaît pas.',
+    mp_tide_trip: 'Le trajet de cette pleine mer', mp_tide_ports: 'Port par port, à cette marée', mp_tide_why: 'Pourquoi cette force\u00a0?',
+    mp_tide_dial: 'La Terre vue du dessus du pôle Nord, le Soleil à gauche, la Lune ({phase}) et les deux bosses d\u2019eau qu\u2019ils tirent',
+    mp_tide_france: 'France', mp_tide_here: 'Centre de la carte', mp_tide_moon: 'Lune', mp_tide_coefficient: 'coefficient estimé',
+    mp_tide_force_great: 'grandes marées', mp_tide_force_strong: 'marées moyennes à fortes', mp_tide_force_modest: 'marées modestes',
+    mp_tide_force_small: 'petites marées',
+    mp_tide_why_was_in_line: 'La Lune et le Soleil étaient dans le même axe il y a deux jours\u00a0; la mer suit avec ce retard.',
+    mp_tide_why_was_across: 'La Lune et le Soleil tiraient à angle droit il y a deux jours\u00a0; la mer suit avec ce retard.',
+    mp_tide_why_in_line: 'La Lune et le Soleil tirent dans le même axe.', mp_tide_why_across: 'La Lune et le Soleil tirent à angle droit.',
+    mp_tide_why_partly: 'La Lune et le Soleil tirent en partie ensemble.', mp_tide_moon_close: 'La Lune est proche ({km} km).',
+    mp_tide_moon_far: 'La Lune est loin ({km} km).', mp_tide_moon_usual: 'La Lune est à distance moyenne ({km} km).', mp_moon_new: 'nouvelle lune',
+    mp_moon_waxing_crescent: 'premier croissant', mp_moon_first: 'premier quartier', mp_moon_waxing_gibbous: 'lune gibbeuse croissante',
+    mp_moon_full: 'pleine lune', mp_moon_waning_gibbous: 'lune gibbeuse décroissante', mp_moon_last: 'dernier quartier',
+    mp_moon_waning_crescent: 'dernier croissant', mp_tide_days: 'Quatorze jours de marées',
+    mp_tide_days_note: 'Le plus fort coefficient de chaque jour. Le sommet suit la pleine ou la nouvelle lune d\u2019environ deux jours.',
+    mp_tide_day: '{day}\u00a0: coefficient {value}, {phase}', mp_tide_day_none: '{day}\u00a0: {phase}',
     station_n: 'Station {n}', mtn_now: 'en ce moment', mtn_from: 'dès {t}', mtn_snow_down: 'Neige {w} jusqu\u2019au pied',
     mtn_snow_top: 'Neige {w} en haut, pluie en bas', mtn_rain: 'Pluie {w} jusqu\u2019en haut', mtn_snow: 'Neige {w}', mtn_rain_only: 'Pluie {w}',
     mtn_dry: 'Sec pour 24&nbsp;h', mtn_fine: 'grand beau {d}', iso0: 'Iso 0', iso_up: 'jusqu\u2019à {v} {d}', iso_down: 'descend à {v} {d}',
@@ -569,17 +604,48 @@ const TEXT = {
     mp_radar_note: 'Measured by radar, not a forecast.', mp_radar_loading: 'Loading the rain radar\u2026',
     mp_radar_failed: 'The rain radar could not be loaded.', mp_radar_off: 'The rain radar is not available at the moment.',
     mp_radar_none: 'No radar over this area: France, the Antilles, La Réunion and New Caledonia only.',
-    mp_l_tide: 'Tide (ocean)', mp_tide_at: 'Tide · {t}', mp_tide_now: 'Now',
-    mp_tide_style_shaded: 'Relief', mp_tide_style_isolines: 'Isolines', mp_tide_style_prisms: '3D prisms',
-    mp_tide_play: 'Play', mp_tide_pause: 'Pause',
-    mp_tide_slider: 'Tide time offset, from -6 h to +24 h',
-    mp_tide_pm: 'High water', mp_tide_iso: '+1 h / +2 h', mp_tide_bm: 'Low water',
-    mp_tide_legend: 'Tide height in metres relative to model mean sea level',
-    mp_tide_loading: 'Loading tide field\u2026', mp_tide_failed: 'The tide field could not be loaded.',
-    mp_tide_off: 'The tide map is not available on this instance.',
-    mp_tide_note: 'Open-ocean model{m} (vs mean sea level) · not for navigation.',
-    mp_tide_grid_missing: 'The tide of this area is not available.', mp_tide_grid_failed: 'The tide of this area could not be loaded.',
-    mp_tide_old: 'Tide arguments of {d}, past their {n}\u00a0days: approximate drawing.',
+    mp_l_tide: 'Tides (ocean)', mp_tide_views: 'What the map of the tides shows', mp_tide_view_now: 'Now', mp_tide_view_when: 'When?',
+    mp_tide_view_range: 'How much?', mp_tide_now: 'Now', mp_tide_back_now: 'Now', mp_tide_play: 'Run through the hours', mp_tide_pause: 'Pause',
+    mp_tide_slider: 'Time of the tide', mp_tide_loading: 'Loading the tide\u2026', mp_tide_failed: 'The tide could not be loaded.',
+    mp_tide_off: 'The tide map is not available on this instance.', mp_tide_grid_missing: 'The tide of this area is not available.',
+    mp_tide_grid_failed: 'The tide of this area could not be loaded.', mp_tide_ports_failed: 'The hours of the ports could not be loaded.',
+    mp_tide_note: 'Computed tide{m}, relative to mean sea level. Not for navigation.',
+    mp_tide_held: 'The other layers and the spots are held back while the tides are on.', mp_tide_shown: 'The other layers are shown with the tides.',
+    mp_tide_restore: 'Bring them back', mp_tide_hold: 'Hold them back', mp_tide_menu_held: 'held back for the tides',
+    mp_tide_crest_now: 'high water now', mp_tide_crest_at: 'high water at {t}', mp_tide_pivot: 'the tide turns here, without rising',
+    mp_tide_pin_high: 'high at {t}', mp_tide_pin_low: 'low at {t}', mp_tide_slack_high: 'high, slack water', mp_tide_slack_low: 'low, slack water',
+    mp_tide_pin_hardly: 'hardly any tide', mp_tide_pin_open: 'Open its curve', mp_tide_rising: 'rising tide', mp_tide_falling: 'falling tide',
+    mp_tide_curve: 'Tide curve over a day', mp_tide_e_high: 'High water', mp_tide_e_low: 'Low water',
+    mp_tide_port_note: 'Heights relative to mean sea level, not to the chart datum. Not for navigation.', mp_tide_and: 'and', mp_tide_up: 'rising',
+    mp_tide_down: 'falling', mp_tide_say_both: 'The sea is *high* {high} and, at the same moment, *low* {low}.',
+    mp_tide_say_high: 'The sea is *high* {high}.', mp_tide_say_low: 'The sea is *low* {low}.',
+    mp_tide_say_two: 'The sea is *{way}* {at} and *{way2}* {other}.', mp_tide_say_one: 'The sea is *{way}* {at}.',
+    mp_tide_say_any: 'The sea is *high* in the blue and, at the same moment, *low* in the sand.',
+    mp_tide_say_when_trip: 'High water is a *wave that travels*: {time} to go from {from} to {to}.',
+    mp_tide_say_when: 'High water is a *wave that travels*: each line shows where it will be at the hour written on it.',
+    mp_tide_say_range_two: 'The water rises *{most}* {at} and *{least}* {other}, under the same Moon.',
+    mp_tide_say_range: 'Under the same Moon, the water rises *a few centimetres* here and *more than ten metres* elsewhere.',
+    mp_tide_low: 'low water', mp_tide_mid: 'half tide', mp_tide_high: 'high water',
+    mp_tide_help_now: 'Vivid colour: a great tide. Dull colour: a small one. Thick line: high water; the arrows show where it goes.',
+    mp_tide_soon: 'high now', mp_tide_in: 'in {n} h', mp_tide_after: '{n} h later',
+    mp_tide_help_when: 'Each line joins the places where the sea is high at the same hour. Grey: the tide is too small there, or comes once a day only.',
+    mp_tide_help_range: 'The range: how far the water rises from low to high water.',
+    mp_tide_range_label: 'Range from under 1 metre to over 12 metres', mp_tide_gaps: 'What the weather adds or takes away ({t})',
+    mp_tide_gaps_note: 'Tide gauge minus computed tide, a mean over 12 h: wind, pressure, level of the season. The computed tide knows none of them.',
+    mp_tide_trip: 'The journey of this high water', mp_tide_ports: 'Port by port, on this tide', mp_tide_why: 'Why this strength?',
+    mp_tide_dial: 'The Earth seen from above the North Pole, the Sun on the left, the Moon ({phase}) and the two bulges of water they pull',
+    mp_tide_france: 'France', mp_tide_here: 'Middle of the map', mp_tide_moon: 'Moon', mp_tide_coefficient: 'estimated coefficient',
+    mp_tide_force_great: 'great tides', mp_tide_force_strong: 'average to strong tides', mp_tide_force_modest: 'modest tides',
+    mp_tide_force_small: 'small tides', mp_tide_why_was_in_line: 'The Moon and the Sun were in line two days ago; the sea follows with that delay.',
+    mp_tide_why_was_across: 'The Moon and the Sun pulled at right angles two days ago; the sea follows with that delay.',
+    mp_tide_why_in_line: 'The Moon and the Sun pull in line.', mp_tide_why_across: 'The Moon and the Sun pull at right angles.',
+    mp_tide_why_partly: 'The Moon and the Sun pull partly together.', mp_tide_moon_close: 'The Moon is close ({km} km).',
+    mp_tide_moon_far: 'The Moon is far ({km} km).', mp_tide_moon_usual: 'The Moon is at its usual distance ({km} km).', mp_moon_new: 'new moon',
+    mp_moon_waxing_crescent: 'waxing crescent', mp_moon_first: 'first quarter', mp_moon_waxing_gibbous: 'waxing gibbous', mp_moon_full: 'full moon',
+    mp_moon_waning_gibbous: 'waning gibbous', mp_moon_last: 'last quarter', mp_moon_waning_crescent: 'waning crescent',
+    mp_tide_days: 'Fourteen days of tides',
+    mp_tide_days_note: 'The highest French coefficient of each day. The peak follows the full or new moon by about two days.',
+    mp_tide_day: '{day}: coefficient {value}, {phase}', mp_tide_day_none: '{day}: {phase}',
     station_n: 'Station {n}', mtn_now: 'now', mtn_from: 'from {t}', mtn_snow_down: 'Snow {w}, down to the base',
     mtn_snow_top: 'Snow {w} up high, rain at the base', mtn_rain: 'Rain {w}, up to the top', mtn_snow: 'Snow {w}', mtn_rain_only: 'Rain {w}',
     mtn_dry: 'Dry for 24&nbsp;h', mtn_fine: 'sunny {d}', iso0: 'Freezing level', iso_up: 'up to {v} {d}', iso_down: 'down to {v} {d}',
@@ -3764,10 +3830,11 @@ function moonRight(c, m) {
   if (p && raw?.waxing === m.waxing && num(raw.bright_limb_deg)) return p.psi < 180;
   return m.waxing !== (c.point?.coordinates?.lat < 0);
 }
-function moonDisc(P, s, m, right = m.waxing) {
-  const r = s / 2 - 1, cx = s / 2, cy = s / 2, k = -m.cos, rx = Math.abs(k) * r;
+// The disc of the moon, its lit part filled. `edge`: a line around it, for a small one on the card's own ground, too pale without.
+function moonDisc(P, s, m, right = m.waxing, edge = '') {
+  const r = s / 2 - 1, line = edge && ` stroke="${edge}"`, cx = s / 2, cy = s / 2, k = -m.cos, rx = Math.abs(k) * r;
   const d = `M${cx} ${r1(cy - r)} A${r1(r)} ${r1(r)} 0 0 ${right ? 1 : 0} ${cx} ${r1(cy + r)} A${r1(rx)} ${r1(r)} 0 0 ${(k > 0) === right ? 0 : 1} ${cx} ${r1(cy - r)}Z`;
-  return `<svg width="${s}" height="${s}" viewBox="0 0 ${s} ${s}" aria-hidden="true" style="flex:none"><circle cx="${cx}" cy="${cy}" r="${r1(r)}" fill="${alpha(P.t4, 0.35)}"/><path d="${d}" fill="${P.icon.lune}"/></svg>`;
+  return `<svg width="${s}" height="${s}" viewBox="0 0 ${s} ${s}" aria-hidden="true" style="flex:none"><circle cx="${cx}" cy="${cy}" r="${r1(r)}" fill="${edge ? 'none' : alpha(P.t4, 0.35)}"${line}/><path d="${d}" fill="${P.icon.lune}"${line}/></svg>`;
 }
 const dayLength = (c, s) => { const m = Math.round(s / 60), h = Math.floor(m / 60); return c.lang === 'fr' ? `${h}&nbsp;h&nbsp;${pad2(m % 60)}` : `${h}h&nbsp;${pad2(m % 60)}m`; };
 
@@ -8025,28 +8092,98 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .carte-radar .rk{position:relative;height:13px;font-size:10.5px;line-height:13px;color:var(--vc-t3)}
 .carte-radar .rk span{position:absolute;top:0;white-space:nowrap}
 .carte-radar .rn{font-size:11px;line-height:1.3;color:var(--vc-t3)}
-.clq-menu .tide-styles{display:flex;gap:4px;padding:2px 8px 6px 32px}
-.clq-menu .tide-styles button{flex:1 1 0;justify-content:center;padding:4px 6px;font-size:11px;font-weight:600;border:1px solid var(--vc-filet);border-radius:7px;color:var(--vc-t2)}
-.clq-menu .tide-styles button[aria-pressed="true"]{background:var(--vc-accent);border-color:var(--vc-accent);color:var(--vc-sur)}
-.carte-tide{position:absolute;left:8px;bottom:8px;z-index:4;width:min(300px,calc(100% - 16px));box-sizing:border-box;display:flex;flex-direction:column;gap:5px;padding:7px 10px 6px;background:var(--vc-carte);border:1px solid var(--vc-filet);border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,.18);color:var(--vc-texte)}
-.carte-tide .th{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:13px;font-weight:600;line-height:1.25}
-.carte-tide .th small{font-size:11px;font-weight:600;color:var(--vc-t2);font-variant-numeric:tabular-nums}
-.carte-tide .ts{display:flex;gap:4px}
-.carte-tide .ts button{flex:1 1 0;padding:4px 6px;border:1px solid var(--vc-filet);border-radius:7px;font-size:11px;font-weight:600;color:var(--vc-t2);line-height:1.15;white-space:nowrap}
-.carte-tide .ts button[aria-pressed="true"]{background:var(--vc-accent);border-color:var(--vc-accent);color:var(--vc-sur)}
-.carte-tide .rc{display:flex;align-items:center;gap:8px}
-.carte-tide .rp{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:72px;padding:6px 10px;border-radius:999px;background:var(--vc-accent);color:var(--vc-sur);font-size:12px;font-weight:600;line-height:1}
-.carte-tide .rp svg{width:11px;height:11px;fill:currentColor}
-.carte-tide input[type=range]{flex:1 1 auto;min-width:0;margin:0;accent-color:var(--vc-accent);touch-action:pan-y}
-.carte-tide .tl{height:7px;border-radius:4px;border:1px solid var(--vc-filet);background:var(--tramp,linear-gradient(90deg,#123e70,#2b6f93,#1ad4e0))}
-.carte-tide .tk{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:10.5px;line-height:1.2;color:var(--vc-t3);font-variant-numeric:tabular-nums}
-.carte-tide .tk .front{display:inline-flex;align-items:center;gap:4px}
-.carte-tide .tk i{display:inline-block;width:12px;height:2px;border-radius:1px;background:var(--tpm,#7df3ff)}
-.carte-tide .tk2{justify-content:flex-start;gap:12px}
-.carte-tide .tk i.iso{width:14px;background:repeating-linear-gradient(90deg,var(--tiso) 0 4px,transparent 4px 6px)}
-.carte-tide .tk i.bm{width:14px;background:repeating-linear-gradient(90deg,var(--tbm) 0 5px,transparent 5px 7px)}
-.carte-tide .rn{font-size:11px;line-height:1.3;color:var(--vc-t3)}
-.carte-tide .te{font-size:12px;line-height:1.3;font-weight:600;color:var(--vc-texte)}
+.tide-tabs{position:absolute;top:8px;left:50px;right:50px;z-index:4;max-width:360px;margin:0 auto;box-sizing:border-box;display:grid;grid-template-columns:repeat(3,auto);gap:2px;padding:2px;border-radius:10px;background:var(--vc-carte);border:1px solid var(--vc-filet);box-shadow:0 2px 10px rgba(0,0,0,.18)}
+.tide-tabs button{min-width:0;height:32px;padding:0 3px;border-radius:8px;text-align:center;font-size:14px;font-weight:700;color:var(--vc-t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tide-tabs button[aria-pressed="true"]{background:var(--vc-accent);color:var(--vc-sur)}
+.tide-tabs button:focus-visible,.carte-tide button:focus-visible,.marees button:focus-visible{outline:2px solid var(--vc-accent);outline-offset:2px}
+/* the button of the map's credits keeps its corner */
+.carte-tide{position:absolute;left:8px;bottom:8px;z-index:4;width:min(420px,calc(100% - 52px));box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:6px 10px 6px 7px;background:var(--vc-carte);border:1px solid var(--vc-filet);border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,.18);color:var(--vc-texte)}
+.carte-tide .rp{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--vc-accent);color:var(--vc-sur)}
+.carte-tide .rp svg{width:13px;height:13px;fill:currentColor}
+.carte-tide .tm{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:3px}
+.carte-tide .th{display:flex;align-items:center;justify-content:space-between;gap:8px;height:19px}
+.carte-tide .tt{font-size:13px;line-height:19px;color:var(--vc-t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.carte-tide .tt b{font-weight:700;color:var(--vc-texte)}
+.carte-tide .tn{flex:none;font-size:12px;font-weight:700;line-height:17px;padding:0 8px;border-radius:9px;border:1px solid var(--vc-filet);color:var(--vc-texte)}
+.carte-tide .tn[hidden]{display:none}
+.carte-tide input[type=range]{width:100%;height:16px;margin:0;accent-color:var(--vc-accent);touch-action:pan-y}
+.carte-tide .te{flex:1 1 100%;font-size:12px;line-height:1.3;font-weight:600;color:var(--vc-texte)}
+.carte-tides{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:3}
+.vigie-port{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;color:var(--s-ink);line-height:1.2;white-space:nowrap}
+.vigie-port::before{content:'';position:absolute;left:-14px;top:-14px;width:28px;height:28px;border-radius:50%;pointer-events:auto}
+.vigie-port .pt{position:absolute;left:-6px;top:-6px;width:12px;height:12px;box-sizing:border-box;border:2px solid var(--s-surface);border-radius:50%;background:var(--s-ink)}
+.vigie-port .vl{position:absolute;left:11px;top:0;transform:translateY(-50%);pointer-events:auto;display:flex;align-items:center;gap:7px;height:40px;box-sizing:border-box;padding:0 9px 0 7px;border:1px solid var(--s-line);border-radius:9px;background:color-mix(in srgb,var(--s-surface) 94%,transparent);box-shadow:0 1px 3px rgba(0,0,0,.22)}
+.vigie-port[data-side="l"] .vl{left:auto;right:11px}
+.vigie-port[data-side="t"] .vl{left:0;top:auto;bottom:11px;transform:translateX(-50%)}
+.vigie-port[data-side="b"] .vl{left:0;top:11px;transform:translateX(-50%)}
+.vigie-port[data-side="7"] .vl{left:auto;right:calc(-1 * var(--over,10px));top:auto;bottom:11px;transform:none}
+.vigie-port[data-side="1"] .vl{left:auto;right:calc(-1 * var(--over,10px));top:11px;transform:none}
+.vigie-port[data-side=""] .vl{visibility:hidden;pointer-events:none}
+.vigie-port.selected .vl,.vigie-port:focus-visible .vl{border-color:var(--s-accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--s-accent) 30%,transparent)}
+.vigie-port:focus-visible{outline:none}
+.vigie-port:focus-visible .pt,.vigie-port.selected .pt{box-shadow:0 0 0 3px var(--s-accent)}
+.vigie-port small{display:block;font-size:11.5px;font-weight:500;color:var(--s-muted)}
+.vigie-port b{display:block;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}
+.vigie-port.v-range b{font-size:17px;line-height:1.1}
+/* how full the tide is: water over sand */
+.vigie-port .tube{position:relative;flex:none;width:9px;height:30px;border-radius:5px;background:#dfae5c;overflow:hidden}
+.vigie-port .tube i{position:absolute;left:0;right:0;bottom:0;border-top:2px solid #fff;background:#2f86c8}
+.carte-page.avec-marees{height:auto}
+.avec-marees .carte-zone{flex:none;height:480px}
+.root:has(.entete.mur) .avec-marees .carte-zone{height:560px}
+.marees{display:grid;gap:16px;font-size:14px;line-height:1.4;color:var(--vc-texte)}
+.marees.large{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 26px;align-items:start}
+.marees.large .wide{grid-column:1/-1}
+.marees.large .figs{grid-column:2;grid-row:1/span 2}
+.marees section{min-width:0}
+.marees h3{margin:0 0 7px;font-size:14px;font-weight:700;line-height:1.3;color:var(--vc-t2)}
+.marees p,.marees ul,.marees ol{margin:0;padding:0;list-style:none}
+.marees .say{font-size:16px;line-height:1.4;margin-bottom:10px}
+.marees .say b{font-weight:700}
+.marees .bar{display:block;height:12px;border-radius:6px}
+.marees .bar.steps{display:grid;grid-template-columns:repeat(8,1fr);overflow:hidden}
+.marees .marks{display:flex;justify-content:space-between;margin-top:3px;font-size:12px;color:var(--vc-t2)}
+/* a number stands under the edge between two steps */
+.marees .marks.steps{display:grid;grid-template-columns:repeat(8,1fr)}
+.marees .marks.steps span{text-align:right;transform:translateX(4px)}
+.marees .marks.steps span:last-child{transform:none}
+.marees .help{font-size:12px;line-height:1.4;color:var(--vc-t3);margin-top:5px}
+.marees .mback{font-size:12px;line-height:1.5;color:var(--vc-t3);margin-top:8px}
+.marees .mback button{font-weight:700;color:var(--vc-texte);text-decoration:underline;text-underline-offset:2px}
+.marees .bars{display:grid;gap:5px}
+.marees .bars li{display:grid;grid-template-columns:minmax(0,104px) minmax(0,1fr) auto;gap:8px;align-items:center;font-size:13px;line-height:1.25}
+.marees .bars i{height:8px}
+.marees .bars i b{display:block;height:100%;min-width:2px;border-radius:0 4px 4px 0;background:var(--ml)}
+.marees .bars i b.under{background:var(--ms)}
+.marees .bars.amount i b{background:var(--ma)}
+.marees .bars strong{min-width:52px;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.marees .trip li{position:relative;display:flex;justify-content:space-between;padding:2.5px 0 2.5px 20px;font-size:13px}
+.marees .trip li:not(:last-child)::after{content:'';position:absolute;left:7px;top:13px;width:2px;height:100%;background:var(--mt)}
+.marees .trip i{position:absolute;z-index:1;left:3px;top:7px;width:10px;height:10px;box-sizing:border-box;border:2px solid var(--mt);border-radius:50%;background:var(--vc-carte)}
+.marees .trip .done i{background:var(--mt)}
+.marees .trip strong{font-weight:700;font-variant-numeric:tabular-nums}
+.marees .wd{display:grid;grid-template-columns:142px minmax(0,1fr);gap:14px;align-items:center}
+.marees .dial{width:100%;height:auto}
+.marees .big{display:block;font-size:44px;font-weight:700;line-height:1}
+.marees .wd small{display:block;font-size:12px;color:var(--vc-t3)}
+.marees .wd b{display:block;font-weight:700}
+.marees .lg{display:flex;flex-wrap:wrap;gap:2px 12px;margin-top:6px;font-size:12px;color:var(--vc-t2)}
+.marees .lg i{display:inline-block;width:8px;height:8px;margin-right:5px;border-radius:50%}
+.marees .days{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:1px}
+.marees .days button{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:3px;width:100%;height:112px;padding:4px 0;border-radius:7px;text-align:center}
+.marees .days button.on{background:color-mix(in srgb,var(--vc-t3) 24%,transparent)}
+.marees .days button[aria-disabled="true"]{cursor:default}
+.marees .days svg{margin-bottom:auto}
+.marees .days i{width:58%;border-radius:4px 4px 0 0;background:var(--mm)}
+.marees .days i.great{background:var(--ml)}
+.marees .days i.small{background:var(--ms)}
+.marees .days strong{font-size:13px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.marees.serre .days strong{font-size:11px;letter-spacing:-.02em}
+.marees .days span{font-size:10.5px;line-height:1.15;color:var(--vc-t2)}
+.fiche.port .pex{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.fiche.port .pex span{display:flex;flex-direction:column;gap:1px;min-width:0;padding:5px 6px;border-radius:9px;background:color-mix(in srgb,var(--vc-t3) 14%,transparent)}
+.fiche.port .pex small{font-size:11px;color:var(--vc-t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fiche.port .pex b{font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .fiche .wnow{display:flex;align-items:center;gap:10px}
 .fiche .wnow .wb{flex:none;line-height:0}
 .fiche .wnow .wb svg{filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.3))}
@@ -8248,7 +8385,7 @@ function mapPlaceSheet(c, p) {
 // Who the points come from: the credits of the spots, of their hour and of the places (the background says its own, in the
 // map's corner).
 function mapCredit(c) {
-  const text = [c.map?.attribution, c.map?.hour_attribution, c.places?.attribution, c.townsAttribution, c.flowAttribution, c.windAttribution, c.tideAttribution, c.radarAttribution].filter((x) => typeof x === 'string').join(' ');
+  const text = [c.map?.attribution, c.map?.hour_attribution, c.places?.attribution, c.townsAttribution, c.flowAttribution, c.windAttribution, c.tideAttribution, c.tidePortsAttribution, c.radarAttribution].filter((x) => typeof x === 'string').join(' ');
   const names = providers(text, c.tideModel);
   names.push(...[...SEA_PROVIDERS, 'Sandre'].filter((p) => text.includes(p)));
   if (c.tideModel && !providers(c.tideModel).length) names.push(c.tideModel); // a model of the tide field the list does not know
@@ -8968,7 +9105,7 @@ function mapWindSheet(c, p) {
 }
 // Under the map while a wind layer is shown: the hour and the inks of the forecast, the hour and the five colours of the measure.
 function mapLegend(c) {
-  const on = c.mapLayers || {}, rows = [];
+  const on = c.mapDrawn || c.mapLayers || {}, rows = [];
   if (on.flow && !c.flowOff) {
     const f = c.flow || {};
     const head = f.status === 'ok' && num(f.valid) ? c.t(f.stale ? 'mp_flow_at_old' : 'mp_flow_at', { t: c.hm(f.valid) }) : c.t(f.status === 'off' ? 'mp_flow_off' : f.status === 'failed' ? 'mp_flow_failed' : 'mp_flow_loading');
@@ -9051,108 +9188,63 @@ function radarPanel(c) {
     `${radarLegend(c, r.list.legend)}<div class="rn">${c.t('mp_radar_note')}</div></div>`;
 }
 
-// ---------------------------------------------------------------------------------------------------- open-ocean tide field
-// Client-side EOT20 open-ocean tide field (vigie-api ADR 0104, `vtid-1` binary format): ported from vigie-web
-// `tideField.ts` and `tideFieldPainter.ts` so scrubbing and animating produce zero per-frame API calls.
-const TIDE_FIELD_STYLES = ['shaded', 'isolines', 'prisms'];
-const TIDE_STYLE_KEY = 'vigie-tide-style';
+// ---------------------------------------------------------------------------------------------------------- the map of the tides
+// The website's map of the tides (vigie-web `tideField.ts`, `tideDraw.ts`, `tideShore.ts`, `tidePorts.ts`, `TidePanel.svelte`;
+// ADR 0104 and its amendment): one question at a time, "Now" (where the sea is high or low), "When?" (high water, a wave that
+// travels) and "How much?" (how far the water rises), over a sea cut along the shores of the base map. The constants of the grid
+// come once (`vigie/card/tide_field`, then its binary `vtid-1`), the hours of ten ports of France with `vigie/card/tide_ports`:
+// moving the time or changing the question asks nothing more.
+const TIDE_VIEWS = ['now', 'when', 'range'];
+const TIDE_VIEW_KEY = 'vigie-card-tide-view';
+const TIDE_OLD_KEY = 'vigie-tide-style'; // the choice of the three styles before these views: cleaned
 const TIDE_BOX_RE = /^-?\d+(?:\.\d+)?,-?\d+(?:\.\d+)?,-?\d+(?:\.\d+)?,-?\d+(?:\.\d+)?$/;
 const VTID_HEADER_BYTES = 32;
 const VTID_MAGIC = 'VTID';
 const VTID_VERSION = 1;
-const TIDE_MIN_PM_HEIGHT_M = 0.2;
-const TIDE_MAX_BM_HEIGHT_M = -0.2;
 const TIDE_BOX_SNAP_DEG = 10;
-const TIDE_WORLD_BOX = '-180,-66,180,66';
-const TIDE_LAT_LIMIT = 66;
+const TIDE_LAT_BOUNDS = [-66, 66]; // when the answer does not say its own
 const TIDE_META_FRESH_MS = 60 * 60 * 1000;
-const TIDE_OFFSET_MIN = -6;
-const TIDE_OFFSET_MAX = 24;
-const TIDE_PLAY_STEP_MS = 350;
-const TIDE_PLAY_STEP_H = 0.5;
-const TIDE_PRISM_PITCH = 38;
-// The height of the columns: as computed up to zoom 5, then halved at each zoom level, so that a column keeps its height on the
-// screen (at a coastal zoom, 4.2 km a metre of tide stood over the coast and the land behind it in perspective, vigie-api#427).
-// MapLibre blends the two stops by (b^(z-5) - 1) / (b^7 - 1): with b = 0.5 that is exactly top_m * 0.5^(z-5) between them.
-const TIDE_PRISM_HEIGHT = ['interpolate', ['exponential', 0.5], ['zoom'], 5, ['get', 'top_m'], 12, ['/', ['get', 'top_m'], 128]];
+const TIDE_PORTS_FRESH_MS = 10 * 60 * 1000;
 const TIDE_FOLLOW_S = 300; // the drawing follows the clock: once the clock is 5 minutes past the moment drawn, it is drawn again
-const TIDE_RASTER_SOURCE = 'tide-field-raster';
-const TIDE_RASTER_LAYER = 'tide-field-raster';
-const TIDE_VECTOR_SOURCE = 'tide-field-vectors';
-const TIDE_PRISM_SOURCE = 'tide-field-prisms';
-const TIDE_LAYER_IDS = [
-  TIDE_RASTER_LAYER,
-  'tide-field-contour',
-  'tide-field-casing',
-  'tide-field-iso',
-  'tide-field-bm',
-  'tide-field-pm-glow',
-  'tide-field-pm',
-  'tide-field-ribbon',
-  'tide-field-extrusion',
-];
-const TIDE_EMPTY_FC = { type: 'FeatureCollection', features: [] };
-// The inks of the tide layers and of their legend, a theme each. In the light theme the lines are dark on a white casing: on the
-// relief or the water of a light map they fell to 1.5-2.9:1 (measured at the pixel, vigie-api#427); on their casing they hold 3:1
-// on any ground. The dark theme is as it was. `lo`, `mid` and `hi` are the relief's ramp, low water to high water.
-const TIDE_INK = {
-  dark: { pm: '#7df3ff', iso: '#7df3ff', bm: '#7c8ef7', ramp: 'linear-gradient(90deg,#123e70,#2b6f93,#1ad4e0)' },
-  light: { pm: '#004a5e', iso: '#00465a', bm: '#2f3f94', casing: '#ffffff', contour: '#16304f', up: '#0b5f59', down: '#4338ca',
-    ramp: 'linear-gradient(90deg,rgb(18,62,112),rgb(182,210,228),rgb(0,158,186))' },
-};
-const TIDE_MS_TABLE = {
-  1: [3, 0], 2: [0, 1], 3: [3, 1], 4: [1, 2], 5: [3, 0, 1, 2], 6: [0, 2], 7: [3, 2],
-  8: [2, 3], 9: [0, 2], 10: [0, 1, 2, 3], 11: [1, 2], 12: [1, 3], 13: [0, 1], 14: [3, 0],
-};
-const tideGridsKept = new Map(); // `version|bbox` -> decoded TideFieldGrid, max 8 slices
+const TIDE_REACH_S = 6 * 86400; // the constants hold for a week, the list of the ports for a little less
+const TIDE_SLIDER_H = 48;
+const TIDE_RUN_MS = 700; // the time the picture takes to run from one instant to the next, and so an hour of the play button
+const TIDE_RUN_MAX_S = 13 * 3600; // past it the picture jumps: several tides in under a second say nothing
+const TIDE_GAP_MAX_S = 6 * 3600; // what a gauge measured longer ago is not said
+const TIDE_FRANCE = [-6, 42.3, 3, 51.5]; // from Biarritz to Dunkirk, what the map shows of France when the tides are turned on
+const TIDE_ROOM = { top: 48, bottom: 72, left: 14, right: 14 }; // the questions at the top, the time at the bottom
+const TIDE_FAR_ZOOM = 5; // elsewhere, the map steps back to it
+const tidesOfFrance = ([lon, lat]) => lon > -8 && lon < 10 && lat > 41 && lat < 52;
+const tideUntil = (meta) => meta.referenceUtc + meta.validWindowDays * 86400; // the constants of a grid draw a true tide until then
+const tideGridsKept = new Map(); // `version|bbox` -> the grid read, 8 at most, for every card of the page
 
-function parseTideStyle(raw) {
-  if (!raw) return 'shaded';
-  try {
-    const parsed = JSON.parse(raw);
-    const candidate = typeof parsed === 'string' ? parsed : parsed && typeof parsed === 'object' ? parsed.style : null;
-    if (TIDE_FIELD_STYLES.includes(candidate)) return candidate;
-  } catch (err) {
-    if (TIDE_FIELD_STYLES.includes(raw)) return raw;
-  }
-  return 'shaded';
-}
+const parseTideView = (raw) => TIDE_VIEWS.find((v) => v === raw) ?? 'now';
 
 function tideFieldFromApi(raw) {
   if (!raw || typeof raw !== 'object') throw new Error('invalid tide field payload');
   const version = typeof raw.version === 'string' ? raw.version : '';
   if (!/^[0-9a-f]{6,32}$/.test(version)) throw new Error('invalid tide field version');
   if (raw.format !== 'vtid-1') throw new Error(`unsupported tide field format: ${String(raw.format)}`);
+  if (typeof raw.grid_url !== 'string' || !raw.grid_url) throw new Error('missing tide field grid_url');
   const constituents = Array.isArray(raw.constituents) ? raw.constituents.filter((c) => typeof c === 'string') : [];
-  const omegaRadS = Array.isArray(raw.omega_rad_s) ? raw.omega_rad_s.map(Number) : [];
-  const phaseRad = Array.isArray(raw.phase_rad) ? raw.phase_rad.map(Number) : [];
-  const factor = Array.isArray(raw.factor) ? raw.factor.map(Number) : [];
-  if (!constituents.length || omegaRadS.length !== constituents.length || phaseRad.length !== constituents.length || factor.length !== constituents.length) {
-    throw new Error('mismatched tide field astronomical arrays');
-  }
-  const bounds = Array.isArray(raw.lat_bounds) && raw.lat_bounds.length === 2 ? raw.lat_bounds : [-66, 66];
-  const gridUrl = typeof raw.grid_url === 'string' && raw.grid_url ? raw.grid_url : '';
-  if (!gridUrl) throw new Error('missing tide field grid_url');
+  const [omegaRadS, phaseRad, factor] = ['omega_rad_s', 'phase_rad', 'factor'].map((k) => (Array.isArray(raw[k]) ? raw[k].map(Number) : []));
+  if (!constituents.length || [omegaRadS, phaseRad, factor].some((x) => x.length !== constituents.length)) throw new Error('mismatched tide field astronomical arrays');
+  const bounds = Array.isArray(raw.lat_bounds) && raw.lat_bounds.length === 2 && raw.lat_bounds.every(num) ? raw.lat_bounds : TIDE_LAT_BOUNDS;
   return {
-    model: typeof raw.model === 'string' && raw.model.trim() ? raw.model.trim() : null,
+    model: typeof raw.model === 'string' && raw.model ? raw.model : null, // only the model the answer names
     version,
-    format: 'vtid-1',
-    gridUrl,
-    nativeStepDeg: Number(raw.native_step_deg) || 0.25,
-    latBounds: [Number(bounds[0]), Number(bounds[1])],
+    gridUrl: raw.grid_url,
+    latBounds: bounds,
     constituents,
     referenceUtc: Number(raw.reference_utc),
-    omegaRadS,
-    phaseRad,
-    factor,
+    omegaRadS, phaseRad, factor,
     validWindowDays: Number(raw.valid_window_days) || 7,
-    scaleM: Number(raw.scale_m) || 5,
-    limits: typeof raw.limits === 'string' ? raw.limits : '',
-    disclaimer: typeof raw.disclaimer === 'string' ? raw.disclaimer : '',
-    attribution: typeof raw.attribution === 'string' ? raw.attribution : '',
+    attribution: typeof raw.attribution === 'string' ? raw.attribution : null,
   };
 }
 
+// A little-endian `vtid-1` slice: a header of 32 bytes, a mask (0 land, 1 open sea, 2 coast; rows from north to south), then for
+// each constituent the real and the imaginary parts of its constants, in units of `unitM`.
 function parseVtid(input, version = '') {
   const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
   if (bytes.byteLength < VTID_HEADER_BYTES) throw new Error('vtid payload too short');
@@ -9161,573 +9253,1008 @@ function parseVtid(input, version = '') {
   if (magic !== VTID_MAGIC) throw new Error(`unexpected vtid magic: ${magic}`);
   const formatVersion = view.getUint16(4, true);
   if (formatVersion !== VTID_VERSION) throw new Error(`unsupported vtid version: ${formatVersion}`);
-  const constituents = view.getUint16(6, true);
-  const width = view.getUint16(8, true);
-  const height = view.getUint16(10, true);
-  const west = view.getFloat32(12, true);
-  const south = view.getFloat32(16, true);
-  const east = view.getFloat32(20, true);
-  const north = view.getFloat32(24, true);
-  const unitM = view.getFloat32(28, true);
+  const constituents = view.getUint16(6, true), width = view.getUint16(8, true), height = view.getUint16(10, true);
+  const [west, south, east, north, unitM] = [12, 16, 20, 24, 28].map((at) => view.getFloat32(at, true));
   if (constituents < 1 || width < 2 || height < 2) throw new Error('invalid vtid dimensions');
-
-  const cells = width * height;
-  const pad = cells % 2;
-  const constOffset = VTID_HEADER_BYTES + cells + pad;
-  const constCount = constituents * 2 * cells;
-  const expectedBytes = constOffset + constCount * 2;
-  if (bytes.byteLength !== expectedBytes) {
-    throw new Error(`vtid length mismatch: got ${bytes.byteLength}, expected ${expectedBytes}`);
-  }
-  const mask = bytes.slice(VTID_HEADER_BYTES, VTID_HEADER_BYTES + cells);
-  const absOffset = bytes.byteOffset + constOffset;
-  let constants;
-  if (absOffset % 2 === 0) {
-    constants = new Int16Array(bytes.buffer, absOffset, constCount);
-  } else {
-    const aligned = bytes.slice(constOffset, expectedBytes);
-    constants = new Int16Array(aligned.buffer, aligned.byteOffset, constCount);
-  }
-  return { version, constituents, width, height, west, south, east, north, unitM, mask, constants };
+  const cells = width * height, from = VTID_HEADER_BYTES + cells + (cells % 2), count = constituents * 2 * cells;
+  if (bytes.byteLength !== from + count * 2) throw new Error(`vtid length mismatch: got ${bytes.byteLength}, expected ${from + count * 2}`);
+  const aligned = bytes.slice(from); // a copy starts on an even byte
+  return { version, constituents, width, height, west, south, east, north, unitM,
+    mask: bytes.slice(VTID_HEADER_BYTES, VTID_HEADER_BYTES + cells), constants: new Int16Array(aligned.buffer, aligned.byteOffset, count) };
 }
 
-function snapTideBox(view) {
-  if (!view) return TIDE_WORLD_BOX;
+// The box of the grid asked for a view, on a grid of 10 degrees so that small moves ask for nothing new; wide views and views over
+// the antimeridian have the whole world, coarser.
+function snapTideBox(view, latBounds = TIDE_LAT_BOUNDS) {
+  const least = Math.max(-85, Math.min(0, latBounds[0])), most = Math.min(85, Math.max(0, latBounds[1]));
+  const world = `-180,${least},180,${most}`;
+  if (!view || !view.every(num)) return world;
   let [west, south, east, north] = view;
-  if (![west, south, east, north].every(Number.isFinite)) return TIDE_WORLD_BOX;
-  if (north < -TIDE_LAT_LIMIT || south > TIDE_LAT_LIMIT) return TIDE_WORLD_BOX;
-  south = Math.max(-TIDE_LAT_LIMIT, Math.floor(south / TIDE_BOX_SNAP_DEG) * TIDE_BOX_SNAP_DEG);
-  north = Math.min(TIDE_LAT_LIMIT, Math.ceil(north / TIDE_BOX_SNAP_DEG) * TIDE_BOX_SNAP_DEG);
-  if (north <= south) return TIDE_WORLD_BOX;
-  if (east <= west || east - west > 120) return TIDE_WORLD_BOX;
+  if (north < least || south > most) return world;
+  south = Math.max(least, Math.floor(south / TIDE_BOX_SNAP_DEG) * TIDE_BOX_SNAP_DEG);
+  north = Math.min(most, Math.ceil(north / TIDE_BOX_SNAP_DEG) * TIDE_BOX_SNAP_DEG);
+  if (north <= south || east <= west || east - west > 120) return world;
   west = Math.max(-180, Math.floor(west / TIDE_BOX_SNAP_DEG) * TIDE_BOX_SNAP_DEG);
   east = Math.min(180, Math.ceil(east / TIDE_BOX_SNAP_DEG) * TIDE_BOX_SNAP_DEG);
-  if (east - west > 120) return TIDE_WORLD_BOX;
-  return `${west},${south},${east},${north}`;
+  return east - west > 120 ? world : `${west},${south},${east},${north}`;
 }
 
-function evaluateTideField(meta, grid, timeUtc) {
-  const cells = grid.width * grid.height;
-  const h = new Float32Array(cells);
-  const dh = new Float32Array(cells);
-  const dt = timeUtc - meta.referenceUtc;
-  const kCount = Math.min(grid.constituents, meta.constituents.length);
-  const cosT = new Float64Array(kCount);
-  const sinT = new Float64Array(kCount);
-  const fArr = new Float64Array(kCount);
-  const wArr = new Float64Array(kCount);
-  for (let k = 0; k < kCount; k++) {
-    const theta = meta.phaseRad[k] + meta.omegaRadS[k] * dt;
-    cosT[k] = Math.cos(theta);
-    sinT[k] = Math.sin(theta);
-    fArr[k] = meta.factor[k] * grid.unitM;
-    wArr[k] = meta.omegaRadS[k] * 3600;
-  }
-  const { mask, constants } = grid;
-  for (let i = 0; i < cells; i++) {
-    if (mask[i] === 0) continue;
-    let sumH = 0;
-    let sumDh = 0;
-    for (let k = 0; k < kCount; k++) {
-      const base = k * 2 * cells;
-      const re = constants[base + i];
-      const im = constants[base + cells + i];
-      const f = fArr[k];
-      const c = cosT[k];
-      const s = sinT[k];
-      sumH += f * (re * c - im * s);
-      sumDh += f * wArr[k] * (-re * s - im * c);
+// ---- the wave of the tide
+const TIDE_PERIOD_H = 12.4206; // the mean lunar half-day: the time between two high waters of the main lunar wave
+const TIDE_UNDER_LAND = 10; // how many cells the sea is carried under the land: a narrow bay keeps the tide of its mouth
+
+// A grid ready to be drawn: its constants in metres, carried on under the land ring after ring from the shore (each cell the mean
+// of the known ones around it). The map cuts the sea along the shores of its base map, much finer than the cells of about 25 km:
+// without this, a bay or a strip along the coast would have no colour. `semi`, `diurnal`: the constituents with two tides a day
+// and those with one.
+function tideSea(meta, grid) {
+  const { width: w, height: h, mask } = grid, cells = w * h, layers = Math.min(grid.constituents, meta.constituents.length);
+  const known = new Uint8Array(cells), constants = new Float32Array(layers * 2 * cells);
+  for (let i = 0; i < cells; i++) known[i] = mask[i] > 0 ? 1 : 0;
+  for (let i = 0; i < constants.length; i++) constants[i] = mask[i % cells] > 0 ? grid.constants[i] * grid.unitM : 0;
+  const around = (i) => {
+    const c = i % w, r = (i - c) / w, out = [];
+    for (let rr = Math.max(0, r - 1); rr <= Math.min(h - 1, r + 1); rr++) {
+      for (let cc = Math.max(0, c - 1); cc <= Math.min(w - 1, c + 1); cc++) if ((rr !== r || cc !== c) && known[rr * w + cc]) out.push(rr * w + cc);
     }
-    h[i] = sumH;
-    dh[i] = sumDh;
-  }
-  return { h, dh };
-}
-
-function extractIsoSegments(field, mask, width, height, west, south, east, north, level, aux, minAux = -Infinity, maxAux = Infinity) {
-  const segs = [];
-  const dx = (east - west) / (width - 1);
-  const dy = (north - south) / (height - 1);
-  const interp = (va, vb) => Math.max(0, Math.min(1, va / (va - vb + 1e-12)));
-  for (let r = 0; r < height - 1; r++) {
-    const row = r * width;
-    for (let c = 0; c < width - 1; c++) {
-      const k0 = row + c;
-      const k1 = k0 + 1;
-      const k2 = k0 + width + 1;
-      const k3 = k0 + width;
-      const oceanCorners = (mask[k0] > 0 ? 1 : 0) + (mask[k1] > 0 ? 1 : 0) + (mask[k2] > 0 ? 1 : 0) + (mask[k3] > 0 ? 1 : 0);
-      if (oceanCorners < 3) continue;
-      const v0 = field[k0] - level;
-      const v1 = field[k1] - level;
-      const v2 = field[k2] - level;
-      const v3 = field[k3] - level;
-      let bits = 0;
-      if (v0 > 0) bits |= 1;
-      if (v1 > 0) bits |= 2;
-      if (v2 > 0) bits |= 4;
-      if (v3 > 0) bits |= 8;
-      if (bits === 0 || bits === 15) continue;
-      const pairs = TIDE_MS_TABLE[bits];
-      const edgePt = (e) => {
-        if (e === 0) { const t = interp(v0, v1); return [west + (c + t) * dx, north - r * dy, aux ? aux[k0] * (1 - t) + aux[k1] * t : 0]; }
-        if (e === 1) { const t = interp(v1, v2); return [west + (c + 1) * dx, north - (r + t) * dy, aux ? aux[k1] * (1 - t) + aux[k2] * t : 0]; }
-        if (e === 2) { const t = interp(v3, v2); return [west + (c + t) * dx, north - (r + 1) * dy, aux ? aux[k3] * (1 - t) + aux[k2] * t : 0]; }
-        const t = interp(v0, v3);
-        return [west + c * dx, north - (r + t) * dy, aux ? aux[k0] * (1 - t) + aux[k3] * t : 0];
-      };
-      for (let p = 0; p < pairs.length; p += 2) {
-        const a = edgePt(pairs[p]);
-        const b = edgePt(pairs[p + 1]);
-        if (aux) {
-          const av = 0.5 * (a[2] + b[2]);
-          if (av < minAux || av > maxAux) continue;
-        }
-        segs.push(a[0], a[1], b[0], b[1]);
-      }
-    }
-  }
-  return segs;
-}
-
-function tideSegmentsFeature(segs, kind) {
-  if (!segs.length) return null;
-  const coords = [];
-  for (let i = 0; i < segs.length; i += 4) coords.push([[segs[i], segs[i + 1]], [segs[i + 2], segs[i + 3]]]);
-  return { type: 'Feature', properties: { kind }, geometry: { type: 'MultiLineString', coordinates: coords } };
-}
-
-function buildTideVectors(meta, grid, timeUtc, style) {
-  const now = evaluateTideField(meta, grid, timeUtc);
-  const features = [];
-  const prismFeatures = [];
-  if (style === 'shaded' || style === 'isolines') {
-    const pm = extractIsoSegments(now.dh, grid.mask, grid.width, grid.height, grid.west, grid.south, grid.east, grid.north, 0, now.h, TIDE_MIN_PM_HEIGHT_M, Infinity);
-    const pmFeat = tideSegmentsFeature(pm, 'pm');
-    if (pmFeat) features.push(pmFeat);
-    for (const [offsetH, kind] of [[1, 'iso1'], [2, 'iso2']]) {
-      const future = evaluateTideField(meta, grid, timeUtc + offsetH * 3600);
-      const segs = extractIsoSegments(future.dh, grid.mask, grid.width, grid.height, grid.west, grid.south, grid.east, grid.north, 0, future.h, TIDE_MIN_PM_HEIGHT_M, Infinity);
-      const feat = tideSegmentsFeature(segs, kind);
-      if (feat) features.push(feat);
-    }
-  }
-  if (style === 'isolines') {
-    const bm = extractIsoSegments(now.dh, grid.mask, grid.width, grid.height, grid.west, grid.south, grid.east, grid.north, 0, now.h, -Infinity, TIDE_MAX_BM_HEIGHT_M);
-    const bmFeat = tideSegmentsFeature(bm, 'bm');
-    if (bmFeat) features.push(bmFeat);
-    for (const lvl of [-3, -2, -1, 1, 2, 3]) {
-      const segs = extractIsoSegments(now.h, grid.mask, grid.width, grid.height, grid.west, grid.south, grid.east, grid.north, lvl);
-      const feat = tideSegmentsFeature(segs, 'contour');
-      if (feat) features.push(feat);
-    }
-    const dx = (grid.east - grid.west) / (grid.width - 1);
-    const dy = (grid.north - grid.south) / (grid.height - 1);
-    for (let r = 0; r < grid.height; r++) {
-      const lat = grid.north - r * dy;
-      for (let c = 0; c < grid.width; c++) {
-        const i = r * grid.width + c;
-        if (grid.mask[i] !== 2) continue;
-        const lon = grid.west + c * dx;
-        features.push({
-          type: 'Feature',
-          properties: { kind: 'ribbon', h: Math.round(now.h[i] * 100) / 100, abs_h: Math.min(5, Math.abs(now.h[i])), up: now.dh[i] >= 0 ? 1 : 0 },
-          geometry: { type: 'Point', coordinates: [lon, lat] },
-        });
-      }
-    }
-  }
-  if (style === 'prisms') {
-    const dx = (grid.east - grid.west) / (grid.width - 1);
-    const dy = (grid.north - grid.south) / (grid.height - 1);
-    const hw = Math.min(dx * 0.38, 0.22);
-    const hh = Math.min(dy * 0.38, 0.22);
-    const land = (r, c) => r >= 0 && r < grid.height && c >= 0 && c < grid.width && grid.mask[r * grid.width + c] === 0;
-    for (let r = 0; r < grid.height; r++) {
-      const lat = grid.north - r * dy;
-      for (let c = 0; c < grid.width; c++) {
-        const i = r * grid.width + c;
-        if (grid.mask[i] !== 2) continue;
-        const lon = grid.west + c * dx;
-        const quads = tidePrismQuads(land, r, c).filter((q) => dx > 0.3 || !tideQuarterOnLand(q, lon, lat));
-        if (!quads.length) continue; // a cell between land on every side: no column at all
-        const height = now.h[i];
-        const pm = Math.abs(now.dh[i]) < 0.22 && height > 0.25 ? 1 : 0;
-        prismFeatures.push({
-          type: 'Feature',
-          properties: { h: Math.round(height * 100) / 100, top_m: Math.max(250, Math.round((height + 4.5) * 4200)), up: now.dh[i] >= 0 ? 1 : 0, pm },
-          geometry: tidePrismShape(quads, lon, lat, hw, hh),
-        });
-      }
-    }
-  }
-  return { vectors: { type: 'FeatureCollection', features }, prisms: { type: 'FeatureCollection', features: prismFeatures } };
-}
-
-// The column of a coastal cell keeps to the sea (vigie-api#427, seen over the beaches at a coastal zoom): its footprint is the four
-// quarters around the cell's point, the one place the model says is sea, and a quarter goes as soon as one of the three cells on
-// its side is land (north, north-east and east for the north-east quarter). Rows run from the north.
-function tidePrismQuads(land, r, c) {
-  const n = land(r - 1, c), s = land(r + 1, c), w = land(r, c - 1), e = land(r, c + 1);
-  return [
-    ['ne', !n && !e && !land(r - 1, c + 1)], ['nw', !n && !w && !land(r - 1, c - 1)],
-    ['se', !s && !e && !land(r + 1, c + 1)], ['sw', !s && !w && !land(r + 1, c - 1)],
-  ].filter((q) => q[1]).map((q) => q[0]);
-}
-// The quarters that rule keeps and that have at least 5 % of land, an island or a cape the model takes for the sea (a column stood
-// over the middle of Oléron, 2026-12-21): written by tools/build_tide_land.py, which says how they are numbered, from the lands of Natural
-// Earth. For the cells of 0.25 degree only: the coarser ones are those of a view of an ocean or more, where no such island is seen.
-const TIDE_LAND_QUARTERS = 'kMIToAXAAdMExgr6C8EQnRGjBY0BGwEByAEBAYcDVggBwwqVCN4DvBYBAZYhgAXYB+kJ/wSiAQGZGQGWAsgB6g4f2AMBlQIB0S2HC9sIAd0C4xONE+8Z1wPyCN8FmASXDakJiRMBJQGoAcQEgwsBqgXqFgEBnAPCDeIFPbEF0hXmEdcEAQEB6BECD3GzKgEHAYkDrhNxAQHLFQH9LAHVAeoUqwWREQECsAUBvxYB6xKyBGWOCZoIAdwV/lm/FgGVEgGsBKUbAeMLpgEqAagGlQT8CwYBmhXlCwIBAQHWCvcXAaQKAQXQFikBrwsBAqAFkRyGD5AQlQJF1gP6AZYOlQK5E8QNAdIMqwmoAR++IQgFAesJzwyiIfUrpw24E+0NFQEBoywJoQzLH6ANojbBFgH2EZcTAagDlw+8AhWvAQHyB80KvAjPBKgVlwGyKAEBtgMCAbwOgwgBgwG8FYQBwxanIqAGtAMBxxEBBwG7AQGvAwMBAd8KgAIBAQHOCu8L0QrpCwEB9gEB6wgBAQPwB+8BjgcB0gU2qQnyAQHSCYoBDUaeCQrrA+cIHL0NAcwEpAQS4gcBtg4oEqoN4BDGAwGJCvAIxRauDgEBrSSXA74B9QO8CJQD5grXC+UKAYoOAY0SsgQBwBboB40LjwGkCo0LwhSHDbkJ3wiFBbYRxxDxAgHBEw0F2AIVqhbGByjpC68Khgy8Cr4JlEnBBKQ6txbZDAHcWa0TkwPyDr0EwBaRDYgFuBGHBagECgGmLAHeFt0D5AmPBcUW3BAB4gUB1wPqA/4OAgGABL0SAQH/AwEBvhKwB7JNAfA10i0B2hnGcLkC+SLvA+gF6QyhGvMDAQGIAvUGQI4J9QO9CYMN1BjmM/UPwBbBFsMm/AQOAbURiwX8J7QWHJMNmwmlDYcJAQIB2hvBFgGJFaEt4EScB78WAdIOVAEBlwfsDgE8gxHtA9MS7QOgLvcnAcxfxAeqCQEB0AXAFvMG9QmlBZkWAd0XkCzkLb4WAQG6FgEB0yu7CP0NAQenAQGVQ5sG3SUqYLEGA6gQqxAB4AQ68AYBFQW7FpUN7QEBmAEBpAaQDc0J+AyIMMAWwxa8BowNBfMCkRXIAfgFMAGXELoWCwPGFekskAHAFsUW4BTAARsBEfIqjQLIJrsGFu8PhQ32DwHkBfcOwAirCfAG0A/AFv0sAbsN1BXAFm0B0BUBvxZagRYBPe4VAb8WvhYBAogHwBbjDwGoSgHVD9oNzTXYFpoNwBaqCdgfwBaTZ+8mAbANosMBgBYBpQkDBLgWmA0BwUMBuR8BFuEI+Xz2MpsJwBauCJMFvQjbBwGnBqsRnAgBswWuH8AWzyTHEfQi/w4E/xGABJIKlQiKDJsCsgyTN68IAcMiwBbAFrhFzBSqF4gKwAOOCAFpxxfCFOIWrhazFgGxDgGdCJQKBQGIDcAWwBasCJAFhAnAFrcBgwyGCeQJkhrKTL4umwykIEGpCtYL6QoBvxYB+RetBdoE+wq2AQSLCqkgigG4AQEB/BOQCMAWiS3DEP0F3AjnB/0F3AjUEgHPEbsNAbENAZwL/AanBJ0LwRYBkQwBAa0KwBYBAeVXwBb7MKwKrhWKIqQYtkC5DIcKuQxea8sK5lbGDfoImjGkDcAWkIMBCPAHkhADAawzuAMBhxOEKcAWrVrfCIUo+TEBvxYBCbUrhhMB8QTAFpIouxsBtxaGFbsBDPMsqBKYBAMBCQEBAscJ/QyeCtAKsAGRFRBKVS2TFi2hCsQKIQE3owvNB/YCkBjdDdsIAcwU2QHiFo4townAC6gB2Am5AYcKuQwJ/gnRAQHaCgEBCwEBhQqtAZwVpAGaC9ILAucK0wsBBeUKAQHUCwUBgi0BmCD1CcAWnQHVF+0W4RMB6ALMFsAWmCrLENgokAqVAQGXAZMUlgGqFZYBAeJOogvCAQHSFLoBjAEBpxSCWtQB7BS1AYsVAdo5wjaMGAHPC4sgwBZ4m4cBnhWiAZ4VwzjwG/EdxJwBxXHVBOoRAdQEnyd36hS3FuAB3xThAd8UwgHvKwELwBb/LLYBwEOZKwEBLQEBeD6CFv0LAcsJhgGyFQjlIAGcGQHKIcAW7xbnFNkB5xRxAQFWiAvgCoAtYgHbFQISwBbuF4gsvwu+HwE2iRYBAfoWxAGeCdkLBaQBwQH+B9gLJsMKpQu/FtstAYMBAQEBvRYjlBanLOgB+xb2Js5Jshb3LCQB0yt2AsgV0hDuBd4UA9hDlRjXFOkBlSvAFpUD/BPEAvITzBf+FxDAFuEU5gGPLAHhLf4TARUeASYa2CwLphYBiAKwKgUBHr8Rrh3AFlcBCMEH5g3AEAEBl44BAQLpFfksB/sVvA73HcAWrxYRpQGbFaUB0Q/CBQgHgy0BEAEBwQGwKwMBAskW4BDgBQXAFsAWwBb6hgECvxaYA54p+SwBygL0E7pDkii5B7MqkCj5WQHQB8Fw1RMBxQ/8B8QO/AfHAgG5FgEB6BWKD4M38RPPAvATwBbTsgHuCsAWiA3OK4ZauDzKHgHHQpFU5+ECAapYyy7AFqcMjIcBAb2EAYBVxRsBwBYBAe2pAc8M+tIBp8YFgy2ijQKuCpQc5h3AFoctE6OQAsAWBf4sjbkCAchjAYINAbwJAY9nwnABrAnAFtgO6Af6DALlAYeVAgHrDf4swBaUH6okAb8WvBbAFuQYuxYF8hwCwBZEyA/AFrcG9CzAFoC0Ae0l0KQBng+uS/kVR7MswBbH0wHAFsAWuRaLLQEBvhazDYG0AQH2WsAWyhXyLcAWwBaKLY4swBa7FgEIGp4WxxYslBYBuxaGhwEBAQGFLQH+Q8AW5lkB/1kF8e4GBYi6Aq9DyBbzLMAWrC0BnhYBAb4WHdUsBSaVFisBlBYiC5EWAQEIJZAWGQEBmhakWtEsyAr4CyCgFvEgAQEBAeciBQ==';
-let tideLandKept = null; // the numbers of those quarters, read once
-function tideLandQuarters() {
-  if (tideLandKept) return tideLandKept;
-  tideLandKept = new Set();
-  let number = 0, gap = 0, shift = 0;
-  for (const char of atob(TIDE_LAND_QUARTERS)) {
-    const byte = char.charCodeAt(0);
-    gap += (byte & 0x7f) * 2 ** shift;
-    shift += 7;
-    if (byte < 0x80) { number += gap; tideLandKept.add(number); gap = 0; shift = 0; }
-  }
-  return tideLandKept;
-}
-function tideQuarterOnLand(quad, lon, lat) {
-  const row = Math.round((80 - lat) * 8) - (quad[0] === 'n' ? 1 : 0);
-  const column = Math.round((lon + 180) * 8) - (quad[1] === 'w' ? 1 : 0);
-  return tideLandQuarters().has(row * 2880 + (((column % 2880) + 2880) % 2880));
-}
-// The footprint of the quarters kept: one rectangle when they make one (all four, two side by side, one), else each quarter.
-function tidePrismShape(quads, lon, lat, hw, hh) {
-  const box = (w, e, s, n) => [[[lon - w, lat - s], [lon + e, lat - s], [lon + e, lat + n], [lon - w, lat + n], [lon - w, lat - s]]];
-  const has = (q) => quads.includes(q);
-  const w = has('nw') || has('sw') ? hw : 0, e = has('ne') || has('se') ? hw : 0;
-  const s = has('se') || has('sw') ? hh : 0, n = has('ne') || has('nw') ? hh : 0;
-  if (Math.abs((w + e) * (s + n) - quads.length * hw * hh) < 1e-12) return { type: 'Polygon', coordinates: box(w, e, s, n) };
-  const part = { ne: [0, hw, 0, hh], nw: [hw, 0, 0, hh], se: [0, hw, hh, 0], sw: [hw, 0, hh, 0] };
-  return { type: 'MultiPolygon', coordinates: quads.map((q) => box(...part[q])) };
-}
-
-function paintShadedFieldSmooth(grid, h, theme, outW, outH, rgba, scaleM = 4.2) {
-  const { width, height, mask } = grid;
-  const cells = width * height;
-  const hFill = new Float32Array(h);
-  const mFill = new Float32Array(cells);
-  for (let i = 0; i < cells; i++) mFill[i] = mask[i] > 0 ? 1 : 0;
-
-  let src = hFill;
-  let has = mFill.slice();
-  for (let pass = 0; pass < 2; pass++) {
-    const next = new Float32Array(src);
-    const nextHas = new Float32Array(has);
-    for (let r = 0; r < height; r++) {
-      for (let c = 0; c < width; c++) {
-        const i = r * width + c;
-        if (has[i] > 0.5) continue;
-        let sum = 0, n = 0;
-        for (let dr = -1; dr <= 1; dr++) {
-          const rr = r + dr;
-          if (rr < 0 || rr >= height) continue;
-          for (let dc = -1; dc <= 1; dc++) {
-            const cc = c + dc;
-            if (cc < 0 || cc >= width) continue;
-            const j = rr * width + cc;
-            if (has[j] > 0.5) { sum += src[j]; n++; }
-          }
-        }
-        if (n > 0) { next[i] = sum / n; nextHas[i] = 1; }
-      }
-    }
-    src = next;
-    has = nextHas;
-  }
-
-  const hUp = new Float32Array(outW * outH);
-  const aUp = new Float32Array(outW * outH);
-  const mercY = (latDeg) => {
-    const rad = (Math.max(-85, Math.min(85, latDeg)) * Math.PI) / 180;
-    return Math.log(Math.tan(Math.PI / 4 + rad / 2));
+    return out;
   };
-  const invMercLat = (y) => ((2 * Math.atan(Math.exp(y)) - Math.PI / 2) * 180) / Math.PI;
-  const mNorth = mercY(grid.north);
-  const mSouth = mercY(grid.south);
-  const latSpan = Math.max(1e-6, grid.north - grid.south);
-  for (let oy = 0; oy < outH; oy++) {
-    const yM = mNorth - (oy / Math.max(1, outH - 1)) * (mNorth - mSouth);
-    const lat = invMercLat(yM);
-    const gy = Math.max(0, Math.min(height - 1, ((grid.north - lat) / latSpan) * (height - 1)));
-    const r0 = Math.min(height - 2, Math.floor(gy));
-    const ty = gy - r0;
-    for (let ox = 0; ox < outW; ox++) {
-      const gx = (ox / Math.max(1, outW - 1)) * (width - 1);
-      const c0 = Math.min(width - 2, Math.floor(gx));
-      const tx = gx - c0;
-      const k00 = r0 * width + c0;
-      const k10 = k00 + 1;
-      const k01 = k00 + width;
-      const k11 = k01 + 1;
-      const hv = (src[k00] * (1 - tx) + src[k10] * tx) * (1 - ty) + (src[k01] * (1 - tx) + src[k11] * tx) * ty;
-      const mv = (mFill[k00] * (1 - tx) + mFill[k10] * tx) * (1 - ty) + (mFill[k01] * (1 - tx) + mFill[k11] * tx) * ty;
-      const idx = oy * outW + ox;
-      hUp[idx] = hv;
-      const t = Math.max(0, Math.min(1, (mv - 0.18) / 0.56));
-      aUp[idx] = t * t * (3 - 2 * t);
+  let candidates = known.keys(); // then only the cells touching the last ring
+  for (let ring = 0; ring < TIDE_UNDER_LAND; ring++) {
+    const next = [];
+    for (const i of candidates) {
+      if (known[i]) continue;
+      const from = around(i);
+      if (from.length) next.push([i, from]);
+    }
+    if (!next.length) break;
+    for (const [i, from] of next) {
+      for (let k = 0; k < layers * 2; k++) {
+        let sum = 0;
+        for (const j of from) sum += constants[k * cells + j];
+        constants[k * cells + i] = sum / from.length;
+      }
+    }
+    const touching = new Set();
+    for (const [i] of next) known[i] = 1;
+    for (const [i] of next) {
+      const c = i % w;
+      for (let dr = -w; dr <= w; dr += w) {
+        for (let dc = -1; dc <= 1; dc++) {
+          const j = i + dr + dc;
+          if (j >= 0 && j < cells && c + dc >= 0 && c + dc < w && !known[j]) touching.add(j);
+        }
+      }
+    }
+    candidates = touching;
+  }
+  const daily = (n) => meta.constituents.flatMap((name, k) => (k < layers && name.endsWith(String(n)) ? [k] : []));
+  return { grid, constants, semi: daily(2), diurnal: daily(1) };
+}
+
+// The tide at an instant as two turning arrows per cell, the waves with two tides a day (`sr`, `si`) and with one (`dr`, `di`), in
+// metres. The height of the sea is `sr + dr`; the length of an arrow is the reach of its waves above the mean level; high water is
+// when it points along the real axis, so its angle says how long ago, or how soon.
+function tideWave(meta, sea, t, block = { col: 0, row: 0, w: sea.grid.width, h: sea.grid.height }) {
+  const n = block.w * block.h, cells = sea.grid.width * sea.grid.height, dt = t - meta.referenceUtc;
+  const out = { block, sr: new Float32Array(n), si: new Float32Array(n), dr: new Float32Array(n), di: new Float32Array(n) };
+  const add = (waves, re, im) => {
+    for (const k of waves) {
+      const a = meta.phaseRad[k] + meta.omegaRadS[k] * dt, cos = Math.cos(a) * meta.factor[k], sin = Math.sin(a) * meta.factor[k];
+      for (let r = 0; r < block.h; r++) {
+        let from = k * 2 * cells + (block.row + r) * sea.grid.width + block.col, to = r * block.w;
+        for (let i = 0; i < block.w; i++, from++, to++) {
+          const x = sea.constants[from], y = sea.constants[from + cells];
+          re[to] += x * cos - y * sin;
+          im[to] += x * sin + y * cos;
+        }
+      }
+    }
+  };
+  add(sea.semi, out.sr, out.si);
+  add(sea.diurnal, out.dr, out.di);
+  return out;
+}
+const TIDE_TURN = 2 * Math.PI;
+// The share of a lunar half-day until the next high water (0: high now, 0.5: low now).
+function untilHighWater(re, im) {
+  const u = -Math.atan2(im, re) / TIDE_TURN;
+  return u < 0 ? u + 1 : u;
+}
+// How far a cell keeps two tides a day, 1 to 0: where the waves once a day weigh as much as the others (the Gulf of Mexico, parts
+// of Asia), "the next high water" of the half-day waves would be wrong, and the map says none.
+const twiceADay = (semi, diurnal) => (semi > 0 ? clamp((1.2 - diurnal / semi) / 0.4, 0, 1) : 0);
+
+// The points the tide turns around (amphidromes): the wave goes through all its hours around a square of open-sea cells, so the
+// range falls to nothing inside. Only those with a real tide near them (`nearM` within 8 cells): small seas are full of others.
+function tidePivots(sea, wave, nearM = 0.6) {
+  const { grid } = sea, { block, sr, si } = wave, W = grid.width, out = [];
+  const dx = (grid.east - grid.west) / (W - 1), dy = (grid.north - grid.south) / (grid.height - 1);
+  const turn = (a, b) => {
+    const d = Math.atan2(si[b], sr[b]) - Math.atan2(si[a], sr[a]);
+    return d > Math.PI ? d - TIDE_TURN : d < -Math.PI ? d + TIDE_TURN : d;
+  };
+  for (let r = 0; r < block.h - 1; r++) {
+    for (let c = 0; c < block.w - 1; c++) {
+      const g = (block.row + r) * W + block.col + c;
+      if (![g, g + 1, g + W, g + W + 1].every((k) => grid.mask[k])) continue;
+      const i = r * block.w + c, under = i + block.w;
+      if (Math.abs(turn(i, i + 1) + turn(i + 1, under + 1) + turn(under + 1, under) + turn(under, i)) < Math.PI) continue;
+      let most = 0;
+      for (let rr = Math.max(0, r - 8); rr < Math.min(block.h, r + 9); rr++) {
+        for (let cc = Math.max(0, c - 8); cc < Math.min(block.w, c + 9); cc++) most = Math.max(most, Math.hypot(sr[rr * block.w + cc], si[rr * block.w + cc]));
+      }
+      if (most >= nearM) out.push({ lon: grid.west + (block.col + c + 0.5) * dx, lat: grid.north - (block.row + r + 0.5) * dy });
     }
   }
+  return out;
+}
 
-  const seaDeep = theme === 'light' ? [18, 62, 112] : [9, 30, 58];
-  const seaMid = theme === 'light' ? [182, 210, 228] : [20, 48, 72];
-  const seaHigh = theme === 'light' ? [0, 158, 186] : [26, 212, 224];
-  const lx = -0.62, ly = -0.58, lz = 0.53;
-  const baseAlpha = theme === 'light' ? 162 : 184;
-  const gradScale = 2.4 * ((outW / Math.max(1, width) + outH / Math.max(1, height)) * 0.5);
+// ---- the colours, the website's (`tideFieldPalette.ts`), one table for the map and its key. "Now" has two hues, sand (the beach
+// uncovered) and blue (the sea in), and a middle with none; "when" one hue, the strongest now, fading into the ground at twelve
+// hours; "range" another one in steps, stronger as the range grows.
+const TIDE_RANGE_STEPS = [1, 2, 4, 6, 8, 10, 12]; // metres from low to high water
+const TIDE_CASING = 0.72; // how opaque the casing under a line is
+const TIDE_COLOURS = {
+  dark: {
+    now: [[0, '#f3c878'], [0.22, '#c79a58'], [0.42, '#4a4f4e'], [0.5, '#26343f'], [0.58, '#27506e'], [0.78, '#2f93d6'], [1, '#6cc9ff']],
+    when: [[0, '#d9fff4'], [0.08, '#7be8cd'], [0.3, '#36ab96'], [0.6, '#1d6a63'], [1, '#12333a']],
+    range: ['#1d1c38', '#33305a', '#4f3f86', '#7050ad', '#9767cc', '#c085e2', '#e3aef2', '#fbdcff'],
+    still: '#24303a', crest: '#ffffff', hour: '#ebfffa', casing: '#06131c', word: '#eef5fa', pivot: '#ffd27a', coast: '#8ba2b4',
+    // the panel: the water and the land of the drawing of the Earth, the place on it, the Moon, then the bars and the journey
+    water: '#2f93d6', earth: '#5d7a5f', here: '#ff6b5a', ring: '#ffffff', moon: '#f2ead3', sun: '#ffc94d', line: '#6cc9ff', mid: '#4a86ad', small: '#6b7d8b', amount: '#a874d8', trip: '#36ab96',
+  },
+  light: {
+    now: [[0, '#c98416'], [0.22, '#dfae5c'], [0.42, '#e6dfd0'], [0.5, '#dfe5e8'], [0.58, '#bcd8ea'], [0.78, '#4a9ed6'], [1, '#0b5fa8']],
+    when: [[0, '#00584d'], [0.08, '#0d7f70'], [0.3, '#4fae9f'], [0.6, '#a3d4ca'], [1, '#dcece9']],
+    range: ['#e4e8ec', '#dcd6ee', '#c4b5e2', '#a88fd4', '#8b68c4', '#6f45b0', '#542a94', '#371571'],
+    still: '#d9dfe2', crest: '#0a2f55', hour: '#0a4b43', casing: '#ffffff', word: '#10202c', pivot: '#8a4b00', coast: '#5b6b77',
+    water: '#4a9ed6', earth: '#8fb08f', here: '#e0402c', ring: '#0b131b', moon: '#ffe9a8', sun: '#b07a00', line: '#0b5fa8', mid: '#4f8db8', small: '#82909b', amount: '#8b68c4', trip: '#0d7f70',
+  },
+};
+const tideRgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+// 256 colours between the stops, three bytes each.
+function tideRamp(stops) {
+  const out = new Uint8Array(256 * 3);
+  for (let i = 0; i < 256; i++) {
+    const u = i / 255;
+    let k = 1;
+    while (k < stops.length - 1 && stops[k][0] < u) k++;
+    const [from, a] = stops[k - 1], [to, b] = stops[k], x = clamp((u - from) / (to - from), 0, 1), ca = tideRgb(a), cb = tideRgb(b);
+    for (let c = 0; c < 3; c++) out[i * 3 + c] = Math.round(ca[c] + (cb[c] - ca[c]) * x);
+  }
+  return out;
+}
+const tideRamps = new Map();
+function tideRampOf(theme, view) {
+  const key = `${theme}:${view}`;
+  if (!tideRamps.has(key)) tideRamps.set(key, tideRamp(TIDE_COLOURS[theme][view]));
+  return tideRamps.get(key);
+}
+// The step of "range" a height of tide is in.
+function tideRangeStep(m) {
+  let i = 0;
+  while (i < TIDE_RANGE_STEPS.length && m >= TIDE_RANGE_STEPS[i]) i++;
+  return i;
+}
+const tideKeyBar = (theme, view) => `linear-gradient(90deg,${TIDE_COLOURS[theme][view].map(([at, hex]) => `${hex} ${Math.round(at * 100)}%`).join(',')})`;
 
-  for (let oy = 0; oy < outH; oy++) {
-    const row = oy * outW;
-    for (let ox = 0; ox < outW; ox++) {
-      const i = row + ox;
-      const p = i * 4;
-      const cov = aUp[i];
-      if (cov <= 0.01) { rgba[p] = 0; rgba[p + 1] = 0; rgba[p + 2] = 0; rgba[p + 3] = 0; continue; }
-      const val = hUp[i];
-      const u = Math.max(-1, Math.min(1, val / scaleM));
-      const t = Math.pow(Math.abs(u), 0.85);
-      const end = u >= 0 ? seaHigh : seaDeep;
-      const br = seaMid[0] + (end[0] - seaMid[0]) * t;
-      const bg = seaMid[1] + (end[1] - seaMid[1]) * t;
-      const bb = seaMid[2] + (end[2] - seaMid[2]) * t;
-      const hl = ox > 0 ? hUp[i - 1] : val;
-      const hr = ox < outW - 1 ? hUp[i + 1] : val;
-      const hu = oy > 0 ? hUp[i - outW] : val;
-      const hd = oy < outH - 1 ? hUp[i + outW] : val;
-      const gx = (hr - hl) * gradScale;
-      const gy = (hd - hu) * gradScale;
-      const invN = 1 / Math.hypot(gx, gy, 1);
-      const ndl = (-gx * lx - gy * ly + lz) * invN;
-      const shade = Math.max(0.56, Math.min(1.36, 0.52 + ndl * 0.88));
-      const spec = Math.pow(Math.max(0, ndl), 14) * (val > 0.5 ? 52 : 16);
-      rgba[p] = Math.max(0, Math.min(255, Math.round(br * shade + spec)));
-      rgba[p + 1] = Math.max(0, Math.min(255, Math.round(bg * shade + spec)));
-      rgba[p + 2] = Math.max(0, Math.min(255, Math.round(bb * shade + spec)));
-      const alpha = Math.min(222, baseAlpha + Math.round(Math.abs(u) * 32));
-      rgba[p + 3] = Math.round(alpha * cov);
+// ---- the drawing: the colours of a view over a stretch of the map (a "frame", in the projection of the tiles, its size in CSS
+// pixels), cut along the shores, then the line of high water, the lines of the hours to come and their words, all in one picture,
+// so that nothing lags behind when the time runs.
+const TIDE_RAD = Math.PI / 180;
+const tideMercator = (lat) => Math.log(Math.tan(Math.PI / 4 + (lat * TIDE_RAD) / 2)) / TIDE_RAD;
+const tideUnmercator = (y) => (2 * Math.atan(Math.exp(y * TIDE_RAD)) - Math.PI / 2) / TIDE_RAD;
+const frameX = (f, lon) => ((lon - f.west) / (f.east - f.west)) * f.w;
+const frameY = (f, lat) => ((tideMercator(f.north) - tideMercator(lat)) / (tideMercator(f.north) - tideMercator(f.south))) * f.h;
+
+// Fields of the grid read every `step` pixels of a frame, smoothly (Catmull-Rom), along the columns then the rows; only the cells
+// under the frame are worked out (`block`), with the neighbours the curve needs.
+class FrameSampler {
+  constructor(frame, sea, step) {
+    const { grid } = sea;
+    this.step = step;
+    this.w = Math.max(2, Math.ceil(frame.w / step) + 1);
+    this.h = Math.max(2, Math.ceil(frame.h / step) + 1);
+    const col = (i) => ((frame.west + ((i * step) / frame.w) * (frame.east - frame.west) - grid.west) / (grid.east - grid.west)) * (grid.width - 1);
+    const top = tideMercator(frame.north), bottom = tideMercator(frame.south);
+    const row = (j) => ((grid.north - tideUnmercator(top - ((j * step) / frame.h) * (top - bottom))) / (grid.north - grid.south)) * (grid.height - 1);
+    const first = (at, n) => Math.max(0, Math.min(n - 4, Math.floor(at) - 1)), last = (at, n) => Math.min(n - 1, Math.max(3, Math.floor(at) + 2));
+    const c0 = first(col(0), grid.width), r0 = first(row(0), grid.height);
+    this.block = { col: c0, row: r0, w: last(col(this.w - 1), grid.width) - c0 + 1, h: last(row(this.h - 1), grid.height) - r0 + 1 };
+    this._x = FrameSampler.weights(this.w, (i) => col(i) - c0, this.block.w);
+    this._y = FrameSampler.weights(this.h, (j) => row(j) - r0, this.block.h);
+  }
+  // For each sample: the cell before it (kept so that four cells exist), then the weights of those four.
+  static weights(count, at, n) {
+    const out = new Float32Array(count * 5);
+    for (let i = 0; i < count; i++) {
+      const g = at(i), k = Math.max(1, Math.min(n - 3, Math.floor(g))), x = clamp(g - k, 0, 1), x2 = x * x, x3 = x2 * x;
+      out.set([k, -0.5 * x3 + x2 - 0.5 * x, 1.5 * x3 - 2.5 * x2 + 1, -1.5 * x3 + 2 * x2 + 0.5 * x, 0.5 * x3 - 0.5 * x2], i * 5);
+    }
+    return out;
+  }
+  read(field) {
+    const { w, h, block, _x: X, _y: Y } = this, rows = new Float32Array(block.h * w), out = new Float32Array(w * h);
+    for (let r = 0; r < block.h; r++) {
+      for (let i = 0, p = 0; i < w; i++, p += 5) {
+        const o = r * block.w + X[p];
+        rows[r * w + i] = field[o - 1] * X[p + 1] + field[o] * X[p + 2] + field[o + 1] * X[p + 3] + field[o + 2] * X[p + 4];
+      }
+    }
+    for (let j = 0, p = 0; j < h; j++, p += 5) {
+      const a = (Y[p] - 1) * w;
+      for (let i = 0; i < w; i++) out[j * w + i] = rows[a + i] * Y[p + 1] + rows[a + w + i] * Y[p + 2] + rows[a + 2 * w + i] * Y[p + 3] + rows[a + 3 * w + i] * Y[p + 4];
+    }
+    return out;
+  }
+}
+function readTideWave(meta, sea, sampler, t) {
+  const wave = tideWave(meta, sea, t, sampler.block);
+  return { sr: sampler.read(wave.sr), si: sampler.read(wave.si), dr: sampler.read(wave.dr), di: sampler.read(wave.di) };
+}
+const TIDE_FULL_M = 2.6; // the tide that wakes the full colour of "now", and under which it fades to the middle (m above the mean level)
+const TIDE_CREST_FROM_M = 0.2; // the least tide worth a line of high water
+// Where the colour of "now" is on its scale, 0 (low water) to 1 (high water), paler where the tide is small.
+function tideNowAt(sr, si, dr, di) {
+  const reach = Math.hypot(sr, si) + Math.hypot(dr, di);
+  return 0.5 + 0.5 * clamp(((sr + dr) / Math.max(reach, 0.12)) * Math.min(1, Math.sqrt(reach / TIDE_FULL_M)), -1, 1);
+}
+// From low to high water (m), with the waves of the instant.
+const tideRangeAt = (sr, si, dr, di) => 2 * Math.sqrt(sr * sr + si * si + dr * dr + di * di);
+
+// The colours of a view, opaque everywhere: the shores cut them afterwards.
+function paintTide(wave, w, h, view, theme, out) {
+  const { sr, si, dr, di } = wave;
+  if (view === 'range') {
+    const steps = TIDE_COLOURS[theme].range.map(tideRgb), m = new Float32Array(w * h);
+    for (let i = 0; i < m.length; i++) m[i] = tideRangeAt(sr[i], si[i], dr[i], di[i]);
+    for (let j = 0, i = 0; j < h; j++) {
+      for (let x = 0; x < w; x++, i++) {
+        const k = tideRangeStep(m[i]), inside = steps[k], under = steps[Math.max(0, k - 1)];
+        // A step begins softly over one sample, so that its edge is a line and not a stair.
+        const slope = Math.hypot((x < w - 1 ? m[i + 1] : m[i]) - m[i], (j < h - 1 ? m[i + w] : m[i]) - m[i]);
+        const f = k ? Math.min(1, 0.5 + (m[i] - TIDE_RANGE_STEPS[k - 1]) / Math.max(1e-4, slope)) : 1;
+        for (let c = 0; c < 3; c++) out[i * 4 + c] = under[c] + (inside[c] - under[c]) * f;
+        out[i * 4 + 3] = 255;
+      }
+    }
+    return;
+  }
+  const colours = tideRampOf(theme, view), still = tideRgb(TIDE_COLOURS[theme].still);
+  for (let i = 0, p = 0; i < w * h; i++, p += 4) {
+    const u = view === 'now' ? tideNowAt(sr[i], si[i], dr[i], di[i]) : untilHighWater(sr[i], si[i]), k = Math.round(u * 255) * 3;
+    const semi = view === 'when' ? Math.hypot(sr[i], si[i]) : 0;
+    const f = view === 'when' ? clamp((semi - 0.06) / 0.25, 0, 1) * twiceADay(semi, Math.hypot(dr[i], di[i])) : 1;
+    for (let c = 0; c < 3; c++) out[p + c] = still[c] + (colours[k + c] - still[c]) * f;
+    out[p + 3] = 255;
+  }
+}
+
+function smoothLine(line) {
+  let out = line;
+  for (let pass = 0; pass < 3; pass++) {
+    const was = out;
+    out = was.map((p, i) => (i && i < was.length - 1 ? [(was[i - 1][0] + 2 * p[0] + was[i + 1][0]) / 4, (was[i - 1][1] + 2 * p[1] + was[i + 1][1]) / 4] : p));
+  }
+  return out;
+}
+// The lines of high water of a tide read over a frame, in its pixels: where the arrow of the waves twice a day points along the real
+// axis; not in the seas with hardly any tide, nor with one a day.
+function crestLines(wave, w, h, step, fromM = TIDE_CREST_FROM_M) {
+  const { sr, si, dr, di } = wave, st = Math.max(1, Math.round(6 / step)), nx = Math.floor((w - 1) / st), ny = Math.floor((h - 1) / st);
+  const has = (k) => sr[k] >= fromM && Math.hypot(dr[k], di[k]) < Math.hypot(sr[k], si[k]);
+  const nodes = new Map();
+  // An edge of a square is named by its first corner and its direction, so that two squares share it.
+  const cross = (c, r, down) => {
+    const id = (r * (nx + 1) + c) * 2 + down;
+    if (!nodes.has(id)) {
+      const a = si[r * st * w + c * st], b = down ? si[(r + 1) * st * w + c * st] : si[r * st * w + (c + 1) * st], f = a / (a - b);
+      nodes.set(id, { at: [(c + (down ? 0 : f)) * st * step, (r + (down ? f : 0)) * st * step], next: [] });
+    }
+    return id;
+  };
+  for (let r = 0; r < ny; r++) {
+    for (let c = 0; c < nx; c++) {
+      const k = r * st * w + c * st, right = k + st, under = k + st * w;
+      if (!has(k) || !has(right) || !has(under) || !has(under + st)) continue;
+      const s = [si[k] > 0, si[right] > 0, si[under + st] > 0, si[under] > 0], e = [];
+      if (s[0] !== s[1]) e.push(cross(c, r, 0));
+      if (s[1] !== s[2]) e.push(cross(c + 1, r, 1));
+      if (s[3] !== s[2]) e.push(cross(c, r + 1, 0));
+      if (s[0] !== s[3]) e.push(cross(c, r, 1));
+      for (let q = 0; q + 1 < e.length; q += 2) { nodes.get(e[q]).next.push(e[q + 1]); nodes.get(e[q + 1]).next.push(e[q]); }
+    }
+  }
+  const seen = new Set(), lines = [];
+  const follow = (from) => {
+    const line = [];
+    for (let at = from; at !== undefined && !seen.has(at);) {
+      seen.add(at);
+      const node = nodes.get(at);
+      line.push(node.at);
+      at = node.next.find((n) => !seen.has(n));
+    }
+    if (line.length > 5) lines.push(smoothLine(line));
+  };
+  for (const [id, node] of nodes) if (node.next.length === 1 && !seen.has(id)) follow(id); // from the ends first, then the closed ones
+  for (const id of nodes.keys()) if (!seen.has(id)) follow(id);
+  return lines;
+}
+// The way the wave goes at a point of a line of high water, as a unit step in pixels: towards the places still waiting for it.
+function waveWay(wave, w, h, step, [x, y]) {
+  const k = clamp(Math.round(y / step), 3, h - 4) * w + clamp(Math.round(x / step), 3, w - 4), angle = (i) => Math.atan2(wave.si[i], wave.sr[i]);
+  const gx = angle(k + 3) - angle(k - 3), gy = angle(k + 3 * w) - angle(k - 3 * w), n = Math.hypot(gx, gy);
+  return n > 1e-6 && n < 3 ? [-gx / n, -gy / n] : null; // a jump of a whole turn is not a slope
+}
+
+const TIDE_STEP_REST = 3, TIDE_STEP_RUN = 5; // the pixels between two samples
+const boxesMeet = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
+class TideDrawing {
+  constructor(meta, sea, frame) {
+    this.meta = meta; this.sea = sea; this.frame = frame;
+    this._samplers = new Map();
+    this._hours = new Map(); // the line of high water of an hour of the clock does not move: worked out once per frame
+  }
+  _sampler(step) {
+    if (!this._samplers.has(step)) this._samplers.set(step, new FrameSampler(this.frame, this.sea, step));
+    return this._samplers.get(step);
+  }
+  _hourLines(t) {
+    if (!this._hours.has(t)) {
+      const s = this._sampler(TIDE_STEP_REST);
+      this._hours.set(t, crestLines(readTideWave(this.meta, this.sea, s, t), s.w, s.h, s.step));
+      if (this._hours.size > 80) this._hours.delete(this._hours.keys().next().value);
+    }
+    return this._hours.get(t);
+  }
+  // `o`: { view, t, theme, scale (canvas pixels per CSS pixel), running, shore, words { crest, hour(t), pivot }, taken (the boxes no
+  // word may cover), seen (the part of the frame on screen), close (near enough for the hours and the arrows), font }.
+  paint(canvas, o) {
+    const { frame } = this, w = Math.max(2, Math.round(frame.w * o.scale)), h = Math.max(2, Math.round(frame.h * o.scale));
+    if (canvas.width !== w) canvas.width = w;
+    if (canvas.height !== h) canvas.height = h;
+    const ctx = canvas.getContext('2d'), tile = (this._tile ??= document.createElement('canvas'));
+    const s = this._sampler(o.running ? TIDE_STEP_RUN : TIDE_STEP_REST), wave = readTideWave(this.meta, this.sea, s, o.t);
+    tile.width = s.w; tile.height = s.h;
+    const small = tile.getContext('2d');
+    if (!ctx || !small) return;
+    const image = small.createImageData(s.w, s.h);
+    paintTide(wave, s.w, s.h, o.view, o.theme, image.data);
+    small.putImageData(image, 0, 0);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.clearRect(0, 0, w, h);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    const side = s.step * o.scale; // a sample is a point, not a square: the picture starts half a sample before the first one
+    ctx.drawImage(tile, -side / 2, -side / 2, s.w * side, s.h * side);
+    ctx.globalCompositeOperation = 'destination-in';
+    ctx.drawImage(o.shore.mask, 0, 0, w, h);
+    if (o.shore.line) { ctx.globalCompositeOperation = 'destination-over'; ctx.drawImage(o.shore.line, 0, 0, w, h); }
+    if (o.view === 'range') { ctx.globalCompositeOperation = 'source-over'; return; }
+    ctx.globalCompositeOperation = 'source-atop'; // the lines stay on the sea
+    ctx.setTransform(o.scale, 0, 0, o.scale, 0, 0);
+    const colours = TIDE_COLOURS[o.theme], taken = [...o.taken], hours = [];
+    if (o.view === 'when' && o.close) {
+      for (let t = Math.floor(o.t / 3600) * 3600 + 3600; t <= o.t + TIDE_PERIOD_H * 3600; t += 3600) {
+        const lines = this._hourLines(t);
+        hours.push([o.words.hour(t), lines]);
+        this._stroke(ctx, lines, colours.casing, 4, TIDE_CASING);
+        this._stroke(ctx, lines, colours.hour, 1.4, 0.9);
+      }
+    }
+    const crest = crestLines(wave, s.w, s.h, s.step);
+    this._stroke(ctx, crest, colours.casing, 6.5, TIDE_CASING);
+    this._stroke(ctx, crest, colours.crest, 3, 1);
+    if (o.close) this._arrows(ctx, crest, wave, s, o, taken);
+    ctx.globalCompositeOperation = 'source-over';
+    if (o.running || !o.close) return;
+    if (o.view === 'when') this._pivots(ctx, o, taken);
+    this._say(ctx, crest, o.words.crest, 13.5, 20, o, taken, 1);
+    for (const [word, lines] of hours) this._say(ctx, lines, word, 15, 0, o, taken, 2);
+  }
+  _stroke(ctx, lines, colour, width, opacity) {
+    ctx.strokeStyle = colour; ctx.lineWidth = width; ctx.globalAlpha = opacity;
+    ctx.lineJoin = ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (const line of lines) line.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+  _inside([x, y], o, margin) {
+    const [l, t, r, b] = o.seen;
+    return x > l + margin && x < r - margin && y > t + margin && y < b - margin && o.shore.isSea(x, y);
+  }
+  _arrows(ctx, lines, wave, s, o, taken) {
+    const colours = TIDE_COLOURS[o.theme];
+    for (const line of lines) {
+      for (let i = 9; i < line.length - 5; i += 15) {
+        const at = line[i];
+        if (!this._inside(at, o, 20) || taken.some((q) => boxesMeet([at[0] - 14, at[1] - 14, at[0] + 14, at[1] + 14], q))) continue;
+        const way = waveWay(wave, s.w, s.h, s.step, at);
+        if (!way) continue;
+        ctx.save();
+        ctx.translate(at[0] + way[0] * 15, at[1] + way[1] * 15);
+        ctx.rotate(Math.atan2(way[1], way[0]));
+        ctx.lineCap = ctx.lineJoin = 'round';
+        for (const [colour, width, opacity] of [[colours.casing, 6, TIDE_CASING], [colours.crest, 2.6, 1]]) {
+          ctx.globalAlpha = opacity; ctx.strokeStyle = colour; ctx.lineWidth = width;
+          ctx.beginPath(); ctx.moveTo(-5, -7); ctx.lineTo(4, 0); ctx.lineTo(-5, 7); ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+  }
+  _word(ctx, word, x, y, o) {
+    const colours = TIDE_COLOURS[o.theme];
+    ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.lineWidth = 4.5; ctx.strokeStyle = colours.casing;
+    ctx.strokeText(word, x, y);
+    ctx.fillStyle = colours.word;
+    ctx.fillText(word, x, y);
+  }
+  // A word on the longest of the lines, where the sea has room for it, `under` pixels below them, `most` times.
+  _say(ctx, lines, word, size, under, o, taken, most) {
+    ctx.font = `600 ${size}px ${o.font}`;
+    ctx.textAlign = 'center';
+    const half = ctx.measureText(word).width / 2 + 5;
+    let said = 0;
+    for (const line of [...lines].sort((a, b) => b.length - a.length)) {
+      if (said >= most || line.length < 12) return;
+      for (const f of [0.5, 0.35, 0.65, 0.22, 0.78, 0.12, 0.88]) {
+        const [x, at] = line[Math.floor((line.length - 1) * f)], y = at + under, box = [x - half, y - 10, x + half, y + 10];
+        if (!this._inside([box[0], y], o, 4) || !this._inside([box[2], y], o, 4) || !this._inside([x, y], o, 12) || taken.some((b) => boxesMeet(box, b))) continue;
+        taken.push(box);
+        this._word(ctx, word, x, y, o);
+        said++;
+        break;
+      }
+    }
+  }
+  _pivots(ctx, o, taken) {
+    const colours = TIDE_COLOURS[o.theme];
+    for (const p of tidePivots(this.sea, tideWave(this.meta, this.sea, o.t, this._sampler(TIDE_STEP_REST).block))) {
+      const x = frameX(this.frame, p.lon), y = frameY(this.frame, p.lat), ring = [x - 12, y - 12, x + 12, y + 12];
+      if (!this._inside([x, y], o, 10) || taken.some((b) => boxesMeet(ring, b))) continue;
+      for (const [colour, width] of [[colours.casing, 5], [colours.pivot, 2.2]]) {
+        ctx.beginPath(); ctx.arc(x, y, 7, 0, TIDE_TURN); ctx.strokeStyle = colour; ctx.lineWidth = width; ctx.stroke();
+      }
+      ctx.beginPath(); ctx.arc(x, y, 2.5, 0, TIDE_TURN); ctx.fillStyle = colours.pivot; ctx.fill();
+      taken.push(ring);
+      ctx.font = `600 13px ${o.font}`;
+      const long = ctx.measureText(o.words.pivot).width;
+      for (const side of [-1, 1]) {
+        const near = x + side * 14, far = near + side * long, box = [Math.min(near, far), y - 10, Math.max(near, far), y + 10];
+        if (!this._inside([far, y], o, 4) || taken.some((b) => boxesMeet(box, b))) continue;
+        ctx.textAlign = side < 0 ? 'right' : 'left';
+        this._word(ctx, o.words.pivot, near, y, o);
+        taken.push(box);
+        break;
+      }
     }
   }
 }
 
-function tideRasterCoords(grid) {
-  const west = grid.west;
-  const east = grid.east - grid.west >= 359 ? 179.99 : grid.east;
-  const north = Math.min(85, grid.north);
-  const south = Math.max(-85, grid.south);
-  return [[west, north], [east, north], [east, south], [west, south]];
+// ---- the shores: the sea polygons the base map has loaded, drawn as a stencil, so that the colours of the tide stop exactly where
+// the base map draws the coast, at every zoom, and leave the lakes and the rivers alone.
+// The tiles of the base map of the view are there: not MapLibre's `idle`, which waits for every other layer as well. Calls `then`
+// once, and returns what cancels it. A last look between frames: MapLibre draws nothing more after a tile answered 404.
+function whenBaseLoaded(map, then) {
+  const source = map.getStyle()?.layers?.find((l) => l.type === 'symbol' && l['source-layer'] === 'place')?.source ?? null;
+  const loaded = () => (source === null ? !!map.isStyleLoaded() : !!map.getSource(source) && !!map.isSourceLoaded(source));
+  let done = false, framed = false; // the map knows the tiles of the new view once it has drawn a frame of it
+  const look = () => { if (!done && framed && loaded()) { cancel(); then(); } };
+  const onFrame = () => { framed = true; look(); };
+  const timer = setInterval(look, 500);
+  const cancel = () => { done = true; clearInterval(timer); map.off('render', onFrame); };
+  map.on('render', onFrame);
+  map.triggerRepaint();
+  return cancel;
+}
+function frameCanvas(frame, scale) {
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(2, Math.round(frame.w * scale));
+  canvas.height = Math.max(2, Math.round(frame.h * scale));
+  return [canvas, canvas.getContext('2d')];
+}
+// The sea of the tiles in view, in white; null when the base map has no layer of water.
+function seaOfTiles(map, frame, scale) {
+  const source = map.getStyle()?.layers?.find((l) => l.type === 'fill' && l['source-layer'] === 'water' && typeof l.source === 'string')?.source;
+  if (!source || !map.getSource(source)) return null;
+  const [canvas, ctx] = frameCanvas(frame, scale), kx = frame.w / (frame.east - frame.west), top = tideMercator(frame.north), ky = frame.h / (top - tideMercator(frame.south));
+  if (!ctx) return null;
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  ctx.fillStyle = '#fff';
+  // Tile after tile, each over the last: their edges overlap, so no line shows between them.
+  for (const f of map.querySourceFeatures(source, { sourceLayer: 'water', filter: ['==', ['get', 'class'], 'ocean'] })) {
+    const g = f.geometry;
+    for (const rings of g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : []) {
+      const path = new Path2D();
+      for (const ring of rings) {
+        let px = NaN, py = NaN;
+        ring.forEach((p, i) => { // points closer than half a pixel dropped
+          const x = (p[0] - frame.west) * kx, y = (top - tideMercator(clamp(p[1], -85, 85))) * ky;
+          if (!i) path.moveTo(x, y);
+          else if (i < ring.length - 1 && Math.abs(x - px) < 0.5 && Math.abs(y - py) < 0.5) return;
+          else path.lineTo(x, y);
+          px = x; py = y;
+        });
+        path.closePath();
+      }
+      ctx.fill(path, 'evenodd');
+    }
+  }
+  return canvas;
+}
+// Without the base map's water: the cells of the grid, one pixel each, stretched so that they melt into each other.
+function seaOfGrid(grid, frame, scale) {
+  const dx = (grid.east - grid.west) / (grid.width - 1), dy = (grid.north - grid.south) / (grid.height - 1);
+  const [small, ctx] = frameCanvas(frame, Math.min(scale, (frame.east - frame.west) / (dx * frame.w))), [canvas, wide] = frameCanvas(frame, scale);
+  if (!ctx || !wide) return null;
+  ctx.setTransform(small.width / frame.w, 0, 0, small.height / frame.h, 0, 0);
+  ctx.fillStyle = '#fff';
+  for (let r = 0; r < grid.height; r++) {
+    const lat = grid.north - r * dy;
+    if (lat > frame.north + dy || lat < frame.south - dy) continue;
+    const y0 = frameY(frame, Math.min(85, lat + dy / 2)), y1 = frameY(frame, Math.max(-85, lat - dy / 2));
+    for (let c = 0; c < grid.width; c++) {
+      if (!grid.mask[r * grid.width + c]) continue;
+      const x0 = frameX(frame, grid.west + (c - 0.5) * dx);
+      ctx.fillRect(x0 - 0.3, y0 - 0.3, frameX(frame, grid.west + (c + 0.5) * dx) - x0 + 0.6, y1 - y0 + 0.6);
+    }
+  }
+  wide.imageSmoothingQuality = 'high';
+  wide.drawImage(small, 0, 0, canvas.width, canvas.height);
+  return canvas;
+}
+// A thin line all along the shores, on the land side, inside the part of the frame on screen.
+function coastLine(mask, frame, scale, seen, theme) {
+  const [canvas, ctx] = frameCanvas(frame, scale), [l, t, r, b] = seen.map((v) => v * scale), d = 0.9 * scale;
+  if (!ctx) return null;
+  ctx.save();
+  ctx.beginPath(); ctx.rect(l, t, r - l, b - t); ctx.clip();
+  for (let a = 0; a < 8; a++) ctx.drawImage(mask, d * Math.cos((a * Math.PI) / 4), d * Math.sin((a * Math.PI) / 4));
+  ctx.globalCompositeOperation = 'source-in';
+  ctx.fillStyle = TIDE_COLOURS[theme].coast;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.restore();
+  return canvas;
+}
+// The stencil of a frame, the line of its coast, and where the sea is (read a pixel in four each way: enough for a word).
+function tideShore(o) {
+  const tiles = o.fromTiles ? seaOfTiles(o.map, o.frame, o.scale) : null, mask = tiles ?? seaOfGrid(o.grid, o.frame, o.scale);
+  if (!mask) return null;
+  const every = 4, w = Math.max(1, Math.ceil(o.frame.w / every)), h = Math.max(1, Math.ceil(o.frame.h / every)), small = document.createElement('canvas');
+  small.width = w; small.height = h;
+  const ctx = small.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return null;
+  ctx.drawImage(mask, 0, 0, w, h);
+  const data = ctx.getImageData(0, 0, w, h).data;
+  return { mask, line: tiles ? coastLine(tiles, o.frame, o.scale, o.seen, o.theme) : null,
+    isSea: (x, y) => { const c = Math.floor(x / every), r = Math.floor(y / every); return c >= 0 && r >= 0 && c < w && r < h && data[(r * w + c) * 4 + 3] > 128; } };
 }
 
+// ---- on the map: one picture of the stretch in view, on a canvas under the names of the base map, made again when the map has
+// moved, when its shores have loaded, and at each instant asked.
+const TIDE_LAYER = 'tide-field';
+const TIDE_MARGIN = 0.2; // the picture reaches this share of the view past its edges: a short drag does not uncover them
+const TIDE_PIXELS_REST = 4.2e6, TIDE_PIXELS_RUN = 1.3e6;
+const TIDE_COAST_WAIT_MS = 4000; // the base map's coast is waited for this long; after it, the grid's own stands in
+const TIDE_CLOSE_ZOOM = 3.4; // under it the map only shows the colours and the line of high water
+// Under the names of the background, and over its borders: those drawn across the sea would pass for lines of the tide.
+function tideBefore(map) {
+  const layers = map.getStyle()?.layers || [];
+  let from = 0;
+  layers.forEach((l, i) => { if (l['source-layer'] === 'boundary') from = i; });
+  return layers.slice(from).find((l) => l.type === 'symbol')?.id;
+}
 class TideFieldPainter {
-  constructor() {
-    this._map = null;
-    this._before = null;
-    this._theme = 'dark';
-    this._canvas = null;
-    this._rgba = null;
-    this._tiltedByUs = false;
-  }
+  constructor() { this._scene = null; this._drawing = null; this._shore = null; this._seen = [0, 0, 0, 0]; }
+  get drawn() { return this._scene !== null; } // a grid still loading leaves it in place
+  // Again for each style the map loads: the canvas's source goes with the style.
   attach(map, before) {
-    this._map = map;
     this._before = before;
-    if (!map || !map.getStyle()) return;
-    this._ensureLayers();
-    this._applyTheme();
-  }
-  detach() {
-    this._restorePitch();
-    this._map = null;
+    if (this._map === map) { this.renew(); return; }
+    this.destroy();
+    this._map = map;
   }
   destroy() {
-    const map = this._map;
-    if (map && map.getStyle?.()) {
-      this._restorePitch();
-      for (const id of TIDE_LAYER_IDS) if (map.getLayer(id)) map.removeLayer(id);
-      for (const src of [TIDE_RASTER_SOURCE, TIDE_VECTOR_SOURCE, TIDE_PRISM_SOURCE]) if (map.getSource(src)) map.removeSource(src);
-    }
-    this._map = null;
-    this._canvas = null;
-    this._rgba = null;
-  }
-  setTheme(theme) {
-    if (theme === this._theme) return;
-    this._theme = theme;
-    this._applyTheme();
+    this._stopWait?.();
+    this._map = null; this._scene = null; this._sea = null; this._drawing = null; this._shore = null;
   }
   clear() {
-    const map = this._map;
-    if (!map || !map.getStyle()) { this._restorePitch(); return; }
-    this._restorePitch();
-    if (map.getLayer(TIDE_RASTER_LAYER)) map.setLayoutProperty(TIDE_RASTER_LAYER, 'visibility', 'none');
-    map.getSource(TIDE_VECTOR_SOURCE)?.setData?.(TIDE_EMPTY_FC);
-    map.getSource(TIDE_PRISM_SOURCE)?.setData?.(TIDE_EMPTY_FC);
+    this._stopWait?.();
+    this._scene = null; this._drawing = null; this._shore = null;
+    this._hide();
   }
-  draw(meta, grid, timeUtc, style) {
+  _hide() {
     const map = this._map;
-    // Check getStyle() rather than isStyleLoaded(): during `style.load` (theme switch), layers can already be added.
-    if (!map || !map.getStyle()) return;
-    this._ensureLayers();
-    this._applyTheme();
-    if (style === 'prisms') {
-      if (!this._tiltedByUs && (map.getPitch?.() || 0) < 20) {
-        this._tiltedByUs = true;
-        map.easeTo?.({ pitch: TIDE_PRISM_PITCH, duration: 450 });
-      }
-    } else {
-      this._restorePitch();
+    if (map?.getStyle?.() && map.getLayer(TIDE_LAYER)) map.setLayoutProperty(TIDE_LAYER, 'visibility', 'none');
+  }
+  // Another stretch to draw, or another style under it: made as soon as the base map has its coast there, the last picture staying
+  // meanwhile.
+  renew() {
+    const map = this._map;
+    if (!map || !this._scene) return;
+    this._stopWait?.();
+    let cancel = null;
+    const anew = (coast) => { this._drawing = null; this._shore = null; this._paint(coast); };
+    const timer = setTimeout(() => anew('grid'), TIDE_COAST_WAIT_MS);
+    this._stopWait = () => { clearTimeout(timer); cancel?.(); this._stopWait = null; };
+    cancel = whenBaseLoaded(map, () => { clearTimeout(timer); this._stopWait = null; anew('base'); });
+  }
+  // `scene`: { meta, grid, view, t, theme, running, words, font, taken(x, y): the boxes of the page over the map }.
+  draw(scene) {
+    const last = this._scene;
+    this._scene = scene;
+    if (scene.grid !== last?.grid || scene.meta !== last.meta) { this._sea = null; this.renew(); } else if (scene.theme !== last.theme) this.renew();
+    this._paint();
+  }
+  // The stretch to draw: the view and a margin, inside the grid and one turn of the world.
+  _frame(map, grid) {
+    const b = map.getBounds(), turn = Math.round(map.getCenter().lng / 360) * 360; // the copy of the world the middle of the view is in
+    const view = { west: Math.max(-180, b.getWest() - turn), east: Math.min(180, b.getEast() - turn), south: Math.max(-85, b.getSouth()), north: Math.min(85, b.getNorth()) };
+    const mx = (view.east - view.west) * TIDE_MARGIN, my = (view.north - view.south) * TIDE_MARGIN;
+    const f = { west: Math.max(grid.west, -180, view.west - mx), east: Math.min(grid.east, 180, view.east + mx), south: Math.max(grid.south, -85, view.south - my), north: Math.min(grid.north, 85, view.north + my) };
+    if (!(f.east - f.west > 1e-3) || !(f.north - f.south > 1e-3)) return null;
+    const perDegree = (512 * 2 ** map.getZoom()) / 360; // MapLibre's tiles are 512 pixels wide at zoom 0 for the whole world
+    f.w = (f.east - f.west) * perDegree;
+    f.h = (tideMercator(f.north) - tideMercator(f.south)) * perDegree;
+    this._origin = [frameX(f, b.getWest() - turn), frameY(f, view.north)]; // the corner of the screen, in the frame
+    return { frame: f, seen: [Math.max(0, frameX(f, view.west)), Math.max(0, frameY(f, view.north)), Math.min(f.w, frameX(f, view.east)), Math.min(f.h, frameY(f, view.south))] };
+  }
+  // `coast`: a new picture is to be cut, along the base map's coast or, failing it, the grid's; without it, the last one is painted
+  // again. `getStyle()` rather than `isStyleLoaded()`: while the other theme's style loads, MapLibre says "not loaded" when layers
+  // can already be added.
+  _paint(coast) {
+    const map = this._map, scene = this._scene;
+    if (!map || !scene || !map.getStyle()) return;
+    if (!this._drawing) {
+      if (!coast) return; // the coast is on its way
+      const place = this._frame(map, scene.grid);
+      if (!place) { this._hide(); return; }
+      this._sea ??= tideSea(scene.meta, scene.grid);
+      this._drawing = new TideDrawing(scene.meta, this._sea, place.frame);
+      this._seen = place.seen;
+      this._shore = null;
     }
-    if (style === 'shaded') {
-      this._paintRaster(grid, evaluateTideField(meta, grid, timeUtc).h, meta.scaleM);
-      if (map.getLayer(TIDE_RASTER_LAYER)) map.setLayoutProperty(TIDE_RASTER_LAYER, 'visibility', 'visible');
-    } else if (map.getLayer(TIDE_RASTER_LAYER)) {
-      map.setLayoutProperty(TIDE_RASTER_LAYER, 'visibility', 'none');
+    const { frame } = this._drawing, pixels = frame.w * frame.h, sharp = Math.min(2, window.devicePixelRatio || 1, Math.sqrt(TIDE_PIXELS_REST / pixels));
+    this._shore ??= tideShore({ map, grid: scene.grid, frame, scale: sharp, seen: this._seen, theme: scene.theme, fromTiles: coast === 'base' });
+    if (!this._shore) return;
+    const canvas = (this._canvas ??= document.createElement('canvas')), [ox, oy] = this._origin;
+    this._drawing.paint(canvas, { view: scene.view, t: scene.t, theme: scene.theme, scale: scene.running ? Math.min(sharp, Math.sqrt(TIDE_PIXELS_RUN / pixels)) : sharp,
+      running: scene.running, shore: this._shore, words: scene.words, font: scene.font, seen: this._seen, close: map.getZoom() >= TIDE_CLOSE_ZOOM,
+      taken: scene.taken().map((q) => [q[0] + ox, q[1] + oy, q[2] + ox, q[3] + oy]) });
+    this._show(map, canvas, frame);
+  }
+  _show(map, canvas, f) {
+    const coordinates = [[f.west, f.north], [f.east, f.north], [f.east, f.south], [f.west, f.south]], source = map.getSource(TIDE_LAYER);
+    if (!source) map.addSource(TIDE_LAYER, { type: 'canvas', canvas, animate: false, coordinates });
+    else {
+      source.setCoordinates(coordinates);
+      source.play(); // with `animate: false`, MapLibre reads the canvas again between a play and a pause
+      source.pause();
     }
-    const { vectors, prisms } = buildTideVectors(meta, grid, timeUtc, style);
-    map.getSource(TIDE_VECTOR_SOURCE)?.setData?.(vectors);
-    map.getSource(TIDE_PRISM_SOURCE)?.setData?.(prisms);
-  }
-  _resolveBefore() {
-    return typeof this._before === 'function' ? this._before() : this._before;
-  }
-  _restorePitch() {
-    if (!this._tiltedByUs || !this._map) return;
-    this._tiltedByUs = false;
-    try { this._map.easeTo?.({ pitch: 0, duration: 350 }); } catch (err) { /* already torn down */ }
-  }
-  _paintRaster(grid, h, scaleM) {
-    const map = this._map;
-    if (!map || typeof document === 'undefined') return;
-    if (!this._canvas) this._canvas = document.createElement('canvas');
-    const canvas = this._canvas;
-    const factor = Math.max(1, Math.min(4, Math.floor(512 / Math.max(grid.width, grid.height))));
-    const outW = Math.min(512, grid.width * factor);
-    const outH = Math.min(512, grid.height * factor);
-    const resized = canvas.width !== outW || canvas.height !== outH;
-    if (resized) { canvas.width = outW; canvas.height = outH; this._rgba = new Uint8ClampedArray(outW * outH * 4); }
-    if (!this._rgba) this._rgba = new Uint8ClampedArray(outW * outH * 4);
-    paintShadedFieldSmooth(grid, h, this._theme, outW, outH, this._rgba, scaleM);
-    const ctx = canvas.getContext?.('2d');
-    if (ctx && typeof ImageData !== 'undefined') ctx.putImageData(new ImageData(new Uint8ClampedArray(this._rgba), outW, outH), 0, 0);
-    const coords = tideRasterCoords(grid);
-    let existing = map.getSource(TIDE_RASTER_SOURCE);
-    if (resized && existing) {
-      if (map.getLayer(TIDE_RASTER_LAYER)) map.removeLayer(TIDE_RASTER_LAYER);
-      map.removeSource(TIDE_RASTER_SOURCE);
-      existing = null;
-    }
-    if (!existing) {
-      map.addSource(TIDE_RASTER_SOURCE, { type: 'canvas', canvas, animate: false, coordinates: coords });
-      const beforeId = map.getLayer('tide-field-contour') ? 'tide-field-contour' : this._resolveBefore();
-      map.addLayer({ id: TIDE_RASTER_LAYER, type: 'raster', source: TIDE_RASTER_SOURCE, paint: { 'raster-resampling': 'linear', 'raster-fade-duration': 0, 'raster-opacity': 0.92 } }, beforeId);
-    } else {
-      existing.setCoordinates?.(coords);
-      existing.play?.();
-      existing.pause?.();
-      map.triggerRepaint?.();
-    }
-  }
-  _ensureLayers() {
-    const map = this._map;
-    if (!map) return;
-    const beforeId = this._resolveBefore();
-    if (!map.getSource(TIDE_VECTOR_SOURCE)) map.addSource(TIDE_VECTOR_SOURCE, { type: 'geojson', data: TIDE_EMPTY_FC });
-    if (!map.getSource(TIDE_PRISM_SOURCE)) map.addSource(TIDE_PRISM_SOURCE, { type: 'geojson', data: TIDE_EMPTY_FC });
-    const add = (layer) => { if (!map.getLayer(layer.id)) map.addLayer(layer, beforeId); };
-    add({ id: 'tide-field-contour', type: 'line', source: TIDE_VECTOR_SOURCE, filter: ['==', ['get', 'kind'], 'contour'], paint: { 'line-color': '#93c5fd', 'line-width': 1, 'line-opacity': 0.5 } });
-    // The light theme's casing of the fronts in an hour, in two hours and of low water (high water's is its glow): none in the dark.
-    add({ id: 'tide-field-casing', type: 'line', source: TIDE_VECTOR_SOURCE, filter: ['in', ['get', 'kind'], ['literal', ['iso1', 'iso2', 'bm']]], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': ['match', ['get', 'kind'], 'iso1', 5.2, 'iso2', 4.6, 5.4], 'line-opacity': 0 } });
-    add({ id: 'tide-field-iso', type: 'line', source: TIDE_VECTOR_SOURCE, filter: ['in', ['get', 'kind'], ['literal', ['iso1', 'iso2']]], paint: { 'line-color': '#7df3ff', 'line-width': ['match', ['get', 'kind'], 'iso1', 1.7, 1.3], 'line-opacity': ['match', ['get', 'kind'], 'iso1', 0.95, 0.8], 'line-dasharray': [4, 4] } });
-    add({ id: 'tide-field-bm', type: 'line', source: TIDE_VECTOR_SOURCE, filter: ['==', ['get', 'kind'], 'bm'], paint: { 'line-color': '#7c8ef7', 'line-width': 2, 'line-opacity': 0.78, 'line-dasharray': [6, 3] } });
-    add({ id: 'tide-field-pm-glow', type: 'line', source: TIDE_VECTOR_SOURCE, filter: ['==', ['get', 'kind'], 'pm'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#38e8ff', 'line-width': 8, 'line-opacity': 0.36 } });
-    add({ id: 'tide-field-pm', type: 'line', source: TIDE_VECTOR_SOURCE, filter: ['==', ['get', 'kind'], 'pm'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#7df3ff', 'line-width': 2.6, 'line-opacity': 0.96 } });
-    add({ id: 'tide-field-ribbon', type: 'circle', source: TIDE_VECTOR_SOURCE, filter: ['==', ['get', 'kind'], 'ribbon'], paint: { 'circle-radius': ['interpolate', ['linear'], ['get', 'abs_h'], 0, 2.5, 4, 6.5], 'circle-color': ['case', ['==', ['get', 'up'], 1], '#2dd4bf', '#818cf8'], 'circle-opacity': 0.78 } });
-    add({ id: 'tide-field-extrusion', type: 'fill-extrusion', source: TIDE_PRISM_SOURCE, paint: { 'fill-extrusion-color': ['case', ['==', ['get', 'pm'], 1], '#7df3ff', ['interpolate', ['linear'], ['get', 'h'], -4, '#163b6e', 0, '#2b6f93', 4, '#1ad4e0']], 'fill-extrusion-height': TIDE_PRISM_HEIGHT, 'fill-extrusion-base': 0, 'fill-extrusion-opacity': 0.88 } });
-  }
-  _applyTheme() {
-    const map = this._map;
-    if (!map || !map.getStyle()) return;
-    const light = this._theme === 'light';
-    const set = (layer, prop, val) => { if (map.getLayer(layer)) map.setPaintProperty(layer, prop, val); };
-    const L = TIDE_INK.light;
-    set('tide-field-contour', 'line-color', light ? L.contour : '#93c5fd');
-    set('tide-field-contour', 'line-width', light ? 1.6 : 1);
-    // The dark theme's lines read at 3:1 on the dark map (the level lines, 0.28 till 2026-12-22: 1.9:1) and on the field of
-    // the Relief style (the fronts in one and two hours, 0.58 and 0.34: 2.5:1 and 2.1:1); their widths still tell them apart.
-    set('tide-field-contour', 'line-opacity', light ? 1 : 0.5);
-    set('tide-field-casing', 'line-opacity', light ? 0.88 : 0);
-    set('tide-field-iso', 'line-color', light ? L.iso : '#7df3ff');
-    set('tide-field-iso', 'line-width', ['match', ['get', 'kind'], 'iso1', light ? 2.4 : 1.7, light ? 2 : 1.3]);
-    set('tide-field-iso', 'line-opacity', ['match', ['get', 'kind'], 'iso1', light ? 1 : 0.95, light ? 1 : 0.8]);
-    set('tide-field-bm', 'line-color', light ? L.bm : '#7c8ef7');
-    set('tide-field-bm', 'line-opacity', light ? 1 : 0.78);
-    set('tide-field-pm-glow', 'line-color', light ? L.casing : '#38e8ff');
-    set('tide-field-pm-glow', 'line-width', light ? 7 : 8);
-    set('tide-field-pm-glow', 'line-opacity', light ? 0.9 : 0.36);
-    set('tide-field-pm', 'line-color', light ? L.pm : '#7df3ff');
-    set('tide-field-pm', 'line-width', light ? 3.0 : 2.6);
-    set('tide-field-pm', 'line-opacity', light ? 1 : 0.96);
-    set('tide-field-ribbon', 'circle-color', ['case', ['==', ['get', 'up'], 1], light ? L.up : '#2dd4bf', light ? L.down : '#818cf8']);
-    set('tide-field-ribbon', 'circle-opacity', light ? 1 : 0.78);
-    set('tide-field-extrusion', 'fill-extrusion-color', ['case', ['==', ['get', 'pm'], 1], light ? '#00a5c6' : '#7df3ff', ['interpolate', ['linear'], ['get', 'h'], -4, light ? '#123e70' : '#163b6e', 0, light ? '#68a4c4' : '#2b6f93', 4, light ? '#00a8c0' : '#1ad4e0']]);
+    if (!map.getLayer(TIDE_LAYER)) map.addLayer({ id: TIDE_LAYER, type: 'raster', source: TIDE_LAYER, paint: { 'raster-resampling': 'linear', 'raster-fade-duration': 0 } }, this._before?.());
+    map.setLayoutProperty(TIDE_LAYER, 'visibility', 'visible');
+    map.triggerRepaint();
   }
 }
 
-// The moment a tide drawing shows, and whether the clock has left it: "Now" (and an offset from now) is said only of a drawing
-// within 5 minutes of the clock, or while it plays; a drawing the clock has left says its own hour, never "Now".
-function tideMoment(t) {
-  const base = num(t.baseUtc) ? t.baseUtc : Math.floor(Date.now() / 1000);
-  const offsetH = num(t.offsetH) ? t.offsetH : 0;
-  return { utc: Math.floor(base + offsetH * 3600), offsetH, stale: !t.playing && Math.abs(Date.now() / 1000 - base) >= TIDE_FOLLOW_S };
+// ---- the ports: ten of France, whose hours are those of the instance's own tide of that point (the harmonics of its gauge where
+// there is one); the grid that colours the sea is coarser. In the order the high water passes along the coast, then the
+// Mediterranean. `sides`: where a label goes beside its point (right, left, top, bottom; 7 and 1, as on a keypad: above and below it,
+// to its left), the best first; `rank`: which labels are kept where they do not all fit, the lowest first.
+const TIDE_PORTS = [
+  { id: 'biarritz', name: 'Biarritz', lat: 43.5, lon: -1.55, sides: 'rlb', rank: 4 },
+  { id: 'la-rochelle', name: 'La Rochelle', lat: 46.15, lon: -1.2, sides: 'rl', rank: 3 },
+  { id: 'saint-nazaire', name: 'Saint-Nazaire', lat: 47.25, lon: -2.2, sides: 'rl', rank: 7 },
+  { id: 'brest', name: 'Brest', lat: 48.4, lon: -4.5, sides: 'l71tb', rank: 0 },
+  { id: 'saint-malo', name: 'Saint-Malo', lat: 48.65, lon: -2.05, sides: 'rbt', rank: 1 },
+  { id: 'cherbourg', name: 'Cherbourg', lat: 49.65, lon: -1.6, sides: 'tl', rank: 8 },
+  { id: 'le-havre', name: 'Le Havre', lat: 49.5, lon: 0.1, sides: 'rb', rank: 5 },
+  { id: 'boulogne', name: 'Boulogne', lat: 50.75, lon: 1.6, sides: 'rl', rank: 9 },
+  { id: 'dunkerque', name: 'Dunkerque', lat: 51.05, lon: 2.35, sides: 'rtl', rank: 2 },
+  { id: 'marseille', name: 'Marseille', lat: 43.3, lon: 5.35, sides: 'tbr', rank: 6 },
+];
+const TIDE_JOURNEY = ['biarritz', 'brest', 'saint-malo', 'cherbourg', 'le-havre', 'boulogne', 'dunkerque']; // one high water passes them in turn
+const HARDLY_ANY_M = 0.5; // under this range a port has "hardly any tide": its hours mean little
+const tidePortsIn = (view) => (view ? TIDE_PORTS.filter((p) => p.lat >= view[1] && p.lat <= view[3] && p.lon >= view[0] && p.lon <= view[2]) : []);
+
+// The answer of `vigie/card/tide_ports`, only what is of the expected type; null without a port.
+function tidePortsOf(a) {
+  const rows = (x) => (Array.isArray(x) ? x.filter((r) => r && typeof r === 'object') : []);
+  const ports = rows(a?.ports).filter((p) => TIDE_PORTS.some((q) => q.id === p.id))
+    .map((p) => ({ id: p.id, extremes: rows(p.extremes).filter((e) => num(e.t) && num(e.h) && (e.kind === 'high' || e.kind === 'low')) }));
+  if (!ports.length) return null;
+  return { ports,
+    gaps: rows(a.gaps).filter((g) => typeof g.station === 'string' && num(g.cm) && num(g.measured)),
+    coefficients: rows(a.coefficients).filter((x) => num(x.t) && num(x.value)),
+    attributions: (Array.isArray(a.attributions) ? a.attributions : []).filter((x) => typeof x === 'string') };
 }
-function tideOffsetLabel(c, offsetH, stale = false) {
-  if (stale) return '';
-  if (!offsetH) return c.t('mp_tide_now');
-  const sign = offsetH > 0 ? '+' : '';
-  return `${sign}${c.fmt(offsetH, offsetH % 1 ? 1 : 0)}\u00a0h`;
+const portExtremes = (data, id) => data?.ports.find((p) => p.id === id)?.extremes ?? [];
+// The tide of a port at an instant, between its two high or low waters around it; null outside the list. Between two of them the sea
+// goes up or down as half a turn of a wheel: `full` from 0 (low water) to 1 (high water), `range` from the one to the other (m).
+function portNow(extremes, t) {
+  const i = extremes.findIndex((e) => e.t > t), before = extremes[i - 1], next = extremes[i];
+  if (i <= 0 || before.kind === next.kind) return null;
+  const rising = next.kind === 'high', done = (1 - Math.cos((Math.PI * (t - before.t)) / (next.t - before.t))) / 2, full = rising ? done : 1 - done;
+  return { next, rising, full, range: Math.abs(next.h - before.h), nextHigh: extremes.slice(i).find((e) => e.kind === 'high') ?? null,
+    slack: full > 0.96 ? 'high' : full < 0.04 ? 'low' : null };
 }
-function tideTitle(c, t) {
-  const utc = tideMoment(t).utc, day = c.dayKey(utc);
-  return c.t('mp_tide_at', { t: day === c.dayKey(Date.now() / 1000) ? c.hm(utc) : `${tideDay(c, utc)}, ${c.hm(utc)}` });
+// One high water followed from port to port: the one nearest an instant at the first port, then the next one of each. The wave never
+// takes half a tide between two of these ports: a gap in the list is left out, not jumped over.
+function tideJourney(data, t) {
+  const out = [];
+  for (const id of TIDE_JOURNEY) {
+    const highs = portExtremes(data, id).filter((e) => e.kind === 'high'), last = out[out.length - 1];
+    const high = last ? highs.find((e) => e.t >= last.t - 1800 && e.t < last.t + 6.2 * 3600) : highs.reduce((best, e) => (!best || Math.abs(e.t - t) < Math.abs(best.t - t) ? e : best), null);
+    if (high) out.push({ id, name: TIDE_PORTS.find((p) => p.id === id).name, t: high.t });
+  }
+  return out;
 }
-const tideDay = (c, utc) => `${c.dayName(c.dayKey(utc))} ${Number(c.dayKey(utc).slice(8))}`;
-// The astronomical arguments hold for `valid_window_days` around their reference: past it, the drawing is approximate and says so.
-function tideOld(c, t, utc) {
-  if (!num(t.referenceUtc) || !num(t.validDays) || Math.abs(utc - t.referenceUtc) <= t.validDays * 86400) return '';
-  return c.t('mp_tide_old', { d: dateWord(c, `${c.dayKey(t.referenceUtc)}T12:00:00Z`), n: t.validDays });
+// The coefficient of the high water nearest an instant, within a day of it.
+function coefficientAt(list, t) {
+  const best = list.reduce((b, x) => (!b || Math.abs(x.t - t) < Math.abs(b.t - t) ? x : b), null);
+  return best && Math.abs(best.t - t) < 86400 ? best.value : null;
 }
-function tideButton(c, t) {
-  return `<button class="rp" data-tide-play aria-pressed="${!!t.playing}">${t.playing ? RADAR_PAUSE : RADAR_PLAY}<span>${c.t(t.playing ? 'mp_tide_pause' : 'mp_tide_play')}</span></button>`;
+const tideForce = (coefficient) => (coefficient >= 95 ? 'great' : coefficient >= 70 ? 'strong' : coefficient >= 50 ? 'modest' : 'small');
+
+// ---- the Moon and the Sun as the tides feel them: the Moon's lead over the Sun (degrees: 0 new moon, 90 first quarter, 180 full)
+// and its distance, by the main terms of Meeus's "Astronomical Algorithms" (chapters 25 and 47): within a few minutes of the
+// published phases and about 20 km of the published distances, plenty for a drawing. Not an ephemeris.
+const MOON_MEAN_KM = 384400;
+const SUN_SHARE = 0.46; // the pull of the Sun on the tide, as a share of the Moon's at its mean distance
+// Multiples of the Moon's elongation, the Sun's anomaly, the Moon's anomaly and its latitude argument; then the sine terms of its
+// longitude (1e-6 degree) and the cosine terms of its distance (1e-3 km).
+const MOON_TERMS = [
+  [0, 0, 1, 0, 6288774, -20905355], [2, 0, -1, 0, 1274027, -3699111], [2, 0, 0, 0, 658314, -2955968], [0, 0, 2, 0, 213618, -569925],
+  [0, 1, 0, 0, -185116, 48888], [0, 0, 0, 2, -114332, -3149], [2, 0, -2, 0, 58793, 246158], [2, -1, -1, 0, 57066, -152138],
+  [2, 0, 1, 0, 53322, -170733], [2, -1, 0, 0, 45758, -204586], [0, 1, -1, 0, -40923, -129620], [1, 0, 0, 0, -34720, 108743],
+  [0, 1, 1, 0, -30383, 104755], [2, 0, 0, -2, 15327, 10321], [0, 0, 1, 2, -12528, 0], [0, 0, 1, -2, 10980, 79661],
+  [4, 0, -1, 0, 10675, -34782], [0, 0, 3, 0, 10034, -23210], [4, 0, -2, 0, 8548, -21636], [2, 1, -1, 0, -7888, 24208],
+  [2, 1, 0, 0, -6766, 30824], [1, 0, -1, 0, -5163, -8379], [1, 1, 0, 0, 4987, -16675], [2, -1, 1, 0, 4036, -12831],
+  [2, 0, 2, 0, 3994, -10445], [4, 0, 0, 0, 3861, -11650], [2, 0, -3, 0, 3665, 14403],
+];
+function moonSun(t) {
+  const T = ((t + 69) / 86400 + 2440587.5 - 2451545) / 36525; // the uniform time of the ephemerides is 69 s ahead of UTC in the 2020s
+  const D = 297.8501921 + 445267.1114034 * T, M = 357.5291092 + 35999.0502909 * T, m = 134.9633964 + 477198.8675055 * T, F = 93.272095 + 483202.0175233 * T;
+  let lon = 0, km = 0;
+  for (const [d, sunM, moonM, f, l, r] of MOON_TERMS) {
+    const x = (d * D + sunM * M + moonM * m + f * F) * TIDE_RAD;
+    lon += l * Math.sin(x);
+    km += r * Math.cos(x);
+  }
+  const moon = 218.3164477 + 481267.88123421 * T + lon / 1e6;
+  const sun = 280.46646 + 36000.76983 * T + 1.914602 * Math.sin(M * TIDE_RAD) + 0.019993 * Math.sin(2 * M * TIDE_RAD) + 0.000289 * Math.sin(3 * M * TIDE_RAD);
+  return { elongation: (((moon - sun) % 360) + 360) % 360, moonKm: 385000.56 + km / 1000 };
 }
-function tideStyleButtons(c, active, cls = 'ts') {
-  return `<div class="${cls}" role="group" aria-label="${c.t('mp_l_tide')}">` +
-    TIDE_FIELD_STYLES.map((s) => `<button data-tide-style="${s}" aria-pressed="${active === s}">${c.t(`mp_tide_style_${s}`)}</button>`).join('') +
-    '</div>';
+// The name of a phase: the four main ones for about a day around their instant.
+function moonName(e) {
+  const main = ['new', 'first', 'full', 'last'].find((_, i) => Math.min(Math.abs(e - i * 90), 360 - Math.abs(e - i * 90)) <= 7);
+  return main ?? ['waxing_crescent', 'waxing_gibbous', 'waning_gibbous', 'waning_crescent'][Math.floor(e / 90) % 4];
+}
+const moonInLine = (e) => Math.abs(Math.cos(e * TIDE_RAD)); // 1 in line with the Sun (spring tides), 0 at right angles (neap tides)
+
+// ---- the words
+const plainText = (html) => String(html).replace(/&nbsp;/g, '\u00a0').replace(/<[^>]+>/g, ''); // for a canvas, a title or a label
+const tideMetres = (c, m) => `${c.lang === 'fr' ? m.toFixed(1).replace('.', ',') : m.toFixed(1)}&nbsp;m`; // to the tenth, so that a column of them lines up
+const atPort = (c, name) => (c.lang === 'en' ? `at ${name}` : name.startsWith('Le ') ? `au ${name.slice(3)}` : `à ${name}`);
+const tideLasting = (c, s) => { const m = Math.round(s / 60); return `${Math.floor(m / 60)}&nbsp;h&nbsp;${pad2(m % 60)}${c.lang === 'fr' ? '' : '&nbsp;min'}`; };
+// A date of the place's own clock, as the rest of the card.
+const tideDate = (c, t, options) => new Intl.DateTimeFormat(c.lang === 'fr' ? 'fr-FR' : 'en-GB', { ...options, timeZone: 'UTC' }).format(c.local(t));
+const wordsAnd = (c, list) => (list.length > 1 ? `${list.slice(0, -1).join(', ')} ${c.t('mp_tide_and')} ${list[list.length - 1]}` : list.join(''));
+// What is said in one sentence above the key of a view, of the ports in view; the words between two `*` are the ones to stress.
+function tideSentence(c, view, t, ports) {
+  const now = TIDE_PORTS.flatMap((port) => {
+    const state = portNow(ports.find((p) => p.id === port.id)?.extremes ?? [], t);
+    return state ? [{ name: port.name, rank: port.rank, ...state }] : [];
+  });
+  if (view === 'when') {
+    const trip = tideJourney({ ports }, t), from = trip.find((s) => s.id === 'brest'), to = trip[trip.length - 1];
+    return from && to?.id === 'dunkerque' ? c.t('mp_tide_say_when_trip', { time: tideLasting(c, to.t - from.t), from: from.name, to: to.name }) : c.t('mp_tide_say_when');
+  }
+  if (view === 'range') {
+    const sorted = [...now].sort((a, b) => b.range - a.range), most = sorted[0], least = sorted[sorted.length - 1];
+    return most && most.range > 2 * least.range
+      ? c.t('mp_tide_say_range_two', { most: tideMetres(c, most.range), at: atPort(c, most.name), least: tideMetres(c, least.range), other: atPort(c, least.name) }) : c.t('mp_tide_say_range');
+  }
+  const real = now.filter((p) => p.range >= HARDLY_ANY_M), first = real[0], last = real[real.length - 1];
+  const at = (list) => wordsAnd(c, [...list].sort((a, b) => a.rank - b.rank).slice(0, 3).map((p) => atPort(c, p.name)));
+  const high = real.filter((p) => p.full > 0.85), low = real.filter((p) => p.full < 0.15), way = (p) => c.t(p.rising ? 'mp_tide_up' : 'mp_tide_down');
+  if (high.length && low.length) return c.t('mp_tide_say_both', { high: at(high), low: at(low) });
+  if (high.length) return c.t('mp_tide_say_high', { high: at(high) });
+  if (low.length) return c.t('mp_tide_say_low', { low: at(low) });
+  if (!first) return c.t('mp_tide_say_any');
+  if (first === last) return c.t('mp_tide_say_one', { way: way(first), at: atPort(c, first.name) });
+  return c.t('mp_tide_say_two', { way: way(first), at: atPort(c, first.name), way2: way(last), other: atPort(c, last.name) });
+}
+// The Moon, then the Sun, in two sentences: why the tides of these days are great or small. `delayed`: the sea follows them by about
+// two days, as it does on the coasts of France.
+function tideWhy(c, t, delayed) {
+  const { elongation, moonKm } = moonSun(t), line = moonInLine(elongation), was = moonInLine(moonSun(t - 1.8 * 86400).elongation);
+  const pull = delayed && was > 0.93 && line < 0.93 ? 'was_in_line' : delayed && was < 0.35 && line >= 0.35 ? 'was_across' : line > 0.9 ? 'in_line' : line < 0.45 ? 'across' : 'partly';
+  const far = moonKm < 368000 ? 'close' : moonKm > 398000 ? 'far' : 'usual';
+  const km = String(Math.round(moonKm / 1000) * 1000).replace(/\B(?=(\d{3})+(?!\d))/g, c.lang === 'fr' ? '&nbsp;' : ',');
+  return `${c.t(`mp_tide_why_${pull}`)} ${c.t(`mp_tide_moon_${far}`, { km })}`;
+}
+// What the label of a port says under its name; null when the instant is outside its list.
+function tidePinText(c, view, now) {
+  if (!now) return null;
+  if (view === 'range') return tideMetres(c, now.range);
+  if (now.range < HARDLY_ANY_M) return c.t('mp_tide_pin_hardly');
+  if (view === 'when') return now.nextHigh ? c.t('mp_tide_pin_high', { t: c.hm(now.nextHigh.t) }) : null;
+  if (now.slack) return c.t(now.slack === 'high' ? 'mp_tide_slack_high' : 'mp_tide_slack_low');
+  return `${now.rising ? '\u2191' : '\u2193'} ${c.t(now.rising ? 'mp_tide_pin_high' : 'mp_tide_pin_low', { t: c.hm(now.next.t) })}`;
+}
+// The state of a port in full words, for its sheet and for a screen reader.
+function tidePortWords(c, now) {
+  if (!now) return '';
+  if (now.range < HARDLY_ANY_M) return c.t('mp_tide_pin_hardly');
+  if (now.slack) return c.t(now.slack === 'high' ? 'mp_tide_slack_high' : 'mp_tide_slack_low');
+  return `${c.t(now.rising ? 'mp_tide_rising' : 'mp_tide_falling')}, ${c.t(now.rising ? 'mp_tide_pin_high' : 'mp_tide_pin_low', { t: c.hm(now.next.t) })}`;
+}
+
+// ---- the labels of the ports: a point on the coast and, beside it, what the view says of the port. Buttons over the map, read by a
+// screen reader; a touch opens the port's sheet.
+const TIDE_PIN_H = 40, TIDE_PIN_GAP = 11;
+// Where a label of a width goes beside its point, in pixels around the point. `over`: how far to the right of the point a label above
+// or below it, to its left, ends.
+function tidePinBox(side, w, over = 10) {
+  if (side === 'r') return [-7, -TIDE_PIN_H / 2, TIDE_PIN_GAP + w, TIDE_PIN_H / 2];
+  if (side === 'l') return [-TIDE_PIN_GAP - w, -TIDE_PIN_H / 2, 7, TIDE_PIN_H / 2];
+  if (side === '7') return [over - w, -TIDE_PIN_GAP - TIDE_PIN_H, over, 7];
+  if (side === '1') return [over - w, -7, over, TIDE_PIN_GAP + TIDE_PIN_H];
+  return side === 't' ? [-w / 2, -TIDE_PIN_GAP - TIDE_PIN_H, w / 2, 7] : [-w / 2, -7, w / 2, TIDE_PIN_GAP + TIDE_PIN_H];
+}
+// Which ports get a label and on which side, the first ranks first: a label that would cover another, a point or a part of the card
+// over the map (`covers`), or leave the map, is not written, and its port keeps its point, which can still be touched.
+function placeTidePins(pins, width, height, covers = []) {
+  const at = (b, p) => [b[0] + p.x, b[1] + p.y, b[2] + p.x, b[3] + p.y];
+  const inside = pins.filter((p) => p.x > 0 && p.y > 0 && p.x < width && p.y < height), taken = [];
+  const points = inside.map((p) => ({ id: p.port.id, box: at([-7, -7, 7, 7], p) }));
+  return [...inside].sort((a, b) => a.port.rank - b.port.rank).map((p) => {
+    for (const side of p.w ? p.port.sides : '') {
+      const over = clamp(p.w + 5 - p.x, 10, p.w - 12), around = tidePinBox(side, p.w, over), box = at(around, p); // moved in from the left edge
+      if (box[0] < 4 || box[1] < 4 || box[2] > width - 4 || box[3] > height - 4) continue;
+      if (taken.some((b) => boxesTouch(b, box)) || points.some((q) => q.id !== p.port.id && boxesTouch(q.box, box)) || covers.some((b) => boxesMeet(b, box))) continue;
+      taken.push(box);
+      return { port: p.port, side, around, over };
+    }
+    return { port: p.port, side: null, around: [-7, -7, 7, 7] };
+  });
+}
+
+// ---- the panel: over the map, the three questions at the top and the time at the bottom; under it, one sentence, the key, then the
+// figures of the ports in view, the reason (the Moon and the Sun) and two weeks of coefficients. The ports, the gauges and the
+// coefficients are those of France: away from its coasts, the key and the Moon stay, and nothing is said that is not known.
+function tideTabs(c) {
+  return `<div class="tide-tabs" role="group" aria-label="${c.t('mp_tide_views')}">` +
+    TIDE_VIEWS.map((v) => `<button data-tide-view="${v}" aria-pressed="${c.tide.view === v}">${c.t(`mp_tide_view_${v}`)}</button>`).join('') + '</div>';
+}
+function tideTitle(c) {
+  const { t, isNow } = c.tide;
+  return isNow ? `${c.t('mp_tide_now')} · <b>${c.hm(t)}</b>` : `${tideDate(c, t, { weekday: 'short', day: 'numeric', month: 'short' })} · <b>${c.hm(t)}</b>`;
+}
+function tideButton(c) {
+  const on = !!c.tide.playing;
+  return `<button class="rp" data-tide-play aria-pressed="${on}" aria-label="${c.t(on ? 'mp_tide_pause' : 'mp_tide_play')}">${on ? RADAR_PAUSE : RADAR_PLAY}</button>`;
 }
 function tidePanel(c) {
   const t = c.tide || {};
   const words = t.status === 'ok' ? null : t.status === 'off' ? 'mp_tide_off' : t.status === 'failed' ? 'mp_tide_failed' : 'mp_tide_loading';
-  if (words) return `<div class="carte-tide"><div class="th">${c.t(words)}</div></div>`;
-  const style = TIDE_FIELD_STYLES.includes(t.style) ? t.style : 'shaded';
-  const offsetH = num(t.offsetH) ? clamp(t.offsetH, TIDE_OFFSET_MIN, TIDE_OFFSET_MAX) : 0;
-  const scale = num(t.scaleM) ? Math.round(t.scaleM) : 5;
-  const m = tideMoment({ ...t, offsetH }), old = tideOld(c, t, m.utc);
+  if (words) return `<div class="carte-tide"><div class="tt" role="status">${c.t(words)}</div></div>`;
   // A grid the integration could not give for the area in view: said, the drawing of another area left as it is (vigie-api#427).
   const failed = t.gridError ? `<div class="te" role="status">${c.t(t.gridError === 'missing' ? 'mp_tide_grid_missing' : 'mp_tide_grid_failed')}</div>` : '';
-  const ink = TIDE_INK[c.dark ? 'dark' : 'light'];
-  return `<div class="carte-tide" role="group" aria-label="${c.t('mp_l_tide')}" data-old="${old ? 1 : 0}" style="--tpm:${ink.pm};--tiso:${ink.iso};--tbm:${ink.bm};--tramp:${ink.ramp}">` +
-    `<div class="th"><span class="tt">${tideTitle(c, { ...t, offsetH })}</span><small class="to">${tideOffsetLabel(c, offsetH, m.stale)}</small></div>` + failed +
-    (old ? `<div class="te">${old}</div>` : '') +
-    `${tideStyleButtons(c, style)}` +
-    `<div class="rc">${tideButton(c, t)}<input type="range" min="${TIDE_OFFSET_MIN}" max="${TIDE_OFFSET_MAX}" step="${TIDE_PLAY_STEP_H}" value="${offsetH}" data-tide-offset aria-label="${c.t('mp_tide_slider')}"></div>` +
-    `<div class="tl" role="img" aria-label="${esc(c.t('mp_tide_legend'))}"></div>` +
-    `<div class="tk" aria-hidden="true"><span>-${scale}\u00a0m</span><span class="front"><i></i>${c.t('mp_tide_pm')}</span><span>+${scale}\u00a0m</span></div>` +
-    (style === 'prisms' ? '' : `<div class="tk tk2" aria-hidden="true"><span class="front"><i class="iso"></i>${c.t('mp_tide_iso')}</span>` +
-      (style === 'isolines' ? `<span class="front"><i class="bm"></i>${c.t('mp_tide_bm')}</span>` : '') + '</div>') +
-    `<div class="rn">${c.t('mp_tide_note', { m: t.model ? ` ${esc(t.model)}` : '' })}</div></div>`;
+  return `${tideTabs(c)}<div class="carte-tide" role="group" aria-label="${c.t('mp_l_tide')}">${tideButton(c)}<div class="tm"><div class="th"><span class="tt">${tideTitle(c)}</span>` +
+    `<button class="tn" data-tide-now${t.isNow ? ' hidden' : ''}>${c.t('mp_tide_back_now')}</button></div>` +
+    `<input type="range" min="0" max="${t.steps}" step="1" value="${t.value}" data-tide-hour aria-label="${c.t('mp_tide_slider')}" aria-valuetext="${esc(plainText(tideTitle(c)))}"></div>${failed}</div>`;
+}
+// Why the tides are great or small: the Earth seen from above its North Pole, turning in the two bulges of water the Moon and the Sun
+// pull. The Sun is always on the left; the Moon goes round in a month, and the bulges add up when it is in line with it. They are
+// drawn far larger than they are, and distances are not to scale.
+function tideDial(c, t, lon) {
+  const K = TIDE_COLOURS[c.dark ? 'dark' : 'light'], P = c.P, sky = moonSun(t), C = 103, R = 24, moonAt = Math.PI + sky.elongation * TIDE_RAD;
+  const at = (r, a) => [r1(C + r * Math.cos(a)), r1(C - r * Math.sin(a))], pull = (a) => (3 * Math.cos(a) ** 2 - 1) / 2, moonPull = (MOON_MEAN_KM / sky.moonKm) ** 3;
+  let water = '';
+  for (let i = 0; i < 72; i++) {
+    const a = (i / 72) * TIDE_TURN;
+    water += `${i ? 'L' : 'M'}${at(R + 11 + 9.5 * (moonPull * pull(a - moonAt) + SUN_SHARE * pull(a - Math.PI)), a).join(' ')}`;
+  }
+  // Noon is the side of the Sun; the Earth turns the way the Moon goes round.
+  const here = at(R, Math.PI + (((t / 3600 + lon / 15) % 24) / 24 - 0.5) * TIDE_TURN), moon = at(62 + ((sky.moonKm - MOON_MEAN_KM) / 25000) * 9, moonAt);
+  return `<svg class="dial" viewBox="0 20 190 166" role="img" aria-label="${esc(c.t('mp_tide_dial', { phase: c.t(`mp_moon_${moonName(sky.elongation)}`) }))}">` +
+    `<circle cx="${C}" cy="${C}" r="62" fill="none" stroke="${P.t4}" stroke-dasharray="2 4"/><path d="${water}Z" fill="${K.water}"/><circle cx="${C}" cy="${C}" r="${R}" fill="${K.earth}"/>` +
+    `<path d="M${C} ${C - R}A${R} ${R} 0 0 1 ${C} ${C + R}Z" fill="#000" fill-opacity=".38"/><circle cx="${here[0]}" cy="${here[1]}" r="4.5" fill="${K.here}" stroke="${K.ring}" stroke-width="1.5"/>` +
+    `<g transform="translate(15 ${C})" fill="${K.sun}"><circle r="10" cx="-3"/>${[-26, 0, 26].map((a) => `<path d="M11 0L18 0" transform="rotate(${a} -6 0)" stroke="${K.sun}" stroke-width="2.4" stroke-linecap="round"/>`).join('')}</g>` +
+    `<circle cx="${moon[0]}" cy="${moon[1]}" r="7.5" fill="${K.moon}" stroke="${P.t4}" stroke-width="1.2"/></svg>`;
+}
+function tideKey(c) {
+  const { view, isNow, t } = c.tide, theme = c.dark ? 'dark' : 'light';
+  const bar = (marks, help) => `<div class="mk"><i class="bar" style="background:${tideKeyBar(theme, view)}"></i><span class="marks">${marks.map((m) => `<span>${m}</span>`).join('')}</span><p class="help">${c.t(help)}</p></div>`;
+  if (view === 'now') return bar([c.t('mp_tide_low'), c.t('mp_tide_mid'), c.t('mp_tide_high')], 'mp_tide_help_now');
+  if (view === 'when') {
+    const later = isNow ? 'mp_tide_in' : 'mp_tide_after';
+    return bar([isNow ? c.t('mp_tide_soon') : c.t('mp_tide_pin_high', { t: c.hm(t) }), c.t(later, { n: 6 }), c.t(later, { n: 12 })], 'mp_tide_help_when');
+  }
+  return `<div class="mk"><i class="bar steps" role="img" aria-label="${c.t('mp_tide_range_label')}">${TIDE_COLOURS[theme].range.map((x) => `<u style="background:${x}"></u>`).join('')}</i>` +
+    `<span class="marks steps" aria-hidden="true">${TIDE_RANGE_STEPS.map((m) => `<span>${m}</span>`).join('')}<span>m</span></span><p class="help">${c.t('mp_tide_help_range')}</p></div>`;
+}
+// The figures that go with the view: what the weather adds (now), the journey of this high water (when), port by port (range).
+function tideFigures(c) {
+  const { view, t, isNow, data } = c.tide;
+  if (!data) return '';
+  const row = (name, share, value, cls = '') => `<li><span>${esc(name)}</span><i><b class="${cls}" style="width:${r1(share * 100)}%"></b></i><strong>${value}</strong></li>`;
+  if (view === 'now') {
+    const gaps = isNow ? data.gaps.filter((g) => c.now - g.measured < TIDE_GAP_MAX_S).sort((a, b) => Math.abs(b.cm) - Math.abs(a.cm)).slice(0, 5) : [];
+    if (!gaps.length) return '';
+    const most = Math.max(30, ...gaps.map((g) => Math.abs(g.cm)));
+    return `<section class="figs"><h3>${c.t('mp_tide_gaps', { t: c.hm(Math.max(...gaps.map((g) => g.measured))) })}</h3><ul class="bars">` +
+      gaps.map((g) => row(g.station, Math.abs(g.cm) / most, `${g.cm > 0 ? '+' : g.cm < 0 ? '\u2212' : ''}${Math.abs(g.cm)}&nbsp;cm`, g.cm < 0 ? 'under' : '')).join('') + `</ul><p class="help">${c.t('mp_tide_gaps_note')}</p></section>`;
+  }
+  if (view === 'when') {
+    const trip = tideJourney(data, t);
+    if (trip.length < 2) return '';
+    return `<section class="figs"><h3>${c.t('mp_tide_trip')}</h3><ol class="trip">${trip.map((s) => `<li class="${s.t <= t ? 'done' : ''}"><i></i><span>${s.name}</span><strong>${c.hm(s.t)}</strong></li>`).join('')}</ol></section>`;
+  }
+  const ranges = TIDE_PORTS.flatMap((port) => { const now = portNow(portExtremes(data, port.id), t); return now ? [{ name: port.name, m: now.range }] : []; }).sort((a, b) => b.m - a.m);
+  if (!ranges.length) return '';
+  const most = TIDE_RANGE_STEPS[TIDE_RANGE_STEPS.length - 1];
+  return `<section class="figs"><h3>${c.t('mp_tide_ports')}</h3><ul class="bars amount">${ranges.map((p) => row(p.name, Math.min(1, p.m / most), tideMetres(c, p.m))).join('')}</ul></section>`;
+}
+// The fourteen days from today, each from the place's midnight to the next: its highest coefficient, the Moon at its noon, and the
+// instant the map goes to when it is touched (the hour now looked at), none past what the map can draw.
+function tideDays(c) {
+  const { data, t, last } = c.tide, first = Math.floor((c.now + c.offset) / 86400) * 86400 - c.offset, hour = c.local(t).getUTCHours();
+  return Array.from({ length: 14 }, (_, n) => {
+    const from = first + n * 86400, values = (data?.coefficients || []).filter((x) => x.t >= from && x.t < from + 86400).map((x) => x.value);
+    const at = Math.min(from + hour * 3600, last);
+    return { from, value: values.length ? Math.max(...values) : null, sky: moonSun(from + 43200), at: at >= from ? at : null, on: t >= from && t < from + 86400 };
+  });
+}
+const tideInks = (c) => { const K = TIDE_COLOURS[c.dark ? 'dark' : 'light']; return `--ml:${K.line};--mm:${K.mid};--ms:${K.small};--ma:${K.amount};--mt:${K.trip}`; };
+function tideDetails(c) {
+  const T = c.tide, { view, t, near, data, coefficient } = T, theme = c.dark ? 'dark' : 'light', K = TIDE_COLOURS[theme], P = c.P;
+  if (T.status !== 'ok') return '';
+  const ports = (data?.ports || []).filter((p) => near.includes(p.id));
+  const parts = tideSentence(c, view, t, ports).split('*'), days = data ? tideDays(c) : [];
+  const phase = c.t(`mp_moon_${moonName(moonSun(t).elongation)}`);
+  const why = `<section class="why"><h3>${c.t('mp_tide_why')}</h3><div class="wd">${tideDial(c, t, near.length ? 2 : T.lon)}<div>` +
+    (coefficient !== null ? `<strong class="big">${coefficient}</strong><small>${c.t('mp_tide_coefficient')}</small><b>${c.t(`mp_tide_force_${tideForce(coefficient)}`)}</b>` : `<b>${phase}</b>`) +
+    `<p class="lg"><span><i style="background:${K.here}"></i>${c.t(near.length ? 'mp_tide_france' : 'mp_tide_here')}</span><span><i style="background:${K.moon};box-shadow:0 0 0 1px ${P.t4}"></i>${c.t('mp_tide_moon')}</span></p></div></div>` +
+    `<p class="help">${tideWhy(c, t, near.length > 0)}</p></section>`;
+  const list = days.some((d) => d.value !== null) ? `<section class="wide"><h3>${c.t('mp_tide_days')}</h3><ul class="days">${days.map((d, i) => {
+    const name = tideDate(c, d.from, { weekday: 'long', day: 'numeric', month: 'long' }), moon = c.t(`mp_moon_${moonName(d.sky.elongation)}`);
+    return `<li><button data-tide-day="${i}"${d.on ? ' class="on" aria-current="date"' : ''}${d.at === null ? ' aria-disabled="true"' : ''} aria-label="${esc(c.t(d.value === null ? 'mp_tide_day_none' : 'mp_tide_day', { day: name, value: d.value, phase: moon }))}">` +
+      `${moonDisc(P, 14, { cos: -Math.cos(d.sky.elongation * TIDE_RAD) }, d.sky.elongation < 180, P.t3)}` +
+      `${d.value === null ? '' : `<i class="${tideForce(d.value)}" style="height:${r1(Math.max(3, (d.value - 20) * 0.36))}px"></i><strong>${d.value}</strong>`}` +
+      `<span>${tideDate(c, d.from, { weekday: 'short' }).replace('.', '')}<br>${tideDate(c, d.from, { day: 'numeric' })}</span></button></li>`;
+  }).join('')}</ul><p class="help">${c.t('mp_tide_days_note')}</p></section>` : '';
+  const others = T.held || T.others ? `<p class="mback">${c.t(T.held ? 'mp_tide_held' : 'mp_tide_shown')} <button data-tide-others>${c.t(T.held ? 'mp_tide_restore' : 'mp_tide_hold')}</button></p>` : '';
+  return `<section><p class="say">${parts.map((x, i) => (i % 2 ? `<b>${x}</b>` : x)).join('')}</p>${tideKey(c)}${others}</section>${tideFigures(c)}` +
+    `${near.length && T.portsFailed && !data ? `<section class="figs"><p class="help">${c.t('mp_tide_ports_failed')}</p></section>` : ''}${why}${list}` +
+    `<p class="help wide">${c.t('mp_tide_note', { m: T.model ? ` (${esc(T.model)})` : '' })}</p>`;
+}
+// The sheet of a port: its state, its tide from three hours ago to a day on, and its next high and low waters.
+function mapPortSheet(c, id) {
+  const port = TIDE_PORTS.find((p) => p.id === id), list = portExtremes(c.tide?.data, id), t = c.tide?.t ?? c.now, now = portNow(list, t), P = c.P, K = TIDE_COLOURS[c.dark ? 'dark' : 'light'];
+  const W = Math.min(c.W - 40, 412), H = 84, from = t - 3 * 3600, to = t + 25 * 3600;
+  const heights = [];
+  for (let at = from; at <= to; at += 1200) {
+    const i = list.findIndex((e) => e.t > at);
+    if (i > 0) heights.push([at, list[i - 1].h + ((list[i].h - list[i - 1].h) * (1 - Math.cos((Math.PI * (at - list[i - 1].t)) / (list[i].t - list[i - 1].t)))) / 2]);
+  }
+  const lo = Math.min(-0.3, ...heights.map((h) => h[1])), hi = Math.max(0.3, ...heights.map((h) => h[1]));
+  const X = (at) => ((at - from) / (to - from)) * W, Y = (h) => 8 + (1 - (h - lo) / (hi - lo)) * (H - 24), line = heights.map(([at, h], i) => `${i ? 'L' : 'M'}${r1(X(at))} ${r1(Y(h))}`).join('');
+  const here = heights.reduce((b, h) => (!b || Math.abs(h[0] - t) < Math.abs(b[0] - t) ? h : b), null), id2 = uid();
+  const curve = heights.length > 2 ? `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${c.t('mp_tide_curve')}"><defs><linearGradient id="${id2}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${K.line}" stop-opacity=".45"/><stop offset="1" stop-color="${K.line}" stop-opacity=".06"/></linearGradient></defs>` +
+    `<path d="${line}L${r1(X(heights[heights.length - 1][0]))} ${H - 16}L${r1(X(heights[0][0]))} ${H - 16}Z" fill="url(#${id2})"/><path d="${line}" fill="none" stroke="${K.line}" stroke-width="2.2" stroke-linejoin="round"/>` +
+    [0, 6, 12, 18, 24].map((h) => `<text x="${r1(clamp(X(t + h * 3600), 12, W - 14))}" y="${H - 3}" text-anchor="middle" font-size="11" fill="${P.t3}">${c.hourOnly(Math.floor(t / 3600) * 3600 + h * 3600)}</text>`).join('') +
+    `<circle cx="${r1(X(here[0]))}" cy="${r1(Y(here[1]))}" r="4.5" fill="${K.line}" stroke="${P.sur}" stroke-width="1.5"/></svg>` : '';
+  const next = list.filter((e) => e.t > t).slice(0, 4).map((e) => `<span><small>${c.t(e.kind === 'high' ? 'mp_tide_e_high' : 'mp_tide_e_low')}</small><b>${c.hm(e.t)}</b><small>${e.h > 0 ? '+' : e.h < 0 ? '\u2212' : ''}${tideMetres(c, Math.abs(e.h))}</small>` +
+    `<small class="d">${c.dayKey(e.t) === c.dayKey(c.now) ? '&nbsp;' : tideDate(c, e.t, { weekday: 'short', day: 'numeric' })}</small></span>`).join('');
+  return `<div class="fiche port" role="dialog" aria-label="${port.name}"><div class="fh"><div class="fn"><b>${port.name}</b><small>${tidePortWords(c, now)}</small></div>` +
+    `<button class="x" data-sheet-close aria-label="${c.t('mp_close')}">${glyph('croix', 14, P.t2, 2.4)}</button></div>${curve}${next ? `<div class="pex">${next}</div>` : ''}<div class="wnote">${c.t('mp_tide_port_note')}</div></div>`;
 }
 
 function pageMap(c) {
@@ -9735,26 +10262,28 @@ function pageMap(c) {
   const words = { nogl: 'mp_no_gl', error: 'mp_error', loading: 'mp_loading' }[c.mapState];
   const sel = c.mapSelected;
   const list = !sel && c.placesOpen && c.savedReady ? placesPanel(c) : '';
-  const sheet = sel?.spot ? mapSpotSheet(c, sel.spot) : sel?.place ? mapPlaceSheet(c, sel.place) : sel?.town ? mapTownSheet(c, sel.town) : sel?.wind ? mapWindSheet(c, sel.wind)
+  const sheet = sel?.port ? mapPortSheet(c, sel.port) : sel?.spot ? mapSpotSheet(c, sel.spot) : sel?.place ? mapPlaceSheet(c, sel.place) : sel?.town ? mapTownSheet(c, sel.town) : sel?.wind ? mapWindSheet(c, sel.wind)
     : sel?.point ? mapPointSheet(c, sel.point) : list;
   // The layers over the map (the website's rail, the app's menu): a button at the top left, its menu under it; the bar of the
   // moments at the bottom while the towns are shown and no sheet covers it.
-  const on = c.mapLayers || MAP_LAYERS_ON, ready = !c.mapState, layers = MAP_LAYER_IDS.filter((id) => (id !== 'towns' || c.townsAvailable !== false) && (id !== 'flow' || !c.flowOff) && (id !== 'wind' || !c.windOff) && (id !== 'tide' || !c.tideOff) && (id !== 'radar' || !c.radarOff));
+  // `drawn`: the layers chosen, less those held back while the tides are shown.
+  const on = c.mapLayers || MAP_LAYERS_ON, drawn = c.mapDrawn || on, ready = !c.mapState, layers = MAP_LAYER_IDS.filter((id) => (id !== 'towns' || c.townsAvailable !== false) && (id !== 'flow' || !c.flowOff) && (id !== 'wind' || !c.windOff) && (id !== 'tide' || !c.tideOff) && (id !== 'radar' || !c.radarOff));
   const button = ready && layers.length ? `<button class="clq${c.mapMenu ? ' open' : ''}" data-layers aria-expanded="${!!c.mapMenu}" aria-label="${c.t('mp_layers')}" title="${c.t('mp_layers')}">${glyph('calques', 18, c.mapMenu ? P.accent : P.t2, 2)}</button>` : '';
   const menu = button && c.mapMenu ? `<div class="clq-menu" role="menu" aria-label="${c.t('mp_layers')}"><div class="t">${c.t('mp_layers')}</div>` + layers.map((id) =>
     `<button role="menuitemcheckbox" aria-checked="${!!on[id]}" data-layer="${id}"><span class="bx">${on[id] ? glyph('coche', 13, P.sur, 3) : ''}</span>` +
-    `<span>${c.t(`mp_l_${id}`)}${id === 'towns' && on.towns && c.townsPaused ? `<small>${c.t('mp_towns_paused')}</small>` : ''}</span></button>` +
-    (id === 'tide' && on.tide ? tideStyleButtons(c, c.tide?.style || 'shaded', 'tide-styles') : '')).join('') + '</div>' : '';
+    `<span>${c.t(`mp_l_${id}`)}${on[id] && !drawn[id] ? `<small>${c.t('mp_tide_menu_held')}</small>` : id === 'towns' && on.towns && c.townsPaused ? `<small>${c.t('mp_towns_paused')}</small>` : ''}</span></button>`).join('') + '</div>' : '';
   const places = ready && c.savedReady ? `<button class="clq lx${c.placesOpen ? ' open' : ''}" data-places aria-expanded="${!!c.placesOpen}" aria-label="${c.t('mp_places')}" title="${c.t('mp_places')}" style="top:${button ? 50 : 8}px">` +
     `${glyph('repere', 18, c.placesOpen ? P.accent : P.t2, 2)}</button>` : '';
-  const hint = ready && c.pickHint && c.savedReady && !sheet && !c.mapMenu ? `<div class="pick-hint">${glyph('repere', 14, P.accent, 2.2)}<span>${c.t('mp_pick_hint')}</span></div>` : '';
-  const bar = ready && on.towns && c.townsAvailable !== false && !sheet ? momentsBar(c) : '';
-  const radar = ready && on.radar && !c.radarOff && !sheet ? radarPanel(c) : '';
-  const tide = ready && on.tide && !c.tideOff && !sheet ? tidePanel(c) : '';
+  // The tides: their questions stay at the top while a sheet covers the time at the bottom, and their figures come under the map.
+  const tides = ready && on.tide && !c.tideOff, tide = !tides ? '' : !sheet ? tidePanel(c) : c.tide?.status === 'ok' ? tideTabs(c) : '';
+  const hint = ready && c.pickHint && c.savedReady && !sheet && !tide && !c.mapMenu ? `<div class="pick-hint">${glyph('repere', 14, P.accent, 2.2)}<span>${c.t('mp_pick_hint')}</span></div>` : '';
+  const bar = ready && drawn.towns && c.townsAvailable !== false && !sheet ? momentsBar(c) : '';
+  const radar = ready && drawn.radar && !c.radarOff && !sheet ? radarPanel(c) : '';
+  const details = tides && c.tide?.status === 'ok' ? `<div class="marees${c.wide ? ' large' : c.W < 400 ? ' serre' : ''}" style="${tideInks(c)}">${tideDetails(c)}</div>` : '';
   const W = WIND_COLOURS[c.dark ? 'dark' : 'light'], S = MAP_COLOURS[c.dark ? 'dark' : 'light'];
   const inks = W.w.map((x, i) => `--w${i + 1}:${x}`).join(';') + `;--won1:${W.on1};--s-surface:${S.surface};--s-ink:${S.ink};--s-accent:${S.accent}`;
-  return `<div class="carte-page" style="${inks}"><div class="carte-zone">` +
-    `${words ? `<div class="carte-msg">${c.t(words)}</div>` : ''}${button}${places}${menu}${hint}${tide}${radar}${bar}${sheet}</div>${ready ? mapLegend(c) : ''}${mapCredit(c)}</div>`;
+  return `<div class="carte-page${on.tide && !c.tideOff && !['off', 'failed'].includes(c.tide?.status) ? ' avec-marees' : ''}" style="${inks}"><div class="carte-zone">` +
+    `${words ? `<div class="carte-msg">${c.t(words)}</div>` : ''}${button}${places}${menu}${hint}${tide}${radar}${bar}${sheet}</div>${details}${ready ? mapLegend(c) : ''}${mapCredit(c)}</div>`;
 }
 const placesKept = new Map(); // the places of each entry, for every card of the page
 
@@ -9903,14 +10432,14 @@ class VigieCard extends HTMLElement {
 
   // A page still longer than the card once fitted (the Surf and Wind tabs, the Risks of the place, the table of the Area of a
   // station, cut at its last row: 2026-12-20) makes the card as high as it, rather than scrolling inside it; measured again when
-  // a part of the page opens or closes (the information of the beach) or an hour of the Sea or Mountain page is chosen. Never the
-  // Map page, whose map fills the card. The host keeps its height while the page is measured at 824 px (`_hold`), so a
+  // a part of the page opens or closes (the information of the beach) or an hour of the Sea or Mountain page is chosen. The Map
+  // page only for the figures of the tides under its map: else the map fills the card. The host keeps its height while the page is measured at 824 px (`_hold`), so a
   // dashboard scrolled down to a grown card does not jump up at each drawing.
   _grow() {
     const card = this.shadowRoot?.querySelector('ha-card'), page = card?.querySelector('.page');
     if (card && page) {
       this._hold();
-      card.classList?.toggle?.('grand', !card.classList?.contains?.('court') && this._page !== 'map' && page.scrollHeight > page.clientHeight + 1);
+      card.classList?.toggle?.('grand', !card.classList?.contains?.('court') && (this._page !== 'map' || !!page.querySelector?.('.marees')) && page.scrollHeight > page.clientHeight + 1);
     }
     if (this.style) this.style.minHeight = '';
   }
@@ -10036,7 +10565,7 @@ class VigieCard extends HTMLElement {
 
   _idle() {
     this._clockSync();
-    if (this._page === 'map' && this._gl && this._mapLayersOn().towns && Date.now() >= (this._townsNextAt || Infinity) && !document.hidden) this._fetchTowns(true);
+    if (this._page === 'map' && this._gl && this._mapLayersDrawn().towns && Date.now() >= (this._townsNextAt || Infinity) && !document.hidden) this._fetchTowns(true);
     if (this._gl) { this._flowSync(); this._windSync(); this._tideSync(); this._radarSync(); } // the wind, the tide, the radar's images; stopped off the page
     if (this._page === 'map' && this._gl && !document.hidden && Date.now() >= (this._mineNextAt || 0)) this._fetchMine(true);
     const idle = this._config?.idle || 'return';
@@ -10050,7 +10579,7 @@ class VigieCard extends HTMLElement {
     } else if (idle === 'return' && quiet >= IDLE_RETURN_MS) {
       // Back to the opening page, its strips back to now.
       const start = this._startPage(), scrolled = Object.values(this._defil || {}).some(Boolean);
-      if (start && (this._page !== start || scrolled)) { this._page = start; if (start === 'place') this._placeView = this._startTab(); this._defil = {}; this._render(); }
+      if (start && (this._page !== start || scrolled)) { this._page = start; if (start === 'place') this._placeView = this._startTab(); this._defil = {}; this._tideT = this._tideFrom = null; this._render(); }
     }
   }
   // The clock of the home page, the time of the place: its minute as it changes, the whole card at midnight (the date, the band of
@@ -10388,7 +10917,9 @@ class VigieCard extends HTMLElement {
     const items = [];
     const home = this._data?.point?.coordinates;
     if (num(home?.lat) && num(home?.lon)) items.push({ id: HOME_ID, name: this._config?.name || placeName(this._data?.title), lat: home.lat, lon: home.lon, home: true, temp: pointTemp(this._data?.point) });
-    for (const p of savedOf(this._saved)) items.push({ ...p, temp: pointTemp(townsKept.get(`${key}|${cellKey(townCell(p.lat, p.lon))}`)?.weather) });
+    const held = this._tidesFirst(); // the tides alone: the mark of the home, a landmark, without its name
+    const b = held && this._tidePorts?.data ? map.getBounds() : null, ports = b ? tidePortsIn([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]) : [];
+    for (const p of savedOf(this._saved)) if (!held || (sel?.kind === 'mine' && sel.id === p.id)) items.push({ ...p, temp: pointTemp(townsKept.get(`${key}|${cellKey(townCell(p.lat, p.lon))}`)?.weather) });
     const pick = sel?.kind === 'point' ? sel.point : null;
     // The pins of the spots are laid first: a place's name gives way to them (its mark stays), and the mark of the home, only
     // a landmark, is left out where it would cover one.
@@ -10400,6 +10931,8 @@ class VigieCard extends HTMLElement {
         const p = map.project([it.lon, it.lat]);
         if (p.x < -20 || p.y < -20 || p.x > W + 20 || p.y > H + 20) continue;
         if (it.home && hits([p.x - 13, p.y - 13, p.x + 13, p.y + 13])) continue;
+        // nor over a port of the tides, whose point and label are there already
+        if (it.home && held && ports.some((port) => { const q = map.project([port.lon, port.lat]); return Math.hypot(q.x - p.x, q.y - p.y) < 28; })) continue;
         const on = sel?.kind === 'mine' && sel.id === it.id;
         const text = `<span class="mnom">${esc(it.name)}</span>${num(it.temp) ? `<b style="color:${tempColour(c.P, it.temp)}">${c.fmt(it.temp)}°</b>` : ''}`;
         // Its name on the right of its mark, or on the left near the right edge; cut (its temperature kept) where the map ends,
@@ -10408,7 +10941,7 @@ class VigieCard extends HTMLElement {
         const sides = [[false, Math.min(full, W - 4 - (p.x - 13))], [true, Math.min(full, p.x + 13 - 4)]].filter(([, w]) => w >= least)
           .sort((a, b) => (b[1] === full) - (a[1] === full));
         const boxOf = ([flip, w]) => (flip ? [p.x + 13 - w, p.y - 13, p.x + 13, p.y + 13] : [p.x - 13, p.y - 13, p.x - 13 + w, p.y + 13]);
-        const side = sides.find((sd) => !hits(boxOf(sd))) || (on ? sides[0] : null);
+        const side = held && it.home ? null : sides.find((sd) => !hits(boxOf(sd))) || (on ? sides[0] : null);
         const box2 = side ? boxOf(side) : [p.x - 13, p.y - 13, p.x + 13, p.y + 13], flip = !!side?.[0];
         taken.push(box2); boxes.push(box2);
         room.push([it, Math.round(box2[2] - box2[0]), 26, flip ? 'right' : 'left', [flip ? 13 : -13, 0]]);
@@ -10504,8 +11037,10 @@ class VigieCard extends HTMLElement {
     if (!this._mapBox) {
       const box = (this._mapBox = document.createElement('div'));
       box.className = 'carte-box';
-      box.innerHTML = '<div class="carte-gl"></div><div class="carte-towns"></div><div class="carte-pins"></div><div class="carte-mine"></div><div class="carte-wind"></div>';
+      box.innerHTML = '<div class="carte-gl"></div><div class="carte-towns"></div><div class="carte-pins"></div><div class="carte-mine"></div><div class="carte-wind"></div><div class="carte-tides"></div>';
       box.addEventListener('click', (ev) => {
+        const port = ev.target.closest('[data-tide-port]');
+        if (port) { ev.stopPropagation(); this._tideStop(); this._mapSelect('port', port.dataset.tidePort); return; }
         const badge = ev.target.closest('[data-wind]'), w = badge ? (this._windShown || []).find((x) => x.id === badge.dataset.wind) : null;
         if (w) { ev.stopPropagation(); this._mapSelect('wind', w.id, { wind: w }); return; }
         const pin = ev.target.closest('[data-pin]');
@@ -10580,8 +11115,8 @@ class VigieCard extends HTMLElement {
         this._glStyleError = false;
         this._render();
       });
-      map.on('move', () => { this._mapPinsLayout(); this._mapMineLayout(); this._mapTownsMove(); this._mapWindMove(); });
-      map.on('moveend', () => { this._mapThin(); this._mapPinsLayout(); this._mapMineLayout(); this._mapWindLayout(); this._mapTownsLayout(); this._flowSync(); this._windSync(); this._tideSync(); this._radarSync(); });
+      map.on('move', () => { this._mapPinsLayout(); this._mapMineLayout(); this._mapTownsMove(); this._mapWindMove(); this._tidePortsMove(); });
+      map.on('moveend', () => { this._mapThin(); this._mapPinsLayout(); this._mapMineLayout(); this._mapWindLayout(); this._mapTownsLayout(); this._flowSync(); this._windSync(); this._tideMoved(); this._radarSync(); });
       this._radarListen(map);
       // The towns once the map rests with its tiles (a gesture's end, a tile come late): read from the tiles, not from the names.
       map.on('idle', () => this._mapTowns());
@@ -10638,6 +11173,10 @@ class VigieCard extends HTMLElement {
   _mapView() {
     const kept = keptOf(this._config).map((id) => this._mapSpot(id)).filter(Boolean).map((s) => [s.lon, s.lat]);
     const co = this._data?.point?.coordinates;
+    if (this._tidesOn()) { // the tides are read from further away
+      const at = kept[0] || (num(co?.lon) && num(co?.lat) ? [co.lon, co.lat] : null);
+      return !at || tidesOfFrance(at) ? { bounds: [[TIDE_FRANCE[0], TIDE_FRANCE[1]], [TIDE_FRANCE[2], TIDE_FRANCE[3]]], fitBoundsOptions: { padding: TIDE_ROOM } } : { center: at, zoom: TIDE_FAR_ZOOM };
+    }
     const pts = kept.length ? kept : num(co?.lon) && num(co?.lat) ? [[co.lon, co.lat]] : [];
     if (pts.length === 1) return { center: pts[0], zoom: 9.6 };
     if (!pts.length) return { center: [-2.2, 46.6], zoom: 4.6 };
@@ -10700,6 +11239,8 @@ class VigieCard extends HTMLElement {
     this._placeSource = undefined;
     this._mapThin();
     this._drawn = this._mapDrawKey();
+    this._heldBack = false; // a new style shows its layers
+    this._mapHold();
     this._mapPinsLayout();
   }
   _mapDrawKey() { return `${this._mapActNow()}|${this._mapAt || 0}|${this._places?.at || 0}`; }
@@ -10747,10 +11288,10 @@ class VigieCard extends HTMLElement {
     if (!map || !box || !c) return;
     const spots = Array.isArray(this._mapData?.spots) ? this._mapData.spots.filter((s) => s && num(s.lat) && num(s.lon)) : [];
     const W = box.clientWidth, H = box.clientHeight, act = this._mapActNow(), S = MAP_COLOURS[this._glTheme || 'dark'];
-    const kept = keptOf(this._config), sel = this._mapSel?.kind === 'spot' ? this._mapSel.id : null;
+    const held = this._tidesFirst(), kept = held ? [] : keptOf(this._config), sel = this._mapSel?.kind === 'spot' ? this._mapSel.id : null;
     let html = '';
     const room = []; // [spot, width, height, anchor, offset] of each pin and star drawn
-    if (W && H && map.getZoom() >= 8) {
+    if (W && H && map.getZoom() >= 8 && !held) {
       const taken = [];
       const order = [...spots].sort((a, b) => (b.id === sel) - (a.id === sel) || kept.includes(b.id) - kept.includes(a.id) || mapBand(b, act) - mapBand(a, act));
       for (const s of order) {
@@ -10790,7 +11331,7 @@ class VigieCard extends HTMLElement {
       const p = map.project([s.lon, s.lat]), x = p.x + off[0], y = p.y + off[1];
       return anchor === 'right' ? [x - w, y - h / 2, x, y + h / 2] : anchor === 'left' ? [x, y - h / 2, x + w, y + h / 2] : [x, y - h, x + w, y];
     });
-    this._mapRoom([...room, ...(this._mineRoom || []), ...(this._windRoom || []), ...(this._townRoom || [])]);
+    this._mapRoom([...room, ...(this._mineRoom || []), ...(this._windRoom || []), ...(this._townRoom || []), ...(this._portRoom || [])]);
   }
   // The pins and stars given to MapLibre as obstacles, only when they changed (a move redraws them, rarely changes them).
   _mapRoom(room) {
@@ -10811,7 +11352,7 @@ class VigieCard extends HTMLElement {
     if (Date.now() - (this._pickAt || 0) < PICK_QUIET_MS) return; // the end of the touch that picked a point
     if (this._mapMenu) { this._mapMenu = false; this._render(); return; } // a touch beside the menu of the layers closes it
     if (this._placesOpen && !this._mapSel) { this._placesOpen = false; this._render(); return; }
-    const map = this._gl, p = e.point, layers = MAP_LAYERS.filter((l) => map.getLayer(l));
+    const map = this._gl, p = e.point, layers = this._tidesFirst() ? [] : MAP_LAYERS.filter((l) => map.getLayer(l));
     const f = layers.length ? map.queryRenderedFeatures([[p.x - 10, p.y - 10], [p.x + 10, p.y + 10]], { layers })[0] : null;
     if (!f) { if (this._mapSel) this._mapSelect(null); return; }
     this._mapSelect(f.layer.id === 'spot-dot' ? 'spot' : 'place', f.properties?.id);
@@ -10826,6 +11367,7 @@ class VigieCard extends HTMLElement {
     this._savedError = null;
     this._pillKey = null; // the pill of the sheet is drawn chosen
     this._windKey = null;
+    this._portKey = null;
     this._mapPanned = null;
     this._render();
   }
@@ -10836,7 +11378,7 @@ class VigieCard extends HTMLElement {
     if (!sel || !map || !sheet || !zone || this._mapPanned === `${sel.id}|${sheet.offsetHeight}`) return;
     this._mapPanned = `${sel.id}|${sheet.offsetHeight}`;
     const at = sel.kind === 'spot' ? this._mapSpot(sel.id) : sel.kind === 'town' ? sel.town : sel.kind === 'wind' ? sel.wind : sel.kind === 'point' ? sel.point
-      : sel.kind === 'mine' ? savedOf(this._saved).find((x) => x.id === sel.id) : (this._places?.list || []).find((x) => x.id === sel.id);
+      : sel.kind === 'port' ? TIDE_PORTS.find((x) => x.id === sel.id) : sel.kind === 'mine' ? savedOf(this._saved).find((x) => x.id === sel.id) : (this._places?.list || []).find((x) => x.id === sel.id);
     if (!at) return;
     const p = map.project([at.lon, at.lat]), free = zone.clientHeight - sheet.offsetHeight - 8;
     if (free > 60 && (p.y > free - 16 || p.y < 16)) map.panBy([0, Math.round(p.y - free / 2)], { duration: 200 });
@@ -10860,7 +11402,7 @@ class VigieCard extends HTMLElement {
     this._towns = []; this._pills = []; this._townsKey = null; this._pillKey = null; this._townRoom = []; this._pinRoom = []; this._pinBoxes = [];
     this._mineRoom = []; this._mineBoxes = []; clearTimeout(this._press?.timer); this._press = null;
     this._flowEngine?.destroy(); this._flowEngine = null; this._windShown = []; this._windBoxes = []; this._windRoom = []; this._windKey = null;
-    this._tideStop(); this._tidePainter?.destroy(); this._tidePainter = null;
+    this._tideStop(); this._tidePainter?.destroy(); this._tidePainter = null; this._tideDrawn = null; this._portRoom = []; this._portShown = []; this._portKey = null; this._heldBack = false;
     this._radarStop(); this._radarIds = null; this._radarMoved = false; this._radarMoves = (this._radarMoves || 0) + 1;
   }
 
@@ -10875,10 +11417,35 @@ class VigieCard extends HTMLElement {
     }
     return this._mapOn;
   }
+  // The layers drawn: those chosen, less the others while the tides are read alone.
+  _mapLayersDrawn() {
+    const on = this._mapLayersOn();
+    return this._tidesFirst() ? { tide: true } : on;
+  }
+  _tidesOn() { return !!this._mapLayersOn().tide && !this._tideOff; }
+  // Whether the tides are on and hold the spots and the other layers back: not once those are asked for (`_tideOthers`), nor
+  // when there is no tide to show.
+  _tidesFirst() {
+    const t = this._tideState;
+    return this._tidesOn() && !this._tideOthers && !(t && (['off', 'failed'].includes(t.status) || (t.gridError && !t.grid)));
+  }
+  // The spots and the places leave the map, or come back to it, and the other layers with them.
+  _mapHold() {
+    const map = this._gl, held = this._tidesFirst();
+    if (!map || held === !!this._heldBack) return;
+    this._heldBack = held;
+    for (const id of ['bath-dot', 'place-dot', 'spot-dot', 'spot-label', 'bath-label']) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', held ? 'none' : 'visible');
+    this._townsKey = null; this._windKey = null; this._pillKey = null;
+    this._mapPinsLayout(); this._mapMineLayout(); this._mapWindLayout(); this._mapTowns(); this._mapTownsLayout();
+    this._flowSync(); this._windSync(); this._radarSync();
+  }
   _mapToggle(id) {
     if (!MAP_LAYER_IDS.includes(id)) return;
-    const on = this._mapLayersOn();
-    on[id] = !on[id];
+    const on = this._mapLayersOn(), held = this._tidesFirst();
+    // A layer held back is ticked already: a touch on it brings the layers back, it does not turn it off unseen.
+    if (id === 'tide' || !held || !on[id]) on[id] = !on[id];
+    if (id === 'tide') { this._tideOthers = false; if (!on.tide && this._mapSel?.kind === 'port') this._mapSel = null; }
+    else if (held) this._tideOthers = true;
     try { localStorage.setItem(MAP_LAYERS_KEY, JSON.stringify(on)); } catch (err) { /* a browser that keeps nothing: for this visit */ }
     this._touched = Date.now();
     if (id === 'towns') { this._townsKey = null; if (!on.towns && this._mapSel?.kind === 'town') this._mapSel = null; this._mapTowns(); }
@@ -10887,6 +11454,7 @@ class VigieCard extends HTMLElement {
     if (id === 'radar') this._radarSync();
     if (id === 'flow' || id === 'wind') { this._flowSync(); this._windSync(); this._windKey = null; this._mapWindLayout(); this._mapTownsLayout(); }
     this._render();
+    if (id === 'tide' && on.tide) this._tideStepBack(); // once the map has the size it keeps
   }
   // The towns the background names in view at this zoom, the most important first (the capital, the cities, the towns, the
   // villages), none whose pill would touch another's (vigie-web `TownMarkers.inView`); their weather asked when one is new.
@@ -10896,7 +11464,7 @@ class VigieCard extends HTMLElement {
     const W = box.clientWidth, H = box.clientHeight, zoom = map.getZoom(), seen = new Map();
     // The source of the background's places, read once a style (`getStyle` copies the whole style).
     if (this._placeSource === undefined) this._placeSource = (map.getStyle()?.layers || []).find((l) => l.type === 'symbol' && l['source-layer'] === 'place')?.source || null;
-    const on = this._mapLayersOn().towns && !this._townsOff, source = on ? this._placeSource : null;
+    const on = this._mapLayersDrawn().towns && !this._townsOff, source = on ? this._placeSource : null;
     if (source && W && H) {
       for (const f of map.querySourceFeatures(source, { sourceLayer: 'place' })) {
         const p = f.properties || {}, cls = String(p.class);
@@ -11119,7 +11687,7 @@ class VigieCard extends HTMLElement {
     const taken = [...(this._pinBoxes || []), ...(this._mineBoxes || []), ...(this._windBoxes || []), ...spots.map((s) => { const p = map.project([s.lon, s.lat]); return [p.x - 7, p.y - 7, p.x + 7, p.y + 7]; }),
       [0, 0, 46, 46], [W - 46, 0, W, 76], [0, H - (this._mapFoot || 0), W, H]]; // the layers' button, the zoom's, the bar of moments
     const shown = [], room = [];
-    if (this._mapLayersOn().towns && !this._townsOff) {
+    if (this._mapLayersDrawn().towns && !this._townsOff) {
       for (const t of this._towns || []) {
         const k = `${key}|${cellKey(townCell(t.lat, t.lon))}`, r = townAt(townsKept.get(k), townsNowKept.get(k), m, nowS, Date.now());
         if (!r) continue;
@@ -11133,7 +11701,7 @@ class VigieCard extends HTMLElement {
       }
     }
     this._townRoom = room;
-    this._mapRoom([...(this._pinRoom || []), ...(this._mineRoom || []), ...(this._windRoom || []), ...room]);
+    this._mapRoom([...(this._pinRoom || []), ...(this._mineRoom || []), ...(this._windRoom || []), ...room, ...(this._portRoom || [])]);
     const look = `${c.dark}|${c.lang}|${c.P.iconStyle || ''}|${sel}|${JSON.stringify(shown.map((s) => [s.t.id, s.t.dx, s.r]))}`;
     if (look !== this._pillKey) {
       this._pillKey = look;
@@ -11148,7 +11716,7 @@ class VigieCard extends HTMLElement {
   // page, the card or the browser's tab is not seen; taken away when the layer is turned off or the map is dropped. The list of
   // the grids is asked again every 10 minutes and when the hour turns; an image is read once for every card of the page.
   _flowSync() {
-    const map = this._gl, on = this._mapLayersOn().flow && !this._flowOff;
+    const map = this._gl, on = this._mapLayersDrawn().flow && !this._flowOff;
     if (!on || !map) { this._flowEngine?.destroy(); this._flowEngine = null; return; }
     if (!this._glReady || this._page !== 'map' || !this.isConnected || document.hidden) { this._flowEngine?.run(false); return; }
     const f = (this._flowState ??= { field: null, status: 'idle', at: 0, asking: new Set(), failed: new Map(), grids: {} });
@@ -11212,7 +11780,7 @@ class VigieCard extends HTMLElement {
   // and every 6 minutes (as they measure); a read that fails keeps what was read and is tried again a minute later.
   _windSync() {
     const map = this._gl;
-    if (!map || !this._glReady || !this._mapLayersOn().wind || this._windOff || this._page !== 'map' || !this.isConnected || document.hidden) return;
+    if (!map || !this._glReady || !this._mapLayersDrawn().wind || this._windOff || this._page !== 'map' || !this.isConnected || document.hidden) return;
     const w = (this._windState ??= { box: null, at: 0, asking: false, read: false, error: false, points: [], measured: null, attribution: null });
     const b = map.getBounds(), view = [clamp(b.getWest(), -180, 180), clamp(b.getSouth(), -90, 90), clamp(b.getEast(), -180, 180), clamp(b.getNorth(), -90, 90)];
     const age = Date.now() - w.at;
@@ -11245,7 +11813,7 @@ class VigieCard extends HTMLElement {
   _mapWindLayout() {
     const map = this._gl, box = this._mapBox?.querySelector('.carte-wind'), c = this._mapC;
     if (!map || !box || !c) return;
-    const on = this._mapLayersOn().wind && !this._windOff, W = box.clientWidth, H = box.clientHeight, r = badgeRadius(map.getZoom());
+    const on = this._mapLayersDrawn().wind && !this._windOff, W = box.clientWidth, H = box.clientHeight, r = badgeRadius(map.getZoom());
     const off = [[0, 0, 46, 46], [W - 46, 0, W, 76], [W - 40, H - 40, W, H], [0, H - (this._mapFoot || 0), W, H]]; // + the credits' button
     const kept = on ? declutter(this._windState?.points || [], (p) => {
       const xy = map.project([p.lon, p.lat]), b = [xy.x - r, xy.y - r, xy.x + r, xy.y + r];
@@ -11275,40 +11843,64 @@ class VigieCard extends HTMLElement {
       els[i].style.transform = `translate(${Math.round(p.x)}px,${Math.round(p.y)}px) translate(-50%,-50%)`;
     }
   }
-  // ---- open-ocean tide field (ADR 0104)
-  _tideStyleGet() {
-    if (!this._tideStyle) {
-      try { this._tideStyle = parseTideStyle(localStorage.getItem(TIDE_STYLE_KEY)); } catch (err) { this._tideStyle = 'shaded'; }
+  // ---- the map of the tides (ADR 0104)
+  _tideViewNow() {
+    if (!this._tideView) {
+      try { this._tideView = parseTideView(localStorage.getItem(TIDE_VIEW_KEY)); localStorage.removeItem(TIDE_OLD_KEY); } catch (err) { this._tideView = 'now'; }
     }
-    return this._tideStyle;
+    return this._tideView;
   }
-  _tideChooseStyle(style) {
-    if (!TIDE_FIELD_STYLES.includes(style)) return;
-    this._tideStyle = style;
-    try { localStorage.setItem(TIDE_STYLE_KEY, style); } catch (err) { /* ignore storage errors */ }
-    this._tideDraw();
-    if (this._page === 'map') this._render();
+  _tideChooseView(view) {
+    this._tideView = parseTideView(view);
+    try { localStorage.setItem(TIDE_VIEW_KEY, this._tideView); } catch (err) { /* a browser that keeps nothing: for this visit */ }
+    this._tideStop();
+    this._render();
+    this.shadowRoot.querySelector('.tide-tabs [aria-pressed="true"]')?.focus({ preventScroll: true });
+  }
+  // The moments that can be shown. `t`: the one asked (`_tideT`, null: now); `base`: the first of the slider, the hour under way
+  // or, for a day further than two days ahead, its midnight at the place; `last`: the end of what can be drawn.
+  _tideTime() {
+    const t = this._tideState, nowS = t?.nowS ?? Math.floor(Date.now() / 1000), last = Math.floor(Math.min(nowS + TIDE_REACH_S, t?.meta ? tideUntil(t.meta) : Infinity) / 3600) * 3600;
+    const base = this._tideFrom ?? Math.floor(nowS / 3600) * 3600, steps = clamp(Math.floor((last - base) / 3600), 1, TIDE_SLIDER_H);
+    const isNow = !num(this._tideT), at = isNow ? nowS : this._tideT;
+    return { t: at, isNow, base, last, steps, value: isNow ? 0 : clamp(Math.round((at - base) / 3600), 0, steps) };
+  }
+  // What the panel and the labels are written with.
+  _tideInfo(c) {
+    const t = this._tideState || {}, p = this._tidePorts || {}, b = this._gl?.getBounds?.(), data = p.data || null, time = this._tideTime();
+    const near = b ? tidePortsIn([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]).map((x) => x.id) : [];
+    return { ...time, status: t.status || 'idle', view: this._tideViewNow(), playing: !!t.playing, near, data: near.length ? data : null, portsFailed: !!p.failed,
+      coefficient: near.length && data ? coefficientAt(data.coefficients, time.t) : null, lon: this._gl?.getCenter?.().lng ?? c.point?.coordinates?.lon ?? 0,
+      held: this._tidesFirst(), others: !!this._tideOthers, model: t.meta?.model || null, gridError: t.gridError && t.gridError.key === t.want ? t.gridError.kind : null };
   }
   _tideSync() {
-    const map = this._gl, on = this._mapLayersOn().tide && !this._tideOff;
+    const map = this._gl, on = this._tidesOn();
     if (!on || !map) {
       this._tideStop();
       this._tidePainter?.clear();
       this._tideDrawn = null;
-      if (!on) this._tideState = null;
+      if (!on) { this._tideState = null; this._tideT = this._tideFrom = null; }
       return;
     }
     if (!this._glReady || this._page !== 'map' || !this.isConnected || document.hidden) { this._tideStop(); return; }
-    const t = (this._tideState ??= { status: 'idle', at: 0, asking: false, meta: null, box: null, grid: null, askingBox: null, failed: new Map(), playing: false, timer: null, baseUtc: Math.floor(Date.now() / 1000), want: null, gridError: null });
-    const now = Date.now();
-    // "Now" follows the clock: 5 minutes after the moment drawn, the moment moves on (and the offset chosen with it).
-    if (!t.playing && Math.abs(now / 1000 - t.baseUtc) >= TIDE_FOLLOW_S) { t.baseUtc = Math.floor(now / 1000); this._tideShow(); }
+    const now = Date.now(), nowS = Math.floor(now / 1000);
+    const t = (this._tideState ??= { status: 'idle', at: 0, asking: false, meta: null, box: null, grid: null, askingBox: null, failed: new Map(), playing: false, nowS, shown: null, want: null, gridError: null });
+    // "Now" follows the clock: 5 minutes after the moment drawn, it moves on, and a moment chosen that is past is left for it.
+    if (!t.playing && Math.abs(nowS - t.nowS) >= TIDE_FOLLOW_S) {
+      t.nowS = nowS;
+      if (num(this._tideFrom) && this._tideFrom <= nowS) this._tideFrom = null;
+      if (num(this._tideT) && this._tideT <= nowS) this._tideT = null;
+      this._tideShow();
+    }
+    // Constants past their week (an instance long out of reach) draw nothing: a tide computed with them would be a wrong one.
+    if (t.meta && nowS > tideUntil(t.meta)) { t.meta = null; t.grid = null; t.status = 'failed'; this._tideStop(); this._tidePainter?.clear(); this._tideDrawn = null; this._renderSoon(); }
     if (!t.asking && (!t.at || now - t.at > (t.status === 'failed' ? LAYER_RETRY_MS : TIDE_META_FRESH_MS))) this._fetchTideMeta();
     if (!t.meta) return;
-    const b = map.getBounds();
-    const box = snapTideBox([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]);
-    const key = `${t.meta.version}|${box}`;
-    if (t.want !== key) { t.want = key; if (t.gridError && this._page === 'map') this._render(); }
+    const b = map.getBounds(), view = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()];
+    const p = (this._tidePorts ??= { at: 0, asking: false, data: null, failed: false, off: false });
+    if (!p.asking && !p.off && tidePortsIn(view).length && (!p.at || now - p.at > (p.failed ? LAYER_RETRY_MS : TIDE_PORTS_FRESH_MS))) this._fetchTidePorts();
+    const box = snapTideBox(view, t.meta.latBounds), key = `${t.meta.version}|${box}`;
+    if (t.want !== key) { t.want = key; if (t.gridError) this._renderSoon(); }
     const cached = tideGridsKept.get(key);
     if (cached) {
       t.box = box; t.grid = cached;
@@ -11317,31 +11909,41 @@ class VigieCard extends HTMLElement {
       this._fetchTideGrid(t.meta, box);
     }
   }
+  // The map has moved: the labels, then another stretch of the sea.
+  _tideMoved() {
+    if (!this._tidesOn()) return;
+    const before = this._tidePortsNear;
+    this._tidePortsLayout();
+    this._tideSync();
+    this._tidePainter?.renew();
+    if (before === this._tidePortsNear) return;
+    if (!before || !this._tidePortsNear) this._renderSoon(); // the coasts of France came into view, or left it
+    else this._tideShow(); // other ports: the sentence is about those in view
+  }
   async _fetchTideMeta() {
     const t = this._tideState;
     if (!this._hass || !t) return;
     const msg = { type: 'vigie/card/tide_field' };
     if (this._config?.entry_id) msg.entry_id = this._config.entry_id;
     t.asking = true; t.at = Date.now();
+    const failed = () => {
+      t.status = t.meta ? 'ok' : 'failed';
+      if (t.meta) t.at = Date.now() - TIDE_META_FRESH_MS + LAYER_RETRY_MS;
+    };
     try {
       const a = await this._hass.callWS(msg);
       if (this._tideState !== t) return;
-      if (a?.status === 'ok') {
-        t.meta = tideFieldFromApi(a);
-        t.status = 'ok';
-      } else if (a?.status === 'off') {
-        t.meta = null; t.grid = null; t.status = 'off';
-      } else {
-        t.status = t.meta ? 'ok' : 'failed';
-        if (t.meta) t.at = Date.now() - TIDE_META_FRESH_MS + LAYER_RETRY_MS;
+      if (a?.status === 'off') { t.meta = null; t.grid = null; t.status = 'off'; }
+      else {
+        const meta = a?.status === 'ok' ? tideFieldFromApi(a) : null;
+        if (meta && Date.now() / 1000 < tideUntil(meta)) { t.meta = meta; t.status = 'ok'; } else failed();
       }
     } catch (err) {
       if (['unknown_command', 'not_found'].includes(err?.code)) this._tideOff = true;
-      t.status = t.meta ? 'ok' : 'failed';
-      if (t.meta) t.at = Date.now() - TIDE_META_FRESH_MS + LAYER_RETRY_MS;
+      failed();
     } finally { t.asking = false; }
     this._tideSync();
-    if (this._page === 'map') this._render();
+    if (this._page === 'map') this._renderSoon();
   }
   async _fetchTideGrid(meta, box) {
     const t = this._tideState, hass = this._hass;
@@ -11357,8 +11959,8 @@ class VigieCard extends HTMLElement {
       tideGridsKept.set(key, grid);
       while (tideGridsKept.size > 8) tideGridsKept.delete(tideGridsKept.keys().next().value);
       t.failed.delete(key);
-      if (t.gridError?.key === key) { t.gridError = null; if (this._page === 'map') this._render(); }
-      if (this._tideState === t && t.meta?.version === meta.version) {
+      if (t.gridError?.key === key) { t.gridError = null; if (this._page === 'map') this._renderSoon(); }
+      if (this._tideState === t && t.want === key) {
         t.box = box; t.grid = grid;
         this._tideDraw();
       }
@@ -11368,76 +11970,201 @@ class VigieCard extends HTMLElement {
       const missing = /HTTP 404/.test(String(err?.message));
       t.gridError = { key, kind: missing ? 'missing' : 'failed' };
       if (missing) t.at = Math.min(t.at, Date.now() - TIDE_META_FRESH_MS + LAYER_RETRY_MS); // perhaps a newer version: asked within a minute
-      if (this._page === 'map') this._render();
+      if (this._page === 'map') this._renderSoon();
     } finally {
       if (t.askingBox === key) t.askingBox = null;
     }
   }
-  // Drawn again only when the moment, the area, the style, the theme or the version changes, or when the background was replaced
-  // (`force`): the check every 5 s of `_idle` draws nothing new (it rebuilt up to 855 kB of prisms each time, vigie-api#427).
-  _tideDraw(force = false) {
-    const map = this._gl, t = this._tideState;
-    if (!map || !this._mapLayersOn().tide || this._tideOff || !t?.meta || !t?.grid) return;
-    if (!map.getStyle()) return;
-    const theme = this._glTheme || (this._dark ? 'dark' : 'light'), style = this._tideStyleGet();
-    const offsetH = num(this._tideOffsetH) ? this._tideOffsetH : 0;
-    const baseUtc = t.baseUtc || Math.floor(Date.now() / 1000);
-    const at = baseUtc + offsetH * 3600, drawn = `${t.meta.version}|${t.box}|${at}|${style}|${theme}`;
-    if (!force && this._tideDrawn === drawn && this._tidePainter) return;
-    if (!this._tidePainter) this._tidePainter = new TideFieldPainter();
-    this._tidePainter.attach(map, () => map.getStyle()?.layers?.find((l) => l.type === 'symbol')?.id);
-    this._tidePainter.setTheme(theme);
-    this._tidePainter.draw(t.meta, t.grid, at, style);
-    this._tideDrawn = drawn;
+  // The hours of the ports of France, asked while one of them is in view. An integration without the command, or an instance
+  // without the website, has none: the map says the tide without them.
+  async _fetchTidePorts() {
+    const p = this._tidePorts;
+    if (!this._hass || !p) return;
+    const msg = { type: 'vigie/card/tide_ports' };
+    if (this._config?.entry_id) msg.entry_id = this._config.entry_id;
+    p.asking = true; p.at = Date.now();
+    try {
+      const a = await this._hass.callWS(msg), data = a?.status === 'ok' ? tidePortsOf(a) : null;
+      p.off = a?.status === 'off';
+      p.failed = !data && !p.off;
+      if (data) p.data = data;
+    } catch (err) {
+      p.off = ['unknown_command', 'not_found'].includes(err?.code);
+      p.failed = !p.off;
+    } finally { p.asking = false; }
+    this._portKey = null;
+    if (this._page === 'map') this._renderSoon();
   }
+  // Turned on over a town or a spot, the tides step back to where they are read: the coasts where one high water is seen to
+  // travel, or a sea.
+  _tideStepBack() {
+    const map = this._gl;
+    if (!map || !this._glReady) return;
+    const at = map.getCenter(), calm = !!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    if (tidesOfFrance([at.lng, at.lat])) map.fitBounds([[TIDE_FRANCE[0], TIDE_FRANCE[1]], [TIDE_FRANCE[2], TIDE_FRANCE[3]]], { padding: TIDE_ROOM, animate: !calm });
+    else if (map.getZoom() > TIDE_FAR_ZOOM) map.easeTo({ zoom: TIDE_FAR_ZOOM, animate: !calm });
+  }
+  // The parts of the card over the map, in pixels of the map: no label and no word is written under them.
+  _tideCovers() {
+    const zone = this.shadowRoot?.querySelector('.carte-zone');
+    if (!zone?.getBoundingClientRect) return [];
+    const o = zone.getBoundingClientRect();
+    return [...zone.querySelectorAll('.tide-tabs,.carte-tide,.carte-radar,.vt-moments,.fiche,.clq,.maplibregl-ctrl-group,.maplibregl-ctrl-attrib')]
+      .map((el) => el.getBoundingClientRect()).filter((r) => r.width && r.height).map((r) => [r.left - o.left - 4, r.top - o.top - 4, r.right - o.left + 4, r.bottom - o.top + 4]);
+  }
+  // Drawn again only when the moment, the view, the area, the theme, the labels or the version changes, or when the background was
+  // replaced (`force`): the check every 5 s of `_idle` draws nothing new.
+  _tideDraw(force = false) {
+    const map = this._gl, t = this._tideState, c = this._mapC;
+    if (!map || !this._tidesOn() || !t?.meta || !t.grid || !c || !map.getStyle()) return;
+    const theme = this._glTheme || (this._dark ? 'dark' : 'light'), view = this._tideViewNow(), run = t.run, at = run ? run.at : this._tideTime().t, isNow = !run && !num(this._tideT);
+    const key = `${t.meta.version}|${t.box}|${at}|${isNow}|${view}|${theme}|${c.lang}|${!!run}|${(this._portBoxes || []).join(';')}|${this._tideCovers().map((b) => b.map(Math.round)).join(';')}`;
+    if (!force && this._tideDrawn === key && this._tidePainter) return;
+    this._tidePainter ??= new TideFieldPainter();
+    if (force || !this._tideDrawn) this._tidePainter.attach(map, () => tideBefore(map));
+    t.shown = at;
+    this._tideDrawn = key;
+    this._tideFont ??= (typeof getComputedStyle === 'function' && getComputedStyle(this).fontFamily) || 'sans-serif';
+    this._tidePainter.draw({ meta: t.meta, grid: t.grid, view, t: at, theme, running: !!run, font: this._tideFont,
+      words: { crest: isNow ? c.t('mp_tide_crest_now') : c.t('mp_tide_crest_at', { t: plainText(c.hm(at)) }), hour: (x) => plainText(c.hm(x)), pivot: c.t('mp_tide_pivot') },
+      taken: () => [...this._tideCovers(), ...(this._mineBoxes || []), ...(this._portBoxes || [])] });
+  }
+  // Another moment, null for now: the picture runs to it from the one shown, but for a jump of more than a tide.
+  _tideGo(at, then = null) {
+    const t = this._tideState;
+    this._tideT = num(at) ? at : null;
+    if (!t) return;
+    const to = this._tideTime().t, from = t.shown ?? to, calm = !!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    cancelAnimationFrame(t.frame);
+    clearTimeout(t.timer);
+    t.run = null;
+    this._tideShow();
+    if (calm || from === to || Math.abs(to - from) > TIDE_RUN_MAX_S || !t.grid) {
+      this._tideDraw();
+      if (then) t.timer = setTimeout(then, TIDE_RUN_MS);
+      return;
+    }
+    const start = performance.now();
+    const step = (now) => {
+      if (this._tideState !== t || !this._gl) return;
+      const f = clamp((now - start) / TIDE_RUN_MS, 0, 1);
+      t.run = f < 1 || then ? { at: from + (to - from) * f } : null; // while it plays, the words come at the end only
+      this._tideDraw();
+      if (f < 1) t.frame = requestAnimationFrame(step);
+      else then?.();
+    };
+    t.frame = requestAnimationFrame(step);
+  }
+  _tideChooseHour(value) {
+    if (!num(value)) return;
+    const { base, steps } = this._tideTime(), v = clamp(Math.round(value), 0, steps);
+    this._tideGo(v || num(this._tideFrom) ? base + v * 3600 : null);
+  }
+  // A day of the two weeks, at the hour now looked at: in the slider's two days, or a slider of its own from its midnight.
+  _tideChooseDay(i) {
+    const c = this._mapC, day = c?.tide ? tideDays(c)[i] : null;
+    if (!num(day?.at)) return;
+    this._tideStop();
+    const hour = Math.floor((this._tideState?.nowS ?? c.now) / 3600) * 3600;
+    this._tideFrom = day.at > hour + TIDE_SLIDER_H * 3600 ? day.from : null;
+    this._tideGo(day.at > hour ? day.at : null);
+  }
+  // Hour after hour to the end of the slider, from its start when it is there already.
   _tidePlay(on) {
     const t = this._tideState;
     if (!on) { this._tideStop(); return; }
     if (!t || t.status !== 'ok' || !t.grid) return;
-    this._tideStop();
     t.playing = true;
-    t.baseUtc = Math.floor(Date.now() / 1000);
-    this._tideShow();
-    t.timer = setInterval(() => {
-      if (this._tideState !== t || !t.playing || !this.isConnected || document.hidden || this._page !== 'map') { this._tideStop(); return; }
-      const cur = num(this._tideOffsetH) ? this._tideOffsetH : 0;
-      const next = cur + TIDE_PLAY_STEP_H;
-      if (next > TIDE_OFFSET_MAX) t.baseUtc = Math.floor(Date.now() / 1000); // each loop from the clock's moment
-      this._tideOffsetH = next > TIDE_OFFSET_MAX ? TIDE_OFFSET_MIN : Math.round(next * 2) / 2;
-      this._tideDraw();
-      this._tideShow();
-    }, TIDE_PLAY_STEP_MS);
+    const next = () => {
+      if (this._tideState !== t || !t.playing) return;
+      if (!this.isConnected || document.hidden || this._page !== 'map') { this._tideStop(); return; }
+      const { base, steps, value } = this._tideTime();
+      if (value >= steps) { this._tideStop(); return; }
+      this._tideGo(base + (value + 1) * 3600, next);
+    };
+    const { value, steps } = this._tideTime();
+    if (value >= steps) this._tideGo(num(this._tideFrom) ? this._tideFrom : null, next); else next();
   }
   _tideStop() {
     const t = this._tideState;
-    if (t?.timer) { clearInterval(t.timer); t.timer = null; }
-    if (t?.playing) { t.playing = false; this._tideShow(); }
+    if (!t) return;
+    cancelAnimationFrame(t.frame);
+    clearTimeout(t.timer);
+    const was = t.playing || t.run;
+    t.playing = false; t.run = null;
+    if (was) { this._tideShow(); this._tideDraw(); }
   }
-  _tideChooseOffset(v) {
-    if (!num(v)) return;
-    this._tideStop();
-    this._tideOffsetH = clamp(Math.round(v * 2) / 2, TIDE_OFFSET_MIN, TIDE_OFFSET_MAX);
-    if (this._tideState) this._tideState.baseUtc = Math.floor(Date.now() / 1000);
-    this._tideDraw();
-    this._tideShow();
-  }
+  // The time, the slider, the labels and the figures under the map changed in place: the slider keeps the finger on it.
   _tideShow() {
-    const panel = this.shadowRoot?.querySelector('.carte-tide'), t = this._tideState, c = this._mapC;
-    if (!panel || !t || t.status !== 'ok' || !c) return;
-    const info = { baseUtc: t.baseUtc || Math.floor(Date.now() / 1000), offsetH: num(this._tideOffsetH) ? this._tideOffsetH : 0, playing: !!t.playing };
-    const m = tideMoment(info), old = t.meta ? tideOld(c, { referenceUtc: t.meta.referenceUtc, validDays: t.meta.validWindowDays }, m.utc) : '';
-    if (panel.dataset && panel.dataset.old !== (old ? '1' : '0')) { this._render(); return; }
-    const title = panel.querySelector('.tt'), off = panel.querySelector('.to'), slider = panel.querySelector('[data-tide-offset]'), button = panel.querySelector('[data-tide-play]');
-    if (title) title.innerHTML = tideTitle(c, info);
-    if (off) off.innerHTML = tideOffsetLabel(c, info.offsetH, m.stale);
-    if (slider && slider.value !== String(info.offsetH)) slider.value = String(info.offsetH);
-    if (button) button.outerHTML = tideButton(c, info);
+    const root = this.shadowRoot, panel = root?.querySelector('.carte-tide'), t = this._tideState, c = this._mapC;
+    if (!t || t.status !== 'ok' || !c || this._page !== 'map') return;
+    if (this._mapSel?.kind === 'port') { this._renderSoon(); return; }
+    c.tide = this._tideInfo(c);
+    const slider = panel?.querySelector('[data-tide-hour]'), button = panel?.querySelector('[data-tide-play]'), title = panel?.querySelector('.tt'), back = panel?.querySelector('[data-tide-now]');
+    if (title) title.innerHTML = tideTitle(c);
+    if (slider) { slider.max = c.tide.steps; if (Number(slider.value) !== c.tide.value) slider.value = c.tide.value; slider.setAttribute('aria-valuetext', plainText(tideTitle(c))); }
+    if (back) back.hidden = c.tide.isNow;
+    if (button && button.getAttribute('aria-pressed') !== String(c.tide.playing)) {
+      button.setAttribute('aria-pressed', String(c.tide.playing));
+      button.setAttribute('aria-label', c.t(c.tide.playing ? 'mp_tide_pause' : 'mp_tide_play'));
+      button.innerHTML = c.tide.playing ? RADAR_PAUSE : RADAR_PLAY;
+    }
+    const under = root.querySelector('.marees');
+    if (under) {
+      const day = root.activeElement?.closest?.('[data-tide-day]')?.dataset.tideDay;
+      under.innerHTML = tideDetails(c);
+      if (day !== undefined) under.querySelector(`[data-tide-day="${day}"]`)?.focus({ preventScroll: true });
+      if (!t.playing) this._grow();
+    }
+    this._tidePortsLayout();
+  }
+  // The labels of the ports: made again when what they say changed, their sides chosen when the map rests, moved with it.
+  _tidePortsLayout() {
+    const map = this._gl, box = this._mapBox?.querySelector('.carte-tides'), c = this._mapC, t = this._tideState;
+    if (!map || !box || !c) return;
+    const data = this._tidesOn() && t?.status === 'ok' && this._page === 'map' ? this._tidePorts?.data : null, b = map.getBounds(), view = this._tideViewNow(), at = this._tideTime().t;
+    const near = tidePortsIn([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]);
+    this._tidePortsNear = near.map((p) => p.id).join();
+    const list = data ? near.flatMap((port) => { const now = portNow(portExtremes(data, port.id), at); return now ? [{ port, now, text: tidePinText(c, view, now) || '' }] : []; }) : [];
+    const sel = this._mapSel?.kind === 'port' ? this._mapSel.id : null, key = `${view}|${sel}|${c.lang}|${list.map((p) => `${p.port.id}:${p.text}`).join('|')}`;
+    if (key !== this._portKey) {
+      this._portKey = key;
+      box.innerHTML = list.map(({ port, now, text }) => {
+        const said = view === 'range' ? text : tidePortWords(c, now);
+        return `<button class="vigie-port v-${view}${port.id === sel ? ' selected' : ''}" data-tide-port="${port.id}" data-side="" aria-label="${esc(plainText(`${port.name}${c.lang === 'fr' ? ' : ' : ': '}${said}. ${c.t('mp_tide_pin_open')}`))}">` +
+          `<i class="pt"></i><span class="vl">${view === 'now' ? '<span class="tube"><i></i></span>' : ''}<span><small>${port.name}</small><b>${text}</b></span></span></button>`;
+      }).join('');
+      this._portWidths = [...box.children].map((el, i) => el.querySelector?.('.vl')?.offsetWidth || Math.round(30 + Math.max(list[i].port.name.length * 6.5, plainText(list[i].text).length * 7.6)));
+    }
+    const W = box.clientWidth, H = box.clientHeight;
+    const places = placeTidePins(list.map(({ port }, i) => { const p = map.project([port.lon, port.lat]); return { port, x: p.x, y: p.y, w: this._portWidths[i] }; }), W, H, [...this._tideCovers(), ...(this._pinBoxes || []), ...(this._mineBoxes || [])]);
+    this._portShown = list.map((p) => p.port);
+    this._portBoxes = places.map(({ port, around }) => { const p = map.project([port.lon, port.lat]); return [around[0] + p.x, around[1] + p.y, around[2] + p.x, around[3] + p.y].map(Math.round); });
+    this._portRoom = places.map(({ port, around: a }) => [port, a[2] - a[0], a[3] - a[1], 'center', [(a[0] + a[2]) / 2, (a[1] + a[3]) / 2]]);
+    list.forEach(({ port, now }, i) => {
+      const el = box.children[i], place = places.find((p) => p.port === port), side = place?.side || '';
+      if (!el) return;
+      if (side === '7' || side === '1') el.style.setProperty?.('--over', `${Math.round(place.over)}px`);
+      if (el.dataset && el.dataset.side !== side) el.dataset.side = side;
+      const water = view === 'now' ? el.querySelector?.('.tube i') : null;
+      if (water) water.style.height = `${Math.round(8 + (now.range < HARDLY_ANY_M ? 0.5 : now.full) * 92)}%`;
+    });
+    this._mapRoom([...(this._pinRoom || []), ...(this._mineRoom || []), ...(this._windRoom || []), ...(this._townRoom || []), ...this._portRoom]);
+    this._tidePortsMove();
+  }
+  _tidePortsMove() {
+    const map = this._gl, els = this._mapBox?.querySelector('.carte-tides')?.children, list = this._portShown || [];
+    if (!map || !els) return;
+    for (let i = 0; i < els.length && i < list.length; i++) {
+      const p = map.project([list[i].lon, list[i].lat]);
+      els[i].style.transform = `translate(${Math.round(p.x)}px,${Math.round(p.y)}px)`;
+    }
   }
   // ---- the rain radar
   // The images of the area in view: asked when the layer is turned on, every 5 minutes after (a minute after a failure) and when
   // the view goes to another area; drawn while the layer is on; played only while the map page of a card on the screen is seen.
   _radarSync() {
-    const map = this._gl, on = this._mapLayersOn().radar && !this._radarOff;
+    const map = this._gl, on = this._mapLayersDrawn().radar && !this._radarOff;
     if (!on || !map) { this._radarStop(); this._radarLayers(null); if (!on) this._radarState = null; return; }
     if (!this._glReady || this._page !== 'map' || !this.isConnected || document.hidden) { this._radarStop(); return; }
     const b = map.getBounds(), centre = map.getCenter();
@@ -11783,8 +12510,12 @@ class VigieCard extends HTMLElement {
         if (pv) { ev.stopPropagation(); this._placeView = pv.dataset.pview; this._touched = Date.now(); this._render(); return; }
         const st = ev.target.closest('[data-station]');
         if (st) { ev.stopPropagation(); this._station = Number(st.dataset.station) || 0; this._touched = Date.now(); this._fetchMountain(); this._render(); return; }
-        const ts = ev.target.closest('[data-tide-style]');
-        if (ts) { ev.stopPropagation(); this._touched = Date.now(); this._tideChooseStyle(ts.dataset.tideStyle); return; }
+        const tv = ev.target.closest('[data-tide-view]');
+        if (tv) { ev.stopPropagation(); this._touched = Date.now(); this._tideChooseView(tv.dataset.tideView); return; }
+        const td = ev.target.closest('[data-tide-day]');
+        if (td) { ev.stopPropagation(); this._touched = Date.now(); this._tideChooseDay(Number(td.dataset.tideDay)); return; }
+        if (ev.target.closest('[data-tide-now]')) { ev.stopPropagation(); this._touched = Date.now(); this._tideStop(); this._tideFrom = null; this._tideGo(null); return; }
+        if (ev.target.closest('[data-tide-others]')) { ev.stopPropagation(); this._touched = Date.now(); this._tideOthers = !this._tideOthers; this._render(); return; }
         if (ev.target.closest('[data-tide-play]')) { ev.stopPropagation(); this._touched = Date.now(); this._tidePlay(!this._tideState?.playing); return; }
         if (ev.target.closest('[data-radar-play]')) { ev.stopPropagation(); this._touched = Date.now(); this._radarPlay(!this._radarState?.playing); return; }
         if (ev.target.closest('[data-layers]')) { ev.stopPropagation(); this._mapMenu = !this._mapMenu; this._touched = Date.now(); this._render(); return; }
@@ -11812,8 +12543,8 @@ class VigieCard extends HTMLElement {
           if (keep) keep.disabled = !ni.value.trim();
           return;
         }
-        const to = ev.target.closest?.('[data-tide-offset]');
-        if (to) { this._touched = Date.now(); this._tideChooseOffset(Number(to.value)); return; }
+        const th = ev.target.closest?.('[data-tide-hour]');
+        if (th) { this._touched = Date.now(); this._tideStop(); this._tideChooseHour(Number(th.value)); return; }
         const s = ev.target.closest?.('[data-radar-frame]');
         if (s) { this._touched = Date.now(); this._radarChoose(Number(s.value)); }
       });
@@ -11865,7 +12596,7 @@ class VigieCard extends HTMLElement {
         if (next && next !== this._page) this._go(next);
       });
       root.addEventListener('keydown', (ev) => {
-        if (ev.target.closest?.('[data-marine-range],[data-mtn-range]')) { ev.stopPropagation(); return; }
+        if (ev.target.closest?.('[data-marine-range],[data-mtn-range],[data-tide-hour]')) { ev.stopPropagation(); return; }
         // A key typed in the name is the name's: not a change of page, nor a shortcut of Home Assistant.
         if (ev.target.closest?.('[data-name-input]')) {
           ev.stopPropagation();
@@ -11930,34 +12661,35 @@ class VigieCard extends HTMLElement {
       c.places = this._places?.about || null;
       c.seaWanted = this._seaShown();
       c.mapState = !hasWebgl2() ? 'nogl' : this._glError || (this._glStyleError && !this._glReady) || (this._mapError && !this._mapData) ? 'error' : this._glReady && this._mapData ? null : 'loading';
+      if (['spot', 'place', 'town', 'wind'].includes(this._mapSel?.kind) && this._tidesFirst()) this._mapSel = null; // what the tides hold back
       const sel = this._mapSel, spot = sel?.kind === 'spot' ? this._mapSpot(sel.id) : null;
       const place = sel?.kind === 'place' ? (this._places?.list || []).find((p) => p.id === sel.id) : null;
       const read = sel?.kind === 'town' ? townsKept.get(`${this._mapKey()}|${cellKey(townCell(sel.town.lat, sel.town.lon))}`) : null;
       const town = sel?.kind === 'town' ? { ...sel.town, weather: read?.weather || null, failed: !read?.weather && this._townSheetFailed === sel.id } : null;
       if (town?.kind) Object.assign(town, this._placeSheetOf(town, sel.id));
       c.mapSelected = spot ? { spot } : place ? { place } : town ? { town } : null;
-      c.mapLayers = this._mapLayersOn();
+      c.mapLayers = this._mapLayersOn(); c.mapDrawn = this._mapLayersDrawn();
       c.mapMenu = !!this._mapMenu;
       c.townMoment = this._townMoment || 0;
       c.townsAvailable = !this._townsOff;
       c.townsPaused = !!this._townsPaused;
-      c.townsAttribution = c.mapLayers.towns ? this._townsAttr || null : null;
+      c.townsAttribution = c.mapDrawn.towns ? this._townsAttr || null : null;
       const f = this._flowState, w = this._windState;
       c.flowOff = !!this._flowOff; c.windOff = !!this._windOff;
       c.flow = { status: !f || f.status === 'idle' || (f.status === 'loading' && !f.field) ? 'loading' : f.field ? 'ok' : f.status, valid: f?.field?.valid_utc, stale: !!f?.field?.stale };
       c.wind = { status: !w || (!w.read && !w.error) ? 'loading' : w.read ? 'ok' : 'failed', count: (this._windShown || []).length, measured: w?.measured };
-      c.flowAttribution = c.mapLayers.flow ? f?.field?.attribution || null : null;
-      c.windAttribution = c.mapLayers.wind ? w?.attribution || null : null;
+      c.flowAttribution = c.mapDrawn.flow ? f?.field?.attribution || null : null;
+      c.windAttribution = c.mapDrawn.wind ? w?.attribution || null : null;
       c.tideOff = !!this._tideOff;
       const ts = this._tideState || {};
-      c.tide = { status: ts.status || 'idle', style: this._tideStyleGet(), offsetH: num(this._tideOffsetH) ? this._tideOffsetH : 0, playing: !!ts.playing, baseUtc: ts.baseUtc || Math.floor(Date.now() / 1000), scaleM: ts.meta?.scaleM || 5,
-        model: ts.meta?.model || null, referenceUtc: ts.meta?.referenceUtc ?? null, validDays: ts.meta?.validWindowDays ?? null,
-        gridError: ts.gridError && ts.gridError.key === ts.want ? ts.gridError.kind : null };
+      c.tide = this._tideInfo(c);
       c.tideModel = c.mapLayers.tide ? ts.meta?.model || null : null;
       c.tideAttribution = c.mapLayers.tide ? ts.meta?.attribution || null : null;
+      c.tidePortsAttribution = c.mapLayers.tide && c.tide.near.length ? c.tide.data?.attributions.join(' ') || null : null;
       c.radarOff = !!this._radarOff; c.radar = this._radarState || {};
-      c.radarAttribution = c.mapLayers.radar ? this._radarState?.list?.attribution || null : null;
-      if (sel?.kind === 'wind' && c.mapLayers.wind) c.mapSelected = { wind: (w?.points || []).find((p) => p.id === sel.id) || sel.wind };
+      c.radarAttribution = c.mapDrawn.radar ? this._radarState?.list?.attribution || null : null;
+      if (sel?.kind === 'port' && c.mapLayers.tide && c.tide.data) c.mapSelected = { port: sel.id };
+      if (sel?.kind === 'wind' && c.mapDrawn.wind) c.mapSelected = { wind: (w?.points || []).find((p) => p.id === sel.id) || sel.wind };
       c.placesOpen = !!this._placesOpen;
       c.mapSelectedId = sel?.kind === 'mine' ? sel.id : null;
       try { c.pickHint = !localStorage.getItem(PICK_HINT_KEY); } catch (err) { c.pickHint = false; }
@@ -12032,7 +12764,7 @@ class VigieCard extends HTMLElement {
       while (root.firstChild !== pageEl) root.firstChild.remove();
       pageEl.insertAdjacentHTML('beforebegin', `${clockTop(c, head, bar)}${menu}`);
     }
-    if (this._page !== 'map') { this._flowEngine?.run(false); this._tideStop(); this._radarStop(); } // the trails, tide and radar stop on another page
+    if (this._page !== 'map') { this._flowEngine?.run(false); this._tideStop(); this._radarStop(); } // the trails, the tide and the radar stop on another page
     if (this._page === 'map') {
       const foot = root.querySelector('.vt-moments'), panel = root.querySelector('.carte-radar'), tidePanelEl = root.querySelector('.carte-tide');
       let bottomPx = foot ? foot.offsetHeight + 14 : 8;
@@ -12047,6 +12779,9 @@ class VigieCard extends HTMLElement {
         this._mapFoot = bottomPx + tidePanelEl.offsetHeight + 4;
       }
       this._mapMount(root.querySelector('.carte-zone'), c);
+      this._mapHold();
+      this._tidePortsLayout();
+      if (this._tidesFirst()) this._mapMineLayout();
       this._flowSync(); this._windSync(); this._tideSync(); this._radarSync();
       // The hour of the sheet cut (a phone's card of 339 px): without its words.
       const line = root.querySelector('.fiche .fnow');
