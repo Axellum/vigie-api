@@ -8,8 +8,22 @@ from typing import Optional
 
 from app import clock
 from app.attribution import credit_text
-from app.collectors.meteofrance_radar import FRANCE, NOWCAST_TILE_PATH, MeteoFranceRadarCollector, credits_of, tile_path
-from app.models.radar import RadarFrame, RadarFrance, RadarLegendClass, RadarNowcastFrame, RadarNowcastFrance
+from app.collectors.meteofrance_radar import (
+    FRANCE,
+    NOWCAST_TILE_PATH,
+    MeteoFranceRadarCollector,
+    computed_tile_path,
+    credits_of,
+    tile_path,
+)
+from app.models.radar import (
+    RadarComputed,
+    RadarFrame,
+    RadarFrance,
+    RadarLegendClass,
+    RadarNowcastFrame,
+    RadarNowcastFrance,
+)
 
 LICENCE = "Licence Ouverte 2.0 (Météo-France, dataset 'Package Radar' of data.gouv.fr; see SOURCES.md)"
 NOTE = (
@@ -45,6 +59,12 @@ NOWCAST_NOTE = (
 )
 
 
+COMPUTED_NOTE = (
+    "Computed, not measured: the rain of the two measured images around it, moved along the motion of the showers found between them and "
+    "mixed (a plain cross-fade where no motion is found). For an animation; the measured images are the ones of `frames`. Not for safety."
+)
+
+
 def _iso_utc(epoch: int) -> str:
     return datetime.fromtimestamp(epoch, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -68,6 +88,14 @@ async def radar_france(collector: Optional[MeteoFranceRadarCollector], area: str
             RadarFrame(epoch=e, time=_iso_utc(e), complete=frames.is_complete(e), stamp=frames.stamp_of(e))
             for e in frames.epochs
         ],
+        computed=None
+        if frames.computed is None
+        else RadarComputed(
+            step_seconds=frames.computed.step_seconds,
+            max_gap_seconds=frames.computed.max_gap_seconds,
+            tile_url_template=computed_tile_path(area),
+            note=COMPUTED_NOTE,
+        ),
         latest_utc=frames.epochs[-1],
         interval_minutes=frames.interval_minutes,
         tile_url_template=tile_path(area),

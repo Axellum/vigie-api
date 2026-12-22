@@ -2671,7 +2671,7 @@ async def get_radar_france_nowcast_tile(
         "`north-america` is ECCC's mosaic; both are drawn in the same classes and colours as Météo-France's). Returns the dates of the images "
         "(`frames`), the path of their tiles (`tile_url_template`, `GET /v1/radar/{area}/tiles/{epoch}/{z}/{x}/{y}.png`: 256 px Web Mercator "
         "tiles to put on a map as a raster layer), the area they cover and the intensity classes with their colours (`legend`: a tile has these colours at the thresholds, and "
-        "colours between them). The same "
+        "colours between them), and how to ask for images computed between the measured ones (`computed`, not measures). The same "
         "newest image is the one `GET /v1/point` points to in `rain_nowcast.radar_tile_url_template` for a point in the area. The gateway "
         "that draws the tiles must be configured (`VIGIE_METEO_GATEWAY_URL`): without it `status` is `not_configured`. **Not for safety.**"
     ),
@@ -2768,6 +2768,51 @@ async def get_radar_area_tile(
 ) -> Response:
     """A tile of a radar mosaic, relayed from the gateway."""
     return await _answer_radar_area_tile(area, epoch, z, x, y, complete)
+
+
+@app.get(
+    "/v1/radar/{area}/computed/{start}/{end}/{epoch}/{z}/{x}/{y}.png",
+    tags=["Weather"],
+    response_class=Response,
+    responses={
+        200: {"content": {"image/png": {}}, "description": "A 256 px Web Mercator tile; transparent where no rain is computed."},
+        404: {"description": "No image can be computed there (see `computed` of `GET /v1/radar/{area}`), no radar here, or a tile outside the map."},
+        503: {"description": "The gateway that draws the tiles does not answer."},
+    },
+    description=(
+        "One tile of an image **computed** between two measured ones that follow each other, for an animation: the rain of both, moved along "
+        "the motion of the showers found between them (a plain cross-fade where none is found). **Not a measure**: the answer carries "
+        "`X-Radar-Computed: 1`, and whoever shows it should say so. See `computed` of `GET /v1/radar/{area}`. Immutable. **Not for safety.**"
+    ),
+)
+async def get_radar_area_computed_tile(
+    area: RadarAreaName = Path(description="The radar mosaic: " + RADAR_AREA_DOC),
+    start: int = Path(ge=1, le=4_102_444_800, description="`epoch` of a complete image of `GET /v1/radar/{area}`"),
+    end: int = Path(ge=1, le=4_102_444_800, description="`epoch` of the complete image that follows it"),
+    epoch: int = Path(ge=1, le=4_102_444_800, description="a time between the two, a whole number of `computed.step_seconds` after `start`"),
+    z: int = Path(ge=0, le=22),
+    x: int = Path(ge=0),
+    y: int = Path(ge=0),
+) -> Response:
+    """A tile of an image computed between two measured ones, relayed from the gateway."""
+    collector = aggregator.meteofrance_radar
+    if collector is None:
+        raise HTTPException(status_code=404, detail="the radar gateway is not configured on this instance")
+    frames = await collector.frames(area.value)
+    if frames is None:
+        raise HTTPException(status_code=503, detail="the radar gateway does not answer")
+    if not frames.has_computed(start, end, epoch) or not frames.min_zoom <= z <= frames.max_zoom or x >= 2**z or y >= 2**z:
+        raise HTTPException(status_code=404, detail="no such computed radar tile")
+    headers = {"Cache-Control": RADAR_TILE_CACHE, "X-Radar-Computed": "1"}
+    if not tile_touches(frames, z, x, y):
+        return Response(content=TRANSPARENT_PNG, media_type="image/png", headers=headers)
+    try:
+        png = await collector.computed_tile(start, end, epoch, z, x, y, area.value)
+    except Exception:
+        raise HTTPException(status_code=503, detail="the radar gateway does not answer") from None
+    if png is None:
+        raise HTTPException(status_code=404, detail="no such computed radar image")
+    return Response(content=png, media_type="image/png", headers=headers)
 
 
 ACTIVITIES_ERRORS: dict[int | str, dict[str, Any]] = {
