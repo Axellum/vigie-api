@@ -20,8 +20,8 @@ const PLACES = [
     en: 'Tokyo · world',
     // What the card does outside France, said where a visitor would otherwise miss the weather.
     note: {
-      fr: 'Hors de France, l’Accueil montre la météo d’une entité météo de Home Assistant (option « Hors de France : entité météo de la maison ») ; sans elle, comme ici, il montre les alertes, les séismes et la marée. Les pages Détails et Normal ? viennent de Météo-France : la carte les cache ici.',
-      en: 'Outside France, the home page shows the weather of a Home Assistant weather entity (the option “Outside France: weather entity of the home”); without one, as here, it shows the warnings, the earthquakes and the tide. The Details and Normal? pages come from Météo-France: the card hides them here.',
+      fr: 'Hors de France, l’Accueil montre la météo d’une entité météo de Home Assistant (option « Hors de France : entité météo de la maison ») ; sans elle, comme ici, il montre les alertes, les séismes et la marée. Les pages Journée et Normal ? viennent de Météo-France : la carte les cache ici.',
+      en: 'Outside France, the home page shows the weather of a Home Assistant weather entity (the option “Outside France: weather entity of the home”); without one, as here, it shows the warnings, the earthquakes and the tide. The Day and Normal? pages come from Météo-France: the card hides them here.',
     },
   },
 ];

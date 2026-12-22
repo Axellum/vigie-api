@@ -416,7 +416,7 @@ def test_details_give_the_rain_until_tomorrow_noon_the_three_magnifiers_and_the_
     details = text(render(ANGOULEME)["details"])
     assert "La pluie d’ici demain midi" in details and "Sec → 22 h 20" in details and "Pluie → 23 h 45" in details and "Sec → 12 h" in details
     assert "Dans l’heure · toutes les 5 min" in details and "radar PIAF · mm/h" in details
-    assert "Jusqu’à 2 h · par quart d’heure" in details  # the end of its last step and "Heure par heure" in details
+    assert "Jusqu’à 2 h · par quart d’heure" in details and "Heure par heure" in details  # the end of its last step
     assert "Chances par 3 h" in details and "35 scénarios PE-AROME" in details
     assert "Pluie ≥ 1 mm" in details and "Rafales ≥ 56" in details and "Orage" in details
     assert "Neige ≥ 1 mm" not in details and "Rafales ≥ 93" not in details  # none of the windows has some

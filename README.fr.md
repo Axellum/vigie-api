@@ -803,7 +803,7 @@ Ce que l'intégration fournit pour chaque lieu surveillé (une entrée par lieu)
   écart du jour à la normale du mois ([ADR 0042](docs/decisions/0042-home-assistant-weather-of-the-place-and-card.md), en anglais).
 - **Carte de tableau de bord embarquée (`vigie-card`)** : livrée avec l'intégration et chargée automatiquement sans
   ressource manuelle à ajouter ([ADR 0044](docs/decisions/0044-home-assistant-card-as-a-dashboard-resource.md), en anglais).
-  Elle répartit les données du lieu sur des pages navigables (*Accueil*, *Détails*, *Alertes*, *Lieu*, *Mer*, *Carte*,
+  Elle répartit les données du lieu sur des pages navigables (*Accueil*, *Journée*, *Alertes*, *Lieu*, *Mer*, *Carte*,
   *Montagne*, *Normal ?*). Démo interactive dans le navigateur : **[axellum.github.io/vigie-api](https://axellum.github.io/vigie-api/)**.
 
 **Installation en cinq étapes** (Marketplace Home Assistant 2026.11+, HACS ou manuelle) :

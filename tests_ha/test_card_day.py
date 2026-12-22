@@ -51,7 +51,8 @@ process.stdout.write(vm.runInContext(`(() => {
   const back = [card._dayBack(), say(), card._focusNext, card._dayBack()];
   card._openDay(String(v.rows[2].t)); const hour = say(); card._go('home'); const gone = say();
   card._openDay(null); card._config = { idle: 'return' }; card._touched = 1; card._clockSync = () => {}; card._idle(); const idle = say();
-  return JSON.stringify({ page, home, days: v.days, day: v.day, index: v.index, first: v.rows[0].t, hours: i.at.map(at), opened, other, back, hour, gone, idle });
+  card._openDay('2026-12-24'); card._config = { idle: 'cycle' }; card._touched = 1; card._cycled = 0; card._idle(); const cycle = say();
+  return JSON.stringify({ page, home, days: v.days, day: v.day, index: v.index, first: v.rows[0].t, hours: i.at.map(at), opened, other, back, hour, gone, idle, cycle });
 })()`, context));
 """
 
@@ -105,6 +106,11 @@ def day(point: dict[str, Any] | None = None, asked: str | None = None, *, time: 
     return json.loads(run.stdout)
 
 
+def nowcast(rates: dict[int, float] | None = None) -> dict[str, Any]:
+    """The radar's hour by 5 minutes from now, dry but for the steps given."""
+    return {"start_utc": NOW - NOW % 300, "interval_minutes": 5, "rate_5m_mm_h": [(rates or {}).get(i, 0.0) for i in range(12)], "attribution": "Météo-France PIAF"}
+
+
 def sentence(out: dict[str, Any]) -> str:
     found = re.search(r'jr-ph">(?:<b>(.*?)</b>)?', out["page"])
     return text(found.group(1) or "") if found else ""
@@ -138,6 +144,17 @@ def test_the_sentence_of_today_is_the_next_twelve_hours() -> None:
     assert sentence(day(rain(answer(), 0, {}, gust={15: 62.0, 17: 55.0}), lang="en")).startswith("Dry for the next 12 hours, strong gusts until ")
 
 
+def test_the_sentence_of_today_never_contradicts_the_tile_that_opens_it() -> None:
+    """The hours are dry, the radar or the quarter hours are not (or the other way round): the words of the tile, in both."""
+    for rates, words in (({0: 2.0}, "Il pleut"), ({3: 2.0}, "Pluie dans 15 min")):
+        out = day(answer(rain_nowcast=nowcast(rates)))
+        assert sentence(out) == f"{words}." and words in text(out["home"])
+    assert sentence(day(rain(answer(rain_nowcast=nowcast()), 0, {15: 1.2}))) == "Pas de pluie dans l’heure."
+    steps = [{"time_utc": NOW - NOW % 900 + 900 * (i + 1), "precipitation": "rain" if i == 6 else "none", "rain_mm": 0.4 if i == 6 else 0.0} for i in range(20)]
+    out = day(answer(rain_nowcast=nowcast(), short_term={"interval_minutes": 15, "steps": steps}))
+    assert sentence(out) == "Pluie à 16 h 45." and "Pluie à 16 h 45" in text(out["home"])
+
+
 @pytest.mark.parametrize(
     ("wet", "code", "words"),
     [
@@ -160,7 +177,14 @@ def test_the_strong_gusts_end_the_sentence_only_when_the_gust_of_every_hour_is_k
     assert sentence(day(point, asked="2026-12-23")) == "Sec toute la journée, de 5° à 10°, rafales à 68 km/h vers 17 h."
     point["hourly"] = [h for h in point["hourly"] if h["time_utc"] < MIDNIGHT + DAY + 20 * 3600]
     out = day(point, asked="2026-12-23")
-    assert sentence(out) == "Sec toute la journée, de 5° à 10°." and "Vent du jour : 28 km/h, rafales 59." in text(out["page"])
+    assert sentence(out) == "Sec toute la journée, de 5° à 10°." and "Vent du jour : 28 km/h, rafales 68." in text(out["page"])  # the one known among its hours
+
+
+def test_the_wind_of_a_day_is_never_under_the_one_of_its_hours() -> None:
+    point = rain(answer(), 1, {}, gust={9: 80.0})
+    point["hourly"] = [h for h in point["hourly"] if h["time_utc"] < MIDNIGHT + DAY + 12 * 3600]
+    next(h for h in point["hourly"] if h["time_utc"] == MIDNIGHT + DAY + 9 * 3600)["wind_kmh"] = 45.0
+    assert "Vent du jour : 45 km/h, rafales 80." in text(day(point, asked="2026-12-23")["page"])
 
 
 def test_nothing_is_claimed_of_a_day_read_in_part() -> None:
@@ -177,7 +201,7 @@ def test_a_far_day_says_its_wind_once_and_draws_none_hour_by_hour() -> None:
     out = day(asked="2026-12-30", at=(12,))
     page, hour = text(out["page"]), text(out["hours"][0]["read"])
     assert "Vent du jour : 28 km/h, rafales 59." in page and "Pas d’heure par heure si loin." in page
-    assert "km/h" not in hour and "chance" not in hour and "ressenti" not in hour and "sec" in hour and "10°" in hour
+    assert "km/h" not in hour and "chance" not in hour and "ressenti" not in hour and "sec" in hour and "9°" in hour
     near = day(asked="2026-12-23", at=(12,))
     assert "Vent du jour" not in text(near["page"]) and "12 km/h" in text(near["hours"][0]["read"]) and "SO · raf. 30" in text(near["hours"][0]["read"])
 
@@ -186,7 +210,7 @@ def test_the_band_says_the_lowest_and_the_highest_of_the_hours_drawn() -> None:
     """`daily` (1 to 20 °C, made up apart from the hours) only where the 24 hours are not all served: today, already begun."""
     page = day(asked="2026-12-23")["page"]
     band = {d: text(b) for d, b in re.findall(r'data-day="([^"]+)"[^>]*>(.*?)</button>', page)}
-    assert band["2026-12-22"] == "Auj.20°1°" and band["2026-12-23"].startswith("Mer 23") and band["2026-12-23"].endswith("10°5°")
+    assert band["2026-12-22"] == "Auj. 20° 1°" and band["2026-12-23"].startswith("Mer 23") and band["2026-12-23"].endswith("10° 5°")
     assert re.search(r'data-day="2026-12-23" aria-pressed="true" aria-label="Mercredi 23 décembre, couvert, de 5° à 10°"', page)
     assert page.count('aria-pressed="true"') == 1
 
@@ -197,7 +221,7 @@ def test_the_warnings_of_the_hour_keep_the_height_of_what_is_read() -> None:
     out = day(asked="2026-12-23", at=(3, 12), warnings=[{"level": "orange", "phenomenon": "wind", "onset": iso(10), "expires": iso(16)}])
     before, during = out["hours"]
     assert "aucune vigilance à cette heure" in text(before["read"])
-    assert "OrangeVent" in text(during["read"]) and "jusqu’à 16 h" in text(during["read"])
+    assert "Orange Vent" in text(during["read"]) and "jusqu’à 16 h" in text(during["read"])
     assert before["read"].count('class="jr-v"') == during["read"].count('class="jr-v"') == 1
     assert "jr-v" not in day(asked="2026-12-25", at=(3,))["hours"][0]["read"]
 
@@ -213,11 +237,11 @@ def test_an_hour_without_a_forecast_says_so_and_a_missing_value_leaves_no_dash()
     # No hour at all: the day keeps its band, its sentence and its figures, no empty ribbon.
     bare = answer(hourly=[], temp_hourly=None, rain_hourly=None, code_hourly=None)
     page = day(bare, asked="2026-12-24")["page"]
-    assert "data-day-range" not in page and "Couvert, de 1° à 20°." in text(page) and "UV max1" in text(page)
+    assert "data-day-range" not in page and "Couvert, de 1° à 20°." in text(page) and "UV max 1" in text(page)
 
 
 def test_the_finest_rain_is_under_today_only() -> None:
-    point = answer(rain_nowcast={"start_utc": NOW - NOW % 300, "interval_minutes": 5, "rate_5m_mm_h": [0.0] * 12, "attribution": "Météo-France PIAF"})
+    point = answer(rain_nowcast=nowcast())
     assert "La pluie d’ici demain midi" in text(day(point)["page"]) and "Dans l’heure" in text(day(point)["page"])
     assert "Dans l’heure" not in text(day(point, asked="2026-12-24")["page"])
 
@@ -225,14 +249,14 @@ def test_the_finest_rain_is_under_today_only() -> None:
 def test_every_hour_and_every_day_of_the_strips_says_what_it_opens() -> None:
     """In the three styles; the drawn sky begins its days tomorrow and its first hour is twice as wide."""
     for style in ("clouds", "classic", "sky"):
-        home = day(config={"forecast_style": style})["home"]
+        home = day(answer(rain_nowcast=nowcast()), config={"forecast_style": style})["home"]
         hours, days = (re.search(rf'data-cols="([^"]*)" data-cw="([\d.]+)" data-w1="([\d.]+)" data-defil="{k}"', home) for k in "hd")
         assert hours and days, style
         cols = hours[1].split(",")
         assert [int(t) for t in cols[:3]] == [MIDNIGHT + h * 3600 for h in (15, 16, 17)] and len(cols) == 72
         assert days[1].split(",")[0] == ("2026-12-23" if style == "sky" else "2026-12-22")
         assert (float(hours[3]) > 1.9 * float(hours[2])) == (style == "sky")
-        assert home.count("data-day-open") == 3  # the tile of the rain or of the storm, and the titles of the two strips
+        assert home.count("data-day-open") == 3  # the tile of the rain, and the titles of the two strips
         assert "data-go=\"details\"" not in home
 
 
@@ -246,6 +270,7 @@ def test_the_card_opens_a_day_and_comes_back_to_the_same_place() -> None:
     assert out["hour"]["day"] == {"date": None, "time": MIDNIGHT + 17 * 3600}
     assert out["gone"]["page"] == "home" and out["gone"]["day"] is None
     assert out["idle"]["page"] == "home" and out["idle"]["day"] is None  # a screen left alone comes back
+    assert out["cycle"]["page"] == "home" and out["cycle"]["day"] is None  # and one that goes round its pages, even with a single one
 
 
 def test_the_way_back_is_drawn_only_when_the_day_was_opened_from_a_page() -> None:
