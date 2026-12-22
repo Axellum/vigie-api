@@ -5370,7 +5370,7 @@ function pageNormal(c) {
   const answer = lines.length ? `<div class="rep">${lines.join('')}${mostly}</div>` : '';
   const stationAt = num(N.station?.distance_km) ? c.t('station_at', { km: c.fmt(N.station.distance_km, 1) }) : '';
   const thermoBlock = (w, h) => ([dMax, dMin, nMax, nMin, hot?.value, cold?.value].some(num)
-    ? title(c.t(hot && cold ? 'month_span' : 'today_vs', { month: hot && cold ? month.charAt(0).toUpperCase() + month.slice(1) : month }), stationAt) +
+    ? title(c.t(hot && cold ? 'month_span' : 'today_vs', { month: hot && cold ? month.charAt(0).toUpperCase() + month.slice(1) : month }), w < 330 && c.lang === 'en' ? stationAt.replace('station ', '') : stationAt) + // the longer words in English
       monthThermometer(c, w, h, { dMax, dMin, nMax, nMin, hot, cold })
     : '');
   const rainRec = num(rec.rain_day_mm?.value) ? rec.rain_day_mm : null, rainToday = num(day?.rain_mm) ? day.rain_mm : null;
@@ -6958,7 +6958,7 @@ function lieuWaterTab(c, chips) {
     const parts = [river(c.W), well(c.W), entry(dr, c.W), entry(so, c.W)].filter(Boolean);
     body = parts.join(sep('4px 0'));
   }
-  return `<div class="pile" style="gap:12px">${chips}${waterSentence(c, W, so)}${body}</div>${credit}`;
+  return `<div class="pile" style="gap:10px">${chips}${waterSentence(c, W, so)}${body}</div>${credit}`;
 }
 function lieuRisksTab(c, chips) {
   const R = lieuPlace(c)?.risks, G = placeHasRisks(R), half = Math.floor((c.W - 28) / 2);
