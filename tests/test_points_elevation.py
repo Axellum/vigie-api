@@ -118,6 +118,8 @@ async def test_the_top_and_the_foot_of_an_area_in_one_request_have_the_weather_o
         assert [h.cloud_low_pct for h in place.hourly] == [h.cloud_low_pct for h in point.hourly[: len(place.hourly)]]
         assert any(h.cloud_low_pct is not None for h in place.hourly)
         assert place.daily == point.daily[:7]
+        # The hour by hour temperature the curve of the days draws, that of /v1/point at the height: hours, values and seams.
+        assert place.temp_hourly is not None and place.temp_hourly == point.temp_hourly
     # /v1/point at the same heights read the same cache entries: not one more request to the provider.
     assert len(provider.requests) == asked
 
@@ -138,6 +140,11 @@ async def test_a_place_at_a_height_that_cannot_be_read_says_its_height_and_no_we
     assert top.current is not None and top.elevation_m == TOP_M
     assert foot.elevation_m == FOOT_M
     assert foot.current is None and foot.hourly == [] and foot.daily == [] and foot.weather_provider is None
+    # Its answer keeps the key of the hour by hour temperature, null: a client tells an instance without temp_hourly by its
+    # missing key, not by a null one.
+    assert top.model_dump(mode="json")["temp_hourly"] is not None
+    dumped = foot.model_dump(mode="json")
+    assert "temp_hourly" in dumped and dumped["temp_hourly"] is None
 
 
 async def test_one_altitude_per_place_or_none(sim_clock: SimClock, tmp_path: Path) -> None:
@@ -223,8 +230,10 @@ def test_the_route_reads_the_top_and_the_foot_at_their_height_and_says_it(
     assert (top["elevation_m"], foot["elevation_m"]) == (2400, 1050)
     assert top["current"]["temp_c"] < foot["current"]["temp_c"] < plain["current"]["temp_c"]
     assert all("cloud_low_pct" in h for h in [*top["hourly"], *foot["hourly"]])
+    assert top["temp_hourly"]["temp_c"] != foot["temp_hourly"]["temp_c"]
     # The place asked without an altitude in the same request: as before, no key of the heights.
-    assert "elevation_m" not in plain and all("cloud_low_pct" not in h for h in plain["hourly"])
+    assert "elevation_m" not in plain and "temp_hourly" not in plain
+    assert all("cloud_low_pct" not in h for h in plain["hourly"])
 
     for place, asked in ((top, 2412), (foot, 1040)):
         point = world.client.get(f"/v1/point?lat=45.92&lon=6.87&compact=false&elevation={asked}").json()
@@ -236,6 +245,7 @@ def test_the_route_reads_the_top_and_the_foot_at_their_height_and_says_it(
         for mine, theirs in zip(place["hourly"], point["hourly"], strict=False):
             assert mine == {k: theirs[k] for k in mine}
         assert place["daily"] == point["daily"][:7]
+        assert place["temp_hourly"] == point["temp_hourly"]
 
 
 @pytest.mark.parametrize(

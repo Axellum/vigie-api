@@ -3298,6 +3298,9 @@ class AggregatorService:
                     hourly=hourly_list,
                     medium_hourly=medium_hourly,
                     daily=list(bundle.get("daily_10d") or [])[:days],
+                    # The hour by hour temperature of /v1/point?compact=false&elevation= (``build_point_response``), for the curve
+                    # of the days at a height; a place without an altitude never had it (its answer does not change).
+                    temp_hourly=temp_hourly_of(bundle, now_s) if height is not None else None,
                     elevation_m=height,
                 )
             )
