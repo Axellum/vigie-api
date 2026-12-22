@@ -3,7 +3,7 @@
 // where it can, ADR 0044), and it asks its data of Home Assistant (WebSocket command `vigie/card/data`), never of the instance; the
 // last answer is kept, so the card draws at once while it asks again. A value the data does not give is not drawn:
 // no empty box, no guess. The Mountain page asks for the stations chosen in the editor, the same on every screen
-// (`vigie/card/stations`), the same way (`vigie/card/mountain`),
+// (`vigie/card/stations/subscribe`), the same way (`vigie/card/mountain`),
 // their altitudes, when none is typed, those of their ski area (the editor lists the areas near a station: `vigie/card/ski_areas`).
 // The Sea page asks for its beaches the same way (`vigie/card/beach`). The Map page asks for the spots and the places of the coast
 // (`vigie/card/map`, `vigie/card/places`), and its star keeps a beach for the Sea page of every screen (`vigie/card/favorites`).
@@ -81,6 +81,12 @@ function formWays(cf, styles) {
 // The integration reads the weather every 10 minutes, but the warnings of `vigie/card/data` as often as its option says (5
 // minutes unless changed, 1 at least): asked again every 5 minutes, not 10, so a warning is not drawn up to 10 minutes late.
 const REFRESH_MS = 5 * 60 * 1000;
+// The lists kept for the entry (beaches, places, stations), followed over Home Assistant's connection (`_followAnew`).
+const FOLLOW_ONCE = { resubscribe: false }; // the card asks again itself when the connection comes back
+const FOLLOW_AGAIN_MS = 15 * 1000; // after a refusal, then twice as long each time, up to REFRESH_MS
+// An integration older than the command; not one that Home Assistant, still starting, has not set up yet.
+const tooOld = (hass, err) => err?.code === 'unknown_command' && [undefined, null, 'RUNNING'].includes(hass?.config?.state);
+const dropFollow = (unsub) => { if (unsub) { try { Promise.resolve(unsub()).catch(() => { /* already closed */ }); } catch (err) { /* already closed */ } } };
 const IDLE_RETURN_MS = 60 * 1000;
 const CYCLE_MS = 20 * 1000;
 const WIDE_PX = 640;
@@ -829,7 +835,7 @@ const EDITOR_TEXT = {
     forecast_clouds: 'Nuages (comme l\u2019écran Meridien)', forecast_classic: 'Classique (icônes et chiffres)', forecast_sky: 'Ciel dessiné (comme l\u2019écran Meridien)',
     forecast_style_help: 'Les heures et les jours de l\u2019accueil. Nuages : le ciel par étage, la lumière et une courbe des températures, comme l\u2019écran Meridien. Classique : une tuile par heure et par jour, avec son icône, ses températures, sa pluie, son soleil et son vent. Ciel dessiné : le ciel de l\u2019écran Meridien dans une case par heure et par jour (à partir de demain), sous un en-tête doré selon l\u2019ensoleillement, les nuages en haut, les températures dessus, l\u2019arc du soleil rempli de sa lumière, la pluie en voile bleu à son pied et le vent dans une bande teintée par sa force.',
     stations: 'Stations de la page Montagne', stations_help: 'Le nom et la position (sur la carte) suffisent : les altitudes du bas et du haut sont celles des remontées de son domaine skiable, celui du même nom ou celui où est la position, ou celui choisi dans la liste. Une altitude saisie remplace celle du domaine ; sans domaine, le bas est l\u2019altitude de la maille du modèle et le haut est à saisir.',
-    stations_kept_help: 'La liste est la même sur tous les écrans de ce lieu et s\u2019enregistre aussitôt, sans enregistrer le tableau de bord.',
+    stations_kept_help: 'La liste est la même sur tous les écrans de ce lieu et s\u2019enregistre aussitôt, sans enregistrer le tableau de bord. Elle passe devant les stations écrites dans la configuration de la carte, qui y restent en secours.',
     kept_error: 'Home Assistant n\u2019a pas gardé ce changement\u00a0: la liste d\u2019avant est remise.',
     stations_unread: 'Les stations gardées pour ce lieu n\u2019ont pas pu être lues.', retry: 'Réessayer',
     ski_area: 'Domaine skiable', ski_area_help: 'Les domaines à moins de 30 km de la position, le plus proche en premier.',
@@ -859,7 +865,7 @@ const EDITOR_TEXT = {
     forecast_clouds: 'Clouds (like the Meridien screen)', forecast_classic: 'Classic (icons and figures)', forecast_sky: 'Drawn sky (like the Meridien screen)',
     forecast_style_help: 'The hours and the days of the home page. Clouds: the sky by level, the light and a temperature curve, as on the Meridien screen. Classic: a tile for each hour and each day, with its icon, its temperatures, its rain, its sunshine and its wind. Drawn sky: the sky of the Meridien screen in a case for each hour and each day (from tomorrow), under a header gilded by the sunshine, the clouds at the top, the temperatures on it, the arc of the sun filled with its light, the rain in a blue veil at its foot and the wind in a band tinted by its force.',
     stations: 'Stations of the Mountain page', stations_help: 'The name and the position (on the map) are enough: the altitudes of the base and of the top are those of the lifts of its ski area, the one of the same name or the one the position stands in, or the one chosen in the list. An altitude typed replaces the area\u2019s; without an area, the base is the altitude of the model\u2019s cell and the top is to be typed.',
-    stations_kept_help: 'The list is the same on every screen of this place and is saved at once, without saving the dashboard.',
+    stations_kept_help: 'The list is the same on every screen of this place and is saved at once, without saving the dashboard. It comes before the stations written in the configuration of the card, which stay there as a fallback.',
     kept_error: 'Home Assistant did not keep this change: the list of before is back.',
     stations_unread: 'The stations kept for this place could not be read.', retry: 'Try again',
     ski_area: 'Ski area', ski_area_help: 'The areas within 30 km of the position, the nearest first.',
@@ -9947,6 +9953,7 @@ class VigieCard extends HTMLElement {
     this._unsubscribeKept();
     this._unsubscribeSaved();
     this._unsubscribeStations();
+    this._unwatchReady();
     if (this._gl) this._glDropTimer = setTimeout(() => this._mapDrop(), 60 * 1000);
     if (this._onVisible) document.removeEventListener('visibilitychange', this._onVisible);
     this._flowEngine?.run(false); this._tideStop(); this._radarStop(); // nothing drawn nor played for a card that is not on the screen
@@ -9978,7 +9985,7 @@ class VigieCard extends HTMLElement {
 
   async _fetch() {
     if (!this._hass || !this._config) return;
-    this._subscribeSaved(); this._subscribeStations(); // asked again when it failed (Home Assistant starting, a connection cut)
+    this._followAll(); // asked again when it failed (Home Assistant starting, a connection cut)
     this._fetchMountain();
     this._fetchBeach();
     this._fetchSpotNames();
@@ -10064,25 +10071,63 @@ class VigieCard extends HTMLElement {
   _startTab() { return PAGE_ALIAS[this._config?.start_page] || this._config?._tab || null; }
 
   // ---- the beaches kept (`vigie/card/favorites`): the list of the entry, followed by every open card
+  // The three lists are followed by the card itself (`FOLLOW_ONCE`): when the connection comes back, Home Assistant may have been
+  // started again, its commands not there yet or its entry not loaded, and a subscription asked again by the connection alone
+  // would die without a word. So the card asks them all again then (`ready`), and again a little later while one is refused.
   _subscribeKept() {
     const entry = this._config?.entry_id || '';
-    if (!this._hass?.connection || !this._config || !this.isConnected) return;
+    if (!this._hass?.connection || !this._config || !this.isConnected || this._keptOff) return;
+    this._watchReady();
     if (this._keptFor === entry && (this._keptUnsub || this._keptAsking)) return;
     this._unsubscribeKept();
     this._keptFor = entry;
-    this._kept = null; this._keptReady = false;
-    this._config = { ...this._config, _kept: null };
+    if (this._keptEntry !== entry) { // another entry; the same one followed again keeps the list it has until the answer
+      this._keptEntry = entry;
+      this._kept = null; this._config = { ...this._config, _kept: null };
+    }
+    this._keptReady = false;
     const msg = { type: 'vigie/card/favorites/subscribe' };
     if (entry) msg.entry_id = entry;
+    const turn = this._keptTurn = {};
     this._keptAsking = true;
-    this._hass.connection.subscribeMessage((m) => { if (this._keptFor === entry) { this._keptReady = true; this._applyKept(m?.spots); } }, msg)
-      .then((unsub) => { if (this._keptFor === entry) this._keptUnsub = unsub; else unsub(); })
-      .catch(() => { /* an integration without the command: the beaches of the configuration, no star */ })
-      .finally(() => { this._keptAsking = false; });
+    this._hass.connection.subscribeMessage((m) => { if (this._keptTurn === turn) { this._keptReady = true; this._keptId = m?.entry_id; this._applyKept(m?.spots); } }, msg, FOLLOW_ONCE)
+      .then((unsub) => { if (this._keptTurn === turn) this._keptUnsub = unsub; else dropFollow(unsub); })
+      // An integration without the command: the beaches of the configuration, no star.
+      .catch((err) => { if (this._keptTurn !== turn) return; if (tooOld(this._hass, err)) this._keptOff = true; else this._followLater(); })
+      .finally(() => { if (this._keptTurn === turn) this._keptAsking = false; });
   }
   _unsubscribeKept() {
-    if (this._keptUnsub) { try { this._keptUnsub(); } catch (err) { /* already closed */ } }
-    this._keptUnsub = null; this._keptFor = null;
+    dropFollow(this._keptUnsub);
+    this._keptUnsub = null; this._keptFor = null; this._keptTurn = null;
+  }
+  _watchReady() {
+    const connection = this._hass.connection;
+    if (this._readyOf === connection || !connection.addEventListener) return;
+    this._unwatchReady();
+    this._onReady ??= () => this._followAnew();
+    connection.addEventListener('ready', this._onReady);
+    this._readyOf = connection;
+  }
+  _unwatchReady() {
+    this._readyOf?.removeEventListener('ready', this._onReady);
+    this._readyOf = null;
+    clearTimeout(this._followTimer); this._followWait = 0;
+  }
+  // The connection is back: the subscriptions of before died with it. They are forgotten, not ended: their numbers are
+  // counted anew by the connection, and may already be those of others.
+  _followAnew() {
+    this._keptUnsub = this._savedUnsub = this._stationsUnsub = null;
+    this._keptFor = this._savedFor = this._stationsFor = null;
+    this._keptOff = this._savedOff = this._stationsOff = false; // the integration may have been updated
+    clearTimeout(this._followTimer); this._followWait = 0;
+    this._followAll();
+  }
+  _followAll() { this._subscribeKept(); this._subscribeSaved(); this._subscribeStations(); }
+  _followLater() {
+    if (!this.isConnected) return;
+    clearTimeout(this._followTimer);
+    this._followWait = Math.min(REFRESH_MS, this._followWait ? this._followWait * 2 : FOLLOW_AGAIN_MS);
+    this._followTimer = setTimeout(() => this._followAll(), this._followWait);
   }
   // A new list of kept beaches (`null`: none written yet, the configuration's): the beach shown on the Sea page stays shown.
   _applyKept(spots, shownId = BEACH_PAGES.includes(this._page) ? this._beachNow()?.id : null) {
@@ -10107,7 +10152,8 @@ class VigieCard extends HTMLElement {
     this._keepError = null;
     this._applyKept(next, shown);
     const msg = { type: 'vigie/card/favorites/set', spots: next };
-    if (this._config.entry_id) msg.entry_id = this._config.entry_id;
+    const entry = this._config.entry_id || this._keptId; // without an entry chosen, the one whose list was read
+    if (entry) msg.entry_id = entry;
     try {
       const answer = await this._hass.callWS(msg);
       if (Array.isArray(answer?.spots)) this._applyKept(answer.spots);
@@ -10125,19 +10171,21 @@ class VigieCard extends HTMLElement {
     if (this._savedFor === entry && (this._savedUnsub || this._savedAsking)) return;
     this._unsubscribeSaved();
     this._savedFor = entry;
-    this._saved = []; this._savedReady = false;
+    if (this._savedEntry !== entry) { this._savedEntry = entry; this._saved = []; }
+    this._savedReady = false;
     const msg = { type: 'vigie/card/saved_places/subscribe' };
     if (entry) msg.entry_id = entry;
+    const turn = this._savedTurn = {};
     this._savedAsking = true;
-    this._hass.connection.subscribeMessage((m) => { if (this._savedFor === entry) this._applySaved(m?.places); }, msg)
-      .then((unsub) => { if (this._savedFor === entry) this._savedUnsub = unsub; else unsub(); })
-      // An integration without the command: no place to keep, the card as before. Any other failure is asked again (`_fetch`).
-      .catch((err) => { if (err?.code === 'unknown_command') this._savedOff = true; })
-      .finally(() => { if (this._savedFor === entry) this._savedAsking = false; });
+    this._hass.connection.subscribeMessage((m) => { if (this._savedTurn === turn) { this._savedId = m?.entry_id; this._applySaved(m?.places); } }, msg, FOLLOW_ONCE)
+      .then((unsub) => { if (this._savedTurn === turn) this._savedUnsub = unsub; else dropFollow(unsub); })
+      // An integration without the command: no place to keep, the card as before. Any other failure is asked again.
+      .catch((err) => { if (this._savedTurn !== turn) return; if (tooOld(this._hass, err)) this._savedOff = true; else this._followLater(); })
+      .finally(() => { if (this._savedTurn === turn) this._savedAsking = false; });
   }
   _unsubscribeSaved() {
-    if (this._savedUnsub) { try { this._savedUnsub(); } catch (err) { /* already closed */ } }
-    this._savedUnsub = null; this._savedFor = null;
+    dropFollow(this._savedUnsub);
+    this._savedUnsub = null; this._savedFor = null; this._savedTurn = null;
   }
   // A new list of the places kept: the place shown by the card follows its new name, and the card comes back to the place of
   // Home Assistant when the one it shows is taken away (on any screen).
@@ -10159,7 +10207,8 @@ class VigieCard extends HTMLElement {
   async _saveSaved(next) {
     if (!this._hass || !this._savedReady) return false;
     const msg = { type: 'vigie/card/saved_places/set', places: next };
-    if (this._config.entry_id) msg.entry_id = this._config.entry_id;
+    const entry = this._config.entry_id || this._savedId; // without an entry chosen, the one whose list was read
+    if (entry) msg.entry_id = entry;
     this._savedError = null;
     try {
       const answer = await this._hass.callWS(msg);
@@ -10214,7 +10263,6 @@ class VigieCard extends HTMLElement {
     if (this._stationsFor === entry && (this._stationsUnsub || this._stationsAsking)) return;
     this._unsubscribeStations();
     this._stationsFor = entry;
-    // Another entry: its list is not known yet. The same one followed again (a card back on the screen) keeps the list it has.
     if (this._stationsEntry !== entry) {
       this._stationsEntry = entry;
       this._stations = null; this._stationsReady = false;
@@ -10222,16 +10270,20 @@ class VigieCard extends HTMLElement {
     }
     const msg = { type: 'vigie/card/stations/subscribe' };
     if (entry) msg.entry_id = entry;
+    const turn = this._stationsTurn = {};
     this._stationsAsking = true;
-    this._hass.connection.subscribeMessage((m) => { if (this._stationsFor === entry) this._applyStations(m?.stations); }, msg)
-      .then((unsub) => { if (this._stationsFor === entry) this._stationsUnsub = unsub; else unsub(); })
-      // An integration without the command: the stations of the configuration. Any other failure is asked again (`_fetch`).
-      .catch((err) => { if (err?.code === 'unknown_command') this._stationsOff = true; })
-      .finally(() => { if (this._stationsFor === entry) this._stationsAsking = false; });
+    this._hass.connection.subscribeMessage((m) => { if (this._stationsTurn === turn) this._applyStations(m?.stations); }, msg, FOLLOW_ONCE)
+      .then((unsub) => { if (this._stationsTurn === turn) this._stationsUnsub = unsub; else dropFollow(unsub); })
+      // An integration without the command: the stations of the configuration. Any other failure is asked again.
+      .catch((err) => {
+        if (this._stationsTurn !== turn) return;
+        if (tooOld(this._hass, err)) { this._stationsOff = true; if (this._stations) this._applyStations(null); } else this._followLater();
+      })
+      .finally(() => { if (this._stationsTurn === turn) this._stationsAsking = false; });
   }
   _unsubscribeStations() {
-    if (this._stationsUnsub) { try { this._stationsUnsub(); } catch (err) { /* already closed */ } }
-    this._stationsUnsub = null; this._stationsFor = null;
+    dropFollow(this._stationsUnsub);
+    this._stationsUnsub = null; this._stationsFor = null; this._stationsTurn = null;
   }
   // A new list of stations (`null`: none written yet, the configuration's): the station shown stays shown, and the one the page
   // goes back to after an area opened from the map.
@@ -12176,7 +12228,7 @@ class VigieCardEditor extends HTMLElement {
   async _loadKept() {
     const entry = this._config?.entry_id, msg = { type: 'vigie/card/favorites' };
     if (entry) msg.entry_id = entry;
-    try { const answer = await this._hass.callWS(msg); this._kept = Array.isArray(answer?.spots) ? answer.spots : null; this._keptOk = true; }
+    try { const answer = await this._hass.callWS(msg); this._kept = Array.isArray(answer?.spots) ? answer.spots : null; this._keptId = answer?.entry_id; this._keptOk = true; }
     catch (err) { this._kept = null; this._keptOk = false; }
     const near = new Set((this._spots || []).map((s) => s.id)), far = (this._kept || []).filter((id) => !near.has(id));
     this._far = far.map((id) => ({ id }));
@@ -12214,7 +12266,8 @@ class VigieCardEditor extends HTMLElement {
   // Refused or not written, the list of before comes back (`own`, the configuration's, when the entry has none), and the form says so.
   async _writeKept(spots, own) {
     const msg = { type: 'vigie/card/favorites/set', spots }, before = this._kept;
-    if (this._config?.entry_id) msg.entry_id = this._config.entry_id;
+    const entry = this._config?.entry_id || this._keptId; // without an entry chosen, the one whose list was read
+    if (entry) msg.entry_id = entry;
     this._kept = spots;
     this._keptError = false;
     try { const answer = await this._hass.callWS(msg); this._kept = Array.isArray(answer?.spots) ? answer.spots : spots; }
@@ -12225,62 +12278,102 @@ class VigieCardEditor extends HTMLElement {
     }
     this._render();
   }
-  // The stations kept for the entry (`vigie/card/stations`): `shared` when the integration keeps them, `config` with one older than
-  // the command (the configuration's, as before), `unread` when they could not be read: nothing is offered to change then, a
-  // change would take the place of a list nobody saw.
+  // The stations kept for the entry, followed (`vigie/card/stations/subscribe`), so that an editor left open never writes over
+  // what another one kept: `shared` when the integration keeps them, `config` with one older than the command (the
+  // configuration's, as before), `unread` when they could not be read: nothing is offered to change then, a change would take the
+  // place of a list nobody saw. Followed again when the connection comes back.
   async _loadStations() {
-    const entry = this._config?.entry_id || '', msg = { type: 'vigie/card/stations' };
-    if (entry) msg.entry_id = entry;
-    let mode = 'shared', list = null;
-    try { const answer = await this._hass.callWS(msg); list = Array.isArray(answer?.stations) ? answer.stations : null; }
-    catch (err) { mode = err?.code === 'unknown_command' ? 'config' : 'unread'; }
-    if ((this._config?.entry_id || '') !== entry) return; // another entry was chosen meanwhile
+    const connection = this._hass?.connection, msg = { type: 'vigie/card/stations/subscribe' };
+    this._leaveStations();
+    if (this._gone || !connection) return;
+    if (this._config?.entry_id) msg.entry_id = this._config.entry_id;
+    if (connection.addEventListener) {
+      this._onReady ??= () => { this._stationsUnsub = null; this._loadStations().then(() => this._render()); }; // it died with the connection
+      connection.addEventListener('ready', this._onReady);
+      this._readyOf = connection;
+    }
+    const turn = this._stationsTurn = {};
+    const mode = await new Promise((resolve) => {
+      this._stationsLeft = resolve; // a connection lost meanwhile never answers
+      connection.subscribeMessage((m) => { if (this._stationsTurn === turn) { this._followStations(m); resolve('shared'); } }, msg, FOLLOW_ONCE)
+        .then((unsub) => { if (this._stationsTurn === turn) this._stationsUnsub = unsub; else { dropFollow(unsub); resolve(null); } })
+        .catch((err) => resolve(tooOld(this._hass, err) ? 'config' : 'unread'));
+    });
+    if (this._stationsTurn !== turn || mode === 'shared') return; // left meanwhile, or read (`_followStations`)
     this._stationsMode = mode;
-    this._stations = this._stationsKept = list;
-    this._stationsError = false;
+    this._stations = this._stationsKept = null;
     this._stationForms = null;
+  }
+  _leaveStations() {
+    dropFollow(this._stationsUnsub);
+    this._stationsUnsub = null; this._stationsTurn = null;
+    this._stationsLeft?.(null);
+    this._readyOf?.removeEventListener('ready', this._onReady);
+    this._readyOf = null;
+  }
+  // The list of the entry, at first and at each change. The one this editor wrote comes back too: what is typed stays as it is.
+  _followStations(m) {
+    const list = Array.isArray(m?.stations) ? m.stations : null, first = this._stationsMode !== 'shared';
+    const same = (l) => (l ? JSON.stringify(stationsOf({ stations: l }).map((s) => ({ ...s, latitude: s.latitude.toFixed(4), longitude: s.longitude.toFixed(4) }))) : null);
+    this._stationsMode = 'shared';
+    this._stationsId = m?.entry_id;
+    if (first) this._stationForms = null;
+    if (!first && same(list) === same(this._stations)) return;
+    this._stationsKept = list;
+    if (this._stationsPending) return; // a change being typed is written after this one
+    this._stations = list;
+    this._stationsError = false;
+    this._render();
   }
   // Another entry: its own spots, beaches and stations; a change of the stations of the one left that waits is written.
   _entryChanged() {
     this._writeStations();
+    this._leaveStations();
     this._stationsMode = null; this._stations = this._stationsKept = null; this._keptError = false;
     this._render(); // the forms of the stations go until those of this entry are read
     this._loadSpots().then(() => this._render());
   }
   _stationList() { return this._stations ?? (Array.isArray(this._config.stations) ? this._config.stations : []); }
-  // A change of the stations: for every screen of the entry, written once the typing pauses; or in the configuration (`config`).
+  // A change of the stations: for every screen of the entry, written once the typing pauses, and the configuration keeps its own,
+  // for the day the list of the entry is not there (a file not written, an older integration); or in the configuration (`config`).
   _editStations(list) {
     if (this._stationsMode !== 'shared') { this._changed({ ...this._config, stations: list }); return; }
     this._stations = list;
     this._stationsError = false;
-    this._stationsPending = { entry: this._config.entry_id || '', list };
+    this._stationsPending = { entry: this._config.entry_id || '', id: this._config.entry_id || this._stationsId, list };
     clearTimeout(this._stationsTimer);
     this._stationsTimer = setTimeout(() => this._writeStations(), STATIONS_WRITE_MS);
     this._render();
   }
-  // The configuration loses its own `stations` once the list of the entry is written, not before. A station without a position
-  // yet stays in the form and is not written.
+  // A station without a position yet stays in the form and is not written.
   async _writeStations() {
     clearTimeout(this._stationsTimer);
     const pending = this._stationsPending;
     if (!pending) return;
     this._stationsPending = null;
     const msg = { type: 'vigie/card/stations/set', stations: stationsOf({ stations: pending.list }) };
-    if (pending.entry) msg.entry_id = pending.entry;
+    if (pending.id) msg.entry_id = pending.id; // without an entry chosen, the one whose list was read
     let failed = false;
     try { await this._hass.callWS(msg); } catch (err) { failed = true; }
     if ((this._config?.entry_id || '') !== pending.entry) return;
-    if (!failed) {
-      this._stationsKept = pending.list;
-      if (this._config.stations !== undefined) { this._changed({ ...this._config, stations: undefined }); return; }
-    } else if (this._stations === pending.list) { // nothing typed since: the list of before is back
+    if (!failed) this._stationsKept = pending.list;
+    else if (this._stations === pending.list) { // nothing typed since: the list of before is back
       this._stations = this._stationsKept;
       this._stationsError = true;
       this._stationForms = null;
     }
     this._render();
   }
-  disconnectedCallback() { this._writeStations(); } // the editor closed before the pause: written now
+  connectedCallback() {
+    if (!this._gone) return;
+    this._gone = false; // back on the screen
+    if (this._formReady) this._loadStations().then(() => this._render());
+  }
+  disconnectedCallback() {
+    this._writeStations(); // the editor closed before the pause: written now
+    this._gone = true;
+    this._leaveStations();
+  }
   _t(key) { return EDITOR_TEXT[this._lang || 'en'][key] ?? key; }
   _changed(config) {
     const clean = Object.fromEntries(Object.entries(config).filter(([k, v]) => !k.startsWith('_') && v !== undefined && v !== '' && v !== null && !(Array.isArray(v) && !v.length)));

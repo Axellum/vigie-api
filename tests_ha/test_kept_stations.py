@@ -45,18 +45,18 @@ async def test_the_kept_stations_are_written_read_and_sent_to_every_open_card(
     follower = await hass_ws_client(hass)
     await follower.send_json_auto_id({"type": "vigie/card/stations/subscribe"})
     assert (await follower.receive_json())["success"]
-    assert (await follower.receive_json())["event"] == {"stations": None}
+    assert (await follower.receive_json())["event"] == {"entry_id": biarritz.entry_id, "stations": None}
     # Written by the editor on another screen, what was not typed given as null: left out, never filled in.
     typed = [{**CHAMONIX, "ski_area": None}, {**CAUTERETS, "name": "  Cauterets ", "base_m": None, "top_m": None}]
     answer = await ask(hass_ws_client, hass, {"type": "vigie/card/stations/set", "stations": typed})
     assert answer["success"] and answer["result"] == {"entry_id": biarritz.entry_id, "stations": [CHAMONIX, CAUTERETS]}
-    assert (await follower.receive_json())["event"] == {"stations": [CHAMONIX, CAUTERETS]}
+    assert (await follower.receive_json())["event"] == {"entry_id": biarritz.entry_id, "stations": [CHAMONIX, CAUTERETS]}
     await hass.async_block_till_done()
     assert hass_storage[STATIONS_STORAGE_KEY]["data"] == {"entries": {biarritz.entry_id: [CHAMONIX, CAUTERETS]}}
     assert (await ask(hass_ws_client, hass, {"type": "vigie/card/stations"}))["result"]["stations"] == [CHAMONIX, CAUTERETS]
     # Every station taken away: an empty list, not "none written" (the card's configuration does not come back).
     assert (await ask(hass_ws_client, hass, {"type": "vigie/card/stations/set", "stations": []}))["result"]["stations"] == []
-    assert (await follower.receive_json())["event"] == {"stations": []}
+    assert (await follower.receive_json())["event"] == {"entry_id": biarritz.entry_id, "stations": []}
 
 
 @pytest.mark.parametrize(

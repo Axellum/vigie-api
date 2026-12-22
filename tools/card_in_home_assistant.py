@@ -205,8 +205,8 @@ def near(page: Page, error: str) -> str:
 def edit_stations(page: Page, out: Path) -> list[str]:
     """The stations of the editor, in Home Assistant's own form: the station given draws its position on a map and its two
     altitudes; "add a station" adds one at the place of Home Assistant, its top altitude typed in its box, and "remove" takes it
-    away, each change kept by the integration for the entry (``vigie/card/stations``), and the configuration of the card then
-    without its own. What went wrong, or nothing."""
+    away, each change kept by the integration for the entry (``vigie/card/stations``), the configuration of the card left
+    as it was. What went wrong, or nothing."""
     stations = page.locator("vigie-card-editor .station")
     kept = "async () => (await document.querySelector('home-assistant').hass.callWS({ type: 'vigie/card/stations' })).stations"
 
@@ -232,8 +232,8 @@ def edit_stations(page: Page, out: Path) -> list[str]:
             return [f"the station added is not at the place of Home Assistant: {added}"]
         top.fill("2000")
         wait_kept("s[1]?.top_m === 2000")
-        if "stations" in page.evaluate("() => window.__configs.at(-1) || {}"):
-            return ["the configuration of the card still has its own stations once those of the entry are written"]
+        if page.evaluate("() => window.__configs.some((c) => JSON.stringify(c.stations) !== JSON.stringify(window.__configs[0].stations))"):
+            return ["the stations of the card's configuration changed with those of the entry"]
         page.wait_for_timeout(1500)  # the map of the new station drawn
         page.locator("#editeur").screenshot(path=str(out / "wall_sombre_editeur_stations.png"))
         stations.nth(1).locator(".bar button").click()

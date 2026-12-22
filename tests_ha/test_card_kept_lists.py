@@ -28,12 +28,18 @@ FISHING = {"id": "a1b2c3", "name": "Coin de pêche", "lat": 43.527, "lon": -1.52
 # A card that is on the screen but draws nothing, and Home Assistant's connection: `answers` says what each command does (a list
 # sent to the subscription, or `{ code }` to refuse it), read at each call; `asked` keeps what was asked.
 CARD = r"""
+const later = setTimeout;
+globalThis.setTimeout = (f, ms) => { const timer = later(f, ms); if (ms > 5000) timer.unref(); return timer; }; // the card's own retries do not hold Node
+globalThis.clearInterval = () => {};
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
-const asked = [], follow = {}, answers = i.answers || {};
+const asked = [], once = [], ended = [], ready = new Set(), follow = {}, answers = i.answers || {};
 const reply = (msg) => { const a = answers[msg.type]; if (a && a.code) throw { code: a.code }; return a; };
 const hass = {
   language: 'fr', locale: { language: 'fr' }, states: {}, config: { latitude: 45, longitude: 5 },
-  connection: { subscribeMessage: async (cb, msg) => { asked.push(msg); const a = reply(msg); follow[msg.type] = cb; cb(a || {}); return () => { delete follow[msg.type]; }; } },
+  connection: {
+    subscribeMessage: async (cb, msg, options) => { asked.push(msg); once.push(options?.resubscribe === false); const a = reply(msg); follow[msg.type] = cb; cb(a || {}); return () => { ended.push(msg.type); }; },
+    addEventListener: (name, f) => ready.add(f), removeEventListener: (name, f) => ready.delete(f),
+  },
   callWS: async (msg) => { asked.push(msg); return reply(msg) ?? (msg.type === 'vigie/card/spots' ? [] : { spots: null, towns: [] }); },
 };
 const count = (type) => asked.filter((m) => m.type === type).length;
@@ -210,32 +216,32 @@ process.exit(0);
     assert json.loads(done.stdout.strip().splitlines()[-1]) == [["home", "mountain", True], ["home", "home", False]]
 
 
-GET, SET = "vigie/card/stations", "vigie/card/stations/set"
+SET = "vigie/card/stations/set"
 
 
-def test_the_first_change_in_the_editor_writes_the_list_of_the_entry_and_clears_the_configuration() -> None:
+def test_the_first_change_in_the_editor_writes_the_list_of_the_entry_and_leaves_the_configuration() -> None:
     got = run(EDITOR + r"""
 const e = await editorOf({ type: 'x', entry_id: 'e1', stations: [i.own] });
 const out = { shown: names(e), help: stationsBox(e).innerHTML };
 type(e, 0, { name: 'Chamonix-M' }); type(e, 0, { name: 'Chamonix-Mont-Blanc' });
 out.waiting = [count(i.set), names(e), saved.length];
 await pause();
-out.written = asked.filter((m) => m.type === i.set); out.config = saved.at(-1); out.after = names(e);
+out.written = asked.filter((m) => m.type === i.set); out.config = e._config; out.after = names(e);
 stationsBox(e).querySelector('#st-add').on.click();
 e.disconnectedCallback(); await tick(); // the editor closed at once: written all the same
 out.added = asked.filter((m) => m.type === i.set).pop().stations.length;
 return out;
-""", {"set": SET, "answers": {GET: {"stations": None}, SET: {"stations": []}}, "own": CHAMONIX})  # fmt: skip
+""", {"set": SET, "answers": {FOLLOW: {"stations": None}, SET: {"stations": []}}, "own": CHAMONIX})  # fmt: skip
     assert got["shown"] == ["Chamonix"] and "sur tous les écrans de ce lieu" in got["help"]
     assert got["waiting"] == [0, ["Chamonix-Mont-Blanc"], 0]  # the typing goes on: nothing written yet
     assert got["written"] == [{"type": SET, "entry_id": "e1", "stations": [{**CHAMONIX, "name": "Chamonix-Mont-Blanc", "ski_area": None}]}]
-    assert got["config"] == {"type": "x", "entry_id": "e1"} and got["after"] == ["Chamonix-Mont-Blanc"]
+    assert got["config"] == {"type": "x", "entry_id": "e1", "stations": [CHAMONIX]} and got["after"] == ["Chamonix-Mont-Blanc"]
     assert got["added"] == 2
 
 
 def test_the_editor_shows_the_list_of_the_entry_rather_than_the_configuration() -> None:
     got = run(EDITOR + "const e = await editorOf({ type: 'x', stations: [i.own] }); return names(e);",
-              {"answers": {GET: {"stations": [CAUTERETS]}}, "own": CHAMONIX})  # fmt: skip
+              {"answers": {FOLLOW: {"stations": [CAUTERETS]}}, "own": CHAMONIX})  # fmt: skip
     assert got == ["Cauterets"]
 
 
@@ -244,7 +250,7 @@ def test_a_change_of_the_stations_that_is_not_kept_is_said_and_the_configuration
 const e = await editorOf({ type: 'x', stations: [i.own] });
 type(e, 0, { name: 'Autre' }); await pause();
 return { error: stationsBox(e).querySelector('#st-error').textContent, shown: names(e), config: e._config.stations, saved: saved.length };
-""", {"answers": {GET: {"stations": None}, SET: {"code": "timeout"}}, "own": CHAMONIX})  # fmt: skip
+""", {"answers": {FOLLOW: {"stations": None}, SET: {"code": "timeout"}}, "own": CHAMONIX})  # fmt: skip
     assert "n’a pas gardé ce changement" in got["error"] and got["shown"] == ["Chamonix"]
     assert got["config"] == [CHAMONIX] and got["saved"] == 0
 
@@ -255,7 +261,7 @@ const e = await editorOf({ type: 'x', stations: [i.own] });
 const help = stationsBox(e).innerHTML;
 type(e, 0, { name: 'Autre' }); await pause();
 return { help, written: count(i.set), config: saved.at(-1).stations };
-""", {"set": SET, "answers": {GET: {"code": "unknown_command"}}, "own": CHAMONIX})  # fmt: skip
+""", {"set": SET, "answers": {FOLLOW: {"code": "unknown_command"}}, "own": CHAMONIX})  # fmt: skip
     assert "sur tous les écrans" not in got["help"] and got["written"] == 0
     assert got["config"] == [{**CHAMONIX, "name": "Autre"}]
 
@@ -264,24 +270,124 @@ def test_stations_that_could_not_be_read_are_not_offered_to_change() -> None:
     got = run(EDITOR + r"""
 const e = await editorOf({ type: 'x', stations: [i.own] });
 const out = { html: stationsBox(e).innerHTML, forms: names(e) };
-answers[i.get] = { stations: [i.other] };
+answers[i.follow] = { stations: [i.other] };
 stationsBox(e).querySelector('#st-retry').on.click(); await tick(); await tick();
 return { ...out, after: names(e) };
-""", {"get": GET, "answers": {GET: {"code": "not_found"}}, "own": CHAMONIX, "other": CAUTERETS})  # fmt: skip
+""", {"follow": FOLLOW, "answers": {FOLLOW: {"code": "not_found"}}, "own": CHAMONIX, "other": CAUTERETS})  # fmt: skip
     assert "pas pu être lues" in got["html"] and got["forms"] == [] and got["after"] == ["Cauterets"]
 
 
 def test_another_entry_chosen_shows_its_own_stations_and_writes_what_waited_for_the_first() -> None:
     got = run(EDITOR + r"""
-hass.callWS = async (msg) => { asked.push(msg); return msg.type === i.get ? { stations: msg.entry_id === 'e2' ? [i.other] : [i.own] } : msg.type === 'vigie/card/spots' ? [] : {}; };
+hass.connection.subscribeMessage = async (cb, msg) => { cb({ entry_id: msg.entry_id, stations: msg.entry_id === 'e2' ? [i.other] : [i.own] }); return () => {}; };
 const e = await editorOf({ type: 'x', entry_id: 'e1' });
 type(e, 0, { name: 'Autre' });
 e._changed({ ...e._config, entry_id: 'e2' });
 const meanwhile = names(e);
 await pause();
 return { meanwhile, shown: names(e), written: asked.filter((m) => m.type === i.set).map((m) => [m.entry_id, m.stations[0].name]) };
-""", {"get": GET, "set": SET, "own": CHAMONIX, "other": CAUTERETS})  # fmt: skip
+""", {"set": SET, "own": CHAMONIX, "other": CAUTERETS})  # fmt: skip
     assert got == {"meanwhile": [], "shown": ["Cauterets"], "written": [["e1", "Autre"]]}
+
+
+# A store like the integration's: a list for each entry, the first entry loaded when none is asked for, every follower told.
+STORE = EDITOR + r"""
+const store = i.store || {}, loaded = i.loaded || ['e1'], followers = new Set(), sets = [];
+const at = (m) => m.entry_id || loaded[0];
+hass.connection.subscribeMessage = async (cb, m) => {
+  const f = { entry: at(m), cb }; followers.add(f); cb({ entry_id: f.entry, stations: store[f.entry] ?? null });
+  return () => followers.delete(f);
+};
+hass.callWS = async (m) => {
+  if (m.type !== i.set) return m.type === 'vigie/card/spots' ? [] : { spots: null };
+  if (i.fail) throw { code: 'timeout' };
+  store[at(m)] = m.stations; sets.push(at(m));
+  for (const f of followers) if (f.entry === at(m)) f.cb({ entry_id: f.entry, stations: m.stations });
+  return { entry_id: at(m), stations: m.stations };
+};
+const kept = (entry) => (store[entry] || []).map((s) => s.name);
+"""
+
+
+def test_the_stations_of_a_second_card_stay_in_its_configuration() -> None:
+    got = run(STORE + r"""
+const e = await editorOf({ type: 'x', entry_id: 'e1', stations: [i.other] });
+type(e, 0, { name: 'Chamonix 2' }); await pause();
+return { kept: kept('e1'), config: e._config.stations, given: saved.length };
+""", {"set": SET, "store": {"e1": [CHAMONIX]}, "other": CAUTERETS})  # fmt: skip
+    assert got == {"kept": ["Chamonix 2"], "config": [CAUTERETS], "given": 0}
+
+
+def test_two_editors_left_open_do_not_erase_each_other_s_stations() -> None:
+    got = run(STORE + r"""
+const a = await editorOf({ type: 'x' }), b = await editorOf({ type: 'x' });
+b._editStations([...b._stationList(), i.other]); await pause();
+const seen = names(a);
+type(a, 0, { name: 'Chamonix ' }); await pause(); // the space being typed is not taken away when the list comes back
+const typed = names(a);
+a.disconnectedCallback(); b.disconnectedCallback();
+return { seen, typed, kept: kept('e1'), followers: followers.size };
+""", {"set": SET, "store": {"e1": [CHAMONIX]}, "other": CAUTERETS})  # fmt: skip
+    assert got == {"seen": ["Chamonix", "Cauterets"], "typed": ["Chamonix ", "Cauterets"], "kept": ["Chamonix", "Cauterets"], "followers": 0}
+
+
+def test_an_editor_without_an_entry_writes_to_the_one_it_read() -> None:
+    got = run(STORE + r"""
+const e = await editorOf({ type: 'x' });
+loaded.unshift('e1'); // the first entry finishes loading after the read
+type(e, 0, { name: 'Autre' }); await pause();
+return { sets, e1: kept('e1'), e2: kept('e2') };
+""", {"set": SET, "loaded": ["e2"], "store": {"e1": [CHAMONIX], "e2": [CAUTERETS]}})  # fmt: skip
+    assert got == {"sets": ["e2"], "e1": ["Chamonix"], "e2": ["Autre"]}
+
+
+def test_an_editor_closed_on_a_write_refused_leaves_the_stations_of_the_configuration() -> None:
+    got = run(STORE + r"""
+const e = await editorOf({ type: 'x', stations: [i.own] });
+type(e, 0, { name: 'Autre' }); e.disconnectedCallback(); await pause();
+return [e._config.stations, saved.length];
+""", {"set": SET, "fail": True, "own": CHAMONIX})  # fmt: skip
+    assert got == [[CHAMONIX], 0]
+
+
+BEACHES = "vigie/card/favorites/subscribe"
+LISTS = {BEACHES: {"entry_id": "e2", "spots": ["a"]}, SUBSCRIBE: {"entry_id": "e2", "places": [FISHING]}, FOLLOW: {"entry_id": "e2", "stations": [CHAMONIX]}}
+
+
+def test_a_card_without_an_entry_writes_to_the_one_it_follows() -> None:
+    got = run(CARD + r"""
+const card = newCard(); await tick();
+await card._keep('b'); await card._mineRemove(card._saved[0].id);
+return asked.filter((m) => m.type.endsWith('/set')).map((m) => [m.type, m.entry_id]);
+""", {"answers": LISTS})  # fmt: skip
+    assert got == [["vigie/card/favorites/set", "e2"], ["vigie/card/saved_places/set", "e2"]]
+
+
+def test_the_three_lists_are_followed_again_when_the_connection_comes_back() -> None:
+    got = run(CARD + r"""
+const lists = Object.keys(answers), counts = () => lists.map(count);
+const shown = (c) => [keptOf(c._config), c._saved.map((p) => p.name), stationsOf(c._config).map((s) => s.name)];
+const card = newCard(); await tick();
+const out = { first: counts(), once: once.every(Boolean), listeners: ready.size };
+// Home Assistant starts again: its commands are not there yet, and what is on the screen stays.
+hass.config.state = 'STARTING';
+const good = { ...answers };
+for (const k of lists) answers[k] = { code: 'unknown_command' };
+for (const f of [...ready]) f(); await tick();
+out.starting = { asked: counts(), shown: shown(card), off: !!(card._keptOff || card._savedOff || card._stationsOff), again: card._followWait };
+Object.assign(answers, good); hass.config.state = 'RUNNING';
+card._followAll(); await tick();
+out.back = { asked: counts(), ready: [card._keptReady, card._savedReady, card._stationsReady] };
+out.ended = [...ended]; // those of the lost connection are not ended: their numbers may be others' by now
+card.disconnectedCallback();
+out.gone = { listeners: ready.size, ended: ended.length };
+return out;
+""", {"answers": LISTS})  # fmt: skip
+    assert got["first"] == [1, 1, 1] and got["once"] is True and got["listeners"] == 1
+    assert got["starting"] == {"asked": [2, 2, 2], "shown": [["a"], ["Coin de pêche"], ["Chamonix"]], "off": False, "again": got["starting"]["again"]}
+    assert got["starting"]["again"] >= 15_000
+    assert got["back"] == {"asked": [3, 3, 3], "ready": [True, True, True]}
+    assert got["ended"] == [] and got["gone"] == {"listeners": 0, "ended": 3}
 
 
 def test_the_words_of_the_editor_are_in_both_languages() -> None:

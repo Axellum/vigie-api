@@ -459,7 +459,8 @@ async def ws_set_favorites(hass: HomeAssistant, connection: websocket_api.Active
 @websocket_api.websocket_command({vol.Required("type"): "vigie/card/favorites/subscribe", vol.Optional("entry_id"): str})
 @websocket_api.async_response
 async def ws_subscribe_favorites(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    """The beaches kept for the entry at once, then each time they change (``{"spots": [...]}`` or ``{"spots": null}``)."""
+    """The beaches kept for the entry at once, then each time they change (``{"entry_id": ..., "spots": [...]}``, or ``null``
+    spots)."""
     entry = _entry(hass, msg.get("entry_id"))
     if entry is None or not _with_weather(entry):
         connection.send_error(msg["id"], "not_found", NO_WEATHER)
@@ -471,11 +472,11 @@ async def ws_subscribe_favorites(hass: HomeAssistant, connection: websocket_api.
     @callback
     def forward(changed: str, spots: list[str]) -> None:
         if changed == entry_id:
-            connection.send_message(websocket_api.event_message(msg["id"], {"spots": spots}))
+            connection.send_message(websocket_api.event_message(msg["id"], {"entry_id": entry_id, "spots": spots}))
 
     connection.subscriptions[msg["id"]] = async_dispatcher_connect(hass, SIGNAL_FAVORITES, forward)
     connection.send_result(msg["id"])
-    connection.send_message(websocket_api.event_message(msg["id"], {"spots": current}))
+    connection.send_message(websocket_api.event_message(msg["id"], {"entry_id": entry_id, "spots": current}))
 
 
 @websocket_api.websocket_command({vol.Required("type"): "vigie/card/saved_places", vol.Optional("entry_id"): str})
@@ -527,7 +528,7 @@ async def ws_set_saved_places(hass: HomeAssistant, connection: websocket_api.Act
 @websocket_api.websocket_command({vol.Required("type"): "vigie/card/saved_places/subscribe", vol.Optional("entry_id"): str})
 @websocket_api.async_response
 async def ws_subscribe_saved_places(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    """The places kept for the entry at once, then each time they change (``{"places": [...]}``)."""
+    """The places kept for the entry at once, then each time they change (``{"entry_id": ..., "places": [...]}``)."""
     entry = _entry(hass, msg.get("entry_id"))
     if entry is None or not _with_weather(entry):
         connection.send_error(msg["id"], "not_found", NO_WEATHER)
@@ -539,11 +540,11 @@ async def ws_subscribe_saved_places(hass: HomeAssistant, connection: websocket_a
     @callback
     def forward(changed: str, places: list[dict[str, Any]]) -> None:
         if changed == entry_id:
-            connection.send_message(websocket_api.event_message(msg["id"], {"places": places}))
+            connection.send_message(websocket_api.event_message(msg["id"], {"entry_id": entry_id, "places": places}))
 
     connection.subscriptions[msg["id"]] = async_dispatcher_connect(hass, SIGNAL_SAVED_PLACES, forward)
     connection.send_result(msg["id"])
-    connection.send_message(websocket_api.event_message(msg["id"], {"places": current}))
+    connection.send_message(websocket_api.event_message(msg["id"], {"entry_id": entry_id, "places": current}))
 
 
 @websocket_api.websocket_command({vol.Required("type"): "vigie/card/stations", vol.Optional("entry_id"): str})
@@ -590,7 +591,8 @@ async def ws_set_stations(hass: HomeAssistant, connection: websocket_api.ActiveC
 @websocket_api.websocket_command({vol.Required("type"): "vigie/card/stations/subscribe", vol.Optional("entry_id"): str})
 @websocket_api.async_response
 async def ws_subscribe_stations(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    """The stations kept for the entry at once, then each time they change (``{"stations": [...]}`` or ``{"stations": null}``)."""
+    """The stations kept for the entry at once, then each time they change (``{"entry_id": ..., "stations": [...]}``, or ``null``
+    stations)."""
     entry = _entry(hass, msg.get("entry_id"))
     if entry is None or not _with_weather(entry):
         connection.send_error(msg["id"], "not_found", NO_WEATHER)
@@ -602,11 +604,11 @@ async def ws_subscribe_stations(hass: HomeAssistant, connection: websocket_api.A
     @callback
     def forward(changed: str, stations: list[dict[str, Any]]) -> None:
         if changed == entry_id:
-            connection.send_message(websocket_api.event_message(msg["id"], {"stations": stations}))
+            connection.send_message(websocket_api.event_message(msg["id"], {"entry_id": entry_id, "stations": stations}))
 
     connection.subscriptions[msg["id"]] = async_dispatcher_connect(hass, SIGNAL_STATIONS, forward)
     connection.send_result(msg["id"])
-    connection.send_message(websocket_api.event_message(msg["id"], {"stations": current}))
+    connection.send_message(websocket_api.event_message(msg["id"], {"entry_id": entry_id, "stations": current}))
 
 
 def _warnings(data: VigieData | None, language: str) -> dict[str, Any] | None:

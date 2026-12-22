@@ -453,10 +453,12 @@ change made in the editor, the list of before comes back and the editor says so.
 
 **The stations of the Mountain page** belong to the entry too (`.storage/vigie.stations`, at most 6): the editor writes them for
 every screen a moment after the last change, without the dashboard being saved, and the open cards follow at once
-(`vigie/card/stations/subscribe`). Until the list is written once, each card shows the `stations` of its configuration; the first
-change in the editor of a card writes its list for the entry and takes `stations` out of that card's configuration, and from then
-on the `stations` left in the configuration of another card are not read. Removing the entry removes its list. With an integration
-older than these commands, the stations stay in the configuration of each card.
+(`vigie/card/stations/subscribe`). Like the beaches and the places, any user of Home Assistant can write it, without the rights of an
+administrator. Until the list is written once, each card shows the `stations` of its configuration; the first change in the editor
+of a card writes its list for the entry, and that list then comes before the `stations` of every card, even those that had others:
+add these to the list in the editor to see them again. The editor never takes `stations` out of a card's configuration: they stay
+as a fallback, shown when the entry has no list (its file lost or not written, the entry removed and added again) or with an
+integration older than these commands, which is then the only place where they are changed. Removing the entry removes its list.
 
 **The places kept from the Map page** ([ADR 0081](decisions/0081-places-kept-from-the-card-map.md)): a double click, a long
 press or a right click on the map shows the weather of that point in a sheet, read for its cell like a town's

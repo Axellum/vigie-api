@@ -184,17 +184,17 @@ async def test_the_kept_beaches_are_written_read_and_sent_to_every_open_card(
     follower = await hass_ws_client(hass)
     await follower.send_json_auto_id({"type": "vigie/card/favorites/subscribe"})
     assert (await follower.receive_json())["success"]
-    assert (await follower.receive_json())["event"] == {"spots": None}
+    assert (await follower.receive_json())["event"] == {"entry_id": biarritz.entry_id, "spots": None}
     # A star on another screen, on a beach far from the place: kept, in this order, and written to the storage.
     answer = await ask(hass_ws_client, hass, {"type": "vigie/card/favorites/set", "spots": [SPOT, FAR]})
     assert answer["success"] and answer["result"] == {"entry_id": biarritz.entry_id, "spots": [SPOT, FAR]}
-    assert (await follower.receive_json())["event"] == {"spots": [SPOT, FAR]}
+    assert (await follower.receive_json())["event"] == {"entry_id": biarritz.entry_id, "spots": [SPOT, FAR]}
     await hass.async_block_till_done()
     assert hass_storage[FAVORITES_STORAGE_KEY]["data"] == {"entries": {biarritz.entry_id: [SPOT, FAR]}}
     assert (await ask(hass_ws_client, hass, {"type": "vigie/card/favorites"}))["result"]["spots"] == [SPOT, FAR]
     # Every star taken away: an empty list, not "none kept" (the card's configuration does not come back).
     assert (await ask(hass_ws_client, hass, {"type": "vigie/card/favorites/set", "spots": []}))["result"]["spots"] == []
-    assert (await follower.receive_json())["event"] == {"spots": []}
+    assert (await follower.receive_json())["event"] == {"entry_id": biarritz.entry_id, "spots": []}
 
 
 @pytest.mark.parametrize(

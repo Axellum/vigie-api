@@ -461,11 +461,13 @@ liste d'avant revient et l'éditeur le dit.
 
 **Les stations de la page Montagne** appartiennent aussi à l'entrée (`.storage/vigie.stations`, 6 au plus) : l'éditeur les écrit
 pour tous les écrans un instant après le dernier changement, sans que le tableau de bord soit enregistré, et les cartes ouvertes
-suivent aussitôt (`vigie/card/stations/subscribe`). Tant que la liste n'a jamais été écrite, chaque carte montre les `stations` de
-sa configuration ; le premier changement dans l'éditeur d'une carte écrit sa liste pour l'entrée et retire `stations` de la
-configuration de cette carte, et dès lors les `stations` restées dans la configuration d'une autre carte ne sont plus lues. Retirer
-l'entrée retire sa liste. Avec une intégration plus ancienne que ces commandes, les stations restent dans la configuration de
-chaque carte.
+suivent aussitôt (`vigie/card/stations/subscribe`). Comme les plages et les lieux, tout utilisateur de Home
+Assistant peut l'écrire, sans les droits d'un administrateur. Tant que la liste n'a jamais été écrite, chaque carte montre les
+`stations` de sa configuration ; le premier changement dans l'éditeur d'une carte écrit sa liste pour l'entrée, et cette liste passe
+alors devant les `stations` de toutes les cartes, même celles qui en avaient d'autres : les ajouter à la liste dans l'éditeur pour
+les revoir. L'éditeur ne retire jamais `stations` de la configuration d'une carte : elles y restent en secours, montrées quand
+l'entrée n'a pas de liste (son fichier perdu ou pas écrit, l'entrée retirée puis rajoutée) ou avec une intégration plus ancienne que
+ces commandes, où elles sont alors les seules à se changer. Retirer l'entrée retire sa liste.
 
 **Les lieux gardés depuis la page Carte** ([ADR 0081](decisions/0081-places-kept-from-the-card-map.md)) : un double-clic, un
 appui long ou un clic droit sur la carte montre la météo de ce point dans une fiche, lue pour sa maille comme celle d'une ville
