@@ -25,7 +25,8 @@ card's demand, and kept for 30 minutes.
 - ``vigie/card/places``: the places of the French coast (ports, slipways, anchorages, dive and bathing sites) for the Map
   page, read once a day; ``null`` from an instance that has none.
 - ``vigie/card/favorites``: the beaches kept for the Sea page of an entry (``favorites.py``), ``null`` until some are kept;
-  ``vigie/card/favorites/set`` keeps a new list (``spots``, at most ``MAX_BEACHES`` spots of the instance), and
+  ``vigie/card/favorites/set`` keeps a new list (``spots``, at most ``MAX_BEACHES``: a spot added must be one of the instance, one
+  already kept passes even when the instance no longer lists it), and
   ``vigie/card/favorites/subscribe`` sends the list at once, then each time it changes, so every open card follows a star.
 - ``vigie/card/towns``: the weather of the towns the Map page shows (``at``: 1 to 40 positions ``[lat, lon]``), for the cell of the
   weather grid of each, in their order (``towns.py``: kept 15 minutes, asked at the pace the public server allows; ``retry_s``
@@ -41,6 +42,9 @@ card's demand, and kept for 30 minutes.
 - ``vigie/card/saved_places``: the places kept from the Map page for an entry (``saved_places.py``, ADR 0081), ``[]`` until one
   is kept; ``vigie/card/saved_places/set`` keeps a new list (``places``, at most ``MAX_SAVED_PLACES``), and
   ``vigie/card/saved_places/subscribe`` sends the list at once, then each time it changes, so every open card follows.
+- ``vigie/card/stations``: the stations kept for the Mountain page of an entry (``kept_stations.py``), ``null`` until the card's
+  editor wrote some; ``vigie/card/stations/set`` keeps a new list (``stations``, at most ``MAX_STATIONS``), and
+  ``vigie/card/stations/subscribe`` sends the list at once, then each time it changes, so every open card follows.
 - ``vigie/card/data_at``: what ``vigie/card/data`` gives, for another point than the place (``lat``, ``lon``: a kept place, or a
   point touched on the Map page): its weather, its tide, its normals and its warnings, read when the card asks and kept like
   those of the place (``async_elsewhere``); the parts read only for the place are ``null``.
@@ -65,14 +69,18 @@ from .const import (
     MAX_BEACHES,
     MAX_ELEVATION_M,
     MAX_SAVED_PLACES,
+    MAX_STATIONS,
     MIN_ELEVATION_M,
     SAVED_PLACE_ICONS,
     SAVED_PLACE_NAME_MAX,
     SIGNAL_FAVORITES,
     SIGNAL_SAVED_PLACES,
+    SIGNAL_STATIONS,
+    STATION_TEXT_MAX,
 )
 from .coordinator import VigieConfigEntry
 from .favorites import favorites_of
+from .kept_stations import stations_of
 from .map_radar import RADAR_AREAS, TILE_URL, map_radar
 from .map_tides import GRID_URL, map_tides
 from .map_weather import IMAGE_URL, map_weather
@@ -109,6 +117,9 @@ def async_register_commands(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_saved_places)
     websocket_api.async_register_command(hass, ws_set_saved_places)
     websocket_api.async_register_command(hass, ws_subscribe_saved_places)
+    websocket_api.async_register_command(hass, ws_stations)
+    websocket_api.async_register_command(hass, ws_set_stations)
+    websocket_api.async_register_command(hass, ws_subscribe_stations)
     websocket_api.async_register_command(hass, ws_data_at)
 
 
@@ -166,7 +177,7 @@ async def ws_beach(hass: HomeAssistant, connection: websocket_api.ActiveConnecti
 _ALTITUDE = vol.All(vol.Coerce(int), vol.Range(min=MIN_ELEVATION_M, max=MAX_ELEVATION_M))
 _LATITUDE = vol.All(vol.Coerce(float), vol.Range(min=-90, max=90))
 _LONGITUDE = vol.All(vol.Coerce(float), vol.Range(min=-180, max=180))
-_WORDS = vol.Any(None, vol.All(str, vol.Length(max=80)))  # a name typed in the editor, an id of a ski area
+_WORDS = vol.Any(None, vol.All(str, vol.Length(max=STATION_TEXT_MAX)))  # a name typed in the editor, an id of a ski area
 
 
 @websocket_api.websocket_command(
@@ -428,14 +439,17 @@ def _unique(spots: list[str]) -> list[str]:
 )
 @websocket_api.async_response
 async def ws_set_favorites(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    """Keep these beaches for the Sea page of the entry, in this order; each must be a spot of its instance."""
+    """Keep these beaches for the Sea page of the entry, in this order. A spot added must be one of its instance; those
+    already kept are not checked again: a spot the instance no longer lists, or a list of spots not read yet, must not keep the
+    others from being kept or taken away."""
     entry = _entry(hass, msg.get("entry_id"))
     if entry is None or not _with_weather(entry):
         connection.send_error(msg["id"], "not_found", NO_WEATHER)
         return
     weather = entry.runtime_data.weather
+    kept = await favorites_of(hass).async_get(entry.entry_id) or []
     for spot in msg["spots"]:
-        if await weather.async_spot(spot) is None:  # type: ignore[union-attr]
+        if spot not in kept and await weather.async_spot(spot) is None:  # type: ignore[union-attr]
             connection.send_error(msg["id"], "not_found", f"No spot {spot} on the instance of the entry, or no list of spots yet")
             return
     spots = await favorites_of(hass).async_set(entry.entry_id, msg["spots"])
@@ -445,7 +459,8 @@ async def ws_set_favorites(hass: HomeAssistant, connection: websocket_api.Active
 @websocket_api.websocket_command({vol.Required("type"): "vigie/card/favorites/subscribe", vol.Optional("entry_id"): str})
 @websocket_api.async_response
 async def ws_subscribe_favorites(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    """The beaches kept for the entry at once, then each time they change (``{"spots": [...]}`` or ``{"spots": null}``)."""
+    """The beaches kept for the entry at once, then each time they change (``{"entry_id": ..., "spots": [...]}``, or ``null``
+    spots)."""
     entry = _entry(hass, msg.get("entry_id"))
     if entry is None or not _with_weather(entry):
         connection.send_error(msg["id"], "not_found", NO_WEATHER)
@@ -457,11 +472,11 @@ async def ws_subscribe_favorites(hass: HomeAssistant, connection: websocket_api.
     @callback
     def forward(changed: str, spots: list[str]) -> None:
         if changed == entry_id:
-            connection.send_message(websocket_api.event_message(msg["id"], {"spots": spots}))
+            connection.send_message(websocket_api.event_message(msg["id"], {"entry_id": entry_id, "spots": spots}))
 
     connection.subscriptions[msg["id"]] = async_dispatcher_connect(hass, SIGNAL_FAVORITES, forward)
     connection.send_result(msg["id"])
-    connection.send_message(websocket_api.event_message(msg["id"], {"spots": current}))
+    connection.send_message(websocket_api.event_message(msg["id"], {"entry_id": entry_id, "spots": current}))
 
 
 @websocket_api.websocket_command({vol.Required("type"): "vigie/card/saved_places", vol.Optional("entry_id"): str})
@@ -513,7 +528,7 @@ async def ws_set_saved_places(hass: HomeAssistant, connection: websocket_api.Act
 @websocket_api.websocket_command({vol.Required("type"): "vigie/card/saved_places/subscribe", vol.Optional("entry_id"): str})
 @websocket_api.async_response
 async def ws_subscribe_saved_places(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    """The places kept for the entry at once, then each time they change (``{"places": [...]}``)."""
+    """The places kept for the entry at once, then each time they change (``{"entry_id": ..., "places": [...]}``)."""
     entry = _entry(hass, msg.get("entry_id"))
     if entry is None or not _with_weather(entry):
         connection.send_error(msg["id"], "not_found", NO_WEATHER)
@@ -525,11 +540,75 @@ async def ws_subscribe_saved_places(hass: HomeAssistant, connection: websocket_a
     @callback
     def forward(changed: str, places: list[dict[str, Any]]) -> None:
         if changed == entry_id:
-            connection.send_message(websocket_api.event_message(msg["id"], {"places": places}))
+            connection.send_message(websocket_api.event_message(msg["id"], {"entry_id": entry_id, "places": places}))
 
     connection.subscriptions[msg["id"]] = async_dispatcher_connect(hass, SIGNAL_SAVED_PLACES, forward)
     connection.send_result(msg["id"])
-    connection.send_message(websocket_api.event_message(msg["id"], {"places": current}))
+    connection.send_message(websocket_api.event_message(msg["id"], {"entry_id": entry_id, "places": current}))
+
+
+@websocket_api.websocket_command({vol.Required("type"): "vigie/card/stations", vol.Optional("entry_id"): str})
+@websocket_api.async_response
+async def ws_stations(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """The stations kept for the Mountain page of the entry; ``null`` until some are kept."""
+    entry = _entry(hass, msg.get("entry_id"))
+    if entry is None or not _with_weather(entry):
+        connection.send_error(msg["id"], "not_found", NO_WEATHER)
+        return
+    connection.send_result(msg["id"], {"entry_id": entry.entry_id, "stations": await stations_of(hass).async_get(entry.entry_id)})
+
+
+_STATION = vol.Schema(
+    {
+        vol.Required("latitude"): _LAT,
+        vol.Required("longitude"): _LON,
+        vol.Optional("name"): _WORDS,
+        vol.Optional("ski_area"): _WORDS,
+        vol.Optional("base_m"): vol.Any(None, _ALTITUDE),
+        vol.Optional("top_m"): vol.Any(None, _ALTITUDE),
+    }
+)
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "vigie/card/stations/set",
+        vol.Optional("entry_id"): str,
+        vol.Required("stations"): vol.All([_STATION], vol.Length(max=MAX_STATIONS)),
+    }
+)
+@websocket_api.async_response
+async def ws_set_stations(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Keep these stations for the Mountain page of the entry, in this order (what was not typed of one is left out)."""
+    entry = _entry(hass, msg.get("entry_id"))
+    if entry is None or not _with_weather(entry):
+        connection.send_error(msg["id"], "not_found", NO_WEATHER)
+        return
+    stations = await stations_of(hass).async_set(entry.entry_id, msg["stations"])
+    connection.send_result(msg["id"], {"entry_id": entry.entry_id, "stations": stations})
+
+
+@websocket_api.websocket_command({vol.Required("type"): "vigie/card/stations/subscribe", vol.Optional("entry_id"): str})
+@websocket_api.async_response
+async def ws_subscribe_stations(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """The stations kept for the entry at once, then each time they change (``{"entry_id": ..., "stations": [...]}``, or ``null``
+    stations)."""
+    entry = _entry(hass, msg.get("entry_id"))
+    if entry is None or not _with_weather(entry):
+        connection.send_error(msg["id"], "not_found", NO_WEATHER)
+        return
+    entry_id = entry.entry_id
+    # Read before subscribing, and nothing awaited after: a station kept meanwhile comes after this first list.
+    current = await stations_of(hass).async_get(entry_id)
+
+    @callback
+    def forward(changed: str, stations: list[dict[str, Any]]) -> None:
+        if changed == entry_id:
+            connection.send_message(websocket_api.event_message(msg["id"], {"entry_id": entry_id, "stations": stations}))
+
+    connection.subscriptions[msg["id"]] = async_dispatcher_connect(hass, SIGNAL_STATIONS, forward)
+    connection.send_result(msg["id"])
+    connection.send_message(websocket_api.event_message(msg["id"], {"entry_id": entry_id, "stations": current}))
 
 
 def _warnings(data: VigieData | None, language: str) -> dict[str, Any] | None:

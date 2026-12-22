@@ -316,14 +316,15 @@ is the place's (summer time may have started or ended by then), else in UTC. Tha
 spot (`/v1/activities/{spot_id}`, read only when a card asks for a spot within 60 km, and kept 30 minutes) go to the dashboard
 card, not to entities: they are too large for the attributes of a state.
 
-**For the card**, the integration answers twenty-one commands on Home Assistant's own WebSocket: `vigie/card/entries` and
+**For the card**, the integration answers twenty-six commands on Home Assistant's own WebSocket: `vigie/card/entries` and
 `vigie/card/spots` (for the card's editor), `vigie/card/data` (what the card shows for one entry, with the verdicts of
 `spot`, an identifier or `auto` for the nearest spot within 20 km), `vigie/card/beach` (a beach of the Sea page: `spot`, any
 spot of the instance), `vigie/card/mountain` (a station of the Mountain page: `lat`, `lon`, and `top_m`, `base_m`, `ski_area` and `name`,
-all optional), `vigie/card/ski_areas` (the ski areas near a station, for the editor), `vigie/card/place` (the Place page), `vigie/card/map`, `vigie/card/places`, `vigie/card/towns`, `vigie/card/town_places` (the beaches and ski areas of France in a box, from the summary of the towns), `vigie/card/wind_field`, `vigie/card/wind`, `vigie/card/radar` and `vigie/card/basemap` (the Map page), and `vigie/card/favorites`, `vigie/card/favorites/set`
+all optional), `vigie/card/ski_areas` (the ski areas near a station, for the editor), `vigie/card/place` (the Place page), `vigie/card/map`, `vigie/card/places`, `vigie/card/towns`, `vigie/card/town_places` (the beaches and ski areas of France in a box, from the summary of the towns), `vigie/card/wind_field`, `vigie/card/tide_field`, `vigie/card/wind`, `vigie/card/radar` and `vigie/card/basemap` (the Map page), and `vigie/card/favorites`, `vigie/card/favorites/set`
 and `vigie/card/favorites/subscribe` (the beaches kept for the Sea page), `vigie/card/saved_places`, `vigie/card/saved_places/set` and
-`vigie/card/saved_places/subscribe` (the places kept from the Map page) and `vigie/card/data_at` (the card shown for one of them:
-`lat`, `lon`). The card never calls the instance itself.
+`vigie/card/saved_places/subscribe` (the places kept from the Map page), `vigie/card/data_at` (the card shown for one of them:
+`lat`, `lon`), and `vigie/card/stations`, `vigie/card/stations/set` and `vigie/card/stations/subscribe` (the stations kept for the
+Mountain page). The card never calls the instance itself.
 The images of the forecast wind and the tiles of the rain radar come through views of Home Assistant, with the login of the
 screen (`/api/vigie/{entry_id}/wind_field/{level}/{stamp}.png`, `/api/vigie/{entry_id}/radar/{area}/{epoch}/{z}/{x}/{y}.png`).
 
@@ -446,13 +447,25 @@ radar plays only while the page is seen.
 **The beaches kept for the Sea page** belong to the entry, in Home Assistant's storage (`.storage/vigie.favorites`), not to a
 dashboard: a star on the phone shows on the tablet at once (`vigie/card/favorites/subscribe`), and it needs neither the rights
 of an administrator nor a dashboard saved again. At most 6, each a spot of the instance, near the place or not. Until some are
-kept, the card shows the beaches of its configuration (`beaches`); removing the entry removes its list.
+kept, the card shows the beaches of its configuration (`beaches`); removing the entry removes its list. A beach the instance no
+longer lists stays kept until it is taken away, and does not keep the others from changing. When Home Assistant does not keep a
+change made in the editor, the list of before comes back and the editor says so.
+
+**The stations of the Mountain page** belong to the entry too (`.storage/vigie.stations`, at most 6): the editor writes them for
+every screen a moment after the last change, without the dashboard being saved, and the open cards follow at once
+(`vigie/card/stations/subscribe`). Like the beaches and the places, any user of Home Assistant can write it, without the rights of an
+administrator. Until the list is written once, each card shows the `stations` of its configuration; the first change in the editor
+of a card writes its list for the entry, and that list then comes before the `stations` of every card, even those that had others:
+add these to the list in the editor to see them again. The editor never takes `stations` out of a card's configuration: they stay
+as a fallback, shown when the entry has no list (its file lost or not written, the entry removed and added again) or with an
+integration older than these commands, which is then the only place where they are changed. Removing the entry removes its list.
 
 **The places kept from the Map page** ([ADR 0081](decisions/0081-places-kept-from-the-card-map.md)): a double click, a long
 press or a right click on the map shows the weather of that point in a sheet, read for its cell like a town's
 (`vigie/card/towns`). It can be kept under a name (40 characters at most) and an icon: a house in the country, a fishing spot.
 The places belong to the entry, like the beaches kept (`.storage/vigie.saved_places`, 20 at most, seen by every screen at once
-through `vigie/card/saved_places/subscribe`), and show on the map as named pins and in the list of its "Places" button. Once
+through `vigie/card/saved_places/subscribe`), and show on the map as named pins and in the list of its "Places" button. A
+point less than 100 m from a place kept already is that place: keeping it selects the place instead of making a second one. Once
 one is kept, the name of the place in the head of the card lists them: the whole card then shows that place (its home page, its
 details, its warnings and its normals; not the Sea page, nor the rivers and the risks of the Place page, which are those of the place of Home Assistant), until the
 place of Home Assistant is chosen again or the card is left alone a minute (unless it is set to stay on its page, `idle:
@@ -555,7 +568,7 @@ rain_style: auto             # the rain of the hours and the days in the three s
 wind_style: auto             # the wind of the hours and the days in the three styles: auto (each style's own, the default), band, pills, line or figures
 sky_animation: false         # true: the drops fall and the lightning flashes (to the ground in the drawn sky, in the icons of the other styles)
 icon_style: meridien         # the weather icons: meridien (the screen's, the default), line, duo or badge
-stations:                    # optional: the stations of the Mountain page, at most 6
+stations:                    # optional: the stations of the Mountain page, at most 6, until the editor keeps some for the entry (see above)
   - name: Gourette           # the name shown
     latitude: 42.96          # the position (the editor sets it on a map)
     longitude: -0.335

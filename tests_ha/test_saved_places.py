@@ -64,19 +64,19 @@ async def test_the_kept_places_are_written_read_and_sent_to_every_open_card(
     follower = await hass_ws_client(hass)
     await follower.send_json_auto_id({"type": "vigie/card/saved_places/subscribe"})
     assert (await follower.receive_json())["success"]
-    assert (await follower.receive_json())["event"] == {"places": []}
+    assert (await follower.receive_json())["event"] == {"entry_id": biarritz.entry_id, "places": []}
     # A place kept on another screen, with a name typed with spaces around it: kept trimmed, and written to the storage.
     typed = {**FISHING, "name": "  Coin de pêche  "}
     answer = await ask(hass_ws_client, hass, {"type": "vigie/card/saved_places/set", "places": [typed, COUNTRY]})
     assert answer["success"] and answer["result"] == {"entry_id": biarritz.entry_id, "places": [FISHING, COUNTRY]}
-    assert (await follower.receive_json())["event"] == {"places": [FISHING, COUNTRY]}
+    assert (await follower.receive_json())["event"] == {"entry_id": biarritz.entry_id, "places": [FISHING, COUNTRY]}
     await hass.async_block_till_done()
     assert hass_storage[SAVED_PLACES_STORAGE_KEY]["data"] == {"entries": {biarritz.entry_id: [FISHING, COUNTRY]}}
     assert (await ask(hass_ws_client, hass, {"type": "vigie/card/saved_places"}))["result"]["places"] == [FISHING, COUNTRY]
     # Renamed, moved first, the other taken away.
     renamed = {**COUNTRY, "name": "Chalet", "icon": "mountain"}
     assert (await ask(hass_ws_client, hass, {"type": "vigie/card/saved_places/set", "places": [renamed]}))["result"]["places"] == [renamed]
-    assert (await follower.receive_json())["event"] == {"places": [renamed]}
+    assert (await follower.receive_json())["event"] == {"entry_id": biarritz.entry_id, "places": [renamed]}
 
 
 async def test_a_place_without_an_icon_has_the_pin_and_its_position_is_kept_at_four_decimals(

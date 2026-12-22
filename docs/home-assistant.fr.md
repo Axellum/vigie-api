@@ -323,16 +323,17 @@ Cette mesure, ces réponses, les normales et les verdicts d'un spot (`/v1/activi
 seulement quand une carte demande un spot à moins de 60 km, et gardés 30 minutes) vont à la carte du tableau de bord, pas à des
 entités : ils sont trop gros pour les attributs d'un état.
 
-**Pour la carte**, l'intégration répond à vingt et une commandes sur le WebSocket de Home Assistant lui-même : `vigie/card/entries`
+**Pour la carte**, l'intégration répond à vingt-six commandes sur le WebSocket de Home Assistant lui-même : `vigie/card/entries`
 et `vigie/card/spots` (pour l'éditeur de la carte), `vigie/card/data` (ce que la carte montre pour une entrée, avec les
 verdicts de `spot`, un identifiant ou `auto` pour le spot le plus proche à moins de 20 km), `vigie/card/beach` (une plage de
 la page Mer : `spot`, n'importe quel spot de l'instance), `vigie/card/mountain` (une station de la page Montagne : `lat`,
 `lon`, et `top_m`, `base_m`, `ski_area` et `name`, tous facultatifs), `vigie/card/ski_areas` (les domaines skiables près d'une
-station, pour l'éditeur), `vigie/card/place` (la page Lieu), `vigie/card/map`, `vigie/card/places`, `vigie/card/towns`, `vigie/card/town_places` (les plages et domaines skiables de France d'un cadre, tirés du résumé des villes), `vigie/card/wind_field`,
+station, pour l'éditeur), `vigie/card/place` (la page Lieu), `vigie/card/map`, `vigie/card/places`, `vigie/card/towns`, `vigie/card/town_places` (les plages et domaines skiables de France d'un cadre, tirés du résumé des villes), `vigie/card/wind_field`, `vigie/card/tide_field`,
 `vigie/card/wind`, `vigie/card/radar` et `vigie/card/basemap` (la page Carte), et `vigie/card/favorites`, `vigie/card/favorites/set` et
 `vigie/card/favorites/subscribe` (les plages gardées pour la page Mer), `vigie/card/saved_places`, `vigie/card/saved_places/set` et
-`vigie/card/saved_places/subscribe` (les lieux gardés depuis la page Carte) et `vigie/card/data_at` (la carte montrée pour l'un
-d'eux : `lat`, `lon`). La carte n'appelle jamais l'instance elle-même.
+`vigie/card/saved_places/subscribe` (les lieux gardés depuis la page Carte), `vigie/card/data_at` (la carte montrée pour l'un
+d'eux : `lat`, `lon`), et `vigie/card/stations`, `vigie/card/stations/set` et `vigie/card/stations/subscribe` (les stations gardées
+pour la page Montagne). La carte n'appelle jamais l'instance elle-même.
 Les images du vent prévu et les tuiles du radar de pluie passent par des vues de Home Assistant, avec la connexion de l'écran
 (`/api/vigie/{entry_id}/wind_field/{level}/{stamp}.png`, `/api/vigie/{entry_id}/radar/{area}/{epoch}/{z}/{x}/{y}.png`).
 
@@ -454,14 +455,27 @@ minute au plus, sous les 300 requêtes par minute d'un serveur public pour une a
 (`.storage/vigie.favorites`), pas à un tableau de bord : une étoile sur le téléphone se voit sur la tablette aussitôt
 (`vigie/card/favorites/subscribe`), et elle ne demande ni les droits d'un administrateur ni un tableau de bord enregistré de
 nouveau. 6 au plus, chacune un spot de l'instance, près du lieu ou non. Tant qu'aucune n'est gardée, la carte montre les plages
-de sa configuration (`beaches`) ; retirer l'entrée retire sa liste.
+de sa configuration (`beaches`) ; retirer l'entrée retire sa liste. Une plage que l'instance ne liste plus reste gardée jusqu'à ce
+qu'on la retire, et n'empêche pas de changer les autres. Quand Home Assistant ne garde pas un changement fait dans l'éditeur, la
+liste d'avant revient et l'éditeur le dit.
+
+**Les stations de la page Montagne** appartiennent aussi à l'entrée (`.storage/vigie.stations`, 6 au plus) : l'éditeur les écrit
+pour tous les écrans un instant après le dernier changement, sans que le tableau de bord soit enregistré, et les cartes ouvertes
+suivent aussitôt (`vigie/card/stations/subscribe`). Comme les plages et les lieux, tout utilisateur de Home
+Assistant peut l'écrire, sans les droits d'un administrateur. Tant que la liste n'a jamais été écrite, chaque carte montre les
+`stations` de sa configuration ; le premier changement dans l'éditeur d'une carte écrit sa liste pour l'entrée, et cette liste passe
+alors devant les `stations` de toutes les cartes, même celles qui en avaient d'autres : les ajouter à la liste dans l'éditeur pour
+les revoir. L'éditeur ne retire jamais `stations` de la configuration d'une carte : elles y restent en secours, montrées quand
+l'entrée n'a pas de liste (son fichier perdu ou pas écrit, l'entrée retirée puis rajoutée) ou avec une intégration plus ancienne que
+ces commandes, où elles sont alors les seules à se changer. Retirer l'entrée retire sa liste.
 
 **Les lieux gardés depuis la page Carte** ([ADR 0081](decisions/0081-places-kept-from-the-card-map.md)) : un double-clic, un
 appui long ou un clic droit sur la carte montre la météo de ce point dans une fiche, lue pour sa maille comme celle d'une ville
 (`vigie/card/towns`). On peut la garder sous un nom (40 caractères au plus) et une icône : une maison de campagne, un coin de
 pêche. Les lieux appartiennent à l'entrée, comme les plages gardées (`.storage/vigie.saved_places`, 20 au plus, vus par tous les
 écrans aussitôt par `vigie/card/saved_places/subscribe`), et se montrent sur la carte en épingles nommées et dans la liste de son
-bouton « Lieux ». Dès qu'un lieu est gardé, le nom du lieu en tête de la carte les liste : toute la carte montre alors ce lieu
+bouton « Lieux ». Un point à moins de 100 m d'un lieu déjà gardé est ce lieu : le garder sélectionne le lieu au lieu d'en créer
+un second. Dès qu'un lieu est gardé, le nom du lieu en tête de la carte les liste : toute la carte montre alors ce lieu
 (son accueil, ses détails, ses alertes et ses normales ; ni la page Mer ni les rivières et les risques de la page Lieu, qui sont ceux du lieu de Home Assistant),
 jusqu'à ce que le lieu de Home Assistant soit choisi de nouveau ou que la carte reste une minute sans qu'on la touche (sauf
 si elle est réglée pour rester sur sa page, `idle: none`).
@@ -574,7 +588,7 @@ rain_style: auto             # la pluie des heures et des jours dans les trois s
 wind_style: auto             # le vent des heures et des jours dans les trois styles : auto (le dessin du style, par défaut), band, pills, line ou figures
 sky_animation: false         # true : les gouttes tombent et l'éclair s'allume (jusqu'au sol dans le ciel dessiné, dans les icônes ailleurs)
 icon_style: meridien         # les icônes météo : meridien (celles de l'écran, par défaut), line, duo ou badge
-stations:                    # facultatif : les stations de la page Montagne, 6 au plus
+stations:                    # facultatif : les stations de la page Montagne, 6 au plus, jusqu'à ce que l'éditeur en garde pour l'entrée (voir plus haut)
   - name: Gourette           # le nom affiché
     latitude: 42.96          # la position (l'éditeur la règle sur une carte)
     longitude: -0.335

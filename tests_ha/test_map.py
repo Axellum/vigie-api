@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 from collections.abc import Callable
 from typing import Any
+from unittest.mock import patch
 
 import pytest
 from homeassistant.core import HomeAssistant
@@ -183,17 +184,17 @@ async def test_the_kept_beaches_are_written_read_and_sent_to_every_open_card(
     follower = await hass_ws_client(hass)
     await follower.send_json_auto_id({"type": "vigie/card/favorites/subscribe"})
     assert (await follower.receive_json())["success"]
-    assert (await follower.receive_json())["event"] == {"spots": None}
+    assert (await follower.receive_json())["event"] == {"entry_id": biarritz.entry_id, "spots": None}
     # A star on another screen, on a beach far from the place: kept, in this order, and written to the storage.
     answer = await ask(hass_ws_client, hass, {"type": "vigie/card/favorites/set", "spots": [SPOT, FAR]})
     assert answer["success"] and answer["result"] == {"entry_id": biarritz.entry_id, "spots": [SPOT, FAR]}
-    assert (await follower.receive_json())["event"] == {"spots": [SPOT, FAR]}
+    assert (await follower.receive_json())["event"] == {"entry_id": biarritz.entry_id, "spots": [SPOT, FAR]}
     await hass.async_block_till_done()
     assert hass_storage[FAVORITES_STORAGE_KEY]["data"] == {"entries": {biarritz.entry_id: [SPOT, FAR]}}
     assert (await ask(hass_ws_client, hass, {"type": "vigie/card/favorites"}))["result"]["spots"] == [SPOT, FAR]
     # Every star taken away: an empty list, not "none kept" (the card's configuration does not come back).
     assert (await ask(hass_ws_client, hass, {"type": "vigie/card/favorites/set", "spots": []}))["result"]["spots"] == []
-    assert (await follower.receive_json())["event"] == {"spots": []}
+    assert (await follower.receive_json())["event"] == {"entry_id": biarritz.entry_id, "spots": []}
 
 
 @pytest.mark.parametrize(
@@ -211,6 +212,32 @@ async def test_a_list_that_cannot_be_kept_is_refused_and_nothing_changes(
     answer = await ask(hass_ws_client, hass, {"type": "vigie/card/favorites/set", "spots": spots})
     assert not answer["success"] and answer["error"]["code"] == code
     assert (await ask(hass_ws_client, hass, {"type": "vigie/card/favorites"}))["result"]["spots"] is None
+
+
+async def test_a_kept_beach_the_instance_no_longer_lists_does_not_block_the_others(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator, hass_storage: dict[str, Any], mock_instance: Callable[..., None], biarritz_entry: MockConfigEntry, no_stream: None
+) -> None:
+    gone = "a-beach-taken-off-the-list"
+    hass_storage[FAVORITES_STORAGE_KEY] = {"version": 1, "minor_version": 1, "key": FAVORITES_STORAGE_KEY, "data": {"entries": {biarritz_entry.entry_id: [gone]}}}
+    mock_instance()
+    await setup_entry(hass, biarritz_entry)
+    answer = await ask(hass_ws_client, hass, {"type": "vigie/card/favorites/set", "spots": [gone, FAR]})
+    assert answer["success"] and answer["result"]["spots"] == [gone, FAR]
+    # A spot added is still checked, and the list stays as it was.
+    answer = await ask(hass_ws_client, hass, {"type": "vigie/card/favorites/set", "spots": [gone, FAR, "nowhere-plage"]})
+    assert not answer["success"] and answer["error"]["code"] == "not_found"
+    assert (await ask(hass_ws_client, hass, {"type": "vigie/card/favorites"}))["result"]["spots"] == [gone, FAR]
+
+
+async def test_a_kept_beach_is_taken_away_while_the_list_of_spots_is_not_read(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator, biarritz: MockConfigEntry
+) -> None:
+    await ask(hass_ws_client, hass, {"type": "vigie/card/favorites/set", "spots": [SPOT, FAR]})
+    with patch.object(type(biarritz.runtime_data.weather), "async_spot", return_value=None):
+        answer = await ask(hass_ws_client, hass, {"type": "vigie/card/favorites/set", "spots": [FAR]})
+        assert answer["success"] and answer["result"]["spots"] == [FAR]
+        answer = await ask(hass_ws_client, hass, {"type": "vigie/card/favorites/set", "spots": [FAR, SPOT]})
+        assert not answer["success"] and answer["error"]["code"] == "not_found"
 
 
 async def test_the_kept_beaches_are_read_back_after_a_restart(

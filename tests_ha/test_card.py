@@ -71,6 +71,7 @@ def test_the_card_asks_only_commands_that_exist() -> None:
         "vigie/card/map", "vigie/card/places", "vigie/card/favorites", "vigie/card/favorites/set", "vigie/card/favorites/subscribe",
         "vigie/card/towns", "vigie/card/town_places", "vigie/card/wind_field", "vigie/card/tide_field", "vigie/card/wind", "vigie/card/radar", "vigie/card/basemap",
         "vigie/card/place", "vigie/card/ski_areas", "vigie/card/saved_places/set", "vigie/card/saved_places/subscribe", "vigie/card/data_at",
+        "vigie/card/stations/set", "vigie/card/stations/subscribe",
     } and asked <= registered
 
 
