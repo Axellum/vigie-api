@@ -300,8 +300,7 @@ def test_a_sheet_opened_again_keeps_one_chain_of_asks() -> None:
 
 
 def test_a_reading_that_does_not_say_day_or_night_takes_the_sun_of_its_cell() -> None:
-    # vigie-web `dayAt`: `is_day` when the reading says it, else the Sun at the cell at that time. Biarritz on 2026-11-28:
-    # day at 15:50 UTC, night at 19:50 UTC.
+    # Biarritz on 2026-11-28: day at 15:50 UTC, night at 19:50 UTC.
     out = run("""
       const nowS = Math.floor(Date.now() / 1000), night = nowS + 4 * 3600, cell = { lat: 43.5, lon: -1.55 };
       const row = (t, said) => ({ temp_c: 9, weather_code: 0, time_utc: t - 600, ...cell, ...(said === undefined ? {} : { is_day: said }) });
@@ -312,7 +311,21 @@ def test_a_reading_that_does_not_say_day_or_night_takes_the_sun_of_its_cell() ->
       return { night: [kind(night), kind(night, false), kind(night, true)], day: [kind(nowS), kind(nowS, true)],
         fullNight: [full(night), full(night, false)], kept: townsNowKept.get('k|43.50,-1.55')?.row };
     """, {})
-    assert out["night"][0] == out["night"][1] != out["night"][2]  # unsaid at night: the night's sky
+    assert out["night"][0] == out["night"][1] == out["night"][2] != out["day"][0]  # the Sun at now, whatever a reading before it said
     assert out["day"][0] == out["day"][1]
     assert out["fullNight"][0] == out["fullNight"][1]
     assert out["kept"]["lat"] == 43.5 and out["kept"]["lon"] == -1.55  # the row keeps its cell, for the Sun
+
+
+def test_a_town_at_now_follows_its_sun_as_its_sheet_does() -> None:
+    # The weather the integration gives of a town does not say where it is (`town_weather`): its pill showed a moon up to an hour
+    # after the sunrise, and its sheet the sun. Biarritz on 2026-11-28, 19:50 UTC, in an hour that says day.
+    out = run("""
+      const nowS = Math.floor(Date.now() / 1000) + 4 * 3600, town = { lat: 43.48, lon: -1.56 };
+      const weather = { ...i.weather, current: { ...i.weather.current, weather_code: 0 }, hourly: [{ time_utc: nowS - (nowS % 3600), temp_c: 9, weather_code: 0, is_day: true }] };
+      const at = (w, row) => townAt(w && { weather: w, at: nowS * 1000 }, row && { row }, { kind: 'now' }, nowS, nowS * 1000, town).kind;
+      return { place: 'lat' in weather, full: at(weather, null), row: at(null, { temp_c: 9, weather_code: 0, is_day: true, time_utc: nowS - 3600, ...town }),
+        day: atNight(wmoKind(0), true), night: atNight(wmoKind(0), false) };
+    """, {"weather": WEATHER})
+    assert out["place"] is False
+    assert out["full"] == out["row"] == out["night"] != out["day"]

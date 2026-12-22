@@ -8513,7 +8513,8 @@ function townMomentTime(m, nowS, off) {
 const strongWind = (gust, wind) => ((gust ?? 0) >= GUST_SHOWN_KMH || (wind ?? 0) >= WIND_SHOWN_KMH ? (gust ?? wind) : null);
 const maxOf = (list) => { const v = list.filter(num); return v.length ? Math.max(...v) : null; };
 const either = (a, b) => (num(a) ? a : num(b) ? b : null);
-// Day or night: what the reading says, else the Sun at the cell at that time (vigie-web `dayAt`); by day when neither is known.
+// Day or night at an hour to come: what the reading says, else the Sun at the cell at that time (vigie-web `dayAt`); by day when
+// neither is known. At "now", the Sun first (`dayNow`): the reading says it as it was, up to two hours ago.
 const townIsDay = (said, lat, lon, ts) => (typeof said === 'boolean' ? said : num(lat) && num(lon) && num(ts) ? sunUp(lat, lon, ts) : true);
 // The rain the hours say, mm; null when none says it (never a zero made up).
 const rainOf = (hours) => { const said = hours.map((h) => h.precipitation_mm).filter(num); return said.length ? said.reduce((a, mm) => a + mm, 0) : null; };
@@ -8534,8 +8535,8 @@ function townRain(w, from, next3) {
 }
 // What a town shows at a moment (vigie-web `readAt`): the sky, the temperature (the highest of the day for a day, with the
 // lowest), the rain of the 3 hours from then (of the day for a day; at "now" with the nowcast, `townRain`), the wind when it blows
-// hard; null when its forecast does not reach the moment.
-function townReadAt(w, m, nowS) {
+// hard; null when its forecast does not reach the moment. `town`: where it is, for its sun (its weather does not say it).
+function townReadAt(w, m, nowS, town = w) {
   const off = num(w?.utc_offset_s) ? w.utc_offset_s : 0, hours = Array.isArray(w?.hourly) ? w.hourly.filter((h) => h && num(h.time_utc)) : [];
   if (m.kind === 'day') {
     const date = townDay(nowS + m.days * 86400, off), d = (Array.isArray(w?.daily) ? w.daily : []).find((x) => x && x.date === date);
@@ -8549,11 +8550,11 @@ function townReadAt(w, m, nowS) {
   if (m.kind === 'now') {
     const cur = w?.current || {}, temp = either(cur.temp_c, hour?.temp_c);
     if (temp === null) return null;
-    return { kind: atNight(wmoKind(either(cur.weather_code, hour?.weather_code)), dayNow(hour?.is_day, w?.lat, w?.lon, nowS) ?? true), temp, low: null, rain: townRain(w, nowS, next3),
+    return { kind: atNight(wmoKind(either(cur.weather_code, hour?.weather_code)), dayNow(hour?.is_day, town?.lat, town?.lon, nowS) ?? true), temp, low: null, rain: townRain(w, nowS, next3),
       wind: strongWind(either(cur.gust_kmh, hour?.wind_gust_kmh), either(cur.wind_kmh, hour?.wind_kmh)), deg: either(cur.wind_deg, hour?.wind_deg) };
   }
   if (!hour || !num(hour.temp_c)) return null;
-  return { kind: atNight(wmoKind(hour.weather_code), townIsDay(hour.is_day, w?.lat, w?.lon, at)), temp: hour.temp_c, low: null, rain,
+  return { kind: atNight(wmoKind(hour.weather_code), townIsDay(hour.is_day, town?.lat, town?.lon, at)), temp: hour.temp_c, low: null, rain,
     wind: strongWind(maxOf(next3.map((h) => h.wind_gust_kmh)), maxOf(next3.map((h) => h.wind_kmh))), deg: num(hour.wind_deg) ? hour.wind_deg : null };
 }
 // What a pill shows at "now" from a row of the summary (vigie-web `townNowReading`): the sky, the temperature, the model's rain of
@@ -8562,7 +8563,7 @@ function townReadAt(w, m, nowS) {
 function townReadNow(row, nowS) {
   if (!row || !num(row.temp_c) || !num(row.time_utc) || nowS - row.time_utc > TOWN_NOW_MAX_S) return null;
   const val = (v) => (num(v) ? v : null);
-  return { kind: atNight(wmoKind(val(row.weather_code)), townIsDay(row.is_day, row.lat, row.lon, row.time_utc)), temp: row.temp_c, low: null, rain: val(row.rain_3h_mm),
+  return { kind: atNight(wmoKind(val(row.weather_code)), dayNow(row.is_day, row.lat, row.lon, nowS) ?? true), temp: row.temp_c, low: null, rain: val(row.rain_3h_mm),
     wind: strongWind(val(row.gust_kmh), val(row.wind_kmh)), deg: val(row.wind_deg) };
 }
 // When the first forecast drawn at "now" beside a row of the summary is more than 15 minutes old (read, not received: the row draws
@@ -8578,13 +8579,13 @@ function townsStaleAt(key, cellKeys, at) {
 // What a town shows at a moment (vigie-web `TownLayer`): at "now", its forecast read in full while it is fresh (read from the
 // instance less than `TOWN_FRESH_MS` ago, not merely received: a cell the integration kept is older), else the row of the summary
 // while it is not too old, else the forecast read before; at another moment, its forecast.
-function townAt(full, row, m, nowS, nowMs) {
+function townAt(full, row, m, nowS, nowMs, town) {
   if (m.kind === 'now') {
-    if (full?.weather && nowMs - (full.readAt ?? full.at) <= TOWN_FRESH_MS) return townReadAt(full.weather, m, nowS);
+    if (full?.weather && nowMs - (full.readAt ?? full.at) <= TOWN_FRESH_MS) return townReadAt(full.weather, m, nowS, town);
     const r = townReadNow(row?.row, nowS);
     if (r) return r;
   }
-  return full?.weather ? townReadAt(full.weather, m, nowS) : null;
+  return full?.weather ? townReadAt(full.weather, m, nowS, town) : null;
 }
 // The width of a pill with what it shows, px (the website's measures, a little generous), and the box kept free around it.
 function pillWidth(r, name, kind = null) {
@@ -11741,7 +11742,7 @@ class VigieCard extends HTMLElement {
     const shown = [], room = [];
     if (this._mapLayersDrawn().towns && !this._townsOff) {
       for (const t of this._towns || []) {
-        const k = `${key}|${cellKey(townCell(t.lat, t.lon))}`, r = townAt(townsKept.get(k), townsNowKept.get(k), m, nowS, Date.now());
+        const k = `${key}|${cellKey(townCell(t.lat, t.lon))}`, r = townAt(townsKept.get(k), townsNowKept.get(k), m, nowS, Date.now(), t);
         if (!r) continue;
         const p = map.project([t.lon, t.lat]), w = pillWidth(r, t.name, t.kind);
         // A town near a side keeps its pill whole: moved in, its point still under it (a narrow card cut Bayonne at 412 px).

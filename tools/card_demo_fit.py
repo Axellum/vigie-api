@@ -311,14 +311,18 @@ def keys(page: Any) -> list[str]:
     page.keyboard.press("ArrowLeft")
     expect("an arrow on the tabs, the page", card.evaluate("(c) => c._page"), "details")
     expect("an arrow on the tabs, the focus", card.evaluate(focus), "go")
-    card.evaluate("(c) => c._go('map')")
-    page.locator("vigie-card [data-layers]").focus()
+    # The menu of the places, not one of the Map page: its background comes from a server the demo must not depend on.
+    card.evaluate("""(c) => {
+      c._before = [c._saved, c._savedReady];
+      c._saved = [{ id: 'a', name: 'A', lat: 45.9, lon: 6.8, icon: 'pin' }]; c._savedReady = true; c._go('home');
+    }""")
+    page.locator("vigie-card [data-at-menu]").focus()
     page.keyboard.press("Enter")
-    page.locator("vigie-card [data-layer]").first.focus()
+    page.locator("vigie-card .lieux-menu [data-at]").first.focus()
     page.keyboard.press("Escape")
-    expect("Escape from a line of the layers, the menu", card.evaluate("(c) => !!c._mapMenu"), False)
-    expect("Escape from a line of the layers, the focus", card.evaluate(focus), "layers")
-    card.evaluate("(c) => c._go('home')")
+    expect("Escape from a line of the places, the menu", card.evaluate("(c) => !!c._atMenuOpen"), False)
+    expect("Escape from a line of the places, the focus", card.evaluate(focus), "atMenu")
+    card.evaluate("(c) => { [c._saved, c._savedReady] = c._before; c._atMenuOpen = false; c._go('home'); }")
     return wrong
 
 
