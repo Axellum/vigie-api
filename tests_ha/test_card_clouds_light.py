@@ -29,7 +29,7 @@ def strokes(html: str) -> list[dict[str, Any]]:
 
 def peaks(html: str) -> list[int]:
     """The peaks of light written in the hours (W/m²)."""
-    return [int(v) for v in re.findall(r'<span class="lb2 wm"[^>]*>(\d+)&nbsp;W/m²</span>', html)]
+    return [int(v) for v in re.findall(r'<span class="lb2 wm"[^>]*>(?:<i class="pt"[^>]*></i>)?(\d+)&nbsp;W/m²</span>', html)]
 
 
 def heights(html: str) -> list[int]:

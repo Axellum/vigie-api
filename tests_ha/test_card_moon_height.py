@@ -77,9 +77,9 @@ def test_the_arc_of_each_pass_reaches_its_height_in_the_days_and_the_hours() -> 
 def test_the_hours_write_the_height_of_each_moon_at_its_transit_and_the_days_do_not() -> None:
     page = home(with_moon(PASSES), width=WIDE)
     hours, days = strip(page, "h"), strip(page, "d")
-    figures = re.findall(r'font-weight="700" fill="#A3B6FF" fill-opacity="\.95">(\d+)°</text>', hours)
+    figures = re.findall(r'font-weight="700" fill="#A3B6FF" stroke="#13203A" stroke-width="3" stroke-linejoin="round" paint-order="stroke">(\d+)°</text>', hours)
     assert set(figures) <= {"14", "16", "19", "23", "28"} and len(figures) >= 3, figures
-    assert "#A3B6FF\" fill-opacity=\".95\"" not in days
+    assert "#A3B6FF\" stroke=\"#13203A\"" not in days
 
 
 @pytest.mark.parametrize("height", [14.4, 40.0, 58.0, 69.3])
@@ -103,7 +103,7 @@ def test_a_pass_without_its_height_keeps_the_old_picture_four_fifths_of_the_band
     page = home(with_moon(old), width=WIDE)
     for key, band in (("h", HOURS_BAND), ("d", DAYS_BAND)):
         assert all(abs(t - 0.8 * band) <= 0.6 for t in arc_tops(strip(page, key))), key
-    assert "#A3B6FF\" fill-opacity=\".95\"" not in strip(page, "h")  # no degrees to write
+    assert "#A3B6FF\" stroke=\"#13203A\"" not in strip(page, "h")  # no degrees to write
 
 
 def path_points(path: str) -> list[tuple[float, float]]:
