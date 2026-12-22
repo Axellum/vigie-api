@@ -71,6 +71,13 @@ def test_chamonix_shows_the_avalanche_bulletin_but_not_a_drought_watch() -> None
     assert "Données : Météo-France" in alerts
 
 
+def test_the_drought_opens_the_tab_that_says_it() -> None:
+    # Risks leaves the drought and the soils out (`OF_WATER`): their line of the home page opened it on "No warning in progress".
+    out = render(ANGOULEME)
+    assert out["items"][0]["id"] == "drought"
+    assert re.search(r'<button class="puce" data-go="water"[^>]*>[^<]*<svg[^>]*>.{0,400}?</svg><span class="tx">Sécheresse', out["home"])
+
+
 def test_the_same_in_english() -> None:
     out = render(CHAMONIX, lang="en")
     assert "Avalanches · danger 4 (high) · Mont-Blanc" in text(out["home"])

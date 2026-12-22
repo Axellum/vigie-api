@@ -189,6 +189,7 @@ const seen = [];
 for (const go of ['alerts', 'normal', 'place', 'home', 'place']) { link._go(go); seen.push([go, link._page, link._placeView ?? null]); }
 link._placeView = 'water'; link._go('place'); seen.push(['place-again', link._page, link._placeView]);
 link._go('alerts'); seen.push(['alerts-again', link._page, link._placeView]);
+link._go('home'); link._go('water'); seen.push(['water', link._page, link._placeView]);
 out.go = seen;
 // A page that is not on the card is not reached.
 const only = open({ pages: ['home', 'details'] }, ['home', 'details']); only._go('alerts'); out.not_listed = only._page;
@@ -249,6 +250,7 @@ def test_the_links_to_the_old_pages_open_their_tab(card: dict[str, Any]) -> None
         ["place", "place", None],  # the bar, from another page: the Summary
         ["place-again", "place", "water"],  # on the page, a tab chosen stays
         ["alerts-again", "place", "risks"],
+        ["water", "place", "water"],  # the drought and the soils of the home page
     ]
     assert card["not_listed"] == "home"  # a card without the page does not go to it
 

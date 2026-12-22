@@ -745,7 +745,8 @@ prend deux lignes et les jours sont dits par leur seul nom) ; une page plus lon
 sections, les rangées suivent la carte). Quand les noms des pages
 ne tiennent pas dans leurs onglets (six pages sur un téléphone), la barre montre leurs icônes, chacune nommée pour les
 lecteurs d'écran ; un écran mural abandonne d'abord les icônes à côté des noms. Glissez vers la gauche ou la droite, ou
-utilisez les touches fléchées, pour changer de page. Chaque page sauf la page d'accueil cite les fournisseurs de ce qu'elle
+utilisez les touches fléchées, pour changer de page (sur une bande d'heures ou de jours, les touches fléchées la font
+défiler) ; Échap ferme un menu ou une fiche de la carte. Chaque page sauf la page d'accueil cite les fournisseurs de ce qu'elle
 montre, relayés par l'instance.
 
 Ses limites sont celles des données : elle ne montre que le niveau **officiel** ; la marée est celle du large, calculée par

@@ -229,10 +229,11 @@ def test_every_range_of_the_card_moves_its_hour_and_never_the_page() -> None:
     ranges = set(re.findall(r'type="range"[^>]*?\b(data-[a-z]+-range)\b', card))
     assert ranges == {"data-marine-range", "data-mtn-range"}
     swipe = re.search(r"this\._swipe = ev\.target\.closest\('([^']+)'\)", card)
-    keys = re.search(r"if \(ev\.target\.closest\?\.\('([^']+)'\)\) \{ ev\.stopPropagation\(\); return; \}", card)
-    assert swipe and keys
+    assert swipe
     for attribute in ranges:
-        assert f"[{attribute}]" in swipe.group(1).split(",") and f"[{attribute}]" in keys.group(1).split(","), attribute
+        assert f"[{attribute}]" in swipe.group(1).split(","), attribute
+    # Every range is an <input>, whose keys are its own (`_key`, played in test_card_keys.py): none is named, so none is left out.
+    assert "if (on('input')) { ev.stopPropagation(); return; }" in card
 
 
 def test_a_gap_between_two_hours_ends_the_ribbon_there() -> None:

@@ -715,7 +715,7 @@ always fits, without a cut text (on a narrow card its curves are flatter, "now" 
 its gauges, which go under it when a text would be cut, the band of the sky holds on one line, then the blocks come closer, the pill of the season gets thinner and the icons of the days smaller, the date of the header is
 shortened, the line under the rain tile takes two lines and the days are said by their name alone); a longer
 page makes the card as high as it, rather than scrolling inside it (in a sections view the rows follow the card). When the names of the pages do not fit their tabs (six pages on a phone), the bar shows their
-icons, each named for the screen readers; a wall screen first drops the icons beside the names. Swipe left or right, or use the arrow keys, to change pages. Every page but the home page credits
+icons, each named for the screen readers; a wall screen first drops the icons beside the names. Swipe left or right, or use the arrow keys, to change pages (on a strip of hours or of days, the arrow keys scroll it); Escape closes a menu or a sheet of the map. Every page but the home page credits
 the providers of what it shows, relayed by the instance.
 
 Its limits are those of the data: it shows the **official** level only; the tide is the open sea's, computed by the instance

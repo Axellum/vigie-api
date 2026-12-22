@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 import shutil
 import subprocess
 from typing import Any
@@ -57,6 +58,7 @@ def test_out_of_season_the_pollen_says_nothing_and_a_very_dry_soil_is_said() -> 
     out = render(BIARRITZ, pollen=POLLEN, soil=SOIL_DRY)
     assert out["items"] == [{"id": "soil", "tone": "orange"}]
     assert "Sols · très sec" in text(out["home"])
+    assert re.search(r'data-go="water"[^>]*>(?:(?!</button>).)*Sols · très sec', out["home"])  # Water & Soil, not Risks, which has no soils
     alerts = text(out["alerts"])
     assert "Sols Très sec" in alerts and "sec normal humide" in alerts
     assert "Un sol aussi sec revient une année sur 10 à 25 en cette saison." in alerts

@@ -375,6 +375,7 @@ def test_the_glow_of_a_column_follows_its_sun() -> None:
     """Navy at night, grey under a cloudy sky, gold under the sun (the "Lueur" of the sketches, dark theme)."""
     assert "#6f8fe0" in columns(render(ANGOULEME)["home"])  # the evening hours
     point = copy.deepcopy(ANGOULEME)
+    point["coordinates"] = None  # with a place, the hour in progress follows its sun, down in this evening
     for h in point["hourly"]:
         h.update(is_day=True, cloud_cover_pct=0)
     sunny = columns(render(point)["home"])

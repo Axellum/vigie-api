@@ -25,6 +25,9 @@ const PAGE_IDS = ['home', 'details', 'place', 'sea', 'map', 'mountain'];
 // page: the map of an old page to its tab.
 const PAGE_ALIAS = { alerts: 'risks', place: 'summary', normal: 'climate' };
 const placeId = (p) => (PAGE_ALIAS[p] ? 'place' : p);
+// The tab of the Place page a link of the card names (`data-go`): those of the old pages, and `water`, Water & Soil, which was never a
+// page and is not one of a configuration.
+const PLACE_LINK = { ...PAGE_ALIAS, water: 'water' };
 // The pages of a configuration, the old ones read as the Place page, once, in the order of their first mention.
 const pagesOf = (list) => [...new Set((Array.isArray(list) ? list : []).map(placeId))].filter((p) => PAGE_IDS.includes(p));
 // Whether the card has the Place page (the warnings of the home page open its Risks tab: `data-go="alerts"`, the old name of the link).
@@ -1186,6 +1189,9 @@ function sunElevation(lat, lon, ts) {
 }
 // Is the sun up at a place (refraction and the sun's radius: -0.833°)? Enough to draw a moon instead of a sun.
 const sunUp = (lat, lon, ts) => sunElevation(lat, lon, ts) > -0.833;
+// Day or night now: the sun at the place at this minute. The `is_day` of the hour in progress is the one of its start: "Clear night"
+// and a moon stayed up to an hour after the sunrise (8:30 for a sun up since 8:07, Chamonix, 2026-12-22). It answers without a place.
+const dayNow = (said, lat, lon, now) => (num(lat) && num(lon) ? sunUp(lat, lon, now) : typeof said === 'boolean' ? said : null);
 
 // ---------------------------------------------------------------------------------------------------------- weather icons
 // <icons: drawn by scripts/card_icons.py, edit the script and run it, never this block by hand>
@@ -1521,10 +1527,8 @@ function moment(c, m, scale = 1) {
 }
 function momentOfPoint(c) {
   const cur = c.point?.current || {};
-  const hourly = currentHours(c);
   const coords = c.point?.coordinates;
-  let isDay = hourly.length && typeof hourly[0].is_day === 'boolean' ? hourly[0].is_day : null;
-  if (isDay === null && num(coords?.lat) && num(coords?.lon)) isDay = sunUp(coords.lat, coords.lon, c.now);
+  const isDay = dayNow(currentHours(c)[0]?.is_day, coords?.lat, coords?.lon, c.now);
   const kind = atNight(wmoKind(cur.weather_code), isDay);
   let label = WMO[c.lang]?.[cur.weather_code] ?? null;
   if (isDay === false && cur.weather_code === 0) label = c.lang === 'fr' ? 'Nuit claire' : 'Clear night';
@@ -1946,14 +1950,15 @@ function seasonItems(c) {
 }
 
 const toneColour = (c, tone) => (tone === 'neutre' ? c.P.t2 : c.P[tone]);
-// The home page: the strongest line, "+n" for the others; it opens Alerts. On a phone the detail goes when "+n" is there.
+// The home page: the strongest line, "+n" for the others; it opens the tab of the Place page that says it in full: Water & Soil for
+// the drought and the soils (`OF_WATER`, which Risks leaves out), Risks for the others. On a phone the detail goes when "+n" is there.
 function seasonPill(c, fs, g, inline, pad = '') {
   const items = seasonItems(c);
   if (!items.length) return '';
   const it = items[0], col = toneColour(c, it.tone), neutral = it.tone === 'neutre', more = items.length - 1;
   const plus = more ? ` <span class="plus" style="background:${alpha(neutral ? c.P.t3 : col, 0.25)};color:${col}">+${more}</span>` : '';
   const det = it.det && !(more && inline) ? (inline ? ` <span class="det" style="font-size:${fs - 1}px">· ${it.det}</span>` : `<small>${it.det}</small>`) : '';
-  const go = lieuOn(c) ? ' data-go="alerts"' : '';
+  const go = lieuOn(c) ? ` data-go="${OF_WATER.includes(it.id) ? 'water' : 'alerts'}"` : '';
   const bg = neutral ? 'transparent' : alpha(col, 0.2), bd = neutral ? c.P.filet : alpha(col, 0.65);
   return `<button class="puce"${go} style="font-size:${fs}px;${pad ? `padding:${pad};` : ''}background:${bg};border-color:${bd}">${glyph(it.glyph, g, col, 2.2)}<span class="tx">${it.pill}${plus}${det}</span></button>`;
 }
@@ -2114,8 +2119,9 @@ function sunOfHours(hours) {
   return lit.length ? lit.reduce((a, h) => a + 1 - h.cloud_cover_pct / 100, 0) / lit.length : null;
 }
 function isDayAt(c, h, mid = 1800) {
-  if (typeof h.is_day === 'boolean') return h.is_day;
   const co = c.point?.coordinates;
+  if (h.time_utc <= c.now && c.now < h.time_utc + 3600) return dayNow(h.is_day, co?.lat, co?.lon, c.now) ?? true; // the hour in progress, as in "now"
+  if (typeof h.is_day === 'boolean') return h.is_day;
   return num(co?.lat) && num(co?.lon) ? sunUp(co.lat, co.lon, h.time_utc + mid) : true;
 }
 
@@ -7532,8 +7538,10 @@ svg{display:block;overflow:visible} svg text{font-family:inherit}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer;text-align:left}
 .entete{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}
 .entete.mur{justify-content:flex-start;gap:16px}
+.entete.mur:has(.nav) .lieu{flex:none;max-width:25%}
 .lieu{display:flex;align-items:center;gap:6px;font-weight:700;min-width:0;color:var(--vc-texte)}
 .lieu span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lieu>span.deux,.lh>b.deux{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow-wrap:anywhere;line-height:1.1}
 .maj{font-size:13px;color:var(--vc-t3);white-space:nowrap}
 .pastille{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:5px 12px 5px 9px;font-weight:700;white-space:nowrap}
 .nav{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:3px;padding:3px;border-radius:14px;background:var(--vc-piste);border:1.5px solid var(--vc-filet);margin:12px 0 16px}
@@ -7986,6 +7994,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .vigie-pin svg.pi{flex:none;width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .vigie-pin .ptd{color:var(--s-accent)}
 .fav{position:absolute;pointer-events:none;z-index:4;filter:drop-shadow(0 1px 1px rgba(0,0,0,.5))}
+.fiche:focus{outline:none}
 .fiche{position:absolute;left:8px;right:8px;bottom:8px;z-index:5;max-width:440px;box-sizing:border-box;background:var(--vc-carte);border:1.5px solid var(--vc-filet);border-radius:14px;padding:12px 12px 10px;display:flex;flex-direction:column;gap:8px;box-shadow:0 6px 18px rgba(0,0,0,.35);line-height:normal;color:var(--vc-texte)}
 .fiche .fh{display:flex;align-items:flex-start;gap:8px}
 .fiche .fn{flex:1 1 auto;min-width:0}
@@ -8504,7 +8513,8 @@ function townMomentTime(m, nowS, off) {
 const strongWind = (gust, wind) => ((gust ?? 0) >= GUST_SHOWN_KMH || (wind ?? 0) >= WIND_SHOWN_KMH ? (gust ?? wind) : null);
 const maxOf = (list) => { const v = list.filter(num); return v.length ? Math.max(...v) : null; };
 const either = (a, b) => (num(a) ? a : num(b) ? b : null);
-// Day or night: what the reading says, else the Sun at the cell at that time (vigie-web `dayAt`); by day when neither is known.
+// Day or night at an hour to come: what the reading says, else the Sun at the cell at that time (vigie-web `dayAt`); by day when
+// neither is known. At "now", the Sun first (`dayNow`): the reading says it as it was, up to two hours ago.
 const townIsDay = (said, lat, lon, ts) => (typeof said === 'boolean' ? said : num(lat) && num(lon) && num(ts) ? sunUp(lat, lon, ts) : true);
 // The rain the hours say, mm; null when none says it (never a zero made up).
 const rainOf = (hours) => { const said = hours.map((h) => h.precipitation_mm).filter(num); return said.length ? said.reduce((a, mm) => a + mm, 0) : null; };
@@ -8525,8 +8535,8 @@ function townRain(w, from, next3) {
 }
 // What a town shows at a moment (vigie-web `readAt`): the sky, the temperature (the highest of the day for a day, with the
 // lowest), the rain of the 3 hours from then (of the day for a day; at "now" with the nowcast, `townRain`), the wind when it blows
-// hard; null when its forecast does not reach the moment.
-function townReadAt(w, m, nowS) {
+// hard; null when its forecast does not reach the moment. `town`: where it is, for its sun (its weather does not say it).
+function townReadAt(w, m, nowS, town = w) {
   const off = num(w?.utc_offset_s) ? w.utc_offset_s : 0, hours = Array.isArray(w?.hourly) ? w.hourly.filter((h) => h && num(h.time_utc)) : [];
   if (m.kind === 'day') {
     const date = townDay(nowS + m.days * 86400, off), d = (Array.isArray(w?.daily) ? w.daily : []).find((x) => x && x.date === date);
@@ -8540,11 +8550,11 @@ function townReadAt(w, m, nowS) {
   if (m.kind === 'now') {
     const cur = w?.current || {}, temp = either(cur.temp_c, hour?.temp_c);
     if (temp === null) return null;
-    return { kind: atNight(wmoKind(either(cur.weather_code, hour?.weather_code)), townIsDay(hour?.is_day, w?.lat, w?.lon, nowS)), temp, low: null, rain: townRain(w, nowS, next3),
+    return { kind: atNight(wmoKind(either(cur.weather_code, hour?.weather_code)), dayNow(hour?.is_day, town?.lat, town?.lon, nowS) ?? true), temp, low: null, rain: townRain(w, nowS, next3),
       wind: strongWind(either(cur.gust_kmh, hour?.wind_gust_kmh), either(cur.wind_kmh, hour?.wind_kmh)), deg: either(cur.wind_deg, hour?.wind_deg) };
   }
   if (!hour || !num(hour.temp_c)) return null;
-  return { kind: atNight(wmoKind(hour.weather_code), townIsDay(hour.is_day, w?.lat, w?.lon, at)), temp: hour.temp_c, low: null, rain,
+  return { kind: atNight(wmoKind(hour.weather_code), townIsDay(hour.is_day, town?.lat, town?.lon, at)), temp: hour.temp_c, low: null, rain,
     wind: strongWind(maxOf(next3.map((h) => h.wind_gust_kmh)), maxOf(next3.map((h) => h.wind_kmh))), deg: num(hour.wind_deg) ? hour.wind_deg : null };
 }
 // What a pill shows at "now" from a row of the summary (vigie-web `townNowReading`): the sky, the temperature, the model's rain of
@@ -8553,7 +8563,7 @@ function townReadAt(w, m, nowS) {
 function townReadNow(row, nowS) {
   if (!row || !num(row.temp_c) || !num(row.time_utc) || nowS - row.time_utc > TOWN_NOW_MAX_S) return null;
   const val = (v) => (num(v) ? v : null);
-  return { kind: atNight(wmoKind(val(row.weather_code)), townIsDay(row.is_day, row.lat, row.lon, row.time_utc)), temp: row.temp_c, low: null, rain: val(row.rain_3h_mm),
+  return { kind: atNight(wmoKind(val(row.weather_code)), dayNow(row.is_day, row.lat, row.lon, nowS) ?? true), temp: row.temp_c, low: null, rain: val(row.rain_3h_mm),
     wind: strongWind(val(row.gust_kmh), val(row.wind_kmh)), deg: val(row.wind_deg) };
 }
 // When the first forecast drawn at "now" beside a row of the summary is more than 15 minutes old (read, not received: the row draws
@@ -8569,13 +8579,13 @@ function townsStaleAt(key, cellKeys, at) {
 // What a town shows at a moment (vigie-web `TownLayer`): at "now", its forecast read in full while it is fresh (read from the
 // instance less than `TOWN_FRESH_MS` ago, not merely received: a cell the integration kept is older), else the row of the summary
 // while it is not too old, else the forecast read before; at another moment, its forecast.
-function townAt(full, row, m, nowS, nowMs) {
+function townAt(full, row, m, nowS, nowMs, town) {
   if (m.kind === 'now') {
-    if (full?.weather && nowMs - (full.readAt ?? full.at) <= TOWN_FRESH_MS) return townReadAt(full.weather, m, nowS);
+    if (full?.weather && nowMs - (full.readAt ?? full.at) <= TOWN_FRESH_MS) return townReadAt(full.weather, m, nowS, town);
     const r = townReadNow(row?.row, nowS);
     if (r) return r;
   }
-  return full?.weather ? townReadAt(full.weather, m, nowS) : null;
+  return full?.weather ? townReadAt(full.weather, m, nowS, town) : null;
 }
 // The width of a pill with what it shows, px (the website's measures, a little generous), and the box kept free around it.
 function pillWidth(r, name, kind = null) {
@@ -8693,7 +8703,7 @@ function pointWeather(c, lat, lon, weather) {
     `<div class="tf">${m.label ? `<b>${esc(m.label)}</b>` : ''}${feel ? `<small>${feel}</small>` : ''}${wind}</div></div>`;
   const rain = rainTile(tc, Math.min(c.W, 400)).replace('<button class="tuile"', '<div class="tuile"').replace(/<\/button>$/, '</div>');
   const hours = currentHours(tc).filter((h) => num(h.temp_c)).slice(0, 6).map((h, i) => {
-    const day = h.is_day !== false, sun = day ? (num(h.cloud_cover_pct) ? 1 - h.cloud_cover_pct / 100 : sunOfCode(h.weather_code)) : null;
+    const day = isDayAt(tc, h), sun = day ? (num(h.cloud_cover_pct) ? 1 - h.cloud_cover_pct / 100 : sunOfCode(h.weather_code)) : null;
     const mm = num(h.precipitation_mm) && h.precipitation_mm >= 0.1 ? c.fmt(h.precipitation_mm, 1) : '';
     return `<div class="thr${i ? '' : ' first'}" style="background:${glow(P, sun, day)}"><span>${tc.hourOnly(h.time_utc)}</span>${icon(P, atNight(wmoKind(h.weather_code), day), 22)}` +
       `<b style="color:${tempColour(P, h.temp_c)}">${c.fmt(h.temp_c)}°</b><i style="color:${P.pluie}">${mm}</i>` +
@@ -11732,7 +11742,7 @@ class VigieCard extends HTMLElement {
     const shown = [], room = [];
     if (this._mapLayersDrawn().towns && !this._townsOff) {
       for (const t of this._towns || []) {
-        const k = `${key}|${cellKey(townCell(t.lat, t.lon))}`, r = townAt(townsKept.get(k), townsNowKept.get(k), m, nowS, Date.now());
+        const k = `${key}|${cellKey(townCell(t.lat, t.lon))}`, r = townAt(townsKept.get(k), townsNowKept.get(k), m, nowS, Date.now(), t);
         if (!r) continue;
         const p = map.project([t.lon, t.lat]), w = pillWidth(r, t.name, t.kind);
         // A town near a side keeps its pill whole: moved in, its point still under it (a narrow card cut Bayonne at 412 px).
@@ -12434,14 +12444,80 @@ class VigieCard extends HTMLElement {
   }
 
   _go(page) {
-    const to = placeId(page);
+    const old = page !== 'place' && PLACE_LINK[page], to = old ? 'place' : page;
     if (!this._visible?.includes(to)) return;
     if (to === 'map') this._glRetry = true; // a map that could not load is tried again
-    // The Place page opens on its Summary (on the tab of the old page a link names: `alerts`, `normal`).
-    const old = page !== 'place' && PAGE_ALIAS[page];
+    // The Place page opens on its Summary (on the tab a link names: `alerts`, `normal`, `water`).
     if (to === 'place' && (this._page !== 'place' || old)) this._placeView = old || this._config?._tab || null;
     page = to;
     this._page = page; this._touched = Date.now(); this._defil = {}; this._render(); // a page shows its strips from now
+  }
+
+  // A key pressed on the card: the left and right arrows change the page, Escape closes what is open over it.
+  _key(ev) {
+    const on = (sel) => !!ev.target.closest?.(sel);
+    // A key typed in the name is the name's: not a change of page, nor a shortcut of Home Assistant.
+    if (on('[data-name-input]')) {
+      ev.stopPropagation();
+      if (ev.key === 'Enter') { ev.preventDefault(); this._nameKeep(); } else if (ev.key === 'Escape') { this._naming = null; this._render(); }
+      return;
+    }
+    if (ev.key === 'Escape') { if (this._closeOpen()) { ev.preventDefault(); ev.stopPropagation(); } return; }
+    if (on('input')) { ev.stopPropagation(); return; } // a cursor (an hour of the sea, of the mountain, of the tide, an image of the radar) moves
+    if ((ev.key !== 'ArrowRight' && ev.key !== 'ArrowLeft') || ev.altKey || ev.ctrlKey || ev.metaKey) return; // Alt and the left arrow is "back" in a browser
+    if (on('.defil,.vt-moments')) { this._touched = Date.now(); return; } // a strip scrolls, as any box that does
+    if (on('.lieux-menu,.clq-menu,.fiche')) return; // nothing in an open menu or sheet leads to another page
+    const pages = this._visible || [], i = pages.indexOf(this._page);
+    const next = pages[clamp(i + (ev.key === 'ArrowRight' ? 1 : -1), 0, pages.length - 1)];
+    if (next && next !== this._page) this._go(next);
+  }
+
+  // Closes the last thing opened over the page, one at a time: the menu of the places, then on the map the menu of the layers, the form
+  // or the question of a kept place, the list of the places, the sheet. False when nothing is open.
+  _closeOpen() {
+    if (this._atMenuOpen) this._atMenuOpen = false;
+    else if (this._page !== 'map') return false;
+    else if (this._mapMenu) this._mapMenu = false;
+    else if (this._naming || this._removing) { this._naming = null; this._removing = null; } else if (this._placesOpen) this._placesOpen = false;
+    else if (this._mapSel) { this._mapSelect(null); return true; } else return false;
+    this._touched = Date.now(); this._render();
+    return true;
+  }
+
+  // What takes the focus back after a drawing, which replaces the element that had it, the first that is there: the sheet a pin has
+  // just opened (a dialog), the element itself when it is kept (a pin of the map), the same control, found by its `data-` attribute (a
+  // cursor of the map must not leave its arrows to the page), then the button of the menu it was in. The tab of the open page for the
+  // tabs, and for a link that led to another page. The page itself for the others. Null: nothing had the focus.
+  _focusKept() {
+    const root = this.shadowRoot, el = root.activeElement, moved = !!this._drawnPage && this._drawnPage !== this._page;
+    if (!el?.closest) return null;
+    if (el.matches('.page')) return [];
+    if (moved || el.closest('.nav')) return ['.nav [aria-selected="true"]'];
+    const sheet = this._mapSel ? JSON.stringify(this._mapSel) : null, kept = sheet && sheet !== this._drawnSheet ? ['.fiche'] : [el];
+    const attr = [...el.attributes].find((a) => a.name.startsWith('data-'));
+    if (attr) {
+      const same = `[${attr.name}="${attr.value.replace(/["\\]/g, '\\$&')}"]`;
+      kept.push([same, [...root.querySelectorAll(same)].indexOf(el)], same);
+    }
+    if (el.closest('.lieux-menu')) kept.push('[data-at-menu]');
+    if (el.closest('.clq-menu')) kept.push('[data-layers]');
+    if (el.closest('.lieux-liste')) kept.push('[data-places]');
+    kept.push('.fiche');
+    return kept;
+  }
+
+  // Gives the focus back after a drawing, unless it is somewhere already (a name being typed). An element that does not take it, such as
+  // a button now disabled, leaves it to the next.
+  _focusBack(kept, page) {
+    const root = this.shadowRoot;
+    if (!kept || root.activeElement) return;
+    for (const k of [...kept, page]) {
+      const el = typeof k === 'string' ? root.querySelector(k) : Array.isArray(k) ? root.querySelectorAll(k[0])[k[1]] : root.contains(k) ? k : null;
+      if (!el) continue;
+      if (k === '.fiche') el.tabIndex = -1; // reached by the card, not a stop of Tab
+      el.focus({ preventScroll: true });
+      if (root.activeElement) return;
+    }
   }
 
   // A drawing asked by what comes back on its own (an answer of Home Assistant, a subscription, the fonts): made once, before the
@@ -12640,15 +12716,7 @@ class VigieCard extends HTMLElement {
         const next = pages[clamp(i + (dx < 0 ? 1 : -1), 0, pages.length - 1)];
         if (next && next !== this._page) this._go(next);
       });
-      root.addEventListener('keydown', (ev) => {
-        if (ev.target.closest?.('[data-marine-range],[data-mtn-range],[data-tide-hour]')) { ev.stopPropagation(); return; }
-        // A key typed in the name is the name's: not a change of page, nor a shortcut of Home Assistant.
-        if (ev.target.closest?.('[data-name-input]')) {
-          ev.stopPropagation();
-          if (ev.key === 'Enter') { ev.preventDefault(); this._nameKeep(); } else if (ev.key === 'Escape') { this._naming = null; this._render(); }
-          return;
-        }
-        if (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft') { const pages = this._visible || [], i = pages.indexOf(this._page); const next = pages[clamp(i + (ev.key === 'ArrowRight' ? 1 : -1), 0, pages.length - 1)]; if (next) this._go(next); } });
+      root.addEventListener('keydown', (ev) => this._key(ev));
     }
     const root = this.shadowRoot.querySelector('.root');
     // The blocks are drawn to the pixel: the width inside the border of ha-card (1 px each side by default). Read here before the
@@ -12788,6 +12856,9 @@ class VigieCard extends HTMLElement {
     // <svg/> is left as it is). A page that fits at once, as most do, is laid down whole at once.
     const fitKey = `${width}|${c.lang}`, sketch = this._page === 'home' && c.inFrance && this._refit === fitKey;
     let full = body, refit = false;
+    const focusKept = this._focusKept();
+    this._drawnPage = this._page;
+    this._drawnSheet = this._mapSel ? JSON.stringify(this._mapSel) : null;
     const bare = (html) => (sketch ? html.replace(/<svg(\s[^>]*[^/>])?>[\s\S]*?<\/svg>/g, (m, attrs) => `<svg${attrs || ''}></svg>`) : html);
     root.innerHTML = `${top}${menu}<div class="page" tabindex="0">${bare(body)}</div>`;
     // The head of the home page cut (a long name of the place, a narrow card, a longer date in English): drawn again without
@@ -12865,6 +12936,24 @@ class VigieCard extends HTMLElement {
         root.querySelector('.nav').outerHTML = nav(c, visible, this._page, mode);
         if (!cramped()) break;
       }
+    }
+    // The name of the place cut by its ellipsis (a long one beside "Updated at", the pill of a warning or the tabs of a wide card:
+    // "Chamonix-Mont-Blanc" on a phone of 360 px, "Saint-Jean-de-Luz" on a card of 960 px, 2026-12-22): the time of the answer in
+    // short, the smaller pill of the home page, then the name smaller, by a quarter at most and not under 13 px, then on two lines;
+    // still cut, it is whole in its title. On a wide card the tabs beside it give way to it (`.entete.mur:has(.nav) .lieu`).
+    const nameEl = root.querySelectorAll('.entete .lieu>span,.entete .lh>b')[0];
+    if (nameEl) {
+      const nameCut = () => {
+        const r = document.createRange(); r.selectNodeContents(nameEl);
+        return r.getBoundingClientRect().width > nameEl.getBoundingClientRect().width + 0.5 || nameEl.scrollHeight > nameEl.clientHeight + 1;
+      };
+      const maj = root.querySelectorAll('.entete .maj')[0], read = c.data?.read_utc;
+      if (maj && nameCut()) maj.textContent = c.t('updated_short', { t: c.hm(read) });
+      if (nameCut()) root.querySelectorAll('.entete .pastille')[0]?.classList.add('petite');
+      const size = parseFloat(getComputedStyle(nameEl).fontSize);
+      for (const k of [0.92, 0.84, 0.76]) { if (size * k < 13 || !nameCut()) break; nameEl.style.fontSize = `${r1(size * k)}px`; }
+      if (nameCut()) nameEl.classList.add('deux');
+      if (nameCut()) nameEl.title = nameEl.textContent;
     }
     // The tiles of the Mountain page cut a word (a level of danger longer in English, a wider font): the avalanches on the
     // whole width, the others under them.
@@ -12959,6 +13048,8 @@ class VigieCard extends HTMLElement {
       if (left) strip.scrollLeft = left;
       defilEdges(strip);
     }
+    // At the keyboard, a drawing (a page changed, new data) took the focus away: the next Tab started again from the top.
+    this._focusBack(focusKept, page);
   }
 }
 
