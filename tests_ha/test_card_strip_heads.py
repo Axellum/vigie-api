@@ -164,7 +164,7 @@ def test_a_colour_made_to_read_goes_toward_the_end_that_reads_better_on_its_wors
     assert min(contrast(rgb(got), rgb(g)) for g in grounds) >= 2.5, got
 
 
-GRADUATION = re.compile(r'<text x="(-?[\d.]+)" y="(-?[\d.]+)" font-size="([\d.]+)" fill="#fff" fill-opacity="\.6">(30|60)\u00b0</text>')
+GRADUATION = re.compile(r'<text x="(-?[\d.]+)" y="(-?[\d.]+)" font-size="([\d.]+)" fill="#fff" stroke="#13203A"[^>]*>(30|60)\u00b0</text>')
 
 
 def marks(ref: float, base: float, band: float, w1: float, u: float, taken: list[dict[str, float]]) -> dict[str, tuple[float, float, float]]:
