@@ -5,7 +5,7 @@ drawn sky, the line under the rain of the clouds style).
 
 Each colour of a step reads at 4.5:1 at least on the grounds of the strips in both themes, worked out here: each card, and on it a
 day's tile, a night's, and a sunny column of the clouds style (the gold of the sun at 25 %, 35 % in the light theme). Under the first
-step a figure keeps the colour of its text. The rain of a day takes the class of the radar of its wettest hour. The temperatures keep
+step a figure keeps the colour of its text. The rain of a day takes the class of its wettest hour. The temperatures keep
 the colours of their scale (the owner, 2026-12-20: "the proposal", seen on a board of the classic style in the cold): in the classic
 style they read on the card and its tiles as they are, and the clouds style makes each read on its column where it is written. The
 card runs in Node outside a browser.
@@ -149,7 +149,7 @@ def test_a_figure_under_the_first_step_keeps_its_text_colour_and_each_step_has_i
         assert len(set(cs)) == len(cs), (kind, cs)
     assert all(240 <= hue(c) <= 275 for c in out["tones"]["snow"])  # lavender, apart from the blues of the rain
     assert all(30 <= hue(c) <= 50 for c in out["tones"]["sun"])  # golds
-    assert out["tones"]["chance"] == out["tones"]["rain"][:2]  # the first two classes of the radar
+    assert out["tones"]["chance"] == out["tones"]["rain"][:2]  # the first two classes of the rain
 
 
 FIRST_CLASS = r"""
@@ -160,32 +160,30 @@ vm.createContext(context);
 vm.runInContext(fs.readFileSync(process.argv[1], 'utf8'), context, { filename: 'vigie-card.js' });
 process.stdout.write(vm.runInContext(`JSON.stringify(Object.fromEntries([true, false].map((dark) => {
   const c = makeContext('fr', dark, 412, null, { type: 'custom:vigie-card' }), theme = dark ? 'dark' : 'light';
-  return [theme, { rain: SCALES.rain[theme], chance: SCALES.chance[theme], radar: RAIN_SCALE.map(([, k]) => k),
+  return [theme, { rain: SCALES.rain[theme], chance: SCALES.chance[theme], blues: SKY_RAIN,
                    table: toned(c, '0,2', 'rain', 0.2, null), tableChance: toned(c, '40', 'chance', 40, null) }];
 })))`, context));
 """
 
 
-def test_the_first_class_of_the_radar_is_written_in_the_owners_blue_in_the_light_theme() -> None:
-    """The owner, 2026-12-21 at 10:38, asked "the very light rain (0.1 mm/h) is too pale in the light theme: which tint? (now
-    #536772)": "A #356d8b (Recommandé)". #536772 was the first class of the radar, #a6cee3, darkened until it read at 4.5:1 on
-    the grounds of the strips. #356d8b is now the base of that class in the light theme, and of the chance of 30 % with it (the
-    same class, one scale everywhere); the radar keeps its colours, the dark theme its #a6cee3. The rule of 4.5:1 stays: #356d8b
-    reads at 4.497:1 on a night's tile over the light card #fafafa, so the strips write it 5 % darker, #326884 (4.84:1 at worst,
-    #536772 read 4.70:1 there), and the tables of the Sea and the Mountain #2d5d76 (4.81:1 on their worst ground, the chosen hour
-    under the accent of the light theme darkened on 2026-12-22, where #30627d fell to 4.46:1; #4b5d66 before); the chosen hour of
-    the Sea table of the dark theme, drawn in the colour of the text, takes #356d8b as it is."""
+def test_the_rain_has_one_scale_of_blues_then_orange_and_red() -> None:
+    """The owner's choice of 2026-12-22 (board 3A, "des bleus, puis orange et rouge"): one scale for the figures, the bars, the strips
+    and the days; only the radar of the Map page keeps the colours of its images. In the light theme each class has a blue deep enough
+    to read; the first one is the owner's #356d8b of 2026-12-21, which the strips and the tables write a little darker (4.5:1 on their
+    worst ground)."""
     result = subprocess.run(["node", "-e", FIRST_CLASS, str(CARD_FILE)], capture_output=True, text=True, encoding="utf-8", check=False)
     assert result.returncode == 0, result.stderr
     out = json.loads(result.stdout)
     light, dark = out["light"], out["dark"]
-    assert light["rain"] == ["#356d8b", *light["radar"][1:]] and light["chance"] == light["rain"][:2]
-    assert dark["rain"] == dark["radar"] and dark["rain"][0] == "#a6cee3" and dark["chance"] == dark["rain"][:2]
+    assert [m for m, _ in dark["blues"]] == [0.1, 0.5, 1, 2, 4, 8, 16, 32]
+    assert dark["rain"] == [k for _, k in dark["blues"]] and dark["rain"][0] == "#CFE6FF" and dark["chance"] == dark["rain"][:2]
+    assert light["rain"][0] == "#356d8b" and len(set(light["rain"])) == 8 and light["chance"] == light["rain"][:2]
+    for theme in (light, dark):
+        assert all(190 <= hue(k) <= 250 for k in theme["rain"][:6])  # blues under 16 mm/h
+        assert 15 <= hue(theme["rain"][6]) <= 40 and (hue(theme["rain"][7]) >= 340 or hue(theme["rain"][7]) <= 10)  # orange, then red
     tones = colours()
-    assert tones["light"]["tones"]["rain"][0] == "#326884" and tones["light"]["tones"]["chance"][0] == "#326884"
-    assert tones["dark"]["tones"]["rain"][0] == "#a6cee3" and tones["dark"]["tones"]["chance"][0] == "#a6cee3"
-    assert "--t:#2d5d76;" in light["table"] and "--t:#2d5d76;" in light["tableChance"]
-    assert "--ti:#356d8b" in dark["table"] and "--t:#a6cee3;" in dark["table"]
+    assert tones["light"]["tones"]["rain"][0] == tones["light"]["tones"]["chance"][0] == "#326884"
+    assert "--t:#2d5d76" in light["table"] and "--t:#2d5d76" in light["tableChance"] and "--t:#CFE6FF" in dark["table"]
 
 
 

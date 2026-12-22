@@ -508,6 +508,10 @@ const TEXT = {
     fire_note: 'Météo des forêts : un danger pour tout le département, publié de juin à septembre.', dept: 'Département : {n}',
     dir_from: ['du nord', 'du nord-est', 'd\u2019est', 'du sud-est', 'du sud', 'du sud-ouest', 'd\u2019ouest', 'du nord-ouest'],
     dir_to: ['au nord', 'au nord-est', 'à l\u2019est', 'au sud-est', 'au sud', 'au sud-ouest', 'à l\u2019ouest', 'au nord-ouest'],
+    sea_say: 'Mer {w}, vagues de {h}\u00a0m', sea_say_high: 'pleine mer à {t}', sea_say_low: 'basse mer à {t}',
+    water_falling: '{r} baisse', water_rising: '{r} monte', water_steady: '{r} est stable', water_soil: 'sols {w}',
+    water_soils: { extremely_dry: 'extrêmement secs', very_dry: 'très secs', moderately_dry: 'modérément secs', moderately_wet: 'modérément humides', very_wet: 'très humides', extremely_wet: 'extrêmement humides' },
+    map_say: 'Houle de {a} à {b}\u00a0m sur les plages à moins de 20\u00a0km', map_say_one: 'Houle de {a}\u00a0m sur les plages à moins de 20\u00a0km',
     beach_n: 'Plage {n}', high_at: 'pleine mer {t}', low_at: 'basse mer {t}', swell_k: 'Houle', wind_k: 'Vent', wind_onshore: 'de mer',
     wind_offshore: 'de terre', wind_cross_shore: 'le long de la côte', baines: 'Baïnes', baines_now: 'En cours', baines_until: 'jusqu\u2019à {t}',
     baines_tip: 'Courant des baïnes le plus fort de {a} à {b} (basse mer à {low})', water_quality: 'Qualité de l\u2019eau', water_quality_short: 'Qualité',
@@ -814,6 +818,10 @@ const TEXT = {
     fire_note: 'Météo des forêts: a danger for the whole department, published from June to September.', dept: 'Department: {n}',
     dir_from: ['from the north', 'from the north-east', 'from the east', 'from the south-east', 'from the south', 'from the south-west', 'from the west', 'from the north-west'],
     dir_to: ['to the north', 'to the north-east', 'to the east', 'to the south-east', 'to the south', 'to the south-west', 'to the west', 'to the north-west'],
+    sea_say: '{w} sea, waves of {h}\u00a0m', sea_say_high: 'high tide at {t}', sea_say_low: 'low tide at {t}',
+    water_falling: '{r} is falling', water_rising: '{r} is rising', water_steady: '{r} is steady', water_soil: '{w} soils',
+    water_soils: { extremely_dry: 'extremely dry', very_dry: 'very dry', moderately_dry: 'moderately dry', moderately_wet: 'moderately wet', very_wet: 'very wet', extremely_wet: 'extremely wet' },
+    map_say: 'Swell of {a} to {b}\u00a0m at the beaches within 20\u00a0km', map_say_one: 'Swell of {a}\u00a0m at the beaches within 20\u00a0km',
     beach_n: 'Beach {n}', high_at: 'high water {t}', low_at: 'low water {t}', swell_k: 'Swell', wind_k: 'Wind', wind_onshore: 'onshore',
     wind_offshore: 'offshore', wind_cross_shore: 'cross-shore', baines: 'Rip currents', baines_now: 'Now', baines_until: 'until {t}',
     baines_tip: 'Strongest rip current from {a} to {b} (low water at {low})', water_quality: 'Water quality', water_quality_short: 'Quality',
@@ -1029,7 +1037,7 @@ const freezeLine = (P, vals, y, x1, holes = [], label = null) => {
 // The box of a temperature `txt` written `fs` px tall, its middle at `x`, the top of its label at `top` (Roboto: a digit 0.56 of the
 // size, the minus 0.55, the degree 0.38, and 2 px; the line 1.2 of the size).
 const figureBox = (txt, fs, x, top) => {
-  const w = fs * (0.56 * txt.replace(/[^0-9]/g, '').length + (txt.startsWith('-') ? 0.55 : 0) + 0.38) + 2;
+  const w = fs * (0.56 * txt.replace(/[^0-9]/g, '').length + (txt.startsWith('\u2212') ? 0.55 : 0) + 0.38) + 2;
   return { x: x - w / 2, y: top, w, h: fs * 1.2 };
 };
 // The stops of a gradient through the temperatures from `lo` to `hi` (a gauge, a thermometer): one a degree, 48 at most, so the
@@ -1043,17 +1051,19 @@ const tempRamp = (P, lo, hi) => {
 // The bounds of the words of a rain rate in mm/h, as the API words the rain of now (ADR 0101 of the API; the owner's choice of
 // 2026-12-20, "C : 2 et 8 mm/h"): light under 2, moderate under 8, heavy from 8. The words, colours and levels of the card follow.
 const RAIN_MODERATE = 2, RAIN_HEAVY = 8;
-const rainColour = (P, mmh) => (mmh >= RAIN_HEAVY ? P.pluieForte : mmh >= RAIN_MODERATE ? P.pluie : P.pluieFaible);
-// The rain of the columns of the home page (sketch C of 2026-12-01), in the colours of the radar of the Vigie website: its classes
-// in mm/h, each from its lower bound (`RAIN_LEGEND` of app/collectors/meteofrance_rain_field.py; its last one, 64 mm/h, is in
-// "32+" here), the same in both themes.
-const RAIN_SCALE = [[0.1, '#a6cee3'], [0.5, '#60a5fa'], [1, '#2563eb'], [2, '#22c55e'], [4, '#facc15'], [8, '#f97316'], [16, '#dc2626'], [32, '#a21caf']];
-const radarColour = (r) => RAIN_SCALE.reduce((col, [m, k]) => (r >= m ? k : col), null);
+// The one scale of the rain of the card (the owner's choice of 2026-12-22, "des bleus, puis orange et rouge"), in mm/h, each class from
+// its lower bound: blues, orange from 16 mm/h, red from 32. The figures, the bars, the strips and the days take it; only the radar of
+// the Map page keeps the colours of its images, which its own legend explains.
+const SKY_RAIN = [[0.1, '#CFE6FF'], [0.5, '#A0CCFF'], [1, '#70B0FF'], [2, '#4A94FF'], [4, '#2F78F2'], [8, '#3A5BDD'], [16, '#FF8C42'], [32, '#EF4452']];
+const skyRainColour = (r) => SKY_RAIN.reduce((col, [m, k]) => (r >= m ? k : col), SKY_RAIN[0][1]);
+// The same classes on a light card, where the pale blues do not read: each a blue of its own, 4.5:1 on the grounds of the strips.
+const RAIN_LIGHT = ['#356d8b', '#2f6aa3', '#2563b4', '#1d56c0', '#1a48b8', '#3a35a8', '#a84300', '#b81d30'];
+const rainColour = (P, mmh) => scaleColour(P, 'rain', Math.max(mmh, SKY_RAIN[0][0]));
 // The colour of a value by its step, one table for the whole card: the tables of the Sea and Mountain pages, the hours and the days
 // of the home page next. The owner's choice of 2026-12-20, "A, the digit coloured": only the digit takes the colour of its step,
 // it is still written, and the first step keeps the colour of the text. From the Vigie website: the wind in its 5 steps
 // (`WIND_STEPS` of src/lib/wind.ts and `--wind-1` to `--wind-5` of src/app.css; under 20 km/h, the first, no colour here), the
-// gusts on the same steps, the rain of an hour in the classes of the radar (`RAIN_SCALE`), the temperature on its ramp (`tempColour`,
+// gusts on the same steps, the rain of an hour on its own scale (`SKY_RAIN`), the temperature on its ramp (`tempColour`,
 // the website's too). The waves in the classes of Douglas the API names (`seaState`: under 0.5 m, calm or slight, no colour) in the
 // wind's colours, and the freezing level against the foot and the top of the station (under the foot, between them, above the top).
 // Each colour is made readable where it is written, 4.5:1 at least (`toned`).
@@ -1061,19 +1071,16 @@ const WIND_TONES = { dark: ['#3a9bb5', '#4f7fd0', '#8d5fcf', '#d04a8c'], light: 
 // The tones of the steps the strips of the home page add: three golds for the sunshine, three lavenders for the fresh snow (apart
 // from the blues of the rain).
 const SUN_TONES = ['#E8C873', '#F2C14E', '#FFB020'], SNOW_TONES = ['#c4b5fd', '#a78bfa', '#8b5cf6'];
-// The classes of the radar as figures are coloured in the light theme: the first one from the owner's blue (2026-12-21, "A #356d8b":
-// #a6cee3 made readable there was #536772, too pale), the others as on the radar. The chance of 30 % takes it too, the same class.
-const RAIN_LIGHT = ['#356d8b', ...RAIN_SCALE.slice(1).map(([, k]) => k)];
 const SCALES = {
   wind: { unit: 'km/h', from: [20, 30, 40, 60], ...WIND_TONES },
   gust: { unit: 'km/h', from: [20, 30, 40, 60], ...WIND_TONES },
   waves: { unit: 'm', from: [0.5, 1.25, 2.5, 4], ...WIND_TONES },
-  rain: { unit: 'mm', from: RAIN_SCALE.map(([m]) => m), dark: RAIN_SCALE.map(([, k]) => k), light: RAIN_LIGHT },
+  rain: { unit: 'mm', from: SKY_RAIN.map(([m]) => m), dark: SKY_RAIN.map(([, k]) => k), light: RAIN_LIGHT },
   temp: { unit: '\u00b0C', from: REP, ramp: true }, // between two of its bounds, the mix of their colours (`tempColour`)
   iso0: { unit: 'm', station: true }, // the ramp's cold, cool and warm colours: under the foot, up to the top, above it
   // The steps of the strips of the home page (the owner, 2026-12-20: "steps yes"): the chance of rain at 30 and 60 % in the first
-  // two classes of the radar, the sunshine of a day at 1, 3 and 6 hours, the fresh snow at 1, 5 and 20 cm.
-  chance: { unit: '%', from: [30, 60], dark: [RAIN_SCALE[0][1], RAIN_SCALE[1][1]], light: RAIN_LIGHT.slice(0, 2) },
+  // two classes of the rain, the sunshine of a day at 1, 3 and 6 hours, the fresh snow at 1, 5 and 20 cm.
+  chance: { unit: '%', from: [30, 60], dark: [SKY_RAIN[0][1], SKY_RAIN[1][1]], light: RAIN_LIGHT.slice(0, 2) },
   sun: { unit: 'h', from: [1, 3, 6], dark: SUN_TONES, light: SUN_TONES },
   snow: { unit: 'cm', from: [1, 5, 20], dark: SNOW_TONES, light: SNOW_TONES },
 };
@@ -1094,10 +1101,9 @@ const lightPalette = (P) => luminance(P.texte) < 0.2;
 const luminance = (hex) => { const [r, g, b] = hexRgb(hex).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
 const contrast = (a, b) => { const x = luminance(a), y = luminance(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
 // The backgrounds a coloured digit is read on: the table of each theme (its cells over the card, a little lighter than Home
-// Assistant's own cards in the dark theme, to keep a margin), the chosen hour of the Mountain table (the accent at 20 % over it),
-// worked out over the card's own background and Home Assistant's (tests_ha/test_card_table_colours.py works them out again from
-// the track of the table and the mix of the accent), and the chosen hour of the Sea table, drawn in the colour of the text (so
-// in the other theme's colours).
+// Assistant's own cards in the dark theme, to keep a margin) and its chosen hour (the accent at 20 % over it), worked out over the
+// card's own background and Home Assistant's (tests_ha/test_card_table_colours.py works them out again from the track of the table
+// and the mix of the accent).
 const TONE_GROUNDS = { dark: ['#262f39', '#2f4b43', '#284f4a', '#2a4a3c'], light: ['#f2f4f6', '#c2d9d0', '#f7f7f7', '#c6ddd4'] };
 const tonesKept = new Map();
 // `hex` lightened toward white (on a dark ground) or darkened toward black (on a light one) until it reads at `need`:1 (4.5) on
@@ -1142,7 +1148,7 @@ function stripGrounds(theme) {
 // null under the first step, where the figure keeps the colour of its text.
 const stripTone = (P, kind, v, station) => { const col = scaleColour(P, kind, v, station); return col && readableOn(col, stripGrounds(lightPalette(P) ? 'light' : 'dark')); };
 // The wettest hour of each local day, in mm in an hour (`rain_hourly`, else the hours of `hourly`), per answer: a day's rain takes
-// the class of the radar of that hour, as its total in the classes of a rate would end violet (40 mm in a day).
+// the class of that hour, as its total in the classes of a rate would end violet (40 mm in a day).
 const DAY_PEAKS = new WeakMap();
 function dayRainPeak(c, date) {
   const p = c.point;
@@ -1159,14 +1165,11 @@ function dayRainPeak(c, date) {
   return m.get(date) ?? null;
 }
 const dayRainTone = (c, d, P = c.P) => stripTone(P, 'rain', Math.max(dayRainPeak(c, d.date) ?? 0, 0.1));
-// `text` in the colour of its step (`scaleColour`), readable on its table (`--t`) and on the chosen hour of the Sea table (`--ti`),
-// in an element `tag`; as it is when the step has no colour.
+// `text` in the colour of its step (`scaleColour`), readable on its table and on the chosen hour of it (`--t`), in an element `tag`; as it is when the step has no colour.
 function toned(c, text, kind, v, station, tag = 'span') {
   const col = scaleColour(c.P, kind, v, station);
   if (text === null || text === undefined || !col) return text;
-  const light = lightPalette(c.P), other = light ? PALETTES.dark : PALETTES.light;
-  const t = readableOn(col, TONE_GROUNDS[light ? 'light' : 'dark']), ti = readableOn(scaleColour(other, kind, v, station), [c.P.texte]);
-  return `<${tag} class="ton" style="--t:${t};--ti:${ti}">${text}</${tag}>`;
+  return `<${tag} class="ton" style="--t:${readableOn(col, TONE_GROUNDS[lightPalette(c.P) ? 'light' : 'dark'])}">${text}</${tag}>`;
 }
 // The height of a column of rain, logarithmic: from 0.5 mm/h each class (they double) one notch higher, 32 mm/h and more the
 // whole zone; under 0.1 mm/h (no colour on the radar) nothing, 3 px at least.
@@ -1435,7 +1438,7 @@ function makeContext(lang, dark, width, data, config) {
   const fmt = (v, digits = 0) => {
     if (!num(v)) return '';
     const s = digits ? String(Math.round(v * 10 ** digits) / 10 ** digits) : String(Math.round(v));
-    return lang === 'fr' ? s.replace('.', ',') : s;
+    return (lang === 'fr' ? s.replace('.', ',') : s).replace('-', '\u2212'); // the sign of a figure, never a hyphen
   };
   const { local, hm, hourOnly, dayKey } = clockOf(lang, () => offset);
   const dayName = (iso) => {
@@ -1468,7 +1471,8 @@ function makeContext(lang, dark, width, data, config) {
 
 // ------------------------------------------------------------------------------------------------------------------ blocks
 const sep = (m = '14px 0') => `<div class="sep" style="margin:${m}"></div>`;
-const title = (c, g, text, src = '') => `<div class="titre">${g ? glyph(g, 15, c.P.t3) : ''}<span>${text}</span>${src ? `<span class="src">${src}</span>` : ''}</div>`;
+// One title of a block in the whole card: grey capitals, its legend on the right (sketch 2 of 2026-12-22); a green chevron says that it opens (`opensDay`).
+const title = (text, src = '') => `<div class="titre"><span>${text}</span>${src ? `<span class="src">${src}</span>` : ''}</div>`;
 function foot(c, names, extra = '') {
   if (!names.length) return extra ? `<div class="pied">${extra}</div>` : '';
   const colon = c.lang === 'fr' ? '&nbsp;: ' : ': ';
@@ -1620,7 +1624,7 @@ function days(c, list, n, o = {}) {
   return `<div class="jours" style="grid-template-columns:repeat(${items.length},1fr)">` + items.map((d, i) =>
     `<div class="jour${i === 0 ? ' auj' : ''}"><span class="n" style="font-size:${fs}px">${esc(d.name)}</span>${icon(c.P, d.kind, ic)}` +
     `<span style="font-size:${fs + 2}px"><span class="mx" style="color:${tempColour(c.P, d.max)}">${c.fmt(d.max)}°</span> <span class="mn" style="font-size:${fs}px">${c.fmt(d.min)}°</span></span>` +
-    (o.noRain ? '' : num(d.mm) ? (d.mm >= 0.5 ? `<span class="gel" style="background:${rainColour(c.P, d.mm / 6)};color:${c.P.sur}">${c.fmt(d.mm)}&nbsp;mm</span>` : `<span class="gel" style="color:${c.P.t3}">${c.t('dry')}</span>`) : '') +
+    (o.noRain ? '' : num(d.mm) ? (d.mm >= 0.5 ? `<span class="gel" style="background:${c.P.pluie};color:${c.P.sur}">${c.fmt(d.mm)}&nbsp;mm</span>` : `<span class="gel" style="color:${c.P.t3}">${c.t('dry')}</span>`) : '') +
     `</div>`).join('') + `</div>`;
 }
 
@@ -2059,7 +2063,7 @@ function seasonBlock(c, items, w) {
   // The sources go on the line of the title only when they fit there whole; each line names its own source anyway, and the
   // foot of the page credits them all.
   const src = providers(...items.map((it) => it.attribution)).join(', ');
-  return title(c, 'feuille', c.t('season'), src.length * 6.6 + 120 <= w ? src : '') +
+  return title(c.t('season'), src.length * 6.6 + 120 <= w ? src : '') +
     items.map((it, i) => (i ? sep('12px 0') : '') + seasonEntry(c, it, w)).join('');
 }
 
@@ -2110,6 +2114,8 @@ function inkOnGlow(P, base, paint, ys, h, sets = [[]]) {
 // A column of a strip, `gap` px off each of its sides (the strips of the home page: 2, the gaps of Meridien's columns).
 const column = (c, left, width, height, bg, ring, radius, gap = 1) => `<div class="cl" style="left:${r1(left + gap)}px;width:${r1(Math.max(1, width - 2 * gap))}px;height:${height}px;border-radius:${radius}px;background:${bg}${ring ? `;box-shadow:inset 0 0 0 1.5px ${alpha(c.P.accent, 0.75)}` : ''}"></div>`;
 const cells = (n, top, list, style = '') => `<div class="gr" style="top:${top}px;grid-template-columns:repeat(${n},minmax(0,1fr));${style}">${list.join('')}</div>`;
+// The sentence at the head of a page (sketch 2 of 2026-12-22, "la phrase seule"): what the page shows, in one line; '' without words.
+const saying = (words) => (words ? `<p class="dit">${cap(words)}.</p>` : '');
 const section = (left, right = '') => `<div class="st"><b>${left}</b>${right ? `<span>${right}</span>` : ''}</div>`;
 // The title of a strip that opens the page of a day (`_openDay`): a button, its "\u203a" in green, the colour of what opens.
 const opensDay = (c, of, left, right = '') => `<div class="st"><button type="button" class="st-o" data-day-open data-of="${of}" title="${c.t('day_open')}"><b>${left}</b><i>\u203a</i></button>${right ? `<span>${right}</span>` : ''}</div>`;
@@ -2178,9 +2184,9 @@ const dayCols = (w) => clamp(Math.floor(w / DAY_COL_PX), 4, 9);
 // The legend of the glow: night, then grey to gold.
 const glowLegend = (c) => `${c.t('night')}<span class="ramp" style="background:linear-gradient(to right,${alpha(c.P.lueurNuit, 0.55)} 0%,${alpha(c.P.lueurNuit, 0.55)} 22%,${alpha(c.P.lueurCouvert, 0.45)} 30%,${alpha(c.P.lueurSoleil, 0.85)} 100%)"></span>${c.t('sun')}`;
 // The scale of the columns of rain, in the title of the days (sketch C of 2026-12-01, no line of its own): a swatch per class of
-// the radar, every other bound written, and the unit.
-const rainScale = (c, tighter, scale = RAIN_SCALE) => `<span class="rli${tighter ? ' serree' : ''}">${scale.map(([m, col], i) => `<i style="background:${col}"></i>` +
-  (i % 2 === 0 || i === scale.length - 1 ? `<small>${i === scale.length - 1 ? `${c.fmt(m)}+` : c.fmt(m, m < 1 ? 1 : 0)}</small>` : '')).join('')}<small class="u">mm/h</small></span>`;
+// the rain, every other bound written, and the unit.
+const rainScale = (c, tighter) => `<span class="rli${tighter ? ' serree' : ''}">${SKY_RAIN.map(([m, col], i) => `<i style="background:${col}"></i>` +
+  (i % 2 === 0 || i === SKY_RAIN.length - 1 ? `<small>${i === SKY_RAIN.length - 1 ? `${c.fmt(m)}+` : c.fmt(m, m < 1 ? 1 : 0)}</small>` : '')).join('')}<small class="u">mm/h</small></span>`;
 // A strip that goes on past its left or right side fades there (`fg`, `fd`): there is more to scroll to.
 const defilEdges = (strip) => {
   strip.classList.toggle('fg', strip.scrollLeft > 1);
@@ -2266,7 +2272,7 @@ function hoursBlock(c, w, cut = 0) {
   const hasC = list.some((x) => { for (let j = 0; j < S.step; j++) { const k = sky.get(x.ts + j * 3600); if (k && (k.high !== null || k.mid !== null || k.low !== null)) return true; } return false; });
   const dC = hasC ? CLOUD_ROWS : 0, dL = lit.length > 2 ? LIGHT_ROWS : 0, D = dC + (dL ? dL - 4 : 0);
   // The rain: a veil slice by slice at the finest step of the answer, as the drawn sky (the owner, 2026-12-20: "the veil"), its
-  // amount under each hour in the class of the radar of its wettest slice, else its chance from 10 %; hours with neither (dry,
+  // amount under each hour in the class of its wettest slice, else its chance from 10 %; hours with neither (dry,
   // with no chance in the answer, the demo of Chamonix) leave out that line, as the line of the chance before them.
   const sl = rainSlices(c).filter((q) => q.to > t0 && q.from < t1).map((q) => ({ from: Math.max(q.from, t0), to: Math.min(q.to, t1), r: q.wet ? Math.max(q.r, 0.1) : 0 }));
   const said = list.map((x) => {
@@ -2493,7 +2499,7 @@ function oneCurve(c, C, list, g) {
   let labels = '';
   for (const tp of g.daily ? C.daily : C.turns) {
     const p = xy[tp.i], v = C.pts[tp.i].v, txt = `${c.fmt(v)}°`, fs = tp.top ? 16 : 14, h = fs + 3;
-    const w = fs * (0.56 * txt.replace(/[^0-9]/g, '').length + (txt.startsWith('-') ? 0.55 : 0) + 0.38) + 2;
+    const w = fs * (0.56 * txt.replace(/[^0-9]/g, '').length + (txt.startsWith('\u2212') ? 0.55 : 0) + 0.38) + 2;
     const box = { x: g.daily ? clamp(p.x - w / 2, cw * tp.day + 2, cw * (tp.day + 1) - 2 - w) : clamp(p.x - w / 2, 0, wa - w), y: tp.top ? p.y - 27 : p.y + 7, w, h };
     if (laid.some((q) => box.x < q.x + q.w && q.x < box.x + box.w && box.y < q.y + q.h && q.y < box.y + box.h)) continue;
     laid.push(box);
@@ -2632,7 +2638,7 @@ function daysBlock(c, w, nMax, cut = 0, rest = 0) {
     const g = glowPaint(P, x.sun, true), [[, a0], [o1, a1]] = g.stops, at = (f) => a0 + ((a1 - a0) * f) / o1;
     return sh && foot < o1 ? { col: g.col, stops: [[0, at((hh / H) * 100)], [lineTop, at(foot)], [foot, at(foot)], ...g.stops.slice(1)] } : g;
   });
-  let s = opensDay(c, 'd', c.t(level ? 'days_title_short' : 'days_title', { n }), rainScale(c, level >= 2, SKY_RAIN)) + `<div class="defil"${stripCols(list.map((d) => d.date), cw)} data-defil="d"><div class="cols" style="width:${r1(wa)}px;height:${H}px">` +
+  let s = opensDay(c, 'd', c.t(level ? 'days_title_short' : 'days_title', { n }), rainScale(c, level >= 2)) + `<div class="defil"${stripCols(list.map((d) => d.date), cw)} data-defil="d"><div class="cols" style="width:${r1(wa)}px;height:${H}px">` +
     list.map((d, i) => stripTile(cw * i, cw, hh, Hb, glowCss(paints[i]), 10)).join('') + stripRing(c, cw, H, 11);
   s += stripHeads(c, n, cw, hh, list.map((d) => dayShare(c, d)), list.map((d, i) => `${i === 0 ? c.t('today_short') : tight ? c.dayName(d.date) : `${c.dayName(d.date)} ${Number(d.date.slice(8))}`}${stormOfDay(c, d.date) ? boltInline(13, stormColour(P, stormOfDay(c, d.date))) : ''}`),
     list.map((d, i) => (i === 0 && !c.dark ? P.accent : stripHeadInk(c))));
@@ -2670,7 +2676,7 @@ function daysBlock(c, w, nMax, cut = 0, rest = 0) {
     b += `<svg class="ov lumiere" style="top:${yL}px" width="${r1(wa)}" height="${hb + 4}" viewBox="0 0 ${r1(wa)} ${hb + 4}" aria-hidden="true">${lightLine(P, lit, top, 2, hb, wa, `${id}l`)}</svg>`;
   }
   // The rain: a veil hour by hour, as the drawn sky (the owner, 2026-12-20: "the veil"), inside each day's column; its amount
-  // under it in the class of the radar of its wettest hour, then the wind and the gusts.
+  // under it in the class of its wettest hour, then the wind and the gusts.
   const start0 = Date.parse(`${list[0].date}T00:00:00Z`) / 1000 - c.offset;
   const xDay = (t) => { const i = Math.floor((t - start0) / 86400), h = ((t - start0) % 86400) / 3600; return xIn(i, h); };
   const hourly = steps.map((x) => ({ from: Math.max(x.at, c.now), to: x.at + x.s, r: x.mm / (x.s / 3600) })).filter((q) => q.to > q.from && q.from < start0 + n * 86400);
@@ -3430,9 +3436,7 @@ const onSky = (c) => ({ ...c, P: PALETTES.dark });
 const darkVars = `;--vc-t2:${PALETTES.dark.t2};--vc-t3:${PALETTES.dark.t3};--vc-t4:${PALETTES.dark.t4}`;
 const roundedRect = (x, y, w, h, r) => `<rect x="${r1(x)}" y="${r1(y)}" width="${r1(Math.max(0, w))}" height="${r1(Math.max(0, h))}" rx="${r}"/>`;
 // The rain of the sky style in shades of blue (sketch A of the rain, 2026-12-13: "shades of blue, orange and red only for very
-// strong rain"), on the classes of the radar (mm/h, each from its lower bound): orange from 16 mm/h, red from 32.
-const SKY_RAIN = [[0.1, '#CFE6FF'], [0.5, '#A0CCFF'], [1, '#70B0FF'], [2, '#4A94FF'], [4, '#2F78F2'], [8, '#3A5BDD'], [16, '#FF8C42'], [32, '#EF4452']];
-const skyRainColour = (r) => SKY_RAIN.reduce((col, [m, k]) => (r >= m ? k : col), SKY_RAIN[0][1]);
+// strong rain"), on the one scale of the rain (`SKY_RAIN`).
 // The rain of a strip at the foot of its sky, at the finest step given: a veil smoothed through the middle of its steps, as high as
 // the columns were (`rainHeight`), in the colour of each step, more opaque at its top; drawn under the strokes of the arc of the
 // sun, which stays legible over it. A run of wet steps rises from the start of its first and falls to the end of its last.
@@ -3666,10 +3670,10 @@ function hoursSky(c, w, cut = 0, give = 0) {
   const mn = Math.min(...temps), mx = Math.max(...temps), amp = Math.max(4, mx - mn), low = (mn + mx) / 2 - amp / 2;
   const pts = temps.map((t, i) => ({ x: mid(i), y: yT + hT - ((t - low) / amp) * hT }));
   const grad = `<linearGradient id="${id}t" gradientUnits="userSpaceOnUse" x1="0" x2="${r1(wa)}" y1="0" y2="0">${temps.map((t, i) => `<stop offset="${r1((pts[i].x / wa) * 100)}%" stop-color="${tempColour(I, t)}"/>`).join('')}</linearGradient>`;
-  const figs = temps.map((t, i) => figureBox(`${c.fmt(t, i ? 0 : 1)}\u00b0`, i ? 15 : 18, pts[i].x, pts[i].y - (i ? 21 : 24)));
+  const figs = temps.map((t, i) => figureBox(`${c.fmt(t)}\u00b0`, i ? 15 : 18, pts[i].x, pts[i].y - (i ? 21 : 24)));
   svg += `<defs>${grad}</defs>${freezeLine(I, temps, yT + hT + (low / amp) * hT, wa, figs)}<path d="${smooth(pts)}" fill="none" stroke="${SKY.halo}" stroke-opacity=".55" stroke-width="7" stroke-linecap="round"/>` +
     `<path d="${smooth(pts)}" fill="none" stroke="url(#${id}t)" stroke-width="3.2" stroke-linecap="round"/>`;
-  labels += temps.map((t, i) => `<span class="lb" style="left:${r1(pts[i].x - 30)}px;top:${r1(pts[i].y - (i ? 21 : 24))}px;width:60px;font-size:${i ? 15 : 18}px;color:${tempColour(I, t, i ? 0 : 1)}">${c.fmt(t, i ? 0 : 1)}°</span>`).join('');
+  labels += temps.map((t, i) => `<span class="lb" style="left:${r1(pts[i].x - 30)}px;top:${r1(pts[i].y - (i ? 21 : 24))}px;width:60px;font-size:${i ? 15 : 18}px;color:${tempColour(I, t)}">${c.fmt(t)}°</span>`).join('');
   pts.forEach((p, i) => clear.push({ x: p.x - (i ? 16 : 26), y: p.y - (i ? 19 : 22), w: i ? 32 : 52, h: i ? 18 : 22 }));
   // The first case: the light of the hour and its rain at the foot of its sky (the cover of each layer is no longer written beside
   // its cloud, the owner on 2026-12-13: "I do not understand the M 100 %, the B 100 %"; the cloud itself says it).
@@ -3780,7 +3784,7 @@ function daysSky(c, w, nMax, cut = 0, rest = 0) {
   }
   if (falls.s) svg += fallMask(`${id}fm`, wa, H, clear.lines, clear.boxes);
   const head = list.map((d) => `<div class="dh"><b style="color:${SKY.text}">${tight ? c.dayName(d.date) : `${c.dayName(d.date)} ${Number(d.date.slice(8))}`}${stormOfDay(c, d.date) ? boltInline(13, stormColour(I, stormOfDay(c, d.date))) : ''}</b></div>`);
-  let s = opensDay(c, 'd', c.t(w < 352 || C ? 'days_title_short' : 'days_title', { n }), rainScale(c, (c.daysTitle || 0) >= 2, SKY_RAIN)) +
+  let s = opensDay(c, 'd', c.t(w < 352 || C ? 'days_title_short' : 'days_title', { n }), rainScale(c, (c.daysTitle || 0) >= 2)) +
     `<div class="defil"${stripCols(list.map((d) => d.date), cw)} data-defil="d"><div class="cols sk-i" style="width:${r1(wa)}px;height:${H}px${darkVars}">` +
     `<svg class="ov" style="top:0" width="${r1(wa)}" height="${H}" viewBox="0 0 ${r1(wa)} ${H}" aria-hidden="true">${svg}</svg>${curve}`;
   s += cells(n, 2, head);
@@ -4359,7 +4363,7 @@ const MINUTES_FOOT = 50;
 const minuteBar = (r) => (r > 0 ? Math.min(48, Math.max(5, 36 * Math.sqrt(r / RAIN_HEAVY))) : 3);
 // A step wet with no rate known (`noRate`: the radar says wet, with no class): a dashed outline in the colour of a light rain, not
 // filled, as tall as the smallest bar of a rain (5 px in the tile and in the minutes), so it is never taken for a rain measured.
-const noRateMark = (P) => `<i class="nr" style="height:5px;border-color:${P.pluieFaible}"></i>`;
+const noRateMark = (P) => `<i class="nr" style="height:5px;border-color:${rainColour(P, SKY_RAIN[0][0])}"></i>`;
 // Within the hour: a bar per step of the nowcast, the levels of a moderate and a heavy rain dashed (14 and 32 px).
 function minutesBlock(c, w) {
   const bars = nowcastBars(c);
@@ -4374,7 +4378,7 @@ function minutesBlock(c, w) {
     const show = i === 0 || i === firstWet || (n <= 6 || (i % 2 === 0 && Math.abs(i - firstWet) > 1));
     const txt = !show ? '' : i === 0 && (!b.known || b.at <= c.now) ? c.t('now_short') : b.known ? c.hm(b.at) : '';
     const on = i === 0 || i === firstWet;
-    return `<span style="color:${i === 0 ? P.accent : i === firstWet ? P.pluieFaible : P.t3};font-weight:${on ? 700 : 500}">${txt}</span>`;
+    return `<span style="color:${i === 0 ? P.texte : i === firstWet ? P.pluieFaible : P.t3};font-weight:${on ? 700 : 500}">${txt}</span>`;
   }).join('') + '</div></div>';
   return `<div class="bloc">${s}</div>`;
 }
@@ -4423,7 +4427,7 @@ function quarterBlock(c, w) {
       const txt = r.kind && r.kind !== 'rain' && amount ? `${kind} · ${amount}` : amount || kind, tw = txt.length * 6;
       const x = clamp(r.i0 * cw + 1.5, 0, Math.max(0, w - tw));
       if (x < end) continue;
-      // An amount in the colour of the class of the radar of its mean rate over its quarter hours, at least the first, as the
+      // An amount in the colour of the class of its mean rate over its quarter hours, at least the first, as the
       // website writes every amount (vigie-web#430): 0.8 mm in two quarter hours is 1.6 mm/h. The kind alone in the ink of rain.
       const ink = amount ? stripTone(P, 'rain', Math.max(0.1, (r.mm * 3600) / (r.n * m))) || P.pluie : P.pluie;
       s += `<span class="lb2 qmm" style="left:${r1(x)}px;top:45px;color:${ink}">${txt}</span>`;
@@ -4541,7 +4545,7 @@ function pageHomeWorld(c) {
       wind: a.wind_speed, gust: a.wind_gust_speed, deg: a.wind_bearing, windUnit: a.wind_speed_unit });
     const list = (c.config._forecast || []).map((f) => ({ name: c.dayName(String(f.datetime).slice(0, 10)), kind: CONDITION_ICON[f.condition] || null, max: f.temperature, min: f.templow }));
     const season = seasonPill(c, 14, 20, true);
-    return title(c, 'accueil', c.t('weather_title'), c.t('home_entity')) + m + (quakePill ? `<div style="height:12px"></div>${quakePill}` : '') +
+    return title(c.t('weather_title'), c.t('home_entity')) + m + (quakePill ? `<div style="height:12px"></div>${quakePill}` : '') +
       (season ? `<div style="height:8px"></div>${season}` : '') + sep() +
       days(c, list, c.wide ? 7 : 5, { noRain: true }) + foot(c, providers(quakes?.attribution, seasonItems(c)[0]?.attribution), '');
   }
@@ -4853,7 +4857,7 @@ function alertsParts(c, skip = []) {
   let side = '';
   if (c.inFrance) {
     const rivers = (w?.vigilances || []).filter((v) => v.source === 'vigicrues' && LEVEL_RANK[v.level]);
-    side += title(c, 'goutte', c.t('floods'), 'Vigicrues') + (rivers.length
+    side += title(c.t('floods'), 'Vigicrues') + (rivers.length
       ? rivers.slice(0, 4).map((v) => `<div class="lig"><b style="color:${P[LEVEL_COLOUR[v.level]]}">${c.t(`level_${v.level}`)}</b><span>${esc(v.area || v.headline || '')}</span>${num(v.distance_km) ? `<span class="t3" style="margin-left:auto">${c.fmt(v.distance_km, 1)}&nbsp;km</span>` : ''}</div>`).join('')
       : `<div class="t2" style="font-size:14px">${c.t('no_river')}</div>`);
   }
@@ -4862,7 +4866,7 @@ function alertsParts(c, skip = []) {
   if (items.length && c.wide) main += sep('18px 0 14px') + seasonBlock(c, items, Math.floor(((c.W - 26) * 1.2) / 2.2));
   else if (items.length) side += (side ? sep() : '') + seasonBlock(c, items, c.W);
   if (qs.length) {
-    side += (side ? sep() : '') + title(c, 'onde', c.t('quakes'), providers(quakes?.attribution).join(', ')) +
+    side += (side ? sep() : '') + title(c.t('quakes'), providers(quakes?.attribution).join(', ')) +
       qs.slice(0, 3).map((q) => `<div class="lig"><span>${quakeText(c, q)}</span><span class="t3" style="margin-left:auto;font-size:13px">${quakeWhen(c, q)}</span></div>`).join('');
   }
   const names = providers(w?.attribution, ...(w?.vigilances || []).map((v) => v.source === 'vigicrues' ? 'Vigicrues' : ''), ...items.map((it) => it.attribution)), extra = groups.length ? ` · ${c.t('official_text')}` : '';
@@ -4980,6 +4984,14 @@ function marineTrend(next, hour) {
   if (next) return next.kind === 'high' ? 'rising' : 'falling';
   const trend = hour?.tide?.trend;
   return trend === 'rising' || trend === 'falling' ? trend : null;
+}
+// The sentence at the head of the Sea page, on the hour chosen: the sea, its waves, and the next tide; nothing it was not given.
+function seaSentence(c) {
+  const F = beachFrame(c);
+  if (F.none) return '';
+  const m = F.H0?.waves?.height_m ?? F.O0?.waves_m ?? (c.future ? null : F.B.water?.wave_height_m), next = extremesOf(F.B).find((e) => e.time_utc > c.now);
+  const parts = [num(m) ? c.t('sea_say', { w: c.t(`sea_${seaState(m)}`), h: c.fmt(m, 1) }) : '', next ? c.t(next.kind === 'high' ? 'sea_say_high' : 'sea_say_low', { t: c.hm(next.time_utc) }) : ''].filter(Boolean);
+  return saying(parts.join(', '));
 }
 function beachTideWords(c, B, H0) {
   const next = extremesOf(B).find((e) => e.time_utc > c.now);
@@ -5111,7 +5123,7 @@ function beachTable(c, B, cellH) {
   const waveBg = (m) => (m >= 4 ? tone(P.rouge, 0.42) : m >= 3 ? tone(P.orange, 0.4) : m >= 2 ? tone(P.jaune, 0.34) : m >= 1 ? tone(P.pluie, 0.3) : tone(P.pluie, 0.14));
   const windBg = (v) => (v >= 80 ? tone(P.rouge, 0.42) : v >= 60 ? tone(P.orange, 0.4) : v >= 40 ? tone(P.jaune, 0.34) : v >= 20 ? tone(P.vent, 0.28) : tone(P.vent, 0.12));
   const cell = (style, inner) => `<span class="c" style="height:${cellH}px;${style}">${inner}</span>`;
-  let s = '<span></span>' + slots.map((t, i) => `<span class="h"${i === 0 ? ` style="color:${P.accent}"` : ''}>${c.hourOnly(t)}</span>`).join('');
+  let s = '<span></span>' + slots.map((t, i) => `<span class="h"${i === 0 ? ` style="color:${P.texte}"` : ''}>${c.hourOnly(t)}</span>`).join('');
   s += `<span class="l">${c.t('row_waves')}</span>` + list.map((x) => (num(x.waves?.height_m) ? cell(waveBg(x.waves.height_m), c.fmt(x.waves.height_m, 1)) : cell('', ''))).join('');
   s += `<span class="l">${c.t('row_period')}</span>` + list.map((x) => (num(x.waves?.period_s) ? cell(tone(P.t4, 0.12), c.fmt(x.waves.period_s)) : cell('', ''))).join('');
   s += `<span class="l">${c.t('row_wind')}</span>` + list.map((x) => (num(x.wind?.speed_kmh)
@@ -5305,7 +5317,7 @@ function spotBlock(c) {
     }
     return `<div class="vd"><div class="nom">${glyph(ACTIVITY_GLYPH[a.id] || 'vagues', 16, c.P.t2)}${esc(name)}</div><div class="v" style="font-size:${fs}px;color:${col}">${word}</div>${why ? `<div class="r">${why}</div>` : ''}</div>`;
   }).join('');
-  return title(c, 'planche', esc(spot.name || spot.id), src) + `<div class="verd" style="grid-template-columns:repeat(${cols},1fr)">${tiles}</div>` +
+  return title(esc(spot.name || spot.id), src) + `<div class="verd" style="grid-template-columns:repeat(${cols},1fr)">${tiles}</div>` +
     `<div class="note" style="margin-top:8px">${c.t('rules_note')}</div>`;
 }
 function reasonText(c, reason) {
@@ -5358,7 +5370,7 @@ function pageNormal(c) {
   const answer = lines.length ? `<div class="rep">${lines.join('')}${mostly}</div>` : '';
   const stationAt = num(N.station?.distance_km) ? c.t('station_at', { km: c.fmt(N.station.distance_km, 1) }) : '';
   const thermoBlock = (w, h) => ([dMax, dMin, nMax, nMin, hot?.value, cold?.value].some(num)
-    ? title(c, '', c.t(hot && cold ? 'month_span' : 'today_vs', { month: hot && cold ? month.charAt(0).toUpperCase() + month.slice(1) : month }), stationAt) +
+    ? title(c.t(hot && cold ? 'month_span' : 'today_vs', { month: hot && cold ? month.charAt(0).toUpperCase() + month.slice(1) : month }), stationAt) +
       monthThermometer(c, w, h, { dMax, dMin, nMax, nMin, hot, cold })
     : '');
   const rainRec = num(rec.rain_day_mm?.value) ? rec.rain_day_mm : null, rainToday = num(day?.rain_mm) ? day.rain_mm : null;
@@ -5369,12 +5381,12 @@ function pageNormal(c) {
     : '');
   const sw = c.data?.station_wind;
   const measured = sw && num(sw.wind_gust_kmh) ? sw.wind_gust_kmh : null;
-  const gustBlock = (w) => (num(record) || num(forecast) ? title(c, 'vent', c.t('gusts_kmh'), num(forecast) ? c.t('forecast_src', { src: fcSrc }) : '') + gustRuler(c, w, forecast, measured, record, N.records?.gust_ms?.date) : '');
+  const gustBlock = (w) => (num(record) || num(forecast) ? title(c.t('gusts_kmh'), num(forecast) ? c.t('forecast_src', { src: fcSrc }) : '') + gustRuler(c, w, forecast, measured, record, N.records?.gust_ms?.date) : '');
   let windBlock = '';
   if (sw && num(sw.wind_speed_kmh)) {
     const age = num(sw.measured_utc) ? Math.max(0, Math.round((c.now - sw.measured_utc) / 60)) : null;
     const dir = num(sw.wind_from_deg) ? TEXT[c.lang].dir_from[c.sector(sw.wind_from_deg)] : '';
-    windBlock = title(c, 'vent', c.t('measured_wind'), num(age) ? c.t('ago', { n: age }) : '') +
+    windBlock = title(c.t('measured_wind'), num(age) ? c.t('ago', { n: age }) : '') +
       `<div style="display:flex;align-items:center;gap:8px;font-size:16px">${num(sw.wind_from_deg) ? arrow(18, sw.wind_from_deg, P.vent) : ''}<span><b style="color:${P.vent}">${c.fmt(sw.wind_speed_kmh)}</b>&nbsp;km/h${num(sw.wind_gust_kmh) ? ` · ${c.t('gusts')} <b style="color:${P.vent}">${c.fmt(sw.wind_gust_kmh)}</b>` : ''}${dir ? ` · ${dir}` : ''}</span></div>` +
       (sw.name ? `<div class="t3" style="font-size:13px;margin-top:4px">${c.t('station', { n: esc(titleCase(sw.name)) })}</div>` : '');
   }
@@ -5477,7 +5489,7 @@ function yesterdayBlock(c, w) {
   const notes = [normal, Array.isArray(d.doubtful) && d.doubtful.length ? c.t('st_doubtful') : ''].filter(Boolean).join(' ');
   // In a narrow column the distance of the station is left out, so that its name keeps to one line; and where the card measures
   // it cut beside a longer title (`c.stationLess`, see `_render`: "station 6.4 km away" in English at 390 px, 2026-12-19).
-  return title(c, 'thermo', name ? c.t('st_day_at', { d: word, n: esc(name) }) : word, num(R.station?.distance_km) && w >= 330 && !c.stationLess ? c.t('station_at', { km: c.fmt(R.station.distance_km, 1) }) : '') +
+  return title(name ? c.t('st_day_at', { d: word, n: esc(name) }) : word, num(R.station?.distance_km) && w >= 330 && !c.stationLess ? c.t('station_at', { km: c.fmt(R.station.distance_km, 1) }) : '') +
     `<div class="hier"><b>${loHi(c, d.tmin_c, d.tmax_c, temp)}</b>${said ? `<span>${said}</span>` : ''}</div>` +
     (notes ? `<div class="t3" style="font-size:13px;margin-top:4px">${notes}</div>` : '');
 }
@@ -6414,7 +6426,7 @@ function pageMountain(c) {
   const chips = st.length > 1 ? `<div class="schs" role="tablist">${st.map((s, j) => `<button role="tab" aria-selected="${j === i}" class="sch${j === i ? ' on' : ''}" data-station="${j}">${esc(stationName(c, j === i ? S : s, j))}</button>`).join('')}</div>` : '';
   const alt = S.top_m === null ? '' : `${num(S.base_m) ? `${metres(c, S.base_m)} \u2013 ` : ''}${metres(c, S.top_m)}`;
   const from = S.area ? `<div class="t3 mts2" style="font-size:12px">${c.t('mtn_heights_of', { n: esc(S.area.name) })}</div>` : '';
-  const head = (sentence) => `<div class="mth"><b>${esc(stationName(c, S, i))}</b><span>${alt}</span></div>${from}${sentence ? `<div class="t2 mts2">${sentence}</div>` : ''}`;
+  const head = (sentence) => `<div class="mth"><b>${esc(stationName(c, S, i))}</b><span>${alt}</span></div>${from}${saying(sentence)}`;
   // The answer came without a top: no altitude typed, and no ski area found for the station.
   if (M && !c.mountainError && S.top_m === null && !M.top && !M.base) {
     return `<div class="pile" style="gap:10px">${chips}${head('')}<div class="vide">${c.t(st[i].ski_area ? 'mtn_area_gone' : 'mtn_no_area')}</div></div>`;
@@ -6534,7 +6546,7 @@ function riverCurve(c, series, w, h) {
 }
 
 // A height to the centimetre, its zeros kept ("1,00 m").
-const fixed = (c, v, d) => (c.lang === 'fr' ? v.toFixed(d).replace('.', ',') : v.toFixed(d));
+const fixed = (c, v, d) => (c.lang === 'fr' ? v.toFixed(d).replace('.', ',') : v.toFixed(d)).replace('-', '\u2212');
 
 // A station named as Hub'Eau names it, without the bridge in brackets nor the part after a dash ("L'Arve à Chamonix-Mont-Blanc
 // [Pont de l'Aiguille] - Station amont"): the river and the town, as on the sketch.
@@ -6578,7 +6590,7 @@ function riverBlock(c, W, w) {
   const height = num(R.height_m) ? `<b class="haut">${fixed(c, R.height_m, 2)}&nbsp;m</b>` : '';
   const flow = num(R.flow_m3s) ? `<span class="debit">${c.fmt(R.flow_m3s, R.flow_m3s < 10 ? 2 : 1)}&nbsp;m³/s</span>` : '';
   const km = num(R.distance_km) ? `<span class="src" style="flex:none">${kmText(c, R.distance_km)}&nbsp;km</span>` : '';
-  let s = `<div class="titre">${glyph('goutte', 15, P.t3)}<span>${esc(riverName(R.name) || R.river || '')}</span>${km}</div>` +
+  let s = `<div class="titre"><span>${esc(riverName(R.name) || R.river || '')}</span>${km}</div>` +
     `<div class="riv">${height}${flow}${trend}</div>`;
   s += series.length >= 2 ? riverCurve(c, series, w, c.wide ? 96 : 64) : '';
   const notes = [];
@@ -6611,7 +6623,7 @@ function wellBlock(c, W, w) {
   const P = c.P, cls = G.season_class;
   const words = cls ? `<span style="color:${P[SEASON_TONE[cls]] || P.texte}">${c.t(`pl_season_${cls}`)}</span>` : `<span>${c.t('pl_season_none')}</span>`;
   const depth = num(G.depth_m) ? c.t('pl_depth', { d: c.fmt(G.depth_m, 1) }) : num(G.level_m) ? c.t('pl_level', { l: c.fmt(G.level_m, 1) }) : '';
-  let s = title(c, 'vagues', c.t('pl_groundwater'), "Hub'Eau") + `<div class="ligne2">${words}<span class="ecart">${depth}</span></div>`;
+  let s = title(c.t('pl_groundwater'), "Hub'Eau") + `<div class="ligne2">${words}<span class="ecart">${depth}</span></div>`;
   if (cls) s += seasonGauge(c, G.season_share_below, w);
   // A well named in words ("NÎMES COURBESSAC (PIEZO)") keeps its name; one named by a code ("PZ1", "B-FC01BIS"), its commune.
   const named = String(G.name || '').replace(/\s*\(piezo\)\s*/i, '').trim();
@@ -6656,7 +6668,7 @@ function riskList(c, R, kind) {
   if (!rows.length) return '';
   // At the position first, then the commune; each in Géorisques' order.
   const html = [...rows.filter((x) => x.here), ...rows.filter((x) => !x.here)].map((x) => x.html).join('');
-  return title(c, kind === 'natural' ? 'montagne' : 'danger', c.t(`pl_${kind}`), kind === 'natural' ? 'Géorisques' : '') + html;
+  return title(c.t(`pl_${kind}`), kind === 'natural' ? 'Géorisques' : '') + html;
 }
 
 // The Sargassum view of the Place page (sketch B): a line per commune of the bulletin, the nearest first, a dot per sensor, the
@@ -6691,7 +6703,7 @@ function sargassumView(c, chips) {
 // and Climate (the old Normal? page); the gases of the sargassum and the eclipse stay after them. The Map is a page of its own.
 // A tab with nothing to show is not in the menu. Nothing here reads a source the API does not already serve.
 // A title whose sources stay on its line only when both fit it (`w` px): a source cut by an ellipsis is not said; the foot credits them all.
-const lieuTitle = (c, g, text, src, w) => title(c, g, text, src && String(text).replace(/&[a-z]+;/g, 'x').length * 7.4 + String(src).replace(/&[a-z]+;/g, 'x').length * 6.2 + 52 <= w ? src : '');
+const lieuTitle = (text, src, w) => title(text, src && String(text).replace(/&[a-z]+;/g, 'x').length * 7.8 + String(src).replace(/&[a-z]+;/g, 'x').length * 5.8 + 36 <= w ? src : '');
 // How tight the Summary is drawn: one step more each time `_render` measured the page over its height (`c.tight`), the px it was over
 // going to the curve of the river (`c.squeeze`). 1: the curve is lower; 2: three risks of the commune; 3: none (the Risks tab says
 // them all); 4: the notes of the water block too.
@@ -6722,12 +6734,12 @@ function lieuVigil(c, w) {
   const none = !(W.vigilances || []).length && W.note ? c.t('no_coverage') : W.max_level === 'none' ? c.t(compact ? 'no_warning' : 'nothing') : c.t('warnings_unknown');
   let s;
   if (compact) {
-    s = lieuTitle(c, '', c.t('lieu_official_short'), '', w) + (top
+    s = lieuTitle(c.t('lieu_official_short'), '', w) + (top
       ? `<b style="color:${col};font-size:16px">${name(top)}</b>${groups.length > 1 ? ` <span class="plus" style="background:${alpha(col, 0.25)};color:${col}">+${groups.length - 1}</span>` : ''}`
       : `<b style="font-size:15px">${none}</b>`) +
       `<div class="t2" style="font-size:13px;margin-top:3px">${[top ? warningWhen(c, top) : '', floodWords].filter(Boolean).join(' \u00B7 ')}</div>`;
   } else {
-    s = lieuTitle(c, 'danger', c.t('lieu_official'), providers(W.attribution).join(' \u00B7 '), w);
+    s = lieuTitle(c.t('lieu_official'), providers(W.attribution).join(' \u00B7 '), w);
     if (groups.length) {
       s += groups.slice(0, 3).map((g) => {
         const gc = P[LEVEL_COLOUR[g.level]], when = warningWhen(c, g), area = g.items[0]?.area;
@@ -6753,11 +6765,11 @@ function lieuMassif(c, w) {
   const P = c.P, col = P[avalancheTone(A.l)], region = A.av.region_name ? esc(A.av.region_name) : '';
   const problems = A.problems.length ? cap((c.wide ? A.problems : A.problems.slice(0, 1)).join(' \u00B7 ')) : '';
   if (!c.wide) {
-    return cart(lieuTitle(c, '', `${c.t('lieu_massif')}${region ? ` \u00B7 ${region}` : ''}`, '', w) + `<b style="color:${col};font-size:16px">${A.l}/5 \u00B7 ${cap(A.word)}</b>` +
+    return cart(lieuTitle(`${c.t('lieu_massif')}${region ? ` \u00B7 ${region}` : ''}`, '', w) + `<b style="color:${col};font-size:16px">${A.l}/5 \u00B7 ${cap(A.word)}</b>` +
       (problems ? `<div class="t2" style="font-size:13px;margin-top:3px">${problems}</div>` : ''), col);
   }
   const src = [A.issuer ? (A.av.covered_by === 'meteofrance_bra' ? `BRA ${A.issuer}` : A.issuer) : '', A.until !== null ? dayWord(c, A.until, true) : ''].filter(Boolean).join(' \u00B7 ');
-  return cart(lieuTitle(c, 'montagne', c.t('lieu_massif'), src, w) + `<div class="mas"><span class="mbadge" style="background:${col};color:${P.sur}">${A.l}</span><div style="min-width:0"><b style="color:${col}">${region ? `${region} \u00B7 ` : ''}${cap(A.word)} (${A.l} / 5)</b>` +
+  return cart(lieuTitle(c.t('lieu_massif'), src, w) + `<div class="mas"><span class="mbadge" style="background:${col};color:${P.sur}">${A.l}</span><div style="min-width:0"><b style="color:${col}">${region ? `${region} \u00B7 ` : ''}${cap(A.word)} (${A.l} / 5)</b>` +
     `${problems ? `<div class="t2" style="font-size:14px;font-weight:500">${problems}</div>` : ''}</div></div>${dangerScale(c, A.l, w)}`, col);
 }
 
@@ -6766,7 +6778,7 @@ function lieuWater(c, w) {
   const P = c.P, W = lieuPlace(c)?.water, has = placeHasWater(W), found = has ? riverOf(W) : null;
   const dr = droughtItem(c, 'vigilance'), so = soilItem(c, true), G = has ? W.groundwater : null;
   if (!found && !G && !dr && !so) return '';
-  let s = lieuTitle(c, 'goutte', c.t('lieu_water'), [has ? "Hub'Eau" : '', dr ? 'VigiEau' : '', so ? 'SIM2' : ''].filter(Boolean).join(' \u00B7 '), w);
+  let s = lieuTitle(c.t('lieu_water'), [has ? "Hub'Eau" : '', dr ? 'VigiEau' : '', so ? 'SIM2' : ''].filter(Boolean).join(' \u00B7 '), w);
   const notes = [];
   if (found) {
     const { R, main, series } = found;
@@ -6818,7 +6830,7 @@ function lieuRisks(c, w) {
   });
   // A phone's card that is over its height (`c.squeeze`, see `_render`) says fewer of the risks of the commune, then none: the Risks tab says them all.
   const said = lv >= 3 ? [] : lv === 2 ? inCommune.slice(0, 3).concat(inCommune.length > 3 ? ['\u2026'] : []) : inCommune;
-  return cart(lieuTitle(c, 'montagne', c.t('lieu_risks'), 'Géorisques', w) + rows.map((x) => `<div class="lr"><b>${x.r.id === 'clay_shrink_swell' ? c.t('lieu_clay') : x.label}</b><span style="color:${x.tone ? c.P[x.tone] : c.P.t3}">${x.text}</span></div>`).join('') +
+  return cart(lieuTitle(c.t('lieu_risks'), 'Géorisques', w) + rows.map((x) => `<div class="lr"><b>${x.r.id === 'clay_shrink_swell' ? c.t('lieu_clay') : x.label}</b><span style="color:${x.tone ? c.P[x.tone] : c.P.t3}">${x.text}</span></div>`).join('') +
     (said.length ? `${rows.length ? sep('6px 0') : ''}<div class="t2" style="font-size:13px;line-height:1.35"><span class="t3">${c.t('lieu_in_commune')}${colonOf(c)}</span>${said.join(' \u00B7 ')}</div>` : ''));
 }
 
@@ -6889,7 +6901,7 @@ function lieuClimate(c, w) {
   const left = [rainToday !== null ? `${c.t('lieu_rain_short')}${colonOf(c)}<b style="color:${P.pluie}">${mmText(c, rainToday)}</b>` : '',
     rr ? `${rainToday !== null ? ' / ' : ''}${c.t('lieu_record', { v: mmText(c, rr.value), y: typeof rr.date === 'string' && /^\d{4}/.test(rr.date) ? rr.date.slice(0, 4) : '' }).replace(' ()', '')}` : ''].join('');
   const right = c.wide ? (num(nRain) ? c.t('rain_month_normal', { v: c.fmt(nRain) }) : '') : '';
-  return cart(lieuTitle(c, 'jauge', `${c.t('lieu_climate', { month })}${station ? ` \u00B7 ${esc(station)}` : ''}`, c.wide && yday ? yday : '', w) + monthGauge(c, w, m, month) +
+  return cart(lieuTitle(`${c.t('lieu_climate', { month })}${station ? ` \u00B7 ${esc(station)}` : ''}`, c.wide && yday ? yday : '', w) + monthGauge(c, w, m, month) +
     (left || right ? `<div class="cb"><span>${left}</span>${right ? `<span>${right}</span>` : ''}</div>` : '') + (!c.wide && yday ? `<div class="cb"><span>${yday}</span></div>` : ''));
 }
 
@@ -6913,11 +6925,22 @@ function lieuSummary(c) {
 function otherRivers(c, W) {
   const R = riverOf(W)?.R, rest = (W.rivers || []).filter((r) => r !== R && (num(r.height_m) || num(r.flow_m3s))).slice(0, 3);
   if (!rest.length) return '';
-  return `<div style="margin-top:12px">${title(c, 'goutte', c.t('lieu_other_rivers'))}` + rest.map((r) => {
+  return `<div style="margin-top:12px">${title(c.t('lieu_other_rivers'))}` + rest.map((r) => {
     const [sign, col] = r.trend === 'falling' ? ['\u2198', c.P.vert] : r.trend === 'rising' ? ['\u2197', c.P.orange] : ['\u2192', c.P.t2];
     return `<div class="lig"><b>${esc(r.river || riverName(r.name))}</b><span class="t3">${num(r.distance_km) ? `${kmText(c, r.distance_km)}&nbsp;km` : ''}</span><span style="margin-left:auto">${num(r.height_m) ? `${fixed(c, r.height_m, 2)}&nbsp;m` : ''}` +
       `${num(r.flow_m3s) ? ` \u00B7 ${c.fmt(r.flow_m3s, r.flow_m3s < 10 ? 2 : 1)}&nbsp;m³/s` : ''} <b style="color:${col}">${r.trend ? sign : ''}</b></span></div>`;
   }).join('') + '</div>';
+}
+// The river and the ground in one sentence: the way the river nearest goes, and the soils when they are not around the normal.
+function waterSentence(c, W, so) {
+  const found = placeHasWater(W) ? riverOf(W) : null, parts = [];
+  if (found) {
+    const { R, series } = found, d = series.length >= 2 ? series[series.length - 1].height_m - series[0].height_m : null;
+    const way = d !== null ? (d <= -TREND_M ? 'falling' : d >= TREND_M ? 'rising' : 'steady') : R.trend || null, name = R.river || '';
+    if (way && name) parts.push(c.t(['falling', 'rising'].includes(way) ? `water_${way}` : 'water_steady', { r: esc(name) }));
+  }
+  if (so && so.soil && so.soil[0] !== 'normal') parts.push(c.t('water_soil', { w: c.t('water_soils')[so.soil[0]] }));
+  return saying(parts.join(', '));
 }
 function lieuWaterTab(c, chips) {
   const W = lieuPlace(c)?.water, has = placeHasWater(W), half = Math.floor((c.W - 28) / 2);
@@ -6935,7 +6958,7 @@ function lieuWaterTab(c, chips) {
     const parts = [river(c.W), well(c.W), entry(dr, c.W), entry(so, c.W)].filter(Boolean);
     body = parts.join(sep('4px 0'));
   }
-  return `<div class="pile" style="gap:12px">${chips}${body}</div>${credit}`;
+  return `<div class="pile" style="gap:12px">${chips}${waterSentence(c, W, so)}${body}</div>${credit}`;
 }
 function lieuRisksTab(c, chips) {
   const R = lieuPlace(c)?.risks, G = placeHasRisks(R), half = Math.floor((c.W - 28) / 2);
@@ -7404,17 +7427,18 @@ function marineRibbonBox(c, index, time) {
 
 function marineTable(c, hours, windOnly = false) {
   if (!hours.length) return '';
-  const speed = (v) => num(v) ? c.fmt(v / (windOnly && c.knots ? 1.852 : 1), 1) : null;
+  const speed = (v) => num(v) ? c.fmt(v / (windOnly && c.knots ? 1.852 : 1)) : null;
   const unit = windOnly && c.knots ? c.t('marine_kn') : c.t('kmh');
   const val = (n, d) => num(n) ? c.fmt(n, d) : null;
+  const step = (n, by = 1) => num(n) && !(windOnly && c.knots) ? Math.round(n * by) / by : n; // the step of the figure as written
   const rows = [
     ...(!windOnly ? [
-      [cap(c.t('air_k')), '°C', h => val(h.air?.temp_c, 1), h => ['temp', h.air?.temp_c]],
+      [cap(c.t('air_k')), '°C', h => val(h.air?.temp_c, 0), h => ['temp', h.air?.temp_c]],
       [c.t('pl_rain_k'), 'mm', h => val(h.air?.precipitation_mm, 1), h => ['rain', num(h.air?.precipitation_mm) ? Math.round(h.air.precipitation_mm * 10) / 10 : null]], // the step of the figure as written
     ] : [[c.t('marine_dir'), '°', h => val(h.sea?.wind?.from_deg ?? h.out?.wind_deg, 0)]]),
-    [c.t('wind_k'), unit, h => speed(h.sea?.wind?.speed_kmh ?? h.out?.wind_kmh), h => ['wind', h.sea?.wind?.speed_kmh ?? h.out?.wind_kmh]],
-    [cap(c.t('gusts')), unit, h => speed(h.sea?.wind?.gust_kmh ?? h.out?.gust_kmh), h => ['gust', h.sea?.wind?.gust_kmh ?? h.out?.gust_kmh]],
-    [c.t('waves'), 'm', h => val(h.sea?.waves?.height_m ?? h.out?.waves_m, 2), h => ['waves', h.sea?.waves?.height_m ?? h.out?.waves_m]],
+    [c.t('wind_k'), unit, h => speed(h.sea?.wind?.speed_kmh ?? h.out?.wind_kmh), h => ['wind', step(h.sea?.wind?.speed_kmh ?? h.out?.wind_kmh)]],
+    [cap(c.t('gusts')), unit, h => speed(h.sea?.wind?.gust_kmh ?? h.out?.gust_kmh), h => ['gust', step(h.sea?.wind?.gust_kmh ?? h.out?.gust_kmh)]],
+    [c.t('waves'), 'm', h => val(h.sea?.waves?.height_m ?? h.out?.waves_m, 1), h => ['waves', step(h.sea?.waves?.height_m ?? h.out?.waves_m, 10)]],
     [c.t('tide'), 'm', h => val(h.sea?.tide?.height_m ?? h.out?.tide_m, 2)],
   ].filter(([, , read]) => hours.some(h => read(h) !== null));
   if (!rows.length) return '';
@@ -7445,10 +7469,10 @@ function seaPanorama(c, F, air, state, sub) {
   // The scene is dark in both themes (white text on a navy veil): its temperatures in the dark theme's colours, as the drawn sky,
   // made to read on the veil where the text is (`SCENE_GROUNDS`).
   const deg = (t, digits = 0) => `<span style="color:${readableOn(tempColour(PALETTES.dark, t, digits), SCENE_GROUNDS)}">${c.fmt(t, digits)}°</span>`;
-  const headline = [label && esc(label), num(air.temp_c) ? deg(air.temp_c, 1) : ''].filter(Boolean).join(' · ');
+  const headline = [label && esc(label), num(air.temp_c) ? deg(air.temp_c) : ''].filter(Boolean).join(' · ');
   const waves = F.H0?.waves || { height_m: F.O0?.waves_m }, wind = F.H0?.wind || { gust_kmh: F.O0?.gust_kmh };
   const details = [num(air.feels_like_c) && c.t('feels', { t: deg(air.feels_like_c) }), num(air.precipitation_mm) && `${c.fmt(air.precipitation_mm, 1)} mm/h`].filter(Boolean);
-  const sea = [state && c.t('pl_sea', { w: c.t(`sea_${state}`) }), num(waves?.height_m) && `${c.fmt(waves.height_m, 2)} m`, num(waves?.period_s) && `${c.fmt(waves.period_s, 1)} s`].filter(Boolean);
+  const sea = [state && c.t('pl_sea', { w: c.t(`sea_${state}`) }), num(waves?.height_m) && `${c.fmt(waves.height_m, 1)} m`, num(waves?.period_s) && `${c.fmt(waves.period_s, 1)} s`].filter(Boolean);
   const gust = num(wind?.gust_kmh) ? c.t('mp_wind_gusts', { s: `${c.fmt(wind.gust_kmh)} ${c.t('kmh')}` }) : '';
   const draw = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('');
   return `<div class="mc-scene"><svg aria-hidden="true" viewBox="0 0 720 180" preserveAspectRatio="xMaxYMid slice">
@@ -7477,12 +7501,12 @@ function marineWind(whole) {
   const bearing = wind?.from_deg ?? O0?.wind_deg, swell = H0?.swell?.from_deg ?? O0?.swell_deg;
   const mean = wind?.speed_kmh ?? O0?.wind_kmh, gust = wind?.gust_kmh ?? O0?.gust_kmh;
   const unit = c.knots ? c.t('marine_kn') : c.t('kmh'), factor = c.knots ? 1.852 : 1;
-  const speed = v => `${c.fmt(v / factor, 1)}&nbsp;${unit}`;
+  const speed = v => `${c.fmt(v / factor)}&nbsp;${unit}`;
   const tiles = [
     num(mean) && beachTile(c, c.t('wind_k'), speed(mean), relWord(c, wind?.relative ?? O0?.wind_rel), c.P.vent),
     num(gust) && beachTile(c, cap(c.t('gusts')), speed(gust), '', c.P.orange),
     num(mean) && num(gust) && beachTile(c, c.t('marine_diff'), speed(gust - mean), ''),
-    num(H0?.wind_wave_height_m) && beachTile(c, c.t('part_wind'), `${c.fmt(H0.wind_wave_height_m, 2)} m`, ''),
+    num(H0?.wind_wave_height_m) && beachTile(c, c.t('part_wind'), `${c.fmt(H0.wind_wave_height_m, 1)} m`, ''),
   ].filter(Boolean);
   const arrows = [[bearing, 'sf_key_wind', c.P.vent], [swell, 'sf_key_swell', c.P.pluie], [facing, 'sf_faces', c.P.texte]]
     .filter(([a]) => num(a)).map(([a, key, color]) => `<li><i style="background:${color}"></i>${c.t(key, { d: compassOf(c, a), deg: c.fmt(a) })}${key === 'sf_faces' ? '' : ` · ${c.fmt(a)}°`}</li>`).join('');
@@ -7521,9 +7545,11 @@ function marineView(c, index) {
   const at = future ? row.t : c.now;
   const selection = { ...c, seaIndex: index, now: at, future, anchor: c.now };
   const time = future ? `${c.dayName(c.dayKey(at))} ${c.hm(at)}` : c.hm(c.now);
-  if (c.seaTab === 'surf') return { time, pre: '', body: pageSurf(selection) };
-  if (c.seaTab === 'wind') return { time, pre: '', body: marineWind(selection) };
-  return { time, ...plageParts(selection) };
+  const said = seaSentence(selection);
+  if (c.seaTab === 'surf') return { time, pre: said, body: pageSurf(selection) };
+  if (c.seaTab === 'wind') return { time, pre: said, body: marineWind(selection) };
+  const parts = plageParts(selection);
+  return { time, pre: said + parts.pre, body: parts.body };
 }
 
 function pageMarine(c) {
@@ -7554,7 +7580,7 @@ function marineProfiles(c, floor) {
     if (!Array.isArray(row) || row.length <= 8 || row.filter(num).length < row.length / 2) return '';
     const p = row.map((z, j) => num(z) ? `${num(row[j - 1]) ? 'L' : 'M'}${j} ${clamp(17 - z / 5, 1, 33)}` : '').join('');
     const offset = S.profile.offsets_m?.[i];
-    const label = num(offset) ? `${offset > 0 ? '+' : ''}${offset} m` : String(i + 1);
+    const label = num(offset) ? `${offset > 0 ? '+' : ''}${c.fmt(offset)} m` : String(i + 1);
     return `<button data-marine-profile="${i}" aria-pressed="${floor.index === i}"><svg viewBox="0 0 ${row.length} 34" preserveAspectRatio="none" aria-hidden="true"><path d="${p}" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>${label}</button>`;
   }).filter(Boolean);
   return options.length > 1 ? `<div class="bloc">${section(c.t('marine_profile'), surveyed(c, S, 'sf_survey_d'))}<div class="mc-profiles">${options.join('')}</div></div>` : '';
@@ -7731,7 +7757,7 @@ const STYLE = `
 ha-card.court{height:auto}
 ha-card.grand{height:auto;min-height:824px}
 ha-card.grand .page{flex:none;overflow-y:visible}
-ha-card{height:824px;box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden;--vc-carte:var(--ha-card-background,var(--card-background-color,#19232E))}
+ha-card{height:824px;box-sizing:border-box;border-radius:22px;display:flex;flex-direction:column;overflow:hidden;--vc-carte:var(--ha-card-background,var(--card-background-color,#19232E))}
 .root{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;padding:var(--vc-pad);font-weight:500;touch-action:pan-y;user-select:none;-webkit-user-select:none}
 svg{display:block;overflow:visible} svg text{font-family:inherit}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer;text-align:left}
@@ -7743,9 +7769,9 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .lieu>span.deux,.lh>b.deux{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow-wrap:anywhere;line-height:1.1}
 .maj{font-size:13px;color:var(--vc-t3);white-space:nowrap}
 .pastille{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:5px 12px 5px 9px;font-weight:700;white-space:nowrap}
-.nav{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:3px;padding:3px;border-radius:14px;background:var(--vc-piste);border:1.5px solid var(--vc-filet);margin:12px 0 16px}
+.nav{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:3px;padding:3px;border-radius:12px;background:var(--vc-piste);border:1.5px solid var(--vc-filet);margin:12px 0 16px}
 .entete.mur .nav{margin:0 0 0 auto;width:min(560px,60%)}
-.nav button{display:flex;align-items:center;justify-content:center;gap:6px;border-radius:10px;font-weight:700;color:var(--vc-t3);white-space:nowrap;overflow:hidden}
+.nav button{display:flex;align-items:center;justify-content:center;gap:6px;border-radius:12px;font-weight:700;color:var(--vc-t3);white-space:nowrap;overflow:hidden}
 .nav button.actif{background:var(--vc-accent);color:var(--vc-sur)}
 .nav button:focus-visible,.puce:focus-visible,.pastille:focus-visible{outline:2px solid var(--vc-accent);outline-offset:2px}
 .page{color:var(--vc-texte);flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;outline:none}
@@ -7757,26 +7783,26 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .moment .l1{font-weight:700}
 .vent{display:flex;align-items:center;gap:6px;color:var(--vc-t2)}
 .pills{display:grid;gap:8px}
-.puce{display:flex;box-sizing:border-box;align-items:center;gap:10px;border-radius:16px;padding:11px 14px;border:1.5px solid;font-weight:700;min-width:0;width:100%;color:var(--vc-texte)}
+.puce{display:flex;box-sizing:border-box;align-items:center;gap:10px;border-radius:12px;padding:11px 14px;border:1.5px solid;font-weight:700;min-width:0;width:100%;color:var(--vc-texte)}
 .puce small{display:block;font-weight:500;color:var(--vc-t2);font-size:13px;margin-top:2px}
 .puce .det{font-weight:500;color:var(--vc-t2)}
 .puce .tx{min-width:0}
-.plus{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:22px;border-radius:11px;font-size:13px;padding:0 6px}
+.plus{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:22px;border-radius:12px;font-size:13px;padding:0 6px}
 .jours{display:grid;gap:4px}
 .jour{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0}
 .jour .n{font-weight:700;color:var(--vc-t2)}
 .jour.auj .n{color:var(--vc-accent)}
 .jour .mx{font-weight:700}
 .jour .mn{color:var(--vc-t3)}
-.gel{height:20px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;padding:0 7px;min-width:20px;white-space:nowrap}
-.titre{font-size:13px;font-weight:700;color:var(--vc-t3);display:flex;align-items:center;gap:6px;margin:0 0 8px;min-width:0}
-.titre .src{margin-left:auto;padding-left:8px;font-weight:500;font-size:12px;color:var(--vc-t4);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pied{font-size:12px;color:var(--vc-t4);margin-top:12px}
+.gel{height:20px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;padding:0 7px;min-width:20px;white-space:nowrap}
+.titre{font-size:11px;letter-spacing:.06em;text-transform:uppercase;font-weight:700;color:var(--vc-t3);display:flex;align-items:center;gap:6px;margin:0 0 8px;min-width:0}
+.titre .src{margin-left:auto;padding-left:8px;font-weight:500;font-size:11px;letter-spacing:0;text-transform:none;color:var(--vc-t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pied{font-size:11px;color:var(--vc-t4);margin-top:12px}
 .sep{height:1px;background:var(--vc-filet)}
 .rep{display:flex;flex-direction:column;gap:10px}
 .rep .ligne{display:flex;align-items:center;gap:12px;font-weight:700;line-height:1.15}
 .rep em{font-style:normal}
-.rep .sous{font-size:14px;color:var(--vc-t2);margin:-4px 0 0 38px;line-height:1.3}
+.rep .sous{font-size:13px;color:var(--vc-t2);margin:-4px 0 0 38px;line-height:1.3}
 .em-pluie em{color:var(--vc-pluie)} .em-vent em{color:var(--vc-vent)}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{border:1.5px solid var(--vc-filet);border-radius:999px;padding:4px 11px;color:var(--vc-t2)}
@@ -7785,30 +7811,32 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .frise-l .fin{margin-left:auto;font-weight:500;color:var(--vc-t2);font-size:13px;white-space:nowrap}
 .lien{display:inline-flex;align-items:center;gap:6px;border:1.5px solid var(--vc-filet);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:700;color:var(--vc-t2);text-decoration:none}
 .verd{display:grid;gap:8px}
-.vd{border:1.5px solid var(--vc-filet);border-radius:14px;padding:10px 12px;min-width:0}
+.vd{border:1.5px solid var(--vc-filet);border-radius:12px;padding:10px 12px;min-width:0}
 .vd .nom{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:var(--vc-t2)}
 .vd .v{font-weight:700;margin-top:3px}
-.vd .r{font-size:12px;color:var(--vc-t3);margin-top:1px}
-.note{font-size:12px;color:var(--vc-t4)}
-.lig{display:flex;align-items:baseline;gap:10px;padding:4px 0;color:var(--vc-t2);font-size:14px}
+.vd .r{font-size:11px;color:var(--vc-t3);margin-top:1px}
+.note{font-size:11px;color:var(--vc-t4)}
+.lig{display:flex;align-items:baseline;gap:10px;padding:4px 0;color:var(--vc-t2);font-size:13px}
 .lig b{color:var(--vc-texte)}
 .ligne2{display:flex;align-items:baseline;gap:8px;font-size:15px;font-weight:700;margin:2px 0}
 .ligne2 .ecart{margin-left:auto}
 .t2{color:var(--vc-t2)} .t3{color:var(--vc-t3)} .b{font-weight:700}
-.vide{color:var(--vc-t2);font-size:14px;padding:8px 0}
+.vide{color:var(--vc-t2);font-size:13px;padding:8px 0}
 .vues{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.glisse{font-size:12px;color:var(--vc-t4);white-space:nowrap}
+.glisse{font-size:11px;color:var(--vc-t4);white-space:nowrap}
 .riv{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:10px;row-gap:2px;margin:0 0 8px;min-width:0}
 .riv .haut{font-size:24px;line-height:1.1}
 .riv .debit{font-size:15px;font-weight:700;color:var(--vc-t2)}
-.riv .tend{margin-left:auto;font-size:14px;font-weight:700;white-space:nowrap}
+.riv .tend{margin-left:auto;font-size:13px;font-weight:700;white-space:nowrap}
 .axe{display:flex;justify-content:space-between;font-size:11px;color:var(--vc-t4);margin:3px 0 6px}
-.risque{display:grid;grid-template-columns:18px minmax(0,1.15fr) minmax(0,1fr);align-items:center;column-gap:8px;padding:3px 0;font-size:14px;line-height:1.25}
+.risque{display:grid;grid-template-columns:18px minmax(0,1.15fr) minmax(0,1fr);align-items:center;column-gap:8px;padding:3px 0;font-size:13px;line-height:1.25}
 .risque b{color:var(--vc-texte)}
 .risque span{text-align:right;font-size:13px;font-weight:700}
 .pile{display:flex;flex-direction:column;min-width:0;line-height:normal}
 .duo{display:grid;gap:20px;align-items:center}
 .bloc{display:flex;flex-direction:column;gap:4px;min-width:0}
+.dit{margin:0;font-size:15px;line-height:1.3;font-weight:700;color:var(--vc-texte)}
+.mc-pre>.dit{margin:0 0 4px}
 .st{display:flex;justify-content:space-between;align-items:center;gap:10px;height:16px;min-width:0}
 .st b{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--vc-t3);white-space:nowrap}
 .eclouds{display:flex;flex-direction:column;gap:8px;min-width:0}
@@ -7819,20 +7847,20 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .eleg i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px}
 .ehead{display:flex;align-items:center;gap:16px;min-width:0}
 .eh-t{display:flex;flex-direction:column;gap:3px;min-width:0}
-.eh-t>b{font-size:19px}
-.eh-t>.t2{font-size:14px}
+.eh-t>b{font-size:18px}
+.eh-t>.t2{font-size:13px}
 .ecols{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;padding:10px 0;border-top:1px solid var(--vc-filet);border-bottom:1px solid var(--vc-filet)}
 .ecol{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:0;text-align:center}
 .ecol .k{font-size:11px;color:var(--vc-t3);text-transform:uppercase;letter-spacing:.05em}
-.ecol .t3{font-size:12px}
-.eprudence{font-size:12px;color:var(--vc-t3);border:1px solid var(--vc-filet);border-radius:10px;padding:8px 10px}
-.st>span{display:block;font-size:10.5px;color:var(--vc-t4);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.ecol .t3{font-size:11px}
+.eprudence{font-size:11px;color:var(--vc-t3);border:1px solid var(--vc-filet);border-radius:12px;padding:8px 10px}
+.st>span{display:block;font-size:11px;color:var(--vc-t4);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .ramp{display:inline-block;width:72px;height:8px;border-radius:4px;vertical-align:middle;margin:0 6px}
 .now{display:flex;align-items:center;gap:8px;min-width:0;flex:none}
 .now .temp{font-weight:700;line-height:1;letter-spacing:-1px}
 .now-t{display:flex;flex-direction:column;gap:3px;flex:1 1 auto;min-width:0}
 .now-t>*{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.now-t>span{font-size:12px;color:var(--vc-t2)}
+.now-t>span{font-size:11px;color:var(--vc-t2)}
 .now-t .nl{display:flex;align-items:center;gap:4px;font-size:13px}
 .now-t>.wx{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.15}
 .horloge-tete{align-items:center}
@@ -7840,45 +7868,45 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .hh{font-weight:700;letter-spacing:-1px;color:var(--vc-texte);font-variant-numeric:tabular-nums;line-height:1}
 .jd{display:flex;flex-direction:column;gap:1px;line-height:1.15;min-width:0}
 .jd b{font-size:15px;color:var(--vc-texte);white-space:nowrap}
-.jd>span{font-size:14px;color:var(--vc-t2);white-space:nowrap}
+.jd>span{font-size:13px;color:var(--vc-t2);white-space:nowrap}
 .jd sup{font-size:.62em;vertical-align:.5em;line-height:0}
 .cote{display:flex;flex-direction:column;align-items:flex-end;gap:1px;min-width:0}
 .entete.mur .cote{align-items:flex-start;flex:none;max-width:40%}
 .lh{display:flex;align-items:center;gap:4px;font-size:13px;color:var(--vc-t2);white-space:nowrap;min-width:0;max-width:100%}
 .lh b{overflow:hidden;text-overflow:ellipsis;min-width:0}
-.lh small{font-size:11.5px;color:var(--vc-t4);flex:none}
-.ciel{display:flex;align-items:stretch;gap:6px;border:1px solid var(--vc-filet);border-radius:14px;padding:4px 8px;background:var(--vc-piste);box-sizing:border-box;flex:none}
+.lh small{font-size:11px;color:var(--vc-t4);flex:none}
+.ciel{display:flex;align-items:stretch;gap:6px;border:1px solid var(--vc-filet);border-radius:12px;padding:4px 8px;background:var(--vc-piste);box-sizing:border-box;flex:none}
 .lune{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;width:64px;flex:none;border-left:1px solid var(--vc-filet);line-height:1.1}
-.lune b{font-size:12px;color:var(--vc-texte);white-space:nowrap}
-.lune small{font-size:9.5px;color:var(--vc-t3);white-space:nowrap}
+.lune b{font-size:11px;color:var(--vc-texte);white-space:nowrap}
+.lune small{font-size:10px;color:var(--vc-t3);white-space:nowrap}
 .jauges{display:grid;grid-template-columns:1fr 1fr;gap:4px;flex:none}
 .jauges.quatre{grid-template-columns:repeat(4,minmax(0,1fr))}
 .jauges.rang{display:flex;flex-wrap:wrap}
 .jauges.rang .jauge{flex:1 1 118px}
 .jauge{display:flex;align-items:center;gap:5px;border:1px solid;border-radius:10px;padding:3px 5px;min-width:0;height:38px;box-sizing:border-box}
 .jauge>span{display:flex;flex-direction:column;line-height:1.1;min-width:0}
-.jauge b{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.jauge b small{font-size:9.5px;font-weight:500;color:var(--vc-t3)}
-.jauge>span>small{font-size:9.5px;color:var(--vc-t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.jauge b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.jauge b small{font-size:10px;font-weight:500;color:var(--vc-t3)}
+.jauge>span>small{font-size:10px;color:var(--vc-t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .jauges.quatre .jauge{flex-direction:column;justify-content:center;height:auto;padding:4px 2px;gap:2px}
 .jauges.quatre .jauge>span{align-items:center;max-width:100%}
 .jauges.petites .jauge{height:36px;padding:3px 4px;gap:4px}
-.jauges.petites .jauge b{font-size:12px}
-.jauges.petites .jauge>span>small{font-size:9px}
+.jauges.petites .jauge b{font-size:11px}
+.jauges.petites .jauge>span>small{font-size:10px}
 .jauges.mini .jauge{padding:3px;gap:3px}
 .jauges.mini .jauge b{font-size:11px}
-.jauges.mini .jauge b small{font-size:8.5px}
-.jauges.mini .jauge>span>small{font-size:8.5px}
+.jauges.mini .jauge b small{font-size:10px}
+.jauges.mini .jauge>span>small{font-size:10px}
 .now.col{align-items:center;gap:8px}
 .now.col .now-t{flex:none;gap:2px}
 .now.col .nt{display:flex;align-items:center;gap:4px;overflow:visible}
-.ciel.ligne{align-items:center;gap:8px;height:24px;padding:0 10px;font-size:12px;color:var(--vc-t2);white-space:nowrap;overflow:hidden}
+.ciel.ligne{align-items:center;gap:8px;height:24px;padding:0 10px;font-size:11px;color:var(--vc-t2);white-space:nowrap;overflow:hidden}
 .ciel.ligne.serre{gap:6px}
 .ciel.ligne b{color:var(--vc-texte);font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .ciel.ligne .dj{overflow:hidden;text-overflow:ellipsis;min-width:0}
 .ciel.ligne .uvb{border-radius:5px;padding:1px 5px;font-weight:800;font-size:11px;flex:none}
 .ciel.ligne .ml2{display:flex;align-items:center;gap:4px;margin-left:auto;flex:none}
-.pastille.petite{font-size:12px!important;padding:3px 9px 3px 7px;gap:4px}
+.pastille.petite{font-size:11px!important;padding:3px 9px 3px 7px;gap:4px}
 .sur2{display:flex;flex-direction:column;align-items:flex-start;line-height:13px}
 /* The pill on two lines and the place under it: as high as with one line (47 px), the page under them has no room to give. */
 .cote.serre .pastille{font-size:11px!important;padding-top:2px;padding-bottom:2px}
@@ -7886,7 +7914,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .tuile{display:flex;align-items:center;gap:10px;height:56px;box-sizing:border-box;padding:0 12px;border-radius:12px;border:1px solid;width:100%;color:var(--vc-texte);flex:none}
 .tuile .tt{display:flex;flex-direction:column;gap:1px;flex:0 1 auto;min-width:0}
 .tuile .tt b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tuile .tt small{font-size:12px;color:var(--vc-t2);font-weight:500;line-height:1.2;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.tuile .tt small{font-size:11px;color:var(--vc-t2);font-weight:500;line-height:1.2;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .tuile .tb{flex:1 1 auto;display:flex;flex-direction:column;gap:3px;min-width:60px;container-type:inline-size}
 .tuile .bars{height:30px;display:flex;align-items:flex-end;gap:4px}
 .tuile .bars i,.bars5 i{flex:1 1 0;border-radius:3px;display:block}
@@ -7900,13 +7928,13 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 @container (max-width:80px){.tuile .tl{display:none}}
 .cols{position:relative;flex:none}
 .st-o{display:flex;align-items:center;gap:3px;min-width:0;border-radius:4px}
-.st-o i{font-style:normal;font-weight:700;font-size:16px;line-height:12px;color:var(--vc-accent)}
-.vise{position:absolute;top:0;height:100%;box-sizing:border-box;border-radius:10px;pointer-events:none}
+.st-o i{font-style:normal;font-weight:700;font-size:15px;line-height:12px;color:var(--vc-accent)}
+.vise{position:absolute;top:0;height:100%;box-sizing:border-box;border-radius:12px;pointer-events:none}
 .st-o:focus-visible,.vise:focus-visible,.jr button:focus-visible{outline:2px solid var(--vc-accent);outline-offset:-2px}
 .defil[data-cols]{cursor:pointer}
 .jr-retour{align-self:flex-start;display:flex;align-items:center;gap:6px;min-height:28px;color:var(--vc-accent);font-size:15px;font-weight:700}
 .jr-jour{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center}
-.jr-jour button{height:40px;border-radius:12px;text-align:center;font-size:26px;line-height:1;color:var(--vc-t2)}
+.jr-jour button{height:40px;border-radius:12px;text-align:center;font-size:24px;line-height:1;color:var(--vc-t2)}
 .jr-jour button:disabled{opacity:.3;cursor:default}
 .jr-nom{margin:0;font-size:18px;font-weight:700;line-height:1.2;text-align:center;color:var(--vc-texte);outline:0}
 .jr-bande{display:grid;gap:6px;position:relative}
@@ -7944,22 +7972,22 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .ov{position:absolute;left:0}
 .lb{position:absolute;text-align:center;font-weight:700;line-height:1.2;white-space:nowrap}
 .lb2{position:absolute;font-size:10px;color:var(--vc-t4);white-space:nowrap;line-height:1.2}
-.lb2.pk{font-size:12px;font-weight:700}
-.lb2.wm{width:56px;text-align:center;font-size:9.5px;font-weight:700}
+.lb2.pk{font-size:11px;font-weight:700}
+.lb2.wm{width:56px;text-align:center;font-size:10px;font-weight:700}
 .lb2.qmm{font-weight:700}
 .q15{position:absolute;border-radius:3px 3px 1px 1px}
 .lb2.tk{text-align:center;font-weight:700;color:var(--vc-t3)}
 .lb2.dn{font-weight:700;color:var(--vc-t2)}
 .pc{font-size:10px;color:var(--vc-t3);white-space:nowrap}.rf{line-height:14px}
 .vt{display:flex;flex-direction:column;align-items:center;line-height:1.25}
-.vt span{display:flex;align-items:center;gap:2px;font-size:12px;font-weight:700;color:var(--vc-t2)}
+.vt span{display:flex;align-items:center;gap:2px;font-size:11px;font-weight:700;color:var(--vc-t2)}
 .vt small{font-size:10px}
 .hr{font-size:11px;font-weight:700;white-space:nowrap}
 .dh{display:flex;flex-direction:column;align-items:center;gap:1px}
 .dh b{font-size:13px;white-space:nowrap}
 .db{display:flex;flex-direction:column;align-items:center;gap:2px;width:100%}
 .db .rz{display:flex;align-items:flex-end;justify-content:center;height:26px;width:100%}
-.db b{font-size:12px;line-height:1;padding-bottom:1px;white-space:nowrap}
+.db b{font-size:11px;line-height:1;padding-bottom:1px;white-space:nowrap}
 .defil{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-x:contain;-webkit-user-select:none;user-select:none}
 .defil::-webkit-scrollbar{display:none}
 @media (hover:hover) and (pointer:fine){.defil{cursor:grab}.defil.tire{cursor:grabbing}}
@@ -7968,29 +7996,29 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .defil.fg.fd{-webkit-mask-image:linear-gradient(to right,transparent,#000 14px,#000 calc(100% - 14px),transparent);mask-image:linear-gradient(to right,transparent,#000 14px,#000 calc(100% - 14px),transparent)}
 .rli{display:inline-flex;align-items:center;gap:2px;vertical-align:middle}.rli i{display:block;flex:none;width:9px;height:9px;border-radius:2px}.rli small{font-size:10px;margin:0 2px 0 1px}.rli .u{margin-left:3px}
 .rli.serree{gap:1px}.rli.serree i{width:8px;height:8px}.rli.serree small{margin:0 1px}.rli.serree .u{margin-left:2px}
-.vt2{display:flex;align-items:center;gap:2px;margin-top:3px;font-size:12px;font-weight:700;color:var(--vc-t2);white-space:nowrap}
-.vt2 small{font-size:9px;font-weight:500;color:var(--vc-t3);margin-left:2px}
-.serre .db b{font-size:11px}.serre .vt2{font-size:11px;gap:1px}.serre .vt2 small{font-size:8px;margin-left:1px}
-.aere .dh .ds{display:flex;align-items:center;gap:3px;height:14px;font-size:12px;font-weight:600;white-space:nowrap}.aere .dh .ds i{display:block;flex:none;width:6px;height:6px;border-radius:50%}
+.vt2{display:flex;align-items:center;gap:2px;margin-top:3px;font-size:11px;font-weight:700;color:var(--vc-t2);white-space:nowrap}
+.vt2 small{font-size:10px;font-weight:500;color:var(--vc-t3);margin-left:2px}
+.serre .db b{font-size:11px}.serre .vt2{font-size:11px;gap:1px}.serre .vt2 small{font-size:10px;margin-left:1px}
+.aere .dh .ds{display:flex;align-items:center;gap:3px;height:14px;font-size:11px;font-weight:600;white-space:nowrap}.aere .dh .ds i{display:block;flex:none;width:6px;height:6px;border-radius:50%}
 .aere.tasse .vt2{margin-top:0}
 .aere .hr{font-size:13px}.aere .vt span{font-size:13px}.aere .vt small{font-size:11px}.aere .dh b{font-size:15px}.aere .db b{font-size:13px}.aere .vt2{font-size:13px}
 .sk-t,.sk-i .lb,.sk-i .hr,.sk-i .vt span,.sk-i .vt small,.sk-i .dh b,.sk-i .ds,.sk-i .db b,.sk-i .vt2,.wf{text-shadow:1px 0 0 #13203A,-1px 0 0 #13203A,0 1px 0 #13203A,0 -1px 0 #13203A,1px 1px 0 #13203A,-1px 1px 0 #13203A,1px -1px 0 #13203A,-1px -1px 0 #13203A,2px 0 1px #13203A,-2px 0 1px #13203A,0 2px 1px #13203A,0 -2px 1px #13203A,0 0 4px #13203A}
 .lb2.sk-t{font-size:11px;font-weight:700}
 @keyframes vcfall{0%{transform:translateY(0);opacity:0}8%{opacity:1}88%{opacity:1}100%{transform:translateY(var(--d));opacity:0}}@keyframes vcflash{0%,84%,100%{opacity:0}86%{opacity:.8}89%{opacity:.25}92%{opacity:.7}}.anim .ve>g[fill="none"]>*,.anim .ve>circle{transform-box:fill-box;animation:vidrip 1.5s linear infinite}.anim .ve>g[fill="none"]>:nth-child(3n+2),.anim .ve>circle:nth-child(3n+2){animation-delay:-.5s}.anim .ve>g[fill="none"]>:nth-child(3n),.anim .ve>circle:nth-child(3n){animation-delay:-1s}.anim .vx>g[stroke]{animation:viflash 7s ease-out infinite}@keyframes vidrip{0%{transform:translateY(-45%);opacity:0}20%{opacity:1}75%{opacity:1}100%{transform:translateY(55%);opacity:0}}@keyframes viflash{0%,80%,100%{opacity:1}82%{opacity:.2}85%{opacity:1}88%{opacity:.35}91%{opacity:1}}@media (prefers-reduced-motion:reduce){.anim .ve *,.anim .vx>g{animation:none!important;opacity:1}}@media (prefers-reduced-motion:reduce){[style*="animation:vc"]{animation:none!important;opacity:1}circle[style*="vcflash"]{opacity:0!important}}
-.wp,.wl{display:flex;align-items:center;justify-content:center;gap:2px;white-space:nowrap;font-weight:700;color:var(--vc-t2)}.wp{height:24px;font-size:13px}.wl{height:16px;font-size:12px}.wp small,.wl small{font-size:10px;color:var(--vc-t3)}.wp .wg,.wl .wg{font-weight:700}.pv-b{position:absolute;left:0}.ph{display:block;justify-self:stretch;margin:0 2px;border-radius:7px;text-align:center;font-size:13px;font-weight:700;line-height:19px;white-space:nowrap}.ph.phd{font-size:15px;line-height:23px}.kce{padding:4px 2px}.kc .kuvl{display:flex;min-height:14px;align-items:center}.kuv{font-size:10px;font-weight:700;border:1px solid;border-radius:6px;padding:0 4px;line-height:13px}.klg .sw{display:inline-block;width:22px;height:7px;border-radius:3px;margin:0 3px 0 8px}.gch{display:inline-block;margin-left:3px;padding:0 3px;border-radius:5px;background:rgba(0,0,0,.32);line-height:14px}
+.wp,.wl{display:flex;align-items:center;justify-content:center;gap:2px;white-space:nowrap;font-weight:700;color:var(--vc-t2)}.wp{height:24px;font-size:13px}.wl{height:16px;font-size:11px}.wp small,.wl small{font-size:10px;color:var(--vc-t3)}.wp .wg,.wl .wg{font-weight:700}.pv-b{position:absolute;left:0}.ph{display:block;justify-self:stretch;margin:0 2px;border-radius:8px;text-align:center;font-size:13px;font-weight:700;line-height:19px;white-space:nowrap}.ph.phd{font-size:15px;line-height:23px}.kce{padding:4px 2px}.kc .kuvl{display:flex;min-height:14px;align-items:center}.kuv{font-size:10px;font-weight:700;border:1px solid;border-radius:8px;padding:0 4px;line-height:13px}.klg .sw{display:inline-block;width:22px;height:7px;border-radius:3px;margin:0 3px 0 8px}.gch{display:inline-block;margin-left:3px;padding:0 3px;border-radius:8px;background:rgba(0,0,0,.32);line-height:14px}
 .wf{display:flex;align-items:center;justify-content:center;gap:2px;height:22px;font-size:13px;font-weight:700;color:#fff;white-space:nowrap}.wf small{font-size:10px}.wf .wg{font-weight:700}
 .wn{display:flex;align-items:center;justify-content:center;gap:2px;height:18px;font-size:13px;font-weight:700;white-space:nowrap}
 .wn small{font-size:10px}
 .gfl{margin-left:3px}
 .wn .gch{background:none;padding:0 1px}
 .kl{left:0;right:0;justify-items:stretch}.kc{display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;height:100%;min-width:0;padding:5px 2px;box-sizing:border-box;line-height:1.15;white-space:nowrap}
-.kc .kh{font-size:13px}.kc .kt{font-size:17px;font-weight:700}.kc .kp{display:flex;align-items:center;gap:2px;min-height:14px;font-size:12px;font-weight:700}
+.kc .kh{font-size:13px}.kc .kt{font-size:18px;font-weight:700}.kc .kp{display:flex;align-items:center;gap:2px;min-height:14px;font-size:11px;font-weight:700}
 .kc .kv{display:flex;align-items:center;gap:2px;font-size:13px;font-weight:700;color:var(--vc-t2)}.kc .kg{min-height:12px;font-size:10px;color:var(--vc-t3)}
 .kc .kd{font-size:15px}.kc .kx{display:flex;align-items:baseline;gap:6px}.kc .kx b{font-size:18px}.kc .kx span{font-size:15px;font-weight:500}
 .kc .kb{position:relative;display:block;flex:none;width:70%;height:5px;border-radius:3px}.kc .kb i{position:absolute;top:0;bottom:0;border-radius:3px}
-.kc .kr{display:flex;align-items:center;gap:4px;min-height:21px;font-size:12px;font-weight:700}.kc .kr small{font-size:10px;font-weight:500;color:var(--vc-t3)}
+.kc .kr{display:flex;align-items:center;gap:4px;min-height:21px;font-size:11px;font-weight:700}.kc .kr small{font-size:10px;font-weight:500;color:var(--vc-t3)}
 .kc .kq{display:inline-flex;align-items:center;gap:3px;height:21px;padding:0 7px;border-radius:11px;box-sizing:border-box}
-.kc .ks{display:flex;align-items:center;gap:3px;min-height:14px;font-size:12px;font-weight:700}.kc .vt2{margin-top:0}
+.kc .ks{display:flex;align-items:center;gap:3px;min-height:14px;font-size:11px;font-weight:700}.kc .vt2{margin-top:0}
 .klg{display:inline-flex;align-items:center;gap:3px}
 .chipsr{display:flex;flex-wrap:wrap;gap:6px}
 .pp{height:28px;box-sizing:border-box;display:flex;align-items:center;gap:5px;padding:0 9px;border-radius:14px;border:1px solid;font-size:13px;font-weight:700;color:var(--vc-texte);white-space:nowrap}
@@ -8005,32 +8033,32 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .ml{position:absolute;top:0;height:92px;border-left:1px dashed var(--vc-creux)}
 .pe{display:grid;gap:3px;align-items:center}
 .pe .h{font-size:10px;font-weight:700;color:var(--vc-t3);text-align:center;white-space:nowrap}
-.pe .r{font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pe .v{height:24px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700}
+.pe .r{font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pe .v{height:24px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700}
 .schs{display:flex;flex-wrap:wrap;gap:8px}
 /* the Place page ("Lieu"): a card of the Summary, the rows of its blocks */
-.cart{border:1.5px solid var(--vc-filet);border-radius:16px;padding:9px 13px 10px;min-width:0;display:flex;flex-direction:column}
+.cart{border:1.5px solid var(--vc-filet);border-radius:12px;padding:9px 13px 10px;min-width:0;display:flex;flex-direction:column}
 .cart .titre{margin-bottom:4px}
 .cart .riv{margin-bottom:4px}
-.cart .riv .haut{font-size:22px}
-.lv{display:flex;align-items:center;gap:8px;font-size:17px;font-weight:700;min-width:0}
+.cart .riv .haut{font-size:24px}
+.lv{display:flex;align-items:center;gap:8px;font-size:18px;font-weight:700;min-width:0}
 .lv{flex-wrap:wrap;row-gap:0}
-.lv .fin{margin-left:auto;font-size:14px;font-weight:500;white-space:nowrap}
-.lr{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:1px 0;font-size:14.5px;line-height:1.25}
+.lv .fin{margin-left:auto;font-size:13px;font-weight:500;white-space:nowrap}
+.lr{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:1px 0;font-size:15px;line-height:1.25}
 .lr b{flex:none;max-width:48%}
-.lr span{text-align:right;font-size:13.5px;font-weight:700}
+.lr span{text-align:right;font-size:13px;font-weight:700}
 .mas{display:flex;align-items:center;gap:12px;min-width:0}
-.mbadge{flex:none;width:36px;height:36px;border-radius:10px;display:grid;place-items:center;font-size:22px;font-weight:800}
-.wrow{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;font-size:14px;font-weight:600;flex-wrap:wrap}
+.mbadge{flex:none;width:36px;height:36px;border-radius:12px;display:grid;place-items:center;font-size:24px;font-weight:800}
+.wrow{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;font-size:13px;font-weight:600;flex-wrap:wrap}
 .wtr{display:flex;align-items:flex-end;gap:6px;min-width:0}
-.cb{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:14px;font-weight:600;color:var(--vc-t2)}
+.cb{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:13px;font-weight:600;color:var(--vc-t2)}
 .schs.lieu{min-width:0}
 .schs.lieu.s{gap:5px}
-.schs.lieu.s .sch{padding:4px 8px;font-size:12.5px}
+.schs.lieu.s .sch{padding:4px 8px;font-size:13px}
 .schs.lieu.xs{gap:4px}
-.schs.lieu.xs .sch{padding:3px 6px;font-size:12px}
+.schs.lieu.xs .sch{padding:3px 6px;font-size:11px}
 .chips .chip{cursor:pointer}
-.sch{border:1.5px solid var(--vc-filet);border-radius:999px;padding:5px 13px;font-size:14px;font-weight:700;color:var(--vc-t2);white-space:nowrap}
+.sch{border:1.5px solid var(--vc-filet);border-radius:999px;padding:5px 13px;font-size:13px;font-weight:700;color:var(--vc-t2);white-space:nowrap}
 .sch.on{border-color:var(--vc-accent);color:var(--vc-accent);background:color-mix(in srgb,var(--vc-accent) 14%,transparent)}
 .sch:focus-visible{outline:2px solid var(--vc-accent);outline-offset:2px}
 /* the tab of the beach shown and its star: one pill, whose star stretches to the height of the tab (the tabs give back their
@@ -8040,27 +8068,27 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .bstar{width:26px;margin-right:3px;border-radius:999px;display:grid;place-items:center;flex:none}
 .bstar:focus-visible{outline:2px solid var(--vc-accent);outline-offset:-2px}
 .mth{display:flex;align-items:baseline;gap:10px;min-width:0}
-.mth b{font-size:22px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mth b{font-size:24px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mth span{font-size:13px;color:var(--vc-t3);white-space:nowrap;margin-left:auto}
-.mts2{font-size:14px;margin-top:-6px}
+.mts2{font-size:13px;margin-top:-6px}
 .mts{display:grid;gap:8px}
 .mt{border:1.5px solid var(--vc-filet);border-radius:12px;padding:8px 10px;min-width:0;display:flex;flex-direction:column;gap:1px}
-.mt .k{font-size:12px;color:var(--vc-t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mt .v{font-size:19px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mt .d{font-size:11.5px;color:var(--vc-t2);line-height:1.25;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.mt .k{font-size:11px;color:var(--vc-t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mt .v{font-size:18px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mt .d{font-size:11px;color:var(--vc-t2);line-height:1.25;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .mt.mtav{flex-direction:row;align-items:center;gap:8px}
-.mt .sq{flex:none;width:34px;height:34px;border-radius:9px;border:1.5px solid;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:800}
+.mt .sq{flex:none;width:34px;height:34px;border-radius:8px;border:1.5px solid;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:800}
 .mtt{display:flex;flex-direction:column;min-width:0}
-.mtt .v{font-size:16px}
+.mtt .v{font-size:15px}
 .bul{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center}
 .bul.b3{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
 .bul.b3 .pb:first-child{margin-top:0}
 .bds{display:flex;flex-direction:column;gap:6px;min-width:0}
-.bd{display:flex;align-items:center;gap:10px;border:1px solid;border-radius:10px;padding:6px 10px;font-size:13px;color:var(--vc-texte)}
+.bd{display:flex;align-items:center;gap:10px;border:1px solid;border-radius:12px;padding:6px 10px;font-size:13px;color:var(--vc-texte)}
 .bd b{font-size:18px;font-weight:800}
 .pb{display:block;margin-top:5px;font-size:13px;line-height:1.3}
 .pb span::before{content:' · '}
-.pb b{font-size:14px}
+.pb b{font-size:13px}
 .pb span{color:var(--vc-t2)}
 .bul.b3 .pb span{display:block}.bul.b3 .pb span::before{content:none}
 .sw{display:inline-block;width:8px;height:8px;border-radius:2px;margin:0 3px 0 4px;vertical-align:0}
@@ -8071,15 +8099,15 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .mj>b{font-size:13px;white-space:nowrap}
 .mj .sn{height:19px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;padding:0 6px;white-space:nowrap}.mj .sn i{display:block;flex:none;width:7px;height:7px;border-radius:50%;margin-right:3px}
 .tint-dot{display:inline-block;width:.5em;height:.5em;border-radius:50%;margin-right:.3em;vertical-align:.1em}
-.mj .tt{display:flex;flex-direction:column;align-items:center;font-size:12px;line-height:1.2;white-space:nowrap}
-.mj .tt b{font-size:14px}
+.mj .tt{display:flex;flex-direction:column;align-items:center;font-size:11px;line-height:1.2;white-space:nowrap}
+.mj .tt b{font-size:13px}
 .bh{display:flex;align-items:center;gap:12px;min-width:0}
 .bht{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 auto}
-.bht b{font-size:19px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.bht span{font-size:12.5px;color:var(--vc-t2);line-height:1.25}
+.bht b{font-size:18px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bht span{font-size:13px;color:var(--vc-t2);line-height:1.25}
 .beau{display:flex;flex-direction:column;align-items:flex-end;flex:none;line-height:1.05}
 .beau small{font-size:11px;color:var(--vc-t3)}
-.beau b{font-size:26px;font-weight:700;color:var(--vc-pluie)}
+.beau b{font-size:24px;font-weight:700;color:var(--vc-pluie)}
 .bts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .bt{border:1.5px solid var(--vc-filet);border-radius:12px;padding:6px 8px;min-width:0;display:flex;flex-direction:column;gap:1px}
 .bt .k{font-size:11px;color:var(--vc-t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -8090,7 +8118,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .bact.hd{height:18px;border-top:0;margin-bottom:2px}
 .bl{display:grid;column-gap:8px;align-items:baseline;min-width:0}
 .bact.hd .bl>b{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--vc-t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.bact.hd .bl>span{font-size:10.5px;color:var(--vc-t4);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bact.hd .bl>span{font-size:11px;color:var(--vc-t4);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bticks{position:relative;height:13px}
 .bticks span{position:absolute;top:0;font-size:10px;font-weight:700;color:var(--vc-t3);white-space:nowrap}
 .bw{display:flex;flex-direction:column;justify-content:center;min-width:0;line-height:1.15}
@@ -8104,29 +8132,29 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .bpr.free{grid-template-columns:10px minmax(min-content,1fr) auto}
 .bpr:first-child{border-top:0}
 .bto{cursor:pointer}
-.bto.on{border-color:var(--vc-accent)}
+.bto.on{border-color:var(--vc-accent);background:color-mix(in srgb,var(--vc-accent) 14%,transparent)}
 .bt .chev{color:var(--vc-accent);font-weight:700}
 .sfr{display:flex;align-items:center;gap:14px;min-width:0}
 .sfk{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px;font-size:13px;color:var(--vc-t2);flex:1 1 auto;min-width:0}
 .sfk li{display:flex;align-items:center;gap:8px}.sfk i{display:block;width:16px;height:4px;border-radius:2px;flex:none}
 .sfs{display:flex;flex-direction:column;align-items:center;position:relative;flex:none;line-height:1.05;width:62px}
-.sfs svg{display:block}.sfs b{position:absolute;top:17px;font-size:21px}.sfs small{font-size:11px;color:var(--vc-t3);margin-top:2px}
+.sfs svg{display:block}.sfs b{position:absolute;top:17px;font-size:24px}.sfs small{font-size:11px;color:var(--vc-t3);margin-top:2px}
 .sfc{display:flex;flex-wrap:wrap;gap:6px}
 .ch{border:1.5px solid var(--vc-filet);border-radius:999px;padding:3px 10px;font-size:13px;color:var(--vc-t2)}
-.sfd{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 12px;margin:0;font-size:14px}.sfd dt{color:var(--vc-t2)}.sfd dd{margin:0;font-weight:700;text-align:right}
+.sfd{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 12px;margin:0;font-size:13px}.sfd dt{color:var(--vc-t2)}.sfd dd{margin:0;font-weight:700;text-align:right}
 .sfjs,.plhs,.plds{display:grid;gap:6px}
-.sfj{display:flex;flex-direction:column;gap:2px;border:1.5px solid var(--vc-filet);border-radius:12px;padding:6px 8px;min-width:0;font-size:12.5px}
-.sfj b{font-size:14px}.sfj span{overflow-wrap:break-word}
+.sfj{display:flex;flex-direction:column;gap:2px;border:1.5px solid var(--vc-filet);border-radius:12px;padding:6px 8px;min-width:0;font-size:13px}
+.sfj b{font-size:13px}.sfj span{overflow-wrap:break-word}
 .mc{container-type:inline-size}
 .mc-head,.mc-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .mc-head{margin-bottom:8px}.mc-head .schs{gap:5px}
 .mc-head .sch{font-size:13px;padding:6px 9px;white-space:normal;overflow-wrap:anywhere}
 .mc-head .schx{min-width:0}
 .mc-switch{display:flex;gap:3px;padding:3px;border-radius:12px;background:var(--vc-piste);min-width:0}
-.mc-switch button,.mc-profiles button{padding:7px 12px;border-radius:9px;font-size:14px;font-weight:650;color:var(--vc-t2);text-align:center;flex:1}
-.mc-switch button[aria-pressed=true],.mc-profiles button[aria-pressed=true]{background:var(--vc-texte);color:var(--vc-sur)}
+.mc-switch button,.mc-profiles button{padding:7px 12px;border-radius:8px;font-size:13px;font-weight:650;color:var(--vc-t2);text-align:center;flex:1}
+.mc-switch button[aria-pressed=true],.mc-profiles button[aria-pressed=true]{box-shadow:inset 0 0 0 1.5px var(--vc-accent);background:color-mix(in srgb,var(--vc-accent) 14%,transparent);color:var(--vc-accent)}
 .mc-time{position:relative;margin:2px 0 6px;--pill:25px}
-.mc-now{position:absolute;top:0;right:0;z-index:2;height:23px;padding:0 10px;font-size:12px;font-weight:650;color:var(--vc-t2);border:1px solid var(--vc-filet);border-radius:9px}
+.mc-now{position:absolute;top:0;right:0;z-index:2;height:23px;padding:0 10px;font-size:11px;font-weight:650;color:var(--vc-t2);border:1px solid var(--vc-filet);border-radius:8px}
 .mc-rv{position:relative;padding-top:var(--pill)}
 .mc-rv svg{display:block;max-width:100%}
 .mc-cur{position:absolute;top:0;z-index:2;display:grid;grid-template-columns:28px minmax(0,1fr) 28px;align-items:center;height:23px;border-radius:12px;background:var(--vc-accent);color:var(--vc-sur);font-size:13px;font-weight:750;text-align:center}
@@ -8138,25 +8166,26 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .mc-rin::-webkit-slider-thumb{-webkit-appearance:none;width:2px;height:100%;background:transparent;border:0}
 .mc-rin::-moz-range-track{height:100%;background:transparent}
 .mc-rin::-moz-range-thumb{width:2px;height:100%;background:transparent;border:0}
+.mc-switch button:focus-visible{outline:2px solid var(--vc-accent);outline-offset:-2px}
 .mc-time:has(.mc-rin:focus-visible){outline:2px solid var(--vc-accent);outline-offset:2px;border-radius:8px}
 .mc-plage{gap:7px}
 .mc-tide{font-size:13px;font-weight:600;line-height:1.3;color:var(--vc-t2)}
-.mc-extra summary{padding:10px 8px;cursor:pointer;border-block:1px solid var(--vc-filet);font-size:14px;font-weight:650;color:var(--vc-t2)}
+.mc-extra summary{padding:10px 8px;cursor:pointer;border-block:1px solid var(--vc-filet);font-size:13px;font-weight:650;color:var(--vc-t2)}
 .mc-extra[open] summary{margin-bottom:10px}
 .mc-extra .pied{margin-top:0}
-.mc-scene{position:relative;overflow:hidden;border-radius:14px;color:#fff;isolation:isolate;display:flex;align-items:center;min-height:120px;background:#1a566c}
+.mc-scene{position:relative;overflow:hidden;border-radius:12px;color:#fff;isolation:isolate;display:flex;align-items:center;min-height:106px;background:#1a566c}
 .mc-scene svg,.mc-scene:before{position:absolute;inset:0;width:100%;height:100%;z-index:-2}
 .mc-scene:before{content:"";z-index:-1;background:linear-gradient(90deg,#06203bf2,#06203b99 50%,transparent 86%)}
-.mc-scene>div{padding:11px 16px;display:grid;gap:5px;font-size:14px;font-weight:550;max-width:76%}
+.mc-scene>div{padding:6px 16px;display:grid;gap:4px;font-size:13px;font-weight:550;max-width:76%}
 .mc-scene b{font-size:clamp(22px,4cqw,30px);letter-spacing:-.6px}
 .mc-hours{display:grid;gap:2px;line-height:1.25;font-variant-numeric:tabular-nums}
 .mc-hours>*{font-size:13px;display:grid;align-items:center;grid-auto-rows:23px;padding:5px 0}
 .mc-hours small{font-size:11px;color:var(--vc-t3)}
 .mc-hours>div{color:var(--vc-t2);padding-right:7px}
-.mc-hours button{text-align:center;border-radius:10px;background:var(--vc-piste)}
+.mc-hours button{text-align:center;border-radius:12px;background:var(--vc-piste)}
 .mc-hours button:hover{box-shadow:inset 0 0 0 1px var(--vc-accent)}
-.mc-hours button[aria-pressed=true]{color:var(--vc-sur);background:var(--vc-texte);font-weight:700}
-.ton{color:var(--t)}.mc-hours button[aria-pressed=true] .ton{color:var(--ti)}.mc-hours.mtn-hours button[aria-pressed=true] .ton{color:var(--t)}
+.mc-hours button[aria-pressed=true]{color:var(--vc-texte);background:color-mix(in srgb,var(--vc-accent) 20%,transparent);box-shadow:inset 0 0 0 1.5px var(--vc-accent);font-weight:700}
+.ton{color:var(--t)}
 .mc-hours .mc-sky{display:grid;place-items:center}
 .mtn{container-type:inline-size}.mtn-tabs{margin-left:auto}
 .mtn .st{flex-wrap:wrap;height:auto;min-height:16px;row-gap:1px} /* a title and the word beside it that do not fit on one line: the word goes under the title, whole, rather than either being cut (at 300 px, "vent 10 m" read "vent ...", and the title of the snow lost its end: review of 2026-12-21) */
@@ -8166,30 +8195,30 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .mtsum{gap:12px}.mtsum .mtt{flex:1 1 auto;gap:2px}.mtsum .v{white-space:normal;overflow:visible;line-height:1.2}
 .mtsum .d{-webkit-line-clamp:3}.mtsum .sq{align-self:flex-start}
 .mtn-hours i{font-style:normal;font-weight:700}
-.mc-hours.mtn-hours button[aria-pressed=true]{color:var(--vc-texte);background:color-mix(in srgb,var(--vc-accent) 20%,transparent);box-shadow:inset 0 0 0 1.5px var(--vc-accent)}
 .mtn-hours b{font-weight:700}
 .mtn-sec svg{display:block}.sec-ph{font-size:15px;font-weight:700;color:var(--vc-texte)}
 .rrs{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-end}.rr{display:flex;flex-direction:column;align-items:center;gap:2px}.rr span{font-size:11px;color:var(--vc-t3);text-align:center;max-width:110px}
 .rls{display:flex;flex-direction:column;margin-top:4px}
 .rl{display:grid;grid-template-columns:12px minmax(0,1fr) auto 26px;grid-template-rows:auto 5px;column-gap:8px;align-items:center;padding:5px 0;border-bottom:1px solid var(--vc-filet)}
-.rl b{font-size:13.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rh{font-size:12.5px;color:var(--vc-t2);white-space:nowrap;font-variant-numeric:tabular-nums}.ra{font-size:12.5px;font-weight:700;color:var(--vc-t2);text-align:right}
+.rl b{font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rh{font-size:13px;color:var(--vc-t2);white-space:nowrap;font-variant-numeric:tabular-nums}.ra{font-size:13px;font-weight:700;color:var(--vc-t2);text-align:right}
 .rg{width:10px;height:10px;border-radius:50%;display:block}
 .rb{grid-column:2 / 5;position:relative;height:3px;background:var(--vc-filet);border-radius:2px;margin-top:3px}.rb i{position:absolute;top:0;bottom:0;background:var(--vc-t3);border-radius:2px}
 .runs .lien{align-self:flex-start;margin-top:6px;background:none;cursor:pointer;font-family:inherit}
 .nbs{display:flex;flex-direction:column;gap:6px}
 .nb{display:flex;justify-content:space-between;align-items:baseline;gap:10px;border:1.5px solid var(--vc-filet);border-radius:12px;padding:8px 12px;background:none;color:var(--vc-texte);font-family:inherit;cursor:pointer;text-align:left;min-width:0}
-.nb b{font-size:14px;min-width:0;overflow-wrap:anywhere}.nb span{font-size:12.5px;color:var(--vc-t3);white-space:nowrap;flex:none}
+.nb b{font-size:13px;min-width:0;overflow-wrap:anywhere}.nb span{font-size:13px;color:var(--vc-t3);white-space:nowrap;flex:none}
 .mc-wind{gap:12px}.mc-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:7px}
-.mc-summary .bt .v{font-size:21px}
+.mc-summary .bt .v{font-size:24px}
 .mc-profiles{display:flex;justify-content:center;gap:4px}
-.mc-profiles button{padding:4px;font-size:12px;border:1px solid var(--vc-filet)}
+.mc-profiles button{padding:4px;font-size:11px;border:1px solid var(--vc-filet)}
 .mc-profiles svg{width:100%;height:34px;display:block}
 .mc-body .bt .k,.mc-body .bt .d,.mc-body .bt .v span{white-space:normal;overflow-wrap:anywhere}
 @container(max-width:540px){
   .mc-head .mc-switch{width:100%}.mc-switch button{min-height:36px}
   .mc-scene:before{background:linear-gradient(90deg,#06203bf2,#06203ba8 66%,#06203b22)}
-  .mc-scene>div{max-width:95%;padding:10px;font-size:13px}
-  .mc-scene{min-height:110px}
+  .mc-scene>div{max-width:95%;padding:7px 10px;font-size:13px}
+  .mc-scene{min-height:104px}
+  .mc-pre>.dit{margin:6px 0 4px}
   .mc-head .mc-switch{padding:1px}
   .mc-head{margin-bottom:0}
   .mc-time{margin-block:2px}
@@ -8198,19 +8227,19 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
   .mc-extra summary{padding-block:8px}
   .mc-sky svg{width:20px;height:20px}
   .mc-body .bts{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .mc-hours>*{font-size:12px}.mc-hours>div{padding-right:1px}
+  .mc-hours>*{font-size:11px}.mc-hours>div{padding-right:1px}
 }
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-.stat{border:1.5px solid var(--vc-filet);border-radius:12px;padding:6px 8px;display:flex;flex-direction:column;gap:1px;min-width:0}.stat b{font-size:22px}.stat span{font-size:11.5px;color:var(--vc-t2)}
-.plh,.pld{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;font-size:12.5px;white-space:nowrap;line-height:1.15}
-.plh b,.pld b{font-size:12.5px;color:var(--vc-t2)}.pltmp{font-weight:700;font-size:15px}
+.stat{border:1.5px solid var(--vc-filet);border-radius:12px;padding:6px 8px;display:flex;flex-direction:column;gap:1px;min-width:0}.stat b{font-size:24px}.stat span{font-size:11px;color:var(--vc-t2)}
+.plh,.pld{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;font-size:13px;white-space:nowrap;line-height:1.15}
+.plh b,.pld b{font-size:13px;color:var(--vc-t2)}.pltmp{font-weight:700;font-size:15px}
 .bback{font-size:11px;font-weight:700;color:var(--vc-accent);white-space:nowrap}
 .bmer .note.one{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bpr>.bpd{width:10px;height:10px;border-radius:50%}
 .bpn,.bpv{display:flex;flex-direction:column;min-width:0;line-height:1.2}
 .bpv{align-items:flex-end}
 .bpn b{font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.bpv b{font-size:14px;font-weight:700;white-space:nowrap}
+.bpv b{font-size:13px;font-weight:700;white-space:nowrap}
 .bpn small,.bpv small{font-size:11px;color:var(--vc-t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bpr.free b,.bpr.free small{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:break-word}
 .btab{display:grid;gap:3px;align-items:center}
@@ -8220,7 +8249,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .btab .c{border-radius:5px;display:flex;align-items:center;justify-content:center;gap:2px;font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden;min-width:0}
 .carte-page{display:flex;flex-direction:column;gap:10px;height:100%;min-height:0}
 .carte-page .pied{margin-top:0}
-.carte-zone{position:relative;flex:1 1 auto;min-height:200px;border-radius:14px;overflow:hidden;border:1.5px solid var(--vc-filet)}
+.carte-zone{position:relative;flex:1 1 auto;min-height:200px;border-radius:12px;overflow:hidden;border:1.5px solid var(--vc-filet)}
 .carte-box,.carte-box .carte-gl{position:absolute;inset:0}.carte-box.off{visibility:hidden}
 .carte-pins{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:2}
 .vigie-pin{position:absolute;pointer-events:auto;z-index:2;display:flex;align-items:center;gap:5px;height:26px;max-width:190px;padding:0 9px 0 7px;border:1px solid var(--s-line);border-radius:13px;box-sizing:border-box;background:color-mix(in srgb,var(--s-surface) 94%,transparent);color:var(--s-ink);font-size:13px;font-weight:600;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.25)}
@@ -8232,46 +8261,46 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .vigie-pin .ptd{color:var(--s-accent)}
 .fav{position:absolute;pointer-events:none;z-index:4;filter:drop-shadow(0 1px 1px rgba(0,0,0,.5))}
 .fiche:focus{outline:none}
-.fiche{position:absolute;left:8px;right:8px;bottom:8px;z-index:5;max-width:440px;box-sizing:border-box;background:var(--vc-carte);border:1.5px solid var(--vc-filet);border-radius:14px;padding:12px 12px 10px;display:flex;flex-direction:column;gap:8px;box-shadow:0 6px 18px rgba(0,0,0,.35);line-height:normal;color:var(--vc-texte)}
+.fiche{position:absolute;left:8px;right:8px;bottom:8px;z-index:5;max-width:440px;box-sizing:border-box;background:var(--vc-carte);border:1.5px solid var(--vc-filet);border-radius:12px;padding:12px 12px 10px;display:flex;flex-direction:column;gap:8px;box-shadow:0 6px 18px rgba(0,0,0,.35);line-height:normal;color:var(--vc-texte)}
 .fiche .fh{display:flex;align-items:flex-start;gap:8px}
 .fiche .fn{flex:1 1 auto;min-width:0}
-.fiche .fn b{display:block;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fiche .fn b{display:block;font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fiche .fn small{display:block;font-size:13px;color:var(--vc-t3);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fiche .x{width:28px;height:28px;border-radius:50%;border:1.5px solid var(--vc-filet);display:grid;place-items:center;flex:none}
 .fiche .fvds{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
-.fiche .fvds span{display:flex;align-items:center;justify-content:center;gap:4px;border-radius:9px;padding:5px 2px;font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;min-width:0}
+.fiche .fvds span{display:flex;align-items:center;justify-content:center;gap:4px;border-radius:8px;padding:5px 2px;font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden;min-width:0}
 .fiche .fnow{font-size:13px;color:var(--vc-t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fiche .fnow b{color:var(--vc-texte)}
 .fiche .fpart{font-size:13px;line-height:1.35;color:var(--vc-t2)}
 .fiche .fpart b{color:var(--vc-texte)}
 .fiche .fw{display:inline-flex;align-items:center;gap:3px;vertical-align:-2px}
 .fiche .acts{display:flex;gap:8px}
-.fiche .acts button{display:flex;align-items:center;justify-content:center;gap:6px;border-radius:11px;padding:8px 12px;font-size:14px;font-weight:700;border:1.5px solid var(--vc-filet);white-space:nowrap}
+.fiche .acts button{display:flex;align-items:center;justify-content:center;gap:6px;border-radius:12px;padding:8px 12px;font-size:13px;font-weight:700;border:1.5px solid var(--vc-filet);white-space:nowrap}
 .fiche .acts button.go{flex:1 1 auto;background:var(--vc-accent);border-color:var(--vc-accent);color:var(--vc-sur)}
-.fiche .plein{font-size:12px;color:var(--vc-t2)}
+.fiche .plein{font-size:11px;color:var(--vc-t2)}
 .keep[disabled],.bstar[disabled]{opacity:.45;cursor:default}
-.carte-msg{position:absolute;inset:0;z-index:4;display:grid;place-items:center;padding:16px;text-align:center;color:var(--vc-t3);font-size:14px;pointer-events:none}
+.carte-msg{position:absolute;inset:0;z-index:4;display:grid;place-items:center;padding:16px;text-align:center;color:var(--vc-t3);font-size:13px;pointer-events:none}
 .carte-zone .maplibregl-ctrl-attrib{font-size:10px}
 /* the weather of the towns: the pills of the home map of the website (vigie-web MapView.svelte), its bar of moments */
 .carte-towns{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:1}
-.vigie-town{position:absolute;left:0;top:0;pointer-events:auto;display:flex;flex-direction:column;align-items:center;gap:1px;color:var(--s-ink);font-size:12px;font-weight:600;line-height:1;text-align:center}
+.vigie-town{position:absolute;left:0;top:0;pointer-events:auto;display:flex;flex-direction:column;align-items:center;gap:1px;color:var(--s-ink);font-size:11px;font-weight:600;line-height:1;text-align:center}
 .vigie-town .tpl{display:flex;align-items:center;gap:3px;height:28px;box-sizing:border-box;padding:0 8px 0 3px;border:1px solid var(--s-line);border-radius:14px;background:color-mix(in srgb,var(--s-surface) 94%,transparent);box-shadow:0 1px 3px rgba(0,0,0,.22);white-space:nowrap;font-variant-numeric:tabular-nums}
 .vigie-town.selected .tpl,.vigie-town:focus-visible .tpl{border-color:var(--s-accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--s-accent) 30%,transparent)}
 .vigie-town:focus-visible{outline:none}
 .vigie-town .tpl b{font-size:15px;font-weight:700}
-.vigie-town .tpl .lo{font-size:12px;opacity:.9}
-.vigie-town .tpl .rn,.vigie-town .tpl .wd{display:flex;align-items:center;gap:1px;margin-left:2px;padding-left:4px;border-left:1px solid var(--s-line);font-size:11.5px}
+.vigie-town .tpl .lo{font-size:11px;opacity:.9}
+.vigie-town .tpl .rn,.vigie-town .tpl .wd{display:flex;align-items:center;gap:1px;margin-left:2px;padding-left:4px;border-left:1px solid var(--s-line);font-size:11px}
 .vigie-town .dr,.vigie-town .ar{width:10px;height:11px;fill:currentColor;display:block}
 .vigie-town .nm svg{display:inline-block;vertical-align:-1px;margin-right:2px}
-.vigie-town .nm{max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px;line-height:13px;text-shadow:0 0 2px var(--s-surface),0 0 3px var(--s-surface),0 0 4px var(--s-surface)}
-.clq{position:absolute;left:8px;top:8px;z-index:4;width:34px;height:34px;border-radius:9px;display:grid;place-items:center;background:var(--vc-carte);border:1.5px solid var(--vc-filet);box-shadow:0 1px 4px rgba(0,0,0,.25)}
+.vigie-town .nm{max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;line-height:13px;text-shadow:0 0 2px var(--s-surface),0 0 3px var(--s-surface),0 0 4px var(--s-surface)}
+.clq{position:absolute;left:8px;top:8px;z-index:4;width:34px;height:34px;border-radius:8px;display:grid;place-items:center;background:var(--vc-carte);border:1.5px solid var(--vc-filet);box-shadow:0 1px 4px rgba(0,0,0,.25)}
 .clq.open{border-color:var(--vc-accent)}
 .clq-menu{position:absolute;left:8px;top:48px;z-index:6;width:236px;max-width:calc(100% - 16px);box-sizing:border-box;background:var(--vc-carte);border:1.5px solid var(--vc-filet);border-radius:12px;padding:6px;box-shadow:0 6px 18px rgba(0,0,0,.35);display:flex;flex-direction:column;gap:2px;color:var(--vc-texte)}
 .clq-menu .t{font-size:11px;font-weight:700;color:var(--vc-t3);text-transform:uppercase;letter-spacing:.04em;padding:4px 8px 2px}
-.clq-menu button{display:flex;align-items:flex-start;gap:9px;padding:8px;border-radius:8px;font-size:14px;font-weight:600;line-height:18px}
-.clq-menu button .bx{width:18px;height:18px;box-sizing:border-box;border-radius:5px;border:1.5px solid var(--vc-t3);display:grid;place-items:center;flex:none}
+.clq-menu button{display:flex;align-items:flex-start;gap:9px;padding:8px;border-radius:8px;font-size:13px;font-weight:600;line-height:18px}
+.clq-menu button .bx{width:18px;height:18px;box-sizing:border-box;border-radius:8px;border:1.5px solid var(--vc-t3);display:grid;place-items:center;flex:none}
 .clq-menu button[aria-checked="true"] .bx{background:var(--vc-accent);border-color:var(--vc-accent)}
-.clq-menu small{display:block;font-size:12px;font-weight:500;line-height:1.3;color:var(--vc-t3);margin-top:2px}
+.clq-menu small{display:block;font-size:11px;font-weight:500;line-height:1.3;color:var(--vc-t3);margin-top:2px}
 .carte-mine{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:3}
 .vigie-mine{position:absolute;pointer-events:auto;display:flex;align-items:center;gap:6px;height:26px;padding:0 9px 0 0;border:1px solid var(--s-line);border-radius:13px;box-sizing:border-box;background:color-mix(in srgb,var(--s-surface) 94%,transparent);color:var(--s-ink);font-size:13px;font-weight:600;line-height:1;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.25)}
 .vigie-mine .mi{flex:none;width:26px;height:26px;margin:-1px 0 -1px -1px;border-radius:50%;display:grid;place-items:center;background:var(--s-accent)}
@@ -8286,7 +8315,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .vigie-mine.maison .mi{background:var(--s-surface);box-shadow:inset 0 0 0 1px var(--s-line)}
 .vigie-mine.maison .mn{color:var(--s-muted)}
 .vigie-pick{position:absolute;transform:translate(-50%,-100%);line-height:0;pointer-events:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.45))}
-.pick-hint{position:absolute;top:8px;left:50px;right:50px;z-index:4;margin:0 auto;width:max-content;max-width:calc(100% - 100px);box-sizing:border-box;display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:10px;background:var(--vc-carte);border:1px solid var(--vc-filet);box-shadow:0 2px 8px rgba(0,0,0,.25);font-size:12px;line-height:1.3;color:var(--vc-t2);pointer-events:none}
+.pick-hint{position:absolute;top:8px;left:50px;right:50px;z-index:4;margin:0 auto;width:max-content;max-width:calc(100% - 100px);box-sizing:border-box;display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:12px;background:var(--vc-carte);border:1px solid var(--vc-filet);box-shadow:0 2px 8px rgba(0,0,0,.25);font-size:11px;line-height:1.3;color:var(--vc-t2);pointer-events:none}
 .pick-hint svg{flex:none}
 .fiche .fn b svg{display:inline-block;vertical-align:-2px;margin-right:5px}
 .fiche .acts{flex-wrap:wrap}
@@ -8295,30 +8324,30 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .fiche .acts button:disabled{opacity:.45;cursor:default}
 .nommer{display:flex;flex-direction:column;gap:8px}
 .nommer .nl{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;font-weight:700;color:var(--vc-t3);text-transform:uppercase;letter-spacing:.04em}
-.nommer .nl small{font-size:12px;font-weight:500;text-transform:none;letter-spacing:0;color:var(--vc-t4);font-variant-numeric:tabular-nums}
-.nommer input{font:inherit;font-size:16px;font-weight:600;color:var(--vc-texte);background:var(--vc-creux);border:1.5px solid var(--vc-accent);border-radius:10px;padding:9px 11px;outline:none;width:100%;box-sizing:border-box}
+.nommer .nl small{font-size:11px;font-weight:500;text-transform:none;letter-spacing:0;color:var(--vc-t4);font-variant-numeric:tabular-nums}
+.nommer input{font:inherit;font-size:16px;font-weight:600;color:var(--vc-texte);background:var(--vc-creux);border:1.5px solid var(--vc-accent);border-radius:12px;padding:9px 11px;outline:none;width:100%;box-sizing:border-box}
 .nommer input::placeholder{color:var(--vc-t4);font-weight:500}
 .nommer .nid{display:flex;flex-wrap:wrap;gap:6px}
-.nommer .nid button{font-size:13px;font-weight:600;padding:5px 10px;border-radius:14px;border:1px solid var(--vc-filet);color:var(--vc-t2)}
+.nommer .nid button{font-size:13px;font-weight:600;padding:5px 10px;border-radius:12px;border:1px solid var(--vc-filet);color:var(--vc-t2)}
 .nommer .nics{display:flex;gap:6px}
-.nommer .nic{flex:1 1 0;height:36px;border-radius:9px;border:1.5px solid var(--vc-filet);display:grid;place-items:center}
+.nommer .nic{flex:1 1 0;height:36px;border-radius:8px;border:1.5px solid var(--vc-filet);display:grid;place-items:center}
 .nommer .nic.on{background:var(--vc-accent);border-color:var(--vc-accent)}
 .lieux-liste .ll{display:flex;flex-direction:column;gap:2px;max-height:240px;overflow-y:auto}
-.lieux-liste .lr,.lieux-menu button{display:flex;align-items:center;gap:10px;padding:8px;border-radius:9px;width:100%;box-sizing:border-box}
+.lieux-liste .lr,.lieux-menu button{display:flex;align-items:center;gap:10px;padding:8px;border-radius:8px;width:100%;box-sizing:border-box}
 .lieux-liste .lr.on,.lieux-menu button[aria-checked="true"]{background:color-mix(in srgb,var(--vc-accent) 14%,transparent)}
 .lieux-liste .ln,.lieux-menu button span{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:1px}
 .lieux-liste .ln b,.lieux-menu b{font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.lieux-liste .ln small,.lieux-menu small{font-size:12px;color:var(--vc-t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.lieux-liste .lt{font-size:16px;font-weight:700;font-variant-numeric:tabular-nums}
+.lieux-liste .ln small,.lieux-menu small{font-size:11px;color:var(--vc-t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lieux-liste .lt{font-size:15px;font-weight:700;font-variant-numeric:tabular-nums}
 .lieux-menu{margin:4px 0 10px;padding:6px;border:1.5px solid var(--vc-filet);border-radius:12px;background:var(--vc-carte);display:flex;flex-direction:column;gap:2px;box-shadow:0 6px 18px rgba(0,0,0,.25);color:var(--vc-texte)}
 .lieux-menu .add{border-top:1px solid var(--vc-filet);border-radius:0 0 9px 9px;margin-top:2px}
 .lieu.choix,.lh.choix{border-radius:8px;padding:2px 0;margin:-2px 0}
 .lieu.choix>svg:last-child,.lh.choix>svg:last-child{flex:none}
-.vide .retour{display:block;margin:14px auto 0;padding:8px 14px;border-radius:10px;border:1.5px solid var(--vc-filet);font-weight:700}
+.vide .retour{display:block;margin:14px auto 0;padding:8px 14px;border-radius:12px;border:1.5px solid var(--vc-filet);font-weight:700}
 .vt-moments{position:absolute;left:8px;bottom:8px;z-index:4;display:flex;align-items:center;gap:4px;max-width:calc(100% - 52px);box-sizing:border-box;overflow-x:auto;padding:5px 6px;background:var(--vc-carte);border:1px solid var(--vc-filet);border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,.18);scrollbar-width:none;touch-action:pan-x}
 .vt-moments::-webkit-scrollbar{display:none}
 .vt-moments button{flex:none;padding:6px 9px;border:1px solid transparent;border-radius:8px;color:var(--vc-texte);font-size:13px;font-weight:600;line-height:1;white-space:nowrap}
-.vt-moments button[aria-pressed="true"]{background:var(--vc-accent);color:var(--vc-sur)}
+.vt-moments button[aria-pressed="true"]{box-shadow:inset 0 0 0 1.5px var(--vc-accent);background:color-mix(in srgb,var(--vc-accent) 14%,transparent);color:var(--vc-accent)}
 .carte-flow{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
 .carte-wind{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:3}
 .vigie-wind{position:absolute;left:0;top:0;pointer-events:auto;padding:0;border:0;background:none;line-height:0;cursor:pointer}
@@ -8326,7 +8355,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .vigie-wind svg text{font-family:inherit}
 .vigie-wind .gust{position:absolute;left:calc(50% + var(--r) * .55);top:calc(50% - var(--r) * 1.25);font-size:calc(var(--r) * .7);font-weight:700;line-height:1;color:var(--s-ink);text-shadow:0 0 2px var(--s-surface),0 0 2px var(--s-surface),0 0 3px var(--s-surface);pointer-events:none}
 .vigie-wind.selected::after{content:'';position:absolute;left:50%;top:50%;width:calc(var(--r) * 2 + 8px);height:calc(var(--r) * 2 + 8px);box-sizing:border-box;border:2px solid var(--s-accent);border-radius:50%;transform:translate(-50%,-50%)}
-.carte-legend{flex:none;display:flex;flex-direction:column;gap:4px;font-size:12px;line-height:1.35;color:var(--vc-t3);margin-top:-2px}
+.carte-legend{flex:none;display:flex;flex-direction:column;gap:4px;font-size:11px;line-height:1.35;color:var(--vc-t3);margin-top:-2px}
 .carte-legend .lg{display:flex;flex-wrap:wrap;align-items:center;gap:3px 10px}
 .carte-legend b{color:var(--vc-t2);font-weight:600}
 .carte-legend span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
@@ -8335,17 +8364,17 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .carte-radar{position:absolute;left:8px;bottom:8px;z-index:4;width:min(300px,calc(100% - 16px));box-sizing:border-box;display:flex;flex-direction:column;gap:5px;padding:7px 10px 6px;background:var(--vc-carte);border:1px solid var(--vc-filet);border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,.18);color:var(--vc-texte)}
 .carte-radar .rt{font-size:13px;font-weight:600;line-height:1.25}
 .carte-radar .rc{display:flex;align-items:center;gap:8px}
-.carte-radar .rp{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:72px;padding:6px 10px;border-radius:999px;background:var(--vc-accent);color:var(--vc-sur);font-size:12px;font-weight:600;line-height:1}
+.carte-radar .rp{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:72px;padding:6px 10px;border-radius:999px;background:var(--vc-accent);color:var(--vc-sur);font-size:11px;font-weight:600;line-height:1}
 .carte-radar .rp svg{width:11px;height:11px;fill:currentColor}
 .carte-radar input[type=range]{flex:1 1 auto;min-width:0;margin:0;accent-color:var(--vc-accent);touch-action:pan-y}
 .carte-radar .rl{display:flex;height:8px;border-radius:4px;overflow:hidden;border:1px solid var(--vc-filet)}
 .carte-radar .rl i{flex:1 1 0}
-.carte-radar .rk{position:relative;height:13px;font-size:10.5px;line-height:13px;color:var(--vc-t3)}
+.carte-radar .rk{position:relative;height:13px;font-size:11px;line-height:13px;color:var(--vc-t3)}
 .carte-radar .rk span{position:absolute;top:0;white-space:nowrap}
 .carte-radar .rn{font-size:11px;line-height:1.3;color:var(--vc-t3)}
-.tide-tabs{position:absolute;top:8px;left:50px;right:50px;z-index:4;max-width:360px;margin:0 auto;box-sizing:border-box;display:grid;grid-template-columns:repeat(3,auto);gap:2px;padding:2px;border-radius:10px;background:var(--vc-carte);border:1px solid var(--vc-filet);box-shadow:0 2px 10px rgba(0,0,0,.18)}
-.tide-tabs button{min-width:0;height:32px;padding:0 3px;border-radius:8px;text-align:center;font-size:14px;font-weight:700;color:var(--vc-t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tide-tabs button[aria-pressed="true"]{background:var(--vc-accent);color:var(--vc-sur)}
+.tide-tabs{position:absolute;top:8px;left:50px;right:50px;z-index:4;max-width:360px;margin:0 auto;box-sizing:border-box;display:grid;grid-template-columns:repeat(3,auto);gap:2px;padding:2px;border-radius:12px;background:var(--vc-carte);border:1px solid var(--vc-filet);box-shadow:0 2px 10px rgba(0,0,0,.18)}
+.tide-tabs button{min-width:0;height:32px;padding:0 3px;border-radius:8px;text-align:center;font-size:13px;font-weight:700;color:var(--vc-t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tide-tabs button[aria-pressed="true"]{box-shadow:inset 0 0 0 1.5px var(--vc-accent);background:color-mix(in srgb,var(--vc-accent) 14%,transparent);color:var(--vc-accent)}
 .tide-tabs button:focus-visible,.carte-tide button:focus-visible,.marees button:focus-visible{outline:2px solid var(--vc-accent);outline-offset:2px}
 /* the button of the map's credits keeps its corner */
 .carte-tide{position:absolute;left:8px;bottom:8px;z-index:4;width:min(420px,calc(100% - 52px));box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:6px 10px 6px 7px;background:var(--vc-carte);border:1px solid var(--vc-filet);border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,.18);color:var(--vc-texte)}
@@ -8355,10 +8384,10 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .carte-tide .th{display:flex;align-items:center;justify-content:space-between;gap:8px;height:19px}
 .carte-tide .tt{font-size:13px;line-height:19px;color:var(--vc-t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
 .carte-tide .tt b{font-weight:700;color:var(--vc-texte)}
-.carte-tide .tn{flex:none;font-size:12px;font-weight:700;line-height:17px;padding:0 8px;border-radius:9px;border:1px solid var(--vc-filet);color:var(--vc-texte)}
+.carte-tide .tn{flex:none;font-size:11px;font-weight:700;line-height:17px;padding:0 8px;border-radius:8px;border:1px solid var(--vc-filet);color:var(--vc-texte)}
 .carte-tide .tn[hidden]{display:none}
 .carte-tide input[type=range]{width:100%;height:16px;margin:0;accent-color:var(--vc-accent);touch-action:pan-y}
-.carte-tide .te{flex:1 1 100%;font-size:12px;line-height:1.3;font-weight:600;color:var(--vc-texte)}
+.carte-tide .te{flex:1 1 100%;font-size:11px;line-height:1.3;font-weight:600;color:var(--vc-texte)}
 .carte-tides{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:3}
 .vigie-port{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;color:var(--s-ink);line-height:1.2;white-space:nowrap}
 .vigie-port::before{content:'';position:absolute;left:-14px;top:-14px;width:28px;height:28px;border-radius:50%;pointer-events:auto}
@@ -8373,33 +8402,33 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .vigie-port.selected .vl,.vigie-port:focus-visible .vl{border-color:var(--s-accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--s-accent) 30%,transparent)}
 .vigie-port:focus-visible{outline:none}
 .vigie-port:focus-visible .pt,.vigie-port.selected .pt{box-shadow:0 0 0 3px var(--s-accent)}
-.vigie-port small{display:block;font-size:11.5px;font-weight:500;color:var(--s-muted)}
-.vigie-port b{display:block;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}
-.vigie-port.v-range b{font-size:17px;line-height:1.1}
+.vigie-port small{display:block;font-size:11px;font-weight:500;color:var(--s-muted)}
+.vigie-port b{display:block;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
+.vigie-port.v-range b{font-size:18px;line-height:1.1}
 /* how full the tide is: water over sand */
 .vigie-port .tube{position:relative;flex:none;width:9px;height:30px;border-radius:5px;background:#dfae5c;overflow:hidden}
 .vigie-port .tube i{position:absolute;left:0;right:0;bottom:0;border-top:2px solid #fff;background:#2f86c8}
 .carte-page.avec-marees{height:auto}
 .avec-marees .carte-zone{flex:none;height:480px}
 .root:has(.entete.mur) .avec-marees .carte-zone{height:560px}
-.marees{display:grid;gap:16px;font-size:14px;line-height:1.4;color:var(--vc-texte)}
+.marees{display:grid;gap:16px;font-size:13px;line-height:1.4;color:var(--vc-texte)}
 .marees.large{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 26px;align-items:start}
 .marees.large .wide{grid-column:1/-1}
 .marees.large .figs{grid-column:2;grid-row:1/span 2}
 .marees section{min-width:0}
-.marees h3{margin:0 0 7px;font-size:14px;font-weight:700;line-height:1.3;color:var(--vc-t2)}
+.marees h3{margin:0 0 7px;font-size:13px;font-weight:700;line-height:1.3;color:var(--vc-t2)}
 .marees p,.marees ul,.marees ol{margin:0;padding:0;list-style:none}
-.marees .say{font-size:16px;line-height:1.4;margin-bottom:10px}
+.marees .say{font-size:15px;line-height:1.4;margin-bottom:10px}
 .marees .say b{font-weight:700}
-.marees .bar{display:block;height:12px;border-radius:6px}
+.marees .bar{display:block;height:12px;border-radius:8px}
 .marees .bar.steps{display:grid;grid-template-columns:repeat(8,1fr);overflow:hidden}
-.marees .marks{display:flex;justify-content:space-between;margin-top:3px;font-size:12px;color:var(--vc-t2)}
+.marees .marks{display:flex;justify-content:space-between;margin-top:3px;font-size:11px;color:var(--vc-t2)}
 /* a number stands under the edge between two steps */
 .marees .marks.steps{display:grid;grid-template-columns:repeat(8,1fr)}
 .marees .marks.steps span{text-align:right;transform:translateX(4px)}
 .marees .marks.steps span:last-child{transform:none}
-.marees .help{font-size:12px;line-height:1.4;color:var(--vc-t3);margin-top:5px}
-.marees .mback{font-size:12px;line-height:1.5;color:var(--vc-t3);margin-top:8px}
+.marees .help{font-size:11px;line-height:1.4;color:var(--vc-t3);margin-top:5px}
+.marees .mback{font-size:11px;line-height:1.5;color:var(--vc-t3);margin-top:8px}
 .marees .mback button{font-weight:700;color:var(--vc-texte);text-decoration:underline;text-underline-offset:2px}
 .marees .bars{display:grid;gap:5px}
 .marees .bars li{display:grid;grid-template-columns:minmax(0,104px) minmax(0,1fr) auto;gap:8px;align-items:center;font-size:13px;line-height:1.25}
@@ -8416,12 +8445,12 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .marees .wd{display:grid;grid-template-columns:142px minmax(0,1fr);gap:14px;align-items:center}
 .marees .dial{width:100%;height:auto}
 .marees .big{display:block;font-size:44px;font-weight:700;line-height:1}
-.marees .wd small{display:block;font-size:12px;color:var(--vc-t3)}
+.marees .wd small{display:block;font-size:11px;color:var(--vc-t3)}
 .marees .wd b{display:block;font-weight:700}
-.marees .lg{display:flex;flex-wrap:wrap;gap:2px 12px;margin-top:6px;font-size:12px;color:var(--vc-t2)}
+.marees .lg{display:flex;flex-wrap:wrap;gap:2px 12px;margin-top:6px;font-size:11px;color:var(--vc-t2)}
 .marees .lg i{display:inline-block;width:8px;height:8px;margin-right:5px;border-radius:50%}
 .marees .days{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:1px}
-.marees .days button{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:3px;width:100%;height:112px;padding:4px 0;border-radius:7px;text-align:center}
+.marees .days button{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:3px;width:100%;height:112px;padding:4px 0;border-radius:8px;text-align:center}
 .marees .days button.on{background:color-mix(in srgb,var(--vc-t3) 24%,transparent)}
 .marees .days button[aria-disabled="true"]{cursor:default}
 .marees .days svg{margin-bottom:auto}
@@ -8430,27 +8459,27 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .marees .days i.small{background:var(--ms)}
 .marees .days strong{font-size:13px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
 .marees.serre .days strong{font-size:11px;letter-spacing:-.02em}
-.marees .days span{font-size:10.5px;line-height:1.15;color:var(--vc-t2)}
+.marees .days span{font-size:11px;line-height:1.15;color:var(--vc-t2)}
 .fiche.port .pex{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
-.fiche.port .pex span{display:flex;flex-direction:column;gap:1px;min-width:0;padding:5px 6px;border-radius:9px;background:color-mix(in srgb,var(--vc-t3) 14%,transparent)}
+.fiche.port .pex span{display:flex;flex-direction:column;gap:1px;min-width:0;padding:5px 6px;border-radius:8px;background:color-mix(in srgb,var(--vc-t3) 14%,transparent)}
 .fiche.port .pex small{font-size:11px;color:var(--vc-t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.fiche.port .pex b{font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.fiche.port .pex b{font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .fiche .wnow{display:flex;align-items:center;gap:10px}
 .fiche .wnow .wb{flex:none;line-height:0}
 .fiche .wnow .wb svg{filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.3))}
-.fiche .wnow div{display:flex;flex-direction:column;gap:2px;font-size:14px;min-width:0}
+.fiche .wnow div{display:flex;flex-direction:column;gap:2px;font-size:13px;min-width:0}
 .fiche .wnow small{color:var(--vc-t2);font-size:13px}
-.fiche .wnote{font-size:12px;color:var(--vc-t3)}
+.fiche .wnote{font-size:11px;color:var(--vc-t3)}
 .fiche .tnow{display:flex;align-items:center;gap:8px;min-width:0}
 .fiche .tnow .tt{font-size:30px;font-weight:700;line-height:1;flex:none}
 .fiche .tnow .tf{display:flex;flex-direction:column;gap:2px;min-width:0}
-.fiche .tnow .tf b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.fiche .tnow .tf small{display:flex;align-items:center;gap:3px;font-size:12px;color:var(--vc-t2);white-space:nowrap;overflow:hidden}
+.fiche .tnow .tf b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fiche .tnow .tf small{display:flex;align-items:center;gap:3px;font-size:11px;color:var(--vc-t2);white-space:nowrap;overflow:hidden}
 .fiche .tuile{height:50px}
 .fiche .thrs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px}
-.fiche .thr{display:flex;flex-direction:column;align-items:center;gap:1px;padding:3px 0 4px;border-radius:6px;font-size:11px;color:var(--vc-t2);min-width:0}
+.fiche .thr{display:flex;flex-direction:column;align-items:center;gap:1px;padding:3px 0 4px;border-radius:8px;font-size:11px;color:var(--vc-t2);min-width:0}
 .fiche .thr.first{box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--vc-accent) 60%,transparent)}
-.fiche .thr b{font-size:14px;line-height:1.1}
+.fiche .thr b{font-size:13px;line-height:1.1}
 .fiche .thr i{font-style:normal;min-height:13px;display:flex;align-items:center;gap:1px;white-space:nowrap}
 .fiche .tday{display:flex;align-items:baseline;gap:8px;font-size:13px;color:var(--vc-t2);border-top:1px solid var(--vc-filet);padding-top:6px}
 .fiche .tday b{font-size:15px}
@@ -10546,6 +10575,16 @@ function mapPortSheet(c, id) {
     `<button class="x" data-sheet-close aria-label="${c.t('mp_close')}">${glyph('croix', 14, P.t2, 2.4)}</button></div>${curve}${next ? `<div class="pex">${next}</div>` : ''}<div class="wnote">${c.t('mp_tide_port_note')}</div></div>`;
 }
 
+// The sentence over the map, of the spots within reach of the place: their swell at this hour, from the least to the most. None without them, nor
+// while the tides are shown, which have their own.
+const MAP_SAY_KM = 20; // the beaches one goes to: the map holds those of the whole coast
+function mapSentence(c) {
+  const on = c.mapDrawn || c.mapLayers || MAP_LAYERS_ON, home = c.point?.coordinates;
+  const swells = !num(home?.lat) ? [] : (Array.isArray(c.map?.spots) ? c.map.spots : []).filter((s) => num(s?.lat) && num(s.lon) && kmApart(home, s) <= MAP_SAY_KM).map((s) => s.now?.swell_m).filter(num);
+  if (c.mapState || !swells.length || (on.tide && !c.tideOff)) return '';
+  const lo = c.fmt(Math.min(...swells), 1), hi = c.fmt(Math.max(...swells), 1);
+  return saying(c.t(lo === hi ? 'map_say_one' : 'map_say', { a: lo, b: hi }));
+}
 function pageMap(c) {
   const P = c.P;
   const words = { nogl: 'mp_no_gl', error: 'mp_error', loading: 'mp_loading' }[c.mapState];
@@ -10571,7 +10610,7 @@ function pageMap(c) {
   const details = tides && c.tide?.status === 'ok' ? `<div class="marees${c.wide ? ' large' : c.W < 400 ? ' serre' : ''}" style="${tideInks(c)}">${tideDetails(c)}</div>` : '';
   const W = WIND_COLOURS[c.dark ? 'dark' : 'light'], S = MAP_COLOURS[c.dark ? 'dark' : 'light'];
   const inks = W.w.map((x, i) => `--w${i + 1}:${x}`).join(';') + `;--won1:${W.on1};--s-surface:${S.surface};--s-ink:${S.ink};--s-accent:${S.accent}`;
-  return `<div class="carte-page${on.tide && !c.tideOff && !['off', 'failed'].includes(c.tide?.status) ? ' avec-marees' : ''}" style="${inks}"><div class="carte-zone">` +
+  return `<div class="carte-page${on.tide && !c.tideOff && !['off', 'failed'].includes(c.tide?.status) ? ' avec-marees' : ''}" style="${inks}">${mapSentence(c)}<div class="carte-zone">` +
     `${words ? `<div class="carte-msg">${c.t(words)}</div>` : ''}${button}${places}${menu}${hint}${tide}${radar}${bar}${sheet}</div>${details}${ready ? mapLegend(c) : ''}${mapCredit(c)}</div>`;
 }
 const placesKept = new Map(); // the places of each entry, for every card of the page

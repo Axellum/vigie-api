@@ -1,6 +1,6 @@
 """The colours of the tables of the Sea and Mountain pages: the owner's choice of 2026-12-20, "A, the digit coloured". Only the
 digit takes the colour of its step, it is still written; the first step keeps the colour of the text. The steps are those of the
-Vigie website (the wind in 5 steps of `src/lib/wind.ts`, the classes of the radar for the rain, the ramp of the temperature),
+Vigie website (the wind in 5 steps of `src/lib/wind.ts`, the ramp of the temperature), the blues of the card for the rain,
 the classes of Douglas for the waves and the foot and the top of the station for the freezing level, in one table of the card
 (`SCALES`), for the hours and the days of the home page too. Each coloured digit reads at 4.5:1 at least where it is written, in
 both themes and on the chosen hour. The tables are drawn by Node outside a browser.
@@ -45,7 +45,7 @@ vm.createContext(context);
 vm.runInContext(fs.readFileSync(process.argv[1], 'utf8'), context, { filename: 'vigie-card.js' });
 context.__input = input;
 process.stdout.write(vm.runInContext(`(() => {
-  const i = __input, out = { scales: SCALES, grounds: TONE_GROUNDS, rain_scale: RAIN_SCALE, accent: { dark: PALETTES.dark.accent, light: PALETTES.light.accent } };
+  const i = __input, out = { scales: SCALES, grounds: TONE_GROUNDS, rain_scale: SKY_RAIN, accent: { dark: PALETTES.dark.accent, light: PALETTES.light.accent } };
   for (const dark of [true, false]) {
     const c = makeContext('fr', dark, 720, null, { type: 'custom:vigie-card' });
     c.seaIndex = i.picked;
@@ -107,7 +107,7 @@ def hexed(colour: tuple[float, ...]) -> str:
     return "#" + "".join(f"{round(x):02x}" for x in colour)
 
 
-TONED = re.compile(r'<(span|b|i) class="ton" style="--t:(#[0-9a-fA-F]{6});--ti:(#[0-9a-fA-F]{6})">([^<]*)</\1>')
+TONED = re.compile(r'<(span|b|i) class="ton" style="--t:(#[0-9a-fA-F]{6})">([^<]*)</\1>')
 
 
 def cells(table: str) -> list[list[str]]:
@@ -142,25 +142,24 @@ def test_each_coloured_digit_reads_at_4_5_to_1_where_it_is_written(theme: str) -
     grounds = out["grounds"][theme]
     found = 0
     for name in ("sea", "knots", "mountain"):
-        for _, t, ti, figure in TONED.findall(out[theme][name]):
+        for _, t, figure in TONED.findall(out[theme][name]):
             found += 1
-            for ground in grounds:  # the table, and the chosen hour of the Mountain table
+            for ground in grounds:  # the table, and its chosen hour
                 assert contrast(t, ground) >= 4.5, (name, figure, t, ground)
-            assert contrast(ti, out[theme]["texte"]) >= 4.5, (name, figure, ti)  # the chosen hour of the Sea table
     assert found > 40
     # The grounds stand for the real ones, worked out here from the card: the track of the table over the background of the card
-    # (Home Assistant's default, the card's own, a black one; white or nearly in the light theme), and the chosen hour of the
-    # Mountain table, the accent at 20 % over that track.
+    # (Home Assistant's default, the card's own, a black one; white or nearly in the light theme), and the chosen
+    # hour, the accent at 20 % over that track.
     source = CARD_FILE.read_text(encoding="utf-8")
     alpha = re.search(r"piste: this\._dark \? 'rgba\(255,255,255,(\.\d+)\)' : 'rgba\(0,0,0,(\.\d+)\)'", source)
-    mix = re.search(r"\.mc-hours\.mtn-hours button\[aria-pressed=true\]\{[^}]*color-mix\(in srgb,var\(--vc-accent\) (\d+)%,transparent\)", source)
+    mix = re.search(r"\.mc-hours button\[aria-pressed=true\]\{[^}]*color-mix\(in srgb,var\(--vc-accent\) (\d+)%,transparent\)", source)
     assert alpha and mix
     white, black = (255, 255, 255), (0, 0, 0)
     cards, over, a = (["#1c1c1c", "#19232e", "#000000"], white, float(alpha.group(1))) if theme == "dark" else (["#ffffff", "#fafafa"], black, float(alpha.group(2)))
     for card in cards:
         track = blend(over, rgb(card), a)
         for ground in (track, blend(rgb(out["accent"][theme]), track, int(mix.group(1)) / 100)):
-            for _, t, _, figure in TONED.findall(out[theme]["mountain"]) + TONED.findall(out[theme]["sea"]):
+            for _, t, figure in TONED.findall(out[theme]["mountain"]) + TONED.findall(out[theme]["sea"]):
                 assert contrast(t, hexed(ground)) >= 4.5, (card, figure, t, hexed(ground))
 
 
@@ -171,31 +170,31 @@ def test_the_sea_table_colours_each_figure_by_its_step(theme: str) -> None:
     assert len(columns) == 9
     air, rain, wind, gust, waves, tide = ([column[k] for column in columns] for k in range(1, 7))
     # The wind: no colour under 20 km/h, then one colour per step; a gap stays empty (no dash, the owner, 2026-12-20).
-    assert [tone(x) is not None for x in wind] == [False, False, True, True, True, True, True, True, False]
+    assert [tone(x) is not None for x in wind] == [False, True, True, True, True, True, True, True, False]  # 19.9 is written 20
     assert wind[8] == ""
     assert tone(wind[2]) == tone(wind[3]) != tone(wind[4]) != tone(wind[5]) != tone(wind[6]) == tone(wind[7])
     assert [tone(x) is not None for x in gust] == [False, True, True, True, True, True, True, True, False]
     assert tone(gust[1]) == tone(wind[2])  # the gusts on the same steps as the wind
-    # The rain of the hour: "0" without colour, then the classes of the radar, by the figure as written (0.05 mm is "0,1").
+    # The rain of the hour: "0" without colour, then its classes, by the figure as written (0.05 mm is "0,1").
     assert rain[0] == "0" and rain[1] == "0" and tone(rain[1]) is None
-    assert TONED.search(rain[2]).group(4) == "0,1"
+    assert TONED.search(rain[2]).group(3) == "0,1"
     assert all(tone(x) for x in rain[2:]) and tone(rain[2]) == tone(rain[3])  # 0.1 and 0.4 mm: the same class
     assert len({tone(x) for x in rain[2:]}) == 6
     # The waves: calm or slight (under 0.5 m) without colour, then by the classes of Douglas.
-    assert [tone(x) is not None for x in waves] == [False, False, True, True, True, True, True, True, False]
+    assert [tone(x) is not None for x in waves] == [False, True, True, True, True, True, True, True, False]  # 0.49 is written 0,5
     assert tone(waves[3]) != tone(waves[4]) != tone(waves[5]) != tone(waves[6])
     # The air on the ramp of the temperature, every figure; the tide never.
     assert all(tone(x) for x in air) and len({tone(x) for x in air}) >= 8
     assert not any(tone(x) for x in tide)
     # The figure stays written, in the colour of its step.
-    assert TONED.search(wind[5]).group(4) == "45"
+    assert TONED.search(wind[5]).group(3) == "45"
 
 
 def test_the_wind_in_knots_keeps_the_steps_of_its_kilometres() -> None:
     columns = cells(render()["dark"]["knots"])
     direction, wind = [c[0] for c in columns], [c[1] for c in columns]
     assert not any(tone(x) for x in direction)
-    assert TONED.search(wind[2]).group(4) == "10,8"  # 20 km/h, the first coloured step
+    assert TONED.search(wind[2]).group(3) == "11"  # 20 km/h, the first coloured step
     assert tone(wind[1]) is None  # 19.9 km/h
 
 
@@ -210,7 +209,7 @@ def test_the_mountain_table_colours_its_figures_the_snow_and_the_freezing_level_
     assert wind[0] == '<b>10</b>' + TONED.search(wind[0]).group(0) and TONED.search(wind[0]).group(1) == "i"
     assert TONED.search(wind[1]).group(1) == "b" and wind[1].endswith("<i>/18</i>")
     assert wind[7] == "<b>5</b><i>/12</i>"
-    # The rain in the classes of the radar, the snow (the top at 0 °C and under) in the colour of the text, as its bar.
+    # The rain in its classes, the snow (the top at 0 °C and under) in the colour of the text, as its bar.
     assert mm[0] == "0" and mm[4] == "0"
     assert tone(mm[3]) and tone(mm[6]) and tone(mm[3]) != tone(mm[6])
     assert re.fullmatch(r'<b style="color:#[0-9A-F]{6}">1,2</b>', mm[1]) and re.fullmatch(r'<b style="color:#[0-9A-F]{6}">0,3</b>', mm[2])

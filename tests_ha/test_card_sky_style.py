@@ -121,7 +121,7 @@ def test_the_first_case_gives_the_hour_under_way_at_the_finest_step_of_the_answe
     quarters = [q["wind_gust_kmh"] for q in point["short_term"]["steps"] if HOUR < q["time_utc"] <= HOUR + 3600]  # end times
     hours = strip(home(point), "h")
     first = text(hours.split('class="gr"')[0])  # the labels drawn on the strip, before its rows
-    assert "11,2°" in first  # current.temp_c, where the other hours are whole degrees
+    assert "11°" in first  # current.temp_c, in whole degrees like the other hours
     assert not re.search(r"\b[HMB] \d+ %", first) and "100 %" not in first and "18 %" not in first  # sky_hourly of 07:00 UTC
     assert "0,9 mm" in first and "40 W/m²" in first
     assert quarters and f"raf. {max(quarters)}" in text(hours)
@@ -382,7 +382,7 @@ def test_a_card_measured_too_tall_flattens_the_curves_and_keeps_every_figure() -
 
     roomy, tight = home(width=1024), home(width=1024, squeeze=500)  # a wall screen: no pill of the season to make room for
     assert heights(roomy)[0] > heights(tight)[0] and heights(roomy)[1] > heights(tight)[1]
-    assert hour_labels(tight)[0] == "8 h 15" and "11,2°" in text(strip(tight, "h"))
+    assert hour_labels(tight)[0] == "8 h 15" and "11°" in text(strip(tight, "h"))
     assert text(strip(roomy, "d")).count("km/h") == text(strip(tight, "d")).count("km/h")
 
 

@@ -143,10 +143,10 @@ def test_the_beach_page_gives_the_sea_the_air_the_sand_and_what_comes() -> None:
     out = render(beach())
     page, words = out["plage"], text(out["plage"])
     assert "Plage des Corsaires Vendredi 27 novembre · 18 h 12 eau 16°" in words
-    assert "Mer agitée · 1,24 m" in words and "vent de terre de 3 km/h" in words and "Couvert · 11,2° ressenti 9°" in words
+    assert "Mer agitée · 1,2 m" in words and "vent de terre de 3 km/h" in words and "Couvert · 11° ressenti 9°" in words
     # The sand left by the tide, now and at the next high and low waters, from the survey.
     assert "31 m de sable maintenant" in words and "31 m à pleine mer 18 h 25" in words and "82 m à basse mer 0 h 27" in words
-    assert "≈ 31 m de sable" in words and "pleine mer 1,7 m" in words and "basse mer -1,6 m" in words
+    assert "≈ 31 m de sable" in words and "pleine mer 1,7 m" in words and "basse mer −1,6 m" in words
     assert "l’écart n’est pas calculé" in words and "levé en 2020-2022" in words
     # The tiles: the baïnes, the lifeguards, the water, the sun, the UV, the rain.
     for tile in ("Baïnes dès 21 h 27 jusqu’à 3 h 27", "Plage surveillée En saison pas tous les jours", "Qualité de l’eau Excellente classe sur 4 ans",
@@ -167,7 +167,7 @@ def test_in_english_and_wide() -> None:
     assert 'class="duo"' in out["surf"] and 'class="duo"' in out["plage"]
     assert "The beach faces NW · 296°" in surf and "Breaks at ≈ 85 m" in surf and "Slope of the upper beach 2.2 %" in surf
     assert "Day by day" in surf and "best 09:00 · 8/8" in surf
-    assert "moderate sea · 1.24 m" in plage and "offshore wind of 3 km/h" in plage and "Overcast · 11.2° feels like 9°" in plage
+    assert "moderate sea · 1.2 m" in plage and "offshore wind of 3 km/h" in plage and "Overcast · 11° feels like 9°" in plage
     assert "31 m of sand now" in plage and "The days to come" in plage and "rip currents in orange" in text(out["main"])
 
 
@@ -627,12 +627,12 @@ def test_the_scene_of_the_beach_writes_its_temperatures_to_read_on_its_veil_in_b
         assert min(contrast(rgb(colour), g) for g in SCENE_GROUNDS) >= 4.5, colour
 
 
-def test_a_temperature_with_a_decimal_is_frost_only_at_0_and_below() -> None:
-    """The air of the scene is written with a decimal, its feels-like without: 0.4 °C written "0,4°" is not frost, -0.4 °C is; a
-    feels-like of 0.4 °C is written "0°", frost (the review of 2026-12-20: "0,4°" took the frost's lavender)."""
-    for air, feels, frosty in ((0.4, 0.4, (False, True)), (-0.4, 0.6, (True, False)), (1.2, -0.6, (False, True))):
+def test_a_temperature_is_frost_as_it_is_written() -> None:
+    """No temperature has a decimal since 2026-12-22 (the owner's rules of writing): 0.4 °C is written "0°", frost, for the air as for
+    its feels-like; 0.6 °C is written "1°" and is not."""
+    for air, feels, frosty in ((0.4, 0.4, (True, True)), (-0.4, 0.6, (True, False)), (1.2, -0.6, (False, True))):
         answer = beach()
         answer["weather"]["current"].update(temp_c=air, feels_like_c=feels)
         found = scene_temperatures(render(answer, dark=False)["plage"])
-        assert len(found) == 2 and found[0][1].endswith(f"{abs(air):.1f}".replace(".", ","))
+        assert len(found) == 2 and found[0][1].endswith(str(round(abs(air))))
         assert tuple(frost(x[0]) for x in found) == frosty, (air, feels, found)
