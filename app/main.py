@@ -182,6 +182,7 @@ from app.metrics import (
     MetricsMiddleware,
     preinitialize_open_meteo_metrics,
     record_points_cells,
+    record_stream_refusal,
     start_event_loop_lag_monitor,
     stop_event_loop_lag_monitor,
     sync_and_render_metrics,
@@ -333,9 +334,30 @@ from app.services.storage_wal import WatchedPointsLimitError
 from app.services.towns_weather import CACHE_CONTROL as TOWNS_WEATHER_CACHE
 from app.services.vigilance import FOLLOW_DECIMALS, TSUNAMI_SOURCE, parse_languages
 from app.services.water_levels import query_water_levels
+from app.stream_limits import (
+    CLOSE_POLICY,
+    CLOSE_TOO_BIG,
+    CLOSE_TRY_LATER,
+    REFUSED_CONNECTIONS,
+    REFUSED_MESSAGES,
+    REFUSED_SIZE,
+    STREAM_MESSAGE_MAX_CHARS,
+    STREAM_RETRY_AFTER_S,
+    MessageAllowance,
+    stream_max_connections,
+)
 
 # The most positions one WebSocket connection can follow for official warnings.
 MAX_FOLLOWED_POINTS_PER_CONNECTION = 10
+
+
+async def _refuse_stream(websocket: WebSocket) -> None:
+    """Answer the handshake with a 503 and ``Retry-After``; a server that cannot answer it with a response closes it (403)."""
+    if "websocket.http.response" in websocket.scope.get("extensions", {}):
+        detail = {"detail": "This instance has no room for one more connection to /v1/stream now; GET /v1/vigilances gives the same warnings."}
+        await websocket.send_denial_response(JSONResponse(detail, 503, headers={"Retry-After": str(STREAM_RETRY_AFTER_S)}))
+    else:
+        await websocket.close(code=CLOSE_TRY_LATER)
 
 
 class WebSocketHub:
@@ -346,13 +368,25 @@ class WebSocketHub:
     connection, and are forgotten with it.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, max_connections: Optional[int] = None) -> None:
         self.active_connections: list[WebSocket] = []
         self.following: dict[WebSocket, set[tuple[float, float]]] = {}
+        self.max_connections = stream_max_connections() if max_connections is None else max_connections
+        self._opening = 0  # accepted, not yet in ``active_connections``: they hold their place while the handshake is answered
 
-    async def connect(self, websocket: WebSocket) -> None:
-        await websocket.accept()
+    async def connect(self, websocket: WebSocket) -> bool:
+        """Open the connection; ``False`` when the instance has as many as it takes (``app/stream_limits.py``): it is then refused."""
+        if len(self.active_connections) + self._opening >= self.max_connections:
+            record_stream_refusal(REFUSED_CONNECTIONS)
+            await _refuse_stream(websocket)
+            return False
+        self._opening += 1
+        try:
+            await websocket.accept()
+        finally:
+            self._opening -= 1
         self.active_connections.append(websocket)
+        return True
 
     def disconnect(self, websocket: WebSocket) -> None:
         if websocket in self.active_connections:
@@ -3828,8 +3862,11 @@ async def websocket_stream(websocket: WebSocket) -> None:
     """Real-time WebSocket stream: the initial state, then alert updates.
 
     Besides the hazards (`alert_push`), a client can follow the official warnings of positions: see `_handle_follow`.
+    The connections open at once and the messages a client sends are bounded: see `app/stream_limits.py`.
     """
-    await ws_hub.connect(websocket)
+    if not await ws_hub.connect(websocket):
+        return
+    allowance = MessageAllowance()
     try:
         initial_snap = await aggregator.build_snapshot()
         await websocket.send_json(
@@ -3842,11 +3879,22 @@ async def websocket_stream(websocket: WebSocket) -> None:
         )
         while True:
             msg = await websocket.receive_text()
+            if len(msg) > STREAM_MESSAGE_MAX_CHARS:
+                record_stream_refusal(REFUSED_SIZE)
+                await websocket.close(code=CLOSE_TOO_BIG, reason=f"a message has {STREAM_MESSAGE_MAX_CHARS} characters at most")
+                break
+            if not allowance.take():
+                record_stream_refusal(REFUSED_MESSAGES)
+                await websocket.close(code=CLOSE_POLICY, reason="too many messages")
+                break
             if msg.strip().lower() == "ping":
                 await websocket.send_json({"event": "pong", "server_utc": int(time.time())})
             else:
                 await _handle_follow(websocket, msg)
-    except WebSocketDisconnect:
-        ws_hub.disconnect(websocket)
-    except Exception:
+    except WebSocketDisconnect as gone:
+        if gone.code == CLOSE_TOO_BIG:  # the server itself refused the message (--ws-max-size), before it was read here
+            record_stream_refusal(REFUSED_SIZE)
+    except Exception:  # the connection broke while it was written to
+        log.debug("a connection of /v1/stream ended", exc_info=True)
+    finally:
         ws_hub.disconnect(websocket)
