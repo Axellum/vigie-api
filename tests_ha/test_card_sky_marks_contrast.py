@@ -1,15 +1,15 @@
 """The lines of the home page that carry a value part from what is under them at 3:1 (WCAG 1.4.11), in both themes, their hues
-kept (asked on 2026-12-22: the line of the light and the arc of the sun read 1.35 to 1.6:1 on the drawn sky and on their own
+kept (asked on 2026-12-22: the line of the light and the arc of the sun read 1.6:1 at best on the drawn sky and on their own
 glow, the gold course of the sun of the light theme 1.7:1 on the card, the faint bands of the air's ring 1.4 to 2:1).
 
 * On the drawn sky (`forecast_style: sky`) the golden line of the light and the arc of the sun lie on a casing of the sky's night
   (#13203A, one pixel wider on each side), drawn under them.
 * The two dotted days of reference (`SKY_SUN_REF`, the shortest and the longest day) are exempt: discreet reference marks by
   Axel's choice of 2026-12-22 (with a casing they stood out too much), they stay as they were, under 3:1.
-* In the light theme the gold course of the sun (the band of the sky) lies on a darker edge of its hue (`lueurTrait`); the dark
-  theme draws it as before.
+* In the light theme the gold course of the sun (the band of the sky) lies on a darker edge of its hue (`lueurTrait`) that stops
+  over the horizon, and the sun is edged, not the moon; the dark theme draws it as before. So does the band on one line.
 * The bands of the air's ring other than the one of now are as faint as they can be while they part at 3:1 from the gauge's
-  tinted ground (28 % before, now 44 to 79 % by colour and theme).
+  tinted ground (28 % before, now 44 to 80 % by colour and theme).
 
 The stars, the moon, the drops and the clouds of the painting carry no value and keep their colours. What lies under each line
 in a browser is measured by `tools/card_contrast.py` (a casing, class `casing`, is the ground its line is read against). The
@@ -24,6 +24,8 @@ import shutil
 import pytest
 
 from .test_card_forecast_style import strip
+from .test_card_home_sky import EVENING
+from .test_card_home_sky import render as narrow
 from .test_card_sky_style import home
 
 pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is not installed here (it is in CI)")
@@ -106,7 +108,9 @@ def test_the_lines_of_the_sun_on_the_drawn_sky_lie_on_a_casing_of_the_night(dark
     )
     assert refs, "no dotted day of reference"
     for d in refs:
-        assert f'<path class="casing" d="{d}"' not in page
+        assert (
+            page.count(f'<path class="casing" d="{d}"') == 0
+        )  # (a count: `not in` on 600 kB makes pytest's message hang)
 
 
 def test_the_course_of_the_sun_has_a_darker_edge_in_the_light_theme_only() -> None:
@@ -121,11 +125,11 @@ def test_the_course_of_the_sun_has_a_darker_edge_in_the_light_theme_only() -> No
         assert contrast(rgb(COURSE), rgb(ground)) < 3  # the gold alone would not read (why the edge)
     assert contrast(rgb(COURSE), rgb(EDGE)) >= 3  # and the gold on its edge
     # the dark theme draws the course as before, on no edge
-    assert f'stroke="{EDGE}"' not in dark
+    assert dark.count(f'stroke="{EDGE}"') == 0
     for course in re.findall(r'<path class="course" d="[^"]+"[^>]*/>', dark):
         assert f'stroke="{GOLD}"' in course
         d = re.search(r' d="([^"]+)"', course)
-        assert d and f'<path class="casing" d="{d.group(1)}"' not in dark
+        assert d and dark.count(f'<path class="casing" d="{d.group(1)}"') == 0
 
 
 @pytest.mark.parametrize("dark", [True, False], ids=["dark", "light"])
@@ -145,3 +149,44 @@ def test_the_faint_bands_of_the_air_ring_part_from_the_gauge_at_3_to_1(dark: boo
         for ground in grounds:
             assert contrast(over(rgb(band[:7]), ground, a), ground) >= 3 - 0.02, (band, ground)
         assert a < 1  # still fainter than the band of now
+
+
+def test_the_band_of_the_sky_on_one_line_edges_its_course_over_the_horizon_and_the_sun_only() -> None:
+    """On a narrow card the band of the sky goes on one line (Angoulême, `squeeze=57`): in the light theme its course lies on the
+    same darker edge, clipped 3 px over the horizon where the course lies at night (a brown bar along the night else); the course
+    itself stops over the horizon, which it hid at night at 1.7:1, as in the full band; the sun is edged in the dark gold, the moon
+    in the blue of the night, as in the full band; the dark theme draws it as before."""
+    for now, up in ((EVENING, False), (EVENING - 8 * 3600, True)):  # 21:20 and 13:20 in Angoulême
+        line = narrow(squeeze=57, now=now, dark=False)["home"].split('class="ciel ligne">')[1].split("</svg>")[0]
+        casing = re.search(
+            r'<path class="casing" d="[^"]+" fill="none" stroke="([^"]+)" stroke-width="[\d.]+" clip-path="url\(#([^)]+)\)"/>',
+            line,
+        )
+        assert casing and casing.group(1) == EDGE, line[:400]
+        clip = re.search(
+            rf'<clipPath id="{re.escape(casing.group(2))}"><rect x="0" y="(-?[\d.]+)" width="[\d.]+" height="([\d.]+)"/>',
+            line,
+        )
+        horizon = re.search(r'<line x1="0" x2="[\d.]+" y1="([\d.]+)"', line)
+        assert clip and horizon
+        assert float(clip.group(1)) + float(clip.group(2)) <= float(horizon.group(1)) - 2  # stops over the horizon
+        course = re.search(
+            r'<path class="course" d="[^"]+" fill="none" stroke="[^"]+" stroke-width="2" clip-path="url\(#([^)]+)\)"/>',
+            line,
+        )
+        assert course, line[:600]
+        top = re.search(
+            rf'<clipPath id="{re.escape(course.group(1))}"><rect x="0" y="(-?[\d.]+)" width="[\d.]+" height="([\d.]+)"/>',
+            line,
+        )
+        assert (
+            top and float(top.group(1)) + float(top.group(2)) < float(horizon.group(1)) - 0.5
+        )  # the horizon stays seen
+        dot = re.search(r'<circle [^>]*r="3.5" fill="(#[0-9A-Fa-f]{6})"([^>]*)/>', line)
+        assert dot, line[-300:]
+        assert (f'stroke="{EDGE}"' in dot.group(2)) == up, (now, dot.group(0))  # the sun edged in the dark gold
+        assert up or 'stroke="#4a68c4e6" stroke-width="1.5"' in dot.group(2).lower(), dot.group(
+            0
+        )  # the moon as in the full band
+        dark = narrow(squeeze=57, now=now, dark=True)["home"].split('class="ciel ligne">')[1].split("</svg>")[0]
+        assert dark.count('class="casing"') == 0 and dark.count(EDGE) == 0

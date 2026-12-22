@@ -3244,7 +3244,7 @@ function skyPaint(c, M, o) {
   s += band(yh, o.bottom - yh, SKY.ground) + band(yh, 1, SKY.gold, ' fill-opacity=".45"');
   const base = o.sun.base, H = o.sun.h, step = clamp(4 / pps, 300, 1800);
   // `cases`: a casing of the sky's night under the line of the light and the arc of the sun (laid on their own glow and on the
-  // blue of the day they read 1.2 to 1.4:1, 2026-12-22), drawn under all of them so that one line's casing never covers another.
+  // blue of the day they read 1.6:1 at best, 2026-12-22), drawn under all of them so that one line's casing never covers another.
   let fills = '', strokes = '', refs = '', peaks = '', cases = '';
   // The graduations (30\u00b0 and 60\u00b0 when the sun gets there); their figures are the hours' (`skyMarks`), in the case of now.
   if (o.sun.marks) {
@@ -3776,7 +3776,7 @@ function skyBand(c, w, h) {
   const path = pts.map((p, i) => `${i ? 'L' : 'M'}${r1(p[0])} ${r1(p[1])}`).join('');
   const nowX = X(c.now), nowE = D.el(c.now), nowY = Yv(nowE);
   let s = `<svg width="${gw}" height="${sh}" viewBox="0 0 ${gw} ${sh}" aria-hidden="true" style="flex:none;overflow:visible"><defs>` +
-    `<clipPath id="${id}u"><rect x="0" y="-20" width="${gw}" height="${base + 20}"/></clipPath><clipPath id="${id}e"><rect x="0" y="-20" width="${gw}" height="${base + 16}"/></clipPath><clipPath id="${id}d"><rect x="0" y="${base}" width="${gw}" height="${sh}"/></clipPath>` +
+    `<clipPath id="${id}u"><rect x="0" y="-20" width="${gw}" height="${base + 20}"/></clipPath>${P.lueurTrait ? `<clipPath id="${id}e"><rect x="0" y="-20" width="${gw}" height="${base + 16}"/></clipPath>` : ''}<clipPath id="${id}d"><rect x="0" y="${base}" width="${gw}" height="${sh}"/></clipPath>` +
     `<linearGradient id="${id}g" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${P.lueurSoleil}" stop-opacity=".55"/><stop offset="1" stop-color="${P.lueurSoleil}" stop-opacity=".04"/></linearGradient></defs>` +
     `<path d="${path} L${r1(pts[pts.length - 1][0])} ${base} L${r1(pts[0][0])} ${base}Z" fill="url(#${id}g)" clip-path="url(#${id}u)"/>` +
     // in the light theme the gold of the course reads 1.7:1 on the card: a darker edge of its hue under it (`lueurTrait`), which
@@ -3817,10 +3817,16 @@ function skyLine(c, w, D) {
   const X = (ts) => 2 + ((ts - D.start) / 86400) * (aw - 4), Yv = (e) => ah - 2 - Math.max(0, e / Math.max(50, D.top)) * (ah - 6);
   const pts = [];
   for (let k = 0; k <= 48; k++) { const ts = D.start + k * 1800; pts.push(`${k ? 'L' : 'M'}${r1(X(ts))} ${r1(Yv(D.el(ts)))}`); }
-  const up = D.el(c.now) > -0.833;
-  const arc = `<svg width="${aw}" height="${ah}" viewBox="0 0 ${aw} ${ah}" aria-hidden="true" style="flex:none"><line x1="0" x2="${aw}" y1="${ah - 2}" y2="${ah - 2}" stroke="${P.t4}"/>` +
-    (P.lueurTrait ? `<path class="casing" d="${pts.join('')}" fill="none" stroke="${P.lueurTrait}" stroke-width="4"/>` : '') +
-    `<path class="course" d="${pts.join('')}" fill="none" stroke="${P.lueurSoleil}" stroke-width="2"/><circle cx="${r1(X(c.now))}" cy="${r1(up ? Yv(D.el(c.now)) : ah - 2)}" r="3.5" fill="${up ? P.icon.soleil : P.icon.lune}"${P.lueurTrait ? ` stroke="${P.lueurTrait}" stroke-width="1"` : ''}/></svg>`;
+  const up = D.el(c.now) > -0.833, cid = P.lueurTrait ? uid() : '';
+  // In the light theme, as in the full band of the sky: the gold course over the horizon only (at night it lay on it, 1.7:1 on the
+  // card), on its darker edge (`lueurTrait`) that stops 3 px over the horizon; the sun edged in that gold, the moon in the blue
+  // of the night (`lueurNuit`).
+  const edge = cid ? (up ? ` stroke="${P.lueurTrait}" stroke-width="1"` : ` stroke="${alpha(P.lueurNuit, 0.9)}" stroke-width="1.5"`) : '';
+  const arc = `<svg width="${aw}" height="${ah}" viewBox="0 0 ${aw} ${ah}" aria-hidden="true" style="flex:none">` +
+    (cid ? `<defs><clipPath id="${cid}e"><rect x="0" y="-4" width="${aw}" height="${ah - 1}"/></clipPath><clipPath id="${cid}c"><rect x="0" y="-4" width="${aw}" height="${ah + 1}"/></clipPath></defs>` : '') +
+    `<line x1="0" x2="${aw}" y1="${ah - 2}" y2="${ah - 2}" stroke="${P.t4}"/>` +
+    (cid ? `<path class="casing" d="${pts.join('')}" fill="none" stroke="${P.lueurTrait}" stroke-width="4" clip-path="url(#${cid}e)"/>` : '') +
+    `<path class="course" d="${pts.join('')}" fill="none" stroke="${P.lueurSoleil}" stroke-width="2"${cid ? ` clip-path="url(#${cid}c)"` : ''}/><circle cx="${r1(X(c.now))}" cy="${r1(up ? Yv(D.el(c.now)) : ah - 2)}" r="3.5" fill="${up ? P.icon.soleil : P.icon.lune}"${edge}/></svg>`;
   const times = [D.rise !== null ? `\u2191&nbsp;${c.hm(D.rise)}` : '', D.set !== null ? `\u2193&nbsp;${c.hm(D.set)}` : ''].filter(Boolean).join(tight ? ' ' : ' · ');
   const len = D.len && w >= 420 ? `<span class="dj">${c.t('daylight', { d: dayLength(c, D.len) })}</span>` : '';
   const uv = num(cur.uv_index) ? `<span class="uvb" style="background:${P[UV_TONE[notch(UV_FROM, cur.uv_index)]]};color:${P.sur}">UV&nbsp;${c.fmt(cur.uv_index)}</span>` : '';
