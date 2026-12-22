@@ -167,7 +167,8 @@ OPEN_METEO_CONNECTION = ConnectionPolicy(connect_retries=1, keepalive_s=30.0)
 METEO_FRANCE_PORTAL_CONNECTION = ConnectionPolicy(connect_timeout_s=3.0, connect_retries=2)
 # Entries a collector keeps in its cache (``BaseCollector.cache_max_entries``). A collector with one entry per place grows with
 # the places asked; the oldest refreshed go first. One place of the forecast is about 270 kB (the "now", "daily" and "hourly"
-# parts and the freezing levels, measured on 2026-12-22 with made-up answers), so the forecast cache stays under about 280 MB.
+# parts and the freezing levels, measured on 2026-12-22 with made-up answers), so the forecast cache (a third more
+# entries than this, ``OpenMeteoCollector``) stays under about 370 MB.
 CACHE_MAX_ENTRIES = 4096
 # How long an entry read ahead of any visitor (``reading_ahead``) is held against the cap of the cache after the last such read: a
 # little over four passes of the read ahead of the main towns (``points_warm``, one every 14 minutes, whoever asked). After it, the entry

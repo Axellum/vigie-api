@@ -462,7 +462,8 @@ async def test_sqlite_metrics_and_archive_ttl_cache(world: World, sim_clock: Sim
 
     async def _spy_run_blocking(fn: Any, *args: Any) -> Any:
         nonlocal blocking_calls
-        blocking_calls += 1
+        if fn is not metrics._mallinfo2:  # the allocator, read in a thread too, where the C library is glibc
+            blocking_calls += 1
         return await orig_run_blocking(fn, *args)
 
     monkeypatch.setattr(clock, "run_blocking", _spy_run_blocking)
