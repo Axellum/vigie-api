@@ -255,8 +255,9 @@ class KeptAnswers:
 
         Reads of 37 countries that end together would each hold a thread of the process for the whole ``busy_timeout`` while another
         writer has the lock, and nothing else could run in a thread (seen in production on 2026-12-21: 14 answers not kept, the 8
-        threads taken for 10 s). Here one waits; once it found the database locked, the others are put aside with it at once and
-        ``_write_later`` writes them all, so at most one read waits for the lock. An error that is not a lock is raised.
+        threads taken for 10 s). Here one thread at most waits, the other reads wait for their turn in the event loop; once one
+        found the database locked, those that wait and those that come are put aside with it at once and ``_write_later`` writes
+        them all. An error that is not a lock is raised.
         """
         loop = asyncio.get_running_loop()
         if self._loop is not loop:  # another loop (a test, a restarted server): a lock and a task belong to the one that made them

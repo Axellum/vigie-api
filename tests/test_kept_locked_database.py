@@ -19,8 +19,10 @@ import pytest
 
 from app import clock
 from app.collectors import kept as K
+from app.models.vigilance import Vigilance, VigilanceArea
 from app.services import storage_wal
 from app.services.storage_wal import ARCHIVE_COLUMNS, SQLiteWALStorage
+from app.services.vigilance_archive import VigilanceArchive
 
 COUNTRIES = [f"atom:{n:02d}" for n in range(14)]
 
@@ -188,4 +190,52 @@ def test_a_pass_of_the_archive_leaves_the_lock_to_a_writer_that_waits(tmp_path: 
     assert other.execute("SELECT count(*) FROM vigilance_shapes").fetchone() == (3,)
     assert other.execute("SELECT count(*) FROM vigilance_reads").fetchone() == (1,)
     other.close()
+    storage.close()
+
+
+def test_a_small_pass_of_the_archive_does_not_wait(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The usual pass (a new warning, others seen again) is awaited by an answer: no pause in it."""
+    storage = SQLiteWALStorage(db_path=tmp_path / "vigie.db")
+    pauses: list[float] = []
+    monkeypatch.setattr(storage_wal.time, "sleep", pauses.append)
+    row = dict.fromkeys(ARCHIVE_COLUMNS)
+    row.update(id="w", identifier="1", source="test", first_seen_utc=1, last_seen_utc=1, has_texts=1)
+    storage.archive_vigilances([(row, b"payload")], {}, [("w", "1")], [], 5)
+    assert pauses == []
+    storage.close()
+
+
+@pytest.mark.parametrize("cancelled", [False, True], ids=["awaited", "its caller cancelled"])
+async def test_an_older_pass_of_the_archive_never_ends_after_a_newer_one(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cancelled: bool
+) -> None:
+    """Two answers just after a restart: the first pass lists the former version of a warning last, the second its new one first."""
+    monkeypatch.setattr(storage_wal, "ARCHIVE_BATCH", 10)
+    storage = SQLiteWALStorage(db_path=tmp_path / "vigie.db")
+    archive = VigilanceArchive(lambda: storage, keep_days=0)
+    first_batch, sleep = threading.Event(), time.sleep
+
+    def pause(seconds: float) -> None:
+        first_batch.set()
+        sleep(seconds)
+
+    monkeypatch.setattr(storage_wal.time, "sleep", pause)
+
+    def warning(key: str, level: str) -> tuple[Vigilance, None]:
+        area = VigilanceArea(description="z")
+        return Vigilance(id=key, source="dwd", attribution="x", identifier="1", area=area, level_original=level), None
+
+    others = [warning(f"w{n}", "x") for n in range(30)]
+    older = asyncio.create_task(archive.observe([], [*others, warning("changed", "former")], lambda vigilance, _: vigilance))
+    while not first_batch.is_set():
+        await asyncio.sleep(0.001)
+    if cancelled:
+        older.cancel()
+    await archive.observe([], [warning("changed", "new"), *others], lambda vigilance, _: vigilance)
+    await asyncio.gather(older, return_exceptions=True)
+    assert archive.last_error is None
+    with storage._session() as conn:
+        rows = conn.execute("SELECT level_original FROM vigilance_archive WHERE id = 'changed'").fetchall()
+        assert [tuple(row) for row in rows] == [("new",)]
+        assert conn.execute("SELECT count(*) FROM vigilance_archive").fetchone()[0] == 31
     storage.close()

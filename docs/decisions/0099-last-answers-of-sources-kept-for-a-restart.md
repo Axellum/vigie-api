@@ -87,8 +87,10 @@ from each other: 7 writes waited in the 8 threads of the process, the whole `bus
 about 10 s, on a disk with much more to write than usual. The likely one, not observed directly, is the first pass of the archive
 of the warnings after a restart: it writes every warning in force again (about 2,700) and did so in one transaction.
 
-- The archive writes 250 warnings a transaction and leaves the lock 120 ms between two.
-- The kept answers are written one at a time (`KeptAnswers.keep`): one thread at most waits for the lock. An answer that finds the
+- The archive writes 250 warnings a transaction and leaves the lock 120 ms between two. One pass at a time: two
+  passes in batches could otherwise mix, and the older one put back the former text of a warning.
+- The kept answers are written one at a time (`KeptAnswers.keep`): one thread at most waits for the lock, and the
+  other reads wait for their turn without a thread. An answer that finds the
   database locked waits in memory with those that come after it, the newest per key, and is tried again for about ten minutes,
   outside the read it comes from. A restart during that time loses it, as before.
 

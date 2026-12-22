@@ -22,6 +22,7 @@ the warnings of the past can be read again. What is kept is the warning as the A
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import logging
 import os
@@ -149,6 +150,8 @@ class VigilanceArchive:
         self._seen: dict[tuple[str, str], tuple[tuple[Any, ...], float]] = {}  # (id, identifier) -> (fingerprint, last written)
         self._reads: dict[tuple[str, str], int] = {}  # (source key, country) -> the hour (epoch hours) last written
         self._forgot_at = 0.0
+        self._loop: Optional[asyncio.AbstractEventLoop] = None  # the loop ``_turn`` belongs to
+        self._turn = asyncio.Lock()
         self._pruned_at: Optional[float] = None
         self.last_write_utc: Optional[int] = None
         self.last_error: Optional[str] = None
@@ -168,6 +171,23 @@ class VigilanceArchive:
         A warning new or changed is written whole (``finish`` gives it as the API serves it); a warning seen again unchanged has its
         last sighting moved, at most every ``ARCHIVE_TOUCH_S``. Never raises: the archive must not make an answer fail.
         """
+        loop = asyncio.get_running_loop()
+        if self._loop is not loop:  # another loop (a test, a restarted server): a lock belongs to the one that made it
+            self._loop, self._turn = loop, asyncio.Lock()
+        turn = self._turn
+        # In a task of its own: a caller that is cancelled does not leave a thread writing outside the turn.
+        await asyncio.shield(loop.create_task(self._pass(turn, reads, seen, finish)))
+
+    async def _pass(
+        self, turn: asyncio.Lock, reads: list[tuple[str, Optional[str]]], seen: list[Seen], finish: Callable[[Vigilance, Any], Vigilance]
+    ) -> None:
+        """One pass at a time: a pass is written in several transactions, and an older one that ends after a newer one would put
+        back the former text of a warning, for good (``_seen`` would hold the new one). The second one also finds in ``_seen``
+        what the first one wrote."""
+        async with turn:
+            await self._observe(reads, seen, finish)
+
+    async def _observe(self, reads: list[tuple[str, Optional[str]]], seen: list[Seen], finish: Callable[[Vigilance, Any], Vigilance]) -> None:
         try:
             storage = self._current_storage()
             now = clock.wall()

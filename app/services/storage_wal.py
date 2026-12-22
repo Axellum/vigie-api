@@ -834,7 +834,7 @@ class SQLiteWALStorage:
                     )
                 conn.commit()
             for start in range(0, len(touched), ARCHIVE_BATCH):
-                if start or written:
+                if start or len(written) >= ARCHIVE_BATCH:  # a small pass, the usual one, does not wait
                     time.sleep(ARCHIVE_PAUSE_S)
                 conn.executemany(
                     "UPDATE vigilance_archive SET last_seen_utc = ? WHERE id = ? AND identifier = ? AND last_seen_utc < ?",
