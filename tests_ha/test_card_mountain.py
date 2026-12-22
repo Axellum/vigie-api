@@ -72,8 +72,9 @@ def station(avalanches: str | None = "avalanches_chamonix_2026-11-27.json", **kw
 
 
 def render(mountain: Any, *, lang: str = "fr", width: int = 480, stations: Any = None, index: int = 0, error: str | None = None,
-           tab: str | None = None, time: int | None = None, view: int | None = None, now: int = EVENING, runs_all: bool = False) -> dict[str, Any]:
-    config = {"stations": STATIONS if stations is None else stations}
+           tab: str | None = None, time: int | None = None, view: int | None = None, now: int = EVENING, runs_all: bool = False,
+           units: dict[str, Any] | None = None) -> dict[str, Any]:
+    config = {"stations": STATIONS if stations is None else stations, **(units or {})}
     result = subprocess.run(
         ["node", "-e", RUNNER, str(CARD_FILE)],
         input=json.dumps({"lang": lang, "width": width, "now_ms": now * 1000, "home": CHAMONIX, "mountain": mountain, "config": config,

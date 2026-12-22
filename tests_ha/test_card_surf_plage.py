@@ -58,7 +58,7 @@ vm.runInContext(fs.readFileSync(process.argv[1], 'utf8'), context, { filename: '
 context.__input = input;
 process.stdout.write(vm.runInContext(`(() => {
   const i = __input;
-  const config = { type: 'custom:vigie-card', _pages: PAGE_IDS, _beach: 0, beaches: [i.spot_id] };
+  const config = { type: 'custom:vigie-card', _pages: PAGE_IDS, _beach: 0, beaches: [i.spot_id], ...(i.config || {}) };
   const data = { point: i.home, warnings: null, tides: null, normals: null, spot: null, activities: null };
   const c = makeContext(i.lang, i.dark !== false, i.width, data, config);
   c.beach = i.beach; c.beachError = i.error || null; c.spots = [i.near]; c.keptReady = false;
@@ -105,11 +105,11 @@ def beach(*, seabed: Any = SEABED, air: bool = True) -> dict[str, Any]:
 
 
 def render(answer: Any, *, lang: str = "fr", width: int = 480, error: str | None = None, floor_tests: Any = None, now: int = NOW,
-           dark: bool = True) -> dict[str, Any]:
+           dark: bool = True, config: dict[str, Any] | None = None) -> dict[str, Any]:
     result = subprocess.run(
         ["node", "-e", RUNNER, str(CARD_FILE)],
         input=json.dumps({"lang": lang, "width": width, "now_ms": now * 1000, "home": POINT, "beach": answer, "error": error,
-                          "spot_id": SPOT, "near": NEAR, "floor_tests": floor_tests, "dark": dark}),
+                          "spot_id": SPOT, "near": NEAR, "floor_tests": floor_tests, "dark": dark, "config": config}),
         capture_output=True, text=True, encoding="utf-8", check=False,
     )
     assert result.returncode == 0, result.stderr
@@ -216,6 +216,10 @@ def test_only_sea_is_in_the_page_bar_and_the_tabs_share_the_beach() -> None:
     assert 'data-marine-hour="1" aria-pressed="true"' in out["later"]
     assert 'data-marine-profile="1" aria-pressed="true"' in out["ride"]
     assert "nd" in text(out["wind"]) and "km/h" in text(out["windKmh"])
+    # The spread of the gusts is the difference of the two figures written, in either unit.
+    for key, unit in (("wind", "nd"), ("windKmh", "km/h")):
+        mean, gust, spread = (int(re.search(rf"{word} (\d+) {unit}", text(out[key])).group(1)) for word in ("Vent", "Rafales", "Écart des rafales"))
+        assert spread == gust - mean
     assert 'data-marine-unit="1" aria-pressed="true"' in out["windKmh"]
     out = render(None, error="unknown_command")
     assert "Pas de plage à montrer ici" in text(out["surf"]) and "Pas de plage à montrer ici" in text(out["plage"])

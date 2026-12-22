@@ -594,6 +594,11 @@ rain_style: auto             # la pluie des heures et des jours dans les trois s
 wind_style: auto             # le vent des heures et des jours dans les trois styles : auto (le dessin du style, par défaut), band, pills, line ou figures
 sky_animation: false         # true : les gouttes tombent et l'éclair s'allume (jusqu'au sol dans le ciel dessiné, dans les icônes ailleurs)
 icon_style: meridien         # les icônes météo : meridien (celles de l'écran, par défaut), line, duo ou badge
+text_size: normal            # normal, large (15 % plus grand) ou larger (30 %) : toute la carte, qui devient plus haute, sauf la carte de la page Carte et ce qui est posé dessus (moins sur une carte étroite)
+density: normal              # la place autour des blocs et entre eux : normal, compact ou airy (aérée : l'accueil fait alors quelques pixels de plus)
+animations: auto             # none : rien ne bouge (ni gouttes, ni éclairs, ni traînées du vent, ni glissement des marées)
+wind_unit: kmh               # kmh, kn (nœuds), ms (m/s) ou mph ; l'onglet Vent de la page Mer s'ouvre en nœuds, sauf si ms ou mph est demandé
+temp_unit: c                 # c ou f ; une entité météo montrée sur l'accueil garde les siennes
 stations:                    # facultatif : les stations de la page Montagne, 6 au plus, jusqu'à ce que l'éditeur en garde pour l'entrée (voir plus haut)
   - name: Gourette           # le nom affiché
     latitude: 42.96          # la position (l'éditeur la règle sur une carte)

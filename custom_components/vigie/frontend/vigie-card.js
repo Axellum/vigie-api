@@ -52,6 +52,19 @@ const HOME_BLOCKS = ['now', 'sky_band', 'rain_hour', 'season', 'hours', 'days'];
 // Their order on the page (`home_order`, 2026-12-22): the blocks named first, in that order, the others after them in their usual one.
 // Its own key: `home_blocks` was never read as an order, and the form writes it in the order of the ticks, so a card set up before
 // must not be drawn otherwise.
+// The units the figures are written in: what a km/h is worth, the unit in English and in French.
+const WIND_UNITS = { kmh: [1, 'km/h', 'km/h'], kn: [1 / 1.852, 'kn', 'nd'], ms: [1 / 3.6, 'm/s', 'm/s'], mph: [1 / 1.609344, 'mph', 'mph'] };
+const TEMP_UNITS = { c: 1, f: 1 };
+const unitOf = (v, units) => (Object.hasOwn(units, v) ? v : Object.keys(units)[0]);
+// The size of the text (`text_size`): the whole card drawn larger, but the map; the room between the blocks (`density`); and
+// `animations: none`, nothing moves, as when the system asks for less motion.
+const TEXT_SIZES = { normal: 1, large: 1.15, larger: 1.3 }, DENSITIES = ['normal', 'compact', 'airy'], ANIMATIONS = ['auto', 'none'];
+// Never so large that a block has less than TEXT_ROOM_PX: on a narrow card the text grows less, and nothing is cut (`width`, on the screen).
+const TEXT_ROOM_PX = 256;
+const zoomOf = (config, width) => clamp((width - 2) / (TEXT_ROOM_PX + 2 * padOf(config, false)), 1, TEXT_SIZES[unitOf(config?.text_size, TEXT_SIZES)]);
+const densityOf = (config) => (DENSITIES.includes(config?.density) ? config.density : DENSITIES[0]);
+const padOf = (config, wide) => (wide ? 22 : 16) + { normal: 0, compact: -6, airy: 6 }[densityOf(config)];
+const stillOf = (config) => config?.animations === 'none' || !!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
 const homeOrder = (config) => { const first = [...new Set(Array.isArray(config?.home_order) ? config.home_order : [])].filter((b) => HOME_BLOCKS.includes(b)); return [...first, ...HOME_BLOCKS.filter((b) => !first.includes(b))]; };
 // How many hours and days the strips have (`home_hours`, `home_days`); without them, all those of the answer. Never fewer than a strip needs.
 const HOUR_COUNTS = [24, 48, 72], DAY_COUNTS = [5, 7, 10, 14];
@@ -940,6 +953,10 @@ const EDITOR_TEXT = {
     rain_style_help: 'Pour les trois styles. Automatique : un voile pour le ciel dessiné et les nuages, les chiffres seuls pour le classique.',
     wind_style: 'Vent', wind_auto: 'Automatique (le dessin du style)', wind_band: 'Bande teintée par sa force', wind_pills: 'Pastilles', wind_line: 'Courbe et rafales', wind_figures: 'Chiffres seuls',
     wind_style_help: 'Pour les trois styles. Automatique : une bande pour le ciel dessiné, les chiffres seuls pour les nuages et le classique.',
+    text_size: 'Taille du texte', text_normal: 'Normale', text_large: 'Grande', text_larger: 'Très grande', text_size_help: 'La carte entière est dessinée plus grand, et devient plus haute ; la carte de la page Carte garde sa taille, et le texte grandit moins sur une carte étroite.',
+    density: 'Densité', density_normal: 'Normale', density_compact: 'Compacte', density_airy: 'Aérée',
+    animations: 'Animations', animations_auto: 'Selon les autres réglages', animations_none: 'Aucune', animations_help: 'Aucune : ni gouttes, ni éclairs, ni traînées du vent, ni glissement des marées.',
+    wind_unit: 'Unité du vent', temp_unit: 'Unité des températures', temp_unit_help: 'Une entité météo montrée sur l\u2019accueil garde les siennes.',
     sky_animation: 'Pluie et éclair animés', sky_animation_help: 'Dans les trois styles : les gouttes tombent (jusqu\u2019au sol dans le ciel dessiné, dans les icônes ailleurs), l\u2019éclair s\u2019allume de temps en temps ; rien ne bouge si le système demande moins d\u2019animations.',
     forecast_clouds: 'Nuages (comme l\u2019écran Meridien)', forecast_classic: 'Classique (icônes et chiffres)', forecast_sky: 'Ciel dessiné (comme l\u2019écran Meridien)',
     forecast_style_help: 'Les heures et les jours de l\u2019accueil. Nuages : le ciel par étage, la lumière et une courbe des températures, comme l\u2019écran Meridien. Classique : une tuile par heure et par jour, avec son icône, ses températures, sa pluie, son soleil et son vent. Ciel dessiné : le ciel de l\u2019écran Meridien dans une case par heure et par jour (à partir de demain), sous un en-tête doré selon l\u2019ensoleillement, les nuages en haut, les températures dessus, l\u2019arc du soleil rempli de sa lumière, la pluie en voile bleu à son pied et le vent dans une bande teintée par sa force.',
@@ -979,6 +996,10 @@ const EDITOR_TEXT = {
     rain_style_help: 'For the three styles. Automatic: a veil for the drawn sky and the clouds, the figures only for the classic.',
     wind_style: 'Wind', wind_auto: 'Automatic (the style\u2019s drawing)', wind_band: 'Band tinted by its force', wind_pills: 'Pills', wind_line: 'Curve and gusts', wind_figures: 'Figures only',
     wind_style_help: 'For the three styles. Automatic: a band for the drawn sky, the figures only for the clouds and the classic.',
+    text_size: 'Size of the text', text_normal: 'Normal', text_large: 'Large', text_larger: 'Larger', text_size_help: 'The whole card is drawn larger, and gets taller; the map of the Map page keeps its size, and the text grows less on a narrow card.',
+    density: 'Density', density_normal: 'Normal', density_compact: 'Compact', density_airy: 'Airy',
+    animations: 'Animations', animations_auto: 'As the other settings say', animations_none: 'None', animations_help: 'None: no drops, no lightning, no trails of the wind, no sliding of the tides.',
+    wind_unit: 'Unit of the wind', temp_unit: 'Unit of the temperatures', temp_unit_help: 'A weather entity shown on the home page keeps its own.',
     sky_animation: 'Animated rain and lightning', sky_animation_help: 'In the three styles: the drops fall (to the ground in the drawn sky, in the icons elsewhere), the lightning flashes now and then; nothing moves when the system asks for less motion.',
     forecast_clouds: 'Clouds (like the Meridien screen)', forecast_classic: 'Classic (icons and figures)', forecast_sky: 'Drawn sky (like the Meridien screen)',
     forecast_style_help: 'The hours and the days of the home page. Clouds: the sky by level, the light and a temperature curve, as on the Meridien screen. Classic: a tile for each hour and each day, with its icon, its temperatures, its rain, its sunshine and its wind. Drawn sky: the sky of the Meridien screen in a case for each hour and each day (from tomorrow), under a header gilded by the sunshine, the clouds at the top, the temperatures on it, the arc of the sun filled with its light, the rain in a blue veil at its foot and the wind in a band tinted by its force.',
@@ -1049,7 +1070,7 @@ function tempColour(P, t, digits = 0) {
   return (tempDegrees[theme] ||= tempTable(theme))[clamp(v > 0 ? Math.max(1, Math.round(v)) : Math.round(v), TEMP_FROM, TEMP_TO) - TEMP_FROM];
 }
 // A temperature as written, with its degree sign, in its colour.
-const tempSpan = (c, t, digits = 0) => `<span style="color:${tempColour(c.P, t, digits)}">${c.fmt(t, digits)}°</span>`;
+const tempSpan = (c, t, digits = 0) => `<span style="color:${tempColour(c.P, t, digits)}">${c.deg(t, digits)}°</span>`;
 // The freezing point on the curves of temperatures of a strip: a dashed line at 0 °C across it, in the colour of 0 °C, "0°" at its
 // left end, where the curves go through 0 °C (`vals`, their temperatures: one below 0 and one above), not only their scale. It
 // gives way, 2 px each side, to the figures written across it (`holes`, their boxes `figureBox`): in the colour of 0 °C, its dashes
@@ -1063,7 +1084,7 @@ const freezeLine = (P, vals, y, x1, holes = [], label = null) => {
   for (const [a, b] of gaps) { if (a > x) d += `M${r1(x)} ${r1(y)}H${r1(a)}`; x = Math.max(x, b); }
   if (x < x1) d += `M${r1(x)} ${r1(y)}H${r1(x1)}`;
   return (gaps.length ? `<path d="${d}" fill="none"` : `<line x1="0" y1="${r1(y)}" x2="${r1(x1)}" y2="${r1(y)}"`) + ` stroke="${col}" stroke-width="1.3" stroke-dasharray="5 4"/>` +
-    `<text x="3" y="${r1(y - 3)}" font-size="10" font-weight="700" fill="${label || col}">0\u00b0</text>`;
+    `<text x="3" y="${r1(y - 3)}" font-size="10" font-weight="700" fill="${label || col}">${P.freezing || 0}\u00b0</text>`;
 };
 // The box of a temperature `txt` written `fs` px tall, its middle at `x`, the top of its label at `top` (Roboto: a digit 0.56 of the
 // size, the minus 0.55, the degree 0.38, and 2 px; the line 1.2 of the size).
@@ -1456,14 +1477,15 @@ function clockOf(lang, offsetAt) {
 function makeContext(lang, dark, width, data, config) {
   const P = { ...(dark ? PALETTES.dark : PALETTES.light), iconStyle: config?.icon_style }; // the icons drawn in the style chosen
   const wide = width >= WIDE_PX;
-  const pad = wide ? 22 : 16;
+  const density = densityOf(config), pad = padOf(config, wide);
   const W = Math.max(240, Math.floor(width - 2 * pad));
   const point = data?.point || null;
   const offset = num(point?.utc_offset_s) ? point.utc_offset_s : -new Date().getTimezoneOffset() * 60;
   const now = Math.floor(Date.now() / 1000);
   const t = (key, vars = {}) => {
     const s = TEXT[lang]?.[key] ?? TEXT.en[key] ?? key;
-    return typeof s === 'string' ? s.replace(/\{(\w+)\}/g, (_, k) => (vars[k] ?? '')) : s;
+    if (typeof s !== 'string') return s;
+    return (spdUnit === 'kmh' ? s : s.replaceAll('km/h', WIND_UNITS[spdUnit][lang === 'fr' ? 2 : 1])).replace(/\{(\w+)\}/g, (_, k) => (vars[k] ?? ''));
   };
   // An unknown value is written as nothing, never a dash (the owner, 2026-12-20: "enlève le tiret"): its callers leave out its words.
   const fmt = (v, digits = 0) => {
@@ -1471,6 +1493,11 @@ function makeContext(lang, dark, width, data, config) {
     const s = digits ? String(Math.round(v * 10 ** digits) / 10 ** digits) : String(Math.round(v));
     return (lang === 'fr' ? s.replace('.', ',') : s).replace('-', '\u2212'); // the sign of a figure, never a hyphen
   };
+  // The units of the card (`wind_unit`, `temp_unit`): every figure is kept, coloured and compared in km/h and \u00b0C, and written in these.
+  const spdUnit = unitOf(config?.wind_unit, WIND_UNITS), degUnit = unitOf(config?.temp_unit, TEMP_UNITS);
+  const spd = (v) => (num(v) ? fmt(v * WIND_UNITS[spdUnit][0]) : ''), degOf = (v) => (degUnit === 'f' ? v * 1.8 + 32 : v);
+  const deg = (v, digits = 0) => (num(v) ? fmt(degOf(v), digits) : ''), degGap = (v) => (degUnit === 'f' ? v * 1.8 : v);
+  P.freezing = degOf(0);
   const { local, hm, hourOnly, dayKey } = clockOf(lang, () => offset);
   const dayName = (iso) => {
     const s = new Intl.DateTimeFormat(lang, { weekday: 'short', timeZone: 'UTC' }).format(new Date(`${iso}T12:00:00Z`)).replace('.', '');
@@ -1496,8 +1523,8 @@ function makeContext(lang, dark, width, data, config) {
   const skyRain = rainOf('sky'), skyWind = windOf('sky');
   // The drops fall and the bolts light up (`sky_animation`): in the drawn sky to the ground (`signsIn`), in the icons of the
   // other two styles (`.anim`).
-  const skyMotion = config?.sky_animation === true;
-  return { lang, dark, width, P, wide, pad, W, k, now, offset, point, data, config, normals, inFrance, fullWeather, homeFull, style, styles, blocks, order, rainOf, windOf, skyRain, skyWind, skyMotion, short: shortCard(config), t, fmt, local, hm, hourOnly, dayKey, dayName, monthName, sector };
+  const skyMotion = config?.sky_animation === true && config.animations !== 'none';
+  return { lang, dark, width, P, wide, pad, W, k, now, offset, point, data, config, normals, inFrance, fullWeather, homeFull, style, styles, blocks, order, rainOf, windOf, skyRain, skyWind, skyMotion, density, spd, spdUnit, deg, degOf, degGap, degUnit: degUnit === 'f' ? '\u00b0F' : '\u00b0C', short: shortCard(config), t, fmt, local, hm, hourOnly, dayKey, dayName, monthName, sector };
 }
 
 // ------------------------------------------------------------------------------------------------------------------ blocks
@@ -1574,7 +1601,7 @@ function moment(c, m, scale = 1) {
   return `<div class="moment">${icon(c.P, m.kind, ic)}` +
     (num(m.temp) ? `<span class="temp" style="font-size:${ts}px;color:${tempColour(c.P, m.temp)}">${c.fmt(m.temp)}°</span>` : '') +
     `<div class="txt">${m.label ? `<span class="l1" style="font-size:${l1}px">${esc(m.label)}</span>` : ''}` +
-    (num(m.feels) ? `<span class="t2" style="font-size:${l2}px">${c.t('feels', { t: tempSpan(c, m.feels) })}</span>` : '') + wind + `</div></div>`;
+    (num(m.feels) ? `<span class="t2" style="font-size:${l2}px">${c.t('feels', { t: `<span style="color:${tempColour(c.P, m.feels)}">${c.fmt(m.feels)}°</span>` })}</span>` : '') + wind + `</div></div>`;
 }
 function momentOfPoint(c) {
   const cur = c.point?.current || {};
@@ -2341,10 +2368,10 @@ function hoursBlock(c, w, cut = 0) {
     });
     b += `${cl}</svg>`;
   }
-  b += `<svg class="ov" style="top:${30 + dC}px" width="${r1(wa)}" height="${74 - cut}" viewBox="0 0 ${r1(wa)} ${74 - cut}" aria-hidden="true"><defs>${tempStops(P, id, temps, wa)}</defs>${freezeLine(P, temps, 66 - cut + (low / amp) * (44 - cut), wa, list.map((x, i) => figureBox(`${c.fmt(x.t)}\u00b0`, 15, pts[i].x, pts[i].y - 21)))}` +
+  b += `<svg class="ov" style="top:${30 + dC}px" width="${r1(wa)}" height="${74 - cut}" viewBox="0 0 ${r1(wa)} ${74 - cut}" aria-hidden="true"><defs>${tempStops(P, id, temps, wa)}</defs>${freezeLine(P, temps, 66 - cut + (low / amp) * (44 - cut), wa, list.map((x, i) => figureBox(`${c.deg(x.t)}\u00b0`, 15, pts[i].x, pts[i].y - 21)))}` +
     `<path d="${smooth(pts)}" fill="none" stroke="url(#${id})" stroke-width="4" stroke-linecap="round"/></svg>`;
   // Each temperature read on its tile where it is written (the tile starts under the header, as the body: `Hb` high).
-  b += list.map((x, i) => `<span class="lb" style="left:${r1(pts[i].x - 22)}px;top:${r1(pts[i].y + 9 + dC)}px;width:44px;font-size:15px;color:${tempOnGlow(P, x.t, glowPaint(P, x.sun, x.day), pts[i].y + 18 + dC, Hb)}">${c.fmt(x.t)}°</span>`).join('');
+  b += list.map((x, i) => `<span class="lb" style="left:${r1(pts[i].x - 22)}px;top:${r1(pts[i].y + 9 + dC)}px;width:44px;font-size:15px;color:${tempOnGlow(P, x.t, glowPaint(P, x.sun, x.day), pts[i].y + 18 + dC, Hb)}">${c.deg(x.t)}°</span>`).join('');
   // The light: its band reaches 4 px into the top of the zone of the rain.
   if (dL) {
     const yL = 98 - cut + dC, hb = dL + 6, top = Math.max(60, ...lit.map((p) => clearSky(c, p.t, p.t + 3600)));
@@ -2365,8 +2392,8 @@ function hoursBlock(c, w, cut = 0) {
   if (WW !== 'figures') b += windOver(c, WW, list.map((x) => ({ v: x.wind, g: x.gust, deg: x.deg })), cw, wa, yWind, Hb);
   else b += cells(n, yWind, list.map((x) => {
     const wc = num(x.wind) ? stripTone(P, 'wind', x.wind) : null, gc = num(x.gust) ? stripTone(P, 'gust', x.gust) : null;
-    const gust = num(x.gust) && num(x.wind) && x.gust >= x.wind + 5 ? `<small style="color:${gc || P.t3};font-weight:700">${c.t('gusts_abbr')}&nbsp;${c.fmt(x.gust)}</small>` : '';
-    return `<div class="vt"><span${wc ? ` style="color:${wc}"` : ''}>${num(x.wind) ? `${num(x.deg) ? arrow(11, x.deg, wc || P.t3) : ''}${c.fmt(x.wind)}` : ''}</span>${gust}</div>`;
+    const gust = num(x.gust) && num(x.wind) && x.gust >= x.wind + 5 ? `<small style="color:${gc || P.t3};font-weight:700">${c.t('gusts_abbr')}&nbsp;${c.spd(x.gust)}</small>` : '';
+    return `<div class="vt"><span${wc ? ` style="color:${wc}"` : ''}>${num(x.wind) ? `${num(x.deg) ? arrow(11, x.deg, wc || P.t3) : ''}${c.spd(x.wind)}` : ''}</span>${gust}</div>`;
   }));
   s += `<div class="pv-b" style="top:${hh}px;width:${r1(wa)}px;height:${Hb}px">${b}</div>`;
   return `<div class="bloc aere${c.skyMotion ? ' anim' : ''}">${s}</div></div></div>`;
@@ -2531,7 +2558,7 @@ function oneCurve(c, C, list, g) {
   const laid = [];
   let labels = '';
   for (const tp of g.daily ? C.daily : C.turns) {
-    const p = xy[tp.i], v = C.pts[tp.i].v, txt = `${c.fmt(v)}°`, fs = tp.top ? 16 : 14, h = fs + 3;
+    const p = xy[tp.i], v = C.pts[tp.i].v, txt = `${c.deg(v)}°`, fs = tp.top ? 16 : 14, h = fs + 3;
     const w = fs * (0.56 * txt.replace(/[^0-9]/g, '').length + (txt.startsWith('\u2212') ? 0.55 : 0) + 0.38) + 2;
     const box = { x: g.daily ? clamp(p.x - w / 2, cw * tp.day + 2, cw * (tp.day + 1) - 2 - w) : clamp(p.x - w / 2, 0, wa - w), y: tp.top ? p.y - 27 : p.y + 7, w, h };
     if (laid.some((q) => box.x < q.x + q.w && q.x < box.x + box.w && box.y < q.y + q.h && q.y < box.y + box.h)) continue;
@@ -2544,9 +2571,9 @@ function oneCurve(c, C, list, g) {
   for (const r of runs) for (const i of r) {
     const d = list[i];
     g.clear?.boxes.push({ x: mx[i].x - 16, y: mx[i].y - 26, w: 32, h: 19 }, { x: mn[i].x - 16, y: mn[i].y + 8, w: 32, h: 17 });
-    holes.push(figureBox(`${c.fmt(d.tmax)}\u00b0`, 16, mx[i].x, mx[i].y - 27), figureBox(`${c.fmt(d.tmin)}\u00b0`, 14, mn[i].x, mn[i].y + 7));
-    labels += `<span class="lb" style="left:${r1(mx[i].x - 22)}px;top:${r1(mx[i].y - 27)}px;width:44px;font-size:16px;color:${ink(d.tmax, mx[i].x, mx[i].y - 17.4, false)}">${c.fmt(d.tmax)}°</span>` +
-      `<span class="lb" style="left:${r1(mn[i].x - 22)}px;top:${r1(mn[i].y + 7)}px;width:44px;font-size:14px;font-weight:500;color:${ink(d.tmin, mn[i].x, mn[i].y + 15.4, false)}">${c.fmt(d.tmin)}°</span>`;
+    holes.push(figureBox(`${c.deg(d.tmax)}\u00b0`, 16, mx[i].x, mx[i].y - 27), figureBox(`${c.deg(d.tmin)}\u00b0`, 14, mn[i].x, mn[i].y + 7));
+    labels += `<span class="lb" style="left:${r1(mx[i].x - 22)}px;top:${r1(mx[i].y - 27)}px;width:44px;font-size:16px;color:${ink(d.tmax, mx[i].x, mx[i].y - 17.4, false)}">${c.deg(d.tmax)}°</span>` +
+      `<span class="lb" style="left:${r1(mn[i].x - 22)}px;top:${r1(mn[i].y + 7)}px;width:44px;font-size:14px;font-weight:500;color:${ink(d.tmin, mn[i].x, mn[i].y + 15.4, false)}">${c.deg(d.tmin)}°</span>`;
   }
   // The "0\u00b0" of the freezing line, its middle 8 px from the left and 7 px above the line, read on the night and the veil there.
   const z = yOf(0) - 7, zeroInk = g.ink ? g.ink(0, 8, z, nightsAt(8, z).flatMap((night) => [null, veilAt(z - 7), veilAt(z + 7)].map((veil) => [night, veil]))) : null;
@@ -2699,12 +2726,12 @@ function daysBlock(c, w, nMax, cut = 0, rest = 0) {
   else b += `<svg class="ov" style="top:0" width="${r1(wa)}" height="${176 - cut + dC + sh - k + top0}" viewBox="0 0 ${r1(wa)} ${176 - cut + dC + sh - k + top0}" aria-hidden="true"><defs>` +
     `<linearGradient id="${id}b" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${tempColour(P, mean('tmax'))}" stop-opacity=".2"/><stop offset="1" stop-color="${tempColour(P, mean('tmin'))}" stop-opacity=".16"/></linearGradient>` +
     tempStops(P, `${id}x`, list.map((d) => d.tmax), wa) + tempStops(P, `${id}n`, list.map((d) => d.tmin), wa) + '</defs>' +
-    freezeLine(P, list.flatMap((d) => [d.tmax, d.tmin]), yOf(0), wa, list.flatMap((d, i) => [figureBox(`${c.fmt(d.tmax)}\u00b0`, 16, mx[i].x, mx[i].y - 27), figureBox(`${c.fmt(d.tmin)}\u00b0`, 14, mn[i].x, mn[i].y + 7)])) +
+    freezeLine(P, list.flatMap((d) => [d.tmax, d.tmin]), yOf(0), wa, list.flatMap((d, i) => [figureBox(`${c.deg(d.tmax)}\u00b0`, 16, mx[i].x, mx[i].y - 27), figureBox(`${c.deg(d.tmin)}\u00b0`, 14, mn[i].x, mn[i].y + 7)])) +
     `<path d="${band}" fill="url(#${id}b)"/><path d="${maxD}" fill="none" stroke="url(#${id}x)" stroke-width="4" stroke-linecap="round"/>` +
     `<path d="${minD}" fill="none" stroke="url(#${id}n)" stroke-width="3" stroke-linecap="round"/>` +
     list.map((d, i) => dot(mx[i], tempColour(P, d.tmax)) + dot(mn[i], tempColour(P, d.tmin))).join('') + '</svg>';
-  if (!C) b += list.map((d, i) => `<span class="lb" style="left:${r1(mx[i].x - 22)}px;top:${r1(mx[i].y - 27)}px;width:44px;font-size:16px;color:${dayInk(d.tmax, mx[i].x, mx[i].y - 17.4)}">${c.fmt(d.tmax)}°</span>` +
-    `<span class="lb" style="left:${r1(mn[i].x - 22)}px;top:${r1(mn[i].y + 7)}px;width:44px;font-size:14px;font-weight:500;color:${dayInk(d.tmin, mn[i].x, mn[i].y + 15.4)}">${c.fmt(d.tmin)}°</span>`).join('');
+  if (!C) b += list.map((d, i) => `<span class="lb" style="left:${r1(mx[i].x - 22)}px;top:${r1(mx[i].y - 27)}px;width:44px;font-size:16px;color:${dayInk(d.tmax, mx[i].x, mx[i].y - 17.4)}">${c.deg(d.tmax)}°</span>` +
+    `<span class="lb" style="left:${r1(mn[i].x - 22)}px;top:${r1(mn[i].y + 7)}px;width:44px;font-size:14px;font-weight:500;color:${dayInk(d.tmin, mn[i].x, mn[i].y + 15.4)}">${c.deg(d.tmin)}°</span>`).join('');
   // The light: its band reaches 2 px into the top of the zone of the rain.
   if (dL) {
     const yL = 179 - cut + dC + sh - k + top0, hb = dL - 1, top = Math.max(60, ...lit.map((p) => clearSky(c, p.a, p.a + 10800)));
@@ -2722,8 +2749,8 @@ function daysBlock(c, w, nMax, cut = 0, rest = 0) {
     const txt = mm === null ? '' : wet ? `${mm < 1 ? c.fmt(mm, 1) : c.fmt(mm)}&nbsp;mm` : c.t('dry');
     const gc = num(info[i].gust) ? stripTone(P, 'gust', info[i].gust) : null, wc = num(d.wind_max) ? stripTone(P, 'wind', d.wind_max) : null;
     return `<div class="db">${am ? `<b class="dm" style="color:${wet ? dayRainTone(c, d) : P.t3}">${txt}</b>` : ''}` +
-      (WW !== 'figures' ? '' : `<span class="vt2"${wc ? ` style="color:${wc}"` : ''}>${num(info[i].deg) && num(d.wind_max) && roomy(d.wind_max) ? arrow(9, info[i].deg, wc || P.t3) : ''}${num(d.wind_max) ? `${c.fmt(d.wind_max)}<small>${c.t('kmh')}</small>` : ''}</span>`) +
-      (hasG && num(info[i].gust) ? `<span class="pc rf" style="color:${gc || P.t3};font-weight:700">${c.t('gusts_abbr')} ${c.fmt(info[i].gust)}</span>` : '') + '</div>';
+      (WW !== 'figures' ? '' : `<span class="vt2"${wc ? ` style="color:${wc}"` : ''}>${num(info[i].deg) && num(d.wind_max) && roomy(d.wind_max) ? arrow(9, info[i].deg, wc || P.t3) : ''}${num(d.wind_max) ? `${c.spd(d.wind_max)}<small>${c.t('kmh')}</small>` : ''}</span>`) +
+      (hasG && num(info[i].gust) ? `<span class="pc rf" style="color:${gc || P.t3};font-weight:700">${c.t('gusts_abbr')} ${c.spd(info[i].gust)}</span>` : '') + '</div>';
   }));
   // The wind in its way under the amounts, without its unit ("18 km/h" and its gust went past a column of 54 px, 2026-12-20), its
   // direction where the column has the room.
@@ -2840,7 +2867,7 @@ function hoursClassic(c, w, cut = 0) {
   const RW = c.rainOf('classic'), WW = c.windOf('classic'), [RZ, rz] = CLASSIC_ZONE[RW], WZ = WW === 'figures' ? 0 : WIND_H[WW] + 4;
   const gusty = (x) => num(x.gust) && num(x.wind) && x.gust >= x.wind + 5, hasG = WW === 'figures' && cut <= 14 && list.some(gusty);
   const base = (hasG ? 156 : 142) + (hasUv ? 14 : 0) - (WZ ? 16 : 0), H0 = Math.max(base - 26, base - cut), H = H0 + RZ + WZ;
-  const legend = `<span class="klg">${drop(10, stripTone(P, 'rain', 1))}mm<i class="sw" style="background:linear-gradient(to right,${SCALES.wind.from.map((v) => stripTone(P, 'wind', v)).join(',')})"></i>km/h</span>`;
+  const legend = `<span class="klg">${drop(10, stripTone(P, 'rain', 1))}mm<i class="sw" style="background:linear-gradient(to right,${SCALES.wind.from.map((v) => stripTone(P, 'wind', v)).join(',')})"></i>${c.t('kmh')}</span>`;
   let s = opensDay(c, 'h', c.t('hours_each', { n: 1, h: n * S.step }), legend) + `<div class="defil"${stripCols(c, list.map((x) => x.ts), cw)} data-defil="h"><div class="cols" style="width:${r1(wa)}px;height:${H}px">` +
     list.map((x, i) => stripTile(cw * i, cw, hh, H - hh, tileBg(P, x.day), 10)).join('') + stripRing(c, cw, H, 11);
   s += stripHeads(c, n, cw, hh, hourSuns(c, list), hourHeads(c, list), hourHeadInks(c, list));
@@ -2854,10 +2881,10 @@ function hoursClassic(c, w, cut = 0) {
       : num(x.p) && x.p >= 10 ? `<span class="kp" style="color:${stripTone(P, 'chance', x.p) || P.t3};font-weight:500">${x.p}&nbsp;%</span>` : '<span class="kp"></span>';
     const u = x.day ? uv.get(x.ts) : null, uvs = hasUv ? `<span class="kuvl">${uvChip(c, u)}</span>` : '';
     const gc = num(x.gust) ? stripTone(P, 'gust', x.gust) : null, wc = num(x.wind) ? stripTone(P, 'wind', x.wind) : null;
-    const gust = hasG ? `<small class="kg"${gc ? ` style="color:${gc};font-weight:700"` : ''}>${gusty(x) ? `${c.t('gusts_abbr')} ${c.fmt(x.gust)}` : ''}</small>` : '';
+    const gust = hasG ? `<small class="kg"${gc ? ` style="color:${gc};font-weight:700"` : ''}>${gusty(x) ? `${c.t('gusts_abbr')} ${c.spd(x.gust)}` : ''}</small>` : '';
     // An unknown value is left out, never a dash (the owner, 2026-12-20: "take the dash away").
-    return `<div class="kc kce">${icon(P, x.kind, 30)}<span class="kt" style="color:${tempColour(P, x.t)}">${num(x.t) ? `${c.fmt(x.t)}°` : ''}</span>${rain}${uvs}` +
-      (WZ ? '' : `<span class="kv"${wc ? ` style="color:${wc}"` : ''}>${num(x.wind) ? `${num(x.deg) ? arrow(11, x.deg, wc || P.t3) : ''}${c.fmt(x.wind)}` : ''}</span>`) + `${gust}</div>`;
+    return `<div class="kc kce">${icon(P, x.kind, 30)}<span class="kt" style="color:${tempColour(P, x.t)}">${num(x.t) ? `${c.deg(x.t)}°` : ''}</span>${rain}${uvs}` +
+      (WZ ? '' : `<span class="kv"${wc ? ` style="color:${wc}"` : ''}>${num(x.wind) ? `${num(x.deg) ? arrow(11, x.deg, wc || P.t3) : ''}${c.spd(x.wind)}` : ''}</span>`) + `${gust}</div>`;
   }).join('') + '</div>';
   if (RZ) {
     const t0 = list[0].ts, t1 = t0 + n * L, id = uid(), sl = rainSlices(c).filter((q) => q.to > t0 && q.from < t1).map((q) => ({ from: Math.max(q.from, t0), to: Math.min(q.to, t1), r: q.wet ? Math.max(q.r, 0.1) : 0 }));
@@ -2889,7 +2916,7 @@ function daysClassic(c, w, nMax, cut = 0, rest = 0) {
     return `${i === 0 ? c.t('today_short') : `${c.dayName(d.date)} ${Number(d.date.slice(8))}`}${lv ? boltInline(13, stormColour(P, lv)) : ''}`;
   }), list.map((d, i) => (i === 0 && !c.dark ? P.accent : stripHeadInk(c))));
   s += `<div class="gr kl" style="top:${hh}px;height:${H0 - hh}px;grid-template-columns:repeat(${n},minmax(0,1fr))">` + list.map((d, i) => {
-    const deg = (v, b) => (num(v) ? (b ? `<b style="color:${tempColour(P, v)}">${c.fmt(v)}°</b>` : `<span style="color:${tempColour(P, v)}">${c.fmt(v)}°</span>`) : '');
+    const deg = (v, b) => (num(v) ? (b ? `<b style="color:${tempColour(P, v)}">${c.deg(v)}°</b>` : `<span style="color:${tempColour(P, v)}">${c.deg(v)}°</span>`) : '');
     const temps = `<span class="kx">${deg(d.tmax, true)}${deg(d.tmin, false)}</span>`;
     let rain = '<span class="kr"></span>';
     if (num(d.snowfall_cm) && d.snowfall_cm >= 1) {
@@ -2906,9 +2933,9 @@ function daysClassic(c, w, nMax, cut = 0, rest = 0) {
     const sun = sc ? `<span class="ks" style="color:${sc}">${sunDot(12, sc)}${sunHoursText(c, d.sunshine_h, cw < 64)}</span>` : '<span class="ks"></span>';
     const uvs = hasUv ? `<span class="kuvl">${uvChip(c, d.uv_max)}</span>` : '';
     const wc = num(d.wind_max) ? stripTone(P, 'wind', d.wind_max) : null;
-    const wind = WZ ? '' : `<span class="vt2"${wc ? ` style="color:${wc}"` : ''}>${num(d.wind_max) ? `${num(info[i].deg) ? arrow(9, info[i].deg, wc || P.t3) : ''}${c.fmt(d.wind_max)}<small>${c.t('kmh')}</small>` : ''}</span>`;
+    const wind = WZ ? '' : `<span class="vt2"${wc ? ` style="color:${wc}"` : ''}>${num(d.wind_max) ? `${num(info[i].deg) ? arrow(9, info[i].deg, wc || P.t3) : ''}${c.spd(d.wind_max)}<small>${c.t('kmh')}</small>` : ''}</span>`;
     const gc = num(info[i].gust) ? stripTone(P, 'gust', info[i].gust) : null;
-    const gust = hasG ? `<small class="kg"${gc ? ` style="color:${gc};font-weight:700"` : ''}>${num(info[i].gust) ? `${c.t('gusts_abbr')} ${c.fmt(info[i].gust)}` : ''}</small>` : '';
+    const gust = hasG ? `<small class="kg"${gc ? ` style="color:${gc};font-weight:700"` : ''}>${num(info[i].gust) ? `${c.t('gusts_abbr')} ${c.spd(info[i].gust)}` : ''}</small>` : '';
     return `<div class="kc kce">${icon(P, wmoKind(d.code), 38)}${temps}${rain}${sun}${uvs}${wind}${gust}</div>`;
   }).join('') + '</div>';
   if (RZ) {
@@ -3522,14 +3549,14 @@ function windBand(c, list, x, w, y) {
     const v = num(e.v) ? e.v : null, g = num(e.g) ? e.g : null;
     svg += `<rect x="${r1(x(i) + 3)}" y="${y}" width="${r1(w(i) - 6)}" height="22" rx="6" fill="${windForce(Math.max(v ?? 0, (g ?? 0) * 0.6))}"/>`;
     if (v === null) return '<div class="wf"></div>';
-    const gust = g !== null && g >= v + 5 ? (e.first ? `<small class="wg">&nbsp;${c.t('gusts_abbr')}&nbsp;${c.fmt(g)}</small>` : `<small class="wg gch">${c.fmt(g)}</small>`) : '';
-    return `<div class="wf">${num(e.deg) ? arrow(11, e.deg, '#FFFFFF') : ''}${c.fmt(v)}${e.first || e.day ? `<small>&nbsp;${c.t('kmh')}</small>` : ''}${gust}</div>`;
+    const gust = g !== null && g >= v + 5 ? (e.first ? `<small class="wg">&nbsp;${c.t('gusts_abbr')}&nbsp;${c.spd(g)}</small>` : `<small class="wg gch">${c.spd(g)}</small>`) : '';
+    return `<div class="wf">${num(e.deg) ? arrow(11, e.deg, '#FFFFFF') : ''}${c.spd(v)}${e.first || e.day ? `<small>&nbsp;${c.t('kmh')}</small>` : ''}${gust}</div>`;
   });
   return { svg, cells, h: 24, at: 0 };
 }
 // The gust after the speed, in a small chip ("gusts 21" in the case of now), in its colour when strong (`gustColour`), else grey;
 // without its dark chip on the tiles of the light theme (`flat`), where its grey read on it at less than 4.5:1.
-const gustAfter = (c, e, I, flat = false, tone = (x) => x) => (num(e.g) && num(e.v) && e.g >= e.v + 5 ? `<small class="wg${e.first ? '' : flat ? ' gfl' : ' gch'}" style="color:${tone(gustColour(I, e.g) || I.t3)}">${e.first ? `&nbsp;${c.t('gusts_abbr')}&nbsp;` : ''}${c.fmt(e.g)}</small>` : '');
+const gustAfter = (c, e, I, flat = false, tone = (x) => x) => (num(e.g) && num(e.v) && e.g >= e.v + 5 ? `<small class="wg${e.first ? '' : flat ? ' gfl' : ' gch'}" style="color:${tone(gustColour(I, e.g) || I.t3)}">${e.first ? `&nbsp;${c.t('gusts_abbr')}&nbsp;` : ''}${c.spd(e.g)}</small>` : '');
 // The inks of a way of the wind on the tiles of the classic and clouds styles, made to read at 4.5:1 on `grounds`: the arrow in the
 // ink of the figures, the unit, the gust (`tone`). In the drawn sky, the inks of its palette as they were.
 const tilesInks = (I, onTiles, grounds) => {
@@ -3543,7 +3570,7 @@ function windPills(c, list, x, w, y, onTiles = false) {
   let svg = '';
   const cells = list.map((e, i) => {
     svg += `<rect x="${r1(x(i) + 4)}" y="${y}" width="${r1(w(i) - 8)}" height="24" rx="12" fill="${pill}"/>`;
-    return num(e.v) ? `<div class="wp">${num(e.deg) ? arrow(11, e.deg, K.arrow) : ''}${c.fmt(e.v)}${e.first || e.day ? `<small${K.unit}>&nbsp;${c.t('kmh')}</small>` : ''}${gustAfter(c, e, I, onTiles && !c.dark, K.tone)}</div>` : '<div class="wp"></div>';
+    return num(e.v) ? `<div class="wp">${num(e.deg) ? arrow(11, e.deg, K.arrow) : ''}${c.spd(e.v)}${e.first || e.day ? `<small${K.unit}>&nbsp;${c.t('kmh')}</small>` : ''}${gustAfter(c, e, I, onTiles && !c.dark, K.tone)}</div>` : '<div class="wp"></div>';
   });
   return { svg, cells, h: 26, at: 0 };
 }
@@ -3559,7 +3586,7 @@ function windLine(c, list, x, w, y, mid, onTiles = false) {
   let svg = `<path d="${smooth(pg)}${smooth(pw.slice().reverse()).replace(/^M/, ' L')} Z" fill="${shade}" fill-opacity=".3"/>` +
     `<path d="${smooth(pw)}" fill="none" stroke="${ink}" stroke-width="2.2" stroke-linecap="round"/>` + pw.map((p) => `<circle cx="${r1(p.x)}" cy="${r1(p.y)}" r="2.2" fill="${ink}"/>`).join('');
   list.forEach((e, i) => { const k = num(e.g) ? gustColour(I, e.g) : null; if (k) svg += `<circle cx="${r1(pg[i].x)}" cy="${r1(pg[i].y)}" r="2" fill="${K.tone(k)}"/>`; });
-  const cells = list.map((e) => (num(e.v) ? `<div class="wl">${num(e.deg) ? arrow(10, e.deg, K.arrow) : ''}${c.fmt(e.v)}${e.first ? `<small${K.unit}>&nbsp;${c.t('kmh')}</small>` : ''}${gustAfter(c, e, I, onTiles && !c.dark, K.tone)}</div>` : '<div class="wl"></div>'));
+  const cells = list.map((e) => (num(e.v) ? `<div class="wl">${num(e.deg) ? arrow(10, e.deg, K.arrow) : ''}${c.spd(e.v)}${e.first ? `<small${K.unit}>&nbsp;${c.t('kmh')}</small>` : ''}${gustAfter(c, e, I, onTiles && !c.dark, K.tone)}</div>` : '<div class="wl"></div>'));
   return { svg, cells, h: 32, at: 15 };
 }
 // The wind alone in figures (`wind_style: figures` in the drawn sky): its arrow and its speed in the colour of its step, its gust 5
@@ -3568,8 +3595,8 @@ function windFigures(c, list, x, w, y, I = PALETTES.dark) {
   const cells = list.map((e) => {
     if (!num(e.v)) return '<div class="wn"></div>';
     const wc = stripTone(I, 'wind', e.v) || I.t2, g = num(e.g) && e.g >= e.v + 5 ? e.g : null, gc = g === null ? null : stripTone(I, 'gust', g) || I.t3;
-    return `<div class="wn" style="color:${wc}">${num(e.deg) ? arrow(11, e.deg, wc) : ''}${c.fmt(e.v)}${e.first || e.day ? `<small>&nbsp;${c.t('kmh')}</small>` : ''}` +
-      `${g === null ? '' : `<small class="wg${e.first ? '' : ' gch'}" style="color:${gc}">${e.first ? `&nbsp;${c.t('gusts_abbr')}&nbsp;` : ''}${c.fmt(g)}</small>`}</div>`;
+    return `<div class="wn" style="color:${wc}">${num(e.deg) ? arrow(11, e.deg, wc) : ''}${c.spd(e.v)}${e.first || e.day ? `<small>&nbsp;${c.t('kmh')}</small>` : ''}` +
+      `${g === null ? '' : `<small class="wg${e.first ? '' : ' gch'}" style="color:${gc}">${e.first ? `&nbsp;${c.t('gusts_abbr')}&nbsp;` : ''}${c.spd(g)}</small>`}</div>`;
   });
   return { svg: '', cells, h: 24, at: 3 };
 }
@@ -3705,10 +3732,10 @@ function hoursSky(c, w, cut = 0, give = 0) {
   const mn = Math.min(...temps), mx = Math.max(...temps), amp = Math.max(4, mx - mn), low = (mn + mx) / 2 - amp / 2;
   const pts = temps.map((t, i) => ({ x: mid(i), y: yT + hT - ((t - low) / amp) * hT }));
   const grad = `<linearGradient id="${id}t" gradientUnits="userSpaceOnUse" x1="0" x2="${r1(wa)}" y1="0" y2="0">${temps.map((t, i) => `<stop offset="${r1((pts[i].x / wa) * 100)}%" stop-color="${tempColour(I, t)}"/>`).join('')}</linearGradient>`;
-  const figs = temps.map((t, i) => figureBox(`${c.fmt(t)}\u00b0`, i ? 15 : 18, pts[i].x, pts[i].y - (i ? 21 : 24)));
+  const figs = temps.map((t, i) => figureBox(`${c.deg(t)}\u00b0`, i ? 15 : 18, pts[i].x, pts[i].y - (i ? 21 : 24)));
   svg += `<defs>${grad}</defs>${freezeLine(I, temps, yT + hT + (low / amp) * hT, wa, figs)}<path d="${smooth(pts)}" fill="none" stroke="${SKY.halo}" stroke-opacity=".55" stroke-width="7" stroke-linecap="round"/>` +
     `<path d="${smooth(pts)}" fill="none" stroke="url(#${id}t)" stroke-width="3.2" stroke-linecap="round"/>`;
-  labels += temps.map((t, i) => `<span class="lb" style="left:${r1(pts[i].x - 30)}px;top:${r1(pts[i].y - (i ? 21 : 24))}px;width:60px;font-size:${i ? 15 : 18}px;color:${tempColour(I, t)}">${c.fmt(t)}°</span>`).join('');
+  labels += temps.map((t, i) => `<span class="lb" style="left:${r1(pts[i].x - 30)}px;top:${r1(pts[i].y - (i ? 21 : 24))}px;width:60px;font-size:${i ? 15 : 18}px;color:${tempColour(I, t)}">${c.deg(t)}°</span>`).join('');
   pts.forEach((p, i) => clear.push({ x: p.x - (i ? 16 : 26), y: p.y - (i ? 19 : 22), w: i ? 32 : 52, h: i ? 18 : 22 }));
   // The first case: the light of the hour and its rain at the foot of its sky (the cover of each layer is no longer written beside
   // its cloud, the owner on 2026-12-13: "I do not understand the M 100 %, the B 100 %"; the cloud itself says it).
@@ -3808,11 +3835,11 @@ function daysSky(c, w, nMax, cut = 0, rest = 0) {
   let curve = '';
   const clear = { lines: [], boxes: [] }; // where the falling drops give way (`fallMask`): the curves, their figures
   if (C) curve = oneCurve(cI, { ...C, nights: [] }, list, { cw, wa, n, cut: 0, dC: H - 176, yOf, mx, mn: mnp, id: `${id}x`, dot, on, lo, hi, veil: false, halo: SKY.halo, clear, daily: true });
-  else curve = `<svg class="ov" style="top:0" width="${r1(wa)}" height="${H}" viewBox="0 0 ${r1(wa)} ${H}" aria-hidden="true"><defs>${tempStops(I, `${id}a`, list.map((d) => d.tmax), wa)}${tempStops(I, `${id}b`, list.map((d) => d.tmin), wa)}</defs>${freezeLine(I, list.flatMap((d) => [d.tmax, d.tmin]), yOf(0), wa, list.flatMap((d, i) => [figureBox(`${c.fmt(d.tmax)}\u00b0`, 15, mx[i].x, mx[i].y - 23), figureBox(`${c.fmt(d.tmin)}\u00b0`, 13, mnp[i].x, mnp[i].y + 6)]))}` +
+  else curve = `<svg class="ov" style="top:0" width="${r1(wa)}" height="${H}" viewBox="0 0 ${r1(wa)} ${H}" aria-hidden="true"><defs>${tempStops(I, `${id}a`, list.map((d) => d.tmax), wa)}${tempStops(I, `${id}b`, list.map((d) => d.tmin), wa)}</defs>${freezeLine(I, list.flatMap((d) => [d.tmax, d.tmin]), yOf(0), wa, list.flatMap((d, i) => [figureBox(`${c.deg(d.tmax)}\u00b0`, 15, mx[i].x, mx[i].y - 23), figureBox(`${c.deg(d.tmin)}\u00b0`, 13, mnp[i].x, mnp[i].y + 6)]))}` +
     `<path d="${smooth(mx)}" fill="none" stroke="url(#${id}a)" stroke-width="3.5" stroke-linecap="round"/><path d="${smooth(mnp)}" fill="none" stroke="url(#${id}b)" stroke-width="3" stroke-linecap="round"/>` +
     list.map((d, i) => dot(mx[i], tempColour(I, d.tmax)) + dot(mnp[i], tempColour(I, d.tmin))).join('') + '</svg>' +
-    list.map((d, i) => `<span class="lb" style="left:${r1(mx[i].x - 22)}px;top:${r1(mx[i].y - 23)}px;width:44px;font-size:15px;color:${tempColour(I, d.tmax)}">${c.fmt(d.tmax)}°</span>` +
-      `<span class="lb" style="left:${r1(mnp[i].x - 22)}px;top:${r1(mnp[i].y + 6)}px;width:44px;font-size:13px;font-weight:500;color:${tempColour(I, d.tmin)}">${c.fmt(d.tmin)}°</span>`).join('');
+    list.map((d, i) => `<span class="lb" style="left:${r1(mx[i].x - 22)}px;top:${r1(mx[i].y - 23)}px;width:44px;font-size:15px;color:${tempColour(I, d.tmax)}">${c.deg(d.tmax)}°</span>` +
+      `<span class="lb" style="left:${r1(mnp[i].x - 22)}px;top:${r1(mnp[i].y + 6)}px;width:44px;font-size:13px;font-weight:500;color:${tempColour(I, d.tmin)}">${c.deg(d.tmin)}°</span>`).join('');
   if (!C) {
     clear.lines.push(smooth(mx), smooth(mnp));
     list.forEach((d, i) => clear.boxes.push({ x: mx[i].x - 15, y: mx[i].y - 21, w: 30, h: 18 }, { x: mnp[i].x - 15, y: mnp[i].y + 8, w: 30, h: 16 }));
@@ -4049,8 +4076,8 @@ function gauges(c, row, width = 0) {
   const one = (key, gfx, v, sub, col) => `<div class="jauge" data-g="${key}" style="border-color:${alpha(col, 0.4)};background:${alpha(col, 0.08)}">${gfx}<span><b style="color:${readableOn(col, tintGrounds(c, col, 0.08))}">${v}</b><small>${sub}</small></span></div>`;
   if (num(cur.wind_kmh)) {
     const dir = num(cur.wind_deg) ? c.t('part_dirs')[c.sector(cur.wind_deg)] : '';
-    const gust = num(cur.gust_kmh) ? `${c.t('gusts_abbr')} ${c.fmt(cur.gust_kmh)}` : '';
-    g.push(one('wind', compass(P, sz(28), cur.wind_deg, cur.wind_kmh), `${c.fmt(cur.wind_kmh)}<small> km/h</small>`, [dir, gust].filter(Boolean).join(' · '), windTone(P, cur.wind_kmh)));
+    const gust = num(cur.gust_kmh) ? `${c.t('gusts_abbr')} ${c.spd(cur.gust_kmh)}` : '';
+    g.push(one('wind', compass(P, sz(28), cur.wind_deg, cur.wind_kmh), `${c.spd(cur.wind_kmh)}<small> ${c.t('kmh')}</small>`, [dir, gust].filter(Boolean).join(' · '), windTone(P, cur.wind_kmh)));
   }
   if (num(cur.pressure_hpa)) {
     const n = notch(BARO_FROM, cur.pressure_hpa), tr = pressureTrend(c);
@@ -4078,7 +4105,7 @@ function homeNow(c, w, withGauges = true) {
   const P = c.P, m = momentOfPoint(c), less = c.nowLess || 0;
   c.nowLevel = less; // what the card measures after drawing starts from (_render)
   const words = (k) => `${m.label ? `<b class="wx" style="font-size:${Math.round(15 * Math.min(k, 1.1))}px">${esc(m.label)}</b>` : ''}${num(m.feels) ? `<span>${c.t('feels', { t: tempSpan(c, m.feels) })}</span>` : ''}`;
-  const temp = (fs) => (num(m.temp) ? `<span class="temp" style="font-size:${fs}px;color:${tempColour(P, m.temp)}">${c.fmt(m.temp)}°</span>` : '');
+  const temp = (fs) => (num(m.temp) ? `<span class="temp" style="font-size:${fs}px;color:${tempColour(P, m.temp)}">${c.deg(m.temp)}°</span>` : '');
   if (withGauges && !less && !c.wide && w < 448) {
     const tiny = w < 308, col = tiny ? 90 : clamp(Math.round(w * 0.32), 100, 128); // under 340 px, all a little smaller
     return `<div class="now col"><div class="now-t" style="width:${col}px"><div class="nt">${icon(P, m.kind, tiny ? 30 : 34)}${temp(tiny ? 32 : 36)}</div>${words(tiny ? 0.8 : 0.87)}</div>` +
@@ -4440,7 +4467,7 @@ function quarterBlock(c, w) {
       (lo < 80 && 80 < hi ? `<line x1="0" x2="${r1(w)}" y1="${r1(Y(80))}" y2="${r1(Y(80))}" stroke="${P.orange}" stroke-width="1" stroke-dasharray="4 4" opacity=".6"/>` : '') +
       `<path d="${d} L${r1(pts[pts.length - 1].x)} ${gy + 2} L${r1(pts[0].x)} ${gy + 2} Z" fill="${alpha(P.vent, 0.14)}"/><path d="${d}" fill="none" stroke="${P.vent}" stroke-width="2.5" stroke-linecap="round"/>` +
       `<circle cx="${r1(best.x)}" cy="${r1(best.y)}" r="4.5" fill="var(--vc-carte)" stroke="${hot}" stroke-width="2.5"/></svg>` +
-      `<span class="lb2 pk" style="${best.x > w - 100 ? `right:${r1(w - best.x - 6)}px` : `left:${r1(Math.max(0, best.x - 6))}px`};top:${r1(best.y >= 22 ? best.y - 22 : best.y + 7)}px;color:${hot}">${c.t('peak_at', { v: c.fmt(best.v), t: c.hm(best.ts) })}</span>`;
+      `<span class="lb2 pk" style="${best.x > w - 100 ? `right:${r1(w - best.x - 6)}px` : `left:${r1(Math.max(0, best.x - 6))}px`};top:${r1(best.y >= 22 ? best.y - 22 : best.y + 7)}px;color:${hot}">${c.t('peak_at', { v: c.spd(best.v), t: c.hm(best.ts) })}</span>`;
   }
   const wetAt = rainsAt, mmOf = (x) => (num(x.rain_mm) ? x.rain_mm : 0);
   const runs = [];
@@ -4683,7 +4710,7 @@ function dayTitle(c, iso) {
 }
 const skyWord = (c, code, night) => (night && code === 0 ? (c.lang === 'fr' ? 'Nuit claire' : 'Clear night') : WMO[c.lang]?.[code] ?? '');
 const plain = (s) => String(s).replace(/&nbsp;/g, ' ');
-const degOf = (c, v) => `${c.fmt(v)}°`;
+const degOf = (c, v) => `${c.deg(v)}°`;
 const lowerFirst = (s) => (s ? s.charAt(0).toLowerCase() + s.slice(1) : s);
 // The next 12 hours in one sentence: "Sec ces 12 prochaines heures.", "Sec jusqu'à 18 h, rafales fortes vers 21 h."; '' when the rain of
 // one of them is unknown (nothing is said dry without data). It reads what the tile of the home page that opens this page reads, in the
@@ -4720,7 +4747,7 @@ function wholeDayWords(c, rows) {
     sky = `${what} ${when}${snow || total < 0.5 ? '' : `, ${mmText(c, total)}`}`; // the water of the snow is no height of snow
   }
   const temps = rows.map((r) => r.h.temp), gusts = rows.map((r) => r.h.gust), g = gusts.every(num) ? Math.max(...gusts) : 0; // the strongest of the whole day, never of the hours known alone
-  return `${sky}, ${c.t('day_range', { a: degOf(c, Math.min(...temps)), b: degOf(c, Math.max(...temps)) })}${g >= 50 ? c.t('day_gust_peak', { v: c.fmt(g), t: c.hm(rows[gusts.indexOf(g)].t) }) : ''}.`;
+  return `${sky}, ${c.t('day_range', { a: degOf(c, Math.min(...temps)), b: degOf(c, Math.max(...temps)) })}${g >= 50 ? c.t('day_gust_peak', { v: c.spd(g), t: c.hm(rows[gusts.indexOf(g)].t) }) : ''}.`;
 }
 // What `daily` alone says of a day whose hours are not all served.
 function dailyWords(c, d) {
@@ -4734,7 +4761,7 @@ function dayWindWords(c, d, rows) {
   if (!num(d?.wind_max)) return '';
   const most = (...v) => { const known = v.filter(num); return known.length ? Math.max(...known) : null; };
   const wind = most(d.wind_max, ...rows.map((r) => r.h?.wind)), gust = most(d.gust_max, ...rows.map((r) => r.h?.gust));
-  return `${c.t('day_wind', { v: c.fmt(wind) })}${gust !== null && Math.round(gust) > Math.round(wind) ? c.t('day_wind_gust', { v: c.fmt(gust) }) : ''}.`;
+  return `${c.t('day_wind', { v: c.spd(wind) })}${gust !== null && Math.round(gust) > Math.round(wind) ? c.t('day_wind_gust', { v: c.spd(gust) }) : ''}.`;
 }
 // The band of the days: its icon, its highest and its lowest; the one shown ringed in green.
 function dayBand(c, D) {
@@ -4763,8 +4790,8 @@ function dayHour(c, D, r, lanes, far) {
   }
   const temp = `${num(h.code) ? icon(P, atNight(wmoKind(h.code), !r.night), 32) : ''}${num(h.temp) ? `<b style="color:${tempColour(P, h.temp)}">${degOf(c, h.temp)}</b>` : ''}`;
   const rain = num(h.mm) ? `${drop(15, P.pluie)}<span${h.mm >= 0.1 ? ` style="color:${P.pluie}"` : ''}>${h.mm >= 0.1 ? mmText(c, h.mm) : c.t('dry')}</span>` : '';
-  const gust = num(h.gust) ? `${c.t('gusts_abbr')}&nbsp;${c.fmt(h.gust)}` : '';
-  const wind = far ? '' : col(num(h.wind) ? `${num(h.deg) ? arrow(15, h.deg, P.vent) : ''}<span>${c.fmt(h.wind)}&nbsp;km/h</span>` : '', [num(h.deg) ? c.t('part_dirs')[c.sector(h.deg)] : '', gust].filter(Boolean).join(' · '));
+  const gust = num(h.gust) ? `${c.t('gusts_abbr')}&nbsp;${c.spd(h.gust)}` : '';
+  const wind = far ? '' : col(num(h.wind) ? `${num(h.deg) ? arrow(15, h.deg, P.vent) : ''}<span>${c.spd(h.wind)}&nbsp;${c.t('kmh')}</span>` : '', [num(h.deg) ? c.t('part_dirs')[c.sector(h.deg)] : '', gust].filter(Boolean).join(' · '));
   return `${s}<div class="jr-l">${col(temp, num(h.feels) ? c.t('feels', { t: tempSpan(c, h.feels) }) : '')}${col(rain, num(h.p) ? c.t('day_chance', { n: c.fmt(h.p) }) : '')}${wind}</div>`;
 }
 // The ribbon of the 24 hours, a column each, tinted by its sun (gold) or its night (blue): the sky (an icon, the clouds by level), the
@@ -4819,7 +4846,7 @@ function dayRibbon(c, D, index, dayWind) {
   if (winds.length > 1) {
     const top = Math.max(1, ...winds.map((x) => x.v)) * 1.05, pts = winds.map((x) => ({ x: xC(x.i), y: 240 - (x.v / top) * 20 }));
     s += name('day_wind_k', 232) + `<path d="${smooth(pts)}" fill="none" stroke="${P.vent}" stroke-width="2.6" stroke-linecap="round"/>`;
-    if (g >= 0) late += `<text x="${r1(clamp(xC(gusts.indexOf(g)), gx + 34, w - G.right - 34))}" y="212" font-size="11" fill="${P.texte}" ${mid} ${halo}>${c.t('gusts_abbr')} ${c.fmt(g)} km/h</text>`;
+    if (g >= 0) late += `<text x="${r1(clamp(xC(gusts.indexOf(g)), gx + 34, w - G.right - 34))}" y="212" font-size="11" fill="${P.texte}" ${mid} ${halo}>${c.t('gusts_abbr')} ${c.spd(g)} ${c.t('kmh')}</text>`;
     rows.forEach((r, i) => { if (i % 3 === 1 && num(r.h?.deg)) s += `<g transform="translate(${r1(xC(i) - 5)},246)">${arrow(10, r.h.deg, P.vent)}</g>`; });
   } else if (dayWind) { s += name('day_wind_k', 226); late += word(plain(dayWind), gx + 4, 220, P.texte, halo) + word(c.t('day_too_far'), gx + 4, 236, P.texte, halo); }
   const said = c.hourOnly(rows[index].t), pw = Math.max(34, said.length * 7 + 12), px = clamp(xc - pw / 2, 0, w - pw);
@@ -5046,7 +5073,7 @@ function beachTideWords(c, B, H0) {
 function beachHead(c, B, name, H0) {
   const parts = beachTideWords(c, B, H0);
   const sst = B?.water?.sea_surface_temperature_c;
-  const water = num(sst) ? `<div class="beau"><small>${c.t('water')}</small><b style="color:${tempColour(c.P, sst)}">${c.fmt(sst)}°</b></div>` : '';
+  const water = num(sst) ? `<div class="beau"><small>${c.t('water')}</small><b style="color:${tempColour(c.P, sst)}">${c.deg(sst)}°</b></div>` : '';
   return `<div class="bh"><div class="bht"><b>${esc(name)}</b>${parts.length ? `<span>${parts.join(' · ')}</span>` : ''}</div>${water}</div>`;
 }
 
@@ -5079,8 +5106,8 @@ function beachTiles(c, B, H0, level = 0, pad = 6, toParts = false) {
     const rel = { onshore: ['wind_onshore', P.orange], offshore: ['wind_offshore', P.vert], cross_shore: ['wind_cross_shore', P.t2] }[rk];
     const k = rel && !(tight && rk === 'cross_shore') ? `${c.t('wind_k')} <b style="color:${rel[1]}">${c.t(rel[0])}</b>` : c.t('wind_k');
     const gc = num(wd.gust_kmh) ? gustColour(P, wd.gust_kmh) : null;
-    const g = num(wd.gust_kmh) ? `${c.t('gusts')} <b${gc ? ` style="color:${gc}"` : ''}>${c.fmt(wd.gust_kmh)}</b>` : '';
-    tiles.push(tile(k, `${c.fmt(wd.speed_kmh)}&nbsp;${c.t('kmh')}`, line(g, dir(wd.from_deg)), P.vent, wd.from_deg));
+    const g = num(wd.gust_kmh) ? `${c.t('gusts')} <b${gc ? ` style="color:${gc}"` : ''}>${c.spd(wd.gust_kmh)}</b>` : '';
+    tiles.push(tile(k, `${c.spd(wd.speed_kmh)}&nbsp;${c.t('kmh')}`, line(g, dir(wd.from_deg)), P.vent, wd.from_deg));
   }
   if (onBaineCoast(B?.spot)) {
     const w = baineWindow(extremesOf(B), c.now);
@@ -5167,7 +5194,7 @@ function beachTable(c, B, cellH) {
   s += `<span class="l">${c.t('row_waves')}</span>` + list.map((x) => (num(x.waves?.height_m) ? cell(waveBg(x.waves.height_m), c.fmt(x.waves.height_m, 1)) : cell('', ''))).join('');
   s += `<span class="l">${c.t('row_period')}</span>` + list.map((x) => (num(x.waves?.period_s) ? cell(tone(P.t4, 0.12), c.fmt(x.waves.period_s)) : cell('', ''))).join('');
   s += `<span class="l">${c.t('row_wind')}</span>` + list.map((x) => (num(x.wind?.speed_kmh)
-    ? cell(windBg(x.wind.speed_kmh), `${num(x.wind.from_deg) ? arrow(9, x.wind.from_deg, P.texte) : ''}${c.fmt(x.wind.speed_kmh)}`) : cell('', ''))).join('');
+    ? cell(windBg(x.wind.speed_kmh), `${num(x.wind.from_deg) ? arrow(9, x.wind.from_deg, P.texte) : ''}${c.spd(x.wind.speed_kmh)}`) : cell('', ''))).join('');
   return `<div class="bloc">${section(c.t('next_hours'), c.t('every_3h'))}<div class="btab" style="grid-template-columns:62px repeat(${list.length},minmax(0,1fr))">${s}</div></div>`;
 }
 
@@ -5398,7 +5425,7 @@ function pageNormal(c) {
     // Said only when the night and the day differ by a degree or more, the larger of the two past the degree.
     if (Math.abs(mean) > 1 && num(upMax) && num(upMin) && Math.abs(Math.abs(upMin) - Math.abs(upMax)) >= 1) {
       const night = Math.abs(upMin) > Math.abs(upMax), d = night ? upMin : upMax;
-      mostly = `<div class="sous">${c.t(night ? 'mostly_night' : 'mostly_day', { d: c.fmt(Math.abs(d), 1), where: c.t(d >= 0 ? 'above_normal' : 'below_normal') })}</div>`;
+      mostly = `<div class="sous">${c.t(night ? 'mostly_night' : 'mostly_day', { d: c.fmt(c.degGap(Math.abs(d)), 1), where: c.t(d >= 0 ? 'above_normal' : 'below_normal') })}</div>`;
     }
   }
   const recordMs = N.records?.gust_ms?.value, record = num(recordMs) ? recordMs * 3.6 : null;
@@ -5427,7 +5454,7 @@ function pageNormal(c) {
     const age = num(sw.measured_utc) ? Math.max(0, Math.round((c.now - sw.measured_utc) / 60)) : null;
     const dir = num(sw.wind_from_deg) ? TEXT[c.lang].dir_from[c.sector(sw.wind_from_deg)] : '';
     windBlock = title(c.t('measured_wind'), num(age) ? c.t('ago', { n: age }) : '') +
-      `<div style="display:flex;align-items:center;gap:8px;font-size:16px">${num(sw.wind_from_deg) ? arrow(18, sw.wind_from_deg, P.vent) : ''}<span><b style="color:${P.vent}">${c.fmt(sw.wind_speed_kmh)}</b>&nbsp;km/h${num(sw.wind_gust_kmh) ? ` · ${c.t('gusts')} <b style="color:${P.vent}">${c.fmt(sw.wind_gust_kmh)}</b>` : ''}${dir ? ` · ${dir}` : ''}</span></div>` +
+      `<div style="display:flex;align-items:center;gap:8px;font-size:16px">${num(sw.wind_from_deg) ? arrow(18, sw.wind_from_deg, P.vent) : ''}<span><b style="color:${P.vent}">${c.spd(sw.wind_speed_kmh)}</b>&nbsp;${c.t('kmh')}${num(sw.wind_gust_kmh) ? ` · ${c.t('gusts')} <b style="color:${P.vent}">${c.spd(sw.wind_gust_kmh)}</b>` : ''}${dir ? ` · ${dir}` : ''}</span></div>` +
       (sw.name ? `<div class="t3" style="font-size:13px;margin-top:4px">${c.t('station', { n: esc(titleCase(sw.name)) })}</div>` : '');
   }
   const since = [hot, cold].map((r) => (typeof r?.since === 'string' ? r.since.slice(0, 4) : '')).find((y) => /^\d{4}$/.test(y));
@@ -5468,20 +5495,20 @@ function monthThermometer(c, w, h, m) {
     `<linearGradient id="${id}" x1="0" y1="1" x2="0" y2="0">${tempRamp(P, lo, hi)}</linearGradient>` +
     (num(m.dMax) && num(m.dMin) ? `<linearGradient id="${id}d" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="${tempColour(P, m.dMin)}"/><stop offset="1" stop-color="${tempColour(P, m.dMax)}"/></linearGradient>` : '') + '</defs>';
   for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) {
-    s += `<text x="${x - 14}" y="${r1(Y(v) + 4)}" font-size="11" fill="${v === 0 ? tempColour(P, 0) : P.t4}"${v === 0 ? ' font-weight="700"' : ''} text-anchor="end">${c.fmt(v)}°</text>`;
+    s += `<text x="${x - 14}" y="${r1(Y(v) + 4)}" font-size="11" fill="${v === 0 ? tempColour(P, 0) : P.t4}"${v === 0 ? ' font-weight="700"' : ''} text-anchor="end">${c.deg(v)}°</text>`;
   }
   s += `<rect x="${x - 7}" y="${top}" width="14" height="${bot - top}" rx="7" fill="url(#${id})" opacity=".35"/>`;
   if (num(m.nMax) && num(m.nMin)) s += `<rect x="${x - 7}" y="${r1(Y(m.nMax))}" width="14" height="${r1(Math.max(2, Y(m.nMin) - Y(m.nMax)))}" rx="3" fill="${P.t3}" opacity=".55"/>`;
   if (num(m.dMax) && num(m.dMin)) s += `<rect x="${x - 5}" y="${r1(Y(m.dMax))}" width="10" height="${r1(Math.max(4, Y(m.dMin) - Y(m.dMax)))}" rx="5" fill="url(#${id}d)"/>`;
   else for (const v of [m.dMax, m.dMin].filter(num)) s += `<circle cx="${x}" cy="${r1(Y(v))}" r="6" fill="${tempColour(P, v)}" stroke="var(--vc-carte)" stroke-width="2"/>`;
-  const deg = (v) => `<tspan font-weight="700" fill="${tempColour(P, v, 1)}">${c.fmt(v, 1)}°</tspan>`;
-  const signed = (d) => `${d >= 0 ? '+' : '\u2212'}${c.fmt(Math.abs(d), 1)}°`;
+  const deg = (v) => `<tspan font-weight="700" fill="${tempColour(P, v, 1)}">${c.deg(v, 1)}°</tspan>`;
+  const signed = (d) => `${d >= 0 ? '+' : '\u2212'}${c.fmt(c.degGap(Math.abs(d)), 1)}°`;
   const marks = [];
   if (m.hot) marks.push({ v: m.hot.value, colour: tempColour(P, m.hot.value), text: `${deg(m.hot.value)} ${c.t('heat_record_lbl')}`, date: recordDay(c, m.hot.date, false) });
   if (num(m.dMax)) marks.push({ v: m.dMax, colour: P.texte, text: `${deg(m.dMax)} ${c.t('day_max_lbl')}${num(m.nMax) ? ` · ${signed(m.dMax - m.nMax)}` : ''}` });
-  if (num(m.nMax)) marks.push({ v: m.nMax, colour: P.t3, text: `${c.fmt(m.nMax, 1)}° ${c.t('normal_max_lbl')}` });
+  if (num(m.nMax)) marks.push({ v: m.nMax, colour: P.t3, text: `${c.deg(m.nMax, 1)}° ${c.t('normal_max_lbl')}` });
   if (num(m.dMin)) marks.push({ v: m.dMin, colour: P.texte, text: `${deg(m.dMin)} ${c.t('day_min_lbl')}${num(m.nMin) ? ` · ${signed(m.dMin - m.nMin)}` : ''}` });
-  if (num(m.nMin)) marks.push({ v: m.nMin, colour: P.t3, text: `${c.fmt(m.nMin, 1)}° ${c.t('normal_min_lbl')}` });
+  if (num(m.nMin)) marks.push({ v: m.nMin, colour: P.t3, text: `${c.deg(m.nMin, 1)}° ${c.t('normal_min_lbl')}` });
   if (m.cold) marks.push({ v: m.cold.value, colour: tempColour(P, m.cold.value), text: `${deg(m.cold.value)} ${c.t('cold_record_lbl')}`, date: recordDay(c, m.cold.date, false) });
   for (const k of marks) k.plain = k.text.replace(/<[^>]+>/g, '');
   // From the top down, each name at least a line below the one above; then up from the bottom, so that none leaves the picture.
@@ -5521,11 +5548,11 @@ function yesterdayBlock(c, w) {
   const d = days[days.length - 1], ago = d?.date === c.dayKey(c.now - 86400) ? 1 : d?.date === c.dayKey(c.now - 2 * 86400) ? 2 : 0;
   if (!ago || !(num(d.tmin_c) || num(d.tmax_c))) return '';
   const name = stationPlace(R.station?.name), word = c.t(ago === 1 ? 'st_yesterday' : 'st_ago2');
-  const temp = (v) => `<span style="color:${tempColour(P, v)}">${c.fmt(v)}°</span>`;
+  const temp = (v) => `<span style="color:${tempColour(P, v)}">${c.deg(v)}°</span>`;
   const said = [num(d.rain_mm) ? (d.rain_mm >= 0.1 ? c.t('st_rain', { mm: mmText(c, d.rain_mm) }) : c.t('st_dry')) : '',
-    num(d.wind_mean_ms) ? c.t('st_wind', { v: c.fmt(d.wind_mean_ms * 3.6) }) : ''].filter(Boolean).join(' · ');
+    num(d.wind_mean_ms) ? c.t('st_wind', { v: c.spd(d.wind_mean_ms * 3.6) }) : ''].filter(Boolean).join(' · ');
   const N = R.normals_month, normal = num(N?.tmin_mean_c) && num(N?.tmax_mean_c) && num(N?.month)
-    ? c.t('st_normal', { month: c.monthName(N.month), a: c.fmt(N.tmin_mean_c), b: c.fmt(N.tmax_mean_c) }) : '';
+    ? c.t('st_normal', { month: c.monthName(N.month), a: c.deg(N.tmin_mean_c), b: c.deg(N.tmax_mean_c) }) : '';
   const notes = [normal, Array.isArray(d.doubtful) && d.doubtful.length ? c.t('st_doubtful') : ''].filter(Boolean).join(' ');
   // In a narrow column the distance of the station is left out, so that its name keeps to one line; and where the card measures
   // it cut beside a longer title (`c.stationLess`, see `_render`: "station 6.4 km away" in English at 390 px, 2026-12-19).
@@ -5553,10 +5580,10 @@ function gustRuler(c, w, forecast, measured, record, recordDate) {
   if (num(record)) {
     const year = typeof recordDate === 'string' ? recordDate.slice(0, 4) : '';
     s += `<line x1="${r1(X(record))}" y1="15" x2="${r1(X(record))}" y2="37" stroke="${P.t2}" stroke-width="3" stroke-linecap="round"/>` +
-      `<text x="${w - 2}" y="49" font-size="${fs}" fill="${P.t3}" text-anchor="end" font-weight="700">${c.t('record_lbl', { v: c.fmt(record), y: year })}</text>`;
+      `<text x="${w - 2}" y="49" font-size="${fs}" fill="${P.t3}" text-anchor="end" font-weight="700">${c.t('record_lbl', { v: c.spd(record), y: year })}</text>`;
   }
-  if (num(measured)) s += `<circle cx="${r1(X(measured))}" cy="26" r="6" fill="${P.t2}" stroke="var(--vc-carte)" stroke-width="3"/><text x="${r1(clamp(X(measured), 40, w - 150))}" y="49" font-size="${fs}" fill="${P.t2}" text-anchor="middle" font-weight="700">${c.t('measured_lbl', { v: c.fmt(measured) })}</text>`;
-  if (num(forecast)) s += `<circle cx="${r1(X(forecast))}" cy="26" r="8" fill="${P.vent}" stroke="var(--vc-carte)" stroke-width="3"/><text x="${r1(clamp(X(forecast), 70, w - 4))}" y="11" font-size="${fs + 1}" fill="${P.texte}" text-anchor="end" font-weight="700">${c.t('forecast_lbl', { v: c.fmt(forecast) })}</text>`;
+  if (num(measured)) s += `<circle cx="${r1(X(measured))}" cy="26" r="6" fill="${P.t2}" stroke="var(--vc-carte)" stroke-width="3"/><text x="${r1(clamp(X(measured), 40, w - 150))}" y="49" font-size="${fs}" fill="${P.t2}" text-anchor="middle" font-weight="700">${c.t('measured_lbl', { v: c.spd(measured) })}</text>`;
+  if (num(forecast)) s += `<circle cx="${r1(X(forecast))}" cy="26" r="8" fill="${P.vent}" stroke="var(--vc-carte)" stroke-width="3"/><text x="${r1(clamp(X(forecast), 70, w - 4))}" y="11" font-size="${fs + 1}" fill="${P.texte}" text-anchor="end" font-weight="700">${c.t('forecast_lbl', { v: c.spd(forecast) })}</text>`;
   return s + '</svg>';
 }
 
@@ -5864,14 +5891,14 @@ function mountainHours(c, top, base, w) {
   const y0 = yOf(0);
   s += `<svg class="ov" style="top:0" width="${r1(w)}" height="${H}" viewBox="0 0 ${r1(w)} ${H}" aria-hidden="true">` +
     `<line x1="0" x2="${r1(w)}" y1="${r1(y0)}" y2="${r1(y0)}" stroke="${tempColour(P, 0)}" stroke-width="1.3" stroke-dasharray="5 4"/>` +
-    `<text x="${r1(w - 2)}" y="${r1(y0 - 3)}" font-size="10" fill="${P.t3}" text-anchor="end">0°</text>` +
+    `<text x="${r1(w - 2)}" y="${r1(y0 - 3)}" font-size="10" fill="${P.t3}" text-anchor="end">${c.deg(0)}°</text>` +
     (ptsB.length >= 2 ? `<path d="${smooth(ptsB)}" fill="none" stroke="${cBase}" stroke-width="3" stroke-linecap="round"/>` : '') +
     `<path d="${smooth(ptsT)}" fill="none" stroke="${cTop}" stroke-width="3.5" stroke-linecap="round"/></svg>`;
   // The names of the curves at their start: the higher one above its line, the lower one under it.
   const first = list[0], topHigher = !num(first.b) || first.t >= first.b;
   const label = (txt, col, y, above) => `<span class="lb2 dn" style="left:2px;top:${r1(above ? y - 15 : y + 4)}px;color:${col}">${txt}</span>`;
-  s += label(`${c.t('mtn_top')} ${c.fmt(first.t)}°`, cTop, ptsT[0].y, topHigher);
-  if (num(first.b)) s += label(`${c.t('mtn_base')} ${c.fmt(first.b)}°`, cBase, yOf(first.b), !topHigher);
+  s += label(`${c.t('mtn_top')} ${c.deg(first.t)}°`, cTop, ptsT[0].y, topHigher);
+  if (num(first.b)) s += label(`${c.t('mtn_base')} ${c.deg(first.b)}°`, cBase, yOf(first.b), !topHigher);
   s += cells(n, 112, list.map((x) => {
     const mm = x.mm >= 0.1 ? x.mm : 0, bh = mm ? Math.max(5, Math.sqrt(Math.min(mm, cap2) / cap2) * 34) : 0;
     if (!mm) return '<div class="mb"></div>';
@@ -5897,8 +5924,8 @@ function mountainDays(c, top, w) {
     const deg = need > 0 && hrs.length >= need - 1 ? windFrom(hrs) : null;
     const snow = !hasSnow ? '' : num(d.snowfall_cm) && d.snowfall_cm >= FRESH_CM ? (P.pastille ? `<span class="sn" style="color:${P.texte}"><i style="background:${P.icon.neige}${snowEdgeCss(P)}"></i>` : `<span class="sn" style="background:${P.icon.neige};color:${P.sur}">`) + `${c.fmt(d.snowfall_cm)}${tight ? '' : '&nbsp;cm'}</span>` : '<span class="sn"></span>';  // a day without fresh snow: its place kept, no dash
     return `<div class="mj"><b style="color:${i === 0 ? P.accent : P.texte}">${i === 0 ? c.t('today_short') : c.dayName(d.date)}</b>${icon(P, wmoKind(d.code), 28)}${snow}` +
-      `<span class="tt"><b style="color:${tempColour(P, d.tmax)}">${c.fmt(d.tmax)}°</b><span style="color:${tempColour(P, d.tmin)}">${c.fmt(d.tmin)}°</span></span>` +
-      `<span class="vt2">${num(deg) ? arrow(11, deg, P.vent) : ''}${num(d.wind_max) ? c.fmt(d.wind_max) : ''}</span></div>`;
+      `<span class="tt"><b style="color:${tempColour(P, d.tmax)}">${c.deg(d.tmax)}°</b><span style="color:${tempColour(P, d.tmin)}">${c.deg(d.tmin)}°</span></span>` +
+      `<span class="vt2">${num(deg) ? arrow(11, deg, P.vent) : ''}${num(d.wind_max) ? c.spd(d.wind_max) : ''}</span></div>`;
   }).join('');
   return `<div class="bloc">${section(c.t('mtn_days', { n: list.length }), c.t(hasSnow ? 'mtn_days_legend' : 'mtn_days_legend_nosnow'))}` +
     `<div class="mjs" style="grid-template-columns:repeat(${list.length},minmax(0,1fr))">${cellsHtml}</div></div>`;
@@ -6169,13 +6196,13 @@ function mountainRibbonBox(c, rows, index, S) {
 function mountainTable(c, rows, index, S) {
   // Each figure in the colour of its step (`SCALES`); the snow in the colour of the text, as its bar on the ribbon.
   const P = c.P, mmCell = (h) => { const mm = c.fmt(h.precipitation_mm, h.precipitation_mm < 10 ? 1 : 0); return h.precipitation_mm >= 0.1 ? (snowAt(h) ? `<b style="color:${P.texte}">${mm}</b>` : toned(c, mm, 'rain', h.precipitation_mm, null, 'b')) : '0'; }, top = num(S.top_m) ? metres(c, S.top_m) : c.t('mtn_top'), base = num(S.base_m) ? metres(c, S.base_m) : c.t('mtn_base');
-  const val = (v) => (num(v) ? c.fmt(v) : null), temp = (v) => (num(v) ? toned(c, `${c.fmt(v)}\u00b0`, 'temp', v, null, 'b') : null);
+  const val = (v) => (num(v) ? c.fmt(v) : null), temp = (v) => (num(v) ? toned(c, `${c.deg(v)}\u00b0`, 'temp', v, null, 'b') : null);
   const own = (tag, html) => (html.startsWith(`<${tag} `) ? html : `<${tag}>${html}</${tag}>`); // bold, coloured or not
   const lines = [
     [c.t('mtn_row_sky', { a: top }), '', (r) => (num(r.top.weather_code) ? icon(P, atNight(wmoKind(r.top.weather_code), r.top.is_day), 24) : null), 'mc-sky'],
-    [top, '\u00b0C', (r) => temp(r.top.temp_c), ''],
-    [base, '\u00b0C', (r) => (r.base ? temp(r.base.temp_c) : null), ''],
-    [c.t('mtn_row_wind'), c.t('kmh'), (r) => (num(r.top.wind_kmh) ? own('b', toned(c, val(r.top.wind_kmh), 'wind', r.top.wind_kmh, null, 'b')) + (num(r.top.wind_gust_kmh) ? own('i', toned(c, `/${val(r.top.wind_gust_kmh)}`, 'gust', r.top.wind_gust_kmh, null, 'i')) : '') : null), ''],
+    [top, c.degUnit, (r) => temp(r.top.temp_c), ''],
+    [base, c.degUnit, (r) => (r.base ? temp(r.base.temp_c) : null), ''],
+    [c.t('mtn_row_wind'), c.t('kmh'), (r) => (num(r.top.wind_kmh) ? own('b', toned(c, c.spd(r.top.wind_kmh), 'wind', r.top.wind_kmh, null, 'b')) + (num(r.top.wind_gust_kmh) ? own('i', toned(c, `/${c.spd(r.top.wind_gust_kmh)}`, 'gust', r.top.wind_gust_kmh, null, 'i')) : '') : null), ''],
     [c.t('mtn_row_mm'), 'mm', (r) => (num(r.top.precipitation_mm) ? mmCell(r.top) : null), ''],
     [c.t('iso0'), 'm', (r) => isoCell(c, isoOfHour(r.top, r.base, S), S), ''],
   ].filter(([, , read]) => rows.some((r) => read(r) !== null));
@@ -6332,7 +6359,7 @@ function mountainSection(c, rows, index, S, M) {
     }
   }
   // the heights of the top and of the foot: dashed lines from the left, their names, heights and temperatures
-  const temp = (v) => (num(v) ? ` <tspan fill="${tempColour(P, v)}">${c.fmt(v)}\u00b0</tspan>` : '');
+  const temp = (v) => (num(v) ? ` <tspan fill="${tempColour(P, v)}">${c.deg(v)}\u00b0</tspan>` : '');
   s += `<line x1="0" x2="${r1(X(0.53))}" y1="${r1(yTop)}" y2="${r1(yTop)}" stroke="${P.t3}" stroke-dasharray="4 4"/>`;
   words += word(`${c.t('sec_top')} ${metres(c, S.top_m)}${temp(top?.temp_c)}`, 4, yTop - 5, P.t2);
   words += word(`${c.t('sec_base')} ${metres(c, S.base_m)}${temp(base?.temp_c)}`, 4, yBase - 5, P.t2);
@@ -6750,7 +6777,7 @@ const lieuTitle = (text, src, w) => title(text, src && String(text).replace(/&[a
 const lieuLevel = (c) => Math.min(4, c.tight || 0);
 const cart = (inner, col, extra = '') => `<div class="cart${extra}"${col ? ` style="border-color:${alpha(col, 0.55)}"` : ''}>${inner}</div>`;
 // "+2,5°" and "\u22124,6°": the sign always said, one decimal.
-const signedT = (c, v, plus = true) => `${v < 0 ? '\u2212' : plus && v > 0 ? '+' : ''}${fixed(c, Math.abs(v), 1)}°`;
+const signedT = (c, v, plus = true) => { const u = c.degOf(v); return `${u < 0 ? '\u2212' : plus && u > 0 ? '+' : ''}${fixed(c, Math.abs(u), 1)}°`; };
 const monthShort = (c, m) => new Intl.DateTimeFormat(c.lang, { month: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(2001, m - 1, 15)));
 
 // The row of the official warnings: the strongest phenomena with their end and a bar of the first one, and the rivers of Vigicrues.
@@ -6886,7 +6913,7 @@ function monthGauge(c, w, m, month) {
   if (m.hot) labels.push({ at: X(m.hot.value), anchor: 'end', col: tempColour(P, m.hot.value), txt: `${signedT(c, m.hot.value)}${year(m.hot)}` });
   if (num(m.dMin) && num(m.dMax)) {
     const diffs = [num(m.nMin) ? m.dMin - m.nMin : null, num(m.nMax) ? m.dMax - m.nMax : null].filter(num);
-    const delta = diffs.length ? diffs.reduce((a, b) => a + b, 0) / diffs.length : null, d = num(delta) ? ` (${delta < 0 ? '\u2212' : '+'}${Math.round(Math.abs(delta))}°)` : '';
+    const delta = diffs.length ? diffs.reduce((a, b) => a + b, 0) / diffs.length : null, d = num(delta) ? ` (${delta < 0 ? '\u2212' : '+'}${Math.round(c.degGap(Math.abs(delta)))}°)` : '';
     const range = `${signedT(c, m.dMin)} / ${signedT(c, m.dMax)}`, tight = `${signedT(c, m.dMin)}/${signedT(c, m.dMax)}`;
     labels.push({ at: (X(m.dMin) + X(m.dMax)) / 2, anchor: 'middle', col: P.vert, txt: `${c.t('today_short')} ${range}${d}`, alt: `${c.t('today_short')} ${tight}` });
   }
@@ -7467,13 +7494,13 @@ function marineRibbonBox(c, index, time) {
 
 function marineTable(c, hours, windOnly = false) {
   if (!hours.length) return '';
-  const speed = (v) => num(v) ? c.fmt(v / (windOnly && c.knots ? 1.852 : 1)) : null;
+  const speed = (v) => num(v) ? windOnly && c.knots ? c.fmt(v / 1.852) : c.spd(v) : null;
   const unit = windOnly && c.knots ? c.t('marine_kn') : c.t('kmh');
   const val = (n, d) => num(n) ? c.fmt(n, d) : null;
-  const step = (n, by = 1) => num(n) && !(windOnly && c.knots) ? Math.round(n * by) / by : n; // the step of the figure as written
+  const step = (n, by = 1) => num(n) && (by > 1 || (c.spdUnit === 'kmh' && !(windOnly && c.knots))) ? Math.round(n * by) / by : n; // the step of the figure as written
   const rows = [
     ...(!windOnly ? [
-      [cap(c.t('air_k')), '°C', h => val(h.air?.temp_c, 0), h => ['temp', h.air?.temp_c]],
+      [cap(c.t('air_k')), c.degUnit, h => (num(h.air?.temp_c) ? c.deg(h.air.temp_c) : null), h => ['temp', h.air?.temp_c]],
       [c.t('pl_rain_k'), 'mm', h => val(h.air?.precipitation_mm, 1), h => ['rain', num(h.air?.precipitation_mm) ? Math.round(h.air.precipitation_mm * 10) / 10 : null]], // the step of the figure as written
     ] : [[c.t('marine_dir'), '°', h => val(h.sea?.wind?.from_deg ?? h.out?.wind_deg, 0)]]),
     [c.t('wind_k'), unit, h => speed(h.sea?.wind?.speed_kmh ?? h.out?.wind_kmh), h => ['wind', step(h.sea?.wind?.speed_kmh ?? h.out?.wind_kmh)]],
@@ -7508,12 +7535,12 @@ function seaPanorama(c, F, air, state, sub) {
   const label = num(code) ? WMO[c.lang]?.[code] : null;
   // The scene is dark in both themes (white text on a navy veil): its temperatures in the dark theme's colours, as the drawn sky,
   // made to read on the veil where the text is (`SCENE_GROUNDS`).
-  const deg = (t, digits = 0) => `<span style="color:${readableOn(tempColour(PALETTES.dark, t, digits), SCENE_GROUNDS)}">${c.fmt(t, digits)}°</span>`;
+  const deg = (t, digits = 0) => `<span style="color:${readableOn(tempColour(PALETTES.dark, t, digits), SCENE_GROUNDS)}">${c.deg(t, digits)}°</span>`;
   const headline = [label && esc(label), num(air.temp_c) ? deg(air.temp_c) : ''].filter(Boolean).join(' · ');
   const waves = F.H0?.waves || { height_m: F.O0?.waves_m }, wind = F.H0?.wind || { gust_kmh: F.O0?.gust_kmh };
   const details = [num(air.feels_like_c) && c.t('feels', { t: deg(air.feels_like_c) }), num(air.precipitation_mm) && `${c.fmt(air.precipitation_mm, 1)} mm/h`].filter(Boolean);
   const sea = [state && c.t('pl_sea', { w: c.t(`sea_${state}`) }), num(waves?.height_m) && `${c.fmt(waves.height_m, 1)} m`, num(waves?.period_s) && `${c.fmt(waves.period_s, 1)} s`].filter(Boolean);
-  const gust = num(wind?.gust_kmh) ? c.t('mp_wind_gusts', { s: `${c.fmt(wind.gust_kmh)} ${c.t('kmh')}` }) : '';
+  const gust = num(wind?.gust_kmh) ? c.t('mp_wind_gusts', { s: `${c.spd(wind.gust_kmh)} ${c.t('kmh')}` }) : '';
   const draw = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('');
   return `<div class="mc-scene"><svg aria-hidden="true" viewBox="0 0 720 180" preserveAspectRatio="xMaxYMid slice">
     <defs><linearGradient id="${id}" x2="0" y2="1"><stop stop-color="${sky[0]}"/><stop offset="1" stop-color="${sky[1]}"/></linearGradient>
@@ -7540,12 +7567,12 @@ function marineWind(whole) {
   const { B, H0, O0 } = F, wind = H0?.wind, facing = F.spot.facing_deg;
   const bearing = wind?.from_deg ?? O0?.wind_deg, swell = H0?.swell?.from_deg ?? O0?.swell_deg;
   const mean = wind?.speed_kmh ?? O0?.wind_kmh, gust = wind?.gust_kmh ?? O0?.gust_kmh;
-  const unit = c.knots ? c.t('marine_kn') : c.t('kmh'), factor = c.knots ? 1.852 : 1;
-  const speed = v => `${c.fmt(v / factor)}&nbsp;${unit}`;
+  const unit = c.knots ? c.t('marine_kn') : c.t('kmh');
+  const written = (v) => Math.round(v * (c.knots ? WIND_UNITS.kn : WIND_UNITS[c.spdUnit])[0]), speed = (v) => `${c.fmt(written(v))}&nbsp;${unit}`;
   const tiles = [
     num(mean) && beachTile(c, c.t('wind_k'), speed(mean), relWord(c, wind?.relative ?? O0?.wind_rel), c.P.vent),
     num(gust) && beachTile(c, cap(c.t('gusts')), speed(gust), '', c.P.orange),
-    num(mean) && num(gust) && beachTile(c, c.t('marine_diff'), `${c.fmt(Math.round(gust / factor) - Math.round(mean / factor))}&nbsp;${unit}`, ''),
+    num(mean) && num(gust) && beachTile(c, c.t('marine_diff'), `${c.fmt(written(gust) - written(mean))}&nbsp;${unit}`, ''),
     num(H0?.wind_wave_height_m) && beachTile(c, c.t('part_wind'), `${c.fmt(H0.wind_wave_height_m, 1)} m`, ''),
   ].filter(Boolean);
   const arrows = [[bearing, 'sf_key_wind', c.P.vent], [swell, 'sf_key_swell', c.P.pluie], [facing, 'sf_faces', c.P.texte]]
@@ -7575,7 +7602,7 @@ function marineWind(whole) {
     chart = `<svg role="img" aria-label="${c.t('wind_k')} / ${c.t('gusts')} (${unit})" width="100%" viewBox="0 0 ${w} 118">${chart}</svg>`;
   }
   const units = ['marine_kn', 'kmh'].map((k, i) => `<button data-marine-unit="${i}" aria-pressed="${c.knots === !i}">${c.t(k)}</button>`).join('');
-  return `<div class="pile mc-wind"><div class="mc-row"><b>${esc(F.name)}</b><div class="mc-switch">${units}</div></div>
+  return `<div class="pile mc-wind"><div class="mc-row"><b>${esc(F.name)}</b>${c.spdUnit === 'kn' ? '' : `<div class="mc-switch">${units}</div>`}</div>
     ${tiles.length ? `<div class="mc-summary">${tiles.join('')}</div>` : `<div class="note">${c.t('marine_no_wind')}</div>`}
     ${rose}${chart}${marineTable(whole, whole.hours, true)}${beachActivities(c, B, w, 46)}</div>${foot(c, providers(B.forecast?.attribution, B.activities?.attribution))}`;
 }
@@ -7655,7 +7682,7 @@ function pageSurf(c) {
   // the tiles
   const tiles = [];
   if (num(sw.height_m)) tiles.push(beachTile(c, c.t('swell_k'), `${c.fmt(sw.height_m, 1)}&nbsp;m${num(sw.period_s) ? ` · ${c.fmt(sw.period_s)}&nbsp;s` : ''}`, [compassOf(c, sw.from_deg), num(power) ? `${c.fmt(power)}&nbsp;kW/m` : ''].filter(Boolean).join(' · '), P.texte, sw.from_deg));
-  if (num(wd.speed_kmh)) tiles.push(beachTile(c, c.t('wind_k'), `${c.fmt(wd.speed_kmh)}&nbsp;${c.t('kmh')}`, [num(wd.gust_kmh) ? `${c.t('gusts')} ${c.fmt(wd.gust_kmh)}` : '', relWord(c, rel)].filter(Boolean).join(' · '), P.vent, wd.from_deg));
+  if (num(wd.speed_kmh)) tiles.push(beachTile(c, c.t('wind_k'), `${c.spd(wd.speed_kmh)}&nbsp;${c.t('kmh')}`, [num(wd.gust_kmh) ? `${c.t('gusts')} ${c.spd(wd.gust_kmh)}` : '', relWord(c, rel)].filter(Boolean).join(' · '), P.vent, wd.from_deg));
   const tn = tideAtTime(B, c.now), nx = extremesOf(B).find((e) => e.time_utc > c.now);
   const trend = marineTrend(nx, H0);
   if (num(tn)) tiles.push(beachTile(c, c.t('tide'), `${tn > 0 ? '+' : ''}${c.fmt(tn, 1)}&nbsp;m`, [trend === 'rising' ? c.t('sf_rising') : trend === 'falling' ? c.t('sf_falling') : '', nx ? c.t(nx.kind === 'high' ? 'high_at' : 'low_at', { t: c.hm(nx.time_utc) }) : ''].filter(Boolean).join(' · ')));
@@ -7705,7 +7732,7 @@ function surfDays(c, hours) {
     const bestH = v.filter((x) => x.daylight === true && num(x.points) && num(x.out_of) && x.out_of > 0).sort((a, b) => b.points / b.out_of - a.points / a.out_of)[0];
     return `<div class="sfj"><b style="color:${k === today ? P.accent : P.t2}">${k === today ? c.t('today_short') : c.dayName(k)}</b>` +
       `<span>${top ? `${c.fmt(top.swell_m, 1)}&nbsp;m${num(top.swell_s) ? ` · ${c.fmt(top.swell_s)}&nbsp;s` : ''}` : ''}</span>` +
-      `<span class="t3">${winds.length ? `${c.t('wind_k')} ${c.fmt(Math.min(...winds))}\u2013${c.fmt(Math.max(...winds))}` : ''}</span>` +
+      `<span class="t3">${winds.length ? `${c.t('wind_k')} ${c.spd(Math.min(...winds))}\u2013${c.spd(Math.max(...winds))}` : ''}</span>` +
       `<span style="color:${bestH ? pointsTone(P, bestH.points, bestH.out_of) : P.t3}">${bestH ? c.t('sf_best_h', { t: c.hourOnly(bestH.time_utc), p: bestH.points, n: bestH.out_of }) : ''}</span></div>`;
   }).join('');
   return `<div class="bloc">${section(c.t('sf_days_k'))}<div class="sfjs" style="grid-template-columns:repeat(${rows.length},minmax(0,1fr))">${cells}</div></div>`;
@@ -7722,9 +7749,9 @@ function plageParts(c) {
   const waves = H0?.waves?.height_m ?? O0?.waves_m ?? (c.future ? null : B.water?.wave_height_m), state = num(waves) ? seaState(waves) : null, rel = H0?.wind?.relative ?? O0?.wind_rel;
   const sst = B.water?.sea_surface_temperature_c, windKmh = H0?.wind?.speed_kmh ?? O0?.wind_kmh ?? cur.wind_kmh;
   // the head: the name and the water
-  const water = num(sst) ? `<div class="beau"><small>${c.t(c.future ? 'marine_water' : 'water')}</small><b style="color:${tempColour(c.P, sst)}">${c.fmt(sst)}°</b></div>` : '';
+  const water = num(sst) ? `<div class="beau"><small>${c.t(c.future ? 'marine_water' : 'water')}</small><b style="color:${tempColour(c.P, sst)}">${c.deg(sst)}°</b></div>` : '';
   const head = `<div class="bh"><div class="bht"><b>${esc(F.name)}</b><span>${c.local(c.now) ? `${cap(new Intl.DateTimeFormat(c.lang, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(c.local(c.now)))} · ${c.hm(c.now)}` : ''}</span></div>${water}</div>`;
-  const sub = [num(windKmh) ? c.t(relWord(c, rel) ? 'pl_wind_sub' : 'pl_wind_sub0', { w: relWord(c, rel), v: c.fmt(windKmh) }) : ''].filter(Boolean).join(' · ');
+  const sub = [num(windKmh) ? c.t(relWord(c, rel) ? 'pl_wind_sub' : 'pl_wind_sub0', { w: relWord(c, rel), v: c.spd(windKmh) }) : ''].filter(Boolean).join(' · ');
   const panorama = seaPanorama(c, F, cur, state, sub);
   // the sand
   let sand = '', cut = '';
@@ -7779,9 +7806,9 @@ function plageDays(c, X, hours, w) {
   const col = (d) => {
     const k = d.date, kind = wmoKind(d.code), rain = num(d.rain_mm) && d.rain_mm >= 0.5;
     return `<span class="pld"><b style="color:${k === today ? P.accent : P.t2}">${k === today ? c.t('today_short') : c.dayName(k)}</b>${icon(P, kind, 28)}` +
-      `<span class="pltmp" style="color:${num(d.tmax) ? tempColour(P, d.tmax) : P.t3}">${num(d.tmax) ? `${c.fmt(d.tmax)}°` : '&nbsp;'}</span><span class="t3">${num(d.tmin) ? `${c.fmt(d.tmin)}°` : '&nbsp;'}</span>` +
+      `<span class="pltmp" style="color:${num(d.tmax) ? tempColour(P, d.tmax) : P.t3}">${num(d.tmax) ? `${c.deg(d.tmax)}°` : '&nbsp;'}</span><span class="t3">${num(d.tmin) ? `${c.deg(d.tmin)}°` : '&nbsp;'}</span>` +
       `<span style="color:${rain ? P.pluie : P.t3}">${rain ? `${c.fmt(d.rain_mm)}&nbsp;mm` : c.t('pl_dry_day')}</span>` +
-      `<span class="t3">${num(d.wind_max) ? c.fmt(d.wind_max) : '&nbsp;'}</span>` +
+      `<span class="t3">${num(d.wind_max) ? c.spd(d.wind_max) : '&nbsp;'}</span>` +
       `<span style="color:${P.pluie}">${sea.has(k) ? `${c.fmt(sea.get(k), 1)}&nbsp;m` : '&nbsp;'}</span></span>`;
   };
   return `<div class="bloc">${section(c.t('pl_days_k'), c.t('pl_days_d'))}<div class="plds" style="grid-template-columns:repeat(${days.length},minmax(0,1fr))">${days.map(col).join('')}</div></div>`;
@@ -7873,6 +7900,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .risque b{color:var(--vc-texte)}
 .risque span{text-align:right;font-size:13px;font-weight:700}
 .pile{display:flex;flex-direction:column;min-width:0;line-height:normal}
+.d-airy .page .pile>*+*{margin-top:5px}.d-airy[data-page=home] .page .pile>*+*{margin-top:2px}.d-compact:not([data-page=home]) .page .pile>*+*{margin-top:-4px}
 .duo{display:grid;gap:20px;align-items:center}
 .bloc{display:flex;flex-direction:column;gap:4px;min-width:0}
 .dit{margin:0;font-size:15px;line-height:1.3;font-weight:700;color:var(--vc-texte)}
@@ -8295,7 +8323,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .btab .c{border-radius:5px;display:flex;align-items:center;justify-content:center;gap:2px;font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden;min-width:0}
 .carte-page{display:flex;flex-direction:column;gap:10px;height:100%;min-height:0}
 .carte-page .pied{margin-top:0}
-.carte-zone{position:relative;flex:1 1 auto;min-height:200px;border-radius:12px;overflow:hidden;border:1.5px solid var(--vc-filet)}
+.carte-zone{zoom:calc(1/var(--vc-zoom,1));position:relative;flex:1 1 auto;min-height:200px;border-radius:12px;overflow:hidden;border:1.5px solid var(--vc-filet)}
 .carte-box,.carte-box .carte-gl{position:absolute;inset:0}.carte-box.off{visibility:hidden}
 .carte-pins{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:2}
 .vigie-pin{position:absolute;pointer-events:auto;z-index:2;display:flex;align-items:center;gap:5px;height:26px;max-width:190px;padding:0 9px 0 7px;border:1px solid var(--s-line);border-radius:13px;box-sizing:border-box;background:color-mix(in srgb,var(--s-surface) 94%,transparent);color:var(--s-ink);font-size:13px;font-weight:600;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.25)}
@@ -8648,7 +8676,7 @@ const mapBand = (s, act) => MAP_BAND[s?.verdicts?.[act]] ?? -1;
 function mapPinText(c, s, act) {
   const n = s?.now || {};
   if (act === 'surf') return num(n.swell_m) ? `${c.fmt(n.swell_m, 1)} m${num(n.period_s) ? ` · ${c.fmt(n.period_s)} s` : ''}` : null;
-  if (act === 'kite' || act === 'boat') return num(n.wind_kmh) ? `${c.fmt(n.wind_kmh)} km/h` : null;
+  if (act === 'kite' || act === 'boat') return num(n.wind_kmh) ? `${c.spd(n.wind_kmh)} ${c.t('kmh')}` : null;
   return ['high', 'mid', 'low'].includes(n.tide_stage) ? c.t(`mp_stage_${n.tide_stage}`) : null;
 }
 
@@ -8677,7 +8705,7 @@ function mapNowLine(c, s, short = false) {
   const P = c.P, n = s?.now || {}, parts = [];
   if (num(n.time_utc)) parts.push(`<b>${c.hourOnly(n.time_utc)}</b>`);
   if (num(n.swell_m)) parts.push(`${short ? '' : `${c.t('mp_swell')} `}${c.fmt(n.swell_m, 1)}&nbsp;m${num(n.period_s) ? ` · ${c.fmt(n.period_s)}&nbsp;s` : ''}`);
-  if (num(n.wind_kmh)) parts.push(`<span class="fw">${num(n.wind_from_deg) ? arrow(12, n.wind_from_deg, P.vent) : ''}${short ? '' : `${c.t('mp_wind')} `}${c.fmt(n.wind_kmh)}&nbsp;km/h</span>`);
+  if (num(n.wind_kmh)) parts.push(`<span class="fw">${num(n.wind_from_deg) ? arrow(12, n.wind_from_deg, P.vent) : ''}${short ? '' : `${c.t('mp_wind')} `}${c.spd(n.wind_kmh)}&nbsp;${c.t('kmh')}</span>`);
   if (n.tide_trend === 'rising' || n.tide_trend === 'falling') parts.push(c.t(short ? `mp_${n.tide_trend}` : n.tide_trend === 'rising' ? 'sea_rising' : 'sea_falling'));
   return parts.length > (num(n.time_utc) ? 1 : 0) ? `<div class="fnow">${parts.join(' · ')}</div>` : '';
 }
@@ -8915,16 +8943,16 @@ const pillArrow = (from) => (num(from) ? `<svg class="ar" viewBox="0 0 16 16" st
 // the town's name under it (vigie-web `pillHtml`), after waves for a beach, a mountain for a ski area.
 function pillHtml(c, name, r, kind = null) {
   const P = c.P;
-  const low = num(r.low) ? `<span class="lo" style="color:${tempColour(P, r.low)}">${c.fmt(r.low)}°</span>` : '';
+  const low = num(r.low) ? `<span class="lo" style="color:${tempColour(P, r.low)}">${c.deg(r.low)}°</span>` : '';
   const rain = r.rain >= RAIN_SHOWN_MM ? `<span class="rn" style="color:${P.pluie}">${PILL_DROP}${c.fmt(r.rain, r.rain < 10 ? 1 : 0)}</span>` : '';
-  const wind = num(r.wind) ? `<span class="wd" style="color:${P.vent}">${pillArrow(r.deg)}${Math.round(r.wind)}</span>` : '';
-  return `<span class="tpl">${icon(P, r.kind, 24)}<b style="color:${tempColour(P, r.temp)}">${c.fmt(r.temp)}°</b>${low}${rain}${wind}</span><span class="nm">${TOWN_PLACES[kind] ? glyph(TOWN_PLACES[kind].glyph, 11, 'currentColor', 2.6) : ''}${esc(name)}</span>`;
+  const wind = num(r.wind) ? `<span class="wd" style="color:${P.vent}">${pillArrow(r.deg)}${c.spd(r.wind)}</span>` : '';
+  return `<span class="tpl">${icon(P, r.kind, 24)}<b style="color:${tempColour(P, r.temp)}">${c.deg(r.temp)}°</b>${low}${rain}${wind}</span><span class="nm">${TOWN_PLACES[kind] ? glyph(TOWN_PLACES[kind].glyph, 11, 'currentColor', 2.6) : ''}${esc(name)}</span>`;
 }
 // What a screen reader says of a pill.
 function pillLabel(c, name, r, kind = null) {
-  const parts = [`${c.fmt(r.temp)}°${num(r.low) ? ` / ${c.fmt(r.low)}°` : ''}`];
+  const parts = [`${c.deg(r.temp)}°${num(r.low) ? ` / ${c.deg(r.low)}°` : ''}`];
   if (r.rain >= RAIN_SHOWN_MM) parts.push(c.t('mp_rain_mm', { v: c.fmt(r.rain, 1) }));
-  if (num(r.wind)) parts.push(`${c.t('gusts')} ${Math.round(r.wind)} km/h`);
+  if (num(r.wind)) parts.push(`${c.t('gusts')} ${c.spd(r.wind)} ${c.t('kmh')}`);
   const what = TOWN_PLACES[kind] ? ` (${c.t(TOWN_PLACES[kind].word).toLowerCase()})` : '';
   return `${name}${what}${c.lang === 'fr' ? ' : ' : ': '}${parts.join(', ')}`;
 }
@@ -8979,7 +9007,7 @@ function skiPart(c, t) {
   const M = t.extra, P = c.P;
   if (!M) return `<div class="fpart">${c.t(t.extraFailed ? 'mp_part_failed' : 'mp_ski_loading')}</div>`;
   if (!altitude(M.top_m)) return `<div class="fpart">${c.t('mp_ski_no_alt')}</div>`;
-  const temp = (pt) => (num(pt?.current?.temp_c) ? ` <b style="color:${tempColour(P, pt.current.temp_c)}">${c.fmt(pt.current.temp_c)}°</b>` : '');
+  const temp = (pt) => (num(pt?.current?.temp_c) ? ` <b style="color:${tempColour(P, pt.current.temp_c)}">${c.deg(pt.current.temp_c)}°</b>` : '');
   const rows = [`${c.t('mp_ski_top')} ${metres(c, M.top_m)}${temp(M.top)}`];
   if (altitude(M.base_m) && M.base_m < M.top_m) rows.push(`${c.t('mp_ski_foot')} ${metres(c, M.base_m)}${temp(M.base)}`);
   const L = (Array.isArray(M.snow?.levels) ? M.snow.levels : []).filter((l) => l && num(l.elevation_m) && num(l.depth_cm));
@@ -9010,20 +9038,20 @@ function pointWeather(c, lat, lon, weather) {
   const tc = makeContext(c.lang, c.dark, c.width, { point }, { ...c.config, _pages: [] }); // the clock of the town; its rain opens nothing
   const m = momentOfPoint(tc), cur = point.current;
   const feel = [num(m.feels) ? c.t('feels', { t: tempSpan(c, m.feels) }) : '', num(cur.humidity_pct) ? c.t('mp_humidity', { n: Math.round(cur.humidity_pct) }) : ''].filter(Boolean).join(' · ');
-  const wind = num(m.wind) ? `<small>${num(m.deg) ? arrow(11, m.deg, P.vent) : ''}<span>${c.fmt(m.wind)}&nbsp;km/h${num(m.deg) ? ` ${c.t('dir_from')[c.sector(m.deg)]}` : ''}${num(m.gust) ? ` · ${c.t('gusts')} ${c.fmt(m.gust)}` : ''}</span></small>` : '';
-  const now = `<div class="tnow">${icon(P, m.kind, 44)}<span class="tt" style="color:${tempColour(P, m.temp)}">${c.fmt(m.temp)}°</span>` +
+  const wind = num(m.wind) ? `<small>${num(m.deg) ? arrow(11, m.deg, P.vent) : ''}<span>${c.spd(m.wind)}&nbsp;${c.t('kmh')}${num(m.deg) ? ` ${c.t('dir_from')[c.sector(m.deg)]}` : ''}${num(m.gust) ? ` · ${c.t('gusts')} ${c.spd(m.gust)}` : ''}</span></small>` : '';
+  const now = `<div class="tnow">${icon(P, m.kind, 44)}<span class="tt" style="color:${tempColour(P, m.temp)}">${c.deg(m.temp)}°</span>` +
     `<div class="tf">${m.label ? `<b>${esc(m.label)}</b>` : ''}${feel ? `<small>${feel}</small>` : ''}${wind}</div></div>`;
   const rain = rainTile(tc, Math.min(c.W, 400)).replace('<button class="tuile"', '<div class="tuile"').replace(/<\/button>$/, '</div>');
   const hours = currentHours(tc).filter((h) => num(h.temp_c)).slice(0, 6).map((h, i) => {
     const day = isDayAt(tc, h), sun = day ? (num(h.cloud_cover_pct) ? 1 - h.cloud_cover_pct / 100 : sunOfCode(h.weather_code)) : null;
     const mm = num(h.precipitation_mm) && h.precipitation_mm >= 0.1 ? c.fmt(h.precipitation_mm, 1) : '';
     return `<div class="thr${i ? '' : ' first'}" style="background:${glow(P, sun, day)}"><span>${tc.hourOnly(h.time_utc)}</span>${icon(P, atNight(wmoKind(h.weather_code), day), 22)}` +
-      `<b style="color:${tempColour(P, h.temp_c)}">${c.fmt(h.temp_c)}°</b><i style="color:${P.pluie}">${mm}</i>` +
-      `<i>${num(h.wind_deg) ? arrow(9, h.wind_deg, P.t3) : ''}${c.fmt(h.wind_kmh)}</i></div>`;
+      `<b style="color:${tempColour(P, h.temp_c)}">${c.deg(h.temp_c)}°</b><i style="color:${P.pluie}">${mm}</i>` +
+      `<i>${num(h.wind_deg) ? arrow(9, h.wind_deg, P.t3) : ''}${c.spd(h.wind_kmh)}</i></div>`;
   }).join('');
   const today = (point.daily || []).find((d) => d && d.date === tc.dayKey(tc.now));
-  const day = today && num(today.tmax) ? `<div class="tday"><span>${c.t('mp_today')}</span><b style="color:${tempColour(P, today.tmax)}">${c.fmt(today.tmax)}°</b>` +
-    `<span style="color:${tempColour(P, today.tmin)}">${c.fmt(today.tmin)}°</span><span class="mm">${num(today.rain_mm) && today.rain_mm >= 0.1 ? `${c.fmt(today.rain_mm, 1)} mm` : c.t('mp_dry')}</span></div>` : '';
+  const day = today && num(today.tmax) ? `<div class="tday"><span>${c.t('mp_today')}</span><b style="color:${tempColour(P, today.tmax)}">${c.deg(today.tmax)}°</b>` +
+    `<span style="color:${tempColour(P, today.tmin)}">${c.deg(today.tmin)}°</span><span class="mm">${num(today.rain_mm) && today.rain_mm >= 0.1 ? `${c.fmt(today.rain_mm, 1)} mm` : c.t('mp_dry')}</span></div>` : '';
   return { html: `${now}${rain}${hours ? `<div class="thrs">${hours}</div>` : ''}${day}`, tc };
 }
 
@@ -9099,7 +9127,7 @@ function namingForm(c, n) {
 function placesPanel(c) {
   const P = c.P, home = c.homePlace;
   const row = (id, g, col, name, sub, temp, on) => `<button class="lr${on ? ' on' : ''}" data-place-go="${esc(id)}">${glyph(g, 17, col, 2)}` +
-    `<span class="ln"><b>${esc(name)}</b>${sub ? `<small>${sub}</small>` : ''}</span>${num(temp) ? `<span class="lt" style="color:${tempColour(P, temp)}">${c.fmt(temp)}°</span>` : ''}</button>`;
+    `<span class="ln"><b>${esc(name)}</b>${sub ? `<small>${sub}</small>` : ''}</span>${num(temp) ? `<span class="lt" style="color:${tempColour(P, temp)}">${c.deg(temp)}°</span>` : ''}</button>`;
   const rows = (home ? row(HOME_ID, 'accueil', P.t3, home.name, c.t('mp_home_place'), home.temp, false) : '') +
     (c.saved || []).map((p) => row(p.id, savedIcon(p), P.accent, p.name, null, p.temp, c.mapSelectedId === p.id)).join('');
   return `<div class="fiche lieux-liste" role="dialog" aria-label="${c.t('mp_places')}"><div class="fh"><div class="fn"><b>${c.t('mp_places')}</b></div>` +
@@ -9404,9 +9432,9 @@ function declutter(points, at, radius) {
 }
 // A badge: a disc (a rounded square for a buoy) of the colour of the mean wind, the mean in it, a beak toward where the wind
 // goes (none when calm), `2 * radius` wide plus room for the beak all round (vigie-web `windBadgeSvg`).
-function windBadgeSvg(p, radius) {
+function windBadgeSvg(p, radius, spd = Math.round) {
   const r = radius, size = Math.ceil(2 * r * 1.9), c = size / 2, step = windStep(p.kmh), fill = `var(--w${step})`;
-  const ink = step === 1 ? 'var(--won1)' : '#fff', value = Math.round(p.kmh);
+  const ink = step === 1 ? 'var(--won1)' : '#fff', value = spd(p.kmh);
   const beak = num(p.from_deg) ? `<path transform="rotate(${(p.from_deg + 180) % 360} ${c} ${c})" d="M${c - r * 0.62} ${c - r * 0.6}L${c} ${c - r * 1.78}L${c + r * 0.62} ${c - r * 0.6}Z" fill="${fill}"/>` : '';
   const shape = p.buoy ? `<rect x="${c - r}" y="${c - r}" width="${2 * r}" height="${2 * r}" rx="${r * 0.3}" fill="${fill}" stroke="var(--s-surface)" stroke-width="1.3"/>`
     : `<circle cx="${c}" cy="${c}" r="${r}" fill="${fill}" stroke="var(--s-surface)" stroke-width="1.3"/>`;
@@ -9417,7 +9445,7 @@ function windBadgeSvg(p, radius) {
 const windPointName = (c, p) => (p.buoy ? c.t('mp_buoy_name', { name: p.name || '' }) : mfStationName(p.name) || c.t('mp_station'));
 // What a badge says, and its sheet: the wind and where it comes from, the gusts, the station or the buoy and the time of the measure.
 function windLines(c, p) {
-  const speed = (kmh) => `${Math.round(kmh)}&nbsp;km/h`, time = c.hm(p.measured_utc);
+  const speed = (kmh) => `${c.spd(kmh)}&nbsp;${c.t('kmh')}`, time = c.hm(p.measured_utc);
   return [num(p.from_deg) ? c.t('mp_wind_from', { s: speed(p.kmh), d: c.t('dir_from')[c.sector(p.from_deg)] }) : c.t('mp_wind_calm', { s: speed(p.kmh) }),
     ...(num(p.gust_kmh) ? [c.t('mp_wind_gusts', { s: speed(p.gust_kmh) })] : []),
     p.buoy ? c.t('mp_buoy_at', { t: time }) : num(p.alt_m) ? c.t('mp_station_at', { a: Math.round(p.alt_m), t: time }) : c.t('mp_station_at_noalt', { t: time })];
@@ -9426,7 +9454,7 @@ function mapWindSheet(c, p) {
   const P = c.P, lines = windLines(c, p);
   return `<div class="fiche" role="dialog" aria-label="${esc(windPointName(c, p))}"><div class="fh"><div class="fn"><b>${esc(windPointName(c, p))}</b><small>${lines[lines.length - 1]}</small></div>` +
     `<button class="x" data-sheet-close aria-label="${c.t('mp_close')}">${glyph('croix', 14, P.t2, 2.4)}</button></div>` +
-    `<div class="wnow"><span class="wb">${windBadgeSvg(p, 14)}</span><div>` +
+    `<div class="wnow"><span class="wb">${windBadgeSvg(p, 14, c.spd)}</span><div>` +
     lines.slice(0, -1).map((l, i) => (i ? `<small>${l}</small>` : `<b>${l}</b>`)).join('') + `</div></div>` +
     `<div class="wnote">${c.t('mp_wind_note')}</div></div>`;
 }
@@ -9436,13 +9464,13 @@ function mapLegend(c) {
   if (on.flow && !c.flowOff) {
     const f = c.flow || {};
     const head = f.status === 'ok' && num(f.valid) ? c.t(f.stale ? 'mp_flow_at_old' : 'mp_flow_at', { t: c.hm(f.valid) }) : c.t(f.status === 'off' ? 'mp_flow_off' : f.status === 'failed' ? 'mp_flow_failed' : 'mp_flow_loading');
-    const inks = f.status === 'ok' ? FLOW_STRONG_KMH.map((k, i) => `<span><i class="ink" style="background:var(--w${i + 4})"></i>${c.t('mp_flow_strong', { s: `${k}&nbsp;km/h` })}</span>`).join('') : '';
+    const inks = f.status === 'ok' ? FLOW_STRONG_KMH.map((k, i) => `<span><i class="ink" style="background:var(--w${i + 4})"></i>${c.t('mp_flow_strong', { s: `${c.spd(k)}&nbsp;${c.t('kmh')}` })}</span>`).join('') : '';
     rows.push(`<div class="lg"><b>${head}</b>${inks}</div>`);
   }
   if (on.wind && !c.windOff) {
     const w = c.wind || {};
     const head = w.status === 'ok' ? (w.count ? c.t('mp_wind_at', { t: num(w.measured) ? c.hm(w.measured) : '' }) : c.t('mp_wind_empty')) : c.t(w.status === 'failed' ? 'mp_wind_failed' : 'mp_wind_loading');
-    const steps = w.status === 'ok' && w.count ? [0, ...WIND_STEPS].map((k, i) => `<span><i class="dot" style="background:var(--w${i + 1})"></i>${i === 0 ? `&lt;${WIND_STEPS[0]}` : i === 4 ? `${k}+` : `${k}\u2013${WIND_STEPS[i]}`}</span>`).join('') + '<span>km/h</span>' : '';
+    const steps = w.status === 'ok' && w.count ? [0, ...WIND_STEPS].map((k, i) => `<span><i class="dot" style="background:var(--w${i + 1})"></i>${i === 0 ? `&lt;${c.spd(WIND_STEPS[0])}` : i === 4 ? `${c.spd(k)}+` : `${c.spd(k)}\u2013${c.spd(WIND_STEPS[i])}`}</span>`).join('') + `<span>${c.t('kmh')}</span>` : '';
     rows.push(`<div class="lg"><b>${head}</b>${steps}</div>`);
   }
   return rows.length ? `<div class="carte-legend">${rows.join('')}</div>` : '';
@@ -10799,7 +10827,7 @@ class VigieCard extends HTMLElement {
   // the rows follow the card (`rows: 'auto'`), as high as a page longer than that (`grand`). A short card (`shortCard`) is as
   // high as what it shows.
   getCardSize() {
-    const card = this.shadowRoot?.querySelector('ha-card'), h = card?.offsetHeight;
+    const card = this.shadowRoot?.querySelector('ha-card'), h = (card?.offsetHeight || 0) * this._zoom();
     if (!shortCard(this._config)) return h && card.classList?.contains?.('grand') ? Math.max(16, Math.ceil(h / 50)) : 16;
     return h ? Math.max(2, Math.ceil(h / 50)) : 8;
   }
@@ -10819,9 +10847,25 @@ class VigieCard extends HTMLElement {
     if (this.style) this.style.minHeight = '';
   }
 
+  // The size of the text: the card drawn in a narrower width, then enlarged; the map undoes it for itself (`.carte-zone`), as its
+  // gestures and its pins are laid in pixels of the screen.
+  _zoomTo(zoom) {
+    const style = this.shadowRoot.querySelector('ha-card')?.style;
+    if (!style) return;
+    style.zoom = zoom === 1 ? '' : String(zoom);
+    if (zoom === 1) style.removeProperty?.('--vc-zoom'); else style.setProperty?.('--vc-zoom', zoom);
+  }
+  _zoom() { return zoomOf(this._config, this._width || 380); }
+  // What a width on the screen (`getBoundingClientRect`, a pointer) is worth in pixels of the card: 1, but in a card enlarged by a
+  // browser that gives them enlarged.
+  _onScreen() {
+    const card = this._zoom() === 1 ? null : this.shadowRoot?.querySelector('ha-card');
+    return card?.offsetWidth ? card.getBoundingClientRect().width / card.offsetWidth || 1 : 1;
+  }
+
   _hold() {
     const card = this.shadowRoot?.querySelector('ha-card');
-    if (this.style && card?.classList?.contains?.('grand') && card.offsetHeight) this.style.minHeight = `${card.offsetHeight}px`;
+    if (this.style && card?.classList?.contains?.('grand') && card.offsetHeight) this.style.minHeight = `${Math.round(card.offsetHeight * this._zoom())}px`;
     card?.classList?.remove?.('grand');
   }
 
@@ -11313,7 +11357,7 @@ class VigieCard extends HTMLElement {
         // nor over a port of the tides, whose point and label are there already
         if (it.home && held && ports.some((port) => { const q = map.project([port.lon, port.lat]); return Math.hypot(q.x - p.x, q.y - p.y) < 28; })) continue;
         const on = sel?.kind === 'mine' && sel.id === it.id;
-        const text = `<span class="mnom">${esc(it.name)}</span>${num(it.temp) ? `<b style="color:${tempColour(c.P, it.temp)}">${c.fmt(it.temp)}°</b>` : ''}`;
+        const text = `<span class="mnom">${esc(it.name)}</span>${num(it.temp) ? `<b style="color:${tempColour(c.P, it.temp)}">${c.deg(it.temp)}°</b>` : ''}`;
         // Its name on the right of its mark, or on the left near the right edge; cut (its temperature kept) where the map ends,
         // and left out where it would cover a spot or another place (its mark stays; a place chosen keeps its name).
         const full = Math.round(30 + Math.min(it.name.length, 24) * 8 + (num(it.temp) ? 34 : 0)), least = Math.min(full, 96);
@@ -12108,14 +12152,17 @@ class VigieCard extends HTMLElement {
       if (!f.asking.has(level.image) && now - (f.failed.get(level.image) ?? -Infinity) >= LAYER_RETRY_MS) this._flowImage(level);
     }
     const grids = finestFirst(wanted.map((l) => f.grids[l.id]).filter(Boolean));
+    const still = stillOf(this._config);
+    if (this._flowEngine && this._flowStill !== still) { this._flowEngine.destroy(); this._flowEngine = null; } // the setting changed
     if (!this._flowEngine) {
       if (!grids.length) return;
-      try { this._flowEngine = new WindFlow(map, this._windColours(), !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches); } catch (err) {
+      try { this._flowEngine = new WindFlow(map, this._windColours(), still); } catch (err) {
         console.warn('Vigie card wind:', err);
         this._flowOff = true;
         return;
       }
       this._flowDark = this._dark;
+      this._flowStill = still;
     }
     if (this._flowDark !== this._dark) { this._flowDark = this._dark; this._flowEngine.recolour(this._windColours()); }
     this._flowEngine.setGrids(grids);
@@ -12202,13 +12249,13 @@ class VigieCard extends HTMLElement {
     this._windShown = kept.map((k) => k.point);
     this._windBoxes = kept.map(({ x, y }) => [x - r - 2, y - r - 2, x + r + 2, y + r + 2]);
     this._windRoom = kept.map(({ point }) => [point, 2 * r + 4, 2 * r + 4, 'center', [0, 0]]); // no name of the background under a badge
-    const key = `${r}|${sel}|${c.lang}|${kept.map(({ point: p }) => `${p.id}:${Math.round(p.kmh)}:${p.from_deg}:${p.gust_kmh}:${p.measured_utc}`).join(',')}`;
+    const key = `${r}|${sel}|${c.lang}|${this._config.wind_unit}|${kept.map(({ point: p }) => `${p.id}:${Math.round(p.kmh)}:${p.from_deg}:${p.gust_kmh}:${p.measured_utc}`).join(',')}`;
     if (key !== this._windKey) {
       this._windKey = key;
       box.innerHTML = kept.map(({ point: p }) => {
         const label = `${windPointName(c, p)} : ${windLines(c, p).slice(0, -1).join(', ')}`.replace(/&nbsp;/g, ' ');
-        return `<button class="vigie-wind${p.id === sel ? ' selected' : ''}" data-wind="${esc(p.id)}" style="--r:${r}px" aria-label="${esc(label)}">${windBadgeSvg(p, r)}` +
-          `${windGustShown(p) ? `<span class="gust">${Math.round(p.gust_kmh)}</span>` : ''}</button>`;
+        return `<button class="vigie-wind${p.id === sel ? ' selected' : ''}" data-wind="${esc(p.id)}" style="--r:${r}px" aria-label="${esc(label)}">${windBadgeSvg(p, r, this._ctx?.spd)}` +
+          `${windGustShown(p) ? `<span class="gust">${this._ctx ? this._ctx.spd(p.gust_kmh) : Math.round(p.gust_kmh)}</span>` : ''}</button>`;
       }).join('');
     }
     this._mapWindMove();
@@ -12380,7 +12427,7 @@ class VigieCard extends HTMLElement {
   _tideStepBack() {
     const map = this._gl;
     if (!map || !this._glReady) return;
-    const at = map.getCenter(), calm = !!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    const at = map.getCenter(), calm = stillOf(this._config);
     if (tidesOfFrance([at.lng, at.lat])) map.fitBounds([[TIDE_FRANCE[0], TIDE_FRANCE[1]], [TIDE_FRANCE[2], TIDE_FRANCE[3]]], { padding: TIDE_ROOM, animate: !calm });
     else if (map.getZoom() > TIDE_FAR_ZOOM) map.easeTo({ zoom: TIDE_FAR_ZOOM, animate: !calm });
   }
@@ -12414,7 +12461,7 @@ class VigieCard extends HTMLElement {
     const t = this._tideState;
     this._tideT = num(at) ? at : null;
     if (!t) return;
-    const to = this._tideTime().t, from = t.shown ?? to, calm = !!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    const to = this._tideTime().t, from = t.shown ?? to, calm = stillOf(this._config);
     cancelAnimationFrame(t.frame);
     clearTimeout(t.timer);
     t.run = null;
@@ -12979,7 +13026,7 @@ class VigieCard extends HTMLElement {
         if (!el && !strip) return;
         ev.stopPropagation();
         if (!el) {
-          const aim = ev.target.closest('.vise'), x = ev.clientX - strip.getBoundingClientRect().left + strip.scrollLeft - Number(strip.dataset.w1);
+          const aim = ev.target.closest('.vise'), x = (ev.clientX - strip.getBoundingClientRect().left) / this._onScreen() + strip.scrollLeft - Number(strip.dataset.w1);
           const keys = strip.dataset.cols.split(','), key = keys[aim ? Number(aim.dataset.i) : x < 0 ? 0 : 1 + Math.floor(x / Number(strip.dataset.cw))];
           if (!key) return;
           (this._aimed ||= {})[strip.dataset.defil] = key;
@@ -13105,7 +13152,7 @@ class VigieCard extends HTMLElement {
           strip.setPointerCapture?.(ev.pointerId);
           strip.classList.add('tire');
         }
-        strip.scrollLeft = d.left - (ev.clientX - d.x);
+        strip.scrollLeft = d.left - (ev.clientX - d.x) / this._zoom();
       });
       const drop = () => { if (this._drag) root.querySelector(`.defil[data-defil="${this._drag.key}"]`)?.classList.remove('tire'); this._drag = null; };
       root.addEventListener('pointercancel', drop);
@@ -13142,7 +13189,8 @@ class VigieCard extends HTMLElement {
     // The blocks are drawn to the pixel: the width inside the border of ha-card (1 px each side by default). Read here before the
     // card is observed, it is kept as the observer would give it, so its first observation of the same width draws nothing again.
     if (!this._width) this._width = Math.round(this.getBoundingClientRect().width) || undefined;
-    const width = (this._width || 380) - 2;
+    const zoom = this._zoom(), width = Math.floor(((this._width || 380) - 2) / zoom);
+    this._zoomTo(zoom);
     const lang = this._lang || 'en';
     this._dropTemps();
     if (this._page !== 'sea') { this._seaTime = null; this._seaProfile = null; this._seaTab = this._seaDefault; }
@@ -13187,7 +13235,7 @@ class VigieCard extends HTMLElement {
     c.mtnTab = this._mtnTab || 'domain';
     c.mtnTime = this._mtnTime ?? null;
     c.mtnRunsAll = !!this._mtnRunsAll;
-    c.knots = this._knots !== false;
+    c.knots = this._knots ?? (c.spdUnit === 'kmh' || c.spdUnit === 'kn'); // the Wind tab opens in knots, or in the unit chosen for the card
     c.keepError = this._keepError || null;
     c.mapAvailable = !['unknown_command', 'not_found'].includes(this._mapError);
     if (this._page === 'map') {
@@ -13239,6 +13287,8 @@ class VigieCard extends HTMLElement {
     const P = c.P;
     const vars = { carte: null, texte: P.texte, t2: P.t2, t3: P.t3, t4: P.t4, filet: P.filet, accent: P.accent, sur: P.sur, pluie: P.pluie, vent: P.vent, creux: P.creux, piste: this._dark ? 'rgba(255,255,255,.04)' : 'rgba(0,0,0,.03)' };
     root.style.cssText = Object.entries(vars).filter(([, v]) => v).map(([k, v]) => `--vc-${k}:${v}`).join(';') + `;--vc-pad:${c.pad}px`;
+    root.classList?.toggle('d-airy', c.density === 'airy'); root.classList?.toggle('d-compact', c.density === 'compact');
+    if (root.dataset) root.dataset.page = this._page;
     if (shownError || !shown) {
       const words = shownError === 'not_found' ? c.t('not_found') : shownError === 'weather_off' ? c.t('weather_off') : shownError ? c.t('error') : c.t('loading');
       // A place chosen that does not answer (yet): its name, its menu, and the way back.
@@ -13350,7 +13400,8 @@ class VigieCard extends HTMLElement {
     // is centred in its tab, so it overflows on both sides and `scrollWidth` misses its left half: its own width is measured,
     // with 4 px kept on each side (seen in a real Home Assistant: "Montagne" cut at both ends of its tab, on a phone). A wide
     // card first drops the icons beside the names (six pages in a bar of 560 px), then keeps the icons alone.
-    const tight = (b) => { const r = document.createRange(); r.selectNodeContents(b); return r.getBoundingClientRect().width > b.clientWidth - 8; };
+    const onScreen = this._onScreen();
+    const tight = (b) => { const r = document.createRange(); r.selectNodeContents(b); return r.getBoundingClientRect().width / onScreen > b.clientWidth - 8; };
     const cramped = () => [...(root.querySelector('.nav')?.querySelectorAll('button') || [])].some(tight);
     for (const mode of c.wide ? ['names', true] : [true]) {
       if (!cramped()) break;
@@ -13361,7 +13412,7 @@ class VigieCard extends HTMLElement {
     // pill of a phone's card, and the tabs drawn again as wide as they fit.
     const pill = root.querySelector('.entete.mur .pastille:not(.petite)');
     const narrow = () => [...(root.querySelector('.nav')?.querySelectorAll('button') || [])].some((b) => b.clientWidth < 36);
-    if (pill && (pill.getBoundingClientRect?.().width > pill.parentElement?.clientWidth + 0.5 || cramped() || narrow())) {
+    if (pill && (pill.getBoundingClientRect?.().width / onScreen > pill.parentElement?.clientWidth + 0.5 || cramped() || narrow())) {
       pill.classList.add('petite');
       for (const mode of [false, 'names', true]) {
         root.querySelector('.nav').outerHTML = nav(c, visible, this._page, mode);
@@ -13430,7 +13481,7 @@ class VigieCard extends HTMLElement {
     // what the page leaves stays under it).
     const pile = page.firstElementChild, grows = (k) => c.blocks.includes(k) && c.styles[k] === 'classic';
     if (this._page === 'home' && c.homeFull && !c.short && (grows('hours') || grows('days')) && !c.squeeze && pile) {
-      const spare = Math.floor(page.clientHeight - pile.getBoundingClientRect().height) - 4;
+      const spare = Math.floor(page.clientHeight - pile.getBoundingClientRect().height / onScreen) - 4;
       if (spare > 8) {
         c.squeeze = -Math.min(96, spare);
         try { full = pageHome(c); page.innerHTML = bare(full); refit = true; } catch (err) { console.error('Vigie card:', err); }
@@ -13460,8 +13511,8 @@ class VigieCard extends HTMLElement {
     const stationSrc = this._page === 'place' && this._placeView === 'climate' ? page.querySelector('.hier')?.previousElementSibling?.querySelector('.src') : null;
     if (stationSrc) { // its text measured by a Range against its box, inside its padding (8 px on its left)
       const r = document.createRange(), st = getComputedStyle(stationSrc); r.selectNodeContents(stationSrc);
-      const box = stationSrc.getBoundingClientRect().width - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight);
-      if (box > 0 && r.getBoundingClientRect().width > box + 0.05) { // a card not shown measures nothing (a box of -8 px)
+      const box = stationSrc.getBoundingClientRect().width / onScreen - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight);
+      if (box > 0 && r.getBoundingClientRect().width / onScreen > box + 0.05) { // a card not shown measures nothing (a box of -8 px)
         c.stationLess = true;
         try { page.innerHTML = pagePlace(c); } catch (err) { console.error('Vigie card:', err); }
       }
@@ -13511,7 +13562,7 @@ const STATIONS_WRITE_MS = 600; // a name typed in the editor is written once, no
 const EDITOR_SECTIONS = [['places', ['form', 'beach-order', 'place-order', 'stations']], ['home', ['blocks', 'form-home']], ['look', ['form-look', 'look-help']],
   ['pages', ['pages', 'form-pages']], ['alerts', ['alerts-help']], ['advanced', ['form-advanced']]];
 const EDITOR_FORMS = { places: 'form', home: 'form-home', look: 'form-look', pages: 'form-pages', advanced: 'form-advanced' };
-const EDITOR_HELPS = ['weather_entity', 'icon_style', 'beaches', 'rain_style', 'wind_style', 'sky_animation', 'home_touch', 'idle_delay', 'idle_pages'];
+const EDITOR_HELPS = ['weather_entity', 'icon_style', 'beaches', 'rain_style', 'wind_style', 'sky_animation', 'home_touch', 'idle_delay', 'idle_pages', 'text_size', 'animations', 'temp_unit'];
 const COUNT_ALL = 'all';
 
 class VigieCardEditor extends HTMLElement {
@@ -13592,6 +13643,7 @@ class VigieCardEditor extends HTMLElement {
     for (const [k, list] of [['home_hours', HOUR_COUNTS], ['home_days', DAY_COUNTS]]) { if (list.includes(Number(config[k]))) config[k] = Number(config[k]); else delete config[k]; }
     if (touchOf(config) === TOUCH_DAY) delete config.home_touch;
     if (!(Number(config.idle_delay) >= IDLE_MIN_S)) delete config.idle_delay;
+    for (const [k, d] of [['text_size', 'normal'], ['density', 'normal'], ['animations', 'auto'], ['wind_unit', 'kmh'], ['temp_unit', 'c']]) if (config[k] === d) delete config[k];
     // The rain and the wind: automatic is not written; a way chosen for every style takes the place of the drawn sky's of before.
     // "Automatic" chosen where the form showed the drawn sky's way of before (a card all in the drawn sky, `sky_rain`, `sky_wind`)
     // takes it away too, so the drawing of the style comes back (the review of #412: the list came back on "Ribbon").
@@ -13777,6 +13829,7 @@ class VigieCardEditor extends HTMLElement {
     const fields = this._fields(), cf = this._config, styles = formStyles(cf);
     const data = { idle: 'return', spot: 'auto', beaches: [], start_page: 'home', icon_style: 'meridien', ...cf, ...formWays(cf, styles), start_page: placeId(cf.start_page || 'home'),
       hours_style: styles[0], days_style: styles[1], home_hours: HOUR_COUNTS.includes(Number(cf.home_hours)) ? String(cf.home_hours) : COUNT_ALL, home_days: DAY_COUNTS.includes(Number(cf.home_days)) ? String(cf.home_days) : COUNT_ALL,
+      text_size: unitOf(cf.text_size, TEXT_SIZES), density: densityOf(cf), animations: cf.animations === 'none' ? 'none' : 'auto', wind_unit: unitOf(cf.wind_unit, WIND_UNITS), temp_unit: unitOf(cf.temp_unit, TEMP_UNITS),
       home_touch: touchOf(cf), idle_pages: pagesOf(cf.idle_pages), ...(this._keptOk && this._kept ? { beaches: this._kept } : {}) };
     for (const [id, form] of Object.entries(this._forms)) {
       form.hass = this._hass;
@@ -13814,9 +13867,11 @@ class VigieCardEditor extends HTMLElement {
         pick('home_touch', [TOUCH_DAY, TOUCH_NONE, ...PAGE_IDS.filter((p) => p !== 'home' && (shown.includes(p) || p === this._config.home_touch))],
           (v) => (v === TOUCH_DAY || v === TOUCH_NONE ? this._t(`touch_${v}`) : this._tf('touch_page', { p: T[`page_${v}`] }))),
       ],
-      look: [pick('icon_style', ICON_STYLES, (v) => this._t(`icons_${v}`))],
+      look: [pick('icon_style', ICON_STYLES, (v) => this._t(`icons_${v}`)), pick('text_size', Object.keys(TEXT_SIZES), (v) => this._t(`text_${v}`)),
+        pick('density', DENSITIES, (v) => this._t(`density_${v}`)), pick('animations', ANIMATIONS, (v) => this._t(`animations_${v}`))],
       pages: [{ name: 'start_page', selector: { select: { mode: 'dropdown', options: shown.map(page) } } }],
       advanced: [
+        pick('wind_unit', Object.keys(WIND_UNITS), (v) => WIND_UNITS[v][this._lang === 'fr' ? 2 : 1]), pick('temp_unit', Object.keys(TEMP_UNITS), (v) => `\u00b0${v.toUpperCase()}`),
         pick('idle', IDLES, (v) => this._t(`idle_${v}`)),
         { name: 'idle_delay', selector: { number: { min: IDLE_MIN_S, max: IDLE_MAX_S, step: 1, mode: 'box', unit_of_measurement: 's' } } },
         ...(this._config.idle === 'cycle' ? [tick('idle_pages', shown.map(page))] : []),

@@ -128,9 +128,9 @@ def test_the_editor_has_the_six_sections_in_order_and_the_last_one_closed() -> N
     assert [h[2] for h in got["heads"]] == ["Mes lieux", "Accueil", "Apparence", "Pages", "Alertes", "Avancé"]
     assert [h[1] for h in got["heads"]] == [True] * 5 + [False]
     assert got["fields"] == {
-        "places": ["entry_id", "name", "beaches"], "look": ["icon_style"], "pages": ["start_page"],
+        "places": ["entry_id", "name", "beaches"], "look": ["icon_style", "text_size", "density", "animations"], "pages": ["start_page"],
         "home": ["hours_style", "days_style", "home_hours", "home_days", "rain_style", "wind_style", "sky_animation", "home_touch"],
-        "advanced": ["idle", "idle_delay", "spot", "weather_entity"],
+        "advanced": ["wind_unit", "temp_unit", "idle", "idle_delay", "spot", "weather_entity"],
     }  # fmt: skip
     for key, names in got["data"].items():
         assert set(names) <= set(got["fields"][key])  # a form never says the fields of another one
