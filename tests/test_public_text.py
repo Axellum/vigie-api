@@ -106,6 +106,20 @@ def test_both_readmes_document_every_setting_the_code_reads() -> None:
         assert f"`{name}`" in read(ROOT / "README.fr.md"), f"README.fr.md does not document {name}"
 
 
+def test_both_readmes_name_every_route() -> None:
+    """27 routes were in the code and in no README on 2026-12-22. The tiles of the radar are named by their beginning."""
+    from app.main import app
+
+    def bare(text: str) -> str:
+        return re.sub(r"\{[^}]*\}", "{}", text)
+
+    paths = [path for path in app.openapi()["paths"] if not path.endswith(".png")]
+    assert len(paths) > 80
+    for name in ("README.md", "README.fr.md"):
+        text = bare(read(ROOT / name))
+        assert [path for path in paths if bare(path) not in text] == [], name
+
+
 def test_both_readmes_keep_the_windows_run_instructions_generic() -> None:
     for name in ("README.md", "README.fr.md"):
         text = read(ROOT / name)

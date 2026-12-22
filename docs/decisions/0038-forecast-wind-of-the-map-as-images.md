@@ -1,6 +1,6 @@
 # 0038. The forecast wind of the map: AROME and ARPEGE read from the portal's WCS, served as three small images
 
-- Status: accepted
+- Status: accepted. Amended by [ADR 0062](0062-one-time-axis-for-the-forecast-maps.md): the hours served are the steps of one axis.
 - Date: 2026-11-22
 - Number: given by `scripts/prochain_adr.py` on 2026-11-22.
 

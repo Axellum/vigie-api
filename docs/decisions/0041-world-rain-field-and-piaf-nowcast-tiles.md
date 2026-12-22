@@ -1,6 +1,6 @@
 # 0041. Global forecast precipitation map overlays (AROME / ARPEGE) and PIAF +1h nowcast tiles
 
-- Status: accepted
+- Status: accepted. Amended by [ADR 0062](0062-one-time-axis-for-the-forecast-maps.md): the hours served are the steps of one axis.
 - Date: 2026-11-22
 - Number: reserved as 0041 (0040 reserved concurrently for point hourly series).
 

@@ -1,6 +1,6 @@
 # 0021. A catalogue of the places of the coast, built offline from open data, with no forecast of its own
 
-- Status: accepted. The first step of the sea pages beyond the 51 surf spots; the verdict of an activity at a place that is not a surf spot is **not** decided here.
+- Status: accepted. Point 2 is amended by [ADR 0049](0049-beaches-and-ski-areas-of-france.md) (generic beaches are listed). The first step of the sea pages beyond the 51 surf spots; the verdict of an activity at a place that is not a surf spot is **not** decided here.
 - Date: 2026-11-08
 
 ## Context

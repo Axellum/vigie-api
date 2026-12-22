@@ -1,6 +1,7 @@
 # 0082. "It rains now" measured by the radar
 
-- Status: accepted. Builds on ADR 0063 (the rain soon for alerts) and ADR 0050 (the radar of the Antilles extended by Vigie).
+- Status: accepted. Amended by [ADR 0100](0100-rain-now-forecast-with-a-shower-close-by.md) (a shower close by) and
+  [ADR 0101](0101-rain-now-intensity-measured-by-the-radar.md) (the intensity). Builds on ADR 0063 (the rain soon for alerts) and ADR 0050 (the radar of the Antilles extended by Vigie).
 - Date: 2026-12-13
 
 ## Context

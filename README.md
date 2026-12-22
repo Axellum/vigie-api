@@ -130,6 +130,25 @@ words of the issuing services left as they are, the national services listed in 
 | `WS /v1/stream` | WebSocket with the initial state and alert pushes; a client can also follow a point and be told when its official warnings change. |
 | `GET /dashboard` | Web supervision page. |
 | `GET /docs` | Interactive OpenAPI documentation. |
+| `GET /v1/history/catnat` | The French decrees that recognised a natural disaster, by commune (GASPAR, 1982 to 2025, bundled). |
+| `GET /v1/climate/normals`, `GET /v1/climate/recent` | The normals and records of a month, and the last days measured, at the Météo-France station nearest a point. |
+| `GET /v1/forest-fire` | The forest fire danger of a French department for the next two days (Météo des forêts, in season). |
+| `GET /v1/snow/depth`, `GET /v1/ski/snow-summary` | The modelled snow depth from the base to the top of a place of the French massifs; a summary for every ski area. |
+| `GET /v1/ski/pistes`, `GET /v1/ski/pistes/{area_id}` | The pistes, lifts, exposure and wind shelter of pilot ski areas (bundled). |
+| `GET /v1/hiking/shelters`, `GET /v1/hiking/shelters/map` | The mountain refuges and shelters of France (IGN, bundled), near a point or all for a map. |
+| `GET /v1/pollen-index`, `GET /v1/pollens` | The official pollen index of a French commune (AASQA, Atmo France); the pollen forecast for Europe (CAMS). |
+| `GET /v1/soil-moisture` | The moisture of the soil at a point of metropolitan France (SIM2 of Météo-France, 8 km). |
+| `GET /v1/drought`, `GET /v1/drought/departments` | The drought restrictions at a point of France, and the highest level by department (VigiEau). |
+| `GET /v1/water/levels` | The rivers and the groundwater measured near a point of France (Hub'Eau). |
+| `GET /v1/risks/place` | The natural and technological risks the State knows at a place in France (Géorisques). |
+| `GET /v1/sargassum/gases` | The gases of the stranded sargassum in Martinique (Madininair). |
+| `GET /v1/avalanches` | The avalanche bulletins at a point: Switzerland, Euregio, Norway, France. |
+| `GET /v1/tides/field`, `GET /v1/tides/field/grid` | The tide constants of the open ocean, for a client that draws the tide on a map. |
+| `GET /v1/surf/spots/{spot_id}/seabed` | The sea floor under a surf spot, in five profiles (where a survey covers it). |
+| `GET /v1/beaches/map` | Every beach of the catalogue in one compact answer for a map. |
+| `GET /v1/sea/buoys` | The latest record of the moored buoys of Météo-France. |
+| `GET /v1/radar/{area}`, `GET /v1/radar/{area}/tiles/...`, `GET /v1/radar/{area}/computed/...` | The radar images of an area and their tiles, measured, or **computed** between two measures for an animation. |
+| `GET /v1/scheduler/status` | The state of the scheduler that reads the sources on its own. |
 
 **The API has no authentication by default.** Run it on a trusted network. Do not expose it to the Internet as is:
 anyone who can reach it can add or delete watched zones and watched points and trigger collection cycles. Put a reverse proxy
@@ -777,10 +796,13 @@ It comes as is, like the rest of the project, and it is not an official warning 
 Python 3.12 or newer (the CI covers 3.12 and 3.13).
 
 ```
+git clone https://github.com/Axellum/vigie-api && cd vigie-api
 python -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt     (Windows)
 .venv\Scripts\python -m uvicorn app.main:app --host 0.0.0.0 --port 8080 --no-access-log --log-level warning
 ```
+
+(Linux, macOS: `.venv/bin/python` in place of `.venv\Scripts\python`)
 
 `--no-access-log --log-level warning`, as in the image: uvicorn writes no line per request, nor for a WebSocket that opens, so
 the positions asked are not kept in a log; warnings and errors are still written.
@@ -796,11 +818,10 @@ docker run --rm -p 8080:8080 -v vigie-data:/data -e VIGIE_CONTACT=you@example.or
 ```
 
 The image (`python:3.13-slim`, built for linux/amd64 by the CI) runs as a non-root user, keeps its
-database in the `/data` volume and has a health check on `/v1/health`. RainViewer is off in the image; add
+database in the `/data` volume and has a health check on `/v1/health/live`. RainViewer is off in the image; add
 `-e VIGIE_ENABLE_RAINVIEWER=1` for a personal instance. NASA FIRMS (the active fires) is on, also in the image:
 it downloads about 56 MB a day when someone asks the fire routes, and `-e VIGIE_ENABLE_FIRMS=0` turns it off. The publication workflow pushes
-`ghcr.io/axellum/vigie-api` when a version tag (`v*`) is created; until a tag exists, build the image
-yourself.
+`ghcr.io/axellum/vigie-api` when a version tag (`v*`) is created.
 
 ### Configuration
 

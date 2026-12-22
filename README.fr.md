@@ -93,7 +93,7 @@ des services émetteurs laissés tels quels, services nationaux du registre de l
 | `GET /v1/sky/eclipses/{date}?lat=&lon=` | Une éclipse ; pour un lieu, aussi la Lune sur le disque du Soleil du premier au dernier contact et, à moins de 48 heures, les nuages prévus à l'heure du maximum. |
 | `GET /v1/sky/eclipses/{date}.geojson` | Sa carte (GeoJSON), tracée par Vigie : bandes de la part du Soleil cachée, bande de totalité ou d'anneau et sa ligne centrale. |
 | `GET /v1/fires?bbox=w,s,e,n`, `GET /v1/fires/grid` | Les feux actifs vus par NASA FIRMS (VIIRS, NOAA-20 et NOAA-21) : les détections d'une zone en GeoJSON, ou comptées par cellule pour les petits zooms. Sans clé (404 seulement sur une instance qui a désactivé la source avec `VIGIE_ENABLE_FIRMS=0`). Voir « Feux actifs » plus bas. |
-| `GET /v1/tides?lat=&lon=`, `GET /v1/tides/coast?bbox=w,s,e,n` | La marée en un point de côte (hauteurs, pleines et basses mers, marnages, la marée maintenant, un coefficient français estimé), ou la marée maintenant le long des côtes d'une zone : **calculée par Vigie** à partir du modèle de marée océanique EOT20, sans appel à une source ; avec `prediction=official`, la prédiction officielle de Kartverket (Norvège) ou de NOAA CO-OPS (États-Unis) là où elle couvre le point. **Pas pour la navigation.** Voir « Marées » plus bas. |
+| `GET /v1/tides?lat=&lon=`, `GET /v1/tides/coast?bbox=w,s,e,n` | La marée en un point de côte (hauteurs, pleines et basses mers, marnages, la marée maintenant, un coefficient français estimé), ou la marée maintenant le long des côtes d'une zone : **calculée par Vigie** à partir du modèle de marée océanique FES2022b (et des constantes harmoniques du marégraphe REFMAR là où l'un couvre le point), sans appel à une source ; avec `prediction=official`, la prédiction officielle de Kartverket (Norvège) ou de NOAA CO-OPS (États-Unis) là où elle couvre le point. **Pas pour la navigation.** Voir « Marées » plus bas. |
 | `GET /v1/surf/spots`, `GET /v1/surf/spots/{id}?days=`, `GET /v1/surf/overview` | Les spots de surf des côtes françaises de l'Atlantique et de la Manche (OpenStreetMap), et la prévision heure par heure de l'un d'eux : houle (MFWAM de Météo-France), vent, marée, et **une note à nous**, expliquée critère par critère, avec le meilleur créneau des trois prochains jours ; le résumé donne l'heure en cours et le meilleur créneau de tous les spots d'un coup. **Pas pour la sécurité.** Voir « Surf » plus bas. |
 | `GET /v1/surf/buoys`, `GET /v1/surf/spots/{id}/buoy?compare=`, `GET /v1/surf/stations`, `GET /v1/surf/spots/{id}/station?compare=` | La bouée de houle CANDHIS et la station météo côtière Météo-France les plus proches de chaque spot de surf, leurs dernières observations temps réel de houle et de vent à 6 minutes, et leur comparaison en direct (`compare=true`) avec les prévisions de houle MFWAM et de vent horaire du spot. **Pas pour la sécurité.** |
 | `GET /v1/stations/wind?bbox=&limit=` | Le vent mesuré en ce moment par chaque station au sol d'une zone (dernière observation : moyenne, rafale, direction), avec sa position, son nom, son altitude et son réseau, du plus fort au plus faible : pour une carte. Météo-France toutes les 6 minutes (le même paquet que les stations côtières, donc aucune requête de plus chez Météo-France) et, depuis l'ADR 0065, les réseaux à 10 minutes des services nationaux d'autres pays (Suisse, Allemagne, Autriche, Danemark, Finlande, Canada, Pays-Bas avec une clé), chacun lu une fois par publication pour tous les clients. **Pas pour la sécurité.** |
@@ -129,6 +129,27 @@ des services émetteurs laissés tels quels, services nationaux du registre de l
 | `WS /v1/stream` | WebSocket avec l'état initial et les alertes poussées ; un client peut aussi suivre un point et être prévenu quand ses vigilances officielles changent. |
 | `GET /dashboard` | Page web de supervision. |
 | `GET /docs` | Documentation OpenAPI interactive. |
+| `GET /v1/history/catnat` | Les arrêtés français de catastrophe naturelle, par commune (GASPAR, 1982 à 2025, embarqués). |
+| `GET /v1/climate/normals`, `GET /v1/climate/recent` | Les normales et records d'un mois, et les derniers jours mesurés, à la station Météo-France la plus proche. |
+| `GET /v1/forest-fire` | Le danger de feu de forêt d'un département pour les deux jours suivants (Météo des forêts, en saison). |
+| `GET /v1/snow/depth`, `GET /v1/ski/snow-summary` | L'épaisseur de neige modélisée du bas au haut d'un lieu des massifs français ; un résumé pour chaque domaine skiable. |
+| `GET /v1/ski/pistes`, `GET /v1/ski/pistes/{area_id}` | Les pistes, remontées, expositions et abris du vent de domaines pilotes (embarqués). |
+| `GET /v1/hiking/shelters`, `GET /v1/hiking/shelters/map` | Les refuges et abris de montagne de France (IGN, embarqués), près d'un point ou tous pour une carte. |
+| `GET /v1/pollen-index`, `GET /v1/pollens` | L'indice pollinique officiel d'une commune (AASQA, Atmo France) ; la prévision de pollens en Europe (CAMS). |
+| `GET /v1/soil-moisture` | L'humidité du sol en un point de la métropole (SIM2 de Météo-France, 8 km). |
+| `GET /v1/drought`, `GET /v1/drought/departments` | Les restrictions de sécheresse en un point de France, et le niveau le plus haut par département (VigiEau). |
+| `GET /v1/water/levels` | Les rivières et les nappes mesurées près d'un point de France (Hub'Eau). |
+| `GET /v1/risks/place` | Les risques naturels et technologiques connus de l'État en un lieu de France (Géorisques). |
+| `GET /v1/sargassum/gases` | Les gaz des sargasses échouées en Martinique (Madininair). |
+| `GET /v1/avalanches` | Les bulletins d'avalanche en un point : Suisse, Euregio, Norvège, France. |
+| `GET /v1/tides/field`, `GET /v1/tides/field/grid` | Les constantes de marée du large, pour un client qui dessine la marée sur une carte. |
+| `GET /v1/surf/spots/{spot_id}/seabed` | Le fond sous un spot de surf, en cinq profils (là où un levé le couvre). |
+| `GET /v1/beaches/map` | Toutes les plages du catalogue en une réponse compacte pour une carte. |
+| `GET /v1/sea/buoys` | Le dernier relevé des bouées ancrées de Météo-France. |
+| `GET /v1/radar/{area}`, `GET /v1/radar/{area}/tiles/...`, `GET /v1/radar/{area}/computed/...` | Les images radar d'une zone et leurs tuiles, mesurées, ou **calculées** entre deux mesures pour une animation. |
+| `GET /v1/scheduler/status` | L'état du planificateur qui lit les sources de lui-même. |
+| `GET /v1/points` | La météo de plusieurs lieux en une requête, pour les icônes d'une carte (ADR 0047). |
+| `GET /v1/rain/soon` | Quand la pluie des prochaines minutes commence et s'arrête à plusieurs lieux (ADR 0063). |
 
 **L'API n'a aucune authentification par défaut.** Utilisez-la sur un réseau de confiance. Ne l'exposez pas telle quelle
 sur Internet : quiconque peut l'atteindre peut ajouter ou supprimer des zones et des points surveillés et déclencher des
@@ -579,9 +600,10 @@ GET /v1/point?lat=-15.4&lon=28.3&fire_radius_km=50        fires_nearby : nombre,
 ## Marées
 
 `GET /v1/tides` et `GET /v1/tides/coast` calculent la marée **sur place**, à partir des constantes harmoniques du modèle de marée
-océanique **EOT20** (DGFI-TUM, CC BY 4.0) embarquées dans `app/data` (2,2 Mo, construites par `tools/build_tides.py`, qui vérifie le
-résultat contre pyTMD à 4 mm près). Aucune source n'est appelée, aucun quota n'est consommé
-([ADR 0015](docs/decisions/0015-tides-from-a-global-model.md)).
+océanique **FES2022b** (CNES, LEGOS, NOVELTIS, CLS, distribué par AVISO+ ; adapté, sous l'accord de licence AVISO) embarquées dans
+`app/data` et, là où un marégraphe REFMAR validé couvre le point, des constantes de ce marégraphe (voir `app/data/README.md`). Aucune
+source n'est appelée, aucun quota n'est consommé ([ADR 0015](docs/decisions/0015-tides-from-a-global-model.md),
+[ADR 0105](docs/decisions/0105-tides-fes2022b-and-refmar-harmonics.md)).
 
 ```
 GET /v1/tides?lat=43.48&lon=-1.56                          les deux prochains jours à Biarritz, toutes les 30 minutes
@@ -624,7 +646,7 @@ GET /v1/surf/overview                                      tous les spots mainte
   vent du modèle MFWAM de Météo-France (Copernicus Marine, par Open-Meteo Marine), le vent et ses rafales (Open-Meteo), le lever et le
   coucher du soleil.
 - **Calculé par Vigie** (`derived`) : la direction vers laquelle la plage regarde (d'après le trait de côte d'OpenStreetMap), l'angle de
-  la houle avec elle et sa puissance, le vent par rapport à la côte (de terre, de mer, parallèle), la marée au spot (EOT20, comme
+  la houle avec elle et sa puissance, le vent par rapport à la côte (de terre, de mer, parallèle), la marée au spot (FES2022b, comme
   `GET /v1/tides`), et **une note à nous**, 2 points au plus par critère, chaque seuil dans `rules` et chaque critère montré avec sa
   valeur. Le **meilleur créneau** est l'heure de jour des 72 prochaines qui a la meilleure part des points.
 - **Inconnu, donc `null`** : le fond d'un spot (sable, récif), la marée et la houle qui lui conviennent le mieux. Aucune source ouverte
@@ -795,10 +817,13 @@ n'est pas non plus un service d'alerte officiel.
 Python 3.12 ou plus récent (la CI couvre 3.12 et 3.13).
 
 ```
+git clone https://github.com/Axellum/vigie-api && cd vigie-api
 python -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt     (Windows)
 .venv\Scripts\python -m uvicorn app.main:app --host 0.0.0.0 --port 8080 --no-access-log --log-level warning
 ```
+
+(Linux, macOS : `.venv/bin/python` à la place de `.venv\Scripts\python`)
 
 `--no-access-log --log-level warning`, comme dans l'image : uvicorn n'écrit aucune ligne par requête, ni pour un WebSocket qui
 s'ouvre, donc les positions demandées ne restent dans aucun journal ; les avertissements et les erreurs sont toujours écrits.
@@ -814,12 +839,11 @@ docker run --rm -p 8080:8080 -v vigie-data:/data -e VIGIE_CONTACT=vous@example.o
 ```
 
 L'image (`python:3.13-slim`, construite pour linux/amd64 par la CI) tourne sous un utilisateur non
-administrateur, garde sa base dans le volume `/data` et a un contrôle de santé sur `/v1/health`. RainViewer
+administrateur, garde sa base dans le volume `/data` et a un contrôle de santé sur `/v1/health/live`. RainViewer
 est désactivé dans l'image ; ajoutez `-e VIGIE_ENABLE_RAINVIEWER=1` pour une instance personnelle. NASA FIRMS
 (les feux actifs) est activé, aussi dans l'image : il télécharge environ 56 Mo par jour quand quelqu'un demande les routes
 des feux, et `-e VIGIE_ENABLE_FIRMS=0` le désactive. Le
-workflow de publication pousse `ghcr.io/axellum/vigie-api` quand une étiquette de version (`v*`) est créée ;
-tant qu'il n'y en a pas, construisez l'image vous-même.
+workflow de publication pousse `ghcr.io/axellum/vigie-api` quand une étiquette de version (`v*`) est créée.
 
 ### Configuration
 
@@ -1053,7 +1077,7 @@ NHC, le JTWC et les centres d'alerte aux tsunamis compris). Une exécution rouge
 | Météo spatiale | NOAA SWPC |
 | Météo | Open-Meteo (principale), MET Norway (secours), RainViewer (radar) |
 | Mer, débit des rivières, qualité de l'air | Open-Meteo Marine, Flood (GloFAS), Air Quality (CAMS) |
-| Marées (calculées) | Modèle de marée océanique EOT20 (DGFI-TUM, CC BY 4.0, embarqué) ; mesuré contre REFMAR (SHOM) et NOAA CO-OPS |
+| Marées (calculées) | Modèle de marée océanique FES2022b (CNES, LEGOS, NOVELTIS, CLS, distribué par AVISO+, accord de licence AVISO, adapté et embarqué) et constantes harmoniques REFMAR (SHOM) ; mesuré contre REFMAR (SHOM) et NOAA CO-OPS |
 
 Licence, conditions, crédit, quota et clauses de chaque source, et ce qui n'est pas vérifié :
 [`SOURCES.md`](SOURCES.md). Comment chacune est mise en cache et ce qu'elle coûte en appels :
