@@ -7,7 +7,8 @@ With the option "Weather and card" (on by default), it also reads the weather of
 the month and the wind measured nearby, gives a weather entity and four sensors (one of them in the format of Météo-France's
 integration, ADR 0046), and serves all of it to the dashboard card,
 which ships with it (`frontend/vigie-card.js`, loaded by the frontend without a resource to add by hand; `card.py`), with the
-beaches its Sea page keeps (`favorites.py`) and the places its Map page keeps (`saved_places.py`, ADR 0081).
+beaches its Sea page keeps (`favorites.py`), the places its Map page keeps (`saved_places.py`, ADR 0081) and the stations of its
+Mountain page (`kept_stations.py`).
 """
 
 from __future__ import annotations
@@ -39,6 +40,7 @@ from .coordinator import (
 )
 from .favorites import favorites_of
 from .kept import async_remove_kept
+from .kept_stations import stations_of
 from .map_radar import RadarTileView
 from .map_tides import TideFieldGridView
 from .map_weather import WindFieldImageView
@@ -118,10 +120,11 @@ async def async_unload_entry(hass: HomeAssistant, entry: VigieConfigEntry) -> bo
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: VigieConfigEntry) -> None:
-    """An entry removed: the beaches and the places it kept go with it. The last one: the card's dashboard resource and its copy
+    """An entry removed: the beaches, the places and the stations it kept go with it. The last one: the card's dashboard resource and its copy
     too (ADR 0044)."""
     await favorites_of(hass).async_remove(entry.entry_id)
     await saved_places_of(hass).async_remove(entry.entry_id)
+    await stations_of(hass).async_remove(entry.entry_id)
     await async_remove_kept(hass, entry)
     if not any(other.entry_id != entry.entry_id for other in hass.config_entries.async_entries(DOMAIN)):
         await async_remove_card(hass)

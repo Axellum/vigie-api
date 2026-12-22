@@ -20,7 +20,7 @@ It fails when the frontend did not load the card, when the card shows no page or
 when its home page or the Sea page of its beach does not fit the card (824 px high: it must neither scroll nor grow, with Home Assistant's
 own fonts and line height) or cuts a text (an ellipsis) or crowds two neighbouring columns (their texts less than 3 px apart),
 when a strip of its home page (the hours, the days) does not scroll when dragged by the mouse or the drag changes the page,
-when the editor does not draw all its fields or its stations do not change the card's configuration, or when the browser
+when the editor does not draw all its fields or its stations are not kept for the entry, or when the browser
 logs an error of the card (or any uncaught error while
 the editor is open). The other errors of Home Assistant's frontend are printed, with the elements their file names. Standard library and Playwright only; it never talks to anything but the
 Home Assistant and the fake instance on this machine.
@@ -205,9 +205,19 @@ def near(page: Page, error: str) -> str:
 def edit_stations(page: Page, out: Path) -> list[str]:
     """The stations of the editor, in Home Assistant's own form: the station given draws its position on a map and its two
     altitudes; "add a station" adds one at the place of Home Assistant, its top altitude typed in its box, and "remove" takes it
-    away, each change given to Home Assistant as the card's configuration. What went wrong, or nothing."""
+    away, each change kept by the integration for the entry (``vigie/card/stations``), and the configuration of the card then
+    without its own. What went wrong, or nothing."""
     stations = page.locator("vigie-card-editor .station")
-    configs = "() => window.__configs.map((c) => c.stations || [])"
+    kept = "async () => (await document.querySelector('home-assistant').hass.callWS({ type: 'vigie/card/stations' })).stations"
+
+    def wait_kept(test: str) -> None:
+        """Until the stations kept, asked of the integration, pass the test: 10 seconds at most."""
+        for _ in range(40):
+            if page.evaluate(f"async () => {{ const s = (await ({kept})()) || []; return !!({test}); }}"):
+                return
+            page.wait_for_timeout(250)
+        raise PlaywrightTimeout(f"the stations kept never passed {test}")
+
     try:
         stations.first.locator("ha-selector-location").wait_for(timeout=30_000)
         # The position's own form draws the latitude and the longitude as numbers too: the altitudes are the last two.
@@ -216,19 +226,22 @@ def edit_stations(page: Page, out: Path) -> list[str]:
         page.locator("vigie-card-editor #st-add").click()
         top = stations.nth(1).locator("ha-selector-number").last.locator("input")
         top.wait_for(timeout=30_000)
-        added = page.evaluate(configs)[-1]
+        wait_kept("s.length === 2")
+        added = page.evaluate(kept)
         if len(added) != 2 or (added[1].get("latitude"), added[1].get("longitude")) != (PLACE["latitude"], PLACE["longitude"]):
             return [f"the station added is not at the place of Home Assistant: {added}"]
         top.fill("2000")
-        page.wait_for_function("() => (window.__configs.at(-1).stations || [])[1]?.top_m === 2000", timeout=10_000)
+        wait_kept("s[1]?.top_m === 2000")
+        if "stations" in page.evaluate("() => window.__configs.at(-1) || {}"):
+            return ["the configuration of the card still has its own stations once those of the entry are written"]
         page.wait_for_timeout(1500)  # the map of the new station drawn
         page.locator("#editeur").screenshot(path=str(out / "wall_sombre_editeur_stations.png"))
         stations.nth(1).locator(".bar button").click()
-        page.wait_for_function("() => (window.__configs.at(-1).stations || []).length === 1", timeout=10_000)
-        if page.evaluate(configs)[-1] != [STATION] or stations.count() != 1:
-            return [f"removing the station added left {page.evaluate(configs)[-1]}"]
+        wait_kept("s.length === 1")
+        if page.evaluate(kept) != [STATION] or stations.count() != 1:
+            return [f"removing the station added left {page.evaluate(kept)}"]
     except PlaywrightTimeout as err:
-        return [f"the stations of the editor: {err.message.splitlines()[0]} (configurations given: {page.evaluate(configs)})"]
+        return [f"the stations of the editor: {err.message.splitlines()[0]} (stations kept: {page.evaluate(kept)})"]
     return []
 
 

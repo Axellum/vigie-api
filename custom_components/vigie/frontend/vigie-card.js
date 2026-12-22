@@ -2,7 +2,8 @@
 // pages one swipes or picks in the bar at the top. It is shipped inside the integration and registered by it (a dashboard resource
 // where it can, ADR 0044), and it asks its data of Home Assistant (WebSocket command `vigie/card/data`), never of the instance; the
 // last answer is kept, so the card draws at once while it asks again. A value the data does not give is not drawn:
-// no empty box, no guess. The Mountain page asks for the stations chosen in the editor the same way (`vigie/card/mountain`),
+// no empty box, no guess. The Mountain page asks for the stations chosen in the editor, the same on every screen
+// (`vigie/card/stations`), the same way (`vigie/card/mountain`),
 // their altitudes, when none is typed, those of their ski area (the editor lists the areas near a station: `vigie/card/ski_areas`).
 // The Sea page asks for its beaches the same way (`vigie/card/beach`). The Map page asks for the spots and the places of the coast
 // (`vigie/card/map`, `vigie/card/places`), and its star keeps a beach for the Sea page of every screen (`vigie/card/favorites`).
@@ -828,6 +829,9 @@ const EDITOR_TEXT = {
     forecast_clouds: 'Nuages (comme l\u2019écran Meridien)', forecast_classic: 'Classique (icônes et chiffres)', forecast_sky: 'Ciel dessiné (comme l\u2019écran Meridien)',
     forecast_style_help: 'Les heures et les jours de l\u2019accueil. Nuages : le ciel par étage, la lumière et une courbe des températures, comme l\u2019écran Meridien. Classique : une tuile par heure et par jour, avec son icône, ses températures, sa pluie, son soleil et son vent. Ciel dessiné : le ciel de l\u2019écran Meridien dans une case par heure et par jour (à partir de demain), sous un en-tête doré selon l\u2019ensoleillement, les nuages en haut, les températures dessus, l\u2019arc du soleil rempli de sa lumière, la pluie en voile bleu à son pied et le vent dans une bande teintée par sa force.',
     stations: 'Stations de la page Montagne', stations_help: 'Le nom et la position (sur la carte) suffisent : les altitudes du bas et du haut sont celles des remontées de son domaine skiable, celui du même nom ou celui où est la position, ou celui choisi dans la liste. Une altitude saisie remplace celle du domaine ; sans domaine, le bas est l\u2019altitude de la maille du modèle et le haut est à saisir.',
+    stations_kept_help: 'La liste est la même sur tous les écrans de ce lieu et s\u2019enregistre aussitôt, sans enregistrer le tableau de bord.',
+    kept_error: 'Home Assistant n\u2019a pas gardé ce changement\u00a0: la liste d\u2019avant est remise.',
+    stations_unread: 'Les stations gardées pour ce lieu n\u2019ont pas pu être lues.', retry: 'Réessayer',
     ski_area: 'Domaine skiable', ski_area_help: 'Les domaines à moins de 30 km de la position, le plus proche en premier.',
     area_auto: 'Automatique : {n}', area_auto_none: 'Automatique : aucun domaine du même nom ni à cette position', area_reading: 'Automatique (lecture des domaines proches\u2026)',
     area_unread: 'Automatique (la liste des domaines n\u2019a pas pu être lue)', area_gone: '{n} (plus dans les 30 km)',
@@ -855,6 +859,9 @@ const EDITOR_TEXT = {
     forecast_clouds: 'Clouds (like the Meridien screen)', forecast_classic: 'Classic (icons and figures)', forecast_sky: 'Drawn sky (like the Meridien screen)',
     forecast_style_help: 'The hours and the days of the home page. Clouds: the sky by level, the light and a temperature curve, as on the Meridien screen. Classic: a tile for each hour and each day, with its icon, its temperatures, its rain, its sunshine and its wind. Drawn sky: the sky of the Meridien screen in a case for each hour and each day (from tomorrow), under a header gilded by the sunshine, the clouds at the top, the temperatures on it, the arc of the sun filled with its light, the rain in a blue veil at its foot and the wind in a band tinted by its force.',
     stations: 'Stations of the Mountain page', stations_help: 'The name and the position (on the map) are enough: the altitudes of the base and of the top are those of the lifts of its ski area, the one of the same name or the one the position stands in, or the one chosen in the list. An altitude typed replaces the area\u2019s; without an area, the base is the altitude of the model\u2019s cell and the top is to be typed.',
+    stations_kept_help: 'The list is the same on every screen of this place and is saved at once, without saving the dashboard.',
+    kept_error: 'Home Assistant did not keep this change: the list of before is back.',
+    stations_unread: 'The stations kept for this place could not be read.', retry: 'Try again',
     ski_area: 'Ski area', ski_area_help: 'The areas within 30 km of the position, the nearest first.',
     area_auto: 'Automatic: {n}', area_auto_none: 'Automatic: no area of the same name nor at this position', area_reading: 'Automatic (reading the areas nearby\u2026)',
     area_unread: 'Automatic (the list of the areas could not be read)', area_gone: '{n} (no longer within 30 km)',
@@ -5233,13 +5240,14 @@ const FRESH_CM = 0.5;  // the fresh snow a day shows: what rounds to 1 cm
 const ASPECTS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 const altitude = (v) => num(v) && v >= MIN_ALTITUDE_M && v <= MAX_ALTITUDE_M;
 
-// The stations of the configuration that can be read: a position, at most MAX_STATIONS. An altitude not typed (or out of bounds)
+// The stations that can be read, of the list of the entry once one was written (`_stations`, followed by the card), else of the
+// configuration: a position, at most MAX_STATIONS. An altitude not typed (or out of bounds)
 // is the one of the station's ski area, which the integration finds: `ski_area`, chosen in the editor, else the area of the same
 // name, else the one the position stands in; its highest lift end is the top, its lowest the base. Without an area the base is
 // the altitude of the model's cell, and without a top the page says how to give one.
 const shortText = (v) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 80) : null);
 function stationsOf(config) {
-  const list = Array.isArray(config?.stations) ? config.stations : [];
+  const list = Array.isArray(config?._stations) ? config._stations : Array.isArray(config?.stations) ? config.stations : [];
   const st = list.filter((s) => s && num(s.latitude) && num(s.longitude) && Math.abs(s.latitude) <= 90 && Math.abs(s.longitude) <= 180)
     .slice(0, MAX_STATIONS)
     .map((s) => ({ name: shortText(s.name), latitude: s.latitude, longitude: s.longitude, ski_area: shortText(s.ski_area),
@@ -8564,6 +8572,9 @@ const PICK_HINT_KEY = 'vigie-card-pick-hint'; // the hint of the gesture, shown 
 const HOME_ID = '@home';
 const savedOf = (list) => (Array.isArray(list) ? list.filter((p) => p && typeof p.id === 'string' && typeof p.name === 'string' && num(p.lat) && num(p.lon)) : []);
 const atKey = (config, at) => `${lastKey(config)}@${at.lat.toFixed(4)},${at.lon.toFixed(4)}`;
+// The place kept nearest to a point, when it is the same spot of the ground (a finger does not land twice on the same metre).
+const SAVED_SAME_KM = 0.1;
+const savedNear = (list, at) => savedOf(list).map((p) => ({ p, km: kmApart(p, at) })).filter((x) => x.km < SAVED_SAME_KM).sort((a, b) => a.km - b.km)[0]?.p || null;
 const savedIcon = (p) => SAVED_ICONS[p?.icon] || SAVED_ICONS.pin;
 function coordsText(c, lat, lon) {
   const one = (v, pos, neg) => `${c.fmt(Math.abs(v), 3)}°&nbsp;${v >= 0 ? pos : neg}`;
@@ -9758,7 +9769,7 @@ class VigieCard extends HTMLElement {
     if (!pages.length) throw new Error(`pages: at least one of ${PAGE_IDS.join(', ')}, or alerts and normal, now tabs of place`);
     if (config.stations !== undefined && !Array.isArray(config.stations)) throw new Error('stations: a list of {name, latitude, longitude, ski_area, base_m, top_m}');
     if (config.beaches !== undefined && !Array.isArray(config.beaches)) throw new Error('beaches: a list of spot ids (the spots near the place)');
-    this._config = { ...config, _pages: pages, _tab: lieuEntryTab(config), _kept: this._kept ?? null, _temp: this._temp ?? null, _tempStation: this._tempStation ?? null };
+    this._config = { ...config, _pages: pages, _tab: lieuEntryTab(config), _kept: this._kept ?? null, _stations: this._stations ?? null, _temp: this._temp ?? null, _tempStation: this._tempStation ?? null };
     if (!this._page || !pages.includes(this._page)) { this._page = pages.includes(placeId(config.start_page)) ? placeId(config.start_page) : pages[0]; if (this._page === 'place') this._placeView = this._startTab(); }
     const key = lastKey(this._config);
     if (key !== this._dataKey) { this._dataKey = key; this._data = lastAnswer(key); this._error = null; }
@@ -9766,6 +9777,7 @@ class VigieCard extends HTMLElement {
     this._subscribeForecast();
     this._subscribeKept();
     this._subscribeSaved();
+    this._subscribeStations();
     this._render();
   }
 
@@ -9868,7 +9880,7 @@ class VigieCard extends HTMLElement {
     const ent = this._config?.weather_entity ? hass?.states?.[this._config.weather_entity] : null;
     const changed = lang !== this._lang || dark !== this._dark || ent !== this._entity;
     this._lang = lang; this._dark = dark; this._entity = ent;
-    if (first) { this._fetch(); this._subscribeForecast(); this._subscribeKept(); this._subscribeSaved(); }
+    if (first) { this._fetch(); this._subscribeForecast(); this._subscribeKept(); this._subscribeSaved(); this._subscribeStations(); }
     if (changed || first) this._render();
   }
 
@@ -9920,6 +9932,7 @@ class VigieCard extends HTMLElement {
     this._subscribeForecast();
     this._subscribeKept();
     this._subscribeSaved();
+    this._subscribeStations();
     clearTimeout(this._glDropTimer);
     this._onVisible ??= () => { this._flowSync(); this._windSync(); this._tideSync(); this._radarSync(); };
     document.addEventListener('visibilitychange', this._onVisible);
@@ -9933,6 +9946,7 @@ class VigieCard extends HTMLElement {
     this._unsubscribeForecast();
     this._unsubscribeKept();
     this._unsubscribeSaved();
+    this._unsubscribeStations();
     if (this._gl) this._glDropTimer = setTimeout(() => this._mapDrop(), 60 * 1000);
     if (this._onVisible) document.removeEventListener('visibilitychange', this._onVisible);
     this._flowEngine?.run(false); this._tideStop(); this._radarStop(); // nothing drawn nor played for a card that is not on the screen
@@ -9964,6 +9978,7 @@ class VigieCard extends HTMLElement {
 
   async _fetch() {
     if (!this._hass || !this._config) return;
+    this._subscribeSaved(); this._subscribeStations(); // asked again when it failed (Home Assistant starting, a connection cut)
     this._fetchMountain();
     this._fetchBeach();
     this._fetchSpotNames();
@@ -10116,8 +10131,9 @@ class VigieCard extends HTMLElement {
     this._savedAsking = true;
     this._hass.connection.subscribeMessage((m) => { if (this._savedFor === entry) this._applySaved(m?.places); }, msg)
       .then((unsub) => { if (this._savedFor === entry) this._savedUnsub = unsub; else unsub(); })
-      .catch(() => { this._savedOff = true; }) // an integration without the command: no place to keep, the card as before
-      .finally(() => { this._savedAsking = false; });
+      // An integration without the command: no place to keep, the card as before. Any other failure is asked again (`_fetch`).
+      .catch((err) => { if (err?.code === 'unknown_command') this._savedOff = true; })
+      .finally(() => { if (this._savedFor === entry) this._savedAsking = false; });
   }
   _unsubscribeSaved() {
     if (this._savedUnsub) { try { this._savedUnsub(); } catch (err) { /* already closed */ } }
@@ -10155,6 +10171,14 @@ class VigieCard extends HTMLElement {
       return false;
     }
   }
+  // "Keep this place" on the sheet of a point: the form of its name; or, on a place kept already, that place.
+  _nameStart(point) {
+    this._touched = Date.now();
+    const same = savedNear(this._saved, point);
+    if (same) { this._naming = null; this._mapSelect('mine', same.id); return; }
+    this._naming = { id: null, name: '', icon: 'pin', lat: point.lat, lon: point.lon, focus: true };
+    this._render();
+  }
   // "Keep" in the form: a new place (an identifier of the card's own), or the name and the icon of a place kept, changed.
   async _nameKeep() {
     const n = this._naming;
@@ -10166,6 +10190,8 @@ class VigieCard extends HTMLElement {
     let next, id = n.id;
     if (id) next = list.map((p) => (p.id === id ? { ...p, name, icon } : p));
     else {
+      const same = savedNear(list, n); // kept on another screen while its name was typed
+      if (same) { this._naming = null; this._mapSelect('mine', same.id); return; }
       if (list.length >= MAX_SAVED_PLACES) return;
       id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
       next = [...list, { id, name, lat: n.lat, lon: n.lon, icon }];
@@ -10180,6 +10206,49 @@ class VigieCard extends HTMLElement {
     this._touched = Date.now();
     const next = savedOf(this._saved).filter((p) => p.id !== id).map(({ id: i, name, lat, lon, icon }) => ({ id: i, name, lat, lon, icon }));
     if (await this._saveSaved(next)) { this._removing = null; this._mapSelect(null); }
+  }
+  // ---- the stations kept (`vigie/card/stations`): the list of the entry, followed by every open card
+  _subscribeStations() {
+    const entry = this._config?.entry_id || '';
+    if (!this._hass?.connection || !this._config || !this.isConnected || this._stationsOff) return;
+    if (this._stationsFor === entry && (this._stationsUnsub || this._stationsAsking)) return;
+    this._unsubscribeStations();
+    this._stationsFor = entry;
+    // Another entry: its list is not known yet. The same one followed again (a card back on the screen) keeps the list it has.
+    if (this._stationsEntry !== entry) {
+      this._stationsEntry = entry;
+      this._stations = null; this._stationsReady = false;
+      this._config = { ...this._config, _stations: null };
+    }
+    const msg = { type: 'vigie/card/stations/subscribe' };
+    if (entry) msg.entry_id = entry;
+    this._stationsAsking = true;
+    this._hass.connection.subscribeMessage((m) => { if (this._stationsFor === entry) this._applyStations(m?.stations); }, msg)
+      .then((unsub) => { if (this._stationsFor === entry) this._stationsUnsub = unsub; else unsub(); })
+      // An integration without the command: the stations of the configuration. Any other failure is asked again (`_fetch`).
+      .catch((err) => { if (err?.code === 'unknown_command') this._stationsOff = true; })
+      .finally(() => { if (this._stationsFor === entry) this._stationsAsking = false; });
+  }
+  _unsubscribeStations() {
+    if (this._stationsUnsub) { try { this._stationsUnsub(); } catch (err) { /* already closed */ } }
+    this._stationsUnsub = null; this._stationsFor = null;
+  }
+  // A new list of stations (`null`: none written yet, the configuration's): the station shown stays shown, and the one the page
+  // goes back to after an area opened from the map.
+  _applyStations(list) {
+    const key = (s) => (s ? stationKey(this._config, s) : null), was = stationsOf(this._config);
+    const shown = key(was[this._station || 0]), before = key(was[this._stationBefore || 0]), opened = this._station === this._stationOpened;
+    this._stations = Array.isArray(list) ? list : null;
+    this._stationsReady = true;
+    this._config = { ...this._config, _stations: this._stations };
+    const now = stationsOf(this._config).map(key), at = now.indexOf(shown), back = now.indexOf(before);
+    if (at >= 0) { this._station = at; if (opened) this._stationOpened = at; }
+    if (back >= 0) this._stationBefore = back;
+    // The Mountain page was asked for before its stations were known (`start_page: mountain`): shown now, unless another was chosen.
+    if (this._mountainAwaited && this._page === this._mountainAwaited && now.length) this._page = 'mountain';
+    this._mountainAwaited = null;
+    this._fetchMountain();
+    this._renderSoon();
   }
   // The weather of the points of the map that are not towns: the point picked and the places kept, read for their cells like
   // the towns' (`vigie/card/towns`), whether the towns are shown or not; asked again when the integration says.
@@ -11639,9 +11708,7 @@ class VigieCard extends HTMLElement {
         if (pgo) { ev.stopPropagation(); this._placeGo(pgo.dataset.placeGo); return; }
         const selNow = this._mapSel, kept = selNow?.kind === 'mine' ? savedOf(this._saved).find((p) => p.id === selNow.id) : null;
         if (ev.target.closest('[data-mine-name]') && selNow?.kind === 'point') {
-          ev.stopPropagation(); this._touched = Date.now();
-          this._naming = { id: null, name: '', icon: 'pin', lat: selNow.point.lat, lon: selNow.point.lon, focus: true };
-          this._render(); return;
+          ev.stopPropagation(); this._nameStart(selNow.point); return;
         }
         if (ev.target.closest('[data-mine-rename]') && kept) {
           ev.stopPropagation(); this._touched = Date.now();
@@ -11863,7 +11930,11 @@ class VigieCard extends HTMLElement {
     const visible = availablePages(c, at ? this._config._pages.filter((p) => !AT_PAGES_OFF.includes(p)) : this._config._pages);
     this._visible = visible;
     config._pages = visible;
-    if (!visible.includes(this._page)) this._page = this._startPage() || visible[0];
+    if (!visible.includes(this._page)) {
+      const wanted = this._page;
+      this._page = this._startPage() || visible[0];
+      if (wanted === 'mountain' && !this._stationsReady && !this._stationsOff) this._mountainAwaited = this._page;
+    }
     this._marine = this._page === 'sea' ? c : null;
     const head = header(c);
     const bar = visible.length > 1 ? nav(c, visible, this._page) : '';
@@ -12071,9 +12142,17 @@ async function loadHaForm() {
   return !!customElements.get('ha-form');
 }
 
+const STATIONS_WRITE_MS = 600; // a name typed in the editor is written once, not at each letter
+
 class VigieCardEditor extends HTMLElement {
   // The form shows the grouped page (`sea`), but the opening tab the card was saved with (`surf`, `plage`) is kept as it was.
-  setConfig(config) { this._savedStart = config?.start_page; this._config = marineConfig(config); this._render(); }
+  setConfig(config) {
+    const before = this._config;
+    this._savedStart = config?.start_page;
+    this._config = marineConfig(config);
+    if (before && this._formReady && before.entry_id !== this._config.entry_id) this._entryChanged(); // the entry typed in YAML
+    this._render();
+  }
   set hass(hass) {
     this._hass = hass;
     this._lang = String(hass?.locale?.language || hass?.language || 'en').toLowerCase().startsWith('fr') ? 'fr' : 'en';
@@ -12091,6 +12170,7 @@ class VigieCardEditor extends HTMLElement {
     if (this._config?.entry_id) msg.entry_id = this._config.entry_id;
     try { this._spots = await this._hass.callWS(msg); } catch (err) { this._spots = []; }
     await this._loadKept();
+    await this._loadStations();
   }
   // The beaches kept for the entry (`vigie/card/favorites`, the stars of the Map page), and the names of those far from the place.
   async _loadKept() {
@@ -12127,17 +12207,80 @@ class VigieCardEditor extends HTMLElement {
       const next = [...new Set(Array.isArray(value.beaches) ? value.beaches : [])].slice(0, MAX_BEACHES);
       const shown = this._kept ?? (Array.isArray(this._config.beaches) ? this._config.beaches : []);
       if (next.join('\n') === shown.join('\n')) config.beaches = this._config.beaches;
-      else { delete config.beaches; this._writeKept(next); }
+      else { delete config.beaches; this._writeKept(next, this._config.beaches); }
     }
     this._changed(config);
   }
-  async _writeKept(spots) {
+  // Refused or not written, the list of before comes back (`own`, the configuration's, when the entry has none), and the form says so.
+  async _writeKept(spots, own) {
     const msg = { type: 'vigie/card/favorites/set', spots }, before = this._kept;
     if (this._config?.entry_id) msg.entry_id = this._config.entry_id;
     this._kept = spots;
-    try { const answer = await this._hass.callWS(msg); this._kept = Array.isArray(answer?.spots) ? answer.spots : spots; } catch (err) { this._kept = before; }
+    this._keptError = false;
+    try { const answer = await this._hass.callWS(msg); this._kept = Array.isArray(answer?.spots) ? answer.spots : spots; }
+    catch (err) {
+      this._kept = before;
+      this._keptError = true;
+      if (before === null && own !== undefined) this._changed({ ...this._config, beaches: own });
+    }
     this._render();
   }
+  // The stations kept for the entry (`vigie/card/stations`): `shared` when the integration keeps them, `config` with one older than
+  // the command (the configuration's, as before), `unread` when they could not be read: nothing is offered to change then, a
+  // change would take the place of a list nobody saw.
+  async _loadStations() {
+    const entry = this._config?.entry_id || '', msg = { type: 'vigie/card/stations' };
+    if (entry) msg.entry_id = entry;
+    let mode = 'shared', list = null;
+    try { const answer = await this._hass.callWS(msg); list = Array.isArray(answer?.stations) ? answer.stations : null; }
+    catch (err) { mode = err?.code === 'unknown_command' ? 'config' : 'unread'; }
+    if ((this._config?.entry_id || '') !== entry) return; // another entry was chosen meanwhile
+    this._stationsMode = mode;
+    this._stations = this._stationsKept = list;
+    this._stationsError = false;
+    this._stationForms = null;
+  }
+  // Another entry: its own spots, beaches and stations; a change of the stations of the one left that waits is written.
+  _entryChanged() {
+    this._writeStations();
+    this._stationsMode = null; this._stations = this._stationsKept = null; this._keptError = false;
+    this._render(); // the forms of the stations go until those of this entry are read
+    this._loadSpots().then(() => this._render());
+  }
+  _stationList() { return this._stations ?? (Array.isArray(this._config.stations) ? this._config.stations : []); }
+  // A change of the stations: for every screen of the entry, written once the typing pauses; or in the configuration (`config`).
+  _editStations(list) {
+    if (this._stationsMode !== 'shared') { this._changed({ ...this._config, stations: list }); return; }
+    this._stations = list;
+    this._stationsError = false;
+    this._stationsPending = { entry: this._config.entry_id || '', list };
+    clearTimeout(this._stationsTimer);
+    this._stationsTimer = setTimeout(() => this._writeStations(), STATIONS_WRITE_MS);
+    this._render();
+  }
+  // The configuration loses its own `stations` once the list of the entry is written, not before. A station without a position
+  // yet stays in the form and is not written.
+  async _writeStations() {
+    clearTimeout(this._stationsTimer);
+    const pending = this._stationsPending;
+    if (!pending) return;
+    this._stationsPending = null;
+    const msg = { type: 'vigie/card/stations/set', stations: stationsOf({ stations: pending.list }) };
+    if (pending.entry) msg.entry_id = pending.entry;
+    let failed = false;
+    try { await this._hass.callWS(msg); } catch (err) { failed = true; }
+    if ((this._config?.entry_id || '') !== pending.entry) return;
+    if (!failed) {
+      this._stationsKept = pending.list;
+      if (this._config.stations !== undefined) { this._changed({ ...this._config, stations: undefined }); return; }
+    } else if (this._stations === pending.list) { // nothing typed since: the list of before is back
+      this._stations = this._stationsKept;
+      this._stationsError = true;
+      this._stationForms = null;
+    }
+    this._render();
+  }
+  disconnectedCallback() { this._writeStations(); } // the editor closed before the pause: written now
   _t(key) { return EDITOR_TEXT[this._lang || 'en'][key] ?? key; }
   _changed(config) {
     const clean = Object.fromEntries(Object.entries(config).filter(([k, v]) => !k.startsWith('_') && v !== undefined && v !== '' && v !== null && !(Array.isArray(v) && !v.length)));
@@ -12146,7 +12289,8 @@ class VigieCardEditor extends HTMLElement {
     if (out === clean) this._savedStart = clean.start_page; // the opening page was changed in the form
     this._config = clean;
     this.dispatchEvent(new CustomEvent('config-changed', { detail: { config: out }, bubbles: true, composed: true }));
-    if (clean.entry_id !== before) this._loadSpots().then(() => this._render()); else this._render();
+    if (clean.entry_id === before) { this._render(); return; }
+    this._entryChanged();
   }
   _render() {
     if (!this._hass || !this._config) return;
@@ -12159,6 +12303,7 @@ class VigieCardEditor extends HTMLElement {
         .row label{flex:1;display:flex;align-items:center;gap:8px;cursor:pointer}
         .row button{background:none;border:1px solid var(--divider-color,#ccc);border-radius:6px;color:var(--primary-text-color);cursor:pointer;width:32px;height:28px}
         .row button:disabled{opacity:.3;cursor:default}
+        .error{font-size:13px;color:var(--error-color,#db4437);margin:6px 0} .error:empty{display:none}
         h4{margin:16px 0 0;font-weight:500;color:var(--primary-text-color)} .help{font-size:12px;color:var(--secondary-text-color)}
         .fallback{color:var(--secondary-text-color);font-size:14px;margin-top:12px}
         .station{border:1px solid var(--divider-color,#ccc);border-radius:8px;padding:8px;margin:8px 0}
@@ -12203,6 +12348,7 @@ class VigieCardEditor extends HTMLElement {
     ];
     this._form.data = { idle: 'return', spot: 'auto', beaches: [], start_page: 'home', icon_style: 'meridien', ...this._config, ...formWays(cf, styles), start_page: placeId(this._config.start_page || 'home'),
       hours_style: styles[0], days_style: styles[1], home_blocks: blocks, ...(this._keptOk && this._kept ? { beaches: this._kept } : {}) };
+    this._form.error = this._keptError ? { beaches: this._t('kept_error') } : undefined; // drawn by the form over the beaches
     this._form.computeLabel = (s) => this._t(s.name);
     this._form.computeHelper = (s) => (s.name === 'beaches' && this._keptOk ? this._t('beaches_kept_help') : s.name === 'hours_style' ? this._t('forecast_style_help')
       : ['weather_entity', 'icon_style', 'beaches', 'home_blocks', 'rain_style', 'wind_style', 'sky_animation'].includes(s.name) ? this._t(`${s.name}_help`) : undefined);
@@ -12210,10 +12356,15 @@ class VigieCardEditor extends HTMLElement {
   // The stations of the Mountain page: one small form each (rebuilt only when their number changes, so typing keeps its focus).
   _renderStations() {
     const holder = this.shadowRoot.getElementById('stations');
-    if (!this._formReady) { holder.innerHTML = ''; this._stationForms = null; return; }
-    const list = Array.isArray(this._config.stations) ? this._config.stations : [];
+    if (!this._formReady || !this._stationsMode) { holder.innerHTML = ''; this._stationForms = null; return; }
+    if (this._stationsMode === 'unread') {
+      holder.innerHTML = `<h4>${this._t('stations')}</h4><div class="error" role="alert">${this._t('stations_unread')}</div><button class="btn" id="st-retry">${this._t('retry')}</button>`;
+      holder.querySelector('#st-retry').addEventListener('click', () => this._loadStations().then(() => this._render()));
+      return;
+    }
+    const list = this._stationList(), shared = this._stationsMode === 'shared';
     if (!this._stationForms || this._stationForms.length !== list.length) {
-      holder.innerHTML = `<h4>${this._t('stations')}</h4><div class="help">${this._t('stations_help')}</div><div id="st-list"></div>` +
+      holder.innerHTML = `<h4>${this._t('stations')}</h4><div class="help">${this._t('stations_help')}${shared ? ` ${this._t('stations_kept_help')}` : ''}</div><div id="st-error" class="error" role="alert"></div><div id="st-list"></div>` +
         `<button class="btn" id="st-add" ${list.length >= MAX_STATIONS ? 'disabled' : ''}>${this._t('add_station')}</button>`;
       const box = holder.querySelector('#st-list');
       this._stationForms = list.map((_, i) => {
@@ -12224,7 +12375,7 @@ class VigieCardEditor extends HTMLElement {
         const bar = document.createElement('div');
         bar.className = 'bar';
         bar.innerHTML = `<button class="btn">${this._t('remove')}</button>`;
-        bar.querySelector('button').addEventListener('click', () => this._changed({ ...this._config, stations: (this._config.stations || []).filter((__, j) => j !== i) }));
+        bar.querySelector('button').addEventListener('click', () => this._editStations(this._stationList().filter((__, j) => j !== i)));
         wrap.append(form, bar);
         box.appendChild(wrap);
         return form;
@@ -12232,9 +12383,10 @@ class VigieCardEditor extends HTMLElement {
       holder.querySelector('#st-add').addEventListener('click', () => {
         const home = this._hass?.config;
         const fresh = { name: '', latitude: num(home?.latitude) ? home.latitude : 45.9, longitude: num(home?.longitude) ? home.longitude : 6.87 };
-        this._changed({ ...this._config, stations: [...(Array.isArray(this._config.stations) ? this._config.stations : []), fresh] });
+        this._editStations([...this._stationList(), fresh]);
       });
     }
+    holder.querySelector('#st-error').textContent = this._stationsError ? this._t('kept_error') : '';
     const altitude = { number: { min: MIN_ALTITUDE_M, max: MAX_ALTITUDE_M, step: 10, mode: 'box', unit_of_measurement: 'm' } };
     this._stationForms.forEach((form, i) => {
       const s = list[i] || {};
@@ -12267,7 +12419,7 @@ class VigieCardEditor extends HTMLElement {
     });
   }
   _setStation(i, value) {
-    const list = Array.isArray(this._config.stations) ? [...this._config.stations] : [];
+    const list = [...this._stationList()];
     const before = list[i] || {};
     const ski = typeof value.ski_area === 'string' && value.ski_area && value.ski_area !== AREA_AUTO ? value.ski_area : undefined;
     // An area chosen names the station when it has no name yet.
@@ -12275,7 +12427,7 @@ class VigieCardEditor extends HTMLElement {
     const station = { name: value.name || named || undefined, latitude: value.location?.latitude, longitude: value.location?.longitude, ski_area: ski,
       base_m: value.base_m, top_m: value.top_m };
     list[i] = Object.fromEntries(Object.entries(station).filter(([, v]) => v !== undefined && v !== null && v !== ''));
-    this._changed({ ...this._config, stations: list });
+    this._editStations(list);
   }
   // The ski areas near a station (`vigie/card/ski_areas`, the integration keeps them a day): asked once for a position and a name,
   // `undefined` while they are read, `{ areas: null }` when they could not be (an integration older than the command).

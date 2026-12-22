@@ -168,6 +168,11 @@ SIGNAL_SAVED_PLACES: Final = f"{DOMAIN}_saved_places"
 MAX_SAVED_PLACES: Final = 20
 SAVED_PLACE_NAME_MAX: Final = 40
 SAVED_PLACE_ICONS: Final = ("pin", "home", "fish", "mountain", "waves", "star")
+# The stations of the Mountain page (at most MAX_STATIONS), one list per entry like the beaches, written by the card's editor.
+STATIONS_STORAGE_KEY: Final = f"{DOMAIN}.stations"
+STATIONS_STORAGE_VERSION: Final = 1
+SIGNAL_STATIONS: Final = f"{DOMAIN}_stations"
+STATION_TEXT_MAX: Final = 80  # its name, and the id of its ski area
 # The card shown for another point than the place (a kept place, or a point touched on the map): its weather, its tide, its
 # normals and its warnings, read when a card asks and kept like those of the place; at most MAX_ELSEWHERE points are kept (the
 # oldest asked goes first). Settings of ours.

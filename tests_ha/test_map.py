@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 from collections.abc import Callable
 from typing import Any
+from unittest.mock import patch
 
 import pytest
 from homeassistant.core import HomeAssistant
@@ -211,6 +212,32 @@ async def test_a_list_that_cannot_be_kept_is_refused_and_nothing_changes(
     answer = await ask(hass_ws_client, hass, {"type": "vigie/card/favorites/set", "spots": spots})
     assert not answer["success"] and answer["error"]["code"] == code
     assert (await ask(hass_ws_client, hass, {"type": "vigie/card/favorites"}))["result"]["spots"] is None
+
+
+async def test_a_kept_beach_the_instance_no_longer_lists_does_not_block_the_others(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator, hass_storage: dict[str, Any], mock_instance: Callable[..., None], biarritz_entry: MockConfigEntry, no_stream: None
+) -> None:
+    gone = "a-beach-taken-off-the-list"
+    hass_storage[FAVORITES_STORAGE_KEY] = {"version": 1, "minor_version": 1, "key": FAVORITES_STORAGE_KEY, "data": {"entries": {biarritz_entry.entry_id: [gone]}}}
+    mock_instance()
+    await setup_entry(hass, biarritz_entry)
+    answer = await ask(hass_ws_client, hass, {"type": "vigie/card/favorites/set", "spots": [gone, FAR]})
+    assert answer["success"] and answer["result"]["spots"] == [gone, FAR]
+    # A spot added is still checked, and the list stays as it was.
+    answer = await ask(hass_ws_client, hass, {"type": "vigie/card/favorites/set", "spots": [gone, FAR, "nowhere-plage"]})
+    assert not answer["success"] and answer["error"]["code"] == "not_found"
+    assert (await ask(hass_ws_client, hass, {"type": "vigie/card/favorites"}))["result"]["spots"] == [gone, FAR]
+
+
+async def test_a_kept_beach_is_taken_away_while_the_list_of_spots_is_not_read(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator, biarritz: MockConfigEntry
+) -> None:
+    await ask(hass_ws_client, hass, {"type": "vigie/card/favorites/set", "spots": [SPOT, FAR]})
+    with patch.object(type(biarritz.runtime_data.weather), "async_spot", return_value=None):
+        answer = await ask(hass_ws_client, hass, {"type": "vigie/card/favorites/set", "spots": [FAR]})
+        assert answer["success"] and answer["result"]["spots"] == [FAR]
+        answer = await ask(hass_ws_client, hass, {"type": "vigie/card/favorites/set", "spots": [FAR, SPOT]})
+        assert not answer["success"] and answer["error"]["code"] == "not_found"
 
 
 async def test_the_kept_beaches_are_read_back_after_a_restart(
