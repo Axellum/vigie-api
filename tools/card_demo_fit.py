@@ -258,12 +258,21 @@ def show_beach(page: Any, i: int) -> None:
     page.wait_for_timeout(150)
 
 
-# Pages known to go a little over the 824 px on the recorded answers, and by how much at most: the card then grows by as much (or
-# scrolls by a pixel), nothing is cut. At Chamonix on 2026-12-22, snow in the hour beside the pill of the avalanches is more than the
-# home page can give back; at Biarritz, the verdict of the second beach takes one more line on the narrowest phones. To be taken out
-# as the card is corrected; every other page, and more than that on these ones, still fails.
+# Pages known to go a little over the 824 px on the recorded answers, by their label, and by how much at most: the card then grows by
+# as much (or scrolls by a pixel), nothing is cut. At Chamonix on 2026-12-22, snow in the hour beside the pill of the avalanches is
+# more than the home page can give back, the most with the tallest rain and wind of the clouds; at Biarritz, the verdict of the second
+# beach takes one more line on the narrowest phone, in French. To be taken out as the card is corrected; every other page, and more
+# than that on these ones, still fails.
 CARD_HEIGHT = 824
-KNOWN_OVER = (("chamonix_", 13), ("biarritz_fr_sea2_340", 12), ("biarritz_en_sea2_340", 12))
+_NARROWEST = {"fr": (300, 320), "en": (300, 320, 340, 360)}
+KNOWN_OVER = {
+    **{f"chamonix_{lang}_clouds-tall_{w}": 13 for lang in LANGS for w in WIDTHS},
+    **{f"chamonix_{lang}_{w}": 7 for lang in LANGS for w in (*_NARROWEST[lang], 720, "wide_700")},
+    **{f"chamonix_{lang}_narrow_pill_{w}": 7 for lang in LANGS for w in _NARROWEST[lang]},
+    "biarritz_fr_sea2_340": 12,
+}
+# What a visitor looks for first, at every place: the temperature and the days to come (Tokyo had neither, 2026-12-22).
+HAS_WEATHER = r"""(c) => (c.shadowRoot.querySelector('.page').textContent.match(/-?\d+\s?°/g) || []).length >= 6"""
 
 
 def judge(
@@ -281,7 +290,7 @@ def judge(
     long by nature (a tab of the Place or the Mountain page, the Surf and Wind tabs of the Sea page) makes the card as high as
     it; any other must fit the 824 px. No page scrolls inside the card."""
     card = page.locator("vigie-card")
-    known = next((px for prefix, px in KNOWN_OVER if label.startswith(prefix)), 0)
+    known = KNOWN_OVER.get(label, 0)
     over = card.locator(".page").evaluate("(p) => p.scrollHeight - p.clientHeight")
     if over > (1 if known else 0):
         found.append(f"scrolls by {over} px")
@@ -300,7 +309,9 @@ def judge(
         problems.append(f"{label}: {'; '.join(found[:4])}")
         out.mkdir(parents=True, exist_ok=True)
         page.locator("#frame").screenshot(path=str(out / f"{label}.png"))
-    return "NO" if found else "ok*" if known and (over > 0 or (grown and not may_grow)) else "ok"
+    if found:
+        return "NO"
+    return f"ok(+{grown - CARD_HEIGHT if grown else over})" if known and (grown or over > 0) else "ok"
 
 
 def keys(page: Any) -> list[str]:
@@ -425,6 +436,9 @@ def main(argv: list[str] | None = None) -> int:
                     page.evaluate("() => document.fonts.ready")
                     row = []
                     card = page.locator("vigie-card")
+                    page.wait_for_timeout(300)  # the forecast of a weather entity comes after the first drawing
+                    if not card.evaluate(HAS_WEATHER):
+                        problems.append(f"{place}_{lang}: no temperature or no days on the home page")
                     for width in WIDTHS:
                         set_width(page, width)
                         shown = card.evaluate("(c) => c._page")
@@ -507,15 +521,18 @@ def main(argv: list[str] | None = None) -> int:
                         print(f"{place} {lang} {style}: {' '.join(row)}")
                     card.evaluate("(c, o) => c.setConfig(o)", own)
                     # And in the look the page opens with (the drawn sky and its options, `LOOKS` of `demo/demo.js`), chosen by its
-                    # button as a visitor does: it is the card most of them see.
-                    page.click("#looks button[data-value=sky]")
-                    row = []
-                    for width in LOOK_WIDTHS:
-                        set_width(page, width)
-                        found = [] if card.evaluate("(c) => c._config.days_style") == "sky" else ["not the look of the page"]
-                        row.append(f"{width}:{judge(page, width, f'{place}_{lang}_look_{width}', found, args.out, problems)}")
-                    print(f"{place} {lang} look of the page: {' '.join(row)}")
-                    page.click("#looks button[data-value=clouds]")
+                    # button as a visitor does: it is the card most of them see. No such buttons where the page has a weather entity.
+                    if page.locator("#looks").is_visible():
+                        page.click("#looks button[data-value=sky]")
+                        row = []
+                        for width in LOOK_WIDTHS:
+                            set_width(page, width)
+                            look = card.evaluate("(c) => c._config.days_style")
+                            found = [] if look == "sky" else ["not the look of the page"]
+                            mark = judge(page, width, f"{place}_{lang}_look_{width}", found, args.out, problems)
+                            row.append(f"{width}:{mark}")
+                        print(f"{place} {lang} look of the page: {' '.join(row)}")
+                        page.click("#looks button[data-value=clouds]")
                     # The Sea page of each beach the card is set to (one tab each), on a phone's card and wider.
                     beaches = card.evaluate("(c) => (c._config.beaches || []).length")
                     if beaches:

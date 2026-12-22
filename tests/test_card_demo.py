@@ -22,6 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DEMO = ROOT / "demo"
 WEBSOCKET = ROOT / "custom_components" / "vigie" / "websocket.py"
 WEATHER_DATA = ROOT / "custom_components" / "vigie" / "weather_data.py"
+TOWNS = ROOT / "custom_components" / "vigie" / "towns.py"
 CARD = ROOT / "custom_components" / "vigie" / "frontend" / "vigie-card.js"
 MAPLIBRE = ROOT / "custom_components" / "vigie" / "frontend" / "maplibre"
 
@@ -67,11 +68,11 @@ def _constant(name: str, path: Path) -> Any:
 
 
 def _records() -> dict[str, dict[str, Any]]:
-    """The records of the places (that of the Map page apart)."""
+    """The records of the places (those of the Map page apart)."""
     return {
         path.stem: json.loads(path.read_text(encoding="utf-8"))
         for path in sorted((DEMO / "data").glob("*.json"))
-        if path.stem != recorder.MAP_ID
+        if path.stem not in (recorder.MAP_ID, recorder.TOWNS_ID)
     }
 
 
@@ -81,7 +82,7 @@ def _map_record() -> dict[str, Any]:
 
 def test_each_place_of_the_recorder_has_its_answers_and_no_other_file_is_there() -> None:
     files = sorted(path.stem for path in (DEMO / "data").glob("*.json"))
-    assert files == sorted([*(place["id"] for place in recorder.PLACES), recorder.MAP_ID])
+    assert files == sorted([*(place["id"] for place in recorder.PLACES), recorder.MAP_ID, recorder.TOWNS_ID])
     records = _records()
     for place in recorder.PLACES:
         assert records[place["id"]]["place"] == place, (
@@ -211,6 +212,39 @@ def test_the_map_page_has_its_answers_with_the_shape_the_integration_gives_the_c
         )
 
 
+def test_the_towns_of_the_map_page_have_their_weather_as_the_integration_gives_it() -> None:
+    record = json.loads((DEMO / "data" / f"{recorder.TOWNS_ID}.json").read_text(encoding="utf-8"))
+    names = [name for _, name in _constant("SUMMARY_FIELDS", TOWNS)]
+    assert record["fields"] == ["lat", "lon", *names], "a row of the summary changed: record the towns again"
+    assert len(record["now"]) > 1000
+    assert all(len(row) == len(record["fields"]) for row in record["now"])
+    weather = {"utc_offset_s", "current", "rain_nowcast", "hourly", "daily"}
+    for town in record["weather"]:
+        assert set(town["weather"]) == weather
+        assert set(town["weather"]["current"]) == set(_constant("CURRENT_FIELDS", TOWNS))
+        assert all(set(hour) == set(_constant("HOUR_FIELDS", TOWNS)) for hour in town["weather"]["hourly"])
+        assert all(set(day) == set(_constant("DAY_FIELDS", TOWNS)) for day in town["weather"]["daily"])
+    # Every town the background names around a place, where the page opens, has its hours to come.
+    held = {(town["lat"], town["lon"]) for town in record["weather"]}
+    assert set(recorder.MAP_TOWNS) == {place["id"] for place in recorder.PLACES}
+    for around in recorder.MAP_TOWNS.values():
+        assert {(lat, lon) for _, lat, lon in around} <= held
+        assert len(around) <= _constant("PER_REQUEST", TOWNS)
+    assert record["attribution"] and record["attribution_forecast"]
+    for place in _records().values():
+        assert abs(place["recorded_utc"] - record["recorded_utc"]) < 3600, (
+            "the towns and the places were not recorded together: `python tools/record_card_demo.py`"
+        )
+
+
+def test_another_place_is_another_card() -> None:
+    """On one card the Map page keeps its view: that of Biarritz stayed under the name of Chamonix (seen on 2026-12-22)."""
+    script = (DEMO / "demo.js").read_text(encoding="utf-8")
+    changed = script[script.index("if (current !== rec)") : script.index("} else if (lookChanged)")]
+    assert changed.index("document.createElement('vigie-card')") < changed.index("card.replaceWith(next)")
+    assert changed.index("card = next") < changed.index("card.setConfig(config)")
+
+
 def test_the_page_answers_the_commands_of_the_map_page_and_shows_every_page_of_the_card() -> None:
     script = (DEMO / "demo.js").read_text(encoding="utf-8")
     card = CARD.read_text(encoding="utf-8")
@@ -219,7 +253,7 @@ def test_the_page_answers_the_commands_of_the_map_page_and_shows_every_page_of_t
     assert answered <= registered, (
         f"the demo answers commands the integration does not have: {sorted(answered - registered)}"
     )
-    for command in ("map", "places", "favorites", "favorites/set", "favorites/subscribe"):
+    for command in ("map", "places", "towns", "favorites", "favorites/set", "favorites/subscribe"):
         assert f"vigie/card/{command}" in answered, command
     pages = re.search(r"const PAGES = \[([^\]]*)\]", script)
     card_pages = re.search(r"const PAGE_IDS = \[([^\]]*)\]", card)
@@ -233,7 +267,9 @@ def test_the_page_answers_the_commands_of_the_map_page_and_shows_every_page_of_t
 
 def test_a_place_outside_france_has_its_weather_on_the_page() -> None:
     # The card shows the weather of an entity of Home Assistant outside France: without one, the home page of Tokyo was a line on an
-    # earthquake and an empty card, the first thing a visitor from elsewhere looked at (2026-12-22).
+    # earthquake and an empty card, the first thing a visitor from elsewhere looked at (2026-12-22). To be taken out with the entity
+    # when the card gives the full home page of Vigie abroad: the entity, once set, would keep it from showing. That the card does
+    # show a temperature and days is seen in a browser by `tools/card_demo_fit.py` (`HAS_WEATHER`).
     script = (DEMO / "demo.js").read_text(encoding="utf-8")
     places = script[script.index("const PLACES = [") : script.index("const LOOKS = [")]
     for name, record in _records().items():
@@ -254,6 +290,19 @@ def test_the_looks_of_the_page_are_options_of_the_card() -> None:
     for option, value in re.findall(r"([a-z_]+): '([a-z]+)'", " ".join(re.findall(r"config: \{([^}]*)\}", looks))):
         choices = "FORECAST_STYLES" if option in ("hours_style", "days_style") else f"{option.upper()}S"
         assert f"'{value}'" in re.search(rf"const {choices} = \[([^\]]*)\]", card).group(1), f"{option}: {value}"
+    # An option or a block the card does not know is ignored without a word.
+    options = set(re.findall(r"([a-z_]+): ", " ".join(re.findall(r"config: \{([^}]*)\}", looks))))
+    guide = (ROOT / "docs" / "home-assistant.md").read_text(encoding="utf-8")
+    assert {"home_blocks", "days_style"} <= options and not {o for o in options if not re.search(rf"^{o}: ", guide, re.M)}
+    known = re.findall(r"'([a-z_]+)'", re.search(r"const HOME_BLOCKS = \[([^\]]*)\]", card).group(1))
+    for blocks in re.findall(r"home_blocks: \[([^\]]*)\]", looks):
+        assert set(re.findall(r"'([a-z_]+)'", blocks)) <= set(known), blocks
+
+
+def test_a_place_chosen_while_another_is_read_is_the_one_drawn() -> None:
+    script = (DEMO / "demo.js").read_text(encoding="utf-8")
+    drawing = script[script.index("async function draw(") : script.index("  recordedLine(rec);")]
+    assert drawing.count("if (asked !== state.place) return;") == 2, "after the read, and after a read that failed"
 
 
 def test_the_page_says_where_the_background_of_the_map_comes_from() -> None:

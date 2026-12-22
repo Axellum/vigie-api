@@ -8,8 +8,9 @@
 // `.../subscribe`) are a list of this page, for each place, kept until it is closed. The card's clock starts at the time of the
 // record and runs from there, so "now", "the next hours" and "the rain in the hour" read as they did then. Nothing is asked of
 // a Vigie instance from this page; the background of the Map page is OpenFreeMap's, as on the Vigie website (the page says it).
-// The weather of the towns and the wind of the Map page are not recorded: the card leaves those layers out, as with an older
-// integration. Outside France the card shows the weather entity chosen in its editor: the page has one for such a place
+// The weather of the towns of the Map page (`vigie/card/towns`) comes from `data/towns.json`, read when the card asks for it: "now"
+// everywhere, the coming hours and days for the towns around the three places. Its wind is not recorded: the card leaves that
+// layer out, as with an older integration. Outside France the card shows the weather entity chosen in its editor: the page has one for such a place
 // (`entity`), made from the weather of the same recorded answer, as Home Assistant would have one of its own.
 
 const PLACES = [
@@ -23,8 +24,8 @@ const PLACES = [
     entity: 'weather.tokyo',
     // What the card does outside France, said beside the card.
     note: {
-      fr: 'Hors de France, l’Accueil montre la météo d’une entité météo de Home Assistant, choisie dans l’éditeur : ici, une entité faite avec la même réponse enregistrée. Les pages Détails et Normal ? viennent de Météo-France : la carte les cache.',
-      en: 'Outside France, the home page shows the weather of a Home Assistant weather entity, chosen in the editor: here, one made from the same recorded answer. The Details and Normal? pages come from Météo-France: the card hides them.',
+      fr: 'Hors de France, l’Accueil montre la météo d’une entité météo de Home Assistant, choisie dans l’éditeur : ici, une entité faite avec la même réponse enregistrée (météo : Open-Meteo). La page Détails vient de Météo-France : la carte la cache.',
+      en: 'Outside France, the home page shows the weather of a Home Assistant weather entity, chosen in the editor: here, one made from the same recorded answer (weather: Open-Meteo). The Details page comes from Météo-France: the card hides it.',
     },
   },
 ];
@@ -43,6 +44,7 @@ const LOOKS = [
 const PAGES = ['home', 'details', 'place', 'sea', 'map', 'mountain'];
 const CARD_HEIGHT = 824; // the size of the card in a sections view, at least (13 rows of the grid): it grows with a longer page
 const MAP_RECORD = 'map'; // data/map.json
+const TOWNS_RECORD = 'towns'; // data/towns.json
 const MAX_BEACHES = 6; // the beaches kept at most, as the integration and the card (`MAX_BEACHES`)
 
 // ---- the card's clock: the time of the record, running ----------------------------------------------------------------------
@@ -62,7 +64,7 @@ globalThis.Date = DemoDate;
 // ---- what the viewer chose (kept for the next visit, when the browser allows it) ---------------------------------------------
 const stored = (() => {
   try {
-    return JSON.parse(localStorage.getItem('vigie-demo') || '{}');
+    return JSON.parse(localStorage.getItem('vigie-demo')) || {};
   } catch {
     return {};
   }
@@ -134,6 +136,27 @@ async function keepBeaches(message) {
   return { entry_id: entry, spots: keptOf(entry) };
 }
 
+// ---- the weather of the towns of the Map page, as the integration gives it (`towns.py`) ----------------------------------------
+// Asked with `now`, a cell of the summary has its row and no forecast; asked without (another moment, the sheet of a town), the
+// forecast recorded, else none: the card draws no figure there.
+const cellOf = (lat, lon) => `${lat.toFixed(2)},${lon.toFixed(2)}`;
+const cells = new Map(); // the two lists of the record by cell, made once
+
+async function townsOf(message) {
+  const rec = await record(TOWNS_RECORD);
+  if (!cells.size) {
+    for (const [lat, lon, ...values] of rec.now)
+      cells.set(cellOf(lat, lon), { now: Object.fromEntries(rec.fields.slice(2).map((name, i) => [name, values[i]])) });
+    for (const { lat, lon, weather } of rec.weather) cells.set(cellOf(lat, lon), { ...cells.get(cellOf(lat, lon)), weather });
+  }
+  const towns = (message.at || []).map(([lat, lon]) => {
+    const held = cells.get(cellOf(lat, lon));
+    if (!message.now) return { lat, lon, weather: held?.weather ?? null };
+    return { lat, lon, now: held?.now ?? null, weather: held?.now ? null : (held?.weather ?? null) };
+  });
+  return { towns, attribution: message.now ? rec.attribution : rec.attribution_forecast, retry_s: 900, paused: false };
+}
+
 // ---- the weather entity of a place outside France (`entity`), made from the weather of its record -----------------------------
 // The WMO code of the answer as a condition of Home Assistant.
 function conditionOf(code, night = false) {
@@ -153,7 +176,7 @@ function statesOf(rec) {
   if (!id) return {};
   if (!states.has(id)) {
     const { current: now, hourly } = rec.answer.point;
-    const hour = hourly.findLast((h) => h.time_utc <= rec.recorded_utc) ?? hourly[0];
+    const hour = hourly.filter((h) => h.time_utc <= rec.recorded_utc).pop() ?? hourly[0];
     states.set(id, {
       [id]: {
         entity_id: id,
@@ -206,6 +229,7 @@ function fakeHass() {
       if (message?.type === 'vigie/card/data') return answerOf(current, state.lang);
       if (message?.type === 'vigie/card/map') return { language: state.lang, ...(await record(MAP_RECORD)).map };
       if (message?.type === 'vigie/card/places') return (await record(MAP_RECORD)).places;
+      if (message?.type === 'vigie/card/towns') return townsOf(message);
       if (message?.type === 'vigie/card/favorites') return { entry_id: entryOf(message), spots: keptOf(entryOf(message)) };
       if (message?.type === 'vigie/card/favorites/set') return keepBeaches(message);
       if (message?.type === 'vigie/card/entries') return [{ entry_id: current.answer.entry_id, title: current.place.name }];
@@ -311,9 +335,9 @@ function yaml(config) {
     `spot: ${config.spot}`,
     `idle: ${config.idle}`,
   ];
-  for (const key of ['weather_entity', 'hours_style', 'days_style', 'rain_style', 'wind_style', 'sky_animation', 'icon_style']) {
-    if (config[key] !== undefined) lines.push(`${key}: ${config[key]}`);
-  }
+  // The options of the look and the weather entity, whichever they are: what the card has and this text has not would mislead.
+  const written = ['type', 'entry_id', 'name', 'pages', 'spot', 'idle', 'home_blocks', 'beaches', 'stations'];
+  for (const [key, value] of Object.entries(config)) if (!written.includes(key)) lines.push(`${key}: ${value}`);
   if (config.home_blocks) lines.push(`home_blocks: [${config.home_blocks.join(', ')}]`);
   if (config.beaches) lines.push(`beaches: [${config.beaches.join(', ')}]`);
   if (config.stations) {
@@ -330,20 +354,24 @@ function yaml(config) {
 // ---- the card -------------------------------------------------------------------------------------------------------------
 const frame = document.getElementById('frame');
 let card = null;
+let defined = false; // the card's element, once its script is there
 
-async function draw({ placeChanged = false, lookChanged = false } = {}) {
+async function draw({ lookChanged = false } = {}) {
   texts();
   pressed();
   frame.style.setProperty('--card-width', `${state.width}px`);
   frame.style.setProperty('--card-height', `${CARD_HEIGHT}px`);
+  const asked = state.place;
   let rec;
   try {
-    rec = await record(state.place);
+    rec = await record(asked);
   } catch (err) {
+    if (asked !== state.place) return;
     console.error(err);
     document.getElementById('failed').hidden = false;
     return;
   }
+  if (asked !== state.place) return; // another place chosen while this one was being read: that one is drawn, not this
   recordedLine(rec);
   const note = PLACES.find((p) => p.id === state.place)?.note;
   const noteBox = document.getElementById('note');
@@ -351,11 +379,19 @@ async function draw({ placeChanged = false, lookChanged = false } = {}) {
   noteBox.hidden = !note;
   const config = configOf(rec);
   yaml(config);
-  if (!card) return;
-  if (placeChanged || current === null) {
+  // The styles are those of the hours and the days of Vigie's own home page: nothing of them shows with a weather entity.
+  document.getElementById('looks').hidden = !!entityOf(rec);
+  if (!defined) return;
+  if (current !== rec) {
     // A few seconds after the record, as when one opens a dashboard just after Home Assistant read the instance.
     shiftMs = RealDate.now() - (rec.recorded_utc * 1000 + 5_000);
     current = rec;
+    // Another place is another card, as each entry of the integration has its own on a dashboard: the card keeps the view of its
+    // Map page while it is on the page, so the map of the place before stayed under the name of the new one.
+    const next = document.createElement('vigie-card');
+    if (card) card.replaceWith(next);
+    else frame.append(next);
+    card = next;
     // As Home Assistant does: the configuration first, then `hass`; a new configuration makes the card ask for its data.
     card.setConfig(config);
   } else if (lookChanged) {
@@ -372,7 +408,7 @@ function wire(id, key, parse = (v) => v) {
     if (state[key] === value) return;
     state[key] = value;
     keep();
-    draw({ placeChanged: key === 'place', lookChanged: key === 'look' });
+    draw({ lookChanged: key === 'look' });
   });
 }
 
@@ -416,9 +452,8 @@ import('./vigie-card.js')
   .then(() => customElements.whenDefined('vigie-card'))
   .then(() => fonts)
   .then(() => {
-    card = document.createElement('vigie-card');
-    frame.append(card);
-    return draw({ placeChanged: true });
+    defined = true;
+    return draw();
   })
   .catch((err) => {
     console.error(err);
