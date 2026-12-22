@@ -113,6 +113,7 @@ def test_a_long_pill_goes_on_two_lines_then_loses_its_sign_rather_than_hide_the_
     assert "Vagues-submersion orange" in text(one) and 'class="sur2"' not in one
     two = render(warnings=warnings, clock_less=3)["top"]
     assert '<span class="sur2">Vagues-submersion <span>orange</span></span>' in two
+    assert 'class="cote serre"' in two and 'class="cote"' in one  # drawn tighter, so that the head is no higher than with one line
     assert "Dim 22 nov" in text(two) and "font-size:34px" in two
     sign = re.compile(r'<button class="pastille petite"[^>]*><svg')
     bare = render(warnings=warnings, clock_less=4)["top"]

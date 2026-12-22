@@ -4052,7 +4052,7 @@ function clockTop(c, head, bar) {
   const place = c.atMenuOn
     ? `<button class="lh choix" data-at-menu aria-expanded="${!!c.atMenuOpen}" aria-label="${c.t('at_menu')}" title="${c.t('at_menu')}">${glyph(g, 13, col)}<b>${name}</b>${upd}${glyph('chevron', 12, P.t3, 2.4)}</button>`
     : `<span class="lh">${glyph(g, 13, col)}<b>${name}</b>${upd}</span>`;
-  const side = `<div class="cote">${warn}${place}</div>`;
+  const side = `<div class="cote${warn && less >= 3 ? ' serre' : ''}">${warn}${place}</div>`;
   return c.wide ? `<div class="entete mur horloge-tete">${clock}${side}${bar}</div><div style="height:16px"></div>`
     : `<div class="entete horloge-tete">${clock}${side}</div>${bar || '<div style="height:12px"></div>'}`;
 }
@@ -7684,7 +7684,10 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .ciel.ligne .uvb{border-radius:5px;padding:1px 5px;font-weight:800;font-size:11px;flex:none}
 .ciel.ligne .ml2{display:flex;align-items:center;gap:4px;margin-left:auto;flex:none}
 .pastille.petite{font-size:12px!important;padding:3px 9px 3px 7px;gap:4px}
-.sur2{display:flex;flex-direction:column;align-items:flex-start;line-height:1.15}
+.sur2{display:flex;flex-direction:column;align-items:flex-start;line-height:13px}
+/* The pill on two lines and the place under it: as high as with one line (47 px), the page under them has no room to give. */
+.cote.serre .pastille{font-size:11px!important;padding-top:2px;padding-bottom:2px}
+.cote.serre .lh{line-height:1.2}
 .tuile{display:flex;align-items:center;gap:10px;height:56px;box-sizing:border-box;padding:0 12px;border-radius:12px;border:1px solid;width:100%;color:var(--vc-texte);flex:none}
 .tuile .tt{display:flex;flex-direction:column;gap:1px;flex:0 1 auto;min-width:0}
 .tuile .tt b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
