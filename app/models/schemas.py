@@ -1335,7 +1335,8 @@ class PointsPlace(BaseModel):
     current: Optional[CurrentWeather] = Field(default=None, description="Current conditions, as `current` of `/v1/point` (without the air index)")
     rain_nowcast: Optional[RainNowcast] = Field(
         default=None,
-        description="The rain of the next hour, as `rain_nowcast` of `/v1/point` without its radar fields; null when unknown",
+        description="The rain of the next hour, as `rain_nowcast` of `/v1/point` without its radar fields (a place asked at an "
+        "altitude has those of the rain of now, `wet_now` and `radar_*`, as `/v1/point?elevation=`); null when unknown",
     )
     hourly: list[PointsHour] = Field(default_factory=list, description="The hours from the current one on (`hours` of them at most)")
     medium_hourly: Optional[list[PointsHour]] = Field(

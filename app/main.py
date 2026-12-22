@@ -166,6 +166,7 @@ from app.collectors.grid import (
     is_grid_node,
     served_node_cell,
     snap_elevation_m,
+    snap_to_grid,
 )
 from app.collectors.meteofrance_cloud_field import LEVEL_IDS as CLOUD_FIELD_LEVELS
 from app.collectors.meteofrance_radar import AREAS as RADAR_AREAS
@@ -1425,11 +1426,15 @@ async def get_points_weather(
     places, heights = _parse_places_at_heights(at)
     visitor_cells.note_all(places)
     # How many of these cells the towns summary (GET /v1/towns/weather) holds: a count by reason, no place kept (ADR 0089). A
-    # place at an altitude is never one the summary, read at the altitude of its cell, could give: counted apart from it, once each.
+    # place at an altitude is never one the summary, read at the altitude of its cell, could give: counted apart from it, once a
+    # cell and an altitude.
     in_summary, not_in_summary = aggregator.towns_weather.cells_in_summary(
         [place for place, height in zip(places, heights, strict=True) if height is None]
     )
-    at_heights = {(place, height) for place, height in zip(places, heights, strict=True) if height is not None}
+    grid_deg = aggregator.towns_weather.grid_deg
+    at_heights = {
+        (snap_to_grid(lat, lon, grid_deg), height) for (lat, lon), height in zip(places, heights, strict=True) if height is not None
+    }
     record_points_cells(in_summary, not_in_summary + len(at_heights))
     return await aggregator.build_points_response(
         places, hours=hours, days=days, medium_range=medium_range, elevations=heights if any(h is not None for h in heights) else None

@@ -266,10 +266,12 @@ def test_a_place_at_a_height_is_never_counted_as_one_the_towns_summary_gives(
     _with_provider(world, monkeypatch, lapse_router())
     before = {reason: points_cells(reason) for reason in ("in_summary", "not_in_summary")}
     paris = "48.8566,2.3522"  # vie-privee-ok: the centre of Paris, a node of the summary (tests/test_towns_weather.py)
-    query = [("at", paris), ("at", f"{paris},300"), ("at", f"{paris},310"), ("at", f"{paris},600")]
+    near = "48.8567,2.3523"  # vie-privee-ok: in the same cell as the centre of Paris
+    query = [("at", paris), ("at", f"{paris},300"), ("at", f"{paris},310"), ("at", f"{near},300"), ("at", f"{paris},600")]
     assert world.client.get("/v1/points", params=query).status_code == 200
     assert points_cells("in_summary") - before["in_summary"] == 1  # the place without an altitude
-    assert points_cells("not_in_summary") - before["not_in_summary"] == 2  # 300 m (and 310, snapped to it), 600 m
+    # 300 m (310 snapped to it, and a position of the same cell), 600 m.
+    assert points_cells("not_in_summary") - before["not_in_summary"] == 2
 
 
 def medium_router() -> Provider:
