@@ -11867,7 +11867,10 @@ class VigieCard extends HTMLElement {
       : sel.kind === 'port' ? TIDE_PORTS.find((x) => x.id === sel.id) : sel.kind === 'mine' ? this._mineOf(sel.id) : (this._places?.list || []).find((x) => x.id === sel.id);
     if (!at) return;
     const p = map.project([at.lon, at.lat]), free = zone.clientHeight - sheet.offsetHeight - 8;
-    if (free > 60 && (p.y > free - 16 || p.y < 16)) map.panBy([0, Math.round(p.y - free / 2)], { duration: 200 });
+    const dy = free > 60 && (p.y > free - 16 || p.y < 16) ? Math.round(p.y - free / 2) : 0, W = zone.clientWidth;
+    // The pill of a town or of a place, beside its point too: not under the buttons at the top, on the left nor on the right.
+    const dx = ['town', 'mine'].includes(sel.kind) && W > 300 && p.y - dy < 150 ? Math.round(p.x - clamp(p.x, 122, W - 122)) : 0;
+    if (dx || dy) map.panBy([dx, dy], { duration: 200 });
   }
   // "Sea page" in a sheet: the Sea page of that spot, in a tab of its own when it is not kept (an empty star, until another page).
   _mapOpenSea(id) {

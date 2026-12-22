@@ -205,6 +205,18 @@ def test_a_pill_is_not_drawn_under_the_views_of_the_tides() -> None:
     assert drawn(script, place, tabs=[50, 0, 350, 44]) == ["vigie-town own", "vigie-mine"]
 
 
+def test_the_place_whose_sheet_opens_is_not_left_under_the_buttons() -> None:
+    out = drawn("""
+      const pans = []; map.panBy = (by) => pans.push(by);
+      const zone = { clientWidth: 400, clientHeight: 500 }, root = (h) => ({ querySelector: (q) => (q === '.fiche' ? { offsetHeight: h } : zone) });
+      const open = (id, h) => { card._mapSel = { kind: 'mine', id }; card._mapPanned = null; card._mapKeepInView(root(h)); card._mapKeepInView(root(h)); };
+      open('edge', 200); open('low', 200); open('middle', 200);
+      return pans;
+    """, [kept("Edge", 43.8, -1.95, "waves"), kept("Low", 43.05, -1.95, "pin"), kept("Middle", 43.8, -1.5, "pin")])  # fmt: skip
+    # 20 px from the left and 80 from the top: moved aside; under the sheet: moved up, and aside where that puts it beside the buttons
+    assert out == [[-102, 0], [-102, 234]]  # once each; the third is in view already
+
+
 def test_a_place_just_kept_elsewhere_has_its_weather_at_once() -> None:
     out = drawn("""
       await card._fetchMine(); await settle(); const first = asked.length;
