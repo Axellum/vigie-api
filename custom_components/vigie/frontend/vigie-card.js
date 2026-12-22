@@ -4053,7 +4053,9 @@ function homeNow(c, w, withGauges = true) {
       `${gauges(c, tiny ? 'petites mini' : 'petites', w - col - 8)}</div>`;
   }
   const k = clamp(w / 448, 0.8, c.wide ? 1.25 : 1);
-  const beside = withGauges && !less ? gauges(c, '', 212) : '';
+  // Wider by up to 8 px where now has room to spare: "NW \u00b7 gusts 44" went 0.3 px past its gauge at 560 px, and a word of a gauge
+  // measured cut draws the four of them under now, 28 px more for the page (2026-12-22).
+  const beside = withGauges && !less ? gauges(c, '', 212 + clamp(w - 480, 0, 8)) : '';
   const now = `<div class="now" style="min-height:${Math.round(64 * k)}px">${icon(P, m.kind, Math.round(54 * k))}${temp(Math.round(52 * k))}<div class="now-t">${words(k)}</div>${beside}</div>`;
   return withGauges && less ? `${now}${gauges(c, 'quatre')}` : now;
 }
