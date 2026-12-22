@@ -74,6 +74,7 @@ SKI_PISTES_PATH = "/v1/ski/pistes"
 # The beaches of the card's Sea page: the monitored bathing sites near a spot (its forecast is `SPOTS_PATH/{spot_id}`).
 SEA_PLACES_PATH = "/v1/sea/places"
 BASEMAP_PATH = "/data/basemap"  # the website's, beside the API on the public server (vigie-web `docs/basemap.md`)
+TIDE_PORTS_PATH = "/data/tide-ports.json"  # the website's too: ten ports, their gauges and two weeks of coefficients at once
 # The card's Map page: every spot at once, its verdicts (the best of the next 24 hours) and the figures of the hour.
 ACTIVITIES_OVERVIEW_PATH = "/v1/activities/overview"
 SURF_OVERVIEW_PATH = "/v1/surf/overview"
@@ -265,6 +266,12 @@ class VigieClient:
         if version is not None:
             params["v"] = version
         return await self._get_binary(TIDE_FIELD_GRID_PATH, params, VTID_SIGNATURE, "a vtid-1 grid")
+
+    async def tide_ports(self) -> Any:
+        """``GET /data/tide-ports.json``: the high and low waters of ten ports of France, what their gauges measure on top and two
+        weeks of coefficients, which the website puts together from this API (some twenty reads of ``/v1/tides``: one here). An API
+        without the website answers 404."""
+        return await self._get_json(TIDE_PORTS_PATH, None, WEATHER_TIMEOUT_S)
 
     async def climate_normals(self, lat: float, lon: float) -> Any:
         """``GET /v1/climate/normals`` of the month at a point (France and its overseas territories; elsewhere `outside_coverage`)."""

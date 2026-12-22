@@ -93,12 +93,15 @@ WEATHER_MODELS: dict[str, type[BaseModel]] = {
     "townsweather_": TownsWeatherResponse,
 }
 WEATHER_FIXTURES = sorted(path for prefix in WEATHER_MODELS for path in (ROOT / "tests_ha" / "fixtures").glob(f"{prefix}*.json"))
+# The file the website of the instance makes of `/v1/tides` (`/data/tide-ports.json`): not an answer of the API, it has no model
+# here. How the integration reads it is tested in `tests_ha/test_map_tides.py`.
+WEBSITE_FIXTURES = sorted((ROOT / "tests_ha" / "fixtures").glob("tideports_*.json"))
 
 
 def test_every_recorded_answer_is_checked() -> None:
     assert FIXTURES and QUAKE_FIXTURES and PREALERT_FIXTURES
     assert all(any(path.name.startswith(prefix) for path in WEATHER_FIXTURES) for prefix in WEATHER_MODELS)
-    every = FIXTURES + QUAKE_FIXTURES + PREALERT_FIXTURES + WEATHER_FIXTURES
+    every = FIXTURES + QUAKE_FIXTURES + PREALERT_FIXTURES + WEATHER_FIXTURES + WEBSITE_FIXTURES
     assert sorted((ROOT / "tests_ha" / "fixtures").glob("*.json")) == sorted(every)
 
 

@@ -24,6 +24,9 @@ card's demand, and kept for 30 minutes.
   minutes (ADR 0048).
 - ``vigie/card/places``: the places of the French coast (ports, slipways, anchorages, dive and bathing sites) for the Map
   page, read once a day; ``null`` from an instance that has none.
+- ``vigie/card/tide_field``: the constants of the map of the tides (``map_tides.py``, ADR 0104), with the address of its grid;
+  ``vigie/card/tide_ports``: the high and low waters of ten ports of France about six days ahead, what their gauges measure on top
+  and two weeks of coefficients (``status``: ``ok``, ``off`` for an instance without the website, or ``unavailable``).
 - ``vigie/card/favorites``: the beaches kept for the Sea page of an entry (``favorites.py``), ``null`` until some are kept;
   ``vigie/card/favorites/set`` keeps a new list (``spots``, at most ``MAX_BEACHES``: a spot added must be one of the instance, one
   already kept passes even when the instance no longer lists it), and
@@ -109,6 +112,7 @@ def async_register_commands(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_town_places)
     websocket_api.async_register_command(hass, ws_wind_field)
     websocket_api.async_register_command(hass, ws_tide_field)
+    websocket_api.async_register_command(hass, ws_tide_ports)
     websocket_api.async_register_command(hass, ws_wind)
     websocket_api.async_register_command(hass, ws_radar)
     websocket_api.async_register_command(hass, ws_favorites)
@@ -349,6 +353,17 @@ async def ws_tide_field(hass: HomeAssistant, connection: websocket_api.ActiveCon
         else None
     )
     connection.send_result(msg["id"], {"language": hass.config.language, **answer, "grid_url": grid_url})
+
+
+@websocket_api.websocket_command({vol.Required("type"): "vigie/card/tide_ports", vol.Optional("entry_id"): str})
+@websocket_api.async_response
+async def ws_tide_ports(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """The ports of France of the map of the tides (``map_tides.py``): asked by a card whose map has one of them in view."""
+    entry = _entry(hass, msg.get("entry_id"))
+    if entry is None or not _with_weather(entry):
+        connection.send_error(msg["id"], "not_found", NO_WEATHER)
+        return
+    connection.send_result(msg["id"], await map_tides(hass, entry.runtime_data.client).ports())
 
 
 def _whole(value: Any) -> int:

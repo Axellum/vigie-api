@@ -28,6 +28,8 @@ import pytest
 
 from custom_components.vigie.card import CARD_FILE
 
+from .conftest import recorded
+
 pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is not installed here (it is in CI)")
 
 DEMO = Path(__file__).resolve().parent.parent / "demo" / "data"
@@ -63,7 +65,8 @@ process.stdout.write(vm.runInContext(`(() => {
     c.beach = i.beachAnswers[more.beachIdx || 0] || null; c.seaTab = more.seaTab || 'plage'; c.seaParts = !!more.seaParts;
     c.mountain = i.mountains[more.station || 0] || null; c.mtnTab = more.mtnTab || 'domain'; c.knots = true; c.mapAvailable = true;
     c.map = i.map; c.places = null; c.mapSelected = null; c.mapLayers = { towns: true, tide: true }; c.mapMenu = !!more.menu; c.townsAvailable = true;
-    c.flow = { status: 'loading' }; c.wind = { status: 'loading', count: 0 }; c.radar = {}; c.tide = { status: 'ok', style: 'shaded', offsetH: 0, baseUtc: Math.floor(Date.now() / 1000), scaleM: 5 };
+    c.flow = { status: 'loading' }; c.wind = { status: 'loading', count: 0 }; c.radar = {}; c.tide = { ...i.tide, view: more.tide || 'now' };
+    c.mapSelected = more.port ? { port: more.port } : null;
     return c;
   };
   const draw = (name, page, more) => {
@@ -83,9 +86,26 @@ process.stdout.write(vm.runInContext(`(() => {
   });
   draw('map', 'map', {});
   draw('map:menu', 'map', { menu: true });
+  draw('map:when', 'map', { tide: 'when' });
+  draw('map:range', 'map', { tide: 'range' });
+  draw('map:port', 'map', { port: 'saint-malo' });
   return JSON.stringify(out);
 })()`, context));
 """
+
+
+def tides(now: int) -> dict[str, Any]:
+    """The map of the tides with the ports of the recorded answer (``tideports_2026-12-22.json``), moved to the hour of the demo."""
+    answer = recorded("tideports_2026-12-22.json")
+    late = now - answer["gaps"][0]["measured"] - 300
+    data = {
+        "ports": [{**p, "extremes": [{**e, "t": e["t"] + late} for e in p["extremes"]]} for p in answer["ports"]],
+        "gaps": [{**g, "measured": g["measured"] + late} for g in answer["gaps"]],
+        "coefficients": [{**x, "t": x["t"] + late} for x in answer["coefficients"]],
+        "attributions": answer["attributions"],
+    }
+    return {"status": "ok", "t": now, "isNow": True, "base": now // 3600 * 3600, "last": now + 5 * 86400, "steps": 48, "value": 0, "playing": False,
+            "near": [p["id"] for p in answer["ports"]], "data": data, "coefficient": 78, "lon": 2.0, "held": True, "others": False, "model": "FES2022b", "gridError": None}
 
 
 def demo(place: str) -> dict[str, Any]:
@@ -108,6 +128,7 @@ def demo(place: str) -> dict[str, Any]:
         "mountains": [{"language": "fr", **m} for m in record.get("mountain") or []],
         "map": json.loads((DEMO / "map.json").read_text(encoding="utf-8"))["map"],
         "now_ms": (record["recorded_utc"] + 5) * 1000,
+        "tide": tides(record["recorded_utc"] + 5),
     }
 
 

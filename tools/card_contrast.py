@@ -7,8 +7,8 @@ The demo (`demo/`, built by `tools/build_card_demo.py`) draws the card of this c
 and Tokyo. This script serves the built folder, opens it in Chromium (Playwright) in the light theme on two card backgrounds
 (`#FFFFFF`, Home Assistant's light card, and `#FAFAFA`, its light page) and in the dark theme on the demo's own (`#19232E`),
 at each width asked, and walks every page and tab: Home (in its three forecast styles), Details, Place (each of its tabs), Sea
-(each beach, Beach with and without what the sea is made of, Surf, Wind), Map (with the tide field of the public instance,
-in its Relief and Isolines styles, in the card's view and over the whole coast) and Mountain (each tab).
+(each beach, Beach with and without what the sea is made of, Surf, Wind), Map (with the tides of the public instance, in each of
+their three views) and Mountain (each tab).
 
 - A text is measured as the audit of 2026-12-20 did (WCAG 2.x relative luminance): its computed colour (with its opacity, and
   `fill` for an SVG text) is laid on the pixels of its box in a capture where every text is transparent (a halo, drawn by the
@@ -25,14 +25,13 @@ in its Relief and Isolines styles, in the card's view and over the whole coast) 
   casing that parts a line from what it crosses), which carry no meaning and stay in the ground it is laid on, or it belongs to
   a drawing (a weather pictogram, the painted scene of the Sea page). A filled mark with an edge of its own is read by that
   edge (the pale snow of the light theme). The words of a disabled control are not measured.
-- The tide field of the Map page is drawn by MapLibre in a canvas: each of its line layers is shown alone, and every pixel it
-  changes is compared with the same pixel without it (its colour and opacity laid on that pixel, the tenth percentile reported:
-  the line's weakest stretch, without the anti-aliased edges).
+- The lines and the words of the tides are drawn in the picture of the sea, not in the page: their colours are checked against every
+  colour the sea can take by the tests (`tests_ha/test_card_tides.py`), not here.
 
-The JSON report lists every measure (`texts`, `lines`, `tides`) and the failures (`failing`); `--shots` writes a capture of
+The JSON report lists every measure (`texts`, `lines`) and the failures (`failing`); `--shots` writes a capture of
 each view. Exit status 1 when anything fails, 0 otherwise, 2 for a bad call. The Map page reads its background from
-OpenFreeMap and the tide field from the public Vigie instance (a few requests, the grid kept in memory): without the network,
-its tide part says so and is skipped.
+OpenFreeMap and the tides from the public Vigie instance (a few requests, the grid kept in memory): without the network, the tides
+are said to be left out and are skipped.
 """
 
 from __future__ import annotations
@@ -72,8 +71,7 @@ PLACES = {
 FORECAST_STYLES = ("clouds", "classic", "sky")
 SEA_TABS = (("plage", False), ("plage", True), ("surf", False), ("wind", False))
 MOUNTAIN_TABS = ("domain", "avalanche", "altitude")
-TIDE_STYLES = ("shaded", "isolines")
-TIDE_LAYERS = ("tide-field-contour", "tide-field-iso", "tide-field-bm", "tide-field-pm", "tide-field-ribbon")
+TIDE_VIEWS = ("now", "when", "range")
 INSTANCE = "https://vigie.auxfilsdesidees.fr"
 AGENT = "vigie-card-contrast-check"
 
@@ -423,22 +421,25 @@ def measure_view(page: Any, rules: list[list[int]]) -> dict[str, list[dict[str, 
     return {"texts": out_t, "lines": out_l}
 
 
-# ---- the tide field of the Map page ----------------------------------------------------------------------------------------
+# ---- the tides of the Map page ----------------------------------------------------------------------------------------------
 _grids: dict[str, bytes] = {}
 
 
-def tide_meta() -> dict[str, Any] | None:
-    """The tide field's metadata from the public instance, its grid served by this page (`/cc-tide-grid`)."""
+def tide_answers() -> dict[str, Any] | None:
+    """What the integration would answer from the public instance: the constants of the tides, their grid served by this page
+    (`/cc-tide-grid`), and the ports of France."""
+    answers = {}
     try:
-        req = urllib.request.Request(f"{INSTANCE}/v1/tides/field", headers={"User-Agent": AGENT})
-        with urllib.request.urlopen(req, timeout=30) as r:
-            meta = json.loads(r.read())
+        for command, path in (("vigie/card/tide_field", "/v1/tides/field"), ("vigie/card/tide_ports", "/data/tide-ports.json")):
+            req = urllib.request.Request(INSTANCE + path, headers={"User-Agent": AGENT})
+            with urllib.request.urlopen(req, timeout=30) as r:
+                answers[command] = {**json.loads(r.read()), "status": "ok"}
     except OSError as err:
-        print(f"tide field unavailable ({err}): its lines are not measured", file=sys.stderr)
+        print(f"tides unavailable ({err}): their views are not measured", file=sys.stderr)
         return None
-    meta["status"] = "ok"
-    meta["grid_url"] = "/cc-tide-grid?" + meta["grid_url"].split("?", 1)[1]
-    return meta
+    field = answers["vigie/card/tide_field"]
+    field["grid_url"] = "/cc-tide-grid?" + field["grid_url"].split("?", 1)[1]
+    return answers
 
 
 def serve_grid(route: Any) -> None:
@@ -450,151 +451,21 @@ def serve_grid(route: Any) -> None:
     route.fulfill(status=200, body=_grids[query], headers={"content-type": "application/octet-stream"})
 
 
-PATCH_TIDE = """(meta) => { const h = document.querySelector('vigie-card')._hass; if (!h || h.__cc) return; const o = h.callWS.bind(h);
-  h.callWS = async (m) => (m && m.type === 'vigie/card/tide_field' ? JSON.parse(JSON.stringify(meta)) : o(m)); h.__cc = true; }"""
-TIDE_READY = """() => { const c = document.querySelector('vigie-card'), m = c._gl; if (!m || !c._glReady || !m.getLayer('tide-field-pm')) return false;
-  const s = m.getSource('vigie-tide-vector') || Object.values(m.style?.sourceCaches || {}).length; return !!c._tideDrawn && m.loaded() && m.areTilesLoaded(); }"""
+PATCH_TIDE = """(answers) => { const h = document.querySelector('vigie-card')._hass; if (!h || h.__cc) return; const o = h.callWS.bind(h);
+  h.callWS = async (m) => (m && answers[m.type] ? JSON.parse(JSON.stringify(answers[m.type])) : o(m)); h.__cc = true; }"""
+TIDE_READY = """() => { const c = document.querySelector('vigie-card'), m = c._gl;
+  return !!m && c._glReady && !!m.getLayer('tide-field') && !!c._tideDrawn && !!c._tidePorts?.data && m.loaded(); }"""
 
 
-def show_only(page: Any, layer: str | None) -> None:
-    """Show one tide layer (or none) and wait for the map to draw."""
-    page.evaluate(
-        """([only, all]) => { const m = document.querySelector('vigie-card')._gl; for (const id of all) if (m.getLayer(id)) m.setLayoutProperty(id, 'visibility', only === id ? 'visible' : 'none'); m.triggerRepaint(); }""",
-        [layer, list(TIDE_LAYERS) + ["tide-field-casing", "tide-field-pm-glow", "tide-field-extrusion"]],
-    )
-    page.wait_for_function("() => document.querySelector('vigie-card')._gl.loaded()", timeout=20_000)
+def show_tides(page: Any, view: str) -> bool:
+    """The Map page with one view of the tides, once its picture and the hours of the ports are there."""
+    page.evaluate("(v) => document.querySelector('vigie-card')._tideChooseView(v)", view)
+    try:
+        page.wait_for_function(TIDE_READY, timeout=40_000)
+    except Exception:  # noqa: BLE001  no network, no WebGL
+        return False
     page.wait_for_timeout(700)
-
-
-def tide_paint(page: Any, layer: str) -> dict[str, Any]:
-    return page.evaluate(
-        """(id) => { const m = document.querySelector('vigie-card')._gl; const t = m.getLayer(id).type;
-        const p = (k) => { try { return m.getPaintProperty(id, k); } catch (e) { return null; } };
-        return t === 'circle' ? { color: p('circle-color'), opacity: p('circle-opacity') } : { color: p('line-color'), opacity: p('line-opacity') }; }""",
-        layer,
-    )
-
-
-def canvas_box(page: Any) -> tuple[int, int, int, int]:
-    b = page.evaluate(
-        "() => { const r = document.querySelector('vigie-card')._gl.getCanvas().getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }"
-    )
-    return int(b[0]) + 1, int(b[1]) + 1, int(b[2]) - 2, int(b[3]) - 2
-
-
-# The view of the whole of France's Atlantic and Channel coasts: the fronts of the tide (high water, low water, in one and two
-# hours) lie somewhere along them, seldom in the view of one town.
-WIDE_VIEW = {"center": [-2.6, 47.2], "zoom": 5.2}
-
-
-def measure_tides(page: Any) -> list[dict[str, Any]]:
-    """Each tide layer of each style alone, against the map without it, pixel by pixel: in the card's view, then in a view of
-    the whole coast."""
-    out = []
-    for view in ("card", "coast"):
-        if view == "coast":
-            page.evaluate("(v) => document.querySelector('vigie-card')._gl.jumpTo(v)", WIDE_VIEW)
-            page.wait_for_timeout(4000)
-        out += [{"zoom": view, **r} for r in measure_tide_styles(page)]
-    return out
-
-
-# The tide's lines, each alone: the fronts in one and two hours (one layer) one kind at a time, as each has its own width and
-# opacity.
-TIDE_PARTS = (
-    ("tide-field-contour", None),
-    ("tide-field-iso", "iso1"),
-    ("tide-field-iso", "iso2"),
-    ("tide-field-bm", None),
-    ("tide-field-pm", None),
-    ("tide-field-ribbon", None),
-)
-# the casing of the light theme and the glow of high water go with their line (each is drawn under it)
-TIDE_UNDER = {
-    "tide-field-iso": "tide-field-casing",
-    "tide-field-bm": "tide-field-casing",
-    "tide-field-pm": "tide-field-pm-glow",
-}
-SET_KIND = """([ids, kind]) => { const m = document.querySelector('vigie-card')._gl; const out = {};
-  for (const id of ids) if (m.getLayer(id)) { out[id] = m.getFilter(id); if (kind) m.setFilter(id, ['all', out[id], ['==', ['get', 'kind'], kind]]); }
-  return out; }"""
-PUT_FILTERS = """(filters) => { const m = document.querySelector('vigie-card')._gl; for (const [id, f] of Object.entries(filters)) if (m.getLayer(id)) m.setFilter(id, f); }"""
-
-
-def at_kind(value: Any, kind: str | None) -> float:
-    """A paint value of a line for one kind (`['match', ['get', 'kind'], 'iso1', 1.7, 1.3]`), the largest if no kind."""
-    if isinstance(value, (int, float)):
-        return float(value)
-    if isinstance(value, list) and value and value[0] == "match":
-        pairs, default = value[2:-1], value[-1]
-        for i in range(0, len(pairs), 2):
-            if pairs[i] == kind:
-                return float(pairs[i + 1])
-        if kind:
-            return float(default)
-        return max(float(v) for v in [*pairs[1::2], default])
-    return 1.0
-
-
-def measure_tide_styles(page: Any) -> list[dict[str, Any]]:
-    out = []
-    for style in TIDE_STYLES:
-        page.evaluate("(s) => document.querySelector('vigie-card')._tideChooseStyle(s)", style)
-        page.wait_for_timeout(1500)
-        x, y, w, h = canvas_box(page)
-        show_only(page, None)
-        bare = capture(page)[y : y + h, x : x + w].astype(int)
-        for layer, kind in TIDE_PARTS:
-            under_layer = TIDE_UNDER.get(layer)
-            filters = page.evaluate(SET_KIND, [[layer, *([under_layer] if under_layer else [])], kind])
-            # the line is read against its casing where it has one (the light theme's), else against the map
-            cased = bare
-            if under_layer:
-                show_only(page, under_layer)
-                cased = capture(page)[y : y + h, x : x + w].astype(int)
-            show_only(page, layer)
-            if under_layer:
-                page.evaluate(
-                    "(id) => { const m = document.querySelector('vigie-card')._gl; if (m.getLayer(id)) m.setLayoutProperty(id, 'visibility', 'visible'); }",
-                    under_layer,
-                )
-            page.wait_for_timeout(500)
-            drawn = capture(page)[y : y + h, x : x + w].astype(int)
-            page.evaluate(PUT_FILTERS, filters)
-            changed = np.abs(drawn - cased).sum(axis=2) > 24
-            paint = tide_paint(page, layer)
-            n = int(changed.sum())
-            row = {"style": style, "layer": layer + (f":{kind}" if kind else ""), "pixels": n, "paint": paint}
-            if n >= 20:
-                inks = paint["color"]
-                inks = (
-                    [inks] if isinstance(inks, str) else [v for v in json.dumps(inks).split('"') if v.startswith("#")]
-                )
-                alpha = at_kind(paint["opacity"], kind)
-                ground, under = bare[changed], cased[changed]
-                order = np.argsort(_lin(ground.astype(float)) @ np.array([0.2126, 0.7152, 0.0722]))
-                for ink in inks:
-                    rgb = [int(ink[i : i + 2], 16) for i in (1, 3, 5)]
-                    r = ratio(laid(rgb, alpha, ground), ground)
-                    r_cased = ratio(laid(rgb, alpha, under), under)
-                    row.setdefault("inks", []).append(
-                        {
-                            "ink": ink,
-                            "a": alpha,
-                            "p10": round(float(np.percentile(r, 10)), 2),
-                            "median": round(float(np.median(r)), 2),
-                            "p10_on_casing": round(float(np.percentile(r_cased, 10)), 2),
-                            # the ground under the line, darkest, middle and lightest tenth (by luminance)
-                            "ground": [hexa(ground[order[int(q * (len(order) - 1))]]) for q in (0.1, 0.5, 0.9)],
-                        }
-                    )
-            out.append(row)
-        show_only(page, "__all__")
-        page.evaluate(
-            """(all) => { const m = document.querySelector('vigie-card')._gl; for (const id of all) if (m.getLayer(id)) m.setLayoutProperty(id, 'visibility', 'visible'); }""",
-            list(TIDE_LAYERS) + ["tide-field-casing", "tide-field-pm-glow", "tide-field-extrusion"],
-        )
-    return out
+    return True
 
 
 # ---- walking the pages -----------------------------------------------------------------------------------------------------
@@ -616,7 +487,7 @@ def reconf(page: Any, more: dict[str, Any]) -> None:
     )
 
 
-def views(page: Any, place: str, pages: tuple[str, ...]) -> Any:
+def views(page: Any, place: str, pages: tuple[str, ...], tides: bool) -> Any:
     """Each view of the place: (name, function that shows it, or None when the page is not there)."""
     for p in pages:
         if p == "home":
@@ -650,6 +521,9 @@ def views(page: Any, place: str, pages: tuple[str, ...]) -> Any:
                 yield f"mountain:{t}", lambda t=t: go(page, "mountain", {"_mtnTab": t})
         else:
             yield p, lambda p=p: go(page, p)
+            if p == "map" and tides:
+                for v in TIDE_VIEWS:
+                    yield f"map:{v}", lambda v=v: show_tides(page, v)
 
 
 def open_demo(browser: Any, base: str, place: str, theme: str, width: int, ground: str | None) -> Any:
@@ -692,7 +566,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--themes", nargs="+", default=["light", "dark"], choices=["light", "dark"])
     parser.add_argument("--places", nargs="+", default=list(PLACES), choices=list(PLACES))
     parser.add_argument("--pages", nargs="+", help="only these pages (home, details, place, sea, map, mountain)")
-    parser.add_argument("--no-tides", action="store_true", help="do not measure the tide field of the Map page")
+    parser.add_argument("--no-tides", action="store_true", help="do not measure the tides of the Map page")
     parser.add_argument("--shots", action="store_true", help="write a capture of each view")
     args = parser.parse_args(argv)
     if not (args.site / "vigie-card.js").is_file():
@@ -701,9 +575,9 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 2
     args.out.mkdir(parents=True, exist_ok=True)
-    meta = None if args.no_tides else tide_meta()
+    tides = None if args.no_tides else tide_answers()
     server, base = serve(args.site)
-    report: dict[str, Any] = {"texts": [], "lines": [], "tides": [], "errors": []}
+    report: dict[str, Any] = {"texts": [], "lines": [], "errors": []}
     try:
         with sync_playwright() as pw:
             browser = pw.chromium.launch(
@@ -714,16 +588,18 @@ def main(argv: list[str] | None = None) -> int:
                 for width in args.widths:
                     for place in args.places:
                         context, page, errors = open_demo(browser, base, place, theme, width, ground)
-                        if meta:
-                            page.evaluate(PATCH_TIDE, meta)
+                        if tides:
+                            page.evaluate(PATCH_TIDE, tides)
                         rules = palette_rules(args.site / "vigie-card.js", theme)
                         # the card's own ground too (`--vc-carte`): the casing of a line or of a dot is drawn in it
                         rules.append(page.evaluate(CARD_GROUND))
                         pages = tuple(x for x in PLACES[place] if not args.pages or x in args.pages)
-                        for name, show in views(page, place, pages):
-                            if not show():
-                                continue
+                        for name, show in views(page, place, pages, bool(tides)):
                             tag = f"{scheme}/{width}/{place}/{name}"
+                            if not show():
+                                if name.startswith("map:"):
+                                    report["errors"].append(f"{tag}: the tides were not drawn, not measured")
+                                continue
                             if name == "map":
                                 page.wait_for_timeout(2500)
                             got = measure_view(page, rules)
@@ -733,12 +609,6 @@ def main(argv: list[str] | None = None) -> int:
                                 (
                                     args.out / (tag.replace("/", "_").replace(":", "-").replace("#", "") + ".png")
                                 ).write_bytes(page.screenshot(full_page=True))
-                            if name == "map" and meta:
-                                try:
-                                    page.wait_for_function(TIDE_READY, timeout=40_000)
-                                    report["tides"] += [{"view": tag, **r} for r in measure_tides(page)]
-                                except Exception as err:  # noqa: BLE001  no network, no WebGL: said, not measured
-                                    report["errors"].append(f"{tag}: tide field not measured ({str(err)[:120]})")
                         report["errors"] += [f"{scheme}/{width}/{place}: {e}" for e in errors]
                         context.close()
             browser.close()
@@ -751,17 +621,11 @@ def main(argv: list[str] | None = None) -> int:
             for ln in report["lines"]
             if ln["ratio"] < LINE_MIN and not ln["rule"] and not ln["picto"] and not ln["edged"]
         ),
-        *(
-            {"what": "tide", "view": t["view"], "zoom": t["zoom"], "style": t["style"], "layer": t["layer"], **i}
-            for t in report["tides"]
-            for i in t.get("inks", [])
-            if max(i["p10"], i["p10_on_casing"]) < LINE_MIN
-        ),
     ]
     report["failing"] = failing
     (args.out / "contrast.json").write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
     print(
-        f"texts {len(report['texts'])}, lines {len(report['lines'])}, tide layers {len(report['tides'])}: {len(failing)} under the line"
+        f"texts {len(report['texts'])}, lines {len(report['lines'])}: {len(failing)} under the line"
     )
     for e in report["errors"][:10]:
         print("note:", e)

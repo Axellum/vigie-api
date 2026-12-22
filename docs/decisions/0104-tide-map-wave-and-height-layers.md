@@ -40,6 +40,7 @@ maintenance cost. The same EOT20 archive already held for ADR 0015 covers the gl
    - Shaded height field + high-water front (`dh/dt = 0`, `h > 0`) and upcoming isochrones (default).
    - Cotidal isolines (`PM`, `BM`, isochrones) and a rising/falling coastal ribbon.
    - Extruded coastal prisms (`fill-extrusion`) along the coastal band.
+   *Amended on 2026-12-22, see below: these styles are replaced by three questions.*
 4. **Scientific limits and attribution.** Heights stay relative to the model's mean sea level
    (MSL), never chart datum. The layer does not depict run-up on individual beaches or weather
    surge. Every response and UI mode keeps the EOT20 CC BY 4.0 credit and the "not for navigation"
@@ -67,3 +68,19 @@ Built from EOT20 with `tools/build_tides.py --ocean-only`:
   `TideFieldResponse`, and the two routes above, with offline unit tests.
 - No change to `GET /v1/tides`, `GET /v1/tides/coast`, or the embedded frame contract.
 - Web, Android and Home Assistant card layers consume these endpoints in separate follow-up PRs.
+
+## Amendment (2026-12-22): one question per view
+
+The three styles of decision 3 showed the same height three ways, and none said what to look at. The website, the Android
+application and the Home Assistant card replace them with three views, each with one question, one colour scale and one sentence:
+
+- **Now**: high (blue) or low (sand) water, as the share of the tide reached; the vividness is the size of the tide; the crest of
+  the high water is a thick line, with arrows where it goes.
+- **When?**: the time until the next high water, with a line per hour.
+- **How much?**: the range of the tide under way, in steps.
+
+The clients work out the views from the same constants (`GET /v1/tides/field`, unchanged): the semi-diurnal part gives the phase and
+the range, the diurnal part is added to the height. The prisms are gone, and with them the list of the coastal cells mostly covered
+by land. Around France, the hours of ten ports, the gaps measured at the tide gauges and the estimated coefficients come from the
+file the website makes (`/data/tide-ports.json`); the integration reads it every 10 minutes for all the cards, a minute
+after a failure or an incomplete list (`vigie/card/tide_ports`). An instance without the website has the views without the ports.
