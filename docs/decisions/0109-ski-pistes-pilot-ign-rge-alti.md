@@ -51,3 +51,23 @@ extracts scan cleanly offline with `osmium`.
   `ign_rge_alti` (Licence Ouverte 2.0), both `allowed` in `app/commercial.py`.
 - A future web/mobile PR can render IGN `RGE ALTI` 3D relief and compute hourly sun/shade, snow
   proxies and cycle times purely client-side using existing `/v1/point?compact=false` forecasts.
+
+## Amendment of 2026-12-22: one rule for the side a stretch faces
+
+This amends the record above; the lines above are left as they were written.
+
+- **What was wrong.** The builder wrote `exposure_cardinal = "flat"` below 2 degrees of mean slope and `exposure_class =
+  "flat"` below 3 degrees: 105 of the 3 619 bundled stretches said "flat" in one field and a side in the other (a 2.8-degree
+  link at Alpe d'Huez: `SW` and `flat`). With no sloped terrain sample under a stretch, its bearing stood in for the terrain
+  aspect and still gave it a side.
+- **Rule now** (`tools/build_ski_pistes.py`, `exposure_of`): one threshold, `FLAT_SLOPE_DEG = 2.0` (the value of
+  `terrain_horizon.compute_slope_aspect_tpi`, ADR 0106), judged on the stored 0.1-degree `avg_slope_deg` so anyone can check a
+  file; `exposure_cardinal` is the 8-sector side and `exposure_class` its group (adret SE to SW, ubac NW to NE, east, west);
+  both are `"flat"` below the threshold or without a terrain aspect.
+- **Which field the rose reads.** The rose of the HA card (Mountain page, #444) counts runs by `exposure_cardinal`: 8
+  sectors, as a rose needs. `exposure_class` (4 groups) cannot draw it and stays an API summary (`exposure_counts`).
+- **The bundled catalogue** was re-derived offline from its stored `terrain_aspect_deg` and `avg_slope_deg`
+  (`tools/reclassify_ski_exposure.py`, no OSM or IGN request): 111 stretches changed (the 105 above, and 6 at a sector edge
+  or on the rounding of the slope), 0 left inconsistent. The rose of the HA card is unchanged at Brévent/Flégère (35 runs:
+  NE 4, E 13, SE 14, S 4) and at Tignes/Val d'Isère (177 runs). Stretches whose terrain was flat everywhere keep the bearing
+  they were given until their area is rebuilt.
