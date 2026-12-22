@@ -4513,10 +4513,13 @@ function pageHome(c) {
   return `<div class="pile" style="gap:${snug ? 4 - closer : line ? 6 : 8}px">${on('now') ? homeNow(c, W) : ''}${band}${tile}${pill}${hours}${days}</div>`;
 }
 
-// Outside France, the last earthquake near the place takes the line of the season when it is free.
+// Outside France, the last earthquake near the place takes the line of the season when it is free: one line, shorter on a phone.
 function quakePill(c, fs, g, pad) {
   const q = !c.inFrance && c.data?.earthquakes?.earthquakes?.[0];
-  return q ? `<div class="puce" style="font-size:${fs}px;padding:${pad};background:transparent;border-color:${c.P.filet}">${glyph('onde', g, c.P.texte, 2.2)}<span class="tx">${quakeText(c, q)}<span class="det" style="font-size:${fs - 1}px"> \u00b7 ${quakeWhen(c, q)}</span></span></div>` : '';
+  if (!q) return '';
+  const w = c.wide ? c.W - Math.min(c.W * 0.52, c.W - 320) - 20 : c.W; // beside now on a wide card (`pageHome`)
+  const words = w < 310 ? quakeText(c, { ...q, bearing_cardinal: null }) : quakeText(c, q), when = w < 375 ? '' : `<span class="det" style="font-size:${fs - 1}px"> \u00b7 ${quakeWhen(c, q)}</span>`;
+  return `<div class="puce" style="font-size:${fs}px;padding:${pad};background:transparent;border-color:${c.P.filet}">${glyph('onde', g, c.P.texte, 2.2)}<span class="tx" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${words}${when}</span></div>`;
 }
 
 // Outside France, for a card that has chosen the weather entity of the home, or an instance that gives no weather here: that
@@ -13335,7 +13338,7 @@ class VigieCard extends HTMLElement {
         try { full = pageHome(c); page.innerHTML = bare(full); refit = true; } catch (err) { console.error('Vigie card:', err); }
       }
     }
-    for (let i = 0; i < 4 && this._page === 'home' && c.homeFull; i++) {
+    for (let i = 0; i < 6 && this._page === 'home' && c.homeFull; i++) {
       const over = page.scrollHeight - page.clientHeight;
       if (over <= 0) break;
       c.squeeze = (c.squeeze || 0) + over;
