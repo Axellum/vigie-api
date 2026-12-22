@@ -33,6 +33,12 @@ FAR_MAX_DIST_M = 18000.0
 FAR_STEP_M = 80.0
 # Elevations below this are nodata (the horizon builder writes -1e6 there): never averaged into an index.
 NODATA_FLOOR_M = -500.0
+# Largest gap (m) allowed between a caller's observer elevation and the near DEM under the observer. The rings are sampled
+# in that DEM: an observer 5.5 m below it (an IGN point altitude against a Terrarium surface model, the Chamonix prototype)
+# raised a phantom 12-16 degree wall at the first ring and moved the winter sunset 44 min early (review of 2026-12-22).
+MAX_Z0_GAP_M = 1.0
+# Mean apparent solar semi-diameter (16 arcmin). Sunrise and sunset are the upper limb on the horizon, as in almanacs.
+SUN_SEMI_DIAMETER_DEG = 16.0 / 60.0
 
 SECTORS_8 = ("N", "NE", "E", "SE", "S", "SW", "W", "NW")
 Exposure = Literal["flat", "south", "north", "east_west"]
@@ -150,6 +156,21 @@ def bilinear_sample(dem: np.ndarray, xs: np.ndarray, ys: np.ndarray) -> np.ndarr
     return (v00 * (1.0 - dx) + v10 * dx) * (1.0 - dy) + (v01 * (1.0 - dx) + v11 * dx) * dy
 
 
+def _observer_elevation(dem: np.ndarray, px: float, py: float, z0: Optional[float], max_gap_m: float, name: str) -> float:
+    """Return the observer ground elevation, on the same DEM as the rings, refusing a foreign ``z0``."""
+    ground = float(bilinear_sample(dem, np.array([px]), np.array([py]))[0])
+    if z0 is None:
+        return ground
+    if not math.isfinite(z0):
+        raise ValueError(f"z0 must be finite, got {z0}")
+    if abs(z0 - ground) > max_gap_m:
+        raise ValueError(
+            f"z0={z0:.2f} m differs from {name} under the observer ({ground:.2f} m) by more than {max_gap_m} m: "
+            "take the observer elevation from the same DEM and datum as the rings (ADR 0106)"
+        )
+    return float(z0)
+
+
 def _sample_ring_horizon(
     dem: np.ndarray,
     px: float,
@@ -183,7 +204,9 @@ def compute_horizon_profile(
     near_y: float,
     mpp_near: float,
     *,
-    z0: float,
+    z0: Optional[float] = None,
+    observer_height_m: float = 0.0,
+    max_z0_gap_m: float = MAX_Z0_GAP_M,
     dem_far: Optional[np.ndarray] = None,
     far_x: Optional[float] = None,
     far_y: Optional[float] = None,
@@ -192,18 +215,22 @@ def compute_horizon_profile(
 ) -> tuple[np.ndarray, np.ndarray]:
     """Compute a 360-degree terrain horizon profile (degrees) with Earth curvature correction.
 
-    Coordinates follow image orientation where ``+x`` is East and ``-y`` is North. The observer
-    elevation ``z0`` should come from an exact reference DEM at the point (for example IGN RGE ALTI).
+    Coordinates follow image orientation where ``+x`` is East and ``-y`` is North. The observer stands on
+    ``dem_near``: by default its ground elevation is ``dem_near`` under the observer pixel. A caller's ``z0``
+    (for example an exact point altitude) is accepted only within ``max_z0_gap_m`` of that grid, because a
+    ground taken from another DEM or datum raises phantom ridges at the first ring (ADR 0106, review of
+    2026-12-22). ``observer_height_m`` lifts the eye above that ground (0 m for a ground-level point).
     When ``dem_far`` is supplied, ``far_x``, ``far_y`` and ``mpp_far`` are all required.
     """
     _validate_step_deg(step_deg)
     near = _validate_dem(dem_near, "dem_near")
     if mpp_near <= 0.0 or not math.isfinite(mpp_near):
         raise ValueError(f"mpp_near must be finite and positive, got {mpp_near}")
-    if not math.isfinite(z0):
-        raise ValueError(f"z0 must be finite, got {z0}")
     if not (0.0 <= near_x <= near.shape[1] - 1 and 0.0 <= near_y <= near.shape[0] - 1):
         raise ValueError("Observer pixel (near_x, near_y) is outside dem_near")
+    if observer_height_m < 0.0 or not math.isfinite(observer_height_m):
+        raise ValueError(f"observer_height_m must be finite and non-negative, got {observer_height_m}")
+    z0 = _observer_elevation(near, near_x, near_y, z0, max_z0_gap_m, "dem_near") + observer_height_m
 
     azimuths = np.arange(0, 360, step_deg, dtype=np.float64)
     az_rad = np.radians(azimuths)
@@ -297,18 +324,27 @@ def compute_slope_aspect_tpi(dem: np.ndarray, px: float, py: float, mpp: float) 
     )
 
 
-def compute_sx_8sectors(dem: np.ndarray, px: float, py: float, mpp: float, z0: float) -> dict[str, float]:
+def compute_sx_8sectors(
+    dem: np.ndarray,
+    px: float,
+    py: float,
+    mpp: float,
+    z0: Optional[float] = None,
+    *,
+    max_z0_gap_m: float = MAX_Z0_GAP_M,
+) -> dict[str, float]:
     """Compute Winstral Sx maximum upwind slope angle (degrees) over 100 m to 1 000 m per 45-degree sector.
 
-    Positive values indicate terrain rising upwind (sheltered); negative values indicate an exposed crest.
+    Positive values indicate terrain rising upwind (sheltered); negative values indicate an exposed crest. The
+    observer stands on ``dem`` (``z0`` defaults to it, and a foreign ``z0`` is refused, as in
+    :func:`compute_horizon_profile`).
     """
     arr = _validate_dem(dem, "dem")
     if mpp <= 0.0 or not math.isfinite(mpp):
         raise ValueError(f"mpp must be finite and positive, got {mpp}")
-    if not math.isfinite(z0):
-        raise ValueError(f"z0 must be finite, got {z0}")
     if not (0.0 <= px <= arr.shape[1] - 1 and 0.0 <= py <= arr.shape[0] - 1):
         raise ValueError("Observer pixel (px, py) is outside dem")
+    z0 = _observer_elevation(arr, px, py, z0, max_z0_gap_m, "dem")
 
     dists = np.arange(100.0, 1001.0, 50.0, dtype=np.float64)
     out: dict[str, float] = {}
@@ -372,6 +408,22 @@ def solar_position_utc(lat_deg: float, lon_deg: float, doy: int, minutes_utc: np
     return elev, az
 
 
+def apparent_upper_limb_deg(true_elev_deg: float | np.ndarray) -> float | np.ndarray:
+    """Apparent elevation (degrees) of the Sun's upper limb from the true (airless) elevation of its centre.
+
+    Adds standard atmospheric refraction (Saemundsson 1986, Sky & Telescope 72:70: ``R = 1.02 / tan(h + 10.3 / (h + 5.11))``
+    arcmin, 10 degC and 1010 hPa) and the mean semi-diameter (16 arcmin). At the true elevation -0.833 degrees used by
+    almanacs for sunrise and sunset, the upper limb sits on a flat horizon. Below -2 degrees the refraction is held at its
+    -2 degree value (the Sun is then far below any horizon this module handles).
+    """
+    scalar = np.ndim(true_elev_deg) == 0
+    h = np.asarray(true_elev_deg, dtype=np.float64)
+    hr = np.maximum(h, -2.0)
+    refraction_deg = 1.02 / np.tan(np.radians(hr + 10.3 / (hr + 5.11))) / 60.0
+    out = h + refraction_deg + SUN_SEMI_DIAMETER_DEG
+    return float(out) if scalar else out
+
+
 def _first_last_minute(mask: np.ndarray) -> tuple[Optional[int], Optional[int]]:
     nz = np.flatnonzero(mask)
     if len(nz) == 0:
@@ -388,6 +440,11 @@ def shadow_day_stats(
 ) -> Optional[ShadowDayStats]:
     """Compute flat-horizon vs topographic sunrise/sunset and lost daylight for one UTC day.
 
+    A minute is lit when the apparent upper limb of the Sun (true elevation plus standard refraction plus the
+    semi-diameter, :func:`apparent_upper_limb_deg`) is above the horizon: the flat times are the almanac's sunrise and
+    sunset, and the terrain horizon (a geometric angle, terrestrial refraction neglected) is compared the same way.
+    ``noon_elev_deg`` and ``noon_clearance_deg`` stay the true elevation of the Sun's centre and its gap to the horizon.
+
     Returns ``None`` when ``horizon_payload`` is ``None`` so callers never fabricate a flat terrain profile.
     """
     if horizon_payload is None:
@@ -397,8 +454,9 @@ def shadow_day_stats(
     elev, az = solar_position_utc(lat_deg, lon_deg, doy, mins)
     h_at_az = np.asarray(horizon_at_azimuth(h_deg, az, step_deg=step_deg), dtype=np.float64)
 
-    flat_lit = elev > 0.0
-    topo_lit = flat_lit & (elev > h_at_az)
+    limb = np.asarray(apparent_upper_limb_deg(elev), dtype=np.float64)
+    flat_lit = limb > 0.0
+    topo_lit = flat_lit & (limb > h_at_az)
     flat_min = int(flat_lit.sum())
     topo_min = int(topo_lit.sum())
     lost_min = flat_min - topo_min
@@ -427,9 +485,12 @@ __all__ = [
     "HORIZON_MAX_DEG",
     "HORIZON_MAX_Q",
     "HORIZON_QUANT_STEP_DEG",
+    "MAX_Z0_GAP_M",
     "SECTORS_8",
+    "SUN_SEMI_DIAMETER_DEG",
     "ShadowDayStats",
     "TerrainLocalStats",
+    "apparent_upper_limb_deg",
     "bilinear_sample",
     "compute_horizon_profile",
     "compute_slope_aspect_tpi",

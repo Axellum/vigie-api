@@ -37,6 +37,7 @@ if str(REPO_ROOT) not in sys.path:
 
 from app.services.terrain_horizon import (  # noqa: E402
     DEFAULT_STEP_DEG,
+    MAX_Z0_GAP_M,
     bilinear_sample,
     compute_horizon_profile,
     compute_slope_aspect_tpi,
@@ -66,7 +67,7 @@ NODATA_SENTINEL_M = -1_000_000.0
 NODATA_THRESHOLD_M = -500.0
 # Largest gap (m) allowed between the point altitude and the near grid's own centre before the grid centre is used as
 # the observer: 2 m below a flat grid already lifts the horizon to atan(2 / 25) = 4.6 degrees at the first ring.
-Z0_MAX_GAP_M = 1.0
+Z0_MAX_GAP_M = MAX_Z0_GAP_M
 
 METERS_PER_DEG_LAT = 111_320.0
 DOY_WINTER_SOLSTICE = 355  # 21 Dec

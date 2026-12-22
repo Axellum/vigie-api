@@ -148,12 +148,12 @@ def test_shadow_day_stats_none_never_fabricates_flat_horizon() -> None:
 
 
 def test_shadow_day_stats_matches_chamonix_and_east_west_asymmetry() -> None:
-    # Flat profile matches the offline Chamonix 21 Dec (doy 355) baseline times (07:17-15:44 UTC)
+    # Flat profile gives the almanac times at Chamonix on 21 Dec (doy 355): USNO 07:11-15:50 UTC (upper limb, refraction)
     flat = encode_horizon_u8(np.zeros(HORIZON_BYTES))
     s_flat = shadow_day_stats(45.9237, 6.8694, 355, flat)
     assert s_flat is not None
-    assert _fmt_utc(s_flat.flat_sunrise_utc_min) == "07h17"
-    assert _fmt_utc(s_flat.flat_sunset_utc_min) == "15h44"
+    assert _fmt_utc(s_flat.flat_sunrise_utc_min) == "07h11"
+    assert _fmt_utc(s_flat.flat_sunset_utc_min) == "15h50"
     assert s_flat.lost_min == 0
     assert s_flat.lost_pct == 0.0
 
