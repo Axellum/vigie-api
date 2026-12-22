@@ -49,9 +49,9 @@ second area opened within a minute waited 40 to 54 s for one of its ends (measur
    names the place by its rank only). The place is read as `/v1/point?elevation=` reads it: the same call, the same cache entries,
    the same values, one reading of the providers per altitude, as two `/v1/point` would cost. Its weather code of now and its rain of
    now are those of `/v1/point` too, read on the radar where its rain is measured (ADR 0082, 0100 and 0101): the section draws the
-   weather of now at each end. Its `rain_nowcast` therefore carries the fields of the rain of now (`wet_now`, `radar_*`) that
-   point 1 of the decision leaves out. A place without an altitude keeps the model's code of now and its `rain_nowcast` without
-   the radar, as it always did (point 3).
+   weather of now at each end. Its `rain_nowcast` therefore carries the fields of the rain of now (`wet_now`, `wet_now_source`,
+   `radar_utc`, `radar_*_mm_h`) that point 1 of the decision leaves out; not the link of the radar tiles. A place without an
+   altitude keeps the model's code of now and its `rain_nowcast` without the radar, as it always did (point 3).
 2. **Such a place says its altitude** (`elevation_m`, the snapped one) and gives the low cloud cover of its hours (`cloud_low_pct`),
    which the section draws. A client that asked an altitude and finds no `elevation_m` is talking to an instance without this
    amendment, and reads `/v1/point` instead.
