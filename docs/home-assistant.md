@@ -574,10 +574,10 @@ rain_style: auto             # the rain of the hours and the days in the three s
 wind_style: auto             # the wind of the hours and the days in the three styles: auto (each style's own, the default), band, pills, line or figures
 sky_animation: false         # true: the drops fall and the lightning flashes (to the ground in the drawn sky, in the icons of the other styles)
 icon_style: meridien         # the weather icons: meridien (the screen's, the default), line, duo or badge
-text_size: normal            # normal, large (15% larger) or larger (30%): the whole card, which gets taller, but the background of the map
-density: normal              # the room around and between the blocks: normal, compact or airy
+text_size: normal            # normal, large (15% larger) or larger (30%): the whole card, which gets taller, but the map of the Map page and what lies on it (less on a narrow card)
+density: normal              # the room around and between the blocks: normal, compact or airy (the home page is then a few pixels taller)
 animations: auto             # none: nothing moves (no drops, no lightning, no trails of the wind, no sliding of the tides)
-wind_unit: kmh               # kmh, kn (knots), ms (m/s) or mph
+wind_unit: kmh               # kmh, kn (knots), ms (m/s) or mph; the Wind tab of the Sea page opens in knots unless ms or mph is asked
 temp_unit: c                 # c or f; a weather entity shown on the home page keeps its own units
 stations:                    # optional: the stations of the Mountain page, at most 6, until the editor keeps some for the entry (see above)
   - name: Gourette           # the name shown

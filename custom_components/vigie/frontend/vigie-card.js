@@ -59,8 +59,11 @@ const unitOf = (v, units) => (Object.hasOwn(units, v) ? v : Object.keys(units)[0
 // The size of the text (`text_size`): the whole card drawn larger, but the map; the room between the blocks (`density`); and
 // `animations: none`, nothing moves, as when the system asks for less motion.
 const TEXT_SIZES = { normal: 1, large: 1.15, larger: 1.3 }, DENSITIES = ['normal', 'compact', 'airy'], ANIMATIONS = ['auto', 'none'];
-const zoomOf = (config) => TEXT_SIZES[unitOf(config?.text_size, TEXT_SIZES)];
+// Never so large that a block has less than TEXT_ROOM_PX: on a narrow card the text grows less, and nothing is cut (`width`, on the screen).
+const TEXT_ROOM_PX = 256;
+const zoomOf = (config, width) => clamp((width - 2) / (TEXT_ROOM_PX + 2 * padOf(config, false)), 1, TEXT_SIZES[unitOf(config?.text_size, TEXT_SIZES)]);
 const densityOf = (config) => (DENSITIES.includes(config?.density) ? config.density : DENSITIES[0]);
+const padOf = (config, wide) => (wide ? 22 : 16) + { normal: 0, compact: -6, airy: 6 }[densityOf(config)];
 const stillOf = (config) => config?.animations === 'none' || !!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
 const homeOrder = (config) => { const first = [...new Set(Array.isArray(config?.home_order) ? config.home_order : [])].filter((b) => HOME_BLOCKS.includes(b)); return [...first, ...HOME_BLOCKS.filter((b) => !first.includes(b))]; };
 // How many hours and days the strips have (`home_hours`, `home_days`); without them, all those of the answer. Never fewer than a strip needs.
@@ -950,7 +953,7 @@ const EDITOR_TEXT = {
     rain_style_help: 'Pour les trois styles. Automatique : un voile pour le ciel dessiné et les nuages, les chiffres seuls pour le classique.',
     wind_style: 'Vent', wind_auto: 'Automatique (le dessin du style)', wind_band: 'Bande teintée par sa force', wind_pills: 'Pastilles', wind_line: 'Courbe et rafales', wind_figures: 'Chiffres seuls',
     wind_style_help: 'Pour les trois styles. Automatique : une bande pour le ciel dessiné, les chiffres seuls pour les nuages et le classique.',
-    text_size: 'Taille du texte', text_normal: 'Normale', text_large: 'Grande', text_larger: 'Très grande', text_size_help: 'La carte entière est dessinée plus grand, et devient plus haute ; le fond de la page Carte garde sa taille.',
+    text_size: 'Taille du texte', text_normal: 'Normale', text_large: 'Grande', text_larger: 'Très grande', text_size_help: 'La carte entière est dessinée plus grand, et devient plus haute ; la carte de la page Carte garde sa taille, et le texte grandit moins sur une carte étroite.',
     density: 'Densité', density_normal: 'Normale', density_compact: 'Compacte', density_airy: 'Aérée',
     animations: 'Animations', animations_auto: 'Selon les autres réglages', animations_none: 'Aucune', animations_help: 'Aucune : ni gouttes, ni éclairs, ni traînées du vent, ni glissement des marées.',
     wind_unit: 'Unité du vent', temp_unit: 'Unité des températures', temp_unit_help: 'Une entité météo montrée sur l\u2019accueil garde les siennes.',
@@ -993,7 +996,7 @@ const EDITOR_TEXT = {
     rain_style_help: 'For the three styles. Automatic: a veil for the drawn sky and the clouds, the figures only for the classic.',
     wind_style: 'Wind', wind_auto: 'Automatic (the style\u2019s drawing)', wind_band: 'Band tinted by its force', wind_pills: 'Pills', wind_line: 'Curve and gusts', wind_figures: 'Figures only',
     wind_style_help: 'For the three styles. Automatic: a band for the drawn sky, the figures only for the clouds and the classic.',
-    text_size: 'Size of the text', text_normal: 'Normal', text_large: 'Large', text_larger: 'Larger', text_size_help: 'The whole card is drawn larger, and gets taller; the background of the Map page keeps its size.',
+    text_size: 'Size of the text', text_normal: 'Normal', text_large: 'Large', text_larger: 'Larger', text_size_help: 'The whole card is drawn larger, and gets taller; the map of the Map page keeps its size, and the text grows less on a narrow card.',
     density: 'Density', density_normal: 'Normal', density_compact: 'Compact', density_airy: 'Airy',
     animations: 'Animations', animations_auto: 'As the other settings say', animations_none: 'None', animations_help: 'None: no drops, no lightning, no trails of the wind, no sliding of the tides.',
     wind_unit: 'Unit of the wind', temp_unit: 'Unit of the temperatures', temp_unit_help: 'A weather entity shown on the home page keeps its own.',
@@ -1474,7 +1477,7 @@ function clockOf(lang, offsetAt) {
 function makeContext(lang, dark, width, data, config) {
   const P = { ...(dark ? PALETTES.dark : PALETTES.light), iconStyle: config?.icon_style }; // the icons drawn in the style chosen
   const wide = width >= WIDE_PX;
-  const density = densityOf(config), pad = (wide ? 22 : 16) + (density === 'compact' ? -6 : density === 'airy' ? 6 : 0);
+  const density = densityOf(config), pad = padOf(config, wide);
   const W = Math.max(240, Math.floor(width - 2 * pad));
   const point = data?.point || null;
   const offset = num(point?.utc_offset_s) ? point.utc_offset_s : -new Date().getTimezoneOffset() * 60;
@@ -3729,7 +3732,7 @@ function hoursSky(c, w, cut = 0, give = 0) {
   const mn = Math.min(...temps), mx = Math.max(...temps), amp = Math.max(4, mx - mn), low = (mn + mx) / 2 - amp / 2;
   const pts = temps.map((t, i) => ({ x: mid(i), y: yT + hT - ((t - low) / amp) * hT }));
   const grad = `<linearGradient id="${id}t" gradientUnits="userSpaceOnUse" x1="0" x2="${r1(wa)}" y1="0" y2="0">${temps.map((t, i) => `<stop offset="${r1((pts[i].x / wa) * 100)}%" stop-color="${tempColour(I, t)}"/>`).join('')}</linearGradient>`;
-  const figs = temps.map((t, i) => figureBox(`${c.fmt(t)}\u00b0`, i ? 15 : 18, pts[i].x, pts[i].y - (i ? 21 : 24)));
+  const figs = temps.map((t, i) => figureBox(`${c.deg(t)}\u00b0`, i ? 15 : 18, pts[i].x, pts[i].y - (i ? 21 : 24)));
   svg += `<defs>${grad}</defs>${freezeLine(I, temps, yT + hT + (low / amp) * hT, wa, figs)}<path d="${smooth(pts)}" fill="none" stroke="${SKY.halo}" stroke-opacity=".55" stroke-width="7" stroke-linecap="round"/>` +
     `<path d="${smooth(pts)}" fill="none" stroke="url(#${id}t)" stroke-width="3.2" stroke-linecap="round"/>`;
   labels += temps.map((t, i) => `<span class="lb" style="left:${r1(pts[i].x - 30)}px;top:${r1(pts[i].y - (i ? 21 : 24))}px;width:60px;font-size:${i ? 15 : 18}px;color:${tempColour(I, t)}">${c.deg(t)}°</span>`).join('');
@@ -4464,7 +4467,7 @@ function quarterBlock(c, w) {
       (lo < 80 && 80 < hi ? `<line x1="0" x2="${r1(w)}" y1="${r1(Y(80))}" y2="${r1(Y(80))}" stroke="${P.orange}" stroke-width="1" stroke-dasharray="4 4" opacity=".6"/>` : '') +
       `<path d="${d} L${r1(pts[pts.length - 1].x)} ${gy + 2} L${r1(pts[0].x)} ${gy + 2} Z" fill="${alpha(P.vent, 0.14)}"/><path d="${d}" fill="none" stroke="${P.vent}" stroke-width="2.5" stroke-linecap="round"/>` +
       `<circle cx="${r1(best.x)}" cy="${r1(best.y)}" r="4.5" fill="var(--vc-carte)" stroke="${hot}" stroke-width="2.5"/></svg>` +
-      `<span class="lb2 pk" style="${best.x > w - 100 ? `right:${r1(w - best.x - 6)}px` : `left:${r1(Math.max(0, best.x - 6))}px`};top:${r1(best.y >= 22 ? best.y - 22 : best.y + 7)}px;color:${hot}">${c.t('peak_at', { v: c.fmt(best.v), t: c.hm(best.ts) })}</span>`;
+      `<span class="lb2 pk" style="${best.x > w - 100 ? `right:${r1(w - best.x - 6)}px` : `left:${r1(Math.max(0, best.x - 6))}px`};top:${r1(best.y >= 22 ? best.y - 22 : best.y + 7)}px;color:${hot}">${c.t('peak_at', { v: c.spd(best.v), t: c.hm(best.ts) })}</span>`;
   }
   const wetAt = rainsAt, mmOf = (x) => (num(x.rain_mm) ? x.rain_mm : 0);
   const runs = [];
@@ -6198,7 +6201,7 @@ function mountainTable(c, rows, index, S) {
   const lines = [
     [c.t('mtn_row_sky', { a: top }), '', (r) => (num(r.top.weather_code) ? icon(P, atNight(wmoKind(r.top.weather_code), r.top.is_day), 24) : null), 'mc-sky'],
     [top, c.degUnit, (r) => temp(r.top.temp_c), ''],
-    [base, '\u00b0C', (r) => (r.base ? temp(r.base.temp_c) : null), ''],
+    [base, c.degUnit, (r) => (r.base ? temp(r.base.temp_c) : null), ''],
     [c.t('mtn_row_wind'), c.t('kmh'), (r) => (num(r.top.wind_kmh) ? own('b', toned(c, c.spd(r.top.wind_kmh), 'wind', r.top.wind_kmh, null, 'b')) + (num(r.top.wind_gust_kmh) ? own('i', toned(c, `/${c.spd(r.top.wind_gust_kmh)}`, 'gust', r.top.wind_gust_kmh, null, 'i')) : '') : null), ''],
     [c.t('mtn_row_mm'), 'mm', (r) => (num(r.top.precipitation_mm) ? mmCell(r.top) : null), ''],
     [c.t('iso0'), 'm', (r) => isoCell(c, isoOfHour(r.top, r.base, S), S), ''],
@@ -10824,7 +10827,7 @@ class VigieCard extends HTMLElement {
   // the rows follow the card (`rows: 'auto'`), as high as a page longer than that (`grand`). A short card (`shortCard`) is as
   // high as what it shows.
   getCardSize() {
-    const card = this.shadowRoot?.querySelector('ha-card'), h = (card?.offsetHeight || 0) * zoomOf(this._config);
+    const card = this.shadowRoot?.querySelector('ha-card'), h = (card?.offsetHeight || 0) * this._zoom();
     if (!shortCard(this._config)) return h && card.classList?.contains?.('grand') ? Math.max(16, Math.ceil(h / 50)) : 16;
     return h ? Math.max(2, Math.ceil(h / 50)) : 8;
   }
@@ -10852,16 +10855,17 @@ class VigieCard extends HTMLElement {
     style.zoom = zoom === 1 ? '' : String(zoom);
     if (zoom === 1) style.removeProperty?.('--vc-zoom'); else style.setProperty?.('--vc-zoom', zoom);
   }
+  _zoom() { return zoomOf(this._config, this._width || 380); }
   // What a width on the screen (`getBoundingClientRect`, a pointer) is worth in pixels of the card: 1, but in a card enlarged by a
   // browser that gives them enlarged.
   _onScreen() {
-    const card = zoomOf(this._config) === 1 ? null : this.shadowRoot?.querySelector('ha-card');
+    const card = this._zoom() === 1 ? null : this.shadowRoot?.querySelector('ha-card');
     return card?.offsetWidth ? card.getBoundingClientRect().width / card.offsetWidth || 1 : 1;
   }
 
   _hold() {
     const card = this.shadowRoot?.querySelector('ha-card');
-    if (this.style && card?.classList?.contains?.('grand') && card.offsetHeight) this.style.minHeight = `${Math.round(card.offsetHeight * zoomOf(this._config))}px`;
+    if (this.style && card?.classList?.contains?.('grand') && card.offsetHeight) this.style.minHeight = `${Math.round(card.offsetHeight * this._zoom())}px`;
     card?.classList?.remove?.('grand');
   }
 
@@ -12148,14 +12152,17 @@ class VigieCard extends HTMLElement {
       if (!f.asking.has(level.image) && now - (f.failed.get(level.image) ?? -Infinity) >= LAYER_RETRY_MS) this._flowImage(level);
     }
     const grids = finestFirst(wanted.map((l) => f.grids[l.id]).filter(Boolean));
+    const still = stillOf(this._config);
+    if (this._flowEngine && this._flowStill !== still) { this._flowEngine.destroy(); this._flowEngine = null; } // the setting changed
     if (!this._flowEngine) {
       if (!grids.length) return;
-      try { this._flowEngine = new WindFlow(map, this._windColours(), stillOf(this._config)); } catch (err) {
+      try { this._flowEngine = new WindFlow(map, this._windColours(), still); } catch (err) {
         console.warn('Vigie card wind:', err);
         this._flowOff = true;
         return;
       }
       this._flowDark = this._dark;
+      this._flowStill = still;
     }
     if (this._flowDark !== this._dark) { this._flowDark = this._dark; this._flowEngine.recolour(this._windColours()); }
     this._flowEngine.setGrids(grids);
@@ -13145,7 +13152,7 @@ class VigieCard extends HTMLElement {
           strip.setPointerCapture?.(ev.pointerId);
           strip.classList.add('tire');
         }
-        strip.scrollLeft = d.left - (ev.clientX - d.x) / zoomOf(this._config);
+        strip.scrollLeft = d.left - (ev.clientX - d.x) / this._zoom();
       });
       const drop = () => { if (this._drag) root.querySelector(`.defil[data-defil="${this._drag.key}"]`)?.classList.remove('tire'); this._drag = null; };
       root.addEventListener('pointercancel', drop);
@@ -13182,7 +13189,7 @@ class VigieCard extends HTMLElement {
     // The blocks are drawn to the pixel: the width inside the border of ha-card (1 px each side by default). Read here before the
     // card is observed, it is kept as the observer would give it, so its first observation of the same width draws nothing again.
     if (!this._width) this._width = Math.round(this.getBoundingClientRect().width) || undefined;
-    const zoom = zoomOf(this._config), width = Math.floor(((this._width || 380) - 2) / zoom);
+    const zoom = this._zoom(), width = Math.floor(((this._width || 380) - 2) / zoom);
     this._zoomTo(zoom);
     const lang = this._lang || 'en';
     this._dropTemps();
@@ -13228,7 +13235,7 @@ class VigieCard extends HTMLElement {
     c.mtnTab = this._mtnTab || 'domain';
     c.mtnTime = this._mtnTime ?? null;
     c.mtnRunsAll = !!this._mtnRunsAll;
-    c.knots = this._knots !== false;
+    c.knots = this._knots ?? (c.spdUnit === 'kmh' || c.spdUnit === 'kn'); // the Wind tab opens in knots, or in the unit chosen for the card
     c.keepError = this._keepError || null;
     c.mapAvailable = !['unknown_command', 'not_found'].includes(this._mapError);
     if (this._page === 'map') {
