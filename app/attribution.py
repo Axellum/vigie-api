@@ -369,6 +369,14 @@ CREDITS: dict[str, Credit] = {
             "ours",
         ),
         Credit(
+            "ign_bdtopo_shelters",
+            "IGN, BD TOPO & RGE ALTI (mountain refuges and shelters of France)",
+            "Mountain refuges and shelters of France: IGN, BD TOPO (zone_d_activite_ou_d_interet) and RGE ALTI (ground elevations), "
+            "read through the Géoplateforme (data.geopf.fr) on 2026-12-22, Licence Ouverte 2.0; representative points and "
+            "straight-line distances worked out by Vigie",
+            "ours",
+        ),
+        Credit(
             "osm_beaches_ski",
             "OpenStreetMap (beaches and ski areas)",
             "Beaches and ski areas, and outside France the lifts and the coastline: © OpenStreetMap contributors, ODbL 1.0 "

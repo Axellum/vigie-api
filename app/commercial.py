@@ -1043,6 +1043,20 @@ COMMERCIAL_USE: dict[str, CommercialUse] = {
             "2026-12-21",
         ),
         CommercialUse(
+            "ign_bdtopo_shelters",
+            "allowed",
+            "Licence Ouverte 2.0 (`lov2`, BD TOPO and RGE ALTI pages on data.gouv.fr) and the IGN Géoplateforme API terms of use "
+            "(`cartes.gouv.fr/cgu/`, version 2024-10-15, read on 2026-12-21): any use, commercial included, with the source and the "
+            "date of the data; per-IP fair-use limits apply (30 req/s WFS, 5 req/s altimetry).",
+            (
+                "https://www.data.gouv.fr/datasets/bd-topo-r",
+                "https://www.data.gouv.fr/datasets/rge-alti-r",
+                "https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
+                "https://cartes.gouv.fr/cgu/",
+            ),
+            "2026-12-22",
+        ),
+        CommercialUse(
             "osm_beaches_ski",
             "allowed",
             "ODbL 1.0: any use, with the credit, and a database made from it is shared under the ODbL too (the beach and ski area files "
