@@ -211,3 +211,37 @@ def test_the_section_fits_and_has_no_dash_in_both_languages(width: int, lang: st
     assert " – " not in re.sub(r"\d( m)? – \d", "", words) and "—" not in words  # a range of heights, never a dash for a value
     if lang == "en":
         assert "The mountain in section" in words and "Runs · 35" in words and "Ski areas nearby" in words
+
+
+def _label_and_ground(page: str) -> tuple[tuple[float, float, float, float], list[tuple[float, float]]]:
+    """The box of the 0 °C level's words (left, right, top, foot; 0.6 em a character, as the card guesses) and the outline of the
+    ground (the valley floor, then the mountain) of the section."""
+    svg = cut(page)
+    found = re.search(r'<text x="([\d.]+)" y="([\d.]+)" font-size="(\d+)"[^>]*text-anchor="end"[^>]*>((?:≈&nbsp;)?0&nbsp;°C · [^<]*)</text>', svg)
+    assert found is not None
+    right, at, size = float(found.group(1)), float(found.group(2)), int(found.group(3))
+    width = len(re.sub(r"&[#\w]+;", " ", found.group(4))) * size * 0.6
+    path = re.search(r'<path d="M0 ([^"]+)" fill="[^"]+" stroke="[^"]+" stroke-width="1.2"/>', svg)
+    assert path is not None
+    nums = [float(v) for v in re.findall(r"-?[\d.]+", "0 " + path.group(1))]
+    outline = list(zip(nums[0::2], nums[1::2], strict=True))[:-2]  # the top of the ground, not its sides and bottom
+    return (right - width, right, at - size, at + 3), outline
+
+
+@pytest.mark.parametrize("width", [412, 1280])
+@pytest.mark.parametrize("level", [1400, 1450, 1500, 1550, 1700, 2000])
+def test_the_freezing_level_words_never_cross_the_slope(width: int, level: int) -> None:
+    """The words of the 0 °C level stand in the sky or inside the mountain, never across its outline: at 1 250 m over Brévent's
+    foot (1 047 m) they sat on the right flank, unreadable (capture of 2026-12-22)."""
+    answer = at_hour(full(), top={"freezing_level_m": level, "temp_c": -8.0}, base={"temp_c": 2.0})
+    page = render(answer, width=width)["page"]
+    (left, right, top, foot), outline = _label_and_ground(page)
+    assert left >= 2
+    heights = []
+    for (xa, ya), (xb, yb) in zip(outline, outline[1:], strict=False):
+        if xb == xa:
+            continue
+        for x in (left, right, *[x for x in (xa, xb) if left <= x <= right]):
+            if min(xa, xb) <= x <= max(xa, xb):
+                heights.append(ya + (yb - ya) * (x - xa) / (xb - xa))
+    assert heights and (min(heights) > foot or max(heights) < top), (width, level, left, right, top, foot)

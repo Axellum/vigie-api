@@ -5873,7 +5873,13 @@ function mountainSection(c, rows, index, S, M) {
   const x0 = Math.round(w * 0.2), x1 = w - bandW - (bandW ? 34 : 6);
   const yTop = Y(S.top_m), yBase = Y(S.base_m), X = (u) => x0 + u * (x1 - x0), Z = (u) => S.base_m + shapeAt(u) * (S.top_m - S.base_m);
   const halo = 'stroke="var(--vc-carte)" stroke-width="3" paint-order="stroke"';
-  const word = (t, x, y, fill, anchor = 'start', weight = 700, size = fs) => `<text x="${r1(x)}" y="${r1(y)}" font-size="${size}" font-weight="${weight}" fill="${fill}" text-anchor="${anchor}" ${halo}>${t}</text>`;
+  // Each word written keeps its box (its width guessed at 0.6 em a character), so that the 0 \u00b0C level's can be set clear of them.
+  const boxes = [], wordW = (t, size) => t.replace(/<[^>]*>/g, '').replace(/&[#\w]+;/g, ' ').length * size * 0.6;
+  const word = (t, x, y, fill, anchor = 'start', weight = 700, size = fs) => {
+    const ww = wordW(t, size), left = anchor === 'end' ? x - ww : anchor === 'middle' ? x - ww / 2 : x;
+    boxes.push({ x0: left, x1: left + ww, y0: y - size, y1: y + 3 });
+    return `<text x="${r1(x)}" y="${r1(y)}" font-size="${size}" font-weight="${weight}" fill="${fill}" text-anchor="${anchor}" ${halo}>${t}</text>`;
+  };
   let s = '', words = '';
   // the night behind the mountain
   if (top?.is_day === false) s += `<rect x="0" y="0" width="${r1(w)}" height="${H}" fill="${P.nuitJours}" fill-opacity="${P.nuitJoursA}" rx="10"/>`;
@@ -5954,9 +5960,26 @@ function mountainSection(c, rows, index, S, M) {
       y = oneEnd ? Y(g.m) : g.kind === 'below' ? H - 22 : 20;
     }
     s += `<line x1="0" x2="${r1(w - bandW)}" y1="${r1(y)}" y2="${r1(y)}" stroke="${P.pluie}" stroke-width="2" stroke-dasharray="7 4"/>`;
-    // over the line, or under it where the words of the top stand just above it
-    const under = Math.abs(y - (yTop - 5)) < fs + 4 || y < fs + 6;
-    words += word(label, x1 - 2, under ? y + fs + 3 : y - 5, P.pluie, 'end');
+    // over the line, or under it where the words of the top stand just above it; at the right end of the mountain first, then
+    // further left, where the slope does not cross the words (a 0 \u00b0C level just over the foot met the right flank, 2026-12-22):
+    // the words stand in the sky above the ground or inside the mountain, under its snow, and clear of the other words.
+    const under = Math.abs(y - (yTop - 5)) < fs + 4 || y < fs + 6, lw = wordW(label, fs);
+    const ground = (x) => (x <= x0 ? yBase : x >= x1 ? Y(Z(1)) : Y(Z((x - x0) / (x1 - x0))));
+    const clear = (right, at) => {
+      const left = right - lw, top = at - fs - 2, foot = at + 4;
+      if (left < 2) return false;
+      let lo = Infinity, hi = -Infinity;
+      for (let x = left; x < right + 2; x += 2) { const gy = ground(Math.min(x, right)); lo = Math.min(lo, gy); hi = Math.max(hi, gy); }
+      return (lo > foot || hi + 11 < top) && !boxes.some((o) => left < o.x1 + 4 && right > o.x0 - 4 && top < o.y1 && foot > o.y0);
+    };
+    const ats = under ? [y + fs + 3, y - 5] : [y - 5, y + fs + 3];
+    let spot = null;
+    for (let right = x1 - 2; !spot && right - lw >= 2; right -= 6) {
+      const at = ats.find((a) => clear(right, a));
+      if (at !== undefined) spot = [right, at];
+    }
+    const [lx, ly] = spot || [x1 - 2, ats[0]];
+    words += word(label, lx, ly, P.pluie, 'end');
   }
   const aria = [c.t('mtn_sec_t'), mountainTime(c, row), sectionPhase(c, top, base)].filter(Boolean).join(', ');
   return `<svg class="sec-svg" viewBox="0 0 ${r1(w)} ${H}" width="${r1(w)}" height="${H}" role="img" aria-label="${esc(aria.replace(/&nbsp;/g, ' '))}">${s}${words}</svg>`;
