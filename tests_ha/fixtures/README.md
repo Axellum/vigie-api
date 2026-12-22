@@ -33,6 +33,7 @@ here must match one of the prefixes that test knows.
 | `earthquakes_biarritz_2026-11-22.json` | `GET /v1/earthquakes` (300 km, magnitude 4.5, 24 h: what the integration asks) | 2026-11-22 around 18:28 UTC, Biarritz: none that day |
 | `vigilances_isere_2026-12-16.json`, `vigilances_mayotte_2026-12-16.json` | `GET /v1/vigilances` | 2026-12-16 at 19:54 UTC, the centre of Grenoble (a yellow wind, 15:00 to 23:00 UTC and on to 06:00) and Mayotte (a yellow "Pluie-orages", id 12): Météo-France's warnings with their `phenomenon_id`, `color_id` and `timelaps` (ADR 0086) |
 | `tideports_2026-12-22.json` | `GET /data/tide-ports.json` (the website's file, not a route of the API) | 2026-12-22 at 13:05 UTC: the waters of ten ports of France, the gap to the computed tide at six tide gauges, the estimated coefficients and the credits, for the tides of the Map page of the card |
+| `card-demo/biarritz.json`, `card-demo/chamonix.json`, `card-demo/tokyo.json` | what `tools/record_card_demo.py` writes | 2026-12-15 around 07:30 UTC: the answers of the online demo (`demo/data`) as it was until 2026-12-22, kept for the tests that read their figures: the demo is recorded again now and then |
 
 The places are public places (a city centre, a beach), never the home of anyone. The tests that read the weather freeze the clock
 just after the read, because "the next hours" and "the next high tide" are relative to now.

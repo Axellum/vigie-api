@@ -414,11 +414,11 @@ def test_with_no_height_of_the_sea_at_all_the_note_says_nothing_of_the_breaking_
             "La note est calculée par Vigie : elle ne remplace pas les consignes de sécurité.") in words
 
 
-DEMO = json.loads((CARD_FILE.parents[3] / "demo" / "data" / "biarritz.json").read_text(encoding="utf-8"))
+DEMO = json.loads((CARD_FILE.parents[3] / "tests_ha" / "fixtures" / "card-demo" / "biarritz.json").read_text(encoding="utf-8"))
 
 
 def long(**kw: Any) -> dict[str, Any]:
-    """The beach of the online demo, whose outlook has the 72 hours (the recording above has 48), at the minute it was recorded."""
+    """The beach of the online demo of 2026-12-15, whose outlook has the 72 hours (the recording above has 48), at the minute it was recorded."""
     return render(DEMO["beaches"][0], now=DEMO["recorded_utc"] + 17, **kw)
 
 

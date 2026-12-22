@@ -231,6 +231,31 @@ def test_the_page_answers_the_commands_of_the_map_page_and_shows_every_page_of_t
     assert beaches and beaches.group(1) == re.search(r"const MAX_BEACHES = (\d+);", card).group(1)
 
 
+def test_a_place_outside_france_has_its_weather_on_the_page() -> None:
+    # The card shows the weather of an entity of Home Assistant outside France: without one, the home page of Tokyo was a line on an
+    # earthquake and an empty card, the first thing a visitor from elsewhere looked at (2026-12-22).
+    script = (DEMO / "demo.js").read_text(encoding="utf-8")
+    places = script[script.index("const PLACES = [") : script.index("const LOOKS = [")]
+    for name, record in _records().items():
+        entry = places[places.index(f"id: '{name}'") :].split("id: '")[1]
+        assert ("entity: 'weather." in entry) == (record["place_page"] is None), name  # the Place page: France only
+        # What the entity is made of.
+        point = record["answer"]["point"]
+        assert {"temp_c", "feels_like_c", "wind_kmh", "gust_kmh", "wind_deg", "weather_code"} <= set(point["current"])
+        assert len(point["daily"]) >= 7 and {"date", "code", "tmin", "tmax"} <= set(point["daily"][0])
+
+
+def test_the_looks_of_the_page_are_options_of_the_card() -> None:
+    script = (DEMO / "demo.js").read_text(encoding="utf-8")
+    card = CARD.read_text(encoding="latin-1")
+    looks = script[script.index("const LOOKS = [") : script.index("const PAGES = [")]
+    styles = re.findall(r"'([a-z]+)'", re.search(r"const FORECAST_STYLES = \[([^\]]*)\]", card).group(1))
+    assert sorted(re.findall(r"look: '([a-z]+)'", looks)) == sorted(styles)
+    for option, value in re.findall(r"([a-z_]+): '([a-z]+)'", " ".join(re.findall(r"config: \{([^}]*)\}", looks))):
+        choices = "FORECAST_STYLES" if option in ("hours_style", "days_style") else f"{option.upper()}S"
+        assert f"'{value}'" in re.search(rf"const {choices} = \[([^\]]*)\]", card).group(1), f"{option}: {value}"
+
+
 def test_the_page_says_where_the_background_of_the_map_comes_from() -> None:
     # The one other site the demo calls is the card's own background; the page says which.
     hosts = set(re.findall(r"'https://([^/']+)/styles/", CARD.read_text(encoding="utf-8")))

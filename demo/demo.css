@@ -82,86 +82,111 @@ a {
   color: var(--accent);
 }
 
+[hidden] {
+  display: none !important;
+}
+
 .page {
   max-width: 1120px;
   margin: 0 auto;
-  padding: 24px 16px 32px;
+  padding: 20px 16px 32px;
 }
 
 .top {
   display: flex;
-  gap: 14px;
-  align-items: flex-start;
+  gap: 12px;
+  align-items: center;
 }
 
 .logo {
   flex: none;
-  border-radius: 10px;
+  border-radius: 9px;
 }
 
 h1 {
+  flex: 1 1 auto;
+  min-width: 0;
   margin: 0;
-  font-size: 1.5rem;
-  line-height: 1.25;
+  font-size: 1.35rem;
+  line-height: 1.2;
 }
 
 h2 {
-  margin: 0 0 6px;
+  margin: 20px 0 6px;
   font-size: 1.05rem;
 }
 
-.lead {
-  margin: 6px 0 0;
-  color: var(--muted);
-  max-width: 70ch;
+.prefs {
+  display: flex;
+  flex: none;
+  gap: 8px;
 }
 
+/* The settings: each a bar of buttons in one frame, the chosen one filled. On a phone they take the whole width, on two lines, so
+   that the card starts within the first quarter of the screen (it started at two thirds of it until 2026-12-22). */
 .controls {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px 24px;
-  margin: 22px 0 18px;
-}
-
-.group {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.label {
-  font-size: 0.8rem;
-  color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  gap: 10px 16px;
+  margin: 18px 0 0;
 }
 
 .choices {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 11px;
+  border: 1px solid var(--line);
+  background: var(--surface);
 }
 
 .choices button {
+  min-height: 34px;
+  padding: 4px 13px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--muted);
   font: inherit;
-  font-size: 0.9rem;
-  padding: 6px 12px;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  background: var(--surface);
-  color: var(--text);
+  font-size: 0.92rem;
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
   cursor: pointer;
+}
+
+.choices button:hover {
+  color: var(--text);
 }
 
 .choices button[aria-pressed='true'] {
   background: var(--accent);
-  border-color: var(--accent);
   color: var(--accent-text);
 }
 
 .choices button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+.choices svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.prefs button {
+  min-width: 34px;
+  padding: 4px 8px;
+}
+
+.kind::before {
+  content: ' · ';
 }
 
 .stage {
@@ -201,22 +226,22 @@ h2 {
   max-width: 460px;
 }
 
+.side > p:first-child {
+  margin-top: 0;
+}
+
 .recorded {
-  margin: 0 0 18px;
-  max-width: 70ch;
+  min-height: 1.5em;
+  margin: 10px 0;
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+
+.note {
   padding: 10px 12px;
   border-left: 3px solid var(--accent);
-  background: var(--surface);
   border-radius: 6px;
-}
-
-.recorded.note {
-  margin-top: -8px;
-  border-left-color: var(--muted);
-}
-
-.recorded[hidden] {
-  display: none;
+  background: var(--surface);
 }
 
 .yaml {
@@ -245,4 +270,39 @@ h2 {
 
 .foot p {
   margin: 4px 0;
+}
+
+@media (max-width: 760px) {
+  .page {
+    padding: 12px 12px 24px;
+  }
+
+  h1 {
+    font-size: 1.05rem;
+  }
+
+  .controls {
+    gap: 8px;
+    margin-top: 12px;
+  }
+
+  .controls .choices {
+    flex: 1 1 100%;
+  }
+
+  .controls .choices button {
+    flex: 1 1 auto;
+    padding: 4px 6px;
+  }
+
+  /* The card takes the width of the phone. */
+  #widths,
+  .kind {
+    display: none;
+  }
+
+  .recorded {
+    margin: 8px 0;
+    font-size: 0.82rem;
+  }
 }

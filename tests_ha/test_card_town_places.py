@@ -5,7 +5,7 @@ snow there), and the button of their page, hidden when the card has not that pag
 
 The places are what ``vigie/card/town_places`` serves from the summary of the towns (``towns.summary_places``); the weather of the
 cells is what the integration makes (``towns.town_weather``) of a real answer of ``/v1/points``; the sea of a beach is the recorded
-answer of the demo (Biarritz, ``demo/data/biarritz.json``), as ``vigie/card/data_at`` serves it; the snow of a ski area is a real
+answer of the demo (Biarritz, ``fixtures/card-demo/biarritz.json``), as ``vigie/card/data_at`` serves it; the snow of a ski area is a real
 answer of ``/v1/snow/depth`` (``snow_chamonix_2026-11-29.json``). The page is drawn by Node outside a browser; the map is a fake
 whose pixels are degrees, as in ``test_card_towns.py``.
 """
@@ -30,7 +30,7 @@ from .test_card_towns import BIARRITZ, WEATHER, run
 
 pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is not installed here (it is in CI)")
 
-DEMO = json.loads((Path(__file__).parents[1] / "demo" / "data" / "biarritz.json").read_text(encoding="utf-8"))
+DEMO = json.loads((Path(__file__).parent / "fixtures" / "card-demo" / "biarritz.json").read_text(encoding="utf-8"))
 SEA = DEMO["answer"]  # what `vigie/card/data_at` serves for a point, recorded at Biarritz
 SEA_NOW = DEMO["recorded_utc"]
 SNOW = mountain_snow(recorded("snow_chamonix_2026-11-29.json"))

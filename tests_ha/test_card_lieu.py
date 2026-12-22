@@ -3,7 +3,7 @@ pages are one page with a short menu, the Summary first on one screen, then the 
 Géorisques) and Climate (the old Normal? page). A tab with nothing to show is not in the menu; the gases of the sargassum and the next
 eclipse stay after them. A dashboard that lists `alerts`, `place` or `normal` opens the page on the tab of that page.
 
-The answers are those of the online demo (`demo/data/chamonix.json`, `biarritz.json`, `tokyo.json`: real answers of the public
+The answers are those of an earlier online demo (`fixtures/card-demo/chamonix.json`, `biarritz.json`, `tokyo.json`: real answers of the public
 instance read on 2026-12-15 and 2026-12-17), as the demo gives them to the card; the page is drawn by Node outside a browser, like the
 other pages. What fits the card, on the screen, is judged by `tools/card_demo_fit.py` (the `pages` workflow).
 """
@@ -26,7 +26,7 @@ from .test_card_season import text
 
 pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is not installed here (it is in CI)")
 
-DEMO = Path(__file__).resolve().parent.parent / "demo" / "data"
+DEMO = Path(__file__).resolve().parent / "fixtures" / "card-demo"  # kept here: `demo/data` is recorded again now and then
 RUNNER = r"""
 const fs = require('fs'), vm = require('vm');
 const input = JSON.parse(fs.readFileSync(0, 'utf8'));

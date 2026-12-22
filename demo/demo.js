@@ -9,21 +9,36 @@
 // record and runs from there, so "now", "the next hours" and "the rain in the hour" read as they did then. Nothing is asked of
 // a Vigie instance from this page; the background of the Map page is OpenFreeMap's, as on the Vigie website (the page says it).
 // The weather of the towns and the wind of the Map page are not recorded: the card leaves those layers out, as with an older
-// integration.
+// integration. Outside France the card shows the weather entity chosen in its editor: the page has one for such a place
+// (`entity`), made from the weather of the same recorded answer, as Home Assistant would have one of its own.
 
 const PLACES = [
-  { id: 'biarritz', fr: 'Biarritz · plage', en: 'Biarritz · beach' },
-  { id: 'chamonix', fr: 'Chamonix · montagne', en: 'Chamonix · mountains' },
+  { id: 'biarritz', name: 'Biarritz', fr: 'plage', en: 'beach' },
+  { id: 'chamonix', name: 'Chamonix', fr: 'montagne', en: 'mountains' },
   {
     id: 'tokyo',
-    fr: 'Tokyo · monde',
-    en: 'Tokyo · world',
-    // What the card does outside France, said where a visitor would otherwise miss the weather.
+    name: 'Tokyo',
+    fr: 'monde',
+    en: 'world',
+    entity: 'weather.tokyo',
+    // What the card does outside France, said beside the card.
     note: {
-      fr: 'Hors de France, l’Accueil montre la météo d’une entité météo de Home Assistant (option « Hors de France : entité météo de la maison ») ; sans elle, comme ici, il montre les alertes, les séismes et la marée. Les pages Détails et Normal ? viennent de Météo-France : la carte les cache ici.',
-      en: 'Outside France, the home page shows the weather of a Home Assistant weather entity (the option “Outside France: weather entity of the home”); without one, as here, it shows the warnings, the earthquakes and the tide. The Details and Normal? pages come from Météo-France: the card hides them here.',
+      fr: 'Hors de France, l’Accueil montre la météo d’une entité météo de Home Assistant, choisie dans l’éditeur : ici, une entité faite avec la même réponse enregistrée. Les pages Détails et Normal ? viennent de Météo-France : la carte les cache.',
+      en: 'Outside France, the home page shows the weather of a Home Assistant weather entity, chosen in the editor: here, one made from the same recorded answer. The Details and Normal? pages come from Météo-France: the card hides them.',
     },
   },
+];
+// The styles of the forecasts of the home page, with the options of the card each is made of. The drawn sky first: it shows the
+// most of the card. `clouds` is the card without any of these options.
+const LOOKS = [
+  {
+    look: 'sky',
+    fr: 'Ciel dessiné',
+    en: 'Drawn sky',
+    config: { days_style: 'sky', rain_style: 'ribbon', sky_animation: true, icon_style: 'badge', home_blocks: ['now', 'rain_hour', 'season', 'hours', 'days'] },
+  },
+  { look: 'clouds', fr: 'Nuages', en: 'Clouds', config: {} },
+  { look: 'classic', fr: 'Classique', en: 'Classic', config: { hours_style: 'classic', days_style: 'classic' } },
 ];
 const PAGES = ['home', 'details', 'place', 'sea', 'map', 'mountain'];
 const CARD_HEIGHT = 824; // the size of the card in a sections view, at least (13 rows of the grid): it grows with a longer page
@@ -52,12 +67,13 @@ const stored = (() => {
     return {};
   }
 })();
-const prefersDark = globalThis.matchMedia?.('(prefers-color-scheme: dark)').matches ?? true;
+// A visit from before the choice of a look kept every default as if it had been chosen: only its place and its language count.
 const state = {
   place: PLACES.some((p) => p.id === stored.place) ? stored.place : 'biarritz',
-  theme: stored.theme === 'light' || stored.theme === 'dark' ? stored.theme : prefersDark ? 'dark' : 'light',
+  look: LOOKS.some((l) => l.look === stored.look) ? stored.look : LOOKS[0].look,
+  theme: stored.look && stored.theme === 'light' ? 'light' : 'dark',
   lang: stored.lang === 'fr' || stored.lang === 'en' ? stored.lang : (navigator.language || 'fr').toLowerCase().startsWith('fr') ? 'fr' : 'en',
-  width: [360, 480, 720].includes(stored.width) ? stored.width : 480,
+  width: stored.look && [360, 480, 720].includes(stored.width) ? stored.width : 480,
 };
 const keep = () => {
   try {
@@ -118,9 +134,57 @@ async function keepBeaches(message) {
   return { entry_id: entry, spots: keptOf(entry) };
 }
 
+// ---- the weather entity of a place outside France (`entity`), made from the weather of its record -----------------------------
+// The WMO code of the answer as a condition of Home Assistant.
+function conditionOf(code, night = false) {
+  if (code <= 1) return night ? 'clear-night' : 'sunny';
+  if (code === 2) return 'partlycloudy';
+  if (code === 3) return 'cloudy';
+  if (code <= 48) return 'fog';
+  if ([56, 57, 66, 67].includes(code)) return 'snowy-rainy';
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return 'snowy';
+  if (code === 65 || code === 82) return 'pouring';
+  return code >= 95 ? 'lightning-rainy' : 'rainy';
+}
+const entityOf = (rec) => PLACES.find((p) => p.id === rec.place.id)?.entity;
+const states = new Map(); // place -> the states of Home Assistant: the same object each time, as the card compares them
+function statesOf(rec) {
+  const id = entityOf(rec);
+  if (!id) return {};
+  if (!states.has(id)) {
+    const { current: now, hourly } = rec.answer.point;
+    const hour = hourly.findLast((h) => h.time_utc <= rec.recorded_utc) ?? hourly[0];
+    states.set(id, {
+      [id]: {
+        entity_id: id,
+        state: conditionOf(now.weather_code, hour?.is_day === false),
+        attributes: {
+          friendly_name: rec.place.name,
+          temperature: now.temp_c,
+          apparent_temperature: now.feels_like_c,
+          humidity: now.humidity_pct,
+          pressure: now.pressure_hpa,
+          wind_speed: now.wind_kmh,
+          wind_gust_speed: now.gust_kmh,
+          wind_bearing: now.wind_deg,
+          wind_speed_unit: 'km/h',
+        },
+      },
+    });
+  }
+  return states.get(id);
+}
+const dailyOf = (rec) =>
+  rec.answer.point.daily.map((d) => ({ datetime: `${d.date}T12:00:00+00:00`, condition: conditionOf(d.code), temperature: d.tmax, templow: d.tmin }));
+
 const connection = {
   // Home Assistant's subscription: the result first, then the list as it is, then each change, until the card lets go.
   async subscribeMessage(callback, message) {
+    if (message?.type === 'weather/subscribe_forecast' && current && message.entity_id === entityOf(current)) {
+      const forecast = dailyOf(current);
+      setTimeout(() => callback({ type: 'daily', forecast }), 0);
+      return () => {};
+    }
     if (message?.type !== 'vigie/card/favorites/subscribe') throw { code: 'unknown_command' };
     if (!current) throw { code: 'not_found' };
     const f = { entry: entryOf(message), callback };
@@ -135,7 +199,7 @@ function fakeHass() {
     language: state.lang,
     locale: { language: state.lang },
     themes: { darkMode: state.theme === 'dark' },
-    states: {},
+    states: current ? statesOf(current) : {},
     connection,
     async callWS(message) {
       if (!current) throw { code: 'not_found' };
@@ -186,7 +250,9 @@ function configOf(rec) {
     pages: PAGES,
     spot: rec.place.spot,
     idle: 'none',
+    ...LOOKS.find((l) => l.look === state.look).config,
   };
+  if (entityOf(rec)) config.weather_entity = entityOf(rec);
   if (rec.place.beaches?.length) config.beaches = rec.place.beaches;
   if (rec.place.stations?.length) config.stations = rec.place.stations;
   return config;
@@ -197,15 +263,10 @@ function texts() {
   document.documentElement.lang = state.lang;
   document.documentElement.dataset.theme = state.theme;
   for (const el of document.querySelectorAll('[data-fr]')) el.textContent = el.dataset[state.lang];
-  for (const group of document.querySelectorAll('[data-label-fr]')) {
-    const label = state.lang === 'fr' ? group.dataset.labelFr : group.dataset.labelEn;
-    group.querySelector('.label').textContent = label;
-    group.setAttribute('aria-label', label);
-  }
-  document.querySelector('.controls').setAttribute('aria-label', state.lang === 'fr' ? 'Réglages' : 'Settings');
-  for (const button of document.querySelectorAll('#places button')) {
-    const place = PLACES.find((p) => p.id === button.dataset.value);
-    button.textContent = place[state.lang];
+  for (const el of document.querySelectorAll('[data-label-fr]')) {
+    const label = state.lang === 'fr' ? el.dataset.labelFr : el.dataset.labelEn;
+    el.setAttribute('aria-label', label);
+    if (el.matches('button')) el.title = label;
   }
 }
 
@@ -214,6 +275,7 @@ function pressed() {
     for (const b of document.querySelectorAll(`#${id} button`)) b.setAttribute('aria-pressed', String(b.dataset.value === String(value)));
   };
   mark('places', state.place);
+  mark('looks', state.look);
   mark('themes', state.theme);
   mark('languages', state.lang);
   mark('widths', state.width);
@@ -228,7 +290,6 @@ function recordedLine(rec) {
       timeZone: 'Europe/Paris',
       day: 'numeric',
       month: 'long',
-      year: 'numeric',
       hour: '2-digit',
       minute: '2-digit',
       hourCycle: 'h23',
@@ -238,8 +299,8 @@ function recordedLine(rec) {
   );
   document.getElementById('recorded').textContent =
     state.lang === 'fr'
-      ? `Réponses enregistrées le ${parts.day} ${parts.month} ${parts.year} à ${Number(parts.hour)}${NBSP}h${NBSP}${parts.minute}, heure de Paris. L’horloge de la carte part de cet instant${NBSP}: rien n’est en direct.`
-      : `Answers recorded on ${parts.day} ${parts.month} ${parts.year} at ${parts.hour}:${parts.minute}, Paris time. The card's clock starts at that moment: nothing is live.`;
+      ? `Enregistré le ${parts.day} ${parts.month} à ${Number(parts.hour)}${NBSP}h${NBSP}${parts.minute} (Paris). Rien n’est en direct.`
+      : `Recorded on ${parts.day} ${parts.month} at ${parts.hour}:${parts.minute} (Paris). Nothing here is live.`;
 }
 
 function yaml(config) {
@@ -250,6 +311,10 @@ function yaml(config) {
     `spot: ${config.spot}`,
     `idle: ${config.idle}`,
   ];
+  for (const key of ['weather_entity', 'hours_style', 'days_style', 'rain_style', 'wind_style', 'sky_animation', 'icon_style']) {
+    if (config[key] !== undefined) lines.push(`${key}: ${config[key]}`);
+  }
+  if (config.home_blocks) lines.push(`home_blocks: [${config.home_blocks.join(', ')}]`);
   if (config.beaches) lines.push(`beaches: [${config.beaches.join(', ')}]`);
   if (config.stations) {
     lines.push('stations:');
@@ -266,10 +331,9 @@ function yaml(config) {
 const frame = document.getElementById('frame');
 let card = null;
 
-async function draw({ placeChanged = false } = {}) {
+async function draw({ placeChanged = false, lookChanged = false } = {}) {
   texts();
   pressed();
-  keep();
   frame.style.setProperty('--card-width', `${state.width}px`);
   frame.style.setProperty('--card-height', `${CARD_HEIGHT}px`);
   let rec;
@@ -294,6 +358,8 @@ async function draw({ placeChanged = false } = {}) {
     current = rec;
     // As Home Assistant does: the configuration first, then `hass`; a new configuration makes the card ask for its data.
     card.setConfig(config);
+  } else if (lookChanged) {
+    card.setConfig(config);
   }
   card.hass = fakeHass();
 }
@@ -305,18 +371,34 @@ function wire(id, key, parse = (v) => v) {
     const value = parse(button.dataset.value);
     if (state[key] === value) return;
     state[key] = value;
-    draw({ placeChanged: key === 'place' });
+    keep();
+    draw({ placeChanged: key === 'place', lookChanged: key === 'look' });
   });
 }
 
-const placesBox = document.getElementById('places');
-for (const place of PLACES) {
+/** A button of the page: its words in both languages, `texts` writes them. */
+function choice(box, value, words) {
   const button = document.createElement('button');
   button.type = 'button';
-  button.dataset.value = place.id;
-  placesBox.append(button);
+  button.dataset.value = value;
+  button.append(...words);
+  document.getElementById(box).append(button);
+}
+for (const place of PLACES) {
+  const kind = document.createElement('span');
+  kind.className = 'kind';
+  kind.dataset.fr = place.fr;
+  kind.dataset.en = place.en;
+  choice('places', place.id, [place.name, kind]);
+}
+for (const { look, fr, en } of LOOKS) {
+  const words = document.createElement('span');
+  words.dataset.fr = fr;
+  words.dataset.en = en;
+  choice('looks', look, [words]);
 }
 wire('places', 'place');
+wire('looks', 'look');
 wire('themes', 'theme');
 wire('languages', 'lang');
 wire('widths', 'width', Number);
