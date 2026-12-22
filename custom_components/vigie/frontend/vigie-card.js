@@ -167,19 +167,21 @@ const PALETTES = {
     vent: '#7FD1FF', pluie: '#58B4FF', pluieFaible: '#7FD1FF', pluieForte: '#3A8CF0',
     ramp: ['#7FB2FF', '#5CD6FF', '#7BE495', '#FFC94A', '#FF6B4A'],
     lueurNuit: '#6F8FE0', lueurCouvert: '#A9B6C4', lueurSoleil: '#FFC94A', lueurA: 1, creux: '#3A4654',
-    // The top of the sand of the cross-section of a beach. `pastille`: a figure in a pale tint (the gold of the hours of sunshine,
-    // the blue of the snow) is written in the colour of the text, a dot of the tint before it (`tinted`); here in the tint.
-    sableTrait: '#f4e2b4', pastille: false,
+    // The top of the sand of the cross-section of a beach. `neigeTrait`: the edge of a mark of snow (`snowEdge`), none here.
+    // `pastille`: a figure in a pale tint (the gold of the hours of sunshine, the blue of the snow) is written in the colour of
+    // the text, a dot of the tint before it (`tinted`); here in the tint.
+    sableTrait: '#f4e2b4', pastille: false, neigeTrait: null,
     // The nights of the days of the clouds style (Meridien's). In the light theme the same blue, stronger: at 7 % of the text it
     // could hardly be seen on the tiles (the owner, 2026-12-20: "darken it").
     nuitJours: '#0A1120', nuitJoursA: 0.3,
     icon: { soleil: '#FFC83D', lune: '#EFE9CF', nuage: '#E3EAF2', nuageSombre: '#8F9DB2', eau: '#58B4FF', neige: '#FFFFFF', eclair: '#FFD93D', brume: '#AAB6C4' },
   },
   // The light theme's tints read at 4.5:1 as a text on a white card and on #FAFAFA, and on the tints of themselves the card
-  // lays under them (the accent on a chosen chip, 14 % of it; the rain on the tiles of the tide), and at 3:1 as a mark (the
-  // snow at 85 % on a grey column). Darkened on 2026-12-22, each keeping its hue: the accent was 4.11:1 on white (3.44 on its
-  // chip), the rain 4.46, the light rain 2.94, the green 4.35, the snow 2.55 (tests_ha/test_card_light_contrast.py,
-  // tools/card_contrast.py).
+  // lays under them (the accent on a chosen chip, 14 % of it; the rain on the tiles of the tide), and at 3:1 as a mark.
+  // Darkened on 2026-12-22, each keeping its hue: the accent was 4.11:1 on white (3.44 on its chip), the rain 4.46, the light
+  // rain 2.94, the green 4.35 (tests_ha/test_card_light_contrast.py, tools/card_contrast.py). The snow keeps its pale blue,
+  // apart from the rain: its figures are written in the colour of the text (`pastille`), its marks have a darker edge
+  // (`neigeTrait`).
   light: {
     texte: '#12171C', t2: '#37424E', t3: '#4F5C6A', t4: '#5F6B78', filet: '#D5DBE2', accent: '#007347', sur: '#FFFFFF',
     vert: '#0D8253', jaune: '#825D00', orange: '#A54700', rouge: '#C22F2F', violet: '#7C3AED', inconnu: '#4F5C6A',
@@ -187,9 +189,10 @@ const PALETTES = {
     vent: '#0F78B0', pluie: '#0061BB', pluieFaible: '#2575BC', pluieForte: '#004D9D',
     ramp: ['#2564CE', '#007AA8', '#007330', '#A96000', '#D0391E'],
     lueurNuit: '#4A68C4', lueurCouvert: '#8C9AAA', lueurSoleil: '#F0B400', lueurA: 0.8, creux: '#C9D1DA',
-    sableTrait: '#81672D', pastille: true,
+    // `neigeTrait`: the edge of a mark of snow, whose pale blue (2.6:1 on white) stays apart from the solid blue of the rain
+    sableTrait: '#81672D', pastille: true, neigeTrait: '#4B6F92',
     nuitJours: '#0A1120', nuitJoursA: 0.14,
-    icon: { soleil: '#F2A900', lune: '#B9A642', nuage: '#B8C3CF', nuageSombre: '#7D8B9B', eau: '#1E78D6', neige: '#4B6F92', eclair: '#E0A800', brume: '#8C99A8' },
+    icon: { soleil: '#F2A900', lune: '#B9A642', nuage: '#B8C3CF', nuageSombre: '#7D8B9B', eau: '#1E78D6', neige: '#7FA6CC', eclair: '#E0A800', brume: '#8C99A8' },
   },
 };
 const LEVEL_COLOUR = { yellow: 'jaune', orange: 'orange', red: 'rouge' };
@@ -4479,6 +4482,10 @@ function pageDetails(c) {
 // A figure in a pale tint: in the light theme (`pastille`) written in the colour of the text, a dot of the tint before it (the
 // gold of the sun read at 2.0:1 on a white card); in the dark theme in the tint. The colour of the figure and what goes before it.
 const tinted = (P, tint) => (P.pastille ? { ink: P.texte, dot: `<i class="pt" style="background:${tint}"></i>` } : { ink: tint, dot: '' });
+// The edge of a mark of snow (a bar, a key, the snow of the section): the pale snow of the light theme with a darker edge, read at
+// 3:1 on the card and kept apart from the rain, a solid blue; none in the dark theme, whose white snow reads on the card.
+const snowEdge = (P, w = 1) => (P.neigeTrait ? ` stroke="${P.neigeTrait}" stroke-width="${w}"` : '');
+const snowEdgeCss = (P) => (P.neigeTrait ? `;box-shadow:inset 0 0 0 1.5px ${P.neigeTrait}` : '');
 // The colour of a day's hours of sunshine: golden for a day of sun (its share of the daylight from 45 %), half golden from 20 %,
 // grey under that.
 function sunTint(c, d) {
@@ -5472,7 +5479,7 @@ function mountainHours(c, top, base, w) {
   const yOf = (t) => 44 + ((hi - t) / (hi - lo)) * 60, H = 176, cTop = P.ramp[0], cBase = P.ramp[2];
   const ptsT = list.map((x, i) => ({ x: cw * (i + 0.5), y: yOf(x.t) })), ptsB = hasB ? list.map((x, i) => (num(x.b) ? { x: cw * (i + 0.5), y: yOf(x.b) } : null)).filter(Boolean) : [];
   const snowC = P.icon.neige, rainC = P.pluie, cap2 = 2.5 * step;
-  const legend = `<i class="sw" style="background:${snowC}"></i>${c.t('snow_word')} <i class="sw" style="background:${rainC}"></i>${c.t('rain_word')}`;
+  const legend = `<i class="sw" style="background:${snowC}${snowEdgeCss(P)}"></i>${c.t('snow_word')} <i class="sw" style="background:${rainC}"></i>${c.t('rain_word')}`;
   let s = section(c.t('mtn_24h'), legend) + `<div class="cols" style="width:${r1(w)}px;height:${H}px">` + list.map((x, i) => column(c, cw * i, cw, H, glow(P, x.sun, x.day), i === 0, 9)).join('');
   s += cells(n, 2, list.map((x) => icon(P, x.kind, 24)));
   const y0 = yOf(0);
@@ -5491,7 +5498,7 @@ function mountainHours(c, top, base, w) {
     if (!mm) return '<div class="mb"></div>';
     const upper = x.snowT ? snowC : rainC, lower = x.snowB === null ? upper : x.snowB ? snowC : rainC;
     const bg = upper === lower ? upper : `linear-gradient(to bottom,${upper} 0 50%,${lower} 50% 100%)`;
-    return `<div class="mb"><i style="height:${r1(bh)}px;background:${bg}"></i></div>`;
+    return `<div class="mb"><i style="height:${r1(bh)}px;background:${bg}${x.snowT || x.snowB ? snowEdgeCss(P) : ''}"></i></div>`;
   }));
   s += cells(n, H - 17, list.map((x, i) => `<span class="hr" style="color:${i === 0 ? P.accent : P.t2}">${cw < 36 ? c.hourOnly(x.ts).replace(/:00$/, '') : c.hourOnly(x.ts)}</span>`));
   const wet = list.some((x) => x.mm >= 0.1);
@@ -5549,7 +5556,7 @@ function snowBlock(c, N, w) {
     g += `<line x1="${labW}" x2="${W - 4}" y1="${y}" y2="${y}" stroke="${P.filet}" stroke-width="1"/>` +
       `<text x="${labW - 8}" y="${y + 4}" font-size="11" fill="${r.measured ? P.pluie : P.t2}" text-anchor="end">${metres(c, r.elevation_m)}</text>`;
     if (r.depth_cm > 0) {
-      g += `<rect x="${labW}" y="${y - 7}" width="${r1(Math.max(3, x(r.depth_cm) - labW))}" height="14" rx="4" fill="${col}"/>` +
+      g += `<rect x="${labW}" y="${y - 7}" width="${r1(Math.max(3, x(r.depth_cm) - labW))}" height="14" rx="4" fill="${col}"${r.measured ? '' : snowEdge(P)}/>` +
         `<text x="${r1(x(r.depth_cm) + 6)}" y="${y + 4}" font-size="12" font-weight="700" fill="${r.measured ? P.pluie : P.texte}">${words}</text>`;
     } else {
       g += r.measured ? `<circle cx="${labW + 6}" cy="${y}" r="5" fill="${P.pluie}"/><text x="${labW + 16}" y="${y + 4}" font-size="12" font-weight="700" fill="${P.pluie}">${words}</text>`
@@ -5735,7 +5742,7 @@ function mountainRibbon(c, rows, index, S) {
     rows.forEach((r, i) => {
       if (!num(mm[i]) || mm[i] < 0.1) return;
       const bh = Math.max(3, Math.sqrt(Math.min(mm[i], cap2) / cap2) * room);
-      s += `<rect x="${r1(X(r.t - 1800) + 0.5)}" y="${r1(bottom - 2 - bh)}" width="${r1(Math.max(bw - 1, 1))}" height="${r1(bh)}" rx="1.5" fill="${snowAt(r.top) ? P.icon.neige : P.pluie}" fill-opacity=".85"/>`;
+      s += `<rect x="${r1(X(r.t - 1800) + 0.5)}" y="${r1(bottom - 2 - bh)}" width="${r1(Math.max(bw - 1, 1))}" height="${r1(bh)}" rx="1.5" fill="${snowAt(r.top) ? P.icon.neige : P.pluie}" fill-opacity=".85"${snowAt(r.top) ? snowEdge(P) : ''}/>`;
     });
     [[gusts, P.orange, ' stroke-dasharray="3 3" stroke-width="1.6"'], [winds, P.vent, ' stroke-width="2.2"']].forEach(([values, colour, extra]) => {
       let d = '', prev = null;
@@ -5921,7 +5928,7 @@ function mountainSection(c, rows, index, S, M) {
     };
     let run = [];
     const flush = () => {
-      if (run.length > 1) s += `<path d="M${run.map(([x, y]) => `${r1(x)} ${r1(y)}`).join('L')}L${run.slice().reverse().map(([x, y, t]) => `${r1(x)} ${r1(y + t)}`).join('L')}Z" fill="${P.icon.neige}" fill-opacity=".92"/>`;
+      if (run.length > 1) s += `<path d="M${run.map(([x, y]) => `${r1(x)} ${r1(y)}`).join('L')}L${run.slice().reverse().map(([x, y, t]) => `${r1(x)} ${r1(y + t)}`).join('L')}Z" fill="${P.icon.neige}" fill-opacity=".92"${snowEdge(P)}/>`;
       run = [];
     };
     pts.forEach(([x, y], k) => {
@@ -6880,10 +6887,12 @@ function beachCut(c, w, h, o) {
 function surfFrieze(c, hours, w, h) {
   if (hours.length < 6) return '';
   const P = c.P, n = hours.length, bw = w / n, top = 30, bot = h - 20, hsMax = Math.max(2.5, ...hours.map((x) => (num(x.swell_m) ? x.swell_m : 0))) * 1.08;
-  let best = -1, bi = -1, bars = '', tide = '', ticks = '';
+  let best = -1, bi = -1, bars = '', tide = '', ticks = '', nights = '';
   const tides = hours.map((x) => x.tide_m).filter(num), tMin = Math.min(...tides, -1), tMax = Math.max(...tides, 1);
   hours.forEach((x, i) => {
     const bh = num(x.swell_m) ? clamp(x.swell_m / hsMax, 0.03, 1) * (bot - top) : 0, col = pointsTone(P, x.points, x.out_of), day = x.daylight !== false;
+    // the night shaded as in the ribbon of the Sea page: its bars, made to read at 3:1 (`nightA`), no longer tell it alone
+    if (!day) nights += `<rect x="${r1(i * bw)}" y="${top - 6}" width="${r1(bw + 0.4)}" height="${r1(bot - top + 6)}" fill="${P.t3}" fill-opacity=".13"/>`;
     if (bh) bars += `<rect x="${r1(i * bw + 0.6)}" y="${r1(bot - bh)}" width="${r1(Math.max(bw - 1.2, 1))}" height="${r1(bh)}" rx="1.5" fill="${col}" fill-opacity="${day ? 0.95 : nightA(c, col)}"/>`;
     const share = num(x.points) && num(x.out_of) && x.out_of > 0 ? x.points / x.out_of : -1;
     if (day && x.daylight === true && share > best) { best = share; bi = i; }
@@ -6894,7 +6903,7 @@ function surfFrieze(c, hours, w, h) {
   let star = '';
   if (bi >= 0 && best >= 0) { const bx = bi * bw + bw / 2, tt = hours[bi].time_utc; star = `<path d="M${r1(bx)} ${top - 4}l-5 -9h10Z" fill="${P.orange}"/><text x="${r1(clamp(bx, 60, w - 60))}" y="${top - 16}" text-anchor="middle" font-size="12" font-weight="700" fill="${P.orange}">${c.t('sf_best', { t: `${c.dayName(c.dayKey(tt))} ${c.hourOnly(tt)}` })}</text>`; }
   // the tide over the bars, on a casing of the card's colour (on the green of a good hour it read at 2.9:1)
-  return `<svg viewBox="0 0 ${r1(w)} ${h}" width="${r1(w)}" height="${h}" role="img" aria-label="${esc(c.t('sf_out_k'))}">${ticks}${bars}<path d="${tide}" fill="none" stroke="var(--vc-carte)" stroke-width="4.5" stroke-linejoin="round"/><path d="${tide}" fill="none" stroke="${P.t2}" stroke-width="1.5" stroke-opacity=".8"/>${star}</svg>`;
+  return `<svg viewBox="0 0 ${r1(w)} ${h}" width="${r1(w)}" height="${h}" role="img" aria-label="${esc(c.t('sf_out_k'))}">${nights}${ticks}${bars}<path d="${tide}" fill="none" stroke="var(--vc-carte)" stroke-width="4.5" stroke-linejoin="round"/><path d="${tide}" fill="none" stroke="${P.t2}" stroke-width="1.5" stroke-opacity=".8"/>${star}</svg>`;
 }
 // Old dashboards may still name the two standalone pages. Keep the requested starting view.
 function marineConfig(config) {

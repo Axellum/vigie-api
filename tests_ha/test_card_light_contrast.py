@@ -36,6 +36,9 @@ GROUNDS = ("#ffffff", "#fafafa")
 TEXT_MIN = 4.5
 # The inks of the style sheet (`--vc-*` of `_render`) its words are written in; `filet`, `creux` and `sur` are no ink of a word.
 SHEET_INKS = ("texte", "t2", "t3", "t4", "accent", "pluie", "vent")
+# The tints a page writes a word or a figure in (a level, a verdict, a rain, a step of the altitude ramp), whether or not the
+# demo's answers draw one: each reads at 4.5:1 on both light cards too.
+TEXT_TINTS = ("vert", "jaune", "orange", "rouge", "violet", "pluieFaible", "pluieForte", "inconnu")
 # Boxes whose words are written over a drawing of their own, laid under them (the scene at the head of the Sea page, dark in both
 # themes): what lies under those words is measured in a browser (`tools/card_contrast.py`).
 OVER_A_DRAWING = ("mc-scene",)
@@ -90,7 +93,9 @@ def demo(place: str) -> dict[str, Any]:
     record = json.loads((DEMO / f"{place}.json").read_text(encoding="utf-8"))
     answer = record["answer"]
     if answer.get("warnings"):
-        answer["warnings"]["vigilances"] = (record.get("vigilances") or {}).get("fr", answer["warnings"].get("vigilances"))
+        answer["warnings"]["vigilances"] = (record.get("vigilances") or {}).get(
+            "fr", answer["warnings"].get("vigilances")
+        )
     page = record.get("place_page") or {}
     return {
         "name": record["place"]["name"],
@@ -156,7 +161,23 @@ def over(top: tuple[float, ...], under: tuple[float, ...], alpha: float) -> tupl
 class Inks(HTMLParser):
     """Each text of a page, the ink it is written in and the ground of its own box, when the page writes them itself."""
 
-    VOID = {"br", "img", "input", "hr", "meta", "link", "path", "line", "circle", "rect", "polyline", "polygon", "ellipse", "stop", "use"}
+    VOID = {
+        "br",
+        "img",
+        "input",
+        "hr",
+        "meta",
+        "link",
+        "path",
+        "line",
+        "circle",
+        "rect",
+        "polyline",
+        "polygon",
+        "ellipse",
+        "stop",
+        "use",
+    }
 
     def __init__(self, sheet: dict[str, str]) -> None:
         super().__init__(convert_charrefs=True)
@@ -226,12 +247,16 @@ class Inks(HTMLParser):
         own = next((f for f in reversed(self.stack) if "ground" in f or "halo" in f), None)
         if own is not None and "halo" not in own and own["ground"] is None:
             return
-        drawn = any(f["tag"] == "svg" for f in self.stack[self.stack.index(own) + 1 if own else 0 : self.stack.index(ink) + 1])
+        drawn = any(
+            f["tag"] == "svg" for f in self.stack[self.stack.index(own) + 1 if own else 0 : self.stack.index(ink) + 1]
+        )
         if drawn and own is not None and "halo" not in own:
             return  # a drawing inside a box: what lies under its words is the drawing's (measured in a browser)
         if drawn and own is None and ink["ink"][:3] == self.paper:
             return  # a word in the card's own white inside a drawing: written on a shape of it (measured in a browser)
-        self.found.append({"words": words[:40], "ink": ink["ink"], "alpha": alpha, "own": own and (own.get("halo") or own["ground"])})
+        self.found.append(
+            {"words": words[:40], "ink": ink["ink"], "alpha": alpha, "own": own and (own.get("halo") or own["ground"])}
+        )
 
 
 def low_texts(html: str, sheet: dict[str, str]) -> list[str]:
@@ -264,15 +289,17 @@ def test_each_text_of_the_light_theme_reads_at_4_5_to_1_outside_the_home_page(pl
     assert not low, json.dumps(low, ensure_ascii=False, indent=1)
 
 
-def test_the_inks_of_the_light_style_sheet_read_at_4_5_to_1() -> None:
+def test_the_inks_of_the_light_style_sheet_and_its_tints_read_at_4_5_to_1() -> None:
     palette = render("chamonix", 480)["palette"]
-    for name in SHEET_INKS:
-        ink = rgb(palette[name])
+    inks = {name: palette[name] for name in SHEET_INKS + TEXT_TINTS}
+    inks.update({f"ramp[{i}]": v for i, v in enumerate(palette["ramp"])})
+    for name, value in inks.items():
+        ink = rgb(value)
         assert ink is not None
         for ground in GROUNDS:
             g = rgb(ground)
             assert g is not None
-            assert contrast(ink, g) >= TEXT_MIN, (name, palette[name], ground)
+            assert contrast(ink, g) >= TEXT_MIN, (name, value, ground)
 
 
 def test_the_test_sees_a_pale_text_and_a_pale_chip() -> None:

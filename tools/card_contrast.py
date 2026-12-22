@@ -20,7 +20,8 @@ in its Relief and Isolines styles, in the card's view and over the whole coast) 
   top of the sand, reads against the side it stands out from). Under 3:1 it fails (WCAG 1.4.11), unless its colour is the
   palette's own rule, hollow or ground (`filet`, `creux`, `sur`, the card's: the separators, the empty part of a gauge, the
   casing that parts a line from what it crosses), which carry no meaning and stay in the ground it is laid on, or it belongs to
-  a drawing (a weather pictogram, the painted scene of the Sea page). The words of a disabled control are not measured.
+  a drawing (a weather pictogram, the painted scene of the Sea page). A filled mark with an edge of its own is read by that
+  edge (the pale snow of the light theme). The words of a disabled control are not measured.
 - The tide field of the Map page is drawn by MapLibre in a canvas: each of its line layers is shown alone, and every pixel it
   changes is compared with the same pixel without it (its colour and opacity laid on that pixel, the tenth percentile reported:
   the line's weakest stretch, without the anti-aliased edges).
@@ -129,6 +130,7 @@ LINES = r"""([MARK, BAR, RULES]) => {
   const clipOf = (e) => { for (let n = e.parentElement; n; n = n.parentElement) { const s = getComputedStyle(n); if (/(hidden|auto|scroll|clip)/.test(s.overflowX + s.overflowY) && !(n instanceof SVGElement)) return n.getBoundingClientRect(); } return null; };
   let id = 0;
   for (const e of root.querySelectorAll('path,line,polyline,polygon,circle,ellipse,rect')) {
+    let edge = 0;  // the stroke measured on this shape, if any: a filled mark with an edge is read by its edge
     const fills = e.tagName !== 'line' && e.tagName !== 'polyline';
     if (!shown(e) || e.closest('defs,clipPath,mask,pattern,marker,symbol')) continue;
     const st = getComputedStyle(e), o = opac(e);
@@ -152,6 +154,7 @@ LINES = r"""([MARK, BAR, RULES]) => {
         }
         if (pts.length) {
           e.setAttribute('data-cs', ++id);
+          edge = id;
           out.push({ id, kind: 'stroke', picto: picto(e), where: path(e), ink: stroke.slice(0, 3), a: +(stroke[3] * Number(st.strokeOpacity) * o).toFixed(3), width: +sw.toFixed(2), pts, dash: st.strokeDasharray !== 'none' });
         }
       }
@@ -160,7 +163,7 @@ LINES = r"""([MARK, BAR, RULES]) => {
       const x = box.left + box.width / 2, y = box.top + box.height / 2;
       if (keep(x, y)) {
         e.setAttribute('data-cm', ++id);
-        out.push({ id, kind: 'mark', picto: picto(e), where: path(e), ink: fill.slice(0, 3), a: +(fill[3] * Number(st.fillOpacity) * o).toFixed(3), width: +Math.min(box.width, box.height).toFixed(2), pts: [[x, y]] });
+        out.push({ id, edge, kind: 'mark', picto: picto(e), where: path(e), ink: fill.slice(0, 3), a: +(fill[3] * Number(st.fillOpacity) * o).toFixed(3), width: +Math.min(box.width, box.height).toFixed(2), pts: [[x, y]] });
       }
     }
   }
@@ -296,6 +299,8 @@ def measure_view(page: Any, rules: list[list[int]]) -> dict[str, list[dict[str, 
         rule = any(max(abs(a - b) for a, b in zip(ln["ink"], c, strict=True)) <= 2 for c in rules)
         out_l.append(
             {
+                "id": ln["id"],
+                "edge": ln.get("edge", 0),
                 "kind": ln["kind"],
                 "where": ln["where"],
                 "ink": hexa(ln["ink"]),
@@ -312,6 +317,10 @@ def measure_view(page: Any, rules: list[list[int]]) -> dict[str, list[dict[str, 
                 "at": [pts[0][0], pts[0][1]],
             }
         )
+    # A filled mark with an edge of its own (the pale snow of the light theme) is read by that edge where the edge reads.
+    edges = {ln["id"]: ln["ratio"] for ln in out_l if ln["kind"] == "stroke"}
+    for ln in out_l:
+        ln["edged"] = bool(ln["edge"]) and edges.get(ln["edge"], 0) >= LINE_MIN
     return {"texts": out_t, "lines": out_l}
 
 
@@ -641,7 +650,7 @@ def main(argv: list[str] | None = None) -> int:
         *(
             {"what": "line", **ln}
             for ln in report["lines"]
-            if ln["ratio"] < LINE_MIN and not ln["rule"] and not ln["picto"]
+            if ln["ratio"] < LINE_MIN and not ln["rule"] and not ln["picto"] and not ln["edged"]
         ),
         *(
             {"what": "tide", "view": t["view"], "zoom": t["zoom"], "style": t["style"], "layer": t["layer"], **i}
