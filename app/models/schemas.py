@@ -1345,21 +1345,29 @@ class PointsPlace(BaseModel):
         description="3-hour forecast steps from +72 h to day 7 (+168 h) when `medium_range=true` and available; null otherwise",
     )
     daily: list[DailyForecast] = Field(default_factory=list, description="The days from today on (`days` of them at most)")
+    temp_hourly: Optional[TempHourly] = Field(
+        default=None,
+        description="The air temperature at the start of each hour of the forecast (14 days at most) from the hour in progress, "
+        "as `temp_hourly` of `/v1/point?compact=false&elevation=` (the same hours, sources and seams). Only in the entry of a "
+        "place asked with an altitude; null there when no provider gave hourly temperatures",
+    )
     elevation_m: Optional[int] = Field(
         default=None,
         description="Altitude (m) the weather of the place is computed for: the third number of its `at=lat,lon,elevation`, snapped "
         "to 50 m as `coordinates.elevation_m` of `/v1/point?elevation=` (current, hours and days at that height, the same values "
         "and the same caches, the weather code of now read on the radar as there). Only in the entry of a place asked with an "
-        "altitude, which also gets `cloud_low_pct` in its hours; "
+        "altitude, which also gets `cloud_low_pct` in its hours and `temp_hourly`; "
         "a client that asked one and finds no `elevation_m` is talking to an instance that does not take it",
     )
 
     @model_serializer(mode="wrap")
     def _without_height_reads_as_before(self, handler: SerializerFunctionWrapHandler):  # no return type: the JSON schema stays the model's
-        """A place asked without an altitude reads as it always did: no ``elevation_m``, no ``cloud_low_pct`` in its hours."""
+        """A place asked without an altitude reads as it always did: no ``elevation_m``, no ``temp_hourly``, no ``cloud_low_pct``
+        in its hours."""
         data = handler(self)
         if self.elevation_m is None:
             data.pop("elevation_m", None)
+            data.pop("temp_hourly", None)
             for key in ("hourly", "medium_hourly"):
                 for hour in data.get(key) or ():
                     hour.pop("cloud_low_pct", None)

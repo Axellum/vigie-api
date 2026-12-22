@@ -53,9 +53,12 @@ second area opened within a minute waited 40 to 54 s for one of its ends (measur
    `radar_utc`, `radar_*_mm_h`) that point 1 of the decision leaves out; not the link of the radar tiles. A place without an
    altitude keeps the model's code of now and its `rain_nowcast` without the radar, as it always did (point 3).
 2. **Such a place says its altitude** (`elevation_m`, the snapped one) and gives the low cloud cover of its hours (`cloud_low_pct`),
-   which the section draws. A client that asked an altitude and finds no `elevation_m` is talking to an instance without this
+   which the section draws, and the hour by hour temperature over the days of `/v1/point?compact=false&elevation=`
+   (`temp_hourly`: the same hours, values and seams), which the curve of the days at the top draws (added the same day, after
+   a review found the app's top lost that curve). A client that asked an altitude and finds no `elevation_m` is talking to an instance without this
    amendment, and reads `/v1/point` instead.
-3. **A place asked without an altitude reads as it always did, byte for byte**: no `elevation_m`, no `cloud_low_pct` (the site, the
+3. **A place asked without an altitude reads as it always did, byte for byte**: no `elevation_m`, no `cloud_low_pct`, no
+   `temp_hourly` (the site, the
    Home Assistant card and the screens read this route; `tests/test_points_elevation.py` compares two answers with the ones recorded
    before the change).
 4. The limits of the server in front of the API are unchanged: the top and the foot are one request of `/v1/points` (20 a minute
