@@ -216,6 +216,10 @@ def test_only_sea_is_in_the_page_bar_and_the_tabs_share_the_beach() -> None:
     assert 'data-marine-hour="1" aria-pressed="true"' in out["later"]
     assert 'data-marine-profile="1" aria-pressed="true"' in out["ride"]
     assert "nd" in text(out["wind"]) and "km/h" in text(out["windKmh"])
+    # The spread of the gusts is the difference of the two figures written, in either unit.
+    for key, unit in (("wind", "nd"), ("windKmh", "km/h")):
+        mean, gust, spread = (int(re.search(rf"{word} (\d+) {unit}", text(out[key])).group(1)) for word in ("Vent", "Rafales", "Écart des rafales"))
+        assert spread == gust - mean
     assert 'data-marine-unit="1" aria-pressed="true"' in out["windKmh"]
     out = render(None, error="unknown_command")
     assert "Pas de plage à montrer ici" in text(out["surf"]) and "Pas de plage à montrer ici" in text(out["plage"])
