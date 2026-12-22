@@ -110,11 +110,29 @@ def test_the_beaches_and_ski_areas_are_pills_of_the_list_of_the_towns() -> None:
     temp = round(BIARRITZ["current"]["temp_c"])
     assert first["labels"][2:] == [f"Iraty (domaine skiable) : {temp}°"]
     names = re.findall(r'<span class="nm">(.*?)</span>', first["html"])
-    assert names[:2] == ["Bayonne", "Ciboure"] and names[2].startswith("<svg") and names[2].endswith("Iraty")
+    assert names == ["Bayonne", "Ciboure", "Iraty"]
+    # the towns have no mark; the ski area has its own, before its weather
+    assert re.findall(r'<span class="tpl([^"]*)">(<span class="pm">)?', first["html"]) == [("", ""), ("", ""), (" pl-ski_area", '<span class="pm">')]
     # without the village, the beach has its room
     alone = run(PLACES, places(zoom=10, features=bayonne_alone()))["out"][0]
     assert alone["ids"] == ["Baiona@43.520,-1.475", IRATY[0], HENDAYE[0]]
     assert alone["labels"][1:] == [f"Iraty (domaine skiable) : {temp}°", f"Plage de Hendaye (plage) : {temp}°"]
+
+
+def test_a_beach_has_a_flag_and_a_ski_area_its_peaks_on_a_band_the_width_counts() -> None:
+    out = run("""
+      const c = makeContext('fr', true, 480, { point: null }, { type: 'custom:vigie-card' });
+      const r = { kind: 'cloud', temp: 12 };
+      return [null, 'beach', 'ski_area'].map((k) => ({ html: pillHtml(c, 'Iraty', r, k), w: pillWidth(r, 'Iraty', k) }));
+    """, {})
+    town, beach, ski = out
+    assert 'class="pm"' not in town["html"]
+    assert beach["html"].startswith('<span class="tpl pl-beach"><span class="pm"><svg') and ski["html"].startswith('<span class="tpl pl-ski_area"><span class="pm"><svg')
+    marks = [re.search(r'<span class="pm">(.*?)</span>', x["html"])[1] for x in (beach, ski)]  # type: ignore[index]
+    assert marks[0] != marks[1]
+    # the flag is white on the band: no colour of a bathing flag, which the list of the places does not say
+    assert set(re.findall(r"#[0-9a-f]{3,6}", marks[0])) == {"#fff"}
+    assert [beach["w"], ski["w"]] == [town["w"] + 25] * 2
 
 
 def test_a_beach_from_the_zoom_of_a_village_a_ski_area_from_a_towns_and_asked_again_only_out_of_the_box() -> None:
