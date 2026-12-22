@@ -9,7 +9,8 @@ a pill of the season: the avalanches) and Tokyo (abroad, the home page of the wo
 this machine, opens it in Chromium (Playwright) for each place, in French and in English, and sets the card from 300 to 720 px
 wide (the widget of the Windows app is 300 px, a phone 340 to 400, a column of a desktop 339 to 560), then the home page from 640 to 960 px
 (a section of a desktop's dashboard), its head judged too: no two of its parts on each other, no tab too narrow for its name or
-its icon (`HEAD_CLASH`), with the card's pill and with the longest pill of a warning (`LONG_PILL`). The home page, in each style
+its icon (`HEAD_CLASH`), with the card's pill and with the longest pill of a warning (`LONG_PILL`), this last
+one from 300 to 480 px as well, beside a long date (`LONG_DATE`). The home page, in each style
 of its forecasts (`forecast_style`: the clouds, then the classic tiles, then the drawn sky) and in some of its other settings
 (`VARIANTS`: the hours and the days in two styles, the tallest rain and wind of each style, the drawn sky in figures alone,
 the days alone), fails when:
@@ -92,6 +93,19 @@ WIDE_WIDTHS = (640, 660, 700, 780, 830, 880, 960)
 LONG_PILL = r"""(c) => { const w = c._data.warnings || {}; c._dataKept = c._data;
   c._data = { ...c._data, warnings: { ...w, max_level: 'orange', vigilances: [{ id: 'fit', level: 'orange', phenomenon: 'coastal' }] } };
   c._render(); }"""
+# The same pill on a narrow card, beside a long date ("Mercredi 15 septembre", "Wednesday September 15"): it went over the day of
+# the week up to 390 px, unseen (its column ends on the right, and what goes over its left does not count in `scrollWidth`; 2026-12-22).
+# `LONG_DATE` puts that day of the week and that month in the head until `DATE_BACK`; the number of the day stays the one of the record.
+NARROW_WIDTHS = tuple(w for w in WIDTHS if w <= 480)
+LONG_DATE = r"""() => {
+  const p = Intl.DateTimeFormat.prototype, kept = globalThis.__dateFormat ||= Object.getOwnPropertyDescriptor(p, 'format');
+  const long = new Date(Date.UTC(2026, 8, 30, 12));
+  Object.defineProperty(p, 'format', { ...kept, get() {
+    const own = kept.get.call(this), o = this.resolvedOptions();
+    return (o.weekday || o.month) && !o.day && !o.year && !o.hour ? () => own(long) : own;
+  } });
+}"""
+DATE_BACK = "() => Object.defineProperty(Intl.DateTimeFormat.prototype, 'format', globalThis.__dateFormat)"
 # A long name of a place, whole in the head of a page beside the longest pill, on a phone's card and on a wide one ("Chamonix-Mont-Bl…" on
 # a phone of 360 px, seen on 2026-12-22): measured by a Range, and on its two lines. Only the name is judged there (`HEAD_CLASH` judges
 # the rest of the head of a wide card, above). A card of a single page has no tabs beside its name.
@@ -431,8 +445,21 @@ def main(argv: list[str] | None = None) -> int:
                         row.append(
                             f"{width}:{judge(page, width, f'{place}_{lang}_wide_pill_{width}', found, args.out, problems)}"
                         )
-                    card.evaluate("(c) => { c._data = c._dataKept; c._render(); }")
                     print(f"{place} {lang} wide, long pill: {' '.join(row)}")
+                    # On a narrow card, beside a long date too.
+                    page.evaluate(LONG_DATE)
+                    row = []
+                    for width in NARROW_WIDTHS:
+                        set_width(page, width)
+                        card.evaluate("(c) => c._render()")
+                        found = [] if card.evaluate("(c) => !!c.shadowRoot.querySelector('.entete .pastille')") else ["no pill"]
+                        found += card.evaluate(HEAD_CLASH)
+                        row.append(
+                            f"{width}:{judge(page, width, f'{place}_{lang}_narrow_pill_{width}', found, args.out, problems)}"
+                        )
+                    page.evaluate(DATE_BACK)
+                    card.evaluate("(c) => { c._data = c._dataKept; c._render(); }")
+                    print(f"{place} {lang} narrow, long pill: {' '.join(row)}")
                     # Long names of a place, on the home page and on another (its head has no clock), then alone on a card of one page.
                     if place == "chamonix":
                         named = card.evaluate("(c) => c._config")
