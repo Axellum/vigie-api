@@ -44,7 +44,7 @@ vm.runInContext(fs.readFileSync(process.argv[1], 'utf8'), context, { filename: '
 context.__input = input;
 process.stdout.write(vm.runInContext(`(() => {
   const i = __input, all = ['home', 'details', 'alerts', 'sea', 'normal'];
-  const c = makeContext(i.lang, true, i.width, i.data, { type: 'custom:vigie-card', _pages: all });
+  const c = makeContext(i.lang, true, i.width, i.data, { type: 'custom:vigie-card', _pages: all, ...(i.config || {}) });
   if (i.squeeze) c.squeeze = i.squeeze;  // what the card measured the home page over by (see _render)
   if (i.now_less) c.nowLess = i.now_less;  // a line of "now" measured cut (see _render)
   const card = new VigieCard();
@@ -58,12 +58,12 @@ process.stdout.write(vm.runInContext(`(() => {
 
 
 def render(point: dict[str, Any], *, lang: str = "fr", width: int = 374, now: int = EVENING, warnings: dict[str, Any] | None = None,
-           squeeze: int = 0, now_less: int = 0, again: tuple[int, ...] = ()) -> dict[str, Any]:
+           squeeze: int = 0, now_less: int = 0, again: tuple[int, ...] = (), config: dict[str, Any] | None = None) -> dict[str, Any]:
     data = {"point": point, "forest_fire": None, "warnings": warnings, "earthquakes": None, "tides": None, "normals": None}
     result = subprocess.run(
         ["node", "-e", RUNNER, str(CARD_FILE)],
         input=json.dumps({"lang": lang, "width": width, "now_ms": now * 1000, "data": data, "squeeze": squeeze, "now_less": now_less,
-                          "again": list(again)}),
+                          "again": list(again), "config": config}),
         capture_output=True, text=True, encoding="utf-8", check=False,
     )
     assert result.returncode == 0, result.stderr
@@ -180,8 +180,8 @@ def test_a_home_page_still_over_at_its_tightest_brings_its_blocks_closer_then_fl
     """The rain of the hour and the pill of the season at once (the demo recorded on 2026-12-15): at its tightest a phone's card
     was still 5 px over at Biarritz, 10 at Chamonix at 300 px (the pill on two lines), and scrolled. What the card measures over
     once the page is tight goes to the gaps between its blocks (4 px, 2 at least), then to the curve of the days (18 px at
-    most, 12 until the headers of the strips of 2026-12-20); a page tight at once is drawn as before, and the words of the blocks
-    stay as they are."""
+    most, 12 until the headers of the strips of 2026-12-20), then to the hours (18 px at most); a page tight at once is drawn as
+    before, and the words of the blocks stay as they are."""
     point = with_sunshine(ANGOULEME, [6.0] * 10)
     out = render(point, squeeze=100, again=(100, 103, 120, 1000))  # tight (rest 60), then 0, 3, 20 and 900 px over in all
     tight, same, closer, flatter, flattest = out["home"], *out["again"]
@@ -189,9 +189,53 @@ def test_a_home_page_still_over_at_its_tightest_brings_its_blocks_closer_then_fl
     assert [gap(p) for p in (tight, same, closer, flatter, flattest)] == [4, 4, 3, 2, 2]  # five gaps: 1 px closer each gives 5
     days = [heights(p)[1] for p in (tight, same, closer, flatter, flattest)]
     assert days == [days[0]] * 3 + [days[0] - 10, days[0] - 18]  # 20 px: 10 from the gaps, 10 from the days; never more than 18
-    assert len({heights(p)[0] for p in (tight, flattest)}) == 1  # the hours as they were
+    hours = [heights(p)[0] for p in (tight, same, closer, flatter, flattest)]
+    assert hours == [hours[0]] * 4 + [hours[0] - 18]  # the hours as they were, until the days have nothing left
     assert text(tight) == text(flattest)
     assert heights(render(point, squeeze=1000)["home"]) == heights(tight)  # tight at once: nothing measured over after it
+
+
+GAP = re.compile(r'<div class="pile" style="gap:(\d+)px">')
+
+
+def test_past_the_days_the_hours_of_the_clouds_give_their_veil_then_their_curve() -> None:
+    """Snow in the hour, the pill of the avalanches on two lines and the hours of the clouds (the demo recorded on 2026-12-22):
+    the card was 7 px over at 300 px, 13 with the wind in a curve, with nothing left to give back. The hours do: the veil of
+    their rain first (10 of its 30 px), then their curve, 8 px at most, never flat; with a rain that has no veil, the curve alone."""
+    point = with_sunshine(ANGOULEME, [6.0] * 10)
+    # Five gaps: 10 px, and the days 18: what is over 28 px comes from the hours.
+    out = render(point, squeeze=100, again=(128, 135, 141, 300))["again"]
+    first = heights(out[0])
+    assert [first[0] - heights(p)[0] for p in out] == [0, 7, 13, 18] and len({heights(p)[1] for p in out}) == 1
+    curve = lambda page: page.split('data-defil="h"')[1]  # noqa: E731
+    line = lambda page: re.search(r'<path d="([^"]+)" fill="none" stroke="url\(#[^"]+" stroke-width="4"', curve(page)).group(1)  # noqa: E731
+    assert line(out[1]) == line(out[0]) != line(out[2])  # 7 px: the veil alone
+    ys = [float(y) for y in re.findall(r"[ ,](-?[\d.]+)(?= |C|$)", line(out[3]))]
+    assert max(ys) - min(ys) > 5  # still a curve, not a flat line
+    ribbon = render(point, squeeze=100, again=(128, 300), config={"rain_style": "ribbon"})["again"]
+    assert heights(ribbon[0])[0] - heights(ribbon[1])[0] == 8
+    assert text(out[0]) == text(out[3])
+
+
+def test_days_at_their_least_height_leave_what_is_missing_to_the_hours_at_once() -> None:
+    """The days in the drawn sky and the classic ones have no curve left to flatten on a tight page: counted as if they had, the
+    card ran out of drawings still 4 px over."""
+    point = with_sunshine(ANGOULEME, [6.0] * 10)
+    for style in ("sky", "classic"):
+        out = render(point, squeeze=130, again=(130, 144), config={"hours_style": "clouds", "days_style": style})["again"]
+        assert [heights(out[0])[0] - heights(p)[0] for p in out] == [0, 4], style  # 14 px: 10 from the gaps, 4 from the hours
+
+
+def test_a_home_page_without_the_band_of_the_sky_is_tighter_as_soon_as_it_is_measured_still_over() -> None:
+    """The band of the sky on one line gives back 36 to 46 px before the page is drawn tighter; a page that does not show it waited
+    for px it never had (3 to 4 px over in the snow of 2026-12-22, and nothing done about it)."""
+    point = with_sunshine(ANGOULEME, [6.0] * 10)
+    blocks = {"home_blocks": ["now", "rain_hour", "hours", "days", "season"]}
+    gap = lambda page: int(GAP.search(page).group(1))  # noqa: E731
+    bare = render(point, squeeze=60, again=(60, 63), config=blocks)["again"]  # rest 20, then 3 px measured over
+    whole = render(point, squeeze=60, again=(60, 63))["again"]
+    assert [gap(p) for p in bare] == [6, 4] and "4px 12px" in bare[1]
+    assert [gap(p) for p in whole] == [6, 6]  # with the band, as before
 
 
 def test_the_gusts_of_the_days_have_their_own_line_in_the_columns_and_go_once_the_curves_are_at_their_flattest() -> None:
@@ -211,7 +255,8 @@ def test_the_gusts_of_the_days_have_their_own_line_in_the_columns_and_go_once_th
 def test_on_a_phone_now_stands_in_a_column_with_its_gauges_beside() -> None:
     """Sketch A of 2026-12-01: four gauges beside now. On a phone's card (under 448 px inside) now is a column, icon and
     temperature over the words, which leaves the gauges the room of their words (measured on the demo, 300 to 480 px); from 448 px
-    now is a line and the gauges 212 px wide; under 340 px, all a little smaller."""
+    now is a line and the gauges 212 px wide, 220 px on a card of 520 px or more ("NW · gusts 44" went 0.3 px past its gauge, which put the four of
+    them under now and the page 19 px over, 2026-12-22); under 340 px, all a little smaller."""
     for width in (339, 374, 412):
         home = render(ANGOULEME, width=width)["home"]
         assert '<div class="now col">' in home and ('class="jauges petites mini"' in home) == (width < 340)
@@ -219,6 +264,8 @@ def test_on_a_phone_now_stands_in_a_column_with_its_gauges_beside() -> None:
         assert "Bruine faible" in now and "ressenti 8°" in now and "12 km/h" in now and "SO · raf. 22" in now
     wide = render(ANGOULEME, width=480)["home"]
     assert '<div class="now col">' not in wide and '<div class="jauges" style="width:212px">' in wide
+    for width in (520, 560, 608):
+        assert '<div class="jauges" style="width:220px">' in render(ANGOULEME, width=width)["home"], width
 
 
 def test_a_text_of_now_measured_cut_puts_the_gauges_under_it_in_a_row() -> None:

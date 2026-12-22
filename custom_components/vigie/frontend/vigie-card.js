@@ -2320,8 +2320,10 @@ const LIGHT_ROWS = 17;
 // each (see `skyHours`), the peak of each day written in W/m² (not the peak of a day already lit when the strip starts: its
 // light is already there). `cut`: a flatter curve, that many px less (the card has a fixed size; at most 26). Since 2026-12-12
 // ("less crowded, like Meridien"): an hour a column of 52 px or more, 2 px between the columns, a larger icon (28 px),
-// temperature (15 px) and wind (13 px).
-function hoursBlock(c, w, cut = 0) {
+// temperature (15 px) and wind (13 px). `give`: what the page still misses once nothing else gives back (`pageHome`), taken from
+// the veil of the rain first (10 of its 30 px at most, the days' own is 16 px on a tight page), then from the curve, 8 px more at
+// most (10 px high at least: 4 degrees between two hours are still a slope).
+function hoursBlock(c, w, cut = 0, give = 0) {
   const S = hourSlots(c, w);
   if (!S) return '';
   const P = c.P, list = S.slots, n = list.length, cw = w / S.shown, wa = cw * n, hh = 22;
@@ -2344,8 +2346,9 @@ function hoursBlock(c, w, cut = 0) {
   const hasA = said.some(Boolean);
   // Under the header (`hh`) the body of the strip: the rain (`zone`), its amount or its chance (`yA`), the wind (`yWind`).
   // The rain and the wind in the ways of the card (`rain_style`, `wind_style`): the veil and the figures unless it says others.
-  const RW = c.rainOf('clouds'), WW = c.windOf('clouds');
-  const zone = CLOUD_ZONE[RW] === 1 ? 30 : CLOUD_ZONE[RW], yR = 108 - cut + D, yA = yR + zone + 3, yWind = yA + (hasA ? 16 : 1), Hb = yWind + (WW === 'figures' ? 32 : WIND_H[WW] + 4), H = hh + Hb;
+  const RW = c.rainOf('clouds'), WW = c.windOf('clouds'), thin = CLOUD_ZONE[RW] === 1 ? Math.min(10, give) : 0;
+  if (give > thin) cut = Math.min(34, cut + give - thin);
+  const zone = CLOUD_ZONE[RW] === 1 ? 30 - thin : CLOUD_ZONE[RW], yR = 108 - cut + D, yA = yR + zone + 3, yWind = yA + (hasA ? 16 : 1), Hb = yWind + (WW === 'figures' ? 32 : WIND_H[WW] + 4), H = hh + Hb;
   const temps = list.map((x) => x.t), mn = Math.min(...temps), mx = Math.max(...temps);
   const amp = Math.max(4, mx - mn), low = (mn + mx) / 2 - amp / 2; // at least 4 °C from top to bottom: 2° must not look like a fall
   const pts = temps.map((t, i) => ({ x: cw * (i + 0.5), y: 66 - cut - ((t - low) / amp) * (44 - cut) }));
@@ -4112,7 +4115,9 @@ function homeNow(c, w, withGauges = true) {
       `${gauges(c, tiny ? 'petites mini' : 'petites', w - col - 8)}</div>`;
   }
   const k = clamp(w / 448, 0.8, c.wide ? 1.25 : 1);
-  const beside = withGauges && !less ? gauges(c, '', 212) : '';
+  // Wider by up to 8 px where now has room to spare: "NW \u00b7 gusts 44" went 0.3 px past its gauge at 560 px, and a word of a gauge
+  // measured cut draws the four of them under now, 28 px more for the page (2026-12-22).
+  const beside = withGauges && !less ? gauges(c, '', 212 + clamp(w - 480, 0, 8)) : '';
   const now = `<div class="now" style="min-height:${Math.round(64 * k)}px">${icon(P, m.kind, Math.round(54 * k))}${temp(Math.round(52 * k))}<div class="now-t">${words(k)}</div>${beside}</div>`;
   return withGauges && less ? `${now}${gauges(c, 'quatre')}` : now;
 }
@@ -4541,7 +4546,8 @@ function chancesBlock(c, w, from = null) {
 // the rain of the hour and the pill of the season at once on a phone's card, 5 to 10 px over, seen in the demo recorded on
 // 2026-12-15), the blocks closer still, 2 px apart at least (not on a wide card), then the curve of the days flatter, 18 px at
 // most (12 until the headers of the strips, 2026-12-20, left a card of 640 px with the longest pill of a warning 5 px over; the
-// clouds' days: the classic and the sky's are at their least height by then, only the gaps give back). A wide card has its gauges
+// clouds' days: the classic and the sky's are at their least height by then), then the hours of the clouds, 18 px at most (the
+// snow of 2026-12-22, `give`). A wide card has its gauges
 // in a row under the band of the sky, with the clouds and the freezing level. The hours and the days each in their style
 // (`c.styles`), only the blocks the card shows (`c.blocks`): a strip alone takes what the other gave back or left (the clouds keep
 // their height when the page leaves room, and so does the sky since 2026-12-13: only the classic grows).
@@ -4556,9 +4562,12 @@ function pageHome(c) {
   if (cutD < 0 && sD !== 'classic') cutD = 0;
   // What is still missing after the two curves is taken first from the hours' band of the sun, down to the 34 px it had before it
   // drew the real height of the sun (2026-12-14); then the days leave out the line of the gusts, and so on.
-  const over = Math.max(0, less - cutH - cutD), give = sH === 'sky' && hoursOn ? Math.min(SKY_SUN.hours - SKY_SUN.hoursLeast, over) : 0;
-  const rest = over - give, line = rest > 16; // past the line of the gusts of the days, the band of the sky on one line
-  const snug = rest > 52; // past the band of the sky on one line (it gives back 36 to 46 px), tighter still
+  const over = Math.max(0, less - cutH - cutD), sun = sH === 'sky' && hoursOn ? Math.min(SKY_SUN.hours - SKY_SUN.hoursLeast, over) : 0;
+  const rest = over - sun, line = rest > 16; // past the line of the gusts of the days, the band of the sky on one line
+  // Past the band of the sky on one line (it gives back 36 to 46 px), tighter still. A page without that band has nothing to give
+  // back there: tighter as soon as the card measures it still over (`c.lineFrom`, as `c.snugFrom` below; 3 to 4 px in the snow).
+  if (line && c.lineFrom === undefined) c.lineFrom = rest;
+  const snug = rest > 52 || (line && !on('sky_band') && rest > c.lineFrom);
   // What the card measures still missing once the page is `snug` (`c.snugFrom`: the squeeze it was first drawn so with, in this
   // drawing of the card): the gaps between the blocks first, then the curve of the days. The words of the blocks stay as they are.
   if (snug && c.snugFrom === undefined) c.snugFrom = rest;
@@ -4569,7 +4578,11 @@ function pageHome(c) {
   // Missing less than what the band on one line gives back: a pixel or two from each gap (a storm and an earthquake at once, 1 px over).
   const near = line || rest <= 0 ? 0 : Math.min(2, Math.ceil(rest / Math.max(1, gaps)));
   const closer = c.wide || !deep ? 0 : Math.min(2, Math.ceil(deep / Math.max(1, gaps)));
-  const flat = Math.min(18, Math.max(0, deep - closer * gaps));
+  const flat = sD === 'clouds' && daysOn ? Math.min(18, Math.max(0, deep - closer * gaps)) : 0; // the other days are at their least
+  // The curve of the days is 6 px high by then: what is missing after it comes from the hours of the clouds, 18 px at most
+  // (`hoursBlock`). Snow in the hour beside the pill of the avalanches left the card 7 px over at 300 to 360 px and at 700 px, 13 with
+  // the veil of the rain and the curve of the wind (the demo recorded on 2026-12-22).
+  const give = sH === 'clouds' && hoursOn ? Math.min(18, Math.max(0, deep - closer * gaps - flat)) : sun;
   const H = { clouds: hoursBlock, classic: hoursClassic, sky: hoursSky }[sH] || hoursBlock, D = { clouds: daysBlock, classic: daysClassic, sky: daysSky }[sD] || daysBlock;
   const hours = hoursOn ? H(c, W, cutH, give) : '', days = daysOn ? D(c, W, dayCols(W), cutD + flat, rest) : '';
   const band = on('sky_band') ? skyBand(c, W, line ? 'ligne' : c.wide ? 64 : 60) : '';
@@ -13452,7 +13465,8 @@ class VigieCard extends HTMLElement {
       seaTiles.outerHTML = c.beachTilesAt(c.tilesLevel);
     }
     // The home page fits the card without scrolling: drawn a few px too tall (fonts, a long header, a pill of the season), it is
-    // drawn again with flatter curves, by what it is over as measured here, at most four times (the blocks round their
+    // drawn again with flatter curves, by what it is over as measured here, at most eight times (four until the snow of
+    // 2026-12-22 left 1 to 4 px in some mixes of styles: a step may give back less than it is asked; the blocks round their
     // heights; the last steps of `pageHome` give back what is measured over once the page is at its tightest, `deep`; nothing to
     // measure while the card is hidden).
     // The lines of "now" and its gauges are measured the same way: one cut (a longer word than in French, a wider font) draws
