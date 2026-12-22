@@ -12118,7 +12118,7 @@ class VigieCard extends HTMLElement {
     return (this._config?._pages || []).includes('sea') && !this._at;
   }
   _mapOpenMountain(id) {
-    const t = this._sheetPlace();
+    const sel = this._mapSel, t = sel?.kind === 'town' ? { ...sel.town, id: sel.id } : this._sheetPlace();
     if (t?.id !== id) return;
     const area = t.own ? placeSheetsKept.get(`${this._mapKey()}|${id}`)?.data?.area?.id : id; // a mountain kept: the area its sheet found
     if (area) this._openArea(t, area);
