@@ -9038,11 +9038,12 @@ function beachPart(c, t) {
 function skiPart(c, t) {
   const M = t.extra, P = c.P;
   if (!M) return `<div class="fpart">${c.t(t.extraFailed ? 'mp_part_failed' : 'mp_ski_loading')}</div>`;
-  const near = t.own && M.area?.name ? `<b>${esc(M.area.name)}</b>${num(M.area.distance_km) ? ` ${c.t('nearby_km', { km: c.fmt(M.area.distance_km) })}` : ''}` : ''; // the ski area these altitudes are those of
+  const near = t.own && M.area?.name ? `<b>${esc(M.area.name)}</b>${num(M.area.distance_km) && M.area.distance_km >= 1 ? ` ${c.t('nearby_km', { km: c.fmt(M.area.distance_km) })}` : ''}` : ''; // the ski area these altitudes are those of
   if (!altitude(M.top_m)) return `<div class="fpart">${t.own && !M.area ? c.t('mp_own_no_alt', { km: OWN_AREA_KM }) : `${near ? `${near} · ` : ''}${c.t('mp_ski_no_alt')}`}</div>`;
   const temp = (pt) => (num(pt?.current?.temp_c) ? ` <b style="color:${tempColour(P, pt.current.temp_c)}">${c.deg(pt.current.temp_c)}°</b>` : '');
-  const rows = [`${c.t('mp_ski_top')} ${metres(c, M.top_m)}${temp(M.top)}`];
-  if (altitude(M.base_m) && M.base_m < M.top_m) rows.push(`${c.t('mp_ski_foot')} ${metres(c, M.base_m)}${temp(M.base)}`);
+  const whole = (words) => `<span style="white-space:nowrap">${words}</span>`; // an altitude and its temperature on one line
+  const rows = [whole(`${c.t('mp_ski_top')} ${metres(c, M.top_m)}${temp(M.top)}`)];
+  if (altitude(M.base_m) && M.base_m < M.top_m) rows.push(whole(`${c.t('mp_ski_foot')} ${metres(c, M.base_m)}${temp(M.base)}`));
   const L = (Array.isArray(M.snow?.levels) ? M.snow.levels : []).filter((l) => l && num(l.elevation_m) && num(l.depth_cm));
   let snow = '';
   if (L.length) {

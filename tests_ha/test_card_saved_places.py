@@ -262,6 +262,8 @@ def test_a_mountain_kept_says_none_only_when_the_ski_areas_were_read() -> None:
         assert "Pas de domaine skiable connu à moins de 10 km" in text(out["sheet"]) and "data-open-mountain" not in out["sheet"] and out["types"] == ["ski_areas"]
     failed = drawn(script, [CHALET], near=None, top=1500)  # not read: nothing is said of what is there
     assert "Pas encore lu : nouvel essai dans une minute." in text(failed["sheet"]) and "Pas de domaine" not in text(failed["sheet"])
+    here = drawn(script, [CHALET], near=[{**area, "distance_km": 0.4}], top=1500)
+    assert "Iraty · Sommet 1 500 m" in text(here["sheet"])  # in the area: no distance
     bare = drawn(script, [CHALET], near=[{**area, "distance_km": 4.2}], top=None)
     assert "Iraty à 4 km · Ce domaine n’a pas d’altitude connue." in text(bare["sheet"]) and "data-open-mountain" in bare["sheet"]
 
