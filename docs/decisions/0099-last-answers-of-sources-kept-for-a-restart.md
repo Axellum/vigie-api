@@ -80,6 +80,21 @@ is down during a deployment, its answer is gone until it comes back: the warning
    would be read back as 8 hours old and not served. The age of a copy is therefore at most 15 minutes more than the truth, never
    less.
 
+## Amendment of 2026-12-22: when the database is locked
+
+On 2026-12-21, 40 s after a restart, the answers of 14 countries were not kept (`database is locked`), in two groups of 7 at 5 s
+from each other: 7 writes waited in the 8 threads of the process, the whole `busy_timeout`, twice. Another writer held the lock for
+about 10 s, on a disk with much more to write than usual. The likely one, not observed directly, is the first pass of the archive
+of the warnings after a restart: it writes every warning in force again (about 2,700) and did so in one transaction.
+
+- The archive writes 250 warnings a transaction and leaves the lock 120 ms between two. One pass at a time: two
+  passes in batches could otherwise mix, and the older one put back the former text of a warning. An
+  answer does not wait for the pass of another one.
+- The kept answers are written one at a time (`KeptAnswers.keep`): one thread at most waits for the lock, and the
+  other reads wait for their turn without a thread. An answer that finds the
+  database locked waits in memory with those that come after it, the newest per key, and is tried again for about ten minutes,
+  outside the read it comes from. A restart during that time loses it, as before.
+
 ## Measurements
 
 No real source was read for this decision. The sizes below come from the answers recorded for the tests of each source: every
