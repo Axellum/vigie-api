@@ -140,6 +140,9 @@ def wfs_params(today: str) -> dict[str, str]:
 class AtmoPollenCollector(BaseCollector[dict[str, PollenCommune]]):
     """The pollen index of every commune of metropolitan France and Corsica, from today (Atmo France / AASQA)."""
 
+    # Published once a day, and the service takes 5 to over 30 s to answer: nobody waits for it once it has answered (ADR 0112).
+    refresh_behind_s = 3 * 3600.0
+
     def __init__(self, http_client: Optional[httpx.AsyncClient] = None) -> None:
         super().__init__(
             provider_id=PROVIDER_ID,

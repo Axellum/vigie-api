@@ -273,6 +273,9 @@ class BaseCollector(ABC, Generic[T]):
     # never in the public lists: ``GET /v1/providers``, ``GET /v1/health`` and the hourly history. The reader of the pre-alert
     # pilot, which is for testers who are told what it is, not for the public (ADR 0011, amendment 5).
     listed: ClassVar[bool] = True
+    # For how long after the end of its lifetime an answer is still served at once while it is read again behind the caller (ADR 0112).
+    # 0: the caller waits for the provider, the rule for everything a delay could matter to (the warnings, the hazards, the weather).
+    refresh_behind_s: ClassVar[float] = 0.0
 
     def __init__(
         self,
@@ -772,6 +775,14 @@ class BaseCollector(ABC, Generic[T]):
             self._count_miss(miss_reason)
             raise CollectorUnavailableError(self._circuit_open_message(cache_key))
 
+        if allow_stale and not force_refresh:
+            expired = self._servable_while_read_again(cache_key)
+            if expired is not None:
+                self._start_upstream(cache_key, ttl_seconds, kwargs)
+                failing = self.consecutive_failures > 0
+                metrics.record_provider_cache_outcome(self.provider_id, "stale" if failing else "behind")
+                return Fetched(expired.value, stale=failing)
+
         try:
             value = await self._coalesced_upstream(cache_key, ttl_seconds, kwargs)
             self._count_miss(miss_reason)
@@ -796,6 +807,25 @@ class BaseCollector(ABC, Generic[T]):
                 self.redact(f"Collector {self.name} failed: {type(exc).__name__}: {exc}")
             ) from exc
 
+    def _servable_while_read_again(self, cache_key: str) -> Optional[CacheEntry[T]]:
+        """The expired entry a caller gets at once while the provider is read again (``refresh_behind_s``, ADR 0112), or ``None`` when
+        the caller waits: nothing held, or its lifetime ended too long ago.
+
+        While the provider keeps failing (the last failure is recent), the entry is served at once too, whatever its age, flagged
+        stale by the caller: waiting for one more failure would end with the same entry.
+        """
+        if self.refresh_behind_s <= 0:
+            return None
+        entry = self._cache.get(cache_key)
+        if entry is None:
+            return None
+        if clock.monotonic() <= entry.fresh_until + self.refresh_behind_s:
+            return entry
+        failing = self.consecutive_failures > 0 and self.last_failure_utc is not None
+        if failing and clock.wall() - self.last_failure_utc <= self.refresh_behind_s:
+            return entry
+        return None
+
     async def _coalesced_upstream(self, cache_key: str, ttl_seconds: float, kwargs: dict[str, Any]) -> T:
         """Return the answer of the upstream request for ``cache_key``, starting it only if none is running.
 
@@ -803,6 +833,10 @@ class BaseCollector(ABC, Generic[T]):
         that hangs up) leaves the others waiting for the answer, and the answer is cached even when
         nobody waits for it any more.
         """
+        return await asyncio.shield(self._start_upstream(cache_key, ttl_seconds, kwargs))
+
+    def _start_upstream(self, cache_key: str, ttl_seconds: float, kwargs: dict[str, Any]) -> "asyncio.Task[T]":
+        """The task of the upstream request for ``cache_key``: the one running, else a new one."""
         loop = asyncio.get_running_loop()
         task = self._inflight.get(cache_key)
         if task is not None and (task.done() or task.get_loop() is not loop):
@@ -813,7 +847,7 @@ class BaseCollector(ABC, Generic[T]):
             task = loop.create_task(self._upstream(cache_key, ttl_seconds, kwargs))
             self._inflight[cache_key] = task
             task.add_done_callback(lambda done, key=cache_key: self._upstream_done(key, done))
-        return await asyncio.shield(task)
+        return task
 
     def _upstream_done(self, cache_key: str, task: "asyncio.Task[T]") -> None:
         """Forget a finished upstream request and mark its error as retrieved (every waiter may be gone)."""

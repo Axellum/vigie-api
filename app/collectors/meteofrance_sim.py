@@ -114,6 +114,9 @@ def parse_sim(content: bytes) -> SoilMoistureGrid:
 class MeteoFranceSimCollector(BaseCollector[SoilMoistureGrid]):
     """The last 60 days of the soil moisture of every cell of SIM2 (Météo-France)."""
 
+    # One file a day, of the day before: the last one is served while the next is looked for (ADR 0112).
+    refresh_behind_s = 3 * 3600.0
+
     def __init__(self, http_client: Optional[httpx.AsyncClient] = None) -> None:
         super().__init__(
             provider_id=PROVIDER_ID,
