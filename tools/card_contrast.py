@@ -1,0 +1,574 @@
+"""Measure, at the pixel, the contrast of every text and every line of the dashboard card, page by page, in both themes.
+
+    python tools/build_card_demo.py _site
+    python tools/card_contrast.py _site --out contrast-report [--widths 480 1280] [--shots]
+
+The demo (`demo/`, built by `tools/build_card_demo.py`) draws the card of this commit on answers recorded at Biarritz, Chamonix
+and Tokyo. This script serves the built folder, opens it in Chromium (Playwright) in the light theme on two card backgrounds
+(`#FFFFFF`, Home Assistant's light card, and `#FAFAFA`, its light page) and in the dark theme on the demo's own (`#19232E`),
+at each width asked, and walks every page and tab: Home (in its three forecast styles), Details, Place (each of its tabs), Sea
+(each beach, Beach with and without what the sea is made of, Surf, Wind), Map (with the tide field of the public instance,
+in its Relief and Isolines styles) and Mountain (each tab).
+
+- A text is measured as the audit of 2026-12-20 did (WCAG 2.x relative luminance): its computed colour (with its opacity, and
+  `fill` for an SVG text) is laid on each pixel of its box in a capture where every text is transparent; the median ratio of
+  those pixels is its contrast. Under 4.5:1 it fails, whatever its size.
+- A line is an SVG shape that draws a stroke (a curve, an axis, a tick, a ring, a dash), a small filled SVG mark (a dot, a key of
+  a legend, at most `MARK_PX` across) or a thin HTML bar (`BAR_PX` thick at most, no text of its own). Its colour is laid on the
+  pixels under points spread along it, in a capture where texts, strokes and those marks are transparent; the median is its
+  contrast. Under 3:1 it fails (WCAG 1.4.11), unless its colour is the palette's own rule or hollow (`filet`, `creux`: the
+  separators and the empty part of a gauge), which carry no meaning.
+- The tide field of the Map page is drawn by MapLibre in a canvas: each of its line layers is shown alone, and every pixel it
+  changes is compared with the same pixel without it (its colour and opacity laid on that pixel, the tenth percentile reported:
+  the line's weakest stretch, without the anti-aliased edges).
+
+The JSON report lists every measure (`texts`, `lines`, `tides`) and the failures (`failing`); `--shots` writes a capture of
+each view. Exit status 1 when anything fails, 0 otherwise, 2 for a bad call. The Map page reads its background from
+OpenFreeMap and the tide field from the public Vigie instance (a few requests, the grid kept in memory): without the network,
+its tide part says so and is skipped.
+"""
+
+from __future__ import annotations
+
+import argparse
+import io
+import json
+import re
+import sys
+import urllib.request
+from collections.abc import Sequence
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+from PIL import Image
+from playwright.sync_api import sync_playwright
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from card_demo_fit import serve, set_width, show_beach  # noqa: E402
+
+TEXT_MIN = 4.5
+LINE_MIN = 3.0
+# A filled SVG mark at most this wide and high is a dot or a key (bigger, it is an area: a bar, a band, an icon).
+MARK_PX = 12
+# An HTML box with a background, no text and at most this thick is a bar or a rule.
+BAR_PX = 4
+SCHEMES = (("light", "#FFFFFF"), ("light", "#FAFAFA"), ("dark", None))
+PLACES = {
+    "biarritz": ("home", "details", "place", "sea", "map"),
+    "chamonix": ("home", "details", "place", "mountain"),
+    "tokyo": ("home", "place", "sea"),
+}
+FORECAST_STYLES = ("clouds", "classic", "sky")
+SEA_TABS = (("plage", False), ("plage", True), ("surf", False), ("wind", False))
+MOUNTAIN_TABS = ("domain", "avalanche", "altitude")
+TIDE_STYLES = ("shaded", "isolines")
+TIDE_LAYERS = ("tide-field-contour", "tide-field-iso", "tide-field-bm", "tide-field-pm", "tide-field-ribbon")
+INSTANCE = "https://vigie.auxfilsdesidees.fr"
+AGENT = "vigie-card-contrast-check"
+
+# Texts, their boxes and their colours; the boxes covered, cut or scrolled away are left out (as the audit did).
+TEXTS = r"""() => {
+  const c = document.querySelector('vigie-card'), sr = c.shadowRoot, out = [];
+  const rgba = (s) => { const m = String(s).match(/rgba?\(([^)]+)\)/); if (!m) return null; const a = m[1].split(/[ ,/]+/).filter(Boolean).map(Number); return [a[0], a[1], a[2], a.length > 3 ? a[3] : 1]; };
+  const opac = (e) => { let o = 1; for (let n = e; n && n.nodeType === 1; n = n.parentNode) o *= Number(getComputedStyle(n).opacity); return o; };
+  const root = sr.querySelector('.root') || sr;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    const txt = n.textContent.replace(/\s+/g, ' ').trim();
+    if (!txt) continue;
+    const el = n.parentElement, st = getComputedStyle(el);
+    if (st.visibility === 'hidden' || st.display === 'none' || el.closest('style,script')) continue;
+    const svg = el instanceof SVGElement;
+    const col = rgba(svg ? st.fill : st.color);
+    if (!col) continue;
+    const a = col[3] * opac(el) * (svg ? Number(st.fillOpacity) : 1);
+    if (a < 0.05) continue;
+    const r = document.createRange(); r.selectNodeContents(n);
+    for (const q of r.getClientRects()) {
+      if (q.width < 2 || q.height < 4) continue;
+      const hit = sr.elementsFromPoint(q.left + q.width / 2, q.top + q.height / 2);
+      if (!hit.includes(el)) continue;
+      const cls = (e) => (e.getAttribute && (e.getAttribute('class') || '').split(' ')[0]) || (e.tagName || '').toLowerCase();
+      out.push({ txt: txt.slice(0, 40), where: cls(el) + '<' + cls(el.parentElement || el), ink: col.slice(0, 3), a: +a.toFixed(3),
+        size: parseFloat(st.fontSize), weight: st.fontWeight, x: q.left, y: q.top, w: q.width, h: q.height });
+      break;
+    }
+  }
+  return out;
+}"""
+
+# Lines: SVG strokes (points spread along each shape), small filled SVG marks and thin HTML bars (their middle line). Each is
+# marked (`data-cc`) so the capture of the ground can hide it.
+LINES = r"""([MARK, BAR]) => {
+  const c = document.querySelector('vigie-card'), sr = c.shadowRoot, out = [];
+  const root = sr.querySelector('.root') || sr;
+  const rgba = (s) => { const m = String(s).match(/rgba?\(([^)]+)\)/); if (!m) return null; const a = m[1].split(/[ ,/]+/).filter(Boolean).map(Number); return [a[0], a[1], a[2], a.length > 3 ? a[3] : 1]; };
+  const opac = (e) => { let o = 1; for (let n = e; n && n.nodeType === 1 && n !== sr; n = n.parentNode) o *= Number(getComputedStyle(n).opacity); return o; };
+  const shown = (e) => { for (let n = e; n && n.nodeType === 1; n = n.parentNode) { const s = getComputedStyle(n); if (s.display === 'none' || s.visibility === 'hidden') return false; } return true; };
+  const vw = innerWidth, vh = innerHeight;
+  const cls = (e) => (e.getAttribute && (e.getAttribute('class') || '').split(' ')[0]) || (e.tagName || '').toLowerCase();
+  const path = (e) => { const p = []; for (let n = e, i = 0; n && n.nodeType === 1 && i < 4; n = n.parentElement, i++) p.push(cls(n)); return p.join('<'); };
+  const inside = (x, y) => x >= 0 && y >= 0 && x < vw && y < vh;
+  const picto = (e) => { for (let n = e; n && n.nodeType === 1; n = n.parentElement) if (n instanceof SVGGElement && /^v[a-z]$/.test(n.getAttribute('class') || '')) return true; return false; };
+  // the box that clips this element (a strip that scrolls, a page): points outside it are not seen
+  const clipOf = (e) => { for (let n = e.parentElement; n; n = n.parentElement) { const s = getComputedStyle(n); if (/(hidden|auto|scroll|clip)/.test(s.overflowX + s.overflowY) && !(n instanceof SVGElement)) return n.getBoundingClientRect(); } return null; };
+  let id = 0;
+  for (const e of root.querySelectorAll('path,line,polyline,polygon,circle,ellipse,rect')) {
+    if (!shown(e) || e.closest('defs,clipPath,mask,pattern,marker,symbol')) continue;
+    const st = getComputedStyle(e), o = opac(e);
+    const stroke = rgba(st.stroke), fill = rgba(st.fill);
+    const ctm = e.getScreenCTM(); if (!ctm) continue;
+    const scale = Math.sqrt(Math.abs(ctm.a * ctm.d - ctm.b * ctm.c)) || 1;
+    const sw = parseFloat(st.strokeWidth) * scale;
+    const box = e.getBoundingClientRect();
+    const clip = clipOf(e);
+    const keep = (x, y) => inside(x, y) && (!clip || (x >= clip.left && x <= clip.right && y >= clip.top && y <= clip.bottom));
+    if (stroke && st.stroke !== 'none' && stroke[3] * Number(st.strokeOpacity) * o >= 0.12 && sw >= 0.75) {
+      let len = 0; try { len = e.getTotalLength(); } catch (err) { len = 0; }
+      if (len > 0) {
+        const n = Math.max(3, Math.min(24, Math.round(len * scale / 6))), pts = [];
+        for (let i = 0; i < n; i++) {
+          const p = e.getPointAtLength(len * (i + 0.5) / n), q = new DOMPoint(p.x, p.y).matrixTransform(ctm);
+          if (keep(q.x, q.y)) pts.push([q.x, q.y]);
+        }
+        if (pts.length) {
+          e.setAttribute('data-cc', ++id);
+          out.push({ id, kind: 'stroke', picto: picto(e), where: path(e), ink: stroke.slice(0, 3), a: +(stroke[3] * Number(st.strokeOpacity) * o).toFixed(3), width: +sw.toFixed(2), pts, dash: st.strokeDasharray !== 'none' });
+        }
+      }
+    }
+    if (fill && st.fill !== 'none' && !st.fill.startsWith('url') && fill[3] * Number(st.fillOpacity) * o >= 0.12 && box.width > 0.5 && box.height > 0.5 && box.width <= MARK && box.height <= MARK) {
+      const x = box.left + box.width / 2, y = box.top + box.height / 2;
+      if (keep(x, y)) {
+        if (!e.hasAttribute('data-cc')) e.setAttribute('data-cc', ++id);
+        out.push({ id: Number(e.getAttribute('data-cc')), kind: 'mark', picto: picto(e), where: path(e), ink: fill.slice(0, 3), a: +(fill[3] * Number(st.fillOpacity) * o).toFixed(3), width: +Math.min(box.width, box.height).toFixed(2), pts: [[x, y]] });
+      }
+    }
+  }
+  for (const e of root.querySelectorAll('*')) {
+    if (e instanceof SVGElement || e.childElementCount || (e.textContent || '').trim() || !shown(e)) continue;
+    const st = getComputedStyle(e), bg = rgba(st.backgroundColor), box = e.getBoundingClientRect();
+    if (!bg || bg[3] * opac(e) < 0.12 || st.backgroundImage !== 'none') continue;
+    const thin = Math.min(box.width, box.height), long = Math.max(box.width, box.height);
+    if (thin <= 0.5 || thin > BAR || long < 6) continue;
+    const across = box.width >= box.height, pts = [], clip = clipOf(e);
+    for (let i = 0; i < 6; i++) {
+      const x = across ? box.left + box.width * (i + 0.5) / 6 : box.left + box.width / 2, y = across ? box.top + box.height / 2 : box.top + box.height * (i + 0.5) / 6;
+      if (inside(x, y) && (!clip || (x >= clip.left && x <= clip.right && y >= clip.top && y <= clip.bottom))) pts.push([x, y]);
+    }
+    if (!pts.length) continue;
+    e.setAttribute('data-cc', ++id);
+    out.push({ id, kind: 'bar', picto: false, where: path(e), ink: bg.slice(0, 3), a: +(bg[3] * opac(e)).toFixed(3), width: +thin.toFixed(2), pts });
+  }
+  return out;
+}"""
+
+HIDE_TEXTS = "*{color:transparent!important;-webkit-text-fill-color:transparent!important}svg text,svg tspan{fill:transparent!important}"
+HIDE_LINES = (
+    HIDE_TEXTS
+    + "svg *{stroke:transparent!important}[data-cc]{fill:transparent!important;background:transparent!important;background-color:transparent!important}"
+)
+ADD_STYLE = """(css) => { const sr = document.querySelector('vigie-card').shadowRoot; const s = document.createElement('style'); s.id = 'cc-hide'; s.textContent = css; sr.appendChild(s); }"""
+DROP_STYLE = """() => { const sr = document.querySelector('vigie-card').shadowRoot; sr.getElementById('cc-hide')?.remove(); sr.querySelectorAll('[data-cc]').forEach((e) => e.removeAttribute('data-cc')); }"""
+
+
+def _lin(v: np.ndarray) -> np.ndarray:
+    v = v / 255.0
+    return np.where(v <= 0.04045, v / 12.92, ((v + 0.055) / 1.055) ** 2.4)
+
+
+def luminance(rgb: np.ndarray) -> np.ndarray:
+    """WCAG relative luminance of an array of sRGB colours (..., 3), 0-255."""
+    lin = _lin(rgb.astype(float))
+    return 0.2126 * lin[..., 0] + 0.7152 * lin[..., 1] + 0.0722 * lin[..., 2]
+
+
+def ratio(ink: np.ndarray, ground: np.ndarray) -> np.ndarray:
+    """Contrast ratio of an ink over each ground colour."""
+    a, b = luminance(ink), luminance(ground)
+    return (np.maximum(a, b) + 0.05) / (np.minimum(a, b) + 0.05)
+
+
+def laid(ink: Sequence[float], alpha: float, ground: np.ndarray) -> np.ndarray:
+    """The colour an ink of this opacity makes on each ground pixel."""
+    return np.asarray(ink, dtype=float) * alpha + ground.astype(float) * (1 - alpha)
+
+
+def capture(page: Any) -> np.ndarray:
+    """The page as RGB pixels, at the device scale of 1."""
+    return np.asarray(Image.open(io.BytesIO(page.screenshot(full_page=True))).convert("RGB"))
+
+
+def hexa(rgb: Any) -> str:
+    return "#" + "".join(f"{int(round(v)):02x}" for v in rgb)
+
+
+def palette_rules(card: Path, theme: str) -> list[list[int]]:
+    """The palette's colours that carry no meaning, as RGB: the separators (`filet`), a gauge's hollow (`creux`) and the card's
+    own ground (`sur`, the casing that parts a line from what it crosses). Read from the card's source (a module: its
+    `PALETTES` is not seen from the page)."""
+    text = card.read_text(encoding="latin-1")
+    block = text[text.index("const PALETTES = {") :]
+    block = block[: block.index("\n};")]
+    part = block[block.index("light: {") :] if theme == "light" else block[: block.index("light: {")]
+    out = []
+    for name in ("filet", "creux", "sur"):
+        m = re.search(name + r": '(#[0-9A-Fa-f]{6})'", part)
+        if m:
+            out.append([int(m.group(1)[i : i + 2], 16) for i in (1, 3, 5)])
+    return out
+
+
+def measure_view(page: Any, rules: list[list[int]]) -> dict[str, list[dict[str, Any]]]:
+    """Every text and line of the page shown, with its contrast."""
+    page.evaluate("() => window.scrollTo(0, 0)")
+    texts = page.evaluate(TEXTS)
+    page.evaluate(ADD_STYLE, HIDE_TEXTS)
+    ground = capture(page)
+    page.evaluate(DROP_STYLE)
+    lines = page.evaluate(LINES, [MARK_PX, BAR_PX])
+    page.evaluate(ADD_STYLE, HIDE_LINES)
+    ground_lines = capture(page)
+    page.evaluate(DROP_STYLE)
+    h, w = ground.shape[:2]
+    out_t = []
+    for t in texts:
+        x0, y0 = max(0, int(t["x"])), max(0, int(t["y"]))
+        x1, y1 = min(w, int(np.ceil(t["x"] + t["w"]))), min(h, int(np.ceil(t["y"] + t["h"])))
+        if x1 <= x0 or y1 <= y0:
+            continue
+        px = ground[y0:y1, x0:x1].reshape(-1, 3)
+        r = ratio(laid(t["ink"], t["a"], px), px)
+        out_t.append(
+            {
+                "txt": t["txt"],
+                "where": t["where"],
+                "ink": hexa(t["ink"]),
+                "a": t["a"],
+                "size": t["size"],
+                "ground": hexa(px.mean(axis=0)),
+                "ratio": round(float(np.median(r)), 2),
+                "p10": round(float(np.percentile(r, 10)), 2),
+                "box": [round(t["x"]), round(t["y"]), round(t["w"]), round(t["h"])],
+            }
+        )
+    out_l = []
+    for ln in lines:
+        pts = [(int(x), int(y)) for x, y in ln["pts"] if 0 <= int(x) < w and 0 <= int(y) < h]
+        if not pts:
+            continue
+        px = np.array([ground_lines[y, x] for x, y in pts])
+        r = ratio(laid(ln["ink"], ln["a"], px), px)
+        rule = any(max(abs(a - b) for a, b in zip(ln["ink"], c, strict=True)) <= 2 for c in rules)
+        out_l.append(
+            {
+                "kind": ln["kind"],
+                "where": ln["where"],
+                "ink": hexa(ln["ink"]),
+                "a": ln["a"],
+                "width": ln["width"],
+                "dash": ln.get("dash", False),
+                "rule": rule,
+                "picto": bool(ln.get("picto")),
+                "ground": hexa(px.mean(axis=0)),
+                "ratio": round(float(np.median(r)), 2),
+                "min": round(float(r.min()), 2),
+                "at": [pts[0][0], pts[0][1]],
+            }
+        )
+    return {"texts": out_t, "lines": out_l}
+
+
+# ---- the tide field of the Map page ----------------------------------------------------------------------------------------
+_grids: dict[str, bytes] = {}
+
+
+def tide_meta() -> dict[str, Any] | None:
+    """The tide field's metadata from the public instance, its grid served by this page (`/cc-tide-grid`)."""
+    try:
+        req = urllib.request.Request(f"{INSTANCE}/v1/tides/field", headers={"User-Agent": AGENT})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            meta = json.loads(r.read())
+    except OSError as err:
+        print(f"tide field unavailable ({err}): its lines are not measured", file=sys.stderr)
+        return None
+    meta["status"] = "ok"
+    meta["grid_url"] = "/cc-tide-grid?" + meta["grid_url"].split("?", 1)[1]
+    return meta
+
+
+def serve_grid(route: Any) -> None:
+    query = route.request.url.split("?", 1)[1]
+    if query not in _grids:
+        req = urllib.request.Request(f"{INSTANCE}/v1/tides/field/grid?{query}", headers={"User-Agent": AGENT})
+        with urllib.request.urlopen(req, timeout=60) as r:
+            _grids[query] = r.read()
+    route.fulfill(status=200, body=_grids[query], headers={"content-type": "application/octet-stream"})
+
+
+PATCH_TIDE = """(meta) => { const h = document.querySelector('vigie-card')._hass; if (!h || h.__cc) return; const o = h.callWS.bind(h);
+  h.callWS = async (m) => (m && m.type === 'vigie/card/tide_field' ? JSON.parse(JSON.stringify(meta)) : o(m)); h.__cc = true; }"""
+TIDE_READY = """() => { const c = document.querySelector('vigie-card'), m = c._gl; if (!m || !c._glReady || !m.getLayer('tide-field-pm')) return false;
+  const s = m.getSource('vigie-tide-vector') || Object.values(m.style?.sourceCaches || {}).length; return !!c._tideDrawn && m.loaded() && m.areTilesLoaded(); }"""
+
+
+def show_only(page: Any, layer: str | None) -> None:
+    """Show one tide layer (or none) and wait for the map to draw."""
+    page.evaluate(
+        """([only, all]) => { const m = document.querySelector('vigie-card')._gl; for (const id of all) if (m.getLayer(id)) m.setLayoutProperty(id, 'visibility', only === id ? 'visible' : 'none'); m.triggerRepaint(); }""",
+        [layer, list(TIDE_LAYERS) + ["tide-field-casing", "tide-field-pm-glow", "tide-field-extrusion"]],
+    )
+    page.wait_for_function("() => document.querySelector('vigie-card')._gl.loaded()", timeout=20_000)
+    page.wait_for_timeout(700)
+
+
+def tide_paint(page: Any, layer: str) -> dict[str, Any]:
+    return page.evaluate(
+        """(id) => { const m = document.querySelector('vigie-card')._gl; const t = m.getLayer(id).type;
+        const p = (k) => { try { return m.getPaintProperty(id, k); } catch (e) { return null; } };
+        return t === 'circle' ? { color: p('circle-color'), opacity: p('circle-opacity') } : { color: p('line-color'), opacity: p('line-opacity') }; }""",
+        layer,
+    )
+
+
+def canvas_box(page: Any) -> tuple[int, int, int, int]:
+    b = page.evaluate(
+        "() => { const r = document.querySelector('vigie-card')._gl.getCanvas().getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }"
+    )
+    return int(b[0]) + 1, int(b[1]) + 1, int(b[2]) - 2, int(b[3]) - 2
+
+
+def measure_tides(page: Any) -> list[dict[str, Any]]:
+    """Each tide layer of each style alone, against the map without it, pixel by pixel."""
+    out = []
+    for style in TIDE_STYLES:
+        page.evaluate("(s) => document.querySelector('vigie-card')._tideChooseStyle(s)", style)
+        page.wait_for_timeout(1500)
+        x, y, w, h = canvas_box(page)
+        show_only(page, None)
+        bare = capture(page)[y : y + h, x : x + w].astype(int)
+        for layer in TIDE_LAYERS:
+            show_only(page, layer)
+            # the casing of the light theme goes with its line (it is drawn under it)
+            if layer in ("tide-field-iso", "tide-field-bm"):
+                page.evaluate(
+                    "() => { const m = document.querySelector('vigie-card')._gl; if (m.getLayer('tide-field-casing')) m.setLayoutProperty('tide-field-casing', 'visibility', 'visible'); }"
+                )
+            if layer == "tide-field-pm":
+                page.evaluate(
+                    "() => { const m = document.querySelector('vigie-card')._gl; if (m.getLayer('tide-field-pm-glow')) m.setLayoutProperty('tide-field-pm-glow', 'visibility', 'visible'); }"
+                )
+            page.wait_for_timeout(500)
+            drawn = capture(page)[y : y + h, x : x + w].astype(int)
+            changed = np.abs(drawn - bare).sum(axis=2) > 24
+            paint = tide_paint(page, layer)
+            n = int(changed.sum())
+            row = {"style": style, "layer": layer, "pixels": n, "paint": paint}
+            if n >= 20:
+                inks = paint["color"]
+                inks = (
+                    [inks] if isinstance(inks, str) else [v for v in json.dumps(inks).split('"') if v.startswith("#")]
+                )
+                opacity = paint["opacity"]
+                alpha = (
+                    float(opacity)
+                    if isinstance(opacity, (int, float))
+                    else max(
+                        float(v)
+                        for v in json.dumps(opacity).replace("[", ",").replace("]", ",").split(",")
+                        if v.strip().replace(".", "", 1).isdigit() and float(v) <= 1
+                    )
+                )
+                ground = bare[changed]
+                for ink in inks:
+                    rgb = [int(ink[i : i + 2], 16) for i in (1, 3, 5)]
+                    # where the line's own casing or glow lies under it, the ground is that casing (light theme)
+                    under = drawn[changed] if layer in ("tide-field-iso", "tide-field-bm", "tide-field-pm") else ground
+                    r = ratio(laid(rgb, alpha, ground), ground)
+                    r_cased = ratio(laid(rgb, alpha, under), under) if under is not ground else r
+                    row.setdefault("inks", []).append(
+                        {
+                            "ink": ink,
+                            "a": alpha,
+                            "p10": round(float(np.percentile(r, 10)), 2),
+                            "median": round(float(np.median(r)), 2),
+                            "p10_on_casing": round(float(np.percentile(r_cased, 10)), 2),
+                        }
+                    )
+            out.append(row)
+        show_only(page, "__all__")
+        page.evaluate(
+            """(all) => { const m = document.querySelector('vigie-card')._gl; for (const id of all) if (m.getLayer(id)) m.setLayoutProperty(id, 'visibility', 'visible'); }""",
+            list(TIDE_LAYERS) + ["tide-field-casing", "tide-field-pm-glow", "tide-field-extrusion"],
+        )
+    return out
+
+
+# ---- walking the pages -----------------------------------------------------------------------------------------------------
+def go(page: Any, target: str, more: dict[str, Any] | None = None) -> bool:
+    shown = page.evaluate(
+        """async ([p, more]) => { const c = document.querySelector('vigie-card'); c._go(p); if (more) { Object.assign(c, more); c._render(); }
+        await new Promise((r) => setTimeout(r, 500)); if (more) { Object.assign(c, more); c._render(); } await new Promise((r) => setTimeout(r, 250));
+        return c._page === p; }""",
+        [target, more],
+    )
+    return bool(shown)
+
+
+def reconf(page: Any, more: dict[str, Any]) -> None:
+    page.evaluate(
+        """async (more) => { const c = document.querySelector('vigie-card'); const base = Object.fromEntries(Object.entries(c._config).filter(([k]) => !k.startsWith('_')));
+        c.setConfig({ ...base, ...more }); c._go('home'); await new Promise((r) => setTimeout(r, 400)); }""",
+        more,
+    )
+
+
+def views(page: Any, place: str, pages: tuple[str, ...]) -> Any:
+    """Each view of the place: (name, function that shows it, or None when the page is not there)."""
+    for p in pages:
+        if p == "home":
+            for s in FORECAST_STYLES:
+                yield f"home:{s}", lambda s=s: (reconf(page, {"forecast_style": s}), True)[1]
+            reconf(page, {"forecast_style": "clouds"})
+        elif p == "place":
+            if not go(page, "place"):
+                continue
+            for v in page.evaluate("() => document.querySelector('vigie-card')._placeViews || []"):
+                yield f"place:{v}", lambda v=v: go(page, "place", {"_placeView": v})
+        elif p == "sea":
+            if not go(page, "sea"):
+                continue
+            beaches = page.evaluate("() => (document.querySelector('vigie-card')._config.beaches || []).length") or 1
+            for i in range(beaches):
+                for tab, parts in SEA_TABS:
+
+                    def show(i: int = i, tab: str = tab, parts: bool = parts, many: bool = beaches > 1) -> bool:
+                        go(page, "sea")
+                        if many:
+                            try:
+                                show_beach(page, i)
+                            except Exception:  # noqa: BLE001  a beach the demo did not record
+                                return False
+                        return go(page, "sea", {"_seaTab": tab, "_seaParts": parts})
+
+                    yield f"sea:{i}:{tab}{'+parts' if parts else ''}", show
+        elif p == "mountain":
+            for t in MOUNTAIN_TABS:
+                yield f"mountain:{t}", lambda t=t: go(page, "mountain", {"_mtnTab": t})
+        else:
+            yield p, lambda p=p: go(page, p)
+
+
+def open_demo(browser: Any, base: str, place: str, theme: str, width: int, ground: str | None) -> Any:
+    vw = max(1400, width + 200)
+    context = browser.new_context(
+        viewport={"width": vw, "height": 3000}, device_scale_factor=1, reduced_motion="reduce"
+    )
+    kept = {
+        "vigie-demo": {"place": place, "theme": theme, "lang": "fr", "width": 480},
+        "vigie-card-map-layers": {"towns": True, "tide": True},
+    }
+    context.add_init_script(
+        "try { for (const [k, v] of Object.entries(%s)) localStorage.setItem(k, JSON.stringify(v)); } catch (e) {}"
+        % json.dumps(kept)
+    )
+    page = context.new_page()
+    errors: list[str] = []
+    page.on("pageerror", lambda e: errors.append(str(e)[:200]))
+    page.route("**/cc-tide-grid*", serve_grid)
+    page.goto(base + "/index.html")
+    page.wait_for_function(
+        "() => { const c = document.querySelector('vigie-card'); return c && c.shadowRoot && c.shadowRoot.querySelector('.page'); }",
+        timeout=20_000,
+    )
+    if ground:
+        page.evaluate("(g) => document.getElementById('frame').style.setProperty('--ha-card-background', g)", ground)
+    if width != 480:
+        set_width(page, width)
+    page.wait_for_timeout(300)
+    return context, page, errors
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
+    parser.add_argument("site", type=Path, help="the folder written by tools/build_card_demo.py")
+    parser.add_argument("--out", type=Path, default=Path("contrast-report"))
+    parser.add_argument("--widths", type=int, nargs="+", default=[480, 1280])
+    parser.add_argument("--themes", nargs="+", default=["light", "dark"], choices=["light", "dark"])
+    parser.add_argument("--places", nargs="+", default=list(PLACES), choices=list(PLACES))
+    parser.add_argument("--no-tides", action="store_true", help="do not measure the tide field of the Map page")
+    parser.add_argument("--shots", action="store_true", help="write a capture of each view")
+    args = parser.parse_args(argv)
+    if not (args.site / "vigie-card.js").is_file():
+        print(
+            f"{args.site} has no vigie-card.js: run python tools/build_card_demo.py {args.site} first", file=sys.stderr
+        )
+        return 2
+    args.out.mkdir(parents=True, exist_ok=True)
+    meta = None if args.no_tides else tide_meta()
+    server, base = serve(args.site)
+    report: dict[str, Any] = {"texts": [], "lines": [], "tides": [], "errors": []}
+    try:
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(
+                args=["--enable-unsafe-swiftshader", "--use-gl=angle", "--use-angle=swiftshader"]
+            )
+            for theme, ground in [s for s in SCHEMES if s[0] in args.themes]:
+                scheme = f"{theme}{ground or ''}"
+                for width in args.widths:
+                    for place in args.places:
+                        context, page, errors = open_demo(browser, base, place, theme, width, ground)
+                        if meta:
+                            page.evaluate(PATCH_TIDE, meta)
+                        rules = palette_rules(args.site / "vigie-card.js", theme)
+                        for name, show in views(page, place, PLACES[place]):
+                            if not show():
+                                continue
+                            tag = f"{scheme}/{width}/{place}/{name}"
+                            if name == "map":
+                                page.wait_for_timeout(2500)
+                            got = measure_view(page, rules)
+                            for k in ("texts", "lines"):
+                                report[k] += [{"view": tag, **r} for r in got[k]]
+                            if args.shots:
+                                (
+                                    args.out / (tag.replace("/", "_").replace(":", "-").replace("#", "") + ".png")
+                                ).write_bytes(page.screenshot(full_page=True))
+                            if name == "map" and meta:
+                                try:
+                                    page.wait_for_function(TIDE_READY, timeout=40_000)
+                                    report["tides"] += [{"view": tag, **r} for r in measure_tides(page)]
+                                except Exception as err:  # noqa: BLE001  no network, no WebGL: said, not measured
+                                    report["errors"].append(f"{tag}: tide field not measured ({str(err)[:120]})")
+                        report["errors"] += [f"{scheme}/{width}/{place}: {e}" for e in errors]
+                        context.close()
+            browser.close()
+    finally:
+        server.shutdown()
+    failing = [
+        *({"what": "text", **t} for t in report["texts"] if t["ratio"] < TEXT_MIN),
+        *(
+            {"what": "line", **ln}
+            for ln in report["lines"]
+            if ln["ratio"] < LINE_MIN and not ln["rule"] and not ln["picto"]
+        ),
+        *(
+            {"what": "tide", "view": t["view"], "style": t["style"], "layer": t["layer"], **i}
+            for t in report["tides"]
+            for i in t.get("inks", [])
+            if max(i["p10"], i["p10_on_casing"]) < LINE_MIN
+        ),
+    ]
+    report["failing"] = failing
+    (args.out / "contrast.json").write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(
+        f"texts {len(report['texts'])}, lines {len(report['lines'])}, tide layers {len(report['tides'])}: {len(failing)} under the line"
+    )
+    for e in report["errors"][:10]:
+        print("note:", e)
+    return 1 if failing else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
