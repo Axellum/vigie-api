@@ -94,7 +94,8 @@ def test_the_cursor_moves_the_pill_the_line_and_the_table() -> None:
     # the picked column of the table is the chosen hour, with its values, centred (4 columns before it on a wide card)
     picked = re.search(r'<button type="button" data-mtn-hour="30" aria-pressed="true"[^>]*>(.*?)</button>', later["page"]).group(1)
     words = text(picked)
-    assert f"{round(top[30]['temp_c'])}°" in words and f"{round(base[30]['temp_c'])}°" in words
+    written = lambda v: f"{round(v)}°".replace("-", "\u2212")  # noqa: E731  (the card writes the true minus sign)
+    assert written(top[30]["temp_c"]) in words and written(base[30]["temp_c"]) in words
     assert f">{round(top[30]['wind_kmh'])}</b>" in picked and f">/{round(top[30]['wind_gust_kmh'])}</i>" in picked
     assert f">{top[30]['freezing_level_m']}</span>" in picked  # in the colour of its step against the station (`SCALES`)
     # the hours the callback of the card redraws (a finger on the range) are the same as the page's
@@ -269,7 +270,7 @@ def test_the_word_beside_a_title_of_the_page_stays_whole() -> None:
     assert ".mtn .st{flex-wrap:wrap;height:auto;min-height:16px;row-gap:1px}" in card
     assert ".mtn .st b{min-width:0;overflow:hidden;text-overflow:ellipsis}" in card and ".mtn .st>span{flex:none;max-width:100%}" in card
     assert ".mtn .mt:not(.mtsum)>.d{display:block;overflow:visible}" in card
-    assert ".st>span{display:block;font-size:10.5px;color:var(--vc-t4);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}" in card
+    assert ".st>span{display:block;font-size:11px;color:var(--vc-t4);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}" in card
     assert "Neige au sol" in text(render({**station(), "snow": recorded("snow_chamonix_2026-11-29.json")}, tab="altitude", width=300)["page"])
 
 
@@ -367,7 +368,7 @@ def test_the_table_gives_the_precipitation_of_the_hour_at_the_top() -> None:
             mm = round(top[k]["precipitation_mm"], 1)
             figure = (str(int(mm)) if mm == int(mm) else str(mm)).replace(".", ",")
             if bars[wet.index(k)] == "#58B4FF":  # rain
-                assert re.search(rf'<b class="ton" style="--t:#[0-9a-fA-F]{{6}};--ti:#[0-9a-fA-F]{{6}}">{figure}</b>', picked), (k, picked)
+                assert re.search(rf'<b class="ton" style="--t:#[0-9a-fA-F]{{6}}">{figure}</b>', picked), (k, picked)
             else:  # snow, as its bar
                 assert f'<b style="color:#F4F7FA">{figure}</b>' in picked, (k, figure, picked)
         else:

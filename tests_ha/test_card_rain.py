@@ -135,7 +135,7 @@ def test_a_step_wet_with_no_rate_is_drawn_as_a_dashed_outline_not_as_a_rain_meas
     """The bar of a step wet with no rate known was drawn at 0.1 mm/h, the same to the pixel as a radar measuring 0.1 mm/h: a
     number made up. It is a dashed outline, not filled, as tall as the smallest bar (5 px), in the tile and in the minutes."""
     dry = {**DRY_PIAF, "rate_5m_mm_h": [0.0] * 12}
-    mark = '<i class="nr" style="height:5px;border-color:#7fd1ff"></i>'
+    mark = '<i class="nr" style="height:5px;border-color:#cfe6ff"></i>'
     out = render({**dry, **radar(True, None, None)})
     tile = out["home"][out["home"].index('<span class="bars"'):]
     assert tile.lower().startswith('<span class="bars">' + mark), tile[:160]
@@ -144,7 +144,7 @@ def test_a_step_wet_with_no_rate_is_drawn_as_a_dashed_outline_not_as_a_rain_meas
     # A rain measured at 0.1 mm/h is a bar, filled; no outline.
     measured = render({**dry, **radar(True, 0.1, None)})
     assert 'class="nr"' not in measured["home"] and 'class="nr"' not in measured["details"]
-    assert bars_of_the_hour(measured["details"])[0] == (5.0, "#7fd1ff")
+    assert bars_of_the_hour(measured["details"])[0] == (5.0, "#cfe6ff")
 
 
 @pytest.mark.parametrize(("rates", "words"), [([0.0, 0.0, 10.0, 10.0], "puis forte"), ([0.0, 1.0, 10.0], "puis faible, puis forte"),
@@ -171,7 +171,7 @@ def test_an_old_radar_image_is_left_to_the_forecast() -> None:
     assert render({**DRY_PIAF, "wet_now": True, "wet_now_source": "forecast"})["nowcast"] == 30  # not the radar's: the steps say it
 
 
-DARK_RAIN = {"light": "#7fd1ff", "moderate": "#58b4ff", "heavy": "#3a8cf0"}  # pluieFaible, pluie, pluieForte of the dark palette
+BLUES = ["#70b0ff", "#70b0ff", "#4a94ff", "#2f78f2", "#2f78f2", "#3a5bdd", "#ff8c42"]  # the classes from 1, 2, 4, 8 and 16 mm/h of the one scale
 
 
 def bars_of_the_hour(details: str) -> list[tuple[float, str]]:
@@ -188,8 +188,7 @@ def test_the_rain_of_the_hour_is_worded_and_coloured_at_2_and_8_mm_h() -> None:
     out = render({"rate_5m_mm_h": rates, "start_utc": NOW - NOW % 300})
     assert "<b>Il pleut</b><small>faible, puis forte" in out["home"]
     bars = bars_of_the_hour(out["details"])
-    words = ["light", "light", "moderate", "moderate", "moderate", "heavy", "heavy"]
-    assert [colour for _, colour in bars[:7]] == [DARK_RAIN[w] for w in words]
+    assert [colour for _, colour in bars[:7]] == BLUES
     # The bars by the square root of the rate, 36 px at a heavy rain, 18 at a moderate one (as the app), 5 to 48; 3 when dry.
     assert [height for height, _ in bars] == [13.9, 17.5, 18.0, 25.5, 35.8, 36.0, 48.0, 3.0, 3.0, 3.0, 3.0, 3.0]
     # The dashed levels at those two heights over the foot of the bars (50 px): heavy at 14, moderate at 32.

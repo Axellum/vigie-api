@@ -53,7 +53,7 @@ def test_the_thermometer_names_the_records_the_normals_and_the_day() -> None:
     assert "Novembre, records et normales" in words and "station à 2,4 km" in words
     # Each mark of the thermometer, with the day of each record of November.
     assert "27,8° record de chaleur" in words and "1er nov. 2020" in words
-    assert "-5,7° record de froid" in words
+    assert "−5,7° record de froid" in words
     assert "23 nov. 1988" in words
     assert "15,3° maximum du jour · −0,1°" in words and "10,4° minimum du jour · +2,5°" in words
     assert "15,4° normale du maximum" in words and "7,9° normale du minimum" in words

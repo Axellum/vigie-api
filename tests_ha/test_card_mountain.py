@@ -124,7 +124,7 @@ def test_the_page_of_a_station_as_the_sketch_draws_it() -> None:
     # which the temperatures say is under the foot (``test_card_mountain_freezing_guard.py``)
     assert "Iso 0 1 500 m jusqu’à 2 170 m mercredi" in words
     assert "Neige fraîche 15 cm Aujourd’hui · chance 100 %" in words
-    assert "24 h · en haut et en bas" in words and "en haut -6°" in words and "en bas 1°" in words
+    assert "24 h · en haut et en bas" in words and "en haut −6°" in words and "en bas 1°" in words
     assert "Neige ou pluie estimée d’après la température de l’heure." in words
     assert "7 jours · en haut" in words and words.count(" cm ") >= 4
     # Avalanche: the bulletin, its two altitudes, the aspects of its problems (all eight) on the rose, the problems, what comes next, the link.
@@ -288,7 +288,7 @@ def test_a_station_without_altitudes_draws_those_of_its_ski_area_and_says_so() -
     assert "Altitudes des remontées du domaine Brévent/Flégère (Chamonix)" in words
     assert "Données : Météo-France (AROME, ARPEGE, BRA), Open-Meteo, IGN, OpenStreetMap · relayées par Vigie" in words  # after the weather's
     assert "Neige en ce moment jusqu’au pied" in words  # the page as with the altitudes typed
-    assert "en haut -6°" in text(render({**station(), "area": AREA, "top_m": 2400, "base_m": 1350}, stations=[{"latitude": 45.92, "longitude": 6.87}], tab="altitude")["page"])
+    assert "en haut −6°" in text(render({**station(), "area": AREA, "top_m": 2400, "base_m": 1350}, stations=[{"latitude": 45.92, "longitude": 6.87}], tab="altitude")["page"])
     # Its own name kept; abroad the ground of the lifts is Copernicus'.
     out = render({**station(), "area": {**AREA, "country": "CH"}, "top_m": 2400, "base_m": 1350}, lang="en",
                  stations=[{"name": "Home slope", "latitude": 45.92, "longitude": 6.87}])
