@@ -563,7 +563,7 @@ weather_entity: weather.home # optional, outside France: this entity on the home
 forecast_style: clouds       # the hours and the days of the home page: clouds (like the Meridien screen, the default), classic or sky
 hours_style: sky             # optional: the style of the hours alone (else forecast_style)
 days_style: classic          # optional: the style of the days alone (else forecast_style)
-home_blocks: [now, sky_band, rain_hour, season, hours, days]   # optional: the blocks of the home page in France (all of them when left out)
+home_blocks: [now, sky_band, rain_hour, season, hours, days]   # optional: the blocks of the home page (all of them when left out)
 rain_style: auto             # the rain of the hours and the days in the three styles: auto (each style's own, the default), veil, ribbon, columns or figures
 wind_style: auto             # the wind of the hours and the days in the three styles: auto (each style's own, the default), band, pills, line or figures
 sky_animation: false         # true: the drops fall and the lightning flashes (to the ground in the drawn sky, in the icons of the other styles)
@@ -650,7 +650,7 @@ by its force (`band`), pills (`pills`), a curve over the band of its gusts (`lin
 wind carries its gusts, and the days of the classic and clouds styles write it without its unit; on their tiles its curve,
 its figures, its arrows and its gusts read at 4.5:1 in both themes. The cards set up before keep `sky_rain` and `sky_wind`,
 read for the drawn sky alone; the visual editor writes the shared settings in their place, and never the defaults.
-`home_blocks` keeps only some blocks of the home page in France, always in the order of the page: now and its gauges (`now`),
+`home_blocks` keeps only some blocks of the home page, always in the order of the page: now and its gauges (`now`),
 the course of the sun and the moon (`sky_band`), the rain of the next hour (`rain_hour`), the line of the season (`season`),
 the hours (`hours`) and the days (`days`); the strips that stay take the room left. With the home page alone (`pages: [home]`)
 and only some blocks, the card is as high as what it shows (in a sections view, its height follows its content) instead of
@@ -707,7 +707,7 @@ width assume the model mean level coincides with IGN69. Sand banks move. These e
 
 **A page with nothing for the place is not shown**, even ticked: inland there is no Sea page, outside France a Place page without its rivers, its risks and its climate; without a station no Mountain page. Outside France, the
 Home and Day pages are the same as in France, with the weather the instance gives for the place (Open-Meteo's): the rain of the hour
-is by quarter hours there, and the last earthquake nearby takes the line of the season. A weather entity chosen in the editor keeps
+is by quarter hours there, the head says where the instance relays no official warning, and the last earthquake nearby takes the line of the season. A weather entity chosen in the editor keeps
 the home page: the card shows it instead, said as such. With neither, the home page shows the warnings, the earthquakes and the tide.
 
 It follows the language of Home Assistant (French or English) and its dark mode (two themes of the Vigie family); its

@@ -9,8 +9,11 @@ from __future__ import annotations
 import copy
 import re
 import shutil
+from typing import Any
 
 import pytest
+
+from custom_components.vigie.card import CARD_FILE
 
 from .test_card_day import NOW, answer, day, rain
 
@@ -67,3 +70,35 @@ def test_the_word_of_a_rain_is_the_one_of_its_strongest_hour() -> None:
 def test_the_last_earthquake_takes_the_free_line_abroad_only() -> None:
     assert "214 km" in words(day(ABROAD, quakes=QUAKE)["home"])
     assert "214 km" not in words(day(answer(), quakes=QUAKE)["home"])
+
+
+def test_where_no_warning_is_relayed_the_head_says_so() -> None:
+    source = CARD_FILE.read_text(encoding="utf-8")
+    assert "silent = !LEVEL_COLOUR[w?.max_level] && !!w?.note && !(w.vigilances || []).length;" in source
+
+
+def moved(point: dict[str, Any], seconds: int) -> dict[str, Any]:
+    """The same local hours where the offset has half hours: every start is moved as the API serves them (at half past in UTC)."""
+    out = copy.deepcopy(point)
+    out["utc_offset_s"] -= seconds
+    for h in out["hourly"]:
+        h["time_utc"] += seconds
+    for key in ("temp_hourly", "rain_hourly", "code_hourly"):
+        out[key]["start_utc"] += seconds
+    return out
+
+
+def drawn(page: str) -> int:
+    """How many paths and lines the strips draw: a sign of rain or a bolt that goes missing is some less (the sun, the stars and the
+    glow of the hours, circles and rectangles, follow the real time)."""
+    return len(re.findall(r"<(?:path|line)\b", page))
+
+
+def test_a_time_zone_with_half_hours_draws_the_same_hours_and_the_same_signs() -> None:
+    point = rain(rain(ABROAD, 1, {8: 2.0, 9: 2.0, 10: 2.0}, code=63), 2, {15: 6.0}, code=95)
+    here, there = day(point, config={"forecast_style": "sky"})["home"], day(moved(point, 1800), config={"forecast_style": "sky"}, now=NOW + 1800)["home"]
+    # The strips alone: the sun, the moon and the hour of the nowcast have their own times.
+    here, there = (page.split('data-defil="h"', 1)[1] for page in (here, there))
+    assert drawn(here) == drawn(there)
+    same = words(here) == words(there)
+    assert same

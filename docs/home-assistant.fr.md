@@ -583,7 +583,7 @@ weather_entity: weather.home # facultatif, hors de France : cette entité sur l'
 forecast_style: clouds       # les heures et les jours de l'accueil : clouds (les nuages, comme l'écran Meridien, par défaut), classic ou sky
 hours_style: sky             # facultatif : le style des heures seules (sinon forecast_style)
 days_style: classic          # facultatif : le style des jours seuls (sinon forecast_style)
-home_blocks: [now, sky_band, rain_hour, season, hours, days]   # facultatif : les blocs de l'accueil en France (tous si absent)
+home_blocks: [now, sky_band, rain_hour, season, hours, days]   # facultatif : les blocs de l'accueil (tous si absent)
 rain_style: auto             # la pluie des heures et des jours dans les trois styles : auto (le dessin du style, par défaut), veil, ribbon, columns ou figures
 wind_style: auto             # le vent des heures et des jours dans les trois styles : auto (le dessin du style, par défaut), band, pills, line ou figures
 sky_animation: false         # true : les gouttes tombent et l'éclair s'allume (jusqu'au sol dans le ciel dessiné, dans les icônes ailleurs)
@@ -672,7 +672,7 @@ par 3 heures) ou ses seuls chiffres (`figures`) ; le vent une bande teintée par
 une courbe au-dessus de la bande de ses rafales (`line`) ou ses seuls chiffres (`figures`). Un vent dessiné porte ses rafales,
 et les jours des styles Classique et Nuages l'écrivent sans son unité ; sur leurs tuiles, sa courbe, ses chiffres, ses flèches
 et ses rafales se lisent à 4,5:1 dans les deux thèmes. Les cartes réglées avant gardent `sky_rain` et `sky_wind`, lus pour le
-seul ciel dessiné ; l'éditeur visuel écrit les réglages communs à leur place, et jamais les valeurs par défaut. `home_blocks` ne garde que certains blocs de l'accueil en France, toujours dans
+seul ciel dessiné ; l'éditeur visuel écrit les réglages communs à leur place, et jamais les valeurs par défaut. `home_blocks` ne garde que certains blocs de l'accueil, toujours dans
 l'ordre de la page : le moment et ses jauges (`now`), la course du soleil et la lune (`sky_band`), la pluie de l'heure
 (`rain_hour`), la ligne de la saison (`season`), les heures (`hours`) et les jours (`days`) ; les bandes qui restent prennent
 la place libérée. Avec l'accueil seul (`pages: [home]`) et une partie seulement des blocs, la carte est aussi haute que ce
@@ -733,7 +733,7 @@ ne conviennent ni à la navigation ni à une décision de sécurité.
 **Une page sans rien pour le lieu n'est pas montrée**, même cochée : dans les terres il n'y a pas de page Mer, et, hors de
 France, une page Lieu sans ses rivières, ses risques ni son climat ; sans station pas de page Montagne. Hors de France, l'Accueil et
 la page Journée sont les mêmes qu'en France, avec la météo que l'instance donne pour le lieu (celle d'Open-Meteo) : la pluie de
-l'heure y est par quarts d'heure, et le dernier séisme proche prend la ligne de la saison. Une entité météo choisie dans l'éditeur
+l'heure y est par quarts d'heure, l'en-tête dit où l'instance ne relaie pas d'alerte officielle, et le dernier séisme proche prend la ligne de la saison. Une entité météo choisie dans l'éditeur
 garde l'Accueil : la carte la montre à la place, dite comme telle. Sans l'une ni l'autre, l'Accueil montre les vigilances, les
 séismes et la marée.
 

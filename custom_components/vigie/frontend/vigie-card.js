@@ -439,7 +439,7 @@ const TEXT = {
     no_coverage: 'Aucune source d\u2019alertes officielles relayée par Vigie ne couvre ce lieu.',
     nothing: 'Aucune vigilance en cours ni annoncée.', official_text: 'texte officiel tel quel',
     quakes: 'Séismes proches', quake: 'Séisme M&nbsp;{m} à {km}&nbsp;km', quake_dir: 'Séisme M&nbsp;{m} à {km}&nbsp;km {dir}',
-    nothing_to_report: 'Rien à signaler', not_relayed: 'Alertes officielles non relayées ici',
+    nothing_to_report: 'Rien à signaler', not_relayed: 'Alertes officielles non relayées ici', not_relayed_short: 'Alertes non relayées',
     yesterday: 'hier', today_word: 'aujourd\u2019hui',
     sea_rising: 'La mer monte', sea_falling: 'La mer descend', tide: 'Marée', coef: 'coef. {c} (estimé)',
     high_short: 'PM', low_short: 'BM', waves: 'Vagues', water: 'eau',
@@ -745,7 +745,7 @@ const TEXT = {
     no_coverage: 'No official warning source relayed by Vigie covers this place.',
     nothing: 'No warning in force or announced.', official_text: 'official text as issued',
     quakes: 'Earthquakes nearby', quake: 'Earthquake M&nbsp;{m}, {km}&nbsp;km away', quake_dir: 'Earthquake M&nbsp;{m}, {km}&nbsp;km {dir}',
-    nothing_to_report: 'Nothing to report', not_relayed: 'Official warnings not relayed here',
+    nothing_to_report: 'Nothing to report', not_relayed: 'Official warnings not relayed here', not_relayed_short: 'Warnings not relayed',
     yesterday: 'yesterday', today_word: 'today',
     sea_rising: 'The tide is rising', sea_falling: 'The tide is falling', tide: 'Tide', coef: 'coef. {c} (estimated)',
     high_short: 'HW', low_short: 'LW', waves: 'Waves', water: 'water',
@@ -904,7 +904,7 @@ const EDITOR_TEXT = {
     icon_style: 'Style des icônes météo', icon_style_help: 'Les icônes de l\u2019écran Meridien, en quatre styles ; leurs couleurs suivent le thème clair ou sombre.',
     icons_meridien: 'Meridien (celles de l\u2019écran)', icons_line: 'Trait', icons_duo: 'Duo', icons_badge: 'Pastille',
     hours_style: 'Style des heures de l\u2019accueil', days_style: 'Style des jours de l\u2019accueil',
-    home_blocks: 'Blocs de l\u2019accueil', home_blocks_help: 'Ce que l\u2019accueil montre, en France ; décocher un bloc le retire, les autres prennent sa place. Tout décocher revient à tout montrer.',
+    home_blocks: 'Blocs de l\u2019accueil', home_blocks_help: 'Ce que l\u2019accueil montre ; décocher un bloc le retire, les autres prennent sa place. Tout décocher revient à tout montrer.',
     block_now: 'Maintenant et ses jauges', block_sky_band: 'Course du soleil et lune', block_rain_hour: 'Pluie de l\u2019heure (ou orage)', block_season: 'Ligne de la saison', block_hours: 'Heures', block_days: 'Jours',
     rain_style: 'Pluie', rain_auto: 'Automatique (le dessin du style)', rain_veil: 'Voile bleu', rain_ribbon: 'Ruban', rain_columns: 'Colonnes bleues', rain_figures: 'Chiffres seuls',
     rain_style_help: 'Pour les trois styles. Automatique : un voile pour le ciel dessiné et les nuages, les chiffres seuls pour le classique.',
@@ -934,7 +934,7 @@ const EDITOR_TEXT = {
     icon_style: 'Style of the weather icons', icon_style_help: 'The icons of the Meridien screen, in four styles; their colours follow the light or dark theme.',
     icons_meridien: 'Meridien (the screen\u2019s)', icons_line: 'Line', icons_duo: 'Duo', icons_badge: 'Badge',
     hours_style: 'Style of the hours of the home page', days_style: 'Style of the days of the home page',
-    home_blocks: 'Blocks of the home page', home_blocks_help: 'What the home page shows, in France; a block unticked goes, the others take its room. Nothing ticked shows them all.',
+    home_blocks: 'Blocks of the home page', home_blocks_help: 'What the home page shows; a block unticked goes, the others take its room. Nothing ticked shows them all.',
     block_now: 'Now and its gauges', block_sky_band: 'Course of the sun and moon', block_rain_hour: 'Rain of the hour (or storm)', block_season: 'Line of the season', block_hours: 'Hours', block_days: 'Days',
     rain_style: 'Rain', rain_auto: 'Automatic (the style\u2019s drawing)', rain_veil: 'Blue veil', rain_ribbon: 'Ribbon', rain_columns: 'Blue columns', rain_figures: 'Figures only',
     rain_style_help: 'For the three styles. Automatic: a veil for the drawn sky and the clouds, the figures only for the classic.',
@@ -1449,7 +1449,7 @@ function makeContext(lang, dark, width, data, config) {
   const inFrance = normals?.status === 'available' || (typeof point?.weather_provider === 'string' && point.weather_provider.startsWith('Météo-France'));
   // The full home page and the page of the day, wherever the answer gives the weather: now, 12 hours and 4 days of it. Outside
   // France the weather entity of the home, when one is chosen, keeps the home page as it was set up.
-  const fullWeather = inFrance || (num(point?.current?.temp_c) && (point.daily || []).length >= 4 && (point.hourly || []).filter((h) => num(h?.temp_c) && h.time_utc >= now - (now % 3600)).length >= 12);
+  const fullWeather = inFrance || (num(point?.current?.temp_c) && (point.daily || []).length >= 4 && (point.hourly || []).filter((h) => num(h?.temp_c) && h.time_utc + 3600 > now).length >= 12);
   const homeFull = inFrance || (fullWeather && !config?._weatherState);
   const pick = (v, list, d) => (list.includes(v) ? v : d);
   const style = pick(config?.forecast_style, FORECAST_STYLES, FORECAST_STYLES[0]);
@@ -1554,7 +1554,7 @@ function momentOfPoint(c) {
 function currentHours(c) {
   const hours = c.point?.hourly;
   if (!Array.isArray(hours)) return [];
-  const from = c.now - (c.now % 3600);
+  const from = hourStartOf(c, c.now);
   return hours.filter((h) => h && num(h.time_utc) && h.time_utc >= from);
 }
 
@@ -2198,7 +2198,7 @@ const defilEdges = (strip) => {
 // API from before it, a recorded answer), whose radiation at a time is the mean of the hour before it (Open-Meteo's rule, read
 // in Biarritz on 2026-12-01: 6 W/m² at 18:00 with the sun set at about 17:30).
 function skyHours(c) {
-  const from = c.now - (c.now % 3600), out = new Map(), sh = c.point?.sky_hourly;
+  const from = hourStartOf(c, c.now), out = new Map(), sh = c.point?.sky_hourly;
   const cover = (v) => (num(v) ? clamp(v, 0, 100) / 100 : null), wm2 = (v) => (num(v) ? Math.max(0, v) : null);
   if (num(sh?.start_utc) && Array.isArray(sh.cloud_low_pct)) {
     const s = (num(sh.interval_minutes) && sh.interval_minutes > 0 ? sh.interval_minutes : 60) * 60;
@@ -2352,7 +2352,7 @@ function sunHoursText(c, h, tight) {
 // up to 14 days; null an hour unknown), else the hours of `hourly` (72 hours: an API from before it, a recorded answer). The known
 // steps from the current hour: {at, s, mm}, `s` their length in seconds.
 function rainAhead(c) {
-  const from = c.now - (c.now % 3600), rh = c.point?.rain_hourly;
+  const from = hourStartOf(c, c.now), rh = c.point?.rain_hourly;
   if (num(rh?.start_utc) && Array.isArray(rh.mm_per_step)) {
     const s = (num(rh.interval_minutes) && rh.interval_minutes > 0 ? rh.interval_minutes : 60) * 60;
     return rh.mm_per_step.map((mm, i) => ({ at: rh.start_utc + i * s, s, mm })).filter((x) => num(x.mm) && x.at + x.s > from);
@@ -2538,8 +2538,8 @@ function forecastDays(c) {
 function dayFacts(c, list) {
   const hourly = Array.isArray(c.point?.hourly) ? c.point.hourly.filter((h) => h && num(h.time_utc)) : [];
   return list.map((d) => {
-    const hrs = hourly.filter((h) => c.dayKey(h.time_utc) === d.date && h.time_utc >= c.now - (c.now % 3600));
-    const start = Date.parse(`${d.date}T00:00:00Z`) / 1000 - c.offset, need = Math.round((start + 86400 - Math.max(start, c.now - (c.now % 3600))) / 3600);
+    const hrs = hourly.filter((h) => c.dayKey(h.time_utc) === d.date && h.time_utc >= hourStartOf(c, c.now));
+    const start = Date.parse(`${d.date}T00:00:00Z`) / 1000 - c.offset, need = Math.round((start + 86400 - Math.max(start, hourStartOf(c, c.now))) / 3600);
     const whole = need > 0 && hrs.length >= need - 1; // an hour of slack for the change of time
     // Today the gust is the one of the hours still to come, sometimes below the wind of the whole day: then none (not "33/24").
     // Where the hours do not cover the day (from the fourth day on), the day's own direction and strongest gust (`wind_deg`,
@@ -2565,7 +2565,7 @@ function daysBlock(c, w, nMax, cut = 0, rest = 0) {
   const info = dayFacts(c, list);
   const steps = rainAhead(c);
   // The sky of each day by 3 hours from the current hour: the mean of the clouds of its hours, the mean of their light.
-  const sky = skyHours(c), from = c.now - (c.now % 3600), xIn = (i, hour) => cw * i + 6 + (hour / 24) * (cw - 12);
+  const sky = skyHours(c), from = hourStartOf(c, c.now), xIn = (i, hour) => cw * i + 6 + (hour / 24) * (cw - 12);
   const mean3 = (l, key) => { const v = vals(l, key); return v.length ? sum(v) / v.length : null; };
   const bins = list.map((d, i) => {
     const start = Date.parse(`${d.date}T00:00:00Z`) / 1000 - c.offset, out = [];
@@ -3733,13 +3733,13 @@ function daysSky(c, w, nMax, cut = 0, rest = 0) {
   const shown = steps.filter((b) => b.from < t1);
   // Under the cloud, by the hour: the runs of hours with the same sign in their day (laid over the headers, below); the sky moving,
   // their drops fall to the ground under the arcs.
-  const codes = hourCodes(c), [sy0, sy1] = g.signs.map((v) => hh + v), from = c.now - (c.now % 3600), falls = { s: '', gy: base };
+  const codes = hourCodes(c), [sy0, sy1] = g.signs.map((v) => hh + v), from = hourStartOf(c, c.now), falls = { s: '', gy: base };
   let signs = '';
   list.forEach((d, i) => {
     const a = Math.max(start + i * 86400, from), b = start + (i + 1) * 86400;
     let run = null;
     const flush = (end) => { if (run && (run.s.p || run.s.fog || run.s.bolt)) signs += signsIn(run.s, xOf(run.t) + 0.5, sy0, xOf(end) - xOf(run.t) - 1, sy1 - sy0, g.u, (run.t / 3600) >>> 0, yh - 16, 16, c.skyMotion, falls, hh + (g.centre[1] + g.centre[2]) / 2 + 1); run = null; };
-    for (let t = a - (a % 3600); t < b; t += 3600) {
+    for (let t = hourStartOf(c, a); t < b; t += 3600) {
       const k = codes.get(t), sg = k ? { ...signOf(k.code, k.mm), bolt: false } : { p: '', n: 0, fog: 0, bolt: false };
       if (run && sameSign(run.s, sg)) continue;
       flush(t); run = { t: Math.max(t, a), s: sg };
@@ -4064,7 +4064,10 @@ function clockTop(c, head, bar) {
   const clock = `<div class="horloge"><span class="hh" data-tz="${c.offset}" data-day="${c.dayKey(c.now)}" style="font-size:${big}px">${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}</span>` +
     `<span class="jd"><b>${esc(capital(wd))}</b><span>${date}</span></span></div>`;
   const pill = less >= 4 ? head.two?.replace(/<svg[\s\S]*?<\/svg>/, '') : less >= 3 ? head.two : head.right;
-  const warn = LEVEL_COLOUR[c.data?.warnings?.max_level] ? (c.wide ? head.right : pill.replace('class="pastille"', 'class="pastille petite"')) : '';
+  const w = c.data?.warnings, silent = !LEVEL_COLOUR[w?.max_level] && !!w?.note && !(w.vigilances || []).length;
+  // Where the instance reads no official warning (`note`), the head says so in grey: no pill there would read as no warning.
+  const warn = LEVEL_COLOUR[w?.max_level] ? (c.wide ? head.right : pill.replace('class="pastille"', 'class="pastille petite"'))
+    : silent ? `<button class="pastille petite" data-go="alerts" title="${c.t('not_relayed')}" aria-label="${c.t('not_relayed')}" style="background:transparent;color:${P.t2};padding:0;font-weight:500">${glyph('info', 13, P.t3, 2.2)}${c.t('not_relayed_short')}</button>` : '';
   const read = c.data?.read_utc, upd = num(read) && !warn && less < 1 ? `<small> · ${c.t('updated_short', { t: c.hm(read) })}</small>` : '';
   const name = esc(c.config.name || placeName(c.data?.title));
   const at = c.config._at, g = at ? savedIcon(at) : 'repere', col = at ? P.accent : P.t3;
@@ -4201,14 +4204,14 @@ function stormByHour(c) {
   const p = c.point, kept = p && STORMS.get(p);
   if (!p) return new Map();
   if (kept && kept.now === c.now) return kept.map;
-  const map = new Map(), arome = new Set(), from = c.now - (c.now % 3600);
+  const map = new Map(), arome = new Set(), from = hourStartOf(c, c.now);
   for (const h of Array.isArray(p.storms?.hours) ? p.storms.hours : []) {
     if (!h || !num(h.to_utc) || !num(h.lightning_per_100km2)) continue;
     arome.add(h.to_utc - 3600);
     if (h.to_utc > c.now && stormRank(h)) map.set(h.to_utc - 3600, stormRank(h));
   }
   for (const [t, k] of hourCodes(c)) {
-    const h = t - (t % 3600);
+    const h = hourStartOf(c, t);
     if (h >= from && !arome.has(h) && num(k.code) && k.code >= 95 && k.code <= 99) map.set(h, Math.max(map.get(h) || 0, 2));
   }
   STORMS.set(p, { now: c.now, map });
@@ -4518,7 +4521,8 @@ function quakePill(c, fs, g, pad) {
   const q = !c.inFrance && c.data?.earthquakes?.earthquakes?.[0];
   if (!q) return '';
   const w = c.wide ? c.W - Math.min(c.W * 0.52, c.W - 320) - 20 : c.W; // beside now on a wide card (`pageHome`)
-  const words = w < 310 ? quakeText(c, { ...q, bearing_cardinal: null }) : quakeText(c, q), when = w < 375 ? '' : `<span class="det" style="font-size:${fs - 1}px"> \u00b7 ${quakeWhen(c, q)}</span>`;
+  // With its direction and its day, the day alone, then neither: the day says more than the direction.
+  const words = w < 410 ? quakeText(c, { ...q, bearing_cardinal: null }) : quakeText(c, q), when = w < 355 ? '' : `<span class="det" style="font-size:${fs - 1}px"> \u00b7 ${quakeWhen(c, q)}</span>`;
   return `<div class="puce" style="font-size:${fs}px;padding:${pad};background:transparent;border-color:${c.P.filet}">${glyph('onde', g, c.P.texte, 2.2)}<span class="tx" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${words}${when}</span></div>`;
 }
 
@@ -4955,6 +4959,7 @@ function baineWindow(extremes, now, horizon = 24 * 3600) {
   return null;
 }
 
+// The hour under way of the sea pages: round in UTC, as `hourOf` below (their hours are whole ones everywhere).
 const hourFrom = (c) => c.now - (c.now % 3600);
 // The hour an item of the forecast or of the verdicts stands for: the nearest whole hour (the API gives whole hours; a replay
 // moves them by the seconds the clock moved, and a slot is then found all the same).
@@ -5556,7 +5561,7 @@ function stationRead(S, M) {
 
 const snowAt = (h) => (num(h.temp_c) ? h.temp_c <= 1 || (SNOW_CODES.has(h.weather_code) && h.temp_c <= 3) : SNOW_CODES.has(h.weather_code));
 function hoursFrom(c, pt) {
-  const from = c.now - (c.now % 3600);
+  const from = hourStartOf(c, c.now);
   return (Array.isArray(pt?.hourly) ? pt.hourly : []).filter((h) => h && num(h.time_utc) && h.time_utc >= from);
 }
 // "1 600 m" (French) or "1,600 m".
@@ -5834,7 +5839,7 @@ function mountainDays(c, top, w) {
   const hourly = hoursFrom(c, top), tight = w / list.length < 40, hasSnow = list.some((d) => num(d.snowfall_cm));
   const cellsHtml = list.map((d, i) => {
     const hrs = hourly.filter((h) => c.dayKey(h.time_utc) === d.date);
-    const start = Date.parse(`${d.date}T00:00:00Z`) / 1000 - c.offset, need = Math.round((start + 86400 - Math.max(start, c.now - (c.now % 3600))) / 3600);
+    const start = Date.parse(`${d.date}T00:00:00Z`) / 1000 - c.offset, need = Math.round((start + 86400 - Math.max(start, hourStartOf(c, c.now))) / 3600);
     const deg = need > 0 && hrs.length >= need - 1 ? windFrom(hrs) : null;
     const snow = !hasSnow ? '' : num(d.snowfall_cm) && d.snowfall_cm >= FRESH_CM ? (P.pastille ? `<span class="sn" style="color:${P.texte}"><i style="background:${P.icon.neige}${snowEdgeCss(P)}"></i>` : `<span class="sn" style="background:${P.icon.neige};color:${P.sur}">`) + `${c.fmt(d.snowfall_cm)}${tight ? '' : '&nbsp;cm'}</span>` : '<span class="sn"></span>';  // a day without fresh snow: its place kept, no dash
     return `<div class="mj"><b style="color:${i === 0 ? P.accent : P.texte}">${i === 0 ? c.t('today_short') : c.dayName(d.date)}</b>${icon(P, wmoKind(d.code), 28)}${snow}` +
