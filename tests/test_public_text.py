@@ -117,7 +117,9 @@ def test_both_readmes_name_every_route() -> None:
     assert len(paths) > 80
     for name in ("README.md", "README.fr.md"):
         text = bare(read(ROOT / name))
-        assert [path for path in paths if bare(path) not in text] == [], name
+        # the whole route: `/v1/drought/departments` does not name `/v1/drought`
+        missing = [path for path in paths if not re.search(re.escape(bare(path)) + r"(?![\w/{-])", text)]
+        assert missing == [], name
 
 
 def test_both_readmes_keep_the_windows_run_instructions_generic() -> None:

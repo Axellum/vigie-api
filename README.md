@@ -592,7 +592,7 @@ GET /v1/point?lat=-15.4&lon=28.3&fire_radius_km=50        fires_nearby: count, n
 
 `GET /v1/tides` and `GET /v1/tides/coast` compute the tide **locally**, from the harmonic constants of the **FES2022b** ocean tide model
 (CNES, LEGOS, NOVELTIS, CLS, distributed by AVISO+; adapted, under the AVISO License Agreement) bundled in `app/data`, and, where a
-validated REFMAR gauge covers the point, from the constants of that gauge (see `app/data/README.md`). No provider is asked and no
+validated REFMAR gauge covers the point (`GET /v1/tides` only), from the constants of that gauge (see `app/data/README.md`). No provider is asked and no
 quota is spent ([ADR 0015](docs/decisions/0015-tides-from-a-global-model.md), [ADR 0105](docs/decisions/0105-tides-fes2022b-and-refmar-harmonics.md)).
 
 ```
@@ -606,7 +606,7 @@ GET /v1/tides/coast?bbox=-6,43,3,51.5                      the tide now along th
   low water), and an **estimated** French coefficient (100 times the range of each tide at Brest divided by 6.10 m: ours, unofficial; the
   official coefficient is SHOM's and is not used). Times are UTC epoch seconds; heights are relative to the **model's mean sea level**,
   not to the chart datum of a port.
-- **Where**: a point gets the tide of the nearest model cell (1/8 degree) within 30 km, between 66 S and 66 N; elsewhere, a 404.
+- **Where**: a point gets the tide of the model cells around it (1/30 degree), the nearest within 30 km, between 80 S and 80 N; elsewhere, a 404.
 - **How good it is, measured** ([report](docs/measurements/tides-2026-10.md)): on the coasts of France, against the REFMAR tide gauges,
   9 ports of 10 pass the criterion fixed beforehand (high and low waters within 3 to 18 minutes, Le Havre 23); in the United States,
   against NOAA, 5 of 10: inside a harbour, a bay or a sound the model gives the earlier tide of the open coast (New York 67 minutes,

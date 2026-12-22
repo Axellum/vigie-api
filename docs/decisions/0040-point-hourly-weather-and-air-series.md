@@ -1,6 +1,7 @@
 # 0040. Hourly weather, 24-hour pressure history and hourly air quality on `/v1/point`
 
-- Status: accepted. Its amendment of 2026-12-18 is amended by [ADR 0091](0091-towns-read-at-their-minutes-and-no-expired-hourly-part.md):
+- Status: accepted. The time of the amounts of an hour is amended by
+  [ADR 0080](0080-hourly-values-labelled-by-the-start-of-their-hour.md). Its amendment of 2026-12-18 is amended by [ADR 0091](0091-towns-read-at-their-minutes-and-no-expired-hourly-part.md):
   no expired hourly part completes an hour, and "one request more per cell and per 6 hours" is the cost of a part that answers. A part
   that fails is kept a minute per cell, and no point gets expired hours from it, by [ADR 0094](0094-a-failing-hourly-part-is-kept-a-minute-and-no-point-gets-expired-hours.md).
 - Date: 2026-11-22

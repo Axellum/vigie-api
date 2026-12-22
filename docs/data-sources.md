@@ -929,8 +929,8 @@ near the spot or does not reach the dates, `tide` is `null` and `shore_fishing` 
 
 `GET /v1/tides` and `GET /v1/tides/coast` compute the tide: the sum of 34 cosines, from the constants of the FES2022b cells near
 a coast and a table of the astronomical arguments, both in `app/data` ([ADR 0015](decisions/0015-tides-from-a-global-model.md) and
-[ADR 0105](decisions/0105-tides-fes2022b-and-refmar-harmonics.md), `app/services/tides.py`), or, where a validated REFMAR gauge covers
-the point, from the harmonic constants of that gauge (`tides-harmonics-fr.json.gz`). The model costs no call and no quota, whatever the number of clients. **One exception**: `GET /v1/tides?correct=true` (not `/coast`, and not by default) corrects the model
+[ADR 0105](decisions/0105-tides-fes2022b-and-refmar-harmonics.md), `app/services/tides.py`). Where a validated REFMAR
+gauge covers the point, `GET /v1/tides` (not `/coast`) takes the constants of that gauge (`tides-harmonics-fr.json.gz`). The model costs no call and no quota, whatever the number of clients. **One exception**: `GET /v1/tides?correct=true` (not `/coast`, and not by default) corrects the model
 with the gap that the nearest REFMAR tide gauge (SHOM, Licence Ouverte 2.0) measured, when there is one within 50 km
 ([ADR 0017](decisions/0017-tide-corrected-by-the-nearest-gauge.md), `app/services/tide_correction.py`, `app/collectors/refmar.py`):
 
@@ -954,7 +954,7 @@ UTC day (from the day before to 9 days after), so that neither `days` nor `inter
 | --- | --- | --- |
 | `tides-fes2022b.npz` (9.1 MB) and `tides-fes2022b-ocean.npz` (1.6 MB): the constants of FES2022b near the coasts, and on the open ocean for the map | Described file by file in [`app/data/README.md`](../app/data/README.md) | Read once |
 | `tides-harmonics-fr.json.gz` (26 KB): the constants of 64 REFMAR gauges, 49 constituents each | [ADR 0105](decisions/0105-tides-fes2022b-and-refmar-harmonics.md) | Read once |
-| `tides-arguments.npz` (0.2 MB): the nodal factor and the phase of the 34 constituents every 10 days, 2024 to 2045 | The same tool, with pyTMD 3.0.9 (FES nodal corrections; the inference of the 17 minor constituents read from pyTMD itself) | The API answers 422 outside these years: rebuild before 2045 |
+| `tides-arguments.npz` (0.2 MB): the nodal factor and the phase of the 50 constituents every 10 days, 2024 to 2045 | `tools/build_refmar_harmonics.py`, with pyTMD 3.0.9 (FES nodal corrections) | The API answers 422 outside these years: rebuild before 2045 |
 | `tides-calibration.json`: per REFMAR station, the amplitude and the delay of the tide, kept only where they reduced the error on data not used to fit them | `tools/calibrate_tides.py`: raw minute observations (`sources=1`) from 2026-03-01 to 2026-10-27, 16 days a request (31 allowed), requests 1.5 s apart, about 15 a station, cached, run by hand; nothing at run time | No longer applied while harmonic stations are bundled (ADR 0105) |
 
 - **Checked against pyTMD** by the build tool (7 places, 2026, 2035 and 2044: 3.9 mm at most) and by `tests/test_tides.py` (a fixture of
