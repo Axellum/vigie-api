@@ -294,8 +294,8 @@ def judge(
 
 
 def keys(page: Any) -> list[str]:
-    """What the keyboard does on the card, in a browser: the arrows on a strip, the focus after a drawing, Escape on a menu. What the
-    card decides is in ``tests_ha/test_card_keys.py``; the scroll and the focus are the browser's."""
+    """What the keyboard and the mouse do on the card, in a browser: the arrows on a strip, a day opened and left, the focus after a
+    drawing, Escape on a menu. What the card decides is in ``tests_ha/test_card_keys.py``; the scroll and the focus are the browser's."""
     card, wrong = page.locator("vigie-card"), []
     focus = "(c) => { const a = c.shadowRoot.activeElement; return a && (Object.keys(a.dataset)[0] || a.className); }"
     strip = "(c) => Math.round(c.shadowRoot.querySelector('.defil[data-defil=\"d\"]')?.scrollLeft ?? -1)"
@@ -306,17 +306,41 @@ def keys(page: Any) -> list[str]:
 
     set_width(page, 480)
     card.evaluate("(c) => c._go('home')")
-    page.locator('vigie-card .defil[data-defil="d"]').focus()
-    page.keyboard.press("ArrowRight")
+    # A strip is one stop of Tab: the arrows go from one of its columns to the next and bring it in view, Enter opens it.
+    page.locator('vigie-card .defil[data-defil="d"] .vise').focus()
+    for _ in range(7):
+        page.keyboard.press("ArrowRight")
     for _ in range(20):  # the browser scrolls it smoothly
         if card.evaluate(strip) > 0:
             break
         page.wait_for_timeout(100)
     else:
-        wrong.append("keyboard: an arrow on the strip of the days does not scroll it")
+        wrong.append("keyboard: the arrows on the strip of the days do not scroll it")
     expect("an arrow on the strip of the days, the page", card.evaluate("(c) => c._page"), "home")
     card.evaluate("(c) => c._render()")
-    expect("the strip drawn again, the focus", card.evaluate(focus), "defil")
+    aimed = "(c) => c.shadowRoot.querySelector('.defil[data-defil=\"d\"] .vise') === c.shadowRoot.activeElement"
+    expect("the strip drawn again, the focus", card.evaluate(aimed), True)
+    left, shown = card.evaluate(strip), "(c) => [c._page, c._dayView && c._dayView.days.indexOf(c._dayView.day)]"
+    page.keyboard.press("Enter")
+    expect("Enter on the eighth day, the page and the day", card.evaluate(shown), ["details", 7])
+    expect("a day opened, the focus", card.evaluate(focus), "dayName")
+    page.keyboard.press("Escape")
+    expect("Escape on a day, the page, the strip and the focus", [card.evaluate(shown)[0], card.evaluate(strip), card.evaluate(aimed)], ["home", left, True])
+    # The mouse: a drag scrolls the strip and opens nothing, a click opens the day under it, wherever the strip is scrolled to.
+    card.evaluate("(c) => c._go('home')")
+    box = page.locator('vigie-card .defil[data-defil="d"]').bounding_box()
+    x, y = box["x"] + box["width"] - 20, box["y"] + box["height"] / 2
+    page.mouse.move(x, y)
+    page.mouse.down()
+    page.mouse.move(x - 200, y, steps=8)
+    page.mouse.up()
+    expect("a drag on the days, the page", card.evaluate(shown)[0], "home")
+    column = card.evaluate("(c, x) => { const s = c.shadowRoot.querySelector('.defil[data-defil=\"d\"]'); "
+                           "return Math.floor((x - s.getBoundingClientRect().left + s.scrollLeft) / Number(s.dataset.cw)); }", x)  # fmt: skip
+    page.mouse.click(x, y)
+    expect("a click on a day after a drag, the page and the day", card.evaluate(shown), ["details", column])
+    page.locator("vigie-card [data-day-back]").click()
+    expect("the way back, the page", card.evaluate(shown)[0], "home")
     card.evaluate("(c) => c._go('place')")
     page.locator("vigie-card [data-pview]").nth(1).focus()
     page.keyboard.press("Enter")

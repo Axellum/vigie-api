@@ -783,7 +783,7 @@ What the integration provides for each watched place (one entry per place):
   of the month ([ADR 0042](docs/decisions/0042-home-assistant-weather-of-the-place-and-card.md)).
 - **Built-in dashboard card (`vigie-card`)**: ships with the integration and loads automatically with no manual
   dashboard resource to add ([ADR 0044](docs/decisions/0044-home-assistant-card-as-a-dashboard-resource.md)). It
-  organises the place across swipeable pages (*Home*, *Details*, *Alerts*, *Place*, *Sea*, *Map*, *Mountain*, *Normal?*).
+  organises the place across swipeable pages (*Home*, *Day*, *Alerts*, *Place*, *Sea*, *Map*, *Mountain*, *Normal?*).
   Try it live in the browser: **[axellum.github.io/vigie-api](https://axellum.github.io/vigie-api/)**.
 
 **Install in five steps** (Home Assistant Marketplace 2026.11+, HACS, or by hand):

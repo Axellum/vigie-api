@@ -98,7 +98,7 @@ def test_the_scale_of_the_veil_is_in_the_title_of_the_days() -> None:
     other bound and the unit; no line of its own."""
     assert [m for m, _ in SKY_RAIN] == [0.1, 0.5, 1.0, 2.0, 4.0, 8.0, 16.0, 32.0]
     home = render(ANGOULEME)["home"]
-    title = re.search(r'<div class="st"><b>10 jours · max et min</b><span>(.*?)</span></div>', home).group(1)
+    title = re.search(r'<b>10 jours · max et min</b><i>›</i></button><span>(.*?)</span></div>', home).group(1)
     assert re.findall(r'background:(#[0-9A-F]{6})', title) == [c for _, c in SKY_RAIN]
     assert text(title) == "0,1 1 4 16 32+ mm/h"
     assert "0.1 1 4 16 32+ mm/h" in text(render(ANGOULEME, lang="en")["home"])
@@ -225,8 +225,8 @@ def test_the_strips_go_on_over_every_hour_and_every_day_scrolled_to() -> None:
     hot["temp_c"] = 30.0  # made up, 50 hours on
     point["daily"][9]["tmax"] = 31.0  # made up, the tenth day
     home = render(point)["home"]
-    assert '<div class="defil" data-defil="h"><div class="cols" style="width:3908.6px' in home  # 72 hours of 380 / 7 px
-    assert '<div class="defil" data-defil="d"><div class="cols" style="width:760px' in home  # 10 days of 380 / 5 px
+    assert 'data-defil="h"><div class="cols" style="width:3908.6px' in home  # 72 hours of 380 / 7 px
+    assert 'data-defil="d"><div class="cols" style="width:760px' in home  # 10 days of 380 / 5 px
     assert "72 h · heure par heure" in text(home) and "10 jours · max et min" in text(home)
     english = text(render(point, lang="en")["home"])
     assert "72 h · hour by hour" in english and "10 days · high and low" in english
@@ -236,16 +236,16 @@ def test_the_strips_go_on_over_every_hour_and_every_day_scrolled_to() -> None:
     assert ("47", "30") in labels and min(float(top) for top, _ in labels[:7]) > 70
     assert "31°" in text(days_block(home))
     wide = render(point, width=1200)["home"]
-    assert '<div class="defil" data-defil="d"><div class="cols" style="width:1284.4px' in wide  # 9 days of 1156 / 9 px in view
+    assert 'data-defil="d"><div class="cols" style="width:1284.4px' in wide  # 9 days of 1156 / 9 px in view
 
 
 def test_a_swipe_on_a_strip_scrolls_it_and_never_changes_the_page() -> None:
     """The page changes with a swipe of 50 px across the card; one that starts on a strip is the strip's (a finger scrolls it
     by itself, the mouse drags it). Checked in a browser by the `card` job (tools/card_in_home_assistant.py)."""
     source = CARD_FILE.read_text(encoding="utf-8")
-    assert "this._swipe = ev.target.closest('.carte-zone,[data-marine-range],[data-mtn-range]') || strip ? null" in source
+    assert "this._swipe = ev.target.closest('.carte-zone,[data-marine-range],[data-mtn-range],[data-day-range]') || strip ? null" in source
     assert re.search(r"\n\.defil\{overflow-x:auto;overflow-y:hidden;scrollbar-width:none", source)
-    assert "if (start && (this._page !== start || scrolled)) { this._page = start; if (start === 'place') this._placeView = this._startTab(); this._defil = {}; this._render(); }" in source
+    assert "if (start && (this._page !== start || scrolled || this._day)) { this._day = null; this._aimed = null; this._page = start; if (start === 'place') this._placeView = this._startTab(); this._defil = {}; this._render(); }" in source
 
 
 def test_the_home_page_has_no_strip_of_quarter_hours_and_details_keep_theirs() -> None:

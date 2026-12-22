@@ -1,8 +1,9 @@
-"""The home page and the Details page of the card, as the sketches chosen on 2026-11-27 draw them, and its fixed size.
+"""The home page of the card, as the sketches chosen on 2026-11-27 draw it, what the page of a day says of today, and its fixed size.
 
 Home: now, the rain of the hour as a tile, the hours and the days in columns tinted by their sun, which scroll sideways (24 hours
-and 7 days in view); no credits (the other pages give them). The rain of their columns: tests_ha/test_card_rain_columns.py. Details: the rain until tomorrow noon in a few periods, the hour by 5 minutes, the evening by quarter hour,
-48 hours hour by hour and the chances per 3 hours. The answers are the ones recorded on 2026-11-22; the pages are drawn by Node
+and 7 days in view); no credits (the other pages give them). The rain of their columns: tests_ha/test_card_rain_columns.py. Today, under its
+ribbon (tests_ha/test_card_day.py): the rain until tomorrow noon in a few periods, the hour by 5 minutes, the evening by quarter hour
+and the chances per 3 hours. The answers are the ones recorded on 2026-11-22; the pages are drawn by Node
 outside a browser, and their look is checked in a real Home Assistant by the `card` job of the workflow.
 """
 
@@ -241,7 +242,7 @@ def test_the_day_columns_are_wide_enough_for_the_day_and_its_date() -> None:
     4 days in view at 339 px, 5 on a phone, the day and its date in each."""
     narrow = render(ANGOULEME, width=339)["home"]
     assert day_names(narrow)[:3] == ["Auj.", "Lun 23", "Mar 24"] and "serre" not in narrow
-    assert '<div class="defil" data-defil="d"><div class="cols" style="width:767.5px' in narrow  # 10 days of 307 / 4 px
+    assert 'data-defil="d"><div class="cols" style="width:767.5px' in narrow  # 10 days of 307 / 4 px
     wide = render(ANGOULEME, width=412)["home"]
     assert day_names(wide)[:3] == ["Auj.", "Lun 23", "Mar 24"] and "serre" not in wide
     assert '<div class="bloc aere">' in wide and ".aere .dh b{font-size:15px}" in CARD_FILE.read_text(encoding="utf-8")
@@ -255,7 +256,7 @@ def test_every_hour_has_a_column_wide_enough_to_say_it_whole() -> None:
     hours = lambda html: [text(x) for x in re.findall(r'<span class="ph[^"]*"[^>]*>(.*?)</span>', html.split('data-defil="h"', 1)[1].split('data-defil="d"', 1)[0])]  # noqa: E731
     phone = render(ANGOULEME, lang="en", width=412)["home"]
     assert hours(phone)[:5] == ["21:20", "22:00", "23:00", "Mon", "01:00"]
-    assert '<div class="defil" data-defil="h"><div class="cols" style="width:3908.6px' in phone  # 72 hours of 380 / 7 px
+    assert 'data-defil="h"><div class="cols" style="width:3908.6px' in phone  # 72 hours of 380 / 7 px
     assert hours(render(ANGOULEME, lang="en", width=1200)["home"])[:5] == ["21:20", "22:00", "23:00", "Mon", "01:00"]
     assert hours(render(ANGOULEME, width=412)["home"])[:5] == ["21 h 20", "22 h", "23 h", "Lun", "1 h"]
 
@@ -415,7 +416,7 @@ def test_details_give_the_rain_until_tomorrow_noon_the_three_magnifiers_and_the_
     details = text(render(ANGOULEME)["details"])
     assert "La pluie d’ici demain midi" in details and "Sec → 22 h 20" in details and "Pluie → 23 h 45" in details and "Sec → 12 h" in details
     assert "Dans l’heure · toutes les 5 min" in details and "radar PIAF · mm/h" in details
-    assert "Jusqu’à 2 h · par quart d’heure" in details  # the end of its last step and "48 h · heure par heure" in details
+    assert "Jusqu’à 2 h · par quart d’heure" in details  # the end of its last step and "Heure par heure" in details
     assert "Chances par 3 h" in details and "35 scénarios PE-AROME" in details
     assert "Pluie ≥ 1 mm" in details and "Rafales ≥ 56" in details and "Orage" in details
     assert "Neige ≥ 1 mm" not in details and "Rafales ≥ 93" not in details  # none of the windows has some
@@ -473,30 +474,15 @@ def sun_lines(html: str) -> list[str]:
     return [text(x) for x in re.findall(r'<span class="ds"[^>]*>(.*?)</span>', html)]
 
 
-def test_details_say_the_hours_of_sunshine_of_the_days() -> None:
-    """Moved from the home page on 2026-12-01 (it kept them as the tint of its columns): "Soleil · heures par jour", each day
-    its name and "● 2 h"; under an hour in minutes ("0,5 h" in a narrow column). Back under the days of the home page since
-    2026-12-12 (Axel's choice), the days the answer gives none an empty line."""
-    point = with_sunshine(ANGOULEME, [2.0, 1.0, 4.2, 0.5, 0.0, 5.0, 7.3])
-    details = render(point, width=412)["details"]
-    assert "Soleil · heures par jour" in text(details) and sun_lines(details) == ["2 h", "1 h", "4 h", "30 min", "0 h", "5 h", "7 h"]
-    names = [text(x) for x in re.findall(r'<span><b style="[^"]*">(.*?)</b><span class="ds"', details)]
-    assert names == ["Auj.", "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam"]
-    assert sun_lines(render(point, width=339)["details"])[3] == "0,5 h"
-    assert "Sunshine · hours a day" in text(render(point, lang="en")["details"])
-    home = render(point)["home"]
-    assert sun_lines(home) == ["2 h", "1 h", "4 h", "30 min", "0 h", "5 h", "7 h", "", "", ""] and "soleil · pluie" not in text(home)
+def test_the_hours_of_sunshine_are_under_the_days_and_in_the_figures_of_a_day() -> None:
+    """Under the icons of the days of the home page since 2026-12-12 (the owner's choice), under an hour in minutes, the days the answer
+    gives none an empty line; on the page of a day, among its figures (tests_ha/test_card_day.py)."""
+    out = render(with_sunshine(ANGOULEME, [2.0, 1.0, 4.2, 0.5, 0.0, 5.0, 7.3]), width=412)
+    assert sun_lines(out["home"]) == ["2 h", "1 h", "4 h", "30 min", "0 h", "5 h", "7 h", "", "", ""] and "soleil · pluie" not in text(out["home"])
+    assert "<small>Soleil</small><b>2&nbsp;h</b>" in out["details"].replace("2 h", "2&nbsp;h")
 
 
-def test_the_dot_of_a_sunny_day_is_golden() -> None:
-    """Gold for a day whose sunshine is a large share of its daylight (late November: about 9 h), grey for a day without."""
-    details = render(with_sunshine(ANGOULEME, [8.0, 0.0, 2.5]))["details"]
-    dots = [x.lower() for x in re.findall(r'<span class="ds" style="color:(#[0-9a-fA-F]{6})">', details)]
-    assert dots[0] == "#ffc83d" and dots[1] != dots[0] and dots[2] not in (dots[0], dots[1])  # the sun of the icons, dark theme
-
-
-def test_the_days_whose_sunshine_is_unknown_are_left_out_and_without_any_there_is_no_block() -> None:
-    assert sun_lines(render(with_sunshine(ANGOULEME, [2.0, None, 4.0]))["details"]) == ["2 h", "4 h"]
+def test_the_days_whose_sunshine_is_unknown_say_none() -> None:
     assert "Soleil" not in text(render(ANGOULEME)["details"])  # the recorded answer: no hours of sunshine at all
     # The home page: the line of sunshine under the icons of the days (15 px) only where the answer gives some.
     bare, sunny = heights(render(ANGOULEME)["home"]), heights(render(with_sunshine(ANGOULEME, [2.0] * 10))["home"])

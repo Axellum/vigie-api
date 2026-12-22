@@ -37,19 +37,15 @@ def with_storms(point: dict[str, Any], strikes: dict[int, float]) -> dict[str, A
 TOMORROW = {12: 0.2, 13: 0.6, 14: 2.4, 15: 5.8, 16: 3.1, 17: 1.2, 18: 0.3}
 
 
-def test_details_draw_the_sky_by_level_above_the_48_hours() -> None:
-    details = render(ANGOULEME)["details"]
-    assert details.count('class="sk"') == 3 * 48  # a cell per hour and per level of clouds
-    assert "ciel · mm · vent" in text(details) and "nuages hauts · moyens · bas" in text(details)
-    assert "éclairs AROME" not in text(details) and 'class="bo"' not in details  # no `storms` (an older API, or outside France)
+def test_the_hours_of_lightning_carry_a_bolt_on_the_page_of_the_day() -> None:
+    """The ribbon of today, 24 hours from now: the seven hours of the storm of tomorrow are in it."""
+    bolt = '<path d="M13 2 L4 14 H11 L10 22 L20 9 H13 Z"'
 
+    def ribbon(point: dict[str, Any]) -> str:
+        return re.search(r'<div class="jr-rv">(.*?)</svg></div>', render(point)["details"], re.S).group(1)
 
-def test_the_hours_of_lightning_carry_a_bolt_by_level_in_the_48_hours() -> None:
-    details = render(with_storms(ANGOULEME, TOMORROW))["details"]
-    assert "éclairs AROME" in text(details)
-    assert details.count('class="bo"') == 7  # the seven hours of the storm
-    clear = render(with_storms(ANGOULEME, {}))["details"]
-    assert "éclairs AROME" in text(clear) and 'class="bo"' not in clear  # the model sees no lightning: said by no bolt
+    assert ribbon(with_storms(ANGOULEME, TOMORROW)).count(bolt) == 7
+    assert bolt not in ribbon(with_storms(ANGOULEME, {})) and bolt not in ribbon(ANGOULEME)
 
 
 def test_a_storm_within_a_day_turns_the_rain_tile_into_a_storm_tile() -> None:
@@ -57,7 +53,7 @@ def test_a_storm_within_a_day_turns_the_rain_tile_into_a_storm_tile() -> None:
     said = text(home)
     assert "Orage probable demain de 9 h à 16 h" in said and "Le plus fort vers 12 h · 6 éclairs / 100 km²" in said
     assert "Pas de pluie dans l’heure" not in said
-    assert re.search(r'<button class="tuile" data-go="details"', home)
+    assert re.search(r'<button class="tuile" data-day-open', home)
     english = text(render(with_storms(ANGOULEME, TOMORROW), lang="en")["home"])
     assert "Storm likely tomorrow from 09:00 to 16:00" in english and "Strongest about 12:00 · 6 strikes / 100 km²" in english
 
