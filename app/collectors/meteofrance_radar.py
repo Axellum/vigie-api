@@ -22,6 +22,10 @@ Nothing is drawn or invented here: the tiles are the gateway's, the credit is th
 published about two minutes after it; a tile is immutable (its address holds the date), so it is cached for a day by the client and
 for a few minutes in memory here, where a crowd asking for the same new tile at the same moment makes one request to the gateway.
 
+The gateway draws a tile in two styles. ``classes`` (its default) has one colour per class of the legend: the rain of now
+(``app/services/rain_now.py``) reads the classes back from these exact colours. ``smooth``, relayed to the maps, runs the colours between
+the thresholds: the legend's colour at each threshold, and the same wet pixels. A gateway that does not know ``style`` answers its classes.
+
 Without ``VIGIE_METEO_GATEWAY_URL`` there is no collector and the radar fields stay unknown (or RainViewer's, on a private instance).
 """
 
@@ -51,13 +55,16 @@ TILE_CONNECT_TIMEOUT_S = 2.0
 TILE_CONNECT_RETRIES = 1
 # The gateway keeps an idle connection 75 s (vigie-meteo#21): kept 30 s here, fewer new connections, and always closed by this side first.
 TILE_KEEPALIVE_S = 30.0
-TILE_CACHE_ENTRIES = 600  # about 5 kB each at most
+TILE_CACHE_ENTRIES = 600  # a few kB each, up to about 20 kB for a wide rain in the smooth style
 MAX_TILE_BYTES = 200_000
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 # What the gateway tiles show: a Web Mercator slippy map of 256 px tiles, zoom 3 to 10 (read from the gateway's answer).
 TILE_PATH = "/v1/radar/france/tiles/{epoch}/{z}/{x}/{y}.png"
 NOWCAST_TILE_PATH = "/v1/radar/france/nowcast/tiles/{epoch}/{z}/{x}/{y}.png"
 NOWCAST_KEY = "nowcast"
+CLASSES = "classes"  # one colour per class of the legend: what `rain_now` reads back
+SMOOTH = "smooth"  # colours running between the thresholds: what the maps show
+TileKey = tuple[str, int, int, int, int, str]  # area (with its completeness pin) or PIAF run, epoch, z, x, y, style
 MAX_LEGEND_CLASSES = 20
 
 FRANCE = "france"
@@ -360,8 +367,8 @@ class MeteoFranceRadarCollector(BaseCollector[RadarFrames]):
             connection=SELF_HOSTED_CONNECTION,
         )
         self.base_url = base_url.rstrip("/")
-        self._tiles: OrderedDict[tuple[str, int, int, int, int], bytes] = OrderedDict()
-        self._tiles_inflight: dict[tuple[str, int, int, int, int], asyncio.Task[tuple[Optional[bytes], bool, Optional[bool]]]] = {}
+        self._tiles: OrderedDict[TileKey, bytes] = OrderedDict()
+        self._tiles_inflight: dict[TileKey, asyncio.Task[tuple[Optional[bytes], bool, Optional[bool]]]] = {}
         self._tile_client: Optional[httpx.AsyncClient] = None
         self._nowcast_cache: Optional[tuple[float, NowcastFrames]] = None
         self._nowcast_inflight: Optional[asyncio.Task[Optional[NowcastFrames]]] = None
@@ -412,7 +419,7 @@ class MeteoFranceRadarCollector(BaseCollector[RadarFrames]):
         return parsed
 
     async def tile(self, epoch: int, z: int, x: int, y: int, area: str = FRANCE) -> Optional[bytes]:
-        """The PNG of a tile of the image of an area ending at ``epoch``: ``None`` when the gateway has no such image; raises when it fails."""
+        """The PNG of a tile, in the classes of the legend, of the image of an area ending at ``epoch``: ``None`` when the gateway has no such image; raises when it fails."""
         body, _ = await self.tile_with_status(epoch, z, x, y, area)
         return body
 
@@ -425,24 +432,25 @@ class MeteoFranceRadarCollector(BaseCollector[RadarFrames]):
         area: str = FRANCE,
         *,
         complete: Optional[int] = None,
+        style: str = CLASSES,
     ) -> tuple[Optional[bytes], Optional[bool]]:
         """The PNG of a radar tile and its upstream completeness (`True`, `False`, or `None` when the gateway omits the header)."""
         key_area = f"radar-prov:{area}" if complete == 0 else (f"radar-comp:{area}" if complete == 1 else area)
-        body, _, upstream_complete = await self._tile((key_area, epoch, z, x, y))
+        body, _, upstream_complete = await self._tile((key_area, epoch, z, x, y, style))
         return body, upstream_complete
 
     async def nowcast_tile(self, epoch: int, z: int, x: int, y: int, run: int) -> tuple[Optional[bytes], bool]:
-        """A PIAF forecast tile ending at ``epoch``, asked of the gateway for the run ``run`` (the run of the frames this API lists),
+        """A PIAF forecast tile, for a map (``smooth``), ending at ``epoch``, asked of the gateway for the run ``run`` (the run of the frames this API lists),
         and whether the gateway drew it with that run.
 
         A new run every 5 minutes draws the same times again, so a tile is kept here under its run, and only when the gateway drew it with
         that run; a tile of another run (the gateway has the next one already, or its other process is a run behind) is relayed and not
         kept. ``None`` when the gateway has no such frame; raises on error.
         """
-        body, exact, _ = await self._tile((f"{NOWCAST_KEY}:{run}", epoch, z, x, y))
+        body, exact, _ = await self._tile((f"{NOWCAST_KEY}:{run}", epoch, z, x, y, SMOOTH))
         return body, exact
 
-    async def _tile(self, key: tuple[str, int, int, int, int]) -> tuple[Optional[bytes], bool, Optional[bool]]:
+    async def _tile(self, key: TileKey) -> tuple[Optional[bytes], bool, Optional[bool]]:
         lookup_key = (key[0].removeprefix("radar-comp:"), *key[1:]) if key[0].startswith("radar-comp:") else key
         cached = self._tiles.get(lookup_key)
         if cached is not None:
@@ -456,9 +464,9 @@ class MeteoFranceRadarCollector(BaseCollector[RadarFrames]):
             task.add_done_callback(lambda _t, k=key: self._tiles_inflight.pop(k, None))
         return await asyncio.shield(task)
 
-    async def _fetch_tile(self, key: tuple[str, int, int, int, int]) -> tuple[Optional[bytes], bool, Optional[bool]]:
+    async def _fetch_tile(self, key: TileKey) -> tuple[Optional[bytes], bool, Optional[bool]]:
         """The tile of ``key`` from the gateway, whether it matches the requested PIAF run, and its upstream completeness."""
-        area_key, epoch, z, x, y = key
+        area_key, epoch, z, x, y, style = key
         client = self._tile_http_client()
         run: Optional[str] = None
         want_complete: Optional[int] = None
@@ -479,9 +487,11 @@ class MeteoFranceRadarCollector(BaseCollector[RadarFrames]):
         else:
             path = f"/v1/radar/{area}/tiles/{stamp}/{z}/{x}/{y}.png"
         url = f"{self.base_url}{path}"
-        params = None if run is None else {"run": run}
+        params = {} if run is None else {"run": run}
+        if style != CLASSES:
+            params["style"] = style
         # A kept connection the gateway closed just as the request left is asked once more by ``_get``.
-        response = await self._get(client, url, params=params)
+        response = await self._get(client, url, params=params or None)
         if response.status_code == 404:
             return None, False, None
         response.raise_for_status()
@@ -497,7 +507,7 @@ class MeteoFranceRadarCollector(BaseCollector[RadarFrames]):
         # Bare URLs never cache provisional merged Europe tiles (`X-Radar-Complete: 0`); provisional-pinned (`-0`) keys are isolated.
         cacheable = exact and (upstream_complete is not False or want_complete == 0)
         if cacheable:
-            store_key = (area, epoch, z, x, y) if want_complete == 1 else key
+            store_key = (area, epoch, z, x, y, style) if want_complete == 1 else key
             self._tiles[store_key] = body
             while len(self._tiles) > TILE_CACHE_ENTRIES:
                 self._tiles.popitem(last=False)
