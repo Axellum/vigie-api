@@ -353,9 +353,9 @@ OLD_ALERTS = [
 OLD_NORMAL = [
     "Plus doux que la normale", "Surtout la nuit : minimum 7,1° au-dessus de la normale", "Décembre, records et normales", "station à 6,4 km", "14,5°",
     "record de chaleur", "2 déc. 2003", "5,6°", "maximum du jour · +4,9°", "2,5°", "minimum du jour · +7,1°", "0,7° normale du maximum",
-    "-4,6° normale du minimum", "-19°", "record de froid", "30 déc. 2005", "Pluie du jour", "0 mm", "normale du mois 111 mm",
+    "−4,6° normale du minimum", "−19°", "record de froid", "30 déc. 2005", "Pluie du jour", "0 mm", "normale du mois 111 mm",
     "record 65 mm · 4 déc. 1992", "Rafales, en km/h", "prévu : AROME-PI", "prévu 13", "Avant-hier à Les Houches", "3,4 mm de pluie",
-    "Normale de décembre : -5° / 1°",
+    "Normale de décembre : −5° / 1°",
     "Données : Météo-France (fiches climatologiques, records depuis 1991, observations) · comparaison calculée par Vigie",
 ]  # fmt: skip
 

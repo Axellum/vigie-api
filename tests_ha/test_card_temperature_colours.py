@@ -151,7 +151,7 @@ def test_the_temperatures_of_the_scene_of_the_beach_read_on_its_veil(theme: str)
     -10 °C read at 2.5:1 there."""
     out = colours()
     for d, spans in zip(DEGREES, out[theme]["scene"], strict=True):
-        found = re.findall(r'<span style="color:(#[0-9a-fA-F]{6})">-?\d+(?:,\d)?\u00b0</span>', spans)
+        found = re.findall(r'<span style="color:(#[0-9a-fA-F]{6})">\u2212?\d+\u00b0</span>', spans)
         assert len(found) == 2, (d, spans)  # the air and the feels-like
         assert all(contrast(rgb(colour), rgb(g)) >= 4.5 for colour in found for g in out["scene_grounds"]), (d, found)
 
@@ -190,7 +190,7 @@ def test_a_dashed_line_marks_0_on_the_curves_that_go_through_it(style: str) -> N
         assert strip(through, key).count(FREEZE) == 1 and ">0\u00b0</text>" in strip(through, key)
 
 
-LABEL = re.compile(r'<span class="lb" style="left:(-?[\d.]+)px;top:(-?[\d.]+)px;width:(\d+)px;font-size:(\d+)px;[^"]*">(-?\d+(?:,\d)?)\u00b0</span>')
+LABEL = re.compile(r'<span class="lb" style="left:(-?[\d.]+)px;top:(-?[\d.]+)px;width:(\d+)px;font-size:(\d+)px;[^"]*">(\u2212?\d+)\u00b0</span>')
 
 
 def line_of_0(part: str) -> tuple[float, list[tuple[float, float]]]:
@@ -220,7 +220,7 @@ def test_the_line_of_0_gives_way_to_the_figures_written_across_it(style: str, by
             fs, middle = int(size), float(left) + int(width) / 2
             if not float(top) + 0.3 * fs <= y <= float(top) + 1.05 * fs:
                 continue
-            w = fs * (0.56 * sum(ch.isdigit() for ch in txt) + (0.55 if txt.startswith("-") else 0) + 0.38)
+            w = fs * (0.56 * sum(ch.isdigit() for ch in txt) + (0.55 if txt.startswith("\u2212") else 0) + 0.38)
             across += 1
             assert not any(a < middle + w / 2 and middle - w / 2 < b for a, b in runs), (key, txt, y, runs)
     assert across >= 2, across

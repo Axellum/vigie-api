@@ -51,7 +51,7 @@ def test_yesterday_at_the_station_in_a_line() -> None:
 
 def test_a_station_without_wind_and_a_name_with_its_article() -> None:
     page = render(CHAMONIX)
-    assert "Hier à Les Houches" in page and "station à 6,4 km" in page and "-4° / 0°" in page  # -4.4 and -0.5 °C
+    assert "Hier à Les Houches" in page and "station à 6,4 km" in page and "−4° / 0°" in page  # -4.4 and -0.5 °C
     assert "vent moyen" not in page and "sec" in page
 
 
@@ -61,7 +61,7 @@ def test_the_distance_of_the_station_measured_cut_beside_a_longer_title_is_left_
     page = render(CHAMONIX, lang="en", width=390)
     assert "Yesterday at Les Houches" in page and "station 6.4 km away" in page
     cut = render(CHAMONIX, lang="en", width=390, ctx={"stationLess": True})
-    assert "Yesterday at Les Houches" in cut and "6.4 km" not in cut and "-4° / 0°" in cut
+    assert "Yesterday at Les Houches" in cut and "6.4 km" not in cut and "−4° / 0°" in cut
     assert "station 2.4 km away" in cut  # the station of the records and normals keeps its own
 
 
