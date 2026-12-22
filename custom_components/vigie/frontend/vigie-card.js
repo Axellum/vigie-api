@@ -1488,19 +1488,21 @@ function header(c, onAlerts) {
   const level = w?.max_level;
   const fs = r1((c.wide ? 24 : 18) * Math.min(c.k, 1));
   const name = esc(c.config.name || placeName(c.data?.title));
-  let right;
+  let right, two;
   if (LEVEL_COLOUR[level]) {
     const col = c.P[LEVEL_COLOUR[level]], top = warningGroups(c)[0], phen = top && top.level === level ? PHENOMENON[c.lang][top.phenomenon] : null;
-    const words = phen ? c.t('warning_of', { p: c.lang === 'fr' ? phen : phen.toLowerCase(), level: c.t(`level_${level}`) }) : c.t('warning', { level: c.t(`level_${level}`) });
-    right = `<button class="pastille" data-go="alerts" style="background:${col};color:${c.P.sur};font-size:${c.wide ? 17 : 14}px">${glyph('danger', 16, c.P.sur, 2.4)}${words}</button>`;
+    const words = (said) => (phen ? c.t('warning_of', { p: c.lang === 'fr' ? phen : phen.toLowerCase(), level: said }) : c.t('warning', { level: said }));
+    const pill = (inside) => `<button class="pastille" data-go="alerts" style="background:${col};color:${c.P.sur};font-size:${c.wide ? 17 : 14}px">${glyph('danger', 16, c.P.sur, 2.4)}${inside}</button>`;
+    right = pill(words(c.t(`level_${level}`)));
+    two = pill(`<span class="sur2">${words(`<span>${c.t(`level_${level}`)}</span>`)}</span>`); // the level on a line of its own (`clockTop`)
   } else {
     const read = c.data?.read_utc;
     right = num(read) ? `<span class="maj">${c.t('updated', { t: c.hm(read) })}</span>` : '';
   }
   const at = c.config._at, g = at ? savedIcon(at) : 'repere', col = at ? c.P.accent : c.P.t3;
-  if (!c.atMenuOn) return { name: `<span class="lieu" style="font-size:${fs}px">${glyph(g, fs, col)}<span>${name}</span></span>`, right };
+  if (!c.atMenuOn) return { name: `<span class="lieu" style="font-size:${fs}px">${glyph(g, fs, col)}<span>${name}</span></span>`, right, two };
   return { name: `<button class="lieu choix" data-at-menu aria-expanded="${!!c.atMenuOpen}" aria-label="${c.t('at_menu')}" title="${c.t('at_menu')}" style="font-size:${fs}px">` +
-    `${glyph(g, fs, col)}<span>${name}</span>${glyph('chevron', Math.round(fs * 0.8), c.P.t3, 2.4)}</button>`, right };
+    `${glyph(g, fs, col)}<span>${name}</span>${glyph('chevron', Math.round(fs * 0.8), c.P.t3, 2.4)}</button>`, right, two };
 }
 const placeName = (title) => (typeof title === 'string' ? title.replace(/^Vigie\s+/i, '') || title : 'Vigie');
 
@@ -4032,16 +4034,18 @@ function homeNow(c, w, withGauges = true) {
 
 // The head of the home page: the clock (the time of the place, kept by `_clockSync`) and the date, the place and the time of the
 // answer smaller (or the pill of the warning, the place under it). Narrower, measured in `_render` (`c.clockLess`): without the
-// time of the answer, then a smaller clock and a short date.
+// time of the answer, then a smaller clock and a short date, then the pill on two lines (a phone's card), then without
+// its sign beside a clock smaller again (the widget of the Windows app, 300 px).
 function clockTop(c, head, bar) {
   const P = c.P, less = c.clockLess || 0, d = c.local(c.now), day = d.getUTCDate();
   const wd = new Intl.DateTimeFormat(c.lang, { weekday: less >= 2 ? 'short' : 'long', timeZone: 'UTC' }).format(d).replace('.', '');
   const mo = new Intl.DateTimeFormat(c.lang, { month: less >= 2 ? 'short' : 'long', timeZone: 'UTC' }).format(d).replace('.', '');
   const date = c.lang === 'fr' ? `${day === 1 ? '1<sup>er</sup>' : day}&nbsp;${mo}` : `${mo}&nbsp;${day}`;
-  const big = Math.round((c.wide ? 46 : 40) * (less >= 2 ? 0.85 : 1));
+  const big = Math.round((c.wide ? 46 : 40) * (less >= 4 ? 0.75 : less >= 2 ? 0.85 : 1));
   const clock = `<div class="horloge"><span class="hh" data-tz="${c.offset}" data-day="${c.dayKey(c.now)}" style="font-size:${big}px">${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}</span>` +
     `<span class="jd"><b>${esc(capital(wd))}</b><span>${date}</span></span></div>`;
-  const warn = LEVEL_COLOUR[c.data?.warnings?.max_level] ? (c.wide ? head.right : head.right.replace('class="pastille"', 'class="pastille petite"')) : '';
+  const pill = less >= 4 ? head.two?.replace(/<svg[\s\S]*?<\/svg>/, '') : less >= 3 ? head.two : head.right;
+  const warn = LEVEL_COLOUR[c.data?.warnings?.max_level] ? (c.wide ? head.right : pill.replace('class="pastille"', 'class="pastille petite"')) : '';
   const read = c.data?.read_utc, upd = num(read) && !warn && less < 1 ? `<small> · ${c.t('updated_short', { t: c.hm(read) })}</small>` : '';
   const name = esc(c.config.name || placeName(c.data?.title));
   const at = c.config._at, g = at ? savedIcon(at) : 'repere', col = at ? P.accent : P.t3;
@@ -7680,6 +7684,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .ciel.ligne .uvb{border-radius:5px;padding:1px 5px;font-weight:800;font-size:11px;flex:none}
 .ciel.ligne .ml2{display:flex;align-items:center;gap:4px;margin-left:auto;flex:none}
 .pastille.petite{font-size:12px!important;padding:3px 9px 3px 7px;gap:4px}
+.sur2{display:flex;flex-direction:column;align-items:flex-start;line-height:1.15}
 .tuile{display:flex;align-items:center;gap:10px;height:56px;box-sizing:border-box;padding:0 12px;border-radius:12px;border:1px solid;width:100%;color:var(--vc-texte);flex:none}
 .tuile .tt{display:flex;flex-direction:column;gap:1px;flex:0 1 auto;min-width:0}
 .tuile .tt b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -12873,8 +12878,14 @@ class VigieCard extends HTMLElement {
       const side = !h.classList?.contains?.('mur') || (c.clockLess || 0) < 1 ? ',.lh b,.cote' : '';
       return [...h.querySelectorAll(`.jd>*${side}`)].some((e) => e.scrollWidth > e.clientWidth + 0.5) || h.scrollWidth > h.clientWidth + 0.5;
     };
+    // The pill of a warning wider than its column, on a phone's card: it goes over the date on its left, a side `scrollWidth` does not
+    // count ("Vagues-submersion orange" hid the day of the week up to 390 px, "Pluie jaune" at 300 px, 2026-12-22).
+    const pillOver = () => {
+      const pill = root.querySelector('.horloge-tete:not(.mur) .pastille');
+      return !!pill && pill.getBoundingClientRect?.().width > pill.parentElement?.clientWidth + 0.5;
+    };
     // Only the head is drawn again: the page under it stays as it is.
-    for (let i = 0; i < 2 && clockHead && headCut(); i++) {
+    for (let i = 0; i < 4 && clockHead && (pillOver() || (i < 2 && headCut())); i++) {
       c.clockLess = (c.clockLess || 0) + 1;
       const pageEl = root.lastElementChild;
       while (root.firstChild !== pageEl) root.firstChild.remove();

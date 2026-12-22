@@ -107,6 +107,23 @@ def test_a_head_measured_cut_loses_the_time_of_the_answer_then_takes_a_shorter_d
     assert "Dim 22 nov" in text(short) and "font-size:34px" in short
 
 
+def test_a_long_pill_goes_on_two_lines_then_loses_its_sign_rather_than_hide_the_date() -> None:
+    warnings = {"max_level": "orange", "vigilances": [{"level": "orange", "phenomenon": "coastal", "onset": None, "expires": None}]}
+    one = render(warnings=warnings, clock_less=2)["top"]
+    assert "Vagues-submersion orange" in text(one) and 'class="sur2"' not in one
+    two = render(warnings=warnings, clock_less=3)["top"]
+    assert '<span class="sur2">Vagues-submersion <span>orange</span></span>' in two
+    assert "Dim 22 nov" in text(two) and "font-size:34px" in two
+    sign = re.compile(r'<button class="pastille petite"[^>]*><svg')
+    bare = render(warnings=warnings, clock_less=4)["top"]
+    assert sign.search(two) and not sign.search(bare)
+    assert "Vagues-submersion orange" in text(bare) and "Dim 22 nov" in text(bare) and "font-size:30px" in bare
+    assert '<span class="sur2"><span>Orange</span> waves and flooding</span>' in render(warnings=warnings, clock_less=3, lang="en")["top"]
+    # A phenomenon the card has no word for: the level alone.
+    unknown = {"max_level": "orange", "vigilances": []}
+    assert '<span class="sur2">Vigilance <span>orange</span></span>' in render(warnings=unknown, clock_less=3)["top"]
+
+
 def test_sunrise_sunset_and_the_length_of_the_day_are_the_ephemeris_s() -> None:
     """astronomy-engine at Angoulême (45.6484 N, 0.1562 E): sunrise 07:08:09 UTC, sunset 16:22:26 UTC on 2026-11-22, 554.3 minutes
     of day, 556.4 the day before."""
