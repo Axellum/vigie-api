@@ -21,6 +21,10 @@ shown only if nobody can take it for a measure.
 3. The tiles have their own address and carry `X-Radar-Computed: 1`. `rain_nowcast`, the point and every rain rate never read them.
 4. Nothing is computed beyond the newest image, between images more than 15 minutes apart, or from a provisional `europe` image.
 5. A client that shows one says that it is computed.
+6. Their tiles have a ceiling of their own (`RADAR_COMPUTED_QUOTA`, 1,500 a minute held to 90 %), apart from the 3,000 of the measured tiles
+   and of the list of the images. Used up, a computed tile is a 503 and the animation skips its image. (Added the same day, before any
+   gateway computed images in production: a review showed that with one ceiling for both, the computed tiles used up the one the
+   measured tiles and the measured rain of a point need, for about a minute.)
 
 ## Measured
 

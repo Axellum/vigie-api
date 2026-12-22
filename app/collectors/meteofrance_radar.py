@@ -44,6 +44,7 @@ import httpx
 
 from app import clock
 from app.collectors.base import SELF_HOSTED_CONNECTION, BaseCollector, build_user_agent, parse_iso_utc
+from app.collectors.budget import RADAR_COMPUTED_QUOTA, CallBudget, budget_fraction_from_env
 
 PROVIDER_ID = "meteofrance_radar"
 SOURCE_MODEL = "meteofrance-lame-d-eau"
@@ -405,6 +406,7 @@ class MeteoFranceRadarCollector(BaseCollector[RadarFrames]):
         self._tiles: OrderedDict[TileKey, bytes] = OrderedDict()
         self._tiles_inflight: dict[TileKey, asyncio.Task[tuple[Optional[bytes], bool, Optional[bool]]]] = {}
         self._tile_client: Optional[httpx.AsyncClient] = None
+        self.computed_budget = CallBudget(RADAR_COMPUTED_QUOTA, budget_fraction_from_env())
         self._nowcast_cache: Optional[tuple[float, NowcastFrames]] = None
         self._nowcast_inflight: Optional[asyncio.Task[Optional[NowcastFrames]]] = None
 
@@ -488,7 +490,7 @@ class MeteoFranceRadarCollector(BaseCollector[RadarFrames]):
     async def computed_tile(self, start: int, end: int, epoch: int, z: int, x: int, y: int, area: str = FRANCE) -> Optional[bytes]:
         """A tile, for a map (``smooth``), of the image computed at ``epoch`` between the measured ones ``start`` and ``end``: ``None`` when
         the gateway has no such image; raises when it fails. Not kept here: an animation has many times more of them than of measured
-        tiles, which they would push out, and the gateway keeps them on disk."""
+        tiles, which they would push out, and the gateway keeps them on disk. Counted in a budget of their own, for the same reason."""
         body, _, _ = await self._tile((f"{COMPUTED_KEY}:{area}:{start}:{end}", epoch, z, x, y, SMOOTH))
         return body
 
@@ -536,7 +538,8 @@ class MeteoFranceRadarCollector(BaseCollector[RadarFrames]):
         if style != CLASSES:
             params["style"] = style
         # A kept connection the gateway closed just as the request left is asked once more by ``_get``.
-        response = await self._get(client, url, params=params or None)
+        computed = area_key.startswith(COMPUTED_KEY + ":")
+        response = await self._get(client, url, params=params or None, budget=self.computed_budget if computed else None)
         if response.status_code == 404:
             return None, False, None
         response.raise_for_status()
@@ -550,7 +553,7 @@ class MeteoFranceRadarCollector(BaseCollector[RadarFrames]):
         if want_complete == 1 and upstream_complete is False:
             return None, False, False
         # Bare URLs never cache provisional merged Europe tiles (`X-Radar-Complete: 0`); provisional-pinned (`-0`) keys are isolated.
-        cacheable = exact and (upstream_complete is not False or want_complete == 0) and not area_key.startswith(COMPUTED_KEY + ":")
+        cacheable = exact and (upstream_complete is not False or want_complete == 0) and not computed
         if cacheable:
             store_key = (area, epoch, z, x, y, style) if want_complete == 1 else key
             self._tiles[store_key] = body

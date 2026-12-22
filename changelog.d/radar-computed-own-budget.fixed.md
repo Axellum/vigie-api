@@ -1,0 +1,1 @@
+- The tiles of the images computed between two radar images have a call budget of their own (1,500 a minute): asked in number, they no longer use up the budget of the measured tiles and of the measured rain of a point ([ADR 0111](docs/decisions/0111-computed-radar-images-between-two-measured-ones.md)).
