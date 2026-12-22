@@ -1,1 +1,0 @@
-- **Monitoring**: the read-ahead of the main towns has an interval in `vigie_api_scheduler_job_interval_seconds{job="points_warm"}` (840 s, the pause after a pass), on an instance that runs it, so a rule that divides the last duration of a job by its interval now covers it: it fires on a pass of more than 420 s.

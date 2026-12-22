@@ -1,1 +1,0 @@
-- **Monitoring**: `/internal/metrics` carries `process_cpu_seconds_total`, `process_resident_memory_bytes` and the other `process_*` series of the process the API runs in, on Linux (the registry of the application is its own and did not have them).

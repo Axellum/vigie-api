@@ -1,1 +1,0 @@
-- `GET /v1/rain/field` and `GET /v1/cloud/field` say `complete`: false while the frames of a first read after a quiet while, or of a new run, are still being made, so that a client asks again soon instead of keeping a short list.

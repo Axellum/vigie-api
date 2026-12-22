@@ -1,1 +1,0 @@
-- **Home Assistant card, every page**: an unknown value is no longer written as a dash; it is left out with its words, as on the website (a cell of a table stays empty, a low or a high alone says which). Ranges such as « 14 h – 16 h » stay.

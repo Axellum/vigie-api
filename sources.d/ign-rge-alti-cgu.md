@@ -1,3 +1,0 @@
-<!-- section: Commercial use (for the paid app to come) -->
-<!-- replaces: | `ign_rge_alti` | -->
-| `ign_rge_alti` | IGN, RGE ALTI (heights of the lift stations) | **allowed** | Licence Ouverte 2.0 (`lov2`, the RGE ALTI page of data.gouv.fr read on 2026-11-29) and the IGN Géoplateforme API terms of use (`cartes.gouv.fr/cgu/`, version 2024-10-15, read on 2026-12-21): any use, commercial included, with the source and the date of the data; per-IP fair-use limits apply (5 req/s altimetry, 40 req/s WMS-Raster, 30 req/s WFS). | [1](https://www.data.gouv.fr/datasets/rge-alti-r), [2](https://www.etalab.gouv.fr/licence-ouverte-open-licence/), [3](https://cartes.gouv.fr/cgu/) | 2026-12-21 |
