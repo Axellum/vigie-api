@@ -265,20 +265,19 @@ def test_the_page_answers_the_commands_of_the_map_page_and_shows_every_page_of_t
     assert beaches and beaches.group(1) == re.search(r"const MAX_BEACHES = (\d+);", card).group(1)
 
 
-def test_a_place_outside_france_has_its_weather_on_the_page() -> None:
-    # The card shows the weather of an entity of Home Assistant outside France: without one, the home page of Tokyo was a line on an
-    # earthquake and an empty card, the first thing a visitor from elsewhere looked at (2026-12-22). To be taken out with the entity
-    # when the card gives the full home page of Vigie abroad: the entity, once set, would keep it from showing. That the card does
-    # show a temperature and days is seen in a browser by `tools/card_demo_fit.py` (`HAS_WEATHER`).
+def test_a_place_outside_france_has_the_home_page_of_the_card() -> None:
+    # The card gives its full home page abroad too, unless a weather entity of Home Assistant is chosen: the page chooses none, and the
+    # record has what that home page is made of. Tokyo was a line on an earthquake and an empty card, the first thing a visitor from
+    # elsewhere looked at (2026-12-22). That the card does show a temperature and days is seen in a browser by
+    # `tools/card_demo_fit.py` (`HAS_WEATHER`).
     script = (DEMO / "demo.js").read_text(encoding="utf-8")
-    places = script[script.index("const PLACES = [") : script.index("const LOOKS = [")]
-    for name, record in _records().items():
-        entry = places[places.index(f"id: '{name}'") :].split("id: '")[1]
-        assert ("entity: 'weather." in entry) == (record["place_page"] is None), name  # the Place page: France only
-        # What the entity is made of.
+    assert "weather_entity" not in script
+    abroad = [record for record in _records().values() if record["place_page"] is None]  # the Place page: France only
+    assert abroad
+    for record in abroad:
         point = record["answer"]["point"]
         assert {"temp_c", "feels_like_c", "wind_kmh", "gust_kmh", "wind_deg", "weather_code"} <= set(point["current"])
-        assert len(point["daily"]) >= 7 and {"date", "code", "tmin", "tmax"} <= set(point["daily"][0])
+        assert len(point["hourly"]) >= 24 and len(point["daily"]) >= 7 and {"date", "code", "tmin", "tmax"} <= set(point["daily"][0])
 
 
 def test_the_looks_of_the_page_are_options_of_the_card() -> None:

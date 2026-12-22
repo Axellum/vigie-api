@@ -474,7 +474,6 @@ def main(argv: list[str] | None = None) -> int:
                     page.evaluate("() => document.fonts.ready")
                     row = []
                     card = page.locator("vigie-card")
-                    page.wait_for_timeout(300)  # the forecast of a weather entity comes after the first drawing
                     if not card.evaluate(HAS_WEATHER):
                         problems.append(f"{place}_{lang}: no temperature or no days on the home page")
                     problems += [f"{place}_{lang}: {x}" for x in card.evaluate(ANSWERS)]
@@ -560,7 +559,7 @@ def main(argv: list[str] | None = None) -> int:
                         print(f"{place} {lang} {style}: {' '.join(row)}")
                     card.evaluate("(c, o) => c.setConfig(o)", own)
                     # And in the look the page opens with (the drawn sky and its options, `LOOKS` of `demo/demo.js`), chosen by its
-                    # button as a visitor does: it is the card most of them see. No such buttons where the page has a weather entity.
+                    # button as a visitor does: it is the card most of them see.
                     if page.locator("#looks").is_visible():
                         page.click("#looks button[data-value=sky]")
                         row = []

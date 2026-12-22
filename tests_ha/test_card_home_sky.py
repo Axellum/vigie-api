@@ -228,9 +228,9 @@ def test_without_sunrise_nor_sunset_the_band_still_draws_the_day() -> None:
     assert 'class="ciel' not in render(nowhere)["home"]
 
 
-def test_the_clock_keeps_time_by_itself_and_heads_the_home_page_in_france_only() -> None:
+def test_the_clock_keeps_time_by_itself_and_heads_the_full_home_page_only() -> None:
     """Every 5 s with the other checks of `_idle`: its minute as it changes, the whole card at midnight."""
     source = CARD_FILE.read_text(encoding="utf-8")
     assert "  _idle() {\n    this._clockSync();\n" in source
-    assert "const clockHead = this._page === 'home' && c.inFrance;" in source
+    assert "const clockHead = this._page === 'home' && c.homeFull;" in source
     assert "if (d.toISOString().slice(0, 10) !== el.dataset.day) { this._render(); return; }" in source

@@ -10,9 +10,7 @@
 // a Vigie instance from this page; the background of the Map page is OpenFreeMap's, as on the Vigie website (the page says it).
 // The weather of the towns of the Map page (`vigie/card/towns`) comes from `data/towns.json`, read when the card asks for it:
 // "now" for the towns of the API's summary (the main ones of the world), the coming hours and days for the towns around the
-// three places. Its wind is not recorded: the card leaves that layer out, as with an older integration. Outside France the
-// card shows the weather entity chosen in its editor: the page has one for such a place (`entity`), made from the weather of
-// the same recorded answer, as Home Assistant would have one of its own.
+// three places. Its wind is not recorded: the card leaves that layer out, as with an older integration.
 
 const PLACES = [
   { id: 'biarritz', name: 'Biarritz', fr: 'plage', en: 'beach' },
@@ -22,11 +20,10 @@ const PLACES = [
     name: 'Tokyo',
     fr: 'monde',
     en: 'world',
-    entity: 'weather.tokyo',
     // What the card does outside France, said beside the card.
     note: {
-      fr: 'Hors de France, l’Accueil montre la météo d’une entité météo de Home Assistant, choisie dans l’éditeur : ici, une entité faite avec la même réponse enregistrée (météo : Open-Meteo). La page Journée vient de Météo-France : la carte la cache.',
-      en: 'Outside France, the home page shows the weather of a Home Assistant weather entity, chosen in the editor: here, one made from the same recorded answer (weather: Open-Meteo). The Day page comes from Météo-France: the card hides it.',
+      fr: 'Hors de France, l’Accueil et la page Journée montrent la même météo qu’en France, celle d’Open-Meteo. Une entité météo choisie dans l’éditeur prend la place de cet Accueil.',
+      en: 'Outside France, the Home and Day pages show the same weather as in France, from Open-Meteo. A weather entity chosen in the editor takes the place of that home page.',
     },
   },
 ];
@@ -161,57 +158,9 @@ async function townsOf(message) {
   return { towns, attribution: [...new Set(parts)].join(' | ') || null, retry_s: 900, paused: false };
 }
 
-// ---- the weather entity of a place outside France (`entity`), made from the weather of its record -----------------------------
-// The WMO code of the answer as a condition of Home Assistant.
-function conditionOf(code, night = false) {
-  if (code <= 1) return night ? 'clear-night' : 'sunny';
-  if (code === 2) return 'partlycloudy';
-  if (code === 3) return 'cloudy';
-  if (code <= 48) return 'fog';
-  if ([56, 57, 66, 67].includes(code)) return 'snowy-rainy';
-  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return 'snowy';
-  if (code === 65 || code === 82) return 'pouring';
-  return code >= 95 ? 'lightning-rainy' : 'rainy';
-}
-const entityOf = (rec) => PLACES.find((p) => p.id === rec.place.id)?.entity;
-const states = new Map(); // place -> the states of Home Assistant: the same object each time, as the card compares them
-function statesOf(rec) {
-  const id = entityOf(rec);
-  if (!id) return {};
-  if (!states.has(id)) {
-    const { current: now, hourly } = rec.answer.point;
-    const hour = hourly.filter((h) => h.time_utc <= rec.recorded_utc).pop() ?? hourly[0];
-    states.set(id, {
-      [id]: {
-        entity_id: id,
-        state: conditionOf(now.weather_code, hour?.is_day === false),
-        attributes: {
-          friendly_name: rec.place.name,
-          temperature: now.temp_c,
-          apparent_temperature: now.feels_like_c,
-          humidity: now.humidity_pct,
-          pressure: now.pressure_hpa,
-          wind_speed: now.wind_kmh,
-          wind_gust_speed: now.gust_kmh,
-          wind_bearing: now.wind_deg,
-          wind_speed_unit: 'km/h',
-        },
-      },
-    });
-  }
-  return states.get(id);
-}
-const dailyOf = (rec) =>
-  rec.answer.point.daily.map((d) => ({ datetime: `${d.date}T12:00:00+00:00`, condition: conditionOf(d.code), temperature: d.tmax, templow: d.tmin }));
-
 const connection = {
   // Home Assistant's subscription: the result first, then the list as it is, then each change, until the card lets go.
   async subscribeMessage(callback, message) {
-    if (message?.type === 'weather/subscribe_forecast' && current && message.entity_id === entityOf(current)) {
-      const forecast = dailyOf(current);
-      setTimeout(() => callback({ type: 'daily', forecast }), 0);
-      return () => {};
-    }
     if (message?.type !== 'vigie/card/favorites/subscribe') throw { code: 'unknown_command' };
     if (!current) throw { code: 'not_found' };
     const f = { entry: entryOf(message), callback };
@@ -226,7 +175,7 @@ function fakeHass() {
     language: state.lang,
     locale: { language: state.lang },
     themes: { darkMode: state.theme === 'dark' },
-    states: current ? statesOf(current) : {},
+    states: {},
     connection,
     async callWS(message) {
       if (!current) throw { code: 'not_found' };
@@ -280,7 +229,6 @@ function configOf(rec) {
     idle: 'none',
     ...LOOKS.find((l) => l.look === state.look).config,
   };
-  if (entityOf(rec)) config.weather_entity = entityOf(rec);
   if (rec.place.beaches?.length) config.beaches = rec.place.beaches;
   if (rec.place.stations?.length) config.stations = rec.place.stations;
   return config;
@@ -339,7 +287,7 @@ function yaml(config) {
     `spot: ${config.spot}`,
     `idle: ${config.idle}`,
   ];
-  // The options of the look and the weather entity, whichever they are: what the card has and this text has not would mislead.
+  // The options of the look, whichever they are: what the card has and this text has not would mislead.
   const written = ['type', 'entry_id', 'name', 'pages', 'spot', 'idle', 'home_blocks', 'beaches', 'stations'];
   for (const [key, value] of Object.entries(config)) if (!written.includes(key)) lines.push(`${key}: ${value}`);
   if (config.home_blocks) lines.push(`home_blocks: [${config.home_blocks.join(', ')}]`);
@@ -383,8 +331,6 @@ async function draw({ lookChanged = false } = {}) {
   noteBox.hidden = !note;
   const config = configOf(rec);
   yaml(config);
-  // The styles are those of the hours and the days of Vigie's own home page: nothing of them shows with a weather entity.
-  document.getElementById('looks').hidden = !!entityOf(rec);
   if (!defined) return;
   if (current !== rec) {
     // A few seconds after the record, as when one opens a dashboard just after Home Assistant read the instance.
