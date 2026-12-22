@@ -195,6 +195,7 @@ LINES = r"""([MARK, BAR, RULES]) => {
       let len = 0; try { len = e.getTotalLength(); } catch (err) { len = 0; }
       if (len > 0) {
         const n = Math.max(3, Math.min(24, Math.round(len * scale / 6))), pts = [], off = sw / 2 + 2;
+        let hid = false;
         const at = (l) => { const p = e.getPointAtLength(clamp(l, 0, len)); return new DOMPoint(p.x, p.y).matrixTransform(ctm); };
         for (let i = 0; i < n; i++) {
           const l = len * (i + 0.5) / n, u = e.getPointAtLength(l);
@@ -202,8 +203,13 @@ LINES = r"""([MARK, BAR, RULES]) => {
           const q = at(l), a = at(l - 1), b = at(l + 1);
           const tx = b.x - a.x, ty = b.y - a.y, tn = Math.hypot(tx, ty) || 1, nx = -ty / tn, ny = tx / tn;
           // the point on the line, and one on each side of it, just past its edge
-          if (keep(q.x, q.y) && !under(e, q.x, q.y)) pts.push([q.x, q.y, q.x + nx * off, q.y + ny * off, q.x - nx * off, q.y - ny * off]);
+          if (!keep(q.x, q.y)) continue;
+          if (under(e, q.x, q.y)) { hid = true; continue; }
+          pts.push([q.x, q.y, q.x + nx * off, q.y + ny * off, q.x - nx * off, q.y - ny * off]);
         }
+        // a line seen nowhere (covered wherever it was looked at) is not measured, but it is still hidden in the ground: the
+        // stem of a pointer stays out of the ground of its own tip, as when it was measured
+        if (!pts.length && hid) e.setAttribute('data-cs', 'g');
         if (pts.length) {
           e.setAttribute('data-cs', ++id);
           edge = id;
