@@ -1391,6 +1391,17 @@ function providers(...credits) {
 }
 
 // ---------------------------------------------------------------------------------------------------------- the context
+// The words of a clock whose offset from UTC (s) at an instant is `offsetAt(ts)`.
+function clockOf(lang, offsetAt) {
+  const local = (ts) => new Date((ts + offsetAt(ts)) * 1000); // read with the getUTC* methods
+  const hm = (ts) => {
+    const d = local(ts), h = d.getUTCHours(), m = d.getUTCMinutes();
+    return lang === 'fr' ? (m ? `${h}&nbsp;h&nbsp;${pad2(m)}` : `${h}&nbsp;h`) : `${pad2(h)}:${pad2(m)}`;
+  };
+  const hourOnly = (ts) => { const h = local(ts).getUTCHours(); return lang === 'fr' ? `${h} h` : `${pad2(h)}:00`; };
+  const dayKey = (ts) => local(ts).toISOString().slice(0, 10);
+  return { local, hm, hourOnly, dayKey };
+}
 // Everything a page needs to draw: the words, the colours, the width, the clock and the time zone of the place.
 function makeContext(lang, dark, width, data, config) {
   const P = { ...(dark ? PALETTES.dark : PALETTES.light), iconStyle: config?.icon_style }; // the icons drawn in the style chosen
@@ -1410,13 +1421,7 @@ function makeContext(lang, dark, width, data, config) {
     const s = digits ? String(Math.round(v * 10 ** digits) / 10 ** digits) : String(Math.round(v));
     return lang === 'fr' ? s.replace('.', ',') : s;
   };
-  const local = (ts) => new Date((ts + offset) * 1000); // read with the getUTC* methods
-  const hm = (ts) => {
-    const d = local(ts), h = d.getUTCHours(), m = d.getUTCMinutes();
-    return lang === 'fr' ? (m ? `${h}&nbsp;h&nbsp;${pad2(m)}` : `${h}&nbsp;h`) : `${pad2(h)}:${pad2(m)}`;
-  };
-  const hourOnly = (ts) => { const h = local(ts).getUTCHours(); return lang === 'fr' ? `${h} h` : `${pad2(h)}:00`; };
-  const dayKey = (ts) => local(ts).toISOString().slice(0, 10);
+  const { local, hm, hourOnly, dayKey } = clockOf(lang, () => offset);
   const dayName = (iso) => {
     const s = new Intl.DateTimeFormat(lang, { weekday: 'short', timeZone: 'UTC' }).format(new Date(`${iso}T12:00:00Z`)).replace('.', '');
     return s.charAt(0).toUpperCase() + s.slice(1);
@@ -9197,14 +9202,13 @@ function radarPanel(c) {
 const TIDE_VIEWS = ['now', 'when', 'range'];
 const TIDE_VIEW_KEY = 'vigie-card-tide-view';
 const TIDE_OLD_KEY = 'vigie-tide-style'; // the choice of the three styles before these views: cleaned
-const TIDE_BOX_RE = /^-?\d+(?:\.\d+)?,-?\d+(?:\.\d+)?,-?\d+(?:\.\d+)?,-?\d+(?:\.\d+)?$/;
 const VTID_HEADER_BYTES = 32;
 const VTID_MAGIC = 'VTID';
 const VTID_VERSION = 1;
 const TIDE_BOX_SNAP_DEG = 10;
 const TIDE_LAT_BOUNDS = [-66, 66]; // when the answer does not say its own
 const TIDE_META_FRESH_MS = 60 * 60 * 1000;
-const TIDE_PORTS_FRESH_MS = 10 * 60 * 1000;
+const TIDE_PORTS_FRESH_MS = 10 * 60 * 1000, TIDE_PORTS_OFF_MS = 60 * 60 * 1000;
 const TIDE_FOLLOW_S = 300; // the drawing follows the clock: once the clock is 5 minutes past the moment drawn, it is drawn again
 const TIDE_REACH_S = 6 * 86400; // the constants hold for a week, the list of the ports for a little less
 const TIDE_SLIDER_H = 48;
@@ -9849,7 +9853,7 @@ function tideBefore(map) {
   return layers.slice(from).find((l) => l.type === 'symbol')?.id;
 }
 class TideFieldPainter {
-  constructor() { this._scene = null; this._drawing = null; this._shore = null; this._seen = [0, 0, 0, 0]; }
+  constructor() { this._scene = null; this._drawing = null; this._shore = null; this._seen = [0, 0, 0, 0]; this._resting = this._late = false; }
   get drawn() { return this._scene !== null; } // a grid still loading leaves it in place
   // Again for each style the map loads: the canvas's source goes with the style.
   attach(map, before) {
@@ -9857,6 +9861,16 @@ class TideFieldPainter {
     if (this._map === map) { this.renew(); return; }
     this.destroy();
     this._map = map;
+  }
+  // Nothing is waited for while the map is not looked at: a picture due then is made on the way back.
+  rest() {
+    this._resting = true;
+    if (this._stopWait) { this._stopWait(); this._late = true; }
+  }
+  wake() {
+    const late = this._late;
+    this._resting = this._late = false;
+    if (late) this.renew();
   }
   destroy() {
     this._stopWait?.();
@@ -9876,6 +9890,7 @@ class TideFieldPainter {
   renew() {
     const map = this._map;
     if (!map || !this._scene) return;
+    if (this._resting) { this._late = true; return; }
     this._stopWait?.();
     let cancel = null;
     const anew = (coast) => { this._drawing = null; this._shore = null; this._paint(coast); };
@@ -9979,17 +9994,18 @@ function portNow(extremes, t) {
   const i = extremes.findIndex((e) => e.t > t), before = extremes[i - 1], next = extremes[i];
   if (i <= 0 || before.kind === next.kind) return null;
   const rising = next.kind === 'high', done = (1 - Math.cos((Math.PI * (t - before.t)) / (next.t - before.t))) / 2, full = rising ? done : 1 - done;
-  return { next, rising, full, range: Math.abs(next.h - before.h), nextHigh: extremes.slice(i).find((e) => e.kind === 'high') ?? null,
+  return { next, rising, full, h: before.h + (next.h - before.h) * done, range: Math.abs(next.h - before.h), nextHigh: extremes.slice(i).find((e) => e.kind === 'high') ?? null,
     slack: full > 0.96 ? 'high' : full < 0.04 ? 'low' : null };
 }
-// One high water followed from port to port: the one nearest an instant at the first port, then the next one of each. The wave never
-// takes half a tide between two of these ports: a gap in the list is left out, not jumped over.
+// One high water followed from port to port: the one nearest an instant at the first port, half a tide away at most (past the end of
+// the lists there is none), then the next one of each. The wave never takes half a tide between two of these ports: a gap in the list
+// is left out, not jumped over.
 function tideJourney(data, t) {
   const out = [];
   for (const id of TIDE_JOURNEY) {
     const highs = portExtremes(data, id).filter((e) => e.kind === 'high'), last = out[out.length - 1];
     const high = last ? highs.find((e) => e.t >= last.t - 1800 && e.t < last.t + 6.2 * 3600) : highs.reduce((best, e) => (!best || Math.abs(e.t - t) < Math.abs(best.t - t) ? e : best), null);
-    if (high) out.push({ id, name: TIDE_PORTS.find((p) => p.id === id).name, t: high.t });
+    if (high && (last || Math.abs(high.t - t) < 7 * 3600)) out.push({ id, name: TIDE_PORTS.find((p) => p.id === id).name, t: high.t });
   }
   return out;
 }
@@ -10041,6 +10057,23 @@ const plainText = (html) => String(html).replace(/&nbsp;/g, '\u00a0').replace(/<
 const tideMetres = (c, m) => `${c.lang === 'fr' ? m.toFixed(1).replace('.', ',') : m.toFixed(1)}&nbsp;m`; // to the tenth, so that a column of them lines up
 const atPort = (c, name) => (c.lang === 'en' ? `at ${name}` : name.startsWith('Le ') ? `au ${name.slice(3)}` : `à ${name}`);
 const tideLasting = (c, s) => { const m = Math.round(s / 60); return `${Math.floor(m / 60)}&nbsp;h&nbsp;${pad2(m % 60)}${c.lang === 'fr' ? '' : '&nbsp;min'}`; };
+// The offset from UTC (s) of a time zone at an instant, summer time included; null for a name the browser does not know.
+const zoneFormats = new Map();
+function zoneOffset(zone, ts) {
+  try {
+    if (!zoneFormats.has(zone)) zoneFormats.set(zone, new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' }));
+    const at = Math.floor(ts), p = Object.fromEntries(zoneFormats.get(zone).formatToParts(new Date(at * 1000)).map((x) => [x.type, Number(x.value)]));
+    return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) / 1000 - at;
+  } catch (err) { return null; }
+}
+// The tides are told up to two weeks ahead, over a change of the clocks: on the clock the place will have then. The API gives the
+// offset of today alone; the zone is Home Assistant's, or the browser's, where its clock is the place's today.
+function tideClock(c) {
+  if (c.offsetAt) return c;
+  const zone = [c.tide?.zone, new Intl.DateTimeFormat().resolvedOptions().timeZone].find((z) => z && zoneOffset(z, c.now) === c.offset);
+  const offsetAt = zone ? (ts) => zoneOffset(zone, ts) ?? c.offset : () => c.offset;
+  return { ...c, ...clockOf(c.lang, offsetAt), offsetAt };
+}
 // A date of the place's own clock, as the rest of the card.
 const tideDate = (c, t, options) => new Intl.DateTimeFormat(c.lang === 'fr' ? 'fr-FR' : 'en-GB', { ...options, timeZone: 'UTC' }).format(c.local(t));
 const wordsAnd = (c, list) => (list.length > 1 ? `${list.slice(0, -1).join(', ')} ${c.t('mp_tide_and')} ${list[list.length - 1]}` : list.join(''));
@@ -10133,6 +10166,7 @@ function tideTabs(c) {
     TIDE_VIEWS.map((v) => `<button data-tide-view="${v}" aria-pressed="${c.tide.view === v}">${c.t(`mp_tide_view_${v}`)}</button>`).join('') + '</div>';
 }
 function tideTitle(c) {
+  c = tideClock(c);
   const { t, isNow } = c.tide;
   return isNow ? `${c.t('mp_tide_now')} · <b>${c.hm(t)}</b>` : `${tideDate(c, t, { weekday: 'short', day: 'numeric', month: 'short' })} · <b>${c.hm(t)}</b>`;
 }
@@ -10141,6 +10175,7 @@ function tideButton(c) {
   return `<button class="rp" data-tide-play aria-pressed="${on}" aria-label="${c.t(on ? 'mp_tide_pause' : 'mp_tide_play')}">${on ? RADAR_PAUSE : RADAR_PLAY}</button>`;
 }
 function tidePanel(c) {
+  c = tideClock(c);
   const t = c.tide || {};
   const words = t.status === 'ok' ? null : t.status === 'off' ? 'mp_tide_off' : t.status === 'failed' ? 'mp_tide_failed' : 'mp_tide_loading';
   if (words) return `<div class="carte-tide"><div class="tt" role="status">${c.t(words)}</div></div>`;
@@ -10205,15 +10240,17 @@ function tideFigures(c) {
 // The fourteen days from today, each from the place's midnight to the next: its highest coefficient, the Moon at its noon, and the
 // instant the map goes to when it is touched (the hour now looked at), none past what the map can draw.
 function tideDays(c) {
-  const { data, t, last } = c.tide, first = Math.floor((c.now + c.offset) / 86400) * 86400 - c.offset, hour = c.local(t).getUTCHours();
+  c = tideClock(c);
+  const { data, t, last } = c.tide, today = Math.floor((c.now + c.offsetAt(c.now)) / 86400), hour = c.local(t).getUTCHours();
+  const at = (n, h) => { const clock = (today + n) * 86400 + h * 3600; return clock - c.offsetAt(clock - c.offsetAt(clock)); }; // the instant of an hour of the day n
   return Array.from({ length: 14 }, (_, n) => {
-    const from = first + n * 86400, values = (data?.coefficients || []).filter((x) => x.t >= from && x.t < from + 86400).map((x) => x.value);
-    const at = Math.min(from + hour * 3600, last);
-    return { from, value: values.length ? Math.max(...values) : null, sky: moonSun(from + 43200), at: at >= from ? at : null, on: t >= from && t < from + 86400 };
+    const from = at(n, 0), to = at(n + 1, 0), values = (data?.coefficients || []).filter((x) => x.t >= from && x.t < to).map((x) => x.value), goes = Math.min(at(n, hour), last);
+    return { from, value: values.length ? Math.max(...values) : null, sky: moonSun(at(n, 12)), at: goes >= from ? goes : null, on: t >= from && t < to };
   });
 }
 const tideInks = (c) => { const K = TIDE_COLOURS[c.dark ? 'dark' : 'light']; return `--ml:${K.line};--mm:${K.mid};--ms:${K.small};--ma:${K.amount};--mt:${K.trip}`; };
 function tideDetails(c) {
+  c = tideClock(c);
   const T = c.tide, { view, t, near, data, coefficient } = T, theme = c.dark ? 'dark' : 'light', K = TIDE_COLOURS[theme], P = c.P;
   if (T.status !== 'ok') return '';
   const ports = (data?.ports || []).filter((p) => near.includes(p.id));
@@ -10237,20 +10274,25 @@ function tideDetails(c) {
 }
 // The sheet of a port: its state, its tide from three hours ago to a day on, and its next high and low waters.
 function mapPortSheet(c, id) {
+  c = tideClock(c);
   const port = TIDE_PORTS.find((p) => p.id === id), list = portExtremes(c.tide?.data, id), t = c.tide?.t ?? c.now, now = portNow(list, t), P = c.P, K = TIDE_COLOURS[c.dark ? 'dark' : 'light'];
   const W = Math.min(c.W - 40, 412), H = 84, from = t - 3 * 3600, to = t + 25 * 3600;
-  const heights = [];
+  // In runs: between two waters of the same kind one is missing, and nothing is drawn.
+  const runs = [[]];
   for (let at = from; at <= to; at += 1200) {
-    const i = list.findIndex((e) => e.t > at);
-    if (i > 0) heights.push([at, list[i - 1].h + ((list[i].h - list[i - 1].h) * (1 - Math.cos((Math.PI * (at - list[i - 1].t)) / (list[i].t - list[i - 1].t)))) / 2]);
+    const i = list.findIndex((e) => e.t > at), a = list[i - 1], b = list[i];
+    if (i > 0 && a.kind !== b.kind) runs[runs.length - 1].push([at, a.h + ((b.h - a.h) * (1 - Math.cos((Math.PI * (at - a.t)) / (b.t - a.t)))) / 2]);
+    else if (runs[runs.length - 1].length) runs.push([]);
   }
+  const drawn = runs.filter((run) => run.length > 1), heights = drawn.flat();
   const lo = Math.min(-0.3, ...heights.map((h) => h[1])), hi = Math.max(0.3, ...heights.map((h) => h[1]));
-  const X = (at) => ((at - from) / (to - from)) * W, Y = (h) => 8 + (1 - (h - lo) / (hi - lo)) * (H - 24), line = heights.map(([at, h], i) => `${i ? 'L' : 'M'}${r1(X(at))} ${r1(Y(h))}`).join('');
-  const here = heights.reduce((b, h) => (!b || Math.abs(h[0] - t) < Math.abs(b[0] - t) ? h : b), null), id2 = uid();
-  const curve = heights.length > 2 ? `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${c.t('mp_tide_curve')}"><defs><linearGradient id="${id2}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${K.line}" stop-opacity=".45"/><stop offset="1" stop-color="${K.line}" stop-opacity=".06"/></linearGradient></defs>` +
-    `<path d="${line}L${r1(X(heights[heights.length - 1][0]))} ${H - 16}L${r1(X(heights[0][0]))} ${H - 16}Z" fill="url(#${id2})"/><path d="${line}" fill="none" stroke="${K.line}" stroke-width="2.2" stroke-linejoin="round"/>` +
-    [0, 6, 12, 18, 24].map((h) => `<text x="${r1(clamp(X(t + h * 3600), 12, W - 14))}" y="${H - 3}" text-anchor="middle" font-size="11" fill="${P.t3}">${c.hourOnly(Math.floor(t / 3600) * 3600 + h * 3600)}</text>`).join('') +
-    `<circle cx="${r1(X(here[0]))}" cy="${r1(Y(here[1]))}" r="4.5" fill="${K.line}" stroke="${P.sur}" stroke-width="1.5"/></svg>` : '';
+  const X = (at) => ((at - from) / (to - from)) * W, Y = (h) => 8 + (1 - (h - lo) / (hi - lo)) * (H - 24), whole = Math.floor(t / 3600) * 3600, id2 = uid();
+  const lines = drawn.map((run) => run.map(([at, h], i) => `${i ? 'L' : 'M'}${r1(X(at))} ${r1(Y(h))}`).join(''));
+  const under = drawn.map((run, i) => `${lines[i]}L${r1(X(run[run.length - 1][0]))} ${H - 16}L${r1(X(run[0][0]))} ${H - 16}Z`).join('');
+  const curve = heights.length ? `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${c.t('mp_tide_curve')}"><defs><linearGradient id="${id2}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${K.line}" stop-opacity=".45"/><stop offset="1" stop-color="${K.line}" stop-opacity=".06"/></linearGradient></defs>` +
+    `<path d="${under}" fill="url(#${id2})"/><path d="${lines.join('')}" fill="none" stroke="${K.line}" stroke-width="2.2" stroke-linejoin="round"/>` +
+    [0, 6, 12, 18, 24].map((h) => `<text x="${r1(clamp(X(whole + h * 3600), 12, W - 14))}" y="${H - 3}" text-anchor="middle" font-size="11" fill="${P.t3}">${c.hourOnly(whole + h * 3600)}</text>`).join('') +
+    `${!now ? '' : `<circle cx="${r1(X(t))}" cy="${r1(Y(now.h))}" r="4.5" fill="${K.line}" stroke="${P.sur}" stroke-width="1.5"/>`}</svg>` : '';
   const next = list.filter((e) => e.t > t).slice(0, 4).map((e) => `<span><small>${c.t(e.kind === 'high' ? 'mp_tide_e_high' : 'mp_tide_e_low')}</small><b>${c.hm(e.t)}</b><small>${e.h > 0 ? '+' : e.h < 0 ? '\u2212' : ''}${tideMetres(c, Math.abs(e.h))}</small>` +
     `<small class="d">${c.dayKey(e.t) === c.dayKey(c.now) ? '&nbsp;' : tideDate(c, e.t, { weekday: 'short', day: 'numeric' })}</small></span>`).join('');
   return `<div class="fiche port" role="dialog" aria-label="${port.name}"><div class="fh"><div class="fn"><b>${port.name}</b><small>${tidePortWords(c, now)}</small></div>` +
@@ -10485,7 +10527,7 @@ class VigieCard extends HTMLElement {
     this._unwatchReady();
     if (this._gl) this._glDropTimer = setTimeout(() => this._mapDrop(), 60 * 1000);
     if (this._onVisible) document.removeEventListener('visibilitychange', this._onVisible);
-    this._flowEngine?.run(false); this._tideStop(); this._radarStop(); // nothing drawn nor played for a card that is not on the screen
+    this._flowEngine?.run(false); this._tideRest(); this._radarStop(); // nothing drawn nor played for a card that is not on the screen
     this._offScreen = true; // nor a sheet read again, even one being read now
     for (const h of this._placeSheetTimers?.values() || []) clearTimeout(h);
     this._placeSheetTimers?.clear();
@@ -10579,7 +10621,8 @@ class VigieCard extends HTMLElement {
     } else if (idle === 'return' && quiet >= IDLE_RETURN_MS) {
       // Back to the opening page, its strips back to now.
       const start = this._startPage(), scrolled = Object.values(this._defil || {}).some(Boolean);
-      if (start && (this._page !== start || scrolled)) { this._page = start; if (start === 'place') this._placeView = this._startTab(); this._defil = {}; this._tideT = this._tideFrom = null; this._render(); }
+      if (start && this._page !== start) this._tideT = this._tideFrom = null; // the tides too
+      if (start && (this._page !== start || scrolled)) { this._page = start; if (start === 'place') this._placeView = this._startTab(); this._defil = {}; this._render(); }
     }
   }
   // The clock of the home page, the time of the place: its minute as it changes, the whole card at midnight (the date, the band of
@@ -11871,7 +11914,7 @@ class VigieCard extends HTMLElement {
     const near = b ? tidePortsIn([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]).map((x) => x.id) : [];
     return { ...time, status: t.status || 'idle', view: this._tideViewNow(), playing: !!t.playing, near, data: near.length ? data : null, portsFailed: !!p.failed,
       coefficient: near.length && data ? coefficientAt(data.coefficients, time.t) : null, lon: this._gl?.getCenter?.().lng ?? c.point?.coordinates?.lon ?? 0,
-      held: this._tidesFirst(), others: !!this._tideOthers, model: t.meta?.model || null, gridError: t.gridError && t.gridError.key === t.want ? t.gridError.kind : null };
+      held: this._tidesFirst(), others: !!this._tideOthers, zone: this._hass?.config?.time_zone, model: t.meta?.model || null, gridError: t.gridError && t.gridError.key === t.want ? t.gridError.kind : null };
   }
   _tideSync() {
     const map = this._gl, on = this._tidesOn();
@@ -11882,7 +11925,8 @@ class VigieCard extends HTMLElement {
       if (!on) { this._tideState = null; this._tideT = this._tideFrom = null; }
       return;
     }
-    if (!this._glReady || this._page !== 'map' || !this.isConnected || document.hidden) { this._tideStop(); return; }
+    if (!this._glReady || this._page !== 'map' || !this.isConnected || document.hidden) { this._tideRest(); return; }
+    this._tidePainter?.wake();
     const now = Date.now(), nowS = Math.floor(now / 1000);
     const t = (this._tideState ??= { status: 'idle', at: 0, asking: false, meta: null, box: null, grid: null, askingBox: null, failed: new Map(), playing: false, nowS, shown: null, want: null, gridError: null });
     // "Now" follows the clock: 5 minutes after the moment drawn, it moves on, and a moment chosen that is past is left for it.
@@ -11898,7 +11942,7 @@ class VigieCard extends HTMLElement {
     if (!t.meta) return;
     const b = map.getBounds(), view = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()];
     const p = (this._tidePorts ??= { at: 0, asking: false, data: null, failed: false, off: false });
-    if (!p.asking && !p.off && tidePortsIn(view).length && (!p.at || now - p.at > (p.failed ? LAYER_RETRY_MS : TIDE_PORTS_FRESH_MS))) this._fetchTidePorts();
+    if (!p.asking && tidePortsIn(view).length && (!p.at || now - p.at > (p.off ? TIDE_PORTS_OFF_MS : p.failed ? LAYER_RETRY_MS : TIDE_PORTS_FRESH_MS))) this._fetchTidePorts();
     const box = snapTideBox(view, t.meta.latBounds), key = `${t.meta.version}|${box}`;
     if (t.want !== key) { t.want = key; if (t.gridError) this._renderSoon(); }
     const cached = tideGridsKept.get(key);
@@ -11976,7 +12020,7 @@ class VigieCard extends HTMLElement {
     }
   }
   // The hours of the ports of France, asked while one of them is in view. An integration without the command, or an instance
-  // without the website, has none: the map says the tide without them.
+  // without the website, has none: the map says the tide without them, and asks again an hour later.
   async _fetchTidePorts() {
     const p = this._tidePorts;
     if (!this._hass || !p) return;
@@ -12015,7 +12059,7 @@ class VigieCard extends HTMLElement {
   // Drawn again only when the moment, the view, the area, the theme, the labels or the version changes, or when the background was
   // replaced (`force`): the check every 5 s of `_idle` draws nothing new.
   _tideDraw(force = false) {
-    const map = this._gl, t = this._tideState, c = this._mapC;
+    const map = this._gl, t = this._tideState, c = this._mapC && tideClock(this._mapC);
     if (!map || !this._tidesOn() || !t?.meta || !t.grid || !c || !map.getStyle()) return;
     const theme = this._glTheme || (this._dark ? 'dark' : 'light'), view = this._tideViewNow(), run = t.run, at = run ? run.at : this._tideTime().t, isNow = !run && !num(this._tideT);
     const key = `${t.meta.version}|${t.box}|${at}|${isNow}|${view}|${theme}|${c.lang}|${!!run}|${(this._portBoxes || []).join(';')}|${this._tideCovers().map((b) => b.map(Math.round)).join(';')}`;
@@ -12085,6 +12129,7 @@ class VigieCard extends HTMLElement {
     const { value, steps } = this._tideTime();
     if (value >= steps) this._tideGo(num(this._tideFrom) ? this._tideFrom : null, next); else next();
   }
+  _tideRest() { this._tideStop(); this._tidePainter?.rest(); }
   _tideStop() {
     const t = this._tideState;
     if (!t) return;
@@ -12120,7 +12165,7 @@ class VigieCard extends HTMLElement {
   }
   // The labels of the ports: made again when what they say changed, their sides chosen when the map rests, moved with it.
   _tidePortsLayout() {
-    const map = this._gl, box = this._mapBox?.querySelector('.carte-tides'), c = this._mapC, t = this._tideState;
+    const map = this._gl, box = this._mapBox?.querySelector('.carte-tides'), c = this._mapC && tideClock(this._mapC), t = this._tideState;
     if (!map || !box || !c) return;
     const data = this._tidesOn() && t?.status === 'ok' && this._page === 'map' ? this._tidePorts?.data : null, b = map.getBounds(), view = this._tideViewNow(), at = this._tideTime().t;
     const near = tidePortsIn([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]);
@@ -12764,7 +12809,7 @@ class VigieCard extends HTMLElement {
       while (root.firstChild !== pageEl) root.firstChild.remove();
       pageEl.insertAdjacentHTML('beforebegin', `${clockTop(c, head, bar)}${menu}`);
     }
-    if (this._page !== 'map') { this._flowEngine?.run(false); this._tideStop(); this._radarStop(); } // the trails, the tide and the radar stop on another page
+    if (this._page !== 'map') { this._flowEngine?.run(false); this._tideRest(); this._radarStop(); } // the trails, the tide and the radar stop on another page
     if (this._page === 'map') {
       const foot = root.querySelector('.vt-moments'), panel = root.querySelector('.carte-radar'), tidePanelEl = root.querySelector('.carte-tide');
       let bottomPx = foot ? foot.offsetHeight + 14 : 8;

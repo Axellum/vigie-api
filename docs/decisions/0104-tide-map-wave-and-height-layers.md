@@ -82,5 +82,5 @@ application and the Home Assistant card replace them with three views, each with
 The clients work out the views from the same constants (`GET /v1/tides/field`, unchanged): the semi-diurnal part gives the phase and
 the range, the diurnal part is added to the height. The prisms are gone, and with them the list of the coastal cells mostly covered
 by land. Around France, the hours of ten ports, the gaps measured at the tide gauges and the estimated coefficients come from the
-file the website makes (`/data/tide-ports.json`); the integration reads it at most every 10 minutes for all the cards
-(`vigie/card/tide_ports`). An instance without the website has the views without the ports.
+file the website makes (`/data/tide-ports.json`); the integration reads it every 10 minutes for all the cards, a minute
+after a failure or an incomplete list (`vigie/card/tide_ports`). An instance without the website has the views without the ports.

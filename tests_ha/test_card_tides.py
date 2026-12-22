@@ -324,6 +324,64 @@ def test_the_sheet_of_a_port() -> None:
     assert 'data-tide-view="now"' in shown and "data-tide-hour" not in shown  # the questions stay, the sheet takes the place of the time
 
 
+def test_the_curve_of_a_port_stops_where_a_water_is_missing() -> None:
+    """Two high waters in a row in the list: the low one between them is missing, and nothing is drawn there."""
+    whole = next(p for p in PORTS["ports"] if p["id"] == "brest")["extremes"]
+    lost = next(e for e in whole if e["kind"] == "low" and e["t"] > NOW)
+    data = {**info()["data"], "ports": [{"id": "brest", "extremes": [e for e in whole if e is not lost]}]}
+
+    def runs(shown: str) -> list[list[float]]:
+        """The instants each stretch of the curve goes through: it is drawn from three hours before to 25 hours after."""
+        width, path = re.search(r'<svg width="(\d+)"[^>]*aria-label="Courbe de la marée[^>]*>.*?<path d="([^"]+)" fill="none"', shown).groups()  # type: ignore[union-attr]
+        return [[NOW - 3 * H + float(x) / int(width) * 28 * H for x in re.findall(r"(?:^|L)([\d.]+) ", run)] for run in path.split("M")[1:]]
+
+    assert len(runs(page(info(), mapSelected={"port": "brest"}))) == 1
+    before, after = runs(page(info(data=data), mapSelected={"port": "brest"}))
+    first, second = (e["t"] for e in whole if e["kind"] == "high" and abs(e["t"] - lost["t"]) < 7 * H)
+    assert before[-1] <= first + 60 and after[0] >= second - 60
+    # after the last water of the list, nothing either
+    assert "Courbe de la marée" not in page(info(t=whole[-1]["t"] + 9 * H, isNow=False), mapSelected={"port": "brest"})
+
+
+def test_hours_past_the_end_of_the_lists_are_not_told_for_this_tide() -> None:
+    """The integration keeps the last answer while the website is out of reach: days later, no old hour passes for today's."""
+    late = max(e["t"] for p in PORTS["ports"] for e in p["extremes"]) + 8 * H
+    shown = page(info("when", t=late, isNow=False))
+    assert "Le trajet de cette pleine mer" not in shown and "chaque trait montre où elle sera" in text(shown)
+    assert "Port par port" not in page(info("range", t=late, isNow=False))
+
+
+def test_the_hours_after_a_change_of_the_clocks() -> None:
+    """France goes to summer time on 2027-03-28 at 01:00 UTC: seen from the day before, the hours and the days after it are told on
+    the clock the place will have then."""
+    noon = 1_806_148_800  # 2027-03-27 at 12:00 UTC, 13:00 in France
+    data = {"ports": [tide("brest", noon + 24 * H - 4 * 6.2 * H, 4)], "gaps": [], "attributions": [],
+            "coefficients": [{"t": noon, "value": 60}, {"t": noon + 58 * H + H // 2, "value": 77}]}  # the second on the 30th at 00:30
+    tides = info(data=data, near=["brest"], t=noon, base=noon, last=noon + 6 * 86400, zone="Europe/Paris")
+
+    def shown(**extra: Any) -> str:
+        return str(render(lang="fr", now_ms=noon * 1000, point={"utc_offset_s": 3600}, extra={"mapLayers": TIDE_ON, "mapDrawn": {"tide": True}, "tide": tides, **extra})["page"])
+
+    assert "Pleine mer 14 h +2,0 m dim. 28" in text(shown(mapSelected={"port": "brest"}))
+    days = re.findall(r'data-tide-day="\d+"[^>]*aria-label="([^"]+)"', shown())
+    assert [d.split(NBSP)[0] for d in days[:4]] == ["samedi 27 mars", "dimanche 28 mars", "lundi 29 mars", "mardi 30 mars"]
+    assert [i for i, d in enumerate(days) if "coefficient" in d] == [0, 3] and "coefficient 77" in days[3]
+    out = run(
+        """
+        const c = makeContext('fr', true, 480, { point: { utc_offset_s: 3600 } }, {}), at = (zone) => { const k = tideClock({ ...c, tide: { zone } }); return [k.offsetAt(i.after), k.hm(i.after), tideClock(k) === k]; };
+        return { home: at('Europe/Paris'), unknown: zoneOffset('Nowhere/None', i.after), tokyo: zoneOffset('Asia/Tokyo', i.after), half: zoneOffset('Asia/Kolkata', i.after + 0.4) };
+        """,
+        {"now_ms": noon * 1000, "after": noon + 24 * H},
+    )
+    assert out == {"home": [7200, "14&nbsp;h", True], "unknown": None, "tokyo": 32400, "half": 19800}
+
+
+def test_the_model_of_the_answer_is_named_and_credited() -> None:
+    assert "Marée calculée (TPXO10), par rapport" in text(page(info(model="TPXO10"))) and "Marée calculée, par rapport" in text(page(info(model=None)))
+    # a model the list of the providers does not know is credited as the answer writes it
+    assert re.search(r"Données : [^<]*TPXO10", text(page(info(model="TPXO10"), tideModel="TPXO10")).replace(NBSP, " "))
+
+
 def test_the_fourteen_days_across_a_change_of_month_and_the_instant_they_go_to() -> None:
     out = run(
         """
@@ -384,7 +442,9 @@ def test_the_picture_of_the_sea_on_the_map() -> None:
         ready = true; render(); out.moved = { asked: drawn.asked, corner: corner(), listening: listeners.render.size };
         ready = false; painter.renew(); elapse(4000); out.late = { asked: drawn.asked, plays: drawn.plays, timers: timers.size, listening: listeners.render.size }; // a coast slow to come: the grid's own
         ready = true; render(); out.come = { asked: drawn.asked, timers: timers.size, listening: listeners.render.size };  // then the base map's, once it is there
-        ready = false;        painter.renew(); painter.clear(); out.cleared = { shown: shown['tide-field'], timers: timers.size, listening: listeners.render.size };
+        ready = false;        painter.renew(); painter.rest(); const plays = drawn.plays; elapse(9000); painter.renew(); out.rest = { timers: timers.size, listening: listeners.render.size, drawn: drawn.plays - plays };
+        painter.wake(); out.awake = timers.size > 0; ready = true; render(); out.back = drawn.plays - plays; ready = false; painter.rest(); painter.wake(); out.idle = timers.size;
+        painter.renew(); painter.clear(); out.cleared = { shown: shown['tide-field'], timers: timers.size, listening: listeners.render.size };
         return out;
         """,
         {},
@@ -400,6 +460,9 @@ def test_the_picture_of_the_sea_on_the_map() -> None:
     assert out["moved"]["asked"] == 2 and out["moved"]["corner"][0] < west and out["moved"]["listening"] == 0
     assert out["late"]["asked"] == 2 and out["late"]["plays"] == out["view"]["plays"] + 2 and out["late"]["listening"] == 1
     assert out["come"] == {"asked": 3, "timers": 0, "listening": 0}
+    # another page, a hidden tab: nothing is waited for nor drawn; the picture that was due is made on the way back, once
+    assert out["rest"] == {"timers": 0, "listening": 0, "drawn": 0}
+    assert out["awake"] is True and out["back"] > 0 and out["idle"] == 0
     assert out["cleared"] == {"shown": "none", "timers": 0, "listening": 0}
 
 
@@ -471,13 +534,16 @@ def test_the_ports_are_asked_where_there_are_some() -> None:
         view = [-80, 30, -60, 45]; card._tideSync(); await settle(); const away = count('tide_ports');
         view = [-9.5, 40.5, 6.5, 51.5]; card._tideMoved(); await settle(); const near = { asked: count('tide_ports'), ports: card._tidePorts.data.ports.length, near: card._tidePortsNear.split(',').length };
         __now += 11 * 60000; ports = async () => ({ status: 'unavailable' }); card._tideSync(); await settle(); const kept = { asked: count('tide_ports'), ports: card._tidePorts.data.ports.length, failed: card._tidePorts.failed };
-        card._tidePorts = null; ports = async () => { throw { code: 'unknown_command' }; }; card._tideSync(); await settle(); __now += 3600000; card._tideSync(); await settle();
-        return { away, near, kept, old: { asked: count('tide_ports'), off: card._tidePorts.off, failed: card._tidePorts.failed, status: card._tideState.status } };
+        card._tidePorts = null; ports = async () => { throw { code: 'unknown_command' }; }; card._tideSync(); await settle(); __now += 3500000; card._tideSync(); await settle(); const hour = count('tide_ports');
+        const old = { asked: hour, off: card._tidePorts.off, failed: card._tidePorts.failed, status: card._tideState.status };
+        __now += 200000; ports = async () => ({ ...i.ports, status: 'ok' }); card._tideSync(); await settle();
+        return { away, near, kept, old, updated: { off: card._tidePorts.off, ports: card._tidePorts.data?.ports.length } };
         """
     )
     assert out["away"] == 0 and out["near"] == {"asked": 1, "ports": 10, "near": 10}
     assert out["kept"] == {"asked": 2, "ports": 10, "failed": True}  # the hours already read hold
-    assert out["old"] == {"asked": 3, "off": True, "failed": False, "status": "ok"}  # an integration without the command: asked once
+    assert out["old"] == {"asked": 3, "off": True, "failed": False, "status": "ok"}  # an integration without the command
+    assert out["updated"] == {"off": False, "ports": 10}  # updated since, or still starting then: seen within the hour
 
 
 def test_the_time_runs_hour_after_hour_and_stops() -> None:
@@ -492,8 +558,9 @@ def test_the_time_runs_hour_after_hour_and_stops() -> None:
         card._tideChooseHour(48); frame(800); card._tidePlay(true); const again = card._tideT; card._tideStop();
         card._mapC.tide = card._tideInfo(card._mapC); card._tideChooseDay(4); const day = { from: card._tideFrom, t: card._tideT, time: card._tideTime() };
         card._tideChooseDay(10); const beyond = card._tideT === day.t; card._tideChooseDay(0); const today = [card._tideT, card._tideFrom];
+        ready = false; view = [-12, 42, 4, 53]; card._tideMoved(); const waited = timers.size; document.hidden = true; card._tideSync(); const hidden = [waited > 0, timers.size, listeners.render.size]; document.hidden = false; card._tideSync(); const seen = timers.size > 0;
         card._mapOn.tide = false; card._tideSync();
-        return { chosen, back, hours, playing, stopped: t.playing, again, day, hour, beyond, today, off: [card._tideState, card._tideT, shown['tide-field'] ?? null] };
+        return { chosen, back, hours, playing, stopped: t.playing, again, day, hour, beyond, today, hidden, seen, left: timers.size, off: [card._tideState, card._tideT, shown['tide-field'] ?? null] };
         """
     )
     assert out["chosen"]["at"] == 3 and out["chosen"]["last"] == ["now", out["hour"] + 3 * H, False] and out["chosen"]["steady"] is True
@@ -503,4 +570,5 @@ def test_the_time_runs_hour_after_hour_and_stops() -> None:
     midnight = (NOW + H) // 86400 * 86400 - H + 4 * 86400
     assert out["day"]["from"] == midnight and midnight <= out["day"]["t"] < midnight + 86400 and out["day"]["time"]["base"] == midnight
     assert out["beyond"] is True and out["today"] == [None, None]
+    assert out["hidden"] == [True, 0, 0] and out["seen"] is True and out["left"] == 0  # a hidden tab waits for nothing
     assert out["off"][:2] == [None, None]
