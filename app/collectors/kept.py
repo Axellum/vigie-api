@@ -21,11 +21,16 @@ attributes of a model (the shape of a warning's area, the key that tells the sam
 a shape as WKB, and set again on the models read back, in the same order. A row the code can no longer read (a field added without a
 default since it was written) is left aside, never served in part.
 
+The answers are written one at a time (``KeptAnswers.keep``): one of them waits for the write lock of the database, not every thread
+of the process. When another writer holds that lock past ``busy_timeout``, the answers wait in memory and are written a little later,
+outside the reads they come from.
+
 ``VIGIE_KEPT_ANSWERS=0`` turns it off (the tests do, since they share one database).
 """
 
 from __future__ import annotations
 
+import asyncio
 import dataclasses
 import json
 import logging
@@ -42,6 +47,8 @@ from typing import Any, Callable, Iterable, Iterator, Optional
 import shapely
 from pydantic import BaseModel, TypeAdapter
 from shapely.geometry.base import BaseGeometry
+
+from app import clock
 
 log = logging.getLogger(__name__)
 
@@ -83,6 +90,9 @@ TABLE_MAX_BYTES = 64 * 1024 * 1024  # compressed, the whole table; a new row pas
 # An answer that did not change is not written again; the time of its read is, at most this often. So the age of a copy read back
 # is at most this much older than the last read that answered (never younger).
 TOUCH_EVERY_S = 15 * 60
+# The waits before each new try of the answers that found the database locked: about ten minutes, then they are given up (the next
+# fresh answer of the source is written as any other).
+RETRY_AFTER_S = (5, 10, 20, 40, 60, 60, 60, 60, 60, 60, 60, 60)
 # A number as the code writes a coordinate in a key: a whole degree too (``coord_str(48.0)`` is ``48``), a sign, a fraction,
 # fixed decimals (``f"{lat:.2f}"``), ``repr`` (``48.0``, ``1e-05``).
 _NUMBER = r"[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?"
@@ -101,6 +111,12 @@ def kept_answers_enabled() -> bool:
 def names_a_position(cache_key: str) -> bool:
     """Whether ``cache_key`` holds a latitude and a longitude: such a key is never written."""
     return POSITION_KEY.search(cache_key) is not None
+
+
+def database_is_busy(exc: BaseException) -> bool:
+    """Whether another writer held the lock of the database past ``busy_timeout`` ("database is locked"): worth another try."""
+    code = getattr(exc, "sqlite_errorcode", None)
+    return isinstance(exc, sqlite3.OperationalError) and code is not None and code & 0xFF in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED)
 
 
 def type_name(kind: Any) -> str:
@@ -229,6 +245,60 @@ class KeptAnswers:
         self._db_path = db_path
         self._ready: set[Path] = set()
         self._lock = threading.Lock()
+        self._loop: Optional[asyncio.AbstractEventLoop] = None  # the loop ``_turn`` and ``_retry`` belong to
+        self._turn = asyncio.Lock()
+        self._later: dict[tuple[str, str], Callable[[], None]] = {}  # the writes that found the database locked, the last per key
+        self._retry: Optional[asyncio.Task[None]] = None
+
+    async def keep(self, provider_id: str, cache_key: str, write: Callable[[], None]) -> None:
+        """Run ``write`` (it writes the row of this key) in a thread, one at a time, and later when the database is locked.
+
+        Reads of 37 countries that end together would each hold a thread of the process for the whole ``busy_timeout`` while another
+        writer has the lock, and nothing else could run in a thread (seen in production on 2026-12-21: 14 answers not kept, the 8
+        threads taken for 10 s). Here one waits; once it found the database locked, the others are put aside with it at once and
+        ``_write_later`` writes them all, so at most one read waits for the lock. An error that is not a lock is raised.
+        """
+        loop = asyncio.get_running_loop()
+        if self._loop is not loop:  # another loop (a test, a restarted server): a lock and a task belong to the one that made them
+            self._loop, self._turn, self._retry = loop, asyncio.Lock(), None
+            self._later.clear()
+        async with self._turn:
+            if self._retry is None:
+                try:
+                    await clock.run_blocking(write)
+                    return
+                except sqlite3.OperationalError as exc:
+                    if not database_is_busy(exc):
+                        raise
+                self._retry = loop.create_task(self._write_later())
+            self._later[(provider_id, cache_key)] = write  # a newer answer of the key takes the place of the one that waits
+
+    async def _write_later(self) -> None:
+        """Write what ``keep`` put aside, once the lock is free; given up after the last of ``RETRY_AFTER_S``."""
+        try:
+            for wait_s in RETRY_AFTER_S:
+                await clock.sleep(wait_s)
+                while self._later:
+                    key, write = next(iter(self._later.items()))
+                    try:
+                        await clock.run_blocking(write)
+                    except Exception as exc:
+                        if database_is_busy(exc):
+                            break  # still locked: the next wait
+                        log.warning("the answer of %s (%s) could not be kept for a restart", *key, exc_info=True)
+                    if self._later.get(key) is write:  # else a newer answer came during the write: it is written next
+                        del self._later[key]
+                if not self._later:
+                    return
+            log.warning(
+                "%d answers could not be kept for a restart, the database stayed locked: %s",
+                len(self._later),
+                ", ".join(f"{provider_id} ({cache_key})" for provider_id, cache_key in self._later),
+            )
+            self._later.clear()
+        finally:
+            if self._retry is asyncio.current_task():
+                self._retry = None
 
     def _connect(self) -> Optional[sqlite3.Connection]:
         path = self._db_path()

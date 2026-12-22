@@ -45,6 +45,11 @@ from app.models.schemas import (
     SnapshotResponse,
 )
 
+# A pass of the archive of the warnings leaves the write lock after this many warnings, long enough for a writer that waits: SQLite
+# tries again every 100 ms at most (``busy_timeout``).
+ARCHIVE_BATCH = 250
+ARCHIVE_PAUSE_S = 0.12
+
 # Initial watchlist. The UTC offsets are the fixed offsets of the cities (no daylight saving
 # time): they are only used when the weather provider does not give the real local offset.
 DEFAULT_WATCHLIST_SEED: list[dict[str, Any]] = [
@@ -783,7 +788,12 @@ class SQLiteWALStorage:
         reads: list[tuple[str, str, str, int, int]],
         now_utc: int,
     ) -> None:
-        """Write one pass of the archive in one transaction.
+        """Write one pass of the archive, ``ARCHIVE_BATCH`` warnings a transaction.
+
+        The first pass after a restart writes every warning in force again (about 2,700 on 2026-12-22). In one transaction, on a busy disk,
+        it can hold the write lock past the ``busy_timeout`` of the other writers of the database. The lock is left between two
+        batches for ``ARCHIVE_PAUSE_S``. A warning, its payload and its shape are in the same transaction; a pass cut short is
+        written again by the next one (``VigilanceArchive`` remembers a pass only once it is whole), and the reads come last.
 
         ``written``: the warnings new or changed since the last pass, each a row (``ARCHIVE_COLUMNS``) and its compressed payload;
         a warning already archived keeps its first sighting, and the issuer's words: a row without them never replaces one that has
@@ -792,34 +802,45 @@ class SQLiteWALStorage:
         sighting becomes ``now_utc``). ``reads``: ``(source_key, country, day, hour bit, time)`` of the sources that answered.
         """
         with self._session() as conn:
-            if shapes:
-                conn.executemany("INSERT OR IGNORE INTO vigilance_shapes (hash, wkb) VALUES (?, ?)", list(shapes.items()))
-            for row, payload in written:
-                held = conn.execute(
-                    "SELECT rowid, has_texts FROM vigilance_archive WHERE id = ? AND identifier = ?", (row["id"], row["identifier"])
-                ).fetchone()
-                if held is not None and held[1] and not row["has_texts"]:
-                    conn.execute(
-                        "UPDATE vigilance_archive SET last_seen_utc = MAX(last_seen_utc, ?) WHERE rowid = ?",
-                        (row["last_seen_utc"], int(held[0])),
-                    )
-                    continue
-                conn.execute(_ARCHIVE_UPSERT, tuple(row[column] for column in ARCHIVE_COLUMNS))
-                found = conn.execute(
-                    "SELECT rowid FROM vigilance_archive WHERE id = ? AND identifier = ?", (row["id"], row["identifier"])
-                ).fetchone()
-                conn.execute(
-                    """
-                    INSERT INTO vigilance_archive_payload (archive_rowid, payload) VALUES (?, ?)
-                    ON CONFLICT(archive_rowid) DO UPDATE SET payload = excluded.payload
-                    """,
-                    (int(found[0]), payload),
+            for start in range(0, len(written), ARCHIVE_BATCH):
+                if start:
+                    time.sleep(ARCHIVE_PAUSE_S)
+                batch = written[start : start + ARCHIVE_BATCH]
+                conn.execute("BEGIN IMMEDIATE")
+                hashes = {row["shape_hash"] for row, _ in batch if row["shape_hash"] in shapes}
+                conn.executemany(
+                    "INSERT OR IGNORE INTO vigilance_shapes (hash, wkb) VALUES (?, ?)", [(h, shapes[h]) for h in sorted(hashes)]
                 )
-            if touched:
+                for row, payload in batch:
+                    held = conn.execute(
+                        "SELECT rowid, has_texts FROM vigilance_archive WHERE id = ? AND identifier = ?", (row["id"], row["identifier"])
+                    ).fetchone()
+                    if held is not None and held[1] and not row["has_texts"]:
+                        conn.execute(
+                            "UPDATE vigilance_archive SET last_seen_utc = MAX(last_seen_utc, ?) WHERE rowid = ?",
+                            (row["last_seen_utc"], int(held[0])),
+                        )
+                        continue
+                    conn.execute(_ARCHIVE_UPSERT, tuple(row[column] for column in ARCHIVE_COLUMNS))
+                    found = conn.execute(
+                        "SELECT rowid FROM vigilance_archive WHERE id = ? AND identifier = ?", (row["id"], row["identifier"])
+                    ).fetchone()
+                    conn.execute(
+                        """
+                        INSERT INTO vigilance_archive_payload (archive_rowid, payload) VALUES (?, ?)
+                        ON CONFLICT(archive_rowid) DO UPDATE SET payload = excluded.payload
+                        """,
+                        (int(found[0]), payload),
+                    )
+                conn.commit()
+            for start in range(0, len(touched), ARCHIVE_BATCH):
+                if start or written:
+                    time.sleep(ARCHIVE_PAUSE_S)
                 conn.executemany(
                     "UPDATE vigilance_archive SET last_seen_utc = ? WHERE id = ? AND identifier = ? AND last_seen_utc < ?",
-                    [(now_utc, warning_id, identifier, now_utc) for warning_id, identifier in touched],
+                    [(now_utc, warning_id, identifier, now_utc) for warning_id, identifier in touched[start : start + ARCHIVE_BATCH]],
                 )
+                conn.commit()
             if reads:
                 conn.executemany(
                     """

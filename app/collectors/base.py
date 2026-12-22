@@ -28,6 +28,7 @@ from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
+from functools import partial
 from typing import Any, ClassVar, Generic, Optional, TypeVar, get_args, get_origin
 
 import httpx
@@ -490,11 +491,13 @@ class BaseCollector(ABC, Generic[T]):
         """Take back what ``_kept_state`` gave, with a copy read back (nothing was read since the start for this key)."""
 
     async def _keep(self, cache_key: str, value: T) -> None:
-        """Write the answer just read for a restart (in a thread). It never fails the read: a failure is logged."""
+        """Write the answer just read for a restart (in a thread, later if the database is locked). It never fails the read: a failure
+        is logged."""
         if self.kept is None or names_a_position(cache_key):
             return
         try:
-            await clock.run_blocking(self._write_kept, cache_key, value, self._kept_state(), int(clock.wall()))
+            write = partial(self._write_kept, cache_key, value, self._kept_state(), int(clock.wall()))
+            await self.kept.keep(self.provider_id, cache_key, write)
         except Exception:
             log.warning("the answer of %s (%s) could not be kept for a restart", self.provider_id, cache_key, exc_info=True)
 
