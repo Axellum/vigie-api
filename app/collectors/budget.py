@@ -64,6 +64,11 @@ OPEN_METEO_QUOTA = Quota(
 KARTVERKET_QUOTA = Quota("kartverket-tideapi", (Limit(DAY_S, 2000),), "https://github.com/Axellum/vigie-api/blob/main/SOURCES.md")
 NOAA_COOPS_QUOTA = Quota("noaa-coops", (Limit(DAY_S, 2000),), "https://github.com/Axellum/vigie-api/blob/main/SOURCES.md")
 
+# The images the gateway computes between two radar images (ADR 0111): an animation asks for about five times more of their tiles than of the
+# measured ones. A ceiling of our own, apart from the one of ``meteofrance_radar`` and half of it: used up, the animation skips computed
+# images, and the measured tiles and the list of the images, which the rain of a point is read from, are asked as before.
+RADAR_COMPUTED_QUOTA = Quota("vigie-meteo-radar-computed", (Limit(60, 1500),), "https://github.com/Axellum/vigie-api/blob/main/SOURCES.md")
+
 # provider_id -> published quota. A provider that is not listed publishes none (not verified): it has no
 # budget, and its calls are still counted.
 QUOTAS: dict[str, Quota] = {

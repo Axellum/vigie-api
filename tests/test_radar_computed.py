@@ -7,6 +7,7 @@ from typing import Any, Optional
 import httpx
 import pytest
 
+from app.collectors.budget import QUOTAS, RADAR_COMPUTED_QUOTA
 from app.collectors.meteofrance_radar import PNG_SIGNATURE, TRANSPARENT_PNG, MeteoFranceRadarCollector, parse_frames
 from tests.conftest import World
 from tests.helpers import Provider, SimClock
@@ -78,6 +79,26 @@ def test_the_tiles_are_relayed_and_marked(world: World, sim_clock: SimClock) -> 
     for wrong in (f"{base}/{FIRST + 90}/8/129/88.png", f"{base}/{MIDDLE}/11/1/1.png", f"{base}/{MIDDLE}/3/8/1.png"):
         assert world.client.get(wrong).status_code == 404
     assert provider.count == before
+
+
+def test_the_computed_tiles_never_use_up_the_budget_of_the_measured_ones(world: World, sim_clock: SimClock) -> None:
+    provider, radar = collector()
+    world.aggregator.meteofrance_radar = radar
+    get = world.client.get
+    url = f"/v1/radar/france/computed/{FIRST}/{LAST}/{MIDDLE}/8/129/88.png"
+    asked = 0
+    while get(url).status_code == 200:
+        asked += 1
+        assert asked < 5000, "the computed tiles have no ceiling"
+    limit = RADAR_COMPUTED_QUOTA.limits[0].calls
+    assert asked == limit * 0.9 and limit < QUOTAS["meteofrance_radar"].limits[0].calls
+    assert get(url).status_code == 503 and provider.count == asked + 1  # refused here, not sent; the one more is the list of the images
+    assert get(f"/v1/radar/france/tiles/{LAST}/8/129/88.png").status_code == 200
+    sim_clock.advance(46)  # the list has expired: it is asked again, and the rain of a point reads it
+    assert get("/v1/radar/france").json()["status"] == "ok"
+    assert get(url).status_code == 503
+    sim_clock.advance(15)
+    assert get(url).status_code == 200
 
 
 def test_a_missing_image_is_a_404_and_a_failing_gateway_a_503(world: World, sim_clock: SimClock) -> None:

@@ -907,6 +907,7 @@ class BaseCollector(ABC, Generic[T]):
         headers: Optional[Mapping[str, str]] = None,
         weight: Optional[float] = None,
         follow_redirects: Optional[bool] = None,
+        budget: Optional[CallBudget] = None,
     ) -> httpx.Response:
         """Send a GET request to the provider: the only way a collector reaches it.
 
@@ -916,15 +917,16 @@ class BaseCollector(ABC, Generic[T]):
         several transactions); otherwise ``call_weight`` of the collector gives it from the query parameters.
 
         A kept connection the provider closed just as the request left (``httpx.RemoteProtocolError``: it read nothing of it)
-        is asked once more, on a new connection, and counted again. ``follow_redirects`` replaces the client's for this request.
+        is asked once more, on a new connection, and counted again. ``follow_redirects`` replaces the client's for this request, and
+        ``budget`` the provider's: for requests that must never use up what the others need.
         """
         counted: Mapping[str, str] = {} if params is None else params
         redirects: Any = httpx.USE_CLIENT_DEFAULT if follow_redirects is None else follow_redirects
-        self._spend(counted, weight)
+        self._spend(counted, weight, budget)
         try:
             return await client.get(url, params=params, headers=headers, follow_redirects=redirects)
         except httpx.RemoteProtocolError:
-            self._spend(counted, weight)
+            self._spend(counted, weight, budget)
             return await client.get(url, params=params, headers=headers, follow_redirects=redirects)
 
     async def _get_capped(
@@ -998,12 +1000,12 @@ class BaseCollector(ABC, Generic[T]):
             self._spend({})
             return await client.head(url, headers=headers)
 
-    def _spend(self, params: Mapping[str, str], weight: Optional[float] = None) -> None:
-        """Count one request in the usage and the budget of the provider, or raise ``BudgetExhaustedError``."""
+    def _spend(self, params: Mapping[str, str], weight: Optional[float] = None, budget: Optional[CallBudget] = None) -> None:
+        """Count one request in the usage and the budget of the provider (or in ``budget``), or raise ``BudgetExhaustedError``."""
         if weight is None:
             weight = self.call_weight(params)
         now = clock.monotonic()
-        if not self.budget.try_spend(weight, now):
+        if not (self.budget if budget is None else budget).try_spend(weight, now):
             metrics.record_provider_budget_refusal(self.provider_id)
             metrics.record_provider_error(self.provider_id, "budget")
             exc = BudgetExhaustedError(f"{self.provider_id}: a request of weight {weight:g} does not fit in the budget")
