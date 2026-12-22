@@ -197,6 +197,8 @@ class CacheEntry(Generic[T]):
     value: T
     fresh_until: float  # monotonic time until which the value is served without a new request
     validators: Optional[dict[str, str]] = None  # HTTP validators for a conditional request (``Last-Modified``)
+    # Monotonic time of the last read of this key that failed or was refused (a budget), ``None`` when none did since this answer.
+    read_failed_at: Optional[float] = None
 
 
 @dataclass(frozen=True)
@@ -779,7 +781,7 @@ class BaseCollector(ABC, Generic[T]):
             expired = self._servable_while_read_again(cache_key)
             if expired is not None:
                 self._start_upstream(cache_key, ttl_seconds, kwargs)
-                failing = self.consecutive_failures > 0
+                failing = expired.read_failed_at is not None
                 metrics.record_provider_cache_outcome(self.provider_id, "stale" if failing else "behind")
                 return Fetched(expired.value, stale=failing)
 
@@ -811,18 +813,19 @@ class BaseCollector(ABC, Generic[T]):
         """The expired entry a caller gets at once while the provider is read again (``refresh_behind_s``, ADR 0112), or ``None`` when
         the caller waits: nothing held, or its lifetime ended too long ago.
 
-        While the provider keeps failing (the last failure is recent), the entry is served at once too, whatever its age, flagged
-        stale by the caller: waiting for one more failure would end with the same entry.
+        While the reads of this key keep failing (the last failure is recent), the entry is served at once too, whatever its age,
+        flagged stale by the caller: waiting for one more failure would end with the same entry. The failures are those of the key:
+        a network of stations reads its list and its measures apart, and the success of one says nothing of the other.
         """
         if self.refresh_behind_s <= 0:
             return None
         entry = self._cache.get(cache_key)
         if entry is None:
             return None
-        if clock.monotonic() <= entry.fresh_until + self.refresh_behind_s:
+        now = clock.monotonic()
+        if now <= entry.fresh_until + self.refresh_behind_s:
             return entry
-        failing = self.consecutive_failures > 0 and self.last_failure_utc is not None
-        if failing and clock.wall() - self.last_failure_utc <= self.refresh_behind_s:
+        if entry.read_failed_at is not None and now - entry.read_failed_at <= self.refresh_behind_s:
             return entry
         return None
 
@@ -850,11 +853,13 @@ class BaseCollector(ABC, Generic[T]):
         return task
 
     def _upstream_done(self, cache_key: str, task: "asyncio.Task[T]") -> None:
-        """Forget a finished upstream request and mark its error as retrieved (every waiter may be gone)."""
+        """Forget a finished upstream request, mark its error as retrieved (every waiter may be gone) and note it on the entry held."""
         if self._inflight.get(cache_key) is task:
             del self._inflight[cache_key]
-        if not task.cancelled():
-            task.exception()
+        if not task.cancelled() and task.exception() is not None:
+            entry = self._cache.get(cache_key)
+            if entry is not None:
+                entry.read_failed_at = clock.monotonic()
 
     async def _upstream(self, cache_key: str, ttl_seconds: float, kwargs: dict[str, Any]) -> T:
         """Send the upstream request once, record its outcome in the circuit breaker and the cache.

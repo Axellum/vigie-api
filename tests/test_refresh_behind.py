@@ -14,7 +14,7 @@ import pytest
 
 from app import freshness, metrics
 from app.collectors.atmo_pollen import AtmoPollenCollector
-from app.collectors.base import BaseCollector, CircuitState, CollectorUnavailableError
+from app.collectors.base import BaseCollector, BudgetExhaustedError, CircuitState, CollectorUnavailableError
 from app.collectors.meteofrance_obs import MeteoFranceObsCollector
 from app.collectors.meteofrance_sim import MeteoFranceSimCollector
 from app.collectors.station_networks import StationNetworkCollector
@@ -35,11 +35,14 @@ class _Slow(BaseCollector[int]):
         self.gate.set()
         self.reads = 0
         self.fails = False
+        self.refused = False
 
     async def _collect(self, client: httpx.AsyncClient, **kwargs: Any) -> int:
         self.reads += 1
         read = self.reads
         await self.gate.wait()
+        if self.refused:
+            raise BudgetExhaustedError("budget spent")
         if self.fails:
             raise RuntimeError("provider down")
         return read
@@ -104,17 +107,53 @@ async def test_a_failure_behind_is_said_at_the_next_read_and_opens_the_circuit(s
     assert collector.circuit_state is CircuitState.OPEN
     assert collector.reads == 4, "the open circuit stops the reads"
 
-    # It fails for long: nobody waits, and the answer says it is stale whatever its age.
+    # It fails for long, and slowly: nobody waits, and the answer says it is stale whatever its age.
     for _ in range(40):
         sim_clock.advance(61)
-        assert (await collector.fetch_ex("k")).stale
+        collector.gate.clear()
+        assert (await asyncio.wait_for(collector.fetch_ex("k"), timeout=1)).stale
+        collector.gate.set()
         await _settle(collector)
+    assert collector.reads > 20
     collector.fails = False
     sim_clock.advance(61)
     await collector.fetch("k")
     await _settle(collector)
     fetched = await collector.fetch_ex("k")
     assert (fetched.stale, fetched.value) == (False, collector.reads)
+
+
+async def test_a_read_refused_by_the_budget_is_said_too(sim_clock: SimClock) -> None:
+    collector = _Slow()
+    await collector.fetch("k")
+    sim_clock.advance(TTL_S + 1)
+    collector.refused = True
+    flags = []
+    for _ in range(3):
+        flags.append((await collector.fetch_ex("k")).stale)
+        await _settle(collector)
+    assert flags == [False, True, True]
+    assert collector.consecutive_failures == 0  # a refusal of ours is not a failure of the provider
+
+
+async def test_the_success_of_one_key_does_not_hide_the_failures_of_another(sim_clock: SimClock) -> None:
+    """A network of stations: its list fails while its measures are read."""
+    collector = _Slow()
+    await collector.fetch("list")
+    await collector.fetch("measures")
+    sim_clock.advance(TTL_S + 1)
+    flags = []
+    for _ in range(12):  # an hour, a read of both every five minutes
+        collector.fails = True
+        collector.gate.clear()
+        flags.append((await asyncio.wait_for(collector.fetch_ex("list"), timeout=1)).stale)
+        collector.gate.set()
+        await _settle(collector)
+        collector.fails = False
+        assert not (await collector.fetch_ex("measures", ttl_seconds=60)).stale
+        await _settle(collector)
+        sim_clock.advance(300)
+    assert flags == [False, *[True] * 11]
 
 
 async def test_an_old_failure_does_not_serve_an_old_answer(sim_clock: SimClock) -> None:
@@ -165,3 +204,7 @@ def test_only_the_sources_of_the_adr_are_served_while_they_are_read_again() -> N
     named = {c for c in _all_collectors(BaseCollector) if c.__module__.startswith("app.") and c.refresh_behind_s > 0}  # type: ignore[attr-defined]
     networks = {StationNetworkCollector, *_all_collectors(StationNetworkCollector)}
     assert {c for c in named if c not in networks} == {AtmoPollenCollector, MeteoFranceObsCollector, MeteoFranceSimCollector}
+    # The delays of the table of the ADR: a longer one is an older answer.
+    assert (AtmoPollenCollector.refresh_behind_s, MeteoFranceSimCollector.refresh_behind_s) == (3 * 3600, 3 * 3600)
+    assert MeteoFranceObsCollector.refresh_behind_s == 360
+    assert {c.refresh_behind_s for c in networks if c in named} == {600}

@@ -36,8 +36,11 @@ says when it was measured. In these cases the visitor waited for an answer that 
 3. **Never the warnings, the hazards, nor the weather of a point.** There the caller waits, as before: an answer a few minutes older
    can matter. `tests/test_refresh_behind.py` lists the sources that do it and fails when another one is added without this document.
 4. **`stale` keeps its meaning.** An answer served this way is not `stale`: nothing failed. When the read behind it fails, the next
-   answers say `stale`, still at once, and the circuit breaker counts the failures as before. While the provider keeps failing, nobody
-   waits for one more failure. After hours without a caller, an old failure counts for nothing: the caller waits for a fresh answer.
+   answers say `stale` (where the route has the field: `/v1/soil-moisture` has none), still at once, and the circuit breaker counts the
+   failures as before. A read refused by our own budget counts the same way for `stale`, not for the circuit. The failure is kept with
+   the answer it could not replace, key by key: the list of stations of a network and its measures are two keys. While the reads of a
+   key keep failing, nobody waits for one more failure. After hours without a caller, an old failure counts for nothing: the caller
+   waits for a fresh answer.
 5. Past the delay, on the first read after a start, and for a caller that asks for a refresh or refuses an old answer, nothing
    changes.
 6. The reads served this way are counted apart: `vigie_api_provider_cache_requests_total{outcome="behind"}`.
