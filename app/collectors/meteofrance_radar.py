@@ -37,6 +37,7 @@ import struct
 import zlib
 from collections import OrderedDict
 from dataclasses import dataclass
+from itertools import pairwise
 from typing import Any, Optional
 
 import httpx
@@ -62,6 +63,7 @@ PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 TILE_PATH = "/v1/radar/france/tiles/{epoch}/{z}/{x}/{y}.png"
 NOWCAST_TILE_PATH = "/v1/radar/france/nowcast/tiles/{epoch}/{z}/{x}/{y}.png"
 NOWCAST_KEY = "nowcast"
+COMPUTED_KEY = "computed"
 CLASSES = "classes"  # one colour per class of the legend: what `rain_now` reads back
 SMOOTH = "smooth"  # colours running between the thresholds: what the maps show
 TileKey = tuple[str, int, int, int, int, str]  # area (with its completeness pin) or PIAF run, epoch, z, x, y, style
@@ -99,6 +101,11 @@ AREAS: tuple[str, ...] = (FRANCE, *AREA_BOXES, *WORLD_AREAS)
 def tile_path(area: str = FRANCE) -> str:
     """The path of the tiles of an area, relative to the root of this API."""
     return f"/v1/radar/{area}/tiles/{{epoch}}/{{z}}/{{x}}/{{y}}.png"
+
+
+def computed_tile_path(area: str) -> str:
+    """The path of the tiles of the computed images of an area, relative to the root of this API."""
+    return f"/v1/radar/{area}/computed/{{start}}/{{end}}/{{epoch}}/{{z}}/{{x}}/{{y}}.png"
 
 
 def overseas_area_of(lat: float, lon: float) -> Optional[str]:
@@ -166,6 +173,14 @@ class LegendClass:
 
 
 @dataclass(frozen=True)
+class ComputedFrames:
+    """The images the gateway can compute between two measured ones that follow each other (ADR 0111): not measures."""
+
+    step_seconds: int
+    max_gap_seconds: int
+
+
+@dataclass(frozen=True)
 class RadarFrames:
     """The images the gateway keeps, oldest first (``epochs`` = the end of the 5 minutes of rain, UTC seconds)."""
 
@@ -176,6 +191,15 @@ class RadarFrames:
     legend: tuple[LegendClass, ...]
     interval_minutes: int = 5  # 6 for ECCC's mosaic
     incomplete_epochs: frozenset[int] = frozenset()
+    computed: Optional[ComputedFrames] = None  # None: this gateway computes none
+
+    def has_computed(self, start: int, end: int, epoch: int) -> bool:
+        """Whether an image can be computed at ``epoch`` between the images ``start`` and ``end``: both complete, one after the other,
+        not too far apart, ``epoch`` a whole number of steps after the first."""
+        if self.computed is None or not start < epoch < end or end - start > self.computed.max_gap_seconds:
+            return False
+        complete = [e for e in self.epochs if self.is_complete(e)]
+        return (start, end) in pairwise(complete) and (epoch - start) % self.computed.step_seconds == 0
 
     def is_complete(self, epoch: int) -> bool:
         return epoch not in self.incomplete_epochs
@@ -255,6 +279,16 @@ def _parse_bounds_and_zoom(payload: dict[str, Any], label: str) -> tuple[tuple[f
     return (west, south, east, north), min_zoom, max_zoom, tuple(legend)
 
 
+def _parse_computed(raw: Any) -> Optional[ComputedFrames]:
+    """What the gateway says of its computed images; ``None`` when it says nothing, or nothing usable (the measured images still are)."""
+    if not isinstance(raw, dict):
+        return None
+    step, gap = raw.get("step_seconds"), raw.get("max_gap_seconds")
+    if isinstance(step, bool) or isinstance(gap, bool) or not isinstance(step, int) or not isinstance(gap, int):
+        return None
+    return ComputedFrames(step, gap) if 10 <= step < gap <= 3600 else None
+
+
 def parse_frames(payload: Any, source_model: str = SOURCE_MODEL) -> RadarFrames:
     """The images of a gateway answer. ``ValueError`` when the answer is not the radar of ``source_model`` (Météo-France's by default)
     or cannot be read."""
@@ -291,6 +325,7 @@ def parse_frames(payload: Any, source_model: str = SOURCE_MODEL) -> RadarFrames:
         legend=legend,
         interval_minutes=interval,
         incomplete_epochs=frozenset(incomplete),
+        computed=_parse_computed(payload.get("computed")),
     )
 
 
@@ -450,6 +485,13 @@ class MeteoFranceRadarCollector(BaseCollector[RadarFrames]):
         body, exact, _ = await self._tile((f"{NOWCAST_KEY}:{run}", epoch, z, x, y, SMOOTH))
         return body, exact
 
+    async def computed_tile(self, start: int, end: int, epoch: int, z: int, x: int, y: int, area: str = FRANCE) -> Optional[bytes]:
+        """A tile, for a map (``smooth``), of the image computed at ``epoch`` between the measured ones ``start`` and ``end``: ``None`` when
+        the gateway has no such image; raises when it fails. Not kept here: an animation has many times more of them than of measured
+        tiles, which they would push out, and the gateway keeps them on disk."""
+        body, _, _ = await self._tile((f"{COMPUTED_KEY}:{area}:{start}:{end}", epoch, z, x, y, SMOOTH))
+        return body
+
     async def _tile(self, key: TileKey) -> tuple[Optional[bytes], bool, Optional[bool]]:
         lookup_key = (key[0].removeprefix("radar-comp:"), *key[1:]) if key[0].startswith("radar-comp:") else key
         cached = self._tiles.get(lookup_key)
@@ -482,6 +524,9 @@ class MeteoFranceRadarCollector(BaseCollector[RadarFrames]):
         if area_key.startswith(NOWCAST_KEY + ":"):
             run = area_key.split(":", 1)[1]
             path = f"/v1/rain-nowcast/tiles/{epoch}/{z}/{x}/{y}.png"
+        elif area_key.startswith(COMPUTED_KEY + ":"):
+            _, area, start, end = area_key.split(":")
+            path = f"/v1/radar/{area}/computed/{start}/{end}/{epoch}/{z}/{x}/{y}.png"
         elif area == FRANCE:
             path = f"/v1/radar/tiles/{stamp}/{z}/{x}/{y}.png"
         else:
@@ -505,7 +550,7 @@ class MeteoFranceRadarCollector(BaseCollector[RadarFrames]):
         if want_complete == 1 and upstream_complete is False:
             return None, False, False
         # Bare URLs never cache provisional merged Europe tiles (`X-Radar-Complete: 0`); provisional-pinned (`-0`) keys are isolated.
-        cacheable = exact and (upstream_complete is not False or want_complete == 0)
+        cacheable = exact and (upstream_complete is not False or want_complete == 0) and not area_key.startswith(COMPUTED_KEY + ":")
         if cacheable:
             store_key = (area, epoch, z, x, y, style) if want_complete == 1 else key
             self._tiles[store_key] = body

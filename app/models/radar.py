@@ -36,6 +36,19 @@ class RadarLegendClass(BaseModel):
     alpha: float = Field(description="own opacity of the colour in the tiles, 0 to 1")
 
 
+class RadarComputed(BaseModel):
+    """The images that can be **computed** between two measured ones, for an animation. They are not measures."""
+
+    step_seconds: int = Field(description="a computed image every so many seconds after the first of the two measured ones")
+    max_gap_seconds: int = Field(description="nothing is computed between two images further apart than this")
+    tile_url_template: str = Field(
+        description="path, relative to the root of this API, of a 256 px Web Mercator tile: `{start}` and `{end}` are the `epoch` of two images of "
+        "`frames` with `complete` true and no other such image between them, `{epoch}` a time between the two, a whole number of steps after "
+        "`{start}`; immutable"
+    )
+    note: str = Field(description="what a computed image is, to be said next to it")
+
+
 class RadarFrance(BaseModel):
     area: str = Field(
         "france",
@@ -46,7 +59,10 @@ class RadarFrance(BaseModel):
         description="`ok`: the images are listed; `not_configured`: no radar gateway on this instance; `unavailable`: the gateway has no image to give, or its newest is more than 30 minutes old"
     )
     frames: list[RadarFrame] = Field(
-        description="the images kept, oldest first (one every `interval_minutes`: the last three hours of Météo-France's, the last hour of `europe` and `north-america`)"
+        description="the images kept, oldest first (one every `interval_minutes`: the last three hours of Météo-France's, the last hour of `europe` and `north-america`); measured images only"
+    )
+    computed: Optional[RadarComputed] = Field(
+        None, description="how to ask for the images computed between the measured ones; `null` when the gateway computes none"
     )
     latest_utc: Optional[int] = Field(None, description="`epoch` of the newest image")
     interval_minutes: int = Field(5, description="minutes between two images: 5, or 6 for `north-america`")
