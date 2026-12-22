@@ -294,7 +294,7 @@ def test_the_arc_of_the_sun_fills_with_the_light_only_where_the_answer_gives_it(
 
 
 # The figure of a graduation of the arc of the sun in the hours (`skyMarks`): its x, y (its foot), size and degrees.
-GRADUATION = re.compile(r'<text x="(-?[\d.]+)" y="(-?[\d.]+)" font-size="([\d.]+)" fill="#fff" fill-opacity="\.6">(30|60)\u00b0</text>')
+GRADUATION = re.compile(r'<text x="(-?[\d.]+)" y="(-?[\d.]+)" font-size="([\d.]+)" fill="#fff" stroke="#13203A" stroke-width="3" stroke-linejoin="round" paint-order="stroke">(30|60)\u00b0</text>')
 LIGHT = re.compile(r'<span class="lb2 sk-t" style="left:7px;top:([\d.]+)px;color:[^"]+">\d+&nbsp;W/m\u00b2</span>')
 
 

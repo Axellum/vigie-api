@@ -78,10 +78,10 @@ def test_the_two_days_of_reference_stand_behind_the_arc_in_the_days_and_the_hour
 def test_the_hours_write_the_highest_height_of_each_day_and_graduate_the_band_and_the_days_do_not() -> None:
     page = home(width=WIDE)
     hours, days = strip(page, "h"), strip(page, "d")
-    marks = re.findall(r'font-weight="700" fill="#fff" fill-opacity="\.95">(\d+)°</text>', hours)
+    marks = re.findall(r'font-weight="700" fill="#fff" stroke="#13203A" stroke-width="3" stroke-linejoin="round" paint-order="stroke">(\d+)°</text>', hours)
     assert marks and set(marks) == {"19"}, marks  # 19.3, 19.2 and 19.1 degrees: one figure for each day of the strip in view
     assert len(re.findall(r">30°</text>", hours)) == 1 and len(re.findall(r">60°</text>", hours)) == 1
-    assert re.findall(r'fill-opacity="\.95">\d+°</text>', days) == [] and ">30°</text>" not in days
+    assert re.findall(r'paint-order="stroke">\d+°</text>', days) == [] and ">30°</text>" not in days
 
 
 def moved(lat: float) -> dict:

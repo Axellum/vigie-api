@@ -1010,6 +1010,10 @@ const TONE_GROUNDS = { dark: ['#262f39', '#2f4b43', '#284f4a', '#2a4a3c'], light
 const tonesKept = new Map();
 // `hex` lightened toward white (on a dark ground) or darkened toward black (on a light one) until it reads at `need`:1 (4.5) on
 // each ground.
+// The grounds of a box tinted with `col` at `a` over the card (a gauge of the home page), and of the track of a box
+// (`--vc-piste`: 4 % of white over the dark card, 3 % of black over the light one), in the card's theme.
+const tintGrounds = (c, col, a) => TEMP_GROUNDS[c.dark ? 'dark' : 'light'].map((g) => mix(g, col, a));
+const trackGrounds = (c) => TEMP_GROUNDS[c.dark ? 'dark' : 'light'].map((g) => (c.dark ? mix(g, '#ffffff', 0.04) : mix(g, '#000000', 0.03)));
 function readableOn(hex, grounds, need = 4.5) {
   const key = hex + grounds.join('') + need;
   if (tonesKept.has(key)) return tonesKept.get(key);
@@ -2188,7 +2192,8 @@ function hoursBlock(c, w, cut = 0) {
     b += `<svg class="ov lumiere" style="top:${yL}px" width="${r1(wa)}" height="${hb + 4}" viewBox="0 0 ${r1(wa)} ${hb + 4}" aria-hidden="true">${lightLine(P, lit, top, 2, hb, wa, `${id}l`, peaks)}</svg>`;
     b += peaks.map((i) => {
       const p = lit[i], y = yL + 2 + hb - clamp(p.v / top, 0, 1.08) * hb;
-      return `<span class="lb2 wm" style="left:${r1(clamp(p.x - 28, 0, wa - 56))}px;top:${r1(y - 13)}px;color:${P.lueurSoleil}">${c.fmt(p.v)}&nbsp;W/m²</span>`;
+      const sun = tinted(P, P.lueurSoleil); // the gold of the light theme, 1.6:1 on its column, gives its dot to a figure in the text
+      return `<span class="lb2 wm" style="left:${r1(clamp(p.x - 28, 0, wa - 56))}px;top:${r1(y - 13)}px;color:${sun.ink}">${sun.dot}${c.fmt(p.v)}&nbsp;W/m²</span>`;
     }).join('');
   }
   const xOf = (t) => ((t - t0) / L) * cw, clip = colClip(n, cw, 4, zone + 2);
@@ -3118,7 +3123,7 @@ function moonPaint(c, M, o, v) {
       const yd = base - moonHeight(M, p, p.top) * Hm;
       discs += moonFace(xt, yd, rD, p, seen(p, p.top), `${id}mg`);
       // Its height at the transit in degrees, beside the disc, where the hours write the sun's (`o.sun.marks`).
-      if (o.sun.marks && p.alt !== null) discs += `<text x="${r1(xt + rD + 3)}" y="${r1(yd + 3.2 * u)}" font-size="${r1(9 * u)}" font-weight="700" fill="${MOON.line}" fill-opacity=".95">${Math.round(p.alt)}\u00b0</text>`;
+      if (o.sun.marks && p.alt !== null) discs += `<text x="${r1(xt + rD + 3)}" y="${r1(yd + 3.2 * u)}" font-size="${r1(9 * u)}" font-weight="700" fill="${MOON.line}" stroke="#13203A" stroke-width="3" stroke-linejoin="round" paint-order="stroke">${Math.round(p.alt)}\u00b0</text>`;
     }
   });
   return { defs, arcs, dots, discs };
@@ -3139,7 +3144,7 @@ function skyMarks(M, base, band, w1, u, taken) {
     const free = (x) => { const a = box(x); return !taken.some((b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h); };
     const x = [6, w1 - 6 - fw].find(free);
     if (x === undefined) continue;
-    s += `<text x="${r1(x)}" y="${r1(yy - 2)}" font-size="${r1(fs)}" fill="#fff" fill-opacity=".6">${deg}\u00b0</text>`;
+    s += `<text x="${r1(x)}" y="${r1(yy - 2)}" font-size="${r1(fs)}" fill="#fff" stroke="#13203A" stroke-width="3" stroke-linejoin="round" paint-order="stroke">${deg}\u00b0</text>`;
     taken.push(box(x));
   }
   return s;
@@ -3267,7 +3272,7 @@ function skyPaint(c, M, o) {
       if (pk.a > 0.03 && pk.x > X1 + 10 && pk.x < X2 - 10) {
         let best = -90;
         for (let t = pk.t - step; t <= pk.t + step; t += step / 12) best = Math.max(best, M.elev(t));
-        peaks += `<text x="${r1(pk.x)}" y="${r1(pk.a > 0.62 ? base - pk.a * H + 12 * u : base - pk.a * H - 3)}" text-anchor="middle" font-size="${r1(9.5 * u)}" font-weight="700" fill="#fff" fill-opacity=".95">${Math.round(best)}\u00b0</text>`;
+        peaks += `<text x="${r1(pk.x)}" y="${r1(pk.a > 0.62 ? base - pk.a * H + 12 * u : base - pk.a * H - 3)}" text-anchor="middle" font-size="${r1(9.5 * u)}" font-weight="700" fill="#fff" stroke="#13203A" stroke-width="3" stroke-linejoin="round" paint-order="stroke">${Math.round(best)}\u00b0</text>`;
       }
     }
   }
@@ -3761,7 +3766,7 @@ function skyBand(c, w, h) {
     `<line x1="0" x2="${gw}" y1="${base}" y2="${base}" stroke="${P.t4}" stroke-width="1"/>`;
   for (const hh of [6, 12, 18]) {
     const x = r1(X(D.start + hh * 3600));
-    s += `<line x1="${x}" x2="${x}" y1="${base - 3}" y2="${base + 3}" stroke="${P.t4}"/><text x="${x}" y="${sh - 1}" font-size="9.5" fill="${P.t4}" text-anchor="middle">${c.lang === 'fr' ? `${hh}&#8239;h` : `${pad2(hh)}:00`}</text>`;
+    s += `<line x1="${x}" x2="${x}" y1="${base - 3}" y2="${base + 3}" stroke="${P.t4}"/><text x="${x}" y="${sh - 1}" font-size="9.5" fill="${P.t3}" text-anchor="middle">${c.lang === 'fr' ? `${hh}&#8239;h` : `${pad2(hh)}:00`}</text>`;
   }
   if (nowE > -0.833) s += `<circle cx="${r1(nowX)}" cy="${r1(nowY)}" r="11" fill="${alpha(P.icon.soleil, 0.22)}"/><circle class="astre" cx="${r1(nowX)}" cy="${r1(nowY)}" r="6.5" fill="${P.icon.soleil}"/>`;
   else s += `<circle class="astre" cx="${r1(nowX)}" cy="${r1(nowY)}" r="5" fill="${P.icon.lune}" stroke="${alpha(P.lueurNuit, 0.9)}" stroke-width="1.5"/>`;
@@ -3772,7 +3777,7 @@ function skyBand(c, w, h) {
   if (num(uv)) {
     const n = notch(UV_FROM, uv), col = P[UV_TONE[n]];
     s += `<rect x="${gw - 22}" y="1" width="20" height="16" rx="5" fill="${col}"/><text x="${gw - 12}" y="13" font-size="11" font-weight="800" fill="${P.sur}" text-anchor="middle">${c.fmt(uv)}</text>` +
-      `<text x="${gw - 26}" y="13" font-size="10.5" fill="${P.t2}" text-anchor="end">UV${gw >= 220 ? ` <tspan font-weight="700" fill="${col}">${c.t('uv_words')[n]}</tspan>` : ''}${num(uvMax) && gw >= 270 ? ` · max ${c.fmt(uvMax)}` : ''}</text>`;
+      `<text x="${gw - 26}" y="13" font-size="10.5" fill="${P.t2}" text-anchor="end">UV${gw >= 220 ? ` <tspan font-weight="700" fill="${readableOn(col, trackGrounds(c))}">${c.t('uv_words')[n]}</tspan>` : ''}${num(uvMax) && gw >= 270 ? ` · max ${c.fmt(uvMax)}` : ''}</text>`;
   }
   if (D.len) {
     const gain = Y?.len ? Math.round((D.len - Y.len) / 60) : 0;
@@ -3804,9 +3809,11 @@ function skyLine(c, w, D) {
 function compass(P, s, deg, v) {
   const col = windTone(P, v), r = s / 2 - 2;
   let t = `<svg width="${s}" height="${s}" viewBox="${-s / 2} ${-s / 2} ${s} ${s}" aria-hidden="true" style="flex:none"><circle r="${r}" fill="${alpha(col, 0.14)}" stroke="${col}" stroke-width="1.8"/>`;
-  for (let a = 0; a < 360; a += 45) t += `<line x1="0" y1="${-r}" x2="0" y2="${-r + (a % 90 ? 2 : 4)}" stroke="${alpha(P.t3, 0.9)}" transform="rotate(${a})"/>`;
-  t += `<text y="${r1(-r + 10.5)}" font-size="7.5" font-weight="700" fill="${P.t3}" text-anchor="middle">N</text>`;
+  // the north is said by its letter, with no tick over it (the tick ran into the N, read at 2.3:1 around its letters)
+  for (let a = 45; a < 360; a += 45) t += `<line x1="0" y1="${-r}" x2="0" y2="${-r + (a % 90 ? 2 : 4)}" stroke="${alpha(P.t3, 0.9)}" transform="rotate(${a})"/>`;
   if (num(deg)) t += `<g transform="rotate(${(deg + 180) % 360})"><path d="M0 ${r1(-r + 5)} L${r1(r * 0.32)} ${r1(r * 0.55)} L0 ${r1(r * 0.3)} L${r1(-r * 0.32)} ${r1(r * 0.55)}Z" fill="${col}"/></g>`;
+  // the N over the arrow, on a halo of the card's own ground: an arrow going north ran under it (3.97:1 around its letters)
+  t += `<text y="${r1(-r + 10.5)}" font-size="7.5" font-weight="700" fill="${P.t2}" stroke="${P.sur}" stroke-width="2" stroke-linejoin="round" paint-order="stroke" text-anchor="middle">N</text>`;
   return `${t}</svg>`;
 }
 // The barometer: a half dial from 970 to 1050 hPa in its five bands, and the needle.
@@ -3844,7 +3851,7 @@ function cloudBars(c, w, low, mid, high) {
   let s = `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true" style="flex:none">`;
   [high, mid, low].forEach((v, i) => {
     const y = i * 10 + 1;
-    s += `<text x="0" y="${y + 7.5}" font-size="8" font-weight="700" fill="${P.t4}">${c.t('cloud_levels')[i]}</text><rect x="10" y="${y}" width="${w - 10}" height="7" rx="3.5" fill="${alpha(P.t4, 0.25)}"/>` +
+    s += `<text x="0" y="${y + 7.5}" font-size="8" font-weight="700" fill="${P.t3}">${c.t('cloud_levels')[i]}</text><rect x="10" y="${y}" width="${w - 10}" height="7" rx="3.5" fill="${alpha(P.t4, 0.25)}"/>` +
       (num(v) ? `<rect x="10" y="${y}" width="${r1(((w - 10) * clamp(v, 0, 100)) / 100)}" height="7" rx="3.5" fill="${P.icon.nuage}" opacity=".9"/>` : '');
   });
   return `${s}</svg>`;
@@ -3859,7 +3866,7 @@ function frostLine(P, s, m) {
 // freezing level of the hour too. 2 x 2 beside now on a phone, in a row under it when there is no room beside.
 function gauges(c, row, width = 0) {
   const P = c.P, cur = c.point?.current || {}, h0 = currentHours(c)[0] || {}, g = [], z = row === 'petites mini' ? 0.7 : row === 'petites' ? 0.82 : 1, sz = (n) => Math.round(n * z);
-  const one = (key, gfx, v, sub, col) => `<div class="jauge" data-g="${key}" style="border-color:${alpha(col, 0.4)};background:${alpha(col, 0.08)}">${gfx}<span><b style="color:${col}">${v}</b><small>${sub}</small></span></div>`;
+  const one = (key, gfx, v, sub, col) => `<div class="jauge" data-g="${key}" style="border-color:${alpha(col, 0.4)};background:${alpha(col, 0.08)}">${gfx}<span><b style="color:${readableOn(col, tintGrounds(c, col, 0.08))}">${v}</b><small>${sub}</small></span></div>`;
   if (num(cur.wind_kmh)) {
     const dir = num(cur.wind_deg) ? c.t('part_dirs')[c.sector(cur.wind_deg)] : '';
     const gust = num(cur.gust_kmh) ? `${c.t('gusts_abbr')} ${c.fmt(cur.gust_kmh)}` : '';
@@ -7605,11 +7612,11 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .aere .dh .ds{display:flex;align-items:center;gap:3px;height:14px;font-size:12px;font-weight:600;white-space:nowrap}.aere .dh .ds i{display:block;flex:none;width:6px;height:6px;border-radius:50%}
 .aere.tasse .vt2{margin-top:0}
 .aere .hr{font-size:13px}.aere .vt span{font-size:13px}.aere .vt small{font-size:11px}.aere .dh b{font-size:15px}.aere .db b{font-size:13px}.aere .vt2{font-size:13px}
-.sk-t,.sk-i .lb,.sk-i .hr,.sk-i .vt span,.sk-i .vt small,.sk-i .dh b,.sk-i .ds,.sk-i .db b,.sk-i .vt2{text-shadow:0 0 3px #13203A,0 0 2px #13203A,0 0 1px #13203A}
+.sk-t,.sk-i .lb,.sk-i .hr,.sk-i .vt span,.sk-i .vt small,.sk-i .dh b,.sk-i .ds,.sk-i .db b,.sk-i .vt2,.wf{text-shadow:1px 0 0 #13203A,-1px 0 0 #13203A,0 1px 0 #13203A,0 -1px 0 #13203A,1px 1px 0 #13203A,-1px 1px 0 #13203A,1px -1px 0 #13203A,-1px -1px 0 #13203A,2px 0 1px #13203A,-2px 0 1px #13203A,0 2px 1px #13203A,0 -2px 1px #13203A,0 0 4px #13203A}
 .lb2.sk-t{font-size:11px;font-weight:700}
 @keyframes vcfall{0%{transform:translateY(0);opacity:0}8%{opacity:1}88%{opacity:1}100%{transform:translateY(var(--d));opacity:0}}@keyframes vcflash{0%,84%,100%{opacity:0}86%{opacity:.8}89%{opacity:.25}92%{opacity:.7}}.anim .ve>g[fill="none"]>*,.anim .ve>circle{transform-box:fill-box;animation:vidrip 1.5s linear infinite}.anim .ve>g[fill="none"]>:nth-child(3n+2),.anim .ve>circle:nth-child(3n+2){animation-delay:-.5s}.anim .ve>g[fill="none"]>:nth-child(3n),.anim .ve>circle:nth-child(3n){animation-delay:-1s}.anim .vx>g[stroke]{animation:viflash 7s ease-out infinite}@keyframes vidrip{0%{transform:translateY(-45%);opacity:0}20%{opacity:1}75%{opacity:1}100%{transform:translateY(55%);opacity:0}}@keyframes viflash{0%,80%,100%{opacity:1}82%{opacity:.2}85%{opacity:1}88%{opacity:.35}91%{opacity:1}}@media (prefers-reduced-motion:reduce){.anim .ve *,.anim .vx>g{animation:none!important;opacity:1}}@media (prefers-reduced-motion:reduce){[style*="animation:vc"]{animation:none!important;opacity:1}circle[style*="vcflash"]{opacity:0!important}}
 .wp,.wl{display:flex;align-items:center;justify-content:center;gap:2px;white-space:nowrap;font-weight:700;color:var(--vc-t2)}.wp{height:24px;font-size:13px}.wl{height:16px;font-size:12px}.wp small,.wl small{font-size:10px;color:var(--vc-t3)}.wp .wg,.wl .wg{font-weight:700}.pv-b{position:absolute;left:0}.ph{display:block;justify-self:stretch;margin:0 2px;border-radius:7px;text-align:center;font-size:13px;font-weight:700;line-height:19px;white-space:nowrap}.ph.phd{font-size:15px;line-height:23px}.kce{padding:4px 2px}.kc .kuvl{display:flex;min-height:14px;align-items:center}.kuv{font-size:10px;font-weight:700;border:1px solid;border-radius:6px;padding:0 4px;line-height:13px}.klg .sw{display:inline-block;width:22px;height:7px;border-radius:3px;margin:0 3px 0 8px}.gch{display:inline-block;margin-left:3px;padding:0 3px;border-radius:5px;background:rgba(0,0,0,.32);line-height:14px}
-.wf{display:flex;align-items:center;justify-content:center;gap:2px;height:22px;font-size:13px;font-weight:700;color:#fff;white-space:nowrap;text-shadow:0 0 2px #13203A}.wf small{font-size:10px;opacity:.85}.wf .wg{font-weight:700;opacity:.9}
+.wf{display:flex;align-items:center;justify-content:center;gap:2px;height:22px;font-size:13px;font-weight:700;color:#fff;white-space:nowrap}.wf small{font-size:10px}.wf .wg{font-weight:700}
 .wn{display:flex;align-items:center;justify-content:center;gap:2px;height:18px;font-size:13px;font-weight:700;white-space:nowrap}
 .wn small{font-size:10px}
 .gfl{margin-left:3px}

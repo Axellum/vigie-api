@@ -11,8 +11,11 @@ at each width asked, and walks every page and tab: Home (in its three forecast s
 in its Relief and Isolines styles, in the card's view and over the whole coast) and Mountain (each tab).
 
 - A text is measured as the audit of 2026-12-20 did (WCAG 2.x relative luminance): its computed colour (with its opacity, and
-  `fill` for an SVG text) is laid on each pixel of its box in a capture where every text is transparent; the median ratio of
-  those pixels is its contrast. Under 4.5:1 it fails, whatever its size.
+  `fill` for an SVG text) is laid on the pixels of its box in a capture where every text is transparent (a halo, drawn by the
+  text's shadow or an SVG stroke under it, stays); the median ratio of those pixels is its contrast. The pixels are those within
+  `RING` px of its letters (found by the difference with a capture where the texts show), the whole box where the letters are
+  too few: what lies under the box away from the letters is not what they are read against. Under 4.5:1 it fails, whatever its
+  size.
 - A line is an SVG shape that draws a stroke (a curve, an axis, a tick, a ring, a dash), a small filled SVG mark (a dot, a key of
   a legend, at most `MARK_PX` across) or a thin HTML bar (`BAR_PX` thick at most, no text of its own). Its colour is laid on the
   pixels under points spread along it, in a capture where texts, strokes and those marks are transparent, and on the pixels
@@ -45,7 +48,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
 from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -53,6 +56,9 @@ from card_demo_fit import serve, set_width, show_beach  # noqa: E402
 
 TEXT_MIN = 4.5
 LINE_MIN = 3.0
+# A text is read against the pixels within RING px of its letters (their halo where they have one; WCAG 1.4.3 reads a halo
+# that fills around the letters as their background).
+RING = 2
 # A filled SVG mark at most this wide and high is a dot or a key (bigger, it is an area: a bar, a band, an icon).
 MARK_PX = 12
 # An HTML box with a background, no text and at most this thick is a bar or a rule.
@@ -246,10 +252,21 @@ def palette_rules(card: Path, theme: str) -> list[list[int]]:
     return out
 
 
+def near_letters(full: np.ndarray, ground: np.ndarray) -> np.ndarray:
+    """The pixels of a box just around its letters (within RING px of a pixel the words change), the letters left out: what
+    the words are read against, their halo where they have one (a halo is drawn in both captures, the words in one only)."""
+    ink = np.abs(full.astype(int) - ground.astype(int)).max(axis=2) > 24
+    if ink.sum() < 6:
+        return np.zeros(ink.shape, dtype=bool)
+    grown = np.asarray(Image.fromarray(ink.astype(np.uint8) * 255).filter(ImageFilter.MaxFilter(2 * RING + 1))) > 0
+    return grown & ~ink
+
+
 def measure_view(page: Any, rules: list[list[int]]) -> dict[str, list[dict[str, Any]]]:
     """Every text and line of the page shown, with its contrast."""
     page.evaluate("() => window.scrollTo(0, 0)")
     texts = page.evaluate(TEXTS)
+    full = capture(page)
     page.evaluate(ADD_STYLE, HIDE_TEXTS)
     ground = capture(page)
     page.evaluate(DROP_STYLE)
@@ -266,6 +283,12 @@ def measure_view(page: Any, rules: list[list[int]]) -> dict[str, list[dict[str, 
             continue
         px = ground[y0:y1, x0:x1].reshape(-1, 3)
         r = ratio(laid(t["ink"], t["a"], px), px)
+        # read against the pixels just around the letters (its halo, where it has one), the whole box where they are too few
+        ring = near_letters(full[y0:y1, x0:x1], ground[y0:y1, x0:x1]).reshape(-1)
+        box = round(float(np.median(r)), 2)
+        if ring.sum() >= 12:
+            r = r[ring]
+            px = px[ring]
         out_t.append(
             {
                 "txt": t["txt"],
@@ -276,6 +299,7 @@ def measure_view(page: Any, rules: list[list[int]]) -> dict[str, list[dict[str, 
                 "ground": hexa(px.mean(axis=0)),
                 "ratio": round(float(np.median(r)), 2),
                 "p10": round(float(np.percentile(r, 10)), 2),
+                "in_box": box,
                 "box": [round(t["x"]), round(t["y"]), round(t["w"]), round(t["h"])],
             }
         )
