@@ -5,6 +5,529 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.7.0-rc.2] - 2026-12-22
+
+### Added
+
+- **Monitoring**: `/internal/metrics` says why a read of a collector's cache missed, in `vigie_api_provider_cache_misses_total{provider, reason}`: `cold` (the key was not held and was not dropped while fresh), `ttl_expired` (held, its lifetime is over), `evicted_before_ttl` (dropped by the cap of the cache while it was still fresh, then asked again) and `forced` (the caller asked for a refresh). Each miss of `vigie_api_provider_cache_requests_total` counts one reason, and that counter is unchanged. The keys, which can be places, are never in a label: a bounded ring of at most `cache_max_entries` dropped keys, read in constant time, tells the second reason from the first.
+- **The regions of a grid cell**: a client that sends the node of its grid cell instead of its position says so with `cell`, the
+  width of the cell in degrees, on `/v1/avalanches`, `/v1/drought` and `/v1/point` (ADR 0092). Avalanches then list in `cell_regions`
+  the answer of every BRA massif and Euregio micro-region the cell touches, so that the client keeps the bulletin of its own region
+  (Briançon is in the Queyras, the node of its cell in the Thabor). A node outside VigiEau's territories whose cell reaches into one is
+  read on the covered part of the cell, at most three nodes, and the answer says where in `cell_part` (Halluin's node is in Belgium for
+  the bundled borders, so its drought was missing). An answer without a zone is never taken as "nothing in force".
+- **An anonymous count of the clients, off by default** (`VIGIE_CLIENT_COUNT=1`, ADR 0085): each day, how many different callers read `/v1` and how many reads, under the first word of their `User-Agent` (`HomeAssistant`, `okhttp`...). The addresses stay in memory under a key that is forgotten at midnight; the database keeps only counts (table `client_usage`). Read them with `python -m app.client_usage`.
+- **Grid a point's weather was read at, and a ceiling of new fine nodes**: `GET /v1/point` answers `forecast_grid_deg`, the step of the grid node the weather was read at (`0.01` when the forecast is the one of the `0.01°` node asked with `forecast_grid=0.01`, the forecast cell, `0.05` by default, in every other case, `null` without weather). The `0.01°` nodes the fine cache does not hold yet are read from the gateway up to a ceiling an hour (`VIGIE_FINE_FORECAST_NEW_NODES_PER_HOUR`, half the nodes the fine cache holds by default: 256); past it a new node is answered with the forecast of its `0.05°` cell, without an error, and `forecast_grid_deg` says so. A node already held is still refreshed at its node. `vigie_api_fine_forecast_nodes_total{outcome}` counts the reads (`held`, `let_in`, `refused`). ADR 0098, amendment of 2026-12-19.
+- **Weather of watched places in France**: `GET /v1/point` accepts `forecast_grid=0.01` on a `0.01°` grid node in metropolitan France and Corsica (422 on raw coordinates or outside France, ADR 0092 and ADR 0098) to read Météo-France's AROME HD / ARPEGE forecast through the `vigie-meteo` gateway at ~1.5 km in an isolated bounded cache (`VIGIE_FINE_FORECAST_CACHE_MAX_ENTRIES`, 1,024 entries / 512 nodes by default), leaving the default `0.05°` grid and Open-Meteo's global completion unchanged.
+- Bundle the offline French mountain refuges and shelters catalogue (`app/data/fr-mountain-shelters.json.gz`, 2,571 active IGN BD TOPO entries with RGE ALTI ground elevations, Licence Ouverte 2.0, built by `tools/build_fr_shelters.py`) and expose `GET /v1/hiking/shelters` and `GET /v1/hiking/shelters/map` with zero runtime calls and explicit unverified/non-routed caveats (ADR 0110).
+- **Home Assistant card, the rain and the wind of the home page in the three styles**: two shared settings, `rain_style`
+  (veil, ribbon, columns or the figures alone) and `wind_style` (band, pills, line or the figures alone), draw the hours and
+  the days the same way in the drawn sky, the clouds and the classic style; `auto`, the default, keeps each style's own drawing.
+  A drawn wind carries its gusts, without its unit in the days of the classic and clouds styles, and reads at 4.5:1 on their
+  tiles in both themes. The cards set up before keep `sky_rain` and `sky_wind`, read for the drawn sky alone; the visual editor
+  writes the shared settings in their place and never the defaults. `sky_animation` also moves the drops and the lightning of
+  the icons of the classic and clouds styles.
+- **Home Assistant card, a Surf page and a Beach page** beside the Sea page, for the beach already chosen there. Surf: the round of the
+  site's map, the note of the hour, the swell against the axis of the beach, the sea floor in section with the estimated place where the
+  waves break, what the profile says, then the hours and days to come. Beach: the sea in a word, the weather now, the sand left by the
+  tide, baïnes, lifeguards, water quality, sun, UV, rain and fishing, the tide of the day, then the weather and the sea of the next
+  hours and days. The integration now asks the forecast of the spot for three days and reads the air at its cell and the sea floor
+  (kept a day); a beach without a survey keeps every other part, and nothing is drawn in place of a missing profile. The online demo is
+  recorded again with the pages. [ADR 0084](docs/decisions/0084-home-assistant-card-surf-and-beach-pages.md).
+- **Home Assistant**: two sensors per place in France and its overseas territories, `vigilance today` and `vigilance tomorrow`, in the format of the HACF "Vigilance Météo France" card (`custom:meteo-france-vigilance-card`): the colour of the day and the phenomena with their hours, from Météo-France's warnings, without a Météo-France key (ADR 0086).
+- **Mountain page of the Home Assistant card, a cross-section first**: the Area tab opens on a drawing of the area at the hour
+  of the cursor (top, base, freezing level, the bands of the avalanche bulletin while it is in force, and one sentence on snow
+  or rain at the top and at the base), then the runs of the area where the instance serves them (`/v1/ski/pistes`, read once a
+  day: grade, top, bottom, aspect, and a rose of their aspects beside the bulletin's), and the areas near the station.
+- Added open-ocean EOT20 tide field map layers to the Home Assistant integration (`vigie/card/tide_field`, authenticated `/api/vigie/{entry_id}/tide_field/grid.bin` relay with LRU cache and 404 fallback) and the Lovelace card (Relief, Isolines, and 3D prisms styles with local time slider and playback, ADR 0104).
+- Home Assistant integration: the beaches and ski areas of France that the summary of the towns lists come to the card with it (`vigie/card/town_places`, by box of the Map page), without a request of their own, for the Map page to draw them as towns.
+- **The last answer of 22 sources survives a restart**: the warnings, avalanche bulletins, storms, tsunami messages, pollens,
+  sargassum and nuclear notices of sources with no second provider are kept in `vigie.db` (`collector_kept`) after each new read,
+  and read back only when the source fails with nothing in memory, as after a deployment: the answer is then served `stale`, with
+  `fetched_age_s` counted from its read, up to 6 hours (36 h for the avalanche bulletins, 48 h for the pollens and the sargassum,
+  7 days for the ASNR notices), instead of `unavailable` or a 503. A national warning copy gives way to MeteoAlarm when MeteoAlarm
+  answers. No key that names a position is ever written. `VIGIE_KEPT_ANSWERS=0` turns it off (ADR 0099).
+- `GET /v1/rain/field` and `GET /v1/cloud/field` say `complete`: false while the frames of a first read after a quiet while, or of a new run, are still being made, so that a client asks again soon instead of keeping a short list.
+- **MOS rain probability**: added `LightGBMModel.predict_probability()` and optional `MosBundle.rain_prob_model` (falling back to `empirical_rain_probability_1mm()`) in `app/services/mos.py`, with coordinate-free LOSO J+1 CQR measurements and `DailyForecast.wind_max` verification in `docs/measurements/mos-loso-cqr-2026-12.md` (amends ADR 0107; no bundled weights, no `/v1/point` change).
+- **MOS calibration**: added `app/services/mos.py` (pure Python, no ML runtime dependency, no network calls) for multi-model ensemble features, LightGBM v4 numeric tree evaluation, CQR P10-P90 interval calibration, empirical rain probability (>= 1 mm), and strict fallback to `best_match`, with the coordinate-leakage and `FXY` wind audit recorded in ADR 0107 (no API endpoint or frame change yet).
+- MOS module (`app/services/mos.py`) gains optional ADR 0106 geometric terrain shelter features (`svf`, `tpi_500m`, `sx_mean`, `sx_max`, `sx_upwind`), `include_terrain` / `use_terrain` flags, and explicit `missing_terrain` fallback to `best_match` when a terrain bundle receives no relief data; 21-station LOSO wind-shelter measurements are recorded in `docs/measurements/wind-shelter-mos-2026-12.md` (ADR 0107).
+- **Metrics**: `vigie_api_points_cells_total{reason}` counts the cells (0.05-degree nodes, once per request) asked of `GET /v1/points`, by whether the cell is one of the nodes of the towns of `GET /v1/towns/weather` (`grid_lat`, `grid_lon`): `reason` is `in_summary` or `not_in_summary`, nothing else. A count only, no place or visitor. `not_in_summary` is an upper bound of the cells a map's pills ask for because the summary does not hold them, not the fallback rate of the site: every other client of `GET /v1/points` is counted too. [ADR 0089](docs/decisions/0089-towns-weather-rain-of-three-hours-every-15-minutes.md)
+- Expose four already-cached hourly fields (`feels_like_c`, `dew_point_c`, `shortwave_wm2`, `freezing_level_m`) on `GET /v1/points` (`PointsHour`) with zero extra upstream calls and strict `None` preservation, and update the `ign_bdtopo` Géoplateforme terms-of-use record (`cartes.gouv.fr/cgu/`, 2024-10-15) (ADR 0110).
+- **Monitoring**: `/internal/metrics` carries `process_cpu_seconds_total`, `process_resident_memory_bytes` and the other `process_*` series of the process the API runs in, on Linux (the registry of the application is its own and did not have them).
+- **Monitoring**: `GET /v1/health` gives each provider's `data_updated_utc` and `data_age_s`, and `/internal/metrics` the gauge `vigie_api_provider_data_age_seconds`: the age of the update time the provider's own answer carries, not of our last read. For a provider whose answers carry such a time (the warnings feeds of Météo-France, MeteoAlarm, the DWD and others), a list it stopped updating while still answering `200` now shows. Null (no sample) when its answers carry no time: unknown, never fresh. Nothing alerts on it yet; the limits are to be chosen from what a week of real values shows.
+- **Images computed between two radar images** ([ADR 0111](docs/decisions/0111-computed-radar-images-between-two-measured-ones.md)): `GET /v1/radar/{area}` says in `computed` how to ask for one image a minute between two measured ones, and `GET /v1/radar/{area}/computed/{start}/{end}/{epoch}/{z}/{x}/{y}.png` relays their tiles. They are moved along the motion of the showers by the gateway, marked `X-Radar-Computed: 1`, and never listed in `frames`: they are not measures. A gateway without them answers as before (`computed` is `null`).
+- **Rain forecast map, where its steps are read**: the series `vigie_api_rain_nowcast_frames_total{source="gateway|portal"}` of
+  `GET /internal/metrics` counts the steps of the six-hour rain map (AROME-PI) made since the start, by where they were read: the
+  gateway, which sends no request to the Météo-France portal, or the portal. Until now a map served entirely by the gateway showed
+  `calls_24h: 0` and nothing said how much it worked. No answer of the API changes.
+- **Daily check of what the instance serves** (`tools/check_served_points.py`, a job of the live-feeds workflow at 05:53 UTC): it
+  asks the running instance for 12 witness places (`/v1/point`, web profile), every radar area and `/v1/health`, and fails when a
+  block is empty, `null` or `unavailable` although every source behind it is healthy and covers the place, or when a time stopped
+  moving (a radar image over 30 minutes old, a run of AROME-PI over 6 hours, a town summary over 2 hours, archives that no longer
+  write). A block outside its area is never counted; an empty block whose source is down is reported without failing (the server's
+  alerts watch that). Defects already known are listed in `KNOWN`, reported without failing, and reported as gone once fixed. The
+  matrix of the places and blocks is in the summary of the run. About 20 requests to the instance, none to a provider.
+- **Ski pistes**: add `tools/build_ski_pistes.py`, bundled IGN `RGE ALTI HIGHRES` + OpenStreetMap downhill piste catalogues for 15 pilot French Alpine ski areas (`app/data/ski-pistes/`, ODbL 1.0 + Licence Ouverte 2.0), and read-only `GET /v1/ski/pistes` and `GET /v1/ski/pistes/{area_id}` endpoints with 360-degree horizon profiles, terrain exposure, Winstral `Sx` wind shelter and lift matching (`open_status` always `null`, ADR 0109).
+- **Surf**: the profile of the sea floor in front of each surf spot of Nouvelle-Aquitaine, read once in the lidar survey Litto3D
+  2020-2022 (Shom - IGN, Licence Ouverte 2.0) and bundled as `app/data/surf-seabed-profiles.json.gz`, with a notice. It is not served yet:
+  `tools/build_seabed_profiles.py` builds it from the archives one at a time and deletes each after reading.
+- **Surf**: `GET /v1/surf/spots/{id}/seabed` serves the profile of the sea floor in front of a spot (five profiles of 121 points, a
+  point without a value stays `null`, with its survey date, its vertical reference and its credit); a spot outside the survey answers
+  `status: "not_surveyed"`. Cacheable for a day. [ADR 0084](docs/decisions/0084-home-assistant-card-surf-and-beach-pages.md).
+- **Tides (surge prediction, offline module)**: add pure-NumPy `SurgeTCN` inference (`app/services/surge_prediction.py`) with bundled ADR 0105-aligned `+24 h` and `+48 h` weights (`~219 KiB` each, zero PyTorch/ONNX dependency) and strict fallback to ADR 0017 or plain tide, leaving `GET /v1/tides` and official *vagues-submersion* warnings unchanged until 48 h weather and 60 h hourly REFMAR feeds are wired (ADR 0108).
+- Offline horizon builder (`tools/build_horizon_profiles.py`) gains `--fill-far-copernicus` backed by a pure-Python `COP-DEM-GLO-30-F` COG reader (`tools/copernicus_cog.py`) that fills only far-field cross-border nodata gaps without mixing near-field datums, recording `far_fill_source`, `far_filled_pct`, and mandatory DLR/Airbus/Copernicus notices when used (ADR 0106).
+- **Terrain horizon builder**: added offline tool `tools/build_horizon_profiles.py` to generate 180-byte horizon profiles from IGN RGE ALTI (`wms-r` BIL32 and altimetry endpoint, zero Terrarium dependency), verified the IGN Géoplateforme API terms of use (`cartes.gouv.fr/cgu/`, 2024-10-15) in `app/commercial.py`, and recorded the Copernicus DEM `COP-DEM-GLO-30-F` licence check in ADR 0106.
+- **Terrain horizon**: added `app/services/terrain_horizon.py` (pure NumPy, DEM-agnostic, no network calls) for 180-byte horizon profiles, topographic shadows, SVF, slope/aspect/TPI and 8-sector Winstral Sx, with the DEM licence audit recorded in ADR 0106 (no API endpoint or frame change yet).
+- **Tides**: Added `GET /v1/tides/field` and `GET /v1/tides/field/grid` (`vtid-1` binary format) serving a 0.25 degree open-ocean EOT20 harmonic grid (8 dominant constituents, 66 S to 66 N, quantized to 5 mm) for client-side animated tide map layers without per-frame API calls ([ADR 0104](docs/decisions/0104-tide-map-wave-and-height-layers.md)).
+- `GET /v1/towns/weather` lists the 251 ski areas and the 3,624 beaches of France after its 3,832 towns (ADR 0095): two columns at the
+  end of a row, `kind` (`town`, `beach`, `ski_area`) and `place_id` (the identifier of `GET /v1/beaches` or `GET /v1/ski/areas`), so
+  that a map can draw them as it draws a town. 7,707 rows, 4,887 nodes, 50 requests of 100 places a read (26 to the gateway, 24 to the
+  self-hosted Open-Meteo), 100 an hour; the ceiling of our own `towns_weather` goes from 135 to 170 requests an hour.
+- **Weather of the towns**: `GET /v1/towns/weather` has two columns at the end of each row, `grid_lat` and `grid_lon` (in `fields` and `units`, degrees): the node of the weather grid the town is read at, the very two numbers asked of the instance, so a client no longer rounds the town's position itself (the API rounds half to even, JavaScript's `Math.round` half up: 22 of the 2,165 towns fall on another node, 1,933 nodes against 1,937). They are known before the first read and `null` only for a town no instance of ours reads. They add 24 KB to the answer (+9.5 %) and 10 KB gzipped (+13.1 %). A client that reads a row by the name of a column is not affected. [ADR 0089](docs/decisions/0089-towns-weather-rain-of-three-hours-every-15-minutes.md)
+- **Weather of the towns**: `GET /v1/towns/weather` has a field `oldest_time_utc`: the oldest `time_utc` of the rows (null when no town has a reading), so a client can tell that one batch keeps failing, which `stale` (the newest reading) does not say. The pages of the contract say what `count`, `read_count` (rows that have a reading: 2,165) and `towns_weather.read` of `GET /v1/health` (readings held, one per node and source: 1,933) count, and that a client reads the age of a town from that row's `time_utc`. [ADR 0089](docs/decisions/0089-towns-weather-rain-of-three-hours-every-15-minutes.md)
+- **Weather of the towns**: `GET /v1/towns/weather` has a column `rain_3h_mm` (added at the end of `fields` and `units`): the rain of the three hours that start at the start of the hour of the reading, mm, the sum the maps add up for the rain of a pill at "now" (`sumOf(next3)`). It is `null` when one of the three hours has no amount, never a smaller sum. The instances are asked four hourly steps (`forecast_hours=4`). A client that reads a row by the name of a column is not affected. [ADR 0089](docs/decisions/0089-towns-weather-rain-of-three-hours-every-15-minutes.md)
+- **Monitoring**: `vigie_api_visitor_distinct_cells_current_hour` and `vigie_api_visitor_distinct_cells_last_hour` (no label) count the distinct forecast cells of 0.05 degrees that visitors asked `GET /v1/point` and `GET /v1/points` for, this UTC hour so far and in the hour before: the number the cap of the weather cache has to be sized on. The read-ahead of the main towns and `/v1/watched-points` do not count. A cell is a whole number kept in memory for the hour and dropped when it ends, never in a label, a log line or an answer; the set holds at most 32 768 cells, so a count that reads that is "at least".
+
+### Changed
+
+- **`cell` takes a node only**: with `cell`, `GET /v1/point`, `/v1/avalanches` and `/v1/drought` answer 422 when `lat` and `lon` are
+  not a node of the grid of that width (a raw position), as `forecast_grid` does; before, the position was read as it was. The
+  site and the app send nodes. ADR 0092, amendment of 2026-12-20.
+- **Drought metric, what one outcome is**: the help of `vigie_api_provider_availability_outcomes_total` now says one outcome per
+  answer of zones kept, not per collection: when VigiEau's second request for a point (with its commune) is refused, fails or is
+  not JSON, the first answer is the one kept and counted, and no failure is counted; the list of departments gives none. The
+  counting itself is unchanged, and now tested on the second request.
+- **Weather of France, day 3 temperatures from Open-Meteo's public answer**: the minimum and maximum temperature of day 3 (today + 3) of a point in France now come from Open-Meteo's `best_match` instead of the Météo-France models, which were further off at that range against observations (2.18 against 1.58 °C on the minimum, 1.79 against 1.40 °C on the maximum, 8 stations over a year; ADR 0028 amended). The other fields and days are unchanged; no extra request.
+- **Home Assistant card, the nights of the days of the clouds style**: each night is shaded from the top of the clouds to just
+  above the amounts, under the icons, the clouds and the veil, darker in the light theme so that it shows there as in the dark
+  one; every figure of the days still reads at 4.5:1 in both themes.
+- **Home Assistant card, the frost and the storm on the home page**: a storm shows the same in the three styles of the hours and
+  the days, a bolt on each stormy hour and after the name of each stormy day: AROME's lightning over the hours it covers, and
+  past them or outside France a weather code of storm (95 to 99), counted as likely; the drawn sky took its bolt from the code
+  alone, and missed the storms AROME saw. The temperatures below 0 °C have colours of their own in the whole card (lavender,
+  violet, then magenta as it gets colder) from the figure written "0°" ("0,4°" is not frost); the curves of the clouds and of
+  the drawn sky mark 0 °C with a dashed line where they go through it, which gives way to the figures written across it; the
+  feels-like and the water of the sea are coloured as the air. Every degree reads at 4.5:1 at least on the card and on the tiles
+  of the strips, in both themes; a figure on a column of the clouds style is made to read on the column where it is, under the
+  whole figure (across the edge of a night or of two days, on both), and the scene of the beach, dark in both themes, writes its
+  temperatures in the dark theme's colours.
+- **Home Assistant card, as high as its page**: a page longer than the card's 824 px (the Surf and Wind tabs of the Sea page,
+  the risks of the place, the tabs of the Mountain page on a phone) no longer scrolls inside the card, which cut the table of the
+  area of a station at its last row on a dashboard: the card grows with it, and comes back to 824 px on a shorter page. The home
+  page and the Beach tab still fit the 824 px. In a sections view the card asks for the height of its content (`rows: auto`).
+- **Home Assistant card, the layout of the classic and clouds strips of the home page**: each hour and each day has a small
+  header, tinted from plain to gold by its sunshine, as the drawn sky, its label reading on it at 4.5:1 or more (white in the dark
+  theme, on a darker gold, the drawn sky's too; in the light theme the accent of now and today darkened); the classic tiles
+  write their figures in the colours of their steps,
+  with the UV from 3; the clouds style draws its rain in a veil at the finest step of the answer, as the drawn sky
+  (its scale in the title of the days in the colours of the veil), with its amount under each hour, and writes its wind and its
+  gust 5 km/h or more above it in their colours, as the classic style. The old drawing is not kept as a setting.
+- **Home Assistant card, light theme**: the first class of the radar is written in a deeper blue in the figures of the strips and the tables, the rain from 0.1 mm/h and the chance of rain from 30 % alike (one scale everywhere): its base is #356d8b, in place of the radar's #a6cee3, which once made readable came out a pale grey-blue (#536772). Each figure still reads at 4.5:1 at least where it is written: the strips write it #326884, the tables of the Sea and the Mountain #30627d. The dark theme and the colours of the radar do not change.
+- **Home Assistant card, the path of the moon is its real height** (drawn sky): it was a half-parabola four fifths of the band for
+  every night; it now rises to the height the moon really reaches at the place (the `altitude_deg` the API already gives for each
+  pass), on the same scale as the sun's arc, so the two can be read against each other. In the hours the height is written beside
+  the moon's disc. An answer without `altitude_deg` keeps the old drawing.
+- **Home Assistant card, the Mountain page in three tabs** (sketch B of 2026-12-19, as the Sea page): **Area** (open first) has the avalanche level and the snow
+  on the ground in a summary, a ribbon of the next 72 hours at the top (the freezing level between the lines of the top and the base of the area, the wind and
+  its gusts, the precipitation of the hour) with one cursor, and the table of the hours centred on it; **Avalanche** has the bulletin; **Altitude** keeps the
+  tiles, the snow on the ground from the top down, the 24 hours at the top and at the base and the days. The tab and the hour are kept while the page stays;
+  the stations and the page opened from a ski area of the Map page work as before. Nothing that no source serves is drawn (no webcam, no rain and snow limit,
+  no slope angle, no snow of the hour: only the precipitation).
+- **Home Assistant card, the figures of the strips of the home page**: a figure takes the colour of its step, as in the tables
+  of the Sea and the Mountain. In the classic and clouds styles: the wind and the gusts from 20 km/h (the hours of the clouds
+  style write a gust from 60 km/h only), the rain in the classes of the radar (a day in the class of its wettest hour), the
+  chance of rain from 30 %, the sunshine of a day from 1 hour in golds, and in the classic style the fresh snow from 1 cm in
+  lavenders. In the drawn sky, the rain of the hours and of the days takes the classes of the radar; its wind stays white on its
+  band, and its gusts keep their own colours from 60 and 80 km/h in the pills and the line. Each reads at 4.5:1 at least on the
+  grounds of the strips in both themes, and in the clouds style on its column where it is written (the sunshine of the days on
+  the gold of a sunny column). The temperatures keep the colours of their scale. No dash any more: an unknown value is left out, the bar of the classic
+  days and the line under the rain of the clouds style are gone, and the gust of the drawn sky sits in a small chip after the
+  speed instead of after a dash.
+- **Home Assistant card, the arc of the sun is its real height** (drawn sky): until now it was a parabola of the same height every
+  day; it now follows the height the sun really reaches at the place, low in winter and high in summer, on a scale that goes to
+  the highest day of the year there. Two dotted lines behind it show the highest and the lowest days of the year, so that a day
+  reads between its two seasons. In the hours, a taller band (62 px instead of 34) also writes the highest height of each day
+  in degrees and graduates the band at 30 and 60 degrees; the moon's arc is unchanged.
+- **Home Assistant card, the figures of the tables in colour**: in the tables of the Sea and Mountain pages each figure takes the
+  colour of its step and stays written (the owner's choice, "the digit coloured"): the wind and the gusts in the five steps of the
+  Vigie website (from 20 km/h), the rain of an hour in the classes of the radar, the temperature on its ramp, the waves by the
+  classes of Douglas (from 0.5 m) and the freezing level against the foot and the top of the station. Every coloured figure reads
+  at 4.5:1 at least, in both themes and on the chosen hour. The steps are one table of the card (`SCALES`).
+- Home Assistant card, Map page: the beaches and the ski areas of France are pills of the list of the towns, shown and spaced like them, with waves or a mountain before their name; their sheet adds the sea, the tide, the UV and the bathing water of a beach, or the altitudes, the temperature and the snow of a ski area, and a **Beach** or **Mountain** button to their page (left out when the card has not that page, or no surf spot is within 5 km of the beach). The chips of activities over the map are gone: the spots are coloured by their surf verdict, and their sheet has every activity.
+- The Home Assistant card's Alerts, Place and Normal? pages are one Place page ("Lieu"): a Summary that fits one screen (the warnings and the massif, the river, the groundwater, the drought and the soils, the risks at the address and in the commune, the normals and records of the month), then the tabs Water & Soil, Risks (the old Alerts page, then Géorisques) and Climate (the old Normal? page). A tab with nothing to show is not in the menu; the Risks tab is always there, as the Alerts page was, and the Climate tab is there whenever the old Normal? page had something to draw. A dashboard that lists `alerts`, `place` or `normal` (in `pages` or `start_page`) opens the page on the tab of that page, and the editor offers the page once.
+- **Home Assistant card and integration, rain of the hour**: the card's words, colours and dashed levels follow the bounds the API words the rain of now with (ADR 0101): light under 2 mm/h, moderate under 8, heavy from 8 (were 1 and 3). The sensor in the format of Météo-France's integration keeps that integration's words, from 0.2, 1.6 and 6 mm/h: it imitates that integration for the cards and automations written for it, which may count on those classes. The bars of the hour rise by the square root of the rate, as in the app. The bar of now and the first slot of the integration read the strongest class of the radar of the place and of 1 km around it, as the code of now does. The amounts of the quarter hours take the colour of the class of the radar of their mean rate, as on the website, and a peak of 1 strike is said in the singular.
+- **Home Assistant integration, the rain of now every 5 minutes**: where the rain is given by 5 minutes (metropolitan France,
+  Martinique, Guadeloupe), the entry reads `/v1/rain/soon` at 3 min 30 s past each 5-minute boundary, just after each image of
+  Météo-France's radar is out, and its rain sensor, its "it is raining" (`wet_now`) and the condition of its weather entity
+  follow it; `/v1/point` is still read every 10 minutes. Read every 10 minutes at any minute, a shower of 5 or 10 minutes was
+  shown after it had passed. The weather code is set from the radar as the API sets it (`custom_components/vigie/rain_now.py`,
+  checked against the API's rule by its own tests). One more small request every 5 minutes per entry.
+- **Home Assistant card, weather of the towns of the Map page**: the integration read `/v1/points` at the pace of an old limit of the
+  public server (one request every 21 seconds, 24 an hour, for 3 a minute and 30 an hour). The server allows 20 a minute and 100 an
+  hour for an address, so it now sends one request every 4 seconds at most and 75 an hour, three quarters of the limits, a quarter
+  being left to the other clients of the house. A 429 still waits for its `Retry-After`.
+- **Home Assistant card, weather of the towns of the Map page**: at the moment "now" the pills come first from the API's summary
+  of the towns (`GET /v1/towns/weather`, one answer for about 3,800 towns, asked again after 5 minutes with its `ETag`), as on the
+  website: a town whose cell the summary holds needs no `/v1/points`, which only reads the other cells, the other moments and the
+  sheet of a town. The rain of a pill drawn from the summary is the model's 3 hours; once its cell is read in full, as on the
+  website, the rain of the next hour comes from the 5-minute nowcast (PIAF, in France), then the model's hours after it (vigie-web's rule); the credit then names both sources. A
+  forecast the integration kept (it now says how old each reading is, `age_s`) never draws "now" over a newer row. A row
+  read more than 2 hours ago, or a summary the API says is `stale`, is not drawn: those cells are read as before.
+- **Home Assistant integration 0.13.0-rc.2**: a second test version, offered only where the pre-releases of Vigie are included
+  (Marketplace of Home Assistant: menu, *Include pre-releases*; HACS: *Redownload*, *Need a different version?*). It holds what is
+  listed here for the card and the integration since 0.13.0-rc.1.
+- The `europe` radar (`GET /v1/radar/europe`) is now one mosaic that joins Météo-France's rain rate (where its radars measure well) and EUMETNET OPERA's composite (elsewhere), so the picture no longer changes with the view; its attribution credits both sources ([ADR 0088](docs/decisions/0088-one-merged-radar-mosaic-over-europe.md)).
+- The weather of the cells of the 600 most populous towns is read ahead for `GET /v1/points` (from the self-hosted Open-Meteo and the gateway only, never the public API), so that a map of a continent does not wait for them.
+- **Weather of the towns**: the cells of the main towns are read ahead 30 seconds after the start of the API (they were read one interval later, and only after a client had asked), so that the pills of a map no longer take close to a minute to draw after a deployment (ADR 0087, amended).
+- **Monitoring**: the read-ahead of the main towns has an interval in `vigie_api_scheduler_job_interval_seconds{job="points_warm"}` (840 s, the pause after a pass), on an instance that runs it, so a rule that divides the last duration of a job by its interval now covers it: it fires on a pass of more than 420 s.
+- **What leaves the API or stays in it is kept to about 1 km** (ADR 0102). Géorisques is given the position of `GET /v1/risks/place` to 0.01°, unless the client asks for the status at the address with `precision=address` (0.0001°, as before); the answer says which in `precision`. Where the node of 0.01° is at sea (a town of the coast, such as Étretat), the eight nodes around it are asked in a fixed order, up to the first that has a report, and `queried` names the point Géorisques was asked. `POST /v1/zones` and `POST /v1/watched-points` write their point to 0.01°. The answers are still worked out at the position asked. `/v1/stream` still follows a position to 11 m, until the Home Assistant integration takes a node of 0.01°.
+- Shorten the vigie-meteo gateway frames cache TTL from 120 s to 45 s, expose per-frame completeness and versioned tile stamps (`{epoch}-0` while waiting for OPERA, `{epoch}` once complete) on `GET /v1/radar/{area}`, keep bare provisional tile URLs uncached and non-immutable (`max-age=60`, `X-Radar-Complete: 0`), and keep `GET /v1/point` outside France on the newest complete `europe` mosaic without crediting OPERA when none is complete.
+- **Radar**: the rain tiles of the maps (radar mosaics and PIAF) ask the gateway for its smooth style, whose colours run between the
+  thresholds of the legend instead of nine flat colours. The legend, the wet pixels and the values of the API do not change; a gateway
+  that does not know this style keeps answering the flat colours.
+- **The weather of now, as heavy as the radar measures it**: where the radar of Météo-France measures rain on the place
+  (`rain_nowcast.wet_now_source` `radar`), `current.weather_code` of `GET /v1/point` takes the intensity of the strongest class
+  measured within 1 km, the pixel of the place included, for the model's rain (61, 63, 65) and showers (80, 81, 82): slight below
+  2 mm/h, moderate below 8, heavy from 8, the bounds of the WMO set on the classes of the radar. A dry code turned into rain takes
+  the same rate and bounds (they replace the pixel first and 2.5 and 7.6 mm/h). The model's drizzle becomes rain at a moderate or
+  heavy rate; thunderstorms, snow and freezing rain stay the model's, and a rain now said only by the forecast's step with a shower
+  within 5 km keeps the model's code. The model said a slight rain under a shower of 16 to 32 mm/h. The weather entity of Home
+  Assistant follows (`pouring` under heavy rain). ADR 0101, amending ADR 0082.
+- **It rains now, a few minutes earlier**: in metropolitan France and Corsica, `wet_now` of `GET /v1/point` and
+  `GET /v1/rain/soon` is also true when the forecast's step of now is at least 0.1 mm/h and the latest radar image measured at
+  least 0.5 mm/h within 5 km (new `radar_far_mm_h`, also an attribute of the rain sensor of Home Assistant); rain measured on the
+  place still says rain whatever the forecast says, and the weather code of now follows. Brief showers were told once over.
+  ADR 0100, amending ADR 0082.
+- Home Assistant card: Sea opens on a beach panorama and hourly table. Beach, Surf and Wind share the beach and selected hour, chosen on a ribbon of the next 72 hours (tide with its high and low waters and coefficients, swell by the score of Vigie, wind and gusts under one cursor; the integration keeps the beaches' high and low waters that far, it kept a day and a half) with an hourly table centred on it. Switch between available survey profiles and compare mean wind with gusts in knots or km/h. Shore fishing is hidden in the card and on its map.
+- **`calls_24h` says what it counts**: the field of `GET /v1/health` and `GET /v1/providers` (and the series
+  `vigie_api_provider_calls_total`) counts the requests sent to a provider's own API, the ones held to its quota. The requests to the
+  self-hosted Open-Meteo instance were never in it, on purpose (they would use up the public budget several times over a day): they
+  are in `self_hosted.calls` and `vigie_api_open_meteo_self_hosted_calls_total`. Only the descriptions and the documentation change;
+  no number does.
+- **Tide map field**: Upgraded `GET /v1/tides/field` and `/v1/tides/field/grid` from `EOT20` (`66 S` to `66 N`, 2-cell coastal ring) to `FES2022b` (`80 S` to `80 N`, `1.53 MB`, 8 dominant constituents, 1-cell coastal ring) so the animated tide map matches the coastal tide model and hugs shorelines cleanly (ADR 0104, ADR 0105).
+- **Tides**: Upgraded `GET /v1/tides`, `GET /v1/tides/coast`, surf spots and tide correction to a two-layer engine: Layer 1 uses 67 validated French REFMAR stations fitted with 49-constituent FES nodal harmonics (`app/data/tides-harmonics-fr.json.gz`, adaptive 15 km open-coast / 3–4 km bay-or-estuary radius), and Layer 2 uses `FES2022b` 1/30-degree coastal constants (`app/data/tides-fes2022b.npz`, 80 S to 80 N, IDW interpolation) with a unified 50-constituent nodal table (`app/data/tides-arguments.npz`, max error 0.094 mm vs `pyTMD 3.0.9`). Open-ocean visualization endpoints from ADR 0104 keep `tides-eot20-ocean.npz` and EOT20 credit intact ([ADR 0105](docs/decisions/0105-tides-fes2022b-and-refmar-harmonics.md)).
+- `GET /v1/towns/weather` lists 1,200 more places of the site's base map (ADR 0090, amendment): 3,832 rows, 3,600 nodes, 36 requests of 100
+  places a read, 72 requests an hour at two reads an hour (50 before), under the same ceiling of 135. Every row of the list before is kept,
+  unchanged. Replayed over the site's views, the share of pills whose cell is in the answer goes from 81 to 96 % in France, 94 to 99.8 % in
+  Europe and 87 to 96 % in the world.
+- `GET /v1/towns/weather` lists 467 more places, the cities, towns and villages the base map of the site names where the 2,165 towns of the list leave a cell of the weather grid without a town (ADR 0090): 2,632 rows, 2,400 nodes, 24 requests of 100 places a read (96 an hour). The rows have an `id` starting with `bm-` and no population; the first 2,165 rows are the same. The own ceiling of `towns_weather` is 135 requests an hour, not 120.
+- **Weather of the towns**: `GET /v1/towns/weather` is sent with `Cache-Control: public, max-age=300, stale-while-revalidate=900` (the grace was an hour, `3600`): a cache may serve a copy at most 5 + 15 minutes old while it asks again, on top of the age of the readings, which is what a map that says "now" needs now that the list is read every 15 minutes. [ADR 0089](docs/decisions/0089-towns-weather-rain-of-three-hours-every-15-minutes.md)
+- **Weather of the towns**: the list of 2,165 towns is read every 15 minutes (at 7, 22, 37 and 52 minutes past the hour; it was once an hour at 7 past), still only for an answer somebody asked for within the last day, because the `current` of the instances moves by quarters of an hour. That is 80 requests an hour to our own gateway and Open-Meteo instance (32 and 48; none to the public API) instead of 20. `stale` is true past 30 minutes (it was 2 hours) and `vigie_api_scheduler_job_interval_seconds{job="towns"}` says 900. [ADR 0089](docs/decisions/0089-towns-weather-rain-of-three-hours-every-15-minutes.md)
+- **Weather of the towns**: `rain_3h_mm` of `GET /v1/towns/weather` is `null` unless the three consecutive hours each have an amount that is a finite number and not negative (a negative amount used to be read as 0, as `GET /v1/points` does; now the sum is `null` and the place is left to `GET /v1/points`). A `NaN` or an infinity in any value of an instance's answer is now a missing value (it used to be kept and could stop the answer from being written). [ADR 0089](docs/decisions/0089-towns-weather-rain-of-three-hours-every-15-minutes.md)
+- **Weather of the towns**: the list is read twice an hour, at 7 and 47 minutes past (it was every 15 minutes, at 7, 22, 37 and 52 past,
+  since the change of the same day), still only for an answer somebody asked for within the last day: the rain of a town moves at the
+  whole hour and with a new run of a model, not with the quarters of the instances' `current`, and the run of Météo-France's AROME of
+  the hour reaches the gateway's instance 33 to 43 minutes after its hour. That is 48 requests an hour and 1,152 a day to our own gateway
+  and Open-Meteo instance (none to the public API) instead of 96 and 2,304. `stale` is true past an hour (it was 30 minutes),
+  `vigie_api_scheduler_job_interval_seconds{job="towns"}` says 1800, and `Cache-Control` is unchanged (`max-age` and
+  `stale-while-revalidate` together are the 20 minutes between the read of 47 past and the next). [ADR 0089](docs/decisions/0089-towns-weather-rain-of-three-hours-every-15-minutes.md)
+- **Credits**: each service of the WMO registry says whose words its credit is in (`wording`, as the table of credits), and
+  its table reads without the API's packages, so that the site can say in French the credits written by Vigie and keep the issuers'
+  own words as they are.
+
+### Fixed
+
+- **Activities overview, no wait every five minutes**: the coastal warnings of every spot are asked again every five minutes,
+  which takes seconds (about 17 on the server, up to 30 at the turn of the hour), and a request for `GET /v1/activities/overview`
+  that came in meanwhile waited for them, up to the time-out of an app. The overview worked out last, no older than ten minutes,
+  is now the answer while the next one is worked out once in the background (the warm-up waits for it instead of asking again).
+- **Call budgets**: a collector built outside the aggregator and attached to it later spends from the budget of its quota when
+  that quota is shared with other providers, as if it had been built with them. None of the collectors attached today has a
+  shared quota, so nothing changes yet.
+- **An avalanche level that changes during the day is kept**: a Météo-France bulletin that says "indice de risque limité
+  évoluant en marqué" (`EVOLURISQUE1`/`EVOLURISQUE2`) gave only its first level in `danger_ratings`, under a maximum that said the
+  second; both are now given for each band (`earlier`, then `later`). The Mountain page of the card says them as "first" and
+  "then", never as a morning and an afternoon that no bulletin gives; it keeps the highest levels when it draws three (the upper
+  bands came first), writes the same level at both parts of the day once, ends bands that stay under the maximum of a bulletin
+  with that maximum, and never draws its square under one of the bulletin's bands.
+- **The times of `GET /v1/cap/alerts` write UTC as `-00:00`**, as OASIS CAP 1.2 requires (§3.2.1, §3.2.2, §3.3.2: "The timezone for
+  UTC MUST be represented as "-00:00""): `sent` and `effective` were written `+00:00`. The same instant, in whole seconds; only the
+  sign changes. `generated_at`, the time of the JSON envelope of this API, is not a CAP element and is written as before.
+- **The card's light theme reads on a white card**: its accent, greens, rain blues, the steps of the altitude ramp and the
+  gold and orange of the levels were too pale (the accent at 4.1:1 on white and 3.4:1 on a chosen chip, the hours of
+  sunshine at 2.0:1). They are darkened in the palette, each keeping its hue, to 4.5:1 as a text and 3:1 as a mark; the hours
+  of sunshine and the fresh snow are written in the colour of the text with a dot of their tint before them. The snow keeps
+  its pale blue (2.6:1 on white), apart from the solid blue of the rain: its marks get a darker edge that reads at 3:1. In
+  the dark theme only what was under those lines changes: the name of the beach's cross-section (1.1:1 on the sand) sits on
+  a plate of the card's colour, the "0°" of the Mountain curves takes a stronger grey, the records of the normals and the
+  tide curve of the Surf tab get a casing, the night bars of the surf ribbons and the tide's level lines and fronts are made
+  more opaque; and the frieze of the Surf tab shades its nights, as the ribbon above it does, in both themes.
+- **The rain radar of the card's Map page plays its first loop with its images**: Play asked every image at once and stepped
+  every 600 ms without waiting for them, so while the integration was still relaying their tiles, most images of the first loop
+  could come empty. The newest image now stays shown until the oldest has its tiles, and each step waits for those of the next
+  image, at most 1.8 s, as on the website.
+- **`cell` worked out by a client**: `0.05000000000000001` or `0.010000000000000002` (a rounding error, relative `1e-9`) is
+  taken as `0.05` or `0.01` instead of a 422, and the answer (`query.cell`) gives the API's own width (ADR 0092).
+- **Cells of the main towns read ahead**: a flow of many different places (10,000 nodes spread over 2,500 forecast cells in the test) no longer pushes the cells of the main towns read ahead for `GET /v1/points` out of the forecast caches; before, every one of their entries was dropped and the next map paid for them again. The entries a read ahead reads are held against the cap of their cache for an hour, for half the cache at most; the other half is always the visitors' (ADR 0098, amendment of 2026-12-19; ADR 0087).
+- **The department of a point in metropolitan France**: it was found with the shapes of Natural Earth (1:10 million, simplified
+  to 500 m), which put 27 of the 987 communes of the towns list in a neighbour (Boulogne-Billancourt, Montreuil, Vincennes in
+  Paris, Dinard in the Côtes-d'Armor, Gisors in the Oise...) and 141 of the 3,125 beaches in no department, so a warning of the
+  department was missed or a neighbour's given. A point is now placed with the departments of the IGN (ADMIN EXPRESS COG CARTO,
+  Licence Ouverte 2.0, `app/data/departments-fr.geojson.gz`, 457 KiB), simplified together so that neighbours keep one border
+  (within 90 m of the IGN's); a point on the sand or at sea takes the nearest department. A warning is still drawn with the
+  light shapes. Every commune and every beach of the list is now in its own department, one each.
+- **Drought**: a place with no active restriction zone no longer reads "unavailable" for want of a commune. Asked for a latitude and a
+  longitude alone, VigiEau finds the department only from the zones at the point, so with no zone it answered `unavailable` with no
+  date (Lyon and Clermont-Ferrand on 18 December 2026) and the answer was kept an hour. Such
+  a point is now asked once more with a commune of the department that holds it, found offline, and VigiEau's own `confirmed_none` is
+  read when it says so; it stays `unavailable` when no commune is found or the second answer is no better, and nothing is ever read as
+  "no restriction" unless VigiEau says it. An answer that is `unavailable` is now kept five minutes instead of an hour in the cache of
+  the API (a client that keeps the answer longer shows it longer). The new
+  `vigie_api_provider_availability_outcomes_total{provider, status}` counts what the source said, once per collection (the answer
+  kept, not each request), without any place.
+- **Drought**: an answer of VigiEau read in part no longer reads "no restriction". With no zone, a point is `confirmed_none`
+  (`restrictions_in_force: false`) only when VigiEau says `confirmed_none` for each of the three water types; an answer that leaves a
+  type out, or says `available` for a type with no zone of it, is now `unavailable`, and a type left out is listed `unavailable` in
+  `availability`, so that a client that tells the types one by one never says "none" for it. A point whose grid node is in another
+  department (Ivry-sur-Seine, in the 94, has its node in Paris) is no longer asked again with a commune of the node's department, and
+  keeps its own cache entry, so a confirmation read for one department is never served to a point of another.
+- **Drought restrictions, the first answer kept when the second is malformed**: a zone whose `usages` is given but is not a list
+  is now a malformed VigiEau answer (`ValueError`), so the request asked again with the commune keeps the first answer instead
+  of failing with a `TypeError` and leaving the point without a drought block.
+- The credit of the FES2022b tide (`attribution` of `/v1/tides`, `/v1/tides/field`, `/v1/tides/coast`, the surf spots) now links the AVISO License Agreement and says the material is adapted, as the licence asks of an adapted extract; `SOURCES.md` no longer lists FES2022 as "not used yet" nor EOT20 as the tide in service.
+- **Fine nodes and gateway failures**: a new `0.01°` node whose two parts the gateway did not give no longer takes a place in the
+  hourly ceiling of new nodes. Before, 260 places asked together during an outage of a few milliseconds used the 256 places of the
+  hour, and every new node got the forecast of its `0.05°` cell for an hour. `vigie_api_fine_forecast_nodes_total` counts these
+  nodes as `given_back`. ADR 0098, amendment of 2026-12-20.
+- **River discharge, a cell whose discharge is unavailable is not a failure**: the Open-Meteo Flood API answers a series of
+  nothing but `null` for some cells (Reykjavik, other cells of the coast of Iceland). Such an answer says the discharge is
+  unavailable there, not that no river flows there (a coast, an island and a hole of the model run all answer the same). It was
+  counted as a `parse` error of `open_meteo_flood` on every visit (150 in 24 hours on the public server), and three in a row opened
+  the circuit breaker shared by every point. The empty answer is now kept for the cell for six hours, as long as an answer with a
+  discharge, like an inland cell of the marine source: `flood_risk` stays `null` there and no error is counted. An answer that is
+  not a series, a failing HTTP status or a body that is not JSON still count.
+- **River discharge, every series read on the dates of the answer**: the reader of the Open-Meteo Flood answer took the highest of
+  the ensemble maximum series without checking its length, so a series one day short could hide the peak of the week (0.63
+  instead of 2.92 m3/s in a test built from an answer read for Sydney), and the answer for one day was read as the week. Each
+  series given must now have one value per date of `daily.time` (or as many values as the discharge when there are no dates),
+  and the collector checks it got the seven days it asked for: anything else is a malformed answer (a `parse` error). A `null`
+  past the last date is no longer read as a day without a maximum. Every series asked is checked before a `null` makes the
+  discharge unavailable, so a missing or malformed series is never hidden behind it, and a mean given as `null` instead of a
+  list is malformed. `river_discharge_mean_m3s` and `anomaly_ratio` are now `null` when a day of the period has no mean,
+  instead of a mean of the other days that could leave out the day of the peak; the discharge and the maximum are kept.
+- **River discharge, no value of another day or series given as the one asked**: the reader of the Open-Meteo Flood answer
+  dropped the `null` values before taking the first one, so a `null` for the day gave the next day's discharge as today's; it
+  took the highest discharge when the ensemble maximum was missing; it read a string as a series, digit by digit, and failed on
+  a single number with a `TypeError`. A `null` for the day, or an ensemble maximum missing for a day, now makes the discharge
+  unavailable for the cell (`flood_risk` stays `null`, kept six hours like a series of nothing but `null`, no error counted); an
+  answer without the maximum, or with a series that is not a list of numbers and nulls, is a malformed answer (a `parse` error).
+  No field changes. Every series of 45 cells read on 2026-12-19 was either whole or nothing but `null`.
+- **Grid of the provider that answered**: `forecast_grid_deg` of `GET /v1/point` is the grid of the provider that gave the weather
+  (MET Norway's when Open-Meteo failed, AROME-OM's overseas), not always Open-Meteo's. The same grid at every configuration of
+  today, so no answer changes. ADR 0098, amendment of 2026-12-20.
+- **Freezing level (iso 0)**: `freezing_level_m` of the hours of `GET /v1/point` now comes from GFS 0.25° alone, asked without
+  the altitude, so a place asked at its top and at its foot has one level (ADR 0103). It was `best_match`'s (ICON's), which on a
+  mountain cell gave a height near the model's own ground: 1,870 m above Chamonix and 2,150 m at Val Thorens on 2026-12-21 at
+  7:00 (Paris time), when Vigie's temperatures at the top and the foot put 0 °C near 1,190 m and 1,050 m, and another level at
+  the foot (1,230 and 1,390 m). The field keeps its name. The levels are read once per cell, whatever the altitude, and kept 6
+  hours; a read that fails or gives no level is tried again after 10 minutes, and meanwhile the hours have none, never another
+  model's. The hourly part weighs 1.7 (17 variables), plus 1 for the levels of its cell.
+- **Home Assistant card, the air and the rain of the Beach tab go as far as its table**: the integration kept 48 hours of the air
+  at the spot while the table of the Beach tab goes to 72, so past 48 hours it showed "–" for the air and the rain while the wind,
+  the waves and the tide went on, though the instance gave them. It keeps the 72 hours now.
+- **Home Assistant card, Mountain page**: the freezing level of an hour that contradicts the temperatures of the top or of the foot (above an altitude where the air is below 0 °C, or under one where it is above) is no longer drawn as the model's. The ribbon, the table and the Altitude tab show what the temperatures say instead: 0 °C under the foot or above the top (triangles beside that end's line, `<` and `>` in the table), or between them, placed by Vigie on a straight line between the two temperatures (a dotted line, `≈` in the table, to the nearest 50 m), with a note under the table. Below 0 °C at the foot and above it at the top (an inversion), the model's level stays and the note says the foot is colder. The tile of the Altitude tab names where the level goes from the model's levels the temperatures agree with alone, in the 72 hours of the ribbon. The wind of the ribbon, the table and the days is named for what it is, the wind 10 m above the ground of the model's cell (« Vent (10 m) », "wind at 10 m"), no longer the wind "at the top". On a card 300 px wide, a title of the Mountain page and the word beside it (the day of the snow, the legend of the days) no longer cut each other: the word goes under the title, whole; and the words under a figure of the tiles are no longer cut after two lines.
+- **Home Assistant card, three things that overlapped or were cut on a wide card**: the pill of a warning or of the season went
+  over the tabs of the home page on a card of 700 to 880 px (a section of a dashboard in a window of 1,100 to 1,200 px); a long
+  one ("Orange waves and flooding") is now drawn smaller when the tabs beside it would be too narrow for their icons; the word
+  "Swell (m) · Vigie score" of the ribbon of the Sea page was written over the bars of a big swell, it now has its own row; and
+  "No rain in the next hour" was cut on a card of 660 to 700 px. The check of the demo now measures the home page from 640 to
+  960 px wide, its head (with the longest pill too) and the words of the ribbon.
+- **Home Assistant card, the moon's disc sits on its arc**: a moon higher than the sun's highest day (a full moon in winter) had
+  its arc held at the top of the band and its disc a little under it, more and more as the moon rose through the month. The arc is
+  no longer flattened and the disc is on its top at every height, going a little over the band when the moon is that high.
+- Home Assistant card, Mountain page: the line of the data, under every tab, names the sources of what the page draws, and what of Météo-France beside its name (its models AROME and ARPEGE, its avalanche bulletin, its snow); it no longer names Copernicus for the air quality the credit of the weather carries, which the page does not draw (Copernicus stays for the ground of a ski area abroad).
+- Home Assistant card, Mountain page: the credit under the Avalanche tab no longer names the snow on the ground, which that tab does not draw; the word beside a title ("yesterday", the issuer of the bulletin) stays whole on a narrow card, the title being cut first; the words of the 72-hour ribbon are drawn over the line of the cursor, the hours under it stay inside it, the base's words go under their line when the area is low and the freezing level far below, and a day is named only where its hours leave room for it; the table of the hours gives the precipitation of each hour at the top, in mm. The check that the pages fit the card now opens the three tabs of the Mountain page.
+- **Home Assistant card, every page**: an unknown value is no longer written as a dash; it is left out with its words, as on the website (a cell of a table stays empty, a low or a high alone says which). Ranges such as « 14 h – 16 h » stay.
+- **Home Assistant card, Sea page**: the hours and the days to come of the Surf tab start now whatever the hour chosen, as the Beach tab. The years of the survey of the sea floor are the ones the API gives; without a survey the note no longer speaks of one, a sand bar is said not found only when Vigie worked the profiles out, and the credit of the survey says « Shom - IGN, 2025 », Litto3D, its licence and that it is not for navigation.
+- **Home Assistant card, the figures of the graduations of the drawn sky**: the "30°" and "60°" of the lines that cross the
+  sky of the hours are written in the case of now, just over their lines, inside its left edge, or its right one where the light
+  of the hour or another figure is written there; they were drawn an hour and 40 px left of the case and never seen.
+- **Home Assistant card, rain tile**: under an overcast hour (code 3) with the snow the API sets now (71), the tile said « Il pleut ». A code that says no precipitation now leaves the kind to the weather now, so it says « Il neige »; an hour of rain still comes first.
+- **Home Assistant card, the browser's storage no longer fills up**: the card kept the last answer of each request in the
+  browser's storage for good, so each point picked on the Map page added some 62,000 characters and the storage was full at the
+  80th point, for Home Assistant and the other cards too. It now keeps its 12 latest answers and 1,000,000 characters at most,
+  removes those too old to be drawn when it loads, and touches no other key.
+- **Home Assistant card, figures of the days that read where they are written**: the line of the sunshine of a day takes its
+  colour from the ground where it is written (it was read 4 px above it, on a part of the column with less gold); a day without
+  sun of the classic style writes its "0 h" in a grey that reads on its tile (3.9:1 in the dark theme before); the "0°" of the
+  freezing line of the days of the clouds style reads on its column and its night (3.7:1 in the light theme). Each reads at
+  4.5:1 at least in both themes.
+- **Home Assistant card, Surf tab**: past the first 27 hours, an hour chosen now shows the swell, the wind and the breaking point from the hourly outlook of the same forecast, as the Beach and Wind tabs do, instead of « swell height unknown ». With no height of the sea at all, the note no longer speaks of a breaking point.
+- **Home Assistant card, Sea page**: the years of the survey of the sea floor are read as whole years only (« 2020/2022 » is two years, « 20201 » none), and with the floor surveyed but the tide unknown the note of the Surf tab no longer speaks of a breaking point it does not draw.
+- **Home Assistant card, rain of now**: when the radar says wet with no rate it can read, the card says « Il pleut » with no strength, as the website does, instead of making up « faible », and draws a dashed outline rather than a bar of a rain measured. The strengths of the next steps are still said, from the first one known (« Il pleut, puis forte »).
+- Home Assistant card, home page: with the rain of the hour and the pill of the season at once, a phone's card no longer scrolls by 5 to 10 px; at its tightest, what is still over brings the blocks closer (2 px apart at least), then flattens the curve of the days (12 px at most). Place page, Climate tab: the distance of the station beside the title of its day is left out where it would be cut (in English at 390 px).
+- **Home Assistant card, the beaches and ski areas of the Map page no longer take a village's pill, and the biggest ski area comes
+  first**: they came after the towns but before the villages, all with one order and ties taken by name, so a beach or a ski area
+  could take a village's room (Ciboure by the beach of Hendaye) and, between ski areas, Les Chosalets (1 lift) came before Les
+  Grands Montets (7). As on the website: they come after every town, the villages too; the ski areas with the most lifts first,
+  then the biggest drop, then the beaches. The integration gives the size of each ski area with its place (its lifts and its drop,
+  from the instance's `/v1/ski/snow-summary`, read once a day); without it, the ski areas are ranked by name, and the integration
+  asks for it again 5 minutes later.
+- Home Assistant card, Map page: the sheet of a spot no longer has a button to the Sea page while the card shows a place chosen, which has no Sea page.
+- **Home Assistant card, the ski areas nearby are no longer cut**: on the Mountain page, a long name of a nearby area ("Aiguille du Midi (Chamonix)") went past the button between 340 and 390 px and ended in an ellipsis; it now takes a second line, and the heights and distance keep their place.
+- **Home Assistant card**, Mountain page: the words of the 0 °C level on the section no longer sit across the slope (a level just above the foot met the right flank); they move left, into the sky or inside the mountain, clear of the other words.
+- **Home Assistant card, tide field layers**: "Now" follows the clock (a drawing the clock has left says its own hour, never
+  "Now"); the check every 5 seconds no longer draws again what has not changed; the 3D prisms keep to the sea and keep their
+  height on the screen at a coastal zoom; a grid slice that is missing or could not be loaded is said in the panel, in French
+  and in English (the integration answers 404 for a missing slice, 502 for a failure of the instance); the model and the
+  credit come from the answer, with no default name, and the credits of the card know FES2022 (AVISO) and REFMAR (Shom), the
+  tide models of vigie-api#428, on the Sea page as on the Map page; arguments past their validity window are said; the legend
+  shows a key for each line drawn, and the light theme draws its lines dark on a white casing, 3:1 or more at the pixel for
+  nine pixels of a line in ten on its relief and water (vigie-api#427 follow-up).
+- Home Assistant integration: a box of the Map page holding more beaches and ski areas than one answer gives (Brittany alone holds 1,157) gets them spread over it rather than the first in alphabetical order; after a summary of the towns that could not be read, the next ask waits for it while none is held instead of answering without any place once more; a position or a box given as a text or a boolean is refused (`vigie/card/towns`, `vigie/card/town_places`, `vigie/card/data_at`, the places kept).
+- Home Assistant card, the pills of the towns: a reading that does not say day or night takes the Sun of its cell, as on the website, and a forecast drawn at "now" gives way to the summary's row as soon as it is more than 15 minutes old.
+- **A hazard served stale ends with its notice, and a stale Kp is as old as its measurement**: an NWS alert is no longer served past
+  the later of its `expires` and `ends`, the rule `GET /v1/vigilances` follows, and a tsunami event past the end of its latest message,
+  even while the last answer of the source is served stale (a Tornado Warning that expired 30 minutes after it was read was still
+  served RED for the 6 hours of the source's ceiling). The `fetched_age_s` of a stale Kp is counted from the start of its 3-hour
+  interval (`time_tag`), not from the read of the file, and its ceiling of 3 hours applies to that age. While the sources answer, the
+  answers are unchanged, byte for byte.
+- **Health of the sources**: the fresh snow of the ski areas (`ski_snowfall`) is now a source of `GET /v1/health`,
+  `GET /v1/providers`, the metrics and the hourly history like the others, and, on an instance that runs the pre-alert pilot, its
+  ECMWF reader (`ecmwf_opendata`) is counted in the metrics: their failures, circuit breaker and quota were seen nowhere. The
+  reader of the pilot stays out of the public lists (`GET /v1/providers`, `GET /v1/health`, the hourly history): the pilot is for
+  testers who are told what it is, not for the public (ADR 0011, amendment 5). The fresh snow is built at the start (the list of
+  areas, about 0.1 s, nothing read from a provider) rather than at its first request, so it is listed from the start.
+- **Answers kept for a restart, no position written**: a cache key with a whole degree (`48,2`, as `coord_str(48.0)` writes it),
+  a `repr` float or a coordinate named in a query (`lat=48`) is now taken for a position, as `48.85,2.35` was, and never written.
+  No source whose answers are kept reads under a position today: the guard is there for the next one.
+- **Answers kept for a restart, a source taken off the list**: the rows of a source no longer in the list of the sources whose answers
+  are kept are deleted the first time a process opens the database. Nothing read them again, and they took the room of the others
+  in the table (64 MiB at most), up to refusing their new rows.
+- **Answers kept for a restart, two writers at once**: the size of the table `collector_kept` is read under the write lock
+  (`BEGIN IMMEDIATE`), so two writers (two threads, or two processes on one database) can no longer both find room for the last row
+  and pass the maximum of the table.
+- **Answers read back after a restart say so**: the pollen index (`/v1/pollen-index`), the sargassum bulletin
+  (`/v1/sargassum/gases`) and the storm and tsunami forecasts (`/v1/geojson/hazards/{hazard_id}/forecast`) served from a copy kept before a restart
+  (ADR 0099), or from a last answer after a failure, carry `stale: true` and their age (`fetched_age_s`), as the other sources do;
+  the two first are cached 5 minutes instead of 30. A hazard source whose daily budget is spent is listed stale and capped by age
+  like one that failed.
+- **Warnings after a restart, the newest answer**: a copy of a national service kept from before a restart (ADR 0099) also gives way
+  to MeteoAlarm when MeteoAlarm serves its own last answer after a failure and that answer is more recent, not only when it answers:
+  a hiccup of MeteoAlarm no longer brings back a copy hours older.
+- **Terrain, MOS and storm-surge modules (not served yet)**: a position index next to missing elevations is `None` instead of an average that took in the `-1e6` sentinel; the horizon builder keeps the observer on its own grid past 1 m of gap, names its cached grids by place and radius, and never caches a service error; a calibration set too small for its coverage is refused, an interval never crosses, rain and wind never go below 0, and a model whose objective is not a plain sum is refused; the storm-surge coverage counts only the weather and the gauge. ADR 0106, 0107 and 0108 record what this review found.
+- **Wind of the days overseas**: past the horizon of AROME-OM (about 38 hours) the days of `daily` in the overseas territories are
+  Open-Meteo's, which carry no wind direction and no gust: `wind_deg` and `gust_max` were `null` on every day (seen at
+  Fort-de-France, Pointe-à-Pitre, Cayenne and Saint-Denis on 2026-12-20). They now come from the model's hours where they cover a day,
+  else from Open-Meteo's hourly part (full points only), as in metropolitan France.
+- **Surf and activities overviews, the tide worked out once for all the spots**: the overviews asked the tide model the same
+  hours for each of the 171 spots (1,026 times for the activities, on 9 sets of times), about 13 s of server time for the
+  activities overview and 6 s for the surf overview, every five minutes. The part that depends on the hours only is now worked
+  out once per overview and forgotten after it: 2.5 s and 2.3 s, the same answers to the byte.
+- **Point, hours of the Météo-France models** (ADR 0091): past its 6 hours, an Open-Meteo hourly part that could not be read again (a
+  failure, an open circuit, a used-up budget) was served from its expired entry without saying so: the UV index, the rain probability,
+  the freezing level, the past pressure and the 3-hourly hours of a series hours or days old, as if fresh, in France and overseas. They
+  are now left unknown, as when the part fails cold; the answer held for a late instance of our own still stands in within its grace
+  (ADR 0039). "One request more per cell and per 6 hours" is the cost of a part that answers, not a ceiling (a failing part: see the
+  entry of ADR 0094).
+- **`GET /v1/point` no longer waits for the river discharge**: the answer waited for the GloFAS read (Open-Meteo flood API) for as
+  long as it took, up to its time-out of 6 s, whenever its circuit let a request through (one probe a minute while the source is
+  down). It now waits at most 0.6 s; later than that `flood_risk` is `null` in that answer (not known in time), the read goes on
+  in its own task and fills the cache, and the next answer for the same cell has the value. No request is added.
+- **Point, a failing hourly part** (ADR 0094): when Open-Meteo's hourly part of a cell failed, nothing was kept, so it was asked again
+  at each full `GET /v1/point` and each place of `GET /v1/points` of that cell, and with nobody else asking, three such points opened the
+  circuit of the whole collector for a minute. A read that fails is now kept a minute per cell (the delay of the collector's circuit):
+  ten full points of one cell within a minute ask it once instead of ten times, and a part that answers again is read at the first full
+  point after that minute. The failure is kept by the read itself, even when its client hung up; a read made ahead of any visitor (the
+  main towns) keeps nothing, nor does a visitor who joined it. A point Open-Meteo serves whole no longer
+  shows the hours of an expired hourly part as fresh: past its 6 hours, a part that cannot be read again gives no hours, as in France
+  and overseas since ADR 0091; the answer held for a late instance of our own still stands in. No field, type, route, quota or time to
+  live changes.
+- **Point, hours of France and of the overseas territories**: with `compact=false`, `hourly[].uv_index` and
+  `hourly[].precipitation_probability_pct` were `null` for every hour served by the Météo-France models (they have neither): they now
+  come from Open-Meteo's hourly part, which a full point in France already read (no request more), hour by hour and never over a value
+  the models gave. In the overseas territories (AROME-OM) that part is read for a full point and for `GET /v1/points` (one request
+  more per cell and per 6 hours while it answers; a failure kept a minute per cell, ADR 0094) and also gives `pressure_history` (the 24 hours before the current one) and `medium_hourly`, which
+  were `null`; the other missing fields of those hours and the current apparent temperature stay unknown.
+- A radar mosaic whose newest image is more than 30 minutes old is answered as `unavailable` instead of `ok`, so a client does not draw an old rain; on 14/12/2026 the gateway stopped reading Météo-France's files and `/v1/radar/france` kept listing the images of that day for four days.
+- The forecast rain of the world and of Europe (every 3 hours) now lists the step in progress too, not only the ones after "now": the map had no image of the current time for two hours out of three, and showed no forecast rain outside France then.
+- **Daily check of what the instance serves**: 66 to 72 hours in `hourly` is normal (the series of a cell is kept 6 hours and served from
+  the current hour), so only fewer than 60 is reported; its first run on GitHub had called 71 hours in France empty.
+- Ski pistes: `exposure_cardinal` and `exposure_class` follow one rule (flat below 2 degrees of mean slope, the class being the group of the 8-sector side), so no stretch says "flat" in one and a side in the other; the 15 pilot areas are re-derived offline (ADR 0109 amendment).
+- **Fresh snow of the ski areas**: the gateway (France) and the self-hosted Open-Meteo (elsewhere) are now two sources, each with its
+  circuit breaker: `meteofrance_ski_snowfall`, a French source, and `ski_snowfall`. With one for both, a failure was counted only when
+  every batch of both failed, so the gateway down while Open-Meteo answered looked healthy. A source with no instance of ours is
+  listed in `disabled_sources` of `GET /v1/health`, with the variable to set.
+- **The counts of the snapshot agree with the hazards it lists when every hazard source is stale**: `global_status` of
+  `GET /v1/snapshot` (and `HEAD` fields 6 to 9 of the frame) gave `max_severity` and the counts as unknown while the snapshot listed
+  hazards from the last answers of stale sources. They now count those hazards, as the level of `GET /v1/point` already did;
+  with no source answering fresh and nothing listed they stay unknown, never an all-clear drawn from old lists. While a source
+  answers, nothing changes.
+- **The level of a watched zone of `GET /v1/snapshot` is unknown when no hazard source answered**: `zones[].local_alert_level` was
+  `GREEN` with every hazard source down, an all-clear drawn from no answer. It now follows the rule of the level of `GET /v1/point`:
+  `GREEN` only when a source answered fresh, the highest hazard listed inside the radius (from a stale answer too), else `null`.
+  The dashboard says "unknown". While a source answers, the answers are unchanged.
+- **Avalanche bulletins and nuclear notices served stale say their age**: `/v1/avalanches` (and its `cell_regions`), the `avalanche`
+  summary of `/v1/point` and `/v1/nuclear/notices` carry `fetched_age_s` right after `stale` when it is true, as the other sources do;
+  a copy kept before a restart (ADR 0099) can be up to 48 hours old. A fresh answer reads as before.
+- **Hazards and space weather served stale are said so**: when a hazard source (earthquakes, GDACS, the NWS alerts, volcanoes,
+  cyclones, tsunamis) fails after a good read, its last answer is still served but no longer counted among the sources that
+  answered: `hazards_coverage` of `GET /v1/point` says `partial` (or `unavailable`), and the new `hazards_sources_stale` (point) and
+  `hazard_sources_stale` (`global_status`) list it with the age of its answer. The Kp of NOAA SWPC served after a failure is marked
+  `stale` with `fetched_age_s` (`space_weather`; `space_weather_stale` and `space_weather_fetched_age_s` in `global_status`). Past
+  24 h for the volcanoes, 6 h for the other hazard sources and 3 h for the Kp, nothing is served, as when the source never answered.
+  While the sources answer, the answers are unchanged, byte for byte.
+- **Every route that serves the hazards or the Kp says when they are stale**: `GET /v1/geojson/hazards` gives `stale` and
+  `fetched_age_s` in the properties of a hazard whose source is served stale, and `hazard_sources_stale` in its metadata;
+  `GET /v1/cap/alerts` sends such a message at the time of the answer it repeats (`sent`), says so in `note`, and gives the `stale`
+  and `fetched_age_s` parameters (`status` stays `Actual`: CAP 1.2 has no status for old information); `GET /v1/events` lists
+  `hazard_sources_stale`; the frame of the displays has a `STALE|provider|fetched_age_s` line for the Kp and for each stale hazard
+  source (`docs/embedded-frame.md`). A hazard served stale is no longer written to the history as seen again. While the sources
+  answer, the answers are unchanged, byte for byte.
+- **A report served stale never wins over a fresh one**: when the same event comes from a source served stale (a storm of the NHC
+  read back after a restart) and from a fresh one (GDACS read now), the hazard takes the fresh report's level, value and place; its
+  id stays the first-hand one. Past the maximum age of a copy read back after a restart, what it gave back beside the answer (the
+  storms and their forecasts, the tsunami events) goes with it.
+- **A message that NOAA repeats in its alerts file is kept once** (`/v1/sky/aurora`, `messages`): the same product code and serial number, for example `K04W:5466`, came back three times and the same text three times on the Sky page.
+- Terrain sunshine: the observer stands on the elevation grid it looks across (a point altitude from another model is refused), and sunrise and sunset behind the relief use the Sun's upper limb with standard refraction; checked against US Naval Observatory times and hand-worked IGN profiles at Chamonix (ADR 0106 amendment).
+- **Tides**: three places where [#428](https://github.com/Axellum/vigie-api/pull/428) gave a wrong tide are corrected ([ADR 0105](docs/decisions/0105-tides-fes2022b-and-refmar-harmonics.md), corrections of 21/12). The gauges of Cancale and Le Pouldu, whose low waters are held on a floor, and the one of Mimizan, whose range is not the sea's (11 places, three surf spots of the Landes among them: a range of 0.75, a low water of -0.99 m for -1.52 m), are no longer bundled (Cancale: the low water of 21/12 was -2.49 m at 22:41 instead of -3.71 m at 23:21, as at Saint-Malo; 14 places were touched); a gauge of an estuary or a river applies within 1 km only (it gave its tide to 19 places of open coast at Le Pouldu); ten cells of the Golfe du Morbihan and of La Rance, where FES2022b amplifies the open sea (Vannes 7.1 m of range for 4.3 m, Lyvet 13.9 m for 9.6 m), are dropped. `calibration.station_name` is a name ("Ciboure"), not the gauge's code.
+- `GET /v1/health` says in `towns_weather` how many requests one read of the list takes on the grid in force (`requests_a_read`) and how
+  many the ceiling lets it take (`requests_allowed`); the service logs a warning at start when the first is more, which a grid finer than
+  0.05 degree gives (`VIGIE_GRID_FORECAST_DEG`: 58 for 51 at 0.025). The list of the towns refuses a beach or a ski area whose identifier is
+  its prefix alone and a town under the identifier of a beach or a ski area. `tools/build_towns.py` refuses an authority of the IGN without
+  a readable INSEE code instead of taking the place for French, and its help gives `--no-base-map --no-places` for the list of ADR 0052
+  alone (ADR 0095).
+- `tools/build_towns.py` counts the requests of a read of the towns as the service sends them: a town goes to the instance of its own
+  position, not of its node's. Three towns just outside the box of France (London twice, Lucca) sit at a node inside it, so the list of
+  2,632 rows took 25 requests a read, not the 24 counted (ADR 0090, amendment).
+- **Cells of the main towns held after a restart**: the cells read ahead for `GET /v1/points` are read again every 14 minutes whoever
+  asked. Before, a restarted process read them once and then waited for a client of `/v1/points`; an hour later a flow of places
+  pushed every one of their entries out (0 of 602 hourly entries left in the test). ADR 0087, amendment of 2026-12-20.
+- **Towns, reads at their minutes only** (ADR 0091): with the scheduler on, a visitor's request of `GET /v1/towns/weather` read the
+  list again once the answer was 30 minutes old, so from 37 past a third read an hour came ten minutes before the scheduler's read at
+  47 (108 requests an hour instead of 72 with steady visitors); a request now reads only an answer an hour old, which the scheduler's
+  reads never leave. A reading whose time is earlier than the one held for its node (an instance gone back to an older run) no longer
+  replaces it, after a restart too. The README called `rain_3h_mm` the rain of the "next three hours": it is the rain of the three hours
+  from the start of the hour in progress.
+- **Towns, after a restart and with a failing batch** (ADR 0093): who asked for `GET /v1/towns/weather` was kept in memory only, so
+  after a restart the scheduler read nothing until a visitor asked (seen on the public server on 2026-12-19: restarted at 06:05 UTC, no
+  read at 06:07 and still none at 06:19). When a visitor last asked is now written with the readings and read back when it is less
+  than a day ago: the scheduler reads at the next of 7 and 47 past, and still reads nothing for a list nobody asked for within a day; a
+  file of an earlier version is read back as before. A batch that keeps failing kept its towns' last reading at any age while `stale`
+  followed the newest one; a reading more than an hour older than the read that made the answer is now served as a town no reading
+  reached (its weather `null`): a town keeps its weather through one missed read and loses it at the second, and while `stale` is
+  `false` no row is two hours old. No field, type, route, quota or time to live changes.
+- **A tsunami message of `GET /v1/vigilances` ends with its hazard, also when the answer is served stale**: a threat message of the
+  PTWC has no CAP `expires`, and it stayed listed for as long as the last answer of the centres was served stale (6 hours), while its
+  hazard ended three hours after it was sent. It now ends there too; its `expires_utc` stays null, the centre's word.
+- **Vigicrues**: when the flow address does not answer JSON (on 2026-12-17 the site sent its service addresses to its home page), the error now says what came back, for example "the flow address was redirected to https://www.vigicrues.gouv.fr/ (text/html), not to the flow: the site may be down or in maintenance", instead of `JSONDecodeError: Expecting value: line 1 column 1 (char 0)`. The error is still counted as an unreadable answer, and the last flow is still served as stale.
+
+### Security
+
+- **`cell` is `0.01` or `0.05`**: on `GET /v1/point`, `GET /v1/avalanches` and `GET /v1/drought`, `cell` was any width up to 0.1°,
+  so with `cell=0.0001` a raw position passed as the node of its cell. Only the grids the API serves are taken now (422 otherwise).
+  A 422 no longer repeats the value it refuses: the place of `at=` is named by its rank, and FastAPI's error keeps the parameter
+  without its value (ADR 0092, amended).
+- **Server log**: the image runs uvicorn with `--no-access-log --log-level warning`, so the API writes no line per request,
+  nor for a WebSocket that opens, and the positions asked (`lat`, `lon`, `at`) are no longer kept in the log of the container;
+  warnings and errors are still written. `scripts/run.ps1` and the READMEs run it the same way (`tests/test_no_access_log.py`).
+- **An error published by the API no longer gives the request, the position or a private host**: the last error of a source
+  (`GET /v1/health`, `GET /v1/providers`, the hours and the month of a source), `GET /v1/scheduler/status` and the `detail` of a 503
+  repeated the whole URL of the failed request, whose query held the position asked (`lat=…&lon=…`) and whose host could be on a
+  private network (the Météo-France gateway, a self-hosted Open-Meteo). They now keep the type of the error and the HTTP status, a
+  public host without its path, and say `[internal host]`, `[address]` or `[position]` for the rest. The hours already written are
+  cleaned when they are served. The logs of the instance keep the whole message.
+
 ## [1.7.0-rc.1] - 2026-12-14
 
 ### Added

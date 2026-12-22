@@ -1,1 +1,0 @@
-- **Home Assistant card, rain tile**: under an overcast hour (code 3) with the snow the API sets now (71), the tile said « Il pleut ». A code that says no precipitation now leaves the kind to the weather now, so it says « Il neige »; an hour of rain still comes first.

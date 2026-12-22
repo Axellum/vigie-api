@@ -1,1 +1,0 @@
-- Home Assistant integration: the beaches and ski areas of France that the summary of the towns lists come to the card with it (`vigie/card/town_places`, by box of the Map page), without a request of their own, for the Map page to draw them as towns.

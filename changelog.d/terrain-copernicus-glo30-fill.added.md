@@ -1,1 +1,0 @@
-- Offline horizon builder (`tools/build_horizon_profiles.py`) gains `--fill-far-copernicus` backed by a pure-Python `COP-DEM-GLO-30-F` COG reader (`tools/copernicus_cog.py`) that fills only far-field cross-border nodata gaps without mixing near-field datums, recording `far_fill_source`, `far_filled_pct`, and mandatory DLR/Airbus/Copernicus notices when used (ADR 0106).

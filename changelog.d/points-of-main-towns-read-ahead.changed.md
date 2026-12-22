@@ -1,1 +1,0 @@
-- The weather of the cells of the 600 most populous towns is read ahead for `GET /v1/points` (from the self-hosted Open-Meteo and the gateway only, never the public API), so that a map of a continent does not wait for them.

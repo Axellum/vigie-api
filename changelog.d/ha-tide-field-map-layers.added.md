@@ -1,1 +1,0 @@
-- Added open-ocean EOT20 tide field map layers to the Home Assistant integration (`vigie/card/tide_field`, authenticated `/api/vigie/{entry_id}/tide_field/grid.bin` relay with LRU cache and 404 fallback) and the Lovelace card (Relief, Isolines, and 3D prisms styles with local time slider and playback, ADR 0104).

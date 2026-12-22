@@ -1,1 +1,0 @@
-- The forecast rain of the world and of Europe (every 3 hours) now lists the step in progress too, not only the ones after "now": the map had no image of the current time for two hours out of three, and showed no forecast rain outside France then.

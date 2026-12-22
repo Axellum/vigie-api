@@ -1,1 +1,0 @@
-- Home Assistant card, Map page: the sheet of a spot no longer has a button to the Sea page while the card shows a place chosen, which has no Sea page.
