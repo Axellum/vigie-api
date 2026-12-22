@@ -78,6 +78,8 @@ Endpoints:
 - ``GET    /v1/ski/snow-summary``  : Precomputed snow model summary (massif depths, snowline, fill ratio) and cached snowfall for every ski area, with `ETag` and `304 Not Modified` support.
 - ``GET    /v1/ski/pistes``        : Index of the pilot French Alpine ski areas with bundled downhill piste and IGN RGE ALTI relief metadata (ADR 0109).
 - ``GET    /v1/ski/pistes/{area_id}`` : Downhill pistes, lifts, 360-degree horizon profiles and Winstral Sx wind shelter for a pilot ski area (`outside_coverage` for non-pilot areas; `open_status` always `null`).
+- ``GET    /v1/hiking/shelters``   : Mountain refuges and shelters of France (IGN BD TOPO and RGE ALTI, Licence Ouverte 2.0, ADR 0110).
+- ``GET    /v1/hiking/shelters/map`` : Every refuge and shelter of that catalogue in one compact positional-array answer, with `ETag` and `304 Not Modified` support.
 - ``GET    /v1/activities/{id}``   : A verdict hour by hour for surf, kite, boat and shore fishing at a spot, with the tide and the
                                      coastal warnings (ADR 0016); every verdict is a rule of Vigie, written in the answer.
 - ``GET    /v1/activities/overview``: Every spot's four activities in short (best verdict of the next 24 hours, why, best slot, now),
@@ -202,6 +204,7 @@ from app.models.fires import FiresCollection, FiresGrid
 from app.models.forecast import HazardForecast
 from app.models.forest_fire import ForestFireResponse
 from app.models.gust_hail_soon import GUST_HAIL_SOON_MAX, GustHailSoonResponse
+from app.models.hiking_shelters import MountainShelterList, MountainShelterMapResponse, ShelterKind
 from app.models.nuclear import NuclearNotices
 from app.models.place_risks import PlaceRisksPrecision, PlaceRisksResponse
 from app.models.places import WatchedPoint, WatchedPointUpsertRequest
@@ -270,6 +273,7 @@ from app.services import (
     buoys,
     cloud_field,
     gust_hail_soon,
+    hiking_shelters,
     official_tides,
     radar_france,
     rain_field,
@@ -2487,6 +2491,50 @@ async def get_ski_pistes_area(area_id: str, request: Request) -> Response:
         raise HTTPException(status_code=404, detail="unknown ski area")
     body, etag = answer
     return ready_response(request, body, etag, ski_pistes.CACHE_CONTROL)
+
+
+@app.get(
+    "/v1/hiking/shelters",
+    response_model=MountainShelterList,
+    tags=["Weather"],
+    responses={422: {"description": "`lat` without `lon` (or the other way round)."}},
+    description=(
+        "Static catalogue of mountain refuges and shelters in France from IGN BD TOPO (`zone_d_activite_ou_d_interet`) and "
+        "IGN RGE ALTI ground elevations (Licence Ouverte 2.0, ADR 0110). Distances are straight-line (not routed); whether a "
+        "refuge or shelter is open, guarded today, accessible, or has available capacity is not verified. Zero runtime calls "
+        "to IGN or Overpass. **Not for safety.**"
+    ),
+)
+async def get_hiking_shelters(
+    lat: Optional[float] = Query(None, ge=-90.0, le=90.0),
+    lon: Optional[float] = Query(None, ge=-180.0, le=180.0),
+    radius_km: float = Query(25.0, ge=1.0, le=200.0),
+    kind: Optional[ShelterKind] = Query(None),
+    q: Optional[str] = Query(None, max_length=100),
+    limit: int = Query(50, ge=1, le=200),
+) -> MountainShelterList:
+    """Search French mountain refuges and shelters offline."""
+    if (lat is None) != (lon is None):
+        raise HTTPException(status_code=422, detail="lat and lon must be provided together")
+    return await clock.run_blocking(hiking_shelters.search_shelters, lat, lon, radius_km, kind, q, limit)
+
+
+@app.get(
+    "/v1/hiking/shelters/map",
+    response_model=MountainShelterMapResponse,
+    tags=["Weather"],
+    responses=NOT_MODIFIED,
+    description=(
+        "Every French mountain refuge and shelter of the bundled IGN catalogue (`GET /v1/hiking/shelters`) in one compact "
+        "positional-array answer (`fields`: `id`, `name`, `kind`, `detail`, `lat`, `lon`, `elevation_m`, `country`). "
+        "Pre-serialized with `ETag` and `304 Not Modified` support. Opening state and guardianship are never verified. "
+        "**Not for safety.**"
+    ),
+)
+async def get_hiking_shelters_map(request: Request) -> Response:
+    """Every French mountain refuge and shelter in one compact positional-array answer."""
+    body, etag = await clock.run_blocking(hiking_shelters.shelter_map_answer)
+    return ready_response(request, body, etag, PLACES_CACHE)
 
 
 SEA_BUOYS_CACHE = "public, max-age=600"  # hourly records, read every 30 minutes
