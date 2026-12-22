@@ -255,7 +255,7 @@ def test_the_gusts_of_the_days_have_their_own_line_in_the_columns_and_go_once_th
 def test_on_a_phone_now_stands_in_a_column_with_its_gauges_beside() -> None:
     """Sketch A of 2026-12-01: four gauges beside now. On a phone's card (under 448 px inside) now is a column, icon and
     temperature over the words, which leaves the gauges the room of their words (measured on the demo, 300 to 480 px); from 448 px
-    now is a line and the gauges 212 px wide, 220 px from 488 px ("NW · gusts 44" went 0.3 px past its gauge, which put the four of
+    now is a line and the gauges 212 px wide, 220 px on a card of 520 px or more ("NW · gusts 44" went 0.3 px past its gauge, which put the four of
     them under now and the page 19 px over, 2026-12-22); under 340 px, all a little smaller."""
     for width in (339, 374, 412):
         home = render(ANGOULEME, width=width)["home"]
@@ -264,7 +264,7 @@ def test_on_a_phone_now_stands_in_a_column_with_its_gauges_beside() -> None:
         assert "Bruine faible" in now and "ressenti 8°" in now and "12 km/h" in now and "SO · raf. 22" in now
     wide = render(ANGOULEME, width=480)["home"]
     assert '<div class="now col">' not in wide and '<div class="jauges" style="width:212px">' in wide
-    for width in (488, 528, 608):
+    for width in (520, 560, 608):
         assert '<div class="jauges" style="width:220px">' in render(ANGOULEME, width=width)["home"], width
 
 
