@@ -177,7 +177,7 @@ PROVIDER_DATA_AGE_SECONDS = Gauge(
 
 PROVIDER_CACHE_REQUESTS_TOTAL = Counter(
     "vigie_api_provider_cache_requests_total",
-    "Total collector cache lookups by outcome (hit, miss, stale).",
+    "Total collector cache lookups by outcome (hit, miss, stale, or behind: just expired, served at once while it is read again).",
     labelnames=("provider", "outcome"),
     registry=REGISTRY,
 )
@@ -573,7 +573,7 @@ def record_provider_duration(provider_id: str, duration_s: float) -> None:
 
 
 def record_provider_cache_outcome(provider_id: str, outcome: str) -> None:
-    """Record collector cache lookup outcome ('hit', 'miss', or 'stale')."""
+    """Record collector cache lookup outcome ('hit', 'miss', 'stale' or 'behind')."""
     PROVIDER_CACHE_REQUESTS_TOTAL.labels(provider=provider_id, outcome=outcome).inc()
 
 

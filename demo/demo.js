@@ -25,8 +25,8 @@ const PLACES = [
     entity: 'weather.tokyo',
     // What the card does outside France, said beside the card.
     note: {
-      fr: 'Hors de France, l’Accueil montre la météo d’une entité météo de Home Assistant, choisie dans l’éditeur : ici, une entité faite avec la même réponse enregistrée (météo : Open-Meteo). La page Détails vient de Météo-France : la carte la cache.',
-      en: 'Outside France, the home page shows the weather of a Home Assistant weather entity, chosen in the editor: here, one made from the same recorded answer (weather: Open-Meteo). The Details page comes from Météo-France: the card hides it.',
+      fr: 'Hors de France, l’Accueil montre la météo d’une entité météo de Home Assistant, choisie dans l’éditeur : ici, une entité faite avec la même réponse enregistrée (météo : Open-Meteo). La page Journée vient de Météo-France : la carte la cache.',
+      en: 'Outside France, the home page shows the weather of a Home Assistant weather entity, chosen in the editor: here, one made from the same recorded answer (weather: Open-Meteo). The Day page comes from Météo-France: the card hides it.',
     },
   },
 ];
