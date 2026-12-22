@@ -4489,7 +4489,7 @@ function pageDetails(c) {
 }
 // A figure in a pale tint: in the light theme (`pastille`) written in the colour of the text, a dot of the tint before it (the
 // gold of the sun read at 2.0:1 on a white card); in the dark theme in the tint. The colour of the figure and what goes before it.
-const tinted = (P, tint, edge = null) => (P.pastille ? { ink: P.texte, dot: `<i class="pt" style="background:${tint}${edge ? `;box-shadow:inset 0 0 0 1px ${edge}` : ''}"></i>` } : { ink: tint, dot: '' });
+const tinted = (P, tint, edge = null) => (P.pastille ? { ink: P.texte, dot: `<i class="tint-dot" style="background:${tint}${edge ? `;box-shadow:inset 0 0 0 1px ${edge}` : ''}"></i>` } : { ink: tint, dot: '' });
 // The edge of a mark of snow (a bar, a key, the snow of the section): the pale snow of the light theme with a darker edge, read at
 // 3:1 on the card and kept apart from the rain, a solid blue; none in the dark theme, whose white snow reads on the card.
 const snowEdge = (P, w = 1) => (P.neigeTrait ? ` stroke="${P.neigeTrait}" stroke-width="${w}"` : '');
@@ -7710,7 +7710,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .mj{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0}
 .mj>b{font-size:13px;white-space:nowrap}
 .mj .sn{height:19px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;padding:0 6px;white-space:nowrap}.mj .sn i{display:block;flex:none;width:7px;height:7px;border-radius:50%;margin-right:3px}
-.pt{display:inline-block;width:.5em;height:.5em;border-radius:50%;margin-right:.3em;vertical-align:.1em}
+.tint-dot{display:inline-block;width:.5em;height:.5em;border-radius:50%;margin-right:.3em;vertical-align:.1em}
 .mj .tt{display:flex;flex-direction:column;align-items:center;font-size:12px;line-height:1.2;white-space:nowrap}
 .mj .tt b{font-size:14px}
 .bh{display:flex;align-items:center;gap:12px;min-width:0}

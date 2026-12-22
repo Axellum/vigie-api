@@ -10,6 +10,7 @@ other pages; the map itself (MapLibre, WebGL) is not, it is tried in a real Home
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import subprocess
 from typing import Any
@@ -224,3 +225,14 @@ def test_one_spot_in_each_zone_the_kept_and_the_best_first() -> None:
     first = ["in", ["get", "id"], ["literal", out["runs"][0]]]
     assert out["filters"][:2] == [["spot-dot", first], ["spot-label", first]]
     assert [layer for layer, _ in out["filters"]] == ["spot-dot", "spot-label"] * 2  # nothing given again for the same spots
+
+
+def test_no_rule_of_the_other_pages_reaches_the_words_of_a_pin() -> None:
+    # One style sheet serves every page. On 2026-12-22 a dot of 0.5em was given a bare `.pt` rule, the class of the words of a pin:
+    # "0.9 m · 10 s" was cut to 6.5 px on the Map page. What is styled under a pin has no bare rule of the same class.
+    css = CARD_FILE.read_text(encoding="utf-8")
+    of_a_pin = set(re.findall(r"\.vigie-pin \.([\w-]+)[{,]", css))
+    assert "pt" in of_a_pin  # the words of the pin
+    bare = set(re.findall(r"(?:^|[},])\.([\w-]+)(?=[{,])", css, flags=re.MULTILINE))
+    assert "tint-dot" in bare  # the pattern does read the bare rules
+    assert not of_a_pin & bare
