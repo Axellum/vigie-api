@@ -5071,7 +5071,8 @@ function seaSentence(c) {
   if (F.none) return '';
   const m = F.H0?.waves?.height_m ?? F.O0?.waves_m ?? (c.future ? null : F.B.water?.wave_height_m), next = extremesOf(F.B).find((e) => e.time_utc > c.now);
   const parts = [num(m) ? c.t('sea_say', { w: c.t(`sea_${seaState(m)}`), h: c.fmt(m, 1) }) : '', next ? c.t(next.kind === 'high' ? 'sea_say_high' : 'sea_say_low', { t: c.hm(next.time_utc) }) : ''].filter(Boolean);
-  return saying(parts.join(', '));
+  // On a narrow phone the sea alone, on one line: the next tide is on the curve and in the words of the page under it.
+  return saying((c.width < 410 && num(m) ? parts.slice(0, 1) : parts).join(', '));
 }
 function beachTideWords(c, B, H0) {
   const next = extremesOf(B).find((e) => e.time_utc > c.now);
@@ -8299,7 +8300,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
   .mc-scene:before{background:linear-gradient(90deg,#06203bf2,#06203ba8 66%,#06203b22)}
   .mc-scene>div{max-width:95%;padding:7px 10px;font-size:13px}
   .mc-scene{min-height:104px}
-  .mc-pre>.dit{margin:6px 0 4px}
+  .mc-pre>.dit{margin:4px 0 2px}
   .mc-head .mc-switch{padding:1px}
   .mc-head{margin-bottom:0}
   .mc-time{margin-block:2px}
@@ -8311,11 +8312,12 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
   .mc-hours>*{font-size:11px}.mc-hours>div{padding-right:1px}
 }
 @container(max-width:350px){ /* the narrowest phones: the day is in the pill of the hour, under the scene */
-  .mc-pre>.dit{font-size:13px;margin:4px 0 2px}
+  .mc-pre>.dit{font-size:13px;margin:2px 0 1px}
   .mc-plage .bht span{display:none}
-  .mc-hours>*{grid-auto-rows:19px}
+  .mc-hours>*{grid-auto-rows:18px}
+  .mc-scene>div{padding-block:4px}
 }
-@container(min-width:541px){.mc-pre>.dit{margin-bottom:0}.mc-scene{min-height:100px}.mc-scene>div{padding-block:3px;gap:2px}.mc-head{margin-bottom:6px}}
+@container(min-width:541px){.mc-pre>.dit{margin-bottom:0}.mc-scene{min-height:100px}.mc-scene>div{padding-block:3px;gap:2px}.mc-head{margin-bottom:2px}}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .stat{border:1.5px solid var(--vc-filet);border-radius:12px;padding:6px 8px;display:flex;flex-direction:column;gap:1px;min-width:0}.stat b{font-size:24px}.stat span{font-size:11px;color:var(--vc-t2)}
 .plh,.pld{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;font-size:13px;white-space:nowrap;line-height:1.15}

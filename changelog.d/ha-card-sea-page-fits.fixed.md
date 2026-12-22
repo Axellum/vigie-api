@@ -1,0 +1,1 @@
+- The Sea page of the Home Assistant card fits again under its sentence: on a narrow phone the sentence says the sea and its waves, the next tide staying in the page.
