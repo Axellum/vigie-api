@@ -9296,7 +9296,7 @@ function buildTideVectors(meta, grid, timeUtc, style) {
         const i = r * grid.width + c;
         if (grid.mask[i] !== 2) continue;
         const lon = grid.west + c * dx;
-        const quads = tidePrismQuads(land, r, c);
+        const quads = tidePrismQuads(land, r, c).filter((q) => dx > 0.3 || !tideQuarterOnLand(q, lon, lat));
         if (!quads.length) continue; // a cell between land on every side: no column at all
         const height = now.h[i];
         const pm = Math.abs(now.dh[i]) < 0.22 && height > 0.25 ? 1 : 0;
@@ -9320,6 +9320,28 @@ function tidePrismQuads(land, r, c) {
     ['ne', !n && !e && !land(r - 1, c + 1)], ['nw', !n && !w && !land(r - 1, c - 1)],
     ['se', !s && !e && !land(r + 1, c + 1)], ['sw', !s && !w && !land(r + 1, c - 1)],
   ].filter((q) => q[1]).map((q) => q[0]);
+}
+// The quarters that rule keeps and that have at least 5 % of land, an island or a cape the model takes for the sea (a column stood
+// over the middle of Oléron, 2026-12-21): written by tools/build_tide_land.py, which says how they are numbered, from the lands of Natural
+// Earth. For the cells of 0.25 degree only: the coarser ones are those of a view of an ocean or more, where no such island is seen.
+const TIDE_LAND_QUARTERS = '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';
+let tideLandKept = null; // the numbers of those quarters, read once
+function tideLandQuarters() {
+  if (tideLandKept) return tideLandKept;
+  tideLandKept = new Set();
+  let number = 0, gap = 0, shift = 0;
+  for (const char of atob(TIDE_LAND_QUARTERS)) {
+    const byte = char.charCodeAt(0);
+    gap += (byte & 0x7f) * 2 ** shift;
+    shift += 7;
+    if (byte < 0x80) { number += gap; tideLandKept.add(number); gap = 0; shift = 0; }
+  }
+  return tideLandKept;
+}
+function tideQuarterOnLand(quad, lon, lat) {
+  const row = Math.round((80 - lat) * 8) - (quad[0] === 'n' ? 1 : 0);
+  const column = Math.round((lon + 180) * 8) - (quad[1] === 'w' ? 1 : 0);
+  return tideLandQuarters().has(row * 2880 + (((column % 2880) + 2880) % 2880));
 }
 // The footprint of the quarters kept: one rectangle when they make one (all four, two side by side, one), else each quarter.
 function tidePrismShape(quads, lon, lat, hw, hh) {

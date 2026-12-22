@@ -461,6 +461,45 @@ def test_card_tide_prisms_keep_to_the_sea() -> None:
         assert 1 + (1 / part - 1) * blend == pytest.approx(0.5 ** max(0, zz - 5)), z
 
 
+@pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is not installed here")
+def test_card_tide_prisms_leave_the_islands_the_model_takes_for_the_sea() -> None:
+    """Oléron and Belle-Île are narrower than a cell of 0.25 degree, and the model says "sea" at a point on or beside them: the
+    quarters of a column with 5 % of land or more are not drawn (seen on 2026-12-21), the others are."""
+
+    def boxes(west: float, north: float, mask: list[int], step: float = 0.25) -> list[list[float]]:
+        """The rectangles drawn for a grid of 3 x 3 cells whose first cell is at ``north``, ``west``."""
+        grid = bytearray(vtid(mask, [300] * 9, [0] * 9, width=3, height=3))
+        struct.pack_into("<4f", grid, 12, west, north - 2 * step, west + 2 * step, north)
+        out = run(
+            """
+            const meta = tideFieldFromApi(i.meta), grid = parseVtid(new Uint8Array(i.grid), meta.version);
+            return buildTideVectors(meta, grid, meta.referenceUtc, 'prisms').prisms.features.flatMap((f) =>
+              (f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates).map(([ring]) => {
+                const xs = ring.map((p) => p[0]), ys = ring.map((p) => p[1]);
+                return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; }));
+            """,
+            {"meta": {**SAMPLE_META, "native_step_deg": step}, "grid": list(grid)},
+        )
+        return list(out)
+
+    def covered(drawn: list[list[float]], lon: float, lat: float) -> bool:
+        return any(w <= lon <= e and s <= lat <= n for w, s, e, n in drawn)
+
+    # The mask of the grid of FES2022b (rows from the north; 0 land, 1 open sea without a column, 2 sea near a coast).
+    oleron = boxes(-1.5, 46.25, [2, 2, 0, 1, 2, 0, 1, 2, 0])
+    assert not covered(oleron, -1.30, 45.95) and not covered(oleron, -1.27, 45.88)  # Saint-Pierre, Dolus
+    assert not covered(oleron, -1.42, 46.19)  # the island of Ré, from the cell to its north-west
+    assert covered(oleron, -1.30, 45.80) and covered(oleron, -1.30, 45.70)  # the sea south of the island
+    belle_ile = boxes(-3.25, 47.5, [2, 2, 0, 1, 2, 2, 1, 1, 1])
+    assert not covered(belle_ile, -3.08, 47.29)  # Locmaria
+    assert covered(belle_ile, -3.05, 47.2) and covered(belle_ile, -2.95, 47.2)  # the sea south-east of it
+    # Away from any land (a mask made for the test): nine columns of four quarters, one rectangle each.
+    open_sea = boxes(-5.0, 46.0, [2] * 9)
+    assert len(open_sea) == 9 and all(e - w == pytest.approx(0.19, abs=1e-4) and n - s == pytest.approx(0.19, abs=1e-4) for w, s, e, n in open_sea)
+    # The cells of a view of an ocean are 0.5 or 1 degree apart: the list is not of them.
+    assert len(boxes(-1.5, 46.5, [2] * 9, step=0.5)) == 9
+
+
 TIDE_SYNC = r"""
   const layers = [{ id: 'background', type: 'background' }, { id: 'place-label', type: 'symbol' }], sources = new Map();
   const map = { getBounds: () => ({ getWest: () => -9.5, getSouth: () => 40.5, getEast: () => -0.5, getNorth: () => 49.5 }),
