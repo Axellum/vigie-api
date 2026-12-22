@@ -251,6 +251,7 @@ def test_the_tile_route(world: World, sim_clock: SimClock) -> None:
         return [req for req in provider.requests if req.url.path.startswith("/v1/radar/tiles/")]
 
     assert len(tile_requests()) == 1
+    assert tile_requests()[0].url.params["style"] == "smooth"  # a map gets the colours that run between the thresholds
 
     # an image the gateway does not list, a zoom out of its range, a tile out of the map: refused without asking the gateway for a tile
     for path in (
@@ -381,6 +382,16 @@ def area_gateway(tile_status: int = 200) -> Provider:
         raise AssertionError(f"unexpected request to the gateway: {path}")
 
     return Provider(answer=answer)
+
+
+async def test_the_two_styles_of_a_tile_are_two_tiles(sim_clock: SimClock) -> None:
+    """The rain of now reads the colours of the classes back: it must never be given the smooth tile a map asked for."""
+    provider = gateway()
+    radar = collector(provider)
+    for _ in range(2):
+        await radar.tile_with_status(LAST, 8, 129, 88, style=meteofrance_radar.SMOOTH)
+        await radar.tile(LAST, 8, 129, 88)
+    assert [dict(r.url.params) for r in provider.requests] == [{"style": "smooth"}, {}]
 
 
 def test_the_overseas_boxes_are_the_grids_of_the_files() -> None:

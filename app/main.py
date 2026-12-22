@@ -168,6 +168,7 @@ from app.collectors.grid import (
 )
 from app.collectors.meteofrance_cloud_field import LEVEL_IDS as CLOUD_FIELD_LEVELS
 from app.collectors.meteofrance_radar import AREAS as RADAR_AREAS
+from app.collectors.meteofrance_radar import SMOOTH as SMOOTH_RADAR
 from app.collectors.meteofrance_radar import TRANSPARENT_PNG, tile_touches
 from app.collectors.meteofrance_rain_field import LEVEL_IDS as RAIN_FIELD_LEVELS
 from app.collectors.meteofrance_wind_field import LEVEL_IDS as WIND_FIELD_LEVELS
@@ -2669,7 +2670,8 @@ async def get_radar_france_nowcast_tile(
         "Saint-Pierre-et-Miquelon. `europe` is the composite of EUMETNET OPERA, its strongest echo of each column turned into rain; "
         "`north-america` is ECCC's mosaic; both are drawn in the same classes and colours as Météo-France's). Returns the dates of the images "
         "(`frames`), the path of their tiles (`tile_url_template`, `GET /v1/radar/{area}/tiles/{epoch}/{z}/{x}/{y}.png`: 256 px Web Mercator "
-        "tiles to put on a map as a raster layer), the area they cover and the intensity classes with their colours (`legend`). The same "
+        "tiles to put on a map as a raster layer), the area they cover and the intensity classes with their colours (`legend`: a tile has these colours at the thresholds, and "
+        "colours between them). The same "
         "newest image is the one `GET /v1/point` points to in `rain_nowcast.radar_tile_url_template` for a point in the area. The gateway "
         "that draws the tiles must be configured (`VIGIE_METEO_GATEWAY_URL`): without it `status` is `not_configured`. **Not for safety.**"
     ),
@@ -2705,7 +2707,7 @@ async def _answer_radar_area_tile(
         cache_hdr = RADAR_PROVISIONAL_PINNED_CACHE if want_complete == 0 else RADAR_TILE_CACHE
         return Response(content=TRANSPARENT_PNG, media_type="image/png", headers={"Cache-Control": cache_hdr})
     try:
-        png, upstream_complete = await collector.tile_with_status(epoch, z, x, y, area.value, complete=want_complete)
+        png, upstream_complete = await collector.tile_with_status(epoch, z, x, y, area.value, complete=want_complete, style=SMOOTH_RADAR)
     except Exception:
         raise HTTPException(status_code=503, detail="the radar gateway does not answer") from None
     if png is None:
