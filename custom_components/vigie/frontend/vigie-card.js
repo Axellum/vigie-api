@@ -166,7 +166,7 @@ const PALETTES = {
     cielDegage: '#F2C14E', cielEntre: '#6F8796', cielCouvert: '#3C4D58',
     vent: '#7FD1FF', pluie: '#58B4FF', pluieFaible: '#7FD1FF', pluieForte: '#3A8CF0',
     ramp: ['#7FB2FF', '#5CD6FF', '#7BE495', '#FFC94A', '#FF6B4A'],
-    lueurNuit: '#6F8FE0', lueurCouvert: '#A9B6C4', lueurSoleil: '#FFC94A', lueurA: 1, creux: '#3A4654',
+    lueurNuit: '#6F8FE0', lueurCouvert: '#A9B6C4', lueurSoleil: '#FFC94A', lueurTrait: null, lueurA: 1, creux: '#3A4654',
     // The top of the sand of the cross-section of a beach. `neigeTrait`: the edge of a mark of snow (`snowEdge`), none here.
     // `pastille`: a figure in a pale tint (the gold of the hours of sunshine, the blue of the snow) is written in the colour of
     // the text, a dot of the tint before it (`tinted`); here in the tint.
@@ -188,7 +188,7 @@ const PALETTES = {
     cielDegage: '#E9B949', cielEntre: '#A7B6C0', cielCouvert: '#5B6B76',
     vent: '#0F78B0', pluie: '#0061BB', pluieFaible: '#2575BC', pluieForte: '#004D9D',
     ramp: ['#2564CE', '#007AA8', '#007330', '#A96000', '#D0391E'],
-    lueurNuit: '#4A68C4', lueurCouvert: '#8C9AAA', lueurSoleil: '#F0B400', lueurA: 0.8, creux: '#C9D1DA',
+    lueurNuit: '#4A68C4', lueurCouvert: '#8C9AAA', lueurSoleil: '#F0B400', lueurTrait: '#825D00', lueurA: 0.8, creux: '#C9D1DA',
     // `neigeTrait`: the edge of a mark of snow, whose pale blue (2.6:1 on white) stays apart from the solid blue of the rain;
     // 3:1 also on the rock of the Mountain section, where #4B6F92 read 2.7:1
     sableTrait: '#81672D', pastille: true, neigeTrait: '#3A5C7C',
@@ -1014,6 +1014,18 @@ const tonesKept = new Map();
 // (`--vc-piste`: 4 % of white over the dark card, 3 % of black over the light one), in the card's theme.
 const tintGrounds = (c, col, a) => TEMP_GROUNDS[c.dark ? 'dark' : 'light'].map((g) => mix(g, col, a));
 const trackGrounds = (c) => TEMP_GROUNDS[c.dark ? 'dark' : 'light'].map((g) => (c.dark ? mix(g, '#ffffff', 0.04) : mix(g, '#000000', 0.03)));
+// The least opacity, from `from` up by 0.02, at which `col` laid on each ground parts from it at `need`:1 (3, a mark): the faint
+// bands of a gauge's scale stay as faint as they can while they read.
+const alphasKept = new Map();
+function markAlpha(col, grounds, need = 3, from = 0.28) {
+  const key = col + grounds.join('') + need + from;
+  if (!alphasKept.has(key)) {
+    let a = from;
+    while (a < 1 && grounds.some((g) => contrast(mix(g, col, a), g) < need)) a = Math.min(1, +(a + 0.02).toFixed(2));
+    alphasKept.set(key, a);
+  }
+  return alphasKept.get(key);
+}
 function readableOn(hex, grounds, need = 4.5) {
   const key = hex + grounds.join('') + need;
   if (tonesKept.has(key)) return tonesKept.get(key);
@@ -3231,7 +3243,9 @@ function skyPaint(c, M, o) {
   // under the clouds and golden in the sun.
   s += band(yh, o.bottom - yh, SKY.ground) + band(yh, 1, SKY.gold, ' fill-opacity=".45"');
   const base = o.sun.base, H = o.sun.h, step = clamp(4 / pps, 300, 1800);
-  let fills = '', strokes = '', refs = '', peaks = '';
+  // `cases`: a casing of the sky's night under the line of the light and the arc of the sun (laid on their own glow and on the
+  // blue of the day they read 1.6:1 at best, 2026-12-22), drawn under all of them so that one line's casing never covers another.
+  let fills = '', strokes = '', refs = '', peaks = '', cases = '';
   // The graduations (30\u00b0 and 60\u00b0 when the sun gets there); their figures are the hours' (`skyMarks`), in the case of now.
   if (o.sun.marks) {
     for (const deg of SKY_MARKS) {
@@ -3250,19 +3264,23 @@ function skyPaint(c, M, o) {
       if (run.length > 1) {
         const line = smooth(run.map((p) => ({ x: p.x, y: base - Math.max(0, p.l) * Math.max(0, p.a) * H })));
         fills += `<path d="M${r1(run[0].x)} ${r1(base)} ${line.replace(/^M/, 'L')} L${r1(run[run.length - 1].x)} ${r1(base)}Z" fill="url(#${id}li)"/>`;
+        cases += `<path class="casing" d="${line}" fill="none" stroke="${SKY.halo}" stroke-width="${r1(1.6 * u + 2)}" stroke-linejoin="round"/>`;
         strokes += `<path d="${line}" fill="none" stroke="${SKY.gold}" stroke-width="${r1(1.6 * u)}" stroke-linejoin="round"/>`;
       }
       run = [];
     };
     for (const p of pts) { if (p.l > 0) run.push(p); else flush(); }
     flush();
-    strokes += `<path d="${smooth(pts.map((p) => ({ x: p.x, y: base - Math.max(0, p.a) * H })))}" fill="none" stroke="url(#${id}su)" stroke-width="${r1(g.line)}" stroke-linecap="round"/>`;
+    const arc = smooth(pts.map((p) => ({ x: p.x, y: base - Math.max(0, p.a) * H })));
+    cases += `<path class="casing" d="${arc}" fill="none" stroke="${SKY.halo}" stroke-width="${r1(g.line + 2)}" stroke-linecap="round"/>`;
+    strokes += `<path d="${arc}" fill="none" stroke="url(#${id}su)" stroke-width="${r1(g.line)}" stroke-linecap="round"/>`;
     // The two days of reference, dotted behind the arc, over the whole day.
     if (o.sun.refs) {
       const R = sunReferences(c, M);
       for (const [v, col] of [[R.low, SKY_SUN_REF.low], [R.high, SKY_SUN_REF.high]]) {
         const q = [];
         v.forEach((e, k) => { if (e > 0.004) q.push({ x: xOf(d.start + k * 900), y: base - e * H }); });
+        // left discreet on the sky, under 3:1 (a casing made them stand out too much: Axel's choice of 2026-12-22)
         if (q.length > 1) refs += `<path d="${smooth(q)}" fill="none" stroke="${col}" stroke-opacity=".6" stroke-width="${r1(1.1 * u)}" stroke-dasharray="${r1(2 * u)} ${r1(3 * u)}"/>`;
       }
     }
@@ -3276,7 +3294,7 @@ function skyPaint(c, M, o) {
       }
     }
   }
-  s += (o.fall || '') + MP.arcs + refs + fills + (o.under || '') + strokes + MP.dots;
+  s += (o.fall || '') + MP.arcs + refs + fills + (o.under || '') + cases + strokes + MP.dots;
   s += `<rect x="${r1(X1)}" y="${r1(base)}" width="${r1(X2 - X1)}" height="1" fill="#fff" fill-opacity=".14"/>`;
   if (o.past && o.past > t0) s += `<rect x="${r1(X1)}" y="${r1(top)}" width="${r1(xOf(o.past) - X1)}" height="${r1(o.bottom - top)}" fill="${SKY.past}" fill-opacity=".42"/>`;
   return `<defs>${defs}<clipPath id="${id}k">${o.clip}</clipPath></defs><g clip-path="url(#${id}k)">${s}</g>${MP.discs}${peaks}`;
@@ -3758,9 +3776,12 @@ function skyBand(c, w, h) {
   const path = pts.map((p, i) => `${i ? 'L' : 'M'}${r1(p[0])} ${r1(p[1])}`).join('');
   const nowX = X(c.now), nowE = D.el(c.now), nowY = Yv(nowE);
   let s = `<svg width="${gw}" height="${sh}" viewBox="0 0 ${gw} ${sh}" aria-hidden="true" style="flex:none;overflow:visible"><defs>` +
-    `<clipPath id="${id}u"><rect x="0" y="-20" width="${gw}" height="${base + 20}"/></clipPath><clipPath id="${id}d"><rect x="0" y="${base}" width="${gw}" height="${sh}"/></clipPath>` +
+    `<clipPath id="${id}u"><rect x="0" y="-20" width="${gw}" height="${base + 20}"/></clipPath>${P.lueurTrait ? `<clipPath id="${id}e"><rect x="0" y="-20" width="${gw}" height="${base + 16}"/></clipPath>` : ''}<clipPath id="${id}d"><rect x="0" y="${base}" width="${gw}" height="${sh}"/></clipPath>` +
     `<linearGradient id="${id}g" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${P.lueurSoleil}" stop-opacity=".55"/><stop offset="1" stop-color="${P.lueurSoleil}" stop-opacity=".04"/></linearGradient></defs>` +
     `<path d="${path} L${r1(pts[pts.length - 1][0])} ${base} L${r1(pts[0][0])} ${base}Z" fill="url(#${id}g)" clip-path="url(#${id}u)"/>` +
+    // in the light theme the gold of the course reads 1.7:1 on the card: a darker edge of its hue under it (`lueurTrait`), which
+    // stops 4 px over the horizon to leave the dots of sunrise and sunset on the card
+    (P.lueurTrait ? `<path class="casing" d="${path}" fill="none" stroke="${P.lueurTrait}" stroke-width="4.5" clip-path="url(#${id}e)"/>` : '') +
     `<path class="course" d="${path}" fill="none" stroke="${P.lueurSoleil}" stroke-width="2.5" clip-path="url(#${id}u)"/>` +
     `<path d="${path}" fill="none" stroke="${alpha(P.lueurNuit, 0.8)}" stroke-width="1.6" stroke-dasharray="3 3" clip-path="url(#${id}d)"/>` +
     `<line x1="0" x2="${gw}" y1="${base}" y2="${base}" stroke="${P.t4}" stroke-width="1"/>`;
@@ -3768,7 +3789,7 @@ function skyBand(c, w, h) {
     const x = r1(X(D.start + hh * 3600));
     s += `<line x1="${x}" x2="${x}" y1="${base - 3}" y2="${base + 3}" stroke="${P.t4}"/><text x="${x}" y="${sh - 1}" font-size="9.5" fill="${P.t3}" text-anchor="middle">${c.lang === 'fr' ? `${hh}&#8239;h` : `${pad2(hh)}:00`}</text>`;
   }
-  if (nowE > -0.833) s += `<circle cx="${r1(nowX)}" cy="${r1(nowY)}" r="11" fill="${alpha(P.icon.soleil, 0.22)}"/><circle class="astre" cx="${r1(nowX)}" cy="${r1(nowY)}" r="6.5" fill="${P.icon.soleil}"/>`;
+  if (nowE > -0.833) s += `<circle cx="${r1(nowX)}" cy="${r1(nowY)}" r="11" fill="${alpha(P.icon.soleil, 0.22)}"/><circle class="astre" cx="${r1(nowX)}" cy="${r1(nowY)}" r="6.5" fill="${P.icon.soleil}"${P.lueurTrait ? ` stroke="${P.lueurTrait}" stroke-width="1"` : ''}/>`;
   else s += `<circle class="astre" cx="${r1(nowX)}" cy="${r1(nowY)}" r="5" fill="${P.icon.lune}" stroke="${alpha(P.lueurNuit, 0.9)}" stroke-width="1.5"/>`;
   const label = (ts, txt, anchor, dx) => `<text x="${r1(X(ts) + dx)}" y="${base - 5}" font-size="11.5" font-weight="700" fill="${P.texte}" text-anchor="${anchor}">${txt}</text>`;
   if (D.rise !== null) s += `<circle cx="${r1(X(D.rise))}" cy="${base}" r="3.2" fill="${P.jaune}"/>` + label(D.rise, `\u2191&nbsp;${c.hm(D.rise)}`, 'end', -5);
@@ -3796,9 +3817,16 @@ function skyLine(c, w, D) {
   const X = (ts) => 2 + ((ts - D.start) / 86400) * (aw - 4), Yv = (e) => ah - 2 - Math.max(0, e / Math.max(50, D.top)) * (ah - 6);
   const pts = [];
   for (let k = 0; k <= 48; k++) { const ts = D.start + k * 1800; pts.push(`${k ? 'L' : 'M'}${r1(X(ts))} ${r1(Yv(D.el(ts)))}`); }
-  const up = D.el(c.now) > -0.833;
-  const arc = `<svg width="${aw}" height="${ah}" viewBox="0 0 ${aw} ${ah}" aria-hidden="true" style="flex:none"><line x1="0" x2="${aw}" y1="${ah - 2}" y2="${ah - 2}" stroke="${P.t4}"/>` +
-    `<path class="course" d="${pts.join('')}" fill="none" stroke="${P.lueurSoleil}" stroke-width="2"/><circle cx="${r1(X(c.now))}" cy="${r1(up ? Yv(D.el(c.now)) : ah - 2)}" r="3.5" fill="${up ? P.icon.soleil : P.icon.lune}"/></svg>`;
+  const up = D.el(c.now) > -0.833, cid = P.lueurTrait ? uid() : '';
+  // In the light theme, as in the full band of the sky: the gold course over the horizon only (at night it lay on it, 1.7:1 on the
+  // card), on its darker edge (`lueurTrait`) that stops 3 px over the horizon; the sun edged in that gold, the moon in the blue
+  // of the night (`lueurNuit`).
+  const edge = cid ? (up ? ` stroke="${P.lueurTrait}" stroke-width="1"` : ` stroke="${alpha(P.lueurNuit, 0.9)}" stroke-width="1.5"`) : '';
+  const arc = `<svg width="${aw}" height="${ah}" viewBox="0 0 ${aw} ${ah}" aria-hidden="true" style="flex:none">` +
+    (cid ? `<defs><clipPath id="${cid}e"><rect x="0" y="-4" width="${aw}" height="${ah - 1}"/></clipPath><clipPath id="${cid}c"><rect x="0" y="-4" width="${aw}" height="${ah + 1}"/></clipPath></defs>` : '') +
+    `<line x1="0" x2="${aw}" y1="${ah - 2}" y2="${ah - 2}" stroke="${P.t4}"/>` +
+    (cid ? `<path class="casing" d="${pts.join('')}" fill="none" stroke="${P.lueurTrait}" stroke-width="4" clip-path="url(#${cid}e)"/>` : '') +
+    `<path class="course" d="${pts.join('')}" fill="none" stroke="${P.lueurSoleil}" stroke-width="2"${cid ? ` clip-path="url(#${cid}c)"` : ''}/><circle cx="${r1(X(c.now))}" cy="${r1(up ? Yv(D.el(c.now)) : ah - 2)}" r="3.5" fill="${up ? P.icon.soleil : P.icon.lune}"${edge}/></svg>`;
   const times = [D.rise !== null ? `\u2191&nbsp;${c.hm(D.rise)}` : '', D.set !== null ? `\u2193&nbsp;${c.hm(D.set)}` : ''].filter(Boolean).join(tight ? ' ' : ' · ');
   const len = D.len && w >= 420 ? `<span class="dj">${c.t('daylight', { d: dayLength(c, D.len) })}</span>` : '';
   const uv = num(cur.uv_index) ? `<span class="uvb" style="background:${P[UV_TONE[notch(UV_FROM, cur.uv_index)]]};color:${P.sur}">UV&nbsp;${c.fmt(cur.uv_index)}</span>` : '';
@@ -3835,13 +3863,14 @@ function dropGauge(P, s, pct, col) {
   return `<svg width="${s}" height="${s}" viewBox="0 0 ${s} ${s}" aria-hidden="true" style="flex:none"><defs><clipPath id="${id}"><path d="${d}"/></clipPath></defs>` +
     `<path d="${d}" fill="${alpha(col, 0.14)}" stroke="${col}" stroke-width="1.5"/><rect x="0" y="${y}" width="${s}" height="${s}" fill="${col}" clip-path="url(#${id})" opacity=".85"/></svg>`;
 }
-// The ring of the air: the six bands of the European index, the one of now full.
-function airRing(P, s, i) {
+// The ring of the air: the six bands of the European index, the one of now full and thicker, the others as faint as they can be
+// while they part from the gauge's ground (`grounds`) at 3:1 (at 28 % they read 1.4 to 2:1, 2026-12-22).
+function airRing(P, s, i, grounds = null) {
   const r = s / 2 - 3, cx = s / 2, cy = s / 2, a0 = 135, span = 270, n = 6, gap = 6;
   let t = `<svg width="${s}" height="${s}" viewBox="0 0 ${s} ${s}" aria-hidden="true" style="flex:none">`;
   for (let k = 0; k < n; k++) {
     const a = rad(a0 + (span / n) * k + gap / 2), b = rad(a0 + (span / n) * (k + 1) - gap / 2), col = P[AQI_TONE[k]];
-    t += `<path d="M${r1(cx + r * Math.cos(a))} ${r1(cy + r * Math.sin(a))} A${r} ${r} 0 0 1 ${r1(cx + r * Math.cos(b))} ${r1(cy + r * Math.sin(b))}" fill="none" stroke="${k === i ? col : alpha(col, 0.28)}" stroke-width="${k === i ? 5 : 3.5}" stroke-linecap="round"/>`;
+    t += `<path d="M${r1(cx + r * Math.cos(a))} ${r1(cy + r * Math.sin(a))} A${r} ${r} 0 0 1 ${r1(cx + r * Math.cos(b))} ${r1(cy + r * Math.sin(b))}" fill="none" stroke="${k === i ? col : alpha(col, grounds ? markAlpha(col, grounds) : 0.28)}" stroke-width="${k === i ? 5 : 3.5}" stroke-linecap="round"/>`;
   }
   return `${t}<circle cx="${cx}" cy="${cy}" r="${r1(r * 0.35)}" fill="${P[AQI_TONE[i]]}"/></svg>`;
 }
@@ -3882,7 +3911,7 @@ function gauges(c, row, width = 0) {
   }
   if (num(cur.aqi_eu)) {
     const n = notch(AQI_FROM, cur.aqi_eu);
-    g.push(one('air', airRing(P, sz(26), n), capital(c.t('aqi_word')[n]), c.t('air_k'), P[AQI_TONE[n]]));
+    g.push(one('air', airRing(P, sz(26), n, tintGrounds(c, P[AQI_TONE[n]], 0.08)), capital(c.t('aqi_word')[n]), c.t('air_k'), P[AQI_TONE[n]]));
   }
   if (row === 'rang') {
     if (num(h0.cloud_cover_pct)) g.push(one('clouds', cloudBars(c, 40, h0.cloud_low_pct, h0.cloud_mid_pct, h0.cloud_high_pct), `${c.fmt(h0.cloud_cover_pct)}&nbsp;%`, c.t('clouds_k'), P.t2));
