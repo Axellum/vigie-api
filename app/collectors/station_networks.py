@@ -73,6 +73,9 @@ class StationNetworkCollector(BaseCollector[Any]):
     """A national network of ground stations: ``fetch_latest`` answers its latest observations as ``LatestStations``."""
 
     network: StationNetwork
+    # One publication more: the map does not wait for the slowest of the networks. Each reading carries its time (``measured_utc``)
+    # and leaves the map once it is too old, whatever this says (ADR 0112).
+    refresh_behind_s = float(TEN_MINUTES_S)
     # What an instance must set to read a network that needs something (a key); ``None`` for a network that needs nothing.
     off_reason: Optional[str] = None
 

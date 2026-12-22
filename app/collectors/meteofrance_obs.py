@@ -205,6 +205,9 @@ def parse_latest(payload: Any) -> Readings:
 class MeteoFranceObsCollector(BaseCollector[Readings]):
     """Latest 6-minute observations of Météo-France ground stations (``DPPaquetObs/v2``)."""
 
+    # One publication more; each reading carries its time (ADR 0112).
+    refresh_behind_s = float(TTL_SECONDS)
+
     def __init__(self, api_key: str, http_client: Optional[httpx.AsyncClient] = None) -> None:
         super().__init__(
             provider_id="meteofrance_obs",

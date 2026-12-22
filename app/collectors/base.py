@@ -197,6 +197,8 @@ class CacheEntry(Generic[T]):
     value: T
     fresh_until: float  # monotonic time until which the value is served without a new request
     validators: Optional[dict[str, str]] = None  # HTTP validators for a conditional request (``Last-Modified``)
+    # Monotonic time of the last read of this key that failed or was refused (a budget), ``None`` when none did since this answer.
+    read_failed_at: Optional[float] = None
 
 
 @dataclass(frozen=True)
@@ -273,6 +275,9 @@ class BaseCollector(ABC, Generic[T]):
     # never in the public lists: ``GET /v1/providers``, ``GET /v1/health`` and the hourly history. The reader of the pre-alert
     # pilot, which is for testers who are told what it is, not for the public (ADR 0011, amendment 5).
     listed: ClassVar[bool] = True
+    # For how long after the end of its lifetime an answer is still served at once while it is read again behind the caller (ADR 0112).
+    # 0: the caller waits for the provider, the rule for everything a delay could matter to (the warnings, the hazards, the weather).
+    refresh_behind_s: ClassVar[float] = 0.0
 
     def __init__(
         self,
@@ -772,6 +777,14 @@ class BaseCollector(ABC, Generic[T]):
             self._count_miss(miss_reason)
             raise CollectorUnavailableError(self._circuit_open_message(cache_key))
 
+        if allow_stale and not force_refresh:
+            expired = self._servable_while_read_again(cache_key)
+            if expired is not None:
+                self._start_upstream(cache_key, ttl_seconds, kwargs)
+                failing = expired.read_failed_at is not None
+                metrics.record_provider_cache_outcome(self.provider_id, "stale" if failing else "behind")
+                return Fetched(expired.value, stale=failing)
+
         try:
             value = await self._coalesced_upstream(cache_key, ttl_seconds, kwargs)
             self._count_miss(miss_reason)
@@ -796,6 +809,26 @@ class BaseCollector(ABC, Generic[T]):
                 self.redact(f"Collector {self.name} failed: {type(exc).__name__}: {exc}")
             ) from exc
 
+    def _servable_while_read_again(self, cache_key: str) -> Optional[CacheEntry[T]]:
+        """The expired entry a caller gets at once while the provider is read again (``refresh_behind_s``, ADR 0112), or ``None`` when
+        the caller waits: nothing held, or its lifetime ended too long ago.
+
+        While the reads of this key keep failing (the last failure is recent), the entry is served at once too, whatever its age,
+        flagged stale by the caller: waiting for one more failure would end with the same entry. The failures are those of the key:
+        a network of stations reads its list and its measures apart, and the success of one says nothing of the other.
+        """
+        if self.refresh_behind_s <= 0:
+            return None
+        entry = self._cache.get(cache_key)
+        if entry is None:
+            return None
+        now = clock.monotonic()
+        if now <= entry.fresh_until + self.refresh_behind_s:
+            return entry
+        if entry.read_failed_at is not None and now - entry.read_failed_at <= self.refresh_behind_s:
+            return entry
+        return None
+
     async def _coalesced_upstream(self, cache_key: str, ttl_seconds: float, kwargs: dict[str, Any]) -> T:
         """Return the answer of the upstream request for ``cache_key``, starting it only if none is running.
 
@@ -803,6 +836,10 @@ class BaseCollector(ABC, Generic[T]):
         that hangs up) leaves the others waiting for the answer, and the answer is cached even when
         nobody waits for it any more.
         """
+        return await asyncio.shield(self._start_upstream(cache_key, ttl_seconds, kwargs))
+
+    def _start_upstream(self, cache_key: str, ttl_seconds: float, kwargs: dict[str, Any]) -> "asyncio.Task[T]":
+        """The task of the upstream request for ``cache_key``: the one running, else a new one."""
         loop = asyncio.get_running_loop()
         task = self._inflight.get(cache_key)
         if task is not None and (task.done() or task.get_loop() is not loop):
@@ -813,14 +850,16 @@ class BaseCollector(ABC, Generic[T]):
             task = loop.create_task(self._upstream(cache_key, ttl_seconds, kwargs))
             self._inflight[cache_key] = task
             task.add_done_callback(lambda done, key=cache_key: self._upstream_done(key, done))
-        return await asyncio.shield(task)
+        return task
 
     def _upstream_done(self, cache_key: str, task: "asyncio.Task[T]") -> None:
-        """Forget a finished upstream request and mark its error as retrieved (every waiter may be gone)."""
+        """Forget a finished upstream request, mark its error as retrieved (every waiter may be gone) and note it on the entry held."""
         if self._inflight.get(cache_key) is task:
             del self._inflight[cache_key]
-        if not task.cancelled():
-            task.exception()
+        if not task.cancelled() and task.exception() is not None:
+            entry = self._cache.get(cache_key)
+            if entry is not None:
+                entry.read_failed_at = clock.monotonic()
 
     async def _upstream(self, cache_key: str, ttl_seconds: float, kwargs: dict[str, Any]) -> T:
         """Send the upstream request once, record its outcome in the circuit breaker and the cache.

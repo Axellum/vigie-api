@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import gzip
 import io
 from datetime import UTC, datetime
@@ -172,6 +173,7 @@ async def test_the_soil_of_a_place_with_its_class_and_its_days(sim_clock: SimClo
     # Three hours later the file is asked again, conditionally: a 304 keeps what was read.
     sim_clock.advance(3 * 3600 + 1)
     again = await query_soil_moisture(collector, lat=BIARRITZ[0], lon=BIARRITZ[1])
+    await asyncio.gather(*list(collector._inflight.values()))  # asked behind the answer (ADR 0112)
     assert again.sswi_10d == -1.324 and storage.count == 2 and storage.requests[1].headers["If-None-Match"] == '"sim-1"'
 
 
