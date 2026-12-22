@@ -450,7 +450,7 @@ def main(argv: list[str] | None = None) -> int:
                                         problems += [f"{place}_{lang}_{shown}_{width}{'_alone' if one else ''}: {x}" for x in cut]
                                         row.append(f"{width}:{'NO' if cut else 'ok'}")
                                 card.evaluate("(c) => { c._data = c._dataKept; }")
-                        card.evaluate("(c, o) => c.setConfig(o)", named)
+                        card.evaluate("(c, o) => { c.setConfig(o); c._go('home'); }", named)  # as it was, for what comes next
                         lost = keys(page) if lang == LANGS[0] else []
                         problems += [f"{place} {lang}: {x}" for x in lost]
                         print(f"{place} {lang} keyboard: {'NO' if lost else 'ok'}")
