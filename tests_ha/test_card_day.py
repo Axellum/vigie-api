@@ -94,8 +94,8 @@ def rain(point: dict[str, Any], day: int, hours: dict[int, float], *, code: int 
 
 def day(point: dict[str, Any] | None = None, asked: str | None = None, *, time: int | None = None, lang: str = "fr", width: int = 412,
         warnings: list[dict[str, Any]] | None = None, at: tuple[int, ...] = (), config: dict[str, Any] | None = None,
-        now: int = NOW, back: str | None = None) -> dict[str, Any]:
-    data = {"point": point or answer(), "warnings": {"max_level": "none", "vigilances": warnings or []}, "forest_fire": None, "earthquakes": None,
+        now: int = NOW, back: str | None = None, quakes: dict[str, Any] | None = None) -> dict[str, Any]:
+    data = {"point": point or answer(), "warnings": {"max_level": "none", "vigilances": warnings or []}, "forest_fire": None, "earthquakes": quakes,
             "tides": None, "normals": None}
     run = subprocess.run(
         ["node", "-e", RUNNER, str(CARD_FILE)], capture_output=True, text=True, encoding="utf-8", check=False,
