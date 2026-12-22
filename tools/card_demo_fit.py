@@ -13,7 +13,7 @@ its icon (`HEAD_CLASH`), with the card's pill and with the longest pill of a war
 one from 300 to 480 px as well, beside a long date (`LONG_DATE`). The home page, in each style
 of its forecasts (`forecast_style`: the clouds, then the classic tiles, then the drawn sky) and in some of its other settings
 (`VARIANTS`: the hours and the days in two styles, the tallest rain and wind of each style, the drawn sky in figures alone,
-the days alone), fails when:
+no band of the sky, the days alone), fails when:
 
 - it scrolls, or the card grows (the card is 824 px high in a sections view, and as high as a longer page: `_grow` of the card;
   `_render` draws its home page again until it fits the 824 px);
@@ -79,6 +79,8 @@ VARIANTS = (
     # The tallest rain and wind of the classic and clouds styles, and the drawn sky in figures alone (`rain_style`, `wind_style`).
     ("classic-tall", {"forecast_style": "classic", "rain_style": "columns", "wind_style": "line"}),
     ("clouds-tall", {"forecast_style": "clouds", "rain_style": "veil", "wind_style": "line"}),
+    # Without the band of the sky, which gives back the most on a tight page.
+    ("no-band", {"hours_style": "clouds", "days_style": "sky", "home_blocks": ["now", "rain_hour", "hours", "days", "season"]}),
     ("sky-figures", {"forecast_style": "sky", "rain_style": "figures", "wind_style": "figures"}),
     ("days", {"forecast_style": "sky", "home_blocks": ["days"]}),
     ("days-short", {"forecast_style": "sky", "home_blocks": ["days"], "pages": ["home"]}),
