@@ -136,7 +136,7 @@ def test_the_n_of_the_compass_is_written_over_the_arrow_on_a_halo_with_no_tick_o
 def test_the_peak_of_light_of_the_clouds_style_reads_in_the_text_with_its_gold_on_a_dot(dark: bool) -> None:
     page = home(width=WIDE, dark=dark, config={"forecast_style": "clouds"})
     peaks = re.findall(
-        r'<span class="lb2 wm" style="[^"]*color:(#[0-9A-Fa-f]{6})">(<i class="pt" style="background:(#[0-9A-Fa-f]{6})[^"]*"></i>)?\d+&nbsp;W/m²',
+        r'<span class="lb2 wm" style="[^"]*color:(#[0-9A-Fa-f]{6})">(<i class="tint-dot" style="background:(#[0-9A-Fa-f]{6})[^"]*"></i>)?\d+&nbsp;W/m²',
         page,
     )
     assert peaks, "no peak of light written"
