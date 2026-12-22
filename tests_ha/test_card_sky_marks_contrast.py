@@ -1,9 +1,11 @@
 """The lines of the home page that carry a value part from what is under them at 3:1 (WCAG 1.4.11), in both themes, their hues
-kept (asked on 2026-12-22: the arc of the sun and its two dotted days of reference read 1.1 to 1.6:1 on the drawn sky and on
-their own glow, the gold course of the sun of the light theme 1.7:1 on the card, the faint bands of the air's ring 1.4 to 2:1).
+kept (asked on 2026-12-22: the line of the light and the arc of the sun read 1.35 to 1.6:1 on the drawn sky and on their own
+glow, the gold course of the sun of the light theme 1.7:1 on the card, the faint bands of the air's ring 1.4 to 2:1).
 
-* On the drawn sky (`forecast_style: sky`) the golden line of the light, the arc of the sun and the dotted days of reference lie
-  on a casing of the sky's night (#13203A, one pixel wider on each side), drawn under all of them.
+* On the drawn sky (`forecast_style: sky`) the golden line of the light and the arc of the sun lie on a casing of the sky's night
+  (#13203A, one pixel wider on each side), drawn under them.
+* The two dotted days of reference (`SKY_SUN_REF`, the shortest and the longest day) are exempt: discreet reference marks by
+  Axel's choice of 2026-12-22 (with a casing they stood out too much), they stay as they were, under 3:1.
 * In the light theme the gold course of the sun (the band of the sky) lies on a darker edge of its hue (`lueurTrait`); the dark
   theme draws it as before.
 * The bands of the air's ring other than the one of now are as faint as they can be while they part at 3:1 from the gauge's
@@ -28,7 +30,8 @@ pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is
 
 NIGHT = "#13203A"  # `SKY.halo`, the casing of the drawn sky's lines
 GOLD = "#FFC94A"  # `SKY.gold`, the line of the light
-REFS = ("#8FB4FF", "#FFD27A")  # `SKY_SUN_REF`, the shortest and the longest day, dotted at 60 %
+# `SKY_SUN_REF`, the shortest and the longest day, dotted at 60 %: exempt, "repères discrets par choix d'Axel du 22/12"
+REFS = ("#8FB4FF", "#FFD27A")
 EDGE = "#825D00"  # `lueurTrait` of the light theme
 COURSE = "#F0B400"  # `lueurSoleil` of the light theme
 GROUNDS = {True: ("#19232E", "#1c1c1c", "#000000"), False: ("#ffffff", "#fafafa")}  # `TEMP_GROUNDS`
@@ -67,7 +70,11 @@ def cased(page: str, line: str) -> str:
     d = re.search(r' d="([^"]+)"', line)
     assert d, line
     at = page.index(line)
-    casings = [m for m in re.finditer(r'<path class="casing" d="([^"]+)"[^>]*/>', page) if m.group(1) == d.group(1) and m.start() < at]
+    casings = [
+        m
+        for m in re.finditer(r'<path class="casing" d="([^"]+)"[^>]*/>', page)
+        if m.group(1) == d.group(1) and m.start() < at
+    ]
     assert casings, f"no casing under {line[:120]}"
     return casings[-1].group(0)
 
@@ -75,13 +82,14 @@ def cased(page: str, line: str) -> str:
 @pytest.mark.parametrize("dark", [True, False], ids=["dark", "light"])
 def test_the_lines_of_the_sun_on_the_drawn_sky_lie_on_a_casing_of_the_night(dark: bool) -> None:
     page = home(width=WIDE, dark=dark)
-    seen = {"light": 0, "arc": 0, "refs": 0}
+    seen = {"light": 0, "arc": 0}
     for key in ("h", "d"):
         block = strip(page, key)
         lines = [
             ("light", m.group(0)) for m in re.finditer(rf'<path d="[^"]+" fill="none" stroke="{GOLD}"[^>]*/>', block)
-        ] + [("arc", m.group(0)) for m in re.finditer(r'<path d="[^"]+" fill="none" stroke="url\(#[^)]*su\)"[^>]*/>', block)] + [
-            ("refs", m.group(0)) for m in re.finditer(r'<path d="[^"]+" fill="none" stroke="#(?:8FB4FF|FFD27A)"[^>]*/>', block)
+        ] + [
+            ("arc", m.group(0))
+            for m in re.finditer(r'<path d="[^"]+" fill="none" stroke="url\(#[^)]*su\)"[^>]*/>', block)
         ]
         for kind, line in lines:
             casing = cased(block, line)
@@ -89,10 +97,16 @@ def test_the_lines_of_the_sun_on_the_drawn_sky_lie_on_a_casing_of_the_night(dark
             assert width(casing) >= width(line) + 2 - 0.05, (casing, line)  # a pixel on each side at least
             seen[kind] += 1
     assert all(seen.values()), seen
-    # what the casing gives: the gold of the light, and the dots of the references (at 60 % on the casing), at 3:1
-    assert contrast(rgb(GOLD), rgb(NIGHT)) >= 3
-    for ref in REFS:
-        assert contrast(over(rgb(ref), rgb(NIGHT), 0.6), rgb(NIGHT)) >= 3, ref
+    assert contrast(rgb(GOLD), rgb(NIGHT)) >= 3  # what the casing gives the gold of the light
+    # The dotted days of reference are exempt by name (`SKY_SUN_REF`): repères discrets par choix d'Axel du 22/12. They are
+    # drawn as before, with no casing.
+    refs = re.findall(
+        rf'<path d="([^"]+)" fill="none" stroke="(?:{"|".join(REFS)})" stroke-opacity=".6"[^>]*stroke-dasharray[^>]*/>',
+        page,
+    )
+    assert refs, "no dotted day of reference"
+    for d in refs:
+        assert f'<path class="casing" d="{d}"' not in page
 
 
 def test_the_course_of_the_sun_has_a_darker_edge_in_the_light_theme_only() -> None:
@@ -117,7 +131,9 @@ def test_the_course_of_the_sun_has_a_darker_edge_in_the_light_theme_only() -> No
 @pytest.mark.parametrize("dark", [True, False], ids=["dark", "light"])
 def test_the_faint_bands_of_the_air_ring_part_from_the_gauge_at_3_to_1(dark: bool) -> None:
     page = home(width=WIDE, dark=dark)
-    gauge = re.search(r'<div class="jauge" data-g="air" style="[^"]*background:(#[0-9A-Fa-f]{8})">(<svg.*?</svg>)', page)
+    gauge = re.search(
+        r'<div class="jauge" data-g="air" style="[^"]*background:(#[0-9A-Fa-f]{8})">(<svg.*?</svg>)', page
+    )
     assert gauge, "no air gauge on the home page"
     tint = gauge.group(1)
     grounds = [over(rgb(tint[:7]), rgb(g), int(tint[7:], 16) / 255) for g in GROUNDS[dark]]

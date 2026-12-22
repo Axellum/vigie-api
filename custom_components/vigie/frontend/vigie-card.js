@@ -3280,9 +3280,8 @@ function skyPaint(c, M, o) {
       for (const [v, col] of [[R.low, SKY_SUN_REF.low], [R.high, SKY_SUN_REF.high]]) {
         const q = [];
         v.forEach((e, k) => { if (e > 0.004) q.push({ x: xOf(d.start + k * 900), y: base - e * H }); });
-        // on a casing of the sky's night, its dots no longer lost on the blue of the day (1.2:1)
-        if (q.length > 1) refs += `<path class="casing" d="${smooth(q)}" fill="none" stroke="${SKY.halo}" stroke-opacity=".8" stroke-width="${r1(1.1 * u + 2)}" stroke-linecap="round"/>` +
-          `<path d="${smooth(q)}" fill="none" stroke="${col}" stroke-opacity=".6" stroke-width="${r1(1.1 * u)}" stroke-dasharray="${r1(2 * u)} ${r1(3 * u)}"/>`;
+        // left discreet on the sky, under 3:1 (a casing made them stand out too much: Axel's choice of 2026-12-22)
+        if (q.length > 1) refs += `<path d="${smooth(q)}" fill="none" stroke="${col}" stroke-opacity=".6" stroke-width="${r1(1.1 * u)}" stroke-dasharray="${r1(2 * u)} ${r1(3 * u)}"/>`;
       }
     }
     // The highest the sun goes that day, in degrees, over its arc (inside it when the arc is high), where its top is in view.
