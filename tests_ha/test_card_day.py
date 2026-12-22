@@ -186,6 +186,7 @@ def test_a_storm_of_the_tile_is_never_said_dry() -> None:
     bolts = {"hours": [{"to_utc": MIDNIGHT + 19 * 3600, "lightning_per_100km2": 2.0, "level": "likely"}]}
     out = day(answer(storms=bolts, rain_nowcast=nowcast()))
     assert sentence(out) == "Orage probable de 18 h à 19 h." and "Orage probable de 18 h à 19 h" in text(out["home"])
+    assert sentence(day(answer(storms=bolts))) == "Orage probable de 18 h à 19 h."  # without the radar too
 
 
 @pytest.mark.parametrize(

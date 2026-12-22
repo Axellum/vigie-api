@@ -4632,7 +4632,7 @@ function nextHoursWords(c, rows) {
 }
 function comingRain(c, end) {
   const first = nowcastFirst(c), sm = nextStorm(c), snowy = (ts) => SNOWY.includes(kindAt(c, ts));
-  if (sm && sm.from < end && (sm.from <= c.now || !(first >= 0))) return stormWords(c, sm);
+  if (sm && sm.from < end && (sm.from <= c.now || first === null || first < 0)) return stormWords(c, sm);
   if (first > 0) return c.t(snowy(c.now + first * 60) ? 'snow_in' : 'rain_in', { n: first });
   if (first === 0) return c.t(snowy(c.now) ? 'snow_now' : 'rain_now');
   const wet = rainSlots(c).find((s) => s.wet && s.from < end);
