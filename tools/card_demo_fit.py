@@ -13,7 +13,7 @@ its icon (`HEAD_CLASH`), with the card's pill and with the longest pill of a war
 one from 300 to 480 px as well, beside a long date (`LONG_DATE`). The home page, in each style
 of its forecasts (`forecast_style`: the clouds, then the classic tiles, then the drawn sky) and in some of its other settings
 (`VARIANTS`: the hours and the days in two styles, the tallest rain and wind of each style, the drawn sky in figures alone,
-the days alone), fails when:
+no band of the sky, the days alone), fails when:
 
 - it scrolls, or the card grows (the card is 824 px high in a sections view, and as high as a longer page: `_grow` of the card;
   `_render` draws its home page again until it fits the 824 px);
@@ -79,6 +79,8 @@ VARIANTS = (
     # The tallest rain and wind of the classic and clouds styles, and the drawn sky in figures alone (`rain_style`, `wind_style`).
     ("classic-tall", {"forecast_style": "classic", "rain_style": "columns", "wind_style": "line"}),
     ("clouds-tall", {"forecast_style": "clouds", "rain_style": "veil", "wind_style": "line"}),
+    # Without the band of the sky, which gives back the most on a tight page.
+    ("no-band", {"hours_style": "clouds", "days_style": "sky", "home_blocks": ["now", "rain_hour", "hours", "days", "season"]}),
     ("sky-figures", {"forecast_style": "sky", "rain_style": "figures", "wind_style": "figures"}),
     ("days", {"forecast_style": "sky", "home_blocks": ["days"]}),
     ("days-short", {"forecast_style": "sky", "home_blocks": ["days"], "pages": ["home"]}),
@@ -259,18 +261,10 @@ def show_beach(page: Any, i: int) -> None:
 
 
 # Pages known to go a little over the 824 px on the recorded answers, by their label, and by how much at most: the card then grows by
-# as much (or scrolls by a pixel), nothing is cut. At Chamonix on 2026-12-22, snow in the hour beside the pill of the avalanches is
-# more than the home page can give back, the most with the tallest rain and wind of the clouds; at Biarritz, the verdict of the second
-# beach takes one more line on the narrowest phone, in French. To be taken out as the card is corrected; every other page, and more
-# than that on these ones, still fails.
+# as much (or scrolls by a pixel), nothing is cut. At Biarritz, the verdict of the second beach takes one more line on a narrow phone,
+# in French. To be taken out as the card is corrected; every other page, and more than that on this one, still fails.
 CARD_HEIGHT = 824
-_NARROWEST = {"fr": (300, 320), "en": (300, 320, 340, 360)}
-KNOWN_OVER = {
-    **{f"chamonix_{lang}_clouds-tall_{w}": 13 for lang in LANGS for w in WIDTHS},
-    **{f"chamonix_{lang}_{w}": 7 for lang in LANGS for w in (*_NARROWEST[lang], 720, "wide_700")},
-    **{f"chamonix_{lang}_narrow_pill_{w}": 7 for lang in LANGS for w in _NARROWEST[lang]},
-    "biarritz_fr_sea2_340": 12,
-}
+KNOWN_OVER = {"biarritz_fr_sea2_340": 12}
 # What a visitor looks for first, at every place: the temperature and the days to come (Tokyo had neither, 2026-12-22).
 HAS_WEATHER = r"""(c) => (c.shadowRoot.querySelector('.page').textContent.match(/-?\d+\s?°/g) || []).length >= 6"""
 
