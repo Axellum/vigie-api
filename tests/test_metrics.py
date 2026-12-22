@@ -489,3 +489,16 @@ async def test_sqlite_metrics_and_archive_ttl_cache(world: World, sim_clock: Sim
     assert _sample_value(samples, "vigie_api_sqlite_monitored_zones") == float(len(world.aggregator.monitored_zones))
     assert _sample_value(samples, "vigie_api_sqlite_watched_points") == float(len(world.aggregator.watched_points))
     assert _sample_value(samples, "vigie_api_sqlite_vigilance_archive_rows") == 0.0
+
+
+def test_the_memory_gauges_tell_live_blocks_and_the_allocator(world: World) -> None:
+    samples = _parse_samples(world.client.get("/internal/metrics").text)
+    assert _sample_value(samples, "vigie_api_python_live_blocks") > 100_000
+    if metrics._mallinfo2 is None:  # Windows, musl: no sample, never a zero that would read as "nothing kept"
+        assert "vigie_api_malloc_bytes" not in samples
+        return
+    kept = bytearray(64 * 1024 * 1024)  # a large block is mapped on its own
+    mapped = _sample_value(_parse_samples(world.client.get("/internal/metrics").text), "vigie_api_malloc_bytes", state="mapped")
+    assert mapped >= len(kept)
+    for state in ("used", "free"):
+        assert _sample_value(samples, "vigie_api_malloc_bytes", state=state) > 0
