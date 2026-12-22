@@ -126,6 +126,16 @@ LINES = r"""([MARK, BAR, RULES]) => {
   const inside = (x, y) => x >= 0 && y >= 0 && x < vw && y < vh;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const rule = (rgb) => RULES.some((r) => r.every((v, i) => Math.abs(v - rgb[i]) <= 2));
+  // a casing (class `casing`): a darker band laid under a line to part it from what it crosses, the ground the line is read
+  // against, not a mark of its own (by its class, not its colour, which may be a colour that carries meaning elsewhere)
+  const casing = (e) => e.classList.contains('casing');
+  // the rectangle that clips this shape (`clip-path` naming a clip of one rectangle, in the shape's own units), if any: a point of
+  // the shape outside it is not drawn
+  const clipRect = (e) => {
+    const m = (e.getAttribute('clip-path') || '').match(/url\(#([^)]+)\)/), cp = m && e.getRootNode().getElementById(m[1]);
+    const rs = cp ? cp.querySelectorAll('rect') : [];
+    return rs.length === 1 ? rs[0].getBBox() : null;
+  };
   // A fill is painted when the shape or one of its parents names it (a stroked line without a fill keeps the default black,
   // which an open path does not show).
   const painted = (e) => { for (let n = e; n && n.nodeType === 1 && !(n instanceof SVGSVGElement); n = n.parentElement) if (n.hasAttribute('fill') || (n.getAttribute('style') || '').includes('fill') || n.getAttribute('class')) return true; return false; };
@@ -147,13 +157,20 @@ LINES = r"""([MARK, BAR, RULES]) => {
     const box = e.getBoundingClientRect();
     const clip = clipOf(e);
     const keep = (x, y) => inside(x, y) && (!clip || (x >= clip.left && x <= clip.right && y >= clip.top && y <= clip.bottom));
+    // a stroke painted with a gradient (the arc of the sun, a curve of the temperatures) is not measured (no one colour) but is
+    // hidden with the measured ones: what lies under another line is not a line drawn over it
+    if (/^url\(/.test(st.stroke) && sw >= 0.75) e.setAttribute('data-cs', 'g');
+    if (casing(e)) continue;
+    const cr = clipRect(e);
     if (stroke && st.stroke !== 'none' && !rule(stroke) && stroke[3] * Number(st.strokeOpacity) * o >= 0.12 && sw >= 0.75) {
       let len = 0; try { len = e.getTotalLength(); } catch (err) { len = 0; }
       if (len > 0) {
         const n = Math.max(3, Math.min(24, Math.round(len * scale / 6))), pts = [], off = sw / 2 + 2;
         const at = (l) => { const p = e.getPointAtLength(clamp(l, 0, len)); return new DOMPoint(p.x, p.y).matrixTransform(ctm); };
         for (let i = 0; i < n; i++) {
-          const l = len * (i + 0.5) / n, q = at(l), a = at(l - 1), b = at(l + 1);
+          const l = len * (i + 0.5) / n, u = e.getPointAtLength(l);
+          if (cr && (u.x < cr.x || u.x > cr.x + cr.width || u.y < cr.y || u.y > cr.y + cr.height)) continue;  // clipped away
+          const q = at(l), a = at(l - 1), b = at(l + 1);
           const tx = b.x - a.x, ty = b.y - a.y, tn = Math.hypot(tx, ty) || 1, nx = -ty / tn, ny = tx / tn;
           // the point on the line, and one on each side of it, just past its edge
           if (keep(q.x, q.y)) pts.push([q.x, q.y, q.x + nx * off, q.y + ny * off, q.x - nx * off, q.y - ny * off]);
@@ -237,7 +254,7 @@ def hexa(rgb: Any) -> str:
 
 
 def palette_rules(card: Path, theme: str) -> list[list[int]]:
-    """The palette's colours that carry no meaning, as RGB: the separators (`filet`), a gauge's hollow (`creux`) and the card's
+    """The palette's colours that carry no meaning, as RGB: the separators (`filet`), a gauge's hollow (`creux`), the card's
     own ground (`sur`, the casing that parts a line from what it crosses). Read from the card's source (a module: its
     `PALETTES` is not seen from the page)."""
     text = card.read_text(encoding="utf-8")
@@ -305,9 +322,22 @@ def measure_view(page: Any, rules: list[list[int]]) -> dict[str, list[dict[str, 
         )
     out_l = []
     for ln in lines:
-        pts = [(int(p[0]), int(p[1])) for p in ln["pts"] if 0 <= int(p[0]) < w and 0 <= int(p[1]) < h]
-        if not pts:
+        # The points where the line is seen: a point where hiding it changes nothing, though it would show there, is under
+        # something drawn over it (the next day's column, a gap of its dashes) and is left out. A line the colour of its ground
+        # changes nothing either: it is kept, and fails.
+        seen = []
+        for p in ln["pts"]:
+            x, y = int(p[0]), int(p[1])
+            if not (0 <= x < w and 0 <= y < h):
+                continue
+            g = ground_lines[y, x].astype(float)
+            shows = float(np.abs(laid(ln["ink"], ln["a"], g[None, :])[0] - g).max()) > 24
+            if shows and float(np.abs(full[y, x].astype(float) - g).max()) <= 3:
+                continue
+            seen.append(p)
+        if not seen:
             continue
+        pts = [(int(p[0]), int(p[1])) for p in seen]
         px = np.array([ground_lines[y, x] for x, y in pts])
         r = ratio(laid(ln["ink"], ln["a"], px), px)
         # A stroke along the edge of a shape (the top of the sand, the surface of the sea) is read against one side or the
@@ -319,9 +349,7 @@ def measure_view(page: Any, rules: list[list[int]]) -> dict[str, list[dict[str, 
         own = ln.get("own")
         for k in (2, 4):
             sp = [
-                (int(p[k]), int(p[k + 1]))
-                for p in ln["pts"]
-                if len(p) > k and 0 <= int(p[k]) < w and 0 <= int(p[k + 1]) < h
+                (int(p[k]), int(p[k + 1])) for p in seen if len(p) > k and 0 <= int(p[k]) < w and 0 <= int(p[k + 1]) < h
             ]
             if sp:
                 spx = np.array([ground_lines[y, x] for x, y in sp])
