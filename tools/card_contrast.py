@@ -155,7 +155,10 @@ LINES = r"""([MARK, BAR, RULES]) => {
         if (pts.length) {
           e.setAttribute('data-cs', ++id);
           edge = id;
-          out.push({ id, kind: 'stroke', picto: picto(e), where: path(e), ink: stroke.slice(0, 3), a: +(stroke[3] * Number(st.strokeOpacity) * o).toFixed(3), width: +sw.toFixed(2), pts, dash: st.strokeDasharray !== 'none' });
+          // the edge of a filled shape carries its fill: a side that falls on that fill (its own, or a neighbour's of the same
+          // kind, a run of bars side by side) is not what the edge is read against
+          const own = fills && fill && st.fill !== 'none' && !st.fill.startsWith('url') && painted(e) ? [...fill.slice(0, 3), +(fill[3] * Number(st.fillOpacity) * o).toFixed(3)] : null;
+          out.push({ id, kind: 'stroke', picto: picto(e), where: path(e), ink: stroke.slice(0, 3), a: +(stroke[3] * Number(st.strokeOpacity) * o).toFixed(3), width: +sw.toFixed(2), pts, own, dash: st.strokeDasharray !== 'none' });
         }
       }
     }
@@ -286,7 +289,10 @@ def measure_view(page: Any, rules: list[list[int]]) -> dict[str, list[dict[str, 
         # A stroke along the edge of a shape (the top of the sand, the surface of the sea) is read against one side or the
         # other: its contrast is the better of its two sides, each the median of the points just past its edge. A line over
         # one ground has the same ground on both sides.
+        # The edge of a filled shape is not read against its own fill: a side point on a pixel of that fill (laid on whatever
+        # is under it) is left out, so a run of bars side by side is read by its outline.
         sides = []
+        own = ln.get("own")
         for k in (2, 4):
             sp = [
                 (int(p[k]), int(p[k + 1]))
@@ -295,7 +301,12 @@ def measure_view(page: Any, rules: list[list[int]]) -> dict[str, list[dict[str, 
             ]
             if sp:
                 spx = np.array([ground_lines[y, x] for x, y in sp])
-                sides.append(float(np.median(ratio(laid(ln["ink"], ln["a"], spx), spx))))
+                if own:
+                    # the fill as painted: its colour, moved by what shows through it (at most the rest of its opacity)
+                    near = np.abs(spx - np.asarray(own[:3], dtype=float)).max(axis=1) <= 8 + (1 - own[3]) * 120
+                    spx = spx[~near]
+                if len(spx):
+                    sides.append(float(np.median(ratio(laid(ln["ink"], ln["a"], spx), spx))))
         rule = any(max(abs(a - b) for a, b in zip(ln["ink"], c, strict=True)) <= 2 for c in rules)
         out_l.append(
             {
