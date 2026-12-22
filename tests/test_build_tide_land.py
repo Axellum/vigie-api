@@ -1,4 +1,4 @@
-"""The small lands the ocean tide grid takes for the sea, listed in the Home Assistant card (``tools/build_tide_land.py``)."""
+"""The lands the ocean tide grid takes for the sea, listed in the Home Assistant card (``tools/build_tide_land.py``)."""
 
 from __future__ import annotations
 
@@ -21,15 +21,19 @@ def decode(encoded: str) -> list[int]:
     return numbers
 
 
-def test_the_card_has_the_list_the_grid_and_the_borders_give() -> None:
+@pytest.fixture(scope="module")
+def listed() -> list[int]:
+    return build.quarters_on_land()
+
+
+def test_the_card_has_the_list_the_grid_and_the_borders_give(listed: list[int]) -> None:
     """A new grid or new borders need ``python tools/build_tide_land.py``."""
     held = build.LINE.search(build.CARD.read_text(encoding="utf-8"))
     assert held is not None
-    numbers = build.quarters_on_land()
-    assert decode(held.group(1)) == numbers
+    assert decode(held.group(1)) == listed
     drawn, _ = build.quarters_drawn()
-    assert set(numbers) <= set(drawn.tolist())
-    assert len(numbers) < 0.1 * len(drawn)  # the columns of the sea stay: only a few quarters go
+    assert set(listed) <= set(drawn.tolist())
+    assert len(listed) < 0.1 * len(drawn)  # the columns of the sea stay: only a few quarters go
 
 
 def quarter(lat: float, lon: float, side: str) -> int:
@@ -44,10 +48,14 @@ def quarter(lat: float, lon: float, side: str) -> int:
         (47.25, -3.0, "nw", True),  # Belle-Île
         (47.25, -3.0, "se", False),  # the sea south-east of it
         (46.0, -1.5, "ne", False),  # the sea west of Oléron
+        (47.5, -3.0, "nw", False),  # 0.6 % of land, the end of Quiberon: the column stays
+        (44.5, -1.25, "nw", False),  # the coast of the Landes, touched by its edge
     ],
 )
-def test_the_islands_are_in_the_list_and_the_sea_beside_them_is_not(lat: float, lon: float, side: str, on_land: bool) -> None:
-    assert (quarter(lat, lon, side) in build.quarters_on_land()) is on_land
+def test_the_islands_are_in_the_list_and_the_sea_beside_them_is_not(
+    listed: list[int], lat: float, lon: float, side: str, on_land: bool
+) -> None:
+    assert (quarter(lat, lon, side) in listed) is on_land
 
 
 def test_the_numbers_are_written_as_the_card_reads_them() -> None:
