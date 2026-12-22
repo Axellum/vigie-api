@@ -4500,6 +4500,8 @@ function pageHome(c) {
   const pill = snug && season ? seasonPill(c, 13, 18, true, '4px 12px') || quakePill(c, 13, 18, '4px 12px') : season;
   const tile = on('rain_hour') ? rainTile(c, W) : '';
   const gaps = [on('now'), on('sky_band'), !!tile, !!pill, hoursOn, daysOn].filter(Boolean).length - 1;
+  // Missing less than what the band on one line gives back: a pixel or two from each gap (a storm and an earthquake at once, 1 px over).
+  const near = line || rest <= 0 ? 0 : Math.min(2, Math.ceil(rest / Math.max(1, gaps)));
   const closer = c.wide || !deep ? 0 : Math.min(2, Math.ceil(deep / Math.max(1, gaps)));
   const flat = Math.min(18, Math.max(0, deep - closer * gaps));
   const H = { clouds: hoursBlock, classic: hoursClassic, sky: hoursSky }[sH] || hoursBlock, D = { clouds: daysBlock, classic: daysClassic, sky: daysSky }[sD] || daysBlock;
@@ -4513,7 +4515,7 @@ function pageHome(c) {
     const top = on('now') ? `<div class="duo" style="grid-template-columns:${left}px ${right}px">${homeNow(c, left, false)}${side(right)}</div>` : side(W);
     return `<div class="pile" style="gap:${snug ? 6 : 10}px">${top}${band}${on('now') ? gauges(c, 'rang') : ''}${hours}${days}</div>`;
   }
-  return `<div class="pile" style="gap:${snug ? 4 - closer : line ? 6 : 8}px">${on('now') ? homeNow(c, W) : ''}${band}${tile}${pill}${hours}${days}</div>`;
+  return `<div class="pile" style="gap:${snug ? 4 - closer : line ? 6 : 8 - near}px">${on('now') ? homeNow(c, W) : ''}${band}${tile}${pill}${hours}${days}</div>`;
 }
 
 // Outside France, the last earthquake near the place takes the line of the season when it is free: one line, shorter on a phone.
@@ -13343,10 +13345,11 @@ class VigieCard extends HTMLElement {
         try { full = pageHome(c); page.innerHTML = bare(full); refit = true; } catch (err) { console.error('Vigie card:', err); }
       }
     }
-    for (let i = 0; i < 6 && this._page === 'home' && c.homeFull; i++) {
+    for (let i = 0, was = Infinity; i < 8 && this._page === 'home' && c.homeFull; i++) {
       const over = page.scrollHeight - page.clientHeight;
       if (over <= 0) break;
-      c.squeeze = (c.squeeze || 0) + over;
+      c.squeeze = (c.squeeze || 0) + (over < was ? over : Math.max(over, 12)); // nothing given back by the last try: a larger step, to the next thing that gives
+      was = over;
       try { full = pageHome(c); page.innerHTML = bare(full); refit = true; } catch (err) { console.error('Vigie card:', err); break; }
     }
     if (sketch) page.innerHTML = full;
