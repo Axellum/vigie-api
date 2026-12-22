@@ -1,2 +1,2 @@
-- **The image stops cleanly when an answer is still under way**: the API gives it up after 4 seconds instead of being killed at 10, before
-  it had written what it writes when it stops.
+- **The image no longer waits without limit for an answer under way when it stops**: the API gives it up after 4 seconds, then writes what
+  it writes when it stops, instead of being killed at 10 seconds before that.

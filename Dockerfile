@@ -51,5 +51,6 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --start-interval=3s -
 # URL asked, positions included, in the journal of the container. Warnings and errors are still logged (tests/test_no_access_log.py).
 # --ws-max-size: a message of /v1/stream is read up to 4 KiB (app/stream_limits.py), not uvicorn's 16 MiB.
 # --timeout-graceful-shutdown: at a stop, uvicorn waits for the answers under way with no limit of its own; past 10 s podman and docker
-# kill the process, and what the API writes when it stops is lost. After 4 s the answers left are given up and the API stops cleanly.
+# kill the process, and what the API writes when it stops is lost. After 4 s the answers left are given up and the API writes it. Work
+# already handed to a thread is still waited for, after that.
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8080", "--no-access-log", "--log-level", "warning", "--ws-max-size", "4096", "--timeout-graceful-shutdown", "4"]

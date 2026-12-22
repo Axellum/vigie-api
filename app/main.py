@@ -3891,8 +3891,9 @@ async def websocket_stream(websocket: WebSocket) -> None:
                 await websocket.send_json({"event": "pong", "server_utc": int(time.time())})
             else:
                 await _handle_follow(websocket, msg)
-    except WebSocketDisconnect:
-        pass
+    except WebSocketDisconnect as gone:
+        if gone.code == CLOSE_TOO_BIG:  # the server itself refused the message (--ws-max-size), before it was read here
+            record_stream_refusal(REFUSED_SIZE)
     except Exception:  # the connection broke while it was written to
         log.debug("a connection of /v1/stream ended", exc_info=True)
     finally:

@@ -167,8 +167,9 @@ connexion.
 
 Le flux est borné (`app/stream_limits.py`) : 500 connexions à la fois pour l'instance (`VIGIE_STREAM_MAX_CONNECTIONS`), la suivante
 reçoit 503 avec `Retry-After` ; une connexion envoie 30 messages d'un coup, puis un par seconde, et elle est fermée au-delà (code
-1008), comme pour un message de plus de 4 096 caractères (code 1009). Aucune adresse n'est lue pour cela. `vigie_api_ws_refused_total`
-les compte.
+1008), comme pour un message de plus de 4 096 caractères (code 1009 ; 4 096 octets dans l'image). Aucune adresse n'est lue pour cela :
+un seul client pourrait donc prendre toutes les places, et les autres perdraient l'envoi, pas les vigilances (`GET /v1/vigilances`).
+`vigie_api_ws_refused_total` les compte.
 
 ## Valeurs inconnues
 

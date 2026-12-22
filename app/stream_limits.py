@@ -17,7 +17,7 @@ from typing import Optional
 from app import clock
 
 STREAM_MAX_CONNECTIONS_ENV = "VIGIE_STREAM_MAX_CONNECTIONS"
-# 25 were open on the public instance in December 2026.
+# Zero or a word that is not a number gives this default: the stream always has a bound.
 DEFAULT_STREAM_MAX_CONNECTIONS = 500
 # Seconds a client refused for want of room is asked to wait.
 STREAM_RETRY_AFTER_S = 300

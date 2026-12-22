@@ -100,7 +100,8 @@ async def test_a_handshake_that_fails_gives_its_place_back() -> None:
     assert hub._opening == 0 and hub.active_connections == []
 
 
-def test_a_client_that_sends_too_many_messages_is_closed(world: World) -> None:
+def test_a_client_that_sends_too_many_messages_is_closed(sim_clock: SimClock, world: World) -> None:
+    """The clock stands still: on a slow machine a second would pass, and give a message back."""
     before = refused(REFUSED_MESSAGES)
     with world.client.websocket_connect("/v1/stream") as socket:
         started(socket)
@@ -128,6 +129,18 @@ def test_a_message_too_long_closes_and_its_places_are_forgotten(world: World) ->
         assert closed.value.code == CLOSE_TOO_BIG
     assert refused(REFUSED_SIZE) == before + 1
     assert ws_hub.active_connections == [] and ws_hub.following == {}
+
+
+def test_a_message_the_server_refused_by_itself_is_counted(world: World) -> None:
+    """With the command of the image, uvicorn closes the connection (1009) before the application reads the message."""
+    before = refused(REFUSED_SIZE)
+    with world.client.websocket_connect("/v1/stream") as socket:
+        started(socket)
+        socket.close(code=CLOSE_TOO_BIG)
+    assert refused(REFUSED_SIZE) == before + 1
+    with world.client.websocket_connect("/v1/stream") as socket:
+        started(socket)
+    assert refused(REFUSED_SIZE) == before + 1  # an ordinary end counts nothing
 
 
 def test_the_allowance_comes_back_one_message_a_second(sim_clock: SimClock) -> None:

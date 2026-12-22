@@ -167,7 +167,8 @@ connection.
 
 The stream is bounded (`app/stream_limits.py`): 500 connections at once for the instance (`VIGIE_STREAM_MAX_CONNECTIONS`), the next
 one is answered 503 with `Retry-After`; a connection sends 30 messages at once, then one a second, and is closed past that (code
-1008), as it is for a message over 4,096 characters (code 1009). No address is read for it. `vigie_api_ws_refused_total` counts them.
+1008), as it is for a message over 4,096 characters (code 1009; 4,096 bytes in the image). No address
+is read for it, so one client could take every place: the others lose the push, not the warnings (`GET /v1/vigilances`). `vigie_api_ws_refused_total` counts them.
 
 ## Unknown values
 
