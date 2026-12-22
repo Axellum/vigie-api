@@ -490,7 +490,9 @@ def main(argv: list[str] | None = None) -> int:
                         document.querySelector('home-assistant').shadowRoot.appendChild(holder);
                     }""".replace("[STATION]", json.dumps([STATION])))
                     page.locator("vigie-card-editor ha-form").first.wait_for(timeout=30_000)
-                    try:  # its last field, the weather entity of the home, in Home Assistant's own entity picker
+                    # The weather entity of the home is in the last section, closed until a person opens it.
+                    page.locator("vigie-card-editor details:not([open]) > summary").last.click()
+                    try:  # that field, in Home Assistant's own entity picker
                         page.locator("vigie-card-editor ha-entity-picker").wait_for(timeout=30_000)
                     except PlaywrightTimeout:
                         problems.append(f"{name}/{theme}: the editor does not draw its field of the weather entity")
