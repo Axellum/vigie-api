@@ -8,16 +8,19 @@ and Tokyo. This script serves the built folder, opens it in Chromium (Playwright
 (`#FFFFFF`, Home Assistant's light card, and `#FAFAFA`, its light page) and in the dark theme on the demo's own (`#19232E`),
 at each width asked, and walks every page and tab: Home (in its three forecast styles), Details, Place (each of its tabs), Sea
 (each beach, Beach with and without what the sea is made of, Surf, Wind), Map (with the tide field of the public instance,
-in its Relief and Isolines styles) and Mountain (each tab).
+in its Relief and Isolines styles, in the card's view and over the whole coast) and Mountain (each tab).
 
 - A text is measured as the audit of 2026-12-20 did (WCAG 2.x relative luminance): its computed colour (with its opacity, and
   `fill` for an SVG text) is laid on each pixel of its box in a capture where every text is transparent; the median ratio of
   those pixels is its contrast. Under 4.5:1 it fails, whatever its size.
 - A line is an SVG shape that draws a stroke (a curve, an axis, a tick, a ring, a dash), a small filled SVG mark (a dot, a key of
   a legend, at most `MARK_PX` across) or a thin HTML bar (`BAR_PX` thick at most, no text of its own). Its colour is laid on the
-  pixels under points spread along it, in a capture where texts, strokes and those marks are transparent; the median is its
-  contrast. Under 3:1 it fails (WCAG 1.4.11), unless its colour is the palette's own rule or hollow (`filet`, `creux`: the
-  separators and the empty part of a gauge), which carry no meaning.
+  pixels under points spread along it, in a capture where texts, strokes and those marks are transparent, and on the pixels
+  just past each side of a stroke; the best of those three medians is its contrast (a stroke along the edge of a shape, the
+  top of the sand, reads against the side it stands out from). Under 3:1 it fails (WCAG 1.4.11), unless its colour is the
+  palette's own rule, hollow or ground (`filet`, `creux`, `sur`, the card's: the separators, the empty part of a gauge, the
+  casing that parts a line from what it crosses), which carry no meaning and stay in the ground it is laid on, or it belongs to
+  a drawing (a weather pictogram, the painted scene of the Sea page). The words of a disabled control are not measured.
 - The tide field of the Map page is drawn by MapLibre in a canvas: each of its line layers is shown alone, and every pixel it
   changes is compared with the same pixel without it (its colour and opacity laid on that pixel, the tenth percentile reported:
   the line's weakest stretch, without the anti-aliased edges).
@@ -67,7 +70,8 @@ TIDE_LAYERS = ("tide-field-contour", "tide-field-iso", "tide-field-bm", "tide-fi
 INSTANCE = "https://vigie.auxfilsdesidees.fr"
 AGENT = "vigie-card-contrast-check"
 
-# Texts, their boxes and their colours; the boxes covered, cut or scrolled away are left out (as the audit did).
+# Texts, their boxes and their colours; the boxes covered, cut or scrolled away are left out (as the audit did), and so are the
+# words of a disabled control.
 TEXTS = r"""() => {
   const c = document.querySelector('vigie-card'), sr = c.shadowRoot, out = [];
   const rgba = (s) => { const m = String(s).match(/rgba?\(([^)]+)\)/); if (!m) return null; const a = m[1].split(/[ ,/]+/).filter(Boolean).map(Number); return [a[0], a[1], a[2], a.length > 3 ? a[3] : 1]; };
@@ -79,6 +83,7 @@ TEXTS = r"""() => {
     if (!txt) continue;
     const el = n.parentElement, st = getComputedStyle(el);
     if (st.visibility === 'hidden' || st.display === 'none' || el.closest('style,script')) continue;
+    if (el.closest('button:disabled,[aria-disabled="true"]')) continue;  // a control that cannot be used (WCAG 1.4.3 leaves it out)
     const svg = el instanceof SVGElement;
     const col = rgba(svg ? st.fill : st.color);
     if (!col) continue;
@@ -99,8 +104,10 @@ TEXTS = r"""() => {
 }"""
 
 # Lines: SVG strokes (points spread along each shape), small filled SVG marks and thin HTML bars (their middle line). Each is
-# marked (`data-cc`) so the capture of the ground can hide it.
-LINES = r"""([MARK, BAR]) => {
+# marked (`data-cs` for a stroke, `data-cm` for a mark or a bar) so the capture of the ground can hide it. A stroke or a mark
+# in one of the colours that carry no meaning (`RULES`: a separator, a hollow, the card's own ground, the casing that parts a
+# line from what it crosses) is not measured and stays in that ground, as it is drawn.
+LINES = r"""([MARK, BAR, RULES]) => {
   const c = document.querySelector('vigie-card'), sr = c.shadowRoot, out = [];
   const root = sr.querySelector('.root') || sr;
   const rgba = (s) => { const m = String(s).match(/rgba?\(([^)]+)\)/); if (!m) return null; const a = m[1].split(/[ ,/]+/).filter(Boolean).map(Number); return [a[0], a[1], a[2], a.length > 3 ? a[3] : 1]; };
@@ -110,11 +117,19 @@ LINES = r"""([MARK, BAR]) => {
   const cls = (e) => (e.getAttribute && (e.getAttribute('class') || '').split(' ')[0]) || (e.tagName || '').toLowerCase();
   const path = (e) => { const p = []; for (let n = e, i = 0; n && n.nodeType === 1 && i < 4; n = n.parentElement, i++) p.push(cls(n)); return p.join('<'); };
   const inside = (x, y) => x >= 0 && y >= 0 && x < vw && y < vh;
-  const picto = (e) => { for (let n = e; n && n.nodeType === 1; n = n.parentElement) if (n instanceof SVGGElement && /^v[a-z]$/.test(n.getAttribute('class') || '')) return true; return false; };
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const rule = (rgb) => RULES.some((r) => r.every((v, i) => Math.abs(v - rgb[i]) <= 2));
+  // A fill is painted when the shape or one of its parents names it (a stroked line without a fill keeps the default black,
+  // which an open path does not show).
+  const painted = (e) => { for (let n = e; n && n.nodeType === 1 && !(n instanceof SVGSVGElement); n = n.parentElement) if (n.hasAttribute('fill') || (n.getAttribute('style') || '').includes('fill') || n.getAttribute('class')) return true; return false; };
+  // a weather pictogram (its group `v<letter>`) or the painted scene of the Sea page (`mc-scene`, hidden from assistive
+  // technologies): drawings, not marks that carry a value
+  const picto = (e) => { for (let n = e; n && n.nodeType === 1; n = n.parentElement) if ((n instanceof SVGGElement && /^v[a-z]$/.test(n.getAttribute('class') || '')) || n.classList.contains('mc-scene')) return true; return false; };
   // the box that clips this element (a strip that scrolls, a page): points outside it are not seen
   const clipOf = (e) => { for (let n = e.parentElement; n; n = n.parentElement) { const s = getComputedStyle(n); if (/(hidden|auto|scroll|clip)/.test(s.overflowX + s.overflowY) && !(n instanceof SVGElement)) return n.getBoundingClientRect(); } return null; };
   let id = 0;
   for (const e of root.querySelectorAll('path,line,polyline,polygon,circle,ellipse,rect')) {
+    const fills = e.tagName !== 'line' && e.tagName !== 'polyline';
     if (!shown(e) || e.closest('defs,clipPath,mask,pattern,marker,symbol')) continue;
     const st = getComputedStyle(e), o = opac(e);
     const stroke = rgba(st.stroke), fill = rgba(st.fill);
@@ -124,32 +139,35 @@ LINES = r"""([MARK, BAR]) => {
     const box = e.getBoundingClientRect();
     const clip = clipOf(e);
     const keep = (x, y) => inside(x, y) && (!clip || (x >= clip.left && x <= clip.right && y >= clip.top && y <= clip.bottom));
-    if (stroke && st.stroke !== 'none' && stroke[3] * Number(st.strokeOpacity) * o >= 0.12 && sw >= 0.75) {
+    if (stroke && st.stroke !== 'none' && !rule(stroke) && stroke[3] * Number(st.strokeOpacity) * o >= 0.12 && sw >= 0.75) {
       let len = 0; try { len = e.getTotalLength(); } catch (err) { len = 0; }
       if (len > 0) {
-        const n = Math.max(3, Math.min(24, Math.round(len * scale / 6))), pts = [];
+        const n = Math.max(3, Math.min(24, Math.round(len * scale / 6))), pts = [], off = sw / 2 + 2;
+        const at = (l) => { const p = e.getPointAtLength(clamp(l, 0, len)); return new DOMPoint(p.x, p.y).matrixTransform(ctm); };
         for (let i = 0; i < n; i++) {
-          const p = e.getPointAtLength(len * (i + 0.5) / n), q = new DOMPoint(p.x, p.y).matrixTransform(ctm);
-          if (keep(q.x, q.y)) pts.push([q.x, q.y]);
+          const l = len * (i + 0.5) / n, q = at(l), a = at(l - 1), b = at(l + 1);
+          const tx = b.x - a.x, ty = b.y - a.y, tn = Math.hypot(tx, ty) || 1, nx = -ty / tn, ny = tx / tn;
+          // the point on the line, and one on each side of it, just past its edge
+          if (keep(q.x, q.y)) pts.push([q.x, q.y, q.x + nx * off, q.y + ny * off, q.x - nx * off, q.y - ny * off]);
         }
         if (pts.length) {
-          e.setAttribute('data-cc', ++id);
+          e.setAttribute('data-cs', ++id);
           out.push({ id, kind: 'stroke', picto: picto(e), where: path(e), ink: stroke.slice(0, 3), a: +(stroke[3] * Number(st.strokeOpacity) * o).toFixed(3), width: +sw.toFixed(2), pts, dash: st.strokeDasharray !== 'none' });
         }
       }
     }
-    if (fill && st.fill !== 'none' && !st.fill.startsWith('url') && fill[3] * Number(st.fillOpacity) * o >= 0.12 && box.width > 0.5 && box.height > 0.5 && box.width <= MARK && box.height <= MARK) {
+    if (fills && fill && st.fill !== 'none' && !st.fill.startsWith('url') && !rule(fill) && painted(e) && fill[3] * Number(st.fillOpacity) * o >= 0.12 && box.width > 0.5 && box.height > 0.5 && box.width <= MARK && box.height <= MARK) {
       const x = box.left + box.width / 2, y = box.top + box.height / 2;
       if (keep(x, y)) {
-        if (!e.hasAttribute('data-cc')) e.setAttribute('data-cc', ++id);
-        out.push({ id: Number(e.getAttribute('data-cc')), kind: 'mark', picto: picto(e), where: path(e), ink: fill.slice(0, 3), a: +(fill[3] * Number(st.fillOpacity) * o).toFixed(3), width: +Math.min(box.width, box.height).toFixed(2), pts: [[x, y]] });
+        e.setAttribute('data-cm', ++id);
+        out.push({ id, kind: 'mark', picto: picto(e), where: path(e), ink: fill.slice(0, 3), a: +(fill[3] * Number(st.fillOpacity) * o).toFixed(3), width: +Math.min(box.width, box.height).toFixed(2), pts: [[x, y]] });
       }
     }
   }
   for (const e of root.querySelectorAll('*')) {
     if (e instanceof SVGElement || e.childElementCount || (e.textContent || '').trim() || !shown(e)) continue;
     const st = getComputedStyle(e), bg = rgba(st.backgroundColor), box = e.getBoundingClientRect();
-    if (!bg || bg[3] * opac(e) < 0.12 || st.backgroundImage !== 'none') continue;
+    if (!bg || bg[3] * opac(e) < 0.12 || st.backgroundImage !== 'none' || rule(bg)) continue;
     const thin = Math.min(box.width, box.height), long = Math.max(box.width, box.height);
     if (thin <= 0.5 || thin > BAR || long < 6) continue;
     const across = box.width >= box.height, pts = [], clip = clipOf(e);
@@ -158,19 +176,21 @@ LINES = r"""([MARK, BAR]) => {
       if (inside(x, y) && (!clip || (x >= clip.left && x <= clip.right && y >= clip.top && y <= clip.bottom))) pts.push([x, y]);
     }
     if (!pts.length) continue;
-    e.setAttribute('data-cc', ++id);
+    e.setAttribute('data-cm', ++id);
     out.push({ id, kind: 'bar', picto: false, where: path(e), ink: bg.slice(0, 3), a: +(bg[3] * opac(e)).toFixed(3), width: +thin.toFixed(2), pts });
   }
   return out;
 }"""
 
+CARD_GROUND = """() => { const m = getComputedStyle(document.getElementById('frame')).backgroundColor.match(/\\d+/g); return m.slice(0, 3).map(Number); }"""
 HIDE_TEXTS = "*{color:transparent!important;-webkit-text-fill-color:transparent!important}svg text,svg tspan{fill:transparent!important}"
 HIDE_LINES = (
     HIDE_TEXTS
-    + "svg *{stroke:transparent!important}[data-cc]{fill:transparent!important;background:transparent!important;background-color:transparent!important}"
+    + "[data-cs]{stroke:transparent!important}"
+    + "[data-cm]{fill:transparent!important;background:transparent!important;background-color:transparent!important}"
 )
 ADD_STYLE = """(css) => { const sr = document.querySelector('vigie-card').shadowRoot; const s = document.createElement('style'); s.id = 'cc-hide'; s.textContent = css; sr.appendChild(s); }"""
-DROP_STYLE = """() => { const sr = document.querySelector('vigie-card').shadowRoot; sr.getElementById('cc-hide')?.remove(); sr.querySelectorAll('[data-cc]').forEach((e) => e.removeAttribute('data-cc')); }"""
+DROP_STYLE = """() => { const sr = document.querySelector('vigie-card').shadowRoot; sr.getElementById('cc-hide')?.remove(); sr.querySelectorAll('[data-cs],[data-cm]').forEach((e) => { e.removeAttribute('data-cs'); e.removeAttribute('data-cm'); }); }"""
 
 
 def _lin(v: np.ndarray) -> np.ndarray:
@@ -208,7 +228,7 @@ def palette_rules(card: Path, theme: str) -> list[list[int]]:
     """The palette's colours that carry no meaning, as RGB: the separators (`filet`), a gauge's hollow (`creux`) and the card's
     own ground (`sur`, the casing that parts a line from what it crosses). Read from the card's source (a module: its
     `PALETTES` is not seen from the page)."""
-    text = card.read_text(encoding="latin-1")
+    text = card.read_text(encoding="utf-8")
     block = text[text.index("const PALETTES = {") :]
     block = block[: block.index("\n};")]
     part = block[block.index("light: {") :] if theme == "light" else block[: block.index("light: {")]
@@ -227,7 +247,7 @@ def measure_view(page: Any, rules: list[list[int]]) -> dict[str, list[dict[str, 
     page.evaluate(ADD_STYLE, HIDE_TEXTS)
     ground = capture(page)
     page.evaluate(DROP_STYLE)
-    lines = page.evaluate(LINES, [MARK_PX, BAR_PX])
+    lines = page.evaluate(LINES, [MARK_PX, BAR_PX, rules])
     page.evaluate(ADD_STYLE, HIDE_LINES)
     ground_lines = capture(page)
     page.evaluate(DROP_STYLE)
@@ -255,11 +275,24 @@ def measure_view(page: Any, rules: list[list[int]]) -> dict[str, list[dict[str, 
         )
     out_l = []
     for ln in lines:
-        pts = [(int(x), int(y)) for x, y in ln["pts"] if 0 <= int(x) < w and 0 <= int(y) < h]
+        pts = [(int(p[0]), int(p[1])) for p in ln["pts"] if 0 <= int(p[0]) < w and 0 <= int(p[1]) < h]
         if not pts:
             continue
         px = np.array([ground_lines[y, x] for x, y in pts])
         r = ratio(laid(ln["ink"], ln["a"], px), px)
+        # A stroke along the edge of a shape (the top of the sand, the surface of the sea) is read against one side or the
+        # other: its contrast is the better of its two sides, each the median of the points just past its edge. A line over
+        # one ground has the same ground on both sides.
+        sides = []
+        for k in (2, 4):
+            sp = [
+                (int(p[k]), int(p[k + 1]))
+                for p in ln["pts"]
+                if len(p) > k and 0 <= int(p[k]) < w and 0 <= int(p[k + 1]) < h
+            ]
+            if sp:
+                spx = np.array([ground_lines[y, x] for x, y in sp])
+                sides.append(float(np.median(ratio(laid(ln["ink"], ln["a"], spx), spx))))
         rule = any(max(abs(a - b) for a, b in zip(ln["ink"], c, strict=True)) <= 2 for c in rules)
         out_l.append(
             {
@@ -272,7 +305,9 @@ def measure_view(page: Any, rules: list[list[int]]) -> dict[str, list[dict[str, 
                 "rule": rule,
                 "picto": bool(ln.get("picto")),
                 "ground": hexa(px.mean(axis=0)),
-                "ratio": round(float(np.median(r)), 2),
+                "ratio": round(max([float(np.median(r)), *sides]), 2),
+                "under": round(float(np.median(r)), 2),
+                "sides": [round(v, 2) for v in sides],
                 "min": round(float(r.min()), 2),
                 "at": [pts[0][0], pts[0][1]],
             }
@@ -339,8 +374,61 @@ def canvas_box(page: Any) -> tuple[int, int, int, int]:
     return int(b[0]) + 1, int(b[1]) + 1, int(b[2]) - 2, int(b[3]) - 2
 
 
+# The view of the whole of France's Atlantic and Channel coasts: the fronts of the tide (high water, low water, in one and two
+# hours) lie somewhere along them, seldom in the view of one town.
+WIDE_VIEW = {"center": [-2.6, 47.2], "zoom": 5.2}
+
+
 def measure_tides(page: Any) -> list[dict[str, Any]]:
-    """Each tide layer of each style alone, against the map without it, pixel by pixel."""
+    """Each tide layer of each style alone, against the map without it, pixel by pixel: in the card's view, then in a view of
+    the whole coast."""
+    out = []
+    for view in ("card", "coast"):
+        if view == "coast":
+            page.evaluate("(v) => document.querySelector('vigie-card')._gl.jumpTo(v)", WIDE_VIEW)
+            page.wait_for_timeout(4000)
+        out += [{"zoom": view, **r} for r in measure_tide_styles(page)]
+    return out
+
+
+# The tide's lines, each alone: the fronts in one and two hours (one layer) one kind at a time, as each has its own width and
+# opacity.
+TIDE_PARTS = (
+    ("tide-field-contour", None),
+    ("tide-field-iso", "iso1"),
+    ("tide-field-iso", "iso2"),
+    ("tide-field-bm", None),
+    ("tide-field-pm", None),
+    ("tide-field-ribbon", None),
+)
+# the casing of the light theme and the glow of high water go with their line (each is drawn under it)
+TIDE_UNDER = {
+    "tide-field-iso": "tide-field-casing",
+    "tide-field-bm": "tide-field-casing",
+    "tide-field-pm": "tide-field-pm-glow",
+}
+SET_KIND = """([ids, kind]) => { const m = document.querySelector('vigie-card')._gl; const out = {};
+  for (const id of ids) if (m.getLayer(id)) { out[id] = m.getFilter(id); if (kind) m.setFilter(id, ['all', out[id], ['==', ['get', 'kind'], kind]]); }
+  return out; }"""
+PUT_FILTERS = """(filters) => { const m = document.querySelector('vigie-card')._gl; for (const [id, f] of Object.entries(filters)) if (m.getLayer(id)) m.setFilter(id, f); }"""
+
+
+def at_kind(value: Any, kind: str | None) -> float:
+    """A paint value of a line for one kind (`['match', ['get', 'kind'], 'iso1', 1.7, 1.3]`), the largest if no kind."""
+    if isinstance(value, (int, float)):
+        return float(value)
+    if isinstance(value, list) and value and value[0] == "match":
+        pairs, default = value[2:-1], value[-1]
+        for i in range(0, len(pairs), 2):
+            if pairs[i] == kind:
+                return float(pairs[i + 1])
+        if kind:
+            return float(default)
+        return max(float(v) for v in [*pairs[1::2], default])
+    return 1.0
+
+
+def measure_tide_styles(page: Any) -> list[dict[str, Any]]:
     out = []
     for style in TIDE_STYLES:
         page.evaluate("(s) => document.querySelector('vigie-card')._tideChooseStyle(s)", style)
@@ -348,45 +436,39 @@ def measure_tides(page: Any) -> list[dict[str, Any]]:
         x, y, w, h = canvas_box(page)
         show_only(page, None)
         bare = capture(page)[y : y + h, x : x + w].astype(int)
-        for layer in TIDE_LAYERS:
+        for layer, kind in TIDE_PARTS:
+            under_layer = TIDE_UNDER.get(layer)
+            filters = page.evaluate(SET_KIND, [[layer, *([under_layer] if under_layer else [])], kind])
+            # the line is read against its casing where it has one (the light theme's), else against the map
+            cased = bare
+            if under_layer:
+                show_only(page, under_layer)
+                cased = capture(page)[y : y + h, x : x + w].astype(int)
             show_only(page, layer)
-            # the casing of the light theme goes with its line (it is drawn under it)
-            if layer in ("tide-field-iso", "tide-field-bm"):
+            if under_layer:
                 page.evaluate(
-                    "() => { const m = document.querySelector('vigie-card')._gl; if (m.getLayer('tide-field-casing')) m.setLayoutProperty('tide-field-casing', 'visibility', 'visible'); }"
-                )
-            if layer == "tide-field-pm":
-                page.evaluate(
-                    "() => { const m = document.querySelector('vigie-card')._gl; if (m.getLayer('tide-field-pm-glow')) m.setLayoutProperty('tide-field-pm-glow', 'visibility', 'visible'); }"
+                    "(id) => { const m = document.querySelector('vigie-card')._gl; if (m.getLayer(id)) m.setLayoutProperty(id, 'visibility', 'visible'); }",
+                    under_layer,
                 )
             page.wait_for_timeout(500)
             drawn = capture(page)[y : y + h, x : x + w].astype(int)
-            changed = np.abs(drawn - bare).sum(axis=2) > 24
+            page.evaluate(PUT_FILTERS, filters)
+            changed = np.abs(drawn - cased).sum(axis=2) > 24
             paint = tide_paint(page, layer)
             n = int(changed.sum())
-            row = {"style": style, "layer": layer, "pixels": n, "paint": paint}
+            row = {"style": style, "layer": layer + (f":{kind}" if kind else ""), "pixels": n, "paint": paint}
             if n >= 20:
                 inks = paint["color"]
                 inks = (
                     [inks] if isinstance(inks, str) else [v for v in json.dumps(inks).split('"') if v.startswith("#")]
                 )
-                opacity = paint["opacity"]
-                alpha = (
-                    float(opacity)
-                    if isinstance(opacity, (int, float))
-                    else max(
-                        float(v)
-                        for v in json.dumps(opacity).replace("[", ",").replace("]", ",").split(",")
-                        if v.strip().replace(".", "", 1).isdigit() and float(v) <= 1
-                    )
-                )
-                ground = bare[changed]
+                alpha = at_kind(paint["opacity"], kind)
+                ground, under = bare[changed], cased[changed]
+                order = np.argsort(_lin(ground.astype(float)) @ np.array([0.2126, 0.7152, 0.0722]))
                 for ink in inks:
                     rgb = [int(ink[i : i + 2], 16) for i in (1, 3, 5)]
-                    # where the line's own casing or glow lies under it, the ground is that casing (light theme)
-                    under = drawn[changed] if layer in ("tide-field-iso", "tide-field-bm", "tide-field-pm") else ground
                     r = ratio(laid(rgb, alpha, ground), ground)
-                    r_cased = ratio(laid(rgb, alpha, under), under) if under is not ground else r
+                    r_cased = ratio(laid(rgb, alpha, under), under)
                     row.setdefault("inks", []).append(
                         {
                             "ink": ink,
@@ -394,6 +476,8 @@ def measure_tides(page: Any) -> list[dict[str, Any]]:
                             "p10": round(float(np.percentile(r, 10)), 2),
                             "median": round(float(np.median(r)), 2),
                             "p10_on_casing": round(float(np.percentile(r_cased, 10)), 2),
+                            # the ground under the line, darkest, middle and lightest tenth (by luminance)
+                            "ground": [hexa(ground[order[int(q * (len(order) - 1))]]) for q in (0.1, 0.5, 0.9)],
                         }
                     )
             out.append(row)
@@ -485,6 +569,8 @@ def open_demo(browser: Any, base: str, place: str, theme: str, width: int, groun
     if ground:
         page.evaluate("(g) => document.getElementById('frame').style.setProperty('--ha-card-background', g)", ground)
     if width != 480:
+        # the demo's page is at most 1,120 px wide: a wider card (a panel view of a 1,280 px window) needs it wider
+        page.add_style_tag(content=".page{max-width:none!important}")
         set_width(page, width)
     page.wait_for_timeout(300)
     return context, page, errors
@@ -497,6 +583,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--widths", type=int, nargs="+", default=[480, 1280])
     parser.add_argument("--themes", nargs="+", default=["light", "dark"], choices=["light", "dark"])
     parser.add_argument("--places", nargs="+", default=list(PLACES), choices=list(PLACES))
+    parser.add_argument("--pages", nargs="+", help="only these pages (home, details, place, sea, map, mountain)")
     parser.add_argument("--no-tides", action="store_true", help="do not measure the tide field of the Map page")
     parser.add_argument("--shots", action="store_true", help="write a capture of each view")
     args = parser.parse_args(argv)
@@ -522,7 +609,10 @@ def main(argv: list[str] | None = None) -> int:
                         if meta:
                             page.evaluate(PATCH_TIDE, meta)
                         rules = palette_rules(args.site / "vigie-card.js", theme)
-                        for name, show in views(page, place, PLACES[place]):
+                        # the card's own ground too (`--vc-carte`): the casing of a line or of a dot is drawn in it
+                        rules.append(page.evaluate(CARD_GROUND))
+                        pages = tuple(x for x in PLACES[place] if not args.pages or x in args.pages)
+                        for name, show in views(page, place, pages):
                             if not show():
                                 continue
                             tag = f"{scheme}/{width}/{place}/{name}"
@@ -554,7 +644,7 @@ def main(argv: list[str] | None = None) -> int:
             if ln["ratio"] < LINE_MIN and not ln["rule"] and not ln["picto"]
         ),
         *(
-            {"what": "tide", "view": t["view"], "style": t["style"], "layer": t["layer"], **i}
+            {"what": "tide", "view": t["view"], "zoom": t["zoom"], "style": t["style"], "layer": t["layer"], **i}
             for t in report["tides"]
             for i in t.get("inks", [])
             if max(i["p10"], i["p10_on_casing"]) < LINE_MIN
