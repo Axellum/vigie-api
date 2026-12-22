@@ -92,6 +92,17 @@ WIDE_WIDTHS = (640, 660, 700, 780, 830, 880, 960)
 LONG_PILL = r"""(c) => { const w = c._data.warnings || {}; c._dataKept = c._data;
   c._data = { ...c._data, warnings: { ...w, max_level: 'orange', vigilances: [{ id: 'fit', level: 'orange', phenomenon: 'coastal' }] } };
   c._render(); }"""
+# A long name of a place, whole in the head of a page beside the longest pill, on a phone's card and on a wide one ("Chamonix-Mont-Bl…" on
+# a phone of 360 px, seen on 2026-12-22): measured by a Range, and on its two lines.
+LONG_NAMES = ("Saint-Jean-de-Luz", "Chamonix-Mont-Blanc")
+NAME_WIDTHS = (360, 412, 700, 960)
+NAME_CUT = r"""(c) => {
+  const e = c.shadowRoot.querySelector('.entete .lieu>span,.entete .lh>b');
+  if (!e) return ['no name of the place in the head'];
+  const r = document.createRange(); r.selectNodeContents(e);
+  return r.getBoundingClientRect().width > e.getBoundingClientRect().width + 0.5 || e.scrollHeight > e.clientHeight + 1
+    ? [`the name of the place is cut: ${e.textContent}`] : [];
+}"""
 # Narrower, the card may end a long word with an ellipsis (it still fits, and puts nothing past its edges).
 STRICT_FROM = 340
 # The Sea page is measured from a phone's card up (the widget of the Windows app, 300 px, shows the home page only).
@@ -374,6 +385,23 @@ def main(argv: list[str] | None = None) -> int:
                         )
                     card.evaluate("(c) => { c._data = c._dataKept; c._render(); }")
                     print(f"{place} {lang} wide, long pill: {' '.join(row)}")
+                    # Long names of a place, on the home page and on another (its head has no clock), with the longest pill.
+                    if place == "chamonix":
+                        named = card.evaluate("(c) => c._config")
+                        row = []
+                        for i, name in enumerate(LONG_NAMES):
+                            card.evaluate("(c, [o, name]) => c.setConfig({ ...o, name })", [named, name])
+                            card.evaluate(LONG_PILL)
+                            for width in NAME_WIDTHS:
+                                set_width(page, width)
+                                for shown in ("details", "home"):
+                                    card.evaluate("(c, to) => c._go(to)", shown)
+                                    found = card.evaluate(NAME_CUT) + card.evaluate(HEAD_CLASH)
+                                    stem = f"{place}_{lang}_name{i + 1}_{shown}_{width}"
+                                    row.append(f"{width}:{judge(page, width, stem, found, args.out, problems)}")
+                            card.evaluate("(c) => { c._data = c._dataKept; }")
+                        card.evaluate("(c, o) => c.setConfig(o)", named)
+                        print(f"{place} {lang} long names: {' '.join(row)}")
                     # The home page again in its other settings (`VARIANTS`), judged the same way; then the card's own again.
                     own = card.evaluate("(c) => c._config")
                     for style, settings in VARIANTS:

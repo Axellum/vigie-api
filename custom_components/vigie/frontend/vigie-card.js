@@ -25,6 +25,9 @@ const PAGE_IDS = ['home', 'details', 'place', 'sea', 'map', 'mountain'];
 // page: the map of an old page to its tab.
 const PAGE_ALIAS = { alerts: 'risks', place: 'summary', normal: 'climate' };
 const placeId = (p) => (PAGE_ALIAS[p] ? 'place' : p);
+// The tab of the Place page a link of the card names (`data-go`): those of the old pages, and `water`, Water & Soil, which was never a
+// page and is not one of a configuration.
+const PLACE_LINK = { ...PAGE_ALIAS, water: 'water' };
 // The pages of a configuration, the old ones read as the Place page, once, in the order of their first mention.
 const pagesOf = (list) => [...new Set((Array.isArray(list) ? list : []).map(placeId))].filter((p) => PAGE_IDS.includes(p));
 // Whether the card has the Place page (the warnings of the home page open its Risks tab: `data-go="alerts"`, the old name of the link).
@@ -1521,10 +1524,10 @@ function moment(c, m, scale = 1) {
 }
 function momentOfPoint(c) {
   const cur = c.point?.current || {};
-  const hourly = currentHours(c);
   const coords = c.point?.coordinates;
-  let isDay = hourly.length && typeof hourly[0].is_day === 'boolean' ? hourly[0].is_day : null;
-  if (isDay === null && num(coords?.lat) && num(coords?.lon)) isDay = sunUp(coords.lat, coords.lon, c.now);
+  // Day or night now: the sun at the place at this minute. The hour's own `is_day` is the one of its start: "Clear night" and a moon
+  // stayed up to an hour after the sunrise (8:30 for a sun up since 8:07, Chamonix, 2026-12-22). It answers without a place.
+  const isDay = num(coords?.lat) && num(coords?.lon) ? sunUp(coords.lat, coords.lon, c.now) : currentHours(c)[0]?.is_day ?? null;
   const kind = atNight(wmoKind(cur.weather_code), isDay);
   let label = WMO[c.lang]?.[cur.weather_code] ?? null;
   if (isDay === false && cur.weather_code === 0) label = c.lang === 'fr' ? 'Nuit claire' : 'Clear night';
@@ -1946,14 +1949,15 @@ function seasonItems(c) {
 }
 
 const toneColour = (c, tone) => (tone === 'neutre' ? c.P.t2 : c.P[tone]);
-// The home page: the strongest line, "+n" for the others; it opens Alerts. On a phone the detail goes when "+n" is there.
+// The home page: the strongest line, "+n" for the others; it opens the tab of the Place page that says it in full: Water & Soil for
+// the drought and the soils (`OF_WATER`, which Risks leaves out), Risks for the others. On a phone the detail goes when "+n" is there.
 function seasonPill(c, fs, g, inline, pad = '') {
   const items = seasonItems(c);
   if (!items.length) return '';
   const it = items[0], col = toneColour(c, it.tone), neutral = it.tone === 'neutre', more = items.length - 1;
   const plus = more ? ` <span class="plus" style="background:${alpha(neutral ? c.P.t3 : col, 0.25)};color:${col}">+${more}</span>` : '';
   const det = it.det && !(more && inline) ? (inline ? ` <span class="det" style="font-size:${fs - 1}px">· ${it.det}</span>` : `<small>${it.det}</small>`) : '';
-  const go = lieuOn(c) ? ' data-go="alerts"' : '';
+  const go = lieuOn(c) ? ` data-go="${OF_WATER.includes(it.id) ? 'water' : 'alerts'}"` : '';
   const bg = neutral ? 'transparent' : alpha(col, 0.2), bd = neutral ? c.P.filet : alpha(col, 0.65);
   return `<button class="puce"${go} style="font-size:${fs}px;${pad ? `padding:${pad};` : ''}background:${bg};border-color:${bd}">${glyph(it.glyph, g, col, 2.2)}<span class="tx">${it.pill}${plus}${det}</span></button>`;
 }
@@ -7532,8 +7536,10 @@ svg{display:block;overflow:visible} svg text{font-family:inherit}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer;text-align:left}
 .entete{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}
 .entete.mur{justify-content:flex-start;gap:16px}
+.entete.mur .lieu{flex:none;max-width:25%}
 .lieu{display:flex;align-items:center;gap:6px;font-weight:700;min-width:0;color:var(--vc-texte)}
 .lieu span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lieu>span.deux,.lh>b.deux{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow-wrap:anywhere;line-height:1.1}
 .maj{font-size:13px;color:var(--vc-t3);white-space:nowrap}
 .pastille{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:5px 12px 5px 9px;font-weight:700;white-space:nowrap}
 .nav{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:3px;padding:3px;border-radius:14px;background:var(--vc-piste);border:1.5px solid var(--vc-filet);margin:12px 0 16px}
@@ -7986,6 +7992,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .vigie-pin svg.pi{flex:none;width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .vigie-pin .ptd{color:var(--s-accent)}
 .fav{position:absolute;pointer-events:none;z-index:4;filter:drop-shadow(0 1px 1px rgba(0,0,0,.5))}
+.fiche:focus{outline:none}
 .fiche{position:absolute;left:8px;right:8px;bottom:8px;z-index:5;max-width:440px;box-sizing:border-box;background:var(--vc-carte);border:1.5px solid var(--vc-filet);border-radius:14px;padding:12px 12px 10px;display:flex;flex-direction:column;gap:8px;box-shadow:0 6px 18px rgba(0,0,0,.35);line-height:normal;color:var(--vc-texte)}
 .fiche .fh{display:flex;align-items:flex-start;gap:8px}
 .fiche .fn{flex:1 1 auto;min-width:0}
@@ -12434,14 +12441,59 @@ class VigieCard extends HTMLElement {
   }
 
   _go(page) {
-    const to = placeId(page);
+    const old = page !== 'place' && PLACE_LINK[page], to = old ? 'place' : page;
     if (!this._visible?.includes(to)) return;
     if (to === 'map') this._glRetry = true; // a map that could not load is tried again
-    // The Place page opens on its Summary (on the tab of the old page a link names: `alerts`, `normal`).
-    const old = page !== 'place' && PAGE_ALIAS[page];
+    // The Place page opens on its Summary (on the tab a link names: `alerts`, `normal`, `water`).
     if (to === 'place' && (this._page !== 'place' || old)) this._placeView = old || this._config?._tab || null;
     page = to;
     this._page = page; this._touched = Date.now(); this._defil = {}; this._render(); // a page shows its strips from now
+  }
+
+  // A key pressed on the card: the left and right arrows change the page, Escape closes what is open over it.
+  _key(ev) {
+    const on = (sel) => !!ev.target.closest?.(sel);
+    // A key typed in the name is the name's: not a change of page, nor a shortcut of Home Assistant.
+    if (on('[data-name-input]')) {
+      ev.stopPropagation();
+      if (ev.key === 'Enter') { ev.preventDefault(); this._nameKeep(); } else if (ev.key === 'Escape') { this._naming = null; this._render(); }
+      return;
+    }
+    if (ev.key === 'Escape') { if (this._closeOpen()) { ev.preventDefault(); ev.stopPropagation(); } return; }
+    if (on('input')) { ev.stopPropagation(); return; } // a cursor (an hour of the sea, of the mountain, of the tide, an image of the radar) moves
+    if ((ev.key !== 'ArrowRight' && ev.key !== 'ArrowLeft') || ev.altKey || ev.ctrlKey || ev.metaKey) return; // Alt and the left arrow is "back" in a browser
+    if (on('.defil,.vt-moments')) { this._touched = Date.now(); return; } // a strip scrolls, as any box that does
+    const pages = this._visible || [], i = pages.indexOf(this._page);
+    const next = pages[clamp(i + (ev.key === 'ArrowRight' ? 1 : -1), 0, pages.length - 1)];
+    if (next && next !== this._page) this._go(next);
+  }
+
+  // Closes the last thing opened over the page, one at a time: the menu of the places, then on the map the menu of the layers, the form
+  // or the question of a kept place, the list of the places, the sheet. False when nothing is open.
+  _closeOpen() {
+    if (this._atMenuOpen) this._atMenuOpen = false;
+    else if (this._page !== 'map') return false;
+    else if (this._mapMenu) this._mapMenu = false;
+    else if (this._naming || this._removing) { this._naming = null; this._removing = null; } else if (this._placesOpen) this._placesOpen = false;
+    else if (this._mapSel) { this._mapSelect(null); return true; } else return false;
+    this._touched = Date.now(); this._render();
+    return true;
+  }
+
+  // What takes the focus back after a drawing, which replaces the element that had it: the same strip, the same button of a menu, the
+  // sheet of the map, the page itself, and the tab of the open page for the tabs, or for a link that led to another page. Null:
+  // nothing to give back.
+  _focusKept() {
+    const el = this.shadowRoot.activeElement, moved = !!this._drawnPage && this._drawnPage !== this._page;
+    if (!el?.closest) return null;
+    const tab = '.nav [aria-selected="true"]';
+    if (el.closest('.nav')) return tab;
+    if (el.matches('.page')) return '.page';
+    if (el.matches('.defil') && !moved) return `.defil[data-defil="${el.dataset.defil}"]`;
+    const menu = ['data-at-menu', 'data-layers', 'data-places'].find((a) => el.hasAttribute(a));
+    if (menu && !moved) return `[${menu}]`;
+    if (el.closest('.carte-zone,.fiche') && !moved) return '.fiche'; // the sheet opened from a pin is a dialog: it takes the focus
+    return moved ? tab : null;
   }
 
   // A drawing asked by what comes back on its own (an answer of Home Assistant, a subscription, the fonts): made once, before the
@@ -12640,15 +12692,7 @@ class VigieCard extends HTMLElement {
         const next = pages[clamp(i + (dx < 0 ? 1 : -1), 0, pages.length - 1)];
         if (next && next !== this._page) this._go(next);
       });
-      root.addEventListener('keydown', (ev) => {
-        if (ev.target.closest?.('[data-marine-range],[data-mtn-range],[data-tide-hour]')) { ev.stopPropagation(); return; }
-        // A key typed in the name is the name's: not a change of page, nor a shortcut of Home Assistant.
-        if (ev.target.closest?.('[data-name-input]')) {
-          ev.stopPropagation();
-          if (ev.key === 'Enter') { ev.preventDefault(); this._nameKeep(); } else if (ev.key === 'Escape') { this._naming = null; this._render(); }
-          return;
-        }
-        if (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft') { const pages = this._visible || [], i = pages.indexOf(this._page); const next = pages[clamp(i + (ev.key === 'ArrowRight' ? 1 : -1), 0, pages.length - 1)]; if (next) this._go(next); } });
+      root.addEventListener('keydown', (ev) => this._key(ev));
     }
     const root = this.shadowRoot.querySelector('.root');
     // The blocks are drawn to the pixel: the width inside the border of ha-card (1 px each side by default). Read here before the
@@ -12788,6 +12832,8 @@ class VigieCard extends HTMLElement {
     // <svg/> is left as it is). A page that fits at once, as most do, is laid down whole at once.
     const fitKey = `${width}|${c.lang}`, sketch = this._page === 'home' && c.inFrance && this._refit === fitKey;
     let full = body, refit = false;
+    const focusKept = this._focusKept();
+    this._drawnPage = this._page;
     const bare = (html) => (sketch ? html.replace(/<svg(\s[^>]*[^/>])?>[\s\S]*?<\/svg>/g, (m, attrs) => `<svg${attrs || ''}></svg>`) : html);
     root.innerHTML = `${top}${menu}<div class="page" tabindex="0">${bare(body)}</div>`;
     // The head of the home page cut (a long name of the place, a narrow card, a longer date in English): drawn again without
@@ -12865,6 +12911,24 @@ class VigieCard extends HTMLElement {
         root.querySelector('.nav').outerHTML = nav(c, visible, this._page, mode);
         if (!cramped()) break;
       }
+    }
+    // The name of the place cut by its ellipsis (a long one beside "Updated at", the pill of a warning or the tabs of a wide card:
+    // "Chamonix-Mont-Blanc" on a phone of 360 px, "Saint-Jean-de-Luz" on a card of 960 px, 2026-12-22): the time of the answer in
+    // short, the smaller pill of the home page, then the name smaller, by a quarter at most and not under 13 px, then on two lines;
+    // still cut, it is whole in its title. On a wide card the tabs give way to it (`.entete.mur .lieu`), as on the home page.
+    const nameEl = root.querySelectorAll('.entete .lieu>span,.entete .lh>b')[0];
+    if (nameEl) {
+      const nameCut = () => {
+        const r = document.createRange(); r.selectNodeContents(nameEl);
+        return r.getBoundingClientRect().width > nameEl.getBoundingClientRect().width + 0.5 || nameEl.scrollHeight > nameEl.clientHeight + 1;
+      };
+      const maj = root.querySelectorAll('.entete .maj')[0], read = c.data?.read_utc;
+      if (maj && nameCut()) maj.textContent = c.t('updated_short', { t: c.hm(read) });
+      if (nameCut()) root.querySelectorAll('.entete .pastille')[0]?.classList.add('petite');
+      const size = parseFloat(getComputedStyle(nameEl).fontSize);
+      for (const k of [0.92, 0.84, 0.76]) { if (size * k < 13 || !nameCut()) break; nameEl.style.fontSize = `${r1(size * k)}px`; }
+      if (nameCut()) nameEl.classList.add('deux');
+      if (nameCut()) nameEl.title = nameEl.textContent;
     }
     // The tiles of the Mountain page cut a word (a level of danger longer in English, a wider font): the avalanches on the
     // whole width, the others under them.
@@ -12958,6 +13022,12 @@ class VigieCard extends HTMLElement {
       const left = this._defil?.[strip.dataset.defil];
       if (left) strip.scrollLeft = left;
       defilEdges(strip);
+    }
+    // At the keyboard, a drawing (a page changed, new data) took the focus away: the next Tab started again from the top.
+    if (focusKept && !this.shadowRoot.activeElement) {
+      const back = root.querySelector(focusKept) || page;
+      if (focusKept === '.fiche' && back !== page) back.tabIndex = -1; // reached by the card, not a stop of Tab
+      back.focus?.({ preventScroll: true });
     }
   }
 }
