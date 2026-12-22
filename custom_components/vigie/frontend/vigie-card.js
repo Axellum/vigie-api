@@ -900,7 +900,7 @@ const EDITOR_TEXT = {
     beaches_help: 'Jusqu\u2019à 6 spots à moins de 60 km, chacun dans un onglet de la page Mer ; sans plage cochée, la page Mer montre le spot ci-dessous.',
     beaches_kept_help: 'Jusqu\u2019à 6 plages, chacune dans un onglet de la page Mer : les spots à moins de 60 km, et ceux gardés d\u2019une étoile sur la page Carte. La liste vaut pour tous les écrans de ce lieu et s\u2019enregistre tout de suite ; sans plage, la page Mer montre le spot ci-dessous.',
     spot: 'Sans plage cochée : spot de la page Mer', spot_auto: 'Le plus proche (moins de 20 km)', spot_none: 'Aucun',
-    weather_entity: 'Hors de France : entité météo de la maison', weather_entity_help: 'Pour l\u2019accueil d\u2019un lieu hors de France ; sans elle, l\u2019accueil montre les alertes, les séismes et la marée.',
+    weather_entity: 'Hors de France : entité météo de la maison', weather_entity_help: 'Hors de France, montre cette entité sur l\u2019accueil à la place de la météo de Vigie. Vide\u00a0: l\u2019accueil complet, comme en France.',
     icon_style: 'Style des icônes météo', icon_style_help: 'Les icônes de l\u2019écran Meridien, en quatre styles ; leurs couleurs suivent le thème clair ou sombre.',
     icons_meridien: 'Meridien (celles de l\u2019écran)', icons_line: 'Trait', icons_duo: 'Duo', icons_badge: 'Pastille',
     hours_style: 'Style des heures de l\u2019accueil', days_style: 'Style des jours de l\u2019accueil',
@@ -930,7 +930,7 @@ const EDITOR_TEXT = {
     beaches_help: 'Up to 6 spots within 60 km, each in a tab of the Sea page; with no beach ticked, the Sea page shows the spot below.',
     beaches_kept_help: 'Up to 6 beaches, each in a tab of the Sea page: the spots within 60 km, and those kept with a star on the Map page. The list is the same on every screen of this place and is saved at once; with no beach, the Sea page shows the spot below.',
     spot: 'With no beach ticked: spot of the Sea page', spot_auto: 'The nearest (within 20 km)', spot_none: 'None',
-    weather_entity: 'Outside France: weather entity of the home', weather_entity_help: 'For the home page of a place outside France; without it the home page shows the warnings, the earthquakes and the tide.',
+    weather_entity: 'Outside France: weather entity of the home', weather_entity_help: 'Outside France, shows this entity on the home page instead of the weather of Vigie. Empty: the full home page, as in France.',
     icon_style: 'Style of the weather icons', icon_style_help: 'The icons of the Meridien screen, in four styles; their colours follow the light or dark theme.',
     icons_meridien: 'Meridien (the screen\u2019s)', icons_line: 'Line', icons_duo: 'Duo', icons_badge: 'Badge',
     hours_style: 'Style of the hours of the home page', days_style: 'Style of the days of the home page',
@@ -1447,6 +1447,10 @@ function makeContext(lang, dark, width, data, config) {
   const k = wide ? clamp(W / 937, 0.72, 1.1) : clamp(W / 327, 0.86, 1.12);
   const normals = data?.normals || null;
   const inFrance = normals?.status === 'available' || (typeof point?.weather_provider === 'string' && point.weather_provider.startsWith('Météo-France'));
+  // The full home page and the page of the day, wherever the answer gives the weather: now, 12 hours and 4 days of it. Outside
+  // France the weather entity of the home, when one is chosen, keeps the home page as it was set up.
+  const fullWeather = inFrance || (num(point?.current?.temp_c) && (point.daily || []).length >= 4 && (point.hourly || []).filter((h) => num(h?.temp_c) && h.time_utc >= now - (now % 3600)).length >= 12);
+  const homeFull = inFrance || (fullWeather && !config?._weatherState);
   const pick = (v, list, d) => (list.includes(v) ? v : d);
   const style = pick(config?.forecast_style, FORECAST_STYLES, FORECAST_STYLES[0]);
   const styles = { hours: pick(config?.hours_style, FORECAST_STYLES, style), days: pick(config?.days_style, FORECAST_STYLES, style) };
@@ -1459,7 +1463,7 @@ function makeContext(lang, dark, width, data, config) {
   // The drops fall and the bolts light up (`sky_animation`): in the drawn sky to the ground (`signsIn`), in the icons of the
   // other two styles (`.anim`).
   const skyMotion = config?.sky_animation === true;
-  return { lang, dark, width, P, wide, pad, W, k, now, offset, point, data, config, normals, inFrance, style, styles, blocks, rainOf, windOf, skyRain, skyWind, skyMotion, short: shortCard(config), t, fmt, local, hm, hourOnly, dayKey, dayName, monthName, sector };
+  return { lang, dark, width, P, wide, pad, W, k, now, offset, point, data, config, normals, inFrance, fullWeather, homeFull, style, styles, blocks, rainOf, windOf, skyRain, skyWind, skyMotion, short: shortCard(config), t, fmt, local, hm, hourOnly, dayKey, dayName, monthName, sector };
 }
 
 // ------------------------------------------------------------------------------------------------------------------ blocks
@@ -4317,18 +4321,19 @@ function nextNoon(c) {
   return ts;
 }
 // The rain until then, said in a few periods: "Dry \u2192 14:50", "Rain \u2192 16:15", "Lull \u2192 17:30"... A dry gap of 30 minutes or
-// less between two rains is part of the rain, and a rain whose known rates all stay under 2 mm/h (`RAIN_MODERATE`) is light.
+// less between two rains is part of the rain, and a rain whose known rates all stay under 2 mm/h (`RAIN_MODERATE`) is light;
+// its word is the one of its strongest step (a storm after a drizzle is not a drizzle).
 function rainChips(c, until) {
   const P = c.P, runs = [];
   for (const s of rainSlots(c)) {
     if (s.from >= until) break;
     const to = Math.min(s.to, until), last = runs[runs.length - 1];
-    if (last && last.wet === s.wet) { last.to = to; last.kind = last.kind || s.kind; if (num(s.r)) last.rs.push(s.r); } else runs.push({ wet: s.wet, from: s.from, to, kind: s.kind, rs: num(s.r) ? [s.r] : [] });
+    if (last && last.wet === s.wet) { last.to = to; if (s.kind && (!last.kind || (num(s.r) && s.r > Math.max(0, ...last.rs)))) last.kind = s.kind; if (num(s.r)) last.rs.push(s.r); } else runs.push({ wet: s.wet, from: s.from, to, kind: s.kind, rs: num(s.r) ? [s.r] : [] });
   }
   for (let i = 1; i < runs.length - 1; i++) {
     if (!runs[i].wet && runs[i].to - runs[i].from <= 1800 && runs[i - 1].wet && runs[i + 1].wet) {
       const a = runs[i - 1], b = runs[i + 1];
-      runs.splice(i - 1, 3, { wet: true, from: a.from, to: b.to, kind: a.kind || b.kind, rs: a.rs.concat(b.rs) });
+      runs.splice(i - 1, 3, { wet: true, from: a.from, to: b.to, kind: (Math.max(0, ...b.rs) > Math.max(0, ...a.rs) && b.kind) || a.kind || b.kind, rs: a.rs.concat(b.rs) });
       i -= 1;
     }
   }
@@ -4472,9 +4477,9 @@ function chancesBlock(c, w, from = null) {
 // (`c.styles`), only the blocks the card shows (`c.blocks`): a strip alone takes what the other gave back or left (the clouds keep
 // their height when the page leaves room, and so does the sky since 2026-12-13: only the classic grows).
 function pageHome(c) {
-  if (!c.inFrance) return pageHomeWorld(c);
+  if (!c.homeFull) return pageHomeWorld(c);
   const W = c.W, on = (b) => c.blocks.includes(b), sH = c.styles.hours, sD = c.styles.days, hoursOn = on('hours'), daysOn = on('days');
-  const season = on('season') ? seasonPill(c, 13, 18, true, '7px 12px') : '';
+  const season = on('season') ? seasonPill(c, 13, 18, true, '7px 12px') || quakePill(c, 13, 18, '7px 12px') : '';
   const less = c.short ? 0 : (season && !c.wide ? 38 : 0) + (c.squeeze || 0); // a short card cuts nothing
   let cutH = hoursOn ? Math.max(-32, Math.min(sH === 'sky' ? 10 : 26, daysOn ? Math.round(less / 3) : less)) : 0;
   if (cutH < 0 && sH !== 'classic') cutH = 0;  // only the classic grows into the room left
@@ -4489,7 +4494,7 @@ function pageHome(c) {
   // drawing of the card): the gaps between the blocks first, then the curve of the days. The words of the blocks stay as they are.
   if (snug && c.snugFrom === undefined) c.snugFrom = rest;
   const deep = snug ? Math.max(0, rest - c.snugFrom) : 0;
-  const pill = snug && season ? seasonPill(c, 13, 18, true, '4px 12px') : season;
+  const pill = snug && season ? seasonPill(c, 13, 18, true, '4px 12px') || quakePill(c, 13, 18, '4px 12px') : season;
   const tile = on('rain_hour') ? rainTile(c, W) : '';
   const gaps = [on('now'), on('sky_band'), !!tile, !!pill, hoursOn, daysOn].filter(Boolean).length - 1;
   const closer = c.wide || !deep ? 0 : Math.min(2, Math.ceil(deep / Math.max(1, gaps)));
@@ -4508,7 +4513,14 @@ function pageHome(c) {
   return `<div class="pile" style="gap:${snug ? 4 - closer : line ? 6 : 8}px">${on('now') ? homeNow(c, W) : ''}${band}${tile}${pill}${hours}${days}</div>`;
 }
 
-// Outside France: the weather of the home's own entity when one is chosen; else the warnings, the earthquakes and the tide.
+// Outside France, the last earthquake near the place takes the line of the season when it is free.
+function quakePill(c, fs, g, pad) {
+  const q = !c.inFrance && c.data?.earthquakes?.earthquakes?.[0];
+  return q ? `<div class="puce" style="font-size:${fs}px;padding:${pad};background:transparent;border-color:${c.P.filet}">${glyph('onde', g, c.P.texte, 2.2)}<span class="tx">${quakeText(c, q)}<span class="det" style="font-size:${fs - 1}px"> \u00b7 ${quakeWhen(c, q)}</span></span></div>` : '';
+}
+
+// Outside France, for a card that has chosen the weather entity of the home, or an instance that gives no weather here: that
+// entity, with its days; without one the warnings, the earthquakes and the tide. Else `pageHome` draws Vigie's own weather.
 function pageHomeWorld(c) {
   const ent = c.config._weatherState;
   const quakes = c.data?.earthquakes;
@@ -6951,7 +6963,7 @@ function availablePages(c, wanted) {
   const has = {
     home: true,
     details: !!(pt?.short_term?.steps?.length || pt?.probabilities?.short_range?.windows?.length ||
-      (c.inFrance && (nowcastFirst(c) !== null || currentHours(c).length >= 12))),
+      (c.fullWeather && (nowcastFirst(c) !== null || currentHours(c).length >= 12))),
     place: lieuTabs(c).length > 0,
     sea: !!(d?.tides || (d?.spot && d?.activities)) || beachesOf(c.config).length > 0,
     mountain: stationsOf(c.config).length > 0,
@@ -13137,7 +13149,7 @@ class VigieCard extends HTMLElement {
     const visible = availablePages(c, at ? this._config._pages.filter((p) => !AT_PAGES_OFF.includes(p)) : this._config._pages);
     this._visible = visible;
     config._pages = visible;
-    if (!visible.includes(this._page) && !(this._page === 'details' && this._day?.from && c.inFrance)) { // the day opened from a strip needs no tab
+    if (!visible.includes(this._page) && !(this._page === 'details' && this._day?.from && c.fullWeather)) { // the day opened from a strip needs no tab
       const wanted = this._page;
       this._page = this._startPage() || visible[0];
       if (wanted === 'mountain' && !this._stationsReady && !this._stationsOff) this._mountainAwaited = this._page;
@@ -13145,7 +13157,7 @@ class VigieCard extends HTMLElement {
     this._marine = this._page === 'sea' ? c : null;
     const head = header(c);
     const bar = visible.length > 1 ? nav(c, visible, this._page) : '';
-    const clockHead = this._page === 'home' && c.inFrance; // the home page in France has the clock (clockTop)
+    const clockHead = this._page === 'home' && c.homeFull; // the full home page has the clock (clockTop)
     const top = clockHead ? clockTop(c, head, bar) : c.wide ? `<div class="entete mur">${head.name}${head.right}${bar}</div><div style="height:22px"></div>` : `<div class="entete">${head.name}${head.right}</div>${bar || '<div style="height:12px"></div>'}`;
     let body = '';
     try {
@@ -13165,7 +13177,7 @@ class VigieCard extends HTMLElement {
     // drawing at this width had to be, it is measured with its drawings empty: an <svg> takes the same room whatever it holds,
     // so the page lays out the same in a tenth of the markup, and it is laid down whole once, when it fits (a self-closed
     // <svg/> is left as it is). A page that fits at once, as most do, is laid down whole at once.
-    const fitKey = `${width}|${c.lang}`, sketch = this._page === 'home' && c.inFrance && this._refit === fitKey;
+    const fitKey = `${width}|${c.lang}`, sketch = this._page === 'home' && c.homeFull && this._refit === fitKey;
     let full = body, refit = false;
     const focusNext = this._focusNext; this._focusNext = null;
     const focusKept = focusNext ? [focusNext] : this._focusKept();
@@ -13295,7 +13307,7 @@ class VigieCard extends HTMLElement {
     // the gauges under now, in a row (under 340 px, the gauges may end a word with an ellipsis rather than take that height).
     const page = root.querySelector('.page'), cut = () => [...page.querySelectorAll(c.W >= 308 ? '.now-t>*,.jauge b,.jauge>span>small' : '.now-t>*')].some((e) => e.scrollWidth > e.clientWidth + 0.5) ||
       [...page.querySelectorAll('.now-t>.wx')].some((e) => e.scrollHeight > e.clientHeight + 1);
-    for (let i = 0; i < 2 && this._page === 'home' && c.inFrance && cut(); i++) {
+    for (let i = 0; i < 2 && this._page === 'home' && c.homeFull && cut(); i++) {
       c.nowLess = (c.nowLevel || 0) + 1;
       try { full = pageHome(c); page.innerHTML = bare(full); refit = true; } catch (err) { console.error('Vigie card:', err); break; }
     }
@@ -13307,7 +13319,7 @@ class VigieCard extends HTMLElement {
       const r = document.createRange(); r.selectNodeContents(e);
       return r.getBoundingClientRect().width > e.getBoundingClientRect().width + 0.05; // under half a pixel over, its ellipsis already shows
     };
-    for (let i = 0; i < 2 && this._page === 'home' && c.inFrance && scaleCut(); i++) {
+    for (let i = 0; i < 2 && this._page === 'home' && c.homeFull && scaleCut(); i++) {
       c.daysTitle = Math.max(c.daysTitle || 0, c.W < 352 ? 1 : 0) + 1;
       try { full = pageHome(c); page.innerHTML = bare(full); refit = true; } catch (err) { console.error('Vigie card:', err); break; }
     }
@@ -13316,14 +13328,14 @@ class VigieCard extends HTMLElement {
     // sky keep their own height (the sky grew likewise until the owner, 2026-12-13: "the cells a bit tall for what they hold":
     // what the page leaves stays under it).
     const pile = page.firstElementChild, grows = (k) => c.blocks.includes(k) && c.styles[k] === 'classic';
-    if (this._page === 'home' && c.inFrance && !c.short && (grows('hours') || grows('days')) && !c.squeeze && pile) {
+    if (this._page === 'home' && c.homeFull && !c.short && (grows('hours') || grows('days')) && !c.squeeze && pile) {
       const spare = Math.floor(page.clientHeight - pile.getBoundingClientRect().height) - 4;
       if (spare > 8) {
         c.squeeze = -Math.min(96, spare);
         try { full = pageHome(c); page.innerHTML = bare(full); refit = true; } catch (err) { console.error('Vigie card:', err); }
       }
     }
-    for (let i = 0; i < 4 && this._page === 'home' && c.inFrance; i++) {
+    for (let i = 0; i < 4 && this._page === 'home' && c.homeFull; i++) {
       const over = page.scrollHeight - page.clientHeight;
       if (over <= 0) break;
       c.squeeze = (c.squeeze || 0) + over;
