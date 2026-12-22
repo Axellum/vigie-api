@@ -84,6 +84,9 @@ def upstream(world: World, sim_clock: SimClock, monkeypatch: pytest.MonkeyPatch)
     monkeypatch.setattr(aggregator.smhi, "fetch_warnings", AsyncMock(side_effect=CollectorUnavailableError("not in this test")))
     # Austria as MeteoAlarm recorded it, for the same reason: GeoSphere, unreachable here, would open its circuit too
     monkeypatch.setattr(aggregator.geosphere, "fetch_warnings", AsyncMock(side_effect=CollectorUnavailableError("not in this test")))
+    # The registry of the WMO as bundled: its read, unreachable here, would be what kept the first answer of a process from being kept,
+    # so that two of these tests failed when no other had run before them
+    monkeypatch.setattr(aggregator.vigilances, "swic_registry", None)
     monkeypatch.setattr(aggregator, "events_answers", EventsAnswers())
     yield up
     reset()
