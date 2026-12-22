@@ -302,6 +302,18 @@ def test_the_inks_of_the_light_style_sheet_and_its_tints_read_at_4_5_to_1() -> N
             assert contrast(ink, g) >= TEXT_MIN, (name, value, ground)
 
 
+def test_the_snow_of_the_light_theme_has_an_edge_that_reads_at_3_to_1() -> None:
+    # The snow keeps its pale blue in the light theme, apart from the solid blue of the rain: its marks are drawn with an edge
+    # of their own, which must read as a mark (3:1) on both light cards.
+    palette = render("chamonix", 480)["palette"]
+    edge = rgb(palette["neigeTrait"])
+    assert edge is not None
+    for ground in GROUNDS:
+        g = rgb(ground)
+        assert g is not None
+        assert contrast(edge, g) >= 3.0, (palette["neigeTrait"], ground)
+
+
 def test_the_test_sees_a_pale_text_and_a_pale_chip() -> None:
     # A golden figure on the card, a white word on a pale chip, a word on its halo and one inside a drawing of a box.
     sheet = {"texte": "#12171c", "carte": "#ffffff"}

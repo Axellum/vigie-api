@@ -189,8 +189,9 @@ const PALETTES = {
     vent: '#0F78B0', pluie: '#0061BB', pluieFaible: '#2575BC', pluieForte: '#004D9D',
     ramp: ['#2564CE', '#007AA8', '#007330', '#A96000', '#D0391E'],
     lueurNuit: '#4A68C4', lueurCouvert: '#8C9AAA', lueurSoleil: '#F0B400', lueurA: 0.8, creux: '#C9D1DA',
-    // `neigeTrait`: the edge of a mark of snow, whose pale blue (2.6:1 on white) stays apart from the solid blue of the rain
-    sableTrait: '#81672D', pastille: true, neigeTrait: '#4B6F92',
+    // `neigeTrait`: the edge of a mark of snow, whose pale blue (2.6:1 on white) stays apart from the solid blue of the rain;
+    // 3:1 also on the rock of the Mountain section, where #4B6F92 read 2.7:1
+    sableTrait: '#81672D', pastille: true, neigeTrait: '#3A5C7C',
     nuitJours: '#0A1120', nuitJoursA: 0.14,
     icon: { soleil: '#F2A900', lune: '#B9A642', nuage: '#B8C3CF', nuageSombre: '#7D8B9B', eau: '#1E78D6', neige: '#7FA6CC', eclair: '#E0A800', brume: '#8C99A8' },
   },
@@ -4481,7 +4482,7 @@ function pageDetails(c) {
 }
 // A figure in a pale tint: in the light theme (`pastille`) written in the colour of the text, a dot of the tint before it (the
 // gold of the sun read at 2.0:1 on a white card); in the dark theme in the tint. The colour of the figure and what goes before it.
-const tinted = (P, tint) => (P.pastille ? { ink: P.texte, dot: `<i class="pt" style="background:${tint}"></i>` } : { ink: tint, dot: '' });
+const tinted = (P, tint, edge = null) => (P.pastille ? { ink: P.texte, dot: `<i class="pt" style="background:${tint}${edge ? `;box-shadow:inset 0 0 0 1px ${edge}` : ''}"></i>` } : { ink: tint, dot: '' });
 // The edge of a mark of snow (a bar, a key, the snow of the section): the pale snow of the light theme with a darker edge, read at
 // 3:1 on the card and kept apart from the rain, a solid blue; none in the dark theme, whose white snow reads on the card.
 const snowEdge = (P, w = 1) => (P.neigeTrait ? ` stroke="${P.neigeTrait}" stroke-width="${w}"` : '');
@@ -5360,7 +5361,7 @@ function mountainTiles(c, M, S, narrowAsked = false) {
     const next = days.find((d) => d.snowfall_cm >= FRESH_CM);
     const det = next ? [dayLong(c, dayTs(c, next.date)), num(next.rain_probability_pct) ? c.t('chance_p', { p: next.rain_probability_pct }) : ''].filter(Boolean).join(' · ')
       : c.t('snow_none', { n: days.length });
-    const snow = tinted(P, P.icon.neige);
+    const snow = tinted(P, P.icon.neige, P.neigeTrait);
     tiles.push(`<div class="mt"><span class="k">${c.t('fresh_snow')}</span><b class="v" style="color:${next ? snow.ink : P.t3}">${next ? snow.dot + c.fmt(next.snowfall_cm) : 0}&nbsp;cm</b><span class="d">${cap(det)}</span></div>`);
   }
   // On a narrow card three tiles cut their words: the avalanches on the whole width, the others under them (also when the
@@ -5516,7 +5517,7 @@ function mountainDays(c, top, w) {
     const hrs = hourly.filter((h) => c.dayKey(h.time_utc) === d.date);
     const start = Date.parse(`${d.date}T00:00:00Z`) / 1000 - c.offset, need = Math.round((start + 86400 - Math.max(start, c.now - (c.now % 3600))) / 3600);
     const deg = need > 0 && hrs.length >= need - 1 ? windFrom(hrs) : null;
-    const snow = !hasSnow ? '' : num(d.snowfall_cm) && d.snowfall_cm >= FRESH_CM ? (P.pastille ? `<span class="sn" style="color:${P.texte}"><i style="background:${P.icon.neige}"></i>` : `<span class="sn" style="background:${P.icon.neige};color:${P.sur}">`) + `${c.fmt(d.snowfall_cm)}${tight ? '' : '&nbsp;cm'}</span>` : '<span class="sn"></span>';  // a day without fresh snow: its place kept, no dash
+    const snow = !hasSnow ? '' : num(d.snowfall_cm) && d.snowfall_cm >= FRESH_CM ? (P.pastille ? `<span class="sn" style="color:${P.texte}"><i style="background:${P.icon.neige}${snowEdgeCss(P)}"></i>` : `<span class="sn" style="background:${P.icon.neige};color:${P.sur}">`) + `${c.fmt(d.snowfall_cm)}${tight ? '' : '&nbsp;cm'}</span>` : '<span class="sn"></span>';  // a day without fresh snow: its place kept, no dash
     return `<div class="mj"><b style="color:${i === 0 ? P.accent : P.texte}">${i === 0 ? c.t('today_short') : c.dayName(d.date)}</b>${icon(P, wmoKind(d.code), 28)}${snow}` +
       `<span class="tt"><b style="color:${tempColour(P, d.tmax)}">${c.fmt(d.tmax)}°</b><span style="color:${tempColour(P, d.tmin)}">${c.fmt(d.tmin)}°</span></span>` +
       `<span class="vt2">${num(deg) ? arrow(11, deg, P.vent) : ''}${num(d.wind_max) ? c.fmt(d.wind_max) : ''}</span></div>`;
@@ -5949,7 +5950,7 @@ function mountainSection(c, rows, index, S, M) {
       if (!kind) continue;
       const x = x0 - 12 + (((i * 73 + 11) % 97) / 97) * (x1 - x0 + 24), drop = kind === 'drops' || (kind === 'mixed' && i % 2 === 0);
       s += drop ? `<path d="M${r1(x + 1.2)} ${r1(y - 4)}L${r1(x - 1.2)} ${r1(y + 4)}" stroke="${P.pluie}" stroke-width="1.8" stroke-linecap="round"/>`
-        : `<circle cx="${r1(x)}" cy="${r1(y)}" r="2.3" fill="${P.icon.neige}" stroke="${P.t4}" stroke-width=".6"/>`;
+        : `<circle cx="${r1(x)}" cy="${r1(y)}" r="2.3" fill="${P.icon.neige}" stroke="${P.neigeTrait || P.t4}" stroke-width="${P.neigeTrait ? 1 : 0.6}"/>`;
     }
   }
   // the heights of the top and of the foot: dashed lines from the left, their names, heights and temperatures
