@@ -7877,7 +7877,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 @container (max-width:130px){.tuile .tl span:nth-child(2){display:none}}
 @container (max-width:80px){.tuile .tl{display:none}}
 .cols{position:relative;flex:none}
-.st-o{display:flex;align-items:center;gap:5px;min-width:0;border-radius:4px}
+.st-o{display:flex;align-items:center;gap:3px;min-width:0;border-radius:4px}
 .st-o i{font-style:normal;font-weight:700;font-size:16px;line-height:12px;color:var(--vc-accent)}
 .vise{position:absolute;top:0;height:100%;box-sizing:border-box;border-radius:10px;pointer-events:none}
 .st-o:focus-visible,.vise:focus-visible,.jr button:focus-visible{outline:2px solid var(--vc-accent);outline-offset:-2px}
@@ -13305,7 +13305,7 @@ class VigieCard extends HTMLElement {
       const e = page.querySelector('.st>span>.rli')?.parentElement;
       if (!e) return false;
       const r = document.createRange(); r.selectNodeContents(e);
-      return r.getBoundingClientRect().width > e.getBoundingClientRect().width + 0.5;
+      return r.getBoundingClientRect().width > e.getBoundingClientRect().width + 0.05; // under half a pixel over, its ellipsis already shows
     };
     for (let i = 0; i < 2 && this._page === 'home' && c.inFrance && scaleCut(); i++) {
       c.daysTitle = Math.max(c.daysTitle || 0, c.W < 352 ? 1 : 0) + 1;
