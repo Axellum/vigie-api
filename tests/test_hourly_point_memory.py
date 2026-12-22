@@ -57,8 +57,18 @@ def test_changing_or_copying_an_hour_leaves_the_shared_set_as_it_is() -> None:
     assert hour.model_dump(exclude_unset=True) == hour.model_dump()
 
 
+def test_a_subclass_never_reaches_the_shared_set() -> None:
+    class LongerHour(HourlyWeatherPoint):
+        extra: int = 0
+
+    hour = LongerHour(**{**dict.fromkeys(ALL_FIELDS), "time_utc": 0})
+    hour.extra = 2
+    assert hour.model_fields_set == ALL_FIELDS | {"extra"}
+    assert full_hour().model_fields_set == ALL_FIELDS
+
+
 def test_an_hour_in_memory_stays_light() -> None:
-    """About 0.7 KiB an hour with the shared set, about 2.9 KiB when each hour has its own."""
+    """About 0.6 KiB an hour with the shared set, about 2.8 KiB when each hour has its own."""
     full_hour()
     gc.collect()
     tracemalloc.start()

@@ -357,8 +357,8 @@ class HourlyWeatherPoint(BaseModel):
         pydantic keeps in each instance the set of the fields it was given: over 2 KiB for these 19 names, more than the values of
         the hour, in each of the hundreds of thousands of hours the weather caches hold. Sharing it is safe because it is complete:
         setting a field adds a name it has already, and ``model_copy`` works on a copy of it. An hour given only some of its fields
-        keeps its own set."""
-        if len(self.__pydantic_fields_set__) == len(_ALL_HOUR_FIELDS):
+        keeps its own set, and so does a subclass, whose fields are not these."""
+        if type(self) is HourlyWeatherPoint and len(self.__pydantic_fields_set__) == len(_ALL_HOUR_FIELDS):
             object.__setattr__(self, "__pydantic_fields_set__", _ALL_HOUR_FIELDS)
 
 
