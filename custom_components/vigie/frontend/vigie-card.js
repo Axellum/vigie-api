@@ -8374,13 +8374,16 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .carte-towns{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:1}
 .vigie-town{position:absolute;left:0;top:0;pointer-events:auto;display:flex;flex-direction:column;align-items:center;gap:1px;color:var(--s-ink);font-size:11px;font-weight:600;line-height:1;text-align:center}
 .vigie-town .tpl{display:flex;align-items:center;gap:3px;height:28px;box-sizing:border-box;padding:0 8px 0 3px;border:1px solid var(--s-line);border-radius:14px;background:color-mix(in srgb,var(--s-surface) 94%,transparent);box-shadow:0 1px 3px rgba(0,0,0,.22);white-space:nowrap;font-variant-numeric:tabular-nums}
+.vigie-town .pl-beach{--mark:#1d86c4}.vigie-town .pl-ski_area{--mark:#5c7bb0}
+.vigie-town .pl-beach,.vigie-town .pl-ski_area{padding-left:0;overflow:hidden;border-color:var(--mark)}
+.vigie-town .pm{align-self:stretch;flex:none;width:26px;margin-right:1px;display:flex;align-items:center;justify-content:center;background:var(--mark)}
+.vigie-town .pm svg{display:block;height:14px;width:13px;margin-left:3px}.vigie-town .pl-ski_area .pm svg{width:18px;margin-left:2px}
 .vigie-town.selected .tpl,.vigie-town:focus-visible .tpl{border-color:var(--s-accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--s-accent) 30%,transparent)}
 .vigie-town:focus-visible{outline:none}
 .vigie-town .tpl b{font-size:15px;font-weight:700}
 .vigie-town .tpl .lo{font-size:11px;opacity:.9}
 .vigie-town .tpl .rn,.vigie-town .tpl .wd{display:flex;align-items:center;gap:1px;margin-left:2px;padding-left:4px;border-left:1px solid var(--s-line);font-size:11px}
 .vigie-town .dr,.vigie-town .ar{width:10px;height:11px;fill:currentColor;display:block}
-.vigie-town .nm svg{display:inline-block;vertical-align:-1px;margin-right:2px}
 .vigie-town .nm{max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;line-height:13px;text-shadow:0 0 2px var(--s-surface),0 0 3px var(--s-surface),0 0 4px var(--s-surface)}
 .clq{position:absolute;left:8px;top:8px;z-index:4;width:34px;height:34px;border-radius:8px;display:grid;place-items:center;background:var(--vc-carte);border:1.5px solid var(--vc-filet);box-shadow:0 1px 4px rgba(0,0,0,.25)}
 .clq.open{border-color:var(--vc-accent)}
@@ -8782,7 +8785,14 @@ const TOWN_ORDER = { city: 0, town: 1, village: 2 };
 // every town the background names, the villages too, so that a place never takes a town's room; the ski areas before the beaches,
 // the biggest first (`townsFirst`), as on the website (vigie-web#378). Asked for a box twice the view, and again when the view
 // leaves it.
-const TOWN_PLACES = { ski_area: { from: TOWN_FROM_ZOOM.town, glyph: 'montagne', word: 'mp_kind_ski' }, beach: { from: TOWN_FROM_ZOOM.village, glyph: 'vagues', word: 'mp_kind_beach' } };
+const TOWN_PLACES = { ski_area: { from: TOWN_FROM_ZOOM.town, word: 'mp_kind_ski' }, beach: { from: TOWN_FROM_ZOOM.village, word: 'mp_kind_beach' } };
+// The mark at the head of their pill, white on a band of a colour of their own: a flag for a beach, as on the website, snowy peaks for
+// a ski area. The flag is no bathing flag: the list has not its colour, and none is drawn that could be read as one.
+const PLACE_MARKS = {
+  beach: '<svg viewBox="0 0 14 15" aria-hidden="true"><path d="M2.6 13.6V1.6" stroke="#fff" stroke-width="1.7" stroke-linecap="round" fill="none"/><path d="M3 2L12.8 5 3 8.6Z" fill="#fff" stroke="#fff" stroke-width=".8" stroke-linejoin="round"/></svg>',
+  ski_area: '<svg viewBox="0 0 20 15" aria-hidden="true"><path d="M8.6 14L13.8 5.8 19 14Z" fill="#b9c8e2" stroke="#b9c8e2" stroke-width=".9" stroke-linejoin="round"/><path d="M1 14L7.6 2.2 13.6 14Z" fill="#fff" stroke="#fff" stroke-width=".9" stroke-linejoin="round"/><path d="M7.6 2.4L5 7 6.6 8 7.7 6.9 8.9 8.1 10 7.1Z" fill="#5c7bb0"/></svg>',
+};
+const PLACE_MARK_W = 25; // what the band adds to the width of a pill, px
 const TOWN_PLACE_ORDER = { ski_area: 2e6, beach: 2e6 + 1 }; // after every town (1,020,990 at most: a village of rank 99)
 // The order the pills are laid out in, the most important first: by order (the capital, the cities, the towns, the villages, the
 // ski areas, the beaches), then the ski areas with the most lifts, then the biggest drop, then by name (vigie-web `byImportance`).
@@ -8946,24 +8956,25 @@ function townAt(full, row, m, nowS, nowMs, town) {
 }
 // The width of a pill with what it shows, px (the website's measures, a little generous), and the box kept free around it.
 function pillWidth(r, name, kind = null) {
-  let w = 62; // the icon, the temperature and the padding
+  let w = 62 + (PLACE_MARKS[kind] ? PLACE_MARK_W : 0); // the icon, the temperature and the padding; the band of a beach or a ski area
   if (r && num(r.low)) w += 22;
   if (r && r.rain >= RAIN_SHOWN_MM) w += 36;
   if (r && num(r.wind)) w += 34;
-  return Math.max(w, Math.min(150, name.length * 6.6 + 8 + (kind ? 13 : 0))); // a beach or a ski area: its icon before its name
+  return Math.max(w, Math.min(150, name.length * 6.6 + 8));
 }
 const pillBox = (x, y, w) => [x - w / 2, y + PILL_POINT - PILL_H, x + w / 2, y + PILL_POINT];
 const boxesTouch = (a, b) => a[0] < b[2] + PILL_GAP && b[0] < a[2] + PILL_GAP && a[1] < b[3] + PILL_GAP && b[1] < a[3] + PILL_GAP;
 const PILL_DROP = '<svg class="dr" viewBox="0 0 12 16" aria-hidden="true"><path d="M6 1C6 1 1 7.5 1 10.5a5 5 0 0 0 10 0C11 7.5 6 1 6 1Z"/></svg>';
 const pillArrow = (from) => (num(from) ? `<svg class="ar" viewBox="0 0 16 16" style="transform:rotate(${Math.round(from + 180)}deg)" aria-hidden="true"><path d="M8 1.5 L12.5 12 L8 9.6 L3.5 12 Z"/></svg>` : '');
 // The inside of a pill: the icon of the sky, the temperature in its colour (and the lowest, for a day), the rain, a strong wind;
-// the town's name under it (vigie-web `pillHtml`), after waves for a beach, a mountain for a ski area.
+// the town's name under it (vigie-web `pillHtml`). A beach and a ski area have their mark first (`PLACE_MARKS`).
 function pillHtml(c, name, r, kind = null) {
   const P = c.P;
   const low = num(r.low) ? `<span class="lo" style="color:${tempColour(P, r.low)}">${c.deg(r.low)}°</span>` : '';
   const rain = r.rain >= RAIN_SHOWN_MM ? `<span class="rn" style="color:${P.pluie}">${PILL_DROP}${c.fmt(r.rain, r.rain < 10 ? 1 : 0)}</span>` : '';
   const wind = num(r.wind) ? `<span class="wd" style="color:${P.vent}">${pillArrow(r.deg)}${c.spd(r.wind)}</span>` : '';
-  return `<span class="tpl">${icon(P, r.kind, 24)}<b style="color:${tempColour(P, r.temp)}">${c.deg(r.temp)}°</b>${low}${rain}${wind}</span><span class="nm">${TOWN_PLACES[kind] ? glyph(TOWN_PLACES[kind].glyph, 11, 'currentColor', 2.6) : ''}${esc(name)}</span>`;
+  const mark = PLACE_MARKS[kind];
+  return `<span class="tpl${mark ? ` pl-${kind}` : ''}">${mark ? `<span class="pm">${mark}</span>` : ''}${icon(P, r.kind, 24)}<b style="color:${tempColour(P, r.temp)}">${c.deg(r.temp)}°</b>${low}${rain}${wind}</span><span class="nm">${esc(name)}</span>`;
 }
 // What a screen reader says of a pill.
 function pillLabel(c, name, r, kind = null) {
