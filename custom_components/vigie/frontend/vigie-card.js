@@ -509,9 +509,9 @@ const TEXT = {
     dir_from: ['du nord', 'du nord-est', 'd\u2019est', 'du sud-est', 'du sud', 'du sud-ouest', 'd\u2019ouest', 'du nord-ouest'],
     dir_to: ['au nord', 'au nord-est', 'à l\u2019est', 'au sud-est', 'au sud', 'au sud-ouest', 'à l\u2019ouest', 'au nord-ouest'],
     sea_say: 'Mer {w}, vagues de {h}\u00a0m', sea_say_high: 'pleine mer à {t}', sea_say_low: 'basse mer à {t}',
-    water_falling: '{r} baisse', water_rising: '{r} monte', water_steady: '{r} est stable', water_soil: 'sols {w}',
+    water_falling: '{r} baisse', water_rising: '{r} monte', water_steady: '{r} est stable', water_fell: '{r} a baissé depuis avant-hier', water_rose: '{r} a monté depuis avant-hier', water_same: '{r} est au niveau d\u2019avant-hier', water_soil: 'sols {w}',
     water_soils: { extremely_dry: 'extrêmement secs', very_dry: 'très secs', moderately_dry: 'modérément secs', moderately_wet: 'modérément humides', very_wet: 'très humides', extremely_wet: 'extrêmement humides' },
-    map_say: 'Houle de {a} à {b}\u00a0m sur les plages à moins de 20\u00a0km', map_say_one: 'Houle de {a}\u00a0m sur les plages à moins de 20\u00a0km',
+    map_say_flat: 'Mer plate sur les plages à moins de 20\u00a0km', map_say: 'Houle de {a} à {b}\u00a0m sur les plages à moins de 20\u00a0km', map_say_one: 'Houle de {a}\u00a0m sur les plages à moins de 20\u00a0km',
     beach_n: 'Plage {n}', high_at: 'pleine mer {t}', low_at: 'basse mer {t}', swell_k: 'Houle', wind_k: 'Vent', wind_onshore: 'de mer',
     wind_offshore: 'de terre', wind_cross_shore: 'le long de la côte', baines: 'Baïnes', baines_now: 'En cours', baines_until: 'jusqu\u2019à {t}',
     baines_tip: 'Courant des baïnes le plus fort de {a} à {b} (basse mer à {low})', water_quality: 'Qualité de l\u2019eau', water_quality_short: 'Qualité',
@@ -739,7 +739,7 @@ const TEXT = {
     storm_peak: 'Strongest about {t} · {v} {w} / 100&nbsp;km²', storm_peak_now: 'Strongest now · {v} {w} / 100&nbsp;km²', bolt_one: 'strike', bolt_many: 'strikes',
     hail: 'Hail', hail_none: 'no', hail_small_hail: 'small hail', hail_hail: 'hail',
     visibility: 'Visibility', vis_none: 'good', vis_reduced: 'reduced', vis_very_reduced: 'very reduced',
-    chances: 'Chances per {h}&nbsp;h', chances_src: '{n} PE-AROME scenarios · end of the window', chances_src_plain: 'PE-AROME · end of the window',
+    chances: 'Chances per {h}&nbsp;h', chances_src: '{n} PE-AROME scenarios · window end', chances_src_plain: 'PE-AROME · window end',
     pe_rain: 'Rain \u2265&nbsp;1&nbsp;mm', pe_gust56: 'Gusts \u2265&nbsp;56', pe_gust93: 'Gusts \u2265&nbsp;93', pe_storm: 'Thunderstorm', pe_snow: 'Snow \u2265&nbsp;1&nbsp;mm', pe_hail: 'Hail',
     kind_rain: 'Rain', kind_drizzle: 'Drizzle', kind_freezing: 'Freezing rain', kind_snow: 'Snow', kind_wet_snow: 'Wet snow',
     kind_rain_snow: 'Rain and snow', kind_ice_pellets: 'Ice pellets', kind_snow_pellets: 'Snow pellets', kind_hail: 'Hail',
@@ -819,9 +819,9 @@ const TEXT = {
     dir_from: ['from the north', 'from the north-east', 'from the east', 'from the south-east', 'from the south', 'from the south-west', 'from the west', 'from the north-west'],
     dir_to: ['to the north', 'to the north-east', 'to the east', 'to the south-east', 'to the south', 'to the south-west', 'to the west', 'to the north-west'],
     sea_say: '{w} sea, waves of {h}\u00a0m', sea_say_high: 'high tide at {t}', sea_say_low: 'low tide at {t}',
-    water_falling: '{r} is falling', water_rising: '{r} is rising', water_steady: '{r} is steady', water_soil: '{w} soils',
+    water_falling: '{r} is falling', water_rising: '{r} is rising', water_steady: '{r} is steady', water_fell: '{r} has fallen since two days ago', water_rose: '{r} has risen since two days ago', water_same: '{r} is at its level of two days ago', water_soil: '{w} soils',
     water_soils: { extremely_dry: 'extremely dry', very_dry: 'very dry', moderately_dry: 'moderately dry', moderately_wet: 'moderately wet', very_wet: 'very wet', extremely_wet: 'extremely wet' },
-    map_say: 'Swell of {a} to {b}\u00a0m at the beaches within 20\u00a0km', map_say_one: 'Swell of {a}\u00a0m at the beaches within 20\u00a0km',
+    map_say_flat: 'Flat sea at the beaches within 20\u00a0km', map_say: 'Swell of {a} to {b}\u00a0m at the beaches within 20\u00a0km', map_say_one: 'Swell of {a}\u00a0m at the beaches within 20\u00a0km',
     beach_n: 'Beach {n}', high_at: 'high water {t}', low_at: 'low water {t}', swell_k: 'Swell', wind_k: 'Wind', wind_onshore: 'onshore',
     wind_offshore: 'offshore', wind_cross_shore: 'cross-shore', baines: 'Rip currents', baines_now: 'Now', baines_until: 'until {t}',
     baines_tip: 'Strongest rip current from {a} to {b} (low water at {low})', water_quality: 'Water quality', water_quality_short: 'Quality',
@@ -6931,13 +6931,13 @@ function otherRivers(c, W) {
       `${num(r.flow_m3s) ? ` \u00B7 ${c.fmt(r.flow_m3s, r.flow_m3s < 10 ? 2 : 1)}&nbsp;m³/s` : ''} <b style="color:${col}">${r.trend ? sign : ''}</b></span></div>`;
   }).join('') + '</div>';
 }
-// The river and the ground in one sentence: the way the river nearest goes, and the soils when they are not around the normal.
+// The river and the ground in one sentence: how the river nearest stands against two days ago (its first reading; else the way it goes), and the soils when they are not around the normal.
 function waterSentence(c, W, so) {
   const found = placeHasWater(W) ? riverOf(W) : null, parts = [];
-  if (found) {
+  if (found && !(num(found.R.observed_utc) && c.now - found.R.observed_utc > 3 * 3600)) { // an old reading says nothing of now
     const { R, series } = found, d = series.length >= 2 ? series[series.length - 1].height_m - series[0].height_m : null;
-    const way = d !== null ? (d <= -TREND_M ? 'falling' : d >= TREND_M ? 'rising' : 'steady') : R.trend || null, name = R.river || '';
-    if (way && name) parts.push(c.t(['falling', 'rising'].includes(way) ? `water_${way}` : 'water_steady', { r: esc(name) }));
+    const word = d !== null ? (d <= -TREND_M ? 'fell' : d >= TREND_M ? 'rose' : 'same') : ['falling', 'rising', 'steady'].includes(R.trend) ? R.trend : null;
+    if (word && R.river) parts.push(c.t(`water_${word}`, { r: esc(R.river) }));
   }
   if (so && so.soil && so.soil[0] !== 'normal') parts.push(c.t('water_soil', { w: c.t('water_soils')[so.soil[0]] }));
   return saying(parts.join(', '));
@@ -7505,7 +7505,7 @@ function marineWind(whole) {
   const tiles = [
     num(mean) && beachTile(c, c.t('wind_k'), speed(mean), relWord(c, wind?.relative ?? O0?.wind_rel), c.P.vent),
     num(gust) && beachTile(c, cap(c.t('gusts')), speed(gust), '', c.P.orange),
-    num(mean) && num(gust) && beachTile(c, c.t('marine_diff'), speed(gust - mean), ''),
+    num(mean) && num(gust) && beachTile(c, c.t('marine_diff'), `${c.fmt(Math.round(gust / factor) - Math.round(mean / factor))}&nbsp;${unit}`, ''),
     num(H0?.wind_wave_height_m) && beachTile(c, c.t('part_wind'), `${c.fmt(H0.wind_wave_height_m, 1)} m`, ''),
   ].filter(Boolean);
   const arrows = [[bearing, 'sf_key_wind', c.P.vent], [swell, 'sf_key_swell', c.P.pluie], [facing, 'sf_faces', c.P.texte]]
@@ -7795,7 +7795,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .jour .mx{font-weight:700}
 .jour .mn{color:var(--vc-t3)}
 .gel{height:20px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;padding:0 7px;min-width:20px;white-space:nowrap}
-.titre{font-size:11px;letter-spacing:.04em;text-transform:uppercase;font-weight:700;color:var(--vc-t3);display:flex;align-items:center;gap:6px;margin:0 0 8px;min-width:0}
+.titre{font-size:11px;letter-spacing:.03em;text-transform:uppercase;font-weight:700;color:var(--vc-t3);display:flex;align-items:center;gap:6px;margin:0 0 8px;min-width:0}
 .titre .src{margin-left:auto;padding-left:8px;font-weight:500;font-size:11px;letter-spacing:0;text-transform:none;color:var(--vc-t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pied{font-size:11px;color:var(--vc-t4);margin-top:12px}
 .sep{height:1px;background:var(--vc-filet)}
@@ -7838,7 +7838,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .dit{margin:0;font-size:15px;line-height:1.3;font-weight:700;color:var(--vc-texte)}
 .mc-pre>.dit{margin:0 0 4px}
 .st{display:flex;justify-content:space-between;align-items:center;gap:10px;height:16px;min-width:0}
-.st b{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--vc-t3);white-space:nowrap}
+.st b{font-size:11px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:var(--vc-t3);white-space:nowrap}
 .eclouds{display:flex;flex-direction:column;gap:8px;min-width:0}
 .erow{display:flex;flex-direction:column;gap:4px;min-width:0}
 .ebar{display:flex;height:14px;border-radius:3px;overflow:hidden}
@@ -8117,7 +8117,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .bact{display:grid;align-items:center;column-gap:8px;min-width:0;border-top:1px solid var(--vc-filet)}
 .bact.hd{height:18px;border-top:0;margin-bottom:2px}
 .bl{display:grid;column-gap:8px;align-items:baseline;min-width:0}
-.bact.hd .bl>b{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--vc-t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bact.hd .bl>b{font-size:11px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:var(--vc-t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bact.hd .bl>span{font-size:11px;color:var(--vc-t4);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bticks{position:relative;height:13px}
 .bticks span{position:absolute;top:0;font-size:10px;font-weight:700;color:var(--vc-t3);white-space:nowrap}
@@ -10581,14 +10581,15 @@ function mapPortSheet(c, id) {
     `<button class="x" data-sheet-close aria-label="${c.t('mp_close')}">${glyph('croix', 14, P.t2, 2.4)}</button></div>${curve}${next ? `<div class="pex">${next}</div>` : ''}<div class="wnote">${c.t('mp_tide_port_note')}</div></div>`;
 }
 
-// The sentence over the map, of the spots within reach of the place: their swell at this hour, from the least to the most. None without them, nor
+// The sentence over the map, of the spots within reach of the place: their swell at this hour (within an hour and a half: an answer kept too long says nothing), from the least to the most. None without them, nor
 // while the tides are shown, which have their own.
 const MAP_SAY_KM = 20; // the beaches one goes to: the map holds those of the whole coast
 function mapSentence(c) {
   const on = c.mapDrawn || c.mapLayers || MAP_LAYERS_ON, home = c.point?.coordinates;
-  const swells = !num(home?.lat) ? [] : (Array.isArray(c.map?.spots) ? c.map.spots : []).filter((s) => num(s?.lat) && num(s.lon) && kmApart(home, s) <= MAP_SAY_KM).map((s) => s.now?.swell_m).filter(num);
+  const swells = !num(home?.lat) ? [] : (Array.isArray(c.map?.spots) ? c.map.spots : []).filter((s) => num(s?.lat) && num(s.lon) && kmApart(home, s) <= MAP_SAY_KM && num(s.now?.time_utc) && Math.abs(c.now - s.now.time_utc) <= 5400).map((s) => s.now.swell_m).filter(num);
   if (c.mapState || !swells.length || (on.tide && !c.tideOff)) return '';
   const lo = c.fmt(Math.min(...swells), 1), hi = c.fmt(Math.max(...swells), 1);
+  if (Math.max(...swells) < 0.05) return saying(c.t('map_say_flat'));
   return saying(c.t(lo === hi ? 'map_say_one' : 'map_say', { a: lo, b: hi }));
 }
 function pageMap(c) {
