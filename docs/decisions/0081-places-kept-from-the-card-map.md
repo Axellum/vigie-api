@@ -3,6 +3,7 @@
 - Status: accepted
 - Date: 2026-12-13
 - Number: given by `scripts/prochain_adr.py` on 2026-12-13.
+- Amended on 2026-12-22 (point 5: the places drawn as towns)
 - Extends [ADR 0048](0048-home-assistant-card-map-page.md) (the Map page, the beaches kept in the integration's storage) and
   [ADR 0042](0042-home-assistant-weather-of-the-place-and-card.md) (the card's data come from the integration's commands).
 
@@ -39,6 +40,14 @@ instance.
    sargassum, the eclipse, the earthquakes, the spot and the activities are not read for a place: they are `null` in the answer of
    `vigie/card/data_at`, and the card shows nothing in their stead (rule 1 of `AGENTS.md`). A point the instance cannot read
    answers `unavailable`, and the card says so with a way back.
+5. **Drawn as towns (2026-12-22).** The author asked that a place kept be shown like any town of the map, or like a beach or a
+   mountain when it is one, with only a small mark to say that it is theirs. The places kept and the place of Home Assistant
+   have the pill of a town, with its weather at the moment of the bar, and a small round mark; they come before the towns and the
+   pins of the spots. What a place is said to be is its icon, `waves` (shown as "Beach") or `mountain`: nothing more is kept, the
+   commands do not change, and the places kept before are read as they are. Its sheet then has what a beach or a ski area of the
+   towns' list has ([ADR 0095](0095-beaches-and-ski-areas-of-france-in-the-towns-list.md)), read when it is opened: the sea
+   (`vigie/card/data_at`), or the ski area of its name within 30 km, else the nearest within 10 km (`vigie/card/ski_areas`, then
+   `vigie/card/mountain` at the area), named with its distance. The flag of a beach is never drawn in the green of the card. The place of Home Assistant opens a sheet too, without its position.
 
 ## Consequences
 

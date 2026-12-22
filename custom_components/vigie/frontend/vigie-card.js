@@ -308,14 +308,15 @@ const TEXT = {
     mp_kind_beach: 'Plage', mp_kind_ski: 'Domaine skiable', mp_go_beach: 'Plage', mp_go_mountain: 'Montagne', mp_go_beach_about: 'Page Mer : {n}, à {km}&nbsp;km',
     mp_beach_loading: 'Lecture de la mer de cette plage\u2026', mp_ski_loading: 'Lecture des altitudes de ce domaine\u2026', mp_part_failed: 'Pas encore lu : nouvel essai dans une minute.',
     mp_uv_max: 'UV max {v}', mp_ski_top: 'Sommet', mp_ski_foot: 'Pied', mp_ski_snow: 'Neige : {top} en haut, {foot} en bas', mp_ski_snow_one: 'Neige : {v}',
-    mp_ski_no_alt: 'Ce domaine n\u2019a pas d\u2019altitude connue.',
+    mp_ski_no_alt: 'Ce domaine n\u2019a pas d\u2019altitude connue.', mp_own_no_alt: 'Pas de domaine skiable connu à moins de {km} km : ni altitudes, ni neige.',
+    mp_icon_adds: 'Plage ajoute la mer et la marée à sa fiche, Montagne les altitudes et la neige du domaine skiable proche.',
     mp_dry: 'sec', mp_humidity: 'humidité {n}&nbsp;%', mp_rain_mm: 'pluie {v} mm',
     mp_point: 'Point choisi', mp_saved_place: 'Lieu gardé', mp_point_loading: 'Lecture de la météo de ce point\u2026', mp_town_loading: 'Lecture de la météo de cette ville\u2026', mp_town_failed: 'La météo de cette ville n\u2019a pas pu être lue.',
     mp_point_failed: 'La météo de ce point n\u2019a pas pu être lue.', mp_keep_place: 'Garder ce lieu', mp_all_weather: 'Toute sa météo',
     mp_rename: 'Renommer', mp_remove: 'Retirer', mp_remove_ask: 'Retirer «&nbsp;{n}&nbsp;» de vos lieux&nbsp;?', mp_cancel: 'Annuler', mp_keep_ok: 'Garder',
     mp_name_label: 'Nom du lieu', mp_name_placeholder: 'Ex.&nbsp;: Maison de campagne', mp_icon: 'Icône',
     mp_name_ideas: ['Maison de campagne', 'Coin de pêche', 'Chalet'],
-    mp_icon_pin: 'Repère', mp_icon_home: 'Maison', mp_icon_fish: 'Pêche', mp_icon_mountain: 'Montagne', mp_icon_waves: 'Mer', mp_icon_star: 'Étoile',
+    mp_icon_pin: 'Repère', mp_icon_home: 'Maison', mp_icon_fish: 'Pêche', mp_icon_mountain: 'Montagne', mp_icon_waves: 'Plage', mp_icon_star: 'Étoile',
     mp_places: 'Lieux', mp_places_hint: 'Double-clic ou appui long sur la carte&nbsp;: la météo de ce point, à garder sous un nom.',
     mp_pick_hint: 'Double-clic ou appui long&nbsp;: la météo de ce point', mp_home_place: 'le lieu de Home Assistant',
     mp_saved_full: '{n} lieux au plus&nbsp;: retirez-en un pour en garder un autre.', mp_saved_error: 'Home Assistant n\u2019a pas gardé ce changement.',
@@ -622,14 +623,15 @@ const TEXT = {
     mp_kind_beach: 'Beach', mp_kind_ski: 'Ski area', mp_go_beach: 'Beach', mp_go_mountain: 'Mountain', mp_go_beach_about: 'Sea page: {n}, {km}&nbsp;km away',
     mp_beach_loading: 'Reading the sea of this beach\u2026', mp_ski_loading: 'Reading the altitudes of this ski area\u2026', mp_part_failed: 'Not read yet: trying again in a minute.',
     mp_uv_max: 'UV max {v}', mp_ski_top: 'Top', mp_ski_foot: 'Foot', mp_ski_snow: 'Snow: {top} at the top, {foot} at the foot', mp_ski_snow_one: 'Snow: {v}',
-    mp_ski_no_alt: 'This ski area has no known altitude.',
+    mp_ski_no_alt: 'This ski area has no known altitude.', mp_own_no_alt: 'No ski area known within {km} km: neither altitudes nor snow.',
+    mp_icon_adds: 'Beach adds the sea and the tide to its sheet, Mountain the altitudes and the snow of the ski area nearby.',
     mp_dry: 'dry', mp_humidity: 'humidity {n}&nbsp;%', mp_rain_mm: 'rain {v} mm',
     mp_point: 'Point chosen', mp_saved_place: 'Kept place', mp_point_loading: 'Reading the weather of this point\u2026', mp_town_loading: 'Reading the weather of this town\u2026', mp_town_failed: 'The weather of this town could not be read.',
     mp_point_failed: 'The weather of this point could not be read.', mp_keep_place: 'Keep this place', mp_all_weather: 'All its weather',
     mp_rename: 'Rename', mp_remove: 'Remove', mp_remove_ask: 'Remove \u201C{n}\u201D from your places?', mp_cancel: 'Cancel', mp_keep_ok: 'Keep',
     mp_name_label: 'Name of the place', mp_name_placeholder: 'E.g. Country house', mp_icon: 'Icon',
     mp_name_ideas: ['Country house', 'Fishing spot', 'Chalet'],
-    mp_icon_pin: 'Pin', mp_icon_home: 'House', mp_icon_fish: 'Fishing', mp_icon_mountain: 'Mountain', mp_icon_waves: 'Sea', mp_icon_star: 'Star',
+    mp_icon_pin: 'Pin', mp_icon_home: 'House', mp_icon_fish: 'Fishing', mp_icon_mountain: 'Mountain', mp_icon_waves: 'Beach', mp_icon_star: 'Star',
     mp_places: 'Places', mp_places_hint: 'Double click or long press on the map: the weather of that point, to keep under a name.',
     mp_pick_hint: 'Double click or long press: the weather of that point', mp_home_place: 'the place of Home Assistant',
     mp_saved_full: 'At most {n} places: remove one to keep another.', mp_saved_error: 'Home Assistant did not keep this change.',
@@ -1405,6 +1407,7 @@ const iconAt = (P, kind, cx, cy, s) => {
   return d ? `<svg x="${r1(cx - s / 2)}" y="${r1(cy - s / 2)}" width="${s}" height="${s}" viewBox="${d.box}" ${ICON_ROOT}>${d.body}</svg>` : '';
 };
 const GLYPHS = {
+  drapeau: '<path d="M6 21 V4"/><path d="M6 5 L19 9 L6 13.5 Z"/>',
   repere: '<path d="M12 21 s-7 -6.5 -7 -11 a7 7 0 0 1 14 0 c0 4.5 -7 11 -7 11 Z"/><circle cx="12" cy="10" r="2.5"/>',
   parapluie: '<path d="M3 12 a9 9 0 0 1 18 0 Z"/><path d="M12 12 v6 a2 2 0 0 1 -4 0"/>',
   danger: '<path d="M12 3 L22 20 H2 Z"/><line x1="12" y1="9" x2="12" y2="14"/><circle cx="12" cy="17" r="0.6"/>',
@@ -1575,7 +1578,7 @@ function header(c, onAlerts) {
     const read = c.data?.read_utc;
     right = num(read) ? `<span class="maj">${c.t('updated', { t: c.hm(read) })}</span>` : '';
   }
-  const at = c.config._at, g = at ? savedIcon(at) : 'repere', col = at ? c.P.accent : c.P.t3;
+  const at = c.config._at, g = at ? savedIcon(at) : 'repere', col = at ? savedTone(at, c.P.accent) : c.P.t3;
   if (!c.atMenuOn) return { name: `<span class="lieu" style="font-size:${fs}px">${glyph(g, fs, col)}<span>${name}</span></span>`, right, two };
   return { name: `<button class="lieu choix" data-at-menu aria-expanded="${!!c.atMenuOpen}" aria-label="${c.t('at_menu')}" title="${c.t('at_menu')}" style="font-size:${fs}px">` +
     `${glyph(g, fs, col)}<span>${name}</span>${glyph('chevron', Math.round(fs * 0.8), c.P.t3, 2.4)}</button>`, right, two };
@@ -4141,7 +4144,7 @@ function clockTop(c, head, bar) {
     : silent ? `<button class="pastille petite" data-go="alerts" title="${c.t('not_relayed')}" aria-label="${c.t('not_relayed')}" style="background:transparent;color:${P.t2};padding:0;font-weight:500">${glyph('info', 13, P.t3, 2.2)}${c.t('not_relayed_short')}</button>` : '';
   const read = c.data?.read_utc, upd = num(read) && !warn && less < 1 ? `<small> · ${c.t('updated_short', { t: c.hm(read) })}</small>` : '';
   const name = esc(c.config.name || placeName(c.data?.title));
-  const at = c.config._at, g = at ? savedIcon(at) : 'repere', col = at ? P.accent : P.t3;
+  const at = c.config._at, g = at ? savedIcon(at) : 'repere', col = at ? savedTone(at, P.accent) : P.t3;
   const place = c.atMenuOn
     ? `<button class="lh choix" data-at-menu aria-expanded="${!!c.atMenuOpen}" aria-label="${c.t('at_menu')}" title="${c.t('at_menu')}">${glyph(g, 13, col)}<b>${name}</b>${upd}${glyph('chevron', 12, P.t3, 2.4)}</button>`
     : `<span class="lh">${glyph(g, 13, col)}<b>${name}</b>${upd}</span>`;
@@ -8375,8 +8378,8 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .vigie-town{position:absolute;left:0;top:0;pointer-events:auto;display:flex;flex-direction:column;align-items:center;gap:1px;color:var(--s-ink);font-size:11px;font-weight:600;line-height:1;text-align:center}
 .vigie-town .tpl{display:flex;align-items:center;gap:3px;height:28px;box-sizing:border-box;padding:0 8px 0 3px;border:1px solid var(--s-line);border-radius:14px;background:color-mix(in srgb,var(--s-surface) 94%,transparent);box-shadow:0 1px 3px rgba(0,0,0,.22);white-space:nowrap;font-variant-numeric:tabular-nums}
 .vigie-town .pl-beach{--mark:#1d86c4}.vigie-town .pl-ski_area{--mark:#5c7bb0}
-.vigie-town .pl-beach,.vigie-town .pl-ski_area{padding-left:0;overflow:hidden;border-color:var(--mark)}
-.vigie-town .pm{align-self:stretch;flex:none;width:26px;margin-right:1px;display:flex;align-items:center;justify-content:center;background:var(--mark)}
+.vigie-town .pl-beach,.vigie-town .pl-ski_area{padding-left:0;border-color:var(--mark)}
+.vigie-town .pm{align-self:stretch;flex:none;width:26px;margin-right:1px;display:flex;align-items:center;justify-content:center;border-radius:13px 0 0 13px;background:var(--mark)}
 .vigie-town .pm svg{display:block;height:14px;width:13px;margin-left:3px}.vigie-town .pl-ski_area .pm svg{width:18px;margin-left:2px}
 .vigie-town.selected .tpl,.vigie-town:focus-visible .tpl{border-color:var(--s-accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--s-accent) 30%,transparent)}
 .vigie-town:focus-visible{outline:none}
@@ -8394,19 +8397,12 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .clq-menu button[aria-checked="true"] .bx{background:var(--vc-accent);border-color:var(--vc-accent)}
 .clq-menu small{display:block;font-size:11px;font-weight:500;line-height:1.3;color:var(--vc-t3);margin-top:2px}
 .carte-mine{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:3}
-.vigie-mine{position:absolute;pointer-events:auto;display:flex;align-items:center;gap:6px;height:26px;padding:0 9px 0 0;border:1px solid var(--s-line);border-radius:13px;box-sizing:border-box;background:color-mix(in srgb,var(--s-surface) 94%,transparent);color:var(--s-ink);font-size:13px;font-weight:600;line-height:1;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.25)}
-.vigie-mine .mi{flex:none;width:26px;height:26px;margin:-1px 0 -1px -1px;border-radius:50%;display:grid;place-items:center;background:var(--s-accent)}
-.vigie-mine .mn{min-width:0;display:flex;gap:5px;font-variant-numeric:tabular-nums}
-.vigie-mine .mnom{min-width:0;overflow:hidden;text-overflow:ellipsis}
-.vigie-mine .mn b{flex:none;font-weight:700}
-.vigie-mine:not(:has(.mn)){padding:0;width:26px}
-.vigie-mine.gauche{flex-direction:row-reverse;padding:0 0 0 9px}
-.vigie-mine.gauche .mi{margin:-1px -1px -1px 0}
-.vigie-mine.selected{border-color:var(--s-accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--s-accent) 35%,transparent);z-index:2}
-.vigie-mine.maison{pointer-events:none}
-.vigie-mine.maison .mi{background:var(--s-surface);box-shadow:inset 0 0 0 1px var(--s-line)}
-.vigie-mine.maison .mn{color:var(--s-muted)}
-.vigie-pick{position:absolute;transform:translate(-50%,-100%);line-height:0;pointer-events:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.45))}
+.vigie-town.own .tpl{position:relative;padding-right:10px}
+.vigie-town .po{position:absolute;right:-7px;top:-8px;width:19px;height:19px;box-sizing:border-box;border:1.5px solid var(--s-surface);border-radius:50%;display:grid;place-items:center;background:var(--s-accent)}
+.vigie-town .om,.vigie-mine{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--s-accent);box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.vigie-mine{position:absolute;left:0;top:0;pointer-events:auto}
+.vigie-town.own.selected{z-index:2}
+.vigie-pick{position:absolute;left:0;top:0;line-height:0;pointer-events:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.45))}
 .pick-hint{position:absolute;top:8px;left:50px;right:50px;z-index:4;margin:0 auto;width:max-content;max-width:calc(100% - 100px);box-sizing:border-box;display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:12px;background:var(--vc-carte);border:1px solid var(--vc-filet);box-shadow:0 2px 8px rgba(0,0,0,.25);font-size:11px;line-height:1.3;color:var(--vc-t2);pointer-events:none}
 .pick-hint svg{flex:none}
 .fiche .fn b svg{display:inline-block;vertical-align:-2px;margin-right:5px}
@@ -8421,9 +8417,10 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .nommer input::placeholder{color:var(--vc-t4);font-weight:500}
 .nommer .nid{display:flex;flex-wrap:wrap;gap:6px}
 .nommer .nid button{font-size:13px;font-weight:600;padding:5px 10px;border-radius:12px;border:1px solid var(--vc-filet);color:var(--vc-t2)}
+.nommer .nadd{font-size:11px;font-weight:400;line-height:1.35;color:var(--vc-t3)}
 .nommer .nics{display:flex;gap:6px}
 .nommer .nic{flex:1 1 0;height:36px;border-radius:8px;border:1.5px solid var(--vc-filet);display:grid;place-items:center}
-.nommer .nic.on{background:var(--vc-accent);border-color:var(--vc-accent)}
+.nommer .nic.on{background:var(--vc-accent);border-color:var(--vc-accent)}.nommer .nic.on.pl{background:#1d86c4;border-color:#1d86c4}
 .lieux-liste .ll{display:flex;flex-direction:column;gap:2px;max-height:240px;overflow-y:auto}
 .lieux-liste .lr,.lieux-menu button{display:flex;align-items:center;gap:10px;padding:8px;border-radius:8px;width:100%;box-sizing:border-box}
 .lieux-liste .lr.on,.lieux-menu button[aria-checked="true"]{background:color-mix(in srgb,var(--vc-accent) 14%,transparent)}
@@ -8792,13 +8789,15 @@ const PLACE_MARKS = {
   beach: '<svg viewBox="0 0 14 15" aria-hidden="true"><path d="M2.6 13.6V1.6" stroke="#fff" stroke-width="1.7" stroke-linecap="round" fill="none"/><path d="M3 2L12.8 5 3 8.6Z" fill="#fff" stroke="#fff" stroke-width=".8" stroke-linejoin="round"/></svg>',
   ski_area: '<svg viewBox="0 0 20 15" aria-hidden="true"><path d="M8.6 14L13.8 5.8 19 14Z" fill="#b9c8e2" stroke="#b9c8e2" stroke-width=".9" stroke-linejoin="round"/><path d="M1 14L7.6 2.2 13.6 14Z" fill="#fff" stroke="#fff" stroke-width=".9" stroke-linejoin="round"/><path d="M7.6 2.4L5 7 6.6 8 7.7 6.9 8.9 8.1 10 7.1Z" fill="#5c7bb0"/></svg>',
 };
+const OWN_WORDS = { ski_area: 'mp_icon_mountain', beach: 'mp_icon_waves' }; // a mountain of the user's own is not always a ski area
 const PLACE_MARK_W = 25; // what the band adds to the width of a pill, px
 const TOWN_PLACE_ORDER = { ski_area: 2e6, beach: 2e6 + 1 }; // after every town (1,020,990 at most: a village of rank 99)
 // The order the pills are laid out in, the most important first: by order (the capital, the cities, the towns, the villages, the
 // ski areas, the beaches), then the ski areas with the most lifts, then the biggest drop, then by name (vigie-web `byImportance`).
 const townsFirst = (a, b) => a.order - b.order || (b.lifts ?? -1) - (a.lifts ?? -1) || (b.drop ?? -1) - (a.drop ?? -1) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
 const PLACE_SPOT_KM = 5, PLACE_BATHING_KM = 1; // the surf spot of a beach's Sea page; its bathing site (the integration's rule)
-const placeSheetsKept = new Map(); // `entry|place`: { at, data, failed } of the sheet of a beach or a ski area, for every card of the page
+const OWN_AREA_KM = 10; // a mountain of the user's own: the ski area of its name (30 km around, the integration's rule), else the nearest within this
+const placeSheetsKept = new Map(); // `entry|place`: { at, data, failed, name } of the sheet of a beach or a ski area, for every card of the page
 // How far apart two points are, km (a plane is near enough at a few kilometres).
 const kmApart = (a, b) => 111.2 * Math.hypot((b.lon - a.lon) * Math.cos(((a.lat + b.lat) / 360) * Math.PI), b.lat - a.lat);
 // The nearest of a list of points to a point, `km` at most, with how far it is; null without one.
@@ -8955,33 +8954,38 @@ function townAt(full, row, m, nowS, nowMs, town) {
   return full?.weather ? townReadAt(full.weather, m, nowS, town) : null;
 }
 // The width of a pill with what it shows, px (the website's measures, a little generous), and the box kept free around it.
-function pillWidth(r, name, kind = null) {
-  let w = 62 + (PLACE_MARKS[kind] ? PLACE_MARK_W : 0); // the icon, the temperature and the padding; the band of a beach or a ski area
+function pillWidth(r, name, kind = null, own = null) {
+  let w = 62 + (PLACE_MARKS[kind] ? PLACE_MARK_W : 0) + (own ? 8 : 0); // the icon, the temperature and the padding; the band of a beach or a ski area
   if (r && num(r.low)) w += 22;
   if (r && r.rain >= RAIN_SHOWN_MM) w += 36;
   if (r && num(r.wind)) w += 34;
   return Math.max(w, Math.min(150, name.length * 6.6 + 8));
 }
+const mapButtonsBox = (c) => [0, 0, 46, c?.savedReady ? 90 : 46]; // the button of the layers, the one of the places under it
 const pillBox = (x, y, w) => [x - w / 2, y + PILL_POINT - PILL_H, x + w / 2, y + PILL_POINT];
 const boxesTouch = (a, b) => a[0] < b[2] + PILL_GAP && b[0] < a[2] + PILL_GAP && a[1] < b[3] + PILL_GAP && b[1] < a[3] + PILL_GAP;
 const PILL_DROP = '<svg class="dr" viewBox="0 0 12 16" aria-hidden="true"><path d="M6 1C6 1 1 7.5 1 10.5a5 5 0 0 0 10 0C11 7.5 6 1 6 1Z"/></svg>';
 const pillArrow = (from) => (num(from) ? `<svg class="ar" viewBox="0 0 16 16" style="transform:rotate(${Math.round(from + 180)}deg)" aria-hidden="true"><path d="M8 1.5 L12.5 12 L8 9.6 L3.5 12 Z"/></svg>` : '');
 // The inside of a pill: the icon of the sky, the temperature in its colour (and the lowest, for a day), the rain, a strong wind;
 // the town's name under it (vigie-web `pillHtml`). A beach and a ski area have their mark first (`PLACE_MARKS`).
-function pillHtml(c, name, r, kind = null) {
+// `own`: the glyph of a place of the user's own, in a small round mark at its corner; drawn alone until its weather is read.
+function pillHtml(c, name, r, kind = null, own = null) {
   const P = c.P;
+  if (!r) return `<span class="om">${glyph(own || 'repere', 15, 'var(--vc-sur)', 2.2)}</span><span class="nm">${esc(name)}</span>`;
   const low = num(r.low) ? `<span class="lo" style="color:${tempColour(P, r.low)}">${c.deg(r.low)}°</span>` : '';
   const rain = r.rain >= RAIN_SHOWN_MM ? `<span class="rn" style="color:${P.pluie}">${PILL_DROP}${c.fmt(r.rain, r.rain < 10 ? 1 : 0)}</span>` : '';
   const wind = num(r.wind) ? `<span class="wd" style="color:${P.vent}">${pillArrow(r.deg)}${c.spd(r.wind)}</span>` : '';
   const mark = PLACE_MARKS[kind];
-  return `<span class="tpl${mark ? ` pl-${kind}` : ''}">${mark ? `<span class="pm">${mark}</span>` : ''}${icon(P, r.kind, 24)}<b style="color:${tempColour(P, r.temp)}">${c.deg(r.temp)}°</b>${low}${rain}${wind}</span><span class="nm">${esc(name)}</span>`;
+  return `<span class="tpl${mark ? ` pl-${kind}` : ''}">${mark ? `<span class="pm">${mark}</span>` : ''}${icon(P, r.kind, 24)}<b style="color:${tempColour(P, r.temp)}">${c.deg(r.temp)}°</b>${low}${rain}${wind}${own ? `<span class="po">${glyph(own, 11, 'var(--vc-sur)', 2.6)}</span>` : ''}</span><span class="nm">${esc(name)}</span>`;
 }
 // What a screen reader says of a pill.
-function pillLabel(c, name, r, kind = null) {
+function pillLabel(c, name, r, kind = null, own = false) {
+  const words = [own ? c.t('mp_saved_place') : null, !TOWN_PLACES[kind] ? null : c.t(own ? OWN_WORDS[kind] : TOWN_PLACES[kind].word)].filter(Boolean).join(', ').toLowerCase();
+  const what = words ? ` (${words})` : '';
+  if (!r) return `${name}${what}`;
   const parts = [`${c.deg(r.temp)}°${num(r.low) ? ` / ${c.deg(r.low)}°` : ''}`];
   if (r.rain >= RAIN_SHOWN_MM) parts.push(c.t('mp_rain_mm', { v: c.fmt(r.rain, 1) }));
   if (num(r.wind)) parts.push(`${c.t('gusts')} ${c.spd(r.wind)} ${c.t('kmh')}`);
-  const what = TOWN_PLACES[kind] ? ` (${c.t(TOWN_PLACES[kind].word).toLowerCase()})` : '';
   return `${name}${what}${c.lang === 'fr' ? ' : ' : ': '}${parts.join(', ')}`;
 }
 // The words of a moment of the bar, at the clock of the place of the card.
@@ -9034,16 +9038,19 @@ function beachPart(c, t) {
 function skiPart(c, t) {
   const M = t.extra, P = c.P;
   if (!M) return `<div class="fpart">${c.t(t.extraFailed ? 'mp_part_failed' : 'mp_ski_loading')}</div>`;
-  if (!altitude(M.top_m)) return `<div class="fpart">${c.t('mp_ski_no_alt')}</div>`;
+  const near = t.own && M.area?.name ? `<b>${esc(M.area.name)}</b>${num(M.area.distance_km) && M.area.distance_km >= 1 ? ` ${c.t('nearby_km', { km: c.fmt(M.area.distance_km) })}` : ''}` : ''; // the ski area these altitudes are those of
+  if (!altitude(M.top_m)) return `<div class="fpart">${t.own && !M.area ? c.t('mp_own_no_alt', { km: OWN_AREA_KM }) : `${near ? `${near} · ` : ''}${c.t('mp_ski_no_alt')}`}</div>`;
   const temp = (pt) => (num(pt?.current?.temp_c) ? ` <b style="color:${tempColour(P, pt.current.temp_c)}">${c.deg(pt.current.temp_c)}°</b>` : '');
-  const rows = [`${c.t('mp_ski_top')} ${metres(c, M.top_m)}${temp(M.top)}`];
-  if (altitude(M.base_m) && M.base_m < M.top_m) rows.push(`${c.t('mp_ski_foot')} ${metres(c, M.base_m)}${temp(M.base)}`);
+  const whole = (words) => `<span style="white-space:nowrap">${words}</span>`; // an altitude and its temperature on one line
+  const rows = [whole(`${c.t('mp_ski_top')} ${metres(c, M.top_m)}${temp(M.top)}`)];
+  if (altitude(M.base_m) && M.base_m < M.top_m) rows.push(whole(`${c.t('mp_ski_foot')} ${metres(c, M.base_m)}${temp(M.base)}`));
   const L = (Array.isArray(M.snow?.levels) ? M.snow.levels : []).filter((l) => l && num(l.elevation_m) && num(l.depth_cm));
   let snow = '';
   if (L.length) {
     const hi = L.reduce((a, b) => (b.elevation_m > a.elevation_m ? b : a)), lo = L.reduce((a, b) => (b.elevation_m < a.elevation_m ? b : a));
     snow = `<div class="fpart">${hi === lo ? c.t('mp_ski_snow_one', { v: snowDepth(c, hi.depth_cm) }) : c.t('mp_ski_snow', { top: snowDepth(c, hi.depth_cm), foot: snowDepth(c, lo.depth_cm) })}</div>`;
   }
+  if (near) rows.unshift(near);
   return `<div class="fpart">${rows.join(' · ')}</div>${snow}`;
 }
 // The button of the page of a beach or a ski area: the Sea page of the surf spot nearest to the beach (5 km at most), the Mountain
@@ -9086,12 +9093,15 @@ function pointWeather(c, lat, lon, weather) {
 // ------------------------------------------------------------------------------------------------ the places kept
 // A double click, a long press or a right click on the map shows the weather of that point, in the sheet of a town; "Keep this
 // place" names it, with an icon, and keeps it for every screen of the entry (`vigie/card/saved_places`, ADR 0081). The places
-// kept are pinned on the map with their temperature, with the place of Home Assistant in grey, and listed by the button under
+// kept and the place of Home Assistant are drawn on the map as towns, with a mark of their own, and listed by the button under
 // the layers'. The name of the place in the head of the card lists them too: one chosen there ("All its weather" in its sheet),
 // the card shows its weather, its tide, its normals and its warnings (`vigie/card/data_at`), until the place of Home Assistant
 // is chosen again or the card is left alone (`idle`). The place of Home Assistant stays the one of the entry.
 const MAX_SAVED_PLACES = 20, SAVED_NAME_MAX = 40;
-const SAVED_ICONS = { pin: 'repere', home: 'accueil', fish: 'poisson', mountain: 'montagne', waves: 'vagues', star: 'etoile' };
+const SAVED_ICONS = { pin: 'repere', home: 'accueil', fish: 'poisson', mountain: 'montagne', waves: 'drapeau', star: 'etoile' };
+// What a place kept is said to be by its icon: a beach and a mountain are drawn as those of the list of the towns, with their sheet.
+const SAVED_KINDS = { mountain: 'ski_area', waves: 'beach' };
+const savedKind = (p) => (p && Object.prototype.hasOwnProperty.call(SAVED_KINDS, p.icon) ? SAVED_KINDS[p.icon] : null);
 const AT_PAGES_OFF = ['sea']; // pages of the place of Home Assistant only: its beaches (the Place page stays, without its rivers and its risks)
 const PICK_PRESS_MS = 550, PICK_MOVE_PX = 10, PICK_QUIET_MS = 700; // a long press; a click just after a pick is not a "close"
 const PICK_HINT_KEY = 'vigie-card-pick-hint'; // the hint of the gesture, shown until a point is picked on this screen
@@ -9102,6 +9112,8 @@ const atKey = (config, at) => `${lastKey(config)}@${at.lat.toFixed(4)},${at.lon.
 const SAVED_SAME_KM = 0.1;
 const savedNear = (list, at) => savedOf(list).map((p) => ({ p, km: kmApart(p, at) })).filter((x) => x.km < SAVED_SAME_KM).sort((a, b) => a.km - b.km)[0]?.p || null;
 const savedIcon = (p) => SAVED_ICONS[p?.icon] || SAVED_ICONS.pin;
+// The flag of a beach in the blue of its band wherever it is drawn: in the green of the card it would be read as a bathing flag.
+const BEACH_BLUE = '#1d86c4', savedTone = (p, col) => (savedKind(p) === 'beach' ? BEACH_BLUE : col);
 function coordsText(c, lat, lon) {
   const one = (v, pos, neg) => `${c.fmt(Math.abs(v), 3)}°&nbsp;${v >= 0 ? pos : neg}`;
   return `${one(lat, 'N', 'S')} · ${one(lon, 'E', c.lang === 'fr' ? 'O' : 'W')}`;
@@ -9115,8 +9127,10 @@ function pointTemp(weather) {
 function mapPointSheet(c, s) {
   const P = c.P, place = s.place || null, name = place ? place.name : c.t('mp_point');
   const w = s.weather && !s.naming ? pointWeather(c, s.lat, s.lon, s.weather) : null;
-  const sub = [place ? c.t('mp_saved_place') : null, coordsText(c, s.lat, s.lon), w ? c.t('mp_town_now', { t: w.tc.hm(w.tc.now) }) : null].filter(Boolean).join(' · ');
-  const head = `<div class="fh"><div class="fn"><b>${place ? `${glyph(savedIcon(place), 15, P.accent, 2.2)}` : ''}${esc(name)}</b><small>${sub}</small></div>` +
+  const kind = savedKind(place), like = s.like && !s.naming && !s.removing ? s.like : null; // a beach or a mountain of the user's own
+  const more = like ? (like.kind === 'beach' ? beachPart(c, like) : skiPart(c, like)) + placeGo(c, like) : '';
+  const sub = [place ? c.t(place.home ? 'mp_home_place' : 'mp_saved_place') : null, kind ? c.t(OWN_WORDS[kind]) : null, place?.home || kind ? null : coordsText(c, s.lat, s.lon), w ? c.t('mp_town_now', { t: w.tc.hm(w.tc.now) }) : null].filter(Boolean).join(' · ');
+  const head = `<div class="fh"><div class="fn"><b>${place ? `${glyph(savedIcon(place), 15, savedTone(place, P.accent), 2.2)}` : ''}${esc(name)}</b><small>${sub}</small></div>` +
     `<button class="x" data-sheet-close aria-label="${c.t('mp_close')}">${glyph('croix', 14, P.t2, 2.4)}</button></div>`;
   const body = s.naming ? '' : w ? w.html : `<div class="fnow">${c.t(s.failed ? 'mp_point_failed' : 'mp_point_loading')}</div>`;
   let acts;
@@ -9125,9 +9139,9 @@ function mapPointSheet(c, s) {
     acts = `<div class="plein">${c.t('mp_remove_ask', { n: esc(place.name) })}</div><div class="acts"><button data-mine-cancel>${c.t('mp_cancel')}</button>` +
       `<button class="go" data-mine-remove-ok>${glyph('poubelle', 16, P.sur, 2.2)}<span>${c.t('mp_remove')}</span></button></div>`;
   } else if (place) {
-    acts = `<div class="acts"><button class="go" data-at-show>${glyph('accueil', 16, P.sur, 2.2)}<span>${c.t('mp_all_weather')}</span></button>` +
+    acts = `<div class="acts"><button class="go" data-at-show>${glyph('accueil', 16, P.sur, 2.2)}<span>${c.t('mp_all_weather')}</span></button>` + (place.home ? '</div>' :
       `<button class="ic" data-mine-rename aria-label="${c.t('mp_rename')}" title="${c.t('mp_rename')}">${glyph('crayon', 17, P.t2, 2)}</button>` +
-      `<button class="ic" data-mine-remove aria-label="${c.t('mp_remove')}" title="${c.t('mp_remove')}">${glyph('poubelle', 17, P.t2, 2)}</button></div>`;
+      `<button class="ic" data-mine-remove aria-label="${c.t('mp_remove')}" title="${c.t('mp_remove')}">${glyph('poubelle', 17, P.t2, 2)}</button></div>`);
   } else {
     const full = s.savedCount >= MAX_SAVED_PLACES, can = s.savedReady && !full;
     acts = `<div class="acts">${s.savedReady ? `<button class="keep" data-mine-name${can ? '' : ' disabled'}>${star(false, 16, P.jaune, P.t2)}<span>${c.t('mp_keep_place')}</span></button>` : ''}` +
@@ -9135,7 +9149,7 @@ function mapPointSheet(c, s) {
       `${full && s.savedReady ? `<div class="plein">${c.t('mp_saved_full', { n: MAX_SAVED_PLACES })}</div>` : ''}`;
   }
   const error = s.error ? `<div class="plein">${c.t('mp_saved_error')}</div>` : '';
-  return `<div class="fiche${s.naming ? ' nomme' : ''}" role="dialog" aria-label="${esc(name)}">${head}${body}${error}${acts}</div>`;
+  return `<div class="fiche${s.naming ? ' nomme' : ''}" role="dialog" aria-label="${esc(name)}">${head}${body}${more}${error}${acts}</div>`;
 }
 // The name and the icon of a place to keep: a few ideas, the six icons, then keep or cancel. What is typed is kept by the card
 // (`_naming`), so that a drawing of the page meanwhile loses nothing.
@@ -9143,12 +9157,12 @@ function namingForm(c, n) {
   const P = c.P, ideas = c.t('mp_name_ideas'), name = n.name || '';
   const icons = Object.entries(SAVED_ICONS).map(([k, g]) => {
     const on = (n.icon || 'pin') === k;
-    return `<button class="nic${on ? ' on' : ''}" data-name-icon="${k}" aria-pressed="${on}" aria-label="${c.t(`mp_icon_${k}`)}" title="${c.t(`mp_icon_${k}`)}">${glyph(g, 18, on ? P.sur : P.t2, 2)}</button>`;
+    return `<button class="nic${on ? ' on' : ''}${on && SAVED_KINDS[k] === 'beach' ? ' pl' : ''}" data-name-icon="${k}" aria-pressed="${on}" aria-label="${c.t(`mp_icon_${k}`)}" title="${c.t(`mp_icon_${k}`)}">${glyph(g, 18, !on ? P.t2 : SAVED_KINDS[k] === 'beach' ? '#fff' : P.sur, 2)}</button>`;
   }).join('');
   return `<div class="nommer"><label class="nl"><span>${c.t('mp_name_label')}</span><small data-name-count>${name.length}/${SAVED_NAME_MAX}</small></label>` +
     `<input type="text" maxlength="${SAVED_NAME_MAX}" data-name-input value="${esc(name)}" placeholder="${c.t('mp_name_placeholder')}" enterkeyhint="done" autocomplete="off" spellcheck="false">` +
     `<div class="nid">${(Array.isArray(ideas) ? ideas : []).map((i) => `<button data-name-idea="${esc(i)}">${esc(i)}</button>`).join('')}</div>` +
-    `<div class="nics" role="group" aria-label="${c.t('mp_icon')}">${icons}</div>` +
+    `<div class="nics" role="group" aria-label="${c.t('mp_icon')}">${icons}</div><small class="nadd">${c.t('mp_icon_adds')}</small>` +
     `<div class="acts"><button data-name-cancel>${c.t('mp_cancel')}</button><button class="go" data-name-keep${name.trim() ? '' : ' disabled'}>${c.t('mp_keep_ok')}</button></div></div>`;
 }
 // The list of the places, over the bottom of the map: the place of Home Assistant, then the places kept, each with its temperature.
@@ -9157,7 +9171,7 @@ function placesPanel(c) {
   const row = (id, g, col, name, sub, temp, on) => `<button class="lr${on ? ' on' : ''}" data-place-go="${esc(id)}">${glyph(g, 17, col, 2)}` +
     `<span class="ln"><b>${esc(name)}</b>${sub ? `<small>${sub}</small>` : ''}</span>${num(temp) ? `<span class="lt" style="color:${tempColour(P, temp)}">${c.deg(temp)}°</span>` : ''}</button>`;
   const rows = (home ? row(HOME_ID, 'accueil', P.t3, home.name, c.t('mp_home_place'), home.temp, false) : '') +
-    (c.saved || []).map((p) => row(p.id, savedIcon(p), P.accent, p.name, null, p.temp, c.mapSelectedId === p.id)).join('');
+    (c.saved || []).map((p) => row(p.id, savedIcon(p), savedTone(p, P.accent), p.name, null, p.temp, c.mapSelectedId === p.id)).join('');
   return `<div class="fiche lieux-liste" role="dialog" aria-label="${c.t('mp_places')}"><div class="fh"><div class="fn"><b>${c.t('mp_places')}</b></div>` +
     `<button class="x" data-places aria-label="${c.t('mp_close')}">${glyph('croix', 14, P.t2, 2.4)}</button></div>` +
     `<div class="ll">${rows}</div><div class="plein">${c.t('mp_places_hint')}</div></div>`;
@@ -9165,11 +9179,11 @@ function placesPanel(c) {
 // The menu of the name of the place in the head: the place of Home Assistant, the places kept, and the way to add one.
 function atMenu(c) {
   const P = c.P, at = c.config._at, home = placeName(c.homeData?.title);
-  const row = (id, g, name, sub, on) => `<button role="menuitemradio" aria-checked="${on}" data-at="${esc(id)}">${glyph(g, 17, on ? P.accent : P.t3, 2)}` +
+  const row = (id, g, name, sub, on, col = P.accent) => `<button role="menuitemradio" aria-checked="${on}" data-at="${esc(id)}">${glyph(g, 17, on ? col : P.t3, 2)}` +
     `<span><b>${esc(name)}</b>${sub ? `<small>${sub}</small>` : ''}</span>${on ? glyph('coche', 15, P.accent, 2.6) : ''}</button>`;
   const add = c.config._pages.includes('map') ? `<button class="add" data-go="map">${glyph('carte', 17, P.t3, 2)}<span><b>${c.t('at_add')}</b></span></button>` : '';
   return `<div class="lieux-menu" role="menu" aria-label="${c.t('at_menu')}">${row(HOME_ID, 'accueil', c.homeName || home, c.t('mp_home_place'), !at)}` +
-    (c.saved || []).map((p) => row(p.id, savedIcon(p), p.name, null, !!at && at.id === p.id)).join('') +
+    (c.saved || []).map((p) => row(p.id, savedIcon(p), p.name, null, !!at && at.id === p.id, savedTone(p, P.accent))).join('') +
     (at && !at.id ? row('@point', 'repere', at.name, coordsText(c, at.lat, at.lon), true) : '') + add + '</div>';
 }
 
@@ -11015,7 +11029,7 @@ class VigieCard extends HTMLElement {
     this._clockSync();
     if (this._page === 'map' && this._gl && this._mapLayersDrawn().towns && Date.now() >= (this._townsNextAt || Infinity) && !document.hidden) this._fetchTowns(true);
     if (this._gl) { this._flowSync(); this._windSync(); this._tideSync(); this._radarSync(); } // the wind, the tide, the radar's images; stopped off the page
-    if (this._page === 'map' && this._gl && !document.hidden && Date.now() >= (this._mineNextAt || 0)) this._fetchMine(true);
+    if (this._page === 'map' && this._gl && !document.hidden) this._fetchMine(); // each cell at its own time
     const idle = this._config?.idle || 'return'; // a word it does not know (YAML) stays on the page, as it always did
     const quiet = Date.now() - (this._touched || 0);
     // A screen left alone comes back to the place of Home Assistant (the tablet of the hall does not stay on a fishing spot).
@@ -11179,7 +11193,8 @@ class VigieCard extends HTMLElement {
       if (!now) { this._showAt(null); return; }
       this._at = { ...at, name: now.name, icon: now.icon };
     }
-    if (this._mapSel?.kind === 'mine' && !this._saved.some((p) => p.id === this._mapSel.id)) this._mapSel = null;
+    if (this._mapSel?.kind === 'mine' && !this._mineOf(this._mapSel.id)) this._mapSel = null;
+    this._placeSheetAgain(); // its icon or its name changed, here or on another screen
     this._fetchMine();
     this._mapMineLayout();
     this._renderSoon();
@@ -11285,29 +11300,38 @@ class VigieCard extends HTMLElement {
   }
   // The weather of the points of the map that are not towns: the point picked and the places kept, read for their cells like
   // the towns' (`vigie/card/towns`), whether the towns are shown or not; asked again when the integration says.
-  async _fetchMine(due = false) {
+  async _fetchMine() {
     if (!this._hass || !this._config || this._townsOff) return;
     if (this._askingMine) { this._mineAgain = true; return; }
     const pick = this._mapSel?.kind === 'point' ? [this._mapSel.point] : [];
     const pts = [...pick, ...savedOf(this._saved)];
     if (!pts.length) return;
-    const key = this._mapKey(), now = Date.now(), cells = new Map(pts.map((p) => { const cell = townCell(p.lat, p.lon); return [cellKey(cell), cell]; }));
-    const old = [...cells.entries()].filter(([k]) => { const e = townsKept.get(`${key}|${k}`); return !e?.weather || now - e.at > TOWN_FRESH_MS; });
-    if (!old.length || (!due && now < (this._mineNextAt || 0) && !pick.some((p) => old.some(([k]) => k === cellKey(townCell(p.lat, p.lon)))))) return;
-    const msg = { type: 'vigie/card/towns', at: old.slice(0, TOWNS_PER_ASK).map(([, cell]) => cell) };
+    const key = this._mapKey(), now = Date.now(), cells = new Map(pts.map((p) => { const cell = townCell(p.lat, p.lon); return [`${key}|${cellKey(cell)}`, cell]; }));
+    // When each cell may be asked again, each its own: one picked, or kept on another screen, does not wait for the others.
+    const nexts = (this._mineNexts ||= new Map());
+    const old = [...cells.entries()].filter(([k]) => { const e = townsKept.get(k); return (!e?.weather || now - e.at > TOWN_FRESH_MS) && now >= (nexts.get(k) || 0); }).slice(0, TOWNS_PER_ASK);
+    if (!old.length) return;
+    const msg = { type: 'vigie/card/towns', at: old.map(([, cell]) => cell) };
     if (this._config.entry_id) msg.entry_id = this._config.entry_id;
     this._askingMine = true;
     let answer = null;
     try { answer = await this._hass.callWS(msg); } catch (err) {
       if (['unknown_command', 'not_found'].includes(err?.code)) this._townsOff = true;
     } finally { this._askingMine = false; }
-    const at = Date.now();
-    if (answer && Array.isArray(answer.towns)) {
+    const at = Date.now(), read = !!answer && Array.isArray(answer.towns), wait = read && num(answer.retry_s) ? clamp(answer.retry_s, 1, 900) : 30;
+    if (read) {
       keepTowns(key, answer.towns, at);
-      const missing = answer.towns.some((t) => !t?.weather);
-      this._mineNextAt = at + 1000 * (missing && num(answer.retry_s) ? clamp(answer.retry_s, 5, 900) : missing ? 30 : TOWN_FRESH_MS / 1000);
       if (typeof answer.attribution === 'string') this._townsAttr = answer.attribution;
-    } else this._mineNextAt = at + 60 * 1000;
+    }
+    if (nexts.size > 200) nexts.clear();
+    let missing = false;
+    for (const [k] of old) {
+      const has = read && (townsKept.get(k)?.at ?? 0) >= at && !!townsKept.get(k)?.weather;
+      if (read && !has) missing = true;
+      nexts.set(k, at + (has ? TOWN_FRESH_MS : 1000 * (read ? wait : 60)));
+    }
+    clearTimeout(this._mineTimer); // sooner than the card's round of 5 s, as for the towns
+    if (missing && wait < 5) this._mineTimer = setTimeout(() => { if (this._page === 'map' && this._gl && this.isConnected && !document.hidden) this._fetchMine(); }, 1000 * wait + 20);
     this._mineFailed = !answer;
     if (this._mineAgain) { this._mineAgain = false; this._fetchMine(); }
     this._mapMineLayout();
@@ -11360,60 +11384,76 @@ class VigieCard extends HTMLElement {
     if (this._at && this._atKey !== key) { this._fetchAt(); return; } // another place was chosen meanwhile
     this._renderSoon();
   }
-  // The pins of the places kept (their icon, their name and their temperature), the place of Home Assistant in grey, and the
-  // point picked; given to the towns and to MapLibre as obstacles, like the spots' pins.
+  // The places of the user's own, the one of Home Assistant and those kept: the pill of a town, with the same weather at the moment
+  // of the bar, and a small round mark that says they are theirs; a beach and a mountain have the band of theirs. They come first:
+  // the pins of the spots and the towns make room for them. One without room (the edge, a button, another place) is moved aside,
+  // then drawn by its mark alone; the one chosen keeps its pill. With them, the point picked.
   _mapMineLayout() {
     const map = this._gl, box = this._mapBox?.querySelector('.carte-mine'), c = this._mapC;
     if (!map || !box || !c) return;
     const W = box.clientWidth, H = box.clientHeight, key = this._mapKey(), sel = this._mapSel;
-    const items = [];
-    const home = this._data?.point?.coordinates;
-    if (num(home?.lat) && num(home?.lon)) items.push({ id: HOME_ID, name: this._config?.name || placeName(this._data?.title), lat: home.lat, lon: home.lon, home: true, temp: pointTemp(this._data?.point) });
-    const held = this._tidesFirst(); // the tides alone: the mark of the home, a landmark, without its name
+    const nowS = Math.floor(Date.now() / 1000), m = townMoments(nowS)[this._townMoment || 0];
+    const held = this._tidesFirst(); // the tides alone: the mark of the home, a landmark, without its weather
     const b = held && this._tidePorts?.data ? map.getBounds() : null, ports = b ? tidePortsIn([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]) : [];
-    for (const p of savedOf(this._saved)) if (!held || (sel?.kind === 'mine' && sel.id === p.id)) items.push({ ...p, temp: pointTemp(townsKept.get(`${key}|${cellKey(townCell(p.lat, p.lon))}`)?.weather) });
-    const pick = sel?.kind === 'point' ? sel.point : null;
-    // The pins of the spots are laid first: a place's name gives way to them (its mark stays), and the mark of the home, only
-    // a landmark, is left out where it would cover one.
-    const taken = [...(this._pinBoxes || [])], boxes = [], room = [];
-    const hits = (b) => taken.some((q) => !(b[2] + 3 < q[0] || b[0] > q[2] + 3 || b[3] + 2 < q[1] || b[1] > q[3] + 2));
-    let html = '';
-    if (W && H) {
-      for (const it of items) {
-        const p = map.project([it.lon, it.lat]);
-        if (p.x < -20 || p.y < -20 || p.x > W + 20 || p.y > H + 20) continue;
-        if (it.home && hits([p.x - 13, p.y - 13, p.x + 13, p.y + 13])) continue;
-        // nor over a port of the tides, whose point and label are there already
-        if (it.home && held && ports.some((port) => { const q = map.project([port.lon, port.lat]); return Math.hypot(q.x - p.x, q.y - p.y) < 28; })) continue;
-        const on = sel?.kind === 'mine' && sel.id === it.id;
-        const text = `<span class="mnom">${esc(it.name)}</span>${num(it.temp) ? `<b style="color:${tempColour(c.P, it.temp)}">${c.deg(it.temp)}°</b>` : ''}`;
-        // Its name on the right of its mark, or on the left near the right edge; cut (its temperature kept) where the map ends,
-        // and left out where it would cover a spot or another place (its mark stays; a place chosen keeps its name).
-        const full = Math.round(30 + Math.min(it.name.length, 24) * 8 + (num(it.temp) ? 34 : 0)), least = Math.min(full, 96);
-        const sides = [[false, Math.min(full, W - 4 - (p.x - 13))], [true, Math.min(full, p.x + 13 - 4)]].filter(([, w]) => w >= least)
-          .sort((a, b) => (b[1] === full) - (a[1] === full));
-        const boxOf = ([flip, w]) => (flip ? [p.x + 13 - w, p.y - 13, p.x + 13, p.y + 13] : [p.x - 13, p.y - 13, p.x - 13 + w, p.y + 13]);
-        const side = held && it.home ? null : sides.find((sd) => !hits(boxOf(sd))) || (on ? sides[0] : null);
-        const box2 = side ? boxOf(side) : [p.x - 13, p.y - 13, p.x + 13, p.y + 13], flip = !!side?.[0];
-        taken.push(box2); boxes.push(box2);
-        room.push([it, Math.round(box2[2] - box2[0]), 26, flip ? 'right' : 'left', [flip ? 13 : -13, 0]]);
-        const g = it.home ? 'accueil' : savedIcon(it);
-        const at = flip ? `right:${Math.round(W - p.x - 13)}px` : `left:${Math.round(p.x - 13)}px`;
-        html += `<button class="vigie-mine${it.home ? ' maison' : ''}${on ? ' selected' : ''}${flip ? ' gauche' : ''}" ${it.home ? 'tabindex="-1" aria-hidden="true"' : `data-mine="${esc(it.id)}" aria-label="${esc(it.name)}"`}` +
-          ` style="${at};top:${Math.round(p.y - 13)}px${side ? `;max-width:${Math.round(side[1])}px` : ''}"><span class="mi">${glyph(g, 15, it.home ? 'var(--s-muted)' : c.P.sur, 2.2)}</span>` +
-          `${side ? `<span class="mn">${text}</span>` : ''}</button>`;
+    const items = [this._mineOf(HOME_ID), ...savedOf(this._saved)].filter((p) => p && (!held || p.home || (sel?.kind === 'mine' && sel.id === p.id)));
+    const taken = this._mapCovers(W, H); // the buttons and the bars, as for the towns
+    // The dots of the spots are left uncovered when a pill moved aside is enough.
+    const dots = held ? [] : (Array.isArray(this._mapData?.spots) ? this._mapData.spots : []).filter((q) => q && this._shown?.has(q.id) && num(q.lat) && num(q.lon))
+      .map((q) => { const o = map.project([q.lon, q.lat]); return [o.x - 5, o.y - 5, o.x + 5, o.y + 5]; });
+    const shown = [], room = [];
+    for (const it of W && H ? items : []) {
+      const p = map.project([it.lon, it.lat]), on = sel?.kind === 'mine' && sel.id === it.id;
+      if (p.x < -20 || p.y < -20 || p.x > W + 20 || p.y > H + 20) continue;
+      const kind = savedKind(it), own = kind ? 'repere' : savedIcon(it);
+      const r = it.home ? townReadAt(this._data?.point, m, nowS, it) : townAt(townsKept.get(`${key}|${cellKey(townCell(it.lat, it.lon))}`), null, m, nowS, Date.now(), it);
+      const w = pillWidth(r, it.name, kind, own), far = w / 2 - 12, inside = clamp(clamp(p.x, 2 + w / 2, W - 2 - w / 2) - p.x, -far, far);
+      const relAt = (dx) => { const q = pillBox(dx, 0, w); return [q[0], q[1] - 6, q[2], q[3]]; }; // the mark stands out above the pill
+      const at = (rel) => [p.x + rel[0], p.y + rel[1], p.x + rel[2], p.y + rel[3]];
+      const fits = (dx) => { const q = at(relAt(dx)); return q[0] >= 2 && q[2] <= W - 2 && q[1] >= 2 && q[3] <= H - 2 && !taken.some((o) => boxesTouch(o, q)); };
+      const ways = held && it.home && !on ? [] : [inside, far, -far].filter(fits);
+      const dx = ways.find((d) => !dots.some((o) => boxesTouch(o, at(relAt(d))))) ?? ways[0] ?? (on ? inside : null);
+      if (dx === null) {
+        // not over a port of the tides, whose point and label are there already
+        if (it.home && held && ports.some((port) => { const o = map.project([port.lon, port.lat]); return Math.hypot(o.x - p.x, o.y - p.y) < 28; })) continue;
+        room.push([it, 26, 26, 'left', [-13, 0]]); shown.push({ it, own: savedIcon(it), kind, rel: [-13, -13, 13, 13] });
+      } else {
+        room.push([it, Math.ceil(w), PILL_H, 'bottom', [Math.round(dx), PILL_POINT]]); shown.push({ it, own, kind, r, on, dx: Math.round(dx), rel: relAt(dx) });
       }
-      if (pick) {
-        const p = map.project([pick.lon, pick.lat]);
-        html += `<span class="vigie-pick" style="left:${Math.round(p.x)}px;top:${Math.round(p.y)}px">${glyph('repere', 30, c.P.accent, 2.4)}</span>`;
-        const b = [p.x - 15, p.y - 30, p.x + 15, p.y + 2];
-        boxes.push(b);
-        room.push([pick, 30, 32, 'bottom', [0, 2]]);
-      }
+      taken.push(at(shown[shown.length - 1].rel));
     }
-    this._mineBoxes = boxes;
-    this._mineRoom = room;
-    box.innerHTML = html;
+    const pick = sel?.kind === 'point' && W && H ? sel.point : null;
+    if (pick) { room.push([pick, 30, 32, 'bottom', [0, 2]]); shown.push({ it: pick, pick: true, rel: [-15, -30, 15, 2] }); }
+    const before = String(this._mineBoxes || []);
+    this._mineRoom = room; this._mineShown = shown;
+    const look = `${c.dark}|${c.lang}|${c.P.iconStyle || ''}|${JSON.stringify(shown)}`;
+    if (look !== this._mineKey) {
+      this._mineKey = look;
+      box.innerHTML = shown.map(({ it, own, kind, r, on, dx, pick: at }) => {
+        if (at) return `<span class="vigie-pick">${glyph('repere', 30, c.P.accent, 2.4)}</span>`;
+        const about = `data-mine="${esc(it.id)}" aria-label="${esc(pillLabel(c, it.name, dx === undefined ? null : r, kind, !it.home))}"`;
+        return dx === undefined ? `<button class="vigie-mine" ${about}>${glyph(own, 15, 'var(--vc-sur)', 2.2)}</button>`
+          : `<button class="vigie-town own${on ? ' selected' : ''}" ${about}>${pillHtml(c, it.name, r, kind, own)}</button>`;
+      }).join('');
+    }
+    this._mapMineMove();
+    if (String(this._mineBoxes) !== before) { this._mapPinsLayout(); this._mapTownsLayout(); } // what was under them makes room, or comes back
+  }
+  // What lies over the map, where no pill is drawn: the button of the layers and the one of the places, the zoom's, the views of the
+  // tides at the top, the bar of moments and what stands on it.
+  _mapCovers(W, H) { return [mapButtonsBox(this._mapC), [W - 46, 0, W, 76], [0, H - (this._mapFoot || 0), W, H], ...(this._mapTabs ? [this._mapTabs] : [])]; }
+  // At each frame of a gesture: the places first, the pins make room for them.
+  _mapMoved() { this._mapMineMove(); this._mapPinsLayout(); this._mapTownsMove(); this._mapWindMove(); this._tidePortsMove(); }
+  // They follow the map at each frame of a gesture, as the towns: only their place changes, and the room they take.
+  _mapMineMove() {
+    const map = this._gl, els = this._mapBox?.querySelector('.carte-mine')?.children, list = this._mineShown || [];
+    if (!map || !els) return;
+    this._mineBoxes = [];
+    for (let i = 0; i < els.length && i < list.length; i++) {
+      const { it, dx, pick, rel } = list[i], p = map.project([it.lon, it.lat]), x = Math.round(p.x + (dx || 0));
+      this._mineBoxes.push([p.x + rel[0], p.y + rel[1], p.x + rel[2], p.y + rel[3]].map(Math.round));
+      els[i].style.transform = pick ? `translate(${x}px,${Math.round(p.y)}px) translate(-50%,-100%)` : dx === undefined ? `translate(${x - 13}px,${Math.round(p.y) - 13}px)`
+        : `translate(${x}px,${Math.round(p.y + PILL_POINT)}px) translate(-50%,-100%)`;
+    }
   }
 
   // ---- the Map page
@@ -11522,8 +11562,8 @@ class VigieCard extends HTMLElement {
       const look = `${c.dark ? 'dark' : 'light'}|${c.lang}`;
       if (look !== this._glLook) { this._glLook = look; this._glTheme = c.dark ? 'dark' : 'light'; this._drawn = null; this._mapSetStyle(); }
       this._mapDraw();
-      this._mapPinsLayout();
       this._mapMineLayout();
+      this._mapPinsLayout();
       return;
     }
     if (this._glLoading || this._glError) return;
@@ -11568,8 +11608,8 @@ class VigieCard extends HTMLElement {
         this._glStyleError = false;
         this._render();
       });
-      map.on('move', () => { this._mapPinsLayout(); this._mapMineLayout(); this._mapTownsMove(); this._mapWindMove(); this._tidePortsMove(); });
-      map.on('moveend', () => { this._mapThin(); this._mapPinsLayout(); this._mapMineLayout(); this._mapWindLayout(); this._mapTownsLayout(); this._flowSync(); this._windSync(); this._tideMoved(); this._radarSync(); map.once?.('render', () => this._townsLoaded()); });
+      map.on('move', () => this._mapMoved());
+      map.on('moveend', () => { this._mapThin(); this._mapMineLayout(); this._mapPinsLayout(); this._mapWindLayout(); this._mapTownsLayout(); this._flowSync(); this._windSync(); this._tideMoved(); this._radarSync(); map.once?.('render', () => this._townsLoaded()); });
       this._radarListen(map);
       // The towns once the map rests with its tiles (a gesture's end, a tile come late): read from the tiles, not from the names.
       // Not only then: the rain played, or its tiles late, keep the map from resting, and no pill came (2026-12-22).
@@ -11760,7 +11800,8 @@ class VigieCard extends HTMLElement {
         const r = { x0: p.x - 9 - w, x1: p.x - 9, y0: p.y - 13, y1: p.y + 13 };
         let right = true;
         if (r.x0 < 4) { r.x0 = p.x + 9; r.x1 = p.x + 9 + w; right = false; }
-        if (r.x1 > W - 4 || r.y0 < 2 || r.y1 > H - 2 - (this._mapFoot || 0) || (r.x0 < 50 && r.y0 < 50)) continue; // nor under the layers' button or the bar of moments
+        if (r.x1 > W - 4 || r.y0 < 2 || r.y1 > H - 2 - (this._mapFoot || 0) || (r.x0 < 50 && r.y0 < 50) || (this._mapTabs && boxesTouch(this._mapTabs, [r.x0, r.y0, r.x1, r.y1]))) continue; // nor under the layers' button, the views of the tides or the bar of moments
+        if (s.id !== sel && (this._mineBoxes || []).some((q) => boxesTouch(q, [r.x0, r.y0, r.x1, r.y1]))) continue; // a place of the user's own comes first
         if (taken.some((q) => !(r.x1 + 4 < q.x0 || r.x0 > q.x1 + 4 || r.y1 + 3 < q.y0 || r.y0 > q.y1 + 3))) continue;
         taken.push(r);
         room.push([s, w, 26, right ? 'right' : 'left', [right ? -9 : 9, 0]]);
@@ -11824,6 +11865,8 @@ class VigieCard extends HTMLElement {
     this._windKey = null;
     this._portKey = null;
     this._mapPanned = null;
+    this._mineKey = null;
+    if (kind === 'mine') this._placeSheetAgain();
     this._render();
   }
   // The point of the sheet kept in view above it.
@@ -11833,10 +11876,13 @@ class VigieCard extends HTMLElement {
     if (!sel || !map || !sheet || !zone || this._mapPanned === `${sel.id}|${sheet.offsetHeight}`) return;
     this._mapPanned = `${sel.id}|${sheet.offsetHeight}`;
     const at = sel.kind === 'spot' ? this._mapSpot(sel.id) : sel.kind === 'town' ? sel.town : sel.kind === 'wind' ? sel.wind : sel.kind === 'point' ? sel.point
-      : sel.kind === 'port' ? TIDE_PORTS.find((x) => x.id === sel.id) : sel.kind === 'mine' ? savedOf(this._saved).find((x) => x.id === sel.id) : (this._places?.list || []).find((x) => x.id === sel.id);
+      : sel.kind === 'port' ? TIDE_PORTS.find((x) => x.id === sel.id) : sel.kind === 'mine' ? this._mineOf(sel.id) : (this._places?.list || []).find((x) => x.id === sel.id);
     if (!at) return;
     const p = map.project([at.lon, at.lat]), free = zone.clientHeight - sheet.offsetHeight - 8;
-    if (free > 60 && (p.y > free - 16 || p.y < 16)) map.panBy([0, Math.round(p.y - free / 2)], { duration: 200 });
+    const dy = free > 60 && (p.y > free - 16 || p.y < 16) ? Math.round(p.y - free / 2) : 0, W = zone.clientWidth;
+    // The pill of a town or of a place, beside its point too: not under the buttons at the top, on the left nor on the right.
+    const dx = ['town', 'mine'].includes(sel.kind) && W > 300 && p.y - dy < 150 ? Math.round(p.x - clamp(p.x, 122, W - 122)) : 0;
+    if (dx || dy) map.panBy([dx, dy], { duration: 200 });
   }
   // "Sea page" in a sheet: the Sea page of that spot, in a tab of its own when it is not kept (an empty star, until another page).
   _mapOpenSea(id) {
@@ -11865,7 +11911,7 @@ class VigieCard extends HTMLElement {
     this._mapSeen?.disconnect(); this._mapSeen = null; this._mapAway = false;
     this._gl = null; this._glReady = false; this._mapBox = null; this._drawn = null; this._shown = null;
     clearTimeout(this._townsTimer); this._towns = []; this._pills = []; this._townsKey = null; this._pillKey = null; this._townRoom = []; this._pinRoom = []; this._pinBoxes = [];
-    this._mineRoom = []; this._mineBoxes = []; clearTimeout(this._press?.timer); this._press = null;
+    this._mineRoom = []; this._mineBoxes = []; this._mineShown = []; this._mineKey = null; clearTimeout(this._mineTimer); clearTimeout(this._press?.timer); this._press = null;
     this._flowEngine?.destroy(); this._flowEngine = null; this._windShown = []; this._windBoxes = []; this._windRoom = []; this._windKey = null;
     this._tideStop(); this._tidePainter?.destroy(); this._tidePainter = null; this._tideDrawn = null; this._portRoom = []; this._portShown = []; this._portTaken = []; this._portKey = null; this._heldBack = false;
     this._radarStop(); this._radarIds = null; this._radarMoved = false; this._radarMoves = (this._radarMoves || 0) + 1;
@@ -11911,7 +11957,7 @@ class VigieCard extends HTMLElement {
     this._heldBack = held;
     for (const id of ['bath-dot', 'place-dot', 'spot-dot', 'spot-label', 'bath-label']) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', held ? 'none' : 'visible');
     this._townsKey = null; this._windKey = null; this._pillKey = null;
-    this._mapPinsLayout(); this._mapMineLayout(); this._mapWindLayout(); this._mapTowns(); this._mapTownsLayout();
+    this._mapMineLayout(); this._mapPinsLayout(); this._mapWindLayout(); this._mapTowns(); this._mapTownsLayout();
     this._flowSync(); this._windSync(); this._radarSync();
   }
   _mapToggle(id) {
@@ -12023,20 +12069,34 @@ class VigieCard extends HTMLElement {
   // an hour for every card of the page; one that could not be read is asked again a minute later while the sheet is open.
   async _fetchPlaceSheet(t) {
     const key = `${this._mapKey()}|${t.id}`, had = placeSheetsKept.get(key);
-    if (!this._hass || !this._config || (had?.data && Date.now() - had.at < TOWN_FRESH_MS)) return;
+    if (!this._hass || !this._config || (had?.data && had.name === t.name && Date.now() - had.at < TOWN_FRESH_MS)) return; // a place renamed: its ski area may be another
     const asking = (this._placeSheetsAsking ||= new Set()), timers = (this._placeSheetTimers ||= new Map());
     if (asking.has(key)) return; // being read (its sheet closed and opened again meanwhile)
     asking.add(key);
-    const msg = t.kind === 'beach' ? { type: 'vigie/card/data_at', lat: t.lat, lon: t.lon } : { type: 'vigie/card/mountain', lat: t.lat, lon: t.lon, ski_area: t.id };
-    if (this._config.entry_id) msg.entry_id = this._config.entry_id;
+    const entry = this._config.entry_id ? { entry_id: this._config.entry_id } : {}, at = { lat: t.lat, lon: t.lon };
     let data = null;
-    try { data = await this._hass.callWS(msg); } catch (err) { data = null; } finally { asking.delete(key); }
-    placeSheetsKept.set(key, data ? { at: Date.now(), data, failed: false } : { at: had?.at || 0, data: had?.data || null, failed: !had?.data });
+    try {
+      data = t.kind === 'beach' ? await this._hass.callWS({ type: 'vigie/card/data_at', ...at, ...entry }) : t.own ? await this._ownMountain(t, entry)
+        : await this._hass.callWS({ type: 'vigie/card/mountain', ...at, ski_area: t.id, ...entry });
+    } catch (err) { data = null; } finally { asking.delete(key); }
+    placeSheetsKept.set(key, data ? { at: Date.now(), data, failed: false, name: t.name } : { at: had?.at || 0, data: had?.data || null, failed: !had?.data, name: had?.name });
     // Asked again a minute later while its sheet is open: a timer for each place, which another sheet read meanwhile leaves alone.
     clearTimeout(timers.get(key));
     timers.delete(key);
-    if (!data && !this._offScreen) timers.set(key, setTimeout(() => { timers.delete(key); if (this._page === 'map' && this._mapSel?.kind === 'town' && this._mapSel.id === t.id) this._fetchPlaceSheet(t); }, 60 * 1000));
+    if (!data && !this._offScreen) timers.set(key, setTimeout(() => { timers.delete(key); if (this._page === 'map' && this._sheetPlace()?.id === t.id) this._fetchPlaceSheet(t); }, 60 * 1000));
     if (this._page === 'map') this._renderSoon();
+  }
+  // What a mountain of the user's own shows: the ski area of its name nearby, else the nearest within `OWN_AREA_KM`, read where the
+  // area is and not where the place is, its name and its distance said. `area` null: none there. The areas or the area that could
+  // not be read are not "none": null, asked again.
+  async _ownMountain(t, entry) {
+    const near = await this._hass.callWS({ type: 'vigie/card/ski_areas', lat: t.lat, lon: t.lon, name: t.name, ...entry });
+    if (!Array.isArray(near?.areas)) return null;
+    const areas = near.areas.filter((a) => a && num(a.lat) && num(a.lon));
+    const area = areas.find((a) => a.id === near.auto) || areas.find((a) => num(a.distance_km) && a.distance_km <= OWN_AREA_KM);
+    if (!area) return { area: null };
+    const read = await this._hass.callWS({ type: 'vigie/card/mountain', lat: area.lat, lon: area.lon, ski_area: area.id, ...entry });
+    return read?.area ? { ...read, area } : null;
   }
   // What the sheet of a beach or a ski area shows besides the weather of its cell: what was read for it, the surf spot of its Sea
   // page and its bathing site (a beach), whether the card has the Mountain page (a ski area).
@@ -12046,7 +12106,7 @@ class VigieCard extends HTMLElement {
     if (t.kind === 'beach') {
       more.spot = this._seaShown() ? nearestWithin(this._mapData?.spots, t, PLACE_SPOT_KM) : null;
       more.bathing = nearestWithin((this._places?.list || []).filter((p) => p.type === 'bathing' && QUALITY_TONE[p.quality]), t, PLACE_BATHING_KM);
-    } else more.mountain = pages.includes('mountain');
+    } else more.mountain = pages.includes('mountain') && (!t.own || !!more.extra?.area?.id);
     return more;
   }
   // The Mountain page on a ski area of the map: its station when the card has it, else the area as a station of its own until
@@ -12065,8 +12125,21 @@ class VigieCard extends HTMLElement {
   // The sheet of a beach or a ski area open on the Map page, read again when it was not (a card back on the screen: its retry
   // stopped when it left); a sheet read and fresh is not asked again (`_fetchPlaceSheet`).
   _placeSheetAgain() {
+    const t = this._page === 'map' ? this._sheetPlace() : null;
+    if (t) this._fetchPlaceSheet(t);
+  }
+  // The beach or the ski area whose sheet is open: one of the list of the towns, or a place kept that is said to be one (its icon).
+  _sheetPlace() {
     const sel = this._mapSel;
-    if (this._page === 'map' && sel?.kind === 'town' && sel.town?.kind) this._fetchPlaceSheet({ ...sel.town, id: sel.id });
+    if (sel?.kind === 'town') return sel.town?.kind ? { ...sel.town, id: sel.id } : null;
+    const p = sel?.kind === 'mine' ? this._mineOf(sel.id) : null, kind = savedKind(p);
+    return kind ? { id: `mine|${p.id}|${kind}`, name: p.name, lat: p.lat, lon: p.lon, kind, own: true } : null;
+  }
+  // A place of the user's own by its identifier: one kept, or the place of Home Assistant (`HOME_ID`).
+  _mineOf(id) {
+    if (id !== HOME_ID) return savedOf(this._saved).find((p) => p.id === id) || null;
+    const at = this._data?.point?.coordinates;
+    return num(at?.lat) && num(at?.lon) ? { id, name: this._config?.name || placeName(this._data?.title), lat: at.lat, lon: at.lon, icon: 'home', home: true } : null;
   }
   // Whether a button may open the Sea page: the card has it, and shows the place of Home Assistant (a place chosen has none,
   // `AT_PAGES_OFF`).
@@ -12074,8 +12147,10 @@ class VigieCard extends HTMLElement {
     return (this._config?._pages || []).includes('sea') && !this._at;
   }
   _mapOpenMountain(id) {
-    const t = this._mapSel?.kind === 'town' && this._mapSel.id === id ? this._mapSel.town : null;
-    if (t) this._openArea(t, id);
+    const sel = this._mapSel, t = sel?.kind === 'town' ? { ...sel.town, id: sel.id } : this._sheetPlace();
+    if (t?.id !== id) return;
+    const area = t.own ? placeSheetsKept.get(`${this._mapKey()}|${id}`)?.data?.area : t; // a mountain kept: the ski area its sheet shows
+    if (area) this._openArea(area, area.id);
   }
   // A ski area listed under the Mountain page (`nearby` of its answer): the same, from the page itself.
   _openNearbyArea(id) {
@@ -12173,7 +12248,7 @@ class VigieCard extends HTMLElement {
     const W = box.clientWidth, H = box.clientHeight, sel = this._mapSel?.kind === 'town' ? this._mapSel.id : null;
     const spots = Array.isArray(this._mapData?.spots) ? this._mapData.spots.filter((s) => s && this._shown?.has(s.id) && num(s.lat) && num(s.lon)) : [];
     const taken = [...(this._pinBoxes || []), ...(this._mineBoxes || []), ...(this._windBoxes || []), ...(this._portTaken || []), ...spots.map((s) => { const p = map.project([s.lon, s.lat]); return [p.x - 7, p.y - 7, p.x + 7, p.y + 7]; }),
-      [0, 0, 46, 46], [W - 46, 0, W, 76], [0, H - (this._mapFoot || 0), W, H]]; // the layers' button, the zoom's, the bar of moments
+      ...this._mapCovers(W, H)];
     const shown = [], room = [];
     if (this._mapLayersDrawn().towns && !this._townsOff) {
       for (const t of this._towns || []) {
@@ -12829,7 +12904,7 @@ class VigieCard extends HTMLElement {
     const map = this._gl, home = this._data?.point?.coordinates;
     if (id === HOME_ID) {
       if (map && num(home?.lat) && num(home?.lon)) map.jumpTo({ center: [home.lon, home.lat], zoom: Math.max(map.getZoom(), 9.6) });
-      this._mapSelect(null);
+      this._mapSelect('mine', HOME_ID);
       return;
     }
     const p = savedOf(this._saved).find((x) => x.id === id);
@@ -12838,6 +12913,11 @@ class VigieCard extends HTMLElement {
     this._naming = null; this._removing = null;
     this._mapSelect('mine', id);
     this._fetchMine();
+  }
+  // "All its weather" in the sheet of a point or of a place: the card shown there; for the place of Home Assistant, the card itself.
+  _sheetShowAt() {
+    const sel = this._mapSel, place = sel?.kind === 'mine' ? this._mineOf(sel.id) : sel?.kind === 'point' ? { id: null, name: this._word('mp_point'), ...sel.point } : null;
+    if (place) this._showAt(place.home ? null : place, true);
   }
   _word(key) { return TEXT[this._lang || 'en']?.[key] ?? TEXT.en[key] ?? key; }
 
@@ -13120,8 +13200,7 @@ class VigieCard extends HTMLElement {
         }
         if (ev.target.closest('[data-at-show]')) {
           ev.stopPropagation();
-          const sel = this._mapSel, place = sel?.kind === 'mine' ? savedOf(this._saved).find((p) => p.id === sel.id) : sel?.kind === 'point' ? { id: null, name: this._word('mp_point'), ...sel.point } : null;
-          if (place) this._showAt(place, true);
+          this._sheetShowAt();
           return;
         }
         if (ev.target.closest('[data-places]')) {
@@ -13345,10 +13424,10 @@ class VigieCard extends HTMLElement {
       c.placesOpen = !!this._placesOpen;
       c.mapSelectedId = sel?.kind === 'mine' ? sel.id : null;
       try { c.pickHint = !localStorage.getItem(PICK_HINT_KEY); } catch (err) { c.pickHint = false; }
-      const mine = sel?.kind === 'mine' ? c.saved.find((p) => p.id === sel.id) : null, pt = mine || (sel?.kind === 'point' ? sel.point : null);
+      const mine = sel?.kind === 'mine' ? this._mineOf(sel.id) : null, like = mine ? this._sheetPlace() : null, pt = mine || (sel?.kind === 'point' ? sel.point : null);
       if (pt) {
-        const got = townsKept.get(`${mkey}|${cellKey(townCell(pt.lat, pt.lon))}`)?.weather || null;
-        c.mapSelected = { point: { lat: pt.lat, lon: pt.lon, place: mine, weather: got, failed: !got && (!!this._townsOff || !!this._mineFailed),
+        const got = (mine?.home ? this._data?.point : townsKept.get(`${mkey}|${cellKey(townCell(pt.lat, pt.lon))}`)?.weather) || null;
+        c.mapSelected = { point: { lat: pt.lat, lon: pt.lon, place: mine, like: like ? { ...like, ...this._placeSheetOf(like, like.id) } : null, weather: got, failed: !got && (!!this._townsOff || !!this._mineFailed),
           naming: this._naming, removing: !!mine && this._removing === mine.id, savedReady: c.savedReady, savedCount: c.saved.length, error: this._savedError } };
       }
     }
@@ -13431,8 +13510,9 @@ class VigieCard extends HTMLElement {
     }
     if (this._page !== 'map') { this._flowEngine?.run(false); this._tideRest(); this._radarStop(); } // the trails, the tide and the radar stop on another page
     if (this._page === 'map') {
-      const foot = root.querySelector('.vt-moments'), panel = root.querySelector('.carte-radar'), tidePanelEl = root.querySelector('.carte-tide');
+      const foot = root.querySelector('.vt-moments'), panel = root.querySelector('.carte-radar'), tidePanelEl = root.querySelector('.carte-tide'), tabs = root.querySelector('.tide-tabs');
       let bottomPx = foot ? foot.offsetHeight + 14 : 8;
+      this._mapTabs = tabs?.offsetWidth ? [tabs.offsetLeft, 0, tabs.offsetLeft + tabs.offsetWidth, tabs.offsetTop + tabs.offsetHeight] : null;
       this._mapFoot = foot ? foot.offsetHeight + 10 : 0; // the pins and the pills stay above the bar of moments
       if (panel) { // radar panel above the moments bar
         panel.style.bottom = `${bottomPx}px`;
