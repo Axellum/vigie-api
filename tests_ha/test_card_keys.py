@@ -2,7 +2,7 @@
 
 The arrows changed the page even from a strip of the home page, which could then not be read at the keyboard, and from the cursor of
 the radar; Escape closed nothing. The card runs in Node, its `_key` given the keys a browser would: what a key is pressed on is
-said by the selectors it answers. The scroll of the strip and the focus given back after a drawing are the browser's.
+said by the selectors it answers. The same gestures in a browser are in ``tools/card_demo_fit.py`` (`KEYS`).
 """
 
 from __future__ import annotations
@@ -58,6 +58,7 @@ out.last = press(card('map'), 'ArrowRight');
 out.strip = press(card('home'), 'ArrowRight', ['.defil']);
 out.moments = press(card('map'), 'ArrowLeft', ['.vt-moments']);
 out.cursor = press(card('details'), 'ArrowRight', ['input']);
+out.in_menu = [['.lieux-menu'], ['.clq-menu'], ['.fiche']].map((inside) => press(card('map'), 'ArrowLeft', inside).page);
 out.back = press(card('details'), 'ArrowLeft', [], { altKey: true });
 // Escape: one thing at a time, the last opened first; nothing open, the key is left to Home Assistant.
 const map = card('map');
@@ -71,18 +72,46 @@ const menu = card('home'); menu._atMenuOpen = true; press(menu, 'Escape'); out.m
 const naming = card('map'); naming._naming = { id: null, name: 'x' }; naming._mapSel = { kind: 'point', id: 'p' };
 out.typing = press(naming, 'ArrowRight', ['[data-name-input]', 'input']);
 press(naming, 'Escape', ['[data-name-input]', 'input']); out.named = { naming: !!naming._naming, sheet: !!naming._mapSel };
-// What takes the focus back after a drawing.
-const kept = (page, drawn, is, attrs = [], dataset = {}) => {
-  const c = card(page); c._drawnPage = drawn;
-  const has = (sel) => sel.split(',').some((s) => is.includes(s));
-  c.shadowRoot = { activeElement: { closest: (sel) => (has(sel) ? {} : null), matches: has, hasAttribute: (a) => attrs.includes(a), dataset } };
-  return c._focusKept();
+// What takes the focus back after a drawing: `_focusKept` before it, `_focusBack` after it, over a drawing of a few elements. `is`: the
+// selectors an element or a parent answers; `off`: it does not take the focus; `gone`: it is not in the next drawing.
+const page = { name: 'page', is: ['.page'] };
+const focusAfter = (shown, drawn, before, after, more = {}) => {
+  const c = card(shown); c._drawnPage = drawn; c._mapSel = more.sheet || null; c._drawnSheet = more.drawnSheet || null;
+  const root = { activeElement: null };
+  const make = (e) => ({ ...e, tabIndex: 0, attributes: Object.entries(e.data || {}).map(([name, value]) => ({ name, value })),
+    closest: (sel) => (sel.split(',').some((s) => e.is?.includes(s)) ? {} : null), matches: (sel) => sel.split(',').some((s) => (e.own || e.is)?.includes(s)),
+    focus() { if (!e.off) root.activeElement = this; } });
+  const answers = (e, sel) => (e.own || e.is)?.includes(sel) || e.attributes.some((a) => sel === `[${a.name}="${a.value}"]` || sel === `[${a.name}]`);
+  let all = before.map(make);
+  root.querySelectorAll = (sel) => all.filter((e) => answers(e, sel));
+  root.querySelector = (sel) => root.querySelectorAll(sel)[0] || null;
+  root.contains = (e) => all.includes(e);
+  root.activeElement = more.none ? null : all[more.at || 0];
+  c.shadowRoot = root;
+  const kept = c._focusKept(), el = root.activeElement;
+  all = [...(more.same ? [el] : []), ...after.map(make)]; root.activeElement = more.typing ? all[0] : null; // what the drawing does
+  c._focusBack(kept, all.find((e) => e.name === 'page'));
+  return root.activeElement?.name ?? null;
 };
+const tab = { name: 'open tab', is: ['.nav [aria-selected="true"]', '.nav'], data: { 'data-go': 'details' } };
+const cursor = { name: 'cursor', is: ['.carte-zone'], data: { 'data-radar-frame': '' } };
+const pin = { name: 'pin', is: ['.carte-zone'], data: { 'data-pin': 'a' } }, sheet = { name: 'sheet', is: ['.fiche'] };
+const row = (n) => ({ name: `row ${n}`, is: ['.lieux-menu'], own: ['x'], data: { 'data-at': n } }), opener = { name: 'menu button', data: { 'data-at-menu': '' } };
 out.focus = {
-  tab: kept('details', 'home', ['.nav']), strip: kept('home', 'home', ['.defil'], [], { defil: 'd' }), page: kept('home', 'home', ['.page']),
-  layers: kept('map', 'map', ['.carte-zone'], ['data-layers']), pin: kept('map', 'map', ['.carte-zone']), link: kept('place', 'home', []), other: kept('home', 'home', []),
+  tab: focusAfter('details', 'home', [tab], [tab, page]),
+  link: focusAfter('details', 'home', [{ name: 'pill', data: { 'data-go': 'details' } }], [{ name: 'other', data: { 'data-go': 'x' } }, tab, page]),
+  page: focusAfter('details', 'home', [page], [tab, page]),
+  cursor: focusAfter('map', 'map', [cursor], [cursor, page]), // its arrows must not become the page's
+  second: focusAfter('place', 'place', [{ name: 'first', data: { 'data-go': 'map' } }, { name: 'second', data: { 'data-go': 'map' } }],
+    [{ name: 'first', data: { 'data-go': 'map' } }, { name: 'second', data: { 'data-go': 'map' } }, page], { at: 1 }),
+  opened: focusAfter('map', 'map', [pin], [pin, sheet, page], { sheet: { id: 'a' } }),
+  kept: focusAfter('map', 'map', [pin], [sheet, page], { sheet: { id: 'a' }, drawnSheet: '{"id":"a"}', same: true }),
+  closed: focusAfter('home', 'home', [row('a')], [opener, page]), // Escape from a line of the menu
+  in_menu: focusAfter('home', 'home', [row('a'), row('b')], [opener, row('a'), row('b'), page], { at: 1 }),
+  disabled: focusAfter('sea', 'sea', [{ name: 'step', data: { 'data-marine-step': '1' } }], [{ name: 'step', off: true, data: { 'data-marine-step': '1' } }, page]),
+  typing: focusAfter('map', 'map', [cursor], [{ name: 'name being typed' }, cursor, page], { typing: true }),
+  none: focusAfter('home', 'home', [opener], [opener, page], { none: true }),
 };
-const none = card('home'); none.shadowRoot = { activeElement: null }; out.focus.none = none._focusKept();
 console.log(JSON.stringify(out));
 """
 
@@ -107,6 +136,7 @@ def test_the_arrows_are_a_strips_or_a_cursors_when_pressed_on_it(keys: dict[str,
     assert keys["strip"] == {"page": "home", "stopped": False, "prevented": False}
     assert keys["moments"] == {"page": "map", "stopped": False, "prevented": False}
     assert keys["cursor"] == {"page": "details", "stopped": True, "prevented": False}
+    assert keys["in_menu"] == ["map"] * 3  # an open menu or sheet does not lead to another page
 
 
 def test_the_back_key_of_the_browser_is_left_to_it(keys: dict[str, Any]) -> None:
@@ -130,10 +160,17 @@ def test_a_key_typed_in_a_name_is_the_names(keys: dict[str, Any]) -> None:
 
 
 def test_the_focus_comes_back_after_a_drawing(keys: dict[str, Any]) -> None:
-    tab = '.nav [aria-selected="true"]'
     assert keys["focus"] == {
-        "tab": tab, "strip": '.defil[data-defil="d"]', "page": ".page", "layers": "[data-layers]",
-        "pin": ".fiche",  # the sheet it opened, so that Escape closes it
-        "link": tab,  # a link that led to another page: its tab, not the top of the document
-        "other": None, "none": None,
+        "tab": "open tab",
+        "link": "open tab",  # a link that led to another page: its tab, not the top of the document
+        "page": "page",
+        "cursor": "cursor",  # on the page, its next arrow would change the page
+        "second": "second",
+        "opened": "sheet",  # the sheet a pin opened, a dialog
+        "kept": "pin",  # drawn again with the same sheet, the pin keeps it
+        "closed": "menu button",
+        "in_menu": "row b",
+        "disabled": "page",
+        "typing": "name being typed",
+        "none": None,  # nothing had it: the card takes it from nobody
     }

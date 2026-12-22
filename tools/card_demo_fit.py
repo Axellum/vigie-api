@@ -93,7 +93,8 @@ LONG_PILL = r"""(c) => { const w = c._data.warnings || {}; c._dataKept = c._data
   c._data = { ...c._data, warnings: { ...w, max_level: 'orange', vigilances: [{ id: 'fit', level: 'orange', phenomenon: 'coastal' }] } };
   c._render(); }"""
 # A long name of a place, whole in the head of a page beside the longest pill, on a phone's card and on a wide one ("Chamonix-Mont-Bl…" on
-# a phone of 360 px, seen on 2026-12-22): measured by a Range, and on its two lines.
+# a phone of 360 px, seen on 2026-12-22): measured by a Range, and on its two lines. Only the name is judged there (`HEAD_CLASH` judges
+# the rest of the head of a wide card, above). A card of a single page has no tabs beside its name.
 LONG_NAMES = ("Saint-Jean-de-Luz", "Chamonix-Mont-Blanc")
 NAME_WIDTHS = (360, 412, 700, 960)
 NAME_CUT = r"""(c) => {
@@ -278,6 +279,49 @@ def judge(
     return "ok" if not found else "NO"
 
 
+def keys(page: Any) -> list[str]:
+    """What the keyboard does on the card, in a browser: the arrows on a strip, the focus after a drawing, Escape on a menu. What the
+    card decides is in ``tests_ha/test_card_keys.py``; the scroll and the focus are the browser's."""
+    card, wrong = page.locator("vigie-card"), []
+    focus = "(c) => { const a = c.shadowRoot.activeElement; return a && (Object.keys(a.dataset)[0] || a.className); }"
+    strip = "(c) => Math.round(c.shadowRoot.querySelector('.defil[data-defil=\"d\"]')?.scrollLeft ?? -1)"
+
+    def expect(what: str, got: Any, wanted: Any) -> None:
+        if got != wanted:
+            wrong.append(f"keyboard: {what}: {got!r}, not {wanted!r}")
+
+    set_width(page, 480)
+    card.evaluate("(c) => c._go('home')")
+    page.locator('vigie-card .defil[data-defil="d"]').focus()
+    page.keyboard.press("ArrowRight")
+    for _ in range(20):  # the browser scrolls it smoothly
+        if card.evaluate(strip) > 0:
+            break
+        page.wait_for_timeout(100)
+    else:
+        wrong.append("keyboard: an arrow on the strip of the days does not scroll it")
+    expect("an arrow on the strip of the days, the page", card.evaluate("(c) => c._page"), "home")
+    card.evaluate("(c) => c._render()")
+    expect("the strip drawn again, the focus", card.evaluate(focus), "defil")
+    card.evaluate("(c) => c._go('place')")
+    page.locator("vigie-card [data-pview]").nth(1).focus()
+    page.keyboard.press("Enter")
+    expect("a tab of the Place page, the focus", card.evaluate(focus), "pview")
+    page.locator('vigie-card .nav [aria-selected="true"]').focus()
+    page.keyboard.press("ArrowLeft")
+    expect("an arrow on the tabs, the page", card.evaluate("(c) => c._page"), "details")
+    expect("an arrow on the tabs, the focus", card.evaluate(focus), "go")
+    card.evaluate("(c) => c._go('map')")
+    page.locator("vigie-card [data-layers]").focus()
+    page.keyboard.press("Enter")
+    page.locator("vigie-card [data-layer]").first.focus()
+    page.keyboard.press("Escape")
+    expect("Escape from a line of the layers, the menu", card.evaluate("(c) => !!c._mapMenu"), False)
+    expect("Escape from a line of the layers, the focus", card.evaluate(focus), "layers")
+    card.evaluate("(c) => c._go('home')")
+    return wrong
+
+
 class _Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, format: str, *args: Any) -> None:  # noqa: A002 (the base's name)  the requests of the page are not news
         pass
@@ -385,22 +429,27 @@ def main(argv: list[str] | None = None) -> int:
                         )
                     card.evaluate("(c) => { c._data = c._dataKept; c._render(); }")
                     print(f"{place} {lang} wide, long pill: {' '.join(row)}")
-                    # Long names of a place, on the home page and on another (its head has no clock), with the longest pill.
+                    # Long names of a place, on the home page and on another (its head has no clock), then alone on a card of one page.
                     if place == "chamonix":
                         named = card.evaluate("(c) => c._config")
                         row = []
-                        for i, name in enumerate(LONG_NAMES):
-                            card.evaluate("(c, [o, name]) => c.setConfig({ ...o, name })", [named, name])
-                            card.evaluate(LONG_PILL)
-                            for width in NAME_WIDTHS:
-                                set_width(page, width)
-                                for shown in ("details", "home"):
-                                    card.evaluate("(c, to) => c._go(to)", shown)
-                                    found = card.evaluate(NAME_CUT) + card.evaluate(HEAD_CLASH)
-                                    stem = f"{place}_{lang}_name{i + 1}_{shown}_{width}"
-                                    row.append(f"{width}:{judge(page, width, stem, found, args.out, problems)}")
-                            card.evaluate("(c) => { c._data = c._dataKept; }")
+                        for name in LONG_NAMES:
+                            for one in (False, True):
+                                settings = {"name": name, **({"pages": ["details"]} if one else {})}
+                                card.evaluate("(c, [o, v]) => c.setConfig({ ...o, ...v })", [named, settings])
+                                card.evaluate(LONG_PILL)
+                                for width in NAME_WIDTHS:
+                                    set_width(page, width)
+                                    for shown in ("details",) if one else ("details", "home"):
+                                        card.evaluate("(c, to) => { c._go(to); c._render(); }", shown)
+                                        cut = card.evaluate(NAME_CUT)
+                                        problems += [f"{place}_{lang}_{shown}_{width}{'_alone' if one else ''}: {x}" for x in cut]
+                                        row.append(f"{width}:{'NO' if cut else 'ok'}")
+                                card.evaluate("(c) => { c._data = c._dataKept; }")
                         card.evaluate("(c, o) => c.setConfig(o)", named)
+                        lost = keys(page) if lang == LANGS[0] else []
+                        problems += [f"{place} {lang}: {x}" for x in lost]
+                        print(f"{place} {lang} keyboard: {'NO' if lost else 'ok'}")
                         print(f"{place} {lang} long names: {' '.join(row)}")
                     # The home page again in its other settings (`VARIANTS`), judged the same way; then the card's own again.
                     own = card.evaluate("(c) => c._config")

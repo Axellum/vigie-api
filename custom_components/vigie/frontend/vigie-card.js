@@ -1189,6 +1189,9 @@ function sunElevation(lat, lon, ts) {
 }
 // Is the sun up at a place (refraction and the sun's radius: -0.833°)? Enough to draw a moon instead of a sun.
 const sunUp = (lat, lon, ts) => sunElevation(lat, lon, ts) > -0.833;
+// Day or night now: the sun at the place at this minute. The `is_day` of the hour in progress is the one of its start: "Clear night"
+// and a moon stayed up to an hour after the sunrise (8:30 for a sun up since 8:07, Chamonix, 2026-12-22). It answers without a place.
+const dayNow = (said, lat, lon, now) => (num(lat) && num(lon) ? sunUp(lat, lon, now) : typeof said === 'boolean' ? said : null);
 
 // ---------------------------------------------------------------------------------------------------------- weather icons
 // <icons: drawn by scripts/card_icons.py, edit the script and run it, never this block by hand>
@@ -1525,9 +1528,7 @@ function moment(c, m, scale = 1) {
 function momentOfPoint(c) {
   const cur = c.point?.current || {};
   const coords = c.point?.coordinates;
-  // Day or night now: the sun at the place at this minute. The hour's own `is_day` is the one of its start: "Clear night" and a moon
-  // stayed up to an hour after the sunrise (8:30 for a sun up since 8:07, Chamonix, 2026-12-22). It answers without a place.
-  const isDay = num(coords?.lat) && num(coords?.lon) ? sunUp(coords.lat, coords.lon, c.now) : currentHours(c)[0]?.is_day ?? null;
+  const isDay = dayNow(currentHours(c)[0]?.is_day, coords?.lat, coords?.lon, c.now);
   const kind = atNight(wmoKind(cur.weather_code), isDay);
   let label = WMO[c.lang]?.[cur.weather_code] ?? null;
   if (isDay === false && cur.weather_code === 0) label = c.lang === 'fr' ? 'Nuit claire' : 'Clear night';
@@ -2118,8 +2119,9 @@ function sunOfHours(hours) {
   return lit.length ? lit.reduce((a, h) => a + 1 - h.cloud_cover_pct / 100, 0) / lit.length : null;
 }
 function isDayAt(c, h, mid = 1800) {
-  if (typeof h.is_day === 'boolean') return h.is_day;
   const co = c.point?.coordinates;
+  if (h.time_utc <= c.now && c.now < h.time_utc + 3600) return dayNow(h.is_day, co?.lat, co?.lon, c.now) ?? true; // the hour in progress, as in "now"
+  if (typeof h.is_day === 'boolean') return h.is_day;
   return num(co?.lat) && num(co?.lon) ? sunUp(co.lat, co.lon, h.time_utc + mid) : true;
 }
 
@@ -7536,7 +7538,7 @@ svg{display:block;overflow:visible} svg text{font-family:inherit}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer;text-align:left}
 .entete{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}
 .entete.mur{justify-content:flex-start;gap:16px}
-.entete.mur .lieu{flex:none;max-width:25%}
+.entete.mur:has(.nav) .lieu{flex:none;max-width:25%}
 .lieu{display:flex;align-items:center;gap:6px;font-weight:700;min-width:0;color:var(--vc-texte)}
 .lieu span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lieu>span.deux,.lh>b.deux{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow-wrap:anywhere;line-height:1.1}
@@ -8547,7 +8549,7 @@ function townReadAt(w, m, nowS) {
   if (m.kind === 'now') {
     const cur = w?.current || {}, temp = either(cur.temp_c, hour?.temp_c);
     if (temp === null) return null;
-    return { kind: atNight(wmoKind(either(cur.weather_code, hour?.weather_code)), townIsDay(hour?.is_day, w?.lat, w?.lon, nowS)), temp, low: null, rain: townRain(w, nowS, next3),
+    return { kind: atNight(wmoKind(either(cur.weather_code, hour?.weather_code)), dayNow(hour?.is_day, w?.lat, w?.lon, nowS) ?? true), temp, low: null, rain: townRain(w, nowS, next3),
       wind: strongWind(either(cur.gust_kmh, hour?.wind_gust_kmh), either(cur.wind_kmh, hour?.wind_kmh)), deg: either(cur.wind_deg, hour?.wind_deg) };
   }
   if (!hour || !num(hour.temp_c)) return null;
@@ -8700,7 +8702,7 @@ function pointWeather(c, lat, lon, weather) {
     `<div class="tf">${m.label ? `<b>${esc(m.label)}</b>` : ''}${feel ? `<small>${feel}</small>` : ''}${wind}</div></div>`;
   const rain = rainTile(tc, Math.min(c.W, 400)).replace('<button class="tuile"', '<div class="tuile"').replace(/<\/button>$/, '</div>');
   const hours = currentHours(tc).filter((h) => num(h.temp_c)).slice(0, 6).map((h, i) => {
-    const day = h.is_day !== false, sun = day ? (num(h.cloud_cover_pct) ? 1 - h.cloud_cover_pct / 100 : sunOfCode(h.weather_code)) : null;
+    const day = isDayAt(tc, h), sun = day ? (num(h.cloud_cover_pct) ? 1 - h.cloud_cover_pct / 100 : sunOfCode(h.weather_code)) : null;
     const mm = num(h.precipitation_mm) && h.precipitation_mm >= 0.1 ? c.fmt(h.precipitation_mm, 1) : '';
     return `<div class="thr${i ? '' : ' first'}" style="background:${glow(P, sun, day)}"><span>${tc.hourOnly(h.time_utc)}</span>${icon(P, atNight(wmoKind(h.weather_code), day), 22)}` +
       `<b style="color:${tempColour(P, h.temp_c)}">${c.fmt(h.temp_c)}°</b><i style="color:${P.pluie}">${mm}</i>` +
@@ -12463,6 +12465,7 @@ class VigieCard extends HTMLElement {
     if (on('input')) { ev.stopPropagation(); return; } // a cursor (an hour of the sea, of the mountain, of the tide, an image of the radar) moves
     if ((ev.key !== 'ArrowRight' && ev.key !== 'ArrowLeft') || ev.altKey || ev.ctrlKey || ev.metaKey) return; // Alt and the left arrow is "back" in a browser
     if (on('.defil,.vt-moments')) { this._touched = Date.now(); return; } // a strip scrolls, as any box that does
+    if (on('.lieux-menu,.clq-menu,.fiche')) return; // nothing in an open menu or sheet leads to another page
     const pages = this._visible || [], i = pages.indexOf(this._page);
     const next = pages[clamp(i + (ev.key === 'ArrowRight' ? 1 : -1), 0, pages.length - 1)];
     if (next && next !== this._page) this._go(next);
@@ -12480,20 +12483,40 @@ class VigieCard extends HTMLElement {
     return true;
   }
 
-  // What takes the focus back after a drawing, which replaces the element that had it: the same strip, the same button of a menu, the
-  // sheet of the map, the page itself, and the tab of the open page for the tabs, or for a link that led to another page. Null:
-  // nothing to give back.
+  // What takes the focus back after a drawing, which replaces the element that had it, the first that is there: the sheet a pin has
+  // just opened (a dialog), the element itself when it is kept (a pin of the map), the same control, found by its `data-` attribute (a
+  // cursor of the map must not leave its arrows to the page), then the button of the menu it was in. The tab of the open page for the
+  // tabs, and for a link that led to another page. The page itself for the others. Null: nothing had the focus.
   _focusKept() {
-    const el = this.shadowRoot.activeElement, moved = !!this._drawnPage && this._drawnPage !== this._page;
+    const root = this.shadowRoot, el = root.activeElement, moved = !!this._drawnPage && this._drawnPage !== this._page;
     if (!el?.closest) return null;
-    const tab = '.nav [aria-selected="true"]';
-    if (el.closest('.nav')) return tab;
-    if (el.matches('.page')) return '.page';
-    if (el.matches('.defil') && !moved) return `.defil[data-defil="${el.dataset.defil}"]`;
-    const menu = ['data-at-menu', 'data-layers', 'data-places'].find((a) => el.hasAttribute(a));
-    if (menu && !moved) return `[${menu}]`;
-    if (el.closest('.carte-zone,.fiche') && !moved) return '.fiche'; // the sheet opened from a pin is a dialog: it takes the focus
-    return moved ? tab : null;
+    if (el.matches('.page')) return [];
+    if (moved || el.closest('.nav')) return ['.nav [aria-selected="true"]'];
+    const sheet = this._mapSel ? JSON.stringify(this._mapSel) : null, kept = sheet && sheet !== this._drawnSheet ? ['.fiche'] : [el];
+    const attr = [...el.attributes].find((a) => a.name.startsWith('data-'));
+    if (attr) {
+      const same = `[${attr.name}="${attr.value.replace(/["\\]/g, '\\$&')}"]`;
+      kept.push([same, [...root.querySelectorAll(same)].indexOf(el)], same);
+    }
+    if (el.closest('.lieux-menu')) kept.push('[data-at-menu]');
+    if (el.closest('.clq-menu')) kept.push('[data-layers]');
+    if (el.closest('.lieux-liste')) kept.push('[data-places]');
+    kept.push('.fiche');
+    return kept;
+  }
+
+  // Gives the focus back after a drawing, unless it is somewhere already (a name being typed). An element that does not take it, such as
+  // a button now disabled, leaves it to the next.
+  _focusBack(kept, page) {
+    const root = this.shadowRoot;
+    if (!kept || root.activeElement) return;
+    for (const k of [...kept, page]) {
+      const el = typeof k === 'string' ? root.querySelector(k) : Array.isArray(k) ? root.querySelectorAll(k[0])[k[1]] : root.contains(k) ? k : null;
+      if (!el) continue;
+      if (k === '.fiche') el.tabIndex = -1; // reached by the card, not a stop of Tab
+      el.focus({ preventScroll: true });
+      if (root.activeElement) return;
+    }
   }
 
   // A drawing asked by what comes back on its own (an answer of Home Assistant, a subscription, the fonts): made once, before the
@@ -12834,6 +12857,7 @@ class VigieCard extends HTMLElement {
     let full = body, refit = false;
     const focusKept = this._focusKept();
     this._drawnPage = this._page;
+    this._drawnSheet = this._mapSel ? JSON.stringify(this._mapSel) : null;
     const bare = (html) => (sketch ? html.replace(/<svg(\s[^>]*[^/>])?>[\s\S]*?<\/svg>/g, (m, attrs) => `<svg${attrs || ''}></svg>`) : html);
     root.innerHTML = `${top}${menu}<div class="page" tabindex="0">${bare(body)}</div>`;
     // The head of the home page cut (a long name of the place, a narrow card, a longer date in English): drawn again without
@@ -12915,7 +12939,7 @@ class VigieCard extends HTMLElement {
     // The name of the place cut by its ellipsis (a long one beside "Updated at", the pill of a warning or the tabs of a wide card:
     // "Chamonix-Mont-Blanc" on a phone of 360 px, "Saint-Jean-de-Luz" on a card of 960 px, 2026-12-22): the time of the answer in
     // short, the smaller pill of the home page, then the name smaller, by a quarter at most and not under 13 px, then on two lines;
-    // still cut, it is whole in its title. On a wide card the tabs give way to it (`.entete.mur .lieu`), as on the home page.
+    // still cut, it is whole in its title. On a wide card the tabs beside it give way to it (`.entete.mur:has(.nav) .lieu`).
     const nameEl = root.querySelectorAll('.entete .lieu>span,.entete .lh>b')[0];
     if (nameEl) {
       const nameCut = () => {
@@ -13024,11 +13048,7 @@ class VigieCard extends HTMLElement {
       defilEdges(strip);
     }
     // At the keyboard, a drawing (a page changed, new data) took the focus away: the next Tab started again from the top.
-    if (focusKept && !this.shadowRoot.activeElement) {
-      const back = root.querySelector(focusKept) || page;
-      if (focusKept === '.fiche' && back !== page) back.tabIndex = -1; // reached by the card, not a stop of Tab
-      back.focus?.({ preventScroll: true });
-    }
+    this._focusBack(focusKept, page);
   }
 }
 
