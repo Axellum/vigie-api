@@ -17,9 +17,12 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import ctypes
 import json
+import sys
 import time
 import xml.etree.ElementTree as ET
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Optional
 from weakref import WeakKeyDictionary
@@ -74,6 +77,22 @@ HTTP_IN_FLIGHT_REQUESTS = Gauge(
     "vigie_api_http_in_flight_requests",
     "Number of HTTP requests currently executing.",
     labelnames=("route",),
+    registry=REGISTRY,
+)
+
+PYTHON_LIVE_BLOCKS = Gauge(
+    "vigie_api_python_live_blocks",
+    "Memory blocks Python holds now (sys.getallocatedblocks): a number of blocks, not of bytes, so a large buffer counts for one. Read "
+    "it with vigie_api_malloc_bytes: the resident memory is kept by an allocator when this number and the used and mapped bytes all "
+    "stay level while it grows.",
+    registry=REGISTRY,
+)
+
+MALLOC_BYTES = Gauge(
+    "vigie_api_malloc_bytes",
+    "Memory of the C library's allocator (mallinfo2), by state: used and free (kept, not given back to the system) in its heaps, and "
+    "mapped (large blocks, each given back when freed). Python's small objects are in none of them. No sample without glibc 2.33.",
+    labelnames=("state",),
     registry=REGISTRY,
 )
 
@@ -849,6 +868,42 @@ def _sync_visitor_cells() -> None:
     VISITOR_DISTINCT_CELLS_LAST_HOUR.set(last)
 
 
+class _Mallinfo2(ctypes.Structure):
+    """``struct mallinfo2`` of glibc: ten ``size_t`` (man 3 mallinfo)."""
+
+    _fields_ = [
+        (name, ctypes.c_size_t)
+        for name in ("arena", "ordblks", "smblks", "hblks", "hblkhd", "usmblks", "fsmblks", "uordblks", "fordblks", "keepcost")
+    ]
+
+
+def _load_mallinfo2() -> Optional[Callable[[], Any]]:
+    """glibc's ``mallinfo2``; ``None`` where the C library has none (Windows, musl, glibc before 2.33)."""
+    if not sys.platform.startswith("linux"):
+        return None
+    try:
+        function = ctypes.CDLL(None).mallinfo2
+    except (AttributeError, OSError):
+        return None
+    function.argtypes = []
+    function.restype = _Mallinfo2
+    return function  # type: ignore[no-any-return]
+
+
+_mallinfo2 = _load_mallinfo2()
+
+
+async def _sync_memory() -> None:
+    """In a thread for ``mallinfo2``: it walks every free chunk of the heaps, however many, and the event loop does not wait for it."""
+    PYTHON_LIVE_BLOCKS.set(sys.getallocatedblocks())
+    if _mallinfo2 is None:
+        return
+    info = await clock.run_blocking(_mallinfo2)
+    MALLOC_BYTES.labels(state="used").set(info.uordblks)
+    MALLOC_BYTES.labels(state="free").set(info.fordblks)
+    MALLOC_BYTES.labels(state="mapped").set(info.hblkhd)
+
+
 def _sync_ws(ws_hub: Any) -> None:
     if ws_hub is None:
         return
@@ -865,6 +920,7 @@ def reset_archive_cache() -> None:
 async def sync_and_render_metrics(aggregator: Any, ws_hub: Any, scheduler: Any) -> bytes:
     """Synchronize scrape-time gauges/counters and render the Prometheus exposition payload."""
     _sync_ws(ws_hub)
+    await _sync_memory()
     _sync_visitor_cells()
     _sync_collectors(aggregator.get_all_collectors())
     _sync_scheduler(scheduler, aggregator)

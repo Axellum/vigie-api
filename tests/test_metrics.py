@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import platform
 import re
 from typing import Any
 from unittest.mock import AsyncMock
@@ -461,7 +462,8 @@ async def test_sqlite_metrics_and_archive_ttl_cache(world: World, sim_clock: Sim
 
     async def _spy_run_blocking(fn: Any, *args: Any) -> Any:
         nonlocal blocking_calls
-        blocking_calls += 1
+        if fn is not metrics._mallinfo2:  # the allocator, read in a thread too, where the C library is glibc
+            blocking_calls += 1
         return await orig_run_blocking(fn, *args)
 
     monkeypatch.setattr(clock, "run_blocking", _spy_run_blocking)
@@ -489,3 +491,18 @@ async def test_sqlite_metrics_and_archive_ttl_cache(world: World, sim_clock: Sim
     assert _sample_value(samples, "vigie_api_sqlite_monitored_zones") == float(len(world.aggregator.monitored_zones))
     assert _sample_value(samples, "vigie_api_sqlite_watched_points") == float(len(world.aggregator.watched_points))
     assert _sample_value(samples, "vigie_api_sqlite_vigilance_archive_rows") == 0.0
+
+
+def test_the_memory_gauges_tell_live_blocks_and_the_allocator(world: World) -> None:
+    samples = _parse_samples(world.client.get("/internal/metrics").text)
+    assert _sample_value(samples, "vigie_api_python_live_blocks") > 100_000
+    if platform.libc_ver()[0] == "glibc":
+        assert metrics._mallinfo2 is not None  # never the branch below by mistake where the figures exist
+    if metrics._mallinfo2 is None:  # Windows, musl: no sample, never a zero that would read as "nothing kept"
+        assert "vigie_api_malloc_bytes" not in samples
+        return
+    kept = bytearray(64 * 1024 * 1024)  # a large block is mapped on its own
+    mapped = _sample_value(_parse_samples(world.client.get("/internal/metrics").text), "vigie_api_malloc_bytes", state="mapped")
+    assert mapped >= len(kept)
+    for state in ("used", "free"):
+        assert _sample_value(samples, "vigie_api_malloc_bytes", state=state) > 0
