@@ -7795,7 +7795,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .jour .mx{font-weight:700}
 .jour .mn{color:var(--vc-t3)}
 .gel{height:20px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;padding:0 7px;min-width:20px;white-space:nowrap}
-.titre{font-size:11px;letter-spacing:.06em;text-transform:uppercase;font-weight:700;color:var(--vc-t3);display:flex;align-items:center;gap:6px;margin:0 0 8px;min-width:0}
+.titre{font-size:11px;letter-spacing:.04em;text-transform:uppercase;font-weight:700;color:var(--vc-t3);display:flex;align-items:center;gap:6px;margin:0 0 8px;min-width:0}
 .titre .src{margin-left:auto;padding-left:8px;font-weight:500;font-size:11px;letter-spacing:0;text-transform:none;color:var(--vc-t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pied{font-size:11px;color:var(--vc-t4);margin-top:12px}
 .sep{height:1px;background:var(--vc-filet)}
@@ -7838,7 +7838,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .dit{margin:0;font-size:15px;line-height:1.3;font-weight:700;color:var(--vc-texte)}
 .mc-pre>.dit{margin:0 0 4px}
 .st{display:flex;justify-content:space-between;align-items:center;gap:10px;height:16px;min-width:0}
-.st b{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--vc-t3);white-space:nowrap}
+.st b{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--vc-t3);white-space:nowrap}
 .eclouds{display:flex;flex-direction:column;gap:8px;min-width:0}
 .erow{display:flex;flex-direction:column;gap:4px;min-width:0}
 .ebar{display:flex;height:14px;border-radius:3px;overflow:hidden}
@@ -8117,7 +8117,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .bact{display:grid;align-items:center;column-gap:8px;min-width:0;border-top:1px solid var(--vc-filet)}
 .bact.hd{height:18px;border-top:0;margin-bottom:2px}
 .bl{display:grid;column-gap:8px;align-items:baseline;min-width:0}
-.bact.hd .bl>b{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--vc-t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bact.hd .bl>b{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--vc-t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bact.hd .bl>span{font-size:11px;color:var(--vc-t4);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bticks{position:relative;height:13px}
 .bticks span{position:absolute;top:0;font-size:10px;font-weight:700;color:var(--vc-t3);white-space:nowrap}
@@ -8152,7 +8152,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .mc-head .schx{min-width:0}
 .mc-switch{display:flex;gap:3px;padding:3px;border-radius:12px;background:var(--vc-piste);min-width:0}
 .mc-switch button,.mc-profiles button{padding:7px 12px;border-radius:8px;font-size:13px;font-weight:650;color:var(--vc-t2);text-align:center;flex:1}
-.mc-switch button[aria-pressed=true],.mc-profiles button[aria-pressed=true]{box-shadow:inset 0 0 0 1.5px var(--vc-accent);background:color-mix(in srgb,var(--vc-accent) 14%,transparent);color:var(--vc-accent)}
+.mc-switch button[aria-pressed=true],.mc-profiles button[aria-pressed=true]{box-shadow:inset 0 0 0 1.5px var(--vc-accent);background:color-mix(in srgb,var(--vc-accent) 10%,transparent);color:var(--vc-accent)}
 .mc-time{position:relative;margin:2px 0 6px;--pill:25px}
 .mc-now{position:absolute;top:0;right:0;z-index:2;height:23px;padding:0 10px;font-size:11px;font-weight:650;color:var(--vc-t2);border:1px solid var(--vc-filet);border-radius:8px}
 .mc-rv{position:relative;padding-top:var(--pill)}
@@ -8229,6 +8229,12 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
   .mc-body .bts{grid-template-columns:repeat(2,minmax(0,1fr))}
   .mc-hours>*{font-size:11px}.mc-hours>div{padding-right:1px}
 }
+@container(max-width:350px){ /* the narrowest phones: the day is in the pill of the hour, under the scene */
+  .mc-pre>.dit{font-size:13px;margin:4px 0 2px}
+  .mc-plage .bht span{display:none}
+  .mc-hours>*{grid-auto-rows:19px}
+}
+@container(min-width:541px){.mc-pre>.dit{margin-bottom:0}.mc-scene{min-height:100px}.mc-scene>div{padding-block:3px;gap:2px}.mc-head{margin-bottom:6px}}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .stat{border:1.5px solid var(--vc-filet);border-radius:12px;padding:6px 8px;display:flex;flex-direction:column;gap:1px;min-width:0}.stat b{font-size:24px}.stat span{font-size:11px;color:var(--vc-t2)}
 .plh,.pld{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;font-size:13px;white-space:nowrap;line-height:1.15}
