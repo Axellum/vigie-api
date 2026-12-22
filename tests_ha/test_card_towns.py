@@ -150,7 +150,7 @@ def test_the_sheet_of_a_town() -> None:
     words = text(page)
     hours, today = BIARRITZ["hourly"], BIARRITZ["daily"][0]
     assert "Biarritz Maintenant · 16 h 49 15° Couvert ressenti 15° · humidité 72 % 2 km/h du sud-est · rafales 5" in words
-    assert "Pas de pluie dans l’heure" in words and 'data-go="details"' not in page  # the rain of the hour opens nothing here
+    assert "Pas de pluie dans l’heure" in words and 'data-day-open' not in page  # the rain of the hour opens nothing here
     cols = page[page.index('<div class="thrs">'):page.index('<div class="tday">')]
     assert len(re.findall(r'class="thr( first)?"', cols)) == 6 and cols.count('class="thr first"') == 1
     assert text(cols).split(" ")[::4][:6] == ["16", "17", "18", "19", "20", "21"]  # its hours, at its clock
