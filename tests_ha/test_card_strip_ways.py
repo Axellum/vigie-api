@@ -289,9 +289,9 @@ def test_the_editor_shows_the_shared_ways_and_moves_the_ways_of_the_sky_to_them(
 def test_the_editor_offers_the_ways_of_the_rain_and_the_wind_in_every_style_in_both_languages() -> None:
     assert "const RAIN_STYLES = ['auto', 'veil', 'ribbon', 'columns', 'figures'];" in SOURCE
     assert "const WIND_STYLES = ['auto', 'band', 'pills', 'line', 'figures'];" in SOURCE
-    form = SOURCE[SOURCE.index("this._form.schema = [") : SOURCE.index("this._form.data =")]
-    for name in ("rain_style", "wind_style", "sky_animation"):
-        assert f"{{ name: '{name}', selector:" in form, name
+    form = SOURCE[SOURCE.index("  _fields() {") : SOURCE.index("  _rows(")]
+    for field in ("pick('rain_style', RAIN_STYLES,", "pick('wind_style', WIND_STYLES,", "{ name: 'sky_animation', selector:"):
+        assert field in form, field
     assert "styles.includes('sky')" not in form  # in every style, not only with the drawn sky
     keys = ["rain_style", "rain_style_help", "wind_style", "wind_style_help", "sky_animation", "sky_animation_help"]
     keys += [f"rain_{v}" for v in ("auto", "veil", "ribbon", "columns", "figures")] + [f"wind_{v}" for v in ("auto", "band", "pills", "line", "figures")]

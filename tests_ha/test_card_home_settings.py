@@ -118,8 +118,7 @@ def test_the_editor_offers_the_blocks_and_the_ways_of_the_rain_and_the_wind_in_b
     still read; the defaults are not written in the card."""
     assert "const HOME_BLOCKS = ['now', 'sky_band', 'rain_hour', 'season', 'hours', 'days'];" in SOURCE
     assert "const SKY_RAINS = ['veil', 'ribbon', 'columns'];" in SOURCE and "const SKY_WINDS = ['band', 'pills', 'line'];" in SOURCE
-    assert "{ name: 'home_blocks', selector: { select: { multiple: true, mode: 'list', options: HOME_BLOCKS.map(" in SOURCE
-    assert "{ name: 'rain_style', selector:" in SOURCE and "{ name: 'wind_style', selector:" in SOURCE
+    assert "pick('rain_style', RAIN_STYLES," in SOURCE and "pick('wind_style', WIND_STYLES," in SOURCE
     for line in ("delete config.home_blocks;", "if (config.sky_rain === SKY_RAINS[0]) delete config.sky_rain;", "if (config.sky_wind === SKY_WINDS[0]) delete config.sky_wind;"):
         assert line in SOURCE
     keys = ["home_blocks", "home_blocks_help", "rain_style", "wind_style"]
