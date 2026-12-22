@@ -144,15 +144,48 @@ def test_the_sentence_of_today_is_the_next_twelve_hours() -> None:
     assert sentence(day(rain(answer(), 0, {}, gust={15: 62.0, 17: 55.0}), lang="en")).startswith("Dry for the next 12 hours, strong gusts until ")
 
 
-def test_the_sentence_of_today_never_contradicts_the_tile_that_opens_it() -> None:
-    """The hours are dry, the radar or the quarter hours are not (or the other way round): the words of the tile, in both."""
-    for rates, words in (({0: 2.0}, "Il pleut"), ({3: 2.0}, "Pluie dans 15 min")):
-        out = day(answer(rain_nowcast=nowcast(rates)))
+def quarters(wet: dict[int, float] | None = None, kind: str = "rain") -> dict[str, Any]:
+    """AROME-PI by quarter hours from 15:15, dry but for the steps given."""
+    first = NOW - NOW % 900 + 900
+    return {"interval_minutes": 15, "steps": [{"time_utc": first + 900 * i, "precipitation": kind if (wet or {}).get(i) else "none",
+                                               "rain_mm": (wet or {}).get(i, 0.0)} for i in range(24)]}  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("radar", "quarter", "hours", "code", "tile", "words"),
+    [
+        ({0: 2.0}, {}, {}, 3, "Il pleut", "Il pleut."),
+        ({0: 10.0}, {}, {15: 0.2}, 61, "Il pleut", "Il pleut."),  # the radar, never "a few drops" of the hour
+        ({3: 2.0}, {}, {}, 3, "Pluie dans 15 min", "Pluie dans 15 min."),
+        ({3: 2.0}, {}, {}, 73, "Neige dans 15 min", "Neige dans 15 min."),
+        ({0: 2.0}, {}, {15: 1.0}, 73, "Il neige", "Il neige."),
+        ({}, {6: 0.4}, {}, 3, "Pluie à 16 h 45", "Sec jusqu’à 16 h 45."),
+        ({}, {6: 0.4}, {15: 1.2}, 61, "Pluie à 16 h 45", "Sec jusqu’à 16 h 45."),
+        ({}, None, {16: 1.0}, 61, "Prochaine pluie vers 16 h 20", "Sec jusqu’à 16 h 20."),  # the end of the radar's dry hour
+        ({}, {}, {17: 1.0, 18: 1.0}, 61, "Pas de pluie dans l’heure", "Sec ces 12 prochaines heures."),  # the quarter hours, the finer
+        ({}, {}, {22: 1.0}, 61, "Prochaine pluie vers 22 h", "Sec jusqu’à 22 h."),
+    ],
+)
+def test_the_sentence_of_today_agrees_with_the_tile_that_opens_it(
+    radar: dict[int, float], quarter: dict[int, float] | None, hours: dict[int, float], code: int, tile: str, words: str
+) -> None:
+    point = rain(answer(rain_nowcast=nowcast(radar)), 0, hours or {15: 0.0}, code=code)
+    if quarter is not None:
+        point["short_term"] = quarters(quarter)
+    out = day(point)
+    assert sentence(out) == words and tile in text(out["home"])
+
+
+def test_the_kind_of_the_quarter_hours_wins_over_the_code_of_the_hour() -> None:
+    for kind, code, words in (("snow", 61, "Il neige"), ("rain", 73, "Il pleut")):
+        out = day(rain(answer(rain_nowcast=nowcast({0: 2.0}), short_term=quarters({0: 0.4}, kind)), 0, {15: 1.0}, code=code))
         assert sentence(out) == f"{words}." and words in text(out["home"])
-    assert sentence(day(rain(answer(rain_nowcast=nowcast()), 0, {15: 1.2}))) == "Pas de pluie dans l’heure."
-    steps = [{"time_utc": NOW - NOW % 900 + 900 * (i + 1), "precipitation": "rain" if i == 6 else "none", "rain_mm": 0.4 if i == 6 else 0.0} for i in range(20)]
-    out = day(answer(rain_nowcast=nowcast(), short_term={"interval_minutes": 15, "steps": steps}))
-    assert sentence(out) == "Pluie à 16 h 45." and "Pluie à 16 h 45" in text(out["home"])
+
+
+def test_a_storm_of_the_tile_is_never_said_dry() -> None:
+    bolts = {"hours": [{"to_utc": MIDNIGHT + 19 * 3600, "lightning_per_100km2": 2.0, "level": "likely"}]}
+    out = day(answer(storms=bolts, rain_nowcast=nowcast()))
+    assert sentence(out) == "Orage probable de 18 h à 19 h." and "Orage probable de 18 h à 19 h" in text(out["home"])
 
 
 @pytest.mark.parametrize(
@@ -185,6 +218,8 @@ def test_the_wind_of_a_day_is_never_under_the_one_of_its_hours() -> None:
     point["hourly"] = [h for h in point["hourly"] if h["time_utc"] < MIDNIGHT + DAY + 12 * 3600]
     next(h for h in point["hourly"] if h["time_utc"] == MIDNIGHT + DAY + 9 * 3600)["wind_kmh"] = 45.0
     assert "Vent du jour : 45 km/h, rafales 80." in text(day(point, asked="2026-12-23")["page"])
+    point["daily"][1].update(wind_max=None, gust_max=None)  # the strongest hour known is not the wind of the day
+    assert "Vent du jour" not in text(day(point, asked="2026-12-23")["page"])
 
 
 def test_nothing_is_claimed_of_a_day_read_in_part() -> None:

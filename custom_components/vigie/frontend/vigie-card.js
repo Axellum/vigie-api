@@ -4245,12 +4245,16 @@ function nextStorm(c) {
   const peak = on.reduce((a, h) => (h.lightning_per_100km2 > a.lightning_per_100km2 ? h : a));
   return { from: on[0].to_utc - 3600, to: on[on.length - 1].to_utc, peak, rank: Math.max(...on.map(stormRank)) };
 }
+// "Orage probable de 18 h à 20 h": the head of the storm tile, and the sentence of today's page.
+function stormWords(c, sm) {
+  const w = c.t(sm.rank >= 2 ? 'storm_likely' : 'storm_possible'), b = dayAndHour(c, sm.to);
+  return sm.from <= c.now ? c.t('storm_until', { w, d: b.d, b: b.t }) : c.t('storm_span', { w, d: dayAndHour(c, sm.from).d, a: c.hm(sm.from), b: c.hm(sm.to) });
+}
 // The storm tile (sketch C of 2026-11-29): when, how strong at the peak. It takes the place of the rain tile when a storm is
 // forecast now, or within 24 hours when no rain comes within the hour.
 function stormTile(c, sm) {
-  const P = c.P, col = sm.rank >= 3 ? P.orange : P.jaune, w = c.t(sm.rank >= 2 ? 'storm_likely' : 'storm_possible');
-  const b = dayAndHour(c, sm.to);
-  const head = sm.from <= c.now ? c.t('storm_until', { w, d: b.d, b: b.t }) : c.t('storm_span', { w, d: dayAndHour(c, sm.from).d, a: c.hm(sm.from), b: c.hm(sm.to) });
+  const P = c.P, col = sm.rank >= 3 ? P.orange : P.jaune;
+  const head = stormWords(c, sm);
   const v = sm.peak.lightning_per_100km2, vt = v >= 1 ? c.fmt(Math.round(v)) : c.fmt(v, 1), pk = sm.peak.to_utc - 3600;
   // « 0,4 éclair », « 1 éclair », « 2 éclairs »: the singular under 2 in French; « 1 strike », « 0.4 strikes » in English. On the
   // value as written (1.5 is written 2).
@@ -4616,27 +4620,25 @@ const skyWord = (c, code, night) => (night && code === 0 ? (c.lang === 'fr' ? 'N
 const plain = (s) => String(s).replace(/&nbsp;/g, ' ');
 const degOf = (c, v) => `${c.fmt(v)}°`;
 const lowerFirst = (s) => (s ? s.charAt(0).toLowerCase() + s.slice(1) : s);
-// What the radar and the quarter hours say of the coming rain when the hours say otherwise, in the words of the rain tile of the home
-// page, which opens this page ("Pluie dans 15 min" over "Sec ces 12 prochaines heures" was one touch away); '' when they agree.
-// `wet`: the first wet hour (-1 for none); `until`: how long the hours say it stays dry.
-function finerRain(c, wet, until) {
-  const first = nowcastFirst(c), snowy = (ts) => SNOWY.includes(kindAt(c, ts));
-  if (first > 0) return c.t(snowy(c.now + first * 60) ? 'snow_in' : 'rain_in', { n: first });
-  if (wet === 0) return first === -1 ? c.t(halfHour(c.point?.rain_nowcast) ? 'rain_none_half' : 'rain_none') : '';
-  if (first === 0) return c.t(snowy(c.now) ? 'snow_now' : 'rain_now');
-  const bars = nowcastBars(c), last = bars[bars.length - 1], sh = nextShower(c, last?.known ? last.at + last.minutes * 60 : c.now);
-  if (!sh || sh.from >= until) return '';
-  return sh.from <= c.now ? c.t(SNOWY.includes(sh.kind) ? 'snow_now' : 'rain_now') : c.t(SNOWY.includes(sh.kind) ? 'snow_at' : 'rain_at', dayAndHour(c, sh.from));
-}
 // The next 12 hours in one sentence: "Sec ces 12 prochaines heures.", "Sec jusqu'à 18 h, rafales fortes vers 21 h."; '' when the rain of
-// one of them is unknown (nothing is said dry without data).
+// one of them is unknown (nothing is said dry without data). It reads what the tile of the home page that opens this page reads, in the
+// same order: the storm, the radar, then the slots of `rainSlots` (the radar, AROME-PI's quarter hours, the hours), never the hours
+// alone, which would say dry under "Pluie dans 15 min", or rain at 16:00 where the radar sees none before 16:20.
 function nextHoursWords(c, rows) {
   const h = rows.slice(0, 12);
   if (h.length < 12 || h.some((r) => !num(r.h?.mm))) return '';
-  const wet = h.findIndex((r) => r.h.mm >= 0.1), heavy = h.findIndex((r) => r.h.mm >= 1), windy = h.map((r) => (r.h.gust || 0) >= 50), last = windy.lastIndexOf(true);
-  const finer = finerRain(c, wet, wet < 0 ? h[11].t + 3600 : h[wet].t);
-  const head = finer ? finer : wet < 0 ? c.t('day_dry12') : wet === 0 ? c.t(SNOW_CODES.has(h[0].h.code) ? 'snow_now' : heavy === 0 ? 'rain_now' : 'day_drops') : c.t('day_dry_to', { t: c.hm(h[wet].t) });
-  return `${head}${last < 0 ? '' : windy[0] ? c.t('day_gusts_to', { t: c.hm(h[last].t + 3600) }) : c.t('day_gusts_near', { t: c.hm(h[last].t) })}.`;
+  const windy = h.map((r) => (r.h.gust || 0) >= 50), last = windy.lastIndexOf(true), end = h[11].t + 3600;
+  return `${comingRain(c, end)}${last < 0 ? '' : windy[0] ? c.t('day_gusts_to', { t: c.hm(h[last].t + 3600) }) : c.t('day_gusts_near', { t: c.hm(h[last].t) })}.`;
+}
+function comingRain(c, end) {
+  const first = nowcastFirst(c), sm = nextStorm(c), snowy = (ts) => SNOWY.includes(kindAt(c, ts));
+  if (sm && sm.from < end && (sm.from <= c.now || !(first >= 0))) return stormWords(c, sm);
+  if (first > 0) return c.t(snowy(c.now + first * 60) ? 'snow_in' : 'rain_in', { n: first });
+  if (first === 0) return c.t(snowy(c.now) ? 'snow_now' : 'rain_now');
+  const wet = rainSlots(c).find((s) => s.wet && s.from < end);
+  if (!wet) return c.t('day_dry12');
+  if (wet.from > c.now) return c.t('day_dry_to', { t: c.hm(wet.from) });
+  return c.t(snowy(c.now) ? 'snow_now' : num(wet.r) && wet.r < 1 ? 'day_drops' : 'rain_now'); // no radar here: the hour or the quarter hour alone
 }
 // A whole day in one sentence, from the hours its ribbon draws: "Sec toute la journée, de 7° à 12°.", "Pluie de 14 h à 18 h, 4 mm, de 7° à
 // 12°.", "Averses entre 9 h et 18 h..." when it stops and starts, then the strong gusts. '' when the rain or the temperature of one of
@@ -4664,9 +4666,10 @@ function dailyWords(c, d) {
 // The wind of a day whose hours do not all have theirs: "Vent du jour : 15 km/h, rafales 35."; '' when the day has none either.
 // Never under what one of its hours says (the app's rule): the day and its hours can come from two models.
 function dayWindWords(c, d, rows) {
+  if (!num(d?.wind_max)) return '';
   const most = (...v) => { const known = v.filter(num); return known.length ? Math.max(...known) : null; };
-  const wind = most(d?.wind_max, ...rows.map((r) => r.h?.wind)), gust = most(d?.gust_max, ...rows.map((r) => r.h?.gust));
-  return wind === null ? '' : `${c.t('day_wind', { v: c.fmt(wind) })}${gust !== null && Math.round(gust) > Math.round(wind) ? c.t('day_wind_gust', { v: c.fmt(gust) }) : ''}.`;
+  const wind = most(d.wind_max, ...rows.map((r) => r.h?.wind)), gust = most(d.gust_max, ...rows.map((r) => r.h?.gust));
+  return `${c.t('day_wind', { v: c.fmt(wind) })}${gust !== null && Math.round(gust) > Math.round(wind) ? c.t('day_wind_gust', { v: c.fmt(gust) }) : ''}.`;
 }
 // The band of the days: its icon, its highest and its lowest; the one shown ringed in green.
 function dayBand(c, D) {
