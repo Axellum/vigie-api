@@ -49,6 +49,16 @@ const FORECAST_STYLES = ['clouds', 'classic', 'sky'];
 // sun, the day, the UV, the moon), the rain of the next hour (or the storm, or the rain within six hours), the line of the season,
 // the hours, the days. All of them unless the card says which.
 const HOME_BLOCKS = ['now', 'sky_band', 'rain_hour', 'season', 'hours', 'days'];
+// Their order on the page (`home_order`, 2026-12-22): the blocks named first, in that order, the others after them in their usual one.
+// Its own key: `home_blocks` was never read as an order, and the form writes it in the order of the ticks, so a card set up before
+// must not be drawn otherwise.
+const homeOrder = (config) => { const first = [...new Set(Array.isArray(config?.home_order) ? config.home_order : [])].filter((b) => HOME_BLOCKS.includes(b)); return [...first, ...HOME_BLOCKS.filter((b) => !first.includes(b))]; };
+// How many hours and days the strips have (`home_hours`, `home_days`); without them, all those of the answer. Never fewer than a strip needs.
+const HOUR_COUNTS = [24, 48, 72], DAY_COUNTS = [5, 7, 10, 14];
+// What a touch on an hour, a day, the title of a strip or the tile of the rain opens (`home_touch`): the page of that day, nothing, or a
+// page of the card.
+const TOUCH_DAY = 'day', TOUCH_NONE = 'none';
+const touchOf = (config) => (config?.home_touch === TOUCH_NONE || (PAGE_IDS.includes(config?.home_touch) && config.home_touch !== 'home') ? config.home_touch : TOUCH_DAY);
 // The rain and the wind of the sky style (`sky_rain`, `sky_wind`): the veil and the band chosen on 2026-12-13 first, then the other
 // ways of the same sketches (a ribbon under the sky or blue columns; pills or a curve).
 // A card of the home page alone with only some of its blocks (`pages: [home]`, `home_blocks`; the owner, 2026-12-13: "the card
@@ -92,6 +102,9 @@ const tooOld = (hass, err) => err?.code === 'unknown_command' && [undefined, nul
 const dropFollow = (unsub) => { if (unsub) { try { Promise.resolve(unsub()).catch(() => { /* already closed */ }); } catch (err) { /* already closed */ } } };
 const IDLE_RETURN_MS = 60 * 1000;
 const CYCLE_MS = 20 * 1000;
+const IDLES = ['return', 'cycle', 'none'];
+const IDLE_MIN_S = 5, IDLE_MAX_S = 3600; // `idle_delay`, in seconds: the return, or the time each page stays
+const idleMs = (config, usual) => { const s = Number(config?.idle_delay); return s >= IDLE_MIN_S ? Math.min(s, IDLE_MAX_S) * 1000 : usual; };
 const WIDE_PX = 640;
 
 // ------------------------------------------------------------------------------------------------------------ last answer
@@ -218,7 +231,7 @@ const TEXT = {
     day_range: 'de {a} à {b}', day_gust_peak: ', rafales à {v}&nbsp;km/h vers {t}', day_wind: 'Vent du jour : {v}&nbsp;km/h', day_wind_gust: ', rafales {v}', day_too_far: 'Pas d\u2019heure par heure si loin.',
     day_no_hour: 'Pas de prévision à cette heure', day_now: 'maintenant', day_in: 'dans {n}&nbsp;h', day_no_warning: 'aucune vigilance à cette heure', day_chance: 'chance {n}&nbsp;%',
     day_ribbon: 'Heure par heure', day_drag: 'glisser pour choisir l\u2019heure', day_sky: 'Ciel', day_temp: 'Temp.', day_wind_k: 'Vent', day_sun: 'Soleil', day_uv: 'UV max', day_rain_chance: 'Chance de pluie',
-    day_rise: 'Lever', day_set: 'Coucher', day_moon: 'Lune', day_previous: 'Jour précédent', day_next: 'Jour suivant', day_open: 'Ouvrir la journée', day_days: 'Les jours',
+    day_rise: 'Lever', day_set: 'Coucher', day_moon: 'Lune', day_previous: 'Jour précédent', day_next: 'Jour suivant', day_open: 'Ouvrir la journée', touch_open: 'Ouvrir la page {p}', day_days: 'Les jours',
     page_home: 'Accueil', page_details: 'Journée', page_alerts: 'Alertes', page_sea: 'Mer', page_mountain: 'Montagne', page_normal: 'Normal ?',
     page_surf: 'Surf', page_plage: 'Plage', bf_none: 'Pas de plage à montrer ici',
     marine_time: 'Heure', marine_dir: 'Direction', marine_kn: 'nd', marine_diff: 'Écart des rafales', marine_profile: 'Profils du fond',
@@ -532,7 +545,7 @@ const TEXT = {
     day_range: 'from {a} to {b}', day_gust_peak: ', gusts of {v}&nbsp;km/h around {t}', day_wind: 'Wind of the day: {v}&nbsp;km/h', day_wind_gust: ', gusts {v}', day_too_far: 'No hour by hour this far ahead.',
     day_no_hour: 'No forecast for this hour', day_now: 'now', day_in: 'in {n}&nbsp;h', day_no_warning: 'no warning at this hour', day_chance: 'chance {n}%',
     day_ribbon: 'Hour by hour', day_drag: 'slide to choose the hour', day_sky: 'Sky', day_temp: 'Temp.', day_wind_k: 'Wind', day_sun: 'Sunshine', day_uv: 'Max UV', day_rain_chance: 'Chance of rain',
-    day_rise: 'Sunrise', day_set: 'Sunset', day_moon: 'Moon', day_previous: 'Previous day', day_next: 'Next day', day_open: 'Open the day', day_days: 'The days',
+    day_rise: 'Sunrise', day_set: 'Sunset', day_moon: 'Moon', day_previous: 'Previous day', day_next: 'Next day', day_open: 'Open the day', touch_open: 'Open the {p} page', day_days: 'The days',
     page_home: 'Home', page_details: 'Day', page_alerts: 'Alerts', page_sea: 'Sea', page_mountain: 'Mountain', page_normal: 'Normal?',
     page_surf: 'Surf', page_plage: 'Beach', bf_none: 'No beach to show here',
     marine_time: 'Time', marine_dir: 'Direction', marine_kn: 'kn', marine_diff: 'Gust spread', marine_profile: 'Seabed profiles',
@@ -902,17 +915,26 @@ const REASON = {
       'coefficient.large': 'large', 'coefficient.very_large': 'very large', 'vigilance.red': 'red', 'vigilance.orange': 'orange' } },
 };
 const EDITOR_TEXT = {
-  fr: { entry_id: 'Lieu (entrée Vigie)', name: 'Nom affiché', pages: 'Pages affichées et leur ordre', pages_help: 'Glisser une ligne ou utiliser les flèches pour changer l\u2019ordre. Une page sans donnée pour le lieu ne s\u2019affiche pas, même cochée.',
-    start_page: 'Page d\u2019ouverture', idle: 'Écran qu\u2019on ne touche pas', idle_return: 'Retour à la page d\u2019ouverture après une minute', idle_cycle: 'Faire défiler les pages toutes les 20 secondes',
+  fr: { r_places: 'Mes lieux', r_home: 'Accueil', r_look: 'Apparence', r_pages: 'Pages', r_alerts: 'Alertes', r_advanced: 'Avancé',
+    look_colours: 'Couleurs\u00a0: celles de Home Assistant, en clair comme en sombre. Les couleurs des vigilances officielles ne se règlent pas.',
+    alerts_help: 'Les notifications se règlent dans Home Assistant, par une automatisation sur les entités de Vigie (Paramètres, Automatisations).',
+    places_order: 'Ordre des lieux gardés', places_help: 'Les lieux se gardent et se renomment depuis la page Carte. Leur ordre, ici, vaut pour tous les écrans et s\u2019enregistre tout de suite.',
+    places_error: 'L\u2019ordre des lieux n\u2019a pas été gardé\u00a0: celui d\u2019avant est remis.', beaches_order: 'Ordre des plages',
+    home_hours: 'Heures montrées', home_days: 'Jours montrés', count_all: 'Toutes celles de la prévision', count_all_days: 'Tous ceux de la prévision', count_hours: '{n} heures', count_days: '{n} jours',
+    home_touch: 'Toucher une heure ou un jour', home_touch_help: 'Et le titre d\u2019une bande ou la tuile de la pluie. Glisser fait toujours défiler.', touch_day: 'Ouvre la journée touchée', touch_none: 'N\u2019ouvre rien', touch_page: 'Ouvre la page {p}',
+    idle_delay: 'Délai de l\u2019écran au repos (secondes)', idle_delay_help: 'De 5 secondes à une heure. Vide\u00a0: 60 secondes avant le retour, 20 secondes par page qui défile.',
+    idle_pages: 'Pages qui défilent au repos', idle_pages_help: 'Aucune cochée\u00a0: toutes les pages.',
+    entry_id: 'Lieu principal', name: 'Nom affiché', pages: 'Pages affichées et leur ordre', pages_help: 'Glisser une ligne ou utiliser les flèches pour changer l\u2019ordre. Une page sans donnée pour le lieu ne s\u2019affiche pas, même cochée.',
+    start_page: 'Page d\u2019ouverture', idle: 'Écran qu\u2019on ne touche pas', idle_return: 'Retour à la page d\u2019ouverture', idle_cycle: 'Faire défiler les pages',
     idle_none: 'Rester sur la page choisie', beaches: 'Plages de la page Mer',
-    beaches_help: 'Jusqu\u2019à 6 spots à moins de 60 km, chacun dans un onglet de la page Mer ; sans plage cochée, la page Mer montre le spot ci-dessous.',
-    beaches_kept_help: 'Jusqu\u2019à 6 plages, chacune dans un onglet de la page Mer : les spots à moins de 60 km, et ceux gardés d\u2019une étoile sur la page Carte. La liste vaut pour tous les écrans de ce lieu et s\u2019enregistre tout de suite ; sans plage, la page Mer montre le spot ci-dessous.',
+    beaches_help: 'Jusqu\u2019à 6 spots à moins de 60 km, chacun dans un onglet de la page Mer ; sans plage cochée, la page Mer montre le spot choisi sous « Avancé ».',
+    beaches_kept_help: 'Jusqu\u2019à 6 plages, chacune dans un onglet de la page Mer : les spots à moins de 60 km, et ceux gardés d\u2019une étoile sur la page Carte. La liste vaut pour tous les écrans de ce lieu et s\u2019enregistre tout de suite ; sans plage, la page Mer montre le spot choisi sous « Avancé ».',
     spot: 'Sans plage cochée : spot de la page Mer', spot_auto: 'Le plus proche (moins de 20 km)', spot_none: 'Aucun',
     weather_entity: 'Hors de France : entité météo de la maison', weather_entity_help: 'Hors de France, montre cette entité sur l\u2019accueil à la place de la météo de Vigie. Vide\u00a0: l\u2019accueil complet, comme en France.',
     icon_style: 'Style des icônes météo', icon_style_help: 'Les icônes de l\u2019écran Meridien, en quatre styles ; leurs couleurs suivent le thème clair ou sombre.',
     icons_meridien: 'Meridien (celles de l\u2019écran)', icons_line: 'Trait', icons_duo: 'Duo', icons_badge: 'Pastille',
     hours_style: 'Style des heures de l\u2019accueil', days_style: 'Style des jours de l\u2019accueil',
-    home_blocks: 'Blocs de l\u2019accueil', home_blocks_help: 'Ce que l\u2019accueil montre ; décocher un bloc le retire, les autres prennent sa place. Tout décocher revient à tout montrer.',
+    home_blocks: 'Blocs de l\u2019accueil et leur ordre', home_blocks_help: 'Ce que l\u2019accueil montre ; décocher un bloc le retire, les autres prennent sa place. Glisser une ligne ou utiliser les flèches pour changer l\u2019ordre. Sur une carte large, la pluie et la saison restent à côté de « Maintenant ».',
     block_now: 'Maintenant et ses jauges', block_sky_band: 'Course du soleil et lune', block_rain_hour: 'Pluie de l\u2019heure (ou orage)', block_season: 'Ligne de la saison', block_hours: 'Heures', block_days: 'Jours',
     rain_style: 'Pluie', rain_auto: 'Automatique (le dessin du style)', rain_veil: 'Voile bleu', rain_ribbon: 'Ruban', rain_columns: 'Colonnes bleues', rain_figures: 'Chiffres seuls',
     rain_style_help: 'Pour les trois styles. Automatique : un voile pour le ciel dessiné et les nuages, les chiffres seuls pour le classique.',
@@ -932,17 +954,26 @@ const EDITOR_TEXT = {
     top_from: 'Vide : {a}, le sommet du domaine {n}.', top_needed: 'À saisir : aucun domaine skiable trouvé pour cette station.',
     station_name: 'Nom de la station', location: 'Position', base_m: 'Altitude du bas (m)', top_m: 'Altitude du haut (m)', add_station: 'Ajouter une station', remove: 'Retirer',
     up: 'Monter', down: 'Descendre', no_form: 'L\u2019éditeur visuel ne s\u2019est pas chargé : la carte se règle aussi en YAML (voir la documentation).' },
-  en: { entry_id: 'Place (Vigie entry)', name: 'Name shown', pages: 'Pages shown and their order', pages_help: 'Drag a row or use the arrows to change the order. A page with no data for the place is not shown, even ticked.',
-    start_page: 'Opening page', idle: 'Screen nobody touches', idle_return: 'Back to the opening page after a minute', idle_cycle: 'Go through the pages every 20 seconds',
+  en: { r_places: 'My places', r_home: 'Home page', r_look: 'Appearance', r_pages: 'Pages', r_alerts: 'Alerts', r_advanced: 'Advanced',
+    look_colours: 'Colours: those of Home Assistant, light or dark. The colours of the official warnings cannot be changed.',
+    alerts_help: 'Notifications are set in Home Assistant, with an automation on the entities of Vigie (Settings, Automations).',
+    places_order: 'Order of the places kept', places_help: 'Places are kept and renamed from the Map page. Their order, here, is the same on every screen and is saved at once.',
+    places_error: 'The order of the places was not kept: the one of before is back.', beaches_order: 'Order of the beaches',
+    home_hours: 'Hours shown', home_days: 'Days shown', count_all: 'All those of the forecast', count_all_days: 'All those of the forecast', count_hours: '{n} hours', count_days: '{n} days',
+    home_touch: 'Touching an hour or a day', home_touch_help: 'And the title of a strip or the tile of the rain. Dragging always scrolls.', touch_day: 'Opens the day touched', touch_none: 'Opens nothing', touch_page: 'Opens the {p} page',
+    idle_delay: 'Delay of the screen at rest (seconds)', idle_delay_help: 'From 5 seconds to an hour. Empty: 60 seconds before the return, 20 seconds for each page that goes by.',
+    idle_pages: 'Pages that go by at rest', idle_pages_help: 'None ticked: every page.',
+    entry_id: 'Main place', name: 'Name shown', pages: 'Pages shown and their order', pages_help: 'Drag a row or use the arrows to change the order. A page with no data for the place is not shown, even ticked.',
+    start_page: 'Opening page', idle: 'Screen nobody touches', idle_return: 'Back to the opening page', idle_cycle: 'Go through the pages',
     idle_none: 'Stay on the page chosen', beaches: 'Beaches of the Sea page',
-    beaches_help: 'Up to 6 spots within 60 km, each in a tab of the Sea page; with no beach ticked, the Sea page shows the spot below.',
-    beaches_kept_help: 'Up to 6 beaches, each in a tab of the Sea page: the spots within 60 km, and those kept with a star on the Map page. The list is the same on every screen of this place and is saved at once; with no beach, the Sea page shows the spot below.',
+    beaches_help: 'Up to 6 spots within 60 km, each in a tab of the Sea page; with no beach ticked, the Sea page shows the spot chosen under "Advanced".',
+    beaches_kept_help: 'Up to 6 beaches, each in a tab of the Sea page: the spots within 60 km, and those kept with a star on the Map page. The list is the same on every screen of this place and is saved at once; with no beach, the Sea page shows the spot chosen under "Advanced".',
     spot: 'With no beach ticked: spot of the Sea page', spot_auto: 'The nearest (within 20 km)', spot_none: 'None',
     weather_entity: 'Outside France: weather entity of the home', weather_entity_help: 'Outside France, shows this entity on the home page instead of the weather of Vigie. Empty: the full home page, as in France.',
     icon_style: 'Style of the weather icons', icon_style_help: 'The icons of the Meridien screen, in four styles; their colours follow the light or dark theme.',
     icons_meridien: 'Meridien (the screen\u2019s)', icons_line: 'Line', icons_duo: 'Duo', icons_badge: 'Badge',
     hours_style: 'Style of the hours of the home page', days_style: 'Style of the days of the home page',
-    home_blocks: 'Blocks of the home page', home_blocks_help: 'What the home page shows; a block unticked goes, the others take its room. Nothing ticked shows them all.',
+    home_blocks: 'Blocks of the home page and their order', home_blocks_help: 'What the home page shows; a block unticked goes, the others take its room. Drag a row or use the arrows to change the order. On a wide card, the rain and the season stay beside "Now".',
     block_now: 'Now and its gauges', block_sky_band: 'Course of the sun and moon', block_rain_hour: 'Rain of the hour (or storm)', block_season: 'Line of the season', block_hours: 'Hours', block_days: 'Days',
     rain_style: 'Rain', rain_auto: 'Automatic (the style\u2019s drawing)', rain_veil: 'Blue veil', rain_ribbon: 'Ribbon', rain_columns: 'Blue columns', rain_figures: 'Figures only',
     rain_style_help: 'For the three styles. Automatic: a veil for the drawn sky and the clouds, the figures only for the classic.',
@@ -1458,7 +1489,7 @@ function makeContext(lang, dark, width, data, config) {
   const style = pick(config?.forecast_style, FORECAST_STYLES, FORECAST_STYLES[0]);
   const styles = { hours: pick(config?.hours_style, FORECAST_STYLES, style), days: pick(config?.days_style, FORECAST_STYLES, style) };
   const asked = Array.isArray(config?.home_blocks) ? HOME_BLOCKS.filter((b) => config.home_blocks.includes(b)) : [];
-  const blocks = asked.length ? asked : HOME_BLOCKS, rainSet = pick(config?.rain_style, RAIN_STYLES, 'auto'), windSet = pick(config?.wind_style, WIND_STYLES, 'auto');
+  const blocks = asked.length ? asked : HOME_BLOCKS, order = homeOrder(config), rainSet = pick(config?.rain_style, RAIN_STYLES, 'auto'), windSet = pick(config?.wind_style, WIND_STYLES, 'auto');
   // The rain and the wind a style draws: the card's way, else its own.
   const rainOf = (s) => (rainSet !== 'auto' ? rainSet : s === 'sky' ? pick(config?.sky_rain, SKY_RAINS, SKY_RAINS[0]) : (OWN_WAYS[s] || OWN_WAYS.clouds)[0]);
   const windOf = (s) => (windSet !== 'auto' ? windSet : s === 'sky' ? pick(config?.sky_wind, SKY_WINDS, SKY_WINDS[0]) : (OWN_WAYS[s] || OWN_WAYS.clouds)[1]);
@@ -1466,7 +1497,7 @@ function makeContext(lang, dark, width, data, config) {
   // The drops fall and the bolts light up (`sky_animation`): in the drawn sky to the ground (`signsIn`), in the icons of the
   // other two styles (`.anim`).
   const skyMotion = config?.sky_animation === true;
-  return { lang, dark, width, P, wide, pad, W, k, now, offset, point, data, config, normals, inFrance, fullWeather, homeFull, style, styles, blocks, rainOf, windOf, skyRain, skyWind, skyMotion, short: shortCard(config), t, fmt, local, hm, hourOnly, dayKey, dayName, monthName, sector };
+  return { lang, dark, width, P, wide, pad, W, k, now, offset, point, data, config, normals, inFrance, fullWeather, homeFull, style, styles, blocks, order, rainOf, windOf, skyRain, skyWind, skyMotion, short: shortCard(config), t, fmt, local, hm, hourOnly, dayKey, dayName, monthName, sector };
 }
 
 // ------------------------------------------------------------------------------------------------------------------ blocks
@@ -2118,10 +2149,12 @@ const cells = (n, top, list, style = '') => `<div class="gr" style="top:${top}px
 const saying = (words) => (words ? `<p class="dit">${cap(words)}.</p>` : '');
 const section = (left, right = '') => `<div class="st"><b>${left}</b>${right ? `<span>${right}</span>` : ''}</div>`;
 // The title of a strip that opens the page of a day (`_openDay`): a button, its "\u203a" in green, the colour of what opens.
-const opensDay = (c, of, left, right = '') => `<div class="st"><button type="button" class="st-o" data-day-open data-of="${of}" title="${c.t('day_open')}"><b>${left}</b><i>\u203a</i></button>${right ? `<span>${right}</span>` : ''}</div>`;
+// What a touch on a strip does, in words: "Ouvrir la journée", or the page the card goes to instead (`home_touch`).
+const touchWord = (c) => { const to = touchOf(c.config); return to === TOUCH_DAY || !c.config._pages.includes(to) ? c.t('day_open') : c.t('touch_open', { p: c.t(`page_${to}`) }); };
+const opensDay = (c, of, left, right = '') => (touchOf(c.config) === TOUCH_NONE ? `<div class="st"><b>${left}</b>${right ? `<span>${right}</span>` : ''}</div>` : `<div class="st"><button type="button" class="st-o" data-day-open data-of="${of}" title="${touchWord(c)}"><b>${left}</b><i>\u203a</i></button>${right ? `<span>${right}</span>` : ''}</div>`);
 // What each column of a strip opens (a time, or the date of a day), its width and the one of the first (px): the column touched is
 // worked out from where it is touched, so the strip draws no element more and its drag stays the strip's.
-const stripCols = (keys, cw, first = cw) => ` data-cols="${keys.join(',')}" data-cw="${cw.toFixed(3)}" data-w1="${first.toFixed(3)}"`;
+const stripCols = (c, keys, cw, first = cw) => (touchOf(c.config) === TOUCH_NONE ? '' : ` data-cols="${keys.join(',')}" data-cw="${cw.toFixed(3)}" data-w1="${first.toFixed(3)}"`);
 const uid = () => `v${Math.random().toString(36).slice(2, 8)}`;
 // The stops of a gradient from a list of [offset %, the paint of the stop], in the order of their offsets; a stop between two of the
 // same paint is left out: the gradient is that paint all the way between them, so it is drawn the same with fewer elements (the sky
@@ -2161,7 +2194,7 @@ const HOUR_COL_PX = 52;
 function hourSlots(c, w) {
   const hours = currentHours(c).filter((h) => num(h.temp_c));
   const step = 1;
-  const n = Math.floor(hours.length / step);
+  const n = Math.floor(Math.min(hours.length, HOUR_COUNTS.includes(c.config?.home_hours) ? c.config.home_hours : Infinity) / step);
   if (n < 4) return null;
   const slots = [];
   for (let i = 0; i < n; i++) {
@@ -2291,7 +2324,7 @@ function hoursBlock(c, w, cut = 0) {
   const pts = temps.map((t, i) => ({ x: cw * (i + 0.5), y: 66 - cut - ((t - low) / amp) * (44 - cut) }));
   const id = uid();
   let s = opensDay(c, 'h', c.t(S.step === 1 ? 'hours_each' : 'hours_by', { n: S.step, h: n * S.step }), glowLegend(c)) +
-    `<div class="defil"${stripCols(list.map((x) => x.ts), cw)} data-defil="h"><div class="cols" style="width:${r1(wa)}px;height:${H}px">` +
+    `<div class="defil"${stripCols(c, list.map((x) => x.ts), cw)} data-defil="h"><div class="cols" style="width:${r1(wa)}px;height:${H}px">` +
     list.map((x, i) => stripTile(cw * i, cw, hh, Hb, glow(P, x.sun, x.day), 9)).join('') + stripRing(c, cw, H, 10);
   s += stripHeads(c, n, cw, hh, hourSuns(c, list), hourHeads(c, list), hourHeadInks(c, list));
   let b = cells(n, 2, list.map((x) => icon(P, x.kind, 28)));
@@ -2538,6 +2571,8 @@ function forecastDays(c) {
   const today = c.dayKey(c.now);
   return (Array.isArray(c.point?.daily) ? c.point.daily : []).filter((d) => d && typeof d.date === 'string' && d.date >= today && num(d.tmax) && num(d.tmin));
 }
+// As many of them as the card asks for (`home_days`), all of them unless it says.
+const daysShown = (c, list) => (DAY_COUNTS.includes(c.config?.home_days) ? list.slice(0, c.config.home_days) : list);
 // What the hours of the answer (72 hours) say of each day they cover whole: its strongest gust (none when it is not above the
 // day's wind) and where its wind comes from; and its share of sun (its hours of sunshine over its daylight where the answer gives
 // them, else the cloud cover of its hours by day, then its weather code).
@@ -2560,7 +2595,7 @@ function dayFacts(c, list) {
 // lift it as much (34 to 48 px, measured in Chromium at 412 px). It was read 32 to 50 px less `k`: 4 px above it (2026-12-20).
 const SUN_LINE = [36, 54];
 function daysBlock(c, w, nMax, cut = 0, rest = 0) {
-  const P = c.P, list = forecastDays(c);
+  const P = c.P, list = daysShown(c, forecastDays(c));
   const n = list.length;
   if (n < 2) return '';
   // Under 50 px a column has no room for "Mar 24" nor "0,5 mm" beside its neighbour: the day name alone, smaller amounts.
@@ -2638,7 +2673,7 @@ function daysBlock(c, w, nMax, cut = 0, rest = 0) {
     const g = glowPaint(P, x.sun, true), [[, a0], [o1, a1]] = g.stops, at = (f) => a0 + ((a1 - a0) * f) / o1;
     return sh && foot < o1 ? { col: g.col, stops: [[0, at((hh / H) * 100)], [lineTop, at(foot)], [foot, at(foot)], ...g.stops.slice(1)] } : g;
   });
-  let s = opensDay(c, 'd', c.t(level ? 'days_title_short' : 'days_title', { n }), rainScale(c, level >= 2)) + `<div class="defil"${stripCols(list.map((d) => d.date), cw)} data-defil="d"><div class="cols" style="width:${r1(wa)}px;height:${H}px">` +
+  let s = opensDay(c, 'd', c.t(level ? 'days_title_short' : 'days_title', { n }), rainScale(c, level >= 2)) + `<div class="defil"${stripCols(c, list.map((d) => d.date), cw)} data-defil="d"><div class="cols" style="width:${r1(wa)}px;height:${H}px">` +
     list.map((d, i) => stripTile(cw * i, cw, hh, Hb, glowCss(paints[i]), 10)).join('') + stripRing(c, cw, H, 11);
   s += stripHeads(c, n, cw, hh, list.map((d) => dayShare(c, d)), list.map((d, i) => `${i === 0 ? c.t('today_short') : tight ? c.dayName(d.date) : `${c.dayName(d.date)} ${Number(d.date.slice(8))}`}${stormOfDay(c, d.date) ? boltInline(13, stormColour(P, stormOfDay(c, d.date))) : ''}`),
     list.map((d, i) => (i === 0 && !c.dark ? P.accent : stripHeadInk(c))));
@@ -2806,7 +2841,7 @@ function hoursClassic(c, w, cut = 0) {
   const gusty = (x) => num(x.gust) && num(x.wind) && x.gust >= x.wind + 5, hasG = WW === 'figures' && cut <= 14 && list.some(gusty);
   const base = (hasG ? 156 : 142) + (hasUv ? 14 : 0) - (WZ ? 16 : 0), H0 = Math.max(base - 26, base - cut), H = H0 + RZ + WZ;
   const legend = `<span class="klg">${drop(10, stripTone(P, 'rain', 1))}mm<i class="sw" style="background:linear-gradient(to right,${SCALES.wind.from.map((v) => stripTone(P, 'wind', v)).join(',')})"></i>km/h</span>`;
-  let s = opensDay(c, 'h', c.t('hours_each', { n: 1, h: n * S.step }), legend) + `<div class="defil"${stripCols(list.map((x) => x.ts), cw)} data-defil="h"><div class="cols" style="width:${r1(wa)}px;height:${H}px">` +
+  let s = opensDay(c, 'h', c.t('hours_each', { n: 1, h: n * S.step }), legend) + `<div class="defil"${stripCols(c, list.map((x) => x.ts), cw)} data-defil="h"><div class="cols" style="width:${r1(wa)}px;height:${H}px">` +
     list.map((x, i) => stripTile(cw * i, cw, hh, H - hh, tileBg(P, x.day), 10)).join('') + stripRing(c, cw, H, 11);
   s += stripHeads(c, n, cw, hh, hourSuns(c, list), hourHeads(c, list), hourHeadInks(c, list));
   list.forEach((x, i) => {
@@ -2840,14 +2875,14 @@ function hoursClassic(c, w, cut = 0) {
 // tiles give them back from their gaps, then leave out the line of the gusts; below 0, px the page leaves under the strips, which
 // the tiles take. The UV of the day from 3, under its sunshine.
 function daysClassic(c, w, nMax, cut = 0, rest = 0) {
-  const P = c.P, list = forecastDays(c), n = list.length;
+  const P = c.P, list = daysShown(c, forecastDays(c)), n = list.length;
   if (n < 2) return '';
   const cw = w / Math.min(n, nMax), wa = cw * n, info = dayFacts(c, list), roomy = cw >= 96, hh = 26;
   // The rain and the wind in the ways of the card, at the foot of the tiles, as in the hours.
   const RW = c.rainOf('classic'), WW = c.windOf('classic'), [RZ, rz] = CLASSIC_ZONE[RW], WZ = WW === 'figures' ? 0 : WIND_H[WW] + 4;
   const over = cut + rest, hasG = WW === 'figures' && over <= 30 && info.some((x) => num(x.gust)), hasUv = list.some((d) => num(d.uv_max) && d.uv_max >= 3);
   const base = (hasG ? 214 : 200) + (hasUv ? 16 : 0) - (WZ ? 18 : 0), H0 = Math.max(base - 52, base - over), H = H0 + RZ + WZ;
-  let s = opensDay(c, 'd', c.t(w < 352 ? 'days_title_short' : 'days_title', { n })) + `<div class="defil"${stripCols(list.map((d) => d.date), cw)} data-defil="d"><div class="cols" style="width:${r1(wa)}px;height:${H}px">` +
+  let s = opensDay(c, 'd', c.t(w < 352 ? 'days_title_short' : 'days_title', { n })) + `<div class="defil"${stripCols(c, list.map((d) => d.date), cw)} data-defil="d"><div class="cols" style="width:${r1(wa)}px;height:${H}px">` +
     list.map((d, i) => stripTile(cw * i, cw, hh, H - hh, tileBg(P, true), 12)).join('') + stripRing(c, cw, H, 13);
   s += stripHeads(c, n, cw, hh, list.map((d) => dayShare(c, d)), list.map((d, i) => {
     const lv = stormOfDay(c, d.date);
@@ -3702,7 +3737,7 @@ function hoursSky(c, w, cut = 0, give = 0) {
   const wind = skyWind(c, list.map((x, i) => (i ? { v: x.wind, g: x.gust, deg: x.deg } : { v: num(cur?.wind_kmh) ? cur.wind_kmh : x.wind, g: gust0, deg: num(cur?.wind_deg) ? cur.wind_deg : x.deg, first: true })), left, width, yWind, mid);
   svg += wind.svg;
   const grid = `grid-template-columns:${r1(w1)}px repeat(${n - 1},${r1(cw)}px)`;
-  let s = opensDay(c, 'h', c.t('hours_each', { n: 1, h: n })) + `<div class="defil"${stripCols(list.map((x) => x.ts), cw, w1)} data-defil="h"><div class="cols sk-i" style="width:${r1(wa)}px;height:${H}px${darkVars}">` +
+  let s = opensDay(c, 'h', c.t('hours_each', { n: 1, h: n })) + `<div class="defil"${stripCols(c, list.map((x) => x.ts), cw, w1)} data-defil="h"><div class="cols sk-i" style="width:${r1(wa)}px;height:${H}px${darkVars}">` +
     `<svg class="ov" style="top:0" width="${r1(wa)}" height="${H}" viewBox="0 0 ${r1(wa)} ${H}" aria-hidden="true">${svg}</svg>${labels}`;
   // The headers in white on their glass, the time of now too (its ring says it) and the name of a new day (4.85:1 on the most gold).
   s += cells(n, 2, list.map((x, i) => (i === 0 ? `<span class="hr" style="color:${SKY.text}">${c.hm(Math.max(c.now, h0))}</span>`
@@ -3721,7 +3756,7 @@ function hoursSky(c, w, cut = 0, give = 0) {
 // `cut`: px the card is over; `rest`: what is still over with the curve at its flattest; below 0, px the page leaves (the curve
 // taller).
 function daysSky(c, w, nMax, cut = 0, rest = 0) {
-  const I = PALETTES.dark, g = SKY_DAYS, today = c.dayKey(c.now), list = forecastDays(c).filter((d) => d.date > today), n = list.length;
+  const I = PALETTES.dark, g = SKY_DAYS, today = c.dayKey(c.now), list = daysShown(c, forecastDays(c).filter((d) => d.date > today)), n = list.length;
   if (n < 2) return '';
   const cw = w / Math.max(2, Math.min(n, nMax - 1)), wa = cw * n, tight = cw < 50, info = dayFacts(c, list);
   const start = Date.parse(`${list[0].date}T00:00:00Z`) / 1000 - c.offset, t1 = start + n * 86400, M = skyModel(c, start, t1);
@@ -3785,7 +3820,7 @@ function daysSky(c, w, nMax, cut = 0, rest = 0) {
   if (falls.s) svg += fallMask(`${id}fm`, wa, H, clear.lines, clear.boxes);
   const head = list.map((d) => `<div class="dh"><b style="color:${SKY.text}">${tight ? c.dayName(d.date) : `${c.dayName(d.date)} ${Number(d.date.slice(8))}`}${stormOfDay(c, d.date) ? boltInline(13, stormColour(I, stormOfDay(c, d.date))) : ''}</b></div>`);
   let s = opensDay(c, 'd', c.t(w < 352 || C ? 'days_title_short' : 'days_title', { n }), rainScale(c, (c.daysTitle || 0) >= 2)) +
-    `<div class="defil"${stripCols(list.map((d) => d.date), cw)} data-defil="d"><div class="cols sk-i" style="width:${r1(wa)}px;height:${H}px${darkVars}">` +
+    `<div class="defil"${stripCols(c, list.map((d) => d.date), cw)} data-defil="d"><div class="cols sk-i" style="width:${r1(wa)}px;height:${H}px${darkVars}">` +
     `<svg class="ov" style="top:0" width="${r1(wa)}" height="${H}" viewBox="0 0 ${r1(wa)} ${H}" aria-hidden="true">${svg}</svg>${curve}`;
   s += cells(n, 2, head);
   s += cells(n, yRain, list.map((d) => {
@@ -4271,7 +4306,7 @@ function stormTile(c, sm) {
   // value as written (1.5 is written 2).
   const shown = v >= 1 ? Math.round(v) : Math.round(v * 10) / 10, wd = c.t((c.lang === 'fr' ? shown < 2 : shown === 1) ? 'bolt_one' : 'bolt_many');
   const sub = pk <= c.now ? c.t('storm_peak_now', { v: vt, w: wd }) : c.t('storm_peak', { t: c.hm(pk), v: vt, w: wd });
-  const go = c.config._pages.includes('home') ? ' data-day-open' : ''; // the sheet of a town (no page) opens nothing
+  const go = c.config._pages.includes('home') && touchOf(c.config) !== TOUCH_NONE ? ' data-day-open' : ''; // the sheet of a town (no page) opens nothing
   return `<button class="tuile"${go} style="background:${alpha(col, 0.1)};border-color:${alpha(col, 0.7)}">${bolt(24, col)}` +
     `<span class="tt" style="flex:1 1 auto"><b>${head}</b><small>${sub}</small></span></button>`;
 }
@@ -4313,7 +4348,7 @@ function rainTile(c, w) {
     } else sub = nextRain(c, half ? hourEnd : c.now + 3600);
   }
   const marks = bars.length && bars[0].known ? [...new Set([0, Math.floor((bars.length - 1) / 2), bars.length - 1])] : [];
-  const go = c.config._pages.includes('home') ? ' data-day-open' : ''; // the sheet of a town (no page) opens nothing
+  const go = c.config._pages.includes('home') && touchOf(c.config) !== TOUCH_NONE ? ' data-day-open' : ''; // the sheet of a town (no page) opens nothing
   return `<button class="tuile"${go} style="background:${alpha(P.pluie, 0.12)};border-color:${alpha(P.pluie, 0.45)}">${glyph('parapluie', 22, P.pluie, 2.2)}` +
     `<span class="tt" style="max-width:${Math.round(w * 0.6)}px"><b>${head}</b>${sub ? `<small>${sub}</small>` : ''}</span>` +
     `<span class="tb"><span class="bars"${bars.length > 14 ? ' style="gap:2px"' : ''}>${bars.map((x) => (x.noRate ? noRateMark(P) : `<i style="height:${x.r > 0 ? r1(5 + Math.sqrt(Math.min(x.r, 4) / 4) * 25) : 3}px;background:${x.r > 0 ? rainColour(P, x.r) : P.creux}"></i>`)).join('')}</span>` +
@@ -4511,15 +4546,20 @@ function pageHome(c) {
   const H = { clouds: hoursBlock, classic: hoursClassic, sky: hoursSky }[sH] || hoursBlock, D = { clouds: daysBlock, classic: daysClassic, sky: daysSky }[sD] || daysBlock;
   const hours = hoursOn ? H(c, W, cutH, give) : '', days = daysOn ? D(c, W, dayCols(W), cutD + flat, rest) : '';
   const band = on('sky_band') ? skyBand(c, W, line ? 'ligne' : c.wide ? 64 : 60) : '';
+  const usual = c.order.every((b, i) => b === HOME_BLOCKS[i]);
   if (c.wide) {
     // The rain of the hour keeps 300 px beside now: "Pas de pluie dans l\u2019heure" was cut on a card of 660 to 700 px (its column
     // 275 to 294 px, the bars keeping 60), unseen until the home page was measured that wide (2026-12-20).
     const left = Math.round(Math.min(W * 0.52, W - 320)), right = W - left - 20;
     const side = (w) => (on('rain_hour') || pill ? `<div class="pile" style="gap:8px">${on('rain_hour') ? rainTile(c, w) : ''}${pill}</div>` : '');
     const top = on('now') ? `<div class="duo" style="grid-template-columns:${left}px ${right}px">${homeNow(c, left, false)}${side(right)}</div>` : side(W);
-    return `<div class="pile" style="gap:${snug ? 6 : 10}px">${top}${band}${on('now') ? gauges(c, 'rang') : ''}${hours}${days}</div>`;
+    const gaugeRow = on('now') ? gauges(c, 'rang') : '';
+    // In another order (`home_order`), the rain and the season stay beside now, whose row goes where now is, its gauges under it.
+    const rows = usual ? [top, band, gaugeRow, hours, days]
+      : c.order.map((b) => ({ now: top + gaugeRow, sky_band: band, hours, days, rain_hour: on('now') || !on('rain_hour') ? '' : top, season: on('now') || on('rain_hour') ? '' : top })[b]);
+    return `<div class="pile" style="gap:${snug ? 6 : 10}px">${rows.join('')}</div>`;
   }
-  return `<div class="pile" style="gap:${snug ? 4 - closer : line ? 6 : 8 - near}px">${on('now') ? homeNow(c, W) : ''}${band}${tile}${pill}${hours}${days}</div>`;
+  return `<div class="pile" style="gap:${snug ? 4 - closer : line ? 6 : 8 - near}px">${c.order.map((b) => ({ now: on('now') ? homeNow(c, W) : '', sky_band: band, rain_hour: tile, season: pill, hours, days })[b]).join('')}</div>`;
 }
 
 // Outside France, the last earthquake near the place takes the line of the season when it is free: one line, shorter on a phone.
@@ -10903,16 +10943,18 @@ class VigieCard extends HTMLElement {
     if (this._page === 'map' && this._gl && this._mapLayersDrawn().towns && Date.now() >= (this._townsNextAt || Infinity) && !document.hidden) this._fetchTowns(true);
     if (this._gl) { this._flowSync(); this._windSync(); this._tideSync(); this._radarSync(); } // the wind, the tide, the radar's images; stopped off the page
     if (this._page === 'map' && this._gl && !document.hidden && Date.now() >= (this._mineNextAt || 0)) this._fetchMine(true);
-    const idle = this._config?.idle || 'return';
+    const idle = IDLES.includes(this._config?.idle) ? this._config.idle : 'return'; // a word it does not know (YAML): the usual one
     const quiet = Date.now() - (this._touched || 0);
     // A screen left alone comes back to the place of Home Assistant (the tablet of the hall does not stay on a fishing spot).
-    if (this._at && idle !== 'none' && quiet >= IDLE_RETURN_MS && !this._naming) this._showAt(null);
-    if (idle === 'cycle' && quiet >= CYCLE_MS && Date.now() - (this._cycled || 0) >= CYCLE_MS) {
-      const pages = this._visible || [];
+    if (this._at && idle !== 'none' && quiet >= (idle === 'return' ? idleMs(this._config, IDLE_RETURN_MS) : IDLE_RETURN_MS) && !this._naming) this._showAt(null);
+    const stay = idleMs(this._config, CYCLE_MS), back = idleMs(this._config, IDLE_RETURN_MS);
+    if (idle === 'cycle' && quiet >= stay && Date.now() - (this._cycled || 0) >= stay) {
+      // The pages chosen (`idle_pages`) that the place has something for; none of them: every page.
+      const chosen = pagesOf(this._config?.idle_pages), kept = (this._visible || []).filter((p) => chosen.includes(p)), pages = kept.length ? kept : this._visible || [];
       // A day opened from a strip closes too, even on a card of one page: its tab is not among them.
       // The Place page comes round on its opening tab (the Summary), as from the bar, not on the tab someone left it on.
-      if (pages.length > 1 || this._day) { this._page = pages[(pages.indexOf(this._page) + 1) % pages.length]; this._day = null; if (this._page === 'place') this._placeView = this._config?._tab || null; this._cycled = Date.now(); this._defil = {}; this._render(); }
-    } else if (idle === 'return' && quiet >= IDLE_RETURN_MS) {
+      if (pages.length > 1 || this._day || (pages.length && !pages.includes(this._page))) { this._page = pages[(pages.indexOf(this._page) + 1) % pages.length]; this._day = null; if (this._page === 'place') this._placeView = this._config?._tab || null; this._cycled = Date.now(); this._defil = {}; this._render(); }
+    } else if (idle === 'return' && quiet >= back) {
       // Back to the opening page, its strips back to now.
       const start = this._startPage(), scrolled = Object.values(this._defil || {}).some(Boolean);
       if (start && this._page !== start) this._tideT = this._tideFrom = null; // the tides too
@@ -12731,6 +12773,9 @@ class VigieCard extends HTMLElement {
   // the page it is opened from, kept to come back to the same place: its strips, its scroll and the column that had the focus. It opens
   // whether the card has the tab or not (`_day` says it is open).
   _openDay(key, focus = null) {
+    const touch = touchOf(this._config);
+    if (touch === TOUCH_NONE) return;
+    if (touch !== TOUCH_DAY && touch !== 'details' && (this._visible || []).includes(touch)) { this._touched = Date.now(); this._go(touch); return; }
     const page = this.shadowRoot?.querySelector('.page'), date = typeof key === 'string' && key.includes('-') ? key : null;
     this._day = { date, time: key && !date ? Number(key) : null, from: { page: this._page, defil: { ...(this._defil || {}) }, top: page?.scrollTop || 0, y: window.scrollY || 0, focus } };
     this._page = 'details'; this._touched = Date.now(); this._defil = {}; this._dayMoved = true; this._focusNext = '.jr-nom';
@@ -12782,7 +12827,7 @@ class VigieCard extends HTMLElement {
     if (!b) { strip.firstElementChild.insertAdjacentHTML('beforeend', '<button type="button" class="vise"></button>'); b = strip.querySelector('.vise'); }
     const left = i ? w1 + cw * (i - 1) : 0, width = i ? cw : w1, key = keys[i], c = this._ctx, hour = !key.includes('-');
     b.style.left = `${r1(left)}px`; b.style.width = `${r1(width)}px`; b.dataset.i = i;
-    b.setAttribute('aria-label', plain(`${c.t('day_open')}, ${dayTitle(c, hour ? c.dayKey(Number(key)) : key)}${hour ? `, ${c.hm(Number(key))}` : ''}`));
+    b.setAttribute('aria-label', plain(`${touchWord(c)}, ${dayTitle(c, hour ? c.dayKey(Number(key)) : key)}${hour ? `, ${c.hm(Number(key))}` : ''}`));
     (this._aimed ||= {})[strip.dataset.defil] = key;
     if (show && (left < strip.scrollLeft || left + width > strip.scrollLeft + strip.clientWidth)) strip.scrollLeft = left - (strip.clientWidth - width) / 2;
   }
@@ -13461,6 +13506,14 @@ async function loadHaForm() {
 
 const STATIONS_WRITE_MS = 600; // a name typed in the editor is written once, not at each letter
 
+// The sections of the editor, the same as the app's settings, in the same order (the owner's choice of 2026-12-22, board 4), and what each
+// holds; the last one is closed. Each has its own form of Home Assistant, whose changes say its own fields only.
+const EDITOR_SECTIONS = [['places', ['form', 'beach-order', 'place-order', 'stations']], ['home', ['blocks', 'form-home']], ['look', ['form-look', 'look-help']],
+  ['pages', ['pages', 'form-pages']], ['alerts', ['alerts-help']], ['advanced', ['form-advanced']]];
+const EDITOR_FORMS = { places: 'form', home: 'form-home', look: 'form-look', pages: 'form-pages', advanced: 'form-advanced' };
+const EDITOR_HELPS = ['weather_entity', 'icon_style', 'beaches', 'rain_style', 'wind_style', 'sky_animation', 'home_touch', 'idle_delay', 'idle_pages'];
+const COUNT_ALL = 'all';
+
 class VigieCardEditor extends HTMLElement {
   // The form shows the grouped page (`sea`), but the opening tab the card was saved with (`surf`, `plage`) is kept as it was.
   setConfig(config) {
@@ -13482,11 +13535,33 @@ class VigieCardEditor extends HTMLElement {
     this._formReady = await loadHaForm();
     this._render();
   }
+  // The places kept from the Map page, for their order (read at once and again before each change: another screen may have kept one).
+  async _readPlaces() {
+    const msg = { type: 'vigie/card/saved_places' };
+    if (this._config?.entry_id) msg.entry_id = this._config.entry_id;
+    const answer = await this._hass.callWS(msg);
+    return Array.isArray(answer?.places) ? answer.places : [];
+  }
+  async _loadPlaces() { try { this._places = await this._readPlaces(); } catch (err) { this._places = []; } this._placesError = false; }
+  async _orderPlaces(ids) {
+    const entry = this._config?.entry_id;
+    try {
+      const now = await this._readPlaces(), at = (p) => { const i = ids.indexOf(p.id); return i < 0 ? ids.length : i; };
+      const msg = { type: 'vigie/card/saved_places/set', places: [...now].sort((a, b) => at(a) - at(b)) }; // one kept meanwhile goes last
+      if (entry) msg.entry_id = entry;
+      const answer = await this._hass.callWS(msg);
+      if (this._config?.entry_id !== entry) return;
+      this._places = Array.isArray(answer?.places) ? answer.places : msg.places;
+      this._placesError = false;
+    } catch (err) { this._placesError = true; }
+    this._render();
+  }
   async _loadSpots() {
     const msg = { type: 'vigie/card/spots' };
     if (this._config?.entry_id) msg.entry_id = this._config.entry_id;
     try { this._spots = await this._hass.callWS(msg); } catch (err) { this._spots = []; }
     await this._loadKept();
+    await this._loadPlaces();
     await this._loadStations();
   }
   // The beaches kept for the entry (`vigie/card/favorites`, the stars of the Map page), and the names of those far from the place.
@@ -13508,7 +13583,10 @@ class VigieCardEditor extends HTMLElement {
     const config = { ...this._config, ...value };
     if (PAGE_ALIAS[this._config.start_page] && value.start_page === placeId(this._config.start_page)) config.start_page = this._config.start_page; // `alerts` stays the opening tab until another page is chosen
     if (FORECAST_STYLES.includes(config.hours_style) && FORECAST_STYLES.includes(config.days_style)) delete config.forecast_style; // the two styles say it all
-    if (Array.isArray(config.home_blocks) && HOME_BLOCKS.every((b) => config.home_blocks.includes(b))) delete config.home_blocks; // all of them: the default
+    // The settings of 2026-12-22: what is as the card always was is not written.
+    for (const [k, list] of [['home_hours', HOUR_COUNTS], ['home_days', DAY_COUNTS]]) { if (list.includes(Number(config[k]))) config[k] = Number(config[k]); else delete config[k]; }
+    if (touchOf(config) === TOUCH_DAY) delete config.home_touch;
+    if (!(Number(config.idle_delay) >= IDLE_MIN_S)) delete config.idle_delay;
     // The rain and the wind: automatic is not written; a way chosen for every style takes the place of the drawn sky's of before.
     // "Automatic" chosen where the form showed the drawn sky's way of before (a card all in the drawn sky, `sky_rain`, `sky_wind`)
     // takes it away too, so the drawing of the style comes back (the review of #412: the list came back on "Ribbon").
@@ -13520,7 +13598,7 @@ class VigieCardEditor extends HTMLElement {
     if (config.sky_rain === SKY_RAINS[0]) delete config.sky_rain; // the defaults of the sky are not written
     if (config.sky_wind === SKY_WINDS[0]) delete config.sky_wind;
     if (config.sky_animation !== true) delete config.sky_animation; // still, the default
-    if (this._keptOk) {
+    if (this._keptOk && 'beaches' in value) {
       const next = [...new Set(Array.isArray(value.beaches) ? value.beaches : [])].slice(0, MAX_BEACHES);
       const shown = this._kept ?? (Array.isArray(this._config.beaches) ? this._config.beaches : []);
       if (next.join('\n') === shown.join('\n')) config.beaches = this._config.beaches;
@@ -13668,48 +13746,131 @@ class VigieCardEditor extends HTMLElement {
         .station .bar{display:flex;justify-content:flex-end}
         .btn{background:none;border:1px solid var(--divider-color,#ccc);border-radius:6px;color:var(--primary-text-color);cursor:pointer;padding:6px 12px;font:inherit}
         .btn:disabled{opacity:.4;cursor:default}
-      </style><div id="pages"></div><div id="form"></div><div id="stations"></div>`;
+        details.rub{border:1px solid var(--divider-color,#ccc);border-radius:12px;margin:0 0 12px;padding:0 12px}
+        details.rub>summary{cursor:pointer;padding:12px 0;font-size:16px;font-weight:500;color:var(--primary-text-color)}
+        details.rub[open]{padding-bottom:12px}
+        .rub>div:not(:empty)+div:not(:empty){margin-top:14px} .rub>div:nth-child(2)>h4:first-child{margin-top:0}
+      </style>${EDITOR_SECTIONS.map(([id, parts]) => `<details class="rub" id="r-${id}"${id === 'advanced' ? '' : ' open'}><summary>${this._t(`r_${id}`)}</summary>${parts.map((x) => `<div id="${x}"></div>`).join('')}</details>`).join('')}`;
     }
     this._renderPages();
+    this._renderBlocks();
+    this._renderOrders();
     this._renderStations();
-    const holder = this.shadowRoot.getElementById('form');
-    if (!this._formReady) { holder.innerHTML = this._formReady === false ? `<div class="fallback">${this._t('no_form')}</div>` : ''; return; }
-    if (!this._form) {
-      this._form = document.createElement('ha-form');
-      this._form.addEventListener('value-changed', (ev) => this._fromForm(ev.detail.value));
-      holder.appendChild(this._form);
+    const root = this.shadowRoot;
+    root.getElementById('look-help').innerHTML = `<div class="help">${this._t('look_colours')}</div>`;
+    root.getElementById('alerts-help').innerHTML = `<div class="help">${this._t('alerts_help')}</div>`;
+    if (!this._formReady) { root.getElementById('form').innerHTML = this._formReady === false ? `<div class="fallback">${this._t('no_form')}</div>` : ''; return; }
+    if (!this._forms) {
+      this._forms = {};
+      for (const [id, holder] of Object.entries(EDITOR_FORMS)) {
+        const form = this._forms[id] = document.createElement('ha-form');
+        form.addEventListener('value-changed', (ev) => this._fromForm(ev.detail.value));
+        root.getElementById(holder).appendChild(form);
+      }
+      this._form = this._forms.places; // the one that says a list of beaches was not kept
     }
-    const lang = this._lang || 'en', T = TEXT[lang];
-    const entries = (this._entries || []).filter((e) => e.weather_and_card);
-    const spots = this._spots || [];
-    const order = this._order();
-    const spotLabel = (s) => `${s.name || s.id}${s.place ? `, ${s.place}` : ''}${num(s.distance_km) ? ` (${String(s.distance_km).replace('.', lang === 'fr' ? ',' : '.')} km)` : ''}`;
-    const beaches = [...spots, ...(this._far || []).filter((f) => !spots.some((s) => s.id === f.id))];
-    const cf = this._config, styles = formStyles(cf);
-    const blocks = Array.isArray(cf.home_blocks) && cf.home_blocks.some((b) => HOME_BLOCKS.includes(b)) ? HOME_BLOCKS.filter((b) => cf.home_blocks.includes(b)) : HOME_BLOCKS;
-    this._form.hass = this._hass;
-    this._form.schema = [
-      { name: 'entry_id', selector: { select: { mode: 'dropdown', options: entries.map((e) => ({ value: e.entry_id, label: e.title })) } } },
-      { name: 'name', selector: { text: {} } },
-      { name: 'start_page', selector: { select: { mode: 'dropdown', options: order.filter((p) => this._shown().includes(p)).map((p) => ({ value: p, label: T[`page_${p}`] })) } } },
-      { name: 'idle', selector: { select: { mode: 'dropdown', options: ['return', 'cycle', 'none'].map((v) => ({ value: v, label: this._t(`idle_${v}`) })) } } },
-      { name: 'beaches', selector: { select: { multiple: true, mode: 'list', options: beaches.map((s) => ({ value: s.id, label: spotLabel(s) })) } } },
-      { name: 'spot', selector: { select: { mode: 'dropdown', options: [{ value: 'auto', label: this._t('spot_auto') }, { value: 'none', label: this._t('spot_none') },
-        ...spots.map((s) => ({ value: s.id, label: spotLabel(s) }))] } } },
-      { name: 'weather_entity', selector: { entity: { domain: 'weather' } } },
-      ...['hours_style', 'days_style'].map((name) => ({ name, selector: { select: { mode: 'dropdown', options: FORECAST_STYLES.map((v) => ({ value: v, label: this._t(`forecast_${v}`) })) } } })),
-      { name: 'rain_style', selector: { select: { mode: 'dropdown', options: RAIN_STYLES.map((v) => ({ value: v, label: this._t(`rain_${v}`) })) } } },
-      { name: 'wind_style', selector: { select: { mode: 'dropdown', options: WIND_STYLES.map((v) => ({ value: v, label: this._t(`wind_${v}`) })) } } },
-      { name: 'sky_animation', selector: { boolean: {} } },
-      { name: 'home_blocks', selector: { select: { multiple: true, mode: 'list', options: HOME_BLOCKS.map((v) => ({ value: v, label: this._t(`block_${v}`) })) } } },
-      { name: 'icon_style', selector: { select: { mode: 'dropdown', options: ICON_STYLES.map((v) => ({ value: v, label: this._t(`icons_${v}`) })) } } },
-    ];
-    this._form.data = { idle: 'return', spot: 'auto', beaches: [], start_page: 'home', icon_style: 'meridien', ...this._config, ...formWays(cf, styles), start_page: placeId(this._config.start_page || 'home'),
-      hours_style: styles[0], days_style: styles[1], home_blocks: blocks, ...(this._keptOk && this._kept ? { beaches: this._kept } : {}) };
+    const fields = this._fields(), cf = this._config, styles = formStyles(cf);
+    const data = { idle: 'return', spot: 'auto', beaches: [], start_page: 'home', icon_style: 'meridien', ...cf, ...formWays(cf, styles), start_page: placeId(cf.start_page || 'home'),
+      hours_style: styles[0], days_style: styles[1], home_hours: HOUR_COUNTS.includes(cf.home_hours) ? String(cf.home_hours) : COUNT_ALL, home_days: DAY_COUNTS.includes(cf.home_days) ? String(cf.home_days) : COUNT_ALL,
+      home_touch: touchOf(cf), idle_pages: pagesOf(cf.idle_pages), ...(this._keptOk && this._kept ? { beaches: this._kept } : {}) };
+    for (const [id, form] of Object.entries(this._forms)) {
+      form.hass = this._hass;
+      form.schema = fields[id];
+      form.data = Object.fromEntries(fields[id].map(({ name }) => [name, data[name]]).filter(([, v]) => v !== undefined));
+      form.computeLabel = (s) => this._t(s.name);
+      form.computeHelper = (s) => (s.name === 'beaches' && this._keptOk ? this._t('beaches_kept_help') : s.name === 'hours_style' ? this._t('forecast_style_help')
+        : EDITOR_HELPS.includes(s.name) ? this._t(`${s.name}_help`) : undefined);
+    }
     this._form.error = this._keptError ? { beaches: this._t('kept_error') } : undefined; // drawn by the form over the beaches
-    this._form.computeLabel = (s) => this._t(s.name);
-    this._form.computeHelper = (s) => (s.name === 'beaches' && this._keptOk ? this._t('beaches_kept_help') : s.name === 'hours_style' ? this._t('forecast_style_help')
-      : ['weather_entity', 'icon_style', 'beaches', 'home_blocks', 'rain_style', 'wind_style', 'sky_animation'].includes(s.name) ? this._t(`${s.name}_help`) : undefined);
+  }
+  _spotLabel(s) {
+    return `${s.name || s.id}${s.place ? `, ${s.place}` : ''}${num(s.distance_km) ? ` (${String(s.distance_km).replace('.', this._lang === 'fr' ? ',' : '.')} km)` : ''}`;
+  }
+  _beachChoices() { const spots = this._spots || []; return [...spots, ...(this._far || []).filter((f) => !spots.some((s) => s.id === f.id))]; }
+  // The fields of each section, in the order of the sections of the app: places, home page, appearance, pages, advanced.
+  _fields() {
+    const T = TEXT[this._lang || 'en'], page = (p) => ({ value: p, label: T[`page_${p}`] });
+    const pick = (name, values, label) => ({ name, selector: { select: { mode: 'dropdown', options: values.map((v) => ({ value: String(v), label: label(v) })) } } });
+    const tick = (name, options) => ({ name, selector: { select: { multiple: true, mode: 'list', options } } });
+    const entries = (this._entries || []).filter((e) => e.weather_and_card), shown = this._order().filter((p) => this._shown().includes(p)), spots = this._spots || [];
+    return {
+      places: [
+        { name: 'entry_id', selector: { select: { mode: 'dropdown', options: entries.map((e) => ({ value: e.entry_id, label: e.title })) } } },
+        { name: 'name', selector: { text: {} } },
+        tick('beaches', this._beachChoices().map((s) => ({ value: s.id, label: this._spotLabel(s) }))),
+      ],
+      home: [
+        ...['hours_style', 'days_style'].map((name) => pick(name, FORECAST_STYLES, (v) => this._t(`forecast_${v}`))),
+        pick('home_hours', [COUNT_ALL, ...HOUR_COUNTS], (v) => (v === COUNT_ALL ? this._t('count_all') : this._tf('count_hours', { n: v }))),
+        pick('home_days', [COUNT_ALL, ...DAY_COUNTS], (v) => (v === COUNT_ALL ? this._t('count_all_days') : this._tf('count_days', { n: v }))),
+        pick('rain_style', RAIN_STYLES, (v) => this._t(`rain_${v}`)),
+        pick('wind_style', WIND_STYLES, (v) => this._t(`wind_${v}`)),
+        { name: 'sky_animation', selector: { boolean: {} } },
+        pick('home_touch', [TOUCH_DAY, TOUCH_NONE, ...PAGE_IDS.filter((p) => p !== 'home' && (shown.includes(p) || p === this._config.home_touch))],
+          (v) => (v === TOUCH_DAY || v === TOUCH_NONE ? this._t(`touch_${v}`) : this._tf('touch_page', { p: T[`page_${v}`] }))),
+      ],
+      look: [pick('icon_style', ICON_STYLES, (v) => this._t(`icons_${v}`))],
+      pages: [{ name: 'start_page', selector: { select: { mode: 'dropdown', options: shown.map(page) } } }],
+      advanced: [
+        pick('idle', IDLES, (v) => this._t(`idle_${v}`)),
+        { name: 'idle_delay', selector: { number: { min: IDLE_MIN_S, max: IDLE_MAX_S, step: 1, mode: 'box', unit_of_measurement: 's' } } },
+        ...(this._config.idle === 'cycle' ? [tick('idle_pages', shown.map(page))] : []),
+        { name: 'spot', selector: { select: { mode: 'dropdown', options: [{ value: 'auto', label: this._t('spot_auto') }, { value: 'none', label: this._t('spot_none') }, ...spots.map((s) => ({ value: s.id, label: this._spotLabel(s) }))] } } },
+        { name: 'weather_entity', selector: { entity: { domain: 'weather' } } },
+      ],
+    };
+  }
+  // A list to put in order, by dragging a row or with its two arrows, each row ticked or not when `check` is there. `items`: {id, label, on}.
+  _rows(holder, head, items, move, check = null) {
+    const ids = items.map((x) => x.id), arrow = (x, by, word, glyphName, off) => `<button data-move="${esc(x.id)}" data-by="${by}" title="${this._t(word)}" aria-label="${this._t(word)}\u00a0: ${esc(x.label)}"${off ? ' disabled' : ''}>${glyphName}</button>`;
+    holder.innerHTML = head + `<div class="pages">` + items.map((x, i) => `<div class="row" draggable="true" data-row="${esc(x.id)}">` +
+      `<label>${check ? `<input type="checkbox" ${x.on ? 'checked' : ''} data-check="${esc(x.id)}">` : ''}${esc(x.label)}</label>` +
+      arrow(x, -1, 'up', '\u25B2', i === 0) + arrow(x, 1, 'down', '\u25BC', i === items.length - 1) + `</div>`).join('') + `</div>`;
+    holder.querySelectorAll('[data-check]').forEach((box) => box.addEventListener('change', () => check(box.dataset.check, box.checked)));
+    holder.querySelectorAll('[data-move]').forEach((btn) => btn.addEventListener('click', () => {
+      const i = ids.indexOf(btn.dataset.move), j = i + Number(btn.dataset.by);
+      if (j < 0 || j >= ids.length) return;
+      const next = [...ids]; [next[i], next[j]] = [next[j], next[i]];
+      move(next);
+      const again = [...holder.querySelectorAll('[data-move]')].filter((b) => b.dataset.move === ids[i]); // the row moved keeps the focus, for the next press
+      (again.find((b) => b.dataset.by === btn.dataset.by && !b.disabled) || again.find((b) => !b.disabled))?.focus();
+    }));
+    let dragged = null;
+    holder.querySelectorAll('.row').forEach((row) => {
+      row.addEventListener('dragstart', () => { dragged = row.dataset.row; row.classList.add('drag'); });
+      row.addEventListener('dragend', () => row.classList.remove('drag'));
+      row.addEventListener('dragover', (ev) => ev.preventDefault());
+      row.addEventListener('drop', (ev) => {
+        ev.preventDefault();
+        if (!dragged || dragged === row.dataset.row) return;
+        const next = ids.filter((p) => p !== dragged);
+        next.splice(next.indexOf(row.dataset.row) + (ids.indexOf(dragged) < ids.indexOf(row.dataset.row) ? 1 : 0), 0, dragged);
+        move(next);
+      });
+    });
+  }
+  // The blocks of the home page: which (`home_blocks`) and in what order (`home_order`), neither written when it is the usual one.
+  _setBlocks(order, shown) {
+    const config = { ...this._config, home_blocks: HOME_BLOCKS.filter((b) => shown.includes(b)), home_order: order };
+    if (!shown.length || shown.length === HOME_BLOCKS.length) delete config.home_blocks;
+    if (order.every((b, i) => b === HOME_BLOCKS[i])) delete config.home_order;
+    this._changed(config);
+  }
+  _renderBlocks() {
+    const own = this._config.home_blocks, some = Array.isArray(own) ? HOME_BLOCKS.filter((b) => own.includes(b)) : [], shown = some.length ? some : HOME_BLOCKS, order = homeOrder(this._config);
+    this._rows(this.shadowRoot.getElementById('blocks'), `<h4>${this._t('home_blocks')}</h4><div class="help">${this._t('home_blocks_help')}</div>`,
+      order.map((b) => ({ id: b, label: this._t(`block_${b}`), on: shown.includes(b) })), (next) => this._setBlocks(next, shown),
+      (id, on) => this._setBlocks(order, on ? [...shown, id] : shown.filter((b) => b !== id)));
+  }
+  // The order of the beaches and of the places kept, once there are two to put in order.
+  _renderOrders() {
+    const beaches = (this._keptOk && this._kept) || (Array.isArray(this._config.beaches) ? this._config.beaches : []), known = this._beachChoices(), places = this._places || [];
+    const box = this.shadowRoot.getElementById('beach-order'), mine = this.shadowRoot.getElementById('place-order');
+    if (beaches.length < 2) box.innerHTML = '';
+    else this._rows(box, `<h4>${this._t('beaches_order')}</h4>`, beaches.map((id) => ({ id, label: known.find((s) => s.id === id)?.name || id })), (next) => this._fromForm({ beaches: next }));
+    if (places.length < 2) mine.innerHTML = '';
+    else this._rows(mine, `<h4>${this._t('places_order')}</h4><div class="help">${this._t('places_help')}</div><div class="error" role="alert">${this._placesError ? this._t('places_error') : ''}</div>`,
+      places.map((p) => ({ id: p.id, label: p.name || p.id })), (next) => this._orderPlaces(next));
   }
   // The stations of the Mountain page: one small form each (rebuilt only when their number changes, so typing keeps its focus).
   _renderStations() {
@@ -13828,35 +13989,9 @@ class VigieCardEditor extends HTMLElement {
     this._changed(config);
   }
   _renderPages() {
-    const holder = this.shadowRoot.getElementById('pages');
     const T = TEXT[this._lang || 'en'], order = this._order(), shown = this._shown();
-    holder.innerHTML = `<h4>${this._t('pages')}</h4><div class="help">${this._t('pages_help')}</div><div class="pages">` + order.map((p, i) =>
-      `<div class="row" draggable="true" data-page="${p}"><label><input type="checkbox" ${shown.includes(p) ? 'checked' : ''} data-check="${p}">${T[`page_${p}`]}</label>` +
-      `<button data-move="${p}" data-by="-1" title="${this._t('up')}" aria-label="${this._t('up')}" ${i === 0 ? 'disabled' : ''}>\u25B2</button>` +
-      `<button data-move="${p}" data-by="1" title="${this._t('down')}" aria-label="${this._t('down')}" ${i === order.length - 1 ? 'disabled' : ''}>\u25BC</button></div>`).join('') + `</div>`;
-    holder.querySelectorAll('[data-check]').forEach((box) => box.addEventListener('change', () => {
-      const next = box.checked ? [...shown, box.dataset.check] : shown.filter((p) => p !== box.dataset.check);
-      this._setPages(order, next);
-    }));
-    holder.querySelectorAll('[data-move]').forEach((btn) => btn.addEventListener('click', () => {
-      const i = order.indexOf(btn.dataset.move), j = i + Number(btn.dataset.by);
-      if (j < 0 || j >= order.length) return;
-      const next = [...order]; [next[i], next[j]] = [next[j], next[i]];
-      this._setPages(next, shown);
-    }));
-    let dragged = null;
-    holder.querySelectorAll('.row').forEach((row) => {
-      row.addEventListener('dragstart', () => { dragged = row.dataset.page; row.classList.add('drag'); });
-      row.addEventListener('dragend', () => row.classList.remove('drag'));
-      row.addEventListener('dragover', (ev) => ev.preventDefault());
-      row.addEventListener('drop', (ev) => {
-        ev.preventDefault();
-        if (!dragged || dragged === row.dataset.page) return;
-        const next = order.filter((p) => p !== dragged);
-        next.splice(next.indexOf(row.dataset.page) + (order.indexOf(dragged) < order.indexOf(row.dataset.page) ? 1 : 0), 0, dragged);
-        this._setPages(next, shown);
-      });
-    });
+    this._rows(this.shadowRoot.getElementById('pages'), `<h4>${this._t('pages')}</h4><div class="help">${this._t('pages_help')}</div>`, order.map((p) => ({ id: p, label: T[`page_${p}`], on: shown.includes(p) })),
+      (next) => this._setPages(next, shown), (id, on) => this._setPages(order, on ? [...shown, id] : shown.filter((p) => p !== id)));
   }
 }
 

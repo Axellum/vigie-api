@@ -495,8 +495,10 @@ def main(argv: list[str] | None = None) -> int:
                     except PlaywrightTimeout:
                         problems.append(f"{name}/{theme}: the editor does not draw its field of the weather entity")
                     # The settings of the home page (2026-12-13): a style for the hours and one for the days, the blocks shown.
-                    fields = page.locator("vigie-card-editor ha-form").first.evaluate("(f) => (f.schema || []).map((s) => s.name)")
-                    missing = [k for k in ("hours_style", "days_style", "home_blocks") if k not in fields]
+                    # Each section of the editor has its form; the blocks are rows to tick and to put in order.
+                    fields = page.locator("vigie-card-editor ha-form").evaluate_all("(forms) => forms.flatMap((f) => (f.schema || []).map((s) => s.name))")
+                    fields += ["home_blocks"] if page.locator("vigie-card-editor #blocks [data-check]").count() == 6 else []
+                    missing = [k for k in ("hours_style", "days_style", "home_blocks", "home_hours", "home_touch", "idle_delay") if k not in fields]
                     if missing:
                         problems.append(f"{name}/{theme}: the editor does not offer {', '.join(missing)} (fields: {fields})")
                     problems.extend(f"{name}/{theme}: {problem}" for problem in edit_stations(page, args.out))

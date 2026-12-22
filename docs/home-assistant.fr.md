@@ -576,6 +576,8 @@ name: Home                   # facultatif : le nom affiché (sinon le nom de l'e
 pages: [home, details, place, sea, map, mountain]   # facultatif : les pages montrées, dans cet ordre (`details` est la page Journée ; `alerts` et `normal` d'une ancienne carte sont la page Lieu, `surf` et `plage` la page Mer)
 start_page: home             # facultatif : la page d'ouverture
 idle: return                 # return : retour à la page d'ouverture après une minute sans toucher ; cycle : la page suivante toutes les 20 s ; none
+idle_delay: 60               # facultatif : les secondes sans toucher avant cela (5 à 3600 ; sinon 60 pour return, 20 par page pour cycle)
+idle_pages: [home, map]      # facultatif : les pages que cycle fait défiler (toutes si absent)
 spot: auto                   # auto : le spot le plus proche à moins de 20 km ; none ; ou l'identifiant d'un spot (l'éditeur liste les spots à moins de 60 km)
 beaches:                     # facultatif : les plages de la page Mer, 6 au plus, chacune une pastille (sans elles : le spot ci-dessus),
   - biarritz-plage-des-corsaires   # jusqu'à ce qu'une étoile ou l'éditeur en garde pour l'entrée (voir plus bas) ; l'identifiant d'un spot
@@ -584,6 +586,10 @@ forecast_style: clouds       # les heures et les jours de l'accueil : clouds (le
 hours_style: sky             # facultatif : le style des heures seules (sinon forecast_style)
 days_style: classic          # facultatif : le style des jours seuls (sinon forecast_style)
 home_blocks: [now, sky_band, rain_hour, season, hours, days]   # facultatif : les blocs de l'accueil (tous si absent)
+home_order: [now, days, hours]   # facultatif : l'ordre de ces blocs ; ceux qui manquent suivent dans l'ordre habituel
+home_hours: 48               # facultatif : le nombre d'heures de la bande, 24, 48 ou 72 (toutes si absent)
+home_days: 7                 # facultatif : le nombre de jours de la bande, 5, 7, 10 ou 14 (tous si absent)
+home_touch: day              # ce qu'ouvre un toucher sur une heure ou un jour : day (la page Journée, par défaut), none, ou une page de la carte
 rain_style: auto             # la pluie des heures et des jours dans les trois styles : auto (le dessin du style, par défaut), veil, ribbon, columns ou figures
 wind_style: auto             # le vent des heures et des jours dans les trois styles : auto (le dessin du style, par défaut), band, pills, line ou figures
 sky_animation: false         # true : les gouttes tombent et l'éclair s'allume (jusqu'au sol dans le ciel dessiné, dans les icônes ailleurs)
@@ -671,12 +677,19 @@ par 3 heures) ou ses seuls chiffres (`figures`) ; le vent une bande teintée par
 une courbe au-dessus de la bande de ses rafales (`line`) ou ses seuls chiffres (`figures`). Un vent dessiné porte ses rafales,
 et les jours des styles Classique et Nuages l'écrivent sans son unité ; sur leurs tuiles, sa courbe, ses chiffres, ses flèches
 et ses rafales se lisent à 4,5:1 dans les deux thèmes. Les cartes réglées avant gardent `sky_rain` et `sky_wind`, lus pour le
-seul ciel dessiné ; l'éditeur visuel écrit les réglages communs à leur place, et jamais les valeurs par défaut. `home_blocks` ne garde que certains blocs de l'accueil, toujours dans
-l'ordre de la page : le moment et ses jauges (`now`), la course du soleil et la lune (`sky_band`), la pluie de l'heure
+seul ciel dessiné ; l'éditeur visuel écrit les réglages communs à leur place, et jamais les valeurs par défaut. `home_blocks` ne garde que certains blocs de l'accueil, quel que
+soit l'ordre où ils sont écrits : le moment et ses jauges (`now`), la course du soleil et la lune (`sky_band`), la pluie de l'heure
 (`rain_hour`), la ligne de la saison (`season`), les heures (`hours`) et les jours (`days`) ; les bandes qui restent prennent
 la place libérée. Avec l'accueil seul (`pages: [home]`) et une partie seulement des blocs, la carte est aussi haute que ce
-qu'elle montre (dans une vue en sections, sa hauteur suit son contenu) au lieu des 824 px des autres pages. L'éditeur
-visuel les propose tous.
+qu'elle montre (dans une vue en sections, sa hauteur suit son contenu) au lieu des 824 px des autres pages. `home_order`
+est l'ordre des blocs, à part de `home_blocks` pour qu'une carte réglée avant ne change pas ; sur une carte de 640 px ou plus, la
+pluie et la saison restent à côté du moment, où qu'il soit.
+
+**L'éditeur visuel** a six rubriques : Mes lieux, Accueil, Apparence, Pages, Alertes et Avancé (repliée). Les blocs de l'accueil, les
+pages, les plages et les lieux enregistrés se rangent en glissant leur ligne ou avec ses flèches ; les plages, les stations et les
+lieux enregistrés appartiennent à l'entrée, pour tous les écrans, et le reste à cette carte. Il n'écrit jamais une valeur par défaut.
+Les alertes se règlent par une automatisation de Home Assistant : la rubrique dit où. Les couleurs des vigilances ne
+se règlent pas.
 
 **La pluie sous les nuages du ciel dessiné** dit sa quantité : la pluie faible (moins de 1 mm/h), modérée (moins de 4), forte
 (moins de 16) et très forte ont chacune des gouttes plus grosses et plus serrées, de la couleur de la légende (des bleus, orange

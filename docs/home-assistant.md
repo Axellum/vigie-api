@@ -556,6 +556,8 @@ name: Home                   # optional: the name shown (else the name of the en
 pages: [home, details, place, sea, map, mountain]   # optional: the pages shown, in this order (`details` is the Day page; `alerts` and `normal` of an older card are the Place page, `surf` and `plage` the Sea page)
 start_page: home             # optional: the page it opens on
 idle: return                 # return: back to the opening page after a minute untouched; cycle: the next page every 20 s; none
+idle_delay: 60               # optional: the seconds untouched before it (5 to 3600; 60 for return, 20 a page for cycle when left out)
+idle_pages: [home, map]      # optional: the pages cycle goes through (all of them when left out)
 spot: auto                   # auto: the nearest spot within 20 km; none; or the id of a spot (the editor lists the spots within 60 km)
 beaches:                     # optional: the beaches of the Sea page, at most 6, each a chip (without them: the spot above),
   - biarritz-plage-des-corsaires   # until a star or the editor keeps some for the entry (see below); the id of a spot
@@ -564,6 +566,10 @@ forecast_style: clouds       # the hours and the days of the home page: clouds (
 hours_style: sky             # optional: the style of the hours alone (else forecast_style)
 days_style: classic          # optional: the style of the days alone (else forecast_style)
 home_blocks: [now, sky_band, rain_hour, season, hours, days]   # optional: the blocks of the home page (all of them when left out)
+home_order: [now, days, hours]   # optional: the order of those blocks; the ones left out follow in the usual order
+home_hours: 48               # optional: how many hours the strip has, 24, 48 or 72 (all it has when left out)
+home_days: 7                 # optional: how many days the strip has, 5, 7, 10 or 14 (all it has when left out)
+home_touch: day              # what a touch on an hour or a day opens: day (the Day page, the default), none, or a page of the card
 rain_style: auto             # the rain of the hours and the days in the three styles: auto (each style's own, the default), veil, ribbon, columns or figures
 wind_style: auto             # the wind of the hours and the days in the three styles: auto (each style's own, the default), band, pills, line or figures
 sky_animation: false         # true: the drops fall and the lightning flashes (to the ground in the drawn sky, in the icons of the other styles)
@@ -650,11 +656,17 @@ by its force (`band`), pills (`pills`), a curve over the band of its gusts (`lin
 wind carries its gusts, and the days of the classic and clouds styles write it without its unit; on their tiles its curve,
 its figures, its arrows and its gusts read at 4.5:1 in both themes. The cards set up before keep `sky_rain` and `sky_wind`,
 read for the drawn sky alone; the visual editor writes the shared settings in their place, and never the defaults.
-`home_blocks` keeps only some blocks of the home page, always in the order of the page: now and its gauges (`now`),
+`home_blocks` keeps only some blocks of the home page, whatever the order they are written in: now and its gauges (`now`),
 the course of the sun and the moon (`sky_band`), the rain of the next hour (`rain_hour`), the line of the season (`season`),
 the hours (`hours`) and the days (`days`); the strips that stay take the room left. With the home page alone (`pages: [home]`)
 and only some blocks, the card is as high as what it shows (in a sections view, its height follows its content) instead of
-the 824 px of the other pages. The visual editor offers all of them.
+the 824 px of the other pages. `home_order` is the order of the blocks, apart from `home_blocks` so that a card set up before does
+not change; on a card of 640 px or more, the rain and the season stay beside now, wherever now is.
+
+**The visual editor** has six sections: My places, Home page, Appearance, Pages, Alerts and Advanced (folded). The blocks of the home page, the
+pages, the beaches and the saved places are put in order by dragging their row or with its arrows; the beaches, the stations and the
+saved places belong to the entry, for every screen, and the rest to this card. It never writes a default. The alerts are set
+by an automation of Home Assistant: the section says where. The colours of the official warnings are not a setting.
 
 **The rain under the clouds of the drawn sky** tells its amount: light (under 1 mm/h), moderate (under 4), heavy (under 16)
 and very heavy rain each have larger drops, closer together, in the colour of the legend (blues, orange from 16 mm/h, red from
