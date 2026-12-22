@@ -10,7 +10,7 @@ this machine, opens it in Chromium (Playwright) for each place, in French and in
 wide (the widget of the Windows app is 300 px, a phone 340 to 400, a column of a desktop 339 to 560), then the home page from 640 to 960 px
 (a section of a desktop's dashboard), its head judged too: no two of its parts on each other, no tab too narrow for its name or
 its icon (`HEAD_CLASH`), with the card's pill and with the longest pill of a warning (`LONG_PILL`), this last
-one from 300 to 480 px as well, beside the longest date (`LONG_DATE`). The home page, in each style
+one from 300 to 480 px as well, beside a long date (`LONG_DATE`). The home page, in each style
 of its forecasts (`forecast_style`: the clouds, then the classic tiles, then the drawn sky) and in some of its other settings
 (`VARIANTS`: the hours and the days in two styles, the tallest rain and wind of each style, the drawn sky in figures alone,
 the days alone), fails when:
@@ -93,9 +93,9 @@ WIDE_WIDTHS = (640, 660, 700, 780, 830, 880, 960)
 LONG_PILL = r"""(c) => { const w = c._data.warnings || {}; c._dataKept = c._data;
   c._data = { ...c._data, warnings: { ...w, max_level: 'orange', vigilances: [{ id: 'fit', level: 'orange', phenomenon: 'coastal' }] } };
   c._render(); }"""
-# The same pill on a narrow card, beside the longest date ("Mercredi 30 septembre", "Wednesday, September 30"): it went over the day of
+# The same pill on a narrow card, beside a long date ("Mercredi 15 septembre", "Wednesday September 15"): it went over the day of
 # the week up to 390 px, unseen (its column ends on the right, and what goes over its left does not count in `scrollWidth`; 2026-12-22).
-# `LONG_DATE` puts that date in the head until `DATE_BACK`.
+# `LONG_DATE` puts that day of the week and that month in the head until `DATE_BACK`; the number of the day stays the one of the record.
 NARROW_WIDTHS = tuple(w for w in WIDTHS if w <= 480)
 LONG_DATE = r"""() => {
   const p = Intl.DateTimeFormat.prototype, kept = globalThis.__dateFormat ||= Object.getOwnPropertyDescriptor(p, 'format');
@@ -446,7 +446,7 @@ def main(argv: list[str] | None = None) -> int:
                             f"{width}:{judge(page, width, f'{place}_{lang}_wide_pill_{width}', found, args.out, problems)}"
                         )
                     print(f"{place} {lang} wide, long pill: {' '.join(row)}")
-                    # On a narrow card, beside the longest date too.
+                    # On a narrow card, beside a long date too.
                     page.evaluate(LONG_DATE)
                     row = []
                     for width in NARROW_WIDTHS:
