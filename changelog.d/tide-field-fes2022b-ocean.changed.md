@@ -1,1 +1,0 @@
-- **Tide map field**: Upgraded `GET /v1/tides/field` and `/v1/tides/field/grid` from `EOT20` (`66 S` to `66 N`, 2-cell coastal ring) to `FES2022b` (`80 S` to `80 N`, `1.53 MB`, 8 dominant constituents, 1-cell coastal ring) so the animated tide map matches the coastal tide model and hugs shorelines cleanly (ADR 0104, ADR 0105).

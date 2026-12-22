@@ -1,1 +1,0 @@
-- A radar mosaic whose newest image is more than 30 minutes old is answered as `unavailable` instead of `ok`, so a client does not draw an old rain; on 14/12/2026 the gateway stopped reading Météo-France's files and `/v1/radar/france` kept listing the images of that day for four days.

@@ -1,1 +1,0 @@
-- **Tides**: Added `GET /v1/tides/field` and `GET /v1/tides/field/grid` (`vtid-1` binary format) serving a 0.25 degree open-ocean EOT20 harmonic grid (8 dominant constituents, 66 S to 66 N, quantized to 5 mm) for client-side animated tide map layers without per-frame API calls ([ADR 0104](docs/decisions/0104-tide-map-wave-and-height-layers.md)).

@@ -1,1 +1,0 @@
-- Terrain sunshine: the observer stands on the elevation grid it looks across (a point altitude from another model is refused), and sunrise and sunset behind the relief use the Sun's upper limb with standard refraction; checked against US Naval Observatory times and hand-worked IGN profiles at Chamonix (ADR 0106 amendment).

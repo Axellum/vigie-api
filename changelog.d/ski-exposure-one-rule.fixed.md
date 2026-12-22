@@ -1,1 +1,0 @@
-- Ski pistes: `exposure_cardinal` and `exposure_class` follow one rule (flat below 2 degrees of mean slope, the class being the group of the 8-sector side), so no stretch says "flat" in one and a side in the other; the 15 pilot areas are re-derived offline (ADR 0109 amendment).

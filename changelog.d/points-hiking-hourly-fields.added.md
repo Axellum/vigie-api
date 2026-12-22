@@ -1,1 +1,0 @@
-- Expose four already-cached hourly fields (`feels_like_c`, `dew_point_c`, `shortwave_wm2`, `freezing_level_m`) on `GET /v1/points` (`PointsHour`) with zero extra upstream calls and strict `None` preservation, and update the `ign_bdtopo` Géoplateforme terms-of-use record (`cartes.gouv.fr/cgu/`, 2024-10-15) (ADR 0110).

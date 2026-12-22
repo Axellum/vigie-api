@@ -1,1 +1,0 @@
-- **Home Assistant card**, Mountain page: the words of the 0 °C level on the section no longer sit across the slope (a level just above the foot met the right flank); they move left, into the sky or inside the mountain, clear of the other words.
