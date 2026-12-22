@@ -113,7 +113,9 @@ TEXTS = r"""() => {
 # Lines: SVG strokes (points spread along each shape), small filled SVG marks and thin HTML bars (their middle line). Each is
 # marked (`data-cs` for a stroke, `data-cm` for a mark or a bar) so the capture of the ground can hide it. A stroke or a mark
 # in one of the colours that carry no meaning (`RULES`: a separator, a hollow, the card's own ground, the casing that parts a
-# line from what it crosses) is not measured and stays in that ground, as it is drawn.
+# line from what it crosses) is not measured and stays in that ground, as it is drawn; so does a casing (class `casing`, a
+# darker band laid under a line). A point of a line under a shape painted solid over it, or where hiding the line changes
+# nothing, is not seen and is left out.
 LINES = r"""([MARK, BAR, RULES]) => {
   const c = document.querySelector('vigie-card'), sr = c.shadowRoot, out = [];
   const root = sr.querySelector('.root') || sr;
@@ -129,6 +131,33 @@ LINES = r"""([MARK, BAR, RULES]) => {
   // a casing (class `casing`): a darker band laid under a line to part it from what it crosses, the ground the line is read
   // against, not a mark of its own (by its class, not its colour, which may be a colour that carries meaning elsewhere)
   const casing = (e) => e.classList.contains('casing');
+  // A paint that hides what is under it: a colour at 90 % at least, or a gradient whose stops all are.
+  const solid = (n, paint, op) => {
+    if (!paint || paint === 'none' || !(op >= 0.9)) return false;
+    const c = rgba(paint);
+    if (c) return c[3] >= 0.9;
+    const m = paint.match(/url\("?#([^")]+)"?\)/), g = m && n.getRootNode().getElementById(m[1]);
+    return !!g && g.querySelectorAll('stop').length > 0 && [...g.querySelectorAll('stop')].every((t) => {
+      const ts = getComputedStyle(t), tc = rgba(ts.stopColor);
+      return Number(ts.stopOpacity) >= 0.9 && (!tc || tc[3] >= 0.9);
+    });
+  };
+  // A point of a line under a shape painted solid over it (the hit list from the top down, with the line in it): the line is not
+  // seen there. The cover may be hidden in the capture of the ground (a measured line, the arc in a gradient), where the casing
+  // under it stays: read against that casing, a line under the arc of the sun would pass while no one sees it. A casing over the
+  // line covers it too; the one laid under a line comes after it in the list. Every element is hit while this runs (`cc-pe`),
+  // the layers that let the pointer through included.
+  const covers = (n) => {
+    if (!(n instanceof SVGGeometryElement)) return false;
+    const s = getComputedStyle(n);
+    if (s.visibility === 'hidden' || s.display === 'none' || opac(n) < 0.9) return false;
+    return solid(n, s.fill, Number(s.fillOpacity)) || solid(n, s.stroke, Number(s.strokeOpacity));
+  };
+  const under = (e, x, y) => { const hit = sr.elementsFromPoint(x, y), i = hit.indexOf(e); return i > 0 && hit.slice(0, i).some(covers); };
+  const pe = document.createElement('style');
+  pe.id = 'cc-pe';
+  pe.textContent = '*{pointer-events:auto!important}svg *{pointer-events:visiblePainted!important}';
+  sr.appendChild(pe);
   // the rectangle that clips this shape (`clip-path` naming a clip of one rectangle, in the shape's own units), if any: a point of
   // the shape outside it is not drawn
   const clipRect = (e) => {
@@ -173,7 +202,7 @@ LINES = r"""([MARK, BAR, RULES]) => {
           const q = at(l), a = at(l - 1), b = at(l + 1);
           const tx = b.x - a.x, ty = b.y - a.y, tn = Math.hypot(tx, ty) || 1, nx = -ty / tn, ny = tx / tn;
           // the point on the line, and one on each side of it, just past its edge
-          if (keep(q.x, q.y)) pts.push([q.x, q.y, q.x + nx * off, q.y + ny * off, q.x - nx * off, q.y - ny * off]);
+          if (keep(q.x, q.y) && !under(e, q.x, q.y)) pts.push([q.x, q.y, q.x + nx * off, q.y + ny * off, q.x - nx * off, q.y - ny * off]);
         }
         if (pts.length) {
           e.setAttribute('data-cs', ++id);
@@ -208,6 +237,7 @@ LINES = r"""([MARK, BAR, RULES]) => {
     e.setAttribute('data-cm', ++id);
     out.push({ id, kind: 'bar', picto: false, where: path(e), ink: bg.slice(0, 3), a: +(bg[3] * opac(e)).toFixed(3), width: +thin.toFixed(2), pts });
   }
+  pe.remove();
   return out;
 }"""
 
