@@ -1,0 +1,1 @@
+- **Home Assistant card, the ski areas nearby are no longer cut**: on the Mountain page, a long name of a nearby area ("Aiguille du Midi (Chamonix)") went past the button between 340 and 390 px and ended in an ellipsis; it now takes a second line, and the heights and distance keep their place.
