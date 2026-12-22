@@ -190,3 +190,10 @@ def test_the_band_of_the_sky_on_one_line_edges_its_course_over_the_horizon_and_t
         )  # the moon as in the full band
         dark = narrow(squeeze=57, now=now, dark=True)["home"].split('class="ciel ligne">')[1].split("</svg>")[0]
         assert dark.count('class="casing"') == 0 and dark.count(EDGE) == 0
+        # the dark theme as before: the course not clipped, the sun and the moon with no edge
+        assert re.search(r'<path class="course" d="[^"]+" fill="none" stroke="[^"]+" stroke-width="2"/>', dark), dark[
+            :600
+        ]
+        assert dark.count("clip-path") == 0 and dark.count("<clipPath") == 0
+        mark = re.search(r'<circle [^>]*r="3.5" fill="#[0-9A-Fa-f]{6}"([^>]*)/>', dark)
+        assert mark and "stroke" not in mark.group(1), dark[-300:]
