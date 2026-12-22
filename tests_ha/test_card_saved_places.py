@@ -128,6 +128,116 @@ def test_the_map_page_has_the_button_of_the_places_the_hint_and_the_sheet_of_a_p
     assert "Point choisi" in text(picked) and "vt-moments" not in picked and "pick-hint" not in picked
 
 
+# --------------------------------------------------------------------------------- the places drawn as towns (2026-12-22)
+MAP = r"""
+  // A map whose pixels are degrees: x = (lon + 2) * 400, y = (44 - lat) * 400, 400 x 500 px around Biarritz.
+  let dx = 0; const asked = [], extra = {}; let laidTowns = 0, laidPins = 0;
+  const project = ([lon, lat]) => ({ x: (lon + 2) * 400 + dx, y: (44 - lat) * 400 });
+  const map = { project, getZoom: () => 10, getBounds: () => ({ getWest: () => -2, getSouth: () => 42.75, getEast: () => -1, getNorth: () => 44 }) };
+  let html = ''; const kids = [];
+  const box = { clientWidth: 400, clientHeight: 500, get children() { return kids; },
+    set innerHTML(h) { html = h; kids.length = 0; for (let n = h.split(/<button|<span class="vigie-pick"/).length - 1; n > 0; n--) kids.push({ style: {} }); } };
+  const card = Object.create(VigieCard.prototype);
+  Object.assign(card, { _gl: map, _page: 'map', _lang: 'fr', _dark: true, isConnected: true, _savedReady: true, _saved: i.saved, _mapOn: { towns: true, tide: false },
+    _data: { title: 'Vigie Biarritz', point: { ...i.home, coordinates: { lat: 43.2, lon: -1.2 } } }, _mapData: { spots: i.spots || [] }, _shown: new Set((i.spots || []).map((s) => s.id)),
+    _mapBox: { querySelector: (s) => (s === '.carte-mine' ? box : null) }, _config: { type: 'custom:vigie-card', entry_id: 'e1', _pages: ['home', 'mountain', 'sea', 'map'] },
+    _mapPinsLayout() { laidPins++; }, _mapTownsLayout() { laidTowns++; }, _render() {}, _renderSoon() {},
+    _hass: { callWS: async (m) => { asked.push(m); return m.type === 'vigie/card/towns' ? { towns: m.at.map(([lat, lon]) => ({ lat, lon, weather: i.weather })), retry_s: 900 }
+      : m.type === 'vigie/card/mountain' ? { area: { id: 'ski-x', name: 'Iraty' }, top_m: 1500, base_m: 1200, top: null, base: null, snow: null } : null; } } });
+  card._mapC = makeContext('fr', true, 480, { point: null }, { type: 'custom:vigie-card' }); card._mapC.savedReady = true;
+  const settle = async () => { for (let k = 0; k < 20; k++) await null; };
+  const pills = () => html.split('<button').slice(1).map((h) => ({ cls: h.match(/class="([^"]*)"/)[1], id: h.match(/data-mine="([^"]*)"/)?.[1], label: h.match(/aria-label="([^"]*)"/)[1], band: (h.match(/pl-(beach|ski_area)/) || [])[1] || null,
+    mark: h.includes('class="po"'), temp: (h.match(/>(-?\u2212?\d+)°<\/b>/) || [])[1] || null }));
+"""
+
+
+def kept(name: str, lat: float, lon: float, icon: str) -> dict[str, Any]:
+    return {"id": name.lower().replace(" ", "-"), "name": name, "lat": lat, "lon": lon, "icon": icon}
+
+
+def drawn(script: str, saved: list[dict[str, Any]], **more: Any) -> Any:
+    return run(MAP + script, {"saved": saved, "weather": BIARRITZ, "home": BIARRITZ, **more})
+
+
+def test_a_place_kept_is_drawn_as_a_town_with_its_mark_and_follows_the_moment() -> None:
+    out = drawn("""
+      card._mapMineLayout(); const waiting = pills();
+      await card._fetchMine(); await settle(); const read = pills(), at = asked[0].at.length;
+      card._townMoment = 6; card._mapMineLayout(); const day = html.includes('class="lo"');
+      return { waiting, read, at, day };
+    """, [kept("Coin", 43.6, -1.5, "fish"), kept("Ma plage", 43.4, -1.6, "waves"), kept("Chalet", 43.05, -1.4, "mountain")])  # fmt: skip
+    temp = str(round(BIARRITZ["current"]["temp_c"]))
+    # its name at once, then its weather; the place of Home Assistant has its own
+    assert [p["temp"] for p in out["waiting"]] == [temp, None, None, None] and out["at"] == 3
+    assert [p["id"] for p in out["read"]] == ["@home", "coin", "ma-plage", "chalet"]
+    assert all(p["temp"] == temp and p["mark"] and p["cls"] == "vigie-town own" for p in out["read"])
+    assert [p["band"] for p in out["read"]] == [None, None, "beach", "ski_area"]
+    assert out["read"][1]["label"].startswith("Coin (lieu gardé) : ") and out["read"][2]["label"].startswith("Ma plage (lieu gardé, plage) : ")
+    assert out["read"][3]["label"].startswith("Chalet (lieu gardé, montagne) : ") and out["read"][0]["label"].startswith("Biarritz : ")
+    assert out["day"] is True  # the day after tomorrow: the highest and the lowest, as for the towns
+
+
+def test_the_places_come_first_and_one_without_room_keeps_its_mark() -> None:
+    out = drawn("""
+      await card._fetchMine(); await settle();
+      const first = pills(), laid = [laidPins > 0, laidTowns > 0], n = laidTowns; card._mapMineLayout(); const still = laidTowns === n;
+      const boxes = card._mineBoxes.map((b) => [...b]); dx = 25; card._mapMineMove(); const moved = card._mineBoxes.map((b, k) => b[0] - boxes[k][0]);
+      dx = 0; card._mapSel = { kind: 'mine', id: 'same' }; card._mapMineLayout(); const chosen = pills();
+      return { first, laid, still, moved, chosen };
+    """, [kept("Coin", 43.6, -1.5, "fish"), kept("Same", 43.6, -1.49, "star"), kept("Edge", 43.4, -1.995, "pin")])  # fmt: skip
+    assert [p["cls"] for p in out["first"]] == ["vigie-town own", "vigie-town own", "vigie-mine", "vigie-mine"]
+    assert out["laid"] == [True, True] and out["still"] is True  # what is under them makes room, once
+    assert out["moved"] == [25, 25, 25, 25]  # their room follows the gesture
+    assert out["chosen"][2]["cls"] == "vigie-town own selected"  # the one chosen keeps its pill
+
+
+def test_a_pill_moves_aside_from_the_dot_of_a_spot() -> None:
+    script = "await card._fetchMine(); await settle(); return card._mineShown.find((x) => x.it.id === 'coin').dx;"
+    place = [kept("Coin", 43.6, -1.5, "fish")]
+    assert drawn(script, place) == 0
+    assert drawn(script, place, spots=[{"id": "s", "name": "S", "lat": 43.64, "lon": -1.56}]) > 0
+
+
+def test_a_pill_is_not_drawn_under_the_views_of_the_tides() -> None:
+    script = "await card._fetchMine(); await settle(); card._mapTabs = i.tabs; card._mapMineLayout(); return pills().map((p) => p.cls);"
+    place = [kept("Coin", 43.84, -1.5, "fish")]  # 64 px from the top of the map
+    assert drawn(script, place, tabs=None) == ["vigie-town own", "vigie-town own"]
+    assert drawn(script, place, tabs=[50, 0, 350, 44]) == ["vigie-town own", "vigie-mine"]
+
+
+def test_a_place_just_kept_elsewhere_has_its_weather_at_once() -> None:
+    out = drawn("""
+      await card._fetchMine(); await settle(); const first = asked.length;
+      card._fetchMine(); await settle(); const same = asked.length;          // nothing new: not asked again
+      card._saved = [...card._saved, { id: 'n', name: 'Neuf', lat: 43.1, lon: -1.7, icon: 'pin' }]; card._fetchMine(); await settle();
+      return { first, same, after: asked.length, at: asked[asked.length - 1].at };
+    """, [kept("Coin", 43.6, -1.5, "fish")])  # fmt: skip
+    assert (out["first"], out["same"], out["after"]) == (1, 1, 2) and len(out["at"]) == 1
+
+
+def test_a_mountain_kept_has_the_sheet_of_the_ski_area_near_it_and_opens_its_page() -> None:
+    out = drawn("""
+      card._mapSelect('mine', 'chalet'); await settle();
+      const like = card._sheetPlace(), more = card._placeSheetOf(like, like.id), opened = [];
+      card._openArea = (t, id) => opened.push([t.name, id]); card._mapOpenMountain(like.id);
+      const c = makeContext('fr', true, 480, { point: null }, { type: 'custom:vigie-card' });
+      const s = { lat: 43.05, lon: -1.4, place: card._mineOf('chalet'), weather: i.weather, savedReady: true, savedCount: 1 };
+      const sheet = mapPointSheet(c, { ...s, like: { ...like, ...more } }), none = mapPointSheet(c, { ...s, like: { ...like, extra: { area: null, top_m: null }, mountain: false } });
+      const home = card._mineOf('@home'), own = mapPointSheet(c, { lat: home.lat, lon: home.lon, place: home, weather: i.weather, savedReady: true, savedCount: 1 });
+      card._mapSelect('mine', '@home'); const homeKind = card._sheetPlace(); card._applySaved(card._saved); const homeStays = card._mapSel?.id;
+      return { ask: asked.find((m) => m.type === 'vigie/card/mountain'), opened, sheet, none, own, homeKind, homeStays };
+    """, [kept("Chalet", 43.05, -1.4, "mountain")])  # fmt: skip
+    assert out["ask"] == {"type": "vigie/card/mountain", "lat": 43.05, "lon": -1.4, "name": "Chalet", "entry_id": "e1"}  # no area forced
+    assert out["opened"] == [["Chalet", "ski-x"]]
+    words = text(out["sheet"])
+    assert words.startswith("Chalet Lieu gardé · Montagne · Maintenant") and "Iraty · Sommet" in words and "data-open-mountain" in out["sheet"]
+    assert "Pas de domaine skiable tout près" in text(out["none"]) and "data-open-mountain" not in out["none"]
+    # the place of Home Assistant: its weather and its page, no position, nothing to rename or remove
+    assert text(out["own"]).startswith("Biarritz le lieu de Home Assistant · Maintenant") and "data-at-show" in out["own"]
+    assert "data-mine-remove" not in out["own"] and "data-mine-rename" not in out["own"] and "° N" not in text(out["own"])
+    assert out["homeKind"] is None and out["homeStays"] == "@home"
+
+
 # ------------------------------------------------------------------------------------------- the card shown for a place
 HARNESS = r"""
 import { readFile } from 'node:fs/promises';
