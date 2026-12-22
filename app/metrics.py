@@ -32,6 +32,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from app import clock, visitor_cells
 from app.collectors.budget import BudgetExhaustedError
 from app.models.schemas import SELF_HOSTED_FALLBACK_REASONS, CircuitState
+from app.stream_limits import REFUSAL_REASONS
 
 METRICS_CONTENT_TYPE = "text/plain; version=0.0.4; charset=utf-8"
 ARCHIVE_CACHE_TTL_S = 60.0
@@ -81,6 +82,16 @@ WS_CONNECTIONS_ACTIVE = Gauge(
     "Number of active WebSocket connections.",
     registry=REGISTRY,
 )
+
+WS_REFUSED_TOTAL = Counter(
+    "vigie_api_ws_refused_total",
+    "WebSocket connections refused or closed by the API, by reason: connections (no room for one more), messages (the client sent "
+    "too many), size (a message too long).",
+    labelnames=("reason",),
+    registry=REGISTRY,
+)
+for _reason in REFUSAL_REASONS:
+    WS_REFUSED_TOTAL.labels(reason=_reason)
 
 WS_FOLLOWED_POINTS = Gauge(
     "vigie_api_ws_followed_points",
@@ -550,6 +561,11 @@ def classify_provider_error(exc: BaseException) -> str:
     ):
         return "parse"
     return "other"
+
+
+def record_stream_refusal(reason: str) -> None:
+    """Count a connection of ``/v1/stream`` refused or closed by the API (``app/stream_limits.py``)."""
+    WS_REFUSED_TOTAL.labels(reason=reason).inc()
 
 
 def record_provider_call(provider_id: str) -> None:
