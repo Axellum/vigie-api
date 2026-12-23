@@ -58,3 +58,19 @@ return mapLegend(c);
 
 def test_the_compass_is_grey_under_the_first_step() -> None:
     assert run("return ['dark', 'light'].map((t) => windTone(PALETTES[t], 19) === PALETTES[t].t2);", {}) == [True, True]
+
+
+@pytest.mark.parametrize("wind", [30, 40, 60])
+@pytest.mark.parametrize("gust", [45, 55, 65, 80])
+def test_the_gust_of_now_reads_on_the_glass_of_its_pill(wind: int, gust: int) -> None:
+    """In the case of now the gust has no chip of its own: it is written on the glass (3.9:1 for the last step before)."""
+    drawn = run(r"""
+const c = makeContext('fr', true, 480, null, { type: 'custom:vigie-card' });
+const r = windPills(c, [{ v: i.wind, g: i.gust, deg: 200, first: true }, { v: i.wind, g: i.gust, deg: 200 }], (n) => n * 60, () => 60, 0);
+return { cells: r.cells, glass: SKY.glass };
+""", {"wind": wind, "gust": gust})  # fmt: skip
+    inks = [re.search(r'<small class="wg[^"]*" style="color:(#[0-9A-Fa-f]{6})', cell) for cell in drawn["cells"]]
+    for ink in inks:
+        assert (ink is not None) == (gust >= wind + 5)
+        if ink:
+            assert contrast(ink.group(1), drawn["glass"]) >= 4.5

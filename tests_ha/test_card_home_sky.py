@@ -169,7 +169,7 @@ def test_the_moon_is_the_ephemeris_s_to_one_percent() -> None:
     ],
 )
 def test_the_gauges_take_the_colours_and_the_words_chosen_on_2026_12_01(key: str, field: str, value: float, colour: str, word: str | None) -> None:
-    """Made-up values at the bounds: the wind from 20, 40, 60 and 80 km/h; the pressure from 990, 1005, 1020 and 1035 hPa; the
+    """Made-up values at the bounds: the wind on its scale; the pressure from 990, 1005, 1020 and 1035 hPa; the
     humidity from 30, 60 and 80 %; the air in the bands of the site."""
     found, says = gauge(render(with_current(**{field: value}))["home"], key)
     assert found == colour and (word is None or says.endswith(word) or says.startswith(word))

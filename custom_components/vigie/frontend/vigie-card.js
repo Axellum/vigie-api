@@ -3579,10 +3579,11 @@ const tilesInks = (I, onTiles, grounds) => {
 // glass, in the other styles of the grey of the headers of the light theme there (`onTiles`: the theme's palette, not the sky's).
 function windPills(c, list, x, w, y, onTiles = false) {
   const I = onTiles ? c.P : PALETTES.dark, pill = onTiles && !c.dark ? '#E2E8EF' : SKY.glass, K = tilesInks(I, onTiles, [pill]);
+  const gustInk = (hex) => readableOn(hex, [pill]); // on the bare glass too: the gust of now has no chip
   let svg = '';
   const cells = list.map((e, i) => {
     svg += `<rect x="${r1(x(i) + 4)}" y="${y}" width="${r1(w(i) - 8)}" height="24" rx="12" fill="${pill}"/>`;
-    return num(e.v) ? `<div class="wp">${num(e.deg) ? arrow(11, e.deg, K.arrow) : ''}${c.spd(e.v)}${e.first || e.day ? `<small${K.unit}>&nbsp;${c.t('kmh')}</small>` : ''}${gustAfter(c, e, I, onTiles && !c.dark, K.tone)}</div>` : '<div class="wp"></div>';
+    return num(e.v) ? `<div class="wp">${num(e.deg) ? arrow(11, e.deg, K.arrow) : ''}${c.spd(e.v)}${e.first || e.day ? `<small${K.unit}>&nbsp;${c.t('kmh')}</small>` : ''}${gustAfter(c, e, I, onTiles && !c.dark, gustInk)}</div>` : '<div class="wp"></div>';
   });
   return { svg, cells, h: 26, at: 0 };
 }
