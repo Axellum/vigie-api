@@ -339,7 +339,7 @@ def test_colour_only_where_it_says_something() -> None:
     written 5 km/h or more above the wind, as in the classic style (the sketch chosen that day: "the veil", the wind in figures)."""
     home = render(ANGOULEME, width=412)["home"]
     now = home.split('class="tuile"')[0]
-    assert '<b style="color:#6FE3B0">12<small> km/h</small></b><small>SO · raf. 22</small>' in now
+    assert '<b style="color:#CBD5DF">12<small> km/h</small></b><small>SO · raf. 22</small>' in now
     assert re.search(r'font-size:\d+px;color:#[0-9a-f]{6}">[0-9]+°', now)  # the temperature in its colour (a mix of the ramp)
     hours = home.split('class="cols"')[1]
     vt = re.findall(r'<div class="vt"><span[^>]*>(?:<svg.*?</svg>)?(\d+)</span>(.*?)</div>', hours)
