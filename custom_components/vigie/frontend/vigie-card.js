@@ -10749,6 +10749,12 @@ function pageMap(c) {
 const placesKept = new Map(); // the places of each entry, for every card of the page
 
 // -------------------------------------------------------------------------------------------------------------------- card
+// The tab before or after the one shown, on the Sea and Mountain pages; none at the end of them, nor on the other pages.
+const tabBeside = (root, step) => {
+  const tabs = [...root.querySelectorAll('.page .mc-switch [data-marine-tab],.page .mtn-tabs [data-mtn-tab]')], k = tabs.findIndex((el) => el.getAttribute('aria-pressed') === 'true');
+  return k < 0 ? null : tabs[k + step] || null;
+};
+
 class VigieCard extends HTMLElement {
   static getConfigElement() { return document.createElement(EDITOR_TAG); }
   static getStubConfig() { return { spot: 'auto' }; }
@@ -10996,6 +11002,18 @@ class VigieCard extends HTMLElement {
       this._askingPlace = false;
     }
     this._renderSoon();
+  }
+
+  // A swipe across a page, `step` 1 forward and -1 back.
+  _swiped(root, step) {
+    // The views of the Place page come before the pages: Water, then Risks, then the next page.
+    const views = this._page === 'place' ? this._placeViews || [] : [], view = views[views.indexOf(this._placeView || views[0]) + step];
+    if (views.length > 1 && view) { this._placeView = view; this._touched = Date.now(); this._render(); return; }
+    // So do the tabs of the Sea and Mountain pages.
+    const tab = tabBeside(root, step);
+    if (tab) { tab.click(); return; }
+    const pages = this._visible || [], next = pages[clamp(pages.indexOf(this._page) + step, 0, pages.length - 1)];
+    if (next && next !== this._page) this._go(next);
   }
 
   async _fetch() {
@@ -13390,19 +13408,7 @@ class VigieCard extends HTMLElement {
         if (!s) return;
         const dx = ev.clientX - s.x, dy = ev.clientY - s.y;
         if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
-        if (s.day) { this._dayStep(dx < 0 ? 1 : -1); return; }
-        // The views of the Place page come before the pages: Water, then Risks, then the next page.
-        const views = this._page === 'place' ? this._placeViews || [] : [], v = views.indexOf(this._placeView || views[0]);
-        if (views.length > 1 && v + (dx < 0 ? 1 : -1) >= 0 && v + (dx < 0 ? 1 : -1) < views.length) {
-          this._placeView = views[v + (dx < 0 ? 1 : -1)]; this._touched = Date.now(); this._render(); return;
-        }
-        // So do the tabs of the Sea and Mountain pages.
-        const tabs = [...root.querySelectorAll('.page .mc-switch [data-marine-tab],.page .mtn-tabs [data-mtn-tab]')], k = tabs.findIndex((el) => el.getAttribute('aria-pressed') === 'true');
-        const tab = k < 0 ? null : tabs[k + (dx < 0 ? 1 : -1)];
-        if (tab) { tab.click(); return; }
-        const pages = this._visible || [], i = pages.indexOf(this._page);
-        const next = pages[clamp(i + (dx < 0 ? 1 : -1), 0, pages.length - 1)];
-        if (next && next !== this._page) this._go(next);
+        if (s.day) this._dayStep(dx < 0 ? 1 : -1); else this._swiped(root, dx < 0 ? 1 : -1);
       });
       root.addEventListener('keydown', (ev) => this._key(ev));
     }

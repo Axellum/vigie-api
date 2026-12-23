@@ -10,7 +10,6 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass, replace
 from datetime import timedelta
-from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_LATITUDE, CONF_LONGITUDE
@@ -62,10 +61,6 @@ def _update_interval(entry: VigieConfigEntry) -> timedelta:
     return timedelta(minutes=minutes)
 
 
-def _interval_s(coordinator: DataUpdateCoordinator[Any]) -> float:
-    return coordinator.update_interval.total_seconds() if coordinator.update_interval else 0.0
-
-
 class VigieCoordinator(DataUpdateCoordinator[VigieData]):
     """Polls ``/v1/vigilances`` for the place of the entry."""
 
@@ -92,7 +87,7 @@ class VigieCoordinator(DataUpdateCoordinator[VigieData]):
         try:
             payload = await self.client.vigilances(self.latitude, self.longitude, self.river_radius_km)
         except VigieError as err:
-            raise UpdateFailed(str(err), retry_after=update_wait_s(err, _interval_s(self))) from err
+            raise UpdateFailed(str(err), retry_after=update_wait_s(err)) from err
         try:
             data = parse_response(payload)
         except ValueError as err:
@@ -131,7 +126,7 @@ class VigieQuakeCoordinator(DataUpdateCoordinator[QuakeData]):
         try:
             payload = await self.client.earthquakes(self.latitude, self.longitude, self.radius_km, self.min_magnitude, self.hours)
         except VigieError as err:
-            raise UpdateFailed(str(err), retry_after=update_wait_s(err, _interval_s(self))) from err
+            raise UpdateFailed(str(err), retry_after=update_wait_s(err)) from err
         try:
             data = parse_earthquakes(payload, self.min_magnitude)
         except ValueError as err:
@@ -161,7 +156,7 @@ class VigiePrealertCoordinator(DataUpdateCoordinator[PrealertData]):
         try:
             payload = await self.client.prealert(self.latitude, self.longitude)
         except VigieError as err:
-            raise UpdateFailed(str(err), retry_after=update_wait_s(err, _interval_s(self))) from err
+            raise UpdateFailed(str(err), retry_after=update_wait_s(err)) from err
         try:
             return parse_prealert(payload)
         except ValueError as err:

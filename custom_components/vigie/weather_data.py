@@ -1409,7 +1409,7 @@ class VigieWeatherCoordinator(DataUpdateCoordinator[WeatherData]):
             return_exceptions=True,
         )
         if isinstance(point_read, VigieError):
-            raise UpdateFailed(str(point_read), retry_after=update_wait_s(point_read, WEATHER_INTERVAL.total_seconds())) from point_read
+            raise UpdateFailed(str(point_read), retry_after=update_wait_s(point_read)) from point_read
         point = point_read
         if isinstance(point, BaseException):
             raise point

@@ -207,6 +207,8 @@ IMAGE_PIECE_BYTES: Final = 65_536  # an image is read piece by piece, to its end
 # when the instance does not run its scheduler (no push is sent then).
 # A route the instance asked to leave alone (`Retry-After`) is not asked again before, an hour at most.
 RETRY_AFTER_MAX_S: Final = 3600
+# A coordinator does not read again before this, however short the delay asked.
+RETRY_AFTER_MIN_S: Final = 15
 # A part of the weather (tides, a beach, a station...) that could not be read keeps its value and is not asked again before this, then
 # twice as long each time up to the second. Under a minute at first: the card asks again after one.
 SLOW_RETRY_MIN_S: Final = 45

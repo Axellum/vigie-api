@@ -3,13 +3,16 @@ weather is asked less and less often, and the installations do not all come back
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import timedelta
 from typing import Any
 
 import aiohttp
 import pytest
+from freezegun.api import FrozenDateTimeFactory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.vigie import api, stream, weather_data
@@ -20,10 +23,11 @@ from custom_components.vigie.api import (
     VigieRateLimitedError,
     update_wait_s,
 )
-from custom_components.vigie.const import RETRY_AFTER_MAX_S, SLOW_RETRY_MAX_S
+from custom_components.vigie.const import RETRY_AFTER_MAX_S, RETRY_AFTER_MIN_S, SLOW_RETRY_MAX_S
 from custom_components.vigie.stream import VigieStream
 
-from .payloads import URL
+from .conftest import setup_entry
+from .payloads import URL, response, vigilance
 
 
 class Clock:
@@ -59,8 +63,9 @@ async def test_a_route_is_left_alone_as_long_as_the_instance_asked(
     assert refused.value.retry_after_s == 500
     assert aioclient_mock.call_count == 1
     clock.now += 499
-    with pytest.raises(VigieRateLimitedError):  # not sent
+    with pytest.raises(kind) as held:  # not sent
         await client.rain_soon(45.0, 5.0)
+    assert held.value.retry_after_s == 1
     assert aioclient_mock.call_count == 1
     await client.vigilances(45.0, 5.0, 5.0)  # another route is asked as usual
     assert aioclient_mock.call_count == 2
@@ -87,10 +92,47 @@ async def test_a_503_without_a_delay_is_a_failure_like_another_and_a_long_delay_
     assert refused.value.retry_after_s == RETRY_AFTER_MAX_S * 1.25
 
 
-def test_the_next_read_of_a_coordinator_is_never_sooner_than_its_interval() -> None:
-    assert update_wait_s(VigieRateLimitedError("", 60), 300) is None
-    assert update_wait_s(VigieConnectionError(""), 300) is None
-    assert update_wait_s(VigieRateLimitedError("", 900), 300) == 901
+def test_the_next_read_of_a_coordinator_comes_once_the_wait_is_over() -> None:
+    assert update_wait_s(VigieRateLimitedError("", 60)) == 61  # sooner than its interval: a warning may have been pushed meanwhile
+    assert update_wait_s(VigieConnectionError("")) is None
+    assert update_wait_s(VigieRateLimitedError("", 0)) == RETRY_AFTER_MIN_S
+
+
+async def test_a_warning_pushed_during_the_wait_is_read_as_soon_as_it_is_over(
+    hass: HomeAssistant,
+    mock_instance: Callable[..., None],
+    mock_entry: MockConfigEntry,
+    aioclient_mock: AiohttpClientMocker,
+    clock: Clock,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    mock_instance(response([]))
+    await setup_entry(hass, mock_entry)
+    coordinator = mock_entry.runtime_data.coordinator
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(f"{URL}/v1/vigilances", status=429, headers={"Retry-After": "20"})
+    await coordinator.async_refresh()
+    assert not coordinator.last_update_success
+    mock_instance(response([vigilance(level="RED")]))
+    clock.now += 5
+    await coordinator.async_refresh()  # the push: held back, as asked
+    assert aioclient_mock.call_count == 0 and not coordinator.last_update_success
+    clock.now += 22
+    freezer.tick(23)  # not the five minutes of the interval
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.vigie_test_maximum_level").state == "red"
+
+
+async def test_an_image_is_left_alone_too_and_a_tile_that_failed_does_not_pause_the_radar(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, clock: Clock
+) -> None:
+    client = VigieClient(async_get_clientsession(hass), URL)
+    aioclient_mock.get(f"{URL}/v1/radar/france/tiles/1/2/3/1.png", status=503, headers={"Retry-After": "600"})
+    for _ in range(2):  # the 503, then the wait kept: neither is the 429 that pauses every tile (`MapRadar.tile`)
+        with pytest.raises(VigieConnectionError):
+            await client.radar_tile("france", 1, 2, 3, 1)
+    assert aioclient_mock.call_count == 1
 
 
 async def test_a_part_that_fails_keeps_its_value_and_is_asked_less_and_less_often(clock: Clock) -> None:

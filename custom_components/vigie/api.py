@@ -22,6 +22,7 @@ from .const import (
     POINTS_TIMEOUT_S,
     PREALERT_TIMEOUT_S,
     RETRY_AFTER_MAX_S,
+    RETRY_AFTER_MIN_S,
     SKI_PISTES_TIMEOUT_S,
     SKI_SNOW_SUMMARY_TIMEOUT_S,
     STREAM_HEARTBEAT_S,
@@ -130,10 +131,11 @@ def later(seconds: float) -> float:
     return seconds * (1 + random.random() * 0.25)
 
 
-def update_wait_s(err: VigieError, interval_s: float) -> float | None:
-    """The seconds to the next read of a coordinator after ``err``: what the instance asked when it is longer than the interval, and a
-    second more, or the client would still hold that read back."""
-    return err.retry_after_s + 1 if err.retry_after_s is not None and err.retry_after_s > interval_s else None
+def update_wait_s(err: VigieError) -> float | None:
+    """The seconds to the next read of a coordinator after ``err``: what the instance asked, and a second more, or the client would
+    still hold that read back. Even when it is shorter than the interval: a warning pushed meanwhile was held back too, and must not
+    wait for the next round. ``None`` when nothing was asked: the interval."""
+    return None if err.retry_after_s is None else max(RETRY_AFTER_MIN_S, err.retry_after_s + 1)
 
 
 def normalize_url(raw: str) -> str:
@@ -164,7 +166,8 @@ class VigieClient:
     def __init__(self, session: aiohttp.ClientSession, base_url: str) -> None:
         self._session = session
         self._base_url = base_url.rstrip("/")
-        self._not_before: dict[str, float] = {}  # by route, the moment (monotonic) before which the instance asked not to be asked again
+        # By route, the moment (monotonic) before which the instance asked not to be asked again, and the error it answered with.
+        self._not_before: dict[str, tuple[float, type[VigieError]]] = {}
 
     @property
     def base_url(self) -> str:
@@ -174,12 +177,16 @@ class VigieClient:
     def _check_wait(self, path: str) -> None:
         """Raise, without asking, while the instance asked to wait for this route. The other routes are asked as usual: the wait of the
         weather of the towns must not hold back the warnings."""
-        until = self._not_before.get(path)
-        if until is None:
+        held = self._not_before.get(path)
+        if held is None:
             return
+        until, kind = held
         left = until - time.monotonic()
         if left > 0:
-            raise VigieRateLimitedError(f"{path}: the instance asked to wait", left)
+            message = f"{path}: the instance asked to wait"
+            err = VigieRateLimitedError(message, left) if kind is VigieRateLimitedError else kind(message)
+            err.retry_after_s = left
+            raise err
         del self._not_before[path]
 
     def _refused(self, path: str, response: aiohttp.ClientResponse) -> None:
@@ -190,8 +197,8 @@ class VigieClient:
         if wait is not None:
             wait = later(min(wait, RETRY_AFTER_MAX_S))
             now = time.monotonic()
-            self._not_before = {route: until for route, until in self._not_before.items() if until > now}
-            self._not_before[path] = now + wait
+            self._not_before = {route: held for route, held in self._not_before.items() if held[0] > now}
+            self._not_before[path] = (now + wait, VigieRateLimitedError if response.status == 429 else VigieConnectionError)
         if response.status == 429:
             raise VigieRateLimitedError(f"{path}: HTTP 429: asked too often", wait)
         if wait is not None:
