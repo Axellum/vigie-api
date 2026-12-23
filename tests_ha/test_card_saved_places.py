@@ -208,6 +208,49 @@ def test_a_pill_is_not_drawn_under_the_views_of_the_tides() -> None:
     assert drawn(script, place, tabs=[50, 0, 350, 44]) == ["vigie-town own", "vigie-mine"]
 
 
+def test_the_panels_at_the_bottom_take_their_own_room_not_the_whole_width() -> None:
+    """On a wide card with the tides, the wind and the rain, the places and the towns beside the panels keep their weather."""
+    script = REAL + """
+      townsAt([['left', 43.1, -1.8], ['right', 43.1, -1.2]]); card._mapFoot = 200;
+      const lay = async (bars) => { card._mapBars = bars; card._mapMineLayout(); const mine = pills().map((p) => [p.id, p.cls, p.temp !== null]); card._saved = []; card._data = null; card._mapMineLayout(); card._mapTownsLayout(); const towns = drawnTowns(); return { mine, towns }; };
+      await card._fetchMine(); await settle(); const saved = card._saved, data = card._data;
+      const free = await lay([]); card._saved = saved; card._data = data;
+      return { free, bars: await lay([[8, 300, 200, 492]]) };
+    """
+    places = [kept("Beside", 43.0, -1.1, "mountain"), kept("Under", 43.0, -1.8, "mountain")]
+    out = drawn(script, places)
+    assert out["free"]["mine"][1:] == [["beside", "vigie-town own", True], ["under", "vigie-town own", True]]
+    assert out["bars"]["mine"][1:] == [["beside", "vigie-town own", True], ["under", "vigie-mine", False]]
+    assert out["free"]["towns"] == ["left", "right"] and out["bars"]["towns"] == ["right"]
+
+
+def test_the_room_of_a_panel_is_the_one_it_has_on_the_page() -> None:
+    out = run("""
+      const el = (l, t, w, h) => ({ offsetLeft: l, offsetTop: t, offsetWidth: w, offsetHeight: h });
+      return partsRoom([el(8, 513, 569, 39), null, el(8, 395, 300, 112), el(0, 0, 0, 0)]);
+    """, {})
+    assert out == [[8, 513, 577, 552], [8, 395, 308, 507]]  # one absent or hidden takes none
+
+
+def test_the_home_gives_way_to_a_port_of_the_tides_with_the_other_layers_or_not() -> None:
+    script = """
+      const port = tidePortsIn([-2, 42.75, -1, 44])[0], at = (dx, dy) => ({ lat: port.lat - dy / 400, lon: port.lon + dx / 400 });
+      await card._fetchMine(); await settle();
+      const lay = (tide, others, home, ready = true) => { card._tidesOn = () => tide; card._tidesFirst = () => tide && !others; card._tidePorts = ready ? { data: {} } : null; card._data.point.coordinates = home; card._mapMineLayout(); return pills().map((p) => [p.id, p.cls]); };
+      card._saved = []; const close = at(8, -7), aside = at(45, 0);
+      const out = { off: lay(false, false, close), alone: lay(true, false, close), others: lay(true, true, close), waiting: lay(true, true, close, false), aside: lay(true, true, aside) };
+      const p = project([port.lon, port.lat]); out.over = card._mineBoxes.some((b) => boxesTouch(b, [p.x - 7, p.y - 7, p.x + 7, p.y + 7]));
+      card._saved = [{ ...i.saved[0], ...close }]; card._saved[0].id = 'mine'; await card._fetchMine(); await settle(); out.mine = lay(true, true, at(8, 200));
+      return out;
+    """
+    out = drawn(script, [kept("Mine", 43.0, -1.1, "pin")])
+    pill = ["@home", "vigie-town own"]
+    assert out["off"] == [pill] and out["waiting"] == [pill]
+    assert out["alone"] == [] and out["others"] == []  # its mark would hide the tide of the port
+    assert out["aside"] == [pill] and out["over"] is False
+    assert ["mine", "vigie-mine"] in out["mine"]  # a place of theirs stays, by its mark
+
+
 def test_the_place_whose_sheet_opens_is_not_left_under_the_buttons() -> None:
     out = drawn("""
       const pans = []; map.panBy = (by) => pans.push(by);

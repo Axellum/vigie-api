@@ -8962,6 +8962,8 @@ function pillWidth(r, name, kind = null, own = null) {
   return Math.max(w, Math.min(150, name.length * 6.6 + 8));
 }
 const mapButtonsBox = (c) => [0, 0, 46, c?.savedReady ? 90 : 46]; // the button of the layers, the one of the places under it
+// The room of the parts of the page that lie over the map, those that are shown.
+const partsRoom = (els) => els.filter((el) => el?.offsetWidth).map((el) => [el.offsetLeft, el.offsetTop, el.offsetLeft + el.offsetWidth, el.offsetTop + el.offsetHeight]);
 const pillBox = (x, y, w) => [x - w / 2, y + PILL_POINT - PILL_H, x + w / 2, y + PILL_POINT];
 const boxesTouch = (a, b) => a[0] < b[2] + PILL_GAP && b[0] < a[2] + PILL_GAP && a[1] < b[3] + PILL_GAP && b[1] < a[3] + PILL_GAP;
 const PILL_DROP = '<svg class="dr" viewBox="0 0 12 16" aria-hidden="true"><path d="M6 1C6 1 1 7.5 1 10.5a5 5 0 0 0 10 0C11 7.5 6 1 6 1Z"/></svg>';
@@ -11394,9 +11396,10 @@ class VigieCard extends HTMLElement {
     const W = box.clientWidth, H = box.clientHeight, key = this._mapKey(), sel = this._mapSel;
     const nowS = Math.floor(Date.now() / 1000), m = townMoments(nowS)[this._townMoment || 0];
     const held = this._tidesFirst(); // the tides alone: the mark of the home, a landmark, without its weather
-    const b = held && this._tidePorts?.data ? map.getBounds() : null, ports = b ? tidePortsIn([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]) : [];
+    const b = this._tidesOn() && this._tidePorts?.data ? map.getBounds() : null;
+    const ports = (b ? tidePortsIn([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]) : []).map((port) => map.project([port.lon, port.lat]));
     const items = [this._mineOf(HOME_ID), ...savedOf(this._saved)].filter((p) => p && (!held || p.home || (sel?.kind === 'mine' && sel.id === p.id)));
-    const taken = this._mapCovers(W, H); // the buttons and the bars, as for the towns
+    const taken = [...this._mapCovers(W, H), ...ports.map((o) => [o.x - 7, o.y - 7, o.x + 7, o.y + 7])]; // the buttons and the bars, as for the towns; the ports' points
     // The dots of the spots are left uncovered when a pill moved aside is enough.
     const dots = held ? [] : (Array.isArray(this._mapData?.spots) ? this._mapData.spots : []).filter((q) => q && this._shown?.has(q.id) && num(q.lat) && num(q.lon))
       .map((q) => { const o = map.project([q.lon, q.lat]); return [o.x - 5, o.y - 5, o.x + 5, o.y + 5]; });
@@ -11413,8 +11416,8 @@ class VigieCard extends HTMLElement {
       const ways = held && it.home && !on ? [] : [inside, far, -far].filter(fits);
       const dx = ways.find((d) => !dots.some((o) => boxesTouch(o, at(relAt(d))))) ?? ways[0] ?? (on ? inside : null);
       if (dx === null) {
-        // not over a port of the tides, whose point and label are there already
-        if (it.home && held && ports.some((port) => { const o = map.project([port.lon, port.lat]); return Math.hypot(o.x - p.x, o.y - p.y) < 28; })) continue;
+        // the home, a landmark, not over a port of the tides: its mark would take the place of the port's label
+        if (it.home && ports.some((o) => Math.hypot(o.x - p.x, o.y - p.y) < 28)) continue;
         room.push([it, 26, 26, 'left', [-13, 0]]); shown.push({ it, own: savedIcon(it), kind, rel: [-13, -13, 13, 13] });
       } else {
         room.push([it, Math.ceil(w), PILL_H, 'bottom', [Math.round(dx), PILL_POINT]]); shown.push({ it, own, kind, r, on, dx: Math.round(dx), rel: relAt(dx) });
@@ -11439,8 +11442,9 @@ class VigieCard extends HTMLElement {
     if (String(this._mineBoxes) !== before) { this._mapPinsLayout(); this._mapTownsLayout(); } // what was under them makes room, or comes back
   }
   // What lies over the map, where no pill is drawn: the button of the layers and the one of the places, the zoom's, the views of the
-  // tides at the top, the bar of moments and what stands on it.
-  _mapCovers(W, H) { return [mapButtonsBox(this._mapC), [W - 46, 0, W, 76], [0, H - (this._mapFoot || 0), W, H], ...(this._mapTabs ? [this._mapTabs] : [])]; }
+  // tides at the top, the credits' button, the bar of moments and the panels on it: their own room, not the whole width (on a wide
+  // card the map is free beside them).
+  _mapCovers(W, H) { return [mapButtonsBox(this._mapC), [W - 46, 0, W, 76], [W - 40, H - 40, W, H], ...(this._mapBars || []), ...(this._mapTabs ? [this._mapTabs] : [])]; }
   // At each frame of a gesture: the places first, the pins make room for them.
   _mapMoved() { this._mapMineMove(); this._mapPinsLayout(); this._mapTownsMove(); this._mapWindMove(); this._tidePortsMove(); }
   // They follow the map at each frame of a gesture, as the towns: only their place changes, and the room they take.
@@ -13523,10 +13527,11 @@ class VigieCard extends HTMLElement {
         tidePanelEl.style.bottom = `${bottomPx}px`;
         this._mapFoot = bottomPx + tidePanelEl.offsetHeight + 4;
       }
+      this._mapBars = partsRoom([foot, panel, tidePanelEl]);
       this._mapMount(root.querySelector('.carte-zone'), c);
       this._mapHold();
+      if (this._tidesOn()) this._mapMineLayout(); // before the ports, whose labels go round the places
       this._tidePortsLayout();
-      if (this._tidesFirst()) this._mapMineLayout();
       this._flowSync(); this._windSync(); this._tideSync(); this._radarSync();
       // The hour of the sheet cut (a phone's card of 339 px): without its words.
       const line = root.querySelector('.fiche .fnow');
