@@ -721,8 +721,8 @@ table `prealert_tr_levels` of the database. `tools/backtest_prealert_tr.py` comp
 
 | Source | What is read | How often, and why | Requests |
 | --- | --- | --- | --- |
-| **Météo-France `DPPaquetObs/v2`** (`meteofrance_obs`), the package the stations already come from | The 6-minute rain, temperature, humidity and wind of every station, with or without an anemometer | Once each publication, 6 minutes and a half after its hour, in the cache of the other readers (three tries at most when it fails) | 240 a day in all, instead of only when a client asks |
-| **vigie-meteo gateway** (`meteofrance_radar`) | `GET /v1/rain-model/inputs`: what the radar sees around each gauge at the last image, about 100 KB | Once each new image of its list, every 5 minutes | None to Météo-France |
+| **Météo-France `DPPaquetObs/v2`** (`meteofrance_obs`), the package the stations already come from | The 6-minute rain, temperature, humidity and wind of every station, with or without an anemometer | Once each publication, 6 minutes and a half after its hour, in the cache of the other readers (three tries at most, 90 seconds apart, when it is late or fails) | 240 a day in all, instead of only when a client asks |
+| **vigie-meteo gateway** (`meteofrance_radar`) | `GET /v1/rain-model/inputs`: what the radar sees around each gauge at the last image, about 100 KB | At each new image of its list (every 5 minutes), then every 30 seconds until the gateway has worked it out | None to Météo-France |
 
 ## The sky: aurora
 

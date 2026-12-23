@@ -16,6 +16,7 @@ from typing import Any, Optional
 import httpx
 import numpy as np
 import pytest
+from fastapi.testclient import TestClient
 
 import app.main as main
 from app.collectors.meteofrance_obs import MeteoFranceObsCollector, parse_ground, parse_latest
@@ -89,6 +90,30 @@ def test_a_gauge_never_informs_its_own_point(reference: dict[str, np.ndarray]) -
     before, after = inputs(reference, told), inputs(reference, wrong)
     np.testing.assert_array_equal(after[at], before[at])
     assert (np.nan_to_num(after) != np.nan_to_num(before)).any(axis=1).sum() > 3  # its neighbours, them, heard of it
+
+
+def test_a_twin_station_less_than_500_m_away_does_not_inform_the_point_either(reference: dict[str, np.ndarray]) -> None:
+    told = ground(reference)
+    at = 40
+    mine = np.flatnonzero(told.station == reference["station"][at])[0]
+
+    def with_twin(rain: float, km: float) -> rm.Ground:
+        added = {name: np.append(getattr(told, name), getattr(told, name)[mine]) for name in ("lat", "lon", "alt_m", "temp_c", "humidity_pct", "wind_ms")}
+        added["lat"][-1] += km / rm.KM_PER_DEG
+        return rm.Ground(station=np.append(told.station, 99), rain_mm=np.column_stack([told.rain_mm, np.full(rm.SLOTS, rain)]), **added)
+
+    around = slice(57, 62)  # the rain around the point; upstream, 3 km away already, the twin is a station as another
+    np.testing.assert_array_equal(inputs(reference, with_twin(9.0, 0.3))[at, around], inputs(reference, told)[at, around])
+    assert inputs(reference, with_twin(9.0, 0.8))[at, 57] > inputs(reference, told)[at, 57] + 1
+
+
+def test_a_gauge_the_radar_does_not_see_whole_says_nothing_of_the_radar(reference: dict[str, np.ndarray]) -> None:
+    seen = np.arange(len(reference["station"])) % 3 > 0
+    wild = np.where(seen[:, None], reference["radar"], reference["radar"] + 5)
+    kept = [rm.inputs(points(reference), radar, seen, ground(reference)) for radar in (reference["radar"], wild)]
+    assert kept[0] is not None and kept[1] is not None
+    np.testing.assert_array_equal(kept[1][seen, 62:65], kept[0][seen, 62:65])  # measured, seen above, and the two compared
+    assert (kept[0][:, 63] != inputs(reference, ground(reference))[:, 63]).sum() > 100
 
 
 def test_nothing_is_worked_out_without_enough_gauges(reference: dict[str, np.ndarray]) -> None:
@@ -167,6 +192,17 @@ def test_a_package_that_did_not_come_leaves_the_image_unknown() -> None:
     assert not memory.has(EPOCH - 360)  # the last hour only
 
 
+def test_a_station_whose_clock_is_ahead_does_not_erase_the_others(sim_clock: SimClock) -> None:
+    sim_clock.now = EPOCH + 60 - SimClock.EPOCH
+    memory = rs.StationMemory()
+    row = {"geo_id_insee": "33000001", "lat": 44.8, "lon": -0.6, "rr_per": 0.0}
+    for k in range(6, 0, -1):
+        ahead = {**row, "geo_id_insee": "33000002", "validity_time": iso(EPOCH + 86400 * 365)}
+        memory.keep(parse_ground([{**row, "validity_time": iso(EPOCH - 360 * k)}, ahead]))
+    found = memory.ground(EPOCH)
+    assert found is not None and found.station.tolist() == [33000001]
+
+
 # ------------------------------------------------------------------------------------------------ the pilot
 
 
@@ -184,6 +220,8 @@ class Scene:
     def __init__(self, clock: SimClock, reference: dict[str, np.ndarray], folder: Path) -> None:
         self.clock, self.reference = clock, reference
         self.inputs_status = 200
+        self.seen = np.arange(len(reference["station"])) % 10 > 0  # one gauge in ten at the edge of the radar
+        self.asked_at: list[float] = []
         self.portal_status: Callable[[int], int] = lambda slot: 200
         self.gateway, self.portal = Provider(answer=self._gateway), Provider(answer=self._portal)
         self.stations = MeteoFranceObsCollector(KEY, http_client=self.portal.client())
@@ -200,10 +238,11 @@ class Scene:
             frames = [{**FRAMES["frames"][0], "epoch": self._newest() - 300 * k, "time": iso(self._newest() - 300 * k)} for k in (1, 0)]
             return httpx.Response(200, json={**FRAMES, "frames": frames})
         assert request.url.path == "/v1/rain-model/inputs"
-        return httpx.Response(self.inputs_status, content=gateway_file(self.reference, self._newest()))
+        return httpx.Response(self.inputs_status, content=gateway_file(self.reference, self._newest(), seen=self.seen))
 
     def _portal(self, request: httpx.Request) -> httpx.Response:
         slot = int(datetime.fromisoformat(request.url.params["date"]).timestamp())
+        self.asked_at.append(self.clock.time() - slot)
         status = self.portal_status(slot)
         return httpx.Response(status, json=package(self.reference, slot) if status == 200 else [])
 
@@ -231,13 +270,18 @@ async def test_each_image_is_worked_out_once_the_last_half_hour_is_known(scene: 
     assert stored == [EPOCH - 300, EPOCH, EPOCH + 300]
     slots = [request.url.params["date"] for request in scene.portal.requests]
     assert len(slots) == len(set(slots)) == 7  # one request a publication, 40 minutes
+    assert min(scene.asked_at[1:]) >= 390  # and, after the one of the start, not before the package has filled up
     asked = [request.url.path for request in scene.gateway.requests].count("/v1/rain-model/inputs")
     assert asked == 9  # one a new image
 
     with np.load(scene.files.path(EPOCH), allow_pickle=False) as z:
-        assert z["station"].tolist() == reference["station"].tolist() and z["seen"].all()
+        assert z["station"].tolist() == reference["station"].tolist() and z["seen"].tolist() == scene.seen.tolist()
         assert z["chances"].shape == (265, 4) and z["chances"].dtype == np.uint8 and int(z["gauges"]) == 247
-        np.testing.assert_allclose(z["chances"] / rs.PROBABILITY_SCALE, reference["expected_chances"], atol=0.01)
+        x = rm.inputs(points(reference), reference["radar"], scene.seen, ground(reference))
+        assert x is not None
+        expected = rm.probabilities(x)
+        assert np.abs(expected - reference["expected_chances"]).max() > 0.02  # the gauges left out change something
+        np.testing.assert_allclose(z["chances"] / rs.PROBABILITY_SCALE, expected, atol=0.01)
     assert not list(scene.files.directory.rglob("*.tmp"))
 
 
@@ -252,10 +296,16 @@ async def test_a_portal_that_fails_is_asked_three_times_a_publication(scene: Sce
     scene.portal_status = lambda slot: 500 if slot == EPOCH - 720 else 200
     stored = await scene.play(EPOCH - 3600, EPOCH + 1800)
     dates = [request.url.params["date"] for request in scene.portal.requests]
-    assert dates.count(iso(EPOCH - 720)) == rs.TRIES_PER_SLOT
+    assert dates.count(iso(EPOCH - 720)) == rs.TRIES_PER_SLOT == 3
     hole = [e for e in range(EPOCH - 1500, EPOCH + 1501, 300) if e not in stored]
     # Every image whose last half hour holds the missing package is left out, and the others are there.
     assert hole == [e for e in range(EPOCH - 1500, EPOCH + 1501, 300) if 0 <= e // 360 * 360 - 360 - (EPOCH - 720) <= 4 * 360]
+
+
+async def test_a_package_three_minutes_late_is_still_read(scene: Scene) -> None:
+    scene.portal_status = lambda slot: 404 if slot == EPOCH - 720 and scene.clock.time() < slot + 540 else 200
+    stored = await scene.play(EPOCH - 3600, EPOCH + 600)
+    assert stored == list(range(EPOCH - 2100, EPOCH + 301, 300))
 
 
 async def test_a_gateway_that_does_not_work_it_out_gives_nothing(scene: Scene) -> None:
@@ -330,6 +380,22 @@ def test_it_is_off_by_default_and_never_starts_without_its_sources(monkeypatch: 
     assert isinstance(pilot, rs.RainShadowPilot) and main.aggregator.meteofrance_obs.on_ground == pilot.memory.keep
     monkeypatch.setenv(rs.ENV_FLAG, "0")
     assert main._make_rain_shadow_pilot() is None
+
+
+def test_the_application_starts_and_stops_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    said: list[str] = []
+
+    class Pilot:
+        def start(self) -> None:
+            said.append("start")
+
+        async def stop(self) -> None:
+            said.append("stop")
+
+    monkeypatch.setattr(main, "rain_shadow_pilot", Pilot())
+    with TestClient(main.app):
+        assert said == ["start"]
+    assert said == ["start", "stop"]
 
 
 async def test_the_loop_survives_a_failure_and_stops(scene: Scene, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture) -> None:

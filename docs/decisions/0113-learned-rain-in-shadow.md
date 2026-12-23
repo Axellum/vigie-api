@@ -9,8 +9,9 @@
 The radar sees rain that does not reach the ground, and misses some that does. The owner asked whether the radar and what else is known could
 be joined into a detector of our own. The archives of Météo-France (radar and 1,700 gauges, 2020 to 2024) allow one to be learned and
 scored: on 48 days drawn at random and never used before, 12.7 % of false alarms against 32.3 % for the rule of ADR 0082 worked out again on
-the same images, for 71.5 % of the rains found against 73.9 %. Most of the gain comes from the humidity of the air and from the rain the
-neighbouring gauges just measured, which this API already reads and the gateway does not.
+the same images without its PIAF clause, for 71.5 % of the rains found against 73.9 %. About half of the gain comes from learning on the radar
+alone (22.1 % of false alarms), and half from the air at the ground and the rain the neighbouring gauges just measured, which this API
+already reads and the gateway does not.
 
 Archives are not the live data: these are checked afterwards, and complete.
 

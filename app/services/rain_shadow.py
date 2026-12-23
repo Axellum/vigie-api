@@ -46,9 +46,11 @@ ENV_FLAG = "VIGIE_RAIN_MODEL_SHADOW"
 CHECK_EVERY_S = 30.0
 SLOT_S = 360
 KEEP_SLOTS_S = 3600
-#: A publication is asked for this long after its hour at the earliest (on 2026-12-23, 99 % of the rains were in it), and this many times.
+#: A publication is asked for 6 minutes and this long after its hour (on 2026-12-23, 99 % of the rains were in it), then this many times in
+#: all, spaced: the last try is 9 minutes and a half after the hour, in time for the first image that needs it.
 SETTLED_S = 30.0
 TRIES_PER_SLOT = 3
+RETRY_S = 90.0
 KEEP_DAYS = 30
 PROBABILITY_SCALE = 200  # a stored probability is one byte, to the nearest half point
 BOX = (41.0, 51.5, -6.0, 10.5)  # south, north, west, east: metropolitan France and Corsica, as the trees were learned
@@ -95,8 +97,10 @@ class StationMemory:
 
     def keep(self, readings: Iterable[GroundReading]) -> None:
         south, north, west, east = BOX
+        now = clock.wall()
         for reading in readings:
-            if south <= reading.lat < north and west <= reading.lon < east:
+            # A station whose clock is ahead would make every true publication look old, and gone.
+            if reading.measured_utc <= now and south <= reading.lat < north and west <= reading.lon < east:
                 self._slots.setdefault(reading.measured_utc, {})[reading.station] = reading
         if self._slots:
             newest = max(self._slots)
@@ -172,7 +176,7 @@ class RainShadowPilot:
         self.files = ShadowFiles() if files is None else files
         self.memory = StationMemory()
         stations.on_ground = self.memory.keep  # every read of the package feeds the memory, whoever asked for it
-        self._tries: tuple[int, int] = (0, 0)  # the publication last asked for, and how many times
+        self._tries: tuple[int, int, float] = (0, 0, 0.0)  # the publication last asked for, how many times, and when
         self._inputs: Optional[RadarInputs] = None
         self._done = 0
         self._error = ""
@@ -219,10 +223,12 @@ class RainShadowPilot:
         slot = int(latest_6min_utc(clock.wall() - SETTLED_S).timestamp())
         if self.memory.has(slot):
             return
-        tries = self._tries[1] if self._tries[0] == slot else 0
-        if tries >= TRIES_PER_SLOT:
+        asked, tries, last = self._tries
+        if asked != slot:
+            tries = 0
+        elif tries >= TRIES_PER_SLOT or clock.wall() - last < RETRY_S:
             return
-        self._tries = (slot, tries + 1)
+        self._tries = (slot, tries + 1, clock.wall())
         try:
             await self.stations.fetch_latest(force_refresh=True)
         except Exception as error:  # counted by the collector, as any failure of the source
