@@ -742,7 +742,7 @@ database for 30 days. "No flash" is only written of a layer that was read, with 
 
 | Source | What is read | How often | Volume |
 | --- | --- | --- | --- |
-| **NOAA GFS 0.25 degree on AWS** (`noaa_gfs`), `noaa-gfs-bdp-pds.s3.amazonaws.com`, a run at least four hours and a half old | The index of a file, then 11 fields at the hour of the image and 3 two hours later, each by its range of bytes: low, middle and high clouds, wind at 700 and 925 hPa, humidity and vertical motion at 700 hPa, CAPE, water in the column | 28 hours of forecast a day, each ten minutes before the first image that needs it, 16 requests each (448 a day); five minutes after a failure, then ten, then twenty | About 11 MB an hour of forecast, 300 MB a day; 0.2 MB of each is kept in memory |
+| **NOAA GFS 0.25 degree on AWS** (`noaa_gfs`), `noaa-gfs-bdp-pds.s3.amazonaws.com`, a run at least four hours and a half old | The index of a file, then 11 fields at the hour of the image and 3 two hours later, each by its range of bytes: low, middle and high clouds, wind at 700 and 925 hPa, humidity and vertical motion at 700 hPa, CAPE, water in the column | 28 hours of forecast a day, each ten minutes before the first image that needs it, 16 requests each (448 a day); again after a failure, five minutes later or more | About 11 MB an hour of forecast, 300 MB a day; 0.2 MB of each is kept in memory |
 | **Copernicus DEM GLO-90** (`copernicus_dem`), in the repository (`app/data/rain-terrain.md`) | The height and the part of sea of each 0.02 degree | Never asked by the API | 0.6 MB, and 23 MB in memory once worked out |
 
 ## The sky: aurora

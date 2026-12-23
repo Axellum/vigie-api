@@ -16,8 +16,8 @@ GFS was not.
 
 ## Data
 
-The days and the gauges of `rain-model.md` from April 2021 on (GFS is not in the archive in this form before): 207 days, 1,821 gauges, 2,971,540 cases. The trees
-of the file were learned on all of them.
+The archives of `rain-model.md`, from April 2021 on (GFS is not in NOAA's archive in this form before): 207 days, 1,821 gauges, 2,971,540 cases. The days: 45 rainy ones,
+114 dry, middling and rainy ones, and the 48 of the test of `rain-model.md`. The trees of the file were learned on all of them.
 
 ## Scores
 
@@ -36,7 +36,7 @@ These days hold more rain than usual: compare the columns with each other, not w
 **Seen besides on the live data of December 2026**, by the trees of the file, 156 images of the 19th, 21st, 22nd and the first hours of the 23rd, 268,768 cases, with the run
 of GFS that was out: a reading, not a verdict (three days of rain, three images in four from the 22nd). False alarms where each finds 65 % of the rains:
 
-| Question | Model in service (`rain-model.npz`) | The same inputs, learned again on the same days | With the terrain and the air above |
+| Question | First model, in shadow (`rain-model.npz`) | The same inputs, learned again on the same days | With the terrain and the air above |
 | --- | ---: | ---: | ---: |
 | `now` | 28.1 % | 27.0 % | 25.8 % |
 | `0-30` | 31.2 % | 29.9 % | 28.5 % |
@@ -45,7 +45,9 @@ of GFS that was out: a reading, not a verdict (three days of rain, three images 
 
 ## Limits
 
-- The days are those the first model was learned and tested on: there is no set of days left that nobody had looked at. The live data of the shadow is that test.
+- These days all served before, in the learning, the settings or a score of an earlier trial, never for these numbers: there is no set left that nobody had looked at. The live
+  data of the shadow is that test.
 - GFS is a forecast on a 25 km grid: a shower is smaller than its cell.
-- The gauges of December were in the learning: part of that gain could come from the trees knowing the place by its terrain.
+- The gauges of December were in the learning, so the trees could know a place by its terrain. Learned again without the 578 gauges of the score, `60-90` keeps the gain:
+  55.3 % of false alarms without the terrain and the air above, 52.4 % with them.
 - The heights are those of a 2 km grid. Metropolitan France and Corsica only.

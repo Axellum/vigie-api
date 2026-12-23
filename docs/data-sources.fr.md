@@ -678,7 +678,7 @@ Aucune source nouvelle :
 
 | Source | Ce qui est lu | Fréquence | Volume |
 | --- | --- | --- | --- |
-| **GFS 0,25 degré de la NOAA sur AWS** (`noaa_gfs`), `noaa-gfs-bdp-pds.s3.amazonaws.com`, un calcul d'au moins quatre heures et demie | L'index d'un fichier, puis 11 champs à l'heure de l'image et 3 deux heures après, chacun par sa plage d'octets : nuages bas, moyens et hauts, vent à 700 et 925 hPa, humidité et mouvement vertical à 700 hPa, CAPE, eau dans la colonne | 28 heures de prévision par jour, chacune dix minutes avant la première image qui en a besoin, 16 requêtes chacune (448 par jour) ; cinq minutes après un échec, puis dix, puis vingt | Environ 11 Mo par heure de prévision, 300 Mo par jour ; 0,2 Mo de chacune restent en mémoire |
+| **GFS 0,25 degré de la NOAA sur AWS** (`noaa_gfs`), `noaa-gfs-bdp-pds.s3.amazonaws.com`, un calcul d'au moins quatre heures et demie | L'index d'un fichier, puis 11 champs à l'heure de l'image et 3 deux heures après, chacun par sa plage d'octets : nuages bas, moyens et hauts, vent à 700 et 925 hPa, humidité et mouvement vertical à 700 hPa, CAPE, eau dans la colonne | 28 heures de prévision par jour, chacune dix minutes avant la première image qui en a besoin, 16 requêtes chacune (448 par jour) ; de nouveau après un échec, cinq minutes plus tard ou davantage | Environ 11 Mo par heure de prévision, 300 Mo par jour ; 0,2 Mo de chacune restent en mémoire |
 | **Copernicus DEM GLO-90** (`copernicus_dem`), dans le dépôt (`app/data/rain-terrain.md`) | L'altitude et la part de mer de chaque 0,02 degré | Jamais demandé par l'API | 0,6 Mo, et 23 Mo en mémoire une fois calculé |
 
 ## Le ciel : les aurores

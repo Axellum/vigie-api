@@ -2,7 +2,7 @@
 
 An image is worked out as soon as it is there: the air above it must be known by then. One hour of GFS serves about twelve images; the hours of the
 images of the last quarter of an hour and of the next ten minutes are kept, nothing else. An hour that could not be read is asked again five
-minutes later, then ten, then twenty, as long as an image needs it. Until it comes, or when it never does, ``at`` says ``None``: nothing stands in for it.
+minutes later, as long as an image needs it; when the failure came after the indexes, which costs up to sixteen requests, the wait doubles each time. Until it comes, or when it never does, ``at`` says ``None``: nothing stands in for it.
 """
 
 from __future__ import annotations
@@ -23,6 +23,7 @@ CHECK_EVERY_S = 30.0
 RETRY_S = 300.0
 IMAGE_S = 300
 BEHIND_S, AHEAD_S = 900, 600
+INDEXES = 2  # the requests before the first field
 
 
 class GfsAhead:
@@ -82,8 +83,11 @@ class GfsAhead:
                 self._kept[hour] = await self.collector.hour(hour)
             except Exception:
                 # Not asked at all (the circuit is open after another hour, or the budget is short): that is not a failure of this one.
-                if self.collector.requests_total > sent:
+                cost = self.collector.requests_total - sent
+                if cost > INDEXES:
                     self._failed[hour] = (times + 1, now + RETRY_S * 2**times)
+                elif cost:  # a run that is only late: two requests at most
+                    self._failed[hour] = (times, now + RETRY_S)
                 raise
             return True
         return False

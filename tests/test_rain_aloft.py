@@ -294,11 +294,12 @@ class Source:
         self.clock, self.sky = clock, sky
         self.asked: list[tuple[float, gfs.Hour]] = []
         self.requests_total = 0
+        self.cost = 1  # requests of a read
         self.missing: Callable[[gfs.Hour], bool] = lambda hour: False
 
     async def hour(self, hour: gfs.Hour) -> np.ndarray:
         self.asked.append((self.clock.time(), hour))
-        self.requests_total += 1
+        self.requests_total += self.cost
         if self.missing(hour):
             raise CollectorUnavailableError("404")
         return np.full((1,), hour.valid) if self.sky is None else self.sky
@@ -332,8 +333,11 @@ async def test_the_hour_of_each_image_is_there_before_it_and_read_once(sim_clock
     assert all(at >= hour.run + 4.25 * 3600 for at, hour in source.asked)  # ten minutes before the first image that needs it
 
 
-async def test_an_hour_that_does_not_come_is_asked_less_and_less_often_and_nothing_stands_in(sim_clock: SimClock) -> None:
+@pytest.mark.parametrize(("cost", "tries"), [(2, [300 * k for k in range(8)]), (3, [0, 300, 900, 2100])])
+async def test_an_hour_that_does_not_come_is_asked_again_and_nothing_stands_in(sim_clock: SimClock, cost: int, tries: list[int]) -> None:
+    """Every five minutes when only its indexes were asked for, less and less often when fields were."""
     source = Source(sim_clock)
+    source.cost = cost
     late = utc("2026-12-23T12:00")
     source.missing = lambda hour: hour.valid == late and sim_clock.time() < utc("2026-12-23T11:52")
     hours = ahead.GfsAhead(source)  # type: ignore[arg-type]
@@ -343,7 +347,7 @@ async def test_an_hour_that_does_not_come_is_asked_less_and_less_often_and_nothi
         assert (hours.at(utc("2026-12-23T11:40")) is None) == (sim_clock.time() < utc("2026-12-23T11:55"))
         assert hours.at(utc("2026-12-23T11:25")) is not None or sim_clock.time() > utc("2026-12-23T11:40")  # the other hour is not touched
         sim_clock.advance(ahead.CHECK_EVERY_S)
-    assert [at - utc("2026-12-23T11:20") for at, hour in source.asked if hour.valid == late] == [0, 300, 900, 2100]
+    assert [at - utc("2026-12-23T11:20") for at, hour in source.asked if hour.valid == late] == tries
 
 
 async def test_a_quota_too_short_for_a_whole_hour_sends_nothing(sim_clock: SimClock) -> None:
@@ -453,6 +457,22 @@ async def test_without_the_air_above_the_first_chances_are_there_alone(scene: Sc
     scene.pilot.sky = ahead.GfsAhead(Source(scene.clock))  # type: ignore[arg-type]  # nothing read yet
     stored = await play(scene, None)
     assert "chances" in stored and not {"chances_aloft", "gfs_run", "gfs_hour", "seconds_aloft"} & set(stored)
+
+
+async def test_a_disk_that_fills_up_between_the_two_leaves_the_first(  # noqa: F811
+    scene: Scene, aloft: dict[str, np.ndarray], monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture  # noqa: F811
+) -> None:
+    write = scene.files.write
+
+    def full(epoch: int, **arrays: Any) -> None:
+        if "chances_aloft" in arrays:
+            raise OSError("disk full")
+        write(epoch, **arrays)
+
+    monkeypatch.setattr(scene.files, "write", full)
+    stored = await play(scene, aloft["sky"])
+    assert "chances" in stored and "chances_aloft" not in stored
+    assert "the terrain and the air above were left out" in caplog.text
 
 
 async def test_a_failure_of_the_second_calculation_costs_nothing_to_the_first(scene: Scene, caplog: pytest.LogCaptureFixture) -> None:  # noqa: F811

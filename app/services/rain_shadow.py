@@ -29,7 +29,7 @@ import os
 import time
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from typing import Optional
+from typing import Any, Optional
 
 import numpy as np
 
@@ -229,7 +229,7 @@ class RainShadowPilot:
             return False
         chances = np.rint(rain_model.probabilities(x) * PROBABILITY_SCALE).astype(np.uint8)
         gauges = int(np.isfinite(ground.rain_mm.sum(axis=0)).sum())
-        first = {
+        first: dict[str, Any] = {
             "station": radar.points.station.astype(np.int32),
             "chances": chances,
             "seen": radar.seen,
@@ -238,31 +238,31 @@ class RainShadowPilot:
             "seconds": time.perf_counter() - started,
         }
         self.files.write(radar.epoch, **first)
-        second = self._aloft(radar, x)  # once the first one is safe
-        if second:
-            self.files.write(radar.epoch, **first, **second)
+        self._add_aloft(radar, x, first)
         return True
 
-    def _aloft(self, radar: RadarInputs, x: np.ndarray) -> dict[str, np.ndarray | float]:
-        """The second calculation, or nothing: what goes wrong in it never costs the first one."""
+    def _add_aloft(self, radar: RadarInputs, x: np.ndarray, first: dict[str, Any]) -> None:
+        """The second calculation, added to the file once the first one is in it: what goes wrong here never costs the first."""
         above = None if self.sky is None else self.sky.at(radar.epoch)
         if above is None:
-            return {}
+            return
         hour, fields = above
         started = time.perf_counter()
         try:
             motion = (radar.inputs[:, c].astype(np.float64) for c in (rain_model.NORTH_COLUMN, rain_model.EAST_COLUMN))
             more = rain_aloft.inputs(radar.points.lat, radar.points.lon, *motion, fields, rain_aloft.load_terrain())
             chances = rain_model.probabilities(np.concatenate([x, more], axis=1), rain_aloft.MODEL_FILE)
+            self.files.write(
+                radar.epoch,
+                **first,
+                chances_aloft=np.rint(chances * PROBABILITY_SCALE).astype(np.uint8),
+                gfs_run=hour.run,
+                gfs_hour=hour.valid,
+                seconds_aloft=time.perf_counter() - started,
+            )
         except Exception as error:
             if repr(error) != self._aloft_error:  # said once, not at each image
                 logger.warning("learned rain, in shadow: the terrain and the air above were left out", exc_info=True)
             self._aloft_error = repr(error)
-            return {}
-        self._aloft_error = ""
-        return {
-            "chances_aloft": np.rint(chances * PROBABILITY_SCALE).astype(np.uint8),
-            "gfs_run": hour.run,
-            "gfs_hour": hour.valid,
-            "seconds_aloft": time.perf_counter() - started,
-        }
+        else:
+            self._aloft_error = ""
