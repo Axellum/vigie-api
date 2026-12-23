@@ -1,0 +1,77 @@
+{
+ "id": "195003544801476373202612220519_fea1-2461",
+ "type": "Feature",
+ "geometry": {
+  "type": "Polygon",
+  "coordinates": [
+   [
+    [
+     -125.55473828,
+     66.985978
+    ],
+    [
+     -125.54543967,
+     67.04442717
+    ],
+    [
+     -125.7166569,
+     67.18161689
+    ],
+    [
+     -126.09772951,
+     67.24242732
+    ],
+    [
+     -126.50382608,
+     67.18612254
+    ],
+    [
+     -126.68747734,
+     67.04120853
+    ],
+    [
+     -126.55824391,
+     66.88902079
+    ],
+    [
+     -126.14498163,
+     66.81018777
+    ],
+    [
+     -125.74252835,
+     66.86280717
+    ],
+    [
+     -125.55473828,
+     66.985978
+    ]
+   ]
+  ]
+ },
+ "properties": {
+  "alert_code": "BZW",
+  "alert_type": "warning",
+  "alert_name_en": "blizzard warning",
+  "alert_name_fr": "avertissement de blizzard",
+  "alert_short_name_en": "Blizzard",
+  "alert_short_name_fr": "Blizzard",
+  "publication_datetime": "2026-12-22T21:32:50.226Z",
+  "expiration_datetime": "2026-12-23T13:32:50.226Z",
+  "validity_datetime": "2026-12-23T18:00:00.000Z",
+  "event_end_datetime": "2026-12-24T18:00:00.000Z",
+  "alert_text_en": "Blizzard conditions with poor visibility in snow and blowing snow are possible Wednesday into Thursday morning.\n\nStrong southeast winds will develop late Wednesday morning. Gusts up to 80 km/h are expected. These strong winds will cause poor visibility in blowing snow.\n\nSome light falling snow Wednesday evening and Thursday morning will further reduce visibilities.\n\nConditions are expected to improve late Thursday morning as winds ease.\n\nTravel will likely be hazardous.\n\nLimit travel and outdoor activities, if possible.\n\nBlizzard warnings are issued when widespread poor visibility in blowing snow is expected.\n\nPlease continue to monitor alerts and forecasts issued by Environment Canada. To report severe weather, send an email to NTstorm@ec.gc.ca, call 1-800-239-0484 or post reports on social media using #NTStorm.",
+  "alert_text_fr": "Il y a un risque de blizzard réduisant la visibilité sous la neige et dans la poudrerie de mercredi à jeudi matin.\n\nDes vents forts du sud-est se lèveront tard mercredi matin. On prévoit des rafales jusqu'à 80 km/h. Ces vents forts réduiront la visibilité dans la poudrerie.\n\nIl tombera un peu de faible neige mercredi soir et jeudi matin, ce qui réduira davantage la visibilité.\n\nLes conditions devraient s'améliorer tard jeudi matin à mesure que les vents faibliront.\n\nLes déplacements seront probablement dangereux.\n\nLimitez les déplacements et les activités en plein air, si possible.\n\nUn avertissement de blizzard est émis lorsqu’on prévoit une visibilité réduite généralisée dans la poudrerie.\n\nVeuillez continuer à surveiller les alertes et les prévisions émises par Environnement Canada. Pour signaler du temps violent, envoyez un courriel à meteoNT@ec.gc.ca, appelez au 1-800-239-0484 ou publiez un message sur les réseaux sociaux en utilisant #NTMeteo.",
+  "risk_colour_en": "yellow",
+  "risk_colour_fr": "jaune",
+  "confidence_en": "High",
+  "confidence_fr": "élevée",
+  "impact_en": "Moderate",
+  "impact_fr": "modéré",
+  "feature_name_en": "Colville Lake",
+  "feature_name_fr": "Colville Lake",
+  "province": "NT",
+  "status_en": "changed_from",
+  "status_fr": "remplace",
+  "feature_id": "fea1-2461"
+ }
+}

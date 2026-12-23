@@ -18,7 +18,10 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from typing import Any, Literal, Optional
+
+from app import clock
 
 # What separates two credits in one ``attribution`` string.
 SEPARATOR = " | "
@@ -47,6 +50,11 @@ class Credit:
     text: str
     wording: Wording
 
+    @property
+    def shown(self) -> str:
+        """The text as it is shown: ``[Year]``, the word of the Copernicus licence, is the current year (UTC)."""
+        return self.text.replace("[Year]", str(datetime.fromtimestamp(clock.wall(), tz=timezone.utc).year))
+
 
 CREDITS: dict[str, Credit] = {
     credit.key: credit
@@ -67,7 +75,9 @@ CREDITS: dict[str, Credit] = {
         Credit(
             "cams",
             "CAMS (through Open-Meteo Air Quality)",
-            "Air quality: CAMS ENSEMBLE data provider (Copernicus Atmosphere Monitoring Service)",
+            "Air quality: CAMS ENSEMBLE data provider (Copernicus Atmosphere Monitoring Service). Contains modified Copernicus "
+            "Atmosphere Monitoring Service information [Year]; neither the European Commission nor ECMWF is responsible for any use "
+            "that may be made of it",
             "provider",
         ),
         Credit(
@@ -964,7 +974,7 @@ MARINE_SEA_TEMPERATURE = ("copernicus_ocean",)
 
 def credit_text(*keys: str) -> str:
     """The text of the credits ``keys``, in order, without repeats. An unknown key is a bug and raises ``KeyError``."""
-    return merge_credits(*(CREDITS[key].text for key in keys)) or ""
+    return merge_credits(*(CREDITS[key].shown for key in keys)) or ""
 
 
 def merge_credits(*texts: Optional[str]) -> Optional[str]:
@@ -990,7 +1000,7 @@ def hazard_credit(hazard_id: str, sources: Iterable[str]) -> Optional[str]:
         for name in str(source).split("+"):
             key = HAZARD_SOURCE_CREDITS.get(name.strip())
             if key is not None:
-                texts.append(CREDITS[key].text)
+                texts.append(CREDITS[key].shown)
     return merge_credits(*texts)
 
 
@@ -1001,7 +1011,7 @@ def place_credit(sources: Iterable[str]) -> Optional[str]:
         for name in str(source).split("+"):
             key = PLACE_SOURCE_CREDITS.get(name.strip()) or HAZARD_SOURCE_CREDITS.get(name.strip())
             if key is not None:
-                texts.append(CREDITS[key].text)
+                texts.append(CREDITS[key].shown)
     return merge_credits(*texts)
 
 
