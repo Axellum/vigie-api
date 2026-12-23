@@ -139,11 +139,11 @@ def test_a_weather_entity_ready_after_vigie_is_followed_as_soon_as_home_assistan
     got = forecast(r"""
 const card = await newCard(config); asked.length = 0;
 card.hass = hassOf('STARTING'); refuse = NOT_YET; late.add(FORECAST); await back();
-await turn(4000); refuse = null; await turn(8000); late.clear(); await turn(8000);
+await turn(4000); refuse = null; await turn(16000); late.clear();
 card.hass = hassOf('RUNNING'); await breathe();
 return { asks: at(FORECAST), followed: forecasts() };
 """)
-    assert got["followed"] == 1 and got["asks"][-1] <= 20
+    assert got["followed"] == 1 and got["asks"][-1] == 20
 
 
 def test_four_lists_refused_together_wait_once() -> None:

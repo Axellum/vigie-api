@@ -855,8 +855,8 @@ un vrai Home Assistant (`tools/card_in_home_assistant.py`).
 - **Les mots sont ceux de l'émetteur.** Seul le titre est gardé dans les attributs, dans une seule langue ; l'API les a tous.
 - **La première lecture est la référence.** Après un redémarrage de Home Assistant, une vigilance déjà en vigueur ne déclenche
   pas `new`.
-- **Diagnostics** (les trois points de l'entrée, *Download diagnostics*) masquent les coordonnées et l'adresse de l'instance, et
-  gardent les vigilances telles que lues ; leur zone est le nom d'une région.
+- **Diagnostics** (les trois points de l'entrée, *Download diagnostics*) masquent le titre de l'entrée, les coordonnées et
+  l'adresse de l'instance, et gardent les vigilances telles que lues ; leur zone est le nom d'une région.
 - **Les séismes ne sont pas des vigilances.** Une magnitude dit la force d'un séisme, pas ce qu'il a fait là où vous êtes. Les
   flux ne listent rien sous la magnitude 4,5, l'USGS garde le dernier jour et l'EMSC ses 40 derniers événements ; un séisme
   qu'ils ne listent plus vient de l'historique que l'instance a gardé, si bien qu'une instance démarrée récemment en connaît

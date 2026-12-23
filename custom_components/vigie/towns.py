@@ -573,7 +573,9 @@ class TownsReader:
         except VigieRateLimitedError as err:
             self._not_before = self._clock() + max(GAP_S, err.retry_after_s or 60)
             return
-        except VigieError:
+        except VigieError as err:
+            if err.retry_after_s is not None:  # a 503 that says when to come back: nothing is sent, nor counted, until then
+                self._not_before = self._clock() + max(GAP_S, err.retry_after_s)
             for cell in due:  # what was read before stays shown; asked again after a minute
                 _, weather, asked = self._cells[cell]
                 self._cells[cell] = (now - FRESH_S + RETRY_S if weather is not None else now, weather, asked)

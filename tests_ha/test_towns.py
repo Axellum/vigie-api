@@ -186,6 +186,34 @@ async def test_a_429_never_shortens_the_gap_and_without_a_retry_after_waits_a_mi
     assert len(client.asked) == 2
 
 
+@pytest.mark.parametrize("limited", [True, False])
+async def test_a_wait_asked_is_counted_from_the_answer_and_costs_nothing_meanwhile(
+    reader: tuple[TownsReader, FakeClient, Clock], limited: bool
+) -> None:
+    towns, client, clock = reader
+    error = VigieRateLimitedError("/v1/points: HTTP 429", 600) if limited else VigieConnectionError("/v1/points: HTTP 503")
+    error.retry_after_s = 600
+    answered = client.points
+
+    async def slow(*args: Any, **kwargs: Any) -> Any:
+        clock.now += 5  # the instance takes its time to say so
+        return await answered(*args, **kwargs)
+
+    client.points = slow  # type: ignore[method-assign]
+    client.error = error
+    await towns.read(CELLS[:1])
+    until = clock.now + 600
+    while clock.now < until - 60:
+        clock.now += 60
+        await towns.read(CELLS[:1])
+    clock.now = until - 1
+    await towns.read(CELLS[:1])
+    assert len(client.asked) == 1 and len(towns._sent) == 1
+    clock.now = until
+    await towns.read(CELLS[:1])
+    assert len(client.asked) == 2
+
+
 async def test_a_failed_request_keeps_what_was_read_and_tries_again_a_minute_later(reader: tuple[TownsReader, FakeClient, Clock]) -> None:
     towns, client, clock = reader
     await towns.read(CELLS[:1])
