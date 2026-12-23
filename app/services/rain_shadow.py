@@ -1,0 +1,257 @@
+"""The learned rain, worked out in shadow: at each radar image, at the public rain gauges of France, stored and served to nobody (ADR 0113).
+
+On when ``VIGIE_RAIN_MODEL_SHADOW`` is ``1`` / ``true`` / ``yes`` / ``on`` (off by default: nothing is read, nothing is imported). It
+needs the gateway (``VIGIE_METEO_GATEWAY_URL``, with its own shadow on) and the key of the stations (``VIGIE_METEOFRANCE_OBS_API_KEY``).
+
+Every ``CHECK_EVERY_S`` the pilot:
+
+1. makes sure the 6-minute package of the stations is read once for each publication, through the same collector and the same cache as
+   the rest of the API: 240 requests a day in all, whoever asks for them. It keeps the last rains in memory;
+2. asks the gateway, when its list of images shows a new one, what the radar sees around each gauge (``rain_inputs``);
+3. works out the four probabilities (``app/services/rain_model.py``) in a thread and writes them to
+   ``rain-shadow/<day>/<end of the image, UTC seconds>.npz``, next to the database.
+
+What is missing stays missing: without the five rains of the last 30 minutes (after a start, or a package that did not come), or
+without the image, that image has no file.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import io
+import logging
+import math
+import os
+import shutil
+import time
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Optional
+
+import numpy as np
+
+from app import clock
+from app.collectors.meteofrance_obs import GroundReading, MeteoFranceObsCollector, latest_6min_utc
+from app.collectors.meteofrance_radar import MeteoFranceRadarCollector
+from app.services import rain_model
+from app.services.station_wind import names
+from app.services.storage_wal import default_db_path
+
+logger = logging.getLogger(__name__)
+
+ENV_FLAG = "VIGIE_RAIN_MODEL_SHADOW"
+CHECK_EVERY_S = 30.0
+SLOT_S = 360
+KEEP_SLOTS_S = 3600
+#: A publication is asked for this long after its hour at the earliest (on 2026-12-23, 99 % of the rains were in it), and this many times.
+SETTLED_S = 30.0
+TRIES_PER_SLOT = 3
+KEEP_DAYS = 30
+PROBABILITY_SCALE = 200  # a stored probability is one byte, to the nearest half point
+BOX = (41.0, 51.5, -6.0, 10.5)  # south, north, west, east: metropolitan France and Corsica, as the trees were learned
+
+
+def enabled(env: Optional[Mapping[str, str]] = None) -> bool:
+    """Whether the instance's owner turned the shadow on (off by default)."""
+    return (os.environ if env is None else env).get(ENV_FLAG, "0").strip().lower() in {"1", "true", "yes", "on"}
+
+
+@dataclass(frozen=True)
+class RadarInputs:
+    """What the radar sees around each gauge, for one image."""
+
+    epoch: int
+    points: rain_model.Points
+    inputs: np.ndarray
+    seen: np.ndarray
+
+
+def _altitudes(stations: Iterable[int]) -> np.ndarray:
+    known = names()
+    found = (known.get(f"{number:08d}", (None, None))[1] for number in stations)
+    return np.array([math.nan if alt is None else float(alt) for alt in found])
+
+
+def parse_radar_inputs(body: bytes) -> RadarInputs:
+    """The gateway's ``.npz``. Raises ``ValueError`` when it is not what the trees expect: the order of its columns is a contract."""
+    with np.load(io.BytesIO(body), allow_pickle=False) as z:
+        epoch, station = int(z["epoch"]), z["station"].astype(np.int64)
+        lat, lon = z["lat"].astype(np.float64), z["lon"].astype(np.float64)
+        inputs, seen = z["inputs"].astype(np.float32), z["seen"].astype(bool)
+    n = len(station)
+    if inputs.shape != (n, rain_model.RADAR_INPUTS) or not lat.shape == lon.shape == seen.shape == (n,) or not np.isfinite(inputs).all():
+        raise ValueError(f"unexpected inputs of the learned rain: {inputs.shape} for {n} gauges")
+    return RadarInputs(epoch, rain_model.Points(station, lat, lon, _altitudes(station.tolist())), inputs, seen)
+
+
+class StationMemory:
+    """The packages of the last hour, by publication: enough for the rain of the last 30 minutes."""
+
+    def __init__(self) -> None:
+        self._slots: dict[int, dict[int, GroundReading]] = {}
+
+    def keep(self, readings: Iterable[GroundReading]) -> None:
+        south, north, west, east = BOX
+        for reading in readings:
+            if south <= reading.lat < north and west <= reading.lon < east:
+                self._slots.setdefault(reading.measured_utc, {})[reading.station] = reading
+        if self._slots:
+            newest = max(self._slots)
+            for slot in [s for s in self._slots if s < newest - KEEP_SLOTS_S]:
+                del self._slots[slot]
+
+    def has(self, slot: int) -> bool:
+        return slot in self._slots
+
+    def ground(self, epoch: int) -> Optional[rain_model.Ground]:
+        """What the stations had measured 6 minutes at least before the image, as in the learning; ``None`` when a package is missing."""
+        last = epoch // SLOT_S * SLOT_S - SLOT_S
+        slots = [self._slots.get(last - k * SLOT_S) for k in range(rain_model.SLOTS)]
+        if any(slot is None for slot in slots):
+            return None
+        newest = slots[0]
+        assert newest is not None
+        rows = list(newest.values())
+        station = [row.station for row in rows]
+        rain = [[slot[s].rain_mm if s in slot else math.nan for s in station] for slot in slots if slot is not None]
+        return rain_model.Ground(
+            station=np.array(station, np.int64),
+            lat=np.array([row.lat for row in rows]),
+            lon=np.array([row.lon for row in rows]),
+            alt_m=_altitudes(station),
+            rain_mm=np.array(rain, np.float64),
+            temp_c=np.array([row.temp_c for row in rows], np.float64),
+            humidity_pct=np.array([row.humidity_pct for row in rows], np.float64),
+            wind_ms=np.array([row.wind_ms for row in rows], np.float64),
+        )
+
+
+class ShadowFiles:
+    """One small file per image, by day. Only folders named as a day are ever removed."""
+
+    def __init__(self, directory: Optional[Path] = None, keep_days: int = KEEP_DAYS) -> None:
+        self.directory = default_db_path().resolve().parent / "rain-shadow" if directory is None else directory
+        self.keep_days = keep_days
+
+    def path(self, epoch: int) -> Path:
+        return self.directory / datetime.fromtimestamp(epoch, tz=timezone.utc).strftime("%Y-%m-%d") / f"{epoch}.npz"
+
+    def write(self, epoch: int, **arrays: Any) -> None:
+        self.purge(epoch)  # before writing: a full disk gets room again even when the write fails
+        target = self.path(epoch)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        part = target.with_name(f"{target.name}.{os.getpid()}.tmp")
+        try:
+            with part.open("wb") as handle:
+                np.savez_compressed(handle, **arrays)
+            os.replace(part, target)
+        except BaseException:
+            with contextlib.suppress(OSError):
+                part.unlink()
+            raise
+
+    def purge(self, now: float) -> None:
+        if not self.directory.is_dir():
+            return
+        oldest = int(now // 86400) - self.keep_days
+        for day in self.directory.iterdir():
+            with contextlib.suppress(ValueError):
+                if datetime.strptime(day.name, "%Y-%m-%d").replace(tzinfo=timezone.utc).timestamp() // 86400 < oldest:
+                    shutil.rmtree(day, ignore_errors=True)
+
+
+class RainShadowPilot:
+    """Works out each new image while the application runs."""
+
+    def __init__(self, radar: MeteoFranceRadarCollector, stations: MeteoFranceObsCollector, files: Optional[ShadowFiles] = None) -> None:
+        self.radar = radar
+        self.stations = stations
+        self.files = ShadowFiles() if files is None else files
+        self.memory = StationMemory()
+        stations.on_ground = self.memory.keep  # every read of the package feeds the memory, whoever asked for it
+        self._tries: tuple[int, int] = (0, 0)  # the publication last asked for, and how many times
+        self._inputs: Optional[RadarInputs] = None
+        self._done = 0
+        self._error = ""
+        self._task: Optional[asyncio.Task[None]] = None
+
+    def start(self) -> None:
+        if self._task is None or self._task.done():
+            self._task = asyncio.get_running_loop().create_task(self._loop())
+
+    async def stop(self) -> None:
+        if self._task is not None:
+            self._task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await self._task
+            self._task = None
+
+    async def _loop(self) -> None:
+        while True:
+            try:
+                await self.check()
+                self._error = ""
+            except asyncio.CancelledError:
+                raise
+            except Exception as error:  # an experiment never stops the API (rule 3); the next check tries again
+                if repr(error) != self._error:  # said once, not twice a minute
+                    logger.warning("learned rain, in shadow: an image could not be worked out", exc_info=True)
+                self._error = repr(error)
+            await asyncio.sleep(CHECK_EVERY_S)
+
+    async def check(self) -> bool:
+        """One turn. True when an image was worked out and stored."""
+        await self._read_stations()
+        await self._read_radar()
+        inputs = self._inputs
+        if inputs is None or inputs.epoch <= self._done:
+            return False
+        ground = self.memory.ground(inputs.epoch)
+        if ground is None:  # tried again at the next turn: the last package may still come
+            return False
+        self._done = inputs.epoch  # before the work: an image that fails is not worked out again every 30 seconds
+        return bool(await clock.run_blocking(self._work_out, inputs, ground))
+
+    async def _read_stations(self) -> None:
+        slot = int(latest_6min_utc(clock.wall() - SETTLED_S).timestamp())
+        if self.memory.has(slot):
+            return
+        tries = self._tries[1] if self._tries[0] == slot else 0
+        if tries >= TRIES_PER_SLOT:
+            return
+        self._tries = (slot, tries + 1)
+        try:
+            await self.stations.fetch_latest(force_refresh=True)
+        except Exception as error:  # counted by the collector, as any failure of the source
+            logger.info("learned rain, in shadow: no package of the stations (%s)", self.stations.redact(str(error)))
+
+    async def _read_radar(self) -> None:
+        frames = await self.radar.frames()
+        if frames is None or not frames.epochs:
+            return
+        if self._inputs is not None and max(frames.epochs) <= self._inputs.epoch:
+            return
+        body = await self.radar.rain_inputs()
+        if body is not None:
+            self._inputs = await clock.run_blocking(parse_radar_inputs, body)
+
+    def _work_out(self, radar: RadarInputs, ground: rain_model.Ground) -> bool:
+        started = time.perf_counter()
+        x = rain_model.inputs(radar.points, radar.inputs, radar.seen, ground)
+        if x is None:
+            return False
+        chances = np.rint(rain_model.probabilities(x) * PROBABILITY_SCALE).astype(np.uint8)
+        gauges = int(np.isfinite(ground.rain_mm.sum(axis=0)).sum())
+        self.files.write(
+            radar.epoch,
+            station=radar.points.station.astype(np.int32),
+            chances=chances,
+            seen=radar.seen,
+            gauges=gauges,
+            computed_at=clock.wall(),
+            seconds=time.perf_counter() - started,
+        )
+        return True

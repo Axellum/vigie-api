@@ -455,6 +455,16 @@ class MeteoFranceRadarCollector(BaseCollector[RadarFrames]):
         self._nowcast_cache = (clock.monotonic() + TTL_SECONDS, parsed)
         return parsed
 
+    async def rain_inputs(self) -> Optional[bytes]:
+        """What the radar sees around each public rain gauge at the gateway's last image (``.npz``), for the learned rain worked out in
+        shadow (ADR 0113); ``None`` when the gateway does not work it out, or fails. Never an answer to a client."""
+        try:
+            response = await self._get(self._http_client(), f"{self.base_url}/v1/rain-model/inputs", follow_redirects=False)
+            response.raise_for_status()
+        except Exception:
+            return None
+        return response.content
+
     async def tile(self, epoch: int, z: int, x: int, y: int, area: str = FRANCE) -> Optional[bytes]:
         """The PNG of a tile, in the classes of the legend, of the image of an area ending at ``epoch``: ``None`` when the gateway has no such image; raises when it fails."""
         body, _ = await self.tile_with_status(epoch, z, x, y, area)

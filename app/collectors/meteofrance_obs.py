@@ -9,7 +9,8 @@ Why we read the whole national package at once:
 - One request every ``TTL_SECONDS`` (360 s = 6 minutes, the cadence of the network) serves every surf spot and coastal query,
   using at most 10 requests per hour out of the 50 requests per minute allowed on the free plan.
 - Only records that carry a 10 m wind speed (``ff``) are kept, so a closer station that has no anemometer (or whose anemometer
-  is down) never hides a nearby coastal wind station.
+  is down) never hides a nearby coastal wind station. The others (more than half of the rain gauges) are read by ``parse_ground``
+  only, for the learned rain worked out in shadow (ADR 0113), from the same answer.
 
 Units in the upstream JSON package and how Vigie converts them:
 
@@ -29,12 +30,14 @@ single Météo-France portal token subscribed to both ``DPVigilance`` and ``DPPa
 
 from __future__ import annotations
 
+import logging
+import math
 import os
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from typing import Any, Optional
+from typing import Any, NamedTuple, Optional
 
 import httpx
 
@@ -45,6 +48,7 @@ PAQUET_URL = "https://public-api.meteofrance.fr/public/DPPaquetObs/v2/paquet/sta
 KEY_ENV = "VIGIE_METEOFRANCE_OBS_API_KEY"
 FALLBACK_KEY_ENV = "VIGIE_METEOFRANCE_API_KEY"
 TTL_SECONDS = 360
+log = logging.getLogger(__name__)
 _KEY_SHAPE = re.compile(r"^[A-Za-z0-9._\-+/=]{16,}$")
 
 
@@ -77,6 +81,19 @@ class StationReading:
 
 
 Readings = dict[str, StationReading]
+
+
+class GroundReading(NamedTuple):
+    """The rain and the air of one station over 6 minutes, with or without an anemometer. ``NaN``: the station did not give it."""
+
+    station: int
+    measured_utc: int
+    lat: float
+    lon: float
+    rain_mm: float
+    temp_c: float
+    humidity_pct: float
+    wind_ms: float
 
 
 @dataclass(frozen=True)
@@ -202,8 +219,40 @@ def parse_latest(payload: Any) -> Readings:
     return readings
 
 
+def _between(raw: Any, low: float, high: float) -> float:
+    value = optional_float(raw)
+    return value if value is not None and low <= value <= high else math.nan
+
+
+def parse_ground(payload: Any) -> list[GroundReading]:
+    """Every station of the package that has a number, a position and a time, whatever it measures."""
+    readings: list[GroundReading] = []
+    for row in _extract_rows(payload):
+        raw_id = str(row.get("geo_id_insee") or "").strip()
+        measured_utc = _parse_iso_utc(row.get("validity_time"))
+        lat, lon = _position(row)
+        if not raw_id.isdigit() or measured_utc is None or lat is None or lon is None:
+            continue
+        readings.append(
+            GroundReading(
+                station=int(raw_id),
+                measured_utc=measured_utc,
+                lat=lat,
+                lon=lon,
+                rain_mm=_between(row.get("rr_per"), 0.0, 100.0),
+                temp_c=_between(row.get("t"), 150.0, 350.0) - 273.15,
+                humidity_pct=_between(row.get("u"), 0.0, 100.0),
+                wind_ms=_between(row.get("ff"), 0.0, 120.0),
+            )
+        )
+    return readings
+
+
 class MeteoFranceObsCollector(BaseCollector[Readings]):
     """Latest 6-minute observations of Météo-France ground stations (``DPPaquetObs/v2``)."""
+
+    # Told of every package read, whoever asked for it (the learned rain in shadow, ADR 0113); ``None``: nobody listens.
+    on_ground: Optional[Callable[[list[GroundReading]], None]] = None
 
     # One publication more; each reading carries its time (ADR 0112).
     refresh_behind_s = float(TTL_SECONDS)
@@ -221,8 +270,8 @@ class MeteoFranceObsCollector(BaseCollector[Readings]):
         self._key = api_key
         self.secrets = (api_key,)
 
-    async def fetch_latest(self) -> LatestStations:
-        res = await self.fetch_ex(cache_key="infrahoraire_6m")
+    async def fetch_latest(self, force_refresh: bool = False) -> LatestStations:
+        res = await self.fetch_ex(cache_key="infrahoraire_6m", force_refresh=force_refresh)
         return LatestStations(readings=res.value, stale=res.stale)
 
     async def _collect(self, client: httpx.AsyncClient, **kwargs: Any) -> Readings:
@@ -235,5 +284,12 @@ class MeteoFranceObsCollector(BaseCollector[Readings]):
             if resp.status_code == 404 and attempt == 0:
                 continue
             resp.raise_for_status()
-            return parse_latest(resp.json())
+            payload = resp.json()
+            readings = parse_latest(payload)
+            if self.on_ground is not None:
+                try:
+                    self.on_ground(parse_ground(payload))
+                except Exception:  # an experiment that fails takes nothing from the answer
+                    log.warning("the listener of the station package failed", exc_info=True)
+            return readings
         raise RuntimeError("unreachable")

@@ -714,6 +714,16 @@ How a run becomes levels (local days of UTC+3, the 90 % quantile of a province's
 table `prealert_tr_levels` of the database. `tools/backtest_prealert_tr.py` computes the same on past runs of the AWS archives.
 
 
+## Learned rain in France (worked out in shadow, off by default, shown to nobody)
+
+`VIGIE_RAIN_MODEL_SHADOW=1` works out, at each radar image, the rain at the ground and the chances of rain over 90 minutes at the public gauges
+([ADR 0113](decisions/0113-learned-rain-in-shadow.md); `app/services/rain_shadow.py`; data, scores and limits in `app/data/rain-model.md`). No new source:
+
+| Source | What is read | How often, and why | Requests |
+| --- | --- | --- | --- |
+| **Météo-France `DPPaquetObs/v2`** (`meteofrance_obs`), the package the stations already come from | The 6-minute rain, temperature, humidity and wind of every station, with or without an anemometer | Once each publication, 6 minutes and a half after its hour, in the cache of the other readers (three tries at most when it fails) | 240 a day in all, instead of only when a client asks |
+| **vigie-meteo gateway** (`meteofrance_radar`) | `GET /v1/rain-model/inputs`: what the radar sees around each gauge at the last image, about 100 KB | Once each new image of its list, every 5 minutes | None to Météo-France |
+
 ## The sky: aurora
 
 `GET /v1/sky/aurora` and `GET /v1/sky/aurora.geojson` ([ADR 0013](decisions/0013-aurora-estimate.md)). Four SWPC files, one copy each for

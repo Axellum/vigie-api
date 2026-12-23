@@ -649,6 +649,17 @@ La façon dont une exécution devient des niveaux (jours locaux à UTC+3, le qua
 table `prealert_tr_levels` de la base de données. `tools/backtest_prealert_tr.py` calcule la même chose sur des exécutions passées des archives AWS.
 
 
+## Pluie apprise en France (calculée en ombre, coupée par défaut, montrée à personne)
+
+`VIGIE_RAIN_MODEL_SHADOW=1` calcule, à chaque image radar, la pluie au sol et les chances de pluie sur 90 minutes aux pluviomètres publics
+([ADR 0113](decisions/0113-learned-rain-in-shadow.md) (en anglais) ; `app/services/rain_shadow.py` ; données, notes et limites dans `app/data/rain-model.md`).
+Aucune source nouvelle :
+
+| Source | Ce qui est lu | Quand, et pourquoi | Requêtes |
+| --- | --- | --- | --- |
+| **`DPPaquetObs/v2` de Météo-France** (`meteofrance_obs`), le paquet d'où viennent déjà les stations | La pluie de 6 minutes, la température, l'humidité et le vent de chaque station, avec ou sans anémomètre | Une fois par publication, 6 minutes et demie après son heure, dans le cache des autres lecteurs (trois essais au plus en cas de panne) | 240 par jour en tout, au lieu de seulement quand un client le demande |
+| **Passerelle vigie-meteo** (`meteofrance_radar`) | `GET /v1/rain-model/inputs` : ce que le radar voit autour de chaque pluviomètre à la dernière image, environ 100 Ko | Une fois par nouvelle image de sa liste, toutes les 5 minutes | Aucune à Météo-France |
+
 ## Le ciel : les aurores
 
 `GET /v1/sky/aurora` et `GET /v1/sky/aurora.geojson` ([ADR 0013](decisions/0013-aurora-estimate.md) (en anglais)). Quatre fichiers du SWPC, une copie chacun pour
