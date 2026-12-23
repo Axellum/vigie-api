@@ -25,6 +25,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import math
+import random
 import time
 import unicodedata
 from collections import OrderedDict
@@ -42,7 +43,7 @@ from homeassistant.core import CALLBACK_TYPE, HomeAssistant
 from homeassistant.helpers.event import async_track_utc_time_change
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .api import VigieClient, VigieError, VigieNotFoundError
+from .api import VigieClient, VigieError, VigieNotFoundError, later, update_wait_s
 from .const import (
     ACTIVITIES_KEEP,
     ACTIVITIES_REFRESH,
@@ -84,6 +85,7 @@ from .const import (
     POLLEN_INDEX_REFRESH,
     RAIN_NOW_MINUTES,
     RAIN_NOW_SECOND,
+    RAIN_NOW_SPREAD_S,
     RISKS_KEEP,
     RISKS_REFRESH,
     SARGASSUM_GASES_KEEP,
@@ -96,6 +98,8 @@ from .const import (
     SKI_AREAS_REFRESH,
     SKI_RUNS_REFRESH,
     SKI_RUNS_SHOWN,
+    SLOW_RETRY_MAX_S,
+    SLOW_RETRY_MIN_S,
     SOIL_MOISTURE_KEEP,
     SOIL_MOISTURE_REFRESH,
     SPOTS_KEEP,
@@ -640,7 +644,8 @@ class _Seldom:
 
 class _Slow:
     """A part read far less often than the weather: kept for ``period``; a 404 is kept as "nothing there" for the same time; a
-    failure keeps the last value and is asked again at the next read.
+    failure keeps the last value and is asked again at the first read after a wait, longer each time (``SLOW_RETRY_MIN_S``, or what the
+    instance asked).
 
     Past its period but within ``keep`` (ours, longer than the period for the parts a page can draw a while longer), the last
     value is served at once and read again in the background when the owner gives a way to run it (``spawn``); without one,
@@ -658,12 +663,17 @@ class _Slow:
         self.on_read: Callable[[], None] | None = None
         self._spawn = spawn
         self._again: Any = None  # the read in the background, while it runs
+        self._wait_s = 0.0  # the wait after the last failure, 0 after a read
+        self._not_before = 0.0  # monotonic
 
     async def get(self, fetch: Callable[[], Awaitable[Any]]) -> Any:
         if self.read_at is not None:
             age = time.monotonic() - self.read_at
             if age < self.period_s:
                 return self.value
+        if self._wait_s and time.monotonic() < self._not_before:
+            return self.value
+        if self.read_at is not None:
             if self._spawn is not None and age < self.keep_s:
                 if self._again is None or self._again.done():
                     self._again = self._spawn(self._read(fetch))
@@ -677,7 +687,10 @@ class _Slow:
             value = None
         except VigieError as err:
             _LOGGER.debug("Kept the last value, the read failed: %s", err)
+            self._wait_s = min(max(self._wait_s * 2, SLOW_RETRY_MIN_S), SLOW_RETRY_MAX_S)
+            self._not_before = time.monotonic() + max(later(self._wait_s), err.retry_after_s or 0)
             return self.value
+        self._wait_s = 0.0
         self.value = value
         self.read_at = time.monotonic()
         self.read_utc = time.time()
@@ -1396,7 +1409,7 @@ class VigieWeatherCoordinator(DataUpdateCoordinator[WeatherData]):
             return_exceptions=True,
         )
         if isinstance(point_read, VigieError):
-            raise UpdateFailed(str(point_read)) from point_read
+            raise UpdateFailed(str(point_read), retry_after=update_wait_s(point_read, WEATHER_INTERVAL.total_seconds())) from point_read
         point = point_read
         if isinstance(point, BaseException):
             raise point
@@ -1441,9 +1454,10 @@ class VigieWeatherCoordinator(DataUpdateCoordinator[WeatherData]):
         )
 
     def async_track_rain_now(self) -> CALLBACK_TYPE:
-        """Read the rain of now again at 3 min 30 s past each 5-minute boundary (UTC, ``RAIN_NOW_MINUTES``), just after the radar
-        image of those 5 minutes is out; the callback returned stops it (the entry calls it when it is unloaded)."""
-        return async_track_utc_time_change(self.hass, self._rain_now_due, minute=RAIN_NOW_MINUTES, second=RAIN_NOW_SECOND)
+        """Read the rain of now again at 3 min 30 s past each 5-minute boundary (UTC, ``RAIN_NOW_MINUTES``), or up to
+        ``RAIN_NOW_SPREAD_S`` later, just after the radar image of those 5 minutes is out; the callback returned stops it (the entry calls it when it is unloaded)."""
+        second = RAIN_NOW_SECOND + random.randrange(RAIN_NOW_SPREAD_S + 1)
+        return async_track_utc_time_change(self.hass, self._rain_now_due, minute=RAIN_NOW_MINUTES, second=second)
 
     async def _rain_now_due(self, _now: datetime) -> None:
         await self.async_read_rain_now()

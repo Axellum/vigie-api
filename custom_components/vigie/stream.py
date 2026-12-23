@@ -14,15 +14,20 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-import random
 import time
 from collections.abc import Awaitable, Callable
 from typing import Any
 
 import aiohttp
 
-from .api import VigieClient, VigieError
-from .const import STREAM_MAX_DELAY_S, STREAM_MIN_DELAY_S, STREAM_RECHECK_PUSH_S, STREAM_STABLE_AFTER_S
+from .api import VigieClient, VigieError, later, seconds_asked
+from .const import (
+    RETRY_AFTER_MAX_S,
+    STREAM_MAX_DELAY_S,
+    STREAM_MIN_DELAY_S,
+    STREAM_RECHECK_PUSH_S,
+    STREAM_STABLE_AFTER_S,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -36,6 +41,12 @@ STATE_CONNECTED = "connected"
 STATE_RECONNECTING = "reconnecting"
 
 _CLOSED = (aiohttp.WSMsgType.CLOSE, aiohttp.WSMsgType.CLOSING, aiohttp.WSMsgType.CLOSED, aiohttp.WSMsgType.ERROR)
+
+
+def _retry_after(err: Exception) -> float | None:
+    """What the instance asked to wait when it refused the connection (a 503 of its limit of connections)."""
+    headers = err.headers if isinstance(err, aiohttp.WSServerHandshakeError) else None
+    return seconds_asked(headers.get("Retry-After")) if headers else None
 
 
 class VigieStream:
@@ -108,6 +119,7 @@ class VigieStream:
         delay = float(STREAM_MIN_DELAY_S)
         while True:
             stayed = 0.0
+            asked: float | None = None
             try:
                 if not await self._offers_push():
                     self.state = STATE_NOT_OFFERED
@@ -119,11 +131,12 @@ class VigieStream:
                 raise
             except (VigieError, aiohttp.ClientError, TimeoutError, OSError, ValueError) as err:
                 self.last_error = f"{type(err).__name__}: {err}"
+                asked = err.retry_after_s if isinstance(err, VigieError) else _retry_after(err)
             _LOGGER.debug("Push stream of %s: %s", self._client.base_url, self.last_error)
             self.state = STATE_RECONNECTING
             if stayed >= STREAM_STABLE_AFTER_S:
                 delay = float(STREAM_MIN_DELAY_S)
-            await self._sleep(delay * (1 + random.random() * 0.25))
+            await self._sleep(later(max(delay, min(asked or 0.0, RETRY_AFTER_MAX_S))))
             delay = min(delay * 2, float(STREAM_MAX_DELAY_S))
 
     def diagnostics(self) -> dict[str, Any]:

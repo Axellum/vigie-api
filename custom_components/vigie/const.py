@@ -64,6 +64,8 @@ WEATHER_INTERVAL: Final = timedelta(minutes=10)
 # elsewhere. `/v1/point` keeps its reads every 10 minutes.
 RAIN_NOW_MINUTES: Final = tuple(range(3, 60, 5))
 RAIN_NOW_SECOND: Final = 30
+# Each installation at its own second from there, drawn when it starts: they all asked the instance at the very same one.
+RAIN_NOW_SPREAD_S: Final = 25
 TIDES_REFRESH: Final = timedelta(hours=6)
 NORMALS_REFRESH: Final = timedelta(hours=12)
 SPOTS_REFRESH: Final = timedelta(hours=24)
@@ -203,6 +205,12 @@ IMAGE_PIECE_BYTES: Final = 65_536  # an image is read piece by piece, to its end
 
 # The push stream: re-asked after a failure with a growing delay (seconds), and looked at again from time to time
 # when the instance does not run its scheduler (no push is sent then).
+# A route the instance asked to leave alone (`Retry-After`) is not asked again before, an hour at most.
+RETRY_AFTER_MAX_S: Final = 3600
+# A part of the weather (tides, a beach, a station...) that could not be read keeps its value and is not asked again before this, then
+# twice as long each time up to the second. Under a minute at first: the card asks again after one.
+SLOW_RETRY_MIN_S: Final = 45
+SLOW_RETRY_MAX_S: Final = 300
 STREAM_MIN_DELAY_S: Final = 5
 STREAM_MAX_DELAY_S: Final = 300
 STREAM_STABLE_AFTER_S: Final = 60

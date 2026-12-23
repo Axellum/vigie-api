@@ -4336,8 +4336,9 @@ function stormWords(c, sm) {
   return sm.from <= c.now ? c.t('storm_until', { w, d: b.d, b: b.t }) : c.t('storm_span', { w, d: dayAndHour(c, sm.from).d, a: c.hm(sm.from), b: c.hm(sm.to) });
 }
 // The storm tile (sketch C of 2026-11-29): when, how strong at the peak. It takes the place of the rain tile when a storm is
-// forecast now, or within 24 hours when no rain comes within the hour.
-function stormTile(c, sm) {
+// forecast now, or within 24 hours when no rain comes within the hour; its last line says that rain all the same (`rain`, the two
+// lines of the rain tile in one; the app says it the same way), left out when it is not known.
+function stormTile(c, sm, rain) {
   const P = c.P, col = sm.rank >= 3 ? P.orange : P.jaune;
   const head = stormWords(c, sm);
   const v = sm.peak.lightning_per_100km2, vt = v >= 1 ? c.fmt(Math.round(v)) : c.fmt(v, 1), pk = sm.peak.to_utc - 3600;
@@ -4346,8 +4347,8 @@ function stormTile(c, sm) {
   const shown = v >= 1 ? Math.round(v) : Math.round(v * 10) / 10, wd = c.t((c.lang === 'fr' ? shown < 2 : shown === 1) ? 'bolt_one' : 'bolt_many');
   const sub = pk <= c.now ? c.t('storm_peak_now', { v: vt, w: wd }) : c.t('storm_peak', { t: c.hm(pk), v: vt, w: wd });
   const go = c.config._pages.includes('home') && touchOf(c.config) !== TOUCH_NONE ? ' data-day-open' : ''; // the sheet of a town (no page) opens nothing
-  return `<button class="tuile"${go} style="background:${alpha(col, 0.1)};border-color:${alpha(col, 0.7)}">${bolt(24, col)}` +
-    `<span class="tt" style="flex:1 1 auto"><b>${head}</b><small>${sub}</small></span></button>`;
+  return `<button class="tuile"${go} style="${rain ? 'height:auto;min-height:56px;padding:3px 12px;' : ''}background:${alpha(col, 0.1)};border-color:${alpha(col, 0.7)}">${bolt(24, col)}` +
+    `<span class="tt" style="flex:1 1 auto"><b>${head}</b><small>${sub}</small>${rain ? `<small>${rain}</small>` : ''}</span></button>`;
 }
 // The rain of the next hour (the nowcast of the place, PIAF in France): when it comes, how strong, a bar per step, and the amount
 // of that rain when AROME-PI gives it. When the hour stays dry but AROME-PI sees rain within its six hours, the tile says when it
@@ -4355,8 +4356,8 @@ function stormTile(c, sm) {
 // page reads too (nowcastFirst), so the two never say two things about the hour.
 function rainTile(c, w) {
   const first = nowcastFirst(c), sm = nextStorm(c);
-  if (sm && (sm.from <= c.now || !(first >= 0))) return stormTile(c, sm);
-  if (first === null) return '';
+  const storm = sm && (sm.from <= c.now || !(first >= 0));
+  if (first === null) return storm ? stormTile(c, sm, '') : '';
   const P = c.P, hour = nowcastBars(c), wet = hour.filter((b) => b.r > 0);
   const snow = first >= 0 && SNOWY.includes(kindAt(c, c.now + first * 60));
   const half = halfHour(c.point?.rain_nowcast);
@@ -4386,6 +4387,7 @@ function rainTile(c, w) {
       bars = sh.steps.map((x) => ({ r: x.time_utc > hourEnd && rainsAt(x) ? Math.max(num(x.rain_mm) ? (x.rain_mm * 3600) / sh.m : 0, 0.1) : 0, at: x.time_utc - sh.m, known: true, minutes: sh.m / 60 }));
     } else sub = nextRain(c, half ? hourEnd : c.now + 3600);
   }
+  if (storm) return stormTile(c, sm, [head, sub].filter(Boolean).join(' \u00b7 '));
   const marks = bars.length && bars[0].known ? [...new Set([0, Math.floor((bars.length - 1) / 2), bars.length - 1])] : [];
   const go = c.config._pages.includes('home') && touchOf(c.config) !== TOUCH_NONE ? ' data-day-open' : ''; // the sheet of a town (no page) opens nothing
   return `<button class="tuile"${go} style="background:${alpha(P.pluie, 0.12)};border-color:${alpha(P.pluie, 0.45)}">${glyph('parapluie', 22, P.pluie, 2.2)}` +
@@ -13394,6 +13396,10 @@ class VigieCard extends HTMLElement {
         if (views.length > 1 && v + (dx < 0 ? 1 : -1) >= 0 && v + (dx < 0 ? 1 : -1) < views.length) {
           this._placeView = views[v + (dx < 0 ? 1 : -1)]; this._touched = Date.now(); this._render(); return;
         }
+        // So do the tabs of the Sea and Mountain pages.
+        const tabs = [...root.querySelectorAll('.page .mc-switch [data-marine-tab],.page .mtn-tabs [data-mtn-tab]')], k = tabs.findIndex((el) => el.getAttribute('aria-pressed') === 'true');
+        const tab = k < 0 ? null : tabs[k + (dx < 0 ? 1 : -1)];
+        if (tab) { tab.click(); return; }
         const pages = this._visible || [], i = pages.indexOf(this._page);
         const next = pages[clamp(i + (dx < 0 ? 1 : -1), 0, pages.length - 1)];
         if (next && next !== this._page) this._go(next);
