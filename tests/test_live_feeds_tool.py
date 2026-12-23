@@ -381,8 +381,14 @@ def lightning_layer(minutes_ago: int = 1) -> Callable[[httpx.Request], httpx.Res
 
 @pytest.mark.asyncio
 async def test_the_lightning_check_says_how_late_the_layer_is_and_fails_when_it_stopped_or_changed() -> None:
+    patience: set[float] = set()
+
     async def outcome(answer: Callable[[httpx.Request], httpx.Response]) -> tool.Result:
-        return (await run({"maps.dwd.de": answer}, only=["dwd_lightning"]))["dwd_lightning"]
+        def timed(request: httpx.Request) -> httpx.Response:
+            patience.add(request.extensions["timeout"]["read"])
+            return answer(request)
+
+        return (await run({"maps.dwd.de": timed}, only=["dwd_lightning"]))["dwd_lightning"]
 
     ok = await outcome(lightning_layer(3))
     assert ok.outcome == "ok" and ok.detail == "newest image 3 min old, 12 flashes in the last hour"
@@ -392,6 +398,7 @@ async def test_the_lightning_check_says_how_late_the_layer_is_and_fails_when_it_
     assert refused.outcome == "FAIL" and "400" in refused.detail
     assert (await outcome(lambda r: httpx.Response(200, text="<html>maintenance</html>"))).outcome == "FAIL"
     assert (await outcome(lambda r: httpx.Response(503))).outcome == "unreachable"
+    assert patience == {60.0}  # not the 20 seconds of the tool: this server is slow
 
 
 def sargassum_host(request: httpx.Request) -> httpx.Response:

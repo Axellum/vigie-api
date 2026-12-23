@@ -1322,7 +1322,11 @@ async def check_dwd_lightning(client: httpx.AsyncClient) -> Result:
     from app.collectors import dwd_lightning
 
     now = int(clock.wall())
-    read = await dwd_lightning.DwdLightningCollector(http_client=client)._collect(client, since_utc=now - 3600)
+    usual, client.timeout = client.timeout, dwd_lightning.TIMEOUT  # 4 to 35 seconds an answer, against the 20 this tool allows
+    try:
+        read = await dwd_lightning.DwdLightningCollector(http_client=client)._collect(client, since_utc=now - 3600)
+    finally:
+        client.timeout = usual
     late = now - read.layer_utc
     if late > 3600:  # the longest gap measured is five minutes and a half
         return Result("dwd_lightning", "FAIL", f"the newest image of the layer is {late // 60} minutes old")

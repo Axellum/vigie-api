@@ -1,6 +1,6 @@
 """The lightning seen by Meteosat, read in shadow: stored next to the database and served to nobody (ADR 0064).
 
-On when ``VIGIE_LIGHTNING_SHADOW`` is ``1`` / ``true`` / ``yes`` / ``on`` (off by default: nothing is read, nothing is imported).
+On when ``VIGIE_LIGHTNING_SHADOW`` is ``1`` / ``true`` / ``yes`` / ``on`` (off by default: nothing is read).
 
 Every five minutes, the flashes of the images that came since the last read are written to ``lightning-shadow/<day>/<time of the
 read>.npz``. A file with no flash says that the layer was read and showed none; **no file says that nothing is known**. ``layer_utc`` is
@@ -86,7 +86,7 @@ class LightningShadowPilot:
         started = time.perf_counter()
         read = await self.collector.since(since)
         await clock.run_blocking(self._store, int(now), read, time.perf_counter() - started)
-        self._read_to = max(read.layer_utc - (OVERLAP_S if read.complete else 0), self._read_to or 0)
+        self._read_to = read.layer_utc - (OVERLAP_S if read.complete else 0)
         self._known |= {(flash.flash_id, flash.time_utc) for flash in read.flashes}
         self._known = {(number, at) for number, at in self._known if at > self._read_to - 2 * REACH_S}
         self._next_at = now + (READ_EVERY_S if read.complete else 0)

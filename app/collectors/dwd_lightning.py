@@ -52,6 +52,10 @@ IMAGE_SPAN_S = 300.0
 MAX_ROWS = 20_000
 #: The images of the last minutes are asked again at the next read: one could come late.
 OVERLAP_S = 300
+#: An image dated later than this is not believed: the reads that follow would start from the future, and find nothing.
+AHEAD_S = 600
+#: This server needs more than the few seconds the others take.
+TIMEOUT = httpx.Timeout(60.0, connect=15.0)
 KM_PER_DEGREE = 111.2
 
 
@@ -160,7 +164,7 @@ class DwdLightningCollector(BaseCollector[LightningRead]):
             name="DWD lightning seen by Meteosat (maps.dwd.de), in shadow",
             domain="weather",
             ttl_seconds=READ_EVERY_S,
-            timeout_seconds=httpx.Timeout(60.0, connect=15.0),
+            timeout_seconds=TIMEOUT,
             http_client=http_client,
         )
 
@@ -183,6 +187,8 @@ class DwdLightningCollector(BaseCollector[LightningRead]):
         layer = image_time(newest[0]) if newest else None
         if layer is None:
             raise ValueError("the lightning layer does not say the time of its newest image")
+        if layer > clock.wall() + AHEAD_S:
+            raise ValueError(f"the newest image of the lightning layer is dated {_iso(layer)}, in the future")
         south, west, north, east = BOX
         where = f"BBOX(GEOM,{south},{west},{north},{east}) AND GROUP_END_TIME > '{_iso(since)}' AND GROUP_END_TIME <= '{_iso(layer)}'"
         content = await self._ask(client, count=str(MAX_ROWS), sortBy="GROUP_END_TIME", propertyName=FIELDS, cql_filter=where)

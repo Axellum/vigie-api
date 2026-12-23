@@ -21,7 +21,10 @@ from fastapi.testclient import TestClient
 import app.main as main
 from app.collectors import dwd_lightning as dl
 from app.collectors.base import CollectorUnavailableError
+from app.collectors.meteofrance_obs import MeteoFranceObsCollector
+from app.collectors.meteofrance_radar import MeteoFranceRadarCollector
 from app.services import lightning_shadow as ls
+from app.services.rain_shadow import RainShadowPilot
 from app.services.shadow_files import ShadowFiles
 from tests.helpers import Provider, SimClock
 
@@ -41,9 +44,9 @@ def at(text: str) -> int:
 def test_a_flash_is_kept_once_for_each_of_its_times() -> None:
     flashes = dl.parse_flashes(BOX["features"])
     assert len(BOX["features"]) == 21 and len(flashes) == 12 and len({flash.flash_id for flash in flashes}) == 6
-    # Seen in the images of 15:04 (0.962), 15:06 (0.569), 15:07 (0.369) and 15:08 (0.169): the first three and the last are not one time.
+    # Four images show it: the one of 15:04 at 15:03:49, those of 15:06, 15:07 and 15:08 at 15:03:51. Two times, not four.
     times = [flash.time_utc for flash in flashes if flash.flash_id == 56813423]
-    assert times == sorted(set(times)) and times[-1] == at("2026-12-22 15:03:51")
+    assert times[-2:] == [at("2026-12-22 15:03:49"), at("2026-12-22 15:03:51")] and times == sorted(set(times))
     assert [flash.time_utc for flash in flashes] == sorted(flash.time_utc for flash in flashes)
 
 
@@ -88,6 +91,7 @@ class Layer:
         self.clock = clock
         self.flashes: list[tuple[int, int]] = []  # number, time
         self.stuck_at: int | None = None
+        self.late: dict[int, tuple[int, int]] = {}  # a flash that only one image shows: that image, and when it came
         self.failing: Callable[[], httpx.Response] | None = None
         self.limit = dl.MAX_ROWS
         self.provider = Provider(answer=self._answer)
@@ -99,7 +103,8 @@ class Layer:
         out = []
         for number, moment in self.flashes:
             for image in range(moment // 60 * 60 + 60, moment + 301, 60):
-                if after < image <= until:
+                only, came = self.late.get(number, (image, 0))
+                if after < image <= until and image == only and self.clock.time() >= came:
                     row = copy.deepcopy(BOX["features"][0])
                     row["properties"] = {"FLASH_ID": number, "GROUP_END_TIME": dl._iso(image), "NORMALIZED_GROUP_TIME": 1 - (image - moment) / 300}
                     out.append(row)
@@ -178,7 +183,42 @@ async def test_a_failure_leaves_no_file_and_the_next_read_goes_back(layer: Layer
     assert len(after) == len(before) + 1 and stored(after) == layer.flashes
 
 
-@pytest.mark.parametrize("answer", [httpx.Response(200, content=(FIXTURES / "error.xml").read_bytes()), httpx.Response(200, json={"a": 1})])
+async def test_after_a_long_failure_the_next_read_goes_back_six_hours_at_most(layer: Layer, pilot: ls.LightningShadowPilot) -> None:
+    await play(pilot, layer, 300)
+    layer.clock.advance(10 * 3600)
+    files = await play(pilot, layer, 30)
+    with np.load(files[-1], allow_pickle=False) as z:
+        assert int(files[-1].stem) - int(z["since_utc"]) == 6 * 3600
+
+
+async def test_an_image_that_comes_late_is_read_too(layer: Layer, pilot: ls.LightningShadowPilot) -> None:
+    layer.flashes = [(7, START - 200)]
+    layer.late = {7: (START - 60, START + 200)}  # the images after it are already there when it comes
+    files = await play(pilot, layer, 600)
+    assert [stored([path]) for path in files] == [[], layer.flashes]
+
+
+async def test_an_image_dated_in_the_future_is_refused_and_does_not_empty_the_reads_that_follow(
+    layer: Layer, pilot: ls.LightningShadowPilot
+) -> None:
+    layer.flashes = [(n, START + 60 * n) for n in range(60)]
+    before = await play(pilot, layer, 300)
+    layer.stuck_at = START + 86400
+    assert await play(pilot, layer, 600) == before  # nothing is known then, and nothing is written
+    layer.stuck_at = None
+    files = await play(pilot, layer, 900)
+    assert len(files) > len(before) and set(layer.flashes[:20]) <= set(stored(files))
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        httpx.Response(200, content=(FIXTURES / "error.xml").read_bytes()),
+        httpx.Response(200, json={"a": 1}),
+        httpx.Response(200, json={"features": []}),  # no image at all: that says nothing of the sky
+        httpx.Response(200, json={"features": [{"properties": {}}]}),
+    ],
+)
 async def test_an_answer_that_is_not_the_layer_is_a_failure(layer: Layer, pilot: ls.LightningShadowPilot, answer: httpx.Response) -> None:
     layer.failing = lambda: answer
     with pytest.raises(CollectorUnavailableError):
@@ -198,20 +238,49 @@ async def test_an_answer_the_server_cuts_is_read_in_several_turns(layer: Layer, 
     assert int(files[1].stem) - int(files[0].stem) == ls.CHECK_EVERY_S  # the rest at once
 
 
+def test_the_last_image_of_an_answer_that_is_cut_is_read_again() -> None:
+    rows = BOX["features"]
+    images = sorted({at(row["properties"]["GROUP_END_TIME"].rstrip("Z")) for row in rows})
+    cut = json.dumps({"features": rows, "numberMatched": len(rows) + 1}).encode()
+    read = dl.parse_read(cut, START, START + 900)
+    assert not read.complete and read.layer_utc == images[-2]
+    one = [row for row in rows if at(row["properties"]["GROUP_END_TIME"].rstrip("Z")) == images[0]]
+    alone = dl.parse_read(json.dumps({"features": one, "numberMatched": 99}).encode(), START, START + 900)
+    assert not alone.complete and alone.layer_utc == images[0]  # it still goes forward
+    whole = dl.parse_read(json.dumps({"features": rows, "numberMatched": len(rows)}).encode(), START, START + 900)
+    assert whole.complete and whole.layer_utc == START + 900
+
+
 # ------------------------------------------------------------------------------------------------ nobody sees it
 
 
-def test_it_is_off_by_default_and_never_in_the_public_lists(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_each_shadow_has_its_folder_next_to_the_database(layer: Layer, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setenv("VIGIE_DB_PATH", str(tmp_path / "vigie.db"))
+    client = layer.provider.client()
+    rain = RainShadowPilot(MeteoFranceRadarCollector("http://gateway.test", http_client=client), MeteoFranceObsCollector("k", http_client=client))
+    assert rain.files.directory == tmp_path.resolve() / "rain-shadow"  # in service since 2026-12-23: a new name would lose what is there
+    assert ls.LightningShadowPilot(dl.DwdLightningCollector(client)).files.directory == tmp_path.resolve() / "lightning-shadow"
+
+
+def test_it_is_off_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
     assert main.lightning_shadow_pilot is None  # VIGIE_LIGHTNING_SHADOW is not set in the tests
     assert not ls.enabled({}) and not ls.enabled({ls.ENV_FLAG: "0"}) and ls.enabled({ls.ENV_FLAG: " On "})
     monkeypatch.setenv(ls.ENV_FLAG, "0")
     assert main._make_lightning_shadow_pilot() is None
-    attached: list[Any] = []
-    monkeypatch.setattr(main.aggregator, "attach", attached.append)
+    assert "dwd_lightning" not in {collector.provider_id for collector in main.aggregator.get_all_collectors()}
+
+
+def test_turned_on_it_is_in_the_metrics_and_in_no_public_list(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(main.aggregator, "_attached", list(main.aggregator._attached))
     monkeypatch.setenv(ls.ENV_FLAG, "1")
-    pilot = main._make_lightning_shadow_pilot()
-    assert isinstance(pilot, ls.LightningShadowPilot) and attached == [pilot.collector] and pilot.collector.listed is False
-    assert pilot.files.directory.name == "lightning-shadow"
+    pilot = main._make_lightning_shadow_pilot()  # built, not started: nothing is read
+    assert isinstance(pilot, ls.LightningShadowPilot) and pilot.collector in main.aggregator.get_all_collectors()
+    client = TestClient(main.app)
+    for path in ("/v1/health", "/v1/providers", "/openapi.json"):
+        answer = client.get(path)
+        assert answer.status_code == 200 and "dwd_lightning" not in answer.text, path
+    assert client.get("/v1/providers/dwd_lightning/history").status_code == 404
+    assert 'provider="dwd_lightning"' in client.get("/internal/metrics").text
 
 
 def test_the_application_starts_and_stops_it(monkeypatch: pytest.MonkeyPatch) -> None:
