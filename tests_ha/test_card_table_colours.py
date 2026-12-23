@@ -128,8 +128,8 @@ def test_one_table_of_scales() -> None:
     # The wind on six steps of Beaufort's (the owner, 2026-12-20: "C"); under 20 km/h no colour. The waves keep their own colours.
     for kind in ("wind", "gust"):
         assert scales[kind]["from"] == [20, 29, 39, 50, 62, 75]
-        assert scales[kind]["dark"] == ["#6FCFC0", "#E3CF63", "#F4A64A", "#F4795A", "#F0587A", "#D45FC0"]
-        assert scales[kind]["light"] == ["#157F72", "#8A6A00", "#B45309", "#C42B2B", "#B3123F", "#A21CAF"]
+        assert scales[kind]["dark"] == ["#A6C8C4", "#E3CF63", "#F4A64A", "#F4795A", "#F0587A", "#D45FC0"]
+        assert scales[kind]["light"] == ["#476B72", "#8A6A00", "#B45309", "#C42B2B", "#B3123F", "#A21CAF"]
     assert scales["waves"]["dark"] == ["#3a9bb5", "#4f7fd0", "#8d5fcf", "#d04a8c"]
     assert scales["waves"]["light"] == ["#3f9fb8", "#2f5fa8", "#6b3fa0", "#b0287a"]
     assert scales["waves"]["from"] == [0.5, 1.25, 2.5, 4]  # the classes of Douglas, from "moderate"

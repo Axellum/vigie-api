@@ -1126,8 +1126,8 @@ const rainColour = (P, mmh) => scaleColour(P, 'rain', Math.max(mmh, SKY_RAIN[0][
 // colours of their own (`WAVE_TONES`), and the freezing level against the foot and the top of the station (under the foot, between them, above the top).
 // Each colour is made readable where it is written, 4.5:1 at least (`toned`).
 const WIND_STEPS = [20, 29, 39, 50, 62, 75]; // km/h
-const WIND_TONES = { dark: ['#6FCFC0', '#E3CF63', '#F4A64A', '#F4795A', '#F0587A', '#D45FC0'], light: ['#157F72', '#8A6A00', '#B45309', '#C42B2B', '#B3123F', '#A21CAF'] };
-const WIND_BAND = ['#2E3A4E', '#3a6c64', '#6d6330', '#845a28', '#9c4d3a', '#a83e55', '#99448a']; // the first under 20 km/h
+const WIND_TONES = { dark: ['#A6C8C4', '#E3CF63', '#F4A64A', '#F4795A', '#F0587A', '#D45FC0'], light: ['#476B72', '#8A6A00', '#B45309', '#C42B2B', '#B3123F', '#A21CAF'] };
+const WIND_BAND = ['#2E3A4E', '#4c6266', '#6d6330', '#845a28', '#9c4d3a', '#a83e55', '#99448a']; // the first under 20 km/h
 const windStep = (kmh) => WIND_STEPS.filter((from) => kmh >= from).length; // 0 under the first
 const WAVE_TONES = { dark: ['#3a9bb5', '#4f7fd0', '#8d5fcf', '#d04a8c'], light: ['#3f9fb8', '#2f5fa8', '#6b3fa0', '#b0287a'] };
 // The tones of the steps the strips of the home page add: three golds for the sunshine, three lavenders for the fresh snow (apart

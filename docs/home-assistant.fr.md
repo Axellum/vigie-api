@@ -659,7 +659,7 @@ deux thèmes.
 
 **Les chiffres des bandes aux couleurs de leurs crans, et aucun tiret.** Un chiffre prend la couleur de son cran, la même que
 dans les tableaux de la Mer et de la Montagne, et garde la couleur du texte sous le premier. Dans les styles Classique et
-Nuages : le vent et les rafales dès 20, 29, 39, 50, 62 et 75 km/h (forces 4 à 9 de Beaufort : turquoise, jaune, orange, brique, rose, violet ; une seule échelle pour toute la carte, la boussole, la bande du Ciel dessiné et les pastilles de la page Carte comprises ; les heures du style Nuages n'écrivent une rafale que dès 60 km/h) ;
+Nuages : le vent et les rafales dès 20, 29, 39, 50, 62 et 75 km/h (forces 4 à 9 de Beaufort : gris-bleu, jaune, orange, brique, rose, violet ; une seule échelle pour toute la carte, la boussole, la bande du Ciel dessiné et les pastilles de la page Carte comprises ; les heures du style Nuages n'écrivent une rafale que dès 60 km/h) ;
 la pluie d'une heure à ses classes, une seule échelle pour toute la carte (des bleus, puis orange dès 16 mm/h et rouge dès 32), et la pluie d'un jour à la classe de son heure la plus pluvieuse ; la probabilité de
 pluie dès 30 et 60 % aux deux premières classes de la pluie ; le soleil d'un jour dès 1, 3 et 6 heures en dorés ; dans le style
 Classique, la neige fraîche dès 1, 5 et 20 cm en lavandes. En thème clair, chaque classe a son bleu plus

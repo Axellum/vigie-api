@@ -644,7 +644,7 @@ on both), and on the scene of the beach, dark in both themes.
 
 **The figures of the strips in the colours of their steps, and no dash.** A figure takes the colour of its step, the same as
 in the tables of the Sea and the Mountain, and keeps the colour of the text under the first. In the classic and clouds styles:
-the wind and the gusts from 20, 29, 39, 50, 62 and 75 km/h (force 4 to 9 of Beaufort: teal, yellow, orange, brick, pink, purple; one scale for the whole card, the compass, the band of the drawn sky and the badges of the Map page included; the hours of the clouds style write a gust from 60 km/h only); the rain of
+the wind and the gusts from 20, 29, 39, 50, 62 and 75 km/h (force 4 to 9 of Beaufort: blue-grey, yellow, orange, brick, pink, purple; one scale for the whole card, the compass, the band of the drawn sky and the badges of the Map page included; the hours of the clouds style write a gust from 60 km/h only); the rain of
 an hour in its classes, one scale for the whole card (blues, then orange from 16 mm/h and red from 32), and the rain of a day in the class of its wettest hour; the chance of rain from 30 and 60 %
 in the first two classes of the rain; the sunshine of a day from 1, 3 and 6 hours in golds; in the classic style, the fresh
 snow from 1, 5 and 20 cm in lavenders. In the light theme, each class has a deeper blue of its own, from

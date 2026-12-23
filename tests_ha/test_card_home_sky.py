@@ -158,7 +158,7 @@ def test_the_moon_is_the_ephemeris_s_to_one_percent() -> None:
 @pytest.mark.parametrize(
     ("key", "field", "value", "colour", "word"),
     [
-        ("wind", "wind_kmh", 19, "#CBD5DF", None), ("wind", "wind_kmh", 20, "#6FCFC0", None), ("wind", "wind_kmh", 45, "#F4A64A", None),
+        ("wind", "wind_kmh", 19, "#CBD5DF", None), ("wind", "wind_kmh", 20, "#A6C8C4", None), ("wind", "wind_kmh", 45, "#F4A64A", None),
         ("wind", "wind_kmh", 65, "#f16081", None), ("wind", "wind_kmh", 80, "#d667c3", None),
         ("pressure", "pressure_hpa", 985, "#FF6B5E", "tempête"), ("pressure", "pressure_hpa", 1000, "#58B4FF", "pluie"),
         ("pressure", "pressure_hpa", 1015, "#CBD5DF", "variable"), ("pressure", "pressure_hpa", 1030, "#FFD25C", "beau temps"),
