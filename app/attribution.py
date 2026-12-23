@@ -16,9 +16,13 @@ a display that shows its data credits the sources itself.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from typing import Any, Literal, Optional
+
+from app import clock
 
 # What separates two credits in one ``attribution`` string.
 SEPARATOR = " | "
@@ -47,6 +51,11 @@ class Credit:
     text: str
     wording: Wording
 
+    @property
+    def shown(self) -> str:
+        """The text as it is shown: ``[Year]``, the word of the Copernicus licence, is the current year (UTC)."""
+        return self.text.replace("[Year]", str(datetime.fromtimestamp(clock.wall(), tz=timezone.utc).year))
+
 
 CREDITS: dict[str, Credit] = {
     credit.key: credit
@@ -64,10 +73,13 @@ CREDITS: dict[str, Credit] = {
             "Generated using ICON Wave forecast from the German Weather Service DWD",
             "provider",
         ),
+        # "ECMWF" is spelled out: the cards and the apps already installed look for that word to name the model of the forecast.
         Credit(
             "cams",
             "CAMS (through Open-Meteo Air Quality)",
-            "Air quality: CAMS ENSEMBLE data provider (Copernicus Atmosphere Monitoring Service)",
+            "Air quality: CAMS ENSEMBLE data provider (Copernicus Atmosphere Monitoring Service). Contains modified Copernicus "
+            "Atmosphere Monitoring Service information [Year]; neither the European Commission nor the European Centre "
+            "for Medium-Range Weather Forecasts is responsible for any use that may be made of it",
             "provider",
         ),
         Credit(
@@ -964,7 +976,17 @@ MARINE_SEA_TEMPERATURE = ("copernicus_ocean",)
 
 def credit_text(*keys: str) -> str:
     """The text of the credits ``keys``, in order, without repeats. An unknown key is a bug and raises ``KeyError``."""
-    return merge_credits(*(CREDITS[key].text for key in keys)) or ""
+    return merge_credits(*(CREDITS[key].shown for key in keys)) or ""
+
+
+def compact_credit(text: Optional[str]) -> Optional[str]:
+    """``text`` with the credit of CAMS cut to its first sentence, which names the source: the compact snapshot is held to 16 KiB
+    and repeats the credit on each of its zones. The notices of the licence are in every other answer and in the page of the credits.
+
+    Whatever the year in it: an answer kept in a cache on New Year's Eve still says the year it was read."""
+    before, after = CREDITS["cams"].text.split("[Year]")
+    source = before.split(". ", 1)[0]
+    return re.sub(re.escape(before) + r"\d{4}" + re.escape(after), lambda _match: source, text) if text else text
 
 
 def merge_credits(*texts: Optional[str]) -> Optional[str]:
@@ -990,7 +1012,7 @@ def hazard_credit(hazard_id: str, sources: Iterable[str]) -> Optional[str]:
         for name in str(source).split("+"):
             key = HAZARD_SOURCE_CREDITS.get(name.strip())
             if key is not None:
-                texts.append(CREDITS[key].text)
+                texts.append(CREDITS[key].shown)
     return merge_credits(*texts)
 
 
@@ -1001,7 +1023,7 @@ def place_credit(sources: Iterable[str]) -> Optional[str]:
         for name in str(source).split("+"):
             key = PLACE_SOURCE_CREDITS.get(name.strip()) or HAZARD_SOURCE_CREDITS.get(name.strip())
             if key is not None:
-                texts.append(CREDITS[key].text)
+                texts.append(CREDITS[key].shown)
     return merge_credits(*texts)
 
 

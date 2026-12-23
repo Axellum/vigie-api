@@ -1,0 +1,3 @@
+<!-- section: Commercial use (for the paid app to come) -->
+<!-- replaces: | `cams` | -->
+| `cams` | CAMS (through Open-Meteo Air Quality) | **allowed** | Licence to use Copernicus products: any lawful use (including commercial) with the credit of clauses 5.1.1 and 5.1.2 ('Contains modified Copernicus Atmosphere Monitoring Service information [Year]') and the non-responsibility notice of clause 5.1.3. Here it comes through Open-Meteo's free API, which is non-commercial only. | [1](https://apps.ecmwf.int/datasets/licences/cams), [2](https://object-store.os-api.cci2.ecmwf.int/cci2-prod-catalogue/licences/licence-to-use-copernicus-products/licence-to-use-copernicus-products_b4b9451f54cffa16ecef5c912c9cebd6979925a956e3fa677976e0cf198c2c18.pdf) | 2026-12-20 |

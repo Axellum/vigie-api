@@ -160,7 +160,7 @@ def test_the_alert_name_table(name: Optional[str], phenomenon: Optional[Vigilanc
 
 @pytest.mark.parametrize(
     ("word", "status"),
-    [("issued", VigilanceStatus.NEW), ("continued", VigilanceStatus.UPDATE), ("upgraded", None), (None, None)],
+    [("issued", VigilanceStatus.NEW), ("continued", VigilanceStatus.UPDATE), ("changed_from", VigilanceStatus.UPDATE), ("upgraded", None), (None, None)],
 )
 def test_the_status_table_knows_only_the_words_that_were_seen(word: Optional[str], status: Optional[VigilanceStatus]) -> None:
     assert parse_feature(altered(status_en=word)).status == status  # type: ignore[union-attr]
@@ -191,6 +191,17 @@ def test_the_recorded_ended_alert_is_not_in_force() -> None:
     assert eccc.is_ended(item["properties"]) and not eccc.is_ended(altered()["properties"])
     result = parse_items({"features": [item, *recorded_payload()["features"]]})
     assert len(result.vigilances) == 36 and result.skipped == 1
+
+
+def test_the_recorded_alert_that_replaces_another_is_in_force() -> None:
+    """REAL: the blizzard warning of Colville Lake, ``status_en`` ``changed_from`` (``remplace``), shown by the official page of the place."""
+    item = json.loads(samples.national_fixture("eccc", "changed_from_item.json"))
+    assert (item["properties"]["status_en"], item["properties"]["status_fr"]) == ("changed_from", "remplace")
+    result = parse_items({"features": [item, recorded_ended_item()]})
+    assert len(result.vigilances) == 1 and result.skipped == 1  # served, unlike the one that ended
+    warning = result.vigilances[0]
+    assert (warning.status, warning.level, warning.phenomenon) == (VigilanceStatus.UPDATE, SeverityLevel.YELLOW, VigilancePhenomenon.SNOW_ICE)
+    assert warning.area.has_polygon and warning.ends_utc is not None and warning.onset_utc is not None
 
 
 def test_an_alert_whose_type_says_it_ended_is_not_in_force_either() -> None:

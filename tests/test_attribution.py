@@ -6,18 +6,21 @@ when they drift apart). The compact embedded frame has no credit field and must 
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from html import escape
 from pathlib import Path
 from unittest.mock import AsyncMock
 
 import pytest
 
+from app import clock
 from app.attribution import (
     CREDITS,
     HAZARD_SOURCE_CREDITS,
     SEPARATOR,
     SIMULATION_CREDIT,
     Credit,
+    compact_credit,
     credit_text,
     hazard_credit,
     merge_credits,
@@ -39,7 +42,7 @@ from app.routers.dashboard import credits_html, render_dashboard
 from app.services.geodesy import deduplicate_hazards
 from tests import samples
 from tests.conftest import World
-from tests.helpers import make_service
+from tests.helpers import SimClock, make_service
 
 OPEN_METEO = CREDITS["open_meteo"].text
 GDACS = CREDITS["gdacs"].text
@@ -60,6 +63,26 @@ def test_the_gdacs_credit_says_its_alerts_do_not_replace_official_warnings() -> 
     assert "automatic" in GDACS and "do not replace official warnings" in GDACS
 
 
+def test_the_cams_credit_says_what_its_licence_asks_with_the_current_year(sim_clock: SimClock) -> None:
+    """Clauses 5.1.2 (adapted information) and 5.1.3 (no responsibility) of the licence to use Copernicus products."""
+    year = datetime.fromtimestamp(clock.wall(), tz=timezone.utc).year
+    text = credit_text("cams")
+    assert f"Contains modified Copernicus Atmosphere Monitoring Service information {year};" in text and "[Year]" not in text
+    assert "neither the European Commission nor the European Centre for Medium-Range Weather Forecasts is responsible" in text
+    assert "ECMWF" not in text  # the card and the Android app would name it as a source of the forecast (they look for the word)
+    sim_clock.advance(366 * 86400)
+    assert f"information {year + 1};" in credit_text("cams")  # not the year of the start of the process
+    assert not any("[Year]" in credit.shown for credit in CREDITS.values())
+
+
+def test_the_compact_credit_of_cams_is_cut_whatever_its_year(sim_clock: SimClock) -> None:
+    kept = credit_text("open_meteo", "cams", "usgs")
+    sim_clock.advance(366 * 86400)  # read last year, served from the cache after New Year
+    short = "Air quality: CAMS ENSEMBLE data provider (Copernicus Atmosphere Monitoring Service)"
+    assert compact_credit(kept) == SEPARATOR.join((OPEN_METEO, short, CREDITS["usgs"].text))
+    assert compact_credit(None) is None and compact_credit(OPEN_METEO) == OPEN_METEO
+
+
 def test_the_required_texts_of_the_providers() -> None:
     assert "Weather data by Open-Meteo.com" in OPEN_METEO and "https://open-meteo.com/" in OPEN_METEO
     assert CREDITS["emsc"].text == "Credit: EMSC-CSEM SeismicPortal, https://www.seismicportal.eu"
@@ -72,8 +95,8 @@ def test_the_required_texts_of_the_providers() -> None:
 
 
 def test_merge_credits_keeps_order_and_drops_repeats() -> None:
-    both = merge_credits(OPEN_METEO, f"{OPEN_METEO}{SEPARATOR}{CREDITS['cams'].text}", None)
-    assert both == f"{OPEN_METEO}{SEPARATOR}{CREDITS['cams'].text}"
+    both = merge_credits(OPEN_METEO, f"{OPEN_METEO}{SEPARATOR}{CREDITS['cams'].shown}", None)
+    assert both == f"{OPEN_METEO}{SEPARATOR}{CREDITS['cams'].shown}"
     assert merge_credits(None, "") is None
 
 
@@ -224,7 +247,12 @@ def test_the_snapshot_credits_each_zone_hazard_and_space_weather(world: World, m
     snap = world.client.get("/v1/snapshot").json()
     for zone in snap["zones"]:
         # the weather provider, and CAMS because the air quality index is part of `current`
-        assert zone["attribution"] == f"{OPEN_METEO}{SEPARATOR}{CREDITS['cams'].text}"
+        assert zone["attribution"] == (
+            f"{OPEN_METEO}{SEPARATOR}Air quality: CAMS ENSEMBLE data provider (Copernicus Atmosphere Monitoring Service)"
+        )
+    whole = world.client.get("/v1/snapshot?compact=false").json()
+    for zone in whole["zones"]:  # the notices of the licence too, where the answer has the room
+        assert zone["attribution"] == f"{OPEN_METEO}{SEPARATOR}{CREDITS['cams'].shown}"
     assert snap["hazards"][0]["attribution"] == CREDITS["usgs"].text
     assert snap["global_status"]["space_weather_attribution"] == CREDITS["noaa_swpc"].text
 
@@ -253,7 +281,7 @@ def test_a_fallback_weather_is_credited_to_met_norway(world: World, monkeypatch:
 
 def test_the_point_response_credits_each_block(world: World) -> None:
     point = world.client.get("/v1/point?lat=47.75&lon=-3.36&marine=true").json()
-    assert point["weather_attribution"] == f"{OPEN_METEO}{SEPARATOR}{CREDITS['cams'].text}"
+    assert point["weather_attribution"] == f"{OPEN_METEO}{SEPARATOR}{CREDITS['cams'].shown}"
     assert point["marine"]["attribution"] == credit_text("open_meteo", "dwd_icon_wave")
     assert point["flood_risk"]["attribution"] == credit_text("open_meteo", "glofas")
     assert point["air_quality"]["attribution"] == credit_text("open_meteo", "cams")

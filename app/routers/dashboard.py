@@ -387,7 +387,7 @@ def credits_html(include_rainviewer: bool = True) -> str:
             continue
         text = _URL.sub(
             lambda m: f'<a href="{m.group(0)}" rel="noopener noreferrer">{m.group(0)}</a>',
-            html.escape(credit.text, quote=True),
+            html.escape(credit.shown, quote=True),
         )
         items.append(f"      <li><strong>{html.escape(credit.provider)}</strong>: {text}</li>")
     return "\n".join(items)

@@ -42,6 +42,7 @@ from app.attribution import (
     RAIN_RADAR_HALF_HOUR,
     SIMULATED_ID_PREFIX,
     SIMULATION_CREDIT,
+    compact_credit,
     credit_text,
     fires_disclaimer_for,
     merge_credits,
@@ -3370,6 +3371,8 @@ class AggregatorService:
                 )
             else:
                 provider_offset = w_bundle.get("utc_offset_s")
+                # the weather provider, and the air quality provider when its index was added to `current`
+                zone_credit = merge_credits(w_bundle.get("attribution"), aqi_results[idx].attribution if aqi_results[idx] else None)
                 zone_weather = ZoneWeather(
                     id=str(z_cfg["id"]),
                     name=str(z_cfg["name"]),
@@ -3386,10 +3389,7 @@ class AggregatorService:
                     else None,
                     rain_rate_5m_mm_h=w_bundle.get("rain_rate_5m_mm_h") if w_bundle.get("rain_next_60m") is not None else None,
                     daily_10d=list(w_bundle.get("daily_10d") or [])[:days_per_zone],
-                    # the weather provider, and the air quality provider when its index was added to `current`
-                    attribution=merge_credits(
-                        w_bundle.get("attribution"), aqi_results[idx].attribution if aqi_results[idx] else None
-                    ),
+                    attribution=compact_credit(zone_credit) if compact else zone_credit,
                 )
             zones_out.append(zone_weather)
 

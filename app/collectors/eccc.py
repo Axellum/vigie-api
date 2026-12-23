@@ -61,13 +61,16 @@ LEVELS: dict[str, SeverityLevel] = {
     "red": SeverityLevel.RED,
 }
 
-# ``status_en`` -> our status. Only the words seen on 2026-10-20 are in the table (not verified: the schema of the
-# collection documents no value); any other word gives ``None``. ``ended`` is the third word seen: the alert is over, so
-# it is skipped (see ``is_ended``) and has no status here.
+# ``status_en`` -> our status. Only the words seen are in the table (not verified: the schema of the collection documents
+# no value); any other word gives ``None``, and the alert is served all the same. ``ended`` is not here: the alert is
+# over, so it is skipped (see ``is_ended``). ``changed_from`` (seen on 2026-12-23, ``status_fr`` "remplace") is the alert
+# that takes the place of another one: a meaning deduced from the French word. It is in force: the official page showed the
+# text of two of the three seen that day, and no alert they could replace was listed.
 ENDED = "ended"
 STATUSES: dict[str, VigilanceStatus] = {
     "issued": VigilanceStatus.NEW,
     "continued": VigilanceStatus.UPDATE,
+    "changed_from": VigilanceStatus.UPDATE,
 }
 
 # English alert name -> our phenomenon: the first rule whose words are all in the lower-case name wins, so the order

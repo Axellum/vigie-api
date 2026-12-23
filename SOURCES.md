@@ -619,7 +619,8 @@ date in the last ten years (ERA5), at any date ahead. The last two come from Ope
 - **JSON responses.** `attribution` on each hazard alert (`/v1/snapshot`, `/v1/point`, `/v1/history`,
   `/v1/geojson/hazards`, `/v1/cap/alerts`, `/v1/stream`; a hazard that names a fault in `near_places` also carries the citation of the GEM
   database where `near_places` is present), on each zone of the snapshot (the weather, plus
-  the air quality when its index was added), and on the `rain_nowcast`, `marine`, `flood_risk`,
+  the air quality when its index was added; the compact snapshot, held to 16 KiB, keeps the first sentence of the credit of
+  CAMS, without the notices of its licence, which `compact=false` gives), and on the `rain_nowcast`, `marine`, `flood_risk`,
   `air_quality` and `space_weather` blocks of `/v1/point`. Where one object mixes several blocks the
   field is named after what it credits: `weather_attribution` in `/v1/point`,
   `global_status.space_weather_attribution` in the snapshot. A block with no data has `attribution: null`.

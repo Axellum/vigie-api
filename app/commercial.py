@@ -77,11 +77,15 @@ COMMERCIAL_USE: dict[str, CommercialUse] = {
         CommercialUse(
             "cams",
             "allowed",
-            "Copernicus CAMS licence: any lawful use (including commercial) with the clause 1.3 credit "
-            "('Generated using Copernicus Atmosphere Monitoring Service Information [Year]') and non-responsibility "
-            "notice. Here it comes through Open-Meteo's free API, which is non-commercial only.",
-            ("https://apps.ecmwf.int/datasets/licences/cams",),
-            "2026-11-15",
+            "Licence to use Copernicus products: any lawful use (including commercial) with the credit of clauses 5.1.1 and 5.1.2 "
+            "('Contains modified Copernicus Atmosphere Monitoring Service information [Year]') and the non-responsibility "
+            "notice of clause 5.1.3. Here it comes through Open-Meteo's free API, which is non-commercial only.",
+            (
+                "https://apps.ecmwf.int/datasets/licences/cams",
+                "https://object-store.os-api.cci2.ecmwf.int/cci2-prod-catalogue/licences/licence-to-use-copernicus-products/"
+                "licence-to-use-copernicus-products_b4b9451f54cffa16ecef5c912c9cebd6979925a956e3fa677976e0cf198c2c18.pdf",
+            ),
+            "2026-12-20",
         ),
         CommercialUse(
             "glofas",
@@ -110,8 +114,10 @@ COMMERCIAL_USE: dict[str, CommercialUse] = {
         CommercialUse(
             "usgs_volcano",
             "not_verified",
-            "The API page states no licence; the general USGS policy presumably applies.",
+            "The API page states no licence; the general USGS policy presumably applies to the alert levels. The volcano numbers come "
+            "from the Smithsonian's Global Volcanism Program, whose terms could not be read.",
             ("https://volcanoes.usgs.gov/vsc/api/",),
+            "2026-12-20",
         ),
         CommercialUse(
             "emsc",
@@ -154,9 +160,11 @@ COMMERCIAL_USE: dict[str, CommercialUse] = {
         ),
         CommercialUse(
             "noaa_swpc",
-            "not_verified",
-            "Public domain deduced from the NWS policy: the SWPC's data access page states no licence.",
-            ("https://www.spaceweather.gov/content/data-access", _NWS_DISCLAIMER),
+            "allowed",
+            "Public domain by the NWS policy, to which the SWPC's data access page refers; directive NWS 10-1101 describes the SWPC's "
+            "products as products of the NWS. No altered content presented as official, no suggested endorsement.",
+            ("https://www.spaceweather.gov/content/data-access", _NWS_DISCLAIMER, "https://www.weather.gov/media/directives/010_pdfs/pd01011001curr.pdf"),
+            "2026-12-20",
         ),
         CommercialUse(
             "nasa_eclipses",
@@ -213,9 +221,12 @@ COMMERCIAL_USE: dict[str, CommercialUse] = {
         ),
         CommercialUse(
             "meteoalarm",
-            "not_verified",
-            "Terms equivalent to CC BY 4.0, with additional requirements for redistributors that were not read.",
-            ("https://meteoalarm.org/en/live/page/terms-and-conditions",),
+            "allowed",
+            "Terms equivalent to CC BY 4.0 for the warnings, no non-commercial clause (section 5, read in full). It asks for: an altered "
+            "warning given with the original one, the credit (the national service for a single country), the time of issue, a link to "
+            "meteoalarm.org, a delay under 5 minutes on average and 10 at most, and the disclaimer word for word. What this API does of it: the rows of its feeds above.",
+            ("https://www.meteoalarm.org/en/live/page/terms-and-conditions",),
+            "2026-12-20",
         ),
         CommercialUse(
             "dwd_warnings",
@@ -770,14 +781,11 @@ COMMERCIAL_USE: dict[str, CommercialUse] = {
         ),
         CommercialUse(
             "meteofrance_buoys",
-            "not_verified",
-            "Free of charge on the Météo-France portal (catalogue: PAYANT: Non, tags 'données publiques' and 'open data', the family of "
-            "DPPaquetObs, which is under Licence Ouverte 2.0); the page of this API is rendered by script and its licence was not read.",
-            (
-                "https://portail-api.meteofrance.fr/api/am/devportal/v3/apis/c3b1fe90-c209-447c-8cab-8342bf157b83",
-                "https://portail-api.meteofrance.fr/web/fr/api/DonneesPubliquesObservation",
-            ),
-            "2026-11-16",
+            "allowed",
+            "Licence Ouverte 2.0 (Etalab), the licence of the portal's Observation API, which serves the buoys: any use, commercial "
+            "included, with the source and the date of the data named, the data neither altered nor misrepresented.",
+            ("https://portail-api.meteofrance.fr/web/fr/DonneesPubliquesObservation/licence",),
+            "2026-12-20",
         ),
         CommercialUse(
             "meteofrance_obs",

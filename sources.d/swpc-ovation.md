@@ -1,0 +1,3 @@
+<!-- section: The sky: aurora -->
+<!-- replaces: (`noaa_swpc_ovation`) -->
+| **NOAA SWPC OVATION aurora forecast**, `json/ovation_aurora_latest.json` (`noaa_swpc_ovation`) | Public domain by the NWS policy, as for `noaa_swpc` above. | [Product page](https://www.swpc.noaa.gov/products/aurora-30-minute-forecast), [NWS disclaimer](https://www.weather.gov/disclaimer) | `Source: NOAA Space Weather Prediction Center (https://www.swpc.noaa.gov). Not endorsed by NOAA` (wording: ours) | none published | **allowed**, as `noaa_swpc` in "Commercial use" | Do not imply an endorsement by NOAA. The grid values are SWPC's ("an estimate of aurora viewing probability can be derived by assuming a linear relationship to the intensity"); the map bands are ours. |

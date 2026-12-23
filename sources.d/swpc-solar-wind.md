@@ -1,0 +1,3 @@
+<!-- section: The sky: aurora -->
+<!-- replaces: (`noaa_swpc_solar_wind`) -->
+| **NOAA SWPC solar wind**, `products/geospace/propagated-solar-wind-1-hour.json` (`noaa_swpc_solar_wind`) | Same as above. | [Real-time solar wind](https://www.swpc.noaa.gov/products/real-time-solar-wind) | Same credit | none published | Same as above | Measured at L1; the product page names SOLAR-1 among the sources and says that it and IMAP replace ACE and DSCOVR. The file does not name the spacecraft of each row, and `propagated_time_tag` is not documented (presumably the arrival near the Earth: **not verified**). |
