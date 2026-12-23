@@ -168,39 +168,50 @@ def test_every_station_is_read_with_or_without_an_anemometer(reference: dict[str
     assert parse_ground([{**rows[0], "lat": None}, {**rows[0], "validity_time": "x"}, {**rows[0], "geo_id_insee": ""}]) == []
 
 
+def stations_at(slot: int, rain: float = 0.0) -> list[dict[str, Any]]:
+    """A package of the fewest stations that make one."""
+    row = {"validity_time": iso(slot), "lat": 44.8, "lon": -0.6, "rr_per": rain}
+    return [{**row, "geo_id_insee": f"{33000001 + i:08d}"} for i in range(rm.MIN_GAUGES)]
+
+
 @pytest.mark.parametrize(("image", "newest"), [(EPOCH, EPOCH - 360), (EPOCH + 300, EPOCH - 360), (EPOCH + 600, EPOCH)])
 def test_the_rains_used_ended_six_minutes_at_least_before_the_image(image: int, newest: int) -> None:
     memory = rs.StationMemory()
     for k in range(-2, 9):  # each publication carries its own rain: its rank
-        rain = {"geo_id_insee": "33000001", "validity_time": iso(EPOCH - 360 * k), "lat": 44.8, "lon": -0.6, "rr_per": k + 2}
-        memory.keep(parse_ground([rain, {**rain, "geo_id_insee": "97100001", "lat": 16.2, "lon": -61.5}]))
+        rows = stations_at(EPOCH - 360 * k, k + 2)
+        memory.keep(parse_ground([*rows, {**rows[0], "geo_id_insee": "97100001", "lat": 16.2, "lon": -61.5}]))
     found = memory.ground(image)
-    assert found is not None and found.station.tolist() == [33000001]  # the trees know metropolitan France only
+    assert found is not None and len(found.station) == rm.MIN_GAUGES and 97100001 not in found.station  # metropolitan France only
     first = (EPOCH - newest) // 360 + 2
     assert found.rain_mm[:, 0].tolist() == [first, first + 1, first + 2, first + 3, first + 4]
 
 
 def test_a_package_that_did_not_come_leaves_the_image_unknown() -> None:
     memory = rs.StationMemory()
-    row = {"geo_id_insee": "33000001", "lat": 44.8, "lon": -0.6, "rr_per": 0.0}
     for k in (1, 2, 4, 5, 6):
-        memory.keep(parse_ground([{**row, "validity_time": iso(EPOCH - 360 * k)}]))
-    assert memory.ground(EPOCH) is None
-    memory.keep(parse_ground([{**row, "validity_time": iso(EPOCH - 360 * 3)}]))
-    assert memory.ground(EPOCH) is not None
-    memory.keep(parse_ground([{**row, "validity_time": iso(EPOCH + 7200)}]))
+        memory.keep(parse_ground(stations_at(EPOCH - 360 * k)))
+    memory.keep(parse_ground(stations_at(EPOCH - 360 * 3)[1:]))
+    assert memory.ground(EPOCH) is None  # one station short of a package
+    memory.keep(parse_ground(stations_at(EPOCH - 360 * 3)))
+    assert memory.ground(EPOCH) is not None and memory.has(EPOCH - 360)
+    memory.keep(parse_ground(stations_at(EPOCH + 7200)))
     assert not memory.has(EPOCH - 360)  # the last hour only
 
 
 def test_a_station_whose_clock_is_ahead_does_not_erase_the_others(sim_clock: SimClock) -> None:
     sim_clock.now = EPOCH + 60 - SimClock.EPOCH
     memory = rs.StationMemory()
-    row = {"geo_id_insee": "33000001", "lat": 44.8, "lon": -0.6, "rr_per": 0.0}
     for k in range(6, 0, -1):
-        ahead = {**row, "geo_id_insee": "33000002", "validity_time": iso(EPOCH + 86400 * 365)}
-        memory.keep(parse_ground([{**row, "validity_time": iso(EPOCH - 360 * k)}, ahead]))
+        rows = stations_at(EPOCH - 360 * k)
+        memory.keep(parse_ground([*rows, {**rows[0], "geo_id_insee": "34000001", "validity_time": iso(EPOCH + 86400 * 365)}]))
     found = memory.ground(EPOCH)
-    assert found is not None and found.station.tolist() == [33000001]
+    assert found is not None and len(found.station) == rm.MIN_GAUGES and 34000001 not in found.station
+
+
+async def test_a_station_one_publication_ahead_does_not_pass_for_the_next_package(scene: Scene) -> None:
+    scene.ahead = True
+    stored = await scene.play(EPOCH - 3600, EPOCH + 600)
+    assert stored == list(range(EPOCH - 2100, EPOCH + 301, 300))
 
 
 # ------------------------------------------------------------------------------------------------ the pilot
@@ -222,6 +233,7 @@ class Scene:
         self.inputs_status = 200
         self.seen = np.arange(len(reference["station"])) % 10 > 0  # one gauge in ten at the edge of the radar
         self.asked_at: list[float] = []
+        self.ahead = False  # whether a station of each package gives the hour of the next one
         self.portal_status: Callable[[int], int] = lambda slot: 200
         self.gateway, self.portal = Provider(answer=self._gateway), Provider(answer=self._portal)
         self.stations = MeteoFranceObsCollector(KEY, http_client=self.portal.client())
@@ -244,7 +256,10 @@ class Scene:
         slot = int(datetime.fromisoformat(request.url.params["date"]).timestamp())
         self.asked_at.append(self.clock.time() - slot)
         status = self.portal_status(slot)
-        return httpx.Response(status, json=package(self.reference, slot) if status == 200 else [])
+        rows = package(self.reference, slot) if status == 200 else []
+        if rows and self.ahead:
+            rows.append({**rows[0], "geo_id_insee": "34999999", "validity_time": iso(slot + 360)})
+        return httpx.Response(status, json=rows)
 
     async def play(self, start: int, end: int) -> list[int]:
         """Turn the pilot every 30 seconds between two instants, and list the images it stored."""

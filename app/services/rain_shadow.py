@@ -108,19 +108,19 @@ class StationMemory:
                 del self._slots[slot]
 
     def has(self, slot: int) -> bool:
-        return slot in self._slots
+        """Whether the package of ``slot`` was read: a few stations whose clock is ahead are not a package."""
+        return len(self._slots.get(slot, ())) >= rain_model.MIN_GAUGES
 
     def ground(self, epoch: int) -> Optional[rain_model.Ground]:
         """What the stations had measured 6 minutes at least before the image, as in the learning; ``None`` when a package is missing."""
         last = epoch // SLOT_S * SLOT_S - SLOT_S
-        slots = [self._slots.get(last - k * SLOT_S) for k in range(rain_model.SLOTS)]
-        if any(slot is None for slot in slots):
+        wanted = [last - k * SLOT_S for k in range(rain_model.SLOTS)]
+        if not all(self.has(slot) for slot in wanted):
             return None
-        newest = slots[0]
-        assert newest is not None
-        rows = list(newest.values())
+        slots = [self._slots[slot] for slot in wanted]
+        rows = list(slots[0].values())
         station = [row.station for row in rows]
-        rain = [[slot[s].rain_mm if s in slot else math.nan for s in station] for slot in slots if slot is not None]
+        rain = [[slot[s].rain_mm if s in slot else math.nan for s in station] for slot in slots]
         return rain_model.Ground(
             station=np.array(station, np.int64),
             lat=np.array([row.lat for row in rows]),
