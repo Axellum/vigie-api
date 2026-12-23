@@ -242,6 +242,19 @@ def test_a_far_day_says_its_wind_once_and_draws_none_hour_by_hour() -> None:
     assert "Vent du jour" not in text(near["page"]) and "12 km/h" in text(near["hours"][0]["read"]) and "SO · raf. 30" in text(near["hours"][0]["read"])
 
 
+@pytest.mark.parametrize("width", [300, 412, 720])
+@pytest.mark.parametrize("gust_at", [0, 12, 23])
+def test_the_strongest_gust_is_never_written_across_the_frame_of_the_hour_chosen(width: int, gust_at: int) -> None:
+    out = day(rain(answer(), 1, {}, gust={gust_at: 88.0}), asked="2026-12-23", width=width, at=tuple(range(24)))
+    for hour, view in enumerate(out["hours"]):
+        ribbon = view["ribbon"]
+        x = float(re.search(r'<text x="([\d.]+)" y="212"[^>]*>raf\. 88 km/h</text>', ribbon).group(1))
+        left, wide = map(float, re.search(r'<rect x="([\d.]+)" y="\d+" width="([\d.]+)" height="\d+" rx="5" [^>]*stroke-width="2"', ribbon).groups())
+        # "raf. 88 km/h" is 60 px wide in Roboto 11 px (measured in a browser), and the frame has a line of 2 px.
+        assert x + 30 <= left - 1 or x - 30 >= left + wide + 1, (hour, x, left)
+        assert x - 30 >= 46 and x + 30 <= width - 8 and abs(x - (left + wide / 2)) < width, (hour, x)
+
+
 def test_the_band_says_the_lowest_and_the_highest_of_the_hours_drawn() -> None:
     """`daily` (1 to 20 °C, made up apart from the hours) only where the 24 hours are not all served: today, already begun."""
     page = day(asked="2026-12-23")["page"]

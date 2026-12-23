@@ -112,6 +112,10 @@ const FOLLOW_ONCE = { resubscribe: false }; // the card asks again itself when t
 const FOLLOW_AGAIN_MS = 15 * 1000; // after a refusal, then twice as long each time, up to REFRESH_MS
 // An integration older than the command; not one that Home Assistant, still starting, has not set up yet.
 const tooOld = (hass, err) => err?.code === 'unknown_command' && [undefined, null, 'RUNNING'].includes(hass?.config?.state);
+// The data themselves, refused by a Home Assistant that is not ready (the command or the entry not there yet, a connection cut: a code of
+// the connection is a number): asked again after AGAIN_MS, then twice as long each time, until the round of every REFRESH_MS takes over.
+const AGAIN_MS = 5 * 1000;
+const notReady = (err) => typeof (err?.code ?? err) === 'number' || ['unknown_command', 'not_found'].includes(err?.code);
 const dropFollow = (unsub) => { if (unsub) { try { Promise.resolve(unsub()).catch(() => { /* already closed */ }); } catch (err) { /* already closed */ } } };
 const IDLE_RETURN_MS = 60 * 1000;
 const CYCLE_MS = 20 * 1000;
@@ -4862,7 +4866,13 @@ function dayRibbon(c, D, index, dayWind) {
   if (winds.length > 1) {
     const top = Math.max(1, ...winds.map((x) => x.v)) * 1.05, pts = winds.map((x) => ({ x: xC(x.i), y: 240 - (x.v / top) * 20 }));
     s += name('day_wind_k', 232) + `<path d="${smooth(pts)}" fill="none" stroke="${P.vent}" stroke-width="2.6" stroke-linecap="round"/>`;
-    if (g >= 0) late += `<text x="${r1(clamp(xC(gusts.indexOf(g)), gx + 34, w - G.right - 34))}" y="212" font-size="11" fill="${P.texte}" ${mid} ${halo}>${c.t('gusts_abbr')} ${c.spd(g)} ${c.t('kmh')}</text>`;
+    if (g >= 0) {
+      // Over its hour, or beside the frame of the hour chosen when that one would cross it.
+      const said = `${c.t('gusts_abbr')} ${c.spd(g)} ${c.t('kmh')}`, half = Math.max(34, plain(said).length * 2.9 + 2), at = xC(gusts.indexOf(g));
+      const inside = (x) => clamp(x, gx + half, w - G.right - half), apart = half + Math.max(step, 10) / 2 + 3;
+      const ways = [inside(at), xc - apart, xc + apart].filter((x) => inside(x) === x && Math.abs(x - xc) > apart - 0.1).sort((a, b) => Math.abs(a - at) - Math.abs(b - at));
+      late += `<text x="${r1(ways[0] ?? inside(at))}" y="212" font-size="11" fill="${P.texte}" ${mid} ${halo}>${said}</text>`;
+    }
     rows.forEach((r, i) => { if (i % 3 === 1 && num(r.h?.deg)) s += `<g transform="translate(${r1(xC(i) - 5)},246)">${arrow(10, r.h.deg, P.vent)}</g>`; });
   } else if (dayWind) { s += name('day_wind_k', 226); late += word(plain(dayWind), gx + 4, 220, P.texte, halo) + word(c.t('day_too_far'), gx + 4, 236, P.texte, halo); }
   const said = c.hourOnly(rows[index].t), pw = Math.max(34, said.length * 7 + 12), px = clamp(xc - pw / 2, 0, w - pw);
@@ -10786,9 +10796,9 @@ class VigieCard extends HTMLElement {
     try {
       const data = await this._hass.callWS(msg);
       keepAnswer(key, data);
-      if (key === this._mKey) { this._mountain = data; this._mError = null; }
+      if (key === this._mKey) { this._mountain = data; this._mError = null; this._refused?.delete('mountain'); }
     } catch (err) {
-      if (key === this._mKey) this._mError = err?.code || 'error';
+      if (key === this._mKey && !(this._refusal('mountain', err) && this._mountain)) this._mError = err?.code || 'error';
     } finally {
       this._askingMountain = false;
     }
@@ -10819,9 +10829,9 @@ class VigieCard extends HTMLElement {
     try {
       const data = await this._hass.callWS(msg);
       keepAnswer(key, data);
-      if (key === this._bKey) { this._beach = data; this._bError = null; }
+      if (key === this._bKey) { this._beach = data; this._bError = null; this._refused?.delete('beach'); }
     } catch (err) {
-      if (key === this._bKey) this._bError = err?.code || 'error';
+      if (key === this._bKey && !(this._refusal('beach', err) && this._beach)) this._bError = err?.code || 'error';
     } finally {
       this._askingBeach = false;
     }
@@ -10856,7 +10866,7 @@ class VigieCard extends HTMLElement {
   }
 
   set hass(hass) {
-    const first = !this._hass;
+    const first = !this._hass, started = hass?.config?.state === 'RUNNING' && this._hass?.config?.state !== 'RUNNING';
     this._hass = hass;
     radarHass = hass;
     const lang = String(hass?.locale?.language || hass?.language || 'en').toLowerCase().startsWith('fr') ? 'fr' : 'en';
@@ -10865,6 +10875,8 @@ class VigieCard extends HTMLElement {
     const changed = lang !== this._lang || dark !== this._dark || ent !== this._entity;
     this._lang = lang; this._dark = dark; this._entity = ent;
     if (first) { this._fetch(); this._subscribeForecast(); this._subscribeKept(); this._subscribeSaved(); this._subscribeStations(); }
+    // Home Assistant has just finished starting: what it refused meanwhile, without waiting for its turn.
+    if (!first && started && this._refused?.size) { this._againWait = 0; this._askAgain(); }
     if (changed || first) this._render();
   }
 
@@ -10916,7 +10928,7 @@ class VigieCard extends HTMLElement {
   }
 
   connectedCallback() {
-    this._timer = setInterval(() => this._fetch(), REFRESH_MS);
+    this._timer = setInterval(() => { if (!this._refused?.size) this._againWait = 0; this._fetch(); }, REFRESH_MS);
     this._tick = setInterval(() => this._idle(), 5000);
     this._touched = Date.now();
     if (!this._resize && 'ResizeObserver' in window) {
@@ -10928,7 +10940,9 @@ class VigieCard extends HTMLElement {
     this._resize?.observe(this);
     // Drawn before the fonts are there, the home page was measured with others: once they are, it is drawn and measured again.
     document.fonts?.ready?.then(() => { if (this.isConnected) this._renderSoon(); });
-    if (this._hass && this._data) this._fetch();
+    if (this._hass?.connection) this._watchReady();
+    if (this._refused?.has('data')) this._forgetOff();
+    if (this._hass && (this._data || this._error)) this._fetch();
     this._subscribeForecast();
     this._subscribeKept();
     this._subscribeSaved();
@@ -10938,6 +10952,7 @@ class VigieCard extends HTMLElement {
     document.addEventListener('visibilitychange', this._onVisible);
     this._offScreen = false;
     this._placeSheetAgain();
+    if (this._page === 'map' && this._mapSel?.kind === 'town' && this._mapSel.town) this._fetchTownSheet(this._mapSel.town); // its chain of asks ended with the screen
   }
 
   disconnectedCallback() {
@@ -10994,9 +11009,12 @@ class VigieCard extends HTMLElement {
     try {
       const data = await this._hass.callWS(msg);
       keepAnswer(key, data);
-      if (key === this._dataKey) { this._data = data; this._error = null; }
+      if (key === this._dataKey) { this._data = data; this._error = null; this._refused?.delete('data'); }
     } catch (err) {
-      if (key === this._dataKey) this._error = err?.code || 'error';
+      if (key === this._dataKey) {
+        if (!(this._refusal('data', err) && this._data)) this._error = err?.code || 'error';
+        if (this._refused?.has('data')) this._mapError = null; // refused for the same reason: whether there is a map is not known
+      }
     } finally {
       this._asking = false;
     }
@@ -11009,23 +11027,57 @@ class VigieCard extends HTMLElement {
     this._fetchPlace(); // once the data says the place is in France
   }
 
+  // A request refused (`data`, `mountain`, `beach`, `at`) is asked again soon when Home Assistant is only not ready: a dashboard left
+  // open while it restarts fills by itself. True while that is to come: the answer held stays drawn meanwhile. A refusal that lasts
+  // (no entry with the weather) ends with the round of every REFRESH_MS, as before.
+  _refusal(what, err) {
+    this._refused ??= new Set();
+    if (!notReady(err)) { this._refused.delete(what); return false; }
+    this._refused.add(what);
+    if (this._againTimer) return true;
+    const wait = this._againWait ? this._againWait * 2 : AGAIN_MS;
+    if (wait >= REFRESH_MS || !this.isConnected) return false;
+    this._againWait = wait;
+    this._againTimer = setTimeout(() => this._askAgain(), wait);
+    return true;
+  }
+  _askAgain() {
+    clearTimeout(this._againTimer); this._againTimer = 0;
+    if (this._refused?.has('data')) { this._forgetOff(); this._fetch(); return; } // with all the rest
+    if (this._refused?.has('mountain')) this._fetchMountain();
+    if (this._refused?.has('beach')) this._fetchBeach();
+    if (this._refused?.has('at')) this._fetchAt();
+  }
+  // What was set aside as unknown to the integration may only not have been there yet: asked again.
+  _forgetOff() {
+    this._keptOff = this._savedOff = this._stationsOff = this._placeOff = false;
+    this._townsOff = this._townPlacesOff = this._townsNowOff = this._flowOff = this._windOff = this._tideOff = this._radarOff = false;
+    if (this._tidePorts?.off) this._tidePorts.at = 0;
+    this._mapError = null;
+  }
+
   // Outside France, the home page shows the weather entity of the home chosen in the editor, with its days.
   async _subscribeForecast() {
     const id = this._config?.weather_entity;
     if (!this._hass?.connection || !id || !this.isConnected) return;
-    if (this._forecastFor === id && this._unsub) return;
+    if (this._forecastFor === id && this._forecastTurn) return; // followed, or being asked
     this._unsubscribeForecast();
     this._forecastFor = id;
+    const turn = this._forecastTurn = {};
     try {
-      this._unsub = await this._hass.connection.subscribeMessage((msg) => { this._forecast = msg?.forecast || []; this._renderSoon(); },
-        { type: 'weather/subscribe_forecast', entity_id: id, forecast_type: 'daily' });
+      const unsub = await this._hass.connection.subscribeMessage((msg) => { if (this._forecastTurn === turn) { this._forecast = msg?.forecast || []; this._renderSoon(); } },
+        { type: 'weather/subscribe_forecast', entity_id: id, forecast_type: 'daily' }, FOLLOW_ONCE);
+      if (this._forecastTurn === turn) this._unsub = unsub; else dropFollow(unsub); // the card left the screen meanwhile
     } catch (err) {
+      if (this._forecastTurn !== turn) return;
+      this._forecastTurn = null; // asked again: its integration may not be there yet
       this._forecast = [];
+      this._followLater();
     }
   }
   _unsubscribeForecast() {
-    if (this._unsub) { try { this._unsub(); } catch (err) { /* already closed */ } }
-    this._unsub = null; this._forecastFor = null;
+    dropFollow(this._unsub);
+    this._unsub = null; this._forecastFor = null; this._forecastTurn = null;
   }
 
   _idle() {
@@ -11110,17 +11162,20 @@ class VigieCard extends HTMLElement {
     this._readyOf?.removeEventListener('ready', this._onReady);
     this._readyOf = null;
     clearTimeout(this._followTimer); this._followWait = 0;
+    clearTimeout(this._againTimer); this._againTimer = 0; this._againWait = 0;
   }
   // The connection is back: the subscriptions of before died with it. They are forgotten, not ended: their numbers are
   // counted anew by the connection, and may already be those of others.
   _followAnew() {
     this._keptUnsub = this._savedUnsub = this._stationsUnsub = null;
     this._keptFor = this._savedFor = this._stationsFor = null;
-    this._keptOff = this._savedOff = this._stationsOff = false; // the integration may have been updated
+    this._unsub = this._forecastFor = this._forecastTurn = null;
+    this._forgetOff(); // the integration may have been updated
     clearTimeout(this._followTimer); this._followWait = 0;
-    this._followAll();
+    clearTimeout(this._againTimer); this._againTimer = 0; this._againWait = 0;
+    this._fetch(); // the lists with it
   }
-  _followAll() { this._subscribeKept(); this._subscribeSaved(); this._subscribeStations(); }
+  _followAll() { this._subscribeForecast(); this._subscribeKept(); this._subscribeSaved(); this._subscribeStations(); }
   _followLater() {
     if (!this.isConnected) return;
     clearTimeout(this._followTimer);
@@ -11364,7 +11419,7 @@ class VigieCard extends HTMLElement {
     this._at = at;
     this._atKey = at ? atKey(this._config, at) : null;
     this._atData = at ? lastAnswer(this._atKey) : null;
-    this._atError = null;
+    this._atError = null; this._refused?.delete('at');
     if (home) { this._page = this._startPage() === 'map' ? 'home' : this._startPage() || 'home'; if (this._page === 'place') this._placeView = this._startTab(); }
     this._render();
     if (at) this._fetchAt();
@@ -11378,9 +11433,9 @@ class VigieCard extends HTMLElement {
     try {
       const data = await this._hass.callWS(msg);
       keepAnswer(key, data);
-      if (key === this._atKey) { this._atData = data; this._atError = null; }
+      if (key === this._atKey) { this._atData = data; this._atError = null; this._refused?.delete('at'); }
     } catch (err) {
-      if (key === this._atKey) this._atError = err?.code || 'error';
+      if (key === this._atKey && !(this._refusal('at', err) && this._atData)) this._atError = err?.code || 'error';
     } finally {
       this._askingAt = false;
     }
@@ -12241,7 +12296,7 @@ class VigieCard extends HTMLElement {
     if (!answer || (!read?.weather && (answer.paused || wait > 60))) this._townSheetFailed = t.id;
     clearTimeout(this._townSheetTimer); // one chain of asks for the sheet, however many times it was opened
     if (answer && !fresh(read)) {
-      this._townSheetTimer = setTimeout(() => { if (this._page === 'map' && this._mapSel?.kind === 'town' && this._mapSel.id === t.id) this._fetchTownSheet(t); }, 1000 * wait);
+      this._townSheetTimer = setTimeout(() => { if (this.isConnected && this._page === 'map' && this._mapSel?.kind === 'town' && this._mapSel.id === t.id) this._fetchTownSheet(t); }, 1000 * wait);
     }
     if (this._page === 'map') this._renderSoon();
   }
