@@ -673,6 +673,14 @@ Aucune source nouvelle :
 | **`DPPaquetObs/v2` de Météo-France** (`meteofrance_obs`), le paquet d'où viennent déjà les stations | La pluie de 6 minutes, la température, l'humidité et le vent de chaque station, avec ou sans anémomètre | Une fois par publication, 6 minutes et demie après son heure, dans le cache des autres lecteurs (trois essais au plus, à 90 secondes d'écart, si elle tarde ou échoue) | 240 par jour en tout, au lieu de seulement quand un client le demande |
 | **Passerelle vigie-meteo** (`meteofrance_radar`) | `GET /v1/rain-model/inputs` : ce que le radar voit autour de chaque pluviomètre à la dernière image, environ 100 Ko | À chaque nouvelle image de sa liste (toutes les 5 minutes), puis toutes les 30 secondes tant que la passerelle ne l'a pas calculée | Aucune à Météo-France |
 
+`VIGIE_RAIN_ALOFT_SHADOW=1` ajoute aux mêmes fichiers un second calcul, qui connaît aussi le relief et l'air en altitude
+([ADR 0114](decisions/0114-terrain-and-air-above-in-the-learned-rain.md) (en anglais) ; `app/services/rain_aloft.py`, `app/services/gfs_ahead.py` ; `app/data/rain-model-aloft.md`) :
+
+| Source | Ce qui est lu | Fréquence | Volume |
+| --- | --- | --- | --- |
+| **GFS 0,25 degré de la NOAA sur AWS** (`noaa_gfs`), `noaa-gfs-bdp-pds.s3.amazonaws.com`, un calcul d'au moins quatre heures et demie | L'index d'un fichier, puis 11 champs à l'heure de l'image et 3 deux heures après, chacun par sa plage d'octets : nuages bas, moyens et hauts, vent à 700 et 925 hPa, humidité et mouvement vertical à 700 hPa, CAPE, eau dans la colonne | 28 heures de prévision par jour, chacune dix minutes avant la première image qui en a besoin, 16 requêtes chacune (448 par jour) ; de nouveau après un échec, cinq minutes plus tard ou davantage | Environ 11 Mo par heure de prévision, 300 Mo par jour ; 0,2 Mo de chacune restent en mémoire |
+| **Copernicus DEM GLO-90** (`copernicus_dem`), dans le dépôt (`app/data/rain-terrain.md`) | L'altitude et la part de mer de chaque 0,02 degré | Jamais demandé par l'API | 0,6 Mo, et 23 Mo en mémoire une fois calculé |
+
 ## Le ciel : les aurores
 
 `GET /v1/sky/aurora` et `GET /v1/sky/aurora.geojson` ([ADR 0013](decisions/0013-aurora-estimate.md) (en anglais)). Quatre fichiers du SWPC, une copie chacun pour

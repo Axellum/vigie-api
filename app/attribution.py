@@ -501,6 +501,13 @@ CREDITS: dict[str, Credit] = {
             "ours",
         ),
         Credit(
+            "noaa_gfs",
+            "NOAA Global Forecast System (GFS), the air above France",
+            "Forecast: NOAA Global Forecast System (GFS, https://registry.opendata.aws/noaa-gfs-bdp-pds/), cut to France and used in a "
+            "calculation by Vigie. Not endorsed by NOAA",
+            "ours",
+        ),
+        Credit(
             "geosphere_tawes",
             "GeoSphere Austria (TAWES), latest 10-minute observations",
             "Source: GeoSphere Austria, automatic weather stations TAWES (https://data.hub.geosphere.at, CC BY 4.0), latest "

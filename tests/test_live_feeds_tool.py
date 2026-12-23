@@ -251,6 +251,7 @@ def good_answers() -> dict[str, Callable[[httpx.Request], httpx.Response]]:
         "feeds.meteoalarm.org": meteoalarm_answer,
         "opendata.dwd.de": lambda r: httpx.Response(200, content=national.national_fixture("dwd", "status_district_mul.zip")),
         "maps.dwd.de": lightning_layer(),
+        "noaa-gfs-bdp-pds.s3.amazonaws.com": gfs_index,
         "api.weather.gc.ca": lambda r: httpx.Response(200, content=national.national_fixture("eccc", "weather_alerts_items.json")),
         "alerts.metservice.com": lambda r: httpx.Response(200, content=national.national_fixture("metservice", "rss_empty.xml")),
         "opendata-download-warnings.smhi.se": lambda r: httpx.Response(200, content=(SMHI_FIXTURES / "warning-2026-11-30.json").read_bytes()),
@@ -367,6 +368,23 @@ async def test_the_soil_and_the_pollen_checks_say_what_they_read_and_fail_on_a_c
     assert {name: r.outcome for name, r in changed.items()} == {"meteofrance_sim": "FAIL", "atmo_pollen": "FAIL"}
 
 
+def gfs_index(request: httpx.Request) -> httpx.Response:
+    """The recorded index of a GFS file (4 hours after the run), told of the hour asked for."""
+    lead_h = int(request.url.path.removesuffix(".idx")[-3:])
+    text = (Path(__file__).parent / "fixtures" / "noaa_gfs" / "gfs.t18z.pgrb2.0p25.f004.idx").read_text(encoding="utf-8")
+    return httpx.Response(200, text=text.replace(":4 hour fcst:", f":{lead_h} hour fcst:").replace(":0-4 hour ave", f":0-{lead_h} hour ave"))
+
+
+@pytest.mark.asyncio
+async def test_the_gfs_check_reads_the_index_of_the_files_needed_now() -> None:
+    results = await run(only=["noaa_gfs"])
+    assert results["noaa_gfs"].outcome == "ok" and results["noaa_gfs"].detail.endswith(": 14 fields in the index")
+    host = "noaa-gfs-bdp-pds.s3.amazonaws.com"
+    late = await run({host: lambda r: httpx.Response(404)}, only=["noaa_gfs"])
+    changed = await run({host: lambda r: httpx.Response(200, text=gfs_index(r).text.replace("PWAT", "TPW"))}, only=["noaa_gfs"])
+    assert late["noaa_gfs"].outcome == changed["noaa_gfs"].outcome == "FAIL"
+
+
 def lightning_layer(minutes_ago: int = 1) -> Callable[[httpx.Request], httpx.Response]:
     """The recorded answers of the DWD's lightning layer, its newest image moved to a few minutes ago."""
     image = datetime.fromtimestamp(time.time() - 60 * minutes_ago, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -444,6 +462,7 @@ def test_there_is_a_check_for_each_collector() -> None:
 
     # NASA FIRMS has a check although the application of the tests has no collector for it (it is turned off there): the check says "skipped" then.
     # The DWD's lightning is read in shadow (ADR 0064), off in the application of the tests: it has its check too.
+    # So is NOAA's GFS, for the learned rain (ADR 0114).
     # ECMWF open data is the pre-alert pilot (ADR 0011), off in the application of the tests: it has its check too.
     # The fresh snow of the ski areas reads only instances of our own (the gateway, a self-hosted Open-Meteo): no check from outside.
     # CANDHIS needs a key: the application of the tests has none, so no collector (the check says "skipped" without a key).
@@ -454,6 +473,7 @@ def test_there_is_a_check_for_each_collector() -> None:
         "nasa_firms",
         "ecmwf_opendata",
         "dwd_lightning",
+        "noaa_gfs",
         "candhis_tr",
         "knmi_warnings",
         "meteofrance_lightning",

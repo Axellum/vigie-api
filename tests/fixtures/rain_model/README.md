@@ -9,3 +9,6 @@
 
 Measures of Météo-France (Licence Ouverte 2.0), read on 2026-12-23 on data.gouv.fr. The radar inputs come from MLCast's copy of
 Météo-France's mosaic (`FR-MF-prate` v0.1.0, CC-BY-4.0, https://github.com/mlcast-community).
+
+`reference-aloft.npz`: the same moment for the second calculation (ADR 0114). `gfs`: the fourteen fields of NOAA's GFS around these gauges, from `corner` (row and
+column of the grid of `rain_aloft.py`); `expected_inputs`: the 34 inputs as the learning had them; `expected_chances`: the probabilities given by scikit-learn.

@@ -501,7 +501,7 @@ def _make_rain_shadow_pilot() -> Optional[Any]:
     """The learned rain, worked out in shadow and served to nobody (ADR 0113), when ``VIGIE_RAIN_MODEL_SHADOW`` is on (read at start)."""
     if os.environ.get("VIGIE_RAIN_MODEL_SHADOW") is None:  # nothing imported by an instance that never heard of it
         return None
-    from app.services.rain_shadow import RainShadowPilot, enabled
+    from app.services.rain_shadow import ALOFT_FLAG, RainShadowPilot, enabled
 
     if not enabled():
         return None
@@ -509,8 +509,15 @@ def _make_rain_shadow_pilot() -> Optional[Any]:
     if radar is None or stations is None:
         log.warning("VIGIE_RAIN_MODEL_SHADOW is on but the gateway or the key of the stations is missing: nothing is worked out")
         return None
-    log.info("learned rain: worked out in shadow, served to nobody")
-    return RainShadowPilot(radar, stations)
+    sky = None
+    if enabled(flag=ALOFT_FLAG):
+        from app.collectors.noaa_gfs import NoaaGfsCollector
+        from app.services.gfs_ahead import GfsAhead
+
+        sky = GfsAhead(NoaaGfsCollector())
+        aggregator.attach(sky.collector)  # its reads, failures and quota in the metrics only
+    log.info("learned rain: worked out in shadow%s, served to nobody", "" if sky is None else ", with the terrain and the air above")
+    return RainShadowPilot(radar, stations, sky=sky)
 
 
 rain_shadow_pilot = _make_rain_shadow_pilot()

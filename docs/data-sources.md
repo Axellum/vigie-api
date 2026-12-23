@@ -737,6 +737,14 @@ database for 30 days. "No flash" is only written of a layer that was read, with 
 | **Météo-France `DPPaquetObs/v2`** (`meteofrance_obs`), the package the stations already come from | The 6-minute rain, temperature, humidity and wind of every station, with or without an anemometer | Once each publication, 6 minutes and a half after its hour, in the cache of the other readers (three tries at most, 90 seconds apart, when it is late or fails) | 240 a day in all, instead of only when a client asks |
 | **vigie-meteo gateway** (`meteofrance_radar`) | `GET /v1/rain-model/inputs`: what the radar sees around each gauge at the last image, about 100 KB | At each new image of its list (every 5 minutes), then every 30 seconds until the gateway has worked it out | None to Météo-France |
 
+`VIGIE_RAIN_ALOFT_SHADOW=1` adds a second calculation, told of the terrain and of the air above, to the same files
+([ADR 0114](decisions/0114-terrain-and-air-above-in-the-learned-rain.md); `app/services/rain_aloft.py`, `app/services/gfs_ahead.py`; `app/data/rain-model-aloft.md`):
+
+| Source | What is read | How often | Volume |
+| --- | --- | --- | --- |
+| **NOAA GFS 0.25 degree on AWS** (`noaa_gfs`), `noaa-gfs-bdp-pds.s3.amazonaws.com`, a run at least four hours and a half old | The index of a file, then 11 fields at the hour of the image and 3 two hours later, each by its range of bytes: low, middle and high clouds, wind at 700 and 925 hPa, humidity and vertical motion at 700 hPa, CAPE, water in the column | 28 hours of forecast a day, each ten minutes before the first image that needs it, 16 requests each (448 a day); again after a failure, five minutes later or more | About 11 MB an hour of forecast, 300 MB a day; 0.2 MB of each is kept in memory |
+| **Copernicus DEM GLO-90** (`copernicus_dem`), in the repository (`app/data/rain-terrain.md`) | The height and the part of sea of each 0.02 degree | Never asked by the API | 0.6 MB, and 23 MB in memory once worked out |
+
 ## The sky: aurora
 
 `GET /v1/sky/aurora` and `GET /v1/sky/aurora.geojson` ([ADR 0013](decisions/0013-aurora-estimate.md)). Four SWPC files, one copy each for
