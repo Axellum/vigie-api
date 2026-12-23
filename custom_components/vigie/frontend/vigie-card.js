@@ -8962,8 +8962,9 @@ function pillWidth(r, name, kind = null, own = null) {
   return Math.max(w, Math.min(150, name.length * 6.6 + 8));
 }
 const mapButtonsBox = (c) => [0, 0, 46, c?.savedReady ? 90 : 46]; // the button of the layers, the one of the places under it
-// The room of the parts of the page that lie over the map, those that are shown.
-const partsRoom = (els) => els.filter((el) => el?.offsetWidth).map((el) => [el.offsetLeft, el.offsetTop, el.offsetLeft + el.offsetWidth, el.offsetTop + el.offsetHeight]);
+// The room of the panels at the bottom of the map, those that are shown: [left, right, height of the top, height of the bottom],
+// counted from the bottom they hold to, so that it stays true when the height of the card changes.
+const partsRoom = (els) => els.filter((el) => el?.offsetWidth).map((el) => { const low = (el.offsetParent?.clientHeight || 0) - el.offsetTop - el.offsetHeight; return [el.offsetLeft, el.offsetLeft + el.offsetWidth, low + el.offsetHeight, low]; });
 const pillBox = (x, y, w) => [x - w / 2, y + PILL_POINT - PILL_H, x + w / 2, y + PILL_POINT];
 const boxesTouch = (a, b) => a[0] < b[2] + PILL_GAP && b[0] < a[2] + PILL_GAP && a[1] < b[3] + PILL_GAP && b[1] < a[3] + PILL_GAP;
 const PILL_DROP = '<svg class="dr" viewBox="0 0 12 16" aria-hidden="true"><path d="M6 1C6 1 1 7.5 1 10.5a5 5 0 0 0 10 0C11 7.5 6 1 6 1Z"/></svg>';
@@ -11389,20 +11390,22 @@ class VigieCard extends HTMLElement {
   // The places of the user's own, the one of Home Assistant and those kept: the pill of a town, with the same weather at the moment
   // of the bar, and a small round mark that says they are theirs; a beach and a mountain have the band of theirs. They come first:
   // the pins of the spots and the towns make room for them. One without room (the edge, a button, another place) is moved aside,
-  // then drawn by its mark alone; the one chosen keeps its pill. With them, the point picked.
+  // then drawn by its mark alone; the one chosen keeps its pill. The home, whose weather is all over the card, gives way to those
+  // kept. With them, the point picked.
   _mapMineLayout() {
     const map = this._gl, box = this._mapBox?.querySelector('.carte-mine'), c = this._mapC;
     if (!map || !box || !c) return;
     const W = box.clientWidth, H = box.clientHeight, key = this._mapKey(), sel = this._mapSel;
     const nowS = Math.floor(Date.now() / 1000), m = townMoments(nowS)[this._townMoment || 0];
     const held = this._tidesFirst(); // the tides alone: the mark of the home, a landmark, without its weather
-    const b = this._tidesOn() && this._tidePorts?.data ? map.getBounds() : null;
+    const b = this._tidesOn() && this._tideState?.status === 'ok' && this._tidePorts?.data ? map.getBounds() : null; // the ports drawn
     const ports = (b ? tidePortsIn([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]) : []).map((port) => map.project([port.lon, port.lat]));
-    const items = [this._mineOf(HOME_ID), ...savedOf(this._saved)].filter((p) => p && (!held || p.home || (sel?.kind === 'mine' && sel.id === p.id)));
-    const taken = [...this._mapCovers(W, H), ...ports.map((o) => [o.x - 7, o.y - 7, o.x + 7, o.y + 7])]; // the buttons and the bars, as for the towns; the ports' points
-    // The dots of the spots are left uncovered when a pill moved aside is enough.
-    const dots = held ? [] : (Array.isArray(this._mapData?.spots) ? this._mapData.spots : []).filter((q) => q && this._shown?.has(q.id) && num(q.lat) && num(q.lon))
-      .map((q) => { const o = map.project([q.lon, q.lat]); return [o.x - 5, o.y - 5, o.x + 5, o.y + 5]; });
+    const items = [...savedOf(this._saved), this._mineOf(HOME_ID)].filter((p) => p && (!held || p.home || (sel?.kind === 'mine' && sel.id === p.id)));
+    const taken = this._mapCovers(W, H), points = ports.map((o) => [o.x - 7, o.y - 7, o.x + 7, o.y + 7]); // the buttons and the bars, as for the towns
+    // The dots of the spots and the points of the ports are left uncovered when a pill moved aside is enough; the home, a landmark,
+    // never covers a port, a place kept keeps its weather.
+    const dots = held ? points : [...points, ...(Array.isArray(this._mapData?.spots) ? this._mapData.spots : []).filter((q) => q && this._shown?.has(q.id) && num(q.lat) && num(q.lon))
+      .map((q) => { const o = map.project([q.lon, q.lat]); return [o.x - 5, o.y - 5, o.x + 5, o.y + 5]; })];
     const shown = [], room = [];
     for (const it of W && H ? items : []) {
       const p = map.project([it.lon, it.lat]), on = sel?.kind === 'mine' && sel.id === it.id;
@@ -11413,7 +11416,7 @@ class VigieCard extends HTMLElement {
       const relAt = (dx) => { const q = pillBox(dx, 0, w); return [q[0], q[1] - 6, q[2], q[3]]; }; // the mark stands out above the pill
       const at = (rel) => [p.x + rel[0], p.y + rel[1], p.x + rel[2], p.y + rel[3]];
       const fits = (dx) => { const q = at(relAt(dx)); return q[0] >= 2 && q[2] <= W - 2 && q[1] >= 2 && q[3] <= H - 2 && !taken.some((o) => boxesTouch(o, q)); };
-      const ways = held && it.home && !on ? [] : [inside, far, -far].filter(fits);
+      const ways = held && it.home && !on ? [] : [inside, far, -far].filter((d) => fits(d) && !(it.home && points.some((o) => boxesTouch(o, at(relAt(d))))));
       const dx = ways.find((d) => !dots.some((o) => boxesTouch(o, at(relAt(d))))) ?? ways[0] ?? (on ? inside : null);
       if (dx === null) {
         // the home, a landmark, not over a port of the tides: its mark would take the place of the port's label
@@ -11444,7 +11447,7 @@ class VigieCard extends HTMLElement {
   // What lies over the map, where no pill is drawn: the button of the layers and the one of the places, the zoom's, the views of the
   // tides at the top, the credits' button, the bar of moments and the panels on it: their own room, not the whole width (on a wide
   // card the map is free beside them).
-  _mapCovers(W, H) { return [mapButtonsBox(this._mapC), [W - 46, 0, W, 76], [W - 40, H - 40, W, H], ...(this._mapBars || []), ...(this._mapTabs ? [this._mapTabs] : [])]; }
+  _mapCovers(W, H) { return [mapButtonsBox(this._mapC), [W - 46, 0, W, 76], [W - 40, H - 40, W, H], ...(this._mapBars || []).map(([left, right, high, low]) => [left, H - high, right, H - low]), ...(this._mapTabs ? [this._mapTabs] : [])]; }
   // At each frame of a gesture: the places first, the pins make room for them.
   _mapMoved() { this._mapMineMove(); this._mapPinsLayout(); this._mapTownsMove(); this._mapWindMove(); this._tidePortsMove(); }
   // They follow the map at each frame of a gesture, as the towns: only their place changes, and the room they take.
@@ -13517,7 +13520,7 @@ class VigieCard extends HTMLElement {
       const foot = root.querySelector('.vt-moments'), panel = root.querySelector('.carte-radar'), tidePanelEl = root.querySelector('.carte-tide'), tabs = root.querySelector('.tide-tabs');
       let bottomPx = foot ? foot.offsetHeight + 14 : 8;
       this._mapTabs = tabs?.offsetWidth ? [tabs.offsetLeft, 0, tabs.offsetLeft + tabs.offsetWidth, tabs.offsetTop + tabs.offsetHeight] : null;
-      this._mapFoot = foot ? foot.offsetHeight + 10 : 0; // the pins and the pills stay above the bar of moments
+      this._mapFoot = foot ? foot.offsetHeight + 10 : 0; // the pins stay above the bar of moments
       if (panel) { // radar panel above the moments bar
         panel.style.bottom = `${bottomPx}px`;
         bottomPx += panel.offsetHeight + 6;
@@ -13527,7 +13530,7 @@ class VigieCard extends HTMLElement {
         tidePanelEl.style.bottom = `${bottomPx}px`;
         this._mapFoot = bottomPx + tidePanelEl.offsetHeight + 4;
       }
-      this._mapBars = partsRoom([foot, panel, tidePanelEl]);
+      this._mapBars = partsRoom([foot, panel, tidePanelEl]); // the pills stay beside them
       this._mapMount(root.querySelector('.carte-zone'), c);
       this._mapHold();
       if (this._tidesOn()) this._mapMineLayout(); // before the ports, whose labels go round the places
