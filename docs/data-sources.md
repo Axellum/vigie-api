@@ -714,6 +714,19 @@ How a run becomes levels (local days of UTC+3, the 90 % quantile of a province's
 table `prealert_tr_levels` of the database. `tools/backtest_prealert_tr.py` computes the same on past runs of the AWS archives.
 
 
+## Lightning seen by Meteosat (read in shadow, off by default, shown to nobody)
+
+`VIGIE_LIGHTNING_SHADOW=1` reads, every five minutes, the flashes of the Lightning Imager of MTG-I1 between 40 and 53 N, 8 W and 12 E
+([ADR 0064](decisions/0064-lightning-seen-by-meteosat-read-in-shadow.md); `app/collectors/dwd_lightning.py`, `app/services/lightning_shadow.py`).
+
+| Source | What is read | How often | Volume |
+|---|---|---|---|
+| **DWD's public GeoServer** (`dwd_lightning`), `maps.dwd.de/geoserver/dwd/ows`, WFS layer `dwd:Accumulated_Flash_Geometry`, the last 72 hours over Europe | The time of the newest image, then the rows of the images since the last read: number, time and frame of each flash | Every 5 minutes, 2 requests (576 a day); 2 minutes after a failure | About 270 bytes a row; an answer is cut at 20,000 rows and the rest read at once |
+
+The fields and how the time of a flash is worked out are in the docstring of the collector. The flashes are stored in `lightning-shadow/` next to the
+database for 30 days. "No flash" is only written of a layer that was read, with the time of its newest image; a read that failed leaves no file.
+
+
 ## Learned rain in France (worked out in shadow, off by default, shown to nobody)
 
 `VIGIE_RAIN_MODEL_SHADOW=1` works out, at each radar image, the rain at the ground and the chances of rain over 90 minutes at the public gauges

@@ -160,6 +160,9 @@ QUOTAS: dict[str, Quota] = {
     # The DWD's open data server publishes no number (https://opendata.dwd.de/README.txt, read 2026-11-30). A ceiling of ours:
     # the listing of the report folder every 10 minutes (144) and each new file once (201 on 2026-11-29), so 1,000 leaves room.
     "dwd_stations": Quota("dwd-opendata-reports", (Limit(DAY_S, 1000),), "https://github.com/Axellum/vigie-api/blob/main/SOURCES.md"),
+    # The DWD's GeoServer (maps.dwd.de) publishes no number either (its capabilities, read 2026-12-23: "Fees: none"). A ceiling of ours: two
+    # requests every 5 minutes (576 a day), one every 2 minutes while it fails, and those a closed connection makes ask again.
+    "dwd_lightning": Quota("dwd-geoserver", (Limit(DAY_S, 1500),), "https://github.com/Axellum/vigie-api/blob/main/SOURCES.md"),
     # GeoSphere Austria's Data Hub: "5 requests per second and 240 requests per hour"
     # (https://dataset.api.hub.geosphere.at/v1/docs/user-guide/request-limit.html, read 2026-11-30). This API asks the latest
     # values of every TAWES station once every 10 minutes and their list once a day: 6 or 7 an hour.

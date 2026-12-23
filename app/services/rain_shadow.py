@@ -23,13 +23,10 @@ import io
 import logging
 import math
 import os
-import shutil
 import time
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from datetime import datetime, timezone
-from pathlib import Path
-from typing import Any, Optional
+from typing import Optional
 
 import numpy as np
 
@@ -37,8 +34,8 @@ from app import clock
 from app.collectors.meteofrance_obs import GroundReading, MeteoFranceObsCollector, latest_6min_utc
 from app.collectors.meteofrance_radar import MeteoFranceRadarCollector
 from app.services import rain_model
+from app.services.shadow_files import ShadowFiles, beside_the_database
 from app.services.station_wind import names
-from app.services.storage_wal import default_db_path
 
 logger = logging.getLogger(__name__)
 
@@ -51,7 +48,6 @@ KEEP_SLOTS_S = 3600
 SETTLED_S = 30.0
 TRIES_PER_SLOT = 3
 RETRY_S = 90.0
-KEEP_DAYS = 30
 PROBABILITY_SCALE = 200  # a stored probability is one byte, to the nearest half point
 BOX = (41.0, 51.5, -6.0, 10.5)  # south, north, west, east: metropolitan France and Corsica, as the trees were learned
 
@@ -133,47 +129,13 @@ class StationMemory:
         )
 
 
-class ShadowFiles:
-    """One small file per image, by day. Only folders named as a day are ever removed."""
-
-    def __init__(self, directory: Optional[Path] = None, keep_days: int = KEEP_DAYS) -> None:
-        self.directory = default_db_path().resolve().parent / "rain-shadow" if directory is None else directory
-        self.keep_days = keep_days
-
-    def path(self, epoch: int) -> Path:
-        return self.directory / datetime.fromtimestamp(epoch, tz=timezone.utc).strftime("%Y-%m-%d") / f"{epoch}.npz"
-
-    def write(self, epoch: int, **arrays: Any) -> None:
-        self.purge(epoch)  # before writing: a full disk gets room again even when the write fails
-        target = self.path(epoch)
-        target.parent.mkdir(parents=True, exist_ok=True)
-        part = target.with_name(f"{target.name}.{os.getpid()}.tmp")
-        try:
-            with part.open("wb") as handle:
-                np.savez_compressed(handle, **arrays)
-            os.replace(part, target)
-        except BaseException:
-            with contextlib.suppress(OSError):
-                part.unlink()
-            raise
-
-    def purge(self, now: float) -> None:
-        if not self.directory.is_dir():
-            return
-        oldest = int(now // 86400) - self.keep_days
-        for day in self.directory.iterdir():
-            with contextlib.suppress(ValueError):
-                if datetime.strptime(day.name, "%Y-%m-%d").replace(tzinfo=timezone.utc).timestamp() // 86400 < oldest:
-                    shutil.rmtree(day, ignore_errors=True)
-
-
 class RainShadowPilot:
     """Works out each new image while the application runs."""
 
     def __init__(self, radar: MeteoFranceRadarCollector, stations: MeteoFranceObsCollector, files: Optional[ShadowFiles] = None) -> None:
         self.radar = radar
         self.stations = stations
-        self.files = ShadowFiles() if files is None else files
+        self.files = ShadowFiles(beside_the_database("rain-shadow")) if files is None else files
         self.memory = StationMemory()
         stations.on_ground = self.memory.keep  # every read of the package feeds the memory, whoever asked for it
         self._tries: tuple[int, int, float] = (0, 0, 0.0)  # the publication last asked for, how many times, and when
