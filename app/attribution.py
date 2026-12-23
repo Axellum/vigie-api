@@ -978,6 +978,13 @@ def credit_text(*keys: str) -> str:
     return merge_credits(*(CREDITS[key].shown for key in keys)) or ""
 
 
+def compact_credit(text: Optional[str]) -> Optional[str]:
+    """``text`` with the credit of CAMS cut to its first sentence, which names the source: the compact snapshot is held to 16 KiB
+    and repeats the credit on each of its zones. The notices of the licence are in every other answer and in the page of the credits."""
+    cams = CREDITS["cams"].shown
+    return text.replace(cams, cams.split(". ", 1)[0]) if text else text
+
+
 def merge_credits(*texts: Optional[str]) -> Optional[str]:
     """Join credit texts (each may already hold several), without repeats; ``None`` when there is none."""
     parts: list[str] = []

@@ -238,6 +238,11 @@ def test_the_snapshot_credits_each_zone_hazard_and_space_weather(world: World, m
     snap = world.client.get("/v1/snapshot").json()
     for zone in snap["zones"]:
         # the weather provider, and CAMS because the air quality index is part of `current`
+        assert zone["attribution"] == (
+            f"{OPEN_METEO}{SEPARATOR}Air quality: CAMS ENSEMBLE data provider (Copernicus Atmosphere Monitoring Service)"
+        )
+    whole = world.client.get("/v1/snapshot?compact=false").json()
+    for zone in whole["zones"]:  # the notices of the licence too, where the answer has the room
         assert zone["attribution"] == f"{OPEN_METEO}{SEPARATOR}{CREDITS['cams'].shown}"
     assert snap["hazards"][0]["attribution"] == CREDITS["usgs"].text
     assert snap["global_status"]["space_weather_attribution"] == CREDITS["noaa_swpc"].text
