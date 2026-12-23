@@ -72,12 +72,13 @@ CREDITS: dict[str, Credit] = {
             "Generated using ICON Wave forecast from the German Weather Service DWD",
             "provider",
         ),
+        # "ECMWF" is spelled out: the cards and the apps already installed look for that word to name the model of the forecast.
         Credit(
             "cams",
             "CAMS (through Open-Meteo Air Quality)",
             "Air quality: CAMS ENSEMBLE data provider (Copernicus Atmosphere Monitoring Service). Contains modified Copernicus "
-            "Atmosphere Monitoring Service information [Year]; neither the European Commission nor ECMWF is responsible for any use "
-            "that may be made of it",
+            "Atmosphere Monitoring Service information [Year]; neither the European Commission nor the European Centre "
+            "for Medium-Range Weather Forecasts is responsible for any use that may be made of it",
             "provider",
         ),
         Credit(

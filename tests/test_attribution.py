@@ -67,7 +67,8 @@ def test_the_cams_credit_says_what_its_licence_asks_with_the_current_year(sim_cl
     year = datetime.fromtimestamp(clock.wall(), tz=timezone.utc).year
     text = credit_text("cams")
     assert f"Contains modified Copernicus Atmosphere Monitoring Service information {year};" in text and "[Year]" not in text
-    assert "neither the European Commission nor ECMWF is responsible" in text
+    assert "neither the European Commission nor the European Centre for Medium-Range Weather Forecasts is responsible" in text
+    assert "ECMWF" not in text  # the card and the Android app would name it as a source of the forecast (they look for the word)
     sim_clock.advance(366 * 86400)
     assert f"information {year + 1};" in credit_text("cams")  # not the year of the start of the process
     assert not any("[Year]" in credit.shown for credit in CREDITS.values())

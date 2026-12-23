@@ -77,11 +77,15 @@ COMMERCIAL_USE: dict[str, CommercialUse] = {
         CommercialUse(
             "cams",
             "allowed",
-            "Copernicus CAMS licence: any lawful use (including commercial) with the clause 1.3 credit "
-            "('Generated using Copernicus Atmosphere Monitoring Service Information [Year]') and non-responsibility "
-            "notice. Here it comes through Open-Meteo's free API, which is non-commercial only.",
-            ("https://apps.ecmwf.int/datasets/licences/cams",),
-            "2026-11-15",
+            "Licence to use Copernicus products: any lawful use (including commercial) with the credit of clauses 5.1.1 and 5.1.2 "
+            "('Contains modified Copernicus Atmosphere Monitoring Service information [Year]') and the non-responsibility "
+            "notice of clause 5.1.3. Here it comes through Open-Meteo's free API, which is non-commercial only.",
+            (
+                "https://apps.ecmwf.int/datasets/licences/cams",
+                "https://object-store.os-api.cci2.ecmwf.int/cci2-prod-catalogue/licences/licence-to-use-copernicus-products/"
+                "licence-to-use-copernicus-products_b4b9451f54cffa16ecef5c912c9cebd6979925a956e3fa677976e0cf198c2c18.pdf",
+            ),
+            "2026-12-20",
         ),
         CommercialUse(
             "glofas",
@@ -220,7 +224,7 @@ COMMERCIAL_USE: dict[str, CommercialUse] = {
             "allowed",
             "Terms equivalent to CC BY 4.0 for the warnings, no non-commercial clause (section 5, read in full). It asks for: an altered "
             "warning given with the original one, the credit (the national service for a single country), the time of issue, a link to "
-            "meteoalarm.org, a delay under 5 minutes on average and 10 at most, and the disclaimer word for word.",
+            "meteoalarm.org, a delay under 5 minutes on average and 10 at most, and the disclaimer word for word. What this API does of it: the rows of its feeds above.",
             ("https://www.meteoalarm.org/en/live/page/terms-and-conditions",),
             "2026-12-20",
         ),

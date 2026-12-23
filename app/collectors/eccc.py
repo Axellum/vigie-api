@@ -64,8 +64,8 @@ LEVELS: dict[str, SeverityLevel] = {
 # ``status_en`` -> our status. Only the words seen are in the table (not verified: the schema of the collection documents
 # no value); any other word gives ``None``, and the alert is served all the same. ``ended`` is not here: the alert is
 # over, so it is skipped (see ``is_ended``). ``changed_from`` (seen on 2026-12-23, ``status_fr`` "remplace") is the alert
-# that takes the place of another kind of alert, a watch become a warning for example: it is in force (the official page
-# of the place showed its text), and the one it replaces was no longer listed.
+# that takes the place of another one: a meaning deduced from the French word. It is in force: the official page showed the
+# text of two of the three seen that day, and no alert they could replace was listed.
 ENDED = "ended"
 STATUSES: dict[str, VigilanceStatus] = {
     "issued": VigilanceStatus.NEW,
