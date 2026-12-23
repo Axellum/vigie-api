@@ -10876,7 +10876,11 @@ class VigieCard extends HTMLElement {
     this._lang = lang; this._dark = dark; this._entity = ent;
     if (first) { this._fetch(); this._subscribeForecast(); this._subscribeKept(); this._subscribeSaved(); this._subscribeStations(); }
     // Home Assistant has just finished starting: what it refused meanwhile, without waiting for its turn.
-    if (!first && started && this._refused?.size) { this._againWait = 0; this._askAgain(); }
+    if (!first && started) {
+      clearTimeout(this._followTimer); this._followTimer = 0; this._followWait = 0;
+      if (this._refused?.size) { this._againWait = 0; this._askAgain(); }
+      this._followAll();
+    }
     if (changed || first) this._render();
   }
 
@@ -11024,7 +11028,7 @@ class VigieCard extends HTMLElement {
     // The spot of the data is the beach of the Sea page when none is chosen: asked once the data says which it is.
     const b = this._beachNow();
     if (b && (beachKey(this._config, b.id) !== this._bKey || (!this._beach && !this._bError))) this._fetchBeach();
-    this._fetchPlace(); // once the data says the place is in France
+    if (!this._refused?.has('data')) this._fetchPlace(); // once the data says the place is in France; refused with it, its tabs would go
   }
 
   // A request refused (`data`, `mountain`, `beach`, `at`) is asked again soon when Home Assistant is only not ready: a dashboard left
@@ -11051,6 +11055,8 @@ class VigieCard extends HTMLElement {
   // What was set aside as unknown to the integration may only not have been there yet: asked again.
   _forgetOff() {
     this._keptOff = this._savedOff = this._stationsOff = this._placeOff = false;
+    for (const [key, kept] of placesKept) if (kept.refused) placesKept.delete(key);
+    if (this._townPlacesOff && this._townPlaces) this._townPlaces.kinds = []; // those around the view are asked again, the list held meanwhile
     this._townsOff = this._townPlacesOff = this._townsNowOff = this._flowOff = this._windOff = this._tideOff = this._radarOff = false;
     if (this._tidePorts?.off) this._tidePorts.at = 0;
     this._mapError = null;
@@ -11161,7 +11167,7 @@ class VigieCard extends HTMLElement {
   _unwatchReady() {
     this._readyOf?.removeEventListener('ready', this._onReady);
     this._readyOf = null;
-    clearTimeout(this._followTimer); this._followWait = 0;
+    clearTimeout(this._followTimer); this._followTimer = 0; this._followWait = 0;
     clearTimeout(this._againTimer); this._againTimer = 0; this._againWait = 0;
   }
   // The connection is back: the subscriptions of before died with it. They are forgotten, not ended: their numbers are
@@ -11171,16 +11177,15 @@ class VigieCard extends HTMLElement {
     this._keptFor = this._savedFor = this._stationsFor = null;
     this._unsub = this._forecastFor = this._forecastTurn = null;
     this._forgetOff(); // the integration may have been updated
-    clearTimeout(this._followTimer); this._followWait = 0;
+    clearTimeout(this._followTimer); this._followTimer = 0; this._followWait = 0;
     clearTimeout(this._againTimer); this._againTimer = 0; this._againWait = 0;
     this._fetch(); // the lists with it
   }
   _followAll() { this._subscribeForecast(); this._subscribeKept(); this._subscribeSaved(); this._subscribeStations(); }
   _followLater() {
-    if (!this.isConnected) return;
-    clearTimeout(this._followTimer);
+    if (!this.isConnected || this._followTimer) return; // the four are asked together: one wait for all those refused
     this._followWait = Math.min(REFRESH_MS, this._followWait ? this._followWait * 2 : FOLLOW_AGAIN_MS);
-    this._followTimer = setTimeout(() => this._followAll(), this._followWait);
+    this._followTimer = setTimeout(() => { this._followTimer = 0; this._followAll(); }, this._followWait);
   }
   // A new list of kept beaches (`null`: none written yet, the configuration's): the beach shown on the Sea page stays shown.
   _applyKept(spots, shownId = BEACH_PAGES.includes(this._page) ? this._beachNow()?.id : null) {
@@ -11550,16 +11555,17 @@ class VigieCard extends HTMLElement {
   // The places of the coast, asked once for every card of the page (the integration reads them once a day).
   async _fetchPlaces() {
     const key = this._mapKey(), kept = placesKept.get(key);
-    if (kept && Date.now() - kept.at < MAP_PLACES_MS) { if (this._places !== kept) { this._places = kept; this._mapDraw(); } return; }
+    if (kept && Date.now() - kept.at < (kept.refused ? REFRESH_MS - 1000 : MAP_PLACES_MS)) { if (this._places !== kept) { this._places = kept; this._mapDraw(); } return; }
     if (!this._hass || this._askingPlaces) return;
     const msg = { type: 'vigie/card/places' };
     if (this._config.entry_id) msg.entry_id = this._config.entry_id;
     this._askingPlaces = true;
-    let answer = null;
-    try { answer = await this._hass.callWS(msg); } catch (err) { answer = null; } finally { this._askingPlaces = false; }
-    // An instance without the route, or a failure: no places, asked again after the same time (the spots are drawn all the same).
+    let answer = null, refused = false;
+    try { answer = await this._hass.callWS(msg); } catch (err) { refused = notReady(err); } finally { this._askingPlaces = false; }
+    // An instance without the route, or a failure: no places, asked again after the same time (the spots are drawn all the same);
+    // Home Assistant not ready: with the rest (`_forgetOff`), or at the next round.
     const { places, ...about } = answer && typeof answer === 'object' ? answer : {};
-    const got = { at: Date.now(), about: answer ? about : null, list: placesOf(answer) };
+    const got = { at: Date.now(), about: answer ? about : null, list: placesOf(answer), refused };
     placesKept.set(key, got);
     // Only the Map page shows them (asked ahead while another page is shown, they change nothing there).
     if (this._mapKey() === key) { this._places = got; this._mapDraw(); if (this._page === 'map') this._renderSoon(); }

@@ -18,7 +18,7 @@ pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is
 CARD = r"""
 // The timers of the card on the clock of the test: `turn(ms)` runs those that fall due, in their order.
 const timers = new Map(); let next = 1, now = 0;
-const real = setTimeout, breathe = async () => { for (let k = 0; k < 3; k++) await new Promise((resolve) => real(resolve, 0)); };
+const breathe = async () => { for (let k = 0; k < 60; k++) await null; };
 globalThis.setTimeout = (f, ms = 0) => { timers.set(next, { f, at: now + ms }); return next++; };
 globalThis.setInterval = (f, ms) => { timers.set(next, { f, at: now + ms, every: ms }); return next++; };
 globalThis.clearTimeout = globalThis.clearInterval = (id) => { timers.delete(id); };
@@ -37,12 +37,13 @@ globalThis.localStorage = { getItem: () => null, setItem: () => {} };
 const asked = [], open = new Set(); let refuse = null; // the refusal of every command, `null` when the integration answers
 const connection = {
   ...heard(),
-  subscribeMessage: async (cb, msg) => { asked.push([msg.type, now]); if (refuse) throw refuse; open.add(msg); return async () => { open.delete(msg); }; },
+  subscribeMessage: async (cb, msg) => { asked.push([msg.type, now]); if (refuse || late.has(msg.type)) throw refuse || NOT_YET; open.add(msg); return async () => { open.delete(msg); }; },
 };
 const hassOf = (state) => ({
   language: 'fr', locale: { language: 'fr' }, states: {}, config: { state }, connection,
-  callWS: async (msg) => { asked.push([msg.type, now]); if (refuse) throw refuse; return i.answers?.[msg.type] ?? { spots: null, towns: [] }; },
+  callWS: async (msg) => { asked.push([msg.type, now]); if (refuse || late.has(msg.type)) throw refuse || NOT_YET; return i.answers?.[msg.type] ?? { spots: null, towns: [] }; },
 });
+const late = new Set(); // the commands still refused while the others are answered
 const at = (type) => asked.filter((m) => m[0] === type).map((m) => m[1] / 1000);
 let there = true;
 const newCard = async (config = {}) => {
@@ -132,6 +133,51 @@ refuse = null; await turn(20000);
 return [first, down, forecasts()];
 """)
     assert got == [1, 0, 1]
+
+
+def test_a_weather_entity_ready_after_vigie_is_followed_as_soon_as_home_assistant_has_started() -> None:
+    got = forecast(r"""
+const card = await newCard(config); asked.length = 0;
+card.hass = hassOf('STARTING'); refuse = NOT_YET; late.add(FORECAST); await back();
+await turn(4000); refuse = null; await turn(8000); late.clear(); await turn(8000);
+card.hass = hassOf('RUNNING'); await breathe();
+return { asks: at(FORECAST), followed: forecasts() };
+""")
+    assert got["followed"] == 1 and got["asks"][-1] <= 20
+
+
+def test_four_lists_refused_together_wait_once() -> None:
+    got = forecast(r"""
+await newCard(config); asked.length = 0;
+refuse = { code: 'timeout' }; await back(); await turn(110000);
+return at(FORECAST);
+""")
+    assert got == [0, 15, 45, 105]  # 15 s, then twice as long: not 2 minutes after the first four refusals
+
+
+def test_the_place_page_keeps_its_tabs_while_home_assistant_starts() -> None:
+    got = run(CARD + r"""
+const card = await newCard({ entry_id: 'e1', pages: ['place'] }), place = card._place; asked.length = 0;
+refuse = UNKNOWN; await back(); await turn(4000);
+const down = [at('vigie/card/place').length, card._placeOff, card._place === place];
+refuse = null; await turn(2000);
+return { had: !!place, down, after: at('vigie/card/place').length };
+""", {"answers": {"vigie/card/data": {"normals": {"status": "available"}}, "vigie/card/place": {"risks": {"status": "available", "natural": ["x"]}}}})  # fmt: skip
+    assert got == {"had": True, "down": [0, False, True], "after": 1}
+
+
+def test_the_places_of_the_map_refused_while_starting_are_asked_again() -> None:
+    got = run(CARD + r"""
+refuse = NOT_YET;
+const card = await newCard({ entry_id: 'e1' }); card._mapDraw = () => {}; card._page = 'map'; asked.length = 0;
+card._townPlaces = { box: [0, 40, 9, 50], kinds: ['beach'], list: ['held'], retryAt: 0 }; card._townPlacesOff = true;
+card._fetchPlaces(); await breathe();
+await turn(6000); refuse = null; await turn(10000);
+const asks = at('vigie/card/places'); await turn(3600 * 1000);
+return { asks, later: at('vigie/card/places').length, around: [card._townPlacesOff, card._townPlaces.kinds, card._townPlaces.list] };
+""", {})  # fmt: skip
+    assert got["asks"] == [0, 5, 15] and got["later"] == 3  # then once in 6 hours, as before
+    assert got["around"] == [False, [], ["held"]]  # those around the view are asked again, the list held meanwhile
 
 
 def test_a_card_taken_away_leaves_no_timer_and_no_subscription() -> None:
