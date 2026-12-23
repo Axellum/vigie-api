@@ -20,6 +20,7 @@ from app.attribution import (
     SEPARATOR,
     SIMULATION_CREDIT,
     Credit,
+    compact_credit,
     credit_text,
     hazard_credit,
     merge_credits,
@@ -72,6 +73,14 @@ def test_the_cams_credit_says_what_its_licence_asks_with_the_current_year(sim_cl
     sim_clock.advance(366 * 86400)
     assert f"information {year + 1};" in credit_text("cams")  # not the year of the start of the process
     assert not any("[Year]" in credit.shown for credit in CREDITS.values())
+
+
+def test_the_compact_credit_of_cams_is_cut_whatever_its_year(sim_clock: SimClock) -> None:
+    kept = credit_text("open_meteo", "cams", "usgs")
+    sim_clock.advance(366 * 86400)  # read last year, served from the cache after New Year
+    short = "Air quality: CAMS ENSEMBLE data provider (Copernicus Atmosphere Monitoring Service)"
+    assert compact_credit(kept) == SEPARATOR.join((OPEN_METEO, short, CREDITS["usgs"].text))
+    assert compact_credit(None) is None and compact_credit(OPEN_METEO) == OPEN_METEO
 
 
 def test_the_required_texts_of_the_providers() -> None:

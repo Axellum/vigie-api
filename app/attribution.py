@@ -16,6 +16,7 @@ a display that shows its data credits the sources itself.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -980,9 +981,12 @@ def credit_text(*keys: str) -> str:
 
 def compact_credit(text: Optional[str]) -> Optional[str]:
     """``text`` with the credit of CAMS cut to its first sentence, which names the source: the compact snapshot is held to 16 KiB
-    and repeats the credit on each of its zones. The notices of the licence are in every other answer and in the page of the credits."""
-    cams = CREDITS["cams"].shown
-    return text.replace(cams, cams.split(". ", 1)[0]) if text else text
+    and repeats the credit on each of its zones. The notices of the licence are in every other answer and in the page of the credits.
+
+    Whatever the year in it: an answer kept in a cache on New Year's Eve still says the year it was read."""
+    before, after = CREDITS["cams"].text.split("[Year]")
+    source = before.split(". ", 1)[0]
+    return re.sub(re.escape(before) + r"\d{4}" + re.escape(after), lambda _match: source, text) if text else text
 
 
 def merge_credits(*texts: Optional[str]) -> Optional[str]:
