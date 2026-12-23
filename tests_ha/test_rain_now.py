@@ -25,6 +25,13 @@ from custom_components.vigie.weather_data import reads_rain_every_5_minutes, wit
 from .conftest import POINT, recorded, setup_entry
 from .payloads import rain_soon, rain_soon_place
 
+
+@pytest.fixture(autouse=True)
+def at_the_first_second(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Without the second drawn for each installation (`test_retry_later.py`): the reads are at 3 min 30 s."""
+    monkeypatch.setattr("custom_components.vigie.weather_data.RAIN_NOW_SPREAD_S", 0)
+
+
 NOW = "2026-11-22T13:12:00+00:00"  # just after the recorded answer
 RAIN_READ = "2026-11-22T13:13:30+00:00"  # the first time the rain of now is due: 3 min 30 s past 13:10
 RAIN_READ_UTC = 1795353210  # the same, in UTC epoch seconds

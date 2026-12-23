@@ -19,7 +19,7 @@ from .payloads import URL, response, vigilance
 async def test_the_coordinates_and_the_address_are_redacted(hass: HomeAssistant, mock_instance: Callable[..., None], no_stream: None) -> None:
     entry = MockConfigEntry(
         domain=DOMAIN,
-        title="Vigie Test",
+        title="12 rue des Essais",
         unique_id=f"{URL}|43.2109|5.4321",
         data={CONF_URL: URL, CONF_LATITUDE: 43.2109, CONF_LONGITUDE: 5.4321},
     )
@@ -28,9 +28,12 @@ async def test_the_coordinates_and_the_address_are_redacted(hass: HomeAssistant,
     mock_instance(answer)
     await setup_entry(hass, entry)
 
+    entry.runtime_data.stream.last_error = "ClientConnectorError: Cannot connect to host vigie.test:443"
     diagnostics = await async_get_config_entry_diagnostics(hass, entry)
+    assert diagnostics["entry"]["title"] == "**REDACTED**"
+    assert diagnostics["stream"]["last_error"] == "ClientConnectorError"
     dumped = json.dumps(diagnostics)
-    for secret in ("43.2109", "5.4321", "vigie.test"):
+    for secret in ("43.2109", "5.4321", "vigie.test", "rue des Essais"):
         assert secret not in dumped, secret
     assert diagnostics["entry"]["data"][CONF_LATITUDE] == "**REDACTED**"
     assert diagnostics["entry"]["data"][CONF_URL] == "**REDACTED**"

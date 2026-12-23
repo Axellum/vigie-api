@@ -52,7 +52,7 @@ def test_a_storm_within_a_day_turns_the_rain_tile_into_a_storm_tile() -> None:
     home = render(with_storms(ANGOULEME, TOMORROW))["home"]
     said = text(home)
     assert "Orage probable demain de 9 h à 16 h" in said and "Le plus fort vers 12 h · 6 éclairs / 100 km²" in said
-    assert "Pas de pluie dans l’heure" not in said
+    assert "6 éclairs / 100 km² Pas de pluie dans l’heure" in said  # the rain is said under the storm (audit of 2026-12-22)
     assert re.search(r'<button class="tuile" data-day-open', home)
     english = text(render(with_storms(ANGOULEME, TOMORROW), lang="en")["home"])
     assert "Storm likely tomorrow from 09:00 to 16:00" in english and "Strongest about 12:00 · 6 strikes / 100 km²" in english
@@ -80,6 +80,20 @@ def test_rain_within_the_hour_keeps_the_rain_tile_until_the_storm_is_there() -> 
     assert "Pluie dans 10 min" in text(render(point)["home"]) and "Orage" not in text(render(point)["home"])
     point = with_storms(point, {0: 0.5})
     assert "Orage possible jusqu’à 22 h" in text(render(point)["home"])  # the storm in progress wins
+
+
+def test_the_storm_tile_says_the_rain_as_the_rain_tile_does() -> None:
+    point = with_storms(ANGOULEME, {0: 1.5})
+    point["rain_nowcast"].update({"rate_5m_mm_h": [1.2, 2.4] + [0.0] * 10, "start_utc": EVENING - EVENING % 300})
+    tile = text(re.search(r'<button class="tuile".*?</button>', render(point)["home"], re.S).group(0))
+    dry = {key: value for key, value in point.items() if key != "storms"}
+    rain = re.search(r'<button class="tuile".*?<b>(.*?)</b>(?:<small>(.*?)</small>)?', render(dry)["home"], re.S)
+    assert text(rain.group(1)) == "Il pleut" and tile.startswith("Orage probable")
+    assert tile.endswith(" · ".join(text(part) for part in rain.groups() if part))
+    # Not known: no line, and no "undefined".
+    unknown = render({**point, "rain_nowcast": None})["home"]
+    tile = re.search(r'<button class="tuile".*?</button>', unknown, re.S).group(0)
+    assert "Orage" in tile and tile.count("<small>") == 1
 
 
 def test_the_columns_of_the_hours_carry_a_bolt_and_the_home_page_keeps_its_size() -> None:

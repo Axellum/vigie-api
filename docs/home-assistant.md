@@ -249,7 +249,7 @@ Outre-mer), elsewhere Open-Meteo, said by the standard `attribution` attribute. 
 never filled in. The entry reads `/v1/point` every 10 minutes, the tides every 6 hours and the normals of the month every 12
 hours (`/v1/tides` and `/v1/climate/normals`; their 404, inland or outside France, is kept as "nothing there" for the same time).
 Where the rain is given by 5 minutes (metropolitan France, Martinique, Guadeloupe), the rain of now is read again in between:
-`/v1/rain/soon` at 3 min 30 s past each 5-minute boundary (UTC), just after each image of Météo-France's radar is out, so that a
+`/v1/rain/soon` between 3 min 30 s and 3 min 55 s past each 5-minute boundary (UTC; each installation has its own second), just after each image of Météo-France's radar is out, so that a
 shower of 5 or 10 minutes is shown while it falls (read every 10 minutes at any minute, the radar image used was 6 minutes old
 at the median and up to 19). It changes the rain sensors and the condition of the weather entity, nothing else.
 
@@ -825,8 +825,8 @@ The `card` job of the workflow does exactly this in a real Home Assistant (`tool
   to tell it from one in force.
 - **The words are the issuer's.** Only the headline is kept in the attributes, in one language; the API has all of them.
 - **The first read is the baseline.** After a restart of Home Assistant, a warning already in force does not fire `new`.
-- **Diagnostics** (the three dots of the entry, Download diagnostics) redact the coordinates and the address of the
-  instance, and keep the warnings as read; their area is the name of a region.
+- **Diagnostics** (the three dots of the entry, Download diagnostics) redact the title of the entry, the coordinates and the address
+  of the instance, and keep the warnings as read; their area is the name of a region.
 - **Earthquakes are not warnings.** A magnitude says how strong an earthquake was, not what it did where you are. The feeds
   list nothing below magnitude 4.5, USGS keeps the last day and EMSC its last 40 events; an earthquake they no longer list
   comes from the history the instance kept, so an instance started recently knows less. They are read at the poll

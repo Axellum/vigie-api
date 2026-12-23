@@ -1,6 +1,7 @@
 """Diagnostics: what an issue report needs, without the place.
 
-The coordinates are redacted (the entry's, and the `query` the API echoes back), and so is the address of the instance.
+The coordinates are redacted (the entry's, and the `query` the API echoes back), and so are the address of the instance and the title
+of the entry, which its owner writes and may be an address. An error of the stream keeps its kind alone: its text names the host.
 The warnings are kept as the integration reads them (their area is the name of a region, not a position). The earthquakes keep
 their magnitude, time and sources, not their distance or position, which would tell where the place is.
 """
@@ -9,7 +10,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from homeassistant.components.diagnostics import async_redact_data
+from homeassistant.components.diagnostics import REDACTED, async_redact_data
 from homeassistant.const import CONF_LATITUDE, CONF_LONGITUDE, CONF_URL
 from homeassistant.core import HomeAssistant
 
@@ -73,13 +74,16 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: VigieCo
                 "run_utc": prealert.data.run_utc,
                 "days": [{"day": d.day, "max_level": d.max_level} for d in prealert.data.days],
             }
+    stream = runtime.stream.diagnostics()
+    if stream["last_error"]:
+        stream["last_error"] = stream["last_error"].partition(":")[0]
     return async_redact_data(
         {
-            "entry": {"title": entry.title, "data": dict(entry.data), "options": dict(entry.options)},
+            "entry": {"title": REDACTED, "data": dict(entry.data), "options": dict(entry.options)},
             "read": read,
             "earthquakes": quake_read,
             "experimental_prealert": prealert_read,
-            "stream": runtime.stream.diagnostics(),
+            "stream": stream,
         },
         TO_REDACT,
     )

@@ -23,6 +23,7 @@ import pytest
 from custom_components.vigie.card import CARD_FILE
 
 from .test_card_season import text
+from .test_card_towns import run
 
 pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is not installed here (it is in CI)")
 
@@ -457,3 +458,18 @@ def test_the_thermometer_of_the_climate_tab_goes_down_to_90_px_when_the_card_is_
     # at 110, and the tab ran 17 px over its height).
     climate = render(width=300, view="climate", squeeze=400)["by_tab"]["climate"]
     assert "90" in re.findall(r'<svg width="\d+" height="(\d+)"', climate)
+
+
+def test_a_swipe_goes_through_the_tabs_of_the_page_before_the_next_page() -> None:
+    """The tabs of the Sea and Mountain pages as those of the Place page; a page without tabs is left at once."""
+    got = run(r"""
+const swipes = (page, n, step, at) => {
+  const card = new VigieCard(); card._render = () => {}; card.setConfig({}); card._visible = ['home', 'sea', 'mountain']; card._page = page;
+  const tabs = Array.from({ length: n }, (_, k) => ({ getAttribute: () => String(k === at), click: () => { at = k; } }));
+  const root = { querySelectorAll: (sel) => (sel.includes('.mc-switch [data-marine-tab]') && sel.includes('.mtn-tabs [data-mtn-tab]') ? tabs : []) }, seen = [];
+  for (let k = 0; k < 3; k++) { card._swiped(root, step); seen.push(card._page === page ? at : card._page); if (card._page !== page) break; }
+  return seen;
+};
+return [swipes('sea', 3, 1, 0), swipes('mountain', 3, -1, 2), swipes('home', 0, 1, -1), swipes('mountain', 0, 1, -1)];
+""", {})  # fmt: skip
+    assert got == [[1, 2, "mountain"], [1, 0, "sea"], ["sea"], [-1, -1, -1]]

@@ -498,7 +498,7 @@ class TownsReader:
             body, etag = await self._client.towns_weather(self._summary_etag)
         except VigieRateLimitedError as err:
             self._summary_failed = True
-            self._summary_not_before = now + max(SUMMARY_RETRY_S, err.retry_after_s or 60)
+            self._summary_not_before = self._clock() + max(SUMMARY_RETRY_S, err.retry_after_s or 60)
             return
         except VigieError:
             self._summary_failed = True  # what was read stays served, row by row, until its rows are too old
@@ -571,9 +571,11 @@ class TownsReader:
         try:
             answer = await self._client.points(due, hours=HOURS, days=DAYS)
         except VigieRateLimitedError as err:
-            self._not_before = now + max(GAP_S, err.retry_after_s or 60)
+            self._not_before = self._clock() + max(GAP_S, err.retry_after_s or 60)
             return
-        except VigieError:
+        except VigieError as err:
+            if err.retry_after_s is not None:  # a 503 that says when to come back: nothing is sent, nor counted, until then
+                self._not_before = self._clock() + max(GAP_S, err.retry_after_s)
             for cell in due:  # what was read before stays shown; asked again after a minute
                 _, weather, asked = self._cells[cell]
                 self._cells[cell] = (now - FRESH_S + RETRY_S if weather is not None else now, weather, asked)

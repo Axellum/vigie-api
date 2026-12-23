@@ -16,7 +16,7 @@ from homeassistant.const import CONF_LATITUDE, CONF_LONGITUDE
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .api import VigieClient, VigieError
+from .api import VigieClient, VigieError, update_wait_s
 from .const import (
     CONF_QUAKE_MIN_MAGNITUDE,
     CONF_QUAKE_RADIUS_KM,
@@ -87,7 +87,7 @@ class VigieCoordinator(DataUpdateCoordinator[VigieData]):
         try:
             payload = await self.client.vigilances(self.latitude, self.longitude, self.river_radius_km)
         except VigieError as err:
-            raise UpdateFailed(str(err)) from err
+            raise UpdateFailed(str(err), retry_after=update_wait_s(err)) from err
         try:
             data = parse_response(payload)
         except ValueError as err:
@@ -126,7 +126,7 @@ class VigieQuakeCoordinator(DataUpdateCoordinator[QuakeData]):
         try:
             payload = await self.client.earthquakes(self.latitude, self.longitude, self.radius_km, self.min_magnitude, self.hours)
         except VigieError as err:
-            raise UpdateFailed(str(err)) from err
+            raise UpdateFailed(str(err), retry_after=update_wait_s(err)) from err
         try:
             data = parse_earthquakes(payload, self.min_magnitude)
         except ValueError as err:
@@ -156,7 +156,7 @@ class VigiePrealertCoordinator(DataUpdateCoordinator[PrealertData]):
         try:
             payload = await self.client.prealert(self.latitude, self.longitude)
         except VigieError as err:
-            raise UpdateFailed(str(err)) from err
+            raise UpdateFailed(str(err), retry_after=update_wait_s(err)) from err
         try:
             return parse_prealert(payload)
         except ValueError as err:

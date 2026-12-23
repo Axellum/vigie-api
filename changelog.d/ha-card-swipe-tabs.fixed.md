@@ -1,0 +1,1 @@
+- **Home Assistant card**: a swipe goes through the tabs of the Sea and Mountain pages before it changes the page, as on the Place page.

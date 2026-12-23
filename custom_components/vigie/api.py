@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import random
 import re
+import time
 from typing import Any
 from urllib.parse import quote
 
@@ -19,6 +21,8 @@ from .const import (
     POINT_DEVICE_TYPE,
     POINTS_TIMEOUT_S,
     PREALERT_TIMEOUT_S,
+    RETRY_AFTER_MAX_S,
+    RETRY_AFTER_MIN_S,
     SKI_PISTES_TIMEOUT_S,
     SKI_SNOW_SUMMARY_TIMEOUT_S,
     STREAM_HEARTBEAT_S,
@@ -91,6 +95,8 @@ VTID_SIGNATURE = b"VTID"
 class VigieError(Exception):
     """Base class of the errors of the client."""
 
+    retry_after_s: float | None = None  # the seconds the instance asked to wait (``Retry-After``), when it did
+
 
 class VigieConnectionError(VigieError):
     """The instance could not be reached (refused, timed out, DNS)."""
@@ -112,12 +118,24 @@ class VigieNotFoundError(VigieResponseError):
     """The instance answered 404: for a place, nothing of that kind there (no tide inland), or a route it does not have."""
 
 
-def _seconds(value: str | None) -> float | None:
+def seconds_asked(value: str | None) -> float | None:
     """The seconds of a ``Retry-After`` given in seconds; ``None`` for a date or nothing."""
     try:
         return max(0.0, float(value)) if value else None
     except ValueError:
         return None
+
+
+def later(seconds: float) -> float:
+    """``seconds`` and up to a quarter more, at random: the installations the same outage turned down do not come back together."""
+    return seconds * (1 + random.random() * 0.25)
+
+
+def update_wait_s(err: VigieError) -> float | None:
+    """The seconds to the next read of a coordinator after ``err``: what the instance asked, and a second more, or the client would
+    still hold that read back. Even when it is shorter than the interval: a warning pushed meanwhile was held back too, and must not
+    wait for the next round. ``None`` when nothing was asked: the interval."""
+    return None if err.retry_after_s is None else max(RETRY_AFTER_MIN_S, err.retry_after_s + 1)
 
 
 def normalize_url(raw: str) -> str:
@@ -148,11 +166,45 @@ class VigieClient:
     def __init__(self, session: aiohttp.ClientSession, base_url: str) -> None:
         self._session = session
         self._base_url = base_url.rstrip("/")
+        # By route, the moment (monotonic) before which the instance asked not to be asked again, and the error it answered with.
+        self._not_before: dict[str, tuple[float, type[VigieError]]] = {}
 
     @property
     def base_url(self) -> str:
         """The address of the instance, without a trailing slash."""
         return self._base_url
+
+    def _check_wait(self, path: str) -> None:
+        """Raise, without asking, while the instance asked to wait for this route. The other routes are asked as usual: the wait of the
+        weather of the towns must not hold back the warnings."""
+        held = self._not_before.get(path)
+        if held is None:
+            return
+        until, kind = held
+        left = until - time.monotonic()
+        if left > 0:
+            message = f"{path}: the instance asked to wait"
+            err = VigieRateLimitedError(message, left) if kind is VigieRateLimitedError else kind(message)
+            err.retry_after_s = left
+            raise err
+        del self._not_before[path]
+
+    def _refused(self, path: str, response: aiohttp.ClientResponse) -> None:
+        """Raise when the instance (or the server in front of it) asks to come back later: a 429, or a 503 with a ``Retry-After``."""
+        if response.status not in (429, 503):
+            return
+        wait = seconds_asked(response.headers.get("Retry-After"))
+        if wait is not None:
+            wait = later(min(wait, RETRY_AFTER_MAX_S))
+            now = time.monotonic()
+            self._not_before = {route: held for route, held in self._not_before.items() if held[0] > now}
+            self._not_before[path] = (now + wait, VigieRateLimitedError if response.status == 429 else VigieConnectionError)
+        if response.status == 429:
+            raise VigieRateLimitedError(f"{path}: HTTP 429: asked too often", wait)
+        if wait is not None:
+            err = VigieConnectionError(f"{path}: HTTP 503")
+            err.retry_after_s = wait
+            raise err
 
     async def _get_json(self, path: str, params: dict[str, str] | list[tuple[str, str]] | None, timeout_s: float) -> Any:
         return (await self._get_tagged(path, params, timeout_s, None))[0]
@@ -162,6 +214,7 @@ class VigieClient:
     ) -> tuple[Any, str | None]:
         """The JSON of a route and its ``ETag``. With ``etag``, it is sent back in ``If-None-Match``: a 304 (the answer held is still
         the current one) gives ``(None, etag)``."""
+        self._check_wait(path)
         url = f"{self._base_url}{path}"
         headers = {"If-None-Match": etag} if etag else None
         try:
@@ -171,8 +224,7 @@ class VigieClient:
                     return None, response.headers.get("ETag") or etag
                 if response.status == 404:
                     raise VigieNotFoundError(f"{path}: HTTP 404: nothing there, or the instance is too old for this route")
-                if response.status == 429:
-                    raise VigieRateLimitedError(f"{path}: HTTP 429: asked too often", _seconds(response.headers.get("Retry-After")))
+                self._refused(path, response)
                 if 400 <= response.status < 500:
                     raise VigieResponseError(f"{path}: HTTP {response.status}: this is not a Vigie API, or it is too old for this route")
                 response.raise_for_status()
@@ -313,6 +365,7 @@ class VigieClient:
         self, path: str, params: dict[str, str] | None, signature: bytes, expected: str
     ) -> bytes:
         """A binary payload of the instance, bounded and verified by its leading magic bytes."""
+        self._check_wait(path)
         headers = {"Accept": "application/octet-stream"} if signature == VTID_SIGNATURE else None
         try:
             async with self._session.get(
@@ -323,8 +376,7 @@ class VigieClient:
             ) as response:
                 if response.status == 404:
                     raise VigieNotFoundError(f"{path}: HTTP 404: nothing there, or the instance is too old for this route")
-                if response.status == 429:
-                    raise VigieRateLimitedError(f"{path}: HTTP 429: asked too often", _seconds(response.headers.get("Retry-After")))
+                self._refused(path, response)
                 if 400 <= response.status < 500:
                     raise VigieResponseError(f"{path}: HTTP {response.status}")
                 response.raise_for_status()
