@@ -649,6 +649,19 @@ La façon dont une exécution devient des niveaux (jours locaux à UTC+3, le qua
 table `prealert_tr_levels` de la base de données. `tools/backtest_prealert_tr.py` calcule la même chose sur des exécutions passées des archives AWS.
 
 
+## Éclairs vus par Meteosat (lus en ombre, coupés par défaut, montrés à personne)
+
+`VIGIE_LIGHTNING_SHADOW=1` lit, toutes les cinq minutes, les éclairs de l'imageur de foudre de MTG-I1 entre 40 et 53 N, 8 O et 12 E
+([ADR 0064](decisions/0064-lightning-seen-by-meteosat-read-in-shadow.md) (en anglais) ; `app/collectors/dwd_lightning.py`, `app/services/lightning_shadow.py`).
+
+| Source | Ce qui est lu | Fréquence | Volume |
+|---|---|---|---|
+| **GeoServer public du DWD** (`dwd_lightning`), `maps.dwd.de/geoserver/dwd/ows`, couche WFS `dwd:Accumulated_Flash_Geometry`, les 72 dernières heures sur l'Europe | L'heure de l'image la plus récente, puis les lignes des images arrivées depuis la dernière lecture : numéro, heure et cadre de chaque éclair | Toutes les 5 minutes, 2 requêtes (576 par jour) ; 2 minutes après un échec | Environ 270 octets par ligne ; une réponse est coupée à 20 000 lignes et la suite est lue aussitôt |
+
+Les champs et la façon de retrouver l'heure d'un éclair sont dans la docstring du collecteur. Les éclairs sont rangés 30 jours dans `lightning-shadow/`, à côté
+de la base. « Aucun éclair » n'est écrit que d'une couche qui a été lue, avec l'heure de son image la plus récente ; une lecture ratée ne laisse pas de fichier.
+
+
 ## Pluie apprise en France (calculée en ombre, coupée par défaut, montrée à personne)
 
 `VIGIE_RAIN_MODEL_SHADOW=1` calcule, à chaque image radar, la pluie au sol et les chances de pluie sur 90 minutes aux pluviomètres publics

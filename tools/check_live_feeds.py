@@ -1317,6 +1317,22 @@ async def check_ecmwf_opendata(client: httpx.AsyncClient) -> Result:
     return Result("ecmwf_opendata", "ok", f"run {run:%Y-%m-%d %H} UTC f003: {size} bytes, the five fields")
 
 
+async def check_dwd_lightning(client: httpx.AsyncClient) -> Result:
+    """The DWD's lightning layer (ADR 0064): its newest image is recent, and the flashes of the last hour over France and around can be read."""
+    from app.collectors import dwd_lightning
+
+    now = int(clock.wall())
+    usual, client.timeout = client.timeout, dwd_lightning.TIMEOUT  # 4 to 35 seconds an answer, against the 20 this tool allows
+    try:
+        read = await dwd_lightning.DwdLightningCollector(http_client=client)._collect(client, since_utc=now - 3600)
+    finally:
+        client.timeout = usual
+    late = now - read.layer_utc
+    if late > 3600:  # the longest gap measured is five minutes and a half
+        return Result("dwd_lightning", "FAIL", f"the newest image of the layer is {late // 60} minutes old")
+    return Result("dwd_lightning", "ok", f"newest image {late // 60} min old, {len(read.flashes)} flashes in the last hour")
+
+
 def _travel_result(source: str, feed: travel_feeds.TravelFeed, unknown: list[str], extra: str = "") -> Result:
     """The outcome of a travel advice feed: a destination no table places or an item that cannot be read is a failure (the
     tables of ``app/collectors/travel_codes.py`` or the parser need an update)."""
@@ -1501,6 +1517,7 @@ CHECKS: dict[str, Check] = {
     "wmo_swic": check_wmo_swic,
     "nasa_firms": check_firms,
     "ecmwf_opendata": check_ecmwf_opendata,
+    "dwd_lightning": check_dwd_lightning,
     "travel_gb": check_travel_gb,
     "travel_us": check_travel_us,
     "travel_ca": check_travel_ca,

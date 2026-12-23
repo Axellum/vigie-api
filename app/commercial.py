@@ -810,6 +810,18 @@ COMMERCIAL_USE: dict[str, CommercialUse] = {
             "2026-11-30",
         ),
         CommercialUse(
+            "dwd_lightning",
+            "allowed",
+            "The capabilities of the DWD's GeoServer name https://www.dwd.de/copyright as its access constraints: CC BY 4.0 with a "
+            "source note, which allows commercial use. EUMETSAT, whose Lightning Imager saw the flashes, grants its derived products under "
+            "CC BY 4.0 too, whenever they are made available, with its own attribution (Data Policy, articles 4 to 6).",
+            (
+                "https://www.dwd.de/copyright",
+                "https://www-cdn.eumetsat.int/files/2026-01/45173%20-%20Data_Policy.pdf",
+            ),
+            "2026-12-23",
+        ),
+        CommercialUse(
             "dwd_stations",
             "allowed",
             "The DWD's legal notice: all its freely accessible geodata, which include all its weather information with a location, "

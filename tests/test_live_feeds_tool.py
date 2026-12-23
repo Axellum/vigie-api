@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import gzip
 import json
+import time
 from collections.abc import Callable
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -85,6 +86,7 @@ HUBEAU_FIXTURES = Path(__file__).parent / "fixtures" / "hubeau"
 SIM_FIXTURES = Path(__file__).parent / "fixtures" / "meteofrance_sim"
 POLLEN_FIXTURES = Path(__file__).parent / "fixtures" / "atmo_pollen"
 SARGASSUM_FIXTURES = Path(__file__).parent / "fixtures" / "madininair_sargassum"
+DWD_LIGHTNING_FIXTURES = Path(__file__).parent / "fixtures" / "dwd_lightning"
 METNO_HEADERS = {
     "Expires": "Tue, 20 Oct 2026 12:00:00 GMT",
     "Date": "Tue, 20 Oct 2026 11:30:00 GMT",
@@ -248,6 +250,7 @@ def good_answers() -> dict[str, Callable[[httpx.Request], httpx.Response]]:
         ),
         "feeds.meteoalarm.org": meteoalarm_answer,
         "opendata.dwd.de": lambda r: httpx.Response(200, content=national.national_fixture("dwd", "status_district_mul.zip")),
+        "maps.dwd.de": lightning_layer(),
         "api.weather.gc.ca": lambda r: httpx.Response(200, content=national.national_fixture("eccc", "weather_alerts_items.json")),
         "alerts.metservice.com": lambda r: httpx.Response(200, content=national.national_fixture("metservice", "rss_empty.xml")),
         "opendata-download-warnings.smhi.se": lambda r: httpx.Response(200, content=(SMHI_FIXTURES / "warning-2026-11-30.json").read_bytes()),
@@ -364,6 +367,40 @@ async def test_the_soil_and_the_pollen_checks_say_what_they_read_and_fail_on_a_c
     assert {name: r.outcome for name, r in changed.items()} == {"meteofrance_sim": "FAIL", "atmo_pollen": "FAIL"}
 
 
+def lightning_layer(minutes_ago: int = 1) -> Callable[[httpx.Request], httpx.Response]:
+    """The recorded answers of the DWD's lightning layer, its newest image moved to a few minutes ago."""
+    image = datetime.fromtimestamp(time.time() - 60 * minutes_ago, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        if request.url.params["count"] == "1":
+            return httpx.Response(200, text=(DWD_LIGHTNING_FIXTURES / "newest.geojson").read_text(encoding="utf-8").replace("2026-12-23T21:18:00Z", image))
+        return httpx.Response(200, content=(DWD_LIGHTNING_FIXTURES / "box-20261222.geojson").read_bytes())
+
+    return answer
+
+
+@pytest.mark.asyncio
+async def test_the_lightning_check_says_how_late_the_layer_is_and_fails_when_it_stopped_or_changed() -> None:
+    patience: set[float] = set()
+
+    async def outcome(answer: Callable[[httpx.Request], httpx.Response]) -> tool.Result:
+        def timed(request: httpx.Request) -> httpx.Response:
+            patience.add(request.extensions["timeout"]["read"])
+            return answer(request)
+
+        return (await run({"maps.dwd.de": timed}, only=["dwd_lightning"]))["dwd_lightning"]
+
+    ok = await outcome(lightning_layer(3))
+    assert ok.outcome == "ok" and ok.detail == "newest image 3 min old, 12 flashes in the last hour"
+    stopped = await outcome(lightning_layer(90))
+    assert stopped.outcome == "FAIL" and "90 minutes old" in stopped.detail
+    refused = await outcome(lambda r: httpx.Response(400, content=(DWD_LIGHTNING_FIXTURES / "error.xml").read_bytes()))
+    assert refused.outcome == "FAIL" and "400" in refused.detail
+    assert (await outcome(lambda r: httpx.Response(200, text="<html>maintenance</html>"))).outcome == "FAIL"
+    assert (await outcome(lambda r: httpx.Response(503))).outcome == "unreachable"
+    assert patience == {60.0}  # not the 20 seconds of the tool: this server is slow
+
+
 def sargassum_host(request: httpx.Request) -> httpx.Response:
     """The recorded bulletin, dated the day asked (the check asks the day of Martinique now)."""
     text = (SARGASSUM_FIXTURES / "bulletin_public_2026-11-28.json").read_text(encoding="utf-8")
@@ -406,6 +443,7 @@ def test_there_is_a_check_for_each_collector() -> None:
     from app.main import aggregator
 
     # NASA FIRMS has a check although the application of the tests has no collector for it (it is turned off there): the check says "skipped" then.
+    # The DWD's lightning is read in shadow (ADR 0064), off in the application of the tests: it has its check too.
     # ECMWF open data is the pre-alert pilot (ADR 0011), off in the application of the tests: it has its check too.
     # The fresh snow of the ski areas reads only instances of our own (the gateway, a self-hosted Open-Meteo): no check from outside.
     # CANDHIS needs a key: the application of the tests has none, so no collector (the check says "skipped" without a key).
@@ -415,6 +453,7 @@ def test_there_is_a_check_for_each_collector() -> None:
     assert set(tool.CHECKS) == {c.provider_id for c in aggregator.get_all_collectors()} - {"ski_snowfall"} | {
         "nasa_firms",
         "ecmwf_opendata",
+        "dwd_lightning",
         "candhis_tr",
         "knmi_warnings",
         "meteofrance_lightning",
