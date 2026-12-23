@@ -11406,7 +11406,7 @@ class VigieCard extends HTMLElement {
     // never covers a port, a place kept keeps its weather.
     const dots = held ? points : [...points, ...(Array.isArray(this._mapData?.spots) ? this._mapData.spots : []).filter((q) => q && this._shown?.has(q.id) && num(q.lat) && num(q.lon))
       .map((q) => { const o = map.project([q.lon, q.lat]); return [o.x - 5, o.y - 5, o.x + 5, o.y + 5]; })];
-    const shown = [], room = [];
+    const shown = [], room = [], kept = [];
     for (const it of W && H ? items : []) {
       const p = map.project([it.lon, it.lat]), on = sel?.kind === 'mine' && sel.id === it.id;
       if (p.x < -20 || p.y < -20 || p.x > W + 20 || p.y > H + 20) continue;
@@ -11419,13 +11419,13 @@ class VigieCard extends HTMLElement {
       const ways = held && it.home && !on ? [] : [inside, far, -far].filter((d) => fits(d) && !(it.home && points.some((o) => boxesTouch(o, at(relAt(d))))));
       const dx = ways.find((d) => !dots.some((o) => boxesTouch(o, at(relAt(d))))) ?? ways[0] ?? (on ? inside : null);
       if (dx === null) {
-        // the home, a landmark, not over a port of the tides: its mark would take the place of the port's label
-        if (it.home && ports.some((o) => Math.hypot(o.x - p.x, o.y - p.y) < 28)) continue;
+        // the home, a landmark, not over a port of the tides, whose label its mark would take the place of, nor over a place kept
+        if (it.home && (ports.some((o) => Math.hypot(o.x - p.x, o.y - p.y) < 28) || kept.some((o) => boxesTouch(o, at([-13, -13, 13, 13]))))) continue;
         room.push([it, 26, 26, 'left', [-13, 0]]); shown.push({ it, own: savedIcon(it), kind, rel: [-13, -13, 13, 13] });
       } else {
         room.push([it, Math.ceil(w), PILL_H, 'bottom', [Math.round(dx), PILL_POINT]]); shown.push({ it, own, kind, r, on, dx: Math.round(dx), rel: relAt(dx) });
       }
-      taken.push(at(shown[shown.length - 1].rel));
+      kept.push(at(shown[shown.length - 1].rel)); taken.push(kept[kept.length - 1]);
     }
     const pick = sel?.kind === 'point' && W && H ? sel.point : null;
     if (pick) { room.push([pick, 30, 32, 'bottom', [0, 2]]); shown.push({ it: pick, pick: true, rel: [-15, -30, 15, 2] }); }

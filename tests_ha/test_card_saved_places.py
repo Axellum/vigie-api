@@ -201,7 +201,7 @@ def test_the_home_gives_way_to_a_place_kept_beside_it() -> None:
       return { far: at(20), near: at(400) };
     """
     out = drawn(script, [kept("Chalet", 43.0, -1.0, "mountain")])  # 4 px from the home, then 80
-    assert out["far"] == [["chalet", "vigie-town own"], ["@home", "vigie-mine"]]
+    assert out["far"] == [["chalet", "vigie-town own"]]  # its mark would cover the name of the place
     assert out["near"] == [["chalet", "vigie-town own"], ["@home", "vigie-town own"]]
 
 
@@ -251,7 +251,7 @@ def test_the_home_gives_way_to_a_port_of_the_tides_with_the_other_layers_or_not(
       await card._fetchMine(); await settle();
       const lay = (tide, others, home, ready = true) => { card._tidesOn = () => tide; card._tidesFirst = () => tide && !others; card._tidePorts = { data: {} }; card._tideState = { status: ready ? 'ok' : 'failed' }; card._data.point.coordinates = home; card._mapMineLayout(); return pills().map((p) => [p.id, p.cls]); };
       card._saved = []; const close = at(8, -7), aside = at(45, 0);
-      const out = { off: lay(false, false, close), alone: lay(true, false, close), others: lay(true, true, close), waiting: lay(true, true, close, false), aside: lay(true, true, aside) };
+      const out = { off: lay(false, false, close), alone: lay(true, false, close), away: lay(true, false, at(8, 200)), others: lay(true, true, close), waiting: lay(true, true, close, false), aside: lay(true, true, aside) };
       const p = project([port.lon, port.lat]); out.over = card._mineBoxes.some((b) => boxesTouch(b, [p.x - 7, p.y - 7, p.x + 7, p.y + 7]));
       card._saved = [{ ...i.saved[0], ...close }]; card._saved[0].id = 'mine'; await card._fetchMine(); await settle(); out.mine = lay(true, true, at(8, 200)); out.temp = pills()[0].temp !== null;
       out.beside = (card._saved[0] = { ...card._saved[0], ...aside }, await card._fetchMine(), await settle(), lay(true, true, at(8, 200)), card._mineBoxes.some((b) => boxesTouch(b, [p.x - 7, p.y - 7, p.x + 7, p.y + 7])));
@@ -260,6 +260,7 @@ def test_the_home_gives_way_to_a_port_of_the_tides_with_the_other_layers_or_not(
     out = drawn(script, [kept("Mine", 43.0, -1.1, "pin")])
     pill = ["@home", "vigie-town own"]
     assert out["off"] == [pill] and out["waiting"] == [pill]
+    assert out["away"] == [["@home", "vigie-mine"]]  # the tides alone: a landmark
     assert out["alone"] == [] and out["others"] == []  # its mark would hide the tide of the port
     assert out["aside"] == [pill] and out["over"] is False
     assert out["mine"][0] == ["mine", "vigie-town own"] and out["temp"] is True  # a place kept has its weather, over the port or not
