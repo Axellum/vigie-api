@@ -635,8 +635,8 @@ haut qu'elle tombe fort (les mêmes paliers logarithmiques que les colonnes des 
 sommet à son passage au méridien, rempli de points argentés selon le clair de lune à attendre (sa part éclairée, moins les nuages
 moyens et bas, la nuit seulement), le disque au sommet dans sa phase et éclairé du côté vu du lieu, d'après les passages que
 calcule l'instance (`moon` de la réponse : une instance qui ne les donne pas ne dessine pas de lune) ; les heures du soleil et
-de la lune ne sont pas écrites sur les heures, un point au pied de l'arc du soleil marque son lever et son coucher. Sous le ciel, le vent est une bande teintée par sa force (ardoise jusqu'à 30 km/h,
-puis ocre, orange, rouge dès 60 km/h ; une forte rafale compte pour 60 % de sa vitesse), avec sa provenance, sa vitesse et,
+de la lune ne sont pas écrites sur les heures, un point au pied de l'arc du soleil marque son lever et son coucher. Sous le ciel, le vent est une bande teintée par sa force (ardoise sous 20 km/h,
+puis les six crans de ses chiffres, en plus sombre ; une forte rafale compte pour 60 % de sa vitesse), avec sa provenance, sa vitesse et,
 5 km/h ou plus au-dessus, sa rafale dans une petite pastille après elle.
 Les jours commencent demain (les heures ont aujourd'hui), avec un jour de moins en vue que dans les autres styles, pour des
 cases plus grandes ; leur courbe écrit le maximum et le minimum de chaque jour, à leur heure et dans sa colonne (les autres
@@ -659,7 +659,7 @@ deux thèmes.
 
 **Les chiffres des bandes aux couleurs de leurs crans, et aucun tiret.** Un chiffre prend la couleur de son cran, la même que
 dans les tableaux de la Mer et de la Montagne, et garde la couleur du texte sous le premier. Dans les styles Classique et
-Nuages : le vent et les rafales dès 20, 30, 40 et 60 km/h (les heures du style Nuages n'écrivent une rafale que dès 60 km/h) ;
+Nuages : le vent et les rafales dès 20, 29, 39, 50, 62 et 75 km/h (forces 4 à 9 de Beaufort : turquoise, jaune, orange, brique, rose, violet ; une seule échelle pour toute la carte, la boussole, la bande du Ciel dessiné et les pastilles de la page Carte comprises ; les heures du style Nuages n'écrivent une rafale que dès 60 km/h) ;
 la pluie d'une heure à ses classes, une seule échelle pour toute la carte (des bleus, puis orange dès 16 mm/h et rouge dès 32), et la pluie d'un jour à la classe de son heure la plus pluvieuse ; la probabilité de
 pluie dès 30 et 60 % aux deux premières classes de la pluie ; le soleil d'un jour dès 1, 3 et 6 heures en dorés ; dans le style
 Classique, la neige fraîche dès 1, 5 et 20 cm en lavandes. En thème clair, chaque classe a son bleu plus
