@@ -30,6 +30,7 @@ from custom_components.vigie.card import (
     MAPLIBRE_FOLDER,
     MAPLIBRE_NAMES,
     MAPLIBRE_URL,
+    _without_comments,
     async_card_back,
     async_register_card,
     async_remove_card,
@@ -106,6 +107,40 @@ def test_the_card_is_valid_javascript() -> None:
     assert result.returncode == 0, result.stderr
 
 
+def test_the_copy_leaves_out_the_lines_of_comments_only() -> None:
+    source, copy = CARD_FILE.read_bytes(), _without_comments(CARD_FILE.read_bytes())
+    lines, kept = source.split(b"\n"), copy.split(b"\n")
+    assert len(kept) == len(lines)  # an error keeps its line number
+    assert kept[0] == lines[0] and lines[0].startswith(b"// The Vigie card")
+    gone = [line for line, now in zip(lines, kept, strict=True) if line != now]
+    assert gone and all(line.lstrip().startswith(b"//") for line in gone)
+    assert len(gzip.compress(copy, 9)) < 0.85 * len(gzip.compress(source, 9))
+    assert _without_comments(b"// top\n// of it\nlet a = 1; // kept\n  // gone\r\nlet u = 'http://a';\n") == (
+        b"// top\n// of it\nlet a = 1; // kept\n\nlet u = 'http://a';\n"
+    )
+    assert _without_comments(b"// all\n// comments") == b"// all\n// comments"
+
+
+def broken_where_not_a_comment(source: bytes) -> bytes:
+    """Each line of comment with a backtick and two names after it: nothing more in a comment, the end of the literal and a
+    syntax error in a template literal."""
+    return b"\n".join(b"//` x x" if line.lstrip().startswith(b"//") else line for line in source.split(b"\n"))
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is not installed here (it is in CI)")
+def test_no_line_left_out_is_inside_a_template_literal(tmp_path: Path) -> None:
+    """`_without_comments` reads lines, not JavaScript: a line of a template literal starting with `//` would be lost."""
+
+    def checked(name: str, source: bytes) -> int:
+        (tmp_path / name).write_bytes(source)
+        return subprocess.run(["node", "--check", str(tmp_path / name)], capture_output=True, check=False).returncode
+
+    assert checked("copy.js", _without_comments(CARD_FILE.read_bytes())) == 0
+    assert checked("card.js", broken_where_not_a_comment(CARD_FILE.read_bytes())) == 0
+    # The check sees the case it is there for.
+    assert checked("bad.js", broken_where_not_a_comment(b"const a = `one\n// two\n`;\n")) != 0
+
+
 @pytest.mark.parametrize(("name", "size"), [("icon.png", 256), ("icon@2x.png", 512)])
 def test_the_brand_images(name: str, size: int) -> None:
     """The images Home Assistant shows for a custom integration (its `brands` integration reads `brand/`)."""
@@ -115,7 +150,8 @@ def test_the_brand_images(name: str, size: int) -> None:
 
 
 # --------------------------------------------------------------------------------------------- a dashboard resource (ADR 0044)
-DIGEST = hashlib.sha256(CARD_FILE.read_bytes()).hexdigest()[:12]
+COPY = _without_comments(CARD_FILE.read_bytes())
+DIGEST = hashlib.sha256(COPY).hexdigest()[:12]
 
 
 @pytest.fixture
@@ -147,9 +183,8 @@ async def test_listed_as_a_resource_where_local_is_served(hass: HomeAssistant, w
     with patch("homeassistant.components.frontend.add_extra_js_url") as add:
         assert await async_register_card(hass) is True
     add.assert_not_called()  # loaded once, by the resource
-    card = CARD_FILE.read_bytes()
-    assert (www / "vigie" / "vigie-card.js").read_bytes() == card
-    assert gzip.decompress((www / "vigie" / "vigie-card.js.gz").read_bytes()) == card  # served to browsers that accept gzip
+    assert (www / "vigie" / "vigie-card.js").read_bytes() == COPY
+    assert gzip.decompress((www / "vigie" / "vigie-card.js.gz").read_bytes()) == COPY  # served to browsers that accept gzip
     assert await ours(hass) == [(f"{LOCAL_URL}?v={DIGEST}", "module")]
     config, _ = hass.http.async_register_static_paths.call_args.args[0]
     assert config.url_path == CARD_URL  # still served at the integration's path, for a resource added there by hand
@@ -187,7 +222,7 @@ async def test_a_new_card_replaces_the_old_url_and_a_double_goes(hass: HomeAssis
     assert await ours(hass) == [(f"{LOCAL_URL}?v={DIGEST}", "module")]
     assert "/local/community/other-card.js" in [item["url"] for item in resources.async_items()]  # someone else's: kept
     copy = www / "vigie" / "vigie-card.js"
-    assert copy.read_bytes() == CARD_FILE.read_bytes()
+    assert copy.read_bytes() == COPY
     before = copy.stat().st_mtime_ns
     with patch("homeassistant.components.frontend.add_extra_js_url"):
         assert await async_register_card(hass) is True

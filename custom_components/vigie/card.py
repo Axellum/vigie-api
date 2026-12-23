@@ -8,7 +8,8 @@ Where the dashboards keep their resources in storage (the default) and the ``www
 resource, like the cards HACS installs. The frontend then has it from the first second of a start of Home Assistant, before
 the integrations are set up: a dashboard opened while Home Assistant starts shows it, where a card added by the integration at
 its setup stays missing until the page is reloaded. The URL carries a digest of the file, so a browser keeps it as long as it
-does not change and reads the new one after an update.
+does not change and reads the new one after an update. The copy leaves out the lines of comments, a quarter of what the
+browser would download (``_without_comments``).
 
 Elsewhere (resources in YAML, no ``www`` folder when Home Assistant started, a copy that fails), the frontend loads it from the
 integration's own path, with the version of the integration in the URL, as before.
@@ -115,10 +116,21 @@ def _copy_maplibre(folder: Path) -> None:
             _write(packed, gzip.compress(data, compresslevel=9, mtime=0))
 
 
+def _without_comments(source: bytes) -> bytes:
+    """The card without its lines of comments, but for those at its top: each is left empty, so an error keeps its line number.
+
+    Only whole lines starting with ``//`` go, which needs no parser as long as none is inside a template literal: a test
+    of the card holds that."""
+    lines = source.split(b"\n")
+    comment = [line.lstrip().startswith(b"//") for line in lines]
+    top = comment.index(False) if False in comment else len(lines)
+    return b"\n".join(b"" if out and n >= top else line for n, (line, out) in enumerate(zip(lines, comment, strict=True)))
+
+
 def _copy(folder: Path) -> str:
     """Write the card and its compressed copy, and MapLibre beside them, into the folder where they differ; the digest of
     the card."""
-    data = CARD_FILE.read_bytes()
+    data = _without_comments(CARD_FILE.read_bytes())
     folder.mkdir(parents=True, exist_ok=True)
     for name, content in zip(LOCAL_NAMES, (data, gzip.compress(data, compresslevel=9, mtime=0)), strict=True):
         path = folder / name
