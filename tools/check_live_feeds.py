@@ -1333,6 +1333,21 @@ async def check_dwd_lightning(client: httpx.AsyncClient) -> Result:
     return Result("dwd_lightning", "ok", f"newest image {late // 60} min old, {len(read.flashes)} flashes in the last hour")
 
 
+async def check_noaa_gfs(client: httpx.AsyncClient) -> Result:
+    """NOAA's GFS on AWS (ADR 0114): the files the learned rain needs now are there, and their index names the fourteen fields."""
+    from app.collectors import noaa_gfs
+    from app.services.rain_aloft import FIELDS
+
+    hour = noaa_gfs.hour_of(clock.wall())
+    lead_h = (hour.valid - hour.run) // 3600
+    found = 0
+    for later in (0, 2):
+        response = await client.get(noaa_gfs.file_url(hour.run, lead_h + later) + ".idx")
+        response.raise_for_status()
+        found += len(noaa_gfs.field_ranges(response.text, lead_h + later, [field[:2] for field in FIELDS if field[2] == later]))
+    return Result("noaa_gfs", "ok", f"run {datetime.fromtimestamp(hour.run, tz=timezone.utc):%Y-%m-%d %H} UTC f{lead_h:03d}: {found} fields in the index")
+
+
 def _travel_result(source: str, feed: travel_feeds.TravelFeed, unknown: list[str], extra: str = "") -> Result:
     """The outcome of a travel advice feed: a destination no table places or an item that cannot be read is a failure (the
     tables of ``app/collectors/travel_codes.py`` or the parser need an update)."""
@@ -1518,6 +1533,7 @@ CHECKS: dict[str, Check] = {
     "nasa_firms": check_firms,
     "ecmwf_opendata": check_ecmwf_opendata,
     "dwd_lightning": check_dwd_lightning,
+    "noaa_gfs": check_noaa_gfs,
     "travel_gb": check_travel_gb,
     "travel_us": check_travel_us,
     "travel_ca": check_travel_ca,

@@ -176,7 +176,7 @@ class Trees:
         return 1 / (1 + np.exp(-(self.baseline + self.value[node].sum(axis=1, dtype=np.float64))))
 
 
-@lru_cache(maxsize=1)
+@lru_cache(maxsize=2)  # this one, and the one told of the terrain and of the air above (rain_aloft.py)
 def load_model(path: Path = MODEL_FILE) -> dict[str, Trees]:
     with np.load(path, allow_pickle=False) as z:
         names = ("roots", "feature", "threshold", "missing_left", "left", "right", "value")
@@ -186,10 +186,10 @@ def load_model(path: Path = MODEL_FILE) -> dict[str, Trees]:
         }
 
 
-def probabilities(x: np.ndarray) -> np.ndarray:
+def probabilities(x: np.ndarray, model: Path = MODEL_FILE) -> np.ndarray:
     """``(points, 4)``: the probability of each question of ``TARGETS``."""
     out = np.empty((len(x), len(TARGETS)))
     for start in range(0, len(x), 512):  # by parts, to keep the tables of nodes small
-        for j, trees in enumerate(load_model().values()):
+        for j, trees in enumerate(load_model(model).values()):
             out[start : start + 512, j] = trees.probability(x[start : start + 512])
     return out

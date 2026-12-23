@@ -1,0 +1,2 @@
+<!-- section: Commercial use (for the paid app to come) -->
+| `noaa_gfs` | NOAA Global Forecast System (GFS), the air above France | **allowed** | NOAA's data in the Registry of Open Data on AWS are open to the public and can be used as desired; NOAA asks to be named for unmodified data, that modified data are not said to be NOAA's, and that no endorsement is suggested. | [1](https://registry.opendata.aws/noaa-gfs-bdp-pds/) | 2026-12-23 |
