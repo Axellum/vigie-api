@@ -423,7 +423,7 @@ def test_the_rain_is_a_veil_in_shades_of_blue_under_the_strokes_of_the_arc() -> 
 
 
 def test_the_wind_is_a_band_tinted_by_its_force_with_its_gust() -> None:
-    """Under the sky a band for each hour and each day, slate in a light wind, ochre, orange, red from 60 km/h (a gust counts for
+    """Under the sky a band for each hour and each day, slate in a light wind, then the six steps of the wind (a gust counts for
     60 % of its speed); on it where the wind comes from, its speed and its gust when 5 km/h or more above it, in a small chip after
     the speed, without a dash since 2026-12-20 (the owner: "take the dash away")."""
     point = copy.deepcopy(LORIENT)
@@ -440,7 +440,7 @@ def test_the_wind_is_a_band_tinted_by_its_force_with_its_gust() -> None:
     assert "\u2013" not in text(hours) and "\u2013" not in text(days)
     bands = re.findall(r'height="22" rx="6" fill="(#[0-9A-Fa-f]{6})"', hours)
     assert len(bands) == 72
-    assert bands[3] == "#C24A37" and bands[4] == "#3A4861" and bands[5] == "#C24A37"  # 110 km/h of gust: as a wind of 66
+    assert bands[3] == "#a83e55" and bands[4] == "#2E3A4E" and bands[5] == "#a83e55"  # 110 km/h of gust: as a wind of 66
     assert 'class="vt"' not in hours and 'class="vt2"' not in days  # the rows of the wind before
 
 

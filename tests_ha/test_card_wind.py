@@ -75,15 +75,15 @@ def test_the_legend_under_the_map() -> None:
     on = {"towns": True, "flow": True, "wind": True}
     legend = lambda **extra: text(render(point=PARIS, extra={"mapLayers": on, **extra})["page"]).split("Données")[0]  # noqa: E731
     words = legend(flow={"status": "ok", "valid": FIELD["valid_utc"], "stale": False}, wind={"status": "ok", "count": 4, "measured": NOW - 300})
-    # The hour of the forecast and its two inks; the time of the newest measure and the five colours of a badge.
-    assert words.endswith("Vent prévu pour 17 h 40 km/h et plus 60 km/h et plus Vent mesuré à 17 h 05 <20 20–30 30–40 40–60 60+ km/h ")
+    # The hour of the forecast and its two inks; the time of the newest measure and the seven colours of a badge.
+    assert words.endswith("Vent prévu pour 17 h 39 km/h et plus 62 km/h et plus Vent mesuré à 17 h 05 <20 20–29 29–39 39–50 50–62 62–75 75+ km/h ")
     words = legend(flow={"status": "ok", "valid": FIELD["valid_utc"], "stale": True}, wind={"status": "ok", "count": 0, "measured": None})
     assert "Vent prévu pour 17 h (le suivant n’est pas encore lu)" in words and "Aucune mesure de vent dans cette zone." in words
     assert "Chargement du vent prévu… Chargement du vent…" in legend(flow={"status": "loading"}, wind={"status": "loading"})
     assert "Le vent prévu n’a pas pu être chargé. Le vent n’a pas pu être chargé." in legend(flow={"status": "failed"}, wind={"status": "failed"})
     assert "Le vent prévu n’est pas disponible pour le moment." in legend(flow={"status": "off"}, wind={"status": "loading"})
     english = text(render(point=PARIS, lang="en", extra={"mapLayers": on, "flow": {"status": "ok", "valid": FIELD["valid_utc"]}, "wind": {"status": "ok", "count": 1, "measured": NOW}})["page"])
-    assert "Forecast wind for 17:00 40 km/h and more 60 km/h and more Wind measured at 17:10 <20 20–30" in english
+    assert "Forecast wind for 17:00 39 km/h and more 62 km/h and more Wind measured at 17:10 <20 20–29" in english
 
 
 GRIDS = r"""
@@ -118,8 +118,8 @@ def test_a_grid_read_from_its_image_and_the_wind_at_a_point() -> None:
     assert out["wrapped"] == [10, 0]  # a longitude past the antimeridian, on the grid that goes round the world
     # The world always; Europe from zoom 3, France from zoom 5, each over its box.
     assert out["wanted"] == [["world"], ["world", "europe"], ["world", "europe", "france"], ["world"]] and out["off"] == []
-    # The quiet ink below 40 km/h, then the colours of 40 and 60; fainter for a breeze; one trail per 650 px², 150 to 3000.
-    assert out["looks"] == [[0, 0.2], [1, 0.54], [2, 0.66], [2, 0.66]] and out["counts"] == [150, 353, 3000]
+    # The quiet ink below 39 km/h, then the colours of 39 and 62; fainter for a breeze; one trail per 650 px², 150 to 3000.
+    assert out["looks"] == [[0, 0.2], [1, 0.54], [1, 0.66], [2, 0.66]] and out["counts"] == [150, 353, 3000]
     assert out["hour"] == FIELD["valid_utc"]
 
 
@@ -209,7 +209,7 @@ def test_the_badges_of_the_wind_measured() -> None:
     labels = re.findall(r'aria-label="([^"]+)"', html)
     assert labels[0] == "Capbreton : Vent 52 km/h d’ouest, Rafales 72 km/h"
     assert ", sans direction" in labels[2] and "<path transform=" not in html.split(f'data-wind="{calm["id"]}"')[1]  # calm: no beak
-    # 52 km/h: the fourth colour; the gust in small when it is 15 km/h above the mean
+    # 52 km/h: the fourth step, from 50; the gust in small when it is 15 km/h above the mean
     assert 'fill="var(--w4)"' in html and '<span class="gust">72</span>' in html and "<circle" in html
     assert first["moved"][0] == f"translate({round((CAPBRETON['lon'] + 2) * 400)}px,{round((44 - CAPBRETON['lat']) * 400)}px) translate(-50%,-50%)"
     assert len(first["boxes"]) == 3  # the pills of the towns keep off them
