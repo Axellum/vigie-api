@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Prepares a fresh Linux machine for this repository: a cloud session of Claude Code (Ubuntu 24.04) or a container.
-# Run it again at will: what is installed and has not changed since is skipped.
+# Run it again at will: what is installed and has not changed since is skipped. In doubt, delete
+# .venv/ (and .venv-ha/) and run it again.
 #
 #   bash scripts/cloud_setup.sh       the API, its tests and ruff, in .venv/
 #   bash scripts/cloud_setup.sh ha    also the tests of the Home Assistant integration, in .venv-ha/ (Python 3.14)
@@ -34,6 +35,7 @@ install() {
     echo "$1: nothing to do"
     return
   fi
+  rm -f "$stamp" # an install cut short must not pass for the one before
   "${@:3}"
   echo "$wanted" >"$stamp"
   echo "$1: installed"
