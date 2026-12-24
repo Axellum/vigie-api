@@ -15,7 +15,7 @@ from scripts.fragments import (
     release_changelog,
     sources_page_text,
 )
-from scripts.prochain_adr import adr_numbers, next_number
+from scripts.prochain_adr import adr_numbers, next_number, repository
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -138,6 +138,19 @@ def test_adr_numbers_come_from_the_file_names_and_the_next_one_follows_the_highe
     paths = ["docs/decisions/0015-tides.md", "docs/decisions" "\\0016-x.md", "docs/decisions/README.md", "docs/other/0099-x.md"]
     assert adr_numbers(paths) == [15, 16]
     assert next_number({15, 16, 18}) == 19 and next_number(set()) == 1
+
+
+@pytest.mark.parametrize(
+    "remote",
+    [
+        "https://github.com/Axellum/vigie-api.git",
+        "https://github.com/Axellum/vigie-api\n",
+        "github.com:Axellum/vigie-api.git",
+        "http://127.0.0.1:41234/git/Axellum/vigie-api",  # a cloud session's remote is a local proxy
+    ],
+)
+def test_the_repository_is_read_from_its_remote_whatever_the_host(remote: str) -> None:
+    assert repository(remote) == "Axellum/vigie-api"
 
 
 def test_no_two_adr_files_share_a_number() -> None:
