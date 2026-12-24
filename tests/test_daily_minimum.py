@@ -275,7 +275,13 @@ async def test_the_files_are_kept_a_season(scene: Scene, monkeypatch: pytest.Mon
 
 
 async def test_it_changes_nothing_for_the_visitors(scene: Scene) -> None:
+    """The shadow reads through the visitors' own collector: after its failures, their next read still goes to the instance."""
     world = scene.pilot.world
+
+    async def visitor() -> str:
+        said = await open_meteo_hosts.get_open_meteo(world, scene.provider.client(), world.BASE_URL, DEFAULT_OPEN_METEO_FORECAST_URL, {"visitor": "1"})
+        return said.request.url.host
+
     await scene.pilot.check()
     use = world.self_hosted_use()
     assert use is not None and use.calls == 1 and use.missing_vars == {} and use.public_fallbacks == 0
@@ -291,13 +297,33 @@ async def test_it_changes_nothing_for_the_visitors(scene: Scene) -> None:
 
         scene.answer = fail  # type: ignore[method-assign]
         with pytest.raises(failure):
-            await scene.another().check()
-    assert not open_meteo_hosts._HOST_PAUSED_UNTIL and not open_meteo_hosts._HOST_LATE_IN_A_ROW
-    open_meteo_hosts._HOST_PAUSED_UNTIL["http://world.test"] = scene.clock.monotonic() + 15  # a visitor's read could not reach it
-    sent = scene.provider.count
+            await shadow.DailyMinimumPilot(scene.pilot.french, world, scene.files).check()
+        assert not open_meteo_hosts._HOST_PAUSED_UNTIL and not open_meteo_hosts._HOST_LATE_IN_A_ROW and not world.self_hosted_late_in_a_row
+        scene.answer = ask  # type: ignore[method-assign]
+        assert await visitor() == "world.test"
+
+
+@pytest.mark.parametrize("by", ["this collector", "another one"])
+async def test_nothing_is_asked_while_the_visitors_leave_the_instance_aside(scene: Scene, by: str) -> None:
+    world, until = scene.pilot.world, scene.clock.monotonic() + 15
+    if by == "this collector":
+        world.self_hosted_paused_until[world.BASE_URL] = until
+    else:
+        open_meteo_hosts._HOST_PAUSED_UNTIL["http://world.test"] = until
     with pytest.raises(ConnectionError, match="left aside"):
-        await scene.another().check()
-    assert [request.url.host for request in scene.provider.requests[sent:]] == ["gateway.test"]
+        await scene.pilot.check()
+    assert [request.url.host for request in scene.provider.requests] == ["gateway.test"]
+
+
+async def test_it_waits_for_its_turn_among_the_reads_of_the_instance(scene: Scene, monkeypatch: pytest.MonkeyPatch) -> None:
+    guarded, guard = [], open_meteo_hosts._host_concurrency_guard
+
+    def seen(host: str) -> Any:
+        guarded.append(host)
+        return guard(host)
+
+    monkeypatch.setattr(open_meteo_hosts, "_host_concurrency_guard", seen)
+    assert await scene.pilot.check() and guarded == ["http://world.test"]
 
 
 async def test_a_turn_already_written_is_not_worked_out_again_after_a_restart(scene: Scene) -> None:
@@ -328,7 +354,8 @@ async def test_the_public_api_is_never_asked(scene: Scene, monkeypatch: pytest.M
     for item in empty:
         for name in WORLD_NAMES:
             item["hourly"][name] = [None] * 96
-    for said in (httpx.Response(503), empty):
+    elsewhere = httpx.Response(302, headers={"Location": DEFAULT_OPEN_METEO_FORECAST_URL})
+    for said in (httpx.Response(503), elsewhere, empty):
         scene.answers["world.test"] = said
         with pytest.raises((httpx.HTTPStatusError, ValueError)):
             await scene.another().check()

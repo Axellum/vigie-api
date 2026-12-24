@@ -27,7 +27,7 @@ without the place), `line` (the straight line alone), `minimum` (with the trees)
   2.0), IFS (ECMWF, CC BY 4.0), GFS (NOAA), ICON-EU (Deutscher Wetterdienst, CC BY 4.0).
 - **Measures**: Météo-France's hourly files (Licence Ouverte 2.0): the lowest temperature within each hour, not only at the round hours; doubtful values left out.
 - **The ground**: Copernicus DEM GLO-90 (WorldDEM-90, DLR and Airbus, licence "Full, Free & Open"), in Open-Meteo's copy.
-- **Learning**: 370,771 rows (a station, a day, a day ahead) at 1,400 stations, 2026-09-23 to 2026-12-21. Three stations of each department, drawn at random, were kept out: they are the
+- **Learning**: 370,771 rows (a station, a day, a day ahead) at 1,400 stations, 2026-09-23 to 2026-12-21. Up to three stations of each department, drawn at random, were kept out: they are the
   279 of the shadow.
 
 ## Scores
