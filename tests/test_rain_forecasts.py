@@ -362,6 +362,14 @@ async def test_without_the_french_model_there_is_nothing(models: Models) -> None
     assert models.most <= 6
 
 
+async def test_when_both_are_down_the_french_failure_is_the_one_said(models: Models) -> None:
+    models.missing = lambda model, run: True
+    models.clock.now = utc("2026-12-24T11:45") - SimClock.EPOCH
+    with pytest.raises(httpx.HTTPError):  # the German one raises CollectorUnavailableError
+        await ahead.ForecastsAhead(models, models).check()  # type: ignore[arg-type]
+    assert {model for _, model, _ in models.asked} == {ahead.FRENCH, ahead.GERMAN}
+
+
 async def test_a_collector_that_was_not_asked_does_not_put_the_run_off(models: Models) -> None:
     """The circuit of the collector is open after another run: nothing is sent, and the run is read as soon as it closes."""
     models.missing = lambda model, run: model == ahead.GERMAN and models.clock.time() < utc("2026-12-24T11:42")

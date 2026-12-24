@@ -42,5 +42,7 @@ Outside ICON-D2-RUC: 20.6, 30.6 and 39.3 % of false alarms with both, the same a
 - **Provisional with Météo-France's radar**, the one the server uses: 37 moments of 2026-12-22 and 23, one weak episode. Its gain in Brier score there: 0.330, 0.265 and 0.218, against 0.324, 0.240 and
   0.179 for the first calculation; false alarms 60.4, 69.9 and 76.6 % against 61.2, 71.8 and 79.3 %. The shadow is there to measure this.
 - One season only: no winter cold, no summer storm.
-- Learned on runs 60 to 120 minutes old; the server also uses them from 40 minutes on.
+- Learned at three ages of the run, 60, 90 and 120 minutes at the image. On the server they go from 35 to 90 minutes, and up to 150 when a run is late or missing: under 60, about four images in ten, the
+  trees were never tried. The scores of the shadow are to be read by age (`forecast_run`).
+- Learned on the runs of 0, 3, 6... 21 h UTC, the ones the archive keeps; the server uses all 24.
 - "Rain" is 0.2 mm in a gauge. Metropolitan France and Corsica only.

@@ -91,7 +91,7 @@ class ForecastsAhead(ReadAhead):
                 except Exception as failure:  # one model does not wait for the other
                     # The gateway is ours: asked again every five minutes, whatever it answered.
                     self.note_failure((model, run), 1 if model == FRENCH else self.german.requests_total - sent, cheap=1)
-                    error = failure
+                    error = error or failure  # the first one said: AROME-PI's, without which there is no calculation
                 else:
                     return True
         if error is not None:
