@@ -7532,15 +7532,15 @@ function marineTable(c, hours, windOnly = false) {
   const speed = (v) => num(v) ? windOnly && c.knots ? c.fmt(v / 1.852) : c.spd(v) : null;
   const unit = windOnly && c.knots ? c.t('marine_kn') : c.t('kmh');
   const val = (n, d) => num(n) ? c.fmt(n, d) : null;
-  const step = (n, by = 1) => num(n) && (by > 1 || (c.spdUnit === 'kmh' && !(windOnly && c.knots))) ? Math.round(n * by) / by : n; // the step of the figure as written
+  const asWritten = (n) => num(n) ? Math.round(n * 10) / 10 : null; // the rain and the waves: the step of the figure as written
   const rows = [
     ...(!windOnly ? [
       [cap(c.t('air_k')), c.degUnit, h => (num(h.air?.temp_c) ? c.deg(h.air.temp_c) : null), h => ['temp', h.air?.temp_c]],
-      [c.t('pl_rain_k'), 'mm', h => val(h.air?.precipitation_mm, 1), h => ['rain', num(h.air?.precipitation_mm) ? Math.round(h.air.precipitation_mm * 10) / 10 : null]], // the step of the figure as written
+      [c.t('pl_rain_k'), 'mm', h => val(h.air?.precipitation_mm, 1), h => ['rain', asWritten(h.air?.precipitation_mm)]],
     ] : [[c.t('marine_dir'), '°', h => val(h.sea?.wind?.from_deg ?? h.out?.wind_deg, 0)]]),
-    [c.t('wind_k'), unit, h => speed(h.sea?.wind?.speed_kmh ?? h.out?.wind_kmh), h => ['wind', step(h.sea?.wind?.speed_kmh ?? h.out?.wind_kmh)]],
-    [cap(c.t('gusts')), unit, h => speed(h.sea?.wind?.gust_kmh ?? h.out?.gust_kmh), h => ['gust', step(h.sea?.wind?.gust_kmh ?? h.out?.gust_kmh)]],
-    [c.t('waves'), 'm', h => val(h.sea?.waves?.height_m ?? h.out?.waves_m, 1), h => ['waves', step(h.sea?.waves?.height_m ?? h.out?.waves_m, 10)]],
+    [c.t('wind_k'), unit, h => speed(h.sea?.wind?.speed_kmh ?? h.out?.wind_kmh), h => ['wind', h.sea?.wind?.speed_kmh ?? h.out?.wind_kmh]], // the wind: the step of its exact speed, as its tiles
+    [cap(c.t('gusts')), unit, h => speed(h.sea?.wind?.gust_kmh ?? h.out?.gust_kmh), h => ['gust', h.sea?.wind?.gust_kmh ?? h.out?.gust_kmh]],
+    [c.t('waves'), 'm', h => val(h.sea?.waves?.height_m ?? h.out?.waves_m, 1), h => ['waves', asWritten(h.sea?.waves?.height_m ?? h.out?.waves_m)]],
     [c.t('tide'), 'm', h => val(h.sea?.tide?.height_m ?? h.out?.tide_m, 2)],
   ].filter(([, , read]) => hours.some(h => read(h) !== null));
   if (!rows.length) return '';

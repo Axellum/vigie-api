@@ -11,7 +11,7 @@ import pytest
 
 from . import test_card_sea as sea_page
 from . import test_card_surf_plage as tabs
-from .test_card_table_colours import contrast
+from .test_card_table_colours import cells, contrast, tone
 from .test_card_towns import run
 
 pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is not installed here (it is in CI)")
@@ -79,6 +79,7 @@ return { cells: r.cells, glass: SKY.glass };
             assert contrast(ink.group(1), drawn["glass"]) >= 4.5
 
 INKS = r"""return i.pairs.map(([kind, v]) => stripTone(PALETTES[i.theme], kind, v) || PALETTES[i.theme].texte);"""
+TABLE_INKS = r"""return i.pairs.map(([kind, v]) => { const cell = toned({ P: PALETTES[i.theme] }, 'x', kind, v); return cell === 'x' ? null : cell; });"""
 
 
 def tile_ink(page: str, label: str) -> str:
@@ -90,8 +91,8 @@ def tile_ink(page: str, label: str) -> str:
 
 
 @pytest.mark.parametrize("theme", ["dark", "light"])
-@pytest.mark.parametrize(("wind", "gust"), [(12, 15), (21, 30), (33, 64), (55, 80), (76, 90)])
-def test_the_tiles_of_the_sea_page_take_the_step_of_their_wind(theme: str, wind: int, gust: int) -> None:
+@pytest.mark.parametrize(("wind", "gust"), [(12, 15), (19.6, 28.7), (21, 30), (33, 64), (55, 80), (76, 90)])
+def test_the_tiles_of_the_sea_page_take_the_step_of_their_wind(theme: str, wind: float, gust: float) -> None:
     """They were blue, and orange for any gust: 15 km/h and 90 km/h alike."""
     def blown(answer: dict[str, Any]) -> dict[str, Any]:
         for hour in answer["forecast"]["hours"]:
@@ -102,12 +103,16 @@ def test_the_tiles_of_the_sea_page_take_the_step_of_their_wind(theme: str, wind:
     if theme == "dark":  # the page of the beach is drawn in the dark theme by its tests
         out["page"] = sea_page.render(blown(sea_page.beach()))["page"]
     mean_ink, gust_ink = run(INKS, {"theme": theme, "pairs": [["wind", wind], ["gust", gust]]})
+    written = [i if i is None else re.findall(r"--t:(#[0-9A-Fa-f]{6})", i)[0] for i in run(TABLE_INKS, {"theme": theme, "pairs": [["wind", wind], ["gust", gust]]})]
     # The page of the beach, its Surf tab, then Wind in knots and in km/h: the step is that of the km/h, whatever the unit written.
     for page in ("page", "surf", "wind", "windKmh"):
         if page in out:
             assert tile_ink(out[page], "Vent") == mean_ink, page
     for page in ("wind", "windKmh"):
         assert tile_ink(out[page], "Rafales") == gust_ink, page
+        # The table under the tiles, the same step: 19.6 and 28.7 km/h, written "20" and "29", keep the one of their exact speed.
+        columns = cells(out[page].split('class="mc-hours"')[1])
+        assert columns and all([tone(figure) for figure in column[1:3]] == written for column in columns), page
 
 
 def test_the_wind_of_a_weather_entity_takes_its_step_whatever_its_unit() -> None:

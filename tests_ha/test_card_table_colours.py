@@ -172,7 +172,8 @@ def test_the_sea_table_colours_each_figure_by_its_step(theme: str) -> None:
     assert len(columns) == 9
     air, rain, wind, gust, waves, tide = ([column[k] for column in columns] for k in range(1, 7))
     # The wind: no colour under 20 km/h, then one colour per step; a gap stays empty (no dash, the owner, 2026-12-20).
-    assert [tone(x) is not None for x in wind] == [False, True, True, True, True, True, True, True, False]  # 19.9 is written 20
+    # 19.9 is written 20 and has none: the step is that of the exact speed, in the tile over the table as in it.
+    assert [tone(x) is not None for x in wind] == [False, False, True, True, True, True, True, True, False] and wind[1] == "20"
     assert wind[8] == ""
     assert tone(wind[2]) == tone(wind[3]) and len({tone(x) for x in wind[3:8]}) == 5
     assert [tone(x) is not None for x in gust] == [False, True, True, True, True, True, True, True, False]
