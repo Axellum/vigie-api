@@ -1,0 +1,1 @@
+- **Home Assistant card, Surf tab**: the gust written small under the wind takes the colour of its step, as on the page of the beach.
