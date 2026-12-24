@@ -1,2 +1,0 @@
-<!-- section: Commercial use (for the paid app to come) -->
-| `dwd_rain_forecast` | Deutscher Wetterdienst (DWD), rain forecast by ICON-D2-RUC | **allowed** | The DWD's legal notice: all its open spatial data, which include any weather information with a location, may be reused under CC BY 4.0 with a source note; CC BY 4.0 allows commercial use. The open data server needs no registration. | [1](https://www.dwd.de/EN/service/legal_notice/legal_notice.html), [2](https://opendata.dwd.de/README.txt) | 2026-12-24 |
