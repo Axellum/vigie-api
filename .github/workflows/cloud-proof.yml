@@ -22,6 +22,9 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - name: A network whose only way out is the list of domains
         run: |
           mkdir -p "$RUNNER_TEMP/p"
@@ -240,9 +243,9 @@ jobs:
           test "${{ matrix.part }}" != 1 || .venv/bin/python -m ruff check .
           .venv/bin/python -m pytest -q -n 4 --dist worksteal -p tests.parts --part ${{ matrix.part }}/4
           INSIDE
-          docker run --rm --network cloud --cpus 4 --memory 15g --shm-size 1g -v "$PWD:/repo" -v "$RUNNER_TEMP/p:/p:ro" -w /repo \
+          docker run --rm --network cloud --shm-size 1g -v "$PWD:/repo" -v "$RUNNER_TEMP/p:/p:ro" -w /repo \
             -e http_proxy=http://proxy:3128 -e https_proxy=http://proxy:3128 -e HTTP_PROXY=http://proxy:3128 -e HTTPS_PROXY=http://proxy:3128 \
-            -e no_proxy=localhost,127.0.0.1 -e NO_PROXY=localhost,127.0.0.1 -e CLAUDE_CODE_REMOTE=true  \
+            -e no_proxy=localhost,127.0.0.1 -e NO_PROXY=localhost,127.0.0.1 -e CLAUDE_CODE_REMOTE=true -v "$(dirname "$(dirname "$(which node)")")":/opt/node22:ro -e PATH=/opt/node22/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
             ubuntu:24.04 bash /p/inside.sh
       - name: What the list refused
         if: always()
@@ -255,6 +258,9 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - name: A network whose only way out is the list of domains
         run: |
           mkdir -p "$RUNNER_TEMP/p"
@@ -471,9 +477,9 @@ jobs:
           test -z "$(git status --porcelain)"
           .venv-ha/bin/python -m pytest tests_ha -q
           INSIDE
-          docker run --rm --network cloud --cpus 4 --memory 15g --shm-size 1g -v "$PWD:/repo" -v "$RUNNER_TEMP/p:/p:ro" -w /repo \
+          docker run --rm --network cloud --shm-size 1g -v "$PWD:/repo" -v "$RUNNER_TEMP/p:/p:ro" -w /repo \
             -e http_proxy=http://proxy:3128 -e https_proxy=http://proxy:3128 -e HTTP_PROXY=http://proxy:3128 -e HTTPS_PROXY=http://proxy:3128 \
-            -e no_proxy=localhost,127.0.0.1 -e NO_PROXY=localhost,127.0.0.1 -e CLAUDE_CODE_REMOTE=true  \
+            -e no_proxy=localhost,127.0.0.1 -e NO_PROXY=localhost,127.0.0.1 -e CLAUDE_CODE_REMOTE=true -v "$(dirname "$(dirname "$(which node)")")":/opt/node22:ro -e PATH=/opt/node22/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
             ubuntu:24.04 bash /p/inside.sh
       - name: What the list refused
         if: always()
