@@ -71,17 +71,19 @@ def vigilance(
 
 
 def coverage(
-    source: str = "meteoalarm", country: str | None = "FR", status: str = "ok", not_matchable: int | None = 0
+    source: str = "meteoalarm", country: str | None = "FR", status: str = "ok", not_matchable: int | None = 0,
+    age_s: int | None = 30, source_id: str | None = None
 ) -> dict[str, Any]:
     """One line of ``coverage``."""
     return {
         "source": source,
+        "source_id": source_id,
         "country": country,
         "status": status,
         "warnings_in_feed": 10,
         "warnings_not_matchable": not_matchable,
         "feed_updated_utc": SERVER_UTC - 60,
-        "fetched_age_s": 30,
+        "fetched_age_s": age_s,
         "note": None,
     }
 

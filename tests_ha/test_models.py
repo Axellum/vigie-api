@@ -39,14 +39,30 @@ def test_every_covering_source_unavailable_is_unknown_not_none() -> None:
 
 
 def test_one_source_down_and_the_other_answering_with_nothing_is_none() -> None:
-    """The spec: only "every covering source unavailable" is unknown. The sources' statuses stay visible in the attributes."""
+    """Vigicrues tells of the rivers only: down alone, it does not hide the rest. The sources' statuses stay visible in the attributes."""
     data = read(sources=[coverage(status="ok"), coverage("vigicrues", status="unavailable")])
     assert data.max_level == "none"
     assert [item["status"] for item in build_attributes(data, "en")["sources"]] == ["ok", "unavailable"]
 
 
-def test_a_stale_answer_still_counts_as_an_answer() -> None:
-    assert read(sources=[coverage(status="stale")]).max_level == "none"
+def test_a_stale_answer_still_counts_as_an_answer_for_three_hours() -> None:
+    assert read(sources=[coverage(status="stale", age_s=3 * 3600)]).max_level == "none"
+    old = [coverage(status="stale", age_s=3 * 3600 + 1)]
+    assert read(sources=old).max_level is None
+    assert read(sources=[coverage(status="stale", age_s=None)]).max_level is None
+    # What the old answer holds and is still in force stays.
+    assert read(vigilance(level="ORANGE"), sources=old).max_level == "orange"
+
+
+def test_a_source_of_a_few_hazards_does_not_tell_that_a_country_has_no_warning() -> None:
+    assert read(sources=[coverage(status="unavailable"), coverage("vigicrues")]).max_level is None
+    general = coverage("swic", "NO", status="unavailable", source_id="no-met-en")
+    assert read(sources=[general, coverage("swic", "NO", source_id="no-nve-xx")]).max_level is None
+
+
+def test_near_a_border_each_country_has_to_be_read() -> None:
+    assert read(sources=[coverage(), coverage("meteoalarm", "BE", status="unavailable")]).max_level is None
+    assert read(sources=[coverage(), coverage("meteoalarm", "BE")]).max_level == "none"
 
 
 def test_an_unknown_coverage_status_is_not_taken_for_an_answer() -> None:

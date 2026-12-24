@@ -38,7 +38,7 @@ from app.models.activities import (
 from app.models.schemas import SeverityLevel
 from app.models.surf import SurfForecast, SurfHour, SurfSpot
 from app.models.tides import COEFFICIENT_NOTE, NOT_FOR_NAVIGATION, TideCoefficient, TideExtreme
-from app.models.vigilance import VigilancePhenomenon, VigilancesResponse, VigilanceStatus
+from app.models.vigilance import VigilanceCoverage, VigilancePhenomenon, VigilancesResponse, VigilanceStatus
 from app.services import surf, tides
 
 _log = logging.getLogger("vigie.activities")
@@ -373,9 +373,33 @@ def coastal_alerts(answer: VigilancesResponse) -> list[ActivityAlert]:
     ]
 
 
+# The last answer of a source no longer proves, past this age, that nothing is in force. The same rule as the Home Assistant
+# integration (`custom_components/vigie/models.py`), the site and the Android app.
+WARNINGS_SOURCE_MAX_AGE_S = 3 * HOUR
+# Sources of a few hazards only: alone they do not tell that a country has no other warning (Norway's NVE by its WMO id).
+SINGLE_HAZARD_SOURCES = frozenset({"vigicrues", "tsunami"})
+SINGLE_HAZARD_SOURCE_IDS = frozenset({"no-nve-xx"})
+
+
+def _recent(source: VigilanceCoverage) -> bool:
+    if source.status == "stale":
+        return source.fetched_age_s is not None and source.fetched_age_s <= WARNINGS_SOURCE_MAX_AGE_S
+    return source.status == "ok"
+
+
 def warnings_read(answer: VigilancesResponse) -> bool:
-    """True when a source answered for the spot (fresh, or its last answer): an empty list then means no warning. Otherwise it means nothing."""
-    return any(c.status in ("ok", "stale") for c in answer.coverage)
+    """True when an empty list means no warning: in each country of the spot, a general source answered, or its last answer is at most
+    three hours old. The sources of a few hazards count only where there is no other."""
+    countries: dict[Optional[str], list[VigilanceCoverage]] = {}
+    for source in answer.coverage:
+        countries.setdefault(source.country, []).append(source)
+    return bool(countries) and all(
+        any(
+            _recent(c)
+            for c in [c for c in sources if c.source not in SINGLE_HAZARD_SOURCES and c.source_id not in SINGLE_HAZARD_SOURCE_IDS] or sources
+        )
+        for sources in countries.values()
+    )
 
 
 def tide_context(spot: SurfSpot, first_hour: int, days: int, now_unix: float) -> Optional[TideContext]:

@@ -37,11 +37,13 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: VigieCo
             "server_utc": data.server_utc,
             "max_level": data.max_level,
             "has_data": data.has_data,
+            "warnings_read": data.warnings_read,
             "not_matchable": data.not_matchable,
             "unreadable_items": data.skipped,
             "note": data.note,
             "coverage": [
-                {"source": item.source, "country": item.country, "status": item.status, "warnings_not_matchable": item.warnings_not_matchable}
+                {"source": item.source, "country": item.country, "status": item.status, "warnings_not_matchable": item.warnings_not_matchable,
+                 "fetched_age_s": item.fetched_age_s}
                 for item in data.coverage
             ],
             "vigilances": [vigilance.summary(language) for vigilance in data.vigilances],

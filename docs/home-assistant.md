@@ -109,7 +109,9 @@ are **in force or announced** (the API lists both; each warning has its `onset`,
 is hidden. It is *unknown* (`unknown`, no state) when:
 
 - no source covers the place (the attribute `note` says so), for example a country with no source;
-- every source that covers the place is unavailable (`sources` shows each status);
+- in a country of the place (two near a border), no general source answered, or only with an answer read over three hours ago
+  (`sources` shows each status). Vigicrues, the tsunami messages and Norway's NVE tell of a few hazards only: alone, they do not
+  allow `none`. A warning already read that is still in force keeps its level;
 - a warning exists but its level cannot be read (the API's table does not cover the source's word);
 - a source lists warnings that the API cannot place on a map (`not_matchable` counts them; see "Limits").
 

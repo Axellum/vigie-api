@@ -3,8 +3,8 @@
 Nothing here needs Home Assistant, so the rules can be read (and tested) on their own.
 
 The principle is the API's own (``docs/decisions/0001``): **a value nobody supplied is unknown, never a plausible
-default.** The maximum level is ``None`` (unknown) when no source covers the place, when every covering source is
-unavailable, when a warning exists that cannot be graded, and when warnings exist in a feed that cannot be matched
+default.** The maximum level is ``None`` (unknown) when no source covers the place, when the general sources
+of a country of the place gave no answer, or only one read over three hours ago (``warnings_read``), when a warning exists that cannot be graded, and when warnings exist in a feed that cannot be matched
 to a point. Only a place that a source answers for, with nothing found and nothing hidden, is ``none``.
 """
 
@@ -28,6 +28,11 @@ from .const import (
 # The levels of the API, lowest first (`GREEN` is "a source says nothing to report").
 LEVEL_ORDER = ("green", "yellow", "orange", "red")
 COVERAGE_STATUSES = ("ok", "stale", "unavailable")
+# The last answer of a source no longer proves, past this age, that nothing is in force (as the site and the app).
+SOURCE_MAX_AGE_S = 3 * 3600
+# Sources of a few hazards only: alone they do not tell that a country has no other warning (the second by its WMO id: Norway's NVE).
+SINGLE_HAZARD_SOURCES = frozenset({"vigicrues", "tsunami"})
+SINGLE_HAZARD_SOURCE_IDS = frozenset({"no-nve-xx"})
 # The family of each phenomenon of the API (``GET /v1/families``, ADR 0012); a phenomenon this table does not know is ``other``, and a
 # message of the tsunami warning centres is ``tsunami`` whatever its phenomenon. A test of the API keeps the table equal to the API's.
 FAMILY_OF_PHENOMENON = {
@@ -257,6 +262,20 @@ class Coverage:
     status: str  # "ok" | "stale" (the last answer is served) | "unavailable"
     warnings_not_matchable: int
     feed_updated_utc: int | None = None  # when the source published the answer the API serves
+    source_id: str | None = None  # the service of the WMO registry, for `swic`
+    fetched_age_s: int | None = None  # the age of the answer the API holds
+
+    @property
+    def recent(self) -> bool:
+        """The source answered, or its last answer is recent enough to tell that nothing is in force. An unknown age is not."""
+        if self.status == "stale":
+            return self.fetched_age_s is not None and self.fetched_age_s <= SOURCE_MAX_AGE_S
+        return self.status == "ok"
+
+    @property
+    def general(self) -> bool:
+        """Whether the source tells of every hazard of its country."""
+        return self.source not in SINGLE_HAZARD_SOURCES and self.source_id not in SINGLE_HAZARD_SOURCE_IDS
 
 
 def parse_coverage(raw: Any) -> Coverage | None:
@@ -270,6 +289,8 @@ def parse_coverage(raw: Any) -> Coverage | None:
         status=status if status in COVERAGE_STATUSES else "unavailable",
         warnings_not_matchable=max(0, _int(raw.get("warnings_not_matchable")) or 0),
         feed_updated_utc=_int(raw.get("feed_updated_utc")),
+        source_id=_text(raw.get("source_id")),
+        fetched_age_s=_int(raw.get("fetched_age_s")),
     )
 
 
@@ -309,6 +330,17 @@ class VigieData:
         return any(item.status != "unavailable" for item in self.coverage)
 
     @property
+    def warnings_read(self) -> bool:
+        """Whether an empty list means that nothing is in force: in each country of the place, a general source answered recently
+        (the sources of a few hazards count only where there is no other)."""
+        countries: dict[str | None, list[Coverage]] = {}
+        for item in self.coverage:
+            countries.setdefault(item.country, []).append(item)
+        return bool(countries) and all(
+            any(item.recent for item in [i for i in items if i.general] or items) for items in countries.values()
+        )
+
+    @property
     def not_matchable(self) -> int:
         """Warnings the sources list for the country that the API cannot place on a map: the answer may hide some."""
         return sum(item.warnings_not_matchable for item in self.coverage if item.status != "unavailable")
@@ -321,7 +353,7 @@ class VigieData:
         best = max((level_rank(v.level) for v in self.vigilances), default=-1)
         if best >= level_rank("yellow"):
             return LEVEL_ORDER[best]  # a lower bound when something could not be graded or placed
-        if self.not_matchable > 0 or any(v.level is None for v in self.vigilances):
+        if not self.warnings_read or self.not_matchable > 0 or any(v.level is None for v in self.vigilances):
             return None
         return STATE_NONE
 

@@ -150,6 +150,8 @@ def test_a_warning_for_tomorrow_only_leaves_today_green() -> None:
 def test_nothing_found_is_green_only_where_meteofrance_answered() -> None:
     assert view(answer()).state == "green"
     assert view(answer(status="stale")).state == "green"  # its last answer is served
+    assert view(answer(status="stale", age_s=3 * 3600 + 1)).state is None  # read too long ago to tell that nothing is in force
+    assert view(answer(meteofrance(), status="stale", age_s=3 * 3600 + 1)).state == "yellow"  # what it holds stays
     assert view(answer(status="unavailable")).state is None
     assert view(response([], [coverage("meteoalarm")], server_utc=NOON)).state is None  # no Météo-France source for this place
 
