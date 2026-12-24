@@ -251,6 +251,22 @@ def kept_answer_usable(kept: Optional[CacheEntry[Any]], now: float) -> bool:
     return kept is not None and now <= kept.fresh_until + KEPT_ANSWER_GRACE_S
 
 
+async def get_for_a_shadow(collector: "BaseCollector[Any]", client: httpx.AsyncClient, url: str, params: Mapping[str, str]) -> httpx.Response:
+    """GET our own instance for what is worked out in shadow and served to nobody (ADR 0116).
+
+    The reads of the visitors come first: nothing is sent while they leave the instance aside, and a late or failed answer here does not leave
+    it aside for them. The public API is never asked, and the variables an answer lacks are the caller's to see."""
+    host = host_key(url)
+    if clock.monotonic() < max(collector.self_hosted_paused_until.get(url, 0.0), _HOST_PAUSED_UNTIL.get(host, 0.0)):
+        raise ConnectionError("the self-hosted Open-Meteo is left aside")
+    collector.self_hosted_asked = True
+    collector.self_hosted_calls += 1
+    async with _host_concurrency_guard(host):
+        response = await client.get(url, params=params, timeout=SELF_HOSTED_TIMEOUTS, follow_redirects=False)
+    response.raise_for_status()
+    return response
+
+
 async def get_open_meteo(
     collector: "BaseCollector[Any]",
     client: httpx.AsyncClient,
