@@ -634,6 +634,8 @@ def _warnings(data: VigieData | None, language: str) -> dict[str, Any] | None:
         "max_level": data.max_level,
         "server_utc": data.server_utc,
         "note": data.note,
+        "warnings_read": data.warnings_read,  # false: an empty list says nothing
+        "rivers_read": data.rivers_read,
         "attribution": data.attribution,
         "vigilances": [vigilance.summary(language) for vigilance in data.vigilances],
     }

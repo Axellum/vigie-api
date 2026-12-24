@@ -286,7 +286,7 @@ const TEXT = {
     pl_falling: 'baisse depuis avant-hier', pl_rising: 'hausse depuis avant-hier', pl_steady: 'stable depuis avant-hier',
     pl_falling_now: 'en baisse', pl_rising_now: 'en hausse', pl_steady_now: 'stable', pl_ago2: 'avant-hier', pl_yesterday: 'hier', pl_now: 'maintenant',
     pl_flow_below: 'Débit sous la normale de {m} ({q}&nbsp;m³/s)', pl_flow_above: 'Débit au-dessus de la normale de {m} ({q}&nbsp;m³/s)',
-    pl_flow_near: 'Débit proche de la normale de {m} ({q}&nbsp;m³/s)', pl_vigicrues: 'Vigicrues&nbsp;: vigilance {level}', pl_vigicrues_none: 'Vigicrues&nbsp;: pas de vigilance',
+    pl_flow_near: 'Débit proche de la normale de {m} ({q}&nbsp;m³/s)', pl_vigicrues: 'Vigicrues&nbsp;: vigilance {level}', pl_vigicrues_none: 'Vigicrues&nbsp;: pas de vigilance', pl_vigicrues_unread: 'Vigicrues&nbsp;: non lu',
     pl_read_at: 'relevé à {t}', pl_season_very_low: 'Très basse pour la saison', pl_season_low: 'Basse pour la saison', pl_season_normal: 'Normale pour la saison',
     pl_season_high: 'Haute pour la saison', pl_season_very_high: 'Très haute pour la saison', pl_season_none: 'Niveau de la nappe',
     pl_depth: '{d}&nbsp;m sous le sol', pl_level: '{l}&nbsp;m d\u2019altitude', pl_g_low: 'Très bas', pl_g_normal: 'Normal', pl_g_high: 'Très haut',
@@ -601,7 +601,7 @@ const TEXT = {
     pl_falling: 'falling for two days', pl_rising: 'rising for two days', pl_steady: 'steady for two days',
     pl_falling_now: 'falling', pl_rising_now: 'rising', pl_steady_now: 'steady', pl_ago2: '2 days ago', pl_yesterday: 'yesterday', pl_now: 'now',
     pl_flow_below: 'Flow below the {m} normal ({q}&nbsp;m³/s)', pl_flow_above: 'Flow above the {m} normal ({q}&nbsp;m³/s)',
-    pl_flow_near: 'Flow near the {m} normal ({q}&nbsp;m³/s)', pl_vigicrues: 'Vigicrues: {level} warning', pl_vigicrues_none: 'Vigicrues: no warning',
+    pl_flow_near: 'Flow near the {m} normal ({q}&nbsp;m³/s)', pl_vigicrues: 'Vigicrues: {level} warning', pl_vigicrues_none: 'Vigicrues: no warning', pl_vigicrues_unread: 'Vigicrues: not read',
     pl_read_at: 'read at {t}', pl_season_very_low: 'Very low for the season', pl_season_low: 'Low for the season', pl_season_normal: 'Normal for the season',
     pl_season_high: 'High for the season', pl_season_very_high: 'Very high for the season', pl_season_none: 'Groundwater level',
     pl_depth: '{d}&nbsp;m below ground', pl_level: '{l}&nbsp;m above sea level', pl_g_low: 'Very low', pl_g_normal: 'Normal', pl_g_high: 'Very high',
@@ -1579,6 +1579,10 @@ function warningGroups(c) {
   return [...groups.values()].sort((a, b) => LEVEL_RANK[b.level] - LEVEL_RANK[a.level]);
 }
 
+// The official warnings were not read, or too long ago (`warnings_read` of the integration, absent from an older one): nothing found
+// says nothing, and nothing on the card may tell that there is no warning.
+const unreadWarnings = (c) => { const w = c.data?.warnings; return w?.warnings_read === false && !w.note && !(w.vigilances || []).length; };
+const unreadPill = (c, size) => `<button class="pastille petite" data-go="alerts" style="background:transparent;color:${c.P.t2};padding:0;font-weight:500${size ? `;font-size:${size}px` : ''}">${glyph('info', 13, c.P.t3, 2.2)}${c.t('warnings_unknown')}</button>`;
 function header(c, onAlerts) {
   const w = c.data?.warnings;
   const level = w?.max_level;
@@ -1591,6 +1595,8 @@ function header(c, onAlerts) {
     const pill = (inside) => `<button class="pastille" data-go="alerts" style="background:${col};color:${c.P.sur};font-size:${c.wide ? 17 : 14}px">${glyph('danger', 16, c.P.sur, 2.4)}${inside}</button>`;
     right = pill(words(c.t(`level_${level}`)));
     two = pill(`<span class="sur2">${words(`<span>${c.t(`level_${level}`)}</span>`)}</span>`); // the level on a line of its own (`clockTop`)
+  } else if (unreadWarnings(c)) {
+    right = unreadPill(c, c.wide ? 15 : 13);
   } else {
     const read = c.data?.read_utc;
     right = num(read) ? `<span class="maj">${c.t('updated', { t: c.hm(read) })}</span>` : '';
@@ -4156,7 +4162,7 @@ function clockTop(c, head, bar) {
   const w = c.data?.warnings, silent = !LEVEL_COLOUR[w?.max_level] && !!w?.note && !(w.vigilances || []).length;
   // Where the instance reads no official warning (`note`), the head says so in grey: no pill there would read as no warning.
   const warn = LEVEL_COLOUR[w?.max_level] ? (c.wide ? head.right : pill.replace('class="pastille"', 'class="pastille petite"'))
-    : silent ? `<button class="pastille petite" data-go="alerts" title="${c.t('not_relayed')}" aria-label="${c.t('not_relayed')}" style="background:transparent;color:${P.t2};padding:0;font-weight:500">${glyph('info', 13, P.t3, 2.2)}${c.t('not_relayed_short')}</button>` : '';
+    : silent ? `<button class="pastille petite" data-go="alerts" title="${c.t('not_relayed')}" aria-label="${c.t('not_relayed')}" style="background:transparent;color:${P.t2};padding:0;font-weight:500">${glyph('info', 13, P.t3, 2.2)}${c.t('not_relayed_short')}</button>` : unreadWarnings(c) ? unreadPill(c) : '';
   const read = c.data?.read_utc, upd = num(read) && !warn && less < 1 ? `<small> · ${c.t('updated_short', { t: c.hm(read) })}</small>` : '';
   const name = esc(c.config.name || placeName(c.data?.title));
   const at = c.config._at, g = at ? savedIcon(at) : 'repere', col = at ? savedTone(at, P.accent) : P.t3;
@@ -4649,10 +4655,10 @@ function pageHomeWorld(c) {
       (season ? `<div style="height:8px"></div>${season}` : '') + sep() +
       days(c, list, c.wide ? 7 : 5, { noRain: true }) + foot(c, providers(quakes?.attribution, seasonItems(c)[0]?.attribution), '');
   }
-  const answer = q ? `<div class="rep"><div class="ligne" style="font-size:20px">${glyph('onde', 24, c.P.texte, 2.3)}<span>${quakeText(c, q)}</span></div></div>`
+  const answer = !q && unreadWarnings(c) ? '' : q ? `<div class="rep"><div class="ligne" style="font-size:20px">${glyph('onde', 24, c.P.texte, 2.3)}<span>${quakeText(c, q)}</span></div></div>`
     : `<div class="rep"><div class="ligne" style="font-size:20px">${glyph('ok', 24, c.P.vert, 2.3)}<span>${c.t('nothing_to_report')}</span></div></div>`;
   const season = seasonPill(c, 14, 20, true);
-  return answer + `<div style="height:12px"></div>${officialPill(c)}` + (season ? `<div style="height:8px"></div>${season}` : '') + (c.data?.tides ? sep() + tideBlock(c, c.wide ? Math.min(c.W, 640) : c.W) : '') + foot(c, providers(c.data?.warnings?.attribution, quakes?.attribution, c.data?.tides?.attribution, seasonItems(c)[0]?.attribution));
+  return answer + `${answer ? '<div style="height:12px"></div>' : ''}${officialPill(c)}` + (season ? `<div style="height:8px"></div>${season}` : '') + (c.data?.tides ? sep() + tideBlock(c, c.wide ? Math.min(c.W, 640) : c.W) : '') + foot(c, providers(c.data?.warnings?.attribution, quakes?.attribution, c.data?.tides?.attribution, seasonItems(c)[0]?.attribution));
 }
 function officialPill(c) {
   const groups = warningGroups(c);
@@ -4819,7 +4825,7 @@ function dayHour(c, D, r, lanes, far) {
   for (let i = 0; i < lanes; i++) {
     const v = warned[i], end = v ? isoTs(v.expires) : null;
     s += `<div class="jr-v">${v ? `<b style="background:${P[LEVEL_COLOUR[v.level]]};color:${P.sur}">${capital(c.t(`level_${v.level}`))}</b><span>${esc(PHENOMENON[c.lang][v.phenomenon] || v.phenomenon || '')}</span>` +
-      `${end !== null ? `<small>${c.t('until', { t: `${c.dayKey(end) === c.dayKey(r.t) ? '' : `${c.dayName(c.dayKey(end))} `}${c.hm(end)}` })}</small>` : ''}` : i ? blank : `<small>${c.t('day_no_warning')}</small>`}</div>`;
+      `${end !== null ? `<small>${c.t('until', { t: `${c.dayKey(end) === c.dayKey(r.t) ? '' : `${c.dayName(c.dayKey(end))} `}${c.hm(end)}` })}</small>` : ''}` : i ? blank : `<small>${c.t(c.data?.warnings?.warnings_read === false ? 'warnings_unknown' : 'day_no_warning')}</small>`}</div>`;
   }
   const temp = `${num(h.code) ? icon(P, atNight(wmoKind(h.code), !r.night), 32) : ''}${num(h.temp) ? `<b style="color:${tempColour(P, h.temp)}">${degOf(c, h.temp)}</b>` : ''}`;
   const rain = num(h.mm) ? `${drop(15, P.pluie)}<span${h.mm >= 0.1 ? ` style="color:${P.pluie}"` : ''}>${h.mm >= 0.1 ? mmText(c, h.mm) : c.t('dry')}</span>` : '';
@@ -4965,7 +4971,7 @@ function alertsParts(c, skip = []) {
     const rivers = (w?.vigilances || []).filter((v) => v.source === 'vigicrues' && LEVEL_RANK[v.level]);
     side += title(c.t('floods'), 'Vigicrues') + (rivers.length
       ? rivers.slice(0, 4).map((v) => `<div class="lig"><b style="color:${P[LEVEL_COLOUR[v.level]]}">${c.t(`level_${v.level}`)}</b><span>${esc(v.area || v.headline || '')}</span>${num(v.distance_km) ? `<span class="t3" style="margin-left:auto">${c.fmt(v.distance_km, 1)}&nbsp;km</span>` : ''}</div>`).join('')
-      : `<div class="t2" style="font-size:14px">${c.t('no_river')}</div>`);
+      : `<div class="t2" style="font-size:14px">${c.t(!w || w.rivers_read === false ? 'pl_vigicrues_unread' : 'no_river')}</div>`);
   }
   // The lines of the season: under the warnings on a wall screen (the side keeps the rivers), after the rivers on a phone.
   const items = seasonItems(c).filter((it) => !skip.includes(it.id));
@@ -6704,7 +6710,7 @@ function riverBlock(c, W, w) {
   const floods = (c.data?.warnings?.vigilances || []).filter((v) => v.source === 'vigicrues' && LEVEL_RANK[v.level]);
   if (c.data?.warnings) {
     const top = floods.sort((a, b) => LEVEL_RANK[b.level] - LEVEL_RANK[a.level])[0];
-    notes.push(top ? c.t('pl_vigicrues', { level: c.t(`level_${top.level}`).toLowerCase() }) : c.t('pl_vigicrues_none'));
+    notes.push(top ? c.t('pl_vigicrues', { level: c.t(`level_${top.level}`).toLowerCase() }) : c.t(c.data.warnings.rivers_read === false ? 'pl_vigicrues_unread' : 'pl_vigicrues_none'));
   }
   if (num(R.observed_utc) && c.now - R.observed_utc > 3 * 3600) notes.push(c.t('pl_read_at', { t: c.hm(R.observed_utc) }));
   if (notes.length) s += `<div class="note">${notes.join(' · ')}</div>`;
@@ -6834,7 +6840,8 @@ function lieuVigil(c, w) {
   const P = c.P, groups = warningGroups(c), compact = !c.wide, top = groups[0], col = top ? P[LEVEL_COLOUR[top.level]] : null;
   const floods = c.inFrance ? (W.vigilances || []).filter((v) => v.source === 'vigicrues' && LEVEL_RANK[v.level]).sort((a, b) => LEVEL_RANK[b.level] - LEVEL_RANK[a.level]) : [];
   const level = floods[0] ? c.t(`level_${floods[0].level}`).toLowerCase() : '';
-  const floodWords = !c.inFrance || !read ? '' : floods[0] ? c.t(compact ? 'lieu_floods' : 'pl_vigicrues', { level }) : c.t(compact ? 'lieu_floods_none' : 'pl_vigicrues_none');
+  const riversUnread = W.rivers_read === false;
+  const floodWords = !c.inFrance || !read ? '' : riversUnread && !floods[0] ? c.t('pl_vigicrues_unread') : floods[0] ? c.t(compact ? 'lieu_floods' : 'pl_vigicrues', { level }) : c.t(compact ? 'lieu_floods_none' : 'pl_vigicrues_none');
   const name = (g) => `${esc(PHENOMENON[c.lang][g.phenomenon] || g.phenomenon)} \u00B7 ${c.t(`level_${g.level}`)}`;
   const none = !(W.vigilances || []).length && W.note ? c.t('no_coverage') : W.max_level === 'none' ? c.t(compact ? 'no_warning' : 'nothing') : c.t('warnings_unknown');
   let s;
@@ -6853,7 +6860,7 @@ function lieuVigil(c, w) {
     } else {
       s += `<div class="lv">${glyph(W.max_level === 'none' ? 'ok' : 'info', 22, W.max_level === 'none' ? P.vert : P.t3, 2.3)}<span style="font-size:16px">${none}</span></div>`;
     }
-    if (floodWords) s += `<div class="lv" style="font-size:15px;font-weight:500;margin-top:4px">${glyph(floods[0] ? 'goutte' : 'ok', 18, floods[0] ? P[LEVEL_COLOUR[floods[0].level]] : P.vert, 2.2)}<span>${floodWords}</span></div>`;
+    if (floodWords) s += `<div class="lv" style="font-size:15px;font-weight:500;margin-top:4px">${glyph(floods[0] ? 'goutte' : riversUnread ? 'info' : 'ok', 18, floods[0] ? P[LEVEL_COLOUR[floods[0].level]] : riversUnread ? P.t3 : P.vert, 2.2)}<span>${floodWords}</span></div>`;
   }
   // The other lines of the season (pollen, forest fires, the sargassum...): one chip each, which opens the Risks tab.
   const more = seasonItems(c).filter((it) => it.id !== 'avalanche' && !OF_WATER.includes(it.id)).slice(0, 4);

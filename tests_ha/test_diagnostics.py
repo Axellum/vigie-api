@@ -41,7 +41,7 @@ async def test_the_coordinates_and_the_address_are_redacted(hass: HomeAssistant,
 
     read = diagnostics["read"]
     assert read["max_level"] == "orange" and read["last_update_success"] is True and read["has_data"] is True
-    assert read["coverage"] == [{"source": "meteoalarm", "country": "FR", "status": "ok", "warnings_not_matchable": 0}]
+    assert read["coverage"] == [{"source": "meteoalarm", "country": "FR", "status": "ok", "warnings_not_matchable": 0, "fetched_age_s": 30}]
     assert read["vigilances"][0]["level"] == "orange"
     assert diagnostics["stream"]["state"] in {"idle", "not_offered", "connecting", "reconnecting"}
 

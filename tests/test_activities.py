@@ -508,6 +508,7 @@ def test_an_old_answer_or_a_source_of_a_few_hazards_does_not_tell_that_nothing_i
     assert read(("meteofrance", "FR", "stale", 3 * HOUR))
     assert not read(("meteofrance", "FR", "stale", 3 * HOUR + 1))
     assert not read(("meteofrance", "FR", "unavailable", None), ("vigicrues", "FR", "ok", 60))
+    assert not read(("noaa_nws", "US", "unavailable", None), ("tsunami", "US", "ok", 60))
     assert read(("meteofrance", "FR", "ok", 60), ("vigicrues", "FR", "unavailable", None))
     # A spot near a border: both countries.
     assert not read(("meteofrance", "FR", "ok", 60), ("meteoalarm", "ES", "unavailable", None))

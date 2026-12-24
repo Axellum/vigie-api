@@ -113,7 +113,8 @@ distinguer).
 que rien n'est caché. Il est *inconnu* (`unknown`, pas d'état) quand :
 
 - aucune source ne couvre le lieu (l'attribut `note` le dit), par exemple un pays sans source ;
-- toutes les sources qui couvrent le lieu sont indisponibles (`sources` montre chaque statut) ;
+- dans un pays du lieu (deux près d'une frontière), aucune source générale n'a répondu, ou seulement avec une réponse lue il y a
+  plus de 3 heures (`sources` montre chaque statut) ; Vigicrues, les messages de tsunami ou le NVE norvégien seuls ne suffisent pas ;
 - une vigilance existe mais son niveau ne peut pas être lu (la table de l'API ne couvre pas le mot de la source) ;
 - une source liste des vigilances que l'API ne peut pas situer sur une carte (`not_matchable` les compte ; voir « Limites »).
 
@@ -532,7 +533,7 @@ réglez `rainForecastEntity` et `alertEntity` sur eux.
   (`custom:meteo-france-vigilance-card`, [`hacf-fr/meteo_france_vigilance`](https://github.com/hacf-fr/meteo_france_vigilance)),
   qui n'a alors besoin d'aucune clé Météo-France : `type: custom:meteo-france-vigilance-card` et
   `entity: sensor.vigie_home_vigilance_today` suffisent. L'état est la couleur la plus haute du jour local (`green`, `yellow`,
-  `orange`, `red` ; inconnu quand la source de Météo-France n'a pas répondu ou qu'une vigilance ne peut être ni graduée ni placée),
+  `orange`, `red` ; inconnu quand la source de Météo-France n'a pas répondu, que sa réponse a plus de 3 heures ou qu'une vigilance ne peut être ni graduée ni placée),
   et `phenomena` liste chaque phénomène du jour avec son mot, sa couleur et ses créneaux, tels que Météo-France les a publiés.
   Le titre de la carte est le nom de l'entrée. Pas de carte de France (l'API n'en sert pas) ni de capteur du littoral à part ; le
   jour change à la prochaine lecture de l'API. ([ADR 0086](decisions/0086-home-assistant-vigilance-sensors-for-the-hacf-card.md).)

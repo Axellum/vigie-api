@@ -54,8 +54,15 @@ def test_a_stale_answer_still_counts_as_an_answer_for_three_hours() -> None:
     assert read(vigilance(level="ORANGE"), sources=old).max_level == "orange"
 
 
+def test_the_rivers_are_read_when_vigicrues_answered_recently() -> None:
+    assert read(sources=[coverage(), coverage("vigicrues")]).rivers_read
+    assert not read(sources=[coverage(), coverage("vigicrues", status="unavailable")]).rivers_read
+    assert not read().rivers_read
+
+
 def test_a_source_of_a_few_hazards_does_not_tell_that_a_country_has_no_warning() -> None:
     assert read(sources=[coverage(status="unavailable"), coverage("vigicrues")]).max_level is None
+    assert read(sources=[coverage("noaa_nws", "US", status="unavailable"), coverage("tsunami", "US")]).max_level is None
     general = coverage("swic", "NO", status="unavailable", source_id="no-met-en")
     assert read(sources=[general, coverage("swic", "NO", source_id="no-nve-xx")]).max_level is None
 

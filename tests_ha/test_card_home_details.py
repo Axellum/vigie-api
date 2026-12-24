@@ -498,6 +498,8 @@ def test_the_warning_pill_names_the_phenomenon() -> None:
     warnings = {"max_level": "orange", "vigilances": [{"level": "yellow", "phenomenon": "rain"}, {"level": "orange", "phenomenon": "wind"}]}
     assert "Vent orange" in text(render(ANGOULEME, warnings=warnings)["header"])
     assert "Orange wind" in text(render(ANGOULEME, warnings=warnings, lang="en")["header"])
+    unread = {"max_level": None, "note": None, "vigilances": [], "warnings_read": False}
+    assert "Vigilances inconnues" in text(render(ANGOULEME, warnings=unread)["header"])
     assert "Vigilance jaune" in text(render(ANGOULEME, warnings={"max_level": "yellow"})["header"])  # no phenomenon given
 
 

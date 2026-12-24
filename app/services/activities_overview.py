@@ -43,8 +43,9 @@ WARNINGS_PARALLEL = 6  # how many spots ask the warnings at once; the sources ar
 PREVIOUS_SERVED_S = 2 * WARNINGS_TTL_S  # the overview of the last bucket is the answer while the next is worked out, up to this age
 _LEVELS = (SeverityLevel.RED.value, SeverityLevel.ORANGE.value)  # the levels that change a verdict, the highest first
 
-# Warnings read per spot: (5-minute wall bucket, alerts). Only an answer that could be read is kept: a failure is asked again on the next call.
-_warnings_memo: dict[str, tuple[int, list[ActivityAlert]]] = {}
+# Warnings read per spot: (5-minute wall bucket, alerts, whether they are known). Only an answer some source gave is
+# kept: a failure is asked again on the next call.
+_warnings_memo: dict[str, tuple[int, list[ActivityAlert], bool]] = {}
 # The last overview worked out: what it was made from, the overview, and when it was worked out.
 _memo: Optional[tuple[object, object, int, int, float, float, Optional[BoatCategory], ActivitiesOverview, float]] = None
 # The overview being worked out again in the background, while the previous one is served (one at a time).
@@ -145,7 +146,7 @@ async def _warnings_of(
 ) -> tuple[list[ActivityAlert], bool]:
     kept = _warnings_memo.get(spot_id)
     if kept is not None and kept[0] == bucket:
-        return kept[1], True
+        return kept[1], kept[2]
     async with gate:
         try:
             answer = await vigilances.for_point(lat, lon)
@@ -153,10 +154,11 @@ async def _warnings_of(
             _log.warning("coastal warnings unreadable for spot %s", spot_id, exc_info=True)
             return [], False
     alerts, known = activities.coastal_alerts(answer), activities.warnings_read(answer)
-    if known:
+    # An answer too old to be known is kept too: asking every spot again at each request would not make it younger.
+    if any(source.status != "unavailable" for source in answer.coverage):
         prev = _warnings_memo.get(spot_id)
         if prev is None or bucket >= prev[0]:
-            _warnings_memo[spot_id] = (bucket, alerts)
+            _warnings_memo[spot_id] = (bucket, alerts, known)
     return alerts, known
 
 
@@ -238,7 +240,8 @@ async def overview(
         swell_stale or wind_stale,
         boat_category,
     )
-    if all(known for _, known in warnings.values()) and (_memo is None or (hour, bucket) >= (_memo[2], _memo[3])):
+    answered = all(spot_id in _warnings_memo and _warnings_memo[spot_id][0] >= bucket for spot_id in warnings)
+    if answered and (_memo is None or (hour, bucket) >= (_memo[2], _memo[3])):
         _memo = (swell_data, wind_data, hour, bucket, wind_min_kn, wind_max_kn, boat_category, built, now_unix)
     return built
 

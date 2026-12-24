@@ -341,6 +341,11 @@ class VigieData:
         )
 
     @property
+    def rivers_read(self) -> bool:
+        """Whether no flood warning of Vigicrues means that none is in force."""
+        return any(item.source == "vigicrues" and item.recent for item in self.coverage)
+
+    @property
     def not_matchable(self) -> int:
         """Warnings the sources list for the country that the API cannot place on a map: the answer may hide some."""
         return sum(item.warnings_not_matchable for item in self.coverage if item.status != "unavailable")
