@@ -1333,6 +1333,20 @@ async def check_dwd_lightning(client: httpx.AsyncClient) -> Result:
     return Result("dwd_lightning", "ok", f"newest image {late // 60} min old, {len(read.flashes)} flashes in the last hour")
 
 
+async def check_dwd_rain_forecast(client: httpx.AsyncClient) -> Result:
+    """ICON-D2-RUC on the DWD's open data server (ADR 0115): the last step the learned rain needs of a run is there, on the grid of its table."""
+    from app.collectors import dwd_rain_forecast
+    from app.services.forecasts_ahead import QUARTERS
+
+    run = int((clock.wall() - 5400) // 3600 * 3600)  # an hour and a half to two hours and a half old: late runs are not a change of the source
+    response = await client.get(dwd_rain_forecast.file_url(run, 15 * QUARTERS))
+    response.raise_for_status()
+    total = dwd_rain_forecast.decode_total(response.content, run, 15 * QUARTERS)
+    empty = int(np.isnan(total).sum())
+    start = datetime.fromtimestamp(run, tz=timezone.utc)
+    return Result("dwd_rain_forecast", "ok", f"run {start:%Y-%m-%d %H} UTC +{15 * QUARTERS} min: {len(total) - empty} cells, up to {np.nanmax(total):.1f} mm")
+
+
 async def check_noaa_gfs(client: httpx.AsyncClient) -> Result:
     """NOAA's GFS on AWS (ADR 0114): the files the learned rain needs now are there, and their index names the fourteen fields."""
     from app.collectors import noaa_gfs
@@ -1533,6 +1547,7 @@ CHECKS: dict[str, Check] = {
     "nasa_firms": check_firms,
     "ecmwf_opendata": check_ecmwf_opendata,
     "dwd_lightning": check_dwd_lightning,
+    "dwd_rain_forecast": check_dwd_rain_forecast,
     "noaa_gfs": check_noaa_gfs,
     "travel_gb": check_travel_gb,
     "travel_us": check_travel_us,

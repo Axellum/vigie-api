@@ -12,3 +12,6 @@ Météo-France's mosaic (`FR-MF-prate` v0.1.0, CC-BY-4.0, https://github.com/mlc
 
 `reference-aloft.npz`: the same moment for the second calculation (ADR 0114). `gfs`: the fourteen fields of NOAA's GFS around these gauges, from `corner` (row and
 column of the grid of `rain_aloft.py`); `expected_inputs`: the 34 inputs as the learning had them; `expected_chances`: the probabilities given by scikit-learn.
+
+`reference-forecasts.npz`: 400 cases drawn from the learning of the calculation told of two rain forecasts (ADR 0115). `inputs`: the 37 inputs of `rain_forecasts.py`, without
+the place nor the hour; `expected_chances`: the probabilities given by scikit-learn.

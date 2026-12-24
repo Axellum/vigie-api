@@ -25,6 +25,7 @@ from app.services import gfs_ahead as ahead
 from app.services import rain_aloft as ra
 from app.services import rain_model as rm
 from app.services import rain_shadow as rs
+from app.services import read_ahead
 from tests.helpers import Provider, SimClock
 from tests.test_rain_shadow import EPOCH, KEY, Scene, ground, points, reference, scene  # noqa: F401 (fixtures)
 
@@ -327,7 +328,7 @@ async def test_the_hour_of_each_image_is_there_before_it_and_read_once(sim_clock
             found = hours.at(image)
             assert found is not None and found[0] == gfs.hour_of(image) and found[1][0] == found[0].valid
         assert len(hours._kept) <= 4
-        sim_clock.advance(ahead.CHECK_EVERY_S)
+        sim_clock.advance(read_ahead.CHECK_EVERY_S)
     asked = [hour for _, hour in source.asked]
     assert len(asked) == len(set(asked)) == 8  # 8 to 14 h, and 10 h a second time in the new run
     assert all(at >= hour.run + 4.25 * 3600 for at, hour in source.asked)  # ten minutes before the first image that needs it
@@ -346,7 +347,7 @@ async def test_an_hour_that_does_not_come_is_asked_again_and_nothing_stands_in(s
         await turn(hours)
         assert (hours.at(utc("2026-12-23T11:40")) is None) == (sim_clock.time() < utc("2026-12-23T11:55"))
         assert hours.at(utc("2026-12-23T11:25")) is not None or sim_clock.time() > utc("2026-12-23T11:40")  # the other hour is not touched
-        sim_clock.advance(ahead.CHECK_EVERY_S)
+        sim_clock.advance(read_ahead.CHECK_EVERY_S)
     assert [at - utc("2026-12-23T11:20") for at, hour in source.asked if hour.valid == late] == tries
 
 
@@ -360,7 +361,7 @@ async def test_a_quota_too_short_for_a_whole_hour_sends_nothing(sim_clock: SimCl
     for _ in range(20):
         with pytest.raises(CollectorUnavailableError, match="does not fit"):
             await hours.check()
-        sim_clock.advance(ahead.CHECK_EVERY_S)
+        sim_clock.advance(read_ahead.CHECK_EVERY_S)
     assert archive.provider.requests == [] and not hours._failed
 
 
@@ -385,7 +386,7 @@ async def test_after_a_long_failure_the_hours_come_back(sim_clock: SimClock) -> 
         if sim_clock.time() > repaired + 120 and hours.at(image) is None:
             without.add(image)
         await turn(hours)
-        sim_clock.advance(ahead.CHECK_EVERY_S)
+        sim_clock.advance(read_ahead.CHECK_EVERY_S)
     assert len(without) <= 8  # the end of the last wait, not the whole day
 
 
@@ -409,7 +410,7 @@ async def test_an_hour_that_is_missing_does_not_hold_back_the_next_one(sim_clock
         sim_clock.now = utc("2026-12-23T10:26") + start - SimClock.EPOCH
         while sim_clock.time() < utc("2026-12-23T11:30"):
             await turn(hours)
-            sim_clock.advance(ahead.CHECK_EVERY_S)
+            sim_clock.advance(read_ahead.CHECK_EVERY_S)
         assert hours.at(utc("2026-12-23T11:30")) is not None and hours.at(utc("2026-12-23T11:25")) is None
 
 
@@ -418,8 +419,8 @@ async def test_the_loop_survives_a_failure_and_stops(sim_clock: SimClock, monkey
 
     source = Source(sim_clock)
     source.missing = lambda hour: True
-    monkeypatch.setattr(ahead, "CHECK_EVERY_S", 0.0)
-    monkeypatch.setattr(ahead, "RETRY_S", 0.0)
+    monkeypatch.setattr(read_ahead, "CHECK_EVERY_S", 0.0)
+    monkeypatch.setattr(read_ahead, "RETRY_S", 0.0)
     hours = ahead.GfsAhead(source)  # type: ignore[arg-type]
     hours.start()
     while len(source.asked) < 3:

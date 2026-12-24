@@ -822,6 +822,17 @@ COMMERCIAL_USE: dict[str, CommercialUse] = {
             "2026-12-23",
         ),
         CommercialUse(
+            "dwd_rain_forecast",
+            "allowed",
+            "The DWD's legal notice: all its open spatial data, which include any weather information with a location, may be reused under "
+            "CC BY 4.0 with a source note; CC BY 4.0 allows commercial use. The open data server needs no registration.",
+            (
+                "https://www.dwd.de/EN/service/legal_notice/legal_notice.html",
+                "https://opendata.dwd.de/README.txt",
+            ),
+            "2026-12-24",
+        ),
+        CommercialUse(
             "noaa_gfs",
             "allowed",
             "NOAA's data in the Registry of Open Data on AWS are open to the public and can be used as desired; NOAA asks to be named for "

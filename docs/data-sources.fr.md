@@ -681,6 +681,14 @@ Aucune source nouvelle :
 | **GFS 0,25 degré de la NOAA sur AWS** (`noaa_gfs`), `noaa-gfs-bdp-pds.s3.amazonaws.com`, un calcul d'au moins quatre heures et demie | L'index d'un fichier, puis 11 champs à l'heure de l'image et 3 deux heures après, chacun par sa plage d'octets : nuages bas, moyens et hauts, vent à 700 et 925 hPa, humidité et mouvement vertical à 700 hPa, CAPE, eau dans la colonne | 28 heures de prévision par jour, chacune dix minutes avant la première image qui en a besoin, 16 requêtes chacune (448 par jour) ; de nouveau après un échec, cinq minutes plus tard ou davantage | Environ 11 Mo par heure de prévision, 300 Mo par jour ; 0,2 Mo de chacune restent en mémoire |
 | **Copernicus DEM GLO-90** (`copernicus_dem`), dans le dépôt (`app/data/rain-terrain.md`) | L'altitude et la part de mer de chaque 0,02 degré | Jamais demandé par l'API | 0,6 Mo, et 23 Mo en mémoire une fois calculé |
 
+`VIGIE_RAIN_FORECASTS_SHADOW=1` en ajoute un autre, qui connaît ce que prévoient deux modèles, aux mêmes fichiers
+([ADR 0115](decisions/0115-two-rain-forecasts-in-the-learned-rain.md) (en anglais) ; `app/services/rain_forecasts.py`, `app/services/forecasts_ahead.py` ; `app/data/rain-model-forecasts.md`) :
+
+| Source | Ce qui est lu | Fréquence | Volume |
+| --- | --- | --- | --- |
+| **ICON-D2-RUC du DWD** (`dwd_rain_forecast`), `opendata.dwd.de/weather/nwp/v1/m/icon-d2-ruc/p/TOT_PREC` | La pluie depuis le début du calcul à chaque quart d'heure de ses quatre premières heures | Chaque calcul, un par heure, 40 minutes après son heure : 16 requêtes, 384 par jour ; de nouveau cinq minutes plus tard s'il n'est pas là, et de moins en moins souvent si la lecture a été coupée | Environ 0,4 Mo par fichier, 150 Mo par jour ; 7 Mo par calcul en mémoire, deux calculs à la fois |
+| **Passerelle vigie-meteo** (`meteofrance_radar`) | `GET /v1/shortterm/grid` : les mêmes quarts d'heure d'AROME-PI, sur les blocs que la passerelle garde pour la carte de la pluie | La même | Aucune requête à Météo-France ; 7 Mo par calcul en mémoire |
+
 ## Le ciel : les aurores
 
 `GET /v1/sky/aurora` et `GET /v1/sky/aurora.geojson` ([ADR 0013](decisions/0013-aurora-estimate.md) (en anglais)). Quatre fichiers du SWPC, une copie chacun pour

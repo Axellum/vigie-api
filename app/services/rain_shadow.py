@@ -14,6 +14,9 @@ Every ``CHECK_EVERY_S`` the pilot:
 With ``VIGIE_RAIN_ALOFT_SHADOW`` on as well, the same image is worked out a second time by trees that are also told of the terrain and of the air
 above (``app/services/rain_aloft.py``, ADR 0114), and the file holds both. Without the hour of GFS it needs, it holds the first alone.
 
+With ``VIGIE_RAIN_FORECASTS_SHADOW`` on as well, the chances of the first calculation are worked out again by trees told of what AROME-PI and
+ICON-D2-RUC forecast (``app/services/rain_forecasts.py``, ADR 0115), and added to the file too. Without a run of AROME-PI, they are not there.
+
 What is missing stays missing: without the five rains of the last 30 minutes (after a start, or a package that did not come), or
 without the image, that image has no file.
 """
@@ -27,7 +30,7 @@ import logging
 import math
 import os
 import time
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any, Optional
 
@@ -36,7 +39,8 @@ import numpy as np
 from app import clock
 from app.collectors.meteofrance_obs import GroundReading, MeteoFranceObsCollector, latest_6min_utc
 from app.collectors.meteofrance_radar import MeteoFranceRadarCollector
-from app.services import rain_aloft, rain_model
+from app.services import rain_aloft, rain_forecasts, rain_model
+from app.services.forecasts_ahead import ForecastsAhead
 from app.services.gfs_ahead import GfsAhead
 from app.services.shadow_files import ShadowFiles, beside_the_database
 from app.services.station_wind import names
@@ -45,6 +49,7 @@ logger = logging.getLogger(__name__)
 
 ENV_FLAG = "VIGIE_RAIN_MODEL_SHADOW"
 ALOFT_FLAG = "VIGIE_RAIN_ALOFT_SHADOW"
+FORECASTS_FLAG = "VIGIE_RAIN_FORECASTS_SHADOW"
 CHECK_EVERY_S = 30.0
 SLOT_S = 360
 KEEP_SLOTS_S = 3600
@@ -60,6 +65,10 @@ BOX = (41.0, 51.5, -6.0, 10.5)  # south, north, west, east: metropolitan France 
 def enabled(env: Optional[Mapping[str, str]] = None, flag: str = ENV_FLAG) -> bool:
     """Whether the instance's owner turned the shadow on (off by default)."""
     return (os.environ if env is None else env).get(flag, "0").strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _as_bytes(chances: np.ndarray) -> np.ndarray:
+    return np.rint(chances * PROBABILITY_SCALE).astype(np.uint8)
 
 
 @dataclass(frozen=True)
@@ -143,24 +152,28 @@ class RainShadowPilot:
         stations: MeteoFranceObsCollector,
         files: Optional[ShadowFiles] = None,
         sky: Optional[GfsAhead] = None,
+        forecasts: Optional[ForecastsAhead] = None,
     ) -> None:
         self.radar = radar
         self.stations = stations
-        self.sky = sky  # the air above; without it, the first calculation alone
+        self.sky = sky  # the air above, and the rain forecast by two models: without them, the first calculation alone
+        self.forecasts = forecasts
         self.files = ShadowFiles(beside_the_database("rain-shadow")) if files is None else files
         self.memory = StationMemory()
         stations.on_ground = self.memory.keep  # every read of the package feeds the memory, whoever asked for it
         self._tries: tuple[int, int, float] = (0, 0, 0.0)  # the publication last asked for, how many times, and when
         self._inputs: Optional[RadarInputs] = None
         self._done = 0
-        self._error = self._aloft_error = ""
+        self._error = ""
+        self._left_out: dict[str, str] = {}  # why a calculation beside the first one was not worked out, said once
         self._task: Optional[asyncio.Task[None]] = None
 
     def start(self) -> None:
         if self._task is None or self._task.done():
             self._task = asyncio.get_running_loop().create_task(self._loop())
-        if self.sky is not None:
-            self.sky.start()
+        for ahead in (self.sky, self.forecasts):
+            if ahead is not None:
+                ahead.start()
 
     async def stop(self) -> None:
         if self._task is not None:
@@ -168,8 +181,9 @@ class RainShadowPilot:
             with contextlib.suppress(asyncio.CancelledError):
                 await self._task
             self._task = None
-        if self.sky is not None:
-            await self.sky.stop()
+        for ahead in (self.sky, self.forecasts):
+            if ahead is not None:
+                await ahead.stop()
 
     async def _loop(self) -> None:
         while True:
@@ -227,42 +241,53 @@ class RainShadowPilot:
         x = rain_model.inputs(radar.points, radar.inputs, radar.seen, ground)
         if x is None:
             return False
-        chances = np.rint(rain_model.probabilities(x) * PROBABILITY_SCALE).astype(np.uint8)
-        gauges = int(np.isfinite(ground.rain_mm.sum(axis=0)).sum())
-        first: dict[str, Any] = {
+        chances = rain_model.probabilities(x)
+        stored: dict[str, Any] = {
             "station": radar.points.station.astype(np.int32),
-            "chances": chances,
+            "chances": _as_bytes(chances),
             "seen": radar.seen,
-            "gauges": gauges,
+            "gauges": int(np.isfinite(ground.rain_mm.sum(axis=0)).sum()),
             "computed_at": clock.wall(),
             "seconds": time.perf_counter() - started,
         }
-        self.files.write(radar.epoch, **first)
-        self._add_aloft(radar, x, first)
+        self.files.write(radar.epoch, **stored)
+        self._add(radar.epoch, stored, "aloft", "the terrain and the air above were", lambda: self._aloft(radar, x))
+        self._add(radar.epoch, stored, "forecasts", "the rain forecasts were", lambda: self._forecasts(radar, chances))
         return True
 
-    def _add_aloft(self, radar: RadarInputs, x: np.ndarray, first: dict[str, Any]) -> None:
-        """The second calculation, added to the file once the first one is in it: what goes wrong here never costs the first."""
-        above = None if self.sky is None else self.sky.at(radar.epoch)
-        if above is None:
-            return
-        hour, fields = above
+    def _add(self, epoch: int, stored: dict[str, Any], name: str, what: str, work: Callable[[], dict[str, Any]]) -> None:
+        """One more calculation, added to the file once what came before is in it: what goes wrong here never costs the others."""
         started = time.perf_counter()
         try:
-            motion = (radar.inputs[:, c].astype(np.float64) for c in (rain_model.NORTH_COLUMN, rain_model.EAST_COLUMN))
-            more = rain_aloft.inputs(radar.points.lat, radar.points.lon, *motion, fields, rain_aloft.load_terrain())
-            chances = rain_model.probabilities(np.concatenate([x, more], axis=1), rain_aloft.MODEL_FILE)
-            self.files.write(
-                radar.epoch,
-                **first,
-                chances_aloft=np.rint(chances * PROBABILITY_SCALE).astype(np.uint8),
-                gfs_run=hour.run,
-                gfs_hour=hour.valid,
-                seconds_aloft=time.perf_counter() - started,
-            )
+            more = work()
+            if not more:
+                return
+            more[f"seconds_{name}"] = time.perf_counter() - started
+            self.files.write(epoch, **stored, **more)
         except Exception as error:
-            if repr(error) != self._aloft_error:  # said once, not at each image
-                logger.warning("learned rain, in shadow: the terrain and the air above were left out", exc_info=True)
-            self._aloft_error = repr(error)
+            if repr(error) != self._left_out.get(name):  # said once, not at each image
+                logger.warning("learned rain, in shadow: %s left out", what, exc_info=True)
+            self._left_out[name] = repr(error)
         else:
-            self._aloft_error = ""
+            self._left_out.pop(name, None)
+            stored.update(more)
+
+    def _aloft(self, radar: RadarInputs, x: np.ndarray) -> dict[str, Any]:
+        above = None if self.sky is None else self.sky.at(radar.epoch)
+        if above is None:
+            return {}
+        hour, fields = above
+        motion = (radar.inputs[:, c].astype(np.float64) for c in (rain_model.NORTH_COLUMN, rain_model.EAST_COLUMN))
+        more = rain_aloft.inputs(radar.points.lat, radar.points.lon, *motion, fields, rain_aloft.load_terrain())
+        chances = rain_model.probabilities(np.concatenate([x, more], axis=1), rain_aloft.MODEL_FILE)
+        return {"chances_aloft": _as_bytes(chances), "gfs_run": hour.run, "gfs_hour": hour.valid}
+
+    def _forecasts(self, radar: RadarInputs, chances: np.ndarray) -> dict[str, Any]:
+        runs = None if self.forecasts is None else self.forecasts.at(radar.epoch)
+        if runs is None:
+            return {}
+        around, n = rain_forecasts.Around(radar.points.lat, radar.points.lon), len(chances)
+        french, german = (rain_forecasts.forecast_inputs(around, forecast, radar.epoch, n) for forecast in (runs.french, runs.german))
+        x = rain_forecasts.inputs(chances, radar.epoch - runs.run, french, german)
+        told = rain_model.probabilities(x, rain_forecasts.MODEL_FILE, rain_forecasts.ANSWERS)
+        return {"chances_forecasts": _as_bytes(told), "forecast_run": runs.run, "forecast_german": runs.german is not None}
