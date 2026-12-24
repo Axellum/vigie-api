@@ -341,9 +341,10 @@ class VigieData:
         )
 
     @property
-    def rivers_read(self) -> bool:
-        """Whether no flood warning of Vigicrues means that none is in force."""
-        return any(item.source == "vigicrues" and item.recent for item in self.coverage)
+    def rivers_read(self) -> bool | None:
+        """Whether no flood warning of Vigicrues means that none is in force; ``None`` where Vigicrues does not cover the place."""
+        rivers = [item.recent for item in self.coverage if item.source == "vigicrues"]
+        return any(rivers) if rivers else None
 
     @property
     def not_matchable(self) -> int:

@@ -55,9 +55,9 @@ def test_a_stale_answer_still_counts_as_an_answer_for_three_hours() -> None:
 
 
 def test_the_rivers_are_read_when_vigicrues_answered_recently() -> None:
-    assert read(sources=[coverage(), coverage("vigicrues")]).rivers_read
-    assert not read(sources=[coverage(), coverage("vigicrues", status="unavailable")]).rivers_read
-    assert not read().rivers_read
+    assert read(sources=[coverage(), coverage("vigicrues")]).rivers_read is True
+    assert read(sources=[coverage(), coverage("vigicrues", status="unavailable")]).rivers_read is False
+    assert read().rivers_read is None  # Vigicrues does not cover the place: nothing to say, not a failure
 
 
 def test_a_source_of_a_few_hazards_does_not_tell_that_a_country_has_no_warning() -> None:

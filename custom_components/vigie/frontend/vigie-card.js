@@ -1579,9 +1579,9 @@ function warningGroups(c) {
   return [...groups.values()].sort((a, b) => LEVEL_RANK[b.level] - LEVEL_RANK[a.level]);
 }
 
-// The official warnings were not read, or too long ago (`warnings_read` of the integration, absent from an older one): nothing found
-// says nothing, and nothing on the card may tell that there is no warning.
-const unreadWarnings = (c) => { const w = c.data?.warnings; return w?.warnings_read === false && !w.note && !(w.vigilances || []).length; };
+// The level of the official warnings is unknown: not read, or too long ago (`warnings_read` of the integration, absent from an older
+// one), or some of them have no level or no place. Nothing on the card may then tell that there is no warning.
+const unreadWarnings = (c) => { const w = c.data?.warnings; return !!w && !w.note && (w.max_level === null || w.warnings_read === false); };
 const unreadPill = (c, size) => `<button class="pastille petite" data-go="alerts" style="background:transparent;color:${c.P.t2};padding:0;font-weight:500${size ? `;font-size:${size}px` : ''}">${glyph('info', 13, c.P.t3, 2.2)}${c.t('warnings_unknown')}</button>`;
 function header(c, onAlerts) {
   const w = c.data?.warnings;
@@ -4969,7 +4969,7 @@ function alertsParts(c, skip = []) {
   let side = '';
   if (c.inFrance) {
     const rivers = (w?.vigilances || []).filter((v) => v.source === 'vigicrues' && LEVEL_RANK[v.level]);
-    side += title(c.t('floods'), 'Vigicrues') + (rivers.length
+    if (rivers.length || w?.rivers_read !== null) side += title(c.t('floods'), 'Vigicrues') + (rivers.length
       ? rivers.slice(0, 4).map((v) => `<div class="lig"><b style="color:${P[LEVEL_COLOUR[v.level]]}">${c.t(`level_${v.level}`)}</b><span>${esc(v.area || v.headline || '')}</span>${num(v.distance_km) ? `<span class="t3" style="margin-left:auto">${c.fmt(v.distance_km, 1)}&nbsp;km</span>` : ''}</div>`).join('')
       : `<div class="t2" style="font-size:14px">${c.t(!w || w.rivers_read === false ? 'pl_vigicrues_unread' : 'no_river')}</div>`);
   }
@@ -6708,7 +6708,7 @@ function riverBlock(c, W, w) {
   const flowNote = riverFlowNote(c, R, main);
   if (flowNote) notes.push(flowNote);
   const floods = (c.data?.warnings?.vigilances || []).filter((v) => v.source === 'vigicrues' && LEVEL_RANK[v.level]);
-  if (c.data?.warnings) {
+  if (c.data?.warnings && (floods.length || c.data.warnings.rivers_read !== null)) {
     const top = floods.sort((a, b) => LEVEL_RANK[b.level] - LEVEL_RANK[a.level])[0];
     notes.push(top ? c.t('pl_vigicrues', { level: c.t(`level_${top.level}`).toLowerCase() }) : c.t(c.data.warnings.rivers_read === false ? 'pl_vigicrues_unread' : 'pl_vigicrues_none'));
   }
@@ -6841,7 +6841,7 @@ function lieuVigil(c, w) {
   const floods = c.inFrance ? (W.vigilances || []).filter((v) => v.source === 'vigicrues' && LEVEL_RANK[v.level]).sort((a, b) => LEVEL_RANK[b.level] - LEVEL_RANK[a.level]) : [];
   const level = floods[0] ? c.t(`level_${floods[0].level}`).toLowerCase() : '';
   const riversUnread = W.rivers_read === false;
-  const floodWords = !c.inFrance || !read ? '' : riversUnread && !floods[0] ? c.t('pl_vigicrues_unread') : floods[0] ? c.t(compact ? 'lieu_floods' : 'pl_vigicrues', { level }) : c.t(compact ? 'lieu_floods_none' : 'pl_vigicrues_none');
+  const floodWords = !c.inFrance || !read || (W.rivers_read === null && !floods[0]) ? '' : riversUnread && !floods[0] ? c.t('pl_vigicrues_unread') : floods[0] ? c.t(compact ? 'lieu_floods' : 'pl_vigicrues', { level }) : c.t(compact ? 'lieu_floods_none' : 'pl_vigicrues_none');
   const name = (g) => `${esc(PHENOMENON[c.lang][g.phenomenon] || g.phenomenon)} \u00B7 ${c.t(`level_${g.level}`)}`;
   const none = !(W.vigilances || []).length && W.note ? c.t('no_coverage') : W.max_level === 'none' ? c.t(compact ? 'no_warning' : 'nothing') : c.t('warnings_unknown');
   let s;

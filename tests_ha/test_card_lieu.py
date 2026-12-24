@@ -291,6 +291,10 @@ def test_warnings_that_were_not_read_are_never_said_absent() -> None:
         words = text(render({**base, "data": data}, width=width)["page"])
         assert "Vigilances inconnues" in words and "Vigicrues : non lu" in words
         assert "pas de vigilance" not in words and "Aucune vigilance" not in words
+    # Where Vigicrues does not cover the place, nothing is said of it.
+    data["warnings"] = {**data["warnings"], "max_level": "none", "warnings_read": True, "rivers_read": None}
+    for width in (374, 720):
+        assert "Vigicrues" not in text(render({**base, "data": data}, width=width)["page"]).split("Massif")[0]
 
 
 def test_the_summary_of_chamonix_says_the_seven_things_on_one_page() -> None:
