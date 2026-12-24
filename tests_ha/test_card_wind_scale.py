@@ -108,6 +108,12 @@ def test_the_tiles_of_the_sea_page_take_the_step_of_their_wind(theme: str, wind:
     for page in ("page", "surf", "wind", "windKmh"):
         if page in out:
             assert tile_ink(out[page], "Vent") == mean_ink, page
+    # The gust written small under it, on the page of the beach and in the Surf tab, on the same scale.
+    for page in ("page", "surf"):
+        if page in out:
+            small = re.search(r'<span class="d">rafales <b(?: style="color:(#[0-9A-Fa-f]{6})")?>(\d+)</b>', out[page])
+            assert small and int(small.group(2)) == round(gust), page
+            assert (small.group(1) or run(INKS, {"theme": theme, "pairs": [["gust", 0]]})[0]) == gust_ink, page
     for page in ("wind", "windKmh"):
         assert tile_ink(out[page], "Rafales") == gust_ink, page
         # The table under the tiles, the same step: 19.6 and 28.7 km/h, written "20" and "29", keep the one of their exact speed.
