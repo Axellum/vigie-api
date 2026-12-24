@@ -501,7 +501,7 @@ def _make_rain_shadow_pilot() -> Optional[Any]:
     """The learned rain, worked out in shadow and served to nobody (ADR 0113), when ``VIGIE_RAIN_MODEL_SHADOW`` is on (read at start)."""
     if os.environ.get("VIGIE_RAIN_MODEL_SHADOW") is None:  # nothing imported by an instance that never heard of it
         return None
-    from app.services.rain_shadow import ALOFT_FLAG, RainShadowPilot, enabled
+    from app.services.rain_shadow import ALOFT_FLAG, FORECASTS_FLAG, RainShadowPilot, enabled
 
     if not enabled():
         return None
@@ -516,8 +516,16 @@ def _make_rain_shadow_pilot() -> Optional[Any]:
 
         sky = GfsAhead(NoaaGfsCollector())
         aggregator.attach(sky.collector)  # its reads, failures and quota in the metrics only
-    log.info("learned rain: worked out in shadow%s, served to nobody", "" if sky is None else ", with the terrain and the air above")
-    return RainShadowPilot(radar, stations, sky=sky)
+    forecasts = None
+    if enabled(flag=FORECASTS_FLAG):
+        from app.collectors.dwd_rain_forecast import DwdRainForecastCollector
+        from app.services.forecasts_ahead import ForecastsAhead
+
+        forecasts = ForecastsAhead(radar, DwdRainForecastCollector())
+        aggregator.attach(forecasts.german)
+    told = [what for what, on in (("the terrain and the air above", sky), ("two rain forecasts", forecasts)) if on is not None]
+    log.info("learned rain: worked out in shadow%s, served to nobody", f", with {' and '.join(told)}" if told else "")
+    return RainShadowPilot(radar, stations, sky=sky, forecasts=forecasts)
 
 
 rain_shadow_pilot = _make_rain_shadow_pilot()

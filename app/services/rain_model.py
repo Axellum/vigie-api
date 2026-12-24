@@ -176,20 +176,20 @@ class Trees:
         return 1 / (1 + np.exp(-(self.baseline + self.value[node].sum(axis=1, dtype=np.float64))))
 
 
-@lru_cache(maxsize=2)  # this one, and the one told of the terrain and of the air above (rain_aloft.py)
-def load_model(path: Path = MODEL_FILE) -> dict[str, Trees]:
+@lru_cache(maxsize=3)  # this one, the one told of the terrain and of the air above (rain_aloft.py) and the one told of forecasts (rain_forecasts.py)
+def load_model(path: Path = MODEL_FILE, targets: tuple[str, ...] = TARGETS) -> dict[str, Trees]:
     with np.load(path, allow_pickle=False) as z:
         names = ("roots", "feature", "threshold", "missing_left", "left", "right", "value")
         return {
             target: Trees(*(z[f"{target}/{name}"] for name in names), baseline=float(z[f"{target}/baseline"]), depth=int(z[f"{target}/depth"]))
-            for target in TARGETS
+            for target in targets
         }
 
 
-def probabilities(x: np.ndarray, model: Path = MODEL_FILE) -> np.ndarray:
-    """``(points, 4)``: the probability of each question of ``TARGETS``."""
-    out = np.empty((len(x), len(TARGETS)))
+def probabilities(x: np.ndarray, model: Path = MODEL_FILE, targets: tuple[str, ...] = TARGETS) -> np.ndarray:
+    """``(points, len(targets))``: the probability of each question the file answers, ``TARGETS`` for this one."""
+    out = np.empty((len(x), len(targets)))
     for start in range(0, len(x), 512):  # by parts, to keep the tables of nodes small
-        for j, trees in enumerate(load_model(model).values()):
+        for j, trees in enumerate(load_model(model, targets).values()):
             out[start : start + 512, j] = trees.probability(x[start : start + 512])
     return out

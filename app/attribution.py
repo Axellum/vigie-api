@@ -501,6 +501,13 @@ CREDITS: dict[str, Credit] = {
             "ours",
         ),
         Credit(
+            "dwd_rain_forecast",
+            "Deutscher Wetterdienst (DWD), rain forecast by ICON-D2-RUC",
+            "Source: Deutscher Wetterdienst, ICON-D2-RUC (opendata.dwd.de, CC BY 4.0), brought to a grid over France and used in a calculation "
+            "by Vigie",
+            "ours",
+        ),
+        Credit(
             "noaa_gfs",
             "NOAA Global Forecast System (GFS), the air above France",
             "Forecast: NOAA Global Forecast System (GFS, https://registry.opendata.aws/noaa-gfs-bdp-pds/), cut to France and used in a "

@@ -161,6 +161,7 @@ def test_quotas_are_declared_in_one_place_with_their_source() -> None:
         "meteoswiss_smn",  # SwissMetNet (ADR 0065): no published quota, a ceiling of our own (see budget.py)
         "dwd_stations",  # the DWD's station reports (ADR 0065): no published quota, a ceiling of our own (see budget.py)
         "dwd_lightning",  # the DWD's lightning layer (ADR 0064): no published quota, a ceiling of our own (see budget.py)
+        "dwd_rain_forecast",  # the DWD's ICON-D2-RUC (ADR 0115): no published quota, a ceiling of our own (see budget.py)
         "noaa_gfs",  # NOAA's archive on AWS (ADR 0114): no published quota, a ceiling of our own (see budget.py)
         "dmi_stations",  # DMI's observations (ADR 0065): no published quota, a ceiling of our own (see budget.py)
         "geosphere_tawes",  # GeoSphere Austria's Data Hub (ADR 0065): 5 requests a second and 240 an hour (its request-limit page)

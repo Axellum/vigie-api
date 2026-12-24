@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import gzip
 import json
+import re
 import time
 from collections.abc import Callable
 from datetime import date, datetime, timedelta, timezone
@@ -24,6 +25,7 @@ from tests import vigilance_samples as national
 from tests.helpers import SimClock
 from tests.test_dwd import archive, cap_document
 from tests.test_metservice import BASE, synthetic_cap, synthetic_feed
+from tests.test_rain_forecasts import message as icon_message
 from tests.test_storms import SAMPLE_KEY as METEOFRANCE_KEY
 from tests.test_storms import LightningWcs
 from tests.test_tsunami import TsunamiServer
@@ -249,7 +251,7 @@ def good_answers() -> dict[str, Callable[[httpx.Request], httpx.Response]]:
             else httpx.Response(200, content=TRANSPARENT_PNG, headers={"Content-Type": "image/png"})
         ),
         "feeds.meteoalarm.org": meteoalarm_answer,
-        "opendata.dwd.de": lambda r: httpx.Response(200, content=national.national_fixture("dwd", "status_district_mul.zip")),
+        "opendata.dwd.de": dwd_open_data,
         "maps.dwd.de": lightning_layer(),
         "noaa-gfs-bdp-pds.s3.amazonaws.com": gfs_index,
         "api.weather.gc.ca": lambda r: httpx.Response(200, content=national.national_fixture("eccc", "weather_alerts_items.json")),
@@ -385,6 +387,24 @@ async def test_the_gfs_check_reads_the_index_of_the_files_needed_now() -> None:
     assert late["noaa_gfs"].outcome == changed["noaa_gfs"].outcome == "FAIL"
 
 
+def dwd_open_data(request: httpx.Request) -> httpx.Response:
+    """The DWD's open data server: the warnings of Germany, and a file of ICON-D2-RUC of the run and the step asked for."""
+    asked = re.search(r"/icon-d2-ruc/p/TOT_PREC/r/(\d{4}-\d\d-\d\d)T(\d\d):00/s/PT(\d{3})H(\d\d)M\.grib2$", request.url.path)
+    if asked is None:
+        return httpx.Response(200, content=national.national_fixture("dwd", "status_district_mul.zip"))
+    run = {"dataDate": int(asked[1].replace("-", "")), "dataTime": 100 * int(asked[2])}
+    return httpx.Response(200, content=icon_message(2.5, 60 * int(asked[3]) + int(asked[4]), **run))
+
+
+@pytest.mark.asyncio
+async def test_the_check_of_icon_reads_a_file_of_a_recent_run() -> None:
+    result = (await run(only=["dwd_rain_forecast"]))["dwd_rain_forecast"]
+    assert result.outcome == "ok" and result.detail.endswith("UTC +240 min: 525072 cells, up to 2.5 mm")
+    for answer in (httpx.Response(404), httpx.Response(200, content=icon_message(0.0, 240, dataDate=20200101))):
+        failed = await run({"opendata.dwd.de": lambda r, answer=answer: answer}, only=["dwd_rain_forecast"])
+        assert failed["dwd_rain_forecast"].outcome == "FAIL"
+
+
 def lightning_layer(minutes_ago: int = 1) -> Callable[[httpx.Request], httpx.Response]:
     """The recorded answers of the DWD's lightning layer, its newest image moved to a few minutes ago."""
     image = datetime.fromtimestamp(time.time() - 60 * minutes_ago, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -462,7 +482,7 @@ def test_there_is_a_check_for_each_collector() -> None:
 
     # NASA FIRMS has a check although the application of the tests has no collector for it (it is turned off there): the check says "skipped" then.
     # The DWD's lightning is read in shadow (ADR 0064), off in the application of the tests: it has its check too.
-    # So is NOAA's GFS, for the learned rain (ADR 0114).
+    # So are NOAA's GFS and the DWD's ICON-D2-RUC, for the learned rain (ADR 0114, ADR 0115).
     # ECMWF open data is the pre-alert pilot (ADR 0011), off in the application of the tests: it has its check too.
     # The fresh snow of the ski areas reads only instances of our own (the gateway, a self-hosted Open-Meteo): no check from outside.
     # CANDHIS needs a key: the application of the tests has none, so no collector (the check says "skipped" without a key).
@@ -474,6 +494,7 @@ def test_there_is_a_check_for_each_collector() -> None:
         "ecmwf_opendata",
         "dwd_lightning",
         "noaa_gfs",
+        "dwd_rain_forecast",
         "candhis_tr",
         "knmi_warnings",
         "meteofrance_lightning",
@@ -656,6 +677,7 @@ async def test_a_changed_format_is_a_failure_for_each_kind_of_source() -> None:
         "meteoalarm_atom",
         "meteoalarm_cap",
         "dwd_cap",
+        "dwd_rain_forecast",
         "eccc_alerts",
         "metservice_cap",
         "vigicrues_flow",
