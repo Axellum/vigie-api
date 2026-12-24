@@ -753,6 +753,10 @@ database for 30 days. "No flash" is only written of a layer that was read, with 
 | **DWD ICON-D2-RUC** (`dwd_rain_forecast`), `opendata.dwd.de/weather/nwp/v1/m/icon-d2-ruc/p/TOT_PREC` | The rain since the start of the run at each quarter of an hour of its first four hours | Each run, one an hour, 40 minutes after its hour: 16 requests, 384 a day; again five minutes later when it is not there, and less and less often when the read was cut short | About 0.4 MB a file, 150 MB a day; 7 MB a run in memory, two runs at a time |
 | **vigie-meteo gateway** (`meteofrance_radar`) | `GET /v1/shortterm/grid`: the same quarters of an hour of AROME-PI, on the blocks the gateway keeps for the rain map | The same | None to Météo-France; 7 MB a run in memory |
 
+`VIGIE_RAIN_TOGETHER_SHADOW=1` adds a last one, told of all of this at once and of whether the showers on their way grow or fade
+([ADR 0117](decisions/0117-the-three-additions-at-once-in-the-learned-rain.md); `app/services/rain_together.py`; `app/data/rain-model-together.md`). It needs the three others and asks nothing more:
+the change of the showers is 12 numbers a gauge in the file the gateway already gives.
+
 ## Learned minimum of the next days in France (worked out in shadow, off by default, shown to nobody)
 
 `VIGIE_DAILY_MINIMUM_SHADOW=1` works out, four times a day, the lowest temperature of each of the next three days at 279 public stations

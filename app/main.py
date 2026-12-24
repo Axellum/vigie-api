@@ -501,7 +501,7 @@ def _make_rain_shadow_pilot() -> Optional[Any]:
     """The learned rain, worked out in shadow and served to nobody (ADR 0113), when ``VIGIE_RAIN_MODEL_SHADOW`` is on (read at start)."""
     if os.environ.get("VIGIE_RAIN_MODEL_SHADOW") is None:  # nothing imported by an instance that never heard of it
         return None
-    from app.services.rain_shadow import ALOFT_FLAG, FORECASTS_FLAG, RainShadowPilot, enabled
+    from app.services.rain_shadow import ALOFT_FLAG, FORECASTS_FLAG, TOGETHER_FLAG, RainShadowPilot, enabled
 
     if not enabled():
         return None
@@ -523,9 +523,14 @@ def _make_rain_shadow_pilot() -> Optional[Any]:
 
         forecasts = ForecastsAhead(radar, DwdRainForecastCollector())
         aggregator.attach(forecasts.german)
-    told = [what for what, on in (("the terrain and the air above", sky), ("two rain forecasts", forecasts)) if on is not None]
+    together = enabled(flag=TOGETHER_FLAG)
+    if together and (sky is None or forecasts is None):
+        log.warning("%s does nothing without %s and %s", TOGETHER_FLAG, ALOFT_FLAG, FORECASTS_FLAG)
+        together = False
+    calculations = {"the terrain and the air above": sky is not None, "two rain forecasts": forecasts is not None, "all of it at once": together}
+    told = [what for what, on in calculations.items() if on]
     log.info("learned rain: worked out in shadow%s, served to nobody", f", with {' and '.join(told)}" if told else "")
-    return RainShadowPilot(radar, stations, sky=sky, forecasts=forecasts)
+    return RainShadowPilot(radar, stations, sky=sky, forecasts=forecasts, together=together)
 
 
 rain_shadow_pilot = _make_rain_shadow_pilot()
