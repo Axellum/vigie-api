@@ -55,11 +55,11 @@ fi
 install .venv requirements.txt .venv/bin/python -m pip install -q --disable-pip-version-check -r requirements.txt
 
 if [ "${1:-}" = ha ]; then
-  uv=$(command -v uv || true)
-  if [ -z "$uv" ]; then
-    .venv/bin/python -m pip install -q --disable-pip-version-check uv
-    uv=.venv/bin/uv
+  # Not the uv of the machine: an old one knows only the first releases of Python 3.14, and Home Assistant asks for 3.14.2.
+  uv=.venv/bin/uv
+  [ -x "$uv" ] || .venv/bin/python -m pip install -q --disable-pip-version-check uv
+  if ! .venv-ha/bin/python -c 'import sys; sys.exit(sys.version_info < (3, 14, 2))' 2>/dev/null; then
+    "$uv" venv -q --clear --python ">=3.14.2,<3.15" .venv-ha
   fi
-  .venv-ha/bin/python --version >/dev/null 2>&1 || "$uv" venv -q --clear --python 3.14 .venv-ha
   install .venv-ha tests_ha/requirements.txt "$uv" pip install -q --python .venv-ha/bin/python -r tests_ha/requirements.txt
 fi

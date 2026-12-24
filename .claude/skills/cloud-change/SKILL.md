@@ -18,7 +18,8 @@ of the session, or `gh api`.
      (about a quarter of an hour, more than a command may last in the foreground). Otherwise leave it to the CI;
    - for `custom_components/` or `tests_ha/`: `bash scripts/cloud_setup.sh ha`, then `.venv-ha/bin/python -m pytest tests_ha -q`;
    - an ADR takes its number from `.venv/bin/python scripts/prochain_adr.py`. Ask the owner whether a number is reserved.
-4. **Commit**, files staged one by one, until `git status --short` is empty: a file that is not committed is not in the diff.
+4. **Commit** your changes, files staged one by one, and undo the rest, until `git status --short` is empty: a file that is not
+   committed is not in the diff.
    Then **read your own diff** (`git fetch origin`, `git diff origin/main...HEAD`) for what must not be public: a key, the place
    where somebody lives, an address or a path of a private machine.
 5. **Pull request** against `main`: what changes, why, what was run and its result, what was not checked. A visible change that could

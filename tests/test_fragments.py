@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import subprocess
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
+from scripts import prochain_adr
 from scripts.fragments import (
     FragmentError,
     apply_changelog,
@@ -151,6 +154,40 @@ def test_adr_numbers_come_from_the_file_names_and_the_next_one_follows_the_highe
 )
 def test_the_repository_is_read_from_its_remote_whatever_the_host(remote: str) -> None:
     assert repository(remote) == "Axellum/vigie-api"
+
+
+def _answers(files: str | None) -> Callable[..., str]:
+    """git and GitHub's REST API, with one open pull request that holds ``files`` (None: they cannot be read)."""
+
+    def run(*args: str) -> str:
+        if args[:3] == ("gh", "api", "--paginate"):
+            if args[3].startswith("repos/Axellum/vigie-api/pulls?"):
+                return "7\tfeat/one\n"
+            assert args[3].startswith("repos/Axellum/vigie-api/pulls/7/files?")
+            if files is None:
+                raise subprocess.CalledProcessError(1, args)
+            return files
+        assert args[0] == "git", args
+        return {"ls-tree": "docs/decisions/9001-on-main.md\n", "remote": "https://github.com/Axellum/vigie-api.git\n"}.get(args[1], "")
+
+    return run
+
+
+def test_the_number_held_by_an_open_pull_request_is_not_given_again(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(prochain_adr, "_run", _answers("README.md\ndocs/decisions/9002-in-the-pull-request.md\n"))
+    assert prochain_adr.main([]) == 0
+    out = capsys.readouterr().out
+    assert "9002 = open PR #7 (feat/one)" in out and "next free number: 9003" in out
+
+
+def test_the_number_is_said_not_safe_when_a_pull_request_cannot_be_read(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(prochain_adr, "_run", _answers(None))
+    assert prochain_adr.main([]) == 3
+    assert "NOT SAFE" in capsys.readouterr().err
 
 
 def test_no_two_adr_files_share_a_number() -> None:
