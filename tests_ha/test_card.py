@@ -114,6 +114,7 @@ def test_the_copy_leaves_out_the_lines_of_comments_only() -> None:
     assert kept[0] == lines[0] and lines[0].startswith(b"// The Vigie card")
     gone = [line for line, now in zip(lines, kept, strict=True) if line != now]
     assert gone and all(line.lstrip().startswith(b"//") for line in gone)
+    assert not any(b"*/" in line for line in gone)  # the end of a block comment would take the code after it with it
     assert len(gzip.compress(copy, 9)) < 0.85 * len(gzip.compress(source, 9))
     assert _without_comments(b"// top\n// of it\nlet a = 1; // kept\n  // gone\r\nlet u = 'http://a';\n") == (
         b"// top\n// of it\nlet a = 1; // kept\n\nlet u = 'http://a';\n"
