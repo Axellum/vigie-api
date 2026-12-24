@@ -8,7 +8,9 @@ from __future__ import annotations
 
 import math
 from datetime import date, datetime, timedelta, timezone
+from types import SimpleNamespace
 
+import httpx
 import numpy as np
 import pytest
 
@@ -194,3 +196,47 @@ def test_france_regions_put_the_mountain_first() -> None:
     assert bench.france_region(45.9, 6.9, 1042) == "Mountain"
     assert bench.france_region(48.8, 2.3, 75) == "North-west"
     assert bench.france_region(43.3, 5.4, 10) == "South-east"
+
+
+class _Client:
+    """Answers with what the list says, in order: an exception is raised, anything else is a good answer."""
+
+    def __init__(self, answers) -> None:
+        self.answers = list(answers)
+        self.asked = 0
+
+    def get(self, url, params):
+        answer = self.answers[self.asked]
+        self.asked += 1
+        if isinstance(answer, Exception):
+            raise answer
+        return httpx.Response(200, text="{}")
+
+
+def _fake_requests(monkeypatch, count: int) -> list[SimpleNamespace]:
+    monkeypatch.setattr(bench.time, "sleep", lambda _seconds: None)
+    monkeypatch.setattr(bench, "GROUPS", ("g",))
+    monkeypatch.setattr(bench, "requests_for", lambda _p: [(f"r{i}", {"n": str(i)}) for i in range(count)])
+    monkeypatch.setattr(bench, "request_weight", lambda _params: 1.0)
+    monkeypatch.setattr(bench, "forecast_cache_path", lambda cache, params: cache / f"{params['n']}.gz")
+    return [SimpleNamespace(key="k", group="g")]
+
+
+def test_a_request_without_an_answer_is_logged_and_the_run_goes_on(tmp_path, monkeypatch) -> None:
+    points = _fake_requests(monkeypatch, 3)
+    lines: list[str] = []
+    client = _Client([None, httpx.ReadTimeout("slow"), None])
+    ledger = bench.Ledger(tmp_path / "ledger.jsonl")
+    assert bench.fetch_forecasts(tmp_path, points, ledger, client, lines.append) == "done"
+    assert [(tmp_path / f"{i}.gz").exists() for i in range(3)] == [True, False, True]
+    assert "skip: no answer for r1: ReadTimeout" in lines
+    assert ledger.total() == 3.0
+
+
+def test_a_run_stops_when_nothing_answers_any_more(tmp_path, monkeypatch) -> None:
+    points = _fake_requests(monkeypatch, 9)
+    slow = httpx.ConnectError("down")
+    client = _Client([slow, slow, None, slow, slow, slow, None, None, None])
+    ledger = bench.Ledger(tmp_path / "ledger.jsonl")
+    assert bench.fetch_forecasts(tmp_path, points, ledger, client, lambda _line: None) == "network"
+    assert client.asked == 6

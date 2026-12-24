@@ -559,16 +559,24 @@ def parse_answer(
     return out
 
 
+# Requests in a row without an answer (timeout, connection lost) before a run gives up.
+MAX_UNANSWERED = 3
+
+
 def fetch_forecasts(
     cache: Path, points: Sequence[Point], ledger: Ledger, client: httpx.Client, log: Any = print
 ) -> str:
-    """Ask every missing request, in the order of the points; stop at a ceiling or an HTTP 429. Returns why it stopped."""
+    """Ask every missing request, in the order of the points; stop at a ceiling, an HTTP 429 or a network that is down.
+
+    Returns why it stopped. A request that gets no answer is logged and left for the next run; its weight stays booked.
+    """
     # France first, then the airports of France, Europe and the world; inside a group in an order that spreads the stations
     # over the country (a hash of the key), so that a partial fetch is already a sample of the whole group.
     ordered = sorted(points, key=lambda p: (GROUPS.index(p.group), zlib.crc32(p.key.encode("utf-8"))))
     todo = [(p, label, params) for p in ordered for label, params in requests_for(p)]
     missing = [(p, label, params) for p, label, params in todo if not forecast_cache_path(cache, params).exists()]
     log(f"{len(todo) - len(missing)} of {len(todo)} requests already in the cache; {len(missing)} to ask")
+    unanswered = 0
     for _point, label, params in missing:
         weight = request_weight(params)
         while True:
@@ -582,7 +590,16 @@ def fetch_forecasts(
                 log(f"wait {reached.wait_s:.0f} s: {reached}")
                 time.sleep(reached.wait_s)
         ledger.book(weight, label)
-        response = client.get(PREVIOUS_RUNS_URL, params={k: params[k] for k in sorted(params)})
+        try:
+            response = client.get(PREVIOUS_RUNS_URL, params={k: params[k] for k in sorted(params)})
+        except httpx.TransportError as error:
+            unanswered += 1
+            log(f"skip: no answer for {label}: {type(error).__name__}")
+            if unanswered >= MAX_UNANSWERED:
+                log(f"stop: {unanswered} requests in a row without an answer")
+                return "network"
+            continue
+        unanswered = 0
         if response.status_code == 429:
             log(f"stop: HTTP 429 for {label}: {response.text[:200]}")
             return "429"
@@ -1266,7 +1283,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         ledger = Ledger(cache / "open-meteo-ledger.jsonl", args.minute_cap, args.hour_cap, args.day_cap)
         with make_client() as client:
             why = fetch_forecasts(cache, points, ledger, client, log)
-        return {"done": 0, "budget": 0, "429": 3}[why]
+        return {"done": 0, "budget": 0, "429": 3, "network": 4}[why]
     if args.command == "score":
         data = build_dataset(cache, points, log)
         results = score(data, log)
