@@ -1,6 +1,6 @@
-"""What the calculations in shadow need besides the radar, read before the images that need it (ADR 0114, 0115).
+"""What the calculations in shadow need, read at its own hours (ADR 0114, 0115, 0116).
 
-An image is worked out as soon as it is there: a forecast must be in memory by then. A subclass says in ``check`` what to read now; this class turns
+A radar image is worked out as soon as it is there: a forecast must be in memory by then. A subclass says in ``check`` what to read now; this class turns
 it every ``CHECK_EVERY_S``, says a failure once, and remembers when what failed may be asked again.
 """
 
@@ -24,6 +24,7 @@ RETRY_S = 300.0
 class ReadAhead(ABC):
     """Reads and keeps while the application runs."""
 
+    about = "learned rain"
     what = ""  # what a failure leaves unread, for the log
 
     def __init__(self) -> None:
@@ -72,6 +73,6 @@ class ReadAhead(ABC):
             except Exception as error:  # an experiment never stops the API (rule 3)
                 said = self.redact(f"{type(error).__name__}: {error}")
                 if said != self._error:  # said once, not at each try
-                    logger.warning("learned rain, in shadow: %s was not read (%s)", self.what, said)
+                    logger.warning("%s, in shadow: %s was not read (%s)", self.about, self.what, said)
                 self._error = said
             await asyncio.sleep(CHECK_EVERY_S)

@@ -689,6 +689,17 @@ Aucune source nouvelle :
 | **ICON-D2-RUC du DWD** (`dwd_rain_forecast`), `opendata.dwd.de/weather/nwp/v1/m/icon-d2-ruc/p/TOT_PREC` | La pluie depuis le début du calcul à chaque quart d'heure de ses quatre premières heures | Chaque calcul, un par heure, 40 minutes après son heure : 16 requêtes, 384 par jour ; de nouveau cinq minutes plus tard s'il n'est pas là, et de moins en moins souvent si la lecture a été coupée | Environ 0,4 Mo par fichier, 150 Mo par jour ; 7 Mo par calcul en mémoire, deux calculs à la fois |
 | **Passerelle vigie-meteo** (`meteofrance_radar`) | `GET /v1/shortterm/grid` : les mêmes quarts d'heure d'AROME-PI, sur les blocs que la passerelle garde pour la carte de la pluie | La même | Aucune requête à Météo-France ; 7 Mo par calcul en mémoire |
 
+## Minimum appris des prochains jours en France (calculé en ombre, éteint par défaut, montré à personne)
+
+`VIGIE_DAILY_MINIMUM_SHADOW=1` calcule, quatre fois par jour, la température la plus basse de chacun des trois jours suivants à 279 stations publiques
+([ADR 0116](decisions/0116-learned-daily-minimum-in-shadow.md) (en anglais) ; `app/services/daily_minimum.py`, `app/services/daily_minimum_shadow.py` ; données, notes et
+limites dans `app/data/daily-minimum.md`). Aucune source nouvelle, et aucune requête à un fournisseur : les deux serveurs sont ceux de l'instance.
+
+| Source | Ce qui est lu | Fréquence | Requêtes |
+| --- | --- | --- | --- |
+| **Passerelle vigie-meteo** (`meteofrance_weather`) | `GET /v1/forecast` : la température horaire de `meteofrance_seamless`, aujourd'hui et les trois jours suivants, 50 stations par requête, à l'altitude de chacune | À 3, 9, 15 et 21 h UTC, neuf heures après chaque calcul ; après un échec, toutes les cinq minutes pendant deux heures | 24 par jour |
+| **Open-Meteo auto-hébergé** (`open_meteo_hd`) | La même chose, de `ecmwf_ifs`, `ncep_gfs013` et `dwd_icon_eu` | La même | 24 par jour ; jamais l'API publique, même si l'instance est en panne |
+
 ## Le ciel : les aurores
 
 `GET /v1/sky/aurora` et `GET /v1/sky/aurora.geojson` ([ADR 0013](decisions/0013-aurora-estimate.md) (en anglais)). Quatre fichiers du SWPC, une copie chacun pour

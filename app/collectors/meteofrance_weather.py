@@ -375,6 +375,15 @@ class MeteoFranceWeatherCollector(BaseCollector[dict[str, Any]]):
             "grid_deg": step,
         }
 
+    async def hours_of_places(self, params: Mapping[str, str]) -> bytes:
+        """The answer of the gateway for a list of places, for the daily minimum worked out in shadow (ADR 0116). Raises when it fails or
+        answers from an expired cache. Never an answer to a client."""
+        response = await self._get(self._http_client(), f"{self.base_url}/v1/forecast", params=params, follow_redirects=False)
+        response.raise_for_status()
+        if response.headers.get("X-Cache-Status") == "stale":
+            raise ValueError("the gateway answered from an expired cache")
+        return response.content
+
     async def _collect(self, client: httpx.AsyncClient, **kwargs: Any) -> dict[str, Any]:
         kwargs.pop("previous", None)
         part = str(kwargs.get("part", "now"))

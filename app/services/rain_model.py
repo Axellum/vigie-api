@@ -166,14 +166,18 @@ class Trees:
     baseline: float
     depth: int
 
-    def probability(self, x: np.ndarray) -> np.ndarray:
+    def total(self, x: np.ndarray) -> np.ndarray:
+        """What the leaves each row of ``x`` ends in add up to."""
         node = np.broadcast_to(self.roots, (len(x), len(self.roots))).copy()
         row = np.arange(len(x))[:, None]
         for _ in range(self.depth):
             value = x[row, self.feature[node]]
             goes_left = np.where(np.isnan(value), self.missing_left[node], value <= self.threshold[node])
             node = np.where(goes_left, self.left[node], self.right[node])
-        return 1 / (1 + np.exp(-(self.baseline + self.value[node].sum(axis=1, dtype=np.float64))))
+        return self.baseline + self.value[node].sum(axis=1, dtype=np.float64)
+
+    def probability(self, x: np.ndarray) -> np.ndarray:
+        return 1 / (1 + np.exp(-self.total(x)))
 
 
 @lru_cache(maxsize=3)  # this one, the one told of the terrain and of the air above (rain_aloft.py) and the one told of forecasts (rain_forecasts.py)

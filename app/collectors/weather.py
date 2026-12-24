@@ -67,7 +67,7 @@ from app.collectors.named_models import (
     with_named_daily,
     with_named_now,
 )
-from app.collectors.open_meteo_hosts import get_open_meteo, public_fallback_withheld
+from app.collectors.open_meteo_hosts import get_for_a_shadow, get_open_meteo, public_fallback_withheld
 from app.collectors.weights import open_meteo_weight
 from app.models.schemas import (
     CodeHourly,
@@ -993,6 +993,18 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
             params["minutely_15"] = OpenMeteoCollector.NOWCAST_VARIABLES
             params["forecast_minutely_15"] = "4"
         return params
+
+    @property
+    def self_hosted(self) -> bool:
+        """Whether the forecasts are read on an instance of our own rather than on the public API."""
+        return self.BASE_URL.rstrip("/") != DEFAULT_OPEN_METEO_FORECAST_URL
+
+    async def hours_of_places(self, params: Mapping[str, str]) -> bytes:
+        """The answer of our own instance for a list of places, for the daily minimum worked out in shadow (ADR 0116). Raises when it fails:
+        the public API is never asked for it. Never an answer to a client."""
+        if not self.self_hosted:
+            raise ValueError("no Open-Meteo of our own")
+        return (await get_for_a_shadow(self, self._http_client(), self.BASE_URL, params)).content
 
     def call_weight(self, params: Mapping[str, str]) -> float:
         """Weight of one request under the Open-Meteo rule (see ``app/collectors/weights.py``)."""

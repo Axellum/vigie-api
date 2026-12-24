@@ -753,6 +753,17 @@ database for 30 days. "No flash" is only written of a layer that was read, with 
 | **DWD ICON-D2-RUC** (`dwd_rain_forecast`), `opendata.dwd.de/weather/nwp/v1/m/icon-d2-ruc/p/TOT_PREC` | The rain since the start of the run at each quarter of an hour of its first four hours | Each run, one an hour, 40 minutes after its hour: 16 requests, 384 a day; again five minutes later when it is not there, and less and less often when the read was cut short | About 0.4 MB a file, 150 MB a day; 7 MB a run in memory, two runs at a time |
 | **vigie-meteo gateway** (`meteofrance_radar`) | `GET /v1/shortterm/grid`: the same quarters of an hour of AROME-PI, on the blocks the gateway keeps for the rain map | The same | None to Météo-France; 7 MB a run in memory |
 
+## Learned minimum of the next days in France (worked out in shadow, off by default, shown to nobody)
+
+`VIGIE_DAILY_MINIMUM_SHADOW=1` works out, four times a day, the lowest temperature of each of the next three days at 279 public stations
+([ADR 0116](decisions/0116-learned-daily-minimum-in-shadow.md); `app/services/daily_minimum.py`, `app/services/daily_minimum_shadow.py`; data, scores and limits in
+`app/data/daily-minimum.md`). No new source, and no request to a provider: both servers are the instance's own.
+
+| Source | What is read | How often | Requests |
+| --- | --- | --- | --- |
+| **vigie-meteo gateway** (`meteofrance_weather`) | `GET /v1/forecast`: the hourly temperature of `meteofrance_seamless`, today and the next three days, 50 stations a request, at the height of each | At 3, 9, 15 and 21 h UTC, nine hours after each run; after a failure every five minutes, for two hours | 24 a day |
+| **Self-hosted Open-Meteo** (`open_meteo_hd`) | The same, of `ecmwf_ifs`, `ncep_gfs013` and `dwd_icon_eu` | The same | 24 a day; never the public API, even when the instance is down |
+
 ## The sky: aurora
 
 `GET /v1/sky/aurora` and `GET /v1/sky/aurora.geojson` ([ADR 0013](decisions/0013-aurora-estimate.md)). Four SWPC files, one copy each for
