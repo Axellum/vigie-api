@@ -160,6 +160,15 @@ QUOTAS: dict[str, Quota] = {
     # The DWD's open data server publishes no number (https://opendata.dwd.de/README.txt, read 2026-11-30). A ceiling of ours:
     # the listing of the report folder every 10 minutes (144) and each new file once (201 on 2026-11-29), so 1,000 leaves room.
     "dwd_stations": Quota("dwd-opendata-reports", (Limit(DAY_S, 1000),), "https://github.com/Axellum/vigie-api/blob/main/SOURCES.md"),
+    # The DWD's GeoServer (maps.dwd.de) publishes no number either (its capabilities, read 2026-12-23: "Fees: none"). A ceiling of ours: two
+    # requests every 5 minutes (576 a day), one every 2 minutes while it fails, and those a closed connection makes ask again.
+    "dwd_lightning": Quota("dwd-geoserver", (Limit(DAY_S, 1500),), "https://github.com/Axellum/vigie-api/blob/main/SOURCES.md"),
+    # The rain of ICON-D2-RUC on the same open data server as the reports above, which publishes no number (README read again 2026-12-24). A ceiling
+    # of ours: 16 files a run, 24 runs a day (384), and those of a read cut short, asked again five minutes later or more.
+    "dwd_rain_forecast": Quota("dwd-opendata-icon", (Limit(DAY_S, 1000),), "https://github.com/Axellum/vigie-api/blob/main/SOURCES.md"),
+    # NOAA's archive on AWS publishes no number (https://registry.opendata.aws/noaa-gfs-bdp-pds/, read 2026-12-23). A ceiling of ours: 28 hours a
+    # day at 16 requests (448), and those that fail, asked again every five minutes.
+    "noaa_gfs": Quota("noaa-gfs-aws", (Limit(DAY_S, 1500),), "https://github.com/Axellum/vigie-api/blob/main/SOURCES.md"),
     # GeoSphere Austria's Data Hub: "5 requests per second and 240 requests per hour"
     # (https://dataset.api.hub.geosphere.at/v1/docs/user-guide/request-limit.html, read 2026-11-30). This API asks the latest
     # values of every TAWES station once every 10 minutes and their list once a day: 6 or 7 an hour.

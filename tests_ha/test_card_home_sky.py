@@ -154,11 +154,12 @@ def test_the_moon_is_the_ephemeris_s_to_one_percent() -> None:
     assert "moon" in text(render(lang="en")["home"]) and "waxing" in text(render(lang="en")["home"])
 
 
+# The wind: the one scale of 2026-12-20 since (tests_ha/test_card_wind_scale.py), grey under 20 km/h.
 @pytest.mark.parametrize(
     ("key", "field", "value", "colour", "word"),
     [
-        ("wind", "wind_kmh", 19, "#6FE3B0", None), ("wind", "wind_kmh", 20, "#7FD1FF", None), ("wind", "wind_kmh", 45, "#FFD25C", None),
-        ("wind", "wind_kmh", 65, "#FFA24D", None), ("wind", "wind_kmh", 80, "#FF6B5E", None),
+        ("wind", "wind_kmh", 19, "#CBD5DF", None), ("wind", "wind_kmh", 20, "#A6C8C4", None), ("wind", "wind_kmh", 45, "#F4A64A", None),
+        ("wind", "wind_kmh", 65, "#f16081", None), ("wind", "wind_kmh", 80, "#d667c3", None),
         ("pressure", "pressure_hpa", 985, "#FF6B5E", "tempête"), ("pressure", "pressure_hpa", 1000, "#58B4FF", "pluie"),
         ("pressure", "pressure_hpa", 1015, "#CBD5DF", "variable"), ("pressure", "pressure_hpa", 1030, "#FFD25C", "beau temps"),
         ("pressure", "pressure_hpa", 1040, "#FFA24D", "très sec"),
@@ -168,7 +169,7 @@ def test_the_moon_is_the_ephemeris_s_to_one_percent() -> None:
     ],
 )
 def test_the_gauges_take_the_colours_and_the_words_chosen_on_2026_12_01(key: str, field: str, value: float, colour: str, word: str | None) -> None:
-    """Made-up values at the bounds: the wind from 20, 40, 60 and 80 km/h; the pressure from 990, 1005, 1020 and 1035 hPa; the
+    """Made-up values at the bounds: the wind on its scale; the pressure from 990, 1005, 1020 and 1035 hPa; the
     humidity from 30, 60 and 80 %; the air in the bands of the site."""
     found, says = gauge(render(with_current(**{field: value}))["home"], key)
     assert found == colour and (word is None or says.endswith(word) or says.startswith(word))

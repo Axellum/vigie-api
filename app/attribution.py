@@ -494,6 +494,27 @@ CREDITS: dict[str, Credit] = {
             "ours",
         ),
         Credit(
+            "dwd_lightning",
+            "Deutscher Wetterdienst (DWD), lightning seen by Meteosat",
+            "Source: Deutscher Wetterdienst (https://www.dwd.de/copyright, CC BY 4.0). Contains modified EUMETSAT Meteosat product "
+            "[Year] (Lightning Imager, CC BY 4.0). The time and the place of each flash are worked out by Vigie",
+            "ours",
+        ),
+        Credit(
+            "dwd_rain_forecast",
+            "Deutscher Wetterdienst (DWD), rain forecast by ICON-D2-RUC",
+            "Source: Deutscher Wetterdienst, ICON-D2-RUC (opendata.dwd.de, CC BY 4.0), brought to a grid over France and used in a calculation "
+            "by Vigie",
+            "ours",
+        ),
+        Credit(
+            "noaa_gfs",
+            "NOAA Global Forecast System (GFS), the air above France",
+            "Forecast: NOAA Global Forecast System (GFS, https://registry.opendata.aws/noaa-gfs-bdp-pds/), cut to France and used in a "
+            "calculation by Vigie. Not endorsed by NOAA",
+            "ours",
+        ),
+        Credit(
             "geosphere_tawes",
             "GeoSphere Austria (TAWES), latest 10-minute observations",
             "Source: GeoSphere Austria, automatic weather stations TAWES (https://data.hub.geosphere.at, CC BY 4.0), latest "

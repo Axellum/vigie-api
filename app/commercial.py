@@ -810,6 +810,37 @@ COMMERCIAL_USE: dict[str, CommercialUse] = {
             "2026-11-30",
         ),
         CommercialUse(
+            "dwd_lightning",
+            "allowed",
+            "The capabilities of the DWD's GeoServer name https://www.dwd.de/copyright as its access constraints: CC BY 4.0 with a "
+            "source note, which allows commercial use. EUMETSAT, whose Lightning Imager saw the flashes, grants its derived products under "
+            "CC BY 4.0 too, whenever they are made available, with its own attribution (Data Policy, articles 4 to 6).",
+            (
+                "https://www.dwd.de/copyright",
+                "https://www-cdn.eumetsat.int/files/2026-01/45173%20-%20Data_Policy.pdf",
+            ),
+            "2026-12-23",
+        ),
+        CommercialUse(
+            "dwd_rain_forecast",
+            "allowed",
+            "The DWD's legal notice: all its open spatial data, which include any weather information with a location, may be reused under "
+            "CC BY 4.0 with a source note; CC BY 4.0 allows commercial use. The open data server needs no registration.",
+            (
+                "https://www.dwd.de/EN/service/legal_notice/legal_notice.html",
+                "https://opendata.dwd.de/README.txt",
+            ),
+            "2026-12-24",
+        ),
+        CommercialUse(
+            "noaa_gfs",
+            "allowed",
+            "NOAA's data in the Registry of Open Data on AWS are open to the public and can be used as desired; NOAA asks to be named for "
+            "unmodified data, that modified data are not said to be NOAA's, and that no endorsement is suggested.",
+            ("https://registry.opendata.aws/noaa-gfs-bdp-pds/",),
+            "2026-12-23",
+        ),
+        CommercialUse(
             "dwd_stations",
             "allowed",
             "The DWD's legal notice: all its freely accessible geodata, which include all its weather information with a location, "
@@ -1086,7 +1117,8 @@ COMMERCIAL_USE: dict[str, CommercialUse] = {
             "document of the Copernicus Data Space Ecosystem) grants free of charge the reproduction, the distribution, the "
             "communication to the public and the adaptation, with no restriction to non-commercial use; it asks for its notice on "
             "modified data, the sentence that the organisations of Copernicus incur no liability, no suggested endorsement, and the "
-            "same obligations passed on. Read through Open-Meteo's copy on a server of our own, not its public API.",
+            "same obligations passed on. Read through Open-Meteo's copy on a server of our own, not its public API, and for the terrain of the "
+            "learned rain in the public copy on AWS.",
             (
                 "https://dataspace.copernicus.eu/sites/default/files/media/files/2025-06/"
                 "copernicus_contributing_mission_data_access_v2_cop_dem_licenses.pdf",

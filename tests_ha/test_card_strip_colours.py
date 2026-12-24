@@ -46,7 +46,7 @@ CARD_TEXT = CARD_FILE.read_text(encoding="utf-8")
 
 pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is not installed here (it is in CI)")
 
-STEPS = {"wind": [20, 30, 40, 60], "gust": [20, 30, 40, 60], "rain": [0.1, 0.5, 1, 2, 4, 8, 16, 32], "chance": [30, 60], "sun": [1, 3, 6],
+STEPS = {"wind": [20, 29, 39, 50, 62, 75], "gust": [20, 29, 39, 50, 62, 75], "rain": [0.1, 0.5, 1, 2, 4, 8, 16, 32], "chance": [30, 60], "sun": [1, 3, 6],
          "snow": [1, 5, 20]}
 BELOW = {"wind": 19, "gust": 19, "rain": 0.05, "chance": 29, "sun": 0.9, "snow": 0.9}
 DEGREES = range(-40, 46)
@@ -349,7 +349,7 @@ def test_each_kind_of_figure_takes_the_colour_of_its_step() -> None:
     assert re.search(f'<span class="kr" style="color:{tones["snow"][1]}">{icon}6&nbsp;cm</span>', days)
     assert re.search(f'<span class="ks" style="color:{tones["sun"][2]}">{icon}7 h</span>', days)
     assert f'<span class="vt2" style="color:{tones["wind"][2]}">45<small>' in days
-    assert f'<small class="kg" style="color:{tones["gust"][3]};font-weight:700">raf. 65</small>' in days
+    assert f'<small class="kg" style="color:{tones["gust"][4]};font-weight:700">raf. 65</small>' in days
     wide = strip(home(point, {"forecast_style": "classic"}, width=1000), "d")
     assert f'<small style="color:{tones["chance"][1]}">70&nbsp;%</small>' in wide
     clouds = home(point, {"forecast_style": "clouds"})
@@ -377,8 +377,8 @@ def test_the_wind_and_the_gust_of_an_hour_take_the_colours_of_their_steps() -> N
     point = copy.deepcopy(LORIENT)
     point["hourly"][2].update(wind_kmh=45.0, wind_gust_kmh=65.0)  # made up
     classic = strip(home(point, {"forecast_style": "classic"}), "h")
-    assert f'<span class="kv" style="color:{tones["wind"][2]}">' in classic  # 40 km/h step
-    assert f'<small class="kg" style="color:{tones["gust"][3]};font-weight:700">raf. 65</small>' in classic  # 60 km/h step
+    assert f'<span class="kv" style="color:{tones["wind"][2]}">' in classic  # from 39 km/h
+    assert f'<small class="kg" style="color:{tones["gust"][4]};font-weight:700">raf. 65</small>' in classic  # from 62 km/h
     clouds = strip(home(point, {"forecast_style": "clouds"}), "h")
     # The gust of the clouds style written as in the classic one (since 2026-12-20, 5 km/h or more above the wind).
-    assert f'<span style="color:{tones["wind"][2]}">' in clouds and f'<small style="color:{tones["gust"][3]};font-weight:700">raf.&nbsp;65</small>' in clouds
+    assert f'<span style="color:{tones["wind"][2]}">' in clouds and f'<small style="color:{tones["gust"][4]};font-weight:700">raf.&nbsp;65</small>' in clouds

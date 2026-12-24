@@ -1,6 +1,6 @@
 """The colours of the tables of the Sea and Mountain pages: the owner's choice of 2026-12-20, "A, the digit coloured". Only the
 digit takes the colour of its step, it is still written; the first step keeps the colour of the text. The steps are those of the
-Vigie website (the wind in 5 steps of `src/lib/wind.ts`, the ramp of the temperature), the blues of the card for the rain,
+card for the wind (six, on Beaufort's), the ramp of the temperature of the Vigie website, the blues of the card for the rain,
 the classes of Douglas for the waves and the foot and the top of the station for the freezing level, in one table of the card
 (`SCALES`), for the hours and the days of the home page too. Each coloured digit reads at 4.5:1 at least where it is written, in
 both themes and on the chosen hour. The tables are drawn by Node outside a browser.
@@ -22,7 +22,7 @@ pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is
 
 T0 = 1_797_300_000  # an hour of 2026-12-14, any: the colours do not depend on it
 # One value per column (9 columns on a card of 720 px), across the steps of each scale.
-WIND = [5, 19.9, 20, 29, 30, 45, 60, 75, None]
+WIND = [5, 19.9, 20, 28, 29, 45, 62, 75, None]
 GUST = [12, 21, 28, 33, 41, 59, 62, 90, 18]
 RAIN = [0, 0.04, 0.05, 0.4, 0.5, 1, 3, 9, 40]
 WAVES = [0.2, 0.49, 0.5, 1.2, 1.3, 2.6, 4.2, 7, None]
@@ -122,14 +122,16 @@ def tone(cell: str) -> str | None:
     return m.group(2) if m else None
 
 
-def test_one_table_of_scales_with_the_steps_of_the_website() -> None:
+def test_one_table_of_scales() -> None:
     out = render()
     scales = out["scales"]
-    # src/lib/wind.ts (WIND_STEPS) and src/app.css (--wind-2 to --wind-5, dark and light) of vigie-web; under 20 km/h no colour.
+    # The wind on six steps of Beaufort's (the owner, 2026-12-20: "C"); under 20 km/h no colour. The waves keep their own colours.
     for kind in ("wind", "gust"):
-        assert scales[kind]["from"] == [20, 30, 40, 60]
-        assert scales[kind]["dark"] == ["#3a9bb5", "#4f7fd0", "#8d5fcf", "#d04a8c"]
-        assert scales[kind]["light"] == ["#3f9fb8", "#2f5fa8", "#6b3fa0", "#b0287a"]
+        assert scales[kind]["from"] == [20, 29, 39, 50, 62, 75]
+        assert scales[kind]["dark"] == ["#A6C8C4", "#E3CF63", "#F4A64A", "#F4795A", "#F0587A", "#D45FC0"]
+        assert scales[kind]["light"] == ["#476B72", "#8A6A00", "#B45309", "#C42B2B", "#B3123F", "#A21CAF"]
+    assert scales["waves"]["dark"] == ["#3a9bb5", "#4f7fd0", "#8d5fcf", "#d04a8c"]
+    assert scales["waves"]["light"] == ["#3f9fb8", "#2f5fa8", "#6b3fa0", "#b0287a"]
     assert scales["waves"]["from"] == [0.5, 1.25, 2.5, 4]  # the classes of Douglas, from "moderate"
     assert scales["rain"]["from"] == [m for m, _ in out["rain_scale"]] and scales["rain"]["dark"] == [k for _, k in out["rain_scale"]]
     assert scales["temp"]["from"] == [-10, 0, 12, 24, 36] and scales["temp"]["ramp"] is True
@@ -170,9 +172,10 @@ def test_the_sea_table_colours_each_figure_by_its_step(theme: str) -> None:
     assert len(columns) == 9
     air, rain, wind, gust, waves, tide = ([column[k] for column in columns] for k in range(1, 7))
     # The wind: no colour under 20 km/h, then one colour per step; a gap stays empty (no dash, the owner, 2026-12-20).
-    assert [tone(x) is not None for x in wind] == [False, True, True, True, True, True, True, True, False]  # 19.9 is written 20
+    # 19.9 is written 20 and has none: the step is that of the exact speed, in the tile over the table as in it.
+    assert [tone(x) is not None for x in wind] == [False, False, True, True, True, True, True, True, False] and wind[1] == "20"
     assert wind[8] == ""
-    assert tone(wind[2]) == tone(wind[3]) != tone(wind[4]) != tone(wind[5]) != tone(wind[6]) == tone(wind[7])
+    assert tone(wind[2]) == tone(wind[3]) and len({tone(x) for x in wind[3:8]}) == 5
     assert [tone(x) is not None for x in gust] == [False, True, True, True, True, True, True, True, False]
     assert tone(gust[1]) == tone(wind[2])  # the gusts on the same steps as the wind
     # The rain of the hour: "0" without colour, then its classes, by the figure as written (0.05 mm is "0,1").

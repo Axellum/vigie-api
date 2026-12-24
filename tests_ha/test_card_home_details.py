@@ -339,11 +339,11 @@ def test_colour_only_where_it_says_something() -> None:
     written 5 km/h or more above the wind, as in the classic style (the sketch chosen that day: "the veil", the wind in figures)."""
     home = render(ANGOULEME, width=412)["home"]
     now = home.split('class="tuile"')[0]
-    assert '<b style="color:#6FE3B0">12<small> km/h</small></b><small>SO · raf. 22</small>' in now
+    assert '<b style="color:#CBD5DF">12<small> km/h</small></b><small>SO · raf. 22</small>' in now
     assert re.search(r'font-size:\d+px;color:#[0-9a-f]{6}">[0-9]+°', now)  # the temperature in its colour (a mix of the ramp)
     hours = home.split('class="cols"')[1]
     vt = re.findall(r'<div class="vt"><span[^>]*>(?:<svg.*?</svg>)?(\d+)</span>(.*?)</div>', hours)
-    assert len(vt) == 72 and vt[0][0] == "12" and re.fullmatch(r'<small style="color:#[0-9a-f]{6};font-weight:700">raf\.&nbsp;22</small>', vt[0][1])
+    assert len(vt) == 72 and vt[0][0] == "12" and re.fullmatch(r'<small style="color:#[0-9A-Fa-f]{6};font-weight:700">raf\.&nbsp;22</small>', vt[0][1])
     assert all(("raf." in g) == (g != "") for _, g in vt)
     assert 'class="gauge"' not in home  # the gauge of the days of before
     css = CARD_FILE.read_text(encoding="utf-8")
@@ -356,11 +356,11 @@ def test_colour_only_where_it_says_something() -> None:
         if h["time_utc"] >= 1_795_388_400 + 3 * 3600 and h["time_utc"] < 1_795_388_400 + 6 * 3600:
             h["wind_gust_kmh"] = 66.0
     stormy = render(point, width=412)["home"]
-    of_hour = re.search(r'<small style="color:(#[0-9a-f]{6});font-weight:700">raf\.&nbsp;85</small>', stormy.split('class="cols"')[1])
-    of_day = re.search(r'<span class="pc rf" style="color:(#[0-9a-f]{6});font-weight:700">raf\. 66</span>', stormy)
-    assert of_hour and of_day and of_hour.group(1) == of_day.group(1)  # one step from 60 km/h, one colour
+    of_hour = re.search(r'<small style="color:(#[0-9A-Fa-f]{6});font-weight:700">raf\.&nbsp;85</small>', stormy.split('class="cols"')[1])
+    of_day = re.search(r'<span class="pc rf" style="color:(#[0-9A-Fa-f]{6});font-weight:700">raf\. 66</span>', stormy)
+    assert of_hour and of_day and (of_hour.group(1), of_day.group(1)) == ("#eaafe0", "#f8acbd")  # the steps of 75 and 62 km/h, readable
     cells = day_cells(home)
-    assert day_wind(cells[0]) == "33 km/h" and re.search(r'<span class="vt2" style="color:#[0-9a-f]{6}">', cells[0])  # 30 km/h step
+    assert day_wind(cells[0]) == "33 km/h" and re.search(r'<span class="vt2" style="color:#[0-9A-Fa-f]{6}">', cells[0])  # 30 km/h step
     assert '<span class="vt2">' in cells[1]  # 13 km/h: under the first step, the colour of the text
 
 

@@ -1,3 +1,0 @@
-<!-- section: Hazards -->
-<!-- replaces: (`noaa_swpc`) -->
-| **NOAA Space Weather Prediction Center**, `noaa-planetary-k-index.json` (`noaa_swpc`) | Public domain by the NWS policy: the data access page refers to the NWS disclaimer, and [directive NWS 10-1101](https://www.weather.gov/media/directives/010_pdfs/pd01011001curr.pdf) (2024-06-12) describes the products of the SWPC as products of the NWS (read on 2026-12-20). | [Data access](https://www.spaceweather.gov/content/data-access) | `Source: NOAA Space Weather Prediction Center (https://www.swpc.noaa.gov). Not endorsed by NOAA` (wording: ours) | none stated | Do not present the service as NOAA's; respect the update intervals. |

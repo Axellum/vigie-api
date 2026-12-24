@@ -1317,6 +1317,51 @@ async def check_ecmwf_opendata(client: httpx.AsyncClient) -> Result:
     return Result("ecmwf_opendata", "ok", f"run {run:%Y-%m-%d %H} UTC f003: {size} bytes, the five fields")
 
 
+async def check_dwd_lightning(client: httpx.AsyncClient) -> Result:
+    """The DWD's lightning layer (ADR 0064): its newest image is recent, and the flashes of the last hour over France and around can be read."""
+    from app.collectors import dwd_lightning
+
+    now = int(clock.wall())
+    usual, client.timeout = client.timeout, dwd_lightning.TIMEOUT  # 4 to 35 seconds an answer, against the 20 this tool allows
+    try:
+        read = await dwd_lightning.DwdLightningCollector(http_client=client)._collect(client, since_utc=now - 3600)
+    finally:
+        client.timeout = usual
+    late = now - read.layer_utc
+    if late > 3600:  # the longest gap measured is five minutes and a half
+        return Result("dwd_lightning", "FAIL", f"the newest image of the layer is {late // 60} minutes old")
+    return Result("dwd_lightning", "ok", f"newest image {late // 60} min old, {len(read.flashes)} flashes in the last hour")
+
+
+async def check_dwd_rain_forecast(client: httpx.AsyncClient) -> Result:
+    """ICON-D2-RUC on the DWD's open data server (ADR 0115): the last step the learned rain needs of a run is there, on the grid of its table."""
+    from app.collectors import dwd_rain_forecast
+    from app.services.forecasts_ahead import QUARTERS
+
+    run = int((clock.wall() - 5400) // 3600 * 3600)  # an hour and a half to two hours and a half old: late runs are not a change of the source
+    response = await client.get(dwd_rain_forecast.file_url(run, 15 * QUARTERS))
+    response.raise_for_status()
+    total = dwd_rain_forecast.decode_total(response.content, run, 15 * QUARTERS)
+    empty = int(np.isnan(total).sum())
+    start = datetime.fromtimestamp(run, tz=timezone.utc)
+    return Result("dwd_rain_forecast", "ok", f"run {start:%Y-%m-%d %H} UTC +{15 * QUARTERS} min: {len(total) - empty} cells, up to {np.nanmax(total):.1f} mm")
+
+
+async def check_noaa_gfs(client: httpx.AsyncClient) -> Result:
+    """NOAA's GFS on AWS (ADR 0114): the files the learned rain needs now are there, and their index names the fourteen fields."""
+    from app.collectors import noaa_gfs
+    from app.services.rain_aloft import FIELDS
+
+    hour = noaa_gfs.hour_of(clock.wall())
+    lead_h = (hour.valid - hour.run) // 3600
+    found = 0
+    for later in (0, 2):
+        response = await client.get(noaa_gfs.file_url(hour.run, lead_h + later) + ".idx")
+        response.raise_for_status()
+        found += len(noaa_gfs.field_ranges(response.text, lead_h + later, [field[:2] for field in FIELDS if field[2] == later]))
+    return Result("noaa_gfs", "ok", f"run {datetime.fromtimestamp(hour.run, tz=timezone.utc):%Y-%m-%d %H} UTC f{lead_h:03d}: {found} fields in the index")
+
+
 def _travel_result(source: str, feed: travel_feeds.TravelFeed, unknown: list[str], extra: str = "") -> Result:
     """The outcome of a travel advice feed: a destination no table places or an item that cannot be read is a failure (the
     tables of ``app/collectors/travel_codes.py`` or the parser need an update)."""
@@ -1501,6 +1546,9 @@ CHECKS: dict[str, Check] = {
     "wmo_swic": check_wmo_swic,
     "nasa_firms": check_firms,
     "ecmwf_opendata": check_ecmwf_opendata,
+    "dwd_lightning": check_dwd_lightning,
+    "dwd_rain_forecast": check_dwd_rain_forecast,
+    "noaa_gfs": check_noaa_gfs,
     "travel_gb": check_travel_gb,
     "travel_us": check_travel_us,
     "travel_ca": check_travel_ca,

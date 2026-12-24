@@ -714,6 +714,45 @@ How a run becomes levels (local days of UTC+3, the 90 % quantile of a province's
 table `prealert_tr_levels` of the database. `tools/backtest_prealert_tr.py` computes the same on past runs of the AWS archives.
 
 
+## Lightning seen by Meteosat (read in shadow, off by default, shown to nobody)
+
+`VIGIE_LIGHTNING_SHADOW=1` reads, every five minutes, the flashes of the Lightning Imager of MTG-I1 between 40 and 53 N, 8 W and 12 E
+([ADR 0064](decisions/0064-lightning-seen-by-meteosat-read-in-shadow.md); `app/collectors/dwd_lightning.py`, `app/services/lightning_shadow.py`).
+
+| Source | What is read | How often | Volume |
+|---|---|---|---|
+| **DWD's public GeoServer** (`dwd_lightning`), `maps.dwd.de/geoserver/dwd/ows`, WFS layer `dwd:Accumulated_Flash_Geometry`, the last 72 hours over Europe | The time of the newest image, then the rows of the images since the last read: number, time and frame of each flash | Every 5 minutes, 2 requests (576 a day); 2 minutes after a failure | About 270 bytes a row; an answer is cut at 20,000 rows and the rest read at once |
+
+The fields and how the time of a flash is worked out are in the docstring of the collector. The flashes are stored in `lightning-shadow/` next to the
+database for 30 days. "No flash" is only written of a layer that was read, with the time of its newest image; a read that failed leaves no file.
+
+
+## Learned rain in France (worked out in shadow, off by default, shown to nobody)
+
+`VIGIE_RAIN_MODEL_SHADOW=1` works out, at each radar image, the rain at the ground and the chances of rain over 90 minutes at the public gauges
+([ADR 0113](decisions/0113-learned-rain-in-shadow.md); `app/services/rain_shadow.py`; data, scores and limits in `app/data/rain-model.md`). No new source:
+
+| Source | What is read | How often, and why | Requests |
+| --- | --- | --- | --- |
+| **Météo-France `DPPaquetObs/v2`** (`meteofrance_obs`), the package the stations already come from | The 6-minute rain, temperature, humidity and wind of every station, with or without an anemometer | Once each publication, 6 minutes and a half after its hour, in the cache of the other readers (three tries at most, 90 seconds apart, when it is late or fails) | 240 a day in all, instead of only when a client asks |
+| **vigie-meteo gateway** (`meteofrance_radar`) | `GET /v1/rain-model/inputs`: what the radar sees around each gauge at the last image, about 100 KB | At each new image of its list (every 5 minutes), then every 30 seconds until the gateway has worked it out | None to Météo-France |
+
+`VIGIE_RAIN_ALOFT_SHADOW=1` adds a second calculation, told of the terrain and of the air above, to the same files
+([ADR 0114](decisions/0114-terrain-and-air-above-in-the-learned-rain.md); `app/services/rain_aloft.py`, `app/services/gfs_ahead.py`; `app/data/rain-model-aloft.md`):
+
+| Source | What is read | How often | Volume |
+| --- | --- | --- | --- |
+| **NOAA GFS 0.25 degree on AWS** (`noaa_gfs`), `noaa-gfs-bdp-pds.s3.amazonaws.com`, a run at least four hours and a half old | The index of a file, then 11 fields at the hour of the image and 3 two hours later, each by its range of bytes: low, middle and high clouds, wind at 700 and 925 hPa, humidity and vertical motion at 700 hPa, CAPE, water in the column | 28 hours of forecast a day, each ten minutes before the first image that needs it, 16 requests each (448 a day); again after a failure, five minutes later or more | About 11 MB an hour of forecast, 300 MB a day; 0.2 MB of each is kept in memory |
+| **Copernicus DEM GLO-90** (`copernicus_dem`), in the repository (`app/data/rain-terrain.md`) | The height and the part of sea of each 0.02 degree | Never asked by the API | 0.6 MB, and 23 MB in memory once worked out |
+
+`VIGIE_RAIN_FORECASTS_SHADOW=1` adds one more, told of what two models forecast, to the same files
+([ADR 0115](decisions/0115-two-rain-forecasts-in-the-learned-rain.md); `app/services/rain_forecasts.py`, `app/services/forecasts_ahead.py`; `app/data/rain-model-forecasts.md`):
+
+| Source | What is read | How often | Volume |
+| --- | --- | --- | --- |
+| **DWD ICON-D2-RUC** (`dwd_rain_forecast`), `opendata.dwd.de/weather/nwp/v1/m/icon-d2-ruc/p/TOT_PREC` | The rain since the start of the run at each quarter of an hour of its first four hours | Each run, one an hour, 40 minutes after its hour: 16 requests, 384 a day; again five minutes later when it is not there, and less and less often when the read was cut short | About 0.4 MB a file, 150 MB a day; 7 MB a run in memory, two runs at a time |
+| **vigie-meteo gateway** (`meteofrance_radar`) | `GET /v1/shortterm/grid`: the same quarters of an hour of AROME-PI, on the blocks the gateway keeps for the rain map | The same | None to Météo-France; 7 MB a run in memory |
+
 ## The sky: aurora
 
 `GET /v1/sky/aurora` and `GET /v1/sky/aurora.geojson` ([ADR 0013](decisions/0013-aurora-estimate.md)). Four SWPC files, one copy each for

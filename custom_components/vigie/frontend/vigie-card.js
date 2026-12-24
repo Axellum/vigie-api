@@ -1119,20 +1119,24 @@ const RAIN_LIGHT = ['#356d8b', '#2f6aa3', '#2563b4', '#1d56c0', '#1a48b8', '#3a3
 const rainColour = (P, mmh) => scaleColour(P, 'rain', Math.max(mmh, SKY_RAIN[0][0]));
 // The colour of a value by its step, one table for the whole card: the tables of the Sea and Mountain pages, the hours and the days
 // of the home page next. The owner's choice of 2026-12-20, "A, the digit coloured": only the digit takes the colour of its step,
-// it is still written, and the first step keeps the colour of the text. From the Vigie website: the wind in its 5 steps
-// (`WIND_STEPS` of src/lib/wind.ts and `--wind-1` to `--wind-5` of src/app.css; under 20 km/h, the first, no colour here), the
-// gusts on the same steps, the rain of an hour on its own scale (`SKY_RAIN`), the temperature on its ramp (`tempColour`,
-// the website's too). The waves in the classes of Douglas the API names (`seaState`: under 0.5 m, calm or slight, no colour) in the
-// wind's colours, and the freezing level against the foot and the top of the station (under the foot, between them, above the top).
+// it is still written, and the first step keeps the colour of the text. The wind on one scale wherever it has a colour (the
+// owner, 2026-12-20: "C"): six steps on Beaufort's, force 4 to 9 (20, 29, 39, 50, 62 and 75 km/h), no colour under the first; the
+// gusts on the same steps, the band of the drawn sky in the same hues, darker under its white figures (`WIND_BAND`). The rain of an hour on its own scale (`SKY_RAIN`), the temperature on its ramp (`tempColour`,
+// the website's too). The waves in the classes of Douglas the API names (`seaState`: under 0.5 m, calm or slight, no colour) in
+// colours of their own (`WAVE_TONES`), and the freezing level against the foot and the top of the station (under the foot, between them, above the top).
 // Each colour is made readable where it is written, 4.5:1 at least (`toned`).
-const WIND_TONES = { dark: ['#3a9bb5', '#4f7fd0', '#8d5fcf', '#d04a8c'], light: ['#3f9fb8', '#2f5fa8', '#6b3fa0', '#b0287a'] };
+const WIND_STEPS = [20, 29, 39, 50, 62, 75]; // km/h
+const WIND_TONES = { dark: ['#A6C8C4', '#E3CF63', '#F4A64A', '#F4795A', '#F0587A', '#D45FC0'], light: ['#476B72', '#8A6A00', '#B45309', '#C42B2B', '#B3123F', '#A21CAF'] };
+const WIND_BAND = ['#2E3A4E', '#4c6266', '#6d6330', '#845a28', '#9c4d3a', '#a83e55', '#99448a']; // the first under 20 km/h
+const windStep = (kmh) => WIND_STEPS.filter((from) => kmh >= from).length; // 0 under the first
+const WAVE_TONES = { dark: ['#3a9bb5', '#4f7fd0', '#8d5fcf', '#d04a8c'], light: ['#3f9fb8', '#2f5fa8', '#6b3fa0', '#b0287a'] };
 // The tones of the steps the strips of the home page add: three golds for the sunshine, three lavenders for the fresh snow (apart
 // from the blues of the rain).
 const SUN_TONES = ['#E8C873', '#F2C14E', '#FFB020'], SNOW_TONES = ['#c4b5fd', '#a78bfa', '#8b5cf6'];
 const SCALES = {
-  wind: { unit: 'km/h', from: [20, 30, 40, 60], ...WIND_TONES },
-  gust: { unit: 'km/h', from: [20, 30, 40, 60], ...WIND_TONES },
-  waves: { unit: 'm', from: [0.5, 1.25, 2.5, 4], ...WIND_TONES },
+  wind: { unit: 'km/h', from: WIND_STEPS, ...WIND_TONES },
+  gust: { unit: 'km/h', from: WIND_STEPS, ...WIND_TONES },
+  waves: { unit: 'm', from: [0.5, 1.25, 2.5, 4], ...WAVE_TONES },
   rain: { unit: 'mm', from: SKY_RAIN.map(([m]) => m), dark: SKY_RAIN.map(([, k]) => k), light: RAIN_LIGHT },
   temp: { unit: '\u00b0C', from: REP, ramp: true }, // between two of its bounds, the mix of their colours (`tempColour`)
   iso0: { unit: 'm', station: true }, // the ramp's cold, cool and warm colours: under the foot, up to the top, above it
@@ -1205,6 +1209,10 @@ function stripGrounds(theme) {
 // A figure of the strips in the colour of its step (the owner, 2026-12-20: "A, the digit coloured"), readable there at 4.5:1;
 // null under the first step, where the figure keeps the colour of its text.
 const stripTone = (P, kind, v, station) => { const col = scaleColour(P, kind, v, station); return col && readableOn(col, stripGrounds(lightPalette(P) ? 'light' : 'dark')); };
+// A mean wind or a gust written alone (a tile, the moment) in the colour of its step, in km/h: the text's under the first or unknown.
+const windInk = (P, kind, kmh) => stripTone(P, kind, kmh) || P.texte;
+// A speed of a weather entity in km/h, for its colour only: null in a unit the card does not know (ft/s), never taken for km/h.
+const kmhOf = (v, unit) => { const known = Object.values(WIND_UNITS).find((u) => u[1] === (unit || 'km/h')); return num(v) && known ? v / known[0] : null; };
 // The wettest hour of each local day, in mm in an hour (`rain_hourly`, else the hours of `hourly`), per answer: a day's rain takes
 // the class of that hour, as its total in the classes of a rate would end violet (40 mm in a day).
 const DAY_PEAKS = new WeakMap();
@@ -1604,7 +1612,7 @@ function nav(c, pages, current, iconsOnly = false) {
 function moment(c, m, scale = 1) {
   const k = c.k * scale, ic = Math.round((c.wide ? 128 : 84) * k), ts = Math.round((c.wide ? 124 : 76) * k);
   const l1 = Math.max(17, Math.round((c.wide ? 27 : 20) * k)), l2 = Math.max(13, Math.round((c.wide ? 19 : 15) * k));
-  const wind = num(m.wind) ? `<span class="vent" style="font-size:${l2}px">${num(m.deg) ? arrow(l2 + 3, m.deg, c.P.vent) : ''}<span><b style="color:${c.P.vent}">${c.fmt(m.wind)}</b>&nbsp;${esc(m.windUnit || 'km/h')}${num(m.gust) ? ` · ${c.t('gusts')}&nbsp;<b style="color:${c.P.vent}">${c.fmt(m.gust)}</b>` : ''}</span></span>` : '';
+  const wind = num(m.wind) ? `<span class="vent" style="font-size:${l2}px">${num(m.deg) ? arrow(l2 + 3, m.deg, c.P.vent) : ''}<span><b style="color:${windInk(c.P, 'wind', kmhOf(m.wind, m.windUnit))}">${c.fmt(m.wind)}</b>&nbsp;${esc(m.windUnit || 'km/h')}${num(m.gust) ? ` · ${c.t('gusts')}&nbsp;<b style="color:${windInk(c.P, 'gust', kmhOf(m.gust, m.windUnit))}">${c.fmt(m.gust)}</b>` : ''}</span></span>` : '';
   return `<div class="moment">${icon(c.P, m.kind, ic)}` +
     (num(m.temp) ? `<span class="temp" style="font-size:${ts}px;color:${tempColour(c.P, m.temp)}">${c.fmt(m.temp)}°</span>` : '') +
     `<div class="txt">${m.label ? `<span class="l1" style="font-size:${l1}px">${esc(m.label)}</span>` : ''}` +
@@ -2197,7 +2205,6 @@ const leanStops = (list) => list.filter(([, paint], i) => i === 0 || i === list.
   .map(([at, paint]) => `<stop offset="${at}%" ${paint}/>`).join('');
 const sum = (l) => l.reduce((a, b) => a + b, 0);
 const vals = (list, key) => list.map((x) => x[key]).filter(num);
-const gustColour = (P, v) => (v >= 80 ? P.orange : v >= 60 ? P.jaune : null);
 const colonOf = (c) => (c.lang === 'fr' ? '&nbsp;: ' : ': ');
 // A horizontal gradient through the colours of a list of temperatures, one stop in the middle of each column.
 const tempStops = (P, id, temps, w) => `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" x2="${r1(w)}" y1="0" y2="0">` +
@@ -3545,12 +3552,11 @@ function rainCurtain(list, xOf, base, full, id) {
   return (defs ? `<defs>${defs}</defs>` : '') + out;
 }
 // The wind of the sky style (sketch C of the wind, 2026-12-13: "better integrated, as precise"): a band under each case, coloured
-// by the force of the wind (or of 60 % of its gust, when stronger), with no green nor blue (the blue is the rain's): slate to
-// 30 km/h, ochre, orange, red from 60, crimson from 80. On it, in white: where the wind comes from, its speed and, 5 km/h or more
+// by the force of the wind (or of 60 % of its gust, when stronger), on the scale of its figures (`WIND_BAND`): slate under
+// 20 km/h, then its six steps. On it, in white: where the wind comes from, its speed and, 5 km/h or more
 // above it, its gust in a small chip after it ("11 21": 11 km/h, gusts at 21, no dash since 2026-12-20; "km/h" and "gusts" in full
 // in the case of now and in the days).
-const WIND_FORCE = [[0, '#2E3A4E'], [10, '#3A4861'], [20, '#4D5A74'], [30, '#7C6C3C'], [40, '#A6732B'], [50, '#BF612F'], [60, '#C24A37'], [80, '#A8305A']];
-const windForce = (v) => WIND_FORCE.reduce((col, [m, k]) => (v >= m ? k : col), WIND_FORCE[0][1]);
+const windForce = (v) => WIND_BAND[windStep(v)];
 // `list`: {v, g, deg, first, day} for each case (v and g in km/h, null unknown); `x`, `w`: the left and the width of a case.
 // Returns what is drawn, the content of each case of the grid, its height and how far down its figures are.
 function windBand(c, list, x, w, y) {
@@ -3564,9 +3570,9 @@ function windBand(c, list, x, w, y) {
   });
   return { svg, cells, h: 24, at: 0 };
 }
-// The gust after the speed, in a small chip ("gusts 21" in the case of now), in its colour when strong (`gustColour`), else grey;
+// The gust after the speed, in a small chip ("gusts 21" in the case of now), in the colour of its step, grey under the first;
 // without its dark chip on the tiles of the light theme (`flat`), where its grey read on it at less than 4.5:1.
-const gustAfter = (c, e, I, flat = false, tone = (x) => x) => (num(e.g) && num(e.v) && e.g >= e.v + 5 ? `<small class="wg${e.first ? '' : flat ? ' gfl' : ' gch'}" style="color:${tone(gustColour(I, e.g) || I.t3)}">${e.first ? `&nbsp;${c.t('gusts_abbr')}&nbsp;` : ''}${c.spd(e.g)}</small>` : '');
+const gustAfter = (c, e, I, flat = false, tone = (x) => x) => (num(e.g) && num(e.v) && e.g >= e.v + 5 ? `<small class="wg${e.first ? '' : flat ? ' gfl' : ' gch'}" style="color:${tone(scaleColour(I, 'gust', e.g) || I.t3)}">${e.first ? `&nbsp;${c.t('gusts_abbr')}&nbsp;` : ''}${c.spd(e.g)}</small>` : '');
 // The inks of a way of the wind on the tiles of the classic and clouds styles, made to read at 4.5:1 on `grounds`: the arrow in the
 // ink of the figures, the unit, the gust (`tone`). In the drawn sky, the inks of its palette as they were.
 const tilesInks = (I, onTiles, grounds) => {
@@ -3577,15 +3583,16 @@ const tilesInks = (I, onTiles, grounds) => {
 // glass, in the other styles of the grey of the headers of the light theme there (`onTiles`: the theme's palette, not the sky's).
 function windPills(c, list, x, w, y, onTiles = false) {
   const I = onTiles ? c.P : PALETTES.dark, pill = onTiles && !c.dark ? '#E2E8EF' : SKY.glass, K = tilesInks(I, onTiles, [pill]);
+  const gustInk = (hex) => readableOn(hex, [pill]); // on the bare glass too: the gust of now has no chip
   let svg = '';
   const cells = list.map((e, i) => {
     svg += `<rect x="${r1(x(i) + 4)}" y="${y}" width="${r1(w(i) - 8)}" height="24" rx="12" fill="${pill}"/>`;
-    return num(e.v) ? `<div class="wp">${num(e.deg) ? arrow(11, e.deg, K.arrow) : ''}${c.spd(e.v)}${e.first || e.day ? `<small${K.unit}>&nbsp;${c.t('kmh')}</small>` : ''}${gustAfter(c, e, I, onTiles && !c.dark, K.tone)}</div>` : '<div class="wp"></div>';
+    return num(e.v) ? `<div class="wp">${num(e.deg) ? arrow(11, e.deg, K.arrow) : ''}${c.spd(e.v)}${e.first || e.day ? `<small${K.unit}>&nbsp;${c.t('kmh')}</small>` : ''}${gustAfter(c, e, I, onTiles && !c.dark, gustInk)}</div>` : '<div class="wp"></div>';
   });
   return { svg, cells, h: 26, at: 0 };
 }
 // The wind in a curve (`wind_style: line`): the line of the wind through the middles of the cases over the band of its gusts (a
-// dot in its colour on a strong one), the figures under it. On the tiles of the other styles (`onTiles`) in the text of the theme
+// dot in the colour of its step), the figures under it. On the tiles of the other styles (`onTiles`) in the text of the theme
 // made to read at 4.5:1 on their grounds: the line of the sky, nearly white, could hardly be seen on them (2026-12-20).
 function windLine(c, list, x, w, y, mid, onTiles = false) {
   const I = onTiles ? c.P : PALETTES.dark, vals = list.flatMap((e) => [e.v, e.g]).filter(num);
@@ -3595,7 +3602,7 @@ function windLine(c, list, x, w, y, mid, onTiles = false) {
   const pw = list.map((e, i) => ({ x: mid(i), y: yy(num(e.v) ? e.v : lo) })), pg = list.map((e, i) => ({ x: mid(i), y: yy(num(e.g) ? e.g : num(e.v) ? e.v : lo) }));
   let svg = `<path d="${smooth(pg)}${smooth(pw.slice().reverse()).replace(/^M/, ' L')} Z" fill="${shade}" fill-opacity=".3"/>` +
     `<path d="${smooth(pw)}" fill="none" stroke="${ink}" stroke-width="2.2" stroke-linecap="round"/>` + pw.map((p) => `<circle cx="${r1(p.x)}" cy="${r1(p.y)}" r="2.2" fill="${ink}"/>`).join('');
-  list.forEach((e, i) => { const k = num(e.g) ? gustColour(I, e.g) : null; if (k) svg += `<circle cx="${r1(pg[i].x)}" cy="${r1(pg[i].y)}" r="2" fill="${K.tone(k)}"/>`; });
+  list.forEach((e, i) => { const k = scaleColour(I, 'gust', e.g); if (k) svg += `<circle cx="${r1(pg[i].x)}" cy="${r1(pg[i].y)}" r="2" fill="${K.tone(k)}"/>`; });
   const cells = list.map((e) => (num(e.v) ? `<div class="wl">${num(e.deg) ? arrow(10, e.deg, K.arrow) : ''}${c.spd(e.v)}${e.first ? `<small${K.unit}>&nbsp;${c.t('kmh')}</small>` : ''}${gustAfter(c, e, I, onTiles && !c.dark, K.tone)}</div>` : '<div class="wl"></div>'));
   return { svg, cells, h: 32, at: 15 };
 }
@@ -3891,12 +3898,11 @@ const AQI_TONE = ['vert', 'vert', 'jaune', 'orange', 'rouge', 'rouge'];
 // the date head the card, four gauges stand beside now (the wind, the pressure, the humidity, the air; in a row on a wide card,
 // with the clouds by level and the freezing level), and a band of the sky draws the course of the sun over the day, the UV and
 // the moon. The bands of colour of the gauges (the UV's are the WHO's, the air's the site's):
-const WIND_FROM = [20, 40, 60, 80], WIND_TONE = ['vert', 'vent', 'jaune', 'orange', 'rouge'];
 const BARO_FROM = [990, 1005, 1020, 1035], BARO_TONE = ['rouge', 'pluie', 't2', 'jaune', 'orange'];
 const HUM_FROM = [30, 60, 80], HUM_TONE = ['orange', 'vert', 'vent', 'pluie'];
 const UV_FROM = [3, 6, 8, 11], UV_TONE = ['vert', 'jaune', 'orange', 'rouge', 'violet'];
 const notch = (from, v) => from.filter((b) => v >= b).length;
-const windTone = (P, v) => P[WIND_TONE[notch(WIND_FROM, v)]];
+const windTone = (P, v) => scaleColour(P, 'wind', v) || P.t2; // the compass: grey under the first step, as the needle of a steady pressure
 const capital = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 
 // The local day of now (`back` days before): its start, sunrise, sunset and length to 20 s (none in a polar day or night), the
@@ -4475,10 +4481,10 @@ function quarterBlock(c, w) {
     const lo = Math.max(0, Math.floor((Math.min(...gv) - 5) / 10) * 10), hi = Math.max(lo + 30, Math.ceil((Math.max(...gv) + 5) / 10) * 10);
     const Y = (v) => gy - ((v - lo) / (hi - lo)) * gh;
     const pts = g.map((v, i) => (num(v) ? { x: cw * (i + 0.5), y: Y(v), v, ts: steps[i].time_utc - m } : null)).filter(Boolean);
-    const d = smooth(pts), best = pts.reduce((a, b) => (b.v > a.v ? b : a)), hot = gustColour(P, best.v) || P.texte;
+    const d = smooth(pts), best = pts.reduce((a, b) => (b.v > a.v ? b : a)), hot = stripTone(P, 'gust', best.v) || P.texte, top = WIND_STEPS[WIND_STEPS.length - 1];
     s += `<span class="lb2" style="${best.x > w / 2 ? 'left:0' : 'right:0'};top:0">${c.t('gusts_unit')}</span>` +
       `<svg class="ov" style="top:0" width="${r1(w)}" height="${gy + 2}" viewBox="0 0 ${r1(w)} ${gy + 2}" aria-hidden="true">` +
-      (lo < 80 && 80 < hi ? `<line x1="0" x2="${r1(w)}" y1="${r1(Y(80))}" y2="${r1(Y(80))}" stroke="${P.orange}" stroke-width="1" stroke-dasharray="4 4" opacity=".6"/>` : '') +
+      (lo < top && top < hi ? `<line x1="0" x2="${r1(w)}" y1="${r1(Y(top))}" y2="${r1(Y(top))}" stroke="${scaleColour(P, 'gust', top)}" stroke-width="1" stroke-dasharray="4 4" opacity=".6"/>` : '') +
       `<path d="${d} L${r1(pts[pts.length - 1].x)} ${gy + 2} L${r1(pts[0].x)} ${gy + 2} Z" fill="${alpha(P.vent, 0.14)}"/><path d="${d}" fill="none" stroke="${P.vent}" stroke-width="2.5" stroke-linecap="round"/>` +
       `<circle cx="${r1(best.x)}" cy="${r1(best.y)}" r="4.5" fill="var(--vc-carte)" stroke="${hot}" stroke-width="2.5"/></svg>` +
       `<span class="lb2 pk" style="${best.x > w - 100 ? `right:${r1(w - best.x - 6)}px` : `left:${r1(Math.max(0, best.x - 6))}px`};top:${r1(best.y >= 22 ? best.y - 22 : best.y + 7)}px;color:${hot}">${c.t('peak_at', { v: c.spd(best.v), t: c.hm(best.ts) })}</span>`;
@@ -5134,9 +5140,9 @@ function beachTiles(c, B, H0, level = 0, pad = 6, toParts = false) {
     const rk = typeof wd.relative === 'string' ? wd.relative.replace('-', '_') : null;
     const rel = { onshore: ['wind_onshore', P.orange], offshore: ['wind_offshore', P.vert], cross_shore: ['wind_cross_shore', P.t2] }[rk];
     const k = rel && !(tight && rk === 'cross_shore') ? `${c.t('wind_k')} <b style="color:${rel[1]}">${c.t(rel[0])}</b>` : c.t('wind_k');
-    const gc = num(wd.gust_kmh) ? gustColour(P, wd.gust_kmh) : null;
+    const gc = stripTone(P, 'gust', wd.gust_kmh);
     const g = num(wd.gust_kmh) ? `${c.t('gusts')} <b${gc ? ` style="color:${gc}"` : ''}>${c.spd(wd.gust_kmh)}</b>` : '';
-    tiles.push(tile(k, `${c.spd(wd.speed_kmh)}&nbsp;${c.t('kmh')}`, line(g, dir(wd.from_deg)), P.vent, wd.from_deg));
+    tiles.push(tile(k, `${c.spd(wd.speed_kmh)}&nbsp;${c.t('kmh')}`, line(g, dir(wd.from_deg)), windInk(P, 'wind', wd.speed_kmh), wd.from_deg));
   }
   if (onBaineCoast(B?.spot)) {
     const w = baineWindow(extremesOf(B), c.now);
@@ -5217,7 +5223,7 @@ function beachTable(c, B, cellH) {
   if (list.length < 4) return '';
   const tone = (col, a) => `background:${alpha(col, a)}`;
   const waveBg = (m) => (m >= 4 ? tone(P.rouge, 0.42) : m >= 3 ? tone(P.orange, 0.4) : m >= 2 ? tone(P.jaune, 0.34) : m >= 1 ? tone(P.pluie, 0.3) : tone(P.pluie, 0.14));
-  const windBg = (v) => (v >= 80 ? tone(P.rouge, 0.42) : v >= 60 ? tone(P.orange, 0.4) : v >= 40 ? tone(P.jaune, 0.34) : v >= 20 ? tone(P.vent, 0.28) : tone(P.vent, 0.12));
+  const windBg = (v) => { const col = scaleColour(P, 'wind', v); return col ? tone(col, 0.34) : tone(P.t4, 0.12); };
   const cell = (style, inner) => `<span class="c" style="height:${cellH}px;${style}">${inner}</span>`;
   let s = '<span></span>' + slots.map((t, i) => `<span class="h"${i === 0 ? ` style="color:${P.texte}"` : ''}>${c.hourOnly(t)}</span>`).join('');
   s += `<span class="l">${c.t('row_waves')}</span>` + list.map((x) => (num(x.waves?.height_m) ? cell(waveBg(x.waves.height_m), c.fmt(x.waves.height_m, 1)) : cell('', ''))).join('');
@@ -5483,7 +5489,7 @@ function pageNormal(c) {
     const age = num(sw.measured_utc) ? Math.max(0, Math.round((c.now - sw.measured_utc) / 60)) : null;
     const dir = num(sw.wind_from_deg) ? TEXT[c.lang].dir_from[c.sector(sw.wind_from_deg)] : '';
     windBlock = title(c.t('measured_wind'), num(age) ? c.t('ago', { n: age }) : '') +
-      `<div style="display:flex;align-items:center;gap:8px;font-size:16px">${num(sw.wind_from_deg) ? arrow(18, sw.wind_from_deg, P.vent) : ''}<span><b style="color:${P.vent}">${c.spd(sw.wind_speed_kmh)}</b>&nbsp;${c.t('kmh')}${num(sw.wind_gust_kmh) ? ` · ${c.t('gusts')} <b style="color:${P.vent}">${c.spd(sw.wind_gust_kmh)}</b>` : ''}${dir ? ` · ${dir}` : ''}</span></div>` +
+      `<div style="display:flex;align-items:center;gap:8px;font-size:16px">${num(sw.wind_from_deg) ? arrow(18, sw.wind_from_deg, P.vent) : ''}<span><b style="color:${stripTone(P, 'wind', sw.wind_speed_kmh) || P.texte}">${c.spd(sw.wind_speed_kmh)}</b>&nbsp;${c.t('kmh')}${num(sw.wind_gust_kmh) ? ` · ${c.t('gusts')} <b style="color:${stripTone(P, 'gust', sw.wind_gust_kmh) || P.texte}">${c.spd(sw.wind_gust_kmh)}</b>` : ''}${dir ? ` · ${dir}` : ''}</span></div>` +
       (sw.name ? `<div class="t3" style="font-size:13px;margin-top:4px">${c.t('station', { n: esc(titleCase(sw.name)) })}</div>` : '');
   }
   const since = [hot, cold].map((r) => (typeof r?.since === 'string' ? r.since.slice(0, 4) : '')).find((y) => /^\d{4}$/.test(y));
@@ -7526,15 +7532,15 @@ function marineTable(c, hours, windOnly = false) {
   const speed = (v) => num(v) ? windOnly && c.knots ? c.fmt(v / 1.852) : c.spd(v) : null;
   const unit = windOnly && c.knots ? c.t('marine_kn') : c.t('kmh');
   const val = (n, d) => num(n) ? c.fmt(n, d) : null;
-  const step = (n, by = 1) => num(n) && (by > 1 || (c.spdUnit === 'kmh' && !(windOnly && c.knots))) ? Math.round(n * by) / by : n; // the step of the figure as written
+  const asWritten = (n) => num(n) ? Math.round(n * 10) / 10 : null; // the rain and the waves: the step of the figure as written
   const rows = [
     ...(!windOnly ? [
       [cap(c.t('air_k')), c.degUnit, h => (num(h.air?.temp_c) ? c.deg(h.air.temp_c) : null), h => ['temp', h.air?.temp_c]],
-      [c.t('pl_rain_k'), 'mm', h => val(h.air?.precipitation_mm, 1), h => ['rain', num(h.air?.precipitation_mm) ? Math.round(h.air.precipitation_mm * 10) / 10 : null]], // the step of the figure as written
+      [c.t('pl_rain_k'), 'mm', h => val(h.air?.precipitation_mm, 1), h => ['rain', asWritten(h.air?.precipitation_mm)]],
     ] : [[c.t('marine_dir'), '°', h => val(h.sea?.wind?.from_deg ?? h.out?.wind_deg, 0)]]),
-    [c.t('wind_k'), unit, h => speed(h.sea?.wind?.speed_kmh ?? h.out?.wind_kmh), h => ['wind', step(h.sea?.wind?.speed_kmh ?? h.out?.wind_kmh)]],
-    [cap(c.t('gusts')), unit, h => speed(h.sea?.wind?.gust_kmh ?? h.out?.gust_kmh), h => ['gust', step(h.sea?.wind?.gust_kmh ?? h.out?.gust_kmh)]],
-    [c.t('waves'), 'm', h => val(h.sea?.waves?.height_m ?? h.out?.waves_m, 1), h => ['waves', step(h.sea?.waves?.height_m ?? h.out?.waves_m, 10)]],
+    [c.t('wind_k'), unit, h => speed(h.sea?.wind?.speed_kmh ?? h.out?.wind_kmh), h => ['wind', h.sea?.wind?.speed_kmh ?? h.out?.wind_kmh]], // the wind: the step of its exact speed, as its tiles
+    [cap(c.t('gusts')), unit, h => speed(h.sea?.wind?.gust_kmh ?? h.out?.gust_kmh), h => ['gust', h.sea?.wind?.gust_kmh ?? h.out?.gust_kmh]],
+    [c.t('waves'), 'm', h => val(h.sea?.waves?.height_m ?? h.out?.waves_m, 1), h => ['waves', asWritten(h.sea?.waves?.height_m ?? h.out?.waves_m)]],
     [c.t('tide'), 'm', h => val(h.sea?.tide?.height_m ?? h.out?.tide_m, 2)],
   ].filter(([, , read]) => hours.some(h => read(h) !== null));
   if (!rows.length) return '';
@@ -7599,8 +7605,8 @@ function marineWind(whole) {
   const unit = c.knots ? c.t('marine_kn') : c.t('kmh');
   const written = (v) => Math.round(v * (c.knots ? WIND_UNITS.kn : WIND_UNITS[c.spdUnit])[0]), speed = (v) => `${c.fmt(written(v))}&nbsp;${unit}`;
   const tiles = [
-    num(mean) && beachTile(c, c.t('wind_k'), speed(mean), relWord(c, wind?.relative ?? O0?.wind_rel), c.P.vent),
-    num(gust) && beachTile(c, cap(c.t('gusts')), speed(gust), '', c.P.orange),
+    num(mean) && beachTile(c, c.t('wind_k'), speed(mean), relWord(c, wind?.relative ?? O0?.wind_rel), windInk(c.P, 'wind', mean)),
+    num(gust) && beachTile(c, cap(c.t('gusts')), speed(gust), '', windInk(c.P, 'gust', gust)),
     num(mean) && num(gust) && beachTile(c, c.t('marine_diff'), `${c.fmt(written(gust) - written(mean))}&nbsp;${unit}`, ''),
     num(H0?.wind_wave_height_m) && beachTile(c, c.t('part_wind'), `${c.fmt(H0.wind_wave_height_m, 1)} m`, ''),
   ].filter(Boolean);
@@ -7711,7 +7717,7 @@ function pageSurf(c) {
   // the tiles
   const tiles = [];
   if (num(sw.height_m)) tiles.push(beachTile(c, c.t('swell_k'), `${c.fmt(sw.height_m, 1)}&nbsp;m${num(sw.period_s) ? ` · ${c.fmt(sw.period_s)}&nbsp;s` : ''}`, [compassOf(c, sw.from_deg), num(power) ? `${c.fmt(power)}&nbsp;kW/m` : ''].filter(Boolean).join(' · '), P.texte, sw.from_deg));
-  if (num(wd.speed_kmh)) tiles.push(beachTile(c, c.t('wind_k'), `${c.spd(wd.speed_kmh)}&nbsp;${c.t('kmh')}`, [num(wd.gust_kmh) ? `${c.t('gusts')} ${c.spd(wd.gust_kmh)}` : '', relWord(c, rel)].filter(Boolean).join(' · '), P.vent, wd.from_deg));
+  if (num(wd.speed_kmh)) tiles.push(beachTile(c, c.t('wind_k'), `${c.spd(wd.speed_kmh)}&nbsp;${c.t('kmh')}`, [num(wd.gust_kmh) ? `${c.t('gusts')} ${c.spd(wd.gust_kmh)}` : '', relWord(c, rel)].filter(Boolean).join(' · '), windInk(P, 'wind', wd.speed_kmh), wd.from_deg));
   const tn = tideAtTime(B, c.now), nx = extremesOf(B).find((e) => e.time_utc > c.now);
   const trend = marineTrend(nx, H0);
   if (num(tn)) tiles.push(beachTile(c, c.t('tide'), `${tn > 0 ? '+' : ''}${c.fmt(tn, 1)}&nbsp;m`, [trend === 'rising' ? c.t('sf_rising') : trend === 'falling' ? c.t('sf_falling') : '', nx ? c.t(nx.kind === 'high' ? 'high_at' : 'low_at', { t: c.hm(nx.time_utc) }) : ''].filter(Boolean).join(' · ')));
@@ -8989,7 +8995,7 @@ function pillHtml(c, name, r, kind = null, own = null) {
   if (!r) return `<span class="om">${glyph(own || 'repere', 15, 'var(--vc-sur)', 2.2)}</span><span class="nm">${esc(name)}</span>`;
   const low = num(r.low) ? `<span class="lo" style="color:${tempColour(P, r.low)}">${c.deg(r.low)}°</span>` : '';
   const rain = r.rain >= RAIN_SHOWN_MM ? `<span class="rn" style="color:${P.pluie}">${PILL_DROP}${c.fmt(r.rain, r.rain < 10 ? 1 : 0)}</span>` : '';
-  const wind = num(r.wind) ? `<span class="wd" style="color:${P.vent}">${pillArrow(r.deg)}${c.spd(r.wind)}</span>` : '';
+  const wind = num(r.wind) ? `<span class="wd" style="color:${stripTone(P, 'wind', r.wind) || P.t2}">${pillArrow(r.deg)}${c.spd(r.wind)}</span>` : '';
   const mark = PLACE_MARKS[kind];
   return `<span class="tpl${mark ? ` pl-${kind}` : ''}">${mark ? `<span class="pm">${mark}</span>` : ''}${icon(P, r.kind, 24)}<b style="color:${tempColour(P, r.temp)}">${c.deg(r.temp)}°</b>${low}${rain}${wind}${own ? `<span class="po">${glyph(own, 11, 'var(--vc-sur)', 2.6)}</span>` : ''}</span><span class="nm">${esc(name)}</span>`;
 }
@@ -9212,17 +9218,17 @@ function atMenu(c) {
 // (`vigie/card/wind`). Measured is never a forecast, a forecast never a measure, and neither is a warning.
 const FIELD_ORDER = { france: 0, europe: 1, world: 2 }; // the finest first: the order in which a point is looked for
 const FIELD_RAMP_STEPS = 8; // a grid fades into the coarser one over this many of its own steps from its edge
-const FLOW_STRONG_KMH = [40, 60]; // the trails take the colours of the badges' steps 4 and 5 from these speeds
+const FLOW_STRONG = [3, 5], FLOW_STRONG_KMH = FLOW_STRONG.map((step) => WIND_STEPS[step - 1]); // the trails take the colours of these steps of the badges, from 39 and 62 km/h
 const FLOW_PX_PER_S = 8; // pixels a trail's head moves per second for a wind of 1 m/s, the same at every zoom
 const FLOW_HISTORY = 12, FLOW_FRAME_MS = 1000 / 30, FLOW_LIFE_MIN = 45, FLOW_LIFE_SPREAD = 60;
 const FLOW_ALPHA_STEPS = 6, FLOW_ALPHA_MAX = 0.66, FLOW_WIDTHS = [1.1, 1.5], FLOW_MAX_DPR = 2;
 const FLOW_FRESH_MS = 10 * 60 * 1000, LAYER_RETRY_MS = 60 * 1000, WIND_FRESH_MS = 6 * 60 * 1000;
-const WIND_STEPS = [20, 30, 40, 60]; // km/h: the five colours of a badge
 const WIND_GUST_ABOVE_KMH = 15; // the gust written on a badge when it is this much above the mean
-// The site's tokens (`--wind-1` \u2026 `--wind-5`, `--on-wind-1`, `--flow` of vigie-web `src/app.css`), light and dark.
+// The badges, light and dark: the grey of a wind under the first step, then the colours of the scale (`WIND_TONES`), their figure in
+// `on`; `flow`, the trails under the steps they are coloured from.
 const WIND_COLOURS = {
-  light: { w: ['#8fc3a6', '#3f9fb8', '#2f5fa8', '#6b3fa0', '#b0287a'], on1: '#12222c', flow: '#23465b' },
-  dark: { w: ['#7cc39b', '#3a9bb5', '#4f7fd0', '#8d5fcf', '#d04a8c'], on1: '#0c151b', flow: '#d2e1ea' },
+  light: { w: ['#5B6B7E', ...WIND_TONES.light], on: '#ffffff', flow: '#23465b' },
+  dark: { w: ['#A9B8C6', ...WIND_TONES.dark], on: '#0c151b', flow: '#d2e1ea' },
 };
 const flowGridsKept = new Map(); // the address of an image -> its grid, for every card of the page (the newest six)
 
@@ -9430,7 +9436,7 @@ class WindFlow {
         x = px; y = py;
       }
     }
-    const inks = [this.colours.flow, this.colours.w[3], this.colours.w[4]];
+    const inks = [this.colours.flow, ...FLOW_STRONG.map((step) => this.colours.w[step])];
     ctx.lineCap = 'round';
     for (let p = 0; p < paths.length; p++) {
       if (!paths[p]) continue;
@@ -9458,7 +9464,6 @@ async function imagePixels(blob, level) {
 // ---- the wind measured: a badge per station or buoy
 // "OUESSANT-STIFF" -> "Ouessant-Stiff": the station names of Météo-France are in capitals.
 const mfStationName = (raw) => (raw ? raw.toLocaleLowerCase('fr-FR').replace(/(^|[\s\-'\u2019(])(\p{L})/gu, (_, sep, l) => sep + l.toLocaleUpperCase('fr-FR')) : null);
-const windStep = (kmh) => { const i = WIND_STEPS.findIndex((x) => kmh < x); return i === -1 ? 5 : i + 1; };
 const windGustShown = (p) => num(p.gust_kmh) && p.gust_kmh >= p.kmh + WIND_GUST_ABOVE_KMH;
 const badgeRadius = (zoom) => (zoom < 6 ? 10 : zoom < 8 ? 12 : 14); // small over a whole country, larger close in
 // The box asked for a view: whole degrees with a margin, so that a small move asks nothing new.
@@ -9490,8 +9495,8 @@ function declutter(points, at, radius) {
 // A badge: a disc (a rounded square for a buoy) of the colour of the mean wind, the mean in it, a beak toward where the wind
 // goes (none when calm), `2 * radius` wide plus room for the beak all round (vigie-web `windBadgeSvg`).
 function windBadgeSvg(p, radius, spd = Math.round) {
-  const r = radius, size = Math.ceil(2 * r * 1.9), c = size / 2, step = windStep(p.kmh), fill = `var(--w${step})`;
-  const ink = step === 1 ? 'var(--won1)' : '#fff', value = spd(p.kmh);
+  const r = radius, size = Math.ceil(2 * r * 1.9), c = size / 2, fill = `var(--w${windStep(p.kmh)})`;
+  const ink = 'var(--won)', value = spd(p.kmh);
   const beak = num(p.from_deg) ? `<path transform="rotate(${(p.from_deg + 180) % 360} ${c} ${c})" d="M${c - r * 0.62} ${c - r * 0.6}L${c} ${c - r * 1.78}L${c + r * 0.62} ${c - r * 0.6}Z" fill="${fill}"/>` : '';
   const shape = p.buoy ? `<rect x="${c - r}" y="${c - r}" width="${2 * r}" height="${2 * r}" rx="${r * 0.3}" fill="${fill}" stroke="var(--s-surface)" stroke-width="1.3"/>`
     : `<circle cx="${c}" cy="${c}" r="${r}" fill="${fill}" stroke="var(--s-surface)" stroke-width="1.3"/>`;
@@ -9515,19 +9520,19 @@ function mapWindSheet(c, p) {
     lines.slice(0, -1).map((l, i) => (i ? `<small>${l}</small>` : `<b>${l}</b>`)).join('') + `</div></div>` +
     `<div class="wnote">${c.t('mp_wind_note')}</div></div>`;
 }
-// Under the map while a wind layer is shown: the hour and the inks of the forecast, the hour and the five colours of the measure.
+// Under the map while a wind layer is shown: the hour and the inks of the forecast, the hour and the colours of the measure.
 function mapLegend(c) {
   const on = c.mapDrawn || c.mapLayers || {}, rows = [];
   if (on.flow && !c.flowOff) {
     const f = c.flow || {};
     const head = f.status === 'ok' && num(f.valid) ? c.t(f.stale ? 'mp_flow_at_old' : 'mp_flow_at', { t: c.hm(f.valid) }) : c.t(f.status === 'off' ? 'mp_flow_off' : f.status === 'failed' ? 'mp_flow_failed' : 'mp_flow_loading');
-    const inks = f.status === 'ok' ? FLOW_STRONG_KMH.map((k, i) => `<span><i class="ink" style="background:var(--w${i + 4})"></i>${c.t('mp_flow_strong', { s: `${c.spd(k)}&nbsp;${c.t('kmh')}` })}</span>`).join('') : '';
+    const inks = f.status === 'ok' ? FLOW_STRONG_KMH.map((k, i) => `<span><i class="ink" style="background:var(--w${FLOW_STRONG[i]})"></i>${c.t('mp_flow_strong', { s: `${c.spd(k)}&nbsp;${c.t('kmh')}` })}</span>`).join('') : '';
     rows.push(`<div class="lg"><b>${head}</b>${inks}</div>`);
   }
   if (on.wind && !c.windOff) {
     const w = c.wind || {};
     const head = w.status === 'ok' ? (w.count ? c.t('mp_wind_at', { t: num(w.measured) ? c.hm(w.measured) : '' }) : c.t('mp_wind_empty')) : c.t(w.status === 'failed' ? 'mp_wind_failed' : 'mp_wind_loading');
-    const steps = w.status === 'ok' && w.count ? [0, ...WIND_STEPS].map((k, i) => `<span><i class="dot" style="background:var(--w${i + 1})"></i>${i === 0 ? `&lt;${c.spd(WIND_STEPS[0])}` : i === 4 ? `${c.spd(k)}+` : `${c.spd(k)}\u2013${c.spd(WIND_STEPS[i])}`}</span>`).join('') + `<span>${c.t('kmh')}</span>` : '';
+    const steps = w.status === 'ok' && w.count ? [0, ...WIND_STEPS].map((k, i) => `<span><i class="dot" style="background:var(--w${i})"></i>${i === 0 ? `&lt;${c.spd(WIND_STEPS[0])}` : i === WIND_STEPS.length ? `${c.spd(k)}+` : `${c.spd(k)}\u2013${c.spd(WIND_STEPS[i])}`}</span>`).join('') + `<span>${c.t('kmh')}</span>` : '';
     rows.push(`<div class="lg"><b>${head}</b>${steps}</div>`);
   }
   return rows.length ? `<div class="carte-legend">${rows.join('')}</div>` : '';
@@ -10742,7 +10747,7 @@ function pageMap(c) {
   const radar = ready && drawn.radar && !c.radarOff && !sheet ? radarPanel(c) : '';
   const details = tides && c.tide?.status === 'ok' ? `<div class="marees${c.wide ? ' large' : c.W < 400 ? ' serre' : ''}" style="${tideInks(c)}">${tideDetails(c)}</div>` : '';
   const W = WIND_COLOURS[c.dark ? 'dark' : 'light'], S = MAP_COLOURS[c.dark ? 'dark' : 'light'];
-  const inks = W.w.map((x, i) => `--w${i + 1}:${x}`).join(';') + `;--won1:${W.on1};--s-surface:${S.surface};--s-ink:${S.ink};--s-accent:${S.accent}`;
+  const inks = W.w.map((x, i) => `--w${i}:${x}`).join(';') + `;--won:${W.on};--s-surface:${S.surface};--s-ink:${S.ink};--s-accent:${S.accent}`;
   return `<div class="carte-page${on.tide && !c.tideOff && !['off', 'failed'].includes(c.tide?.status) ? ' avec-marees' : ''}" style="${inks}">${mapSentence(c)}<div class="carte-zone">` +
     `${words ? `<div class="carte-msg">${c.t(words)}</div>` : ''}${button}${places}${menu}${hint}${tide}${radar}${bar}${sheet}</div>${details}${ready ? mapLegend(c) : ''}${mapCredit(c)}</div>`;
 }

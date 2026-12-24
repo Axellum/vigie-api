@@ -15,7 +15,6 @@ the file, and give the file this number from the start: a pull request that renu
 from __future__ import annotations
 
 import argparse
-import json
 import re
 import subprocess
 import sys
@@ -35,8 +34,23 @@ def next_number(taken: set[int]) -> int:
     return max(taken, default=0) + 1
 
 
+def repository(remote: str) -> str:
+    """``owner/name`` out of the address of a git remote, whatever its host (a cloud session may go through a proxy)."""
+    match = re.search(r"([^/:]+/[^/]+?)(?:\.git)?/?$", remote.strip())
+    if match is None:
+        raise ValueError(f"no owner/name in the remote {remote!r}")
+    return match.group(1)
+
+
 def _run(*args: str) -> str:
     return subprocess.run(args, cwd=ROOT, capture_output=True, text=True, check=True).stdout
+
+
+def _gh_lines(path: str, fields: str) -> list[list[str]]:
+    """The answers of a list of GitHub's REST API, every page, as rows of ``fields``. Not ``gh pr``: it asks GraphQL,
+    which the cloud sessions of Claude Code refuse."""
+    out = _run("gh", "api", "--paginate", path, "--jq", f".[] | [{fields}] | @tsv")
+    return [line.split("\t") for line in out.splitlines() if line]
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -61,11 +75,11 @@ def main(argv: list[str] | None = None) -> int:
     for number in adr_numbers([str(p.relative_to(ROOT)) for p in (ROOT / DECISIONS).glob("*.md")]):
         hold(number, "this checkout")
     try:
-        prs = json.loads(_run("gh", "pr", "list", "--state", "open", "--limit", "200", "--json", "number,headRefName,files"))
-        for pr in prs:
-            for number in adr_numbers([entry["path"] for entry in pr["files"]]):
-                hold(number, f"open PR #{pr['number']} ({pr['headRefName']})")
-    except (subprocess.CalledProcessError, FileNotFoundError, json.JSONDecodeError) as error:
+        pulls = f"repos/{repository(_run('git', 'remote', 'get-url', 'origin'))}/pulls"
+        for pr, branch in _gh_lines(f"{pulls}?state=open&per_page=100", ".number, .head.ref"):
+            for number in adr_numbers([row[0] for row in _gh_lines(f"{pulls}/{pr}/files?per_page=100", ".filename")]):
+                hold(number, f"open PR #{pr} ({branch})")
+    except (subprocess.CalledProcessError, FileNotFoundError, ValueError) as error:
         print(f"cannot read the open pull requests: {error}", file=sys.stderr)
         complete = False
     for number in args.also:

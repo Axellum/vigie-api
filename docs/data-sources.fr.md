@@ -649,6 +649,46 @@ La façon dont une exécution devient des niveaux (jours locaux à UTC+3, le qua
 table `prealert_tr_levels` de la base de données. `tools/backtest_prealert_tr.py` calcule la même chose sur des exécutions passées des archives AWS.
 
 
+## Éclairs vus par Meteosat (lus en ombre, coupés par défaut, montrés à personne)
+
+`VIGIE_LIGHTNING_SHADOW=1` lit, toutes les cinq minutes, les éclairs de l'imageur de foudre de MTG-I1 entre 40 et 53 N, 8 O et 12 E
+([ADR 0064](decisions/0064-lightning-seen-by-meteosat-read-in-shadow.md) (en anglais) ; `app/collectors/dwd_lightning.py`, `app/services/lightning_shadow.py`).
+
+| Source | Ce qui est lu | Fréquence | Volume |
+|---|---|---|---|
+| **GeoServer public du DWD** (`dwd_lightning`), `maps.dwd.de/geoserver/dwd/ows`, couche WFS `dwd:Accumulated_Flash_Geometry`, les 72 dernières heures sur l'Europe | L'heure de l'image la plus récente, puis les lignes des images arrivées depuis la dernière lecture : numéro, heure et cadre de chaque éclair | Toutes les 5 minutes, 2 requêtes (576 par jour) ; 2 minutes après un échec | Environ 270 octets par ligne ; une réponse est coupée à 20 000 lignes et la suite est lue aussitôt |
+
+Les champs et la façon de retrouver l'heure d'un éclair sont dans la docstring du collecteur. Les éclairs sont rangés 30 jours dans `lightning-shadow/`, à côté
+de la base. « Aucun éclair » n'est écrit que d'une couche qui a été lue, avec l'heure de son image la plus récente ; une lecture ratée ne laisse pas de fichier.
+
+
+## Pluie apprise en France (calculée en ombre, coupée par défaut, montrée à personne)
+
+`VIGIE_RAIN_MODEL_SHADOW=1` calcule, à chaque image radar, la pluie au sol et les chances de pluie sur 90 minutes aux pluviomètres publics
+([ADR 0113](decisions/0113-learned-rain-in-shadow.md) (en anglais) ; `app/services/rain_shadow.py` ; données, notes et limites dans `app/data/rain-model.md`).
+Aucune source nouvelle :
+
+| Source | Ce qui est lu | Quand, et pourquoi | Requêtes |
+| --- | --- | --- | --- |
+| **`DPPaquetObs/v2` de Météo-France** (`meteofrance_obs`), le paquet d'où viennent déjà les stations | La pluie de 6 minutes, la température, l'humidité et le vent de chaque station, avec ou sans anémomètre | Une fois par publication, 6 minutes et demie après son heure, dans le cache des autres lecteurs (trois essais au plus, à 90 secondes d'écart, si elle tarde ou échoue) | 240 par jour en tout, au lieu de seulement quand un client le demande |
+| **Passerelle vigie-meteo** (`meteofrance_radar`) | `GET /v1/rain-model/inputs` : ce que le radar voit autour de chaque pluviomètre à la dernière image, environ 100 Ko | À chaque nouvelle image de sa liste (toutes les 5 minutes), puis toutes les 30 secondes tant que la passerelle ne l'a pas calculée | Aucune à Météo-France |
+
+`VIGIE_RAIN_ALOFT_SHADOW=1` ajoute aux mêmes fichiers un second calcul, qui connaît aussi le relief et l'air en altitude
+([ADR 0114](decisions/0114-terrain-and-air-above-in-the-learned-rain.md) (en anglais) ; `app/services/rain_aloft.py`, `app/services/gfs_ahead.py` ; `app/data/rain-model-aloft.md`) :
+
+| Source | Ce qui est lu | Fréquence | Volume |
+| --- | --- | --- | --- |
+| **GFS 0,25 degré de la NOAA sur AWS** (`noaa_gfs`), `noaa-gfs-bdp-pds.s3.amazonaws.com`, un calcul d'au moins quatre heures et demie | L'index d'un fichier, puis 11 champs à l'heure de l'image et 3 deux heures après, chacun par sa plage d'octets : nuages bas, moyens et hauts, vent à 700 et 925 hPa, humidité et mouvement vertical à 700 hPa, CAPE, eau dans la colonne | 28 heures de prévision par jour, chacune dix minutes avant la première image qui en a besoin, 16 requêtes chacune (448 par jour) ; de nouveau après un échec, cinq minutes plus tard ou davantage | Environ 11 Mo par heure de prévision, 300 Mo par jour ; 0,2 Mo de chacune restent en mémoire |
+| **Copernicus DEM GLO-90** (`copernicus_dem`), dans le dépôt (`app/data/rain-terrain.md`) | L'altitude et la part de mer de chaque 0,02 degré | Jamais demandé par l'API | 0,6 Mo, et 23 Mo en mémoire une fois calculé |
+
+`VIGIE_RAIN_FORECASTS_SHADOW=1` en ajoute un autre, qui connaît ce que prévoient deux modèles, aux mêmes fichiers
+([ADR 0115](decisions/0115-two-rain-forecasts-in-the-learned-rain.md) (en anglais) ; `app/services/rain_forecasts.py`, `app/services/forecasts_ahead.py` ; `app/data/rain-model-forecasts.md`) :
+
+| Source | Ce qui est lu | Fréquence | Volume |
+| --- | --- | --- | --- |
+| **ICON-D2-RUC du DWD** (`dwd_rain_forecast`), `opendata.dwd.de/weather/nwp/v1/m/icon-d2-ruc/p/TOT_PREC` | La pluie depuis le début du calcul à chaque quart d'heure de ses quatre premières heures | Chaque calcul, un par heure, 40 minutes après son heure : 16 requêtes, 384 par jour ; de nouveau cinq minutes plus tard s'il n'est pas là, et de moins en moins souvent si la lecture a été coupée | Environ 0,4 Mo par fichier, 150 Mo par jour ; 7 Mo par calcul en mémoire, deux calculs à la fois |
+| **Passerelle vigie-meteo** (`meteofrance_radar`) | `GET /v1/shortterm/grid` : les mêmes quarts d'heure d'AROME-PI, sur les blocs que la passerelle garde pour la carte de la pluie | La même | Aucune requête à Météo-France ; 7 Mo par calcul en mémoire |
+
 ## Le ciel : les aurores
 
 `GET /v1/sky/aurora` et `GET /v1/sky/aurora.geojson` ([ADR 0013](decisions/0013-aurora-estimate.md) (en anglais)). Quatre fichiers du SWPC, une copie chacun pour

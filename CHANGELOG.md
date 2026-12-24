@@ -5,6 +5,148 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-24
+
+### Added
+
+- **Online demo of the Home Assistant card, the Map page**: the main towns of the world have their temperature of now, and those
+  around the three places the coming hours and days too; choosing another place shows its own map (the map of the place before
+  stayed on the screen).
+- **Home Assistant card, its settings in six sections**: My places, Home page, Appearance, Pages, Alerts and Advanced (folded). New: the order of
+  the blocks of the home page (`home_order`), how many hours and days it shows (`home_hours`, `home_days`), what a touch on them opens
+  (`home_touch`), the delay and the pages of the screen at rest (`idle_delay`, `idle_pages`), and the order of the beaches and of the
+  saved places. Each keeps the drawing of before until it is set, and a card already set up does not change.
+- **Home Assistant card, units, size of the text, density and animations**: the wind in km/h, knots, m/s or mph (`wind_unit`), the
+  temperatures in °C or °F (`temp_unit`), the whole card 15 or 30% larger for a screen read from afar (`text_size`), more or less
+  room around the blocks (`density`), and nothing that moves (`animations: none`). The colours and the thresholds do not change with
+  the unit, and a card already set up is drawn as before.
+- **Lightning seen by Meteosat, read in shadow, off by default** (`VIGIE_LIGHTNING_SHADOW=1`, ADR 0064): the flashes over France and around, from the
+  DWD's public layer, every five minutes. Stored to learn how reliable and how late the source is; nothing of it is shown or served.
+- **Monitoring**: `/internal/metrics` tells the memory in use from the memory kept by the allocators: `vigie_api_python_live_blocks` (the
+  blocks Python holds) and `vigie_api_malloc_bytes` (`used`, `free` and `mapped`, where the C library is glibc).
+- **A place asked at an altitude in `/v1/points` gives its hour by hour temperature** (`temp_hourly`), as
+  `/v1/point?compact=false&elevation=` does: the same hours, values and seams, for the curve of the days at the top of a ski
+  area. A place asked without an altitude reads as before, byte for byte.
+- **The learned rain told of the terrain and of the air above, in shadow, off by default** (`VIGIE_RAIN_ALOFT_SHADOW=1`, ADR 0114): a second calculation
+  at the same gauges, with the relief, the wind, the humidity and the clouds of NOAA's GFS, written beside the first. Nothing of it is shown or served.
+- **The learned rain told of two rain forecasts, in shadow, off by default** (`VIGIE_RAIN_FORECASTS_SHADOW=1`, ADR 0115): the chances of rain of the next
+  90 minutes worked out again with what Météo-France's AROME-PI and the DWD's ICON-D2-RUC forecast, written beside the others. Nothing of it is shown or served.
+- **Learned rain, worked out in shadow, off by default** (`VIGIE_RAIN_MODEL_SHADOW=1`, ADR 0113): the rain at the ground and the chances of rain over 90
+  minutes, at the public rain gauges of metropolitan France, from the radar, the air at the ground and the neighbouring gauges. Stored to be
+  compared with what the gauges measured; nothing of it is shown or served.
+
+### Changed
+
+- **Online demo of the Home Assistant card**: the card shows at once on a phone, under two lines of settings instead of two thirds of
+  a screen; it opens on the drawn sky, in the dark theme, and the three styles of the forecasts can be chosen; Tokyo shows the
+  weather of Vigie on its home page instead of an almost empty card; the answers were recorded again.
+- **Home Assistant card, the page of a day**: a touch on an hour, on a day or on the title of a strip of the home page now opens that
+  day hour by hour, in the three styles, and "‹ Home" comes back to the same place; dragging a strip still scrolls it. The page
+  replaces Details (`details` in a configuration keeps working, its tab is now "Day" and opens on today): one sentence for the
+  day, the hour chosen over the ribbon it is chosen on, then the sunshine, the UV, the chance of rain, the sun and the moon. The
+  rain by 5 minutes and by quarter hour stay under today, the chances per 3 hours under the days they reach. After the 72 hours
+  of the API the wind is said once for the day, never spread over its hours. The strip of 48 hours and the hours of sunshine of
+  seven days, which the home page shows, are no longer repeated there.
+- **Home Assistant card, the Map page**: the places kept and the place of Home Assistant are drawn as towns, with the same weather at
+  the moment chosen in the bar and a small round mark of their own; they come before the towns and the pins of the spots. A place
+  kept as a "Beach" (the icon once called "Sea") or a "Mountain" has the pill of one, and its sheet the sea and the tide, or the
+  altitudes and the snow of the ski area nearby. A town is no longer drawn under the button of the places, nor
+  under the views of the tides.
+- **Home Assistant card, one look on every page**: green says what is chosen and what opens, nothing else (a page in full green; a
+  view, a day or an hour ringed in green over a light veil, where the Sea and the Mountain used white). The rain has one scale
+  everywhere, blues then orange from 16 mm/h and red from 32, with deeper blues in the light theme; only the radar of the Map page
+  keeps the colours of its images. The Sea, Water & Soil and Map pages open with a sentence that says what they show, as the Mountain
+  and Climate do. One title for every block, three roundings, six sizes of text; temperatures and winds without a decimal, waves with
+  one, a true minus sign.
+- **Home Assistant card, the Map page**: a beach and a ski area are told from a town at a glance: their pill has a band of colour with
+  a white flag for a beach and snowy peaks for a ski area, instead of a small grey icon before the name.
+- **Home Assistant card, outside France**: the home page shows the weather of Vigie as in France (now, the rain of the hour, the hours
+  and the days), and the Day page opens there too; until now a place abroad needed a weather entity of Home Assistant. A card with a
+  weather entity chosen keeps its home page as it is.
+- **Home Assistant card, the wind on one scale**: its figures, its gusts, the band of the drawn sky, the compass of the home page and the
+  badges of the Map page take the same six colours, on Beaufort's steps (from 20, 29, 39, 50, 62 and 75 km/h) instead of four
+  scales. The white figures of the band all read at 4.5:1 now.
+- **Home Assistant integration 0.14.0**: what is listed here for the card and the integration since 0.13.0 (with 1.7.0). A card set up
+  with 0.13.0 keeps its settings: its Details page is now the page of a day.
+- **Home Assistant integration, an instance that is away or asks to wait**: a `Retry-After` is respected, route by route (an hour at
+  most); a part of the weather that fails is asked less and less often instead of at every read; the installations no longer all
+  come back, nor read the rain of now, at the same second.
+- **Home Assistant card, the stations of the Mountain page are the same on every screen**: they belong to the entry, like the
+  beaches and the places kept (`vigie/card/stations`, `/set`, `/subscribe`; `.storage/vigie.stations`), instead of the
+  configuration of each card. Nothing changes until the stations are changed once in a card's editor: that writes the list for
+  the entry, which then comes before the `stations` of every card's configuration; these stay there as a fallback.
+- **Home Assistant card, the tides of the Map page**: three views with one question each, Now, When? and How much?, replace the
+  Relief, Isolines and 3D Prisms styles. A sentence says what the map shows, ten ports of France give their next water, a button
+  runs the next 48 hours, and the page says what the weather adds at the tide gauges, why the tide is strong or weak (the Moon and
+  the Sun) and the estimated coefficients of fourteen days. The other layers step back while the tides are on, and a link brings
+  them back. The ports come from the file of the website of the instance (`vigie/card/tide_ports`): without the website, or with
+  an integration not updated yet, the views are drawn without them.
+- **Memory of the weather caches**: the hours of a forecast share the list of their field names instead of keeping one copy each,
+  which was the larger part of what an hour took in memory. Nothing changes in the answers.
+- **Pollens, soil moisture and the wind of the stations**: an answer whose lifetime just ended is served at once while the source is
+  read again, instead of making the caller wait for a slow source (up to 30 s and more for the pollens). An answer is older by a few
+  minutes at most for the stations, and by 3 hours for what changes once a day. The warnings, the hazards and the weather of a point
+  are read as before. ADR 0112.
+- **`WS /v1/stream` is bounded**: 500 connections at once for the instance (`VIGIE_STREAM_MAX_CONNECTIONS`; the next one gets a 503 with
+  `Retry-After`), 30 messages at once then one a second for a client, 4,096 characters a message. The Home Assistant integration sends
+  one message per place and tries again by itself when it is refused.
+
+### Fixed
+
+- **Credits**: the credit of the air quality carries the two sentences the Copernicus licence asks for (modified information of the year, no
+  responsibility of the European Commission or ECMWF).
+- **Canada**: an alert that takes the place of another one (`status_en` `changed_from`) says so (`status` `update`); it was served without a
+  status.
+- **Home Assistant card**: on a phone, the pill of a long warning ("Orange waves and flooding") no longer covers the day of the week in
+  the head of the home page: the date is written shorter beside a smaller clock, then the pill goes on two lines.
+- **Home Assistant card, four small defects**: the pills of the soils and of the drought on the home page open Water & Soil, the tab
+  that says them, instead of Risks; "now", the first hour beside it and the towns of the map turn to day at the sunrise and to night
+  at the sunset, no longer at the next hour ("Clear night" at 8:30 for a sun up since 8:07); a long name of the place beside the
+  time of the answer, the pill of a warning or the tabs is written smaller, then on two lines, before it is cut; at the keyboard,
+  the arrow keys scroll the strip of hours or of days they are pressed on instead of changing the page, Escape closes a menu or a
+  sheet of the map, and the focus comes back where it was when the card draws itself again.
+- **Home Assistant card**: when it snows in the hour beside the pill of the avalanches, the home page fits its card again (7 to 13 px too
+  tall with the hours in clouds, at 300 to 360 px and from 700 px, 3 to 4 px without the band of the sky): once the days have nothing
+  left to give back, the hours do, their veil of rain first, then their curve. The gauges beside now are 8 px wider from 520 px: a word
+  a hair too long put the four of them on a line of their own.
+- **The lines of the sun and the air's ring part from what is under them at 3:1**: on the drawn sky the golden line of the
+  light and the arc of the sun lie on a casing of the sky's night one pixel wider on each side (they read 1.6:1 at best on
+  the blue of the day and on their own glow); the two dotted days of reference stay discreet, as they were; in the light theme
+  the gold course of the sun in the band of the sky lies on a darker edge of its hue (1.7:1 on the card), and the sun is
+  edged in it; on one line, the course stops just over the horizon (it covered it at night) and the moon takes the edge of
+  the full band; the dark theme unchanged; the bands of the air's ring other than the one of now, at 28 %, are as faint as
+  they can be while they read at 3:1 on the gauge's tile (1.4 to 2:1 before). Their colours are kept.
+- **The image no longer waits without limit for an answer under way when it stops**: the API gives it up after 4 seconds, then writes what
+  it writes when it stops, instead of being killed at 10 seconds before that.
+- **Home Assistant card, after a restart**: a dashboard left open while Home Assistant restarts fills by itself a few seconds after it
+  is back (it could stay without data for 5 minutes, and leave out the Map page or its layers until the page was loaded again): what
+  is refused while the integration is not there yet is asked again after 5 seconds, then less and less often. The forecast of a
+  weather entity is followed again too, and a card taken away while it asks for it no longer leaves that subscription behind.
+- **Home Assistant card, the page of a day**: the strongest gust is written beside the green frame of the hour chosen, no longer
+  across it.
+- **Home Assistant card, the Map page**: the wind, the towns and the rain put back over the tides ("Bring them back") stay so at the
+  next opening on this screen, instead of being asked again each time; the weather of the towns shows as soon as the background is
+  there after a move, without waiting for the images of the rain or the wind, and a request turned down for a moment is made again;
+  no town under the label of a port; the colours of the legend of the rain are visible again; the moving wind rests while the map is
+  out of the screen.
+- The Sea page of the Home Assistant card fits again under its sentence: on a narrow phone the sentence says the sea and its waves, the next tide staying in the page.
+- **Home Assistant card, the storm tile of the home page** says the expected rain on a last line: it took the place of the rain tile, and
+  the rain with it.
+- **Home Assistant card**: a swipe goes through the tabs of the Sea and Mountain pages before it changes the page, as on the Place page.
+- **Home Assistant card, the Map page**: on a wide card with the tides, the wind and the rain, the places kept and the towns beside the
+  panels at the bottom keep their weather (the whole width was left empty); the home gives way to the places kept near it, and to
+  the tide of a port near it when the other layers are shown too.
+- **Home Assistant card, the lists kept**: a kept beach the instance no longer lists, or a list of spots not read yet, no longer
+  blocks every change of the beaches; the places are asked again after a failed first read (they were off until the page was
+  loaded again); the editor says when the beaches could not be kept; keeping a point less than 100 m from a place kept already
+  selects that place instead of making a second one; the beaches, the places and the stations are followed again when the
+  connection to Home Assistant comes back; a card without `entry_id` writes to the entry whose list it read.
+
+### Security
+
+- **Home Assistant integration, diagnostics**: the title of the entry, which may be an address, is redacted, and an error of the stream
+  no longer names the host of the instance.
+
 ## [1.7.0] - 2026-12-22
 
 ### Added

@@ -622,7 +622,7 @@ moon from its rise to its set at its real height, on the same scale as the sun's
 part, less the middle and low clouds, at night only), the disc at the top in its phase and lit on the side seen from the place,
 from the passes the instance computes (`moon` of the answer: an instance that does not give them draws no moon); the times of the
 sun and the moon are not written over the hours, a point at the foot of the arc of the sun marks its rise and its set. Under the sky, the wind is a
-band tinted by its force (slate up to 30 km/h, then ochre, orange, red from 60 km/h; a strong gust counts for 60 % of its
+band tinted by its force (slate under 20 km/h, then the six steps of its figures, darker; a strong gust counts for 60 % of its
 speed), with where it comes from, its speed and, 5 km/h or more above it, its gust in a small chip after it. The days start tomorrow (the hours have today), with
 one day less in view than in the other styles, for larger cases; their curve writes the high and the low of each day, at their
 hour and inside its column (the other styles write its peaks and dips). The current hour has a case twice as wide with its details at the finest
@@ -644,13 +644,13 @@ on both), and on the scene of the beach, dark in both themes.
 
 **The figures of the strips in the colours of their steps, and no dash.** A figure takes the colour of its step, the same as
 in the tables of the Sea and the Mountain, and keeps the colour of the text under the first. In the classic and clouds styles:
-the wind and the gusts from 20, 30, 40 and 60 km/h (the hours of the clouds style write a gust from 60 km/h only); the rain of
+the wind and the gusts from 20, 29, 39, 50, 62 and 75 km/h (force 4 to 9 of Beaufort: blue-grey, yellow, orange, brick, pink, purple; one scale for the whole card, the compass, the band of the drawn sky, the tiles of the Sea page and the badges of the Map page included); the rain of
 an hour in its classes, one scale for the whole card (blues, then orange from 16 mm/h and red from 32), and the rain of a day in the class of its wettest hour; the chance of rain from 30 and 60 %
 in the first two classes of the rain; the sunshine of a day from 1, 3 and 6 hours in golds; in the classic style, the fresh
 snow from 1, 5 and 20 cm in lavenders. In the light theme, each class has a deeper blue of its own, from
 #356d8b: the pale blues do not read there. Only the radar of the Map page keeps the colours of its images, with its legend. In the drawn
 sky, the rain of the hours and of the days takes the same classes; the wind
-stays white on its band, and the gusts keep their own colours from 60 and 80 km/h in the pills and the line. Each reads at 4.5:1
+stays white on its band, and the gusts take the same six steps in the pills and the line. Each reads at 4.5:1
 at least on the card and on a day's tile and a night's, in both themes; in the clouds style each reads on its column where it
 is written (the line of the sunshine of a day on the gold of a sunny column). The temperatures keep the colours of their scale: on the classic
 tiles they read as they are, and the clouds style makes each read on its column where it is written. No dash: a value the

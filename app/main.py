@@ -496,6 +496,57 @@ def _make_prealert_pilot() -> Optional[Any]:
 
 prealert_pilot = _make_prealert_pilot()
 
+
+def _make_rain_shadow_pilot() -> Optional[Any]:
+    """The learned rain, worked out in shadow and served to nobody (ADR 0113), when ``VIGIE_RAIN_MODEL_SHADOW`` is on (read at start)."""
+    if os.environ.get("VIGIE_RAIN_MODEL_SHADOW") is None:  # nothing imported by an instance that never heard of it
+        return None
+    from app.services.rain_shadow import ALOFT_FLAG, FORECASTS_FLAG, RainShadowPilot, enabled
+
+    if not enabled():
+        return None
+    radar, stations = aggregator.meteofrance_radar, aggregator.meteofrance_obs
+    if radar is None or stations is None:
+        log.warning("VIGIE_RAIN_MODEL_SHADOW is on but the gateway or the key of the stations is missing: nothing is worked out")
+        return None
+    sky = None
+    if enabled(flag=ALOFT_FLAG):
+        from app.collectors.noaa_gfs import NoaaGfsCollector
+        from app.services.gfs_ahead import GfsAhead
+
+        sky = GfsAhead(NoaaGfsCollector())
+        aggregator.attach(sky.collector)  # its reads, failures and quota in the metrics only
+    forecasts = None
+    if enabled(flag=FORECASTS_FLAG):
+        from app.collectors.dwd_rain_forecast import DwdRainForecastCollector
+        from app.services.forecasts_ahead import ForecastsAhead
+
+        forecasts = ForecastsAhead(radar, DwdRainForecastCollector())
+        aggregator.attach(forecasts.german)
+    told = [what for what, on in (("the terrain and the air above", sky), ("two rain forecasts", forecasts)) if on is not None]
+    log.info("learned rain: worked out in shadow%s, served to nobody", f", with {' and '.join(told)}" if told else "")
+    return RainShadowPilot(radar, stations, sky=sky, forecasts=forecasts)
+
+
+rain_shadow_pilot = _make_rain_shadow_pilot()
+
+
+def _make_lightning_shadow_pilot() -> Optional[Any]:
+    """The lightning seen by Meteosat, read in shadow and served to nobody (ADR 0064), when ``VIGIE_LIGHTNING_SHADOW`` is on (read at start)."""
+    if os.environ.get("VIGIE_LIGHTNING_SHADOW") is None:  # nothing imported by an instance that never heard of it
+        return None
+    from app.services.lightning_shadow import DwdLightningCollector, LightningShadowPilot, enabled
+
+    if not enabled():
+        return None
+    pilot = LightningShadowPilot(DwdLightningCollector())
+    aggregator.attach(pilot.collector)  # its reads, failures and quota in the metrics only
+    log.info("lightning: read in shadow, served to nobody")
+    return pilot
+
+
+lightning_shadow_pilot = _make_lightning_shadow_pilot()
+
 # The count of the clients that ask each day, without knowing which (ADR 0085): off unless VIGIE_CLIENT_COUNT=1.
 client_counter = ClientCounter() if client_count_enabled() else None
 client_count_pilot = ClientCountPilot(client_counter) if client_counter is not None else None
@@ -539,6 +590,10 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         prealert_pilot.start()
     if client_count_pilot is not None:
         client_count_pilot.start()
+    if rain_shadow_pilot is not None:
+        rain_shadow_pilot.start()
+    if lightning_shadow_pilot is not None:
+        lightning_shadow_pilot.start()
     await _attach_ski_snowfall()
     preinitialize_open_meteo_metrics(aggregator.get_all_collectors())
     start_event_loop_lag_monitor()
@@ -550,6 +605,10 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         await aggregator.provider_history.stop()  # writes what was counted since the last write
         if prealert_pilot is not None:
             await prealert_pilot.stop()
+        if rain_shadow_pilot is not None:
+            await rain_shadow_pilot.stop()
+        if lightning_shadow_pilot is not None:
+            await lightning_shadow_pilot.stop()
         if client_count_pilot is not None:
             await client_count_pilot.stop()  # writes what was counted since the last write
         await aggregator.aclose()
