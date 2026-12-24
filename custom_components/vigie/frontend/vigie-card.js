@@ -1209,6 +1209,10 @@ function stripGrounds(theme) {
 // A figure of the strips in the colour of its step (the owner, 2026-12-20: "A, the digit coloured"), readable there at 4.5:1;
 // null under the first step, where the figure keeps the colour of its text.
 const stripTone = (P, kind, v, station) => { const col = scaleColour(P, kind, v, station); return col && readableOn(col, stripGrounds(lightPalette(P) ? 'light' : 'dark')); };
+// A mean wind or a gust written alone (a tile, the moment) in the colour of its step, in km/h: the text's under the first or unknown.
+const windInk = (P, kind, kmh) => stripTone(P, kind, kmh) || P.texte;
+// A speed of a weather entity in km/h, for its colour only: null in a unit the card does not know (ft/s), never taken for km/h.
+const kmhOf = (v, unit) => { const known = Object.values(WIND_UNITS).find((u) => u[1] === (unit || 'km/h')); return num(v) && known ? v / known[0] : null; };
 // The wettest hour of each local day, in mm in an hour (`rain_hourly`, else the hours of `hourly`), per answer: a day's rain takes
 // the class of that hour, as its total in the classes of a rate would end violet (40 mm in a day).
 const DAY_PEAKS = new WeakMap();
@@ -1608,7 +1612,7 @@ function nav(c, pages, current, iconsOnly = false) {
 function moment(c, m, scale = 1) {
   const k = c.k * scale, ic = Math.round((c.wide ? 128 : 84) * k), ts = Math.round((c.wide ? 124 : 76) * k);
   const l1 = Math.max(17, Math.round((c.wide ? 27 : 20) * k)), l2 = Math.max(13, Math.round((c.wide ? 19 : 15) * k));
-  const wind = num(m.wind) ? `<span class="vent" style="font-size:${l2}px">${num(m.deg) ? arrow(l2 + 3, m.deg, c.P.vent) : ''}<span><b style="color:${c.P.vent}">${c.fmt(m.wind)}</b>&nbsp;${esc(m.windUnit || 'km/h')}${num(m.gust) ? ` · ${c.t('gusts')}&nbsp;<b style="color:${c.P.vent}">${c.fmt(m.gust)}</b>` : ''}</span></span>` : '';
+  const wind = num(m.wind) ? `<span class="vent" style="font-size:${l2}px">${num(m.deg) ? arrow(l2 + 3, m.deg, c.P.vent) : ''}<span><b style="color:${windInk(c.P, 'wind', kmhOf(m.wind, m.windUnit))}">${c.fmt(m.wind)}</b>&nbsp;${esc(m.windUnit || 'km/h')}${num(m.gust) ? ` · ${c.t('gusts')}&nbsp;<b style="color:${windInk(c.P, 'gust', kmhOf(m.gust, m.windUnit))}">${c.fmt(m.gust)}</b>` : ''}</span></span>` : '';
   return `<div class="moment">${icon(c.P, m.kind, ic)}` +
     (num(m.temp) ? `<span class="temp" style="font-size:${ts}px;color:${tempColour(c.P, m.temp)}">${c.fmt(m.temp)}°</span>` : '') +
     `<div class="txt">${m.label ? `<span class="l1" style="font-size:${l1}px">${esc(m.label)}</span>` : ''}` +
@@ -5138,7 +5142,7 @@ function beachTiles(c, B, H0, level = 0, pad = 6, toParts = false) {
     const k = rel && !(tight && rk === 'cross_shore') ? `${c.t('wind_k')} <b style="color:${rel[1]}">${c.t(rel[0])}</b>` : c.t('wind_k');
     const gc = stripTone(P, 'gust', wd.gust_kmh);
     const g = num(wd.gust_kmh) ? `${c.t('gusts')} <b${gc ? ` style="color:${gc}"` : ''}>${c.spd(wd.gust_kmh)}</b>` : '';
-    tiles.push(tile(k, `${c.spd(wd.speed_kmh)}&nbsp;${c.t('kmh')}`, line(g, dir(wd.from_deg)), P.vent, wd.from_deg));
+    tiles.push(tile(k, `${c.spd(wd.speed_kmh)}&nbsp;${c.t('kmh')}`, line(g, dir(wd.from_deg)), windInk(P, 'wind', wd.speed_kmh), wd.from_deg));
   }
   if (onBaineCoast(B?.spot)) {
     const w = baineWindow(extremesOf(B), c.now);
@@ -7601,8 +7605,8 @@ function marineWind(whole) {
   const unit = c.knots ? c.t('marine_kn') : c.t('kmh');
   const written = (v) => Math.round(v * (c.knots ? WIND_UNITS.kn : WIND_UNITS[c.spdUnit])[0]), speed = (v) => `${c.fmt(written(v))}&nbsp;${unit}`;
   const tiles = [
-    num(mean) && beachTile(c, c.t('wind_k'), speed(mean), relWord(c, wind?.relative ?? O0?.wind_rel), c.P.vent),
-    num(gust) && beachTile(c, cap(c.t('gusts')), speed(gust), '', c.P.orange),
+    num(mean) && beachTile(c, c.t('wind_k'), speed(mean), relWord(c, wind?.relative ?? O0?.wind_rel), windInk(c.P, 'wind', mean)),
+    num(gust) && beachTile(c, cap(c.t('gusts')), speed(gust), '', windInk(c.P, 'gust', gust)),
     num(mean) && num(gust) && beachTile(c, c.t('marine_diff'), `${c.fmt(written(gust) - written(mean))}&nbsp;${unit}`, ''),
     num(H0?.wind_wave_height_m) && beachTile(c, c.t('part_wind'), `${c.fmt(H0.wind_wave_height_m, 1)} m`, ''),
   ].filter(Boolean);
@@ -7713,7 +7717,7 @@ function pageSurf(c) {
   // the tiles
   const tiles = [];
   if (num(sw.height_m)) tiles.push(beachTile(c, c.t('swell_k'), `${c.fmt(sw.height_m, 1)}&nbsp;m${num(sw.period_s) ? ` · ${c.fmt(sw.period_s)}&nbsp;s` : ''}`, [compassOf(c, sw.from_deg), num(power) ? `${c.fmt(power)}&nbsp;kW/m` : ''].filter(Boolean).join(' · '), P.texte, sw.from_deg));
-  if (num(wd.speed_kmh)) tiles.push(beachTile(c, c.t('wind_k'), `${c.spd(wd.speed_kmh)}&nbsp;${c.t('kmh')}`, [num(wd.gust_kmh) ? `${c.t('gusts')} ${c.spd(wd.gust_kmh)}` : '', relWord(c, rel)].filter(Boolean).join(' · '), P.vent, wd.from_deg));
+  if (num(wd.speed_kmh)) tiles.push(beachTile(c, c.t('wind_k'), `${c.spd(wd.speed_kmh)}&nbsp;${c.t('kmh')}`, [num(wd.gust_kmh) ? `${c.t('gusts')} ${c.spd(wd.gust_kmh)}` : '', relWord(c, rel)].filter(Boolean).join(' · '), windInk(P, 'wind', wd.speed_kmh), wd.from_deg));
   const tn = tideAtTime(B, c.now), nx = extremesOf(B).find((e) => e.time_utc > c.now);
   const trend = marineTrend(nx, H0);
   if (num(tn)) tiles.push(beachTile(c, c.t('tide'), `${tn > 0 ? '+' : ''}${c.fmt(tn, 1)}&nbsp;m`, [trend === 'rising' ? c.t('sf_rising') : trend === 'falling' ? c.t('sf_falling') : '', nx ? c.t(nx.kind === 'high' ? 'high_at' : 'low_at', { t: c.hm(nx.time_utc) }) : ''].filter(Boolean).join(' · ')));

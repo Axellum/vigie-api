@@ -5,9 +5,12 @@ from __future__ import annotations
 
 import re
 import shutil
+from typing import Any
 
 import pytest
 
+from . import test_card_sea as sea_page
+from . import test_card_surf_plage as tabs
 from .test_card_table_colours import contrast
 from .test_card_towns import run
 
@@ -74,3 +77,47 @@ return { cells: r.cells, glass: SKY.glass };
         assert (ink is not None) == (gust >= wind + 5)
         if ink:
             assert contrast(ink.group(1), drawn["glass"]) >= 4.5
+
+INKS = r"""return i.pairs.map(([kind, v]) => stripTone(PALETTES[i.theme], kind, v) || PALETTES[i.theme].texte);"""
+
+
+def tile_ink(page: str, label: str) -> str:
+    """The colour of the value of the tile named ``label``, its arrow included (the same)."""
+    found = re.search(rf'<div class="bt[^>]*><span class="k">{label}\b.*?</span><b class="v" style="color:(#[0-9A-Fa-f]{{6}})">(.*?)</b>', page)
+    assert found, label
+    assert set(re.findall(r'(?:stroke|fill)="(#[0-9A-Fa-f]{6})"', found.group(2))) <= {found.group(1)}
+    return found.group(1)
+
+
+@pytest.mark.parametrize("theme", ["dark", "light"])
+@pytest.mark.parametrize(("wind", "gust"), [(12, 15), (21, 30), (33, 64), (55, 80), (76, 90)])
+def test_the_tiles_of_the_sea_page_take_the_step_of_their_wind(theme: str, wind: int, gust: int) -> None:
+    """They were blue, and orange for any gust: 15 km/h and 90 km/h alike."""
+    def blown(answer: dict[str, Any]) -> dict[str, Any]:
+        for hour in answer["forecast"]["hours"]:
+            hour["wind"] = {**(hour.get("wind") or {}), "speed_kmh": wind, "gust_kmh": gust}
+        return answer
+
+    out = tabs.render(blown(tabs.beach()), dark=theme == "dark")
+    if theme == "dark":  # the page of the beach is drawn in the dark theme by its tests
+        out["page"] = sea_page.render(blown(sea_page.beach()))["page"]
+    mean_ink, gust_ink = run(INKS, {"theme": theme, "pairs": [["wind", wind], ["gust", gust]]})
+    # The page of the beach, its Surf tab, then Wind in knots and in km/h: the step is that of the km/h, whatever the unit written.
+    for page in ("page", "surf", "wind", "windKmh"):
+        if page in out:
+            assert tile_ink(out[page], "Vent") == mean_ink, page
+    for page in ("wind", "windKmh"):
+        assert tile_ink(out[page], "Rafales") == gust_ink, page
+
+
+def test_the_wind_of_a_weather_entity_takes_its_step_whatever_its_unit() -> None:
+    """The entity gives its speeds in the unit of the instance; one the card does not know has no colour, and is still written."""
+    moments = [[None, 40, 64], ["km/h", 40, 64], ["m/s", 11.2, 17.8], ["mph", 24.9, 39.8], ["kn", 21.6, 34.6], ["ft/s", 40, 64], ["km/h", 12, None]]
+    drawn = run(r"""
+const c = makeContext('fr', true, 480, null, { type: 'custom:vigie-card' });
+return i.moments.map(([windUnit, wind, gust]) => moment(c, { temp: 7, wind, gust, deg: 200, windUnit }));
+""", {"moments": moments})  # fmt: skip
+    third, fifth, plain = run(INKS, {"theme": "dark", "pairs": [["wind", 40], ["gust", 64], ["wind", 0]]})
+    inks = [re.findall(r'<b style="color:(#[0-9A-Fa-f]{6})">([^<]+)</b>', page.split('class="vent"')[1]) for page in drawn]
+    assert [[ink for ink, _ in pair] for pair in inks] == [[third, fifth]] * 5 + [[plain, plain], [plain]]
+    assert [said for _, said in inks[5]] == ["40", "64"]
