@@ -5,6 +5,7 @@
 #   bash scripts/cloud_setup.sh       the API, its tests and ruff, in .venv/
 #   bash scripts/cloud_setup.sh ha    also the tests of the Home Assistant integration, in .venv-ha/ (Python 3.14)
 #
+# The tests that draw the card also need Node.js, which a cloud session has: without it they are skipped or fail.
 # It reaches PyPI, Ubuntu's archive when the machine has no Python 3.12 or 3.13, and GitHub for Python 3.14 (`ha`).
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."

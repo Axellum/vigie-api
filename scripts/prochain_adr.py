@@ -35,7 +35,7 @@ def next_number(taken: set[int]) -> int:
 
 
 def repository(remote: str) -> str:
-    """``owner/name`` out of the address of a git remote, whatever its host (a cloud session's goes through a local proxy)."""
+    """``owner/name`` out of the address of a git remote, whatever its host (a cloud session may go through a proxy)."""
     match = re.search(r"([^/:]+/[^/]+?)(?:\.git)?/?$", remote.strip())
     if match is None:
         raise ValueError(f"no owner/name in the remote {remote!r}")

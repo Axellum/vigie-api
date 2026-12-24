@@ -146,7 +146,7 @@ def test_adr_numbers_come_from_the_file_names_and_the_next_one_follows_the_highe
         "https://github.com/Axellum/vigie-api.git",
         "https://github.com/Axellum/vigie-api\n",
         "github.com:Axellum/vigie-api.git",
-        "http://127.0.0.1:41234/git/Axellum/vigie-api",  # a cloud session's remote is a local proxy
+        "http://127.0.0.1:41234/git/Axellum/vigie-api",  # behind a proxy, as a cloud session may be
     ],
 )
 def test_the_repository_is_read_from_its_remote_whatever_the_host(remote: str) -> None:
