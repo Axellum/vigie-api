@@ -757,6 +757,15 @@ database for 30 days. "No flash" is only written of a layer that was read, with 
 ([ADR 0117](decisions/0117-the-three-additions-at-once-in-the-learned-rain.md); `app/services/rain_together.py`; `app/data/rain-model-together.md`). It needs the three others and asks nothing more:
 the change of the showers is 12 numbers a gauge in the file the gateway already gives.
 
+`VIGIE_RAIN_SIX_HOURS_SHADOW=1`, with the two forecasts above, goes on to 6 hours, in the same files
+([ADR 0118](decisions/0118-the-learned-rain-up-to-six-hours.md); `app/services/rain_six_hours.py`, `app/services/hourly_ahead.py`; `app/data/rain-model-six-hours.md`):
+
+| Source | What is read | How often | Volume |
+| --- | --- | --- | --- |
+| **DWD ICON-D2-RUC** (`dwd_rain_forecast`) | The quarters of an hour of the same runs from 4 hours to 9 hours and a half | Each run, once its first four hours were read: 23 requests more, 936 a day in all | About 250 MB a day more; 16 MB a run in memory instead of 7 |
+| **vigie-meteo gateway** (`meteofrance_radar`) | `GET /v1/shortterm/grid`: the last two hours of the same runs of AROME-PI | The same, 8 requests more | None to Météo-France; 10 MB a run in memory instead of 7 |
+| **Météo-France AROME, 0.025 degree** (`meteofrance_rain_field`), the WCS the forecast rain map reads | The rain of each hour the next images look at, from 1 hour and a half to 7 hours after them | Eight hours when a run comes, 3 hours and a half to 4 hours after its own, then one an hour until the next run, 3 hours later: about 100 requests a day with those that come too early, spaced and counted with those of the maps; again ten minutes later when an hour is not published yet | 9 MB in memory at most |
+
 ## Learned minimum of the next days in France (worked out in shadow, off by default, shown to nobody)
 
 `VIGIE_DAILY_MINIMUM_SHADOW=1` works out, four times a day, the lowest temperature of each of the next three days at 279 public stations

@@ -102,25 +102,32 @@ class DwdRainForecastCollector(BaseCollector[Forecast]):
             http_client=http_client,
         )
 
-    async def run(self, run: int, quarters: int) -> Forecast:
-        """The run started at ``run``. Another one is not an answer: ``CollectorUnavailableError``.
+    async def run(self, run: int, quarters: int, after: int = 0) -> Forecast:
+        """The run started at ``run``, up to its ``quarters``-th quarter of an hour; only what comes after the first ``after`` ones when they were read before. Another run is not
+        an answer: ``CollectorUnavailableError``.
 
         Nothing is asked when a whole run does not fit in the budget: the requests of a read cut short would be lost."""
         quota = self.budget.status(clock.monotonic())
-        if quota is not None and any(limit.budget - limit.used < quarters for limit in quota.limits):
+        if quota is not None and any(limit.budget - limit.used < quarters - after + bool(after) for limit in quota.limits):
             raise CollectorUnavailableError("a whole run of ICON-D2-RUC does not fit in what is left of the budget")
-        fetched = await self.fetch_ex(force_refresh=True, run=run, quarters=quarters)
+        fetched = await self.fetch_ex(force_refresh=True, run=run, quarters=quarters, after=after)
         if fetched.stale:
             raise CollectorUnavailableError(self.last_error or "the DWD's open data server did not answer")
         return fetched.value
 
     async def _collect(self, client: httpx.AsyncClient, **kwargs: Any) -> Forecast:
-        run: int = kwargs["run"]
+        run, after = int(kwargs["run"]), int(kwargs["after"])
         total, blocks = np.zeros(CELLS), []
-        for k in range(1, kwargs["quarters"] + 1):  # one at a time: nothing waits for them
+        if after:  # what had fallen by then is asked again: only the blocks of a run are kept, not its cells
+            minutes = after * QUARTER_S // 60
+            total = await clock.run_blocking(decode_total, await self._file(client, run, minutes), run, minutes)
+        for k in range(after + 1, kwargs["quarters"] + 1):  # one at a time: nothing waits for them
             minutes = k * QUARTER_S // 60
-            response = await self._get_capped(client, file_url(run, minutes), max_bytes=MAX_BYTES)
-            response.raise_for_status()
-            total, rain = await clock.run_blocking(quarter, response.content, run, minutes, total)
+            total, rain = await clock.run_blocking(quarter, await self._file(client, run, minutes), run, minutes, total)
             blocks.append(rain)
-        return Forecast(run, np.stack(blocks))
+        return Forecast(run + after * QUARTER_S, np.stack(blocks))
+
+    async def _file(self, client: httpx.AsyncClient, run: int, minutes: int) -> bytes:
+        response = await self._get_capped(client, file_url(run, minutes), max_bytes=MAX_BYTES)
+        response.raise_for_status()
+        return response.content

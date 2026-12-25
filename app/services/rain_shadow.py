@@ -20,6 +20,9 @@ ICON-D2-RUC forecast (``app/services/rain_forecasts.py``, ADR 0115), and added t
 With ``VIGIE_RAIN_TOGETHER_SHADOW`` on besides both of them, a last calculation is told of all that at once, and of whether the showers on their way grow
 or fade (``app/services/rain_together.py``, ADR 0117). It reads nothing more: what the two others were told, and the numbers the gateway adds to its file.
 
+With ``VIGIE_RAIN_SIX_HOURS_SHADOW`` on besides ``VIGIE_RAIN_FORECASTS_SHADOW``, the chances of five windows from 90 minutes to 6 hours are worked out too
+(``app/services/rain_six_hours.py``, ADR 0118), from the rest of the same runs and from the hours of AROME (``hourly_ahead.py``).
+
 What is missing stays missing: without the five rains of the last 30 minutes (after a start, or a package that did not come), or
 without the image, that image has no file.
 """
@@ -44,9 +47,10 @@ from app import clock
 from app.collectors.meteofrance_obs import GroundReading, MeteoFranceObsCollector, latest_6min_utc
 from app.collectors.meteofrance_radar import MeteoFranceRadarCollector
 from app.collectors.noaa_gfs import Hour
-from app.services import rain_aloft, rain_forecasts, rain_model, rain_together
+from app.services import rain_aloft, rain_forecasts, rain_model, rain_six_hours, rain_together
 from app.services.forecasts_ahead import ForecastsAhead, Runs
 from app.services.gfs_ahead import GfsAhead
+from app.services.hourly_ahead import HourlyAhead
 from app.services.shadow_files import ShadowFiles, beside_the_database
 from app.services.station_wind import names
 
@@ -56,6 +60,7 @@ ENV_FLAG = "VIGIE_RAIN_MODEL_SHADOW"
 ALOFT_FLAG = "VIGIE_RAIN_ALOFT_SHADOW"
 FORECASTS_FLAG = "VIGIE_RAIN_FORECASTS_SHADOW"
 TOGETHER_FLAG = "VIGIE_RAIN_TOGETHER_SHADOW"
+SIX_HOURS_FLAG = "VIGIE_RAIN_SIX_HOURS_SHADOW"
 CHECK_EVERY_S = 30.0
 SLOT_S = 360
 KEEP_SLOTS_S = 3600
@@ -75,6 +80,11 @@ def enabled(env: Optional[Mapping[str, str]] = None, flag: str = ENV_FLAG) -> bo
 
 def _as_bytes(chances: np.ndarray) -> np.ndarray:
     return np.rint(chances * PROBABILITY_SCALE).astype(np.uint8)
+
+
+def _as_tenths(rain_mm: np.ndarray) -> np.ndarray:
+    """Tenths of a millimetre in one byte: 254 is 25.4 mm or more, 255 a rain nobody forecasts."""
+    return np.where(np.isfinite(rain_mm), np.rint(np.clip(np.nan_to_num(rain_mm) * 10, 0, 254)), 255).astype(np.uint8)
 
 
 @dataclass(frozen=True)
@@ -164,12 +174,14 @@ class RainShadowPilot:
         sky: Optional[GfsAhead] = None,
         forecasts: Optional[ForecastsAhead] = None,
         together: bool = False,
+        hourly: Optional[HourlyAhead] = None,
     ) -> None:
         self.radar = radar
         self.stations = stations
         self.sky = sky  # the air above, and the rain forecast by two models: without them, the first calculation alone
         self.forecasts = forecasts
-        self.together = together  # whether a last calculation is told of both at once
+        self.together = together  # whether another calculation is told of both at once
+        self.hourly = hourly  # the hours of AROME, for the calculation that goes to six hours: without them, it is not worked out
         self.files = ShadowFiles(beside_the_database("rain-shadow")) if files is None else files
         self.memory = StationMemory()
         stations.on_ground = self.memory.keep  # every read of the package feeds the memory, whoever asked for it
@@ -183,7 +195,7 @@ class RainShadowPilot:
     def start(self) -> None:
         if self._task is None or self._task.done():
             self._task = asyncio.get_running_loop().create_task(self._loop())
-        for ahead in (self.sky, self.forecasts):
+        for ahead in (self.sky, self.forecasts, self.hourly):
             if ahead is not None:
                 ahead.start()
 
@@ -193,7 +205,7 @@ class RainShadowPilot:
             with contextlib.suppress(asyncio.CancelledError):
                 await self._task
             self._task = None
-        for ahead in (self.sky, self.forecasts):
+        for ahead in (self.sky, self.forecasts, self.hourly):
             if ahead is not None:
                 await ahead.stop()
 
@@ -268,6 +280,7 @@ class RainShadowPilot:
         self._add(radar.epoch, stored, "forecasts", "the rain forecasts were", lambda: self._forecasts(ahead(), radar.epoch, chances))
         if self.together:
             self._add(radar.epoch, stored, "together", "the three additions at once were", lambda: self._together(radar, x, above(), ahead()))
+        self._add(radar.epoch, stored, "six_hours", "the six hours were", lambda: self._six_hours(radar, x, chances))
         return True
 
     def _add(self, epoch: int, stored: dict[str, Any], name: str, what: str, work: Callable[[], dict[str, Any]]) -> None:
@@ -337,3 +350,20 @@ class RainShadowPilot:
             runs, french, german = ahead
             out["chances_together"] = _as_bytes(rain_together.corrected(first, radar.epoch - runs.run, french, german))
         return out
+
+    def _six_hours(self, radar: RadarInputs, x: np.ndarray, chances: np.ndarray) -> dict[str, Any]:
+        runs = None if self.forecasts is None or self.hourly is None else self.forecasts.at(radar.epoch, further=True)
+        if runs is None or self.hourly is None:
+            return {}
+        run, hours = self.hourly.at(radar.epoch) or (0, None)  # none for a while after a start: AROME-PI and ICON-D2-RUC alone, and the file says so
+        around, n = rain_forecasts.Around(radar.points.lat, radar.points.lon), len(radar.points.lat)
+        near = [rain_forecasts.forecast_inputs(around, forecast, radar.epoch, n) for forecast in (runs.french, runs.german)]
+        ahead = np.stack([rain_six_hours.read(around, forecast, radar.epoch, n) for forecast in (runs.french, runs.german, hours)], axis=1)
+        told = rain_six_hours.probabilities(x, chances, radar.epoch - runs.run, near, ahead)
+        return {
+            "chances_six_hours": _as_bytes(told),
+            "forecast_six_hours": _as_tenths(rain_six_hours.forecast_shown(ahead)),
+            "six_hours_run": runs.run,
+            "six_hours_german": runs.german is not None,
+            "six_hours_hourly_run": run,
+        }
