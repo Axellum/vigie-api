@@ -647,6 +647,8 @@ expérimentale `GET /v1/experimental/prealert` (non officielle, pour les testeur
 La façon dont une exécution devient des niveaux (jours locaux à UTC+3, le quantile à 90 % des points de grille d'une province, les seuils figés le 25/10/2026 dans
 `app/data/prealert-tr-thresholds.json`) est dans les docstrings de `app/prealert/gfs.py` et `app/prealert/levels.py` ; les lignes vont dans la
 table `prealert_tr_levels` de la base de données. `tools/backtest_prealert_tr.py` calcule la même chose sur des exécutions passées des archives AWS.
+Stocker une exécution efface les exécutions plus anciennes de plus de 120 jours (`VIGIE_PREALERT_TR_KEEP_DAYS`, `0` garde tout), ce qui laisse
+les 12 semaines au plus de la phase fantôme de l'ADR 0011 et le temps de la noter.
 
 
 ## Éclairs vus par Meteosat (lus en ombre, coupés par défaut, montrés à personne)
