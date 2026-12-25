@@ -264,6 +264,9 @@ def test_keep_days_is_read_from_the_environment(tmp_path: Path, monkeypatch: pyt
     assert keep_days_from_env({"VIGIE_PREALERT_TR_KEEP_DAYS": "0"}) == 0
     assert keep_days_from_env({"VIGIE_PREALERT_TR_KEEP_DAYS": "-5"}) == 0
     assert keep_days_from_env({"VIGIE_PREALERT_TR_KEEP_DAYS": "a year"}) == 120
+    assert keep_days_from_env({"VIGIE_PREALERT_TR_KEEP_DAYS": "999999999"}) == 36_500
+    huge = ShadowStore(tmp_path / "huge.db", keep_days=999_999_999)
+    assert huge.save(_rows("2026-10-25T00:00Z")) == 0 and huge.runs() == ["2026-10-25T00:00Z"]
     monkeypatch.setenv("VIGIE_PREALERT_TR_KEEP_DAYS", "7")
     assert ShadowStore(tmp_path / "shadow.db").keep_days == 7
 

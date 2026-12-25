@@ -59,6 +59,7 @@ RETRY_WAITS_S = (5.0, 20.0, 60.0, 180.0)
 KEEP_DAYS_ENV = "VIGIE_PREALERT_TR_KEEP_DAYS"
 # The shadow phase of ADR 0011 lasts 12 weeks at most (84 days): the rest is time to score it.
 DEFAULT_KEEP_DAYS = 120
+MAX_KEEP_DAYS = 36_500  # beyond it the date arithmetic overflows and nothing is stored any more
 RUN_FORMAT = "%Y-%m-%dT%H:%MZ"  # a run as stored: one width, so the text order is the time order
 
 
@@ -75,7 +76,7 @@ def keep_days_from_env(env: Optional[dict[str, str]] = None) -> int:
         value = int(raw) if raw else DEFAULT_KEEP_DAYS
     except ValueError:
         return DEFAULT_KEEP_DAYS
-    return max(0, value)
+    return min(max(0, value), MAX_KEEP_DAYS)
 
 
 @dataclass(frozen=True)
@@ -233,7 +234,7 @@ class ShadowStore:
     def __init__(self, db_path: Optional[str | Path] = None, keep_days: Optional[int] = None) -> None:
         from app.services.storage_wal import default_db_path
 
-        self.keep_days = keep_days_from_env() if keep_days is None else max(0, keep_days)
+        self.keep_days = keep_days_from_env() if keep_days is None else min(max(0, keep_days), MAX_KEEP_DAYS)
         self.db_path = default_db_path() if db_path is None else Path(db_path)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         with self._connect() as conn:
