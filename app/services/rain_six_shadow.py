@@ -23,14 +23,10 @@ from typing import Optional
 
 import numpy as np
 
-from app import clock
-from app.collectors.meteofrance_weather import MeteoFranceWeatherCollector
-from app.collectors.weather import OpenMeteoCollector
 from app.services import daily_minimum as dm
 from app.services import rain_six_models as six
 from app.services.rain_mean_shadow import KEEP_DAYS, RAIN, TURNS_UTC
-from app.services.shadow_files import ShadowFiles
-from app.services.station_turns import Answers, StationTurns, flag_is_on, request, turn_of
+from app.services.station_turns import Answers, OneByOne, flag_is_on
 
 log = logging.getLogger(__name__)
 
@@ -89,37 +85,12 @@ def same_run(rain: np.ndarray, before: np.ndarray, was_used: np.ndarray) -> np.n
     return told_apart & ((rain == before) | ~both).all(axis=(1, 2))
 
 
-class RainSixPilot(StationTurns):
+class RainSixPilot(OneByOne):
     """Works out and stores the chances while the application runs."""
 
     about, what = "rain of six models", "their forecast"
     folder, turns_utc, keep_days = "rain-six-shadow", TURNS_UTC, KEEP_DAYS
-
-    def __init__(self, french: MeteoFranceWeatherCollector, world: OpenMeteoCollector, files: Optional[ShadowFiles] = None) -> None:
-        super().__init__(french, world, files)
-        self._turn: Optional[int] = None
-        self._answers: dict[tuple[str, int], bytes] = {}  # of the turn in progress: only what is missing is asked again
-        self._down: set[str] = set()  # models that failed at this attempt: not asked for the other places
-
-    async def check(self) -> bool:
-        turn = turn_of(clock.wall(), self.turns_utc)
-        if turn != self._turn:
-            self._turn, self._answers = turn, {}
-        self._down.clear()
-        return await super().check()
-
-    async def ask(self, places: dm.Places, part: slice) -> tuple[bytes, ...]:
-        """The answer of each model, empty when it could not be read."""
-        for source in six.SOURCES:
-            if source in self._down or (source, part.start) in self._answers:
-                continue
-            server = self.french if source == dm.FRENCH else self.world
-            try:
-                self._answers[source, part.start] = await server.hours_of_places(request(places, part, RAIN, (source,), FORECAST_DAYS))
-            except Exception as error:  # a model that is missing does not stop the others
-                self._down.add(source)
-                log.debug("%s, in shadow: %s was not read (%s)", self.about, source, self.redact(f"{type(error).__name__}: {error}"))
-        return tuple(self._answers.get((source, part.start), b"") for source in six.SOURCES)
+    sources, variable, forecast_days = six.SOURCES, RAIN, FORECAST_DAYS
 
     def told(self, turn: int, places: dm.Places) -> Optional[Told]:
         """What a turn stored, or ``None`` without a file that can be read, of these models at these places."""
@@ -149,7 +120,7 @@ class RainSixPilot(StationTurns):
             except Exception:  # not the hours of these places, in one part: nothing is taken from the others, and the five other models go on
                 rain[i] = np.nan
         heard = np.isfinite(rain).any(axis=(1, 2))
-        self._answers = {key: said for key, said in self._answers.items() if heard[six.SOURCES.index(key[0])]}
+        self.keep_only({source for i, source in enumerate(six.SOURCES) if heard[i]})
         last = next((found for found in (self.told(turn - 3600 * hours, places) for hours in TURNS_BACK) if found is not None), None)
         waited = ~heard if last is None else ~heard & last.heard  # one that was silent already is not waited for again
         if not heard.any() or (waited.any() and read_utc - turn < PATIENCE_S):
@@ -188,4 +159,4 @@ class RainSixPilot(StationTurns):
             chance=chance.astype(np.float32),
             seconds=time.perf_counter() - started,
         )
-        self._answers = {}
+        self.keep_only(set())

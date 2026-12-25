@@ -1,0 +1,2 @@
+- **The temperature of the next five days as the mean of seven models, in shadow, off by default** (`VIGIE_TEMPERATURE_MEAN_SHADOW=1`, ADR 0124): worked out four times a day at 279 public stations, each model brought to the
+  height of the station first, and stored beside the temperature that is served, to be judged over more than a season. Served to nobody. The list of the models is one setting (`VIGIE_TEMPERATURE_MEAN_MODELS`).

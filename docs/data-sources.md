@@ -273,6 +273,14 @@ from the Internet, like `POST /v1/zones` and `POST /v1/simulate`, so put the ins
 
 The cells of the 600 most populous towns of the list above are also read ahead for `GET /v1/points`, from the self-hosted Open-Meteo and the gateway only, never from the public API or MET Norway ([ADR 0087](decisions/0087-points-of-the-main-towns-read-ahead.md)): one pass every 14 minutes, whoever asked (since 2026-12-20: the entries it reads are held in the caches only while passes read them), on an instance that has its own Open-Meteo. A pass reads again what has expired (the "now" part every 15 minutes, the daily part every hour, the hourly part every 6 hours): about 600 requests of the "now" part per pass, and about 3,300 requests an hour in all with the other two parts (600 cells x 4.3 passes of the "now" part, 600 of the daily part, about 100 of the hourly part), all to our own instance, none in the public quota.
 
+## Fog measured by a near station
+
+`measured_fog` of `GET /v1/point` ([ADR 0123](decisions/0123-fog-measured-by-a-near-station.md); `app/services/measured_fog.py`) reads the
+visibility (`vv`) of Météo-France's 6-minute package, the one the wind of the stations comes from, read at most once every
+6 minutes for all. About 157 of its
+1,830 stations give it, never under 100 m. The nearest usable one is kept: 20 km at most, 50 m of altitude at most from the place,
+30 minutes old at most, air humid enough for fog, a value that is not frozen. It is a measure at the station, not a forecast.
+
 ## Wind measured by the ground stations of other countries
 
 `GET /v1/stations/wind` lists, beside Météo-France's 6-minute stations, the wind measured by the networks of other countries'
@@ -803,6 +811,20 @@ Change Canada](https://eccc-msc.github.io/open-data/en/licence/)).
 | **Self-hosted Open-Meteo** (`open_meteo_hd`) | The same, of `dwd_icon_eu`, `ecmwf_ifs`, `ncep_gfs013`, `ecmwf_aifs025_single` and `gem_global`, one model a request | The same | 120 a day; never the public API, even when the instance is down |
 
 The requests are those of a day when every model answers. One that has just gone silent is asked again, alone, every five minutes for half an hour. Then what it said at the last turn is taken, up to 24 hours old, and past that the calculation does without it.
+
+## Temperature as the mean of seven models in France (worked out in shadow, off by default, shown to nobody)
+
+`VIGIE_TEMPERATURE_MEAN_SHADOW=1` works out, four times a day, the temperature of each hour of the next five days at the same 279 stations, as the mean of seven models, and stores it beside the one that is served
+([ADR 0124](decisions/0124-the-temperature-as-the-mean-of-seven-models-in-shadow.md); `app/services/temperature_mean_shadow.py`). No request to a provider: both servers are the instance's own. The Open-Meteo has to copy the temperature of three models more:
+ECMWF's AIFS (`ecmwf_aifs025_single`, CC BY 4.0), Canada's GEM (`cmc_gem_gdps_15km`, [licence of Environment and Climate Change Canada](https://eccc-msc.github.io/open-data/en/licence/)) and the British global model
+(`ukmo_global_deterministic_10km`, CC BY-SA: the owner decides before it is copied). `VIGIE_TEMPERATURE_MEAN_MODELS` changes the list.
+
+| Source | What is read | How often | Requests |
+| --- | --- | --- | --- |
+| **vigie-meteo gateway** (`meteofrance_weather`) | `GET /v1/forecast`: the hourly temperature of `meteofrance_seamless` at the height of each station, today and the next six days, 50 stations a request | At 5, 11, 17 and 23 h UTC, eleven hours after each run | 24 a day |
+| **Self-hosted Open-Meteo** (`open_meteo_hd`) | The same, of `ecmwf_ifs`, `ncep_gfs013`, `dwd_icon_eu`, `ecmwf_aifs025_single`, `gem_global` and `ukmo_global_deterministic_10km`, one model a request, and of `best_match`, for what is served | The same | 168 a day; never the public API, even when the instance is down |
+
+One that has just gone silent is asked again, alone, every five minutes for half an hour. Then what it said at the last turn is taken; past 12 hours it counts for less, and from 30 hours on for nothing.
 
 ## The sky: aurora
 

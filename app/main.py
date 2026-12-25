@@ -633,6 +633,32 @@ def _make_rain_six_pilot() -> Optional[Any]:
 
 rain_six_pilot = _make_rain_six_pilot()
 
+
+def _make_temperature_mean_pilot() -> Optional[Any]:
+    """The temperature of the next days as the mean of several models, worked out in shadow and served to nobody (ADR 0124), when
+    ``VIGIE_TEMPERATURE_MEAN_SHADOW`` is on (read at start)."""
+    if os.environ.get("VIGIE_TEMPERATURE_MEAN_SHADOW") is None:  # nothing imported by an instance that never heard of it
+        return None
+    from app.services.temperature_mean import models_of
+    from app.services.temperature_mean_shadow import TemperatureMeanPilot, enabled
+
+    if not enabled():
+        return None
+    french, world = aggregator.meteofrance_weather, aggregator.open_meteo
+    if french is None or not world.self_hosted:
+        log.warning("VIGIE_TEMPERATURE_MEAN_SHADOW is on but the gateway or an Open-Meteo of our own is missing: nothing is worked out")
+        return None
+    try:
+        models = models_of()
+    except ValueError as error:
+        log.warning("%s: nothing is worked out", error)
+        return None
+    log.info("temperature of several models: the mean of %s is worked out in shadow, served to nobody", ", ".join(models))
+    return TemperatureMeanPilot(french, world, models=models)
+
+
+temperature_mean_pilot = _make_temperature_mean_pilot()
+
 # The count of the clients that ask each day, without knowing which (ADR 0085): off unless VIGIE_CLIENT_COUNT=1.
 client_counter = ClientCounter() if client_count_enabled() else None
 client_count_pilot = ClientCountPilot(client_counter) if client_counter is not None else None
@@ -686,6 +712,8 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         rain_mean_pilot.start()
     if rain_six_pilot is not None:
         rain_six_pilot.start()
+    if temperature_mean_pilot is not None:
+        temperature_mean_pilot.start()
     await _attach_ski_snowfall()
     preinitialize_open_meteo_metrics(aggregator.get_all_collectors())
     start_event_loop_lag_monitor()
@@ -707,6 +735,8 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
             await rain_mean_pilot.stop()
         if rain_six_pilot is not None:
             await rain_six_pilot.stop()
+        if temperature_mean_pilot is not None:
+            await temperature_mean_pilot.stop()
         if client_count_pilot is not None:
             await client_count_pilot.stop()  # writes what was counted since the last write
         await aggregator.aclose()

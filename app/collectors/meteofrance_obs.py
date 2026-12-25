@@ -23,6 +23,8 @@ Units in the upstream JSON package and how Vigie converts them:
 - ``u`` (percent, relative humidity at 2 m) -> ``humidity_pct`` (``int(round(u))``).
 - ``pmer`` (Pascal, sea-level pressure) -> ``pressure_hpa`` (``round(pmer / 100.0, 1)``).
 - ``rr_per`` (mm, precipitation over the last 6 minutes) -> ``precip_6m_mm`` (``round(rr_per, 1)``).
+- ``vv`` (m, horizontal visibility, never under 100 m in this package), given by about 157 stations of the 1,830 -> ``visibility_m``
+  of ``parse_visibility`` (ADR 0123), read from the same answer whether the station has an anemometer or not.
 
 Key configuration: reads ``VIGIE_METEOFRANCE_OBS_API_KEY`` first and falls back to ``VIGIE_METEOFRANCE_API_KEY`` when unset, so a
 single Météo-France portal token subscribed to both ``DPVigilance`` and ``DPPaquetObs`` works out of the box.
@@ -48,6 +50,11 @@ PAQUET_URL = "https://public-api.meteofrance.fr/public/DPPaquetObs/v2/paquet/sta
 KEY_ENV = "VIGIE_METEOFRANCE_OBS_API_KEY"
 FALLBACK_KEY_ENV = "VIGIE_METEOFRANCE_API_KEY"
 TTL_SECONDS = 360
+# Two equal measures farther apart than this are not in a row. Hours, not minutes: an instance that nobody asks for long still sees a
+# frozen sensor when it is read again and again.
+SAME_ROW_GAP_S = 3 * 3600
+# A measure dated further ahead than this comes from a wrong clock: kept, it would hide the station until that time.
+MAX_AHEAD_S = 5 * 60
 log = logging.getLogger(__name__)
 _KEY_SHAPE = re.compile(r"^[A-Za-z0-9._\-+/=]{16,}$")
 
@@ -94,6 +101,27 @@ class GroundReading(NamedTuple):
     temp_c: float
     humidity_pct: float
     wind_ms: float
+
+
+class VisibilityReading(NamedTuple):
+    """The visibility one station measured, with what tells fog from rain and a working sensor from a frozen one. ``None``: not given."""
+
+    station_id: str
+    measured_utc: int
+    lat: float
+    lon: float
+    visibility_m: int
+    humidity_pct: Optional[float]
+    precip_6m_mm: Optional[float]
+    same_since_utc: int  # the first measure in a row, as far as this instance saw, that gave this very visibility
+
+
+@dataclass(frozen=True)
+class Package:
+    """What one 6-minute package gives: the stations that measure the wind, and those that measure the visibility."""
+
+    readings: Readings
+    visibilities: tuple[VisibilityReading, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -248,7 +276,53 @@ def parse_ground(payload: Any) -> list[GroundReading]:
     return readings
 
 
-class MeteoFranceObsCollector(BaseCollector[Readings]):
+def parse_visibility(payload: Any) -> list[VisibilityReading]:
+    """Every station of the package that has a visibility, a position and a time, with or without an anemometer."""
+    readings: dict[str, VisibilityReading] = {}
+    for row in _extract_rows(payload):
+        raw_id = str(row.get("geo_id_insee") or "").strip()
+        measured_utc = _parse_iso_utc(row.get("validity_time"))
+        lat, lon = _position(row)
+        visibility = _between(row.get("vv"), 0.0, 100_000.0)
+        if not raw_id or measured_utc is None or lat is None or lon is None or math.isnan(visibility):
+            continue
+        station_id = raw_id.zfill(8)
+        prev = readings.get(station_id)
+        if prev is not None and prev.measured_utc >= measured_utc:
+            continue
+        humidity, rain = _between(row.get("u"), 0.0, 100.0), _between(row.get("rr_per"), 0.0, 100.0)
+        readings[station_id] = VisibilityReading(
+            station_id=station_id,
+            measured_utc=measured_utc,
+            lat=lat,
+            lon=lon,
+            visibility_m=int(round(visibility)),
+            humidity_pct=None if math.isnan(humidity) else humidity,
+            precip_6m_mm=None if math.isnan(rain) else rain,
+            same_since_utc=measured_utc,
+        )
+    return list(readings.values())
+
+
+def with_same_since(new: list[VisibilityReading], before: Mapping[str, VisibilityReading]) -> dict[str, VisibilityReading]:
+    """``new`` by station, each one dated from the first measure in a row that gave the same visibility, after ``before`` (the last
+    measures seen). Two measures more than ``SAME_ROW_GAP_S`` apart are not in a row: what happened between them is unknown."""
+    merged = dict(before)
+    for reading in new:
+        prev = before.get(reading.station_id)
+        if prev is not None and prev.measured_utc >= reading.measured_utc:
+            continue
+        if (
+            prev is not None
+            and prev.visibility_m == reading.visibility_m
+            and reading.measured_utc - prev.measured_utc <= SAME_ROW_GAP_S
+        ):
+            reading = reading._replace(same_since_utc=prev.same_since_utc)
+        merged[reading.station_id] = reading
+    return merged
+
+
+class MeteoFranceObsCollector(BaseCollector[Package]):
     """Latest 6-minute observations of Météo-France ground stations (``DPPaquetObs/v2``)."""
 
     # Told of every package read, whoever asked for it (the learned rain in shadow, ADR 0113); ``None``: nobody listens.
@@ -269,12 +343,22 @@ class MeteoFranceObsCollector(BaseCollector[Readings]):
         )
         self._key = api_key
         self.secrets = (api_key,)
+        self._visibility: dict[str, VisibilityReading] = {}  # the last measure of each station, to see a frozen sensor
 
     async def fetch_latest(self, force_refresh: bool = False) -> LatestStations:
         res = await self.fetch_ex(cache_key="infrahoraire_6m", force_refresh=force_refresh)
-        return LatestStations(readings=res.value, stale=res.stale)
+        return LatestStations(readings=res.value.readings, stale=res.stale)
 
-    async def _collect(self, client: httpx.AsyncClient, **kwargs: Any) -> Readings:
+    async def fetch_visibility(self) -> tuple[tuple[VisibilityReading, ...], bool]:
+        """The visibility of the stations and whether the package is stale: the package of ``fetch_latest``, no request more."""
+        res = await self.fetch_ex(cache_key="infrahoraire_6m")
+        return res.value.visibilities, res.stale
+
+    def held_visibility(self) -> tuple[VisibilityReading, ...]:
+        """The last measure seen of each station, however old: for who checks their time."""
+        return tuple(self._visibility.values())
+
+    async def _collect(self, client: httpx.AsyncClient, **kwargs: Any) -> Package:
         headers = {"apikey": self._key, "Accept": "application/json"}
         slot = latest_6min_utc()
         for attempt in range(2):
@@ -293,5 +377,8 @@ class MeteoFranceObsCollector(BaseCollector[Readings]):
                     self.on_ground(parse_ground(payload))
                 except Exception:  # an experiment that fails takes nothing from the answer
                     log.warning("the listener of the station package failed", exc_info=True)
-            return readings
+            latest = clock.wall() + MAX_AHEAD_S
+            seen = [r for r in parse_visibility(payload) if r.measured_utc <= latest]
+            self._visibility = with_same_since(seen, self._visibility)
+            return Package(readings=readings, visibilities=tuple(self._visibility[r.station_id] for r in seen))
         raise RuntimeError("unreachable")
