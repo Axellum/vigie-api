@@ -252,7 +252,8 @@ def kept_answer_usable(kept: Optional[CacheEntry[Any]], now: float) -> bool:
 
 
 async def get_for_a_shadow(collector: "BaseCollector[Any]", client: httpx.AsyncClient, url: str, params: Mapping[str, str]) -> httpx.Response:
-    """GET our own instance for what is worked out in shadow and served to nobody (ADR 0116).
+    """GET our own instance for what is worked out in shadow and served to nobody (ADR 0116), or for a value the answer can do without (the
+    European chance of rain, ADR 0119).
 
     The reads of the visitors come first: nothing is sent while they leave the instance aside, and a late or failed answer here does not leave
     it aside for them. The public API is never asked, and the variables an answer lacks are the caller's to see."""

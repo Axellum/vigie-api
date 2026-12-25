@@ -68,6 +68,7 @@ from app.collectors.named_models import (
     with_named_now,
 )
 from app.collectors.open_meteo_hosts import get_for_a_shadow, get_open_meteo, public_fallback_withheld
+from app.collectors.rain_chance import asks_rain_chance, rain_chance_params, with_rain_chance
 from app.collectors.weights import open_meteo_weight
 from app.models.schemas import (
     CodeHourly,
@@ -1021,6 +1022,8 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
         )
         resp.raise_for_status()
         payload = resp.json()
+        if model is None and self.self_hosted and asks_rain_chance(part, float(kwargs["lat"]), float(kwargs["lon"])):
+            payload = await self._with_european_rain_chance(client, part, params, payload)
         if part == "daily":
             return self.parse_daily(payload)
         if part == "hourly":
@@ -1034,6 +1037,19 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
             # A model asked by its name that has no current temperature here is not a failure of Open-Meteo: the circuit breaker,
             # shared with ``best_match``, must not open for it. The answer is kept as "nothing", and ``best_match`` gives the weather.
             return {"utc_offset_s": None, "current": None, "rain_next_60m": None, "rain_next_60m_start_utc": None}
+
+    async def _with_european_rain_chance(
+        self, client: httpx.AsyncClient, part: str, params: Mapping[str, str], payload: dict[str, Any]
+    ) -> dict[str, Any]:
+        """``payload`` with ECMWF's chance of rain (``app/collectors/rain_chance.py``, ADR 0119), asked of our own instance only.
+
+        ``payload`` as it is when that read fails: the weather never waits for another provider nor fails for this one value."""
+        try:
+            chance = (await get_for_a_shadow(self, client, self.BASE_URL, rain_chance_params(part, params))).json()
+        except Exception as exc:
+            log.info("%s: the European chance of rain could not be read (%s)", self.provider_id, type(exc).__name__)
+            return payload
+        return with_rain_chance(part, payload, chance)
 
     @staticmethod
     def _with_named_model(
