@@ -172,6 +172,13 @@ CREDITS: dict[str, Credit] = {
             "ours",
         ),
         Credit(
+            "rain_of_several_models",
+            "Several models (through Open-Meteo), rain of the next days in France",
+            "Rain of the next days in France: worked out by Vigie from the forecasts of Météo-France (Licence Ouverte 2.0), ECMWF (CC BY 4.0), "
+            "NOAA and Deutscher Wetterdienst (CC BY 4.0)",
+            "ours",
+        ),
+        Credit(
             "era5",
             "Copernicus ERA5 (through Open-Meteo Historical API)",
             "Clouds of past years: ERA5 reanalysis, generated using Copernicus Climate Change Service information 2026, counted by Vigie",

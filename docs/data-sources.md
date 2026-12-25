@@ -787,6 +787,15 @@ the change of the showers is 12 numbers a gauge in the file the gateway already 
 | **vigie-meteo gateway** (`meteofrance_weather`) | `GET /v1/forecast`: the hourly temperature of `meteofrance_seamless`, today and the next three days, 50 stations a request, at the height of each | At 3, 9, 15 and 21 h UTC, nine hours after each run; after a failure every five minutes, for two hours | 24 a day |
 | **Self-hosted Open-Meteo** (`open_meteo_hd`) | The same, of `ecmwf_ifs`, `ncep_gfs013` and `dwd_icon_eu` | The same | 24 a day; never the public API, even when the instance is down |
 
+## Rain of the next days in France told by several models (off by default)
+
+`VIGIE_RAIN_MEAN=1`: the rain of tomorrow to the fifth day ([ADR 0125](decisions/0125-the-rain-of-the-next-days-told-by-several-models.md); `app/collectors/rain_mean.py`).
+
+| Source | What is read | How often | Requests |
+| --- | --- | --- | --- |
+| **vigie-meteo gateway** (`meteofrance_weather`) | 25 hours more of the hourly part of `meteofrance_seamless` | With the days of the point | None more |
+| **Self-hosted Open-Meteo** (`open_meteo_hd`) | `hourly=precipitation,snowfall,weather_code,cloud_cover` of `best_match`, `ecmwf_ifs`, `ncep_gfs013` and `dwd_icon_eu`, 8 days | Once an hour at most by cell of 0.05°, kept 6 hours when it cannot be read again | One by cell; never the public API |
+
 ## Mean of several models for the rain in France (worked out in shadow, off by default, shown to nobody)
 
 `VIGIE_RAIN_MEAN_SHADOW=1` works out, four times a day, the rain of each three hours of the next five days at the same 279 stations, as the plain mean of
