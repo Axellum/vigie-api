@@ -122,13 +122,14 @@ def _pick(item: Any, keys: tuple[str, ...]) -> dict[str, Any]:
 
 def town_weather(place: Any) -> dict[str, Any] | None:
     """What the card draws of a place of ``/v1/points``: now, the rain of the hour, the hours and the days; ``None`` for a place
-    the API could not read (``current`` null)."""
-    if not isinstance(place, dict) or not isinstance(place.get("current"), dict):
+    the API could not read (``current`` null and no day). In a long outage the days to come may be there without "now", which is
+    then empty."""
+    if not isinstance(place, dict) or not (isinstance(place.get("current"), dict) or place.get("daily")):
         return None
     nowcast = place.get("rain_nowcast")
     return {
         "utc_offset_s": place.get("utc_offset_s"),
-        "current": _pick(place["current"], CURRENT_FIELDS),
+        "current": _pick(place.get("current"), CURRENT_FIELDS),
         "rain_nowcast": _pick(nowcast, NOWCAST_FIELDS) if isinstance(nowcast, dict) else None,
         "hourly": [_pick(h, HOUR_FIELDS) for h in place.get("hourly") or [] if isinstance(h, dict)][:HOURS],
         "daily": [_pick(d, DAY_FIELDS) for d in place.get("daily") or [] if isinstance(d, dict)][:DAYS],

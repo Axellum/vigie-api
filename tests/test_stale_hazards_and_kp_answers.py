@@ -125,7 +125,7 @@ def test_a_stale_kp_is_served_up_to_one_kp_interval(age_s: int, kp: Any, world: 
 
 def test_while_every_source_answers_the_answers_read_as_before(world: World) -> None:
     point = world.client.get(POINT_NEAR_GREAT_SITKIN).json()
-    new_point_fields = {"hazards_sources_stale"}
+    new_point_fields = {"hazards_sources_stale", "current_age_s", "daily_age_s"}
     assert list(point) == [name for name in PointResponse.model_fields if name not in new_point_fields]
     assert list(point["space_weather"]) == ["solar_kp", "solar_storm_level", "gps_degraded", "hf_radio_blackout_risk", "attribution"]
     assert point["hazards_coverage"] == "complete" and point["hazards_sources_ok"] == point["hazards_sources_total"] == 9

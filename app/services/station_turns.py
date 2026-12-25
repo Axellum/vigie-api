@@ -105,6 +105,7 @@ class OneByOne(StationTurns):
     """Asks each model alone, so that one that is missing does not stop the others, and asks again only for what is missing (ADR 0122)."""
 
     sources: tuple[str, ...]
+    at_the_gateway: Collection[str] = frozenset({dm.FRENCH})  # our own Open-Meteo has the others
     variable: str
     forecast_days: int
 
@@ -126,7 +127,7 @@ class OneByOne(StationTurns):
         for source in self.sources:
             if source in self._down or (source, part.start) in self._answers:
                 continue
-            server = self.french if source == dm.FRENCH else self.world
+            server = self.french if source in self.at_the_gateway else self.world
             try:
                 asked = request(places, part, self.variable, (source,), self.forecast_days)
                 self._answers[source, part.start] = await server.hours_of_places(asked)

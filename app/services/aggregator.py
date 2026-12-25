@@ -26,7 +26,7 @@ import threading
 import time
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Awaitable, Literal, Optional, TypeVar
 
@@ -323,6 +323,7 @@ from app.services.vigilance_archive import VigilanceArchive
 from app.services.watch import SourceReads, build_status, candidate_ids, parse_window_days
 
 T = TypeVar("T")
+Block = TypeVar("Block", MarineConditions, AirQualityStatus, FloodRiskStatus)
 
 log = logging.getLogger(__name__)
 
@@ -350,6 +351,11 @@ FLOOD_POINT_WAIT_S = 0.6
 HAZARD_STALE_MAX_AGE_S: dict[str, int] = {"usgs_volcano_gvp": 24 * 3600}
 HAZARD_STALE_MAX_AGE_DEFAULT_S = 6 * 3600
 SPACE_WEATHER_STALE_MAX_AGE_S = 3 * 3600
+# The oldest answer whose "now" is still given as the current weather, and whose warning (sea, air) still raises the level: ours, the
+# ceiling of the hazards.
+CURRENT_STALE_MAX_AGE_S = 6 * 3600
+# The oldest answer of the sea, the air and the rivers still served (marked stale, with its age): ours.
+BLOCK_STALE_MAX_AGE_S = 24 * 3600
 
 
 def _hazard_inputs(
@@ -423,6 +429,42 @@ def _seen_now(hazards: Sequence[HazardAlert], stale_by_id: Mapping[str, StaleSou
 def _stale_properties(source: Optional[StaleSource]) -> dict[str, Any]:
     """``stale`` and ``fetched_age_s`` of a hazard whose record comes from a source served stale; nothing for any other."""
     return {} if source is None else {"stale": True, "fetched_age_s": source.fetched_age_s}
+
+
+def _past_now(block: MarineConditions | AirQualityStatus) -> bool:
+    """Whether the answer a block comes from is too old to say how things are now (``CURRENT_STALE_MAX_AGE_S``)."""
+    return (block.fetched_age_s or 0) > CURRENT_STALE_MAX_AGE_S
+
+
+def _servable(block: Optional[Block]) -> Optional[Block]:
+    """The block, or ``None`` when the answer it comes from is older than ``BLOCK_STALE_MAX_AGE_S``: unknown, as with none held."""
+    return None if block is None or (block.fetched_age_s or 0) > BLOCK_STALE_MAX_AGE_S else block
+
+
+def _more_recent(bundle: dict[str, Any], other: dict[str, Any]) -> bool:
+    """Whether the current conditions of ``bundle`` were read after those of ``other`` (no age: a fresh answer)."""
+    return (bundle.get("current_age_s") or 0) < (other.get("current_age_s") or 0)
+
+
+def _without_what_is_over(bundle: dict[str, Any], utc_offset_s: Optional[int], now_s: float) -> dict[str, Any]:
+    """The weather bundle without what an old answer says of a time that is over: the current conditions past
+    ``CURRENT_STALE_MAX_AGE_S`` (unknown then), the rain of an hour that has ended, and the days before today at the place. The
+    days to come are kept whatever their age (``daily_age_s`` gives it): a forecast made yesterday is still one of tomorrow."""
+    out = dict(bundle)
+    if (bundle.get("current_age_s") or 0) > CURRENT_STALE_MAX_AGE_S:
+        out["current"] = None
+    start = bundle.get("rain_next_60m_start_utc")
+    steps = bundle.get("rain_next_60m")
+    if steps and bundle.get("current_age_s") is not None and (start is None or now_s >= start + 900 * len(steps)):
+        out["rain_next_60m"] = out["rain_next_60m_start_utc"] = None
+    offset = bundle.get("utc_offset_s")
+    if offset is None:
+        offset = utc_offset_s or 0  # unknown: the days of the answer are those of UTC (MET Norway)
+    today = datetime.fromtimestamp(now_s + offset, tz=timezone.utc).date()
+    # A fresh answer, an hour old at most, can only be a day behind: read before midnight and served after it.
+    first_over = "" if bundle.get("daily_age_s") is not None else (today - timedelta(days=1)).isoformat()
+    out["daily_10d"] = [day for day in bundle.get("daily_10d") or [] if not first_over <= day.date < today.isoformat()]
+    return out
 
 
 def _cap_time(epoch_s: int) -> str:
@@ -1753,6 +1795,8 @@ class AggregatorService:
             elevation_m=elevation_m,
             forecast_grid_deg=forecast_grid_deg,
         )
+        if bundle is not None:
+            bundle = _without_what_is_over(bundle, utc_offset_s, clock.wall())
         bundle = await self._with_piaf_rain(bundle, lat, lon)
         return (await self._with_radar_half_hour(bundle, lat, lon) if half_hour else bundle), fallback_used
 
@@ -1854,6 +1898,7 @@ class AggregatorService:
             uv = None
         bundle = merge_france_bundle(france, public_daily, uv, lat, lon, clock.wall())
         bundle["forecast_grid_deg"] = france.get("grid_deg")
+        bundle["daily_age_s"] = public_daily.get("daily_age_s") if isinstance(public_daily, dict) else None
         hourly_part = public_hourly if isinstance(public_hourly, dict) else None
         bundle["place_elevation_m"] = first_known(france.get("elevation_m"), (hourly_part or {}).get("elevation_m"))
         if hourly_part is not None and elevation_m is None and "FR" in self.vigilances.countries.countries_for_point(lat, lon):
@@ -1912,6 +1957,8 @@ class AggregatorService:
         if isinstance(public_daily, BaseException):
             public_daily = None
         bundle = merge_overseas_bundle(overseas, public_daily, clock.wall())
+        if bundle is not None:
+            bundle["daily_age_s"] = public_daily.get("daily_age_s") if isinstance(public_daily, dict) else None
         hourly_part = public_hourly if isinstance(public_hourly, dict) else None
         now_hour = int(clock.wall()) // 3600 * 3600
         # The days after the model's horizon (about 38 hours) are Open-Meteo's daily ones, which carry no direction and no gust: they
@@ -2009,31 +2056,32 @@ class AggregatorService:
                 return bundle, True
             try:
                 relay = await self.met_norway.fetch_point(
-                    lat, lon, allow_stale_on_error=False, utc_offset_s=utc_offset_s, elevation_m=elevation_m
+                    lat, lon, allow_stale_on_error=True, utc_offset_s=utc_offset_s, elevation_m=elevation_m
                 )
             except Exception:
                 relay = None
             self.last_weather_fallback_used = True
-            # A MET Norway answer is stale only when its own budget is used up: the Open-Meteo entry is then kept.
-            if relay is not None and not relay.get("stale"):
+            # A stale answer of MET Norway replaces Open-Meteo's only when it is the more recent of the two.
+            if relay is not None and (not relay.get("stale") or _more_recent(relay, bundle)):
                 return _read_at(relay, self.met_norway.grid_deg), True
             return bundle, True
 
+        self.last_weather_fallback_used = True
         try:
-            bundle = await self.met_norway.fetch_point(
+            relay = await self.met_norway.fetch_point(
                 lat, lon, allow_stale_on_error=True, utc_offset_s=utc_offset_s, elevation_m=elevation_m
             )
-            self.last_weather_fallback_used = True
-            return _read_at(bundle, self.met_norway.grid_deg), True
         except Exception:
-            pass
+            relay = None
+        if relay is not None and not relay.get("stale"):
+            return _read_at(relay, self.met_norway.grid_deg), True
 
+        # Neither answers: the last answer held of the two, the more recent one (Open-Meteo's, the fuller, when they are as old).
         stale = self.open_meteo.get_stale_point(lat, lon, elevation_m)
-        if stale is not None:
-            self.last_weather_fallback_used = True
+        if stale is not None and (relay is None or not _more_recent(relay, stale)):
             return _read_at(as_stale_bundle(stale), self.open_meteo.grid_deg), True
-
-        self.last_weather_fallback_used = True
+        if relay is not None:
+            return _read_at(relay, self.met_norway.grid_deg), True
         return None, False
 
     async def collect_hazards_with_status(self) -> tuple[list[HazardAlert], int, int]:
@@ -2245,7 +2293,7 @@ class AggregatorService:
         (``BaseCollector._coalesced_upstream``), shared and shielded from the caller, and fills the cache when it ends, so the
         next answer for the same cell has the value. What the caller drops here is its wait, not the request.
         """
-        return await _or_none(asyncio.wait_for(self.flood.fetch_flood_risk(lat, lon), timeout=FLOOD_POINT_WAIT_S))
+        return _servable(await _or_none(asyncio.wait_for(self.flood.fetch_flood_risk(lat, lon), timeout=FLOOD_POINT_WAIT_S)))
 
     def is_in_vigieau_coverage(self, lat: float, lon: float) -> bool:
         """Return ``True`` offline when ``(lat, lon)`` lies inside a territory covered by VigiEau."""
@@ -2889,7 +2937,11 @@ class AggregatorService:
         )
 
     async def get_air_quality_safe(self, lat: float, lon: float) -> Optional[AirQualityStatus]:
-        """Read air quality, UV and dust at ``lat, lon``; ``None`` when it cannot be read."""
+        """Read air quality, UV and dust at ``lat, lon``; ``None`` when it cannot be read, or only in an answer too old to be served."""
+        return _servable(await self._air_quality_of_any_age(lat, lon))
+
+    async def _air_quality_of_any_age(self, lat: float, lon: float) -> Optional[AirQualityStatus]:
+        """``get_air_quality_safe`` whatever the age of the answer held: its pollens have peaks for days to come."""
         status = await _or_none(self.air_quality.fetch_air_quality(lat, lon))
         if self.simulation_active and self.active_scenario == SimulationScenario.VOLCANO_ERUPTION_ICELAND:
             return AirQualityStatus(
@@ -2922,7 +2974,7 @@ class AggregatorService:
                 stale=False,
                 attribution=None,
             )
-        aqi_status = await self.get_air_quality_safe(lat, lon)
+        aqi_status = await self._air_quality_of_any_age(lat, lon)
         pollens = aqi_status.pollens if aqi_status is not None else None
         if pollens is None:
             return PollensResponse(
@@ -2952,10 +3004,10 @@ class AggregatorService:
 
     @staticmethod
     def _with_air_quality(
-        current: CurrentWeather, aqi_status: Optional[AirQualityStatus]
-    ) -> CurrentWeather:
+        current: Optional[CurrentWeather], aqi_status: Optional[AirQualityStatus]
+    ) -> Optional[CurrentWeather]:
         """Complete the current weather with the EAQI and, when the weather has none, the UV index."""
-        if aqi_status is None:
+        if current is None or aqi_status is None or _past_now(aqi_status):
             return current
         uv = current.uv_index if current.uv_index is not None else aqi_status.uv_index
         return current.model_copy(update={"aqi_eu": aqi_status.european_aqi, "uv_index": uv})
@@ -3078,6 +3130,7 @@ class AggregatorService:
                 attribution=SIMULATION_CREDIT,
             )
 
+        marine_conditions = _servable(marine_conditions)
         all_hazards = hazard_reading.hazards
         hazards_sources_ok, hazards_sources_total = hazard_reading.sources_ok, hazard_reading.sources_total
         if hazards_sources_total == 0 or hazards_sources_ok == 0:
@@ -3116,25 +3169,21 @@ class AggregatorService:
 
         rain_nowcast = rain_nowcast_of(weather_bundle, radar_meta, rain_now, now_s)
 
-        if marine_conditions and marine_conditions.navigation_warning:
+        if marine_conditions and marine_conditions.navigation_warning and not _past_now(marine_conditions):
             if local_level is None or SEVERITY_RANK[SeverityLevel.ORANGE] > SEVERITY_RANK[local_level]:
                 local_level = SeverityLevel.ORANGE
 
         # River discharge never raises the level: the source gives no flood threshold (see flood_air.parse_response).
 
-        if aqi_status is not None and aqi_status.ash_or_dust_warning:
+        if aqi_status is not None and aqi_status.ash_or_dust_warning and not _past_now(aqi_status):
             if local_level is None or SEVERITY_RANK[SeverityLevel.ORANGE] > SEVERITY_RANK[local_level]:
                 local_level = SeverityLevel.ORANGE
 
-        current_weather: Optional[CurrentWeather] = (
-            _with_measured_rain(
-                self._with_air_quality(weather_bundle["current"], aqi_status),
-                rain_now,
-                forecast_step_now(rain_nowcast.start_utc, rain_nowcast.rate_5m_mm_h, now_s),
+        current_weather = self._with_air_quality(weather_bundle["current"], aqi_status) if weather_bundle else None
+        if current_weather is not None:
+            current_weather = _with_measured_rain(
+                current_weather, rain_now, forecast_step_now(rain_nowcast.start_utc, rain_nowcast.rate_5m_mm_h, now_s)
             )
-            if weather_bundle
-            else None
-        )
         hourly_points = None
         medium_hourly = None
         pressure_history = None
@@ -3201,6 +3250,8 @@ class AggregatorService:
             hazards_sources_total=hazards_sources_total,
             hazards_sources_stale=list(hazard_reading.stale) or None,
             current=current_weather,
+            current_age_s=weather_bundle.get("current_age_s") if weather_bundle and current_weather is not None else None,
+            daily_age_s=weather_bundle.get("daily_age_s") if weather_bundle and weather_bundle.get("daily_10d") else None,
             daily=list(weather_bundle.get("daily_10d") or [])[:days_count] if weather_bundle else [],
             hourly=hourly_points,
             medium_hourly=medium_hourly,

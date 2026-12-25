@@ -824,14 +824,14 @@ The requests are those of a day when every model answers. One that has just gone
 ## Temperature as the mean of seven models in France (worked out in shadow, off by default, shown to nobody)
 
 `VIGIE_TEMPERATURE_MEAN_SHADOW=1` works out, four times a day, the temperature of each hour of the next five days at the same 279 stations, as the mean of seven models, and stores it beside the one that is served
-([ADR 0124](decisions/0124-the-temperature-as-the-mean-of-seven-models-in-shadow.md); `app/services/temperature_mean_shadow.py`). No request to a provider: both servers are the instance's own. The Open-Meteo has to copy the temperature of three models more:
+([ADR 0124](decisions/0124-the-temperature-as-the-mean-of-seven-models-in-shadow.md); `app/services/temperature_mean_shadow.py`). No request to a provider: both servers are the instance's own. Three models more have to be copied for their temperature, the first two next to the world's models, the British one next to those of the gateway:
 ECMWF's AIFS (`ecmwf_aifs025_single`, CC BY 4.0), Canada's GEM (`cmc_gem_gdps_15km`, [licence of Environment and Climate Change Canada](https://eccc-msc.github.io/open-data/en/licence/)) and the British global model
 (`ukmo_global_deterministic_10km`, CC BY-SA: its credit and the same licence go with what is made from it if it is ever served). `VIGIE_TEMPERATURE_MEAN_MODELS` changes the list.
 
 | Source | What is read | How often | Requests |
 | --- | --- | --- | --- |
-| **vigie-meteo gateway** (`meteofrance_weather`) | `GET /v1/forecast`: the hourly temperature of `meteofrance_seamless` at the height of each station, today and the next six days, 50 stations a request | At 5, 11, 17 and 23 h UTC, eleven hours after each run | 24 a day |
-| **Self-hosted Open-Meteo** (`open_meteo_hd`) | The same, of `ecmwf_ifs`, `ncep_gfs013`, `dwd_icon_eu`, `ecmwf_aifs025_single`, `gem_global` and `ukmo_global_deterministic_10km`, one model a request, and of `best_match`, for what is served | The same | 168 a day; never the public API, even when the instance is down |
+| **vigie-meteo gateway** (`meteofrance_weather`) | `GET /v1/forecast`: the hourly temperature of `meteofrance_seamless` and of `ukmo_global_deterministic_10km` at the height of each station, today and the next six days, one model and 50 stations a request | At 5, 11, 17 and 23 h UTC, eleven hours after each run | 48 a day |
+| **Self-hosted Open-Meteo** (`open_meteo_hd`) | The same, of `ecmwf_ifs`, `ncep_gfs013`, `dwd_icon_eu`, `ecmwf_aifs025_single` and `gem_global`, one model a request, and of `best_match`, for what is served | The same | 144 a day; never the public API, even when the instance is down |
 
 One that has just gone silent is asked again, alone, every five minutes for half an hour. Then what it said at the last turn is taken; past 12 hours it counts for less, and from 30 hours on for nothing.
 
@@ -1283,7 +1283,10 @@ The budget lets through 90 % of each limit (`VIGIE_BUDGET_FRACTION`): a margin f
 the same IP address and for the difference between this count and the provider's. A request that
 would exceed it is **not sent**: the collector serves its cache, even expired, and the responses that
 carry that data say so (`weather_source` ends with `(stale cache)` and `weather_fallback_active` is
-true; `stale: true` on `air_quality`, `flood_risk` and `marine`). With nothing cached the data is
+true; `stale: true` and `fetched_age_s` on `air_quality`, `flood_risk` and `marine`; `current_age_s` and `daily_age_s` in
+`/v1/point`). An expired answer stands for now for 6 hours at most, the ceiling of the hazards: past it `current` is null and a warning of
+the sea or the air no longer raises `local_alert_level`. Past 24 hours the blocks of the air, the rivers and the sea are null. The days to
+come are kept whatever their age, the days that are over never. These ceilings are ours. With nothing cached the data is
 unknown. The weather is the exception: MET Norway is asked first (no daily quota, 20 requests a second),
 and the expired Open-Meteo entry is served only when MET Norway has no fresh answer; air quality, river
 discharge and marine have no relay and keep their expired entry, marked stale. The budget frees itself as the window

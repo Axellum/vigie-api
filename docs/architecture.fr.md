@@ -177,8 +177,8 @@ Chaque analyseur garde en `None` la valeur `None` ou manquante du fournisseur, s
 classer (par exemple un danger sans heure d'événement), ou lève une erreur pour que l'appelant se rabatte sur autre chose.
 Rien n'est complété, rien n'a de valeur par défaut, rien n'est copié d'un autre champ. À chaque couche :
 
-- Météo : Open-Meteo, puis MET Norway, puis la dernière réponse d'Open-Meteo gardée en cache (étiquetée
-  `(stale cache)`), puis **pas de météo**. Le même ordre vaut quand le budget d'appels d'Open-Meteo est
+- Météo : Open-Meteo, puis MET Norway, puis la plus récente des dernières réponses gardées des deux (étiquetée
+  `(stale cache)`, ses conditions actuelles 6 heures au plus, ses jours tant qu'ils sont à venir), puis **pas de météo**. Le même ordre vaut quand le budget d'appels d'Open-Meteo est
   épuisé : MET Norway est interrogé avant que l'entrée expirée d'Open-Meteo soit servie : une zone a alors `current = null`, aucune prévision immédiate et aucune
   prévision, et la trame envoie vides ses colonnes météo de `ZONE`.
 - Qualité de l'air, débit des rivières, marine, radar, météo spatiale : chacun est facultatif ; un échec est
