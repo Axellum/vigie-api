@@ -157,7 +157,7 @@ class Scene:
     def answer(self, asked: httpx.Request) -> httpx.Response:
         assert asked.url.host in {"gateway.test", "world.test"}  # the public API is not one of them
         source = asked.url.params["models"]
-        assert (asked.url.host == "gateway.test") == (source == MF)
+        assert (asked.url.host == "gateway.test") == (source in {MF, UKMO})  # beside the world's, best_match would serve the British one
         said = self.said[source]
         if isinstance(said, Exception):
             raise said

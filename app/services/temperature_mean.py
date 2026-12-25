@@ -23,9 +23,13 @@ from app.collectors.weather import SEAM_FADE_HOURS
 from app.services.daily_minimum import FRENCH
 
 ENV_MODELS = "VIGIE_TEMPERATURE_MEAN_MODELS"
-#: **To be confirmed with the programme of the tournament of 2026-12-25**, which is not in this repository: read from its table (ADR 0124). The names are
-#: Open-Meteo's: Météo-France, ECMWF, the American, ICON, ECMWF's AIFS, the Canadian, the British.
-MODELS = (FRENCH, "ecmwf_ifs", "ncep_gfs013", "dwd_icon_eu", "ecmwf_aifs025_single", "gem_global", "ukmo_global_deterministic_10km")
+BRITISH = "ukmo_global_deterministic_10km"
+#: The seven of the tournament of 2026-12-25, which read four of them under names that chain finer models (ADR 0124). The names are Open-Meteo's:
+#: Météo-France, ECMWF, the American, ICON, ECMWF's AIFS, the Canadian, the British.
+MODELS = (FRENCH, "ecmwf_ifs", "ncep_gfs013", "dwd_icon_eu", "ecmwf_aifs025_single", "gem_global", BRITISH)
+#: Asked of the vigie-meteo gateway, whose Open-Meteo is only ever asked for models by their name. Next to the world's models, the British one would be
+#: served to the United Kingdom and Ireland by ``best_match``, which puts it before ECMWF.
+AT_THE_GATEWAY = frozenset({FRENCH, BRITISH})
 #: More than half of the seven, and as many as the instance copied the temperature of when this was written.
 AT_LEAST = 4
 #: The Canadian model has two runs a day: twelve hours is not old for it.
