@@ -491,9 +491,28 @@ def test_only_the_coastal_warnings_that_stand_are_kept() -> None:
     ]
 
 
-@pytest.mark.parametrize(("coverage", "read"), [(["ok"], True), (["stale"], True), (["ok", "unavailable"], True), (["unavailable"], False), ([], False)])
+@pytest.mark.parametrize(("coverage", "read"), [(["ok"], True), (["stale"], False), (["ok", "unavailable"], True), (["unavailable"], False), ([], False)])
 def test_an_empty_list_is_no_news_unless_a_source_answered(coverage: list[str], read: bool) -> None:
     assert activities.warnings_read(response([], coverage)) is read
+
+
+def test_an_old_answer_or_a_source_of_a_few_hazards_does_not_tell_that_nothing_is_in_force() -> None:
+    def read(*sources: tuple[str, str, str, int | None], source_id: str | None = None) -> bool:
+        answer = response([], [])
+        answer.coverage = [
+            VigilanceCoverage(source=name, source_id=source_id, country=country, status=status, fetched_age_s=age)  # type: ignore[arg-type]
+            for name, country, status, age in sources
+        ]
+        return activities.warnings_read(answer)
+
+    assert read(("meteofrance", "FR", "stale", 3 * HOUR))
+    assert not read(("meteofrance", "FR", "stale", 3 * HOUR + 1))
+    assert not read(("meteofrance", "FR", "unavailable", None), ("vigicrues", "FR", "ok", 60))
+    assert not read(("noaa_nws", "US", "unavailable", None), ("tsunami", "US", "ok", 60))
+    assert read(("meteofrance", "FR", "ok", 60), ("vigicrues", "FR", "unavailable", None))
+    # A spot near a border: both countries.
+    assert not read(("meteofrance", "FR", "ok", 60), ("meteoalarm", "ES", "unavailable", None))
+    assert read(("swic", "NO", "ok", 60), source_id="no-nve-xx")  # nothing else there: it tells what it can
 
 
 # ------------------------------------------------------------------------------------------------------- the verdict of the day

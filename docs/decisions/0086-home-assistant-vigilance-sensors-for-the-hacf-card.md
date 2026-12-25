@@ -2,6 +2,7 @@
 
 - Status: accepted
 - Date: 2026-12-16
+- Amended 2026-12-25 (decision 2): a `stale` answer of Météo-France gives `green` only for 3 hours, then the state is unknown.
 - Number: given by `scripts/prochain_adr.py` on 2026-12-16.
 - Adds to [ADR 0046](0046-home-assistant-meteo-france-format-sensors.md); nothing of it changes.
 

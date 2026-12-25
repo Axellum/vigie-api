@@ -2,6 +2,8 @@
 
 - Status: accepted (the owner decided the location; the rest is the author's, to be confirmed on a real installation)
 - Date: 2026-10-20
+- Amended 2026-12-25 (decision 4): a source counts as answering only when it tells of every hazard of its country and its answer is
+  at most 3 hours old, in each country of the place. Vigicrues, the tsunami messages or Norway's NVE alone do not prove `none`.
 
 ## Context
 

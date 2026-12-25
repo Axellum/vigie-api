@@ -109,7 +109,9 @@ are **in force or announced** (the API lists both; each warning has its `onset`,
 is hidden. It is *unknown* (`unknown`, no state) when:
 
 - no source covers the place (the attribute `note` says so), for example a country with no source;
-- every source that covers the place is unavailable (`sources` shows each status);
+- in a country of the place (two near a border), no general source answered, or only with an answer read over three hours ago
+  (`sources` shows each status). Vigicrues, the tsunami messages and Norway's NVE tell of a few hazards only: alone, they do not
+  allow `none`. A warning already read that is still in force keeps its level;
 - a warning exists but its level cannot be read (the API's table does not cover the source's word);
 - a source lists warnings that the API cannot place on a map (`not_matchable` counts them; see "Limits").
 
@@ -522,7 +524,7 @@ Weather Plus Card finds both by itself; in the card of HACF, set `rainForecastEn
   (`custom:meteo-france-vigilance-card`, [`hacf-fr/meteo_france_vigilance`](https://github.com/hacf-fr/meteo_france_vigilance)),
   which then needs no Météo-France key: `type: custom:meteo-france-vigilance-card` and `entity: sensor.vigie_home_vigilance_today`
   are enough. The state is the highest colour of the local day (`green`, `yellow`, `orange`, `red`; unknown when Météo-France's
-  source did not answer or a warning cannot be graded or placed), and `phenomena` lists each phenomenon of the day with its word,
+  source did not answer, its answer is over 3 hours old, or a warning cannot be graded or placed), and `phenomena` lists each phenomenon of the day with its word,
   its colour and its slots, as Météo-France published them. The card's title is the name of the entry. There is no national map
   (the API serves none) and no separate coast sensor; the day changes at the next read of the API.
   ([ADR 0086](decisions/0086-home-assistant-vigilance-sensors-for-the-hacf-card.md).)

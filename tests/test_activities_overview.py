@@ -228,6 +228,15 @@ async def test_a_failing_warning_source_never_fails_the_answer() -> None:
 
 
 @pytest.mark.asyncio
+async def test_answers_too_old_to_be_known_are_not_asked_again_at_each_request() -> None:
+    vigilances = FakeVigilances(response([], ["stale"]))
+    collector = FakeCollector()
+    first = await activities_overview.overview(collector, vigilances, NOW)  # type: ignore[arg-type]
+    await activities_overview.overview(collector, vigilances, NOW + 30)  # type: ignore[arg-type]
+    assert first.spots[0].warnings == "unknown" and len(vigilances.calls) == 1
+
+
+@pytest.mark.asyncio
 async def test_a_source_that_covers_nobody_is_unknown_not_clear() -> None:
     result = await activities_overview.overview(FakeCollector(), FakeVigilances(response([], [])), NOW)  # type: ignore[arg-type]
     assert result.spots[0].warnings == "unknown"

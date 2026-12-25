@@ -465,6 +465,8 @@ async def record(base: str, place: dict[str, Any], place_base: str | None = None
                 "max_level": warnings.max_level,
                 "server_utc": warnings.server_utc,
                 "note": warnings.note,
+                "warnings_read": warnings.warnings_read,
+                "rivers_read": warnings.rivers_read,
                 "attribution": warnings.attribution,
                 "vigilances": [vigilance.summary(language) for vigilance in warnings.vigilances],
             },

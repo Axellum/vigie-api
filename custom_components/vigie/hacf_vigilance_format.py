@@ -189,7 +189,8 @@ def build_period(data: VigieData, period: str, tz: tzinfo) -> PeriodView:
     start, end = window_of(period, data.server_utc, tz)
     day = {"begin_time": start.isoformat(), "end_time": end.isoformat()}
     by_id: dict[int, dict[str, Any]] = {}
-    unplaced = any(item.warnings_not_matchable > 0 for item in covering)
+    # An answer read too long ago does not tell green either: what it holds is kept, nothing more is said.
+    unplaced = any(item.warnings_not_matchable > 0 for item in covering) or not any(item.recent for item in covering)
     for vigilance in data.vigilances:
         if vigilance.source != SOURCE:
             continue
