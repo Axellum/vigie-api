@@ -77,8 +77,9 @@ def test_the_file_of_the_gateway_is_read_with_or_without_the_change(
     assert read is not None and read.dtype == np.float32
     np.testing.assert_array_equal(read, change)
     assert rs.parse_radar_inputs(gateway_file(reference, EPOCH)).change is None  # a gateway of before
-    holes = np.where(np.arange(rt.CHANGES) == 3, np.nan, change)
-    for wrong in (change[:, :11], change[:-1], holes):
+    holes = np.where(np.arange(rt.CHANGES) == 3, np.float32(np.nan), change)
+    assert holes.dtype == np.float32
+    for wrong in (change[:, :11], change[:-1], holes, change.astype(str)):
         found = rs.parse_radar_inputs(gateway_file(reference, EPOCH, change=wrong))
         assert found.change is None and found.inputs.shape == (265, rm.RADAR_INPUTS)  # the other calculations go on
 
@@ -123,6 +124,20 @@ async def test_the_last_chances_go_beside_the_others(  # noqa: F811
     np.testing.assert_allclose(stored["chances_together"] / rs.PROBABILITY_SCALE, expected, atol=0.03)
     assert (stored["chances_change"] != stored["chances_aloft"]).any() and (stored["chances_together"] != stored["chances_forecasts"]).any()
     assert {"chances", "chances_aloft", "chances_forecasts", "forecast_run", "gfs_run"} <= set(stored)
+
+
+async def test_the_second_step_is_told_the_age_of_the_forecasts(  # noqa: F811
+    scene: Scene, aloft: dict[str, np.ndarray], together: dict[str, np.ndarray], monkeypatch: pytest.MonkeyPatch  # noqa: F811
+) -> None:
+    ages: list[Any] = []
+
+    def corrected(first: np.ndarray, age_s: Any, *models: np.ndarray) -> np.ndarray:
+        ages.append(age_s)
+        return first[:, 1:]
+
+    monkeypatch.setattr(rt, "corrected", corrected)
+    await play(scene, aloft["sky"], (forecasts_ahead.FRENCH, rainy(RUN, 0.4)), change=together["moment_change"])
+    assert EPOCH - RUN in ages  # seconds: a wrong age moves the chances too little to be seen in them
 
 
 async def test_nothing_is_added_and_nothing_changes_when_it_is_off(  # noqa: F811

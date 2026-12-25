@@ -100,11 +100,11 @@ def parse_radar_inputs(body: bytes) -> RadarInputs:
         epoch, station = int(z["epoch"]), z["station"].astype(np.int64)
         lat, lon = z["lat"].astype(np.float64), z["lon"].astype(np.float64)
         inputs, seen = z["inputs"].astype(np.float32), z["seen"].astype(bool)
-        change = z["change"].astype(np.float32) if "change" in z.files else None
+        change = z["change"] if "change" in z.files else None
     n = len(station)
     if inputs.shape != (n, rain_model.RADAR_INPUTS) or not lat.shape == lon.shape == seen.shape == (n,) or not np.isfinite(inputs).all():
         raise ValueError(f"unexpected inputs of the learned rain: {inputs.shape} for {n} gauges")
-    if change is not None and (change.shape != (n, rain_together.CHANGES) or not np.isfinite(change).all()):
+    if change is not None and (change.dtype != np.float32 or change.shape != (n, rain_together.CHANGES) or not np.isfinite(change).all()):
         change = None  # only the last calculation reads it, and says that it is not there: the others go on
     return RadarInputs(epoch, rain_model.Points(station, lat, lon, _altitudes(station.tolist())), inputs, seen, change)
 
