@@ -83,8 +83,8 @@ def day_of(epoch: float, ahead: int) -> tuple[int, int]:
     return int(first.timestamp()), int(last.timestamp())
 
 
-def hours_of(answer: Any, places: int, names: Sequence[str]) -> tuple[np.ndarray, np.ndarray]:
-    """An answer of Open-Meteo for a list of places: its hours (UTC seconds) and the temperatures ``(names, places, hours)``, ``NaN`` where it says
+def hours_of(answer: Any, places: int, names: Sequence[str], unit: str = UNIT) -> tuple[np.ndarray, np.ndarray]:
+    """An answer of Open-Meteo for a list of places: its hours (UTC seconds) and the values ``(names, places, hours)``, ``NaN`` where it says
     nothing. ``ValueError`` when the answer is not what was asked."""
     items = answer if isinstance(answer, list) else [answer]
     if len(items) != places or not all(isinstance(item, Mapping) and isinstance(item.get("hourly"), Mapping) for item in items):
@@ -98,8 +98,8 @@ def hours_of(answer: Any, places: int, names: Sequence[str]) -> tuple[np.ndarray
     table = np.empty((len(names), places, len(times)))
     for i, name in enumerate(names):
         for j, item in enumerate(items):
-            if (item.get("hourly_units") or {}).get(name) != UNIT:
-                raise ValueError(f"{name} is not in {UNIT}")
+            if (item.get("hourly_units") or {}).get(name) != unit:
+                raise ValueError(f"{name} is not in {unit}")
             values = item["hourly"].get(name)
             if not isinstance(values, list) or len(values) != len(times):
                 raise ValueError(f"{name} does not have a value an hour")

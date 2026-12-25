@@ -593,6 +593,26 @@ def _make_daily_minimum_pilot() -> Optional[Any]:
 
 daily_minimum_pilot = _make_daily_minimum_pilot()
 
+
+def _make_rain_mean_pilot() -> Optional[Any]:
+    """The rain of the next days as the mean of several models, worked out in shadow and served to nobody (ADR 0121), when
+    ``VIGIE_RAIN_MEAN_SHADOW`` is on (read at start)."""
+    if os.environ.get("VIGIE_RAIN_MEAN_SHADOW") is None:  # nothing imported by an instance that never heard of it
+        return None
+    from app.services.rain_mean_shadow import RainMeanPilot, enabled
+
+    if not enabled():
+        return None
+    french, world = aggregator.meteofrance_weather, aggregator.open_meteo
+    if french is None or not world.self_hosted:
+        log.warning("VIGIE_RAIN_MEAN_SHADOW is on but the gateway or an Open-Meteo of our own is missing: nothing is worked out")
+        return None
+    log.info("rain of several models: their mean is worked out in shadow, served to nobody")
+    return RainMeanPilot(french, world)
+
+
+rain_mean_pilot = _make_rain_mean_pilot()
+
 # The count of the clients that ask each day, without knowing which (ADR 0085): off unless VIGIE_CLIENT_COUNT=1.
 client_counter = ClientCounter() if client_count_enabled() else None
 client_count_pilot = ClientCountPilot(client_counter) if client_counter is not None else None
@@ -642,6 +662,8 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         lightning_shadow_pilot.start()
     if daily_minimum_pilot is not None:
         daily_minimum_pilot.start()
+    if rain_mean_pilot is not None:
+        rain_mean_pilot.start()
     await _attach_ski_snowfall()
     preinitialize_open_meteo_metrics(aggregator.get_all_collectors())
     start_event_loop_lag_monitor()
@@ -659,6 +681,8 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
             await lightning_shadow_pilot.stop()
         if daily_minimum_pilot is not None:
             await daily_minimum_pilot.stop()
+        if rain_mean_pilot is not None:
+            await rain_mean_pilot.stop()
         if client_count_pilot is not None:
             await client_count_pilot.stop()  # writes what was counted since the last write
         await aggregator.aclose()
