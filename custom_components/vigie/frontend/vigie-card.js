@@ -9115,7 +9115,8 @@ function pointWeather(c, lat, lon, weather) {
   const m = momentOfPoint(tc), cur = point.current;
   const feel = [num(m.feels) ? c.t('feels', { t: tempSpan(c, m.feels) }) : '', num(cur.humidity_pct) ? c.t('mp_humidity', { n: Math.round(cur.humidity_pct) }) : ''].filter(Boolean).join(' · ');
   const wind = num(m.wind) ? `<small>${num(m.deg) ? arrow(11, m.deg, P.vent) : ''}<span>${c.spd(m.wind)}&nbsp;${c.t('kmh')}${num(m.deg) ? ` ${c.t('dir_from')[c.sector(m.deg)]}` : ''}${num(m.gust) ? ` · ${c.t('gusts')} ${c.spd(m.gust)}` : ''}</span></small>` : '';
-  const now = `<div class="tnow">${icon(P, m.kind, 44)}<span class="tt" style="color:${tempColour(P, m.temp)}">${c.deg(m.temp)}°</span>` +
+  // Hours into an outage the days to come may be there without "now": it is then not drawn.
+  const now = !num(m.temp) ? '' : `<div class="tnow">${icon(P, m.kind, 44)}<span class="tt" style="color:${tempColour(P, m.temp)}">${c.deg(m.temp)}°</span>` +
     `<div class="tf">${m.label ? `<b>${esc(m.label)}</b>` : ''}${feel ? `<small>${feel}</small>` : ''}${wind}</div></div>`;
   const rain = rainTile(tc, Math.min(c.W, 400)).replace('<button class="tuile"', '<div class="tuile"').replace(/<\/button>$/, '</div>');
   const hours = currentHours(tc).filter((h) => num(h.temp_c)).slice(0, 6).map((h, i) => {

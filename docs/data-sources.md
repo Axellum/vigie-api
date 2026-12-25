@@ -1274,7 +1274,10 @@ The budget lets through 90 % of each limit (`VIGIE_BUDGET_FRACTION`): a margin f
 the same IP address and for the difference between this count and the provider's. A request that
 would exceed it is **not sent**: the collector serves its cache, even expired, and the responses that
 carry that data say so (`weather_source` ends with `(stale cache)` and `weather_fallback_active` is
-true; `stale: true` on `air_quality`, `flood_risk` and `marine`). With nothing cached the data is
+true; `stale: true` and `fetched_age_s` on `air_quality`, `flood_risk` and `marine`; `current_age_s` and `daily_age_s` in
+`/v1/point`). An expired answer stands for now for 6 hours at most, the ceiling of the hazards: past it `current` is null and a warning of
+the sea or the air no longer raises `local_alert_level`. Past 24 hours the blocks of the air, the rivers and the sea are null. The days to
+come are kept whatever their age, the days that are over never. These ceilings are ours. With nothing cached the data is
 unknown. The weather is the exception: MET Norway is asked first (no daily quota, 20 requests a second),
 and the expired Open-Meteo entry is served only when MET Norway has no fresh answer; air quality, river
 discharge and marine have no relay and keep their expired entry, marked stale. The budget frees itself as the window

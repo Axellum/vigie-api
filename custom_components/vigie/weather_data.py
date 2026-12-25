@@ -1100,13 +1100,13 @@ _WX_DAY_KEEP = ("date", "code", "tmin", "tmax", "rain_mm", "rain_probability_pct
 def beach_weather(answer: Any, now_utc: int) -> dict[str, Any] | None:
     """The air of an answer of ``/v1/point`` asked at the beach (the same answer as its water): now, the next
     ``BEACH_WEATHER_HOURS`` hours and the next ``BEACH_WEATHER_DAYS`` days, for the Beach page; ``None`` when it is not one."""
-    if not isinstance(answer, dict) or not isinstance(answer.get("current"), dict):
-        return None
+    if not isinstance(answer, dict) or not (isinstance(answer.get("current"), dict) or answer.get("daily")):
+        return None  # in a long outage the days to come may be there without "now", which is then empty
     hours = answer.get("hourly") if isinstance(answer.get("hourly"), list) else []
     days = answer.get("daily") if isinstance(answer.get("daily"), list) else []
     return {
         **_pick(answer, ("utc_offset_s", "server_utc", "weather_attribution")),
-        "current": _pick(answer["current"], _WX_CURRENT_KEEP),
+        "current": _pick(answer.get("current"), _WX_CURRENT_KEEP),
         "hourly": [
             _pick(hour, _WX_HOUR_KEEP)
             for hour in hours

@@ -621,6 +621,14 @@ class RainNowcast(BaseModel):
     )
 
 
+def _without_keys_when(data: dict[str, Any], absent: bool, *keys: str) -> dict[str, Any]:
+    """Drop ``keys`` from a serialized model when ``absent``: fields added for a stale answer, so that a fresh one reads as it always did."""
+    if absent:
+        for key in keys:
+            data.pop(key, None)
+    return data
+
+
 class MarineConditions(BaseModel):
     """Ocean conditions at the exact GPS position. Every field is ``None`` when unknown."""
 
@@ -660,17 +668,19 @@ class MarineConditions(BaseModel):
         default=False,
         description="True when the values come from an expired cache entry (the provider could not or must not be asked)",
     )
+    fetched_age_s: Optional[int] = Field(
+        default=None,
+        ge=0,
+        description="Age of the answer served when `stale` (seconds): at most 24 hours, the block is null past it; absent when fresh",
+    )
     attribution: Optional[str] = Field(
         default=None, description="Credit the source asks for, to show with this data; null when there is no data"
     )
 
-
-def _without_keys_when(data: dict[str, Any], absent: bool, *keys: str) -> dict[str, Any]:
-    """Drop ``keys`` from a serialized model when ``absent``: fields added for a stale answer, so that a fresh one reads as it always did."""
-    if absent:
-        for key in keys:
-            data.pop(key, None)
-    return data
+    @model_serializer(mode="wrap")
+    def _fresh_reads_as_before(self, handler: SerializerFunctionWrapHandler):  # no return type: the JSON schema stays the model's
+        """``fetched_age_s`` is there for a stale answer only: a fresh one reads as it always did."""
+        return _without_keys_when(handler(self), self.fetched_age_s is None, "fetched_age_s")
 
 
 class StaleSource(BaseModel):
@@ -996,9 +1006,19 @@ class FloodRiskStatus(BaseModel):
         default=False,
         description="True when the values come from an expired cache entry (the provider could not or must not be asked)",
     )
+    fetched_age_s: Optional[int] = Field(
+        default=None,
+        ge=0,
+        description="Age of the answer served when `stale` (seconds): at most 24 hours, the block is null past it; absent when fresh",
+    )
     attribution: Optional[str] = Field(
         default=None, description="Credit the source asks for, to show with this data; null when there is no data"
     )
+
+    @model_serializer(mode="wrap")
+    def _fresh_reads_as_before(self, handler: SerializerFunctionWrapHandler):  # no return type: the JSON schema stays the model's
+        """``fetched_age_s`` is there for a stale answer only: a fresh one reads as it always did."""
+        return _without_keys_when(handler(self), self.fetched_age_s is None, "fetched_age_s")
 
 
 class AirQualityStatus(BaseModel):
@@ -1023,6 +1043,11 @@ class AirQualityStatus(BaseModel):
         default=False,
         description="True when the values come from an expired cache entry (the provider could not or must not be asked)",
     )
+    fetched_age_s: Optional[int] = Field(
+        default=None,
+        ge=0,
+        description="Age of the answer served when `stale` (seconds): at most 24 hours, the block is null past it; absent when fresh",
+    )
     attribution: Optional[str] = Field(
         default=None, description="Credit the source asks for, to show with this data; null when there is no data"
     )
@@ -1039,6 +1064,11 @@ class AirQualityStatus(BaseModel):
         """Attach the hourly air quality series and return this instance."""
         self._hourly = points or None
         return self
+
+    @model_serializer(mode="wrap")
+    def _fresh_reads_as_before(self, handler: SerializerFunctionWrapHandler):  # no return type: the JSON schema stays the model's
+        """``fetched_age_s`` is there for a stale answer only: a fresh one reads as it always did."""
+        return _without_keys_when(handler(self), self.fetched_age_s is None, "fetched_age_s")
 
 
 class FiresNearby(BaseModel):
@@ -1174,7 +1204,20 @@ class PointResponse(BaseModel):
         "Absent when there is none",
     )
     current: Optional[CurrentWeather] = Field(default=None, description="Current weather; null when unknown")
-    daily: list[DailyForecast] = Field(default_factory=list, description="Daily forecasts at the position")
+    current_age_s: Optional[int] = Field(
+        default=None,
+        ge=0,
+        description="Age of the answer `current` comes from (seconds), when the providers did not answer and the last one held is served "
+        "(`weather_provider` ends with \"(stale cache)\"): at most 6 hours, `current` is null past it. Absent when fresh",
+    )
+    daily: list[DailyForecast] = Field(default_factory=list, description="Daily forecasts at the position, from today at the place on")
+    daily_age_s: Optional[int] = Field(
+        default=None,
+        ge=0,
+        description="Age of the forecast `daily` comes from (seconds), when it could not be read again and the last one held is served; in "
+        "France and in the overseas territories, of the one that gives the rain probability and the days Météo-France's models do not "
+        "cover. Absent when fresh",
+    )
     hourly: Optional[list[HourlyWeatherPoint]] = Field(
         default=None,
         description="Hourly weather forecast at the position (up to 72 hours, starting at the current hour). "
@@ -1296,8 +1339,11 @@ class PointResponse(BaseModel):
 
     @model_serializer(mode="wrap")
     def _fresh_reads_as_before(self, handler: SerializerFunctionWrapHandler):  # no return type: the JSON schema stays the model's
-        """``hazards_sources_stale`` is there only when a hazard source is served stale: otherwise the answer reads as it always did."""
-        return _without_keys_when(handler(self), self.hazards_sources_stale is None, "hazards_sources_stale")
+        """``hazards_sources_stale``, ``current_age_s`` and ``daily_age_s`` are there only for an answer served stale: otherwise the
+        answer reads as it always did."""
+        data = _without_keys_when(handler(self), self.hazards_sources_stale is None, "hazards_sources_stale")
+        data = _without_keys_when(data, self.current_age_s is None, "current_age_s")
+        return _without_keys_when(data, self.daily_age_s is None, "daily_age_s")
 
 
 # ============================================================================
@@ -1371,7 +1417,8 @@ class PointsPlace(BaseModel):
     """The weather of one place of ``/v1/points``: what ``/v1/point`` (``compact=false``) gives for its weather, cut short.
 
     Read through the same sources and the same caches as ``/v1/point``: the values are the ones ``/v1/point`` gives at the same
-    time. A place no weather provider could answer has ``current`` null and no hour nor day."""
+    time. A place no weather provider could answer has ``current`` null and no hour nor day; after
+    hours of an outage, a place has ``current`` null and still the days to come of the last answer."""
 
     lat: float = Field(..., description="Latitude asked, rounded to 4 decimals")
     lon: float = Field(..., description="Longitude asked, rounded to 4 decimals")

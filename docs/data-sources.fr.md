@@ -1201,8 +1201,11 @@ Le budget laisse passer 90 % de chaque limite (`VIGIE_BUDGET_FRACTION`) : une m
 la même adresse IP et pour l'écart entre ce compte et celui du fournisseur. Une requête qui
 le dépasserait n'est **pas envoyée** : le collecteur sert son cache, même expiré, et les réponses qui
 portent ces données le disent (`weather_source` se termine par `(stale cache)` et `weather_fallback_active` vaut
-true ; `stale: true` sur `air_quality`, `flood_risk` et `marine`). Sans rien en cache, la donnée est
-inconnue. La météo fait exception : MET Norway est interrogé en premier (pas de quota journalier, 20 requêtes par seconde),
+true ; `stale: true` et `fetched_age_s` sur `air_quality`, `flood_risk` et `marine` ; `current_age_s` et `daily_age_s` dans
+`/v1/point`). Une réponse expirée vaut pour maintenant 6 heures au plus, le plafond des dangers : au-delà, `current` est nul et un
+avertissement de la mer ou de l'air ne relève plus `local_alert_level`. Au-delà de 24 heures, les blocs de l'air, des rivières et de la mer
+sont nuls. Les jours à venir sont gardés quel que soit leur âge, les jours passés jamais. Ces plafonds sont les nôtres. Sans rien en
+cache, la donnée est inconnue. La météo fait exception : MET Norway est interrogé en premier (pas de quota journalier, 20 requêtes par seconde),
 et l'entrée expirée d'Open-Meteo n'est servie que quand MET Norway n'a pas de réponse fraîche ; la qualité de l'air, le débit
 de rivière et la marine n'ont pas de relais et gardent leur entrée expirée, marquée périmée. Le budget se libère à mesure que la fenêtre
 glisse, et une requête refusée n'est pas un échec du fournisseur : le disjoncteur ne la voit pas.

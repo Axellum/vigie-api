@@ -658,7 +658,8 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
         return f"om-freezing:{coord_str(s_lat)},{coord_str(s_lon)}"
 
     def get_stale_point(self, lat: float, lon: float, elevation_m: Optional[int] = None) -> Optional[dict[str, Any]]:
-        """Return the last cached forecast of a point, even if its TTL has expired.
+        """Return the last cached forecast of a point, even if its TTL has expired, with the age of each part that has
+        (``current_age_s``, ``daily_age_s``).
 
         ``None`` when the current conditions were never cached; a missing daily forecast is unknown (empty).
         """
@@ -667,14 +668,34 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
         if now is None:
             return None
         daily = self._get_stale_cache(daily_key) or {"utc_offset_s": None, "daily_10d": []}
-        bundle = self._merge_parts(now, daily)
+        ages = {
+            "current_age_s": self._age_past(now_key, self.ttl_seconds),
+            "daily_age_s": self._age_past(daily_key, self.DAILY_TTL_SECONDS),
+        }
+        bundle = {**self._merge_parts(now, daily), **ages}
         model = named_model_at(*snap_to_grid(lat, lon, self.grid_deg))
         if model is None:
             return bundle
         named_now_key, named_daily_key = self.cache_keys_for(lat, lon, elevation_m, model.key)
         return self._with_named_model(
-            bundle, model, self._get_stale_cache(named_now_key), self._get_stale_cache(named_daily_key)
+            bundle,
+            model,
+            self._as_recent_as(named_now_key, now_key, self.ttl_seconds),
+            self._as_recent_as(named_daily_key, daily_key, self.DAILY_TTL_SECONDS),
         )
+
+    def _age_past(self, cache_key: str, ttl_seconds: float) -> Optional[int]:
+        """The age of the answer held for ``cache_key`` when it is past ``ttl_seconds``; ``None`` for a fresh one or none."""
+        age = self.cached_age_s(cache_key)
+        return age if age is not None and age > ttl_seconds else None
+
+    def _as_recent_as(self, named_key: str, key: str, ttl_seconds: float) -> Optional[dict[str, Any]]:
+        """The expired part of the model asked by its name, unless it is older than ``best_match``'s by more than one lifetime: the
+        age the bundle gives is ``best_match``'s, and an older answer must not be written over a newer one."""
+        named_age, age = self.cached_age_s(named_key), self.cached_age_s(key)
+        if named_age is None or (age is not None and named_age > age + ttl_seconds):
+            return None
+        return self._get_stale_cache(named_key)
 
     async def fetch_point(
         self, lat: float, lon: float, allow_stale_on_error: bool = False, elevation_m: Optional[int] = None
@@ -744,7 +765,11 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
             bundle = self._with_named_model(bundle, model, _fresh(parts[2]), _fresh(parts[3]))
         if not (now.stale or daily.stale):
             return bundle
-        stale_bundle = as_stale_bundle(bundle)
+        stale_bundle = {
+            **as_stale_bundle(bundle),
+            "current_age_s": now.age_s if now.stale else None,
+            "daily_age_s": daily.age_s if daily.stale else None,
+        }
         if all(part.kept for part in (now, daily) if part.stale):
             # Only answers held while our own Open-Meteo instance was late (``Fetched.kept``): the caller keeps them.
             stale_bundle["kept"] = True
@@ -767,10 +792,10 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
 
         For the points whose current conditions come from another provider (Météo-France in France): the rain probability, the
         days that provider does not cover and the cloud cover stay Open-Meteo's. An expired entry is served when the provider
-        fails; with nothing cached the error is raised."""
+        fails, with its age (``daily_age_s``); with nothing cached the error is raised."""
         s_lat, s_lon = snap_to_grid(lat, lon, self.grid_deg)
         daily, chance = await asyncio.gather(
-            self.fetch(
+            self.fetch_ex(
                 self.cache_keys_for(lat, lon, elevation_m)[1],
                 lat=s_lat,
                 lon=s_lon,
@@ -780,7 +805,8 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
             ),
             self.rain_chance.at(s_lat, s_lon),
         )
-        return with_rain_chance_of_days(daily, chance)
+        days = with_rain_chance_of_days(daily.value, chance)
+        return {**days, "daily_age_s": daily.age_s} if daily.stale else days
 
     async def fetch_hourly(
         self,
@@ -1426,7 +1452,9 @@ class MetNorwayCollector(BaseCollector[dict[str, Any]]):
             elevation_m=elevation_m,
             allow_stale_on_error=allow_stale_on_error,
         )
-        return as_stale_bundle(fetched.value) if fetched.stale else fetched.value
+        if not fetched.stale:
+            return fetched.value
+        return {**as_stale_bundle(fetched.value), "current_age_s": fetched.age_s, "daily_age_s": fetched.age_s}
 
     async def _collect(self, client: httpx.AsyncClient, **kwargs: Any) -> Collected[dict[str, Any]]:
         """Ask MET Norway as its terms require: a conditional request, and the answer valid until ``Expires``.

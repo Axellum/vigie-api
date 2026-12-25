@@ -160,7 +160,7 @@ class OpenMeteoFloodCollector(BaseCollector[Union[FloodRiskStatus, NullDischarge
         fetched = await self.fetch_ex(cache_key=cache_key, lat=lat_r, lon=lon_r)
         if isinstance(fetched.value, NullDischarge):
             return None
-        return fetched.value.model_copy(update={"stale": True}) if fetched.stale else fetched.value
+        return fetched.value.model_copy(update={"stale": True, "fetched_age_s": fetched.age_s}) if fetched.stale else fetched.value
 
     async def _collect(self, client: httpx.AsyncClient, **kwargs: Any) -> Union[FloodRiskStatus, Collected[NullDischarge]]:
         lat = float(kwargs["lat"])
@@ -320,7 +320,7 @@ class OpenMeteoAirQualityCollector(BaseCollector[AirQualityStatus]):
         fetched = await self.fetch_ex(cache_key=cache_key, lat=lat_r, lon=lon_r)
         if not fetched.stale:
             return fetched.value
-        updates: dict[str, Any] = {"stale": True}
+        updates: dict[str, Any] = {"stale": True, "fetched_age_s": fetched.age_s}
         if fetched.value.pollens is not None:
             updates["pollens"] = fetched.value.pollens.model_copy(update={"stale": True})
         return fetched.value.model_copy(update=updates).with_hourly(fetched.value.hourly_series)
