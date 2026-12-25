@@ -24,6 +24,7 @@ import pytest
 
 from app.collectors.base import CollectorUnavailableError
 from app.collectors.meteofrance_weather import FINE_KEY_PREFIX, MeteoFranceWeatherCollector
+from app.collectors.rain_chance import RAIN_CHANCE_MODEL
 from app.collectors.weather import MetNorwayCollector, OpenMeteoCollector
 from app.services import points_warm
 from app.services.scheduler import BackgroundAlertScheduler
@@ -83,11 +84,16 @@ async def test_the_cells_of_the_main_towns_stay_held_after_a_restart_when_nobody
     assert f"{kept_hourly} of {len(hourly_keys)}" == f"{len(hourly_keys)} of {len(hourly_keys)}"
     assert town_keys <= set(open_meteo._cache)
     # A client who asks for the towns then reads their hours (6 hours, the costly part) from the cache: no request for them. (The
-    # daily parts read by the first pass ended at T + 60 min and are read again by the next pass, at T + 70 min, as always.)
+    # daily parts read by the first pass ended at T + 60 min and are read again by the next pass, at T + 70 min, as always; so does the
+    # chance of rain of the towns of France, kept an hour too, ADR 0119.)
     asked = provider.count
     for lat, lon in towns:
         await service.fetch_weather_with_fallback(lat, lon, include_hourly=True)
-    hours_asked = [request for request in provider.requests[asked:] if "past_hours" in request.url.params]
+    hours_asked = [
+        request
+        for request in provider.requests[asked:]
+        if "past_hours" in request.url.params and request.url.params.get("models") != RAIN_CHANCE_MODEL
+    ]
     assert len(hours_asked) == 0
 
 
