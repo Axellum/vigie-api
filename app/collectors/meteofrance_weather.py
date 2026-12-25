@@ -52,7 +52,7 @@ from app.collectors.grid import (
 )
 from app.collectors.meteo_gateway import in_piaf_box
 from app.collectors.meteofrance_uv import UvGrids, uv_now
-from app.collectors.weather import MAX_FORECAST_DAYS, OpenMeteoCollector
+from app.collectors.weather import MAX_FORECAST_DAYS, SEAM_FADE_HOURS, OpenMeteoCollector
 from app.models.schemas import CurrentWeather, DailyForecast, HourlyWeatherPoint
 
 TOGGLE_ENV = "VIGIE_METEO_GATEWAY_WEATHER"
@@ -73,6 +73,19 @@ MODELS = "meteofrance_seamless"
 # Météo-France models: over 8 stations, 2025-12-15 to 2026-12-10, the models' mean absolute error was 2.18 °C against 1.58 on the
 # minimum and 1.79 against 1.40 on the maximum, level at day 1 (ADR 0028, amendment of 2026-12-22).
 DAY3_TEMPS_FROM_PUBLIC = True
+# After this many hours from the hour in progress, the temperatures of the hours are Open-Meteo's (``best_match``) rather than the
+# Météo-France models' (``with_later_temperatures``): AROME ends there (51 hours from its run) and only ARPEGE is left. Over 68
+# stations under 500 m and one year, the models' mean absolute error was 1.74 °C against 1.28 at 48 hours and 1.90 against 1.43 at
+# 72. Higher up the gain is small and frost is told a little less well: those places keep the models' hours, and so does the wind
+# everywhere, whose strong hours our ``best_match`` misses more often (``docs/measurements/france-later-hours-2026-12.md``,
+# ADR 0028 amended on 2026-12-25).
+LATER_TEMPERATURES_FROM_PUBLIC = True
+LATER_TEMPERATURES_AFTER_HOURS = 48
+LATER_TEMPERATURES_BELOW_M = 500.0
+# The gateway may be read at a 0.01° node and Open-Meteo at its 0.05° node (ADR 0098): farther apart in altitude than this (about
+# 0.65 °C), their temperatures are not those of one place, and nothing is replaced.
+LATER_TEMPERATURES_MAX_GAP_M = 100.0
+TEMPERATURE_FIELDS = ("temp_c", "feels_like_c", "dew_point_c")
 PROVIDER_NAME = "Météo-France (AROME, ARPEGE)"
 NOW_TTL_SECONDS = 900  # the resolution of the ``current`` and ``minutely_15`` data
 DAILY_TTL_SECONDS = 3600  # the models are updated every hour at best
@@ -331,8 +344,8 @@ class MeteoFranceWeatherCollector(BaseCollector[dict[str, Any]]):
         elevation_m: Optional[int] = None,
         grid_deg: Optional[float] = None,
     ) -> dict[str, Any]:
-        """The weather of a point: ``utc_offset_s``, ``current``, ``rain_next_60m`` and its start, and ``daily`` (the complete
-        days only). ``grid_deg`` overrides ``self.grid_deg`` when an explicit fine node (``0.01°``, ADR 0098) is requested.
+        """The weather of a point: ``utc_offset_s``, ``current``, ``rain_next_60m`` and its start, ``daily`` (the complete
+        days only), its hours and the altitude they are computed for (``elevation_m``). ``grid_deg`` overrides ``self.grid_deg`` when an explicit fine node (``0.01°``, ADR 0098) is requested.
         ``grid_deg`` in the answer is the step of the node that was read: the one asked for, or ``self.grid_deg`` when a new
         ``0.01°`` node was not let in (``_lets_in_fine_node``) and its ``0.05°`` cell is given instead, without an error.
 
@@ -372,6 +385,7 @@ class MeteoFranceWeatherCollector(BaseCollector[dict[str, Any]]):
             "rain_next_60m_start_utc": now.get("rain_next_60m_start_utc"),
             "daily": daily["daily_10d"],
             "hourly_all": daily.get("hourly_all", []),
+            "elevation_m": daily.get("elevation_m"),
             "grid_deg": step,
         }
 
@@ -407,6 +421,7 @@ class MeteoFranceWeatherCollector(BaseCollector[dict[str, Any]]):
                 "utc_offset_s": parsed["utc_offset_s"],
                 "daily_10d": days,
                 "hourly_all": hourly_parsed["hourly_all"],
+                "elevation_m": hourly_parsed.get("elevation_m"),
             }
         return OpenMeteoCollector.parse_now(payload)  # ValueError without a current temperature
 
@@ -528,6 +543,86 @@ def with_sky_hours(bundle: Optional[dict[str, Any]], public_hourly: Optional[Map
     if not later:
         return bundle
     return {**bundle, "sky_hours": later, "attribution": merge_credits(bundle.get("attribution"), credit_text(*OPEN_METEO_WEATHER))}
+
+
+def with_later_temperatures(
+    bundle: Optional[dict[str, Any]], public_hourly: Optional[Mapping[str, Any]], elevation_m: Optional[float], now_s: float
+) -> Optional[dict[str, Any]]:
+    """``bundle`` with the temperature, the felt temperature and the dew point of its hours taken from Open-Meteo's hourly part
+    (``public_hourly``) from ``LATER_TEMPERATURES_AFTER_HOURS`` after the hour in progress on, and Open-Meteo's credit.
+
+    Both forecasts have the hours after that seam, so the step between them is spread over ``SEAM_FADE_HOURS`` hours by moving from
+    one to the other: ``k`` hours after the seam a value is ``k / 6`` of the way to Open-Meteo's, which is alone from the sixth hour
+    on; an hour of the passage the models have no value for stays unknown. The seam is kept in ``temp_seams_utc``, for ``seams_utc`` of
+    ``temp_hourly``. The minimum and maximum temperature of every day with an hour past the seam (the day after tomorrow, day 3) are
+    read again on its 24 hours, so that a day and its hours agree: the hours after the models' last one are Open-Meteo's
+    (``temp_hours``), as in ``temp_hourly``. A day that has not 24 of them keeps what it had.
+
+    Everything else of the hours (wind, gust, rain, clouds, code) stays the models'. ``bundle`` unchanged when the place is at
+    ``LATER_TEMPERATURES_BELOW_M`` or higher in either answer, when their altitudes are unknown or more than
+    ``LATER_TEMPERATURES_MAX_GAP_M`` apart, or when Open-Meteo's part lacks one of the hours: never a series with holes of one
+    model filled by the other. ``elevation_m``: the altitude of the models' answer."""
+    if not LATER_TEMPERATURES_FROM_PUBLIC or bundle is None or not public_hourly:
+        return bundle
+    public_elevation = public_hourly.get("elevation_m")
+    if elevation_m is None or public_elevation is None:
+        return bundle
+    if max(elevation_m, public_elevation) >= LATER_TEMPERATURES_BELOW_M or abs(elevation_m - public_elevation) > LATER_TEMPERATURES_MAX_GAP_M:
+        return bundle
+    seam = int(now_s) // 3600 * 3600 + LATER_TEMPERATURES_AFTER_HOURS * 3600
+    given = {
+        point.time_utc: point
+        for point in public_hourly.get("hourly_all") or []
+        if isinstance(point, HourlyWeatherPoint) and all(getattr(point, name) is not None for name in TEMPERATURE_FIELDS)
+    }
+    points = [point for point in bundle.get("hourly_all") or [] if isinstance(point, HourlyWeatherPoint)]
+    later = [point.time_utc for point in points if point.time_utc > seam]
+    if not later or any(t not in given for t in later):
+        return bundle
+
+    def moved(point: HourlyWeatherPoint) -> HourlyWeatherPoint:
+        if point.time_utc <= seam:
+            return point
+        share = min(1.0, (point.time_utc - seam) / (SEAM_FADE_HOURS * 3600))
+        update: dict[str, Optional[float]] = {}
+        for name in TEMPERATURE_FIELDS:
+            own, other = getattr(point, name), getattr(given[point.time_utc], name)
+            if share < 1.0:
+                update[name] = None if own is None else round(own + (other - own) * share, 1)
+            else:
+                update[name] = other
+        return point.model_copy(update=update)
+
+    hours = [moved(point) for point in points]
+    if hours == points:  # the same forecast on both sides (``best_match`` can be the models' blend, and of the same run)
+        return bundle
+    temps = {point.time_utc: point.temp_c for point in hours}
+    last = max(temps)
+    if last >= seam + SEAM_FADE_HOURS * 3600:
+        temps.update({t: temp for t, temp in public_hourly.get("temp_hours") or [] if t > last})
+    offset = bundle.get("utc_offset_s")
+    by_date: dict[str, list[float]] = {}
+    past_seam: set[str] = set()
+    for t, temp in temps.items():
+        if offset is None or temp is None:
+            continue
+        date = datetime.fromtimestamp(t + offset, tz=timezone.utc).date().isoformat()
+        by_date.setdefault(date, []).append(temp)
+        if seam < t <= last:
+            past_seam.add(date)
+    days = [
+        day.model_copy(update={"tmin": min(by_date[day.date]), "tmax": max(by_date[day.date])})
+        if day.date in past_seam and len(by_date[day.date]) == 24
+        else day
+        for day in bundle.get("daily_10d") or []
+    ]
+    return {
+        **bundle,
+        "hourly_all": hours,
+        "daily_10d": days,
+        "temp_seams_utc": [seam],
+        "attribution": merge_credits(bundle.get("attribution"), credit_text(*OPEN_METEO_WEATHER)),
+    }
 
 
 def with_temp_hours(bundle: Optional[dict[str, Any]], public_hourly: Optional[Mapping[str, Any]]) -> Optional[dict[str, Any]]:

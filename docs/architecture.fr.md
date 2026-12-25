@@ -253,7 +253,9 @@ Le nombre d'appels aux fournisseurs ne doit pas croître avec le nombre de clien
   température (`with_temp_hours`, lue par `temp_hourly_of` dans `temp_hourly`) et leur code météo (`with_code_hours`, lu par `code_hourly_of` dans `code_hourly`).
   Là où Open-Meteo prend le relais des modèles, et là où il passe d'un run d'ECMWF IFS à un run plus ancien (les runs de 06 et 18 UTC
   s'arrêtent à +144 h), `temp_hourly_of` étale la marche entre les deux prévisions sur les six heures après le raccord et le note
-  dans `seams_utc`. Les passages de la lune au-dessus du lieu (`moon`) sont calculés, pas demandés : `app/services/moon.py`, avec
+  dans `seams_utc`. En France sous 500 m, les températures des heures elles-mêmes viennent d'Open-Meteo à partir de 48 heures d'échéance, là
+  où AROME s'arrête (`with_later_temperatures`, ADR 0028 amendé le 2026-12-25) : mêmes six heures pour passer de l'une à l'autre, et le
+  surlendemain et le jour 3 prennent leur minimale et leur maximale sur ces heures. Les passages de la lune au-dessus du lieu (`moon`) sont calculés, pas demandés : `app/services/moon.py`, avec
   astronomy-engine, dans un fil, gardés pour la journée.
 - **Un budget d'appels par source.** Chaque requête passe par `BaseCollector._get`, qui la compte
   (et son poids) sur une fenêtre glissante de 24 heures. Un fournisseur qui a un quota publié (Open-Meteo,
