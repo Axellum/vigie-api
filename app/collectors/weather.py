@@ -1010,7 +1010,7 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
         return self.BASE_URL.rstrip("/") != DEFAULT_OPEN_METEO_FORECAST_URL
 
     async def hours_of_places(self, params: Mapping[str, str]) -> bytes:
-        """The answer of our own instance for a list of places, for the daily minimum worked out in shadow (ADR 0116). Raises when it fails:
+        """The answer of our own instance for a list of places, for what is worked out in shadow (ADR 0116, ADR 0121). Raises when it fails:
         the public API is never asked for it. Never an answer to a client."""
         if not self.self_hosted:
             raise ValueError("no Open-Meteo of our own")

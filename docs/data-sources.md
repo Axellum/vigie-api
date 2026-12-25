@@ -779,6 +779,17 @@ the change of the showers is 12 numbers a gauge in the file the gateway already 
 | **vigie-meteo gateway** (`meteofrance_weather`) | `GET /v1/forecast`: the hourly temperature of `meteofrance_seamless`, today and the next three days, 50 stations a request, at the height of each | At 3, 9, 15 and 21 h UTC, nine hours after each run; after a failure every five minutes, for two hours | 24 a day |
 | **Self-hosted Open-Meteo** (`open_meteo_hd`) | The same, of `ecmwf_ifs`, `ncep_gfs013` and `dwd_icon_eu` | The same | 24 a day; never the public API, even when the instance is down |
 
+## Mean of several models for the rain in France (worked out in shadow, off by default, shown to nobody)
+
+`VIGIE_RAIN_MEAN_SHADOW=1` works out, four times a day, the rain of each three hours of the next five days at the same 279 stations, as the plain mean of
+several models ([ADR 0121](decisions/0121-the-mean-of-several-models-for-the-rain-in-shadow.md); `app/services/rain_mean_shadow.py`). No new source, and no request to a
+provider: both servers are the instance's own.
+
+| Source | What is read | How often | Requests |
+| --- | --- | --- | --- |
+| **vigie-meteo gateway** (`meteofrance_weather`) | `GET /v1/forecast`: the hourly rain of `meteofrance_seamless`, today and the next six days, 50 stations a request | At 4, 10, 16 and 22 h UTC, ten hours after each run; after a failure every five minutes, for two hours | 24 a day |
+| **Self-hosted Open-Meteo** (`open_meteo_hd`) | The same, of `ecmwf_ifs`, `ncep_gfs013`, `dwd_icon_eu` and `best_match`; then the chance of rain of `ecmwf_ifs025` | The same | 48 a day; never the public API, even when the instance is down |
+
 ## The sky: aurora
 
 `GET /v1/sky/aurora` and `GET /v1/sky/aurora.geojson` ([ADR 0013](decisions/0013-aurora-estimate.md)). Four SWPC files, one copy each for

@@ -25,7 +25,7 @@ from app.collectors.meteofrance_weather import MeteoFranceWeatherCollector
 from app.collectors.weather import DEFAULT_OPEN_METEO_FORECAST_URL, OpenMeteoCollector
 from app.services import daily_minimum as dm
 from app.services import daily_minimum_shadow as shadow
-from app.services import read_ahead
+from app.services import read_ahead, station_turns
 from app.services.shadow_files import ShadowFiles
 from tests.helpers import Provider, SimClock
 
@@ -233,7 +233,7 @@ async def test_the_places_are_asked_by_parts(scene: Scene, monkeypatch: pytest.M
     await scene.pilot.check()
     whole = scene.stored()
     scene.files.path(TURN).unlink()
-    monkeypatch.setattr(shadow, "PLACES_A_REQUEST", 1)
+    monkeypatch.setattr(station_turns, "PLACES_A_REQUEST", 1)
 
     def one(request: httpx.Request) -> httpx.Response:
         said = scene.answers[request.url.host]
@@ -250,7 +250,7 @@ async def test_four_turns_a_day_each_once(scene: Scene) -> None:
     done = []
     for minute in range(0, 24 * 60, 10):
         at_clock(scene.clock, utc("2026-12-24T00:00") + 60 * minute)
-        if shadow.turn_of(scene.clock.time()) is not None and await scene.pilot.check():
+        if station_turns.turn_of(scene.clock.time(), shadow.TURNS_UTC) is not None and await scene.pilot.check():
             done.append(minute / 60)
     assert done == [3, 9, 15, 21]
     assert len(list(scene.files.directory.rglob("*.npz"))) == 4
@@ -342,9 +342,9 @@ async def test_a_failure_is_tried_again_for_two_hours_then_left(scene: Scene) ->
     scene.clock.advance(read_ahead.RETRY_S)
     with pytest.raises(httpx.HTTPStatusError):
         await scene.pilot.check()
-    at_clock(scene.clock, TURN + shadow.LATE_S)
+    at_clock(scene.clock, TURN + station_turns.LATE_S)
     assert not await scene.pilot.check() and not scene.files.directory.exists()  # no file: nothing is known
-    at_clock(scene.clock, TURN + shadow.LATE_S - 1)
+    at_clock(scene.clock, TURN + station_turns.LATE_S - 1)
     scene.answers["world.test"] = WORLD
     assert await scene.pilot.check() and scene.files.path(TURN).exists()
 
