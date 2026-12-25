@@ -166,7 +166,9 @@ from app.collectors.open_meteo_hosts import without_public_fallback
 from app.collectors.radar_half_hour import HORIZON_MINUTES as RADAR_HALF_HOUR_MINUTES
 from app.collectors.radar_half_hour import RadarHalfHourCollector
 from app.collectors.radar_half_hour import quarter_hour_amounts as half_hour_amounts
-from app.collectors.rain_chance import credit_of_corrected_hours
+from app.collectors.rain_chance import RainChance, credit_of_corrected_hours
+from app.collectors.rain_mean import RainMeanReader, RainOfModels, with_mean_rain
+from app.collectors.rain_mean import enabled as rain_mean_enabled
 from app.collectors.refmar import RefmarCollector
 from app.collectors.sea_level_networks import SeaLevelNetworkCollector
 from app.collectors.seismic import EMSCCollector, EMSCRegionalCollector, USGSCollector, emsc_regional_enabled_from_env
@@ -737,6 +739,8 @@ class AggregatorService:
         self.noaa_nws = noaa_nws or NOAANWSCollector()
         self.volcano = volcano or USGSVolcanoCollector()
         self.open_meteo = open_meteo or OpenMeteoCollector()
+        # The rain of the next days in France told by several models (ADR 0125): off unless ``VIGIE_RAIN_MEAN`` is on, read at start.
+        self.rain_mean = RainMeanReader(self.open_meteo) if rain_mean_enabled() and self.open_meteo.self_hosted else None
         self.met_norway = met_norway or MetNorwayCollector()
         self.rainviewer = rainviewer or RainViewerCollector()
         self.marine = marine or OpenMeteoMarineCollector()
@@ -860,6 +864,8 @@ class AggregatorService:
         if meteofrance_weather is None and gateway_url is not None and meteo_weather_enabled_from_env():
             meteofrance_weather = MeteoFranceWeatherCollector(gateway_url, grid_deg=self.open_meteo.grid_deg)
         self.meteofrance_weather = meteofrance_weather
+        if meteofrance_weather is not None and self.rain_mean is not None:
+            meteofrance_weather.with_later_hours = True
         uv_key, uv_problem = meteofrance_uv_key_from_env()
         if uv_problem is not None:
             log.warning(uv_problem)
@@ -1826,11 +1832,12 @@ class AggregatorService:
             return None
         # Asked together: a cold point costs the slowest of them, not their sum. Open-Meteo's daily and hourly parts are the ones
         # the public fallback below would ask for anyway (same cache entries), so nothing is wasted when the gateway fails.
-        france, public_daily, uv, public_hourly = await asyncio.gather(
+        france, public_daily, uv, public_hourly, rain_of_models = await asyncio.gather(
             self.meteofrance_weather.fetch_point(lat, lon, elevation_m=elevation_m, grid_deg=grid_deg),
             _or_none(self.open_meteo.fetch_daily(lat, lon, elevation_m=elevation_m)),
             self._uv_grids(),
             _or_none(self.open_meteo.fetch_hourly(lat, lon, elevation_m=elevation_m, expired_fallback=False)) if include_hourly else _none_coro(),
+            self._rain_of_models(lat, lon),
             return_exceptions=True,
         )
         if isinstance(france, BaseException):
@@ -1846,7 +1853,7 @@ class AggregatorService:
             # Measured in France only, and never at an altitude asked: a slope read at several heights keeps one model.
             bundle = with_later_temperatures(bundle, hourly_part, france.get("elevation_m"), clock.wall())
         bundle = with_france_day_winds(bundle, hourly_part)
-        return with_medium_hours(
+        bundle = with_medium_hours(
             with_code_hours(
                 with_temp_hours(
                     with_sky_hours(
@@ -1859,6 +1866,18 @@ class AggregatorService:
             ),
             hourly_part,
         )
+        if bundle is None or not isinstance(rain_of_models, tuple):
+            return bundle
+        return with_mean_rain(bundle, *rain_of_models, france.get("later_hours") or [], clock.wall())
+
+    async def _rain_of_models(self, lat: float, lon: float) -> Optional[tuple[Optional[RainOfModels], Optional[RainChance]]]:
+        """What the models of the mean, and ECMWF's members, say of the rain of a place of France (ADR 0125); ``None`` elsewhere and when
+        it is switched off. The share of the members is the one the daily part reads: no request more."""
+        if self.rain_mean is None or "FR" not in self.vigilances.countries.countries_for_point(lat, lon):
+            return None
+        cell = snap_to_grid(lat, lon, self.open_meteo.grid_deg)
+        forecast, chance = await asyncio.gather(self.rain_mean.at(*cell), self.open_meteo.rain_chance.at(*cell))
+        return forecast, chance
 
     async def _overseas_bundle(self, lat: float, lon: float, include_hourly: bool = False) -> Optional[dict[str, Any]]:
         """The weather of a point of the overseas territories from AROME-OM (``merge_overseas_bundle``); ``None`` when this is not configured,

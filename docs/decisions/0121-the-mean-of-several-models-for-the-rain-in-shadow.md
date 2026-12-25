@@ -1,6 +1,6 @@
 # 0121. The rain of the next five days as the mean of several models, worked out in shadow
 
-- Status: proposed
+- Status: proposed. Amended by [ADR 0125](0125-the-rain-of-the-next-days-told-by-several-models.md): the rain may be served before the 60 days, and is judged on them after.
 - Date: 2026-12-25
 - Relates to: [ADR 0010](0010-forecast-model-blend.md), [ADR 0028](0028-weather-of-france-from-the-meteo-france-models.md), [ADR 0116](0116-learned-daily-minimum-in-shadow.md), [ADR 0119](0119-the-european-chance-of-rain-in-france.md), [ADR 0120](0120-the-chance-of-rain-of-an-hour-corrected.md)
 

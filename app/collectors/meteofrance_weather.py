@@ -112,6 +112,9 @@ HOURLY_PAST_HOURS = 24
 # One hour more is asked than is kept: the precipitation, the gust, the radiation and the weather code of the last hour kept are
 # given at the next time (``PRECEDING_HOUR_VARIABLES``, ADR 0080). The extra hour gives no point of its own.
 HOURLY_ASKED_HOURS = HOURLY_FORECAST_HOURS + 1
+# With the rain of several models (ADR 0125), the hours after those kept, to the end of the third day after today: kept apart
+# (``later_hours``), for the rain of that day alone.
+LATER_HOURS = 24
 
 
 def meteo_weather_enabled_from_env(env: Optional[Mapping[str, str]] = None) -> bool:
@@ -188,6 +191,7 @@ class MeteoFranceWeatherCollector(BaseCollector[dict[str, Any]]):
             if fine_new_nodes_per_hour is None
             else max(0, int(fine_new_nodes_per_hour))
         )
+        self.with_later_hours = False  # set by the aggregator when the rain of several models is on (ADR 0125)
         self._fine_let_in = UsageWindow(FINE_NEW_NODES_WINDOW_S)
         self._coarse_keys: OrderedDict[str, None] = OrderedDict()
         self._fine_keys: OrderedDict[str, None] = OrderedDict()
@@ -386,6 +390,7 @@ class MeteoFranceWeatherCollector(BaseCollector[dict[str, Any]]):
             "rain_next_60m_start_utc": now.get("rain_next_60m_start_utc"),
             "daily": daily["daily_10d"],
             "hourly_all": daily.get("hourly_all", []),
+            "later_hours": daily.get("later_hours", []),
             "elevation_m": daily.get("elevation_m"),
             "grid_deg": step,
         }
@@ -403,6 +408,8 @@ class MeteoFranceWeatherCollector(BaseCollector[dict[str, Any]]):
         kwargs.pop("previous", None)
         part = str(kwargs.get("part", "now"))
         params = self.request_params(part, float(kwargs["lat"]), float(kwargs["lon"]), kwargs.get("elevation_m"))
+        if part == "daily" and self.with_later_hours:
+            params["forecast_hours"] = str(HOURLY_ASKED_HOURS + LATER_HOURS)
         response = await self._get(client, f"{self.base_url}/v1/forecast", params=params)
         response.raise_for_status()
         if response.headers.get("X-Cache-Status") == "stale":
@@ -418,10 +425,15 @@ class MeteoFranceWeatherCollector(BaseCollector[dict[str, Any]]):
             if not days:
                 raise ValueError("gateway answer has no complete day")
             hourly_parsed = OpenMeteoCollector.parse_hourly(payload, extra_hour=True)
+            hours, later_hours = hourly_parsed["hourly_all"], []
+            if self.with_later_hours and hours:
+                end = hours[0].time_utc + (HOURLY_PAST_HOURS + HOURLY_FORECAST_HOURS) * 3600
+                hours, later_hours = [p for p in hours if p.time_utc < end], [p for p in hours if p.time_utc >= end]
             return {
                 "utc_offset_s": parsed["utc_offset_s"],
                 "daily_10d": days,
-                "hourly_all": hourly_parsed["hourly_all"],
+                "hourly_all": hours,
+                "later_hours": later_hours,
                 "elevation_m": hourly_parsed.get("elevation_m"),
             }
         return OpenMeteoCollector.parse_now(payload)  # ValueError without a current temperature
