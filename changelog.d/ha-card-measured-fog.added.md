@@ -1,0 +1,1 @@
+- Home Assistant card: one short line under now, "Fog measured 8 km away, at 07:36", only while the nearest usable ground station of Météo-France measures fog (metropolitan France, `measured_fog` of `GET /v1/point`). It is a measure at that station, not a forecast: the icon and the words of the weather do not change.

@@ -12,7 +12,7 @@ wide (the widget of the Windows app is 300 px, a phone 340 to 400, a column of a
 its icon (`HEAD_CLASH`), with the card's pill and with the longest pill of a warning (`LONG_PILL`), this last
 one from 300 to 480 px as well, beside a long date (`LONG_DATE`). The home page, in each style
 of its forecasts (`forecast_style`: the clouds, then the classic tiles, then the drawn sky) and in some of its other settings
-(`VARIANTS`: the hours and the days in two styles, the tallest rain and wind of each style, the drawn sky in figures alone,
+(with the line of a measured fog under now too, `FOG`; `VARIANTS`: the hours and the days in two styles, the tallest rain and wind of each style, the drawn sky in figures alone,
 no band of the sky, the days alone), fails when:
 
 - it scrolls, or the card grows (the card is 824 px high in a sections view, and as high as a longer page: `_grow` of the card;
@@ -96,6 +96,15 @@ WIDE_WIDTHS = (640, 660, 700, 780, 830, 880, 960)
 LONG_PILL = r"""(c) => { const w = c._data.warnings || {}; c._dataKept = c._data;
   c._data = { ...c._data, warnings: { ...w, max_level: 'orange', vigilances: [{ id: 'fit', level: 'orange', phenomenon: 'coastal' }] } };
   c._render(); }"""
+# A fog measured near the place (`measured_fog`, ADR 0123), made up here: a line more under now, the page as full as it was recorded.
+# The nearest distance has the longest words. Metropolitan France only.
+FOG = r"""(c) => { const now = Math.floor(Date.now() / 1000);
+  const fog = { status: 'fog', distance_km: 0.3, measured_utc: now - 720, max_age_minutes: 30 };
+  c._data = { ...c._data, point: { ...c._data.point, measured_fog: fog } }; c._render(); }"""
+FOG_SHOWN = "(c) => c.shadowRoot.querySelectorAll('.page .brume-l').length"
+FOG_PLACES = ("biarritz", "chamonix")
+# The card's own settings and the tightest of `VARIANTS` (all of them fitted when the line was added, 2026-12-25).
+FOG_STYLES = {"own": {}, **{s: v for s, v in VARIANTS if s in ("sky-tall", "classic-tall", "clouds-tall", "no-band")}}
 # The same pill on a narrow card, beside a long date ("Mercredi 15 septembre", "Wednesday September 15"): it went over the day of
 # the week up to 390 px, unseen (its column ends on the right, and what goes over its left does not count in `scrollWidth`; 2026-12-22).
 # `LONG_DATE` puts that day of the week and that month in the head until `DATE_BACK`; the number of the day stays the one of the record.
@@ -550,6 +559,18 @@ def main(argv: list[str] | None = None) -> int:
                                 f"{width}:{judge(page, width, f'{place}_{lang}_{style}_{width}', found, args.out, problems)}"
                             )
                         print(f"{place} {lang} {style}: {' '.join(row)}")
+                    # And with a measured fog under now (`FOG`).
+                    for style, settings in FOG_STYLES.items() if place in FOG_PLACES else ():
+                        card.evaluate("(c, [o, v]) => c.setConfig({ ...o, ...v })", [own, settings])
+                        card.evaluate(FOG)
+                        row = []
+                        for width in (*WIDTHS, *WIDE_WIDTHS):
+                            set_width(page, width)
+                            found = [] if card.evaluate(FOG_SHOWN) == 1 else ["no line of the fog"]
+                            row.append(
+                                f"{width}:{judge(page, width, f'{place}_{lang}_fog_{style}_{width}', found, args.out, problems)}"
+                            )
+                        print(f"{place} {lang} fog, {style}: {' '.join(row)}")
                     card.evaluate("(c, o) => c.setConfig(o)", own)
                     # And in the look the page opens with (the drawn sky and its options, `LOOKS` of `demo/demo.js`), chosen by its
                     # button as a visitor does: it is the card most of them see.
