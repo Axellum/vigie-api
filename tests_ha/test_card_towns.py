@@ -144,6 +144,27 @@ def test_a_pill_its_drop_its_gust_and_its_width() -> None:
     assert out["long"] == 150
 
 
+def test_a_day_under_half_a_millimetre_is_dry_on_its_pill_and_in_the_sheet_as_on_the_strips() -> None:
+    """The strips said "sec" under 0.5 mm, the sheet of the same town "0,3 mm" and its pill drew a drop from 0.2 mm."""
+    def of(mm: float) -> dict[str, Any]:
+        weather = {**BIARRITZ, "daily": [{**d, "rain_mm": mm} for d in BIARRITZ["daily"]]}
+        out = run("""
+          const c = makeContext('fr', true, 480, { point: null }, { type: 'custom:vigie-card' });
+          const r = townReadAt(i.w, { kind: 'day', days: 2 }, i.now_ms / 1000);
+          return { html: pillHtml(c, 'Anglet', r), label: pillLabel(c, 'Anglet', r), w: pillWidth(r, 'Anglet'),
+            hours: pillHtml(c, 'Anglet', { ...r, whole: false }) };
+        """, {"w": weather})
+        town = {"name": "Biarritz", "lat": 43.5, "lon": -1.55, "weather": weather}
+        return {**out, "sheet": text(render(town=town, now_ms=NOW * 1000)["page"])}
+
+    dry, wet = of(0.4), of(0.5)
+    assert 'class="rn"' not in dry["html"] and "pluie" not in dry["label"] and dry["w"] == 62 + 22
+    assert 'class="rn"' in wet["html"] and "pluie 0,5 mm" in wet["label"] and wet["w"] == 62 + 22 + 36
+    assert 'class="rn"' in dry["hours"]  # the 3 hours of a moment keep their 0.2 mm
+    today = f"Aujourd’hui {round(BIARRITZ['daily'][0]['tmax'])}° {round(BIARRITZ['daily'][0]['tmin'])}°"
+    assert f"{today} sec" in dry["sheet"] and f"{today} 0,5 mm" in wet["sheet"]
+
+
 def test_the_sheet_of_a_town() -> None:
     town = {"name": "Biarritz", "lat": 43.4832, "lon": -1.5586, "weather": BIARRITZ}
     page = render(town=town, now_ms=NOW * 1000)["page"]
