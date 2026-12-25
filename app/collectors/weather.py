@@ -11,8 +11,8 @@ Multi-provider weather:
    quarter-hour already over, the other three the quarter-hour in progress and the next two
    (``RainNowcast`` in ``app/models/schemas.py``). This is the source of the short-term rain
    of the embedded frame (``ZONE`` fields 16 to 18 and ``RAIN5M``) unless Météo-France PIAF
-   gives it in France (``app/collectors/meteo_gateway.py``). In the Netherlands DWD ICON-D2 is also asked by its name, and its
-   values are used where it has them (``app/collectors/named_models.py``, ADR 0071).
+   gives it in France (``app/collectors/meteo_gateway.py``). In the Netherlands and the west of Germany DWD ICON-D2 is also asked by
+   its name, and its values are used where it has them (``app/collectors/named_models.py``, ADR 0071).
 2. ``MetNorwayCollector`` (fallback): ``api.met.no`` Locationforecast 2.0 (compact),
    used when Open-Meteo is unavailable.
 3. ``RainViewerCollector`` (radar): timestamp and tile URL template of the latest observed
@@ -535,9 +535,10 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
     lifetime; two requests with their own lifetimes weigh 1.1 + 1.0 / 4 per quarter of an hour.
     Splitting never costs a field: the two sets of variables are the ones the single request had.
 
-    Where a model is asked by its name (``named_model_at``: DWD ICON-D2 in the Netherlands, ADR 0071), each part is asked twice,
-    once of ``best_match`` and once of that model alone (``models=<key>``, the same variables, the same weight, its own cache
-    entry), and the model's values are used where it has them. A cell there costs twice what it costs elsewhere.
+    Where a model is asked by its name (``named_model_at``: DWD ICON-D2 in the Netherlands and the west of Germany, ADR 0071), each
+    part is asked twice, once of ``best_match`` and once of that model alone (``models=<key>``, the same variables, the same
+    weight, its own cache entry), and the model's values are used where it has them. A cell there costs twice what it costs
+    elsewhere.
     """
 
     BASE_URL = "https://api.open-meteo.com/v1/forecast"

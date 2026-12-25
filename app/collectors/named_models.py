@@ -4,7 +4,12 @@
 (9 km) on our self-hosted instance, and KNMI HARMONIE-AROME (2 km) in the archive of past runs of the public API. Against the METAR
 of three Dutch airports over 21 days, DWD ICON-D2 (2 km) was closer than IFS on the temperature of the current day, and KNMI's 2 km
 model further than both at Schiphol (the figures and the method are in the ADR). So there, ICON-D2 is asked by its name as well, and
-its values are used where it has them:
+its values are used where it has them.
+
+The west of Germany gets the same blend: on 49.35 <= lat < 53.79 and 2.19 <= lon < 7.66 Open-Meteo 1.8.0's ``best_match`` takes its
+branch for the Netherlands and Belgium whatever the country, which on our instance gives ECMWF IFS and reads no quarter-hour model
+(its four amounts of 15 minutes were the rain of the hour cut in four), while east of the line the rest of Germany gets ICON-D2. There
+too ICON-D2 is asked by its name (the amendment of the ADR). What it gives:
 
 - the current conditions and the four 15-minute rain amounts, when ICON-D2 has a current temperature;
 - the days it covers whole (it has both temperatures of the day: its runs reach 48 hours, so today and tomorrow);
@@ -51,7 +56,17 @@ ICON_D2_NETHERLANDS = NamedModel(
     lat=(50.7, 53.7),
     lon=(3.2, 7.3),
 )
-NAMED_MODELS: tuple[NamedModel, ...] = (ICON_D2_NETHERLANDS,)
+# The west of Germany. The box is the branch of ``best_match`` that gives IFS there (``ForecastapiController.swift`` of Open-Meteo
+# 1.8.0), so that a German point outside it, which already gets ICON-D2, is not asked twice; ``in_piaf_box`` leaves out its south,
+# where the Météo-France models answer.
+ICON_D2_WESTERN_GERMANY = NamedModel(
+    key="icon_d2",
+    label="DWD ICON-D2",
+    countries=frozenset({"DE"}),
+    lat=(49.35, 53.79),
+    lon=(2.19, 7.66),
+)
+NAMED_MODELS: tuple[NamedModel, ...] = (ICON_D2_NETHERLANDS, ICON_D2_WESTERN_GERMANY)
 
 
 def named_model_at(lat: float, lon: float) -> Optional[NamedModel]:

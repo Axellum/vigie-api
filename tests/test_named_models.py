@@ -1,4 +1,4 @@
-"""DWD ICON-D2 asked by its name in the Netherlands, ``best_match`` for what it leaves unknown (ADR 0071).
+"""DWD ICON-D2 asked by its name in the Netherlands and the west of Germany, ``best_match`` for what it leaves unknown (ADR 0071).
 
 Zero network calls: Open-Meteo is simulated with ``httpx.MockTransport`` and answers with the recorded answers of
 ``tests/fixtures/open_meteo_icon_d2/`` (Amsterdam, 2026-11-30, ICON-D2 alone and ``best_match``).
@@ -15,13 +15,14 @@ import httpx
 import pytest
 
 from app.collectors.base import CircuitState
-from app.collectors.named_models import ICON_D2_NETHERLANDS, named_model_at
+from app.collectors.named_models import ICON_D2_NETHERLANDS, ICON_D2_WESTERN_GERMANY, NamedModel, named_model_at
 from app.collectors.weather import OpenMeteoCollector
 from app.models.schemas import DeviceType
 from tests.helpers import Provider, SimClock, make_service
 
 FIXTURES = Path(__file__).parent / "fixtures" / "open_meteo_icon_d2"
 AMSTERDAM = (52.35, 4.9)  # a cell of the 0.05-degree grid, where the answers were recorded
+MUENSTER = (51.96, 7.63)
 READ_AT = datetime(2026, 11, 30, 10, 50, tzinfo=timezone.utc).timestamp()  # when they were read
 
 
@@ -74,24 +75,29 @@ def at_reading(sim_clock: SimClock) -> SimClock:
 @pytest.mark.parametrize(
     ("place", "lat", "lon", "named"),
     [
-        ("Amsterdam", 52.35, 4.9, True),
-        ("Rotterdam", 51.9, 4.5, True),
-        ("Groningen", 53.2, 6.55, True),
-        ("Den Helder", 52.95, 4.75, True),
-        ("Eindhoven (inside the box of PIAF)", 51.45, 5.45, False),
-        ("Brussels", 50.85, 4.35, False),
-        ("Emden (Germany, inside the box)", 53.35, 7.2, False),
-        ("Kleve (Germany, inside the box)", 51.8, 6.15, False),
-        ("the North Sea, far from the coast", 53.0, 3.5, False),
-        ("Berlin", 52.5, 13.4, False),
-        ("London", 51.5, -0.1, False),
-        ("Bonaire (Caribbean Netherlands)", 12.15, -68.25, False),
+        ("Amsterdam", 52.35, 4.9, ICON_D2_NETHERLANDS),
+        ("Rotterdam", 51.9, 4.5, ICON_D2_NETHERLANDS),
+        ("Groningen", 53.2, 6.55, ICON_D2_NETHERLANDS),
+        ("Den Helder", 52.95, 4.75, ICON_D2_NETHERLANDS),
+        ("Emden", 53.35, 7.2, ICON_D2_WESTERN_GERMANY),
+        ("Kleve", 51.8, 6.15, ICON_D2_WESTERN_GERMANY),
+        ("Muenster", 51.95, 7.65, ICON_D2_WESTERN_GERMANY),
+        ("Dortmund, the first cell north of the box of PIAF", 51.55, 7.45, ICON_D2_WESTERN_GERMANY),
+        ("Osnabrueck (east of the branch of best_match, which gives ICON-D2 there)", 52.3, 8.05, None),
+        ("Hamburg", 53.55, 10.0, None),
+        ("Cologne (inside the box of PIAF)", 50.95, 6.95, None),
+        ("Eindhoven (inside the box of PIAF)", 51.45, 5.45, None),
+        ("Brussels", 50.85, 4.35, None),
+        ("the North Sea, far from the coast", 53.0, 3.5, None),
+        ("Berlin", 52.5, 13.4, None),
+        ("London", 51.5, -0.1, None),
+        ("Bonaire (Caribbean Netherlands)", 12.15, -68.25, None),
     ],
 )
-def test_icon_d2_is_named_in_the_european_netherlands_outside_the_box_of_piaf(
-    place: str, lat: float, lon: float, named: bool
+def test_icon_d2_is_named_in_the_netherlands_and_the_west_of_germany_outside_the_box_of_piaf(
+    place: str, lat: float, lon: float, named: Optional[NamedModel]
 ) -> None:
-    assert (named_model_at(lat, lon) is ICON_D2_NETHERLANDS) is named, place
+    assert named_model_at(lat, lon) is named, place
 
 
 def test_a_request_of_icon_d2_names_it_and_weighs_what_the_same_request_of_best_match_weighs() -> None:
@@ -185,7 +191,33 @@ async def test_the_detailed_hours_are_icon_d2_s_where_it_has_a_temperature(at_re
     assert [h.uv_index for h in hours] == [h.uv_index for h in parsed_best]
 
 
-async def test_outside_the_netherlands_only_best_match_is_asked(at_reading: SimClock) -> None:
+async def test_a_west_german_point_reads_the_quarters_of_icon_d2_not_the_hour_cut_in_four(at_reading: SimClock) -> None:
+    """Muenster: ``best_match`` reads no quarter-hour model there (ADR 0071, amendment of 2026-12-25). The rain of the two "now"
+    answers is made up after what our instance gave that day: an hour cut in four against the four quarters of ICON-D2."""
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        part = part_of(request)
+        named = request.url.params.get("models") == "icon_d2"
+        payload = recorded(f"{'icon_d2' if named else 'best_match'}_{part}")
+        if part == "now":
+            quarters = [0.0, 0.4, 0.0, 0.0] if named else [0.1, 0.1, 0.1, 0.1]
+            payload["minutely_15"] = {**payload["minutely_15"], "precipitation": quarters}
+        return httpx.Response(200, json=payload)
+
+    provider = Provider(answer=answer)
+    collector = OpenMeteoCollector(http_client=provider.client(), grid_deg=0.05)
+
+    bundle = await collector.fetch_point(*MUENSTER)
+
+    assert sorted((part_of(r), r.url.params.get("models", "")) for r in provider.requests) == [
+        ("daily", ""), ("daily", "icon_d2"), ("now", ""), ("now", "icon_d2"),
+    ]
+    assert {(r.url.params["latitude"], r.url.params["longitude"]) for r in provider.requests} == {("51.95", "7.65")}
+    assert bundle["rain_next_60m"] == [0.0, 0.4, 0.0, 0.0]
+    assert bundle["provider_name"] == "Open-Meteo (DWD ICON-D2)"
+
+
+async def test_outside_the_named_areas_only_best_match_is_asked(at_reading: SimClock) -> None:
     provider = open_meteo()
     collector = OpenMeteoCollector(http_client=provider.client(), grid_deg=0.05)
 
