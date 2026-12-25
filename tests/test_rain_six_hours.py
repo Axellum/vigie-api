@@ -246,16 +246,14 @@ async def test_an_hour_goes_through_the_collector_of_the_map_without_touching_it
         with pytest.raises(httpx.HTTPStatusError):
             await rain_map.hour_over_france(run, run + timedelta(hours=6))
     assert (rain_map.failures_total, rain_map.consecutive_failures, rain_map.circuit_state) == (5, 0, CircuitState.CLOSED)
-    for _ in range(rain_map.failure_threshold):  # the map found the portal down
+    for _ in range(rain_map.failure_threshold):  # the map finds the portal down
         rain_map._note_failure("HTTP 500", "field")
-    wcs.asked.clear()
-    with pytest.raises(CollectorUnavailableError):
-        await rain_map.hour_over_france(run, run + timedelta(hours=6))
-    assert wcs.asked == []
-    sim_clock.advance(rain_map.recovery_timeout_seconds + 1)
-    with pytest.raises(httpx.HTTPStatusError):  # the try the circuit waited for
-        await rain_map.hour_over_france(run, run + timedelta(hours=6))
-    assert rain_map.circuit_state == CircuitState.OPEN and len(wcs.asked) == 1  # a portal still down is still said to be
+    for wait in (1, rain_map.recovery_timeout_seconds):
+        sim_clock.advance(wait)
+        with pytest.raises(httpx.HTTPStatusError):
+            await rain_map.hour_over_france(run, run + timedelta(hours=6))
+        assert rain_map.circuit_state == CircuitState.OPEN  # still said to be down
+    assert rain_map._can_attempt_network("field")  # and the try that is due is still there for the map
 
 
 # ------------------------------------------------------------------------------------------------ the rest of the runs

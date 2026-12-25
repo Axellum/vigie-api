@@ -31,7 +31,7 @@ These images are EUMETNET OPERA's, as in ADR 0115.
 3. The last window does without the radar and the gauges, as the rule said.
 4. **AROME-PI and ICON-D2-RUC** are the runs of ADR 0115, read further. The first hours are read first and serve at once: the 90 minutes do not wait for the rest of a run, nor for one that does not come.
 5. **AROME** hour by hour comes from the portal, through the collector of the forecast rain map, its pacer and its budget, but not from the map: the map is only read when somebody looks at it, and only its images are kept on the disk.
-   Only the hours the next images need are asked: 88 a day, and one more every ten minutes while a run is late. A failure of these reads is counted in the history of the source and does not help to open the circuit of the map.
+   Only the hours the next images need are asked: 88 a day, and one more every ten minutes while a run is late. A failure of these reads is counted in the history of the source; the circuit breaker of the map is neither asked nor changed.
 6. Without AROME the windows are still worked out, from what is there, and the file says so (`six_hours_hourly_run` is 0). Without the rest of AROME-PI nothing is.
 
 ## How it will be judged

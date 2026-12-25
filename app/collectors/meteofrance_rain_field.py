@@ -51,7 +51,6 @@ import numpy as np
 
 from app import clock
 from app.collectors.arome_open_data import TOTAL_PRECIPITATION, SecondWay
-from app.collectors.base import CircuitState, CollectorUnavailableError
 from app.collectors.budget import BudgetExhaustedError
 from app.collectors.grib import DECODE_LOCK, split_messages
 from app.collectors.map_frames import (
@@ -526,12 +525,10 @@ class MeteoFranceRainFieldCollector(HourlyMapCollector):
         return await self._image(level, run, valid, grid)
 
     async def hour_over_france(self, run: datetime, valid: datetime) -> RainGrid:
-        """The rain of the hour ending at ``valid`` in a run of AROME, from the portal, for a calculation: the frames of the map stay as they are, and a failure does
-        not count towards opening its circuit. One circuit that waited for a try (``HALF_OPEN``) is opened again when the try is this one and fails.
+        """The rain of the hour ending at ``valid`` in a run of AROME, from the portal, for a calculation. ``RunMissingError`` when the run does not have it (yet).
 
-        ``RunMissingError`` when the run does not have it (yet); ``CollectorUnavailableError``, and nothing sent, while the circuit is open."""
-        if not self._can_attempt_network("field"):
-            raise CollectorUnavailableError("circuit breaker open")
+        The map stays as it is: its frames, and its circuit breaker, which this read neither asks nor changes (a try spent here would be one the map does not have).
+        The caller waits by itself after a failure."""
         self.reads_total += 1  # a read outside ``_upstream``: counted here for the history (ADR 0069)
         try:
             return await self._portal_grid(self._http_client(), FRANCE, run, valid)
@@ -541,9 +538,7 @@ class MeteoFranceRainFieldCollector(HourlyMapCollector):
             self.budget_refusals += 1
             raise
         except Exception as exc:
-            waited_for_a_try = self.circuit_state == CircuitState.HALF_OPEN
-            note = self._note_failure if waited_for_a_try else self._note_made_up_failure
-            note(f"{type(exc).__name__}: {exc}")
+            self._note_made_up_failure(f"{type(exc).__name__}: {exc}")
             raise
 
     async def _portal_frame(self, client: httpx.AsyncClient, level: RainLevel, run: datetime, valid: datetime) -> RainFrameImage:

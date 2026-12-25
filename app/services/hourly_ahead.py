@@ -16,7 +16,6 @@ from typing import Optional
 import numpy as np
 
 from app import clock
-from app.collectors.base import CollectorUnavailableError
 from app.collectors.budget import BudgetExhaustedError
 from app.collectors.map_frames import FRAME_RETRY_S, RunMissingError
 from app.collectors.meteofrance_rain_field import MeteoFranceRainFieldCollector, RainGrid
@@ -98,7 +97,7 @@ class HourlyAhead(ReadAhead):
             except RunMissingError as error:  # published hour by hour: what was read is kept, the rest is asked again
                 self._wait(run)
                 missing = missing or error
-            except (BudgetExhaustedError, CollectorUnavailableError):  # nothing was sent
+            except BudgetExhaustedError:  # nothing was sent
                 raise
             except Exception:
                 self._wait(run)
@@ -110,7 +109,7 @@ class HourlyAhead(ReadAhead):
         return False
 
     def _wait(self, run: int) -> None:
-        """Asked again as the map does, whatever the failure: one request each time."""
+        """Asked again as late as the map does, whatever the failure: one request each time. The circuit breaker of the map is not asked."""
         self._failed[run] = (1, clock.wall() + FRAME_RETRY_S)
 
     async def _read(self, run: int, end: int) -> None:
