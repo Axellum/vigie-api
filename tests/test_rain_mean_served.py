@@ -62,7 +62,8 @@ def block(rain: Rain, labels: range) -> dict[str, Any]:
 
 
 def days_of(rain: Rain, count: int, snow_on: Optional[int] = None) -> dict[str, Any]:
-    totals = [round(sum(rain(day, hour) for hour in range(24)), 2) for day in range(count)]
+    # Open-Meteo adds the 24 labels of the day up: from 23:00 the day before to 23:00.
+    totals = [round(rain(day - 1, 23) + sum(rain(day, hour) for hour in range(23)), 2) for day in range(count)]
     return {
         "time": [date(day) for day in range(count)],
         "weather_code": [61 if total else 2 for total in totals],
@@ -139,6 +140,7 @@ class World:
                     snow[i] = 0.7
             hourly[f"precipitation_{model}"] = mm
             hourly[f"snowfall_{model}"] = snow
+            hourly[f"cloud_cover_{model}"] = [60] * len(mm)
             hourly[f"weather_code_{model}"] = codes([value or 0.0 for value in mm])
         self._with_thunder(hourly, labels, f"weather_code_{SERVED_LATER}")
         return {"utc_offset_seconds": OFFSET, "hourly": hourly}
@@ -293,6 +295,48 @@ async def test_the_days_after_the_fifth_and_everything_but_the_rain_stay(
         before.rain_nowcast,
         before.current,
     )
+
+
+@pytest.mark.parametrize("small", [(2, 4, 0.3), (1, 10, 0.3), (5, 9, 0.3), None], ids=str)
+@pytest.mark.parametrize("day", [1, 2, 3, 4])
+async def test_a_rain_of_the_last_hour_is_counted_once_in_its_day(
+    switched_on: SimClock, tmp_path: Path, day: int, small: Optional[tuple[int, int, float]]
+) -> None:
+    """The source counts it in the next day: neither lost nor counted twice, whichever of the two days changes."""
+    late = at((day, 23, 6.0))
+    seen = at((day, 23, 6.0), *([small] if small else []))
+    point = await point_of(World(served=seen, best=seen, ecmwf_ifs=late, ncep_gfs013=late, dwd_icon_eu=late), tmp_path)
+    assert [d.rain_mm for d in point.daily[1:6]] == [6.0 if n == day else 0.0 for n in range(1, 6)]
+    assert [d.code for d in point.daily[1:6]] == [61 if n == day else 2 for n in range(1, 6)]
+
+
+async def test_a_day_that_is_not_judged_adds_up_too(switched_on: SimClock, tmp_path: Path) -> None:
+    world = World(served=at((1, 23, 6.0)))
+    world.holes = {("dwd_icon_eu", 1), ("dwd_icon_eu", 2)}
+    point = await point_of(world, tmp_path)
+    assert [day.rain_mm for day in point.daily[1:4]] == [6.0, 0.0, 0.0]
+
+
+async def test_the_third_day_is_that_of_four_models_with_meteo_france(switched_on: SimClock, tmp_path: Path) -> None:
+    """0.4 mm of the mean of four is 1.6 mm of one; past the 72 hours the hours were ``best_match``'s."""
+    world = World(served=at((3, 3, 1.6), (3, 22, 1.6), (2, 22, 1.5)), best=at((3, 22, 9.0)))
+    point = await point_of(world, tmp_path)
+    rain = hours_of(point, 3)
+    assert (rain[3], rain[22], point.daily[3].rain_mm) == (1.6, 1.6, 3.2)
+    assert point.daily[2].rain_mm == 0.0  # a mean of 0.375
+    assert len(point.hourly) == 72
+
+
+async def test_the_hours_told_by_the_quarter_are_left_alone_past_midnight(switched_on: SimClock, tmp_path: Path) -> None:
+    """At 19:46, six hours go to 1:46: the first three hours of tomorrow stay, the next ones do not."""
+    point = await point_of(World(served=at((1, 2, 0.3), (1, 4, 0.3))), tmp_path)
+    assert (hours_of(point, 1)[2], hours_of(point, 1)[4], point.daily[1].rain_mm) == (0.3, 0.0, 0.3)
+
+
+async def test_a_rain_taken_away_on_the_fifth_day_leaves_the_clouds_of_its_hour(switched_on: SimClock, tmp_path: Path) -> None:
+    point = await point_of(World(best=at((4, 9, 0.3), (5, 9, 0.3))), tmp_path)
+    for day in (4, 5):
+        assert hours_of(point, day, "code_hourly", "code")[9] == 2 and point.daily[day].code == 2
 
 
 # ------------------------------------------------------------------------------------------------ what is left as it was

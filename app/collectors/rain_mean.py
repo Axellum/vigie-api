@@ -11,9 +11,10 @@ models says **whether it rains**, and the model served until then keeps saying *
 Up to the third day after today the models are Météo-France's (the served one), ECMWF's IFS, NOAA's GFS and the DWD's ICON-EU; on the fourth
 and the fifth, where Open-Meteo's ``best_match`` is served, IFS and GFS.
 
-What does not change: today, the next 90 minutes, the days after the fifth, everything but the rain and the weather codes it decides, places
-out of France. A day is served as before when one of its models lacks an hour, when snow is forecast in it, and always when our own instance does
-not answer; three hours with thunder, freezing rain or snow in one of the models are left alone too. The rain of a day is the sum of its hours.
+What does not change: today, the next six hours (told by steps of 5 and 15 minutes, past midnight too), the days after the fifth, everything but the rain and the weather codes it decides, places
+out of France. The rain of a day keeps its hours when one of its models lacks one, when snow is forecast in it, and always when our own instance does
+not answer; three hours with thunder, freezing rain or snow in one of the models are left alone too. The rain of a day is the sum of its hours,
+from midnight to midnight (Open-Meteo's goes from 23:00 to 23:00).
 """
 
 from __future__ import annotations
@@ -41,6 +42,7 @@ LAST_DAY = 5
 WET_MM = 0.4  # the mean over three hours from which it rains
 SEEN_MM = 0.2  # the served model has rain in the three hours: the least a gauge tells
 HOUR_MM = 0.5
+SOON_S = 6 * 3600  # the hours AROME-PI tells by quarters of an hour (``short_term``) are left alone, past midnight too
 LIKELY_PCT = 70  # the share of ECMWF's members from which the rain of the served model is not taken away
 # Today, the five days, the label of the last hour (the midnight after it), and one more for an answer read before midnight.
 FORECAST_DAYS = LAST_DAY + 3
@@ -63,6 +65,7 @@ class RainOfModels:
     rain: Mapping[str, Sequence[float]]
     codes: Sequence[int]  # ``SERVED_LATER``'s; -1 where there is none
     snow: Sequence[int]  # 1 where there is some, in one model at least
+    clouds: Sequence[int]  # ``SERVED_LATER``'s at the start of the hour (%); -1 where there is none
 
     def of(self, model: str, hours: range) -> Optional[list[float]]:
         """The rain (mm) of every hour of ``hours`` (starts, UTC), or ``None`` when one is unknown."""
@@ -78,6 +81,10 @@ class RainOfModels:
         values = list(self.codes[start : start + len(hours)]) if start >= 0 else []
         return values if len(values) == len(hours) and min(values) >= 0 else None
 
+    def clouds_of(self, hours: range) -> list[Optional[int]]:
+        start = (hours.start - self.first_hour) // _H
+        return [self.clouds[i] if 0 <= i < len(self.clouds) and self.clouds[i] >= 0 else None for i in range(start, start + len(hours))]
+
     def snow_in(self, hours: range) -> bool:
         start = (hours.start - self.first_hour) // _H
         return any(self.snow[max(0, start) : max(0, start + len(hours))])
@@ -89,7 +96,7 @@ def rain_mean_params(lat: float, lon: float) -> dict[str, str]:
         "longitude": coord_str(lon),
         "timezone": "auto",
         "models": ",".join((SERVED_LATER, *WORLD)),
-        "hourly": "precipitation,snowfall,weather_code",
+        "hourly": "precipitation,snowfall,weather_code,cloud_cover",
         "forecast_days": str(FORECAST_DAYS),
     }
 
@@ -122,7 +129,10 @@ def parse_rain_mean(payload: Any, read_at: float) -> RainOfModels:
         raise ValueError("no rain of any model")
     codes = array("b", (int(code) if code == code and code < 100 else -1 for code in series("weather_code", SERVED_LATER)))
     snow = bytes(any(value > 0 for value in hour) for hour in zip(*(series("snowfall", model) for model in models), strict=True))
-    return RainOfModels(read_at=read_at, first_hour=labels[0] - _H, rain=rain, codes=codes, snow=snow)
+    # An instant value is the one of its label: one hour after the amounts, which are those of the hour before theirs.
+    sky = [int(round(pct)) if pct <= 100 else -1 for pct in series("cloud_cover", SERVED_LATER)]
+    clouds = array("b", [-1, *sky[:-1]])
+    return RainOfModels(read_at=read_at, first_hour=labels[0] - _H, rain=rain, codes=codes, snow=snow, clouds=clouds)
 
 
 class RainMeanReader(CellReader[RainOfModels]):
@@ -175,13 +185,13 @@ def _of_day(
     codes: list[int],
     clouds: Sequence[Optional[int]],
     models: Sequence[Sequence[float]],
-    snow: Sequence[bool],
+    left: Sequence[bool],
     shares: Sequence[Optional[int]],
 ) -> tuple[list[float], list[int]]:
     rain, out = list(served), list(codes)
     for i in range(0, 24, 3):
         part = slice(i, i + 3)
-        if any(snow[part]) or not _FROZEN_OR_THUNDER.isdisjoint(codes[part]):
+        if any(left[part]) or not _FROZEN_OR_THUNDER.isdisjoint(codes[part]):
             continue
         told = three_hours(served[part], [model[part] for model in models], any(share is None or share >= LIKELY_PCT for share in shares[part]))
         if told is not None:
@@ -211,36 +221,44 @@ def with_mean_rain(
     today = datetime.fromtimestamp(now_s + offset, tz=timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
     rank = {(today + timedelta(days=n)).date().isoformat(): n for n in range(1, LAST_DAY + 1)}
     told: dict[int, tuple[float, int]] = {}
+    changed = False
     days = list(bundle.get("daily_10d") or [])
     for place, day in enumerate(days):
-        if not isinstance(day, DailyForecast) or day.date not in rank or (day.snowfall_cm or 0) > 0:
+        if not isinstance(day, DailyForecast) or day.date not in rank:
             continue
         n = rank[day.date]
+        snowy = (day.snowfall_cm or 0) > 0
         start = int((today + timedelta(days=n)).timestamp()) - int(offset)
         hours = range(start, start + 24 * _H, _H)
-        others = [forecast.of(model, hours) for model in (WORLD if n <= FRENCH_DAYS else LATER)]
         served: Sequence[Optional[float]]
         codes: Sequence[Optional[int]]
-        clouds: list[Optional[int]] = [points[t].cloud_cover_pct if t in points else None for t in hours]
+        clouds: Sequence[Optional[int]]
         if n <= FRENCH_DAYS:
             served = [points[t].precipitation_mm if t in points else None for t in hours]
             codes = [points[t].weather_code if t in points else None for t in hours]
+            clouds = [points[t].cloud_cover_pct if t in points else None for t in hours]
+        elif snowy:  # the hours of the cell are not those of the altitude asked
+            continue
         else:
-            served, codes = forecast.of(SERVED_LATER, hours) or [None], forecast.codes_of(hours) or [None]
-        known = [model for model in others if model is not None]
+            served, codes, clouds = forecast.of(SERVED_LATER, hours) or [None], forecast.codes_of(hours) or [None], forecast.clouds_of(hours)
         known_served, known_codes = [mm for mm in served if mm is not None], [code for code in codes if code is not None]
-        if len(known) < len(others) or len(known_served) < 24 or len(known_codes) < 24:
+        if len(known_served) < 24 or len(known_codes) < 24:
             continue
-        models = [known_served, *known] if n <= FRENCH_DAYS else known
-        snow = [forecast.snow_in(range(t, t + _H, _H)) for t in hours]
-        shares = [None if chance is None else chance.of_hour(t) for t in hours]
-        rain, new_codes = _of_day(known_served, known_codes, clouds, models, snow, shares)
-        if rain == known_served and all(t in own for t in hours):
-            continue
+        others = [forecast.of(model, hours) for model in (WORLD if n <= FRENCH_DAYS else LATER)]
+        known = [model for model in others if model is not None]
+        rain, new_codes = known_served, known_codes
+        if not snowy and len(known) == len(others):
+            left = [t < now_s + SOON_S or forecast.snow_in(range(t, t + _H, _H)) for t in hours]
+            shares = [None if chance is None else chance.of_hour(t) for t in hours]
+            models = [known_served, *known] if n <= FRENCH_DAYS else known
+            rain, new_codes = _of_day(known_served, known_codes, clouds, models, left, shares)
+        # The day is told again from its hours even when they stay: the total of the source goes from 23:00 to 23:00, and a rain of the last
+        # hour would be counted twice, or lost, between a day that changed and its neighbour.
         rain = [round(mm, 2) for mm in rain]
         told.update(zip(hours, zip(rain, new_codes, strict=True), strict=True))
         days[place] = day.model_copy(update={"rain_mm": round(sum(rain), 1), "code": max(new_codes)})
-    if not told:
+        changed = changed or days[place] != day or rain != known_served or any(t not in own for t in hours)
+    if not changed:
         return bundle
 
     def of(point: Any) -> Any:

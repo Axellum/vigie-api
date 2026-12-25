@@ -786,7 +786,7 @@ the change of the showers is 12 numbers a gauge in the file the gateway already 
 | Source | What is read | How often | Requests |
 | --- | --- | --- | --- |
 | **vigie-meteo gateway** (`meteofrance_weather`) | 24 hours more of the hourly part of `meteofrance_seamless` | With the days of the point | None more |
-| **Self-hosted Open-Meteo** (`open_meteo_hd`) | `hourly=precipitation,snowfall,weather_code` of `best_match`, `ecmwf_ifs`, `ncep_gfs013` and `dwd_icon_eu`, 8 days | Once an hour at most by cell of 0.05°, kept 6 hours when it cannot be read again | One by cell; never the public API |
+| **Self-hosted Open-Meteo** (`open_meteo_hd`) | `hourly=precipitation,snowfall,weather_code,cloud_cover` of `best_match`, `ecmwf_ifs`, `ncep_gfs013` and `dwd_icon_eu`, 8 days | Once an hour at most by cell of 0.05°, kept 6 hours when it cannot be read again | One by cell; never the public API |
 
 ## Mean of several models for the rain in France (worked out in shadow, off by default, shown to nobody)
 

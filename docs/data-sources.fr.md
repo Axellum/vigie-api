@@ -722,7 +722,7 @@ limites dans `app/data/daily-minimum.md`). Aucune source nouvelle, et aucune req
 | Source | Ce qui est lu | Fréquence | Requêtes |
 | --- | --- | --- | --- |
 | **Passerelle vigie-meteo** (`meteofrance_weather`) | 24 heures de plus de la partie horaire de `meteofrance_seamless` | Avec les jours du point | Aucune de plus |
-| **Open-Meteo auto-hébergé** (`open_meteo_hd`) | `hourly=precipitation,snowfall,weather_code` de `best_match`, `ecmwf_ifs`, `ncep_gfs013` et `dwd_icon_eu`, 8 jours | Une fois par heure au plus par maille de 0,05°, gardé 6 heures quand il ne peut pas être relu | Une par maille ; jamais l'API publique |
+| **Open-Meteo auto-hébergé** (`open_meteo_hd`) | `hourly=precipitation,snowfall,weather_code,cloud_cover` de `best_match`, `ecmwf_ifs`, `ncep_gfs013` et `dwd_icon_eu`, 8 jours | Une fois par heure au plus par maille de 0,05°, gardé 6 heures quand il ne peut pas être relu | Une par maille ; jamais l'API publique |
 
 ## Moyenne de plusieurs modèles pour la pluie en France (calculée en ombre, éteinte par défaut, montrée à personne)
 
