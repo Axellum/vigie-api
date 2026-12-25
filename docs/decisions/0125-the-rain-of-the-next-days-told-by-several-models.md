@@ -77,7 +77,7 @@ ECMWF's IFS on the fourth and fifth days. So it may be served first and judged a
 
 ## Consequences
 
-- One small request more by cell and by hour, of 5 to 12 ms on the instance, asked with the others: it delays a cold answer only when it is the last. It waits one second at most, and has a queue of one place out of six. The gateway gets no request more: the one of the days asks 24 hours more.
+- One small request more by cell and by hour, of 5 to 12 ms on the instance, asked with the others: it delays a cold answer only when it is the last. It waits one second at most, and has a queue of one place out of six. The gateway gets no request more: the one of the days asks 25 hours more.
 - An answer given before the models could be read (the first second of a cold cell on a slow instance) has the served rain, the next one the new.
 - Today and the sixth day keep the total of the source: a rain of tonight's last hour is in the hours and in no total, one of the last hour of the fifth day is in the sixth too.
 - 25 hours more are kept by place in the cache of the gateway's days: about 34 KB, 17 MB for the 512 fine nodes at most, and the cells of 0.05° beside.

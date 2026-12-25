@@ -124,7 +124,7 @@ class World:
             self._with_thunder(hourly, labels)
             return httpx.Response(200, json={"utc_offset_seconds": OFFSET, "hourly": hourly})
         if "daily" in params:
-            return httpx.Response(200, json={"utc_offset_seconds": OFFSET, "daily": days_of(self.best, 10)})
+            return httpx.Response(200, json={"utc_offset_seconds": OFFSET, "daily": days_of(self.best, 10, self.snow_on)})
         return httpx.Response(200, json={"utc_offset_seconds": OFFSET, "current": {"time": label(NOW), "temperature_2m": 11.0}})
 
     def mean_answer(self, days: int = 8) -> dict[str, Any]:
@@ -368,6 +368,39 @@ async def test_the_snow_of_the_cell_is_not_told_at_a_lower_altitude(switched_on:
     point = await world.service(tmp_path).build_point_response(*LYON, device_type=DeviceType.WEB, compact=False, elevation_m=300)
     assert world.mean_reads() == 1
     assert hours_of(point, 4, "code_hourly", "code")[9] == 61 and point.daily[4].code == 61
+
+
+async def test_a_later_day_with_snow_is_left_as_it_was(switched_on: SimClock, tmp_path: Path) -> None:
+    """The hours the mean reads are those of the cell, not of the altitude asked: the total stays the source's, from 23:00 to 23:00."""
+    world = World(best=at((3, 23, 1.0), (4, 9, 0.3), (5, 9, 0.3)))
+    world.snow_on = 4
+    point = await point_of(world, tmp_path)
+    assert [point.daily[day].rain_mm for day in (4, 5)] == [1.3, 0.0]
+    assert [hours_of(point, day)[9] for day in (4, 5)] == [0.3, 0.0]
+
+
+async def test_the_sky_the_wind_and_the_temperature_do_not_change(switched_on: SimClock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The hours read after the 72 of Météo-France are for the rain alone: ``best_match`` keeps telling the rest."""
+
+    def other_weather(world: World) -> World:
+        def answer(request: httpx.Request) -> httpx.Response:
+            response = world._open_meteo(request)
+            if "past_hours" not in request.url.params or response.status_code != 200:
+                return response
+            payload = response.json()
+            count = len(payload["hourly"]["time"])
+            payload["hourly"].update(cloud_cover=[10] * count, cloud_cover_low=[10] * count, temperature_2m=[5.0] * count, wind_speed_10m=[8.0] * count)
+            return httpx.Response(200, json=payload)
+
+        world.open_meteo = Provider(answer=answer)
+        return world
+
+    on = await point_of(other_weather(World()), tmp_path)
+    monkeypatch.setenv("VIGIE_RAIN_MEAN", "0")
+    off = await point_of(other_weather(World()), tmp_path)
+    assert on.temp_hourly is not None and {11.0, 5.0} <= set(on.temp_hourly.temp_c)
+    for name in ("hourly", "medium_hourly", "temp_hourly", "sky_hourly"):
+        assert getattr(on, name) == getattr(off, name), name
 
 
 def test_the_clouds_are_those_of_the_start_of_the_hour() -> None:
