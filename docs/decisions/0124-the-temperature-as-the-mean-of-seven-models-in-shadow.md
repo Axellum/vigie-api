@@ -16,7 +16,7 @@ A trial of 2026-12-25, away from the server and **provisional**, compared ways o
 Its programme is not in this repository. The seven models are therefore **read from its table, and to be confirmed**: ICON, ECMWF, ECMWF's AIFS, the British, the Canadian, the American and Météo-France. Nor is it known here which
 version of each it read (a global model alone, or chained with finer ones), nor how it brought them to the height of the stations.
 
-An older measure ([2026-10](../measurements/forecast-models-2026-10.md)) goes the same way over two months, with eight models, **but not for the highest of the day**: there the mean gains nothing before the fourth day, and in France it does a little worse the next day. It also saw that AIFS, whose steps are six hours long, is about 1.4 °C too cold on the highest of the day:
+An older measure ([2026-10](../measurements/forecast-models-2026-10.md)) goes the same way over two months, with eight models, **but not for the highest of the day**: there the mean shows no gain the next day (in France it does a little worse), and gains less than 0.2 °C in 2 and 3 days. It also saw that AIFS, whose steps are six hours long, is about 1.4 °C too cold on the highest of the day:
 a gain on the mean error can hide a loss on the hottest and the coldest hours, which matter most. That is what the rule below is about.
 
 ## Decision
@@ -46,11 +46,11 @@ a gain on the mean error can hide a loss on the hottest and the coldest hours, w
 
 No score is worked out before the end, except to see that the files are there.
 
-- **Which days.** Counting starts on the first day whose turn of 11 UTC has the seven models, each counting for one. From then on **every** day counts, with the models it had: it is what would have been served. It is read **once**, on the first day when there are at least 60 days of
+- **Which days.** Counting starts on the first day whose turn of 11 UTC has the seven models, each counting for one. From then on **every** day counts, with the models it had, but for the ones said below: it is what would have been served. It is read **once**, on the first day when there are at least 60 days of
   December to February, 60 of June to August and 180 in all. A change of the list starts the count again.
   When Météo-France or `best_match` did not answer, the served value is unknown: that day is not compared, does not count towards the 60, 60 and 180, and the number of such days is given.
 - **Which turn.** The one of 11 UTC, the first to read the runs of 00 UTC. The three others are given apart and decide nothing.
-- **Against what.** Météo-France's hourly measures and daily extremes at the 279 stations. Day *n* is the *n*-th UTC day after the one of the turn, and days 1, 2, 3 and 5 decide; the fourth is given. An hour or a day counts when the measure, the mean and the served value are all there; the mean may be missing at 5 % at most of
+- **Against what.** Météo-France's hourly measures and daily extremes at the 279 stations. Day *n* is the *n*-th UTC day after the one of the turn, and days 1, 2, 3 and 5 decide in 1 to 4; the fourth is given. An hour or a day counts when the measure, the mean and the served value are all there; the mean may be missing at 5 % at most of
   the hours that have the two others, on each of these days, or it is not served. The lowest and the highest of a day are those of the hourly values between the hours of the official ones (18 UTC the day before to 18 UTC for the lowest, 6 UTC to 6 UTC the day after for the highest; the first hour left out and the last one in, 24 values), the same way for both forecasts, each rounded to the tenth first.
 - **Proven** means that the two 95 % intervals of the difference, weeks drawn again and departments drawn again, are both on the same side of zero.
 
