@@ -315,7 +315,20 @@ class HourlyWeatherPoint(BaseModel):
         default=None, ge=0.0, description="Precipitation total of the hour that starts at `time_utc` (mm)"
     )
     precipitation_probability_pct: Optional[int] = Field(
-        default=None, ge=0, le=100, description="Precipitation probability of the hour that starts at `time_utc` (%)"
+        default=None,
+        ge=0,
+        le=100,
+        description="Precipitation probability of the hour that starts at `time_utc` (%). In metropolitan France, on an instance with its "
+        "own Open-Meteo, it is worked out by Vigie: the share of ECMWF's ensemble corrected from the measures of rain gauges for one hour "
+        "alone (ADR 0120); the steps of `medium_hourly` keep the share, for their three hours",
+    )
+    precipitation_probability_3h_pct: Optional[int] = Field(
+        default=None,
+        ge=0,
+        le=100,
+        description="The share of ECMWF's ensemble with rain over the three hours around `time_utc` (%), as the source gives it: what "
+        "`precipitation_probability_pct` is corrected from, and the one to use for a column of two or three hours. Null where the "
+        "probability of the hour is not corrected",
     )
     wind_kmh: Optional[float] = Field(default=None, ge=0.0, description="Wind speed at 10 m (km/h)")
     wind_gust_kmh: Optional[float] = Field(
@@ -1303,7 +1316,12 @@ class PointsHour(BaseModel):
         default=None, ge=0.0, description="Precipitation total of the hour that starts at `time_utc` (mm)"
     )
     precipitation_probability_pct: Optional[int] = Field(
-        default=None, ge=0, le=100, description="Precipitation probability of the hour that starts at `time_utc` (%)"
+        default=None,
+        ge=0,
+        le=100,
+        description="Precipitation probability of the hour that starts at `time_utc` (%). In metropolitan France, on an instance with its "
+        "own Open-Meteo, it is worked out by Vigie: the share of ECMWF's ensemble corrected from the measures of rain gauges for one hour "
+        "alone (ADR 0120); the steps of `medium_hourly` keep the share, for their three hours",
     )
     wind_kmh: Optional[float] = Field(default=None, ge=0.0, description="Wind speed at 10 m (km/h)")
     wind_gust_kmh: Optional[float] = Field(

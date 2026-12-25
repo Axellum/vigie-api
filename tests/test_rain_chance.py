@@ -16,15 +16,19 @@ from typing import Any, Callable, Optional
 import httpx
 import pytest
 
+from app.attribution import CREDITS
 from app.collectors import open_meteo_hosts, rain_chance
+from app.collectors.meteofrance_weather import with_uv_and_rain_probability
 from app.collectors.rain_chance import (
     RAIN_CHANCE_KEEP_S,
     RAIN_CHANCE_MODEL,
     RAIN_CHANCE_RETRY_S,
     RAIN_CHANCE_TTL_S,
+    corrected_hour,
     parse_rain_chance,
 )
 from app.collectors.weather import OpenMeteoCollector
+from app.models.schemas import HourlyWeatherPoint
 from tests.helpers import Provider, SimClock
 
 FIXTURES = Path(__file__).parent / "fixtures" / "open_meteo_rain_chance"
@@ -80,8 +84,11 @@ def of_days(part: dict[str, Any]) -> list[Optional[int]]:
     return [day.rain_probability_pct for day in part["daily_10d"]]
 
 
-def of_hours(part: dict[str, Any], key: str = "hourly_all") -> dict[int, Optional[int]]:
-    return {point.time_utc: point.precipitation_probability_pct for point in part[key]}
+SHARE = "precipitation_probability_3h_pct"
+
+
+def of_hours(part: dict[str, Any], key: str = "hourly_all", name: str = "precipitation_probability_pct") -> dict[int, Optional[int]]:
+    return {point.time_utc: getattr(point, name) for point in part[key]}
 
 
 def recorded_days(name: str) -> list[Optional[int]]:
@@ -110,9 +117,9 @@ async def test_the_days_and_the_hours_of_brest_get_the_european_chance(own_insta
     assert of_days(daily) == recorded_days("ecmwf")
     theirs = recorded_hours("ecmwf")
     for key in ("hourly_all", "medium_hours"):
-        served = of_hours(hourly, key)
-        compared = [start for start in served if start in theirs]
-        assert len(compared) > 24 and all(served[start] == theirs[start] for start in compared), key
+        shares = of_hours(hourly, key, SHARE)
+        compared = [start for start in shares if start in theirs]
+        assert len(compared) > 24 and all(shares[start] == theirs[start] for start in compared), key
     assert asked(provider) == 1  # the days and the hours, asked together, share one read
 
 
@@ -128,7 +135,7 @@ async def test_the_whole_point_gets_it_too(own_instance: SimClock) -> None:
 
 async def test_nothing_but_the_chance_changes(own_instance: SimClock) -> None:
     ours, without = (OpenMeteoCollector(http_client=open_meteo(chance).client()) for chance in (None, refused))
-    day, hour = {"rain_probability_pct": None}, {"precipitation_probability_pct": None}
+    day, hour = {"rain_probability_pct": None}, {"precipitation_probability_pct": None, SHARE: None}
     a, b = await ours.fetch_daily(*BREST), await without.fetch_daily(*BREST)
     assert of_days(a) != of_days(b)
     assert [d.model_copy(update=day) for d in a["daily_10d"]] == [d.model_copy(update=day) for d in b["daily_10d"]]
@@ -139,6 +146,62 @@ async def test_nothing_but_the_chance_changes(own_instance: SimClock) -> None:
         assert [h.model_copy(update=hour) for h in a[key]] == [h.model_copy(update=hour) for h in b[key]]
     series = {"hourly_all", "medium_hours"}
     assert {k: v for k, v in a.items() if k not in series} == {k: v for k, v in b.items() if k not in series}
+
+
+# ------------------------------------------------------------------------------------------------ the chance of one hour (ADR 0120)
+
+
+@pytest.mark.parametrize(
+    ("lead_h", "expected"),
+    [
+        (9, {5: 3, 10: 5, 20: 7, 30: 10, 40: 13, 50: 15, 60: 19, 70: 23, 80: 29, 90: 40, 100: 74}),
+        (24, {5: 3, 10: 5, 20: 8, 30: 11, 40: 14, 50: 17, 60: 21, 70: 25, 80: 32, 90: 44, 100: 78}),
+        (72, {5: 3, 10: 6, 20: 9, 30: 13, 40: 17, 50: 22, 60: 27, 70: 33, 80: 42, 90: 56, 100: 87}),
+    ],
+)
+def test_the_correction_is_the_one_measured(lead_h: int, expected: dict[int, int]) -> None:
+    """The table of the ADR, worked out apart from this code."""
+    assert {share: corrected_hour(share, lead_h) for share in expected} == expected
+
+
+def test_the_correction_only_lowers_and_keeps_the_order() -> None:
+    for lead_h in (-24, 0, 9, 15, 48, 96, 144, 300):
+        corrected = [corrected_hour(share, lead_h) for share in range(101)]
+        assert corrected[0] == 0 and corrected == sorted(corrected)
+        assert all(value <= share for share, value in enumerate(corrected))
+        assert corrected[1] == 1  # a chance is never turned into none
+    assert corrected_hour(60, -24) == corrected_hour(60, 9) and corrected_hour(60, 300) == corrected_hour(60, 144)
+
+
+async def test_the_hours_of_brest_are_corrected_not_the_days_nor_the_three_hour_steps(own_instance: SimClock) -> None:
+    collector = OpenMeteoCollector(http_client=open_meteo().client())
+    hourly = await collector.fetch_hourly(*BREST)
+    chances, shares = of_hours(hourly), of_hours(hourly, name=SHARE)
+    known = {start: share for start, share in shares.items() if share is not None}
+    # The run is taken as 15 hours old when it is read (``RUN_AGE_H``).
+    assert {start: chances[start] for start in known} == {
+        start: corrected_hour(share, (start - READ_AT) / 3600 + 15) for start, share in known.items()
+    }
+    assert any((chances[start] or 0) < share / 2 for start, share in known.items() if share >= 20)  # else this would show nothing
+    assert of_hours(hourly, "medium_hours") == of_hours(hourly, "medium_hours", SHARE)
+    assert of_days(await collector.fetch_daily(*BREST)) == recorded_days("ecmwf")
+
+
+async def test_a_corrected_hour_does_not_move_while_its_read_is_kept(own_instance: SimClock) -> None:
+    collector = OpenMeteoCollector(http_client=open_meteo().client())
+    first = of_hours(await collector.fetch_hourly(*BREST))
+    own_instance.advance(RAIN_CHANCE_TTL_S - 1)
+    assert of_hours(await collector.fetch_hourly(*BREST)) == first
+
+
+@pytest.mark.parametrize("corrected", [True, False])
+async def test_the_hours_of_the_french_models_take_the_chance_its_share_and_its_credit(own_instance: SimClock, corrected: bool) -> None:
+    public = await OpenMeteoCollector(http_client=open_meteo(None if corrected else refused).client()).fetch_hourly(*BREST)
+    hours = [HourlyWeatherPoint(time_utc=point.time_utc, temp_c=9.0) for point in public["hourly_all"]]
+    bundle = with_uv_and_rain_probability({"hourly_all": hours, "attribution": "Source: Météo-France"}, public)
+    assert bundle is not None
+    assert of_hours(bundle) == of_hours(public) and of_hours(bundle, name=SHARE) == of_hours(public, name=SHARE)
+    assert (CREDITS["hourly_rain_chance"].text in bundle["attribution"]) is corrected
 
 
 # ------------------------------------------------------------------------------------------------ when it cannot be read
@@ -172,7 +235,8 @@ async def test_a_chance_that_cannot_be_read_leaves_the_weather_and_the_circuit_a
         served = of_hours(await collector.fetch_hourly(*BREST))
         await collector.fetch_daily(48.6, -4.5)  # another cell, the same failure
     theirs = recorded_hours("best_match_hourly")
-    assert all(served[start] == theirs[start] for start in served if start in theirs)
+    assert all(served[start] == theirs[start] for start in served if start in theirs)  # another ensemble's: not corrected
+    assert set(of_hours(await collector.fetch_hourly(*BREST), name=SHARE).values()) == {None}
     assert collector.consecutive_failures == 0
     said = [record.getMessage() for record in caplog.records if "chance of rain" in record.getMessage()]
     assert len(said) == 1 and "world.test" not in said[0] and "48.4" not in said[0]  # once an hour, neither the address nor the place
@@ -294,6 +358,7 @@ def test_an_hour_or_a_day_without_a_value_is_unknown() -> None:
             "daily": {"time": ["2026-07-01", "2026-07-02"], "precipitation_probability_max": [40, None]},
         },
         read_at=0.0,
+        read_utc=0.0,
     )
     start = int(datetime(2026, 6, 30, 23, tzinfo=timezone.utc).timestamp())  # 01:00 to 02:00 in Paris
     assert [chance.of_hour(start + 3600 * k) for k in (-1, 0, 1, 2, 3)] == [None, 10, None, 100, None]
