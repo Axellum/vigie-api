@@ -790,6 +790,20 @@ provider: both servers are the instance's own.
 | **vigie-meteo gateway** (`meteofrance_weather`) | `GET /v1/forecast`: the hourly rain of `meteofrance_seamless`, today and the next six days, 50 stations a request | At 4, 10, 16 and 22 h UTC, ten hours after each run; after a failure every five minutes, for two hours | 24 a day |
 | **Self-hosted Open-Meteo** (`open_meteo_hd`) | The same, of `ecmwf_ifs`, `ncep_gfs013`, `dwd_icon_eu` and `best_match`; then the chance of rain of `ecmwf_ifs025` | The same | 48 a day; never the public API, even when the instance is down |
 
+## Chance of rain learned on six models in France (worked out in shadow, off by default, shown to nobody)
+
+`VIGIE_RAIN_SIX_SHADOW=1` works out, four times a day, the chance of 0.2 mm and of 1 mm of rain in each three hours of the next five days at the same 279 stations, by a
+calculation learned on six models ([ADR 0122](decisions/0122-the-chance-of-rain-learned-on-six-models-in-shadow.md); `app/services/rain_six_shadow.py`, `app/data/rain-six-models.md`). No request to a provider: both
+servers are the instance's own. The Open-Meteo has to copy two models more, for their rain alone: ECMWF's AIFS (`ecmwf_aifs025_single`, CC BY 4.0) and Canada's GEM (`cmc_gem_gdps_15km`, [licence of Environment and Climate
+Change Canada](https://eccc-msc.github.io/open-data/en/licence/)).
+
+| Source | What is read | How often | Requests |
+| --- | --- | --- | --- |
+| **vigie-meteo gateway** (`meteofrance_weather`) | `GET /v1/forecast`: the hourly rain of `meteofrance_seamless`, today and the next seven days, 50 stations a request | At 4, 10, 16 and 22 h UTC, ten hours after each run | 24 a day |
+| **Self-hosted Open-Meteo** (`open_meteo_hd`) | The same, of `dwd_icon_eu`, `ecmwf_ifs`, `ncep_gfs013`, `ecmwf_aifs025_single` and `gem_global`, one model a request | The same | 120 a day; never the public API, even when the instance is down |
+
+The requests are those of a day when every model answers. One that has just gone silent is asked again, alone, every five minutes for half an hour. Then what it said at the last turn is taken, up to 24 hours old, and past that the calculation does without it.
+
 ## The sky: aurora
 
 `GET /v1/sky/aurora` and `GET /v1/sky/aurora.geojson` ([ADR 0013](decisions/0013-aurora-estimate.md)). Four SWPC files, one copy each for
