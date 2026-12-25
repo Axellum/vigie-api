@@ -97,7 +97,7 @@ def test_the_map_says_nothing_it_does_not_know() -> None:
 def test_the_sea_its_waves_and_the_next_tide() -> None:
     tides = {"activities": {"tide": {"extremes": [{"kind": "low", "time_utc": NOW - 600, "height_m": 1}, {"kind": "high", "time_utc": NOW + 3600, "height_m": 4}]}}}
     frame = {"B": tides, "H0": {"waves": {"height_m": 1.0}}, "O0": None}
-    assert re.fullmatch(r"Mer agitée, vagues de 1 m, pleine mer à \d+ h \d+\.", say("sea", frame=frame))
+    assert re.fullmatch(r"Mer peu agitée, vagues de 1 m, pleine mer à \d+ h \d+\.", say("sea", frame=frame))
     assert "high water" in say("sea", frame=frame, lang="en") or "high tide" in say("sea", frame=frame, lang="en")
     assert "vagues" not in say("sea", frame={**frame, "H0": None})
     # At an hour chosen ahead, the measure of now is not the sea of that hour.

@@ -474,7 +474,7 @@ const TEXT = {
     yesterday: 'hier', today_word: 'aujourd\u2019hui',
     sea_rising: 'La mer monte', sea_falling: 'La mer descend', tide: 'Marée', coef: 'coef. {c} (estimé)',
     high_short: 'PM', low_short: 'BM', waves: 'Vagues', water: 'eau',
-    sea_CALM: 'calme', sea_SMOOTH: 'belle', sea_MODERATE: 'agitée', sea_ROUGH: 'forte', sea_VERY_ROUGH: 'très forte', sea_HIGH: 'grosse', sea_PHENOMENAL: 'énorme',
+    sea_CALM: 'calme', sea_SMOOTH: 'belle', sea_SLIGHT: 'peu agitée', sea_MODERATE: 'agitée', sea_ROUGH: 'forte', sea_VERY_ROUGH: 'très forte', sea_HIGH: 'grosse', sea_VERY_HIGH: 'très grosse', sea_PHENOMENAL: 'énorme',
     spot_chosen: 'spot choisi', spot_nearest: 'spot le plus proche, à {km}&nbsp;km',
     act_surf: 'Surf', act_kite: 'Kite / wing', act_boat: 'Bateau', act_shore_fishing: 'Pêche à pied',
     verdict_good: 'Bon', verdict_possible: 'Possible', verdict_poor: 'Déconseillé', no_verdict: 'Pas de verdict', cannot_judge: 'Ne peut pas être jugé ici',
@@ -785,7 +785,7 @@ const TEXT = {
     yesterday: 'yesterday', today_word: 'today',
     sea_rising: 'The tide is rising', sea_falling: 'The tide is falling', tide: 'Tide', coef: 'coef. {c} (estimated)',
     high_short: 'HW', low_short: 'LW', waves: 'Waves', water: 'water',
-    sea_CALM: 'calm', sea_SMOOTH: 'smooth', sea_MODERATE: 'moderate', sea_ROUGH: 'rough', sea_VERY_ROUGH: 'very rough', sea_HIGH: 'high', sea_PHENOMENAL: 'phenomenal',
+    sea_CALM: 'calm', sea_SMOOTH: 'smooth', sea_SLIGHT: 'slight', sea_MODERATE: 'moderate', sea_ROUGH: 'rough', sea_VERY_ROUGH: 'very rough', sea_HIGH: 'high', sea_VERY_HIGH: 'very high', sea_PHENOMENAL: 'phenomenal',
     spot_chosen: 'chosen spot', spot_nearest: 'nearest spot, {km}&nbsp;km away',
     act_surf: 'Surf', act_kite: 'Kite / wing', act_boat: 'Boat', act_shore_fishing: 'Shore fishing',
     verdict_good: 'Good', verdict_possible: 'Possible', verdict_poor: 'Not advised', no_verdict: 'No verdict', cannot_judge: 'Cannot be judged here',
@@ -1122,7 +1122,7 @@ const rainColour = (P, mmh) => scaleColour(P, 'rain', Math.max(mmh, SKY_RAIN[0][
 // it is still written, and the first step keeps the colour of the text. The wind on one scale wherever it has a colour (the
 // owner, 2026-12-20: "C"): six steps on Beaufort's, force 4 to 9 (20, 29, 39, 50, 62 and 75 km/h), no colour under the first; the
 // gusts on the same steps, the band of the drawn sky in the same hues, darker under its white figures (`WIND_BAND`). The rain of an hour on its own scale (`SKY_RAIN`), the temperature on its ramp (`tempColour`,
-// the website's too). The waves in the classes of Douglas the API names (`seaState`: under 0.5 m, calm or slight, no colour) in
+// the website's too). The waves in the classes of Douglas the API names (`seaState`: under 0.5 m, calm or smooth, no colour) in
 // colours of their own (`WAVE_TONES`), and the freezing level against the foot and the top of the station (under the foot, between them, above the top).
 // Each colour is made readable where it is written, 4.5:1 at least (`toned`).
 const WIND_STEPS = [20, 29, 39, 50, 62, 75]; // km/h
@@ -5052,8 +5052,10 @@ function shortBeach(name) {
 }
 const beachName = (c, b, i) => b?.name || c.t('beach_n', { n: i + 1 });
 
-// The Douglas scale of the API (`classify_sea_state_douglas`), from the height of the waves at the spot.
-const seaState = (m) => (m < 0.1 ? 'CALM' : m < 0.5 ? 'SMOOTH' : m < 1.25 ? 'MODERATE' : m < 2.5 ? 'ROUGH' : m < 4 ? 'VERY_ROUGH' : m < 6 ? 'HIGH' : 'PHENOMENAL');
+// The state of the sea from the height of the waves (WMO code table 3700, as `classify_sea_state_douglas` of the API): a height on a
+// bound takes the lower state, 4 m is "rough".
+const SEA_STATES = [[0.1, 'CALM'], [0.5, 'SMOOTH'], [1.25, 'SLIGHT'], [2.5, 'MODERATE'], [4, 'ROUGH'], [6, 'VERY_ROUGH'], [9, 'HIGH'], [14, 'VERY_HIGH'], [Infinity, 'PHENOMENAL']];
+const seaState = (m) => SEA_STATES.find(([upTo]) => m <= upTo)[1];
 const QUALITY_TONE = { excellent: 'vert', good: 'vert', sufficient: 'jaune', poor: 'rouge', unclassified: 't3' };
 // Credited by the spot's own data (its lifeguards, the nature of its bottom), on this page only.
 const SEA_PROVIDERS = ['GIP Littoral', 'Shom'];
@@ -5410,7 +5412,9 @@ function seaParts(c, marine) {
   if (num(marine.wave_height_m)) parts.push(`${c.t('waves')} <b>${c.fmt(marine.wave_height_m, 1)}&nbsp;m</b>`);
   if (num(marine.wave_height_m) && num(marine.wave_period_s)) parts.push(`${c.fmt(marine.wave_period_s)}&nbsp;s`);
   if (num(marine.sea_surface_temperature_c)) parts.push(`${c.t('water')} ${tempSpan(c, marine.sea_surface_temperature_c)}`);
-  if (marine.sea_state_label && TEXT[c.lang][`sea_${marine.sea_state_label}`]) parts.push(c.t(`sea_${marine.sea_state_label}`));
+  // By the height when it is known: an API of before the scale was corrected names the sea one step too rough.
+  const state = num(marine.wave_height_m) ? seaState(marine.wave_height_m) : marine.sea_state_label;
+  if (state && TEXT[c.lang][`sea_${state}`]) parts.push(c.t(`sea_${state}`));
   return parts;
 }
 function spotBlock(c) {

@@ -3028,7 +3028,7 @@ class AggregatorService:
                 swell_wave_period_s=14.0,
                 ocean_current_velocity_kmh=6.8,
                 ocean_current_direction_deg=105,
-                sea_state_label="HIGH",
+                sea_state_label="VERY_ROUGH",
                 navigation_warning=True,
                 attribution=SIMULATION_CREDIT,
             )

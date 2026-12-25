@@ -102,7 +102,7 @@ def test_the_page_of_a_beach_as_the_sketch_draws_it() -> None:
     assert "Plage des Corsaires La mer monte · pleine mer 18 h 25 · coef. 85 (estimé) eau 16°" in words
     # The six tiles: the sea, the swell and the wind of the hour; the baïnes (Biarritz faces the open Atlantic, on sand) from
     # three hours before the low water of 0 h 27; the class of the bathing site; the lifeguards of the GIP Littoral.
-    assert "Vagues · agitée 1,2 m 12 s · du nord-ouest" in words
+    assert "Vagues · peu agitée 1,2 m 12 s · du nord-ouest" in words
     assert "Houle › 1,1 m 9 s · du nord-ouest" in words  # the swell opens what the sea is made of
     assert "Vent de terre 3 km/h rafales 6 · du sud-est" in words
     assert "Baïnes dès 21 h 27 jusqu’à 3 h 27" in words and 'title="Courant des baïnes le plus fort de 21&nbsp;h&nbsp;27 à 3&nbsp;h&nbsp;27' in page
@@ -122,11 +122,31 @@ def test_the_page_of_a_beach_as_the_sketch_draws_it() -> None:
         assert name in words.split("Données :")[1]
 
 
+def test_the_state_of_the_sea_is_the_scale_of_the_wmo_a_bound_taking_the_lower_state() -> None:
+    """Code table 3700; the French names are those of Météo-France's marine guide (October 2022, page 33)."""
+    scale = [(0.1, "calme", "calm"), (0.5, "belle", "smooth"), (1.25, "peu agitée", "slight"), (2.5, "agitée", "moderate"),
+             (4.0, "forte", "rough"), (6.0, "très forte", "very rough"), (9.0, "grosse", "high"), (14.0, "très grosse", "very high"),
+             (14.1, "énorme", "phenomenal")]
+    runner = RUNNER.split("process.stdout.write")[0] + r"""
+process.stdout.write(vm.runInContext(`JSON.stringify(__input.heights.map((m) => ['fr', 'en'].map((l) => TEXT[l]['sea_' + seaState(m)])))`, context));
+"""
+
+    def names(heights: list[float]) -> list[list[str]]:
+        result = subprocess.run(["node", "-e", runner, str(CARD_FILE)], input=json.dumps({"now_ms": NOW * 1000, "heights": heights}),
+                                capture_output=True, text=True, encoding="utf-8", check=False)
+        assert result.returncode == 0, result.stderr
+        return json.loads(result.stdout)
+
+    words = [[fr, en] for _, fr, en in scale]
+    assert names([height for height, _, _ in scale]) == words
+    assert names([height + 0.01 for height, _, _ in scale[:-1]]) == words[1:]
+
+
 def test_in_english_and_wide() -> None:
     out = render(beach(), lang="en", width=1144)
     page, words = out["page"], text(out["page"])
     assert 'class="duo"' in page and "Plage des Corsaires The tide is rising · high water 18:25 · coef. 85 (estimated) water 16°" in words
-    assert "Waves · moderate 1.2 m" in words and "Wind offshore 3 km/h gusts 6" in words and "Rip currents from 21:27 until 03:27" in words
+    assert "Waves · slight 1.2 m" in words and "Wind offshore 3 km/h gusts 6" in words and "Rip currents from 21:27 until 03:27" in words
     assert "Water quality Excellent class over 4 years" in words and "Lifeguarded beach In season not every day" in words
     assert "Surf Good best 09:00–18:00" in words and "Kite / wing Not advised Wind: too light" in words
     assert "Tide · 24 h not for navigation" in words and "The next hours every 3 h" in words and "French Ministry of Health" in words
@@ -238,8 +258,8 @@ def test_the_shorter_words_of_the_tiles() -> None:
     without the state of the sea either, and with the shorter names."""
     out = render(beach(), lang="en")
     first, second = out["levels"]
-    assert 'data-level="0"' in out["page"] and "Waves · moderate" in out["page"] and "from the north-west" in out["page"]
-    assert 'data-level="1"' in first and "Waves · moderate" in first and "from the north-west" not in first and "Water quality" in first
+    assert 'data-level="0"' in out["page"] and "Waves · slight" in out["page"] and "from the north-west" in out["page"]
+    assert 'data-level="1"' in first and "Waves · slight" in first and "from the north-west" not in first and "Water quality" in first
     assert 'data-level="2"' in second and "Waves · " not in second and ">Quality<" in second
     # The lifeguards and the class of the water, cut on a phone's card in English and at 720 px in French (2026-11-27).
     assert ">Lifeguarded beach<" in out["page"] and ">class over 4 years<" in out["page"] and ">not every day<" in out["page"]

@@ -229,7 +229,7 @@ def test_the_sheet_of_a_beach_has_its_weather_its_sea_its_tide_its_uv_and_its_ba
     point, tides = SEA["point"], SEA["tides"]
     offset, marine = point["utc_offset_s"], point["marine"]
     assert "Grande Plage Plage · Maintenant ·" in words  # what it is, then the weather of its cell as a town's
-    sea = f"Vagues {marine['wave_height_m']:.1f} m · {round(marine['wave_period_s'])} s · eau {round(marine['sea_surface_temperature_c'])}° · agitée".replace(".", ",")
+    sea = f"Vagues {marine['wave_height_m']:.1f} m · {round(marine['wave_period_s'])} s · eau {round(marine['sea_surface_temperature_c'])}° · peu agitée".replace(".", ",")
     today = next(d for d in point["daily"] if d["date"] == datetime.fromtimestamp(SEA_NOW + offset, tz=UTC).date().isoformat())
     assert f"{sea} · UV max {round(today['uv_max'])}" in words
     ahead = sorted((next(e for e in tides["extremes"] if e["kind"] == k and e["time_utc"] > SEA_NOW) for k in ("high", "low")), key=lambda e: e["time_utc"])

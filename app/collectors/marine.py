@@ -46,7 +46,7 @@ NO_SEA_TTL_S = 6 * 3600
 # Sea water goes from -2 °C (ice at the pole) to the Red Sea; any other number is a gap of the provider, not a temperature.
 SEA_MIN_C, SEA_MAX_C = -3.0, 45.0
 
-SeaStateLabel = Literal["CALM", "SMOOTH", "MODERATE", "ROUGH", "VERY_ROUGH", "HIGH", "PHENOMENAL"]
+SeaStateLabel = Literal["CALM", "SMOOTH", "SLIGHT", "MODERATE", "ROUGH", "VERY_ROUGH", "HIGH", "VERY_HIGH", "PHENOMENAL"]
 
 
 class NoMarineValueError(ValueError):
@@ -57,21 +57,23 @@ class NoMarineValueError(ValueError):
 NO_SEA = MarineConditions()
 
 
+# The upper bound of each state, metres: the state of the sea of the World Meteorological Organization (code table 3700), which
+# gives a height on a bound to the lower state (4 m is ``ROUGH``). Its first two degrees (0, and 0 to 0.1 m) are one here, ``CALM``.
+SEA_STATE_UP_TO_M: tuple[tuple[float, SeaStateLabel], ...] = (
+    (0.1, "CALM"),
+    (0.5, "SMOOTH"),
+    (1.25, "SLIGHT"),
+    (2.5, "MODERATE"),
+    (4.0, "ROUGH"),
+    (6.0, "VERY_ROUGH"),
+    (9.0, "HIGH"),
+    (14.0, "VERY_HIGH"),
+)
+
+
 def classify_sea_state_douglas(wave_height_m: float) -> SeaStateLabel:
-    """Classify the sea state with the international Douglas scale."""
-    if wave_height_m < 0.1:
-        return "CALM"
-    if wave_height_m < 0.5:
-        return "SMOOTH"
-    if wave_height_m < 1.25:
-        return "MODERATE"
-    if wave_height_m < 2.5:
-        return "ROUGH"
-    if wave_height_m < 4.0:
-        return "VERY_ROUGH"
-    if wave_height_m < 6.0:
-        return "HIGH"
-    return "PHENOMENAL"
+    """Name the state of the sea from its significant wave height (WMO code table 3700, the Douglas scale)."""
+    return next((label for up_to, label in SEA_STATE_UP_TO_M if wave_height_m <= up_to), "PHENOMENAL")
 
 
 def _direction(value: Any) -> Optional[int]:
