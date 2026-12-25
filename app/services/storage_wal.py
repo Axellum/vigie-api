@@ -909,10 +909,11 @@ class SQLiteWALStorage:
             rows = conn.execute(
                 f"""
                 SELECT a.first_seen_utc, a.last_seen_utc, p.payload
-                FROM vigilance_archive a JOIN vigilance_archive_payload p ON p.archive_rowid = a.rowid
-                {where_sql}
-                ORDER BY a.first_seen_utc DESC, a.rowid DESC
-                LIMIT ? OFFSET ?
+                FROM (
+                    SELECT rowid AS id, first_seen_utc, last_seen_utc FROM vigilance_archive {where_sql}
+                    ORDER BY first_seen_utc DESC, rowid DESC LIMIT ? OFFSET ?
+                ) a JOIN vigilance_archive_payload p ON p.archive_rowid = a.id
+                ORDER BY a.first_seen_utc DESC, a.id DESC
                 """,
                 (*params, max(1, int(limit)), max(0, int(offset))),
             ).fetchall()

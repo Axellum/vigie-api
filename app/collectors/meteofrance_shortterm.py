@@ -217,6 +217,9 @@ def summarize(raw: ShortTermRaw, now_s: float) -> Optional[ShortTerm]:
 class MeteoFranceShortTermCollector(BaseCollector[ShortTermRaw]):
     """The AROME-PI steps of a point through the gateway, cached per cell of the forecast grid."""
 
+    reads_a_place = True
+    read_weight = 1.0
+
     def __init__(
         self,
         base_url: str,

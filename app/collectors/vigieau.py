@@ -47,6 +47,7 @@ import httpx
 
 from app import metrics
 from app.attribution import DROUGHT, credit_text
+from app.callers import for_everyone
 from app.collectors.base import BaseCollector, Collected, Fetched
 from app.collectors.budget import BudgetExhaustedError
 from app.collectors.grid import coord_str, snap_to_grid
@@ -476,6 +477,8 @@ class VigiEauCollector(BaseCollector[Any]):
     # Its answers say whether the data is there (``available``, ``confirmed_none``, ``unavailable``): ``app/metrics.py`` counts them.
     reports_availability = True
 
+    reads_a_place = True
+
     def __init__(
         self,
         *,
@@ -526,9 +529,9 @@ class VigiEauCollector(BaseCollector[Any]):
     ) -> Fetched[tuple[DroughtDepartmentSummary, ...]]:
         """Fetch the departmental drought summary across France (all 101 departments in one request)."""
         if date is None and bassin_versant is None:
-            key = "departments:current"
-        else:
-            key = f"departments:{date or ''}:{bassin_versant or ''}"
+            with for_everyone():  # one answer for the whole country
+                return await self.fetch_ex(cache_key="departments:current", mode="departments", date=None, bassin_versant=None)
+        key = f"departments:{date or ''}:{bassin_versant or ''}"
         return await self.fetch_ex(
             cache_key=key,
             mode="departments",

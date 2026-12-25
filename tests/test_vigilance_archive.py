@@ -6,6 +6,8 @@ sources read are noted hour by hour; the archive sends no request of its own. No
 
 from __future__ import annotations
 
+import asyncio
+import threading
 import zlib
 from collections import Counter
 from pathlib import Path
@@ -18,10 +20,24 @@ from shapely.geometry import Polygon
 from app.collectors.base import Fetched
 from app.collectors.meteoalarm import CapDocument, with_cap
 from app.models.schemas import SeverityLevel
-from app.models.vigilance import Vigilance, VigilanceArchiveQuery, VigilancePhenomenon, VigilanceStatus
+from app.models.vigilance import (
+    Vigilance,
+    VigilanceArchiveQuery,
+    VigilanceArchiveResponse,
+    VigilancePhenomenon,
+    VigilanceStatus,
+)
 from app.services.storage_wal import SQLiteWALStorage
 from app.services.vigilance import FollowedPoint
-from app.services.vigilance_archive import ARCHIVE_TOUCH_S, VigilanceArchive, keep_days_from_env
+from app.services.vigilance_archive import (
+    ARCHIVE_RETRY_AFTER_S,
+    ARCHIVE_TOUCH_S,
+    ARCHIVE_WAITING,
+    STATS_TTL_S,
+    ArchiveBusyError,
+    VigilanceArchive,
+    keep_days_from_env,
+)
 from tests import vigilance_samples as samples
 from tests.conftest import World
 from tests.helpers import SimClock
@@ -262,6 +278,8 @@ def test_the_route_asks_no_provider(recorded: World) -> None:
         {"level": "PURPLE"},
         {"phenomenon": "meteor"},
         {"since": 10, "until": 5},
+        {"since": 253_402_300_800},  # the year 10000: no date of a warning
+        {"until": 253_402_300_800},
         {"limit": 501},
         {"area": "x"},
     ],
@@ -281,6 +299,207 @@ def test_the_stats_route(recorded: World) -> None:
     assert stats["keep_days"] is None
     health = recorded.client.get("/v1/health").json()["vigilance_archive"]
     assert health["warnings"] == stats["warnings"] and health["last_error"] is None
+
+
+def test_the_route_writes_the_answer_of_the_model(recorded: World) -> None:
+    """The route serializes the page itself, in the thread that read it: the JSON is the one of its response model."""
+    recorded.client.get("/v1/vigilances", params={"country": "FR"})
+    response = recorded.client.get("/v1/vigilances/archive", params={"country": "FR"})
+    assert response.headers["content-type"] == "application/json"
+    page = VigilanceArchiveResponse.model_validate_json(response.content)
+    assert page.items and page.model_dump_json().encode("utf-8") == response.content
+
+
+def test_the_route_says_when_to_come_back(recorded: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(recorded.aggregator.vigilance_archive, "query_json", AsyncMock(side_effect=ArchiveBusyError("busy")))
+    response = recorded.client.get("/v1/vigilances/archive")
+    assert response.status_code == 503 and response.headers["retry-after"] == str(ARCHIVE_RETRY_AFTER_S)
+
+
+# ---------------------------------------------------------------------------------------------- one read at a time
+
+
+class _Gate:
+    """In place of a read of the storage: holds each one until ``open``, and counts those that run at once."""
+
+    def __init__(self, answer: Any) -> None:
+        self.answer = answer
+        self.open = threading.Event()
+        self.lock = threading.Lock()
+        self.running = self.most = self.calls = 0
+
+    def __call__(self, *_: Any, **__: Any) -> Any:
+        assert threading.current_thread() is not threading.main_thread()
+        with self.lock:
+            self.calls += 1
+            self.running += 1
+            self.most = max(self.most, self.running)
+        assert self.open.wait(5)
+        with self.lock:
+            self.running -= 1
+        return self.answer
+
+
+async def started(gate: _Gate) -> None:
+    while not gate.calls:
+        await asyncio.sleep(0.001)
+
+
+async def test_the_archive_is_read_one_request_at_a_time_and_few_wait(store: SQLiteWALStorage, monkeypatch: pytest.MonkeyPatch) -> None:
+    archive, gate = VigilanceArchive(lambda: store, keep_days=0), _Gate((0, []))
+    monkeypatch.setattr(store, "query_vigilance_archive", gate)
+    asked = [asyncio.create_task(archive.query_json(VigilanceArchiveQuery())) for _ in range(1 + ARCHIVE_WAITING)]
+    await started(gate)
+    with pytest.raises(ArchiveBusyError):
+        await archive.query_json(VigilanceArchiveQuery())
+    gate.open.set()
+    assert all(VigilanceArchiveResponse.model_validate_json(body).total == 0 for body in await asyncio.gather(*asked))
+    assert (gate.calls, gate.most) == (1 + ARCHIVE_WAITING, 1)
+    await archive.query(VigilanceArchiveQuery())  # the turn is free again
+
+
+async def test_a_caller_that_leaves_does_not_free_the_turn_of_its_thread(store: SQLiteWALStorage, monkeypatch: pytest.MonkeyPatch) -> None:
+    archive, gate = VigilanceArchive(lambda: store, keep_days=0), _Gate((0, []))
+    monkeypatch.setattr(store, "query_vigilance_archive", gate)
+    gone = asyncio.create_task(archive.query(VigilanceArchiveQuery()))
+    await started(gate)
+    gone.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await gone
+    after = asyncio.create_task(archive.query(VigilanceArchiveQuery()))
+    await asyncio.sleep(0.05)
+    assert gate.calls == 1
+    gate.open.set()
+    await after
+    assert gate.most == 1
+
+
+async def test_the_reads_that_wait_are_dropped_when_the_application_stops(store: SQLiteWALStorage, monkeypatch: pytest.MonkeyPatch) -> None:
+    """None of those that wait opens the storage again once it is closed, and none keeps its place in the queue."""
+    archive, gate = VigilanceArchive(lambda: store, keep_days=0), _Gate((0, []))
+    monkeypatch.setattr(store, "query_vigilance_archive", gate)
+    monkeypatch.setattr(store, "vigilance_archive_days", gate)
+    asked: list[asyncio.Task[Any]] = [asyncio.create_task(archive.query(VigilanceArchiveQuery())) for _ in range(5)]
+    asked.append(asyncio.create_task(archive.stats(1)))
+    await started(gate)
+    archive.stop()
+    gate.open.set()
+    assert all(isinstance(end, asyncio.CancelledError) for end in await asyncio.gather(*asked, return_exceptions=True))
+    await asyncio.sleep(0.05)
+    assert gate.calls == 1 and not archive._waiting and archive._counting is None
+
+
+def test_another_event_loop_starts_with_an_empty_queue(store: SQLiteWALStorage, monkeypatch: pytest.MonkeyPatch) -> None:
+    archive = VigilanceArchive(lambda: store, keep_days=0)
+
+    async def leave_them_waiting() -> None:
+        archive._own_loop()
+        archive._waiting.update(asyncio.create_task(asyncio.sleep(0)) for _ in range(1 + ARCHIVE_WAITING))
+        archive._waiting = set(archive._waiting)  # as when the loop closed before their callbacks ran
+
+    asyncio.run(leave_them_waiting())
+    assert asyncio.run(archive.query(VigilanceArchiveQuery())).total == 0
+
+
+async def test_warnings_first_seen_together_keep_one_order_from_page_to_page(archive: VigilanceArchive) -> None:
+    seen = [(samples.warning(identifier=f"m{index}"), None) for index in range(7)]
+    await archive.observe([("meteoalarm", "FR")], seen, as_served)
+    pages = [await archive.query(VigilanceArchiveQuery(limit=2, offset=offset)) for offset in (0, 2, 4, 6)]
+    assert [item.vigilance.identifier for page in pages for item in page.items] == [f"m{index}" for index in reversed(range(7))]
+
+
+async def test_the_page_is_built_and_written_in_the_thread_that_read_it(store: SQLiteWALStorage, monkeypatch: pytest.MonkeyPatch) -> None:
+    archive = VigilanceArchive(lambda: store, keep_days=0)
+    await archive.observe([("meteoalarm", "FR")], [(samples.warning(), None)], as_served)
+    threads: set[threading.Thread] = set()
+    real = VigilanceArchiveResponse.model_dump_json
+
+    def noted(self: VigilanceArchiveResponse, **kwargs: Any) -> str:
+        threads.add(threading.current_thread())
+        return real(self, **kwargs)
+
+    monkeypatch.setattr(VigilanceArchiveResponse, "model_dump_json", noted)
+    assert b"meteoalarm" in await archive.query_json(VigilanceArchiveQuery())
+    assert threads and threading.main_thread() not in threads
+
+
+async def test_the_counts_are_taken_once_for_everyone(archive: VigilanceArchive, store: SQLiteWALStorage, sim_clock: SimClock, monkeypatch: pytest.MonkeyPatch) -> None:
+    counted = 0
+    real = store.vigilance_archive_days
+
+    def noted(since: int) -> Any:
+        nonlocal counted
+        counted += 1
+        return real(since)
+
+    monkeypatch.setattr(store, "vigilance_archive_days", noted)
+    for index in range(3):
+        await archive.observe([("meteoalarm", "FR")], [(samples.warning(identifier=f"m{index}"), None)], as_served)
+        sim_clock.advance(DAY_S)
+    answers = await asyncio.gather(*(archive.stats(days) for days in (1, 2, 3, 30)))
+    assert counted == 1
+    assert [len(answer.days) for answer in answers] == [1, 2, 3, 3]
+    assert {answer.warnings for answer in answers} == {3} and answers[0].days == answers[3].days[:1]  # the latest first
+
+    await archive.observe([("meteoalarm", "FR")], [(samples.warning(identifier="new"), None)], as_served)
+    sim_clock.advance(STATS_TTL_S - 1)
+    held = await archive.stats(30)
+    assert (counted, held.warnings, held.server_utc) == (1, 3, answers[0].server_utc)  # it says when it was counted
+    sim_clock.advance(1)
+    assert (await archive.stats(30)).warnings == 4 and counted == 2
+
+
+async def test_the_counts_take_their_turn_after_the_pages(store: SQLiteWALStorage, monkeypatch: pytest.MonkeyPatch) -> None:
+    archive, gate = VigilanceArchive(lambda: store, keep_days=0), _Gate((0, []))
+    monkeypatch.setattr(store, "query_vigilance_archive", gate)
+    page = asyncio.create_task(archive.query(VigilanceArchiveQuery()))
+    await started(gate)
+    counts = asyncio.create_task(archive.stats(1))
+    await asyncio.sleep(0.05)
+    assert not counts.done()
+    gate.open.set()
+    await page
+    assert (await counts).warnings == 0
+
+
+async def test_the_counts_are_those_of_the_storage_in_use(store: SQLiteWALStorage, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Neither the counts held nor those being taken outlive the storage they come from."""
+    used, other = [store], SQLiteWALStorage(tmp_path / "other.db")
+    archive = VigilanceArchive(lambda: used[0], keep_days=0)
+    await archive.observe([("meteoalarm", "FR")], [(samples.warning(), None)], as_served)
+    assert (await archive.stats(1)).warnings == 1
+    used[0] = other
+    assert (await archive.stats(1)).warnings == 0
+
+    gate = _Gate(([], {}, 0, 0))
+    monkeypatch.setattr(other, "vigilance_archive_days", gate)
+    archive._counts = None
+    late = asyncio.create_task(archive.stats(1))
+    await started(gate)
+    used[0] = store
+    fresh = asyncio.create_task(archive.stats(1))
+    await asyncio.sleep(0)
+    gate.open.set()
+    assert ((await late).warnings, (await fresh).warnings, (await archive.stats(1)).warnings) == (0, 1, 1)
+
+    used[0], gate.calls = other, 0
+    gate.open.clear()
+    late = asyncio.create_task(archive.stats(1))
+    await started(gate)
+    used[0] = store
+    page = asyncio.create_task(archive.query(VigilanceArchiveQuery()))  # sees the change first
+    await asyncio.sleep(0)
+    gate.open.set()
+    assert ((await late).warnings, (await page).total, (await archive.stats(1)).warnings) == (0, 1, 1)
+    other.close()
+
+
+async def test_counts_that_failed_are_taken_again(archive: VigilanceArchive, store: SQLiteWALStorage, monkeypatch: pytest.MonkeyPatch) -> None:
+    with monkeypatch.context() as patch:
+        patch.setattr(store, "vigilance_archive_days", lambda since: 1 / 0)
+        with pytest.raises(ZeroDivisionError):
+            await archive.stats(1)
+    assert (await archive.stats(1)).warnings == 0
 
 
 # ---------------------------------------------------------------------------------------------- what it costs

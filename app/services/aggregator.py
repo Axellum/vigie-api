@@ -48,6 +48,7 @@ from app.attribution import (
     merge_credits,
     merge_disclaimers,
 )
+from app.callers import for_everyone
 from app.collectors import sea_level_registry, station_registry
 from app.collectors.arome_open_data import AromePackages, SecondWay, second_way_on
 from app.collectors.asnr_nuclear import AsnrNuclearNoticesCollector
@@ -3449,12 +3450,13 @@ class AggregatorService:
         ]
         aqi_tasks = [self.get_air_quality_safe(float(z["lat"]), float(z["lon"])) for z in zones_cfg]
 
-        hazard_reading, space_status, *rest = await asyncio.gather(
-            self.collect_hazards_reading(),
-            self.get_space_weather_safe(),
-            *weather_tasks,
-            *aqi_tasks,
-        )
+        with for_everyone():  # the zones of the instance: in the share of no caller
+            hazard_reading, space_status, *rest = await asyncio.gather(
+                self.collect_hazards_reading(),
+                self.get_space_weather_safe(),
+                *weather_tasks,
+                *aqi_tasks,
+            )
         all_hazards, sources_ok, sources_total = hazard_reading.hazards, hazard_reading.sources_ok, hazard_reading.sources_total
         zone_results = rest[: len(zones_cfg)]
         aqi_results = rest[len(zones_cfg) :]

@@ -265,6 +265,9 @@ def site_distance_km(site: Site, lat: float, lon: float) -> float:
 class GeorisquesCollector(BaseCollector[PlaceRisks]):
     """The report of a place, its clays, radon, seismic zone and classified installations, kept a week per place."""
 
+    reads_a_place = True
+    read_weight = 5.0  # the report, the clays, the radon, the seismic zone and a page of sites
+
     def __init__(self, http_client: Optional[httpx.AsyncClient] = None) -> None:
         super().__init__(
             provider_id=PROVIDER_ID,

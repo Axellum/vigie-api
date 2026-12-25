@@ -18,6 +18,11 @@ the warnings of the past can be read again. What is kept is the warning as the A
   a country that is needed (a watched zone, a followed point, a recent request).
 
 ``VIGIE_ARCHIVE_KEEP_DAYS`` sets how long a warning is kept after it was last seen (0, the default: for ever).
+
+Reading it back is work of the machine, not of a provider: a page of 500 warnings is decompressed, checked and written as JSON, the
+counts go through every row. It is done in a thread, one read at a time (``ARCHIVE_WAITING`` more wait their turn, beyond that
+``ArchiveBusyError``), so that the other routes keep answering; the counts are taken once for ``STATS_TTL_S`` seconds, for every
+caller and every number of days.
 """
 
 from __future__ import annotations
@@ -29,7 +34,7 @@ import os
 import zlib
 from collections.abc import Callable
 from datetime import datetime, timezone
-from typing import Any, Optional
+from typing import Any, Optional, TypeVar
 
 from app import clock
 from app.attribution import METEOALARM_DISCLAIMER, merge_credits
@@ -51,6 +56,9 @@ log = logging.getLogger(__name__)
 ARCHIVE_TOUCH_S = 600  # the last sighting of a warning seen again is written at most this often
 FORGET_S = 3600  # a warning not seen for this long leaves the memory of the pass (not the archive)
 PRUNE_EVERY_S = 86_400
+ARCHIVE_WAITING = 8  # reads of the archive that wait for the one that runs; one more is told to come back
+ARCHIVE_RETRY_AFTER_S = 5
+STATS_TTL_S = 300  # the counts of the archive are taken at most this often
 KEEP_DAYS_ENV = "VIGIE_ARCHIVE_KEEP_DAYS"
 COMPRESSION_LEVEL = 6
 NOTE = (
@@ -60,8 +68,14 @@ NOTE = (
     "`last_seen_utc` is right to within ten minutes. A MeteoAlarm warning has its words when the instance had read its CAP document."
 )
 
+T = TypeVar("T")
+
 # What one pass is given: a warning and what completes it (the CAP document a MeteoAlarm warning's words are in, else None).
 Seen = tuple[Vigilance, Any]
+
+
+class ArchiveBusyError(RuntimeError):
+    """Too many reads of the archive already wait for their turn: this one was not started."""
 
 
 def keep_days_from_env() -> int:
@@ -154,6 +168,10 @@ class VigilanceArchive:
         self._turn = asyncio.Lock()
         self._passes: set[asyncio.Task[None]] = set()  # the passes that write or wait for their turn
         self._writing: Optional[asyncio.Task[None]] = None
+        self._read_turn = asyncio.Lock()
+        self._waiting: set[asyncio.Task[Any]] = set()  # the reads that run or wait for their turn
+        self._counting: Optional[asyncio.Task[VigilanceArchiveStats]] = None
+        self._counts: Optional[tuple[float, VigilanceArchiveStats]] = None  # when they were taken (monotonic), every day of the archive
         self._pruned_at: Optional[float] = None
         self.last_write_utc: Optional[int] = None
         self.last_error: Optional[str] = None
@@ -165,7 +183,18 @@ class VigilanceArchive:
             self._seen.clear()
             self._reads.clear()
             self._pruned_at = None
+            self._counting, self._counts = None, None
         return storage
+
+    def _own_loop(self) -> asyncio.AbstractEventLoop:
+        """The running loop; another one than last time (a test, a restarted server) starts with its own locks and no task."""
+        loop = asyncio.get_running_loop()
+        if self._loop is not loop:  # a lock belongs to the loop that made it
+            self._loop, self._turn, self._writing = loop, asyncio.Lock(), None
+            self._passes.clear()
+            self._read_turn, self._counting = asyncio.Lock(), None
+            self._waiting.clear()
+        return loop
 
     async def observe(self, reads: list[tuple[str, Optional[str]]], seen: list[Seen], finish: Callable[[Vigilance, Any], Vigilance]) -> None:
         """One pass: the sources that answered (``(source key, country)``) and every warning they listed.
@@ -173,10 +202,7 @@ class VigilanceArchive:
         A warning new or changed is written whole (``finish`` gives it as the API serves it); a warning seen again unchanged has its
         last sighting moved, at most every ``ARCHIVE_TOUCH_S``. Never raises: the archive must not make an answer fail.
         """
-        loop = asyncio.get_running_loop()
-        if self._loop is not loop:  # another loop (a test, a restarted server): a lock belongs to the one that made it
-            self._loop, self._turn, self._writing = loop, asyncio.Lock(), None
-            self._passes.clear()
+        loop = self._own_loop()
         busy = bool(self._passes)
         # In a task of its own: a caller that is cancelled does not leave a thread writing outside the turn.
         task = loop.create_task(self._pass(self._turn, reads, seen, finish))
@@ -186,9 +212,12 @@ class VigilanceArchive:
             await asyncio.shield(task)
 
     def stop(self) -> None:
-        """The passes that wait for their turn are dropped (the application stops, its storage closes); the one that writes ends."""
+        """The passes and the reads that wait for their turn are dropped (the application stops, its storage closes); the pass that
+        writes ends."""
         for task in self._passes - {self._writing}:
             task.cancel()
+        for read in self._waiting | ({self._counting} if self._counting is not None else set()):
+            read.cancel()
 
     async def _pass(
         self, turn: asyncio.Lock, reads: list[tuple[str, Optional[str]]], seen: list[Seen], finish: Callable[[Vigilance, Any], Vigilance]
@@ -260,23 +289,47 @@ class VigilanceArchive:
 
     # ------------------------------------------------------------------ reading it back
 
+    async def _in_turn(self, work: Callable[[], T]) -> T:
+        """``work()`` in a thread, after the reads that came before it: the archive takes one thread, whatever is asked of it.
+
+        In a task of its own, as a pass that writes: a caller that is cancelled does not give its turn away while its thread runs."""
+        loop = self._own_loop()
+        if len(self._waiting) > ARCHIVE_WAITING:
+            raise ArchiveBusyError("the archive already has as many reads waiting as it takes")
+        task = loop.create_task(self._read(self._read_turn, work))
+        self._waiting.add(task)
+        task.add_done_callback(self._waiting.discard)
+        return await asyncio.shield(task)
+
+    @staticmethod
+    async def _read(turn: asyncio.Lock, work: Callable[[], T]) -> T:
+        async with turn:
+            answer: T = await clock.run_blocking(work)
+        return answer
+
     async def query(self, query: VigilanceArchiveQuery) -> VigilanceArchiveResponse:
         """The archived warnings that match, the most recently first seen first, and the reads of their sources."""
-        storage = self._current_storage()
-        min_rank = SEVERITY_RANK[query.min_level] if query.min_level is not None else None
-        total, rows = await clock.run_blocking(
-            lambda: storage.query_vigilance_archive(
-                country=query.country,
-                area=query.area,
-                source=query.source,
-                phenomenon=query.phenomenon.value if query.phenomenon else None,
-                level=query.level.value if query.level else None,
-                min_level_rank=min_rank,
-                since_utc=query.since_utc,
-                until_utc=query.until_utc,
-                limit=query.limit,
-                offset=query.offset,
-            )
+        storage, now = self._current_storage(), clock.wall()
+        return await self._in_turn(lambda: self._page(storage, query, now))
+
+    async def query_json(self, query: VigilanceArchiveQuery) -> bytes:
+        """``query`` already written as JSON, in the same thread: a page of 500 warnings weighs more than a megabyte."""
+        storage, now = self._current_storage(), clock.wall()
+        return await self._in_turn(lambda: self._page(storage, query, now).model_dump_json(by_alias=True).encode("utf-8"))
+
+    def _page(self, storage: SQLiteWALStorage, query: VigilanceArchiveQuery, now: float) -> VigilanceArchiveResponse:
+        """One page of the archive (in a thread)."""
+        total, rows = storage.query_vigilance_archive(
+            country=query.country,
+            area=query.area,
+            source=query.source,
+            phenomenon=query.phenomenon.value if query.phenomenon else None,
+            level=query.level.value if query.level else None,
+            min_level_rank=SEVERITY_RANK[query.min_level] if query.min_level is not None else None,
+            since_utc=query.since_utc,
+            until_utc=query.until_utc,
+            limit=query.limit,
+            offset=query.offset,
         )
         items = [
             ArchivedVigilance(
@@ -284,7 +337,6 @@ class VigilanceArchive:
             )
             for first, last, payload in rows
         ]
-        now = clock.wall()
         last_day = _day(min(now, query.until_utc) if query.until_utc is not None else now)
         first_day = _day(query.since_utc) if query.since_utc is not None else _day(now - 6 * 86_400)
         reads = [
@@ -296,9 +348,7 @@ class VigilanceArchive:
                 last_utc=last,
                 hours=[h for h in range(24) if hours & (1 << h)],
             )
-            for source_key, country, day, first, last, hours in await clock.run_blocking(
-                storage.vigilance_reads, query.country, first_day, last_day
-            )
+            for source_key, country, day, first, last, hours in storage.vigilance_reads(query.country, first_day, last_day)
         ]
         return VigilanceArchiveResponse(
             server_utc=int(now),
@@ -313,13 +363,39 @@ class VigilanceArchive:
         )
 
     async def stats(self, days: int) -> VigilanceArchiveStats:
-        """What the archive took in per UTC day over the last ``days`` days, and what it weighs on disk."""
+        """What the archive took in per UTC day since the day ``days`` days ago, and what it weighs on disk.
+
+        Taken once for every caller, at most every ``STATS_TTL_S`` seconds (``server_utc`` says when)."""
         storage = self._current_storage()
-        now = clock.wall()
-        since = int(now) - days * 86_400
-        per_day, reads, payload_bytes, shape_bytes = await clock.run_blocking(storage.vigilance_archive_days, since)
-        warnings, first_seen, last_seen = await clock.run_blocking(storage.vigilance_archive_summary)
-        listed = {day for day, *_ in per_day} | {day for day in reads if day >= _day(since)}
+        loop = self._own_loop()
+        held = self._counts
+        if held is None or not 0 <= clock.monotonic() - held[0] < STATS_TTL_S:
+            if self._counting is None:
+                self._counting = loop.create_task(self._count(storage))
+            stats = await asyncio.shield(self._counting)
+        else:
+            stats = held[1]
+        since = _day(clock.wall() - days * 86_400)
+        return stats.model_copy(update={"days": [day for day in stats.days if day.day >= since]})
+
+    async def _count(self, storage: SQLiteWALStorage) -> VigilanceArchiveStats:
+        """The counts of the whole archive, held for the next callers. They take their turn, and are not refused: there is one."""
+        this = asyncio.current_task()
+        try:
+            now, taken = clock.wall(), clock.monotonic()
+            stats = await self._read(self._read_turn, lambda: self._totals(storage, now))
+            if self._counting is this:  # else the storage was replaced meanwhile
+                self._counts = (taken, stats)
+            return stats
+        finally:
+            if self._counting is this:
+                self._counting = None
+
+    def _totals(self, storage: SQLiteWALStorage, now: float) -> VigilanceArchiveStats:
+        """Every day of the archive (in a thread)."""
+        per_day, reads, payload_bytes, shape_bytes = storage.vigilance_archive_days(0)
+        warnings, first_seen, last_seen = storage.vigilance_archive_summary()
+        listed = {day for day, *_ in per_day} | set(reads)
         by_day = {day: (count, size, countries) for day, count, size, countries in per_day}
         return VigilanceArchiveStats(
             server_utc=int(now),

@@ -287,6 +287,9 @@ def hourly_points(raw: OverseasRaw) -> list[HourlyWeatherPoint]:
 class MeteoFranceOverseasCollector(BaseCollector[OverseasRaw]):
     """The AROME-OM hours of a point through the gateway, cached per cell of the forecast grid."""
 
+    reads_a_place = True
+    read_weight = 1.0
+
     def __init__(
         self,
         base_url: str,
