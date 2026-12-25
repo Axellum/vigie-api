@@ -1307,6 +1307,7 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
                 dew_point_c=_rounded(read("dew_point_2m", idx, nxt)),
                 precipitation_mm=_non_negative(read("precipitation", idx, nxt), 2),
                 precipitation_probability_pct=_clamped_int(read("precipitation_probability", idx, nxt), 0, 100),
+                precipitation_probability_3h_pct=None,
                 wind_kmh=_non_negative(read("wind_speed_10m", idx, nxt)),
                 wind_gust_kmh=_non_negative(read("wind_gusts_10m", idx, nxt)),
                 wind_deg=None if wd is None else int(round(wd)) % 360,

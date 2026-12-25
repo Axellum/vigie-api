@@ -58,7 +58,10 @@ RAIN_CHANCE_MAX_CELLS = 2048
 # The correction of the chance of one hour: ``logit(corrected) = A0 + A1 j + (B0 + B1 j) logit(share)``, ``j`` the days from the start of
 # the run to the hour. Fitted on 59 runs of two years, 92 stations of Météo-France, 730,000 hours; learnt on one year and scored on the
 # other, it kept its gain both ways (ADR 0120). Read outside of the leads it was fitted on, the nearest of them stands.
-_A0, _A1, _B0, _B1 = -1.7618, 0.1574, 0.5787, 0.0418
+_A0 = -1.7618
+_A1 = 0.1574
+_B0 = 0.5787
+_B1 = 0.0418
 _LEADS_H = (9.0, 144.0)
 _BOUNDS = (0.01, 0.99)
 # The age of the run when it is read: our instance has a run of ECMWF's ensemble about 12 hours after its start (seen on 2026-12-25) and the
