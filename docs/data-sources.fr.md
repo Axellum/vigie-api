@@ -740,6 +740,20 @@ fournisseur : les deux serveurs sont ceux de l'instance. L'Open-Meteo doit copi
 
 Les requêtes sont celles d'un jour où tous les modèles répondent. Un modèle qui vient de se taire est redemandé, seul, toutes les cinq minutes pendant une demi-heure. Ensuite, ce qu'il disait au passage précédent est repris, jusqu'à 24 heures ; au-delà, le calcul se fait sans lui.
 
+## Température en moyenne de sept modèles en France (calculée en ombre, éteinte par défaut, montrée à personne)
+
+`VIGIE_TEMPERATURE_MEAN_SHADOW=1` calcule, quatre fois par jour, la température de chaque heure des cinq jours suivants aux mêmes 279 stations, comme la moyenne de sept modèles, et la garde à côté de celle qui est servie
+([ADR 0124](decisions/0124-the-temperature-as-the-mean-of-seven-models-in-shadow.md) (en anglais) ; `app/services/temperature_mean_shadow.py`). Aucune requête à un fournisseur : les deux serveurs sont ceux de l'instance. L'Open-Meteo doit copier la température de trois modèles de plus :
+AIFS du centre européen (`ecmwf_aifs025_single`, CC BY 4.0), GEM du Canada (`cmc_gem_gdps_15km`, [licence d'Environnement et Changement climatique Canada](https://eccc-msc.github.io/open-data/en/licence/)) et le modèle mondial britannique
+(`ukmo_global_deterministic_10km`, CC BY-SA : au propriétaire de décider avant de le copier). `VIGIE_TEMPERATURE_MEAN_MODELS` change la liste.
+
+| Source | Ce qui est lu | Fréquence | Requêtes |
+| --- | --- | --- | --- |
+| **Passerelle vigie-meteo** (`meteofrance_weather`) | `GET /v1/forecast` : la température horaire de `meteofrance_seamless` à l'altitude de chaque station, aujourd'hui et les six jours suivants, 50 stations par requête | À 5, 11, 17 et 23 h UTC, onze heures après chaque calcul | 24 par jour |
+| **Open-Meteo auto-hébergé** (`open_meteo_hd`) | La même chose, d'`ecmwf_ifs`, `ncep_gfs013`, `dwd_icon_eu`, `ecmwf_aifs025_single`, `gem_global` et `ukmo_global_deterministic_10km`, un modèle par requête, et de `best_match`, pour ce qui est servi | La même | 168 par jour ; jamais l'API publique, même si l'instance est en panne |
+
+Un modèle qui vient de se taire est redemandé, seul, toutes les cinq minutes pendant une demi-heure. Ensuite, ce qu'il disait au passage précédent est repris ; passé 12 heures il compte moins, et à partir de 30 heures plus du tout.
+
 ## Le ciel : les aurores
 
 `GET /v1/sky/aurora` et `GET /v1/sky/aurora.geojson` ([ADR 0013](decisions/0013-aurora-estimate.md) (en anglais)). Quatre fichiers du SWPC, une copie chacun pour
