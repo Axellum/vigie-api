@@ -771,6 +771,16 @@ AIFS du centre européen (`ecmwf_aifs025_single`, CC BY 4.0), GEM du Canada (`cm
 
 Un modèle qui vient de se taire est redemandé, seul, toutes les cinq minutes pendant une demi-heure. Ensuite, ce qu'il disait au passage précédent est repris ; passé 12 heures il compte moins, et à partir de 30 heures plus du tout.
 
+## Température corrigée par les stations proches en France (calculée en ombre, éteinte par défaut, montrée à personne)
+
+`VIGIE_NEAR_STATIONS_SHADOW=1` calcule, huit fois par jour, la température de chacune des 24 heures suivantes à 150 stations publiques, corrigée par l'erreur récente de la prévision aux stations proches, et la garde à côté de celle qui est servie et de ce qui a été mesuré
+([ADR 0126](decisions/0126-the-temperature-corrected-by-the-stations-around-in-shadow.md) (en anglais) ; `app/services/near_stations_shadow.py` ; données, notes et limites dans `app/data/near-stations.md`). Aucune source nouvelle.
+
+| Source | Ce qui est lu | Fréquence | Requêtes |
+| --- | --- | --- | --- |
+| **Passerelle vigie-meteo** (`meteofrance_weather`) | `GET /v1/forecast` : la température horaire de `meteofrance_arome_france_hd` et de `meteofrance_seamless` à l'altitude de 1 015 stations, la veille, le jour même et le lendemain, 50 stations par requête | Toutes les trois heures à partir de 0 h UTC, 20 minutes après l'heure | 168 par jour |
+| **Météo-France**, paquet des observations à 6 minutes (`meteofrance_obs`) | La température mesurée à chaque heure ronde | La même | 24 par jour |
+
 ## Le ciel : les aurores
 
 `GET /v1/sky/aurora` et `GET /v1/sky/aurora.geojson` ([ADR 0013](decisions/0013-aurora-estimate.md) (en anglais)). Quatre fichiers du SWPC, une copie chacun pour

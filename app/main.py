@@ -659,6 +659,26 @@ def _make_temperature_mean_pilot() -> Optional[Any]:
 
 temperature_mean_pilot = _make_temperature_mean_pilot()
 
+
+def _make_near_stations_pilot() -> Optional[Any]:
+    """The temperature of the next hours corrected by the stations around, worked out in shadow and served to nobody (ADR 0126), when
+    ``VIGIE_NEAR_STATIONS_SHADOW`` is on (read at start)."""
+    if os.environ.get("VIGIE_NEAR_STATIONS_SHADOW") is None:  # nothing imported by an instance that never heard of it
+        return None
+    from app.services.near_stations_shadow import NearStationsPilot, enabled
+
+    if not enabled():
+        return None
+    french, stations = aggregator.meteofrance_weather, aggregator.meteofrance_obs
+    if french is None or stations is None:
+        log.warning("VIGIE_NEAR_STATIONS_SHADOW is on but the gateway or the key of the stations is missing: nothing is worked out")
+        return None
+    log.info("temperature corrected by the stations around: worked out in shadow, served to nobody")
+    return NearStationsPilot(french, stations)
+
+
+near_stations_pilot = _make_near_stations_pilot()
+
 # The count of the clients that ask each day, without knowing which (ADR 0085): off unless VIGIE_CLIENT_COUNT=1.
 client_counter = ClientCounter() if client_count_enabled() else None
 client_count_pilot = ClientCountPilot(client_counter) if client_counter is not None else None
@@ -714,6 +734,8 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         rain_six_pilot.start()
     if temperature_mean_pilot is not None:
         temperature_mean_pilot.start()
+    if near_stations_pilot is not None:
+        near_stations_pilot.start()
     await _attach_ski_snowfall()
     preinitialize_open_meteo_metrics(aggregator.get_all_collectors())
     start_event_loop_lag_monitor()
@@ -737,6 +759,8 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
             await rain_six_pilot.stop()
         if temperature_mean_pilot is not None:
             await temperature_mean_pilot.stop()
+        if near_stations_pilot is not None:
+            await near_stations_pilot.stop()
         if client_count_pilot is not None:
             await client_count_pilot.stop()  # writes what was counted since the last write
         await aggregator.aclose()

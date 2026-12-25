@@ -358,6 +358,15 @@ class MeteoFranceObsCollector(BaseCollector[Package]):
         """The last measure seen of each station, however old: for who checks their time."""
         return tuple(self._visibility.values())
 
+    async def ground_at(self, measured_utc: int) -> list[GroundReading]:
+        """What every station measured at ``measured_utc`` (a multiple of 6 minutes, less than a day ago): the package of that time, for what is worked
+        out in shadow (ADR 0126). It is kept nowhere here and changes nothing of ``fetch_latest``. Raises when it cannot be read."""
+        asked = {"date": datetime.fromtimestamp(measured_utc, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "format": "json"}
+        response = await self._get(self._http_client(), PAQUET_URL, params=asked, headers={"apikey": self._key, "Accept": "application/json"})
+        response.raise_for_status()
+        readings = await clock.run_blocking(lambda: parse_ground(response.json()))
+        return [reading for reading in readings if reading.measured_utc == measured_utc]
+
     async def _collect(self, client: httpx.AsyncClient, **kwargs: Any) -> Package:
         headers = {"apikey": self._key, "Accept": "application/json"}
         slot = latest_6min_utc()

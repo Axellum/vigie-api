@@ -835,6 +835,16 @@ ECMWF's AIFS (`ecmwf_aifs025_single`, CC BY 4.0), Canada's GEM (`cmc_gem_gdps_15
 
 One that has just gone silent is asked again, alone, every five minutes for half an hour. Then what it said at the last turn is taken; past 12 hours it counts for less, and from 30 hours on for nothing.
 
+## Temperature corrected by the stations around in France (worked out in shadow, off by default, shown to nobody)
+
+`VIGIE_NEAR_STATIONS_SHADOW=1` works out, eight times a day, the temperature of each of the next 24 hours at 150 public stations, corrected by the recent error of the forecast at the stations around, and stores it beside the one that is served and what was measured
+([ADR 0126](decisions/0126-the-temperature-corrected-by-the-stations-around-in-shadow.md); `app/services/near_stations_shadow.py`; data, scores and limits in `app/data/near-stations.md`). No new source.
+
+| Source | What is read | How often | Requests |
+| --- | --- | --- | --- |
+| **vigie-meteo gateway** (`meteofrance_weather`) | `GET /v1/forecast`: the hourly temperature of `meteofrance_arome_france_hd` and `meteofrance_seamless` at the height of 1,015 stations, the day before, today and the next day, 50 stations a request | Every three hours from 0 h UTC, 20 minutes after the hour | 168 a day |
+| **Météo-France**, package of the 6-minute observations (`meteofrance_obs`) | The temperature measured at each round hour | The same | 24 a day |
+
 ## The sky: aurora
 
 `GET /v1/sky/aurora` and `GET /v1/sky/aurora.geojson` ([ADR 0013](decisions/0013-aurora-estimate.md)). Four SWPC files, one copy each for

@@ -144,7 +144,7 @@ QUOTAS: dict[str, Quota] = {
     ),
     # Météo-France Portail API (DPPaquetObs v2): the free plan allows at least 50 requests per minute
     # (https://portail-api.meteofrance.fr/web/fr/api/PaquetObs, read 2026-11-15). This API sends at most one request
-    # every 6 minutes (10 an hour).
+    # every 6 minutes (10 an hour), and with VIGIE_NEAR_STATIONS_SHADOW 3 more every three hours, 24 in a row at the first turn.
     "meteofrance_obs": Quota(
         "meteofrance-obs",
         (Limit(60, 50),),
