@@ -127,5 +127,6 @@ clouds and the weather code stay the models'. Nothing changes from 500 m up, out
 altitudes of the two answers differ by more than 100 m, or when an hour is missing. Switch: `LATER_TEMPERATURES_FROM_PUBLIC` in
 `app/collectors/meteofrance_weather.py`.
 
-A compact answer does not read the hours: its minimum and maximum of the day after tomorrow stay the models', and can differ from those of
-the full answer.
+Limits. `feels_like_c` is calculated by Open-Meteo with the wind of `best_match`, not with the `wind_kmh` served beside it; neither it nor
+the dew point was scored. A compact answer does not read the hours: its minimum and maximum of the day after tomorrow stay the models', and
+differ from the full answer's by 1 °C or more on 4 to 7 % of the days for the minimum, 1 to 50 % for the maximum (the most in the morning).

@@ -156,11 +156,19 @@ async def test_paris_hours_have_the_uv_index_and_the_rain_probability_of_open_me
     assert [(h.time_utc, h.uv_index, h.precipitation_probability_pct) for h in hours] == [
         (h.time_utc, expected[h.time_utc].uv_index, expected[h.time_utc].precipitation_probability_pct) for h in hours
     ]
-    # What the models gave stays theirs: the temperature of each hour is the gateway's, not Open-Meteo's.
+    # The temperature of each hour is the gateway's up to 48 hours ahead, then Open-Meteo's from the 54th on, with six hours to pass
+    # from one to the other (ADR 0028, amendment of 2026-12-25); the wind stays the gateway's to the end.
     gateway_hours = {
         p.time_utc: p for p in OpenMeteoCollector.parse_hourly(_recorded("paris_gateway_daily"), extra_hour=True)["hourly_all"]
     }
-    assert all(h.temp_c == gateway_hours[h.time_utc].temp_c for h in hours)
+    assert [h.time_utc for h in hours] == [NOW_HOUR + 3600 * k for k in range(len(hours))]
+    own, other = ([source[h.time_utc].temp_c for h in hours] for source in (gateway_hours, expected))
+    temps = [h.temp_c for h in hours]
+    assert temps[:49] == own[:49]
+    assert temps[49:54] == [round(own[48 + k] + (other[48 + k] - own[48 + k]) * k / 6, 1) for k in range(1, 6)]
+    assert temps[54:] == other[54:]
+    assert own[54:] != other[54:]  # the two answers differ there: the assertion above tells them apart
+    assert all(h.wind_kmh == gateway_hours[h.time_utc].wind_kmh for h in hours)
     assert credit_text(*OPEN_METEO_WEATHER) in (point.weather_attribution or "")
 
 

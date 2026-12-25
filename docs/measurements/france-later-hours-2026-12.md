@@ -11,8 +11,9 @@ already takes its minimum and maximum from `best_match` (ADR 0028, amendment of 
 ## Method
 
 - **Forecasts**: Open-Meteo previous-runs series of one year (2025-12-21 to 2026-12-21), hourly, two and three days before
-  the hour (runs at least 48 and 72 hours old). The runs at least 48 hours old have no AROME left, so this scores the hours **after** 48
-  hours only, which is where the change applies.
+  the hour (runs at least 48 and 72 hours old). AROME reaches 51 hours from its run at most, so nearly all of these hours are ARPEGE's:
+  this scores the hours **after** 48 hours only, where the change applies. An hour more than 48 hours after the moment of the
+  request is ARPEGE's in service too, or in the last hours of AROME when its newest run is less than three hours old.
 - **What would be served**: `best_match` depends on the models an instance holds. The one this project's instance answers was
   read at each of the 99 stations on 2026-12-25: ICON (D2, then EU) at 82 of them, ECMWF IFS at 17. The "new" series below is that
   model at each station, not the `best_match` of Open-Meteo's public API, which is `meteofrance_seamless` itself in the west of France.
@@ -86,6 +87,19 @@ local time, the minimum gains 1.7 to 2.7 % and the maximum 17.5, 17.6 and 2.4 %.
   same run, Open-Meteo's hourly part being kept 6 hours and the models' 1 hour. The hours can then change a little, with no gain.
 - "France" is the country's shape with 2 km beyond its borders and its nearest waters; the stations are all in France.
 - Rain, weather code, clouds, wind and gusts stay the models': a rare hour can carry a code of snow with a milder temperature.
-- A compact answer (`compact=false` not asked) does not read Open-Meteo's hours: its minimum and maximum of the day after tomorrow stay the
-  models'.
+- **The felt temperature comes with its own wind.** `feels_like_c` is Open-Meteo's, calculated with the wind of `best_match`, while
+  `wind_kmh` beside it stays the models'. In the answers recorded in Paris on 2026-12-18, 69 hours ahead: 11.5 km/h served, 7.3 km/h behind
+  the felt temperature; 54 hours ahead: 22.5 and 15.1. Over the year, the models' wind is 2.2 km/h stronger on average.
+- **Neither the felt temperature nor the dew point was scored**: only the temperature was compared with the stations.
+- **A compact answer and a full one can differ on the day after tomorrow.** The compact one does not read Open-Meteo's hours, and keeps the
+  models' minimum and maximum. Recorded in Paris on 2026-12-18 for the 20th: a minimum of 6.0 °C compact, 8.1 °C full. Over the
+  year, under 500 m, the share of the days 1 °C apart or more:
+
+  | Asked at (local time) | Minimum | Maximum |
+  |---|---:|---:|
+  | 07:00 | 6 % | 50 % |
+  | 12:00 | 7 % | 29 % |
+  | 18:00 | 4 % | 1 % |
+
+- The scripts and the hour-by-hour scores are not in this repository: they were run apart, on the public series named in "Method".
 - One year, 68 stations, mostly airfields: valleys and town centres are little represented.

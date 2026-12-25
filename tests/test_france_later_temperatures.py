@@ -150,6 +150,21 @@ def test_a_day_past_the_seam_agrees_with_its_hours_in_the_time_of_the_place(
     assert {day.date: (day.tmin, day.tmax) for day in short["daily_10d"]}["2026-11-04"] == (1.0, 2.0)
 
 
+def test_a_day_is_not_read_across_two_forecasts_when_the_models_stop_during_the_passage() -> None:
+    # The models' last hour is 3 hours after the seam, half-way: the hours after it are Open-Meteo's alone in ``temp_hours``, with a
+    # step ``temp_hourly`` spreads later on. A minimum read on both would be that of no served curve.
+    last = SEAM + 3 * 3600
+    bundle = _bundle()
+    bundle["hourly_all"] = [p for p in bundle["hourly_all"] if p.time_utc <= last]
+    dates = sorted({datetime.fromtimestamp(BASE_UTC + h * 3600, tz=timezone.utc).date().isoformat() for h in range(96)})
+    bundle["daily_10d"] = [DailyForecast(date=d, tmin=1.0, tmax=2.0) for d in dates]
+    public = {**_public(), "temp_hours": [(BASE_UTC + h * 3600, 16.0) for h in range(-24, 336)]}
+    out = with_later_temperatures(bundle, public, 45.0, BASE_UTC)
+    assert out is not None and out["hourly_all"][-1].temp_c == 13.0
+    assert datetime.fromtimestamp(last, tz=timezone.utc).hour != 23  # its day is not over
+    assert [(day.tmin, day.tmax) for day in out["daily_10d"]] == [(1.0, 2.0)] * len(dates)
+
+
 def _service(tmp_path: Path, elevation: float) -> tuple[Any, Provider, Provider]:
     mf = _open_meteo_hourly_payload(base_utc=BASE_UTC, past_hours=24, forecast_hours=HOURLY_ASKED_HOURS, offset_s=3600, include_uv_and_prob=False)
     daily = {**gateway_daily(), "hourly": mf["hourly"], "elevation": elevation}
