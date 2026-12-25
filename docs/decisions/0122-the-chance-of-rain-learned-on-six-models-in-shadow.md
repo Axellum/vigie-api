@@ -58,14 +58,14 @@ The first pass of that trial also read the **day of the year**. Over three month
 
 - **Two more models to copy**, by a change of the Open-Meteo of the instance, not of this repository: the rain alone of `ecmwf_aifs025_single` and `cmc_gem_gdps_15km` (served under the name `gem_global`). Without
   it the two are missing at each turn, and the calculation works on the four others.
-- Measured on 2026-12-25 on a machine of the same kind as the server (arm64, the same image, one core, 1.5 GB), away from it:
+- The first copy, the memory and the reading were measured on 2026-12-25 on a machine of the same kind as the server (arm64, the same image, one core, 1.5 GB), away from it; the rest is estimated from the size of the files:
 
   | | AIFS | GEM |
   |---|---|---|
   | first copy | 34 MB in 2 s | 203 MB in 4 s |
-  | then, a run | 27 to 54 MB, four times a day | 85 to 236 MB, twice a day |
-  | a day | 0.1 to 0.2 GB | 0.2 to 0.5 GB |
-  | disk, files of the last days kept | about 0.1 GB | about 0.4 GB |
+  | then, a run (estimated) | 27 to 54 MB, four times a day | 85 to 280 MB, twice a day |
+  | a day (estimated) | 0.1 to 0.2 GB | 0.2 to 0.6 GB |
+  | disk, files of the last days kept (estimated) | about 0.1 GB | about 0.4 GB |
   | memory of the copy, at its highest | 57 MB | 277 MB, most of it the cache of the files |
   | reading the 279 stations | 0.1 s | 0.1 s |
 
