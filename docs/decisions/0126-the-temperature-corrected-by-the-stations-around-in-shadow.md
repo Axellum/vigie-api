@@ -36,14 +36,14 @@ It is one autumn month, and the stations are new but the weather is the same as 
 6. **The real hours of arrival.** A turn is at 20 minutes past the hour. On six packages of 2026-12-25, 95 stations in 100 had sent their measure within 5 minutes and 99 within 10. What is late is not there, as it would not be for a visitor.
 7. **Where something is missing there is no correction, never a part of one**, and the file says which of these it was: no forecast; a forecast that has said the same for 12 hours; no station within 150 km; no measure around at this hour; too few measures before (a station needs 8 days of the last 14 at an hour of the
    day). A measure is set aside when it is outside -45 to 50 °C, more than 15 °C away from the forecast, or the same tenth for 12 hours: none was in the 3.9 million of the trial.
-8. What does not answer is asked again every five minutes for half an hour, then the turn is written without it.
+8. What does not answer, or a package with less than half of the stations, is asked again every five minutes for half an hour, then the turn is written without it.
 
 ## How it will be judged, written before the first file
 
 No score is worked out before the end, except to see that the files are there.
 
 - **When.** Once, on the first day **from 1 March 2027 on** with at least 45 days with a correction. A second time on 1 September 2027 for the summer, with at least 45 days of June to August. What is served in between, if it is, is decided on the first; the second can take it back.
-- **What counts.** Every turn whose forecast was read within an hour of it, at each hour ahead where the measure and the served value are there. Where there is no correction, the served value takes its place: it is what a visitor would get. The share of the hours with a correction is given, turns before the eighth day left out.
+- **What counts.** Every turn whose forecast was read within an hour of it, at each hour ahead where the measure and the served value are there. Where there is no correction, the served value takes its place: it is what a visitor would get. The share of the hours with a correction is given, turns of the first eight days left out.
 - **Against what.** The measures of the same files, set aside by the same three tests. Compared: what is served; what is served plus the last error around, carried over as it is; what is served plus the mean error of two weeks at the same hour.
 - **Groups**: 1 to 3, 4 to 6, 7 to 12, 13 to 24 hours ahead, each on its own; **the coast** (sea within 10 km, 50 stations), **the mountains** (800 m and above, 40) and **the plain** (60) told apart.
 - **Proven** means that the 95 % interval of the difference, days and stations drawn again, is on one side of zero.
@@ -57,13 +57,13 @@ A group of hours is kept when **all** of these hold. The hours that are not keep
 5. *Frost* (0 °C or less): the threat score (found, over found, missed and false) is not lower by more than 1 point.
 6. At least 90 % of the hours have a correction.
 
-**If ADR 0124 passes first**, its mean becomes what is served, and this rule is applied against it.
+**If the mean of ADR 0124 is served before the reading of September**, these files no longer hold what is served over these hours: they have to store that mean at the 150 stations first, and the count starts again from there. It cannot happen before the reading of March, since ADR 0124 asks for a summer.
 
 ## Consequences
 
-- **What it asks a day**: 168 requests to the gateway, 24 to Météo-France's packages of stations (24 at the first turn, then three a turn), whose limit is 50 a minute. A turn takes 5 seconds, of which 0.7 of calculation (a real turn from a computer at home, the gateway being the one in service: not measured on the server). Its file is 78 KB, **0.6 MB a day, about
-  250 MB for the 400 days kept**. It holds no measure in memory between turns: the last two weeks are read again from the files, about 130 small ones.
-- The first correction comes 8 days after it is turned on, and the mean of two weeks is whole after 14.
+- **What it asks a day**: 168 requests to the gateway, 24 to Météo-France's packages of stations (24 at the first turn, then three a turn), whose limit is 50 a minute. A turn takes 5 seconds, of which 0.7 of calculation (a real turn from a computer at home, the gateway being the one in service: not measured on the server). Its file was 78 KB at that first turn and is about 90 KB once there are corrections, **0.7 MB a day, about
+  290 MB for the 400 days kept**. It holds no measure in memory between turns: the last two weeks are read again from the files, about 120 small ones.
+- Every hour can have a correction a week after it is turned on (the first turn already reads a day), and the mean of two weeks is whole after 14 days.
 - **To serve it one day** the same calculation would be made for any point: its neighbours are found by the same function, and the errors of all the stations have to be ready. That is not written here.
 - **The tide is not one of the numbers.** Asked by the owner, and looked at on the same day: at 80 stations of the Channel and the Atlantic, over three months, the error of AROME between high and low water does not differ by more than what a false tide gives (0.05 °C, for 0.06 by chance), nor at the 32 near wide
   flats. A difference of 0.2 °C would have been seen. Not known: a summer at the bays, for which only a few stations have a year of forecasts here.

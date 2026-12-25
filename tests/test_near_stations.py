@@ -331,6 +331,53 @@ async def test_a_package_that_is_missing_is_waited_for_then_said_and_read_later(
     assert why(stored) == {"corrected"} and (stored["measured_tenths"][:, -4] != shadow.UNKNOWN).all()
 
 
+async def test_a_turn_waits_twenty_minutes_for_the_measures(scene: Scene) -> None:
+    scene.clock.now = TURN + shadow.AFTER_S - 1 - SimClock.EPOCH
+    await scene.pilot.check()
+    assert not scene.files.path(TURN).exists()
+    assert (await scene.turn(TURN))["read_utc"] == TURN + shadow.AFTER_S + 5
+
+
+async def test_a_portal_that_is_down_is_not_asked_for_every_hour_nor_the_forecast_again(scene: Scene) -> None:
+    scene.measures = {TURN - HOUR * back: 503 for back in range(24)}
+    parts = -(-len(scene.recipe.station) // shadow.PLACES_A_REQUEST)
+    for late, portal in ((5, 1), (305, 2)):  # the hour of the turn is asked first, and the others are left alone when it does not answer
+        scene.clock.now = TURN + shadow.AFTER_S + late - SimClock.EPOCH
+        with pytest.raises(ValueError, match="the measures of 0 h ago"):
+            await scene.pilot.check()
+        hosts = [asked.url.host for asked in scene.provider.requests]
+        assert hosts.count("public-api.meteofrance.fr") == portal and hosts.count("gateway.test") == parts
+    del scene.measures[TURN]  # the hour of the turn comes back, not the older ones: two of them are tried, no more
+    scene.provider.requests.clear()
+    assert (await scene.turn(TURN, shadow.AFTER_S + 610))["read_utc"] == TURN + shadow.AFTER_S + 5
+    assert [asked.url.host for asked in scene.provider.requests] == ["public-api.meteofrance.fr"] * 3
+
+
+async def test_a_file_that_cannot_be_written_is_tried_again_every_five_minutes(scene: Scene, monkeypatch: pytest.MonkeyPatch) -> None:
+    tried: list[int] = []
+
+    def full(turn: int, **_: Any) -> None:
+        tried.append(turn)
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(scene.files, "write", full)
+    for second in range(0, 600, 30):
+        scene.clock.now = TURN + shadow.AFTER_S + second - SimClock.EPOCH
+        if second in (0, 300):
+            with pytest.raises(OSError):
+                await scene.pilot.check()
+        else:
+            assert not await scene.pilot.check()
+    assert len(tried) == 2
+
+
+async def test_a_package_that_is_almost_empty_is_not_a_package(scene: Scene) -> None:
+    scene.silent = {int(number) for number in scene.recipe.station[2:]}
+    scene.clock.now = TURN + shadow.AFTER_S + 5 - SimClock.EPOCH
+    with pytest.raises(ValueError, match="only 2 of our"):
+        await scene.pilot.check()
+
+
 async def test_an_older_hour_that_cannot_be_read_does_not_hold_the_turn(scene: Scene) -> None:
     await scene.days(8)
     scene.measures[TURN + 2 * HOUR] = 400

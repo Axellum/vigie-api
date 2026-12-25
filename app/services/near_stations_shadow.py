@@ -117,13 +117,16 @@ class NearStationsPilot(ReadAhead):
         started = time.perf_counter()
         if turn != self._turn:
             self._turn, self._measured, self._forecast = turn, {}, None
-        recipe = await clock.run_blocking(ns.load)
-        before = await clock.run_blocking(self.recall, turn, recipe)
-        missing = [said for said in (await self._read_measures(turn, before[0], recipe), await self._read_forecast(turn, recipe)) if said]
-        if missing and clock.wall() - turn < AFTER_S + PATIENCE_S:
-            self.note_failure(turn, 1, cheap=1)
-            raise ValueError("; ".join(missing))
-        await clock.run_blocking(self.store, turn, recipe, before, started)
+        try:
+            recipe = await clock.run_blocking(ns.load)
+            before = await clock.run_blocking(self.recall, turn, recipe)
+            missing = [said for said in (await self._read_measures(turn, before[0], recipe), await self._read_forecast(turn, recipe)) if said]
+            if missing and clock.wall() - turn < AFTER_S + PATIENCE_S:
+                raise ValueError("; ".join(missing))
+            await clock.run_blocking(self.store, turn, recipe, before, started)
+        except Exception:
+            self.note_failure(turn, 1, cheap=1)  # what did not answer, or a disk that is full: tried again every five minutes
+            raise
         if missing:
             log.warning("%s, in shadow: the turn of %d was written without what was not read (%s)", self.about, turn, self.redact("; ".join(missing)))
         self._done, self._measured, self._forecast = turn, {}, None
@@ -243,9 +246,9 @@ class NearStationsPilot(ReadAhead):
 
 
 def by_station(readings: list[GroundReading], station: np.ndarray) -> np.ndarray:
-    """The temperature of each of ``station``, ``NaN`` for one that is silent."""
+    """The temperature of each of ``station``, ``NaN`` for one that is silent. ``ValueError`` when more than half are: the package is not whole, and is asked again."""
     told = {reading.station: reading.temp_c for reading in readings}
     measured = np.array([told.get(int(number), np.nan) for number in station])
-    if not np.isfinite(measured).any():
-        raise ValueError("no station of ours is in the package")
+    if (there := int(np.isfinite(measured).sum())) * 2 < len(station):
+        raise ValueError(f"only {there} of our {len(station)} stations are in the package")
     return measured
