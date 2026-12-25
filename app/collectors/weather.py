@@ -389,6 +389,7 @@ def temp_hourly_of(bundle: Optional[Mapping[str, Any]], reference_utc: int) -> O
     A step is the temperature at its time, an instant, as ``temp_c`` of an hour of ``hourly_all``: nothing is shifted. Two seams
     are faded (``SEAM_FADE_HOURS``): where Open-Meteo takes over, by the difference of the two at the last hour of ``hourly_all``
     (``temp_hours`` gives that hour too); and where Open-Meteo goes from one run of ECMWF IFS to an older one (``_run_seams``).
+    A seam already faded inside ``hourly_all`` (``temp_seams_utc``: ``with_later_temperatures``, France) is listed with them.
     ``None`` when no hour from the hour in progress on has a temperature."""
     if not bundle:
         return None
@@ -403,7 +404,7 @@ def temp_hourly_of(bundle: Optional[Mapping[str, Any]], reference_utc: int) -> O
     values = {**later, **own}
     if not values:
         return None
-    seams: list[int] = []
+    seams: list[int] = [int(seam) for seam in bundle.get("temp_seams_utc") or []]
     if last_own is not None and last_own in public and later:
         mismatch = public[last_own] - own[last_own]
         if round(mismatch, 1):
@@ -1355,6 +1356,8 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
         )
         return {
             "utc_offset_s": None if offset is None else int(offset),
+            # The altitude the temperatures are computed for (Open-Meteo's ``elevation``), to compare two answers of one place.
+            "elevation_m": optional_float(payload.get("elevation")),
             "hourly_all": points,
             "wind_days": wind_days,
         }

@@ -145,6 +145,7 @@ from app.collectors.meteofrance_weather import (
     meteo_weather_enabled_from_env,
     with_code_hours,
     with_freezing_level,
+    with_later_temperatures,
     with_medium_hours,
     with_past_pressure,
     with_rain_hours,
@@ -1813,7 +1814,8 @@ class AggregatorService:
         Open-Meteo's daily part (rain probability, the days after the fourth, the hourly cloud cover) and Météo-France's UV grid
         complete it; when either fails the bundle is still returned, without what it would have given. With ``include_hourly``,
         Open-Meteo's hourly part gives the freezing level of the hours (``with_freezing_level``), their UV index and their rain
-        probability (``with_uv_and_rain_probability``): the models have none of the three. Past its 6 hours, a part that cannot be
+        probability (``with_uv_and_rain_probability``): the models have none of the three; and, in France under 500 m, the
+        temperatures from 48 hours ahead on (``with_later_temperatures``). Past its 6 hours, a part that cannot be
         read again gives nothing (``expired_fallback=False``), rather than an expired series served as fresh (ADR 0091); the answer
         held for a late instance of our own still stands in within its grace (ADR 0039). ``grid_deg`` affects the gateway read
         only (``0.01°`` for an explicit fine node, ADR 0098); Open-Meteo's parts stay on the 0.05° grid. ``forecast_grid_deg`` of
@@ -1839,6 +1841,9 @@ class AggregatorService:
         bundle = merge_france_bundle(france, public_daily, uv, lat, lon, clock.wall())
         bundle["forecast_grid_deg"] = france.get("grid_deg")
         hourly_part = public_hourly if isinstance(public_hourly, dict) else None
+        if hourly_part is not None and elevation_m is None and "FR" in self.vigilances.countries.countries_for_point(lat, lon):
+            # Measured in France only, and never at an altitude asked: a slope read at several heights keeps one model.
+            bundle = with_later_temperatures(bundle, hourly_part, france.get("elevation_m"), clock.wall())
         bundle = with_france_day_winds(bundle, hourly_part)
         return with_medium_hours(
             with_code_hours(

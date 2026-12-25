@@ -108,3 +108,25 @@ rain, wind, sunshine, snow) and every other day stay as above. No extra request.
 
 Not measured: day 2, and the other fields of day 3. Where Open-Meteo's `best_match` is `meteofrance_seamless` itself (4 of the 12
 stations of the measurement), nothing changes.
+
+## Amendment of 2026-12-25: the temperatures of the hours after 48 hours, under 500 m
+
+The hours of `hourly` stayed `meteofrance_seamless` to the end, ARPEGE once AROME has ended, while day 3 took its minimum and maximum from
+`best_match`. Measured over one year at 99 stations of Météo-France, with the model this project's own instance answers at each of them
+(`docs/measurements/france-later-hours-2026-12.md`): under 500 m the mean absolute error of the temperature falls from 1.74 to 1.28 °C two
+days ahead and from 1.90 to 1.43 °C three days ahead. Higher up the gain is under 10 % and frost is told less well three days ahead. The mean
+error of the wind falls too (13 %), but its hours of 40 km/h and over are found 14 % of the time instead of 38 %.
+
+Under 500 m the new hours tell fewer frosts (70 % of the hours below 0 °C found instead of 76 %, 23 % of false ones instead of 26 %) and fewer
+hours of 35 °C and over (78 % instead of 91 %, 23 % of false ones instead of 45 %).
+
+Decision: in France, under 500 m, `temp_c`, `feels_like_c` and `dew_point_c` of the hours more than 48 hours after the hour in progress come
+from Open-Meteo's hourly part, already read for the later hours (no extra request). The step is spread over six hours and its seam listed
+in `seams_utc` of `temp_hourly`; the day after tomorrow and day 3 take their minimum and maximum from the hours served. The wind, the gusts, the rain, the
+clouds and the weather code stay the models'. Nothing changes from 500 m up, outside France, at an altitude asked (`elevation`), where the
+altitudes of the two answers differ by more than 100 m, or when an hour is missing. Switch: `LATER_TEMPERATURES_FROM_PUBLIC` in
+`app/collectors/meteofrance_weather.py`.
+
+Limits. `feels_like_c` is calculated by Open-Meteo with the wind of `best_match`, not with the `wind_kmh` served beside it; neither it nor
+the dew point was scored. A compact answer does not read the hours: its minimum and maximum of the day after tomorrow stay the models', and
+differ from the full answer's by 1 °C or more on 4 to 7 % of the days for the minimum, 1 to 50 % for the maximum (the most in the morning).
