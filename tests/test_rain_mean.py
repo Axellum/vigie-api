@@ -160,12 +160,42 @@ async def test_without_the_share_there_is_no_file(scene: Scene) -> None:
     assert not scene.files.directory.exists()
 
 
-async def test_models_that_say_nothing_leave_no_file(scene: Scene) -> None:
-    for item in scene.world:
-        item["hourly"]["precipitation_ecmwf_ifs"] = [None] * 168  # in the mean of every day
+@pytest.mark.parametrize(
+    ("answer", "series_name"),
+    [
+        ("french", "precipitation"),  # the mean of the last two days does without it
+        ("world", "precipitation_dwd_icon_eu"),  # the same
+        ("world", "precipitation_ecmwf_ifs"),
+        ("world", "precipitation_ncep_gfs013"),
+        ("world", "precipitation_best_match"),  # what the mean is compared with
+        ("share", "precipitation_probability"),
+    ],
+)
+async def test_a_model_that_says_nothing_leaves_no_file_and_is_asked_again(scene: Scene, answer: str, series_name: str) -> None:
+    whole = copy.deepcopy(getattr(scene, answer))
+    for item in getattr(scene, answer):
+        item["hourly"][series_name] = [None] * 168
     with pytest.raises(ValueError, match="says nothing"):
         await scene.pilot.check()
     assert not scene.files.directory.exists()
+    setattr(scene, answer, whole)
+    scene.clock.now += 301
+    assert np.isfinite((await scene.stored())["mean_mm"]).all()
+
+
+async def test_a_turn_read_after_midnight_keeps_its_own_days(scene: Scene) -> None:
+    turn = utc("2026-12-25T22:00")
+    scene.clock.now = utc("2026-12-25T23:59:50") - SimClock.EPOCH
+    ask = scene.pilot.ask
+
+    async def slow(*args: object) -> tuple[bytes, ...]:
+        scene.clock.now += 30
+        return await ask(*args)  # type: ignore[arg-type]
+
+    scene.pilot.ask = slow  # type: ignore[method-assign]
+    assert await scene.pilot.check()
+    with np.load(scene.files.path(turn), allow_pickle=False) as z:
+        assert z["day_utc"].tolist() == [MIDNIGHT + 86400 * ahead for ahead in (1, 2, 3, 4, 5)] and np.isfinite(z["mean_mm"]).all()
 
 
 def test_its_turns_are_not_those_of_the_daily_minimum() -> None:

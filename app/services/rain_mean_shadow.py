@@ -8,7 +8,8 @@ Four times a day (``TURNS_UTC``), the rain of the models and the share of ECMWF'
 ``app/data/daily-minimum.npz``, and written by three hours to ``rain-mean-shadow/<day>/<turn>.npz`` (``app/services/station_turns.py``). Nothing
 is learned: the mean has no weight. What each model said is kept beside it, so that a calculation can be learned later on forecasts of our own.
 
-A model that is missing leaves the mean empty: a mean of three models is not the one that is judged.
+A model that is missing leaves the mean empty: a mean of three models is not the one that is judged. When it is missing everywhere for a day the turn
+has failed, and is tried again.
 """
 
 from __future__ import annotations
@@ -89,11 +90,13 @@ class RainMeanPilot(StationTurns):
             for k, midnight in enumerate(midnights):
                 for i, (own_at, own) in enumerate(by_model):
                     rain[i, k, part] = hours_of_day(own_at, own, midnight).sum(axis=2)
-                # The ensemble has steps of three hours: the share is the one at their end, and what is between two is carried over by Open-Meteo.
+                # The ensemble has steps of three hours, six at its far end: the share is the one at their end, and Open-Meteo carries over the others.
                 chance[k, part] = hours_of_day(at, members, midnight)[:, :, -1]
         mean = np.stack([mean_of(rain[:, k], ahead) for k, ahead in enumerate(DAYS_AHEAD)])
-        if not np.isfinite(mean).any():
-            raise ValueError("a model says nothing at every station")
+        # Each day has its own models: what is known of the fifth says nothing of the first.
+        needed = np.stack([mean, chance, rain[MODELS.index(SERVED_LATER)]])
+        if not np.isfinite(needed).any(axis=(2, 3)).all():
+            raise ValueError("a model says nothing at every station for a whole day")
         self.files.write(
             turn,
             read_utc=read_utc,
