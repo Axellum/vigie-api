@@ -439,6 +439,7 @@ const TEXT = {
     error: 'Les données de Vigie ne répondent pas pour le moment.',
     updated: 'Mis à jour à {t}', feels: 'ressenti {t}', gusts: 'rafales', kmh: 'km/h',
     warning: 'Vigilance {level}', level_yellow: 'jaune', level_orange: 'orange', level_red: 'rouge',
+    fog_at: 'Brouillard mesuré à {km}&nbsp;km, à {t}', fog_near: 'Brouillard mesuré à moins de 1&nbsp;km, à {t}',
     rain_in: 'Pluie dans {n}&nbsp;min', rain_now: 'Il pleut', rain_none: 'Pas de pluie dans l\u2019heure', rain_none_half: 'Pas de pluie dans la demi-heure',
     until: 'jusqu\u2019à {t}', from: 'dès {t}',
     no_warning: 'Aucune vigilance en cours', warnings_unknown: 'Vigilances inconnues', dry: 'sec',
@@ -750,6 +751,7 @@ const TEXT = {
     error: 'The data of Vigie do not answer for now.',
     updated: 'Updated at {t}', feels: 'feels like {t}', gusts: 'gusts', kmh: 'km/h',
     warning: '{level} warning', level_yellow: 'Yellow', level_orange: 'Orange', level_red: 'Red',
+    fog_at: 'Fog measured {km}&nbsp;km away, at {t}', fog_near: 'Fog measured less than 1&nbsp;km away, at {t}',
     rain_in: 'Rain in {n}&nbsp;min', rain_now: 'Raining', rain_none: 'No rain in the next hour', rain_none_half: 'No rain in the next half hour',
     until: 'until {t}', from: 'from {t}',
     no_warning: 'No warning in force', warnings_unknown: 'Warnings unknown', dry: 'dry',
@@ -4125,10 +4127,27 @@ function gauges(c, row, width = 0) {
   return g.length ? `<div class="jauges${row ? ` ${row}` : ''}"${width ? ` style="width:${width}px"` : ''}>${g.join('')}</div>` : '';
 }
 
+// The fog a ground station near the place measures (`measured_fog` of the point, ADR 0123 of the API): one short line under now, there
+// only while the station measures fog and its measure is recent (`max_age_minutes`; 5 min ahead of this clock at most). It is a
+// measure somewhere else, so its distance and its hour stay with it, and the icon and the words of now do not follow it. The
+// distance is the instance's: this card asks for the place itself, not for a node of a grid.
+const FOG_AHEAD_S = 300;
+function fogLine(c) {
+  const f = c.point?.measured_fog;
+  if (f?.status !== 'fog' || !num(f.measured_utc) || !num(f.max_age_minutes) || !num(f.distance_km)) return '';
+  const age = c.now - f.measured_utc, km = Math.round(f.distance_km);
+  if (age < -FOG_AHEAD_S || age > f.max_age_minutes * 60) return '';
+  return `<div class="brume-l">${c.t(km > 0 ? 'fog_at' : 'fog_near', { km: c.fmt(km), t: c.hm(f.measured_utc) })}</div>`;
+}
+
 // Now on the home page: icon, temperature in its colour, the weather (on two lines at most) and the feeling; the gauges beside
 // it, 2 x 2. A phone's card (under 448 px inside) puts now in a column, icon and temperature over the words, to leave the gauges
 // the room of their words; when a text is still cut (measured in `_render`, `c.nowLess`), the gauges go under now, in a row.
 function homeNow(c, w, withGauges = true) {
+  const now = nowDrawn(c, w, withGauges), fog = fogLine(c);
+  return fog ? `<div>${now}${fog}</div>` : now; // one box: on a wide card now is a cell of a grid
+}
+function nowDrawn(c, w, withGauges) {
   const P = c.P, m = momentOfPoint(c), less = c.nowLess || 0;
   c.nowLevel = less; // what the card measures after drawing starts from (_render)
   const words = (k) => `${m.label ? `<b class="wx" style="font-size:${Math.round(15 * Math.min(k, 1.1))}px">${esc(m.label)}</b>` : ''}${num(m.feels) ? `<span>${c.t('feels', { t: tempSpan(c, m.feels) })}</span>` : ''}`;
@@ -7978,6 +7997,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 .now-t{display:flex;flex-direction:column;gap:3px;flex:1 1 auto;min-width:0}
 .now-t>*{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .now-t>span{font-size:11px;color:var(--vc-t2)}
+.brume-l{font-size:12px;line-height:1.25;margin-top:4px}
 .now-t .nl{display:flex;align-items:center;gap:4px;font-size:13px}
 .now-t>.wx{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.15}
 .horloge-tete{align-items:center}
