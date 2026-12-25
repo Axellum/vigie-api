@@ -178,7 +178,8 @@ async def test_only_the_hours_the_images_need_are_asked_and_once(sim_clock: SimC
     served = [(run, hour) for at, run, hour in rain_map.asked if at >= run + 13200]
     assert len(served) == len(set(served)) and 85 <= len(served) <= 95  # about eleven hours a run, none twice
     early = [run for at, run, _ in rain_map.asked if at < run + 13200]
-    assert max(early.count(run) for run in set(early)) == 2  # from three hours and a half on, every five minutes
+    assert max(early.count(run) for run in set(early)) == 1  # from three hours and a half on, every ten minutes
+    assert len(rain_map.asked) <= 105
     assert len(hours._kept) <= 18
 
 
@@ -212,7 +213,7 @@ async def test_the_run_before_serves_until_the_next_one_is_whole(sim_clock: SimC
     assert [hour for _, run, hour in rain_map.asked if run == newer] == [9, 10, 11, 12]  # what was read before is not asked again
 
 
-async def test_a_portal_that_fails_is_asked_less_and_less(sim_clock: SimClock) -> None:
+async def test_a_portal_that_fails_is_asked_every_ten_minutes(sim_clock: SimClock) -> None:
     rain_map = RainMap(sim_clock)
     rain_map.failure = httpx.ConnectTimeout("")
     hours = ha.HourlyAhead(rain_map)  # type: ignore[arg-type]
@@ -220,7 +221,7 @@ async def test_a_portal_that_fails_is_asked_less_and_less(sim_clock: SimClock) -
     raised = await turned_hours(hours, sim_clock, start, start + 2 * 3600)
     assert len(raised) == len(rain_map.asked) and {hours.at(start), hours.at(start + 3600)} == {None}
     tries = [round((at - start) / 60) for at, run, _ in rain_map.asked if run == NOON]
-    assert np.diff(tries).tolist() == [5, 10, 20, 40]
+    assert len(tries) == 12 and set(np.diff(tries).tolist()) == {10}  # as the map does: read again soon after the portal is back
     rain_map.failure = BudgetExhaustedError("full")
     rain_map.asked.clear()
     hours._failed.clear()
@@ -251,6 +252,10 @@ async def test_an_hour_goes_through_the_collector_of_the_map_without_touching_it
     with pytest.raises(CollectorUnavailableError):
         await rain_map.hour_over_france(run, run + timedelta(hours=6))
     assert wcs.asked == []
+    sim_clock.advance(rain_map.recovery_timeout_seconds + 1)
+    with pytest.raises(httpx.HTTPStatusError):  # the try the circuit waited for
+        await rain_map.hour_over_france(run, run + timedelta(hours=6))
+    assert rain_map.circuit_state == CircuitState.OPEN and len(wcs.asked) == 1  # a portal still down is still said to be
 
 
 # ------------------------------------------------------------------------------------------------ the rest of the runs

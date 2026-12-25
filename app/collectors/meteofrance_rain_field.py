@@ -51,7 +51,7 @@ import numpy as np
 
 from app import clock
 from app.collectors.arome_open_data import TOTAL_PRECIPITATION, SecondWay
-from app.collectors.base import CollectorUnavailableError
+from app.collectors.base import CircuitState, CollectorUnavailableError
 from app.collectors.budget import BudgetExhaustedError
 from app.collectors.grib import DECODE_LOCK, split_messages
 from app.collectors.map_frames import (
@@ -526,7 +526,8 @@ class MeteoFranceRainFieldCollector(HourlyMapCollector):
         return await self._image(level, run, valid, grid)
 
     async def hour_over_france(self, run: datetime, valid: datetime) -> RainGrid:
-        """The rain of the hour ending at ``valid`` in a run of AROME, from the portal, for a calculation: the map and its circuit breaker stay as they are.
+        """The rain of the hour ending at ``valid`` in a run of AROME, from the portal, for a calculation: the frames of the map stay as they are, and a failure does
+        not count towards opening its circuit. One circuit that waited for a try (``HALF_OPEN``) is opened again when the try is this one and fails.
 
         ``RunMissingError`` when the run does not have it (yet); ``CollectorUnavailableError``, and nothing sent, while the circuit is open."""
         if not self._can_attempt_network("field"):
@@ -540,7 +541,9 @@ class MeteoFranceRainFieldCollector(HourlyMapCollector):
             self.budget_refusals += 1
             raise
         except Exception as exc:
-            self._note_made_up_failure(f"{type(exc).__name__}: {exc}")
+            waited_for_a_try = self.circuit_state == CircuitState.HALF_OPEN
+            note = self._note_failure if waited_for_a_try else self._note_made_up_failure
+            note(f"{type(exc).__name__}: {exc}")
             raise
 
     async def _portal_frame(self, client: httpx.AsyncClient, level: RainLevel, run: datetime, valid: datetime) -> RainFrameImage:

@@ -764,7 +764,7 @@ the change of the showers is 12 numbers a gauge in the file the gateway already 
 | --- | --- | --- | --- |
 | **DWD ICON-D2-RUC** (`dwd_rain_forecast`) | The quarters of an hour of the same runs from 4 hours to 9 hours and a half | Each run, once its first four hours were read: 23 requests more, 936 a day in all | About 250 MB a day more; 16 MB a run in memory instead of 7 |
 | **vigie-meteo gateway** (`meteofrance_radar`) | `GET /v1/shortterm/grid`: the last two hours of the same runs of AROME-PI | The same, 8 requests more | None to Météo-France; 10 MB a run in memory instead of 7 |
-| **Météo-France AROME, 0.025 degree** (`meteofrance_rain_field`), the WCS the forecast rain map reads | The rain of each hour the next images look at, from 1 hour and a half to 7 hours after them | Eight hours when a run comes, 3 hours and a half to 4 hours after its own, then one an hour until the next run, 3 hours later: about 90 requests a day, spaced and counted with those of the maps; again five minutes later when an hour is not published yet | 9 MB in memory at most |
+| **Météo-France AROME, 0.025 degree** (`meteofrance_rain_field`), the WCS the forecast rain map reads | The rain of each hour the next images look at, from 1 hour and a half to 7 hours after them | Eight hours when a run comes, 3 hours and a half to 4 hours after its own, then one an hour until the next run, 3 hours later: about 100 requests a day with those that come too early, spaced and counted with those of the maps; again ten minutes later when an hour is not published yet | 9 MB in memory at most |
 
 ## Learned minimum of the next days in France (worked out in shadow, off by default, shown to nobody)
 

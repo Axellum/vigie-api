@@ -18,7 +18,7 @@ import numpy as np
 from app import clock
 from app.collectors.base import CollectorUnavailableError
 from app.collectors.budget import BudgetExhaustedError
-from app.collectors.map_frames import RunMissingError
+from app.collectors.map_frames import FRAME_RETRY_S, RunMissingError
 from app.collectors.meteofrance_rain_field import MeteoFranceRainFieldCollector, RainGrid
 from app.services.rain_forecasts import SHAPE, SOUTH, STEP_DEG, WEST, Forecast
 from app.services.rain_six_hours import HORIZON_S, WINDOWS
@@ -26,7 +26,7 @@ from app.services.read_ahead import ReadAhead
 
 HOUR_S = 3600
 RUN_EVERY_S = 3 * HOUR_S
-READY_S = 12600  # the run of 2026-12-24 12 UTC had its first hours after 3 h 26 and the others an hour later; the one of 21 UTC had nothing after 3 h 20
+READY_S = 12600  # the run of 2026-12-24 12 UTC had its first 22 hours after 3 h 26, more than what is read here; the one of 21 UTC had nothing after 3 h 24
 RUNS_TRIED = 3
 BEHIND_S = 900  # an image can come this late
 AHEAD_S = 1800  # an hour is asked this long before the first image that needs it
@@ -96,18 +96,22 @@ class HourlyAhead(ReadAhead):
                     if (run, end) not in self._kept:
                         await self._read(run, end)
             except RunMissingError as error:  # published hour by hour: what was read is kept, the rest is asked again
-                self.note_failure(run, 1, cheap=1)
+                self._wait(run)
                 missing = missing or error
             except (BudgetExhaustedError, CollectorUnavailableError):  # nothing was sent
                 raise
             except Exception:
-                self.note_failure(run, 2, cheap=1)
+                self._wait(run)
                 raise
             else:
                 return True
         if missing is not None:
             raise missing
         return False
+
+    def _wait(self, run: int) -> None:
+        """Asked again as the map does, whatever the failure: one request each time."""
+        self._failed[run] = (1, clock.wall() + FRAME_RETRY_S)
 
     async def _read(self, run: int, end: int) -> None:
         start, valid = (datetime.fromtimestamp(t, tz=timezone.utc) for t in (run, end))

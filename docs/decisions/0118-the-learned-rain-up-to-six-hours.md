@@ -29,9 +29,9 @@ These images are EUMETNET OPERA's, as in ADR 0115.
    (`forecast_six_hours`). The other calculations do not change. Served to nobody, as in ADR 0113.
 2. It is **off unless the owner turns it on** (`VIGIE_RAIN_SIX_HOURS_SHADOW=1`), and does nothing without `VIGIE_RAIN_FORECASTS_SHADOW` and the forecast rain map.
 3. The last window does without the radar and the gauges, as the rule said.
-4. **AROME-PI and ICON-D2-RUC** are the runs of ADR 0115, read further. The first hours are read first and serve at once: the 90 minutes never wait for the six hours, and lose nothing when the rest does not come.
+4. **AROME-PI and ICON-D2-RUC** are the runs of ADR 0115, read further. The first hours are read first and serve at once: the 90 minutes do not wait for the rest of a run, nor for one that does not come.
 5. **AROME** hour by hour comes from the portal, through the collector of the forecast rain map, its pacer and its budget, but not from the map: the map is only read when somebody looks at it, and only its images are kept on the disk.
-   Only the hours the next images need are asked, about ninety a day. A failure of these reads is counted in the history of the source and does not open the circuit of the map.
+   Only the hours the next images need are asked: 88 a day, and one more every ten minutes while a run is late. A failure of these reads is counted in the history of the source and does not help to open the circuit of the map.
 6. Without AROME the windows are still worked out, from what is there, and the file says so (`six_hours_hourly_run` is 0). Without the rest of AROME-PI nothing is.
 
 ## How it will be judged
@@ -45,8 +45,8 @@ Written before any score of the shadow:
 
 ## Consequences
 
-- 552 more requests a day to the DWD (936 in all, the ceiling goes from 1,000 to 2,000) and about 250 MB; 192 to our own gateway; about 90 to Météo-France, whose plan allows 50 a minute.
-- Some 35 MB of memory more, and less than a second of calculation an image.
+- 552 more requests a day to the DWD (936 in all, the ceiling goes from 1,000 to 2,000) and about 250 MB; 192 to our own gateway; about 100 to Météo-France, whose plan allows 50 a minute.
+- Some 45 MB of memory more, and less than a second of calculation an image.
 - `app/services/rain_six_hours.py` works out these numbers for the learning as well as for the server: a change in it, or in `rain_forecasts.py`, calls for new trees.
 
 ## Not chosen
