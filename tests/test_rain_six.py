@@ -354,6 +354,17 @@ async def test_a_model_that_was_never_copied_is_waited_for_once(scene: Scene) ->
     assert not later["from_before"].any()  # nothing was taken: there was nothing to take
 
 
+async def test_a_model_that_has_just_gone_silent_is_waited_for_at_any_turn(scene: Scene) -> None:
+    await scene.turn()
+    new_runs(scene, but=())
+    silence(scene, MF, "down")
+    await scene.too_soon(TURN + 6 * HOUR, 60, MF)
+    scene.said[MF] = longer(SAID[MF])
+    scene.rains(MF, 0.3)
+    stored = await scene.turn(TURN + 6 * HOUR, after_s=400)
+    assert stored["used"].all() and not stored["from_before"].any() and stored["age_h"].tolist() == [0] * 6
+
+
 async def test_only_what_is_missing_is_asked_again(scene: Scene) -> None:
     silence(scene, IFS, "down")
     silence(scene, AIFS, "empty")
@@ -471,6 +482,31 @@ async def test_days_without_a_drop_do_not_age_the_models(scene: Scene) -> None:
     assert stored["used"].all() and stored["age_h"].tolist() == [0] * 6
 
 
+async def test_a_copy_that_has_stopped_stays_left_out_when_the_rest_of_it_is_dry(scene: Scene) -> None:
+    for place in scene.said[AIFS]:  # some rain in the first two days, then nothing until its end
+        hours = place["hourly"]["precipitation"]
+        place["hourly"]["precipitation"] = [1.0] * 48 + [0.0] * (len(hours) - 48)
+    await scene.turn()
+    i, used = six.SOURCES.index(AIFS), []
+    for turns in range(1, 12):
+        new_runs(scene, but=(AIFS,), more=0.02)
+        stored = await scene.turn(TURN + 6 * HOUR * turns)
+        used.append(bool(stored["used"][i]))
+    assert used == [True] * 4 + [False] * 7 and stored["age_h"][i] == 66
+
+
+@pytest.mark.parametrize("other", ["stations", "steps", "models"])
+async def test_a_file_of_other_places_steps_or_models_is_not_read(scene: Scene, other: str) -> None:
+    """Another version of the application wrote it: the turn is worked out as if it were the first."""
+    stored = await scene.turn()
+    changed = {"stations": {"station": stored["station"][::-1]}, "steps": {"rain_mm": stored["rain_mm"][..., :49]}, "models": {"models": stored["models"][::-1]}}
+    scene.files.write(TURN, **(stored | changed[other]))
+    new_runs(scene, but=())
+    silence(scene, GEM, "down")
+    later = await scene.turn(TURN + 6 * HOUR, after_s=shadow.PATIENCE_S)
+    assert not later["used"][six.SOURCES.index(GEM)] and later["used"].sum() == 5 and np.isfinite(later["chance"]).all()
+
+
 async def test_past_midnight_a_silent_model_still_reaches_the_fifth_day(scene: Scene) -> None:
     await scene.turn()
     new_runs(scene, but=())
@@ -528,14 +564,6 @@ async def test_a_turn_that_fails_leaves_the_weather_that_is_served_alone(scene: 
         await scene.too_soon(TURN, 60 + 301 * attempt, MF)
     for collector in (scene.french, scene.world):
         assert collector.circuit_state is CircuitState.CLOSED and collector.consecutive_failures == 0
-
-
-async def test_a_file_of_other_models_is_not_read(scene: Scene) -> None:
-    stored = await scene.turn()
-    scene.files.write(TURN, **(stored | {"models": stored["models"][::-1]}))
-    scene.said[GEM] = 503
-    later = await scene.turn(TURN + 6 * HOUR, after_s=shadow.PATIENCE_S)
-    assert not later["used"][six.SOURCES.index(GEM)] and later["age_h"].tolist()[0] == 0
 
 
 # ------------------------------------------------------------------------------------------------ the application

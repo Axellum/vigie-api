@@ -81,10 +81,12 @@ class Told:
         return moved
 
 
-def same_run(rain: np.ndarray, before: np.ndarray) -> np.ndarray:
-    """Whether what each model says is, to the last decimal, what it said before. Without a drop of rain, nothing can be told: it is taken as new."""
+def same_run(rain: np.ndarray, before: np.ndarray, was_used: np.ndarray) -> np.ndarray:
+    """Whether what each model says is, to the last decimal, what it said before. Without a drop of rain, nothing can be told: it is taken as new,
+    unless the model was already left out for its age."""
     both = np.isfinite(rain) & np.isfinite(before)
-    return (both & (before > 0)).any(axis=(1, 2)) & ((rain == before) | ~both).all(axis=(1, 2))
+    told_apart = np.where(was_used, (both & (before > 0)).any(axis=(1, 2)), both.any(axis=(1, 2)))
+    return told_apart & ((rain == before) | ~both).all(axis=(1, 2))
 
 
 class RainSixPilot(StationTurns):
@@ -119,14 +121,16 @@ class RainSixPilot(StationTurns):
                 log.debug("%s, in shadow: %s was not read (%s)", self.about, source, self.redact(f"{type(error).__name__}: {error}"))
         return tuple(self._answers.get((source, part.start), b"") for source in six.SOURCES)
 
-    def told(self, turn: int) -> Optional[Told]:
-        """What a turn stored, or ``None`` without a file that can be read."""
+    def told(self, turn: int, places: dm.Places) -> Optional[Told]:
+        """What a turn stored, or ``None`` without a file that can be read, of these models at these places."""
         try:
             with np.load(self.files.path(turn), allow_pickle=False) as z:
-                if tuple(z["models"].tolist()) != six.SOURCES:
+                rain = z["rain_mm"].astype(np.float64)
+                same_places = np.array_equal(z["station"], places.station) and rain.shape == (len(six.SOURCES), len(places.station), STEPS_KEPT)
+                if tuple(z["models"].tolist()) != six.SOURCES or not same_places:
                     return None
                 heard = (z["age_h"] >= 0) & ~z["from_before"]
-                return Told(turn // 86400 * 86400, z["rain_mm"].astype(np.float64), z["first_read_utc"], heard, z["used"])
+                return Told(turn // 86400 * 86400, rain, z["first_read_utc"], heard, z["used"])
         except FileNotFoundError:
             return None
         except Exception as error:  # cut short by a power failure: as if it were not there
@@ -146,7 +150,7 @@ class RainSixPilot(StationTurns):
                 rain[i] = np.nan
         heard = np.isfinite(rain).any(axis=(1, 2))
         self._answers = {key: said for key, said in self._answers.items() if heard[six.SOURCES.index(key[0])]}
-        last = next((found for found in (self.told(turn - 3600 * hours) for hours in TURNS_BACK) if found is not None), None)
+        last = next((found for found in (self.told(turn - 3600 * hours, places) for hours in TURNS_BACK) if found is not None), None)
         waited = ~heard if last is None else ~heard & last.heard  # one that was silent already is not waited for again
         if not heard.any() or (waited.any() and read_utc - turn < PATIENCE_S):
             raise ValueError(f"nothing from {', '.join(np.array(six.SOURCES)[~heard])}")
@@ -157,10 +161,10 @@ class RainSixPilot(StationTurns):
             before = last.seen_from(midnight)
             from_before = ~heard & np.isfinite(before).any(axis=(1, 2))
             rain = np.where(from_before[:, None, None], before, rain)
-            first_read = np.where(from_before | same_run(rain, before), last.first_read, first_read)
+            first_read = np.where(from_before | same_run(rain, before, last.used), last.first_read, first_read)
         known = heard | from_before
         used = known & (turn - first_read <= TOO_OLD_S)
-        yesterday = self.told(turn - 86400)
+        yesterday = self.told(turn - 86400, places)
         chance = six.chances_of_days(
             np.where(used[:, None, None], rain, np.nan),
             np.full(rain.shape, np.nan) if yesterday is None else np.where(yesterday.used[:, None, None], yesterday.seen_from(midnight), np.nan),
