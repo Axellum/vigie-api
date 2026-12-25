@@ -135,3 +135,10 @@ an explicit opt-in.
    Nothing else changes: no official warning, no frame, no snapshot and no other route carries it, and an instance without the
    setting answers 404. This is for testers who are told what it is, not for the public.
 
+
+## Amendment (2026-12-25): the stored levels are not kept for ever
+
+The table `prealert_tr_levels` was never purged. A run is now kept **120 days** (`VIGIE_PREALERT_TR_KEEP_DAYS`, `0` keeps
+everything) and deleted when a newer run is stored. The pilot itself reads the newest run only; the older ones serve to score the
+shadow phase, which the criteria above limit to 12 weeks. **The shadow phase is to be scored before its first runs are 120 days
+old** (the first run stored is of 2026-10-25 00 UTC, deleted from 2027-02-22 on).
