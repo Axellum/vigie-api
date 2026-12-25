@@ -166,6 +166,7 @@ from app.collectors.open_meteo_hosts import without_public_fallback
 from app.collectors.radar_half_hour import HORIZON_MINUTES as RADAR_HALF_HOUR_MINUTES
 from app.collectors.radar_half_hour import RadarHalfHourCollector
 from app.collectors.radar_half_hour import quarter_hour_amounts as half_hour_amounts
+from app.collectors.rain_chance import credit_of_corrected_hours
 from app.collectors.refmar import RefmarCollector
 from app.collectors.sea_level_networks import SeaLevelNetworkCollector
 from app.collectors.seismic import EMSCCollector, EMSCRegionalCollector, USGSCollector, emsc_regional_enabled_from_env
@@ -1966,6 +1967,9 @@ class AggregatorService:
                     "code_hours": hourly_res.get("code_hours") or [],
                     "medium_hours": hourly_res.get("medium_hours") or [],
                     "daily_10d": with_day_winds(bundle.get("daily_10d") or [], hourly_res.get("wind_days") or []),
+                    "attribution": merge_credits(
+                        bundle.get("attribution"), credit_of_corrected_hours(hourly_res.get("hourly_all") or [])
+                    ),
                 }
             bundle = _read_at(bundle, self.open_meteo.grid_deg)
             if not bundle.get("stale"):

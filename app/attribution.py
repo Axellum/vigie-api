@@ -165,6 +165,13 @@ CREDITS: dict[str, Credit] = {
             "ours",
         ),
         Credit(
+            "hourly_rain_chance",
+            "ECMWF ensemble (through Open-Meteo), chance of rain of the hours in France",
+            "Chance of rain of each hour in France: ECMWF IFS ensemble forecast (CC BY 4.0), corrected by Vigie from the hourly rain measured "
+            "by Météo-France (Licence Ouverte 2.0)",
+            "ours",
+        ),
+        Credit(
             "era5",
             "Copernicus ERA5 (through Open-Meteo Historical API)",
             "Clouds of past years: ERA5 reanalysis, generated using Copernicus Climate Change Service information 2026, counted by Vigie",

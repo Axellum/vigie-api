@@ -1,0 +1,2 @@
+<!-- section: Commercial use (for the paid app to come) -->
+| `hourly_rain_chance` | ECMWF ensemble (through Open-Meteo), chance of rain of the hours in France | **allowed** | ECMWF open data, CC BY 4.0, whose changes must be said: the credit says that the figure is corrected by Vigie. Read on a self-hosted Open-Meteo only, never on its free API. The measures it was fitted on are Météo-France's, Licence Ouverte 2.0. | [1](https://www.ecmwf.int/en/forecasts/datasets/open-data), [2](https://www.data.gouv.fr/datasets/donnees-climatologiques-de-base-horaires) | 2026-12-25 |

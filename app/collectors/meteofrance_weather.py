@@ -52,6 +52,7 @@ from app.collectors.grid import (
 )
 from app.collectors.meteo_gateway import in_piaf_box
 from app.collectors.meteofrance_uv import UvGrids, uv_now
+from app.collectors.rain_chance import credit_of_corrected_hours
 from app.collectors.weather import MAX_FORECAST_DAYS, SEAM_FADE_HOURS, OpenMeteoCollector
 from app.models.schemas import CurrentWeather, DailyForecast, HourlyWeatherPoint
 
@@ -718,7 +719,8 @@ def with_uv_and_rain_probability(
 
     The Météo-France models (AROME, ARPEGE, AROME-OM) give neither, so every hour of ``hourly`` had them unknown. Open-Meteo's hours are
     read where they exist: an hour it does not have, or has no value for, stays unknown, and a value the models gave is kept. No hour is
-    added. ``bundle`` unchanged when the hourly part is missing or completes nothing."""
+    added. The probability comes with the share it was corrected from (``precipitation_probability_3h_pct``) and its credit where it was
+    (ADR 0120). ``bundle`` unchanged when the hourly part is missing or completes nothing."""
     if bundle is None or not public_hourly or not bundle.get("hourly_all"):
         return bundle
     given = {
@@ -736,13 +738,16 @@ def with_uv_and_rain_probability(
                 update["uv_index"] = other.uv_index
             if point.precipitation_probability_pct is None and other.precipitation_probability_pct is not None:
                 update["precipitation_probability_pct"] = other.precipitation_probability_pct
+                update["precipitation_probability_3h_pct"] = other.precipitation_probability_3h_pct
         hours.append(point.model_copy(update=update) if update else point)
     if all(new is old for new, old in zip(hours, bundle["hourly_all"], strict=True)):
         return bundle
     return {
         **bundle,
         "hourly_all": hours,
-        "attribution": merge_credits(bundle.get("attribution"), credit_text(*OPEN_METEO_WEATHER)),
+        "attribution": merge_credits(
+            bundle.get("attribution"), credit_text(*OPEN_METEO_WEATHER), credit_of_corrected_hours(hours)
+        ),
     }
 
 

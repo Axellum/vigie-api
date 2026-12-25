@@ -194,6 +194,14 @@ COMMERCIAL_USE: dict[str, CommercialUse] = {
             "2026-11-29",
         ),
         CommercialUse(
+            "hourly_rain_chance",
+            "allowed",
+            "ECMWF open data, CC BY 4.0, whose changes must be said: the credit says that the figure is corrected by Vigie. Read on a "
+            "self-hosted Open-Meteo only, never on its free API. The measures it was fitted on are Météo-France's, Licence Ouverte 2.0.",
+            ("https://www.ecmwf.int/en/forecasts/datasets/open-data", "https://www.data.gouv.fr/datasets/donnees-climatologiques-de-base-horaires"),
+            "2026-12-25",
+        ),
+        CommercialUse(
             "era5",
             "allowed",
             "Copernicus licence: any lawful use (including commercial) with the credit 'Generated using Copernicus Climate Change "

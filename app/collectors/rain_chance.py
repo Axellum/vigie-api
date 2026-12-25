@@ -10,14 +10,21 @@ So inside the box where the Météo-France models give the weather, the chance o
 one small request per cell, kept in an entry of its own (``RainChanceReader``) and set on the parts of ``best_match`` each time they are
 read. Nothing else of them changes. Only our own instance is asked, never the public API: an install without one keeps ``best_match``'s
 chance, and so does an hour or a day ECMWF has no value for.
+
+The chance of one hour is then corrected (ADR 0120, ``corrected_hour``). ECMWF's ensemble has steps of three hours: Open-Meteo counts the
+members with 0.3 mm in three hours and carries that share from step to step for the hours between, so it is the chance of the three hours
+around, not of the hour. Set against the rain gauges it was far too high for an hour: where it said 60 %, it rained in that hour about one
+time in four. The day is not corrected (it was right for 0.5 mm or more). The share the chance of an hour comes from is served beside it, as
+the source gives it.
 """
 
 from __future__ import annotations
 
 import asyncio
 import logging
+import math
 from collections import OrderedDict
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import TYPE_CHECKING, Any, Optional
@@ -25,6 +32,7 @@ from typing import TYPE_CHECKING, Any, Optional
 import httpx
 
 from app import clock
+from app.attribution import credit_text
 from app.collectors.grid import coord_str
 from app.collectors.meteo_gateway import in_piaf_box
 from app.collectors.open_meteo_hosts import SELF_HOSTED_CONNECT_TIMEOUT_S, get_for_a_shadow
@@ -55,6 +63,18 @@ RAIN_CHANCE_TIMEOUT_S = 2.0
 RAIN_CHANCE_PAUSE_S = 60.0
 # The cells kept, about 2 kB each: the 600 read ahead and those the visitors ask.
 RAIN_CHANCE_MAX_CELLS = 2048
+# The correction of the chance of one hour: ``logit(corrected) = A0 + A1 j + (B0 + B1 j) logit(share)``, ``j`` the days from the start of
+# the run to the hour. Fitted on 59 runs of two years, 92 stations of Météo-France, 730,000 hours; learnt on one year and scored on the
+# other, it kept its gain both ways (ADR 0120). Read outside of the leads it was fitted on, the nearest of them stands.
+_A0 = -1.7618
+_A1 = 0.1574
+_B0 = 0.5787
+_B1 = 0.0418
+_LEADS_H = (9.0, 144.0)
+_BOUNDS = (0.01, 0.99)
+# The age of the run when it is read: our instance has a run of ECMWF's ensemble about 12 hours after its start (seen on 2026-12-25) and the
+# next one 6 hours later, so 12 to 18. The answer does not say it. Three hours more or less change the corrected chance by a point at most.
+RUN_AGE_H = 15.0
 _WARN_EVERY_S = 3600.0
 _UNKNOWN = 255
 
@@ -63,7 +83,8 @@ _UNKNOWN = 255
 class RainChance:
     """The chance of rain of a cell (%), by the start of the hour (UTC epoch) and by local day; a missing value is unknown."""
 
-    read_at: float
+    read_at: float  # monotonic
+    read_utc: float  # the same instant, UTC epoch
     first_hour: int = 0
     hours: bytes = b""  # one per hour from ``first_hour``; ``_UNKNOWN`` where there is none
     days: Mapping[str, int] = field(default_factory=dict)
@@ -73,6 +94,22 @@ class RainChance:
         if rest or not 0 <= index < len(self.hours):
             return None
         return None if self.hours[index] == _UNKNOWN else self.hours[index]
+
+    def corrected_of_hour(self, start_utc: int) -> Optional[int]:
+        """The chance of rain in the hour alone (``corrected_hour``)."""
+        share = self.of_hour(start_utc)
+        return None if share is None else corrected_hour(share, (start_utc - self.read_utc) / 3600.0 + RUN_AGE_H)
+
+
+def corrected_hour(share_pct: int, lead_h: float) -> int:
+    """The chance (%) of rain in one hour (0.2 mm or more, the least a gauge tells) from the share of ECMWF's members for the three hours
+    around it, ``lead_h`` hours after the start of the run. No member with rain stays 0: it rained in 0.9 % of those hours."""
+    if share_pct <= 0:
+        return 0
+    share = min(_BOUNDS[1], max(_BOUNDS[0], share_pct / 100.0))
+    days = min(_LEADS_H[1], max(_LEADS_H[0], lead_h)) / 24.0
+    z = _A0 + _A1 * days + (_B0 + _B1 * days) * math.log(share / (1.0 - share))
+    return int(round(100.0 / (1.0 + math.exp(-z))))
 
 
 def rain_chance_params(lat: float, lon: float, forecast_days: int, past_hours: int) -> dict[str, str]:
@@ -96,7 +133,7 @@ def _percent(value: Any) -> Optional[int]:
     return int(round(min(100.0, max(0.0, value))))
 
 
-def parse_rain_chance(payload: Any, read_at: float) -> RainChance:
+def parse_rain_chance(payload: Any, read_at: float, read_utc: float) -> RainChance:
     """An answer of ``rain_chance_params``. Raises ``ValueError`` when it has no chance at all.
 
     The value of an hour is for the hour that ends at its label (Open-Meteo's "preceding hour"): it is kept under the start of that hour,
@@ -123,7 +160,7 @@ def parse_rain_chance(payload: Any, read_at: float) -> RainChance:
     if max(by_start) - first > 40 * 86_400:
         raise ValueError("hours of the chance of rain out of any forecast")
     hours = bytes(by_start.get(start, _UNKNOWN) for start in range(first, max(by_start) + 3600, 3600))
-    return RainChance(read_at=read_at, first_hour=first, hours=hours, days=days)
+    return RainChance(read_at=read_at, read_utc=read_utc, first_hour=first, hours=hours, days=days)
 
 
 def with_rain_chance_of_days(daily: dict[str, Any], chance: Optional[RainChance]) -> dict[str, Any]:
@@ -140,15 +177,34 @@ def with_rain_chance_of_days(daily: dict[str, Any], chance: Optional[RainChance]
 
 
 def with_rain_chance_of_hours(hourly: dict[str, Any], chance: Optional[RainChance]) -> dict[str, Any]:
-    """The hourly part with the chance of each hour ``chance`` has; the part itself when there is nothing to set."""
+    """The hourly part with the chance of each hour ``chance`` has; the part itself when there is nothing to set.
+
+    The hours get the corrected chance of the hour alone, and the share it comes from beside it (``precipitation_probability_3h_pct``).
+    The steps of three hours beyond the third day (``medium_hours``) keep the share as their chance, and nothing beside it: the correction
+    was measured for one hour, not for three."""
     if chance is None:
         return hourly
 
-    def of(point: Any) -> Any:
-        pct = chance.of_hour(point.time_utc) if isinstance(point, HourlyWeatherPoint) else None
-        return point if pct is None else point.model_copy(update={"precipitation_probability_pct": pct})
+    def of(point: Any, alone: bool) -> Any:
+        share = chance.of_hour(point.time_utc) if isinstance(point, HourlyWeatherPoint) else None
+        if share is None:
+            return point
+        if not alone:
+            return point.model_copy(update={"precipitation_probability_pct": share})
+        pct = chance.corrected_of_hour(point.time_utc)
+        return point.model_copy(update={"precipitation_probability_pct": pct, "precipitation_probability_3h_pct": share})
 
-    return {**hourly, **{key: [of(point) for point in hourly.get(key) or []] for key in ("hourly_all", "medium_hours")}}
+    return {
+        **hourly,
+        "hourly_all": [of(point, alone=True) for point in hourly.get("hourly_all") or []],
+        "medium_hours": [of(point, alone=False) for point in hourly.get("medium_hours") or []],
+    }
+
+
+def credit_of_corrected_hours(hours: Iterable[Any]) -> Optional[str]:
+    """The credit of the corrected chance of rain when one of ``hours`` (``hourly_all``) carries it: the figure is Vigie's, not ECMWF's."""
+    corrected = any(isinstance(point, HourlyWeatherPoint) and point.precipitation_probability_3h_pct is not None for point in hours)
+    return credit_text("hourly_rain_chance") if corrected else None
 
 
 class RainChanceReader:
@@ -205,7 +261,7 @@ class RainChanceReader:
                     rain_chance_params(*cell, self._forecast_days, self._past_hours),
                     httpx.Timeout(RAIN_CHANCE_TIMEOUT_S, connect=SELF_HOSTED_CONNECT_TIMEOUT_S),
                 )
-            self._kept[cell] = parse_rain_chance(response.json(), clock.monotonic())
+            self._kept[cell] = parse_rain_chance(response.json(), clock.monotonic(), clock.wall())
         except ConnectionError:
             pass  # nothing was sent: the weather has set the instance aside, for a few seconds
         except Exception as exc:
