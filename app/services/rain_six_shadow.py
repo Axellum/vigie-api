@@ -23,19 +23,28 @@ from typing import Optional
 
 import numpy as np
 
+from app import clock
+from app.collectors.meteofrance_weather import MeteoFranceWeatherCollector
+from app.collectors.weather import OpenMeteoCollector
 from app.services import daily_minimum as dm
 from app.services import rain_six_models as six
-from app.services.rain_mean_shadow import FORECAST_DAYS, KEEP_DAYS, RAIN, TURNS_UTC
-from app.services.station_turns import Answers, StationTurns, flag_is_on, request
+from app.services.rain_mean_shadow import KEEP_DAYS, RAIN, TURNS_UTC
+from app.services.shadow_files import ShadowFiles
+from app.services.station_turns import Answers, StationTurns, flag_is_on, request, turn_of
 
 log = logging.getLogger(__name__)
 
 ENV_FLAG = "VIGIE_RAIN_SIX_SHADOW"
-#: How long a turn waits for a model that says nothing, asked again every five minutes, before it does without.
+#: How long a turn waits for a model that has just gone silent, asked again every five minutes, before it does without.
 PATIENCE_S = 1800
 #: A day: the oldest the trial took what a model had said in place of what it says (ADR 0122).
 TOO_OLD_S = 86400
 STEP_S = 3600 * six.STEP_H
+#: A day more than the calculation reads: what a model said yesterday still reaches the end of the fifth day.
+STEPS_KEPT = six.STEPS_READ + 86400 // STEP_S
+FORECAST_DAYS = six.DAYS_AHEAD[-1] + 3
+#: As far back as a file still tells something of today.
+TURNS_BACK = range(6, 3 * STEPS_KEPT, 6)
 
 
 def enabled(env: Optional[Mapping[str, str]] = None) -> bool:
@@ -44,44 +53,38 @@ def enabled(env: Optional[Mapping[str, str]] = None) -> bool:
 
 
 def by_steps(at: np.ndarray, rain: np.ndarray, midnight: int) -> np.ndarray:
-    """``(places, STEPS_READ)`` from ``midnight``: the rain of each three hours, from ``rain`` ``(places, hours)`` at the hours ``at``. Open-Meteo gives an
+    """``(places, STEPS_KEPT)`` from ``midnight``: the rain of each three hours, from ``rain`` ``(places, hours)`` at the hours ``at``. Open-Meteo gives an
     hour of rain at its end. ``NaN`` where one of the three hours is not told."""
-    hours = np.full((len(rain), six.STEPS_READ * six.STEP_H), np.nan)
+    hours = np.full((len(rain), STEPS_KEPT * six.STEP_H), np.nan)
     column = (at - midnight) // 3600 - 1
     here = (column >= 0) & (column < hours.shape[1])
     hours[:, column[here]] = rain[:, here]
-    return hours.reshape(len(rain), six.STEPS_READ, six.STEP_H).sum(axis=2)
+    return hours.reshape(len(rain), STEPS_KEPT, six.STEP_H).sum(axis=2)
 
 
 @dataclass(frozen=True)
 class Told:
-    """What the models said at a turn: ``rain`` ``(models, places, STEPS_READ)`` from ``midnight``, and the turn that first read it."""
+    """What the file of a turn says of each model."""
 
     midnight: int
-    rain: np.ndarray
-    first_read: np.ndarray
+    rain: np.ndarray  # (models, places, STEPS_KEPT) from midnight
+    first_read: np.ndarray  # the turn that first read these values
+    heard: np.ndarray  # whether the model answered at this very turn
+    used: np.ndarray
 
     def seen_from(self, midnight: int) -> np.ndarray:
         """``rain`` from another midnight, ``NaN`` where nothing was read."""
         moved = np.full(self.rain.shape, np.nan)
         past = (midnight - self.midnight) // STEP_S
-        if 0 <= past < six.STEPS_READ:
-            moved[..., : six.STEPS_READ - past] = self.rain[..., past:]
+        if 0 <= past < STEPS_KEPT:
+            moved[..., : STEPS_KEPT - past] = self.rain[..., past:]
         return moved
 
 
-def with_what_was_told(turn: int, midnight: int, rain: np.ndarray, last: Optional[Told]) -> tuple[Told, np.ndarray]:
-    """What is known of each model at ``turn``, from what it says now (``NaN`` where it says nothing) and what the last turn knew of it; and which ones are
-    not from this turn."""
-    first_read = np.full(len(rain), turn, np.int64)
-    silent = ~np.isfinite(rain).any(axis=(1, 2))
-    if last is None:
-        return Told(midnight, rain, first_read), silent
-    before = last.seen_from(midnight)
-    rain = np.where(silent[:, None, None], before, rain)
+def same_run(rain: np.ndarray, before: np.ndarray) -> np.ndarray:
+    """Whether what each model says is, to the last decimal, what it said before. Without a drop of rain, nothing can be told: it is taken as new."""
     both = np.isfinite(rain) & np.isfinite(before)
-    unchanged = both.any(axis=(1, 2)) & ((rain == before) | ~both).all(axis=(1, 2))
-    return Told(midnight, rain, np.where(unchanged, last.first_read, first_read)), silent
+    return (both & (before > 0)).any(axis=(1, 2)) & ((rain == before) | ~both).all(axis=(1, 2))
 
 
 class RainSixPilot(StationTurns):
@@ -90,68 +93,95 @@ class RainSixPilot(StationTurns):
     about, what = "rain of six models", "their forecast"
     folder, turns_utc, keep_days = "rain-six-shadow", TURNS_UTC, KEEP_DAYS
 
+    def __init__(self, french: MeteoFranceWeatherCollector, world: OpenMeteoCollector, files: Optional[ShadowFiles] = None) -> None:
+        super().__init__(french, world, files)
+        self._turn: Optional[int] = None
+        self._answers: dict[tuple[str, int], bytes] = {}  # of the turn in progress: only what is missing is asked again
+        self._down: set[str] = set()  # models that failed at this attempt: not asked for the other places
+
+    async def check(self) -> bool:
+        turn = turn_of(clock.wall(), self.turns_utc)
+        if turn != self._turn:
+            self._turn, self._answers = turn, {}
+        self._down.clear()
+        return await super().check()
+
     async def ask(self, places: dm.Places, part: slice) -> tuple[bytes, ...]:
         """The answer of each model, empty when it could not be read."""
-        said = []
         for source in six.SOURCES:
+            if source in self._down or (source, part.start) in self._answers:
+                continue
             server = self.french if source == dm.FRENCH else self.world
             try:
-                said.append(await server.hours_of_places(request(places, part, RAIN, (source,), FORECAST_DAYS)))
+                self._answers[source, part.start] = await server.hours_of_places(request(places, part, RAIN, (source,), FORECAST_DAYS))
             except Exception as error:  # a model that is missing does not stop the others
+                self._down.add(source)
                 log.debug("%s, in shadow: %s was not read (%s)", self.about, source, self.redact(f"{type(error).__name__}: {error}"))
-                said.append(b"")
-        return tuple(said)
+        return tuple(self._answers.get((source, part.start), b"") for source in six.SOURCES)
 
     def told(self, turn: int) -> Optional[Told]:
-        """What a turn stored, or ``None`` without its file."""
+        """What a turn stored, or ``None`` without a file that can be read."""
         try:
             with np.load(self.files.path(turn), allow_pickle=False) as z:
                 if tuple(z["models"].tolist()) != six.SOURCES:
                     return None
-                return Told(turn // 86400 * 86400, z["rain_mm"].astype(np.float64), z["first_read_utc"])
+                heard = (z["age_h"] >= 0) & ~z["from_before"]
+                return Told(turn // 86400 * 86400, z["rain_mm"].astype(np.float64), z["first_read_utc"], heard, z["used"])
         except FileNotFoundError:
+            return None
+        except Exception as error:  # cut short by a power failure: as if it were not there
+            log.warning("%s, in shadow: the file of %d cannot be read (%s)", self.about, turn, type(error).__name__)
             return None
 
     def store(self, turn: int, read_utc: int, model: dm.DailyMinimum, answers: Answers, started: float) -> None:
         places, midnight = model.places, turn // 86400 * 86400
-        rain = np.full((len(six.SOURCES), len(places.lat), six.STEPS_READ), np.nan)
+        rain = np.full((len(six.SOURCES), len(places.lat), STEPS_KEPT), np.nan)
         for i in range(len(six.SOURCES)):
             try:
                 for part, said in answers:
                     at, (hours,) = dm.hours_of(json.loads(said[i]), len(places.lat[part]), [RAIN], unit="mm")
                     # As it will be read back from the file: a value that has not changed is then the very same.
                     rain[i, part] = by_steps(at, hours, midnight).astype(np.float32)
-            except ValueError:  # not the hours of these places, in one part: nothing is taken from the others
+            except Exception:  # not the hours of these places, in one part: nothing is taken from the others, and the five other models go on
                 rain[i] = np.nan
-        silent = [source for source, own in zip(six.SOURCES, rain, strict=True) if not np.isfinite(own).any()]
-        if len(silent) == len(six.SOURCES) or (silent and read_utc - turn < PATIENCE_S):
-            raise ValueError(f"nothing from {', '.join(silent)}")
-        earlier = [turn - 3600 * hours for hours in (6, 12, 18, 24)]
-        last = next((found for found in map(self.told, earlier) if found is not None), None)
-        now, from_before = with_what_was_told(turn, midnight, rain, last)
-        known = np.isfinite(now.rain).any(axis=(1, 2))
-        used = known & (turn - now.first_read <= TOO_OLD_S)
-        day_before = self.told(turn - 86400)
+        heard = np.isfinite(rain).any(axis=(1, 2))
+        self._answers = {key: said for key, said in self._answers.items() if heard[six.SOURCES.index(key[0])]}
+        last = next((found for found in (self.told(turn - 3600 * hours) for hours in TURNS_BACK) if found is not None), None)
+        waited = ~heard if last is None else ~heard & last.heard  # one that was silent already is not waited for again
+        if not heard.any() or (waited.any() and read_utc - turn < PATIENCE_S):
+            raise ValueError(f"nothing from {', '.join(np.array(six.SOURCES)[~heard])}")
+
+        first_read = np.full(len(rain), turn, np.int64)
+        from_before = np.zeros(len(rain), bool)
+        if last is not None:
+            before = last.seen_from(midnight)
+            from_before = ~heard & np.isfinite(before).any(axis=(1, 2))
+            rain = np.where(from_before[:, None, None], before, rain)
+            first_read = np.where(from_before | same_run(rain, before), last.first_read, first_read)
+        known = heard | from_before
+        used = known & (turn - first_read <= TOO_OLD_S)
+        yesterday = self.told(turn - 86400)
         chance = six.chances_of_days(
-            np.where(used[:, None, None], now.rain, np.nan),
-            np.full(now.rain.shape, np.nan) if day_before is None else day_before.seen_from(midnight),
+            np.where(used[:, None, None], rain, np.nan),
+            np.full(rain.shape, np.nan) if yesterday is None else np.where(yesterday.used[:, None, None], yesterday.seen_from(midnight), np.nan),
             places.alt_m,
             six.load(),
         )
         if not used.all():
-            log.warning("%s, in shadow: worked out without %s", self.about, ", ".join(s for s, there in zip(six.SOURCES, used, strict=True) if not there))
+            log.warning("%s, in shadow: worked out without %s", self.about, ", ".join(np.array(six.SOURCES)[~used]))
         self.files.write(
             turn,
             read_utc=read_utc,
             station=places.station,
             day_utc=np.array([midnight + 86400 * ahead for ahead in six.DAYS_AHEAD], np.int64),
             models=np.array(six.SOURCES),
-            rain_mm=now.rain.astype(np.float32),
-            first_read_utc=now.first_read,
-            age_h=np.where(known, (turn - now.first_read) // 3600, -1).astype(np.int16),
+            rain_mm=rain.astype(np.float32),
+            first_read_utc=first_read,
+            age_h=np.where(known, (turn - first_read) // 3600, -1).astype(np.int16),
             from_before=from_before,
             used=used,
             thresholds_mm=np.array(six.THRESHOLDS_MM),
             chance=chance.astype(np.float32),
             seconds=time.perf_counter() - started,
         )
+        self._answers = {}

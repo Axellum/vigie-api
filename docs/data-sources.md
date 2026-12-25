@@ -799,10 +799,10 @@ Change Canada](https://eccc-msc.github.io/open-data/en/licence/)).
 
 | Source | What is read | How often | Requests |
 | --- | --- | --- | --- |
-| **vigie-meteo gateway** (`meteofrance_weather`) | `GET /v1/forecast`: the hourly rain of `meteofrance_seamless`, today and the next six days, 50 stations a request | At 4, 10, 16 and 22 h UTC, ten hours after each run | 24 a day |
+| **vigie-meteo gateway** (`meteofrance_weather`) | `GET /v1/forecast`: the hourly rain of `meteofrance_seamless`, today and the next seven days, 50 stations a request | At 4, 10, 16 and 22 h UTC, ten hours after each run | 24 a day |
 | **Self-hosted Open-Meteo** (`open_meteo_hd`) | The same, of `dwd_icon_eu`, `ecmwf_ifs`, `ncep_gfs013`, `ecmwf_aifs025_single` and `gem_global`, one model a request | The same | 120 a day; never the public API, even when the instance is down |
 
-A model that says nothing is asked again, with the five others, every five minutes for half an hour. Then what it said at the last turn is taken, up to 24 hours old, and past that the calculation does without it.
+The requests are those of a day when every model answers. One that has just gone silent is asked again, alone, every five minutes for half an hour. Then what it said at the last turn is taken, up to 24 hours old, and past that the calculation does without it.
 
 ## The sky: aurora
 

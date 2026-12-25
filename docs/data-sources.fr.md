@@ -735,10 +735,10 @@ fournisseur : les deux serveurs sont ceux de l'instance. L'Open-Meteo doit copi
 
 | Source | Ce qui est lu | Fréquence | Requêtes |
 | --- | --- | --- | --- |
-| **Passerelle vigie-meteo** (`meteofrance_weather`) | `GET /v1/forecast` : la pluie horaire de `meteofrance_seamless`, aujourd'hui et les six jours suivants, 50 stations par requête | À 4, 10, 16 et 22 h UTC, dix heures après chaque calcul | 24 par jour |
+| **Passerelle vigie-meteo** (`meteofrance_weather`) | `GET /v1/forecast` : la pluie horaire de `meteofrance_seamless`, aujourd'hui et les sept jours suivants, 50 stations par requête | À 4, 10, 16 et 22 h UTC, dix heures après chaque calcul | 24 par jour |
 | **Open-Meteo auto-hébergé** (`open_meteo_hd`) | La même chose, de `dwd_icon_eu`, `ecmwf_ifs`, `ncep_gfs013`, `ecmwf_aifs025_single` et `gem_global`, un modèle par requête | La même | 120 par jour ; jamais l'API publique, même si l'instance est en panne |
 
-Un modèle qui ne dit rien est redemandé, avec les cinq autres, toutes les cinq minutes pendant une demi-heure. Ensuite, ce qu'il disait au passage précédent est repris, jusqu'à 24 heures ; au-delà, le calcul se fait sans lui.
+Les requêtes sont celles d'un jour où tous les modèles répondent. Un modèle qui vient de se taire est redemandé, seul, toutes les cinq minutes pendant une demi-heure. Ensuite, ce qu'il disait au passage précédent est repris, jusqu'à 24 heures ; au-delà, le calcul se fait sans lui.
 
 ## Le ciel : les aurores
 

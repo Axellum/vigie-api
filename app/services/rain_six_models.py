@@ -106,7 +106,7 @@ def chances(x: np.ndarray, weights: np.ndarray) -> np.ndarray:
 
 
 def chances_of_days(rain: np.ndarray, day_before: np.ndarray, alt_m: np.ndarray, model: Mapping[int, np.ndarray]) -> np.ndarray:
-    """``(len(THRESHOLDS_MM), days, places, STEPS)``, from the rain ``(len(SOURCES), places, STEPS_READ)`` as forecast now and a day earlier."""
+    """``(len(THRESHOLDS_MM), days, places, STEPS)``, from the rain ``(len(SOURCES), places, STEPS_READ or more)`` as forecast now and a day earlier."""
     out = np.full((len(THRESHOLDS_MM), len(DAYS_AHEAD), rain.shape[1], STEPS), np.nan)
     for k, ahead in enumerate(DAYS_AHEAD):
         rows = [SOURCES.index(source) for source in SOURCES_OF[ahead]]

@@ -24,7 +24,7 @@ from app.collectors.meteofrance_weather import MeteoFranceWeatherCollector
 from app.collectors.weather import OpenMeteoCollector
 from app.models.schemas import CircuitState
 from app.services import daily_minimum as dm
-from app.services import rain_mean_shadow
+from app.services import rain_mean_shadow, station_turns
 from app.services import rain_six_models as six
 from app.services import rain_six_shadow as shadow
 from app.services.shadow_files import ShadowFiles
@@ -106,7 +106,7 @@ def test_a_file_learned_on_other_numbers_is_refused(tmp_path: Path) -> None:
 def test_an_hour_of_rain_is_the_one_that_ends_at_its_label() -> None:
     at = MIDNIGHT + HOUR * np.arange(168)
     steps = shadow.by_steps(at, np.arange(168.0)[None], MIDNIGHT)  # the value of an hour is its number
-    assert steps.shape == (1, 49) and steps[0, 0] == 1 + 2 + 3 and steps[0, 8] == 25 + 26 + 27 and steps[0, -1] == 145 + 146 + 147
+    assert steps.shape == (1, 57) and steps[0, 0] == 1 + 2 + 3 and steps[0, 8] == 25 + 26 + 27 and steps[0, 48] == 145 + 146 + 147
     late = shadow.by_steps(at + 86400, np.arange(168.0)[None], MIDNIGHT)  # an answer whose first day is tomorrow
     assert np.isnan(late[0, :8]).all() and late[0, 8] == 1 + 2 + 3
 
@@ -115,18 +115,18 @@ def test_an_hour_of_rain_is_the_one_that_ends_at_its_label() -> None:
 
 
 def longer(places: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """The recorded week and its last three days once more: the turns of the days after have something to read."""
+    """The recorded week and its last four days once more: the turns of the days after have something to read."""
     out = copy.deepcopy(places)
     for place in out:
         hours = place["hourly"]
-        hours["time"] += [at + 72 * HOUR for at in hours["time"][-72:]]
-        hours["precipitation"] += hours["precipitation"][-72:]
+        hours["time"] += [at + 96 * HOUR for at in hours["time"][-96:]]
+        hours["precipitation"] += hours["precipitation"][-96:]
     return out
 
 
 class Scene:
-    """The pilot at the two stations of the recorded answers. ``said`` is what each model answers: its hours (a request gives the week that starts on
-    its day), a status, or an error."""
+    """The pilot at the two stations of the recorded answers. ``said`` is what each model answers: its hours (a request gives the eight days that start
+    on its own), a status, or an error."""
 
     def __init__(self, clock: SimClock, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
         whole = dm.load()
@@ -154,7 +154,7 @@ class Scene:
             return httpx.Response(said)
         if isinstance(said, list):
             first = (int(self.clock.now + SimClock.EPOCH) // 86400 * 86400 - MIDNIGHT) // HOUR
-            said = [place | {"hourly": {name: hours[first : first + 168] for name, hours in place["hourly"].items()}} for place in said]
+            said = [place | {"hourly": {name: hours[first : first + 192] for name, hours in place["hourly"].items()}} for place in said]
         return httpx.Response(200, json=said)
 
     def rains(self, source: str, more: float) -> None:
@@ -189,8 +189,8 @@ async def test_a_turn_stores_the_chances_and_what_each_model_said(scene: Scene) 
     rained = 0
     for i, source in enumerate(six.SOURCES):  # worked out again by hand
         for place in range(2):
-            hours = SAID[source][place]["hourly"]["precipitation"]
-            for step in range(49):
+            hours = scene.said[source][place]["hourly"]["precipitation"]
+            for step in range(57):
                 three = hours[3 * step + 1 : 3 * step + 4]
                 np.testing.assert_allclose(stored["rain_mm"][i, place, step], np.nan if None in three else sum(three), atol=1e-4)
                 rained += None not in three and sum(three) > 0.2
@@ -200,7 +200,7 @@ async def test_a_turn_stores_the_chances_and_what_each_model_said(scene: Scene) 
     # One chance by hand, from the numbers named by the calculation: the second day, from 6 h to 9 h, at the second station.
     at = 8 * 2 + 2
     rain = stored["rain_mm"].astype(float)[:, 1:2]
-    x = six.inputs(six.Step(rain[..., at], rain[..., at - 1], rain[..., at + 1], None if 2 == 5 else rain[..., at], 6), scene.model.places.alt_m[1:2])
+    x = six.inputs(six.Step(rain[..., at], rain[..., at - 1], rain[..., at + 1], rain[..., at], 6), scene.model.places.alt_m[1:2])
     np.testing.assert_allclose(chance[:, 1, 1, 2], six.chances(x, six.load()[2])[:, 0], atol=1e-6)
 
 
@@ -208,7 +208,7 @@ async def test_it_reads_the_stations_and_the_hours_of_the_mean(scene: Scene) -> 
     await scene.turn()
     assert [asked.url.params["models"] for asked in scene.provider.requests] == list(six.SOURCES)  # each alone
     told = {tuple(asked.url.params[name] for name in ("hourly", "timezone", "timeformat", "forecast_days")) for asked in scene.provider.requests}
-    assert told == {("precipitation", "GMT", "unixtime", "7")}
+    assert told == {("precipitation", "GMT", "unixtime", "8")}
     assert shadow.TURNS_UTC == rain_mean_shadow.TURNS_UTC and scene.pilot.turns_utc == rain_mean_shadow.RainMeanPilot.turns_utc
     assert scene.pilot.folder != rain_mean_shadow.RainMeanPilot.folder and scene.pilot.keep_days == rain_mean_shadow.KEEP_DAYS
 
@@ -295,24 +295,200 @@ async def test_two_missing_models_are_taken_from_the_last_turn_with_their_age(sc
         assert np.array_equal(stored["rain_mm"][i], first["rain_mm"][i], equal_nan=True) == (source in (IFS, AIFS))
 
 
+def without(stored: dict[str, np.ndarray], left_out: tuple[str, ...], ahead: int, step: int, alt_m: np.ndarray, yesterday: dict[str, np.ndarray] | None) -> np.ndarray:
+    """The chances of three hours by hand, from what a file says, with ``left_out`` taken away; ``yesterday`` is the file of 24 hours before."""
+    reads = [source for source in six.SOURCES_OF[ahead]]
+    rows, at = [six.SOURCES.index(source) for source in reads], 8 * ahead + step
+    gone = np.array([source in left_out for source in reads])[:, None]
+    now = np.where(gone, np.nan, stored["rain_mm"].astype(float)[rows].transpose(2, 0, 1)).transpose(1, 2, 0)
+    earlier = np.full(now.shape[:2], np.nan)
+    if yesterday is not None:
+        kept = yesterday["used"][rows][:, None]
+        earlier = np.where(kept, yesterday["rain_mm"].astype(float)[rows][..., at + 8], np.nan)
+    said = six.Step(now[..., at], now[..., at - 1], now[..., at + 1], earlier if ahead < 5 else None, 3 * step)
+    return six.chances(six.inputs(said, alt_m), six.load()[ahead])
+
+
 async def test_past_a_day_a_missing_model_is_left_out_and_its_age_goes_on(scene: Scene) -> None:
     first = await scene.turn()
-    i, ages, used = six.SOURCES.index(GEM), [], []
+    i, ages, used, files = six.SOURCES.index(GEM), [], [], [first]
     for turns in range(1, 7):
         new_runs(scene, but=(GEM,))
         scene.said[GEM] = 503
         stored = await scene.turn(TURN + 6 * HOUR * turns, after_s=shadow.PATIENCE_S)
+        files.append(stored)
         ages.append(int(stored["age_h"][i]))
         used.append(bool(stored["used"][i]))
         assert np.isfinite(stored["chance"]).all() and stored["used"].sum() == 5 + used[-1]
+        # What is announced does without it from the very turn it is too old at, though the file still holds its rain.
+        by_hand = without(stored, () if used[-1] else (GEM,), 2, 5, scene.model.places.alt_m, files[-5] if len(files) > 4 else None)
+        np.testing.assert_allclose(stored["chance"][:, 1, :, 5], by_hand, atol=1e-6)
     assert ages == [6, 12, 18, 24, 30, 36] and used == [True, True, True, True, False, False]
     # From the next midnight, the same hours are eight steps earlier.
-    np.testing.assert_array_equal(stored["rain_mm"][i][:, :41], first["rain_mm"][i][:, 8:])
-    assert np.isnan(stored["rain_mm"][i][:, 41:]).all()
+    np.testing.assert_array_equal(stored["rain_mm"][i][:, :49], first["rain_mm"][i][:, 8:])
+    assert np.isnan(stored["rain_mm"][i][:, 49:]).all()
     scene.said[GEM] = longer(SAID[GEM])
     scene.rains(GEM, 0.3)
     back = await scene.turn(TURN + 42 * HOUR)
     assert back["used"].all() and back["age_h"][i] == 0 and not back["from_before"][i]
+    # Nor is it read as "what was said a day earlier" from a file that had left it out for its age.
+    yesterday = files[3] | {"used": files[3]["used"].copy()}
+    assert yesterday["used"][i]  # 18 hours old then: read
+    for turns in (8, 9):
+        new_runs(scene, but=())
+        later = await scene.turn(TURN + 6 * HOUR * turns)
+    assert not files[5]["used"][i] and np.isfinite(files[5]["rain_mm"][i]).any()
+    np.testing.assert_allclose(later["chance"][:, 1, :, 5], without(later, (), 2, 5, scene.model.places.alt_m, files[5]), atol=1e-6)
+
+
+async def test_a_model_that_was_never_copied_is_waited_for_once(scene: Scene) -> None:
+    """Before the Open-Meteo of the instance has the two models more: only the first turn waits, and nothing is asked twice for them after that."""
+    silence(scene, AIFS, "empty")
+    silence(scene, GEM, "refused")
+    await scene.too_soon(TURN, 60, f"{AIFS}, {GEM}")
+    await scene.turn(after_s=shadow.PATIENCE_S)
+    new_runs(scene, but=(AIFS, GEM))
+    scene.provider.requests.clear()
+    later = await scene.turn(TURN + 6 * HOUR)  # at once
+    assert len(scene.provider.requests) == 6 and later["used"].tolist() == [True] * 4 + [False] * 2 and later["age_h"].tolist() == [0] * 4 + [-1] * 2
+    assert not later["from_before"].any()  # nothing was taken: there was nothing to take
+
+
+async def test_only_what_is_missing_is_asked_again(scene: Scene) -> None:
+    silence(scene, IFS, "down")
+    silence(scene, AIFS, "empty")
+    for attempt in range(3):
+        await scene.too_soon(TURN, 60 + 301 * attempt, f"{IFS}, {AIFS}")
+    asked = [request.url.params["models"] for request in scene.provider.requests]
+    assert asked == [*six.SOURCES, IFS, AIFS, IFS, AIFS]
+    scene.said[IFS], scene.said[AIFS] = longer(SAID[IFS]), longer(SAID[AIFS])
+    assert (await scene.turn(after_s=1000))["used"].all()
+    scene.provider.requests.clear()
+    await scene.turn(TURN + 6 * HOUR)  # another turn: everything is read again
+    assert len(scene.provider.requests) == 6
+
+
+async def test_what_was_read_for_a_turn_that_was_left_is_not_kept_for_the_next(scene: Scene) -> None:
+    silence(scene, GFS, "down")
+    await scene.too_soon(TURN, 60, GFS)
+    scene.said[GFS] = longer(SAID[GFS])
+    new_runs(scene, but=())
+    scene.provider.requests.clear()
+    stored = await scene.turn(TURN + 6 * HOUR)
+    assert len(scene.provider.requests) == 6
+    told = [mm for mm in SAID[MF][0]["hourly"]["precipitation"][1:4]]
+    assert stored["rain_mm"][six.SOURCES.index(MF), 0, 0] == pytest.approx(sum(told) + 3 * 0.05, abs=1e-4)
+
+
+async def test_the_places_are_asked_in_parts_and_a_model_is_read_whole_or_not_at_all(scene: Scene, monkeypatch: pytest.MonkeyPatch) -> None:
+    whole = await scene.turn()
+    scene.files.path(TURN).unlink()
+    scene.pilot._done = None
+    monkeypatch.setattr(station_turns, "PLACES_A_REQUEST", 1)
+    second = float(scene.model.places.lat[1])
+    place_of = scene.answer
+
+    def by_place(asked: httpx.Request) -> httpx.Response:
+        said, here = place_of(asked), float(asked.url.params["latitude"])
+        if said.status_code != 200:
+            return said
+        return httpx.Response(200, json=[said.json()[int(abs(here - second) < 1e-3)]])
+
+    scene.provider.answer = by_place
+    parts = await scene.turn()
+    np.testing.assert_array_equal(parts["rain_mm"], whole["rain_mm"])  # each place has its own rain
+    np.testing.assert_array_equal(parts["chance"], whole["chance"])
+
+    def one_place_only(asked: httpx.Request) -> httpx.Response:
+        if asked.url.params["models"] == ICON and abs(float(asked.url.params["latitude"]) - second) < 1e-3:
+            return httpx.Response(503)
+        return by_place(asked)
+
+    scene.files.path(TURN).unlink()
+    scene.pilot._done = None
+    scene.provider.answer = one_place_only
+    stored = await scene.turn(after_s=shadow.PATIENCE_S)
+    assert np.isnan(stored["rain_mm"][six.SOURCES.index(ICON)]).all() and stored["used"].sum() == 5
+
+
+async def test_a_model_that_is_down_is_not_asked_for_every_part(scene: Scene, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A server that lets each request run to its timeout holds one of its places for one of them, not for six."""
+    monkeypatch.setattr(station_turns, "PLACES_A_REQUEST", 1)
+    for source in six.SOURCES:
+        silence(scene, source, "too slow")
+    await scene.too_soon(TURN, 60, MF)
+    assert [asked.url.params["models"] for asked in scene.provider.requests] == list(six.SOURCES)
+
+
+MALFORMED: dict[str, Any] = {
+    "no hours": {"time": None, "precipitation": None},
+    "an object for a value": {"time": [MIDNIGHT], "precipitation": [{}]},
+    "an hour out of this world": {"time": [10**400], "precipitation": [1.0]},
+}
+
+
+@pytest.mark.parametrize("how", MALFORMED)
+async def test_an_answer_that_makes_no_sense_costs_its_own_model_only(scene: Scene, how: str) -> None:
+    scene.said[GFS] = {"places": [place | {"hourly": MALFORMED[how]} for place in scene.said[GFS]]}
+    scene.provider.answer = lambda asked: (
+        httpx.Response(200, json=scene.said[GFS]["places"]) if asked.url.params["models"] == GFS else scene.answer(asked)
+    )
+    stored = await scene.turn(after_s=shadow.PATIENCE_S)
+    assert stored["used"].tolist() == [source != GFS for source in six.SOURCES]
+
+
+async def test_turns_that_were_missed_are_not_forgotten(scene: Scene) -> None:
+    """The application was stopped: the last file there is tells the age, however old, and the latest of them."""
+    await scene.turn()
+    new_runs(scene, but=())
+    second = await scene.turn(TURN + 6 * HOUR)
+    silence(scene, GEM, "down")
+    new_runs(scene, but=(GEM, AIFS))
+    stored = await scene.turn(TURN + 18 * HOUR, after_s=shadow.PATIENCE_S)  # one turn missed; the file of 6 hours, not of the day before
+    i = six.SOURCES.index(GEM)
+    assert stored["age_h"][i] == 12 and stored["age_h"][six.SOURCES.index(AIFS)] == 12
+    np.testing.assert_array_equal(stored["rain_mm"][i][:, :49], second["rain_mm"][i][:, 8:])
+    new_runs(scene, but=(GEM, AIFS))
+    late = await scene.turn(TURN + 48 * HOUR)  # thirty hours without a file, and the copy of AIFS is still the same
+    assert late["age_h"][six.SOURCES.index(AIFS)] == 42 and not late["used"][six.SOURCES.index(AIFS)] and not late["used"][i]
+
+
+async def test_a_file_cut_short_is_as_if_it_were_not_there(scene: Scene, caplog: pytest.LogCaptureFixture) -> None:
+    await scene.turn()
+    scene.files.path(TURN).write_bytes(b"")
+    new_runs(scene, but=())
+    with caplog.at_level(logging.WARNING):
+        assert (await scene.turn(TURN + 6 * HOUR))["used"].all()
+    assert "cannot be read" in caplog.text
+
+
+async def test_days_without_a_drop_do_not_age_the_models(scene: Scene) -> None:
+    for source in six.SOURCES:
+        for place in scene.said[source]:
+            place["hourly"]["precipitation"] = [0.0] * len(place["hourly"]["time"])
+    for turns in range(6):
+        stored = await scene.turn(TURN + 6 * HOUR * turns)
+    assert stored["used"].all() and stored["age_h"].tolist() == [0] * 6
+
+
+async def test_past_midnight_a_silent_model_still_reaches_the_fifth_day(scene: Scene) -> None:
+    await scene.turn()
+    new_runs(scene, but=())
+    silence(scene, GEM, "down")
+    stored = await scene.turn(TURN + 18 * HOUR, after_s=shadow.PATIENCE_S)
+    i = six.SOURCES.index(GEM)
+    assert stored["used"][i] and np.isfinite(stored["rain_mm"][i][:, : six.STEPS_READ - 1]).all()
+
+
+async def test_no_key_of_the_servers_goes_to_the_log(scene: Scene, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture) -> None:
+    monkeypatch.setattr(scene.french, "secrets", ("key-of-the-gateway",))
+    monkeypatch.setattr(scene.world, "secrets", ("key-of-the-world",))
+    for source in six.SOURCES:
+        scene.said[source] = httpx.ConnectError("no route with key-of-the-gateway nor with key-of-the-world")
+    with caplog.at_level(logging.DEBUG, logger=shadow.__name__):
+        await scene.too_soon(TURN, 60, MF)
+    ours = [record.getMessage() for record in caplog.records if record.name == shadow.__name__]
+    assert len(ours) == 6 and all(said.count("REDACTED") == 2 and "key-of" not in said for said in ours)
 
 
 async def test_a_copy_that_has_stopped_ages_though_it_still_answers(scene: Scene) -> None:
@@ -363,6 +539,17 @@ async def test_a_file_of_other_models_is_not_read(scene: Scene) -> None:
 
 
 # ------------------------------------------------------------------------------------------------ the application
+
+
+def test_an_instance_that_never_heard_of_it_does_not_load_it() -> None:
+    import os
+    import subprocess
+    import sys
+
+    env = {name: value for name, value in os.environ.items() if name != shadow.ENV_FLAG}
+    code = "import sys, app.main; print([name for name in sys.modules if 'rain_six' in name and 'hours' not in name])"
+    said = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, timeout=120, check=True)
+    assert said.stdout.strip().splitlines()[-1] == "[]"
 
 
 def test_it_is_off_by_default_and_needs_both_servers(monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture) -> None:
