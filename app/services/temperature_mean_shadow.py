@@ -142,6 +142,7 @@ class TemperatureMeanPilot(OneByOne):
     about, what = "temperature of several models", "their forecast"
     folder, turns_utc, keep_days = "temperature-mean-shadow", TURNS_UTC, KEEP_DAYS
     variable, forecast_days = dm.VARIABLE, HOURS_KEPT // 24
+    at_the_gateway = tm.AT_THE_GATEWAY
 
     def __init__(
         self,
