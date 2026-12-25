@@ -123,7 +123,7 @@ def test_a_beach_has_a_flag_and_a_ski_area_its_peaks_on_a_band_the_width_counts(
     out = run("""
       const c = makeContext('fr', true, 480, { point: null }, { type: 'custom:vigie-card' });
       const r = { kind: 'cloud', temp: 12 };
-      return [null, 'beach', 'ski_area'].map((k) => ({ html: pillHtml(c, 'Iraty', r, k), w: pillWidth(r, 'Iraty', k) }));
+      return [null, 'beach', 'ski_area'].map((k) => ({ html: pillHtml(c, 'Iraty', r, k), w: pillWidth(r, 'Iraty', bandWidth(k, false)) }));
     """, {})
     town, beach, ski = out
     assert 'class="pm"' not in town["html"]
@@ -131,8 +131,61 @@ def test_a_beach_has_a_flag_and_a_ski_area_its_peaks_on_a_band_the_width_counts(
     marks = [re.search(r'<span class="pm">(.*?)</span>', x["html"])[1] for x in (beach, ski)]  # type: ignore[index]
     assert marks[0] != marks[1]
     # the flag is white on the band: no colour of a bathing flag, which the list of the places does not say
-    assert set(re.findall(r"#[0-9a-f]{3,6}", marks[0])) == {"#fff"}
-    assert [beach["w"], ski["w"]] == [town["w"] + 25] * 2
+    assert set(re.findall(r"#[0-9a-f]{3,6}", marks[0])) == {"#fff", "#0b2b45"}  # and its dark outline
+    assert [beach["w"], ski["w"]] == [town["w"] + 27, town["w"] + 30]
+
+
+NOON = 1797678000  # 2026-12-19 at 11:00 UTC, noon on the coast of France
+# Low water at 09:00 UTC, high at 15:00, low at 21:00, 3.8 m between them; and a sea with hardly any tide.
+TURNS = {"start_utc": NOON - 2 * 3600, "curves": [[[0, 0, -190], [360, 1, 190], [720, 0, -190]], [[0, 0, -6], [360, 1, 8], [720, 0, -7]]]}
+MARKED = [*FIELDS, "lifts", "drop_m", "snow_fill", "snow_top_cm", "tide"]
+
+
+def test_a_beach_shows_its_tide_and_a_ski_area_its_snow() -> None:
+    out = run("""
+      const c = makeContext(i.lang, true, 480, { point: null }, { type: 'custom:vigie-card' });
+      const r = { kind: 'cloud', temp: 12, rain: null, wind: null, low: null };
+      const moments = { now: { kind: 'now' }, later: { kind: 'hour', t: i.now + 6 * 3600 }, day: { kind: 'day', days: 2 } };
+      return townPlacesOf(i.answer).map((p) => Object.fromEntries(Object.entries(moments).map(([k, m]) => {
+        const at = placeAt(p, p, m, i.now), line = placeLine(c, p, at), html = pillHtml(c, p.name, r, p.kind, null, at, line);
+        return [k, { at, line, said: placeLine(c, p, at, true), html, w: pillWidth(r, 'x', bandWidth(p.kind, at.tide), null, line) }];
+      })));
+    """, {"lang": "fr", "now": NOON, "answer": {"fields": MARKED, "tides": TURNS, "places": [
+        ["b1", "Hendaye", 43.375, -1.775, "beach", None, None, None, None, 0],
+        ["b2", "Anse", 14.6, -60.9, "beach", None, None, None, None, 0],
+        ["b3", "Nice", 43.69, 7.26, "beach", None, None, None, None, 1],
+        ["b4", "Lac", 45.8, 6.1, "beach", None, None, None, None, None],
+        ["s1", "Montets", 45.96, 6.96, "ski_area", 7, 1523, 0.5, 169, None],
+        ["s2", "Bas", 45.0, 6.0, "ski_area", 1, 57, 0.0, 0, None],
+        ["s3", "Pyr", 43.0, -1.0, "ski_area", 1, 57, None, None, None],
+    ]}})
+    hendaye, anse, nice, lake, montets, bare, unknown = out
+    # two hours after low water, a quarter full and rising; six hours later, falling from the high water of 16:00
+    assert hendaye["now"]["at"] == {"tide": {"full": 0.25, "rising": True, "next": NOON + 4 * 3600}}
+    assert hendaye["now"]["line"] == "haute 16\u00a0h" and hendaye["now"]["said"] == "la mer monte, haute à 16\u00a0h"
+    assert hendaye["later"]["line"] == "basse 22\u00a0h" and hendaye["later"]["at"]["tide"]["full"] == 0.75
+    assert 'class="pm sea"><i style="height:31%">' in hendaye["now"]["html"] and 'data-way="up"' in hendaye["now"]["html"]
+    assert 'data-way="down"' in hendaye["later"]["html"] and '<span class="l2">basse' in hendaye["later"]["html"]
+    assert anse["now"]["line"] == "haute 11\u00a0h"  # on the clock of the beach
+    # a whole day has no tide to tell, nor a sea with hardly any, nor a lake: the flag alone, on one line
+    for alone in (hendaye["day"], nice["now"], lake["now"]):
+        assert alone["at"] == {"tide": None} and alone["line"] == "" and "pm sea" not in alone["html"] and " two" not in alone["html"]
+    assert montets["now"]["line"] == "neige 1,7\u00a0m" and 'height="10.5"' in montets["now"]["html"]
+    assert montets["day"]["line"] == "" and 'height="10.5"' in montets["day"]["html"]  # the depth is of today
+    assert bare["now"]["line"] == "sans neige" and 'height="1.4"' in bare["now"]["html"]
+    assert unknown["now"]["line"] == "" and "stroke-dasharray" in unknown["now"]["html"]
+    assert hendaye["now"]["w"] > lake["now"]["w"]
+
+
+def test_the_tide_is_asked_again_when_the_integration_says_while_the_view_does_not_move() -> None:
+    got = run(PLACES.replace("retry_s: i.retry ?? null }", "retry_s: null, refresh_s: 300, tides: i.tides }") + "", places(
+        zoom=10, features=bayonne_alone(), fields=MARKED, places=[[*HENDAYE, None, None, None, None, 0]], tides=TURNS, moves=[(0, 0, 10)]))
+    first, still = got["out"]
+    assert len([a for a in still["asked"] if "bbox" in a]) == 1 and "pl-beach" in first["html"]
+    late = run(PLACES.replace("retry_s: i.retry ?? null }", "retry_s: null, refresh_s: 300, tides: i.tides }")
+               .replace("card._mapTowns(); await settle(); await settle(); out.push(shot()); }", "card._townPlaces.oldAt = Date.now(); card._mapTowns(); await settle(); await settle(); out.push(shot()); }"), places(
+        zoom=10, features=bayonne_alone(), fields=MARKED, places=[[*HENDAYE, None, None, None, None, 0]], tides=TURNS, moves=[(0, 0, 10)]))["out"]
+    assert len([a for a in late[1]["asked"] if "bbox" in a]) == 2
 
 
 def test_a_beach_from_the_zoom_of_a_village_a_ski_area_from_a_towns_and_asked_again_only_out_of_the_box() -> None:

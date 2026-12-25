@@ -26,15 +26,17 @@ from custom_components.vigie.api import VigieClient, VigieConnectionError, Vigie
 from custom_components.vigie.towns import (
     FRESH_S,
     GAP_S,
+    MARKS_FRESH_S,
+    MARKS_RETRY_S,
     PLACES_PER_ASK,
-    SIZES_FRESH_S,
-    SIZES_RETRY_S,
     SUMMARY_FRESH_S,
     SUMMARY_MAX_AGE_S,
     SUMMARY_RETRY_S,
     TownsReader,
+    beach_tides,
     join_credits,
     ski_area_sizes,
+    ski_area_snow,
     summary_places,
     summary_rows,
 )
@@ -45,6 +47,18 @@ from .test_towns import CELLS, POINTS, Clock, FakeClient
 
 SUMMARY = recorded("townsweather_2026-12-19.json")
 SIZES = recorded("skisnowsummary_2026-12-19.json")
+# ``GET /v1/beaches/tides`` as the API answers it, three beaches: one with the second curve, one of a lake, one the summary has not.
+CURVES = [[[-20, 0, -180], [360, 1, 200], [730, 0, -190]], [[-100, 0, -310], [270, 1, 330], [640, 0, -300]]]
+TIDES = {
+    "status": "ok",
+    "start_utc": 1797660000,
+    "end_utc": 1797660000 + 54 * 3600,
+    "count": 3,
+    "curves": CURVES,
+    "fields": ["place_id", "lat", "lon", "curve"],
+    "beaches": [["beach-aber-ar-biliou-73d0", 48.6835, -3.9247, 1], ["beach-lac", 45.8, 6.1, None], ["beach-ailleurs", 46.0, -1.4, 0]],
+    "attribution": "Tide: test.",
+}
 READ_UTC = SUMMARY["generated_utc"]  # 2026-12-19 at 08:10:27 UTC; its rows were read at 08:00 UTC
 IN_SUMMARY = [cell for cell in CELLS if cell != (43.5, -1.45)]
 BIARRITZ, BAYONNE = (43.5, -1.55), (43.5, -1.5)
@@ -68,6 +82,9 @@ class SummaryClient(FakeClient):
         self.sizes_asked = 0
         self.sizes_error: Exception | None = None
         self.sizes_gate: asyncio.Event | None = None  # /v1/ski/snow-summary held until it is set
+        self.tides: Any = copy.deepcopy(TIDES)
+        self.tides_asked = 0
+        self.tides_error: Exception | None = None
 
     async def points(self, places: list[tuple[float, float]], *, hours: int, days: int) -> Any:
         if self.gate is not None:
@@ -85,6 +102,13 @@ class SummaryClient(FakeClient):
         if etag is not None and etag == self.tag:
             return None, self.renamed or etag
         return copy.deepcopy(self.summary), self.tag
+
+    async def beach_tides(self) -> Any:
+        self.tides_asked += 1
+        await asyncio.sleep(0)
+        if self.tides_error:
+            raise self.tides_error
+        return copy.deepcopy(self.tides)
 
     async def ski_snow_summary(self) -> Any:
         self.sizes_asked += 1
@@ -175,9 +199,11 @@ PLACES = [
     ["beach-aber-ar-biliou-73d0", "Aber ar Biliou", 48.6835, -3.9247, "beach"],
 ]
 BRITTANY, FRANCE = (-5.2, 47.2, -1.0, 48.9), (-5.5, 41.0, 10.0, 51.5)
-FIELDS = ["id", "name", "lat", "lon", "kind", "lifts", "drop_m"]
-# What the card gets of them: the ski area of Abriès with its 6 lifts and its 849 m of drop (1,550 to 2,399 m), the beaches without.
-GIVEN = [[*PLACES[0], 6, 849], [*PLACES[1], None, None], [*PLACES[2], None, None]]
+FIELDS = ["id", "name", "lat", "lon", "kind", "lifts", "drop_m", "snow_fill", "snow_top_cm", "tide"]
+# What the card gets of them: the ski area of Abriès with its 6 lifts, its 849 m of drop (1,550 to 2,399 m) and its snow down to the
+# foot, 21 cm at the top; the beaches without, and the tide of Aber ar Biliou, whose curve is the first of the answer. The beach of
+# the Corsaires has none here.
+GIVEN = [[*PLACES[0], 6, 849, 1.0, 21, None], [*PLACES[1], None, None, None, None, None], [*PLACES[2], None, None, None, None, 0]]
 
 
 def test_the_beaches_and_ski_areas_of_the_summary_are_its_places_with_their_identifier() -> None:
@@ -213,7 +239,8 @@ async def test_the_places_of_a_box_come_with_the_summary_without_a_request_of_th
     towns, client, clock, _ = reader
     client.summary = with_places()
     got = await towns.places(BRITTANY)
-    assert got == {"fields": FIELDS, "places": [GIVEN[2]], "count": 1, "retry_s": None}
+    tides = {"start_utc": TIDES["start_utc"], "curves": [CURVES[1]]}  # the curves of the beaches given, no other
+    assert got == {"fields": FIELDS, "places": [GIVEN[2]], "count": 1, "tides": tides, "attribution": "Tide: test.", "retry_s": None, "refresh_s": MARKS_FRESH_S}
     assert (await towns.places(FRANCE, ("ski_area",)))["places"] == [GIVEN[0]]
     some = await towns.places(FRANCE, limit=2)
     assert some["places"] == GIVEN[:2] and some["count"] == 3
@@ -250,26 +277,66 @@ def test_the_size_of_a_ski_area_is_its_lifts_and_its_drop_by_its_identifier() ->
     assert ski_area_sizes({"status": "ok"}) is None and ski_area_sizes(None) is None
 
 
-async def test_the_ski_areas_come_with_their_size_read_once_a_day_and_the_beaches_ask_none(
+async def test_the_ski_areas_come_with_their_size_read_every_3_hours_and_the_beaches_ask_none(
     reader: tuple[TownsReader, SummaryClient, Clock, Wall],
 ) -> None:
     towns, client, clock, _ = reader
     client.summary = with_places()
     assert (await towns.places(BRITTANY, ("beach",)))["places"] == [GIVEN[2]] and client.sizes_asked == 0
     assert (await towns.places(FRANCE))["places"] == GIVEN and client.sizes_asked == 1
-    clock.now += SIZES_FRESH_S - 1
+    clock.now += MARKS_FRESH_S - 1
     assert (await towns.places(FRANCE, ("ski_area",)))["places"] == [GIVEN[0]] and client.sizes_asked == 1
-    # A day after, asked again; one that cannot be read leaves the size held, and is asked again 5 minutes later.
+    # 3 hours after, asked again; one that cannot be read leaves the size held, and is asked again 5 minutes later.
     client.sizes_error = VigieConnectionError("down")
     clock.now += 1
     got = await towns.places(FRANCE, ("ski_area",))
     assert got["places"] == [GIVEN[0]] and got["retry_s"] is None and client.sizes_asked == 2
-    clock.now += SIZES_RETRY_S - 1
+    clock.now += MARKS_RETRY_S - 1
     await towns.places(FRANCE, ("ski_area",))
     assert client.sizes_asked == 2
     client.sizes_error, client.sizes["areas"][0]["lifts"] = None, 7
     clock.now += 1
-    assert (await towns.places(FRANCE, ("ski_area",)))["places"] == [[*PLACES[0], 7, 849]] and client.sizes_asked == 3
+    assert (await towns.places(FRANCE, ("ski_area",)))["places"] == [[*PLACES[0], 7, *GIVEN[0][6:]]] and client.sizes_asked == 3
+
+
+def test_the_snow_of_a_ski_area_is_unknown_where_the_model_does_not_say_never_none() -> None:
+    snow = ski_area_snow(SIZES)
+    assert snow["ski-les-grands-montets-2b69"] == (1.0, 169) and "ski-ceuse-6dc7" not in snow  # outside the massifs of the model
+    odd = {"id": "a", "snow_model_status": "available", "snow_fill_ratio": 1.4, "top_depth_cm": None}
+    assert ski_area_snow({"areas": [odd, {**odd, "id": None}, "x"]}) == {"a": (1.0, None)} and ski_area_snow(None) == {}
+
+
+def test_the_tides_of_the_beaches_are_read_by_the_name_of_their_fields() -> None:
+    tides = beach_tides(TIDES)
+    assert tides is not None and tides.of == {"beach-aber-ar-biliou-73d0": 1, "beach-ailleurs": 0} and tides.start_utc == TIDES["start_utc"]
+    moved = {**TIDES, "fields": ["curve", "new", "place_id"], "beaches": [[1, 0, "a"], [2, 0, "no such curve"], [True, 0, "b"], [0], "x"]}
+    assert getattr(beach_tides(moved), "of", None) == {"a": 1}
+    assert getattr(beach_tides({**TIDES, "curves": [[[0, 1]], CURVES[1]]}), "of", None) == {"beach-aber-ar-biliou-73d0": 1}  # a turn cut short
+    for wrong in (None, {**TIDES, "status": "off"}, {**TIDES, "start_utc": None}, {**TIDES, "fields": ["curve"]}, {**TIDES, "beaches": None}):
+        assert beach_tides(wrong) is None
+
+
+async def test_the_tides_are_read_every_3_hours_and_an_older_instance_gives_the_beaches_without(
+    reader: tuple[TownsReader, SummaryClient, Clock, Wall],
+) -> None:
+    towns, client, clock, _ = reader
+    client.summary, client.tides_error = with_places(), VigieNotFoundError("too old")
+    got = await towns.places(BRITTANY, ("beach",))
+    assert got["places"] == [[*PLACES[2], None, None, None, None, None]] and got["tides"] is None and got["attribution"] is None
+    assert got["retry_s"] is None and got["refresh_s"] == MARKS_RETRY_S and client.sizes_asked == 0
+    client.tides_error = None
+    clock.now += MARKS_RETRY_S
+    got = await towns.places(BRITTANY, ("beach",))
+    assert got["places"] == [GIVEN[2]] and got["refresh_s"] == MARKS_FRESH_S and client.tides_asked == 2
+    clock.now += MARKS_FRESH_S - 1
+    await towns.places(BRITTANY)
+    assert client.tides_asked == 2
+    # An answer that cannot be used leaves the one held.
+    client.tides = {"status": "off"}
+    clock.now += 1
+    got = await towns.places(BRITTANY, ("beach",))
+    assert got["places"] == [GIVEN[2]] and got["refresh_s"] == MARKS_RETRY_S and client.tides_asked == 3
+    assert (await towns.places(FRANCE, ("ski_area",)))["tides"] is None and client.tides_asked == 3
 
 
 async def test_ski_areas_without_their_size_are_given_and_it_is_asked_again_5_minutes_later_behind_once_held() -> None:
@@ -281,16 +348,16 @@ async def test_ski_areas_without_their_size_are_given_and_it_is_asked_again_5_mi
     towns = TownsReader(client, clock, wall=wall, spawn=lambda job: jobs.append(asyncio.ensure_future(job)) or jobs[-1])  # type: ignore[arg-type]
     client.summary, client.sizes_error = with_places(), VigieNotFoundError("too old")
     got = await towns.places(FRANCE)
-    assert got["places"] == [[*PLACES[0], None, None], *GIVEN[1:]] and got["retry_s"] is None
+    assert got["places"] == [[*PLACES[0], None, None, None, None, None], *GIVEN[1:]] and got["retry_s"] is None
     client.sizes_error = None
-    clock.now += SIZES_RETRY_S - 1
-    assert (await towns.places(FRANCE))["places"][0] == [*PLACES[0], None, None] and client.sizes_asked == 1
+    clock.now += MARKS_RETRY_S - 1
+    assert (await towns.places(FRANCE))["places"][0] == [*PLACES[0], None, None, None, None, None] and client.sizes_asked == 1
     clock.now += 1
     got = await towns.places(FRANCE)
     assert got["places"] == GIVEN and got["retry_s"] is None and client.sizes_asked == 2  # waited for: none held
     await asyncio.gather(*jobs)  # the summary, read again behind meanwhile (its own time)
     client.sizes_gate = asyncio.Event()
-    clock.now += SIZES_FRESH_S
+    clock.now += MARKS_FRESH_S
     got = await asyncio.wait_for(towns.places(FRANCE), 1)  # held: read behind, the one held given meanwhile
     assert got["places"] == GIVEN and not client.sizes_gate.is_set()
     client.sizes_error = VigieConnectionError("down")
@@ -300,7 +367,7 @@ async def test_ski_areas_without_their_size_are_given_and_it_is_asked_again_5_mi
 
 
 async def test_a_read_of_the_size_cut_short_is_asked_again_5_minutes_later(reader: tuple[TownsReader, SummaryClient, Clock, Wall]) -> None:
-    # The card gone while the first size was read (its ask cancelled): asked again 5 minutes later, not a day.
+    # The card gone while the first size was read (its ask cancelled): asked again 5 minutes later, not 3 hours.
     towns, client, clock, _ = reader
     client.summary, client.sizes_gate = with_places(), asyncio.Event()
     ask = asyncio.ensure_future(towns.places(FRANCE))
@@ -310,7 +377,7 @@ async def test_a_read_of_the_size_cut_short_is_asked_again_5_minutes_later(reade
     with pytest.raises(asyncio.CancelledError):
         await ask
     client.sizes_gate = None
-    clock.now += SIZES_RETRY_S
+    clock.now += MARKS_RETRY_S
     assert (await towns.places(FRANCE))["places"] == GIVEN and client.sizes_asked == 2
 
 
@@ -324,7 +391,7 @@ def test_a_box_spread_keeps_the_biggest_ski_area_of_each_of_its_squares() -> Non
         ["beach-x", "Plage", 45.952, 6.952, "beach"],
     ]
     towns._sizes = ski_area_sizes(SIZES) or {}
-    towns._summary_asked = towns._sizes_asked = 0.0
+    towns._summary_asked = towns._areas_ask.asked = towns._tides_ask.asked = 0.0
     got = asyncio.run(towns.places((5.5, 44.0, 7.5, 46.5), limit=2))  # two squares: Céüse alone, the three of Chamonix
     assert [place[0] for place in got["places"]] == ["ski-les-grands-montets-2b69", "ski-ceuse-6dc7"] and got["count"] == 4
 
@@ -347,7 +414,8 @@ async def test_a_summary_that_fails_says_when_to_ask_the_places_again_and_keeps_
 ) -> None:
     towns, client, clock, _ = reader
     client.summary, client.summary_error = with_places(), VigieConnectionError("down")
-    assert await towns.places(BRITTANY) == {"fields": FIELDS, "places": [], "count": 0, "retry_s": SUMMARY_RETRY_S}
+    nothing = {"fields": FIELDS, "places": [], "count": 0, "tides": None, "attribution": None, "refresh_s": MARKS_FRESH_S}
+    assert await towns.places(BRITTANY) == {**nothing, "retry_s": SUMMARY_RETRY_S}
     client.summary_error = None
     clock.now += SUMMARY_RETRY_S
     assert (await towns.places(BRITTANY))["places"] == [GIVEN[2]]
@@ -435,7 +503,7 @@ async def test_a_box_of_more_places_than_one_answer_gives_has_them_spread_over_i
     assert sum(lon < -3.1 for lon in lons) in (4, 5, 6)  # as many on each half, give or take one
     ids = [place[0] for place in got["places"]]
     assert ids[0] == "beach-aber-ar-biliou-73d0" and ids[1:] == sorted(ids[1:])  # in the order of the answer
-    assert (await towns.places(BRITTANY, ("beach",), limit=41))["places"] == [GIVEN[2], *[[r[f["place_id"]], r[f["name"]], r[f["lat"]], r[f["lon"]], "beach", None, None] for r in coast]]
+    assert (await towns.places(BRITTANY, ("beach",), limit=41))["places"] == [GIVEN[2], *[[r[f["place_id"]], r[f["name"]], r[f["lat"]], r[f["lon"]], "beach", None, None, None, None, None] for r in coast]]
 
 
 async def test_a_box_across_the_antimeridian_spreads_its_places_over_both_its_sides(
@@ -702,11 +770,13 @@ async def test_the_card_asks_the_places_of_a_box_through_home_assistant(
 ) -> None:
     aioclient_mock.get(f"{URL}/v1/towns/weather", json=with_places(), headers={"ETag": TAG})
     aioclient_mock.get(f"{URL}/v1/ski/snow-summary", json=SIZES)
+    aioclient_mock.get(f"{URL}/v1/beaches/tides", json=TIDES)
     client = await hass_ws_client(hass)
     await client.send_json_auto_id({"type": "vigie/card/town_places", "bbox": list(BRITTANY)})
     reply = await client.receive_json()
     assert reply["success"], reply
     assert reply["result"]["places"] == [GIVEN[2]] and reply["result"]["fields"][0] == "id" and reply["result"]["count"] == 1
+    assert reply["result"]["tides"]["curves"] == [CURVES[1]]
     await client.send_json_auto_id({"type": "vigie/card/town_places", "bbox": list(FRANCE), "kinds": ["ski_area"], "limit": 5})
     reply = await client.receive_json()
     assert reply["success"] and reply["result"]["places"] == [GIVEN[0]]

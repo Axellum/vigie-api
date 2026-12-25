@@ -27,7 +27,9 @@ summary is the API's other zone of the public server (300 a minute for an addres
 **The beaches and the ski areas of France come with it** (``places``, ADR 0095 of the API): the same answer has them after the towns,
 each with its ``kind`` and its identifier in ``GET /v1/beaches`` or ``GET /v1/ski/areas`` (``place_id``). The reader keeps them with
 the summary, without a request of their own, so that the Map page can draw them as it draws a town: their weather is that of their
-cell, as a town's.
+cell, as a town's. What their pill shows of the place itself comes from two answers more, each for every place at once and read
+again every ``MARKS_FRESH_S``: the turns of the sea at the beaches (``GET /v1/beaches/tides``) and the snow of the day of the ski areas
+(``GET /v1/ski/snow-summary``, with their size).
 """
 
 from __future__ import annotations
@@ -64,15 +66,16 @@ PLACE_KINDS = ("beach", "ski_area")  # the places of the summary that are not to
 # of Brittany alone (a large screen at zoom 9): past it, that many spread over the box (``spread_places``).
 PLACES_PER_ASK = 1000
 # What the card gets of each place: its identifier in its catalogue, its name, where it stands, its kind and, for a ski area, its size
-# (``lifts``, ``drop_m``, ``ski_area_sizes``; ``None`` for a beach, or unknown). Its weather is the one of its cell, asked as a
-# town's (``vigie/card/towns``).
-PLACE_FIELDS = ("id", "name", "lat", "lon", "kind", "lifts", "drop_m")
-# The size of the ski areas (``GET /v1/ski/snow-summary``) changes with the API's catalogue, a version: asked again a day after. Not
-# read, the ski areas are given without it (the card then ranks them by name) and it is asked again 5 minutes later, as the
-# website does (vigie-web ``getTownPlaces``), at the next ask of the card (a view out of the box it holds): no ``retry_s`` for it,
-# which would keep the card from asking another box meanwhile.
-SIZES_FRESH_S = 24 * 3600
-SIZES_RETRY_S = 300
+# (``lifts``, ``drop_m``, ``ski_area_sizes``) and its snow of the day (``snow_fill``, ``snow_top_cm``, ``ski_area_snow``); for a beach by
+# the sea, the place of its curve in the ``tides`` of the answer (``tide``); each ``None`` for another kind, or unknown. Its weather is
+# the one of its cell, asked as a town's (``vigie/card/towns``).
+PLACE_FIELDS = ("id", "name", "lat", "lon", "kind", "lifts", "drop_m", "snow_fill", "snow_top_cm", "tide")
+# The ski areas (their size, their snow, one answer) and the tides of the beaches (another): asked again 3 hours after, as the website
+# does (vigie-web ``TownLayer``); the API makes the snow once a day and the tides every six hours, for two days ahead. Not read,
+# the places are given without them (the ski areas are then ranked by name) and they are asked again 5 minutes later. The card is
+# told when to ask its box again for them (``refresh_s``), apart from ``retry_s``, which keeps it from asking another box meanwhile.
+MARKS_FRESH_S = 3 * 3600
+MARKS_RETRY_S = 300
 
 CURRENT_FIELDS = ("temp_c", "feels_like_c", "humidity_pct", "wind_kmh", "gust_kmh", "wind_deg", "weather_code")
 HOUR_FIELDS = (
@@ -257,6 +260,50 @@ def ski_area_sizes(body: Any) -> dict[str, tuple[int | None, int | None]] | None
     return sizes
 
 
+def ski_area_snow(body: Any) -> dict[str, tuple[float | None, int | None]]:
+    """The snow of the day of each ski area of ``GET /v1/ski/snow-summary``, by its identifier: how far down it comes, from 0 (bare) to
+    1 (to the foot of its lifts), and its depth at the top, cm; an area the snow model does not say anything of is left out."""
+    areas = body.get("areas") if isinstance(body, dict) else None
+    snow: dict[str, tuple[float | None, int | None]] = {}
+    for area in areas if isinstance(areas, list) else []:
+        if not isinstance(area, dict) or not isinstance(area.get("id"), str) or area.get("snow_model_status") != "available":
+            continue
+        fill, top = area.get("snow_fill_ratio"), area.get("top_depth_cm")
+        snow[area["id"]] = (
+            min(1.0, max(0.0, fill)) if _number(fill) else None,
+            round(top) if _number(top) and top >= 0 else None,
+        )
+    return snow
+
+
+class BeachTides:
+    """The answer of ``GET /v1/beaches/tides``: its curves (the turns of the sea, ``[minutes from start_utc, 1 high or 0 low, cm above the
+    mean sea level]``) and the one of each beach, by its identifier; the beaches of lakes have none."""
+
+    def __init__(self, start_utc: int, curves: list[Any], of: dict[str, int], attribution: str | None) -> None:
+        self.start_utc, self.curves, self.of, self.attribution = start_utc, curves, of, attribution
+
+
+def beach_tides(body: Any) -> BeachTides | None:
+    """The tides of the beaches of an answer, read by the NAME of its fields; ``None`` for one that cannot be used."""
+    if not isinstance(body, dict) or body.get("status") != "ok" or not _number(body.get("start_utc")):
+        return None
+    fields, curves, beaches = body.get("fields"), body.get("curves"), body.get("beaches")
+    if not isinstance(fields, list) or not isinstance(curves, list) or not isinstance(beaches, list) or not {"place_id", "curve"} <= set(fields):
+        return None
+    at_id, at_curve = fields.index("place_id"), fields.index("curve")
+    good = [isinstance(c, list) and all(isinstance(t, list) and len(t) >= 3 and all(_number(v) for v in t[:3]) for t in c) for c in curves]
+    of: dict[str, int] = {}
+    for row in beaches:
+        if not isinstance(row, list) or len(row) <= max(at_id, at_curve):
+            continue
+        ident, curve = row[at_id], row[at_curve]
+        if isinstance(ident, str) and isinstance(curve, int) and not isinstance(curve, bool) and 0 <= curve < len(curves) and good[curve]:
+            of[ident] = curve
+    credit = body.get("attribution")
+    return BeachTides(round(body["start_utc"]), curves, of, credit if isinstance(credit, str) and credit else None)
+
+
 def spread_places(found: list[list[Any]], box: tuple[float, float, float, float], limit: int) -> list[list[Any]]:
     """``limit`` of these places of a box (``PLACE_FIELDS``) spread over it, in their order: the box cut in about ``limit``
     squares, the first place of each square, then the second, and so on. The API lists them by kind then by identifier, so its
@@ -286,6 +333,18 @@ def _in_box(lat: float, lon: float, box: tuple[float, float, float, float]) -> b
     """Whether a position is in a box ``west, south, east, north`` (one across the antimeridian has its west east of its east)."""
     west, south, east, north = box
     return south <= lat <= north and (west <= lon <= east if west <= east else lon >= west or lon <= east)
+
+
+class _Asked:
+    """An answer about every place of a kind: how it is read (``True`` once held), when it was last asked (monotonic) and whether that
+    failed."""
+
+    def __init__(self, read: Callable[[], Coroutine[Any, Any, bool]]) -> None:
+        self.read = read
+        self.asked: float | None = None
+        self.failed = self.held = False
+        self.lock = asyncio.Lock()
+        self.again: Any = None
 
 
 class TownsReader:
@@ -324,12 +383,13 @@ class TownsReader:
         self._summary_again: Any = None
         self.summary_attribution: str | None = None
         self._places: list[list[Any]] = []  # the beaches and the ski areas of the last answer that had them (``summary_places``)
-        # The size of the ski areas (``ski_area_sizes``), when it was last asked (monotonic) and whether that failed.
+        # The size and the snow of the ski areas, and the tides of the beaches, each with when it is asked again.
         self._sizes: dict[str, tuple[int | None, int | None]] = {}
-        self._sizes_asked: float | None = None
-        self._sizes_failed = False
-        self._sizes_lock = asyncio.Lock()
-        self._sizes_again: Any = None
+        self._snow: dict[str, tuple[float | None, int | None]] = {}
+        self._snow_attribution: str | None = None
+        self._tides: BeachTides | None = None
+        self._areas_ask = _Asked(self._read_areas)
+        self._tides_ask = _Asked(self._read_tides)
 
     def _due_in(self, cell: tuple[float, float], now: float) -> float:
         """Seconds before a cell is to be read again (0 or less: now)."""
@@ -425,18 +485,39 @@ class TownsReader:
         order of the answer (the API lists the ski areas, then the beaches), ``limit`` at most (``count``: how many the box holds;
         more than ``limit``, that many spread over the box, ``spread_places``). They come with the summary, asked as for the moment "now" (waited for the
         first time, read again behind after its time): no request of their own, and never behind the /v1/points of a screen.
-        A ski area comes with its size (``_ask_sizes``: one request a day for all of them), and the biggest ski areas come first
-        (``_bigger_first``), so that a box spread keeps the biggest of each of its squares.
-        ``retry_s``: when none is held because the summary could not be read yet, when to ask again; ``None`` otherwise."""
+        A ski area comes with its size and its snow, a beach with its tide (``_ask_marks``: one request every 3 hours for all of each
+        kind), and the biggest ski areas come first (``_bigger_first``), so that a box spread keeps the biggest of each of its squares.
+        ``tides``: the curves of the beaches given, which name them; ``credits``: who the snow and the tides given come from.
+        ``retry_s``: when none is held because the summary could not be read yet, when to ask again; ``None`` otherwise.
+        ``refresh_s``: when to ask again for the snow and the tides, which change while a box does not."""
         await self._ask_summary(until_held=True)
-        if "ski_area" in kinds:
-            await self._ask_sizes()
+        asks = [ask for kind, ask in (("ski_area", self._areas_ask), ("beach", self._tides_ask)) if kind in kinds]
+        await asyncio.gather(*(self._ask_marks(ask) for ask in asks))
         found = sorted((place for place in self._places if place[4] in kinds and _in_box(place[2], place[3], box)), key=self._bigger_first)
         retry = None
         if not self._places and self._summary_failed:
             retry = max(1, round(self._summary_due_in(self._clock())))
-        given = [[*place, *self._sizes.get(place[0], (None, None))] if place[4] == "ski_area" else [*place, None, None] for place in spread_places(found, box, limit)]
-        return {"fields": list(PLACE_FIELDS), "places": given, "count": len(found), "retry_s": retry}
+        given: list[list[Any]] = []
+        curves: dict[int, int] = {}  # the curves of the beaches given, in the order they are first named
+        for place in spread_places(found, box, limit):
+            if place[4] == "ski_area":
+                given.append([*place, *self._sizes.get(place[0], (None, None)), *self._snow.get(place[0], (None, None)), None])
+                continue
+            curve = self._tides.of.get(place[0]) if self._tides is not None else None
+            given.append([*place, None, None, None, None, None if curve is None else curves.setdefault(curve, len(curves))])
+        tides = {"start_utc": self._tides.start_utc, "curves": [self._tides.curves[i] for i in curves]} if self._tides is not None and curves else None
+        credits = [self._snow_attribution] if any(p[7] is not None or p[8] is not None for p in given) else []
+        if tides is not None and self._tides is not None:
+            credits.append(self._tides.attribution)
+        return {
+            "fields": list(PLACE_FIELDS),
+            "places": given,
+            "count": len(found),
+            "tides": tides,
+            "attribution": join_credits(*credits),
+            "retry_s": retry,
+            "refresh_s": MARKS_RETRY_S if any(ask.failed for ask in asks) else MARKS_FRESH_S,
+        }
 
     def _bigger_first(self, place: list[Any]) -> tuple[Any, ...]:
         """The ski areas first, the most lifts, then the biggest drop, then by name (the card's order, vigie-web ``byImportance``),
@@ -446,27 +527,45 @@ class TownsReader:
         lifts, drop = self._sizes.get(place[0], (None, None))
         return (0, -(lifts if lifts is not None else -1), -(drop if drop is not None else -1), place[1])
 
-    async def _ask_sizes(self) -> None:
-        """The size of the ski areas, asked when the one held is older than a day: waited for while none is held (the first time,
-        and every 5 minutes while it cannot be read), read again behind afterwards, the one held given meanwhile."""
-        async with self._sizes_lock:
+    async def _ask_marks(self, ask: _Asked) -> None:
+        """An answer about every ski area or every beach, asked when the one held is older than 3 hours: waited for while none is
+        held (the first time, and every 5 minutes while it cannot be read), read again behind afterwards, the one held given
+        meanwhile."""
+        async with ask.lock:
             now = self._clock()
-            if self._sizes_asked is not None and now < self._sizes_asked + (SIZES_RETRY_S if self._sizes_failed else SIZES_FRESH_S):
+            if ask.asked is not None and now < ask.asked + (MARKS_RETRY_S if ask.failed else MARKS_FRESH_S):
                 return
-            self._sizes_asked = now
-            if not self._sizes or self._spawn is None:
-                await self._read_sizes()
-            elif self._sizes_again is None or self._sizes_again.done():
-                self._sizes_again = self._spawn(self._read_sizes())
+            ask.asked = now
+            if not ask.held or self._spawn is None:
+                await self._read_marks(ask)
+            elif ask.again is None or ask.again.done():
+                ask.again = self._spawn(self._read_marks(ask))
 
-    async def _read_sizes(self) -> None:
-        self._sizes_failed = True  # until it is read: a read cut short (the card gone meanwhile) is asked again 5 minutes later
+    async def _read_marks(self, ask: _Asked) -> None:
+        ask.failed = True  # until it is read: a read cut short (the card gone meanwhile) is asked again 5 minutes later
         try:
-            sizes = ski_area_sizes(await self._client.ski_snow_summary())
-        except VigieError:  # an instance before the route (404) or that does not answer: the ski areas go without their size
+            read = await ask.read()
+        except VigieError:  # an instance before the route (404) or that does not answer: the places go without it
             return
-        if sizes is not None:  # one that could not be read leaves the one held
-            self._sizes, self._sizes_failed = sizes, False
+        if read:  # one that could not be used leaves the one held
+            ask.held, ask.failed = True, False
+
+    async def _read_areas(self) -> bool:
+        body = await self._client.ski_snow_summary()
+        sizes = ski_area_sizes(body)
+        if sizes is None:
+            return False
+        credit = body.get("attribution")
+        self._sizes, self._snow = sizes, ski_area_snow(body)
+        self._snow_attribution = credit if isinstance(credit, str) and credit else None
+        return True
+
+    async def _read_tides(self) -> bool:
+        tides = beach_tides(await self._client.beach_tides())
+        if tides is None:
+            return False
+        self._tides = tides
+        return True
 
     def _summary_due_in(self, now: float) -> float:
         """Seconds before the summary is to be asked again (0 or less: now)."""
