@@ -1708,7 +1708,7 @@ function days(c, list, n, o = {}) {
   return `<div class="jours" style="grid-template-columns:repeat(${items.length},1fr)">` + items.map((d, i) =>
     `<div class="jour${i === 0 ? ' auj' : ''}"><span class="n" style="font-size:${fs}px">${esc(d.name)}</span>${icon(c.P, d.kind, ic)}` +
     `<span style="font-size:${fs + 2}px"><span class="mx" style="color:${tempColour(c.P, d.max)}">${c.fmt(d.max)}°</span> <span class="mn" style="font-size:${fs}px">${c.fmt(d.min)}°</span></span>` +
-    (o.noRain ? '' : num(d.mm) ? (d.mm >= 0.5 ? `<span class="gel" style="background:${c.P.pluie};color:${c.P.sur}">${c.fmt(d.mm)}&nbsp;mm</span>` : `<span class="gel" style="color:${c.P.t3}">${c.t('dry')}</span>`) : '') +
+    (o.noRain ? '' : num(d.mm) ? (wetDay(d.mm) ? `<span class="gel" style="background:${c.P.pluie};color:${c.P.sur}">${c.fmt(d.mm)}&nbsp;mm</span>` : `<span class="gel" style="color:${c.P.t3}">${c.t('dry')}</span>`) : '') +
     `</div>`).join('') + `</div>`;
 }
 
@@ -2773,7 +2773,7 @@ function daysBlock(c, w, nMax, cut = 0, rest = 0) {
   const clip = colClip(n, cw, 6, zone + 2);
   if (RW !== 'figures') b += `<svg class="ov" style="top:${yR}px" width="${r1(wa)}" height="${zone + 2}" viewBox="0 0 ${r1(wa)} ${zone + 2}" aria-hidden="true">${rainWay(c, RW, hourly, xDay, zone, `${id}r`, clip, 2, start0)}</svg>`;
   b += cells(n, yR + zone + 3, list.map((d, i) => {
-    const mm = num(d.rain_mm) ? d.rain_mm : null, wet = mm !== null && mm >= 0.5;
+    const mm = num(d.rain_mm) ? d.rain_mm : null, wet = wetDay(mm);
     const txt = mm === null ? '' : wet ? `${mm < 1 ? c.fmt(mm, 1) : c.fmt(mm)}&nbsp;mm` : c.t('dry');
     const gc = num(info[i].gust) ? stripTone(P, 'gust', info[i].gust) : null, wc = num(d.wind_max) ? stripTone(P, 'wind', d.wind_max) : null;
     return `<div class="db">${am ? `<b class="dm" style="color:${wet ? dayRainTone(c, d) : P.t3}">${txt}</b>` : ''}` +
@@ -2951,7 +2951,7 @@ function daysClassic(c, w, nMax, cut = 0, rest = 0) {
       const col = stripTone(P, 'snow', d.snowfall_cm);
       rain = `<span class="kr" style="color:${col}">${glyph('flocon', 11, col, 2.4)}${c.fmt(d.snowfall_cm)}&nbsp;cm</span>`;
     } else if (num(d.rain_mm)) {
-      const wet = d.rain_mm >= 0.5, col = wet ? dayRainTone(c, d) : null;
+      const wet = wetDay(d.rain_mm), col = wet ? dayRainTone(c, d) : null;
       const chance = wet && roomy && num(d.rain_probability_pct) ? `<small style="color:${stripTone(P, 'chance', d.rain_probability_pct) || P.t3}">${d.rain_probability_pct}&nbsp;%</small>` : '';
       rain = wet ? `<span class="kr" style="color:${col}">${drop(10, col)}${d.rain_mm < 1 ? c.fmt(d.rain_mm, 1) : c.fmt(d.rain_mm)}&nbsp;mm${chance}</span>`
         : `<span class="kr" style="color:${P.t3};font-weight:500">${c.t('dry')}</span>`;
@@ -3879,7 +3879,7 @@ function daysSky(c, w, nMax, cut = 0, rest = 0) {
     `<svg class="ov" style="top:0" width="${r1(wa)}" height="${H}" viewBox="0 0 ${r1(wa)} ${H}" aria-hidden="true">${svg}</svg>${curve}`;
   s += cells(n, 2, head);
   s += cells(n, yRain, list.map((d) => {
-    const mm = num(d.rain_mm) ? d.rain_mm : null, wet = mm !== null && mm >= 0.5;
+    const mm = num(d.rain_mm) ? d.rain_mm : null, wet = wetDay(mm);
     const txt = mm === null ? '' : wet ? `${mm < 1 ? c.fmt(mm, 1) : c.fmt(mm)}&nbsp;mm` : c.t('dry');
     return `<div class="db"><b class="dm" style="color:${wet ? dayRainTone(c, d, I) : I.t3}">${txt}</b></div>`;
   }));
@@ -4791,7 +4791,7 @@ function wholeDayWords(c, rows) {
 // What `daily` alone says of a day whose hours are not all served.
 function dailyWords(c, d) {
   if (!d) return '';
-  const parts = [skyWord(c, d.code), num(d.tmin) && num(d.tmax) ? c.t('day_range', { a: degOf(c, d.tmin), b: degOf(c, d.tmax) }) : '', num(d.rain_mm) && d.rain_mm >= 0.5 ? `${c.fmt(d.rain_mm)}&nbsp;mm` : ''].filter(Boolean);
+  const parts = [skyWord(c, d.code), num(d.tmin) && num(d.tmax) ? c.t('day_range', { a: degOf(c, d.tmin), b: degOf(c, d.tmax) }) : '', wetDay(d.rain_mm) ? `${c.fmt(d.rain_mm)}&nbsp;mm` : ''].filter(Boolean);
   return parts.length ? `${capital(parts.join(', '))}.` : '';
 }
 // The wind of a day whose hours do not all have theirs: "Vent du jour : 15 km/h, rafales 35."; '' when the day has none either.
@@ -7849,7 +7849,7 @@ function plageDays(c, X, hours, w) {
   const sea = new Map();
   hours.forEach((x) => { const k = c.dayKey(x.time_utc), m = sea.get(k) || 0; if (num(x.waves_m) && x.waves_m > m) sea.set(k, x.waves_m); });
   const col = (d) => {
-    const k = d.date, kind = wmoKind(d.code), rain = num(d.rain_mm) && d.rain_mm >= 0.5;
+    const k = d.date, kind = wmoKind(d.code), rain = wetDay(d.rain_mm);
     return `<span class="pld"><b style="color:${k === today ? P.accent : P.t2}">${k === today ? c.t('today_short') : c.dayName(k)}</b>${icon(P, kind, 28)}` +
       `<span class="pltmp" style="color:${num(d.tmax) ? tempColour(P, d.tmax) : P.t3}">${num(d.tmax) ? `${c.deg(d.tmax)}°` : '&nbsp;'}</span><span class="t3">${num(d.tmin) ? `${c.deg(d.tmin)}°` : '&nbsp;'}</span>` +
       `<span style="color:${rain ? P.pluie : P.t3}">${rain ? `${c.fmt(d.rain_mm)}&nbsp;mm` : c.t('pl_dry_day')}</span>` +
@@ -8848,6 +8848,10 @@ function townPlacesOf(answer) {
     .map((p) => ({ id: p[i], name: p[n], lat: p[la], lon: p[lo], kind: p[k], lifts: size(p, li), drop: size(p, dr) }));
 }
 const PILL_H = 44, PILL_GAP = 4, PILL_POINT = 7; // a pill and its name under it, px; its town's point is 7 px above its bottom
+// The total from which a forecast day is said to have rain, mm: under it, it is dry. The hours, the 3 hours of a pill and the measure
+// of a station have their own.
+const WET_DAY_MM = 0.5;
+const wetDay = (mm) => num(mm) && mm >= WET_DAY_MM;
 const RAIN_SHOWN_MM = 0.2, GUST_SHOWN_KMH = 45, WIND_SHOWN_KMH = 30;
 const TOWN_FRESH_MS = 15 * 60 * 1000; // a town's weather read again after this (the integration keeps it as long)
 const MAP_LAYER_IDS = ['towns', 'flow', 'wind', 'tide', 'radar']; // the wind's two, the tide field and the radar, off at first
@@ -8935,7 +8939,7 @@ function townReadAt(w, m, nowS, town = w) {
   if (m.kind === 'day') {
     const date = townDay(nowS + m.days * 86400, off), d = (Array.isArray(w?.daily) ? w.daily : []).find((x) => x && x.date === date);
     if (!d || !num(d.tmax)) return null;
-    return { kind: wmoKind(d.code), temp: d.tmax, low: num(d.tmin) ? d.tmin : null, rain: num(d.rain_mm) ? d.rain_mm : null,
+    return { kind: wmoKind(d.code), temp: d.tmax, low: num(d.tmin) ? d.tmin : null, rain: num(d.rain_mm) ? d.rain_mm : null, whole: true,
       wind: num(d.wind_max) && d.wind_max >= WIND_SHOWN_KMH ? d.wind_max : null, deg: null };
   }
   const at = townMomentTime(m, nowS, off), i = hours.findIndex((h) => h.time_utc <= at && at < h.time_utc + 3600);
@@ -8981,11 +8985,13 @@ function townAt(full, row, m, nowS, nowMs, town) {
   }
   return full?.weather ? townReadAt(full.weather, m, nowS, town) : null;
 }
+// Whether a pill shows its drop: from the bound of a wet day for a whole day, of 0.2 mm for the 3 hours of a moment.
+const pillRain = (r) => r.rain >= (r.whole ? WET_DAY_MM : RAIN_SHOWN_MM);
 // The width of a pill with what it shows, px (the website's measures, a little generous), and the box kept free around it.
 function pillWidth(r, name, kind = null, own = null) {
   let w = 62 + (PLACE_MARKS[kind] ? PLACE_MARK_W : 0) + (own ? 8 : 0); // the icon, the temperature and the padding; the band of a beach or a ski area
   if (r && num(r.low)) w += 22;
-  if (r && r.rain >= RAIN_SHOWN_MM) w += 36;
+  if (r && pillRain(r)) w += 36;
   if (r && num(r.wind)) w += 34;
   return Math.max(w, Math.min(150, name.length * 6.6 + 8));
 }
@@ -9004,7 +9010,7 @@ function pillHtml(c, name, r, kind = null, own = null) {
   const P = c.P;
   if (!r) return `<span class="om">${glyph(own || 'repere', 15, 'var(--vc-sur)', 2.2)}</span><span class="nm">${esc(name)}</span>`;
   const low = num(r.low) ? `<span class="lo" style="color:${tempColour(P, r.low)}">${c.deg(r.low)}°</span>` : '';
-  const rain = r.rain >= RAIN_SHOWN_MM ? `<span class="rn" style="color:${P.pluie}">${PILL_DROP}${c.fmt(r.rain, r.rain < 10 ? 1 : 0)}</span>` : '';
+  const rain = pillRain(r) ? `<span class="rn" style="color:${P.pluie}">${PILL_DROP}${c.fmt(r.rain, r.rain < 10 ? 1 : 0)}</span>` : '';
   const wind = num(r.wind) ? `<span class="wd" style="color:${stripTone(P, 'wind', r.wind) || P.t2}">${pillArrow(r.deg)}${c.spd(r.wind)}</span>` : '';
   const mark = PLACE_MARKS[kind];
   return `<span class="tpl${mark ? ` pl-${kind}` : ''}">${mark ? `<span class="pm">${mark}</span>` : ''}${icon(P, r.kind, 24)}<b style="color:${tempColour(P, r.temp)}">${c.deg(r.temp)}°</b>${low}${rain}${wind}${own ? `<span class="po">${glyph(own, 11, 'var(--vc-sur)', 2.6)}</span>` : ''}</span><span class="nm">${esc(name)}</span>`;
@@ -9015,7 +9021,7 @@ function pillLabel(c, name, r, kind = null, own = false) {
   const what = words ? ` (${words})` : '';
   if (!r) return `${name}${what}`;
   const parts = [`${c.deg(r.temp)}°${num(r.low) ? ` / ${c.deg(r.low)}°` : ''}`];
-  if (r.rain >= RAIN_SHOWN_MM) parts.push(c.t('mp_rain_mm', { v: c.fmt(r.rain, 1) }));
+  if (pillRain(r)) parts.push(c.t('mp_rain_mm', { v: c.fmt(r.rain, 1) }));
   if (num(r.wind)) parts.push(`${c.t('gusts')} ${c.spd(r.wind)} ${c.t('kmh')}`);
   return `${name}${what}${c.lang === 'fr' ? ' : ' : ': '}${parts.join(', ')}`;
 }
@@ -9117,7 +9123,7 @@ function pointWeather(c, lat, lon, weather) {
   }).join('');
   const today = (point.daily || []).find((d) => d && d.date === tc.dayKey(tc.now));
   const day = today && num(today.tmax) ? `<div class="tday"><span>${c.t('mp_today')}</span><b style="color:${tempColour(P, today.tmax)}">${c.deg(today.tmax)}°</b>` +
-    `<span style="color:${tempColour(P, today.tmin)}">${c.deg(today.tmin)}°</span><span class="mm">${num(today.rain_mm) && today.rain_mm >= 0.1 ? `${c.fmt(today.rain_mm, 1)} mm` : c.t('mp_dry')}</span></div>` : '';
+    `<span style="color:${tempColour(P, today.tmin)}">${c.deg(today.tmin)}°</span><span class="mm">${wetDay(today.rain_mm) ? `${c.fmt(today.rain_mm, 1)} mm` : c.t('mp_dry')}</span></div>` : '';
   return { html: `${now}${rain}${hours ? `<div class="thrs">${hours}</div>` : ''}${day}`, tc };
 }
 
