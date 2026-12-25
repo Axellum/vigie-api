@@ -726,6 +726,20 @@ Aucune source nouvelle, et aucune requête à un fournisseur : les deux serveur
 | **Passerelle vigie-meteo** (`meteofrance_weather`) | `GET /v1/forecast` : la pluie horaire de `meteofrance_seamless`, aujourd'hui et les six jours suivants, 50 stations par requête | À 4, 10, 16 et 22 h UTC, dix heures après chaque calcul ; après un échec, toutes les cinq minutes pendant deux heures | 24 par jour |
 | **Open-Meteo auto-hébergé** (`open_meteo_hd`) | La même chose, de `ecmwf_ifs`, `ncep_gfs013`, `dwd_icon_eu` et `best_match` ; puis la chance de pluie d'`ecmwf_ifs025` | La même | 48 par jour ; jamais l'API publique, même si l'instance est en panne |
 
+## Chance de pluie apprise sur six modèles en France (calculée en ombre, éteinte par défaut, montrée à personne)
+
+`VIGIE_RAIN_SIX_SHADOW=1` calcule, quatre fois par jour, la chance de 0,2 mm et de 1 mm de pluie dans chaque tranche de trois heures des cinq jours suivants aux mêmes 279 stations, par un
+calcul appris sur six modèles ([ADR 0122](decisions/0122-the-chance-of-rain-learned-on-six-models-in-shadow.md) (en anglais) ; `app/services/rain_six_shadow.py`, `app/data/rain-six-models.md`). Aucune requête à un
+fournisseur : les deux serveurs sont ceux de l'instance. L'Open-Meteo doit copier deux modèles de plus, pour leur seule pluie : AIFS du centre européen (`ecmwf_aifs025_single`, CC BY 4.0) et GEM du Canada
+(`cmc_gem_gdps_15km`, [licence d'Environnement et Changement climatique Canada](https://eccc-msc.github.io/open-data/en/licence/)).
+
+| Source | Ce qui est lu | Fréquence | Requêtes |
+| --- | --- | --- | --- |
+| **Passerelle vigie-meteo** (`meteofrance_weather`) | `GET /v1/forecast` : la pluie horaire de `meteofrance_seamless`, aujourd'hui et les six jours suivants, 50 stations par requête | À 4, 10, 16 et 22 h UTC, dix heures après chaque calcul | 24 par jour |
+| **Open-Meteo auto-hébergé** (`open_meteo_hd`) | La même chose, de `dwd_icon_eu`, `ecmwf_ifs`, `ncep_gfs013`, `ecmwf_aifs025_single` et `gem_global`, un modèle par requête | La même | 120 par jour ; jamais l'API publique, même si l'instance est en panne |
+
+Un modèle qui ne dit rien est redemandé, avec les cinq autres, toutes les cinq minutes pendant une demi-heure. Ensuite, ce qu'il disait au passage précédent est repris, jusqu'à 24 heures ; au-delà, le calcul se fait sans lui.
+
 ## Le ciel : les aurores
 
 `GET /v1/sky/aurora` et `GET /v1/sky/aurora.geojson` ([ADR 0013](decisions/0013-aurora-estimate.md) (en anglais)). Quatre fichiers du SWPC, une copie chacun pour
