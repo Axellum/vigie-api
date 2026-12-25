@@ -35,11 +35,15 @@ ECMWF's was the better one too, by an amount that is clear at some of the ranges
 **Inside the box where the Météo-France models give the weather, the chance of rain of the days and of the hours is asked of
 `models=ecmwf_ifs025`**, for the fourteen days (`app/collectors/rain_chance.py`).
 
-- It is a request of its own (one model, one variable), sent once `best_match` has answered for the daily or the hourly part, and set on that
-  answer before it is read, joined by time. Nothing else of the answer changes, and it is kept with its part (no other cache entry).
+- It is one request per cell for both (one model, one variable), sent together with the parts of `best_match` and kept in an entry of its
+  own, an hour. It is set on the days and on the hours each time they are read, joined by time: the day and its hours always say the same
+  ensemble. Nothing else of the parts changes.
+- **The weather waits for it one second at most** (`RAIN_CHANCE_WAIT_S`), the queue of the instance included; the read goes on alone and serves
+  the next caller. The instance is slow in the minutes after it rewrites a large model, ECMWF's among them.
 - **Only our own instance is asked, never the public API.** An install without one keeps `best_match`'s chance.
-- A read that fails, or a time ECMWF has no value for, keeps `best_match`'s chance. It counts neither for the breaker of the source nor for
-  setting the instance aside, and is not made again before the part itself is.
+- When a read fails, the last chance read stands for six hours (ECMWF runs every six), then `best_match`'s comes back, as for a time ECMWF
+  has no value for. The read is made again after five minutes. It counts neither for the breaker of the source nor for setting the instance
+  aside; a warning says it in the log, once an hour at most.
 - No altitude is asked: the chance is the same at every altitude of a place.
 - The box is a rectangle: the places of the neighbouring countries inside it get ECMWF's chance too.
 - Elsewhere (the overseas territories included) nothing changes: nothing was measured there.
@@ -49,8 +53,10 @@ more) and too high for a single hour, but a corrected figure would be worked out
 
 ## Consequences
 
-- One more small request to our own instance per daily part (kept an hour) and per hourly part (kept 6 hours) in France, the main towns read
-  ahead included.
+- One more small request an hour to our own instance per cell of France that is asked, the main towns read ahead included, and about 2 kB of
+  memory per cell (2,048 cells at most).
+- After a restart, or when the instance has been silent for more than six hours, a place of the west can get GEFS's chance for a while, and
+  its last days unknown, as before this change.
 - Checked on 2026-12-25 against the instance of the server, read only: the chance changed at Brest, Nantes, Biarritz, Marseille, Istres and
   Carcassonne, and was the same as before at Paris, Lille, Lyon, Strasbourg, Bordeaux and Ajaccio; every other value read was identical.
   On that day at Brest, the chance of the 28th went from 19 to 29 % and the four last days, unknown before, had one.
