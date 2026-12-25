@@ -14,6 +14,7 @@ from typing import Any
 import httpx
 import pytest
 
+from app.collectors.rain_chance import RAIN_CHANCE_MODEL
 from app.collectors.weather import OpenMeteoCollector
 from app.models.schemas import CircuitState, DeviceType
 from tests.helpers import Provider, SimClock, make_service
@@ -38,9 +39,10 @@ def levels(series: dict[str, Any]) -> list[int | None]:
 
 
 def asked(provider: Provider) -> tuple[int, int]:
-    """(requests of the hourly part, requests of GFS's freezing levels)."""
+    """(requests of the hourly part, requests of GFS's freezing levels); ECMWF's chance of rain (ADR 0119) is neither."""
     gfs = sum(is_freezing_request(r) for r in provider.requests)
-    return sum("past_hours" in r.url.params for r in provider.requests) - gfs, gfs
+    hourly = sum("past_hours" in r.url.params and r.url.params.get("models") != RAIN_CHANCE_MODEL for r in provider.requests)
+    return hourly - gfs, gfs
 
 
 @pytest.mark.parametrize(

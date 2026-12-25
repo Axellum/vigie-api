@@ -68,6 +68,7 @@ from app.collectors.named_models import (
     with_named_now,
 )
 from app.collectors.open_meteo_hosts import get_for_a_shadow, get_open_meteo, public_fallback_withheld
+from app.collectors.rain_chance import RainChanceReader, with_rain_chance_of_days, with_rain_chance_of_hours
 from app.collectors.weights import open_meteo_weight
 from app.models.schemas import (
     CodeHourly,
@@ -622,6 +623,8 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
         self._hourly_failed_until: OrderedDict[str, float] = OrderedDict()
         # The same for the freezing levels of a cell (``_hold_freezing_failure``), held ``FREEZING_RETRY_S``.
         self._freezing_failed_until: OrderedDict[str, float] = OrderedDict()
+        # The chance of rain of France, ECMWF's, set on the days and the hours each time they are read (ADR 0119).
+        self.rain_chance = RainChanceReader(self, MAX_FORECAST_DAYS, self.HOURLY_PAST_HOURS)
 
     def cache_keys_for(
         self, lat: float, lon: float, elevation_m: Optional[int] = None, model: Optional[str] = None
@@ -723,13 +726,13 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
                     allow_stale_on_error=False,
                 ),
             ]
-        parts = await asyncio.gather(*asks, return_exceptions=True)
+        parts, chance = await asyncio.gather(asyncio.gather(*asks, return_exceptions=True), self.rain_chance.at(s_lat, s_lon))
         now, daily = parts[0], parts[1]
         for part in (now, daily):
             if isinstance(part, BaseException):
                 raise part
         assert isinstance(now, Fetched) and isinstance(daily, Fetched)
-        bundle = self._merge_parts(now.value, daily.value)
+        bundle = with_rain_chance_of_days(self._merge_parts(now.value, daily.value), chance)
         if model is not None:
             bundle = self._with_named_model(bundle, model, _fresh(parts[2]), _fresh(parts[3]))
         if not (now.stale or daily.stale):
@@ -759,14 +762,18 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
         days that provider does not cover and the cloud cover stay Open-Meteo's. An expired entry is served when the provider
         fails; with nothing cached the error is raised."""
         s_lat, s_lon = snap_to_grid(lat, lon, self.grid_deg)
-        return await self.fetch(
-            self.cache_keys_for(lat, lon, elevation_m)[1],
-            lat=s_lat,
-            lon=s_lon,
-            part="daily",
-            elevation_m=elevation_m,
-            ttl_seconds=self.DAILY_TTL_SECONDS,
+        daily, chance = await asyncio.gather(
+            self.fetch(
+                self.cache_keys_for(lat, lon, elevation_m)[1],
+                lat=s_lat,
+                lon=s_lon,
+                part="daily",
+                elevation_m=elevation_m,
+                ttl_seconds=self.DAILY_TTL_SECONDS,
+            ),
+            self.rain_chance.at(s_lat, s_lon),
         )
+        return with_rain_chance_of_days(daily, chance)
 
     async def fetch_hourly(
         self,
@@ -818,7 +825,8 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
 
         best = best_series()
         if model is None:
-            hourly = await best
+            hourly, chance = await asyncio.gather(best, self.rain_chance.at(s_lat, s_lon))
+            hourly = with_rain_chance_of_hours(hourly, chance)
         else:
             hourly, named = await asyncio.gather(
                 best,
