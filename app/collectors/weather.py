@@ -517,6 +517,12 @@ def _fresh(result: Any) -> Optional[dict[str, Any]]:
     return None
 
 
+def _has_hours(payload: Any) -> bool:
+    """Whether an Open-Meteo answer lists the times of its ``hourly`` block, whatever the values are."""
+    hourly = payload.get("hourly") if isinstance(payload, dict) else None
+    return isinstance(hourly, dict) and isinstance(hourly.get("time"), list) and bool(hourly["time"])
+
+
 def as_stale_bundle(bundle: dict[str, Any]) -> dict[str, Any]:
     """The weather bundle labelled as coming from an expired cache entry (``stale``, and the provider name says so)."""
     return {**bundle, "provider_name": f"{bundle['provider_name']} (stale cache)", "stale": True}
@@ -1035,8 +1041,12 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
             return self.parse_daily(payload)
         if part == "hourly":
             # Without the freezing levels: ``fetch_hourly`` sets them from their own entry (ADR 0103).
-            return self.keep_rain_beyond(self.parse_hourly(payload))
-        if model is None:
+            series = self.parse_hourly(payload)
+            # A model asked by its name may have no value here (its hours are there, all null); ``best_match`` has some everywhere.
+            if not series["hourly_all"] and (model is None or not _has_hours(payload)):
+                raise ValueError("Open-Meteo response has no hour of forecast")
+            return self.keep_rain_beyond(series)
+        if model is None or not isinstance(payload.get("current"), dict):
             return self.parse_now(payload)
         try:
             return self.parse_now(payload)
@@ -1127,7 +1137,10 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
 
     @staticmethod
     def parse_daily(payload: dict[str, Any]) -> dict[str, Any]:
-        """Normalize the daily forecast of a response. Missing variables become ``None``."""
+        """Normalize the daily forecast of a response. Missing variables become ``None``.
+
+        Raises ``ValueError`` when there is no day at all: such an answer must not replace the days held.
+        """
         daily = payload.get("daily") or {}
         times = daily.get("time") or []
         codes = daily.get("weather_code") or []
@@ -1163,6 +1176,8 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
                     snowfall_cm=_non_negative(at(snows, idx)),
                 )
             )
+        if not daily_forecasts:
+            raise ValueError("Open-Meteo response has no day of forecast")
 
         utc_offset = optional_float(payload.get("utc_offset_seconds"))
         return {

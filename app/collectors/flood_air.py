@@ -583,6 +583,13 @@ _AVIATION_COLOR_TO_SEVERITY: dict[str, SeverityLevel] = {
 }
 
 
+def _first_list(payload: Any, *keys: str) -> Optional[list[Any]]:
+    """The first value of ``keys`` in ``payload`` that is a list, even an empty one; ``None`` when there is none."""
+    if not isinstance(payload, dict):
+        return None
+    return next((payload[key] for key in keys if isinstance(payload.get(key), list)), None)
+
+
 def _first_present(props: dict[str, Any], *keys: str) -> Any:
     """Return the first non-empty value among ``keys`` in ``props``."""
     for key in keys:
@@ -636,15 +643,15 @@ class USGSVolcanoCollector(BaseCollector[list[HazardAlert]]):
 
         A volcano without a position, an alert level or a notice time is skipped. The main
         value is the VEI only when the feed gives one; it is never derived from the alert level.
+        An empty list means no volcano under an elevated alert; raises ``ValueError`` when the answer has no list.
         """
-        items: list[dict[str, Any]] = []
-        if isinstance(payload, list):
-            items = [x for x in payload if isinstance(x, dict)]
-        elif isinstance(payload, dict):
-            raw_list = payload.get("volcanoes") or payload.get("features") or []
-            items = [x for x in raw_list if isinstance(x, dict)]
+        raw_list = payload if isinstance(payload, list) else _first_list(payload, "volcanoes", "features")
+        if raw_list is None:
+            raise ValueError("USGS volcanoes: the answer has no list of volcanoes")
+        items = [x for x in raw_list if isinstance(x, dict)]
 
         alerts: list[HazardAlert] = []
+        no_colour = 0
         for item in items:
             try:
                 props = item.get("properties") if "properties" in item else item
@@ -668,6 +675,8 @@ class USGSVolcanoCollector(BaseCollector[list[HazardAlert]]):
                 color_code = str(level).strip().upper()
                 severity = _AVIATION_COLOR_TO_SEVERITY.get(color_code)
                 if severity is None:
+                    if color_code == "UNASSIGNED":  # a volcano without enough instruments
+                        no_colour += 1
                     continue
 
                 ts_utc = _parse_utc_timestamp(_first_present(props, "sentUtc", "alertDate", "sent_utc"))
@@ -699,4 +708,6 @@ class USGSVolcanoCollector(BaseCollector[list[HazardAlert]]):
             except (ValueError, TypeError, KeyError):
                 continue
 
+        if len(raw_list) > no_colour and not alerts:  # none read is a changed format, not the calm of every volcano
+            raise ValueError(f"USGS volcanoes: {len(raw_list) - no_colour} volcanoes, none understood")
         return alerts

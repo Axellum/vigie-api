@@ -219,7 +219,7 @@ def parse_us(payload: Any, checked_utc: int) -> TravelFeed:
                     attribution=credit,
                 )
             )
-    if payload and not advices and not unplaced:
+    if not advices and not unplaced:
         raise ValueError(f"Department of State answer: {skipped} advisories, none could be read")
     # Two pages for the same destination under the same title (Tonga, on 2026-10-28: ``destination.ton`` and an older
     # ``tonga-travel-advisory``): the newest is kept. Two titles for one country (Gaza, The West Bank) are two advices.
@@ -426,7 +426,7 @@ def parse_au(payload: Any, checked_utc: int) -> TravelFeed:
                 attribution=credit,
             )
         )
-    if payload and not advices and not unplaced:
+    if not advices and not unplaced:
         raise ValueError(f"Smartraveller answer: {skipped} destinations, none could be read")
     return TravelFeed("au", tuple(advices), tuple(unplaced), skipped)
 
@@ -523,7 +523,7 @@ def parse_nl(items: list[Any], checked_utc: int) -> TravelFeed:
                 attribution=credit,
             )
         )
-    if items and not advices and not unplaced:
+    if not advices and not unplaced:
         raise ValueError(f"NederlandWereldwijd answer: {skipped} destinations, none could be read")
     return TravelFeed("nl", tuple(advices), tuple(unplaced), skipped)
 

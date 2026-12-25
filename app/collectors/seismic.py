@@ -23,7 +23,7 @@ from typing import Any, Optional
 import httpx
 
 from app import clock
-from app.collectors.base import BaseCollector, optional_float
+from app.collectors.base import BaseCollector, listed_features, optional_float
 from app.models.schemas import HazardAlert, HazardCategory, SeverityLevel
 
 
@@ -67,7 +67,7 @@ class USGSCollector(BaseCollector[list[HazardAlert]]):
     def parse_geojson(payload: dict[str, Any]) -> list[HazardAlert]:
         """Turn a USGS GeoJSON feed into normalized ``HazardAlert`` objects."""
         alerts: list[HazardAlert] = []
-        features = payload.get("features") or []
+        features = listed_features(payload, "USGS earthquakes")
 
         for feat in features:
             try:
@@ -119,6 +119,8 @@ class USGSCollector(BaseCollector[list[HazardAlert]]):
             except (ValueError, TypeError, KeyError):
                 continue
 
+        if features and not alerts:  # every event of the feed is an earthquake: none read is a changed format, not a quiet day
+            raise ValueError(f"USGS earthquakes: {len(features)} events, none understood")
         return alerts
 
 
@@ -147,7 +149,7 @@ class EMSCCollector(BaseCollector[list[HazardAlert]]):
     def parse_geojson(payload: dict[str, Any]) -> list[HazardAlert]:
         """Turn an EMSC / SeismicPortal GeoJSON feed into ``HazardAlert`` objects."""
         alerts: list[HazardAlert] = []
-        features = payload.get("features") or []
+        features = listed_features(payload, "EMSC earthquakes")
 
         for feat in features:
             try:
@@ -204,6 +206,8 @@ class EMSCCollector(BaseCollector[list[HazardAlert]]):
             except (ValueError, TypeError, KeyError):
                 continue
 
+        if features and not alerts:  # every event of the feed is an earthquake: none read is a changed format, not a quiet day
+            raise ValueError(f"EMSC earthquakes: {len(features)} events, none understood")
         return alerts
 
 

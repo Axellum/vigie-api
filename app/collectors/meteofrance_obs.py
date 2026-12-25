@@ -370,6 +370,8 @@ class MeteoFranceObsCollector(BaseCollector[Package]):
             resp.raise_for_status()
             payload = resp.json()
             readings = parse_latest(payload)
+            if not readings:  # some 2,000 stations are in a package: an empty one is not the state of the network
+                raise ValueError("Météo-France station package: no reading could be read")
             if self.on_ground is not None:
                 try:
                     self.on_ground(parse_ground(payload))

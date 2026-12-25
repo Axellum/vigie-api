@@ -374,5 +374,7 @@ class MeteoFranceBRACollector(BaseCollector[BRAMassifBulletin]):
         if resp.status_code == 404:
             return BRAMassifBulletin(code, None, now_utc)
         resp.raise_for_status()
+        if not resp.content.strip():  # not the 404 of a massif without a bulletin: nothing says that there is none
+            raise ValueError("BRA answer is empty")
         bulletin = await clock.run_blocking(parse_bra_xml, resp.content, now_utc)
         return BRAMassifBulletin(code, bulletin, now_utc)

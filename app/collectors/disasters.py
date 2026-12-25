@@ -22,7 +22,7 @@ import httpx
 
 from app import clock
 from app.attribution import credit_text
-from app.collectors.base import BaseCollector, Fetched, optional_float, parse_iso_utc, short_title
+from app.collectors.base import BaseCollector, Fetched, listed_features, optional_float, parse_iso_utc, short_title
 from app.collectors.nhc import cyclone_key
 from app.collectors.tsunami import vtec_event_key
 from app.geo import geojson_to_shape
@@ -120,7 +120,7 @@ class GDACSCollector(BaseCollector[list[HazardAlert]]):
     async def _collect(self, client: httpx.AsyncClient, **kwargs: Any) -> list[HazardAlert]:
         resp = await self._get(client, self.FEED_URL, params=self.search_params(clock.wall()))
         resp.raise_for_status()
-        if resp.status_code == 204 or not resp.content.strip():
+        if resp.status_code == 204:
             return []  # GDACS answered: no event matches (not a failure)
         return self.parse_geojson(resp.json())
 
@@ -128,7 +128,8 @@ class GDACSCollector(BaseCollector[list[HazardAlert]]):
     def parse_geojson(payload: dict[str, Any]) -> list[HazardAlert]:
         """Parse the GDACS FeatureCollection into ``HazardAlert`` objects (current events only)."""
         alerts: list[HazardAlert] = []
-        features = payload.get("features") or []
+        features = listed_features(payload, "GDACS events")
+        ended = 0
 
         for feat in features:
             try:
@@ -136,6 +137,7 @@ class GDACSCollector(BaseCollector[list[HazardAlert]]):
                 # "iscurrent" is the string "true" / "false" in the search answer: an event GDACS no
                 # longer follows is not an active hazard. Absent: kept (older answers had no flag).
                 if str(props.get("iscurrent", "true")).strip().lower() == "false":
+                    ended += 1
                     continue
                 geom = feat.get("geometry") or {}
                 coords = geom.get("coordinates") or []
@@ -199,6 +201,8 @@ class GDACSCollector(BaseCollector[list[HazardAlert]]):
             except (ValueError, TypeError, KeyError):
                 continue
 
+        if len(features) > ended and not alerts:  # the types and the levels are asked for: none read is a changed format, not a calm world
+            raise ValueError(f"GDACS events: {len(features) - ended} current events, none understood")
         return alerts
 
 
@@ -316,7 +320,10 @@ class NOAANWSCollector(BaseCollector[list[HazardAlert]]):
         hazards = self.parse_alerts(payload)
         # The vigilances come from the same answer and are replaced only when an answer was read here, never by a
         # cached one: the hazards and the vigilances always describe the same moment.
-        self.last_vigilances = self.parse_vigilances(payload)
+        vigilances = self.parse_vigilances(payload)
+        if payload["features"] and not vigilances:  # only actual alerts are asked: none read is a changed format, not a calm country
+            raise ValueError(f"NWS alerts: {len(payload['features'])} alerts, none understood")
+        self.last_vigilances = vigilances
         return hazards
 
     async def fetch_vigilances(self) -> Fetched[list[Vigilance]]:
@@ -332,7 +339,7 @@ class NOAANWSCollector(BaseCollector[list[HazardAlert]]):
         An alert with no identifier is skipped; an unknown value stays ``None``.
         """
         vigilances: list[Vigilance] = []
-        for feat in (payload.get("features") or [])[:MAX_NWS_FEATURES]:
+        for feat in listed_features(payload, "NWS alerts")[:MAX_NWS_FEATURES]:
             try:
                 parsed = cls._parse_vigilance(feat)
             except (ValueError, TypeError, KeyError, AttributeError):
@@ -447,7 +454,7 @@ class NOAANWSCollector(BaseCollector[list[HazardAlert]]):
     def parse_alerts(cls, payload: dict[str, Any]) -> list[HazardAlert]:
         """Parse NOAA NWS GeoJSON / CAP alerts. NWS alerts carry no physical value: it stays unknown."""
         alerts: list[HazardAlert] = []
-        features = payload.get("features") or []
+        features = listed_features(payload, "NWS alerts")
 
         for feat in features[:40]:
             try:
