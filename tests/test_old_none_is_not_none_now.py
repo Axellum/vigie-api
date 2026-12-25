@@ -100,6 +100,9 @@ def test_no_restriction_read_days_ago_is_not_known_any_more(tmp_path: Path, sim_
     sim_clock.now = start + 7 * 24 * HOUR
     over = asyncio.run(api.get_drought_safe(*lyon))
     assert over is not None and (over.status, over.restrictions_in_force, over.stale) == ("unavailable", None, True)
+    route = asyncio.run(api.get_drought_zones(lat=lyon[0], lon=lyon[1])).model_dump()
+    assert (route["status"], route["restrictions_in_force"], route["fetched_age_s"]) == ("unavailable", None, 7 * 24 * HOUR)
+    assert {held["status"] for held in route["availability"].values()} == {"unavailable"}
 
 
 def test_the_forest_fire_danger_of_last_week_is_unavailable(sim_clock: SimClock) -> None:
@@ -121,8 +124,8 @@ def test_the_forest_fire_danger_of_last_week_is_unavailable(sim_clock: SimClock)
     assert danger()["status"] == "unavailable"
 
 
-@pytest.mark.parametrize(("hours", "until"), [(30, None), (2, 2)])
-def test_no_lightning_says_when_the_run_does_not_reach_a_day_ahead(hours: int, until: int | None) -> None:
+@pytest.mark.parametrize(("hours", "until"), [([*range(1, 31)], None), ([1, 2], 2), ([1, 2, *range(4, 31)], 2), ([3, 4], 0)])
+def test_no_lightning_says_when_the_run_does_not_reach_a_day_ahead(hours: list[int], until: int | None) -> None:
     now = 1_790_000_000 // HOUR * HOUR
     start = datetime.fromtimestamp(now - 24 * HOUR, tz=timezone.utc)
 
@@ -130,7 +133,7 @@ def test_no_lightning_says_when_the_run_does_not_reach_a_day_ahead(hours: int, u
         valid = datetime.fromtimestamp(to_utc, tz=timezone.utc)
         return BlockGrid(start, valid, 52.0, -5.0, 0.1, 0.1, 1, 120, 150, np.zeros((120, 150), dtype=np.float32))
 
-    run = LightningField(start, {now + i * HOUR: calm(now + i * HOUR) for i in range(1, hours + 1)})
+    run = LightningField(start, {now + i * HOUR: calm(now + i * HOUR) for i in hours})
     storms = storms_at(run, 48.0, 2.0, now, "x")
     assert storms is not None and storms.next_24h is None
     assert storms.model_dump().get("next_24h_until_utc") == (None if until is None else now + until * HOUR)

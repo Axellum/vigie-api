@@ -47,7 +47,7 @@ class Storms(BaseModel):
     )
     next_24h_until_utc: Optional[int] = Field(
         None,
-        description="the end of the last hour known, when the run held ends before the next 24 hours do: past it, nothing is known, and "
+        description="until when every hour is known, when one of the next 24 is missing (the run held ends before, or an hour could not be read): past it, "
         "`next_24h` null says nothing. Absent when the 24 hours are covered",
     )
     derived: list[str] = Field(

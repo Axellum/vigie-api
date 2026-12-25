@@ -196,6 +196,7 @@ from app.collectors.vigieau import (
     VigiEauCollector,
     VigiEauZonesResult,
     point_status_of,
+    result_now,
 )
 from app.collectors.vigieau import (
     filter_zones as filter_vigieau_zones,
@@ -2858,7 +2859,7 @@ class AggregatorService:
         else:
             fetched = await self.vigieau.fetch_commune(commune)
 
-        raw = fetched.value
+        raw = result_now(fetched)
         query["snapped_lat"] = raw.snapped_lat
         query["snapped_lon"] = raw.snapped_lon
         if raw.status in ("ambiguous_commune", "invalid_query"):
@@ -2869,6 +2870,7 @@ class AggregatorService:
                 note=raw.note,
                 ambiguous_water_types=list(raw.ambiguous_water_types),
                 stale=fetched.stale,
+                fetched_age_s=fetched.age_s if fetched.stale else None,
                 attribution=attribution,
             )
 
@@ -2894,6 +2896,7 @@ class AggregatorService:
             as_of=latest_vigieau_as_of(raw.availability),
             cell_part=cell_part,
             stale=fetched.stale,
+            fetched_age_s=fetched.age_s if fetched.stale else None,
             attribution=attribution,
         )
 

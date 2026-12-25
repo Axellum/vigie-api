@@ -39,7 +39,7 @@ from __future__ import annotations
 
 import logging
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import lru_cache
 from typing import Any, Literal, Optional, cast
 
@@ -390,16 +390,20 @@ def filter_zones(
     return out
 
 
+def result_now(fetched: Fetched[VigiEauZonesResult]) -> VigiEauZonesResult:
+    """What an answer says today: "no restriction" served since VigiEau failed and read more than ``NONE_STALE_MAX_AGE_S`` ago is not
+    known any more, for no type of water (a restriction read then stays: the caller gives its age)."""
+    result = fetched.value
+    if not fetched.stale or result.status != "confirmed_none" or (fetched.age_s or 0) <= NONE_STALE_MAX_AGE_S:
+        return result
+    unknown = {water: held.model_copy(update={"status": "unavailable"}) for water, held in result.availability.items()}
+    return replace(result, status="unavailable", availability=unknown)
+
+
 def point_status_of(fetched: Fetched[VigiEauZonesResult]) -> DroughtStatus:
-    """``to_point_status`` of an answer that may be an old one: it then says so, and "no restriction" read more than
-    ``NONE_STALE_MAX_AGE_S`` ago is not known any more (a restriction read then stays, with its age)."""
-    status = to_point_status(fetched.value)
-    if not fetched.stale:
-        return status
-    update: dict[str, Any] = {"stale": True, "fetched_age_s": fetched.age_s}
-    if status.status == "confirmed_none" and (fetched.age_s or 0) > NONE_STALE_MAX_AGE_S:
-        update.update(status="unavailable", restrictions_in_force=None)
-    return status.model_copy(update=update)
+    """``to_point_status`` of what an answer says today (``result_now``), with its age when it is an old one."""
+    status = to_point_status(result_now(fetched))
+    return status.model_copy(update={"stale": True, "fetched_age_s": fetched.age_s}) if fetched.stale else status
 
 
 def to_point_status(result: VigiEauZonesResult) -> DroughtStatus:
