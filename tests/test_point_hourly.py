@@ -799,7 +799,8 @@ async def test_france_gateway_populates_hourly_and_pressure_history_without_fabr
         return httpx.Response(200, json=gateway_now() if "current" in request.url.params else daily_with_hourly)
 
     gateway = Provider(answer=gw_answer)
-    public = forecast_provider()
+    public_hourly = _open_meteo_hourly_payload(base_utc=BASE_UTC, offset_s=7200, include_uv_and_prob=False)["hourly"]
+    public = forecast_provider({**samples.open_meteo_payload(), "hourly": public_hourly})
     service = make_service(
         tmp_path / "fr.db",
         open_meteo=OpenMeteoCollector(http_client=public.client()),

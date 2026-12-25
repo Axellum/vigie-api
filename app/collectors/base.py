@@ -101,6 +101,15 @@ def parse_iso_utc(value: Any) -> Optional[int]:
     return int(parsed.timestamp())
 
 
+def listed_features(payload: Any, what: str) -> list[Any]:
+    """The ``features`` of a GeoJSON collection, possibly none. Raises ``ValueError`` when the answer has no such list (``{}``, an
+    error in JSON): it says nothing of the hazards, and read as "none" it would replace the last answer that was read."""
+    features = payload.get("features") if isinstance(payload, dict) else None
+    if not isinstance(features, list):
+        raise ValueError(f"{what}: the answer has no list of features")
+    return features
+
+
 def http_date_to_epoch(value: Optional[str]) -> Optional[float]:
     """Convert an HTTP date (``Expires``, ``Date``, ``Last-Modified``) to epoch seconds, or ``None``."""
     if not value:

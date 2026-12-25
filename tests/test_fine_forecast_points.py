@@ -144,6 +144,7 @@ def _distinct_grenoble_gateway() -> Provider:
 def _december_public_provider() -> Provider:
     payload = samples.open_meteo_payload()
     payload["daily"]["time"] = [f"2026-12-{day:02d}" for day in range(19, 24)]
+    payload["hourly"] = {"time": ["2026-12-19T12:00"], "temperature_2m": [9.0]}
     return forecast_provider(payload)
 
 

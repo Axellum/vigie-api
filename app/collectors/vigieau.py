@@ -319,6 +319,8 @@ def parse_zones_v2_payload(
     """Parse a JSON object from ``GET /api/zones/v2``."""
     if not isinstance(payload, dict):
         raise ValueError("VigiEau /api/zones/v2 returned a non-object JSON payload")
+    if "zones" not in payload and "availability" not in payload:
+        raise ValueError("VigiEau /api/zones/v2 returned neither zones nor availability")
     availability = parse_availability(payload.get("availability"))
     raw_zones = payload.get("zones")
     if raw_zones is None:

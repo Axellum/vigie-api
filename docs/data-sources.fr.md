@@ -272,6 +272,14 @@ depuis Internet, comme `POST /v1/zones` et `POST /v1/simulate`, donc placez l'in
 
 Les mailles des 600 villes les plus peuplées de la liste ci-dessus sont aussi lues d'avance pour `GET /v1/points`, depuis l'Open-Meteo auto-hébergé et la passerelle seulement, jamais l'API publique ni MET Norway ([ADR 0087](decisions/0087-points-of-the-main-towns-read-ahead.md) (en anglais)) : un passage toutes les 14 minutes, seulement quand un client a demandé `/v1/points` dans le dernier jour et que l'instance a son propre Open-Meteo. Un passage relit ce qui a expiré (la partie « maintenant » toutes les 15 minutes, la partie journalière toutes les heures, la partie horaire toutes les 6 heures) : environ 600 requêtes de la partie « maintenant » par passage, et environ 3 300 requêtes par heure en tout avec les deux autres parties (600 mailles x 4,3 passages de la partie « maintenant », 600 de la partie journalière, environ 100 de la partie horaire), toutes vers notre propre instance, aucune dans le quota public.
 
+## Brouillard mesuré par une station proche
+
+`measured_fog` de `GET /v1/point` ([ADR 0123](decisions/0123-fog-measured-by-a-near-station.md) (en anglais) ; `app/services/measured_fog.py`)
+lit la visibilité (`vv`) du paquet de 6 minutes de Météo-France, celui d'où vient déjà le vent des stations, lu au plus une fois toutes les 6 minutes pour tous.
+Environ 157 de ses 1 830 stations la donnent, jamais sous 100 m. La station utilisable la plus proche est retenue : 20 km au plus,
+50 m d'altitude d'écart au plus avec le lieu, 30 minutes au plus, un air assez humide pour du brouillard, une valeur qui n'est pas
+figée. C'est une mesure à la station, pas une prévision.
+
 ## Vigilances météo officielles
 
 Les vigilances des services nationaux, relayées par `GET /v1/vigilances` avec leurs mots intacts (le modèle
@@ -754,7 +762,7 @@ Les requêtes sont celles d'un jour où tous les modèles répondent. Un modèle
 `VIGIE_TEMPERATURE_MEAN_SHADOW=1` calcule, quatre fois par jour, la température de chaque heure des cinq jours suivants aux mêmes 279 stations, comme la moyenne de sept modèles, et la garde à côté de celle qui est servie
 ([ADR 0124](decisions/0124-the-temperature-as-the-mean-of-seven-models-in-shadow.md) (en anglais) ; `app/services/temperature_mean_shadow.py`). Aucune requête à un fournisseur : les deux serveurs sont ceux de l'instance. L'Open-Meteo doit copier la température de trois modèles de plus :
 AIFS du centre européen (`ecmwf_aifs025_single`, CC BY 4.0), GEM du Canada (`cmc_gem_gdps_15km`, [licence d'Environnement et Changement climatique Canada](https://eccc-msc.github.io/open-data/en/licence/)) et le modèle mondial britannique
-(`ukmo_global_deterministic_10km`, CC BY-SA : au propriétaire de décider avant de le copier). `VIGIE_TEMPERATURE_MEAN_MODELS` change la liste.
+(`ukmo_global_deterministic_10km`, CC BY-SA : son crédit et la même licence suivent ce qui en est tiré, si c'est un jour servi). `VIGIE_TEMPERATURE_MEAN_MODELS` change la liste.
 
 | Source | Ce qui est lu | Fréquence | Requêtes |
 | --- | --- | --- | --- |

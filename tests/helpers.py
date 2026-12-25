@@ -136,6 +136,8 @@ def forecast_provider(payload: Optional[dict[str, Any]] = None) -> Provider:
         asked = request.url.params
         body: dict[str, Any] = {"utc_offset_seconds": full.get("utc_offset_seconds")}
         body.update({block: full[block] for block in ("current", "minutely_15", "daily") if block in asked})
+        if "past_hours" in asked and "models" not in asked and "hourly" in full:  # the hourly part, when the payload has one
+            body["hourly"] = full["hourly"]
         return httpx.Response(200, json=body)
 
     return Provider(answer=answer)

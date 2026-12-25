@@ -237,11 +237,11 @@ async def check_emsc_regional(client: httpx.AsyncClient) -> Result:
 
 
 async def check_gdacs(client: httpx.AsyncClient) -> Result:
-    """GDACS: HTTP 204 (or an empty body) is a valid answer; otherwise the current events must be understood."""
+    """GDACS: HTTP 204 is a valid answer; otherwise the current events must be understood."""
     collector = GDACSCollector()
     resp = await collector._get(client, collector.FEED_URL, params=collector.search_params(clock.wall()))
     resp.raise_for_status()
-    if resp.status_code == 204 or not resp.content.strip():
+    if resp.status_code == 204:
         return Result("gdacs_global", "empty", f"HTTP {resp.status_code}: no event matches")
     payload = resp.json()
     features = _features(payload)

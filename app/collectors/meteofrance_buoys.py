@@ -196,4 +196,7 @@ class MeteoFranceBuoysCollector(BaseCollector[Records]):
         resp.raise_for_status()
         if len(resp.content) > MAX_BYTES:
             raise ValueError(f"Météo-France DPObs bouees answer exceeds {MAX_BYTES} bytes")
-        return parse_buoys(resp.json())
+        records = parse_buoys(resp.json())
+        if not records:  # the last records, each with its time, are kept instead
+            raise ValueError("Météo-France DPObs bouees answer: no buoy could be read")
+        return records

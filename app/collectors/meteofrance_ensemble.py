@@ -119,6 +119,8 @@ def parse_gateway_probabilities(payload: Any) -> RawProbabilities:
     """The blocks of a gateway answer. ``ValueError`` when it is not these models' or a value cannot be read or is impossible."""
     if not isinstance(payload, dict):
         raise ValueError("gateway answer is not an object")
+    if "arome" not in payload and "arpege" not in payload:
+        raise ValueError("gateway answer has no block of probabilities")
     short = _parse_block(payload.get("arome"), SHORT_MODEL, 3, SHORT_KEYS)
     long = _parse_block(payload.get("arpege"), LONG_MODEL, 24, LONG_KEYS)
     return RawProbabilities(short, long)

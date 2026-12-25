@@ -515,6 +515,9 @@ class Upstream:
             for block in ("current", "minutely_15", "daily"):
                 if block in params:
                     payload[block] = full[block]
+            if "past_hours" in params:  # the hourly part: an answer without an hour would be a failure
+                times = self._gfs_freezing_levels(full["utc_offset_seconds"], params)["hourly"]["time"]
+                payload["hourly"] = {"time": times, "temperature_2m": [15.0] * len(times)}
             return payload
         if source == "open_meteo_aqi":
             return {"current": {"european_aqi": 31, "us_aqi": 42, "pm10": 14.0, "pm2_5": 8.0, "uv_index": 3.0, "dust": 1.0}}
