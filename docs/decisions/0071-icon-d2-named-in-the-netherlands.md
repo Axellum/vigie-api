@@ -70,7 +70,44 @@ compared there. The same test in the south of England (London Heathrow, Southamp
 ## Not verified
 
 - The German strip of the box: a German cell is not in the Netherlands (Emden and Kleve were checked) unless it lies within about 2 km of
-  the border. ICON-D2 there was not measured against `best_match`.
+  the border. ICON-D2 there was not measured against `best_match` (measured since: see the amendment below).
 - The north of the country (Groningen, the islands) and the sea: no airport there was measured.
 - The other seasons, the rain and the UV: only the temperature and the wind were scored, over 21 days of November.
 - How the public API's `best_match` behaves today in the Netherlands, outside its archive of past runs.
+
+## Amendment (2026-12-25): the west of Germany too
+
+Open-Meteo 1.8.0's `best_match` takes its branch for the Netherlands and Belgium on every point from 49.35 to 53.79 degrees north
+and 2.19 to 7.66 degrees east, whatever the country (`ForecastapiController.swift`). On our instance that branch gives ECMWF IFS:
+at Muenster, Dortmund and Emden, temperature and rain were equal to `models=ecmwf_ifs` at all 96 hours compared. It also reads no
+quarter-hour model, so the four amounts of 15 minutes were the rain of the hour cut in four. East of the branch (Osnabrueck,
+Hanover) `best_match` is ICON-D2 to the hundredth. South of 51.5 degrees the box of PIAF covers the Germans of the branch, so the
+users concerned are those north of it: Muenster, the Emsland and East Frisia.
+
+**Quarter hours.** Read on our instance on 2026-12-25, after the sync of ICON-D2's quarter hours was repaired (vigie-meteo#77), at
+ten points of that strip over four days: 208 rainy hours of `best_match` out of 208 had four identical quarters, against 11 out of
+205 with ICON-D2 asked by its name.
+
+**Temperature and wind**, the same measure as above against the METAR of four German airports (Weeze EDLV and Emden EDWE, in the
+strip; Dortmund EDLW, at the edge of the box of PIAF; Muenster-Osnabrueck EDDG, just east of the branch), from 3 to 23 December 2026
+(21 days), ICON-D2 against IFS 9 km (`ecmwf_ifs`), mean absolute error:
+
+| Over the four airports | Hours | ICON-D2 (bias) | IFS (bias) | ICON-D2 minus IFS [90 %] |
+| --- | --- | --- | --- | --- |
+| Temperature, J0, °C | 2,016 | 0.44 (-0.14) | 0.70 (-0.29) | -0.26 [-0.32, -0.21] |
+| Temperature, J1, °C | 2,016 | 0.82 (-0.31) | 0.98 (-0.41) | -0.15 [-0.26, -0.05] |
+| Wind, J0, km/h | 2,015 | 2.70 (-0.44) | 3.14 (+1.05) | -0.44 [-0.63, -0.25] |
+| Wind, J1, km/h | 2,015 | 3.02 (-0.10) | 3.31 (+1.08) | -0.29 [-0.51, -0.07] |
+
+Per airport, the temperature is better at J0 at all four, and worse at none at J1 (Emden +0.03 [-0.10, +0.16]); the wind is worse
+only at Dortmund at J0 (+0.35 km/h, 0.19 knot, under the 0.3 knot of the rule). The rain (the hour's rain of at least 0.1 mm
+against a METAR reporting rain or drizzle) is a tie: critical success index 0.42 against 0.39 at J0, 0.38 against 0.40 at J1. By
+the rule written above, ICON-D2 is adopted.
+
+**Decision.** The German cells of the branch are asked of ICON-D2 by its name too, in the same parts and with the same fallbacks as
+the Dutch ones (`ICON_D2_WESTERN_GERMANY`). Its box is the branch itself, so that a German point outside it, which already gets
+ICON-D2, is not asked twice. If the branch of `best_match` moves in a later Open-Meteo, the box has to move with it.
+
+**Not verified.** The measure is 21 days of December, at four airports of which two are in the strip; the other seasons, and the
+rain by quarter hours against gauges, were not measured.
+
