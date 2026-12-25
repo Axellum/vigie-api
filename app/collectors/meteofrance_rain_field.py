@@ -51,6 +51,8 @@ import numpy as np
 
 from app import clock
 from app.collectors.arome_open_data import TOTAL_PRECIPITATION, SecondWay
+from app.collectors.base import CollectorUnavailableError
+from app.collectors.budget import BudgetExhaustedError
 from app.collectors.grib import DECODE_LOCK, split_messages
 from app.collectors.map_frames import (
     HourlyMapCollector,
@@ -132,6 +134,7 @@ LEVELS: tuple[RainLevel, ...] = (
     RainLevel("france", "AROME", "arome/1.0/wcs/MF-NWP-HIGHRES-AROME-0025-FRANCE-WCS", 3, 2.0, 51, 2, 5.0),
 )
 LEVEL_IDS = tuple(level.id for level in LEVELS)
+FRANCE = LEVELS[-1]
 
 
 def rain_field_key_from_env(env: Optional[Mapping[str, str]] = None) -> tuple[Optional[str], Optional[str]]:
@@ -522,7 +525,28 @@ class MeteoFranceRainFieldCollector(HourlyMapCollector):
         grid = await clock.run_blocking(decode_accumulated_hour, total, before)
         return await self._image(level, run, valid, grid)
 
+    async def hour_over_france(self, run: datetime, valid: datetime) -> RainGrid:
+        """The rain of the hour ending at ``valid`` in a run of AROME, from the portal, for a calculation: the map and its circuit breaker stay as they are.
+
+        ``RunMissingError`` when the run does not have it (yet); ``CollectorUnavailableError``, and nothing sent, while the circuit is open."""
+        if not self._can_attempt_network("field"):
+            raise CollectorUnavailableError("circuit breaker open")
+        self.reads_total += 1  # a read outside ``_upstream``: counted here for the history (ADR 0069)
+        try:
+            return await self._portal_grid(self._http_client(), FRANCE, run, valid)
+        except RunMissingError:
+            raise
+        except BudgetExhaustedError:
+            self.budget_refusals += 1
+            raise
+        except Exception as exc:
+            self._note_made_up_failure(f"{type(exc).__name__}: {exc}")
+            raise
+
     async def _portal_frame(self, client: httpx.AsyncClient, level: RainLevel, run: datetime, valid: datetime) -> RainFrameImage:
+        return await self._image(level, run, valid, await self._portal_grid(client, level, run, valid))
+
+    async def _portal_grid(self, client: httpx.AsyncClient, level: RainLevel, run: datetime, valid: datetime) -> RainGrid:
         query = [
             ("service", "WCS"),
             ("version", "2.0.1"),
@@ -537,11 +561,16 @@ class MeteoFranceRainFieldCollector(HourlyMapCollector):
             raise RunMissingError(f"{level.id}: run {run_stamp(run)} lacks {valid:%Y-%m-%d %H} UTC (HTTP {response.status_code})")
         response.raise_for_status()
         grid = await clock.run_blocking(decode_precipitation, response.content)
-        return await self._image(level, run, valid, grid)
+        self._check_hour(level, run, valid, grid)
+        return grid
 
-    async def _image(self, level: RainLevel, run: datetime, valid: datetime, grid: RainGrid) -> RainFrameImage:
+    @staticmethod
+    def _check_hour(level: RainLevel, run: datetime, valid: datetime, grid: RainGrid) -> None:
         if grid.run != run or grid.valid != valid:
             raise ValueError(
                 f"{level.id}: the file is of run {grid.run:%Y-%m-%d %H} UTC valid {grid.valid:%Y-%m-%d %H} UTC, not the one asked"
             )
+
+    async def _image(self, level: RainLevel, run: datetime, valid: datetime, grid: RainGrid) -> RainFrameImage:
+        self._check_hour(level, run, valid, grid)
         return await clock.run_blocking(make_rain_image, level, grid)

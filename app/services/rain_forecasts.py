@@ -50,18 +50,19 @@ NAMES = (
 
 @dataclass(frozen=True)
 class Forecast:
-    """One run of a model, on the blocks. ``quarters[k]`` is the rain (mm) from ``run + k`` to ``run + k + 1`` quarters of an hour."""
+    """One run of a model, on the blocks. ``quarters[k]`` is the rain (mm) from ``run + k`` to ``run + k + 1`` quarters of an hour, or hours when ``step_s`` says so."""
 
-    run: int  # UTC seconds
+    run: int  # UTC seconds: the start of the first step
     quarters: np.ndarray  # (steps, *SHAPE); NaN where the model says nothing
+    step_s: int = QUARTER_S
 
     def __post_init__(self) -> None:
         if self.quarters.ndim != 3 or self.quarters.shape[1:] != SHAPE:
             raise ValueError(f"unexpected blocks of a rain forecast: {self.quarters.shape}")
 
     def between(self, start: int, end: int) -> Optional[np.ndarray]:
-        """The rain (mm) between two moments, the quarters of an hour they cut taken in proportion; ``None`` when the run does not hold them all."""
-        first, last = (start - self.run) / QUARTER_S, (end - self.run) / QUARTER_S
+        """The rain (mm) between two moments, the steps they cut taken in proportion; ``None`` when the run does not hold them all."""
+        first, last = (start - self.run) / self.step_s, (end - self.run) / self.step_s
         if first < 0 or last > len(self.quarters):
             return None
         total = np.zeros(SHAPE)

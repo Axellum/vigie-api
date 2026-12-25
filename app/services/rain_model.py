@@ -180,7 +180,7 @@ class Trees:
         return 1 / (1 + np.exp(-self.total(x)))
 
 
-@lru_cache(maxsize=5)  # this one, the ones of rain_aloft.py and of rain_forecasts.py, and the two steps of rain_together.py
+@lru_cache(maxsize=6)  # this one, the ones of rain_aloft.py, of rain_forecasts.py and of rain_six_hours.py, and the two steps of rain_together.py
 def load_model(path: Path = MODEL_FILE, targets: tuple[str, ...] = TARGETS) -> dict[str, Trees]:
     with np.load(path, allow_pickle=False) as z:
         names = ("roots", "feature", "threshold", "missing_left", "left", "right", "value")

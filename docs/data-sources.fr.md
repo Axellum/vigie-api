@@ -693,6 +693,15 @@ Aucune source nouvelle :
 ([ADR 0117](decisions/0117-the-three-additions-at-once-in-the-learned-rain.md) (en anglais) ; `app/services/rain_together.py` ; `app/data/rain-model-together.md`). Il demande les trois autres et n'ajoute aucune requête :
 l'évolution des averses tient en 12 nombres par pluviomètre, dans le fichier que la passerelle donne déjà.
 
+`VIGIE_RAIN_SIX_HOURS_SHADOW=1`, avec les deux prévisions ci-dessus, prolonge le calcul jusqu'à 6 heures, dans les mêmes fichiers
+([ADR 0118](decisions/0118-the-learned-rain-up-to-six-hours.md) (en anglais) ; `app/services/rain_six_hours.py`, `app/services/hourly_ahead.py` ; `app/data/rain-model-six-hours.md`) :
+
+| Source | Ce qui est lu | Fréquence | Volume |
+| --- | --- | --- | --- |
+| **ICON-D2-RUC du DWD** (`dwd_rain_forecast`) | Les quarts d'heure des mêmes calculs, de 4 heures à 9 heures et demie | Chaque calcul, une fois ses quatre premières heures lues : 23 requêtes de plus, 936 par jour en tout | Environ 250 Mo de plus par jour ; 16 Mo par calcul en mémoire au lieu de 7 |
+| **Passerelle vigie-meteo** (`meteofrance_radar`) | `GET /v1/shortterm/grid` : les deux dernières heures des mêmes calculs d'AROME-PI | La même, 8 requêtes de plus | Aucune requête à Météo-France ; 10 Mo par calcul en mémoire au lieu de 7 |
+| **AROME 0,025 degré de Météo-France** (`meteofrance_rain_field`), le WCS que lit la carte de pluie prévue | La pluie de chaque heure que regardent les prochaines images, de 1 heure et demie à 7 heures après elles | Huit heures à l'arrivée d'un calcul, 3 heures et demie à 4 heures après la sienne, puis une par heure jusqu'au calcul suivant, 3 heures plus tard : environ 90 requêtes par jour, espacées et comptées avec celles des cartes ; de nouveau cinq minutes plus tard quand une heure n'est pas encore publiée | 9 Mo en mémoire au plus |
+
 ## Minimum appris des prochains jours en France (calculé en ombre, éteint par défaut, montré à personne)
 
 `VIGIE_DAILY_MINIMUM_SHADOW=1` calcule, quatre fois par jour, la température la plus basse de chacun des trois jours suivants à 279 stations publiques

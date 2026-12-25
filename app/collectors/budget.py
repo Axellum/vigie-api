@@ -164,8 +164,8 @@ QUOTAS: dict[str, Quota] = {
     # requests every 5 minutes (576 a day), one every 2 minutes while it fails, and those a closed connection makes ask again.
     "dwd_lightning": Quota("dwd-geoserver", (Limit(DAY_S, 1500),), "https://github.com/Axellum/vigie-api/blob/main/SOURCES.md"),
     # The rain of ICON-D2-RUC on the same open data server as the reports above, which publishes no number (README read again 2026-12-24). A ceiling
-    # of ours: 16 files a run, 24 runs a day (384), and those of a read cut short, asked again five minutes later or more.
-    "dwd_rain_forecast": Quota("dwd-opendata-icon", (Limit(DAY_S, 1000),), "https://github.com/Axellum/vigie-api/blob/main/SOURCES.md"),
+    # of ours: 16 files a run, 24 runs a day (384), 23 more a run with the six hours (936 in all), and those of a read cut short, asked again five minutes later or more.
+    "dwd_rain_forecast": Quota("dwd-opendata-icon", (Limit(DAY_S, 2000),), "https://github.com/Axellum/vigie-api/blob/main/SOURCES.md"),
     # NOAA's archive on AWS publishes no number (https://registry.opendata.aws/noaa-gfs-bdp-pds/, read 2026-12-23). A ceiling of ours: 28 hours a
     # day at 16 requests (448), and those that fail, asked again every five minutes.
     "noaa_gfs": Quota("noaa-gfs-aws", (Limit(DAY_S, 1500),), "https://github.com/Axellum/vigie-api/blob/main/SOURCES.md"),

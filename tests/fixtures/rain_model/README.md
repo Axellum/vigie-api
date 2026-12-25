@@ -19,3 +19,6 @@ the place nor the hour; `expected_chances`: the probabilities given by scikit-le
 `reference-together.npz`, for the calculation told of everything at once (ADR 0117). `moment_change`: the 12 numbers of the gateway at the moment above, worked out by SciPy; `moment_chances`: the four
 probabilities of the first step there. Then 400 cases drawn from the learning of the second step, without the place nor the hour. `inputs`: the 114 inputs of the first step (68, 34 and 12); `age_s`, `french`, `german`: the age
 of the forecasts and what they say around the place; `expected_first`, `expected`: the probabilities of the two steps. All of them given by scikit-learn.
+
+`reference-six-hours.npz`, for the chances from 90 minutes to 6 hours (ADR 0118): for each of the five windows, 60 cases drawn from the learning, fifteen of them among the wettest. `inputs_<window>`: the inputs of
+`rain_six_hours.py`, without the name nor the position of the gauge; `expected_<window>`: the probabilities given by scikit-learn.
