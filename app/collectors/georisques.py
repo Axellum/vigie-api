@@ -42,6 +42,7 @@ SITES_PAGE_SIZE = 1000
 SITES_MAX_PAGES = 3
 # A place's report is kept a week: the risks of a commune change with a decree or a new map, not by the hour.
 TTL_S = 7 * 86_400
+OUTSIDE = object()  # what ``_json`` gives for a position Géorisques has no report for (404), never for an answer it cannot read
 POSITION_DECIMALS = 4  # about 10 m: the report has a status at the address
 
 # The keys of the report, in the order Géorisques gives them, and the identifier Vigie uses.
@@ -279,9 +280,9 @@ class GeorisquesCollector(BaseCollector[PlaceRisks]):
     async def _json(self, client: httpx.AsyncClient, path: str, params: dict[str, str]) -> Any:
         response = await self._get(client, API + path, params=params)
         if response.status_code == 404 and path == "resultats_rapport_risque":
-            return None  # no report for the position: an answer, not a failure of the provider
+            return OUTSIDE  # no report for the position: an answer, not a failure of the provider
         response.raise_for_status()
-        if not response.content.strip():
+        if path != "resultats_rapport_risque" and not response.content.strip():
             return None  # ``rga`` answers 200 with an empty body where there is no map
         return response.json()
 
@@ -289,7 +290,7 @@ class GeorisquesCollector(BaseCollector[PlaceRisks]):
         lat, lon = float(kwargs["lat"]), float(kwargs["lon"])
         latlon = f"{lon:.{POSITION_DECIMALS}f},{lat:.{POSITION_DECIMALS}f}"
         report = await self._json(client, "resultats_rapport_risque", {"latlon": latlon})
-        if report is None:
+        if report is OUTSIDE:
             return PlaceRisks(None, None, [], [], outside=True)
         name, insee, natural, technological = parse_report(report)
         clay_code, clay_text = parse_clay(await self._json(client, "rga", {"latlon": latlon}))
