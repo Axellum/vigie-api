@@ -22,11 +22,12 @@ from typing import Any, Literal, Optional
 
 import httpx
 
-from app.collectors.base import SELF_HOSTED_CONNECTION, BaseCollector
+from app.collectors.base import SELF_HOSTED_CONNECTION, BaseCollector, CollectorUnavailableError, Fetched
 
 PROVIDER_ID = "meteofrance_forests"
 SOURCE_MODEL = "meteofrance-forests"
 TTL_SECONDS = 600
+STALE_MAX_AGE_S = 24 * 3600
 DEPARTMENT_RE = re.compile(r"^(\d{2}|2A|2B)$")
 
 
@@ -97,8 +98,12 @@ class MeteoFranceForestsCollector(BaseCollector[ForestsDepartment]):
         response.raise_for_status()
         return parse_gateway_forests(response.json(), department)
 
-    async def fetch_department(self, department: str) -> ForestsDepartment:
-        """The danger of a department; raises when the gateway cannot give it (the caller says ``unavailable``)."""
+    async def fetch_department(self, department: str) -> Fetched[ForestsDepartment]:
+        """The danger of a department; raises when the gateway cannot give it (the caller says ``unavailable``), or gave it more than
+        ``STALE_MAX_AGE_S`` ago: a new map is published every day, and a season begins."""
         if not DEPARTMENT_RE.match(department):
             raise ValueError("a department code is two digits, 2A or 2B")
-        return await self.fetch(f"forests:{department}", department=department)
+        fetched = await self.fetch_ex(f"forests:{department}", department=department)
+        if fetched.stale and (fetched.age_s or 0) > STALE_MAX_AGE_S:
+            raise CollectorUnavailableError(f"{self.name}: the answer held is too old")
+        return fetched

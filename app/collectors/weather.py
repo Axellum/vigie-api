@@ -86,6 +86,7 @@ from app.models.schemas import (
 # Every forecast is asked for this length and cached once per position; the shorter profiles (the
 # compact ones, 5 days) slice the answer, so the number of days is not part of the cache key.
 MAX_FORECAST_DAYS = 14
+CLOUDS_STALE_MAX_AGE_S = 6 * 3600  # the clouds of a night, given without their age: not from an older answer than this (ours)
 NOWCAST_STEP_S = 900  # a step of ``minutely_15``
 DEFAULT_OPEN_METEO_FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
 
@@ -779,12 +780,16 @@ class OpenMeteoCollector(BaseCollector[dict[str, Any]]):
         """The hourly cloud cover of the next 48 hours near the coordinates, and the local UTC offset: the "daily" part alone.
 
         A place that ``/v1/point`` already asked for costs nothing more; the "now" part is not asked. An expired entry is served
-        when the provider fails (``allow_stale_on_error``); with nothing cached the error is raised.
+        when the provider fails, for ``CLOUDS_STALE_MAX_AGE_S`` at most (nothing in the answer says its age); past it, or with nothing
+        cached, the error is raised.
         """
         s_lat, s_lon = snap_to_grid(lat, lon, self.grid_deg)
-        daily = await self.fetch(
+        fetched = await self.fetch_ex(
             self.cache_keys_for(lat, lon)[1], lat=s_lat, lon=s_lon, part="daily", ttl_seconds=self.DAILY_TTL_SECONDS
         )
+        if fetched.stale and (fetched.age_s or 0) > CLOUDS_STALE_MAX_AGE_S:
+            raise CollectorUnavailableError(f"{self.name}: the clouds held are too old")
+        daily = fetched.value
         return list(daily.get("hourly_cloud_cover", [])), daily.get("utc_offset_s")
 
     async def fetch_daily(self, lat: float, lon: float, elevation_m: Optional[int] = None) -> dict[str, Any]:

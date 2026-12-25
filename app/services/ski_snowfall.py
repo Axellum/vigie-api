@@ -72,6 +72,7 @@ BATCH_SIZE = 100
 CONCURRENCY = 2
 REFRESH_S = 3600.0
 STALE_S = 3 * 3600.0
+SUMMARY_MAX_AGE_S = 24 * 3600.0  # the snow summary, which starts no read, gives a reading this long, with its time
 TIMEOUT_S = 60.0
 SNOW_HOUR_CM = 0.1  # an hour with less is not "snowing" for `snow_from_utc` and `snow_until_utc` (the app shows "—" below 0.1)
 CACHE_CONTROL = "public, max-age=300, stale-while-revalidate=3600"
@@ -397,7 +398,8 @@ class SkiSnowfallService:
         return self._body, self._etag
 
     def latest_if_ready(self) -> tuple[Optional[dict[str, Reading]], Optional[str], tuple[str, ...]]:
-        """Return cached ``(readings_by_area_id, etag, credit_keys)`` purely from memory, without starting a refresh."""
+        """Return cached ``(readings_by_area_id, etag, credit_keys)`` purely from memory, without starting a refresh; a
+        reading older than ``SUMMARY_MAX_AGE_S`` is left out: the 24 hours it told are over."""
         if self._generated_utc is None or not self._readings:
             return None, None, ()
         stale = self._is_stale(clock.wall())
@@ -405,6 +407,7 @@ class SkiSnowfallService:
             self._body = self._serialize(stale)
             self._body_stale = stale
             self._etag = etag_of(self._body)
+        now = clock.wall()
         by_area_id: dict[str, Reading] = {}
         sources_used: set[str] = set()
         for area in self.areas:
@@ -412,7 +415,7 @@ class SkiSnowfallService:
             if source is None:
                 continue
             reading = self._readings.get((source, self.node_of[area.id]))
-            if reading is not None:
+            if reading is not None and now - reading.read_utc <= SUMMARY_MAX_AGE_S:
                 by_area_id[area.id] = reading
                 sources_used.add(reading.source)
         credits = tuple(key for source in sorted(sources_used) for key in SOURCE_CREDITS[source])

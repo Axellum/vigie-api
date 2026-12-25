@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Literal, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, SerializerFunctionWrapHandler, model_serializer
 
 StormLevel = Literal["none", "possible", "likely", "strong"]
 
@@ -45,9 +45,21 @@ class Storms(BaseModel):
     next_24h: Optional[StormSpan] = Field(
         None, description="the hours of the next 24 at `possible` or above; null when none is (the model forecasts no lightning around the point)"
     )
+    next_24h_until_utc: Optional[int] = Field(
+        None,
+        description="until when every hour is known, when one of the next 24 is missing (the run held ends before, or an hour could not be read): past it, "
+        "`next_24h` null says nothing. Absent when the 24 hours are covered",
+    )
     derived: list[str] = Field(
         default_factory=lambda: ["lightning_per_100km2", "level", "next_24h"],
         description="the fields worked out by this API: the unit (per 100 km2 instead of per km2), the largest value of the area, the levels",
     )
     attribution: str
     note: str = Field(description="what this is and is not")
+
+    @model_serializer(mode="wrap")
+    def _until_only_when_short(self, handler: SerializerFunctionWrapHandler):  # no return type: the JSON schema stays the model's
+        data = handler(self)
+        if isinstance(data, dict) and self.next_24h_until_utc is None:
+            data.pop("next_24h_until_utc", None)
+        return data

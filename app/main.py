@@ -3225,7 +3225,7 @@ async def get_sky_aurora(
     description=(
         "SWPC's OVATION aurora forecast (30 to 90 minutes ahead, both hemispheres) as RFC 7946 bands: each feature holds the grid "
         "cells whose value is in `[min, max)`. The values are SWPC's (an intensity, from which SWPC says a viewing probability in % "
-        "can be derived linearly); the levels of the bands are ours. Empty when SWPC could not be read and nothing is cached."
+        "can be derived linearly); the levels of the bands are ours. Empty when SWPC could not be read and the copy held, if any, is more than 6 hours old."
     ),
 )
 async def get_sky_aurora_geojson() -> AuroraOvalCollection:
@@ -3538,7 +3538,8 @@ AVALANCHE_DESCRIPTION = (
     "where some long texts stay in Norwegian as NVE wrote them). "
     "The source is chosen offline in this order: SLF, Euregio, Météo-France, NVE. Coordinates outside verified coverage return "
     "`status: outside_coverage` with zero upstream calls. "
-    "Expired/off-season bulletins are excluded by default (`status: confirmed_none`) unless `include_expired=true`."
+    "Expired/off-season bulletins are excluded by default (`status: confirmed_none`) unless `include_expired=true`; when the source is out and no bulletin of its last answer is "
+    "in force any more, `status` is `unavailable`."
 )
 
 

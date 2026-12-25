@@ -27,7 +27,7 @@ from collections import OrderedDict
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import TYPE_CHECKING, Any, Optional
+from typing import TYPE_CHECKING, Any, Generic, Optional, Protocol, TypeVar
 
 import httpx
 
@@ -77,6 +77,14 @@ _BOUNDS = (0.01, 0.99)
 RUN_AGE_H = 15.0
 _WARN_EVERY_S = 3600.0
 _UNKNOWN = 255
+
+
+class _Read(Protocol):
+    @property
+    def read_at(self) -> float: ...  # monotonic
+
+
+_Kept = TypeVar("_Kept", bound=_Read)
 
 
 @dataclass(frozen=True)
@@ -207,26 +215,34 @@ def credit_of_corrected_hours(hours: Iterable[Any]) -> Optional[str]:
     return credit_text("hourly_rain_chance") if corrected else None
 
 
-class RainChanceReader:
-    """ECMWF's chance of rain by cell of the forecast grid, read on our own instance and kept (see the head of the file).
+class CellReader(Generic[_Kept]):
+    """A small forecast by cell of the forecast grid, read on our own instance beside the weather and kept (see the head of the file).
 
     Apart from the cache and the circuit of the collector: a read that fails counts for neither, and does not set the instance aside. It has
-    a queue of its own, so that however many cells are asked, a slow instance keeps most of its places for the weather."""
+    a queue of its own, so that however many cells are asked, a slow instance keeps most of its places for the weather. What is asked and
+    kept is said by ``params`` and ``parse``."""
 
-    def __init__(self, collector: "OpenMeteoCollector", forecast_days: int, past_hours: int) -> None:
+    WHAT = ""  # for the journal
+    AT_ONCE = RAIN_CHANCE_AT_ONCE
+
+    def __init__(self, collector: "OpenMeteoCollector") -> None:
         self._collector = collector
-        self._forecast_days = forecast_days
-        self._past_hours = past_hours
-        self._kept: OrderedDict[tuple[float, float], RainChance] = OrderedDict()
+        self._kept: OrderedDict[tuple[float, float], _Kept] = OrderedDict()
         self._failed_until: dict[tuple[float, float], float] = {}
         self._reading: dict[tuple[float, float], asyncio.Task[None]] = {}
         self._warned_until = float("-inf")
         self._paused_until = float("-inf")
         self._loop: Optional[asyncio.AbstractEventLoop] = None
-        self._places = asyncio.Semaphore(RAIN_CHANCE_AT_ONCE)
+        self._places = asyncio.Semaphore(self.AT_ONCE)
 
-    async def at(self, lat: float, lon: float) -> Optional[RainChance]:
-        """The chance of the cell ``lat, lon`` (a node of the grid), or ``None`` where it stays ``best_match``'s. Never raises, and never
+    def params(self, lat: float, lon: float) -> dict[str, str]:
+        raise NotImplementedError
+
+    def parse(self, payload: Any) -> _Kept:
+        raise NotImplementedError
+
+    async def at(self, lat: float, lon: float) -> Optional[_Kept]:
+        """What is known of the cell ``lat, lon`` (a node of the grid), or ``None``. Never raises, and never
         takes longer than ``RAIN_CHANCE_WAIT_S``."""
         if not self._collector.self_hosted or not in_piaf_box(lat, lon):
             return None
@@ -237,7 +253,7 @@ class RainChanceReader:
         if due and now >= max(self._paused_until, self._failed_until.get(cell, now)):
             loop = asyncio.get_running_loop()
             if self._loop is not loop:  # the reads of a loop that was closed never end
-                self._loop, self._places = loop, asyncio.Semaphore(RAIN_CHANCE_AT_ONCE)
+                self._loop, self._places = loop, asyncio.Semaphore(self.AT_ONCE)
                 self._reading.clear()
             reading = self._reading.get(cell)
             if reading is None:
@@ -258,10 +274,10 @@ class RainChanceReader:
                     self._collector,
                     self._collector._http_client(),
                     self._collector.BASE_URL,
-                    rain_chance_params(*cell, self._forecast_days, self._past_hours),
+                    self.params(*cell),
                     httpx.Timeout(RAIN_CHANCE_TIMEOUT_S, connect=SELF_HOSTED_CONNECT_TIMEOUT_S),
                 )
-            self._kept[cell] = parse_rain_chance(response.json(), clock.monotonic(), clock.wall())
+            self._kept[cell] = self.parse(response.json())
         except ConnectionError:
             pass  # nothing was sent: the weather has set the instance aside, for a few seconds
         except Exception as exc:
@@ -275,7 +291,7 @@ class RainChanceReader:
                 self._warned_until = now + _WARN_EVERY_S
                 # The type alone for an error of the network: its text has the address and the place asked.
                 why = str(exc) if type(exc) is ValueError else type(exc).__name__
-                log.warning("open_meteo: the European chance of rain could not be read (%s)", why)
+                log.warning("open_meteo: %s could not be read (%s)", self.WHAT, why)
         else:
             self._failed_until.pop(cell, None)
             self._kept.move_to_end(cell)
@@ -283,3 +299,20 @@ class RainChanceReader:
                 self._kept.popitem(last=False)
         finally:
             self._reading.pop(cell, None)
+
+
+class RainChanceReader(CellReader[RainChance]):
+    """ECMWF's chance of rain by cell; where it is ``None`` the chance stays ``best_match``'s."""
+
+    WHAT = "the European chance of rain"
+
+    def __init__(self, collector: "OpenMeteoCollector", forecast_days: int, past_hours: int) -> None:
+        super().__init__(collector)
+        self._forecast_days = forecast_days
+        self._past_hours = past_hours
+
+    def params(self, lat: float, lon: float) -> dict[str, str]:
+        return rain_chance_params(lat, lon, self._forecast_days, self._past_hours)
+
+    def parse(self, payload: Any) -> RainChance:
+        return parse_rain_chance(payload, clock.monotonic(), clock.wall())

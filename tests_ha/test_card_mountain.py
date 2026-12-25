@@ -160,18 +160,19 @@ def test_one_level_at_every_altitude() -> None:
 
 
 @pytest.mark.parametrize(
-    ("status", "said"),
+    ("status", "said", "tile"),
     [
-        ("confirmed_none", "Pas de bulletin d’avalanche en cours pour ce lieu"),
-        ("outside_coverage", "Aucun bulletin d’avalanche relayé par Vigie ne couvre ce lieu."),
-        ("unavailable", "Le bulletin d’avalanche ne répond pas pour le moment."),
+        ("confirmed_none", "Pas de bulletin d’avalanche en cours pour ce lieu", "pas de bulletin"),
+        ("outside_coverage", "Aucun bulletin d’avalanche relayé par Vigie ne couvre ce lieu.", "non couvert"),
+        ("unavailable", "Le bulletin d’avalanche ne répond pas pour le moment.", "indisponible"),
     ],
 )
-def test_without_a_bulletin_in_force_the_page_says_why(status: str, said: str) -> None:
+def test_without_a_bulletin_in_force_the_page_says_why(status: str, said: str, tile: str) -> None:
     answer = station(None)
     answer["avalanches"] = {"status": status, "covered_by": None, "bulletins": [], "attribution": None}
     words = text(render(answer)["page"])
     assert said in words and "Iso 0" in words
+    assert tile in text(render(answer, tab="altitude")["page"])
 
 
 def test_what_is_not_given_is_not_drawn() -> None:

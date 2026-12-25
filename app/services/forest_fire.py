@@ -7,7 +7,7 @@ The department of a point is found offline from the bundled NUTS3 shapes of the 
 
 from __future__ import annotations
 
-from typing import Optional
+from typing import Any, Optional
 
 from shapely.geometry import Point
 
@@ -47,7 +47,7 @@ async def query_forest_fire(
     collector: Optional[MeteoFranceForestsCollector], *, lat: float, lon: float, geometries: Optional[GeometryIndex] = None
 ) -> ForestFireResponse:
     """The danger of the department of a point, or why there is none."""
-    base = {"lat": lat, "lon": lon, "attribution": credit_text(*CREDIT)}
+    base: dict[str, Any] = {"lat": lat, "lon": lon, "attribution": credit_text(*CREDIT)}
     if collector is None:
         return ForestFireResponse(
             status="not_configured",
@@ -63,7 +63,7 @@ async def query_forest_fire(
         )
     department = ForestFireDepartment(code=code, name=DEPARTMENTS[code][1])
     try:
-        result = await collector.fetch_department(code)
+        fetched = await collector.fetch_department(code)
     except Exception:
         return ForestFireResponse(
             status="unavailable",
@@ -71,6 +71,8 @@ async def query_forest_fire(
             note="The forest fire danger of Météo-France cannot be read right now; try again later.",
             **base,
         )
+    result = fetched.value
+    base.update(stale=fetched.stale, fetched_age_s=fetched.age_s if fetched.stale else None)
     if result.status == "out_of_season":
         return ForestFireResponse(
             status="out_of_season", department=department, checked_at_utc=result.checked_at_utc, note=NOTE_SEASON, **base

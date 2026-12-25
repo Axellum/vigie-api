@@ -150,7 +150,7 @@ class AvalancheStatus(StaleAge):
         ...,
         description="`active` when an in-validity bulletin covers this point; "
         "`confirmed_none` when the point lies in a covered territory with no currently active bulletin "
-        "(off-season, expired feed, or uncovered summer day).",
+        "(off-season, or uncovered summer day). The block is null when the source cannot be read and no bulletin held is in force.",
     )
     covered_by: AvalancheSourceId = Field(..., description="Authoritative bulletin provider matched for this coordinate.")
     region_id: Optional[str] = Field(
@@ -204,7 +204,7 @@ class AvalancheResponse(StaleAge):
         ...,
         description="`active` (current bulletin in force), `confirmed_none` (in coverage, no active bulletin right now), "
         "`outside_coverage` (outside SLF CH/LI, Euregio AT-07/IT-32-BZ/IT-32-TN, the Météo-France BRA massifs and the NVE forecast regions of "
-        "Norway), or `unavailable` (upstream error without cache, `meteofrance_bra` covers the point but this instance has no Météo-France key, "
+        "Norway), or `unavailable` (upstream error without cache, or with a last answer in which no bulletin is in force any more, `meteofrance_bra` covers the point but this instance has no Météo-France key, "
         "or NVE's answer has no entry for the region of the point).",
     )
     covered_by: Optional[AvalancheSourceId] = Field(
