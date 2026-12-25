@@ -40,15 +40,17 @@ The rule, the scores and the ten days to show were written before any score. Cos
 
 ### Hour by hour
 
-Asked for after the choice, by a rule written before the scores: the same 300 gauges, 0.2 mm or more in the hour.
+Asked for after the choice, by a rule written before the scores: the same 300 gauges, 0.2 mm or more in the hour. The 70 % guard is not in this trial.
 
 | Served to proposed | next day | 2 | 3 | 5 |
 |---|---|---|---|---|
-| Hours announced that were false, with as many wet hours found (%) | 45 to **41** | 53 to **48** | 59 to **52** | 67 to 66, not proven |
+| Hours announced that were false, as served (%) | 45 to **43** | 53 to **49** | 59 to **55** | 67 to 67 |
+| Wet hours found, as served (%) | 50 to 52 | 49 to 51 | 46 to 50 | 37 to 41 |
+| False hours at as many wet hours found, with the threshold moved to 0.5 or 0.6 mm (%) | 45 to 41 | 53 to 48 | 59 to 52 | 67 to 66, not proven |
 | Dry hours announced wet, a day and a place | 1.24 to 1.21 | 1.68 to 1.54 | 2.04 to 1.91 | 2.39 to **2.67** |
 | Error on the first wet hour of the day (hours) | 3.3 to 3.1 | 3.7 to 3.6 | 4.3 to 3.9 | 5.3 to 5.0 |
 
-A rain the mean adds alone (4 to 5 % of the steps) is right one time in two for its three hours, and one time in three for its hour: **the hour looks more precise than it is**, as it does today. The mean made hour by hour has fewer false alarms still with as many wet hours found (38 % on the next day), but
+A rain the mean adds alone (4 to 5 % of the steps) is right one time in two for its three hours, and one time in three for its hour (41 and 28 % on the fifth day): **the hour looks more precise than it is**, as it does today. The mean made hour by hour has fewer false alarms still with as many wet hours found (38 % on the next day), but
 at 0.2 mm it announces 1.2 to 1.3 times too many hours: it needs a threshold of its own, tried on other gauges. It is a next step, not this one.
 
 ### Are the 60 days of ADR 0121 needed?
@@ -65,7 +67,7 @@ ECMWF's IFS on the fourth and fifth days. So it may be served first and judged a
    - else: the mean, in the hours where the models put it. An hour keeps 0.5 mm or more, or the wettest one takes all.
 
    Models: Météo-France, ECMWF IFS, GFS and ICON-EU for three days; IFS and GFS on the fourth and fifth, where `best_match` is served.
-3. **The day is the sum of its hours from midnight to midnight**, in every answer, compact or not. Open-Meteo's total goes from 23:00 to 23:00, so a rain of the last hour was in the next day: the days one to five are all told again from their hours, those the mean does not judge included (but a fourth or fifth day with snow). The hours of the third day are all Météo-France's, where they went on with `best_match` after 72 hours while the total was Météo-France's.
+3. **The day is the sum of its hours from midnight to midnight**, in every answer, compact or not. Open-Meteo's total goes from 23:00 to 23:00, so a rain of the last hour was in the next day: the days one to five are all told again from their hours, those the mean does not judge included (but a fourth or fifth day with snow, and a day where the model served lacks an hour). The hours of the third day are all Météo-France's, where they went on with `best_match` after 72 hours while the total was Météo-France's.
 4. **The icon follows**: an hour that loses its rain gets the code of its clouds, one that gains some the code of its amount, the day the most severe of its hours. The chance of rain does not change.
 5. **What is left alone**: today; the next six hours, past midnight too, which are told by 5 minutes (PIAF) then by quarters of an hour (AROME-PI); every step of time served, none of which becomes three hours; the days after the fifth, the wind, the temperature, places out of France; a day with snow (no gauge was read for it), three hours with thunder or freezing rain, or with snow in one of the models.
 6. **No day is ever left empty**: a missing model, a missing hour or a late instance leaves the rain of its hours as it was served.
@@ -78,7 +80,7 @@ ECMWF's IFS on the fourth and fifth days. So it may be served first and judged a
 - One small request more by cell and by hour, of 5 to 12 ms on the instance, asked with the others: it delays a cold answer only when it is the last. It waits one second at most, and has a queue of one place out of six. The gateway gets no request more: the one of the days asks 24 hours more.
 - An answer given before the models could be read (the first second of a cold cell on a slow instance) has the served rain, the next one the new.
 - Today and the sixth day keep the total of the source: a rain of tonight's last hour is in the hours and in no total, one of the last hour of the fifth day is in the sixth too.
-- 24 hours more are kept by place in the cache of the gateway's days: about 34 KB, 17 MB for the 512 fine nodes at most, and the cells of 0.05° beside.
+- 25 hours more are kept by place in the cache of the gateway's days: about 34 KB, 17 MB for the 512 fine nodes at most, and the cells of 0.05° beside.
 - The step at midnight between today and tomorrow is 0.50 mm on average instead of 0.49: nothing is faded.
 - ADR 0121 goes on in shadow: it is what judges this.
 

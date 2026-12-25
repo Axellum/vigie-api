@@ -5,6 +5,7 @@ Zero network calls: the gateway and Open-Meteo are simulated with ``httpx.MockTr
 
 from __future__ import annotations
 
+import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable, Optional
@@ -337,6 +338,45 @@ async def test_a_rain_taken_away_on_the_fifth_day_leaves_the_clouds_of_its_hour(
     point = await point_of(World(best=at((4, 9, 0.3), (5, 9, 0.3))), tmp_path)
     for day in (4, 5):
         assert hours_of(point, day, "code_hourly", "code")[9] == 2 and point.daily[day].code == 2
+
+
+async def test_the_third_day_is_whole_just_after_midnight(switched_on: SimClock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The days read before midnight are kept up to an hour: the last hour of what is then the third day must be in them."""
+    late, both = at((4, 23, 6.0)), at((4, 23, 6.0), (4, 9, 0.3))
+    service = World(served=both, best=both, ecmwf_ifs=late, ncep_gfs013=late, dwd_icon_eu=late).service(tmp_path)
+    now = MIDNIGHT + 86400 - 600
+    switched_on.advance(now - NOW)
+    for later in (0, 1200, 2100, 600):  # 23:50, 0:10, 0:45, 0:55
+        switched_on.advance(later)
+        now += later
+        monkeypatch.setattr(sys.modules[__name__], "NOW", now)
+        point = await service.build_point_response(*LYON, device_type=DeviceType.WEB, compact=False)
+        assert {day.date: day.rain_mm for day in point.daily if day.date in (date(4), date(5))} == {date(4): 6.0, date(5): 0.0}
+
+
+async def test_the_snow_of_the_cell_is_not_told_at_a_lower_altitude(switched_on: SimClock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    world = World(best=at((4, 9, 3.0)), ecmwf_ifs=at((4, 9, 3.0)), ncep_gfs013=at((4, 9, 3.0)))
+    plain = world.mean_answer
+
+    def snowing(days: int = 8) -> dict[str, Any]:
+        answer = plain(days)
+        name = f"weather_code_{SERVED_LATER}"
+        answer["hourly"][name] = [73 if code == 61 else code for code in answer["hourly"][name]]
+        return answer
+
+    monkeypatch.setattr(world, "mean_answer", snowing)
+    point = await world.service(tmp_path).build_point_response(*LYON, device_type=DeviceType.WEB, compact=False, elevation_m=300)
+    assert world.mean_reads() == 1
+    assert hours_of(point, 4, "code_hourly", "code")[9] == 61 and point.daily[4].code == 61
+
+
+def test_the_clouds_are_those_of_the_start_of_the_hour() -> None:
+    answer = World().mean_answer()
+    times = answer["hourly"]["time"]
+    answer["hourly"][f"cloud_cover_{SERVED_LATER}"] = [i % 101 for i in range(len(times))]
+    forecast = parse_rain_mean(answer, 0.0)
+    start = MIDNIGHT + (4 * 24 + 9) * 3600
+    assert forecast is not None and forecast.clouds_of(range(start, start + 3600, 3600)) == [times.index(label(start)) % 101]
 
 
 # ------------------------------------------------------------------------------------------------ what is left as it was

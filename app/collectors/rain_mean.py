@@ -49,6 +49,7 @@ FORECAST_DAYS = LAST_DAY + 3
 _EPS = 0.005  # half of the last digit of a hundredth: 0.1 + 0.3 is 0.4
 _H = 3600
 _FROZEN_OR_THUNDER = frozenset({56, 57, 66, 67, 71, 73, 75, 77, 85, 86, 95, 96, 99})
+_SNOW_CODES = frozenset({71, 73, 75, 77, 85, 86})
 _RAIN_CODES = frozenset({51, 53, 55, 61, 63, 65, 80, 81, 82})
 
 
@@ -243,6 +244,8 @@ def with_mean_rain(
             served, codes, clouds = forecast.of(SERVED_LATER, hours) or [None], forecast.codes_of(hours) or [None], forecast.clouds_of(hours)
         known_served, known_codes = [mm for mm in served if mm is not None], [code for code in codes if code is not None]
         if len(known_served) < 24 or len(known_codes) < 24:
+            continue
+        if n > FRENCH_DAYS and not _SNOW_CODES.isdisjoint(known_codes):  # it snows on the cell, not at the lower altitude asked
             continue
         others = [forecast.of(model, hours) for model in (WORLD if n <= FRENCH_DAYS else LATER)]
         known = [model for model in others if model is not None]

@@ -113,8 +113,8 @@ HOURLY_PAST_HOURS = 24
 # given at the next time (``PRECEDING_HOUR_VARIABLES``, ADR 0080). The extra hour gives no point of its own.
 HOURLY_ASKED_HOURS = HOURLY_FORECAST_HOURS + 1
 # With the rain of several models (ADR 0125), the hours after those kept, to the end of the third day after today: kept apart
-# (``later_hours``), for the rain of that day alone.
-LATER_HOURS = 24
+# (``later_hours``), for the rain of that day alone. One more than a day: the days read before midnight are served up to an hour after.
+LATER_HOURS = 25
 
 
 def meteo_weather_enabled_from_env(env: Optional[Mapping[str, str]] = None) -> bool:
