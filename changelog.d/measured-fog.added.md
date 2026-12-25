@@ -1,0 +1,1 @@
+- `measured_fog` in `GET /v1/point` (`compact=false`, metropolitan France): whether the nearest usable ground station of Météo-France measures fog now, with its distance, the visibility and the time of the measure. A measure at the station, not a forecast: the weather code does not follow it (ADR 0123).

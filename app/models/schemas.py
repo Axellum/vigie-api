@@ -40,6 +40,7 @@ from app.kept_position import kept_degree
 from app.models.avalanches import AvalancheStatus
 from app.models.drought import DroughtStatus
 from app.models.ensemble import Probabilities
+from app.models.measured_fog import MeasuredFog
 from app.models.places import NearPlace
 from app.models.pollens import PollenStatus
 from app.models.shortterm import ShortTerm
@@ -1284,6 +1285,13 @@ class PointResponse(BaseModel):
         "domain of AROME (France and its neighbours) and only on an instance with a Météo-France key; null elsewhere, before the first run was "
         "read, or when the source is off (`GET /v1/health`, `disabled_sources`). The compact profile keeps `next_24h` without the hours. A model "
         "forecast: informative only, never part of `local_alert_level`, never an official warning",
+    )
+    measured_fog: Optional[MeasuredFog] = Field(
+        default=None,
+        description="Whether the nearest ground station of Météo-France that can speak for the place measures fog now, with its distance, the "
+        "visibility and the time of the measure (ADR 0123). A measure at the station, not a forecast and not the visibility at the place; "
+        "`weather_code` does not follow it. Only when `compact=false`, in metropolitan France and Corsica, on an instance with a "
+        "Météo-France observation key; null otherwise. `no_measure` and `unavailable` say nothing about fog: only `no_fog` does",
     )
 
     @model_serializer(mode="wrap")

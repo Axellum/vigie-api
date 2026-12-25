@@ -306,6 +306,7 @@ from app.services.geodesy import (
 )
 from app.services.geoindex import CountryIndex, GeometryIndex, default_countries, default_geometries
 from app.services.health import HealthService
+from app.services.measured_fog import measured_fog, read_visibility
 from app.services.moon import moon_sky
 from app.services.places import FaultIndex, NearPlacesService, PlaceSettings
 from app.services.provider_history import ProviderHistory
@@ -472,6 +473,11 @@ DEVICE_DEFAULT_MAX_HAZARDS: dict[DeviceType, int] = {
     DeviceType.WEB: 50,
     DeviceType.GENERIC: 15,
 }
+
+
+def first_known(*values: Optional[float]) -> Optional[float]:
+    """The first of ``values`` that is known (0 is)."""
+    return next((v for v in values if v is not None), None)
 
 
 async def _or_none(awaitable: Awaitable[T]) -> Optional[T]:
@@ -1842,6 +1848,7 @@ class AggregatorService:
         bundle = merge_france_bundle(france, public_daily, uv, lat, lon, clock.wall())
         bundle["forecast_grid_deg"] = france.get("grid_deg")
         hourly_part = public_hourly if isinstance(public_hourly, dict) else None
+        bundle["place_elevation_m"] = first_known(france.get("elevation_m"), (hourly_part or {}).get("elevation_m"))
         if hourly_part is not None and elevation_m is None and "FR" in self.vigilances.countries.countries_for_point(lat, lon):
             # Measured in France only, and never at an altitude asked: a slope read at several heights keeps one model.
             bundle = with_later_temperatures(bundle, hourly_part, france.get("elevation_m"), clock.wall())
@@ -1960,6 +1967,7 @@ class AggregatorService:
             if isinstance(hourly_res, dict) and (hourly_res.get("hourly_all") or hourly_res.get("medium_hours")):
                 bundle = {
                     **bundle,
+                    "place_elevation_m": hourly_res.get("elevation_m"),
                     "hourly_all": hourly_res.get("hourly_all") or [],
                     "rain_hours": hourly_res.get("rain_hours") or [],
                     "sky_hours": hourly_res.get("sky_hours") or [],
@@ -2965,6 +2973,7 @@ class AggregatorService:
             radar_area: Optional[str] = RADAR_FRANCE
         else:
             radar_area = overseas_area_of(lat, lon) or world_area_of(lat, lon)
+        with_fog = not compact and self.meteofrance_obs is not None and in_france_box(lat, lon)
         days_count = 5 if compact else MAX_FORECAST_DAYS
         limit_hazards = max_hazards or DEVICE_DEFAULT_MAX_HAZARDS.get(device_type, 15)
         now_s = clock.wall()
@@ -2985,6 +2994,7 @@ class AggregatorService:
             probabilities,
             storms,
             rain_now,
+            visibility_read,
         ) = await asyncio.gather(
             self.fetch_weather_with_fallback(
                 lat,
@@ -3008,6 +3018,8 @@ class AggregatorService:
             self.get_storms_safe(lat, lon),
             # Whether it rains now, measured by the radar of Météo-France where its rain of the next minutes is read (ADR 0082).
             measured_rain_now(self.meteofrance_radar, lat, lon, now_s),
+            # The visibility the stations measure (ADR 0123): the package already read for the wind, whole answer only.
+            read_visibility(self.meteofrance_obs) if with_fog and self.meteofrance_obs is not None else _none_coro(),
         )
         radar_meta = radar_meta or {}
         # In France and in the overseas areas of its radars the radar is Météo-France's, in Europe OPERA's and in North America ECCC's,
@@ -3197,6 +3209,18 @@ class AggregatorService:
             # Informative only: the lightning AROME forecasts never enters ``local_alert_level`` (a model forecast, not a warning). The compact
             # profile keeps the span of the next 24 hours and leaves out the hours: ask ``compact=false`` for them.
             storms=compact_storms(storms) if storms is not None and compact else storms,
+            # A measure at a station, not a forecast: it enters neither ``local_alert_level`` nor the weather code.
+            measured_fog=(
+                measured_fog(
+                    visibility_read,
+                    lat,
+                    lon,
+                    first_known(elevation_m, (weather_bundle or {}).get("place_elevation_m")),
+                    now_s,
+                )
+                if with_fog
+                else None
+            ),
         )
 
     def _get_points_semaphore(self) -> asyncio.Semaphore:
