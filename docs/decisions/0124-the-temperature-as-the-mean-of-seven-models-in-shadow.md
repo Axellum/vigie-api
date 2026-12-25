@@ -78,7 +78,7 @@ If it is dropped, the files are kept: they can teach something else. If 4 alone 
   | `ukmo_global_deterministic_10km` | 0.5 to 0.95 GB, 4 a day | 2 to 4 GB | 1 to 1.5 GB |
 
   The memory of these copies was **not** measured: the rain of the Canadian model alone took 277 MB at its highest, most of it the cache of the files (ADR 0122).
-- **The British model is a decision of its own.** ADR 0122 left it out: its licence (CC BY-SA) raises a question for a paid product. Keeping it out is one name less in the setting, and the count of the rule then starts with six; the fourth and fifth days have a model less to spare.
+- **The British model is in**, by the owner's decision of 2026-12-25: what is worked out here is not sold. ADR 0122 had left it out for its licence (CC BY-SA) and because it added nothing to the rain. That licence asks for the credit, and for the same licence on what is made from it and shared: nothing to do while the files stay in shadow, **to be settled before the mean is served**, free or paid. Taking it out is one name less in the setting, starts the count of the rule again, and leaves the fourth and fifth days a model less to spare.
 - 24 requests a day to the gateway and 168 to the self-hosted Open-Meteo when every model answers, none to a provider, beside the circuit breakers of the weather. A turn has 7 MB of answers to read and 0.4 s of calculation; its file is about 390 KB, **about 780 MB for the 500 days kept**. Measured on real values
   of the three models and on made-up ones for the others.
 - Asking each model alone, then only what is missing, is now shared with the rain of six models (`OneByOne` in `app/services/station_turns.py`). What that one asks and stores does not change.

@@ -753,7 +753,7 @@ Les requêtes sont celles d'un jour où tous les modèles répondent. Un modèle
 `VIGIE_TEMPERATURE_MEAN_SHADOW=1` calcule, quatre fois par jour, la température de chaque heure des cinq jours suivants aux mêmes 279 stations, comme la moyenne de sept modèles, et la garde à côté de celle qui est servie
 ([ADR 0124](decisions/0124-the-temperature-as-the-mean-of-seven-models-in-shadow.md) (en anglais) ; `app/services/temperature_mean_shadow.py`). Aucune requête à un fournisseur : les deux serveurs sont ceux de l'instance. L'Open-Meteo doit copier la température de trois modèles de plus :
 AIFS du centre européen (`ecmwf_aifs025_single`, CC BY 4.0), GEM du Canada (`cmc_gem_gdps_15km`, [licence d'Environnement et Changement climatique Canada](https://eccc-msc.github.io/open-data/en/licence/)) et le modèle mondial britannique
-(`ukmo_global_deterministic_10km`, CC BY-SA : au propriétaire de décider avant de le copier). `VIGIE_TEMPERATURE_MEAN_MODELS` change la liste.
+(`ukmo_global_deterministic_10km`, CC BY-SA : son crédit et la même licence suivent ce qui en est tiré, si c'est un jour servi). `VIGIE_TEMPERATURE_MEAN_MODELS` change la liste.
 
 | Source | Ce qui est lu | Fréquence | Requêtes |
 | --- | --- | --- | --- |

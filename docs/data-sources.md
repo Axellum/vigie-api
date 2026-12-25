@@ -817,7 +817,7 @@ The requests are those of a day when every model answers. One that has just gone
 `VIGIE_TEMPERATURE_MEAN_SHADOW=1` works out, four times a day, the temperature of each hour of the next five days at the same 279 stations, as the mean of seven models, and stores it beside the one that is served
 ([ADR 0124](decisions/0124-the-temperature-as-the-mean-of-seven-models-in-shadow.md); `app/services/temperature_mean_shadow.py`). No request to a provider: both servers are the instance's own. The Open-Meteo has to copy the temperature of three models more:
 ECMWF's AIFS (`ecmwf_aifs025_single`, CC BY 4.0), Canada's GEM (`cmc_gem_gdps_15km`, [licence of Environment and Climate Change Canada](https://eccc-msc.github.io/open-data/en/licence/)) and the British global model
-(`ukmo_global_deterministic_10km`, CC BY-SA: the owner decides before it is copied). `VIGIE_TEMPERATURE_MEAN_MODELS` changes the list.
+(`ukmo_global_deterministic_10km`, CC BY-SA: its credit and the same licence go with what is made from it if it is ever served). `VIGIE_TEMPERATURE_MEAN_MODELS` changes the list.
 
 | Source | What is read | How often | Requests |
 | --- | --- | --- | --- |
