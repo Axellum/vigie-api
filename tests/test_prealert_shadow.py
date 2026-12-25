@@ -3,6 +3,7 @@ stored, and what ``GET /v1/experimental/prealert`` answers."""
 
 from __future__ import annotations
 
+import logging
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -21,6 +22,7 @@ from app.prealert.shadow import (  # noqa: E402
     candidate_runs,
     enabled,
     file_url,
+    keep_days_from_env,
     wanted_fields,
 )
 from app.prealert.view import NOTICE, OFFICIAL_WARNINGS_URL, OutsideTurkey, prealert_at  # noqa: E402
@@ -226,3 +228,53 @@ def test_the_route_answers_with_the_pilot(world, tmp_path: Path, monkeypatch: py
     body = answer.json()
     assert body["experimental"] is True and body["official"] is False and body["province_code"] == "TR-34"
     assert world.client.get("/v1/experimental/prealert", params={"lat": 48.85, "lon": 2.35}).status_code == 422
+
+
+def _rows(*runs: str) -> tuple[LevelRow, ...]:
+    return tuple(LevelRow(run, run[:10], "TR-34", "rain", 1.0, 0) for run in runs)
+
+
+def test_saving_a_run_deletes_the_runs_more_than_keep_days_older(tmp_path: Path) -> None:
+    store = ShadowStore(tmp_path / "shadow.db", keep_days=120)
+    assert store.save(_rows("2026-10-25T00:00Z", "2026-11-01T12:00Z", "2026-11-02T00:00Z")) == 0
+    # 2027-03-01 00 UTC minus 120 days is 2026-11-01 00 UTC: the run of 12 UTC that day stays, the older ones go.
+    assert store.save(_rows("2027-03-01T00:00Z")) == 1
+    assert store.runs() == ["2026-11-01T12:00Z", "2026-11-02T00:00Z", "2027-03-01T00:00Z"]
+    assert store.latest_for("TR-34")[0] == "2027-03-01T00:00Z"
+    assert store.save(()) == 0 and len(store.runs()) == 3
+
+
+def test_a_run_exactly_keep_days_old_stays(tmp_path: Path) -> None:
+    store = ShadowStore(tmp_path / "shadow.db", keep_days=2)
+    store.save(_rows("2026-10-23T12:00Z", "2026-10-24T00:00Z"))
+    assert store.save(_rows("2026-10-26T00:00Z")) == 1
+    assert store.runs() == ["2026-10-24T00:00Z", "2026-10-26T00:00Z"]
+
+
+def test_keep_days_0_keeps_everything(tmp_path: Path) -> None:
+    store = ShadowStore(tmp_path / "shadow.db", keep_days=0)
+    store.save(_rows("2020-01-01T00:00Z"))
+    assert store.save(_rows("2026-10-25T00:00Z")) == 0
+    assert store.runs() == ["2020-01-01T00:00Z", "2026-10-25T00:00Z"]
+
+
+def test_keep_days_is_read_from_the_environment(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    assert keep_days_from_env({}) == 120
+    assert keep_days_from_env({"VIGIE_PREALERT_TR_KEEP_DAYS": " 200 "}) == 200
+    assert keep_days_from_env({"VIGIE_PREALERT_TR_KEEP_DAYS": "0"}) == 0
+    assert keep_days_from_env({"VIGIE_PREALERT_TR_KEEP_DAYS": "-5"}) == 0
+    assert keep_days_from_env({"VIGIE_PREALERT_TR_KEEP_DAYS": "a year"}) == 120
+    monkeypatch.setenv("VIGIE_PREALERT_TR_KEEP_DAYS", "7")
+    assert ShadowStore(tmp_path / "shadow.db").keep_days == 7
+
+
+async def test_the_pilot_deletes_old_runs_when_it_stores_a_new_one(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+    collector = _collector(tmp_path, mirror([]))
+    collector.store.keep_days = 0
+    collector.store.save(_rows("2026-01-01T00:00Z", "2026-10-24T12:00Z"))  # seeded without a purge
+    collector.store.keep_days = 120
+    assert collector.store.runs()[0] == "2026-01-01T00:00Z"
+    with caplog.at_level(logging.INFO, logger="app.prealert.shadow"):
+        await collector.fetch(force_refresh=True)
+    assert collector.store.runs() == ["2026-10-24T12:00Z", "2026-10-25T00:00Z"]
+    assert "1 rows of runs older than 120 days deleted" in caplog.text

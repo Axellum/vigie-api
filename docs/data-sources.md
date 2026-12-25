@@ -712,6 +712,8 @@ route `GET /v1/experimental/prealert` (unofficial, for testers; in no other answ
 How a run becomes levels (local days of UTC+3, the 90 % quantile of a province's grid points, the thresholds frozen on 2026-10-25 in
 `app/data/prealert-tr-thresholds.json`) is in the docstrings of `app/prealert/gfs.py` and `app/prealert/levels.py`; the rows go to the
 table `prealert_tr_levels` of the database. `tools/backtest_prealert_tr.py` computes the same on past runs of the AWS archives.
+Storing a run deletes the runs more than 120 days older (`VIGIE_PREALERT_TR_KEEP_DAYS`, `0` keeps everything), which leaves the
+12 weeks of the shadow phase of ADR 0011 at most and time to score it.
 
 
 ## Lightning seen by Meteosat (read in shadow, off by default, shown to nobody)

@@ -1,0 +1,1 @@
+- **Pre-alert for Turkey (experimental)**: the stored levels are no longer kept for ever: a run is deleted when a newer one is stored and it is more than 120 days older (`VIGIE_PREALERT_TR_KEEP_DAYS`, `0` keeps everything).

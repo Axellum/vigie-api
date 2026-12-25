@@ -19,6 +19,10 @@ kept and the next check goes on from there (S3 answered 503 five times in a row 
 
 **What is stored**: one row per run, local day, province and phenomenon (value and level) in the table ``prealert_tr_levels`` of the
 API's database. ``latest_for`` gives the rows of the newest run for a province: the experimental route reads them.
+
+**How long.** Saving a run deletes the runs more than ``VIGIE_PREALERT_TR_KEEP_DAYS`` days older than it (120 by default, ``0``
+keeps everything). The route and the next check only look at the last day or two; the older rows are kept to score the shadow
+phase of ADR 0011, which lasts 12 weeks at most: score it before its first runs are that old.
 """
 
 from __future__ import annotations
@@ -52,12 +56,26 @@ MAX_FIELD_BYTES = 4_000_000  # a whole-world field weighs 0.6 to 1.4 MB
 MAX_INDEX_BYTES = 1_000_000
 # S3 answers "503 Slow Down" when asked too fast (seen on 2026-10-25): the same request is asked again after these waits.
 RETRY_WAITS_S = (5.0, 20.0, 60.0, 180.0)
+KEEP_DAYS_ENV = "VIGIE_PREALERT_TR_KEEP_DAYS"
+# The shadow phase of ADR 0011 lasts 12 weeks at most (84 days): the rest is time to score it.
+DEFAULT_KEEP_DAYS = 120
+RUN_FORMAT = "%Y-%m-%dT%H:%MZ"  # a run as stored: one width, so the text order is the time order
 
 
 def enabled(env: Optional[dict[str, str]] = None) -> bool:
     """Whether the pilot runs: ``VIGIE_PREALERT_TR`` is ``1`` / ``true`` / ``yes`` / ``on`` (default: off)."""
     value = (os.environ if env is None else env).get("VIGIE_PREALERT_TR", "0")
     return value.strip().lower() in {"1", "true", "yes", "on"}
+
+
+def keep_days_from_env(env: Optional[dict[str, str]] = None) -> int:
+    """``VIGIE_PREALERT_TR_KEEP_DAYS``: days of runs kept (``0``: everything); ``DEFAULT_KEEP_DAYS`` when unset or unreadable."""
+    raw = ((os.environ if env is None else env).get(KEEP_DAYS_ENV) or "").strip()
+    try:
+        value = int(raw) if raw else DEFAULT_KEEP_DAYS
+    except ValueError:
+        return DEFAULT_KEEP_DAYS
+    return max(0, value)
 
 
 @dataclass(frozen=True)
@@ -125,7 +143,7 @@ def compute_rows(run: datetime, by_lead: dict[int, list[Any]]) -> tuple[LevelRow
     days = run_days(run, by_lead)
     first = by_lead[min(by_lead)][0]
     provinces = provinces_on_grid(first.lats, first.lons)
-    stamp = f"{run:%Y-%m-%dT%H:%MZ}"
+    stamp = run.strftime(RUN_FORMAT)
     rows: list[LevelRow] = []
     for day, values in sorted(days.items()):
         for province in provinces:
@@ -202,7 +220,9 @@ class EcmwfOpenDataCollector(BaseCollector[ShadowRun]):
                 await asyncio.sleep(self.pause_s)
             self._kept[lead] = fields
         rows = await asyncio.to_thread(compute_rows, run, dict(self._kept))
-        await asyncio.to_thread(self.store.save, rows)
+        removed = await asyncio.to_thread(self.store.save, rows)
+        if removed:
+            logger.info("pre-alert pilot: %d rows of runs older than %d days deleted", removed, self.store.keep_days)
         self._kept_run, self._kept = None, {}
         return ShadowRun(run, rows)
 
@@ -210,9 +230,10 @@ class EcmwfOpenDataCollector(BaseCollector[ShadowRun]):
 class ShadowStore:
     """The table ``prealert_tr_levels`` in the API's database (``VIGIE_DB_PATH``)."""
 
-    def __init__(self, db_path: Optional[str | Path] = None) -> None:
+    def __init__(self, db_path: Optional[str | Path] = None, keep_days: Optional[int] = None) -> None:
         from app.services.storage_wal import default_db_path
 
+        self.keep_days = keep_days_from_env() if keep_days is None else max(0, keep_days)
         self.db_path = default_db_path() if db_path is None else Path(db_path)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         with self._connect() as conn:
@@ -239,16 +260,23 @@ class ShadowStore:
 
     def has_run(self, run: datetime) -> bool:
         with self._connect() as conn:
-            row = conn.execute("SELECT 1 FROM prealert_tr_levels WHERE run = ? LIMIT 1", (f"{run:%Y-%m-%dT%H:%MZ}",)).fetchone()
+            row = conn.execute("SELECT 1 FROM prealert_tr_levels WHERE run = ? LIMIT 1", (run.strftime(RUN_FORMAT),)).fetchone()
         return row is not None
 
-    def save(self, rows: tuple[LevelRow, ...]) -> None:
+    def save(self, rows: tuple[LevelRow, ...]) -> int:
+        """Store the rows of a run, then delete the runs more than ``keep_days`` days older than the newest of them; the rows deleted."""
         stored = int(time.time())
         with self._connect() as conn:
             conn.executemany(
                 "INSERT OR REPLACE INTO prealert_tr_levels VALUES (?, ?, ?, ?, ?, ?, ?)",
                 [(r.run, r.day, r.province, r.phenomenon, r.value, r.level, stored) for r in rows],
             )
+            if not rows or not self.keep_days:
+                return 0
+            # Counted back from the run just stored, not from the clock: an instance that reads nothing deletes nothing.
+            newest = datetime.strptime(max(r.run for r in rows), RUN_FORMAT)
+            oldest_kept = (newest - timedelta(days=self.keep_days)).strftime(RUN_FORMAT)
+            return conn.execute("DELETE FROM prealert_tr_levels WHERE run < ?", (oldest_kept,)).rowcount
 
     def runs(self) -> list[str]:
         with self._connect() as conn:
