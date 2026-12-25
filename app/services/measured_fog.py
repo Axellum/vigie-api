@@ -1,7 +1,7 @@
 """Whether the ground station nearest to a place measures fog now (``measured_fog`` of ``GET /v1/point``, ADR 0123).
 
-The visibility comes from the 6-minute package of Météo-France that ``app/collectors/meteofrance_obs.py`` already reads: no request
-more. It is what a station measures, never a forecast: the weather code, the icons and the alerts do not read it.
+The visibility comes from the 6-minute package of Météo-France that ``app/collectors/meteofrance_obs.py`` already reads, at most
+once every 6 minutes for all. It is what a station measures, never a forecast: the weather code, the icons and the alerts do not read it.
 
 The settings are ours, chosen on the hourly measures of 172 stations over 2025 and 2026 (ADR 0123 has the figures).
 """
@@ -11,8 +11,9 @@ from __future__ import annotations
 import asyncio
 from typing import Any, Literal, Optional
 
+from app import clock
 from app.attribution import credit_text
-from app.collectors.meteofrance_obs import MeteoFranceObsCollector, VisibilityReading
+from app.collectors.meteofrance_obs import MAX_AHEAD_S, MeteoFranceObsCollector, VisibilityReading
 from app.models.measured_fog import MeasuredFog
 from app.services.geodesy import haversine_km
 from app.services.station_wind import names
@@ -21,7 +22,6 @@ FOG_BELOW_M = 1000
 MAX_DISTANCE_KM = 20.0
 MAX_ALTITUDE_GAP_M = 50
 MAX_AGE_S = 30 * 60
-MAX_AHEAD_S = 5 * 60
 # Fog is saturated air: a low visibility in drier air is a dirty or broken sensor, dust or smoke.
 MIN_HUMIDITY_PCT = 90.0
 # The same low value, to the metre given, for longer than this: a frozen sensor.
@@ -89,6 +89,8 @@ def nearest_measure(
         station_id=reading.station_id,
         station_name=names()[reading.station_id][0],
         station_alt_m=altitude,
+        station_lat=reading.lat,
+        station_lon=reading.lon,
         distance_km=round(distance, 1),
         visibility_m=reading.visibility_m,
         measured_utc=reading.measured_utc,
@@ -97,11 +99,13 @@ def nearest_measure(
 
 
 async def read_visibility(collector: MeteoFranceObsCollector) -> Optional[tuple[tuple[VisibilityReading, ...], bool]]:
-    """The visibility of the stations, or ``None`` when they could not be read in time: a point never waits for them."""
+    """The visibility of the stations, and whether it is an old copy. When they cannot be read in ``WAIT_S``, the last measures held while
+    one is still recent enough to be said; else ``None``."""
     try:
         return await asyncio.wait_for(collector.fetch_visibility(), WAIT_S)
     except Exception:  # noqa: BLE001 - a failing network never fails the point
-        return None
+        held = collector.held_visibility()
+        return (held, True) if any(clock.wall() - r.measured_utc <= MAX_AGE_S for r in held) else None
 
 
 def measured_fog(

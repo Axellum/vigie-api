@@ -50,7 +50,11 @@ PAQUET_URL = "https://public-api.meteofrance.fr/public/DPPaquetObs/v2/paquet/sta
 KEY_ENV = "VIGIE_METEOFRANCE_OBS_API_KEY"
 FALLBACK_KEY_ENV = "VIGIE_METEOFRANCE_API_KEY"
 TTL_SECONDS = 360
-SAME_ROW_GAP_S = 30 * 60
+# Two equal measures farther apart than this are not in a row. Hours, not minutes: an instance that nobody asks for long still sees a
+# frozen sensor when it is read again and again.
+SAME_ROW_GAP_S = 3 * 3600
+# A measure dated further ahead than this comes from a wrong clock: kept, it would hide the station until that time.
+MAX_AHEAD_S = 5 * 60
 log = logging.getLogger(__name__)
 _KEY_SHAPE = re.compile(r"^[A-Za-z0-9._\-+/=]{16,}$")
 
@@ -350,6 +354,10 @@ class MeteoFranceObsCollector(BaseCollector[Package]):
         res = await self.fetch_ex(cache_key="infrahoraire_6m")
         return res.value.visibilities, res.stale
 
+    def held_visibility(self) -> tuple[VisibilityReading, ...]:
+        """The last measure seen of each station, however old: for who checks their time."""
+        return tuple(self._visibility.values())
+
     async def _collect(self, client: httpx.AsyncClient, **kwargs: Any) -> Package:
         headers = {"apikey": self._key, "Accept": "application/json"}
         slot = latest_6min_utc()
@@ -367,7 +375,8 @@ class MeteoFranceObsCollector(BaseCollector[Package]):
                     self.on_ground(parse_ground(payload))
                 except Exception:  # an experiment that fails takes nothing from the answer
                     log.warning("the listener of the station package failed", exc_info=True)
-            seen = parse_visibility(payload)
+            latest = clock.wall() + MAX_AHEAD_S
+            seen = [r for r in parse_visibility(payload) if r.measured_utc <= latest]
             self._visibility = with_same_since(seen, self._visibility)
             return Package(readings=readings, visibilities=tuple(self._visibility[r.station_id] for r in seen))
         raise RuntimeError("unreachable")

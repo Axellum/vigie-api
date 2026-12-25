@@ -19,7 +19,13 @@ class MeasuredFog(BaseModel):
     station_id: Optional[str] = Field(None, description="Météo-France 8-digit station code; null without a usable station")
     station_name: Optional[str] = Field(None, description="the station's usual name (`POSTES_MF.csv`); null when the file does not hold it")
     station_alt_m: Optional[int] = Field(None, description="altitude of the station (m)")
-    distance_km: Optional[float] = Field(None, description="Ours: distance from the position asked to the station")
+    station_lat: Optional[float] = Field(None, description="latitude of the station")
+    station_lon: Optional[float] = Field(None, description="longitude of the station")
+    distance_km: Optional[float] = Field(
+        None,
+        description="Ours: distance from the position asked to the station. A client that asked for a node of a grid works out its own from "
+        "`station_lat` and `station_lon`",
+    )
     visibility_m: Optional[int] = Field(None, description="the visibility the station measured (`vv`, m); 100 is the lowest value it can give")
     measured_utc: Optional[int] = Field(None, description="when it was measured, UTC epoch seconds")
     stale: bool = Field(False, description="the measure comes from a copy that could not be refreshed")

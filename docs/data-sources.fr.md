@@ -275,7 +275,7 @@ Les mailles des 600 villes les plus peuplées de la liste ci-dessus sont aussi l
 ## Brouillard mesuré par une station proche
 
 `measured_fog` de `GET /v1/point` ([ADR 0123](decisions/0123-fog-measured-by-a-near-station.md) (en anglais) ; `app/services/measured_fog.py`)
-lit la visibilité (`vv`) du paquet de 6 minutes de Météo-France, celui d'où vient déjà le vent des stations : aucune requête de plus.
+lit la visibilité (`vv`) du paquet de 6 minutes de Météo-France, celui d'où vient déjà le vent des stations, lu au plus une fois toutes les 6 minutes pour tous.
 Environ 157 de ses 1 830 stations la donnent, jamais sous 100 m. La station utilisable la plus proche est retenue : 20 km au plus,
 50 m d'altitude d'écart au plus avec le lieu, 30 minutes au plus, un air assez humide pour du brouillard, une valeur qui n'est pas
 figée. C'est une mesure à la station, pas une prévision.

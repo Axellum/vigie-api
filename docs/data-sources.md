@@ -276,7 +276,8 @@ The cells of the 600 most populous towns of the list above are also read ahead f
 ## Fog measured by a near station
 
 `measured_fog` of `GET /v1/point` ([ADR 0123](decisions/0123-fog-measured-by-a-near-station.md); `app/services/measured_fog.py`) reads the
-visibility (`vv`) of Météo-France's 6-minute package, the one the wind of the stations comes from: no request more. About 157 of its
+visibility (`vv`) of Météo-France's 6-minute package, the one the wind of the stations comes from, read at most once every
+6 minutes for all. About 157 of its
 1,830 stations give it, never under 100 m. The nearest usable one is kept: 20 km at most, 50 m of altitude at most from the place,
 30 minutes old at most, air humid enough for fog, a value that is not frozen. It is a measure at the station, not a forecast.
 

@@ -2973,7 +2973,12 @@ class AggregatorService:
             radar_area: Optional[str] = RADAR_FRANCE
         else:
             radar_area = overseas_area_of(lat, lon) or world_area_of(lat, lon)
-        with_fog = not compact and self.meteofrance_obs is not None and in_france_box(lat, lon)
+        with_fog = (
+            not compact
+            and self.meteofrance_obs is not None
+            and in_france_box(lat, lon)  # a rectangle: Brussels, Turin and Barcelona are in it
+            and "FR" in self.vigilances.countries.countries_for_point(lat, lon)
+        )
         days_count = 5 if compact else MAX_FORECAST_DAYS
         limit_hazards = max_hazards or DEVICE_DEFAULT_MAX_HAZARDS.get(device_type, 15)
         now_s = clock.wall()

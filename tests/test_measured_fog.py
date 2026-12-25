@@ -9,13 +9,12 @@ from typing import Any, Optional
 
 import httpx
 import pytest
-from fastapi.testclient import TestClient
 
 from app import clock
 from app.collectors.meteofrance_obs import MeteoFranceObsCollector, VisibilityReading, parse_visibility, with_same_since
-from app.main import aggregator, app
 from app.models.schemas import DeviceType
 from app.services import measured_fog as mf
+from tests.conftest import World
 from tests.helpers import SimClock
 from tests.test_france_later_temperatures import _service
 from tests.test_meteofrance_weather import VANNES
@@ -50,6 +49,7 @@ def test_parse_visibility_keeps_stations_without_wind_and_leaves_the_unknown_unk
 def test_fog_says_where_when_and_how_far() -> None:
     fog = mf.nearest_measure((reading(),), *PLACE, 146.0, NOW)
     assert fog.status == "fog" and fog.station_id == BLAGNAC and fog.station_name and fog.station_alt_m == 151
+    assert (fog.station_lat, fog.station_lon) == (43.621, 1.378833)
     assert fog.distance_km == pytest.approx(5.4, abs=0.2) and fog.visibility_m == 130 and fog.measured_utc == AT
     assert (fog.fog_below_m, fog.max_distance_km, fog.max_altitude_gap_m, fog.max_age_minutes) == (1000, 20.0, 50, 30)
 
@@ -101,9 +101,10 @@ def test_a_frozen_sensor_stops_announcing_fog() -> None:
     later = seen.measured_utc
     moved = with_same_since([reading(measured_utc=later + 360, same_since_utc=later + 360, visibility_m=140)], held)
     assert moved[BLAGNAC].same_since_utc == later + 360 and mf._coherent(moved[BLAGNAC])
-    # the same value after hours without a reading is not a row
-    gap = with_same_since([reading(measured_utc=later + 7200, same_since_utc=later + 7200)], held)
-    assert gap[BLAGNAC].same_since_utc == later + 7200
+    # read again within 3 hours, it is still the same row; the same value after longer without a reading is not
+    for wait, since in ((3 * 3600, AT), (3 * 3600 + 1, later + 3 * 3600 + 1)):
+        again = with_same_since([reading(measured_utc=later + wait, same_since_utc=later + wait)], held)
+        assert again[BLAGNAC].same_since_utc == since
     # the package read twice changes nothing
     assert with_same_since([reading(measured_utc=later, same_since_utc=later)], held) == held
 
@@ -125,6 +126,65 @@ async def test_one_request_gives_the_wind_and_the_visibility() -> None:
     assert [v.station_id for v in visibilities] == [BLAGNAC] and not stale and len(calls) == 1
 
 
+def at_iso(unix: float) -> str:
+    return datetime.fromtimestamp(unix, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+async def test_packages_in_a_row_show_a_frozen_sensor_and_pass_over_a_clock_ahead(sim_clock: SimClock) -> None:
+    start = clock.wall()
+    skew = 86400.0  # the first package dates the measure of tomorrow
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json=[row(validity_time=at_iso(clock.wall() - 300 + skew))])
+
+    source = collector(answer)
+
+    async def said() -> str:
+        await source.fetch_latest(force_refresh=True)
+        return mf.measured_fog(await mf.read_visibility(source), *PLACE, 146.0, clock.wall()).status
+
+    assert await said() == "no_measure"
+    skew = 0.0
+    sim_clock.advance(3600)
+    assert await said() == "fog"  # the wrong date did not hide the station
+    while clock.wall() - start < 12 * 3600:
+        sim_clock.advance(3600)
+        assert await said() == "fog"
+    sim_clock.advance(7200)
+    assert await said() == "no_measure"  # 130 m to the metre for more than 12 hours
+
+
+async def test_stations_that_stop_answering_leave_the_last_measure_while_it_is_recent(sim_clock: SimClock) -> None:
+    down = False
+    at = at_iso(clock.wall() - 300)
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(500) if down else httpx.Response(200, json=[row(validity_time=at)])
+
+    source = collector(answer)
+    assert await mf.read_visibility(source) is not None
+    down = True
+    sim_clock.advance(20 * 60)
+    assert mf.measured_fog(await mf.read_visibility(source), *PLACE, 146.0, clock.wall()).status == "fog"
+    sim_clock.advance(10 * 60)
+    assert mf.measured_fog(await mf.read_visibility(source), *PLACE, 146.0, clock.wall()).status != "fog"
+
+
+async def test_a_slow_package_leaves_the_last_measure_while_it_is_recent(sim_clock: SimClock, monkeypatch: pytest.MonkeyPatch) -> None:
+    source = collector(lambda request: httpx.Response(200, json=[row(validity_time=at_iso(clock.wall() - 300))]))
+    await source.fetch_latest()
+
+    async def never() -> Any:
+        await asyncio.sleep(60)
+
+    monkeypatch.setattr(source, "fetch_visibility", never)
+    monkeypatch.setattr(mf, "WAIT_S", 0.01)
+    sim_clock.advance(20 * 60)
+    assert mf.measured_fog(await mf.read_visibility(source), *PLACE, 146.0, clock.wall()).status == "fog"
+    sim_clock.advance(10 * 60)
+    assert await mf.read_visibility(source) is None
+
+
 async def test_the_point_does_not_wait_for_slow_or_broken_stations(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(mf, "WAIT_S", 0.01)
 
@@ -137,27 +197,32 @@ async def test_the_point_does_not_wait_for_slow_or_broken_stations(monkeypatch: 
     assert await mf.read_visibility(collector(lambda request: httpx.Response(500))) is None
 
 
-def test_point_route(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(clock, "_wall", lambda: NOW)
-    client = TestClient(app)
+def test_point_route(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    client = world.client
+    now = row(validity_time=at_iso(clock.wall() - 300))
     ask = {"lat": PLACE[0], "lon": PLACE[1], "compact": "false", "elevation": 150}
-    monkeypatch.setattr(aggregator, "meteofrance_obs", None)
+    monkeypatch.setattr(world.aggregator, "meteofrance_obs", None)
     assert client.get("/v1/point", params=ask).json()["measured_fog"] is None
 
-    monkeypatch.setattr(aggregator, "meteofrance_obs", collector(lambda request: httpx.Response(200, json=[row()])))
+    monkeypatch.setattr(world.aggregator, "meteofrance_obs", collector(lambda request: httpx.Response(200, json=[now])))
     body = client.get("/v1/point", params=ask).json()
     assert body["measured_fog"]["status"] == "fog" and body["measured_fog"]["visibility_m"] == 130
     assert "Licence Ouverte" in body["measured_fog"]["attribution"]
     assert client.get("/v1/point", params={**ask, "compact": "true"}).json()["measured_fog"] is None
     assert client.get("/v1/point", params={**ask, "lat": 52.52, "lon": 13.4}).json()["measured_fog"] is None
+    # Brussels: in the rectangle of France, not in France
+    assert client.get("/v1/point", params={**ask, "lat": 50.85, "lon": 4.35}).json()["measured_fog"] is None
 
 
+@pytest.mark.parametrize("gateway", [True, False])
 @pytest.mark.parametrize(("altitude", "expected"), [(20.0, "fog"), (300.0, "no_measure")])
 async def test_the_altitude_of_the_place_is_the_one_its_weather_is_computed_for(
-    sim_clock: SimClock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, altitude: float, expected: str
+    sim_clock: SimClock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, altitude: float, expected: str, gateway: bool
 ) -> None:
     monkeypatch.setattr(mf, "names", lambda: {BLAGNAC: ("NEAR", 5)})
     service, _gateway, _public = _service(tmp_path, altitude)
+    if not gateway:  # Open-Meteo gives the weather, and its altitude
+        service.meteofrance_weather = None
     at = datetime.fromtimestamp(clock.wall() - 300, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     near = row(lat=VANNES[0], lon=VANNES[1], validity_time=at)
     service.meteofrance_obs = collector(lambda request: httpx.Response(200, json=[near]))
