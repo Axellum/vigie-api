@@ -194,7 +194,7 @@ class DroughtDepartmentSummary(BaseModel):
     availability: dict[str, DroughtAvailability] = Field(default_factory=dict)
 
 
-class DroughtDepartmentsResponse(BaseModel):
+class DroughtDepartmentsResponse(StaleAge):
     """Response returned by ``GET /v1/drought/departments``."""
 
     version: str = "1.1"

@@ -17,9 +17,11 @@ import numpy as np
 import pytest
 
 from app import clock
+from app.collectors.base import Fetched
 from app.collectors.meteofrance_lightning import BlockGrid, LightningField, storms_at
 from app.collectors.nve_avalanche import NVEAvalancheCollector
-from app.collectors.vigieau import VigiEauCollector
+from app.collectors.vigieau import VigiEauCollector, VigiEauZonesResult, result_now
+from app.models.drought import DroughtAvailability, DroughtDepartmentSummary
 from app.services import ski_snow_summary, ski_snowfall
 from app.services.forest_fire import query_forest_fire
 from tests import test_aurora, test_forest_fire, test_nve_avalanche, test_ski_snowfall, test_vigieau_unavailable
@@ -155,3 +157,39 @@ def test_the_snow_summary_dates_its_snowfall_and_drops_a_day_old_one(sim_clock: 
     assert area()["snowfall_24h_cm"] is not None and area()["snowfall_read_utc"] == read
     sim_clock.now += 25 * HOUR
     assert (area()["snowfall_24h_cm"], area()["snowfall_48h_cm"], area()["snowfall_read_utc"]) == (None, None, None)
+
+
+def test_a_restriction_on_one_water_says_nothing_of_the_others_once_old() -> None:
+    held = {"SUP": DroughtAvailability(status="available"), "AEP": DroughtAvailability(status="confirmed_none")}
+    result = VigiEauZonesResult(status="available", availability=held)
+    old = result_now(Fetched(result, stale=True, age_s=25 * HOUR))
+    assert (old.status, old.availability["SUP"].status, old.availability["AEP"].status) == ("available", "available", "unavailable")
+    assert result.availability["AEP"].status == "confirmed_none"  # the answer held is left as it was read
+    for answer in (Fetched(result, age_s=25 * HOUR), Fetched(result, stale=True, age_s=23 * HOUR)):
+        assert result_now(answer) is result
+
+
+def test_the_drought_routes_do_not_repeat_an_old_none(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    api = make_service(tmp_path / "x.db")
+    zones = VigiEauZonesResult(status="available", availability={"AEP": DroughtAvailability(status="confirmed_none")})
+    departments = [
+        DroughtDepartmentSummary(code="01", name="Ain", restrictions_in_force=False),
+        DroughtDepartmentSummary(code="02", name="Aisne", restrictions_in_force=True),
+    ]
+
+    def drought(age_s: int) -> tuple[Any, list[Any], dict[str, Any]]:
+        async def point(*args: Any, **kwargs: Any) -> Any:
+            return Fetched(zones, stale=True, age_s=age_s)
+
+        async def summaries(*args: Any, **kwargs: Any) -> Any:
+            return Fetched(departments, stale=True, age_s=age_s)
+
+        monkeypatch.setattr(api.vigieau, "fetch_commune", point)
+        monkeypatch.setattr(api.vigieau, "fetch_departments", summaries)
+        one = asyncio.run(api.get_drought_zones(commune="69123", water_type="AEP"))
+        listed = asyncio.run(api.get_drought_departments()).model_dump()
+        return one.restrictions_in_force, [d["restrictions_in_force"] for d in listed["departments"]], listed
+
+    assert drought(5 * HOUR)[:2] == (False, [False, True])
+    in_force, listed, body = drought(25 * HOUR)
+    assert in_force is None and listed == [None, True] and body["fetched_age_s"] == 25 * HOUR

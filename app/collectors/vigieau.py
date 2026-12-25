@@ -390,14 +390,41 @@ def filter_zones(
     return out
 
 
+def none_is_too_old(fetched: Fetched[Any]) -> bool:
+    """Whether "no restriction" in this answer is not known any more: VigiEau failed since, more than ``NONE_STALE_MAX_AGE_S`` ago."""
+    return fetched.stale and (fetched.age_s or 0) > NONE_STALE_MAX_AGE_S
+
+
+def _nones_unknown(availability: dict[str, DroughtAvailability]) -> dict[str, DroughtAvailability]:
+    return {
+        water: held.model_copy(update={"status": "unavailable"}) if held.status == "confirmed_none" else held
+        for water, held in availability.items()
+    }
+
+
 def result_now(fetched: Fetched[VigiEauZonesResult]) -> VigiEauZonesResult:
-    """What an answer says today: "no restriction" served since VigiEau failed and read more than ``NONE_STALE_MAX_AGE_S`` ago is not
-    known any more, for no type of water (a restriction read then stays: the caller gives its age)."""
+    """What an answer says today: its "no restriction" is not known any more when it is too old, for the point or for one type of
+    water; a restriction read then stays (the caller gives its age)."""
     result = fetched.value
-    if not fetched.stale or result.status != "confirmed_none" or (fetched.age_s or 0) <= NONE_STALE_MAX_AGE_S:
+    if not none_is_too_old(fetched):
         return result
-    unknown = {water: held.model_copy(update={"status": "unavailable"}) for water, held in result.availability.items()}
-    return replace(result, status="unavailable", availability=unknown)
+    return replace(
+        result,
+        status="unavailable" if result.status == "confirmed_none" else result.status,
+        availability=_nones_unknown(result.availability),
+    )
+
+
+def departments_now(fetched: Fetched[list[DroughtDepartmentSummary]]) -> list[DroughtDepartmentSummary]:
+    """``result_now`` of the summaries of the departments."""
+    if not none_is_too_old(fetched):
+        return list(fetched.value)
+    return [
+        d.model_copy(
+            update={"restrictions_in_force": d.restrictions_in_force or None, "availability": _nones_unknown(d.availability)}
+        )
+        for d in fetched.value
+    ]
 
 
 def point_status_of(fetched: Fetched[VigiEauZonesResult]) -> DroughtStatus:

@@ -195,6 +195,7 @@ from app.collectors.vigieau import (
     VIGIEAU_COUNTRIES,
     VigiEauCollector,
     VigiEauZonesResult,
+    departments_now,
     point_status_of,
     result_now,
 )
@@ -2877,7 +2878,8 @@ class AggregatorService:
         filtered = filter_vigieau_zones(raw.zones, water_type=water_type, profile=profile)
         max_level = worst_drought_level([z.level for z in filtered])
         departments = [z.department for z in filtered if z.department]
-        if raw.status == "unavailable":
+        asked = raw.availability.get(water_type) if water_type is not None and not filtered else None
+        if raw.status == "unavailable" or (asked is not None and asked.status == "unavailable"):
             in_force: Optional[bool] = None
         elif raw.status == "confirmed_none":
             in_force = False
@@ -2911,7 +2913,7 @@ class AggregatorService:
     ) -> DroughtDepartmentsResponse:
         """Return VigiEau departmental maximum drought levels across France, filtered locally when possible."""
         fetched = await self.vigieau.fetch_departments(date=date, bassin_versant=bassin_versant)
-        items = list(fetched.value)
+        items = departments_now(fetched)
         if department is not None:
             wanted_dep = department.strip().upper()
             items = [d for d in items if d.code.upper() == wanted_dep]
@@ -2926,6 +2928,7 @@ class AggregatorService:
             count=len(items),
             departments=items,
             stale=fetched.stale,
+            fetched_age_s=fetched.age_s if fetched.stale else None,
             attribution=credit_text(*DROUGHT),
         )
 
