@@ -326,9 +326,9 @@ class HourlyWeatherPoint(BaseModel):
         default=None,
         ge=0,
         le=100,
-        description="The share of ECMWF's ensemble with rain over the three hours around `time_utc` (%), as the source gives it: what "
-        "`precipitation_probability_pct` is corrected from, and the one to use for a column of two or three hours. Null where the "
-        "probability of the hour is not corrected",
+        description="What `precipitation_probability_pct` is corrected from (%): the share of ECMWF's ensemble with rain over the three "
+        "hours around `time_utc`, as the source gives it. Null where the probability is not corrected: elsewhere than in metropolitan "
+        "France, in `medium_hourly`, and while the source cannot be read",
     )
     wind_kmh: Optional[float] = Field(default=None, ge=0.0, description="Wind speed at 10 m (km/h)")
     wind_gust_kmh: Optional[float] = Field(

@@ -44,10 +44,9 @@ years (60 to 70 % shown, and it rained 64 and 69 % of those days). It is left as
    | Chance of the hour, 24 h after the start of the run | 5 % | 8 | 11 | 14 | 17 | 21 | 25 | 32 | 44 | 78 |
    | 72 h after it | 6 % | 9 | 13 | 17 | 22 | 27 | 33 | 42 | 56 | 87 |
 
-2. **The share itself is served beside it**, `precipitation_probability_3h_pct`. A client that draws columns of three hours should show it: the
-   highest corrected chance of three hours is 6 points too low on average for the three together, the share 4 points too high. For two
-   hours they are 4 too low and 6 too high.
-3. **The days and the steps of three hours after the third day (`medium_hourly`) are not corrected.**
+2. **The share itself is served beside it**, `precipitation_probability_3h_pct`, so that the source's own figure stays readable. It is null
+   wherever the chance is not corrected. `/v1/points`, made for maps, serves the corrected chance without it.
+3. **The days and the steps of three hours after the third day (`medium_hourly`) are not corrected**, and have no share beside their chance.
 4. **It is said to be ours**: the description of the field, a credit (`hourly_rain_chance`) and this page. ECMWF's data are CC BY 4.0, whose
    changes must be said. Where the chance is not ECMWF's (elsewhere in the world, or without an Open-Meteo of one's own) nothing is corrected
    and the new field is null.
@@ -56,6 +55,19 @@ years (60 to 70 % shown, and it rained 64 and 69 % of those days). It is left as
 
 This is a figure worked out from a source, not one a source gave: rule 1 of `AGENTS.md` asks that nothing be estimated in place of a missing
 value. Here no value is missing; a source's figure for three hours is turned into the one its label announces, and the source's own is served too.
+
+### Columns of two or three hours
+
+Some clients draw one column for two or three hours, with the highest of their chances. Set against the rain of the whole column (0.2 mm or more
+in one of its hours; both years, the correction fitted on them; no interval was worked out):
+
+| Column | Highest share: mean error, Brier score | Highest corrected chance: mean error, Brier score |
+|---|---|---|
+| 1 hour | 7.9 points too high, 0.0845 | 0.7 too low, **0.0607** |
+| 2 hours | 5.5 too high, 0.0898 | 3.7 too low, **0.0784** |
+| 3 hours | 3.8 too high, 0.0961 | 5.9 too low, **0.0921** |
+
+The corrected chance errs less in all three, though it reads a little low in the wide ones: these clients have nothing to change.
 
 ## Consequences
 
@@ -67,4 +79,8 @@ value. Here no value is missing; a source's figure for three hours is turned int
   route when the chance is under 30 %: this will apply to more hours.
 - Learnt on runs of 00 UTC only, at stations of mainland France and Corsica; the runs of 06, 12 and 18 UTC are corrected the same way, and so
   are the places of the neighbouring countries inside the box. Neither was measured.
+- While ECMWF's chance cannot be read (after a restart, or when the instance is slow; ADR 0119), the hours of France have the chance of
+  `best_match`, not corrected, so the same hour can go from 60 to 21 % once it is read. The null share says which of the two it is.
+- A step of `medium_hourly` takes the value of the hour that follows its start, as before: on the curve between two steps, nearer to the
+  share of the three hours before than to its own. Seen while this was reviewed; left as it is, and to be looked at apart.
 - The gauges tell 0.2 mm or more. A drizzle under it counts as no rain.
