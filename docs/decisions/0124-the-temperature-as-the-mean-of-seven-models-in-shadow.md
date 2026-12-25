@@ -15,10 +15,10 @@ A trial of 2026-12-25, away from the server and **provisional**, compared ways o
 
 Its programme is not in this repository. Read there since: the seven are `meteofrance_seamless`, `ecmwf_ifs`, `ecmwf_aifs025_single`, `gfs_seamless`, `icon_seamless`, `gem_seamless` and `ukmo_seamless`. They are the models of decision 3, with **two differences**:
 
-- **Four were read under names that chain several models**, the finest first: the American, the German, the Canadian and the British. Over France, that is ICON-D2 before ICON-EU, and the British 2 km model where it reaches. The shadow reads one model of each.
-- **At 5 days Météo-France is not in the mean of the trial**, which is then that of six models. In shadow it stops on the fourth day too (decision 6).
+- **Four were read under names that chain several models**, the finest first: the American, the German, the Canadian and the British. Over France, that is ICON-D2 before ICON-EU and, where they reach, the British 2 km model and the Canadian regional one. The shadow reads one model of each.
+- **At 5 days the mean of the trial is that of six models**, without Météo-France, whose models have stopped. The German is still in it, by its global model, which the same name chains. In shadow both have stopped (decision 6): five models, not six.
 
-So the table is not a measure of this list, above all for the first two days, where the finer models speak. The list is kept, by the owner's decision of 2026-12-25: the files will say what this one is worth. It is not known here how the trial brought the models to the height of the stations.
+So the table is not a measure of this list: not for the first two days, where the finer models speak, nor for the fifth. The list is kept, by the owner's decision of 2026-12-25: the files will say what this one is worth. The trial asked Open-Meteo's public API for the height of each station, as the shadow does (decision 5).
 
 An older measure ([2026-10](../measurements/forecast-models-2026-10.md)) goes the same way over two months, with eight models, **but not for the highest of the day**: there the mean shows no gain the next day (in France it does a little worse), and gains less than 0.2 °C in 2 and 3 days. It also saw that AIFS, whose steps are six hours long, is about 1.4 °C too cold on the highest of the day:
 a gain on the mean error can hide a loss on the hottest and the coldest hours, which matter most. That is what the rule below is about.
@@ -30,7 +30,7 @@ a gain on the mean error can hide a loss on the hottest and the coldest hours, w
 2. It is **off unless the owner turns it on** (`VIGIE_TEMPERATURE_MEAN_SHADOW=1`), and needs the gateway and an Open-Meteo of the instance's own: **the public API is never asked**.
 3. **The list is one setting**, `MODELS` in `app/services/temperature_mean.py`: `meteofrance_seamless`, `ecmwf_ifs`, `ncep_gfs013`, `dwd_icon_eu`, `ecmwf_aifs025_single`, `gem_global`, `ukmo_global_deterministic_10km`.
    **The British model is asked of the gateway**, like Météo-France's: in the United Kingdom and Ireland, `best_match` puts it before ECMWF, so next to the world's models it would change what is served there (0.9 to 1.5 °C on average in London, Dublin, Cardiff and Edinburgh, on a trial
-   instance). The Open-Meteo of the gateway is only ever asked for models by their name.
+   instance). Nobody asks the Open-Meteo of the gateway for `best_match`.
    `VIGIE_TEMPERATURE_MEAN_MODELS` names others without a new version. A file tells its list, and is never read with another one.
 4. **No weight is learned**: each model counts for one. It counts for less only so that the curve has no step (6 and 7).
 5. **The height comes before the mean.** Each request carries the height of the station. Open-Meteo brings each model from the ground of its own grid to that height, at 6.5 °C a kilometre (`GenericReader.swift` of its version 1.8.0, for the temperature
@@ -85,7 +85,7 @@ If it is dropped, the files are kept: they can teach something else. If 4 alone 
 
   The memory, measured on a trial instance without the cache of the files: 98 MB for the British model, 112 MB for the two others with their rain. The British one is copied next to the models of the gateway, the two others next to the world's.
 - **The British model is in**, by the owner's decision of 2026-12-25: what is worked out here is not sold. ADR 0122 had left it out for its licence (CC BY-SA) and because it added nothing to the rain. That licence asks for the credit, and for the same licence on what is made from it and shared: nothing to do while the files stay in shadow, **to be settled before the mean is served**, free or paid. Taking it out is one name less in the setting, starts the count of the rule again, and leaves the fourth and fifth days a model less to spare.
-- 48 requests a day to the gateway and 144 to the self-hosted Open-Meteo when every model answers, none to a provider, beside the circuit breakers of the weather. A turn has 7 MB of answers to read and 0.4 s of calculation; its file is about 390 KB, **about 780 MB for the 500 days kept**. Measured on real values
+- 48 requests a day to the gateway and 144 to the self-hosted Open-Meteo when every model answers, none to a provider, beside the circuit breakers of the weather in Vigie. At the gateway, a failure does count in the breaker that all it asks its Open-Meteo shares: one a model at most, every five minutes, and any good answer in between clears it. A turn has 7 MB of answers to read and 0.4 s of calculation; its file is about 390 KB, **about 780 MB for the 500 days kept**. Measured on real values
   of the three models and on made-up ones for the others.
 - Asking each model alone, then only what is missing, is now shared with the rain of six models (`OneByOne` in `app/services/station_turns.py`). What that one asks and stores does not change.
 - A copy that had already stopped before the first turn is taken for new until the turns after show that it does not change. The answer for Météo-France joins two models: one of them stopping alone is not seen.

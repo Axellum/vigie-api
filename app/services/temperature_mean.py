@@ -27,8 +27,8 @@ BRITISH = "ukmo_global_deterministic_10km"
 #: The seven of the tournament of 2026-12-25, which read four of them under names that chain finer models (ADR 0124). The names are Open-Meteo's:
 #: Météo-France, ECMWF, the American, ICON, ECMWF's AIFS, the Canadian, the British.
 MODELS = (FRENCH, "ecmwf_ifs", "ncep_gfs013", "dwd_icon_eu", "ecmwf_aifs025_single", "gem_global", BRITISH)
-#: Asked of the vigie-meteo gateway, whose Open-Meteo is only ever asked for models by their name. Next to the world's models, the British one would be
-#: served to the United Kingdom and Ireland by ``best_match``, which puts it before ECMWF.
+#: Asked of the vigie-meteo gateway, whose Open-Meteo nobody asks for ``best_match``: in the United Kingdom and Ireland that one puts the British model
+#: before ECMWF, so next to the world's models it would be served there.
 AT_THE_GATEWAY = frozenset({FRENCH, BRITISH})
 #: More than half of the seven, and as many as the instance copied the temperature of when this was written.
 AT_LEAST = 4
