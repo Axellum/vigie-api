@@ -39,7 +39,7 @@ from __future__ import annotations
 
 import logging
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import lru_cache
 from typing import Any, Literal, Optional, cast
 
@@ -84,6 +84,8 @@ _VALID_LEVELS: frozenset[str] = frozenset({"vigilance", "alerte", "alerte_renfor
 # The three water types VigiEau answers for: drinking water, surface water, groundwater.
 WATER_TYPES: tuple[DroughtWaterType, ...] = ("AEP", "SUP", "SOU")
 _VALID_WATER_TYPES: frozenset[str] = frozenset(WATER_TYPES)
+# "No restriction" read longer ago than this is not repeated when VigiEau fails (ours).
+NONE_STALE_MAX_AGE_S = 24 * 3600
 _VALID_AVAILABILITY: frozenset[str] = frozenset({"available", "confirmed_none", "unavailable"})
 
 _PROFILE_FIELD: dict[DroughtProfile, str] = {
@@ -388,6 +390,49 @@ def filter_zones(
     return out
 
 
+def none_is_too_old(fetched: Fetched[Any]) -> bool:
+    """Whether "no restriction" in this answer is not known any more: VigiEau failed since, more than ``NONE_STALE_MAX_AGE_S`` ago."""
+    return fetched.stale and (fetched.age_s or 0) > NONE_STALE_MAX_AGE_S
+
+
+def _nones_unknown(availability: dict[str, DroughtAvailability]) -> dict[str, DroughtAvailability]:
+    return {
+        water: held.model_copy(update={"status": "unavailable"}) if held.status == "confirmed_none" else held
+        for water, held in availability.items()
+    }
+
+
+def result_now(fetched: Fetched[VigiEauZonesResult]) -> VigiEauZonesResult:
+    """What an answer says today: its "no restriction" is not known any more when it is too old, for the point or for one type of
+    water; a restriction read then stays (the caller gives its age)."""
+    result = fetched.value
+    if not none_is_too_old(fetched):
+        return result
+    return replace(
+        result,
+        status="unavailable" if result.status == "confirmed_none" else result.status,
+        availability=_nones_unknown(result.availability),
+    )
+
+
+def departments_now(fetched: Fetched[list[DroughtDepartmentSummary]]) -> list[DroughtDepartmentSummary]:
+    """``result_now`` of the summaries of the departments."""
+    if not none_is_too_old(fetched):
+        return list(fetched.value)
+    return [
+        d.model_copy(
+            update={"restrictions_in_force": d.restrictions_in_force or None, "availability": _nones_unknown(d.availability)}
+        )
+        for d in fetched.value
+    ]
+
+
+def point_status_of(fetched: Fetched[VigiEauZonesResult]) -> DroughtStatus:
+    """``to_point_status`` of what an answer says today (``result_now``), with its age when it is an old one."""
+    status = to_point_status(result_now(fetched))
+    return status.model_copy(update={"stale": True, "fetched_age_s": fetched.age_s}) if fetched.stale else status
+
+
 def to_point_status(result: VigiEauZonesResult) -> DroughtStatus:
     """Compress a full ``VigiEauZonesResult`` into the lightweight block embedded in ``/v1/point``."""
     zones = list(result.zones)
@@ -493,8 +538,7 @@ class VigiEauCollector(BaseCollector[Any]):
 
     async def fetch_point_status(self, lat: float, lon: float) -> DroughtStatus:
         """Return the compact ``DroughtStatus`` block for ``GET /v1/point``."""
-        fetched = await self.fetch_point(lat, lon)
-        return to_point_status(fetched.value)
+        return point_status_of(await self.fetch_point(lat, lon))
 
     def _collected(self, parsed: VigiEauZonesResult) -> Collected[Any]:
         """A parsed ``/api/zones/v2`` answer with its lifetime in the cache, counted by what the source says about its availability."""

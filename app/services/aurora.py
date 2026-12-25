@@ -39,6 +39,7 @@ from app.models.sky import (
     OvationNearby,
     SolarWindNow,
     SpaceWeatherMessageOut,
+    StaleProduct,
 )
 from app.services import aurora_method as method
 from app.services.geodesy import haversine_km
@@ -47,6 +48,9 @@ T = TypeVar("T")
 
 KP_INTERVAL_S = 3 * 3600
 HOUR_S = 3600
+# The last answer of a product that fails is served this long (ours): what says "now", and the Kp forecast of three days.
+NOW_STALE_MAX_AGE_S = 6 * 3600
+FORECAST_STALE_MAX_AGE_S = 24 * 3600
 LOOK_AHEAD_H = 36  # the coming night is looked for in the next 36 hours
 MESSAGES_WINDOW_S = 72 * 3600
 OVAL_LEVELS = (5, 10, 20, 40, 60)  # the bands of the map (ours); the values are SWPC's
@@ -64,6 +68,7 @@ class SkyInputs:
     kp: Optional[list[KpInterval]]
     wind: Optional[SolarWind]
     messages: Optional[SpaceWeatherMessages]
+    stale: tuple[StaleProduct, ...] = ()  # those served from an answer held since their source failed
 
 
 async def _or_none(awaitable: Awaitable[T]) -> Optional[T]:
@@ -281,17 +286,32 @@ class AuroraService:
         self._bands: Optional[tuple[tuple[int, int], list[AuroraOvalFeature]]] = None
 
     async def inputs(self) -> SkyInputs:
+        stale: list[StaleProduct] = []
         oval, kp, wind, messages = await asyncio.gather(
-            _or_none(self.ovation.fetch()),
-            _or_none(self.kp_forecast.fetch()),
-            _or_none(self.solar_wind.fetch()),
-            _or_none(self.alerts.fetch()),
+            self._read(self.ovation, NOW_STALE_MAX_AGE_S, stale),
+            self._read(self.kp_forecast, FORECAST_STALE_MAX_AGE_S, stale),
+            self._read(self.solar_wind, NOW_STALE_MAX_AGE_S, stale),
+            self._read(self.alerts, NOW_STALE_MAX_AGE_S, stale),
         )
-        return SkyInputs(oval, kp, wind, messages)
+        return SkyInputs(oval, kp, wind, messages, tuple(sorted(stale, key=lambda s: s.provider)))
+
+    @staticmethod
+    async def _read(collector: Any, max_age_s: int, stale: list[StaleProduct]) -> Any:
+        """What a product says, noted in ``stale`` when it is an answer held since the source failed; ``None`` when it cannot be read
+        or that answer is older than ``max_age_s``: "no message" of two days ago is not "no message"."""
+        fetched = await _or_none(collector.fetch_ex())
+        if fetched is None:
+            return None
+        if fetched.stale:
+            age_s = int(fetched.age_s or 0)
+            if age_s > max_age_s:
+                return None
+            stale.append(StaleProduct(provider=collector.provider_id, fetched_age_s=age_s))
+        return fetched.value
 
     async def oval_geojson(self) -> AuroraOvalCollection:
         """The OVATION grid as bands, drawn once per forecast."""
-        grid: Optional[OvationGrid] = await _or_none(self.ovation.fetch())
+        grid: Optional[OvationGrid] = await self._read(self.ovation, NOW_STALE_MAX_AGE_S, [])
         if grid is None:
             return AuroraOvalCollection()
         key = (grid.observation_utc, grid.forecast_utc)
@@ -318,7 +338,7 @@ class AuroraService:
             )
             if value is None
         ]
-        response = AuroraResponse(generated_utc=now, unavailable=unavailable)
+        response = AuroraResponse(generated_utc=now, unavailable=unavailable, stale_sources=list(sky.stale))
         if sky.oval is not None:
             response.oval = OvalSummary(observation_utc=sky.oval.observation_utc, forecast_utc=sky.oval.forecast_utc, max_value=sky.oval.max_value)
         if sky.kp is not None:

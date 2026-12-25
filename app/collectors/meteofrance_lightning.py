@@ -259,9 +259,20 @@ def storms_at(field: LightningField, lat: float, lon: float, now_unix: float, at
         area_km=AREA_KM,
         hours=hours[:HOURS_AHEAD],
         next_24h=span_of(hours, now_unix),
+        next_24h_until_utc=known_until(hours, now_unix),
         attribution=attribution,
         note=NOTE,
     )
+
+
+def known_until(hours: list[StormHour], now_unix: float) -> Optional[int]:
+    """Until when no hour is missing, when that is before the next 24 hours are over (the run ends, or an hour could not be read)."""
+    until = int(now_unix)
+    for hour in hours:
+        if hour.to_utc - 3600 > until:
+            break
+        until = hour.to_utc
+    return until if until < now_unix + 86400 else None
 
 
 def span_of(hours: list[StormHour], now_unix: float) -> Optional[StormSpan]:

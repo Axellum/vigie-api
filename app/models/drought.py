@@ -6,6 +6,8 @@ from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, Field
 
+from app.models.stale_answer import StaleAge, StaleAnswer
+
 DroughtLevel = Literal["vigilance", "alerte", "alerte_renforcee", "crise"]
 DroughtWaterType = Literal["AEP", "SUP", "SOU"]
 DroughtAvailabilityStatus = Literal["available", "confirmed_none", "unavailable"]
@@ -135,7 +137,7 @@ CELL_PART_DESCRIPTION = (
 )
 
 
-class DroughtStatus(BaseModel):
+class DroughtStatus(StaleAnswer):
     """Compact French drought restriction summary embedded in ``GET /v1/point`` (null outside French coverage)."""
 
     status: Literal["available", "confirmed_none", "unavailable"] = Field(
@@ -158,7 +160,7 @@ class DroughtStatus(BaseModel):
     attribution: str
 
 
-class DroughtResponse(BaseModel):
+class DroughtResponse(StaleAge):
     """Full response returned by ``GET /v1/drought`` for a position or French commune INSEE code."""
 
     version: str = "1.1"
@@ -192,7 +194,7 @@ class DroughtDepartmentSummary(BaseModel):
     availability: dict[str, DroughtAvailability] = Field(default_factory=dict)
 
 
-class DroughtDepartmentsResponse(BaseModel):
+class DroughtDepartmentsResponse(StaleAge):
     """Response returned by ``GET /v1/drought/departments``."""
 
     version: str = "1.1"

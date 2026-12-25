@@ -6,6 +6,8 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
 
+from app.models.stale_answer import StaleAnswer
+
 ForestFireStatus = Literal["available", "out_of_season", "outside_coverage", "not_configured", "unavailable"]
 
 
@@ -21,7 +23,7 @@ class ForestFireDepartment(BaseModel):
     name: str
 
 
-class ForestFireResponse(BaseModel):
+class ForestFireResponse(StaleAnswer):
     """The forest fire danger of the department of a position, for the two days after the publication."""
 
     status: ForestFireStatus

@@ -195,7 +195,9 @@ from app.collectors.vigieau import (
     VIGIEAU_COUNTRIES,
     VigiEauCollector,
     VigiEauZonesResult,
-    to_point_status,
+    departments_now,
+    point_status_of,
+    result_now,
 )
 from app.collectors.vigieau import (
     filter_zones as filter_vigieau_zones,
@@ -204,6 +206,7 @@ from app.collectors.vigieau import (
     latest_as_of as latest_vigieau_as_of,
 )
 from app.collectors.weather import (
+    CLOUDS_STALE_MAX_AGE_S,
     MAX_FORECAST_DAYS,
     MetNorwayCollector,
     OpenMeteoCollector,
@@ -437,6 +440,12 @@ def _past_now(block: MarineConditions | AirQualityStatus) -> bool:
 def _servable(block: Optional[Block]) -> Optional[Block]:
     """The block, or ``None`` when the answer it comes from is older than ``BLOCK_STALE_MAX_AGE_S``: unknown, as with none held."""
     return None if block is None or (block.fetched_age_s or 0) > BLOCK_STALE_MAX_AGE_S else block
+
+
+NOT_READ_SINCE = (
+    "The source of the avalanche bulletins cannot be read right now and the last answer held has no bulletin in force here: "
+    "whether one is in force now is not known."
+)
 
 
 def _more_recent(bundle: dict[str, Any], other: dict[str, Any]) -> bool:
@@ -2243,6 +2252,8 @@ class AggregatorService:
             bundle = await self.met_norway.fetch_point(lat, lon, allow_stale_on_error=True)
         except Exception:
             return None, None, None
+        if (bundle.get("current_age_s") or 0) > CLOUDS_STALE_MAX_AGE_S:
+            return None, None, None
         return list(bundle.get("hourly_cloud_cover", [])), None, credit_text(*MET_NORWAY_WEATHER)
 
     async def get_space_weather_safe(self) -> SpaceWeatherStatus:
@@ -2290,7 +2301,7 @@ class AggregatorService:
             if found is None:
                 return None
             part, fetched = found
-            return to_point_status(fetched.value).model_copy(update={"cell_part": part})
+            return point_status_of(fetched).model_copy(update={"cell_part": part})
         return await _or_none(self.vigieau.fetch_point_status(lat, lon))
 
     def drought_cell_nodes(self, lat: float, lon: float, cell: float) -> list[DroughtCellPart]:
@@ -2569,13 +2580,13 @@ class AggregatorService:
                 version=__version__,
                 server_utc=now_utc,
                 query=query,
-                status=summary.status,
+                status="unavailable" if summary is None else summary.status,
                 covered_by="slf_avalanche",
-                note=note,
+                note=note if summary is not None else NOT_READ_SINCE,
                 region_id=reg_id,
                 region_name=reg_name,
-                max_danger_level=summary.max_danger_level,
-                max_danger_label=summary.max_danger_label,
+                max_danger_level=None if summary is None else summary.max_danger_level,
+                max_danger_label=None if summary is None else summary.max_danger_label,
                 bulletins=returned,
                 stale=fetched.stale,
                 fetched_age_s=fetched.age_s,
@@ -2631,13 +2642,13 @@ class AggregatorService:
             version=__version__,
             server_utc=now_utc,
             query=query,
-            status=summary.status,
+            status="unavailable" if summary is None else summary.status,
             covered_by="euregio_avalanche",
-            note=note,
+            note=note if summary is not None else NOT_READ_SINCE,
             region_id=reg_id,
             region_name=reg_name,
-            max_danger_level=summary.max_danger_level,
-            max_danger_label=summary.max_danger_label,
+            max_danger_level=None if summary is None else summary.max_danger_level,
+            max_danger_label=None if summary is None else summary.max_danger_label,
             bulletins=returned,
             stale=fetched.stale,
             fetched_age_s=fetched.age_s,
@@ -2711,13 +2722,13 @@ class AggregatorService:
             version=__version__,
             server_utc=now_utc,
             query=query,
-            status=summary.status,
+            status="unavailable" if summary is None else summary.status,
             covered_by="nve_avalanche",
-            note=note,
+            note=note if summary is not None else NOT_READ_SINCE,
             region_id=primary.region_id,
             region_name=primary.name,
-            max_danger_level=summary.max_danger_level,
-            max_danger_label=summary.max_danger_label,
+            max_danger_level=None if summary is None else summary.max_danger_level,
+            max_danger_label=None if summary is None else summary.max_danger_label,
             bulletins=returned,
             stale=fetched.stale,
             fetched_age_s=fetched.age_s,
@@ -2784,13 +2795,13 @@ class AggregatorService:
             version=__version__,
             server_utc=now_utc,
             query=query,
-            status=summary.status,
+            status="unavailable" if summary is None else summary.status,
             covered_by="meteofrance_bra",
-            note=note,
+            note=note if summary is not None else NOT_READ_SINCE,
             region_id=primary.region_id,
             region_name=primary.name,
-            max_danger_level=summary.max_danger_level,
-            max_danger_label=summary.max_danger_label,
+            max_danger_level=None if summary is None else summary.max_danger_level,
+            max_danger_label=None if summary is None else summary.max_danger_label,
             bulletins=returned,
             stale=fetched.stale,
             fetched_age_s=fetched.age_s,
@@ -2849,7 +2860,7 @@ class AggregatorService:
         else:
             fetched = await self.vigieau.fetch_commune(commune)
 
-        raw = fetched.value
+        raw = result_now(fetched)
         query["snapped_lat"] = raw.snapped_lat
         query["snapped_lon"] = raw.snapped_lon
         if raw.status in ("ambiguous_commune", "invalid_query"):
@@ -2860,13 +2871,15 @@ class AggregatorService:
                 note=raw.note,
                 ambiguous_water_types=list(raw.ambiguous_water_types),
                 stale=fetched.stale,
+                fetched_age_s=fetched.age_s if fetched.stale else None,
                 attribution=attribution,
             )
 
         filtered = filter_vigieau_zones(raw.zones, water_type=water_type, profile=profile)
         max_level = worst_drought_level([z.level for z in filtered])
         departments = [z.department for z in filtered if z.department]
-        if raw.status == "unavailable":
+        asked = raw.availability.get(water_type) if water_type is not None and not filtered else None
+        if raw.status == "unavailable" or (asked is not None and asked.status == "unavailable"):
             in_force: Optional[bool] = None
         elif raw.status == "confirmed_none":
             in_force = False
@@ -2885,6 +2898,7 @@ class AggregatorService:
             as_of=latest_vigieau_as_of(raw.availability),
             cell_part=cell_part,
             stale=fetched.stale,
+            fetched_age_s=fetched.age_s if fetched.stale else None,
             attribution=attribution,
         )
 
@@ -2899,7 +2913,7 @@ class AggregatorService:
     ) -> DroughtDepartmentsResponse:
         """Return VigiEau departmental maximum drought levels across France, filtered locally when possible."""
         fetched = await self.vigieau.fetch_departments(date=date, bassin_versant=bassin_versant)
-        items = list(fetched.value)
+        items = departments_now(fetched)
         if department is not None:
             wanted_dep = department.strip().upper()
             items = [d for d in items if d.code.upper() == wanted_dep]
@@ -2914,6 +2928,7 @@ class AggregatorService:
             count=len(items),
             departments=items,
             stale=fetched.stale,
+            fetched_age_s=fetched.age_s if fetched.stale else None,
             attribution=credit_text(*DROUGHT),
         )
 

@@ -716,10 +716,15 @@ def summarize_point_avalanche(
     region_id: Optional[str] = None,
     region_name: Optional[str] = None,
     fetched_age_s: Optional[int] = None,
-) -> AvalancheStatus:
-    """Build the compact ``PointResponse.avalanche`` summary from matched active bulletins."""
+) -> Optional[AvalancheStatus]:
+    """Build the compact ``PointResponse.avalanche`` summary from matched active bulletins.
+
+    ``None`` when none is in force in an answer served stale: the bulletin of today may have been published since, so this says
+    nothing of today, and is no "no bulletin in force"."""
     bulletin_url, attribution = SOURCE_LINKS[source]
     if not active_bulletins:
+        if stale:
+            return None
         return AvalancheStatus(
             status="confirmed_none",
             covered_by=source,

@@ -52,6 +52,11 @@ class Gateway:
         return httpx.AsyncClient(transport=httpx.MockTransport(self))
 
 
+def said(answer: Any) -> dict[str, Any]:
+    """What an answer says, without the mark that it is an old one (the forest fire danger has it)."""
+    return {key: value for key, value in answer.model_dump().items() if key not in ("stale", "fetched_age_s")}
+
+
 @dataclass(frozen=True)
 class Case:
     make: Callable[[httpx.AsyncClient], BaseCollector[Any]]
@@ -93,7 +98,7 @@ async def test_after_a_good_read_a_failing_gateway_leaves_the_same_answer_with_t
     gateway.up = False
     sim_clock.advance(collector.ttl_seconds + 1)
     later = await case.query(collector)
-    assert later == first  # the same answer, its time of reading included: nothing in it is newer than it was
+    assert said(later) == said(first)  # the same answer, its time of reading included: nothing in it is newer than it was
     assert collector.consecutive_failures == 1 and collector.circuit_state == CircuitState.CLOSED
 
 
@@ -107,11 +112,11 @@ async def test_three_failures_open_the_circuit_nothing_is_asked_while_it_is_open
     gateway.up = False
     sim_clock.advance(collector.ttl_seconds + 1)
     for _ in range(collector.failure_threshold):
-        assert await case.query(collector) == first
+        assert said(await case.query(collector)) == said(first)
     assert collector.circuit_state == CircuitState.OPEN
 
     asked = gateway.requests
-    assert await case.query(collector) == first
+    assert said(await case.query(collector)) == said(first)
     assert gateway.requests == asked  # the circuit is open: the gateway is not asked
 
     gateway.up = True
