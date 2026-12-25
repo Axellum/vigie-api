@@ -4137,32 +4137,29 @@ function fogLine(c) {
   if (f?.status !== 'fog' || !num(f.measured_utc) || !num(f.max_age_minutes) || !num(f.distance_km)) return '';
   const age = c.now - f.measured_utc, km = Math.round(f.distance_km);
   if (age < -FOG_AHEAD_S || age > f.max_age_minutes * 60) return '';
-  return `<div class="brume-l">${c.t(km > 0 ? 'fog_at' : 'fog_near', { km: c.fmt(km), t: c.hm(f.measured_utc) })}</div>`;
+  return `<div class="brume-l" data-until="${f.measured_utc + f.max_age_minutes * 60}">${c.t(km > 0 ? 'fog_at' : 'fog_near', { km: c.fmt(km), t: c.hm(f.measured_utc) })}</div>`;
 }
 
 // Now on the home page: icon, temperature in its colour, the weather (on two lines at most) and the feeling; the gauges beside
 // it, 2 x 2. A phone's card (under 448 px inside) puts now in a column, icon and temperature over the words, to leave the gauges
 // the room of their words; when a text is still cut (measured in `_render`, `c.nowLess`), the gauges go under now, in a row.
 function homeNow(c, w, withGauges = true) {
-  const now = nowDrawn(c, w, withGauges), fog = fogLine(c);
-  return fog ? `<div>${now}${fog}</div>` : now; // one box: on a wide card now is a cell of a grid
-}
-function nowDrawn(c, w, withGauges) {
+  const fog = fogLine(c), boxed = (now) => (fog ? `<div>${now}${fog}</div>` : now); // one box: on a wide card now is a cell of a grid
   const P = c.P, m = momentOfPoint(c), less = c.nowLess || 0;
   c.nowLevel = less; // what the card measures after drawing starts from (_render)
   const words = (k) => `${m.label ? `<b class="wx" style="font-size:${Math.round(15 * Math.min(k, 1.1))}px">${esc(m.label)}</b>` : ''}${num(m.feels) ? `<span>${c.t('feels', { t: tempSpan(c, m.feels) })}</span>` : ''}`;
   const temp = (fs) => (num(m.temp) ? `<span class="temp" style="font-size:${fs}px;color:${tempColour(P, m.temp)}">${c.deg(m.temp)}°</span>` : '');
   if (withGauges && !less && !c.wide && w < 448) {
     const tiny = w < 308, col = tiny ? 90 : clamp(Math.round(w * 0.32), 100, 128); // under 340 px, all a little smaller
-    return `<div class="now col"><div class="now-t" style="width:${col}px"><div class="nt">${icon(P, m.kind, tiny ? 30 : 34)}${temp(tiny ? 32 : 36)}</div>${words(tiny ? 0.8 : 0.87)}</div>` +
-      `${gauges(c, tiny ? 'petites mini' : 'petites', w - col - 8)}</div>`;
+    return boxed(`<div class="now col"><div class="now-t" style="width:${col}px"><div class="nt">${icon(P, m.kind, tiny ? 30 : 34)}${temp(tiny ? 32 : 36)}</div>${words(tiny ? 0.8 : 0.87)}</div>` +
+      `${gauges(c, tiny ? 'petites mini' : 'petites', w - col - 8)}</div>`);
   }
   const k = clamp(w / 448, 0.8, c.wide ? 1.25 : 1);
   // Wider by up to 8 px where now has room to spare: "NW \u00b7 gusts 44" went 0.3 px past its gauge at 560 px, and a word of a gauge
   // measured cut draws the four of them under now, 28 px more for the page (2026-12-22).
   const beside = withGauges && !less ? gauges(c, '', 212 + clamp(w - 480, 0, 8)) : '';
   const now = `<div class="now" style="min-height:${Math.round(64 * k)}px">${icon(P, m.kind, Math.round(54 * k))}${temp(Math.round(52 * k))}<div class="now-t">${words(k)}</div>${beside}</div>`;
-  return withGauges && less ? `${now}${gauges(c, 'quatre')}` : now;
+  return withGauges && less ? `${boxed(now)}${gauges(c, 'quatre')}` : boxed(now);
 }
 
 // The head of the home page: the clock (the time of the place, kept by `_clockSync`) and the date, the place and the time of the
@@ -4630,7 +4627,10 @@ function pageHome(c) {
   const give = sH === 'clouds' && hoursOn ? Math.min(18, Math.max(0, deep - closer * gaps - flat)) : sun;
   const H = { clouds: hoursBlock, classic: hoursClassic, sky: hoursSky }[sH] || hoursBlock, D = { clouds: daysBlock, classic: daysClassic, sky: daysSky }[sD] || daysBlock;
   const hours = hoursOn ? H(c, W, cutH, give) : '', days = daysOn ? D(c, W, dayCols(W), cutD + flat, rest) : '';
-  const band = on('sky_band') ? skyBand(c, W, line ? 'ligne' : c.wide ? 64 : 60) : '';
+  // The line of a measured fog on the fullest page (snow in the hour and the pill of the avalanches, 4 to 20 px over, 2026-12-25): when
+  // nothing else gives back, the band of the sky leaves its place for as long as the fog is said (the page of the day has the sun too).
+  const still = deep - closer * gaps - flat - (sH === 'clouds' ? give : 0), noBand = still > 0 && on('now') && !!fogLine(c);
+  const band = on('sky_band') && !noBand ? skyBand(c, W, line ? 'ligne' : c.wide ? 64 : 60) : '';
   const usual = c.order.every((b, i) => b === HOME_BLOCKS[i]);
   if (c.wide) {
     // The rain of the hour keeps 300 px beside now: "Pas de pluie dans l\u2019heure" was cut on a card of 660 to 700 px (its column
@@ -11177,6 +11177,9 @@ class VigieCard extends HTMLElement {
   // The clock of the home page, the time of the place: its minute as it changes, the whole card at midnight (the date, the band of
   // the sky); every 5 s with the other checks of `_idle`.
   _clockSync() {
+    // A measured fog too old to be said (`fogLine`): drawn again without it, on a card left open too.
+    const until = Number(this.shadowRoot?.querySelector?.('.brume-l[data-until]')?.dataset?.until);
+    if (until && Date.now() / 1000 > until) { this._render(); return; }
     const el = this.shadowRoot?.querySelector?.('.hh[data-tz]');
     if (!el?.dataset?.tz) return;
     const d = new Date(Date.now() + Number(el.dataset.tz) * 1000);

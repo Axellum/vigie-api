@@ -27,14 +27,14 @@ NOW = 1_795_413_600  # 2026-11-23 06:00 UTC, 7 h at the place
 FOG = {"status": "fog", "distance_km": 7.6, "visibility_m": 300, "measured_utc": NOW - 24 * 60, "stale": False, "max_age_minutes": 30}
 
 
-def home(fog: Any, *, lang: str = "fr", width: int = 374, ctx: dict[str, Any] | None = None, config: dict[str, Any] | None = None) -> str:
+def home(fog: Any, *, lang: str = "fr", width: int = 374, squeeze: int = 0, ctx: dict[str, Any] | None = None, config: dict[str, Any] | None = None) -> str:
     point: dict[str, Any] = copy.deepcopy(CHAMONIX)
     if fog is not None:
         point["measured_fog"] = fog
     data = {"point": point, "forest_fire": None, "warnings": None, "earthquakes": None, "tides": None, "normals": None}
     result = subprocess.run(
         ["node", str(HARNESS), str(CARD_FILE)],
-        input=json.dumps({"lang": lang, "width": width, "now_ms": NOW * 1000, "data": data, "ctx": ctx, "config": config or {}}),
+        input=json.dumps({"lang": lang, "width": width, "now_ms": NOW * 1000, "data": data, "squeeze": squeeze, "ctx": ctx, "config": config or {}}),
         capture_output=True, text=True, encoding="utf-8", check=False,
     )
     assert result.returncode == 0, result.stderr
@@ -42,7 +42,7 @@ def home(fog: Any, *, lang: str = "fr", width: int = 374, ctx: dict[str, Any] | 
 
 
 def lines(html: str) -> list[str]:
-    return [text(line).replace("\xa0", " ") for line in re.findall(r'<div class="brume-l">(.*?)</div>', html)]
+    return [text(line).replace("\xa0", " ") for line in re.findall(r'<div class="brume-l"[^>]*>(.*?)</div>', html)]
 
 
 def test_it_says_the_distance_and_the_hour_of_the_measure() -> None:
@@ -79,7 +79,7 @@ def test_the_icon_and_the_words_of_now_do_not_follow_it() -> None:
     with_fog, without = home(FOG), home(None)
 
     def bare(html: str) -> str:  # the identifiers of the drawings are drawn at random
-        return re.sub(r'(id="|#)[\w-]+', r"\1", re.sub(r'<div>(<div class="now.*?)<div class="brume-l">.*?</div></div>', r"\1", html))
+        return re.sub(r'(id="|#)[\w-]+', r"\1", re.sub(r'<div>(<div class="now.*?)<div class="brume-l"[^>]*>.*?</div></div>', r"\1", html))
 
     assert with_fog != without and bare(with_fog) == bare(without)
 
@@ -96,3 +96,35 @@ def test_a_wide_card_keeps_two_cells_beside_each_other() -> None:
 
 def test_it_goes_with_the_block_of_now() -> None:
     assert lines(home(FOG, config={"home_blocks": ["hours", "days"]})) == []
+
+
+def test_the_gauges_under_now_stay_a_block_of_the_page() -> None:
+    # In the same box as the line they touched now: the room between the blocks of the page is that of its column.
+    assert re.search(r'<div class="brume-l"[^>]*>[^<]*</div></div><div class="jauges quatre"', home(FOG, ctx={"nowLess": 1}))
+
+
+def test_the_band_of_the_sky_leaves_its_place_on_the_fullest_page_only() -> None:
+    def band(fog: Any, squeeze: int) -> bool:
+        return SUNRISE in home(fog, squeeze=squeeze, ctx={"snugFrom": 60})
+
+    SUNRISE = "\u2191"  # the arrow of the sunrise, in that band alone
+    assert band(FOG, 0) and band(None, 400) and not band(FOG, 400)
+
+
+def test_an_open_card_drops_the_line_once_its_measure_is_too_old() -> None:
+    script = """
+    const fs = require('fs'), vm = require('vm');
+    const context = { console, HTMLElement: class {}, customElements: { get: () => undefined, define: (t, k) => { if (t === 'vigie-card') context.Card = k; } } };
+    context.window = context; vm.createContext(context);
+    vm.runInContext(fs.readFileSync(process.argv[1], 'utf8'), context);
+    const drawn = [0, 1].map((late) => {
+      let n = 0; vm.runInContext(`Date.now = () => ${(1000 + late) * 1000}`, context);
+      const root = { querySelector: (q) => (q.startsWith('.brume-l') ? { dataset: { until: '1000' } } : null) };
+      context.Card.prototype._clockSync.call({ shadowRoot: root, _render: () => { n += 1; } });
+      return n;
+    });
+    console.log(JSON.stringify(drawn));
+    """
+    result = subprocess.run(["node", "-e", script, str(CARD_FILE)], capture_output=True, text=True, encoding="utf-8", check=False)
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout) == [0, 1]
